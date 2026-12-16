@@ -1,0 +1,182 @@
+/* The atlas: a chart and a directory side by side, on the Pack's table (css/pack.css: the same
+   header, close key and foot) as the Log is. Keep the chart still while the player pages through
+   the places they have discovered: the list scrolls, nothing else. */
+.world-dialog.pack-dialog.map-dialog { width: min(calc(100vw - 1.5rem), 72rem); max-width: none; }
+.pack-table.atlas {
+  height: min(47rem, calc(100dvh - 1.5rem));
+  overflow: hidden;
+}
+.atlas :is(p, h3, h4) { margin: 0; }
+.atlas [hidden] { display: none; }
+.atlas :is(.pack-table__head, .pack-table__foot) { flex: none; flex-wrap: nowrap; }
+.atlas .pack-table__titles { min-width: 0; flex-wrap: nowrap; white-space: nowrap; }
+.atlas .pack-table__sub { overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
+.atlas__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(18.5rem, 32%, 24rem);
+}
+.atlas__chart, .atlas__guide { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.atlas__chart { padding: 0.75rem 1.15rem; align-items: center; }
+
+/* ---------------------------------------------------------------- The chart */
+/* One joined control, as the Menu's Graphics is. */
+.atlas__switch {
+  display: inline-flex;
+  flex: none;
+  margin-bottom: 0.65rem;
+  border: 1px solid var(--gold-line);
+  border-radius: var(--r-sm);
+}
+.atlas__switch .hud-button { border: 0; border-radius: 0; box-shadow: none; transform: none; }
+.atlas__switch .hud-button + .hud-button { border-left: 1px solid var(--gold-line); }
+.atlas__switch .hud-button[aria-pressed="true"] { background: rgba(123, 154, 170, 0.2); box-shadow: none; }
+.atlas__paper {
+  position: relative;
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  /* The ground the land is drawn on everywhere (render/gridRenderer.js). */
+  background: radial-gradient(circle, #1e2b28, #0d1311);
+  border: 1px solid var(--gold-line);
+  border-radius: var(--r-sm);
+}
+.atlas__paper .map-dialog__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: manipulation;
+}
+.atlas .atlas__tutor { flex: none; margin-top: 0.6rem; font-size: var(--fs-s); color: var(--parchment); text-align: center; }
+.atlas__summary { font-size: var(--fs-s); color: var(--fog); text-align: center; text-wrap: balance; }
+.atlas .map-dialog__legend { margin-top: 0.4rem; justify-content: center; }
+
+/* ---------------------------------------------------------------- The directory */
+.atlas__guide { border-left: 1px solid var(--craft-brass-hair); background: rgba(10, 11, 13, 0.35); }
+.atlas__region { position: relative; height: clamp(5rem, 20vh, 11rem); flex: none; }
+.atlas__region img, .atlas__land img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.atlas__region div {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  padding: 0.8rem 0.95rem;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  background: linear-gradient(transparent 15%, rgba(20, 22, 25, 0.45) 45%, rgba(20, 22, 25, 0.96));
+}
+.atlas__region p {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--gold-hi);
+}
+.atlas__region h3 { font: 600 var(--fs-xl)/1.2 var(--font-display); letter-spacing: 0.05em; color: var(--cream-100); }
+/* Three tabs always fit: no row that scrolls and fades at its edge (css/polish.css). */
+.atlas .tabs { flex: none; margin: 0; padding: 0.4rem 0.6rem 0; mask-image: none; }
+.atlas .tabs__tab { flex: 1 1 auto; min-height: var(--tap); font-size: var(--fs-m); white-space: nowrap; }
+#atlas-brief { flex: none; padding: 0.6rem 0.95rem; border-bottom: 1px solid var(--line); font-size: var(--fs-s); line-height: 1.4; color: var(--fog); }
+.atlas__list { overflow-y: auto; flex: 1; min-height: 0; overscroll-behavior: contain; }
+.atlas__list:focus-visible { outline-offset: -2px; }
+.atlas__empty { padding: 1rem 0.95rem; font-size: var(--fs-s); color: var(--fog); }
+/* A row reads as one of the journal's (css/main.css .journal-agenda). */
+.atlas__row { display: flex; border-bottom: 1px solid var(--line); }
+.atlas__pin, .atlas__look {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  font: inherit;
+  text-align: left;
+  color: var(--parchment);
+  background: none;
+  border: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--dur-fast), color var(--dur-fast), box-shadow var(--dur-fast);
+}
+.atlas__pin { flex: 1; min-width: 0; gap: 0.7rem; padding: 0.6rem 0.85rem; }
+.atlas__look { flex: none; justify-content: center; min-width: var(--tap); padding: 0 0.6rem; color: var(--fog); }
+.atlas__pin:disabled { cursor: default; }
+.atlas__pin:not(:disabled):hover, .atlas__look:hover { background: var(--surface-hover); color: var(--cream-50); }
+.atlas :is(.atlas__pin, .atlas__look):focus-visible { outline: 2px solid var(--gold-hi); outline-offset: -2px; }
+.atlas__pin svg, .atlas__unknown svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linejoin: round; stroke-linecap: round; flex: none; }
+.atlas__pin :is(strong, small) { display: block; }
+.atlas__pin strong { line-height: 1.25; }
+.atlas__pin small { margin-top: 0.1rem; font-size: var(--fs-xs); line-height: 1.35; }
+.atlas__pin small span { white-space: nowrap; }
+.atlas__pin b { margin-left: auto; font-size: var(--fs-s); font-weight: 600; color: var(--gold); }
+.atlas__pin:hover b { color: var(--gold-hi); }
+.atlas__pin:disabled b { color: var(--fog); }
+.atlas__pin[aria-pressed="true"] {
+  color: var(--gold-hi);
+  background: linear-gradient(90deg, rgba(123, 154, 170, 0.2), rgba(123, 154, 170, 0.04));
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+/* A country: a plate, as the Log's quests are. */
+.atlas__land {
+  margin: 0.65rem 0.75rem;
+  padding-bottom: 0.7rem;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background: var(--craft-grain), var(--craft-plate);
+  box-shadow: inset 1px 1px 0 rgba(169, 184, 191, 0.2), inset 0 -2px 0 rgba(10, 11, 13, 0.6), 0 0 0 1px var(--craft-obsidian);
+}
+.atlas__land img { height: auto; aspect-ratio: 2.55; }
+.atlas__land h4 { margin: 0.6rem 0.8rem 0.2rem; font: 700 var(--fs-l)/1.2 var(--font-display); color: var(--cream-100); }
+.atlas__land p { margin: 0 0.8rem; font-size: var(--fs-s); line-height: 1.4; color: var(--fog); }
+.atlas__land small { display: block; margin: 0.45rem 0.8rem 0; font-size: var(--fs-s); color: var(--gold); }
+.atlas__unknown { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.95rem; font-size: var(--fs-s); color: var(--fog); border-bottom: 1px solid var(--line); }
+.atlas .atlas__foot { min-height: var(--tap); padding-block: 0.4rem; font-size: var(--fs-s); color: var(--fog); }
+.atlas__foot:has(#atlas-clear:not([hidden])) { color: var(--parchment); }
+.atlas__foot .hud-button { flex: none; }
+
+@media (max-width: 780px) and (min-height: 501px) {
+  .world-dialog.pack-dialog.map-dialog { width: calc(100vw - 0.75rem); }
+  .pack-table.atlas {
+    height: calc(100dvh - 0.75rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  .atlas__body { grid-template-columns: 100%; grid-template-rows: minmax(0, 54%) minmax(0, 46%); }
+  .atlas .pack-table__head { padding: 0.35rem 0.75rem; }
+  .atlas .pack-table__sub { display: block; }
+  .atlas__chart { padding: 0.5rem 0.6rem 0; }
+  .atlas__switch { margin-bottom: 0.5rem; }
+  .atlas .atlas__tutor { margin: 0; padding: 0.35rem 0; font-size: var(--fs-xs); }
+  .atlas__summary, .atlas .map-dialog__legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .atlas__guide { border-left: none; }
+  .atlas__region { height: 3.2rem; }
+  .atlas__region div { padding: 0 0.75rem; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 0.7rem; background: rgba(20, 22, 25, 0.66); }
+  .atlas__region h3 { font-size: var(--fs-l); white-space: nowrap; }
+  .atlas__region p { letter-spacing: 0.02em; text-transform: none; text-align: right; }
+  #atlas-brief { padding: 0.4rem 0.75rem; }
+  .atlas__pin { padding: 0.5rem 0.75rem; }
+  .atlas .atlas__foot { padding: 0.3rem 0.75rem; font-size: var(--fs-xs); }
+}
+@media (max-width: 780px) and (min-height: 501px) and (max-height: 724px) {
+  .atlas__region { display: none; }
+  .atlas__body { grid-template-rows: 50% 50%; }
+  .atlas__foot:has(#atlas-clear[hidden]) { display: none; }
+}
+@media (max-height: 500px) {
+  .world-dialog.pack-dialog.map-dialog { width: calc(100vw - 0.75rem - env(safe-area-inset-left) - env(safe-area-inset-right)); max-height: calc(100dvh - 0.75rem); }
+  .pack-table.atlas { height: calc(100dvh - 0.75rem); max-height: none; }
+  .atlas__body { grid-template-columns: minmax(0, 1fr) clamp(16.5rem, 39vw, 23rem); }
+  /* The Pack drops its title here (css/main.css) for its stats; the atlas has room for it, as the Log has. */
+  .world-dialog.map-dialog h2.pack-table__title { display: block; font-size: var(--fs-l); }
+  .atlas .pack-table__sub { display: block; }
+  .atlas .pack-table__head { padding: 0.2rem 0.8rem; }
+  .atlas__region, .atlas .map-dialog__legend, .atlas__foot:has(#atlas-clear[hidden]) { display: none; }
+  .atlas__summary { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .atlas__chart { padding: 0.4rem 0.65rem 0.3rem; }
+  .atlas__switch { margin-bottom: 0.35rem; }
+  .atlas .atlas__tutor { margin-top: 0.3rem; font-size: var(--fs-xs); }
+  .atlas .tabs { padding-top: 0.2rem; }
+  #atlas-brief { padding: 0.3rem 0.75rem; font-size: var(--fs-xs); }
+  .atlas__pin { padding: 0.4rem 0.75rem; }
+  .atlas .atlas__foot { padding-block: 0.15rem; }
+}

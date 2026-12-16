@@ -331,11 +331,10 @@ export function createInventoryPanel(el, handlers) {
     el.portrait.height = Math.round(PORTRAIT.height * dpr);
     const ctx = el.portrait.getContext('2d');
     if (ctx) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, el.portrait.width, el.portrait.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, PORTRAIT.width, PORTRAIT.height);
       if (!drawWandererPortrait(ctx, look, PORTRAIT.width, PORTRAIT.height, dpr)) {
-        ctx.scale(dpr, dpr);
-        drawPlayer(ctx, PORTRAIT.width / 2, PORTRAIT.height * 0.78, 96, 1, 0);
+        drawPlayer(ctx, { size: 126 }, null, { x: PORTRAIT.width / 2 - 6, y: PORTRAIT.height * 0.57 });
       }
     }
     if (el.background) {

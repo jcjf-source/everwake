@@ -1,0 +1,139 @@
+/*
+ * What the expedition adds to the map's HUD: the field note (ui/fieldNote.js), the compass to a tracked place
+ * (#trail, main.js showTrail) and the map controls in the Menu. Their plates, lines and type are the HUD's own
+ * (css/tokens.css, css/hud-craft.css).
+ */
+
+/* In the flat view there is nothing to turn: the two turn buttons stay away. */
+.hud-zoom .hud-button--icon[hidden] { display: none; }
+
+/* ================================================================ the field note */
+/* What is known of the hex under the pointer, or under a finger held still. It takes no taps. */
+.field-note {
+  position: fixed;
+  z-index: 5;
+  width: max-content;
+  max-width: min(18rem, calc(100vw - 2rem));
+  padding: 0.5rem 0.7rem 0.55rem;
+  font-size: var(--fs-s);
+  line-height: 1.4;
+  color: var(--parchment);
+  background: var(--craft-grain), var(--craft-plate-deep);
+  border: 1px solid var(--gold-line);
+  border-radius: var(--r-md);
+  box-shadow: var(--craft-frame);
+  pointer-events: none;
+}
+.field-note[hidden] { display: none; }
+.field-note strong {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-family: var(--font-display);
+  font-size: var(--fs-m);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--cream-100);
+}
+
+/* ================================================================ the compass */
+/* In the top row, between the game's name and the Menu, where it is clear of every other part. Its needle turns
+   with the map; its words name the true direction. */
+#trail {
+  position: absolute;
+  top: max(0.7rem, env(safe-area-inset-top));
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: stretch;
+  height: calc(var(--tap) + 2px); /* (the buttons inside its frame are a full tap high) */
+  max-width: min(22rem, calc(100vw - 26rem));
+  overflow: hidden;
+  background: var(--craft-grain), var(--craft-plate-deep);
+  border: 1px solid var(--craft-brass-dim);
+  border-radius: var(--r-sm);
+  box-shadow: var(--craft-key);
+}
+#trail[hidden] { display: none; }
+#trail button {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: var(--parchment);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  transition: color var(--dur-fast), background-color var(--dur-fast);
+}
+#trail button:hover { color: var(--craft-brass-hi); background: var(--mist-bg); }
+#trail button:active { background: rgba(12, 14, 16, 0.65); }
+#trail button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: -2px; border-radius: 0; }
+#trail .trail__target { gap: 0.5rem; padding: 0 0.75rem 0 0.4rem; }
+#trail .trail__target span { min-width: 0; }
+#trail .trail__target :is(strong, small) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#trail .trail__target strong { font-family: var(--font-display); font-size: var(--fs-m); font-weight: 600; line-height: 1.2; letter-spacing: 0.02em; }
+#trail .trail__target small { font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 500; line-height: 1.25; color: var(--fog); }
+#trail .trail__clear {
+  flex: none;
+  justify-content: center;
+  width: var(--tap);
+  padding-bottom: 0.12em; /* (the sign hangs a little low in its line) */
+  font-size: var(--fs-l);
+  line-height: 1;
+  border-left: 1px solid var(--craft-brass-hair);
+}
+#trail .trail__dial { flex: none; width: 2.1rem; height: 2.1rem; }
+.trail__rim { stroke: var(--frost-rim); }
+.trail__marks { stroke: var(--fog-dim); }
+.trail__needle { transform-origin: 24px 24px; }
+.trail__to { fill: var(--craft-brass-hi); }
+.trail__from { fill: var(--frost-700); }
+.app[data-falling] #trail { display: none; }
+@media (max-width: 760px) {
+  /* Too narrow for the middle: against the Menu, in what the name leaves. */
+  #trail { left: auto; right: calc(max(1rem, env(safe-area-inset-right)) + 7.4rem); transform: none; max-width: calc(75vw - 10rem); }
+}
+@media (max-width: 520px) {
+  /* A phone held upright: no room for both, so the name makes way for the compass while a place is tracked,
+     as it does inside a cave (css/inside.css). */
+  .app:has(#trail:not([hidden])) .hud-title { visibility: hidden; }
+  #trail {
+    left: max(1rem, env(safe-area-inset-left));
+    right: auto;
+    max-width: calc(100vw - max(1rem, env(safe-area-inset-left)) - max(1rem, env(safe-area-inset-right)) - 7.4rem);
+  }
+}
+@media (max-width: 420px) {
+  /* (The Menu is its picture alone here.) */
+  #trail { max-width: calc(100vw - max(1rem, env(safe-area-inset-left)) - max(1rem, env(safe-area-inset-right)) - var(--tap) - 0.5rem); }
+}
+
+/* ================================================================ the map controls, in the Menu */
+.map-help { margin-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.map-help summary { min-height: var(--tap); font-size: var(--fs-m); line-height: var(--tap); cursor: pointer; }
+.map-help summary::marker { color: var(--gold); }
+.map-help summary:hover { color: var(--cream-50); }
+.map-help summary:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.map-help p { margin: 0 0 0.6rem; font-size: var(--fs-s); line-height: 1.5; color: var(--fog); }
+.map-help p:last-child { margin-bottom: 0.9rem; }
+.map-help kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0.05rem 0.35rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  text-align: center;
+  color: var(--parchment);
+  background: var(--craft-plate);
+  border: 1px solid var(--gold-line);
+  border-radius: var(--r-xs);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #trail button { transition: none; }
+}

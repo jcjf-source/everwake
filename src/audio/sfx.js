@@ -18,7 +18,7 @@ export const SOUND_NAMES = Object.freeze([
   'strike', 'heavy', 'guarded', 'parry', 'shatter', 'status', 'bleed', 'block', 'dodge', 'heal', 'energy', 'draw', 'spent',
   'hurt', 'heavyHurt', 'roar', 'down', 'arrive', 'turn', 'win', 'lose', 'flee',
   // The map (ui/worldFx.js) and sanctuary.
-  'stepSoft', 'stepHard', 'stepWet', 'gather', 'sight', 'open', 'reward', 'relic', 'gear', 'kept', 'band', 'tier',
+  'stepSoft', 'stepHard', 'stepWet', 'gather', 'sight', 'open', 'bearing', 'reward', 'relic', 'gear', 'kept', 'band', 'tier',
   'noticed', 'camp', 'setOut', 'home', 'probe', 'hound', 'pass', 'choose', 'upgrade', 'craft',
   // Under ground (systems/interior.js): a step on a cave's floor, going in, and coming out.
   'stepCave', 'caveIn', 'caveOut',
@@ -222,6 +222,7 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1 }
     sight(t) { tone('sine', 587, 587, t, 0.55, 0.1); tone('sine', 880, 880, t + 0.11, 0.7, 0.08); tone('triangle', 1760, 1760, t + 0.11, 0.3, 0.015); },
     // A site opened: something heavy gives.
     open(t) { tone('sine', 147, 104, t, 0.24, 0.2); hiss('lowpass', 620, 190, t, 0.16, 0.14); tone('triangle', 294, 277, t + 0.05, 0.16, 0.04); },
+    bearing(t) { tone('triangle', 440, 441, t, 0.2, 0.06); tone('sine', 660, 660, t + 0.09, 0.54, 0.08); },
     // A reward taken: three quick notes up.
     reward(t) { tone('sine', 587, 587, t, 0.22, 0.09); tone('sine', 880, 880, t + 0.06, 0.24, 0.085); tone('sine', 1175, 1175, t + 0.12, 0.38, 0.08); },
     // A relic: the same, with a shimmer over it.

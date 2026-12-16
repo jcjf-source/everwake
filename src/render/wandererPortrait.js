@@ -20,7 +20,12 @@ function setUp() {
   if (gl !== null) return gl;
   try {
     const canvas = document.createElement('canvas');
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    // The canvas fallback is a supported path. Check availability before
+    // asking Three to initialise, which otherwise logs a renderer failure.
+    const options = { antialias: true, alpha: true, stencil: false };
+    const context = canvas.getContext('webgl2', options) ?? canvas.getContext('webgl', options);
+    if (!context) { gl = false; return false; }
+    const renderer = new THREE.WebGLRenderer({ canvas, context, ...options });
     renderer.setClearColor(0x000000, 0);
     // As the map (glTerrain.js), so the colours match it.
     renderer.outputEncoding = THREE.sRGBEncoding;
@@ -48,8 +53,6 @@ function setUp() {
     };
     mat.customProgramCacheKey = () => 'everwake-portrait';
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat);
-    // Turned three-quarters to the viewer: the face and the lantern towards us, the pack showing behind the shoulder.
-    mesh.rotation.y = -1.1;
     const lamp = new THREE.PointLight(0xffc27a, 0.9, 0.9, 2);
     mesh.add(lamp);
     lamp.position.set(LANTERN_AT.x, LANTERN_AT.y + 0.05, LANTERN_AT.z);
@@ -70,7 +73,7 @@ function setUp() {
  * `width` × `height` (CSS px) at `dpr` device pixels each.
  * @returns {boolean} false if it couldn't (no WebGL): draw the 2D figure instead.
  */
-export function drawWandererPortrait(ctx, w, width, height, dpr = 1) {
+export function drawWandererPortrait(ctx, w, width, height, dpr = 1, angle = 0) {
   const g = setUp();
   if (!g || g.renderer.getContext().isContextLost()) return false;
   const look = wandererColours(w);
@@ -80,10 +83,15 @@ export function drawWandererPortrait(ctx, w, width, height, dpr = 1) {
     geometries.set(look.model, geo);
   }
   g.mesh.geometry = geo;
+  // Start three-quarters towards the viewer. The lantern turns with the mesh.
+  g.mesh.rotation.y = -1.1 + angle;
   g.mesh.updateMorphTargets(); // (the model has poses, figureModels.js STANCES: the portrait takes none of them, and stands)
   g.lamp.color.setHex(look.light);
-  g.renderer.setPixelRatio(dpr);
-  g.renderer.setSize(width, height, false);
+  if (g.renderer.getPixelRatio() !== dpr) g.renderer.setPixelRatio(dpr);
+  const canvas = g.renderer.domElement;
+  if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
+    g.renderer.setSize(width, height, false);
+  }
   g.camera.aspect = width / height;
   g.camera.updateProjectionMatrix();
   g.renderer.render(g.scene, g.camera);

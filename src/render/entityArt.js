@@ -96,6 +96,33 @@ export function drawNoWayMarker(ctx, view, h) {
 /** Below this hex size the player is a ringed token; from it, a figure (in 3D where there is WebGL: figurePlace.js). */
 export const PLAYER_FIGURE_SIZE = 14;
 
+/** A small gilt pennant above the hood. Shared by the projected model and the ink figure. */
+export function drawPlayerMark(ctx, size, x, top) {
+  const r = Math.max(5.5, Math.min(11, size * 0.23));
+  ctx.save();
+  ctx.translate(x, top - r * 0.26);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-r, -r * 1.38);
+  ctx.lineTo(0, -r);
+  ctx.lineTo(r, -r * 1.38);
+  ctx.closePath();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#132427';
+  ctx.stroke();
+  ctx.fillStyle = '#ffcc62';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-r, -r * 1.38);
+  ctx.lineTo(0, -r);
+  ctx.lineTo(r, -r * 1.38);
+  ctx.strokeStyle = '#fff9d4';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+}
+
 /**
  * The player: a hooded wanderer carrying a lantern. Simplified to a ringed
  * token when hexes are small, so the player is findable at every zoom.
@@ -104,7 +131,14 @@ export const PLAYER_FIGURE_SIZE = 14;
  * fallPose): the figure tips over about its feet and fades as it goes down.
  */
 export function drawPlayer(ctx, view, h, at = null, fall = null) {
-  if (!fall) { drawStanding(ctx, view, h, at); return; }
+  if (!fall) {
+    drawStanding(ctx, view, h, at);
+    if (h && view.size >= PLAYER_FIGURE_SIZE) {
+      const c = at ?? hexToScreen(view, h);
+      drawPlayerMark(ctx, view.size, c.x, c.y - view.size * 0.69);
+    }
+    return;
+  }
   const c = at ?? hexToScreen(view, h);
   const footY = c.y + view.size * 0.5 * 0.62; // (the figure's baseY)
   ctx.save();

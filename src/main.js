@@ -13,8 +13,6 @@ const report = installErrorReporter({
 
 // Bounded prototype map (radius in data/expeditionTuning.js WORLD; set at boot); see world.js for chunking.
 let WORLD_RADIUS = 0;
-// Largest hex size in the Map overview (a small explored area is not blown up).
-const MAP_MAX_HEX = 16;
 
 /** The loading screen (index.html): moved on at each stage of starting, put away once the map is drawn. */
 const loading = window.everwakeLoading ?? { to() {}, done() {}, fail() {} };
@@ -31,7 +29,7 @@ async function boot() {
   const [
     { attachCanvasSurface },
     camera,
-    { hexToScreen, screenToHex, visibleHexes, fitView },
+    { hexToScreen, screenToHex, visibleHexes },
     { drawGrid },
     { createWorld },
     { normalizeSeed, randomSeed, seedToNumber },
@@ -567,6 +565,8 @@ async function boot() {
   // `travelTarget` is the node a route is walking next to, or the site it heads for, if any;
   // `towards` (W07) is that site while the walk goes on in legs until it is in reach.
   const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null, towards: null };
+  const chart = await import('./render/atlasChart.js');
+  let destination = null;
   let readoutText = text.MOVE_HINT;
   /** Gear gained since the Pack was last looked at (ui/gearNews.js): item ids. Not saved: a reload forgets it. */
   const newGear = new Set();
@@ -606,6 +606,20 @@ async function boot() {
   });
   const terrainNoteFor = (h) => (h && memory.isKnown(h) ? TERRAIN_TACTICS[world.tileAt(h)?.terrain] ?? '' : '');
   const noteFor = (h) => terrainNoteFor(h) + gatherText.nodeNote(nodeInfo(h)) + poiText.poiNote(poiInfo(h)) + enemyNoteFor(h);
+  const { createFieldNote, fieldNote } = await import('./ui/fieldNote.js');
+  const notes = createFieldNote(document.getElementById('field-note'), (h) => {
+    if (falling || crossingCave || travel.active) return null;
+    if (game.interior) {
+      if (!game.interior.memory.isKnown(h)) return null;
+      const line = insideHexText(h, { known: true, here: hexEquals(h, standing()) });
+      const fall = collapseText.describeCollapseHex(interior.collapseOf(game), h);
+      return { title: caveName(), line: [fall, line].filter(Boolean).join(' · ') };
+    }
+    return fieldNote(h, {
+      memory, from: player.position, site: labelOf, ground: terrainOf, notes: noteFor,
+      sighted: (at) => poiText.describeSightedSite(sightedInfo(at), null),
+    });
+  });
   /** Enemies in sight, as the renderer draws them. */
   const visibleEnemies = () => game.enemies.list
     .filter((e) => e.health > 0 && memory.isVisible(e.position))
@@ -856,6 +870,8 @@ async function boot() {
     return { kind: skyKind, from: null, fade: 1 };
   }
 
+  const { createHorizon } = await import('./render/horizon.js');
+  const horizon = createHorizon(() => surface.requestRepaint());
   const surface = attachCanvasSurface(
     canvas,
     (ctx, width, height) => {
@@ -871,6 +887,7 @@ async function boot() {
       const options = contextOptions();
       const now = performance.now();
       const frame = {
+        horizon: cave ? null : horizon(world.countryAt(at), width, height),
         width, height, view, cells, weather: weatherNow() === 'wakestorm' ? 'storm' : weatherNow(), // a Wakestorm darkens the land as a storm does
         wakeBand: game.expedition?.status === 'active' ? bandIndexOf(game) : 0,
         turn: game.clock.turn, // the light of the day (render/dayLight.js)
@@ -912,6 +929,11 @@ async function boot() {
         tiltArt.drawTiltOverlays(ctx, frame);
       } else if (tilted) tiltScene = tiltArt.drawTiltGrid(ctx, frame, tiltLayers, now / 1000, motion, { sway: quality.profile.sway2d });
       else drawGrid(ctx, frame);
+      if (destination && !cave && !falling) {
+        const way = wispArt.wayOnScreen(view, at, destination.at);
+        if (way) needle.style.transform = `rotate(${Math.atan2(way.x, -way.y)}rad)`;
+        chart.drawBeacon(ctx, view, destination);
+      }
       // Inside: the way out, unopened chambers, and unclaimed nooks where they have been seen (render/interiorMarks.js).
       // With motion they live on the sky canvas, which the ambient loop repaints; with reduced motion they stand still here.
       if (cave) {
@@ -1138,6 +1160,7 @@ async function boot() {
   }
 
   function setCamera(next) {
+    notes.clear();
     cam = next;
     hud.showZoom(cam);
     // (Inside, the marks on the sky canvas move with the map: render/interiorMarks.js.)
@@ -1561,6 +1584,7 @@ async function boot() {
   }
 
   function refresh() {
+    notes.clear();
     syncSpace();
     markInside();
     if (pendingEnd) {
@@ -1641,6 +1665,7 @@ async function boot() {
     // The last turns before a Wakestorm: the ground shakes without a stop (not under a battle, where the count waits).
     rumble(document.getElementById('app'), game.battle ? 0 : rumbleOf(wakestormOf(game)?.left, tuning.WAKESTORM.shake));
     showMusicMood();
+    showTrail();
     surface.requestRepaint();
     if (!gl?.hasWeather && weatherNow() !== skyKind) sky.requestRepaint();
     if (savePending && (!travel.active || game.battle || pendingEnd || sceneWaits())) flushSave();
@@ -2463,6 +2488,7 @@ async function boot() {
 
   /** Put `next` in play (a new world or an imported save), save it, and show it. */
   function adopt(next, readout) {
+    trail.set(game, null);
     resetTurnMark();
     travel.stop({ silent: true });
     battlePanel.close();
@@ -2497,7 +2523,9 @@ async function boot() {
       );
       if (!ok || !(await clearDamaged())) return false;
     }
-    const next = newGame(seed);
+    // A fresh page has already built this unplayed seed. On a phone rebuilding
+    // all 21,931 hexes here stalls the first tap on Set out.
+    const next = freshWorld && seed === world.seed ? game : newGame(seed);
     wanderer.chooseWanderer(next, choice); // its first moment: the background is taken on at once
     // The first world a player begins opens with a few lines over the sanctuary at night (ui/prologue.js); the
     // fade to black then comes down over its last picture.
@@ -2586,7 +2614,7 @@ async function boot() {
         readoutText = game.battle ? '' : saveText.describeContinued(gameSummary(game));
         refresh(); // between expeditions this opens the sanctuary screen
       },
-      onNewWorld: () => newWorldPanel.open(urlSeed && (freshWorld || urlSeed !== world.seed) ? urlSeed : null),
+      onNewWorld: () => newWorldPanel.open(freshWorld ? world.seed : urlSeed !== world.seed ? urlSeed : null),
       onImport: (show) => pickImport(show),
     },
   );
@@ -2620,24 +2648,27 @@ async function boot() {
     },
   );
 
-  // Map overview: the same renderer, fitted to everything mapped so far.
-  const tierEdges = tierBoundaries(world);
-  // The Map's bearings: where you are in words, and marks for the landmarks (ui/bearings.js, render/mapMarks.js).
-  const [bearings, mapMarks] = await Promise.all([import('./ui/bearings.js'), import('./render/mapMarks.js')]);
-  /** The places a map is read by: the sanctuary, the pass and the keeps of its seals (known from the first day) and every attuned waystone. */
-  const { doorsToTry } = await import('./systems/script.js');
-  const { keepersOf } = await import('./systems/keepers.js');
-  const mapLandmarks = () => [
-    { at: world.sanctuary, label: 'Sanctuary', kind: 'sanctuary' },
-    ...(world.pass ? [{ at: world.pass.at, label: isPassOpen(game) ? 'The pass (open)' : 'The pass', kind: 'pass' }] : []),
-    // The keeps of the keepers of the stair's seals that still stand (known from the first day: systems/keepers.js).
-    ...(isPassOpen(game) ? [] : keepersOf(game).filter((k) => k.health > 0).map((k) => ({ at: { q: k.site.q, r: k.site.r }, label: ENEMY_TYPES[k.type].name, kind: 'keep' }))),
-    // The lairs found whose lords still stand (systems/lords.js).
-    ...world.lairs.filter((l) => (memory.isKnown(l) || memory.isSighted(l)) && !isCalm(game, l.country)).map((l) => ({ at: { q: l.q, r: l.r }, label: ENEMY_TYPES[countryDef(l.country).lord].name, kind: 'lair' })),
-    ...attunedOf(game).map((at) => ({ at, label: world.poiAt(at)?.name ?? 'Waystone', kind: 'waystone' })),
-    // The wardens' doors found and not opened: one that heard the wrong words waits for the next expedition.
-    ...doorsToTry(game).map((d) => ({ at: { q: d.q, r: d.r }, label: d.shut ? 'Shut door (next expedition)' : 'Unopened door', kind: 'door' })),
-  ];
+  // The atlas uses the live memory for both scales. No explored map or
+  // landmark coordinates are duplicated in saves.
+  const [bearings, atlas, { keepersOf, sealsOf }] = await Promise.all([
+    import('./ui/bearings.js'), import('./ui/atlas.js'), import('./systems/keepers.js'),
+  ]);
+  const trail = atlas.createTrail(qualityStorage);
+  const trailBox = document.getElementById('trail');
+  const needle = trailBox.querySelector('.trail__needle');
+  function showTrail() {
+    destination = game.interior || falling ? null : trail.resolve(game);
+    trailBox.hidden = !destination;
+    if (!destination) return;
+    trailBox.querySelector('strong').textContent = destination.label;
+    trailBox.querySelector('small').textContent = bearings.wayTo(player.position, destination.at);
+  }
+  function track(place) {
+    trail.set(game, place);
+    showTrail();
+    surface.requestRepaint();
+    if (place) sfx?.play('bearing');
+  }
   const mapPanel = createMapPanel(
     {
       button: document.getElementById('map-button'),
@@ -2646,11 +2677,11 @@ async function boot() {
       summary: document.getElementById('map-summary'),
     },
     {
-      draw(ctx, width, height) {
+      draw(ctx, width, height, { realm, places, target }) {
         // W12: open leads' circles are fitted in too, so the map shows where they point.
         const lv = leadView();
-        const view = fitView([...memory.knownHexes(), ...lv.circles.map((c) => c.centre)], width, height, { maxSize: MAP_MAX_HEX });
-        const cells = visibleHexes(view, width, height, memory.isKnown, 0);
+        const cells = memory.knownHexes();
+        const view = chart.chartView({ realm, radius: world.radius, known: cells, circles: lv.circles }, width, height);
         drawGrid(ctx, {
           width, height, view,
           cells,
@@ -2660,31 +2691,38 @@ async function boot() {
           tileAt: world.tileAt,
           sanctuary: world.sanctuary,
           ui: { hovered: null, selected: null, showCoords: false },
-          overview: true,
-          player: player.position,
+          overview: true, chart: true,
           fog: memory,
           nodeAt: nodeInfo,
           poiAt: poiInfo,
           sighted: sightedSites(),
           walked: debugWalked ? memory.isWalked : null,
           // G10: where the Mid Wilds and the Deep Frontier begin, along mapped ground.
-          tierRings: tierEdges.map((r) => r.edges.filter(([a, b]) => memory.isKnown(a) || memory.isKnown(b))),
+          tierRings: tierBoundaries(world).map((r) => r.edges.filter(([a, b]) => memory.isKnown(a) || memory.isKnown(b))),
         });
-        const marks = bearings.landmarkMarks(mapLandmarks(), (h) => hexToScreen(view, h), width, height, { from: player.position });
         const lookouts = world.pois.filter((p) => p.type === 'lookout' && poiInfo(p)).map((p) => ({ ...hexToScreen(view, p), inside: true, label: '' }));
         // The countries walked into, named across the ground mapped in them.
-        mapMarks.drawCountryNames(ctx, bearings.countryNames(memory.knownHexes(), world.countryAt, (id) => countriesKnown(game).includes(id)).map((c) => ({ ...hexToScreen(view, c.at), name: countryDef(c.id).name, hexes: c.hexes, calm: isCalm(game, c.id) })), view.size, [...marks, ...lookouts]);
-        // Landmarks in the picture are named; those beyond it are pointed to from its edge, with how far they are.
-        mapMarks.drawMapMarks(ctx, marks, width, height);
-        return view;
+        const names = bearings.countryNames(cells, world.countryAt, (id) => countriesKnown(game).includes(id))
+          .map((c) => ({ ...hexToScreen(view, c.at), name: countryDef(c.id).name, hexes: c.hexes, calm: isCalm(game, c.id) }));
+        const marks = chart.drawAtlasChart(ctx, view, width, height, {
+          realm, places, target, radius: world.radius, position: player.position, names, lookouts,
+        });
+        return { view, marks };
       },
+      snapshot: () => ({
+        current: countryDef(world.countryAt(player.position)), known: memory.knownCount, total: memory.totalCount,
+        places: atlas.atlasPlaces(game), lands: atlas.atlasLands(game), brief: atlas.atlasBrief(game),
+        position: player.position, seals: sealsOf(game), inside: !!game.interior, target: trail.resolve(game),
+      }),
+      target: () => trail.resolve(game),
+      onTrack: track,
       summary: () => bearings.mapSummary({
         known: memory.knownCount, total: memory.totalCount, position: player.position, sanctuary: world.sanctuary,
         tier: tierDefOf(world, player.position).name, country: countryDef(world.countryAt(player.position))?.name ?? null, pass: world.pass?.at ?? null, passOpen: isPassOpen(game),
       }),
       isPickable: (h) => memory.isKnown(h),
       // Travel would carry on behind the modal map: stop it (one tap resumes).
-      onOpen: () => travel.stop(),
+      onOpen: () => { travel.stop(); notes.clear(); },
       onPick(h) {
         // (From inside a cave the land is not in view: say so, and leave the cave's own view alone.)
         if (game.interior) { readoutText = interiorText.describeInsideOnly(caveName(), insideKind()); refresh(); return; }
@@ -2699,6 +2737,9 @@ async function boot() {
     },
     report,
   );
+
+  trailBox.querySelector('.trail__target').addEventListener('click', mapPanel.open);
+  trailBox.querySelector('.trail__clear').addEventListener('click', () => track(null));
 
   // Sanctuary screen: the report of the expedition that just ended, insight
   // and upgrades, crafting from blueprints (G13), and Set out (the only way back to the map).
@@ -2728,13 +2769,12 @@ async function boot() {
   };
   /**
    * A new world's first moment: the goal is told over the map (ui/worldFx.js GOAL_MOMENT; it waits until the
-   * crossing is gone). Only here: not on setting out again, and not when a saved game is continued. The readout
-   * says it too, in place of the hint on how to move, until the first tap.
+   * crossing is gone). The readout pairs it with how to take the first step.
    */
   function beginNewWorld({ told = false } = {}) {
-    readoutText = worldFx.GOAL;
+    readoutText = text.MOVE_HINT;
     refresh();
-    // (The opening, heard to its end, has just said it: ui/prologue.js. The readout keeps it.)
+    // (The opening, heard to its end, has just said it: ui/prologue.js.)
     if (!told) momentCard.show(worldFx.GOAL_MOMENT);
   }
   const { createCrossingVeil } = await import('./ui/crossingVeil.js');
@@ -3155,6 +3195,10 @@ async function boot() {
     }
   }
 
+  const { attachMapKeys } = await import('./ui/mapKeys.js');
+  document.getElementById('turn-help').hidden = !gl;
+  document.getElementById('turn-keys').hidden = !gl;
+  attachMapKeys(() => falling || crossingCave || game.battle);
   // Escape stops travel, or clears a planned route.
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || falling || document.querySelector('dialog[open]')) return;
@@ -3162,11 +3206,19 @@ async function boot() {
   });
 
   attachPointerInput(canvas, {
+    onPress: notes.clear,
+    onInspect(point) {
+      if (travel.active) { travel.stop(); return; }
+      notes.show(hexAt(point), point, true);
+    },
     onHover(point) {
       lastPointer = point;
       const changed = setHovered(point ? hexAt(point) : null);
       canvas.style.cursor = ui.hovered ? 'pointer' : 'grab';
-      if (changed) surface.requestRepaint();
+      if (changed) {
+        notes.show(ui.hovered, point);
+        surface.requestRepaint();
+      } else if (!point) notes.clear();
     },
     onTap(point) {
       handleTap(hexAt(point));
@@ -3184,7 +3236,7 @@ async function boot() {
     // Only the WebGL terrain can be turned (the 2D layers paint in rows from the far edge).
     onRotate: gl ? (radians) => updateCamera(tilt.rotateTilt(cam, radians)) : undefined,
     onDragChange(dragging) {
-      if (dragging) lastPointer = null;
+      if (dragging) { lastPointer = null; notes.clear(); }
       canvas.style.cursor = dragging ? 'grabbing' : 'grab';
     },
   });

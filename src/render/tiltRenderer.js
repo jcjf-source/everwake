@@ -34,7 +34,7 @@ import { BASE_HEX_SIZE } from './camera.js';
 import { TERRAIN_COLORS, SHADES, tilePaletteIndex, tileTint } from './terrainStyle.js';
 import { drawSanctuary } from './terrainArt.js';
 import { groundWashes, WASH_COLOURS, WASH_MIN_SIZE } from './groundWash.js';
-import { drawRoute, drawNoWayMarker, drawPlayer } from './entityArt.js';
+import { drawRoute, drawNoWayMarker, drawPlayer, drawPlayerMark } from './entityArt.js';
 import { countryLook, groundColour } from './countryLook.js';
 import { tokenPoint } from './motion.js';
 import { FOG, canSee } from '../world/mapMemory.js';
@@ -44,6 +44,7 @@ import { drawPois, drawSightedPois, POI_MIN_SIZE } from './poiArt.js';
 import { drawEnemies } from './enemyArt.js';
 import { hashCoords } from '../core/hash.js';
 import { dayLightAt } from './dayLight.js';
+import { drawHorizon } from './horizon.js';
 import { project, hexPolygon, worldCorner, isWaterTerrain } from './tiltView.js';
 import { modelsAt, siteAnchor, nodeModel, playerShape, landmarkTop, ENEMY_MODEL_TOP } from './figurePlace.js';
 
@@ -170,11 +171,11 @@ export function drawTiltGrid(ctx, frame, layers, t = 0, motion = true, { sway = 
   const water = [];
   const slabs = [];
   // Unknown slabs fade out ring by ring past the known ground, then stop.
-  const rings = fog ? fogRings(cells, stateAt, UNKNOWN_FADE_RINGS) : null;
+  const rings = fog && !frame.horizon ? fogRings(cells, stateAt, UNKNOWN_FADE_RINGS) : null;
   for (const h of cells) {
     const st = stateAt(h);
     if (st === FOG.UNKNOWN) {
-      if (rings.has(fogKey(h.q, h.r))) slabs.push(h);
+      if (rings?.has(fogKey(h.q, h.r))) slabs.push(h);
       continue;
     }
     known.push(h);
@@ -199,6 +200,7 @@ export function drawTiltGrid(ctx, frame, layers, t = 0, motion = true, { sway = 
   bg.addColorStop(1, '#0b1011');
   g.fillStyle = bg;
   g.fillRect(0, 0, width, height);
+  if (frame.horizon) drawHorizon(g, frame);
   if (scene.waterScene) {
     g.globalCompositeOperation = 'destination-out';
     g.fillStyle = '#000';
@@ -273,8 +275,8 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
 
   // These marks are drawn over a 3D wanderer: they keep out of its shape, or their lines would show through it.
   const overWanderer = Boolean(models.player && frame.player && !frame.playerFall && isOnScreen(view, frame.player, width, height));
-  if (overWanderer) {
-    const s = playerShape(frame);
+  const s = overWanderer ? playerShape(frame) : null;
+  if (s) {
     const clear = new Path2D();
     clear.rect(0, 0, width, height);
     clear.ellipse(s.x, s.y, s.rx, s.ry, 0, 0, Math.PI * 2);
@@ -284,13 +286,13 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
   if (frame.stepRim?.length && size >= 8) {
     const rim = new Path2D();
     for (const h of frame.stepRim) addPoly(rim, hexPolygon(view, h, view.heightAt(h), 0.84));
-    ctx.lineWidth = Math.max(1, size * 0.05);
-    ctx.strokeStyle = 'rgba(228,220,198,0.12)';
+    ctx.lineWidth = Math.max(1, size * 0.035);
+    ctx.strokeStyle = 'rgba(245,235,192,0.27)';
     ctx.stroke(rim);
   }
 
   if (ui.hovered && !(ui.selected && hexEquals(ui.hovered, ui.selected))) {
-    outlineTop(ctx, view, ui.hovered, 'rgba(228,220,198,0.12)', 'rgba(228,220,198,0.5)', Math.max(1, size * 0.05));
+    outlineTop(ctx, view, ui.hovered, 'rgba(255,224,145,0.17)', 'rgba(255,237,177,0.89)', Math.max(1.5, size * 0.045));
   }
   if (ui.selected) {
     outlineTop(ctx, view, ui.selected, 'rgba(194,163,90,0.24)', 'rgba(214,183,110,0.95)', Math.max(1.5, size * 0.09));
@@ -300,12 +302,13 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
     if (models.player) outlineTop(ctx, view, frame.player, 'rgba(236,214,160,0)', 'rgba(236,214,160,0.2)', Math.max(1, size * 0.06));
     else outlineTop(ctx, view, frame.player, 'rgba(236,214,160,0.16)', 'rgba(236,214,160,0.6)', Math.max(1, size * 0.06));
   }
-  if (overWanderer) ctx.restore();
+  if (s) ctx.restore();
 
   if (frame.route && frame.player) drawRoute(ctx, view, frame.player, frame.route.path, frame.route.mode);
   if (frame.noWay) drawNoWayMarker(ctx, view, frame.noWay);
   if (frame.enemies) drawEnemies(ctx, view, frame.enemies.filter((e) => isOnScreen(view, e.position, width, height)), { bodies: !models.enemies, barLift: (type) => (ENEMY_MODEL_TOP[type] ?? 0.8) + 0.12 });
   if (frame.player && !models.player && isOnScreen(view, frame.player, width, height)) drawPlayer(ctx, view, frame.player, playerPoint(view, frame), frame.playerFall);
+  if (s && !frame.inside) drawPlayerMark(ctx, size, s.x, s.y - s.ry);
 
   if (ui.showCoords && size >= 15) {
     ctx.font = `${Math.min(14, size * 0.36)}px system-ui, -apple-system, "Segoe UI", sans-serif`;

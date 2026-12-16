@@ -5,6 +5,15 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Seven horizons, and an atlas to find them by
+- Each country has a different painted horizon, on the map and behind a battle. The starting view is closer, and the mist over explored ground is lighter.
+- The wanderer can be turned by dragging or tapping the portrait. On the new-world screen, the backgrounds not yet open are folded away.
+- Hold a hex on a phone or hover over it on a computer to inspect it. The menu lists shortcuts for the map, Pack, Log, camera and zoom.
+- The typefaces come with the game and are no longer fetched from Google.
+- The atlas shows the full reach of the realm, the ground mapped so far and a directory of journeys, sites and countries. Track a keeper or another destination to carry a compass on the expedition. Tracking and looking around cost no turns. Save files are unchanged.
+- Fixed the Pack portrait on high-density screens and in browsers running without WebGL. Hurrying the ceremony on returning home no longer opens the station beneath the tap.
+- **Looks kept as they were, at the owner's request:** an illustrated title and opening and a teal and gold HUD were tried on this branch and taken out again. The title, opening, sanctuary and HUD are unchanged, and the atlas, compass and notes are drawn in the same slate.
+
 ### The inside of a ruin, in colour
 Asked for by the owner: the insides of ruins were often all one colour (floor, low walls, posts and tall walls in one warm grey-brown, in every room). Three agents worked at once, one part each.
 - **Floors by room** (`render/ruinFloors.js`, the paving in `render/glTerrain.js`): the court's pale mossy flags, a passage's dark setts, a crypt's blue-grey slates, a store's boards, a camp's sooty flags, a chapel's cream and plum chequer, a guardroom's red brick in herringbone. A chamber not yet told keeps the old worn flags. Any two kinds are at least 15 apart in L\*a\*b\* (a 5% tint is under 3).

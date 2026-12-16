@@ -1,0 +1,62 @@
+/* What the wanderer picker (ui/wandererPicker.js) has beyond its look in main.css and polish.css: the portrait
+   is turned by a drag, a tap or a key, and on the new-world screen the backgrounds not yet open are folded. */
+.wanderer__stage { position: relative; flex: none; align-self: center; }
+.wanderer__stage .wanderer__portrait { display: block; }
+.wanderer__turn {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-md);
+  background: transparent;
+  cursor: grab;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+.wanderer__turn:active { cursor: grabbing; }
+.wanderer__turn:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: -2px; }
+/* A small arrow round the feet says it turns. */
+.wanderer__turn::after {
+  content: "";
+  position: absolute;
+  right: 0.35rem;
+  bottom: 0.35rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  background: var(--gold-hi);
+  opacity: 0.6;
+  --turn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m11 6 4 4-4 4M15 10C1 10 0 22 16 22S31 12 21 11M16 18l-4 4 4 4'/%3E%3C/svg%3E");
+  mask: var(--turn) center / contain no-repeat;
+  -webkit-mask: var(--turn) center / contain no-repeat;
+}
+.wanderer__turn:is(:hover, :focus-visible)::after { opacity: 1; }
+
+.wanderer__future { margin-top: -0.4rem; }
+.wanderer__future summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 0.5rem;
+  font-size: var(--fs-s);
+  color: var(--fog);
+  cursor: pointer;
+  list-style: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.wanderer__future summary::-webkit-details-marker { display: none; }
+.wanderer__future summary:hover { color: var(--gold-hi); }
+.wanderer__future summary:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: -2px; border-radius: var(--r-sm); }
+.wanderer__future summary::after {
+  content: "";
+  margin: -0.2em 0.3rem 0 auto;
+  width: 0.5em;
+  height: 0.5em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+.wanderer__future[open] summary::after { margin-top: 0.2em; rotate: -135deg; }
+@media (max-width: 480px) { .wanderer__stage { align-self: flex-start; } }
+/* Nothing there to press: no lift under the pointer (polish.css `.wanderer__bg:hover`). */
+.wanderer__future .wanderer__bg { pointer-events: none; }

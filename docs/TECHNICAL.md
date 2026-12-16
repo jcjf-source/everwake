@@ -21,7 +21,7 @@ The sections follow the order things were built (Tasks 00–13, then G01–G15, 
   - **World space** is hex pixel space at `BASE_HEX_SIZE = 32`. The camera is `{ x, y, zoom, minZoom: MIN_ZOOM (0.6), maxZoom: 2.5, bounds }`, where `(x, y)` is the world point at the viewport centre: `screen = viewportCentre + (world − camera) · zoom`.
   - **Functions:** `panBy`, `zoomAt` (keeps the world point under the cursor or pinch midpoint fixed), and `centerOn`/`centerOnHex` (follow-ready positioning for the player in Task 04). `cameraToView` produces the `GridView` that rendering and hit-testing share.
   - **Bounds:** the centre is clamped to `gridWorldBounds(radius)`, so the map edge can reach mid-screen but the map can't be lost.
-  - **Initial zoom** fits about 11 hexes across the shorter side.
+  - **Initial zoom** fits about eight hexes across a tall phone and 9.5 along the shorter side elsewhere, subject to the zoom limits.
   - Resizing keeps the same world point centred.
 - `src/render/gridView.js`: helpers for a `GridView { originX, originY, size }`: `hexToScreen`, `screenToHex`, and `visibleHexes(view, w, h, include, padding)`.
   - `visibleHexes` walks only the rows and columns that overlap the viewport (plus one hex of padding), so the cost scales with what's on screen, not with the grid size.
@@ -1339,6 +1339,15 @@ Step 3's screen. Nothing here changes a rule or a save (format 39, battle saves 
   - **Costly ground is slower to cross.** The pace of a step is `stepDelay(moveCost)` of the hex entered (travel.js): 360 ms at cost 1 (since 2026-12-10; was 280), and 40 ms more for each point up to cost 4 (400, 440, 480). main.js gives it to `createTravel` as `delay` (a function of the hex just entered) and to the glide, so the walk and the token slow together. Pacing only: a step is still one turn.
   - **The camera follows a walk.** While a route is walked (`followWalk` in main.js) the camera closes on the point the token is drawn at (`followShare`, time constant `CAMERA_FOLLOW_MS` 260), a little behind it, and settles when the walk ends. Panning by hand lets go of that walk; a step by hand keeps the recentre-near-the-edge rule. Reduced motion keeps the snap and the edge rule.
 - Save format 19; resource layout 2, POI layout 4, anomaly layout 2.
+
+### Horizons, inspection and the atlas (2026-12-16)
+
+- The seven landscapes live in `assets/lands`. The typefaces in `assets/fonts` ship with their OFL notices. The game can still run under a subdirectory without a build step. New worlds can reuse the fresh, unplayed world on the title screen if its seed matches. Starting over and importing still go through the save confirmation.
+- `render/horizon.js` loads the country under the traveller, including while the camera is panned away. A single canvas with a shaded landscape feeds the world renderers. The WebGL renderer releases the previous texture on replacement. A slow image response cannot replace a newer country. Caves and ruins keep their own light.
+- `ui/fieldNote.js` distinguishes a known hex, a sighting and unknown ground before querying tile information. The hold gesture in `ui/pointerInput.js` consumes the release and defers to a drag or pinch. Shortcuts in `ui/mapKeys.js` activate existing controls and yield to dialogs and text inputs. The menu lists the keys.
+- `ui/atlas.js` reads the current map memory, landmarks and progress. It exposes the centre of an unresolved search area until the site is revealed. Unvisited countries have blank entries. `render/atlasChart.js` fits the six extremes of the world or the mapped land plus search circles. It draws the same pins that `ui/mapPanel.js` offers in the directory. A bearing is a straight direction and a distance in hexes. Looking at ground and setting a bearing never plan or walk a route.
+- The optional `everwake.bearing` entry in browser storage contains a seed and an entry ID. Each refresh checks the ID against currently available destinations. A lead keeps its ID on discovery. The compass pauses underground and clears on arrival, completion, explicit cancellation, or adoption of a new or imported world. Storage failure leaves a session-only bearing. There is no new field in an exported game.
+- Unit coverage is in `tests/expeditionView.test.js`, `tests/atlas.test.js`, `tests/camera.test.js` and `tests/bearings.test.js`. To check by hand, open the atlas with M, track a keeper, switch scales and close the atlas. Rotate the map where supported. Reload and continue, then clear the compass. Confirm that the turn counter stayed put.
 
 ## Standing decisions
 Settled during the gameplay tasks (G01–G15) and still in force. Code comments cite them by number ("standing decision 11"); the numbers are kept from the original list, so gaps are decisions that no longer apply.
