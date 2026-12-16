@@ -278,6 +278,12 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 - [ ] Approve or revise the rest of the draft
 - [ ] Break it into tasks
 
+## Opening, exploration and navigation (2026-12-16)
+- [x] Illustrate the title, wanderer selection and opening story. Give each of the seven countries a horizon.
+- [x] Support inspection by hover or touch and hold. Put desktop shortcuts in the menu.
+- [x] Show the whole realm and explored ground in the atlas. Track journeys and known sites without revealing hidden ground or spending a turn.
+- [x] Restore the Pack portrait on Canvas and keep ceremony taps from opening a station.
+
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.
 2. Work only on the selected task and its necessary dependencies. If a dependency is missing, stop and report it rather than building unrelated features.

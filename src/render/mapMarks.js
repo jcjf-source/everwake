@@ -38,10 +38,18 @@ export const MARK_PATHS = Object.freeze({
   place: 'M12 2 20 12 12 22 4 12ZM12 9 14 12 12 15 10 12Z',
 });
 
-/** How high a name `wide` across and `px` tall goes, near `n`, to miss the marks in the picture and their labels (to the right of each that has one); null where there is no room. */
-export function clearOf(marks, n, wide, px) {
-  const hit = (y) => marks.some((m) => m.inside && Math.abs(m.y - y) < px * 0.6 + 9 && m.x + (m.label === '' ? 10 : 120) > n.x - wide / 2 && m.x - 8 < n.x + wide / 2);
-  for (let step = 0; step < 8; step++) for (const way of [-1, 1]) if (!hit(n.y + way * step * 8)) return n.y + way * step * 8;
+/** Try the middle of the country, then higher and lower on the same ground.
+ * A tiny view can omit a name rather than print it through a pin or caption. */
+export function clearOf(boxes, n, wide, px, width, height) {
+  if (n.x < wide / 2 + 4 || n.x > width - wide / 2 - 4) return null;
+  const half = px * 0.65;
+  for (let step = 0; step < 8; step++) {
+    for (const way of [-1, 1]) {
+      const y = n.y + way * step * 8;
+      if (y < half + 4 || y > height - half - 4) continue;
+      if (!boxes.some((b) => Math.abs(b.y - y) < half + b.h / 2 + 2 && Math.abs(b.x - n.x) < (wide + b.w) / 2 + 4)) return y;
+    }
+  }
   return null;
 }
 
@@ -50,9 +58,12 @@ export function clearOf(marks, n, wide, px) {
  * the landmarks' marks: `names` as `[{ x, y, name, hexes, calm }]`, `size`
  * the hexes' size in the picture. A country of which too little is mapped to
  * hold its name is left unnamed; a name steps up or down off the landmarks
- * (`marks`, as drawMapMarks takes them); one whose lord has fallen is in gold.
+ * and their measured captions. A country whose lord has fallen is in gold.
  */
-export function drawCountryNames(ctx, names, size, marks = []) {
+export function drawCountryNames(ctx, names, size, marks, width, height, rule) {
+  const boxes = marks.map(({ x, y }) => ({ x, y, w: 28, h: 28 }));
+  for (const { caption } of marks) if (caption) boxes.push({ ...caption, w: caption.w + 8, h: 20 });
+  if (rule) boxes.push(rule);
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -64,8 +75,9 @@ export function drawCountryNames(ctx, names, size, marks = []) {
     if ('letterSpacing' in ctx) ctx.letterSpacing = `${(px * 0.12).toFixed(1)}px`;
     const wide = ctx.measureText(n.name).width;
     if (wide > Math.max(110, across * 1.6)) continue;
-    const y = clearOf(marks, n, wide, px);
+    const y = clearOf(boxes, n, wide, px, width, height);
     if (y === null) continue;
+    boxes.push({ x: n.x, y, w: wide, h: px * 1.3 });
     ctx.strokeStyle = 'rgba(8, 12, 11, 0.7)';
     ctx.lineWidth = px * 0.22;
     ctx.strokeText(n.name, n.x, y);
@@ -87,16 +99,16 @@ export const markText = (m) => (m.inside || m.distance === null ? m.label : `${m
  * its label on the inward side; one in the picture has it to the right, or
  * to the left near the right edge. Pure: `widths[i]` is the measured width
  * of mark i's text.
- * @returns {Array<{ x: number, y: number }>}
+ * @returns {Array<{ x: number, y: number } | null>}
  */
-export function layoutLabels(marks, widths, width, height) {
-  const placed = [];
+export function layoutLabels(marks, widths, width, height, rule = null) {
+  const placed = rule ? [rule] : [];
   return marks.map((m, i) => {
     const w = widths[i];
     let x;
     let y;
     if (m.inside) {
-      x = m.x + GAP + w / 2 <= width - 4 ? m.x + GAP + w / 2 : m.x - GAP - w / 2;
+      x = m.x + GAP + w <= width - 4 ? m.x + GAP + w / 2 : m.x - GAP - w / 2;
       y = m.y;
     } else {
       x = m.x - Math.cos(m.angle) * (GAP + w / 2);
@@ -123,7 +135,7 @@ export function layoutLabels(marks, widths, width, height) {
 }
 
 /** Inked landmark seals. Return the same hit areas the player sees. */
-export function drawMapMarks(ctx, marks, width, height) {
+export function drawMapMarks(ctx, marks, width, height, rule) {
   ctx.save();
   ctx.font = `600 ${width < 480 ? 12 : 13}px "Plus Jakarta Sans", sans-serif`;
   ctx.textAlign = 'center';
@@ -132,7 +144,7 @@ export function drawMapMarks(ctx, marks, width, height) {
   ctx.lineCap = 'round';
   const texts = marks.map(markText);
   const widths = texts.map((t) => ctx.measureText(t).width);
-  const places = layoutLabels(marks, widths, width, height);
+  const places = layoutLabels(marks, widths, width, height, rule);
   const dark = '#06181c';
   // The important marks claim their captions first and are drawn last.
   for (let i = marks.length - 1; i >= 0; i--) {

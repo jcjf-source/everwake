@@ -29,13 +29,16 @@ function traceRing(ctx, project, origin, radius) {
   ctx.closePath();
 }
 
-function drawRule(ctx, view, width, height) {
+function drawRule(ctx, view, width, height, marks) {
   const unit = Math.sqrt(3) * view.size;
   const steps = [1, 2, 5, 10, 20, 50, 100].filter((n) => n * unit < Math.min(106, width * 0.23)).pop() ?? 1;
-  ctx.save();
-  const x = width / 2;
   const y = height - 12;
   const half = unit * steps / 2;
+  const pad = Math.max(half, 26);
+  const x = [width / 2, width - pad - 14, pad + 14].find((cx) =>
+    !marks.some((m) => m.y > y - 30 && Math.abs(m.x - cx) < pad + 16));
+  if (x == null || height < 160 || width < 140) return null;
+  ctx.save();
   ctx.font = '500 11px "Plus Jakarta Sans", sans-serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#e4d4b2';
@@ -51,6 +54,7 @@ function drawRule(ctx, view, width, height) {
   ctx.strokeStyle = '#e0bd7d';
   ctx.stroke();
   ctx.restore();
+  return { x, y: y - 6, w: pad * 2, h: 24 };
 }
 
 export function drawAtlasChart(ctx, view, width, height, { realm, radius, position, places, target, names, lookouts }) {
@@ -92,7 +96,6 @@ export function drawAtlasChart(ctx, view, width, height, { realm, radius, positi
     }
   }
   ctx.restore();
-  drawRule(ctx, view, width, height);
   // The tracked mark goes first for label placement, even on a busy chart.
   const list = places.filter((p) => p.distance > 0 && p.id !== target?.id);
   const here = places.find((p) => !p.distance);
@@ -115,8 +118,10 @@ export function drawAtlasChart(ctx, view, width, height, { realm, radius, positi
     ctx.stroke();
     ctx.restore();
   }
-  drawCountryNames(ctx, names, view.size, [...marks, ...lookouts]);
-  return drawMapMarks(ctx, marks, width, height);
+  const rule = drawRule(ctx, view, width, height, marks);
+  const pins = drawMapMarks(ctx, marks, width, height, rule);
+  drawCountryNames(ctx, names, view.size, [...pins, ...lookouts], width, height, rule);
+  return pins;
 }
 
 /** Prefer the nearest pin on touch. Labels are touch targets too. */

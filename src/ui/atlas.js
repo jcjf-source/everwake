@@ -30,13 +30,13 @@ export function atlasPlaces(game) {
   const { world, memory, player } = game;
   const places = [];
   const marked = new Set();
-  const add = (h, kind, label, group = 'journey', type = TYPES[kind]) => {
+  const add = (h, kind, label, group = 'journey', type = TYPES[kind], id = hexKey(h)) => {
     const key = hexKey(h);
     if (marked.has(key)) return;
     marked.add(key);
     const at = { q: h.q, r: h.r };
     places.push({
-      id: `${kind}/${key}`, at, kind, label, type, group, mapped: memory.isKnown(at),
+      id: `${kind}/${id}`, at, kind, label, type, group, mapped: memory.isKnown(at),
       distance: hexDistance(player.position, at), direction: bearingOf(player.position, at),
     });
   };
@@ -51,7 +51,8 @@ export function atlasPlaces(game) {
     if (known(l) && !isCalm(game, l.country)) add(l, 'lair', ENEMY_TYPES[countryDef(l.country).lord].name);
   }
   for (const l of openLeads(game)) {
-    add(l.revealed ? l.at : l.centre, 'lead', leadDef(l.id).name, 'journey', l.revealed ? 'Revealed' : 'Search area');
+    // A bearing follows its lead when the search circle becomes an exact site.
+    add(l.revealed ? l.at : l.centre, 'lead', leadDef(l.id).name, 'journey', l.revealed ? 'Revealed' : 'Search area', l.id);
   }
   for (const d of doorsToTry(game)) add(d, 'door', d.shut ? 'Shut until next expedition' : 'Unopened door');
   for (const p of world.pois) {

@@ -122,6 +122,7 @@ export function createMapPanel(el, handlers, report) {
   }
 
   function directory() {
+    last = null; // Ignore clicks on the previous page while the chart is repainting.
     tabs.forEach((b) => b.setAttribute('aria-pressed', String(tab === b.dataset.tab)));
     const brief = get('#atlas-brief');
     if (tab === 'lands') {

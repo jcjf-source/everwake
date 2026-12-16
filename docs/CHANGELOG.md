@@ -5,6 +5,13 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### From the first light to the far stair
+- Everwake opens at sunrise above the valley. The wanderer can be turned by dragging or tapping the portrait. The opening story has five illustrations, a skippable sequence and a musical phrase that returns at home.
+- Each country has a different horizon. A closer starting view, lighter mist over explored ground and a new arrangement of controls leave more room for the next step.
+- Hold a hex on a phone or hover over it on a computer to inspect it. The menu lists shortcuts for the map, Pack, Log, camera and zoom.
+- The atlas shows the full reach of the realm, the ground mapped so far and a directory of journeys, sites and countries. Track a keeper or another destination to carry a compass on the expedition. Tracking and looking around cost no turns. Save files are unchanged.
+- Fixed the Pack portrait on high-density screens and in browsers running without WebGL. Hurrying the ceremony on returning home no longer opens the station beneath the tap.
+
 ### The opening, and a sanctuary that keeps count
 - **A new world opens with a story.** The first time a player begins a world, five short beats are told over the sanctuary at night before the first step: the land sleeps, it stirs where you walk, others set out before you, a stair goes down behind three seals, and then the goal. The picture drifts and its light comes up beat by beat; a tap moves on, Skip or Escape ends it. It says nothing the lore keeps back (`ui/prologueText.js`). Heard to its end, the map does not repeat the goal over the land; skipped, it does.
 - **The ring of stones keeps count of the world.** Six deeds, each with a mark cut on a stone of the sanctuary: come home before the Wake breaks, beat a site's guard, the three seals of the stair, and the Stair-warden (a crown of rays round the great stone's sun). A mark is dark until its deed is done and burns gold after. They are read from the quests done and the keepers fallen (`systems/saga.js`): nothing new is saved, nothing is given or taken, and an old save shows its stones at once.
