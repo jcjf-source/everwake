@@ -54,6 +54,7 @@ import { hexToScreen, screenToHex } from '../render/gridView.js';
 import { BASE_HEX_SIZE } from '../render/camera.js';
 import { project } from '../render/tiltView.js';
 import { battleTileAt, drawBattle, lineupGround, lineupHex, lineupTiles, lineupView, lineupTiltView, lineupTiltGround, nameLiftOf, LINEUP_PLAYER } from '../render/battleArt.js';
+import { createHorizon } from '../render/horizon.js';
 import { hexEquals, hexToPixel } from '../world/hex.js';
 import { eventToCanvasPoint } from './pointerInput.js';
 import {
@@ -128,6 +129,7 @@ export function createBattlePanel(el, handlers, report) {
   let plateRoom = PLATE_ROOM;
   /** The plates have changed since they were last measured; and by how much the lowest then ran over (Infinity: not yet measured). */
   let plateDirty = false;
+  let roomKey = '';
   /** The title over the head of the picture: the figures are fitted under it (render/battleArt.js lineupTiltView). */
   const titleEl = el.dialog.querySelector('.battle-top');
   let plateOver = Infinity;
@@ -235,7 +237,7 @@ export function createBattlePanel(el, handlers, report) {
       if (node !== el.you) placed.push({ node, left, top: Math.round(c.y + under) + drop });
       // Its name over its head (css/battle.css --lift).
       if (node !== el.you) {
-        const lift = nameLiftOf(s * sc, node.dataset.type, view.kind === 'tilt');
+        const lift = nameLiftOf(s, node.dataset.type, view.kind === 'tilt', sc);
         if (lift > c.y - 18 - barFoot) low = true;
         node.style.setProperty('--lift', `${Math.round(under + lift) + drop}px`);
       }
@@ -260,7 +262,9 @@ export function createBattlePanel(el, handlers, report) {
   function coverOf() {
     const canvas = el.canvas.getBoundingClientRect();
     const handH = parseFloat(getComputedStyle(el.stage).getPropertyValue('--hand-h')) || 0;
-    let top = el.stage.getBoundingClientRect().bottom - handH;
+    // The cards rest on the hand layer, which stops above the bottom row
+    // of controls on phones. Use its resting position even while dragging.
+    let top = el.hand.getBoundingClientRect().bottom - handH;
     // (The weapon card the bar stands on counts whole: its frame and head stand a little over its moves.)
     const over = [...[el.cornerL, el.cornerR, el.bar].flatMap((box) => [...(box?.children ?? [])]), el.plays, el.glow, el.dialog.querySelector('#battle-weapon'), pouchBelt].filter(Boolean);
     for (const child of over) {
@@ -271,6 +275,7 @@ export function createBattlePanel(el, handlers, report) {
     return Math.max(0, Math.min(canvas.height * 0.6, canvas.bottom - top + 6));
   }
 
+  const horizon = createHorizon(() => surface.requestRepaint());
   const surface = attachCanvasSurface(el.canvas, (ctx, width, height) => {
     const sc = el.dialog.open ? handlers.scene() : null;
     let data;
@@ -336,6 +341,13 @@ export function createBattlePanel(el, handlers, report) {
     const line = lineupTiles(slots.length);
     const g = terrain3d();
     const cover = coverOf();
+    const key = `${width}:${height}:${Math.round(cover)}`;
+    if (roomKey !== key) {
+      roomKey = key;
+      plateRoom = PLATE_ROOM;
+      plateOver = Infinity;
+      plateDirty = true;
+    }
     const tileAt = battleTileAt(data.ground, data.worldOrigin, data.worldTileAt, data.worldHas);
     lastView = g ? lineupTiltView(line, width, height, plateRoom, data.ground.terrain, cover, titleEl ? Math.max(0, titleEl.getBoundingClientRect().bottom - el.canvas.getBoundingClientRect().top) : 0, slots.length, tileAt) : lineupView(line, width, height, plateRoom, cover);
     placePlates(lastView);
@@ -349,6 +361,7 @@ export function createBattlePanel(el, handlers, report) {
     }
     drawBattle(ctx, {
       width, height, view: lastView, topRoom: topRoom(), ...data, tileAt, slots, hovered, aim: rim,
+      horizon: data.inside ? null : horizon(data.ground.country, width, height),
       tiles: g ? lineupTiltGround(lastView, line) : lineupGround(lastView, width, height, line),
       gl: g, t: now() / 1000, motion,
       weatherState: g?.hasWeather ? (data.weatherStateFn?.() ?? null) : null,

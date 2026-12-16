@@ -134,15 +134,13 @@ const emblemBase = (s) => Math.max(12, Math.min(26, s * 0.3));
  * How far over its hex's centre (CSS px) the foot of an enemy's name stands: over its model (`tilt`: the 3D scene)
  * and over the largest mark drawn there, so the name keeps its place as what the enemy will do changes.
  */
-export function nameLiftOf(s, type, tilt) {
+export function nameLiftOf(s, type, tilt, scale = 1) {
   const top = ENEMY_MODEL_TOP[type] ?? 0.9;
-  return (tilt ? s * top * BATTLE_SCALE : s * 0.62) + 6 + 2.45 * emblemBase(s) * 1.2;
+  // Only the figure is foreshortened. The intent stays legible at the same
+  // screen size across the line, including the rays of an off-balance mark.
+  return (tilt ? s * scale * top * BATTLE_SCALE : s * 0.62) + 8 + 3.55 * emblemBase(s);
 }
 
-/** The figure the room over the heads is kept for, the height a name takes there (CSS px), and the smallest the figures are made for it. */
-const TALL = 'skeleton';
-const NAME_ROOM = 18;
-const NAME_SHRINK = 0.8;
 /** How far a line of three or more is moved to the right on a wide screen (CSS px). */
 const LINE_SHIFT = 100;
 
@@ -170,18 +168,28 @@ export function lineupTiltView(tiles, width, height, below = 0, terrain = 'grass
   const baseZoom = Math.min(LINEUP_MAX_HEX / BASE_HEX_SIZE, (width - 60) / spanX, (seen - 40) / (BASE_HEX_SIZE * 3.6));
   // Apply BATTLE_CAMERA.zoomMul, keeping a gentle ceiling on narrow viewports so everyone stays in frame.
   const narrow = width < 640;
-  const zoom = Math.max(0.25, baseZoom * (narrow ? Math.min(BATTLE_CAMERA.zoomMul, 1.25) : BATTLE_CAMERA.zoomMul));
+  const short = seen < 305;
+  const zoom = Math.max(0.25, short
+    ? Math.min(2.05, seen / 112, (width - 40) / spanX)
+    : baseZoom * (narrow ? Math.min(BATTLE_CAMERA.zoomMul, 1.25) : BATTLE_CAMERA.zoomMul));
 
   const z = terrainHeight(terrain);
-  const { angle, squash, perspective, shiftY } = BATTLE_CAMERA;
+  const { squash, shiftY } = BATTLE_CAMERA;
+  // A shallower turn on a short screen lets the line use its width. The
+  // flatter perspective keeps the front figure out of the hand of cards.
+  const angle = short ? -Math.PI / 6 : BATTLE_CAMERA.angle;
+  const perspective = short ? 3.6 : BATTLE_CAMERA.perspective;
   const ca = Math.cos(angle);
   const sa = Math.sin(angle);
   // Place the formation midpoint in the visible band above the hand/bar, plus BATTLE_CAMERA.shiftY.
-  const targetY = top + seen * 0.52 + (narrow ? shiftY * 0.45 : shiftY) - Math.min(28, Math.max(0, below - 70) * 0.35);
-  const clampedY = Math.max(top + seen * 0.34, Math.min(all - below * 0.72, targetY));
+  const targetY = top + seen * 0.52 + (short ? 0 : narrow ? shiftY * 0.45 : shiftY) - Math.min(28, Math.max(0, below - 88) * 0.65);
+  const clampedY = Math.max(top + seen * 0.34, Math.min(all - below * (short ? 0.85 : 0.72), targetY));
   // Shift camera along screen-vertical axis (accounting for view rotation) so midpoint lands at clampedY.
-  const deltaScreenY = clampedY - height / 2 + z * zoom;
-  const dY = deltaScreenY / (squash * zoom);
+  const deltaScreenY = clampedY - height / 2;
+  // Invert the perspective projection for the target row on a short screen.
+  // A purely orthographic shift misses by a whole health bar here.
+  const factor = short ? squash + deltaScreenY / (perspective * Math.max(height, 320)) : squash;
+  const dY = (deltaScreenY + z * zoom) / (factor * zoom);
   // A long line reaches to the weapon card at the left of a wide screen: it is moved over, clear of it.
   const dX = n >= 3 && width >= 900 ? LINE_SHIFT / zoom : 0;
   const cam = {
@@ -499,6 +507,7 @@ export function drawBattle(ctx, frame) {
       bare: lineupBare,
       clearings: backdrop.clearings,
       figures: [...backdrop.figures, ...figures3d],
+      horizon: frame.horizon,
       weather: frame.weather ?? 'clear',
       wakeBand: frame.wakeBand ?? 0,
       turn: frame.turn,
