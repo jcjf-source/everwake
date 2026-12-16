@@ -41,7 +41,7 @@ function make(tag, className, text) {
  *   onChoose: (choice: object) => { ok: boolean, reason?: string },
  *   locked?: (background: string) => string | null,
  *   foldLocked?: boolean, idPrefix: string }} handlers `locked`: why a background can't be chosen yet
- *   (the Company's Ledger step that opens it), or null when it can.
+ *   (the Company's Ledger step that opens it), or null when it can. `foldLocked`: those stand folded under the rest.
  */
 export function createWandererPicker(root, handlers) {
   const id = (name) => `${handlers.idPrefix}-${name}`;
@@ -94,7 +94,6 @@ export function createWandererPicker(root, handlers) {
   function swatches(field, label, options) {
     const heading = make('h3', 'pack-heading', label);
     heading.id = id(field);
-    heading.append(make('span', 'wanderer__colour'));
     const group = make('div', 'wanderer__swatches');
     group.setAttribute('role', 'radiogroup');
     group.setAttribute('aria-labelledby', heading.id);
@@ -170,14 +169,15 @@ export function createWandererPicker(root, handlers) {
     for (const btn of [...backgrounds.children]) {
       const locked = handlers.locked?.(btn.dataset.value);
       if (!locked) continue;
+      // The tile as a locked one looks (render), but nothing to press.
       const row = make('div', 'wanderer__bg is-locked');
-      const text = btn.querySelector('.pack-row__text');
-      text.append(make('span', 'pack-row__detail wanderer__locked', locked));
-      row.append(text);
+      btn.querySelector('.pack-row__name').prepend(glyphNode('lock', 'glyph wanderer__lock'));
+      btn.querySelector('.pack-row__text').append(make('span', 'pack-row__detail wanderer__locked', locked));
+      row.append(...btn.children);
       list.append(row);
       btn.remove();
     }
-    summary.append(glyphNode('lock', 'glyph'), `Unlock with insight (${list.children.length})`);
+    summary.append(glyphNode('lock', 'glyph wanderer__lock'), `Not yet open (${list.children.length})`);
     future.append(summary, list);
     future.hidden = !list.children.length;
   }
@@ -185,8 +185,7 @@ export function createWandererPicker(root, handlers) {
   message.setAttribute('aria-live', 'polite');
 
   const bgSection = make('div', 'wanderer__bg-section');
-  bgSection.append(bgHeading, backgrounds, message);
-  if (handlers.foldLocked) bgSection.append(future);
+  bgSection.append(bgHeading, backgrounds, ...(handlers.foldLocked ? [future] : []), message);
 
   root.replaceChildren(top, bgSection);
 
@@ -220,7 +219,6 @@ export function createWandererPicker(root, handlers) {
         const on = b.dataset.value === value;
         b.setAttribute('aria-checked', String(on));
         b.tabIndex = on ? 0 : -1;
-        if (on) group.previousElementSibling.querySelector('.wanderer__colour').textContent = b.title;
       }
     }
     for (const btn of backgrounds.children) {
