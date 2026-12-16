@@ -25,11 +25,6 @@
 }
 
 :root {
-  /* Light from the lantern, used for navigation and selections. */
-  --lantern: #efcb88;
-  --lantern-hi: #ffebbb;
-  --lantern-rim: rgba(224, 180, 109, 0.52);
-  --deep-pine: #0b191c;
   /* ---- Core Fjord Slate & Frost-Ash 8-Color Palette ---- */
   --fjord-abyss: #141619;   /* Abyssal Slate: deepest recesses, tracks, wells */
   --fjord-wet: #1d2024;     /* Wet Fjord: primary monolithic slab surface */
