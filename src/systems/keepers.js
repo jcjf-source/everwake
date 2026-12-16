@@ -14,13 +14,16 @@
  *    health (`wardenHealth`, systems/sites.js): the seal that was not needed
  *    is worth breaking. (A world with only as many keepers as are needed
  *    has no seal to spare, and its warden is whole.)
+ *  - The warden takes up the keepers' marks in its second phase (data/enemies.js
+ *    ASPECTS): the mark of a keeper that has fallen is cracked, and weaker
+ *    (`crackedSeals`, systems/battleFlow.js startBattle).
  *  - The keeps are known from the first day, as the pass is (`knowKeeps`,
  *    core/game.js): pinned on the map, so the three are journeys to plan,
  *    not places to stumble on.
  *
  * Simulation only (no DOM).
  */
-import { ENEMY_TYPES } from '../data/enemies.js';
+import { ASPECTS, ASPECT_IDS, ENEMY_TYPES } from '../data/enemies.js';
 import { KEEPERS } from '../data/expeditionTuning.js';
 
 /** Is an enemy of type `id` a keeper of the stair's seals? */
@@ -47,6 +50,9 @@ export function spareSealBroken(game) {
 
 /** The health a guardian of `maxHealth` comes to its fight with: all of it, less KEEPERS.wardenHurt once the spare seal is broken too. */
 export const wardenHealth = (game, maxHealth) => (spareSealBroken(game) ? Math.max(1, maxHealth - Math.round(maxHealth * KEEPERS.wardenHurt)) : maxHealth);
+
+/** The marks of the seals broken (data/enemies.js ASPECTS ids): all but those whose keeper still stands. */
+export const crackedSeals = (game) => ASPECT_IDS.filter((a) => !keepersOf(game).some((e) => e.type === ASPECTS[a].keeper && e.health > 0));
 
 /** The keeps still held, as the world's own sites: `[{ q, r, … }]` (a keeper's `site` is its ruin's hex). */
 export const keepsHeld = (game) => keepersOf(game).filter((e) => e.health > 0).map((e) => game.world.poiAt(e.site)).filter(Boolean);
