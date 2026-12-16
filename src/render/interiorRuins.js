@@ -36,6 +36,8 @@ import { FOG } from '../world/mapMemory.js';
 import { hashCoords } from '../core/hash.js';
 import { RUIN_SETS } from './ruinSets.js';
 import { darkAt } from './insideDark.js';
+import { roomDressings, bayLook } from './ruinDressings.js';
+import { SET_TINT, stoneTint, courseKey, postKey } from './ruinStone.js';
 
 const SQ3 = Math.sqrt(3);
 /** Half the width of a hex: from its middle to a side. */
@@ -357,9 +359,6 @@ export function riseAt(rise, angle = 0) {
 
 // ---------------------------------------------------------------- what stands where
 
-/** Each set's own look for the pieces built for inside (figureModels.js): multiplied into their colours. */
-const SET_TINT = Object.freeze({ ashlar: Object.freeze([0.98, 0.97, 0.86]), cloister: Object.freeze([1.08, 1.07, 1.04]) });
-const COURSES = Object.freeze(['ruinCourse', 'ruinCourseB', 'ruinCourseC']);
 
 /**
  * What each kind of room holds in its bays, by its tell (systems/interior.js tellOfEvent): the two at the far end from
@@ -410,10 +409,19 @@ const dressed = new WeakMap();
 /** All of a ruin's figures: those that stand `still`, and those `rising` out of the ground by the turn of the map (`rise`) to their height `tall`. */
 function dress(plan, { layout, chambers, site, y, stateAt, set }) {
   const pieces = RUIN_SETS[set];
-  const tint = SET_TINT[set];
   const still = [];
   const risen = [];
   const roll = (n, salt) => hashCoords(site.q * 97 + n, site.r, salt);
+
+  // ---- the stone's colour (ruinStone.js): by the set, the kind of room, the place and the site's dice.
+  /** The kind of room `id` is, as the stone knows it: the court, a passage, or what a chamber is by its tell. */
+  const kindOf = new Map(plan.rooms.map((r) => [r.id, r.kind === 'chamber' ? ROOM_KINDS[chambers.find((c) => c.index === r.index)?.tell]?.name ?? 'hall' : r.kind]));
+  const roomAt = (p) => { let best = null; let near = Infinity; for (const r of plan.rooms) { const d = r.half > 0 ? Math.hypot(p.x - r.at.x, p.z - r.at.z) - r.half : Math.min(...r.hexes.map((h) => Math.hypot(p.x - at(h).x, p.z - at(h).z))); if (d < near) { near = d; best = r; } } return best; };
+  /** The ends of every way through: a length of wall that stops at one is of dressed stone. */
+  const jambs = new Set([...plan.doors, ...(plan.gate ? [plan.gate] : [])].flatMap((d) => [-1, 1].map((e) => pointKey({ x: d.x + e * d.nz * d.len / 2, z: d.z - e * d.nx * d.len / 2 }))));
+  const byDoor = (w) => [-1, 1].some((e) => jambs.has(pointKey({ x: w.x + e * w.nz * w.len / 2, z: w.z - e * w.nx * w.len / 2 })));
+  /** The tint of `part` in a room of `room`'s kind; `n` and `run`: whose dice (a length's, and its run of wall's). */
+  const stone = (part, room, n, run, more) => stoneTint({ set, part, room, wear: 0.6 * roll(run, 680) + 0.4 * roll(n, 681), hue: roll(n, 682), ...more });
 
   /** The veil over what belongs to `owners`, or null where none has been seen; and whether any of them still stands. */
   const shown = (owners) => {
@@ -442,21 +450,26 @@ function dress(plan, { layout, chambers, site, y, stateAt, set }) {
     const turn = frontTurn(w.nx, w.nz);
     if (!s.stands) {
       // Where its floor has fallen the wall is down: now and then a heap of it lies at the edge.
-      if (roll(i, 610) < 0.4) put(pick(pieces.low, roll(i, 611)), w, turn + (roll(i, 612) - 0.5), s.veil, { scale: 0.7, y: y - 0.08, bright: 0.8 });
+      if (roll(i, 610) < 0.4) put(pick(pieces.low, roll(i, 611)), w, turn + (roll(i, 612) - 0.5), s.veil, { scale: 0.7, y: y - 0.08, bright: 0.8, tint: stone('rubble', kindOf.get(w.room), i, w.run) });
       return;
     }
-    put(COURSES[Math.floor(roll(i, 601) * COURSES.length)], w, turn + (roll(i, 602) < 0.5 ? Math.PI : 0), s.veil, { sx: w.len, tint });
+    const room = kindOf.get(w.room);
+    const door = byDoor(w);
+    const look = { outer: w.outer, door, heart: w.heart };
+    put(courseKey({ set, room, door, heart: w.heart, roll: roll(i, 601), byRun: roll(w.run, 605) }), w, turn + (roll(i, 602) < 0.5 ? Math.PI : 0), s.veil, { sx: w.len, tint: stone('course', room, i, w.run, look) });
     if (!w.outer && w.of < 2 && w.len < 0.9) return;
     const tall = tallPiece(w, set, roll(w.run, 603), roll(i, 604));
-    if (tall) rising(tall.key, w, turn, s.veil, w.rise, 1.4, { sx: w.len * (tall.sx ?? 0.94), sy: (tall.sy ?? 1) * (w.heart ? 1.28 : 1) });
+    if (tall) rising(tall.key, w, turn, s.veil, w.rise, 1.4, { sx: w.len * (tall.sx ?? 0.94), sy: (tall.sy ?? 1) * (w.heart ? 1.28 : 1), tint: stone('tall', room, i, w.run, look) });
   });
 
   // ---- corners
   plan.posts.forEach((p, i) => {
     const s = shown(p.owners);
     if (!s?.stands) return;
-    put('ruinPost', p, Math.floor(roll(i, 620) * 6) * DEG60, s.veil, { tint, sy: p.door ? 1.25 : 0.95 });
-    if (roll(i, 621) < 0.72 || p.heart || p.door) rising(pieces.column[0], p, Math.floor(roll(i, 622) * 6) * DEG60, s.veil, p.rise, 1.6, { scale: p.heart ? 0.95 : 0.8, sy: p.heart ? 1.3 : 1 });
+    const room = kindOf.get(roomAt(p)?.id) ?? 'hall';
+    const look = { door: p.door, heart: p.heart };
+    put(postKey({ set, door: p.door, roll: roll(i, 623) }), p, Math.floor(roll(i, 620) * 6) * DEG60, s.veil, { tint: stone(p.gate ? 'gate' : 'post', room, i + 400, i + 400, look), sy: p.door ? 1.25 : 0.95 });
+    if (roll(i, 621) < 0.72 || p.heart || p.door) rising(pieces.column[0], p, Math.floor(roll(i, 622) * 6) * DEG60, s.veil, p.rise, 1.6, { scale: p.heart ? 0.95 : 0.8, sy: p.heart ? 1.3 : 1, tint: stone(p.gate ? 'gate' : 'pillar', room, i + 400, i + 400, look) });
   });
 
   // ---- doorways, and the way out
@@ -464,30 +477,33 @@ function dress(plan, { layout, chambers, site, y, stateAt, set }) {
   for (const d of plan.doors) {
     const s = shown(d.owners);
     if (!s?.stands || !d.framed) continue;
-    put('ruinSill', d, frontTurn(d.nx, d.nz), s.veil, { tint });
-    rising(arch, d, frontTurn(d.nx, d.nz), s.veil, d.rise, 1.8, { sx: 1.22, sy: set === 'ashlar' ? 2.1 : 1.8, sz: 1 });
+    const room = kindOf.get(d.rooms[0]) ?? 'hall';
+    const n = 500 + Math.round(d.x * 7 + d.z * 13);
+    put('ruinSill', d, frontTurn(d.nx, d.nz), s.veil, { tint: stone('sill', room, n, n) });
+    rising(arch, d, frontTurn(d.nx, d.nz), s.veil, d.rise, 1.8, { sx: 1.22, sy: set === 'ashlar' ? 2.1 : 1.8, sz: 1, tint: stone('arch', room, n, n) });
   }
   if (plan.gate) {
     const s = shown([layout.mouth]);
     if (s) {
       const g = plan.gate;
       const turn = frontTurn(g.nx, g.nz);
-      put('ruinThreshold', g, turn, s.veil, { lit: 0.9, light: { color: 0xcce2ee, power: 1.1, reach: 1.9, y: 0.5, pulse: 'steady' } });
-      rising(arch, g, turn, s.veil, g.rise, 1.8, { sx: 1.22, sy: set === 'ashlar' ? 2.1 : 1.8 });
+      put('ruinThreshold', g, turn, s.veil, { lit: 0.9, light: { color: 0xcce2ee, power: 1.1, reach: 1.9, y: 0.5, pulse: 'steady' }, tint: stone('gate', 'passage', 700, 700) });
+      rising(arch, g, turn, s.veil, g.rise, 1.8, { sx: 1.22, sy: set === 'ashlar' ? 2.1 : 1.8, tint: stone('gate', 'passage', 700, 700) });
     }
   }
 
   // ---- the piers that stand in a great hall: broken off low, as floor lies behind them from every side
   plan.piers.forEach((p, i) => {
     const s = shown(p.owners);
-    if (s?.stands) put('ruinPier', p, roll(i, 630) * 6.28, s.veil, { tint });
+    if (s?.stands) put('ruinPier', p, roll(i, 630) * 6.28, s.veil, { tint: stone('pier', kindOf.get(p.room), i + 800, i + 800, { heart: true }) });
   });
 
   plan.columns.forEach((c, i) => {
     const s = shown(c.owners);
     if (!s?.stands) return;
-    put('ruinPost', c, i * DEG60, s.veil, { tint, scale: 1.25, sy: 0.9 });
-    if (roll(i, 632) < 0.8) rising(pieces.column[0], c, Math.floor(roll(i, 631) * 6) * DEG60, s.veil, c.rise, 1.6, { scale: 0.95, sy: 1.4 });
+    const room = kindOf.get(c.room);
+    put(postKey({ set, roll: roll(i, 633) }), c, i * DEG60, s.veil, { tint: stone('column', room, i + 900, i + 900), scale: 1.25, sy: 0.9 });
+    if (roll(i, 632) < 0.8) rising(pieces.column[0], c, Math.floor(roll(i, 631) * 6) * DEG60, s.veil, c.rise, 1.6, { scale: 0.95, sy: 1.4, tint: stone('pillar', room, i + 900, i + 900, { heart: true }) });
   });
 
   // ---- what the rooms hold
@@ -509,11 +525,18 @@ function dress(plan, { layout, chambers, site, y, stateAt, set }) {
       const glow = thing === 'candles';
       put(thing, b, frontTurn(-Math.cos(b.angle), -Math.sin(b.angle)) + (roll(n * 7 + i, 641) - 0.5) * 0.3, s.veil, {
         lit: glow ? (done ? 0.1 : 1) : 0, bright: done ? 0.82 : 1,
+        // [dressings] Each room's own light and tint for what stands in it (ruinDressings.js).
+        ...bayLook({ name: kind?.name ?? 'court', thing, done, set, heart: !!r.heart }),
       });
     });
+    // [dressings] What lies on this room's floor and hangs on its walls (ruinDressings.js).
+    for (const d of roomDressings({ room: r, name: kind?.name ?? 'court', plan, set, done, roll: (k, salt) => roll(n * 31 + k, salt) })) {
+      const s = shown(d.owners);
+      if (s?.stands) put(d.key, d, d.turn ?? 0, s.veil, d.extra);
+    }
     if (r.heart) {
       const s = shown([r.hex]);
-      const glow = { tint, lit: done ? 0 : 0.5 };
+      const glow = { tint: SET_TINT[set], lit: done ? 0 : 0.5 };
       // (The inlay lies about the middle and out over the sides, so it is as dark as the floor is there.)
       const rim = [0, 1, 2, 3, 4, 5].map((d) => shaded(0, r.at.x + Math.cos(sideAngle(d)) * 0.8, r.at.z + Math.sin(sideAngle(d)) * 0.8));
       if (s?.stands) put('heartInlay', r.at, 0, s.veil, { ...glow, scale: r.half > 3 ? 1.2 : 1, veil: 1 - (1 - s.veil) * (1 - rim.reduce((a, b) => a + b, 0) / 6) });
@@ -567,22 +590,24 @@ export const RUIN_ARENA = Object.freeze({ back: -4.05, side: 10.2, from: -8.4, t
 export function ruinArenaFigures(groundY, { site = { q: 0, r: 0 }, set = 'ashlar' } = {}) {
   const { back, side, from, to, scale } = RUIN_ARENA;
   const pieces = RUIN_SETS[set];
-  const tint = SET_TINT[set];
   const y = groundY({ q: 0, r: 0 });
   const out = [];
   const put = (key, x, z, turn, extra = {}) => out.push({ key, x, y, z, turn, veil: 0, lit: 0, bright: 1, ghost: false, lamp: false, scale, ...extra });
   const roll = (n, salt) => hashCoords(site.q * 97 + n, site.r, salt);
+  /** The stone's colour, as inside (ruinStone.js): a hall lit by braziers, so sooted here and there. */
+  const stone = (part, n, run) => stoneTint({ set, part, room: 'hall', outer: true, wear: 0.6 * roll(run, 680) + 0.4 * roll(n, 681), hue: roll(n, 682) });
   /** A wall from (x, z) on along (dx, dz), `n` lengths, its front facing (fx, fz). */
   const wall = (x, z, dx, dz, n, fx, fz, salt) => {
     const turn = frontTurn(fx, fz);
     for (let i = 0; i < n; i++) {
       const px = x + dx * (i + 0.5) * scale;
       const pz = z + dz * (i + 0.5) * scale;
-      put(COURSES[Math.floor(roll(i, salt) * 3)], px, pz, turn, { tint });
+      const run = salt + Math.floor(i / 3);
+      put(courseKey({ set, room: i % 3 === 1 ? 'guardroom' : 'hall', roll: roll(i, salt) }), px, pz, turn, { tint: stone('course', salt + i, run) });
       const w = { of: 3, place: i % 3 };
       const t = tallPiece(w, set, roll(Math.floor(i / 3), salt + 1), 0.15 + 0.85 * roll(i, salt + 2));
-      put(t.key, px - fx * 0.04, pz - fz * 0.04, turn, { sx: t.sx, sy: (t.sy ?? 1) * 1.15 });
-      if (i % 3 === 0) put(pieces.column[0], x + dx * i * scale + fx * 0.75, z + dz * i * scale + fz * 0.75, roll(i, salt + 3) * 6.28, { scale: scale * 1.05, sy: 1.25 });
+      put(t.key, px - fx * 0.04, pz - fz * 0.04, turn, { sx: t.sx, sy: (t.sy ?? 1) * 1.15, tint: stone('tall', salt + i, run) });
+      if (i % 3 === 0) put(pieces.column[0], x + dx * i * scale + fx * 0.75, z + dz * i * scale + fz * 0.75, roll(i, salt + 3) * 6.28, { scale: scale * 1.05, sy: 1.25, tint: stone('pillar', salt + i, run) });
     }
   };
   const along = Math.round((side - from) / scale);
