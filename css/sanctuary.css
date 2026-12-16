@@ -236,6 +236,10 @@
   border-color: rgba(157, 180, 193, 0.25);
 }
 .arrival[hidden] { display: none; }
+/* While the report is up, a label it would stand on keeps to its right. */
+@media (min-width: 900px) and (min-height: 561px) and (min-aspect-ratio: 1/1) {
+  .sanctuary-dialog[data-stage="arrival"] #station-workbench { left: max(var(--x), calc(50% - 50vw + 30.5rem)); }
+}
 .arrival__kicker { margin: 0; font-size: var(--fs-xs); font-weight: 700; letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--gold); }
 .world-dialog .arrival__title { margin: 0; font-size: var(--fs-xxl); }
 .world-dialog .arrival__title::after { display: none; }
@@ -353,8 +357,8 @@
 .station[data-new]::before {
   content: "New";
   position: absolute;
-  top: -0.6rem;
-  left: 1.2rem;
+  top: -0.85rem;
+  left: 2.85rem;
   padding: 0.05rem 0.4rem;
   border-radius: var(--r-xs);
   background: var(--gold-hi);
@@ -406,14 +410,17 @@
   padding: max(1rem, env(safe-area-inset-top)) 1.25rem 0.8rem;
   border-bottom: 1px solid var(--gold-line);
   display: flex;
-  flex-direction: column;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
   gap: 0.75rem;
 }
-.station-panel__back { align-self: flex-start; white-space: nowrap; }
-.station-panel__title-row { display: flex; align-items: center; gap: 0.9rem; }
+/* The way back is at the head's right, where every other panel has its close key. */
+.station-panel__back { flex: none; white-space: nowrap; }
+.station-panel__title-row { display: flex; align-items: center; gap: 0.9rem; min-width: 0; }
 .station-panel__art {
-  width: 8.5rem;
-  height: 5.6rem;
+  width: 7.2rem;
+  height: 4.75rem;
   flex: none;
   border-radius: var(--r-md);
   border: 1px solid var(--gold-line);
@@ -480,29 +487,49 @@
   .station {
     position: relative; left: auto; top: auto; translate: none; white-space: normal;
     border-radius: var(--r-md); border: 1px solid rgba(157, 180, 193, 0.28);
-    background: rgba(12, 13, 15, 0.72); padding: 0.45rem 0.65rem;
+    background: rgba(12, 13, 15, 0.72); padding: 0.45rem 0.5rem; gap: 0.45rem;
   }
+  .station__name { font-size: var(--fs-m); }
   .station:hover { translate: none; }
   .sanctuary__foot #set-out { width: 100%; }
   .station-panel { width: 100%; border-left: 0; }
-  .station-panel__art { width: 6rem; height: 4rem; }
+  .station-panel__head { padding: max(0.75rem, env(safe-area-inset-top)) 0.9rem 0.7rem; }
+  .station-panel__back { padding: 0 0.85rem; }
+  .station-panel__back-to { display: none; }
+  .station-panel__art { width: 4.2rem; height: 3.4rem; }
+  .station-panel__title-row { gap: 0.7rem; }
+  .world-dialog .station-panel__title { font-size: var(--fs-xl); }
+  .station-panel__body { padding-inline: 0.9rem; }
+  /* Four stores on one line, above the cards. */
+  .sanctuary__top { padding: 0.35rem 0.4rem 0.35rem 0.6rem; row-gap: 0.15rem; }
+  .sanctuary__stores { justify-content: space-between; }
+  .sanctuary__stores .chip { padding-inline: 0.15rem; }
+  /* An odd one out is not left beside a hole: the gate, last, takes its row. */
+  .sanctuary-dialog[data-odd] #station-gate { grid-column: 1 / -1; }
+  .station[data-new]::before { top: -0.6rem; left: 2.6rem; }
 }
 /* Little height (a phone on its side): the card keeps to its words, the buttons to their names. */
 @media (max-height: 560px) {
-  .arrival { width: min(20rem, 40vw); padding: 0.7rem 0.8rem; gap: 0.4rem; }
-  .world-dialog .arrival__title { font-size: var(--fs-xl); }
+  .arrival { width: min(20rem, 36vw); padding: 0.7rem 0.8rem; gap: 0.4rem; }
+  .world-dialog .arrival__title { font-size: var(--fs-l); }
+  .saga-strip { text-align: left; }
   .arrival .arrival__tiles, .arrival__line { display: none; }
   .station { min-height: 2.4rem; padding: 0.2rem 0.7rem 0.2rem 0.25rem; }
   .station__icon { width: 1.8rem; height: 1.8rem; }
   .station__name { font-size: var(--fs-m); }
   .station__status { display: none; }
-  .sanctuary__top { max-width: 55vw; }
+  /* The picture is cut at its head and foot here: a label keeps under the stores' bar, and on the screen. */
+  .station { top: clamp(calc(50% - 50dvh + 6.3rem), var(--y), calc(50% + 50dvh - 0.5rem)); }
+  .sanctuary__top { max-width: none; padding: 0.15rem 0.2rem 0.15rem 0.35rem; gap: 0.2rem; flex-wrap: nowrap; }
+  .sanctuary__stores { flex-wrap: nowrap; gap: 0; }
+  .sanctuary__stores .chip, .sanctuary__top .sanctuary-chip { padding-inline: 0.2rem; font-size: var(--fs-xs); min-height: 1.6rem; }
   /* A hint takes the arrival card's place while it is up: there is no room for both. */
   .sanctuary__layout > .hint-dock { top: max(0.75rem, env(safe-area-inset-top)); right: auto; left: max(0.75rem, env(safe-area-inset-left)); width: min(24rem, 40vw); }
   .sanctuary__layout:has(.hint-dock .hint:not([hidden])) .arrival { display: none; }
   .station-panel { width: min(40rem, 72vw); }
-  .station-panel__head { flex-direction: row; align-items: center; padding-top: 0.6rem; }
-  .station-panel__art { display: none; }
+  .station-panel__head { padding-block: max(0.45rem, env(safe-area-inset-top)) 0.45rem; }
+  .station-panel__art, .station-panel__back-to { display: none; }
+  .station-panel__titles { flex-direction: row; align-items: center; gap: 0.9rem; }
   .world-dialog .station-panel__title { font-size: var(--fs-xl); }
   .station-panel .world-dialog__note { display: none; }
 }
@@ -564,8 +591,11 @@
 .sanctuary-dialog .pack-row > .pack-row__note { align-self: center; }
 /* Prices one width, so the buttons of a list line up. */
 .pack-button__cost { min-width: 3.2em; justify-content: center; font-variant-numeric: tabular-nums; }
+/* A price past what you have, in the colour a short cost has on every chip. */
+.pack-button__cost[data-short] { color: var(--tone-loss); }
 /* The Graphics choice: each word whole. */
-@media (min-width: 481px) { #quality-control .hud-button { flex: 1 0 auto; padding: 0 0.6rem; } }
+#quality-control .hud-button { flex: 1 0 auto; padding: 0 0.6rem; }
+@media (max-width: 480px) { #quality-control .hud-button { padding: 0 0.3rem; } }
 @media (max-width: 720px), (max-aspect-ratio: 1/1) {
   .sanctuary__foot #set-out { background-color: #1e1613; } /* nothing shows through the plate */
   .sanctuary__stations { padding-bottom: 0.25rem; }
@@ -1017,9 +1047,17 @@
 .crossing[data-phase="words"] .crossing__sub { opacity: 0.9; }
 /* Little height (a phone on its side): the home card keeps to its side of the stores. */
 @media (max-height: 560px) {
-  .sanctuary-dialog[data-stage="home"] .arrival { width: min(20rem, 40vw); padding: 0.6rem 0.8rem 0.7rem; }
+  .sanctuary-dialog[data-stage="home"] .arrival { width: min(20rem, 36vw); padding: 0.6rem 0.8rem 0.7rem; }
   .arrival__voice { font-size: var(--fs-s); }
-  .prologue__words { bottom: 0.5rem; padding-block: 1rem 0.6rem; }
+  /* The opening: the words smaller and low, and each shot set so that what they speak of stands clear above them. */
+  .prologue__words { bottom: 0; width: min(52rem, 100vw); padding: 1.1rem 1.5rem max(0.6rem, env(safe-area-inset-bottom)); }
+  .prologue__line { font-size: 1.3rem; line-height: 1.3; }
+  .prologue__hint { margin-top: 0.45rem; }
+  .prologue[data-title] .prologue__line { font-size: 2.4rem; }
+  .prologue[data-shot="stir"] .prologue__world { --zoom: 1.08; --pan-y: 1%; }
+  .prologue[data-shot="fire"] .prologue__world { --zoom: 1.26; --pan-y: -25%; }
+  .prologue[data-shot="gate"] .prologue__world { --zoom: 1.14; --pan-y: -2%; }
+  .prologue[data-shot="stone"] .prologue__world { --zoom: 1.2; --pan-y: 12%; }
 }
 
 /* ================================================================ Keepsakes in the scene (2026-12-16)

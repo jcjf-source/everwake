@@ -786,6 +786,8 @@ export function createInventoryPanel(el, handlers) {
     render();
     if (typeof el.dialog.showModal === 'function') el.dialog.showModal();
     else el.dialog.setAttribute('open', '');
+    // Opened on its close key: on the first slot, that slot's description would open over the table.
+    el.dialog.querySelector('.pack-table__close')?.focus({ preventScroll: true });
   }
 
   function close() {

@@ -143,6 +143,7 @@
   font-style: italic;
   font-size: clamp(1rem, 2.6vh + 0.3rem, 1.35rem);
   letter-spacing: 0.05em;
+  text-wrap: balance;
   color: var(--cream-100);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.8);
 }
@@ -189,7 +190,7 @@
   transition: opacity var(--dur-med) var(--ease-out), scale var(--dur-med) var(--ease-out);
 }
 .title-item::before { left: 0.5rem; transform-origin: right; }
-.title-item::after { right: 0.5rem; rotate: 180deg; transform-origin: right; }
+.title-item::after { right: 0.5rem; background: linear-gradient(to left, transparent, var(--gold-300)); transform-origin: left; }
 .title-item:hover, .title-item:focus-visible { color: var(--gold-300); }
 .title-item:hover::before, .title-item:hover::after, .title-item:focus-visible::before, .title-item:focus-visible::after { opacity: 1; scale: 1 1; }
 .title-item:focus-visible { outline: 1px solid var(--gold-line); outline-offset: -0.3rem; }
@@ -217,6 +218,7 @@
   text-indent: 0;
   text-transform: none;
   white-space: normal;
+  text-wrap: balance;
   color: var(--cream-100);
 }
 .title-item[hidden], .title-item__sub[hidden] { display: none; }
@@ -301,14 +303,15 @@
   transition: color var(--dur-med) var(--ease-out);
 }
 .title-sound:hover, .title-sound:focus-visible { color: var(--gold-300); }
-.title-sound:focus-visible { outline: 1px solid var(--gold-line); }
+.title-sound:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 .title-sound__cross { display: none; }
 .title-sound[aria-pressed="false"] .title-sound__waves { display: none; }
 .title-sound[aria-pressed="false"] .title-sound__cross { display: inline; }
 
 /* A narrow screen: the choices drawn in a little; the corner switch is its mark alone. */
 @media (max-width: 30rem) {
-  .title-item { padding: 0 1.6rem; letter-spacing: 0.16em; text-indent: 0.16em; }
+  .title-tag { font-size: min(1.15rem, 4.5vw); letter-spacing: 0.02em; white-space: nowrap; }
+  .title-item { padding: 0 2.2rem; letter-spacing: 0.16em; text-indent: 0.16em; }
   .title-item--lead { padding-top: 0.2rem; padding-bottom: 0.45rem; }
   .title-wake { font-size: var(--fs-m); letter-spacing: 0.2em; text-indent: 0.2em; }
   .title-wake::before, .title-wake::after { width: 1.5rem; }

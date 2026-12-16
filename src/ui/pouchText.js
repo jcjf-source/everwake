@@ -89,7 +89,7 @@ export const DISCIPLINE_TEXT = Object.freeze({
 export const NO_MASTERY = 'Nothing mastered yet. Beat the guard of a site and you can master a technique from your deck: it then starts in your deck on every expedition, and keeps any hone you give it.';
 
 /**
- * The mastered techniques as rows (systems/deck.js masteryView): `[{ id, name, detail, forget: { text, label, disabled } }]`.
+ * The mastered techniques as rows (systems/deck.js masteryView): `[{ id, name, detail, next, forget: { text, label, disabled } }]`.
  * `armed`: the id whose Forget has been pressed once; its button then asks to be pressed again.
  */
 export function masteryRows(view, armed = null) {
@@ -99,8 +99,9 @@ export function masteryRows(view, armed = null) {
     const sure = armed === m.id;
     return {
       id: m.id, name,
-      // Its rank (systems/deck.js): what it is, and how to take it higher.
-      detail: `Rank ${RANK[m.rank] ?? 'I'} · ${def.cost} energy · ${def.about}${m.rank === 3 || (m.max === 2 && m.rank === 2) ? ' (second nature: it takes no place, and counts twice towards its disciplines)' : m.honed ? ' (honed for good; beat a guard to make it second nature)' : ' (hone it on an expedition and it stays honed; or beat a guard to rank it up)'}`,
+      // Its rank (systems/deck.js) and what it does, and (`next`) how to take it higher.
+      detail: `Rank ${RANK[m.rank] ?? 'I'} · ${def.cost} energy · ${def.about}`,
+      next: m.rank === 3 || (m.max === 2 && m.rank === 2) ? 'Second nature: it takes no place, and counts twice towards its disciplines.' : m.honed ? 'Honed for good. Beat a guard to make it second nature.' : 'Hone it on an expedition and it stays honed, or beat a guard to rank it up.',
       forget: {
         text: sure ? 'Forget for good?' : 'Forget',
         label: sure ? `Press again to forget ${name}: it will no longer start in your deck`

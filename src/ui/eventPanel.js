@@ -687,7 +687,9 @@ export function createEventPanel(el, handlers) {
     advance();
   }
 
-  const close = () => { if (el.dialog.open) el.dialog.close(); };
+  /** The scene is wanted: from show() until it is done. */
+  let up = false;
+  const close = () => { up = false; if (el.dialog.open) el.dialog.close(); };
 
   el.dialog.addEventListener('pointerdown', () => { if (introOn) skipIntro(true); else if (lootBusy()) skipLoot(true); });
   el.options.addEventListener('click', (e) => {
@@ -700,7 +702,11 @@ export function createEventPanel(el, handlers) {
     if (b) choose(b.dataset.option === 'skip' ? null : Number(b.dataset.option));
   });
   el.next.addEventListener('click', goOn);
-  el.dialog.addEventListener('close', () => { el.banner?.stop(); endIntro(); endLoot(); clearSizeLock(); delete el.dialog.dataset.arrived; if (leaving) { clearTimeout(leaving); leaving = 0; } });
+  el.dialog.addEventListener('close', () => {
+    // Chrome closes a dialog at the second `cancel` in a row, prevented or not: a scene still unanswered comes back.
+    if (up && !el.dialog.open) { el.dialog.showModal(); focusFirst(); return; }
+    el.banner?.stop(); endIntro(); endLoot(); clearSizeLock(); delete el.dialog.dataset.arrived; if (leaving) { clearTimeout(leaving); leaving = 0; }
+  });
   el.dialog.addEventListener('cancel', (e) => {
     e.preventDefault();
     goOn(); // only on an outcome; a scene waits for a choice
@@ -716,6 +722,7 @@ export function createEventPanel(el, handlers) {
       skipLoot();
       return;
     }
+    if (e.key === 'Escape') { e.preventDefault(); goOn(); return; } // (before it is a `cancel`: see 'close')
     // A find still shut: Enter or Space on its button breaks the seal; the number keys have nothing to take yet.
     if (loot) return;
     if (e.altKey || e.ctrlKey || e.metaKey || (stage !== 'choose' && stage !== 'pick')) return;
@@ -742,6 +749,7 @@ export function createEventPanel(el, handlers) {
     show() {
       if (!renderScene()) return;
       const opening = !el.dialog.open;
+      up = true;
       if (opening) el.dialog.showModal();
       el.dialog.scrollTop = 0;
       focusFirst();

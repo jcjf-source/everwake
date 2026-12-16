@@ -462,6 +462,7 @@ button.wake-bar__home:disabled { text-decoration: none; }
    portion so the artwork stays large and present throughout. */
 .event-dialog {
   width: min(calc(100vw - 1.5rem), 45rem);
+  scrollbar-gutter: auto; /* the picture goes to both edges */
   border-color: color-mix(in srgb, var(--accent) 48%, rgba(123, 154, 170, 0.4));
   background: #121416;
 }
@@ -907,6 +908,11 @@ button.wake-bar__home:disabled { text-decoration: none; }
   .event-dialog[data-stage="taken"] .world-dialog__form {
     padding-top: 4.4rem; /* just under the kicker, as on a wide screen: the tiles and the skip button need the height */
   }
+  /* A pick's card: its picture and its name, cut off under the name (its words are beside it), so three
+     tiles and the way out are on one screen. */
+  .event-dialog .event-options .event-pick--card .battle-card { height: var(--card-w); grid-template-rows: minmax(0, 1fr); margin: 0; }
+  .event-dialog .event-pick--card .battle-card__art { border-radius: inherit; }
+  .event-dialog .event-pick--card .battle-card__name { bottom: calc(var(--card-w) * 0.07); }
   .event-option:not(.event-pick) {
     gap: 0.55rem;
     padding: 0.5rem 0.65rem;
@@ -927,6 +933,10 @@ button.wake-bar__home:disabled { text-decoration: none; }
   .event-option:not(.event-pick) .event-option__body {
     padding-right: 2.1rem;
   }
+  /* (No mark in the way out's corner to keep clear of: its words are in the middle.) */
+  .event-option.event-option--skip .event-option__body { padding-right: 0; }
+  .event-option--skip .event-option__label { font-size: var(--fs-m); }
+  .event-pick .event-option__label { text-wrap: balance; }
 }
 /* A phone on its side (or any short window): too little height to put the words under the picture, and
    width to spare. The picture stands down the left side, the whole height of the panel; the title, the

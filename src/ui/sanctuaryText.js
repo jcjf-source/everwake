@@ -64,7 +64,7 @@ export const RITE = Object.freeze({
  */
 export function stationStatus(id, v, ready = {}) {
   switch (id) {
-    case 'tent': return 'Cloak, lantern, background';
+    case 'tent': return 'Look, background';
     case 'workbench': {
       const parts = [];
       if (ready.research) parts.push(`${ready.research} to research`);
@@ -73,7 +73,7 @@ export function stationStatus(id, v, ready = {}) {
     }
     case 'stone': {
       const n = ready.learn ?? 0;
-      return `${v.insight} insight${n ? ` · ${n} to learn` : ''}`;
+      return n ? `${n} to learn` : `${v.insight} insight`;
     }
     case 'armoury': {
       const parts = [`Pouch ${v.pouch?.length ?? 0} of ${v.capacity ?? 0}`];
