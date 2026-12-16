@@ -1373,11 +1373,11 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         pools.land.x.aMixB.set(border.corners.slice(3), i * 3);
       }
       pools.land.x.aGround.set([SOIL_MIX[terrain] ?? 0, GREEN.has(terrain) ? 1 : 0, -openSides(h)], i * 3);
-      const dark = frame.inside && fog ? darkCorners(h, known) : NO_DARK;
+      const dark = !fog ? NO_DARK : frame.inside ? darkCorners(h, known) : st === FOG.VISIBLE ? sightCorners(h, stateAt, has) : NO_DARK;
       pools.land.x.aDarkA.set(dark.a, i * 3);
       pools.land.x.aDarkB.set(dark.b, i * 3);
       const refs = [[pools.land, i]];
-      veilMap.push({ h, st, isWater: false, waterIdx: -1, refs });
+      veilMap.push({ h, st, isWater: false, waterIdx: -1, refs, rimmed: st === FOG.VISIBLE });
       // `frame.bare`: ground kept clear of anything standing (the battle scene's line).
       if (!props || frame.bare?.(h)) continue;
       // Whether something standing at (px, pz), `foot` across, would cover a clearing in this hex.
@@ -1389,6 +1389,15 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     for (const pool of all) pool.end();
     buildWater(waters, isLand);
     return { box, veilMap, waters, isLand };
+  }
+
+  /**
+   * How far each corner of a hex in sight is veiled, out on the land: as remembered ground is, where it meets some, so
+   * what is in sight sinks into what is remembered across the last hex, not along a cut edge (as darkCorners, inside).
+   */
+  function sightCorners(h, stateAt, has) {
+    const { a, b } = darkCorners(h, (n) => !has(n) || stateAt(n) !== FOG.REMEMBERED);
+    return { a: a.map((v) => v * REMEMBERED_LAND), b: b.map((v) => v * REMEMBERED_LAND) };
   }
 
   const smooth = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -1595,6 +1604,20 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     }
     for (const pool of touched) {
       if (pool.mesh) pool.mesh.geometry.attributes.aVeil.needsUpdate = true;
+    }
+    // The rim of what is in sight has moved (sightCorners): the ground of every hex in sight, and of those just out of it.
+    if (touched.size && kept.landVeil === REMEMBERED_LAND) {
+      const { aDarkA, aDarkB } = pools.land.x;
+      for (const entry of kept.veilMap) {
+        if (entry.isWater || (entry.st !== FOG.VISIBLE && !entry.rimmed)) continue;
+        const dark = entry.st === FOG.VISIBLE ? sightCorners(entry.h, fog.stateAt, kept.has ?? (() => true)) : NO_DARK;
+        const [, i] = entry.refs[0];
+        aDarkA.set(dark.a, i * 3);
+        aDarkB.set(dark.b, i * 3);
+        entry.rimmed = entry.st === FOG.VISIBLE;
+      }
+      const attrs = pools.land.mesh?.geometry.attributes;
+      if (attrs) { attrs.aDarkA.needsUpdate = true; attrs.aDarkB.needsUpdate = true; }
     }
     if (waterChanged) buildWater(kept.waters, kept.isLand);
   }
