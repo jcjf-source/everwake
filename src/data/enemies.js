@@ -53,7 +53,8 @@
  *    - `aspect`: while it shows this step it wears the mark of a keeper of
  *      the stair's seals (ASPECTS: `stone`, `thorn`, `iron`) and has that
  *      keeper's trait. `crack: { … }`: the step's numbers once that
- *      keeper's seal is cracked (an enemy's `cracked` list, systems/battle.js);
+ *      keeper's seal is cracked (an enemy's `cracked` list, systems/battle.js).
+ *      A pattern of nothing but marks opens with the whole ones (`patternOf`);
  *    - `past: true` (an `attack`): it goes past your block; Ward and a dodge
  *      still meet it. With `on: 'block'` it turns your own guard on you;
  *    - `watch` (a kind of its own): `answers: { strike, guard, still }`,
@@ -188,11 +189,15 @@ export const ownNumbers = (id) => !!(ENEMY_TYPES[id]?.guardian || ENEMY_TYPES[id
 /**
  * The pattern `def` follows with `health` of `maxHealth` left: its own, or
  * that of the last phase its health has fallen under (data note `phases`).
+ * A pattern that is all marks (data note `aspect`) opens with those still
+ * whole, then takes up the `cracked` ones, each in the order it is written.
  */
-export function patternOf(def, health, maxHealth) {
+export function patternOf(def, health, maxHealth, cracked = []) {
   let pattern = def.pattern;
   for (const ph of def.phases ?? []) if (health < ph.below * maxHealth) pattern = ph.pattern;
-  return pattern;
+  if (cracked.length === 0 || !pattern.every((s) => s.aspect)) return pattern;
+  const broken = (s) => cracked.includes(s.aspect);
+  return [...pattern.filter((s) => !broken(s)), ...pattern.filter(broken)];
 }
 
 /** Which phase `def` is in with `health` of `maxHealth` left: 0 for its own pattern, then 1, 2… */
@@ -206,7 +211,7 @@ export function phaseOf(def, health, maxHealth) {
 export const phaseName = (id, phase) => ENEMY_TYPES[id]?.staged?.[phase] ?? null;
 
 /**
- * The marks of the stair's seals (data note `aspect`), in the order the Stair-warden takes them up: each with the
+ * The marks of the stair's seals (data note `aspect`), in the order the Stair-warden takes them up (the whole ones first): each with the
  * `keeper` it belongs to and the trait it gives while it is worn, `whole` or `cracked` (its keeper beaten). A
  * cracked mark keeps its keeper's weakness and loses most of its strength.
  */
@@ -218,8 +223,8 @@ export const ASPECTS = Object.freeze({
   }),
   thorn: Object.freeze({
     id: 'thorn', keeper: 'thornKeeper',
-    whole: Object.freeze({ id: 'regrowth', name: 'Thorn', about: 'at the end of this turn it grows back 10 health, unless it is bleeding.', heal: 10 }),
-    cracked: Object.freeze({ id: 'regrowth', name: 'Cracked thorn', about: 'you broke this seal, so it grows back only 4 health at the end of this turn, and none if it is bleeding.', heal: 4 }),
+    whole: Object.freeze({ id: 'regrowth', name: 'Thorn', about: 'at the end of this turn it grows back 12 health, unless it is bleeding.', heal: 12 }),
+    cracked: Object.freeze({ id: 'regrowth', name: 'Cracked thorn', about: 'you broke this seal, so it grows back only 2 health at the end of this turn, and none if it is bleeding.', heal: 2 }),
   }),
   iron: Object.freeze({
     id: 'iron', keeper: 'ironKeeper',

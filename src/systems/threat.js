@@ -105,7 +105,7 @@ export function threatScore(you, foe) {
   let at = 0; // where it is in its pattern
   let thrown = false;
   for (let turn = 0; turn < MOST_TURNS; turn++) {
-    const pattern = patternOf(def, Math.min(maxHealth, health), maxHealth);
+    const pattern = patternOf(def, Math.min(maxHealth, health), maxHealth, foe.cracked);
     const phase = phaseOf(def, Math.min(maxHealth, health), maxHealth);
     const shown = pattern[at % pattern.length];
     const cracked = !!shown.aspect && !!foe.cracked?.includes(shown.aspect);

@@ -176,9 +176,11 @@ test('raising its ward stops its bleeding', () => {
 function stage(health, at = 0, { player = {}, cracked = [], rules, enemy = {} } = {}) {
   const b = fight({ player, ...(rules ? { rules: { ...NO_RULES, ...rules } } : {}), enemy: { cracked } });
   return patched(b, (e) => {
+    // (`at` counts in the written order of the marks; its own order puts the whole ones first.)
     const step = patternOf(W, health, W.health)[at];
+    const turns = patternOf(W, health, W.health, cracked).indexOf(step);
     const { crack, ...shown } = step;
-    Object.assign(e, { health, turns: at, intent: step.kind === 'watch' ? { ...step.answers.still, answer: 'still', answers: step.answers } : { ...shown, ...(cracked.includes(step.aspect) ? { ...crack, cracked: true } : {}) } }, enemy);
+    Object.assign(e, { health, turns, intent: step.kind === 'watch' ? { ...step.answers.still, answer: 'still', answers: step.answers } : { ...shown, ...(cracked.includes(step.aspect) ? { ...crack, cracked: true } : {}) } }, enemy);
   });
 }
 const cardOf = (b, id) => b.options().find((a) => a.type === 'card' && b.handCards()[a.index].id === id);
@@ -269,7 +271,7 @@ test('stone: whole, it refuses Bleed and Burn and halves a spell; cracked, only 
   assert.ok(foe(whole).burn === 0);
   assert.equal(of(play(cracked, 'cinder'), 'battleStatus')[0].status, 'burn');
   assert.ok(whole.previewIntent(1).total > cracked.previewIntent(1).total, 'and its slam is lighter');
-  assert.match(battleText.describeIntent(whole, foe(whole)), /^wears the mark of stone: one strike of 12 .* · will slam .* · next turn, the mark of thorn$/);
+  assert.match(battleText.describeIntent(whole, foe(whole)), /^wears the mark of stone: one strike of 12 .* · will slam .* · next turn, the mark of thorn, whole$/);
   assert.match(battleText.describeIntent(cracked, foe(cracked)), /^wears the mark of stone, cracked: one hit of 12/);
   assert.equal(battleText.enemyTags(foe(cracked))[0], 'Cracked stone');
   assert.match(battleText.tagNote('Cracked stone'), /you broke this seal/);
@@ -299,6 +301,26 @@ test('iron: strikes are answered and spells are not, more lightly if its seal is
   // The strike that carries it into the last phase is not answered: it reels.
   const last = stage(TOP[1] + 2, 2, { player: { attack: 50 } });
   assert.equal(of(strike(last), 'battleEnemyAttack').length, 0);
+});
+
+test('the marks come whole ones first, then the cracked, and it says so before each and through a save', () => {
+  const orders = [[[], 'stone thorn iron'], [['stone', 'iron'], 'thorn stone iron'], [['stone', 'thorn'], 'iron stone thorn'], [['thorn', 'iron'], 'stone thorn iron'], [['stone'], 'thorn iron stone'], [[...ASPECT_IDS], 'stone thorn iron']];
+  for (const [cracked, order] of orders) {
+    const want = order.split(' ');
+    const how = (a) => `${a}, ${cracked.includes(a) ? 'cracked' : 'whole'}`;
+    let b = stage(W.health, 2, { player: { attack: 900, health: 900, maxHealth: 900 }, cracked });
+    strike(b);
+    assert.ok(battleText.describeIntent(b, foe(b)).endsWith(`then the marks, a turn each: ${want.map(how).join('; ')}`), 'all three are named as it reels');
+    const plate = battleText.battleEnemies(b)[0];
+    for (const said of [plate.brief, plate.briefShort]) assert.equal(said, `Reeling\nNext: ${cracked.includes(want[0]) ? 'cracked ' : ''}${want[0]}`);
+    for (let n = 0; n < 6; n++) {
+      b = patched(b, () => {});
+      end(b);
+      const it = foe(b).intent;
+      assert.deepEqual([it.aspect, !!it.cracked], [want[n % 3], cracked.includes(want[n % 3])]);
+      assert.ok(battleText.describeIntent(b, foe(b)).endsWith(`next turn, the mark of ${how(want[(n + 1) % 3])}`));
+    }
+  }
 });
 
 test('which marks are cracked is read from the keepers that have fallen', () => {
