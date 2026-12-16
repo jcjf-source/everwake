@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { moodOf, scaleOf, tempoOf, barPlan, frequencyOf, ROOT, BEATS, MELODY_TOP } from '../src/audio/score.js';
-import { createMusic } from '../src/audio/music.js';
+import { existsSync } from 'node:fs';
+import { createMusic, battleTrackOf, TRACKS } from '../src/audio/music.js';
+import { musicRow, MUSIC_LIST } from '../src/ui/musicPanel.js';
+import { ENEMY_TYPES, KEEPER_IDS, LORD_IDS } from '../src/data/enemies.js';
 
 const MOODS = [
   { id: 'sanctuary', intensity: 0 },
@@ -98,10 +101,19 @@ function anything() {
 /** An audio context that makes anything, and an Audio element that only keeps what it is told. */
 function fakeAudio() {
   const made = [];
+  const voices = [];
+  let latest = null;
   class Ctx {
     constructor() {
-      const own = { currentTime: 0, sampleRate: 4000, state: 'running', destination: anything(), resume() {}, suspend() {},
+      latest = this;
+      const own = { currentTime: 0, createBufferSource: () => {
+        const v = { start(at, from) { v.at = at; v.from = from; voices.push(v); }, stop(at = 0) { v.until = at; }, connect: () => anything(), disconnect() {} };
+        return v;
+      },
+      // (The bytes are the track's URL; every track is eight bars of two seconds.)
+      decodeAudioData: async (url) => ({ url, duration: 16, length: 64000, numberOfChannels: 2 }), sampleRate: 4000, state: 'running', destination: anything(), resume() {}, suspend() {},
         createBuffer: (c, n) => ({ getChannelData: () => new Float32Array(n) }) };
+      this.own = own;
       return new Proxy(own, { get: (t, k) => (k in t ? t[k] : typeof k === 'symbol' ? undefined : () => anything()) });
     }
   }
@@ -112,7 +124,14 @@ function fakeAudio() {
     play() { this.paused = false; return Promise.resolve(); }
     pause() { this.paused = true; }
   }
-  return { Ctx, El, el: (url) => made.findLast((e) => e.src === url) }; // (the latest engine's)
+  return {
+    Ctx, El, voices,
+    el: (url) => made.findLast((e) => e.src === url), // (the latest engine's)
+    /** Move the context's clock on. */
+    pass: (seconds) => { latest.own.currentTime += seconds; },
+    /** The voices of a decoded track that have not been told to stop by now. */
+    sounding: (url) => voices.filter((v) => v.buffer.url === url && !(v.until <= latest.own.currentTime)),
+  };
 }
 
 test('into a new world the title track plays on to its end, then the calm ones; otherwise it gives way at once', (t) => {
@@ -171,4 +190,287 @@ test('into a new world the title track plays on to its end, then the calm ones; 
   m.setTitle(false, { linger: true });
   m.toggle(true);
   assert.equal(m.track, 'calm-a');
+});
+
+// ---- The battle's tracks: decoded, looping, changing on the bar.
+const BATTLE = Object.fromEntries(['fight', 'keeper', 'boss1', 'boss2', 'boss3'].map((name) => [name, { url: name, bpm: 120, beatsPerBar: 4, loopStart: 0, loopEnd: 16 }]));
+/** An engine on the stand-ins, unlocked, its calm track sounding; `gone`: URLs the server does not have. */
+function engine(t, { gone = [], offline = [], storage = null } = {}) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const fake = fakeAudio();
+  const before = { AudioContext: globalThis.AudioContext, Audio: globalThis.Audio, fetch: globalThis.fetch };
+  const fetched = [];
+  Object.assign(globalThis, {
+    AudioContext: fake.Ctx, Audio: fake.El,
+    fetch: async (url) => {
+      fetched.push(url);
+      if (offline.includes(url)) throw new TypeError('Failed to fetch');
+      return { ok: !gone.includes(url), arrayBuffer: async () => url };
+    },
+  });
+  t.after(() => Object.assign(globalThis, before));
+  const m = createMusic({ storage, seed: 0, tracks: { calm: ['calm-a', 'calm-b', { url: 'set-out', first: true }], high: ['high-1'], title: 'title', hound: 'hound', wayDown: 'way-down', battle: BATTLE } });
+  m.unlock();
+  fake.el('calm-a').emit('playing');
+  assert.equal(m.track, 'calm-a');
+  return { m, ...fake, fetched, gone, offline, settled: async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); } };
+}
+
+test('who is in a fight decides its track, and the warden’s health its phase', () => {
+  const full = { health: 10, maxHealth: 10 };
+  assert.equal(battleTrackOf([]), null);
+  assert.equal(battleTrackOf([{ type: 'wolf', ...full, affixes: [] }, { type: 'boar', ...full }]), 'fight');
+  assert.equal(battleTrackOf([{ type: 'wolf', ...full }, { type: 'wolf', ...full, affixes: ['warded'] }]), 'keeper', 'an elite, in a battle');
+  assert.equal(battleTrackOf([{ type: 'wolf', health: 5, elite: ['warded'] }]), 'keeper', 'an elite, on the map');
+  for (const type of ['hound', ...KEEPER_IDS, ...LORD_IDS]) assert.equal(battleTrackOf([{ type, ...full }]), 'keeper', type);
+  assert.equal(battleTrackOf([{ type: 'hound', health: 0, maxHealth: 10 }, { type: 'wolf', ...full }]), 'keeper', 'it does not change as one falls');
+  const { phases } = ENEMY_TYPES.stairWarden;
+  const warden = (share) => battleTrackOf([{ type: 'stairWarden', health: share * 1000, maxHealth: 1000 }]);
+  assert.equal(battleTrackOf([{ type: 'stairWarden' }]), 'boss1');
+  assert.equal(warden(1), 'boss1');
+  phases.forEach((ph, i) => assert.equal(warden(ph.below - 0.01), `boss${i + 2}`));
+});
+
+test('every track has its numbers, its loop is whole bars, and the Menu lists it', () => {
+  const listed = MUSIC_LIST.flatMap((g) => g.tracks.map(([name]) => name));
+  assert.equal(new Set(listed).size, listed.length);
+  for (const [key, tr] of Object.entries(TRACKS)) {
+    assert.ok(listed.includes(tr.file.replace(/\.mp3$/, '')), `${key} is listed`);
+    assert.ok(tr.gain > 0 && tr.bpm > 0 && tr.beatsPerBar > 0, key);
+    if (key === 'wayDown' || key === 'setOut') continue;
+    const bars = (tr.loopEnd - tr.loopStart) / ((60 / tr.bpm) * tr.beatsPerBar);
+    assert.ok(bars > 0 && Math.abs(bars - Math.round(bars)) < 0.01, `${key}: ${bars} bars`);
+  }
+  const files = new Set(Object.values(TRACKS).map((tr) => tr.file.replace(/\.mp3$/, '')));
+  for (const name of listed) if (!files.has(name)) assert.ok(existsSync(new URL(`../src/audio/assets/${name}.mp3`, import.meta.url)), name);
+});
+
+test('a fight’s track takes over once it is ready, the map’s waits where it was, and the next fight takes it up at the bar', async (t) => {
+  const { m, el, sounding, pass, settled, fetched } = engine(t);
+  el('calm-a').currentTime = 30;
+  m.setBattle('fight');
+  assert.equal(m.track, 'calm-a', 'until it is ready the map’s plays on');
+  await settled();
+  assert.equal(m.track, 'fight');
+  const [v] = sounding('fight');
+  assert.deepEqual([v.from, v.loop, v.loopStart, v.loopEnd], [0, true, 0, 16]);
+  t.mock.timers.tick(2000);
+  assert.equal(el('calm-a').paused, true);
+  pass(5);
+  m.setBattle(null);
+  assert.deepEqual([m.track, el('calm-a').paused, el('calm-a').currentTime], ['calm-a', false, 30]);
+  pass(20);
+  assert.equal(sounding('fight').length, 0);
+  // Another fight, soon: from the bar the last was in (five seconds in: the one at four).
+  m.setBattle('fight');
+  assert.deepEqual(sounding('fight').map((x) => x.from), [4]);
+  assert.equal(fetched.length, 1);
+  m.setBattle(null);
+  // Long after, it has been let go, and starts from its top.
+  t.mock.timers.tick(91000);
+  assert.deepEqual(m.decoded, []);
+  pass(100);
+  m.setBattle('fight');
+  await settled();
+  assert.equal(sounding('fight').at(-1).from, 0);
+});
+
+test('a fight over before its track is ready never sounds it', async (t) => {
+  const { m, voices, settled } = engine(t);
+  m.setBattle('fight');
+  m.setBattle(null);
+  await settled();
+  assert.deepEqual([m.track, voices.length], ['calm-a', 0]);
+});
+
+test('the warden’s phases change on the bar line, and a change during a change is safe', async (t) => {
+  const { m, sounding, voices, pass, settled } = engine(t);
+  m.setBattle('boss1');
+  await settled();
+  assert.deepEqual(m.decoded.map((d) => d.name), ['boss1', 'boss2'], 'the next one is ready');
+  pass(4.5);
+  m.setBattle('boss2');
+  assert.equal(voices.at(-1).buffer.url, 'boss2');
+  assert.ok(Math.abs(voices.at(-1).at - 6) < 1e-6, 'bars are two seconds');
+  assert.ok(sounding('boss1')[0].until > 6, 'the first plays up to the line');
+  // Back, and on to the third, before the line: what waited is never heard, and the first goes on.
+  m.setBattle('boss1');
+  assert.equal(m.track, 'boss1');
+  assert.equal(sounding('boss2').length, 0);
+  assert.ok(sounding('boss1')[0].until > 1000);
+  assert.equal(sounding('boss1').length, 1, 'not started again');
+  m.setBattle('boss2');
+  m.setBattle('boss3');
+  assert.equal(m.track, 'boss2', 'the third is not ready: the second comes in meanwhile');
+  await settled();
+  assert.equal(m.track, 'boss3');
+  assert.ok(Math.abs(voices.at(-1).at - 6) < 1e-6);
+  assert.equal(sounding('boss2').length, 0, 'and now it is not needed');
+  pass(3);
+  t.mock.timers.tick(3000);
+  assert.equal(sounding('boss1').length, 0);
+  assert.equal(sounding('boss3').length, 1);
+  assert.ok(m.decoded.length <= 2, 'no more than two are held');
+  // It falls: the Way Down once, over the map's and whatever the Wake does, then the map's.
+  m.playWayDown();
+  m.setBattle(null);
+  m.setTense(1);
+  assert.equal(m.track, 'way-down');
+});
+
+test('after the Way Down the map’s music; a new fight ends it', async (t) => {
+  const { m, el, settled } = engine(t);
+  m.playWayDown();
+  assert.equal(m.track, 'way-down');
+  assert.equal(el('way-down').loop, false);
+  el('way-down').emit('ended');
+  assert.equal(m.track, 'calm-a');
+  m.playWayDown();
+  m.setBattle('fight');
+  await settled();
+  assert.equal(m.track, 'fight');
+  m.setBattle(null);
+  assert.equal(m.track, 'calm-a');
+});
+
+test('a track that is missing is passed over, and the recorded music goes on', async (t) => {
+  const { m, el, settled, fetched, offline } = engine(t, { gone: ['fight', 'boss2', 'boss3'], offline: ['keeper'] });
+  m.setBattle('fight');
+  await settled();
+  assert.equal(m.track, 'calm-a');
+  assert.equal(m.isMissing('fight'), true);
+  m.setBattle(null);
+  // The warden's second can't be had: its first plays on; nor the third.
+  m.setBattle('boss1');
+  await settled();
+  m.setBattle('boss2');
+  await settled();
+  assert.equal(m.track, 'boss1');
+  m.setBattle('boss3');
+  await settled();
+  assert.equal(m.track, 'boss1');
+  m.setBattle(null);
+  // No connection: tried again at the next fight.
+  m.setBattle('keeper');
+  await settled();
+  assert.equal(m.track, 'calm-a');
+  m.setBattle(null);
+  offline.length = 0;
+  m.setBattle('keeper');
+  await settled();
+  assert.equal(m.track, 'keeper');
+  m.setBattle(null);
+  assert.equal(fetched.filter((u) => u === 'fight').length, 1, 'not asked for again');
+  // The streamed ones the same; only with no calm track left is it the score's turn.
+  m.playWayDown();
+  el('way-down').emit('error');
+  assert.equal(m.track, 'calm-a');
+  el('calm-a').emit('error');
+  assert.equal(m.track, 'calm-b');
+  el('calm-b').emit('error');
+  el('set-out').emit('error');
+  assert.equal(m.track, null);
+});
+
+test('a new world’s first calm track is the one marked so', (t) => {
+  const { m, el } = engine(t);
+  el('set-out').currentTime = 50;
+  m.newWorld();
+  assert.deepEqual([m.track, el('set-out').currentTime], ['set-out', 0]);
+  // While the title track lingers, it is the next.
+  m.setTitle(true);
+  m.newWorld();
+  m.setTitle(false, { linger: true });
+  assert.equal(m.track, 'title');
+  el('title').currentTime = 96;
+  el('title').emit('timeupdate');
+  assert.equal(m.track, 'set-out');
+});
+
+test('a fall takes the music down, and it comes back after', async (t) => {
+  const { m, el, sounding, settled, pass } = engine(t);
+  m.setBattle('keeper');
+  await settled();
+  t.mock.timers.tick(2000);
+  m.setFalling(4.6);
+  m.setBattle(null);
+  assert.equal(m.track, null);
+  assert.ok(sounding('keeper')[0].until > 4.6, 'fading, not cut');
+  assert.equal(el('calm-a').paused, true, 'nothing under it');
+  pass(5);
+  m.setFalling(0);
+  assert.equal(m.track, 'calm-a');
+  assert.equal(el('calm-a').paused, false);
+});
+
+test('music off and on in a fight goes on with it, or with what the game has come to', async (t) => {
+  const { m, sounding, settled } = engine(t);
+  m.setBattle('boss1');
+  await settled();
+  m.toggle(false);
+  t.mock.timers.tick(2000);
+  m.toggle(true);
+  assert.equal(m.track, 'boss1');
+  assert.equal(sounding('boss1').length, 1);
+  m.toggle(false);
+  m.setBattle(null);
+  m.toggle(true);
+  assert.equal(m.track, 'calm-a');
+});
+
+test('listening from the Menu: any track from its top, then the game’s own where it was', async (t) => {
+  const { m, el, voices, pass, settled } = engine(t);
+  el('calm-a').currentTime = 30;
+  // The one playing, from its top; stopped, it is quiet.
+  assert.equal(m.audition('calm-a'), true);
+  assert.equal(el('calm-a').currentTime, 0);
+  m.audition('');
+  assert.equal(m.track, null);
+  t.mock.timers.tick(1000);
+  assert.deepEqual([el('calm-a').paused, el('calm-a').currentTime], [true, 30]);
+  // The warden's, one after another, on the bar.
+  m.audition('boss1');
+  assert.deepEqual(m.auditioning, { url: 'boss1', ready: false });
+  await settled();
+  assert.deepEqual(m.auditioning, { url: 'boss1', ready: true });
+  pass(3);
+  m.audition('boss2');
+  assert.equal(m.auditioning.ready, false, 'it waits for the line');
+  assert.ok(Math.abs(voices.at(-1).at - 4) < 1e-6);
+  pass(1.5);
+  assert.equal(m.auditioning.ready, true);
+  // One that plays once is over when it ends; what the game does meanwhile is not heard.
+  m.audition('way-down');
+  m.setTense(1);
+  assert.equal(m.track, 'way-down');
+  el('way-down').emit('ended');
+  assert.deepEqual([m.track, m.auditioning.url], [null, '']);
+  m.setTense(0);
+  m.audition(null);
+  assert.deepEqual([m.track, m.auditioning, el('calm-a').currentTime], ['calm-a', null, 30]);
+  assert.equal(m.audition('nothing'), false);
+  m.toggle(false);
+  assert.equal(m.audition('boss1'), false, 'not with the music off');
+});
+
+test('what a row of the Menu’s list says', () => {
+  const at = { on: true, missing: false, chosen: false, ready: true, playing: false };
+  assert.deepEqual(musicRow('Any fight', at), { note: 'Any fight', button: 'Play', disabled: false });
+  assert.equal(musicRow('Any fight', { ...at, playing: true }).note, 'Any fight · playing');
+  assert.deepEqual(musicRow('Any fight', { ...at, chosen: true, ready: false }), { note: 'Coming in…', button: 'Stop', disabled: false });
+  assert.equal(musicRow('Any fight', { ...at, missing: true }).disabled, true);
+  assert.equal(musicRow('Any fight', { ...at, on: false }).disabled, true);
+});
+
+test('the sounds have a volume of their own, at first the one that was saved for both', () => {
+  const kept = new Map([['everwake-volume', '0.4']]);
+  const storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  let m = createMusic({ storage });
+  assert.deepEqual([m.volume, m.soundVolume], [0.4, 0.4]);
+  m.setVolume(0.9);
+  m = createMusic({ storage });
+  assert.deepEqual([m.volume, m.soundVolume], [0.9, 0.4], 'moving one leaves the other');
+  m.setSoundVolume(0.2);
+  assert.deepEqual([createMusic({ storage }).volume, createMusic({ storage }).soundVolume], [0.9, 0.2]);
+  assert.equal(createMusic().soundVolume, 1);
 });
