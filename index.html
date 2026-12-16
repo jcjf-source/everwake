@@ -304,7 +304,10 @@
 
   <dialog id="world-dialog" class="world-dialog" aria-labelledby="world-dialog-title">
     <form id="world-form" class="world-dialog__form" method="dialog" novalidate>
-      <h2 id="world-dialog-title">Menu</h2>
+      <header class="world-dialog__head">
+        <h2 id="world-dialog-title">Menu</h2>
+        <button type="button" id="world-close" class="hud-button pack-table__close" aria-label="Close menu" title="Close menu">&times;</button>
+      </header>
       <h3 class="pack-heading">Settings</h3>
       <div class="setting-row">
         <label for="volume" class="setting-row__label">Volume</label>
@@ -363,9 +366,6 @@
         <button type="button" id="save-import" class="hud-button" title="Load a save file (you will be asked to confirm)">Import save</button>
       </div>
       <p id="save-message" class="pack-message" aria-live="polite"></p>
-      <div class="world-dialog__actions">
-        <button type="button" id="world-close" class="hud-button">Close</button>
-      </div>
     </form>
   </dialog>
 
@@ -373,7 +373,7 @@
   <dialog id="newworld-dialog" class="world-dialog newworld-dialog" aria-labelledby="newworld-title" aria-describedby="newworld-summary">
     <form id="newworld-form" class="world-dialog__form" method="dialog" novalidate>
       <h2 id="newworld-title">Who sets out?</h2>
-      <p id="newworld-summary" class="world-dialog__current">The Company’s ledger lies open at a blank line. Choose a look and a background: both can be changed at the sanctuary between expeditions.</p>
+      <p id="newworld-summary" class="world-dialog__current">The Company’s ledger lies open at a blank line. Look and background can both be changed later, at the sanctuary.</p>
       <div class="newworld__body">
         <div id="newworld-wanderer"></div>
       </div>
@@ -673,7 +673,7 @@
       </div>
       <section id="sanctuary-station" class="station-panel" aria-labelledby="station-title" hidden>
         <header class="station-panel__head">
-          <button type="button" id="station-back" class="hud-button station-panel__back">Back to the stones</button>
+          <button type="button" id="station-back" class="hud-button station-panel__back" aria-label="Back to the stones"><span aria-hidden="true">←</span> Back<span class="station-panel__back-to"> to the stones</span></button>
           <div class="station-panel__title-row">
             <svg id="station-art" class="station-panel__art" aria-hidden="true" viewBox="0 0 1600 1000"><use href="#sanctuary-root"/></svg>
             <div class="station-panel__titles">

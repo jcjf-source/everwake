@@ -137,6 +137,7 @@ function makeRow({ key, name, details, note, button, headline = null, glyph = nu
   btn.className = 'hud-button hud-button--small pack-button';
   btn.dataset.key = key;
   btn.textContent = button.text;
+  if (button.price !== undefined) btn.append(priceOf(button.price, button.short));
   btn.setAttribute('aria-label', button.label);
   btn.title = button.label;
   btn.disabled = !!button.disabled;
@@ -154,6 +155,15 @@ function makeRow({ key, name, details, note, button, headline = null, glyph = nu
     li.append(b2);
   }
   return li;
+}
+
+/** What a button costs in insight, as a chip on it with insight's mark; `short`: more than you have (css/sanctuary.css). */
+function priceOf(price, short = false) {
+  const cost = document.createElement('span');
+  cost.className = 'pack-button__cost';
+  if (short) cost.dataset.short = '';
+  cost.append(glyphNode('insight', 'glyph'), String(price));
+  return cost;
 }
 
 /** A row's headline: its glyph and what it does, in large type. */
@@ -780,7 +790,7 @@ export function createSanctuaryPanel(el, handlers) {
       return;
     }
     el.mastery.replaceChildren(...masteryRows(v.mastery, armed).map((r) => makeRow({
-      key: `forget:${r.id}`, name: r.name, details: [r.detail], note: '', button: r.forget,
+      key: `forget:${r.id}`, name: r.name, details: [r.detail, r.next], note: '', button: r.forget,
     })));
   }
 
@@ -804,7 +814,8 @@ export function createSanctuaryPanel(el, handlers) {
     if (!el.research || !v.research) return;
     el.tools.textContent = describeTools(v.tools ?? []);
     el.research.replaceChildren(
-      ...v.research.projects.map((p) => {
+      // What is done goes last: what can still be made is what you came to see.
+      ...[...v.research.projects].sort((a, b) => Number(a.level >= a.max) - Number(b.level >= b.max)).map((p) => {
         const t = projectRow(p);
         return makeRow({
           // What it opens up, then its costs as chips against what you have (green enough, red short);
@@ -825,15 +836,16 @@ export function createSanctuaryPanel(el, handlers) {
   function renderRequisitions(v) {
     if (!el.requisitions || !v.requisitions) return;
     el.requisitions.replaceChildren(...v.requisitions.map((r) => {
-      const why = r.check.ok ? '' : r.check.reason === 'tooCostly' ? `needs ${r.cost} insight`
+      const short = r.check.reason === 'tooCostly';
+      const why = r.check.ok ? '' : short ? `needs ${r.cost} insight`
         : r.check.reason === 'pouchFull' ? 'pouch full'
-        : r.check.reason === 'noneToHone' ? 'no rank I mastery' : r.check.reason;
+        : r.check.reason === 'noneToHone' ? 'nothing to hone' : 'not now';
       return makeRow({
         key: `req:${r.id}`,
         name: r.name,
         details: [r.detail],
-        note: why,
-        button: { text: `${r.cost} insight`, label: `${r.name} (${r.cost} insight)${why ? ` — ${why}` : ''}`, disabled: !r.check.ok },
+        note: short ? '' : why, // (the price on the button says it)
+        button: { text: 'Take', price: r.cost, short, label: `${r.name} (${r.cost} insight)${why ? ` — ${why}` : ''}`, disabled: !r.check.ok },
       });
     }));
   }
@@ -921,7 +933,7 @@ export function createSanctuaryPanel(el, handlers) {
       const t = craftRow(c);
       return makeRow({
         // The same grammar as every row: what it does first (the card's words), its name small, its costs as chips.
-        key: `craft:${c.id}`, name: t.name, details: [], headline: t.about, glyph: 'card', chips: t.chips, note: t.note,
+        key: `craft:${c.id}`, name: t.name, details: [], headline: t.about, glyph: 'card', chips: t.chips, note: c.check.reason === 'noMaterials' ? '' : t.note, // (its chips say what is short)
         button: { text: t.button, label: t.label, disabled: !c.check.ok },
       });
     }));
@@ -1011,7 +1023,8 @@ export function createSanctuaryPanel(el, handlers) {
       text.append(headlineOf(t.headline, t.glyph), name);
       li.title = t.about;
       li.append(text);
-      if (t.note) {
+      // (A price past what you have, and "Learned", are said by the button itself.)
+      if (t.note && !['tooCostly', 'maxed'].includes(u.check.reason)) {
         const note = document.createElement('span');
         note.className = 'pack-row__note';
         note.textContent = t.note;
@@ -1023,13 +1036,7 @@ export function createSanctuaryPanel(el, handlers) {
       btn.dataset.upgrade = u.id;
       // "Learn" and its price as a chip with insight's mark, like every other cost.
       const [verb, price] = t.button.split(' · ');
-      btn.replaceChildren(verb);
-      if (price) {
-        const cost = document.createElement('span');
-        cost.className = 'pack-button__cost';
-        cost.append(glyphNode('insight', 'glyph'), price);
-        btn.append(cost);
-      }
+      btn.replaceChildren(verb, ...(price ? [priceOf(price, u.check.reason === 'tooCostly')] : []));
       btn.setAttribute('aria-label', t.label);
       btn.title = t.label;
       btn.disabled = !u.check.ok;
@@ -1088,6 +1095,8 @@ export function createSanctuaryPanel(el, handlers) {
       else delete b.dataset.badge;
       b.setAttribute('aria-label', `${stationName(id)}: ${status}`);
     }
+    // On a phone the stations are a grid two wide (css/sanctuary.css): the last of an odd number takes the row.
+    el.dialog.toggleAttribute('data-odd', shownIds.length % 2 === 1);
     if (open && buttons.find((b) => b.dataset.station === open)?.hidden) closeStation();
     // The one thing to do next, and the light on it.
     guide = stage === 'home' ? nextStep(ready, { shown: shownIds, fresh, next: v.next }) : null;
@@ -1279,8 +1288,8 @@ export function createSanctuaryPanel(el, handlers) {
         el.dialog.showModal();
         arrive(el.arrivalTiles);
       }
-      // Focus Set out without scrolling to it.
-      el.setOut.focus({ preventScroll: true });
+      // Coming home, the way on is Continue; otherwise it is Set out. (Focused without scrolling to it.)
+      (opening && stage === 'arrival' && el.arrivalDismiss ? el.arrivalDismiss : el.setOut).focus({ preventScroll: true });
     },
     close() {
       settleVisit();
