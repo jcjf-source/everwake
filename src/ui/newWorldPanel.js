@@ -56,7 +56,8 @@ export function createNewWorldPanel(el, handlers) {
     setEditing(false);
     picker.reset();
     if (!el.dialog.open) el.dialog.showModal();
-    el.form.querySelector('.newworld__body').scrollTop = 0;
+    // (Wide, the looks and the backgrounds scroll each on their own: css/main.css.)
+    for (const part of el.form.querySelectorAll('.newworld__body, .wanderer__top, .wanderer__bg-section')) part.scrollTop = 0;
     el.go.focus({ preventScroll: true });
   }
   function close() {

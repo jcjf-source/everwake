@@ -1,4 +1,16 @@
-/* Everwake. Loading → wake → choose. The choices stay hidden for a damaged save. */
+/* Everwake — the main menu (index.html #start-dialog; ui/savePanels.js createStartPanel).
+   What the page opens on: the game's name, in the display face the HUD's own title is set in, over the
+   sanctuary's living painting (render/sanctuaryScene.js) with the light taken down, and under it the way in.
+   It fills the screen and fades away over the map, or over the sanctuary, which is the same painting lit.
+
+   It is the loading screen too (index.html opens it before the game is fetched): while the game starts
+   (data-loading) there is a bar along its foot in place of the choices, and everything arrives a piece at a
+   time: the name, the painting once it has come (data-painted), its lights.
+
+   Then it is the wake screen (data-waking): the name in the middle of a darker painting, and "Tap or press any key"
+   along the foot. The first tap or key wakes it: the light comes up, the name rises to the top and the choices
+   come. With a damaged save they never do (data-held): the recovery screen opens over the name instead. */
+
 .start-dialog {
   position: fixed;
   inset: 0;
@@ -25,18 +37,26 @@
 
 /* ------------------------------------------------------------- the painting behind */
 .title-art { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.title-art__scene { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 76% 44%; }
+/* (The light is taken down by the shade over it, not by a filter on the painting: a filtered picture that is
+   also scaled every frame flickered on an Android tablet's GPU.) */
+.title-art__scene { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+/* The painting with its lights lies over the painting alone, and is empty until the game has it. */
+.title-art__scene--living:empty { opacity: 0; }
+/* Darker still while it loads and waits to be woken; the light comes up as it wakes. */
+.title-art__shade::after { content: ""; position: absolute; inset: 0; background: rgba(9, 10, 11, 0.5); opacity: 0; }
+.start-dialog[data-loading] .title-art__shade::after, .start-dialog[data-waking] .title-art__shade::after { opacity: 1; }
+/* Dark where the words are (the sky above, the ground below) and round the edges; the stone and its rune are left lit. */
 .title-art__shade {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, #0413179c 0%, #04131775 34%, transparent 65%),
-    linear-gradient(0deg, #020809b8, transparent 22%),
-    radial-gradient(ellipse at 58% 42%, transparent 52%, #02060780);
+    /* A fifth of the light off the whole painting (what `brightness(0.8)` on it did). */
+    linear-gradient(rgba(9, 10, 11, 0.2), rgba(9, 10, 11, 0.2)),
+    radial-gradient(ellipse 115% 85% at 50% 44%, transparent 34%, rgba(9, 10, 11, 0.74) 100%),
+    linear-gradient(180deg,
+      rgba(9, 10, 11, 0.9) 0%, rgba(9, 10, 11, 0.62) 20%, rgba(9, 10, 11, 0.12) 38%,
+      rgba(9, 10, 11, 0) 46%, rgba(9, 10, 11, 0.5) 62%, rgba(9, 10, 11, 0.86) 80%, rgba(9, 10, 11, 0.96) 100%);
 }
-.title-art__shade::after { content: ""; position: absolute; inset: 0; background: #092534; opacity: 0; }
-.start-dialog[data-loading] .title-art__shade::after { opacity: 0.4; }
-.start-dialog[data-waking] .title-art__shade::after { opacity: 0.08; }
 /* Motes of pale frost-ash and hearth-ember light, rising over the screen. */
 .title-art__motes { position: absolute; inset: 0; }
 .title-art__motes i {
@@ -69,124 +89,174 @@
 .title-art__motes i:nth-child(13) { --x: 22%; --y: 44%; --s: 2px; --dx: 3vw; --dur: 26s; --delay: -22s; }
 .title-art__motes i:nth-child(14) { --x: 67%; --y: 46%; --s: 2px; --dx: -3vw; --dur: 27s; --delay: -8s; }
 
-/* The left bank of the painting holds the menu on wide screens. On a phone the
-   ring, lantern and traveller stay together between the title and the controls. */
+/* ------------------------------------------------------------- the name, and what is under it */
 .title-screen {
+  --pad-top: max(env(safe-area-inset-top), clamp(1.1rem, 8vh, 5rem));
   position: relative;
-  display: grid;
-  grid-template-rows: auto auto;
-  justify-items: center;
-  gap: clamp(1.3rem, 6vh, 5rem);
-  width: 51%;
-  align-content: safe center;
   height: 100%;
-  padding: max(env(safe-area-inset-top), 1.1rem) 2% max(env(safe-area-inset-bottom), 1.1rem) max(env(safe-area-inset-left), 4%);
-  text-align: center;
+  container-type: size; /* (cqh, below: the name is centred in it while it waits to be woken) */
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  justify-items: center;
+  padding:
+    var(--pad-top)
+    max(env(safe-area-inset-right), 1.2rem)
+    max(env(safe-area-inset-bottom), clamp(1rem, 6vh, 3.6rem))
+    max(env(safe-area-inset-left), 1.2rem);
   overflow: hidden auto;
+  text-align: center;
 }
-.title-head { display: grid; justify-items: center; gap: clamp(0.5rem, 1.6vh, 1rem); }
-.title-sun { width: clamp(120px, min(18vw, 31vh), 360px); filter: drop-shadow(0 0 14px #ffb43145); }
+.title-head { display: grid; justify-items: center; gap: clamp(0.5rem, 1.6vh, 1rem); max-width: 100%; }
+/* Loading and waiting to be woken, the name stands in the middle of the screen. */
+.start-dialog:is([data-loading], [data-waking]) .title-head { translate: 0 calc(50cqh - var(--pad-top) - 50%); }
+/* The HUD title's face (Crimson Text, regular, in capitals), many times the size, in gold. */
 .title-mark {
   margin: 0;
-  padding-left: 0.075em;
+  padding-left: 0.24em; /* the tracking after the last letter, given back in front: the name sits centred */
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: min(6.75vw, 12.5vh, 9rem);
+  font-size: clamp(2.5rem, min(11.5vw, 19vh), 7.4rem);
   line-height: 1;
-  letter-spacing: 0.075em;
+  letter-spacing: 0.24em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: var(--lantern-hi);
-  filter: drop-shadow(0 2px 2px #0008) drop-shadow(0 0 20px #f7ae3933);
+  color: var(--fjord-bone);
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.78)) drop-shadow(0 0 1.4rem rgba(157, 180, 192, 0.28));
 }
+/* Each letter (a span, so it can move on its own) carries the gold: a gradient clipped to the text does not
+   reach letters drawn on layers of their own, and running top to bottom it looks the same on each as on the word. */
 .title-mark > span > span {
   display: inline-block;
-  background: linear-gradient(#fffce8 15%, #ffedbc 43%, #d6a962 73%, #fff3c7 92%);
+  background: linear-gradient(180deg, var(--cream-50) 12%, var(--gold-300) 48%, #5b7c8e 94%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
-.title-mark > span > :is(:first-child, :last-child) { font-size: 1.18em; }
+/* A fine gold rule with a lozenge at its middle. */
 .title-rule { display: flex; align-items: center; gap: 0.8rem; }
-.title-rule span { width: clamp(3.5rem, 13vw, 11rem); height: 1px; background: linear-gradient(to right, transparent, var(--lantern-rim)); }
-.title-rule span:last-child { rotate: 180deg; }
-.title-rule i, .title-item--lead::before, .title-item--lead::after {
-  width: 0.44rem;
-  height: 0.44rem;
-  rotate: 45deg;
-  background: var(--lantern);
-  box-shadow: 0 0 0 2px #0b1d20, 0 0 0 3px var(--lantern-rim), 0 0 16px #ffa82d77;
-}
+.title-rule span { width: clamp(3.5rem, 15vw, 11rem); height: 1px; background: linear-gradient(to right, transparent, var(--gold-500)); }
+.title-rule span:last-child { background: linear-gradient(to left, transparent, var(--gold-500)); }
+.title-rule i { width: 0.5rem; height: 0.5rem; rotate: 45deg; background: var(--gold-300); box-shadow: 0 0 10px rgba(173, 192, 203, 0.7); }
 .title-tag {
   margin: 0;
-  font: italic clamp(1rem, 1.75vw, 1.6rem) / 1.35 "Crimson Text", serif;
-  letter-spacing: 0.055em;
-  color: #f0ece1;
-  text-shadow: 0 2px 6px #000;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: clamp(1rem, 2.6vh + 0.3rem, 1.35rem);
+  letter-spacing: 0.05em;
+  color: var(--cream-100);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.8);
 }
-.title-body { display: grid; justify-items: center; width: 100%; min-width: 0; }
+
+.title-body { align-self: end; display: grid; justify-items: center; width: 100%; }
+/* The choices and the wake screen's prompt share one place. */
 .title-body > * { grid-area: 1 / 1; }
-.title-menu {
-  display: grid;
-  justify-items: center;
-  gap: 0.22rem;
-  width: min(100%, 22rem);
-}
-.title-item, .title-wake {
+
+.title-menu { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-content: end; gap: 0.1rem 0.5rem; width: min(100%, 40rem); }
+.title-menu > * { grid-column: 1 / -1; }
+
+/* A choice: words alone, in the display face, with a gold line drawn out on either side under the pointer or the focus. */
+.title-item {
   position: relative;
   appearance: none;
   min-height: var(--tap);
-  padding: 0.4rem 1rem;
-  border: none;
-  background: transparent;
-  color: #ede8d9;
-  font: 400 clamp(0.94rem, 1.3vw, 1.12rem) / 1.25 var(--font-display);
+  margin: 0;
+  padding: 0 2.6rem;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  font-family: var(--font-display);
+  font-size: var(--fs-l);
+  font-weight: 400;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
   text-transform: uppercase;
-  letter-spacing: 0.17em;
-  text-indent: 0.17em;
-  text-shadow: 0 1px 6px #030a0b;
+  white-space: nowrap;
+  color: var(--parchment);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 14px rgba(0, 0, 0, 0.9);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: color var(--dur-med), background-color var(--dur-med);
+  transition: color var(--dur-med) var(--ease-out);
+}
+.title-item::before, .title-item::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 1.6rem;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--gold-300));
+  opacity: 0;
+  scale: 0.3 1;
+  transition: opacity var(--dur-med) var(--ease-out), scale var(--dur-med) var(--ease-out);
+}
+.title-item::before { left: 0.5rem; transform-origin: right; }
+.title-item::after { right: 0.5rem; rotate: 180deg; transform-origin: right; }
+.title-item:hover, .title-item:focus-visible { color: var(--gold-300); }
+.title-item:hover::before, .title-item:hover::after, .title-item:focus-visible::before, .title-item:focus-visible::after { opacity: 1; scale: 1 1; }
+.title-item:focus-visible { outline: 1px solid var(--gold-line); outline-offset: -0.3rem; }
+.title-item:active { color: var(--cream-50); }
+
+/* The way in, first and larger, in gold with its lines always drawn; under it, which world and where it stands. */
+.title-item--lead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding-top: 0.2rem;
+  padding-bottom: 0.45rem;
+  font-size: var(--fs-xxl);
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  color: var(--gold-300);
+}
+.title-item--lead::before, .title-item--lead::after { top: calc(0.2rem + 0.55em); opacity: 1; scale: 1 1; }
+.title-item--lead:hover, .title-item--lead:focus-visible { color: var(--cream-50); }
+.title-item__sub {
+  font-size: var(--fs-m);
+  font-style: italic;
+  letter-spacing: 0.03em;
+  text-indent: 0;
+  text-transform: none;
+  white-space: normal;
+  color: var(--cream-100);
 }
 .title-item[hidden], .title-item__sub[hidden] { display: none; }
-.title-item--lead, .title-wake {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 0.22rem;
-  min-height: max(3rem, 7vh);
-  border-block: 1px solid;
-  border-image: linear-gradient(90deg, transparent, var(--lantern-rim) 15%, var(--lantern) 50%, var(--lantern-rim) 85%, transparent) 1;
-  background: linear-gradient(90deg, transparent, #80673f42 16%, #b584414d 52%, #80673f42 84%, transparent);
-  color: var(--lantern-hi);
+
+/* The wake screen's prompt: breathing, between two fine gold lines. Anywhere on the screen will do as well. */
+.title-wake {
+  appearance: none;
+  align-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 1.1rem;
+  min-height: var(--tap);
+  margin: 0 0 clamp(0.5rem, 4vh, 2.5rem);
+  padding: 0 1rem;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  font-family: var(--font-display);
+  font-size: var(--fs-l);
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--gold-300);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 14px rgba(0, 0, 0, 0.9);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.title-item--lead { width: 100%; font-size: clamp(1.08rem, 1.75vw, 1.4rem); margin-bottom: 0.45rem; }
-.title-item--lead::before, .title-item--lead::after { content: ""; position: absolute; left: 3%; }
-.title-item--lead::after { left: auto; right: 3%; }
-.title-item__sub {
-  max-width: 90%;
-  overflow-wrap: anywhere;
-  color: #e6dfd1;
-  font: 500 var(--fs-xs) / 1.5 var(--font-ui);
-  text-indent: 0;
-  letter-spacing: 0.02em;
-  text-transform: none;
-}
-.title-wake { align-self: center; width: min(100%, 22rem); }
-.title-item:is(:hover, :focus-visible), .title-wake:is(:hover, :focus-visible) { color: #fffbe6; background-color: #ffc9661c; }
-.title-item:focus-visible, .title-wake:focus-visible { outline: 1px solid var(--lantern-rim); outline-offset: 3px; }
-.title-item:active, .title-wake:active { color: var(--lantern); }
-.start-dialog:not([data-waking]) .title-wake { display: none; }
-/* Reserve the choices' space so waking doesn't shift the wordmark. */
-.start-dialog:is([data-waking], [data-held], [data-loading]) .title-menu { visibility: hidden; }
-.start-dialog:is([data-loading], [data-held]) .title-body { min-height: max(3rem, 7vh); }
-.title-note { margin: 0.45rem 0 0; font-size: var(--fs-s); line-height: 1.45; color: #f4e7ca; text-shadow: 0 2px 8px #000; overflow-wrap: anywhere; }
+.title-wake::before, .title-wake::after { content: ""; width: 2.5rem; height: 1px; background: linear-gradient(to right, transparent, var(--gold-300)); }
+.title-wake::after { rotate: 180deg; }
+.title-wake:focus-visible { outline: 1px solid var(--gold-line); outline-offset: 0.2rem; }
+.start-dialog:not([data-waking]) .title-wake { visibility: hidden; }
+.start-dialog:is([data-waking], [data-held]) .title-menu { visibility: hidden; }
+
+.title-note { margin: 0.5rem 0 0; max-width: 34rem; font-size: var(--fs-s); line-height: 1.45; color: var(--parchment); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 12px rgba(0, 0, 0, 0.9); }
 .title-note--message { color: var(--danger-300); }
-.title-note--message:empty { display: none; }
+.title-note--message:empty { margin: 0; }
 
 /* Loading: what the game is doing, over a gold bar the width of the screen, along its foot. */
-.start-dialog[data-loading] .title-sound { visibility: hidden; }
+.start-dialog[data-loading] .title-menu, .start-dialog[data-loading] .title-sound { visibility: hidden; }
 .title-loading { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; }
 .start-dialog:not([data-loading]) .title-loading { visibility: hidden; opacity: 0; }
 .title-loading__line {
@@ -196,7 +266,7 @@
   font-size: var(--fs-xs);
   letter-spacing: 0.12em;
   text-align: center;
-  color: #e6dfd0;
+  color: var(--fog);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
 .title-loading__bar { position: relative; height: 3px; overflow: hidden; background: rgba(123, 154, 170, 0.16); }
@@ -210,7 +280,7 @@
 
 /* Sound, in the corner: the Menu's own switch (main.js showMusicButton), within reach before the game is in. */
 .title-sound {
-  position: fixed;
+  position: absolute;
   right: max(env(safe-area-inset-right), 0.9rem);
   bottom: max(env(safe-area-inset-bottom), 0.8rem);
   display: inline-flex;
@@ -224,7 +294,7 @@
   font-family: var(--font-ui);
   font-size: var(--fs-xs);
   letter-spacing: 0.08em;
-  color: #e6dfd0;
+  color: var(--fog);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -236,41 +306,23 @@
 .title-sound[aria-pressed="false"] .title-sound__waves { display: none; }
 .title-sound[aria-pressed="false"] .title-sound__cross { display: inline; }
 
-/* Leave the top of the painted ring clear of the mark. The traveller's
-   raised arm is at 84% in the original, so it still fits a narrow crop. */
-@media (max-aspect-ratio: 1/1) {
-  .title-art__scene { position: absolute; top: 12%; height: 86%; object-position: 84% center; }
-  .title-art__shade {
-    background: linear-gradient(#07151b 12%, #07151b8c 19%, transparent 28%, transparent 54%, #04141c9c 73%, #031014 98%);
-  }
-  .title-screen {
-    width: 100%;
-    grid-template-rows: auto 1fr;
-    gap: 0.75rem;
-    padding: max(2.5vh, env(safe-area-inset-top)) 5vw max(env(safe-area-inset-bottom), 9vh);
-  }
-  .title-body { align-self: end; }
-  .title-wake { align-self: end; }
-  .title-sun { width: min(32vw, 14vh); }
-  .title-mark { font-size: min(13.5vw, 9vh); }
-  .title-head { gap: 0.5vh; }
-  .title-menu { gap: 0; }
-  .title-rule, .title-tag { display: none; }
-  .title-sound { padding-inline: 0.4rem; color: #cedad8; }
-}
-@media (max-height: 36rem) {
-  .title-screen { gap: 1rem; }
-  .title-head { gap: 0.25rem; }
-  .title-tag, .title-rule { display: none; }
-  .title-sun { width: 22vh; }
-  .title-menu { gap: 0; }
-  .title-item--lead { margin-bottom: 0; }
+/* A narrow screen: the choices drawn in a little; the corner switch is its mark alone. */
+@media (max-width: 30rem) {
+  .title-item { padding: 0 1.6rem; letter-spacing: 0.16em; text-indent: 0.16em; }
+  .title-item--lead { padding-top: 0.2rem; padding-bottom: 0.45rem; }
+  .title-wake { font-size: var(--fs-m); letter-spacing: 0.2em; text-indent: 0.2em; }
+  .title-wake::before, .title-wake::after { width: 1.5rem; }
   .title-sound span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-@media (max-height: 28rem) and (orientation: landscape) {
-  .title-screen { padding-block: 0.5rem; }
-  .title-item, .title-wake { min-height: 44px; }
-  .title-sound { right: 0.3rem; bottom: 0.3rem; }
+/* A short screen (a phone on its side): the name smaller and closer and alone over the stone, New world and
+   Import save side by side. */
+@media (max-height: 32rem) {
+  .title-screen { padding-top: max(env(safe-area-inset-top), 0.9rem); padding-bottom: max(env(safe-area-inset-bottom), 0.7rem); }
+  .title-head { gap: 0.35rem; }
+  .title-mark { font-size: clamp(2.5rem, min(11.5vw, 17vh), 7.4rem); }
+  .title-tag { display: none; }
+  .title-menu > #start-new { grid-column: 1; justify-self: end; }
+  .title-menu > #start-import { grid-column: 2; justify-self: start; }
 }
 
 /* ------------------------------------------------------------- motion
@@ -285,14 +337,15 @@
   .start-dialog[open] { opacity: 1; transition: none; }
   .start-dialog:not([open]) { pointer-events: none; }
 
-  /* Motes cross the still painting. */
+  /* Each painting is its own layer, drawn once and moved by the compositor: the drift never redraws it. */
+  .start-dialog[open] .title-art__scene { animation: title-drift 44s ease-in-out infinite alternate; will-change: transform, scale, translate; }
   .start-dialog[open] .title-art__motes i { animation: title-mote var(--dur, 20s) linear var(--delay, 0s) infinite; }
-  .start-dialog[open] .title-mark > span > span { animation: title-gather 1.4s var(--ease-out) 0.15s both; will-change: translate, opacity; }
-  .start-dialog[open] .title-rule { animation: title-rule 1s var(--ease-out) 0.45s both; }
-  .start-dialog[open] .title-tag { animation: title-rise 0.9s var(--ease-out) 0.6s both; }
+  .start-dialog[open] .title-mark > span > span { animation: title-gather 2.6s var(--ease-out) 0.15s both; will-change: translate, opacity; }
+  .start-dialog[open] .title-rule { animation: title-rule 1.5s var(--ease-out) 1s both; }
+  .start-dialog[open] .title-tag { animation: title-rise 1.2s var(--ease-out) 1.5s both; }
   .start-dialog:not([data-painted]) .title-art { opacity: 0; }
-  .title-art { transition: opacity 1.3s ease-out; }
-  .start-dialog[open] .title-sun { animation: title-fade 1.2s ease-out both; }
+  .title-art { transition: opacity 2.6s ease-out; }
+  .title-art__scene--living { transition: opacity 2.4s ease-in-out; }
   .start-dialog[open][data-loading] .title-loading { animation: title-fade 0.9s ease-out 0.5s both; }
   .title-loading { transition: opacity 0.5s ease-in, visibility 0s linear 0.5s; }
   .title-loading__fill { transition: width 0.35s var(--ease-out); }
@@ -304,16 +357,20 @@
     translate: -100% 0;
     animation: title-sheen 1.6s ease-in-out infinite;
   }
-  /* Bring up the light on the first gesture. */
+  /* Waking: the light comes up and the name rises (as fast as the choices come, so they never meet). */
   .title-art__shade::after { transition: opacity 1.4s ease-out; }
-
+  .title-head { transition: translate 1s var(--ease-out); }
   .start-dialog[open][data-waking] .title-wake { animation: title-fade 0.9s ease-out both, title-breathe 2.8s ease-in-out 0.9s infinite; }
-  .start-dialog[open]:not([data-loading], [data-waking]) .title-menu > * { animation: title-rise 0.45s var(--ease-out) calc(var(--i, 0) * 0.07s) both; }
+  .start-dialog[open]:not([data-loading], [data-waking]) .title-menu > * { animation: title-rise 0.8s var(--ease-out) calc(0.45s + var(--i, 0) * 0.14s) both; }
   .title-menu > :nth-child(2) { --i: 1; }
   .title-menu > :nth-child(3) { --i: 2; }
   .title-menu > :nth-child(4) { --i: 3; }
   .title-menu > :nth-child(n + 5) { --i: 4; }
   .start-dialog[open]:not([data-loading]) .title-sound { animation: title-fade 1.2s ease-out 1s both; }
+}
+@keyframes title-drift {
+  from { scale: 1.03; translate: -0.6% 0.4%; }
+  to { scale: 1.1; translate: 0.8% -1%; }
 }
 @keyframes title-mote {
   0% { translate: 0 0; opacity: 0; }
@@ -321,6 +378,9 @@
   70% { opacity: 0.4; }
   100% { translate: var(--dx, 2vw) -62vh; opacity: 0; }
 }
+/* The name settling out of the dark, its letters drawing together: each starts out from the middle by its
+   share (--o, its place from the middle) of the 0.16em of tracking it loses, as though it were 0.4em, not 0.24em.
+   Moved, never re-spaced, so the compositor draws it while the game is still loading, a fraction of a pixel at a time. */
 @keyframes title-gather {
   from { opacity: 0; translate: calc(var(--o, 0) * 0.16em) 0.5rem; }
   to { opacity: 1; translate: 0 0; }
@@ -338,7 +398,7 @@
 }
 @keyframes title-breathe {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.72; }
+  50% { opacity: 0.45; }
 }
 @keyframes title-fade {
   from { opacity: 0; }
