@@ -115,6 +115,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     const right = by ? el.cornerR.offsetLeft - 24 : W - 14 - cw * 0.15;
     room = Math.max(cw, right - left);
     mid = (left + right) / 2;
+    el.stage.style.setProperty('--hand-x', `${Math.round(mid)}px`);
   }
   /** The centre of `node` in the scene. */
   function centreOf(node) {
@@ -517,6 +518,13 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
       hover = null;
       try { el.stage.setPointerCapture?.(e.pointerId); } catch { /* not capturable */ }
       return true;
+    },
+    /** The card at `index` can't be played: it is knocked aside in the hand and settles back. */
+    refuse(index) {
+      const view = hand[index];
+      if (!view || !motion) return;
+      view.v.x += cw * 4.5;
+      view.v.r += 60;
     },
     /** Let go of a card being dragged (it goes back to the hand). */
     drop() {

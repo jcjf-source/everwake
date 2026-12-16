@@ -554,6 +554,20 @@ function prismGeo(points) {
   return g;
 }
 
+/** How far out each band of a fight's far mist stands (u, 1 the end of the ground) and how thick it is. */
+const FAR_MIST = Object.freeze([[0.5, 0.16], [0.62, 0.24], [0.74, 0.34], [0.86, 0.5], [0.96, 0.92]]);
+/** The far mist's bands as one mesh of quads, the farthest first (`farMist`). */
+function farMistBands() {
+  const pos = []; const band = [];
+  for (const [u, a] of [...FAR_MIST].reverse()) {
+    for (const [x, y] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) { pos.push(x, y, 0); band.push(u, a); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('aBand', new THREE.Float32BufferAttribute(band, 2));
+  return g;
+}
+
 /** A broken rock peak: base radius about 1, height 1, with strata and a mask for where snow lies. */
 function peakGeometry(seed) {
   const g = new THREE.ConeGeometry(1, 1, 13, 7, true).toNonIndexed();
@@ -675,15 +689,13 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   // WebGL 2 texture storage is immutable. A phone turning on its side
   // needs a fresh allocation, even when its country has not changed.
   let landscape = null;
-  const skyQuad = new THREE.Mesh(
-    new THREE.PlaneGeometry(2, 2),
-    new THREE.ShaderMaterial({
-      uniforms: { uStorm: U.uStorm, uWake: U.uWake, uNight: U.uNight, uGlow: U.uGlow, uMurk: U.uMurk,
-        uHorizon: { value: null }, uPainted: { value: false } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `
+  const skyUniforms = { uStorm: U.uStorm, uWake: U.uWake, uNight: U.uNight, uGlow: U.uGlow, uMurk: U.uMurk,
+    uHorizon: { value: null }, uPainted: { value: false } };
+  // (`ends`: how the colour is put out, the sky's or the far mist's, so the two are always one colour.)
+  const skyShader = (decl, ends) => `
         precision mediump float;
         varying vec2 vUv;
+        ${decl}
         uniform sampler2D uHorizon;
         uniform bool uPainted;
         uniform float uStorm;
@@ -708,15 +720,42 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
             land *= mix(vec3(1.0), vec3(0.34, 0.46, 0.68), uNight);
             sky = mix(land, sky, 0.12 + 0.45 * uStorm + 0.12 * uWake);
           }
-          gl_FragColor = vec4(sky, 1.0);
+          ${ends}
         }
-      `,
+      `;
+  const skyQuad = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({
+      uniforms: skyUniforms,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: skyShader('', 'gl_FragColor = vec4(sky, 1.0);'),
       depthTest: false,
       depthWrite: false,
     }),
   );
   skyQuad.frustumCulled = false;
   skyScene.add(skyQuad);
+  // The far mist (a fight's: `frame.bare`). The low camera sees the ground to where the clip range ends (glCamera.js,
+  // Y = -P), a straight cut across the painted land. Standing bands of the painting's own colour, each at its depth, take
+  // the ground by degrees before that, so the one runs into the other and what stands nearer stands clear of them.
+  const farScene = new THREE.Scene();
+  const farMist = new THREE.Mesh(farMistBands(), new THREE.ShaderMaterial({
+    uniforms: { ...skyUniforms, uFar: { value: 0 } },
+    vertexShader: `attribute vec2 aBand; varying vec2 vUv; varying vec3 vMist; uniform float uFar;
+      // aBand: how far out it stands (u = -Y / P) and how thick it is; position.y 0 at its foot on the ground, 1 at its top.
+      void main(){
+        float foot = uFar * 2.0 * aBand.x / (1.0 + aBand.x);
+        float y = mix(foot, uFar + 0.3, position.y);
+        vUv = vec2(position.x, y) * 0.5 + 0.5;
+        vMist = vec3((y - foot) / max(0.001, uFar - foot), (y - uFar) / 0.3, aBand.y);
+        gl_Position = vec4(position.x, y, (0.5 + 1.5 * aBand.x) / (1.0 + aBand.x), 1.0);
+      }`,
+    fragmentShader: skyShader('varying vec3 vMist;', 'gl_FragColor = vec4(sky, vMist.z * smoothstep(0.0, 0.85, vMist.x) * (1.0 - smoothstep(0.0, 1.0, vMist.y)));'),
+    transparent: true,
+    depthWrite: false,
+  }));
+  farMist.frustumCulled = false;
+  farScene.add(farMist);
   // Inside there is no sky: the dark itself (insideDark.js), through the same tone mapping as the ground that fades to it.
   const darkQuad = new THREE.Mesh(skyQuad.geometry, new THREE.ShaderMaterial({
     uniforms: { uBg: U.uBg },
@@ -1809,6 +1848,11 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     renderer.toneMapping = prevTone;
     // 2. 3D terrain, water, props and figures.
     renderer.render(scene, camera);
+    if (farMist.visible && !inside) {
+      renderer.toneMapping = THREE.NoToneMapping;
+      renderer.render(farScene, skyCamera);
+      renderer.toneMapping = prevTone;
+    }
     renderer.autoClear = prevAutoClear;
     // 3. Optional GPU weather overlay pass (zero extra 2D canvas or compositor layer).
     if (glWeather && weatherState) glWeather.render(renderer, pxW, pxH, t, weatherState);
@@ -1858,6 +1902,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       skyQuad.material.uniforms.uHorizon.value = landscape;
     }
     skyQuad.material.uniforms.uPainted.value = !!frame.horizon;
+    // Where the ground ends on screen (up from the middle, 1 the top): past the top (a phone on its side) there is no cut to hide.
+    farMist.material.uniforms.uFar.value = ((view.squash ?? TILT_SQUASH) * view.P) / height;
+    farMist.visible = !!frame.bare && !!frame.horizon && farMist.material.uniforms.uFar.value < 1;
     const ratio = Math.min(window.devicePixelRatio || 1, prof.glMaxDpr ?? MAX_RATIO);
     if (width !== pxW || height !== pxH || ratio !== pxRatio) {
       renderer.setPixelRatio(ratio);

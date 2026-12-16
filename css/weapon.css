@@ -487,6 +487,9 @@
   .battle-basics .battle-basic[data-kind="flee"] { top: 4px; }
   /* The whole card shows: the hand's layer stands clear of the bottom by what was hidden. */
   #battle-hand { inset: 52px 0 40px 0; }
+  .battle-stage { --say-b: 40px; }
+  /* (Between the weapon card and End turn, over the piles too: it is short of width here, not of height.) */
+  .battle-dialog__message { left: calc(var(--corner-l) + var(--weapon-w) + (100vw - var(--corner-l) - var(--weapon-w) - 8.6rem - 14px) / 2); max-width: calc(100vw - var(--corner-l) - var(--weapon-w) - 8.6rem - 38px); }
   .battle-weapon .battle-glow { gap: 3px; padding: 2px 4px; }
   .battle-weapon .battle-glow__pips { gap: 3px; }
   .battle-weapon .battle-glow__pip { width: 8px; height: 8px; }
@@ -501,7 +504,7 @@
 @media (max-width: 859px) and (min-height: 501px) {
   /* (The fight a size larger: the arena runs past the screen's sides, where there is only ground. It stands low,
      just over the controls: render/battleArt.js lineupTiltView.) */
-  .battle-stage { --rail-h: 116px; /* End turn, a gap and Keep: 10 + 56 + 6 + 44 */ grid-template-rows: auto minmax(0, 1fr) auto calc(var(--hand-h) + var(--rail-h)); }
+  .battle-stage { --say-b: var(--rail-h); --rail-h: 116px; /* End turn, a gap and Keep: 10 + 56 + 6 + 44 */ grid-template-rows: auto minmax(0, 1fr) auto calc(var(--hand-h) + var(--rail-h)); }
   .battle-arena { width: 118%; margin-left: -9%; justify-self: start; }
   #battle-hand { inset: 0 0 var(--rail-h) 0; }
   .battle-controls { grid-template-columns: minmax(0, 1fr); grid-template-areas: "say" "bar"; padding-top: 34px; }
@@ -533,9 +536,11 @@
   .battle-dialog .battle-dock .battle-orb .battle-orb__pips { gap: 3px; }
   .battle-orb__pip { width: 12px; height: 14px; }
   .battle-dock > .battle-plays { min-height: 30px; padding: 2px 8px; letter-spacing: 0.06em; }
-  .battle-dialog .battle-basics { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 8.4rem; }
-  .battle-basics .battle-basic--keep { order: 1; min-height: 44px; font-size: var(--fs-s); align-self: flex-end; width: 5.4rem; }
-  .battle-basics .battle-basic--end { order: 2; grid-column: auto; min-height: 56px; font-size: var(--fs-l); }
+  /* (Use item and Kindle, when there are any, share Keep's row: a row more would run up behind the cards.) */
+  .battle-dialog .battle-basics { display: flex; flex-flow: row wrap; justify-content: flex-end; gap: 6px; width: 8.8rem; }
+  .battle-basics .battle-basic:not(.battle-basic--end, [data-kind="flee"]) { order: 1; flex: 1 1 0; min-width: 44px; max-width: 5.4rem; min-height: 44px; padding: 0 0.15rem; font-size: var(--fs-s); line-height: 1.05; white-space: normal; }
+  .battle-basics[data-count="5"] .battle-basic:not(.battle-basic--end, [data-kind="flee"]) { font-size: var(--fs-xs); letter-spacing: 0; }
+  .battle-basics .battle-basic--end { order: 2; flex: 1 0 100%; min-height: 56px; font-size: var(--fs-l); }
   .battle-dialog .battle-pouch { --card-w: 96px; --tab-h: 44px; --peek: 26px; --per-row: 1; bottom: calc(100% - 12px); left: 70px; right: auto; width: 11rem; }
   .battle-dialog .battle-pouch .battle-card__name { top: 3px; padding: 2px 28px 2px 7px; font-size: var(--fs-xs); }
   .battle-dialog .battle-pouch .battle-belt-card__uses { top: 9px; right: 10px; }
