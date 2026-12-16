@@ -16,6 +16,7 @@
  */
 import { DIRECTIONS } from '../world/hex.js';
 import { hashCoords } from '../core/hash.js';
+import { COUNTRY_LOOKS } from './countryLook.js';
 import { hexToScreen } from './gridView.js';
 import { FOG } from '../world/mapMemory.js';
 
@@ -30,6 +31,15 @@ const MIST = [92, 120, 125];
 const MIST_LIT = [213, 216, 204];
 const MIST_SHADE = [19, 43, 51];
 const SHADING = Object.freeze({ lit: 0.23, shade: 0.26 });
+/** How far the fog takes the colour of its country's own mist (countryLook.js `light.mist`), and what the night leaves of it. */
+const COUNTRY_TINT = 0.62;
+const NIGHT_FOG = [0.46, 0.53, 0.68];
+/** Where the land itself is dark, its fog is a little darker, or it would glow. */
+const FOG_DIM = Object.freeze({ ashlands: 0.74, gloamwood: 0.86 });
+/** Night comes into the fog in this many steps: a set of sprites each. */
+const NIGHT_STEPS = 4;
+/** Sets of tinted sprites kept (the ones last used). */
+const SETS_KEPT = 4;
 
 /**
  * Unknown hexes next to known ones (`edge`, with the summed direction
@@ -38,8 +48,9 @@ const SHADING = Object.freeze({ lit: 0.23, shade: 0.26 });
  * usual case when zoomed out) stays cheap. Pure; unit tested.
  * @param {Array<{q:number,r:number}>} cells candidate hexes (on screen)
  * @param {(h: {q:number,r:number}) => number} stateAt FOG state
+ * @param {((h: {q:number,r:number}) => boolean) | null} [has] what is on the map: past its edge is as unknown as the rest, so the banks go on round it
  */
-export function fogFrontier(cells, stateAt) {
+export function fogFrontier(cells, stateAt, has = null) {
   const key = (q, r) => q * 65536 + r;
   const onScreen = new Set();
   const known = [];
@@ -54,10 +65,11 @@ export function fogFrontier(cells, stateAt) {
       const q = k.q + d.q;
       const r = k.r + d.r;
       const id = key(q, r);
-      if (!onScreen.has(id)) continue;
+      const off = !onScreen.has(id);
+      if (off && (!has || has({ q, r }))) continue;
       let e = edgeByKey.get(id);
       if (!e) {
-        if (stateAt({ q, r }) !== FOG.UNKNOWN) continue;
+        if (!off && stateAt({ q, r }) !== FOG.UNKNOWN) continue;
         e = { hex: { q, r }, dq: 0, dr: 0, known: 0 };
         edgeByKey.set(id, e);
       }
@@ -75,8 +87,8 @@ export function fogFrontier(cells, stateAt) {
       const q = e.hex.q + d.q;
       const r = e.hex.r + d.r;
       const id = key(q, r);
-      if (!onScreen.has(id) || edgeByKey.has(id) || outerKeys.has(id)) continue;
-      if (stateAt({ q, r }) !== FOG.UNKNOWN) continue;
+      if (edgeByKey.has(id) || outerKeys.has(id)) continue;
+      if (onScreen.has(id) ? stateAt({ q, r }) !== FOG.UNKNOWN : !has || has({ q, r })) continue;
       outerKeys.add(id);
       outer.push({ q, r });
     }
@@ -126,7 +138,22 @@ export function fogKey(q, r) {
   return q * 65536 + r;
 }
 
-let sprites; // undefined: not built yet; null: no canvas API (Node tests)
+/**
+ * The fog's three colours in a country, `night` far into the night (0…1): the mist's, where the light falls and
+ * underneath. As thick and as pale as ever, so it hides as much; only its hue is the country's. Pure; unit tested.
+ * (`dim`: FOG_DIM.)
+ * @param {number[] | null} mist the country's mist [r, g, b] (countryLook.js), or null for the plain fog
+ */
+export function fogTones(mist, night = 0, dim = 1) {
+  const luma = ([r, g, b]) => 0.3 * r + 0.56 * g + 0.14 * b;
+  return [MIST, MIST_LIT, MIST_SHADE].map((c) => {
+    const k = mist ? luma(c) / Math.max(1, luma(mist)) : 0;
+    return c.map((v, i) => Math.min(235, v + (mist ? (mist[i] * k - v) * COUNTRY_TINT : 0)) * dim * (1 + (NIGHT_FOG[i] - 1) * night));
+  });
+}
+
+/** Sprites by their tint, the last used at the end; null: no canvas API (Node tests). */
+let sprites = new Map();
 
 function makeCanvas(px) {
   // A plain canvas where there is a page: every browser draws one onto another the same way.
@@ -150,9 +177,10 @@ function makeCanvas(px) {
  * the shade and the light laid over the cloud's colour only where there is cloud. Pure; unit tested.
  * @param {number} v which sprite (0 … SPRITE_VARIANTS − 1)
  * @param {number} [px]
+ * @param {number[][]} [tones] its colours (`fogTones`)
  * @returns {Uint8ClampedArray}
  */
-export function cloudPixels(v, px = SPRITE_PX) {
+export function cloudPixels(v, px = SPRITE_PX, [mist, litTone, shadeTone] = [MIST, MIST_LIT, MIST_SHADE]) {
   const c = px / 2;
   const blobs = 6;
   const lobes = [];
@@ -179,13 +207,13 @@ export function cloudPixels(v, px = SPRITE_PX) {
       for (const l of lobes) clear *= 1 - l.alpha * blob(Math.hypot(X - l.x, Y - l.y) / l.rad);
       const alpha = 1 - clear;
       if (alpha <= 0) continue;
-      let [r, g, b] = MIST;
+      let [r, g, b] = mist;
       const wash = (cx, cy, rad, [wr, wg, wb], strength) => {
         const k = strength * Math.max(0, 1 - Math.hypot(X - cx, Y - cy) / rad);
         r += (wr - r) * k; g += (wg - g) * k; b += (wb - b) * k;
       };
-      for (const l of lobes) wash(l.x + l.rad * 0.22, l.y + l.rad * 0.5, l.rad * 0.85, MIST_SHADE, SHADING.shade);
-      for (const l of lobes) wash(l.x - l.rad * 0.28, l.y - l.rad * 0.38, l.rad * 0.7, MIST_LIT, SHADING.lit);
+      for (const l of lobes) wash(l.x + l.rad * 0.22, l.y + l.rad * 0.5, l.rad * 0.85, shadeTone, SHADING.shade);
+      for (const l of lobes) wash(l.x - l.rad * 0.28, l.y - l.rad * 0.38, l.rad * 0.7, litTone, SHADING.lit);
       const o = (y * px + x) * 4;
       out[o] = r; out[o + 1] = g; out[o + 2] = b; out[o + 3] = alpha * 255;
     }
@@ -193,18 +221,30 @@ export function cloudPixels(v, px = SPRITE_PX) {
   return out;
 }
 
-/** A few cloud sprites (`cloudPixels`), built once. */
-function cloudSprites() {
-  if (sprites !== undefined) return sprites;
-  sprites = [];
-  for (let v = 0; v < SPRITE_VARIANTS; v++) {
-    const canvas = makeCanvas(SPRITE_PX);
-    const g = canvas?.getContext('2d');
-    if (!g || typeof ImageData === 'undefined') { sprites = null; return sprites; }
-    g.putImageData(new ImageData(cloudPixels(v), SPRITE_PX, SPRITE_PX), 0, 0);
-    sprites.push(canvas);
+/**
+ * The cloud sprites (`cloudPixels`) in a country's colours, built once for each country and hour as they come up.
+ * @param {{ country?: string | null, night?: number } | null} [air]
+ */
+function cloudSprites(air = null) {
+  if (!sprites) return null;
+  const night = Math.round((air?.night ?? 0) * NIGHT_STEPS) / NIGHT_STEPS;
+  const key = `${air?.country ?? ''}|${night}`;
+  let set = sprites.get(key);
+  if (set) sprites.delete(key);
+  else {
+    set = [];
+    const tones = fogTones(COUNTRY_LOOKS[air?.country]?.light.mist ?? null, night, FOG_DIM[air?.country] ?? 1);
+    for (let v = 0; v < SPRITE_VARIANTS; v++) {
+      const canvas = makeCanvas(SPRITE_PX);
+      const g = canvas?.getContext('2d');
+      if (!g || typeof ImageData === 'undefined') { sprites = null; return null; }
+      g.putImageData(new ImageData(cloudPixels(v, SPRITE_PX, tones), SPRITE_PX, SPRITE_PX), 0, 0);
+      set.push(canvas);
+    }
   }
-  return sprites;
+  sprites.set(key, set);
+  if (sprites.size > SETS_KEPT) sprites.delete(sprites.keys().next().value);
+  return set;
 }
 
 /** How thick the fog lies: the banks a hex behind the edge, and the looser puff behind each edge bank (0…1). */
@@ -217,11 +257,13 @@ const BEHIND_ALPHA = 0.58;
  * `foot(hex)`: the screen point of the model's foot.
  * @param {Array<{ at: {q:number,r:number} }>} sites
  * @param {(h: {q:number,r:number}) => {x:number,y:number}} foot
+ * @param {{ country?: string | null, night?: number } | null} [air] whose fog it is, and how far into the night
  */
-export function drawFogOverSites(ctx, view, sites, foot) {
+export function drawFogOverSites(ctx, view, sites, foot, air = null) {
   const s = view.size;
-  const art = cloudSprites();
-  if (!art || s < FOG_EDGE_MIN_SIZE) return;
+  if (s < FOG_EDGE_MIN_SIZE || !sites.length) return;
+  const art = cloudSprites(air);
+  if (!art) return;
   const prevAlpha = ctx.globalAlpha;
   for (const { at: h } of sites) {
     const c = foot(h);
@@ -251,13 +293,15 @@ export function drawFogOverSites(ctx, view, sites, foot) {
  * @param {import('./gridView.js').GridView} view
  * @param {Array<{q:number,r:number}>} cells
  * @param {(h: {q:number,r:number}) => number} stateAt
+ * @param {{ has?: ((h: {q:number,r:number}) => boolean) | null, country?: string | null, night?: number }} [air] what is on the
+ *   map (fogFrontier), whose fog it is (the country the wanderer stands in), and how far into the night
  */
-export function drawFogEdge(ctx, view, cells, stateAt) {
+export function drawFogEdge(ctx, view, cells, stateAt, air = {}) {
   const s = view.size;
   if (s < FOG_EDGE_MIN_SIZE) return;
-  const art = cloudSprites();
+  const art = cloudSprites(air);
   if (!art) return;
-  const { edge, outer } = fogFrontier(cells, stateAt);
+  const { edge, outer } = fogFrontier(cells, stateAt, air.has ?? null);
   const sqrt3 = Math.sqrt(3);
   const prevAlpha = ctx.globalAlpha;
 

@@ -494,6 +494,44 @@ const PLACE = `
     wp4 = instanceMatrix * wp4;
   #endif
   vWp = (modelMatrix * wp4).xyz;`;
+/**
+ * What is behind the land (sRGB, as it reaches the screen) at `uv` of the screen: the painted country beyond the fog
+ * (horizon.js) under the sky's own light, or the sky alone. For the backdrop itself, and for the feet of slabs that
+ * stand at the edge of what is known, which go off into it (FOOT). `uCross`: how much of the last country's picture is
+ * still there, as a border is crossed.
+ */
+const BACKDROP = `
+  uniform sampler2D uHorizon; uniform sampler2D uHorizonWas; uniform float uCross;
+  uniform float uPainted; uniform float uStorm; uniform float uWake; uniform float uNight; uniform float uGlow; uniform vec3 uMurk;
+  vec3 backdrop(vec2 uv){
+    vec3 calmTop = mix(vec3(24.0, 34.0, 31.0), vec3(42.0, 22.0, 22.0), uWake * 0.85);
+    vec3 calmBot = mix(vec3(11.0, 16.0, 17.0), vec3(24.0, 13.0, 14.0), uWake * 0.85);
+    calmTop = mix(calmTop, uMurk * 400.0, 0.6 * (1.0 - 0.5 * uWake));
+    calmBot = mix(calmBot, uMurk * 200.0, 0.6 * (1.0 - 0.5 * uWake));
+    vec3 top = mix(calmTop, vec3(14.0, 20.0, 25.0), uStorm) / 255.0;
+    vec3 bot = mix(calmBot, vec3(8.0, 11.0, 15.0), uStorm) / 255.0;
+    // Night: darker and bluer. Dawn and dusk: a warmth along the far edge, unless a storm hides it.
+    top = mix(top, vec3(9.0, 13.0, 24.0) / 255.0, uNight * 0.85);
+    bot = mix(bot, vec3(4.0, 6.0, 11.0) / 255.0, uNight * 0.85);
+    top = mix(top, vec3(58.0, 34.0, 30.0) / 255.0, uGlow * 0.6 * (1.0 - uStorm));
+    vec3 sky = mix(bot, top, uv.y);
+    if (uPainted > 0.5) {
+      vec3 land = texture2D(uHorizon, uv).rgb;
+      if (uCross > 0.0) land = mix(land, texture2D(uHorizonWas, uv).rgb, uCross);
+      land *= mix(vec3(1.0), vec3(0.34, 0.46, 0.68), uNight);
+      sky = mix(land, sky, 0.12 + 0.45 * uStorm + 0.12 * uWake);
+    }
+    return sky;
+  }`;
+/**
+ * The sides of a slab that face what is not known (a bit for each of its six, `openSides`) go off into the backdrop
+ * towards their feet, so the known land has no cut edge hanging over the painted one.
+ */
+const FOOT = (mask) => `
+  if (vUp < 0.5 && ${mask} > 0.5) {
+    float side = mod(floor(atan(vLp.z, vLp.x) / 1.0471976 + 0.5) + 6.0, 6.0);
+    if (mod(floor(${mask} / exp2(side) + 0.001), 2.0) > 0.5) gl_FragColor.rgb = mix(gl_FragColor.rgb, backdrop(gl_FragCoord.xy / uPx), smoothstep(1.0, 0.12, vLp.y));
+  }`;
 /** At most this many of those about (the wanderer, then the enemies in sight) have the trees before them give way. */
 const PARTED = 6;
 /**
@@ -654,8 +692,17 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     uBg: { value: colour(...BG) },
     // How far ground out of sight loses its colour (glKit.js): out on the land.
     uFaded: { value: 1 },
+    // The hour's grade (glKit.js HOUR).
+    uWarm: { value: new THREE.Vector3(1, 1, 1) },
+    uMoon: { value: 0 },
     // The murk of the country the wanderer stands in, for the sky behind the land (sRGB 0…1).
     uMurk: { value: new THREE.Vector3(BG[0] / 255, BG[1] / 255, BG[2] / 255) },
+    // The painted country beyond the fog (BACKDROP), the one before it while it goes, and the canvas's size in pixels.
+    uHorizon: { value: null },
+    uHorizonWas: { value: null },
+    uCross: { value: 0 },
+    uPainted: { value: 0 },
+    uPx: { value: new THREE.Vector2(1, 1) },
     uSnow: { value: colour(206, 205, 196) },
     // The water (waterMat): towards the sun, and its colours from shallow to deep, calm and in a storm (linear).
     uSunDir: { value: SUN_FROM.clone() },
@@ -675,42 +722,14 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   // WebGL 2 texture storage is immutable. A phone turning on its side
   // needs a fresh allocation, even when its country has not changed.
   let landscape = null;
+  let landscapeWas = null;
   const skyQuad = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
       uniforms: { uStorm: U.uStorm, uWake: U.uWake, uNight: U.uNight, uGlow: U.uGlow, uMurk: U.uMurk,
-        uHorizon: { value: null }, uPainted: { value: false } },
+        uHorizon: U.uHorizon, uHorizonWas: U.uHorizonWas, uCross: U.uCross, uPainted: U.uPainted },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `
-        precision mediump float;
-        varying vec2 vUv;
-        uniform sampler2D uHorizon;
-        uniform bool uPainted;
-        uniform float uStorm;
-        uniform float uWake;
-        uniform float uNight;
-        uniform float uGlow;
-        uniform vec3 uMurk;
-        void main(){
-          vec3 calmTop = mix(vec3(24.0, 34.0, 31.0), vec3(42.0, 22.0, 22.0), uWake * 0.85);
-          vec3 calmBot = mix(vec3(11.0, 16.0, 17.0), vec3(24.0, 13.0, 14.0), uWake * 0.85);
-          calmTop = mix(calmTop, uMurk * 400.0, 0.6 * (1.0 - 0.5 * uWake));
-          calmBot = mix(calmBot, uMurk * 200.0, 0.6 * (1.0 - 0.5 * uWake));
-          vec3 top = mix(calmTop, vec3(14.0, 20.0, 25.0), uStorm) / 255.0;
-          vec3 bot = mix(calmBot, vec3(8.0, 11.0, 15.0), uStorm) / 255.0;
-          // Night: darker and bluer. Dawn and dusk: a warmth along the far edge, unless a storm hides it.
-          top = mix(top, vec3(9.0, 13.0, 24.0) / 255.0, uNight * 0.85);
-          bot = mix(bot, vec3(4.0, 6.0, 11.0) / 255.0, uNight * 0.85);
-          top = mix(top, vec3(58.0, 34.0, 30.0) / 255.0, uGlow * 0.6 * (1.0 - uStorm));
-          vec3 sky = mix(bot, top, vUv.y);
-          if (uPainted) {
-            vec3 land = texture2D(uHorizon, vUv).rgb;
-            land *= mix(vec3(1.0), vec3(0.34, 0.46, 0.68), uNight);
-            sky = mix(land, sky, 0.12 + 0.45 * uStorm + 0.12 * uWake);
-          }
-          gl_FragColor = vec4(sky, 1.0);
-        }
-      `,
+      fragmentShader: `varying vec2 vUv;\n${BACKDROP}\nvoid main(){ gl_FragColor = vec4(backdrop(vUv), 1.0); }`,
       depthTest: false,
       depthWrite: false,
     }),
@@ -734,7 +753,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   // Land. The top takes washes of light and dark (and, on green ground, dry and lush) read at
   // map positions, so they run on across hex edges; the sides are soil under a lip of turf.
   // aGround: how much soil shows in the sides, whether the ground is green, and 1 for unknown
-  // ground, which is one flat colour. Inside a ruin the first is under 0 (PAVED, PAVED_PART, RUIN_EARTH),
+  // ground, which is one flat colour (below 0: known ground, some of whose sides face what is not: openSides). Inside a ruin the first is under 0 (PAVED, PAVED_PART, RUIN_EARTH),
   // the second the way the stones run and the third which floor it is (ruinFloors.js FLOOR_LAYS).
   const hexGeo = new THREE.CylinderGeometry(1, 1, 1, 6).translate(0, 0.5, 0);
   const landMat = extend(new THREE.MeshStandardMaterial({ roughness: 0.96, flatShading: true }), U, {
@@ -750,7 +769,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         vMixed = cn < 3.0 ? (cn < 1.0 ? aMixA.x : cn < 2.0 ? aMixA.y : aMixA.z) : (cn < 4.0 ? aMixB.x : cn < 5.0 ? aMixB.y : aMixB.z);
       }
       ${PLACE}`,
-    fDecl: `uniform float uDetail; uniform float uLandQ; uniform float uTime; uniform float uNight; varying vec3 vGround;
+    fLast: FOOT('-vGround.z'),
+    fDecl: `uniform float uDetail; uniform float uLandQ; uniform float uTime; uniform vec2 uPx; varying vec3 vGround;\n${BACKDROP}
       varying vec3 vBase2; varying vec2 vLand; varying float vMixed;\n${PLACE_DECL}\n${NOISE}\n${STREWN}\n${COUNTRY_GROUND}`,
     fRoughness: 'roughnessFactor = landRough;',
     fEmissive: 'totalEmissiveRadiance += landGlow;',
@@ -1081,10 +1101,11 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   });
   // The water's hexes under the surface: only their sides show, where the water meets fog or the map's edge.
   const waterSideMat = extend(new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.05 }), U, {
-    vDecl: PLACE_DECL,
-    vBegin: PLACE,
-    fDecl: PLACE_DECL,
+    vDecl: `attribute float aOpen; varying float vOpen;\n${PLACE_DECL}`,
+    vBegin: `vOpen = aOpen;\n${PLACE}`,
+    fDecl: `uniform vec2 uPx; varying float vOpen;\n${PLACE_DECL}\n${BACKDROP}`,
     fColor: 'diffuseColor.rgb *= 0.5;',
+    fLast: FOOT('vOpen'),
   });
   const waterSurface = new THREE.Mesh(new THREE.BufferGeometry(), waterMat);
   waterSurface.receiveShadow = true;
@@ -1144,16 +1165,18 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     geo.setDrawRange(0, n * WATER_INDICES);
   }
 
+  // What stands on the land is drawn before it: the ground behind a wood is then never shaded, and the ground's is the dearest shader.
+  const STANDING = -1;
   const pools = {
     // The parts of a wall's hex inside a ruin's straight-sided rooms (interiorRuins.js): a sixth, and the notch between two hexes.
     sector: new Pool(scene, prismGeo([[0, 0], [SQ3 / 2, 0.5], [SQ3 / 2, -0.5]]), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3 }, cast: false }),
     ear: new Pool(scene, prismGeo([60.2, 0.2, -59.8].map((deg) => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)])), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3 }, cast: false }),
     land: new Pool(scene, hexGeo, landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3, aMixA: 3, aMixB: 3 } }),
-    water: new Pool(scene, hexGeo, waterSideMat, { cast: false }),
-    rocks: [0, 1, 2].map((seed) => new Pool(scene, peakGeometry(seed), rockMat, { extras: { aSnow: 1 } })),
+    water: new Pool(scene, hexGeo, waterSideMat, { cast: false, extras: { aOpen: 1 } }),
+    rocks: [0, 1, 2].map((seed) => new Pool(scene, peakGeometry(seed), rockMat, { extras: { aSnow: 1 }, order: STANDING })),
   };
   /** Everything that grows or lies on the land, by its name in countryProps.js. */
-  const plants = Object.fromEntries(Object.entries(PROPS).map(([name, spec]) => [name, new Pool(scene, spec.make(), matOf(spec), { cast: !!spec.cast })]));
+  const plants = Object.fromEntries(Object.entries(PROPS).map(([name, spec]) => [name, new Pool(scene, spec.make(), matOf(spec), { cast: !!spec.cast, order: STANDING })]));
   const all = [pools.land, pools.sector, pools.ear, pools.water, ...pools.rocks, ...Object.values(plants)];
   // The player, enemies, sites and sanctuary (glFigures.js), placed by the frame's `figures` (figurePlace.js).
   const figures = createFigures(scene, U);
@@ -1256,6 +1279,12 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const isLand = (n) => known(n) && !isWaterTerrain(terrainAt(n));
     const notDeep = (n) => known(n) && terrainAt(n) !== 'deepWater';
     const sameGround = (n, terrain) => known(n) && tileAt(n)?.terrain === terrain;
+    // Which of a hex's six sides face what is not known (FOOT): a bit each, the sides counted as their angles are. Nothing without a painted land to go off into.
+    const openSides = (h) => {
+      let bits = 0;
+      if (frame.horizon) AROUND.forEach(([dq, dr], e) => { if (!known({ q: h.q + dq, r: h.r + dr })) bits += 1 << ((6 - e) % 6); });
+      return bits;
+    };
     const inRuin = frame.interiorScene?.layout?.kind === 'ruin' ? frame.interiorScene.layout : null;
     const plan = inRuin ? ruinPlan(inRuin) : null;
     const floors = plan ? ruinFloors(plan, frame.interiorScene.chambers ?? []) : null;
@@ -1324,6 +1353,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         const wi = waters.length;
         waters.push({ h, x, z, level, open, veil: wet, sea: 0, tone });
         const pi = pools.water.add(x, -0.42, z, 1, 0.4, 1, 0, c[0], c[1], c[2], wet);
+        pools.water.x.aOpen[pi] = openSides(h);
         veilMap.push({ h, st, isWater: true, waterIdx: wi, refs: [[pools.water, pi]] });
         continue;
       }
@@ -1342,7 +1372,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         pools.land.x.aMixA.set(border.corners.slice(0, 3), i * 3);
         pools.land.x.aMixB.set(border.corners.slice(3), i * 3);
       }
-      pools.land.x.aGround.set([SOIL_MIX[terrain] ?? 0, GREEN.has(terrain) ? 1 : 0, 0], i * 3);
+      pools.land.x.aGround.set([SOIL_MIX[terrain] ?? 0, GREEN.has(terrain) ? 1 : 0, -openSides(h)], i * 3);
       const dark = frame.inside && fog ? darkCorners(h, known) : NO_DARK;
       pools.land.x.aDarkA.set(dark.a, i * 3);
       pools.land.x.aDarkB.set(dark.b, i * 3);
@@ -1662,6 +1692,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   let landNow = null;
   let landKey = '';
   const LAND_EASE = 1.1; // per second
+  const CROSS_SECONDS = 1.8; // one painted country giving way to the next
   const DAY_EASE = 2.2; // per second
   const DAY_CUT = 8; // turns
   /** How much of the sky's light is lost fully under ground: a little is left, so the rock keeps its shape. */
@@ -1749,6 +1780,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     U.uNight.value = day.night;
     U.uGlow.value = day.glow;
     U.uDay.value = day.day;
+    U.uMoon.value = day.night * day.night * (1 - inside);
+    const gold = day.glow * (1 - k) * (1 - inside);
+    U.uWarm.value.set(1 + 0.2 * gold, 1 + 0.015 * gold, 1 - 0.1 * gold);
     if (dayShown !== dayK) {
       // The sun has moved: its light on the water, and its shadows.
       dayShown = dayK;
@@ -1781,6 +1815,10 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       if (Math.abs(dayTarget - dayK) < 0.004) dayK = dayTarget;
     }
     if (landTo && landNow) easeLight(landNow, landTo, motion && stormAt !== null ? 1 - Math.exp(-Math.min(0.25, Math.max(0, t - stormAt)) * LAND_EASE) : 1);
+    if (landscapeWas) {
+      U.uCross.value = stormAt === null ? 0 : Math.max(0, U.uCross.value - Math.min(0.25, Math.max(0, t - stormAt)) / CROSS_SECONDS);
+      if (U.uCross.value === 0) { landscapeWas.dispose(); landscapeWas = null; U.uHorizonWas.value = null; }
+    }
     stormAt = t;
     const day = mood(stormK, wakeK);
     waterClock += motion && waterAt !== null ? Math.min(0.25, Math.max(0, t - waterAt)) * (1 + 1.4 * stormK) : 0;
@@ -1801,7 +1839,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const prevAutoClear = renderer.autoClear;
     const prevTone = renderer.toneMapping;
     renderer.autoClear = false;
-    renderer.clear(true, true, false);
+    renderer.clear(true, true, true); // (the stencil: each hidden figure's outline is laid on once, glFigures.js)
     skyQuad.visible = !inside;
     darkQuad.visible = !!inside;
     if (!inside) renderer.toneMapping = THREE.NoToneMapping;
@@ -1820,7 +1858,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const far = (f) => (me ? Math.hypot(f.x - me.x, f.z - me.z) : 0);
     const about = list.filter((f) => (f.ghost || fight) && f !== me).sort((a, b) => far(a) - far(b));
     if (me) about.unshift(me);
-    U.uParted.value.forEach((p, i) => { const f = about[i]; if (f) p.set(f.x, f.z, fight ? 1.25 : f === me ? 1 : 0.8); else p.set(0, 0, 0); });
+    U.uParted.value.forEach((p, i) => { const f = about[i]; if (f) p.set(f.x, f.z, fight || f === me ? 1.25 : 0.8); else p.set(0, 0, 0); });
   }
 
   let standing = null;
@@ -1851,13 +1889,19 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   function draw(frame, t, weatherNowState = weatherState) {
     const { width, height, view } = frame;
     if (frame.horizon && frame.horizon !== landscape?.image) {
-      landscape?.dispose();
+      landscapeWas?.dispose();
+      // Into another country: the land beyond the fog changes by degrees, as the light does (not when the screen only changed its size).
+      const was = landscape?.image;
+      landscapeWas = motion && was && was.width === frame.horizon.width && was.height === frame.horizon.height ? landscape : null;
+      if (!landscapeWas) landscape?.dispose();
+      U.uHorizonWas.value = landscapeWas;
+      U.uCross.value = landscapeWas ? 1 : 0;
       landscape = new THREE.CanvasTexture(frame.horizon);
       landscape.generateMipmaps = false;
       landscape.minFilter = THREE.LinearFilter;
-      skyQuad.material.uniforms.uHorizon.value = landscape;
+      U.uHorizon.value = landscape;
     }
-    skyQuad.material.uniforms.uPainted.value = !!frame.horizon;
+    U.uPainted.value = frame.horizon ? 1 : 0;
     const ratio = Math.min(window.devicePixelRatio || 1, prof.glMaxDpr ?? MAX_RATIO);
     if (width !== pxW || height !== pxH || ratio !== pxRatio) {
       renderer.setPixelRatio(ratio);
@@ -1871,6 +1915,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     inside = Math.max(0, Math.min(1, frame.inside ?? 0));
     // (The light itself is set in render, by degrees: `mood`.)
     U.uDetail.value = Math.max(0, Math.min(1, (view.size - 14) / 14));
+    renderer.getDrawingBufferSize(U.uPx.value);
     aim(view);
     U.uBg.value.copy(inside ? BG_INSIDE : BG_LAND);
     U.uFaded.value = inside ? 0 : 1;

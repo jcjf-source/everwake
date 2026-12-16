@@ -66,7 +66,7 @@ export function qualityProfile(tier, { coarse = isCoarsePointer() } = {}) {
         shadowAmbientEvery: 0,
         waterQuality: 1,
         landQuality: 1,
-        antialias: false,
+        antialias: true,
         rainScale: 0.65,
         sway2d: true,
       });
@@ -84,7 +84,7 @@ export function qualityProfile(tier, { coarse = isCoarsePointer() } = {}) {
         shadowAmbientEvery: 6,
         waterQuality: coarse ? 1 : 2,
         landQuality: coarse ? 1 : 2,
-        antialias: !coarse,
+        antialias: true,
         rainScale: 1,
         sway2d: true,
       });

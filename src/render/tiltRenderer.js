@@ -255,7 +255,10 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
     });
   }
   // (Under ground, `frame.inside`, the unknown is the dark itself: no banks of cloud lie along it.)
-  if (fog && !frame.inside) drawFogEdge(ctx, view, cells, fog.stateAt);
+  // (Deeper by night, over the WebGL terrain: dayLight.js. The 2D view has no day.)
+  const night = models !== NO_MODELS && Number.isFinite(frame.turn) ? dayLightAt(frame.turn).night : 0;
+  const air = { has: frame.has ?? null, country: frame.player && !frame.inside ? frame.tileAt(frame.player)?.country ?? null : null, night };
+  if (fog && !frame.inside) drawFogEdge(ctx, view, cells, fog.stateAt, air);
   // Where sites are models, a sighted one is its model standing in the fog (figurePlace.js SIGHTED), under banks of it.
   if (frame.sighted?.length && size >= POI_MIN_SIZE) {
     const seen = frame.sighted.filter((p) => isOnScreen(view, p.at, width, height));
@@ -266,7 +269,7 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
         const tall = landmarkTop(view, h, p);
         if (tall) return { ...siteAnchor(view, h, 0, false, true), tall };
         return siteAnchor(view, h, 0, !!poi?.great, poi?.type === 'waystone' || poi?.type === 'pass');
-      });
+      }, air);
     }
     else drawSightedPois(ctx, view, seen);
   }
@@ -329,8 +332,6 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
     width / 2, height * 0.55, Math.max(width, height) * 0.85,
   );
   vignette.addColorStop(0, 'rgba(0,0,0,0)');
-  // (Deeper by night, over the WebGL terrain: dayLight.js. The 2D view has no day.)
-  const night = models !== NO_MODELS && Number.isFinite(frame.turn) ? dayLightAt(frame.turn).night : 0;
   vignette.addColorStop(1, `rgba(0,0,0,${(0.5 + 0.14 * night).toFixed(3)})`);
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, width, height);
