@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { moodOf, scaleOf, tempoOf, barPlan, frequencyOf, ROOT, BEATS, MELODY_TOP } from '../src/audio/score.js';
-import { existsSync } from 'node:fs';
+import { closeSync, openSync, readSync } from 'node:fs';
 import { createMusic, battleTrackOf, TRACKS } from '../src/audio/music.js';
 import { musicRow, MUSIC_LIST } from '../src/ui/musicPanel.js';
 import { recordings } from '../src/audio/recordings.js';
@@ -239,7 +239,13 @@ test('each country has a distinct theme, and the menu and game share the same le
   const tracks = [...r.calm, ...r.high, ...Object.values(r.lands), r.fallback, r.title, r.home, r.hound, ...Object.values(r.battle), r.wayDown];
   assert.deepEqual(tracks.map((t) => t.url).sort(), MUSIC_LIST.flatMap((g) => g.tracks.map(([name]) => name)).sort());
   assert.ok(tracks.every((t) => t.gain > 0 && t.gain <= 1));
-  assert.ok(r.title.gain < r.hound.gain && r.hound.gain < 1);
+  assert.equal(r.title.url, 'Awakening of the Deep');
+  assert.equal(r.hound.url, 'Deep Terror 1');
+  assert.equal(r.title.gain, 10 ** ((-17 + 12.63) / 20));
+  assert.equal(r.hound.gain, 10 ** ((-17 + 14.01) / 20));
+  for (const t of tracks) {
+    if (t !== r.title && t !== r.hound) assert.equal(t.gain, 1, `no second trim for ${t.url}`);
+  }
 });
 
 test('country changes, late Wake, the Hound and missing streams respect map priority', (t) => {
@@ -287,8 +293,22 @@ test('every track has its numbers, its loop is whole bars, and the Menu lists it
     const bars = (tr.loopEnd - tr.loopStart) / ((60 / tr.bpm) * tr.beatsPerBar);
     assert.ok(bars > 0 && Math.abs(bars - Math.round(bars)) < 0.01, `${key}: ${bars} bars`);
   }
-  const files = new Set(Object.values(TRACKS).map((tr) => tr.file.replace(/\.mp3$/, '')));
-  for (const name of listed) if (!files.has(name)) assert.ok(existsSync(new URL(`../src/audio/assets/${name}.mp3`, import.meta.url)), name);
+});
+
+test('the catalogue ships complete, with sample attribution and gapless headers on the new recordings', () => {
+  const { title, hound } = recordings((name) => name);
+  for (const [name] of MUSIC_LIST.flatMap((group) => group.tracks)) {
+    const fd = openSync(new URL(`../src/audio/assets/${name}.mp3`, import.meta.url), 'r');
+    const head = Buffer.alloc(2048);
+    try {
+      assert.equal(readSync(fd, head), head.length, name);
+    } finally {
+      closeSync(fd);
+    }
+    if (name === title.url || name === hound.url) continue;
+    assert.ok(head.includes('tonejs-instruments') && head.includes('creativecommons.org/licenses/by/3.0/'), name);
+    assert.ok(head.includes('Info') && head.includes('LAME'), name);
+  }
 });
 
 test('a fight’s track takes over once it is ready, the map’s waits where it was, and the next fight takes it up at the bar', async (t) => {

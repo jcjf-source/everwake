@@ -1,4 +1,4 @@
-"""Download the orchestral samples the score is rendered with (CC0, see README.md).
+"""Download the orchestral samples the score is rendered with (CC0 and CC BY 3.0, see README.md).
 
     python fetch_samples.py <folder>
 
@@ -19,6 +19,9 @@ HEADERS = {'User-Agent': 'generic-client'}
 
 # Repository, commit, and the folders (or files, as a pattern on the whole path) wanted from it.
 SOURCES = [
+    ('nbrosowsky/tonejs-instruments', '622c2f1c32c8cfce4158ddc3eb26e518ddef37e5', [
+        r'samples/(cello|guitar-acoustic|guitar-nylon)/[A-G]s?\d\.wav$',
+    ]),
     ('sgossner/VSCO-2-CE', '440300901dfe9275fd84e0b7763af1f8443ae62e', [
         r'Brass/F Horn/(stac|sus)/', r'Brass/Tenor Trombone/(stac|sus)/', r'Brass/Trumpet/(stac|sus|susvib)/', r'Brass/Tuba/(stac|sus)/',
         r'Keys/Organ/Loud/', r'Percussion/Glock/', r'Percussion/Timpani/',

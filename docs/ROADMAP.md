@@ -290,7 +290,7 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 ## Music and polish (2026-12-16)
 - [x] Seven orchestral pieces: ordinary fights, keepers and lords, the Stair-warden's three phases, its fall, and one for the road; a list of every track in the Menu; volumes of their own for music and sounds.
 - [x] A pass over battles, the world's look, the map's controls and the screens between fights.
-- [ ] Listen to the new music and the Stair-warden's sounds: they were measured and checked to play, not heard by anyone. The choir is synthesised, and the bass is lighter than the older tracks'.
+- [ ] Check music and the Stair-warden's sound effects together on phone speakers and headphones during a full playthrough.
 - [ ] Try it on a real phone, and in Firefox and Safari: all checks were in headless Chrome.
 - [ ] Six enemies on an upright phone are still crowded; the atlas is dense on the smallest phones; the save warning is cut short at 568 by 320.
 - [ ] Outside a ruin's walls, lit earth still ends in hard hex edges; the flat 2D view keeps plain fog colours.
@@ -301,6 +301,7 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 - [x] Build three permanent additions to the clearing and preview their rewards on the route home.
 - [x] Give each land, the sanctuary and each late Wake band its own music. Keep the hunt theme and match playback loudness across the catalogue.
 - [x] Build The Cairn as a playable 3D sanctuary with six stations, construction previews, permanent improvements, mobile controls and a painted fallback.
+- [x] (2026-12-16) Reorchestrate all 22 pieces outside the title and the Hound pursuit. Give each country a distinct voice and carry the cello, plucked strings, deep drums, horns and choir through the Wake and battles.
 
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.

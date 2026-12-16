@@ -2,16 +2,20 @@
 
 The game ships the MP3s in `src/audio/assets/`, the loop points in `src/audio/tracks.js` and
 the playback catalogue in `src/audio/recordings.js`. These tools run offline. They render the
-seven orchestral pieces and ten variations for the lands, the late Wake and the sanctuary.
+seven pieces with timing metadata and fifteen streams. The two original recordings,
+*Awakening of the Deep* and *Deep Terror 1*, are outside both render lists.
 
 | File | What it is |
 | --- | --- |
-| `pieces.py` | The music. Start here: the theme, the warden's motif, and the seven pieces |
-| `lands.py` | Country, Wake and homecoming variations using the recorded title as a sound source |
+| `pieces.py` | Set Out, five battle loops and The Way Down |
+| `lands.py` | Catalogue and renderer for the fifteen streams |
+| `woodlands.py`, `highlands.py`, `wetlands.py` | The seven country scores |
+| `wake.py`, `quiet.py` | The Wake, the quiet roads and the sanctuary |
 | `score.py` | The orchestra, the ways to write for it, and how a piece is rendered and looped |
 | `theory.py` | Note and chord text, and voice leading |
 | `sampler.py` | Plays notes from the samples: loudness layers, round robins, sections, legato |
 | `choir.py` | The choir, which is synthesised |
+| `resonance.py` | The low drone and layered drum strokes |
 | `mix.py` | Seats, hall, compressor, limiter, loudness |
 | `encode.py` | MP3, with the header that makes loops exact |
 | `check.py` | Ranges, harmony and clashes, from the notes alone |
@@ -24,33 +28,39 @@ seven orchestral pieces and ten variations for the lands, the late Wake and the 
 
 ## Rendering
 
-Python 3.12, in a virtual environment outside the repository. Samples and output also stay outside.
+Run from the repository root with Python 3.12, Node 22+ and a recent libsndfile with MP3
+support. Keep the environment, samples and working files outside the repository.
+On Windows activate the environment with `..\score\venv\Scripts\Activate.ps1` in PowerShell.
 
 ```
-python -m venv <work>/venv
-<work>/venv/Scripts/python -m pip install numpy scipy soundfile numba lameenc matplotlib pyloudnorm
-<work>/venv/Scripts/python tools/music/fetch_samples.py <work>/samples
-<work>/venv/Scripts/python tools/music/render.py <work>/samples <work>/out [setOut fight keeper boss1 boss2 boss3 wayDown] --publish
-<work>/venv/Scripts/python tools/music/lands.py <work>/samples
-<work>/venv/Scripts/python tools/music/check_levels.py
+python -m venv ../score/venv
+source ../score/venv/bin/activate
+python -m pip install numpy scipy soundfile numba lameenc matplotlib
+python tools/music/fetch_samples.py ../score/samples
+python tools/music/render.py ../score/samples ../score/out --publish
+python tools/music/lands.py ../score/samples
+python tools/music/check_levels.py
 node tools/music/decoded.mjs
 node tools/music/playback.mjs
 ```
 
-The samples are about 1.7 GB. A piece takes one to three minutes. `render.py ... --check` reads only
-the notes and takes a second. Rendering is repeatable: every accident of timing and tone comes from a
-seed made of the piece, the instrument and the note.
+The samples are about 1.7 GB. A piece takes one to three minutes. Add `--check` to either
+render command to check notes without samples or writes. Omit `--publish` on `render.py`
+to audition WAV and MP3 files in the output directory. Publication requires all seven
+entries in its `tracks.json`. Each instrument and note has its own repeatable random seed.
 
 ## The lands and the Wake
 
-Run the commands from the repository root. `lands.py` writes directly to `src/audio/assets/`
-by default. Add `--out <work>/preview` to audition a rebuild without overwriting the shipped files.
+`lands.py` writes MP3s directly to `src/audio/assets/`
+by default. Add `--out ../score/preview` to audition a rebuild without overwriting the shipped files.
 To render just one piece, give its title after the sample directory, for example
-`python tools/music/lands.py <work>/samples "Bells Below Water"`.
+`python tools/music/lands.py ../score/samples "Bells Below Water" --out ../score/preview`.
 
-Each variation takes a sustained texture from the project's **Awakening of the Deep** recording
-and repitches it with the bass. The new melodies, instrumental answers, bell partials and rhythms
-change by country. The last eight bars release the tension before the stream repeats.
+The solo cello carries the main line. A nylon or steel string rings until the next pluck
+on that string. The French horns answer across the hall, with a wordless choir beyond.
+The countries each have their own pulse and melody. The five Wake pieces share a falling
+phrase that comes apart as the danger rises. The bass drone keeps its lowest partial
+in the centre and spreads the upper harmonics so it carries on small speakers.
 
 | Place or moment | Music |
 | --- | --- |
@@ -61,17 +71,21 @@ change by country. The last eight bars release the tension before the stream rep
 | Ashen Waste | A Sky of Embers |
 | Pale Reach | White Horizon |
 | Gloamwood | Where Shadows Root |
+| Quiet | Abandoned Camps, The Unresolved Fifth |
+| Stirring | The World Stirs |
+| Restless | The World Stirs More |
 | Surging | The Tide Ascends |
 | Breaking | Riven Earth |
+| Reserve for either late Wake band | The Wrong Victory |
 | Between expeditions | A Fire Kept |
 
-The Hound's pursuit keeps **Deep Terror 1**, even during Breaking. **The Wrong Victory**
-backs up either late Wake track if a file fails. The Menu can audition every recording.
+The Hound's pursuit keeps **Deep Terror 1**, even during Breaking. Menu → Music
+can audition all 24 recordings.
 
 ## Levels
 
-The target is −17 LUFS integrated. `lands.py` masters new pieces to that level before encoding.
-`recordings.js` trims louder masters at playback and caps each recording's gain at unity.
+The target is −17 LUFS integrated. Both renderers master to that level before encoding.
+`recordings.js` trims the title and pursuit at playback. All other recordings play at unity.
 The trims apply in the game and in the Menu, before the shared music bus and volume slider.
 `check_levels.py` reads the actual gains via Node and checks each decoded recording within
 0.3 LU of target with true peak below −1 dBTP. It also prints the loudest three seconds.
@@ -79,7 +93,10 @@ When replacing a master, measure it again and update its entry in `recordings.js
 
 ## Samples and licences
 
-All samples are CC0 1.0 (public domain dedication): no credit is required, and this is given anyway.
+- **tonejs-instruments**, Nicholaus P. Brosowsky, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+  https://github.com/nbrosowsky/tonejs-instruments at commit `622c2f1c32c8cfce4158ddc3eb26e518ddef37e5`.
+  Cello, acoustic guitar and nylon guitar samples were retuned, edited, layered and mixed.
+  `encode.py` includes the attribution, source, licence and changes in each MP3's ID3 comment.
 
 - **VSCO 2 Community Edition**, Versilian Studios (Sam Gossner, Simon Dalzell; cut by Elan Hickler):
   https://github.com/sgossner/VSCO-2-CE at commit `440300901dfe9275fd84e0b7763af1f8443ae62e`.
@@ -88,8 +105,10 @@ All samples are CC0 1.0 (public domain dedication): no credit is required, and t
   https://github.com/sgossner/VCSL at commit `c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e`.
   `LICENSE` there is the CC0 1.0 text. Tubular bells, recorder, bowed vibraphone, frame drum, a deep bass drum.
 
-The choir and low bass tone are synthesised here, and the hall is computed. The variations also
-use the game's title recording as described above. LAME (through `lameenc`) runs during encoding.
+The choir and low bass tone are synthesised here, and the hall is computed. The taiko sound
+layers sampled drums, a tuned low resonance and brief unpitched stick attacks isolated
+from the game's *Awakening of the Deep*. The renderer only reads that file.
+LAME (through `lameenc`) runs during encoding.
 
 ## Loops
 

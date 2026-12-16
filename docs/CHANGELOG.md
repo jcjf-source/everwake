@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The music of the Deep
+- Hear a solo cello and plucked guitar carry the journey across all seven lands. A falling phrase in the Wake music breaks apart as the danger rises. Horns, drums and a distant choir take over in battle.
+- Listen in Menu → Music. The 22 new arrangements keep the battle transitions on the beat. *Awakening of the Deep* still opens the game and *Deep Terror 1* still announces the Hound.
+
 ### The Cairn
 - Drag the sanctuary to look around, or pick a building, stone or the Wanderer beside the fire. The station bar also works with a keyboard.
 - Preview all three sites at the Workbench before spending materials. Completed buildings and researched tools stay in the world. New ranks light the silver inlays in the Insight stone.

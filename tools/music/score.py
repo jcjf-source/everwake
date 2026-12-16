@@ -10,19 +10,23 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 import mix
+import resonance
 import sampler
 from sampler import SR
 from theory import lead, parse_chords, parse_line
 
 # The orchestra: samples, players, seat (pan, breadth, distance), level (dB), range, and release (s).
 ORCHESTRA = {
-    'violins': ('violins', 2, -0.42, 0.8, 'near', 1.0, 'G3', 'D7', 0.25),
+    'violins': ('violins', 2, -0.42, 0.8, 'near', 1.5, 'G3', 'D7', 0.25),
     'violins2': ('violins', 2, -0.18, 0.8, 'near', -1.0, 'G3', 'A6', 0.25),
     'violas': ('violas', 2, 0.16, 0.7, 'near', -2.0, 'C3', 'D6', 0.25),
     'cellos': ('cellos', 2, 0.36, 0.6, 'near', 0.0, 'C2', 'A5', 0.28),
-    'basses': ('basses', 3, 0.48, 0.5, 'near', -0.5, 'C1', 'C4', 0.30),
+    'basses': ('basses', 3, 0.48, 0.5, 'near', -1.0, 'C1', 'C4', 0.30),
     'violin': ('violin', 1, -0.22, 0.4, 'near', -2.0, 'G3', 'C7', 0.25),
     'cello': ('cellos', 1, 0.18, 0.4, 'near', -1.5, 'C2', 'A5', 0.30),
+    'solo': ('solo', 1, 0.07, 0.4, 'near', -0.5, 'C2', 'C5', 0.34),
+    'nylon': ('nylon', 1, -0.35, 0.7, 'near', -6.4, 'E2', 'A5', 0.38),
+    'guitar': ('guitar', 1, 0.4, 0.7, 'near', -7.2, 'E2', 'A5', 0.38),
     'harp': ('harp', 1, -0.55, 0.6, 'mid', -6.0, 'C1', 'G7', 0.5),
     'horns': ('horn', 4, -0.34, 0.8, 'mid', 0.5, 'B1', 'F5', 0.25),
     'horn': ('horn', 1, -0.28, 0.5, 'mid', -1.0, 'B1', 'F5', 0.25),
@@ -35,21 +39,22 @@ ORCHESTRA = {
     'clarinet': ('clarinet', 1, -0.14, 0.5, 'mid', -6.0, 'D3', 'G6', 0.2),
     'bassoon': ('bassoon', 1, 0.14, 0.5, 'mid', -4.5, 'Bb1', 'D5', 0.2),
     'recorder': ('recorder', 1, -0.05, 0.5, 'mid', -3.5, 'F4', 'G6', 0.2),
-    'choir': ('choir', 1, -0.05, 1.0, 'far', -6.0, 'D2', 'A5', 0.40),
+    'choir': ('choir', 1, -0.05, 1.0, 'far', -6.6, 'D2', 'A5', 0.40),
     'organ': ('organ', 1, 0.0, 1.0, 'far', -7.0, 'C2', 'C7', 0.35),
     'pedal': ('pedal', 1, 0.0, 0.8, 'far', -5.0, 'C1', 'F#3', 0.40),
     'glock': ('glock', 1, 0.30, 0.4, 'mid', -19.0, 'G5', 'C8', 0.5),
     'bells': ('bells', 1, -0.45, 0.6, 'far', -8.0, 'C4', 'F5', 0.8),
     'bowed': ('bowed', 1, 0.32, 0.8, 'far', -12.0, 'F3', 'F6', 0.8),
     'timpani': ('timpani', 1, 0.10, 0.6, 'mid', 1.0, 'D2', 'C4', 0.35),
-    'sub': ('sub', 1, 0.0, 0.0, 'near', -1.5, 'C0', 'C3', 0.3),
+    'sub': ('sub', 1, 0.0, 1.0, 'near', 1.5, 'C0', 'C3', 0.3),
 }
 # The drums' seats and levels.
 KIT = {
-    'bassdrum': (0.05, 0.8, 'mid', 2.0), 'deepdrum': (0.0, 0.7, 'mid', 4.0), 'taiko': (-0.12, 0.8, 'mid', 2.0), 'taikohi': (0.25, 0.8, 'mid', -2.0),
+    'bassdrum': (0.05, 0.8, 'mid', 2.5), 'deepdrum': (0.0, 0.7, 'mid', 5.5),
+    'taiko': (-0.06, 0.8, 'mid', 4.25), 'taikohi': (0.25, 0.8, 'mid', -1.0),
     'tomlow': (0.30, 0.7, 'mid', -1.0), 'tomhigh': (-0.30, 0.7, 'mid', -3.0), 'framedrum': (-0.15, 0.7, 'mid', -4.0), 'frametap': (0.2, 0.7, 'mid', -9.0),
     'snare': (-0.08, 0.6, 'mid', -7.0), 'anvil': (0.38, 0.6, 'mid', -8.0), 'anvilhi': (0.45, 0.6, 'mid', -15.0), 'crash': (0.12, 1.0, 'mid', -4.0),
-    'cymbal': (-0.2, 1.0, 'mid', -12.0), 'gong': (0.35, 1.0, 'far', -5.0), 'swellshort': (-0.2, 1.0, 'mid', -9.0), 'swellmid': (-0.2, 1.0, 'mid', -9.0),
+    'cymbal': (-0.2, 1.0, 'mid', -12.0), 'gong': (0.35, 1.0, 'far', -5.0), 'swellshort': (-0.2, 1.0, 'mid', -9.0), 'swellmid': (-0.2, 1.0, 'mid', -8.0),
     'swelllong': (-0.2, 1.0, 'mid', -9.0), 'drumroll': (0.0, 0.9, 'mid', -3.0), 'drumrise': (0.0, 0.9, 'mid', 0.0), 'gongroll': (0.3, 1.0, 'far', -8.0),
 }
 PAD = int(0.5 * SR)
@@ -120,7 +125,8 @@ class Piece:
                 joined = legato and nxt is not None and abs(nxt[0] - at - d) < 1e-6 and nxt[2] != pitches and not set("_'") & set(marks)
                 for p in pitches:
                     self.add(one, beat=beat, d=d, pitch=p + up + self.step, curve=curve, art='short' if "'" in marks else art,
-                             legato=bool(last and legato), into=joined, bite=bite or '^' in marks or ('>' in marks and one in BITES))
+                             legato=bool(last and legato), into=joined, bite=bite or '^' in marks or ('>' in marks and one in BITES),
+                             approach=row[i - 1][2][0] - p if one == 'solo' and last else 0)
                 last = joined
         return bar + int(round(total / self.beats))
 
@@ -273,14 +279,33 @@ class Piece:
 
     # ---- Playing ----
 
-    def sound(self, inst, i, n):
+    def string_lengths(self, inst):
+        """An open string rings until the hand returns to its course.
+
+        Use the six strings in low positions. A chord can put two high
+        notes on adjacent strings, so simultaneous notes don't mute one another.
+        """
+        lengths, following = {}, {}
+        for i, n in sorted(enumerate(self.notes[inst]), key=lambda item: -item[1]['beat']):
+            course = np.searchsorted([45, 50, 55, 59, 64], n['pitch'], side='right')
+            start = self.seconds(n['beat'])
+            stop = following.get(course, start + 3.6)
+            if stop > start:
+                lengths[i] = min(3.6, stop - start)
+            following[course] = start
+        return lengths
+
+    def sound(self, inst, i, n, ring=None):
         """One note, as (sound, samples of it before its beat)."""
         rng = np.random.default_rng(sampler.stable_seed(self.seed, self.name, inst, i))
         if inst[0] == '@':
             if n.get('swell'):
                 return sampler.swell(inst[1:], n['curve'][0], n['seconds'])
             deep = inst == '@deepdrum'
-            return sampler.drum(inst[1:], float(np.clip(n['curve'][0] + sampler.spread(rng, 0.018), 0.03, 1)), rng,
+            dyn = float(np.clip(n['curve'][0] + sampler.spread(rng, 0.018), 0.03, 1))
+            if inst == '@taiko':
+                return resonance.skins(dyn, rng, n['rate'], self.drumhead, self.boom)
+            return sampler.drum(inst[1:], dyn, rng,
                                 rate=self.drumhead if deep else n['rate'], ring=self.boom if deep else None)
         name, players, release = ORCHESTRA[inst][0], ORCHESTRA[inst][1], ORCHESTRA[inst][8]
         seconds = self.seconds(n['beat'] + n['d']) - self.seconds(n['beat'])
@@ -290,13 +315,17 @@ class Piece:
         if not self.loop and n['beat'] + n['d'] > self.bars * self.beats - 0.01:
             release = 1.5  # The last chord is let go slowly.
         if inst == 'sub':
-            return sub(pitch, seconds, curve, release)
+            return resonance.pedal(pitch, seconds, curve, release, rng)
         if art == 'roll':
             return sampler.held('timpani.roll', pitch, seconds, curve, rng, release=0.5, detune=0, loose=0.002)
         if inst == 'timpani':
             return sampler.struck('timpani.sus', pitch, curve[0], rng, players=1, detune=3, loose=0.003, seconds=seconds if art == 'damp' else None, damp=0.18)
         if art in ('ring', 'damp'):
-            return sampler.struck(name + '.sus', pitch, curve[0], rng, players=1, detune=0, loose=0.004, seconds=seconds if art == 'damp' else None, damp=0.2)
+            pluck = inst in ('nylon', 'guitar')
+            if art == 'damp':
+                ring = min(seconds, ring) if ring is not None else seconds
+            return sampler.struck(name + '.sus', pitch, curve[0], rng, players=1, detune=2 if pluck else 0,
+                                  loose=0.009 if pluck else 0.004, seconds=ring, damp=0.085 if pluck else 0.2)
         if art in ('short', 'pizz'):
             key = name + ('.pizz' if art == 'pizz' else '.spic' if name + '.spic' in sampler.ARTS else '.stac')
             return sampler.struck(key, pitch, curve[0], rng, players=players, seconds=max(seconds, 0.16) if art == 'short' else None, damp=0.09)
@@ -308,7 +337,7 @@ class Piece:
         else:
             seconds = max(0.08, seconds - min(0.12, seconds * 0.12))
         y, pre = sampler.held(key, pitch, seconds, curve, rng, players=players, legato=n['legato'], release=release, quick=seconds < 0.42,
-                              loose=0.011 if players > 1 else 0.005)
+                              loose=0.011 if players > 1 else 0.005, approach=n.get('approach', 0))
         bite = name + ('.spic' if name + '.spic' in sampler.ARTS else '.stac')
         if n['bite'] and bite in sampler.ARTS:
             z, at = sampler.struck(bite, pitch, float(np.clip(curve[0] + 0.02, 0, 1)), rng, players=players, seconds=min(seconds, 0.5), damp=0.1)
@@ -320,17 +349,17 @@ class Piece:
     def length(self):
         return int(round(self.seconds(self.bars * self.beats) * SR))
 
-    def play(self, threads=6, only=None, log=None):
+    def play(self, threads=2, only=None, log=None):
         """Every instrument by itself, seated. Returns the three distances' sound, on a timeline that starts PAD early."""
         body = self.length()
         size = PAD + body + int(24 * SR)
         rows = {d: np.zeros((2, size), np.float32) for d in mix.DEPTHS}
-        levels = {}
 
         def one(inst):
             y = np.zeros((2, size), np.float32)
+            lengths = self.string_lengths(inst) if inst in ('nylon', 'guitar') else {}
             for i, n in enumerate(self.notes[inst]):
-                x, pre = self.sound(inst, i, n)
+                x, pre = self.sound(inst, i, n, lengths.get(i, 3.6 if lengths else None))
                 at = PAD + int(round(self.seconds(n['beat']) * SR)) - pre
                 if at < 0:
                     x, at = x[:, -at:].copy(), 0
@@ -342,30 +371,38 @@ class Piece:
             else:
                 _, _, pan, width, depth, level = ORCHESTRA[inst][:6]
             y = mix.place(y, pan, width) * mix.db(level + self.trim.get(inst, 0))
+            if inst == 'solo':
+                y = mix.bell(y, 2100, -2, 1.2)
             return inst, depth, y
 
         names = [n for n in self.notes if only is None or n in only]
         with ThreadPoolExecutor(threads) as pool:
-            waiting = set()
-            for inst, depth, y in pool.map(one, names):
+            # Bound the number of full-length stems in memory. Always sum
+            # in score order so the master is independent of worker timing.
+            queue = [pool.submit(one, name) for name in names[:threads]]
+            for i in range(len(names)):
+                inst, depth, y = queue.pop(0).result()
+                if i + threads < len(names):
+                    queue.append(pool.submit(one, names[i + threads]))
                 rows[depth] += y
                 if log is not None:
-                    levels[inst] = y
                     log(inst, y)
         return rows, body
 
-    def render(self, threads=6, only=None, log=None, finish=True):
+    def render(self, threads=2, only=None, log=None, finish=True):
         """The finished sound, and for a loop the samples it runs from and to."""
         rows, body = self.play(threads, only, log)
         ir = mix.hall(self.hall, seed=11)
         dry, wet = 0, 0
         for d, (direct, send) in mix.DEPTHS.items():
             dry = dry + rows[d] * mix.db(direct)
-            wet = wet + rows[d] * mix.db(send + self.wet)
+            wet = wet + rows.pop(d) * mix.db(send + self.wet)
         y = mix.reverb(wet, ir)
         y[:, :dry.shape[1]] += dry
+        del dry, wet
         if not self.loop:
             y = y[:, PAD:PAD + body + int(self.tail * SR)]
+            y[:, :int(.012 * SR)] *= np.linspace(0, 1, int(.012 * SR))
             k = int(2.5 * SR)
             y[:, -k:] *= np.linspace(1, 0, k) ** 2
             notes = {}
@@ -397,14 +434,3 @@ class Piece:
 
 
 BITES = {'horns', 'trumpets', 'trombones', 'tuba', 'violins', 'violins2', 'violas', 'cellos', 'basses'}
-
-
-def sub(pitch, seconds, curve, release):
-    """A plain low tone under the basses: felt more than heard."""
-    n = int((seconds + release * 2) * SR)
-    t = np.arange(n) / SR
-    f = 440 * 2 ** ((pitch - 69) / 12)
-    g = sampler.decibels(np.interp(t / max(seconds, 0.01), np.linspace(0, 1, len(curve)), curve))
-    g = g * np.clip(t / 0.06, 0, 1) * np.where(t > seconds, np.exp(-(t - seconds) / (release / 2)), 1) * np.clip((t[-1] - t) / 0.02, 0, 1)
-    y = (np.sin(2 * np.pi * f * t) + 0.18 * np.sin(4 * np.pi * f * t)) * g
-    return np.stack([y, y]).astype(np.float32), 0
