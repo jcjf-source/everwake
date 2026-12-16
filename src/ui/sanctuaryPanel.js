@@ -607,19 +607,17 @@ export function createSanctuaryPanel(el, handlers) {
     (el.go && !el.go.hidden ? el.go : fallback()).focus({ preventScroll: true });
   }
   // A tap or a key while the place answers moves it on; Escape ends it.
-  // (The click that the same tap ends in is swallowed: by then it may be home, and what lay under the finger
-  // would open.)
-  let swallow = 0;
-  el.dialog.addEventListener('pointerdown', () => {
-    if (stage !== 'rite') return;
-    swallow = performance.now();
-    hurry?.();
-  });
+  // Remember where the press began. Even if the rite finishes while a
+  // finger is down, its release must never open the station underneath.
+  let ritePress = false;
+  el.dialog.addEventListener('pointerdown', () => { ritePress = stage === 'rite'; }, true);
+  el.dialog.addEventListener('pointercancel', () => { ritePress = false; });
   el.dialog.addEventListener('click', (e) => {
-    if (performance.now() - swallow > 700) return;
-    swallow = 0;
+    if (!ritePress || e.detail === 0) return;
+    ritePress = false;
     e.stopPropagation();
     e.preventDefault();
+    if (stage === 'rite') hurry?.();
   }, true);
   el.dialog.addEventListener('keydown', (e) => { if (stage === 'rite' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); hurry?.(); } });
   /** W09: where the next expedition sets out from: null (the sanctuary) or an attuned waystone's hex. */

@@ -754,8 +754,11 @@ async function verifyHomecoming(name) {
   await s.wait(700);
   await shot(`${name}-home-rite`);
   const mid = await ev(`({ x: innerWidth / 2, y: innerHeight / 2 })`);
-  await s.tap(mid.x, mid.y, false);
-  check(await until(async () => (await stage()) === 'home', 3000), 'a tap moves it on, and it is home');
+  // A high-DPI screenshot on software graphics can outlast the whole rite.
+  // A click after it ends would be a genuine click on the insight stone.
+  const stillLit = (await stage()) === 'rite';
+  if (stillLit) await s.tap(mid.x, mid.y, false);
+  check(await until(async () => (await stage()) === 'home', 3000), stillLit ? 'a tap moves it on, and it is home' : 'the rite finishes at home');
   const after = await ev(`(() => ({ saga: document.getElementById('saga-text').textContent, go: document.getElementById('arrival-go-text').textContent,
     next: [...document.querySelectorAll('.station.is-next')].map((b) => b.id), title: document.getElementById('report-title').textContent,
     setOut: document.getElementById('set-out').classList.contains('is-next') }))()`);
