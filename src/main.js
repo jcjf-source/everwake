@@ -2709,6 +2709,8 @@ async function boot() {
   const ledger = await import('./systems/ledger.js');
   const saga = await import('./systems/saga.js');
   const sagaText = await import('./ui/sagaText.js');
+  const lords = await import('./systems/lords.js');
+  const { COUNTRIES } = await import('./data/countries.js');
   const { LEDGER_STEPS } = await import('./data/ledger.js');
   const wandererHandlers = {
     choice: () => wanderer.wandererOf(game),
@@ -2742,6 +2744,9 @@ async function boot() {
     dialog: document.getElementById('prologue'),
     line: document.getElementById('prologue-line'),
     skip: document.getElementById('prologue-skip'),
+  }, {
+    // Each beat has a low far note that climbs; the goal has the bell.
+    onBeat: (i, beat) => sfx?.play(beat.title ? 'prologueGoal' : 'prologueBeat', 250, i),
   });
 
   // The new-world screen (ui/newWorldPanel.js): who sets out, and the seed, then straight into the Outer Wilds.
@@ -2855,6 +2860,9 @@ async function boot() {
         pass: world.pass ? bearings.wayTo(world.sanctuary, world.pass.at) : null,
         // How tall the hearth's fire stands: the Company's Ledger, as a share of its steps passed.
         fire: ledger.ledgerOf(game).passed.length / Math.max(1, LEDGER_STEPS.length),
+        // A candle at the stone's foot for each country's lord (lit once its trophy is held), and the Heart set in the socket.
+        candles: COUNTRIES.map((c) => ({ country: c.id, land: c.name, lord: ENEMY_TYPES[c.lord]?.name ?? c.lord, lit: lords.trophiesOf(game).includes(c.lord) })),
+        heart: hearts.heartsOf(game).set ?? null,
         // A new game not yet set out has no report: the screen says where you are, and the first expedition is next.
         waiting: isWaiting(game),
         report: isWaiting(game) ? null : lastReport(game), earlier: game.progress.history.slice(0, -1), insight: game.progress.insight, upgrades: upgradeView(game), requisitions: sanctuaryPrep.requisitionView(game), armory: sanctuaryPrep.armoryView(game), hearts: anomalyText.heartSocketText(hearts.heartView(game)), next: isWaiting(game) ? 1 : game.expedition.number + 1,

@@ -26,6 +26,10 @@ export const SOUND_NAMES = Object.freeze([
   'stepHall', 'ruinIn',
   // Inside either: a chamber opened (v 1: the heart), the heart first seen, a nook searched, and a light kindled in one.
   'chamber', 'heartSeen', 'nook', 'kindle',
+  // Coming home (ui/sanctuaryPanel.js): insight rising into the stone, a stone of the ring lit, a station uncovered, a lord's candle lit.
+  'riteBank', 'stoneLit', 'uncover', 'candle',
+  // The opening of a new world (ui/prologue.js): each beat, and the goal.
+  'prologueBeat', 'prologueGoal',
   // A find opened (ui/lootOpening.js): the seal, and what is inside by its rarity.
   'sealTap', 'sealRattle', 'sealBreak', 'lootNote', 'lootRare', 'lootEpic', 'lootLegend',
 ]);
@@ -230,6 +234,36 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1 }
       tone('sine', 294, 294, t + 0.1, 0.3, 0.1);
       tone('sine', 440, 440, t + 0.2, 0.55, 0.095);
       tone('triangle', 880, 880, t + 0.2, 0.3, 0.02);
+    },
+    // Insight rising from the fire into the great stone: a climbing run of small bright notes over a breath, and the stone's low answer.
+    riteBank(t) {
+      hiss('bandpass', 300, 1800, t, 1.3, 0.05, 0.8);
+      [294, 370, 440, 587, 740, 880, 1175].forEach((f, i) => tone('sine', f, f, t + 0.25 + i * 0.13, 0.5, 0.045));
+      swell('sine', 147, 147, t + 1.15, 1.4, 0.09, 0.25); swell('sine', 294, 294, t + 1.2, 1.3, 0.05, 0.25);
+    },
+    // A stone of the ring lit: a deep struck bell (D), its fifth and octave blooming over it, and a high shimmer as the mark catches.
+    stoneLit(t) {
+      tone('sine', 73.4, 73, t, 2.6, 0.2); tone('triangle', 147, 146.6, t, 1.8, 0.07);
+      hiss('highpass', 3000, 6000, t, 0.12, 0.05);
+      swell('sine', 220, 220, t + 0.1, 2.2, 0.07, 0.35); swell('sine', 294, 294, t + 0.22, 2.2, 0.06, 0.35); swell('sine', 440, 440, t + 0.4, 2.0, 0.045, 0.35);
+      tone('sine', 1175, 1175, t + 0.55, 1.2, 0.022); tone('sine', 1760, 1760, t + 0.75, 1.1, 0.014);
+    },
+    // A station uncovered: cloth drawn off, and two plain notes rising.
+    uncover(t) { hiss('bandpass', 1800, 420, t, 0.5, 0.1, 0.7); tone('sine', 330, 330, t + 0.3, 0.6, 0.06); tone('sine', 494, 494, t + 0.42, 0.8, 0.05); },
+    // A candle lit for a lord: the scratch of a light catching, and one small bell.
+    candle(t) { hiss('highpass', 4200, 2600, t, 0.07, 0.07); hiss('bandpass', 500, 1400, t + 0.06, 0.3, 0.05, 0.9); tone('sine', 988, 988, t + 0.16, 0.9, 0.05); tone('sine', 1480, 1480, t + 0.24, 0.8, 0.025); },
+    // A beat of the opening: a low breath of wind and one far, low note (`variant` picks which, so the beats climb).
+    prologueBeat(t, variant = 0) {
+      const f = [73.4, 82.4, 98, 110][variant % 4];
+      hiss('lowpass', 500, 220, t, 1.8, 0.07, 0.6);
+      swell('sine', f, f, t + 0.1, 3.0, 0.11, 0.9); swell('sine', f * 2, f * 2, t + 0.3, 2.6, 0.03, 0.9);
+    },
+    // The goal: the rune catches, and an open chord in D stands over a low bell.
+    prologueGoal(t) {
+      tone('sine', 73.4, 73, t, 3.2, 0.22); hiss('highpass', 2600, 6400, t, 0.18, 0.06);
+      swell('sine', 147, 147, t + 0.05, 3.0, 0.08, 0.4); swell('sine', 220, 220, t + 0.2, 3.0, 0.07, 0.4);
+      swell('sine', 294, 294, t + 0.35, 2.8, 0.06, 0.4); swell('sine', 440, 440, t + 0.5, 2.6, 0.045, 0.4); swell('sine', 587, 587, t + 0.7, 2.4, 0.03, 0.4);
+      tone('sine', 1175, 1175, t + 0.9, 1.6, 0.02);
     },
     // Something kept for good: a warm major chord, opening upward.
     kept(t) { tone('sine', 294, 294, t, 0.8, 0.09); tone('sine', 370, 370, t + 0.07, 0.8, 0.075); tone('sine', 440, 440, t + 0.14, 0.9, 0.07); tone('sine', 587, 587, t + 0.21, 1.0, 0.055); },

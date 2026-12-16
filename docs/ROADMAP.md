@@ -190,7 +190,8 @@ Asked for by the owner: the start and the sanctuary were bland beside the rest; 
 - [x] Stations one a visit, in shadow until uncovered; setting out names the expedition and the next stone
 - [x] A moving hearth that grows with the Ledger, fireflies, colour returning after a fall
 - [ ] Play it by hand on a real phone: the rite's pace, whether Continue is found, whether one station a visit feels slow by the third return
-- [ ] Not done: sound of its own for the opening and the kindling (it borrows `upgrade`, `kept`, `open`); lords' trophies, Hearts and lore shown in the scene; the opening for a short landscape phone was only looked at, not tuned
+- [x] Keepsakes and sounds (2026-12-16): a candle at the stone's foot for each lord fallen, the set Heart as a light over the armoury, and sounds of their own for the rite and the opening
+- [ ] Not done: lore read shown in the scene; the opening for a short landscape phone was only looked at, not tuned; the new sounds were built and tested to play, but not listened to (no audio in the build environment)
 - [ ] Known from before and not touched: on a short landscape phone the stores bar still lies over the Insight stone's label (UI pass 3, item 6)
 
 ## Heartfall: anomalies reworked (2026-12-11)
