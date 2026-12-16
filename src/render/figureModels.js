@@ -24,6 +24,8 @@ import { countryBuilders, COUNTRY_IDLE, COUNTRY_SCALE, COUNTRY_STANCES } from '.
 import { carvedSites } from './carvedSites.js';
 import { carvedRooms } from './carvedRooms.js';
 import { carvedNodes } from './carvedNodes.js';
+import { carvedRuinStone } from './carvedRuinStone.js';
+import { carvedDressings } from './carvedDressings.js';
 
 /**
  * Blender-authored glTF 2.0 figure models (tools/blender/build_models.py ->
@@ -1815,7 +1817,7 @@ const INTERIOR_BUILDERS = Object.freeze({
   winchWound: () => winch(true),
   sleepMark,
 });
-export const INTERIOR_MODEL_KEYS = Object.freeze(Object.keys(INTERIOR_BUILDERS));
+const INTERIOR_BUILT = Object.keys(INTERIOR_BUILDERS);
 
 /** Every model's parts, by key: 'player', each enemy type, each site model (figurePlace.js siteModel) and 'sanctuary'. */
 const BUILDERS = Object.freeze({
@@ -1878,12 +1880,16 @@ const BUILDERS = Object.freeze({
 });
 /**
  * Models carved in code in place of an older, plainer one (carvedSites.js: what stands on the map; carvedRooms.js:
- * what a ruin's rooms and a cave hold; carvedNodes.js: the gathering spots). A key carved here is built from here,
+ * what a ruin's rooms and a cave hold; carvedNodes.js: the gathering spots; carvedRuinStone.js: the stone a ruin is
+ * built of inside), and new ones (carvedDressings.js: what lies on a ruin's floors and hangs on its walls). A key carved here is built from here,
  * whatever the Blender file or the builders above hold for it, as the lairs and lookouts are (landmarkModels.js).
  */
 const CARVE_KIT = Object.freeze({ part, C, ico, box, cyl, cone, octa, torus });
-const CARVED = Object.freeze({ ...carvedSites(CARVE_KIT), ...carvedRooms(CARVE_KIT), ...carvedNodes(CARVE_KIT) });
+const CARVED = Object.freeze({ ...carvedSites(CARVE_KIT), ...carvedRooms(CARVE_KIT), ...carvedNodes(CARVE_KIT), ...carvedRuinStone(CARVE_KIT), ...carvedDressings(CARVE_KIT) });
 export const CARVED_KEYS = Object.freeze(Object.keys(CARVED));
+
+/** The keys of what is drawn inside a cave or a ruin: the old builders', and the new pieces carved for a ruin's inside. */
+export const INTERIOR_MODEL_KEYS = Object.freeze([...new Set([...INTERIOR_BUILT, ...Object.keys(carvedRuinStone(CARVE_KIT)), ...Object.keys(carvedDressings(CARVE_KIT))])]);
 
 export const MODEL_KEYS = Object.freeze([...Object.keys(BUILDERS), ...Object.keys(STAND_INS), ...LANDMARK_KEYS]);
 /** A table by model key, with each stand-in (modelStandIns.js) given what the model drawn for it has. */

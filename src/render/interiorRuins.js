@@ -36,6 +36,7 @@ import { FOG } from '../world/mapMemory.js';
 import { hashCoords } from '../core/hash.js';
 import { RUIN_SETS } from './ruinSets.js';
 import { darkAt } from './insideDark.js';
+import { roomDressings, bayLook } from './ruinDressings.js';
 
 const SQ3 = Math.sqrt(3);
 /** Half the width of a hex: from its middle to a side. */
@@ -509,8 +510,15 @@ function dress(plan, { layout, chambers, site, y, stateAt, set }) {
       const glow = thing === 'candles';
       put(thing, b, frontTurn(-Math.cos(b.angle), -Math.sin(b.angle)) + (roll(n * 7 + i, 641) - 0.5) * 0.3, s.veil, {
         lit: glow ? (done ? 0.1 : 1) : 0, bright: done ? 0.82 : 1,
+        // [dressings] Each room's own light and tint for what stands in it (ruinDressings.js).
+        ...bayLook({ name: kind?.name ?? 'court', thing, done, set, heart: !!r.heart }),
       });
     });
+    // [dressings] What lies on this room's floor and hangs on its walls (ruinDressings.js).
+    for (const d of roomDressings({ room: r, name: kind?.name ?? 'court', plan, set, done, roll: (k, salt) => roll(n * 31 + k, salt) })) {
+      const s = shown(d.owners);
+      if (s?.stands) put(d.key, d, d.turn ?? 0, s.veil, d.extra);
+    }
     if (r.heart) {
       const s = shown([r.hex]);
       const glow = { tint, lit: done ? 0 : 0.5 };
