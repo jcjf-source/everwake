@@ -4,6 +4,7 @@
  * says what is ready there, and the stores shown over the scene. Pure.
  */
 import { STATIONS } from '../render/sanctuaryScene.js';
+import { homeYieldText } from './expeditionText.js';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -20,13 +21,34 @@ export function arrivalLine(r) {
   return `You came back after ${turns}, with everything you carried.`;
 }
 
+// Quest Insight was credited at the time of the deed. Keep it distinct
+// from what the player brought home and from the Ledger's banked amount.
+function questRewards(r) {
+  return (r?.kept ?? []).filter((k) => k.kind === 'quest' && k.insight > 0);
+}
+
+export function arrivalRewards(r) {
+  const quests = questRewards(r);
+  const insight = quests.reduce((sum, q) => sum + q.insight, 0);
+  const from = quests.length === 1 && quests[0].id === 'home' ? 'First safe return' : 'From quests';
+  const bonus = homeYieldText(r);
+  return [
+    insight ? `${from} · +${insight} insight` : '',
+    bonus ? `From your buildings · ${bonus}` : '',
+  ].filter(Boolean).join('\n');
+}
+
 /**
  * The arrival card's four tiles: how far from home, how near the pass (or the turns), the Wake at its
  * peak, and the insight banked; a tile with a new best takes the place of the third when there is one.
  */
-export function arrivalTiles(all, bests) {
+export function arrivalTiles(all, bests, report) {
   const by = (k) => all.find((t) => t.key === k);
-  const out = [by('farthest'), by('pass') ?? by('turns'), by('wake'), by('insight')].filter(Boolean);
+  // A short first walk can pay the home quest without earning field Insight.
+  // Show what was mapped beside that reward instead of a contradictory "+0".
+  const insight = by('insight');
+  const last = insight?.count === 0 && questRewards(report).length ? by('mapped') : insight;
+  const out = [by('farthest'), by('pass') ?? by('turns'), by('wake'), last].filter(Boolean);
   const best = all.find((t) => bests.has(t.key) && !out.includes(t));
   if (best && out.length >= 3) out[2] = best;
   return out;
@@ -54,7 +76,7 @@ export const RITE = Object.freeze({
   ms: Object.freeze({ bank: 2600, stone: 3000, station: 3000 }),
   banked: (n) => ({ kicker: 'Banked', title: `+${n} insight`, line: 'What you learned out there rises into the stone. It is yours for good.' }),
   uncovered: (id) => (id === 'workbench'
-    ? { kicker: 'Uncovered', title: 'The workbench', line: 'What you carry home can be made into tools that last, and cards for your pouch.' }
+    ? { kicker: 'Uncovered', title: 'The workbench', line: 'Raise buildings that reward safe returns, make lasting tools or craft cards for your pouch.' }
     : { kicker: 'Uncovered', title: 'The armoury', line: 'Gear, relics and what you have mastered are kept here between expeditions.' }),
 });
 
@@ -67,6 +89,7 @@ export function stationStatus(id, v, ready = {}) {
     case 'tent': return 'Look, background';
     case 'workbench': {
       const parts = [];
+      if (ready.build) parts.push(`${ready.build} to build`);
       if (ready.research) parts.push(`${ready.research} to research`);
       if (ready.craft) parts.push(`${ready.craft} to craft`);
       return parts.length ? parts.join(' · ') : 'Nothing ready yet';
@@ -78,6 +101,7 @@ export function stationStatus(id, v, ready = {}) {
     case 'armoury': {
       const parts = [`Pouch ${v.pouch?.length ?? 0} of ${v.capacity ?? 0}`];
       if (ready.temper) parts.push(`${ready.temper} to temper`);
+      if (ready.hone) parts.push(`${ready.hone} to hone`);
       return parts.join(' · ');
     }
     case 'hearth': return 'The full report';

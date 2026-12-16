@@ -125,12 +125,13 @@ The detailed rules, their numbers and the build order are in [`EXPLORATION_REWOR
 
 ## Sanctuary
 - A safe starting point and return destination: its ward raises no Wake, and enemies don't enter it.
-- Between expeditions the sanctuary screen shows the last report, insight and upgrades, and a **Prepare** section: craft charged cards from known blueprints with materials carried home, or drop a card to make room. Then set out.
+- The **Hearth** keeps the last report. Spend insight on permanent upgrades or requisitions at the **Insight stone**. At the **Armoury**, compare and temper gear, slot relics, manage the pouch and choose a mastered technique to hone permanently for 35 insight.
 - **Set out from:** the sanctuary, or any attuned waystone.
 - **The ring of stones** keeps count of how far a world has come. Six stones each carry a mark, dark until its deed is done: the Hearth-stone (come home before the Wake breaks), the Blade-stone (beat a site's guard), the three Seals (the keepers of the stair's seals) and the Way Down (the Stair-warden). They give nothing; they are the long road, in sight every time you come home, and the gate lists them as the road ahead.
-- **Coming home** is an arrival (how it went, in the place's own voice), a short rite (insight banked rises into the great stone, stones newly lit are named, a station is uncovered) and then home, where one thing to do next is pointed out. Stations are uncovered one a visit, none on the first.
+- **Coming home** starts with an arrival card, then a short rite. Banked insight rises into the great stone, newly lit stones are named and the sanctuary points to one thing to do next. The first visit teaches the Insight stone. The Workbench can open on that visit if you have enough to build, including supplies bought at the stone.
 - **The opening:** a player's first world begins with five short beats over the sanctuary at night, ending on the goal. It tells only what the first day shows; the lore still holds back.
-- The **Workshop**: research projects and studies (see Death and permanent progression).
+- The **Workbench** offers research, studies, construction and crafting charged cards from blueprints. Buildings last through defeat. On each safe return the herb garden grants two herbs if you gathered herbs, the stone yard grants a stone and a piece of wood if you won a fight, and the scribe’s desk grants five insight if you explored a site. Each building pays only once per trip. The route home previews the current bonus.
+- The **opening painting** shows the tools, buildings, candles and lit stones of the saved world.
 
 ## Interface and visual direction
 - **What a choice does is shown before it is read:** an event's options carry chips for what they give and cost (a dashed "maybe" for what a gamble may do, never its odds), upgrades lead with their effect as a number now and next, cards show what they come to now, and an elite's affix is a badge that says what it does.
@@ -139,7 +140,7 @@ The detailed rules, their numbers and the build order are in [`EXPLORATION_REWOR
 - Deep, natural greens, moss, slate, earthy browns, desaturated blues, parchment, restrained gold accents.
 - The world view is the primary focus; hex borders subtle, terrain varied, layered vegetation/objects/entities/fog.
 - Canvas renders the world; HTML/CSS handles panels and accessible controls.
-- **Music** is orchestral and slow on the road, rises with the Wake, and has pieces of its own for fights, for keepers and lords, and for each phase of the Stair-warden. It can be turned off or down apart from the sounds.
+- **Music** follows the land beyond the ward until Surging. Surging and Breaking have separate themes, and the hunt takes priority over both. Battles, the Stair-warden’s phases and the sanctuary have their own pieces. Menu → Music lets you listen and adjust the music independently of the sounds.
 - UI: health and status, the Wake bar (its band, in words) with the Home estimate, the seed, contextual actions, inventory, map, journal, and the event panel for scenes.
 - Desktop and mobile responsive. Touch targets usable. No emoji as primary world art.
 - Procedural canvas/vector artwork; keep the style consistent.

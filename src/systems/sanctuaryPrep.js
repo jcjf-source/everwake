@@ -16,7 +16,7 @@ import { addItem, countOf, equip, equippedIn, removeItem, unequip } from './inve
 import { checkEquip, checkUnequip, equipItem, unequipSlot } from './items.js';
 import { addCard, checkAddCard, maxChargesOf } from './pouch.js';
 import { checkSlotRelic, isRelicKnown, relicList, relicSlotsOf, slotRelic } from './relics.js';
-import { masteredTechniques, isHonedForGood } from './deck.js';
+import { masteredTechniques, isMastered, isHonedForGood } from './deck.js';
 
 const onExpedition = (game) => game.expedition?.status === 'active';
 
@@ -154,13 +154,17 @@ export function nextTemperedId(id, seed = 1) {
   return gearKey(base, affixes);
 }
 
+function temperPreview(game, item) {
+  return nextTemperedId(item, (game.world?.seedNumber ?? 1) ^ ((game.expedition?.number ?? 1) * 31));
+}
+
 /** Can worn gear in `slot` be tempered right now? */
 export function checkTemper(game, slot) {
   if (onExpedition(game)) return { ok: false, reason: 'onExpedition' };
   if (!SLOTS.includes(slot)) return { ok: false, reason: 'badSlot' };
   const current = equippedIn(game.player.inventory, slot);
   if (!current) return { ok: false, reason: 'emptySlot' };
-  const next = nextTemperedId(current, (game.world?.seedNumber ?? 1) ^ ((game.expedition?.number ?? 1) * 31));
+  const next = temperPreview(game, current);
   if (!next) return { ok: false, reason: 'maxed' };
   if ((game.progress?.insight ?? 0) < TEMPER_COST.insight) return { ok: false, reason: 'tooCostly', need: TEMPER_COST.insight };
   if (countOf(game.player.inventory, 'stone') < TEMPER_COST.stone || countOf(game.player.inventory, 'wood') < TEMPER_COST.wood) {
@@ -187,20 +191,30 @@ export function nextHonableMastery(game) {
   return masteredTechniques(game).find((id) => canHone(id) && !isHonedForGood(game, id)) ?? null;
 }
 
-/** Can Insight requisition `id` be taken now? */
-export function checkRequisition(game, id) {
+/**
+ * The Insight stone offers the first eligible technique. The Armoury names
+ * one explicitly, so a stale choice must never spend insight on another.
+ */
+export function checkRequisition(game, id, target) {
   if (onExpedition(game)) return { ok: false, reason: 'onExpedition' };
   const def = REQUISITIONS.find((r) => r.id === id);
   if (!def) return { ok: false, reason: 'unknown' };
+  let technique;
+  if (def.id === 'honeMastery') {
+    technique = target === undefined ? nextHonableMastery(game) : target;
+    if (target === undefined && !technique) return { ok: false, reason: 'noneToHone' };
+    if (!isMastered(game, technique)) return { ok: false, reason: 'notMastered' };
+    if (!canHone(technique)) return { ok: false, reason: 'cannotHone' };
+    if (isHonedForGood(game, technique)) return { ok: false, reason: 'alreadyHoned' };
+  }
   if ((game.progress?.insight ?? 0) < def.cost) return { ok: false, reason: 'tooCostly', cost: def.cost };
   if (def.card && !checkAddCard(game, def.card).ok) return { ok: false, reason: 'pouchFull' };
-  if (def.id === 'honeMastery' && !nextHonableMastery(game)) return { ok: false, reason: 'noneToHone' };
-  return { ok: true, def };
+  return technique ? { ok: true, def, technique } : { ok: true, def };
 }
 
 /** Spend Insight on repeatable requisition `id`. */
-export function buyRequisition(game, id) {
-  const v = checkRequisition(game, id);
+export function buyRequisition(game, id, target) {
+  const v = checkRequisition(game, id, target);
   if (!v.ok) return v;
   const { def } = v;
   game.progress.insight -= def.cost;
@@ -216,7 +230,7 @@ export function buyRequisition(game, id) {
     return { ok: true, event: { type: 'requisitioned', id, cost: def.cost, card: def.card, charges: maxChargesOf(def.card) } };
   }
   if (def.id === 'honeMastery') {
-    const technique = nextHonableMastery(game);
+    const { technique } = v;
     game.progress.honedMastery = [...(game.progress.honedMastery ?? []), technique];
     return { ok: true, event: { type: 'requisitioned', id, cost: def.cost, technique } };
   }
@@ -224,6 +238,15 @@ export function buyRequisition(game, id) {
 }
 
 // ---------------------------------------------------------------- views
+
+/** A hone on one mastered technique, including when it costs more than we have. */
+export function honeMasteryView(game, id) {
+  if (id === undefined) return null;
+  const check = checkRequisition(game, 'honeMastery', id);
+  if (!check.ok && check.reason !== 'tooCostly') return null;
+  const cost = check.ok ? check.def.cost : check.cost;
+  return { cost, shortfall: Math.max(0, cost - game.progress.insight) };
+}
 
 /** View of repeatable Insight requisitions for the Sanctuary Insight tab. */
 export function requisitionView(game) {
@@ -245,6 +268,7 @@ export function armoryView(game) {
     return {
       slot, item, def: item ? itemDef(item) : null,
       temper: checkTemper(game, slot),
+      preview: item ? temperPreview(game, item) : null,
       unequip: onExpedition(game) ? { ok: false, reason: 'onExpedition' } : checkUnequip(game, slot),
     };
   });

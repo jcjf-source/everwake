@@ -20,7 +20,7 @@ import { gatherOptions } from '../systems/gathering.js';
 import { combatButton } from './combatText.js';
 import { gatherButton } from './gatherText.js';
 import { interactButton, placeCard } from './poiText.js';
-import { checkReturn } from '../systems/expedition.js';
+import { checkReturn, returnYield } from '../systems/expedition.js';
 import { returnButton, secureButton } from './expeditionText.js';
 import { secureOptions } from '../systems/waystones.js';
 import { searchOptions, recoverOptions } from '../systems/leads.js';
@@ -66,7 +66,7 @@ export function contextOptions(game, { travelling = false, selected = null } = {
     ...attackOptions(game).map((o) => ({ kind: 'attack', o })),
     // The one camp of the expedition (systems/camp.js).
     ...(!game.scene && checkCamp(game).ok ? [{ kind: 'camp', o: { quiet: campWakeOf(game) < CAMP.wake } }] : []),
-    ...(checkReturn(game).ok ? [{ kind: 'return', o: {} }] : []),
+    ...(checkReturn(game).ok ? [{ kind: 'return', o: { homeYield: returnYield(game) } }] : []),
   ];
 }
 
@@ -78,7 +78,7 @@ export function buttonFor({ kind, o }) {
     // A place: its button, and the card the HUD shows it on (ui/poiText.js placeCard).
     case 'interact': return { key: `p${o.at.q},${o.at.r}`, kind, poi: o.poi.type, ...interactButton(o), card: placeCard(o) };
     case 'use': return { key: `u${o.item}`, kind, resource: o.item, icon: o.item, ...combatButton(kind, o) };
-    case 'return': return { key: kind, kind, ...returnButton() };
+    case 'return': return { key: kind, kind, ...returnButton(o) };
     case 'leave': return { key: kind, kind, poi: o.poi ?? 'cave', ...leaveButton(o) };
     case 'winch': return { key: kind, kind, poi: 'ruins', ...winchButton(o) };
     case 'camp': return { key: kind, kind, ...campButton(o) };

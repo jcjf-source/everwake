@@ -4,18 +4,25 @@
  * `audition`); closing the Menu gives the game's back, where it was.
  */
 
+import { LAND_THEMES } from '../audio/recordings.js';
+import { COUNTRIES } from '../data/countries.js';
+
 /** The list, in order: `{ title, note?, tracks: [[file name, where it plays]] }`. */
 export const MUSIC_LIST = Object.freeze([
   { title: 'On the map', tracks: [
     ['Awakening of the Deep', 'The main menu'],
+    ['A Fire Kept', 'Back at the sanctuary'],
     ['Set Out', 'A new world, and a quiet Wake'],
     ['Abandoned Camps', 'While the Wake is quiet'],
     ['The Unresolved Fifth', 'While the Wake is quiet'],
-    ['The World Stirs', 'The Wake stirring'],
-    ['The World Stirs More', 'The Wake restless'],
-    ['The Wrong Victory', 'The Wake surging and breaking'],
+    ['The World Stirs', 'Stirring in the ward'],
+    ['The World Stirs More', 'Restless in the ward'],
+    ['The Tide Ascends', 'Surging'],
+    ['Riven Earth', 'Breaking'],
+    ['The Wrong Victory', 'Reserve theme for Surging and Breaking'],
     ['Deep Terror 1', 'The Hound on your trail'],
   ] },
+  { title: 'Beyond the ward', tracks: COUNTRIES.map((c) => [LAND_THEMES[c.id], c.name]) },
   { title: 'In a fight', tracks: [
     ['Steel on the Hill', 'Any fight'],
     ['Keepers of the Seals', 'Keepers, lords, elites, the Hound'],

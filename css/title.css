@@ -42,6 +42,11 @@
 .title-art__scene { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 /* The painting with its lights lies over the painting alone, and is empty until the game has it. */
 .title-art__scene--living:empty { opacity: 0; }
+#start-scene .ss-root * { pointer-events: none; }
+.title-art__scene--living .ss-boughs { opacity: .79; }
+.start-dialog:is([data-loading], [data-waking]) .ss-flames,
+.start-dialog:is([data-loading], [data-waking]) .ss-embers,
+.start-dialog:is([data-loading], [data-waking]) .ss-station[data-station="hearth"] { opacity: 0; }
 /* Darker still while it loads and waits to be woken; the light comes up as it wakes. */
 .title-art__shade::after { content: ""; position: absolute; inset: 0; background: rgba(9, 10, 11, 0.5); opacity: 0; }
 .start-dialog[data-loading] .title-art__shade::after, .start-dialog[data-waking] .title-art__shade::after { opacity: 1; }
@@ -55,7 +60,7 @@
     radial-gradient(ellipse 115% 85% at 50% 44%, transparent 34%, rgba(9, 10, 11, 0.74) 100%),
     linear-gradient(180deg,
       rgba(9, 10, 11, 0.9) 0%, rgba(9, 10, 11, 0.62) 20%, rgba(9, 10, 11, 0.12) 38%,
-      rgba(9, 10, 11, 0) 46%, rgba(9, 10, 11, 0.5) 62%, rgba(9, 10, 11, 0.86) 80%, rgba(9, 10, 11, 0.96) 100%);
+      rgba(9, 10, 11, 0) 46%, rgba(9, 10, 11, 0.32) 63%, rgba(9, 10, 11, 0.72) 80%, rgba(9, 10, 11, 0.96) 100%);
 }
 /* Motes of pale frost-ash and hearth-ember light, rising over the screen. */
 .title-art__motes { position: absolute; inset: 0; }
@@ -91,11 +96,12 @@
 
 /* ------------------------------------------------------------- the name, and what is under it */
 .title-screen {
-  --pad-top: max(env(safe-area-inset-top), clamp(1.1rem, 8vh, 5rem));
+  --pad-top: max(env(safe-area-inset-top), clamp(1.1rem, 5.5vh, 4.5rem));
   position: relative;
   height: 100%;
   container-type: size; /* (cqh, below: the name is centred in it while it waits to be woken) */
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   justify-items: center;
   padding:
@@ -106,7 +112,7 @@
   overflow: hidden auto;
   text-align: center;
 }
-.title-head { display: grid; justify-items: center; gap: clamp(0.5rem, 1.6vh, 1rem); max-width: 100%; }
+.title-head { display: grid; justify-items: center; gap: clamp(0.4rem, 1.1vh, .85rem); max-width: 100%; }
 /* Loading and waiting to be woken, the name stands in the middle of the screen. */
 .start-dialog:is([data-loading], [data-waking]) .title-head { translate: 0 calc(50cqh - var(--pad-top) - 50%); }
 /* The HUD title's face (Crimson Text, regular, in capitals), many times the size, in gold. */
@@ -115,7 +121,7 @@
   padding-left: 0.24em; /* the tracking after the last letter, given back in front: the name sits centred */
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: clamp(2.5rem, min(11.5vw, 19vh), 7.4rem);
+  font-size: clamp(2.5rem, min(11.5vw, 15vh), 7.4rem);
   line-height: 1;
   letter-spacing: 0.24em;
   text-transform: uppercase;
@@ -148,11 +154,11 @@
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.8);
 }
 
-.title-body { align-self: end; display: grid; justify-items: center; width: 100%; }
+.title-body { align-self: end; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; width: 100%; }
 /* The choices and the wake screen's prompt share one place. */
 .title-body > * { grid-area: 1 / 1; }
 
-.title-menu { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-content: end; gap: 0.1rem 0.5rem; width: min(100%, 40rem); }
+.title-menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; align-content: end; gap: 0.1rem 0.5rem; width: min(100%, 40rem); }
 .title-menu > * { grid-column: 1 / -1; }
 
 /* A choice: words alone, in the display face, with a gold line drawn out on either side under the pointer or the focus. */
@@ -199,6 +205,7 @@
 /* The way in, first and larger, in gold with its lines always drawn; under it, which world and where it stands. */
 .title-item--lead {
   display: flex;
+  max-width: 100%;
   flex-direction: column;
   align-items: center;
   gap: 0.1rem;
@@ -212,6 +219,8 @@
 .title-item--lead::before, .title-item--lead::after { top: calc(0.2rem + 0.55em); opacity: 1; scale: 1 1; }
 .title-item--lead:hover, .title-item--lead:focus-visible { color: var(--cream-50); }
 .title-item__sub {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: var(--fs-m);
   font-style: italic;
   letter-spacing: 0.03em;
@@ -317,6 +326,10 @@
   .title-wake::before, .title-wake::after { width: 1.5rem; }
   .title-sound span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
+/* A wide crop raises the painted sun. Keep the words clear of its rays. */
+@media (min-aspect-ratio: 2/1) {
+  .title-tag { display: none; }
+}
 /* A short screen (a phone on its side): the name smaller and closer and alone over the stone, New world and
    Import save side by side. */
 @media (max-height: 32rem) {
@@ -342,6 +355,8 @@
 
   /* Each painting is its own layer, drawn once and moved by the compositor: the drift never redraws it. */
   .start-dialog[open] .title-art__scene { animation: title-drift 44s ease-in-out infinite alternate; will-change: transform, scale, translate; }
+  .start-dialog[open] .ss-boughs { animation: title-canopy 44s ease-in-out infinite alternate; transform-origin: 50% 28%; }
+  .title-art__scene--living :is(.ss-flames, .ss-embers, .ss-station[data-station="hearth"]) { transition: opacity 2.4s ease-in-out; }
   .start-dialog[open] .title-art__motes i { animation: title-mote var(--dur, 20s) linear var(--delay, 0s) infinite; }
   .start-dialog[open] .title-mark > span > span { animation: title-gather 2.6s var(--ease-out) 0.15s both; will-change: translate, opacity; }
   .start-dialog[open] .title-rule { animation: title-rule 1.5s var(--ease-out) 1s both; }
@@ -374,6 +389,10 @@
 @keyframes title-drift {
   from { scale: 1.03; translate: -0.6% 0.4%; }
   to { scale: 1.1; translate: 0.8% -1%; }
+}
+@keyframes title-canopy {
+  from { transform: translate(-16px, -9px) scale(.985); }
+  to { transform: translate(21px, 8px) scale(1.065); }
 }
 @keyframes title-mote {
   0% { translate: 0 0; opacity: 0; }

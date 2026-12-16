@@ -33,6 +33,11 @@ import { isStudied, studyAnomaly } from './anomalies.js';
 
 const between = (game) => game.expedition?.status !== 'active';
 
+/** Permanent structures visible in both the clearing and the opening painting. */
+export function buildingsOf(game) {
+  return PROJECT_IDS.filter((id) => PROJECTS[id].building && researchLevelOf(game, id) > 0);
+}
+
 /**
  * What the next level of project `id` needs, and what the player has:
  * `[{ kind: 'item', id, need, have } | { kind: 'lore', need, have }

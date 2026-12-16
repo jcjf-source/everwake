@@ -15,7 +15,7 @@
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  overflow: hidden;
+  overflow: clip;
   background: var(--ink);
   scrollbar-gutter: auto;
 }
@@ -23,7 +23,7 @@
 @starting-style {
   .world-dialog.sanctuary-dialog[open] { translate: none; }
 }
-.sanctuary { position: absolute; inset: 0; overflow: hidden; }
+.sanctuary { position: absolute; inset: 0; overflow: clip; }
 
 /* The scene covers the screen as the SVG does (xMidYMid slice), in a box of the scene's own shape (16:10),
    so the stations' buttons, placed in that box, stand on what they name. */
@@ -72,19 +72,15 @@
 .ss-lantern-halo { fill: var(--ss-warm); mix-blend-mode: screen; opacity: 0.68; pointer-events: none; }
 .ss-gate-light { fill: var(--ss-gate); mix-blend-mode: screen; pointer-events: none; }
 .ss-ember { fill: #e07d5c; opacity: 0; }
-/* Built tools layered into the clearing */
-.ss-post-thin { stroke: #6b4e2e; stroke-width: 4; stroke-linecap: round; fill: none; }
-.ss-rope { fill: none; stroke: #c9a978; stroke-width: 5; stroke-linecap: round; }
-.ss-lantern { fill: var(--gold-300); stroke: #6b4e2e; stroke-width: 2; }
-.ss-lantern-glow { fill: var(--ss-gold); mix-blend-mode: screen; }
-.ss-mask { fill: #5b6772; stroke: #a0a9b2; stroke-width: 3; }
-.ss-mask-line { stroke: #1d2125; stroke-width: 4; stroke-linecap: round; }
-.ss-raft path:first-child { fill: #6b4e2e; stroke: #36251f; stroke-width: 2; }
-.ss-pick-shaft { stroke: #7a5a36; stroke-width: 6; stroke-linecap: round; }
-.ss-pick-head { fill: none; stroke: #cfd3d8; stroke-width: 6; stroke-linecap: round; }
-.ss-tag rect { fill: rgba(12, 13, 15, 0.84); stroke: rgba(159, 216, 154, 0.5); stroke-width: 1.5; }
-.ss-tag text { fill: var(--tone-gain); font: 600 17px var(--font-ui); }
+/* The workbench's additions share the light of the painted ground. */
 .ss-tool { pointer-events: none; }
+.ss-contact { fill: var(--ink); opacity: .55; filter: var(--ss-soft); }
+.ss-prop { opacity: .93; }
+.ss-prop-hit { fill: transparent; }
+.sanctuary-dialog[data-stage="home"][data-view="stones"] .ss-prop-hit { pointer-events: all; cursor: pointer; }
+@media (hover: hover) {
+  .sanctuary-dialog .ss-tool:hover .ss-prop { opacity: 1; filter: brightness(1.14); }
+}
 
 /* The living painting: firelight flickers, embers drift upward, mist glides, runes and lanterns breathe. */
 @media (prefers-reduced-motion: no-preference) {
@@ -236,10 +232,6 @@
   border-color: rgba(157, 180, 193, 0.25);
 }
 .arrival[hidden] { display: none; }
-/* While the report is up, a label it would stand on keeps to its right. */
-@media (min-width: 900px) and (min-height: 561px) and (min-aspect-ratio: 1/1) {
-  .sanctuary-dialog[data-stage="arrival"] #station-workbench { left: max(var(--x), calc(50% - 50vw + 30.5rem)); }
-}
 .arrival__kicker { margin: 0; font-size: var(--fs-xs); font-weight: 700; letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--gold); }
 .world-dialog .arrival__title { margin: 0; font-size: var(--fs-xxl); }
 .world-dialog .arrival__title::after { display: none; }
@@ -359,6 +351,7 @@
   position: absolute;
   top: -0.85rem;
   left: 2.85rem;
+  line-height: 1;
   padding: 0.05rem 0.4rem;
   border-radius: var(--r-xs);
   background: var(--gold-hi);
@@ -438,13 +431,9 @@
   padding: 1rem 1.25rem 1.25rem;
 }
 .station-panel__part[hidden] { display: none; }
-.station-panel__built { margin: 0 0 0.8rem; font-size: var(--fs-s); font-weight: 600; color: #9fd89a; }
+.station-panel__built { margin: 0 0 0.8rem; font-size: var(--fs-s); font-weight: 600; color: var(--tone-gain); }
 .station-panel__message { flex: none; margin: 0; padding: 0.6rem 1.25rem max(0.8rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--gold-line); }
 .station-panel__message:empty { display: none; }
-.station-panel .pack-list--grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.5rem; }
-.station-panel .pack-list--grid .pack-row { margin: 0; flex-wrap: wrap; row-gap: 0.45rem; }
-.station-panel .pack-list--grid .pack-row__text { flex-basis: 100%; }
-.station-panel .pack-list--grid .pack-button { margin-left: auto; }
 #panel-gate .world-dialog__actions { margin-top: 1rem; }
 #panel-gate .hud-button--large { min-width: 14rem; }
 
@@ -470,8 +459,6 @@
   .sanctuary__stores .chip { font-size: var(--fs-xs); }
   .arrival__line { display: none; }
   .arrival .report-tile__value { font-size: var(--fs-l); }
-  /* Set out stays in reach at the foot while the column scrolls. */
-  .sanctuary__foot { position: sticky; bottom: 0; }
   .sanctuary__layout > .hint-dock:empty { display: none; }
   .sanctuary__stations {
     position: static;
@@ -506,7 +493,7 @@
   .sanctuary__stores .chip { padding-inline: 0.15rem; }
   /* An odd one out is not left beside a hole: the gate, last, takes its row. */
   .sanctuary-dialog[data-odd] #station-gate { grid-column: 1 / -1; }
-  .station[data-new]::before { top: -0.6rem; left: 2.6rem; }
+  .station[data-new]::before { top: -0.75rem; left: 2.6rem; }
 }
 /* Little height (a phone on its side): the card keeps to its words, the buttons to their names. */
 @media (max-height: 560px) {
@@ -523,9 +510,6 @@
   .sanctuary__top { max-width: none; padding: 0.15rem 0.2rem 0.15rem 0.35rem; gap: 0.2rem; flex-wrap: nowrap; }
   .sanctuary__stores { flex-wrap: nowrap; gap: 0; }
   .sanctuary__stores .chip, .sanctuary__top .sanctuary-chip { padding-inline: 0.2rem; font-size: var(--fs-xs); min-height: 1.6rem; }
-  /* A hint takes the arrival card's place while it is up: there is no room for both. */
-  .sanctuary__layout > .hint-dock { top: max(0.75rem, env(safe-area-inset-top)); right: auto; left: max(0.75rem, env(safe-area-inset-left)); width: min(24rem, 40vw); }
-  .sanctuary__layout:has(.hint-dock .hint:not([hidden])) .arrival { display: none; }
   .station-panel { width: min(40rem, 72vw); }
   .station-panel__head { padding-block: max(0.45rem, env(safe-area-inset-top)) 0.45rem; }
   .station-panel__art, .station-panel__back-to { display: none; }
@@ -573,18 +557,44 @@
 .crossing[data-phase="words"] .crossing__words { opacity: 1; translate: none; }
 
 /* ================================================================ The second polish pass (sanctuary and menus) */
-/* The report card and the tent's label shared one spot, and the label took the card's buttons: while the card
-   is up, the label stands lower, on the tent. */
-@media (min-width: 721px) and (min-aspect-ratio: 1001/1000) {
-  .sanctuary-dialog:not([data-outcome="waiting"]) .sanctuary__layout:has(> .arrival:not([hidden])) #station-tent { top: calc(var(--y) + 20.7%); }
+/* Leave the report its own column and keep controls within the visible part of the painting.
+   The anchors are in the scene's cover box, which extends beyond the viewport. */
+@media (min-width: 1160px) and (min-height: 680px) and (min-aspect-ratio: 7/5) {
+  .sanctuary__top { max-width: calc(100vw - 28rem); }
+  .sanctuary-dialog[data-stage="arrival"] .arrival { max-height: calc(86dvh - 4.75rem); overflow-y: auto; }
+  .sanctuary-dialog[data-stage="arrival"] #station-workbench { left: max(var(--x), calc(50% - 50vw + 33.4rem)); }
+  .station { max-width: 16rem; white-space: normal; }
+  .station__status { text-wrap: balance; }
+  #station-tent { left: max(var(--x), calc(50% - 50vw + 8.5rem)); top: calc(var(--y) + 20.7%); }
+  .sanctuary-dialog[data-stage="arrival"] #station-tent { top: calc(50% + 36dvh); }
+  #station-gate { left: min(var(--x), calc(50% + 50vw - 7rem)); width: max-content; max-width: 13rem; }
+  #station-stone {
+    top: max(var(--y), calc(50% - 50dvh + 9rem));
+    left: min(var(--x), calc(50% + 50vw - 31rem));
+  }
+  #station-hearth { top: min(var(--y), calc(50% + 50dvh - 1.75rem)); }
   /* A station's count stands off the end of its name, not on its last letter. */
   .station[data-badge]::after { left: calc(100% - 0.2rem); right: auto; }
-  /* The hint keeps clear of the Insight stone's name. */
+  /* Leave room for the hint above the gate, even on a short desktop. */
   .sanctuary__layout > .hint-dock { width: min(22rem, calc(100vw - 28rem)); z-index: 1; }
+  .sanctuary__layout > .hint-dock .hint { margin: 0; font-size: var(--fs-s); padding: .6rem; gap: .5rem; }
+  .sanctuary__layout > .hint-dock .hint__title { font-size: var(--fs-m); }
+  .sanctuary__layout:has(.hint-dock .hint:not([hidden])) #station-gate { top: max(var(--y), calc(50% - 50dvh + 16rem)); }
+  @media (width < 1280px) {
+    .sanctuary__top .chip { padding-inline: .15rem; font-size: var(--fs-xs); }
+    .sanctuary-dialog[data-stage="arrival"] #station-workbench {
+      left: max(var(--x), calc(50% - 50vw + 32rem));
+      max-width: 14rem;
+    }
+  }
+  @media (height < 760px), (aspect-ratio > 9/5) and (height < 900px) {
+    .sanctuary-dialog[data-stage="arrival"] .arrival { gap: .35rem; padding: .7rem; }
+    .arrival__line { display: none; }
+    .arrival .report-tile { padding: .25rem .45rem; }
+    .arrival .report-tile__label { font-size: var(--fs-xs); }
+  }
 }
 .arrival .arrival__tiles { row-gap: 0.75rem; } /* room for a "new best" pill over the second row */
-/* An open station's small picture of the scene carries no name tags. */
-.sanctuary-dialog[data-view="station"] .ss-tag { display: none; }
 .world-dialog .station-panel__title { font-weight: 600; letter-spacing: 0.05em; }
 /* A row you cannot afford: its button still readable (4.6:1), its reason level with the button. */
 .sanctuary-dialog .pack-row:has(.pack-button:disabled) .pack-button { opacity: 0.9; }
@@ -617,30 +627,27 @@
 .ss-stones, .ss-flames, .ss-fireflies, .ss-shades, .ss-motes { pointer-events: none; }
 .ss-mark-hit { fill: transparent; pointer-events: all; cursor: pointer; }
 .sanctuary-dialog[data-stage="rite"] .ss-mark-hit { pointer-events: none; }
-.ss-mark-cut { fill: none; stroke: rgba(8, 11, 13, 0.5); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
-.ss-mark-line { fill: none; stroke: rgba(190, 208, 210, 0.13); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: stroke 900ms ease-out, stroke-width 900ms ease-out; }
-.ss-mark-glow { fill: var(--ss-warm); mix-blend-mode: screen; opacity: 0; transition: opacity 1200ms ease-out; }
-.ss-mark-burst { fill: none; stroke: #ffd98a; stroke-width: 3; opacity: 0; }
-.ss-stone-mark.is-lit .ss-mark-cut { stroke: rgba(120, 52, 10, 0.5); }
-.ss-stone-mark.is-lit .ss-mark-line { stroke: #ffd48a; stroke-width: 3.6; filter: drop-shadow(0 0 5px rgba(255, 170, 70, 0.95)) drop-shadow(0 0 14px rgba(255, 140, 40, 0.6)); }
-.ss-stone-mark.is-lit .ss-mark-glow { opacity: 0.85; }
-/* The crown round the great stone's sun: fainter while dark (it is a promise, not a mark to read). */
-.ss-stone-mark--crown .ss-mark-cut { stroke-width: 5; stroke: rgba(6, 9, 11, 0.24); }
-.ss-stone-mark--crown .ss-mark-line { stroke-width: 2; stroke: rgba(196, 214, 216, 0.07); }
-.ss-stone-mark--crown.is-lit .ss-mark-line { stroke-width: 5; }
-.ss-stone-mark--crown.is-lit .ss-mark-glow { opacity: 1; }
+/* The lower edge catches the light. The recess keeps the grain of the stone through it. */
+.ss-mark-cut { fill: var(--ink); opacity: .5; }
+.ss-mark-line, .ss-mark-light, .ss-mark-glow { mix-blend-mode: screen; opacity: 0; transition: opacity 1100ms ease-out; }
+.ss-mark-light { filter: var(--ss-soft); }
+.ss-mark-glow { fill: var(--ss-warm); }
+.ss-mark-burst { fill: none; stroke: var(--ember-300); stroke-width: 3; opacity: 0; }
+.ss-stone-mark.is-lit .ss-mark-line { opacity: .89; }
+.ss-stone-mark.is-lit .ss-mark-light { opacity: .88; }
+.ss-stone-mark.is-lit .ss-mark-glow { opacity: .85; }
 @media (prefers-reduced-motion: no-preference) {
   .ss-stone-mark.is-lit .ss-mark-glow { animation: ss-breathe 5.2s ease-in-out infinite; }
   .ss-stone-mark.is-kindling .ss-mark-burst { animation: ss-mark-burst 1500ms var(--ease-out) both; }
-  .ss-stone-mark.is-kindling .ss-mark-line { animation: ss-mark-flash 1500ms ease-out both; }
+  .ss-stone-mark.is-kindling .ss-mark-light { animation: ss-mark-flash 1500ms ease-out both; }
 }
 @keyframes ss-mark-burst {
   0% { opacity: 0.95; transform: scale(0.5); stroke-width: 7; }
   100% { opacity: 0; transform: scale(3.4); stroke-width: 0.5; }
 }
 @keyframes ss-mark-flash {
-  0% { stroke: #ffffff; stroke-width: 7; }
-  100% { stroke: #ffd48a; stroke-width: 3.6; }
+  0% { filter: var(--ss-soft) brightness(1.8); }
+  100% { filter: var(--ss-soft) brightness(1); }
 }
 
 /* ---- the hearth: flame that moves over the painted one, taller as the Ledger fills (--fire) */
@@ -697,6 +704,7 @@
 .arrival__voice:empty { display: none; }
 .saga-strip, .arrival__guide { display: none; }
 .sanctuary-dialog[data-stage="home"] .arrival__voice,
+.sanctuary-dialog[data-stage="home"] .arrival__yield,
 .sanctuary-dialog[data-stage="home"] .arrival__tiles,
 .sanctuary-dialog[data-stage="home"] .arrival__actions,
 .sanctuary-dialog[data-stage="home"]:not([data-outcome="waiting"]) .arrival__line { display: none; }
@@ -729,7 +737,7 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.saga-strip:hover { border-color: rgba(255, 196, 110, 0.35); background: rgba(255, 196, 110, 0.06); }
+.saga-strip:hover { border-color: var(--frost-rim); background: var(--frost-tint); }
 .saga-strip:focus-visible, .arrival__guide:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 .saga-strip__pips { display: inline-flex; gap: 0.32rem; }
 .saga-pip {
@@ -742,9 +750,9 @@
   background: rgba(10, 12, 14, 0.5);
 }
 .saga-pip[data-lit] {
-  border-color: #ffd48a;
-  background: #f0a44a;
-  box-shadow: 0 0 8px rgba(255, 170, 70, 0.85);
+  border-color: var(--frost-100);
+  background: var(--frost-300);
+  box-shadow: 0 0 8px var(--frost-rim);
 }
 /* The one thing to do next: a line you can press. */
 .arrival__guide {
@@ -755,10 +763,10 @@
   box-sizing: border-box;
   margin-top: 0.15rem;
   padding: 0.55rem 0.75rem;
-  border: 1px solid rgba(255, 196, 110, 0.45);
-  border-left: 3px solid #f0a44a;
+  border: 1px solid var(--frost-rim);
+  border-left: 3px solid var(--frost-300);
   border-radius: var(--r-sm);
-  background: rgba(14, 15, 17, 0.72);
+  background: var(--fjord-abyss);
   color: var(--cream-100);
   font: inherit;
   font-size: var(--fs-s);
@@ -767,28 +775,27 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.arrival__guide:hover { background: rgba(40, 30, 20, 0.82); border-color: #f0a44a; }
-.arrival__guide-arrow { flex: none; color: #ffd48a; font-size: var(--fs-l); line-height: 1; }
+.arrival__guide:hover { background: var(--fjord-basalt); border-color: var(--frost-300); }
+.arrival__guide-arrow { flex: none; color: var(--frost-100); font-size: var(--fs-l); line-height: 1; }
 
 /* ---- the light on the station to go to next */
 .station.is-next .station__icon {
-  border-color: #ffd48a;
-  box-shadow: 0 0 0 3px rgba(255, 190, 100, 0.22), 0 0 18px rgba(255, 170, 70, 0.75), 0 2px 8px rgba(0, 0, 0, 0.6);
+  border-color: var(--frost-100);
+  box-shadow: 0 0 0 3px var(--frost-tint), 0 0 18px var(--frost-rim), 0 2px 8px var(--ink);
 }
-.station.is-next .station__icon svg { stroke: #ffd48a; }
-.station.is-next .station__name { color: #fff3dc; }
-#set-out.is-next { box-shadow: 0 0 0 2px rgba(255, 190, 100, 0.55), 0 0 26px rgba(255, 150, 60, 0.5); }
+.station.is-next .station__icon svg { stroke: var(--frost-100); }
+.station.is-next .station__name { color: var(--fjord-bone); }
+#set-out.is-next { filter: drop-shadow(0 0 .25rem color-mix(in srgb, var(--accent) 45%, transparent)); }
 @media (prefers-reduced-motion: no-preference) {
   .station.is-next .station__icon { animation: station-beacon 2.2s ease-in-out infinite; }
-  #set-out.is-next { animation: setout-beacon 2.4s ease-in-out infinite; }
+  .sanctuary-dialog[open] #set-out.is-next { animation: setout-beacon 2.4s ease-in-out infinite; }
 }
 @keyframes station-beacon {
-  0%, 100% { box-shadow: 0 0 0 3px rgba(255, 190, 100, 0.22), 0 0 14px rgba(255, 170, 70, 0.6), 0 2px 8px rgba(0, 0, 0, 0.6); }
-  50% { box-shadow: 0 0 0 7px rgba(255, 190, 100, 0.08), 0 0 26px rgba(255, 170, 70, 0.95), 0 2px 8px rgba(0, 0, 0, 0.6); }
+  0%, 100% { box-shadow: 0 0 0 3px var(--frost-tint), 0 0 14px var(--frost-rim), 0 2px 8px var(--ink); }
+  50% { box-shadow: 0 0 0 7px var(--frost-tint), 0 0 26px var(--frost-rim), 0 2px 8px var(--ink); }
 }
 @keyframes setout-beacon {
-  0%, 100% { box-shadow: 0 0 0 2px rgba(255, 190, 100, 0.4), 0 0 16px rgba(255, 150, 60, 0.35); }
-  50% { box-shadow: 0 0 0 2px rgba(255, 190, 100, 0.75), 0 0 32px rgba(255, 150, 60, 0.6); }
+  50% { filter: drop-shadow(0 0 .75rem color-mix(in srgb, var(--accent) 68%, transparent)); }
 }
 
 /* ---- the rite: the screen is the scene, and what it says stands low in the middle */
@@ -887,7 +894,7 @@
   /* While the place answers, the column keeps its room (so nothing jumps) and the scene shows through it. */
   .sanctuary-dialog[data-stage="rite"] .sanctuary__layout { background: none; }
   .rite { position: fixed; bottom: max(14vh, 5rem); }
-  .station.is-next { border-color: #f0a44a; background: rgba(40, 30, 20, 0.82); }
+  .station.is-next { border-color: var(--frost-300); background: var(--fjord-basalt); }
 }
 @media (max-height: 560px) {
   .rite { bottom: 1rem; padding-block: 0.5rem; }
@@ -1090,4 +1097,291 @@
 @keyframes ss-heart-hang {
   0%, 100% { translate: 0 0; }
   50% { translate: 0 -7px; }
+}
+
+/* The same cleaved slate and Frost-Ash in the scene and inside each station. */
+.sanctuary-dialog .station {
+  background: var(--craft-grain), color-mix(in srgb, var(--fjord-abyss) 84%, transparent);
+  border-color: var(--gold-line);
+  box-shadow: var(--elev-1);
+  padding-inline: .45rem .85rem;
+  min-height: var(--tap);
+}
+.sanctuary-dialog .station:is(:hover, :focus-visible, .is-next) {
+  background: var(--craft-grain), var(--craft-plate-hover);
+  border-color: var(--frost-300);
+}
+.sanctuary-dialog .station__status { color: var(--frost-100); opacity: 1; }
+.sanctuary-dialog .station[data-badge]::after { color: var(--ink); }
+.sanctuary-dialog .arrival { background: var(--craft-grain), var(--craft-plate-deep); box-shadow: var(--craft-frame); }
+.sanctuary-dialog .arrival .report-tile { background: var(--fjord-abyss); border-color: var(--fjord-seam); }
+.sanctuary-dialog .station-panel { background: var(--craft-plate-deep); }
+.station-panel__head { background: var(--craft-grain), var(--craft-plate); }
+.station-panel .station-panel__back-to { display: none; }
+.station-panel__body { container-type: inline-size; }
+.arrival__yield {
+  white-space: pre-line;
+  color: var(--frost-100);
+  background: var(--frost-tint);
+  border-inline-start: 2px solid var(--frost-300);
+  margin: 0;
+  padding: .4rem .6rem;
+  font-size: var(--fs-s);
+  font-weight: 600;
+}
+#build-list [data-state="built"] .gear-preview { color: var(--tone-gain); }
+#mastery-list .gear-preview { padding: .4rem .5rem; background: var(--frost-tint); }
+.station-nav, .station-sections:not([hidden]) {
+  display: flex;
+  flex: none;
+  background: var(--fjord-abyss);
+  border-bottom: 1px solid var(--fjord-seam);
+}
+.station-nav button, .station-sections button {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap);
+  font: 600 var(--fs-s) var(--font-ui);
+  color: var(--parchment);
+  cursor: pointer;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+}
+.station-nav button { font-size: 0; }
+.station-nav .station__icon { margin: auto; background: none; border: none; box-shadow: none; }
+.station-nav .station__icon svg { width: 1.25rem; height: 1.25rem; stroke: currentColor; }
+.station-nav button:hover, .station-nav button[aria-current="true"],
+.station-sections button:hover, .station-sections button[aria-pressed="true"] {
+  color: var(--frost-100);
+  border-bottom-color: var(--frost-300);
+  background: var(--craft-grain), var(--fjord-basalt);
+}
+:is(.station-nav, .station-sections) button:focus-visible { outline: 2px solid var(--frost-100); outline-offset: -3px; }
+.station-sections button span {
+  padding: .1em .4em;
+  border-radius: var(--r-pill);
+  background: var(--frost-tint);
+  color: var(--frost-100);
+  margin-left: .4em;
+}
+@media (min-width: 721px) and (orientation: landscape), (min-width: 480px) and (max-height: 560px) and (orientation: landscape) {
+  .station-nav {
+    position: absolute;
+    right: calc(100% + 1.5rem);
+    top: 50%;
+    transform: translateY(-50%);
+    flex-direction: column;
+    width: 14rem;
+    border: 1px solid var(--fjord-seam);
+    border-radius: var(--r-lg);
+    padding: .4rem;
+    box-shadow: var(--craft-frame);
+    background: var(--craft-grain), var(--craft-plate-deep);
+  }
+  .station-nav button:not([hidden]) {
+    display: flex;
+    align-items: center;
+    font-size: var(--fs-m);
+    gap: .7rem;
+    min-height: 3.25rem;
+    text-align: left;
+  }
+  .station-nav .station__icon { margin: 0; }
+}
+/* On a sideways phone the unused strip beside the station can hold all six
+   shortcuts. This leaves the full height of another row for the list. */
+@media (min-width: 480px) and (max-height: 560px) and (orientation: landscape) {
+  .station-nav {
+    right: calc(100% + .4rem);
+    width: min(14rem, 28vw - .8rem);
+    max-height: calc(100dvh - 1rem);
+    overflow-y: auto;
+    padding: .2rem;
+  }
+  .station-nav button:not([hidden]) { min-height: var(--tap); font-size: var(--fs-s); gap: .25rem; }
+  .station-nav .station__icon { width: 1.4rem; }
+}
+@media (min-width: 480px) and (max-width: 620px) and (max-height: 560px) and (orientation: landscape) {
+  .station-nav .station__icon { display: none; }
+}
+.station-panel .upgrade-row {
+  background: var(--craft-plate-deep);
+  border: 1px solid var(--fjord-seam);
+  border-radius: var(--r-md);
+  padding: .8rem;
+  gap: .6rem;
+}
+.station-panel .upgrade-row:has(.pack-button:first-of-type:enabled) {
+  background: var(--craft-grain), var(--craft-plate);
+  box-shadow: inset 2px 0 var(--frost-500);
+}
+.station-panel .upgrade-row:focus-within { border-color: var(--frost-100); }
+.sanctuary-dialog .station-panel .upgrade-row:has(.pack-button:disabled):not(.is-chosen) { opacity: 1; }
+.station-panel .upgrade-row .pack-button:disabled { color: var(--frost-300); }
+.station-panel .upgrade-row .pack-row__detail { color: var(--parchment); }
+.station-panel .upgrade-row .pack-row__headline { font-size: var(--fs-m); }
+.station-panel .upgrade-row .pack-row__name--small { color: var(--frost-300); }
+.station-panel .upgrade-row .pack-row__glyph { color: var(--frost-100); background: var(--frost-tint); }
+.rank-marks { display: inline-flex; gap: .32rem; margin-inline-start: .6rem; vertical-align: middle; }
+.rank-marks i { width: .46rem; height: .46rem; rotate: 45deg; border: 1px solid var(--frost-500); }
+.rank-marks .earned { background: var(--frost-100); box-shadow: 0 0 .4rem var(--frost-rim); }
+.upgrade-budget, .gear-preview { font-size: var(--fs-s); line-height: 1.4; color: var(--frost-100); }
+[data-state="short"] .upgrade-budget { color: var(--tone-loss); }
+.station-panel .upgrade-row .pack-row__chips { order: 2; margin-top: .3rem; }
+.station-panel .pack-row__chips .chip { max-width: 100%; white-space: normal; text-wrap: balance; }
+.station-panel .gear-art {
+  flex: none;
+  width: 3.5rem;
+  align-self: flex-start;
+  background: radial-gradient(var(--fjord-basalt), var(--ink));
+  border: 1px solid var(--gold-line);
+  border-radius: var(--r-md);
+}
+.gear-art > svg { display: block; width: 100%; }
+#armory-list .pack-row__text { display: flex; flex-direction: column; gap: .25rem; }
+#armory-list .gear-preview { border-left: 2px solid var(--frost-500); padding-left: .5rem; }
+@container (min-width: 27rem) {
+  #insight-upgrades > .pack-heading { margin-top: 0; }
+  #upgrade-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-bottom: 0; }
+  #upgrade-list .upgrade-row { flex-direction: column; align-items: stretch; margin: 0; padding: .5rem .65rem; gap: .4rem; }
+  #upgrade-list .pack-row__text { flex: 1; gap: .12rem; }
+  #upgrade-list .pack-button { width: 100%; margin: 0; justify-content: center; }
+  #upgrade-list .pack-row__headline { align-items: center; }
+  #upgrade-list .pack-row__glyph { padding: .18em; }
+}
+@container (max-width: 31rem) {
+  .station-panel .upgrade-row { flex-wrap: wrap; padding: .7rem; }
+  .station-panel .upgrade-row .pack-row__text { flex: 1 1 75%; }
+  .station-panel .gear-art { width: 2.6rem; }
+  .station-panel .upgrade-row > .pack-button:first-of-type { margin-left: auto; }
+}
+@media (max-width: 430px) {
+  .station-panel__head:has(.station-panel__stores:not([hidden])) .station-panel__art { display: none; }
+  .station-panel__head .station-panel__stores { gap: .25rem .5rem; }
+  .sanctuary-dialog .station { padding-inline: .3rem; gap: .3rem; }
+  .sanctuary__layout { scroll-padding-bottom: calc(var(--tap) + 2rem); }
+}
+@media (max-width: 360px) {
+  .station-sections button { font-size: var(--fs-xs); padding: 0 .1rem; }
+  .station-sections button span { padding-inline: .2em; }
+  .sanctuary-dialog .station__icon { display: none; }
+  .sanctuary-dialog .station-nav .station__icon { display: grid; }
+  .sanctuary-dialog .station { padding-inline: .5rem; }
+  .sanctuary-dialog .station__name { font-size: var(--fs-s); }
+  .sanctuary-dialog .arrival .arrival__tiles { display: none; }
+}
+@media (max-height: 560px) {
+  .sanctuary-dialog .station-panel__stores { flex-wrap: wrap; }
+  .station-panel .station-panel__body { padding-block: .5rem; }
+  .station-panel__head .station-panel__titles { flex-wrap: wrap; gap: .25rem .75rem; }
+  .station-panel__message { max-height: 20dvh; overflow: auto; }
+}
+
+/* In a narrow crop some landmarks are out of frame. Give the report and the
+   station buttons separate columns, with the first-time hint below the report. */
+@media (min-width: 480px) and (orientation: landscape) {
+  @media (width < 1160px), (height < 680px), (aspect-ratio < 7/5) {
+    .sanctuary__layout {
+      display: grid;
+      grid-template-columns: min(23rem, 44vw) minmax(0, 1fr);
+      grid-template-rows: auto 1fr auto;
+      padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right))
+        max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+      gap: .75rem;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .sanctuary-dialog .sanctuary__layout .arrival {
+      position: static;
+      grid-area: 1 / 1 / -1 / 2;
+      align-self: start;
+      width: 100%;
+      padding: .8rem;
+      max-height: 100%;
+      overflow-y: auto;
+      background: var(--craft-grain), var(--craft-plate-deep);
+      border: 1px solid var(--gold-line);
+    }
+    .sanctuary__layout:has(> .hint-dock .hint:not([hidden])) .arrival { grid-row-end: 3; }
+    .sanctuary__layout > .hint-dock {
+      position: static;
+      grid-area: 3 / 1;
+      width: 100%;
+      max-height: 34dvh;
+      overflow-y: auto;
+    }
+    .sanctuary__layout > .hint-dock .hint { margin: 0; font-size: var(--fs-s); gap: .5rem; padding: .5rem; }
+    .sanctuary__top {
+      position: static;
+      grid-area: 1 / 2;
+      max-width: 100%;
+      justify-self: end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: .2rem;
+      padding: .25rem .45rem;
+    }
+    .sanctuary__top .sanctuary__stores {
+      order: 3;
+      flex: 1 0 100%;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: .1rem;
+    }
+    .sanctuary__top .chip { padding-inline: .1rem; }
+    .sanctuary__stations {
+      position: static;
+      grid-area: 2 / 2;
+      place-self: end;
+      translate: none;
+      transform: none;
+      width: min(100%, 30rem);
+      height: auto;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .7rem .55rem;
+    }
+    .sanctuary__stations .station {
+      position: relative;
+      inset: auto;
+      min-width: 0;
+      translate: none;
+      white-space: normal;
+      gap: .4rem;
+      padding: .4rem .5rem;
+      border-radius: var(--r-md);
+    }
+    .station__name { font-size: var(--fs-m); }
+    .sanctuary-dialog[data-odd] #station-gate { grid-column: 1 / -1; }
+    .sanctuary__foot { position: static; grid-area: 3 / 2; place-self: end; }
+  }
+  @media (max-height: 560px) {
+    .sanctuary__layout { gap: .5rem; padding-block: .5rem; }
+    .sanctuary-dialog .sanctuary__layout .arrival { padding: .55rem .7rem; gap: .35rem; }
+    .sanctuary__layout .arrival__actions .hud-button { padding-inline: .55rem; font-size: var(--fs-s); }
+    .sanctuary__stations .station { padding: .25rem .45rem; }
+    .sanctuary__top { padding-block: .1rem; }
+    .sanctuary__top .hud-button { min-height: 2rem; }
+    .sanctuary__foot, .sanctuary__foot #set-out { width: min(100%, 30rem); }
+  }
+  @media (max-width: 760px) {
+    .sanctuary__layout .station__icon, .sanctuary__layout .hint__glyph { display: none; }
+    .sanctuary__layout .station__name { font-size: var(--fs-s); }
+    .sanctuary__layout .hint__title { font-size: var(--fs-m); }
+    .sanctuary__layout .arrival__line { display: none; }
+    .sanctuary__layout .arrival__actions { flex-wrap: wrap; }
+    .sanctuary__layout .saga-strip { flex-wrap: wrap; }
+    .sanctuary__top .store-name { display: none; }
+  }
+}
+@media (orientation: portrait), (width < 480px) {
+  .sanctuary__layout > .sanctuary__stations { width: 100%; margin-inline: 0; }
+  .sanctuary__layout .station { min-width: 0; inset: auto; }
+}
+@media (max-width: 360px), (orientation: landscape) and (max-width: 620px) {
+  .sanctuary__layout .arrival__actions .hud-button { flex: 1 1 0; min-width: 0; padding-inline: .25rem; }
+}
+@media (min-width: 480px) and (max-width: 620px) and (max-height: 360px) {
+  .sanctuary-dialog .sanctuary__layout .arrival { padding: .4rem .5rem; gap: .25rem; }
 }

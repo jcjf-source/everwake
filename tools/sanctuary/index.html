@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Everwake — Five Sanctuaries</title>
+  <link rel="icon" href="../../favicon.svg">
+  <meta name="description" content="Five interactive Sanctuary concepts using the same expedition and a separate preview inventory.">
+  <link rel="stylesheet" href="../../css/tokens.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/hud-craft.css">
+  <link rel="stylesheet" href="sanctuary.css">
+  <link rel="stylesheet" href="responsive.css">
+  <script defer src="sanctuary.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs><image id="project-props" href="../../assets/sanctuary/clearing.webp" width="1774" height="887"/></defs>
+  </svg>
+  <header id="studio" aria-label="Sanctuary studies">
+    <button id="gallery" class="tool" type="button" aria-haspopup="dialog" title="Compare the five concepts">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+      Compare
+    </button>
+    <nav id="directions" aria-label="Choose a concept"></nav>
+    <div class="tools">
+      <button id="reset" type="button" class="tool" title="Reset the sample expedition" aria-label="Reset preview">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v6h6M4 11a8.5 8.5 0 1 1 2 7"/></svg><span>Reset</span>
+      </button>
+      <button id="expand" class="tool" type="button" aria-label="Hide preview controls" title="Hide controls (F)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6"/></svg>
+      </button>
+    </div>
+  </header>
+  <button type="button" id="restore" title="Show concepts (Esc)" aria-label="Show preview controls">
+    <svg class="sigil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v6H3M15 3v6h6M3 15h6v6M15 21v-6h6"/></svg>
+  </button>
+  <main id="frame" class="sanctuary-dialog" aria-label="Interactive Sanctuary mockup" tabindex="-1"></main>
+  <aside id="notes" aria-label="Preview information">
+    <span id="principle"></span>
+    <span>Preview only · No save access</span>
+  </aside>
+  <dialog id="chooser" aria-labelledby="choose-title"></dialog>
+  <dialog id="journey" class="sanctuary-dialog" aria-labelledby="journey-title"></dialog>
+  <div id="notice" role="status" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

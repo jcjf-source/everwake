@@ -30,7 +30,7 @@ export function gainOf(from, to) {
 }
 
 /**
- * @param {{ root: HTMLElement, meter: HTMLElement, text: HTMLElement, home?: HTMLElement | null, weather?: HTMLElement | null }} el
+ * @param {{ root: HTMLElement, meter: HTMLElement, text: HTMLElement, home?: HTMLElement | null, weather?: HTMLElement | null, bonus?: HTMLElement }} el
  *   `home` and `weather` may be left out: the battle's bar is the meter alone (`root` is then the meter).
  */
 export function createWakeBar(el) {
@@ -48,7 +48,7 @@ export function createWakeBar(el) {
   return {
     /**
      * @param {{ wake: number, band: string, text: string, label: string, home: string, danger?: boolean,
-     *   weather?: { kind: string, text: string, urgent?: boolean } | null }} v
+     *   weather?: { kind: string, text: string, urgent?: boolean } | null, returnBonus?: string, planningHome?: boolean }} v
      *   `danger`: the way home costs health (past Breaking). `weather`: the line to show (ui/weatherText.js), or null for none.
      *   `walk`: there is a way home to plan from here, so the Home line can be pressed (main.js plans the route).
      *   `homeFull`: the home line in full for its title, where `home` says it short. `walkHint`: what pressing it does, in its title (inside a cave the line is the way out, and it walks there).
@@ -85,7 +85,12 @@ export function createWakeBar(el) {
       if (el.home) {
         setText(el.home, v.home);
         // In full, where the line is cut short (or said shorter: `homeFull`); and what pressing it does.
-        const full = v.homeFull ?? v.home;
+        const bonus = v.returnBonus ? `On a safe return · ${v.returnBonus}` : '';
+        const full = [v.homeFull ?? v.home, bonus].filter(Boolean).join(' · ');
+        if (el.bonus) {
+          setText(el.bonus, bonus);
+          el.bonus.hidden = !bonus || !v.planningHome;
+        }
         const title = v.walk ? `${full} · ${v.walkHint ?? 'press to plan the walk home'}` : full;
         if (el.home.title !== title) el.home.title = title;
         if ('disabled' in el.home) el.home.disabled = !v.walk;

@@ -178,12 +178,15 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
  * The one thing worth doing next at the sanctuary, so a wanderer home with a full pack is shown one place to
  * go, not six: `{ station, text }`. In order: a station opened this visit, insight to spend, something to
  * research or craft, something to temper, and with nothing left, the gate.
- * @param {{ learn?: number, research?: number, craft?: number, temper?: number }} ready what can be done now
+ * @param {{ learn?: number, research?: number, build?: number, craft?: number, temper?: number, hone?: number }} ready what can be done now
  * @param {{ shown: string[], fresh?: string | null, next?: number }} ctx `shown`: the stations open; `fresh`: one opened this visit; `next`: the expedition to come
  */
 export function nextStep(ready, { shown = [], fresh = null, next = 1 } = {}) {
   const has = (id) => shown.includes(id);
   const make = (ready.research ?? 0) + (ready.craft ?? 0);
+  if (ready.build && has('workbench') && (!fresh || fresh === 'workbench')) {
+    return { station: 'workbench', text: 'Build at the workbench to earn more on safe returns.' };
+  }
   if (fresh && has(fresh)) {
     if (fresh === 'workbench') return { station: fresh, text: make > 0 ? 'The workbench stands ready. See what can be made.' : 'The workbench is uncovered. See what it could make of what you bring home.' };
     return { station: fresh, text: 'The armoury is open. See to your gear.' };
@@ -191,5 +194,7 @@ export function nextStep(ready, { shown = [], fresh = null, next = 1 } = {}) {
   if ((ready.learn ?? 0) > 0 && has('stone')) return { station: 'stone', text: `The stone will teach you: ${plural(ready.learn, 'thing', 'things')} within reach.` };
   if (make > 0 && has('workbench')) return { station: 'workbench', text: `${plural(make, 'thing', 'things')} can be made at the workbench.` };
   if ((ready.temper ?? 0) > 0 && has('armoury')) return { station: 'armoury', text: 'Your gear can be tempered at the armoury.' };
+  if (ready.hone && has('armoury')) return { station: 'armoury', text: 'Hone a mastered technique at the armoury.' };
+  if (next === 1 && has('tent')) return { station: 'tent', text: 'Choose your background and colours at the tent.' };
   return { station: 'gate', text: `Nothing more to do here. Expedition ${next} waits at the gate.` };
 }

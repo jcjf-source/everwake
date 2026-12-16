@@ -295,6 +295,13 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 - [ ] Six enemies on an upright phone are still crowded; the atlas is dense on the smallest phones; the save warning is cut short at 568 by 320.
 - [ ] Outside a ruin's walls, lit earth still ends in hard hex edges; the flat 2D view keeps plain fog colours.
 
+## Returning to the sanctuary and the music of the lands (2026-12-16)
+- [x] Match the carvings to the painted standing stones. Show saved progress on the opening painting.
+- [x] Improve the wanderer picker and the sanctuary stations, including upgrade previews, costs and targeted honing.
+- [x] Build three permanent additions to the clearing and preview their rewards on the route home.
+- [x] Give each land, the sanctuary and each late Wake band its own music. Keep the hunt theme and match playback loudness across the catalogue.
+- [x] Build The Cairn as a playable 3D sanctuary with six stations, construction previews, permanent improvements, mobile controls and a painted fallback.
+
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.
 2. Work only on the selected task and its necessary dependencies. If a dependency is missing, stop and report it rather than building unrelated features.

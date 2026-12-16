@@ -21,6 +21,8 @@
  * What a project gives: its `tool`, or an `effect` per level:
  *  - `ward`:       Wake from travel −RESEARCH.wardPerLevel % per level (systems/wake.js);
  *  - `relicSlots`: one more relic slot per level (systems/relics.js).
+ * A project marked `building` gives its `yield` once on a qualifying
+ * return to the sanctuary (systems/expedition.js).
  *
  * **Studies** are not listed here: any relic carried whose catch isn't known
  * can be studied (it becomes known, and stays carried), and any anomaly
@@ -120,6 +122,24 @@ const defs = [
     id: 'stillFlask', name: 'Still flask', effect: 'stillSite',
     about: 'A sealed flask of water that never ripples: searching a site stirs the land less.',
     levels: [level({ items: { stone: 4, stillwaterSample: 1 } })],
+  },
+  {
+    id: 'herbGarden', name: 'Herb garden', effect: 'herbGarden', building: true,
+    about: 'The roots you bring back take hold in the shelter of the stones.',
+    levels: [level({ items: { wood: 4, herbs: 2 } })],
+    yield: Object.freeze({ herbs: 2 }),
+  },
+  {
+    id: 'stoneYard', name: 'Stone yard', effect: 'stoneYard', building: true,
+    about: 'The masons sort the spoils of a hard fight into timber and stone.',
+    levels: [level({ items: { stone: 5, wood: 3 } })],
+    yield: Object.freeze({ stone: 1, wood: 1 }),
+  },
+  {
+    id: 'scribeDesk', name: 'Scribe’s desk', effect: 'scribeDesk', building: true,
+    about: 'By the hearth, a scribe pieces your field notes into a record of the land.',
+    levels: [level({ items: { wood: 6, stone: 3 }, lore: 2 })],
+    yield: Object.freeze({ insight: 5 }),
   },
 ];
 for (const d of defs) {

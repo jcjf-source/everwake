@@ -143,6 +143,8 @@
 .music-list__where { display: block; font-size: var(--fs-s); color: var(--fog); }
 .music-list__row[data-playing] .music-list__where { color: var(--gold-hi); }
 .music-list__row .hud-button { flex: none; min-width: 4.6rem; min-height: var(--tap); }
+/* Moving back up the track list must leave the focused button below the sticky Menu header. */
+.music-help :is(summary, button) { scroll-margin-block-start: calc(var(--tap) + 2rem); }
 
 @media (prefers-reduced-motion: reduce) {
   #trail button { transition: none; }

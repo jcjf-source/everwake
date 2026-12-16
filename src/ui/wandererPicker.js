@@ -26,7 +26,7 @@ const REFUSED = Object.freeze({
   locked: 'The Company’s Ledger has not opened that background yet.',
 });
 
-const PORTRAIT = Object.freeze({ width: 160, height: 188, size: 160 });
+const PORTRAIT = Object.freeze({ width: 208, height: 244, size: 208 });
 
 function make(tag, className, text) {
   const n = document.createElement(tag);
@@ -52,11 +52,12 @@ export function createWandererPicker(root, handlers) {
   portrait.setAttribute('aria-hidden', 'true');
   const looks = make('div', 'wanderer__looks');
   const stage = make('div', 'wanderer__stage');
+  const selected = make('span', 'wanderer__identity');
   const turn = make('button', 'wanderer__turn');
   turn.type = 'button';
   turn.title = 'Rotate your wanderer';
   turn.setAttribute('aria-label', turn.title);
-  stage.append(portrait, turn);
+  stage.append(portrait, turn, selected);
   top.append(stage, looks);
 
   // Rotation is just for this fitting. A tap (including keyboard activation)
@@ -93,6 +94,7 @@ export function createWandererPicker(root, handlers) {
   /** A radio group of swatches for `field` ('cloak' or 'lantern'). */
   function swatches(field, label, options) {
     const heading = make('h3', 'pack-heading', label);
+    heading.append(make('span', 'wanderer__colour'));
     heading.id = id(field);
     const group = make('div', 'wanderer__swatches');
     group.setAttribute('role', 'radiogroup');
@@ -142,7 +144,12 @@ export function createWandererPicker(root, handlers) {
     const mark = make('span', 'wanderer__bg-mark');
     mark.setAttribute('aria-hidden', 'true');
     const text = make('span', 'pack-row__text');
-    text.append(make('span', 'pack-row__name', b.name), make('span', 'pack-row__detail', b.about));
+    const name = make('span', 'pack-row__name', b.name);
+    const stat = { maxHealth: 'health', attack: 'attack', defense: 'defence', focus: 'focus', sight: 'sight' };
+    for (const [key, value] of Object.entries(b.gift)) {
+      name.append(make('span', 'wanderer__gift', `+${value} ${stat[key]}`));
+    }
+    text.append(name, make('span', 'pack-row__detail', b.about));
     btn.append(mark, text);
     return btn;
   }));
@@ -214,9 +221,12 @@ export function createWandererPicker(root, handlers) {
 
   function render() {
     const c = handlers.choice();
+    selected.textContent = BACKGROUNDS.find((b) => b.id === c.background)?.name ?? '';
+    top.style.setProperty('--lantern', css(LANTERNS.find((l) => l.id === c.lantern)?.rgb ?? LANTERNS[0].rgb));
     for (const [group, value] of [[cloaks, c.cloak], [lanterns, c.lantern]]) {
       for (const b of group.children) {
         const on = b.dataset.value === value;
+        if (on) group.previousElementSibling.querySelector('.wanderer__colour').textContent = b.title;
         b.setAttribute('aria-checked', String(on));
         b.tabIndex = on ? 0 : -1;
       }

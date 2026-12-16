@@ -60,7 +60,7 @@ async function boot() {
     itemText,
     { createInventoryPanel },
     { buyUpgrade, upgradeView },
-    { lastReport },
+    { lastReport, returnYield },
     expeditionText,
     { parseSave, gameSummary },
     saveSlot,
@@ -90,7 +90,7 @@ async function boot() {
     anomalyText,
     leads,
     leadText,
-    { createMusic, createSfx, TRACKS, battleTrackOf },
+    { createMusic, createSfx, recordings, battleTrackOf },
     { moodOf },
     { groundOf, terrainOn, toolsOf },
     research,
@@ -1412,8 +1412,6 @@ async function boot() {
   // (the sanctuary, the Wake's band, a battle) and starts on the first tap or key press.
   const musicButton = document.getElementById('music-toggle');
   const trackUrl = (name) => new URL(`./audio/assets/${encodeURIComponent(name)}.mp3`, import.meta.url).href;
-  /** A track of audio/tracks.js, with its numbers, as the engine takes it. */
-  const trackOf = ({ file, ...numbers }) => ({ url: trackUrl(file.replace(/\.mp3$/, '')), ...numbers });
   let musicPanel = null;
   let musicStorage = null;
   try { musicStorage = window.localStorage; } catch { musicStorage = null; }
@@ -1423,19 +1421,7 @@ async function boot() {
     seed: () => (world?.seedNumber ?? 0) >>> 0, // each world has its own melodies
     onChange: (on) => { showMusicButton(on); ambience?.refresh(); musicPanel?.show(); },
     onTrack: () => musicPanel?.show(),
-    // Recorded music (src/audio/assets/): the calm tracks, which take turns (a new world's first is Set Out), and one for each step of a
-    // rising Wake (Stirring, Restless, then Surging and Breaking): showMusicMood.
-    tracks: {
-      calm: [...['Abandoned Camps', 'The Unresolved Fifth'].map(trackUrl), { ...trackOf(TRACKS.setOut), first: true }],
-      high: ['The World Stirs', 'The World Stirs More', 'The Wrong Victory'].map(trackUrl),
-      // The main menu's (ui/savePanels.js createStartPanel): it plays while the menu is up.
-      title: trackUrl('Awakening of the Deep'),
-      // The Hound's (systems/hound.js): from when it comes until it is slain or the expedition ends.
-      hound: trackUrl('Deep Terror 1'),
-      // A fight's (audio/battleTrack.js says which), and the one after the Stair-warden.
-      battle: Object.fromEntries(['fight', 'keeper', 'boss1', 'boss2', 'boss3'].map((name) => [name, trackOf(TRACKS[name])])),
-      wayDown: trackOf(TRACKS.wayDown),
-    },
+    tracks: recordings(trackUrl),
   });
   const menuSound = document.getElementById('start-sound');
   function showMusicButton(on) {
@@ -1528,17 +1514,14 @@ async function boot() {
     const x = game.expedition;
     // A fall takes the music down with it, and the sanctuary's comes in as the dark lifts.
     music.setFalling(falling ? fallArt.fallLength(falling.timing) / 1000 : 0);
-    music.setMood(moodOf({
-      status: x.status,
-      band: x.status === 'active' ? bandIndexOf(game) : 0,
-      battle: !!game.battle,
-      ward: inSanctuaryWard(world, game.player.position),
-    }));
-    // The Wake's band picks the track: the calm ones in the Quiet, "The World Stirs" at Stirring,
-    // "The World Stirs More" at Restless, "The Wrong Victory" from Surging on (the level is capped in music.js).
-    music.setTense(x.status === 'active' ? bandIndexOf(game) : 0);
-    // The Hound on the player's trail has a track of its own, over whatever the Wake would play.
-    music.setHound(x.status === 'active' && !!x.hound && !x.hound.slain);
+    const active = x.status === 'active';
+    const band = active ? bandIndexOf(game) : 0;
+    const ward = inSanctuaryWard(world, player.position);
+    music.setMood(moodOf({ status: x.status, band, battle: !!game.battle, ward }));
+    music.setMap({
+      band, country: active && !ward ? world.countryAt(player.position) : null,
+      hunting: active && !!x.hound && !x.hound.slain, sanctuary: x.status === 'ended',
+    });
     // A battle's is over all of those; it is fetched as one nears, to be there on the first blow.
     music.setBattle(game.battle ? battleTrackOf(game.battle.enemies()) : null);
     const near = game.battle ? null : fightNear();
@@ -1789,6 +1772,8 @@ async function boot() {
       label: wakeText.describeWakeLabel(wake),
       home: wayOut ? wayOut.text : wakeText.describeHome(home),
       homeFull: wayOut?.full,
+      returnBonus: !wayOut && home.status === 'ok' ? expeditionText.homeYieldText({ homeYield: returnYield(game) }) : '',
+      planningHome: !!ui.preview?.destination && hexEquals(ui.preview.destination, world.sanctuary),
       danger: !wayOut && home.status === 'ok' && home.health > 0,
       walk: wayOut ? !wayOut.here && game.expedition.status === 'active' : home.status === 'ok' && game.expedition.status === 'active',
       walkHint: wayOut ? interiorText.WAY_OUT_PRESS : undefined,
@@ -2223,6 +2208,7 @@ async function boot() {
     text: document.getElementById('wake-text'),
     home: document.getElementById('home-estimate'),
     weather: document.getElementById('weather-line'),
+    bonus: document.getElementById('home-bonus'),
   });
   // The Wake at the top of a fight: the meter alone (no way home to plan from inside one).
   const battleWakeMeter = document.getElementById('battle-wake');
@@ -2854,6 +2840,24 @@ async function boot() {
       onBack: () => setWandererLook(game.progress.wanderer),
     },
   );
+  function masteryWithHoning() {
+    const view = mastery.masteryView(game);
+    for (const technique of view.mastered) technique.hone = sanctuaryPrep.honeMasteryView(game, technique.id);
+    return view;
+  }
+  // The opening painting and the return share the same world. The sanctuary alone
+  // holds back a newly earned light until its moment in the homecoming.
+  function homeScene() {
+    const trophies = lords.trophiesOf(game);
+    return {
+      saga: saga.sagaOf(game),
+      tools: toolsOf(game),
+      buildings: research.buildingsOf(game),
+      fire: ledger.ledgerOf(game).passed.length / Math.max(1, LEDGER_STEPS.length),
+      candles: COUNTRIES.map((c) => ({ country: c.id, land: c.name, lord: ENEMY_TYPES[c.lord]?.name ?? c.lord, lit: trophies.includes(c.lord) })),
+      heart: hearts.heartsOf(game).set ?? null,
+    };
+  }
   const sanctuaryPanel = createSanctuaryPanel(
     {
       dialog: document.getElementById('sanctuary-dialog'),
@@ -2875,12 +2879,19 @@ async function boot() {
       leads: document.getElementById('lead-list'),
       leadsHeading: document.getElementById('lead-heading'),
       research: document.getElementById('research-list'),
+      buildings: document.getElementById('build-list'),
+      sites: document.getElementById('cairn-sites'),
       tools: document.getElementById('workshop-tools'),
       mastery: document.getElementById('mastery-list'),
       masteryHeading: document.getElementById('mastery-heading'),
       disciplines: document.getElementById('mastery-disciplines'),
       // The place (Sanctuary A): the scene, the station open at the side, and the arrival card.
       scene: document.getElementById('sanctuary-scene'),
+      canvas: gl ? document.getElementById('sanctuary-model') : null,
+      cairnTip: document.getElementById('cairn-tip'),
+      resetView: document.getElementById('cairn-reset'),
+      objective: document.getElementById('cairn-objective'),
+      projects: document.getElementById('cairn-projects'),
       stores: document.getElementById('sanctuary-stores'),
       station: document.getElementById('sanctuary-station'),
       stationBody: document.querySelector('#sanctuary-station .station-panel__body'),
@@ -2896,6 +2907,7 @@ async function boot() {
       arrivalDismiss: document.getElementById('arrival-dismiss'),
       // Coming home (the voice of the place, the stones lit, the one thing to do next) and the gate's road ahead.
       arrivalVoice: document.getElementById('arrival-voice'),
+      arrivalYield: document.getElementById('arrival-yield'),
       saga: document.getElementById('arrival-saga'),
       sagaPips: document.getElementById('saga-pips'),
       sagaText: document.getElementById('saga-text'),
@@ -2922,6 +2934,7 @@ async function boot() {
     },
     {
       wanderer: wandererHandlers,
+      quality: () => quality.profile,
       // Tabs open as they are needed, and a newly opened one is told once (ui/hintText.js).
       seen,
       onNewTab: (name) => hints.once(name, hintText.HINTS[name]),
@@ -2929,14 +2942,9 @@ async function boot() {
       view: () => ({
         // The stones of the ring (systems/saga.js), the keeps still held and the way to the stair, for the gate's road ahead.
         world: world.seed,
-        saga: saga.sagaOf(game),
+        ...homeScene(),
         keeps: keepersOf(game).filter((k) => k.health > 0).map((k) => ({ name: ENEMY_TYPES[k.type].name, where: bearings.wayTo(world.sanctuary, k.site) })),
         pass: world.pass ? bearings.wayTo(world.sanctuary, world.pass.at) : null,
-        // How tall the hearth's fire stands: the Company's Ledger, as a share of its steps passed.
-        fire: ledger.ledgerOf(game).passed.length / Math.max(1, LEDGER_STEPS.length),
-        // A candle at the stone's foot for each country's lord (lit once its trophy is held), and the Heart set in the socket.
-        candles: COUNTRIES.map((c) => ({ country: c.id, land: c.name, lord: ENEMY_TYPES[c.lord]?.name ?? c.lord, lit: lords.trophiesOf(game).includes(c.lord) })),
-        heart: hearts.heartsOf(game).set ?? null,
         // A new game not yet set out has no report: the screen says where you are, and the first expedition is next.
         waiting: isWaiting(game),
         report: isWaiting(game) ? null : lastReport(game), earlier: game.progress.history.slice(0, -1), insight: game.progress.insight, upgrades: upgradeView(game), requisitions: sanctuaryPrep.requisitionView(game), armory: sanctuaryPrep.armoryView(game), hearts: anomalyText.heartSocketText(hearts.heartView(game)), next: isWaiting(game) ? 1 : game.expedition.number + 1,
@@ -2954,9 +2962,9 @@ async function boot() {
         // W12: the open leads and the remains.
         leads: leadText.openLeadLines(leads.leadsOf(game), leads.remainsOf(game), world.sanctuary),
         // W13: the Workshop.
-        research: research.researchView(game), tools: toolsOf(game),
+        research: research.researchView(game),
         // The techniques mastered (systems/deck.js), each of which can be given up here.
-        mastery: mastery.masteryView(game),
+        mastery: masteryWithHoning(),
         // The report's picture: the sanctuary, under the sky of the highest the Wake went (render/sceneArt.js).
         banner: {
           kind: 'sanctuary', terrain: world.tileAt(world.sanctuary)?.terrain ?? 'grassland',
@@ -2996,8 +3004,8 @@ async function boot() {
         const shown = r.ok ? expeditionText.describeUpgraded(r.event) : expeditionText.describeBuyRefused(r.reason, r.cost ?? null);
         return shown;
       },
-      onRequisition(id) {
-        const r = sanctuaryPrep.buyRequisition(game, id);
+      onRequisition(id, technique) {
+        const r = sanctuaryPrep.buyRequisition(game, id, technique);
         if (r.ok) {
           autosave();
           sfx?.play(r.event.technique ? 'kept' : 'craft');
@@ -3186,6 +3194,7 @@ async function boot() {
       link: !freshWorld && urlSeed && urlSeed !== world.seed ? saveText.linkNote(urlSeed) : '',
       fresh: freshWorld,
       world: freshWorld ? '' : saveText.describeWorldLine(gameSummary(game)),
+      scene: freshWorld ? undefined : homeScene(),
     });
   }
   refresh();
@@ -3276,7 +3285,14 @@ async function boot() {
   });
   // Started: once the map's first frame is up, the loading screen fills and fades.
   loading.to(0.92, 'Lighting the lanterns…');
-  requestAnimationFrame(() => requestAnimationFrame(() => loading.done()));
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    loading.done();
+    // Keep the optional model off the critical path. Let the wake screen and
+    // map present first, then prepare for a return without moving the controls.
+    if (gl && !navigator.connection?.saveData) {
+      window.requestIdleCallback?.(() => sanctuaryPanel.prepare(), { timeout: 4000 });
+    }
+  }));
 }
 
 boot().catch((err) => {

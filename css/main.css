@@ -2057,7 +2057,8 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
    outcome take. */
 .event-dialog { --accent: var(--gold); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
 .event-dialog[data-site="ruins"] { --accent: #aec1cc; }
-.event-dialog[data-site="camp"] { --accent: #f0a45a; }
+.event-dialog[data-site="camp"],
+.sanctuary-dialog .hud-button--primary { --accent: #f0a45a; }
 .event-dialog[data-site="chest"] { --accent: #e07d5c; }
 .event-dialog[data-site="shrine"] { --accent: #adc1cb; }
 .event-dialog[data-site="cave"] { --accent: #a4b8cc; }

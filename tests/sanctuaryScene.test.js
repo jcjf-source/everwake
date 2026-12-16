@@ -4,9 +4,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STATIONS, STATION_IDS, TOOL_LAYERS, VIEW, sanctuarySceneMarkup, coverPoint } from '../src/render/sanctuaryScene.js';
-import { TOOL_IDS } from '../src/data/research.js';
-import { arrivalLine, arrivalTiles, stationName, stationStatus, storesOf, sceneLabel } from '../src/ui/sanctuaryText.js';
+import { STATIONS, STATION_IDS, STONE_IDS, TOOL_LAYERS, VIEW, projectArt, sanctuarySceneMarkup, coverPoint } from '../src/render/sanctuaryScene.js';
+import { PROJECTS, TOOL_IDS } from '../src/data/research.js';
+import { arrivalLine, arrivalRewards, arrivalTiles, stationName, stationStatus, storesOf, sceneLabel } from '../src/ui/sanctuaryText.js';
 import { reportTiles, reportBests } from '../src/ui/expeditionText.js';
 
 test('the six stations stand inside the scene, each with its own frame', () => {
@@ -30,12 +30,51 @@ test('every tool has a layer, and only the tools built are drawn', () => {
   for (const id of STATION_IDS) assert.ok(none.includes(`data-station="${id}"`), id);
 });
 
+test('the clearing shows each completed sanctuary building once, independently of the field tools', () => {
+  const buildings = Object.values(PROJECTS).filter((p) => p.building).map((p) => p.id);
+  assert.deepEqual(buildings.sort(), ['herbGarden', 'scribeDesk', 'stoneYard']);
+  const empty = sanctuarySceneMarkup({ tools: TOOL_IDS });
+  assert.ok(!empty.includes('data-building='));
+  assert.equal(sanctuarySceneMarkup({ tools: TOOL_IDS, buildings: ['rope', 'bogus'] }), empty);
+  for (const id of buildings) {
+    const alone = sanctuarySceneMarkup({ buildings: [id, id] });
+    assert.deepEqual(alone.match(/data-building="[^"]+"/g), [`data-building="${id}"`]);
+    assert.ok(alone.includes(`Built: ${PROJECTS[id].name}`));
+    assert.ok(!alone.includes('data-tool='));
+  }
+  const full = sanctuarySceneMarkup({ tools: TOOL_IDS, buildings });
+  assert.equal(full, sanctuarySceneMarkup({ tools: TOOL_IDS, buildings: [...buildings].reverse() }));
+  for (const id of buildings) assert.ok(full.includes(`data-building="${id}"`));
+  for (const id of TOOL_IDS) assert.ok(full.includes(`data-tool="${id}"`));
+});
+
 test('the sky follows the Wake, and ids take the prefix given', () => {
   const quiet = sanctuarySceneMarkup({ band: 0, idPrefix: 'a' });
   const breaking = sanctuarySceneMarkup({ band: 4, idPrefix: 'a' });
   assert.notEqual(quiet, breaking);
   assert.ok(quiet.includes('id="a-sky"') && quiet.includes('id="a-root"'));
   assert.equal(sanctuarySceneMarkup({ band: 9 }), sanctuarySceneMarkup({ band: 4 }), 'past Breaking is Breaking');
+});
+
+test('the title shares the saved carving and props, with its own paint references and no station labels', () => {
+  const buildings = Object.values(PROJECTS).filter((p) => p.building).map((p) => p.id);
+  const progress = { tools: TOOL_IDS, buildings, saga: STONE_IDS.map((id) => ({ id, lit: id === 'home' })) };
+  const title = sanctuarySceneMarkup({ ...progress, backdrop: true, idPrefix: 'title' });
+  const camp = sanctuarySceneMarkup({ ...progress, idPrefix: 'camp' });
+  assert.ok(!title.includes('Built:') && !title.includes('ss-mark-hit'));
+  assert.ok(title.includes('ss-boughs') && !camp.includes('ss-boughs'));
+  assert.equal(title.match(/ss-mark-cut/g).length, STONE_IDS.length - 1, 'no extra dark mark across the painted sun');
+  assert.equal(camp.match(/ss-mark-hit/g).length, STONE_IDS.length - 1);
+  assert.equal(title.match(/ss-stone-mark is-lit/g).length, 1);
+  assert.deepEqual(title.match(/data-stone="[^"]+"/g), camp.match(/data-stone="[^"]+"/g));
+  assert.equal(title.match(/clearing\.webp/g).length, 1);
+  assert.equal(title.match(/href="#title-props"/g).length, TOOL_IDS.length + buildings.length);
+  assert.ok(!sanctuarySceneMarkup({ backdrop: true }).includes('clearing.webp'));
+  for (const id of [...TOOL_IDS, ...buildings]) assert.match(projectArt(id), /clearing\.webp/);
+  assert.equal(projectArt('ward'), '');
+  for (const [, id] of title.matchAll(/(?:url\(#|href="#)([\w-]+)/g)) {
+    assert.ok(title.includes(`id="${id}"`) && !camp.includes(`id="${id}"`), id);
+  }
 });
 
 test('coverPoint agrees with xMidYMid slice: the middle stays the middle, the box fills the screen', () => {
@@ -70,4 +109,15 @@ test('each station says what is ready there', () => {
   assert.equal(stationStatus('gate', v), 'Expedition 3');
   assert.deepEqual(storesOf({ stores: { wood: 3, lore: 2 } }).map((s) => `${s.key}:${s.count}`), ['wood:3', 'stone:0', 'herbs:0', 'lore:2']);
   assert.equal(sceneLabel(['Lantern']), 'The sanctuary: standing stones at dusk. Built here: Lantern.');
+});
+
+test('the arrival explains quest insight without counting it again in the field report', () => {
+  const first = { kept: [{ kind: 'quest', id: 'home', insight: 40 }], mapped: 20, insight: { total: 0, banked: 0 } };
+  const all = reportTiles(first);
+  assert.equal(arrivalRewards(first), 'First safe return · +40 insight');
+  assert.equal(arrivalTiles(all, new Set(), first).at(-1).key, 'mapped');
+  assert.equal(all.find((t) => t.key === 'insight').count, 0);
+  assert.equal(arrivalRewards(null), '');
+  const after = { kept: [{ kind: 'quest', id: 'guard', insight: 40 }], homeYield: { herbs: 2 } };
+  assert.equal(arrivalRewards(after), 'From quests · +40 insight\nFrom your buildings · +2 herbs');
 });

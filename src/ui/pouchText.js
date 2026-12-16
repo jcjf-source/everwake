@@ -88,8 +88,31 @@ export const DISCIPLINE_TEXT = Object.freeze({
 /** What the sanctuary says when nothing is mastered. */
 export const NO_MASTERY = 'Nothing mastered yet. Beat the guard of a site and you can master a technique from your deck: it then starts in your deck on every expedition, and keeps any hone you give it.';
 
+/** Show the cost and rules of the honed card before spending insight. */
+function honeButton(m) {
+  if (!m.hone) return null;
+  const { cost, shortfall } = m.hone;
+  const next = cardAs(m.id, true);
+  const preview = `Rank II · ${next.name} · ${next.cost} energy · ${next.about}`;
+  const note = shortfall ? `${shortfall} more insight needed` : '';
+  return {
+    text: 'Hone', price: cost, short: shortfall > 0, disabled: shortfall > 0, preview, note,
+    label: `Permanently hone ${battleCardDef(m.id).name} for ${cost} insight · ${preview}${note ? ` · ${note}` : ''}`,
+  };
+}
+
+function masteryNext(m) {
+  if (m.rank === 3 || (m.max === 2 && m.rank === 2)) {
+    return 'Second nature. It takes no place and counts twice towards its disciplines.';
+  }
+  if (m.honed) return 'Honed for good. Beat a guard to make it second nature.';
+  if (m.hone) return 'Honing keeps this upgrade on every expedition.';
+  return 'Hone it on an expedition and it stays honed, or beat a guard to rank it up.';
+}
+
 /**
- * The mastered techniques as rows (systems/deck.js masteryView): `[{ id, name, detail, next, forget: { text, label, disabled } }]`.
+ * The mastered techniques as rows (systems/deck.js masteryView), with
+ * the optional honeMasteryView from the Armoury on each eligible entry.
  * `armed`: the id whose Forget has been pressed once; its button then asks to be pressed again.
  */
 export function masteryRows(view, armed = null) {
@@ -99,9 +122,10 @@ export function masteryRows(view, armed = null) {
     const sure = armed === m.id;
     return {
       id: m.id, name,
+      hone: honeButton(m),
       // Its rank (systems/deck.js) and what it does, and (`next`) how to take it higher.
       detail: `Rank ${RANK[m.rank] ?? 'I'} · ${def.cost} energy · ${def.about}`,
-      next: m.rank === 3 || (m.max === 2 && m.rank === 2) ? 'Second nature: it takes no place, and counts twice towards its disciplines.' : m.honed ? 'Honed for good. Beat a guard to make it second nature.' : 'Hone it on an expedition and it stays honed, or beat a guard to rank it up.',
+      next: masteryNext(m),
       forget: {
         text: sure ? 'Forget for good?' : 'Forget',
         label: sure ? `Press again to forget ${name}: it will no longer start in your deck`

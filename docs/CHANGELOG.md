@@ -5,6 +5,23 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The Cairn
+- Drag the sanctuary to look around, or pick a building, stone or the Wanderer beside the fire. The station bar also works with a keyboard.
+- Preview all three sites at the Workbench before spending materials. Completed buildings and researched tools stay in the world. New ranks light the silver inlays in the Insight stone.
+- The return follows your deeds. The fire grows with the Company’s Ledger, rain recalls a high Wake, and the ring lights as each deed is told.
+- The main menu retains its painting. The painted sanctuary also stays playable if WebGL becomes unavailable.
+
+### Sanctuary design studies
+- Compare [five interactive mockups](../tools/sanctuary/README.md) on desktop or mobile. Each uses the same sample inventory and can preview a safe return or a fall. The studies are isolated from play and saved worlds.
+
+### A sanctuary that grows with each journey
+- **Sanctuary actions match the camp.** Continue, Set out and available upgrades share the camp’s bronze button and warm left edge. Secondary actions keep their slate finish.
+- **Build at the Workbench.** An herb garden, stone yard and scribe’s desk each grant a bonus once per safe return when you’ve done the matching work in the field. Plan a route home to see what you stand to gain. The Hearth records what you received.
+- **The clearing remembers.** The painted main menu shows your buildings, tools and the stones you have lit. The marks sit in the carved faces of the stones. The final one lights the centre of the sun.
+- **Prepare for the next trip.** Switch stations without closing the panel. The Insight stone shows rank changes and how much you’ll have left. The Armoury compares gear, previews the result of tempering and lets you choose a mastered technique to hone for good. Salvage asks for a second press.
+- **Choose a wanderer.** Turn the larger portrait, see each colour by name and compare backgrounds by the bonus they give.
+- **Ten new pieces** draw on *Awakening of the Deep*. Each land has its own music. *The Tide Ascends* plays at Surging, *Riven Earth* at Breaking and *A Fire Kept* at the sanctuary. The Hound still brings *Deep Terror 1*. All 24 recordings use matched playback levels, including in Menu → Music.
+
 ### The last watch: a final boss, music, and polish all over
 - **The Stair-warden now fights in three phases.** First it holds its ward. Then it wears the marks of stone, thorn and iron, each weaker if you broke that keeper's seal. Last, it watches you and answers the last thing you do each turn. It reels between phases, and no blow can skip one.
 - **The marks of keepers still standing come first,** at their full strength, and then the ones you have broken.

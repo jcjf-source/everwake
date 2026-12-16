@@ -1,0 +1,526 @@
+/* The switcher lives outside the mockup. Keep all five choices in reach. */
+@media (max-width:960px) {
+  #directions button span { display:none; }
+  #studio, .tools { gap:8px; }
+  #studio .tool { min-width:44px; justify-content:center; }
+  #reset span { display:none; }
+  #chooser { width:min(92vw,48rem); }
+  .comp-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.7rem 1rem; }
+  .comp-grid article:last-child { grid-column:1/-1; width:calc((100% - 1rem)/2); }
+}
+@media (max-width:730px) {
+  #notes { justify-content:center; }
+  #notes span:last-child { display:none; }
+  #studio { gap:0; padding-inline:6px; }
+  #studio .tools { gap:0; }
+  #directions { flex:1; justify-content:center; }
+  #directions button { min-width:44px; font-size:0; padding:0; }
+  #directions button[aria-pressed=true] { font-size:13px; padding-inline:10px; }
+  #directions button:not([aria-pressed=true]) span { display:inline; font-size:13px; margin:0; color:var(--frost-300); }
+  #journey { padding:1.25rem; }
+  #journey footer button { flex:auto; }
+}
+@media (max-width:500px) {
+  :root { --bars:88px; }
+  #notes { display:none; }
+  #studio { height:var(--bars); display:grid; grid-template-columns:1fr 1fr; grid-template-rows:44px 44px; padding:0 4%; }
+  #studio .tools { justify-self:end; margin-right:-10px; }
+  #studio #gallery { justify-self:start; }
+  #studio #directions { grid-row:2; grid-column:1/-1; justify-content:space-between; }
+  #directions button { flex:auto; }
+  #directions button[aria-pressed=true] { flex: 1 0 auto; }
+  #chooser { padding:1.2rem; max-width:96vw; width:96vw; max-height:94dvh; }
+  #chooser h2 { font-size:1.76rem; }
+  .comp-grid { grid-template-columns:1fr; }
+  .comp-grid article:last-child { width:auto; }
+  .comp-grid article { border-top:1px solid var(--seam); padding-top:1rem; }
+  .comp-grid b { font-size:1.6rem; }
+  #journey>footer { display:grid; grid-template-columns:1fr; }
+  #journey>footer .hud-button--primary { grid-row:1; }
+}
+
+/* Smaller landscape screens and windows. */
+@media (min-aspect-ratio:10/11) and (max-width:1050px), (max-height:665px) and (orientation:landscape) {
+  #frame { width:100%; height:clamp(360px,calc(100dvh - var(--bars)),65vw); aspect-ratio:auto; }
+  :root { font-size:clamp(12px, min(1.6vw,calc((100dvh - var(--bars))/38)),15px); }
+  .place h1 { font-size:2.15rem; }
+  .place .seal { width:3rem; }
+  .village-top .stores li span,.model-top .stores li span { display:none; }
+  .village-top .stores li:first-child span,.model-top .stores li:first-child span { display:inline; }
+  .stores { font-size:1rem; }
+  .pin .pintitle { font-size:1.39rem; }
+  .return-link i { display:none; }
+  .detail,.sanctum .detail { width:max(50%,390px); padding:1rem 1.5rem 0; gap:.9rem; }
+  .detail .shortcuts { margin-inline:-1.5rem; }
+  .shortcuts button,.model-dock button { font-size:.78rem; padding:.48rem .05rem; }
+  .sanctum .detail { height:94%; }
+  .watch-art::after { background:linear-gradient(90deg,#080b10fa,#0d0e10e6 29%,transparent 54%); }
+  .fireside { width:max(37%,295px); }
+  .fireside h1 { font-size:2.75rem; }
+  .fire-options button { min-height:44px; }
+  .fireside-read { width:max(52%,390px); gap:1rem; padding:2% 5% 2% 4%; }
+  .model-view { width:61%; left:0; }
+  .model-dock { width:58%; left:2%; bottom:4%; }
+  .model-dock .sigil { height:1.5rem; }
+  .model-dock button { font-size:.76rem; }
+  .drafting,.model-foot { width:35%; right:2.5%; }
+  .drafting { padding:1rem 1.25rem; top:15.5%; height:68%; }
+  .blueprint { gap:.55rem; }
+  .blueprint h2 { font-size:1.8rem; }
+  .blueprint h3 { font-size:1.4rem; }
+  .blueprint p { font-size:.98rem; }
+  .blueprint .model-item,.blueprint .model-item>* { height:3.5rem; }
+  .model-foot { bottom:3.3%; }
+  .leaf { gap:.55rem; top:9.7%; height:76.5%; left:55.6%; width:34%; }
+  .leaf>header { padding:0 1.4rem .5rem; }
+  .leaf .ledger .voice { font-size:1.19rem; margin:.7rem 0; }
+  .leaf .ledger .written>div { padding:.36rem 0; }
+  .leaf>footer { gap:.5rem; }
+  .leaf .stores { padding-top:.6rem; }
+  .leaf h2 { font-size:1.83rem; }
+  .bookmarks { top:12%; height:68%; right:.4%; width:8%; }
+  .ring-name { font-size:1.3rem; }
+  .bead { gap:.85rem; }
+  .well-deed b { font-size:1.8rem; }
+  .bead.rung0 { --orbit-y:19%; }
+}
+@media (max-width:800px) and (orientation:landscape), (max-height:545px) and (orientation:landscape) {
+  :root { --bars:46px; }
+  #notes { display:none; }
+  #studio { height:46px; }
+  .village-foot,.well-foot { bottom:3%; }
+  .village-foot::before,.well-foot::before { bottom:calc(100% + .55rem); }
+  .village-top,.model-top,.well-top { top:3.2%; }
+  .fireside { top:2%; height:96%; left:3.6%; }
+  .fireside h1 { font-size:2.25rem; }
+  .fireside header .capital { margin-bottom:.4rem; }
+  .fireside .voice { font-size:1.2rem; margin:.3rem 0 .5rem; max-width:22rem; }
+  .fire-options { margin:.3rem 0 .6rem; }
+  .fire-options button { gap:.6rem; }
+  .fire-options b { font-size:1.24rem; }
+  .fire-options i { font-size:.9rem; }
+  .watch-purse .stores { padding:.5rem 1rem; gap:.9rem; }
+  .watch-purse .stores li span,.model-top .stores li:first-child span,.well-top .stores li span { display:none; }
+  .model-dock button { white-space:normal; align-content:start; line-height:1.2; text-align:center; }
+  .model-dock button .sigil { width:1.45rem; height:1.45rem; }
+  .model-foot { bottom:1.8%; }
+  .model-foot .return-link small { font-size:0; }
+  .model-foot .return-link i { margin-top:0; }
+  .drafting { padding:.75rem 1rem; height:67%; }
+  .blueprint { gap:.45rem; }
+  .blueprint .capital,.blueprint .model-item,.blueprint>small { display:none; }
+  .blueprint h2 { font-size:1.55rem; }
+  .blueprint .samples { margin:0; }
+  .blueprint p { line-height:1.3; }
+  .bookmarks { top:11%; height:75%; }
+  .bookmarks button { font-size:0; gap:0; }
+  .bookmarks button .sigil { width:1.75rem; height:1.75rem; }
+  .leaf>header { display:none; }
+  .leaf .ledger .voice { font-size:1.16rem; margin:.5rem 0; }
+  .leaf .ledger .voice::first-letter { font-size:2.4rem; }
+  .leaf .ledger .written { font-size:.86rem; }
+  .leaf .stores { gap:.6rem; }
+  .leaf .stores li { gap:.2rem; }
+  .leaf .stores li:first-child { padding-right:.45rem; }
+  .bookmarks button { min-height:40px; }
+  .ring-name { font-size:1.17rem; }
+  .bead.rung0 { --orbit-y:19.8%; }
+  .well-top .stores { padding:0; }
+  .well-deed .capital { font-size:.62rem; }
+  .well-deed b { font-size:1.66rem; }
+}
+@media (max-height:480px) and (orientation:landscape) {
+  .fireside header .capital,.fireside .voice,.fireside .rule { display:none; }
+  .fireside { min-width:265px; width:40%; }
+  .fire-options button { min-height:42px; }
+  .well-top .place small { display:none; }
+  .model-foot .leave { min-height:40px; }
+  .blueprint p { font-size:.94rem; }
+}
+@media (max-width:670px) and (orientation:landscape) {
+  .place h1 { font-size:1.78rem; }
+  .place .seal { width:2.25rem; }
+  .stores,.model-top .stores,.well-top .stores { gap:.72rem; }
+  .stores li:first-child { padding-right:.72rem; }
+  .pin .pintitle { font-size:1.18rem; }
+  .return-link>svg { display:none; }
+  .model-dock button span,.well-top .place .seal,.watch-purse .stores li:first-child span { display:none; }
+  .model-dock button { align-content:center; min-height:44px; }
+  .well-top .stores,.watch-purse .stores { gap:.46rem; font-size:.85rem; }
+  .model-top .place small { font-size:.59rem; }
+  .model-foot .return-link { font-size:.72rem; }
+  .model-foot .leave { min-width:0; }
+  .drafting { padding:.55rem; }
+  .blueprint p { font-size:.89rem; }
+  .blueprint h2 { display:none; }
+  .blueprint>h3 { font-size:1.2rem; }
+  .bead { gap:.65rem; }
+  .bead .ring-key { width:2.8rem; height:2.8rem; }
+  .ring-name { font-size:1.07rem; }
+  .ring-name small { letter-spacing:.04em; }
+  .well-deed b { font-size:1.44rem; }
+}
+
+/* Portrait compositions. The paintings keep their aspect ratios and the
+   interactable stations move onto the nearer edge of each scene. */
+@media (max-aspect-ratio:10/11), (max-width:660px) and (min-height:540px) {
+  :root { font-size:clamp(14px,min(4.05vw,1.95dvh),20px); }
+  #frame {
+    container-type:size; width:min(100%,90dvh); height:max(654px,calc(100dvh - var(--bars)));
+    aspect-ratio:auto;
+  }
+  #frame .place { gap:.55rem; }
+  .place h1 { margin:0; font-size:2rem; }
+  .place small { font-size:.61rem; letter-spacing:.2em; }
+  .place .seal { width:2.8rem; }
+  .stores,.model-top .stores,.well-top .stores { gap:.95rem; font-size:.9rem; }
+  .stores li { gap:.32rem; }
+  .stores li:first-child { padding-right:.92rem; }
+  #frame .stores li span { display:none; }
+  .village-top,.model-top,.well-top {
+    top:0; align-items:center; flex-direction:column; left:0; width:100%;
+    padding:2.4cqh 0 1rem; gap:1.1cqh;
+  }
+  .village-top .stores,.watch-purse .stores,.well-top .stores { padding:.5rem 1.6rem; margin:0; }
+  .village-foot,.model-foot,.well-foot { bottom:3cqh; right:auto; left:6%; width:88%; gap:.5rem; }
+  .village-foot::before,.well-foot::before { bottom:calc(100% + 1.65cqh); }
+  .hud-button.leave { min-width:8rem; font-size:1rem; gap:.9rem; min-height:max(44px,3.15rem); padding-inline:.95rem; }
+  .return-link>svg { display:none; }
+  .return-link small { font-size:.65rem; letter-spacing:.055em; }
+  .return-link b { font-size:1.17rem; }
+  .return-link i { display:block; padding:0; margin-top:.2rem; font-size:.82rem; }
+  .detail,.sanctum .detail,.fireside-read {
+    inset:0; translate:none; padding:1.2rem 1.35rem 0; width:100%; height:100%; gap:1.2rem;
+    background:var(--craft-grain),linear-gradient(156deg,#19242df7,#0b1118fc 60%); border:0;
+  }
+  .detail>header,.fireside-read>header { gap:.55rem; padding-bottom:.85rem; }
+  .detail .stores,.fireside-read header>.stores { display:flex; gap:.6rem; font-size:.83rem; }
+  .detail .stores li:first-child,.fireside-read .stores li:first-child { padding-right:.58rem; }
+  .detail>.shortcuts { margin-inline:-1.35rem; }
+  .shortcuts button,.model-dock button {
+    white-space:normal; text-align:center; font-size:.7rem; line-height:1.2;
+    padding:.76rem .1rem; gap:.35rem; align-content:start;
+  }
+  .shortcuts button .sigil,.model-dock button .sigil { width:1.43rem; height:1.43rem; }
+  .offer { grid-template-columns:1fr auto; gap:.8rem; }
+  .offer .product-art { display:none; }
+  .offer p,.ledger .written,.backgrounds button>span>span,.stone-list small { font-size:.95rem; }
+  button.back { gap:.4rem; font-size:.89rem; }
+  .written>div { gap:.5rem; }
+
+  /* A full-width illustration above a two-column directory. */
+  #frame[data-scene=greyhaven] { background:linear-gradient(#081018,#16222b 56%,#0d141b); }
+  .village-art {
+    inset:9% auto auto 50%; translate:-50% 0; height:auto; width:clamp(100%,70cqh,143%);
+    aspect-ratio:16/9; mask-image:linear-gradient(transparent,#000 16%,#000 77%,transparent 100%);
+  }
+  .village-art::after { background:radial-gradient(ellipse,transparent 51%,#0e182359 82%); }
+  .village-top .stores { background:none; border:none; }
+  .map-pins {
+    position:absolute; left:6%; width:88%; top:46%; bottom:19%; display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:repeat(3,1fr); column-gap:5%;
+  }
+  .map-pins .pin {
+    position:relative; translate:none; inset:auto; text-align:left;
+    display:grid; grid-template-columns:auto 1fr; place-content:center;
+    gap:.24rem .66rem; padding-left:.45rem; border-top:1px solid var(--seam);
+  }
+  .pin .pintitle { font-size:1.23rem; }
+  .pin-note { display:block; grid-column:2; font-size:.82rem; color:var(--quiet); }
+  .locator { width:.56rem; }
+  .locator::after { width:.2rem; }
+  .pin::before,.pin::after,.pin .doorway { display:none; }
+  button.next-stone {
+    top:auto; bottom:calc(100% + 1.9cqh); width:100%; height:5.6cqh; min-height:40px;
+    display:flex; justify-content:center; gap:1.1rem;
+  }
+
+  /* The cloak, face and hearth remain visible while reading the choices. */
+  #frame[data-scene=watchfire] { background:linear-gradient(#141619,#110f0e 58%,#0c0c0e); }
+  .watch-art { height:49%; background-size:cover; background-position:80% 50%; }
+  .watch-art::after { background:linear-gradient(180deg,#080b10b3,transparent 27%,transparent 58%,#110f0e 100%); }
+  .watch-art .firelight { left:23%; }
+  .watch-purse { inset:2% 0 auto; display:flex; justify-content:center; }
+  .fireside { width:85%; left:7.5%; top:auto; bottom:2.8%; height:65%; justify-content:flex-end; }
+  .fireside header .capital { margin-bottom:.5rem; font-size:.69rem; }
+  .fireside h1 { font-size:2.42rem; text-shadow:0 1px 8px #000; }
+  .fireside .voice { margin:.45rem 0 .66rem; font-size:1.24rem; max-width:25rem; line-height:1.23; }
+  .fireside .rule { width:100%; }
+  .fire-options { margin:1.1cqh 0 1.6cqh; }
+  .fire-options button { min-height:max(44px,5.67cqh); padding:0; gap:.72rem; }
+  .fire-options b { font-size:1.1rem; }
+  .fire-options i { font-size:.77rem; }
+  .fireside .leave,.fireside-read .leave { width:100%; }
+  .fireside-read { padding-bottom:1.5rem; }
+  .fireside-read .scroll { flex:1; }
+  button.story { display:none; }
+
+/* Construction stays on screen along with the place being changed. */
+  .model-top { gap:.65cqh; padding-top:1.55cqh; }
+  .model-top .place h1 { font-size:1.75rem; }
+  .model-view { height:30%; inset:11.5% 0 auto; width:100%; }
+  .model-art { width:min(115%,55.6cqh); }
+  .model-sight span { display:none; }
+  .model-dock { top:41%; left:2%; width:96%; height:9%; bottom:auto; }
+  .model-dock button { font-size:.68rem; padding:.8cqh .08rem; }
+  .model-dock button .sigil { width:1.35rem; height:1.35rem; }
+  .drafting { top:51.4%; width:90%; right:5%; height:37%; padding:1.4cqh 1.1rem; }
+  .blueprint { gap:.9cqh; }
+  .blueprint .capital,.blueprint .model-item,.blueprint>small { display:none; }
+  .blueprint h2 { font-size:1.47rem; }
+  .blueprint>h3 { font-size:1.37rem; }
+  .blueprint .samples { margin:0; }
+  .blueprint .samples button { height:6.5cqh; padding:.12rem; }
+  .blueprint .samples .prop { height:5cqh; }
+  .blueprint p { font-size:.94rem; line-height:1.32; }
+  .blueprint .hud-button { min-height:max(44px,5.8cqh); }
+  .model-foot { bottom:2.3%; }
+  .model-foot .return-link span { gap:.03rem; }
+  .model-foot .return-link i { margin:0; }
+
+  /* A single page in portrait. Flip to its illustration with the eye. */
+  .book-art { background-size:226% 100%; background-position:92% center; }
+  .leaf { left:10.8%; top:9.4%; height:74%; width:76%; gap:.85rem; }
+  .leaf>header { padding:0 0 .65rem 0; letter-spacing:.15em; }
+  .leaf>header b { display:none; }
+  .leaf .scroll { padding:.25rem .15rem; }
+  .leaf .capital { font-size:.7rem; }
+  .leaf h2 { font-size:1.78rem; }
+  .leaf>footer { gap:.8rem; }
+  .leaf .stores { gap:.88rem; padding-top:.76rem; }
+  .leaf .ledger .voice { font-size:1.18rem; }
+  .leaf .ledger .voice::first-letter { font-size:3.15rem; }
+  .leaf .written { font-size:.91rem; }
+  .leaf .road-link { margin-top:.5rem; font-size:.85rem; gap:.7rem; }
+  .leaf .road-link .sigil { display:none; }
+  .leaf .offer .hud-button { padding-inline:.55rem; min-width:4.5rem; }
+  .leaf>.scroll .offer p { font-size:.88rem; }
+  .bookmarks {
+    top:auto; bottom:3.3%; right:5%; width:90%; height:8%; flex-direction:row;
+    gap:.18rem; align-items:end; justify-content:center;
+  }
+  .bookmarks button { font-size:0; width:auto; height:100%; flex:1; border:1px solid #927b53; border-top:0; }
+  .bookmarks button[aria-current],.bookmarks button:hover { translate:0 .25rem; }
+  .bookmarks button .sigil { width:1.62rem; height:1.62rem; }
+  button.frontispiece,button.read-again {
+    display:flex; align-items:center; gap:.3rem; color:var(--paper);
+    font-weight:600; font-size:.78rem; position:absolute; z-index:2;
+  }
+  button.frontispiece { min-height:44px; right:13%; top:calc(9.4% + .55rem - 22px); }
+  .show-picture .book-art { background-position:21% center; }
+  .show-picture .leaf,.show-picture .frontispiece,.show-picture .bookmarks { display:none; }
+  button.read-again {
+    left:50%; bottom:5.3%; translate:-50% 0; white-space:nowrap;
+    padding:.85rem 1.5rem; background:#2d211e; border:1px solid var(--candle);
+    color:var(--cream-50); font-size:1rem; box-shadow:var(--elev-2);
+  }
+
+  /* On a narrow screen the ring frames the next deed, with the six choices
+     arranged below the reflection. */
+  #frame[data-scene=orrery] { background:linear-gradient(#03090e,#0b1922); }
+  .well-top { gap:.45cqh; padding-top:1.7cqh; }
+  .well-top .stores { padding-top:.25rem; }
+  .well-art { inset:12% 0 auto; height:45%; background-size:cover; }
+  .well-art::after { background:linear-gradient(#03090e,transparent 12%,transparent 75%,#081118); }
+  .well-art .glimmer { top:67%; }
+  button.well-deed { top:29.5%; white-space:nowrap; }
+  .well-deed b { font-size:1.65rem; }
+  .well-deed .capital { font-size:.63rem; }
+  .orbit {
+    display:grid; position:absolute; inset:54% 5.5% 14%; grid-template-columns:1fr 1fr; grid-auto-flow:column;
+    grid-template-rows:repeat(3,1fr); gap:.2rem .85rem;
+  }
+  .orbit .bead { position:static; gap:.7rem; translate:none; line-height:1; flex-direction:row; text-align:left; }
+  .ring-key { width:2.65rem; height:2.65rem; }
+  .ring-key .sigil { width:1.4rem; height:1.4rem; }
+  .ring-name { font-size:1.03rem; gap:.28rem; }
+  .ring-name small { font-size:.64rem; letter-spacing:.06em; }
+}
+
+@media (max-width:370px) and (orientation:portrait) {
+  .map-pins { left:4%; width:92%; column-gap:3%; }
+  .pin .pintitle { font-size:1.07rem; }
+  .pin-note { font-size:.8rem; }
+  .place .seal { width:2.4rem; }
+  .model-dock button,.shortcuts button { font-size:.64rem; }
+  .detail,.sanctum .detail,.fireside-read { padding-inline:1rem; }
+  .detail .shortcuts { margin-inline:-1rem; }
+  .detail .stores,.fireside-read header>.stores { gap:.4rem; font-size:.78rem; }
+  .stores li { gap:.22rem; }
+  .ring-name { font-size:.95rem; }
+  .ring-name small { letter-spacing:.01em; }
+  .ring-key { width:2.35rem; height:2.35rem; }
+  .orbit { left:4%; right:4%; }
+  .leaf .road-link { gap:.5rem; }
+  .leaf .stores { gap:.64rem; }
+  .leaf .milestones { gap:.35rem; }
+  .leaf .milestones i { width:.53rem; height:.53rem; }
+  .fireside { left:5%; width:90%; }
+  .fire-options button { gap:.56rem; }
+  .fire-options b { font-size:1.09rem; }
+}
+@media (min-width:550px) and (max-aspect-ratio:10/11) {
+  .map-pins { top:49%; }
+  .bookmarks button { font-size:.65rem; }
+  .orbit { inset-inline:11%; }
+  .ring-name { font-size:1.27rem; }
+  .ring-key { width:3.1rem; height:3.1rem; }
+  .orbit .bead { gap:1.1rem; }
+  .model-dock button,.shortcuts button { font-size:.81rem; }
+  .drafting { width:84%; right:8%; }
+  .detail,.sanctum .detail,.fireside-read { padding-inline:7%; }
+  .detail .shortcuts { margin-inline:0; }
+  .fireside { height:59%; }
+  .fireside .voice { max-width:100%; }
+  .leaf { top:10%; }
+}
+@media (max-height:760px) and (orientation:portrait) {
+  .fireside header .capital { display:none; }
+  .fireside { bottom:2%; height:69%; }
+  .fire-options { margin:.38rem 0 .7rem; }
+  .fireside h1 { font-size:2.06rem; }
+  .fireside .voice { font-size:1.15rem; margin:.38rem 0 .62rem; }
+  .blueprint { gap:.6cqh; }
+  .blueprint p { font-size:.9rem; }
+  .leaf { gap:.48rem; }
+  .leaf .ledger .voice { margin:.5rem 0; }
+  .leaf .ledger .written>div { padding:.35rem 0; }
+  .leaf>footer { gap:.56rem; }
+  .leaf .stores { padding-top:.5rem; }
+}
+
+/* Make room for the preview controls on short phones in landscape. */
+@media (max-height:440px) and (orientation:landscape) {
+  #frame { height:max(338px,calc(100dvh - var(--bars))); }
+  .fire-options button { min-height:40px; }
+  .fireside .leave { min-height:41px; }
+  .bookmarks { height:78%; top:9%; }
+  .bookmarks button { height:16.1%; }
+  .model-view { height:66%; }
+  .model-art { width:min(100%,94dvh); }
+  .blueprint { gap:.32rem; }
+  .blueprint .samples button { padding:.1rem; }
+  .blueprint .hud-button { min-height:40px; }
+  .leaf { top:8.8%; height:77%; }
+  .leaf .ledger .voice { font-size:1.18rem; }
+  .leaf .ledger .written { font-size:.94rem; }
+  .leaf .written>div { gap:.35rem; }
+}
+@media (max-aspect-ratio:10/11), (max-width:660px) and (min-height:540px) {
+  .watch-art::after {
+    background:linear-gradient(180deg,#080b10b3,transparent 24%,transparent 46%,#110f0e8c 68%,#110f0e 98%);
+  }
+  .fireside header { text-shadow:0 1px 4px #080705,0 0 14px #070502; }
+  .village-top .stores { background:linear-gradient(90deg,transparent,rgba(9,15,21,.64) 10% 90%,transparent); }
+}
+@media (max-width:525px) and (orientation:portrait) {
+  #notice { top:5rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { transition:none !important; scroll-behavior:auto !important; }
+}
+
+/* Keep the page for writing on short, wide screens. The purse and action
+   sit below the woodcut on the opposite leaf. */
+@media (max-height:480px) and (orientation:landscape) {
+  #frame { height:max(325px,calc(100dvh - var(--bars))); }
+  .leaf>footer {
+    position:absolute; left:-121%; bottom:0; width:108%; padding:.7rem;
+    border:1px solid #bfa57e; color:var(--cream-50); background:var(--craft-grain),#161b1df5;
+    box-shadow:var(--elev-2); display:flex; align-items:center; justify-content:space-around;
+  }
+  .leaf>footer .stores { gap:.54rem; border:none; padding:0; width:auto; font-size:.88rem; }
+  .leaf>footer .stores li svg { color:var(--frost-100); }
+  .leaf>footer .stores li:first-child svg { color:var(--candle); }
+  .leaf>footer .hud-button { padding-inline:.8rem; min-width:0; gap:.4rem; white-space:nowrap; }
+  .leaf .scroll .capital { margin-bottom:.2rem; }
+  .leaf .scroll .road-link { margin-top:0; min-height:36px; }
+  .leaf .fine { margin:.3rem 0; }
+  .fire-options button { min-height:clamp(38px,10.2dvh,44px); }
+  .fireside { top:1%; height:98%; }
+}
+@media (max-width:780px) and (max-height:480px) and (orientation:landscape) {
+  .leaf>footer { display:grid; padding:.5rem; }
+  .leaf .scroll .road-link { gap:.55rem; }
+  .leaf .milestones { gap:.38rem; }
+  .leaf .scroll .road-link svg { display:none; }
+  .leaf .ledger .voice { margin:.36rem 0; line-height:1.15; }
+  .leaf .ledger .written>div { padding:.3rem 0; }
+  .leaf .ledger .written { font-size:.88rem; }
+}
+@media (max-width:500px) and (max-height:760px) and (orientation:portrait) {
+  :root { --bars:44px; }
+  #studio { display:flex; padding:0; }
+  #studio #gallery { font-size:0; gap:0; }
+  #studio .tools { margin:0; }
+  #directions button,#directions button[aria-pressed=true] { padding:0; font-size:0; flex:1; }
+  #directions button span { display:inline; font-size:13px; margin:0; }
+  #studio #directions button,#studio .tool { min-width:min(12.5vw,44px); }
+}
+@media (max-height:760px) and (orientation:portrait) {
+  #frame { height:max(524px,calc(100dvh - var(--bars))); }
+  .model-top { padding-top:.75cqh; }
+  .village-top,.well-top { padding-top:1.35cqh; gap:.5cqh; }
+  .model-dock button { padding-block:.5cqh; }
+  .well-foot,.village-foot { bottom:2.5cqh; }
+  .village-foot::before { bottom:calc(100% + 1.2cqh); }
+  .map-pins { bottom:20%; }
+}
+@media (max-height:680px) and (orientation:portrait) {
+  .village-top .place h1,.well-top .place h1,.model-top .place h1 { font-size:1.56rem; }
+  .model-top .place small,.well-top .place small,.village-top .place small { display:none; }
+  .model-top .place .seal,.well-top .place .seal,.village-top .place .seal { width:2rem; }
+  .well-top .stores,.village-top .stores { padding-block:.25rem; }
+  .village-art { width:125%; }
+  .pin-note,.return-link i { display:none; }
+  .map-pins { bottom:22%; }
+  button.next-stone { bottom:calc(100% + 1.35cqh); }
+  .orbit { inset-block:54% 15%; }
+  .orbit .ring-key { width:2.3rem; height:2.3rem; }
+  .fireside { height:75%; }
+  .watch-art { height:42%; }
+  .fire-options { margin:.25rem 0 .52rem; }
+  .fire-options button { min-height:clamp(39px,6.9dvh,44px); }
+  .fireside .voice { margin-bottom:.44rem; }
+  .model-foot { bottom:1.2%; }
+  .drafting { top:50.7%; height:38.3%; padding:.55rem .8rem; }
+  .blueprint { gap:.2rem; }
+  .blueprint h2 { display:none; }
+  .blueprint .samples button { height:44px; }
+  .blueprint .samples .prop { height:2.45rem; }
+  .model-dock button { font-size:.67rem; gap:.16rem; }
+  .model-dock button .sigil { width:1.16rem; height:1.16rem; }
+  .leaf { top:8.9%; height:76%; width:77%; }
+  .leaf .scroll .capital { margin-bottom:.2rem; }
+  .leaf .ledger .voice { margin:.44rem 0; line-height:1.15; }
+  .leaf .ledger .written>div { padding:.28rem 0; }
+  .leaf .fine { margin:.3rem 0; }
+  .leaf .ledger .road-link { margin-top:0; min-height:39px; }
+  .leaf>header { padding-bottom:.4rem; }
+  .leaf>footer { gap:.4rem; }
+  .leaf .stores { padding-top:.42rem; }
+  .bookmarks { bottom:3%; }
+}
+
+@media (max-height:370px) and (orientation:landscape) {
+  #frame { height:max(274px,calc(100dvh - var(--bars))); }
+  .fireside { width:48%; }
+  .fire-options button { min-height:37px; }
+  .fireside .leave { position:absolute; left:148%; bottom:3%; }
+  button.story { display:none; }
+  .model-dock button { min-height:38px; }
+  .model-foot { bottom:.8%; }
+  .drafting { padding:.38rem .68rem; }
+  .blueprint { gap:.18rem; }
+  .blueprint .samples button { min-height:37px; }
+  .blueprint p { font-size:.91rem; }
+  .blueprint .hud-button { min-height:36px; }
+  .bookmarks { height:86%; top:6%; }
+  .bookmarks button { min-height:37px; }
+  .leaf { top:8%; height:80%; }
+  .leaf .ledger .capital { display:none; }
+  .leaf .ledger .voice { margin:.23rem 0; }
+  .leaf .ledger .written>div { padding:.22rem 0; }
+  .leaf .ledger .road-link { min-height:33px; font-size:.84rem; }
+  .leaf .fine { font-size:.78rem; }
+}
