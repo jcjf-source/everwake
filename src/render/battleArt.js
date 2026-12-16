@@ -34,6 +34,7 @@ import { BASE_HEX_SIZE } from './camera.js';
 import { eyeOf } from './caveRock.js';
 import { createTiltView, hexPolygon, project, terrainHeight, tiltVisibleHexes } from './tiltView.js';
 import { battleBackdropFigures, battleFigures, BATTLE_SCALE, ENEMY_MODEL_TOP } from './figurePlace.js';
+import { LOOKS, riseAt, dressWarden, toStage } from './wardenStage.js';
 
 /** Largest hex size (CSS px): the line never grows beyond this on big screens. */
 export const LINEUP_MAX_HEX = 80;
@@ -238,6 +239,63 @@ export function lineupTiltGround(view, tiles) {
 /** Ground the WebGL scene keeps clear: the wedge clearing the figures stand on. */
 const lineupBare = (h) => Math.abs(h.r) <= 1 && h.q >= -1 && h.q <= 4;
 
+/** How high the lower floor of the cliff stair stands (world units): where the ground it is fought on does. */
+const stageBase = (ground) => terrainHeight(ground?.terrain ?? 'grassland');
+/**
+ * The view for the fight at the cliff stair (wardenStage.js), from the usual one (`view`): the steps rise to the
+ * landing where the warden stands, and the picture is fitted so that all of it, from the warden's head to your
+ * own feet, stands between `top` and `foot` (CSS px down the canvas). `near` (0…1): how far past the usual size
+ * the camera may come in.
+ */
+export function stairView(view, ground, width, height, top, foot, near = 0) {
+  const z = stageBase(ground);
+  const heightAt = (h) => { const p = hexToPixel(h, BASE_HEX_SIZE); return z + BASE_HEX_SIZE * riseAt(toStage(p.x / BASE_HEX_SIZE, p.y / BASE_HEX_SIZE).Z); };
+  const you = hexToPixel(LINEUP_PLAYER, BASE_HEX_SIZE);
+  const it = hexToPixel(lineupHex(0), BASE_HEX_SIZE);
+  const head = heightAt(lineupHex(0)) + ENEMY_MODEL_TOP.stairWarden * BATTLE_SCALE * BASE_HEX_SIZE;
+  const cam = { ...view.cam, angle: view.angle, squash: view.squash, perspective: view.P / Math.max(height, 320) };
+  let out = view;
+  // (The far figure shrinks as the camera moves, so the fit is closed in on.)
+  for (let i = 0; i < 8; i++) {
+    out = createTiltView(cam, width, height, heightAt);
+    const high = project(out, it.x, it.y, head).y - out.size * 0.2; // (and a little over it, for the hammer)
+    const low = project(out, you.x, you.y, z).y + out.size * 0.45;
+    const room = Math.max(60, foot - top);
+    const k = Math.min(1.12, Math.max(0.6, room / (low - high)));
+    cam.zoom = Math.min(Math.max(view.cam.zoom, 0.9) * (1 + 0.5 * near), cam.zoom * k);
+    const down = ((top + foot) / 2 - (low + high) / 2) / (out.squash * cam.zoom) * 0.8;
+    cam.x -= down * out.sa;
+    cam.y -= down * out.ca;
+  }
+  return createTiltView(cam, width, height, heightAt);
+}
+const FLAT_MARKS = Object.freeze({ stone: '214,226,234', thorn: '160,194,120', iron: '240,132,84' });
+/** Without WebGL: the light of the phase over the flat picture, and the three marks beside the warden (at `c`). */
+function drawWardenFlat(ctx, frame, stage, c) {
+  const { width, height, view } = frame;
+  const look = stage.look ?? LOOKS[stage.phase];
+  const g = ctx.createLinearGradient(0, 0, 0, height);
+  g.addColorStop(0, `rgba(${look.high.map(Math.round).join()},0.72)`);
+  g.addColorStop(0.75, `rgba(${look.low.map(Math.round).join()},${stage.phase === 2 ? 0.5 : 0.3})`);
+  ctx.save();
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, width, height);
+  const r = view.size * 0.13;
+  if (look.stones >= 0.1) stage.seals.forEach((seal, i) => {
+    const x = c.x - view.size * 0.95;
+    const y = c.y - view.size * (0.5 - i * 0.36);
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    if (seal.cracked) { ctx.moveTo(x - r, y - r * 0.5); ctx.lineTo(x, y + r * 0.1); ctx.lineTo(x + r, y + r * 0.5); }
+    ctx.fillStyle = 'rgba(38,43,49,0.9)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, r * 0.24);
+    ctx.strokeStyle = `rgba(${FLAT_MARKS[seal.id]},${(0.25 + 0.75 * seal.lit).toFixed(2)})`;
+    ctx.stroke();
+  });
+  ctx.restore();
+}
+
 /** The slot drawn at hex `h` (of `count` slots), or -1. */
 export function lineupIndexAt(h, count) {
   if (!h) return -1;
@@ -254,7 +312,7 @@ const TONES = Object.freeze({
   affix: 'rgb(255,206,96)', // an elite's affix at work (ui/battleFx.js)
 });
 
-/** Draw a crisp transient impact burst (slash, heavy, parry, or ward shatter) centred at (x, y). */
+/** Draw a crisp transient impact burst (slash, heavy, parry, ward shatter, or the ground jarred: quake) centred at (x, y). */
 function drawBurst(ctx, x, y, s, style, p) {
   const a = Math.max(0, 1 - p);
   ctx.save();
@@ -305,6 +363,23 @@ function drawBurst(ctx, x, y, s, style, p) {
     ctx.arc(0, 0, s * 0.16 * (1 - p * 0.4), 0, Math.PI * 2);
     ctx.fillStyle = `rgba(255,250,236,${(a * 0.85).toFixed(3)})`;
     ctx.fill();
+  } else if (style === 'quake') {
+    // The Stair-warden's hammer on the stone at your feet: a flat ring going out, and chips thrown up from it.
+    const r = s * (0.3 + 0.95 * (1 - (1 - p) ** 2));
+    ctx.translate(0, s * 0.42);
+    ctx.lineWidth = Math.max(2, s * 0.11 * a);
+    ctx.strokeStyle = `rgba(226,232,236,${(a * 0.8).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r, r * 0.34, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 9; i++) {
+      const ang = (i / 9) * Math.PI * 2 + 0.3;
+      const d = r * (0.55 + 0.12 * (i % 3));
+      const sz = s * (0.1 - 0.05 * p) * (1 + (i % 2) * 0.5);
+      const up = s * (0.75 + 0.3 * (i % 3)) * (p - p * p) * 2.6;
+      ctx.fillStyle = i % 2 ? `rgba(168,178,186,${a.toFixed(3)})` : `rgba(116,126,135,${a.toFixed(3)})`;
+      ctx.fillRect(Math.cos(ang) * d - sz / 2, Math.sin(ang) * d * 0.34 - up - sz / 2, sz, sz);
+    }
   } else if (style === 'shatter') {
     // Outward-flying faceted shards in pale teal and gold.
     for (let i = 0; i < 7; i++) {
@@ -479,6 +554,7 @@ export function drawBattle(ctx, frame) {
     : null;
   const hovered = hoveredSpot ? hoveredSpot.at : null;
   const tileAt = frame.tileAt ?? battleTileAt(ground, frame.worldOrigin, frame.worldTileAt, frame.worldHas);
+  const stage = frame.stage ?? null; // the fight at the cliff stair (wardenStage.js)
   if (frame.gl) {
     // The ground and the figures in 3D (real surrounding terrain & landmarks around the cleared
     // combat stage); over them only the marks: rims, rings and health bars. A figure just struck
@@ -488,7 +564,8 @@ export function drawBattle(ctx, frame) {
     const lunges = new Map((frame.fxExtra?.lunges ?? []).map((l) => [l.who, l.p]));
     const falls = new Map((frame.fxExtra?.falls ?? []).map((f) => [f.who, f.p]));
     const figures3d = battleFigures(groundY, LINEUP_PLAYER, spots, struck, { t, motion, lunges, falls, guard: !!frame.guard });
-    const backdrop = battleBackdropFigures(tiles, groundY, {
+    if (stage) dressWarden(figures3d, stage, frame.fxExtra?.lunges);
+    const backdrop = stage ? { figures: [], clearings: [] } : battleBackdropFigures(tiles, groundY, {
       origin: frame.worldOrigin ?? null,
       poiAt: frame.poiAt ?? null,
       sanctuary: frame.sanctuary ?? null,
@@ -501,7 +578,10 @@ export function drawBattle(ctx, frame) {
       width,
       height,
       view,
-      cells: tiles,
+      // (The stair is a place of its own, with no land drawn round it: glWarden.js.)
+      cells: stage ? [] : tiles,
+      stage,
+      stageY: stageBase(ground) / BASE_HEX_SIZE,
       tileAt,
       has: () => true,
       bare: lineupBare,
@@ -535,6 +615,7 @@ export function drawBattle(ctx, frame) {
     player: LINEUP_PLAYER,
     enemies: figures,
   });
+  if (stage && !frame.gl && spots.length) drawWardenFlat(ctx, frame, stage, placeOf(spots[0].id));
 
   // Intents: an emblem over each enemy's head (in 3D, over its model scaled by perspective; flat, over its hex).
   const projOf = (h) => {
@@ -544,9 +625,11 @@ export function drawBattle(ctx, frame) {
   };
   const base = emblemBase(s);
   const headOf = (c, top, r, scale = 1) => Math.max((frame.topRoom ?? 0) + r * 1.4 + 2, c.y - (frame.gl ? s * scale * top * BATTLE_SCALE : s * 0.62) - r * 1.35 - 4);
-  for (const e of spots) {
+  for (const e of stage?.bare ? [] : spots) {
     const c = projOf(e.at);
     const sc = c.s ?? 1;
+    // (Beside the Stair-warden's head, not over it: the head of that picture is its health.)
+    if (stage && frame.gl) { c.x += s * sc * (e.intent === 'attack' ? 1.0 : 0.9) + base * (e.intent === 'attack' ? 0.75 : 0.2); c.y += base * 2.9; }
     const top = ENEMY_MODEL_TOP[e.type] ?? 0.9;
     if (e.intent === 'attack' && e.damage) {
       // The more of your health it would take, the larger; a heavy blow beats.
@@ -579,7 +662,7 @@ export function drawBattle(ctx, frame) {
   // Over your own head: what is coming this turn past the block you hold.
   const you = projOf(LINEUP_PLAYER);
   const threat = frame.threat ?? null;
-  if (threat && (threat.raw > 0 || threat.lethal)) {
+  if (threat && !stage?.bare && (threat.raw > 0 || threat.lethal)) {
     // (Lethal with nothing getting through: it is not the blows that would kill, a bleed or a counter's answer.)
     const hurt = threat.taken > 0 || threat.lethal;
     const r = base * (hurt ? 1 + 0.4 * Math.min(1, threat.taken / Math.max(1, threat.health ?? threat.taken)) : 1) * (threat.lethal ? 1 + 0.08 * (beat(7) - 0.5) : 1);

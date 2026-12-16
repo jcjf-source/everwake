@@ -7,8 +7,8 @@
  * plus per-vertex roles (`0` static, `1` cloak, `2` cloak_dark, `3` lantern:
  * these three are tinted; `4` lamp, the rest of the lantern, and `5` trim, the
  * cloth's edging: these two only move; `6` orbit, the Stair-warden's rune stones,
- * which circle its head) driven by Blender material names
- * (`__cloak`, `__cloak_dark`, `__lantern`, `__lamp`, `__trim`, `__orbit`, and `__gNNN`
+ * which circle its head; `7` shield, which it can let go of) driven by Blender material names
+ * (`__cloak`, `__cloak_dark`, `__lantern`, `__lamp`, `__trim`, `__orbit`, `__shield`, and `__gNNN`
  * for glow strength 0..1).
  *
  * A mesh with morph targets (Blender shape keys: the Stair-warden's poses) also
@@ -111,6 +111,7 @@ function materialMeta(mat) {
     : name.includes('__lamp') ? 4
     : name.includes('__trim') ? 5
     : name.includes('__orbit') ? 6
+    : name.includes('__shield') ? 7
     : 0;
   return { r: base[0], g: base[1], b: base[2], roughness, metallic, glow, role };
 }

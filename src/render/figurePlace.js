@@ -681,7 +681,7 @@ export const BATTLE_POSES = Object.freeze({
  * Models with stances of their own (figureModels.js `STANCES`: the model itself changes pose), and the
  * stance each battle pose asks of them (a place on the model's track; any other pose: 0, standing).
  * The Stair-warden: −1, stepped forward behind its shield, when it guards; 1, drawn back with the
- * hammer lifted, when it means to strike. The Thorn-keeper: −1, a step forward with its shield before
+ * hammer lifted, when it means to strike (the blow itself: `ENEMY_BLOWS`; what else it holds: wardenStage.js). The Thorn-keeper: −1, a step forward with its shield before
  * it, when it guards (its "knit"); 1, its spear raised and levelled at the wanderer, when it means to
  * strike. The Iron-keeper: −1, down behind its planted shield, when it parries or guards; 1, its hammer
  * lifted over the shoulder, when it means to strike (the blow itself: `ENEMY_BLOWS`). The Hound: −1, a short
@@ -720,6 +720,7 @@ export const BATTLE_STANCES = Object.freeze({
  * surge forward the figure keeps, now that the model itself steps into the blow.
  */
 export const ENEMY_BLOWS = Object.freeze({
+  stairWarden: Object.freeze({ stance: 2, lunge: 0.5 }),
   ironKeeper: Object.freeze({ stance: 2, lunge: 0.4 }),
   hound: Object.freeze({ stance: 2, lunge: 0.5 }),
   wolf: Object.freeze({ stance: 2, lunge: 0.6 }),

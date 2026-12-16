@@ -1,0 +1,81 @@
+/* The fight with the Stair-warden (ui/bossStage.js): its health across the head of the scene, in three
+   parts with its phase named, and its titles over the picture. Everything is under `.is-boss`, the
+   battle dialog while the warden is in it. */
+.boss-bar { flex: 1 0 100%; display: grid; gap: 4px; width: min(46rem, 100%); max-width: 46rem; margin: 0.35rem auto 0; pointer-events: none; }
+.boss-bar[hidden] { display: none; }
+.boss-bar__head { display: flex; align-items: end; justify-content: space-between; gap: 0.6rem; line-height: 1; }
+.boss-bar__now { display: flex; align-items: center; gap: 0.7rem; }
+.boss-bar__name { font-family: var(--font-display); font-weight: 400; font-size: var(--fs-xl); letter-spacing: 0.03em; color: var(--cream-100); }
+.boss-bar__phase { font-size: var(--fs-s); font-weight: 600; letter-spacing: 0.05em; color: var(--frost-100); text-align: right; }
+.boss-bar[data-phase="2"] .boss-bar__phase { color: var(--ember-300); }
+/* The three seals, shown while it wears them: lit, dim, or cracked across. */
+.boss-bar__seals { display: none; gap: 0.55rem; }
+.boss-bar[data-phase="1"] .boss-bar__seals { display: flex; }
+.boss-bar__seals svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: var(--fjord-ash); stroke-width: 2; opacity: 0.6; transition: opacity 0.3s, stroke 0.3s; overflow: visible; }
+.boss-bar__seals .is-worn { opacity: 1; filter: drop-shadow(0 0 5px currentColor); }
+.boss-bar__seals .is-worn[data-seal="stone"] { color: #d6e2ea; stroke: #e6eef3; }
+.boss-bar__seals .is-worn[data-seal="thorn"] { color: #a0c278; stroke: #b4d28e; }
+.boss-bar__seals .is-worn[data-seal="iron"] { color: var(--ember-500); stroke: var(--ember-300); }
+.boss-bar__crack { display: none; stroke: #0b0c0e; stroke-width: 3; }
+.boss-bar__seals .is-cracked .boss-bar__crack { display: block; }
+.boss-bar__seals .is-cracked:not(.is-worn) { opacity: 0.38; }
+/* The bar: one health, notched where each phase ends. */
+.boss-bar__track { position: relative; display: block; height: 18px; overflow: hidden; border: 2px solid #0b0c0e; border-radius: var(--r-xs); background: #15171a; box-shadow: 0 0 0 1px rgba(157, 180, 192, 0.34), 0 2px 10px rgba(0, 0, 0, 0.5); }
+.boss-bar__track > s, .boss-bar__track > i { position: absolute; inset: 0 auto 0 0; transition: width 0.35s ease-out; }
+.boss-bar__track > s { background: #cbd3d9; opacity: 0.85; transition: width 0.5s ease-out 0.35s; }
+.boss-bar__track > i { background: #a64a36; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.16); }
+.boss-bar__track > u { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, #f0604a 0 4px, #7a1e14 4px 8px); animation: battle-losing 0.7s ease-in-out infinite alternate; }
+.boss-bar__track > em { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #0b0c0e; box-shadow: inset 1.5px 0 0 -0.5px rgba(205, 220, 228, 0.75); }
+.boss-bar__track > b { position: absolute; inset: 0; z-index: 1; font-size: var(--fs-s); font-weight: 700; line-height: 14px; text-align: center; font-variant-numeric: tabular-nums; color: var(--cream-50); text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+.boss-bar.is-lethal .boss-bar__track { box-shadow: 0 0 0 2px #cbd3d9; }
+
+/* Its plate keeps what it will do and what is on it; its name and its health are in the bar. */
+.is-boss .battle-enemy > .battle-plate__name, .is-boss .battle-enemy > .battle-bar { display: none; }
+.is-boss .battle-top h2, .is-boss .battle-terms { display: none; }
+
+/* Its titles: the map's moment card, over the floor in front of it, so the warden itself is never covered. */
+.boss-title { z-index: 6; top: 80%; left: 50%; max-width: min(40rem, 92vw); }
+.boss-title .moment__line { font-style: normal; letter-spacing: 0.04em; color: var(--frost-100); }
+.boss-title .moment__title { font-size: clamp(2rem, 6.2vw, 3.9rem); font-weight: 400; }
+/* The turn's ribbon goes there too, clear of the warden as it strikes. */
+.is-boss .battle-ribbon { top: 58%; }
+/* (A phase's comes while the hand is held: between the two figures and the cards, where the plates give way to it.) */
+.boss-title[data-kind="change"] { top: 58%; }
+.is-boss-turn .battle-plate { opacity: 0.12; }
+.boss-title[data-kind="change"] .moment__title { font-size: clamp(1.7rem, 5vw, 3rem); }
+
+/* While it enters, and once it has fallen, there is the picture and nothing else. */
+.is-boss .battle-controls, .is-boss .battle-hand, .is-boss .battle-plate, .is-boss .battle-top { transition: opacity 0.45s ease-out; }
+.is-boss-intro .hint, .is-boss-end .hint { display: none; }
+.is-boss-intro .battle-controls, .is-boss-intro .battle-hand, .is-boss-intro .battle-plate, .is-boss-intro .battle-top,
+.is-boss-end .battle-controls, .is-boss-end .battle-hand, .is-boss-end .battle-plate, .is-boss-end .battle-top { opacity: 0 !important; pointer-events: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .boss-title[data-shown] { animation-duration: 3.2s; }
+  .boss-title[data-shown][data-kind="change"], .boss-title[data-shown][data-kind="change"] .moment__title { animation-duration: 2.5s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boss-bar__track > s, .boss-bar__track > i, .is-boss .battle-controls, .is-boss .battle-hand, .is-boss .battle-plate, .is-boss .battle-top, .boss-bar__seals svg { transition: none; }
+  .boss-bar__track > u { animation: none; }
+}
+@media (max-width: 520px) {
+  .boss-bar { gap: 3px; margin-top: 0.2rem; }
+  .boss-bar__name { font-size: var(--fs-l); }
+  .boss-bar__phase { font-size: var(--fs-xs); letter-spacing: 0.02em; }
+  .boss-bar__seals { gap: 0.4rem; }
+  .boss-title { top: 80%; }
+  .boss-title[data-kind="change"] { top: 44%; }
+}
+/* A phone on its side: the bar beside the turn and the Wake, in one line with its name. */
+@media (max-height: 480px) {
+  .is-boss .battle-top { flex-wrap: nowrap; align-items: center; padding-right: 7rem; }
+  .is-boss .battle-wake { flex: 0 0 6.2rem; margin: 0; }
+  .boss-bar { flex: 1 1 auto; margin: 0 0 0 0.6rem; gap: 2px; width: auto; max-width: 31rem; }
+  .boss-bar__name { font-size: var(--fs-m); }
+  .boss-bar__phase { font-size: var(--fs-xs); }
+  .boss-bar__track { height: 15px; }
+  .boss-bar__track > b { line-height: 11px; font-size: var(--fs-xs); }
+  .boss-title { top: 82%; padding: 0.6rem 1rem; }
+  .boss-title[data-kind="change"] { top: 47%; }
+  .boss-title .moment__title { font-size: 2rem; }
+}
