@@ -129,8 +129,13 @@
 .battle-plate__name { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-l); line-height: 1; letter-spacing: 0.02em; }
 /* The name stands over the head, clear of the mark of what its enemy will do (--lift: ui/battlePanel.js placePlates). You have none. */
 .battle-plate > .battle-plate__name { position: absolute; left: -12%; right: -12%; bottom: calc(100% + var(--lift, 0px)); max-width: none; text-align: center; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, 0.9); }
+.battle-enemies.is-alone .battle-plate > .battle-plate__name { left: -60%; right: -60%; }
 .battle-plate--you > .battle-plate__name { display: none; }
 .battle-enemies.is-names-low .battle-plate > .battle-plate__name { position: static; }
+/* Where there is no room over the heads there may be none under the plates either: it is the statuses that go under, not what its enemy will do. */
+.battle-enemies.is-names-low .battle-plate__tags { order: 9; }
+/* Lost: what was coming has come. */
+.battle-stage[data-ending] .battle-plate--you .battle-enemy__intent { visibility: hidden; }
 /* A plate is as wide as its hex: a long name ("Skeleton") shrinks to fit it rather than running under the next plate, and nothing in it runs wider. */
 .battle-plate { container-type: inline-size; grid-template-columns: minmax(0, 1fr); }
 .battle-plate > * { max-width: 100%; min-width: 0; }

@@ -1117,7 +1117,8 @@ test('battle scenes sample surrounding world terrain and stage nearby 3D landmar
   const tileAt = battleTileAt(ground, origin, worldTileAt, () => true);
   assert.equal(tileAt({ q: 0, r: 0 }).terrain, 'grassland', 'fighting clearing stays on encounter ground');
   assert.equal(tileAt({ q: 2, r: -2 }).terrain, 'hills', 'surrounding hexes sample real world terrain');
-  assert.equal(tileAt({ q: -2, r: 2 }).terrain, 'forest', 'other surrounding hexes sample real world terrain');
+  assert.equal(tileAt({ q: 1, r: -3 }).terrain, 'forest', 'a wood behind the fighters is the world\'s own');
+  assert.equal(tileAt({ q: -2, r: 2 }).terrain, 'grassland', 'no wood stands between the camera and the fighters');
 
   const tiles = lineupTiles(3);
   const bare = (h) => Math.abs(h.r) <= 1 && h.q >= -1 && h.q <= 4;

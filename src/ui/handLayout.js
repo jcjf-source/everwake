@@ -28,6 +28,9 @@ export const HAND_FOOT = 0.16;
 /** The widest the whole fan turns (degrees), and how much each card adds. */
 const FAN_MAX = 30;
 const FAN_STEP = 6;
+/** How much lower each card from the middle sits (card widths, by the square of how far out it is), and the most the outermost may: a large hand would hang over the buttons below it. */
+const FAN_DROP = 0.03;
+const DROP_MAX = 0.1;
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -47,9 +50,11 @@ export function handSlots(n, { centreX, baseY, cardWidth: cw, room }) {
   const step = n > 1 ? Math.min(cw * 0.8, (Math.max(room, cw) - cw) / (n - 1)) : 0;
   const total = Math.min(FAN_STEP * (n - 1), FAN_MAX);
   const out = [];
+  const far = (n - 1) / 2;
+  const drop = Math.min(FAN_DROP, DROP_MAX / Math.max(1, far * far)) * cw;
   for (let i = 0; i < n; i++) {
-    const t = i - (n - 1) / 2;
-    out.push({ x: centreX + t * step, y: baseY + t * t * cw * 0.03, r: n > 1 ? (i / (n - 1) - 0.5) * total : 0 });
+    const t = i - far;
+    out.push({ x: centreX + t * step, y: baseY + t * t * drop, r: n > 1 ? (i / (n - 1) - 0.5) * total : 0 });
   }
   return out;
 }

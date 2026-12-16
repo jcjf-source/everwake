@@ -87,6 +87,8 @@ const PLATE_GAP = 8;
 const PLATE_MAX = 210;
 /** The narrowest a plate is made to keep clear of the next one (CSS px): its health still reads. */
 const PLATE_MIN = 62;
+/** The width a plate takes where the next figure leaves room for it, however small the hexes (CSS px). */
+const PLATE_EASY = 110;
 /** A plate narrower than this says its intent in two words ("Bites 4"). */
 const PLATE_NARROW = 112;
 
@@ -245,20 +247,27 @@ export function createBattlePanel(el, handlers, report) {
     };
     // As wide as the hex, or as the front row leaves room for side by side.
     const row = slots.slice(0, 3).map((_, i) => spotOf(lineupHex(i)).x);
-    const gap = Math.min(...row.slice(1).map((x, i) => Math.abs(x - row[i])), Infinity);
-    const width = Math.min(PLATE_MAX, Math.round(s * Math.sqrt(3) * 0.96), Math.max(PLATE_MIN, Math.floor(gap - 5)));
+    // (A short scene's small hexes leave more than a hex's width between two who stand alone.)
+    row.unshift(spotOf(LINEUP_PLAYER).x);
+    const gap = Math.min(...row.slice(1).map((x, i) => Math.abs(x - row[i])));
+    const width = Math.min(PLATE_MAX, Math.max(PLATE_EASY, Math.round(s * Math.sqrt(3) * 0.96)), Math.max(PLATE_MIN, Math.floor(gap - 5)));
     // (The farthest back first, as the turned camera sees it: what is nearer gives way.)
     const farBack = (i) => { const p = hexToPixel(lineupHex(Math.max(0, i)), 1); return p.x - p.y; };
     const inLine = [...plates].map(([id, node]) => ({ id, node, i: slots.indexOf(id) })).sort((a, b) => farBack(b.i) - farBack(a.i));
     // The names: over the heads, or where one would not fit there (a phone on its side) every name over its health bar.
     // Those of one standing behind another go higher, clear of what is in front.
+    const reach = plates.size === 1 ? 1.1 : 0.62; // (one that stands alone has its name on one line, wider than its plate)
     const heads = inLine.filter((x) => x.i >= 0).reverse().map(({ id, node, i }) => {
       const c = spotOf(lineupHex(i));
-      const name = Math.min(width * 0.62, (node.firstElementChild?.textContent.length ?? 0) * 4.4);
-      return { id, x: c.x, y: c.y, lift: nameLiftOf(s, node.dataset.type, tilt, c.s), crown: c.y - crownOf(s, topOf(node.dataset.type, 'idle'), tilt, c.s), half: emblemBase(s) * 1.35, name };
+      // (How wide it would run on one line, with an elite's stars: css/battle.css.)
+      const long = ((node.firstElementChild?.textContent.length ?? 0) * 0.52 + (node.dataset.elite ? 2 : 0)) * Math.max(12.8, Math.min(19.2, width * 0.18));
+      const name = Math.min(width * reach, long / 2);
+      return { id, x: c.x, y: c.y, lift: nameLiftOf(s, node.dataset.type, tilt, c.s), crown: c.y - crownOf(s, topOf(node.dataset.type, 'idle'), tilt, c.s), half: emblemBase(s) * 1.35, name, long };
     });
     const raised = (names) => raisesOf(heads.map((h) => ({ ...h, nameHalf: names ? h.name : 0 })), emblemBase(s), (x, half) => topRoomAt(tops, x, half));
-    let low = heads.some((h) => h.lift > h.y - 18 - topRoomAt(tops, h.x, h.name));
+    // (A name too long for its line takes two.)
+    const lines = (h) => (h.long > width * reach * 2 ? 2 : 1);
+    let low = heads.some((h) => h.lift > h.y - 18 * lines(h) - topRoomAt(tops, h.x, h.name));
     let up = raised(!low);
     if (!low && !up.clear) { low = true; up = raised(false); }
     raises = new Map(heads.map((h, i) => [h.id, up.ups[i]]));
@@ -293,6 +302,7 @@ export function createBattlePanel(el, handlers, report) {
       if (i >= 0) put(node, lineupHex(i), raises.get(id) ?? 0);
     }
     el.enemies.classList.toggle('is-names-low', low);
+    el.enemies.classList.toggle('is-alone', plates.size === 1);
   }
 
   /**

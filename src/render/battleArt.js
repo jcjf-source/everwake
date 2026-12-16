@@ -297,10 +297,27 @@ export function lineupTiltView(tiles, width, height, below = 0, terrain = 'grass
   return createTiltView(cam, width, height, heightAt);
 }
 
+/** Ground that stands high enough to hide a figure behind it. */
+const TALL = new Set(['mountains', 'forest', 'denseForest']);
+
+/**
+ * Whether hex `h` lies between a fighter and the camera, near enough that what stands on it would hide them: the
+ * camera looks along (1, -1) on the ground, so nearer is the other way.
+ */
+export function screensFighter(h) {
+  const p = hexToPixel(h, 1);
+  return [LINEUP_PLAYER, ...[0, 1, 2, 3, 4, 5].map(lineupHex)].some((f) => {
+    const c = hexToPixel(f, 1);
+    const near = (p.y - c.y - (p.x - c.x)) * Math.SQRT1_2;
+    return near > 0 && near < 7 && Math.abs(p.x - c.x + p.y - c.y) * Math.SQRT1_2 < 1.7;
+  });
+}
+
 /**
  * Tile lookup for a battle arena: keeps the fighting clearing (`lineupBare`) on
  * the encounter's own `ground`, while sampling real surrounding world hexes
- * around `origin` for everything beyond it.
+ * around `origin` for everything beyond it (but no peak or wood between the
+ * camera and the fighters).
  */
 export function battleTileAt(ground, origin = null, worldTileAt = null, worldHas = null) {
   return (h) => {
@@ -308,7 +325,7 @@ export function battleTileAt(ground, origin = null, worldTileAt = null, worldHas
       const w = { q: origin.q + h.q, r: origin.r + h.r };
       if (!worldHas || worldHas(w)) {
         const real = worldTileAt(w);
-        if (real) return { ...real, q: h.q, r: h.r };
+        if (real && !(TALL.has(real.terrain) && screensFighter(h))) return { ...real, q: h.q, r: h.r };
       }
     }
     return { ...ground, q: h.q, r: h.r };
