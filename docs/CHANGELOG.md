@@ -5,6 +5,16 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The plainest models, carved again
+Asked for by the owner: the chest and other very low-triangle models looked poor beside the rest. Forty-one models are carved again in code, by three agents at once (one a file), each over three or four rounds on a contact sheet.
+- **On the map** (`render/carvedSites.js`): the chest and the opened chest (planked curved lid, studded brass straps, corner pieces, a lock plate; 268 to 824 triangles), the shrine, the camp, the cave mouth, a field, the sanctuary's brazier.
+- **In a ruin's rooms** (`render/carvedRooms.js`): the strongbox and sack (52 to 860), the altar (56 to 860), the pew, the tomb shut and opened, the bedroll, shelf, crates, brazier, fallen beam, weapon rack, guard table, the heart's altar, urns, candles and the wood stack.
+- **Gathering spots** (`render/carvedNodes.js`): loose stone, deadfall, herbs and berry bushes, three arrangements each and the spot once gathered; and a cave's stalagmite and crystal.
+- **How:** a key carved in one of these files is drawn from it, in place of the Blender file's model or the old builder of the same key, as the lairs and lookouts are. The Blender file was not rebuilt (no Blender where this was made) and still holds the old models, unused. Sizes and footprints are kept to the old ones.
+- **New in them, not asked for:** a dull red runner on the two altars; dim motes in a field's pit, a glowing bowl and marks on the shrine, ward-marks on the brazier.
+- **Tool:** `node tools/browser/model-sheet.mjs <out.png> <key,key,…>` photographs chosen models from two sides with their triangle counts.
+- **Checked:** `node --test` (1,234 pass, 20 new in `tests/carved*.test.js`); every model on the contact sheet; the chest and a camp in the game. **Not checked:** the room pieces inside a room; frame rate with the heavier gathering spots (about three times the triangles, and there are many on the map).
+
 ### Keepsakes at the sanctuary, and its own sounds
 - **A candle for each lord fallen.** Seven places at the foot of the great stone, one a country, each flame in its country's colour. A candle newly lit has its own part in coming home ("A candle is lit: Greymane"), after the stones; the card counts them beside the stones ("2 of 6 stones lit · 1 lord fallen"), and pointing at one names its lord. Read from the trophies held: nothing new is saved.
 - **The Heart set in the socket hangs as a light** over the armoury, in its own colour.
