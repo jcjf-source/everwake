@@ -96,7 +96,10 @@
  *    holder loses loosens its grip by 1; at 0, asleep or fallen, it lets go.
  * An enemy that breaks itself on your block (`breaks`) is **thrown**: it
  * shows THROWN, off balance, does nothing on its next turn, and its pattern
- * waits. What health an enemy has lost since your turn began (`hurt`) is
+ * waits. So does one that **reels** (REELING): a `staged` enemy
+ * (data/enemies.js) whose health has fallen into a new phase. What it showed
+ * is off, its block is gone, and harm past the threshold is lost
+ * (`floorOf`), so none of its phases can be skipped. What health an enemy has lost since your turn began (`hurt`) is
  * what a `balk` step is judged by; its bleeding and burning count.
  *
  * **Spells** (`attack.spell`) deal their own power plus your Focus, not
@@ -132,6 +135,19 @@
  * is carried out as shown. Each enemy brings its own `attack`,
  * `maxHealth` and `charge` (the Wake's bands and distance tiers raise
  * them: systems/bands.js); without them, its type's.
+ *
+ * **What answers you** (a `watch` step, data/enemies.js): it shows one of
+ * three answers, and which one is judged again after everything you do
+ * (`turnTo`): the last thing you did that reached it (a blow, a status, a
+ * splash) is `strike`, the last that gave you block, Ward or a dodge is
+ * `guard` (a card that does both is a strike), and until either, `still`.
+ * Its `intent` is always the answer it would carry out now, with `answer`
+ * (which) and `answers` (all three), so every preview of the turn's end is
+ * right as you play; `battleEnemyAnswers` says when it changes, and
+ * `previewAnswers` what each would come to.
+ * A step with an `aspect` gives its enemy a keeper's trait while it is
+ * shown (data/enemies.js ASPECTS, `traitNow`), and lighter numbers
+ * (`crack`) if that seal is among the enemy's `cracked`.
  *
  * **Payoffs scale.** A card's `ifBleeding` / `ifBurning` is more attack for
  * each point of the enemy's Bleed / Burn, and `ifExposed` for each turn of
@@ -212,7 +228,7 @@
  * `restoreBattle` are versioned; restore never throws or half-applies.
  */
 import { createRng, hashInts } from '../core/rng.js';
-import { ENEMY_TYPES, PREY, ownNumbers, patternOf, phaseOf, stepProblem } from '../data/enemies.js';
+import { ANSWERS, ASPECT_IDS, ENEMY_TYPES, PREY, ownNumbers, patternOf, phaseOf, stepProblem, traitNow } from '../data/enemies.js';
 import { AFFIXES, affixesProblem, rankedHealth } from '../data/elites.js';
 import { GUARD } from '../data/guards.js';
 import { PACK } from '../data/encounters.js';
@@ -250,8 +266,9 @@ export const STAGGER_PENALTY = 2;
  * 13 (Glow): the player's `glow`, `dimmed` and `skilled`.
  * 14 (loot that changes what you do): the player's `free`, `edge`, `brace` and `handPlays`.
  * 16 (the countries' creatures): the player's `chill` and `spores`; an enemy's `grip`, `thrown`, `risen` and `hurt`.
+ * 17 (the Stair-warden's phases): an enemy's `cracked`; an intent's `aspect`, `cracked`, `answer` and `answers`.
  */
-export const BATTLE_SAVE_VERSION = 16;
+export const BATTLE_SAVE_VERSION = 17;
 
 /** The most Chill you can carry. */
 export const CHILL_MOST = 3;
@@ -409,8 +426,13 @@ function foeFrom(e) {
   const affixes = [...(e.affixes ?? [])];
   const problem = affixesProblem(affixes);
   if (problem) throw new RangeError(`enemy ${e.id}: ${problem}`);
-  return { id: e.id, type: e.type, home: copy(e.home), health: e.health ?? maxHealth, maxHealth, attack, charge, affixes };
+  const cracked = [...(e.cracked ?? [])];
+  if (crackedProblem(cracked)) throw new RangeError(`enemy ${e.id}: ${crackedProblem(cracked)}`);
+  return { id: e.id, type: e.type, home: copy(e.home), health: e.health ?? maxHealth, maxHealth, attack, charge, affixes, cracked };
 }
+
+/** Problem with an enemy's list of cracked seals (data/enemies.js ASPECTS), or null. */
+const crackedProblem = (list) => (Array.isArray(list) && list.every((id) => ASPECT_IDS.includes(id)) && new Set(list).size === list.length ? null : 'cracked must name seals, each once');
 
 /** The block an enemy with `affixes` holds as a fight begins (a warded elite's). */
 const startBlock = (affixes) => (affixes?.includes('warded') ? AFFIXES.warded.block : 0);
@@ -427,8 +449,12 @@ const HELD_BACK = Object.freeze({ kind: 'wait', name: 'heldBack' });
 /** What an enemy that broke itself on your block shows for a turn (data/enemies.js `breaks`), and one getting up again (`unrested`). */
 const THROWN = Object.freeze({ kind: 'wait', name: 'thrown', open: 4 });
 const RISING = Object.freeze({ kind: 'wait', name: 'rising' });
+/** What a `staged` enemy shows as it falls into a new phase. */
+const REELING = Object.freeze({ kind: 'wait', name: 'reeling' });
 /** The waits in which nothing happens and an enemy's pattern waits for it. */
-const LOST_TURNS = Object.freeze([HELD_BACK.name, THROWN.name, RISING.name]);
+const LOST_TURNS = Object.freeze([HELD_BACK.name, THROWN.name, RISING.name, REELING.name]);
+/** The events that say something of yours has reached the enemy they name (`turnTo`): a blow, its splash, a status or what sets one off. */
+const REACHES = Object.freeze(['battleStrike', 'battleSplash', 'battleStatus', 'battleResisted', 'battleBurst']);
 /** Nothing held over for next turn. */
 const noNext = () => ({ energy: 0, draw: 0, block: 0 });
 const MAX_NOISE = 999;
@@ -439,7 +465,7 @@ const MAX_NOISE = 999;
  *   player: { health: number, maxHealth: number, attack: number, defense: number, focus?: number,
  *     cards?: Record<string, number>, honed?: string[], pack?: Record<string, number>, pouch?: { id: string, charges: number }[], weapon?: string | null },
  *   enemies: { id: number, type: string, home: Hex, health?: number,
- *     maxHealth?: number, attack?: number, charge?: number }[] }} options
+ *     maxHealth?: number, attack?: number, charge?: number, cracked?: string[] }[] }} options
  *   `origin` is the world hex the battle is fought on (it seeds the shuffles). `home` is where
  *   an enemy lives on the map (its loot is rolled by it). The player's `focus` is their own spell
  *   power (systems/combat.js playerStats): the Focus they start the fight with, before what the rules add.
@@ -627,7 +653,32 @@ function buildBattle(state) {
     const pattern = patternOf(def, e.health, e.maxHealth);
     const step = pattern[e.turns % pattern.length];
     if (def.hurtGuard && e.health * 2 < e.maxHealth && hashInts(seed, turn, e.id, 9) % 3 === 0) return { kind: 'guard', block: def.hurtGuard };
-    return { ...step };
+    return asShown(e, step);
+  }
+
+  /** Pattern step `step` as `e` shows it: a watch by the answer it would give, a mark lighter if its seal is cracked. */
+  function asShown(e, step) {
+    if (step.kind === 'watch') return answering(step.answers, 'still');
+    const { crack, ...shown } = step;
+    return step.aspect && e.cracked.includes(step.aspect) ? { ...shown, ...crack, cracked: true } : shown;
+  }
+
+  /** The intent of one that watches you (`answers`) once your turn has come to `answer`. */
+  const answering = (answers, answer) => ({ ...answers[answer], answer, answers });
+
+  /** After something you did (`events`): each enemy that watches you turns to it. */
+  function turnTo(events) {
+    const out = [];
+    for (const e of living()) {
+      if (!e.intent?.answers) continue;
+      const struck = events.some((ev) => ev.id === e.id && REACHES.includes(ev.type));
+      const guarded = events.some((ev) => ev.type === 'battleBlock' || ev.type === 'battleDodge' || (ev.type === 'battleBuff' && ev.buff === 'ward'));
+      const answer = struck ? 'strike' : guarded ? 'guard' : e.intent.answer;
+      if (answer === e.intent.answer) continue;
+      e.intent = answering(e.intent.answers, answer);
+      out.push({ type: 'battleEnemyAnswers', id: e.id, enemy: e.type, answer, name: e.intent.name });
+    }
+    return out;
   }
 
   const showIntents = () => { for (const e of living()) e.intent = intentOf(e); };
@@ -637,7 +688,7 @@ function buildBattle(state) {
   /** What a blow gains from the state you are in (data/enemies.js `on`, `by`): once, or for each Spore or Glow you have. */
   const preyOn = (e, it) => {
     if (!it.on) return 0;
-    const has = it.on === 'hold' ? e.grip : player[it.on];
+    const has = it.on === 'hold' ? e.grip : player[it.on]; // (your block, for one that turns it on you)
     return it.by * (PREY[it.on] === 'each' ? has : has > 0 ? 1 : 0);
   };
 
@@ -695,7 +746,7 @@ function buildBattle(state) {
    */
   function blowsOn(e, spec, again = false) {
     const def = ENEMY_TYPES[e.type];
-    const trait = def.trait ?? null;
+    const trait = traitNow(e.type, e.intent);
     const scattered = trait?.id === 'scatter' && priorCards(e, again) > 0 ? trait.less : 0;
     const hide = hideOf(e, spec, again);
     let shattered = false;
@@ -714,7 +765,8 @@ function buildBattle(state) {
     const dulled = stone && spec.spell ? Math.floor(plain / 2) : 0;
     const each = Math.max(1, plain - scattered - dulled);
     let block = spec.pierce || spec.sunder ? 0 : e.block + hide;
-    let health = e.health;
+    // (No further than the phase it is in: `floorOf`.)
+    let health = e.health - floorOf(e);
     let damage = 0; let blocked = 0; let hits = 0;
     let weak = 0; let broke = 0; let over = 0;
     for (let i = 0; i < (spec.hits ?? 1) && health > 0; i++) {
@@ -763,14 +815,30 @@ function buildBattle(state) {
     return events;
   }
 
+  /** The health harm can't take `e` below now: a `staged` enemy (data/enemies.js) stops at the start of its next phase. */
+  function floorOf(e) {
+    const def = ENEMY_TYPES[e.type];
+    const next = def.staged ? def.phases[phaseOf(def, e.health, e.maxHealth)] : null;
+    return next ? phaseTop(next, e) : 0;
+  }
+  /** The most health `e` can have in phase `ph` of its type. */
+  const phaseTop = (ph, e) => Math.ceil(ph.below * e.maxHealth) - 1;
+  /** The most health `e` can heal back to: never over a phase it has fallen out of. */
+  const topOf = (e) => {
+    const def = ENEMY_TYPES[e.type];
+    const phase = phaseOf(def, e.health, e.maxHealth);
+    return phase > 0 ? phaseTop(def.phases[phase - 1], e) : e.maxHealth;
+  };
+
   /** `e` takes `damage`: the `first` event, then `battleEnemyDown` (with its loot) if it falls, or `battleEnemyRises` if it gets up again. */
   function wound(e, damage, first) {
     const def = ENEMY_TYPES[e.type];
     const phase = phaseOf(def, e.health, e.maxHealth);
-    const lost = Math.min(e.health, Math.max(0, damage));
+    const floor = floorOf(e);
+    const lost = Math.min(e.health - floor, Math.max(0, damage));
     e.health -= lost;
     e.hurt = cap(e.hurt + lost);
-    const events = [{ ...first, health: e.health, maxHealth: e.maxHealth }];
+    const events = [{ ...first, ...(floor > 0 && lost < damage ? { damage: lost } : {}), health: e.health, maxHealth: e.maxHealth }];
     // Each point it loses loosens its hold on you.
     if (e.grip > 0 && lost > 0) {
       e.grip = Math.max(0, e.grip - lost);
@@ -783,7 +851,11 @@ function buildBattle(state) {
     }
     // Its health has fallen into a new phase: from its next intent on it follows that pattern.
     const now = phaseOf(def, e.health, e.maxHealth);
-    if (e.health > 0 && now > phase) events.push({ type: 'battleEnemyPhase', id: e.id, enemy: e.type, phase: now });
+    if (e.health > 0 && now > phase) {
+      // (A staged one reels: what it showed is off, its block is gone, and the new pattern begins from its first step.)
+      if (def.staged) Object.assign(e, { turns: 0, block: 0, intent: { ...REELING } });
+      events.push({ type: 'battleEnemyPhase', id: e.id, enemy: e.type, phase: now, ...(def.staged ? { name: def.staged[now], reels: true } : {}) });
+    }
     if (e.health === 0) {
       const l = rollLoot(seedNumber, e);
       for (const [id, n] of Object.entries(l)) loot[id] = (loot[id] ?? 0) + n;
@@ -880,7 +952,7 @@ function buildBattle(state) {
       events.push({ type: 'battleStatus', card, ...more, id: e.id, enemy: e.type, status, amount, total: e[status] });
     };
     // A keeper's trait (data/enemies.js): empty mail has nothing to bleed, and a standing stone neither bleeds nor burns.
-    const trait = ENEMY_TYPES[e.type].trait?.id;
+    const trait = traitNow(e.type, e.intent)?.id;
     const bloodless = trait === 'emptyMail' || trait === 'standingStone';
     const resist = (status) => events.push({ type: 'battleResisted', card, ...more, id: e.id, enemy: e.type, status });
     if (c.bleed) { if (bloodless) resist('bleed'); else add('bleed', c.bleed + rules.bleedPlus); }
@@ -925,7 +997,8 @@ function buildBattle(state) {
     const met = !!it.breaks && player.block + player.ward >= it.breaks;
     let damage = 0; let blocked = 0;
     for (let i = 0; i < hits && player.health > 0; i++) {
-      const soaked = Math.min(player.block, each);
+      // (`past`: it goes past your block, and leaves it standing.)
+      const soaked = it.past ? 0 : Math.min(player.block, each);
       player.block -= soaked;
       const warded = Math.min(player.ward, each - soaked);
       player.ward -= warded;
@@ -936,7 +1009,7 @@ function buildBattle(state) {
     }
     const bleed = it.bleed && damage > 0 && player.health > 0 ? it.bleed : 0;
     if (bleed) player.bleed = cap(player.bleed + bleed);
-    const events = [{ type: 'battleEnemyAttack', ...head, hits, damage, blocked, ...(bleed ? { bleed } : {}), health: player.health, maxHealth: player.maxHealth }];
+    const events = [{ type: 'battleEnemyAttack', ...head, hits, damage, blocked, ...(it.past ? { past: true } : {}), ...(bleed ? { bleed } : {}), health: player.health, maxHealth: player.maxHealth }];
     if (it.vent) e.rage = 0;
     if (damage > 0 && player.health > 0) events.push(...lay(e, it));
     if (it.drain && damage > 0) events.push(...drainFor(e, damage * it.drain));
@@ -976,10 +1049,7 @@ function buildBattle(state) {
   /** `e` heals `amount` from what it took of you, but never back over a phase it has fallen out of. */
   function drainFor(e, amount) {
     if (e.health <= 0) return [];
-    const def = ENEMY_TYPES[e.type];
-    const phase = phaseOf(def, e.health, e.maxHealth);
-    const most = phase > 0 ? Math.ceil(def.phases[phase - 1].below * e.maxHealth) - 1 : e.maxHealth;
-    const heal = Math.max(0, Math.min(amount, most - e.health));
+    const heal = Math.max(0, Math.min(amount, topOf(e) - e.health));
     if (heal === 0) return [];
     e.health += heal;
     return [{ type: 'battleDrained', id: e.id, enemy: e.type, heal, health: e.health, maxHealth: e.maxHealth }];
@@ -999,7 +1069,8 @@ function buildBattle(state) {
       if (it.name === THROWN.name) e.thrown = Math.max(0, e.thrown - 1);
       return [{ type: 'battleEnemyWait', id: e.id, enemy: e.type, name: it.name }];
     }
-    e.turns = Math.min(MAX_TURNS, e.turns + 1);
+    // (`stays`: its pattern waits, and the same step comes round again.)
+    if (!it.stays) e.turns = Math.min(MAX_TURNS, e.turns + 1);
     const head = { id: e.id, enemy: e.type, ...(it.name ? { name: it.name } : {}) };
     // Hurt enough this turn, it never finishes what it was about (`balk`).
     if (it.balk && e.hurt >= it.balk) return [{ type: 'battleEnemyBalked', ...head }];
@@ -1047,7 +1118,7 @@ function buildBattle(state) {
       if (player.health <= 0) break;
       const up = e.risen;
       // Regrowth (data/enemies.js `trait`): it grows back health as its turn begins, unless it is bleeding then.
-      const regrows = ENEMY_TYPES[e.type].trait?.id === 'regrowth' && e.bleed === 0;
+      const dry = e.bleed === 0;
       if (e.bleed > 0) {
         events.push(...wound(e, e.bleed, { type: 'battleBleed', id: e.id, enemy: e.type, damage: e.bleed }));
         e.bleed = Math.max(0, e.bleed - 1);
@@ -1059,8 +1130,9 @@ function buildBattle(state) {
         e.burn -= Math.ceil(e.burn / 3);
         if (e.health <= 0) continue;
       }
-      if (regrows && e.health < e.maxHealth) {
-        const heal = Math.min(ENEMY_TYPES[e.type].trait.heal, e.maxHealth - e.health);
+      const trait = traitNow(e.type, e.intent);
+      if (dry && trait?.id === 'regrowth' && e.health < topOf(e)) {
+        const heal = Math.min(trait.heal, topOf(e) - e.health);
         e.health += heal;
         events.push({ type: 'battleRegrow', id: e.id, enemy: e.type, heal, health: e.health, maxHealth: e.maxHealth });
       }
@@ -1506,6 +1578,7 @@ function buildBattle(state) {
       const slipping = (action.type === 'card' && !!defOf(hand[action.index]).fleeAnywhere)
         || (action.type === 'pouch' && !!BATTLE_CARDS[charged[action.index].id].fleeAnywhere);
       events.push(...applyPlayer(action));
+      events.push(...turnTo(events));
       if (slipping) return done('fled');
       // A counter may be the blow that ends it, on your own turn.
       if (player.health <= 0) return done('defeated', { type: 'battleDefeated' });
@@ -1595,7 +1668,7 @@ function buildBattle(state) {
       next: hold.reserve.length ? Math.min(...hold.reserve.map((e) => e.arrive)) : null,
     } : null),
     /** W09: the enemies still to arrive in a hold (`[]` otherwise), each with its `arrive` turn. */
-    reserve: () => (hold ? hold.reserve.map((e) => ({ ...e, home: copy(e.home) })) : []),
+    reserve: () => (hold ? hold.reserve.map((e) => ({ ...e, home: copy(e.home), cracked: [...e.cracked] })) : []),
     /** The charged instances, by pouch index: `[{ id, charges }]` (0: spent). */
     charged: () => charged.map((c) => ({ id: c.id, charges: c.charges })),
     /** Side-belt pouch cards currently ready to play: `[{ index, id, name, about, cost, charges, maxCharges, target }]`. */
@@ -1626,7 +1699,7 @@ function buildBattle(state) {
     /** The card at hand `index` as it plays (data/battleCards.js; honed if honed), or null. */
     cardAt: (index) => (Number.isInteger(index) && index >= 0 && index < hand.length ? defOf(hand[index]) : null),
     /** Every enemy (fallen ones with health 0), with its shown intent. */
-    enemies: () => enemies.map((e) => ({ ...e, home: copy(e.home), affixes: [...e.affixes], intent: e.intent && { ...e.intent } })),
+    enemies: () => enemies.map((e) => ({ ...e, home: copy(e.home), affixes: [...e.affixes], cracked: [...e.cracked], intent: e.intent && { ...e.intent } })),
     /**
      * Set every enemy's strength (the reserve's too) to what `strengthOf(enemy)` says, `{ attack, charge }`: the
      * Wake may cross a band later on the very turn a battle begins (systems/battleFlow.js createStrengthReaction).
@@ -1750,7 +1823,7 @@ function buildBattle(state) {
      * past the block and dodge you hold; `lethal`: it would be your last).
      */
     previewTurn() {
-      let block = player.block + player.ward; let dodge = player.dodge; let raw = 0; let taken = 0;
+      let { block, ward } = player; let dodge = player.dodge; let raw = 0; let taken = 0;
       for (const e of living()) {
         if (e.intent?.kind !== 'attack' || (e.intent.behind && e.block <= 0)) continue;
         const each = damageOf(attackOf(e, e.intent), player.defense);
@@ -1758,9 +1831,11 @@ function buildBattle(state) {
         raw += each * hits;
         if (dodge > 0) { dodge -= 1; continue; }
         for (let i = 0; i < hits; i++) {
-          const soaked = Math.min(block, each);
+          const soaked = e.intent.past ? 0 : Math.min(block, each);
           block -= soaked;
-          taken += each - soaked;
+          const warded = Math.min(ward, each - soaked);
+          ward -= warded;
+          taken += each - soaked - warded;
         }
       }
       return { raw, taken, lethal: taken >= player.health };
@@ -1778,6 +1853,32 @@ function buildBattle(state) {
       if (!it) return null;
       const each = damageOf(attackOf(e, it), player.defense);
       return { each, taken: player.dodge > 0 ? 0 : Math.max(0, each - player.block - player.ward) };
+    },
+    /**
+     * What an enemy that watches you (data/enemies.js `watch`) would do for each answer, as things stand now:
+     * `{ now, strike, guard, still }`, or null (it shows no such step). `now`: the answer it would give if the turn
+     * ended here. Each: `{ kind, name, total, each, hits, past }` (`total` 0 if it is no blow), with no block or
+     * dodge counted, and `next` (`{ name, total, each, hits }`) if it would bring a blow the turn after.
+     */
+    previewAnswers(id) {
+      const e = enemyById(id);
+      const it = e?.intent;
+      if (!it?.answers) return null;
+      const blow = (foe, step) => {
+        const hits = step.hits ?? 1;
+        const each = step.kind === 'attack' ? damageOf(attackOf(foe, step), player.defense) : 0;
+        return { name: step.name ?? step.kind, total: each * hits, each, hits };
+      };
+      const pattern = patternOf(ENEMY_TYPES[e.type], e.health, e.maxHealth);
+      const out = { now: it.answer };
+      for (const a of ANSWERS) {
+        const step = it.answers[a];
+        // (What it shows next, as strong as this step leaves it and less staggered by a turn.)
+        const next = step.stays ? null : pattern[(e.turns + 1) % pattern.length];
+        const later = { ...e, rage: cap(e.rage + (step.rage ?? 0)), staggered: Math.max(0, e.staggered - 1) };
+        out[a] = { kind: step.kind, ...blow(e, step), past: !!step.past, ...(next?.kind === 'attack' ? { next: blow(later, next) } : {}) };
+      }
+      return out;
     },
     /**
      * What enemy `id`'s shown attack would deal if you had no block or
@@ -1865,7 +1966,7 @@ function buildBattle(state) {
 
   /** The save form. */
   function saveForm() {
-    const foe = (e) => ({ id: e.id, type: e.type, home: copy(e.home), health: e.health, maxHealth: e.maxHealth, attack: e.attack, charge: e.charge, affixes: [...e.affixes] });
+    const foe = (e) => ({ id: e.id, type: e.type, home: copy(e.home), health: e.health, maxHealth: e.maxHealth, attack: e.attack, charge: e.charge, affixes: [...e.affixes], cracked: [...e.cracked] });
     return {
       version: BATTLE_SAVE_VERSION,
       origin: copy(origin),
@@ -1902,13 +2003,19 @@ function bundleProblem(b, ok, name) {
 
 function intentProblem(it) {
   if (it === null) return 'a living enemy must show an intent';
-  return stepProblem(it) ? 'enemy intent is unknown' : null;
+  // What a shown step has beyond its pattern's: the answer it is, of which three, and whether its seal is cracked.
+  const { answer, answers, cracked, ...step } = it && typeof it === 'object' ? it : {};
+  if (answers !== undefined || answer !== undefined) {
+    if (!ANSWERS.includes(answer) || stepProblem({ kind: 'watch', answers })) return 'enemy intent is unknown';
+  }
+  if (cracked !== undefined && (cracked !== true || !step.aspect)) return 'enemy intent is unknown';
+  return stepProblem(step) ? 'enemy intent is unknown' : null;
 }
 
 /** Problem with a saved enemy's strength (`what`: "battle enemy" or "reserve enemy"), or null. */
 function strengthProblem(e, what) {
   const def = ENEMY_TYPES[e.type];
-  const ap = affixesProblem(e.affixes);
+  const ap = affixesProblem(e.affixes) ?? crackedProblem(e.cracked);
   if (ap) return `${what}: ${ap}`;
   // (The most any enemy of its type can have: the furthest tier's, as a site's guard.)
   const most = rankedHealth(Math.round((def.health + MAX_TIER_HEALTH) * GUARD.health), e.affixes);
@@ -2058,7 +2165,7 @@ export function cloneBattle(battle) {
 function stateFrom(data, seedNumber, rules) {
   const p = data.player;
   const h = data.hold ?? null;
-  const foe = (e) => ({ id: e.id, type: e.type, home: copy(e.home), health: e.health, maxHealth: e.maxHealth, attack: e.attack, charge: e.charge, affixes: [...e.affixes] });
+  const foe = (e) => ({ id: e.id, type: e.type, home: copy(e.home), health: e.health, maxHealth: e.maxHealth, attack: e.attack, charge: e.charge, affixes: [...e.affixes], cracked: [...e.cracked] });
   return {
     seedNumber,
     origin: copy(data.origin),

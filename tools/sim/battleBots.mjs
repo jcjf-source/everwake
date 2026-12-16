@@ -51,9 +51,9 @@ import { GUARD } from '../../src/data/guards.js';
 import { PACK } from '../../src/data/encounters.js';
 import { battleCardDef, GLOW_MAX } from '../../src/data/battleCards.js';
 import { itemDef } from '../../src/data/items.js';
-import { ENEMY_TYPES } from '../../src/data/enemies.js';
+import { ASPECT_IDS, ENEMY_TYPES } from '../../src/data/enemies.js';
 import { rankedHealth } from '../../src/data/elites.js';
-import { TIERS, GUARDIAN } from '../../src/data/expeditionTuning.js';
+import { TIERS, GUARDIAN, KEEPERS } from '../../src/data/expeditionTuning.js';
 import { PLAYER_BASE } from '../../src/entities/player.js';
 
 const MAX_ACTIONS = 400;
@@ -118,6 +118,8 @@ export const STYLES = Object.freeze({
  * `type:half` (it comes at half health), and a site's guard (data/guards.js) as `type:guard`; one of a roaming
  * pack (data/encounters.js PACK) is `type:pack`. A guardian (data/enemies.js) keeps its own numbers whatever the
  * tier; `type:bandN` meets it with the Wake in band N (1 Stirring … 4 Breaking), which is what makes it stronger.
+ * Two of the stair's seals are broken by then, so two of its marks are cracked: which is left whole goes round with
+ * the seed, or `type:stone`, `:thorn`, `:iron` says. `type:spare` has every seal broken (a fifth off its health).
  */
 export function start(player, tier, foes, seed) {
   const t = TIERS.find((x) => x.id === tier);
@@ -137,7 +139,12 @@ export function start(player, tier, foes, seed) {
       const def = ENEMY_TYPES[type];
       if (def.guardian) {
         const band = /^band[1-4]$/.test(hurt ?? '') ? Number(hurt.slice(4)) : 0;
-        return { id: i + 1, type, affixes: [], home: { q: i, r: seed % 13 }, maxHealth: def.health, health: def.health, attack: def.attack + band * GUARDIAN.attackPerBand };
+        const spare = hurt === 'spare';
+        const whole = spare ? null : ASPECT_IDS.includes(hurt) ? hurt : ASPECT_IDS[seed % ASPECT_IDS.length];
+        return {
+          id: i + 1, type, affixes: [], home: { q: i, r: seed % 13 }, maxHealth: def.health, health: def.health - (spare ? Math.round(def.health * KEEPERS.wardenHurt) : 0),
+          attack: def.attack + band * GUARDIAN.attackPerBand, cracked: ASPECT_IDS.filter((a) => a !== whole),
+        };
       }
       // A keeper of the stair's seals keeps its own numbers too (data/enemies.js `keeper`), and so does a country's lord.
       if (def.keeper || def.lord) return { id: i + 1, type, affixes: [], home: { q: i, r: seed % 13 }, maxHealth: def.health, health: def.health, attack: def.attack };
@@ -204,6 +211,16 @@ const laidOn = (b) => {
   const grip = living(b).reduce((n, e) => n + e.grip, 0);
   return 1.5 * p.chill + (SPORES_HARM / SPORES_FULL) * p.spores * 0.8 + (grip > 0 ? 1.5 + grip * 0.15 : 0);
 };
+/**
+ * What a blow an enemy drew breath for (data/enemies.js `watch`, left `still`) will cost the turn after, in points of
+ * the bot's own health: it is told a turn ahead, so a bot that sees one turn ahead has to be told of it too. A turn
+ * spent on it stops about LOOMS_MET of it.
+ */
+const LOOMS_MET = 14;
+const looms = (before, x) => (x.outcome() ? 0 : before.reduce((n, id) => {
+  const e = living(x).find((f) => f.id === id);
+  return n + (e && !e.intent.answers ? Math.max(0, (x.previewIntent(id)?.total ?? 0) - LOOMS_MET) : 0);
+}, 0));
 const foeRage = (b) => living(b).reduce((n, e) => n + e.rage, 0);
 
 /**
@@ -243,6 +260,7 @@ function reader(b, extra = null, health = HEALTH_WEIGHT, allow = null) {
   const before = { foes: foeHealth(b), health: b.player().health, used: b.used(), rage: foeRage(b) };
   // What an item spent this turn costs: hurt enough, a little less than it heals; else more, so only to live.
   const price = before.health <= DRINK_AT * b.player().maxHealth ? ITEM_PRICE : LIVE_PRICE;
+  const watching = living(b).filter((e) => e.intent?.answers).map((e) => e.id);
   let best = { score: -Infinity, first: endTurnOf(b) };
   const seen = new Set();
   const value = (x) => {
@@ -252,6 +270,7 @@ function reader(b, extra = null, health = HEALTH_WEIGHT, allow = null) {
       - health * price * spent(before.used, x.used())
       - health * RAGE_BLOWS * Math.max(0, foeRage(x) - before.rage)
       - health * laidOn(x)
+      - (watching.length ? health * looms(watching, x) : 0)
       + (extra ? extra(x) : 0);
   };
   /** The options at `x`, and a Kindled card played as written beside each that would kindle. */
@@ -279,7 +298,7 @@ function reader(b, extra = null, health = HEALTH_WEIGHT, allow = null) {
       const p = y.player();
       const key = JSON.stringify([y.hand().slice().sort(), p.energy, p.block, p.dodge, p.health, p.ward, p.might, p.focus, p.next, y.used(),
         p.attacked, p.guarded, p.skilled, p.played, p.firstUsed, p.struck, p.glow, p.dimmed, p.free, p.edge, p.brace, p.handPlays,
-        y.enemies().map((e) => [e.health, e.block, e.bleed, e.exposed, e.staggered, e.burn, e.lulled, e.grip, e.risen, e.hurt, e.rage]), p.chill, p.spores]);
+        y.enemies().map((e) => [e.health, e.block, e.bleed, e.exposed, e.staggered, e.burn, e.lulled, e.grip, e.risen, e.hurt, e.rage, e.intent?.answer]), p.chill, p.spores]);
       if (seen.has(key)) continue;
       seen.add(key);
       if (depth < 8) walk(y, f, depth + 1);
