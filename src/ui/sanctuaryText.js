@@ -121,9 +121,20 @@ export function storesOf(v) {
   ];
 }
 
-/** The scene's description for a screen reader: the stones, and what has been built there. */
-export function sceneLabel(toolNames) {
-  return toolNames.length
-    ? `The sanctuary: standing stones at dusk. Built here: ${toolNames.join(', ')}.`
-    : 'The sanctuary: standing stones at dusk.';
+const PASS = {
+  dawn: 'Dawn lights the mountains beyond the standing stones.',
+  dusk: 'Dusk settles over the stones and the distant tower.',
+  moon: 'A crescent moon and the northern lights hang over the pass.',
+  rain: 'Rain sweeps across the pass through shafts of sunlight.',
+  storm: 'A red storm breaks over the mountains. Wind drives rain past the gate.',
+};
+
+/** The painting stays at dusk. The 3D view has the sky of this return. */
+export function sceneLabel(toolNames, sky = null) {
+  if (sky) {
+    const built = toolNames.length ? ` The clearing holds ${toolNames.join(', ')}.` : '';
+    return `The Cairn. ${PASS[sky]}${built} Drag to turn or use the station buttons.`;
+  }
+  const built = toolNames.length ? ` Built here: ${toolNames.join(', ')}.` : '';
+  return `The sanctuary: standing stones at dusk.${built}`;
 }

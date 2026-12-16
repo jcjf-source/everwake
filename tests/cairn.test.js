@@ -11,6 +11,7 @@ import { buildingsOf, doResearch } from '../src/systems/research.js';
 import { toolsOf } from '../src/systems/tools.js';
 import { upgradeView, buyUpgrade } from '../src/systems/progression.js';
 import { nextStep } from '../src/ui/sagaText.js';
+import { sceneLabel } from '../src/ui/sanctuaryText.js';
 import { CANDLES, HEART_LIGHTS, STATIONS } from '../src/render/sanctuaryScene.js';
 import { wandererColours } from '../src/render/wandererLook.js';
 import { marks, plots, sites, tools } from '../src/render/cairn/plan.js';
@@ -31,6 +32,10 @@ test('the pass keeps one sky from arrival through the rite and every station', (
     const v = { banner: { band: bandIndexAt(wake) } };
     const { sky } = cairnVisit(v, { stage: 'arrival' });
     assert.equal(sky.name, weather[i]);
+    const description = sceneLabel(['Lantern', 'Herb garden'], sky.name);
+    assert.match(description, [/dawn/i, /dusk/i, /crescent moon/i, /rain sweeps/i, /red storm/i][i]);
+    assert.match(description, /Lantern.*Herb garden.*station buttons/);
+    assert.doesNotMatch(description, /undefined|\.\./);
     assert.equal(cairnVisit(v, { stage: 'rite' }).sky, sky);
     for (const open of shown) assert.equal(cairnVisit(v, { open }).sky, sky);
     const file = `cairn-${sky.name}.webp`;

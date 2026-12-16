@@ -11,6 +11,7 @@ This file records notable project changes, newest first. There are no releases y
 
 ### The Cairn
 - Look through the gate at the pass. The highest Wake you reached on the journey sets the sky for your stay, from a clear dawn to a red storm over the peaks.
+- Screen readers describe the current sky over the Cairn along with the tools and buildings in the clearing.
 - Watch crows wheel over the valley. Gusts catch the banner, sweep leaves past the fire and carry the spray of the falls. From Surging onwards, the birds take shelter and rain crosses the pass. Sound volume controls the weather. Reduced motion keeps the scene still.
 - Drag the sanctuary to look around, or pick a building, stone or the Wanderer beside the fire. The station bar also works with a keyboard.
 - Preview all three sites at the Workbench before spending materials. Completed buildings and researched tools stay in the world. New ranks light the silver inlays in the Insight stone.

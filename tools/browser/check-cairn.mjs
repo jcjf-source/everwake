@@ -83,6 +83,7 @@ try {
   await render();
   const rain = '/assets/sanctuary/cairn-rain.webp';
   assert.equal(await ev(`${horizon}.dataset.sky`), 'rain', 'Surging brings rain to the pass');
+  assert.match(await ev(`${canvas}.getAttribute('aria-label')`), /rain sweeps/i);
   assert.ok(await until(async () => (await skies()).includes(rain)), 'the rain backdrop loaded');
   assert.deepEqual([...new Set(await skies())], [rain], 'only the current sky loads');
   assert.equal(await ev(`getComputedStyle(${horizon}).pointerEvents`), 'none');
@@ -142,6 +143,7 @@ try {
   await shot('preview');
   await click('#build-list button[data-key="research:herbGarden"]');
   await see('#build-list [data-preview][data-state="built"]');
+  assert.match(await ev(`${canvas}.getAttribute('aria-label')`), /rain sweeps.*herb garden/i);
   assert.equal(await ev('document.activeElement.dataset.site'), 'herbGarden');
   await shot('planted');
   console.log('ok  preview, purchase and focus');
