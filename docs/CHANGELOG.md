@@ -5,6 +5,19 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The opening, and a sanctuary that keeps count
+- **A new world opens with a story.** The first time a player begins a world, five short beats are told over the sanctuary at night before the first step: the land sleeps, it stirs where you walk, others set out before you, a stair goes down behind three seals, and then the goal. The picture drifts and its light comes up beat by beat; a tap moves on, Skip or Escape ends it. It says nothing the lore keeps back (`ui/prologueText.js`). Heard to its end, the map does not repeat the goal over the land; skipped, it does.
+- **The ring of stones keeps count of the world.** Six deeds, each with a mark cut on a stone of the sanctuary: come home before the Wake breaks, beat a site's guard, the three seals of the stair, and the Stair-warden (a crown of rays round the great stone's sun). A mark is dark until its deed is done and burns gold after. They are read from the quests done and the keepers fallen (`systems/saga.js`): nothing new is saved, nothing is given or taken, and an old save shows its stones at once.
+- **Coming home is told in three parts.** The arrival card speaks in the place's own voice (a line chosen by how the expedition went) and has one way on, Continue. Then the place answers, for a few seconds, hurried by a tap: the insight banked rises from the fire into the great stone while the balance counts up, each stone newly lit is named as it kindles, and a station is uncovered. Then home: the card is the place itself, with the stones lit so far and the one thing worth doing next, and a light stands on that station. Opening a station or setting out at any point settles all of it at once.
+- **Stations come one at a time.** None on the first return (the stone and its insight are enough), then one a visit, the armoury first when there is gear to see to. A station not yet uncovered lies in shadow in the scene. (Before, both could open on the first return, with two "New" marks, three counts and a hint at once.) The Menu's "Show everything" still opens them all.
+- **The gate has the road ahead:** the six stones, the next one in full with its advice, what it pays, and where the keeps still held or the stair lie from the sanctuary. The strip of stones on the card, and any mark in the scene, opens it.
+- **Setting out has an aim.** The dark says which expedition this is and names the next stone to light.
+- **The place is alive:** the hearth's flame moves and stands taller as the Company's Ledger fills, fireflies drift in the grass, and after a fall the scene's colour comes back as you go on.
+- **Gone:** the first-return hint ("Home"), which the guide replaces; a newly uncovered station's hint shows only when its uncovering was skipped.
+- **The new-world screen** is headed "Who sets out?".
+- **Checks:** `tools/browser/check-world.mjs` walks the opening (a tap, then Skip) and a newcomer's first return (`teach=1`): arrival, rite, home, the road ahead and setting out. 14 new unit tests (`tests/saga.test.js`).
+- **Saves:** unchanged. Which stones and reports this browser has seen is kept with the first-time hints (`everwake-seen`), so "Teach me again" replays them.
+
 ### "Beyond you" means it
 - **The word for a fight was far too gloomy.** In the battle lab, 160 of the 174 fights that read "beyond you" were won at least nine times in ten. The estimate (`systems/threat.js`) left out the bar's free action, and that a stag's charge breaks on your block, and it read a pack as if every one of it could be struck at once.
 - **Its numbers are now fitted to what fights cost.** "Beyond you" is a fight you may well lose, or win only with your health and healing spent; "dangerous" costs about half your health or more. The same word decides which lone beasts keep out of your way.

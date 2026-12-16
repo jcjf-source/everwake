@@ -1,6 +1,7 @@
 /**
  * Setting out (main.js onSetOut): the screen fades to black, says where you
- * are going ("Entering the Outer Wilds"), and fades in on the map.
+ * are going ("Entering the Outer Wilds", with which expedition it is over the
+ * words and the next stone to light under them), and fades in on the map.
  *
  * The veil is a modal `<dialog>`, so it is drawn over the sanctuary screen
  * (also modal) and takes every tap and key while it is up. `cover` fades to
@@ -11,9 +12,12 @@
  */
 const TIMES = Object.freeze({ fade: 700, words: 600, hold: 1500, out: 500, open: 900 });
 const STILL = Object.freeze({ fade: 0, words: 0, hold: 1400, out: 0, open: 0 });
+const READ_MS = 900;
 
 export function createCrossingVeil(dialog, { motion = true } = {}) {
   const words = dialog.querySelector('.crossing__words');
+  const kicker = dialog.querySelector('.crossing__kicker');
+  const sub = dialog.querySelector('.crossing__sub');
   const t = () => ((typeof motion === 'function' ? motion() : motion) ? TIMES : STILL);
   let skip = null;
   dialog.addEventListener('cancel', (e) => { e.preventDefault(); skip?.(); });
@@ -31,9 +35,12 @@ export function createCrossingVeil(dialog, { motion = true } = {}) {
   return {
     get isOpen() { return dialog.open; },
     /** Fade to black over whatever is up; resolves once the screen is black. */
-    async cover(text) {
+    async cover(text, { kicker: over = '', sub: under = '' } = {}) {
       const times = t();
       words.textContent = text;
+      // Which expedition this is, over the words, and what it is for, under them (ui/sagaText.js departure).
+      if (kicker) kicker.textContent = over;
+      if (sub) sub.textContent = under;
       dialog.style.setProperty('--crossing-fade', `${times.fade}ms`);
       dialog.style.setProperty('--crossing-words', `${times.words}ms`);
       dialog.dataset.phase = '';
@@ -47,7 +54,7 @@ export function createCrossingVeil(dialog, { motion = true } = {}) {
       const times = t();
       dialog.dataset.phase = 'words';
       await wait(times.words);
-      await hold(times.hold);
+      await hold(times.hold + (sub?.textContent ? READ_MS : 0)); // (longer when there is a line to read under the words)
       dialog.dataset.phase = 'dark';
       await wait(times.out);
       dialog.style.setProperty('--crossing-fade', `${times.open}ms`);

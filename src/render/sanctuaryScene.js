@@ -10,6 +10,14 @@
  * the open station glows softly. Each tool researched at the workbench is a
  * layer of its own (`data-tool`), shown in the scene once it is built.
  *
+ * The place also keeps a record of the world's long road (systems/saga.js):
+ * five stones of the ring each carry a mark (`data-stone`), carved and dark
+ * until its deed is done and burning gold after, and the last deed puts a
+ * crown of rays round the great stone's sun. A station not yet opened lies
+ * in shadow (`data-shade`) until it is uncovered. The hearth's flame moves,
+ * fireflies drift in the grass, and the fire stands taller as the Company's
+ * Ledger fills (`fire`, 0 to 1).
+ *
  * SVG markup in a 1600 × 1000 box (`VIEW`), shown with
  * `preserveAspectRatio="xMidYMid slice"`; the stations' buttons are placed
  * over it at `STATIONS[id].at`, in the same box (ui/sanctuaryPanel.js).
@@ -46,6 +54,46 @@ export const TOOL_LAYERS = Object.freeze({
   raft: Object.freeze({ label: [148, 895] }),
   picks: Object.freeze({ label: [1165, 792] }),
 });
+
+/**
+ * Where each stone's mark is cut (systems/saga.js SAGA_IDS): `at` its middle, `d` its lines in a box some
+ * 44 units across round 0,0. The first two stand nearest the middle of the ring, so a narrow screen (which
+ * shows only the middle of the scene) sees them lit first. The last deed's mark is the crown round the sun.
+ */
+export const STONE_MARKS = Object.freeze({
+  home: Object.freeze({ at: [683, 452], d: 'M-15 16V-3L0-17L15-3V16M-5 16V5H5V16' }),
+  guard: Object.freeze({ at: [921, 444], d: 'M-13-16H13V1C13 11 0 19 0 19C0 19-13 11-13 1ZM0-16V19' }),
+  seal1: Object.freeze({ at: [604, 452], d: 'M0-19L13-5L0 9L-13-5ZM0 14V21' }),
+  seal2: Object.freeze({ at: [1003, 418], d: 'M0-19L13-5L0 9L-13-5ZM-5 14V21M5 14V21' }),
+  seal3: Object.freeze({ at: [1092, 452], d: 'M0-19L13-5L0 9L-13-5ZM-9 14V21M0 14V21M9 14V21' }),
+  warden: Object.freeze({ at: [800, 365], crown: true, d: crownPath(84, 104, 16) }),
+});
+export const STONE_IDS = Object.freeze(Object.keys(STONE_MARKS));
+
+/** A crown of `n` rays from radius `r0` to `r1` round 0,0, as a path. */
+function crownPath(r0, r1, n) {
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+    const long = i % 2 === 0 ? r1 : (r0 + r1) / 2;
+    d += `M${(Math.cos(a) * r0).toFixed(1)} ${(Math.sin(a) * r0).toFixed(1)}L${(Math.cos(a) * long).toFixed(1)} ${(Math.sin(a) * long).toFixed(1)}`;
+  }
+  return d;
+}
+
+/** The shadow over a station not yet opened: an ellipse `[cx, cy, rx, ry]` over its landmark. */
+export const SHADES = Object.freeze({
+  workbench: Object.freeze([588, 700, 185, 135]),
+  armoury: Object.freeze([1118, 668, 175, 185]),
+});
+
+/** Fireflies in the grass: [x, y, delaySec, durSec, driftX, driftY]. */
+const FIREFLIES = [
+  [118, 842, 0.0, 7.5, 36, -22], [246, 905, 2.2, 9.0, -28, -30], [402, 868, 4.1, 8.2, 22, -18],
+  [506, 930, 1.3, 10.0, 30, -26], [612, 596, 5.2, 8.8, -18, -14], [958, 612, 3.0, 9.4, 20, -16],
+  [1088, 902, 0.8, 8.6, -32, -24], [1232, 856, 4.6, 7.8, 26, -20], [1348, 716, 2.7, 9.8, -22, -28],
+  [1466, 884, 6.0, 8.4, 18, -22], [1296, 566, 1.9, 10.4, -16, -12], [338, 640, 3.7, 9.2, 24, -18],
+];
 
 const hex = (c) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
@@ -121,9 +169,11 @@ const TOOL_ART = {
 /**
  * The scene's markup (the inside of an `<svg viewBox="0 0 1600 1000">`).
  * `band`: the Wake's band at its peak (0 Quiet … 4 Breaking); `tools`: the tool ids built (data/research.js);
- * `idPrefix`: makes the gradients' ids the page's own.
+ * `idPrefix`: makes the gradients' ids the page's own; `saga`: the stones of the ring, `[{ id, lit }]`
+ * (systems/saga.js: only those given are cut); `shaded`: the stations still in shadow (`SHADES`); `fire`: how
+ * tall the hearth's fire stands, 0 to 1.
  */
-export function sanctuarySceneMarkup({ band = 0, tools = [], idPrefix = 'ss' } = {}) {
+export function sanctuarySceneMarkup({ band = 0, tools = [], idPrefix = 'ss', saga = [], shaded = [], fire = 0 } = {}) {
   const clamped = Math.max(0, Math.min(SKIES.length - 1, band | 0));
   const sky = SKIES[clamped];
   const id = (s) => `${idPrefix}-${s}`;
@@ -133,6 +183,26 @@ export function sanctuarySceneMarkup({ band = 0, tools = [], idPrefix = 'ss' } =
     const [lx, ly] = TOOL_LAYERS[t].label;
     return `<g class="ss-tool" data-tool="${t}">${TOOL_ART[t]()}<g class="ss-tag" transform="translate(${lx} ${ly})"><rect x="-4" y="-21" width="${toolTagWidth(t)}" height="28" rx="5"/><text x="8" y="-2">Built: ${TOOL_TAGS[t]}</text></g></g>`;
   };
+  const stones = saga.filter((x) => STONE_MARKS[x?.id]).map((x) => {
+    const m = STONE_MARKS[x.id];
+    const [cx, cy] = m.at;
+    // Each mark is cut twice (the shadow of the cut, then its line), with a soft light behind it and a ring that bursts as it is lit.
+    return `<g class="ss-stone-mark${m.crown ? ' ss-stone-mark--crown' : ''}${x.lit ? ' is-lit' : ''}" data-stone="${x.id}" transform="translate(${cx} ${cy})${m.crown ? '' : ' scale(1.2)'}">`
+      + `<circle r="${m.crown ? 128 : 46}" class="ss-mark-glow"/>`
+      + `<path d="${m.d}" class="ss-mark-cut" transform="translate(1.5 2)"/>`
+      + `<path d="${m.d}" class="ss-mark-line"/>`
+      + `<circle r="${m.crown ? 96 : 26}" class="ss-mark-burst"/>`
+      // (The crown is not tapped: it lies on the great stone, which is the Insight stone's own.)
+      + (m.crown ? '' : '<circle r="30" class="ss-mark-hit"><title></title></circle>') + '</g>';
+  }).join('');
+  const shades = Object.keys(SHADES).map((k) => {
+    const [cx, cy, rx, ry] = SHADES[k];
+    return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" class="ss-shade${shaded.includes(k) ? ' is-down' : ''}" data-shade="${k}"/>`;
+  }).join('');
+  const fireflies = FIREFLIES.map(([x, y, delay, dur, dx, dy]) =>
+    `<circle cx="${x}" cy="${y}" r="2.6" class="ss-firefly" style="--delay:${delay}s;--dur:${dur}s;--dx:${dx}px;--dy:${dy}px"/>`
+  ).join('');
+  const tall = Math.max(0, Math.min(1, Number(fire) || 0));
   const embers = EMBERS.map(([x, y, r, delay, dur, dx]) =>
     `<circle cx="${x}" cy="${y}" r="${r}" class="ss-ember" style="--delay:${delay}s;--dur:${dur}s;--dx:${dx}px"/>`
   ).join('');
@@ -173,6 +243,17 @@ export function sanctuarySceneMarkup({ band = 0, tools = [], idPrefix = 'ss' } =
       <stop offset="0.55" stop-color="#a8cbc5" stop-opacity="0.05"/>
       <stop offset="1" stop-color="#a8cbc5" stop-opacity="0"/>
     </linearGradient>
+    <radialGradient id="${id('shade')}">
+      <stop offset="0" stop-color="#05090b" stop-opacity="0.86"/>
+      <stop offset="0.62" stop-color="#05090b" stop-opacity="0.7"/>
+      <stop offset="1" stop-color="#05090b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="${id('flame')}" cx="0.5" cy="0.8" r="0.7">
+      <stop offset="0" stop-color="#fff0b8" stop-opacity="0.95"/>
+      <stop offset="0.4" stop-color="#ffb347" stop-opacity="0.7"/>
+      <stop offset="1" stop-color="#e2531b" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="${id('soft')}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
     <linearGradient id="${id('vignette')}" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#070d0c" stop-opacity="0.42"/>
       <stop offset="0.22" stop-color="#070d0c" stop-opacity="0"/>
@@ -180,7 +261,7 @@ export function sanctuarySceneMarkup({ band = 0, tools = [], idPrefix = 'ss' } =
       <stop offset="1" stop-color="#070d0c" stop-opacity="0.35"/>
     </linearGradient>
   </defs>
-  <g class="ss-root" id="${id('root')}" style="--ss-warm:url(#${id('warm')});--ss-bounce:url(#${id('bounce')});--ss-gold:url(#${id('gold')});--ss-gate:url(#${id('gatelight')});--ss-mist:url(#${id('mist')})">
+  <g class="ss-root" id="${id('root')}" style="--ss-warm:url(#${id('warm')});--ss-bounce:url(#${id('bounce')});--ss-gold:url(#${id('gold')});--ss-gate:url(#${id('gatelight')});--ss-mist:url(#${id('mist')});--ss-shade:url(#${id('shade')});--ss-flame:url(#${id('flame')});--ss-soft:url(#${id('soft')});--fire:${(0.86 + tall * 0.4).toFixed(2)}">
     <image href="assets/sanctuary/sanctuary.webp" x="0" y="0" width="1600" height="1000" preserveAspectRatio="xMidYMid slice" class="ss-painting"/>
     <rect width="1600" height="640" fill="url(#${id('sky')})" class="ss-sky-wash"/>
     <polygon points="0,0 560,0 1060,560 560,620 0,240" fill="url(#${id('moonbeam')})" class="ss-moonbeam"/>
@@ -194,7 +275,18 @@ export function sanctuarySceneMarkup({ band = 0, tools = [], idPrefix = 'ss' } =
       <circle cx="1513" cy="540" r="40" class="ss-lantern-halo ss-lantern-halo--path2"/>
     </g>
     ${STATION_IDS.map((s) => `<g class="ss-station" data-station="${s}">${STATION_ART[s]()}</g>`).join('')}
+    <g class="ss-stones">${stones}</g>
+    <g class="ss-flames" aria-hidden="true" transform="translate(800 812)">
+      <g class="ss-flames__size">
+        <path d="M0 0C-34-28-30-70-6-112C-2-84 22-74 26-40C30-18 18-6 0 0Z" class="ss-flame ss-flame--a"/>
+        <path d="M-10 0C-30-22-22-52-12-78C-6-58 8-50 8-28C8-12 0-4-10 0Z" class="ss-flame ss-flame--b"/>
+        <path d="M12 0C0-18 4-44 18-66C20-48 32-40 30-22C28-10 22-4 12 0Z" class="ss-flame ss-flame--c"/>
+      </g>
+    </g>
     <g class="ss-embers" aria-hidden="true">${embers}</g>
+    <g class="ss-fireflies" aria-hidden="true">${fireflies}</g>
+    <g class="ss-shades" aria-hidden="true">${shades}</g>
+    <g class="ss-motes" aria-hidden="true"></g>
     ${TOOL_IDS.filter((t) => built.has(t)).map(toolLayer).join('')}
     <rect width="1600" height="1000" fill="url(#${id('vignette')})" class="ss-vignette"/>
   </g>`;

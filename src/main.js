@@ -1664,7 +1664,7 @@ async function boot() {
     }
     if (eventPanel.open && sceneEvent(game)) hints.once('scene', hintText.HINTS.scene);
     if (eventPanel.open && scenePick(game)?.pool === 'technique') hints.once('technique', hintText.HINTS.technique);
-    if (game.expedition.status === 'ended' && sanctuaryPanel.open) hints.once('sanctuary', hintText.HINTS.sanctuary);
+    // (The sanctuary needs no hint of its own: coming home is told a part at a time, ui/sanctuaryPanel.js.)
     // A hint follows whatever dialog is now on top.
     hints.replace();
   }
@@ -2499,14 +2499,18 @@ async function boot() {
     }
     const next = newGame(seed);
     wanderer.chooseWanderer(next, choice); // its first moment: the background is taken on at once
+    // The first world a player begins opens with a few lines over the sanctuary at night (ui/prologue.js); the
+    // fade to black then comes down over its last picture.
+    const told = seen.first('prologue') && (await prologue.play());
     // Fade to black over the screens, make the world unseen, then say where you are and fade in on the map.
-    await crossing.cover('Entering the Outer Wilds');
+    await crossing.cover('Entering the Outer Wilds', { kicker: 'Expedition 1' });
+    prologue.close();
     // From the main menu its music is not cut off: it plays on as the new world's first track (audio/music.js).
     titleLingers = startPanel.open;
     newWorldPanel.close();
     worldPanel.close();
     adopt(next, worldFx.GOAL);
-    beginNewWorld();
+    beginNewWorld({ told });
     await crossing.reveal();
     refresh(); // the goal, held while the veil was up, is shown now
     return true;
@@ -2703,6 +2707,9 @@ async function boot() {
   // Not a turn; saved straight after. A background taken on at once (a new world's first moment) can change health.
   const wanderer = await import('./systems/wanderer.js');
   const ledger = await import('./systems/ledger.js');
+  const saga = await import('./systems/saga.js');
+  const sagaText = await import('./ui/sagaText.js');
+  const { LEDGER_STEPS } = await import('./data/ledger.js');
   const wandererHandlers = {
     choice: () => wanderer.wandererOf(game),
     // A background the Company's Ledger hasn't opened yet: the step that opens it (systems/ledger.js).
@@ -2722,13 +2729,20 @@ async function boot() {
    * crossing is gone). Only here: not on setting out again, and not when a saved game is continued. The readout
    * says it too, in place of the hint on how to move, until the first tap.
    */
-  function beginNewWorld() {
+  function beginNewWorld({ told = false } = {}) {
     readoutText = worldFx.GOAL;
     refresh();
-    momentCard.show(worldFx.GOAL_MOMENT);
+    // (The opening, heard to its end, has just said it: ui/prologue.js. The readout keeps it.)
+    if (!told) momentCard.show(worldFx.GOAL_MOMENT);
   }
   const { createCrossingVeil } = await import('./ui/crossingVeil.js');
   const crossing = createCrossingVeil(document.getElementById('crossing-veil'), { motion });
+  const { createPrologue } = await import('./ui/prologue.js');
+  const prologue = createPrologue({
+    dialog: document.getElementById('prologue'),
+    line: document.getElementById('prologue-line'),
+    skip: document.getElementById('prologue-skip'),
+  });
 
   // The new-world screen (ui/newWorldPanel.js): who sets out, and the seed, then straight into the Outer Wilds.
   const [{ createNewWorldPanel }, { DEFAULT_WANDERER }] = await Promise.all([import('./ui/newWorldPanel.js'), import('./data/wanderer.js')]);
@@ -2801,6 +2815,19 @@ async function boot() {
       arrivalTiles: document.getElementById('arrival-tiles'),
       arrivalReport: document.getElementById('arrival-report'),
       arrivalDismiss: document.getElementById('arrival-dismiss'),
+      // Coming home (the voice of the place, the stones lit, the one thing to do next) and the gate's road ahead.
+      arrivalVoice: document.getElementById('arrival-voice'),
+      saga: document.getElementById('arrival-saga'),
+      sagaPips: document.getElementById('saga-pips'),
+      sagaText: document.getElementById('saga-text'),
+      go: document.getElementById('arrival-go'),
+      goText: document.getElementById('arrival-go-text'),
+      rite: document.getElementById('sanctuary-rite'),
+      riteKicker: document.getElementById('rite-kicker'),
+      riteTitle: document.getElementById('rite-title'),
+      riteLine: document.getElementById('rite-line'),
+      roadNote: document.getElementById('road-note'),
+      road: document.getElementById('road-list'),
       kicker: document.getElementById('report-kicker'),
       tiles: document.getElementById('report-tiles'),
       highlights: document.getElementById('report-highlights'),
@@ -2819,7 +2846,15 @@ async function boot() {
       // Tabs open as they are needed, and a newly opened one is told once (ui/hintText.js).
       seen,
       onNewTab: (name) => hints.once(name, hintText.HINTS[name]),
+      onSound: (name) => sfx?.play(name),
       view: () => ({
+        // The stones of the ring (systems/saga.js), the keeps still held and the way to the stair, for the gate's road ahead.
+        world: world.seed,
+        saga: saga.sagaOf(game),
+        keeps: keepersOf(game).filter((k) => k.health > 0).map((k) => ({ name: ENEMY_TYPES[k.type].name, where: bearings.wayTo(world.sanctuary, k.site) })),
+        pass: world.pass ? bearings.wayTo(world.sanctuary, world.pass.at) : null,
+        // How tall the hearth's fire stands: the Company's Ledger, as a share of its steps passed.
+        fire: ledger.ledgerOf(game).passed.length / Math.max(1, LEDGER_STEPS.length),
         // A new game not yet set out has no report: the screen says where you are, and the first expedition is next.
         waiting: isWaiting(game),
         report: isWaiting(game) ? null : lastReport(game), earlier: game.progress.history.slice(0, -1), insight: game.progress.insight, upgrades: upgradeView(game), requisitions: sanctuaryPrep.requisitionView(game), armory: sanctuaryPrep.armoryView(game), hearts: anomalyText.heartSocketText(hearts.heartView(game)), next: isWaiting(game) ? 1 : game.expedition.number + 1,
@@ -2933,7 +2968,7 @@ async function boot() {
         useGame(game); // a new expedition has a new player
         autosave();
         // Fade to black over the sanctuary, turn to the map unseen, then say where you are going and fade in.
-        await crossing.cover('Entering the Outer Wilds');
+        await crossing.cover('Entering the Outer Wilds', sagaText.departure(game.expedition.number, saga.sagaOf(game)));
         sanctuaryPanel.close();
         if (!first) readoutText = clockText.describeEvents(r.events);
         const stirred = stirredOf(game);

@@ -347,8 +347,8 @@
   <!-- A new world (ui/newWorldPanel.js): who sets out and the seed (locked until Edit), then Set out, straight into the Outer Wilds. -->
   <dialog id="newworld-dialog" class="world-dialog newworld-dialog" aria-labelledby="newworld-title" aria-describedby="newworld-summary">
     <form id="newworld-form" class="world-dialog__form" method="dialog" novalidate>
-      <h2 id="newworld-title">A new world</h2>
-      <p id="newworld-summary" class="world-dialog__current">Who sets out? Choose a look and a background. You can change them at the sanctuary between expeditions.</p>
+      <h2 id="newworld-title">Who sets out?</h2>
+      <p id="newworld-summary" class="world-dialog__current">The Company’s ledger lies open at a blank line. Choose a look and a background: both can be changed at the sanctuary between expeditions.</p>
       <div class="newworld__body">
         <div id="newworld-wanderer"></div>
       </div>
@@ -564,16 +564,34 @@
           <button type="button" id="sanctuary-world" class="hud-button" aria-haspopup="dialog"
                   title="Menu: world, save and settings">Menu</button>
         </div>
+        <!-- The card at the head of the screen. As you arrive (data-stage="arrival") it is the expedition in short;
+             once you go on (data-stage="home") it is the place: the stones lit, and the one thing to do next. -->
         <section id="sanctuary-arrival" class="arrival" aria-labelledby="report-title">
           <p id="report-kicker" class="arrival__kicker"></p>
           <h2 id="report-title" class="arrival__title"></h2>
+          <p id="arrival-voice" class="arrival__voice"></p>
           <p id="arrival-line" class="arrival__line"></p>
           <ul id="arrival-tiles" class="report-tiles arrival__tiles" aria-label="The expedition in numbers"></ul>
+          <button type="button" id="arrival-saga" class="saga-strip" aria-controls="panel-gate">
+            <span id="saga-pips" class="saga-strip__pips" aria-hidden="true"></span>
+            <span id="saga-text" class="saga-strip__text"></span>
+          </button>
+          <button type="button" id="arrival-go" class="arrival__guide">
+            <span id="arrival-go-text" class="arrival__guide-text"></span>
+            <span class="arrival__guide-arrow" aria-hidden="true">→</span>
+          </button>
           <div class="arrival__actions">
+            <button type="button" id="arrival-dismiss" class="hud-button hud-button--primary hud-button--small">Continue</button>
             <button type="button" id="arrival-report" class="hud-button hud-button--small" aria-controls="panel-report">Full report</button>
-            <button type="button" id="arrival-dismiss" class="hud-button hud-button--small">Dismiss</button>
           </div>
         </section>
+        <!-- What is said while the place answers your return: insight banked, a stone lit, a station uncovered. -->
+        <div id="sanctuary-rite" class="rite" role="status" aria-live="polite" hidden>
+          <p id="rite-kicker" class="rite__kicker"></p>
+          <p id="rite-title" class="rite__title"></p>
+          <p id="rite-line" class="rite__line"></p>
+          <p class="rite__hurry">Tap to go on</p>
+        </div>
         <div class="hint-dock"></div>
         <div id="sanctuary-stations" class="sanctuary__stations" role="group" aria-label="The sanctuary">
           <button type="button" class="station" id="station-tent" data-station="tent" aria-controls="panel-wanderer">
@@ -660,6 +678,9 @@
             <p class="world-dialog__note">Your look changes at once. Your background is taken on as you set out, and kept for the whole expedition.</p>
           </section>
           <section id="panel-gate" class="station-panel__part" data-station="gate" hidden>
+            <h3 id="road-heading" class="pack-heading">The road ahead</h3>
+            <p id="road-note" class="world-dialog__current"></p>
+            <ol id="road-list" class="road-list" aria-labelledby="road-heading"></ol>
             <h3 id="lead-heading" class="pack-heading" hidden>Open leads</h3>
             <ul id="lead-list" class="pack-list" aria-labelledby="lead-heading" hidden></ul>
             <h3 id="start-heading" class="pack-heading" hidden>Set out from</h3>
@@ -674,9 +695,40 @@
     </div>
   </dialog>
 
+  <!-- The opening of a new world: a few lines over the sanctuary at night, then the goal (ui/prologue.js). -->
+  <dialog id="prologue" class="prologue" aria-label="The opening" data-shot="dark">
+    <div class="prologue__world" aria-hidden="true">
+      <svg class="prologue__scene" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" focusable="false">
+        <defs>
+          <radialGradient id="prologue-dark"><stop offset="0" stop-color="#04070a" stop-opacity="0.94"/><stop offset="0.5" stop-color="#04070a" stop-opacity="0.72"/><stop offset="1" stop-color="#04070a" stop-opacity="0"/></radialGradient>
+          <filter id="prologue-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9"/></filter>
+          <radialGradient id="prologue-gold"><stop offset="0" stop-color="#ffe6a8" stop-opacity="0.9"/><stop offset="0.4" stop-color="#f0a44a" stop-opacity="0.4"/><stop offset="1" stop-color="#f0a44a" stop-opacity="0"/></radialGradient>
+        </defs>
+        <image href="assets/sanctuary/sanctuary.webp" x="0" y="0" width="1600" height="1000" preserveAspectRatio="xMidYMid slice"/>
+        <ellipse class="prologue__unlit prologue__unlit--fire" cx="800" cy="790" rx="420" ry="250" fill="url(#prologue-dark)"/>
+        <ellipse class="prologue__unlit prologue__unlit--tent" cx="330" cy="620" rx="320" ry="250" fill="url(#prologue-dark)"/>
+        <ellipse class="prologue__unlit prologue__unlit--path" cx="1340" cy="500" rx="330" ry="230" fill="url(#prologue-dark)"/>
+        <!-- The great stone's face with its sun not yet lit: the stone's own shape, in its own shadow colour. -->
+        <path class="prologue__unlit prologue__unlit--rune" d="M748 322L766 232L818 208L850 246L864 420L872 566L736 578L740 420Z" fill="#232a2d" filter="url(#prologue-blur)"/>
+        <circle class="prologue__rune" cx="800" cy="365" r="210" fill="url(#prologue-gold)"/>
+      </svg>
+    </div>
+    <div class="prologue__night" aria-hidden="true"></div>
+    <div class="prologue__wake" aria-hidden="true"></div>
+    <div class="prologue__words" tabindex="-1" autofocus>
+      <p id="prologue-line" class="prologue__line" aria-live="assertive"></p>
+      <p class="prologue__hint" aria-hidden="true">Tap to go on</p>
+    </div>
+    <button type="button" id="prologue-skip" class="hud-button hud-button--small prologue__skip">Skip</button>
+  </dialog>
+
   <!-- Setting out: fade to black, where you are going, fade in on the map (ui/crossingVeil.js). -->
   <dialog id="crossing-veil" class="crossing" aria-labelledby="crossing-words">
-    <p id="crossing-words" class="crossing__words" aria-live="assertive"></p>
+    <div class="crossing__text" aria-live="assertive">
+      <p class="crossing__kicker"></p>
+      <p id="crossing-words" class="crossing__words"></p>
+      <p class="crossing__sub"></p>
+    </div>
   </dialog>
 
 

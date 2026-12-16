@@ -153,7 +153,7 @@ export async function startSession({ serverPort = Number(process.env.EVERWAKE_PO
   /**
    * Go on from the main menu once it is up (start-up time varies, so it is waited for): Continue is pressed, and the
    * menu is waited out. With no save there is no Continue: New world, then the new-world screen's Set out as it
-   * stands, and the crossing into the Outer Wilds is waited out.
+   * stands (the opening, if it plays, is skipped), and the crossing into the Outer Wilds is waited out.
    * @returns {Promise<boolean>} whether the menu came up
    */
   async function passMenu() {
@@ -169,6 +169,8 @@ export async function startSession({ serverPort = Number(process.env.EVERWAKE_PO
       await until(() => ev(`document.getElementById('newworld-dialog').open`), 3000);
       await wait(500); // (it slides in, css/motion.css: click once it has stopped)
       await click('#newworld-go');
+      // A first world opens with the opening (ui/prologue.js; not with `all=1`): leave it by its Skip.
+      if (await until(() => ev(`!!document.getElementById('prologue')?.open`), 1200)) await click('#prologue-skip');
       await until(() => ev(`!document.getElementById('newworld-dialog').open && !document.getElementById('crossing-veil').open`), 10000);
     } else await click('#start-continue');
     await until(async () => !(await startOpen()), 5000);

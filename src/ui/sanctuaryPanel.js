@@ -26,17 +26,34 @@
  *  - the tent: the wanderer picker (ui/wandererPicker.js);
  *  - the gate: open leads, where to set out from (W09), and Set out.
  *
+ * Coming home is told in three parts (`data-stage` on the dialog). First the
+ * arrival: the card says how the expedition went, in the place's own voice,
+ * with Continue. Then the rite, a few seconds long and hurried by a tap: the
+ * insight banked rises from the fire into the great stone, each stone of the
+ * ring whose deed is newly done is lit (systems/saga.js), and at most one
+ * station is uncovered. Then home: the card is the place itself, with the
+ * stones lit so far and the one thing worth doing next, and a light stands on
+ * that station. Opening a station or setting out at any point settles the
+ * rite at once: nothing is ever waited for.
+ *
+ * Stations come one at a time: none on the first return (the stone and its
+ * insight are enough to learn), then one a visit, the armoury first when
+ * there is gear to see to. A station not yet uncovered lies in shadow.
+ *
  * Between expeditions nothing can happen in the world, so the dialog cannot
  * be dismissed. Every action re-renders in place and keeps focus on the
  * same button (or the first one enabled near it). The view comes from
  * main.js, so the panel holds no game state. The workbench and armoury open
- * as they are needed (ui/firstTime.js keys `tab:workshop`, `tab:prepare`).
+ * as they are needed (ui/firstTime.js keys `tab:workshop`, `tab:prepare`);
+ * which stones this browser has seen lit, and which reports it has seen
+ * banked, are kept there too (`stone:<world>:<id>`, `banked:<world>:<n>`).
  */
 import {
   reportTitle, reportSummary, reportTiles, reportDetails, reportKicker, reportHighlights, reportBests, describeInsight, describeBalance, upgradeRow, setOutText, startRow,
 } from './expeditionText.js';
 import { sanctuarySceneMarkup, STATIONS, VIEW } from '../render/sanctuaryScene.js';
-import { arrivalLine, arrivalTiles, waitingCard, stationName, stationStatus, storesOf, sceneLabel } from './sanctuaryText.js';
+import { arrivalLine, arrivalTiles, waitingCard, homeCard, stationName, stationStatus, storesOf, sceneLabel, RITE } from './sanctuaryText.js';
+import { sagaStrip, kindleCard, kindleMany, roadAhead, roadHeading, arrivalVoice, nextStep, stoneName, STONES } from './sagaText.js';
 import { toolDef } from '../data/research.js';
 import { craftRow } from './craftText.js';
 import { describePouchHeading, pouchRows, describeMasteryHeading, masteryRows, describeForgetArmed, describeDisciplines, NO_MASTERY } from './pouchText.js';
@@ -312,6 +329,9 @@ export function createSanctuaryPanel(el, handlers) {
   let open = null;
   function openStation(id, { focus = true } = {}) {
     if (!STATIONS[id]) return;
+    settleVisit();
+    if (buttons.find((b) => b.dataset.station === id)?.hidden) return;
+    if (fresh === id) fresh = null;
     open = id;
     if (id !== 'armoury' && armed !== null) armed = null;
     el.message.textContent = '';
@@ -347,6 +367,8 @@ export function createSanctuaryPanel(el, handlers) {
   el.back.addEventListener('click', closeStation);
   // Tapping a station drawn in the scene opens it too (its button is the way for the keyboard).
   el.scene.addEventListener('click', (e) => {
+    // A stone's mark: the road ahead is at the gate.
+    if (e.target.closest?.('[data-stone]')) { openStation('gate'); return; }
     const g = e.target.closest?.('[data-station]');
     const btn = g && buttons.find((b) => b.dataset.station === g.dataset.station);
     if (btn && !btn.hidden) openStation(btn.dataset.station);
@@ -366,15 +388,243 @@ export function createSanctuaryPanel(el, handlers) {
     el.dialog.addEventListener('pointerleave', () => setShift(0, 0));
   }
   // Escape: back to the stones from a station; the screen itself cannot be dismissed.
-  el.dialog.addEventListener('cancel', (e) => { e.preventDefault(); closeStation(); });
-  el.arrivalReport?.addEventListener('click', () => openStation('hearth'));
-  el.arrivalDismiss?.addEventListener('click', () => {
-    el.arrival.hidden = true;
-    (buttons.find((b) => !b.hidden) ?? fallback()).focus();
+  el.dialog.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    if (stage === 'rite') { settleVisit(); render(); return; }
+    closeStation();
   });
+  el.arrivalReport?.addEventListener('click', () => openStation('hearth'));
+  el.arrivalDismiss?.addEventListener('click', () => { runRite(); });
+  el.saga?.addEventListener('click', () => openStation('gate'));
+  el.go?.addEventListener('click', () => openStation(guide?.station ?? 'gate'));
+
+  // ---------------------------------------------------------------- coming home: arrival, rite, home
+  /** Where the visit stands: 'arrival' (the card, with Continue), 'rite' (the place answers) or 'home'. */
+  let stage = 'home';
+  /** What the rite has still to show: the insight banked, the stones newly lit, the station to uncover. */
+  let pendingBank = 0;
+  let pendingStones = [];
+  let pendingReveal = null;
+  /** The station uncovered this visit (the guide points at it until it has been opened). */
+  let fresh = null;
+  /** The one thing to do next (ui/sagaText.js nextStep), while home. */
+  let guide = null;
+  /** The balance shown while the insight banked is still rising to the stone (null: the real one). */
+  let shownInsight = null;
+  /** Hurries the rite's step in hand (a tap), and whether the whole rite has been cut short. */
+  let hurry = null;
+  let riteCut = false;
+  const seen = handlers.seen ?? null;
+  const SEEN_KEY = { workbench: 'workshop', armoury: 'prepare' };
+  const stoneKey = (v, id) => `stone:${v.world ?? ''}:${id}`;
+  const bankKey = (v) => `banked:${v.world ?? ''}:${v.report?.number ?? 0}`;
+
+  function setStage(next) {
+    stage = next;
+    el.dialog.dataset.stage = next;
+    if (el.rite && next !== 'rite') el.rite.hidden = true;
+  }
+
+  /** What the stations have ready, and which of the two that wait are needed (see `renderStations`). */
+  function stationNeeds(v) {
+    const upgradesLeft = (v.upgrades ?? []).some((u) => u.cost !== null);
+    const learn = upgradesLeft ? (v.upgrades ?? []).filter((u) => u.check?.ok).length
+      : (v.requisitions ?? []).filter((q) => q.check?.ok).length;
+    const ready = {
+      learn,
+      research: (v.research?.projects ?? []).filter((p) => p.check?.ok).length
+        + (v.research?.studies ?? []).filter((s) => s.check?.ok).length,
+      craft: (v.crafts ?? []).filter((c) => c.check?.ok).length,
+      temper: (v.armory?.worn ?? []).filter((w) => w.temper?.ok).length,
+    };
+    const gear = (v.armory?.carried ?? []).length + (v.armory?.relics ?? []).length + (v.hearts?.rows ?? []).filter((r) => r.owned).length;
+    const needed = {
+      workbench: ready.research + ready.craft > 0 || v.next >= 3,
+      armoury: ready.temper > 0 || gear > 0 || v.next >= 3,
+    };
+    return { ready, gear, needed };
+  }
+
+  /** The screen is opening: what this visit has to show (see the header). */
+  function planVisit(v) {
+    riteCut = false;
+    fresh = null;
+    shownInsight = null;
+    pendingStones = seen ? (v.saga ?? []).filter((x) => x.lit && !seen.has(stoneKey(v, x.id))).map((x) => x.id) : [];
+    const banked = v.report?.insight?.banked ?? 0;
+    pendingBank = seen && v.report && banked > 0 && !seen.has(bankKey(v)) ? banked : 0;
+    if (pendingBank > 0) shownInsight = Math.max(0, v.insight - pendingBank);
+    pendingReveal = null;
+    if (seen && !seen.showAll) {
+      const { needed, gear } = stationNeeds(v);
+      const waiting = (gear > 0 ? ['armoury', 'workbench'] : ['workbench', 'armoury']).filter((id) => needed[id] && !seen.has(`tab:${SEEN_KEY[id]}`));
+      // The first return of all shows the stone alone: its insight is enough to learn at once.
+      const firstOfAll = !!v.report && (v.earlier ?? []).length === 0;
+      if (!firstOfAll) pendingReveal = waiting[0] ?? null;
+    }
+    setStage(v.report ? 'arrival' : 'home');
+  }
+
+  /** Light the stones still waiting, bank what is still rising and uncover the station, with nothing shown. */
+  function settleVisit() {
+    if (stage === 'home') return;
+    riteCut = true;
+    hurry?.();
+    applyRite(handlers.view());
+    setStage('home');
+  }
+  /** Everything the rite stands for, done (each part once: the rite's own steps call these as they go). */
+  function applyRite(v) {
+    bankNow(v);
+    for (const id of pendingStones) seen?.mark(stoneKey(v, id));
+    pendingStones = [];
+    uncoverNow();
+  }
+  function bankNow(v) {
+    if (pendingBank > 0) seen?.mark(bankKey(v));
+    pendingBank = 0;
+    shownInsight = null;
+  }
+  function uncoverNow() {
+    if (!pendingReveal) return;
+    const id = pendingReveal;
+    pendingReveal = null;
+    fresh = id;
+    if (seen?.mark(`tab:${SEEN_KEY[id]}`)) {
+      const b = buttons.find((x) => x.dataset.station === id);
+      if (b) b.dataset.new = '';
+      // Its hint says what the rite has just said: only where the rite was cut short does the hint say it.
+      if (riteCut) handlers.onNewTab?.(SEEN_KEY[id]);
+    }
+  }
+
+  /** Wait `ms`, or less when the player taps (not at all once the rite is cut short). */
+  const hold = (ms) => new Promise((done) => {
+    if (riteCut) { done(); return; }
+    const timer = setTimeout(finish, ms);
+    function finish() { clearTimeout(timer); hurry = null; done(); }
+    hurry = finish;
+  });
+  function say(card) {
+    if (!el.rite || !card) return;
+    el.riteKicker.textContent = card.kicker;
+    el.riteTitle.textContent = card.title;
+    el.riteLine.textContent = card.line;
+    el.rite.hidden = false;
+    // Each card arrives afresh (css/sanctuary.css).
+    el.rite.classList.remove('is-in');
+    void el.rite.offsetWidth;
+    el.rite.classList.add('is-in');
+  }
+  const markOf = (id) => el.scene.querySelector(`.ss-stone-mark[data-stone="${id}"]`);
+  function kindle(ids) {
+    for (const id of ids) {
+      const m = markOf(id);
+      if (!m) continue;
+      m.classList.add('is-lit', 'is-kindling');
+      m.addEventListener('animationend', () => m.classList.remove('is-kindling'), { once: true });
+    }
+  }
+  /** The insight banked rises from the fire into the great stone, and the balance counts up with it. */
+  function riseInsight(from, to, ms) {
+    const layer = el.scene.querySelector('.ss-motes');
+    if (layer && motion) {
+      const NS = 'http://www.w3.org/2000/svg';
+      layer.replaceChildren();
+      for (let i = 0; i < 16; i++) {
+        const c = document.createElementNS(NS, 'circle');
+        const x = 800 + ((i * 53) % 90) - 45;
+        const y = 772 - ((i * 31) % 40);
+        c.setAttribute('cx', String(x));
+        c.setAttribute('cy', String(y));
+        c.setAttribute('r', String(2.6 + (i % 3)));
+        c.setAttribute('class', 'ss-mote');
+        layer.append(c);
+        const bend = (i % 2 ? 1 : -1) * (30 + ((i * 17) % 50));
+        c.animate([
+          { transform: 'translate(0, 0)', opacity: 0 },
+          { transform: `translate(${bend}px, ${(365 - y) * 0.45}px)`, opacity: 1, offset: 0.4 },
+          { transform: `translate(${800 - x}px, ${365 - y}px)`, opacity: 0.9, offset: 0.92 },
+          { transform: `translate(${800 - x}px, ${365 - y}px)`, opacity: 0 },
+        ], { duration: ms * 0.62, delay: i * (ms * 0.02), easing: 'cubic-bezier(0.5, 0, 0.3, 1)', fill: 'both' })
+          .finished.then(() => c.remove(), () => c.remove());
+      }
+      const stone = el.scene.querySelector('.ss-station[data-station="stone"]');
+      stone?.classList.add('is-flaring');
+      setTimeout(() => stone?.classList.remove('is-flaring'), ms + 400);
+    }
+    if (!motion) return;
+    const t0 = performance.now();
+    const tick = (now) => {
+      if (shownInsight === null) return;
+      const x = Math.min(1, Math.max(0, (now - t0 - ms * 0.35) / (ms * 0.5)));
+      shownInsight = Math.round(from + (to - from) * (1 - (1 - x) ** 3));
+      renderBalance(shownInsight);
+      if (x < 1 && stage === 'rite') requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  /** Continue: the place answers the return, a part at a time, and then it is home. */
+  async function runRite() {
+    if (stage !== 'arrival') return;
+    setStage('rite');
+    render();
+    const v = handlers.view();
+    if (pendingBank > 0 && !riteCut) {
+      const n = pendingBank;
+      say(RITE.banked(n));
+      handlers.onSound?.('upgrade');
+      riseInsight(Math.max(0, v.insight - n), v.insight, RITE.ms.bank);
+      await hold(RITE.ms.bank);
+      bankNow(v);
+      renderBalance(v.insight);
+    }
+    if (pendingStones.length && !riteCut) {
+      const groups = pendingStones.length > 2 ? [pendingStones.slice()] : pendingStones.map((id) => [id]);
+      for (const ids of groups) {
+        if (riteCut) break;
+        say(ids.length > 1 ? kindleMany(ids.length) : kindleCard(ids[0]));
+        handlers.onSound?.('kept');
+        kindle(ids);
+        for (const id of ids) seen?.mark(stoneKey(v, id));
+        pendingStones = pendingStones.filter((id) => !ids.includes(id));
+        renderSaga(v);
+        await hold(RITE.ms.stone);
+      }
+    }
+    if (pendingReveal && !riteCut) {
+      const id = pendingReveal;
+      say(RITE.uncovered(id));
+      handlers.onSound?.('open');
+      el.scene.querySelector(`.ss-shade[data-shade="${id}"]`)?.classList.remove('is-down');
+      await hold(RITE.ms.station);
+    }
+    if (stage !== 'rite') return; // (settled meanwhile: a station opened, or Set out)
+    applyRite(v);
+    setStage('home');
+    render();
+    (el.go && !el.go.hidden ? el.go : fallback()).focus({ preventScroll: true });
+  }
+  // A tap or a key while the place answers moves it on; Escape ends it.
+  // (The click that the same tap ends in is swallowed: by then it may be home, and what lay under the finger
+  // would open.)
+  let swallow = 0;
+  el.dialog.addEventListener('pointerdown', () => {
+    if (stage !== 'rite') return;
+    swallow = performance.now();
+    hurry?.();
+  });
+  el.dialog.addEventListener('click', (e) => {
+    if (performance.now() - swallow > 700) return;
+    swallow = 0;
+    e.stopPropagation();
+    e.preventDefault();
+  }, true);
+  el.dialog.addEventListener('keydown', (e) => { if (stage === 'rite' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); hurry?.(); } });
   /** W09: where the next expedition sets out from: null (the sanctuary) or an attuned waystone's hex. */
   let from = null;
-  el.setOut.addEventListener('click', () => handlers.onSetOut(from));
+  el.setOut.addEventListener('click', () => { settleVisit(); handlers.onSetOut(from); });
   el.gateSetOut?.addEventListener('click', () => handlers.onSetOut(from));
   el.starts.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-key]');
@@ -668,11 +918,13 @@ export function createSanctuaryPanel(el, handlers) {
     renderScene(v);
     renderStores(v);
     // A new game not yet set out: no report, so the card says where you are, and there is nothing at the hearth.
+    renderSaga(v);
     if (!r) {
       el.dialog.dataset.outcome = 'waiting';
       const w = waitingCard();
       el.title.textContent = w.title;
       if (el.kicker) el.kicker.textContent = w.kicker;
+      if (el.arrivalVoice) el.arrivalVoice.textContent = '';
       if (el.arrivalLine) el.arrivalLine.textContent = w.line;
       el.arrivalTiles?.replaceChildren();
       if (el.arrivalReport) el.arrivalReport.hidden = true;
@@ -681,11 +933,19 @@ export function createSanctuaryPanel(el, handlers) {
     }
     if (el.arrivalReport) el.arrivalReport.hidden = false;
     el.dialog.dataset.outcome = r.outcome;
-    // The arrival card: which expedition and how it ended, where you are, one line, and four tiles.
-    el.title.textContent = reportKicker(r);
-    if (el.kicker) el.kicker.textContent = reportTitle(r);
-    if (el.arrivalLine) el.arrivalLine.textContent = arrivalLine(r);
-    renderTiles(r, v.earlier ?? [], el.arrivalTiles, arrivalTiles);
+    if (stage === 'arrival') {
+      // The arrival card: which expedition and how it ended, the place's own line, one line of fact, and four tiles.
+      el.title.textContent = reportKicker(r);
+      if (el.kicker) el.kicker.textContent = reportTitle(r);
+      if (el.arrivalVoice) el.arrivalVoice.textContent = arrivalVoice(r, { first: (v.earlier ?? []).length === 0, bests: reportBests(r, v.earlier ?? []) });
+      if (el.arrivalLine) el.arrivalLine.textContent = arrivalLine(r);
+      renderTiles(r, v.earlier ?? [], el.arrivalTiles, arrivalTiles);
+    } else {
+      // Home: the card is the place, with the expedition to come.
+      const h = homeCard(v.next);
+      el.title.textContent = h.title;
+      if (el.kicker) el.kicker.textContent = h.kicker;
+    }
     el.summary.textContent = reportSummary(r);
     renderKept(v.kept ?? []);
     renderLedger(v.ledger);
@@ -775,41 +1035,26 @@ export function createSanctuaryPanel(el, handlers) {
 
   /**
    * The stations' buttons: what each says is ready (a count on it, as the tabs had), and which are open.
-   * The workbench and the armoury open as they are needed (ui/firstTime.js): the workbench once a project,
-   * study or card can be done, the armoury once something can be tempered or there is gear or a relic to
-   * see to; either from the third expedition on. One met for the first time says "New", and is told once
-   * (`onNewTab`, with the old tab names the seen-store keeps: workshop, prepare).
+   * The workbench and the armoury wait until they are needed (the workbench once a project, study or card can
+   * be done, the armoury once something can be tempered or there is gear or a relic to see to; either from the
+   * third expedition on), and then are uncovered one a visit (`planVisit`, `uncoverNow`); one met for the first
+   * time says "New", and is told once (`onNewTab`, with the old tab names the seen-store keeps: workshop,
+   * prepare). While home, a light stands on the one thing to do next (`guide`).
    */
   function renderStations(v) {
-    const upgradesLeft = (v.upgrades ?? []).some((u) => u.cost !== null);
-    const learn = upgradesLeft ? (v.upgrades ?? []).filter((u) => u.check?.ok).length
-      : (v.requisitions ?? []).filter((q) => q.check?.ok).length;
-    const ready = {
-      learn,
-      research: (v.research?.projects ?? []).filter((p) => p.check?.ok).length
-        + (v.research?.studies ?? []).filter((s) => s.check?.ok).length,
-      craft: (v.crafts ?? []).filter((c) => c.check?.ok).length,
-      temper: (v.armory?.worn ?? []).filter((w) => w.temper?.ok).length,
-    };
-    const gear = (v.armory?.carried ?? []).length + (v.armory?.relics ?? []).length + (v.hearts?.rows ?? []).filter((r) => r.owned).length;
+    const { ready } = stationNeeds(v);
     const counts = { stone: ready.learn, workbench: ready.research + ready.craft, armoury: ready.temper };
-    const needed = {
-      workbench: ready.research + ready.craft > 0 || v.next >= 3,
-      armoury: ready.temper > 0 || gear > 0 || v.next >= 3,
-    };
-    const SEEN_KEY = { workbench: 'workshop', armoury: 'prepare' };
-    const seen = handlers.seen ?? null;
+    const shownIds = [];
     for (const b of buttons) {
       const id = b.dataset.station;
-      const gated = Object.hasOwn(needed, id);
+      const gated = Object.hasOwn(SEEN_KEY, id);
       // The hearth keeps the report, so a new game not yet set out has nothing there.
-      const shown = id === 'hearth' ? !!v.report : !gated || !seen || seen.has(`tab:${SEEN_KEY[id]}`) || needed[id];
-      if (gated && shown && seen?.mark(`tab:${SEEN_KEY[id]}`) && !seen.showAll) {
-        b.dataset.new = '';
-        handlers.onNewTab?.(SEEN_KEY[id]);
-      }
+      const shown = id === 'hearth' ? !!v.report : !gated || !seen || seen.has(`tab:${SEEN_KEY[id]}`);
+      if (shown) shownIds.push(id);
       b.hidden = !shown;
       el.scene.querySelector(`.ss-station[data-station="${id}"]`)?.classList.toggle('is-closed', !shown);
+      // Its shadow lifts with it (the rite lifts the shadow of the one being uncovered a moment before its button comes).
+      if (gated && (shown || stage !== 'rite')) el.scene.querySelector(`.ss-shade[data-shade="${id}"]`)?.classList.toggle('is-down', !shown);
       const status = stationStatus(id, v, ready);
       b.querySelector('.station__status').textContent = status;
       const n = counts[id] ?? 0;
@@ -818,6 +1063,79 @@ export function createSanctuaryPanel(el, handlers) {
       b.setAttribute('aria-label', `${stationName(id)}: ${status}`);
     }
     if (open && buttons.find((b) => b.dataset.station === open)?.hidden) closeStation();
+    // The one thing to do next, and the light on it.
+    guide = stage === 'home' ? nextStep(ready, { shown: shownIds, fresh, next: v.next }) : null;
+    for (const b of buttons) b.classList.toggle('is-next', !!guide && b.dataset.station === guide.station);
+    el.setOut.classList.toggle('is-next', !!guide && guide.station === 'gate');
+    if (el.go) {
+      el.go.hidden = !guide;
+      el.goText.textContent = guide?.text ?? '';
+      el.go.setAttribute('aria-label', guide ? `${guide.text} Open ${stationName(guide.station)}.` : '');
+    }
+  }
+
+  /** The stones of the ring: the strip on the card, the marks in the scene (those still waiting on the rite stay dark), and the gate's road ahead. */
+  function renderSaga(v) {
+    const stones = (v.saga ?? []).map((x) => ({ id: x.id, lit: x.lit && !pendingStones.includes(x.id) }));
+    for (const x of stones) {
+      const m = markOf(x.id);
+      if (!m) continue;
+      m.classList.toggle('is-lit', x.lit);
+      const tip = m.querySelector('title');
+      if (tip) tip.textContent = `${stoneName(x.id)}: ${x.lit ? 'lit' : STONES[x.id].deed.toLowerCase()}`;
+    }
+    if (el.saga) {
+      el.saga.hidden = stones.length === 0;
+      const strip = sagaStrip(stones);
+      el.sagaText.textContent = strip.text;
+      el.sagaPips.replaceChildren(...strip.pips.map((p) => {
+        const i = document.createElement('i');
+        i.className = 'saga-pip';
+        if (p.lit) i.dataset.lit = '';
+        return i;
+      }));
+      el.saga.setAttribute('aria-label', `${strip.text}. ${strip.pips.map((p) => p.label).join('; ')}. Open the road ahead.`);
+    }
+    if (!el.road) return;
+    const head = roadHeading(stones);
+    el.roadNote.textContent = head.note;
+    el.road.replaceChildren(...roadAhead(stones, { keeps: v.keeps ?? [], pass: v.pass ?? null }).map((row) => {
+      const li = document.createElement('li');
+      li.className = 'road-row';
+      li.dataset.state = row.state;
+      const pip = document.createElement('i');
+      pip.className = 'saga-pip';
+      if (row.state === 'lit') pip.dataset.lit = '';
+      pip.setAttribute('aria-hidden', 'true');
+      const text = document.createElement('span');
+      text.className = 'road-row__text';
+      const name = document.createElement('span');
+      name.className = 'road-row__name';
+      name.textContent = row.name;
+      const detail = document.createElement('span');
+      detail.className = 'road-row__detail';
+      detail.textContent = row.state === 'next' ? `${row.deed}. ${row.text}` : row.text;
+      text.append(name, detail);
+      for (const w of row.where) {
+        const where = document.createElement('span');
+        where.className = 'road-row__where';
+        where.textContent = w;
+        text.append(where);
+      }
+      li.append(pip, text);
+      if (row.insight) {
+        const pay = document.createElement('span');
+        pay.className = 'road-row__pay';
+        pay.append(glyphNode('insight', 'glyph'), `+${row.insight}`);
+        pay.setAttribute('aria-label', `pays ${row.insight} insight`);
+        li.append(pay);
+      }
+      const state = document.createElement('span');
+      state.className = 'sr-only';
+      state.textContent = row.state === 'lit' ? ' (lit)' : row.state === 'next' ? ' (next)' : '';
+      name.append(state);
+      return li;
+    }));
   }
 
   /** The scene, drawn again only when the sky or what is built changes. */
@@ -825,19 +1143,27 @@ export function createSanctuaryPanel(el, handlers) {
   function renderScene(v) {
     const band = v.banner?.band ?? 0;
     const tools = v.tools ?? [];
-    const key = `${band}|${tools.join(',')}`;
+    const saga = v.saga ?? [];
+    const fire = Math.round((v.fire ?? 0) * 12) / 12;
+    const key = `${band}|${tools.join(',')}|${saga.map((x) => x.id).join(',')}|${fire}`;
     if (key !== sceneKey) {
       sceneKey = key;
-      el.scene.innerHTML = sanctuarySceneMarkup({ band, tools, idPrefix: 'sanctuary' });
+      // (Which stones are lit and which stations lie in shadow are classes, set by `renderSaga` and `renderStations`,
+      // so lighting one never draws the scene again.)
+      el.scene.innerHTML = sanctuarySceneMarkup({ band, tools, idPrefix: 'sanctuary', saga: saga.map((x) => ({ id: x.id, lit: false })), fire });
       el.scene.setAttribute('aria-label', sceneLabel(tools.map((t) => toolDef(t)?.name ?? t)));
     }
     if (open) el.scene.querySelector(`.ss-station[data-station="${open}"]`)?.classList.add('is-open');
     for (const g of el.scene.querySelectorAll('.ss-station.is-open')) if (g.dataset.station !== open) g.classList.remove('is-open');
   }
 
+  function renderBalance(n) {
+    el.balance.replaceChildren(glyphNode('insight', 'glyph'), 'Insight ', Object.assign(document.createElement('b'), { textContent: String(n) }));
+  }
+
   /** Insight, and the stores you have (materials and lore), over the scene and at the head of a station. */
   function renderStores(v) {
-    el.balance.replaceChildren(glyphNode('insight', 'glyph'), 'Insight ', Object.assign(document.createElement('b'), { textContent: String(v.insight) }));
+    renderBalance(shownInsight ?? v.insight);
     el.balance.setAttribute('aria-label', describeBalance(v.insight));
     const chips = () => storesOf(v).map((s) => {
       const c = chipNode({ icon: s.key === 'lore' ? undefined : itemIcon(s.key), glyph: s.key === 'lore' ? 'learn' : undefined, text: `${s.label} ${s.count}`, tone: 'plain' });
@@ -908,6 +1234,7 @@ export function createSanctuaryPanel(el, handlers) {
         el.dialog.dataset.view = 'stones';
         delete el.dialog.dataset.open;
         if (el.arrival) el.arrival.hidden = false;
+        planVisit(handlers.view());
       }
       render();
       if (opening) {
@@ -918,6 +1245,7 @@ export function createSanctuaryPanel(el, handlers) {
       el.setOut.focus({ preventScroll: true });
     },
     close() {
+      settleVisit();
       cancelAnimationFrame(counting);
       counting = 0;
       if (el.dialog.open) el.dialog.close();
