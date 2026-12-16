@@ -610,11 +610,11 @@ async function verifyWanderer(name) {
   check(await until(() => ev(`!document.getElementById('crossing-veil').open`), 6000), 'and it fades in on the map');
   check(!(await isOpen('sanctuary-dialog')) && (await text('seed-text')) === SEED, `out in the world, not at the sanctuary, in world "${await text('seed-text')}"`);
   check((await playerState())?.turn === 0, 'no time has passed');
-  // A new world's goal (ui/worldFx.js GOAL_MOMENT): over the map once the wanderer is chosen, and in the readout.
+  // A new world's goal (ui/worldFx.js GOAL_MOMENT) above the map, with the first action in the readout.
   // (The opening was skipped before it said so, so the map says it.)
   const goal = () => ev(`document.getElementById('moment').hidden ? null : document.querySelector('#moment .moment__title').textContent`);
   check(await until(async () => (await goal()) === 'Find the way down', 3000), `a new world is told its goal over the map: "${await goal()}"`);
-  check((await text('selection-readout')) === 'Find the way down', `and in the readout: "${await text('selection-readout')}"`);
+  check((await text('selection-readout')) === 'Tap a neighbouring hex to step, or a farther hex to plan a route.', `the readout teaches movement: "${await text('selection-readout')}"`);
   await s.wait(700); // its entrance is over
   await shot(`${name}-goal`);
   const words = await ev(`(() => {

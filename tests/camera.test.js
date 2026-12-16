@@ -94,11 +94,13 @@ test('camera centre is clamped to world bounds', () => {
   assert.deepEqual(clampCamera({ ...cam, x: 5, y: 5 }), { ...cam, x: 5, y: 5 });
 });
 
-test('initial zoom fits roughly 11 hexes across the short side, within bounds', () => {
+test('initial zoom gives portrait phones larger targets without crowding a landscape view', () => {
   const z = initialZoom(390, 844);
   assert.ok(z >= MIN_ZOOM && z <= 2.5);
   const across = 390 / (Math.sqrt(3) * BASE_HEX_SIZE * z);
-  assert.ok(near(across, 11, 1e-6));
+  assert.ok(near(across, 8, 1e-6));
+  assert.ok(near(390 / (Math.sqrt(3) * BASE_HEX_SIZE * initialZoom(844, 390)), 9.5, 1e-6));
+  assert.ok(near(initialZoom(390, 844, { hexesAcross: 11 }), 390 / (Math.sqrt(3) * BASE_HEX_SIZE * 11), 1e-6));
   assert.equal(initialZoom(10, 10), MIN_ZOOM);
   assert.equal(initialZoom(1e5, 1e5), 2.5);
 });

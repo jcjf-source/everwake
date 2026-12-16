@@ -606,6 +606,20 @@ async function boot() {
   });
   const terrainNoteFor = (h) => (h && memory.isKnown(h) ? TERRAIN_TACTICS[world.tileAt(h)?.terrain] ?? '' : '');
   const noteFor = (h) => terrainNoteFor(h) + gatherText.nodeNote(nodeInfo(h)) + poiText.poiNote(poiInfo(h)) + enemyNoteFor(h);
+  const { createFieldNote, fieldNote } = await import('./ui/fieldNote.js');
+  const notes = createFieldNote(document.getElementById('field-note'), (h) => {
+    if (falling || crossingCave || travel.active) return null;
+    if (game.interior) {
+      if (!game.interior.memory.isKnown(h)) return null;
+      const line = insideHexText(h, { known: true, here: hexEquals(h, standing()) });
+      const fall = collapseText.describeCollapseHex(interior.collapseOf(game), h);
+      return { title: caveName(), line: [fall, line].filter(Boolean).join(' · ') };
+    }
+    return fieldNote(h, {
+      memory, from: player.position, site: labelOf, ground: terrainOf, notes: noteFor,
+      sighted: (at) => poiText.describeSightedSite(sightedInfo(at), null),
+    });
+  });
   /** Enemies in sight, as the renderer draws them. */
   const visibleEnemies = () => game.enemies.list
     .filter((e) => e.health > 0 && memory.isVisible(e.position))
@@ -856,6 +870,8 @@ async function boot() {
     return { kind: skyKind, from: null, fade: 1 };
   }
 
+  const { createHorizon } = await import('./render/horizon.js');
+  const horizon = createHorizon(() => surface.requestRepaint());
   const surface = attachCanvasSurface(
     canvas,
     (ctx, width, height) => {
@@ -871,6 +887,7 @@ async function boot() {
       const options = contextOptions();
       const now = performance.now();
       const frame = {
+        horizon: cave ? null : horizon(world.countryAt(at), width, height),
         width, height, view, cells, weather: weatherNow() === 'wakestorm' ? 'storm' : weatherNow(), // a Wakestorm darkens the land as a storm does
         wakeBand: game.expedition?.status === 'active' ? bandIndexOf(game) : 0,
         turn: game.clock.turn, // the light of the day (render/dayLight.js)
@@ -1138,6 +1155,7 @@ async function boot() {
   }
 
   function setCamera(next) {
+    notes.clear();
     cam = next;
     hud.showZoom(cam);
     // (Inside, the marks on the sky canvas move with the map: render/interiorMarks.js.)
@@ -1561,6 +1579,7 @@ async function boot() {
   }
 
   function refresh() {
+    notes.clear();
     syncSpace();
     markInside();
     if (pendingEnd) {
@@ -2730,13 +2749,12 @@ async function boot() {
   };
   /**
    * A new world's first moment: the goal is told over the map (ui/worldFx.js GOAL_MOMENT; it waits until the
-   * crossing is gone). Only here: not on setting out again, and not when a saved game is continued. The readout
-   * says it too, in place of the hint on how to move, until the first tap.
+   * crossing is gone). The readout pairs it with how to take the first step.
    */
   function beginNewWorld({ told = false } = {}) {
-    readoutText = worldFx.GOAL;
+    readoutText = text.MOVE_HINT;
     refresh();
-    // (The opening, heard to its end, has just said it: ui/prologue.js. The readout keeps it.)
+    // (The opening, heard to its end, has just said it: ui/prologue.js.)
     if (!told) momentCard.show(worldFx.GOAL_MOMENT);
   }
   const { createCrossingVeil } = await import('./ui/crossingVeil.js');
@@ -3151,6 +3169,10 @@ async function boot() {
     }
   }
 
+  const { attachMapKeys } = await import('./ui/mapKeys.js');
+  document.getElementById('turn-help').hidden = !gl;
+  document.getElementById('turn-keys').hidden = !gl;
+  attachMapKeys(() => falling || crossingCave || game.battle);
   // Escape stops travel, or clears a planned route.
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || falling || document.querySelector('dialog[open]')) return;
@@ -3158,11 +3180,19 @@ async function boot() {
   });
 
   attachPointerInput(canvas, {
+    onPress: notes.clear,
+    onInspect(point) {
+      if (travel.active) { travel.stop(); return; }
+      notes.show(hexAt(point), point, true);
+    },
     onHover(point) {
       lastPointer = point;
       const changed = setHovered(point ? hexAt(point) : null);
       canvas.style.cursor = ui.hovered ? 'pointer' : 'grab';
-      if (changed) surface.requestRepaint();
+      if (changed) {
+        notes.show(ui.hovered, point);
+        surface.requestRepaint();
+      } else if (!point) notes.clear();
     },
     onTap(point) {
       handleTap(hexAt(point));
@@ -3180,7 +3210,7 @@ async function boot() {
     // Only the WebGL terrain can be turned (the 2D layers paint in rows from the far edge).
     onRotate: gl ? (radians) => updateCamera(tilt.rotateTilt(cam, radians)) : undefined,
     onDragChange(dragging) {
-      if (dragging) lastPointer = null;
+      if (dragging) { lastPointer = null; notes.clear(); }
       canvas.style.cursor = dragging ? 'grabbing' : 'grab';
     },
   });

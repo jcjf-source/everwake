@@ -127,10 +127,10 @@ export function gridWorldBounds(radius) {
 }
 
 /**
- * A comfortable starting zoom: about `hexesAcross` hexes across the shorter
- * viewport dimension, clamped to the camera's zoom bounds.
+ * The first screen should give each visible neighbour a generous touch target.
+ * A phone in portrait can spare more height than a monitor or a phone on its side.
  */
-export function initialZoom(width, height, { hexesAcross = 11, minZoom = MIN_ZOOM, maxZoom = 2.5 } = {}) {
+export function initialZoom(width, height, { hexesAcross = height > width * 1.25 ? 8 : 9.5, minZoom = MIN_ZOOM, maxZoom = 2.5 } = {}) {
   const { width: hexW } = hexDimensions(BASE_HEX_SIZE);
   const zoom = Math.min(width, height) / (hexW * hexesAcross);
   return Math.min(maxZoom, Math.max(minZoom, zoom));

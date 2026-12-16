@@ -608,14 +608,20 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     uAbyssStorm: { value: colour(...SEA_STORM, 0.85) },
   };
 
+  // WebGL 2 texture storage is immutable. A phone turning on its side
+  // needs a fresh allocation, even when its country has not changed.
+  let landscape = null;
   const skyQuad = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
-      uniforms: { uStorm: U.uStorm, uWake: U.uWake, uNight: U.uNight, uGlow: U.uGlow, uMurk: U.uMurk },
-      vertexShader: 'varying float vY; void main(){ vY = uv.y; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      uniforms: { uStorm: U.uStorm, uWake: U.uWake, uNight: U.uNight, uGlow: U.uGlow, uMurk: U.uMurk,
+        uHorizon: { value: null }, uPainted: { value: false } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         precision mediump float;
-        varying float vY;
+        varying vec2 vUv;
+        uniform sampler2D uHorizon;
+        uniform bool uPainted;
         uniform float uStorm;
         uniform float uWake;
         uniform float uNight;
@@ -632,7 +638,13 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
           top = mix(top, vec3(9.0, 13.0, 24.0) / 255.0, uNight * 0.85);
           bot = mix(bot, vec3(4.0, 6.0, 11.0) / 255.0, uNight * 0.85);
           top = mix(top, vec3(58.0, 34.0, 30.0) / 255.0, uGlow * 0.6 * (1.0 - uStorm));
-          gl_FragColor = vec4(mix(bot, top, vY), 1.0);
+          vec3 sky = mix(bot, top, vUv.y);
+          if (uPainted) {
+            vec3 land = texture2D(uHorizon, vUv).rgb;
+            land *= mix(vec3(1.0), vec3(0.34, 0.46, 0.68), uNight);
+            sky = mix(land, sky, 0.12 + 0.45 * uStorm + 0.12 * uWake);
+          }
+          gl_FragColor = vec4(sky, 1.0);
         }
       `,
       depthTest: false,
@@ -1161,7 +1173,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const { size } = view;
     const props = size >= PROP_MIN_SIZE;
     const full = size >= FULL_PROP_SIZE;
-    const rings = fog ? fogRings(cells, stateAt, UNKNOWN_FADE_RINGS) : null;
+    const rings = fog && !frame.horizon ? fogRings(cells, stateAt, UNKNOWN_FADE_RINGS) : null;
     const unknownTop = (frame.unknownHeight ?? UNKNOWN_HEIGHT) / BASE_HEX_SIZE;
     const known = (n) => has(n) && stateAt(n) !== FOG.UNKNOWN;
     const terrainAt = (n) => tileAt(n).terrain;
@@ -1199,7 +1211,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
 
       if (st === FOG.UNKNOWN) {
         // Inside, what is not known is the dark, and the dark is what the screen was cleared with: there is nothing to draw.
-        if (frame.inside) continue;
+        if (frame.inside || frame.horizon) continue;
         const ring = rings.get(fogKey(h.q, h.r));
         if (ring === undefined) continue;
         const i = pools.land.add(x, 0, z, 0.92, unknownTop, 0.92, 0, UNKNOWN[0], UNKNOWN[1], UNKNOWN[2], unknownVeil(ring));
@@ -1448,7 +1460,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     return [
       frame.fog?.knownCount ?? 0, frame.weather === 'storm' ? 1 : 0,
       size >= PROP_MIN_SIZE ? 1 : 0, size >= FULL_PROP_SIZE ? 1 : 0,
-      prof.landQuality, frame.inside ? 1 : 0,
+      prof.landQuality, frame.inside ? 1 : 0, frame.horizon ? 1 : 0,
     ].join('|');
   }
   const clearingKey = (c) => `${c.at.q},${c.at.r},${c.x.toFixed(2)},${c.z.toFixed(2)},${c.radius}`;
@@ -1758,6 +1770,14 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
    */
   function draw(frame, t, weatherNowState = weatherState) {
     const { width, height, view } = frame;
+    if (frame.horizon && frame.horizon !== landscape?.image) {
+      landscape?.dispose();
+      landscape = new THREE.CanvasTexture(frame.horizon);
+      landscape.generateMipmaps = false;
+      landscape.minFilter = THREE.LinearFilter;
+      skyQuad.material.uniforms.uHorizon.value = landscape;
+    }
+    skyQuad.material.uniforms.uPainted.value = !!frame.horizon;
     const ratio = Math.min(window.devicePixelRatio || 1, prof.glMaxDpr ?? MAX_RATIO);
     if (width !== pxW || height !== pxH || ratio !== pxRatio) {
       renderer.setPixelRatio(ratio);

@@ -246,8 +246,9 @@ export function drawSanctuary(ctx, view, h, { glowOnly = false } = {}) {
 
   const rGlow = glowOnly ? s * 2.45 : s * 1.6;
   const glow = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, rGlow);
-  glow.addColorStop(0, 'rgba(218,174,94,0.46)');
-  if (glowOnly) glow.addColorStop(0.55, 'rgba(214,170,90,0.18)');
+  // Keep the hearth lit, but let the wanderer's silhouette show against it.
+  glow.addColorStop(0, glowOnly ? 'rgba(218,174,94,0.04)' : 'rgba(218,174,94,0.46)');
+  if (glowOnly) glow.addColorStop(0.55, 'rgba(214,170,90,0.14)');
   glow.addColorStop(1, 'rgba(214,170,90,0)');
   ctx.fillStyle = glow;
   ctx.beginPath();

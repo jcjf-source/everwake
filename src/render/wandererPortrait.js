@@ -20,7 +20,12 @@ function setUp() {
   if (gl !== null) return gl;
   try {
     const canvas = document.createElement('canvas');
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    // The canvas fallback is a supported path. Check availability before
+    // asking Three to initialise, which otherwise logs a renderer failure.
+    const options = { antialias: true, alpha: true, stencil: false };
+    const context = canvas.getContext('webgl2', options) ?? canvas.getContext('webgl', options);
+    if (!context) { gl = false; return false; }
+    const renderer = new THREE.WebGLRenderer({ canvas, context, ...options });
     renderer.setClearColor(0x000000, 0);
     // As the map (glTerrain.js), so the colours match it.
     renderer.outputEncoding = THREE.sRGBEncoding;

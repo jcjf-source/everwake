@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="css/polish.css">
   <link rel="stylesheet" href="css/weapon.css">
   <link rel="stylesheet" href="css/hud-craft.css">
+  <link rel="stylesheet" href="css/expedition.css">
   <link rel="stylesheet" href="css/pack.css">
   <link rel="stylesheet" href="css/log.css">
   <link rel="stylesheet" href="css/sanctuary.css">
@@ -143,7 +144,7 @@
     </div>
 
     <header class="hud-top">
-      <h1 class="hud-title">Everwake</h1>
+      <h1 class="sr-only">Everwake</h1>
       <div class="hud-actions">
         <button type="button" id="seed-button" class="hud-button hud-button--menu"
                 aria-haspopup="dialog" aria-label="Menu: world, save and settings" title="Menu: world, save and settings">
@@ -260,6 +261,7 @@
       <p id="selection-readout" class="hud-readout" aria-live="polite"></p>
     </div>
 
+    <aside id="field-note" class="field-note" hidden><strong></strong><span></span></aside>
     <!-- A fall (render/fall.js): the edges darken as the camera closes in, then the screen goes dark. -->
     <div id="fall-veil" class="fall-veil" hidden></div>
     <!-- Going into a cave and coming out (ui/caveVeil.js): the dark between, the cave's name on it, and the light opening from the lantern. -->
@@ -322,6 +324,14 @@
         </div>
       </div>
       <h3 class="pack-heading">World</h3>
+      <details class="map-help">
+        <summary>Map controls</summary>
+        <p>Tap a neighbouring hex to step. Tap farther away to see a route and its cost, then tap again to walk it. Tap anywhere to stop.</p>
+        <p>Hover or hold a finger on mapped ground to inspect it without taking a turn. Drag to pan. Pinch or scroll to zoom.</p>
+        <p id="turn-help">Twist two fingers or drag with the right mouse button to turn the map.</p>
+        <p><kbd>M</kbd> Map &nbsp; <kbd>P</kbd> Pack &nbsp; <kbd>L</kbd> Log &nbsp; <kbd>C</kbd> Centre</p>
+        <p><kbd>+</kbd> <kbd>−</kbd> Zoom &nbsp; <span id="turn-keys"><kbd>Q</kbd> <kbd>E</kbd> Turn &nbsp; </span><kbd>Esc</kbd> Cancel route</p>
+      </details>
       <p class="world-dialog__current">Current world: <strong id="world-current-seed"></strong></p>
       <p class="world-dialog__note">A new world replaces this one: you choose who sets out and the seed, and are asked to confirm.</p>
       <div class="world-dialog__actions world-dialog__actions--start">

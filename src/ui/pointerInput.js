@@ -11,6 +11,7 @@
  *   is a tap. Moving further turns the press into a pan; it never selects.
  * - A second touch starts a pinch (zoom about the midpoint + pan with it).
  *   Once a pinch has happened, nothing selects until all fingers lift.
+ * - A touch held still can inspect a hex without committing the tap.
  * - The wheel zooms about the cursor. Trackpad pinch (wheel + ctrlKey) too.
  * - Turning (where `onRotate` is given): a drag with the right mouse button,
  *   or with Shift held, turns the map; so does twisting two fingers, once
@@ -20,6 +21,7 @@
  */
 
 export const TAP_SLOP = 10;
+export const INSPECT_MS = 440;
 /** Radians turned per pixel of a turning drag. */
 export const TURN_PER_PX = 0.006;
 /** How far two fingers must twist (radians) before the map starts to turn with them. */
@@ -74,6 +76,8 @@ export function pinchStep(prevA, prevB, nextA, nextB) {
  * @param {{
  *   onHover: (point: {x:number,y:number} | null) => void,
  *   onTap: (point: {x:number,y:number}) => void,
+ *   onInspect?: (point: {x:number,y:number}) => void,
+ *   onPress?: () => void,
  *   onPan: (dx: number, dy: number) => void,
  *   onZoom: (factor: number, x: number, y: number) => void,
  *   onRotate?: (radians: number) => void,
@@ -88,10 +92,13 @@ export function attachPointerInput(canvas, handlers) {
   let multiTouchUsed = false;
   let twist = 0;
   let twisting = false;
+  let inspection = null;
+  let inspected = false;
 
   const local = (e) => eventToCanvasPoint(e, canvas.getBoundingClientRect());
 
   function setMode(next) {
+    clearTimeout(inspection);
     const wasDragging = mode === 'pan' || mode === 'pinch' || mode === 'turn';
     mode = next;
     const dragging = mode === 'pan' || mode === 'pinch' || mode === 'turn';
@@ -107,11 +114,19 @@ export function attachPointerInput(canvas, handlers) {
     const turn = !!handlers.onRotate && e.pointerType === 'mouse' && (e.button === 2 || (e.button === 0 && e.shiftKey));
     if (e.pointerType === 'mouse' && e.button !== 0 && !turn) return;
     const p = local(e);
+    handlers.onPress?.();
     pointers.set(e.pointerId, { x: p.x, y: p.y, startX: p.x, startY: p.y });
     try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
     if (pointers.size === 1) {
       if (turn) handlers.onHover(null);
       setMode(turn ? 'turn' : 'press');
+      inspected = false;
+      if (handlers.onInspect && e.pointerType === 'touch') {
+        inspection = setTimeout(() => {
+          inspected = true;
+          handlers.onInspect(p);
+        }, INSPECT_MS);
+      }
     } else if (pointers.size === 2) {
       multiTouchUsed = true;
       twist = 0;
@@ -179,7 +194,8 @@ export function attachPointerInput(canvas, handlers) {
     pointers.delete(e.pointerId);
 
     if (pointers.size === 0) {
-      if (wasPress && !cancelled && !multiTouchUsed) handlers.onTap(local(e));
+      clearTimeout(inspection);
+      if (wasPress && !cancelled && !multiTouchUsed && !inspected) handlers.onTap(local(e));
       multiTouchUsed = false;
       setMode('idle');
       if (e.pointerType !== 'touch' && !cancelled) handlers.onHover(local(e));
@@ -191,6 +207,7 @@ export function attachPointerInput(canvas, handlers) {
 
   canvas.addEventListener('pointerup', (e) => release(e, false));
   canvas.addEventListener('pointercancel', (e) => release(e, true));
+  canvas.addEventListener('lostpointercapture', (e) => release(e, true));
   canvas.addEventListener('pointerleave', (e) => {
     if (e.pointerType !== 'touch' && !pointers.has(e.pointerId)) handlers.onHover(null);
   });
@@ -202,7 +219,7 @@ export function attachPointerInput(canvas, handlers) {
   }, { passive: false });
 
   // The right button turns the map, so it must not open the browser's menu.
-  if (handlers.onRotate) canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  if (handlers.onRotate || handlers.onInspect) canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // iOS Safari pinch-to-zoom the page despite touch-action in some versions.
   for (const type of ['gesturestart', 'gesturechange']) {

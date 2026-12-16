@@ -25,11 +25,11 @@ export const FOG_EDGE_MIN_SIZE = 6;
 const SPRITE_PX = 128;
 const SPRITE_VARIANTS = 4;
 /** Mist tint: cool grey-green, a little lighter than the dark background. */
-const MIST = [108, 124, 120];
+const MIST = [92, 120, 125];
 /** A bank is shaded as a body lit from the upper left: this pale where the light falls, this dark underneath. */
-const MIST_LIT = [206, 216, 204];
-const MIST_SHADE = [24, 32, 42];
-const SHADING = Object.freeze({ lit: 0.3, shade: 0.42 });
+const MIST_LIT = [213, 216, 204];
+const MIST_SHADE = [19, 43, 51];
+const SHADING = Object.freeze({ lit: 0.23, shade: 0.26 });
 
 /**
  * Unknown hexes next to known ones (`edge`, with the summed direction
@@ -264,7 +264,8 @@ export function drawFogEdge(ctx, view, cells, stateAt) {
   const stamp = (x, y, radius, alpha, q, r, salt) => {
     const sprite = art[Math.floor(hashCoords(q, r, salt) * art.length)];
     ctx.globalAlpha = alpha;
-    ctx.drawImage(sprite, x - radius, y - radius, radius * 2, radius * 2);
+    const rx = view.kind === 'tilt' ? radius * 1.35 : radius;
+    ctx.drawImage(sprite, x - rx, y - radius, rx * 2, radius * 2);
   };
 
   // Deeper fog first, so the edge banks sit on top of it.
@@ -277,13 +278,17 @@ export function drawFogEdge(ctx, view, cells, stateAt) {
   for (const { hex: h, dq, dr, known } of edge) {
     const c = hexToScreen(view, h);
     // Screen direction toward the known neighbours (pointy-top axial -> pixel).
-    let vx = sqrt3 * (dq + dr / 2);
-    let vy = 1.5 * dr;
+    const dx = sqrt3 * (dq + dr / 2);
+    const dy = 1.5 * dr;
+    let vx = view.kind === 'tilt' ? dx * view.ca - dy * view.sa : dx;
+    let vy = view.kind === 'tilt' ? (dx * view.sa + dy * view.ca) * view.squash : dy;
     const len = Math.hypot(vx, vy);
     if (len > 1e-9) { vx /= len; vy /= len; } else { vx = 0; vy = 0; }
     const j = (k) => (hashCoords(h.q, h.r, k) - 0.5) * s * 0.35;
     // Main bank: pushed toward the mapped side so it spills over the edge.
-    const push = s * (0.35 + Math.min(known, 3) * 0.05);
+    const push = s * (0.38 + Math.min(known, 3) * 0.05);
+    // The near edge is raised above the unknown ground in the tilted view.
+    if (view.kind === 'tilt' && vy < 0) vy *= 1.65;
     stamp(c.x + vx * push + j(41), c.y + vy * push + j(42), s * (1.35 + hashCoords(h.q, h.r, 43) * 0.35), 0.62, h.q, h.r, 44);
     // A second, looser puff behind it.
     stamp(c.x - vx * s * 0.3 + j(45), c.y - vy * s * 0.3 + j(46), s * (1.5 + hashCoords(h.q, h.r, 47) * 0.3), BEHIND_ALPHA, h.q, h.r, 48);

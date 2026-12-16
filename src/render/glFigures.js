@@ -163,8 +163,13 @@ export function createFigures(scene, uniforms) {
       // The living stand out from the land, whatever its colours: the wanderer is edged and lifted by lantern light, beasts by a paler, fainter one.
       + `float edge = 1.0 - saturate(dot(geometry.normal, geometry.viewDir)); reflectedLight.indirectDiffuse += (mix(vec3(0.62, 0.68, 0.74), vec3(1.0, 0.72, 0.4), step(0.9, vEdge) + step(vEdge, 0.2)) * edge * edge * ${LIVING.edge} + diffuseColor.rgb * ${LIVING.lift}) * vEdge;`,
   });
+  // Three draws the transparent queue *after* every opaque mesh, regardless
+  // of renderOrder. There the model's own rear faces pass GreaterDepth and
+  // wash out its cloak. Blend in the opaque queue instead, between scenery
+  // and living figures. Only fragments obscured by scenery leave a trace.
   const ghostMat = new THREE.MeshBasicMaterial({
-    color: colour(236, 222, 184), transparent: true, opacity: 0.4, depthWrite: false, depthFunc: THREE.GreaterDepth,
+    color: colour(236, 222, 184), opacity: 0.36, depthWrite: false, depthFunc: THREE.GreaterDepth,
+    blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
 
   const lamp = new THREE.PointLight(0xffc27a, 0, LAMP_REACH, 2);
@@ -184,7 +189,7 @@ export function createFigures(scene, uniforms) {
     let pool = pools.get(key);
     if (!pool) {
       const geo = buildModel(key);
-      pool = new Pool(scene, geo, mat, { cast: !key.startsWith('fishShoal'), extras: { aLit: 2, aIdle: 3, aSwing: 4 }, ghost: ghost ? ghostMat : null, order: FIGURE_ORDER });
+      pool = new Pool(scene, geo, mat, { cast: !key.startsWith('fishShoal'), extras: { aLit: 2, aIdle: 3, aSwing: 4 }, ghost: ghost ? ghostMat : null, order: ghost ? FIGURE_ORDER + 2 : FIGURE_ORDER });
       // A model with poses (STANCES; the built stand-in has none): where it is on its track, where it is going, how fast,
       // and how much of each pose it last took. (Every look of the wanderer is the one model, 'player'.)
       const spec = STANCES[key.split(':')[0]];

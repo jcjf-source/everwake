@@ -24,6 +24,7 @@ import { drawStepRim, drawRoute, drawNoWayMarker, drawPlayer } from './entityArt
 import { tokenPoint } from './motion.js';
 import { FOG, canSee } from '../world/mapMemory.js';
 import { drawFogEdge } from './fogArt.js';
+import { drawHorizon } from './horizon.js';
 import { drawResourceNodes, NODE_MIN_SIZE } from './resourceArt.js';
 import { drawLandmarks, drawPois, drawSightedPois, POI_MIN_SIZE } from './poiArt.js';
 import { drawEnemies } from './enemyArt.js';
@@ -114,6 +115,7 @@ export function drawGrid(ctx, frame) {
   bg.addColorStop(1, '#0d1311');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
+  if (frame.horizon) drawHorizon(ctx, frame);
 
   // Base cells, inset slightly so the gap reads as a subtle border.
   // (Capped so borders stay subtle up close; on the Map's tiny hexes a gap would only darken the land.)
