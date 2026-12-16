@@ -208,6 +208,8 @@
 .battle-plate--you[data-threat="lethal"] .battle-bar { border-color: var(--danger-500); animation: battle-heavy 0.55s ease-in-out infinite alternate; }
 .battle-enemy[data-intent="attack"] .battle-enemy__intent { color: var(--danger-300); }
 .battle-enemy[data-intent="counter"] .battle-enemy__intent { color: #9fc0e0; font-weight: 600; }
+/* What is shown would not be answered (a spell, or a blow with Reach). */
+.battle-enemy.is-unanswered .battle-enemy__intent { opacity: 0.45; }
 .battle-enemy[data-open] .battle-enemy__intent { color: #9fd49a; }
 .battle-enemy[data-intent="guard"] .battle-enemy__intent,
 .battle-enemy[data-intent="ward"] .battle-enemy__intent { color: var(--steel); }

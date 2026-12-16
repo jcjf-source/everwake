@@ -518,7 +518,7 @@ export function createBattlePanel(el, handlers, report) {
   /** The countering enemies that what is shown (or dragged) strikes unanswered: a spell, or a blow with Reach. */
   function unansweredBy(battle, p) {
     const source = drag ? drag.source : shown;
-    const card = source?.kind === 'card' ? battle.cardAt(source.index) : source?.kind === 'pouch' ? battle.pouchCardAt?.(source.index) : null;
+    const card = !battle ? null : source?.kind === 'card' ? battle.cardAt(source.index) : source?.kind === 'pouch' ? battle.pouchCardAt?.(source.index) : null;
     if (!p?.ok || !card?.attack || !(card.attack.spell || card.reach)) return new Set();
     return new Set(Object.entries(p.foes).filter(([, f]) => f.sum || f.damage > 0).map(([id]) => Number(id)));
   }
@@ -663,6 +663,7 @@ export function createBattlePanel(el, handlers, report) {
       fellPlate(node);
     }
     const foes = look.p?.ok && !look.p.bare ? look.p.foes : {};
+    const unanswered = unansweredBy(handlers.scene()?.battle, look.p);
     for (const e of enemies) {
       let node = plates.get(e.id);
       if (!node) {
@@ -676,6 +677,7 @@ export function createBattlePanel(el, handlers, report) {
       if (e.rank) node.dataset.elite = e.rank; else delete node.dataset.elite;
       node.toggleAttribute('data-open', !!e.open);
       node.toggleAttribute('data-heavy', !!e.heavy);
+      node.classList.toggle('is-unanswered', e.intent === 'counter' && unanswered.has(e.id));
       node.classList.toggle('is-selected', enemies.length > 1 && e.id === look.sel);
       node.setAttribute('aria-label', `${e.label}${enemies.length > 1 && e.id === look.sel ? ' · selected' : ''}`);
       const f = foes[e.id];

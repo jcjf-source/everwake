@@ -793,7 +793,7 @@ export function drawBattle(ctx, frame) {
     const c = placeOf(p.id);
     if (!c) continue;
     const on = aimed && aimed.id === p.id;
-    drawLabel(ctx, p.kills ? `${p.text} ✕` : p.text, c.x, c.y + markY, Math.max(11, s * (on ? 0.42 : 0.34)), p.kills ? 'rgb(250,226,160)' : 'rgb(240,232,214)', on || !aimed ? 1 : 0.7);
+    drawLabel(ctx, p.kills ? `${p.text} ✕` : p.text, c.x, c.y + markY - (view.kind === 'tilt' ? s * 0.12 : 0), Math.max(11, s * (on ? 0.42 : 0.34)), p.kills ? 'rgb(250,226,160)' : 'rgb(240,232,214)', on || !aimed ? 1 : 0.7);
   }
 
   // What just happened: figures lit as they are struck, impact bursts, and numbers that rise and fade.
