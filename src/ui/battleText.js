@@ -505,8 +505,8 @@ function watchBrief(battle, e, narrow) {
   const last = narrow ? '' : ' last';
   const lines = {
     strike: `Strike${last}: ${a.strike.total}`,
-    guard: a.now === 'guard' ? `Guard${last}: ${a.guard.total}${narrow ? '' : ' past block'}` : `Guard${last}: ${turnedBase(battle, e, a.guard)} + block`,
-    still: `${narrow ? 'Rest' : 'Neither'}: ${a.still.next?.total ?? 0} next${narrow ? '' : ' turn'}`,
+    guard: a.now === 'guard' ? `Guard${last}: ${a.guard.total}${narrow ? '' : ' past block'}` : `Guard${last}: ${turnedBase(battle, e, a.guard)}${narrow ? '+' : ' + '}block`,
+    still: `${narrow ? 'Wait' : 'Neither'}: ${a.still.next?.total ?? 0} next${narrow ? '' : ' turn'}`,
   };
   return Object.keys(lines).filter((k) => k !== 'still' || a.now === 'still').map((k) => `${k === a.now ? '▸ ' : ''}${lines[k]}`).join('\n');
 }
@@ -605,7 +605,7 @@ export function briefIntent(battle, e, narrow = false) {
   if (!e.intent?.aspect) return briefStep(battle, e, narrow);
   // The mark it wears on a line of its own, then its blow (what of an answer your block stops), and on a wide plate how to meet it.
   const back = battle.previewCounter(e.id);
-  const cover = !back || back.taken === back.each ? '' : back.taken === 0 ? ', blocked' : `, ${back.taken} gets through`;
+  const cover = !back || back.taken === back.each ? '' : back.taken === 0 ? ', blocked' : ` → ${back.taken}`;
   return [traitNow(e.type, e.intent).name, `${briefStep(battle, e, true)}${cover}`, narrow ? '' : MARK_ANSWER[e.intent.aspect].plate].filter(Boolean).join('\n');
 }
 

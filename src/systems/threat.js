@@ -23,7 +23,8 @@
  * worth, a drain by half of what lands (you block those blows first), an unrested one's second rising at half, and
  * a cinderling's burst against the block you can be counted on for. Stokes
  * that can be stopped are counted at half. A pack is read whole (`packScore`).
- * One that watches you (`watch`) is read as struck every turn, and a mark it
+ * One that watches you (`watch`) is read as struck and then guarded against
+ * with one action every turn (the plain way through it), and a mark it
  * wears (`aspect`) as whole or cracked as the seals stand. One whose phases
  * can't be skipped (`staged`) loses what carries past a threshold, and the
  * turn after it, as in the fight.
@@ -108,7 +109,7 @@ export function threatScore(you, foe) {
     const phase = phaseOf(def, Math.min(maxHealth, health), maxHealth);
     const shown = pattern[at % pattern.length];
     const cracked = !!shown.aspect && !!foe.cracked?.includes(shown.aspect);
-    const step = thrown ? THROWN : shown.kind === 'watch' ? shown.answers.strike : cracked ? { ...shown, ...shown.crack } : shown;
+    const step = thrown ? THROWN : shown.kind === 'watch' ? shown.answers.guard : cracked ? { ...shown, ...shown.crack } : shown;
     trait = traitNow(foe.type, { aspect: shown.aspect, cracked });
     if (!thrown && !step.stays) at += 1; // (Thrown off its feet, its pattern waits for it.)
     thrown = false;
@@ -116,17 +117,18 @@ export function threatScore(you, foe) {
     let coming = 0;
     // (A flurry of small blows is the easiest kind to dodge whole or turn on armor: counted at three quarters.)
     // (What it feeds on: you are in that state about half the time; Spores and Glow, a few of them.)
-    const prey = step.on ? step.by * (step.on === 'spores' ? 3 : step.on === 'glow' ? 2 : 0.5) : 0;
-    if (step.kind === 'attack') coming = through(attack + prey + (step.vent ? rage : 0) + (step.more ?? 0) + (step.charge ? CHARGE_BONUS : 0)) * (step.hits ?? 1) * ((step.hits ?? 1) > 1 ? 0.75 : 1) * crowd;
+    const prey = step.on ? step.by * (step.on === 'spores' ? 3 : step.on === 'glow' ? 2 : step.on === 'block' ? BLOCK : 0.5) : 0;
+    if (step.kind === 'attack') coming = through(attack + prey + (step.vent ? rage : 0) + (step.more ?? 0) - (step.less ?? 0) + (step.charge ? CHARGE_BONUS : 0)) * (step.hits ?? 1) * ((step.hits ?? 1) > 1 ? 0.75 : 1) * crowd;
     let strikes = ENERGY;
     // A blow from behind its ward: break the ward with this turn's strikes and it never comes.
     if (step.kind === 'attack' && step.behind && strike * ENERGY > block) coming = 0;
     // (A charge that breaks on block: worth as many as it takes.)
-    const blockers = Math.min(most, Math.ceil(Math.max(coming, step.breaks && coming > 0 ? step.breaks : 0) / BLOCK));
+    // (`past`: one action of guard, and all of the blow.)
+    const blockers = step.past ? 1 : Math.min(most, Math.ceil(Math.max(coming, step.breaks && coming > 0 ? step.breaks : 0) / BLOCK));
     strikes -= blockers;
     // (A hand rarely holds a third block card: it counts for half.)
     // (Against a pack, each of them meets only its share of your block: some of the blows are stopped by felling or stopping who deals them.)
-    const blocked = (Math.min(blockers, SURE_BLOCKERS) * BLOCK + Math.max(0, blockers - SURE_BLOCKERS) * BLOCK * 0.5) / share;
+    const blocked = step.past ? 0 : (Math.min(blockers, SURE_BLOCKERS) * BLOCK + Math.max(0, blockers - SURE_BLOCKERS) * BLOCK * 0.5) / share;
     const past = Math.max(0, coming - blocked);
     if (step.breaks && coming > 0 && blocked >= step.breaks) thrown = true;
     let hurt = coming > 0 ? Math.max(coming * LEAK, past) : 0;
@@ -170,7 +172,7 @@ export function threatScore(you, foe) {
     if (step.rage) { const more = step.balk ? step.rage / 2 : step.rage; attack += more; rage += more; }
     // Regrowth (data/enemies.js `trait`): it grows back health each turn it is not bleeding. The estimate's
     // strikes are plain ones, so it is counted at half: a deck with any Bleed in it stops most of it.
-    if (trait?.id === 'regrowth') health = Math.min(maxHealth, health + trait.heal / 2);
+    if (trait?.id === 'regrowth') health = Math.min(def.staged && phase > 0 ? Math.ceil(def.phases[phase - 1].below * maxHealth) - 1 : maxHealth, health + trait.heal / 2);
     if (has('enraged') && fury < AFFIXES.enraged.most) { fury += AFFIXES.enraged.rage; attack += AFFIXES.enraged.rage; }
     if (has('warded')) block += AFFIXES.warded.block;
   }
