@@ -21,6 +21,9 @@ import { RUIN_SETS } from './ruinSets.js';
 import { LANDMARK_KEYS } from './landmarkSites.js';
 import { buildLandmark } from './landmarkModels.js';
 import { countryBuilders, COUNTRY_IDLE, COUNTRY_SCALE, COUNTRY_STANCES } from './countryModels.js';
+import { carvedSites } from './carvedSites.js';
+import { carvedRooms } from './carvedRooms.js';
+import { carvedNodes } from './carvedNodes.js';
 
 /**
  * Blender-authored glTF 2.0 figure models (tools/blender/build_models.py ->
@@ -1873,6 +1876,15 @@ const BUILDERS = Object.freeze({
     return [key, () => build().map(([geo, ...rest]) => [geo.scale(k, k, k), ...rest])];
   })),
 });
+/**
+ * Models carved in code in place of an older, plainer one (carvedSites.js: what stands on the map; carvedRooms.js:
+ * what a ruin's rooms and a cave hold; carvedNodes.js: the gathering spots). A key carved here is built from here,
+ * whatever the Blender file or the builders above hold for it, as the lairs and lookouts are (landmarkModels.js).
+ */
+const CARVE_KIT = Object.freeze({ part, C, ico, box, cyl, cone, octa, torus });
+const CARVED = Object.freeze({ ...carvedSites(CARVE_KIT), ...carvedRooms(CARVE_KIT), ...carvedNodes(CARVE_KIT) });
+export const CARVED_KEYS = Object.freeze(Object.keys(CARVED));
+
 export const MODEL_KEYS = Object.freeze([...Object.keys(BUILDERS), ...Object.keys(STAND_INS), ...LANDMARK_KEYS]);
 /** A table by model key, with each stand-in (modelStandIns.js) given what the model drawn for it has. */
 const withStandIns = (table) => Object.freeze({ ...Object.fromEntries(Object.entries(STAND_INS).filter(([, as]) => as in table).map(([key, as]) => [key, table[as]])), ...table });
@@ -1951,6 +1963,8 @@ export function buildModel(asked) {
   }
   // The lairs and the lookouts are carved in code, at their own size (landmarkModels.js).
   if (LANDMARK_KEYS.includes(key)) return buildLandmark(key);
+  // Carved in code (carvedSites.js, carvedRooms.js, carvedNodes.js): these stand in place of the older model.
+  if (CARVED[key]) return finishProcedural(merge(CARVED[key]()), key);
   const glb = GLB_MODELS.get(key);
   if (glb) return geometryFromGlb(glb);
   const build = BUILDERS[key] ?? INTERIOR_BUILDERS[key];
