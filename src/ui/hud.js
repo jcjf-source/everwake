@@ -34,7 +34,8 @@ function placeTag(line) {
   about.className = 'place-tag__about';
   about.setAttribute('role', 'tooltip');
   about.textContent = line.about;
-  btn.addEventListener('click', (e) => {
+  // (On the tag, not its button: the tag reaches further up and down than it is drawn, for a thumb.)
+  wrap.addEventListener('click', (e) => {
     e.stopPropagation();
     const open = btn.getAttribute('aria-expanded') !== 'true';
     closeTags(wrap);
