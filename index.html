@@ -2,18 +2,14 @@
 <html lang="en">
 <head>
   <!-- The main menu is the first thing painted (it is the loading screen too): its face and its painting, early. -->
-  <link rel="preload" href="assets/fonts/CrimsonText-Regular.woff" as="font" type="font/woff" crossorigin>
-  <link rel="preload" href="assets/fonts/CrimsonText-SemiBold.woff" as="font" type="font/woff" crossorigin>
-  <link rel="preload" href="assets/fonts/InstrumentSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/sanctuary/sanctuary.webp" as="image" type="image/webp">
+  <link rel="preload" href="assets/fonts/Marcellus.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/PlusJakartaSans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/lands/dawn.webp" as="image" type="image/webp" fetchpriority="high">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#141619">
-  <meta name="description" content="Everwake — a turn-based hex exploration roguelite (early prototype).">
+  <meta name="description" content="Everwake — Explore seven wild countries, hunt their lords and find the way down in a turn-based fantasy RPG.">
   <title>Everwake</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Marcellus&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/main.css">
@@ -27,28 +23,28 @@
   <link rel="stylesheet" href="css/log.css">
   <link rel="stylesheet" href="css/sanctuary.css">
   <link rel="stylesheet" href="css/title.css">
+  <link rel="stylesheet" href="css/wanderer.css">
   <link rel="stylesheet" href="css/loot.css">
   <link rel="stylesheet" href="css/inside.css">
 </head>
 <body>
-  <!-- The main menu (ui/savePanels.js createStartPanel; css/title.css): the game's name over the sanctuary's painting,
+  <!-- The main menu (ui/savePanels.js createStartPanel; css/title.css): the game's name above the wilds,
        and under it the way in: Continue (only when there is a save: back to the sanctuary, or to the map mid-expedition),
        New world (the new-world screen: who sets out and the seed, then straight into the Outer Wilds), Import save. It is the loading
        screen too: the script below opens it at once, with a bar along its foot that the game moves on as it
        starts (src/main.js). Once the game is ready (data-loading is taken off) it is the wake screen
-       (data-waking): the name in the middle and "Tap or press any key" at the foot; the first tap or key wakes it
-       (and starts the music), and the name rises and the choices come. With a damaged save the choices stay away
+       (data-waking): the name and "Tap or press any key"; the first tap or key wakes it
+       (and starts the music), and the choices appear. With a damaged save the choices stay away
        (data-held) and the recovery screen opens over it instead. -->
   <dialog id="start-dialog" class="start-dialog" aria-labelledby="start-title" data-loading>
     <div class="title-art" aria-hidden="true">
-      <!-- The painting alone, there from the first paint; then the same with its lights (render/sanctuaryScene.js), once the game has them. -->
-      <svg class="title-art__scene" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" focusable="false"><image href="assets/sanctuary/sanctuary.webp" x="0" y="0" width="1600" height="1000" preserveAspectRatio="xMidYMid slice"/></svg>
-      <svg id="start-scene" class="title-art__scene title-art__scene--living" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" focusable="false"></svg>
+      <img class="title-art__scene" id="start-scene" src="assets/lands/dawn.webp" alt="" fetchpriority="high">
       <div class="title-art__shade"></div>
       <div class="title-art__motes"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </div>
     <div class="title-screen">
       <header class="title-head">
+        <img class="title-sun" src="assets/lands/sun.svg" alt="">
         <!-- A letter to a span, so each can be moved into place on its own (css/title.css title-gather); read as the one word.
              Letters in boxes of their own lose the font's kerning, so its two pairs here (R W, W A) are given back as margins. -->
         <h2 id="start-title" class="title-mark" aria-label="Everwake"><span aria-hidden="true"><span style="--o: -3.5">E</span><span style="--o: -2.5">v</span><span style="--o: -1.5">e</span><span style="--o: -0.5">r</span><span style="--o: 0.5; margin-left: -0.078em">w</span><span style="--o: 1.5; margin-left: -0.117em">a</span><span style="--o: 2.5">k</span><span style="--o: 3.5">e</span></span></h2>
@@ -95,9 +91,9 @@
       var at = 0.04, ceiling = 0.12, done = false, t0 = Date.now();
       try { dialog.showModal(); } catch (e) { /* an old browser: the game opens it when it is ready */ }
       // The painting fades in once it has come (css/title.css).
-      var art = new Image();
+      var art = document.getElementById('start-scene');
       art.onload = art.onerror = function () { dialog.setAttribute('data-painted', ''); };
-      art.src = 'assets/sanctuary/sanctuary.webp';
+      if (art.complete) art.onload();
       function show() { fill.style.width = (at * 100).toFixed(1) + '%'; el.setAttribute('aria-valuenow', String(Math.round(at * 100))); }
       var creep = setInterval(function () { if (done) return; at = Math.min(ceiling, at + (ceiling - at) * 0.08 + 0.001); show(); }, 120);
       show();
@@ -347,23 +343,24 @@
   <!-- A new world (ui/newWorldPanel.js): who sets out and the seed (locked until Edit), then Set out, straight into the Outer Wilds. -->
   <dialog id="newworld-dialog" class="world-dialog newworld-dialog" aria-labelledby="newworld-title" aria-describedby="newworld-summary">
     <form id="newworld-form" class="world-dialog__form" method="dialog" novalidate>
-      <h2 id="newworld-title">Who sets out?</h2>
-      <p id="newworld-summary" class="world-dialog__current">The Company’s ledger lies open at a blank line. Choose a look and a background: both can be changed at the sanctuary between expeditions.</p>
       <div class="newworld__body">
+        <header class="newworld__head">
+          <h2 id="newworld-title">Choose your wanderer</h2>
+          <p id="newworld-summary" class="world-dialog__current">You can change your look and background at the sanctuary.</p>
+        </header>
         <div id="newworld-wanderer"></div>
-      </div>
-      <!-- The seed stays in view under the list, beside the way on. -->
-      <div class="newworld__seed">
-        <h3 class="pack-heading"><label for="newworld-seed">Seed</label></h3>
-        <div class="world-dialog__row">
-          <input id="newworld-seed" name="seed" type="text" autocomplete="off" autocapitalize="off"
-                 spellcheck="false" maxlength="32" readonly data-locked aria-describedby="newworld-seed-error newworld-seed-note">
-          <button type="button" id="newworld-edit" class="hud-button" title="Type a seed of your own">Edit</button>
-          <button type="button" id="newworld-random" class="hud-button" hidden>Random</button>
-          <button type="button" id="newworld-daily" class="hud-button" title="Today's world: the same map for everyone who starts it today" hidden>Today’s world</button>
+        <div class="newworld__seed">
+          <h3 class="pack-heading"><label for="newworld-seed">World seed</label></h3>
+          <div class="world-dialog__row">
+            <input id="newworld-seed" name="seed" type="text" autocomplete="off" autocapitalize="off"
+                   spellcheck="false" maxlength="32" readonly data-locked aria-describedby="newworld-seed-error newworld-seed-note">
+            <button type="button" id="newworld-edit" class="hud-button" title="Type a seed of your own">Edit</button>
+            <button type="button" id="newworld-random" class="hud-button" hidden>Random</button>
+            <button type="button" id="newworld-daily" class="hud-button" title="Today's world: the same map for everyone who starts it today" hidden>Today’s world</button>
+          </div>
+          <p id="newworld-seed-error" class="world-dialog__error" aria-live="polite"></p>
+          <p id="newworld-seed-note" class="world-dialog__note">A seed recreates the same land. Today’s world is shared by everyone.</p>
         </div>
-        <p id="newworld-seed-error" class="world-dialog__error" aria-live="polite"></p>
-        <p id="newworld-seed-note" class="world-dialog__note">The same seed always creates the same map; Today’s is the one everyone gets today.</p>
       </div>
       <div class="world-dialog__actions">
         <button type="button" id="newworld-back" class="hud-button">Back</button>
@@ -695,28 +692,12 @@
     </div>
   </dialog>
 
-  <!-- The opening of a new world: a few lines over the sanctuary at night, then the goal (ui/prologue.js). -->
+  <!-- The opening of a new world: five illustrated scenes, then the goal (ui/prologue.js). -->
   <dialog id="prologue" class="prologue" aria-label="The opening" data-shot="dark">
-    <div class="prologue__world" aria-hidden="true">
-      <svg class="prologue__scene" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" focusable="false">
-        <defs>
-          <radialGradient id="prologue-dark"><stop offset="0" stop-color="#04070a" stop-opacity="0.94"/><stop offset="0.5" stop-color="#04070a" stop-opacity="0.72"/><stop offset="1" stop-color="#04070a" stop-opacity="0"/></radialGradient>
-          <filter id="prologue-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9"/></filter>
-          <radialGradient id="prologue-gold"><stop offset="0" stop-color="#ffe6a8" stop-opacity="0.9"/><stop offset="0.4" stop-color="#f0a44a" stop-opacity="0.4"/><stop offset="1" stop-color="#f0a44a" stop-opacity="0"/></radialGradient>
-        </defs>
-        <image href="assets/sanctuary/sanctuary.webp" x="0" y="0" width="1600" height="1000" preserveAspectRatio="xMidYMid slice"/>
-        <ellipse class="prologue__unlit prologue__unlit--fire" cx="800" cy="790" rx="420" ry="250" fill="url(#prologue-dark)"/>
-        <ellipse class="prologue__unlit prologue__unlit--tent" cx="330" cy="620" rx="320" ry="250" fill="url(#prologue-dark)"/>
-        <ellipse class="prologue__unlit prologue__unlit--path" cx="1340" cy="500" rx="330" ry="230" fill="url(#prologue-dark)"/>
-        <!-- The great stone's face with its sun not yet lit: the stone's own shape, in its own shadow colour. -->
-        <path class="prologue__unlit prologue__unlit--rune" d="M748 322L766 232L818 208L850 246L864 420L872 566L736 578L740 420Z" fill="#232a2d" filter="url(#prologue-blur)"/>
-        <circle class="prologue__rune" cx="800" cy="365" r="210" fill="url(#prologue-gold)"/>
-      </svg>
-    </div>
-    <div class="prologue__night" aria-hidden="true"></div>
-    <div class="prologue__wake" aria-hidden="true"></div>
+    <div class="prologue__world" aria-hidden="true"></div>
     <div class="prologue__words" tabindex="-1" autofocus>
       <p id="prologue-line" class="prologue__line" aria-live="assertive"></p>
+      <div class="prologue__steps" aria-hidden="true"></div>
       <p class="prologue__hint" aria-hidden="true">Tap to go on</p>
     </div>
     <button type="button" id="prologue-skip" class="hud-button hud-button--small prologue__skip">Skip</button>

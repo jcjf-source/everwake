@@ -10,6 +10,8 @@
  * and fades in on the map. A tap or a key while the words are up moves on.
  * With reduced motion nothing fades: black, the words, then the map.
  */
+import { countryDef } from '../data/countries.js';
+
 const TIMES = Object.freeze({ fade: 700, words: 600, hold: 1500, out: 500, open: 900 });
 const STILL = Object.freeze({ fade: 0, words: 0, hold: 1400, out: 0, open: 0 });
 const READ_MS = 900;
@@ -35,8 +37,13 @@ export function createCrossingVeil(dialog, { motion = true } = {}) {
   return {
     get isOpen() { return dialog.open; },
     /** Fade to black over whatever is up; resolves once the screen is black. */
-    async cover(text, { kicker: over = '', sub: under = '' } = {}) {
+    async cover(text, { kicker: over = '', sub: under = '', country = null } = {}) {
       const times = t();
+      const place = countryDef(country);
+      if (place) {
+        const url = new URL(`../../assets/lands/${place.id}.webp`, import.meta.url);
+        dialog.style.setProperty('--horizon', `url("${url}")`);
+      } else dialog.style.removeProperty('--horizon');
       words.textContent = text;
       // Which expedition this is, over the words, and what it is for, under them (ui/sagaText.js departure).
       if (kicker) kicker.textContent = over;

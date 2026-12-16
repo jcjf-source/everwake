@@ -2497,13 +2497,15 @@ async function boot() {
       );
       if (!ok || !(await clearDamaged())) return false;
     }
-    const next = newGame(seed);
+    // A fresh page has already built this unplayed seed. On a phone rebuilding
+    // all 21,931 hexes here stalls the first tap on Set out.
+    const next = freshWorld && seed === world.seed ? game : newGame(seed);
     wanderer.chooseWanderer(next, choice); // its first moment: the background is taken on at once
-    // The first world a player begins opens with a few lines over the sanctuary at night (ui/prologue.js); the
+    // The first world a player begins opens with five illustrated scenes (ui/prologue.js); the
     // fade to black then comes down over its last picture.
     const told = seen.first('prologue') && (await prologue.play());
     // Fade to black over the screens, make the world unseen, then say where you are and fade in on the map.
-    await crossing.cover('Entering the Outer Wilds', { kicker: 'Expedition 1' });
+    await crossing.cover('Entering the Outer Wilds', { kicker: 'Expedition 1', country: next.world.countryAt(next.player.position) });
     prologue.close();
     // From the main menu its music is not cut off: it plays on as the new world's first track (audio/music.js).
     titleLingers = startPanel.open;
@@ -2571,7 +2573,6 @@ async function boot() {
   const startPanel = savePanels.createStartPanel(
     {
       dialog: document.getElementById('start-dialog'),
-      scene: document.getElementById('start-scene'),
       link: document.getElementById('start-link'),
       message: document.getElementById('start-message'),
       cont: document.getElementById('start-continue'),
@@ -2586,7 +2587,10 @@ async function boot() {
         readoutText = game.battle ? '' : saveText.describeContinued(gameSummary(game));
         refresh(); // between expeditions this opens the sanctuary screen
       },
-      onNewWorld: () => newWorldPanel.open(urlSeed && (freshWorld || urlSeed !== world.seed) ? urlSeed : null),
+      onNewWorld() {
+        if (!seen.has('prologue')) prologue.prepare();
+        newWorldPanel.open(freshWorld ? world.seed : urlSeed !== world.seed ? urlSeed : null);
+      },
       onImport: (show) => pickImport(show),
     },
   );
@@ -2742,7 +2746,7 @@ async function boot() {
     dialog: document.getElementById('prologue'),
     line: document.getElementById('prologue-line'),
     skip: document.getElementById('prologue-skip'),
-  });
+  }, { onBeat: (i) => sfx?.play('overture', 0, i) });
 
   // The new-world screen (ui/newWorldPanel.js): who sets out, and the seed, then straight into the Outer Wilds.
   const [{ createNewWorldPanel }, { DEFAULT_WANDERER }] = await Promise.all([import('./ui/newWorldPanel.js'), import('./data/wanderer.js')]);
@@ -2769,7 +2773,7 @@ async function boot() {
         return { ...w, background: ledger.isBackgroundOpen(blankWorld, w.background) ? w.background : DEFAULT_WANDERER.background };
       },
       check: (choice) => wanderer.checkChooseWanderer(blankWorld, choice),
-      locked: (id) => (ledger.isBackgroundOpen(blankWorld, id) ? null : expeditionText.backgroundLockText(id)),
+      locked: (id) => (ledger.isBackgroundOpen(blankWorld, id) ? null : expeditionText.backgroundLockText(id, true)),
       onSetOut: (seed, choice) => startNewWorld(seed, choice),
       // Left without a world: the map's figure wears the look of the world in hand again.
       onBack: () => setWandererLook(game.progress.wanderer),
@@ -2968,7 +2972,7 @@ async function boot() {
         useGame(game); // a new expedition has a new player
         autosave();
         // Fade to black over the sanctuary, turn to the map unseen, then say where you are going and fade in.
-        await crossing.cover('Entering the Outer Wilds', sagaText.departure(game.expedition.number, saga.sagaOf(game)));
+        await crossing.cover('Entering the Outer Wilds', { ...sagaText.departure(game.expedition.number, saga.sagaOf(game)), country: world.countryAt(player.position) });
         sanctuaryPanel.close();
         if (!first) readoutText = clockText.describeEvents(r.events);
         const stirred = stirredOf(game);

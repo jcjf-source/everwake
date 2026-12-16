@@ -1,6 +1,5 @@
 /**
- * The opening of a new world (ui/prologue.js): five short beats told over
- * the sanctuary at night before the first step, the first time this player
+ * The opening of a new world (ui/prologue.js): five short illustrated beats before the first step, the first time this player
  * begins a world (ui/firstTime.js `prologue`).
  *
  * It says only what any wanderer at this fire would know, and what the game
@@ -15,15 +14,14 @@
 import { GOAL } from './worldFx.js';
 
 /**
- * The beats, in order: `line` is what is said, `shot` what the picture does (css/sanctuary.css
- * `.prologue[data-shot]`), `ms` how long it is held unless the player moves on. The last is the goal itself.
+ * The beats, in order: `line` is what is said, `shot` the beat, `art` the picture in assets/lands, `ms` how long it is held unless the player moves on. The last is the goal itself.
  */
 export const PROLOGUE = Object.freeze([
-  { shot: 'night', line: 'The land sleeps. It has slept since before anyone kept count.', ms: 5200 },
-  { shot: 'stir', line: 'Now it stirs. Walk out there, and it wakes around you.', ms: 5200 },
-  { shot: 'fire', line: 'Others set out from this fire before you. The Company keeps a ledger of what comes back.', ms: 6200 },
-  { shot: 'gate', line: 'Far across the wilds, a stair is cut down through the rim of the world. Three seals hold it shut.', ms: 6400 },
-  { shot: 'stone', line: GOAL, ms: 4200, title: true },
+  { shot: 'night', art: 'night', line: 'The land sleeps. It has slept since before anyone kept count.', ms: 5200 },
+  { shot: 'stir', art: 'stir', line: 'Now it stirs. Walk out there, and it wakes around you.', ms: 5200 },
+  { shot: 'fire', art: 'ledger', line: 'Others set out from this fire before you. The Company keeps a ledger of what comes back.', ms: 6200 },
+  { shot: 'gate', art: 'stair', line: 'Far across the wilds, a stair is cut down through the rim of the world. Three seals hold it shut.', ms: 6400 },
+  { shot: 'stone', art: 'threshold', line: GOAL, ms: 4200, title: true },
 ].map((b) => Object.freeze(b)));
 
 /** What the button that leaves it says, and the line under the words. */

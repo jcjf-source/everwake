@@ -1,0 +1,15 @@
+<svg viewBox="0 0 240 100" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#efcc87">
+  <defs>
+    <g id="wing">
+      <path d="M114 28A29 29 0 0 0 101 78Q78 45 114 28Z" fill="#f4d99d"/>
+      <path d="M111 22A36 36 0 0 0 84 55M87 71L79 75M95 29L85 19M103 23L100 16M88 40L80 36M85 47L74 44M81 61L70 63"/>
+      <path d="M78 55H56l-5-3-5 3H3m43 0 5 3 5-3M66 50l5 5-5 5M85 55l-5-2-5 2 5 2Z"/>
+      <path d="m97 79 11-15 5 5 7-14 0 36-6-15-5-2-2-5Z" fill="#edc57e" stroke="none"/>
+    </g>
+  </defs>
+  <use href="#wing"/>
+  <use href="#wing" transform="translate(240) scale(-1 1)"/>
+  <path d="m120 4 3 22-3 10-3-10Z" fill="#ffedbf"/>
+  <path d="m120 35 4 9-4 9-4-9Z" fill="#fff4cc"/>
+  <path d="M109 48a12 12 0 0 1 22 0M98 84l11-2 7 6m26-4-11-2-7 6M120 62v34"/>
+</svg>

@@ -544,7 +544,8 @@ export function ledgerView(game, r) {
 }
 
 /** Why a background can't be chosen yet: the Company's Ledger step that opens it. */
-export function backgroundLockText(id) {
+export function backgroundLockText(id, compact = false) {
   const step = LEDGER_STEPS.find((s) => s.unlock.background === id);
+  if (step && compact) return `${step.at} insight`;
   return step ? `Opens in the Company’s Ledger at ${step.at} insight: “${step.name}”` : 'Not yet open';
 }

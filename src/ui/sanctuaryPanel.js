@@ -585,7 +585,7 @@ export function createSanctuaryPanel(el, handlers) {
       for (const ids of groups) {
         if (riteCut) break;
         say(ids.length > 1 ? kindleMany(ids.length) : kindleCard(ids[0]));
-        handlers.onSound?.('kept');
+        handlers.onSound?.('stoneLit');
         kindle(ids);
         for (const id of ids) seen?.mark(stoneKey(v, id));
         pendingStones = pendingStones.filter((id) => !ids.includes(id));

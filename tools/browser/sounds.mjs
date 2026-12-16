@@ -23,7 +23,7 @@ try {
     const RATE = 44100, SECONDS = 4;
     const rows = [];
     for (const name of SOUND_NAMES) {
-      for (const variant of name === 'band' ? [1, 2, 3, 4] : [0]) {
+      for (const variant of name === 'band' ? [1, 2, 3, 4] : name === 'overture' ? [0, 1, 2, 3, 4] : [0]) {
         const ctx = new OfflineAudioContext(1, RATE * SECONDS, RATE);
         createSfx({ context: ctx }).play(name, 0, variant);
         const d = (await ctx.startRendering()).getChannelData(0);

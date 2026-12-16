@@ -40,7 +40,7 @@ function make(tag, className, text) {
  * @param {{ choice: () => { cloak: string, lantern: string, background: string },
  *   onChoose: (choice: object) => { ok: boolean, reason?: string },
  *   locked?: (background: string) => string | null,
- *   idPrefix: string }} handlers `locked`: why a background can't be chosen yet
+ *   foldLocked?: boolean, idPrefix: string }} handlers `locked`: why a background can't be chosen yet
  *   (the Company's Ledger step that opens it), or null when it can.
  */
 export function createWandererPicker(root, handlers) {
@@ -51,12 +51,50 @@ export function createWandererPicker(root, handlers) {
   const portrait = make('canvas', 'wanderer__portrait');
   portrait.setAttribute('aria-hidden', 'true');
   const looks = make('div', 'wanderer__looks');
-  top.append(portrait, looks);
+  const stage = make('div', 'wanderer__stage');
+  const turn = make('button', 'wanderer__turn');
+  turn.type = 'button';
+  turn.title = 'Rotate your wanderer';
+  turn.setAttribute('aria-label', turn.title);
+  stage.append(portrait, turn);
+  top.append(stage, looks);
+
+  // Rotation is just for this fitting. A tap (including keyboard activation)
+  // turns a quarter. A horizontal drag turns freely, leaving vertical scroll native.
+  let angle = 0;
+  let press = null;
+  let dragged = false;
+  let repaint = null;
+  function turnTo(next) {
+    angle = next;
+    if (repaint !== null) return;
+    repaint = requestAnimationFrame(() => {
+      repaint = null;
+      if (stage.clientWidth) drawPortrait(handlers.choice());
+    });
+  }
+  turn.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    press = { x: e.clientX, angle, id: e.pointerId };
+    dragged = false;
+    turn.setPointerCapture(e.pointerId);
+  });
+  turn.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== press?.id) return;
+    const dx = e.clientX - press.x;
+    if (Math.abs(dx) > 5) dragged = true;
+    if (dragged) turnTo(press.angle + dx * Math.PI * 2 / Math.max(112, turn.clientWidth));
+  });
+  turn.addEventListener('lostpointercapture', (e) => { if (e.pointerId === press?.id) press = null; });
+  turn.addEventListener('click', (e) => {
+    if (!dragged || e.detail === 0) turnTo(angle + Math.PI / 2);
+  });
 
   /** A radio group of swatches for `field` ('cloak' or 'lantern'). */
   function swatches(field, label, options) {
     const heading = make('h3', 'pack-heading', label);
     heading.id = id(field);
+    heading.append(make('span', 'wanderer__colour'));
     const group = make('div', 'wanderer__swatches');
     group.setAttribute('role', 'radiogroup');
     group.setAttribute('aria-labelledby', heading.id);
@@ -123,11 +161,32 @@ export function createWandererPicker(root, handlers) {
     const next = open[(at + step + open.length) % open.length];
     pick({ background: next.dataset.value }, next);
   });
+  // At the first fitting the ledger has never been filled. Leave its future
+  // choices together in a disclosure, outside the live radio group.
+  const future = make('details', 'wanderer__future');
+  if (handlers.foldLocked) {
+    const summary = make('summary');
+    const list = make('div', 'wanderer__backgrounds');
+    for (const btn of [...backgrounds.children]) {
+      const locked = handlers.locked?.(btn.dataset.value);
+      if (!locked) continue;
+      const row = make('div', 'wanderer__bg is-locked');
+      const text = btn.querySelector('.pack-row__text');
+      text.append(make('span', 'pack-row__detail wanderer__locked', locked));
+      row.append(text);
+      list.append(row);
+      btn.remove();
+    }
+    summary.append(glyphNode('lock', 'glyph'), `Unlock with insight (${list.children.length})`);
+    future.append(summary, list);
+    future.hidden = !list.children.length;
+  }
   const message = make('p', 'pack-message');
   message.setAttribute('aria-live', 'polite');
 
   const bgSection = make('div', 'wanderer__bg-section');
   bgSection.append(bgHeading, backgrounds, message);
+  if (handlers.foldLocked) bgSection.append(future);
 
   root.replaceChildren(top, bgSection);
 
@@ -139,9 +198,9 @@ export function createWandererPicker(root, handlers) {
   }
 
   function drawPortrait(choice) {
-    const dpr = Math.min(3, globalThis.devicePixelRatio || 1);
-    portrait.width = Math.round(PORTRAIT.width * dpr);
-    portrait.height = Math.round(PORTRAIT.height * dpr);
+    const dpr = Math.min(3, (globalThis.devicePixelRatio || 1) * 1.5);
+    if (portrait.width !== Math.round(PORTRAIT.width * dpr)) portrait.width = Math.round(PORTRAIT.width * dpr);
+    if (portrait.height !== Math.round(PORTRAIT.height * dpr)) portrait.height = Math.round(PORTRAIT.height * dpr);
     const ctx = portrait.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -149,7 +208,8 @@ export function createWandererPicker(root, handlers) {
     // The look in force is the one chosen (the map follows too).
     setWandererLook(choice);
     // The 3D model, as on the map (render/wandererPortrait.js); the 2D figure (entityArt.js) where WebGL can't be had.
-    if (drawWandererPortrait(ctx, choice, PORTRAIT.width, PORTRAIT.height, dpr)) return;
+    turn.hidden = !drawWandererPortrait(ctx, choice, PORTRAIT.width, PORTRAIT.height, dpr, angle);
+    if (!turn.hidden) return;
     drawPlayer(ctx, { size: PORTRAIT.size }, null, { x: PORTRAIT.width / 2 - 8, y: PORTRAIT.height * 0.48 });
   }
 
@@ -160,6 +220,7 @@ export function createWandererPicker(root, handlers) {
         const on = b.dataset.value === value;
         b.setAttribute('aria-checked', String(on));
         b.tabIndex = on ? 0 : -1;
+        if (on) group.previousElementSibling.querySelector('.wanderer__colour').textContent = b.title;
       }
     }
     for (const btn of backgrounds.children) {
@@ -189,7 +250,7 @@ export function createWandererPicker(root, handlers) {
   return {
     render,
     /** Clear the message (the dialog holding the picker has just opened). */
-    reset() { message.textContent = ''; render(); },
+    reset() { angle = 0; future.open = false; message.textContent = ''; render(); },
     /** The control to focus first: the cloak chosen. */
     get first() { return cloaks.querySelector('[aria-checked="true"]'); },
   };

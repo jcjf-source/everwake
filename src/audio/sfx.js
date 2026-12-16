@@ -19,7 +19,7 @@ export const SOUND_NAMES = Object.freeze([
   'hurt', 'heavyHurt', 'roar', 'down', 'arrive', 'turn', 'win', 'lose', 'flee',
   // The map (ui/worldFx.js) and sanctuary.
   'stepSoft', 'stepHard', 'stepWet', 'gather', 'sight', 'open', 'reward', 'relic', 'gear', 'kept', 'band', 'tier',
-  'noticed', 'camp', 'setOut', 'home', 'probe', 'hound', 'pass', 'choose', 'upgrade', 'craft',
+  'overture', 'stoneLit', 'noticed', 'camp', 'setOut', 'home', 'probe', 'hound', 'pass', 'choose', 'upgrade', 'craft',
   // Under ground (systems/interior.js): a step on a cave's floor, going in, and coming out.
   'stepCave', 'caveIn', 'caveOut',
   // In a ruin: a step on its paving, and going in.
@@ -111,6 +111,26 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1 }
 
   /** Each sound, scheduled at time `t`. */
   const SOUNDS = {
+    // An open fifth shared by the five scenes. Each stroke is self-contained,
+    // so skipping a scene leaves a short decay, never a queued melody.
+    overture(t, v) {
+      const note = [146.83, 220, 293.66, 110, 440][v] ?? 146.83;
+      swell('sine', 73.4, 73.4, t, 2.6, 0.095, 0.18);
+      swell('triangle', note, note, t, 2.2, 0.045, 0.13);
+      swell('sine', note * 2, note * 2.002, t + 0.12, 1.9, 0.029, 0.21);
+      if (v === 1) SOUNDS.stepSoft(t);
+      if (v === 2) SOUNDS.kindle(t);
+      if (v === 3) SOUNDS.open(t);
+      if (v === 4) SOUNDS.stoneLit(t);
+    },
+    // A struck standing stone, answering the last scene when a mark catches.
+    stoneLit(t) {
+      tone('sine', 150, 146.8, t, 2.3, 0.14);
+      hiss('bandpass', 450, 1800, t, 0.42, 0.08);
+      for (const [i, f] of [293.66, 440, 587.33, 880].entries()) {
+        swell('sine', f, f * 1.002, t + i * 0.085, 1.75, 0.06 / (1 + i * 0.4), 0.07);
+      }
+    },
     // A blade: a bright cut of noise over a short falling tone.
     strike(t) { hiss('highpass', 2400, 900, t, 0.09, 0.5); tone('sawtooth', 340, 150, t, 0.07, 0.16); },
     heavy(t) { hiss('highpass', 1800, 500, t, 0.14, 0.6); tone('sawtooth', 260, 70, t, 0.16, 0.26); tone('sine', 90, 45, t, 0.2, 0.4); },

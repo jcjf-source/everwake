@@ -27,6 +27,7 @@ export function createNewWorldPanel(el, handlers) {
   let busy = false;
   const picker = createWandererPicker(el.picker, {
     idPrefix: 'newworld',
+    foldLocked: true,
     choice: () => choice,
     locked: handlers.locked,
     onChoose(next) {
@@ -55,6 +56,7 @@ export function createNewWorldPanel(el, handlers) {
     setEditing(false);
     picker.reset();
     if (!el.dialog.open) el.dialog.showModal();
+    el.form.querySelector('.newworld__body').scrollTop = 0;
     el.go.focus({ preventScroll: true });
   }
   function close() {

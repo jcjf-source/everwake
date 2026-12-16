@@ -16,8 +16,6 @@
  *              behind their back.
  */
 
-import { sanctuarySceneMarkup } from '../render/sanctuaryScene.js';
-
 const openModal = (d) => { if (!d.open) d.showModal(); };
 const closeModal = (d) => { if (d.open) d.close(); };
 
@@ -68,7 +66,7 @@ export function createConfirmPanel(el, handlers) {
 }
 
 /**
- * The main menu: the game's name over the sanctuary's painting, and the way in (css/title.css).
+ * The main menu: the game's name over the wilds, and the way in (css/title.css).
  * Its track starts with the first tap or key (main.js unlockMusic). Continue is there only with a save (not `fresh`);
  * without one, New world is the way in (it leads, and Escape does nothing).
  * New world and Import save leave the menu up behind what they open; it closes when a world is taken.
@@ -76,7 +74,7 @@ export function createConfirmPanel(el, handlers) {
  * game is ready (data-waking), and shows its choices (and gives the way in the focus) at the first tap or key.
  * While it is waking (or held), Escape does not go on, and it cannot be closed but by a choice: Chrome lets
  * Escape close a dialog opened without a gesture even when `cancel` is prevented, so it is opened again.
- * @param {{ dialog: HTMLDialogElement, scene: SVGElement, link: HTMLElement, message: HTMLElement, cont: HTMLButtonElement,
+ * @param {{ dialog: HTMLDialogElement, link: HTMLElement, message: HTMLElement, cont: HTMLButtonElement,
  *   world: HTMLElement, newWorld: HTMLButtonElement, importSave: HTMLButtonElement }} el
  * @param {{ onContinue: () => void, onNewWorld: () => void, onImport: (show: (text: string) => void) => void }} handlers
  */
@@ -87,7 +85,6 @@ export function createStartPanel(el, handlers) {
   const waking = () => el.dialog.hasAttribute('data-waking');
   const held = () => el.dialog.hasAttribute('data-held');
   const leave = () => { up = false; closeModal(el.dialog); };
-  const paint = () => { if (!el.scene.firstChild) el.scene.innerHTML = sanctuarySceneMarkup({ idPrefix: 'title' }); };
   el.cont.addEventListener('click', () => { leave(); handlers.onContinue(); });
   el.dialog.addEventListener('cancel', (e) => {
     e.preventDefault();
@@ -98,8 +95,6 @@ export function createStartPanel(el, handlers) {
   el.dialog.addEventListener('close', () => { if (up) el.dialog.showModal(); });
   el.newWorld.addEventListener('click', () => handlers.onNewWorld());
   el.importSave.addEventListener('click', () => handlers.onImport(show));
-  // Gone: the painting's lights stop once it has faded.
-  el.dialog.addEventListener('close', () => setTimeout(() => { if (!el.dialog.open) el.scene.replaceChildren(); }, 1500));
   return {
     /** @param {{ link: string, fresh?: boolean, world?: string }} text `world`: the line under Continue (which world, and where it stands). */
     show(text) {
@@ -112,7 +107,6 @@ export function createStartPanel(el, handlers) {
       el.newWorld.classList.toggle('title-item--lead', fresh);
       el.world.textContent = fresh ? '' : (text.world ?? '');
       el.world.hidden = !el.world.textContent;
-      paint();
       up = true;
       openModal(el.dialog);
       if (!waking()) (fresh ? el.newWorld : el.cont).focus({ preventScroll: true });
@@ -120,7 +114,6 @@ export function createStartPanel(el, handlers) {
     /** Up with no choices: the name and the painting alone, behind the recovery screen. */
     hold() {
       el.dialog.setAttribute('data-held', '');
-      paint();
       up = true;
       openModal(el.dialog);
     },
