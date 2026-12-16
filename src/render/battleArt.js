@@ -65,9 +65,10 @@ const WEDGE_SLOTS = Object.freeze([
   Object.freeze({ q: 1.75, r: 0.05 }),
   Object.freeze({ q: 2.38, r: 0.5 }),
   Object.freeze({ q: 3.17, r: 0.77 }),
-  Object.freeze({ q: 3.55, r: -0.7 }),
-  Object.freeze({ q: 2.87, r: -1 }),
-  Object.freeze({ q: 4.2, r: -0.47 }),
+  // (The rear stands in the gaps of the front as that camera sees them, so a mark over a head is not over another's.)
+  Object.freeze({ q: 3.48, r: -0.76 }),
+  Object.freeze({ q: 4.1, r: -0.35 }),
+  Object.freeze({ q: 2.78, r: -1.1 }),
 ]);
 
 /** Where the player stands in the picture. */
@@ -127,18 +128,102 @@ export function lineupGround(view, width, height, tiles) {
   return out;
 }
 
+/** How tall a figure that gets up on its hind legs to strike stands then (hex sizes, as ENEMY_MODEL_TOP). */
+const REARED_TOP = Object.freeze({ bear: 1.5 });
+/** How tall an enemy of `type` stands as it carries itself now (`pose`: figurePlace.js BATTLE_POSES). */
+export const topOf = (type, pose) => ((pose === 'attack' || pose === 'heavy') && REARED_TOP[type]) || (ENEMY_MODEL_TOP[type] ?? 0.9);
+/** How far over its hex's centre (CSS px) the top of a figure `top` tall is. */
+export const crownOf = (s, top, tilt, scale = 1) => (tilt ? s * scale * top * BATTLE_SCALE : s * 0.62);
+
 /** How large the mark over a head is drawn (its radius, before what it shows scales it) at hex size `s`. */
-const emblemBase = (s) => Math.max(12, Math.min(26, s * 0.3));
+export const emblemBase = (s) => Math.max(12, Math.min(26, s * 0.3));
 
 /**
  * How far over its hex's centre (CSS px) the foot of an enemy's name stands: over its model (`tilt`: the 3D scene)
  * and over the largest mark drawn there, so the name keeps its place as what the enemy will do changes.
  */
 export function nameLiftOf(s, type, tilt, scale = 1) {
-  const top = ENEMY_MODEL_TOP[type] ?? 0.9;
   // Only the figure is foreshortened. The intent stays legible at the same
   // screen size across the line, including the rays of an off-balance mark.
-  return (tilt ? s * scale * top * BATTLE_SCALE : s * 0.62) + 8 + 3.55 * emblemBase(s);
+  return crownOf(s, topOf(type, 'heavy'), tilt, scale) + 8 + 3.55 * emblemBase(s);
+}
+
+/**
+ * How far down the picture what hangs over it reaches (CSS px) where a mark or a name `half` wide each side of `x`
+ * would stand: `tops` are the boxes (the title, the Wake's bar, Flee: `{ left, right, bottom }`), and beside them the sky is free.
+ */
+export const topRoomAt = (tops, x, half = 0) => (tops ?? []).reduce((y, b) => (x + half > b.left && x - half < b.right ? Math.max(y, b.bottom) : y), 0);
+
+/**
+ * Where the mark of radius `r` over a head stands: `{ x, y }`, its centre. `crown` is the top of the figure, `room` how far
+ * down the picture is taken there. Where there is no height for it (a phone on its side, a bear up on its hind legs)
+ * it goes beside the head, on the side the figures face each other across, not over the face (and not past `left`,
+ * the mark of who stands there). In a `crowd` there is always a neighbour beside it: it stays over its own head.
+ */
+export function markSpot(x, crown, r, room, girth, { left = -Infinity, crowd = false } = {}) {
+  const want = crown - r * 1.35 - 4;
+  const least = room + r * 1.4 + 2;
+  if (crowd || least - want <= r * 0.75) return { x, y: Math.max(want, least) };
+  return { x: Math.max(x - girth - r * 1.15, Math.min(x, left + r * 1.75)), y: Math.max(least, crown + r * 0.4) };
+}
+
+/** The most marks side by side before they are drawn smaller where there is no height to raise one over another. */
+const CROWD = 4;
+
+/**
+ * Marks drawn at one height must not lie over each other either: those that do are moved apart along the line, each
+ * as little as will do. `marks` are `{ x, y, r }` (a blade's point reaches further left); `left`: no further that way. Changes them.
+ */
+export function spreadMarks(marks, left = -Infinity) {
+  const line = [...marks].sort((a, b) => a.x - b.x);
+  for (let pass = 0; pass < 8; pass++) {
+    let moved = false;
+    for (let i = 0; i + 1 < line.length; i++) {
+      for (let k = i + 1; k < line.length; k++) {
+        const a = line[i]; const b = line[k];
+        if (Math.abs(a.y - b.y) > (a.r + b.r) * 0.95) continue;
+        const short = a.r * 1.1 + b.r * 1.5 - (b.x - a.x);
+        if (short <= 0.5) continue;
+        a.x -= short / 2; b.x += short / 2;
+        moved = true;
+      }
+    }
+    for (const m of line) m.x = Math.max(m.x, left + m.r * 1.6);
+    if (!moved) break;
+  }
+  return marks;
+}
+
+/**
+ * How much higher each enemy's mark and name are drawn than over its head (CSS px), so that those of one standing behind
+ * another clear what is in front: `marks`, the nearest first, are `{ x, crown, half, nameHalf }` (`half`: the mark's
+ * half width; `nameHalf`: the name's, 0 where names stand with the health). `ceiling(x, half)`: the highest they may go.
+ * `{ ups, clear }`: `clear` is false when one could not go high enough.
+ */
+export function raisesOf(marks, base, ceiling = () => 0) {
+  const NAME = 20; // a name's line
+  const placed = [];
+  let clear = true;
+  const ups = marks.map((m) => {
+    const boxes = (up) => {
+      const foot = m.crown - up;
+      const out = [{ l: m.x - m.half * 1.25, r: m.x + m.half, t: foot - 2.8 * base - 6, b: foot }];
+      if (m.nameHalf > 0) { const n = foot - 8 - 3.55 * base; out.push({ l: m.x - m.nameHalf, r: m.x + m.nameHalf, t: n - NAME, b: n }); }
+      return out;
+    };
+    let up = 0;
+    for (let pass = 0; pass < 12; pass++) {
+      const hit = boxes(up).flatMap((a) => placed.filter((b) => a.l < b.r - 1 && a.r > b.l + 1 && a.t < b.b - 1 && a.b > b.t + 1).map((b) => a.b - b.t));
+      if (!hit.length) break;
+      up += Math.max(1, Math.min(...hit)) + 1;
+    }
+    const top = Math.min(...boxes(up).map((b) => b.t));
+    const over = ceiling(m.x, m.half) - top;
+    if (over > 0 && up > 0) { up = Math.max(0, up - over); clear = false; }
+    placed.push(...boxes(up));
+    return up;
+  });
+  return { ups, clear };
 }
 
 /** How far a line of three or more is moved to the right on a wide screen (CSS px). */
@@ -177,7 +262,8 @@ export function lineupTiltView(tiles, width, height, below = 0, terrain = 'grass
   const { squash, shiftY } = BATTLE_CAMERA;
   // A shallower turn on a short screen lets the line use its width. The
   // flatter perspective keeps the front figure out of the hand of cards.
-  const angle = short ? -Math.PI / 6 : BATTLE_CAMERA.angle;
+  // (Four or more need the turn the rear rank was placed for: WEDGE_SLOTS.)
+  const angle = short && n < 4 ? -Math.PI / 6 : BATTLE_CAMERA.angle;
   const perspective = short ? 3.6 : BATTLE_CAMERA.perspective;
   const ca = Math.cos(angle);
   const sa = Math.sin(angle);
@@ -229,9 +315,25 @@ export function battleTileAt(ground, origin = null, worldTileAt = null, worldHas
   };
 }
 
-/** The ground under a tilted view of the picture: every hex that shows, or `tiles` if that would be too many. */
+/**
+ * How far out the 3D ground is drawn, as a share of the perspective distance: the clip range ends at 1
+ * (glCamera.js), and nothing past it shows, however much of it there is. (The little over is a hill's height.)
+ */
+const GROUND_FAR = 1.06;
+
+/**
+ * The ground under a tilted view of the picture: every hex that shows, or `tiles` if that would be too many.
+ * Hexes past the far end of the ground are left out: on a tall or a large screen they were most of them, and past
+ * the limit the fight stood on its own strip of ground, a slab hung over the painted land.
+ */
 export function lineupTiltGround(view, tiles) {
-  const out = tiltVisibleHexes(view, () => true);
+  const { cam, zoom, P, sa, ca } = view;
+  const far = -P * GROUND_FAR;
+  const near = (h) => {
+    const p = hexToPixel(h, BASE_HEX_SIZE);
+    return ((p.x - cam.x) * sa + (p.y - cam.y) * ca + BASE_HEX_SIZE) * zoom >= far;
+  };
+  const out = tiltVisibleHexes(view, near);
   return out.length > GROUND_MAX * 3 ? tiles : out;
 }
 
@@ -449,11 +551,14 @@ function drawLabel(ctx, text, x, y, px, fill, alpha = 1) {
  *   threat?: { raw: number, taken: number, lethal: boolean, health?: number } | null, recoil?: number, motion?: boolean,
  *   slots?: Array<number | null>, targets: number[], hovered: { q: number, r: number } | null,
  *   previews?: Array<{ id: number, text: string, kills?: boolean }>, aim?: number | null,
+ *   tops?: Array<{ left: number, right: number, bottom: number }>, raises?: Map<number, number>, unanswered?: Set<number>,
  *   fx?: { floats: Array<{ who: number | 'player', text: string, tone: string, p: number, n: number }>,
  *     flashes: Array<{ who: number | 'player', p: number }> } | null }} frame
  *   `ground`: the world tile the battle is fought on (every hex of the picture is drawn as it);
  *   `enemies`: the living enemies; `slots`: which enemy id stands in each place (null: an empty
- *   place), in line order when left out; `targets`: the ids the current choice offers.
+ *   place), in line order when left out; `targets`: the ids the current choice offers;
+ *   `tops`: what hangs over the picture (topRoomAt); `raises`: how much higher an enemy's mark goes (raisesOf);
+ *   `unanswered`: the countering enemies that what is shown strikes without being answered.
  */
 export function drawBattle(ctx, frame) {
   const { width, height, view, tiles, ground } = frame;
@@ -542,50 +647,68 @@ export function drawBattle(ctx, frame) {
     const pix = hexToPixel(h, BASE_HEX_SIZE);
     return project(view, pix.x, pix.y, view.heightAt(h));
   };
-  const base = emblemBase(s);
-  const headOf = (c, top, r, scale = 1) => Math.max((frame.topRoom ?? 0) + r * 1.4 + 2, c.y - (frame.gl ? s * scale * top * BATTLE_SCALE : s * 0.62) - r * 1.35 - 4);
+  const crowd = spots.length >= CROWD;
+  const base = emblemBase(s) * (crowd && height < 500 ? 0.8 : 1);
+  const you = projOf(LINEUP_PLAYER);
+  // (`up`: raised clear of one in front, raisesOf.)
+  const headOf = (c, top, r, up = 0) => {
+    const sc = c.s ?? 1;
+    return markSpot(c.x, c.y - crownOf(s, top, !!frame.gl, sc) - up, r, topRoomAt(frame.tops, c.x, r * 1.2), s * sc * 0.28, c === you ? {} : { left: you.x + base * 1.6, crowd });
+  };
+  /** The marks to draw: gathered, moved apart where two would meet, then drawn. */
+  const marks = [];
+  let faint = false;
+  const put = (at, r, shape, text, fill, more) => marks.push({ ...at, r, draw: [shape, text, fill, more], faint });
   for (const e of spots) {
     const c = projOf(e.at);
-    const sc = c.s ?? 1;
-    const top = ENEMY_MODEL_TOP[e.type] ?? 0.9;
+    const top = topOf(e.type, e.pose);
+    const up = frame.raises?.get(e.id) ?? 0;
+    // Its answer, which what is shown would not draw (a spell, a blow with Reach): there still, but faint.
+    faint = e.intent === 'counter' && !!frame.unanswered?.has(e.id);
     if (e.intent === 'attack' && e.damage) {
       // The more of your health it would take, the larger; a heavy blow beats.
       const r = base * (1 + 0.4 * (e.weight ?? 0)) * (e.heavy ? 1 + 0.07 * (beat(6) - 0.5) : 1);
-      drawEmblem(ctx, c.x, headOf(c, top, r, sc), r, 'blade', String(e.damage), e.heavy ? EMBLEM.heavy : EMBLEM.attack, { glow: e.heavy ? 0.4 + 0.6 * beat(6) : 0 });
+      put(headOf(c, top, r, up), r, 'blade', String(e.damage), e.heavy ? EMBLEM.heavy : EMBLEM.attack, { glow: e.heavy ? 0.4 + 0.6 * beat(6) : 0 });
     } else if (e.intent === 'counter') {
       const r = base * 1.1;
       // What its answer would cost you with the block you hold: all of it (steel), or less; nothing at all is green.
       const taken = e.counterTaken ?? null;
       const covered = taken !== null && taken < Number(e.counter);
-      drawEmblem(ctx, c.x, headOf(c, top, r, sc), r, 'shield', `↩${covered ? taken : e.counter ?? ''}`, covered && taken === 0 ? EMBLEM.open : EMBLEM.steel);
+      put(headOf(c, top, r, up), r, 'shield', `↩${covered ? taken : e.counter ?? ''}`, covered && taken === 0 ? EMBLEM.open : EMBLEM.steel);
     } else if (e.intent === 'wait' && e.pose === 'asleep') {
-      drawEmblem(ctx, c.x, headOf(c, top * 0.74, base * 0.9, sc), base * 0.9, 'disc', 'z', 'rgb(84,88,128)');
+      put(headOf(c, top * 0.74, base * 0.9, up), base * 0.9, 'disc', 'z', 'rgb(84,88,128)');
     } else if (e.intent === 'wait' && e.open) {
       // Off balance: what your blows gain, turning slowly.
       const r = base * (1 + 0.06 * (beat(3) - 0.5));
-      drawEmblem(ctx, c.x, headOf(c, top, r * 1.3, sc), r, 'burst', `+${e.open}`, EMBLEM.open, { spin: motion ? t * 0.5 : 0 });
+      put(headOf(c, top, r * 1.3, up), r, 'burst', `+${e.open}`, EMBLEM.open, { spin: motion ? t * 0.5 : 0 });
     } else if (e.intent === 'wait') {
       // A wait before a blow: a ring that fills as it runs out, and the turns left.
       const r = base * (0.9 + 0.25 * (e.progress ?? 0));
-      drawEmblem(ctx, c.x, headOf(c, top, r * 1.22, sc), r, 'disc', e.wait ? String(e.wait) : '…', EMBLEM.wait, { fillTo: e.wait ? e.progress ?? 0 : null, glow: (e.progress ?? 0) >= 1 ? beat(5) : 0 });
+      put(headOf(c, top, r * 1.22, up), r, 'disc', e.wait ? String(e.wait) : '…', EMBLEM.wait, { fillTo: e.wait ? e.progress ?? 0 : null, glow: (e.progress ?? 0) >= 1 ? beat(5) : 0 });
     } else if (e.intent === 'roar') {
       const r = base * (1 + 0.08 * (beat(7) - 0.5));
-      drawEmblem(ctx, c.x, headOf(c, top, r * 1.3, sc), r, 'burst', '!', EMBLEM.wait);
+      put(headOf(c, top, r * 1.3, up), r, 'burst', '!', EMBLEM.wait);
     } else if (e.intent === 'guard' || e.intent === 'ward') {
-      drawEmblem(ctx, c.x, headOf(c, top, base, sc), base, 'shield', '', EMBLEM.steel);
+      put(headOf(c, top, base, up), base, 'shield', '', EMBLEM.steel);
     }
   }
+  spreadMarks(marks, you.x + base);
+  faint = false;
 
   // Over your own head: what is coming this turn past the block you hold.
-  const you = projOf(LINEUP_PLAYER);
   const threat = frame.threat ?? null;
   if (threat && (threat.raw > 0 || threat.lethal)) {
     // (Lethal with nothing getting through: it is not the blows that would kill, a bleed or a counter's answer.)
     const hurt = threat.taken > 0 || threat.lethal;
     const r = base * (hurt ? 1 + 0.4 * Math.min(1, threat.taken / Math.max(1, threat.health ?? threat.taken)) : 1) * (threat.lethal ? 1 + 0.08 * (beat(7) - 0.5) : 1);
-    drawEmblem(ctx, you.x, headOf(you, 1.02, r * (hurt ? 1.5 : 1), you.s ?? 1), r, hurt ? 'drop' : 'shield', !hurt ? '0' : threat.taken > 0 ? `−${threat.taken}` : '!', hurt ? (threat.lethal ? EMBLEM.heavy : EMBLEM.attack) : EMBLEM.safe,
+    put(headOf(you, 1.02, r * (hurt ? 1.5 : 1)), r, hurt ? 'drop' : 'shield', !hurt ? '0' : threat.taken > 0 ? `−${threat.taken}` : '!', hurt ? (threat.lethal ? EMBLEM.heavy : EMBLEM.attack) : EMBLEM.safe,
       { glow: threat.lethal ? 0.4 + 0.6 * beat(7) : 0 });
   }
+  for (const m of marks) {
+    ctx.globalAlpha = m.faint ? 0.35 : 1;
+    drawEmblem(ctx, m.x, m.y, m.r, ...m.draw);
+  }
+  ctx.globalAlpha = 1;
   // Marks sit on the hex's near edge, clear of the plate under it (a tilted hex is shallower on screen).
   const markY = s * (view.kind === 'tilt' ? 0.44 : 0.78);
   // What is shown would be answered by a countering enemy: what its answer would cost you.

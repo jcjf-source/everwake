@@ -257,24 +257,33 @@
 .battle-controls > * { pointer-events: auto; }
 /* Brief readable toast for inspections, status explanations and unplayable-card refusals; hint stays screen-reader only. */
 .battle-dialog__hint { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* It lies over the tops of the cards, the one place where neither side's health, statuses or Glow stand (--say-b: how far
+   up the hand's layer ends; --hand-x: the hand's middle, ui/battleHand.js). A press anywhere puts it away. */
 .battle-dialog__message {
-  display: inline-block;
-  max-width: min(92vw, 38rem);
-  margin: 0 auto 2px;
-  padding: 0.28rem 0.72rem;
-  border: 1px solid rgba(123, 154, 170, 0.38);
-  border-radius: var(--r-pill);
-  background: rgba(13, 14, 16, 0.86);
+  position: absolute;
+  z-index: 25;
+  left: var(--hand-x, 50%);
+  top: calc(100% - var(--hand-h) - var(--say-b, 0px) + 2px);
+  width: max-content;
+  max-width: min(calc(100vw - 24px), 36rem);
+  margin: 0;
+  padding: 0.4rem 0.8rem;
+  text-align: center;
+  text-wrap: pretty;
+  border: 1px solid rgba(123, 154, 170, 0.5);
+  border-radius: var(--r-sm);
+  background: rgba(17, 19, 22, 0.96);
   color: var(--parchment);
   font-size: var(--fs-s);
   line-height: 1.3;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
   pointer-events: none;
   opacity: 0;
-  transform: translateY(4px);
-  transition: opacity 0.22s ease, transform 0.22s ease;
+  visibility: hidden;
+  transform: translate(-50%, 6px);
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s 0.16s;
 }
-.battle-dialog__message[data-shown] { opacity: 1; transform: none; }
+.battle-dialog__message[data-shown] { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
 .battle-dialog__message:empty { display: none; }
 .battle-tag { pointer-events: auto; cursor: help; }
 .battle-tag:hover { filter: brightness(1.18); }

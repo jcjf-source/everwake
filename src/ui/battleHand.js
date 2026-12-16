@@ -115,6 +115,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     const right = by ? el.cornerR.offsetLeft - 24 : W - 14 - cw * 0.15;
     room = Math.max(cw, right - left);
     mid = (left + right) / 2;
+    el.stage.style.setProperty('--hand-x', `${Math.round(mid)}px`);
   }
   /** The centre of `node` in the scene. */
   function centreOf(node) {
