@@ -62,7 +62,7 @@ Every pass is held, and the **guardian** is the only gate: beat it and you go th
 
 | Guardian | How it fights (draft) |
 |---|---|
-| **The Stair-warden** (Stone) | a great husk: raises a ward every third turn that must be broken before it lands; the plain lesson in block and burst. As built, the ward also stops its bleeding, and hurt, each ward grows its attack |
+| **The Stair-warden** (Stone) | a great husk: raises a ward every third turn that must be broken before it lands; the plain lesson in block and burst. As built, the ward also stops its bleeding, and hurt, each ward grows its attack. Since 2026-12-16 that is the first of three phases: then it wears the marks of the three seals, and last it answers the last thing you do |
 | **The Weaver** (Thread) | ties two cards in your hand together, so playing one plays (and pays for) both; cuts loose when struck hard |
 | **The Watcher** (Watch) | guards against whichever kind of card you played most last turn; rewards a mixed deck |
 | **The Drowned Bell** (Song) | every attack you play adds to its toll, and it strikes for the toll; quiet turns let it fade |
