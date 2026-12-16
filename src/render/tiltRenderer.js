@@ -255,7 +255,10 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
     });
   }
   // (Under ground, `frame.inside`, the unknown is the dark itself: no banks of cloud lie along it.)
-  if (fog && !frame.inside) drawFogEdge(ctx, view, cells, fog.stateAt);
+  // (Deeper by night, over the WebGL terrain: dayLight.js. The 2D view has no day.)
+  const night = models !== NO_MODELS && Number.isFinite(frame.turn) ? dayLightAt(frame.turn).night : 0;
+  const air = { has: frame.has ?? null, country: frame.player && !frame.inside ? frame.tileAt(frame.player)?.country ?? null : null, night };
+  if (fog && !frame.inside) drawFogEdge(ctx, view, cells, fog.stateAt, air);
   // Where sites are models, a sighted one is its model standing in the fog (figurePlace.js SIGHTED), under banks of it.
   if (frame.sighted?.length && size >= POI_MIN_SIZE) {
     const seen = frame.sighted.filter((p) => isOnScreen(view, p.at, width, height));
@@ -266,7 +269,7 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
         const tall = landmarkTop(view, h, p);
         if (tall) return { ...siteAnchor(view, h, 0, false, true), tall };
         return siteAnchor(view, h, 0, !!poi?.great, poi?.type === 'waystone' || poi?.type === 'pass');
-      });
+      }, air);
     }
     else drawSightedPois(ctx, view, seen);
   }
@@ -302,9 +305,9 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
     if (models.player) outlineTop(ctx, view, frame.player, 'rgba(236,214,160,0)', 'rgba(236,214,160,0.2)', Math.max(1, size * 0.06));
     else outlineTop(ctx, view, frame.player, 'rgba(236,214,160,0.16)', 'rgba(236,214,160,0.6)', Math.max(1, size * 0.06));
   }
+  if (frame.route && frame.player) drawRoute(ctx, view, frame.player, frame.route.path, frame.route.mode);
   if (s) ctx.restore();
 
-  if (frame.route && frame.player) drawRoute(ctx, view, frame.player, frame.route.path, frame.route.mode);
   if (frame.noWay) drawNoWayMarker(ctx, view, frame.noWay);
   if (frame.enemies) drawEnemies(ctx, view, frame.enemies.filter((e) => isOnScreen(view, e.position, width, height)), { bodies: !models.enemies, barLift: (type) => (ENEMY_MODEL_TOP[type] ?? 0.8) + 0.12 });
   if (frame.player && !models.player && isOnScreen(view, frame.player, width, height)) drawPlayer(ctx, view, frame.player, playerPoint(view, frame), frame.playerFall);
@@ -329,8 +332,6 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
     width / 2, height * 0.55, Math.max(width, height) * 0.85,
   );
   vignette.addColorStop(0, 'rgba(0,0,0,0)');
-  // (Deeper by night, over the WebGL terrain: dayLight.js. The 2D view has no day.)
-  const night = models !== NO_MODELS && Number.isFinite(frame.turn) ? dayLightAt(frame.turn).night : 0;
   vignette.addColorStop(1, `rgba(0,0,0,${(0.5 + 0.14 * night).toFixed(3)})`);
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, width, height);

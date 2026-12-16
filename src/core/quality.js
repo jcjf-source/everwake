@@ -31,6 +31,8 @@ export function isCoarsePointer() {
 /**
  * Render and animation settings for a resolved quality `tier` ('high' | 'balanced' | 'low').
  * `coarse`: true on touch/mobile screens.
+ * `antialias` is the canvas's for good, set when it is made: a phone draws fewer pixels than its screen has, so
+ * without it every tree and hex edge is a staircase. Only a game started on Low goes without.
  */
 export function qualityProfile(tier, { coarse = isCoarsePointer() } = {}) {
   switch (tier) {
@@ -66,7 +68,7 @@ export function qualityProfile(tier, { coarse = isCoarsePointer() } = {}) {
         shadowAmbientEvery: 0,
         waterQuality: 1,
         landQuality: 1,
-        antialias: false,
+        antialias: true,
         rainScale: 0.65,
         sway2d: true,
       });
@@ -84,7 +86,7 @@ export function qualityProfile(tier, { coarse = isCoarsePointer() } = {}) {
         shadowAmbientEvery: 6,
         waterQuality: coarse ? 1 : 2,
         landQuality: coarse ? 1 : 2,
-        antialias: !coarse,
+        antialias: true,
         rainScale: 1,
         sway2d: true,
       });
