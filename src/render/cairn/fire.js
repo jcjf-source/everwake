@@ -3,7 +3,7 @@ import { sites, at } from './plan.js';
 
 // Tapered, curling tongues around actual logs. The forge is in a much
 // shallower bowl than the central brazier.
-function makeFire({ time, ember, fireSize, forge }) {
+function makeFire({ time, ember, fireSize, forge, wind }) {
   const xyz = [], form = [], uv = [], index = [];
   function bowl(loc, count, r, h, isForge) {
     for (let i = 0; i < count; i++) {
@@ -34,19 +34,20 @@ function makeFire({ time, ember, fireSize, forge }) {
   g.setIndex(index);
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    uniforms: { time, ember, fireSize, forge },
+    uniforms: { time, ember, fireSize, forge, wind },
     vertexShader: `
       attribute vec4 form;
       uniform float time,fireSize,forge;
+      uniform vec2 wind;
       varying float y,phase,alpha;
       void main(){
         float t=time*6.+form.w;
         float u=uv.x;
         vec3 p=form.xyz;
         p.xz*=1.-u*.86;
-        p.x+=p.y*(.14*sin(t-u*6.7)+.093*sin(.43*t-u*4.9)+.08);
+        p.x+=p.y*(.14*sin(t-u*6.7)+.093*sin(.43*t-u*4.9)+.035+.32*wind.x*u);
         p.z+=p.y*.18*cos(t-u*5.9);
-        p.y*=.9+.21*sin(t*.81)+.094*cos(t*1.51);
+        p.y*=.94+.21*sin(t*.81)+.094*cos(t*1.51)-.11*wind.x*u;
         float s=mix(fireSize,forge,uv.y);
         p.y*=s;
         p.xz*=min(1.,s+.1);

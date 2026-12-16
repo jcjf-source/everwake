@@ -302,6 +302,7 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 - [x] Give each land, the sanctuary and each late Wake band its own music. Keep the hunt theme and match playback loudness across the catalogue.
 - [x] Build The Cairn as a playable 3D sanctuary with six stations, construction previews, permanent improvements, mobile controls and a painted fallback.
 - [x] (2026-12-16) Reorchestrate all 22 pieces outside the title and the Hound pursuit. Give each country a distinct voice and carry the cello, plucked strings, deep drums, horns and choir through the Wake and battles.
+- [x] (2026-12-16) Give the Cairn a view of the pass for each Wake band. Carry the wind through the trees, the gate banner, fire, mist and water, with weather sounds under the music.
 
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.

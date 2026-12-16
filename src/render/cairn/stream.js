@@ -6,7 +6,7 @@ import { riverX, riverWidth, waterY, ledge } from './plan.js';
  * The drop accelerates along a parabola. Distances follow the water so
  * the highlights can run from the mill pool all the way into the mist.
  */
-function makeStream({ grain, time, wake }) {
+function makeStream({ grain, time, wake, wind }) {
   const position = [], uv = [], fall = [], indices = [];
   const lanes = 24, rows = 166, end = rows + 48;
   let distance = 0, prior;
@@ -36,9 +36,10 @@ function makeStream({ grain, time, wake }) {
   geometry.setAttribute('flow', new THREE.Float32BufferAttribute(fall, 2));
   geometry.setIndex(indices);
   const material = new THREE.ShaderMaterial({
-    uniforms: { grain, time, wake }, side: THREE.DoubleSide, transparent: true,
+    uniforms: { grain, time, wake, wind }, side: THREE.DoubleSide, transparent: true,
     vertexShader: `
       uniform float time;
+      uniform vec2 wind;
       attribute vec2 flow;
       varying vec2 track,speed;
       varying vec3 place;
@@ -49,6 +50,7 @@ function makeStream({ grain, time, wake }) {
         p.y+=w*(.7+speed.y*2.);
         p.z+=w*4.*speed.x;
         p.x+=sin(uv.x*7.+uv.y*3.-time*3.)*.05*speed.x;
+        p.x+=wind.x*.185*speed.x*speed.x*speed.x;
         place=p;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`,

@@ -40,7 +40,8 @@ function grainMap() {
 const vertexShader = `
   attribute vec4 pigment;
   attribute vec4 bake;
-  uniform float time, wake, seated;
+  uniform float time, grove, seated;
+  uniform vec2 wind;
   varying float cut;
   varying vec3 vPaint, vWorld, vShade;
   void main(){
@@ -52,11 +53,23 @@ const vertexShader = `
       p.y+=.014*breath*chest;
       p.x+=.009*breath*chest;
     }
-    // Bend only the needles and leaves, with a stronger gust after high Wake.
+    // Trunk and branches bow together. A faster ripple travels over the
+    // needles and grass, with almost no movement at the roots.
     float surface=floor(bake.b*255.+.5);
-    if(surface==7.||surface==9.) {
-      float wind=sin(time*1.22+p.z*.72+p.x*.31)+.36*sin(time*2.63+p.y);
-      p.x+=wind*(.007+wake*.012)*smoothstep(.22,3.5,p.y);
+    if(grove>.5 || surface==9.){
+      float phase=p.x*.83+p.z*.44-wind.y*1.21;
+      float ripple=sin(phase*3.1-time*2.6+p.y*2.);
+      float bow=wind.x*(.82+.32*sin(phase));
+      if(grove>.5) {
+        float bend=smoothstep(.56,4.3,p.y);
+        p.x+=bend*(.139*bow+.026*sin(phase));
+        p.z+=bend*.043*sin(phase+1.5);
+        if(surface==7.)p.y+=.023*ripple*bow;
+      } else {
+        float tip=smoothstep(.01,.31,p.y);
+        p.x+=tip*(.04*bow+.018*ripple);
+        p.z+=tip*.012*sin(phase*1.9-time*3.);
+      }
     }
     vWorld=p.xyz;
     cut=bake.a;
@@ -71,6 +84,8 @@ const fragmentShader = `
   uniform sampler2D grain;
   uniform float time, wake, lightUp, ember, selection, preview;
   uniform vec3 tint, accent, cloak, lantern, lanternAt;
+  uniform vec3 skyLight, rimLight, mist;
+  uniform vec2 wind;
   uniform vec3 beds[3];
   uniform float planted[3];
   uniform vec3 beacons[8];
@@ -125,7 +140,9 @@ const fragmentShader = `
     vec3 delta=lanternAt-p;
     float radius2=dot(delta,delta);
     bounce+=lantern*max(0.,1.-radius2*1.52)*.049/(.034+radius2);
-    vec3 col=base*(illum+bounce)+bounce*.13;
+    float silhouette=1.-abs(dot(n,normalize(cameraPosition-p)));
+    vec3 col=base*(illum*skyLight+bounce)+bounce*.13;
+    col+=rimLight*sky*(.052*rim+.15*rim*silhouette*silhouette);
     if(kind==1.){
       for(int j=0;j<3;j++){
         vec2 span=(p.xz-beds[j].xz)*vec2(.8,1.09)/beds[j].y;
@@ -152,8 +169,16 @@ const fragmentShader = `
       float edge=1.-abs(dot(n,normalize(cameraPosition-p)));
       col=mix(col,vec3(.46,.679,.733),.51)+vec3(.36,.29,.19)*edge*edge;
     }
-    col*=.55+.45*smoothstep(-2.66,-.37,p.y);
-    gl_FragColor=vec4(col,preview>.5?.63:1.);
+    // Let the basalt disappear into moving cloud. The opaque pass writes
+    // premultiplied colour straight to the transparent WebGL canvas.
+    float alpha=1.;
+    if(p.y<-.25) {
+      float fog=texture2D(grain,vec2(.08*(p.x-wind.y),p.z*.14-.21*p.y)).r;
+      float depth=smoothstep(.3,2.36,-p.y+1.2*(fog-.5));
+      col=mix(col,mist*(.6+.37*fog),depth*.78);
+      alpha=1.-.98*depth;
+    }
+    gl_FragColor=preview>.5?vec4(col,.63):vec4(col*alpha,alpha);
   }
 `;
 
@@ -161,6 +186,8 @@ function lighting() {
   const vector = p => new THREE.Vector3(...p);
   const lamp = (id, x, y, z) => vector(at(sites[id], x, y, z));
   const uniforms = {
+    wind: { value: new THREE.Vector2() },
+    skyLight: { value: vector([1, 1, 1]) }, rimLight: { value: vector([1, 1, 1]) }, mist: { value: vector([.32, .45, .51]) },
     grain: { value: grainMap() }, wake: { value: 0 }, time: { value: 0 }, ember: { value: 1 },
     fireSize: { value: 1 }, forge: { value: 1 }, workshop: { value: 1 },
     bank: { value: 0 }, burst: { value: 0 }, burstSize: { value: 1 }, frost: { value: 0 }, project: { value: vector([0, 0, 0]) },
@@ -182,7 +209,7 @@ function lighting() {
       side: THREE.DoubleSide, vertexShader, fragmentShader, extensions: { derivatives: true },
       uniforms: {
         ...uniforms, tint: { value: vector([1, 1, 1]) }, accent: { value: vector([1, .61, .19]) },
-        selection: { value: 0 }, lightUp: { value: 1 }, preview: { value: 0 }, seated: { value: 0 },
+        selection: { value: 0 }, lightUp: { value: 1 }, preview: { value: 0 }, grove: { value: 0 }, seated: { value: 0 },
       },
     });
   }

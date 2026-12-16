@@ -63,9 +63,14 @@ export async function startSession({ serverPort = Number(process.env.EVERWAKE_PO
     '--no-first-run', '--no-default-browser-check', '--window-size=1440,900', 'about:blank',
   ], { stdio: 'ignore' });
   const port = await waitFor(() => readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim(), 'Chrome DevTools port');
-  const targets = await waitFor(async () => (await fetch(`http://127.0.0.1:${port}/json`)).json(), 'Chrome targets');
+  // Chrome can publish /json before the first page exists. An empty
+  // target list is truthy, so wait for the page's socket itself.
+  const pageUrl = await waitFor(async () => {
+    const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+    return targets.find(t => t.type === 'page')?.webSocketDebuggerUrl;
+  }, 'Chrome page');
 
-  const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
+  const ws = new WebSocket(pageUrl);
   await new Promise((r, j) => { ws.addEventListener('open', r); ws.addEventListener('error', j); });
   let id = 0;
   const pending = new Map();

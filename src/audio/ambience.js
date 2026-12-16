@@ -74,9 +74,17 @@ const WEATHER_BEDS = Object.freeze({
  * `inside`: under ground (see the header): the same beds through the rock, and the cave's own. `true` or 'cave' is a
  * cave; 'ruin' is the inside of a ruin (INSIDE_RUIN).
  * `country`: the one walked in, whose own air is heard out on the land (COUNTRY_BEDS), but not under a coming Wakestorm.
+ * `sanctuary`: the peak Wake band (0 through 4) of a completed journey. Gusts climb the
+ * pass and rain reaches the clearing only after a Surging or Breaking expedition.
  * Pure: `{ wash, patter, wind, drone, breath, washCut, windCut, drip, air, muffle }`.
  */
-export function ambienceLevels(weather, storm = null, { inside = false, country = null } = {}) {
+export function ambienceLevels(weather, storm = null, { inside = false, country = null, sanctuary = null } = {}) {
+  if (Number.isInteger(sanctuary)) {
+    const band = Math.max(0, Math.min(4, sanctuary));
+    const rain = Math.max(0, band - 2);
+    return { ...ZERO, wind: .065 + .027 * band, windCut: 530 - 46 * band,
+      wash: .046 * rain, washCut: 2100 + 670 * rain, patter: .09 * rain };
+  }
   const out = outsideLevels(weather, storm);
   if (!inside) return withCountry(out, storm ? null : COUNTRY_BEDS[country]);
   const place = inside === 'ruin' ? INSIDE_RUIN : INSIDE;
@@ -120,7 +128,7 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
   let target = { weather: 'clear', storm: null, duck: false, inside: false };
   /** What the surface's beds and one-shots pass through: open air, or the rock over a cave (`muffle`). */
   let surface = null;
-  const levelsNow = () => ambienceLevels(target.weather, target.storm, { inside: target.inside, country: target.country });
+  const levelsNow = () => ambienceLevels(target.weather, target.storm, target);
   let activeUntil = 0;
   let sleepTimer = null;
   let rand = 0x2c1b3a97;
@@ -397,8 +405,8 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
      * What to sound like now: `weather` (a kind, or 'wakestorm'), the Wakestorm's `storm` countdown, `duck` under a
      * battle, and `inside`: under ground, where the weather is the one outside, heard through the rock.
      */
-    set({ weather = 'clear', storm = null, duck = false, inside = false, country = null } = {}) {
-      target = { weather, storm, duck, inside, country };
+    set({ weather = 'clear', storm = null, duck = false, inside = false, country = null, sanctuary = null } = {}) {
+      target = { weather, storm, duck, inside, country, sanctuary };
       apply();
     },
     /** Follow the on/off switch and the volume now (they are read again on every `set`). */

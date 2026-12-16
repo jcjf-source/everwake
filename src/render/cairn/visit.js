@@ -1,6 +1,7 @@
 import { HEART_LIGHTS } from '../sanctuaryScene.js';
 import { wandererColours } from '../wandererLook.js';
 import { sites, plots, tools, at, marks } from './plan.js';
+import { skies } from './weather.js';
 
 /** A small presentation snapshot, read from the same visit as the SVG.
  * Nothing here is persisted. Pending deeds only light on their rite. */
@@ -21,11 +22,12 @@ function cairnVisit(v, {
   if (offhand) gear.add(['buckler', 'kiteShield'].includes(offhand) ? 'shield' : 'case');
   if (worn('charm')) gear.add('charm');
   const colours = wandererColours(look);
+  const band = Math.max(0, Math.min(4, v.banner?.band ?? 0));
   return {
     stage, open, cue, portrait: open === 'tent' && portrait, shown: new Set(shown),
     built: new Set(v.buildings), tools: new Set(v.tools), gear,
     project: project && (Object.hasOwn(plots, project) || Object.hasOwn(tools, project) && v.tools?.includes(project)) ? project : null,
-    band: Math.max(0, Math.min(4, v.banner?.band ?? 0)) / 4,
+    band: band / 4, sky: skies[band] ?? skies[0],
     lost: stage === 'arrival' && v.report?.outcome === 'defeated',
     fire: .89 + .46 * (v.fire ?? 0), heart: HEART_LIGHTS[v.heart],
     cloak: colours.cloak, lantern: colours.lantern,
@@ -96,6 +98,18 @@ function framing(visit, motion = true) {
   return { centre: place.centre, zoom: place.zoom, yaw: yaw[visit.open], pitch: visit.open === 'gate' ? .276 : .345 };
 }
 
+// The pass is much farther away than the island. Keep translation inside the
+// painted margins, including at the extremes of a drag in a close-up.
+function horizonTransform({ centre, zoom, yaw, pitch }) {
+  const x = Math.max(-5, Math.min(5, yaw * 4.3 - centre[0] * .32));
+  const scale = 1 + Math.max(0, Math.log(zoom)) * .065;
+  // The top bleed covers 2.2% of the image at rest. Scaling around the
+  // middle supplies extra room to look up when approaching the gate.
+  const limit = Math.min(4, 2.2 + (scale - 1) * 50);
+  const y = Math.max(-2, Math.min(limit, 1.35 + (.389 - pitch) * 10 + centre[1] * .32));
+  return `translate3d(${x.toFixed(2)}%, ${y.toFixed(2)}%, 0) scale(${scale.toFixed(3)})`;
+}
+
 // Only actual changes in the game trigger effects. Reopening a save, previewing
 // another site or clicking an unaffordable action cannot replay one.
 function celebration(previous, next) {
@@ -124,4 +138,4 @@ function celebration(previous, next) {
   return null;
 }
 
-export { cairnVisit, destination, framing, celebration };
+export { cairnVisit, destination, framing, horizonTransform, celebration };

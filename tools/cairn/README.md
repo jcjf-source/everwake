@@ -21,4 +21,20 @@ For an iteration, `node tools/cairn/build.mjs --quick` uses eight skylight views
 
 The model uses glTF 2.0 with `KHR_mesh_quantization`. Each node holds one indexed primitive. Positions are signed shorts at 1/2048 metre, padded to eight bytes. `COLOR_0` is the linear pigment. The four bytes of `_BAKE` encode skylight, sunlight, material number and the depth mask of an inscription. The game supplies its own materials and controls visibility from the save. A standalone glTF viewer shows all optional parts together with plain vertex colours.
 
+## Sky and wind
+
+The five 1672 × 941 paintings in [assets/sanctuary](../../assets/sanctuary) are separate from the model. The peak Wake of the last expedition sets the view until the next return.
+
+| Wake | Landscape | File |
+| --- | --- | --- |
+| Quiet | Sunrise over the pass | `cairn-dawn.webp` |
+| Stirring | Dusk | `cairn-dusk.webp` |
+| Restless | Crescent moon and aurora | `cairn-moon.webp` |
+| Surging | Rain over the valley | `cairn-rain.webp` |
+| Breaking | Red storm | `cairn-storm.webp` |
+
+Keep [the CSS crop](../../css/cairn.css) and [the camera offsets](../../src/render/cairn/visit.js) in step. On a phone the pass sits behind the model above the controls. On desktop the sky fills the dialog. Only the selected painting loads in 3D. The painted fallback uses its existing sky.
+
+[weather.js](../../src/render/cairn/weather.js) sets the light and fog colours. Use wind speed for a bend or a ripple and integrated travel for things that drift. Both come from the scene clock, which stops for reduced motion. The flag in `pennant.js` shares the gate’s highlight and hit target. Its cloth and the leaves are generated at runtime. In dry weather, `flock.js` sends five crows through the pass behind the arch. Changes to these effects need no model rebuild.
+
 Open a returned expedition to inspect the result. Drag to look around and tap open space to reset the camera. The six stations are also keyboard accessible. A model preview costs nothing. Selecting **Build** uses the same Workbench action as the painted view.

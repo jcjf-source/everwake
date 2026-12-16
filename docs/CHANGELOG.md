@@ -10,9 +10,11 @@ This file records notable project changes, newest first. There are no releases y
 - Listen in Menu → Music. The 22 new arrangements keep the battle transitions on the beat. *Awakening of the Deep* still opens the game and *Deep Terror 1* still announces the Hound.
 
 ### The Cairn
+- Look through the gate at the pass. The highest Wake you reached on the journey sets the sky for your stay, from a clear dawn to a red storm over the peaks.
+- Watch crows wheel over the valley. Gusts catch the banner, sweep leaves past the fire and carry the spray of the falls. From Surging onwards, the birds take shelter and rain crosses the pass. Sound volume controls the weather. Reduced motion keeps the scene still.
 - Drag the sanctuary to look around, or pick a building, stone or the Wanderer beside the fire. The station bar also works with a keyboard.
 - Preview all three sites at the Workbench before spending materials. Completed buildings and researched tools stay in the world. New ranks light the silver inlays in the Insight stone.
-- The return follows your deeds. The fire grows with the Company’s Ledger, rain recalls a high Wake, and the ring lights as each deed is told.
+- The fire grows with the Company’s Ledger, and the ring lights as each deed is told.
 - The main menu retains its painting. The painted sanctuary also stays playable if WebGL becomes unavailable.
 
 ### Sanctuary design studies

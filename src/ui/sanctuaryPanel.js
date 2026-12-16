@@ -392,7 +392,7 @@ export function createSanctuaryPanel(el, handlers) {
   let portrait = false;
   const cairnLabels = new Map();
   const cairn = el.canvas && makeCairn({
-    canvas: el.canvas, dialog: el.dialog, tip: el.cairnTip, quality: handlers.quality, reset: el.resetView,
+    canvas: el.canvas, horizon: el.horizon, dialog: el.dialog, tip: el.cairnTip, quality: handlers.quality, reset: el.resetView,
     activate({ station, prop, portrait, upgrade }) {
       if (prop) return openProject(prop);
       if (upgrade) choices.set(el.upgrades.closest('[data-station]'), el.upgrades.closest('[data-section]'));

@@ -15,11 +15,81 @@ import { CANDLES, HEART_LIGHTS, STATIONS } from '../src/render/sanctuaryScene.js
 import { wandererColours } from '../src/render/wandererLook.js';
 import { marks, plots, sites, tools } from '../src/render/cairn/plan.js';
 import { readCairn } from '../src/render/cairn/model.js';
-import { cairnVisit, destination, framing, celebration } from '../src/render/cairn/visit.js';
+import { cairnVisit, destination, framing, celebration, horizonTransform } from '../src/render/cairn/visit.js';
+import { windAt } from '../src/render/cairn/weather.js';
+import { makePennant } from '../src/render/cairn/pennant.js';
+import { bandIndexAt } from '../src/systems/wake.js';
 
 const shown = Object.keys(sites);
 const model = readFileSync(new URL('../assets/sanctuary/cairn.glb', import.meta.url)).buffer;
 const parts = new Map(readCairn(model).map((m) => [m.name, m]));
+
+test('the pass keeps one sky from arrival through the rite and every station', () => {
+  const css = readFileSync(new URL('../css/cairn.css', import.meta.url), 'utf8');
+  const weather = ['dawn', 'dusk', 'moon', 'rain', 'storm'];
+  for (const [i, wake] of [0, 25, 50, 75, 100].entries()) {
+    const v = { banner: { band: bandIndexAt(wake) } };
+    const { sky } = cairnVisit(v, { stage: 'arrival' });
+    assert.equal(sky.name, weather[i]);
+    assert.equal(cairnVisit(v, { stage: 'rite' }).sky, sky);
+    for (const open of shown) assert.equal(cairnVisit(v, { open }).sky, sky);
+    const file = `cairn-${sky.name}.webp`;
+    assert.ok(css.includes(file));
+    const bytes = readFileSync(new URL(`../assets/sanctuary/${file}`, import.meta.url));
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+  }
+  assert.equal(cairnVisit({}).sky.name, 'dawn');
+});
+
+test('dragging or looking at a station never pans past the painted margins', () => {
+  for (const open of [null, ...shown]) {
+    const f = framing(cairnVisit({}, { open, portrait: true }));
+    for (const dx of [-.66, 0, .66]) for (const dy of [-.155, 0, .244]) {
+      const move = horizonTransform({ ...f, yaw: f.yaw + dx, pitch: f.pitch + dy });
+      const [, x, y, scale] = move.match(/translate3d\(([-.\d]+)%, ([-.\d]+)%, 0\) scale\(([.\d]+)\)/);
+      assert.ok(Math.abs(+x) <= 5 && +y >= -2 && +y <= 4 && +scale >= 1, move);
+      assert.ok((+y - (+scale - 1) * 50) * 1.115 <= 2.5, 'upper edge of the landscape stays off screen');
+    }
+  }
+});
+
+test('gusts travel downwind even as they weaken, independently of redraw rate', () => {
+  for (const wake of [0, .25, .5, .75, 1]) {
+    let last = 0;
+    const peaks = [];
+    for (let t = .1; t < 60; t += .1) {
+      const { speed, travel } = windAt(t, wake);
+      const slope = (windAt(t + .001, wake).travel - windAt(t - .001, wake).travel) / .002;
+      assert.ok(Math.abs(speed - slope) < .00001);
+      assert.ok(speed > 0 && travel > last);
+      last = travel;
+      peaks.push(speed);
+    }
+    assert.ok(Math.max(...peaks) > 3 * Math.min(...peaks));
+  }
+  assert.ok(windAt(60, 1).travel > 2 * windAt(60, 0).travel);
+});
+
+test('the pennant moves on its fixed mast and belongs to the gate for picking', () => {
+  const wind = { value: { x: 0, y: 0 } };
+  const { mesh, fly } = makePennant({ wind }, { value: 0 });
+  const visit = cairnVisit({}, { shown });
+  assert.equal(destination(mesh.name, visit).station, 'gate');
+  const { position, uv } = mesh.geometry.attributes;
+  const rest = position.array.slice();
+  for (const t of [0, 3, 7.1, 46]) {
+    const { speed, travel } = windAt(t, 1);
+    wind.value = { x: speed, y: travel };
+    fly(t);
+    assert.ok(position.array.every(Number.isFinite));
+    assert.notEqual(position.getZ(position.count - 1), 0);
+    for (let k = 0; k < position.count; k++) {
+      if (uv.getX(k) <= 0) assert.deepEqual(position.array.slice(k * 3, k * 3 + 3), rest.slice(k * 3, k * 3 + 3));
+    }
+  }
+  mesh.geometry.dispose();
+  mesh.material.dispose();
+});
 
 test('the shipped model has an indexed, lit mesh for every interactive piece', () => {
   assert.deepEqual(Object.keys(sites).sort(), Object.keys(STATIONS).sort());
