@@ -279,8 +279,8 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 - [ ] Approve or revise the rest of the draft
 - [ ] Break it into tasks
 
-## Opening, exploration and navigation (2026-12-16)
-- [x] Illustrate the title, wanderer selection and opening story. Give each of the seven countries a horizon.
+## Exploration and navigation (2026-12-16)
+- [x] Give each of the seven countries a horizon.
 - [x] Support inspection by hover or touch and hold. Put desktop shortcuts in the menu.
 - [x] Show the whole realm and explored ground in the atlas. Track journeys and known sites without revealing hidden ground or spending a turn.
 - [x] Restore the Pack portrait on Canvas and keep ceremony taps from opening a station.
