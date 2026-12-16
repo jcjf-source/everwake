@@ -14,10 +14,13 @@ const ring = (origin, radius) => DIRECTIONS.map(({ q, r }) => ({
 const ZERO = { q: 0, r: 0 };
 /** How far inside the picture the arrow to a landmark beyond it stands. */
 const INSET = 24;
+/** A site nearer than this to a pin already drawn is a dot: a dozen rings on one another tell nothing apart. */
+const CROWD = 25;
 
 /** Fit all six extremes. No world scan is needed to fit the whole realm. */
 export function chartView({ realm, radius, known, circles }, width, height) {
-  const margin = Math.min(52, Math.max(20, Math.min(width, height) * 0.09));
+  // (Never under INSET: what the view was fitted to would be told as beyond its edge.)
+  const margin = Math.min(52, Math.max(INSET + 2, Math.min(width, height) * 0.09));
   const points = realm ? ring(ZERO, radius) : [...known, ...circles.flatMap((c) => ring(c.centre, c.radius))];
   return fitView(points, width, height, { margin, minSize: 0.01, maxSize: 30 });
 }
@@ -65,7 +68,8 @@ function drawRule(ctx, view, width, height, marks) {
  * the picture). What is tracked, the traveller, the pass, the sanctuary, then
  * the other landmarks, nearest first: those beyond the picture before those in
  * it, whose ground can be told by where it is. Sites in the picture come last, and are
- * `minor`: they go without a caption where there is no room beside them.
+ * `minor`: they go without a caption where there is no room beside them, and where
+ * they crowd, only the nearest of them is a pin and the rest are dots (`dot`).
  */
 export function chartMarks(view, width, height, { places, target, position }) {
   const here = places.find((p) => !p.distance);
@@ -81,7 +85,13 @@ export function chartMarks(view, width, height, { places, target, position }) {
   const first = ['player', 'pass', 'sanctuary'];
   const rank = (m) => (m.active ? -1 : m.minor ? 5 : first.includes(m.kind) ? first.indexOf(m.kind) : m.inside ? 4 : 3);
   marks.sort((a, b) => rank(a) - rank(b));
-  return spreadEdges(marks, width, height, INSET);
+  spreadEdges(marks, width, height, INSET);
+  const pins = [];
+  for (const m of marks) {
+    m.dot = m.minor && pins.some((p) => Math.hypot(p.x - m.x, p.y - m.y) < CROWD);
+    if (!m.dot) pins.push(m);
+  }
+  return marks;
 }
 
 export function drawAtlasChart(ctx, view, width, height, { realm, radius, position, places, target, names, lookouts }) {

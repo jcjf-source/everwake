@@ -54,7 +54,7 @@ test('the Wake bar and its events', () => {
   assert.equal(wake.describeWake(44), 'Stirring · growing restless');
   assert.equal(wake.describeWakeLabel(44), 'The Wake: Stirring, growing restless');
   assert.deepEqual([0, 7, 9, 17, 24, 25, 99, 100, 140].map(wake.wakeShown), [0, 0, 8, 17, 17, 25, 92, 100, 100], 'the bar moves in thirds of a band');
-  assert.equal(wake.describeHome({ status: 'home' }), 'Home: you are on sanctuary ground');
+  assert.equal(wake.describeHome({ status: 'home' }), 'Home: you are here');
   assert.equal(wake.describeHome({ status: 'ok', wake: 6, health: 9 }), 'Home: some Wake · −9 health');
   assert.equal(wake.describeHome({ status: 'ok', wake: 9, wakeAfter: 52, health: 0 }), 'Home: a good deal of Wake · into Restless');
   assert.equal(wake.describeRouteWake({ wake: 2, wakeAfter: 5, health: 0 }), 'a little Wake');

@@ -162,7 +162,7 @@ export function createMapPanel(el, handlers, report) {
     data = handlers.snapshot();
     const { current, known, total, seals } = data;
     el.summary.textContent = handlers.summary();
-    get('#atlas-progress').textContent = `${number.format(known)} of ${number.format(total)} hexes mapped`;
+    get('#atlas-progress').textContent = `${number.format(known)} of ${number.format(total)} mapped`;
     get('#atlas-tier').textContent = `${current.kicker} · ${seals.won}/${seals.of} seals`;
     get('#atlas-country').textContent = current.name;
     get('#atlas-image').src = picture(current);

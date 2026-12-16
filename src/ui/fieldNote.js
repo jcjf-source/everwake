@@ -4,6 +4,7 @@
  * hex. In particular a sighting in the mist says nothing about the ground.
  */
 import { hexDistance } from '../world/hex.js';
+import { keepDots } from './hud.js';
 
 export function fieldNote(h, { memory, from, site, ground, notes, sighted }) {
   if (!h) return null;
@@ -33,7 +34,7 @@ export function createFieldNote(el, describe) {
       const entry = describe(h);
       if (!entry) return;
       heading.textContent = entry.title;
-      body.textContent = entry.line;
+      body.textContent = keepDots(entry.line);
       el.hidden = false;
       const w = el.offsetWidth;
       const height = el.offsetHeight;

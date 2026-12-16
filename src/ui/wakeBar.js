@@ -12,6 +12,7 @@
  * DOM only: text comes from ui/wakeText.js.
  */
 import { BREAKING } from '../systems/wake.js';
+import { keepDots } from './hud.js';
 
 /** How long the band-crossing flash stays on (it matches the CSS animation). */
 export const FLASH_MS = 1200;
@@ -80,7 +81,7 @@ export function createWakeBar(el) {
       el.meter.style.setProperty('--wake', String(share));
       if (el.meter.dataset.band !== v.band) el.meter.dataset.band = v.band;
       el.meter.setAttribute('aria-valuenow', String(v.wake));
-      if (el.meter.getAttribute('aria-valuetext') !== v.label) el.meter.setAttribute('aria-valuetext', v.label);
+      if (el.meter.getAttribute('aria-valuetext') !== v.label) { el.meter.setAttribute('aria-valuetext', v.label); el.meter.title = v.label; }
       if (el.home) {
         setText(el.home, v.home);
         // In full, where the line is cut short (or said shorter: `homeFull`); and what pressing it does.
@@ -93,7 +94,7 @@ export function createWakeBar(el) {
       if (el.weather) {
         el.weather.hidden = !v.weather;
         if (v.weather) {
-          setText(el.weather, v.weather.text);
+          setText(el.weather, keepDots(v.weather.text));
           if (el.weather.dataset.kind !== v.weather.kind) el.weather.dataset.kind = v.weather.kind;
           el.weather.toggleAttribute('data-urgent', Boolean(v.weather.urgent));
         }
