@@ -8,6 +8,7 @@ import { screenToHex } from '../render/gridView.js';
 import { chartHit } from '../render/atlasChart.js';
 import { MARK_PATHS, MARK_COLOURS } from '../render/mapMarks.js';
 import { eventToCanvasPoint } from './pointerInput.js';
+import { placesIn } from './atlas.js';
 import { wayTo } from './bearings.js';
 
 const picture = (country) => new URL(`../../assets/lands/${country.id}.webp`, import.meta.url).href;
@@ -63,7 +64,7 @@ export function createMapPanel(el, handlers, report) {
   const surface = attachCanvasSurface(canvas, (ctx, width, height) => {
     if (!dialog.open) return;
     last = handlers.draw(ctx, width, height, {
-      realm, target: data.target, places: data.places.filter((p) => p.group === (tab === 'sites' ? 'sites' : 'journey')),
+      realm, target: data.target, places: placesIn(data.places, tab === 'sites' ? 'sites' : 'journey'),
     });
   }, report, { maxDpr: 2 });
 
@@ -106,7 +107,9 @@ export function createMapPanel(el, handlers, report) {
     }
     const words = make('span');
     const distance = p.distance ? `${p.distance} ${p.distance === 1 ? 'hex' : 'hexes'} ${p.direction}` : 'You are here';
-    words.append(make('strong', '', p.label), make('small', '', `${p.type} · ${distance}`));
+    const where = make('small', 'journal-agenda__where', `${p.type} · `);
+    where.append(make('span', '', distance));
+    words.append(make('strong', 'journal-agenda__name', p.label), where);
     button.append(seal(p.kind), words, make('b', '', p.distance ? 'Track' : 'Here'));
     line.append(button);
     if (p.mapped && !data.inside) {
@@ -123,13 +126,18 @@ export function createMapPanel(el, handlers, report) {
 
   function directory() {
     last = null; // Ignore clicks on the previous page while the chart is repainting.
-    tabs.forEach((b) => b.setAttribute('aria-pressed', String(tab === b.dataset.tab)));
+    for (const b of tabs) {
+      const on = tab === b.dataset.tab;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (on) list.setAttribute('aria-labelledby', b.id);
+    }
     const brief = get('#atlas-brief');
     if (tab === 'lands') {
       brief.textContent = `${data.lands.filter(Boolean).length} of ${data.lands.length} countries visited · ${data.lands.filter((l) => l?.trophy).length} lords defeated`;
       list.replaceChildren(...data.lands.map(landCard));
     } else {
-      const places = data.places.filter((p) => p.group === tab);
+      const places = placesIn(data.places, tab);
       brief.textContent = tab === 'journey' ? data.brief : 'Discovered sites and attuned waystones, nearest first.';
       list.replaceChildren(...places.map(row));
       if (!places.length) list.append(make('p', 'atlas__empty', 'Explore the mist to find new places.'));
@@ -145,7 +153,7 @@ export function createMapPanel(el, handlers, report) {
     get('.map-dialog__legend').hidden = realm;
     canvas.setAttribute('aria-label', realm ? 'Chart of the entire realm' : 'Map of explored hexes');
     tip.textContent = data.inside ? 'Bearings resume when you leave this place.'
-      : realm ? 'Select a landmark to track it.' : 'Select a landmark to track it or mapped ground to look there.';
+      : realm ? 'Select a landmark to track it.' : 'Select a landmark to track it or ground to look there.';
     surface.requestRepaint();
   }
 
@@ -172,7 +180,18 @@ export function createMapPanel(el, handlers, report) {
   }
   el.button.addEventListener('click', open);
   dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
-  tabs.forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; directory(); }));
+  tabs.forEach((b, i) => {
+    b.addEventListener('click', () => { tab = b.dataset.tab; directory(); });
+    // The arrow keys move along the tabs, as in the Log.
+    b.addEventListener('keydown', (e) => {
+      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!step) return;
+      e.preventDefault();
+      const next = tabs[(i + step + tabs.length) % tabs.length];
+      next.click();
+      next.focus();
+    });
+  });
   scales.forEach((b) => b.addEventListener('click', () => scale(b.dataset.scale === 'realm')));
   clear.addEventListener('click', () => { track(null); get('#map-close').focus(); });
   canvas.addEventListener('click', (e) => {

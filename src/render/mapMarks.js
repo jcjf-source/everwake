@@ -1,15 +1,15 @@
 /**
- * The Map dialog's landmarks, drawn over the overview: a ring and a name on
- * each one in the picture, and for each one beyond it an arrow at the edge
- * with its name and how many hexes off it is. Where the marks go is decided
+ * The atlas's landmarks, drawn over the chart: a ring, a device and a name on
+ * each one in the picture, and for each one beyond it the same at the edge,
+ * with an arrow the way it lies and how many hexes off it is. Where the marks go is decided
  * in ui/bearings.js (landmarkMarks); this lays out their labels and draws.
  */
 
 /** What each kind of landmark is drawn in. */
 export const MARK_COLOURS = Object.freeze({
-  player: '#ffedb2',
-  remains: '#e5bdff',
-  lead: '#b0ebe0',
+  player: '#ece6d4',
+  remains: '#e88470',
+  lead: '#f6dea0',
   sanctuary: '#ecd08c',
   pass: '#f0a47c',
   keep: '#f0a47c',
@@ -19,6 +19,9 @@ export const MARK_COLOURS = Object.freeze({
   lair: '#ef8f7c',
   place: '#e8dfc8',
 });
+
+/** What is tracked, on the chart and on the land. */
+export const TRACKED = '#cddce4';
 
 /** Single-stroke devices in a 24 × 24 square, for both chart and directory. */
 export const MARK_PATHS = Object.freeze({
@@ -87,57 +90,134 @@ export function drawCountryNames(ctx, names, size, marks, width, height, rule) {
   ctx.restore();
 }
 
-const LABEL_HEIGHT = 21;
+/** A label's height, the room kept over and under it, and the room a mark takes up and down. */
+const LABEL_HEIGHT = 14;
+const LEADING = 4;
+const MARK_ROOM = 19;
 const GAP = 18;
+
+/** A label further up or down from its mark than this reads as beside it no more. */
+const BESIDE = 12;
+
+/** A label `w` wide at `p` that is not right beside its mark `m` is tied to it by a line: where that line meets the label, or null. */
+function tieEnd(m, p, w) {
+  const x = Math.max(p.x - w / 2, Math.min(p.x + w / 2, m.x));
+  if (Math.abs(p.y - m.y) > BESIDE) return { x, y: p.y + Math.sign(m.y - p.y) * 7 };
+  return Math.abs(x - m.x) > GAP + 6 ? { x, y: p.y } : null;
+}
 
 /** The words on a mark: its name, and the distance when it is beyond the picture. */
 export const markText = (m) => (m.inside || m.distance === null ? m.label : `${m.label} · ${m.distance}`);
 
+/** How far apart the marks along the edge stand, and how far from a pin. */
+const EDGE_GAP = 27;
+
 /**
- * Where each mark's label goes: its centre, clear of its mark, inside the
- * picture, and moved off any label placed before it. A mark at the edge has
- * its label on the inward side; one in the picture has it to the right, or
- * to the left near the right edge. Pure: `widths[i]` is the measured width
- * of mark i's text.
+ * Move the marks of landmarks beyond the picture along its edge until none is
+ * on another mark: two in much the same direction would be one. The first
+ * keeps its place. Each arrow still points the way its landmark lies. Changes
+ * and returns `marks` (ui/bearings.js landmarkMarks, with the same `inset`).
+ */
+export function spreadEdges(marks, width, height, inset) {
+  const w = width - inset * 2;
+  const h = height - inset * 2;
+  const round = 2 * (w + h);
+  // The edge as one line, clockwise from the top left.
+  const at = (along) => {
+    const d = ((along % round) + round) % round;
+    if (d <= w) return { x: inset + d, y: inset };
+    if (d <= w + h) return { x: inset + w, y: inset + d - w };
+    if (d <= w * 2 + h) return { x: inset + w * 2 + h - d, y: inset + h };
+    return { x: inset, y: inset + round - d };
+  };
+  const along = ({ x, y }) => {
+    const sides = [[y - inset, x - inset], [inset + w - x, w + y - inset], [inset + h - y, w * 2 + h + inset - x], [x - inset, round + inset - y]];
+    return sides.reduce((a, b) => (Math.abs(b[0]) < Math.abs(a[0]) ? b : a))[1];
+  };
+  const taken = marks.filter((m) => m.inside);
+  for (const m of marks) {
+    if (m.inside) continue;
+    const start = along(m);
+    for (let off = 0; off <= round / 2; off += 3) {
+      const free = [at(start + off), at(start - off)].find((p) => !taken.some((n) => Math.hypot(n.x - p.x, n.y - p.y) < EDGE_GAP));
+      if (!free) continue;
+      Object.assign(m, free);
+      break;
+    }
+    taken.push(m);
+  }
+  return marks;
+}
+
+/**
+ * Where each mark's label goes: its centre, clear of every mark, inside the
+ * picture, and off any label placed before it. A mark at the edge has its
+ * label on the inward side; one in the picture has it to the right, or to
+ * the left near the right edge. Where that is taken it goes to the nearest room
+ * there is. A `minor` mark's goes a few lines up or down at most: it does
+ * without (null) rather than far from its pin. So does any when the chart is full.
+ * Pure: `widths[i]` is the measured width of mark i's text.
  * @returns {Array<{ x: number, y: number } | null>}
  */
 export function layoutLabels(marks, widths, width, height, rule = null) {
   const placed = rule ? [rule] : [];
   return marks.map((m, i) => {
     const w = widths[i];
-    let x;
-    let y;
-    if (m.inside) {
-      x = m.x + GAP + w <= width - 4 ? m.x + GAP + w / 2 : m.x - GAP - w / 2;
-      y = m.y;
-    } else {
-      x = m.x - Math.cos(m.angle) * (GAP + w / 2);
-      y = m.y - Math.sin(m.angle) * (GAP + LABEL_HEIGHT / 2);
-    }
-    x = Math.max(4 + w / 2, Math.min(width - 4 - w / 2, x));
-    y = Math.max(4 + LABEL_HEIGHT / 2, Math.min(height - 4 - LABEL_HEIGHT / 2, y));
-    // Try either side and then several lines above and below. A crowded
-    // chart can omit a caption. The pin and the directory remain available.
-    const hits = (cx, cy) => placed.some((b) => Math.abs(b.x - cx) < (b.w + w) / 2 + 9 && Math.abs(b.y - cy) < LABEL_HEIGHT + 2)
-      || marks.some((n) => Math.abs(n.x - cx) < w / 2 + GAP - 0.5 && Math.abs(n.y - cy) < LABEL_HEIGHT);
+    // An arrow on the top or the bottom edge has its label under or over it.
+    const upright = !m.inside && Math.min(m.y, height - m.y) < Math.min(m.x, width - m.x);
+    const right = m.inside ? m.x + GAP + w <= width - 4 : m.x < width / 2;
+    const x = Math.max(4 + w / 2, Math.min(width - 4 - w / 2, m.x + (right ? 1 : -1) * (GAP + w / 2)));
+    const y = Math.max(12, Math.min(height - 12, m.y));
+    const free = (cx, cy) => cy >= 12 && cy <= height - 12 && cx >= w / 2 + 4 && cx <= width - 4 - w / 2
+      && !placed.some((b) => Math.abs(b.x - cx) < (b.w + w) / 2 + 9 && Math.abs(b.y - cy) < (b.h + LABEL_HEIGHT) / 2 + LEADING)
+      && !marks.some((n) => Math.abs(n.x - cx) < w / 2 + GAP - 0.5 && Math.abs(n.y - cy) < MARK_ROOM);
+    /** Would it read as another mark's: right beside that one, or tied to its own by a line over a mark or a label? */
+    const misread = (cx, cy) => {
+      const end = tieEnd(m, { x: cx, y: cy }, w);
+      if (!end) return false;
+      if (marks.some((n) => n !== m && Math.abs(n.y - cy) < BESIDE && Math.abs(n.x - cx) < w / 2 + GAP * 2)) return true;
+      const dx = end.x - m.x;
+      const dy = end.y - m.y;
+      for (let k = 0; k < 1; k += 0.1) {
+        if (placed.some((b) => Math.abs(b.x - m.x - dx * k) < b.w / 2 && Math.abs(b.y - m.y - dy * k) < 8)) return true;
+      }
+      return marks.some((n) => {
+        if (n === m) return false;
+        const k = Math.max(0, Math.min(1, ((n.x - m.x) * dx + (n.y - m.y) * dy) / (dx * dx + dy * dy)));
+        return Math.hypot(m.x + dx * k - n.x, m.y + dy * k - n.y) < 12;
+      });
+    };
+    const put = (cx, cy) => {
+      placed.push({ x: cx, y: cy, w, h: LABEL_HEIGHT });
+      return { x: cx, y: cy };
+    };
+    const over = Math.max(4 + w / 2, Math.min(width - 4 - w / 2, m.x));
     const sign = y < height / 2 ? 1 : -1;
-    for (const shift of [0, 1, -1, 2, -2, 3, -3]) {
-      const cy = y + shift * sign * (LABEL_HEIGHT + 2);
-      if (cy < 12 || cy > height - 12) continue;
-      for (const cx of [x, m.x, 2 * m.x - x]) {
-        if (cx < w / 2 + 4 || cx > width - 4 - w / 2 || hits(cx, cy)) continue;
-        placed.push({ x: cx, y: cy, w });
-        return { x: cx, y: cy };
+    if (upright && free(over, y + sign * (MARK_ROOM + LEADING)) && !misread(over, y + sign * (MARK_ROOM + LEADING))) {
+      return put(over, y + sign * (MARK_ROOM + LEADING));
+    }
+    for (const shift of m.minor ? [0, 1, -1, 2, -2, 3, -3] : [0]) {
+      const cy = y + shift * sign * (MARK_ROOM + LEADING);
+      for (const cx of [x, over, 2 * m.x - x]) if (free(cx, cy) && !misread(cx, cy)) return put(cx, cy);
+    }
+    if (m.minor) return null;
+    let best = null;
+    for (let cy = 12; cy <= height - 12; cy += 4) {
+      for (let cx = w / 2 + 4; cx <= width - 4 - w / 2; cx += 8) {
+        const off = Math.hypot(Math.max(0, Math.abs(cx - m.x) - w / 2), cy - m.y);
+        if ((best && off >= best.off) || !free(cx, cy)) continue;
+        const far = misread(cx, cy) ? off + width : off;
+        if (!best || far < best.off) best = { x: cx, y: cy, off: far };
       }
     }
-    return null;
+    return best && put(best.x, best.y);
   });
 }
 
-/** Inked landmark seals. Return the same hit areas the player sees. */
+/** Draw the marks (atlasChart.js chartMarks). Return the same hit areas the player sees. */
 export function drawMapMarks(ctx, marks, width, height, rule) {
   ctx.save();
-  ctx.font = `600 ${width < 480 ? 12 : 13}px "Plus Jakarta Sans", sans-serif`;
+  ctx.font = '600 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
@@ -145,60 +225,66 @@ export function drawMapMarks(ctx, marks, width, height, rule) {
   const texts = marks.map(markText);
   const widths = texts.map((t) => ctx.measureText(t).width);
   const places = layoutLabels(marks, widths, width, height, rule);
-  const dark = '#06181c';
+  const dark = 'rgba(8, 12, 11, 0.92)';
+  const colourOf = (m) => (m.active ? TRACKED : MARK_COLOURS[m.kind] ?? MARK_COLOURS.place);
+  // A label that had to move off its mark is tied to it by a thin line, under all the marks.
+  marks.forEach((m, i) => {
+    const p = places[i];
+    const end = p && tieEnd(m, p, widths[i]);
+    if (!end) return;
+    ctx.beginPath();
+    ctx.moveTo(m.x, m.y);
+    ctx.lineTo(end.x, end.y);
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = colourOf(m);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  });
   // The important marks claim their captions first and are drawn last.
   for (let i = marks.length - 1; i >= 0; i--) {
     const m = marks[i];
-    const colour = m.active ? '#ffe698' : MARK_COLOURS[m.kind] ?? MARK_COLOURS.place;
-    const p = places[i];
-    if (p) {
-      if (Math.abs(p.y - m.y) > 12) {
-        ctx.beginPath();
-        ctx.moveTo(m.x, m.y);
-        ctx.lineTo(p.x, p.y);
-        ctx.strokeStyle = '#edddbb70';
-        ctx.lineWidth = 0.85;
-        ctx.stroke();
-      }
-      const w = widths[i];
-      ctx.fillStyle = m.active ? '#554224f5' : '#06161be6';
-      ctx.fillRect(p.x - w / 2 - 4, p.y - 10, w + 8, 20);
-      ctx.fillStyle = colour;
-      ctx.fillText(texts[i], p.x, p.y);
-    }
+    const colour = colourOf(m);
     ctx.save();
     ctx.translate(m.x, m.y);
-    if (m.active || m.kind === 'player') {
-      const glow = ctx.createRadialGradient(0, 0, 8, 0, 0, 33);
-      glow.addColorStop(0, m.active ? '#ffd274b5' : '#fff3bc8f');
-      glow.addColorStop(1, '#efbc4b00');
-      ctx.fillStyle = glow;
-      ctx.fillRect(-33, -33, 66, 66);
-    }
-    ctx.fillStyle = dark;
-    ctx.lineWidth = m.active ? 2.3 : 1.15;
-    ctx.strokeStyle = colour;
-    if (m.inside) {
-      ctx.beginPath();
-      ctx.arc(0, 0, 12.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.translate(-9, -9);
-      ctx.scale(0.75, 0.75);
-      ctx.lineWidth = 2;
-      ctx.stroke(new Path2D(MARK_PATHS[m.kind] ?? MARK_PATHS.place));
-    } else {
+    if (!m.inside) {
+      // An arrowhead on the edge, pointing the way it lies.
+      ctx.save();
       ctx.rotate(m.angle);
       ctx.beginPath();
-      ctx.moveTo(10, 0);
-      ctx.lineTo(-8, -8);
-      ctx.lineTo(-4, 0);
-      ctx.lineTo(-8, 8);
+      ctx.moveTo(21, 0);
+      ctx.lineTo(11, -8);
+      ctx.lineTo(11, 8);
       ctx.closePath();
-      ctx.fill();
+      ctx.strokeStyle = dark;
+      ctx.lineWidth = 3;
       ctx.stroke();
+      ctx.fillStyle = colour;
+      ctx.fill();
+      ctx.restore();
     }
+    ctx.beginPath();
+    ctx.arc(0, 0, m.inside ? 12 : 11, 0, Math.PI * 2);
+    ctx.strokeStyle = dark;
+    ctx.lineWidth = m.active ? 6 : 4;
+    ctx.stroke();
+    ctx.fillStyle = dark;
+    ctx.fill();
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = m.active ? 2.8 : 1.6;
+    ctx.stroke();
+    ctx.scale(0.7, 0.7);
+    ctx.translate(-12, -12);
+    ctx.lineWidth = 2;
+    ctx.stroke(new Path2D(MARK_PATHS[m.kind] ?? MARK_PATHS.place));
     ctx.restore();
+    const p = places[i];
+    if (!p) continue;
+    ctx.strokeStyle = dark;
+    ctx.lineWidth = 3.5;
+    ctx.strokeText(texts[i], p.x, p.y);
+    ctx.fillStyle = colour;
+    ctx.fillText(texts[i], p.x, p.y);
   }
   ctx.restore();
   return marks.map((m, i) => ({ ...m, caption: places[i] ? { ...places[i], w: widths[i] } : null }));

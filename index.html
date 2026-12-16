@@ -427,18 +427,20 @@
 
   <input type="file" id="import-file" accept=".json,application/json" hidden>
 
-  <dialog id="map-dialog" class="world-dialog map-dialog" aria-labelledby="map-dialog-title">
-    <form class="atlas" method="dialog">
-      <header class="atlas__head">
-        <h2 id="map-dialog-title">Atlas</h2>
-        <div id="atlas-progress" class="atlas__progress"></div>
-        <button type="submit" id="map-close" class="hud-button">Close</button>
+  <dialog id="map-dialog" class="world-dialog pack-dialog map-dialog" aria-labelledby="map-dialog-title">
+    <form class="pack-table atlas" method="dialog">
+      <header class="pack-table__head">
+        <div class="pack-table__titles">
+          <h2 id="map-dialog-title" class="pack-table__title">Atlas</h2>
+          <p id="atlas-progress" class="pack-table__sub"></p>
+        </div>
+        <button type="submit" id="map-close" class="hud-button pack-table__close" aria-label="Close atlas" title="Close atlas">&times;</button>
       </header>
       <div class="atlas__body">
         <section class="atlas__chart" aria-label="Chart">
           <div class="atlas__switch" role="group" aria-label="Map scale">
-            <button type="button" data-scale="realm" aria-pressed="true">Whole realm</button>
-            <button type="button" data-scale="local" aria-pressed="false">Explored</button>
+            <button type="button" class="hud-button hud-button--small" data-scale="realm" aria-pressed="true">Whole realm</button>
+            <button type="button" class="hud-button hud-button--small" data-scale="local" aria-pressed="false">Explored</button>
           </div>
           <div class="atlas__paper">
             <canvas id="map-canvas" class="map-dialog__canvas" aria-label="Map of the realm" aria-describedby="map-summary"></canvas>
@@ -460,16 +462,16 @@
               <h3 id="atlas-country"></h3>
             </div>
           </div>
-          <div class="atlas__tabs" role="group" aria-label="Atlas directory">
-            <button type="button" data-tab="journey" aria-pressed="true">Journey</button>
-            <button type="button" data-tab="sites" aria-pressed="false">Sites</button>
-            <button type="button" data-tab="lands" aria-pressed="false">Countries</button>
+          <div class="tabs" role="tablist" aria-label="Atlas directory">
+            <button type="button" id="atlas-tab-journey" class="tabs__tab" role="tab" data-tab="journey" aria-controls="atlas-list" aria-selected="true">Journey</button>
+            <button type="button" id="atlas-tab-sites" class="tabs__tab" role="tab" data-tab="sites" aria-controls="atlas-list" aria-selected="false" tabindex="-1">Sites</button>
+            <button type="button" id="atlas-tab-lands" class="tabs__tab" role="tab" data-tab="lands" aria-controls="atlas-list" aria-selected="false" tabindex="-1">Countries</button>
           </div>
           <p id="atlas-brief"></p>
-          <div id="atlas-list" class="atlas__list" tabindex="0" role="region" aria-label="Directory"></div>
+          <div id="atlas-list" class="atlas__list" tabindex="0" role="tabpanel" aria-labelledby="atlas-tab-journey"></div>
         </section>
       </div>
-      <div class="atlas__foot">
+      <div class="pack-table__foot atlas__foot">
         <p id="atlas-tracked" role="status"></p>
         <button type="button" id="atlas-clear" class="hud-button hud-button--small" hidden>Stop tracking</button>
       </div>
