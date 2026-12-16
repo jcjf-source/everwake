@@ -59,6 +59,7 @@ import {
 import { glClipMatrix } from './glCamera.js';
 import { colour, extend, lin, merge, Pool } from './glKit.js';
 import { createFigures } from './glFigures.js';
+import { createGlWarden, WARDEN_SKIN } from './glWarden.js';
 import { createGlWeather } from './glWeather.js';
 import { createInteriorAir } from './interiorAir.js';
 import { ruinPlan, RUIN_ARENA } from './interiorRuins.js';
@@ -1195,7 +1196,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   const plants = Object.fromEntries(Object.entries(PROPS).map(([name, spec]) => [name, new Pool(scene, spec.make(), matOf(spec), { cast: !!spec.cast })]));
   const all = [pools.land, pools.sector, pools.ear, pools.water, ...pools.rocks, ...Object.values(plants)];
   // The player, enemies, sites and sanctuary (glFigures.js), placed by the frame's `figures` (figurePlace.js).
-  const figures = createFigures(scene, U);
+  const figures = createFigures(scene, U, WARDEN_SKIN);
   // The air inside (interiorAir.js): drawn only while a frame is inside a cave or a ruin.
   const air = createInteriorAir(scene, U, { motion });
   air.setScale(prof.rainScale);
@@ -1754,6 +1755,13 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
 
   /** Set the light and the shaders' storm (`k`) and Wake mood (`wake`, 0..1). */
   function mood(k, wake) {
+    // (The fight at the cliff stair has a light of its own: glWarden.js. The land's is found again after it.)
+    if (stair?.lights({ sun, hemi, fillLight, from: U.uSunDir.value })) {
+      if (dayShown !== 'stair') { dayShown = 'stair'; shade(stair.box); if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true; }
+      U.uNight.value = 0; U.uGlow.value = 0; U.uDay.value = 0; U.uStorm.value = 0; U.uWake.value = 0;
+      return dayLightAt(dayK);
+    }
+    if (dayShown === 'stair') { fillLight.color.setHex(0x8fa6c0); fillLight.position.set(14, 9, -8); }
     const day = dayLightAt(dayK);
     // The Wake and a storm colour the day's light and scale its strength, so a night stays a night under them.
     // (The country's light colours the day's first; by night less of it, for the dark has its own.)
@@ -1800,6 +1808,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     return day;
   }
 
+  /** The fight at the cliff stair (glWarden.js), made the first time a frame has one (`frame.stage`). */
+  let stair = null;
+
   function render(t, weatherNowState = weatherState, { full = false } = {}) {
     if (!ready) return;
     if (weatherNowState !== undefined) weatherState = weatherNowState;
@@ -1821,6 +1832,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     }
     if (landTo && landNow) easeLight(landNow, landTo, motion && stormAt !== null ? 1 - Math.exp(-Math.min(0.25, Math.max(0, t - stormAt)) * LAND_EASE) : 1);
     stormAt = t;
+    stair?.tick(time);
     const day = mood(stormK, wakeK);
     waterClock += motion && waterAt !== null ? Math.min(0.25, Math.max(0, t - waterAt)) * (1 + 1.4 * stormK) : 0;
     waterAt = t;
@@ -1841,7 +1853,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const prevTone = renderer.toneMapping;
     renderer.autoClear = false;
     renderer.clear(true, true, false);
-    skyQuad.visible = !inside;
+    skyQuad.visible = !inside && !stair?.on;
     darkQuad.visible = !!inside;
     if (!inside) renderer.toneMapping = THREE.NoToneMapping;
     renderer.render(skyScene, skyCamera);
@@ -1855,7 +1867,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     }
     renderer.autoClear = prevAutoClear;
     // 3. Optional GPU weather overlay pass (zero extra 2D canvas or compositor layer).
-    if (glWeather && weatherState) glWeather.render(renderer, pxW, pxH, t, weatherState);
+    if (glWeather && weatherState && !stair?.on) glWeather.render(renderer, pxW, pxH, t, weatherState);
   }
 
   /** Who the trees give way to (`PARTING`): the wanderer, then enemies in sight, the nearest first (those drawn with a ghost; in a fight, all in it). */
@@ -1922,8 +1934,11 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     U.uBg.value.copy(inside ? BG_INSIDE : BG_LAND);
     U.uFaded.value = inside ? 0 : 1;
     part(frame.figures ?? [], !!frame.bare);
-    landAir.fill(standsIn(frame), frame, renderer.getPixelRatio());
+    if (frame.stage) stair ??= createGlWarden(scene, skyScene, { motion });
+    stair?.fill(frame.stage ?? null, { view, width, height, ground: frame.stageY ?? 0, ratio: renderer.getPixelRatio() });
+    landAir.fill(frame.stage ? null : standsIn(frame), frame, renderer.getPixelRatio());
     terrain(frame);
+    if (frame.stage) shade(stair.box);
     cave.fill(frame);
     figures.fill(frame.figures ?? [], frame.lamp ?? null, inside ? REMEMBERED_MIX : REMEMBERED_LAND);
     air.fill(frame, figures.lights(), renderer.getPixelRatio());

@@ -83,10 +83,10 @@ function geometryFromGlb(data, look = null) {
     geo.morphTargetsRelative = true;
     geo.userData.morphs = data.morphs.map((m) => m.name);
   }
-  // Stones that circle the model's head (`ORBIT`): marked in the spare sign of `aSoft.y`.
+  // Stones that circle the model's head (`ORBIT`), and a shield it can let go of: marked in the spare sign of `aSoft.y` (−1, −2).
   if (data.role.includes(6)) {
     const soft = new Float32Array(data.role.length * 3);
-    for (let i = 0; i < data.role.length; i++) if (data.role[i] === 6) soft[i * 3 + 1] = -1;
+    for (let i = 0; i < data.role.length; i++) if (data.role[i] >= 6) soft[i * 3 + 1] = 5 - data.role[i];
     geo.setAttribute('aSoft', new THREE.BufferAttribute(soft, 3));
   }
   return geo;
@@ -255,7 +255,7 @@ function lanternMoves(data) {
 /**
  * The Stair-warden's rune stones circle its head (the figure shader, glFigures.js): about the upright
  * through `x`, `z` (model space), `rate` radians a second (from +x towards +z), rising and falling
- * by `bob` as they go. A vertex with `aSoft.y` below 0 is one (the GLB's role 6: the bake tags them).
+ * by `bob` as they go. A vertex with `aSoft.y` −1 is one (the GLB's role 6: the bake tags them; −2, role 7, is its shield).
  * `x`, `z` and `rate` are printed by tools/blender/bake_stair_warden.py: copy them from there.
  */
 export const ORBIT = Object.freeze({ x: 0.019, z: -0.018, rate: -1.047, bob: 0.008 });
@@ -270,6 +270,7 @@ export const ORBIT = Object.freeze({ x: 0.019, z: -0.018, rate: -1.047, bob: 0.0
  *    the places are how far the hammer has turned by each, printed by the bake);
  *  - `sway`: the idle's other pose; the figure rocks to it and back every `swaySeconds`, in any stance;
  *  - `ease`: how briskly it moves to a new stance (higher: quicker; about 3 / ease seconds to settle);
+ *  - poses on no track (the Stair-warden's `stagger`, `bared`, `kneel1` and `kneel`) are held by a figure's `hold` (glFigures.js);
  *  - `walk`: a walk, once round, as `poses` at even times: a figure's `walk` (`{ phase, amount }`,
  *    render/enemyWalk.js) says where in it the model is and how much of it it takes. `stride`: how far
  *    the sculpt's own walk carries it in a round (model units; the bake prints it).
@@ -282,8 +283,11 @@ export const ORBIT = Object.freeze({ x: 0.019, z: -0.018, rate: -1.047, bob: 0.0
  *    `fall` (0…1) says how far through it is, and the model then takes nothing else (no stance, walk or idle).
  */
 export const STANCES = Object.freeze({
+  // (1 to 2 its blow, the hammer brought down in front; 2 to 3 back to standing. `bake_stair_warden.py` prints this line.)
   stairWarden: Object.freeze({
-    track: Object.freeze([[-1, 'block'], [0, null], [0.187, 'up1'], [0.39, 'up2'], [0.593, 'up3'], [0.797, 'up4'], [1, 'windup']]),
+    track: Object.freeze([[-1, 'block'], [0, null], [0.187, 'up1'], [0.39, 'up2'], [0.593, 'up3'], [0.797, 'up4'], [1, 'windup'], [1.35, 'swing1'], [1.7, 'swing2'], [2, 'strike'], [2.5, 'recover'], [3, null]]),
+    wrap: 3,
+    wrapFrom: 1.1,
     sway: 'sway',
     swaySeconds: 6,
     ease: 7,
@@ -410,6 +414,21 @@ export function stanceWeights(spec, stance = 0, t = 0, walk = null, fall = null)
     }
   }
   return w;
+}
+/**
+ * A model's poses with others held over them: `w` (stanceWeights) given way to `hold` (`{ pose: share }`, all of them at
+ * most 1 together). `bared` gives way instead: it is how the Stair-warden stands between blows once its shield is down.
+ */
+export function heldWeights(w, hold, sway = null) {
+  const { bared = 0, ...over } = hold ?? {};
+  const sum = Math.min(1, Object.values(over).reduce((a, b) => a + b, 0));
+  const out = {};
+  let track = 0;
+  for (const [name, k] of Object.entries(w)) { out[name] = k * (1 - sum); if (name !== sway) track += k; }
+  for (const [name, k] of Object.entries(over)) if (k > 0) out[name] = (out[name] ?? 0) + k;
+  const open = bared * Math.max(0, 1 - track) * (1 - sum);
+  if (open > 0) out.bared = open;
+  return out;
 }
 /** The heights the wanderer's soft parts run between (model space; `markSoft`). */
 export const SOFT = Object.freeze({ waist: 0.37, hem: 0.12, collar: 0.56, crown: 0.66 });

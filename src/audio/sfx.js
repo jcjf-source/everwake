@@ -32,6 +32,9 @@ export const SOUND_NAMES = Object.freeze([
   'prologueBeat', 'prologueGoal',
   // A find opened (ui/lootOpening.js): the seal, and what is inside by its rarity.
   'sealTap', 'sealRattle', 'sealBreak', 'lootNote', 'lootRare', 'lootEpic', 'lootLegend',
+  // The fight at the cliff stair (ui/bossStage.js, ui/battleFx.js): a seal taken up, a cracked one, the warden getting
+  // up, its blows, a phase falling in, it turning to what you did, its shield let go, its fall, and the stair opening.
+  'sealLit', 'sealCracked', 'wardenRise', 'hammerFall', 'lash', 'wardenReels', 'wardenTurns', 'shieldDown', 'wardenFall', 'stairOpens',
 ]);
 
 const MASTER = 0.5;
@@ -302,6 +305,28 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1 }
     upgrade(t) { tone('sine', 294, 294, t, 0.32, 0.1); tone('sine', 440, 440, t + 0.08, 0.38, 0.1); tone('triangle', 587, 587, t + 0.17, 0.52, 0.09); },
     // Sanctuary craft: tactile double tap and soft chime.
     craft(t) { hiss('bandpass', 1600, 900, t, 0.04, 0.14, 2.5); tone('triangle', 260, 170, t, 0.05, 0.12); tone('sine', 587, 587, t + 0.08, 0.26, 0.09); tone('sine', 880, 880, t + 0.14, 0.32, 0.075); },
+
+    // ---- The fight at the cliff stair. Low, and left to ring: stone, mail and cold air.
+    // A seal taken up (v: which of the three): a struck stone with a note under it.
+    sealLit(t, v) { const f = [196, 233, 294][v % 3]; hiss('bandpass', 1500, 700, t, 0.07, 0.14, 3); tone('sine', f, f * 0.995, t + 0.02, 0.9, 0.1); tone('triangle', f * 2.01, f * 2, t + 0.04, 0.5, 0.03); },
+    // A cracked one: a dry split, and the note sour and short.
+    sealCracked(t, v) { const f = [185, 220, 277][v % 3]; hiss('highpass', 2600, 900, t, 0.06, 0.2); hiss('bandpass', 700, 300, t + 0.05, 0.14, 0.16, 2); tone('triangle', f, f * 0.92, t + 0.02, 0.32, 0.07); },
+    // It gets up: mail shifting, and weight coming onto stone.
+    wardenRise(t) { for (let i = 0; i < 4; i++) hiss('bandpass', 2300 - i * 260, 1200, t + i * 0.17, 0.11, 0.07, 4); swell('sine', 49, 65, t, 1.2, 0.2, 0.7); tone('sine', 70, 40, t + 1.0, 0.4, 0.26); },
+    // The hammer comes down.
+    hammerFall(t) { tone('sine', 84, 30, t, 0.55, 0.46); tone('triangle', 130, 52, t, 0.2, 0.18); hiss('lowpass', 900, 120, t, 0.34, 0.4); hiss('bandpass', 2600, 1300, t + 0.02, 0.06, 0.16, 3); },
+    // Thorn across the arm: quick and thin.
+    lash(t) { hiss('highpass', 1500, 4200, t, 0.1, 0.26); hiss('bandpass', 3200, 1500, t + 0.07, 0.06, 0.2, 3); },
+    // A phase falls in: a great bell gone wrong, and the mail shaken.
+    wardenReels(t) { tone('sine', 73.4, 69, t, 1.5, 0.3); tone('triangle', 155, 139, t, 0.8, 0.1); tone('sine', 220, 208, t + 0.02, 0.6, 0.05); hiss('bandpass', 2400, 900, t + 0.05, 0.34, 0.16, 2); hiss('lowpass', 300, 90, t, 0.5, 0.2); },
+    // It turns to what you did: mail, barely.
+    wardenTurns(t) { hiss('bandpass', 1900, 1300, t, 0.09, 0.05, 4); hiss('bandpass', 1300, 1000, t + 0.07, 0.07, 0.035, 4); },
+    // Its shield let go: iron on a step, and again, less.
+    shieldDown(t) { for (const [at, k] of [[0, 1], [0.21, 0.5], [0.33, 0.25]]) { tone('triangle', 410, 330, t + at, 0.2, 0.13 * k); tone('sine', 121, 80, t + at, 0.18, 0.24 * k); hiss('bandpass', 1900, 1100, t + at, 0.07, 0.22 * k, 3); } },
+    // It goes down on one knee.
+    wardenFall(t) { tone('sine', 66, 31, t, 0.9, 0.4); hiss('lowpass', 500, 90, t, 0.5, 0.3); for (let i = 0; i < 5; i++) hiss('bandpass', 2500 - i * 300, 1100, t + 0.06 + i * 0.1, 0.09, 0.1 - i * 0.015, 4); },
+    // The edge goes out of the air, and the stair is open: a fifth, opening upward, over a long breath.
+    stairOpens(t) { swell('sine', 73.4, 73.4, t, 2.4, 0.16, 0.9); swell('sine', 110, 110, t + 0.3, 2.2, 0.1, 0.8); swell('sine', 220, 220, t + 0.7, 1.9, 0.05, 0.7); swell('triangle', 440, 440, t + 1.1, 1.5, 0.014, 0.6); },
 
     // ---- A find opened (ui/lootOpening.js). The seal is wood and wax; what is inside is told in D,
     // lower and slower than a reward taken, and longer the rarer it is.

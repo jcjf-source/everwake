@@ -53,7 +53,7 @@ import { attachCanvasSurface } from '../render/canvasSurface.js';
 import { hexToScreen, screenToHex } from '../render/gridView.js';
 import { BASE_HEX_SIZE } from '../render/camera.js';
 import { project } from '../render/tiltView.js';
-import { battleTileAt, drawBattle, lineupGround, lineupHex, lineupTiles, lineupView, lineupTiltView, lineupTiltGround, nameLiftOf, crownOf, emblemBase, raisesOf, topOf, topRoomAt, LINEUP_PLAYER } from '../render/battleArt.js';
+import { battleTileAt, drawBattle, lineupGround, lineupHex, lineupTiles, lineupView, lineupTiltView, lineupTiltGround, nameLiftOf, crownOf, emblemBase, raisesOf, stairView, topOf, topRoomAt, LINEUP_PLAYER } from '../render/battleArt.js';
 import { createHorizon } from '../render/horizon.js';
 import { hexEquals, hexToPixel } from '../world/hex.js';
 import { eventToCanvasPoint } from './pointerInput.js';
@@ -65,6 +65,7 @@ import { battleFx, effectsAt, marksAt, ribbonsOf, soundsOf, visualsAt, FX } from
 import { cardPicture, createCardFace } from './cardFace.js';
 import { cardFaceOf } from './eventText.js';
 import { createBattleHand } from './battleHand.js';
+import { createBossStage } from './bossStage.js';
 import { createFrameGate } from '../core/frameGate.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { glyphNode } from './glyphs.js';
@@ -145,6 +146,10 @@ export function createBattlePanel(el, handlers, report) {
   let lastLiving = [];
   /** The battle has been handed back, and the scene is fading out (`frozen` is what is left standing). */
   let over = false;
+  /** Who fell to the blow that ended it (ids). */
+  const down = new Set();
+  /** The fight at the stair as it was last drawn (`{ stage, view }`). */
+  let lastStair = null;
   /** The effects playing: `{ t0, timeline }`, or null. */
   let fx = null;
   /** Which pile overlay is currently open ('draw' | 'discard' | null). */
@@ -177,6 +182,8 @@ export function createBattlePanel(el, handlers, report) {
   const plates = new Map();
   const motion = handlers.motion !== false;
   const now = () => globalThis.performance?.now?.() ?? Date.now();
+  /** The fight at the cliff stair: its titles, its bar and its moments (ui/bossStage.js). Nothing in any other fight. */
+  const boss = createBossStage({ dialog: el.dialog, top: el.dialog.querySelector('.battle-top'), repaint: () => surface.requestRepaint(), now, motion, sound: (list) => handlers.onSound?.(list) });
 
   // The WebGL ground: made when the first battle is drawn; if it cannot be made the picture stays flat.
   let gl = null;
@@ -227,6 +234,13 @@ export function createBattlePanel(el, handlers, report) {
     return [...(titleEl?.children ?? []), el.basics.querySelector('[data-kind="flee"]')].filter((n) => n && !n.classList.contains('battle-sr'))
       .map((n) => n.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0)
       .map((r) => ({ left: r.left - at.left, right: r.right - at.left, bottom: r.bottom - at.top }));
+  }
+
+  /** How far down the arena the Wake's bar reaches where it hangs over the picture (CSS px): the fight at the stair is fitted under it. */
+  function topRoom() {
+    const bar = el.dialog.querySelector('#battle-wake');
+    if (!bar) return 0;
+    return Math.max(0, (boss.foot() ?? bar.getBoundingClientRect().bottom) - el.canvas.getBoundingClientRect().top);
   }
 
   /** How much higher than over its head each enemy's mark and name stand (render/battleArt.js raisesOf), by id. */
@@ -281,7 +295,8 @@ export function createBattlePanel(el, handlers, report) {
     const put = (node, at, up = 0) => {
       const c = spotOf(at);
       const sc = c.s ?? 1;
-      node.style.width = `${width}px`;
+      // (The Stair-warden stands alone: on a small screen its plate may run on to the right, so what it will do is one line.)
+      node.style.width = `${node !== el.you && boss.on ? Math.max(width, el.canvas.clientHeight < 480 ? 150 : 108) : width}px`;
       // Under the hex: a tilted hex is shallower on screen (scaled by perspective depth).
       const under = s * sc * (view.kind === 'tilt' ? 0.56 : 1.02);
       const left = Math.round(c.x - width / 2);
@@ -384,7 +399,7 @@ export function createBattlePanel(el, handlers, report) {
       };
       // The rim: on the enemy a drag points at, or on the selected one where there is a choice.
       rim = drag ? aim : enemies.length > 1 ? look.sel : null;
-    } else if (frozen && (fx || over)) data = { ...frozen, enemies: frozen.enemies.map(still), targets: [], previews: [] }; // the battle is over: its last blow plays out, and what stands then is faded out
+    } else if (frozen && (fx || over || ending)) data = { ...frozen, enemies: frozen.enemies.map(still), targets: [], previews: [] }; // the battle is over: its last blow plays out, and what stands then is faded out
     else return;
     if (arenaEl) {
       if (motion && fxExtra && fxExtra.shake > 0.05) {
@@ -410,6 +425,14 @@ export function createBattlePanel(el, handlers, report) {
     lastView = g ? lineupTiltView(line, width, height, plateRoom, data.ground.terrain, cover, titleEl ? Math.max(0, titleEl.getBoundingClientRect().bottom - el.canvas.getBoundingClientRect().top) : 0, slots.length, tileAt) : lineupView(line, width, height, plateRoom, cover);
     plateFloor = height - cover - PLATE_GAP;
     const tops = topBoxes();
+    // (As the scene fades out the stair stays as it was last seen, though the boss's own part is put away.)
+    const stage = boss.paint(sc?.battle ?? null) ?? (over ? lastStair?.stage ?? null : null);
+    if (stage && g) {
+      // (While it enters, and once it has fallen, the controls are away and the picture has their room.)
+      const fit = (a, b) => a + (b - a) * stage.near;
+      lastView = over && lastStair ? lastStair.view : stairView(lastView, data.ground, width, height, fit(topRoom() + 4, height * 0.14), fit(height - cover - PLATE_ROOM * (height < 480 ? 0.3 : 0.55), height * 0.72), stage.near);
+      lastStair = { stage, view: lastView };
+    }
     placePlates(lastView, tops);
     // A plate grown past its room (an intent on three lines, a row more of statuses) would run under the belt or the bar:
     // the line is lifted to clear it, for the rest of the fight. (Where the line can go no higher, lifting changes nothing, and is left.)
@@ -423,7 +446,7 @@ export function createBattlePanel(el, handlers, report) {
       width, height, view: lastView, tops, raises, ...data, tileAt, slots, hovered, aim: rim,
       horizon: data.inside ? null : horizon(data.ground.country, width, height),
       tiles: g ? lineupTiltGround(lastView, line) : lineupGround(lastView, width, height, line),
-      gl: g, t: now() / 1000, motion,
+      gl: g, t: now() / 1000, motion, stage,
       weatherState: g?.hasWeather ? (data.weatherStateFn?.() ?? null) : null,
       fx: fxVis,
       fxExtra,
@@ -687,6 +710,7 @@ export function createBattlePanel(el, handlers, report) {
         losing: hit ? hit.damage : 0, after: hit ? hit.after : null, lethal: !!hit?.lethal,
       });
     }
+    if (boss.on) { const f = foes[enemies[0]?.id]; boss.bar(handlers.scene().battle, f && (f.sum || f.damage > 0) ? f : null); }
     plateDirty = true;
     heights.clear();
   }
@@ -957,7 +981,7 @@ export function createBattlePanel(el, handlers, report) {
   }
 
   /** Is input being ignored (the hit pause, or the battle's end being shown)? */
-  const busy = () => ending || now() < lockedUntil;
+  const busy = () => ending || boss.entering || now() < lockedUntil;
 
   /** Repaint every frame while effects play; when they are done, close the line up. */
   function tick() {
@@ -979,6 +1003,18 @@ export function createBattlePanel(el, handlers, report) {
     const r = el.canvas.getBoundingClientRect();
     const c = hexToScreen(lastView, lineupHex(i));
     return { clientX: r.left + c.x, clientY: r.top + c.y };
+  }
+
+  /** The battle's end has been shown: hand back. */
+  function finish() {
+    endTimer = null;
+    ending = false;
+    // As the scene fades out: nothing said over it any more, and what fell does not stand up again.
+    if (frozen) frozen = { ...frozen, enemies: frozen.enemies.filter((e) => !down.has(e.id)) };
+    over = true;
+    fx = null;
+    surface.requestRepaint();
+    handlers.onEnded?.();
   }
 
   function take(action) {
@@ -1011,6 +1047,8 @@ export function createBattlePanel(el, handlers, report) {
     handlers.onSound?.(soundsOf(timeline));
     if (!r.ended) for (const rb of ribbonsOf(timeline)) setTimeout(() => showRibbon(rb.side), motion ? rb.at : 0);
     const playing = motion && timeline.duration > 0;
+    // (The warden's end is held for its own length, and let go by a press.)
+    const held = boss.act(r.events ?? [], timeline, () => { if (endTimer) { clearTimeout(endTimer); finish(); } });
     if (playing) {
       fx = { t0: now(), timeline };
       lockedUntil = fx.t0 + timeline.pause;
@@ -1020,6 +1058,8 @@ export function createBattlePanel(el, handlers, report) {
       // The battle is over: let its last blow be seen, then hand back.
       if (flight) hand.play(flight.index, flight.to, flight.gone);
       ending = true;
+      // What fell, for as long as the scene fades out (`finish`): the Stair-warden alone stays, kneeling.
+      if (held === null) for (const e of r.events ?? []) if (e.type === 'battleEnemyDown') down.add(e.id);
       // The hand and the controls draw back, and the light goes with them if you have fallen (css/battle.css).
       if (playing) {
         const lost = (r.events ?? []).some((e) => e.type === 'battleDefeated');
@@ -1028,18 +1068,8 @@ export function createBattlePanel(el, handlers, report) {
         if (lost) runOut(el.you);
         for (const e of r.events ?? []) if (e.type === 'battleEnemyDown' && plates.has(e.id)) { fellPlate(plates.get(e.id)); plates.delete(e.id); }
       }
-      const finish = () => {
-        endTimer = null;
-        ending = false;
-        // As the scene fades out: nothing said over it any more, and what fell does not stand up again.
-        const down = new Set((r.events ?? []).filter((e) => e.type === 'battleEnemyDown').map((e) => e.id));
-        if (frozen) frozen = { ...frozen, enemies: frozen.enemies.filter((e) => !down.has(e.id)) };
-        over = true;
-        fx = null;
-        surface.requestRepaint();
-        handlers.onEnded?.();
-      };
-      if (playing) endTimer = setTimeout(finish, Math.min(END_HOLD, timeline.duration));
+      if (held !== null) endTimer = setTimeout(finish, held);
+      else if (playing) endTimer = setTimeout(finish, Math.min(END_HOLD, timeline.duration));
       else finish();
     } else if (el.dialog.open) {
       // A new turn's hand is dealt as the enemies finish what they showed.
@@ -1401,6 +1431,8 @@ export function createBattlePanel(el, handlers, report) {
         fx = null;
         frozen = null;
         over = false;
+        down.clear();
+        lastStair = null;
         lastLiving = [];
         slots = [];
         drag = null;
@@ -1410,6 +1442,7 @@ export function createBattlePanel(el, handlers, report) {
         plates.clear();
         el.dialog.showModal();
         hand.start();
+        boss.open(handlers.scene().battle);
       }
       render();
     },
@@ -1426,6 +1459,7 @@ export function createBattlePanel(el, handlers, report) {
       el.message?.removeAttribute('data-shown');
       if (arenaEl) arenaEl.style.transform = '';
       hand.stop();
+      boss.close();
       if (endTimer) { clearTimeout(endTimer); endTimer = null; }
       ending = false;
       fx = null;
