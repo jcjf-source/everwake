@@ -181,6 +181,25 @@ function makeCanvas(px) {
  * @returns {Uint8ClampedArray}
  */
 export function cloudPixels(v, px = SPRITE_PX, [mist, litTone, shadeTone] = [MIST, MIST_LIT, MIST_SHADE]) {
+  const shape = cloudShape(v, px);
+  const out = new Uint8ClampedArray(shape.length);
+  for (let o = 0; o < out.length; o += 4) {
+    const alpha = shape[o + 3];
+    if (alpha <= 0) continue;
+    for (let i = 0; i < 3; i++) out[o + i] = mist[i] * shape[o] + litTone[i] * shape[o + 1] + shadeTone[i] * shape[o + 2];
+    out[o + 3] = alpha * 255;
+  }
+  return out;
+}
+
+const shapes = new Map();
+/**
+ * A cloud sprite before it has its colours: for each pixel, how much there is in it of the mist's, the lit and the
+ * shaded tone, and how thick it is. This is the slow part, and the same in every country, so it is worked out once.
+ */
+function cloudShape(v, px) {
+  const key = `${v}|${px}`;
+  if (shapes.has(key)) return shapes.get(key);
   const c = px / 2;
   const blobs = 6;
   const lobes = [];
@@ -197,7 +216,7 @@ export function cloudPixels(v, px = SPRITE_PX, [mist, litTone, shadeTone] = [MIS
   }
   // A blob: full at its middle, 0.7 of that at 0.4 of its radius, nothing at its rim.
   const blob = (t) => (t >= 1 ? 0 : t <= 0.4 ? 1 - 0.3 * (t / 0.4) : 0.7 * (1 - (t - 0.4) / 0.6));
-  const out = new Uint8ClampedArray(px * px * 4);
+  const out = new Float64Array(px * px * 4);
   for (let y = 0; y < px; y++) {
     for (let x = 0; x < px; x++) {
       // (A pixel's middle, as the canvas samples it.)
@@ -207,17 +226,19 @@ export function cloudPixels(v, px = SPRITE_PX, [mist, litTone, shadeTone] = [MIS
       for (const l of lobes) clear *= 1 - l.alpha * blob(Math.hypot(X - l.x, Y - l.y) / l.rad);
       const alpha = 1 - clear;
       if (alpha <= 0) continue;
-      let [r, g, b] = mist;
-      const wash = (cx, cy, rad, [wr, wg, wb], strength) => {
+      let body = 1; let lit = 0; let shade = 0;
+      const wash = (cx, cy, rad, strength) => {
         const k = strength * Math.max(0, 1 - Math.hypot(X - cx, Y - cy) / rad);
-        r += (wr - r) * k; g += (wg - g) * k; b += (wb - b) * k;
+        body *= 1 - k; lit *= 1 - k; shade *= 1 - k;
+        return k;
       };
-      for (const l of lobes) wash(l.x + l.rad * 0.22, l.y + l.rad * 0.5, l.rad * 0.85, shadeTone, SHADING.shade);
-      for (const l of lobes) wash(l.x - l.rad * 0.28, l.y - l.rad * 0.38, l.rad * 0.7, litTone, SHADING.lit);
+      for (const l of lobes) { const k = wash(l.x + l.rad * 0.22, l.y + l.rad * 0.5, l.rad * 0.85, SHADING.shade); shade += k; }
+      for (const l of lobes) { const k = wash(l.x - l.rad * 0.28, l.y - l.rad * 0.38, l.rad * 0.7, SHADING.lit); lit += k; }
       const o = (y * px + x) * 4;
-      out[o] = r; out[o + 1] = g; out[o + 2] = b; out[o + 3] = alpha * 255;
+      out[o] = body; out[o + 1] = lit; out[o + 2] = shade; out[o + 3] = alpha;
     }
   }
+  shapes.set(key, out);
   return out;
 }
 

@@ -12,7 +12,7 @@ test('every hook of extend() lands after its chunk in the standard shader', () =
   const mat = extend(new THREE.MeshStandardMaterial(), { uMark: { value: 1 } }, {
     vDecl: '/*vDecl*/', vBegin: '/*vBegin*/', vColor: '/*vColor*/',
     fDecl: '/*fDecl*/', fColor: '/*fColor*/', fRoughness: '/*fRoughness*/', fNormal: '/*fNormal*/',
-    fEmissive: '/*fEmissive*/', fLight: '/*fLight*/', glint: [0.4, 0.3],
+    fEmissive: '/*fEmissive*/', fLight: '/*fLight*/', fLast: '/*fLast*/', glint: [0.4, 0.3],
   });
   const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
   mat.onBeforeCompile(shader);
@@ -31,6 +31,7 @@ test('every hook of extend() lands after its chunk in the standard shader', () =
   after(shader.fragmentShader, 'normal_fragment_maps', '/*fNormal*/');
   after(shader.fragmentShader, 'emissivemap_fragment', '/*fEmissive*/');
   after(shader.fragmentShader, 'lights_fragment_end', '/*fLight*/');
+  after(shader.fragmentShader, 'encodings_fragment', '/*fLast*/');
   // In the order the shader runs them: colour, roughness, normal, emissive, light.
   const order = ['/*fColor*/', '/*fRoughness*/', '/*fNormal*/', '/*fEmissive*/', '/*fLight*/'].map((m) => shader.fragmentShader.indexOf(m));
   assert.deepEqual([...order].sort((a, b) => a - b), order);

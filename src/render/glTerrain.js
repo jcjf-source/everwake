@@ -1280,9 +1280,14 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const notDeep = (n) => known(n) && terrainAt(n) !== 'deepWater';
     const sameGround = (n, terrain) => known(n) && tileAt(n)?.terrain === terrain;
     // Which of a hex's six sides face what is not known (FOOT): a bit each, the sides counted as their angles are. Nothing without a painted land to go off into.
+    const side = { q: 0, r: 0 };
     const openSides = (h) => {
       let bits = 0;
-      if (frame.horizon) AROUND.forEach(([dq, dr], e) => { if (!known({ q: h.q + dq, r: h.r + dr })) bits += 1 << ((6 - e) % 6); });
+      if (!frame.horizon) return bits;
+      for (let e = 0; e < 6; e++) {
+        side.q = h.q + AROUND[e][0]; side.r = h.r + AROUND[e][1];
+        if (!known(side)) bits += 1 << ((6 - e) % 6);
+      }
       return bits;
     };
     const inRuin = frame.interiorScene?.layout?.kind === 'ruin' ? frame.interiorScene.layout : null;
