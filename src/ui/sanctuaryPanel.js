@@ -402,10 +402,19 @@ export function createSanctuaryPanel(el, handlers) {
     el.dialog.addEventListener('pointerleave', () => setShift(0, 0));
   }
   // Escape: back to the stones from a station; the screen itself cannot be dismissed.
-  el.dialog.addEventListener('cancel', (e) => {
+  const back = (e) => {
     e.preventDefault();
     if (stage === 'rite') { settleVisit(); render(); return; }
     closeStation();
+  };
+  // Taken as a key, before it is a `cancel`: Chrome closes a dialog at the second `cancel` in a row, prevented or not.
+  el.dialog.addEventListener('keydown', (e) => { if (e.key === 'Escape') back(e); });
+  el.dialog.addEventListener('cancel', back);
+  // (A phone's back gesture is only ever a `cancel`: closed by one, it comes back, until Set out takes it down.)
+  el.dialog.addEventListener('close', () => {
+    if (!up || el.dialog.open) return;
+    el.dialog.showModal();
+    (open !== null ? el.back : fallback()).focus({ preventScroll: true });
   });
   el.arrivalReport?.addEventListener('click', () => openStation('hearth'));
   el.arrivalDismiss?.addEventListener('click', () => { runRite(); });
@@ -415,6 +424,8 @@ export function createSanctuaryPanel(el, handlers) {
   // ---------------------------------------------------------------- coming home: arrival, rite, home
   /** Where the visit stands: 'arrival' (the card, with Continue), 'rite' (the place answers) or 'home'. */
   let stage = 'home';
+  /** The screen is wanted: from show() until close(). */
+  let up = false;
   /** What the rite has still to show: the insight banked, the stones newly lit, the station to uncover. */
   let pendingBank = 0;
   let pendingStones = [];
@@ -1285,6 +1296,7 @@ export function createSanctuaryPanel(el, handlers) {
       }
       render();
       if (opening) {
+        up = true;
         el.dialog.showModal();
         arrive(el.arrivalTiles);
       }
@@ -1295,6 +1307,7 @@ export function createSanctuaryPanel(el, handlers) {
       settleVisit();
       cancelAnimationFrame(counting);
       counting = 0;
+      up = false;
       if (el.dialog.open) el.dialog.close();
     },
     get open() {

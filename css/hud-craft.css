@@ -934,6 +934,7 @@ button.wake-bar__home:disabled {
   }
   /* (No mark in the way out's corner to keep clear of: its words are in the middle.) */
   .event-option.event-option--skip .event-option__body { padding-right: 0; }
+  .event-option--skip .event-option__label { font-size: var(--fs-m); }
   .event-pick .event-option__label { text-wrap: balance; }
 }
 /* A phone on its side (or any short window): too little height to put the words under the picture, and
