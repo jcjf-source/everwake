@@ -90,7 +90,7 @@ async function boot() {
     anomalyText,
     leads,
     leadText,
-    { createMusic, createSfx },
+    { createMusic, createSfx, TRACKS, battleTrackOf },
     { moodOf },
     { groundOf, terrainOn, toolsOf },
     research,
@@ -761,6 +761,8 @@ async function boot() {
     if (result.ok) tellTurn(action, lastEvents, was);
     if (result.ok) feelCollapse(lastEvents);
     if (result.ok) for (const { key, hint } of hintText.hintsFor(lastEvents, game.battle)) hints.once(key, hint);
+    // The Stair-warden has fallen: its last track comes in on the blow.
+    if (lastEvents.some((e) => e.type === 'enemyDefeated' && e.guardian)) music.playWayDown();
     if (result.ok && result.ended) {
       pendingEnd = result.ended;
       fellAt = lastEvents.find((e) => e.type === 'defeated')?.at ?? null;
@@ -1410,22 +1412,29 @@ async function boot() {
   // (the sanctuary, the Wake's band, a battle) and starts on the first tap or key press.
   const musicButton = document.getElementById('music-toggle');
   const trackUrl = (name) => new URL(`./audio/assets/${encodeURIComponent(name)}.mp3`, import.meta.url).href;
+  /** A track of audio/tracks.js, with its numbers, as the engine takes it. */
+  const trackOf = ({ file, ...numbers }) => ({ url: trackUrl(file.replace(/\.mp3$/, '')), ...numbers });
+  let musicPanel = null;
   let musicStorage = null;
   try { musicStorage = window.localStorage; } catch { musicStorage = null; }
   const music = createMusic({
     storage: musicStorage,
     prefersReducedMotion: !motion,
     seed: () => (world?.seedNumber ?? 0) >>> 0, // each world has its own melodies
-    onChange: (on) => { showMusicButton(on); ambience?.refresh(); },
-    // Recorded music (src/audio/assets/): two calm tracks that take turns, and one for each step of a
+    onChange: (on) => { showMusicButton(on); ambience?.refresh(); musicPanel?.show(); },
+    onTrack: () => musicPanel?.show(),
+    // Recorded music (src/audio/assets/): the calm tracks, which take turns (a new world's first is Set Out), and one for each step of a
     // rising Wake (Stirring, Restless, then Surging and Breaking): showMusicMood.
     tracks: {
-      calm: ['Abandoned Camps', 'The Unresolved Fifth'].map(trackUrl),
+      calm: [...['Abandoned Camps', 'The Unresolved Fifth'].map(trackUrl), { ...trackOf(TRACKS.setOut), first: true }],
       high: ['The World Stirs', 'The World Stirs More', 'The Wrong Victory'].map(trackUrl),
       // The main menu's (ui/savePanels.js createStartPanel): it plays while the menu is up.
       title: trackUrl('Awakening of the Deep'),
       // The Hound's (systems/hound.js): from when it comes until it is slain or the expedition ends.
       hound: trackUrl('Deep Terror 1'),
+      // A fight's (audio/battleTrack.js says which), and the one after the Stair-warden.
+      battle: Object.fromEntries(['fight', 'keeper', 'boss1', 'boss2', 'boss3'].map((name) => [name, trackOf(TRACKS[name])])),
+      wayDown: trackOf(TRACKS.wayDown),
     },
   });
   const menuSound = document.getElementById('start-sound');
@@ -1442,10 +1451,11 @@ async function boot() {
   }
   showMusicButton(music.on);
   // Sounds (src/audio/sfx.js): one for each kind of thing a card or an enemy does in a fight (ui/battleFx.js),
-  // and for what a turn brings out on the map (ui/worldFx.js), on the same switch as the music.
-  sfx = createSfx({ isOn: () => music.on, level: () => music.volume ** 2 });
-  // Rain, wind and thunder, and the Wakestorm's drone and breath: on the same switch and volume.
-  ambience = createAmbience({ isOn: () => music.on, level: () => music.volume ** 2 });
+  // and for what a turn brings out on the map (ui/worldFx.js), on the same switch as the music,
+  // but with a volume of their own.
+  sfx = createSfx({ isOn: () => music.on, level: () => music.soundVolume ** 2 });
+  // Rain, wind and thunder, and the Wakestorm's drone and breath: on the same switch, at the sounds' volume.
+  ambience = createAmbience({ isOn: () => music.on, level: () => music.soundVolume ** 2 });
   /** Tell the ambience what is out now (called with the music's mood, on every refresh). Silent under the main menu: its title track plays alone, not the saved world's weather. */
   function showAmbience() {
     if (!ambience) return;
@@ -1474,18 +1484,28 @@ async function boot() {
     const distance = (hashInts(strike.period >>> 0, 41, 7) >>> 0) / 0x100000000;
     ambience.thunder(distance, thunderDelayMs(distance));
   }, 120);
-  // The volume slider under the music button: music and sounds together, remembered.
-  const volumeSlider = document.getElementById('volume');
-  if (volumeSlider) {
+  // The Menu's volume sliders: the music's, and the sounds' (the weather's with them). Both remembered.
+  for (const [id, name, get, set] of [
+    ['volume', 'Music volume', () => music.volume, (v) => music.setVolume(v)],
+    ['sound-volume', 'Sound volume', () => music.soundVolume, (v) => { music.setSoundVolume(v); ambience.refresh(); }],
+  ]) {
+    const slider = document.getElementById(id);
+    if (!slider) continue;
     const showVolume = () => {
-      const pct = Math.round(music.volume * 100);
-      volumeSlider.value = String(pct);
-      volumeSlider.setAttribute('aria-valuetext', `${pct}%`);
-      volumeSlider.title = `Volume: ${pct}%`;
+      const pct = Math.round(get() * 100);
+      slider.value = String(pct);
+      slider.setAttribute('aria-valuetext', `${pct}%`);
+      slider.title = `${name}: ${pct}%`;
     };
     showVolume();
-    volumeSlider.addEventListener('input', () => { music.setVolume(Number(volumeSlider.value) / 100); showVolume(); ambience.refresh(); });
+    slider.addEventListener('input', () => { set(Number(slider.value) / 100); showVolume(); });
+    // Let go, the sounds' slider says how loud it is.
+    if (id === 'sound-volume') slider.addEventListener('change', () => sfx.play('sight'));
   }
+  // The Menu's list of the music, to listen to each track (ui/musicPanel.js). Closed, the game's own plays again.
+  const { createMusicPanel } = await import('./ui/musicPanel.js');
+  musicPanel = createMusicPanel({ list: document.getElementById('music-list'), off: document.getElementById('music-list-off') }, music, trackUrl);
+  document.getElementById('world-dialog').addEventListener('close', () => musicPanel.done());
   musicButton?.addEventListener('click', () => music.toggle());
   menuSound?.addEventListener('click', () => music.toggle());
   // Browsers let sound start only from a gesture that counts as one: a click, a released touch or a
@@ -1497,8 +1517,17 @@ async function boot() {
     ambience.unlock();
   };
   for (const type of ['click', 'pointerup', 'keydown']) window.addEventListener(type, unlockMusic, true);
+  /** The track of a fight that may be about to start: with whoever hunts near by or stands within two hexes, or the one a scene would start with the Stair-warden. */
+  function fightNear() {
+    if (game.expedition.status !== 'active') return null;
+    if (sceneEvent(game)?.id === 'stairWarden') return battleTrackOf([{ type: 'stairWarden' }]);
+    const at = player.position;
+    return battleTrackOf(game.enemies.list.filter((e) => e.health > 0 && hexDistance(e.position, at) <= (e.mode === 'hunting' ? 4 : 2)));
+  }
   function showMusicMood() {
     const x = game.expedition;
+    // A fall takes the music down with it, and the sanctuary's comes in as the dark lifts.
+    music.setFalling(falling ? fallArt.fallLength(falling.timing) / 1000 : 0);
     music.setMood(moodOf({
       status: x.status,
       band: x.status === 'active' ? bandIndexOf(game) : 0,
@@ -1510,6 +1539,10 @@ async function boot() {
     music.setTense(x.status === 'active' ? bandIndexOf(game) : 0);
     // The Hound on the player's trail has a track of its own, over whatever the Wake would play.
     music.setHound(x.status === 'active' && !!x.hound && !x.hound.slain);
+    // A battle's is over all of those; it is fetched as one nears, to be there on the first blow.
+    music.setBattle(game.battle ? battleTrackOf(game.battle.enemies()) : null);
+    const near = game.battle ? null : fightNear();
+    if (near) music.prepare(near);
     showAmbience();
   }
 
@@ -2535,6 +2568,7 @@ async function boot() {
     prologue.close();
     // From the main menu its music is not cut off: it plays on as the new world's first track (audio/music.js).
     titleLingers = startPanel.open;
+    music.newWorld(); // (and where it does not, Set Out is)
     newWorldPanel.close();
     worldPanel.close();
     adopt(next, worldFx.GOAL);

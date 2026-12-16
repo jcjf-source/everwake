@@ -38,7 +38,7 @@ const MASTER = 0.5;
 
 /**
  * @param {{ isOn?: () => boolean, context?: AudioContext | null, level?: () => number }} [opts]
- *   `level`: the gain to play at now, 0 to 1 (the volume slider's, shared with the music).
+ *   `level`: the gain to play at now, 0 to 1 (the sounds' volume slider's, main.js).
  *   `context`: an audio context to use instead of making one (tests).
  */
 export function createSfx({ isOn = () => true, context = null, level = () => 1 } = {}) {
