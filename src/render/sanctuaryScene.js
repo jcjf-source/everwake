@@ -16,7 +16,10 @@
  * crown of rays round the great stone's sun. A station not yet opened lies
  * in shadow (`data-shade`) until it is uncovered. The hearth's flame moves,
  * fireflies drift in the grass, and the fire stands taller as the Company's
- * Ledger fills (`fire`, 0 to 1).
+ * Ledger fills (`fire`, 0 to 1). A candle burns at the foot of the great
+ * stone for each country's lord that has fallen, in that country's colour
+ * (`data-candle`), and the Heart set in the socket hangs as a light over the
+ * armoury (`heart`).
  *
  * SVG markup in a 1600 × 1000 box (`VIEW`), shown with
  * `preserveAspectRatio="xMidYMid slice"`; the stations' buttons are placed
@@ -80,6 +83,24 @@ function crownPath(r0, r1, n) {
   }
   return d;
 }
+
+/**
+ * A candle at the foot of the great stone for each country's lord (data/countries.js), left to right in the
+ * countries' own order: `[x, y, colour]`. Unlit, a candle is not seen at all.
+ */
+export const CANDLES = Object.freeze({
+  greenwood: Object.freeze([737, 598, '#c9f27a']),
+  emberwood: Object.freeze([758, 603, '#ffb04a']),
+  drownmoor: Object.freeze([779, 606, '#8ff0c0']),
+  barrowdowns: Object.freeze([800, 607, '#e6eefc']),
+  ashlands: Object.freeze([821, 606, '#ff6a2a']),
+  palereach: Object.freeze([842, 603, '#a9dcff']),
+  gloamwood: Object.freeze([863, 598, '#c79aff']),
+});
+
+/** The colour of each Heart's light over the armoury (data/anomalies.js HEARTS), and where it hangs. */
+export const HEART_LIGHTS = Object.freeze({ drift: '#d6ecff', stillwater: '#6fd4ee', hollowLight: '#fff2a8', mirefog: '#a9e6a4' });
+export const HEART_AT = Object.freeze([1142, 604]);
 
 /** The shadow over a station not yet opened: an ellipse `[cx, cy, rx, ry]` over its landmark. */
 export const SHADES = Object.freeze({
@@ -171,9 +192,10 @@ const TOOL_ART = {
  * `band`: the Wake's band at its peak (0 Quiet … 4 Breaking); `tools`: the tool ids built (data/research.js);
  * `idPrefix`: makes the gradients' ids the page's own; `saga`: the stones of the ring, `[{ id, lit }]`
  * (systems/saga.js: only those given are cut); `shaded`: the stations still in shadow (`SHADES`); `fire`: how
- * tall the hearth's fire stands, 0 to 1.
+ * tall the hearth's fire stands, 0 to 1; `candles`: the countries whose lord has a candle here, `[{ country, lit }]`
+ * (`CANDLES`); `heart`: the kind of Heart set in the socket, or null.
  */
-export function sanctuarySceneMarkup({ band = 0, tools = [], idPrefix = 'ss', saga = [], shaded = [], fire = 0 } = {}) {
+export function sanctuarySceneMarkup({ band = 0, tools = [], idPrefix = 'ss', saga = [], shaded = [], fire = 0, candles = [], heart = null } = {}) {
   const clamped = Math.max(0, Math.min(SKIES.length - 1, band | 0));
   const sky = SKIES[clamped];
   const id = (s) => `${idPrefix}-${s}`;
@@ -202,6 +224,18 @@ export function sanctuarySceneMarkup({ band = 0, tools = [], idPrefix = 'ss', sa
   const fireflies = FIREFLIES.map(([x, y, delay, dur, dx, dy]) =>
     `<circle cx="${x}" cy="${y}" r="2.6" class="ss-firefly" style="--delay:${delay}s;--dur:${dur}s;--dx:${dx}px;--dy:${dy}px"/>`
   ).join('');
+  const lights = candles.filter((c) => CANDLES[c?.country]).map((c) => {
+    const [x, y, colour] = CANDLES[c.country];
+    // A stub of tallow, a flame in the country's colour, and its light on the stone behind.
+    return `<g class="ss-candle${c.lit ? ' is-lit' : ''}" data-candle="${c.country}" transform="translate(${x} ${y}) scale(1.5)" style="--candle:${colour}">`
+      + '<circle r="15" cy="-13" class="ss-candle-glow"/><rect x="-2.6" y="-7" width="5.2" height="9" rx="1.2" class="ss-candle-wax"/>'
+      + '<path d="M0-8C-4-12-3.4-17 0-23C3.4-17 4-12 0-8Z" class="ss-candle-flame"/>'
+      + '<circle r="14" cy="-10" class="ss-candle-hit"><title></title></circle></g>';
+  }).join('');
+  const heartLight = HEART_LIGHTS[heart]
+    ? `<g class="ss-heart" data-heart="${heart}" transform="translate(${HEART_AT[0]} ${HEART_AT[1]})" style="--heart:${HEART_LIGHTS[heart]}">`
+      + '<circle r="26" class="ss-heart-glow"/><path d="M0-15L9 0L0 15L-9 0Z" class="ss-heart-core"/></g>'
+    : '';
   const tall = Math.max(0, Math.min(1, Number(fire) || 0));
   const embers = EMBERS.map(([x, y, r, delay, dur, dx]) =>
     `<circle cx="${x}" cy="${y}" r="${r}" class="ss-ember" style="--delay:${delay}s;--dur:${dur}s;--dx:${dx}px"/>`
@@ -254,6 +288,7 @@ export function sanctuarySceneMarkup({ band = 0, tools = [], idPrefix = 'ss', sa
       <stop offset="1" stop-color="#e2531b" stop-opacity="0"/>
     </radialGradient>
     <filter id="${id('soft')}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="${id('haze')}" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="13"/></filter>
     <linearGradient id="${id('vignette')}" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#070d0c" stop-opacity="0.42"/>
       <stop offset="0.22" stop-color="#070d0c" stop-opacity="0"/>
@@ -261,7 +296,7 @@ export function sanctuarySceneMarkup({ band = 0, tools = [], idPrefix = 'ss', sa
       <stop offset="1" stop-color="#070d0c" stop-opacity="0.35"/>
     </linearGradient>
   </defs>
-  <g class="ss-root" id="${id('root')}" style="--ss-warm:url(#${id('warm')});--ss-bounce:url(#${id('bounce')});--ss-gold:url(#${id('gold')});--ss-gate:url(#${id('gatelight')});--ss-mist:url(#${id('mist')});--ss-shade:url(#${id('shade')});--ss-flame:url(#${id('flame')});--ss-soft:url(#${id('soft')});--fire:${(0.86 + tall * 0.4).toFixed(2)}">
+  <g class="ss-root" id="${id('root')}" style="--ss-warm:url(#${id('warm')});--ss-bounce:url(#${id('bounce')});--ss-gold:url(#${id('gold')});--ss-gate:url(#${id('gatelight')});--ss-mist:url(#${id('mist')});--ss-shade:url(#${id('shade')});--ss-flame:url(#${id('flame')});--ss-soft:url(#${id('soft')});--ss-haze:url(#${id('haze')});--fire:${(0.86 + tall * 0.4).toFixed(2)}">
     <image href="assets/sanctuary/sanctuary.webp" x="0" y="0" width="1600" height="1000" preserveAspectRatio="xMidYMid slice" class="ss-painting"/>
     <rect width="1600" height="640" fill="url(#${id('sky')})" class="ss-sky-wash"/>
     <polygon points="0,0 560,0 1060,560 560,620 0,240" fill="url(#${id('moonbeam')})" class="ss-moonbeam"/>
@@ -276,6 +311,8 @@ export function sanctuarySceneMarkup({ band = 0, tools = [], idPrefix = 'ss', sa
     </g>
     ${STATION_IDS.map((s) => `<g class="ss-station" data-station="${s}">${STATION_ART[s]()}</g>`).join('')}
     <g class="ss-stones">${stones}</g>
+    <g class="ss-candles">${lights}</g>
+    <g class="ss-hearts" aria-hidden="true">${heartLight}</g>
     <g class="ss-flames" aria-hidden="true" transform="translate(800 812)">
       <g class="ss-flames__size">
         <path d="M0 0C-34-28-30-70-6-112C-2-84 22-74 26-40C30-18 18-6 0 0Z" class="ss-flame ss-flame--a"/>

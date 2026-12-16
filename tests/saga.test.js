@@ -184,3 +184,40 @@ test('the scene cuts a mark for each stone given, lit or dark, and shades the st
   assert.equal(size(sanctuarySceneMarkup({ fire: 9 })), size(sanctuarySceneMarkup({ fire: 1 })));
   assert.equal(size(sanctuarySceneMarkup({ fire: -3 })), size(sanctuarySceneMarkup({})));
 });
+
+test('a candle for each country’s lord, at the foot of the great stone, and a light for the Heart that is set', async () => {
+  const { CANDLES, HEART_LIGHTS, HEART_AT } = await import('../src/render/sanctuaryScene.js');
+  const { COUNTRIES } = await import('../src/data/countries.js');
+  const { HEARTS } = await import('../src/data/anomalies.js');
+  assert.deepEqual(Object.keys(CANDLES), COUNTRIES.map((c) => c.id), 'one candle a country, in the countries’ order');
+  assert.deepEqual(Object.keys(HEART_LIGHTS).sort(), Object.keys(HEARTS).sort());
+  const xs = Object.values(CANDLES).map(([x]) => x);
+  assert.deepEqual(xs, [...xs].sort((a, b) => a - b));
+  // All of them stand where a narrow screen still shows them, under the great stone.
+  for (const [x, y] of Object.values(CANDLES)) assert.ok(x > 716 && x < 884 && y > 580 && y < 620);
+  assert.equal(new Set(Object.values(CANDLES).map((c) => c[2])).size, COUNTRIES.length, 'each its own colour');
+  assert.ok(HEART_AT[0] > 1000 && HEART_AT[0] < 1300);
+  const m = sanctuarySceneMarkup({ candles: [{ country: 'greenwood', lit: true }, { country: 'gloamwood', lit: false }, { country: 'nowhere', lit: true }], heart: 'stillwater' });
+  assert.match(m, /class="ss-candle is-lit" data-candle="greenwood"/);
+  assert.match(m, /class="ss-candle" data-candle="gloamwood"/);
+  assert.ok(!m.includes('nowhere') && !m.includes('data-candle="emberwood"'));
+  assert.match(m, /data-heart="stillwater"/);
+  assert.ok(!sanctuarySceneMarkup({ heart: 'bogus' }).includes('data-heart'));
+  assert.ok(!sanctuarySceneMarkup({}).includes('data-candle='));
+});
+
+test('what a candle says, and the sounds of coming home and of the opening exist', async () => {
+  const { candleCard, candleMany, candleTip, candleCount } = await import('../src/ui/sagaText.js');
+  const { SOUND_NAMES, createSfx } = await import('../src/audio/sfx.js');
+  assert.deepEqual(candleCard('Greymane', 'The Greenwood'), { kicker: 'A candle is lit', title: 'Greymane', line: 'The Greenwood lies calmer now. Steps there wake the land less.' });
+  assert.equal(candleMany(3).title, '3 lords have fallen');
+  assert.equal(candleTip('Greymane', 'The Greenwood'), 'Greymane, lord of the Greenwood: fallen');
+  assert.deepEqual([candleCount(0), candleCount(1), candleCount(4)], ['', '1 lord fallen', '4 lords fallen']);
+  for (const n of ['riteBank', 'stoneLit', 'uncover', 'candle', 'prologueBeat', 'prologueGoal']) assert.ok(SOUND_NAMES.includes(n), n);
+  assert.equal(new Set(SOUND_NAMES).size, SOUND_NAMES.length);
+  // Every name listed can be played (none is listed and not built).
+  const node = () => new Proxy({}, { get: (_, k) => (k === 'connect' ? () => node() : typeof k === 'string' && /^(start|stop|setValueAtTime|exponentialRampToValueAtTime|linearRampToValueAtTime|setTargetAtTime)$/.test(k) ? () => {} : k === 'getChannelData' ? () => new Float32Array(8) : node()), set: () => true });
+  const context = { currentTime: 0, sampleRate: 100, state: 'running', destination: node(), createGain: node, createOscillator: node, createBiquadFilter: node, createBufferSource: node, createBuffer: node };
+  const sfx = createSfx({ context });
+  for (const n of SOUND_NAMES) assert.equal(sfx.play(n), true, n);
+});

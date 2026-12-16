@@ -5,6 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Keepsakes at the sanctuary, and its own sounds
+- **A candle for each lord fallen.** Seven places at the foot of the great stone, one a country, each flame in its country's colour. A candle newly lit has its own part in coming home ("A candle is lit: Greymane"), after the stones; the card counts them beside the stones ("2 of 6 stones lit · 1 lord fallen"), and pointing at one names its lord. Read from the trophies held: nothing new is saved.
+- **The Heart set in the socket hangs as a light** over the armoury, in its own colour.
+- **Sounds of their own** (`audio/sfx.js`): insight rising into the stone, a stone of the ring lit (a low bell and a bloom), a station uncovered, a candle catching, a low far note under each beat of the opening that climbs beat by beat, and a bell and open chord on the goal. They replace the borrowed `upgrade`, `kept` and `open`.
+- **Not done:** lore read is still not shown in the scene.
+
 ### The opening, and a sanctuary that keeps count
 - **A new world opens with a story.** The first time a player begins a world, five short beats are told over the sanctuary at night before the first step: the land sleeps, it stirs where you walk, others set out before you, a stair goes down behind three seals, and then the goal. The picture drifts and its light comes up beat by beat; a tap moves on, Skip or Escape ends it. It says nothing the lore keeps back (`ui/prologueText.js`). Heard to its end, the map does not repeat the goal over the land; skipped, it does.
 - **The ring of stones keeps count of the world.** Six deeds, each with a mark cut on a stone of the sanctuary: come home before the Wake breaks, beat a site's guard, the three seals of the stair, and the Stair-warden (a crown of rays round the great stone's sun). A mark is dark until its deed is done and burns gold after. They are read from the quests done and the keepers fallen (`systems/saga.js`): nothing new is saved, nothing is given or taken, and an old save shows its stones at once.

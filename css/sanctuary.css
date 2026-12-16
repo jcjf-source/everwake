@@ -1021,3 +1021,35 @@
   .arrival__voice { font-size: var(--fs-s); }
   .prologue__words { bottom: 0.5rem; padding-block: 1rem 0.6rem; }
 }
+
+/* ================================================================ Keepsakes in the scene (2026-12-16)
+   A candle at the foot of the great stone for each lord fallen, and the Heart set in the socket as a light
+   over the armoury (render/sanctuaryScene.js CANDLES, HEART_LIGHTS). */
+.ss-candles, .ss-hearts { pointer-events: none; }
+.ss-candle { opacity: 0; transition: opacity 900ms ease-out; }
+.ss-candle.is-lit { opacity: 1; }
+.ss-candle-wax { fill: #cdbf9f; stroke: rgba(20, 16, 12, 0.7); stroke-width: 0.8; }
+.ss-candle-flame { fill: var(--candle, #ffd48a); filter: drop-shadow(0 0 3px var(--candle, #ffd48a)) drop-shadow(0 0 8px var(--candle, #ffd48a)); transform-box: fill-box; transform-origin: 50% 100%; }
+.ss-candle-glow { fill: var(--candle, #ffd48a); opacity: 0.3; mix-blend-mode: screen; filter: var(--ss-soft); }
+.ss-candle-hit { fill: transparent; }
+.ss-candle.is-lit .ss-candle-hit { pointer-events: all; cursor: pointer; }
+.sanctuary-dialog[data-stage="rite"] .ss-candle-hit { pointer-events: none; }
+.ss-heart-glow { fill: var(--heart, #fff); opacity: 0.5; mix-blend-mode: screen; filter: var(--ss-haze); }
+.ss-heart-core { fill: #fff; stroke: var(--heart, #fff); stroke-width: 2; filter: drop-shadow(0 0 5px var(--heart, #fff)) drop-shadow(0 0 14px var(--heart, #fff)); }
+@media (prefers-reduced-motion: no-preference) {
+  .ss-candle.is-lit .ss-candle-flame { animation: ss-flame-lick 1.5s ease-in-out infinite; }
+  .ss-candle:nth-child(2n).is-lit .ss-candle-flame { animation-duration: 1.9s; animation-delay: -0.6s; }
+  .ss-candle.is-kindling .ss-candle-glow { animation: ss-candle-catch 1600ms ease-out both; }
+  .ss-heart { animation: ss-heart-hang 6s ease-in-out infinite; }
+  .ss-heart-glow { animation: ss-breathe 4.4s ease-in-out infinite; }
+}
+@keyframes ss-candle-catch {
+  0% { opacity: 1; transform: scale(0.3); }
+  40% { opacity: 0.8; transform: scale(1.9); }
+  100% { opacity: 0.3; transform: scale(1); }
+}
+.ss-candle-glow { transform-box: fill-box; transform-origin: center; }
+@keyframes ss-heart-hang {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -7px; }
+}
