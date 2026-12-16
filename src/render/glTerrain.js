@@ -62,6 +62,7 @@ import { createFigures } from './glFigures.js';
 import { createGlWeather } from './glWeather.js';
 import { createInteriorAir } from './interiorAir.js';
 import { ruinPlan, RUIN_ARENA } from './interiorRuins.js';
+import { FLOOR_LOOKS, PLAIN_FLOOR, floorAt, floorsKey, ruinFloors } from './ruinFloors.js';
 import { TERRAIN_COLORS } from './terrainStyle.js';
 import { createGlCave } from './glCave.js';
 import { darkCorners, DARK_INSIDE } from './insideDark.js';
@@ -367,7 +368,9 @@ const RUIN_EARTH = -3;
 /**
  * The ground inside a ruin, for the land's shader (`c` from `base`): flagstones in courses that run the way of their
  * room (`vGround.y`) and on across the hexes, no two of a tone, some cracked, some gone to the dirt under them in worn
- * patches; the hexes are a fine line let into the paving. Or the dark earth round the building, strewn with chips.
+ * patches; the hexes are a fine line let into the paving. Each kind of room has its own floor (ruinFloors.js): which
+ * is in `vGround.z`, its second colour in `vBase2`, and how marked this hex is in `vLand.x`. Or the dark earth round
+ * the building, strewn with chips.
  */
 const RUIN_GROUND = `
   if (vUp < 0.5) {
@@ -380,38 +383,99 @@ const RUIN_GROUND = `
     c = mix(c, base * 1.9, smoothstep(0.46, 0.62, chips) * 0.7);
     c *= 0.9 + 0.2 * vn(p * 29.0);
   } else {
+    // Which floor this is (ruinFloors.js FLOOR_LAYS): 0 worn flags, 1 a court's great flags gone green, 2 small dark
+    // setts, 3 slate, 4 boards, 5 flags under soot, 6 a chequer of square tiles, 7 brick in herringbone. mark is its
+    // second colour and stain how much of its own mark lies on this hex, let go towards the hex's sides so the
+    // marks run on from hex to hex.
+    int look = int(vGround.z + 0.5);
+    vec3 mark = vBase2;
+    vec2 ha = abs(vLp.xz);
+    float stain = vGround.x > -1.5 ? mix(vLand.x, 0.2, smoothstep(0.4, 0.8, max(ha.x, ha.x * 0.5 + ha.y * 0.866))) : 0.2;
     float ca = cos(vGround.y); float sa = sin(vGround.y);
     vec2 q = vec2(p.x * ca + p.y * sa, p.y * ca - p.x * sa);
-    q += (vec2(vn(p * 2.6), vn(p * 2.6 + 9.0)) - 0.5) * 0.05;
-    const float ROW = 0.433;
-    float row = floor(q.y / ROW);
-    float wide = 0.5 + 0.32 * h21(vec2(row, 3.7));
-    float along = q.x / wide + h21(vec2(row, 8.1));
-    float col = floor(along);
-    vec2 cell = vec2(col, row);
+    q += (vec2(vn(p * 2.6), vn(p * 2.6 + 9.0)) - 0.5) * (look == 4 || look > 5 ? 0.016 : 0.05);
+    float ROW = look == 1 ? 0.64 : look == 2 ? 0.25 : look == 3 ? 0.31 : look == 4 ? 0.21 : 0.433;
+    float wide; float fx; float fy; vec2 cell;
+    if (look == 7) {
+      // Bricks two by one, each the next one's neighbour a step up and a step along.
+      const float S = 0.15;
+      vec2 u = q / S; vec2 g = floor(u); vec2 f = u - g;
+      float m = mod(g.x - g.y, 4.0);
+      cell = g; fx = f.x; fy = f.y; wide = 2.0; ROW = 1.0;
+      if (m > 0.5 && m < 1.5) { cell.x -= 1.0; fx += 1.0; }
+      else if (m > 1.5) { wide = 1.0; ROW = 2.0; if (m < 2.5) { cell.y -= 1.0; fy += 1.0; } }
+      fx *= S; fy *= S; wide *= S; ROW *= S;
+    } else {
+      float row = floor(q.y / ROW);
+      wide = look == 6 ? ROW
+        : look == 1 ? 0.8 + 0.5 * h21(vec2(row, 3.7))
+        : look == 2 ? 0.25 + 0.12 * h21(vec2(row, 3.7))
+        : look == 3 ? 0.7 + 0.6 * h21(vec2(row, 3.7))
+        : look == 4 ? 1.9 + 1.5 * h21(vec2(row, 3.7))
+        : 0.5 + 0.32 * h21(vec2(row, 3.7));
+      float along = q.x / wide + (look == 6 ? 0.0 : h21(vec2(row, 8.1)));
+      float col = floor(along);
+      cell = vec2(col, row);
+      fx = (along - col) * wide; fy = q.y - row * ROW;
+    }
     // How far in from the stone's four sides (hex sizes), and whether the near side is the one that takes the light.
-    float fx = (along - col) * wide; float fy = q.y - row * ROW;
     float edge = min(min(fx, wide - fx), min(fy, ROW - fy));
     float aa = fwidth(q.y) * 0.9 + 0.004;
     float tone = h21(cell + 0.5);
     float wear = fbm(p * 0.55 + 4.0);
-    vec3 stone = base * (0.8 + 0.34 * tone) * mix(vec3(1.04, 1.0, 0.93), vec3(0.94, 1.0, 1.04), h21(cell + 7.5));
+    // (How far one stone's tone lies from the next: slates, tiles and bricks are more of a piece than flags.)
+    float apart = look == 3 ? 0.2 : look == 6 ? 0.14 : look == 7 ? 0.26 : 0.34;
+    vec3 stone = base * (0.8 + 0.59 * (0.34 - apart) + apart * tone) * mix(vec3(1.04, 1.0, 0.93), vec3(0.94, 1.0, 1.04), h21(cell + 7.5));
+    if (look == 6) { if (mod(cell.x + cell.y, 2.0) > 0.5) stone = mark * (0.9 + 0.2 * tone); }
+    else if (look == 7 || look == 3) stone = mix(stone, mark * (0.85 + 0.3 * tone), step(look == 7 ? 0.6 : 0.8, h21(cell + 1.3)));
+    else if (look == 4) {
+      // Boards: some darker, all with their grain along them, a knot here and there.
+      stone = mix(stone, mark * 1.5, 0.55 * smoothstep(0.45, 0.95, h21(cell + 1.3)));
+      stone *= 0.8 + 0.4 * vn(vec2(q.x * 1.7 + tone * 31.0, q.y * 62.0));
+      stone *= 1.0 - 0.5 * smoothstep(0.045, 0.01, length(vec2(fx - wide * (0.2 + 0.6 * h21(cell + 5.1)), (fy - ROW * 0.5) * 1.6))) * step(0.6, h21(cell + 6.6));
+    }
     stone *= 0.86 + 0.28 * vn(p * 5.0 + tone * 9.0);
     stone *= 1.0 + (0.22 * vn(p * 31.0) - 0.11) * uDetail;
+    if (look == 1) {
+      // Lichen and moss lie over the flags in patches, thickest where the hex is most marked.
+      float lichen = fbm(p * 1.25 + 50.0) + 0.3 * (stain - 0.2);
+      stone = mix(stone, mark * (0.7 + 0.5 * vn(p * 17.0)), 0.55 * smoothstep(0.56, 0.74, lichen) * (0.55 + 0.45 * vn(p * 9.0 + 3.0)));
+    } else if (look == 3) {
+      // Slate: split faces, a little damp.
+      stone *= 0.9 + 0.2 * vn(vec2(q.x * 3.0 + tone * 20.0, q.y * 14.0));
+      stone *= 1.0 - 0.2 * smoothstep(0.5, 0.75, fbm(p * 1.1 + 31.0) + 0.3 * (stain - 0.2));
+      landRough = 0.62;
+    } else if (look == 6) landRough = 0.78;
     // A lit arris along the far edges and a dark one along the near: the stones are worn proud of their joints.
     stone *= 1.0 + 0.16 * uDetail * (smoothstep(0.05, 0.02, min(fx, fy)) - smoothstep(0.05, 0.02, min(wide - fx, ROW - fy)));
-    // Now and then a stone is cracked across.
-    float crack = abs(fy - ROW * 0.5 + (vn(vec2(fx * 7.0 + tone * 40.0, row)) - 0.5) * 0.22 - (fx - wide * 0.5) * (tone - 0.5) * 1.6);
-    float cracked = step(0.88, h21(cell + 2.2)) * uDetail;
+    // Now and then a stone is cracked across (not a board).
+    float crack = abs(fy - ROW * 0.5 + (vn(vec2(fx * 7.0 + tone * 40.0, cell.y)) - 0.5) * 0.22 - (fx - wide * 0.5) * (tone - 0.5) * 1.6);
+    float cracked = look == 4 ? 0.0 : step(look == 7 ? 0.95 : 0.88, h21(cell + 2.2)) * uDetail;
     stone *= 1.0 - 0.45 * cracked * smoothstep(0.008 + aa, 0.004, crack);
     vec3 dirt = vec3(0.082, 0.068, 0.05) * (0.7 + 0.6 * vn(p * 11.0)) * (0.85 + 0.3 * vn(p * 37.0));
-    float joint = 0.006 + 0.026 * wear * vn(p * 6.0 + 2.0);
+    // (A court's joints are green: moss, and blades of grass in it.)
+    if (look == 1) dirt = mix(dirt, mark * (0.55 + 0.75 * vn(p * 23.0)) + mark * vec3(0.5, 0.7, 0.2) * smoothstep(0.62, 0.8, vn(p * 47.0)), 0.9);
+    else if (look == 4) dirt *= 0.6;
+    float joint = look == 1 ? 0.014 + 0.034 * wear * vn(p * 6.0 + 2.0) + 0.02 * stain
+      : look == 4 || look == 6 ? 0.005 + 0.008 * wear
+      : look == 7 || look == 2 ? 0.006 + 0.012 * wear * vn(p * 6.0 + 2.0)
+      : 0.006 + 0.026 * wear * vn(p * 6.0 + 2.0);
     float gap = 1.0 - smoothstep(joint, joint + aa + 0.008, edge);
     // Where the floor is most worn, stones have gone, and the dirt lies over the edges of others.
-    float worn = vn(vec2((col + 0.5) * wide, row * ROW) * 0.8 + 4.0);
-    float gone = step(0.95 - 0.36 * smoothstep(0.55, 0.85, worn), h21(cell + 4.4));
-    float drift = smoothstep(0.58, 0.78, fbm(p * 1.4 + 21.0)) * 0.65;
-    c = mix(stone, dirt, max(max(gap * 0.68, gone * smoothstep(0.02, 0.05, edge + 0.03 * vn(p * 9.0)) * 0.85), drift * (0.45 + 0.55 * vn(p * 8.0))));
+    float worn = vn((cell + vec2(0.5, 0.0)) * vec2(wide, ROW) * 0.8 + 4.0);
+    float going = look == 4 ? 0.0 : look == 3 ? 0.3 : look == 6 ? 0.5 : 1.0;
+    float gone = going * step(0.95 - 0.36 * going * smoothstep(0.55, 0.85, worn), h21(cell + 4.4));
+    float drift = smoothstep(0.58, 0.78, fbm(p * 1.4 + 21.0)) * (look == 4 || look == 6 ? 0.35 : look == 1 || look == 3 ? 0.4 : 0.65);
+    c = mix(stone, dirt, max(max(gap * (look == 1 ? 0.85 : 0.68), gone * smoothstep(0.02, 0.05, edge + 0.03 * vn(p * 9.0)) * 0.85), drift * (0.45 + 0.55 * vn(p * 8.0))));
+    if (look == 5) {
+      // A camp's fires: soot in drifts over the flags, and pale ash in the soot.
+      float soot = smoothstep(0.57, 0.76, fbm(p * 0.95 + 12.0) + 0.3 * (stain - 0.2));
+      c = mix(c, mark * (0.7 + 0.6 * vn(p * 14.0)), soot * 0.8);
+      c += base * 0.22 * soot * smoothstep(0.6, 0.85, vn(p * 19.0) * vn(p * 7.0 + 4.0) * 1.6);
+    } else if (look == 2) {
+      // Trodden dark along a passage.
+      c *= 0.82 + 0.3 * fbm(p * 1.2 + 8.0);
+    }
     if (vGround.x > -1.5) {
       // The hexes: a fine inlaid line, so a step can be judged, and no more.
       vec2 a = abs(vLp.xz);
@@ -670,8 +734,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   // Land. The top takes washes of light and dark (and, on green ground, dry and lush) read at
   // map positions, so they run on across hex edges; the sides are soil under a lip of turf.
   // aGround: how much soil shows in the sides, whether the ground is green, and 1 for unknown
-  // ground, which is one flat colour. Inside a ruin the first is under 0 (PAVED, PAVED_PART, RUIN_EARTH)
-  // and the second the way the stones run.
+  // ground, which is one flat colour. Inside a ruin the first is under 0 (PAVED, PAVED_PART, RUIN_EARTH),
+  // the second the way the stones run and the third which floor it is (ruinFloors.js FLOOR_LAYS).
   const hexGeo = new THREE.CylinderGeometry(1, 1, 1, 6).translate(0, 0.5, 0);
   const landMat = extend(new THREE.MeshStandardMaterial({ roughness: 0.96, flatShading: true }), U, {
     vDecl: `attribute vec3 aGround; attribute vec3 aDarkA; attribute vec3 aDarkB; varying vec3 vGround;
@@ -1082,8 +1146,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
 
   const pools = {
     // The parts of a wall's hex inside a ruin's straight-sided rooms (interiorRuins.js): a sixth, and the notch between two hexes.
-    sector: new Pool(scene, prismGeo([[0, 0], [SQ3 / 2, 0.5], [SQ3 / 2, -0.5]]), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3 }, cast: false }),
-    ear: new Pool(scene, prismGeo([60.2, 0.2, -59.8].map((deg) => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)])), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3 }, cast: false }),
+    sector: new Pool(scene, prismGeo([[0, 0], [SQ3 / 2, 0.5], [SQ3 / 2, -0.5]]), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3 }, cast: false }),
+    ear: new Pool(scene, prismGeo([60.2, 0.2, -59.8].map((deg) => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)])), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3 }, cast: false }),
     land: new Pool(scene, hexGeo, landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3, aMixA: 3, aMixB: 3 } }),
     water: new Pool(scene, hexGeo, waterSideMat, { cast: false }),
     rocks: [0, 1, 2].map((seed) => new Pool(scene, peakGeometry(seed), rockMat, { extras: { aSnow: 1 } })),
@@ -1104,17 +1168,21 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   cave.setDetail(prof.landQuality > 0 ? 7 : 4);
 
   const CHIP = [150, 144, 130];
+  const NO_MARK = [0, 0, 0];
   const UNKNOWN = UNKNOWN_TOP.map((v) => lin(v * 1.15));
 
   /**
    * A hex inside a ruin: its paving; or a wall's, the earth it stands in, what of it lies inside a room
    * (`plan`, interiorRuins.js ruinPlan) paved to the floor's height, and stones strewn on the rest. A hex
-   * whose floor has fallen is a heap of them. Returns the instances, for the fog's veil.
+   * whose floor has fallen is a heap of them. Each room's paving is its kind's (`floors`, ruinFloors.js), a hex
+   * a little its own. Returns the instances, for the fog's veil.
    */
-  function ruinGround(h, tile, x, z, top, veil, plan, layout, known, dark) {
+  function ruinGround(h, tile, x, z, top, veil, plan, layout, known, dark, floors, site) {
     const refs = [];
-    const lay = (pool, i, kind, way, fade = dark) => {
-      pool.x.aGround.set([kind, way, 0], i * 3);
+    const lay = (pool, i, kind, way, fade = dark, look = 0, mark = NO_MARK, stain = 0) => {
+      pool.x.aGround.set([kind, way, look], i * 3);
+      pool.x.aBase2?.set(mark, i * 3);
+      pool.x.aLand?.set([stain, 0, 0], i * 3);
       pool.x.aDarkA.set(fade.a, i * 3);
       pool.x.aDarkB.set(fade.b, i * 3);
       refs.push([pool, i]);
@@ -1130,7 +1198,11 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     // (In a fight, with no plan, the hall is paved to its two far walls: interiorRuins.js RUIN_ARENA.)
     if (tile.terrain === 'ruinFloor' || (!plan && z > RUIN_ARENA.back && x < RUIN_ARENA.side)) {
       top = terrainHeight('ruinFloor') / BASE_HEX_SIZE;
-      lay(pools.land, pools.land.add(x, 0, z, 1, top, 1, 0, ...tone(TERRAIN_COLORS.ruinFloor), veil), PAVED, way);
+      // (A fight's hall, with no plan, is the plain floor all through.)
+      const kind = floors?.ofHex(h) ?? PLAIN_FLOOR;
+      const of = FLOOR_LOOKS[kind];
+      const own = floors ? floorAt(kind, h, site) : { stone: TERRAIN_COLORS.ruinFloor, accent: of.accent, stain: 0 };
+      lay(pools.land, pools.land.add(x, 0, z, 1, top, 1, 0, ...tone(own.stone), veil), PAVED, way + of.turn, dark, of.lay, tone(own.accent), own.stain);
       return refs;
     }
     lay(pools.land, pools.land.add(x, 0, z, 1, top, 1, 0, ...tone(TERRAIN_COLORS.ruinWall), veil), RUIN_EARTH, 0);
@@ -1138,7 +1210,11 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const parts = (plan?.pavedBy.get(`${h.q},${h.r}`) ?? []).filter((p) => p.owners.some((o) => known(o) && layout.tileAt(o).terrain === 'ruinFloor'));
     for (const p of parts) {
       const pool = pools[p.shape];
-      lay(pool, pool.add(x, 0, z, 1, high, 1, p.turn, ...tone(TERRAIN_COLORS.ruinFloor), veil), PAVED_PART, plan.lay.get(`${p.owners[0].q},${p.owners[0].r}`) ?? 0, fadeOf(p));
+      // (Of its room's floor, and of a tone with the first hex of floor it lies by.)
+      const kind = floors?.ofPart(p) ?? PLAIN_FLOOR;
+      const of = FLOOR_LOOKS[kind];
+      const own = floorAt(kind, p.owners[0], site);
+      lay(pool, pool.add(x, 0, z, 1, high, 1, p.turn, ...tone(own.stone), veil), PAVED_PART, (plan.lay.get(`${p.owners[0].q},${p.owners[0].r}`) ?? 0) + of.turn, fadeOf(p), of.lay, tone(own.accent), 0);
     }
     const j = (salt) => hashCoords(h.q, h.r, salt);
     const inside = (a, d) => parts.some((p) => {
@@ -1182,6 +1258,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const sameGround = (n, terrain) => known(n) && tileAt(n)?.terrain === terrain;
     const inRuin = frame.interiorScene?.layout?.kind === 'ruin' ? frame.interiorScene.layout : null;
     const plan = inRuin ? ruinPlan(inRuin) : null;
+    const floors = plan ? ruinFloors(plan, frame.interiorScene.chambers ?? []) : null;
+    const site = frame.interiorScene?.site ?? { q: 0, r: 0 };
     // Which country a hex is of, if it is known (nothing of one past the fog may show), and how they run together.
     const spot = { q: 0, r: 0 };
     const borderOf = countryBorders((q, r) => { spot.q = q; spot.r = r; return known(spot) ? countryIndex(tileAt(spot).country) : -1; });
@@ -1253,7 +1331,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       if (frame.inside && cave.owns(terrain)) continue;
       const top = terrainHeight(terrain, tile.elevation) / BASE_HEX_SIZE;
       if (terrain === 'ruinFloor' || terrain === 'ruinWall') {
-        veilMap.push({ h, st, isWater: false, waterIdx: -1, refs: ruinGround(h, tile, x, z, top, veil, plan, inRuin, known, frame.inside && fog ? darkCorners(h, known) : NO_DARK) });
+        veilMap.push({ h, st, isWater: false, waterIdx: -1, refs: ruinGround(h, tile, x, z, top, veil, plan, inRuin, known, frame.inside && fog ? darkCorners(h, known) : NO_DARK, floors, site) });
         continue;
       }
       const tc = tileColour(tile, COUNTRY_IDS[border.a]);
@@ -1461,6 +1539,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       frame.fog?.knownCount ?? 0, frame.weather === 'storm' ? 1 : 0,
       size >= PROP_MIN_SIZE ? 1 : 0, size >= FULL_PROP_SIZE ? 1 : 0,
       prof.landQuality, frame.inside ? 1 : 0, frame.horizon ? 1 : 0,
+      // (Inside a ruin, what its rooms are: their floors are laid by it.)
+      frame.interiorScene?.layout?.kind === 'ruin' ? floorsKey(frame.interiorScene.chambers ?? []) : '',
     ].join('|');
   }
   const clearingKey = (c) => `${c.at.q},${c.at.r},${c.x.toFixed(2)},${c.z.toFixed(2)},${c.radius}`;

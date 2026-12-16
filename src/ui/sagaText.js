@@ -78,6 +78,15 @@ export function kindleCard(id) {
 /** Several stones lit at once (an old save opened for the first time): one card for them all. */
 export const kindleMany = (n) => ({ kicker: 'The stones remember', title: `${n} stones are lit`, line: 'What you have done out there is written here.' });
 
+/** What is said as a lord's candle is lit: `{ kicker, title, line }` (`lord`: its name; `land`: its country's). */
+export const candleCard = (lord, land) => ({ kicker: 'A candle is lit', title: lord, line: `${land} lies calmer now. Steps there wake the land less.` });
+/** Several at once. */
+export const candleMany = (n) => ({ kicker: 'Candles are lit', title: `${n} lords have fallen`, line: 'One flame at the foot of the stone for each, in its country’s colour.' });
+/** What a candle says when pointed at. */
+export const candleTip = (lord, land) => `${lord}, lord of ${land.replace(/^The /, 'the ')}: fallen`;
+/** The line under the stones' count on the card, once any lord has fallen ("2 lords fallen"), or ''. */
+export const candleCount = (n) => (n > 0 ? `${n} ${n === 1 ? 'lord' : 'lords'} fallen` : '');
+
 /**
  * The gate's road ahead: the next stone to light first, in full, then the rest, each `{ id, name, text,
  * state: 'next' | 'dark' | 'lit', insight }`. `keeps`: the keeps still held, `[{ name, where }]`, told under

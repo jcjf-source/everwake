@@ -46,14 +46,16 @@
  * main.js, so the panel holds no game state. The workbench and armoury open
  * as they are needed (ui/firstTime.js keys `tab:workshop`, `tab:prepare`);
  * which stones this browser has seen lit, and which reports it has seen
- * banked, are kept there too (`stone:<world>:<id>`, `banked:<world>:<n>`).
+ * banked, are kept there too (`stone:<world>:<id>`, `banked:<world>:<n>`),
+ * with the lords' candles seen lit (`candle:<world>:<country>`): a candle
+ * newly lit has its own part in the rite, after the stones.
  */
 import {
   reportTitle, reportSummary, reportTiles, reportDetails, reportKicker, reportHighlights, reportBests, describeInsight, describeBalance, upgradeRow, setOutText, startRow,
 } from './expeditionText.js';
 import { sanctuarySceneMarkup, STATIONS, VIEW } from '../render/sanctuaryScene.js';
 import { arrivalLine, arrivalTiles, waitingCard, homeCard, stationName, stationStatus, storesOf, sceneLabel, RITE } from './sanctuaryText.js';
-import { sagaStrip, kindleCard, kindleMany, roadAhead, roadHeading, arrivalVoice, nextStep, stoneName, STONES } from './sagaText.js';
+import { sagaStrip, kindleCard, kindleMany, roadAhead, roadHeading, arrivalVoice, nextStep, stoneName, STONES, candleCard, candleMany, candleTip, candleCount } from './sagaText.js';
 import { toolDef } from '../data/research.js';
 import { craftRow } from './craftText.js';
 import { describePouchHeading, pouchRows, describeMasteryHeading, masteryRows, describeForgetArmed, describeDisciplines, NO_MASTERY } from './pouchText.js';
@@ -369,6 +371,8 @@ export function createSanctuaryPanel(el, handlers) {
   el.scene.addEventListener('click', (e) => {
     // A stone's mark: the road ahead is at the gate.
     if (e.target.closest?.('[data-stone]')) { openStation('gate'); return; }
+    // A lord's candle: the hunts are told at the hearth, in the report.
+    if (e.target.closest?.('[data-candle]')) { openStation('hearth'); return; }
     const g = e.target.closest?.('[data-station]');
     const btn = g && buttons.find((b) => b.dataset.station === g.dataset.station);
     if (btn && !btn.hidden) openStation(btn.dataset.station);
@@ -405,6 +409,8 @@ export function createSanctuaryPanel(el, handlers) {
   let pendingBank = 0;
   let pendingStones = [];
   let pendingReveal = null;
+  /** The lords' candles newly lit (their countries), for the rite. */
+  let pendingCandles = [];
   /** The station uncovered this visit (the guide points at it until it has been opened). */
   let fresh = null;
   /** The one thing to do next (ui/sagaText.js nextStep), while home. */
@@ -417,6 +423,7 @@ export function createSanctuaryPanel(el, handlers) {
   const seen = handlers.seen ?? null;
   const SEEN_KEY = { workbench: 'workshop', armoury: 'prepare' };
   const stoneKey = (v, id) => `stone:${v.world ?? ''}:${id}`;
+  const candleKey = (v, country) => `candle:${v.world ?? ''}:${country}`;
   const bankKey = (v) => `banked:${v.world ?? ''}:${v.report?.number ?? 0}`;
 
   function setStage(next) {
@@ -451,6 +458,7 @@ export function createSanctuaryPanel(el, handlers) {
     fresh = null;
     shownInsight = null;
     pendingStones = seen ? (v.saga ?? []).filter((x) => x.lit && !seen.has(stoneKey(v, x.id))).map((x) => x.id) : [];
+    pendingCandles = seen ? (v.candles ?? []).filter((c) => c.lit && !seen.has(candleKey(v, c.country))).map((c) => c.country) : [];
     const banked = v.report?.insight?.banked ?? 0;
     pendingBank = seen && v.report && banked > 0 && !seen.has(bankKey(v)) ? banked : 0;
     if (pendingBank > 0) shownInsight = Math.max(0, v.insight - pendingBank);
@@ -478,6 +486,8 @@ export function createSanctuaryPanel(el, handlers) {
     bankNow(v);
     for (const id of pendingStones) seen?.mark(stoneKey(v, id));
     pendingStones = [];
+    for (const c of pendingCandles) seen?.mark(candleKey(v, c));
+    pendingCandles = [];
     uncoverNow();
   }
   function bankNow(v) {
@@ -574,7 +584,7 @@ export function createSanctuaryPanel(el, handlers) {
     if (pendingBank > 0 && !riteCut) {
       const n = pendingBank;
       say(RITE.banked(n));
-      handlers.onSound?.('upgrade');
+      handlers.onSound?.('riteBank');
       riseInsight(Math.max(0, v.insight - n), v.insight, RITE.ms.bank);
       await hold(RITE.ms.bank);
       bankNow(v);
@@ -593,10 +603,28 @@ export function createSanctuaryPanel(el, handlers) {
         await hold(RITE.ms.stone);
       }
     }
+    if (pendingCandles.length && !riteCut) {
+      const groups = pendingCandles.length > 2 ? [pendingCandles.slice()] : pendingCandles.map((c) => [c]);
+      for (const countries of groups) {
+        if (riteCut) break;
+        const first = (v.candles ?? []).find((c) => c.country === countries[0]);
+        say(countries.length > 1 ? candleMany(countries.length) : candleCard(first.lord, first.land));
+        handlers.onSound?.('candle');
+        for (const c of countries) {
+          const g = el.scene.querySelector(`.ss-candle[data-candle="${c}"]`);
+          g?.classList.add('is-lit', 'is-kindling');
+          g?.addEventListener('animationend', () => g.classList.remove('is-kindling'), { once: true });
+          seen?.mark(candleKey(v, c));
+        }
+        pendingCandles = pendingCandles.filter((c) => !countries.includes(c));
+        renderSaga(v);
+        await hold(RITE.ms.stone);
+      }
+    }
     if (pendingReveal && !riteCut) {
       const id = pendingReveal;
       say(RITE.uncovered(id));
-      handlers.onSound?.('open');
+      handlers.onSound?.('uncover');
       el.scene.querySelector(`.ss-shade[data-shade="${id}"]`)?.classList.remove('is-down');
       await hold(RITE.ms.station);
     }
@@ -1082,10 +1110,21 @@ export function createSanctuaryPanel(el, handlers) {
       const tip = m.querySelector('title');
       if (tip) tip.textContent = `${stoneName(x.id)}: ${x.lit ? 'lit' : STONES[x.id].deed.toLowerCase()}`;
     }
+    // The lords' candles (those still waiting on the rite stay unlit), and what each says when pointed at.
+    let fallen = 0;
+    for (const c of v.candles ?? []) {
+      const lit = c.lit && !pendingCandles.includes(c.country);
+      if (lit) fallen += 1;
+      const g = el.scene.querySelector(`.ss-candle[data-candle="${c.country}"]`);
+      if (!g) continue;
+      g.classList.toggle('is-lit', lit);
+      const tip = g.querySelector('title');
+      if (tip) tip.textContent = candleTip(c.lord, c.land);
+    }
     if (el.saga) {
       el.saga.hidden = stones.length === 0;
       const strip = sagaStrip(stones);
-      el.sagaText.textContent = strip.text;
+      el.sagaText.textContent = [strip.text, candleCount(fallen)].filter(Boolean).join(' · ');
       el.sagaPips.replaceChildren(...strip.pips.map((p) => {
         const i = document.createElement('i');
         i.className = 'saga-pip';
@@ -1143,12 +1182,13 @@ export function createSanctuaryPanel(el, handlers) {
     const tools = v.tools ?? [];
     const saga = v.saga ?? [];
     const fire = Math.round((v.fire ?? 0) * 12) / 12;
-    const key = `${band}|${tools.join(',')}|${saga.map((x) => x.id).join(',')}|${fire}`;
+    const key = `${band}|${tools.join(',')}|${saga.map((x) => x.id).join(',')}|${fire}|${(v.candles ?? []).length}|${v.heart ?? ''}`;
     if (key !== sceneKey) {
       sceneKey = key;
       // (Which stones are lit and which stations lie in shadow are classes, set by `renderSaga` and `renderStations`,
       // so lighting one never draws the scene again.)
-      el.scene.innerHTML = sanctuarySceneMarkup({ band, tools, idPrefix: 'sanctuary', saga: saga.map((x) => ({ id: x.id, lit: false })), fire });
+      el.scene.innerHTML = sanctuarySceneMarkup({ band, tools, idPrefix: 'sanctuary', saga: saga.map((x) => ({ id: x.id, lit: false })), fire,
+        candles: (v.candles ?? []).map((c) => ({ country: c.country, lit: false })), heart: v.heart ?? null });
       el.scene.setAttribute('aria-label', sceneLabel(tools.map((t) => toolDef(t)?.name ?? t)));
     }
     if (open) el.scene.querySelector(`.ss-station[data-station="${open}"]`)?.classList.add('is-open');

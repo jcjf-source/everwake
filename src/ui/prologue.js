@@ -16,7 +16,7 @@ import { PROLOGUE, PROLOGUE_MIN_MS } from './prologueText.js';
 
 /**
  * @param {{ dialog: HTMLDialogElement, line: HTMLElement, skip: HTMLButtonElement, count?: HTMLElement }} el
- * @param {{ beats?: typeof PROLOGUE, onBeat?: (index: number) => void }} [opts]
+ * @param {{ beats?: typeof PROLOGUE, onBeat?: (index: number, beat: object) => void }} [opts]
  */
 export function createPrologue(el, { beats = PROLOGUE, onBeat = null } = {}) {
   const world = el.dialog.querySelector('.prologue__world');
@@ -84,7 +84,7 @@ export function createPrologue(el, { beats = PROLOGUE, onBeat = null } = {}) {
         el.line.classList.add('is-in');
         if (el.count) el.count.textContent = `${i + 1} of ${beats.length}`;
         shownAt = performance.now();
-        onBeat?.(i);
+        onBeat?.(i, b);
         await hold(b.ms);
       }
       return !ended;
