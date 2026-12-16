@@ -60,7 +60,7 @@ test('an impassable step makes the route unpayable', () => {
 test('the Home estimate: on sanctuary ground, then the least Wake home, updated after every step', () => {
   const { game, turns } = setup(BOARD);
   assert.deepEqual(homeEstimate(game), { status: 'home' });
-  assert.equal(WT.describeHome(homeEstimate(game)), 'Home: you are on sanctuary ground');
+  assert.equal(WT.describeHome(homeEstimate(game)), 'Home: you are here');
   const seen = [];
   for (const to of path(1, 5, 1)) {
     turns.perform(game, { type: 'move', to });

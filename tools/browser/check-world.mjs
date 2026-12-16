@@ -57,7 +57,8 @@ const { ev, frame, mouse, tap, logs } = s;
 let failures = 0;
 const fail = (msg) => { failures++; console.log('  FAIL ' + msg); };
 const check = (cond, msg) => { if (cond) console.log('  ok   ' + msg); else fail(msg); };
-const text = (id) => ev(`document.getElementById('${id}').textContent`);
+// (A line's dots are held to the words before them with a no-break space: ui/hud.js keepDots.)
+const text = (id) => ev(`document.getElementById('${id}').textContent.replaceAll('\\u00a0', ' ')`);
 const isOpen = (id) => ev(`document.getElementById('${id}').open`);
 const shot = async (name) => { if (shotDir) await s.screenshot(join(shotDir, `${name}.png`)); };
 const num = (x) => Number(x.replace('−', '-'));

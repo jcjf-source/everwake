@@ -324,7 +324,9 @@ html, body {
 /* Tags (ui/hud.js placeTag): the terms of the fight and what it is worth, each by name; its rules on a hover, a tap or focus. */
 .place-card__tags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.4rem; }
 .place-tag { position: relative; display: inline-flex; }
+.place-tag::before { content: ""; position: absolute; inset: -0.45rem 0; cursor: help; } /* (a thumb's height) */
 .place-tag__button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;

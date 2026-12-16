@@ -14,6 +14,7 @@ import { EVENTS } from '../data/events.js';
 import { prizeOf } from '../systems/events.js';
 import { BATTLE_MODIFIERS } from '../data/battleModifiers.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
+import { theEnemy } from './enemyNames.js';
 import { rankedName, THREAT_TEXT } from './enemyText.js';
 import { walkedText, walkedJournalText } from './interiorText.js';
 
@@ -259,11 +260,11 @@ export function interactButton(o) {
   const whereLong = o.direction === null ? 'here' : `to the ${DIRECTION_NAMES[o.direction]}`;
   // A held site: the button starts the fight with its guard.
   if (o.guard) {
-    const foe = lower(ENEMY_TYPES[o.guard.type].name);
+    const foe = ENEMY_TYPES[o.guard.type];
     return {
-      text: `Fight ${foe}`,
+      text: `Fight ${foe.lord ? theEnemy(o.guard.type) : lower(foe.name)}`,
       where,
-      label: `Fight the ${foe} that holds ${o.poi.name} ${whereLong} (${THREAT_TEXT[o.guard.threat]})${o.guard.masters ? ': win to master a technique' : ''}`,
+      label: `Fight ${theEnemy(o.guard.type)} that holds ${o.poi.name} ${whereLong} (${THREAT_TEXT[o.guard.threat]})${o.guard.masters ? ': win to master a technique' : ''}`,
     };
   }
   // W09: a waystone is attuned by a touch, and after that held to go home.

@@ -157,6 +157,12 @@
   .atlas__pin { padding: 0.5rem 0.75rem; }
   .atlas .atlas__foot { padding: 0.3rem 0.75rem; font-size: var(--fs-xs); }
 }
+@media (max-width: 350px) {
+  .atlas .pack-table__sub { font-size: var(--fs-xs); letter-spacing: -0.01em; }
+  .atlas .pack-table__titles { gap: 0.45rem; }
+  .atlas .atlas__tutor { font-size: 0.75rem; letter-spacing: -0.01em; }
+  .atlas__pin { gap: 0.5rem; }
+}
 @media (max-width: 780px) and (min-height: 501px) and (max-height: 724px) {
   .atlas__region { display: none; }
   .atlas__body { grid-template-rows: 50% 50%; }

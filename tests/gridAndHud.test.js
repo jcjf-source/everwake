@@ -77,3 +77,13 @@ test('tile colour bucket is deterministic, matches its terrain, and uses relief'
   const high = tilePaletteIndex({ q: 0, r: 0, terrain: 'hills', elevation: 0.9 });
   assert.ok(high >= low);
 });
+
+test('a line keeps its dots with the words before them; a change of health is told with its sign', async () => {
+  const { keepDots, healthChange } = await import('../src/ui/hud.js');
+  assert.equal(keepDots('Forest · 2 hexes away'), 'Forest\u00a0· 2 hexes away');
+  assert.deepEqual(healthChange({ health: 12, max: 28 }, 7, 28), { kind: 'loss', text: '−5' });
+  assert.deepEqual(healthChange({ health: 7, max: 28 }, 19, 28), { kind: 'gain', text: '+12' });
+  assert.equal(healthChange(null, 7, 28), null, 'the first look is no change');
+  assert.equal(healthChange({ health: 7, max: 28 }, 7, 28), null);
+  assert.equal(healthChange({ health: 28, max: 28 }, 34, 34), null, 'nor is a new most');
+});

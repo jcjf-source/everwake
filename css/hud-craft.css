@@ -397,18 +397,19 @@ button.wake-bar__home {
   color: #a8bdc8;
   background: transparent;
   border: 0;
-  border-bottom: 1px solid rgba(123, 154, 170, 0.32);
   border-radius: 0;
-  transition: color var(--dur-fast), border-color var(--dur-fast), background-color var(--dur-fast);
+  /* (The rule is the words' own: at a finger's height a border would stand far under them.) */
+  text-decoration: underline 1px rgba(123, 154, 170, 0.5);
+  text-underline-offset: 0.34em;
+  transition: color var(--dur-fast), text-decoration-color var(--dur-fast), background-color var(--dur-fast);
 }
 button.wake-bar__home:hover:not(:disabled) {
   color: var(--cream-50);
   background: rgba(123, 154, 170, 0.09);
-  border-bottom-color: var(--craft-brass-hi);
+  text-decoration-color: var(--craft-brass-hi);
 }
-button.wake-bar__home:disabled {
-  border-bottom-color: transparent;
-}
+button.wake-bar__home:active:not(:disabled) { background: rgba(12, 14, 16, 0.55); }
+button.wake-bar__home:disabled { text-decoration: none; }
 
 .wake-bar__turn {
   font-family: var(--font-mono);
@@ -1018,6 +1019,14 @@ button.wake-bar__home:disabled {
  * the plates above: they are said again here.
  */
 .hud-actions-row { align-items: stretch; } /* Attack beside Gather: one height */
+/* Numbers in the display face stand on the line, all one height: its "1" is otherwise read as an "I". */
+.hud-readout, .inv-item, .hud-status--clock, .wake-bar, .place-card, .hint, #trail { font-variant-numeric: lining-nums; }
+/* The readout is words on the land: a soft dark under them, with no edge, keeps them readable on snow and sunlit grass. */
+.hud-readout:not(:empty) { background: linear-gradient(90deg, transparent, rgba(12, 14, 16, 0.5) 12%, rgba(12, 14, 16, 0.5) 88%, transparent); }
+.hud-button--interact::before { flex: none; }
+/* (What a tag means is told over the card it stands on: an edge of its own keeps the two apart.) */
+.place-tag__about { border-color: rgba(173, 192, 203, 0.5); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.75); }
+.hud-button--heal { width: 4.9rem; padding-right: 0.5rem; font-variant-numeric: tabular-nums; } /* the Pack's width */
 .hud-readout.is-kept { color: var(--gold-300); box-shadow: none; } /* the line in gold (it has no box now) */
 .inv-item { font-family: var(--font-display); font-variant-numeric: tabular-nums; font-size: var(--fs-m); }
 .hint__close:hover { border-color: var(--craft-brass-hi); }
@@ -1028,30 +1037,226 @@ button.wake-bar__home:disabled {
   .hud-button--menu { padding: 0; }
   .hud-button--menu svg { flex: none; }
 }
-/* An upright phone: the view buttons stand beside the status panel (which leaves that lane free), not centred
-   where the action buttons and hints rise over them; the heals go two across, so the Pack stays clear below. */
-@media (max-width: 520px) and (min-height: 501px) {
+/*
+ * An upright phone, or any window too narrow for the Pack, the place card and the view buttons side by side. The view
+ * buttons stand beside the status panel (which leaves that lane free). The Pack and the Log are at the foot, the
+ * readout beside them: under the thumb, and off the ground to the west the player taps. The heals are in a row right
+ * under the health they mend. (Inside a cave the foot is its own: css/inside.css.)
+ */
+@media (max-width: 733px) and (min-height: 501px) {
+  .app { --foot: max(0.6rem, env(safe-area-inset-bottom)); --foot-row: 3.6rem; --foot-keys: 7.9rem; }
   .hud-zoom { top: calc(max(0.7rem, env(safe-area-inset-top)) + var(--tap) + 0.5rem); transform: none; }
-  .hud-pack { align-items: flex-start; }
-  /* The Log beside the Pack, not under it, where the place card would cover it. */
-  /* Their foot at the middle of the screen: under the words told over the map, above a place card rising from the foot. */
-  .hud-pack, .hud-pack:has(.hud-heal:not([hidden])) { flex-flow: row wrap; align-items: flex-end; max-width: 10.4rem; top: auto; bottom: 50%; transform: none; }
-  .hud-heal { flex-basis: 100%; }
-  .hud-heal { display: grid; grid-template-columns: repeat(2, 2.9rem); gap: 0.3rem; }
-  .hud-heal[hidden] { display: none; }
+  .hud-heal { flex-direction: row; gap: 0.3rem; }
   .hud-button--heal { width: 2.9rem; min-height: var(--tap); padding: 0.2rem 0 0.15rem; flex-direction: column; justify-content: center; font-size: var(--fs-xs); }
   .hud-button--use.has-icon .hud-button__icon { width: 1.8rem; height: 1.8rem; }
+  .app:not([data-inside]) .hud-heal:not([hidden]) { position: fixed; top: calc(var(--info-bottom, 14rem) + 0.45rem); left: max(1rem, env(safe-area-inset-left)); }
+  .app:not([data-inside]) .hud-pack {
+    /* (In line with the Wake bar's left edge, which stands in the middle of a wider window.) */
+    left: max(0.75rem, env(safe-area-inset-left), calc(50vw - 18rem));
+    top: auto;
+    bottom: var(--foot);
+    transform: none;
+    flex-direction: row;
+    gap: 0.35rem;
+  }
+  .app:not([data-inside]) :is(.hud-button--pack, .hud-button--pack.hud-button--log) { width: 3.6rem; height: var(--foot-row); padding: 0.1rem 0 0.2rem; }
+  .app:not([data-inside]) :is(.hud-button--pack, .hud-button--pack.hud-button--log) .hud-button__icon { width: 2.3rem; height: 2.3rem; }
+  .app:not([data-inside]) .hud-button--pack__label { font-size: 0.68rem; line-height: 1; letter-spacing: 0.08em; }
+  .app:not([data-inside]) .hud-bottom { bottom: calc(var(--foot) + var(--foot-row) + 0.45rem); width: calc(100vw - 1.5rem); max-width: 36rem; gap: 0.45rem; }
+  .app:not([data-inside]) .hud-readout {
+    /* Beside the Pack and the Log, centred on their row however many lines it takes: the stack over it never moves. */
+    position: absolute;
+    right: 0;
+    bottom: calc(var(--foot-row) / -2 - 0.45rem);
+    translate: 0 50%;
+    box-sizing: border-box;
+    width: calc(100% - var(--foot-keys));
+    max-width: none;
+    padding: 0.1rem 0.4rem;
+    line-height: 1.25;
+    white-space: normal;
+    text-align: left;
+    text-wrap: pretty;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+  .place-card { width: min(34rem, 100%); }
+  /* A hint is read first: the place in reach waits under it until "Got it". */
+  .hud-bottom:has(.hint:not([hidden])) .place-card { display: none; }
+  /* Two things to gather stand side by side; one alone, or a last odd one, has the row. */
+  .hud-actions-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 0.4rem; }
+  .hud-actions-row[hidden] { display: none; }
+  .hud-actions-row .hud-button { justify-content: flex-start; width: 100%; }
+  .hud-actions-row .hud-button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .hud-button--gather.has-icon { min-height: 3.3rem; padding: 0.2rem 0.7rem 0.2rem 0.35rem; gap: 0.3rem; font-size: 1rem; letter-spacing: 0; }
+  .hud-button--gather .hud-button__icon { width: 2.5rem; height: 2.5rem; }
+  /* The Log's tag stands over it, pointing down: beside it is the readout, which says how to take the first step. */
+  .hud-log__callout { left: -3.95rem; top: auto; bottom: calc(100% + 0.5rem); transform: none; animation-name: log-callout-up; }
+  .hud-log__callout::before { left: 5.3rem; right: auto; top: 100%; transform: none; border: 0.45rem solid transparent; border-top-color: var(--gold-hi); border-bottom-width: 0; }
+  .app:not([data-inside]):has(.hud-log__callout:not([hidden])) .wake-bar { margin-bottom: 2.5rem; } /* (and the stack makes way for it) */
+  /* A moment is told under the status panel and the heals, between the edge and the view buttons. */
+  .moment { left: calc(50% - 1.4rem); top: max(34%, 17.5rem); max-width: calc(100vw - var(--tap) - 2.6rem); padding-inline: 1rem; }
+  .moment[data-long] { top: calc(var(--info-bottom, 15rem) + 0.4rem); translate: -50% 0; width: calc(100vw - var(--tap) - 2.6rem); max-width: 30rem; }
+  .app:not([data-inside]) .turn-banner { top: calc(var(--info-bottom, 15rem) + 0.2rem); }
+  .app:not([data-inside]):has(.hud-heal:not([hidden])) .turn-banner { top: calc(var(--info-bottom, 15rem) + 3.7rem); }
+  .app:has(.hud-heal:not([hidden])) .moment[data-long] { top: calc(var(--info-bottom, 15rem) + 3.9rem); }
 }
-/* A phone's readout: two lines, so a route's cost is not cut off; held at that height so the stack does not jump. */
+@media (max-width: 520px) and (min-height: 501px) {
+  /* (Clear of the view buttons down the right edge.) */
+  .place-card, .hint[data-at="map"] { align-self: flex-start; width: calc(100vw - var(--tap) - 2.2rem); margin-inline: 0; }
+  .place-card__action .hud-button--main:not(:only-child)::before { display: none; }
+  /* A hint's words have its whole width, its "Got it" beside the title. */
+  .hint[data-at="map"] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.35rem 0.6rem; }
+  .hint[data-at="map"][hidden] { display: none; }
+  .hint[data-at="map"] .hint__body { display: contents; }
+  .hint[data-at="map"] .hint__text { grid-area: 2 / 1 / 3 / -1; }
+  .hint[data-at="map"] .hint__close { grid-area: 1 / 3; }
+}
+@media (max-width: 374px) {
+  /* (Two lines of it fit in a finger's height, where one is too long.) */
+  button.wake-bar__home { font-size: 0.9rem; letter-spacing: 0; line-height: 1.3; white-space: normal; }
+  .hud-status--clock { font-size: 0.95rem; letter-spacing: 0.01em; }
+  .hud-clock .hud-button { min-width: 3.3rem; padding: 0 0.5rem; }
+  .moment__title { font-size: var(--fs-xl); }
+  .place-card .place-card__action .hud-button--main { padding-inline: 0.4rem; gap: 0.2rem; font-size: 0.9rem; letter-spacing: 0; line-height: 1.2; }
+}
+@media (max-width: 340px) {
+  .hud-status--clock { font-size: 0.88rem; }
+  .place-card .place-card__action .hud-button--main { padding-inline: 0.3rem; font-size: 0.85rem; }
+}
+/* A shorter phone (an iPhone SE, a browser with its bars up): the place card and the Wake bar say the same in less height. */
+@media (max-width: 733px) and (min-height: 501px) and (max-height: 720px) {
+  .app { --foot-row: 3.2rem; }
+  .app:not([data-inside]) :is(.hud-button--pack, .hud-button--pack.hud-button--log) .hud-button__icon { width: 2rem; height: 2rem; }
+  .hud-carried__label { font-size: var(--fs-s); }
+  .hud-carried__todo { display: none; }
+  .place-card { gap: 0.4rem; padding: 0.45rem 0.6rem 0.5rem 0.75rem; }
+  .place-card__kicker, .place-card__lines li[data-kind="hint"] { display: none; }
+  .place-card__title { margin-top: 0; font-size: var(--fs-m); }
+  .place-card__tags { margin-top: 0.25rem; }
+  .hud-button--main { min-height: var(--tap); }
+  .wake-bar { gap: 0.15rem; padding: 0.45rem 0.65rem 0.35rem; }
+  .wake-bar__row { gap: 0.1rem 0.6rem; }
+  .wake-bar__meter { padding-block: 0.12rem; font-size: var(--fs-m); }
+  .hud-info { gap: 0.35rem; padding: 0.5rem 0.6rem; }
+  .app:not([data-inside]) .hud-readout { font-size: 0.85rem; line-height: 1.2; }
+  .hint { padding: 0.5rem 0.6rem 0.5rem 0.7rem; gap: 0.6rem; font-size: var(--fs-s); line-height: 1.32; }
+  .hint__title { font-size: var(--fs-m); }
+  .hint__glyph { width: 1.2rem; height: 1.2rem; }
+}
+/* With a warning or a Heart on it the panel would come down over the middle of a short screen: what is carried is in the Pack. */
+@media (max-width: 733px) and (max-height: 720px), (max-height: 500px) {
+  .hud-info:is(:has(.hud-status--warning:not(:empty)), :has(.hud-carried:not([hidden]))) :is(.hud-status--inventory, .hud-status--insight) { display: none; }
+}
+@media (max-width: 733px) and (min-height: 501px) and (max-height: 600px) {
+  .app:not([data-inside]) .hud-status--inventory, .place-card__lines li[data-kind="state"] { display: none; }
+}
+/* A phone's readout inside a cave: two lines, so a route's cost is not cut off; held at that height so the stack does not jump. */
 @media (max-width: 480px) {
-  .hud-readout { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-wrap: balance; min-height: calc(2 * 1.35em + 0.4rem); }
+  .app[data-inside] .hud-readout { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-wrap: balance; }
 }
+/* (At the narrowest, the foot of a cave has room for the Pack, the Log and four view buttons: two fingers turn it.) */
+@media (max-width: 350px) and (min-height: 501px) {
+  .app[data-inside] .hud-zoom #turn-right { display: none; }
+}
+
+/* A phone on its side (or any short window): height is what it lacks. The Pack and the Log stand side by side in the
+   corner with the heals in a row over them, clear of the status panel; the bottom stack starts beside them. */
 @media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
-  .hud-button--pack { width: 4rem; height: 4.4rem; }
-  .hud-button--pack .hud-button__icon { width: 2.8rem; height: 2.8rem; }
+  .app { --corner: 10.1rem; }
+  .hud-pack, .hud-pack:has(.hud-heal:not([hidden])) { flex-flow: row wrap; align-items: flex-end; gap: 0.35rem; width: 9rem; }
+  .hud-button--pack, .hud-button--pack.hud-button--log { width: 3.8rem; height: 3.9rem; padding: 0.15rem 0 0.25rem; }
+  .hud-button--pack .hud-button__icon, .hud-button--pack.hud-button--log .hud-button__icon { width: 2.4rem; height: 2.4rem; }
+  .hud-button--pack__label { font-size: 0.7rem; line-height: 1.1; }
+  .hud-heal { display: flex; flex: 0 0 100%; flex-direction: row; justify-content: flex-start; gap: 0.2rem; }
+  .hud-heal[hidden] { display: none; }
+  .hud-button--heal { width: var(--tap); min-height: 2.9rem; }
+  .hud-log__callout { left: -4.15rem; top: auto; bottom: calc(100% + 0.6rem); transform: none; animation-name: log-callout-up; }
+  .hud-log__callout::before { left: 5.6rem; right: auto; top: 100%; transform: none; border: 0.45rem solid transparent; border-top-color: var(--gold-hi); border-bottom-width: 0; }
   .hud-button--gather.has-icon { min-height: var(--tap); padding: 0.15rem 1rem 0.15rem 0.3rem; font-size: var(--fs-m); gap: 0.5rem; }
-  .wake-bar { padding: 0.35rem 0.5rem; }
   .hud-status--health { padding-block: 0.15rem; }
+  .wake-bar { gap: 0.2rem; padding: 0.35rem 0.5rem; }
+  .wake-bar__meter { font-size: var(--fs-m); padding-block: 0.2rem; }
+  /* The way home is said whole; the meter gives up the width. */
+  .wake-bar__row > .wake-bar__meter { flex: 1 1 7rem; }
+  .wake-bar .wake-bar__home { flex: 0 1 auto; max-width: none; min-height: 1.75rem; }
+  .hud-bottom { max-width: calc(100vw - 2 * var(--corner)); }
+  /* The card in a line: its name and how it stands, its button, and the rest by their pictures. */
+  .place-card { max-width: 100%; }
+  .place-card__text { min-width: 8.4rem; }
+  .place-card__lines li[data-kind="state"] { display: block; }
+  .place-card__title { line-height: 1.1; }
+  .place-card .place-card__action .hud-button--main { min-height: var(--tap); padding-inline: 1rem; }
+}
+@media (max-height: 500px) {
+  /* The name makes way for the status panel, as it does inside. */
+  .app .hud-title { visibility: hidden; }
+  .hud-info { top: max(0.6rem, env(safe-area-inset-top)); }
+  /* The compass lies between the panel and the Menu (`.app`: expedition.css comes after this). */
+  .app #trail { left: auto; right: calc(max(1rem, env(safe-area-inset-right)) + 7.4rem); transform: none; max-width: calc(100vw - 28.5rem); }
+  .turn-banner { top: 17%; }
+  .hud-log__callout { padding: 0.3rem 0.5rem; font-size: var(--fs-xs); letter-spacing: 0; }
+  .moment { left: calc(50% + 5.6rem); max-width: calc(100vw - 29.8rem); }
+  .hud-bottom:has(.hint:not([hidden])) .place-card { display: none; }
+  .hint[data-at="map"] { width: 100%; padding: 0.4rem 0.6rem; gap: 0.6rem; font-size: var(--fs-s); line-height: 1.3; }
+  .hint__title { font-size: var(--fs-m); }
+}
+/* …and a small one: the view buttons go up under the Menu, and the bottom stack has the width to the right edge. */
+@media (max-height: 500px) and (max-width: 760px) {
+  .hud-zoom { top: calc(max(0.7rem, env(safe-area-inset-top)) + var(--tap) + 0.4rem); transform: none; }
+  .hud-bottom { left: var(--corner); right: max(0.75rem, env(safe-area-inset-right)); width: auto; max-width: none; transform: none; }
+  .app .hud-info { max-width: 16.5rem; }
+  .hud-status--clock { font-size: 0.95rem; letter-spacing: 0.01em; }
+  .hud-carried__label { font-size: var(--fs-s); }
+  .hud-carried__todo { display: none; }
+  .hud-status--health { min-width: 0; }
+  .hud-clock .hud-button { min-width: 3.4rem; padding: 0 0.5rem; }
+  .hud-button__text { display: none; }
+  .hud-button--menu { width: var(--tap); padding: 0; justify-content: center; }
+  .app #trail { right: calc(max(1rem, env(safe-area-inset-right)) + var(--tap) + 0.5rem); max-width: calc(100vw - 21.6rem); }
+  .app #trail .trail__target { gap: 0.35rem; padding: 0 0.4rem 0 0.3rem; }
+  .app #trail .trail__dial { width: 1.8rem; height: 1.8rem; }
+  /* (No height for a third row of them: two fingers, or Q and E, turn the map.) */
+  .hud-zoom :is(#turn-left, #turn-right) { display: none; }
+  button.wake-bar__home { white-space: normal; line-height: 1.2; }
+  .place-card { gap: 0.5rem; }
+  .place-card__text { min-width: 5.9rem; }
+  .place-card__action { flex: 0 1 auto; min-width: 0; }
+  .place-card .place-card__action .hud-button--main { flex: 0 1 auto; min-width: 0; }
+  .place-card .place-card__action .hud-button--main { padding-inline: 0.7rem; line-height: 1.15; }
+  .place-card .place-card__action .hud-button--interact::before { display: none; } /* (its words and its arrow need the room) */
+  .moment { top: 4.2rem; left: calc(50% + 5.5rem); translate: -50% 0; max-width: calc(100vw - 24rem); padding: 0.4rem 0.6rem 0.5rem; }
+  .moment__title { font-size: var(--fs-xl); }
+  .moment__line { display: none; }
+}
+@media (max-height: 500px) and (max-width: 899px) {
+  .wake-bar__lean { display: none; } /* (the meter's fill says it; the words are in its title) */
+}
+@media (max-height: 345px) {
+  .app:has(.hint[data-at="map"]:not([hidden])) .hud-zoom { visibility: hidden; } /* (a hint is as high as the room there is) */
+  .hud-status--insight, .wake-bar__weather:not([data-kind="wakestorm"]):not([data-urgent]) { display: none; }
+  .hud-bottom .hud-readout { padding-block: 0.1rem; font-size: 0.8rem; line-height: 1.2; }
+  .hud-info { gap: 0.2rem; }
+  .hud-status--warning { padding-block: 0.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-height: 500px) {
+  .wake-bar__weather[hidden] { display: none; } /* (no line is held for a weather with nothing to say: there is no height to spare) */
+}
+@media (min-width: 734px) and (max-width: 899px) and (min-height: 501px) {
+  /* Too narrow for a moment beside the status panel: under it, in the middle. */
+  /* (Beside the Log its tag would lie on a hint: under it, as wide as it is.) */
+  .hud-log__callout { left: 0; top: calc(100% + 0.7rem); transform: none; animation-name: log-callout-up; width: 4.9rem; white-space: normal; text-align: center; line-height: 1.2; }
+  .hud-log__callout::before { left: 1.6rem; right: auto; top: auto; bottom: 100%; transform: none; border: 0.45rem solid transparent; border-bottom-color: var(--gold-hi); border-top-width: 0; }
+  .moment { left: 50%; top: max(34%, 17.8rem); max-width: calc(100vw - 14rem); }
+}
+/* A picture-only button on the place card keeps its arrow: two things to gather look alike without it. */
+@media (max-width: 520px), (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
+  .place-card .place-card__action .hud-button--sub.has-icon { flex: none; padding: 0 0.45rem 0 0.2rem; gap: 0.1rem; justify-content: center; }
+  .place-card .place-card__action .hud-button--sub.has-icon .hud-button__label { display: none; }
+  .place-card .place-card__action .hud-button--sub.has-icon .hud-button__where { display: inline; }
+  .place-card .place-card__action .hud-button--sub.has-icon .hud-button__icon { width: 2.2rem; height: 2.2rem; }
 }
 
 /* ---------------------------------------------------------------- the Wake at the top of a fight
@@ -1077,4 +1282,53 @@ button.wake-bar__home:disabled {
 }
 @media (prefers-reduced-motion: reduce) {
   .battle-wake[data-crossed] { animation: none; border-color: rgba(230, 90, 90, 1); }
+}
+
+/* ---------------------------------------------------------------- what changed, quietly
+   Health lost or gained is told at the end of its bar for a moment (ui/hud.js showHealth), with a flare of its edge;
+   a band of the Wake crossed flares in that band's own colour; what comes over the map (the place card, the compass,
+   the field note, a heal) settles in. With reduced motion each is simply there. */
+.hud-status--health::after {
+  content: attr(data-by);
+  position: absolute;
+  right: 0.65rem;
+  top: 50%;
+  translate: 0 -50%;
+  opacity: 0;
+  color: var(--ember-300);
+}
+.hud-status--health[data-change]::after { opacity: 1; }
+.hud-status--health[data-change="gain"]::after { color: #b6d3a6; }
+/* (On a bar that is full to its end the number stands on the red.) */
+.hud-status--health[data-change="loss"]:not([data-low])::after { color: #ffd9cd; }
+.wake-bar { --cross: 157, 180, 192; }
+.wake-bar:has([data-band="restless"]) { --cross: 217, 120, 70; }
+.wake-bar:has(:is([data-band="surging"], [data-band="breaking"])) { --cross: 232, 92, 62; }
+.wake-bar[data-crossed] { animation-name: band-crossed; }
+@keyframes band-crossed {
+  0% { box-shadow: 0 0 0 0 rgba(var(--cross), 0.85); border-color: rgb(var(--cross)); }
+  100% { box-shadow: 0 0 0 14px rgba(var(--cross), 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wake-bar[data-crossed] { border-color: rgb(var(--cross)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hud-status--health[data-change]::after { animation: health-by 1.9s var(--ease-out) both; }
+  .hud-status--health[data-change="loss"]:not([data-low]) { animation: health-struck 0.7s ease-out; }
+  .hud-status--health[data-change="gain"]:not([data-low]) { animation: health-mended 1.1s ease-out; }
+  .place-card:not([hidden]) { animation: rise-in 0.32s var(--ease-out); }
+  .hud-heal .hud-button { animation: pop-in 0.26s var(--ease-out) backwards; }
+  #trail:not([hidden]), .field-note:not([hidden]) { animation: fade-in 0.2s ease-out; }
+  @keyframes health-by {
+    0% { opacity: 0; transform: translateX(0.5rem); }
+    14%, 72% { opacity: 1; transform: none; }
+    100% { opacity: 0; }
+  }
+  @keyframes health-struck { 0% { box-shadow: 0 0 0 3px rgba(238, 140, 111, 0.75); } 100% { box-shadow: 0 0 0 7px rgba(238, 140, 111, 0); } }
+  @keyframes health-mended { 0%, 30% { box-shadow: 0 0 0 2px rgba(182, 211, 166, 0.6); } 100% { box-shadow: 0 0 0 6px rgba(182, 211, 166, 0); } }
+}
+/* The Log's tag where it stands over or under the Log: it nods up and down (beside it, css/main.css, from side to side). */
+@keyframes log-callout-up {
+  0%, 100% { transform: none; }
+  50% { transform: translateY(-0.2rem); }
 }

@@ -94,10 +94,10 @@ export function describeRouteWake(e) {
 /**
  * The Home estimate (systems/wake.js homeEstimate): "Home: some Wake",
  * "Home: a good deal of Wake · into Restless", "Home: free from here",
- * "Home: you are on sanctuary ground", "Home: no known route".
+ * "Home: you are here" (on sanctuary ground), "Home: no known route".
  */
 export function describeHome(h) {
-  if (h.status === 'home') return 'Home: you are on sanctuary ground';
+  if (h.status === 'home') return 'Home: you are here';
   if (h.status !== 'ok') return 'Home: no known route';
   if (h.wake === 0 && !h.health) return 'Home: free from here';
   if (exact) return `Home ${signed(h.wake)} Wake${healthPart(h)}`;
