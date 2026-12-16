@@ -74,7 +74,7 @@ function flicker(T) {
     - 0.8 * pow(max(0.0, sin(T * 0.71 + 2.0 * sin(T * 0.23))), 12.0);
 }
 /** How the living are set off from the land (glsl floats): the light along their edges, and how much their own colour is lifted. */
-const LIVING = Object.freeze({ edge: '0.5', lift: '0.6' });
+const LIVING = Object.freeze({ edge: '0.52', lift: '0.75' });
 /**
  * The wanderer's model is cut fine, and drawn small: lit facet by facet it breaks into pale specks, and the lantern in
  * its own hand bleaches it. So its facets are eased towards its whole round shape (`form`: how far), the light along

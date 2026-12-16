@@ -31,6 +31,8 @@ export function isCoarsePointer() {
 /**
  * Render and animation settings for a resolved quality `tier` ('high' | 'balanced' | 'low').
  * `coarse`: true on touch/mobile screens.
+ * `antialias` is the canvas's for good, set when it is made: a phone draws fewer pixels than its screen has, so
+ * without it every tree and hex edge is a staircase. Only a game started on Low goes without.
  */
 export function qualityProfile(tier, { coarse = isCoarsePointer() } = {}) {
   switch (tier) {
