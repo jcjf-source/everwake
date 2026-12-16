@@ -20,7 +20,7 @@ export const SEALS = Object.freeze(['stone', 'thorn', 'iron']);
 /** The phases' names, where the rules don't give them (data/enemies.js `staged`). */
 export const PHASE_NAMES = Object.freeze(['The ward', 'The three seals', 'The last watch']);
 
-/** Where each phase ends, as shares of its health: `[2/3, 1/3]`. */
+/** Where each phase ends, as shares of its health, as the data has them. */
 export const thresholdsOf = (def) => (def?.phases ?? []).map((ph) => ph.below);
 
 // ---------------------------------------------------------------- the place
