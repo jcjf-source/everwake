@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### More room for the map on phones and tablets
+- The Wake meter, Home and the turn count share one slim row. Home still has a full-height tap target. Weather takes up space only when there is a message.
+- Long return costs wrap so you can see how much health the walk home will take. Inside a cave or ruin, the same strip shows the way out and how many chambers you have opened.
+
 ### Clearer card artwork
 - Removed the numbered diamonds and effect badges from cards. Energy costs, bonuses and play limits appear under the name. Damage, block and status effects are written out. Weapon moves also show their values in plain text.
 - When a large draw leaves a very narrow strip of each card visible, its name runs along the edge. Hold or hover to see the full card.

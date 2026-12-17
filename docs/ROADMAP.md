@@ -314,6 +314,9 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 - [x] Draw less for the same picture: one draw a frame, only what is in sight, lights and water that show, quicker start-up; with tools that compare two builds pixel by pixel.
 - [ ] Try it on real phones in Chrome and Firefox, and read the frame rate there.
 
+## Mobile map (2026-12-17)
+- [x] Fit the Wake, Home and turn count in one slim row on phones and tablets. Keep the full touch target, route costs, weather warnings and cave exit visible.
+
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.
 2. Work only on the selected task and its necessary dependencies. If a dependency is missing, stop and report it rather than building unrelated features.

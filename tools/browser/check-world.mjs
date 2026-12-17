@@ -274,6 +274,24 @@ async function verifyMoment(name, w, h, isTouch) {
   // The Home line (the Wake bar) plans the walk home from out here: a press shows the route, a second walks it.
   const before = (await playerState()).turn;
   check(await ev(`!document.getElementById('home-estimate').disabled`), `away from the sanctuary the Home line can be pressed: "${await text('home-estimate')}"`);
+  if (isTouch) {
+    const strip = await ev(`(() => {
+      const rect = id => document.getElementById(id).getBoundingClientRect();
+      const bar = rect('wake-bar'), meter = rect('wake-meter'), home = rect('home-estimate'), turn = rect('turn-chip');
+      const weather = document.getElementById('weather-line');
+      const row = document.querySelector('.wake-bar__row').getBoundingClientRect();
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      return {
+        oneRow: meter.left >= bar.left && meter.right <= home.left && home.right <= turn.left && turn.right <= bar.right
+          && row.height <= 2.75 * rem + 1 && meter.height <= 1.65 * rem,
+        compact: weather.hidden ? bar.height <= row.height + 2 : rect('weather-line').height > 0,
+        tappable: home.height >= 44 && document.elementFromPoint(home.x + home.width / 2, home.y + home.height / 2)?.id === 'home-estimate',
+      };
+    })()`);
+    check(strip.oneRow, 'the Wake meter, Home and the turn fit side by side in one touch row');
+    check(strip.compact, 'the strip makes room for weather only when there is a message');
+    check(strip.tappable, 'Home keeps a clear tap target at least 44 px tall');
+  }
   await clickEl('#home-estimate');
   const planned = await text('selection-readout');
   check(/^Route to Sanctuary · \d+ steps?/.test(planned) && (await playerState()).turn === before, `the first press plans the way home: "${planned}"`);
