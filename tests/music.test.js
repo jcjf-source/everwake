@@ -101,7 +101,7 @@ function anything() {
   });
 }
 /** An audio context that makes anything, and an Audio element that only keeps what it is told. */
-function fakeAudio() {
+function fakeAudio(battle = {}) {
   const made = [];
   const voices = [];
   let latest = null;
@@ -112,8 +112,13 @@ function fakeAudio() {
         const v = { start(at, from) { v.at = at; v.from = from; voices.push(v); }, stop(at = 0) { v.until = at; }, connect: () => anything(), disconnect() {} };
         return v;
       },
-      // (The bytes are the track's URL; every track is eight bars of two seconds.)
-      decodeAudioData: async (url) => ({ url, duration: 16, length: 64000, numberOfChannels: 2 }), sampleRate: 4000, state: 'running', destination: anything(), resume() {}, suspend() {},
+      // The bytes stand for the URL. A real loop has a quarter-second of tail past its join.
+      decodeAudioData: async (url) => {
+        const track = Object.values(battle).find((tr) => tr.url === url);
+        const duration = track?.loopEnd ? track.loopEnd + 0.25 : 16;
+        return { url, duration, length: Math.round(duration * 4000), numberOfChannels: 2 };
+      },
+      sampleRate: 4000, state: 'running', destination: anything(), resume() {}, suspend() {},
         createBuffer: (c, n) => ({ getChannelData: () => new Float32Array(n) }) };
       this.own = own;
       return new Proxy(own, { get: (t, k) => (k in t ? t[k] : typeof k === 'symbol' ? undefined : () => anything()) });
@@ -197,9 +202,9 @@ test('into a new world the title track plays on to its end, then the calm ones; 
 // ---- The battle's tracks: decoded, looping, changing on the bar.
 const BATTLE = Object.fromEntries(['fight', 'keeper', 'boss1', 'boss2', 'boss3'].map((name) => [name, { url: name, bpm: 120, beatsPerBar: 4, loopStart: 0, loopEnd: 16 }]));
 /** An engine on the stand-ins, unlocked, its calm track sounding; `gone`: URLs the server does not have. */
-function engine(t, { gone = [], offline = [], storage = null } = {}) {
+function engine(t, { gone = [], offline = [], storage = null, battle = BATTLE } = {}) {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
-  const fake = fakeAudio();
+  const fake = fakeAudio(battle);
   const before = { AudioContext: globalThis.AudioContext, Audio: globalThis.Audio, fetch: globalThis.fetch };
   const fetched = [];
   Object.assign(globalThis, {
@@ -211,7 +216,7 @@ function engine(t, { gone = [], offline = [], storage = null } = {}) {
     },
   });
   t.after(() => Object.assign(globalThis, before));
-  const m = createMusic({ storage, seed: 0, tracks: { calm: ['calm-a', 'calm-b', { url: 'set-out', first: true }], high: ['high-1'], title: 'title', hound: 'hound', wayDown: 'way-down', battle: BATTLE } });
+  const m = createMusic({ storage, seed: 0, tracks: { calm: ['calm-a', 'calm-b', { url: 'set-out', first: true }], high: ['high-1'], title: 'title', hound: 'hound', wayDown: 'way-down', battle } });
   m.unlock();
   fake.el('calm-a').emit('playing');
   assert.equal(m.track, 'calm-a');
@@ -309,6 +314,53 @@ test('the catalogue ships complete, with sample attribution and gapless headers 
     assert.ok(head.includes('tonejs-instruments') && head.includes('creativecommons.org/licenses/by/3.0/'), name);
     assert.ok(head.includes('Info') && head.includes('LAME'), name);
   }
+});
+
+for (const name of Object.keys(BATTLE)) {
+  test(`the recorded opening of ${name} plays from its first sample in battle and in the Menu`, async (t) => {
+    const { battle } = recordings((file) => file);
+    const { m, voices, settled } = engine(t, { battle });
+    m.setBattle(name);
+    await settled();
+    assert.equal(voices.at(-1).buffer.url, battle[name].url);
+    const first = voices.at(-1);
+    assert.deepEqual([first.from, first.loopStart, first.loopEnd], [0, battle[name].loopStart, battle[name].loopEnd]);
+    m.setBattle(null);
+    assert.equal(m.audition(battle[name].url), true);
+    await settled();
+    assert.notEqual(voices.at(-1), first);
+    assert.equal(voices.at(-1).buffer.url, battle[name].url);
+    assert.equal(voices.at(-1).from, 0);
+  });
+}
+
+test('the map clears for the first hit but can still be heard as a fight resumes', async (t) => {
+  const { m, el, pass, settled } = engine(t);
+  m.setBattle('fight');
+  await settled();
+  t.mock.timers.tick(300); // Includes the 150 ms grace period before pausing a stream.
+  assert.equal(el('calm-a').paused, true);
+  pass(5);
+  m.setBattle(null);
+  pass(5);
+  m.setBattle('fight');
+  t.mock.timers.tick(300);
+  assert.equal(el('calm-a').paused, false);
+  t.mock.timers.tick(600);
+  assert.equal(el('calm-a').paused, true);
+});
+
+test('phase changes in the shipped recordings stay on the first downbeat after a loop', async (t) => {
+  const { battle } = recordings((file) => file);
+  const { m, pass, settled, voices } = engine(t, { battle });
+  m.setBattle('boss1');
+  await settled();
+  const { loopEnd, beatsPerBar, bpm } = battle.boss1;
+  pass(loopEnd + 0.2);
+  m.setBattle('boss2');
+  assert.equal(voices.at(-1).buffer.url, battle.boss2.url);
+  assert.equal(voices.at(-1).from, 0);
+  assert.ok(Math.abs(voices.at(-1).at - (loopEnd + beatsPerBar * 60 / bpm)) < 1 / 44100);
 });
 
 test('a fight’s track takes over once it is ready, the map’s waits where it was, and the next fight takes it up at the bar', async (t) => {

@@ -76,7 +76,7 @@ const TRACK_HANDOVER = 6;
  * A battle's changes, in seconds: its track in (from the top, on the beat; taken up again, softer) and the map's out
  * under it; its track out and the map's back in; and from one phase to the next, from the bar line.
  */
-const FIGHT = Object.freeze({ top: 0.05, again: 0.7, mapOut: 1.2, out: 2.6, mapIn: 4, phaseIn: 0.02, phaseOut: 0.4 });
+const FIGHT = Object.freeze({ top: 0.05, again: 0.7, mapOut: 0.09, out: 2.6, mapIn: 4, phaseIn: 0.02, phaseOut: 0.4 });
 /** Into the Way Down; listening from the Menu; and the music coming back out of silence. */
 const WAY_DOWN = Object.freeze({ in: 0.3, out: 1.6 });
 // Equal ramps keep a run of rapid Play presses from stacking several loud previews.
@@ -410,7 +410,15 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     return x < p.end ? x : p.start + ((x - p.start) % (p.end - p.start));
   }
   /** The last bar line at or before `x` in `p`'s track: bars are counted from where its loop starts, both ways. */
-  const barBefore = (p, x) => (p.bar ? Math.max(p.start % p.bar, p.start + Math.floor((x - p.start) / p.bar + 1e-6) * p.bar) : x);
+  function barBefore(p, x) {
+    if (!p.bar) return x;
+    // The MP3 loop point is rounded to a 44.1 kHz sample. A bar a fraction of a
+    // sample before zero is the downbeat, or we'd skip the entire opening bar.
+    const sample = 1 / 44100;
+    const line = p.start + Math.floor((x - p.start + sample) / p.bar) * p.bar;
+    if (Math.abs(line) < sample) return 0;
+    return line < 0 ? line + p.bar : line;
+  }
   /** The time `voice` next comes to a bar line (the loop's end is one). */
   function nextBarLine(p, voice) {
     const t = ctx.currentTime + BAR_LEAD;
@@ -468,7 +476,11 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   function times(old, p) {
     if (listening) return AUDITION;
     if (!p) return { in: 0, out: falling || 1 };
-    if (!p.el) return { in: p.left === null ? FIGHT.top : FIGHT.again, out: FIGHT.mapOut };
+    // Clear the outgoing low end for the opening hit. When resuming
+    // mid-piece, crossfade for the full length of the gentler rise.
+    if (!p.el) return p.left === null
+      ? { in: FIGHT.top, out: FIGHT.mapOut }
+      : { in: FIGHT.again, out: FIGHT.again };
     if (p === players.wayDown) return WAY_DOWN;
     if (!old) return { in: live ? FROM_SILENCE : TRACK_FADE, out: 0 };
     return old.el ? { in: TRACK_FADE, out: TRACK_FADE } : { in: FIGHT.mapIn, out: FIGHT.out };

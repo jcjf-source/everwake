@@ -100,6 +100,16 @@ try {
     music.audition(t.url); await new Promise(r => setTimeout(r, 110));
   }`, 'Where Shadows Root', 2500);
   await check('Close music menu', 'music.setMap({sanctuary:true}); music.audition(null)', 'A Fire Kept');
+  // Exercise both entrances to Steel, then give each Warden change a full
+  // bar to land and leave time to measure the music on the far side.
+  await check('First fight', 'music.setBattle("fight")', 'Steel on the Hill');
+  await check('Back to the map', 'music.setMap({country:"emberwood"}); music.setBattle(null)', 'Cinders in the Crown');
+  await check('Fight resumes', 'music.setBattle("fight")', 'Steel on the Hill');
+  await check('The approach', 'music.setTense(4); music.setBattle(null)', 'Riven Earth');
+  await check('First watch', 'music.setBattle("boss1")', 'The Stair-warden I');
+  await check('Three seals', 'music.setBattle("boss2")', 'The Stair-warden II');
+  await check('Last watch', 'music.setBattle("boss3")', 'The Stair-warden III');
+  await check('Warden falls', 'music.playWayDown(); music.setBattle(null)', 'The Way Down');
 } finally {
   await s.close();
 }
