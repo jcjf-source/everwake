@@ -9,24 +9,29 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
+import bow
+import choir
+import horns
+import lute
 import mix
 import resonance
 import sampler
+import strike
 from sampler import SR
 from theory import lead, parse_chords, parse_line
 
 # The orchestra: samples, players, seat (pan, breadth, distance), level (dB), range, and release (s).
 ORCHESTRA = {
-    'violins': ('violins', 2, -0.42, 0.8, 'near', 1.5, 'G3', 'D7', 0.25),
+    'violins': ('violins', 2, -0.30, 0.9, 'near', -0.6, 'G3', 'D7', 0.25),
     'violins2': ('violins', 2, -0.18, 0.8, 'near', -1.0, 'G3', 'A6', 0.25),
     'violas': ('violas', 2, 0.16, 0.7, 'near', -2.0, 'C3', 'D6', 0.25),
     'cellos': ('cellos', 2, 0.36, 0.6, 'near', 0.0, 'C2', 'A5', 0.28),
     'basses': ('basses', 3, 0.48, 0.5, 'near', -1.0, 'C1', 'C4', 0.30),
     'violin': ('violin', 1, -0.22, 0.4, 'near', -2.0, 'G3', 'C7', 0.25),
     'cello': ('cellos', 1, 0.18, 0.4, 'near', -1.5, 'C2', 'A5', 0.30),
-    'solo': ('solo', 1, 0.07, 0.4, 'near', -0.5, 'C2', 'C5', 0.34),
-    'nylon': ('nylon', 1, -0.35, 0.7, 'near', -6.4, 'E2', 'A5', 0.38),
-    'guitar': ('guitar', 1, 0.4, 0.7, 'near', -7.2, 'E2', 'A5', 0.38),
+    'solo': ('solo', 1, 0.07, 0.6, 'near', -2.8, 'C2', 'C5', 0.34),
+    'nylon': ('nylon', 1, -0.20, 0.78, 'near', -6.5, 'E2', 'A5', 0.38),
+    'guitar': ('guitar', 1, 0.29, 0.78, 'near', -7.2, 'E2', 'A5', 0.38),
     'harp': ('harp', 1, -0.55, 0.6, 'mid', -6.0, 'C1', 'G7', 0.5),
     'horns': ('horn', 4, -0.34, 0.8, 'mid', 0.5, 'B1', 'F5', 0.25),
     'horn': ('horn', 1, -0.28, 0.5, 'mid', -1.0, 'B1', 'F5', 0.25),
@@ -39,7 +44,7 @@ ORCHESTRA = {
     'clarinet': ('clarinet', 1, -0.14, 0.5, 'mid', -6.0, 'D3', 'G6', 0.2),
     'bassoon': ('bassoon', 1, 0.14, 0.5, 'mid', -4.5, 'Bb1', 'D5', 0.2),
     'recorder': ('recorder', 1, -0.05, 0.5, 'mid', -3.5, 'F4', 'G6', 0.2),
-    'choir': ('choir', 1, -0.05, 1.0, 'far', -6.6, 'D2', 'A5', 0.40),
+    'choir': ('choir', 1, -0.05, 1.0, 'far', -2.2, 'D2', 'A5', 0.40),
     'organ': ('organ', 1, 0.0, 1.0, 'far', -7.0, 'C2', 'C7', 0.35),
     'pedal': ('pedal', 1, 0.0, 0.8, 'far', -5.0, 'C1', 'F#3', 0.40),
     'glock': ('glock', 1, 0.30, 0.4, 'mid', -19.0, 'G5', 'C8', 0.5),
@@ -50,6 +55,7 @@ ORCHESTRA = {
 }
 # The drums' seats and levels.
 KIT = {
+    **strike.SEATS,
     'bassdrum': (0.05, 0.8, 'mid', 2.5), 'deepdrum': (0.0, 0.7, 'mid', 5.5),
     'taiko': (-0.06, 0.8, 'mid', 4.25), 'taikohi': (0.25, 0.8, 'mid', -1.0),
     'tomlow': (0.30, 0.7, 'mid', -1.0), 'tomhigh': (-0.30, 0.7, 'mid', -3.0), 'framedrum': (-0.15, 0.7, 'mid', -4.0), 'frametap': (0.2, 0.7, 'mid', -9.0),
@@ -123,10 +129,15 @@ class Piece:
                 curve = [a - shape * 0.8, mid + shape * 0.8, mid + shape * 0.4, b - shape * 1.4] if d * 60 / self.bpm > 1.1 else [a, b - shape * 0.5]
                 nxt = row[i + 1] if i + 1 < len(row) else None
                 joined = legato and nxt is not None and abs(nxt[0] - at - d) < 1e-6 and nxt[2] != pitches and not set("_'") & set(marks)
+                # A slur belongs to this phrase. Chords or other lines sharing
+                # the same player must never supply the neighbouring pitch.
+                single = len(pitches) == 1
                 for p in pitches:
+                    approach = row[i - 1][2][0] - p if last and single and len(row[i - 1][2]) == 1 else 0
+                    depart = nxt[2][0] - p if joined and single and len(nxt[2]) == 1 else 0
                     self.add(one, beat=beat, d=d, pitch=p + up + self.step, curve=curve, art='short' if "'" in marks else art,
                              legato=bool(last and legato), into=joined, bite=bite or '^' in marks or ('>' in marks and one in BITES),
-                             approach=row[i - 1][2][0] - p if one == 'solo' and last else 0)
+                             approach=approach, depart=depart)
                 last = joined
         return bar + int(round(total / self.beats))
 
@@ -303,6 +314,8 @@ class Piece:
                 return sampler.swell(inst[1:], n['curve'][0], n['seconds'])
             deep = inst == '@deepdrum'
             dyn = float(np.clip(n['curve'][0] + sampler.spread(rng, 0.018), 0.03, 1))
+            if inst[1:] in strike.SEATS:
+                return strike.sound(inst[1:], dyn, rng, n['rate'], self.drumhead, self.boom)
             if inst == '@taiko':
                 return resonance.skins(dyn, rng, n['rate'], self.drumhead, self.boom)
             return sampler.drum(inst[1:], dyn, rng,
@@ -316,6 +329,15 @@ class Piece:
             release = 1.5  # The last chord is let go slowly.
         if inst == 'sub':
             return resonance.pedal(pitch, seconds, curve, release, rng)
+        if inst == 'choir':
+            return choir.sing(pitch, seconds, curve, rng, art, n['legato'], n['into'], n.get('approach', 0), release)
+        if art == 'sus' and not n['bite']:
+            if inst in bow.DESKS:
+                return bow.sing(inst, pitch, seconds, curve, rng, n['legato'], n['into'],
+                                n.get('approach', 0), n.get('depart', 0), release)
+            if inst in ('horn', 'horns'):
+                return horns.play(pitch, seconds if n['into'] else max(.12, seconds - .098), curve, rng, players,
+                                  n['legato'], .17 if n['into'] else max(release, .41), seconds < .45, n.get('approach', 0))
         if art == 'roll':
             return sampler.held('timpani.roll', pitch, seconds, curve, rng, release=0.5, detune=0, loose=0.002)
         if inst == 'timpani':
@@ -324,8 +346,10 @@ class Piece:
             pluck = inst in ('nylon', 'guitar')
             if art == 'damp':
                 ring = min(seconds, ring) if ring is not None else seconds
-            return sampler.struck(name + '.sus', pitch, curve[0], rng, players=1, detune=2 if pluck else 0,
-                                  loose=0.009 if pluck else 0.004, seconds=ring, damp=0.085 if pluck else 0.2)
+            if pluck:
+                return lute.pluck(name, pitch, curve[0], rng, ring)
+            return sampler.struck(name + '.sus', pitch, curve[0], rng, players=1, detune=0,
+                                  loose=0.004, seconds=ring, damp=0.2)
         if art in ('short', 'pizz'):
             key = name + ('.pizz' if art == 'pizz' else '.spic' if name + '.spic' in sampler.ARTS else '.stac')
             return sampler.struck(key, pitch, curve[0], rng, players=players, seconds=max(seconds, 0.16) if art == 'short' else None, damp=0.09)
