@@ -1681,14 +1681,18 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
    * Make the terrain's meshes right for `frame`: kept if they already are, else filled again. A
    * frame may offer more than it shows (`frame.wider()`: `{ cells, clearings }` a little past the
    * screen's edge), and is then filled from that, so the frames that follow can keep the meshes.
-   * A frame with `bare` ground (the battle scene) is always filled.
+   * A frame with `bare` ground (the battle scene) has no more to offer, and is filled again if it is in any way another:
+   * its cells, what they are clear of, or the ground itself (its `tileAt` another function).
    */
+  function bareKey(frame) {
+    return [contentKey(frame), frame.stage ? 'stair' : 'bare', ...frame.cells.map((h) => `${h.q},${h.r}`), ...(frame.clearings ?? []).map(clearingKey)].join(';');
+  }
   function terrain(frame) {
-    const key = frame.bare ? null : contentKey(frame);
+    const key = frame.bare ? bareKey(frame) : contentKey(frame);
     const fog = frame.fog ?? null;
     const has = frame.has ?? null;
     const fogRev = fog?.revision ?? 0;
-    if (kept && key !== null && kept.key === key && kept.fog === fog && kept.tileAt === frame.tileAt && kept.has === has
+    if (kept && kept.key === key && kept.fog === fog && kept.tileAt === frame.tileAt && kept.has === has
       && frame.cells.every((h) => kept.cells.has(fogKey(h.q, h.r)))
       && (frame.clearings ?? []).every((c) => kept.clearings.has(clearingKey(c)))) {
       if (kept.fogRev !== fogRev && fog) {
@@ -1697,12 +1701,12 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       }
       return;
     }
-    const wider = key !== null ? frame.wider?.() ?? null : null;
+    const wider = frame.bare ? null : frame.wider?.() ?? null;
     const cells = wider?.cells ?? frame.cells;
     const clearings = wider?.clearings ?? frame.clearings ?? [];
     const built = fill(frame, cells, clearings);
     shade(built.box);
-    kept = key === null ? null : {
+    kept = {
       key, fog, fogRev, tileAt: frame.tileAt, has,
       cells: new Set(cells.map((h) => fogKey(h.q, h.r))), clearings: new Set(clearings.map(clearingKey)),
       veilMap: built.veilMap, waters: built.waters, isLand: built.isLand,

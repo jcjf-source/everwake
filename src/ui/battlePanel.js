@@ -200,6 +200,15 @@ export function createBattlePanel(el, handlers, report) {
     }
     return gl;
   }
+  /** The ground fought on (battleArt.js battleTileAt): the same function for as long as it is the same ground, so the WebGL scene can keep its meshes (glTerrain.js `terrain`). */
+  let tiles = null;
+  function tilesOf({ ground, worldOrigin, worldTileAt, worldHas }) {
+    const at = `${worldOrigin?.q},${worldOrigin?.r}`;
+    if (!tiles || tiles.ground !== ground || tiles.at !== at || tiles.worldTileAt !== worldTileAt || tiles.worldHas !== worldHas) {
+      tiles = { ground, at, worldTileAt, worldHas, tileAt: battleTileAt(ground, worldOrigin, worldTileAt, worldHas) };
+    }
+    return tiles.tileAt;
+  }
   /** While the scene is open the water and the wind move on, paced by the quality tier. */
   let ambient = false;
   const ambientDue = createFrameGate();
@@ -422,7 +431,7 @@ export function createBattlePanel(el, handlers, report) {
       plateOver = Infinity;
       plateDirty = true;
     }
-    const tileAt = battleTileAt(data.ground, data.worldOrigin, data.worldTileAt, data.worldHas);
+    const tileAt = tilesOf(data);
     lastView = g ? lineupTiltView(line, width, height, plateRoom, data.ground.terrain, cover, titleEl ? Math.max(0, titleEl.getBoundingClientRect().bottom - el.canvas.getBoundingClientRect().top) : 0, slots.length, tileAt) : lineupView(line, width, height, plateRoom, cover);
     plateFloor = height - cover - PLATE_GAP;
     const tops = topBoxes();
