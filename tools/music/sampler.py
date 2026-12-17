@@ -17,8 +17,6 @@ import soundfile as sf
 from numba import njit
 from scipy.signal import butter, resample_poly, sosfilt, sosfiltfilt
 
-import choir
-
 SR = 44100
 SPAN = 23.0  # How many dB lie between the softest note and the loudest.
 CTRL = 64  # Samples between points of a note's loudness curve.
@@ -79,7 +77,7 @@ ARTS = {
 LAYER = {'ppp': 0, 'pp': 1, 'p': 2, 'mp': 3, 'mf': 4, 'f': 5, 'ff': 6, 'fff': 7}
 
 # Samples that hold a whole section already.
-ENSEMBLES = {'violins', 'violas', 'cellos', 'choir'}
+ENSEMBLES = {'violins', 'violas', 'cellos'}
 
 # The timpani's samples are not named by pitch: the principal mode of each, measured, in Hz.
 TIMPANI = {1: 90.2, 2: 121.5, 3: 142.0, 4: 168.5, 5: 190.5}
@@ -222,9 +220,7 @@ def articulation(key):
         if key in _cache:
             return _cache[key]
         table = {}
-        if key.startswith('choir'):
-            table = choir.table(key)
-        elif key == 'timpani.sus':
+        if key == 'timpani.sus':
             for i, hz in TIMPANI.items():
                 root = 69 + 12 * np.log2(hz / 440)
                 layers = [files(P2 + f'Timpani/Timpani{i}_Hit_v{v}_*') for v in (1, 3, 4)]
@@ -267,10 +263,7 @@ def sample(key, ref, kind):
     with _lock:
         s = _cache.get(name)
     if s is None:
-        if key.startswith('choir'):
-            x = choir.voices(key, path, root)
-            s = Sample(x / loudness(x[:, SR // 2:SR * 3]), root, 0.12, (int(1.2 * SR), x.shape[1] - SR // 2))
-        elif key == 'timpani.roll':
+        if key == 'timpani.roll':
             x = read(path)
             x /= loudness(x[:, SR:SR * 4])
             s = Sample(x, root, 0.0, (int(1.0 * SR), int(min(8 * SR, x.shape[1] * 0.5))))
@@ -374,7 +367,7 @@ def nearest(table, pitch, k):
 def held(key, pitch, seconds, curve, rng, players=1, legato=False, release=0.22, detune=6.0, span=SPAN, loose=0.010, quick=False, approach=0):
     """A held note. `curve`: dyn at points evenly spread over the note. Returns (sound, samples of it before the beat)."""
     table = articulation(key)
-    kind = 'ring' if key == 'timpani.roll' else 'sus' if key.startswith('choir') else ARTS[key][2]
+    kind = 'ring' if key == 'timpani.roll' else ARTS[key][2]
     tail = int(release * 2.6 * SR)
     pre = int(0.16 * SR)
     body = int(seconds * SR)
