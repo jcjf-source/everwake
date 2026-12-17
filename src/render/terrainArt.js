@@ -234,6 +234,80 @@ export function drawTerrainDetails(ctx, view, tiles) {
   }
 }
 
+/** The side of the hearth glow's sprite, in pixels: the glow is smooth, so it stretches to any zoom. */
+export const GLOW_SPRITE_PX = 256;
+
+/** The hearth glow's colour stops, from the hearth out to the rim: [how far out, r, g, b, alpha]. */
+const GLOW_STOPS = Object.freeze({
+  // Full: the 2D map's hearth. Faint: under the 3D model, so the wanderer's silhouette shows against it.
+  full: [[0, 218, 174, 94, 0.46], [1, 214, 170, 90, 0]],
+  faint: [[0, 218, 174, 94, 0.04], [0.55, 214, 170, 90, 0.14], [1, 214, 170, 90, 0]],
+});
+
+/** The glow's colour at `t` (0 at the hearth, 1 at the rim and past it). */
+function glowAt(stops, t) {
+  if (t >= 1) return [stops.at(-1)[1], stops.at(-1)[2], stops.at(-1)[3], 0];
+  let i = 1;
+  while (stops[i][0] < t) i++;
+  const a = stops[i - 1];
+  const b = stops[i];
+  const k = (t - a[0]) / (b[0] - a[0]);
+  return [1, 2, 3, 4].map((j) => a[j] + (b[j] - a[j]) * k);
+}
+
+/** The hearth glow about (x, y) out to `r`, as a gradient: only where no sprite can be made. */
+function glowGradient(ctx, x, y, r, glowOnly) {
+  const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
+  for (const [t, cr, cg, cb, ca] of glowOnly ? GLOW_STOPS.faint : GLOW_STOPS.full) glow.addColorStop(t, `rgba(${cr},${cg},${cb},${ca})`);
+  return glow;
+}
+
+/**
+ * The hearth glow's pixels (RGBA, not premultiplied, `px` square): a round wash that is clear at its rim and
+ * in the corners, so the sprite's square never shows.
+ * @param {number} px
+ * @param {boolean} glowOnly the faint glow that lies under the 3D model
+ * @returns {Uint8ClampedArray}
+ */
+export function glowPixels(px, glowOnly) {
+  const stops = glowOnly ? GLOW_STOPS.faint : GLOW_STOPS.full;
+  const data = new Uint8ClampedArray(px * px * 4);
+  const mid = px / 2;
+  for (let y = 0; y < px; y++) {
+    for (let x = 0; x < px; x++) {
+      const [r, g, b, a] = glowAt(stops, Math.hypot(x + 0.5 - mid, y + 0.5 - mid) / mid);
+      data.set([r, g, b, a * 255], (y * px + x) * 4);
+    }
+  }
+  return data;
+}
+
+/** The two glows, painted once each; null where there is no canvas to paint on (Node tests). */
+const glowSprites = new Map();
+
+/**
+ * The hearth glow as a picture, made once from `glowPixels` and then drawn with drawImage. A faint radial
+ * gradient filled afresh on every repaint came out as an opaque white square in Firefox on Android while the
+ * map was dragged (seen on a Galaxy Fold, 2026-12-17). No gradient is used here at all: the pixels are set
+ * by hand, and one canvas drawn onto another is the same in every browser.
+ */
+function glowSprite(glowOnly) {
+  if (glowSprites.has(glowOnly)) return glowSprites.get(glowOnly);
+  let sprite = null;
+  if (typeof document !== 'undefined') {
+    sprite = document.createElement('canvas');
+    sprite.width = sprite.height = GLOW_SPRITE_PX;
+  } else if (typeof OffscreenCanvas !== 'undefined') sprite = new OffscreenCanvas(GLOW_SPRITE_PX, GLOW_SPRITE_PX);
+  const g = sprite?.getContext('2d') ?? null;
+  if (g) {
+    const image = g.createImageData(GLOW_SPRITE_PX, GLOW_SPRITE_PX);
+    image.data.set(glowPixels(GLOW_SPRITE_PX, glowOnly));
+    g.putImageData(image, 0, 0);
+  } else sprite = null;
+  glowSprites.set(glowOnly, sprite);
+  return sprite;
+}
+
 /**
  * The sanctuary: a warm glow, a ring of standing stones, and a hearth.
  * Drawn at every zoom level so the start is always findable. `glowOnly`:
@@ -245,15 +319,14 @@ export function drawSanctuary(ctx, view, h, { glowOnly = false } = {}) {
   const s = view.size;
 
   const rGlow = glowOnly ? s * 2.45 : s * 1.6;
-  const glow = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, rGlow);
-  // Keep the hearth lit, but let the wanderer's silhouette show against it.
-  glow.addColorStop(0, glowOnly ? 'rgba(218,174,94,0.04)' : 'rgba(218,174,94,0.46)');
-  if (glowOnly) glow.addColorStop(0.55, 'rgba(214,170,90,0.14)');
-  glow.addColorStop(1, 'rgba(214,170,90,0)');
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(c.x, c.y, rGlow, 0, Math.PI * 2);
-  ctx.fill();
+  const sprite = glowSprite(glowOnly);
+  if (sprite) ctx.drawImage(sprite, c.x - rGlow, c.y - rGlow, rGlow * 2, rGlow * 2);
+  else {
+    ctx.fillStyle = glowGradient(ctx, c.x, c.y, rGlow, glowOnly);
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, rGlow, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   if (s < DETAIL_MIN_SIZE) {
     // Small: a gold ring with a bright centre.
