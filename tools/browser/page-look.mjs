@@ -34,6 +34,7 @@ const PROBE = `(() => {
   performance.now = () => now;
   window.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(day + now); } static now() { return day + now; } };
   let seed = 1; Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  crypto.getRandomValues = (list) => { for (let i = 0; i < list.length; i++) list[i] = Math.floor(Math.random() * 4294967296); return list; };
   window.requestAnimationFrame = (f) => { const id = ++ids; frames.set(id, f); if (!held) raf(() => { if (!held && frames.has(id)) { frames.delete(id); f(now); } }); return id; };
   window.cancelAnimationFrame = (id) => { frames.delete(id); };
   window.setTimeout = (f, ms = 0, ...a) => { if (!held || typeof f !== 'function') return set(f, ms, ...a); const id = ++ids; timers.set(id, { f: () => f(...a), at: now + Math.max(0, ms) }); return id; };
