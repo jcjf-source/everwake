@@ -112,15 +112,19 @@ export function merge(parts) {
  * meshes `morphTargetInfluences`, all 0, for the caller to set: three r150
  * leaves an instanced mesh without them, though it draws them when they are there.
  * The weights are the mesh's, so every instance takes the same pose.
+ * `steady`: the pool is refilled often with mostly the same things (the figures, on every repaint): it keeps what it
+ * last sent to the GPU, and sends again only what has changed.
  */
 export class Pool {
-  constructor(scene, geo, mat, { cast = true, extras = {}, ghost = null, order = 0, cap = 8 } = {}) {
+  constructor(scene, geo, mat, { cast = true, extras = {}, ghost = null, order = 0, cap = 8, steady = false } = {}) {
     this.scene = scene;
     this.geo = geo;
     this.mat = mat;
     this.cast = cast;
     this.ghostMat = ghost;
     this.order = order;
+    this.steady = steady;
+    this.sent = {};
     this.sizes = { aVeil: 1, ...extras };
     this.n = 0;
     this.cap = 0;
@@ -195,23 +199,34 @@ export class Pool {
         this.ghost = ghost;
       }
       this.stale = false;
+      this.sent = {};
     }
     const { mesh, ghost } = this;
     mesh.count = this.n;
     mesh.visible = this.n > 0;
     if (ghost) { ghost.count = this.n; ghost.visible = this.n > 0; }
     if (this.n === 0) return;
-    mesh.instanceMatrix.updateRange.offset = 0;
-    mesh.instanceMatrix.updateRange.count = this.n * 16;
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.instanceColor.updateRange.offset = 0;
-    mesh.instanceColor.updateRange.count = this.n * 3;
-    mesh.instanceColor.needsUpdate = true;
-    for (const [name, per] of Object.entries(this.sizes)) {
-      const attr = mesh.geometry.attributes[name];
-      attr.updateRange.offset = 0;
-      attr.updateRange.count = this.n * per;
-      attr.needsUpdate = true;
+    this.send('instanceMatrix', mesh.instanceMatrix, 16);
+    this.send('instanceColor', mesh.instanceColor, 3);
+    for (const [name, per] of Object.entries(this.sizes)) this.send(name, mesh.geometry.attributes[name], per);
+  }
+
+  /** Have the part of `attr` that is filled sent to the GPU (`steady`: if it is not what is there already). */
+  send(name, attr, per) {
+    const count = this.n * per;
+    if (this.steady) {
+      const now = attr.array;
+      // (Nothing is known of what was not sent yet: NaN is like nothing.)
+      const was = this.sent[name] ??= new Float32Array(now.length).fill(NaN);
+      let i = 0;
+      while (i < count && was[i] === now[i]) i++;
+      if (i === count) return;
+      was.set(now.subarray(0, count));
     }
+    const range = attr.updateRange;
+    range.offset = 0;
+    // (three puts −1 here once it has sent it: what is still waiting from a fill before this one goes too.)
+    range.count = Math.max(range.count, count);
+    attr.needsUpdate = true;
   }
 }
