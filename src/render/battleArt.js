@@ -355,6 +355,8 @@ export function lineupTiltGround(view, tiles) {
   return out.length > GROUND_MAX * 3 ? tiles : out;
 }
 
+/** The picture's own hexes have no edge (one function, not a new one a repaint: glTerrain.js keeps its meshes by it). */
+const EVERYWHERE = () => true;
 /** Ground the WebGL scene keeps clear: the wedge clearing the figures stand on. */
 const lineupBare = (h) => Math.abs(h.r) <= 1 && h.q >= -1 && h.q <= 4;
 
@@ -740,7 +742,7 @@ export function drawBattle(ctx, frame) {
       stage,
       stageY: stageBase(ground) / BASE_HEX_SIZE,
       tileAt,
-      has: () => true,
+      has: EVERYWHERE,
       bare: lineupBare,
       clearings: backdrop.clearings,
       figures: [...backdrop.figures, ...figures3d],

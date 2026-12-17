@@ -41,6 +41,10 @@ html, body {
   user-select: none;
   -webkit-user-select: none;
 }
+/* Under a scene that covers the whole screen (a fight, the sanctuary) the map and its controls are taken out of the
+   picture once the scene has faded in over them (css/motion.css), and are back as it begins to fade away: what cannot
+   be seen is not kept drawn, layer on layer, beneath it. */
+body:has(> :is(.battle-dialog, .sanctuary-dialog)[open]) > .app { visibility: hidden; transition: visibility 0s 1.2s; }
 
 .world-canvas {
   position: absolute;
@@ -592,6 +596,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
     linear-gradient(to top, rgba(0, 0, 0, 0.16) 4px, transparent 0),
     #d0583f;
   animation: health-low 1.6s ease-in-out infinite;
+  will-change: opacity; /* (a layer of its own, so its glow does not have the whole status panel painted with it every frame) */
 }
 @keyframes health-low {
   50% { box-shadow: 0 0 0 3px rgba(230, 90, 70, 0.35); }
@@ -881,7 +886,7 @@ button.wake-bar__home:disabled::after { content: none; }
 .hud-log { position: relative; pointer-events: none; }
 .hud-button--pack.hud-button--log { height: 4.65rem; padding: 0.25rem 0 0.25rem; }
 .hud-button--pack.hud-button--log .hud-button__icon { width: 2.85rem; height: 2.85rem; }
-.hud-button--log[data-call] { animation: log-call 1.8s ease-in-out infinite; }
+.hud-button--log[data-call] { animation: log-call 1.8s ease-in-out infinite; will-change: opacity; } /* (a layer of its own: its ring is painted anew every frame, and only it) */
 @keyframes log-call {
   0%, 100% { outline: 2px solid rgba(173, 192, 203, 0.25); outline-offset: 2px; }
   50% { outline: 2px solid rgba(173, 192, 203, 0.95); outline-offset: 5px; }

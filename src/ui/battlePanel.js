@@ -67,6 +67,7 @@ import { cardFaceOf } from './eventText.js';
 import { createBattleHand } from './battleHand.js';
 import { createBossStage } from './bossStage.js';
 import { createFrameGate } from '../core/frameGate.js';
+import { onFrame } from '../core/frameTurn.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { glyphNode } from './glyphs.js';
 import { iconMarkup, itemIcon } from './iconArt.js';
@@ -199,6 +200,15 @@ export function createBattlePanel(el, handlers, report) {
     }
     return gl;
   }
+  /** The ground fought on (battleArt.js battleTileAt): the same function for as long as it is the same ground, so the WebGL scene can keep its meshes (glTerrain.js `terrain`). */
+  let tiles = null;
+  function tilesOf({ ground, worldOrigin, worldTileAt, worldHas }) {
+    const at = `${worldOrigin?.q},${worldOrigin?.r}`;
+    if (!tiles || tiles.ground !== ground || tiles.at !== at || tiles.worldTileAt !== worldTileAt || tiles.worldHas !== worldHas) {
+      tiles = { ground, at, worldTileAt, worldHas, tileAt: battleTileAt(ground, worldOrigin, worldTileAt, worldHas) };
+    }
+    return tiles.tileAt;
+  }
   /** While the scene is open the water and the wind move on, paced by the quality tier. */
   let ambient = false;
   const ambientDue = createFrameGate();
@@ -211,7 +221,7 @@ export function createBattlePanel(el, handlers, report) {
         gl.render(now() / 1000, ws === undefined ? undefined : ws);
       } catch (err) { report(err, 'Render failed'); }
     }
-    requestAnimationFrame(breathe);
+    onFrame(breathe);
   }
 
   /**
@@ -421,7 +431,7 @@ export function createBattlePanel(el, handlers, report) {
       plateOver = Infinity;
       plateDirty = true;
     }
-    const tileAt = battleTileAt(data.ground, data.worldOrigin, data.worldTileAt, data.worldHas);
+    const tileAt = tilesOf(data);
     lastView = g ? lineupTiltView(line, width, height, plateRoom, data.ground.terrain, cover, titleEl ? Math.max(0, titleEl.getBoundingClientRect().bottom - el.canvas.getBoundingClientRect().top) : 0, slots.length, tileAt) : lineupView(line, width, height, plateRoom, cover);
     plateFloor = height - cover - PLATE_GAP;
     const tops = topBoxes();
@@ -451,7 +461,7 @@ export function createBattlePanel(el, handlers, report) {
       fx: fxVis,
       fxExtra,
     });
-    if (g && motion && !ambient) { ambient = true; requestAnimationFrame(breathe); }
+    if (g && motion && !ambient) { ambient = true; onFrame(breathe); }
   }, report, { maxDpr: () => handlers.quality?.()?.overlayMaxDpr ?? 2 });
 
   const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
@@ -993,7 +1003,7 @@ export function createBattlePanel(el, handlers, report) {
       return;
     }
     surface.requestRepaint();
-    requestAnimationFrame(tick);
+    onFrame(tick);
   }
 
   /** Where the enemy `id` stands on the page (`{ clientX, clientY }`), or null. */
@@ -1052,7 +1062,7 @@ export function createBattlePanel(el, handlers, report) {
     if (playing) {
       fx = { t0: now(), timeline };
       lockedUntil = fx.t0 + timeline.pause;
-      requestAnimationFrame(tick);
+      onFrame(tick);
     }
     if (r.ended) {
       // The battle is over: let its last blow be seen, then hand back.

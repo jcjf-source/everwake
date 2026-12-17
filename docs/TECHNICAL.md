@@ -475,6 +475,26 @@ The main map is drawn with the tilted view; `?view=flat` draws it flat, as befor
 - **The wanderer behind trees** is drawn in its cloak's colour, once per pixel by the stencil buffer, which each frame clears.
 - **Fog** shapes are cached apart from their colours, so a change of colour is cheap. `antialias` is fixed when a canvas is made: changing the quality in play doesn't change it.
 
+### Drawing less for the same picture (2026-12-17)
+Nearly all of a phone's frame is the GPU's. These keep it down, and none may change what is drawn:
+- **Once a display frame:** what moves with the display takes its turn through `core/frameTurn.js`; the surface's repaint, the water's beat and the eases may all ask, and the scene is drawn once at the end.
+- **Shadows first:** the sky is the first thing in the one scene, so the shadow map is drawn before the canvas is touched (a tiled GPU would else store and reload the picture). The shadow map is still redrawn at every full repaint.
+- **In sight only:** `render/inSight.js` sifts the kept land for the picture. Everything still casts, through a mesh of its own shown only for the shadows' pass (`glKit.js shadowsOf`). three makes a new `shadowMap` when a lost context comes back, so `shadowsOf` is asked again then.
+- **Sent only if changed:** a `steady` `Pool` keeps what it last sent.
+- **Lights** (`glKit.js LIT_ONLY`): a light that adds exactly 0 is skipped. **Shadow reads** (`NINE_READS`): three's seventeen fall in nine texels, each read once and weighted.
+- **Water:** noise is worked out only where its factor is not 0.
+- **Start-up:** the GLB's meshes are read at first use (`glbLoader.js`); landmarks are carved ahead in a worker (`landmarkStore.js`, `landmarkWorker.js`; without module workers, as before, when first seen).
+- **The page:** a blend mode needs a stacking context near it, or the whole screen is drawn apart for every frame; `.app` is hidden under a fight and the sanctuary.
+- **Proving it:** `tools/browser/fidelity.mjs` draws set scenes on a stepped clock and compares two builds' canvases pixel by pixel, counting draws, triangles and bytes; `page-look.mjs` does the same for the page. Software GL here: the times say before against after, not a phone's frame rate.
+
+| Triangles a frame | before | after |
+|---|---|---|
+| walk, by the shore | 769k | 306k |
+| idle, forest | 294k | 178k |
+| idle, great ruin | 476k | 298k |
+
+Not checked: a real phone, Firefox or Safari.
+
 ### Interface scale and theme
 - **Scale** (`css/main.css`): sizes are in rem and the root size is `clamp(16px, 11.5px + 0.52vw, 21px)`, so the whole interface grows with the screen. `--tap` (2.75rem) is the least height of anything pressed. Card sizes in the battle hand are still set in px by `ui/handLayout.js`.
 - **Panels** use `.world-dialog` frames. In the sanctuary the station heading, navigation and section choices stay above the scrolling content.

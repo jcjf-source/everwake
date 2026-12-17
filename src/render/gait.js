@@ -178,7 +178,9 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
     if (Number.isNaN(turn.x)) turn.x = facing;
     const target = turn.x + wrapAngle(facing - turn.x);
     const before = turn.x;
-    if (dt > 0) spring(turn, target, GAIT.turnSpring, dt);
+    // (The stiffest of the springs: stepped more than about 40 ms at once it flies apart, and a phone drawing under 25 frames a
+    // second saw the figure flung round, and the map redrawn for it, long after a step. Longer frames are taken in shorter steps.)
+    for (let n = Math.max(1, Math.ceil(dt * 30 - 0.02)), i = 0; i < n; i++) spring(turn, target, GAIT.turnSpring, dt / n);
     const turnRate = dt > 0 ? (turn.x - before) / dt : 0;
 
     const pace = clamp(speed / walkPace, 0, 1.2);

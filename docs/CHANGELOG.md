@@ -5,6 +5,13 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Faster on phones, looking the same
+- **The land is drawn once a frame, and only what is on the screen.** A walk used to draw everything twice, shadows and all. Lights that reach nothing, foam that won't show and land past the screen's edge are no longer worked out.
+- **The wanderer no longer spins after a step on a slow phone.** Under about 25 frames a second its turn swung round and round, and the whole map was drawn again all the while.
+- **Quicker to start.** Models are read as they are first drawn, the game's files are asked for all at once, and landmarks are carved in the background instead of stopping the game when one comes into sight.
+- **Less for the phone to lay together.** Empty and covered layers are put away. The fight now has square corners (they were cut by three pixels), and the shadows of the HUD's buttons differ by a shade too small to see.
+- No resolution, frame rate, effect or quality setting was lowered.
+
 ### Weight of the Deep
 - All 22 pieces beyond the title and the hunt have new arrangements. A lone voice and cello open *Set Out*. Listen for their call in the horns as you cross the ridge, then for the Stair-warden to give it back one note at a time.
 - In the seven lands, listen for hooves in the Emberwood, bells under the Drownmoor and the uneven steps of the procession in the Barrow Downs. At the Cairn, a harp takes *A Fire Kept* from minor to major.

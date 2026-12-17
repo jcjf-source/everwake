@@ -20,9 +20,25 @@ const loading = window.everwakeLoading ?? { to() {}, done() {}, fail() {} };
 const breathe = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
 async function boot() {
+  // Every other module the start-up comes to, asked for at once: one at a time, each waits a trip to the server of its
+  // own, some forty in a row. (Whatever goes wrong with one is told where it is used, below.)
+  Promise.allSettled([
+    import('./ui/firstTime.js'), import('./ui/hints.js'), import('./ui/hintText.js'), import('./render/tiltView.js'),
+    import('./render/tiltRenderer.js'), import('./ui/worldFx.js'), import('./ui/collapseText.js'), import('./systems/mechanisms.js'),
+    import('./ui/mechanismText.js'), import('./render/collapseMarks.js'), import('./systems/collapse.js'), import('./render/mapFxArt.js'),
+    import('./render/gait.js'), import('./systems/landShift.js'), import('./systems/sanctuaryPrep.js'), import('./systems/hearts.js'),
+    import('./ui/momentCard.js'), import('./render/figurePlace.js'), import('./render/glTerrain.js'), import('./render/wandererLook.js'),
+    import('./ui/caveVeil.js'), import('./world/interiorGen.js'), import('./render/landmarkStore.js'), import('./render/landmarkSites.js'),
+    import('./render/atlasChart.js'), import('./systems/threat.js'), import('./ui/fieldNote.js'), import('./render/horizon.js'),
+    import('./ui/musicPanel.js'), import('./ui/sceneBanner.js'), import('./data/pois.js'), import('./ui/bearings.js'), import('./ui/atlas.js'),
+    import('./systems/keepers.js'), import('./systems/deck.js'), import('./systems/wanderer.js'), import('./systems/ledger.js'),
+    import('./systems/saga.js'), import('./ui/sagaText.js'), import('./data/ledger.js'), import('./ui/crossingVeil.js'), import('./ui/prologue.js'),
+    import('./ui/newWorldPanel.js'), import('./data/wanderer.js'), import('./ui/journalAgenda.js'), import('./ui/mapKeys.js'),
+  ]);
   loading.to(0.1, 'Waking the land…');
   const tuning = await import('./data/expeditionTuning.js');
   const { createFrameGate } = await import('./core/frameGate.js');
+  const { atFrameEnd, onFrame } = await import('./core/frameTurn.js');
   const { createQualityController, createFrameGovernor, QUALITY_MODES } = await import('./core/quality.js');
   WORLD_RADIUS = tuning.WORLD.radius;
   const WAKESTORM_WARN = tuning.WAKESTORM.warn;
@@ -476,7 +492,7 @@ async function boot() {
   window.addEventListener('resize', () => {
     insideSafe = null;
     // (A phone turned on its side is another picture: composed again, at the player's own zoom if they chose one.)
-    if (game.interior) requestAnimationFrame(() => requestAnimationFrame(() => { insideSafe = null; insideFresh = true; refresh(); }));
+    if (game.interior) onFrame(() => onFrame(() => { insideSafe = null; insideFresh = true; refresh(); }));
   });
   /** Whether the heart of the place (`key`) was in sight at the last refresh: its first sight is a moment. */
   let heartSight = { key: null, seen: false };
@@ -515,7 +531,15 @@ async function boot() {
   if (slot.status === 'unavailable') saveStatus = { state: 'unavailable', error: slot.error };
   else if (damaged) saveStatus = { state: 'held' };
   else if (slot.status === 'ok') saveStatus = { state: 'saved', turn: slot.game.clock.turn };
+  // The great landmarks the wanderer nears are carved ahead of their being seen (render/landmarkStore.js).
+  const [{ warmLandmarks }, { landmarkModel }] = gl ? await Promise.all([import('./render/landmarkStore.js'), import('./render/landmarkSites.js')]) : [{}, {}];
+  const LANDMARK_AHEAD = 22; // hexes: they are sighted from up to 15 (data/sighting.js)
+  const aheadOf = () => {
+    if (gl && !game.interior) warmLandmarks(world.pois.filter((p) => (p.type === 'lair' || p.type === 'lookout') && (hexDistance(p, player.position) <= LANDMARK_AHEAD || memory.isKnown(p)))
+      .map((poi) => landmarkModel({ poi, left: 1 }).key));
+  };
   useGame(slot.status === 'ok' ? slot.game : newGame(urlSeed ?? randomSeed()));
+  aheadOf();
   writeSeedToUrl(world.seed);
 
   /** Deferred save flag: while auto-walking a route, save once the walk pauses or ends (and on page hide). */
@@ -589,6 +613,15 @@ async function boot() {
     if (!h || (!memory.isKnown(h) && !memory.isSighted(h))) return null;
     const s = poiState(game, h);
     return s && isStirred(game, h) ? { ...s, stirred: true } : s;
+  };
+  // The same for the map's own repaints, each place worked out once: a frame asks after every hex in view, some several
+  // times, and a drag is nothing but frames. Forgotten whenever something may have changed (an action, a refresh, another game).
+  const poisDrawn = new Map();
+  const poiDrawn = (h) => {
+    const key = h.q * 65536 + h.r;
+    let s = poisDrawn.get(key);
+    if (s === undefined) poisDrawn.set(key, s = poiInfo(h));
+    return s;
   };
   /** A site sighted from afar whose ground is not mapped yet (W05): its POI state, or null. */
   const sightedInfo = (h) => (h && memory.isSighted(h) && !memory.isKnown(h) ? poiState(game, h) : null);
@@ -755,6 +788,7 @@ async function boot() {
   function act(action) {
     const was = { kept: keptCount(), inBattle: !!game.battle, active: game.expedition?.status === 'active', gear: gearNews.gearCounts(game.player.inventory) };
     const result = turns.perform(game, action);
+    poisDrawn.clear();
     lastEvents = result.ok ? result.events : [];
     if (lastEvents.some((e) => e.type === 'wakeBand')) bandCrossed = true;
     feelWakestorm(lastEvents);
@@ -909,7 +943,7 @@ async function boot() {
         noWay: ui.noWay,
         fog: sp.memory,
         nodeAt: cave ? NOTHING : nodeInfo,
-        poiAt: cave ? NOTHING : poiInfo,
+        poiAt: cave ? NOTHING : poiDrawn,
         sighted: cave ? [] : sightedSites(),
         anomalies: cave ? { known: [], shimmers: [], waking: [], next: [], wakingKind: null } : anomalyView(cells),
         leads: cave ? { circles: [], remains: [] } : leadView(),
@@ -996,10 +1030,14 @@ async function boot() {
     if (age >= 1) { wisp = null; return null; }
     return { seed: wisp.seed, age };
   }
+  // While it has nothing on it, it is hidden: an empty layer over the whole screen is still blended over the map by a
+  // phone's compositor for every frame the map draws. (Drawn on and shown in the same frame, so nothing flashes.)
+  let skyHidden = false;
   const sky = attachCanvasSurface(
     weatherCanvas,
     (ctx, width, height) => {
       const now = performance.now();
+      let bare = !!gl?.hasWeather;
       if (gl?.hasWeather) {
         // WebGL draws the weather itself; this canvas only draws the rare wisp.
         ctx.clearRect(0, 0, width, height);
@@ -1015,13 +1053,16 @@ async function boot() {
       const w = wispNow(now);
       wispShown = !!w;
       const viewNow = (w || mapFx.length) ? mainView(width, height) : null;
+      if (w) bare = false;
       if (w) wispArt.drawWisp(ctx, width, height, wispArt.wayOnScreen(viewNow, game.player.position, world.pass.at), w.age, w.seed, { motion });
       mapFx = mapFxArt.pruneMapFx(mapFx, now);
       mapFxShown = mapFx.length > 0;
+      if (mapFxShown) bare = false;
       if (mapFxShown) mapFxArt.drawMapFx(ctx, viewNow, mapFx, now);
       // Inside, the marks live (render/interiorMarks.js): the heart's beacon, a chamber's shimmer, a nook's twinkle,
       // the mouth's breath, and the bursts of what was opened (not started under a panel: they wait for the map).
       if (motion && game.interior && insideMarks.length + markBursts.length) {
+        bare = false;
         markBursts = pruneBursts(markBursts, now);
         const inView = viewNow ?? mainView(width, height);
         if (insideFall) drawCollapseMarks(ctx, inView, insideFall, { now, motion: true, place: spaceKey, figure: glideAt(now) ?? { from: standing() } });
@@ -1029,6 +1070,7 @@ async function boot() {
           t: now / 1000, now, motion: true, arch: !gl, urgent: !!insideFall?.falling, bursts: mapClearSince(now) > BURST_AFTER_PANEL_MS ? markBursts : [], safe: safeInside(), width, height,
         });
       }
+      if (bare !== skyHidden) { skyHidden = bare; weatherCanvas.style.visibility = bare ? 'hidden' : ''; }
     },
     report,
     { maxDpr: () => quality.profile.weatherMaxDpr },
@@ -1075,11 +1117,12 @@ async function boot() {
         }
         const workMs = performance.now() - t0;
         const targetFps = Math.max(doAmbient ? ambientFps : 0, doSky ? skyFps : 0) || ambientFps;
-        governor.record(now, workMs, 1000 / targetFps);
+        // (The land itself is drawn at the end of the frame, once whoever asked: render/glTerrain.js. Its time is part of the work.)
+        atFrameEnd(() => governor.record(now, workMs + (doAmbient && gl ? gl.paintMs : 0), 1000 / targetFps));
       }
-      requestAnimationFrame(tick);
+      onFrame(tick);
     };
-    requestAnimationFrame(tick);
+    onFrame(tick);
   } else {
     // Reduced motion: nothing else redraws the sky on its own, so a wisp's fade in and out is stepped here, slowly.
     setInterval(() => {
@@ -1117,10 +1160,10 @@ async function boot() {
       const t = glide.easeInOut(glide.progress(camGlide.start, glide.CAMERA_GLIDE_MS, performance.now()));
       const g = camGlide;
       setCamera(camera.clampCamera({ ...cam, x: g.fromX + (g.toX - g.fromX) * t, y: g.fromY + (g.toY - g.fromY) * t }));
-      if (t < 1) requestAnimationFrame(tick);
+      if (t < 1) onFrame(tick);
       else camGlide = null;
     };
-    requestAnimationFrame(tick);
+    onFrame(tick);
   }
 
   function updateCamera(next) {
@@ -1156,9 +1199,9 @@ async function boot() {
         return;
       }
       setCamera({ ...cam, x: cam.x + dx * share, y: cam.y + dy * share });
-      requestAnimationFrame(tick);
+      onFrame(tick);
     };
-    requestAnimationFrame(tick);
+    onFrame(tick);
   }
 
   function setCamera(next) {
@@ -1259,9 +1302,9 @@ async function boot() {
       mine.vx = x.vel;
       mine.vy = y.vel;
       setCamera({ ...cam, x: x.value, y: y.value });
-      requestAnimationFrame(tick);
+      onFrame(tick);
     };
-    requestAnimationFrame(tick);
+    onFrame(tick);
   }
   /** The arrival: the camera starts wide, over the dark, and `settle` closes it on the wanderer; `done` ends it at once. */
   function arriveInside() {
@@ -1287,9 +1330,9 @@ async function boot() {
         if (ms > camera.ARRIVE.ms * 0.45) delete app.dataset.arriving; // (the HUD comes up as the camera comes to rest)
         if (ms >= camera.ARRIVE.ms) { done(); return; }
         setCamera(camera.arriveCamera(from, to, ms));
-        requestAnimationFrame(tick);
+        onFrame(tick);
       };
-      requestAnimationFrame(tick);
+      onFrame(tick);
     };
     return { settle, done };
   }
@@ -1382,7 +1425,7 @@ async function boot() {
       setCamera(camera.clampCamera(fallArt.fallCamera(falling.from, centre, ms, timing)));
       fallVeil.style.setProperty('--gloom', String(fallArt.fallGloom(ms, timing)));
       fallVeil.style.setProperty('--dark', String(Math.min(1, Math.max(0, (ms - timing.dark) / timing.fade))));
-      if (ms < end) { requestAnimationFrame(tick); return; }
+      if (ms < end) { onFrame(tick); return; }
       // Dark: back to the zoom from before, and on to the sanctuary and the report.
       const zoom = falling.zoom;
       falling = null;
@@ -1392,7 +1435,7 @@ async function boot() {
       refresh();
       liftFallVeil(timing.fade);
     };
-    requestAnimationFrame(tick);
+    onFrame(tick);
   }
   /** The dark after a fall lifts over `ms`, on the sanctuary screen. */
   function liftFallVeil(ms) {
@@ -1402,10 +1445,10 @@ async function boot() {
       if (falling) return; // (a new fall has the veil)
       const t = Math.min(1, (performance.now() - start) / ms);
       fallVeil.style.setProperty('--dark', String(1 - t));
-      if (t < 1) requestAnimationFrame(tick);
+      if (t < 1) onFrame(tick);
       else fallVeil.hidden = true;
     };
-    requestAnimationFrame(tick);
+    onFrame(tick);
   }
 
   // Music (src/audio): Everwake's own score, synthesised in the browser. It follows the game's mood
@@ -1609,6 +1652,8 @@ async function boot() {
 
   function refresh() {
     notes.clear();
+    poisDrawn.clear();
+    aheadOf();
     syncSpace();
     markInside();
     if (pendingEnd) {
@@ -2173,9 +2218,9 @@ async function boot() {
         const tick = () => {
           if (!pushing) return;
           setCamera(camera.clampCamera(fallArt.fallCamera(from, centre, performance.now() - start, timing)));
-          requestAnimationFrame(tick);
+          onFrame(tick);
         };
-        requestAnimationFrame(tick);
+        onFrame(tick);
       }
       await caveVeil.cover({ quick: !goingIn });
       // (The land's camera is put by as it was before the push.)
@@ -2520,6 +2565,7 @@ async function boot() {
     travel.stop({ silent: true });
     battlePanel.close();
     useGame(next);
+    poisDrawn.clear();
     freshWorld = false; // (saved below: from now on a new world replaces it)
     writeSeedToUrl(world.seed);
     worldPanel.showSeed(world.seed);
@@ -3225,7 +3271,7 @@ async function boot() {
       const step = Math.abs(left) < 0.004 ? left : left * 0.28;
       left -= step;
       setCamera(tilt.rotateTilt(cam, step));
-      if (left) requestAnimationFrame(ease);
+      if (left) onFrame(ease);
       // Land exactly on the sixth, so rounding never leaves the map a hair off square.
       else {
         setCamera(tilt.rotateTilt({ ...cam, angle: 0 }, Math.round((cam.angle ?? 0) / (Math.PI / 3)) * (Math.PI / 3)));
@@ -3242,7 +3288,7 @@ async function boot() {
         const target = (way > 0 ? Math.floor(now / sixth + 1e-6) + 1 : Math.ceil(now / sixth - 1e-6) - 1) * sixth;
         const idle = left === 0;
         left = target - (cam.angle ?? 0);
-        if (!motion) { left = 0; updateCamera(tilt.rotateTilt(cam, target - (cam.angle ?? 0))); } else if (idle) requestAnimationFrame(ease);
+        if (!motion) { left = 0; updateCamera(tilt.rotateTilt(cam, target - (cam.angle ?? 0))); } else if (idle) onFrame(ease);
       });
     }
   }
