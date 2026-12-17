@@ -401,6 +401,23 @@ async function verifyPhoneFan(cfg) {
   await frame();
 }
 
+/** Firefox can aim the click following touch-up at the Menu now under Flee.
+ * Reproduce that sequence even in Chrome, where the target normally stays put. */
+async function verifyFleeTap() {
+  const blocked = await ev(`(() => {
+    const b = document.querySelector('#battle-basics [data-kind="flee"]');
+    const r = b.getBoundingClientRect();
+    const p = { bubbles: true, pointerType: 'touch', pointerId: 11, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+    b.dispatchEvent(new PointerEvent('pointerdown', p));
+    b.dispatchEvent(new PointerEvent('pointerup', p));
+    return !document.getElementById('seed-button').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+  })()`);
+  check(blocked && await until(async () => !(await isOpen('battle-dialog'))) && !(await isOpen('world-dialog')), 'Flee does not tap through to the Menu');
+  await clickEl('#seed-button');
+  check(await isOpen('world-dialog'), 'the next press opens the Menu');
+  await clickEl('#world-close');
+}
+
 /**
  * A battle: a hunting wolf (a roaming one: a site's guard never attacks) beside the player opens the scene on load.
  * A card dragged onto it is played; the Attack button shows, then does; the turn ends only by End turn.
@@ -423,6 +440,10 @@ async function verifyBattle(cfg) {
   turns.perform(g, { type: 'wait' });
   if (!g.battle) { fail('the wolf did not start a battle'); return; }
   await load({ game: g });
+  if (mobile && w > h) {
+    await verifyFleeTap();
+    await load({ game: g });
+  }
   check(await isOpen('battle-dialog'), 'a battle under way opens its scene');
   const fits = await ev(`(() => { const r = document.getElementById('battle-dialog').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 0.5 && document.scrollingElement.scrollWidth <= innerWidth; })()`);
   check(fits, 'the battle scene fits the viewport');

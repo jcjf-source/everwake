@@ -5,6 +5,9 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Returning from a battle on touch screens
+- A tap on **Flee** no longer opens the Menu underneath it in Firefox. The next press works immediately.
+
 ### Fog in long expeditions
 - Fixed the white rectangles around unexplored land during storms. The fog and 2D weather now draw directly onto the map and sky. The map keeps its country colours and night shading with fewer overlapping clouds.
 

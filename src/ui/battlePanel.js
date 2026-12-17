@@ -483,15 +483,13 @@ export function createBattlePanel(el, handlers, report) {
       toastTimer = setTimeout(() => { el.message.removeAttribute('data-shown'); toastTimer = null; }, TOAST_MS + TOAST_LETTER_MS * Math.max(0, text.length - TOAST_SHORT));
     } else el.message.removeAttribute('data-shown');
   }
-  // A button acted on at touch-up can move the whole row (e.g. drinking
-  // the last potion). Catch its follow-up click even if it now lands on a
-  // pile. A new press or keyboard activation is always a separate action.
+  // Acting at touch-up can move a button or close the whole battle. Firefox
+  // can send the ensuing click to the map control under Flee, outside the
+  // stage. A new press anywhere, or a keyboard activation, is its own action.
   let handledTouch = false;
-  el.stage.addEventListener('pointerdown', () => {
-    handledTouch = false;
-    el.message.removeAttribute('data-shown');
-  }, true);
-  el.stage.addEventListener('click', (e) => {
+  el.stage.addEventListener('pointerdown', () => el.message.removeAttribute('data-shown'), true);
+  document.addEventListener('pointerdown', () => { handledTouch = false; }, true);
+  document.addEventListener('click', (e) => {
     if (!handledTouch || !e.detail) return;
     handledTouch = false;
     e.preventDefault();
