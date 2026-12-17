@@ -67,6 +67,7 @@ import { cardFaceOf } from './eventText.js';
 import { createBattleHand } from './battleHand.js';
 import { createBossStage } from './bossStage.js';
 import { createFrameGate } from '../core/frameGate.js';
+import { onFrame } from '../core/frameTurn.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { glyphNode } from './glyphs.js';
 import { iconMarkup, itemIcon } from './iconArt.js';
@@ -211,7 +212,7 @@ export function createBattlePanel(el, handlers, report) {
         gl.render(now() / 1000, ws === undefined ? undefined : ws);
       } catch (err) { report(err, 'Render failed'); }
     }
-    requestAnimationFrame(breathe);
+    onFrame(breathe);
   }
 
   /**
@@ -451,7 +452,7 @@ export function createBattlePanel(el, handlers, report) {
       fx: fxVis,
       fxExtra,
     });
-    if (g && motion && !ambient) { ambient = true; requestAnimationFrame(breathe); }
+    if (g && motion && !ambient) { ambient = true; onFrame(breathe); }
   }, report, { maxDpr: () => handlers.quality?.()?.overlayMaxDpr ?? 2 });
 
   const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
@@ -993,7 +994,7 @@ export function createBattlePanel(el, handlers, report) {
       return;
     }
     surface.requestRepaint();
-    requestAnimationFrame(tick);
+    onFrame(tick);
   }
 
   /** Where the enemy `id` stands on the page (`{ clientX, clientY }`), or null. */
@@ -1052,7 +1053,7 @@ export function createBattlePanel(el, handlers, report) {
     if (playing) {
       fx = { t0: now(), timeline };
       lockedUntil = fx.t0 + timeline.pause;
-      requestAnimationFrame(tick);
+      onFrame(tick);
     }
     if (r.ended) {
       // The battle is over: let its last blow be seen, then hand back.

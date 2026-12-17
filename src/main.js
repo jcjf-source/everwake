@@ -23,6 +23,7 @@ async function boot() {
   loading.to(0.1, 'Waking the land…');
   const tuning = await import('./data/expeditionTuning.js');
   const { createFrameGate } = await import('./core/frameGate.js');
+  const { atFrameEnd, onFrame } = await import('./core/frameTurn.js');
   const { createQualityController, createFrameGovernor, QUALITY_MODES } = await import('./core/quality.js');
   WORLD_RADIUS = tuning.WORLD.radius;
   const WAKESTORM_WARN = tuning.WAKESTORM.warn;
@@ -476,7 +477,7 @@ async function boot() {
   window.addEventListener('resize', () => {
     insideSafe = null;
     // (A phone turned on its side is another picture: composed again, at the player's own zoom if they chose one.)
-    if (game.interior) requestAnimationFrame(() => requestAnimationFrame(() => { insideSafe = null; insideFresh = true; refresh(); }));
+    if (game.interior) onFrame(() => onFrame(() => { insideSafe = null; insideFresh = true; refresh(); }));
   });
   /** Whether the heart of the place (`key`) was in sight at the last refresh: its first sight is a moment. */
   let heartSight = { key: null, seen: false };
@@ -1075,11 +1076,12 @@ async function boot() {
         }
         const workMs = performance.now() - t0;
         const targetFps = Math.max(doAmbient ? ambientFps : 0, doSky ? skyFps : 0) || ambientFps;
-        governor.record(now, workMs, 1000 / targetFps);
+        // (The land itself is drawn at the end of the frame, once whoever asked: render/glTerrain.js. Its time is part of the work.)
+        atFrameEnd(() => governor.record(now, workMs + (doAmbient && gl ? gl.paintMs : 0), 1000 / targetFps));
       }
-      requestAnimationFrame(tick);
+      onFrame(tick);
     };
-    requestAnimationFrame(tick);
+    onFrame(tick);
   } else {
     // Reduced motion: nothing else redraws the sky on its own, so a wisp's fade in and out is stepped here, slowly.
     setInterval(() => {
@@ -1117,10 +1119,10 @@ async function boot() {
       const t = glide.easeInOut(glide.progress(camGlide.start, glide.CAMERA_GLIDE_MS, performance.now()));
       const g = camGlide;
       setCamera(camera.clampCamera({ ...cam, x: g.fromX + (g.toX - g.fromX) * t, y: g.fromY + (g.toY - g.fromY) * t }));
-      if (t < 1) requestAnimationFrame(tick);
+      if (t < 1) onFrame(tick);
       else camGlide = null;
     };
-    requestAnimationFrame(tick);
+    onFrame(tick);
   }
 
   function updateCamera(next) {
@@ -1156,9 +1158,9 @@ async function boot() {
         return;
       }
       setCamera({ ...cam, x: cam.x + dx * share, y: cam.y + dy * share });
-      requestAnimationFrame(tick);
+      onFrame(tick);
     };
-    requestAnimationFrame(tick);
+    onFrame(tick);
   }
 
   function setCamera(next) {
@@ -1259,9 +1261,9 @@ async function boot() {
       mine.vx = x.vel;
       mine.vy = y.vel;
       setCamera({ ...cam, x: x.value, y: y.value });
-      requestAnimationFrame(tick);
+      onFrame(tick);
     };
-    requestAnimationFrame(tick);
+    onFrame(tick);
   }
   /** The arrival: the camera starts wide, over the dark, and `settle` closes it on the wanderer; `done` ends it at once. */
   function arriveInside() {
@@ -1287,9 +1289,9 @@ async function boot() {
         if (ms > camera.ARRIVE.ms * 0.45) delete app.dataset.arriving; // (the HUD comes up as the camera comes to rest)
         if (ms >= camera.ARRIVE.ms) { done(); return; }
         setCamera(camera.arriveCamera(from, to, ms));
-        requestAnimationFrame(tick);
+        onFrame(tick);
       };
-      requestAnimationFrame(tick);
+      onFrame(tick);
     };
     return { settle, done };
   }
@@ -1382,7 +1384,7 @@ async function boot() {
       setCamera(camera.clampCamera(fallArt.fallCamera(falling.from, centre, ms, timing)));
       fallVeil.style.setProperty('--gloom', String(fallArt.fallGloom(ms, timing)));
       fallVeil.style.setProperty('--dark', String(Math.min(1, Math.max(0, (ms - timing.dark) / timing.fade))));
-      if (ms < end) { requestAnimationFrame(tick); return; }
+      if (ms < end) { onFrame(tick); return; }
       // Dark: back to the zoom from before, and on to the sanctuary and the report.
       const zoom = falling.zoom;
       falling = null;
@@ -1392,7 +1394,7 @@ async function boot() {
       refresh();
       liftFallVeil(timing.fade);
     };
-    requestAnimationFrame(tick);
+    onFrame(tick);
   }
   /** The dark after a fall lifts over `ms`, on the sanctuary screen. */
   function liftFallVeil(ms) {
@@ -1402,10 +1404,10 @@ async function boot() {
       if (falling) return; // (a new fall has the veil)
       const t = Math.min(1, (performance.now() - start) / ms);
       fallVeil.style.setProperty('--dark', String(1 - t));
-      if (t < 1) requestAnimationFrame(tick);
+      if (t < 1) onFrame(tick);
       else fallVeil.hidden = true;
     };
-    requestAnimationFrame(tick);
+    onFrame(tick);
   }
 
   // Music (src/audio): Everwake's own score, synthesised in the browser. It follows the game's mood
@@ -2173,9 +2175,9 @@ async function boot() {
         const tick = () => {
           if (!pushing) return;
           setCamera(camera.clampCamera(fallArt.fallCamera(from, centre, performance.now() - start, timing)));
-          requestAnimationFrame(tick);
+          onFrame(tick);
         };
-        requestAnimationFrame(tick);
+        onFrame(tick);
       }
       await caveVeil.cover({ quick: !goingIn });
       // (The land's camera is put by as it was before the push.)
@@ -3225,7 +3227,7 @@ async function boot() {
       const step = Math.abs(left) < 0.004 ? left : left * 0.28;
       left -= step;
       setCamera(tilt.rotateTilt(cam, step));
-      if (left) requestAnimationFrame(ease);
+      if (left) onFrame(ease);
       // Land exactly on the sixth, so rounding never leaves the map a hair off square.
       else {
         setCamera(tilt.rotateTilt({ ...cam, angle: 0 }, Math.round((cam.angle ?? 0) / (Math.PI / 3)) * (Math.PI / 3)));
@@ -3242,7 +3244,7 @@ async function boot() {
         const target = (way > 0 ? Math.floor(now / sixth + 1e-6) + 1 : Math.ceil(now / sixth - 1e-6) - 1) * sixth;
         const idle = left === 0;
         left = target - (cam.angle ?? 0);
-        if (!motion) { left = 0; updateCamera(tilt.rotateTilt(cam, target - (cam.angle ?? 0))); } else if (idle) requestAnimationFrame(ease);
+        if (!motion) { left = 0; updateCamera(tilt.rotateTilt(cam, target - (cam.angle ?? 0))); } else if (idle) onFrame(ease);
       });
     }
   }

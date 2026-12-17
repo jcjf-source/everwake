@@ -19,7 +19,9 @@
  * (`draw`) when the meshes would not come out the same as they are (`terrain`:
  * the fog, the weather or the zoom's detail changed, or the view has moved
  * past what was filled); the figures are placed on every repaint. Between
- * repaints `render` only moves time on, for the water and the wind.
+ * repaints `render` only moves time on, for the water and the wind. Either way
+ * the scene itself is drawn (`paint`) once, at the end of the display's frame
+ * (core/frameTurn.js): on a walk both happen in one, and only the last is seen.
  *
  * The fog is kept as in the 2D view: unknown hexes are all the same low,
  * dark slab, a few rings deep and fading out; remembered ground is veiled
@@ -72,6 +74,7 @@ import { PROPS } from './countryProps.js';
 import { COUNTRY_GROUND, STREWN } from './countryGround.js';
 import { createCountryAir } from './countryAir.js';
 import { qualityProfile } from '../core/quality.js';
+import { atFrameEnd } from '../core/frameTurn.js';
 
 /** The depth, in scene units, that each depth level (0 shallow at a shore, 1 shallow, 2 deep beside shallows or land, 3 open deep) stands for. */
 const LEVEL_DEPTH = [0.25, 0.6, 1.1, 1.8];
@@ -1911,6 +1914,16 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         renderer.shadowMap.needsUpdate = true;
       }
     }
+    weatherT = t;
+    atFrameEnd(paint);
+  }
+
+  // The time the weather is drawn at (the last `render` was given), and how long the last `paint` took (ms of script).
+  let weatherT = 0;
+  let paintMs = 0;
+  /** Draw the scene as it now stands. */
+  function paint() {
+    const began = performance.now();
     // 1. Opaque sky gradient backdrop (no tone mapping, clears colour + depth).
     const prevAutoClear = renderer.autoClear;
     const prevTone = renderer.toneMapping;
@@ -1930,7 +1943,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     }
     renderer.autoClear = prevAutoClear;
     // 3. Optional GPU weather overlay pass (zero extra 2D canvas or compositor layer).
-    if (glWeather && weatherState && !stair?.on) glWeather.render(renderer, pxW, pxH, t, weatherState);
+    if (glWeather && weatherState && !stair?.on) glWeather.render(renderer, pxW, pxH, weatherT, weatherState);
+    paintMs = performance.now() - began;
   }
 
   /** Who the trees give way to (`PARTING`): the wanderer, then enemies in sight, the nearest first (those drawn with a ghost; in a fight, all in it). */
@@ -2020,5 +2034,5 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     render(t, weatherNowState, { full: true });
   }
 
-  return { canvas, draw, render, setQuality, hasWeather: !!glWeather };
+  return { canvas, draw, render, setQuality, hasWeather: !!glWeather, get paintMs() { return paintMs; } };
 }
