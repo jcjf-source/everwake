@@ -59,7 +59,8 @@ import {
   WATER_CALM, WATER_STORM, REMEMBERED_MIX, REMEMBERED_LAND, RIDGE_WAYS,
 } from './tiltRenderer.js';
 import { glClipMatrix } from './glCamera.js';
-import { colour, extend, lin, merge, Pool } from './glKit.js';
+import { createSight } from './inSight.js';
+import { colour, extend, lin, merge, Pool, shadowsOf } from './glKit.js';
 import { createFigures } from './glFigures.js';
 import { createGlWarden, WARDEN_SKIN } from './glWarden.js';
 import { createGlWeather } from './glWeather.js';
@@ -557,6 +558,8 @@ const PARTING = `
     }
     return k;
   }`;
+/** The furthest WIND moves a point sideways, for each root of how tall the thing stands and square of how high up it the point is (its gusts at their height). */
+const MOST_SWAY = 0.6;
 /** Things that bend east with the wind: a gentle sway when calm, gusts rolling across in a storm. */
 const WIND = `
   vec4 mvPosition = vec4(transformed, 1.0);
@@ -1212,17 +1215,20 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
 
   // What stands on the land is drawn before it: the ground behind a wood is then never shaded, and the ground's is the dearest shader.
   const STANDING = -1;
+  // Only what may be in sight of what is filled is drawn (`sift`).
+  const LAND_POOL = { sifted: true, steady: true };
   const pools = {
     // The parts of a wall's hex inside a ruin's straight-sided rooms (interiorRuins.js): a sixth, and the notch between two hexes.
-    sector: new Pool(scene, prismGeo([[0, 0], [SQ3 / 2, 0.5], [SQ3 / 2, -0.5]]), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3 }, cast: false }),
-    ear: new Pool(scene, prismGeo([60.2, 0.2, -59.8].map((deg) => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)])), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3 }, cast: false }),
-    land: new Pool(scene, hexGeo, landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3, aMixA: 3, aMixB: 3 } }),
-    water: new Pool(scene, hexGeo, waterSideMat, { cast: false, extras: { aOpen: 1 } }),
-    rocks: [0, 1, 2].map((seed) => new Pool(scene, peakGeometry(seed), rockMat, { extras: { aSnow: 1 }, order: STANDING })),
+    sector: new Pool(scene, prismGeo([[0, 0], [SQ3 / 2, 0.5], [SQ3 / 2, -0.5]]), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3 }, cast: false, ...LAND_POOL }),
+    ear: new Pool(scene, prismGeo([60.2, 0.2, -59.8].map((deg) => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)])), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3 }, cast: false, ...LAND_POOL }),
+    land: new Pool(scene, hexGeo, landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3, aMixA: 3, aMixB: 3 }, ...LAND_POOL }),
+    water: new Pool(scene, hexGeo, waterSideMat, { cast: false, extras: { aOpen: 1 }, ...LAND_POOL }),
+    rocks: [0, 1, 2].map((seed) => new Pool(scene, peakGeometry(seed), rockMat, { extras: { aSnow: 1 }, order: STANDING, ...LAND_POOL })),
   };
   /** Everything that grows or lies on the land, by its name in countryProps.js. */
-  const plants = Object.fromEntries(Object.entries(PROPS).map(([name, spec]) => [name, new Pool(scene, spec.make(), matOf(spec), { cast: !!spec.cast, order: STANDING })]));
+  const plants = Object.fromEntries(Object.entries(PROPS).map(([name, spec]) => [name, new Pool(scene, spec.make(), matOf(spec), { cast: !!spec.cast, order: STANDING, ...LAND_POOL, sway: spec.sway ? MOST_SWAY : 0 })]));
   const all = [pools.land, pools.sector, pools.ear, pools.water, ...pools.rocks, ...Object.values(plants)];
+  shadowsOf(renderer, all);
   // The player, enemies, sites and sanctuary (glFigures.js), placed by the frame's `figures` (figurePlace.js).
   const figures = createFigures(scene, U, WARDEN_SKIN);
   // The air inside (interiorAir.js): drawn only while a frame is inside a cave or a ruin.
@@ -1437,6 +1443,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       grow(frame, { h, terrain, x, z, top, veil, border, refs, full, blocked, clear: !!clear, known, terrainAt, sameGround, isLand });
     }
     for (const pool of all) pool.end();
+    sight.forget();
     buildWater(waters, isLand);
     return { box, veilMap, waters, isLand };
   }
@@ -1652,9 +1659,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         waterChanged = true;
       }
     }
-    for (const pool of touched) {
-      if (pool.mesh) pool.mesh.geometry.attributes.aVeil.needsUpdate = true;
-    }
+    for (const pool of touched) pool.resend('aVeil');
     // The rim of what is in sight has moved (sightCorners): the ground of every hex in sight, and of those just out of it.
     if (touched.size && kept.landVeil === REMEMBERED_LAND) {
       const { aDarkA, aDarkB } = pools.land.x;
@@ -1666,8 +1671,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         aDarkB.set(dark.b, i * 3);
         entry.rimmed = entry.st === FOG.VISIBLE;
       }
-      const attrs = pools.land.mesh?.geometry.attributes;
-      if (attrs) { attrs.aDarkA.needsUpdate = true; attrs.aDarkB.needsUpdate = true; }
+      pools.land.resend('aDarkA');
+      pools.land.resend('aDarkB');
     }
     if (waterChanged) buildWater(kept.waters, kept.isLand);
   }
@@ -1705,8 +1710,17 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     };
   }
 
+  /** What of the terrain may be in sight (inSight.js), and the view it is seen from. */
+  const sight = createSight();
+  let seenFrom = null;
+  /** Leave out what cannot be seen: worked out again when the view has moved on, or the meshes were refilled. */
+  function sift() {
+    if (sight.aim(seenFrom)) for (const pool of all) pool.show(sight.sees);
+  }
+
   /** The camera as tiltView projects, placed where such an eye would be so the light and glints read right. */
   function aim(view) {
+    seenFrom = view;
     const tx = view.cam.x / BASE_HEX_SIZE;
     const tz = view.cam.y / BASE_HEX_SIZE;
     const sq = view.squash ?? TILT_SQUASH;
@@ -1929,6 +1943,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   /** Draw the scene as it now stands. */
   function paint() {
     const began = performance.now();
+    sift();
     // 1. The shadows, if they are due (three draws them first of all), then the canvas from a clean start: the sky or the
     // dark, terrain, water, props, figures. The shadows' own target is never turned to once the canvas is begun:
     // a phone's GPU, which draws in tiles, would have to put the half-drawn picture by and fetch it back.
