@@ -315,6 +315,9 @@ async function boot() {
   const paceOf = (moveCost, steps = 0) => stepDelay(moveCost, steps) * paceScale;
   const gaitOf = (style) => gaitArt.createGait(style, { arc: moveDials.arc, pace: 1000 / (paceOf(1) + glide.GLIDE_MARGIN_MS) });
   let gait = gaitOf(gaitArt.moveStyleFrom(window.location.search));
+  // A hunted turn is shown in order: the wanderer lands, then the Hound comes after (render/chase.js). `?chase=<ms gap>`, `?chase=off`.
+  const chaseArt = await import('./render/chase.js');
+  const chaseDial = chaseArt.chaseDialFrom(window.location.search);
   if (moveParam !== null) {
     // With `?move=` in the address, a small switch cycles the styles, to compare them on a phone.
     const sw = document.createElement('button');
@@ -878,10 +881,27 @@ async function boot() {
 
   // An enemy whose model walks (the Hound) crosses from hex to hex on its feet (render/enemyWalk.js).
   const enemyWalks = createEnemyWalks();
+  /** When the wanderer's glide lands (ms; 0 at rest), once this turn's step has been taken up. */
+  const landsAt = () => { playerMotion(); return walkGlide ? walkGlide.start + walkGlide.duration : 0; };
+  /** For a move the Hound makes this turn (render/chase.js `addMove`): how long until the wanderer lands, and until a walk's next step. */
+  const chaseTimes = (now) => ({
+    landIn: Math.max(0, landsAt() - now), gap: chaseDial.gap,
+    nextIn: travel.active && walkGlide ? Math.max(0, walkGlide.start + walkGlide.duration - glide.GLIDE_MARGIN_MS - now) : null,
+  });
+  /** A fight that has just begun waits to open until the Hound's move has been shown (`fightHold`); its timer, and when it was first asked. */
+  let fightWait = null;
+  function fightHeld() {
+    if (!motion || !chaseDial.on || game.interior) return false;
+    const now = performance.now();
+    const ms = chaseArt.fightHold(now, { shown: enemyWalks.shownBy(), landAt: landsAt(), since: fightWait?.since ?? now });
+    clearTimeout(fightWait?.timer);
+    fightWait = ms > 0 ? { since: fightWait?.since ?? now, timer: setTimeout(refresh, ms) } : null;
+    return ms > 0;
+  }
   /** The enemies in sight at `now`, those on the move with their `motion`; repaints while any is. */
   function enemiesNow(now) {
     const list = visibleEnemies();
-    const walks = enemyWalks.sample(list, now, { pace: paceOf(1) + glide.GLIDE_MARGIN_MS, motion });
+    const walks = enemyWalks.sample(list, now, { pace: paceOf(1) + glide.GLIDE_MARGIN_MS, motion, chase: chaseDial.on ? chaseTimes(now) : null });
     if (!walks.size) return list;
     surface.requestRepaint();
     return list.map((e) => (walks.has(e.id) ? { ...e, motion: walks.get(e.id) } : e));
@@ -1755,7 +1775,7 @@ async function boot() {
       else if (!document.querySelector('dialog[open]')) {
         travel.stop({ silent: true });
         flushSave();
-        battlePanel.show(readoutText);
+        if (!fightHeld()) battlePanel.show(readoutText);
       }
     } else if (battlePanel.open && !battlePanel.ending) battlePanel.close(); // (while its last blow is shown, the panel hands back itself)
     // A site's scene (W03) is its own panel over the map until it is answered; a reload resumes it.
