@@ -41,6 +41,10 @@ html, body {
   user-select: none;
   -webkit-user-select: none;
 }
+/* Under a scene that covers the whole screen (a fight, the sanctuary) the map and its controls are taken out of the
+   picture once the scene has faded in over them (css/motion.css), and are back as it begins to fade away: what cannot
+   be seen is not kept drawn, layer on layer, beneath it. */
+body:has(> :is(.battle-dialog, .sanctuary-dialog)[open]) > .app { visibility: hidden; transition: visibility 0s 1.2s; }
 
 .world-canvas {
   position: absolute;
