@@ -376,9 +376,10 @@ export function createEventPanel(el, handlers) {
       if (c.face.rarity) b.dataset.rarity = c.face.rarity;
       b.setAttribute('aria-label', c.label);
       const key = document.createElement('span');
-      key.className = 'event-option__key';
+      // Card picks keep the keyboard shortcut in the heading as plain text.
+      key.className = c.face.card ? 'event-pick__shortcut' : 'event-option__key';
       key.setAttribute('aria-hidden', 'true');
-      key.textContent = String(c.key);
+      key.textContent = c.face.card ? `${c.key}.` : String(c.key);
       const tag = document.createElement('span');
       tag.className = 'event-pick__tag';
       tag.textContent = c.face.tag;

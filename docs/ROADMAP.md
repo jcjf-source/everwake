@@ -306,6 +306,10 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 - [x] (2026-12-17) Bring the weight of *Awakening of the Deep* to all 22 arrangements. Give the solo voice and cello room to lead into a full choir, brass and low drums. Preserve the title and pursuit.
 - [x] (2026-12-17) Restore the opening bar of all five battle recordings in play and in the Menu. Check the joins, resumes and changes of Warden phase at full music volume.
 
+## Small phone battles (2026-12-17)
+- [x] Fan the cards along the bottom in portrait, keep the pouch and turn controls clear, and let a player hold a card to read it, tap to play or drag to a target. Check short screens, larger hands and a resize during battle.
+- [x] Remove numbered icons from the hand, weapon, piles and previews. Keep costs and effects readable in text, including when discounts or play limits change mid-turn.
+
 ## Faster on phones (2026-12-17)
 - [x] Draw less for the same picture: one draw a frame, only what is in sight, lights and water that show, quicker start-up; with tools that compare two builds pixel by pixel.
 - [ ] Try it on real phones in Chrome and Firefox, and read the frame rate there.

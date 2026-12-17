@@ -6,7 +6,7 @@ import { optionChips, sceneView, honeDiff, choiceText, choiceFace } from '../src
 import { createSeen } from '../src/ui/firstTime.js';
 import { hintsFor, affixHint, HINTS } from '../src/ui/hintText.js';
 import { tagAffix, tagGlyph, tagNote, battleTermPills, glossaryOf } from '../src/ui/battleText.js';
-import { aboutLines, faceText, KEYWORDS } from '../src/ui/cardFace.js';
+import { aboutLines, energyText, faceText, KEYWORDS } from '../src/ui/cardFace.js';
 import { upgradeHeadline } from '../src/ui/expeditionText.js';
 import { projectHeadline, needChips, projectRow } from '../src/ui/researchText.js';
 import { GLYPHS, glyphSvg } from '../src/ui/glyphs.js';
@@ -222,6 +222,15 @@ test('polish: the welcome back names the world and doesn\'t repeat the Wake\'s b
   assert.equal(describeContinued({ seed: 'everwake', expedition: 2, status: 'ended', wake: 0 }), 'Welcome back to Everwake · expedition 2 over · at the sanctuary');
   const { describeWorldLine } = await import('../src/ui/saveText.js');
   assert.equal(describeWorldLine({ seed: 'misty-tarn-417', expedition: 3, status: 'active', wake: 32 }), 'Misty-tarn-417 · expedition 3 under way', 'the main menu\'s line under Continue');
+});
+
+test('a card gives its current price, bonus or refusal in words', () => {
+  assert.deepEqual(energyText({ cost: 1 }), { label: '1 energy', detail: '' });
+  assert.deepEqual(energyText({ cost: 0 }), { label: 'Free', detail: '' });
+  assert.deepEqual(energyText({ cost: 0, tag: '−1 cost' }), { label: 'Free', detail: ' · −1 cost' });
+  assert.deepEqual(energyText({ cost: 2, tag: '−1 Glow' }), { label: '2 energy', detail: ' · −1 Glow' });
+  assert.deepEqual(energyText({ cost: 2, reason: 'noEnergy', brief: 'needs 2' }), { label: 'Needs 2', detail: ' energy' });
+  assert.deepEqual(energyText({ cost: 1, reason: 'cardLimit', brief: '2 of 2 played', tag: '+2' }), { label: '1 energy', detail: ' · 2 of 2 played' });
 });
 
 test('in a fight a card says what it comes to, a line for each number, and only the words those lines leave', () => {

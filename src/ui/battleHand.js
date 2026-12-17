@@ -33,8 +33,8 @@
  * the kept one.
  */
 import { onFrame } from '../core/frameTurn.js';
-import { createCardFace, setCardNumbers } from './cardFace.js';
-import { CARD_RATIO, HAND_FOOT, cardWidth, handShows, handSlots, isTight, keptCount, peekScale, pressKind, slotAt, spring } from './handLayout.js';
+import { createCardFace, setCardText } from './cardFace.js';
+import { CARD_RATIO, HAND_FOOT, cardWidth, handShows, handSlots, isTight, keptCount, peekScale, phoneFan, pressKind, slotAt, spring } from './handLayout.js';
 
 /** How far the pointer must move before a press is a drag and not a tap (CSS px). */
 const DRAG_START = 8;
@@ -67,6 +67,10 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
   let hand = [];
   const live = new Set();
   let W = 0; let H = 0; let cw = 120; let ch = 168; let handH = 150; let room = 300; let mid = 0;
+  const controls = el.stage.querySelector('.battle-controls');
+  let phone = null;
+  let resized = false;
+  let strip = 0;
   let hover = null;
   /** The card last told to the panel as shown (`onShow`: its index, or null; undefined: to be told again). */
   let told = null;
@@ -92,8 +96,14 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
   function measure() {
     const r = el.layer.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return;
+    // CSS owns the breakpoint. The row can change height mid-turn, e.g. when the pouch empties.
+    const upright = getComputedStyle(el.stage).getPropertyValue('--phone-hand');
+    // The browser's bars or a rotation can move the edge a long way. Bring
+    // cards straight to their new hit areas instead of dealing them again.
+    if ((phone || upright) && hand.length && (r.width !== W || r.height !== H)) resized = true;
     W = r.width; H = r.height;
-    const want = cardWidth(W, H);
+    phone = upright ? phoneFan(W, H, controls.offsetHeight) : null;
+    const want = phone?.width ?? cardWidth(W, H);
     fit(want);
     // Wide screens keep the corners beside the hand: there the cards are made smaller, if need be, so a
     // full hand shows each card's name (the corners shrink with them, so measure again).
@@ -106,16 +116,19 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
   const leftEdge = () => Math.max(0, ...[el.cornerL, el.stage.querySelector('.battle-barrow')]
     .filter((n) => n && getComputedStyle(n).position === 'absolute').map((n) => n.offsetLeft + n.offsetWidth));
   function fit(width) {
+    if (cw !== width) strip = 0;
     cw = width;
     ch = cw * CARD_RATIO;
-    handH = Math.round(ch * handShows(H) + cw * HAND_FOOT);
+    handH = phone?.visible ?? Math.round(ch * handShows(H) + cw * HAND_FOOT);
     el.stage.style.setProperty('--card-w', `${cw}px`);
     el.stage.style.setProperty('--hand-h', `${handH}px`);
+    el.layer.toggleAttribute('data-tucked', phone?.tucked ?? handShows(H) < 1);
     const by = beside();
     // The hand takes the width between the two corners (not the same off each side), centred in it.
     // (Full width, on a phone: a sliver of a card in from each edge, so the fan's turned ends stay on screen.)
-    const left = by ? leftEdge() + 32 : 14 + cw * 0.15;
-    const right = by ? el.cornerR.offsetLeft - 24 : W - 14 - cw * 0.15;
+    const side = phone?.inset ?? 14 + cw * 0.15;
+    const left = by ? leftEdge() + 32 : side;
+    const right = by ? el.cornerR.offsetLeft - 24 : W - side;
     room = Math.max(cw, right - left);
     mid = (left + right) / 2;
     el.stage.style.setProperty('--hand-x', `${Math.round(mid)}px`);
@@ -152,18 +165,6 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     // Why not, on its face: short of energy ("needs 2") looks unlike the turn's cards being played ("2 of 2 played")
     // (css/weapon.css by `data-reason`); the label and a tap say it in full.
     if (c.reason && !c.enabled) b.dataset.reason = c.reason; else delete b.dataset.reason;
-    let brief = b.querySelector('.battle-card__why');
-    if (c.brief && !c.enabled && !brief) {
-      brief = document.createElement('span');
-      brief.className = 'battle-card__why';
-      brief.setAttribute('aria-hidden', 'true');
-      b.append(brief);
-    }
-    if (brief) {
-      const text = !c.enabled ? c.brief ?? '' : '';
-      if (brief.textContent !== text) brief.textContent = text;
-      brief.hidden = !text;
-    }
     // Follow-up: lit while you have struck this turn (ui/battleText.js `ready`).
     b.classList.toggle('is-chained', !!c.ready);
     // Marked to be kept at End turn; and the word on its corner ("Kept", "Quick": ui/battleText.js `flag`).
@@ -181,23 +182,10 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
       flag.dataset.flag = c.flag ?? '';
       flag.hidden = !c.flag;
     }
-    // Kindled (`.is-lit`: it will spend Glow) or using a link from the bar (`.is-linked`), with the word for it on its foot
-    // ("−1 Glow", "free", "+2": ui/battleText.js `tag`).
+    // Kindling and bar links change the edge and the text, including the energy cost.
     b.classList.toggle('is-lit', !!c.lit);
     b.classList.toggle('is-linked', !!c.link);
-    let tag = b.querySelector('.battle-card__tag');
-    if (c.tag && !tag) {
-      tag = document.createElement('span');
-      tag.className = 'battle-card__tag';
-      tag.setAttribute('aria-hidden', 'true');
-      b.append(tag);
-    }
-    if (tag) {
-      if (tag.textContent !== (c.tag ?? '')) tag.textContent = c.tag ?? '';
-      tag.hidden = !c.tag;
-    }
-    // What it comes to now: Might, Focus or a Follow-up change it mid-turn.
-    setCardNumbers(b, c.numbers ?? null);
+    setCardText(b, c);
   }
   /** `view` is no longer a card in the hand: nothing reaches it. */
   function retire(view) {
@@ -298,7 +286,15 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     slots = handSlots(resting.length, { centreX: mid || W / 2, baseY: H - handH + ch / 2, cardWidth: cw, room });
     const hi = hover ? resting.indexOf(hover) : -1;
     const ps = peekScale(cw);
-    const tight = isTight(slots, cw);
+    // Leave the text of a covered card in the strip its neighbour exposes.
+    const step = slots.length > 1 ? Math.round(slots[1].x - slots[0].x) : cw;
+    if (strip !== step) {
+      strip = step;
+      el.layer.style.setProperty('--hand-step', `${step}px`);
+      el.layer.toggleAttribute('data-crowded', step < Math.max(55, cw * 0.46));
+      el.layer.toggleAttribute('data-narrow', step < 41);
+    }
+    const tight = !!phone || isTight(slots, cw);
     if (tight !== el.layer.hasAttribute('data-tight')) el.layer.toggleAttribute('data-tight', tight);
     resting.forEach((v, i) => {
       if (v.waitUntil) {
@@ -314,7 +310,19 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
         const near = Math.abs(d) === 1;
         x += Math.sign(d) * ((near ? 0.5 : 0.2) * cw * (ps - 1) + (near ? cw * 0.12 : 0));
       }
-      if (i === hi) { s = ps; y = H - (ch * s) / 2 - 10; r = 0; z = 200; x = clamp(x, (cw * s) / 2 + 8, W - (cw * s) / 2 - 8); }
+      if (i === hi) {
+        s = ps; r = 0; z = 200;
+        // Lift the face above the finger. On a short phone the space above
+        // belongs to the figures and their health, so move beside it instead.
+        let bottom = H - 10;
+        if (phone && drag) {
+          const clear = drag.sy - 28;
+          bottom = Math.min(bottom, Math.max(clear, H * 0.4 + ch * s));
+          if (bottom > clear) x = drag.sx + (drag.sx < W / 2 ? 1 : -1) * (cw * s / 2 + 28);
+        }
+        x = clamp(x, (cw * s) / 2 + 8, W - (cw * s) / 2 - 8);
+        y = bottom - ch * s / 2;
+      }
       if (v.el.classList.contains('is-up') !== (i === hi)) v.el.classList.toggle('is-up', i === hi);
       Object.assign(v.t, { x, y, r, s, rx: 0, ry: 0 });
       if (v.z !== z) { v.z = z; v.el.style.zIndex = String(z); }
@@ -330,13 +338,14 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
       const s = peekScale(cw);
       return Math.abs(x - hover.p.x) <= (cw * s) / 2 && y >= H - ch * s - 14 ? hover : null;
     }
-    const i = slotAt(at, cw, x);
+    const i = slotAt(at, cw, x, phone ? y : undefined);
     return i < 0 ? null : cards[i];
   }
 
   function paint(view, dt, held) {
+    const snap = resized && resting.includes(view);
     for (const k of PROPS) {
-      if (!motion) { view.p[k] = view.t[k]; continue; }
+      if (!motion || snap) { view.p[k] = view.t[k]; view.v[k] = 0; continue; }
       let stiff = 230; let damp = 24;
       if (k === 'r' || k === 'rx' || k === 'ry') { stiff = 170; damp = 15; } else if (k === 's') { stiff = 300; damp = 28; } else if (held) { stiff = 1000; damp = 52; }
       [view.p[k], view.v[k]] = spring(view.p[k], view.v[k], view.t[k], stiff, damp, dt);
@@ -361,6 +370,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
       pv.x *= 0.86; pv.y *= 0.86;
       tell();
       for (const v of live) paint(v, dt, drag?.active && drag.view === v);
+      resized = false;
     }
     onFrame(tick);
   }
@@ -390,7 +400,8 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     const view = pick(ptr.x, ptr.y);
     if (!view || !cb.canUse()) return;
     e.preventDefault();
-    drag = { view, id: e.pointerId, sx: ptr.x, sy: ptr.y, offX: ptr.x - view.p.x, offY: ptr.y - view.p.y, active: false, at: e.timeStamp };
+    const grip = phone ? slots[resting.indexOf(view)] : view.p;
+    drag = { view, id: e.pointerId, sx: ptr.x, sy: ptr.y, offX: ptr.x - grip.x, offY: ptr.y - grip.y, active: false, at: e.timeStamp };
     if (e.pointerType !== 'mouse') hover = view; // a press shows the card large, under the thumb
     try { el.stage.setPointerCapture?.(e.pointerId); } catch { /* not capturable */ }
   });
@@ -410,7 +421,12 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
       if (Math.hypot(ptr.x - drag.sx, ptr.y - drag.sy) < DRAG_START) return;
       if (cb.onDragStart(view.c.index) === false) { drag = null; hover = null; return; }
       drag.active = true;
-      drag.offX = ptr.x - view.p.x; drag.offY = ptr.y - view.p.y;
+      // On a phone keep the original grip. The raised reading position must
+      // never count as dragging the card clear of the hand.
+      if (!phone) {
+        drag.offX = ptr.x - view.p.x;
+        drag.offY = ptr.y - view.p.y;
+      }
       hover = null;
       view.z = 400;
       view.el.style.zIndex = '400';
@@ -469,7 +485,11 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
   const viewOf = (node) => hand.find((v) => v.el === node) ?? null;
   el.layer.addEventListener('focusin', (e) => { const v = viewOf(e.target); if (v && e.target.matches(':focus-visible')) hover = v; });
   el.layer.addEventListener('focusout', (e) => { const v = viewOf(e.target); if (v && hover === v && !drag) hover = null; });
-  if ('ResizeObserver' in window) new ResizeObserver(measure).observe(el.layer);
+  if ('ResizeObserver' in window) {
+    const observer = new ResizeObserver(measure);
+    observer.observe(el.layer);
+    observer.observe(controls);
+  }
   window.addEventListener('resize', measure);
 
   function clear() {
@@ -544,5 +564,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     },
     /** Is a card being dragged? */
     get dragging() { return !!drag?.active; },
+    /** The compact layout with the turn controls above the hand. */
+    get phone() { return !!phone; },
   };
 }
