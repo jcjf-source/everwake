@@ -1,0 +1,156 @@
+/**
+ * The spoils of a fight, held up: what a fight that was won left that the
+ * wanderer keeps (a lord's trophy above all; a relic, such as the Hound's;
+ * gear it dropped), and how each is shown. This decides what is shown, in
+ * which words and when; ui/spoilsPanel.js shows it, css/loot.css draws it
+ * and audio/sfx.js sounds it.
+ *
+ * A title over the map (ui/momentCard.js) passes by itself, and after a
+ * fight it passed behind the pick that follows, unseen. Spoils do not pass:
+ * each is held up, alone, until it is taken (`TAKE`), and then goes to the
+ * Pack. They come before the pick a fight pays, one at a time, the greatest
+ * first.
+ *
+ * They stand on the fanfare ladder (ui/lootOpening.js): gear on the rung of
+ * its rarity, a relic as an epic, a trophy at the top (legendary, and
+ * `crown`: it is the one thing that is kept through every death). The light
+ * round it climbs the rungs to its own (`climb`), then it rises (`revealAt`)
+ * with its sound, and can be taken (`readyAt`). A tap before that skips the
+ * climb and takes nothing. With reduced motion it is simply there.
+ *
+ * Pure; unit tested.
+ */
+import { TROPHIES } from '../data/trophies.js';
+import { ENEMY_TYPES } from '../data/enemies.js';
+import { COUNTRIES } from '../data/countries.js';
+import { relicDef } from '../data/relics.js';
+import { itemDef, rarityOf, slotOf } from '../data/items.js';
+import { relicName, catchText } from './relicText.js';
+import { bonusText, describeBundle, SLOT_NAMES } from './itemText.js';
+import { FANFARE, LADDER, REVEAL, SEAL_TAP_SOUND, climbOf } from './lootOpening.js';
+
+/** The button that takes what is held up. */
+export const TAKE = 'Take';
+/** What the Pack's list of trophies is called (ui/inventoryPanel.js). */
+export const TROPHIES_HEADING = 'Trophies · kept for good';
+
+/** After it has risen, how long before it can be taken (ms): long enough to be seen, and for a second tap not to take it unread. */
+export const TAKE_AFTER = 420;
+/** Taken: how long it flies to the Pack (ms), and when the next is shown or the map is given back (css/loot.css agrees). */
+export const FLY_MS = 520;
+export const TAKEN_MS = 950;
+/** How long the Pack's button stays lit once something has landed in it (ms; css/loot.css `spoils-got`). */
+export const GOT_MS = 1500;
+
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+const rank = (tier) => Math.max(0, FANFARE.indexOf(tier));
+const KIND_ORDER = Object.freeze(['trophy', 'relic', 'gear']);
+
+/** A lord's trophy, from its `lordSlain` event (systems/lords.js). */
+export function trophySpoil(e) {
+  const t = TROPHIES[e.enemy];
+  const lords = e.won && e.of ? ` · ${e.won} of ${e.of} lords` : '';
+  return {
+    kind: 'trophy', id: e.enemy, tier: 'legendary', crown: true,
+    kicker: `${ENEMY_TYPES[e.enemy]?.name ?? 'A lord'} has fallen`,
+    rank: 'Trophy · kept for good',
+    title: t?.name ?? e.enemy,
+    line: t?.about ?? '',
+    also: `${e.insight ? `+${e.insight} insight, banked` : ''}${e.insight ? lords : lords.slice(3)}`,
+  };
+}
+
+/**
+ * A relic, from its `relicFound` event (systems/relics.js).
+ * @param {{ relic: string, slotted?: boolean }} e
+ * @param {{ known?: boolean, hound?: boolean }} [ctx] `known`: its catch is known; `hound`: the Hound left it
+ */
+export function relicSpoil(e, { known = false, hound = false } = {}) {
+  return {
+    kind: 'relic', id: e.relic, tier: 'epic', crown: false,
+    kicker: hound ? 'The Hound is dead' : 'After the fight',
+    rank: 'Relic',
+    title: relicName(e.relic),
+    line: relicDef(e.relic) ? `${relicDef(e.relic).upside} Catch: ${catchText(e.relic, known)}` : '',
+    also: e.slotted ? 'Slotted' : 'Carried · both slots are taken',
+  };
+}
+
+/** A piece of gear, as ui/gearNews.js gearGained tells it (`{ id, name, rarity, count }`). */
+export function gearSpoil(g) {
+  const rarity = FANFARE.includes(g.rarity) ? g.rarity : rarityOf(g.id) ?? 'common';
+  const slot = SLOT_NAMES[slotOf(g.id)] ?? null;
+  return {
+    kind: 'gear', id: g.id, tier: rarity, crown: false,
+    kicker: 'After the fight',
+    rank: `${rarity === 'common' ? 'Gear' : `${cap(rarity)} gear`}${slot ? ` · ${slot}` : ''}`,
+    title: `${g.name ?? itemDef(g.id)?.name ?? g.id}${g.count > 1 ? ` ×${g.count}` : ''}`,
+    line: cap(bonusText(g.id)),
+    also: 'In your pack',
+  };
+}
+
+/**
+ * What one turn's events hold up: `[]` unless a fight was won in it, else its trophies, relics and
+ * gear, the greatest first. The supplies it left are told under the first (`more`).
+ * @param {Array<{ type: string }>} events the turn's events
+ * @param {{ gear?: Array<{ id: string, name: string, rarity: string, count: number }>, relicKnown?: (id: string) => boolean }} [ctx]
+ *   `gear`: the gear the turn brought (ui/gearNews.js gearGained); `relicKnown`: is a relic's catch known
+ * @returns {Array<{ kind: 'trophy' | 'relic' | 'gear', id: string, tier: string, crown: boolean, kicker: string, rank: string,
+ *   title: string, line: string, also: string, more?: string }>}
+ */
+export function spoilsOf(events, { gear = [], relicKnown = () => false } = {}) {
+  const ended = events.find((e) => e.type === 'battleEnded');
+  if (!ended || ended.outcome !== 'won') return [];
+  const hound = events.some((e) => e.type === 'houndSlain');
+  const out = [];
+  for (const e of events) {
+    if (e.type === 'lordSlain' && TROPHIES[e.enemy]) out.push(trophySpoil(e));
+    else if (e.type === 'relicFound' && relicDef(e.relic)) out.push(relicSpoil(e, { known: relicKnown(e.relic), hound: hound && e.from === 'hound' }));
+  }
+  // Gear chosen from a pick has been looked at already: only what simply came.
+  if (!events.some((e) => e.type === 'rewardPicked')) for (const g of gear) out.push(gearSpoil(g));
+  out.sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || rank(b.tier) - rank(a.tier));
+  if (out.length) {
+    const rest = Object.fromEntries(Object.entries(ended.loot ?? {}).filter(([id]) => !slotOf(id)));
+    const more = describeBundle(rest);
+    if (more) out[0] = { ...out[0], more: `Also taken: ${more}` };
+  }
+  return out;
+}
+
+/** A spoil of `kind` to look at with no fight (main.js `everwakeSpoils`): the trophy of lord `id`, relic `id`, or the piece of gear `id`; null if there is none. */
+export function sampleSpoil(kind, id) {
+  if (kind === 'trophy') return TROPHIES[id] ? trophySpoil({ enemy: id, insight: 40, won: 1, of: COUNTRIES.length }) : null;
+  if (kind === 'relic') return relicDef(id) ? relicSpoil({ relic: id, slotted: true }, { hound: true }) : null;
+  if (kind === 'gear') return rarityOf(id) ? gearSpoil({ id, name: itemDef(id).name, rarity: rarityOf(id), count: 1 }) : null;
+  return null;
+}
+
+/**
+ * When a spoil is shown: the light's climb, its rising, and its sounds.
+ * @param {{ tier: string, kind: string }} spoil
+ * @param {{ motion?: boolean }} [opts] `motion` false: it is simply there (reduced motion)
+ * @returns {{ tier: string, climb: Array<{ tier: string, at: number }>, revealAt: number, readyAt: number,
+ *   sounds: Array<{ name: string, at: number }> }} times in ms from when it is put up
+ */
+export function beatOf(spoil, { motion = true } = {}) {
+  const tier = FANFARE.includes(spoil.tier) ? spoil.tier : 'common';
+  const { climb, climbMs } = motion ? climbOf(tier) : { climb: [], climbMs: 0 };
+  const sounds = [];
+  for (let i = 1; i < climb.length; i++) sounds.push({ name: SEAL_TAP_SOUND, at: climb[i].at });
+  // Gear has its own sound (audio/sfx.js `gear`), under its rarity's.
+  if (spoil.kind === 'gear') sounds.push({ name: 'gear', at: climbMs });
+  const sting = LADDER[tier].sting;
+  if (sting) sounds.push({ name: sting, at: climbMs + (spoil.kind === 'gear' ? 120 : 0) });
+  return { tier, climb, revealAt: climbMs, readyAt: climbMs + (motion ? REVEAL.rise + TAKE_AFTER : TAKE_AFTER), sounds };
+}
+
+/**
+ * The Pack's rows of trophies, in the order they were won: `[{ id, name, about, isNew }]`.
+ * @param {string[]} held the lords' types (`game.progress.trophies`)
+ * @param {(id: string) => boolean} [isNew] won since the Pack was last looked at
+ */
+export function trophyRows(held, isNew = () => false) {
+  return (held ?? []).filter((id) => TROPHIES[id]).map((id) => ({ id, name: TROPHIES[id].name, about: TROPHIES[id].about, isNew: !!isNew(id) }));
+}

@@ -17,7 +17,7 @@ import { MOMENT_ORDER } from './worldFx.js';
 
 /** How long a moment is up, in ms (css/motion.css `moment-pass` agrees). */
 export const MOMENT_MS = 3200;
-/** …and one with a line under its title to read (a country's first sight, a lord's trophy; `moment-pass` there too). */
+/** …and one with a line under its title to read (a country's first sight, a lord's fall; `moment-pass` there too). */
 export const MOMENT_LINE_MS = 5600;
 
 const weight = (m) => {

@@ -344,7 +344,37 @@ async function boot() {
   let mapFxShown = false;
   // A moment's title over the map (a new tier, the Wake crossing a band, a Wakestorm): it waits while a panel is up.
   const { createMomentCard } = await import('./ui/momentCard.js');
-  const momentCard = createMomentCard(document.getElementById('moment'), { isBlocked: () => !!document.querySelector('dialog[open]') });
+  // (…or is about to be: a scene or a pick that this refresh will open. A moment let out then would pass behind it.)
+  const momentCard = createMomentCard(document.getElementById('moment'), { isBlocked: () => !!document.querySelector('dialog[open]') || sceneWaits() });
+  // The spoils of a fight (a lord's trophy, a relic, gear it dropped) are held up until taken (ui/spoils.js), once
+  // the fight's scene has closed and before the pick it pays; taken, they go to the Pack's button.
+  const spoils = await import('./ui/spoils.js');
+  const { createSpoilsPanel } = await import('./ui/spoilsPanel.js');
+  const { isRelicKnown } = await import('./systems/relics.js');
+  /** Trophies won since the Pack was last looked at (lords' types). Not saved: a reload forgets it. */
+  const newTrophies = new Set();
+  const spoilsPanel = createSpoilsPanel({
+    packButton: document.getElementById('pack-button'),
+    motion,
+    isBlocked: () => !!document.querySelector('dialog[open]'),
+    onSound: (sounds) => sfx?.playAll(sounds),
+    onTaken: (spoil) => { if (spoil.kind === 'trophy' && game.progress.trophies?.includes(spoil.id)) newTrophies.add(spoil.id); },
+    onDone: () => refresh(),
+  });
+  // Debug, and for filming: `everwakeSpoils('trophy', 'greymane')` (or 'relic', 'gear' and an id) holds that up with
+  // no fight, and `?spoils=trophy:greymane` does once the map is first in view. Nothing in the game is changed.
+  window.everwakeSpoils = (kind = 'trophy', id = 'greymane') => {
+    const one = spoils.sampleSpoil(kind, id);
+    if (!one) return false;
+    spoilsPanel.queue([one]);
+    spoilsPanel.flush();
+    return true;
+  };
+  for (const named of new URLSearchParams(window.location.search).getAll('spoils')) {
+    const [kind, id] = named.split(':');
+    const one = spoils.sampleSpoil(kind, id);
+    if (one) spoilsPanel.queue([one]);
+  }
   // The tilted view's terrain is drawn with WebGL (render/glTerrain.js) where there is WebGL;
   // without it, or with `?view=tilt`, on 2D canvases as before. The overlays are the same either way.
   let gl = null;
@@ -756,9 +786,14 @@ async function boot() {
     // Gear the turn brought, out on an expedition (ui/gearNews.js): its sound, a title for a rare piece, and a mark in the Pack.
     const gear = was.active && game.expedition.status === 'active' ? gearNews.gearGained(was.gear, gearNews.gearCounts(game.player.inventory)) : [];
     for (const g of gear) newGear.add(g.id);
+    // What a fight that was won left to keep is held up once its scene has closed (ui/spoils.js): `refresh` puts it up.
+    const won = spoils.spoilsOf(events, { gear, relicKnown: (id) => isRelicKnown(game, id) });
+    spoilsPanel.queue(won);
+    // (Gear held up sounds there, and is not titled over the map as well.)
+    const told = won.some((w) => w.kind === 'gear') ? [] : gear;
     sfx?.playAll(worldFx.worldSounds(action, events, {
-      gear: gear.length,
-      gearRarity: gear[0]?.rarity ?? null,
+      gear: told.length,
+      gearRarity: told[0]?.rarity ?? null,
       terrain: world.tileAt(game.player.position)?.terrain ?? null,
       turn: game.clock.turn,
       kept: keptCount() - was.kept,
@@ -769,7 +804,7 @@ async function boot() {
     // A tier is a first when no expedition before this one reached it (this one is in the history only once it has ended).
     const tier = events.find((e) => e.type === 'tierEntered');
     const before = game.expedition.status === 'active' ? game.progress.history : game.progress.history.slice(0, -1);
-    momentCard.show(worldFx.momentOf(events, { gear, firstTier: !!tier && before.every((r) => (r.deepest ?? 0) < tier.index) }));
+    momentCard.show(worldFx.momentOf(events, { gear: told, firstTier: !!tier && before.every((r) => (r.deepest ?? 0) < tier.index) }));
     // Inside: what was opened or claimed goes out with a burst where its mark stood (render/interiorMarks.js).
     const cave = motion ? caveNow() : null;
     if (cave) {
@@ -1664,7 +1699,9 @@ async function boot() {
     aheadOf();
     syncSpace();
     markInside();
-    if (pendingEnd) {
+    // The spoils of a fight just won, now that its scene has closed: nothing else opens until they are taken.
+    spoilsPanel.flush();
+    if (pendingEnd && !spoilsPanel.open) {
       if (!fellAt) {
         pendingEnd = null;
         showEnded();
@@ -1723,7 +1760,7 @@ async function boot() {
       const hasEmptySlotGear = emptyGearSlots.size > 0 && iv.items.some((e) => emptyGearSlots.has(e.def.kind));
       // …or gear that has come since the Pack was last looked at.
       for (const id of newGear) if (!iv.items.some((e) => e.item === id)) newGear.delete(id);
-      packBtn.toggleAttribute('data-badge', hasUnslottedRelic || hasEmptySlotGear || newGear.size > 0);
+      packBtn.toggleAttribute('data-badge', hasUnslottedRelic || hasEmptySlotGear || newGear.size > 0 || newTrophies.size > 0);
     }
     // A quiet mark on the Log while there are quests in it that have not been looked at.
     const questsLeft = questText.questLog(game).left > 0;
@@ -2582,6 +2619,8 @@ async function boot() {
     fellAt = null;
     lastEvents = [];
     momentCard.clear(); // (a moment of the world before is not this one's)
+    spoilsPanel.clear();
+    newTrophies.clear();
     sanctuaryPanel.close();
     startPanel.close();
     autosave();
@@ -3223,7 +3262,9 @@ async function boot() {
       view: () => inventoryView(game),
       // Gear that has come since the Pack was last looked at: tagged "New" until it is closed.
       isNew: (id) => newGear.has(id),
-      onClose() { if (newGear.size) { newGear.clear(); refresh(); } },
+      // The lords' trophies held (ui/spoils.js), one just won tagged "New" as gear is.
+      trophies: () => spoils.trophyRows(game.progress.trophies, (id) => newTrophies.has(id)),
+      onClose() { if (newGear.size || newTrophies.size) { newGear.clear(); newTrophies.clear(); refresh(); } },
       wanderer: () => wanderer.wandererOf(game),
       // As with the map, travel would carry on behind the modal: stop it.
       onOpen: () => travel.stop(),

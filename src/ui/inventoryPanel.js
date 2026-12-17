@@ -24,6 +24,8 @@ import { describeRelicHeading, relicRows } from './relicText.js';
 import { BACKGROUND_BY_ID, DEFAULT_WANDERER } from '../data/wanderer.js';
 import { drawPlayer } from '../render/entityArt.js';
 import { drawWandererPortrait } from '../render/wandererPortrait.js';
+import { TROPHIES_HEADING } from './spoils.js';
+import { trophyIcon } from './trophyArt.js';
 
 const PORTRAIT = Object.freeze({ width: 136, height: 196 });
 
@@ -121,6 +123,7 @@ function statChip(label, value, { hp = false, delta = 0 } = {}) {
  *   onAction: (action: object) => string,
  *   onOpen?: () => void,
  *   isNew?: (item: string) => boolean,
+ *   trophies?: () => Array<{ id: string, name: string, about: string, isNew: boolean }>,
  *   onClose?: () => void,
  * }} handlers
  */
@@ -343,6 +346,38 @@ export function createInventoryPanel(el, handlers) {
     }
   }
 
+  // The lords' trophies (ui/spoils.js trophyRows), under the relics: made the first time one is held, and
+  // hidden while none is. They do their work by being held: there is nothing to press.
+  let trophiesHeading = null;
+  let trophiesList = null;
+  function renderTrophies() {
+    const rows = handlers.trophies?.() ?? [];
+    if (!rows.length && !trophiesList) return;
+    if (!trophiesList) {
+      trophiesHeading = document.createElement('h3');
+      trophiesHeading.id = 'pack-trophies-heading';
+      trophiesHeading.className = 'pack-heading';
+      trophiesList = document.createElement('ul');
+      trophiesList.id = 'pack-trophies';
+      trophiesList.className = 'pack-trophies';
+      trophiesList.setAttribute('aria-labelledby', trophiesHeading.id);
+      el.relics.after(trophiesHeading, trophiesList);
+    }
+    trophiesHeading.hidden = trophiesList.hidden = rows.length === 0;
+    trophiesHeading.textContent = TROPHIES_HEADING;
+    trophiesList.replaceChildren(...rows.map((t) => {
+      const li = document.createElement('li');
+      li.className = 'pack-trophy';
+      li.dataset.trophy = t.id;
+      const pic = part('pack-medallion pack-medallion--md pack-medallion--round');
+      pic.setAttribute('aria-hidden', 'true');
+      pic.innerHTML = iconSvg(trophyIcon(t.id), 'pack-medallion__svg');
+      li.append(pic, part('pack-trophy__name', t.name), part('pack-trophy__about', t.about));
+      if (t.isNew) { li.dataset.new = ''; li.append(part('pack-tile__new', 'New')); }
+      return li;
+    }));
+  }
+
   function render() {
     hideCardPop();
     hideItemPop();
@@ -474,6 +509,7 @@ export function createInventoryPanel(el, handlers) {
         relicNodes.push(li);
       }
       el.relics.replaceChildren(...relicNodes);
+      renderTrophies();
     }
 
     // 3. Spare Gear (uniform icon + name tiles; hover/tap for full details, select to preview deck diff).

@@ -19,7 +19,7 @@ import { battleCardDef } from '../data/battleCards.js';
 import { GEAR_MOMENT_RARITIES } from './gearNews.js';
 import { QUESTS } from '../systems/quests.js';
 import { countryDef } from '../data/countries.js';
-import { TROPHIES } from '../data/trophies.js';
+import { TROPHIES, CALM } from '../data/trophies.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { stingOf } from './lootOpening.js';
 
@@ -140,7 +140,11 @@ function momentFor(e, { firstTier = false } = {}) {
       const c = countryDef(e.country);
       return { kind: 'country', kicker: e.first ? c.kicker : 'You come back into', title: c.name, tone: e.first ? 'gold' : 'plain', ...(e.first ? { line: c.line } : {}) };
     }
-    case 'lordSlain': return { kind: 'lord', kicker: `${ENEMY_TYPES[e.enemy].name} has fallen · +${e.insight} insight`, title: TROPHIES[e.enemy].name, tone: 'gold', line: TROPHIES[e.enemy].about };
+    // A lord has fallen (systems/lords.js). Its trophy has been held up and taken by now (ui/spoils.js): this is what its country gains.
+    case 'lordSlain': {
+      const c = countryDef(e.country);
+      return { kind: 'lord', kicker: `${ENEMY_TYPES[e.enemy].name} has fallen`, title: c ? `${c.name} grows calm` : TROPHIES[e.enemy].name, tone: 'gold', line: `Steps here stir the land ${CALM}% less from now on.` };
+    }
     case 'attuned': return { kind: 'waystone', kicker: 'Later expeditions can set out from here', title: `${e.name} attuned`, tone: 'gold' };
     case 'techniqueMastered': {
       const name = battleCardDef(e.technique)?.name ?? e.technique;
