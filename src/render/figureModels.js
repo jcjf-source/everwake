@@ -19,7 +19,7 @@ import { openGlb } from './glbLoader.js';
 import { STAND_INS, standIn } from './modelStandIns.js';
 import { RUIN_SETS } from './ruinSets.js';
 import { LANDMARK_KEYS } from './landmarkSites.js';
-import { buildLandmark } from './landmarkModels.js';
+import { landmarkGeometry } from './landmarkStore.js';
 import { countryBuilders, COUNTRY_IDLE, COUNTRY_SCALE, COUNTRY_STANCES } from './countryModels.js';
 import { carvedSites } from './carvedSites.js';
 import { carvedRooms } from './carvedRooms.js';
@@ -1988,7 +1988,7 @@ export function buildModel(asked) {
     return markSoft(markLantern(finishProcedural(merge(player({ cloak: look.cloak, lantern: look.lantern })), 'player')));
   }
   // The lairs and the lookouts are carved in code, at their own size (landmarkModels.js).
-  if (LANDMARK_KEYS.includes(key)) return buildLandmark(key);
+  if (LANDMARK_KEYS.includes(key)) return landmarkGeometry(key);
   // Carved in code (carvedSites.js, carvedRooms.js, carvedNodes.js): these stand in place of the older model.
   if (CARVED[key]) return finishProcedural(merge(CARVED[key]()), key);
   const glb = GLB_MODELS.get(key);

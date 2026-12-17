@@ -515,7 +515,15 @@ async function boot() {
   if (slot.status === 'unavailable') saveStatus = { state: 'unavailable', error: slot.error };
   else if (damaged) saveStatus = { state: 'held' };
   else if (slot.status === 'ok') saveStatus = { state: 'saved', turn: slot.game.clock.turn };
+  // The great landmarks the wanderer nears are carved ahead of their being seen (render/landmarkStore.js).
+  const [{ warmLandmarks }, { landmarkModel }] = gl ? await Promise.all([import('./render/landmarkStore.js'), import('./render/landmarkSites.js')]) : [{}, {}];
+  const LANDMARK_AHEAD = 22; // hexes: they are sighted from up to 15 (data/sighting.js)
+  const aheadOf = () => {
+    if (gl && !game.interior) warmLandmarks(world.pois.filter((p) => (p.type === 'lair' || p.type === 'lookout') && (hexDistance(p, player.position) <= LANDMARK_AHEAD || memory.isKnown(p)))
+      .map((poi) => landmarkModel({ poi, left: 1 }).key));
+  };
   useGame(slot.status === 'ok' ? slot.game : newGame(urlSeed ?? randomSeed()));
+  aheadOf();
   writeSeedToUrl(world.seed);
 
   /** Deferred save flag: while auto-walking a route, save once the walk pauses or ends (and on page hide). */
@@ -1628,6 +1636,7 @@ async function boot() {
   function refresh() {
     notes.clear();
     poisDrawn.clear();
+    aheadOf();
     syncSpace();
     markInside();
     if (pendingEnd) {
