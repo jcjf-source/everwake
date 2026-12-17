@@ -793,6 +793,82 @@
   font-size: max(calc(var(--card-w) * 0.084), 10.5px);
   line-height: 1.22;
 }
+/* At rest the next card covers part of this one. Keep the title ribbon
+   full width, and its words and numbers in the strip that still shows.
+   Picking up the card always restores the full face. */
+@media (orientation: portrait) and (max-width: 699px) {
+  .battle-hand .battle-card { --exposed: var(--hand-step); }
+  .battle-hand .battle-card:last-child { --exposed: var(--card-w); }
+
+  /* On a raised card the rules can borrow space from the picture. Anchor
+     the name to the top of those rules so it follows the seam. */
+  .battle-hand .battle-card:is(.is-up, .is-held) {
+    grid-template-rows: minmax(0, 1fr) minmax(44%, max-content);
+  }
+  .battle-hand .battle-card:is(.is-up, .is-held) .battle-card__name {
+    position: static; grid-area: 2 / 1; align-self: start; margin-inline: 4%;
+    transform: translateY(calc(var(--card-w) * 0.077 - 100%));
+  }
+  .battle-hand .battle-card:is(.is-up, .is-held) .battle-card__about {
+    grid-area: 2 / 1; padding-inline: calc(var(--card-w) * 0.04);
+  }
+
+  .battle-hand .battle-card:not(.is-up, .is-held) .battle-card__name {
+    padding-inline: 0.24em max(0.24em, var(--card-w) - var(--exposed));
+    font-size: max(13px, calc(var(--card-w) * 0.12));
+    text-align: left; white-space: normal; overflow-wrap: normal;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    line-clamp: 2; overflow: hidden; text-overflow: ellipsis;
+  }
+  .battle-hand .battle-card:not(.is-up, .is-held) .battle-card__about {
+    padding: calc(var(--card-w) * 0.14) 0.48em 0;
+    flex-flow: column nowrap; align-items: flex-start; justify-content: flex-start;
+    text-align: left; overflow: hidden;
+  }
+  .battle-hand .battle-card:not(.is-up, .is-held) .battle-card__about > * {
+    max-width: calc(var(--exposed) - 12px); flex-shrink: 0;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .battle-hand .battle-card:not(.is-up, .is-held) :is(.battle-card__rest, .battle-card__words) {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  }
+  .battle-hand .battle-card:not(.is-up, .is-held) .battle-card__line { font-size: clamp(12.5px, calc(var(--card-w) * 0.108), 18px); }
+  .battle-hand .battle-card__line[data-tone="damage"] b { color: var(--ew-damage); font-weight: 700; }
+  .battle-hand .battle-card__line[data-tone="block"] b { color: var(--ew-block); font-weight: 700; }
+
+  /* Short screens show a shallower picture. A second title line grows
+     up into the art so it never covers the first effect. */
+  .battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) {
+    --picture: max(calc(var(--card-w) * 0.4), var(--hand-h) - var(--card-w) * 0.61);
+    grid-template-rows: var(--picture) 1fr;
+  }
+  .battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) .battle-card__name {
+    bottom: calc(var(--card-w) * 1.4 - var(--picture) - 9px); padding-block: 2px;
+  }
+  .battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) .battle-card__about { padding-top: 12px; }
+  .battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) .battle-card__line { font-size: 12px; }
+
+  /* With extra draws the exposed strip can be narrower than “Block 5”.
+     Show the face's existing number chips below the title in that case. */
+  .battle-hand[data-chips] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__name {
+    font-size: clamp(11px, var(--hand-step) * 0.26, var(--card-w) * 0.12);
+    padding-inline: 1px max(1px, var(--card-w) - var(--hand-step) - 3px);
+    display: block; white-space: nowrap;
+  }
+  .battle-hand[data-chips] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__about.has-lines > * { display: none; }
+  .battle-hand[data-chips] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__art { overflow: visible; }
+  .battle-hand[data-chips] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__img { border-radius: inherit; }
+  .battle-hand[data-chips] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__numbers {
+    display: flex; z-index: 2; top: calc(100% + max(12px, var(--card-w) * 0.12)); bottom: auto; gap: 1px;
+  }
+  .battle-hand[data-chips] .battle-card__number {
+    font-size: clamp(10px, var(--hand-step) * 0.325, 14px); border: none; padding: 1px 2px; gap: 1px;
+  }
+}
+@media (orientation: portrait) and (max-height: 460px) {
+  .battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) .battle-card__name { display: block; white-space: nowrap; }
+  .battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) .battle-card__cost { width: 18%; height: calc(var(--card-w) * 0.18); }
+}
 /* Card kinds: technique gets a subtle moss-slate banner, magic shifts to deep warden violet, charged wears a burnished gold rim. */
 .battle-card--technique .battle-card__name { background: linear-gradient(90deg, rgba(21, 24, 27, 0.95), rgba(39, 44, 50, 0.98) 50%, rgba(21, 24, 27, 0.95)); }
 .battle-card--magic .battle-card__name { background: linear-gradient(90deg, rgba(24, 19, 36, 0.95), rgba(48, 36, 72, 0.98) 50%, rgba(24, 19, 36, 0.95)); border-top-color: rgba(196, 182, 244, 0.82); border-bottom-color: rgba(196, 182, 244, 0.4); }

@@ -35,7 +35,23 @@ const DROP_MAX = 0.1;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /** How wide a card is in a scene `width` × `height` (CSS px): large, but five still fit a phone. */
-export const cardWidth = (width, height) => Math.round(clamp(Math.min(width * 0.31, height * 0.28), 96, 236));
+export const cardWidth = (width, height, heightShare = 0.28) => Math.round(clamp(Math.min(width * 0.31, height * heightShare), 96, 236));
+
+/**
+ * An upright phone has a whole row of its own for the fan. Keep the cards large
+ * enough to take by the corner, but tuck their feet below the screen when the
+ * weapon, pouch and turn buttons need the space. Leave at least two fifths of
+ * the scene to the fight (the limit used by battlePanel's coverOf), if possible.
+ * All heights are measured above the phone's bottom safe area.
+ */
+export function phoneFan(width, height, controlsHeight) {
+  const cw = cardWidth(width, height, 0.235);
+  const full = cw * (CARD_RATIO + HAND_FOOT);
+  const room = height * 0.6 - controlsHeight - 6;
+  const visible = Math.round(Math.min(full, height / 3, Math.max(cw * 0.94, room)));
+  // At the widest turn (15°), the corner sticks out 0.164 card widths.
+  return { width: cw, visible, inset: 4 + cw * 0.165, tucked: visible < cw * 1.3 };
+}
 
 /** How large a card is shown when it is looked at (hovered or pressed): at least readable. */
 export const peekScale = (cw) => clamp(166 / cw, 1.15, 1.6); // a phone's 10.5px rules text reads at 14.4px
@@ -80,13 +96,25 @@ export const pressKind = (heldMs, pointerType) => (pointerType !== 'mouse' && he
 export const isTight = (slots, cw) => slots.length > 1 && slots[1].x - slots[0].x < cw * 0.7;
 
 /**
- * Which resting card is at `x`: the index of the topmost one there (later
- * cards lie over earlier ones), or -1. Going by where cards rest, not where
- * they are, keeps a card that lifts under the pointer from flickering.
+ * The topmost card at x, or -1. With a y coordinate, hit the actual turned
+ * face. Otherwise the whole column counts for hover. Testing the resting
+ * position keeps a card that lifts under the pointer from flickering.
  */
-export function slotAt(slots, cw, x) {
+export function slotAt(slots, cw, x, y) {
   for (let i = slots.length - 1; i >= 0; i--) {
-    if (x >= slots[i].x - cw / 2 && x <= slots[i].x + cw / 2) return i;
+    const slot = slots[i];
+    if (y === undefined) {
+      if (Math.abs(x - slot.x) <= cw / 2) return i;
+      continue;
+    }
+    // Undo the turn around the centre. At the ends of a small fan, a cost
+    // diamond can sit over a neighbour's unturned hit area.
+    const a = slot.r * Math.PI / 180;
+    const dx = x - slot.x;
+    const dy = y - slot.y;
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    if (Math.abs(dx * cos + dy * sin) <= cw / 2 && Math.abs(dy * cos - dx * sin) <= cw * CARD_RATIO / 2) return i;
   }
   return -1;
 }

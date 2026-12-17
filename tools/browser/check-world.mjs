@@ -36,6 +36,7 @@ const { createWorld } = await imp('src/world/world.js');
 const { hexDistance, hexEquals, hexNeighbors } = await imp('src/world/hex.js');
 const { createGame, createTurnSystem } = await imp('src/core/game.js');
 const { createCombatReactions } = await imp('src/systems/battleFlow.js');
+const { fillDebugPouch } = await imp('src/systems/pouch.js');
 const { inSanctuaryWard } = await imp('src/systems/enemies.js');
 const { planRoute, planTowards } = await imp('src/systems/movement.js');
 const { planningCost, WAKE_UNITS } = await imp('src/systems/wake.js');
@@ -341,12 +342,61 @@ async function answerScene() {
   check(!(await isOpen('event-dialog')) || (await isOpen('battle-dialog')), 'answering the scene closes it (or starts its fight)');
 }
 
+/** An upright phone with little height left after the browser bars. */
+const SHORT_PHONE = { w: 320, h: 402, mobile: true, dpr: 2 };
+
+async function verifyPhoneFan(cfg) {
+  await s.setViewport(SHORT_PHONE);
+  await frame();
+  const clear = await until(() => ev(`(() => {
+    const boxes = (sel) => [...document.querySelectorAll(sel)].map(b => b.getBoundingClientRect());
+    const cards = boxes('#battle-hand [data-key]');
+    const buttons = boxes('#battle-draw, #battle-discard, #battle-keep, .battle-basic--end, #battle-pouch button');
+    const bars = boxes('.battle-plate:not([hidden]) .battle-bar').sort((a, b) => a.left - b.left);
+    const top = Math.min(...cards.map(r => r.top));
+    return cards.length === 4 && top > innerHeight / 2
+      && cards.every(r => r.left >= 0 && r.right <= innerWidth && r.top < innerHeight - 60)
+      && bars.length > 1 && bars.every((r, i) => (!i || bars[i - 1].right < r.left) && r.bottom <= Math.min(...buttons.map(b => b.top)))
+      && buttons.length === 6 && buttons.every(r => r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth && r.bottom <= top);
+  })()`));
+  check(clear, 'on a short phone the fan sits below the piles, pouch, Keep and End turn, each at least 44px');
+  await shot(`${cfg.name}-battle-short`);
+  if (!clear) {
+    await s.setViewport(cfg);
+    await frame();
+    return;
+  }
+  const cost = await ev(`(() => { const r = document.querySelector('#battle-hand [data-key] .battle-card__cost').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  const before = await text('battle-status');
+  const at = Date.now() / 1000;
+  await s.touch('touchStart', [cost], { timestamp: at });
+  const raised = await until(() => ev(`(() => { const r = document.querySelector('#battle-hand [data-key="card0"].is-up')?.getBoundingClientRect();
+    return r && r.width > 140 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
+      && (r.left > ${cost.x} + 16 || r.bottom < ${cost.y} - 16); })()`));
+  check(raised, 'pressing the turned corner lifts the whole card clear of the finger');
+  await s.touch('touchEnd', [], { timestamp: at + 0.6 });
+  await frame();
+  check((await text('battle-status')) === before && await ev(`document.querySelectorAll('#battle-hand [data-key]').length === 4 && !document.querySelector('#battle-hand .is-up')`),
+    'releasing a long press leaves the hand and energy alone');
+  await s.setViewport(cfg);
+  await frame();
+}
+
 /**
  * A battle: a hunting wolf (a roaming one: a site's guard never attacks) beside the player opens the scene on load.
  * A card dragged onto it is played; the Attack button shows, then does; the turn ends only by End turn.
  */
-async function verifyBattle(name, mobile = false) {
+async function verifyBattle(cfg) {
+  const { name, mobile, w, h } = cfg;
+  const phone = mobile && w < 700 && w < h;
   const g = createGame(world);
+  if (phone) {
+    // Escapes leave the spent-turn check intact. The potion becomes
+    // available after the wolves hit you at the end of the first turn.
+    fillDebugPouch(g, ['smokeBomb', 'smokeBomb']);
+    g.player.inventory.items.healingPotion = 1;
+  }
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   const wolf = g.enemies.list.find((e) => e.type === 'wolf' && !e.site && hexNeighbors(e.position).some((x) => world.isWalkable(x) && !g.enemies.at(x) && !inSanctuaryWard(world, x)));
   const at = hexNeighbors(wolf.position).find((x) => world.isWalkable(x) && !g.enemies.at(x) && !inSanctuaryWard(world, x));
@@ -376,6 +426,7 @@ async function verifyBattle(name, mobile = false) {
   // Drag a card that strikes onto the wolf: over it the card is ready, and letting go plays it.
   // The hand is a fan of overlapping cards, dealt one by one: wait for it, then take a card by its left edge (the part that shows).
   await s.wait(900);
+  if (phone) await verifyPhoneFan(cfg);
   const card = await ev(`(() => { const b = [...document.querySelectorAll('#battle-hand .battle-card[data-key]:not([data-disabled])')].find((x) => ['slash', 'lunge'].includes(x.dataset.card));
     if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width * 0.25, y: r.top + r.height * 0.4 }; })()`);
   if (card) {
@@ -534,6 +585,20 @@ async function verifyBattle(name, mobile = false) {
   check((await bar()).every((a) => a.off && usedWhy(a.why)), 'and the bar is used for the turn');
   await key('k', 'KeyK', 75);
   check(await ev(`document.activeElement?.id === 'battle-keep'`), 'K focuses Keep');
+
+  // On a narrow phone the discard pile moves under the finger as Use
+  // item disappears. The same touch must never do both things.
+  if (phone) {
+    await s.setViewport(SHORT_PHONE);
+    await frame();
+    const use = await ev(`(() => { const r = document.querySelector('#battle-basics [data-kind="use"]')?.getBoundingClientRect();
+      return r && { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    if (use) await s.tap(use.x, use.y, true);
+    check(use && await energyNow() === e1 - 1 && await ev(`!document.querySelector('#battle-basics [data-kind="use"]') && document.getElementById('battle-pile-view').hidden`),
+      'drinking the last potion spends one energy and leaves the piles closed');
+    await s.setViewport(cfg);
+    await frame();
+  }
 
   // The weapon's skill, on the next turn: it says its name, its number and the Glow it costs; S focuses it, so it is shown
   // (the pips it would spend, the enemy's plate); Enter does it, for Glow and no energy.
@@ -977,7 +1042,7 @@ try {
     await verifyScene(cfg.name);
     await verifyTravelScene();
     console.log('  -- a battle');
-    await verifyBattle(cfg.name, mobile);
+    await verifyBattle(cfg);
     console.log('  -- a fall');
     await verifyFall(cfg.name);
     console.log('  -- dialogs');

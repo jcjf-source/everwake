@@ -86,7 +86,7 @@
 .battle-plays.is-spent { color: #8f968f; }
 
 /* A phone held upright: the card plays sit over the weapon card, at its right. */
-@media (max-width: 859px) and (min-height: 501px), (orientation: portrait) and (min-height: 501px) {
+@media (max-width: 859px) and (min-height: 501px), (orientation: portrait) {
   .battle-controls { grid-template-areas: "say say say say" "plays plays plays plays" "bar bar bar bar" "orb basics draw discard"; }
   /* (Room for the weapon's name beside its Glow: "one a turn" is said by the card's label.) */
   .battle-weapon__note { display: none; }
@@ -499,9 +499,9 @@
   .battle-dialog .battle-pouch .battle-belt-card__pip { width: 5px; height: 5px; }
 }
 
-/* A phone held upright: the weapon as one slim strip over the hand, and a rail at the foot:
-   draw | dock (left), discard | Keep over End turn (right). */
-@media (max-width: 859px) and (min-height: 501px), (orientation: portrait) and (min-height: 501px) {
+/* The weapon is a slim strip over the hand. On tablets the turn controls
+   sit in a rail at the foot. Upright phones use the row above the hand. */
+@media (max-width: 859px) and (min-height: 501px), (orientation: portrait) {
   /* (The fight a size larger: the arena runs past the screen's sides, where there is only ground. It stands low,
      just over the controls: render/battleArt.js lineupTiltView.) */
   .battle-stage { --say-b: var(--rail-h); --rail-h: 116px; /* End turn, a gap and Keep: 10 + 56 + 6 + 44 */ grid-template-rows: auto minmax(0, 1fr) auto calc(var(--hand-h) + var(--rail-h)); }
@@ -549,4 +549,107 @@
 
 @media (prefers-reduced-motion: reduce) {
   .battle-weapon .battle-act { transition: none; }
+}
+
+/* On a small phone the cards get the whole bottom edge. The weapon, pouch and
+   turn buttons all take part in the grid so the hand can measure their height. */
+@media (orientation: portrait) and (max-width: 699px) {
+  .battle-stage { --phone-hand: 1; --rail-h: max(7px, env(safe-area-inset-bottom, 0px)); }
+  .battle-top { align-items: center; gap: 3px 9px; padding: 4px 74px 2px 10px; min-height: 48px; }
+  .battle-dialog h2 { font-size: 1.35rem; }
+  .battle-top__turn { font-size: var(--fs-s); }
+  .battle-top .battle-wake { flex: 1 1 5rem; margin: 0; min-width: 0; font-size: var(--fs-s); }
+  .battle-basics .battle-basic[data-kind="flee"] { top: calc(env(safe-area-inset-top, 0px) + 4px); right: 8px; }
+
+  .battle-controls {
+    --turn-h: 50px;
+    grid-template-columns: 44px clamp(72px, 21vw, 96px) 44px minmax(0, 1fr);
+    grid-template-areas: "say say say say" "bar bar bar bar" "draw orb discard basics";
+    gap: 7px 5px;
+    padding: 0 max(9px, env(safe-area-inset-right, 0px)) 11px max(9px, env(safe-area-inset-left, 0px));
+  }
+  .battle-weapon { margin: 0; gap: 4px; padding: 4px; }
+  .battle-weapon .battle-actbar[data-skill] { grid-template-columns: 1fr 1fr 1.32fr; }
+  .battle-weapon .battle-actbar:not([data-skill]) { grid-template-columns: 1fr 1fr; }
+  .battle-weapon .battle-act { padding: 2px 1px 2px 5px; min-height: max(44px, var(--turn-h) - 2px); }
+  .battle-weapon .battle-act::before { width: 3px; }
+  .battle-weapon .battle-act .battle-act__num { font-size: 1.125rem; gap: 2px; }
+  .battle-weapon .battle-act__glow { font-size: 11px; letter-spacing: 0; }
+  .battle-weapon .battle-glow { padding: 3px; gap: 4px 2px; }
+  .battle-weapon .battle-glow::before { inset: 0; }
+  .battle-weapon .battle-glow__name { font-size: 11px; }
+  .battle-weapon .battle-glow__pips { gap: 3px; }
+
+  /* A single row of pouch cards above the moves keeps the health bars clear. */
+  .battle-weapon:has(.battle-pouch:not([hidden])) { grid-template-areas: "belt belt belt" "head bar glow"; }
+  .battle-dialog .battle-pouch {
+    grid-area: belt; position: static; z-index: auto; width: auto;
+    display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    padding: 0; gap: 4px;
+  }
+  .battle-dialog .battle-pouch .battle-belt-card { width: 100%; margin: 0; border-radius: 4px; overflow: hidden; }
+  .battle-dialog .battle-pouch .battle-belt-card:hover { transform: none; }
+  .battle-dialog .battle-pouch .battle-card__name {
+    top: 50%; transform: translateY(-50%); font-size: var(--fs-s); text-shadow: 0 1px 2px #000;
+    background: none; border: none; box-shadow: none;
+  }
+  .battle-dialog .battle-pouch .battle-card__art::after { background: linear-gradient(90deg, #141619f5, #141619d6 38%, #1416194d 72%, #141619c9); }
+  .battle-dialog .battle-pouch .battle-belt-card__uses { top: 18px; }
+  .battle-dialog .battle-pouch:has(> :nth-child(3)) .battle-card__name {
+    text-align: center; top: 40%; left: 1px; right: 1px; padding: 0; font-size: 12px; white-space: normal;
+  }
+  .battle-dialog .battle-pouch:has(> :nth-child(3)) .battle-belt-card__uses { top: auto; right: 50%; transform: translateX(50%); bottom: 4px; }
+  .battle-dialog .battle-pouch:has(> :nth-child(3)) .battle-belt-card__pip { width: 6px; height: 6px; }
+
+  /* Unwrap the two fixed corners into one row above the fan. */
+  .battle-dialog .battle-corner--l, .battle-dialog .battle-corner--r { display: contents; position: static; }
+  .battle-dock { grid-area: orb; position: relative; height: var(--turn-h); }
+  .battle-dialog .battle-dock .battle-orb, .battle-dock > .battle-plays { min-height: calc(var(--turn-h) / 2 - 1px); padding: 1px; }
+  .battle-dialog .battle-dock .battle-orb b { font-size: 1.15rem; }
+  .battle-orb__pip { width: 10px; height: 12px; }
+  .battle-dock > .battle-plays { gap: 4px; font-size: 10.5px; letter-spacing: 0.04em; }
+  .battle-plays::before { inset: 0; }
+  .battle-plays__pips { gap: 3px; }
+  .battle-plays__pip { width: 9px; height: 13px; }
+  .battle-plays:has(.battle-plays__free:not(:empty)) .battle-plays__name { display: none; }
+  .battle-pile { --pile-w: 44px; height: var(--turn-h); }
+  .battle-pile.is-empty { background: rgba(17, 19, 21, 0.82); }
+  .battle-dialog .battle-basics { flex-wrap: nowrap; gap: 5px; width: auto; min-width: 0; }
+  .battle-dialog .battle-basics .battle-basic:not(.battle-basic--end, [data-kind="flee"]) { max-width: none; min-height: var(--turn-h); }
+  .battle-basics .battle-basic--end { flex: 1.7 1 0; min-width: 72px; min-height: var(--turn-h); font-size: clamp(15px, 4.6vw, 1.05rem); letter-spacing: 0.02em; line-height: 1.05; }
+  .battle-basics .battle-basic--end .battle-basic__more {
+    font-size: 11px; line-height: 1.05; white-space: normal; text-wrap: balance;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  }
+}
+@media (orientation: portrait) and (max-height: 550px) {
+  .battle-stage { --rail-h: env(safe-area-inset-bottom, 0px); }
+  .battle-top { padding-block: 2px; min-height: 38px; }
+  .battle-controls { --turn-h: 44px; row-gap: 4px; padding-bottom: 7px; }
+  .battle-weapon { gap: 3px; padding: 3px; }
+  .battle-weapon .battle-act { padding-block: 0; }
+  .battle-weapon .battle-act .battle-act__num { font-size: 1rem; }
+}
+@media (orientation: portrait) and (max-width: 400px) {
+  .battle-weapon__head { width: auto; }
+  .battle-weapon__art { display: grid; width: 30px; height: 30px; }
+  .battle-weapon__title { display: none; }
+  .battle-weapon .battle-act__name, .battle-weapon .battle-act--skill .battle-act__name, .battle-weapon .battle-act--guard .battle-act__name { font-size: 13px; }
+}
+/* Flee is counted in data-count but sits at the top. With both Use item
+   and Kindle, stack the piles so every action keeps a full thumb target. */
+@media (orientation: portrait) and (max-width: 444px) {
+  .battle-controls:has(.battle-basics[data-count="5"]) {
+    grid-template-areas: "say say say" "draw bar bar" "discard orb basics";
+    grid-template-columns: 44px clamp(44px, 100vw - 276px, 84px) minmax(0, 1fr);
+    padding-inline: 6px; column-gap: 4px;
+  }
+  .battle-controls:has(.battle-basics[data-count="5"]) .battle-weapon__head { display: none; }
+  .battle-controls:has(.battle-basics[data-count="5"]) .battle-weapon .battle-act__name { font-size: 12px; }
+}
+@media (orientation: portrait) and (max-width: 389px) {
+  .battle-controls:has(.battle-basics[data-count="4"]) { padding-inline: 6px; column-gap: 4px; grid-template-columns: 44px 44px 44px minmax(0, 1fr); }
+  .battle-controls:has(.battle-basics:is([data-count="4"], [data-count="5"])) :is(.battle-plays__name, .battle-orb .battle-orb__pips) { display: none; }
+  .battle-basics:is([data-count="4"], [data-count="5"]) .battle-basic--end { font-size: 14px; min-width: 65px; letter-spacing: 0; }
+  .battle-dialog .battle-basics:is([data-count="4"], [data-count="5"]) { gap: 4px; }
 }

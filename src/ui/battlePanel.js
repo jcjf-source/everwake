@@ -4,11 +4,10 @@
  * enemies (render/battleArt.js; a picture only: a battle has no positions)
  * on the ground it is fought on, and under each figure its name, health and
  * statuses, and for an enemy what it will do. Along the bottom edge is the
- * hand (ui/battleHand.js: large cards held in a fan), with your energy and
- * the draw pile to its left and the discard pile and the basic actions
- * (Use item, Keep, End turn, Flee) to its right; above it the bar (the
- * Attack button, named by your weapon, Guard, and the weapon's skill), the
- * lantern's Glow, the count of cards played, and what last happened.
+ * hand (ui/battleHand.js: large cards held in a fan). Your energy, piles
+ * and turn actions sit beside the hand or in a row above it on a small
+ * phone. Above them are the weapon bar (Attack, named by your weapon,
+ * Guard, and the weapon's skill), the lantern's Glow and what last happened.
  *
  * DOM only. What it shows comes from ui/battleText.js; every action it
  * takes is a battle action through the turn pipeline (main.js `onAct`).
@@ -265,6 +264,9 @@ export function createBattlePanel(el, handlers, report) {
     row.unshift(spotOf(LINEUP_PLAYER).x);
     const gap = Math.min(...row.slice(1).map((x, i) => Math.abs(x - row[i])));
     const width = Math.min(PLATE_MAX, Math.max(PLATE_EASY, Math.round(s * Math.sqrt(3) * 0.96)), Math.max(PLATE_MIN, Math.floor(gap - 5)));
+    // When the front rank is closer together than its health bars, stacking
+    // the bars would run them into the pouch. Spread them over the fan instead.
+    const spread = hand.phone && slots.length <= 3 && gap < width + 5;
     // (The farthest back first, as the turned camera sees it: what is nearer gives way.)
     const farBack = (i) => { const p = hexToPixel(lineupHex(Math.max(0, i)), 1); return p.x - p.y; };
     const inLine = [...plates].map(([id, node]) => ({ id, node, i: slots.indexOf(id) })).sort((a, b) => farBack(b.i) - farBack(a.i));
@@ -285,6 +287,9 @@ export function createBattlePanel(el, handlers, report) {
     let up = raised(!low);
     if (!low && !up.clear) { low = true; up = raised(false); }
     raises = new Map(heads.map((h, i) => [h.id, up.ups[i]]));
+    if (el.enemies.classList.contains('is-names-low') !== low) heights.clear();
+    el.enemies.classList.toggle('is-names-low', low);
+    el.enemies.classList.toggle('is-alone', plates.size === 1);
     // (Two figures one behind the other, as a pack's may stand: the nearer one's plate goes under the other's, not over it.
     // Each plate's height is measured once for what it says now: asking again on every frame of an effect would lay the page out each time.)
     const placed = [];
@@ -292,32 +297,34 @@ export function createBattlePanel(el, handlers, report) {
     const tall = (node) => { if (!heights.has(node)) heights.set(node, node.offsetHeight); return heights.get(node); };
     const clearOf = (node, left, top) => placed.filter((p) => Math.abs(p.left - left) < width).sort((a, b) => a.top - b.top)
       .reduce((y, p) => (y < p.top + tall(p.node) + 2 && y + tall(node) > p.top ? p.top + tall(p.node) + 2 : y), top);
-    const put = (node, at, up = 0) => {
+    const put = (node, i, up = 0) => {
+      const at = i < 0 ? LINEUP_PLAYER : lineupHex(i);
       const c = spotOf(at);
       const sc = c.s ?? 1;
       // (The Stair-warden stands alone: on a small screen its plate may run on to the right, so what it will do is one line.)
       node.style.width = `${node !== el.you && boss.on ? Math.max(width, el.canvas.clientHeight < 480 ? 150 : 108) : width}px`;
+      node.classList.toggle('is-narrow', width < PLATE_NARROW);
       // Under the hex: a tilted hex is shallower on screen (scaled by perspective depth).
       const under = s * sc * (view.kind === 'tilt' ? 0.56 : 1.02);
-      const left = Math.round(c.x - width / 2);
+      const x = spread ? (row[0] + row.at(-1)) / 2 + (i + 1 - slots.length / 2) * (width + 5) : c.x;
+      const left = Math.round(x - width / 2);
       const down = Math.round(c.y + under);
-      const drop = node === el.you ? 0 : Math.max(0, Math.min(clearOf(node, left, down), plateFloor - tall(node)) - down);
-      node.style.transform = `translate(${left}px, ${Math.round(c.y + under) + drop}px)`;
-      if (node !== el.you) placed.push({ node, left, top: Math.round(c.y + under) + drop });
+      let top = down;
+      if (spread) top = Math.min(down, plateFloor - tall(node));
+      else if (node !== el.you) top = Math.max(down, Math.min(clearOf(node, left, down), plateFloor - tall(node)));
+      node.style.transform = `translate(${left}px, ${top}px)`;
+      if (node !== el.you) placed.push({ node, left, top });
       // Its name over its head (css/battle.css --lift).
       if (node !== el.you) {
         const lift = nameLiftOf(s, node.dataset.type, tilt, sc) + up;
-        node.style.setProperty('--lift', `${Math.round(under + lift) + drop}px`);
+        node.style.setProperty('--lift', `${Math.round(under + lift) + top - down}px`);
       }
-      node.classList.toggle('is-narrow', width < PLATE_NARROW);
     };
-    put(el.you, LINEUP_PLAYER);
+    put(el.you, -1);
     for (const { id, node, i } of inLine) {
       node.hidden = i < 0;
-      if (i >= 0) put(node, lineupHex(i), raises.get(id) ?? 0);
+      if (i >= 0) put(node, i, raises.get(id) ?? 0);
     }
-    el.enemies.classList.toggle('is-names-low', low);
-    el.enemies.classList.toggle('is-alone', plates.size === 1);
   }
 
   /**
@@ -327,8 +334,8 @@ export function createBattlePanel(el, handlers, report) {
   function coverOf() {
     const canvas = el.canvas.getBoundingClientRect();
     const handH = parseFloat(getComputedStyle(el.stage).getPropertyValue('--hand-h')) || 0;
-    // The cards rest on the hand layer, which stops above the bottom row
-    // of controls on phones. Use its resting position even while dragging.
+    // The hand layer ends above any bottom controls or safe area. Count
+    // the cards at their resting position even while dragging.
     let top = el.hand.getBoundingClientRect().bottom - handH;
     // (The weapon card the bar stands on counts whole: its frame and head stand a little over its moves.)
     const over = [...[el.cornerL, el.cornerR, el.bar].flatMap((box) => [...(box?.children ?? [])]), el.plays, el.glow, el.dialog.querySelector('#battle-weapon'), pouchBelt].filter(Boolean);
@@ -417,7 +424,9 @@ export function createBattlePanel(el, handlers, report) {
     const key = `${width}:${height}:${Math.round(cover)}`;
     if (roomKey !== key) {
       roomKey = key;
-      plateRoom = PLATE_ROOM;
+      // The flat view scales the ground to fit. Start with a health bar
+      // and one row of icons on phones, then measure any extra rows below.
+      plateRoom = hand.phone && !g ? 48 : PLATE_ROOM;
       plateOver = Infinity;
       plateDirty = true;
     }
@@ -464,8 +473,20 @@ export function createBattlePanel(el, handlers, report) {
       toastTimer = setTimeout(() => { el.message.removeAttribute('data-shown'); toastTimer = null; }, TOAST_MS + TOAST_LETTER_MS * Math.max(0, text.length - TOAST_SHORT));
     } else el.message.removeAttribute('data-shown');
   }
-  // Read, and out of the way: the next press puts it away (what is pressed may say something of its own).
-  el.stage.addEventListener('pointerdown', () => el.message.removeAttribute('data-shown'), true);
+  // A button acted on at touch-up can move the whole row (e.g. drinking
+  // the last potion). Catch its follow-up click even if it now lands on a
+  // pile. A new press or keyboard activation is always a separate action.
+  let handledTouch = false;
+  el.stage.addEventListener('pointerdown', () => {
+    handledTouch = false;
+    el.message.removeAttribute('data-shown');
+  }, true);
+  el.stage.addEventListener('click', (e) => {
+    if (!handledTouch || !e.detail) return;
+    handledTouch = false;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
   function closePile() {
     pileOpen = null;
     if (pileView) pileView.hidden = true;
@@ -1177,7 +1198,6 @@ export function createBattlePanel(el, handlers, report) {
     let held = null; // a finger down on a button: { b, id }
     // (A charged card dragged off the belt is no press: belt drag, below.)
     const dragged = () => (hand.dragging && drag?.source.kind === 'pouch') || now() - beltDropped < 700;
-    let done = 0; // when a finger last let go on one (ms)
     const on = (b, e) => at(document.elementFromPoint(e.clientX, e.clientY)) === b;
     box.addEventListener('pointerdown', (e) => {
       const b = e.pointerType === 'mouse' ? null : at(e.target);
@@ -1190,13 +1210,13 @@ export function createBattlePanel(el, handlers, report) {
       held = null;
       if (dragged()) return;
       if (!on(b, e)) { show(null); return; }
-      done = performance.now();
+      handledTouch = true;
       press(sourceOf(b));
     });
     box.addEventListener('pointercancel', (e) => { if (held && e.pointerId === held.id) { held = null; show(null); } });
     box.addEventListener('contextmenu', (e) => { if (held) e.preventDefault(); });
     box.addEventListener('click', (e) => {
-      if (performance.now() - done < 700 || dragged()) return;
+      if (dragged()) return;
       const b = at(e.target);
       const s = b && sourceOf(b);
       if (s) press(s);
@@ -1279,6 +1299,11 @@ export function createBattlePanel(el, handlers, report) {
     for (const foe of battleEnemies(sc.battle)) {
       const i = slots.indexOf(foe.id);
       if (i < 0) continue;
+      // A small phone may spread the health bars beyond their figures.
+      if (hand.phone) {
+        const box = plates.get(foe.id)?.getBoundingClientRect();
+        if (box && e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom) return foe;
+      }
       const c = hexToScreen(lastView, lineupHex(i));
       const dx = Math.abs(x - c.x);
       const dy = y - c.y;

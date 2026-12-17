@@ -5,10 +5,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex } from '../src/world/hex.js';
-import { createBattle, NO_RULES } from '../src/systems/battle.js';
+import { createBattle, MAX_HAND, NO_RULES } from '../src/systems/battle.js';
 import { battleCardDef } from '../src/data/battleCards.js';
 import { battleHandButtons, battleTable, cardArt } from '../src/ui/battleText.js';
-import { LOOK_MS, cardWidth, handSlots, isTight, keptCount, peekScale, pressKind, slotAt, spring } from '../src/ui/handLayout.js';
+import { CARD_RATIO, LOOK_MS, cardWidth, handSlots, isTight, keptCount, peekScale, phoneFan, pressKind, slotAt, spring } from '../src/ui/handLayout.js';
 
 test('the fan: centred, overlapping when there is no room, turned and lowered towards its ends', () => {
   const at = { centreX: 400, baseY: 500, cardWidth: 100, room: 800 };
@@ -31,6 +31,45 @@ test('the card at a point is the topmost one resting there', () => {
   assert.equal(slotAt(slots, 100, 609), 4);
   assert.equal(slotAt(slots, 100, 150), -1);
   assert.equal(slotAt(slots, 100, 620), -1);
+});
+
+test('a phone keeps a full fan when there is room and tucks the feet as the controls grow', () => {
+  const tall = phoneFan(390, 844, 179);
+  assert.equal(tall.width, cardWidth(390, 844));
+  assert.equal(tall.tucked, false);
+  assert.ok(tall.visible >= tall.width * CARD_RATIO);
+  const bare = phoneFan(405, 508, 109);
+  const pouch = phoneFan(405, 508, 156);
+  assert.equal(bare.width, pouch.width);
+  assert.equal(bare.tucked, false);
+  assert.equal(pouch.tucked, true);
+  assert.ok(pouch.visible < bare.visible && pouch.visible + 156 <= 508 * 0.6);
+  const short = phoneFan(320, 402, 156);
+  assert.ok(short.width >= 96 && short.visible >= 88, 'room for a cost, a name and two effects');
+});
+
+test('the turned cards take a touch on every cost diamond, but not on empty corners', () => {
+  for (const [w, h] of [[320, 402], [405, 508], [390, 844], [540, 678]]) {
+    const { width: cw, visible, inset } = phoneFan(w, h, 156);
+    const at = { centreX: w / 2, baseY: h - visible + cw * CARD_RATIO / 2, cardWidth: cw, room: w - 2 * inset };
+    for (let n = 1; n <= MAX_HAND; n++) {
+      const slots = handSlots(n, at);
+      // The centre of .battle-card__cost is 0.1625 card widths from both edges.
+      const dx = cw * (0.1625 - 0.5);
+      const dy = cw * (0.1625 - CARD_RATIO / 2);
+      slots.forEach((slot, i) => {
+        const angle = slot.r * Math.PI / 180;
+        const x = slot.x + dx * Math.cos(angle) - dy * Math.sin(angle);
+        const y = slot.y + dx * Math.sin(angle) + dy * Math.cos(angle);
+        assert.ok(x > 0 && x < w && y > h - visible && y < h);
+        assert.equal(slotAt(slots, cw, x, y), i, `${w}×${h}, card ${i + 1} of ${n}`);
+      });
+      assert.equal(slotAt(slots, cw, w / 2, h - visible - 10), -1);
+    }
+  }
+  const four = handSlots(4, { centreX: 200, baseY: 180, cardWidth: 120, room: 350 });
+  assert.equal(slotAt(four, 120, 18, 120), 0, 'the tilted left edge reaches outside the unturned column');
+  assert.equal(slotAt(four, 120, 26, 244), -1, 'a point below that edge hits the ground');
 });
 
 test('card size and springs', () => {

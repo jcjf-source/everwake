@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Battle cards on small phones
+- Hold your phone upright and the cards fan out along the bottom edge. The piles, energy, Keep and End turn sit just above them. Pouch items share one row over the weapon.
+- Press and hold to read the whole card above or beside your finger. A quick tap plays it. You can also drag an attack onto an enemy or its health bar.
+
 ### Weight of the Deep
 - All 22 pieces beyond the title and the hunt have new arrangements. A lone voice and cello open *Set Out*. Listen for their call in the horns as you cross the ridge, then for the Stair-warden to give it back one note at a time.
 - In the seven lands, listen for hooves in the Emberwood, bells under the Drownmoor and the uneven steps of the procession in the Barrow Downs. At the Cairn, a harp takes *A Fire Kept* from minor to major.
