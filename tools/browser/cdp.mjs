@@ -88,10 +88,12 @@ export async function startSession({ serverPort = Number(process.env.EVERWAKE_PO
   await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable'); await send('Performance.enable');
 
   const mouse = (type, x, y, extra = {}) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', ...extra });
-  const touch = (type, pts) => send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p.x, y: p.y, id: i })) });
+  const touch = (type, pts, extra = {}) => send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p.x, y: p.y, id: i })), ...extra });
 
   async function tap(x, y, isTouch) {
-    if (isTouch) { await touch('touchStart', [{ x, y }]); await touch('touchEnd', []); }
+    // A quick tap, stamped 60 ms apart however long the page takes between them (a finger held longer only reads a card: ui/handLayout.js LOOK_MS).
+    const at = Date.now() / 1000;
+    if (isTouch) { await touch('touchStart', [{ x, y }], { timestamp: at }); await touch('touchEnd', [], { timestamp: at + 0.06 }); }
     else { await mouse('mouseMoved', x, y, { button: 'none' }); await mouse('mousePressed', x, y, { clickCount: 1 }); await mouse('mouseReleased', x, y, { clickCount: 1 }); }
     await frame();
   }
@@ -221,4 +223,8 @@ export const VIEWPORTS = [
   { name: 'desktop-1440x900-dpr2', w: 1440, h: 900, dpr: 2, mobile: false },
   { name: 'phone-390x844-dpr3', w: 390, h: 844, dpr: 3, mobile: true },
   { name: 'phone-844x390-dpr3', w: 844, h: 390, dpr: 3, mobile: true },
+  // A Galaxy Fold's inner screen in Firefox, its bars up (estimated from screenshots, 2026-12-17: wide enough for the
+  // battle's side-by-side layout upright, so at least 860 CSS px).
+  { name: 'fold-880x975-dpr1.9', w: 880, h: 975, dpr: 1.9, mobile: true },
+  { name: 'fold-1164x690-dpr1.9', w: 1164, h: 690, dpr: 1.9, mobile: true },
 ];

@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Phones and tablets
+- On a touch screen the status panel is one thin line across the top: health, the land you are in, what you carry, your insight, and Camp and Wait at its end beside the Menu. The middle of the screen is left to the land and to what the game tells you. A narrow phone puts what you carry and your insight on a second short line.
+- Held upright, a tablet or an unfolded Fold gives the hand of cards its own row across the screen, so they are no longer squeezed between the weapon and End turn.
+- Press and hold a card to read it: it comes up large and is not played when you let go. A quick tap still plays it. When the hand is close, each card's name sits at its left edge, where you can see it.
+
 ### The sanctuary's glow on phones
 - Dragging the map over the sanctuary no longer flashes a white square in Firefox on Android (seen on a Galaxy Fold). The hearth's glow looks as it did.
 

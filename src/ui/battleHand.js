@@ -4,6 +4,8 @@
  *
  *  - A card looked at (the mouse over it, or a finger pressed on it) comes
  *    up out of the fan, upright and larger, and its neighbours make room.
+ *    A quick tap plays it; a finger held on it (handLayout.js LOOK_MS) only
+ *    reads it.
  *  - A card dragged leaves the hand, which closes the gap. It trails the
  *    pointer a little and swings and tilts with the movement. Lifted clear
  *    of the hand it shows whether letting go would play it.
@@ -31,7 +33,7 @@
  * the kept one.
  */
 import { createCardFace, setCardNumbers } from './cardFace.js';
-import { CARD_RATIO, HAND_FOOT, cardWidth, handShows, handSlots, keptCount, peekScale, slotAt, spring } from './handLayout.js';
+import { CARD_RATIO, HAND_FOOT, cardWidth, handShows, handSlots, isTight, keptCount, peekScale, pressKind, slotAt, spring } from './handLayout.js';
 
 /** How far the pointer must move before a press is a drag and not a tap (CSS px). */
 const DRAG_START = 8;
@@ -295,6 +297,8 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     slots = handSlots(resting.length, { centreX: mid || W / 2, baseY: H - handH + ch / 2, cardWidth: cw, room });
     const hi = hover ? resting.indexOf(hover) : -1;
     const ps = peekScale(cw);
+    const tight = isTight(slots, cw);
+    if (tight !== el.layer.hasAttribute('data-tight')) el.layer.toggleAttribute('data-tight', tight);
     resting.forEach((v, i) => {
       if (v.waitUntil) {
         if (t < v.waitUntil) return; // still in the draw pile
@@ -310,6 +314,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
         x += Math.sign(d) * ((near ? 0.5 : 0.2) * cw * (ps - 1) + (near ? cw * 0.12 : 0));
       }
       if (i === hi) { s = ps; y = H - (ch * s) / 2 - 10; r = 0; z = 200; x = clamp(x, (cw * s) / 2 + 8, W - (cw * s) / 2 - 8); }
+      if (v.el.classList.contains('is-up') !== (i === hi)) v.el.classList.toggle('is-up', i === hi);
       Object.assign(v.t, { x, y, r, s, rx: 0, ry: 0 });
       if (v.z !== z) { v.z = z; v.el.style.zIndex = String(z); }
     });
@@ -384,7 +389,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     const view = pick(ptr.x, ptr.y);
     if (!view || !cb.canUse()) return;
     e.preventDefault();
-    drag = { view, id: e.pointerId, sx: ptr.x, sy: ptr.y, offX: ptr.x - view.p.x, offY: ptr.y - view.p.y, active: false };
+    drag = { view, id: e.pointerId, sx: ptr.x, sy: ptr.y, offX: ptr.x - view.p.x, offY: ptr.y - view.p.y, active: false, at: e.timeStamp };
     if (e.pointerType !== 'mouse') hover = view; // a press shows the card large, under the thumb
     try { el.stage.setPointerCapture?.(e.pointerId); } catch { /* not capturable */ }
   });
@@ -446,7 +451,10 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     if (d.from) { letGo(d, e, cancelled, lifted); return; }
     if (!live.has(d.view) || d.view.el.dataset.cardIndex === undefined) return; // it left the hand meanwhile
     if (cancelled) { if (d.active) cb.onDragEnd(); return; }
-    if (d.active) cb.onDrop(d.view.c.index, e, lifted); else cb.onTap(d.view.c.index);
+    if (d.active) cb.onDrop(d.view.c.index, e, lifted);
+    // A finger held on a card only looked at it (it came up large as it was pressed): only a quick tap plays it.
+    // (Timed by the events' own stamps, when the finger went down and came up, so a slow frame between them is no hold.)
+    else if (pressKind(e.timeStamp - d.at, e.pointerType) === 'tap') cb.onTap(d.view.c.index);
   }
   el.stage.addEventListener('pointerup', (e) => release(e, false));
   el.stage.addEventListener('pointercancel', (e) => release(e, true));
