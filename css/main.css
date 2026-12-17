@@ -41,6 +41,10 @@ html, body {
   user-select: none;
   -webkit-user-select: none;
 }
+/* Under the sanctuary, which covers the whole screen, the map and its controls are taken out of the picture once it has
+   faded in over them (css/motion.css), and are back as it begins to fade away: what cannot be seen is not kept drawn,
+   layer on layer, beneath it. (Not under a fight: its rounded corners let a few pixels of the map through.) */
+body:has(> .sanctuary-dialog[open]) > .app { visibility: hidden; transition: visibility 0s 1.2s; }
 
 .world-canvas {
   position: absolute;
