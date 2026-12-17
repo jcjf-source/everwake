@@ -1831,6 +1831,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         renderer.setPixelRatio(ratio);
         renderer.setSize(pxW, pxH, false);
         pxRatio = ratio;
+        // (A canvas given a new size is blank: it is not shown so till the next repaint.)
+        if (ready) { renderer.getDrawingBufferSize(U.uPx.value); atFrameEnd(paint); }
       }
     }
   }
