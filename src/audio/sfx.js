@@ -19,7 +19,7 @@ export const SOUND_NAMES = Object.freeze([
   'hurt', 'heavyHurt', 'roar', 'down', 'arrive', 'turn', 'win', 'lose', 'flee',
   // The map (ui/worldFx.js) and sanctuary.
   'stepSoft', 'stepHard', 'stepWet', 'gather', 'sight', 'open', 'bearing', 'reward', 'relic', 'gear', 'kept', 'band', 'tier',
-  'noticed', 'camp', 'setOut', 'home', 'probe', 'hound', 'pass', 'choose', 'upgrade', 'craft',
+  'noticed', 'camp', 'setOut', 'home', 'probe', 'hound', 'dread', 'houndDead', 'pass', 'choose', 'upgrade', 'craft',
   // Under ground (systems/interior.js): a step on a cave's floor, going in, and coming out.
   'stepCave', 'caveIn', 'caveOut',
   // In a ruin: a step on its paving, and going in.
@@ -300,6 +300,14 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
     probe(t) { hiss('bandpass', 600, 2200, t, 0.12, 0.08, 1.4); tone('triangle', 820, 480, t + 0.3, 0.05, 0.09); hiss('bandpass', 1500, 800, t + 0.3, 0.04, 0.1, 3); },
     // The Hound, far off: a long falling howl.
     hound(t) { tone('sawtooth', 311, 226, t, 1.0, 0.07); tone('sine', 311, 226, t, 1.1, 0.14); tone('sine', 466, 340, t + 0.05, 0.8, 0.04); },
+    // The Hound has your scent: two beats of a heart, and under them a low tritone sinking (a phone's speaker gives the upper notes, not the ground).
+    dread(t) {
+      tone('sine', 96, 46, t, 0.2, 0.24); tone('sine', 92, 44, t + 0.3, 0.24, 0.19);
+      tone('sine', 55, 49, t, 2.4, 0.2); tone('triangle', 110, 98, t, 2.2, 0.12); tone('sawtooth', 156, 139, t + 0.05, 2.0, 0.035);
+      hiss('lowpass', 260, 90, t, 1.8, 0.1);
+    },
+    // The Hound is dead: its howl's last note let down to rest on an open fifth.
+    houndDead(t) { tone('sine', 226, 147, t, 0.9, 0.12); tone('sine', 147, 147, t + 0.6, 1.6, 0.1); tone('sine', 220, 220, t + 0.72, 1.5, 0.07); hiss('lowpass', 300, 120, t + 0.6, 1.0, 0.06); },
     // The pass opens: a wide chord, laid from the bottom up.
     pass(t) { [147, 220, 294, 370, 440, 587].forEach((f, i) => tone('sine', f, f, t + i * 0.13, 1.8, 0.085)); hiss('lowpass', 300, 120, t, 1.2, 0.12); },
     // A choice made in a scene: a soft tap.
