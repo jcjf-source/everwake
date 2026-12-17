@@ -328,8 +328,8 @@ async function answerScene() {
       await clickEl('#event-options button[data-option="open"]');
       await until(async () => !(await ev(`document.getElementById('event-dialog').dataset.loot ?? ''`)) && (await ev(`document.getElementById('event-options').dataset.reveal ?? 'done'`)) === 'done', 8000);
     }
-    else if (await ev(`!!document.querySelector('#event-options .event-option--skip')`)) {
-      await clickEl('#event-options .event-option--skip');
+    else if (await ev(`!!document.querySelector('#event-options button[data-option="skip"]')`)) {
+      await clickEl('#event-options button[data-option="skip"]');
       // A pick goes straight on after a moment (ui/eventPanel.js TAKEN_HOLD).
       await until(async () => (await ev(`document.getElementById('event-dialog').dataset.stage`)) !== 'taken' || !(await isOpen('event-dialog')), 3000);
     }
