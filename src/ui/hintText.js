@@ -65,6 +65,12 @@ export const HINTS = Object.freeze({
     title: 'You can make camp',
     text: 'Once an expedition: rest, hone a card, or study. The fire wakes the land a little.',
   },
+  // Told once the Hound's coming has been put away (ui/houndBeat.js; main.js), not with the turn's other hints.
+  hound: {
+    glyph: 'fight',
+    title: 'The Hound',
+    text: 'It hunts you and never gives up, but it can’t follow you onto sanctuary ground: going home ends the hunt. Or fight it: hard, but killing it wins a relic and sets the Wake back a little.',
+  },
   sanctuary: {
     glyph: 'insight',
     title: 'Home',

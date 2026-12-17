@@ -25,7 +25,7 @@ function setup({ blocked = false } = {}) {
 
 const tier = { kind: 'tier', kicker: 'You cross into', title: 'The Mid Wilds', tone: 'plain' };
 const band = { kind: 'band', kicker: 'The Wake', title: 'The land grows restless', tone: 'wake' };
-const hound = { kind: 'hound', kicker: 'The Wake has called something', title: 'A Hound is coming', tone: 'danger' };
+const hound = { kind: 'hound', kicker: 'The land falls back a step', title: 'The Hound is dead', tone: 'gold' };
 
 test('a moment is put up with its words and tone, and taken down by itself', () => {
   const { el, parts, card, timers, runTimers } = setup();
@@ -67,15 +67,15 @@ test('the weightier moment wins, waiting or showing', () => {
   a.card.show(hound);
   a.card.show(band);
   assert.equal(a.card.waiting, hound, 'a lighter one does not take a waiting one\'s place');
-  a.card.show({ ...hound, title: 'The Hound is dead' });
-  assert.equal(a.card.waiting.title, 'The Hound is dead', 'the later of two as weighty does');
+  a.card.show({ ...hound, title: 'The Hound is dead again' });
+  assert.equal(a.card.waiting.title, 'The Hound is dead again', 'the later of two as weighty does');
 
   const b = setup();
   b.card.show(tier);
   b.card.show(band);
   assert.equal(b.parts['.moment__title'].textContent, 'The Mid Wilds', 'a lighter one does not cut it short');
   b.card.show(hound);
-  assert.equal(b.parts['.moment__title'].textContent, 'A Hound is coming');
+  assert.equal(b.parts['.moment__title'].textContent, 'The Hound is dead');
   // Once it has passed, anything can follow.
   b.runTimers();
   b.card.show(band);

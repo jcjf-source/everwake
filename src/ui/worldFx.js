@@ -33,7 +33,7 @@ export function stepSound(terrain) {
 }
 
 /** What a fight leaves to the map's sounds: the ones about the expedition, not the blow. */
-const AFTER_A_FIGHT = new Set(['band', 'kept', 'relic', 'gear', 'hound', 'pass', 'lootRare', 'lootEpic', 'lootLegend']);
+const AFTER_A_FIGHT = new Set(['band', 'kept', 'relic', 'gear', 'hound', 'dread', 'houndDead', 'pass', 'lootRare', 'lootEpic', 'lootLegend']);
 
 /**
  * The sounds of one turn.
@@ -79,7 +79,9 @@ export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0
       case 'campMade': add('camp'); break;
       case 'returned': add('home', 150); break;
       case 'probed': add('probe'); break;
-      case 'houndCame': add('hound', 500); break;
+      // The Hound has come (ui/houndBeat.js holds the news): the ground's low note, then its howl. Slain: the howl laid to rest.
+      case 'houndCame': add('dread'); add('hound', 700); break;
+      case 'houndSlain': add('houndDead', 300); break;
       case 'passOpened': add('pass', 300); break;
       case 'setOut': add('setOut'); break;
       // Coming out of a cave (going in is sounded in the dark of its crossing: ui/caveVeil.js).
@@ -130,8 +132,8 @@ function momentFor(e, { firstTier = false } = {}) {
       : { kind: 'wakestorm', kicker: `Caught in the open · −${e.damage} health`, title: 'The Wakestorm breaks', tone: 'danger' };
     case 'heartLifted': return { kind: 'heart', kicker: 'The field wakes behind you · run', title: `You carry the ${e.name}`, tone: 'danger' };
     case 'heartKept': return e.gained ? { kind: 'heart', kicker: 'A Heart, kept for good', title: `The ${e.name}${e.rank >= 2 ? ' II' : ''}`, tone: 'gold' } : null;
-    case 'houndCame': return { kind: 'hound', kicker: e.heart ? 'The Heart has called something' : 'The Wake has called something', title: 'A Hound is coming', tone: 'danger' };
-    case 'houndSlain': return { kind: 'hound', kicker: 'The land falls back a step', title: 'The Hound is dead', tone: 'gold' };
+    // (The Hound's coming is not a title that passes: it is held over the map until it is put away, ui/houndBeat.js.)
+    case 'houndSlain': return { kind: 'hound', kicker: 'The land falls back a step', title: 'The Hound is dead', tone: 'gold', line: 'Nothing hunts you now.' };
     case 'tierEntered': return {
       kind: 'tier', kicker: firstTier ? 'Farther than you have ever been' : 'You cross into', title: `The ${e.name}`, tone: firstTier ? 'gold' : 'plain',
     };

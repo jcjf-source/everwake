@@ -347,8 +347,37 @@ async function boot() {
   let mapFxShown = false;
   // A moment's title over the map (a new tier, the Wake crossing a band, a Wakestorm): it waits while a panel is up.
   const { createMomentCard } = await import('./ui/momentCard.js');
+  // The Hound (systems/hound.js): its coming is held over the map until it is put away (ui/houndBeat.js), a moment's
+  // title waiting behind it; then what it is is told once (the hint), and the Wake bar says it hunts you while it lives.
+  const [houndSys, houndText, { createHoundBeat, createHuntedSign }] = await Promise.all([import('./systems/hound.js'), import('./ui/houndText.js'), import('./ui/houndBeat.js')]);
+  /** Where the Hound's mark goes on the screen: on it, or at the edge of what the HUD leaves of the map (null: no Hound out on the land). */
+  function houndOnScreen() {
+    const at = houndSys.houndOf(game)?.position;
+    if (!at || game.interior) return null;
+    const { width, height } = surface.getSize();
+    const view = mainView(width, height);
+    const p = hexToScreen(view, at);
+    const r = canvas.getBoundingClientRect();
+    const top = document.querySelector('.hud-top')?.getBoundingClientRect().bottom ?? 0;
+    return houndText.houndMark({ x: r.left + p.x, y: r.top + p.y - view.size * 0.35 }, { left: 0, top, right: width, bottom: hudBottom.getBoundingClientRect().top });
+  }
+  const houndBeat = createHoundBeat(document.getElementById('hound-beat'), {
+    isBlocked: () => !!document.querySelector('dialog[open]'),
+    locate: houndOnScreen,
+    keys: window,
+    onFrame: (fn) => requestAnimationFrame(fn),
+    onOpen: () => { if (motion) navigator.vibrate?.([50, 110, 180]); },
+    onClose: () => { momentCard.flush(); hints.once('hound', hintText.HINTS.hound); },
+  });
+  const huntedSign = createHuntedSign(document.getElementById('hunted-sign'), {
+    // A press looks at the Hound (Recentre comes back to the wanderer).
+    onPress: () => { const at = houndSys.houndOf(game)?.position; if (at && !game.interior) glideCamera(camera.centerOnHex(cam, at)); },
+  });
+  // Debug only: `?debug=hound` puts an expedition one step short of the Hound's coming (systems/hound.js primeHound):
+  // the first step off sanctuary ground brings it. For filming and checking its arrival.
+  const debugHound = new URLSearchParams(window.location.search).getAll('debug').includes('hound');
   // (…or is about to be: a scene or a pick that this refresh will open. A moment let out then would pass behind it.)
-  const momentCard = createMomentCard(document.getElementById('moment'), { isBlocked: () => !!document.querySelector('dialog[open]') || sceneWaits() });
+  const momentCard = createMomentCard(document.getElementById('moment'), { isBlocked: () => !!document.querySelector('dialog[open]') || sceneWaits() || houndBeat.open });
   // The spoils of a fight (a lord's trophy, a relic, gear it dropped) are held up until taken (ui/spoils.js), once
   // the fight's scene has closed and before the pick it pays; taken, they go to the Pack's button.
   const spoils = await import('./ui/spoils.js');
@@ -460,6 +489,7 @@ async function boot() {
     ({ world, player, memory } = next);
     setWandererLook(next.progress.wanderer);
     calmWake();
+    if (debugHound) houndSys.primeHound(next);
   }
   // Inside a cave or a ruin (systems/interior.js; `cave` below is either) the map shows the place's own small map in place of the land:
   // `spaceOf()` is what is drawn and tapped, `standing()` where the wanderer is in it.
@@ -807,6 +837,9 @@ async function boot() {
     // A tier is a first when no expedition before this one reached it (this one is in the history only once it has ended).
     const tier = events.find((e) => e.type === 'tierEntered');
     const before = game.expedition.status === 'active' ? game.progress.history : game.progress.history.slice(0, -1);
+    // (The Hound's coming first: the turn's title waits behind it.)
+    const houndCame = events.find((e) => e.type === 'houndCame');
+    if (houndCame) houndBeat.show(houndText.houndArrival(houndCame, game.player.position));
     momentCard.show(worldFx.momentOf(events, { gear: told, firstTier: !!tier && before.every((r) => (r.deepest ?? 0) < tier.index) }));
     // Inside: what was opened or claimed goes out with a burst where its mark stood (render/interiorMarks.js).
     const cave = motion ? caveNow() : null;
@@ -1734,8 +1767,8 @@ async function boot() {
       }
     }
     // A moment that came while a panel was up is shown once the map is in view; none outlives its expedition.
-    if (game.expedition.status === 'ended') momentCard.clear();
-    else momentCard.flush();
+    if (game.expedition.status === 'ended') { momentCard.clear(); houndBeat.clear(); }
+    else { houndBeat.flush(); momentCard.flush(); }
     // Between expeditions, and in a new game until it sets out, the sanctuary screen is always up (after a
     // reload, or once a dialog over it closes), except while a fall is shown.
     if ((game.expedition.status === 'ended' || isWaiting(game)) && !pendingEnd && !falling && !document.querySelector('dialog[open]')) sanctuaryPanel.show();
@@ -1905,6 +1938,9 @@ async function boot() {
     };
     wakeBar.show(wakeNow);
     battleWake.show(wakeNow); // the same meter at the top of a fight
+    // Hunted: the Hound lives (ui/houndText.js huntedSign).
+    const hunter = houndSys.houndOf(game);
+    huntedSign.show(hunter ? houndText.huntedSign({ hound: hunter.position, player: game.player.position, ward: inSanctuaryWard(game.world, game.player.position), inside: !!game.interior }) : null);
     if (bandCrossed) {
       bandCrossed = false;
       wakeBar.flash();
@@ -2641,6 +2677,7 @@ async function boot() {
     momentCard.clear(); // (a moment of the world before is not this one's)
     spoilsPanel.clear();
     newTrophies.clear();
+    houndBeat.clear();
     sanctuaryPanel.close();
     startPanel.close();
     autosave();

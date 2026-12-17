@@ -26,6 +26,7 @@ import { canSpawnAt, addTransient } from './spawns.js';
 import { relicRule, noteRule, relicsNotCarried, gainRelic } from './relics.js';
 import { sightRadiusOf } from './expedition.js';
 import { inSanctuaryWard } from './enemies.js';
+import { WAKE_UNITS } from './wake.js';
 
 const SALT = 0x40d0c0de;
 
@@ -34,6 +35,32 @@ export const houndThreshold = (game) => relicRule(game, 'houndAt') || HOUND.at;
 
 /** Is `enemy` this expedition's Hound? */
 export const isHound = (game, enemy) => !!game.expedition?.hound && enemy?.id === game.expedition.hound.id;
+
+/** This expedition's Hound while it lives and hunts (the enemy, with its `position`), or null: not yet come, slain, or the expedition over. */
+export function houndOf(game) {
+  const x = game.expedition;
+  if (!x || x.status !== 'active' || !x.hound || x.hound.slain) return null;
+  const e = (game.enemies?.list ?? []).find((o) => o.id === x.hound.id);
+  return e && e.health > 0 ? e : null;
+}
+
+/**
+ * Debug only (`?debug=hound`, main.js): put an expedition the Hound has not come to one unit of Wake short of
+ * calling it, with its Wakestorm already past (it comes first in a real one, and would take the turn's
+ * news), so the next step off sanctuary ground brings the Hound. The save stays one a real game could
+ * make (the peak is kept at or above the Wake). Returns whether anything was changed.
+ */
+export function primeHound(game) {
+  const x = game.expedition;
+  if (!x || x.status !== 'active' || x.hound) return false;
+  const wake = houndThreshold(game) - 1;
+  if (x.wake >= wake) return false;
+  x.wake = wake;
+  x.wakeCarry = WAKE_UNITS - 1;
+  if (x.tally) x.tally.peakWake = Math.max(x.tally.peakWake ?? 0, wake);
+  x.wakestorm = { left: 0, struck: true };
+  return true;
+}
 
 /**
  * Where the Hound appears: dry land at the edge of sight (the ring at the

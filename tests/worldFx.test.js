@@ -54,7 +54,8 @@ test('every sound it can ask for is one the synth has', () => {
     }
   }
   // ...and each of those events is heard as something.
-  for (const e of every) assert.equal(worldSounds(null, [e]).length, 1, e.type);
+  // (The Hound's coming is two: the low note, then its howl.)
+  for (const e of every) assert.equal(worldSounds(null, [e]).length, e.type === 'houndCame' ? 2 : 1, e.type);
 });
 
 test('a relic found is the relic sound alone, and a pick left is silent', () => {
@@ -101,8 +102,12 @@ test('the moments: a tier, a band that bites, a Wakestorm, the Hound, the pass, 
   assert.match(momentOf([{ type: 'wakestormWarned', left: 1 }]).kicker, /1 turn$/);
   assert.equal(momentOf([{ type: 'wakestormStruck', shelter: true, damage: 0 }]).tone, 'wake');
   assert.match(momentOf([{ type: 'wakestormStruck', shelter: false, damage: 7 }]).kicker, /7 health/);
-  assert.equal(momentOf([{ type: 'houndCame' }]).kind, 'hound');
+  // The Hound's coming is held over the map (ui/houndBeat.js), not a title that passes; its death is one, with a line to read.
+  assert.equal(momentOf([{ type: 'houndCame' }]), null);
+  assert.equal(momentOf([{ type: 'wakeBand', band: 'breaking', index: 4 }, { type: 'houndCame' }]).kind, 'band', 'the Wake breaking is told once the Hound has been');
   assert.equal(momentOf([{ type: 'houndSlain' }]).tone, 'gold');
+  assert.equal(momentOf([{ type: 'houndSlain' }]).title, 'The Hound is dead');
+  assert.equal(momentOf([{ type: 'houndSlain' }]).line, 'Nothing hunts you now.');
   assert.equal(momentOf([{ type: 'passOpened' }]).kind, 'pass');
   assert.match(momentOf([{ type: 'attuned', name: 'Hollow Waystone' }]).title, /Hollow Waystone/);
   assert.equal(momentOf([{ type: 'setOut', number: 3 }]).title, 'Expedition 3');
@@ -121,10 +126,10 @@ test('a new world\'s goal is a moment of its own, the lightest, and no turn brin
 test('when a turn holds several, the weightiest is the one shown', () => {
   const both = momentOf([{ type: 'wakeBand', band: 'surging', index: 3 }, { type: 'tierEntered', name: 'Mid Wilds', index: 1 }]);
   assert.equal(both.kind, 'tier');
-  assert.equal(momentOf([{ type: 'tierEntered', name: 'Mid Wilds', index: 1 }, { type: 'houndCame' }]).kind, 'hound');
+  assert.equal(momentOf([{ type: 'tierEntered', name: 'Mid Wilds', index: 1 }, { type: 'houndSlain' }]).kind, 'hound');
   assert.equal(momentOf([{ type: 'setOut', number: 2 }, { type: 'wakestormWarned', left: 5 }]).kind, 'wakestorm');
   // Every kind a moment can be has a place in the order.
-  const kinds = ['passOpened', 'wakestormWarned', 'houndCame', 'tierEntered', 'attuned', 'setOut']
+  const kinds = ['passOpened', 'wakestormWarned', 'houndSlain', 'tierEntered', 'attuned', 'setOut']
     .map((type) => momentOf([{ type, name: 'x', number: 1, left: 2 }]).kind);
   kinds.push(momentOf([{ type: 'wakeBand', band: 'restless' }]).kind);
   for (const k of kinds) assert.ok(MOMENT_ORDER.includes(k), k);

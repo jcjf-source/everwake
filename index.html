@@ -33,6 +33,7 @@
   <link rel="stylesheet" href="css/inside.css">
   <link rel="stylesheet" href="css/boss.css">
   <link rel="stylesheet" href="css/hud-strip.css">
+  <link rel="stylesheet" href="css/hound.css">
 </head>
 <body>
   <!-- The main menu (ui/savePanels.js createStartPanel; css/title.css): the game's name over the sanctuary's painting,
@@ -148,6 +149,18 @@
       <p class="moment__kicker"></p>
       <p class="moment__title"></p>
       <p class="moment__line"></p>
+    </div>
+
+    <!-- The Hound's coming, held over the map until it is put away (ui/houndBeat.js). -->
+    <div id="hound-beat" class="hound-beat" role="alertdialog" aria-modal="true" aria-labelledby="hound-beat-title" aria-describedby="hound-beat-line" hidden>
+      <span class="hound-beat__mark" aria-hidden="true"></span>
+      <div class="hound-beat__words">
+        <p class="hound-beat__kicker"></p>
+        <p id="hound-beat-title" class="hound-beat__title"></p>
+        <p id="hound-beat-line" class="hound-beat__line"></p>
+        <p class="hound-beat__where"></p>
+        <button type="button" id="hound-beat-go" class="hud-button hud-button--primary hound-beat__go"></button>
+      </div>
     </div>
 
     <header class="hud-top">
@@ -270,6 +283,8 @@
       </section>
       <div id="context-actions" class="hud-actions-row" role="group" aria-label="Actions here" hidden></div>
       <section id="wake-bar" class="wake-bar" aria-label="The Wake and the way home">
+        <!-- Hunted: the Hound lives (ui/houndBeat.js createHuntedSign). A press looks at it. -->
+        <button type="button" id="hunted-sign" class="wake-bar__hunted" hidden><span></span></button>
         <div class="wake-bar__row">
           <div id="wake-meter" class="wake-bar__meter" role="meter" aria-label="Wake" aria-valuemin="0" aria-valuemax="100">
             <span class="wake-bar__marks" aria-hidden="true"><i></i><i></i><i></i></span>
