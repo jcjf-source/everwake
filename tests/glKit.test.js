@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../src/vendor/three.module.min.js';
-import { extend, LIT_ONLY } from '../src/render/glKit.js';
+import { extend, LIT_ONLY, NINE_READS } from '../src/render/glKit.js';
 
 test('every hook of extend() lands after its chunk in the standard shader', () => {
   const mat = extend(new THREE.MeshStandardMaterial(), { uMark: { value: 1 } }, {
@@ -62,4 +62,38 @@ test('a light that comes to nothing is not summed: the gate stands in for three\
   // The sum written out in litDirect is three's own (without the clear coat, sheen and iridescence no material here has).
   assert.ok(physical.includes('reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometry.viewDir, geometry.normal, material.specularColor, material.specularF90, material.roughness );'));
   assert.ok(physical.includes('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );'));
+});
+
+test('nine reads of the sun\'s shadow map come to what three\'s seventeen do, wherever in a texel the point falls', () => {
+  const three = THREE.ShaderChunk.shadowmap_pars_fragment;
+  // three's own points, from its shader: x and y are each dx0…dx3 (−1, 1, −½, ½ of a texel) or nothing.
+  const pcf = three.slice(three.indexOf('SHADOWMAP_TYPE_PCF )'), three.indexOf('SHADOWMAP_TYPE_PCF_SOFT'));
+  const step = { 0: -1, 1: 1, 2: -0.5, 3: 0.5 };
+  const of = (s) => (s.startsWith('d') ? step[s[2]] : 0);
+  const points = [...pcf.matchAll(/shadowCoord\.xy(?: \+ vec2\( ([\w.]+), ([\w.]+) \))?, shadowCoord\.z/g)].map(([, x = '0', y = '0']) => [of(x), of(y)]);
+  assert.equal(points.length, 17);
+  // Ours, from the shader: its weight, and where it reads (n is the near side's step).
+  const body = NINE_READS.slice(NINE_READS.indexOf('shadow = ('));
+  const reads = []; let weight = 1;
+  for (const [, w, at] of body.matchAll(/(\d\.0) \*|shadowMap, (mid[^;]*?), z \)/g)) {
+    if (w) { weight = Number(w); continue; }
+    reads.push([weight, (nx, ny) => {
+      const m = at.match(/^mid(?: ([+-]) (?:near|vec2\( (.+), (.+) \)))?$/);
+      if (!m[1]) return [0, 0];
+      const sign = m[1] === '-' ? -1 : 1;
+      const part = (t, n) => (t === undefined ? n : t === '0.0' ? 0 : t.startsWith('-') ? -n : n);
+      return [sign * part(m[2], nx), sign * part(m[3], ny)];
+    }]);
+    if (weight !== 3 || reads.length === 3) weight = 1; // (the 3 is for the two in its brackets)
+  }
+  assert.equal(reads.length, 9);
+  assert.equal(reads.reduce((n, [w]) => n + w, 0), 17);
+  for (const fx of [0, 0.2, 0.49, 0.5, 0.75, 0.99]) for (const fy of [0, 0.3, 0.5, 0.9]) {
+    const want = {}; const got = {};
+    const add = (into, x, y, w) => { const k = `${x + 0},${y + 0}`; into[k] = (into[k] ?? 0) + w; };
+    for (const [dx, dy] of points) add(want, Math.floor(fx + dx), Math.floor(fy + dy), 1);
+    const n = [fx >= 0.5 ? 1 : -1, fy >= 0.5 ? 1 : -1];
+    for (const [w, at] of reads) add(got, ...at(...n), w);
+    assert.deepEqual(got, want, `at ${fx}, ${fy} of a texel`);
+  }
 });
