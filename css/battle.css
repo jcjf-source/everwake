@@ -264,9 +264,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 .battle-belt-card .battle-card { position: relative; pointer-events: none; height: calc(var(--card-w) * 1.28); grid-template-rows: minmax(0, 1fr); }
-/* A mini: the picture, the cost, what it comes to and the name. What it does is said when it is shown. */
+/* The pouch shows a thumbnail. Lifting it reveals the full rules. */
 .battle-belt-card .battle-card__about { display: none; }
-.battle-belt-card .battle-card__numbers { bottom: calc(var(--card-w) * 0.58); }
 .battle-belt-card .battle-card__name { top: auto; bottom: calc(var(--card-w) * 0.07); font-size: max(calc(var(--card-w) * 0.15), 9px); line-height: 1.15; padding-block: calc(var(--card-w) * 0.05); white-space: normal; }
 .battle-belt-card:hover, .battle-belt-card:focus-visible { transform: translateY(-5px); }
 .battle-belt-card:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; border-radius: var(--r-sm); }
@@ -485,8 +484,6 @@
 .battle-act__why { color: #fff; font-weight: 700; }
 .battle-act__why:empty { display: none; }
 .battle-act__num { grid-area: num; display: inline-flex; align-items: center; gap: 0.25rem; font-size: 1.9rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-.battle-act__num .glyph { width: 0.7em; height: 0.7em; }
-.battle-act__num .battle-act__skull { color: #dde2e6; }
 /*
  * The energy orb: a glass sphere with gold in it, filled to the share of this turn's energy that is left
  * (--fill, 0–1, set by ui/battlePanel.js). The gold's surface is the top of a big, slowly turning rounded
@@ -683,41 +680,6 @@
   border-radius: calc(var(--card-w) * 0.025);
   pointer-events: none;
 }
-/* Cleaved-slate cost crest pinned to the top-left corner (readable when fanned). */
-.battle-card__cost {
-  position: absolute;
-  left: calc(var(--card-w) * 0.055);
-  top: calc(var(--card-w) * 0.055);
-  z-index: 5;
-  width: calc(var(--card-w) * 0.215);
-  height: calc(var(--card-w) * 0.215);
-  display: grid;
-  place-items: center;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  font-size: calc(var(--card-w) * 0.135);
-  line-height: 1;
-  color: var(--frost-100);
-  text-shadow: 0 1px 2px #000;
-}
-.battle-card--attack .battle-card__cost {
-  color: var(--ember-300);
-}
-.battle-card__cost::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  transform: rotate(45deg);
-  border-radius: calc(var(--card-w) * 0.015);
-  background: linear-gradient(135deg, #272b30, #141619);
-  border: 1.5px solid var(--frost-300);
-  box-shadow: 0 0 0 2px rgba(11, 12, 13, 0.88), 0 3px 8px rgba(0, 0, 0, 0.75);
-}
-.battle-card--attack .battle-card__cost::before {
-  border-color: var(--ember-500);
-}
 /* Carved title banner anchored across the seam between full-bleed art and text plaque. */
 .battle-card__name {
   position: absolute;
@@ -729,7 +691,7 @@
   z-index: 4;
   display: grid;
   place-items: center;
-  padding: calc(var(--card-w) * 0.036) calc(var(--card-w) * 0.055);
+  padding: calc(var(--card-w) * 0.018) calc(var(--card-w) * 0.04);
   border-radius: calc(var(--card-w) * 0.015);
   background: linear-gradient(90deg, rgba(22, 24, 27, 0.94), rgba(35, 40, 45, 0.98) 50%, rgba(22, 24, 27, 0.94));
   border-top: 1px solid rgba(123, 154, 170, 0.78);
@@ -745,9 +707,19 @@
   overflow-wrap: anywhere;
   hyphens: auto;
 }
-/* A hand held close (ui/handLayout.js isTight): each card shows only its left strip, so its name and words start there. */
-.battle-hand[data-tight] .battle-card:not(.is-up) .battle-card__name { place-items: center start; text-align: left; }
-.battle-hand[data-tight] .battle-card:not(.is-up) .battle-card__about { justify-content: flex-start; text-align: left; }
+.battle-card__energy {
+  display: block;
+  max-width: 100%;
+  font-family: var(--font-ui);
+  font-size: max(10px, calc(var(--card-w) * 0.073));
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: 0;
+  white-space: normal;
+  overflow-wrap: normal;
+  text-wrap: balance;
+  color: #b1c5d1;
+}
 .battle-card__art {
   position: relative;
   min-height: 0;
@@ -793,82 +765,98 @@
   font-size: max(calc(var(--card-w) * 0.084), 10.5px);
   line-height: 1.22;
 }
-/* At rest the next card covers part of this one. Keep the title ribbon
-   full width, and its words and numbers in the strip that still shows.
-   Picking up the card always restores the full face. */
-@media (orientation: portrait) and (max-width: 699px) {
-  .battle-hand .battle-card { --exposed: var(--hand-step); }
-  .battle-hand .battle-card:last-child { --exposed: var(--card-w); }
+/* Let the art, title (including energy) and effects share the height.
+   A raised or previewed card can shorten the picture for longer rules. */
+.battle-hand .battle-card {
+  grid-template-rows: minmax(0, 1fr) auto 36%;
+}
+.battle-pile-view__cards .battle-card,
+.battle-hand .battle-card:is(.is-up, .is-held) {
+  grid-template-rows: minmax(0, 1fr) auto minmax(36%, max-content);
+}
+.battle-pile-view__cards .battle-card__name,
+.battle-hand .battle-card__name {
+  position: static; grid-area: 2 / 1; margin: calc(var(--card-w) * -0.04) 4% 0;
+}
+.battle-pile-view__cards .battle-card__about,
+.battle-hand .battle-card__about {
+  padding: calc(var(--card-w) * 0.04);
+}
+.battle-hand .battle-card__line[data-tone="damage"] b { color: var(--ew-damage); font-weight: 700; }
+.battle-hand .battle-card__line[data-tone="block"] b { color: var(--ew-block); font-weight: 700; }
 
-  /* On a raised card the rules can borrow space from the picture. Anchor
-     the name to the top of those rules so it follows the seam. */
-  .battle-hand .battle-card:is(.is-up, .is-held) {
-    grid-template-rows: minmax(0, 1fr) minmax(44%, max-content);
-  }
-  .battle-hand .battle-card:is(.is-up, .is-held) .battle-card__name {
-    position: static; grid-area: 2 / 1; align-self: start; margin-inline: 4%;
-    transform: translateY(calc(var(--card-w) * 0.077 - 100%));
-  }
-  .battle-hand .battle-card:is(.is-up, .is-held) .battle-card__about {
-    grid-area: 2 / 1; padding-inline: calc(var(--card-w) * 0.04);
-  }
+/* Keep the words inside the strip each card exposes at rest. */
+.battle-hand[data-tight] .battle-card { --exposed: var(--hand-step); }
+.battle-hand[data-tight] .battle-card:last-child { --exposed: var(--card-w); }
+.battle-hand[data-tight] .battle-card:not(.is-up, .is-held) .battle-card__name {
+  padding-inline: 0.16em max(0.16em, var(--card-w) * 0.96 - var(--exposed));
+  font-size: max(13px, calc(var(--card-w) * 0.12));
+  display: block; place-items: normal; text-align: left; white-space: normal; overflow-wrap: normal;
+}
+.battle-hand[data-tight] .battle-card:not(.is-up, .is-held) .battle-card__energy {
+  container: card-price / inline-size;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@container card-price (width < 11em) {
+  .battle-card__detail { display: none; }
+}
+.battle-hand[data-tight] .battle-card:not(.is-up, .is-held) .battle-card__title {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  line-clamp: 2; overflow: hidden; text-overflow: ellipsis;
+}
+.battle-hand[data-tight] .battle-card:not(.is-up, .is-held) .battle-card__about {
+  padding: calc(var(--card-w) * 0.04) 0.48em 0;
+  flex-flow: column nowrap; align-items: flex-start; justify-content: flex-start;
+  text-align: left; overflow: hidden;
+}
+.battle-hand[data-tight] .battle-card:not(.is-up, .is-held) .battle-card__about > * {
+  max-width: calc(var(--exposed) - 12px); flex-shrink: 0;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.battle-hand[data-tight] .battle-card:not(.is-up, .is-held) :is(.battle-card__rest, .battle-card__words) {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
+.battle-hand[data-tight] .battle-card:not(.is-up, .is-held) .battle-card__line { font-size: clamp(12.5px, calc(var(--card-w) * 0.108), 18px); }
 
-  .battle-hand .battle-card:not(.is-up, .is-held) .battle-card__name {
-    padding-inline: 0.24em max(0.24em, var(--card-w) - var(--exposed));
-    font-size: max(13px, calc(var(--card-w) * 0.12));
-    text-align: left; white-space: normal; overflow-wrap: normal;
-    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-    line-clamp: 2; overflow: hidden; text-overflow: ellipsis;
-  }
-  .battle-hand .battle-card:not(.is-up, .is-held) .battle-card__about {
-    padding: calc(var(--card-w) * 0.14) 0.48em 0;
-    flex-flow: column nowrap; align-items: flex-start; justify-content: flex-start;
-    text-align: left; overflow: hidden;
-  }
-  .battle-hand .battle-card:not(.is-up, .is-held) .battle-card__about > * {
-    max-width: calc(var(--exposed) - 12px); flex-shrink: 0;
-    overflow: hidden; text-overflow: ellipsis;
-  }
-  .battle-hand .battle-card:not(.is-up, .is-held) :is(.battle-card__rest, .battle-card__words) {
-    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
-  }
-  .battle-hand .battle-card:not(.is-up, .is-held) .battle-card__line { font-size: clamp(12.5px, calc(var(--card-w) * 0.108), 18px); }
-  .battle-hand .battle-card__line[data-tone="damage"] b { color: var(--ew-damage); font-weight: 700; }
-  .battle-hand .battle-card__line[data-tone="block"] b { color: var(--ew-block); font-weight: 700; }
+/* On short screens reserve space for two effects above the bottom edge. */
+.battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) {
+  grid-template-rows: minmax(0, 1fr) auto calc(100% - var(--hand-h) + var(--card-w) * 0.42);
+}
+.battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) .battle-card__about { justify-content: flex-start; }
+.battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) .battle-card__line { font-size: 12px; }
 
-  /* Short screens show a shallower picture. A second title line grows
-     up into the art so it never covers the first effect. */
-  .battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) {
-    --picture: max(calc(var(--card-w) * 0.4), var(--hand-h) - var(--card-w) * 0.61);
-    grid-template-rows: var(--picture) 1fr;
-  }
-  .battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) .battle-card__name {
-    bottom: calc(var(--card-w) * 1.4 - var(--picture) - 9px); padding-block: 2px;
-  }
-  .battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) .battle-card__about { padding-top: 12px; }
-  .battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) .battle-card__line { font-size: 12px; }
-
-  /* With extra draws the exposed strip can be narrower than “Block 5”.
-     Show the face's existing number chips below the title in that case. */
-  .battle-hand[data-chips] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__name {
-    font-size: clamp(11px, var(--hand-step) * 0.26, var(--card-w) * 0.12);
-    padding-inline: 1px max(1px, var(--card-w) - var(--hand-step) - 3px);
-    display: block; white-space: nowrap;
-  }
-  .battle-hand[data-chips] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__about.has-lines > * { display: none; }
-  .battle-hand[data-chips] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__art { overflow: visible; }
-  .battle-hand[data-chips] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__img { border-radius: inherit; }
-  .battle-hand[data-chips] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__numbers {
-    display: flex; z-index: 2; top: calc(100% + max(12px, var(--card-w) * 0.12)); bottom: auto; gap: 1px;
-  }
-  .battle-hand[data-chips] .battle-card__number {
-    font-size: clamp(10px, var(--hand-step) * 0.325, 14px); border: none; padding: 1px 2px; gap: 1px;
-  }
+/* Extra draws narrow the strip available to each title and effect. */
+.battle-hand[data-crowded] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__name {
+  font-size: clamp(11px, var(--hand-step) * 0.26, 15px);
+  padding-left: 1px; letter-spacing: 0;
+}
+.battle-hand[data-crowded] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__energy {
+  max-width: none; margin-inline: -1px -2px;
+  font-size: 10px; letter-spacing: -0.03em;
+}
+.battle-hand[data-crowded] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__title {
+  display: block; white-space: nowrap;
+}
+.battle-hand[data-crowded] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__about { padding-inline: 3px; }
+.battle-hand[data-crowded] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__about > * {
+  max-width: calc(var(--exposed) - 5px);
+  font-size: clamp(10px, var(--hand-step) * 0.23, 13px);
 }
 @media (orientation: portrait) and (max-height: 460px) {
-  .battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) .battle-card__name { display: block; white-space: nowrap; }
-  .battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) .battle-card__cost { width: 18%; height: calc(var(--card-w) * 0.18); }
+  .battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) .battle-card__title { display: block; white-space: nowrap; }
 }
+/* When even “1 energy” won't fit, the name reads along the exposed edge.
+   Touch or hover to see the whole card, just as in the rest of the hand. */
+.battle-hand[data-narrow] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__art { grid-area: 1 / 1 / -1; }
+.battle-hand[data-narrow] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__name {
+  position: absolute; grid-area: auto; margin: 0;
+  inset: auto auto max(5%, 100% - var(--hand-h) + var(--card-w) * 0.23) 2px;
+  writing-mode: vertical-rl; transform: rotate(180deg);
+  max-height: min(75%, var(--hand-h) - var(--card-w) * 0.32);
+  padding: 0.3em 1px; font-size: clamp(10px, var(--hand-step) * 0.48, 13px);
+}
+.battle-hand[data-narrow] .battle-card:not(.is-up, .is-held, :last-child) :is(.battle-card__about, .battle-card__energy) { display: none; }
+
 /* Card kinds: technique gets a subtle moss-slate banner, magic shifts to deep warden violet, charged wears a burnished gold rim. */
 .battle-card--technique .battle-card__name { background: linear-gradient(90deg, rgba(21, 24, 27, 0.95), rgba(39, 44, 50, 0.98) 50%, rgba(21, 24, 27, 0.95)); }
 .battle-card--magic .battle-card__name { background: linear-gradient(90deg, rgba(24, 19, 36, 0.95), rgba(48, 36, 72, 0.98) 50%, rgba(24, 19, 36, 0.95)); border-top-color: rgba(196, 182, 244, 0.82); border-bottom-color: rgba(196, 182, 244, 0.4); }
@@ -878,8 +866,7 @@
 /* Follow-up in force (you have struck this turn): a warm glow round the card, so the chain shows before you play it. */
 .battle-card.is-chained { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 0 2.5px var(--gold-hi), 0 0 16px 2px rgba(131, 160, 175, 0.6), var(--elev-card); }
 /*
- * Rarity: a gem at the top right, the cost diamond's border (visible in a fanned hand), the foot label,
- * and a rarity bar along the bottom edge. Rare and up, the gem is cut (a diamond) and glows.
+ * Rarity: a gem at the top right and a bar along the bottom edge. Rare and up, the gem is cut (a diamond) and glows.
  */
 .battle-card { --rarity: var(--rarity-common); --rarity-ink: #96a0aa; }
 .battle-card--uncommon { --rarity: var(--rarity-uncommon); --rarity-ink: #72cf80; }
@@ -902,14 +889,6 @@
   border-radius: 12%;
   transform: rotate(45deg);
   box-shadow: 0 0 0 1.5px rgba(9, 10, 11, 0.9), 0 0 calc(var(--card-w) * 0.07) var(--rarity);
-}
-/* In a fanned hand only a card's left edge shows, so the cost diamond wears the rarity on its rim. */
-.battle-card--uncommon .battle-card__cost::before, .battle-card--rare .battle-card__cost::before, .battle-card--epic .battle-card__cost::before, .battle-card--legendary .battle-card__cost::before, .battle-card--ember .battle-card__cost::before {
-  border-color: var(--rarity);
-  box-shadow: 0 0 0 2px rgba(11, 12, 13, 0.9), 0 0 calc(var(--card-w) * 0.05) var(--rarity);
-}
-.battle-card--epic .battle-card__cost::before, .battle-card--legendary .battle-card__cost::before, .battle-card--ember .battle-card__cost::before {
-  box-shadow: 0 0 0 2px rgba(11, 12, 13, 0.9), 0 0 calc(var(--card-w) * 0.09) var(--rarity);
 }
 .battle-card--epic .battle-card__gem, .battle-card--legendary .battle-card__gem, .battle-card--ember .battle-card__gem { width: calc(var(--card-w) * 0.095); height: calc(var(--card-w) * 0.095); }
 .battle-card--uncommon::after, .battle-card--rare::after, .battle-card--epic::after, .battle-card--legendary::after, .battle-card--ember::after {
@@ -953,27 +932,9 @@
   box-shadow: 0 0 0 2px var(--ink);
 }
 .battle-card__flag[hidden] { display: none; }
-/* Step 4: a Kindled card that will spend Glow (`.is-lit`, amber, as the lantern), and a card a bar link boosts (`.is-linked`).
-   The word for it ("−1 Glow", "free", "+2") sits on its foot. */
+/* Kindling and bar links are also written beside the energy cost. */
 .battle-card.is-lit { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 0 2.5px #e07d5c, 0 0 18px 3px rgba(223, 121, 87, 0.6), var(--elev-card); }
 .battle-card.is-linked:not(.is-lit) { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 0 2.5px #9fb6c3, 0 0 14px 2px rgba(159, 182, 195, 0.5), var(--elev-card); }
-.battle-card__tag {
-  position: absolute;
-  z-index: 2;
-  right: calc(var(--card-w) * 0.06);
-  top: calc(var(--card-w) * -0.065);
-  padding: 0 0.55em;
-  border-radius: var(--r-pill);
-  font-size: max(calc(var(--card-w) * 0.085), 11px);
-  font-weight: 800;
-  line-height: 1.55;
-  white-space: nowrap;
-  color: #111316;
-  background: #9fb6c3;
-  box-shadow: 0 0 0 2px var(--ink);
-}
-.battle-card.is-lit .battle-card__tag { background: #e07d5c; color: #150f0d; }
-.battle-card__tag[hidden] { display: none; }
 .battle-card__flag[data-flag="Kept"] { background: var(--gold-hi); }
 .battle-card.is-held { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 34px 46px rgba(0, 0, 0, 0.7); }
 .battle-card.is-ready {
@@ -1085,10 +1046,7 @@
     --belt-w: calc(25vw - 30px);
     margin: 0;
   }
-  /* Too small for a name: the picture and the number say which it is. */
   .battle-pouch .battle-card__name { display: none; }
-  .battle-pouch .battle-card__numbers { bottom: calc(var(--card-w) * 0.06);
-  }
   /* A narrow button: the sum runs under all of it, smaller, so a long one is two lines at most. */
   .battle-act--attack { column-gap: 0.4rem; padding-inline: 0.5rem; grid-template-areas: "name num" "sum sum" "glow glow" "rider rider"; }
   .battle-act__why { font-size: var(--fs-xs); padding-top: 1px; }

@@ -100,7 +100,7 @@ Built in `css/battle.css` and `src/ui/cardFace.js`. The prototype page it was ch
 - **Proportions:** `width: var(--card-w)`, `height: calc(var(--card-w) * 1.44)`, `border-radius: calc(var(--card-w) * 0.055)`.
 - **Outer Frame:** Dark obsidian ground (`#101714`), subtle inner light rim (`rgba(232, 223, 200, 0.22)`), crisp dark outer outline + muted gold hairline (`rgba(201, 169, 92, 0.45)`).
 - **Art Panel (Top 58%):** Full-bleed edge-to-edge (`object-fit: cover`), with a vertical gradient vignette fading cleanly into `#101714` at the bottom seam.
-- **Energy Cost Crest:** Top-left rotated diamond badge (`45deg`) in dark forged slate (`#2b3831` → `#111815`) with a `--gold-hi` border and bold Crimson Text numeral (`#fff6dc`).
+- **Energy and effects** appear as plain text. Put “1 energy” or “Free” under the title and write effects such as “Deal 6” and “Block 3” below the band. Keep numbered icons off the artwork. The hand and pile previews can shorten the art panel to fit longer rules.
 - **Title Banner:** Anchored across the seam between art and text (`top: calc(58% - var(--card-w) * 0.115)`), dark translucent slate gradient (`#141d19` → `#222e28`), gilded top/bottom hairlines (`#c9a95c`), Crimson Text serif (`#f6ebd0`). Warden spells shift the banner to deep violet-slate (`#181324` → `#2e2444`) with pale lavender top rule (`rgba(196, 182, 244, 0.8)`).
 - **Text Plaque (Lower 42%):** Deep slate gradient (`#101714` → `#151f1b`), warm parchment body text (`#ded6c0`), gold bold keywords, coral-italic noise words (`Loud.`).
 - **Footer & Rarity:** Dark foot strip (`#0c1210`) with uppercase tracked card kind + rarity label and a 3px inset rarity color bar along the bottom edge.

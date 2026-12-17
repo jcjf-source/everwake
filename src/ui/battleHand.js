@@ -33,7 +33,7 @@
  * the kept one.
  */
 import { onFrame } from '../core/frameTurn.js';
-import { createCardFace, setCardNumbers } from './cardFace.js';
+import { createCardFace, setCardText } from './cardFace.js';
 import { CARD_RATIO, HAND_FOOT, cardWidth, handShows, handSlots, isTight, keptCount, peekScale, phoneFan, pressKind, slotAt, spring } from './handLayout.js';
 
 /** How far the pointer must move before a press is a drag and not a tap (CSS px). */
@@ -122,7 +122,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     handH = phone?.visible ?? Math.round(ch * handShows(H) + cw * HAND_FOOT);
     el.stage.style.setProperty('--card-w', `${cw}px`);
     el.stage.style.setProperty('--hand-h', `${handH}px`);
-    el.layer.toggleAttribute('data-tucked', !!phone?.tucked);
+    el.layer.toggleAttribute('data-tucked', phone?.tucked ?? handShows(H) < 1);
     const by = beside();
     // The hand takes the width between the two corners (not the same off each side), centred in it.
     // (Full width, on a phone: a sliver of a card in from each edge, so the fan's turned ends stay on screen.)
@@ -165,18 +165,6 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     // Why not, on its face: short of energy ("needs 2") looks unlike the turn's cards being played ("2 of 2 played")
     // (css/weapon.css by `data-reason`); the label and a tap say it in full.
     if (c.reason && !c.enabled) b.dataset.reason = c.reason; else delete b.dataset.reason;
-    let brief = b.querySelector('.battle-card__why');
-    if (c.brief && !c.enabled && !brief) {
-      brief = document.createElement('span');
-      brief.className = 'battle-card__why';
-      brief.setAttribute('aria-hidden', 'true');
-      b.append(brief);
-    }
-    if (brief) {
-      const text = !c.enabled ? c.brief ?? '' : '';
-      if (brief.textContent !== text) brief.textContent = text;
-      brief.hidden = !text;
-    }
     // Follow-up: lit while you have struck this turn (ui/battleText.js `ready`).
     b.classList.toggle('is-chained', !!c.ready);
     // Marked to be kept at End turn; and the word on its corner ("Kept", "Quick": ui/battleText.js `flag`).
@@ -194,23 +182,10 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
       flag.dataset.flag = c.flag ?? '';
       flag.hidden = !c.flag;
     }
-    // Kindled (`.is-lit`: it will spend Glow) or using a link from the bar (`.is-linked`), with the word for it on its foot
-    // ("−1 Glow", "free", "+2": ui/battleText.js `tag`).
+    // Kindling and bar links change the edge and the text, including the energy cost.
     b.classList.toggle('is-lit', !!c.lit);
     b.classList.toggle('is-linked', !!c.link);
-    let tag = b.querySelector('.battle-card__tag');
-    if (c.tag && !tag) {
-      tag = document.createElement('span');
-      tag.className = 'battle-card__tag';
-      tag.setAttribute('aria-hidden', 'true');
-      b.append(tag);
-    }
-    if (tag) {
-      if (tag.textContent !== (c.tag ?? '')) tag.textContent = c.tag ?? '';
-      tag.hidden = !c.tag;
-    }
-    // What it comes to now: Might, Focus or a Follow-up change it mid-turn.
-    setCardNumbers(b, c.numbers ?? null);
+    setCardText(b, c);
   }
   /** `view` is no longer a card in the hand: nothing reaches it. */
   function retire(view) {
@@ -313,12 +288,13 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     const ps = peekScale(cw);
     // Leave the text of a covered card in the strip its neighbour exposes.
     const step = slots.length > 1 ? Math.round(slots[1].x - slots[0].x) : cw;
-    if (phone && strip !== step) {
+    if (strip !== step) {
       strip = step;
       el.layer.style.setProperty('--hand-step', `${step}px`);
-      el.layer.toggleAttribute('data-chips', step < Math.max(55, cw * 0.46));
+      el.layer.toggleAttribute('data-crowded', step < Math.max(55, cw * 0.46));
+      el.layer.toggleAttribute('data-narrow', step < 41);
     }
-    const tight = isTight(slots, cw);
+    const tight = !!phone || isTight(slots, cw);
     if (tight !== el.layer.hasAttribute('data-tight')) el.layer.toggleAttribute('data-tight', tight);
     resting.forEach((v, i) => {
       if (v.waitUntil) {

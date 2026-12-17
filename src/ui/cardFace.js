@@ -9,7 +9,6 @@
  * it; any other shows the glyph of what it mainly does.
  */
 import { cardImage, cardScene, ensureCardArtDefs } from './cardArt.js';
-import { glyphNode } from './glyphs.js';
 
 /** Each card's picture, by what it mainly does (battleText.js `cardArt`). */
 const GLYPHS = Object.freeze({
@@ -161,8 +160,11 @@ function fillAbout(el, about, numbers = null) {
     const b = document.createElement('b');
     b.textContent = l.value;
     row.append(b);
-    if (l.lethal) row.append(glyphNode('skull', 'glyph'));
     kw(l.after);
+    if (l.lethal) {
+      row.dataset.lethal = '';
+      row.append(' (lethal)');
+    }
     el.append(row);
   }
   // The words are one run of their own, so they wrap as a sentence: `el` is a flex box, and loose in it each
@@ -193,35 +195,6 @@ function fillAbout(el, about, numbers = null) {
     });
   }
   if (notes.length) el.dataset.glossary = [...new Set(notes)].join('\n'); else delete el.dataset.glossary;
-  return el;
-}
-
-/** The glyph of each status a card would give (systems/battle.js statuses). */
-const STATUS_GLYPHS = Object.freeze({ bleed: 'bleed', burn: 'burn', exposed: 'exposed', staggered: 'staggered', lulled: 'asleep' });
-
-/**
- * What a card comes to now on the enemy selected (ui/battleText.js battleHandButtons `numbers`), big on its
- * picture: what that enemy would lose (a skull beside it if that fells it), the block or Ward you would
- * take up, and a small chip for each status it would be given.
- */
-function numbersOf(n) {
-  const box = span('battle-card__numbers');
-  box.setAttribute('aria-hidden', 'true');
-  const one = (glyph, value, tone) => {
-    const s = span('battle-card__number');
-    s.dataset.tone = tone;
-    s.append(glyphNode(glyph, 'glyph'), String(value));
-    box.append(s);
-    return s;
-  };
-  if (n.damage !== undefined) {
-    const s = one(n.spell ? 'burn' : 'damage', n.hits > 1 ? `${n.damage}×${n.hits}` : n.damage, n.spell ? 'spell' : 'damage');
-    if (n.lethal) { s.dataset.lethal = ''; s.append(glyphNode('skull', 'glyph')); }
-  }
-  if (n.block !== undefined) one('block', n.block, 'block');
-  if (n.ward !== undefined) one('ward', n.ward, 'ward');
-  for (const [status, amount] of Object.entries(n.status ?? {})) one(STATUS_GLYPHS[status] ?? 'intent', amount, 'status').dataset.status = status;
-  return box;
 }
 
 /**
@@ -261,43 +234,52 @@ export function cardPicture(cardId, artKind = 'trick') {
 /**
  * @param {{ id?: string, card?: string, title: string, cost: number, about: string, art: string,
  *   kind: 'gear' | 'technique' | 'charged', honed?: boolean, charges?: number | null,
+ *   brief?: string, reason?: string | null, tag?: string,
  *   rarity?: string, school?: string | null, numbers?: object | null }} c `rarity`: its gem, edge and foot (data/battleCards.js RARITIES);
- *   `numbers`: what it comes to in the fight now (ui/battleText.js battleHandButtons), shown big on its picture
- * @param {'button' | 'span'} [tag] a button in the hand; a span where the card is only shown
+ *   `numbers`: what it comes to in the fight now (ui/battleText.js battleHandButtons), written below the name
+ * @param {'button' | 'span' | 'div'} [tag] a button in the hand; a span where the card is only shown
  * @returns {HTMLElement}
  */
 export function createCardFace(c, tag = 'span') {
   const el = document.createElement(tag);
   if (tag === 'button') el.type = 'button';
   el.className = `battle-card battle-card--${c.kind} battle-card--${c.art}${c.honed ? ' battle-card--honed' : ''}${c.school === 'magic' ? ' battle-card--magic' : ''}${c.rarity ? ` battle-card--${c.rarity}` : ''}`;
-  const cost = span('battle-card__cost', String(c.cost));
-  cost.setAttribute('aria-hidden', 'true');
   const art = span('battle-card__art');
   art.append(cardPicture(c.id ?? c.card, c.art));
-  setCardNumbers(el, c.numbers ?? null, art);
   const gem = span('battle-card__gem');
   gem.setAttribute('aria-hidden', 'true');
-  const name = span('battle-card__name', c.title);
+  const name = span('battle-card__name');
+  name.append(span('battle-card__title', c.title), span('battle-card__energy'));
   // A long name is set smaller on one line in the hand (css/clarity.css), so it never covers the numbers under it.
   if (String(c.title).length > 12) name.dataset.long = '';
   const about = span('battle-card__about');
   about.dataset.about = c.about ?? '';
-  el.append(cost, gem, name, art, fillAbout(about, c.about, c.numbers ?? null));
+  el.append(gem, name, art, about);
+  setCardText(el, c);
   return el;
 }
 
-/**
- * Show what card face `el` comes to now (`numbers`: ui/battleText.js battleHandButtons, or null for nothing):
- * in its text, a line for each number, and as chips on its picture for a card too small to show its text
- * (the pouch belt; css/battle.css hides the chips where the text is read).
- */
-export function setCardNumbers(el, numbers, art = el.querySelector('.battle-card__art')) {
-  if (!art) return;
-  const key = numbers ? JSON.stringify(numbers) : '';
-  if (art.dataset.numbers === key) return;
-  art.dataset.numbers = key;
+/** The first part fits the visible strip of a crowded hand. A lifted card always shows both. */
+export function energyText({ cost, brief, reason, tag }) {
+  if (reason === 'noEnergy') return { label: `Needs ${cost}`, detail: ' energy' };
+  const label = cost === 0 ? 'Free' : `${cost} energy`;
+  const note = brief || tag;
+  return { label, detail: note ? ` · ${note}` : '' };
+}
+
+/** A discount can change the cost without changing the effects. */
+export function setCardText(el, card) {
+  const energy = el.querySelector('.battle-card__energy');
+  const { label, detail } = energyText(card);
+  if (energy.textContent !== label + detail) {
+    energy.textContent = label;
+    if (detail) energy.append(span('battle-card__detail', detail));
+  }
+
   const about = el.querySelector('.battle-card__about');
-  if (about) fillAbout(about, about.dataset.about ?? '', numbers);
-  art.querySelector('.battle-card__numbers')?.remove();
-  if (numbers) art.append(numbersOf(numbers));
+  const numbers = card.numbers ?? null;
+  const key = JSON.stringify(numbers);
+  if (about.dataset.numbers === key) return;
+  about.dataset.numbers = key;
+  fillAbout(about, about.dataset.about, numbers);
 }

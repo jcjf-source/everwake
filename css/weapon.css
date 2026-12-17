@@ -114,8 +114,10 @@
 .battle-weapon .battle-act:focus-visible { outline: 2px solid var(--gold-300); outline-offset: 2px; }
 .battle-weapon .battle-act__name { color: #dfe4e7; }
 .battle-weapon .battle-act__num { font-family: var(--font-display); font-weight: 700; color: var(--ew-damage); }
-.battle-weapon .battle-act--guard .battle-act__num { color: var(--ew-block); }
-.battle-weapon .battle-act__num .battle-act__skull { color: #cbd3d9; }
+.battle-weapon .battle-act__num[data-block] { color: var(--ew-block); }
+.battle-weapon .battle-act__num[data-lethal]::after {
+  content: "lethal"; color: #cbd3d9; font: 600 max(10px, 0.55em)/1 var(--font-ui);
+}
 .battle-weapon .battle-act__why { color: var(--ew-loss); }
 .battle-weapon .battle-act__glow { color: var(--ew-gain); }
 .battle-weapon .battle-act--skill .battle-act__glow { color: var(--gold-300); }
@@ -237,45 +239,23 @@
 
 /* ---------------------------------------------------------------- cards: state by edges and fittings, never a halo */
 
-/* Short of energy: an ink gem and an ash numeral, the picture drained. The turn's cards played: the whole card fades. */
+/* Short of energy: highlight the cost in the title and drain the picture. */
 .battle-card[data-key][data-disabled][data-reason] { filter: none; }
 .battle-card[data-reason="noEnergy"] .battle-card__art { filter: saturate(0.2) brightness(0.6); }
-.battle-card[data-reason="noEnergy"] .battle-card__cost { color: var(--ew-loss); }
-.battle-card[data-reason="noEnergy"] .battle-card__cost::before { background: var(--ink); border-color: #5a5f58; box-shadow: 0 0 0 2px rgba(11, 12, 13, 0.88); }
+.battle-card[data-reason="noEnergy"] .battle-card__energy { color: var(--ew-loss); }
 .battle-card[data-reason="cardLimit"]:not(.is-kept) { opacity: 0.55; }
-.battle-card__why {
-  position: absolute;
-  z-index: 6;
-  right: calc(var(--card-w) * 0.06);
-  top: calc(var(--card-w) * 0.17);
-  padding: 0 0.5em;
-  border-radius: 2px;
-  font-size: max(calc(var(--card-w) * 0.07), 11px);
-  font-weight: 700;
-  line-height: 1.6;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: #b1bdc6;
-  background: rgba(15, 16, 18, 0.92);
-  box-shadow: inset 0 0 0 1px rgba(177, 189, 198, 0.45);
-  pointer-events: none;
-}
-.battle-card__why[hidden] { display: none; }
-.battle-card[data-reason="noEnergy"] .battle-card__why { color: var(--ew-loss); box-shadow: inset 0 0 0 1px rgba(232, 135, 111, 0.5); }
 /* Follow-up ready, Kindled, linked, kept, ready to drop: an edge each, no glow. */
 .battle-card.is-chained { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 0 2.5px var(--gold-hi), var(--elev-card); }
 .battle-card.is-lit { box-shadow: inset 0 0 0 2px rgba(228, 106, 38, 0.6), 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 0 2px var(--gold-500), var(--elev-card); }
-.battle-card.is-lit .battle-card__tag { color: var(--ew-gain); background: #241a10; box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 1px rgba(223, 121, 87, 0.6); }
+.battle-card.is-lit:not([data-disabled]) .battle-card__energy { color: var(--ew-gain); }
 .battle-card.is-linked:not(.is-lit) { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 0 2px var(--ew-iron), var(--elev-card); }
-.battle-card.is-linked:not(.is-lit) .battle-card__tag { color: var(--ew-block); background: #202429; box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 1px rgba(168, 203, 230, 0.5); }
+.battle-card.is-linked:not(.is-lit, [data-disabled]) .battle-card__energy { color: var(--ew-block); }
 .battle-card.is-kept { box-shadow: 0 0 0 1px var(--craft-obsidian), 0 0 0 3px var(--ew-iron), 0 5px 12px rgba(0, 0, 0, 0.6); }
 .battle-card__flag[data-flag="Kept"] { color: var(--ink); background: #a9b8bf; }
 .battle-stage.is-keeping .battle-card[data-key]:not(.is-kept):not(.is-retain) { outline: 1.5px dashed rgba(169, 184, 191, 0.75); outline-offset: 2px; }
 .battle-card.is-ready { box-shadow: 0 0 0 1px var(--craft-obsidian), 0 0 0 3px var(--gold-hi), 0 30px 44px rgba(0, 0, 0, 0.7); }
 /* Rarity keeps its ring and colour, without the bloom. */
 .battle-card--rare .battle-card__gem, .battle-card--epic .battle-card__gem, .battle-card--legendary .battle-card__gem, .battle-card--ember .battle-card__gem { box-shadow: 0 0 0 1.5px rgba(9, 10, 11, 0.9); }
-.battle-card--uncommon .battle-card__cost::before, .battle-card--rare .battle-card__cost::before, .battle-card--epic .battle-card__cost::before, .battle-card--legendary .battle-card__cost::before, .battle-card--ember .battle-card__cost::before { box-shadow: 0 0 0 2px rgba(11, 12, 13, 0.9), 0 3px 8px rgba(0, 0, 0, 0.75); }
 .battle-card--legendary { box-shadow: 0 0 0 1.5px var(--craft-obsidian), 0 0 0 3px color-mix(in srgb, var(--rarity-legendary) 70%, transparent), var(--elev-card); }
 .battle-card--ember { box-shadow: 0 0 0 1.5px var(--craft-obsidian), 0 0 0 3px color-mix(in srgb, var(--rarity-ember) 70%, transparent), var(--elev-card); }
 
@@ -417,8 +397,7 @@
 .battle-dialog .battle-pouch .battle-card { position: relative; width: 100%; height: 100%; display: block; border-radius: 6px 6px 0 0; }
 .battle-dialog .battle-pouch .battle-card__art { position: absolute; inset: 0; border-radius: 6px 6px 0 0; }
 .battle-dialog .battle-pouch .battle-card__art svg.battle-card__scene { height: 100%; }
-.battle-dialog .battle-pouch .battle-card__numbers, .battle-dialog .battle-pouch .battle-card__about,
-.battle-dialog .battle-pouch .battle-card__cost, .battle-dialog .battle-pouch .battle-card__gem { display: none; }
+.battle-dialog .battle-pouch .battle-card__energy, .battle-dialog .battle-pouch .battle-card__gem { display: none; }
 .battle-dialog .battle-pouch .battle-card__name {
   /* (A block, so a long name ends in an ellipsis before the charge pips, not under them.) */
   display: block; text-align: left; top: 5px; bottom: auto; left: 5px; right: 5px;

@@ -366,14 +366,14 @@ async function verifyPhoneFan(cfg) {
     await frame();
     return;
   }
-  const cost = await ev(`(() => { const r = document.querySelector('#battle-hand [data-key] .battle-card__cost').getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  const corner = await ev(`(() => { const r = document.querySelector('#battle-hand [data-key]').getBoundingClientRect();
+    return { x: r.left + r.width * 0.17, y: r.top + r.height * 0.2 }; })()`);
   const before = await text('battle-status');
   const at = Date.now() / 1000;
-  await s.touch('touchStart', [cost], { timestamp: at });
+  await s.touch('touchStart', [corner], { timestamp: at });
   const raised = await until(() => ev(`(() => { const r = document.querySelector('#battle-hand [data-key="card0"].is-up')?.getBoundingClientRect();
     return r && r.width > 140 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
-      && (r.left > ${cost.x} + 16 || r.bottom < ${cost.y} - 16); })()`));
+      && (r.left > ${corner.x} + 16 || r.bottom < ${corner.y} - 16); })()`));
   check(raised, 'pressing the turned corner lifts the whole card clear of the finger');
   await s.touch('touchEnd', [], { timestamp: at + 0.6 });
   await frame();
@@ -426,6 +426,17 @@ async function verifyBattle(cfg) {
   // Drag a card that strikes onto the wolf: over it the card is ready, and letting go plays it.
   // The hand is a fan of overlapping cards, dealt one by one: wait for it, then take a card by its left edge (the part that shows).
   await s.wait(900);
+  check(await ev(`(() => {
+    const cards = [...document.querySelectorAll('#battle-hand [data-key]')];
+    return cards.length > 0 && !document.querySelector('.battle-card__cost, .battle-card__number, .battle-card__numbers, .battle-card .glyph, .battle-act__num .glyph')
+      && cards.every(c => {
+        const art = c.querySelector('.battle-card__art');
+        const price = c.querySelector('.battle-card__energy');
+        return art.children.length === 1 && art.firstElementChild.matches('img, svg')
+          && (price.offsetHeight || c.matches('[data-narrow] > :not(:last-child)'))
+          && /energy|Free/.test(price.textContent);
+      }) && !!document.querySelector('#battle-hand .battle-card__line b');
+  })()`), 'cards show costs and effects in words and leave the artwork clear of number icons');
   if (phone) await verifyPhoneFan(cfg);
   const card = await ev(`(() => { const b = [...document.querySelectorAll('#battle-hand .battle-card[data-key]:not([data-disabled])')].find((x) => ['slash', 'lunge'].includes(x.dataset.card));
     if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width * 0.25, y: r.top + r.height * 0.4 }; })()`);

@@ -25,6 +25,10 @@
 }
 
 /* ================================================================ scenes and picks */
+.event-pick__shortcut { color: var(--fog); font-size: var(--fs-s); }
+@media (pointer: coarse) {
+  .event-pick__shortcut { display: none; }
+}
 /* The number key: a small raised tile on the label's first line. */
 .event-option__key {
   align-self: flex-start;
@@ -151,27 +155,6 @@
 .battle-basic--end { font-family: var(--font-display); font-size: var(--fs-l); letter-spacing: var(--track-display); box-shadow: none; }
 
 /* ================================================================ battle */
-/* What a card comes to now: coins on the left of the art, above the seam banner so fanned cards still show them. */
-.battle-card__numbers { left: calc(var(--card-w) * 0.035); bottom: calc(var(--card-w) * 0.13); z-index: 4; gap: calc(var(--card-w) * 0.02); }
-.battle-card__number {
-  --coin: #8a3526;
-  --coin-hi: #d2705a;
-  padding: calc(var(--card-w) * 0.012) calc(var(--card-w) * 0.075) calc(var(--card-w) * 0.012) calc(var(--card-w) * 0.05);
-  color: #fff;
-  background: radial-gradient(circle at 35% 30%, var(--coin-hi), var(--coin) 70%);
-  border: 2px solid var(--card-ink, #1d2125);
-  border-radius: var(--r-pill);
-  box-shadow: inset 0 1px 0 rgba(223, 228, 232, 0.45), 0 2px 3px rgba(0, 0, 0, 0.5);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
-}
-.battle-card__number .glyph { color: #fff !important; }
-.battle-card__number[data-tone="block"] { --coin: #2f5b80; --coin-hi: #6f9cc4; }
-.battle-card__number[data-tone="ward"] { --coin: #4a3f80; --coin-hi: #8a7ccc; }
-.battle-card__number[data-tone="spell"] { --coin: #5a2f78; --coin-hi: #a070c8; }
-/* A status it would give: a smaller, darker coin. A blow that would fell the enemy: a skull beside its number, on a pale rim. */
-.battle-card__number[data-tone="status"] { --coin: #2c2620; --coin-hi: #5a4e40; font-size: max(calc(var(--card-w) * 0.105), 11px); }
-.battle-card__number[data-lethal] { border-color: #cbd3d9; }
-
 /* Keywords pop in muted gold on the dark Frame 3 text plaque. */
 .battle-card__kw { color: var(--gold-hi); }
 /* A card you can play now: a gold rim, so the hand reads at a glance. */

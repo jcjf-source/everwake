@@ -774,6 +774,13 @@ export function createBattlePanel(el, handlers, report) {
   }
   /** What a bar button says once the bar is used: the move done ("done"), or the others ("rests", till next turn). */
   const usedWord = (x) => (x.taken ? 'done' : 'rests');
+  /** Like hand cards, the weapon gives its values in text. A plus sign distinguishes block. */
+  function showMoveValue(num, { damage = null, block = null, lethal = false }) {
+    const guards = damage === null && block !== null;
+    setText(num, guards ? `+${block}` : String(damage ?? ''));
+    num.toggleAttribute('data-block', guards);
+    num.toggleAttribute('data-lethal', lethal && damage !== null);
+  }
   /** Fill the Attack button (ui/battleText.js battleAttackButton): its verb, what it would deal, or why not. How that adds up (its `sum`) is left to its label: the number says enough. */
   function renderAttack(a) {
     const [name, why, num, glow, rider] = attackEl.children;
@@ -781,11 +788,7 @@ export function createBattlePanel(el, handlers, report) {
     setText(rider, a.why || a.used ? '' : a.rider);
     setText(name, a.verb);
     setText(why, a.used ? usedWord(a) : a.why);
-    const reads = `${a.damage ?? ''}|${a.lethal}`;
-    if (num.dataset.reads !== reads) {
-      num.dataset.reads = reads;
-      num.replaceChildren(...(a.damage === null ? [] : [glyphNode('damage', 'glyph'), String(a.damage), ...(a.lethal ? [glyphNode('skull', 'glyph battle-act__skull')] : [])]));
-    }
+    showMoveValue(num, a);
     markAct(attackEl, a);
   }
   /** Fill the Guard button (battleGuardButton): the block it would give, or "used". */
@@ -795,10 +798,7 @@ export function createBattlePanel(el, handlers, report) {
     setText(rider, g.why || g.used ? '' : g.rider);
     setText(name, g.verb);
     setText(why, g.used ? usedWord(g) : g.why);
-    if (num.dataset.reads !== String(g.block)) {
-      num.dataset.reads = String(g.block);
-      num.replaceChildren(glyphNode('block', 'glyph'), `+${g.block}`);
-    }
+    showMoveValue(num, g);
     markAct(guardEl, g);
   }
   /**
@@ -815,12 +815,7 @@ export function createBattlePanel(el, handlers, report) {
     setText(why, s.used ? usedWord(s) : s.short ? '' : s.why);
     setText(glow, s.used ? '' : s.short ? `needs ${s.cost} Glow` : `${s.cost} Glow`);
     skillEl.toggleAttribute('data-short', s.short);
-    const reads = `${s.damage ?? ''}|${s.block ?? ''}|${s.lethal}`;
-    if (num.dataset.reads !== reads) {
-      num.dataset.reads = reads;
-      num.replaceChildren(...(s.damage !== null ? [glyphNode('damage', 'glyph'), String(s.damage), ...(s.lethal ? [glyphNode('skull', 'glyph battle-act__skull')] : [])]
-        : s.block !== null ? [glyphNode('block', 'glyph'), `+${s.block}`] : []));
-    }
+    showMoveValue(num, s);
     markAct(skillEl, s);
   }
   /** The weapon card the bar stands on: the weapon's picture (ui/iconArt.js) and its name. Redrawn only when the weapon changes. */

@@ -48,15 +48,15 @@ test('a phone keeps a full fan when there is room and tucks the feet as the cont
   assert.ok(short.width >= 96 && short.visible >= 88, 'room for a cost, a name and two effects');
 });
 
-test('the turned cards take a touch on every cost diamond, but not on empty corners', () => {
+test('the exposed upper left of every turned card takes a touch and empty corners do not', () => {
   for (const [w, h] of [[320, 402], [405, 508], [390, 844], [540, 678]]) {
     const { width: cw, visible, inset } = phoneFan(w, h, 156);
     const at = { centreX: w / 2, baseY: h - visible + cw * CARD_RATIO / 2, cardWidth: cw, room: w - 2 * inset };
     for (let n = 1; n <= MAX_HAND; n++) {
       const slots = handSlots(n, at);
-      // The centre of .battle-card__cost is 0.1625 card widths from both edges.
-      const dx = cw * (0.1625 - 0.5);
-      const dy = cw * (0.1625 - CARD_RATIO / 2);
+      // Press inside the upper left corner of the artwork, where even a large hand can be picked up.
+      const dx = cw * (0.16 - 0.5);
+      const dy = cw * (0.16 - CARD_RATIO / 2);
       slots.forEach((slot, i) => {
         const angle = slot.r * Math.PI / 180;
         const x = slot.x + dx * Math.cos(angle) - dy * Math.sin(angle);

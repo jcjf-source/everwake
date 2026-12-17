@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Clearer card artwork
+- Removed the numbered diamonds and effect badges from cards. Energy costs, bonuses and play limits appear under the name. Damage, block and status effects are written out. Weapon moves also show their values in plain text.
+- When a large draw leaves a very narrow strip of each card visible, its name runs along the edge. Hold or hover to see the full card.
+
 ### Battle cards on small phones
 - Hold your phone upright and the cards fan out along the bottom edge. The piles, energy, Keep and End turn sit just above them. Pouch items share one row over the weapon.
 - Press and hold to read the whole card above or beside your finger. A quick tap plays it. You can also drag an attack onto an enemy or its health bar.

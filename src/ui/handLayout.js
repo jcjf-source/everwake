@@ -107,8 +107,8 @@ export function slotAt(slots, cw, x, y) {
       if (Math.abs(x - slot.x) <= cw / 2) return i;
       continue;
     }
-    // Undo the turn around the centre. At the ends of a small fan, a cost
-    // diamond can sit over a neighbour's unturned hit area.
+    // Undo the turn around the centre. At the ends of a small fan, the corner
+    // of one card can sit over a neighbour's unturned hit area.
     const a = slot.r * Math.PI / 180;
     const dx = x - slot.x;
     const dy = y - slot.y;
