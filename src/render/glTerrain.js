@@ -658,7 +658,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   }
   top.before(canvas);
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
-  canvas.addEventListener('webglcontextrestored', () => { kept = null; onRestore(); });
+  // (three, which hears of it first, has made itself a new shadow map: ours has to be told of the pools' casters again.)
+  canvas.addEventListener('webglcontextrestored', () => { kept = null; shadowsOf(renderer, all); onRestore(); });
 
   renderer.setClearColor(0x0b1011, 1);
   renderer.outputEncoding = THREE.sRGBEncoding;

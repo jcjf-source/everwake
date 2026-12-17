@@ -111,6 +111,10 @@ const walk = (dx, dy, n) => {
   return [{ do: press('recenter', 1), ms: 500, kind: 'walk' }, { ms: 500, kind: 'walk' }, { do: tap, ms: 400, kind: 'walk' }, { do: tap, ms: 32, kind: 'walk' }, ...Array.from({ length: n }, () => ({ ms: 32, kind: 'walk' }))];
 };
 
+
+const basic = (kind) => (s) => s.ev(`(document.querySelector('#battle-dialog button[data-key="basic${kind}"], #battle-dialog button[data-key="${kind}"]')?.click(), 1)`);
+const tier = (t) => (s) => s.ev(`(document.querySelector('button[data-quality="${t}"]').click(), 1)`);
+const lose = (on) => async (s) => { await s.ev(`(() => { const c = document.querySelector('canvas.gl-layer'); const gl = c.getContext('webgl2'); window.__lose ??= gl.getExtension('WEBGL_lose_context'); __lose.${on ? 'loseContext' : 'restoreContext'}(); return 1; })()`); await s.wait(600); };
 const phone = 'quality=balanced';
 export const SCENES = {
   shore: { about: 'by the water, clear day: idle, a drag, a step', save: () => pack(outAt(shore(), { enemies: 3 })), query: `${phone}&weather=clear`, ready: UP, frames: [...idle(8), ...drag(16), ...idle(3), ...walk(75, -70, 34), ...idle(3)] },
@@ -128,4 +132,14 @@ export const SCENES = {
   cairn: { about: 'the sanctuary in the round', save: () => pack(home()), query: phone, ready: UP,
     before: async (s) => { await s.ev(`(document.querySelector('#context-actions button.hud-button--return').click(), 1)`); if (!(await s.until(() => s.ev(`!!document.querySelector('#sanctuary-dialog[open][data-cairn]')`), 40000, 200))) throw new Error('the Cairn did not come up'); },
     frames: [{ ms: 2000 }, { ms: 2000 }, ...idle(12, 50)] },
+  // What can go wrong when less is drawn: something left stale.
+  stair: { about: 'the fight at the stair', save: () => pack(fight(['stairWarden'])), query: phone, ready: FIGHT, frames: [{ ms: 400 }, ...idle(6, 50), { ms: 4000 }, ...idle(6, 50), { do: basic('attack'), ms: 50 }, ...idle(16, 60)] },
+  kill: { about: 'a foe felled, one left; then on', save: () => { const g = createGame(world); const at = wood(); g.player.position = { q: at.q, r: at.r }; g.memory.observe(at, SIGHT_RADIUS); g.memory.markWalked(at);
+      const spots = hexNeighbors(at).filter((h) => world.isWalkable(h) && !g.enemies.at(h)); const foes = ['wolf', 'boar'].map((t, i) => g.enemies.add(t, spots[i], undefined, { transient: true, mode: 'hunting' })); foes[0].health = 1; foes[1].health = 1; startBattle(g, foes); return pack(g); },
+    query: phone, ready: FIGHT, frames: [{ ms: 1500 }, ...idle(2), { do: basic('attack'), ms: 50 }, ...idle(24, 60), { do: basic('endTurn'), ms: 50 }, ...idle(20, 80), { do: basic('attack'), ms: 50 }, ...idle(40, 80)] },
+  sun: { about: 'turns pass: the sun moves', save: () => pack(outAt(wood(), { enemies: 2, turn: 40 })), query: `${phone}&weather=clear`, ready: UP, frames: [...idle(2), { do: press('wait-button', 1), ms: 50 }, ...idle(6), { do: press('wait-button', 2), ms: 50 }, ...idle(12), ...drag(4), ...idle(2)] },
+  tiers: { about: 'the graphics changed in mid-scene', save: () => pack(outAt(shore(), { enemies: 2 })), query: `${phone}&weather=rain`, ready: UP, frames: [...idle(2), { do: tier('high') }, ...idle(8), { do: tier('low') }, ...idle(4), ...drag(3), { do: tier('balanced') }, ...idle(4), ...drag(3)] },
+  restore: { about: 'the context lost and given back', save: () => pack(outAt(wood(), { enemies: 1 })), query: `${phone}&weather=clear`, ready: UP, frames: [...idle(2), { do: lose(true) }, { do: lose(false) }, ...idle(4), ...drag(4), ...idle(2)] },
+  zoom: { about: 'zoomed, turned, dragged', save: () => pack(outAt(coast(), { enemies: 2 })), query: `${phone}&weather=clear`, ready: UP, frames: [...idle(2), { do: press('zoom-in', 1) }, ...idle(3), { do: press('turn-left', 1) }, ...idle(14), ...drag(16), { do: press('zoom-out', 4) }, ...idle(3), ...drag(16), ...idle(3)] },
+  inwalk: { about: 'a walk in a ruin', save: () => pack(within('ruins', 1)), query: phone, ready: INSIDE, frames: [...idle(3), ...walk(0, -60, 20), ...idle(3)] },
 };

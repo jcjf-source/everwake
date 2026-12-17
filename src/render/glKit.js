@@ -394,7 +394,8 @@ export class Pool {
 
 /**
  * Have `renderer` draw the shadows of everything in `pools` that throws one, in sight or not: the sifted pools' casters
- * are there for the shadows' pass, and for nothing else.
+ * are there for the shadows' pass, and for nothing else. (To be asked again when a lost context comes back: three's
+ * `shadowMap` is then another one.)
  */
 export function shadowsOf(renderer, pools) {
   const map = renderer.shadowMap;
