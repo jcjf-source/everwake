@@ -1,0 +1,144 @@
+/* ================================================================ the status strip (phones and tablets)
+ * On a touch screen the status panel is one thin line across the top: health, where you are, what you carry and
+ * your insight, with Camp and Wait at its right end and the Menu beside it. The name of the game makes way for it,
+ * so the middle of the screen is left to the land and to what the game says there. A narrow phone takes two short
+ * lines: what is carried and the insight under the rest.
+ *
+ * Loaded last, and said under `#app`, so it stands over the small-screen rules of every sheet before it, the
+ * cave's own (css/inside.css) included. hud.js keeps `--info-bottom` at the strip's foot, so the heals, the turn
+ * and the long moments that go under the panel go under the strip.
+ */
+@media (pointer: coarse) and (max-width: 1366px), (max-width: 733px), (max-height: 500px) {
+  #app {
+    --strip-top: max(0.5rem, env(safe-area-inset-top));
+    --strip-left: max(0.6rem, env(safe-area-inset-left));
+    --strip-right: max(0.6rem, env(safe-area-inset-right));
+  }
+
+  /* The header: the name gives way to the strip, and the Menu is a square key at its right end. */
+  #app .hud-top { padding: var(--strip-top) var(--strip-right) 0 var(--strip-left); }
+  #app .hud-title { visibility: hidden; }
+  #app .hud-button--menu { width: var(--tap); min-width: var(--tap); height: var(--tap); padding: 0; justify-content: center; }
+  #app .hud-button--menu .hud-button__text { display: none; }
+
+  #app .hud-info {
+    top: var(--strip-top);
+    left: var(--strip-left);
+    right: calc(var(--strip-right) + var(--tap) + 0.4rem);
+    box-sizing: border-box;
+    width: auto;
+    max-width: none;
+    min-height: var(--tap);
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    column-gap: 0.7rem;
+    row-gap: 0;
+    padding: 0 0 0 0.4rem;
+    overflow: hidden;
+  }
+  /* (Whatever else may show, such as a warning or a Heart carried, has a line of its own under the strip.) */
+  #app .hud-info > * { order: 9; flex: 1 1 100%; min-width: 0; }
+
+  #app .hud-status--health {
+    order: 1;
+    flex: 0 1 10.5rem;
+    min-width: 6.4rem;
+    padding: 0.12rem 0.55rem;
+    font-size: var(--fs-s);
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  /* Where you are, then Camp and Wait, as two parts of the strip. */
+  #app .hud-clock { display: contents; }
+  #app .hud-status--clock {
+    order: 2;
+    flex: 0 1 auto;
+    min-width: 2.5rem;
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    overflow: hidden;
+    padding: 0;
+    font-size: var(--fs-m);
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  #app .hud-clock__what { display: inline; white-space: nowrap; }
+  #app .hud-clock__buttons { order: 5; flex: none; align-self: stretch; margin-left: auto; gap: 0; }
+  #app .hud-utility { align-self: stretch; gap: 0; }
+  #app .hud-clock .hud-button {
+    min-width: 3.6rem;
+    min-height: var(--tap);
+    height: 100%;
+    padding: 0 0.7rem;
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+    box-shadow: none;
+    font-size: var(--fs-m);
+  }
+
+  /* What is carried and the insight: small, in line. */
+  #app .hud-status--inventory {
+    order: 3;
+    display: flex;
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 0 0.55rem;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    font-size: var(--fs-s);
+    white-space: nowrap;
+  }
+  #app .hud-status--inventory:empty { display: none; }
+  #app .inv-item { font-size: var(--fs-s); }
+  #app .inv-item__icon { width: 1.3rem; height: 1.3rem; }
+  #app .hud-status--insight {
+    order: 4;
+    display: block;
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 0;
+    font-size: var(--fs-s);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #app .hud-status--insight:empty, #app .hud-status--warning:empty { display: none; }
+  #app .hud-status--warning, #app .hud-carried { padding: 0.15rem 0.4rem 0.25rem 0; }
+
+  /* The compass for a place tracked: under the strip, in the middle. */
+  #app #trail {
+    top: calc(var(--info-bottom, 3.5rem) + 0.4rem);
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    max-width: min(22rem, calc(100vw - 2 * var(--tap) - 3rem));
+  }
+
+  /* A moment's title in the middle of the screen: there is no panel beside it to keep clear of now. */
+  #app .moment:not([data-long]) { left: 50%; }
+}
+
+/* A narrow phone: the strip takes two short lines, what is carried and the insight under the rest. */
+@media (max-width: 600px) {
+  #app .hud-info::before { content: ''; order: 6; flex: 1 1 100%; height: 0; }
+  #app .hud-info:not(:has(.hud-status--inventory:not(:empty)), :has(.hud-status--insight:not(:empty)))::before { display: none; }
+  #app .hud-status--health { flex: 0 1 8.5rem; min-width: 5.6rem; }
+  #app .hud-status--clock { flex: 1 1 0; }
+  #app .hud-status--inventory { order: 7; padding-block: 0.1rem 0.3rem; }
+  #app .hud-status--insight { order: 8; flex: 1 1 0; padding-block: 0.1rem 0.3rem; }
+  #app .hud-info > :is(.hud-status--inventory, .hud-status--insight) { margin-top: 0; }
+  #app .hud-clock .hud-button { min-width: 3.2rem; padding: 0 0.55rem; }
+}
+/* (Upright, the view buttons stand under the Menu down the right edge: a moment is centred in what they leave.) */
+@media (max-width: 733px) and (min-height: 501px) {
+  #app .moment:not([data-long]) { left: calc(50% - 1.4rem); }
+}

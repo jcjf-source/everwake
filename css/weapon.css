@@ -86,7 +86,7 @@
 .battle-plays.is-spent { color: #8f968f; }
 
 /* A phone held upright: the card plays sit over the weapon card, at its right. */
-@media (max-width: 859px) and (min-height: 501px) {
+@media (max-width: 859px) and (min-height: 501px), (orientation: portrait) and (min-height: 501px) {
   .battle-controls { grid-template-areas: "say say say say" "plays plays plays plays" "bar bar bar bar" "orb basics draw discard"; }
   /* (Room for the weapon's name beside its Glow: "one a turn" is said by the card's label.) */
   .battle-weapon__note { display: none; }
@@ -281,7 +281,7 @@
 
 /* ---------------------------------------------------------------- a wide screen, or a phone on its side */
 
-@media (min-width: 860px), (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
+@media (min-width: 860px) and (orientation: landscape), (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
   /* The turn's buttons all at one size. */
   .battle-basics .battle-basic { font-size: var(--fs-l); }
   /* The card plays to the left of the weapon card, which stands centred over the hand. */
@@ -331,7 +331,7 @@
 /* (Not a phone on its side: that keeps the corner card without its picture, above. The picture slot and the energy pips are for here alone.) */
 .battle-weapon__picture { display: none; }
 .battle-orb .battle-orb__pips, .battle-orb .battle-orb__of { display: none; }
-@media (min-width: 860px) and (min-height: 501px) and (pointer: fine), (min-width: 860px) and (min-height: 761px) {
+@media (min-width: 860px) and (min-height: 501px) and (pointer: fine) and (orientation: landscape), (min-width: 860px) and (min-height: 761px) and (orientation: landscape) {
   .battle-stage { --weapon-w: clamp(15rem, 20vw, 17rem); --corner-l: max(20px, env(safe-area-inset-left, 0px)); --corner-b: max(18px, env(safe-area-inset-bottom, 0px)); }
   /* The card: its skill's picture, its name, its three moves down it, and the Glow cage on its spine. */
   .battle-barrow { position: absolute; z-index: 3; left: var(--corner-l); bottom: var(--corner-b); width: var(--weapon-w); display: block; margin: 0; }
@@ -450,7 +450,7 @@
 .battle-orb__pip.is-lit { background: linear-gradient(135deg, #eef2f3, #a9b8bf 55%, #7d8e96); }
 
 /* A wide screen, or a phone on its side: the two corners at the bottom edge. */
-@media (min-width: 860px), (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
+@media (min-width: 860px) and (orientation: landscape), (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
   .battle-stage { --corner-l: max(20px, env(safe-area-inset-left, 0px)); --corner-b: max(16px, env(safe-area-inset-bottom, 0px)); }
   /* Left: the draw pile right of the weapon card, then the dock, both standing on the bottom edge. */
   .battle-dialog .battle-corner--l {
@@ -467,7 +467,7 @@
   .battle-basics .battle-basic--end { order: 2; min-height: 5.6rem; width: 11.5rem; font-size: var(--fs-xxl); }
   .battle-basics .battle-basic--end .battle-basic__more { font-size: var(--fs-m); }
 }
-@media (min-width: 860px) and (min-height: 501px) and (pointer: fine), (min-width: 860px) and (min-height: 761px) {
+@media (min-width: 860px) and (min-height: 501px) and (pointer: fine) and (orientation: landscape), (min-width: 860px) and (min-height: 761px) and (orientation: landscape) {
   .battle-pilebox span { display: block; }
 }
 
@@ -501,7 +501,7 @@
 
 /* A phone held upright: the weapon as one slim strip over the hand, and a rail at the foot:
    draw | dock (left), discard | Keep over End turn (right). */
-@media (max-width: 859px) and (min-height: 501px) {
+@media (max-width: 859px) and (min-height: 501px), (orientation: portrait) and (min-height: 501px) {
   /* (The fight a size larger: the arena runs past the screen's sides, where there is only ground. It stands low,
      just over the controls: render/battleArt.js lineupTiltView.) */
   .battle-stage { --say-b: var(--rail-h); --rail-h: 116px; /* End turn, a gap and Keep: 10 + 56 + 6 + 44 */ grid-template-rows: auto minmax(0, 1fr) auto calc(var(--hand-h) + var(--rail-h)); }

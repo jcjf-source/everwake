@@ -60,6 +60,26 @@ export function handSlots(n, { centreX, baseY, cardWidth: cw, room }) {
 }
 
 /**
+ * How long a finger may rest on a card and still have played it on letting go (ms). Held longer, it was only looked
+ * at: the card comes up large under the thumb as soon as it is pressed, so a long press reads it without playing it.
+ */
+export const LOOK_MS = 400;
+
+/**
+ * What a press on a card that was let go without being dragged was: `'tap'` (play it) or `'look'` (a finger held on
+ * it for LOOK_MS or more). A mouse always taps: it looks by hovering.
+ * @param {number} heldMs
+ * @param {string} pointerType
+ */
+export const pressKind = (heldMs, pointerType) => (pointerType !== 'mouse' && heldMs >= LOOK_MS ? 'look' : 'tap');
+
+/**
+ * Whether the hand at `slots` lies so close that each card shows less than seven tenths of itself (a fan at its
+ * widest shows eight): its name is then set to the left, where the strip is (css/battle.css `.battle-hand[data-tight]`).
+ */
+export const isTight = (slots, cw) => slots.length > 1 && slots[1].x - slots[0].x < cw * 0.7;
+
+/**
  * Which resting card is at `x`: the index of the topmost one there (later
  * cards lie over earlier ones), or -1. Going by where cards rest, not where
  * they are, keeps a card that lifts under the pointer from flickering.

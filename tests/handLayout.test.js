@@ -8,7 +8,7 @@ import { hex } from '../src/world/hex.js';
 import { createBattle, NO_RULES } from '../src/systems/battle.js';
 import { battleCardDef } from '../src/data/battleCards.js';
 import { battleHandButtons, battleTable, cardArt } from '../src/ui/battleText.js';
-import { cardWidth, handSlots, keptCount, peekScale, slotAt, spring } from '../src/ui/handLayout.js';
+import { LOOK_MS, cardWidth, handSlots, isTight, keptCount, peekScale, pressKind, slotAt, spring } from '../src/ui/handLayout.js';
 
 test('the fan: centred, overlapping when there is no room, turned and lowered towards its ends', () => {
   const at = { centreX: 400, baseY: 500, cardWidth: 100, room: 800 };
@@ -82,4 +82,21 @@ test('a Follow-up card lights up once you have struck this turn', () => {
   assert.ok(b.act({ type: 'card', index: 0, target: 1 }).ok);
   const hand = battleHandButtons(b, null);
   assert.ok(hand.length > 0 && hand.every((c) => c.ready && c.label.includes('follow-up ready')));
+});
+
+test('a quick tap plays a card; a finger held on it only reads it; a mouse always taps', () => {
+  assert.equal(pressKind(120, 'touch'), 'tap');
+  assert.equal(pressKind(LOOK_MS - 1, 'pen'), 'tap');
+  assert.equal(pressKind(LOOK_MS, 'touch'), 'look');
+  assert.equal(pressKind(2000, 'touch'), 'look');
+  assert.equal(pressKind(2000, 'mouse'), 'tap');
+});
+
+test('a hand is tight when each card shows less than seven tenths of itself', () => {
+  const cw = 120;
+  const wide = handSlots(4, { centreX: 400, baseY: 500, cardWidth: cw, room: 800 });
+  const close = handSlots(4, { centreX: 200, baseY: 500, cardWidth: cw, room: 330 });
+  assert.equal(isTight(wide, cw), false);
+  assert.equal(isTight(close, cw), true);
+  assert.equal(isTight(handSlots(1, { centreX: 200, baseY: 500, cardWidth: cw, room: 100 }), cw), false);
 });

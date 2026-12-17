@@ -745,6 +745,9 @@
   overflow-wrap: anywhere;
   hyphens: auto;
 }
+/* A hand held close (ui/handLayout.js isTight): each card shows only its left strip, so its name and words start there. */
+.battle-hand[data-tight] .battle-card:not(.is-up) .battle-card__name { place-items: center start; text-align: left; }
+.battle-hand[data-tight] .battle-card:not(.is-up) .battle-card__about { justify-content: flex-start; text-align: left; }
 .battle-card__art {
   position: relative;
   min-height: 0;
@@ -907,7 +910,7 @@
 .battle-card:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 3px; }
 
 /* A wide screen, or a phone on its side: the piles and actions sit in the bottom corners, beside the hand. */
-@media (min-width: 860px), (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
+@media (min-width: 860px) and (orientation: landscape), (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
   .battle-controls { position: static; display: block; padding-block: 2px 6px; }
   .battle-say { max-width: 44rem; margin: 0 auto; }
   /* The bar: centred over the hand, the Glow to its left and the cards played to its right. */
@@ -1027,7 +1030,7 @@
   .battle-enemy[data-heavy] .battle-bar, .battle-plate--you[data-threat="lethal"] .battle-bar { box-shadow: 0 0 0 1px rgba(224, 96, 78, 0.7), 0 0 12px rgba(224, 72, 54, 0.5); }
 }
 /* A narrow screen: the actions share a row, so their words may take two short lines. */
-@media (max-width: 859px) and (min-height: 501px) {
+@media (max-width: 859px) and (min-height: 501px), (orientation: portrait) and (min-height: 501px) {
   .battle-basic { font-size: var(--fs-m); line-height: 1.12; }
 }
 /* A phone held upright: Flee and Keep (and Use item, when there is something to use) over End turn, beside the orb and the piles. */
