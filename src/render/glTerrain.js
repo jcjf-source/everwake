@@ -19,7 +19,9 @@
  * (`draw`) when the meshes would not come out the same as they are (`terrain`:
  * the fog, the weather or the zoom's detail changed, or the view has moved
  * past what was filled); the figures are placed on every repaint. Between
- * repaints `render` only moves time on, for the water and the wind.
+ * repaints `render` only moves time on, for the water and the wind. Either way
+ * the scene itself is drawn (`paint`) once, at the end of the display's frame
+ * (core/frameTurn.js): on a walk both happen in one, and only the last is seen.
  *
  * The fog is kept as in the 2D view: unknown hexes are all the same low,
  * dark slab, a few rings deep and fading out; remembered ground is veiled
@@ -57,7 +59,8 @@ import {
   WATER_CALM, WATER_STORM, REMEMBERED_MIX, REMEMBERED_LAND, RIDGE_WAYS,
 } from './tiltRenderer.js';
 import { glClipMatrix } from './glCamera.js';
-import { colour, extend, lin, merge, Pool } from './glKit.js';
+import { createSight } from './inSight.js';
+import { colour, extend, lin, merge, Pool, shadowsOf } from './glKit.js';
 import { createFigures } from './glFigures.js';
 import { createGlWarden, WARDEN_SKIN } from './glWarden.js';
 import { createGlWeather } from './glWeather.js';
@@ -72,6 +75,7 @@ import { PROPS } from './countryProps.js';
 import { COUNTRY_GROUND, STREWN } from './countryGround.js';
 import { createCountryAir } from './countryAir.js';
 import { qualityProfile } from '../core/quality.js';
+import { atFrameEnd } from '../core/frameTurn.js';
 
 /** The depth, in scene units, that each depth level (0 shallow at a shore, 1 shallow, 2 deep beside shallows or land, 3 open deep) stands for. */
 const LEVEL_DEPTH = [0.25, 0.6, 1.1, 1.8];
@@ -554,6 +558,8 @@ const PARTING = `
     }
     return k;
   }`;
+/** The furthest WIND moves a point sideways, for each root of how tall the thing stands and square of how high up it the point is (its gusts at their height). */
+const MOST_SWAY = 0.6;
 /** Things that bend east with the wind: a gentle sway when calm, gusts rolling across in a storm. */
 const WIND = `
   vec4 mvPosition = vec4(transformed, 1.0);
@@ -664,8 +670,13 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
 
   const scene = new THREE.Scene();
   const camera = new THREE.Camera();
-  // Opaque vertical sky backdrop drawn inside WebGL (smoothly darkens with uStorm, zero CSS repaints).
-  const skyScene = new THREE.Scene();
+  // Opaque vertical sky backdrop drawn inside WebGL (smoothly darkens with uStorm, zero CSS repaints), the first thing in the
+  // scene (a Group's `renderOrder` goes before its children's). Not a scene of its own: the shadows would then be drawn after it
+  // (`paint`). (Drawn last, at the far plane, it would only be shaded where it shows; but a hex's side seen edge on can lie at
+  // the far plane too, by rounding, and the sky then took a speck of it.)
+  const skies = new THREE.Group();
+  skies.renderOrder = -1000;
+  scene.add(skies);
   const skyCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   // A low sun from the west, as in the 2D art: lit west faces, shaded east faces. That is the afternoon:
   // the sun's place, colour and strength follow the day (dayLight.js), set by degrees in `mood`.
@@ -750,7 +761,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     }),
   );
   skyQuad.frustumCulled = false;
-  skyScene.add(skyQuad);
+  skies.add(skyQuad);
   // The far mist (a fight's: `frame.bare`). The low camera sees the ground to where the clip range ends (glCamera.js,
   // Y = -P), a straight cut across the painted land. Standing bands of the painting's own colour, each at its depth, take
   // the ground by degrees before that, so the one runs into the other and what stands nearer stands clear of them.
@@ -783,7 +794,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   }));
   darkQuad.frustumCulled = false;
   darkQuad.visible = false;
-  skyScene.add(darkQuad);
+  skies.add(darkQuad);
 
   const glWeather = weather ? createGlWeather({ motion, rainScale: prof.rainScale }) : null;
 
@@ -1230,17 +1241,20 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
 
   // What stands on the land is drawn before it: the ground behind a wood is then never shaded, and the ground's is the dearest shader.
   const STANDING = -1;
+  // Only what may be in sight of what is filled is drawn (`sift`).
+  const LAND_POOL = { sifted: true, steady: true };
   const pools = {
     // The parts of a wall's hex inside a ruin's straight-sided rooms (interiorRuins.js): a sixth, and the notch between two hexes.
-    sector: new Pool(scene, prismGeo([[0, 0], [SQ3 / 2, 0.5], [SQ3 / 2, -0.5]]), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3 }, cast: false }),
-    ear: new Pool(scene, prismGeo([60.2, 0.2, -59.8].map((deg) => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)])), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3 }, cast: false }),
-    land: new Pool(scene, hexGeo, landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3, aMixA: 3, aMixB: 3 } }),
-    water: new Pool(scene, hexGeo, waterSideMat, { cast: false, extras: { aOpen: 1 } }),
-    rocks: [0, 1, 2].map((seed) => new Pool(scene, peakGeometry(seed), rockMat, { extras: { aSnow: 1 }, order: STANDING })),
+    sector: new Pool(scene, prismGeo([[0, 0], [SQ3 / 2, 0.5], [SQ3 / 2, -0.5]]), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3 }, cast: false, ...LAND_POOL }),
+    ear: new Pool(scene, prismGeo([60.2, 0.2, -59.8].map((deg) => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)])), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3 }, cast: false, ...LAND_POOL }),
+    land: new Pool(scene, hexGeo, landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3, aMixA: 3, aMixB: 3 }, ...LAND_POOL }),
+    water: new Pool(scene, hexGeo, waterSideMat, { cast: false, extras: { aOpen: 1 }, ...LAND_POOL }),
+    rocks: [0, 1, 2].map((seed) => new Pool(scene, peakGeometry(seed), rockMat, { extras: { aSnow: 1 }, order: STANDING, ...LAND_POOL })),
   };
   /** Everything that grows or lies on the land, by its name in countryProps.js. */
-  const plants = Object.fromEntries(Object.entries(PROPS).map(([name, spec]) => [name, new Pool(scene, spec.make(), matOf(spec), { cast: !!spec.cast, order: STANDING })]));
+  const plants = Object.fromEntries(Object.entries(PROPS).map(([name, spec]) => [name, new Pool(scene, spec.make(), matOf(spec), { cast: !!spec.cast, order: STANDING, ...LAND_POOL, sway: spec.sway ? MOST_SWAY : 0 })]));
   const all = [pools.land, pools.sector, pools.ear, pools.water, ...pools.rocks, ...Object.values(plants)];
+  shadowsOf(renderer, all);
   // The player, enemies, sites and sanctuary (glFigures.js), placed by the frame's `figures` (figurePlace.js).
   const figures = createFigures(scene, U, WARDEN_SKIN);
   // The air inside (interiorAir.js): drawn only while a frame is inside a cave or a ruin.
@@ -1455,6 +1469,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       grow(frame, { h, terrain, x, z, top, veil, border, refs, full, blocked, clear: !!clear, known, terrainAt, sameGround, isLand });
     }
     for (const pool of all) pool.end();
+    sight.forget();
     buildWater(waters, isLand);
     return { box, veilMap, waters, isLand };
   }
@@ -1670,9 +1685,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         waterChanged = true;
       }
     }
-    for (const pool of touched) {
-      if (pool.mesh) pool.mesh.geometry.attributes.aVeil.needsUpdate = true;
-    }
+    for (const pool of touched) pool.resend('aVeil');
     // The rim of what is in sight has moved (sightCorners): the ground of every hex in sight, and of those just out of it.
     if (touched.size && kept.landVeil === REMEMBERED_LAND) {
       const { aDarkA, aDarkB } = pools.land.x;
@@ -1684,8 +1697,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         aDarkB.set(dark.b, i * 3);
         entry.rimmed = entry.st === FOG.VISIBLE;
       }
-      const attrs = pools.land.mesh?.geometry.attributes;
-      if (attrs) { attrs.aDarkA.needsUpdate = true; attrs.aDarkB.needsUpdate = true; }
+      pools.land.resend('aDarkA');
+      pools.land.resend('aDarkB');
     }
     if (waterChanged) buildWater(kept.waters, kept.isLand);
   }
@@ -1694,14 +1707,18 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
    * Make the terrain's meshes right for `frame`: kept if they already are, else filled again. A
    * frame may offer more than it shows (`frame.wider()`: `{ cells, clearings }` a little past the
    * screen's edge), and is then filled from that, so the frames that follow can keep the meshes.
-   * A frame with `bare` ground (the battle scene) is always filled.
+   * A frame with `bare` ground (the battle scene) has no more to offer, and is filled again if it is in any way another:
+   * its cells, what they are clear of, or the ground itself (its `tileAt` another function).
    */
+  function bareKey(frame) {
+    return [contentKey(frame), frame.stage ? 'stair' : 'bare', ...frame.cells.map((h) => `${h.q},${h.r}`), ...(frame.clearings ?? []).map(clearingKey)].join(';');
+  }
   function terrain(frame) {
-    const key = frame.bare ? null : contentKey(frame);
+    const key = frame.bare ? bareKey(frame) : contentKey(frame);
     const fog = frame.fog ?? null;
     const has = frame.has ?? null;
     const fogRev = fog?.revision ?? 0;
-    if (kept && key !== null && kept.key === key && kept.fog === fog && kept.tileAt === frame.tileAt && kept.has === has
+    if (kept && kept.key === key && kept.fog === fog && kept.tileAt === frame.tileAt && kept.has === has
       && frame.cells.every((h) => kept.cells.has(fogKey(h.q, h.r)))
       && (frame.clearings ?? []).every((c) => kept.clearings.has(clearingKey(c)))) {
       if (kept.fogRev !== fogRev && fog) {
@@ -1710,12 +1727,12 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       }
       return;
     }
-    const wider = key !== null ? frame.wider?.() ?? null : null;
+    const wider = frame.bare ? null : frame.wider?.() ?? null;
     const cells = wider?.cells ?? frame.cells;
     const clearings = wider?.clearings ?? frame.clearings ?? [];
     const built = fill(frame, cells, clearings);
     shade(built.box);
-    kept = key === null ? null : {
+    kept = {
       key, fog, fogRev, tileAt: frame.tileAt, has,
       cells: new Set(cells.map((h) => fogKey(h.q, h.r))), clearings: new Set(clearings.map(clearingKey)),
       veilMap: built.veilMap, waters: built.waters, isLand: built.isLand,
@@ -1723,8 +1740,17 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     };
   }
 
+  /** What of the terrain may be in sight (inSight.js), and the view it is seen from. */
+  const sight = createSight();
+  let seenFrom = null;
+  /** Leave out what cannot be seen: worked out again when the view has moved on, or the meshes were refilled. */
+  function sift() {
+    if (sight.aim(seenFrom)) for (const pool of all) pool.show(sight.sees);
+  }
+
   /** The camera as tiltView projects, placed where such an eye would be so the light and glints read right. */
   function aim(view) {
+    seenFrom = view;
     const tx = view.cam.x / BASE_HEX_SIZE;
     const tz = view.cam.y / BASE_HEX_SIZE;
     const sq = view.squash ?? TILT_SQUASH;
@@ -1831,6 +1857,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         renderer.setPixelRatio(ratio);
         renderer.setSize(pxW, pxH, false);
         pxRatio = ratio;
+        // (A canvas given a new size is blank: it is not shown so till the next repaint.)
+        if (ready) { renderer.getDrawingBufferSize(U.uPx.value); atFrameEnd(paint); }
       }
     }
   }
@@ -1937,26 +1965,35 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         renderer.shadowMap.needsUpdate = true;
       }
     }
-    // 1. Opaque sky gradient backdrop (no tone mapping, clears colour + depth).
-    const prevAutoClear = renderer.autoClear;
-    const prevTone = renderer.toneMapping;
-    renderer.autoClear = false;
-    renderer.clear(true, true, true); // (the stencil: each hidden figure's outline is laid on once, glFigures.js)
+    weatherT = t;
+    atFrameEnd(paint);
+  }
+
+  // The time the weather is drawn at (the last `render` was given), and how long the last `paint` took (ms of script).
+  let weatherT = 0;
+  let paintMs = 0;
+  /** Draw the scene as it now stands. */
+  function paint() {
+    const began = performance.now();
+    sift();
+    // 1. The shadows, if they are due (three draws them first of all), then the canvas from a clean start: the sky or the
+    // dark, terrain, water, props, figures. The shadows' own target is never turned to once the canvas is begun:
+    // a phone's GPU, which draws in tiles, would have to put the half-drawn picture by and fetch it back.
     skyQuad.visible = !inside && !stair?.on;
     darkQuad.visible = !!inside;
-    if (!inside) renderer.toneMapping = THREE.NoToneMapping;
-    renderer.render(skyScene, skyCamera);
-    renderer.toneMapping = prevTone;
-    // 2. 3D terrain, water, props and figures.
+    renderer.autoClear = true; // (the stencil too: each hidden figure's outline is laid on once, glFigures.js)
     renderer.render(scene, camera);
+    renderer.autoClear = false;
+    // 2. A fight's far mist, over it.
     if (farMist.visible && !inside) {
+      const prevTone = renderer.toneMapping;
       renderer.toneMapping = THREE.NoToneMapping;
       renderer.render(farScene, skyCamera);
       renderer.toneMapping = prevTone;
     }
-    renderer.autoClear = prevAutoClear;
     // 3. Optional GPU weather overlay pass (zero extra 2D canvas or compositor layer).
-    if (glWeather && weatherState && !stair?.on) glWeather.render(renderer, pxW, pxH, t, weatherState);
+    if (glWeather && weatherState && !stair?.on) glWeather.render(renderer, pxW, pxH, weatherT, weatherState);
+    paintMs = performance.now() - began;
   }
 
   /** Who the trees give way to (`PARTING`): the wanderer, then enemies in sight, the nearest first (those drawn with a ghost; in a fight, all in it). */
@@ -2030,7 +2067,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     U.uBg.value.copy(inside ? BG_INSIDE : BG_LAND);
     U.uFaded.value = inside ? 0 : 1;
     part(frame.figures ?? [], !!frame.bare);
-    if (frame.stage) stair ??= createGlWarden(scene, skyScene, { motion });
+    if (frame.stage) stair ??= createGlWarden(scene, skies, { motion });
     stair?.fill(frame.stage ?? null, { view, width, height, ground: frame.stageY ?? 0, ratio: renderer.getPixelRatio() });
     landAir.fill(frame.stage ? null : standsIn(frame), frame, renderer.getPixelRatio());
     terrain(frame);
@@ -2046,5 +2083,5 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     render(t, weatherNowState, { full: true });
   }
 
-  return { canvas, draw, render, setQuality, hasWeather: !!glWeather };
+  return { canvas, draw, render, setQuality, hasWeather: !!glWeather, get paintMs() { return paintMs; } };
 }

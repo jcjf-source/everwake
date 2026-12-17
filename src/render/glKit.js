@@ -199,21 +199,44 @@ export function merge(parts) {
  * meshes `morphTargetInfluences`, all 0, for the caller to set: three r150
  * leaves an instanced mesh without them, though it draws them when they are there.
  * The weights are the mesh's, so every instance takes the same pose.
+ * `steady`: the pool is refilled often with mostly the same things (the figures, on every repaint): it keeps what it
+ * last sent to the GPU, and sends again only what has changed.
+ * `sifted`: only some of the instances are drawn: after `end`, and whenever the view has moved on, `show` picks them,
+ * in the order they were added (which thing is in front where two meet exactly is then as it was). All of them still
+ * throw shadows, from a mesh of their own (`caster`), hidden but while the shadows are drawn (`shadowsOf`). `sway`: how far the
+ * material's own shader may move a point sideways, for each unit of the square of its height and of the root of the
+ * instance's (glTerrain.js WIND).
  */
 export class Pool {
-  constructor(scene, geo, mat, { cast = true, extras = {}, ghost = null, order = 0, cap = 8 } = {}) {
+  constructor(scene, geo, mat, { cast = true, extras = {}, ghost = null, order = 0, cap = 8, steady = false, sifted = false, sway = 0 } = {}) {
     this.scene = scene;
     this.geo = geo;
     this.mat = mat;
     this.cast = cast;
     this.ghostMat = ghost;
     this.order = order;
+    this.steady = steady;
+    this.sent = {};
+    this.sifted = sifted;
+    this.sway = sway;
     this.sizes = { aVeil: 1, ...extras };
     this.n = 0;
     this.cap = 0;
     this.mesh = null;
     this.ghost = null;
+    this.caster = null;
     this.x = {};
+    if (sifted) {
+      // How wide the geometry is about its upright, and from how low to how high it goes.
+      const p = geo.attributes.position;
+      this.round = 0; this.low = Infinity; this.high = -Infinity;
+      for (let i = 0; i < p.count; i++) {
+        this.round = Math.max(this.round, Math.hypot(p.getX(i), p.getZ(i)));
+        this.low = Math.min(this.low, p.getY(i));
+        this.high = Math.max(this.high, p.getY(i));
+      }
+      this.shown = 0;
+    }
     this.alloc(cap);
   }
 
@@ -227,6 +250,12 @@ export class Pool {
     this.c = grown(this.c, 3);
     for (const [name, per] of Object.entries(this.sizes)) this.x[name] = grown(this.x[name], per);
     this.cap = cap;
+    if (this.sifted) {
+      this.wide = grown(this.wide, 1);
+      this.picks = new Int32Array(cap);
+      this.out = { instanceMatrix: new Float32Array(cap * 16), instanceColor: new Float32Array(cap * 3) };
+      for (const [name, per] of Object.entries(this.sizes)) this.out[name] = new Float32Array(cap * per);
+    } else this.out = { instanceMatrix: this.m, instanceColor: this.c, ...this.x };
     this.stale = true;
   }
 
@@ -249,27 +278,38 @@ export class Pool {
     m[o + 12] = x; m[o + 13] = y; m[o + 14] = z; m[o + 15] = 1;
     this.c[i * 3] = r; this.c[i * 3 + 1] = g; this.c[i * 3 + 2] = b;
     this.x.aVeil[i] = veil;
+    if (this.sifted) this.wide[i] = Math.max(Math.abs(sx), Math.abs(sz));
     return i;
   }
 
   end() {
     if (this.stale) {
-      for (const old of [this.mesh, this.ghost]) if (old) this.scene.remove(old);
+      for (const old of [this.mesh, this.ghost, this.caster]) if (old) this.scene.remove(old);
       if (this.mesh) { this.mesh.geometry.dispose(); this.mesh.dispose(); }
+      this.caster?.dispose();
       const geo = this.geo.clone();
       for (const [name, per] of Object.entries(this.sizes)) {
-        geo.setAttribute(name, new THREE.InstancedBufferAttribute(this.x[name], per).setUsage(THREE.DynamicDrawUsage));
+        geo.setAttribute(name, new THREE.InstancedBufferAttribute(this.out[name], per).setUsage(THREE.DynamicDrawUsage));
       }
       const mesh = new THREE.InstancedMesh(geo, this.mat, this.cap);
-      mesh.instanceMatrix = new THREE.InstancedBufferAttribute(this.m, 16).setUsage(THREE.DynamicDrawUsage);
-      mesh.instanceColor = new THREE.InstancedBufferAttribute(this.c, 3).setUsage(THREE.DynamicDrawUsage);
-      mesh.castShadow = this.cast;
+      mesh.instanceMatrix = new THREE.InstancedBufferAttribute(this.out.instanceMatrix, 16).setUsage(THREE.DynamicDrawUsage);
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(this.out.instanceColor, 3).setUsage(THREE.DynamicDrawUsage);
+      mesh.castShadow = this.cast && !this.sifted;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false; // the cells are already those in view
       mesh.renderOrder = this.order;
       this.scene.add(mesh);
       this.mesh = mesh;
       this.ghost = null;
+      if (this.cast && this.sifted) {
+        const caster = new THREE.InstancedMesh(geo, this.mat, this.cap);
+        caster.instanceMatrix = new THREE.InstancedBufferAttribute(this.m, 16).setUsage(THREE.DynamicDrawUsage);
+        caster.castShadow = true;
+        caster.frustumCulled = false;
+        caster.visible = false;
+        this.scene.add(caster);
+        this.caster = caster;
+      }
       const poses = geo.morphAttributes.position?.length ?? 0;
       if (poses) mesh.morphTargetInfluences = new Array(poses).fill(0);
       if (this.ghostMat) {
@@ -282,23 +322,87 @@ export class Pool {
         this.ghost = ghost;
       }
       this.stale = false;
+      this.sent = {};
     }
-    const { mesh, ghost } = this;
-    mesh.count = this.n;
-    mesh.visible = this.n > 0;
-    if (ghost) { ghost.count = this.n; ghost.visible = this.n > 0; }
-    if (this.n === 0) return;
-    mesh.instanceMatrix.updateRange.offset = 0;
-    mesh.instanceMatrix.updateRange.count = this.n * 16;
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.instanceColor.updateRange.offset = 0;
-    mesh.instanceColor.updateRange.count = this.n * 3;
-    mesh.instanceColor.needsUpdate = true;
-    for (const [name, per] of Object.entries(this.sizes)) {
-      const attr = mesh.geometry.attributes[name];
-      attr.updateRange.offset = 0;
-      attr.updateRange.count = this.n * per;
-      attr.needsUpdate = true;
-    }
+    if (!this.sifted) { this.put(this.n); return; }
+    if (!this.caster) return;
+    this.caster.count = this.n;
+    if (this.n) this.send('caster', this.caster.instanceMatrix, 16 * this.n);
   }
+
+  /** The first `n` of what is laid out for the GPU are drawn, and sent. */
+  put(n) {
+    const { mesh, ghost } = this;
+    mesh.count = n;
+    mesh.visible = n > 0;
+    if (ghost) { ghost.count = n; ghost.visible = n > 0; }
+    if (n === 0) return;
+    this.send('instanceMatrix', mesh.instanceMatrix, 16 * n);
+    this.send('instanceColor', mesh.instanceColor, 3 * n);
+    for (const [name, per] of Object.entries(this.sizes)) this.send(name, mesh.geometry.attributes[name], per * n);
+  }
+
+  /** (`sifted`) Draw those of the instances that `sees(x, z, r, y0, y1)` (inSight.js) may be in sight. */
+  show(sees) {
+    const { m, picks } = this;
+    let n = 0;
+    for (let i = 0; i < this.n; i++) {
+      const o = i * 16;
+      const y = m[o + 13];
+      const tall = m[o + 5];
+      const r = this.round * this.wide[i] + (this.sway && this.sway * Math.sqrt(tall) * this.high * this.high);
+      if (sees(m[o + 12], m[o + 14], r, y + this.low * tall, y + this.high * tall)) picks[n++] = i;
+    }
+    this.shown = n;
+    this.lay('instanceMatrix', m, 16);
+    this.lay('instanceColor', this.c, 3);
+    for (const [name, per] of Object.entries(this.sizes)) this.lay(name, this.x[name], per);
+    this.put(n);
+  }
+
+  /** (`sifted`) Lay out one attribute of what is shown, as it is in `from`. */
+  lay(name, from, per) {
+    const to = this.out[name];
+    for (let k = 0, t = 0; k < this.shown; k++) { const f = this.picks[k] * per; for (let j = 0; j < per; j++) to[t++] = from[f + j]; }
+  }
+
+  /** (`sifted`) An instance's own attribute was changed where it stands (`x[name]`): send it on. */
+  resend(name) {
+    if (!this.shown) return;
+    this.lay(name, this.x[name], this.sizes[name]);
+    this.send(name, this.mesh.geometry.attributes[name], this.sizes[name] * this.shown);
+  }
+
+  /** Have the first `count` numbers of `attr` sent to the GPU (`steady`: if they are not what is there already). */
+  send(name, attr, count) {
+    if (this.steady) {
+      const now = attr.array;
+      // (Nothing is known of what was not sent yet: NaN is like nothing.)
+      const was = this.sent[name] ??= new Float32Array(now.length).fill(NaN);
+      let i = 0;
+      while (i < count && was[i] === now[i]) i++;
+      if (i === count) return;
+      was.set(now.subarray(0, count));
+    }
+    const range = attr.updateRange;
+    range.offset = 0;
+    // (three puts −1 here once it has sent it: what is still waiting from a fill before this one goes too.)
+    range.count = Math.max(range.count, count);
+    attr.needsUpdate = true;
+  }
+}
+
+/**
+ * Have `renderer` draw the shadows of everything in `pools` that throws one, in sight or not: the sifted pools' casters
+ * are there for the shadows' pass, and for nothing else.
+ */
+export function shadowsOf(renderer, pools) {
+  const map = renderer.shadowMap;
+  const draw = map.render;
+  const show = (on) => { for (const p of pools) if (p.caster) p.caster.visible = on && p.n > 0; };
+  map.render = (...args) => {
+    if (!map.needsUpdate && !map.autoUpdate) return;
+    show(true);
+    try { draw.apply(map, args); } finally { show(false); }
+  };
 }

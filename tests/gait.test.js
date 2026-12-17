@@ -155,3 +155,21 @@ test('the legs walk a step a hex, and come to rest with the feet together when t
   assert.ok(walk('piece', 3).every((p) => p.stride.amount === 0), 'a piece is carried: its legs hold still');
   assert.equal(createGait('both').sample(0, null, 0).stride.amount, 0, 'standing from the start');
 });
+
+test('on a slow phone too the figure turns once, calmly, and is soon at rest', () => {
+  for (const ms of [16, 33, 42, 50, 100]) {
+    const gait = createGait('weight');
+    let now = 0;
+    const from = { q: 0, r: 0 };
+    const to = { q: 1, r: 0 };
+    gait.sample(now, null, 1.2);
+    let most = 0;
+    for (let t = 0; t < 560; t += ms) { now += ms; most = Math.max(most, Math.abs(gait.sample(now, { from, to, t: t / 560, k: t / 560 }, 0).turn)); }
+    assert.ok(most <= 1.2, `${ms} ms a frame: flung round to ${most}`);
+    let pose;
+    const still = now;
+    do { now += ms; pose = gait.sample(now, null, 0); } while (pose.settling && now - still < 9000);
+    // (It is the settling that has the map drawn again every frame: main.js poseNow. A step is clamped to 50 ms, so at 100 it takes twice as long.)
+    assert.ok(now - still < 5000, `${ms} ms a frame: still moving after ${now - still} ms`);
+  }
+});
