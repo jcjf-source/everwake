@@ -101,6 +101,8 @@ test('the weather line, and every kind can be drawn', () => {
   globalThis.Path2D ??= class { moveTo() {} lineTo() {} };
   for (const kind of WEATHER_LOOKS) for (const motion of [true, false]) drawWeather(ctx, 900, 600, 12.3, kind, { motion });
   assert.ok(calls.includes('clearRect'));
+  assert.ok(calls.includes('arc'), 'cloud shadows and moving fog have round bounds');
+  assert.ok(!calls.includes('drawImage'), 'the weather never copies a transparent canvas');
 });
 
 test('a world\'s first turns are calm: nothing that takes anything away is out before turn 50', () => {

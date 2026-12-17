@@ -5,21 +5,12 @@
  */
 import { leadDef } from '../data/leads.js';
 import { loreDef, LORE } from '../data/lore.js';
-import { itemDef } from '../data/items.js';
 import { relicDef } from '../data/relics.js';
+import { describeBundle } from './itemText.js';
 import { bearing } from './poiText.js';
 import { bearingOf } from './bearings.js';
 
 const leadName = (id) => leadDef(id)?.name ?? 'a place';
-
-/** "2 food, 1 hunting knife" for a bundle. */
-function bundle(items) {
-  return Object.entries(items).map(([id, n]) => {
-    const d = itemDef(id);
-    const name = (n === 1 ? d?.name : d?.plural ?? `${d?.name ?? id}s`) ?? id;
-    return `${n} ${name.toLowerCase()}`;
-  }).join(', ');
-}
 
 /** Readout text for a lead, lore or remains event, or null if `e` isn't one. */
 export function describeLeadEvent(e) {
@@ -35,7 +26,7 @@ export function describeLeadEvent(e) {
     }
     case 'leadSearched': return `You search ${leadName(e.lead).toLowerCase()}`;
     case 'remainsRecovered': {
-      const what = [bundle(e.items), ...e.relics.map((id) => relicDef(id)?.name ?? id)].filter(Boolean).join(', ');
+      const what = [describeBundle(e.items), ...e.relics.map((id) => relicDef(id)?.name ?? id)].filter(Boolean).join(', ');
       const insight = e.insight > 0 ? `. ${e.insight} insight comes back to you, safe now and banked when this expedition ends` : '';
       return `You take back what you lost${what ? `: ${what}` : ''}${insight}${e.heart ? '. The Heart that fell with you is in your hand again, and the Hound knows it' : ''}`;
     }
@@ -71,9 +62,12 @@ export function searchButton(o) {
   return { text: 'Search', where: leadName(o.lead), label: `Search ${leadName(o.lead).toLowerCase()} (a lead's site)` };
 }
 
-/** The context button for recovering the remains. */
-export function recoverButton() {
-  return { text: 'Take back', where: 'your remains', label: 'Take back the pack, relics and insight you lost here. The insight is safe from then on' };
+/** When several graves are within reach, distinguish them by direction. */
+export function recoverButton({ at, from } = {}) {
+  const direction = from && bearingOf(from, at);
+  const where = from ? direction ?? 'here' : 'your remains';
+  const place = direction ? `to the ${direction}` : 'here';
+  return { text: 'Take back', where, label: `Take back the pack, relics and insight you lost ${place}. The insight is safe from then on` };
 }
 
 /** Why a search or a recovery was refused. */

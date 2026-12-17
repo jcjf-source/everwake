@@ -17,6 +17,7 @@ import { FOG } from '../world/mapMemory.js';
 import { BASE_HEX_SIZE } from './camera.js';
 import { project } from './tiltView.js';
 import { easeInOut, HOP } from './motion.js';
+import { GRAVE_OFFSET } from './leadArt.js';
 import { PLAYER_FIGURE_SIZE } from './entityArt.js';
 import { ENEMY_FIGURE_SIZE } from './enemyArt.js';
 import { POI_GLYPH_SIZE } from './poiArt.js';
@@ -215,6 +216,18 @@ export function nodeWorld(view, h) {
   return { x: c.x + NODE_OFFSET.x, y: view.heightAt(h) / BASE_HEX_SIZE, z: c.z + NODE_OFFSET.z };
 }
 
+/** The front left of the hex leaves its centre, site and gathering spot free. */
+function remainsWorld(view, h) {
+  const c = hexWorld(h);
+  return { x: c.x + GRAVE_OFFSET.x, y: view.heightAt(h) / BASE_HEX_SIZE, z: c.z + GRAVE_OFFSET.z };
+}
+
+/** The foot and perspective scale of the grave, for its light on the map. */
+export function remainsAnchor(view, h) {
+  const w = remainsWorld(view, h);
+  return project(view, w.x * BASE_HEX_SIZE, w.z * BASE_HEX_SIZE, w.y * BASE_HEX_SIZE);
+}
+
 /**
  * A site's model, by its state (systems/pois.js poiState): `key` picks the
  * model and `lit` whether its light is on (a camp's fire, a shrine's rune, an
@@ -340,7 +353,7 @@ export function playerShape(frame) {
 
 /**
  * The figures on the main map, from the frame drawTiltOverlays takes
- * (main.js): the sanctuary, the sites on ground that is not unknown, the
+ * (main.js): the sanctuary, sites and graves on known ground, the
  * enemies in sight (one that walks between two hexes while it has a `motion`,
  * render/enemyWalk.js) and the player (gliding while `frame.playerMotion` is
  * set, facing the way it last stepped, `frame.playerCameFrom`). Also the
@@ -498,6 +511,7 @@ export function mapFigures(frame) {
   const keys = (list) => new Set((list ?? []).map((x) => `${x.q},${x.r}`));
   const gatherable = keys(frame.gatherable);
   const usable = keys(frame.usable);
+  const graves = at.sites && frame.leads?.remains?.length ? keys(frame.leads.remains) : null;
   /** `figure`, lit if it is in reach. */
   const reach = (figure, on) => (on ? { ...figure, bright: figure.bright * IN_REACH.bright, tint: IN_REACH.tint } : figure);
 
@@ -505,6 +519,11 @@ export function mapFigures(frame) {
     const st = stateAt(h);
     if (st === FOG.UNKNOWN) continue;
     const veil = st === FOG.REMEMBERED ? REMEMBERED_VEIL : 0;
+    if (graves?.has(`${h.q},${h.r}`)) {
+      const w = remainsWorld(view, h);
+      figures.push({ key: 'remains', ...w, turn: 0, veil, lit: 1, bright: 1.08, ghost: true });
+      clearings.push({ at: h, x: w.x, z: w.z, radius: 0.36 });
+    }
     if (at.sanctuary && frame.sanctuary && h.q === frame.sanctuary.q && h.r === frame.sanctuary.r) {
       const c = hexWorld(h);
       figures.push({ key: 'sanctuary', x: c.x, y: groundY(h), z: c.z, turn: 0, veil, lit: 1, bright: 1, ghost: false });

@@ -1,5 +1,6 @@
 /**
- * Models carved in code, in place of older and plainer ones: what stands on the map: the chest, the shrine, the camp, the cave mouth, a field, the sanctuary's brazier.
+ * Models carved in code for the map, including the chest, shrine, camp,
+ * cave mouth, field, grave and the sanctuary's brazier.
  *
  * `carvedSites(kit)` returns `{ key: () => parts }`: for each model key carved here, a builder of its parts, each
  * `[geometry, colour, false, glow]` (the kit's `part(geometry, colour, glow)`), as render/figureModels.js builds
@@ -207,6 +208,33 @@ export function carvedSites(kit) {
   const BRASS = [218, 178, 94];
   const BRASS_HI = [244, 208, 122];
   const BRONZE = [158, 118, 60];
+
+  /** A field grave. The sword stands in the cairn, the lost pack at its foot. */
+  function remains() {
+    const bronze = [219, 157, 86];
+    const ember = [255, 110, 78];
+    const pieces = [];
+    // Low, uneven courses of stone, leaving the sword clear from any bearing.
+    for (let i = 0; i < 7; i++) {
+      const a = i * TAU / 7;
+      pieces.push(P(lump(0.135, 0.11, 0.125, Math.cos(a) * 0.19, 0.07, Math.sin(a) * 0.16, i + 81), [132, 129, 122], 0, 0.8 + 0.4 * odd(i, 5)));
+    }
+    pieces.push(
+      P(lump(0.235, 0.115, 0.17, 0, 0.18, -0.015, 46, { detail: 1 }), [172, 163, 143]),
+      P(lump(0.155, 0.085, 0.12, -0.02, 0.29, -0.025, 68), [204, 189, 163]),
+      P(prism([[-0.04, 0.21], [0.04, 0.21], [0.065, 0.69], [-0.065, 0.69]], -0.04, 0.02, { bevel: 0.018, back: true }), [194, 213, 226], 0.26),
+      P(box(0.47, 0.065, 0.095, 0, 0.69, -0.01), bronze, 0.22),
+      P(cyl(0.036, 0.044, 0.20, 0, 0.80, -0.01), [91, 47, 37]),
+      P(octa(0.073, 0.095, 0.075, 0, 0.915, -0.01), bronze, 0.3),
+      P(octa(0.067, 0.084, 0.067, 0, 0.69, -0.01), ember, 1),
+      // A strip of red cloth tied to the quillon.
+      P(rod([-0.17, 0.72, 0], [-0.21, 0.48, 0.06], 0.046, 0.027), [193, 46, 36]),
+      P(tbox(0.24, 0.22, 0.15, 0.13, 0.115, 0.20), [115, 57, 34]),
+      P(tbox(0.25, 0.095, 0.165, 0.13, 0.20, 0.20), [178, 94, 50]),
+      P(box(0.048, 0.08, 0.023, 0.13, 0.15, 0.285), bronze),
+    );
+    return pieces;
+  }
 
   /**
    * A treasure chest: a planked box on feet in a brass skirt, bound by two brass straps that run on over its
@@ -622,6 +650,7 @@ export function carvedSites(kit) {
   }
 
   return {
+    remains,
     chest: () => chest(false),
     chestOpen: () => chest(true),
     shrine,

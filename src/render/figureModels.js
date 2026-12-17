@@ -1911,7 +1911,7 @@ export const CARVED_KEYS = Object.freeze(Object.keys(CARVED));
 /** The keys of what is drawn inside a cave or a ruin: the old builders', and the new pieces carved for a ruin's inside. */
 export const INTERIOR_MODEL_KEYS = Object.freeze([...new Set([...INTERIOR_BUILT, ...Object.keys(carvedRuinStone(CARVE_KIT)), ...Object.keys(carvedDressings(CARVE_KIT))])]);
 
-export const MODEL_KEYS = Object.freeze([...Object.keys(BUILDERS), ...Object.keys(STAND_INS), ...LANDMARK_KEYS]);
+export const MODEL_KEYS = Object.freeze([...Object.keys(BUILDERS), 'remains', ...Object.keys(STAND_INS), ...LANDMARK_KEYS]);
 /** A table by model key, with each stand-in (modelStandIns.js) given what the model drawn for it has. */
 const withStandIns = (table) => Object.freeze({ ...Object.fromEntries(Object.entries(STAND_INS).filter(([, as]) => as in table).map(([key, as]) => [key, table[as]])), ...table });
 

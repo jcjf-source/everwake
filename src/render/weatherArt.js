@@ -8,12 +8,11 @@
  * drawn at any moment; with `motion: false` (the player prefers reduced
  * motion) the weather is drawn still, without lightning.
  *
- * A change of weather is not a cut: `blendLooks` interpolates the parameters
- * of the look going and the look coming so `drawWeatherBlend` draws a single
- * blended pass instead of double-drawing the whole screen. Cloud shadows and
- * fog banks are stamped from pre-rendered radial puff sprites rather than
- * rebuilding full-screen radial gradients every frame.
+ * WebGL interpolates the parameters with `blendLooks`. On the 2D canvas
+ * `drawWeatherBlend` fades each layer at its share of the transition.
+ * Cloud shadows and fog banks reuse radial gradients on the sky canvas.
  */
+import { drawSoftDisc, softGradient } from './softDisc.js';
 import { hashCoords } from '../core/hash.js';
 
 /** Frames per second for the weather canvas; plenty for rain and kinder to phone batteries. */
@@ -145,44 +144,16 @@ export function drawStorm(ctx, width, height, t, { motion = true, rainScale = 1 
   drawLook(ctx, width, height, t, LOOKS.storm, { motion, rainScale });
 }
 
-// ---------------------------------------------------------------- cached sprites & gradients
+// ---------------------------------------------------------------- cached gradients
 
-const PUFF_PX = 128;
-let puffs; // undefined: not built; null: no offscreen canvas (Node tests)
-
-function makeOffscreen(px) {
-  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(px, px);
-  if (typeof document !== 'undefined') {
-    const c = document.createElement('canvas');
-    c.width = px;
-    c.height = px;
-    return c;
-  }
-  return null;
+/** A soft disc on the sky itself. Like the frontier fog, neither the
+ * moving shadows nor the mist should ever copy a rectangular canvas. */
+function puff(ctx, x, y, rx, ry, rgb, opacity) {
+  const fill = cachedGrad(ctx, rgb, 1, 1, () => softGradient(ctx, `rgba(${rgb},1)`, `rgba(${rgb},0)`));
+  drawSoftDisc(ctx, fill, x, y, rx, ry, opacity);
 }
 
-/** Pre-rendered radial puff sprites (dark cloud shadow, pale fog bank): stamped cheaply with drawImage. */
-function puffSprites() {
-  if (puffs !== undefined) return puffs;
-  const make = (rgb) => {
-    const c = makeOffscreen(PUFF_PX);
-    if (!c) return null;
-    const g = c.getContext('2d');
-    const r = PUFF_PX / 2;
-    const grad = g.createRadialGradient(r, r, 0, r, r, r);
-    grad.addColorStop(0, `rgba(${rgb},1)`);
-    grad.addColorStop(1, `rgba(${rgb},0)`);
-    g.fillStyle = grad;
-    g.fillRect(0, 0, PUFF_PX, PUFF_PX);
-    return c;
-  };
-  const cloud = make('4,7,10');
-  const fog = make('214,222,226');
-  puffs = cloud && fog ? { cloud, fog } : null;
-  return puffs;
-}
-
-/** Per-context cache of static vertical linear gradients (invalidated on height or alpha change). */
+/** Per-context cache of static gradients (invalidated on height or alpha change). */
 const gradCache = new WeakMap();
 function cachedGrad(ctx, slot, height, level, build) {
   let map = gradCache.get(ctx);
@@ -197,7 +168,6 @@ function cachedGrad(ctx, slot, height, level, build) {
 
 function drawLookAt(ctx, width, height, t, look, { motion, rainScale = 1 }) {
   const time = motion ? t : 0;
-  const sprites = puffSprites();
 
   // A low, dark sky over the far side of the map.
   if (look.sky > 0.001) {
@@ -235,23 +205,12 @@ function drawLookAt(ctx, width, height, t, look, { motion, rainScale = 1 }) {
   // Cloud shadows: big soft dark patches drifting with the wind.
   if (look.clouds > 0.001) {
     const reach = width + 600;
-    const prevAlpha = ctx.globalAlpha;
-    if (sprites) ctx.globalAlpha = prevAlpha * 0.32 * look.clouds;
     for (let i = 0; i < 4; i++) {
       const r = Math.max(width, height) * (0.28 + 0.12 * hashCoords(i, 1, 910));
       const x = ((hashCoords(i, 2, 911) * reach + time * (14 + 8 * i)) % reach) - 300;
       const y = height * (0.15 + 0.7 * hashCoords(i, 3, 912));
-      if (sprites) {
-        ctx.drawImage(sprites.cloud, x - r, y - r, r * 2, r * 2);
-      } else {
-        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-        g.addColorStop(0, `rgba(4,7,10,${0.32 * look.clouds})`);
-        g.addColorStop(1, 'rgba(4,7,10,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(x - r, y - r, r * 2, r * 2);
-      }
+      puff(ctx, x, y, r, r, '4,7,10', 0.32 * look.clouds);
     }
-    if (sprites) ctx.globalAlpha = prevAlpha;
   }
 
   // Mist along the far edge.
@@ -276,28 +235,13 @@ function drawLookAt(ctx, width, height, t, look, { motion, rainScale = 1 }) {
     });
     ctx.fillRect(0, 0, width, height);
     const span = width + 800;
-    const prevAlpha = ctx.globalAlpha;
-    if (sprites) ctx.globalAlpha = prevAlpha * 0.3 * look.fog;
     for (let i = 0; i < 7; i++) {
       const w = width * (0.5 + 0.4 * hashCoords(i, 1, 940));
       const h = height * (0.1 + 0.08 * hashCoords(i, 2, 941));
       const x = ((hashCoords(i, 3, 942) * span + time * (6 + 5 * hashCoords(i, 4, 943))) % span) - 400;
       const y = height * (0.08 + 0.85 * hashCoords(i, 5, 944)) + Math.sin(time * 0.2 + i) * 6;
-      if (sprites) {
-        ctx.drawImage(sprites.fog, x - w / 2, y - h / 2, w, h);
-      } else {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(1, h / w);
-        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, w / 2);
-        g.addColorStop(0, `rgba(214,222,226,${0.3 * look.fog})`);
-        g.addColorStop(1, 'rgba(214,222,226,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(-w / 2, -w / 2, w, w);
-        ctx.restore();
-      }
+      puff(ctx, x, y, w / 2, h / 2, '214,222,226', 0.3 * look.fog);
     }
-    if (sprites) ctx.globalAlpha = prevAlpha;
   }
 
   // Lightning: a flash over everything and a bolt in the far sky.

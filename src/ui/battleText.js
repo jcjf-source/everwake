@@ -159,6 +159,10 @@ const TURN_TEXT = Object.freeze({ strike: 'turns to your blow, and lifts its ham
 
 // ---------------------------------------------------------------- events
 
+/** Only the first loud card needs to explain Hushed. The saved noise total
+ * starts at zero and only increases, so this also holds after a reload. */
+export const firstHushedNoise = (e) => e.hushed !== undefined && e.total === e.noise;
+
 /** One battle event (systems/battle.js, systems/battleFlow.js) as a short sentence, '' if it says nothing, or null if it is not one. */
 export function describeBattleEvent(e) {
   switch (e.type) {
@@ -196,7 +200,7 @@ export function describeBattleEvent(e) {
       if (e.why === 'second') return `${cardName(e.card)}, your second card: Glow +${e.change} (${e.total} of ${GLOW_MAX})`;
       if (e.why === 'hit') return `The blow dims your lantern: Glow −${-e.change} (${e.total} of ${GLOW_MAX})`;
       return `${e.why === 'energy' ? 'Energy left over: ' : ''}Glow +${e.change} (${e.total} of ${GLOW_MAX})`;
-    case 'battleNoise': return e.hushed !== undefined ? `${cardName(e.card)} is loud, and the hushed one makes it twice as loud` : '';
+    case 'battleNoise': return firstHushedNoise(e) ? `Hushed makes ${cardName(e.card)} twice as loud` : '';
     case 'battleResisted': return e.status === 'staggered' ? `${The(e.enemy)} can’t be staggered` : e.status === 'bleed' ? `${The(e.enemy)} has nothing to bleed` : e.status === 'burn' ? `${The(e.enemy)} will not burn` : `${The(e.enemy)} will not sleep`;
     case 'battleCardSpent': return `${cardName(e.card)} is spent`;
     case 'battleExhausted': return '';
@@ -366,8 +370,12 @@ export function tagGlyph(tag) {
 /** An elite's or a champion's affixes as plate tags, in order; none for a plain enemy. */
 export const affixTags = (battle, e) => (e.affixes ?? []).map((a) => affixTag(battle, e, a));
 
-/** The same affixes said in full, for the enemy's label: "Enraged: Its attack grows by 1 after each of its turns, up to 5 more." */
-export const affixNotes = (e) => (e.affixes ?? []).map((a) => `${affixDef(a)?.name ?? a}: ${affixDef(a)?.about ?? ''}`.trim());
+/** An elite's name already says its affix. A champion needs both names. */
+export const affixNotes = (e) => (e.affixes ?? []).map((id) => {
+  const affix = affixDef(id);
+  if (!affix) return id;
+  return e.affixes.length === 1 ? affix.about : `${affix.name}: ${affix.about}`;
+});
 
 /**
  * "Turn 2 · Energy 2/3 · Cards 1/2 · Guard used · Glow 3/5 · Health 18/24 · Block 3 · Deck 4 · Discard 2"

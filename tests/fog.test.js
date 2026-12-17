@@ -544,27 +544,54 @@ test('fogRings counts rings out from known hexes and stops at the limit', async 
   }
 });
 
-test('a cloud sprite is soft: clear at its edges, thick in the middle, never white, and with no hard steps', async () => {
-  const { cloudPixels } = await import('../src/render/fogArt.js');
-  const px = 128;
-  for (let v = 0; v < 4; v++) {
-    const d = cloudPixels(v, px);
-    assert.equal(d.length, px * px * 4);
-    const a = (x, y) => d[(y * px + x) * 4 + 3];
-    for (let i = 0; i < px; i++) {
-      assert.ok(a(i, 0) < 6 && a(i, px - 1) < 6 && a(0, i) < 6 && a(px - 1, i) < 6, `sprite ${v}: clear at its edge`);
-    }
-    assert.ok(a(px / 2, px / 2) > 120, `sprite ${v}: thick in the middle`);
-    let step = 0;
-    for (let y = 0; y < px; y++) {
-      for (let x = 0; x < px; x++) {
-        const o = (y * px + x) * 4;
-        if (d[o + 3] > 0) assert.ok(Math.max(d[o], d[o + 1], d[o + 2]) <= 216, `sprite ${v}: no brighter than the lit mist`);
-        if (x > 0) step = Math.max(step, Math.abs(a(x, y) - a(x - 1, y)));
-        if (y > 0) step = Math.max(step, Math.abs(a(x, y) - a(x, y - 1)));
-      }
-    }
-    assert.ok(step <= 16, `sprite ${v}: its thickness changes gently from pixel to pixel (${step})`);
+test('every cloud fades smoothly to a clear rim, with no white or hard edges', async () => {
+  const { cloudProfile } = await import('../src/render/fogArt.js');
+  const profiles = [0, 1, 2, 3].map((v) => cloudProfile(v));
+  for (const { x, y, radius, alpha, lit, rim } of profiles) {
+    assert.ok(Math.max(Math.abs(x), Math.abs(y)) + radius <= 1, 'no colour beyond the bounds of the bank');
+    assert.ok(alpha * (1 - Math.hypot(x, y) / radius) * 255 > 120, 'thick in the middle');
+    assert.ok([...lit, ...rim].every((v) => v >= 0 && v <= 216), 'no brighter than the lit mist');
+    assert.ok(255 * alpha / (radius * 64) <= 16, 'no sharp steps across a 128px bank');
   }
-  assert.notDeepEqual(cloudPixels(0, px), cloudPixels(1, px), 'the sprites differ');
+  assert.notDeepEqual(profiles[0], profiles[1]);
+});
+
+test('the map edge and distant sites draw round fog directly, including after a change of light', async () => {
+  const { drawFogEdge, drawFogOverSites } = await import('../src/render/fogArt.js');
+  const view = { originX: 160, originY: 140, size: 32, kind: 'tilt', ca: 1, sa: 0, squash: 0.62 };
+  const cells = hexesInRange(ORIGIN, 2);
+  const stateAt = (h) => h.q || h.r ? FOG.UNKNOWN : FOG.VISIBLE;
+  const air = { country: 'emberwood', night: 0 };
+  const stack = [];
+  const gradients = [];
+  const painted = [];
+  const ctx = {
+    globalAlpha: 0.8,
+    save() { stack.push(this.globalAlpha); },
+    restore() { this.globalAlpha = stack.pop(); },
+    translate() {}, scale() {}, beginPath() {},
+    arc(x, y, r) { assert.ok(r > 0); },
+    createRadialGradient() {
+      const stops = [];
+      gradients.push(stops);
+      return { addColorStop: (t, colour) => stops.push([t, colour]) };
+    },
+    fill() { painted.push(this.globalAlpha); },
+    drawImage() { assert.fail('a copied canvas can leave white rectangles on the map'); },
+  };
+  drawFogEdge(ctx, view, cells, stateAt, air);
+  assert.equal(painted.length, 6 + 12, 'one wash per edge hex and one per outer hex');
+  const sites = [{ at: ORIGIN }, { at: hex(1, 1) }];
+  drawFogOverSites(ctx, view, sites, (h) => ({ x: 100, y: 110, tall: !!h.q }), air);
+  assert.equal(painted.length, 18 + 3 + 4, 'both ordinary and tall landmarks');
+  assert.equal(gradients.length, 4, 'the same brushes are reused');
+  drawFogEdge(ctx, view, cells, stateAt, { ...air, night: 1 });
+  assert.notDeepEqual(gradients[4], gradients[0], 'the tint changes after dark');
+  for (const stops of gradients) {
+    assert.deepEqual(stops.map(([at]) => at), [0, 1]);
+    assert.match(stops[1][1], /,0\)$/, 'completely transparent at the rim');
+  }
+  assert.ok(painted.every((a) => a > 0 && a < 0.8));
+  assert.equal(ctx.globalAlpha, 0.8);
+  assert.equal(stack.length, 0);
 });

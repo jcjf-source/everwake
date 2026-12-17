@@ -15,7 +15,7 @@
  * regardless of how many hexes are on screen.
  */
 import { drawAnomalies } from './anomalyArt.js';
-import { drawLeads } from './leadArt.js';
+import { drawLeads, drawRemains } from './leadArt.js';
 import { hexCorners, hexEquals } from '../world/hex.js';
 import { hexToScreen } from './gridView.js';
 import { tileFill } from './terrainStyle.js';
@@ -201,7 +201,7 @@ export function drawGrid(ctx, frame) {
   if (frame.poiAt && size < POI_MIN_SIZE) {
     drawLandmarks(ctx, view, [...known.map(frame.poiAt).filter(Boolean), ...(frame.sighted ?? []).filter((p) => isOnScreen(view, p.at, width, height))]);
   }
-  // W12: open leads' search circles, revealed lead sites and your remains.
+  // W12: open leads' search circles and revealed sites.
   if (frame.leads) drawLeads(ctx, view, frame.leads);
 
   if (frame.walked) drawWalkedDebug(ctx, view, known.filter(frame.walked));
@@ -232,6 +232,7 @@ export function drawGrid(ctx, frame) {
     ctx.stroke();
   }
 
+  drawRemains(ctx, frame);
   // Route preview or the route being travelled, then a "no way" marker.
   if (frame.route && frame.player) drawRoute(ctx, view, frame.player, frame.route.path, frame.route.mode);
   if (frame.noWay) drawNoWayMarker(ctx, view, frame.noWay);

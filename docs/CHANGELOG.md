@@ -9,6 +9,24 @@ This file records notable project changes, newest first. There are no releases y
 - After you take a technique, **Keep every card** is now the first and main choice. The cards only come up if you press **Cut a card…**. They used to appear at once, looking just like the pick before them, so it was easy to cut a card you meant to keep.
 - Holding down a number key no longer answers the next question as well.
 
+### Finding your remains
+- A coral beam and arrow point to the sword, cairn and pack where you fell. On the 3D map the sword is visible even through trees. The flat and 2D maps have a matching marker.
+- Several falls on one hex share one marker. If several graves are in reach, each **Take back** button shows its direction. Recovering a pack clears its marker and uses the inventory's names for recovered items.
+
+### Returning from a battle on touch screens
+- A tap on **Flee** no longer opens the Menu underneath it in Firefox. The next press works immediately.
+
+### Fog in long expeditions
+- Fixed the white rectangles around unexplored land during storms. The fog and 2D weather now draw directly onto the map and sky. The map keeps its country colours and night shading with fewer overlapping clouds.
+
+### Quieter Hushed fights
+- The first loud card in a fight explains Hushed once. Later cards still make twice the noise while the enemy is standing. Tap its **Loud ×2** badge to read the rule again.
+- Inspecting an elite no longer repeats the trait already in its name.
+
+### More room for the map on phones and tablets
+- The Wake meter, Home and the turn count share one slim row. Home still has a full-height tap target. Weather takes up space only when there is a message.
+- Long return costs wrap so you can see how much health the walk home will take. Inside a cave or ruin, the same strip shows the way out and how many chambers you have opened.
+
 ### Clearer card artwork
 - Removed the numbered diamonds and effect badges from cards. Energy costs, bonuses and play limits appear under the name. Damage, block and status effects are written out. Weapon moves also show their values in plain text.
 - When a large draw leaves a very narrow strip of each card visible, its name runs along the edge. Hold or hover to see the full card.

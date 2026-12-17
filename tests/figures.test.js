@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ENEMY_TYPES, ENEMY_TYPE_IDS, KEEPER_IDS } from '../src/data/enemies.js';
 import { POI_TYPE_IDS } from '../src/data/pois.js';
+import { drawRemains } from '../src/render/leadArt.js';
 import { FOG } from '../src/world/mapMemory.js';
 import { BASE_HEX_SIZE } from '../src/render/camera.js';
 import { createTiltView, project } from '../src/render/tiltView.js';
@@ -13,7 +14,7 @@ import { STAND_INS } from '../src/render/modelStandIns.js';
 import { LANDMARKS } from '../src/render/landmarkSites.js';
 import { battleTileAt, lineupTiles } from '../src/render/battleArt.js';
 import {
-  mapFigures, battleFigures, battleBackdropFigures, nodeModel, NODE_OFFSET, poseAt, BATTLE_POSES, siteModel, siteAnchor, siteWorld, hexWorld, facingTurn, modelsAt, SITE_OFFSET, ENEMY_MODEL_TOP,
+  mapFigures, battleFigures, battleBackdropFigures, nodeModel, NODE_OFFSET, poseAt, BATTLE_POSES, siteModel, siteAnchor, remainsAnchor, siteWorld, hexWorld, facingTurn, modelsAt, SITE_OFFSET, ENEMY_MODEL_TOP,
   BATTLE_REST, BATTLE_STANCES, ENEMY_BLOWS, PLAYER_STANCE, playerWalk, sanctuaryPieces, SANCTUARY_RING,
   IN_REACH, SIGHTED, ruinSet, ruinPieces,
 } from '../src/render/figurePlace.js';
@@ -141,6 +142,54 @@ function frameAt(size, { fog = null, player = { q: 0, r: 0 }, enemies = null, pl
     enemies: enemies ?? [{ position: { q: 0, r: 2 }, type: 'wolf', intent: 'approach' }],
   };
 }
+
+test('one model per grave, anchored to its light across terrain, zoom and camera rotation', () => {
+  const at = { q: 1, r: -1 };
+  const leads = { circles: [], remains: [at, { ...at }, { q: -1, r: 2 }] };
+  const fog = { stateAt: (h) => h.q === -1 ? FOG.UNKNOWN : FOG.REMEMBERED };
+  for (const angle of [0, Math.PI / 3, Math.PI, -Math.PI / 2]) {
+    for (const zoom of [0.6, 1.33, 2.5]) {
+      const view = createTiltView({ x: 0, y: 0, angle, zoom }, W, H, () => 21);
+      const frame = { ...frameAt(view.size, { fog, player: at }), view, leads };
+      const { figures, clearings } = mapFigures(frame);
+      const graves = figures.filter((f) => f.key === 'remains');
+      assert.equal(graves.length, 1, 'two falls on one hex and no figure on hidden ground');
+      const [grave] = graves;
+      assert.equal(grave.y, 21 / BASE_HEX_SIZE);
+      assert.ok(grave.veil > 0 && grave.lit > 0);
+      assert.ok(clearings.some((c) => c.x === grave.x && c.z === grave.z), 'trees stay off the cairn');
+      const expected = project(view, grave.x * BASE_HEX_SIZE, grave.z * BASE_HEX_SIZE, grave.y * BASE_HEX_SIZE);
+      assert.deepEqual(remainsAnchor(view, at), expected);
+      const player = figures.find((f) => f.key === 'player');
+      assert.ok(Math.hypot(player.x - grave.x, player.z - grave.z) > 0.4, 'room to stand on the same hex');
+      assert.ok(!mapFigures({ ...frame, leads: { circles: [], remains: [] } }).figures.some((f) => f.key === 'remains'), 'gone when recovered');
+    }
+  }
+});
+
+test('a grave has one beam per known spot, clear of the wanderer, and leaves the atlas to its own pins', () => {
+  const at = { q: 0, r: 0 };
+  const view = { originX: 200, originY: 150, size: 32 };
+  const frame = { view, width: 400, height: 300, leads: { remains: [at, { ...at }, { q: 10, r: 0 }] } };
+  const beams = [];
+  const gradient = { addColorStop() {} };
+  let depth = 0;
+  const ctx = new Proxy({
+    createLinearGradient(x, y, x1, y1) { beams.push(Math.abs(y1)); return gradient; },
+    createRadialGradient() { return gradient; },
+    save() { depth++; }, restore() { depth--; },
+  }, { get: (target, key) => target[key] ?? (() => {}) });
+  drawRemains(ctx, frame);
+  assert.equal(beams.length, 1, 'no duplicate or offscreen light');
+  drawRemains(ctx, { ...frame, player: at });
+  assert.ok(beams[1] > beams[0], 'raised above the gold pennant');
+  drawRemains(ctx, { ...frame, overview: true });
+  drawRemains(ctx, { ...frame, inside: true });
+  drawRemains(ctx, { ...frame, fog: { stateAt: () => FOG.UNKNOWN } });
+  drawRemains(ctx, { ...frame, leads: { remains: [] } });
+  assert.equal(beams.length, 2);
+  assert.equal(depth, 0, 'restored the overlay transform');
+});
 
 test('the map frame becomes figures: sites at the back of their hex with a clearing, enemies, the player', () => {
   const { figures, clearings } = mapFigures(frameAt(40));

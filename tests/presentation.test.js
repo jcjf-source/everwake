@@ -12,7 +12,7 @@ import { SCENE_KINDS, SCENE_ACCENT } from '../src/render/sceneArt.js';
 /** A drawing context that records the strength (globalAlpha) each fill and stroke was made at. */
 function recorder() {
   const stack = [];
-  const seen = { clears: 0, alphas: new Set(), draws: 0 };
+  const seen = { clears: 0, alphas: new Set(), discs: new Set(), draws: 0 };
   let alpha = 1;
   const grad = () => ({ addColorStop() {} });
   const ctx = {
@@ -24,6 +24,7 @@ function recorder() {
     fillRect() { seen.draws += 1; seen.alphas.add(Math.round(alpha * 1000) / 1000); },
     stroke() { seen.draws += 1; seen.alphas.add(Math.round(alpha * 1000) / 1000); },
     fill() { seen.draws += 1; },
+    arc() { seen.discs.add(Math.round(alpha * 1000) / 1000); },
     createLinearGradient: grad, createRadialGradient: grad,
     translate() {}, scale() {}, beginPath() {}, moveTo() {}, lineTo() {},
   };
@@ -52,6 +53,7 @@ test('the blend draws the look going and the look coming, each at its share, and
   const mid = run('rain', 'fog', 0.25);
   assert.equal(mid.clears, 1, 'cleared once, before either');
   assert.deepEqual([...mid.alphas].sort(), [0.25, 0.75]);
+  assert.deepEqual([...mid.discs].sort(), [0.075, 0.18], 'fog banks and rain shadows also fade with their weather');
   // At either end, only one of them, whole.
   assert.deepEqual([...run('rain', 'fog', 0).alphas], [1]);
   assert.deepEqual([...run('rain', 'fog', 1).alphas], [1]);
