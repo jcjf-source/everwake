@@ -58,7 +58,9 @@ export function contextOptions(game, { travelling = false, selected = null } = {
     ...interactOptions(game).map((o) => ({ kind: 'interact', o })),
     // W12: a revealed lead's site, and your remains, in reach.
     ...searchOptions(game).map((o) => ({ kind: 'searchLead', o })),
-    ...recoverOptions(game).map((o) => ({ kind: 'recoverRemains', o })),
+    ...recoverOptions(game).map((o, i, choices) => ({
+      kind: 'recoverRemains', o: choices.length > 1 ? { ...o, from: game.player.position } : o,
+    })),
     // Insight earned since the last time, at an attuned waystone in reach (systems/waystones.js).
     ...secureOptions(game).map((o) => ({ kind: 'secureInsight', o })),
     ...gatherOptions(game).map((o) => ({ kind: 'gather', o })),
@@ -84,7 +86,7 @@ export function buttonFor({ kind, o }) {
     case 'camp': return { key: kind, kind, ...campButton(o) };
     case 'attack': return { key: `a${o.at.q},${o.at.r}`, kind, ...attackButton(o, DIRECTION_NAMES) };
     case 'searchLead': return { key: `l${o.at.q},${o.at.r}`, kind, poi: 'lead', ...searchButton(o) };
-    case 'recoverRemains': return { key: `x${o.at.q},${o.at.r}`, kind, poi: 'remains', ...recoverButton() };
+    case 'recoverRemains': return { key: `x${o.at.q},${o.at.r}`, kind, poi: 'remains', ...recoverButton(o) };
     case 'secureInsight': return { key: `s${o.at.q},${o.at.r}`, kind, poi: 'waystone', ...secureButton(o) };
     default: return { key: kind, kind, text: kind, where: '', label: kind };
   }

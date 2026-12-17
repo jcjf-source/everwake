@@ -1063,6 +1063,9 @@ button.wake-bar__home:disabled { text-decoration: none; }
  * the plates above: they are said again here.
  */
 .hud-actions-row { align-items: stretch; } /* Attack beside Gather: one height */
+/* Echo the light over the lost pack. */
+.hud-button--recoverRemains { border-bottom-color: #ff9977; }
+.hud-button--recoverRemains .hud-button__where { color: #ffc6ac; }
 /* Numbers in the display face stand on the line, all one height: its "1" is otherwise read as an "I". */
 .hud-readout, .inv-item, .hud-status--clock, .wake-bar, .place-card, .hint, #trail { font-variant-numeric: lining-nums; }
 /* The readout is words on the land: a soft dark under them, with no edge, keeps them readable on snow and sunlit grass. */
@@ -1149,6 +1152,14 @@ button.wake-bar__home:disabled { text-decoration: none; }
   .app:has(.hud-heal:not([hidden])) .moment[data-long] { top: calc(var(--info-bottom, 15rem) + 3.9rem); }
 }
 @media (max-width: 520px) and (min-height: 501px) {
+  /* Keep the action above its destination when a grave shares the row. */
+  .hud-actions-row:has(.hud-button--recoverRemains) :is(.hud-button--recoverRemains, .hud-button--attack):not(:only-child) {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    padding: 0.15rem 0.35rem;
+    line-height: 1.18;
+  }
   /* (Clear of the view buttons down the right edge.) */
   .place-card, .hint[data-at="map"] { align-self: flex-start; width: calc(100vw - var(--tap) - 2.2rem); margin-inline: 0; }
   .place-card__action .hud-button--main:not(:only-child)::before { display: none; }

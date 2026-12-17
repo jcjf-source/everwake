@@ -326,6 +326,9 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 ## Touch after combat (2026-12-17)
 - [x] Stop a touch on Flee from also activating the map control under it. Keep the next tap available.
 
+## Finding remains (2026-12-17)
+- [x] Mark every recovery hex with a small light and arrow. Keep the marker in place through rotation and zoom, distinguish nearby graves on the recovery buttons and clear each marker when its pack is recovered.
+
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.
 2. Work only on the selected task and its necessary dependencies. If a dependency is missing, stop and report it rather than building unrelated features.

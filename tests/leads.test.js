@@ -235,6 +235,7 @@ test('a defeat leaves the pack and relics as remains; the next expedition can ta
   game.player.position = [0, 1, 2, 3, 4, 5].map((d) => hexNeighbor(at, d)).find((h) => world.isWalkable(h) && !world.poiAt(h) && !hexEquals(h, at));
   const option = contextOptions(game).find((o) => o.kind === 'recoverRemains');
   assert.ok(option);
+  assert.equal(buttonFor(option).where, 'your remains');
   const stones = game.player.inventory.items.stone ?? 0;
   const res = turns.perform(game, actionFor(option));
   assert.equal(res.ok, true, res.reason);
@@ -245,8 +246,29 @@ test('a defeat leaves the pack and relics as remains; the next expedition can ta
   assert.equal(game.player.inventory.items.stone, stones + carried.stone);
   for (const [slot, id] of Object.entries(worn)) if (id) assert.equal(equippedIn(game.player.inventory, slot), id, 'worn again (the kit’s spare is carried)');
   assert.deepEqual(remainsOf(game), []);
-  assert.match(describeEvents(res.events), /You take back what you lost/);
+  const readout = describeEvents(res.events);
+  assert.match(readout, /You take back what you lost/);
+  assert.match(readout, /2 rations\b/);
+  assert.match(readout, /3 stone\b/);
   assert.equal(journalText({ ...back, turn: 1 }), 'Took back the pack and relics left where you fell');
+});
+
+test('if two graves are in reach, the buttons name and recover the right one', () => {
+  const { game, world, turns } = setup();
+  const here = world.pois.find((h) => tierOf(world, h) === 'mid' && world.isWalkable(hexNeighbor(h, 0)));
+  const east = hexNeighbor(here, 0);
+  for (const at of [here, east]) {
+    game.player.position = { q: at.q, r: at.r };
+    finishExpedition(game, defeat(game, null));
+    assert.ok(setOut(game).ok);
+  }
+  game.player.position = { q: here.q, r: here.r };
+  const choices = contextOptions(game).filter((o) => o.kind === 'recoverRemains');
+  assert.deepEqual(choices.map((o) => buttonFor(o).where), ['here', 'east']);
+  assert.match(buttonFor(choices[1]).label, /to the east/);
+  assert.ok(turns.perform(game, actionFor(choices[1])).ok);
+  assert.equal(remainsAt(game, east).length, 0);
+  assert.equal(remainsAt(game, here).length, 1);
 });
 
 test('every set of remains is kept: a newer fall, a fall in the ward and a fall with nothing to leave all leave older ones be', () => {

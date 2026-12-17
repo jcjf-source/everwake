@@ -27,7 +27,7 @@
  * drawn at all). Colours come from terrainStyle.js, as in the Map dialog.
  */
 import { drawAnomalies } from './anomalyArt.js';
-import { drawLeads } from './leadArt.js';
+import { drawLeads, drawRemains } from './leadArt.js';
 import { hexEquals, hexToPixel } from '../world/hex.js';
 import { hexToScreen } from './gridView.js';
 import { BASE_HEX_SIZE } from './camera.js';
@@ -46,7 +46,7 @@ import { hashCoords } from '../core/hash.js';
 import { dayLightAt } from './dayLight.js';
 import { drawHorizon } from './horizon.js';
 import { project, hexPolygon, worldCorner, isWaterTerrain } from './tiltView.js';
-import { modelsAt, siteAnchor, nodeModel, playerShape, landmarkTop, ENEMY_MODEL_TOP } from './figurePlace.js';
+import { modelsAt, siteAnchor, remainsAnchor, nodeModel, playerShape, landmarkTop, ENEMY_MODEL_TOP } from './figurePlace.js';
 
 /** Neighbour offsets in the order of the edge normals 0°, 60°, … 300° (edge i joins corners i and i+1). */
 export const EDGE_NEIGHBOURS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
@@ -273,7 +273,7 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
     }
     else drawSightedPois(ctx, view, seen);
   }
-  // W12: open leads' search circles, revealed lead sites and your remains.
+  // W12: open leads' search circles and revealed sites.
   if (frame.leads) drawLeads(ctx, view, frame.leads);
 
   // These marks are drawn over a 3D wanderer: they keep out of its shape, or their lines would show through it.
@@ -305,6 +305,7 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
     if (models.player) outlineTop(ctx, view, frame.player, 'rgba(236,214,160,0)', 'rgba(236,214,160,0.2)', Math.max(1, size * 0.06));
     else outlineTop(ctx, view, frame.player, 'rgba(236,214,160,0.16)', 'rgba(236,214,160,0.6)', Math.max(1, size * 0.06));
   }
+  drawRemains(ctx, frame, models.sites ? remainsAnchor : null);
   if (frame.route && frame.player) drawRoute(ctx, view, frame.player, frame.route.path, frame.route.mode);
   if (s) ctx.restore();
 

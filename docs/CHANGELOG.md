@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Finding your remains
+- A coral beam and arrow point to the sword, cairn and pack where you fell. On the 3D map the sword is visible even through trees. The flat and 2D maps have a matching marker.
+- Several falls on one hex share one marker. If several graves are in reach, each **Take back** button shows its direction. Recovering a pack clears its marker and uses the inventory's names for recovered items.
+
 ### Returning from a battle on touch screens
 - A tap on **Flee** no longer opens the Menu underneath it in Firefox. The next press works immediately.
 
