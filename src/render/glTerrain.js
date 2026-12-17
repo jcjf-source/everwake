@@ -902,6 +902,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
    *    its troughs; where the wind is on it a few crests break into white horses, many in a storm; and surf
    *    rolls in on its shores with the shoreward waves.
    * Time is uWaterTime (0 with reduced motion: the water holds still).
+   * What would come to nothing at a pixel is not worked out there, for the noise under it is most of what water costs:
+   * the swell on water that is not the sea's, the foam and surf out of a shore's reach, white horses and caps where no
+   * crest breaks, the sun's work at night. Each test is on what the term is multiplied by, so the picture is the same.
    */
   const waterMat = extend(new THREE.MeshStandardMaterial({ roughness: 0.2, metalness: 0.05 }), U, {
     glint: [0.07, 0.4],
@@ -938,17 +941,21 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   }
   // The sea's swell: two long trains out of the west, coming in sets, their crests sharper than their troughs.
   // xy its slope, z its height (-1 … 1), w how near a crest that might break (0 … 1). One plain train on Low.
+  // (runs: whether there is any here; without, it lies flat, and only its noise is spared: the rest must round as it did.)
   const vec2 SWELL_D0 = vec2(0.9553, -0.2955);
   const vec2 SWELL_D1 = vec2(0.8253, 0.5646);
-  vec4 swell(vec2 p, float t, float storm){
+  vec4 swell(vec2 p, float t, float storm, bool runs){
     float k0 = 0.8, k1 = 1.3, a = 1.0 + 0.7 * storm;
     if (uWaterQ < 0.5) {
       float ph = dot(p, SWELL_D0) * k0 - t * 0.7;
       return vec4(k0 * SWELL_D0 * cos(ph) * a, sin(ph) * a, 0.0);
     }
-    vec2 q = p + 2.2 * (vec2(vn(ROT * p * 0.12 + t * 0.012), vn(ROT * p * 0.12 + vec2(23.0, -t * 0.012))) - 0.5);
-    float g0 = mix(0.3, 1.3, vn(ROT * p * 0.075 - SWELL_D0 * t * 0.03));
-    float g1 = mix(0.15, 1.2, vn(ROT * p * 0.1 - SWELL_D1 * t * 0.04 + 13.0));
+    vec2 q = p; float g0 = 0.0, g1 = 0.0;
+    if (runs) {
+      q = p + 2.2 * (vec2(vn(ROT * p * 0.12 + t * 0.012), vn(ROT * p * 0.12 + vec2(23.0, -t * 0.012))) - 0.5);
+      g0 = mix(0.3, 1.3, vn(ROT * p * 0.075 - SWELL_D0 * t * 0.03));
+      g1 = mix(0.15, 1.2, vn(ROT * p * 0.1 - SWELL_D1 * t * 0.04 + 13.0));
+    }
     float ph0 = dot(q, SWELL_D0) * k0 - t * sqrt(k0) * 0.75;
     float ph1 = dot(q, SWELL_D1) * k1 - t * sqrt(k1) * 0.75;
     float s0 = 0.5 + 0.5 * sin(ph0), s1 = 0.5 + 0.5 * sin(ph1);
@@ -1003,7 +1010,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     float wRough = uWaterQ > 0.5 ? gust(wP, uWaterTime) : 0.5;
     // The sea's swell, fading out where the water is not the sea's and right at a shore.
     float wSea = vSea;
-    vec4 sw = swell(wP, uWaterTime, uStorm) * wSea * smoothstep(0.0, 0.5, vShoreD);
+    vec4 sw = swell(wP, uWaterTime, uStorm, wSea > 0.0 && vShoreD > 0.0) * wSea * smoothstep(0.0, 0.5, vShoreD);
+    // How far along a shore (the phase its lapping, its surf and its waves share), within a wave's reach of one.
+    float wAlong = uWaterQ > 0.5 && vShoreD < 1.0 ? vn(wP * 0.8) * 6.2831 : 0.0;
     {
       float t = uWaterTime, d = vShoreD;
       vec3 shallow = vNear * mix(vec3(1.0), uShallowStorm / uShallow, uStorm), deep = vFar * mix(vec3(1.0), uDeepStorm / uDeep, uStorm);
@@ -1011,7 +1020,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       // Out from every shore the sea goes on darkening, to a blue no lake has; broad patches of it lie lighter and darker.
       float open = smoothstep(1.5, 3.5, vDepth);
       c = mix(c, mix(uAbyss, uAbyssStorm, uStorm) * mix(vec3(1.0), vFar / uDeep, 0.7), open * 0.85);
-      if (uWaterQ > 0.5) c *= 1.0 + (0.3 * vn(ROT * wP * 0.085 + t * vec2(0.012, 0.005)) - 0.15) * max(open, wSea);
+      float broad = max(open, wSea);
+      if (uWaterQ > 0.5 && broad > 0.0) c *= 1.0 + (0.3 * vn(ROT * wP * 0.085 + t * vec2(0.012, 0.005)) - 0.15) * broad;
       // The swell shows in the colour too: its crests thin and light, its troughs dark.
       c *= 1.0 + 0.3 * sw.z;
       if (uWaterQ > 1.5) {
@@ -1022,24 +1032,34 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       } else if (uWaterQ > 0.5) {
         c *= 0.92 + 0.16 * vn(wP * 2.2 + t * vec2(0.12, 0.07));
       }
-      float along = uWaterQ > 0.5 ? vn(wP * 0.8) * 6.2831 : (wP.x + wP.y) * 2.0;
-      float lap = 0.04 * sin(t * 1.3 + along) + (uWaterQ > 0.5 ? 0.05 * vn(wP * 4.0 + t * 0.25) : 0.0);
-      float line = smoothstep(0.05, 0.0, abs(d - 0.05 - lap)) + 0.5 * smoothstep(0.035, 0.0, abs(d - 0.22 - lap * 1.5));
+      float line = 0.0;
+      // (lap is never past 0.09, so past 0.39 neither line of foam is there.)
+      if (d < 0.4) {
+        float along = uWaterQ > 0.5 ? wAlong : (wP.x + wP.y) * 2.0;
+        float lap = 0.04 * sin(t * 1.3 + along) + (uWaterQ > 0.5 ? 0.05 * vn(wP * 4.0 + t * 0.25) : 0.0);
+        line = smoothstep(0.05, 0.0, abs(d - 0.05 - lap)) + 0.5 * smoothstep(0.035, 0.0, abs(d - 0.22 - lap * 1.5));
+      }
       // The sea breaks on its shores: lines of surf that roll in with the shoreward waves (fNormal's phase) and die at the edge.
-      float roll = -sin(d * 9.0 + t * 1.6 + (uWaterQ > 0.5 ? vn(wP * 0.8) * 6.2831 : 0.0));
-      float surf = pow(max(roll, 0.0), 7.0) * smoothstep(0.06, 0.2, d) * smoothstep(1.0, 0.35, d) * min(1.0, wSea * 2.0) * (0.7 + 0.5 * uStorm);
-      line += surf * (uWaterQ > 0.5 ? 0.35 + 0.9 * smoothstep(0.35, 0.65, vn(wP * 2.3 + t * vec2(0.2, -0.12))) : 0.8);
+      if (wSea > 0.0 && d > 0.06 && d < 1.0) {
+        float roll = -sin(d * 9.0 + t * 1.6 + wAlong);
+        if (roll > 0.0) {
+          float surf = pow(roll, 7.0) * smoothstep(0.06, 0.2, d) * smoothstep(1.0, 0.35, d) * min(1.0, wSea * 2.0) * (0.7 + 0.5 * uStorm);
+          line += surf * (uWaterQ > 0.5 ? 0.35 + 0.9 * smoothstep(0.35, 0.65, vn(wP * 2.3 + t * vec2(0.2, -0.12))) : 0.8);
+        }
+      }
       // And out at sea its crests break where the wind is on them: white horses, drawn out along the crest, few on a calm day.
       float horses = 0.0;
-      if (uWaterQ > 0.5) {
+      if (uWaterQ > 0.5 && sw.w > 0.0) {
         float along = dot(wP, vec2(-SWELL_D0.y, SWELL_D0.x));
         float len = smoothstep(0.56, 0.8, vn(vec2(along * 0.9, dot(wP, SWELL_D0) * 0.35) + t * vec2(0.05, -0.12)));
         float lace = 0.35 + 0.65 * smoothstep(0.3, 0.7, vn(ROT * wP * 11.0 + t * vec2(0.3, -0.2)));
         horses = sw.w * len * lace * (0.3 + 0.4 * wRough + uStorm) * 0.8;
       }
       float wet = smoothstep(0.12, 0.0, d);
-      float caps = uWaterQ > 0.5 ? wCrest * uStorm * smoothstep(0.55, 0.82, vn(vec2(wP.x * 2.4, wP.y * 6.5) + t * vec2(-0.5, 0.15))) : wCrest * uStorm * 0.5;
-      float foamBreak = uWaterQ > 0.5 ? (0.5 + 0.6 * smoothstep(0.3, 0.7, vn(wP * 7.0 + t * vec2(0.4, -0.2)))) : 0.8;
+      float caps = 0.0;
+      if (wCrest * uStorm > 0.0) caps = uWaterQ > 0.5 ? wCrest * uStorm * smoothstep(0.55, 0.82, vn(vec2(wP.x * 2.4, wP.y * 6.5) + t * vec2(-0.5, 0.15))) : wCrest * uStorm * 0.5;
+      float foamBreak = 0.8;
+      if (uWaterQ > 0.5 && line + horses > 0.0) foamBreak = (0.5 + 0.6 * smoothstep(0.3, 0.7, vn(wP * 7.0 + t * vec2(0.4, -0.2))));
       line *= 1.0 - 0.85 * vStill.y;
       wFoam = clamp(line * foamBreak + caps * 0.6 + horses * foamBreak * 0.85, 0.0, 1.0);
       c = mix(c, c * 1.3 + 0.04, wet * 0.5);
@@ -1089,8 +1109,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       vec2 grad = wv.xy * 0.11 * mix(0.55, 1.15, wind) + micro * (0.08 + 0.4 * wind + 0.2 * uStorm);
       grad += sw.xy * 0.26;
       grad *= mix(0.35, 1.0, smoothstep(0.0, 0.3, vShoreD));
-      if (uWaterQ > 0.5) {
-        grad += vShoreDir * cos(vShoreD * 9.0 + uWaterTime * 1.6 + vn(wP * 0.8) * 6.2831) * 0.18 * smoothstep(0.9, 0.1, vShoreD) * (1.0 + uStorm);
+      if (uWaterQ > 0.5 && vShoreD < 0.9) {
+        grad += vShoreDir * cos(vShoreD * 9.0 + uWaterTime * 1.6 + wAlong) * 0.18 * smoothstep(0.9, 0.1, vShoreD) * (1.0 + uStorm);
       }
       grad *= (1.0 - 0.96 * wIce) * (1.0 - 0.45 * vStill.y);
       wN = normalize(vec3(-grad.x, 1.0, -grad.y));
@@ -1100,9 +1120,15 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     fEmissive: `{
       if (uWaterQ > 0.5) {
         vec3 V = normalize(vWp - cameraPosition);
-        float path = pow(max(dot(reflect(V, wN), uSunDir), 0.0), 9.0);
-        float g = vn(ROT * wP * 26.0 + uWaterTime * vec2(0.9, -0.6)) * vn(wP * 19.0 - uWaterTime * vec2(0.5, 0.8));
-        totalEmissiveRadiance += vec3(1.0, 0.93, 0.78) * smoothstep(0.8, 0.95, g) * path * (0.25 + 0.75 * wRough) * (1.0 - 0.8 * uStorm) * (1.0 - wFoam) * (1.0 - wMatte) * 0.45 * uDay;
+        float sunward = uDay > 0.0 ? dot(reflect(V, wN), uSunDir) : 0.0;
+        if (sunward > 0.0) {
+          // (Both must be past 0.8, or their product is not: most of the time the first says no.)
+          float g = vn(ROT * wP * 26.0 + uWaterTime * vec2(0.9, -0.6));
+          if (g > 0.79) {
+            g *= vn(wP * 19.0 - uWaterTime * vec2(0.5, 0.8));
+            totalEmissiveRadiance += vec3(1.0, 0.93, 0.78) * smoothstep(0.8, 0.95, g) * pow(sunward, 9.0) * (0.25 + 0.75 * wRough) * (1.0 - 0.8 * uStorm) * (1.0 - wFoam) * (1.0 - wMatte) * 0.45 * uDay;
+          }
+        }
         // Lights in the water, coming and going, drawn along by it.
         if (vLights.r + vLights.g + vLights.b > 0.01) {
           vec2 q = wP * 3.4 + 0.5 * vec2(sin(uWaterTime * 0.3 + wP.y), cos(uWaterTime * 0.25 + wP.x));
@@ -1115,7 +1141,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     }`,
     // Light through the crests: a warm glow when looking towards the low western sun, most where it is thin.
     fLight: `{
-      if (uWaterQ > 0.5) {
+      if (uWaterQ > 0.5 && uDay > 0.0) {
         vec3 V = normalize(vWp - cameraPosition);
         float toward = max(dot(normalize(V.xz), normalize(uSunDir.xz)), 0.0);
         float sss = pow(toward, 4.0) * (0.4 + 0.6 * wCrest) * (0.35 + 0.65 * exp(-vDepth * 1.5)) * (1.0 - 0.6 * uStorm);
