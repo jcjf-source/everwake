@@ -86,11 +86,10 @@ export const NINE_READS = `
     shadowCoord.z += shadowBias;
     bool inFrustum = shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0;
     if ( inFrustum && shadowCoord.z <= 1.0 ) {
-      vec2 at = shadowCoord.xy * shadowMapSize;
+      vec2 mid = shadowCoord.xy;
       vec2 texel = 1.0 / shadowMapSize;
-      vec2 mid = ( floor( at ) + 0.5 ) * texel;
-      // Which side the half steps leave the middle texel by.
-      vec2 side = step( 0.5, fract( at ) ) * 2.0 - 1.0;
+      // Which side the half steps leave the middle texel by (stepped as three steps, so a point on the line falls as it did).
+      vec2 side = ( floor( ( mid + texel * 0.5 ) * shadowMapSize ) - floor( mid * shadowMapSize ) ) * 2.0 - 1.0;
       vec2 near = side * texel;
       float z = shadowCoord.z;
       shadow = (
