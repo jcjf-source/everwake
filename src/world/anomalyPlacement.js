@@ -16,7 +16,7 @@
  *
  * Pure: the same seed and map give the same fields.
  */
-import { hexDistance, hexNeighbors, DIRECTIONS } from './hex.js';
+import { hexDistance, hexNeighbors, hexesInRange, DIRECTIONS } from './hex.js';
 import { hashInts, toUnit } from '../core/rng.js';
 import { ANOMALY, ANOMALIES, ANOMALY_IDS } from '../data/anomalies.js';
 import { TIERS } from '../data/expeditionTuning.js';
@@ -47,6 +47,8 @@ export function placeAnomalies(seed, ctx) {
     && !ctx.resourceAt(h) && !taken.has(key(h))
     && hexDistance(h, ctx.sanctuary) > SANCTUARY_CLEARANCE
     && hexNeighbors(h).every((n) => ctx.has(n));
+  // Within reach of a site: marked out round each, rather than every site measured from every hex of the map.
+  const crowded = new Set(ctx.pois.flatMap((p) => hexesInRange(p, ANOMALY.clear - 1)).map(key));
   const fields = [];
   const used = new Set();
 
@@ -59,7 +61,7 @@ export function placeAnomalies(seed, ctx) {
         const h = { q, r };
         const d = hexDistance(h, ctx.sanctuary);
         if (d < Math.max(from, SANCTUARY_CLEARANCE + 3) || d > to || !ground(h)) continue;
-        if (ctx.pois.some((p) => hexDistance(p, h) < ANOMALY.clear)) continue;
+        if (crowded.has(key(h))) continue;
         candidates.push({ q, r, k: hashInts(s, q, r, 1) });
       }
     }
