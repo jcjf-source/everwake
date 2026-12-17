@@ -590,6 +590,15 @@ async function boot() {
     const s = poiState(game, h);
     return s && isStirred(game, h) ? { ...s, stirred: true } : s;
   };
+  // The same for the map's own repaints, each place worked out once: a frame asks after every hex in view, some several
+  // times, and a drag is nothing but frames. Forgotten whenever something may have changed (an action, a refresh, another game).
+  const poisDrawn = new Map();
+  const poiDrawn = (h) => {
+    const key = h.q * 65536 + h.r;
+    let s = poisDrawn.get(key);
+    if (s === undefined) poisDrawn.set(key, s = poiInfo(h));
+    return s;
+  };
   /** A site sighted from afar whose ground is not mapped yet (W05): its POI state, or null. */
   const sightedInfo = (h) => (h && memory.isSighted(h) && !memory.isKnown(h) ? poiState(game, h) : null);
   /** Every such site, for the renderers (a few dozen at most). */
@@ -755,6 +764,7 @@ async function boot() {
   function act(action) {
     const was = { kept: keptCount(), inBattle: !!game.battle, active: game.expedition?.status === 'active', gear: gearNews.gearCounts(game.player.inventory) };
     const result = turns.perform(game, action);
+    poisDrawn.clear();
     lastEvents = result.ok ? result.events : [];
     if (lastEvents.some((e) => e.type === 'wakeBand')) bandCrossed = true;
     feelWakestorm(lastEvents);
@@ -909,7 +919,7 @@ async function boot() {
         noWay: ui.noWay,
         fog: sp.memory,
         nodeAt: cave ? NOTHING : nodeInfo,
-        poiAt: cave ? NOTHING : poiInfo,
+        poiAt: cave ? NOTHING : poiDrawn,
         sighted: cave ? [] : sightedSites(),
         anomalies: cave ? { known: [], shimmers: [], waking: [], next: [], wakingKind: null } : anomalyView(cells),
         leads: cave ? { circles: [], remains: [] } : leadView(),
@@ -1617,6 +1627,7 @@ async function boot() {
 
   function refresh() {
     notes.clear();
+    poisDrawn.clear();
     syncSpace();
     markInside();
     if (pendingEnd) {
@@ -2528,6 +2539,7 @@ async function boot() {
     travel.stop({ silent: true });
     battlePanel.close();
     useGame(next);
+    poisDrawn.clear();
     freshWorld = false; // (saved below: from now on a new world replaces it)
     writeSeedToUrl(world.seed);
     worldPanel.showSeed(world.seed);
