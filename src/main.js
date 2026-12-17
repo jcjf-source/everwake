@@ -996,10 +996,14 @@ async function boot() {
     if (age >= 1) { wisp = null; return null; }
     return { seed: wisp.seed, age };
   }
+  // While it has nothing on it, it is hidden: an empty layer over the whole screen is still blended over the map by a
+  // phone's compositor for every frame the map draws. (Drawn on and shown in the same frame, so nothing flashes.)
+  let skyHidden = false;
   const sky = attachCanvasSurface(
     weatherCanvas,
     (ctx, width, height) => {
       const now = performance.now();
+      let bare = !!gl?.hasWeather;
       if (gl?.hasWeather) {
         // WebGL draws the weather itself; this canvas only draws the rare wisp.
         ctx.clearRect(0, 0, width, height);
@@ -1015,13 +1019,16 @@ async function boot() {
       const w = wispNow(now);
       wispShown = !!w;
       const viewNow = (w || mapFx.length) ? mainView(width, height) : null;
+      if (w) bare = false;
       if (w) wispArt.drawWisp(ctx, width, height, wispArt.wayOnScreen(viewNow, game.player.position, world.pass.at), w.age, w.seed, { motion });
       mapFx = mapFxArt.pruneMapFx(mapFx, now);
       mapFxShown = mapFx.length > 0;
+      if (mapFxShown) bare = false;
       if (mapFxShown) mapFxArt.drawMapFx(ctx, viewNow, mapFx, now);
       // Inside, the marks live (render/interiorMarks.js): the heart's beacon, a chamber's shimmer, a nook's twinkle,
       // the mouth's breath, and the bursts of what was opened (not started under a panel: they wait for the map).
       if (motion && game.interior && insideMarks.length + markBursts.length) {
+        bare = false;
         markBursts = pruneBursts(markBursts, now);
         const inView = viewNow ?? mainView(width, height);
         if (insideFall) drawCollapseMarks(ctx, inView, insideFall, { now, motion: true, place: spaceKey, figure: glideAt(now) ?? { from: standing() } });
@@ -1029,6 +1036,7 @@ async function boot() {
           t: now / 1000, now, motion: true, arch: !gl, urgent: !!insideFall?.falling, bursts: mapClearSince(now) > BURST_AFTER_PANEL_MS ? markBursts : [], safe: safeInside(), width, height,
         });
       }
+      if (bare !== skyHidden) { skyHidden = bare; weatherCanvas.style.visibility = bare ? 'hidden' : ''; }
     },
     report,
     { maxDpr: () => quality.profile.weatherMaxDpr },
