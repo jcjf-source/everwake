@@ -5,6 +5,9 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Fog in long expeditions
+- Fixed the white rectangles around unexplored land during storms. The fog and 2D weather now draw directly onto the map and sky. The map keeps its country colours and night shading with fewer overlapping clouds.
+
 ### Quieter Hushed fights
 - The first loud card in a fight explains Hushed once. Later cards still make twice the noise while the enemy is standing. Tap its **Loud ×2** badge to read the rule again.
 - Inspecting an elite no longer repeats the trait already in its name.
