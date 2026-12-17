@@ -42,28 +42,32 @@ def stick(at):
 
 
 def pedal(pitch, seconds, curve, release, rng):
+    """Three open courses beneath the orchestra. Centre depth and two unsteady, wider ranks."""
     f = 440 * 2 ** ((pitch - 69) / 12)
-    duration = min(release * 2.7, 2.8)
+    duration = min(release * 3.2, 2.8)
     n = int((seconds + duration) * SR)
     t = np.arange(n, dtype=np.float32) / SR
-    g = sampler.decibels(np.interp(t / max(seconds, .01), np.linspace(0, 1, len(curve)), curve), 19)
-    # A short stroke of the bow and a long, unforced release.
-    g *= np.sin(np.minimum(1, t / min(.19, seconds * .28)) * np.pi / 2) ** 2
+    dyn = np.interp(t / max(.01, seconds), np.linspace(0, 1, len(curve)), curve).astype(np.float32)
+    g = sampler.decibels(dyn, 21)
+    g *= np.sin(np.minimum(1, t / min(.22, seconds * .31)) * np.pi / 2) ** 2
     g *= np.exp(-np.maximum(0, t - seconds) * (5 / duration)) * np.clip((t[-1] - t) / .06, 0, 1)
     phase = t * (2 * np.pi * f)
-    bow = .05 * np.sin(1.7 * t + rng.uniform(0, 6.28))
-    depth = np.clip((55 - f) / 20, 0, 1)
-    mid = np.sin(phase + bow) * (.98 - .54 * depth)
+    roll = np.clip((56 - f) / 22, 0, 1)
+    # Keep the strongest note in the octave above 50 Hz on the lowest
+    # pitches. The bow comes slightly sharp onto each string.
+    bow = .085 * np.sin(1.83 * t + rng.uniform(0, 6.28)) - .23 * np.exp(-9 * t)
+    mid = (.98 - .42 * roll) * np.sin(phase + bow)
     side = np.zeros_like(t)
-    # Two slightly divergent ranks around each upper partial. Their slow
-    # beating carries the chord on small speakers without doubling the tune.
-    for harmonic, level in ((2, .30 + .91 * depth), (3, .19 + .36 * depth), (4, .11), (6, .058)):
-        tone = harmonic * (phase + bow) + rng.uniform(0, 2 * np.pi)
-        width = .45 + .08 * harmonic
-        sway = .32 * np.sin(t * rng.uniform(.8, 2.9) + rng.uniform(0, 6.28))
-        mid += level * (np.sin(tone + sway) + .31 * np.sin(tone - 1.5 * t))
-        side += width * level * np.sin(tone + rng.uniform(.58, 1.6) * t - sway)
-    return (np.stack((mid + side, mid - side)) * g * 1.13).astype(np.float32), 0
+    for i, base in ((2, .40 + .49 * roll), (3, .24 + .25 * roll), (4, .22), (6, .103), (8, .052)):
+        phi = i * (phase + bow) + rng.uniform(0, 2 * np.pi)
+        turn = rng.uniform(.86, 2.57) * t
+        sway = .57 * np.sin(t * rng.uniform(1.4, 2.9) + rng.uniform(.0, 6.28))
+        breath = base * (.86 + .20 * np.sin(turn * .58 + 1.8 * i))
+        if i > 3:
+            breath *= .45 + dyn
+        mid += breath * (np.sin(phi + sway) + .35 * np.sin(phi - turn))
+        side += (.62 + .057 * i) * breath * np.sin(phi + turn - sway)
+    return (np.stack((mid + side, mid - side)) * g * 1.06).astype(np.float32), 0
 
 
 def skins(dyn, rng, rate, tuning, boom):

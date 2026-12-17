@@ -91,6 +91,9 @@ const BAR_LEAD = 0.06;
 const PHASES = Object.freeze(['boss1', 'boss2', 'boss3']);
 const SILENT = Object.freeze({ from: 0, to: 0, t0: 0, t1: 0 });
 
+// The offline mix check measures every possible phase change with these same fades.
+export { FIGHT, PHASES, TRACK_LEVEL };
+
 /** A stereo impulse response: decaying noise, for a cavern-like reverb. Shorter on coarse-pointer mobile GPUs/CPUs. */
 function impulse(ctx, seconds = globalThis.matchMedia?.('(pointer: coarse)').matches ? 1.8 : 2.6, decay = 2.6) {
   const n = Math.floor(ctx.sampleRate * seconds);

@@ -13,15 +13,19 @@ seven pieces with timing metadata and fifteen streams. The two original recordin
 | `wake.py`, `quiet.py` | The Wake, the quiet roads and the sanctuary |
 | `score.py` | The orchestra, the ways to write for it, and how a piece is rendered and looped |
 | `theory.py` | Note and chord text, and voice leading |
-| `sampler.py` | Plays notes from the samples: loudness layers, round robins, sections, legato |
-| `choir.py` | The choir, which is synthesised |
-| `resonance.py` | The low drone and layered drum strokes |
+| `sampler.py` | Selects samples and loudness layers, retunes them and sustains long notes |
+| `bow.py` | Solo cello, violin and string sections with slurs, bow changes and vibrato |
+| `choir.py` | Synthesised singers with individual breaths, vowels and intonation |
+| `horns.py` | Solo horn, horn quartet, lip slurs and reflections from behind the player |
+| `lute.py` | Double courses of nylon and steel, the pick and the damping hand |
+| `strike.py`, `resonance.py` | Low drone, tuned drums, grace strokes, wood and rattles |
 | `mix.py` | Seats, hall, compressor, limiter, loudness |
 | `encode.py` | MP3, with the header that makes loops exact |
 | `check.py` | Ranges, harmony and clashes, from the notes alone |
+| `test_score.py` | Offline tests of all 22 scores, phrasing, attacks and loop tails |
 | `render.py` | Renders pieces, prints levels, publishes them to the game |
 | `measure.py` | Measures finished files and draws their spectrograms |
-| `check_levels.py` | Checks the decoded MP3s with their in-game trims applied |
+| `check_levels.py` | Checks the decoded MP3s with their in-game trims and every Warden crossfade |
 | `decoded.mjs` | Decodes the game's files in Chrome and checks the loop points |
 | `playback.mjs` | Measures real-time stereo output through changes of land, Wake, hunt, battle and menu |
 | `fetch_samples.py` | Downloads the samples |
@@ -36,6 +40,7 @@ On Windows activate the environment with `..\score\venv\Scripts\Activate.ps1` in
 python -m venv ../score/venv
 source ../score/venv/bin/activate
 python -m pip install numpy scipy soundfile numba lameenc matplotlib
+python -m unittest discover -s tools/music -p test_score.py -v
 python tools/music/fetch_samples.py ../score/samples
 python tools/music/render.py ../score/samples ../score/out --publish
 python tools/music/lands.py ../score/samples
@@ -48,6 +53,21 @@ The samples are about 1.7 GB. A piece takes one to three minutes. Add `--check` 
 render command to check notes without samples or writes. Omit `--publish` on `render.py`
 to audition WAV and MP3 files in the output directory. Publication requires all seven
 entries in its `tracks.json`. Each instrument and note has its own repeatable random seed.
+The unit tests use the original title MP3 in the checkout and need no sample download.
+
+## Following a line
+
+The opening D–E–A of *Set Out* passes from one singer to the solo cello. The full choir
+takes it up a tone higher near 1:56. The Warden has a narrower version, D–E♭–A♭.
+In *The Stair-warden III*, listen from 0:40 as the A♭ rises to A and the E♭ to E.
+*The Way Down* brings back the song of the road.
+
+In `Piece.line`, consecutive single notes in a slur give the player both the incoming and
+outgoing intervals. A rest, repeated note or detached stroke breaks the slur. Write a
+separate line for a second voice. On `choir`, use `art='solo'` for one prominent singer,
+`'hum'` for a closed vowel or the default `'sus'` for an open section. For a drum pattern
+use `war` for a single stroke, `flam` for a group of sticks leading into the beat, and
+`wood` or `rattle` for lighter strokes. Leave space before a flam for its pickups.
 
 ## The lands and the Wake
 
@@ -89,6 +109,8 @@ The target is −17 LUFS integrated. Both renderers master to that level before 
 The trims apply in the game and in the Menu, before the shared music bus and volume slider.
 `check_levels.py` reads the actual gains via Node and checks each decoded recording within
 0.3 LU of target with true peak below −1 dBTP. It also prints the loudest three seconds.
+The same check measures every Warden phase change at full music volume, using the
+game's fades. That includes the direct change from I to III if II cannot load.
 When replacing a master, measure it again and update its entry in `recordings.js`.
 
 ## Samples and licences
@@ -106,8 +128,10 @@ When replacing a master, measure it again and update its entry in `recordings.js
   `LICENSE` there is the CC0 1.0 text. Tubular bells, recorder, bowed vibraphone, frame drum, a deep bass drum.
 
 The choir and low bass tone are synthesised here, and the hall is computed. The taiko sound
-layers sampled drums, a tuned low resonance and brief unpitched stick attacks isolated
-from the game's *Awakening of the Deep*. The renderer only reads that file.
+layers sampled drums, a tuned low resonance and brief unpitched stick attacks. The lute
+combines the guitar recordings with the bright attack of a pick. The renderer isolates
+individual pick and stick sounds from the game's *Awakening of the Deep* and leaves
+that file untouched.
 LAME (through `lameenc`) runs during encoding.
 
 ## Loops
@@ -118,8 +142,10 @@ piece's end is brought in over the first bars, and the second hearing carries it
 at `loopStart` and at `loopEnd` is the same, tails and all. Play from 0, and at `loopEnd` go on from
 `loopStart`. Looping the whole file instead would repeat those bars and break the tail.
 
-The five loops are kept under 100 seconds, as the game holds them decoded in memory (about 23 MB a
-minute). Some are written longer than they are played: `keep` at the end of each says which bars are used.
+The five loops are kept under 100 seconds, as the game holds them decoded in memory (about 21 MB a
+minute at 44.1 kHz stereo). The three Warden loops have 28 bars of equal duration even
+when the beat doubles. The loop points are rounded to 44.1 kHz samples. When counting
+back to bar zero, `music.js` allows one sample for this rounding.
 
 The MP3s carry an `Info` frame that states the encoder's delay and padding, so browsers give back
 exactly the samples rendered and no offset has to be added to the loop points.
@@ -127,6 +153,7 @@ exactly the samples rendered and no offset has to be added to the loop points.
 ## Listening checks
 
 `decoded.mjs` verifies browser decoding and the five battle loops. `playback.mjs` runs for
-about a minute in muted Chrome at full music volume. It checks the selected tracks, rejects
+about two minutes in muted Chrome at full music volume. It checks the selected tracks, rejects
 silent or unusually loud passages, and measures both channels for peaks above −1 dBFS.
+The checks cover a fresh fight, a resumed fight, both Warden changes and the fall.
 Listen in the game as well to judge the balance with the weather and sound effects.

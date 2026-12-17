@@ -5,6 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Weight of the Deep
+- All 22 pieces beyond the title and the hunt have new arrangements. A lone voice and cello open *Set Out*. Listen for their call in the horns as you cross the ridge, then for the Stair-warden to give it back one note at a time.
+- In the seven lands, listen for hooves in the Emberwood, bells under the Drownmoor and the uneven steps of the procession in the Barrow Downs. At the Cairn, a harp takes *A Fire Kept* from minor to major.
+- Battles and their previews in Menu → Music now play the full opening bar. The map falls quiet in time for the first drum stroke. Returning to an unfinished piece still brings it in gently.
+- *Awakening of the Deep* and the Hound's pursuit, *Deep Terror 1*, keep their original recordings and levels.
+
 ### Phones and tablets
 - On a touch screen the status panel is one thin line across the top: health, the land you are in, what you carry, your insight, and Camp and Wait at its end beside the Menu. The middle of the screen is left to the land and to what the game tells you. A narrow phone puts what you carry and your insight on a second short line.
 - Held upright, a tablet or an unfolded Fold gives the hand of cards its own row across the screen, so they are no longer squeezed between the weapon and End turn.
