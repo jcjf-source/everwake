@@ -164,6 +164,12 @@ export function hexWorld(h) {
 
 /** The turn that faces a creature model (built facing +x) along (dx, dz). */
 export const facingTurn = (dx, dz) => Math.atan2(-dz, dx);
+/** The turn `share` (0…1) of the way from `a` round to `b`, the short way. */
+export function turnBetween(a, b, share) {
+  if (!(share > 0)) return a;
+  const d = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  return a + d * Math.min(1, share);
+}
 
 /** Whether the hexes are large enough for each kind of model (see the module note). */
 export const modelsAt = (size) => ({
@@ -612,17 +618,20 @@ export function mapFigures(frame) {
       const c = hexWorld(e.position);
       // A creature that has noticed you faces you; one that hasn't faces a way of its own.
       let turn = hashCoords(e.position.q, e.position.r, 211) * Math.PI * 2;
-      if (player && e.intent && e.intent !== 'idle') {
-        const p = hexWorld(player);
-        if (p.x !== c.x || p.z !== c.z) turn = facingTurn(p.x - c.x, p.z - c.z);
-      }
       // One that walks (`e.motion`, render/enemyWalk.js) is between two hexes, facing the way it goes.
       const m = e.motion;
+      if (player && e.intent && e.intent !== 'idle') {
+        // (One still on its way there looks at you from where it is drawn.)
+        const p = hexWorld(player);
+        const o = m ? hexWorld(m.k < 0.5 ? m.from : m.to) : c;
+        if (p.x !== o.x || p.z !== o.z) turn = facingTurn(p.x - o.x, p.z - o.z);
+      }
       if (m) {
         const a = hexWorld(m.from);
         const b = hexWorld(m.to);
-        if (a.x !== b.x || a.z !== b.z) turn = facingTurn(b.x - a.x, b.z - a.z);
-        figures.push({ key: e.type, x: a.x + (b.x - a.x) * m.k, y: groundY(m.from) + (groundY(m.to) - groundY(m.from)) * m.k, z: a.z + (b.z - a.z) * m.k, turn, veil: 0, lit: 1, bright: 1, ghost: true, walk: { phase: m.phase, amount: m.amount } });
+        // (`face`, render/chase.js: how far it has turned from its way towards you, as it sets off after you and as it stops.)
+        if (a.x !== b.x || a.z !== b.z) turn = turnBetween(facingTurn(b.x - a.x, b.z - a.z), turn, m.face ?? 0);
+        figures.push({ key: e.type, x: a.x + (b.x - a.x) * m.k, y: groundY(m.from) + (groundY(m.to) - groundY(m.from)) * Math.min(1, m.k), z: a.z + (b.z - a.z) * m.k, turn, veil: 0, lit: 1, bright: 1, ghost: true, walk: { phase: m.phase, amount: m.amount }, ...(m.lean ? { lean: m.lean } : {}), ...(m.sy ? { sy: m.sy } : {}) });
         continue;
       }
       figures.push({ key: e.type, x: c.x, y: groundY(e.position), z: c.z, turn, veil: 0, lit: 1, bright: 1, ghost: true });
