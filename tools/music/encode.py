@@ -4,6 +4,8 @@
 is not told gives back a little silence at both ends; the `Info` frame written here says how much, and
 browsers then return exactly the samples that went in, which is what makes a loop point exact.
 """
+from pathlib import Path
+
 import lameenc
 import numpy as np
 
@@ -11,6 +13,24 @@ RATE = 44100
 KBPS = 160
 DELAY = 576   # LAME's own delay; a decoder adds 529 and knows it.
 FRAME = 1152
+SAMPLES = (
+    'Cello and guitar samples adapted from tonejs-instruments by Nicholaus P. Brosowsky '
+    '(https://github.com/nbrosowsky/tonejs-instruments), CC BY 3.0 '
+    '(https://creativecommons.org/licenses/by/3.0/). Retuned, edited, layered and mixed. '
+    'VSCO 2 CE and VCSL orchestral samples by Versilian Studios, CC0.'
+)
+
+
+def credits(title):
+    """ID3v2.3. Keep attribution with each file, outside the gapless MPEG stream."""
+    def frame(tag, value):
+        return tag + len(value).to_bytes(4, 'big') + b'\0\0' + value
+
+    body = (frame(b'TIT2', b'\0' + title.encode('latin-1'))
+            + frame(b'TALB', b'\0Everwake')
+            + frame(b'COMM', b'\0eng\0' + SAMPLES.encode('ascii')))
+    size = bytes((len(body) >> shift) & 127 for shift in (21, 14, 7, 0))
+    return b'ID3\x03\0\0' + size + body
 
 
 def crc16(data):
@@ -68,6 +88,7 @@ def mp3(x, path, kbps=KBPS):
     body[lame + 21:lame + 24] = (DELAY << 12 | padding).to_bytes(3, 'big')
     body[lame + 28:lame + 32] = total.to_bytes(4, 'big')
     body[lame + 34:lame + 36] = crc16(body[:lame + 34]).to_bytes(2, 'big')
+    tag = credits(Path(path).stem)
     with open(path, 'wb') as f:
-        f.write(bytes(body) + data)
-    return total
+        f.write(tag + bytes(body) + data)
+    return len(tag) + total

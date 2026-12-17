@@ -1,6 +1,6 @@
 /* The Cairn uses the sanctuary's existing buttons, tokens, report and stations.
    Switch layouts only when we have a drawable model. */
-.cairn-view, .cairn-name, .cairn-objective, .cairn-projects, .cairn-caption { display: none; }
+#cairn-horizon, .cairn-view, .cairn-name, .cairn-objective, .cairn-projects, .cairn-caption { display: none; }
 #sanctuary-dialog[data-cairn] {
   --gutter: clamp(.75rem, 2.1vw, 2.6rem);
   --breath: clamp(.5rem, 1.8dvh, 1.4rem);
@@ -17,10 +17,36 @@
   gap: var(--breath) var(--gutter);
   padding: max(var(--breath), env(safe-area-inset-top)) var(--inset-r)
     max(var(--breath), env(safe-area-inset-bottom)) var(--inset-l);
-  background:
-    radial-gradient(ellipse at 32% 37%, color-mix(in srgb, var(--frost-700) 47%, transparent), transparent 70%),
-    linear-gradient(148deg, var(--fjord-abyss), var(--ink));
+  background: linear-gradient(#152b44, #a7c4c7 24%, #325161 45%, #102332 72%, var(--ink));
   isolation: isolate;
+}
+/* One landscape behind the entire clearing. The extra sky lets the camera
+   look past the arch without exposing a border. Only the current sky loads. */
+[data-cairn] #cairn-horizon {
+  display: block;
+  position: absolute;
+  inset: -2.5% -6% -9% -10%;
+  z-index: -2;
+  pointer-events: none;
+  background: var(--valley) 47% 10% / cover no-repeat;
+}
+#cairn-horizon[data-sky="dawn"] { --valley: url("../assets/sanctuary/cairn-dawn.webp"); }
+#cairn-horizon[data-sky="dusk"] { --valley: url("../assets/sanctuary/cairn-dusk.webp"); }
+#cairn-horizon[data-sky="moon"] { --valley: url("../assets/sanctuary/cairn-moon.webp"); }
+#cairn-horizon[data-sky="rain"] { --valley: url("../assets/sanctuary/cairn-rain.webp"); }
+#cairn-horizon[data-sky="storm"] { --valley: url("../assets/sanctuary/cairn-storm.webp"); }
+/* The shade stays still over the moving sky so the stores and dock remain legible. */
+[data-cairn] .sanctuary::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, #070f19e0, #07111f9e 6%, transparent 16%, transparent 66%, #06101c66 80%, #070e16ef 95%),
+    radial-gradient(ellipse 25% 14% at 8% 0%, #050b15d9 5%, transparent),
+    radial-gradient(ellipse at 34% 29%, transparent 24%, #06122324 56%, #040a149e 98%),
+    linear-gradient(90deg, transparent 52%, #040d1b33 73%, #060e1b99);
 }
 #sanctuary-dialog[data-cairn] .sanctuary__world { display: none; }
 #sanctuary-dialog[data-cairn][data-view="stones"] .sanctuary__layout { display: contents; }
@@ -39,7 +65,8 @@
   touch-action: none;
   user-select: none;
   cursor: grab;
-  mask-image: linear-gradient(black 93%, transparent);
+  mask-image: linear-gradient(transparent, black 4%, black 93%, transparent), linear-gradient(90deg, transparent, black 4%, black 96%, transparent);
+  mask-composite: intersect;
 }
 #sanctuary-model.can-visit { cursor: pointer; }
 #sanctuary-model.turning { cursor: grabbing; }
@@ -64,6 +91,7 @@
   align-items: center;
   gap: .85rem;
   color: var(--fjord-bone);
+  text-shadow: 0 2px 6px #040911e0, 0 0 1.5rem #020916;
   font: 400 clamp(1.65rem, 3vw, 2.8rem)/1.14 var(--font-display);
   pointer-events: none;
   user-select: none;
@@ -87,6 +115,7 @@
   border: 0;
   background: transparent;
   box-shadow: none;
+  text-shadow: 0 1px 4px #020811, 0 0 .7rem #020811;
 }
 #sanctuary-dialog[data-cairn] .sanctuary__top .sanctuary__stores {
   order: initial;
@@ -430,15 +459,30 @@
   #sanctuary-dialog[data-cairn] .station-panel .station-panel__back { padding-inline: .3rem; font-size: var(--fs-xs); }
 }
 @media (orientation: portrait), (width < 540px) {
-  #sanctuary-dialog[data-cairn] { --breath: .5rem; --gutter: .7rem; --dock: 3.35rem; }
+  #sanctuary-dialog[data-cairn] {
+    --breath: .5rem;
+    --gutter: .7rem;
+    --dock: 3.35rem;
+    --scene-height: min(33dvh, 67vw);
+  }
   #sanctuary-dialog[data-cairn] .sanctuary {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto min(33dvh, 67vw) var(--dock) minmax(0, 1fr) auto auto;
-    background: radial-gradient(ellipse at 50% 24%, color-mix(in srgb, var(--frost-700) 48%, transparent), transparent 65%), var(--ink);
+    grid-template-rows: auto var(--scene-height) var(--dock) minmax(0, 1fr) auto auto;
+    background: linear-gradient(#102338, #759599 16%, #163448 35%, var(--ink) 72%);
+  }
+  [data-cairn] #cairn-horizon {
+    inset: 1.35rem -6% auto;
+    height: calc(var(--scene-height) + 6rem);
+    background-position: 16% top;
+    mask-image: linear-gradient(transparent, black 11%, black 80%, transparent);
+  }
+  [data-cairn] .sanctuary::before {
+    background: linear-gradient(#08101def, #050e1b91 2.65rem, transparent 5.75rem,
+      transparent calc(var(--scene-height) * .78), #06111eeb calc(var(--scene-height) + 5.4rem), #09111b99);
   }
   [data-cairn] .cairn-name { display: none; }
-  #sanctuary-dialog[data-cairn] .sanctuary__top { grid-area: 1 / 1; width: 100%; justify-content: space-between; }
-  #sanctuary-dialog[data-cairn] .sanctuary__top .sanctuary__stores { overflow-x: auto; gap: .12rem; }
+  #sanctuary-dialog[data-cairn] .sanctuary__top { grid-area: 1 / 1; width: 100%; justify-content: space-between; flex-wrap: nowrap; }
+  #sanctuary-dialog[data-cairn] .sanctuary__top .sanctuary__stores { min-width: 0; overflow-x: auto; scrollbar-width: none; gap: .12rem; }
   #sanctuary-dialog[data-cairn] .sanctuary__top :is(.chip, .sanctuary-chip) { padding: .15rem; font-size: var(--fs-xs); flex: none; }
   #sanctuary-dialog[data-cairn] .sanctuary__top .hud-button { padding: .15rem .35rem; }
   #sanctuary-dialog[data-cairn] .cairn-view { grid-area: 2 / 1; }
@@ -448,14 +492,27 @@
   #sanctuary-dialog[data-cairn] .sanctuary__layout > .hint-dock { grid-area: 5 / 1; max-height: 15dvh; }
   #sanctuary-dialog[data-cairn] .sanctuary__foot { grid-area: 6 / 1; }
   #sanctuary-dialog[data-cairn] .sanctuary__foot #set-out { min-height: var(--tap); padding: .38rem; }
+  @media (max-width: 360px) {
+    #sanctuary-dialog[data-cairn] #sanctuary-balance { font-size: 0; gap: .13rem; }
+    #sanctuary-dialog[data-cairn] #sanctuary-balance b { font-size: var(--fs-xs); }
+    #sanctuary-dialog[data-cairn] .sanctuary__top .chip { gap: .16rem; }
+  }
   [data-cairn] .cairn-projects:not([hidden]) { display: flex; align-items: center; padding-top: .5rem; }
   [data-cairn] .cairn-projects button { flex: 1; }
   [data-cairn] .cairn-projects > span { max-width: 8em; }
   #sanctuary-dialog[data-cairn] .arrival__actions { margin: 0; }
   [data-cairn] .arrival .report-tile { padding: .25rem .45rem; }
   #sanctuary-dialog[data-cairn][data-view="station"] .sanctuary {
-    grid-template-rows: min(26dvh, 58vw) minmax(0, 1fr);
+    --scene-height: min(26dvh, 58vw);
+    grid-template-rows: var(--scene-height) minmax(0, 1fr);
     row-gap: 0;
+  }
+  #sanctuary-dialog[data-cairn][data-view="station"] #cairn-horizon {
+    top: -1rem;
+    height: calc(var(--scene-height) + 3rem);
+  }
+  #sanctuary-dialog[data-cairn][data-view="station"] .sanctuary::before {
+    background: linear-gradient(#06101a66, transparent 12%, #07101ae8 calc(var(--scene-height) + 1rem));
   }
   #sanctuary-dialog[data-cairn][data-view="station"] .cairn-view { grid-area: 1 / 1; }
   #sanctuary-dialog[data-cairn] .station-panel { grid-area: 2 / 1; }
@@ -466,9 +523,9 @@
   [data-cairn] .station-panel .station-panel__stores .chip { padding: .08rem; }
 }
 @media (orientation: portrait) and (max-height: 710px) {
-  #sanctuary-dialog[data-cairn] .sanctuary { grid-template-rows: auto 27dvh var(--dock) minmax(0, 1fr) auto auto; }
+  #sanctuary-dialog[data-cairn] .sanctuary { --scene-height: 27dvh; }
   #sanctuary-dialog[data-cairn] { --gutter: .45rem; --breath: .35rem; --dock: 3rem; }
-  #sanctuary-dialog[data-cairn][data-view="station"] .sanctuary { grid-template-rows: 20dvh minmax(0, 1fr); }
+  #sanctuary-dialog[data-cairn][data-view="station"] .sanctuary { --scene-height: 20dvh; }
 }
 
 /* Keep all material counts on one line beside Back where space allows.

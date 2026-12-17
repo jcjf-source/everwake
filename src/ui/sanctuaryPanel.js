@@ -392,7 +392,7 @@ export function createSanctuaryPanel(el, handlers) {
   let portrait = false;
   const cairnLabels = new Map();
   const cairn = el.canvas && makeCairn({
-    canvas: el.canvas, dialog: el.dialog, tip: el.cairnTip, quality: handlers.quality, reset: el.resetView,
+    canvas: el.canvas, horizon: el.horizon, dialog: el.dialog, tip: el.cairnTip, quality: handlers.quality, reset: el.resetView,
     activate({ station, prop, portrait, upgrade }) {
       if (prop) return openProject(prop);
       if (upgrade) choices.set(el.upgrades.closest('[data-station]'), el.upgrades.closest('[data-section]'));
@@ -428,7 +428,6 @@ export function createSanctuaryPanel(el, handlers) {
       site.setAttribute('aria-pressed', String(site.dataset.site === selectedPlot));
     }
     for (const row of el.buildings.children) row.toggleAttribute('data-preview', row.dataset.plot === selectedPlot);
-    el.canvas.setAttribute('aria-label', `${el.scene.getAttribute('aria-label') ?? 'The Cairn'}. Drag to turn or use the station buttons.`);
     cairnLabels.clear();
     for (const s of v.saga ?? []) {
       const lit = s.lit && !pendingStones.includes(s.id);
@@ -436,10 +435,12 @@ export function createSanctuaryPanel(el, handlers) {
     }
     for (const c of v.candles ?? []) cairnLabels.set(c.country, candleTip(c.lord, c.land));
     for (const u of v.upgrades) cairnLabels.set(u.id, `${u.def.name} · ${u.level} of ${u.max}`);
-    cairn.update(cairnVisit(v, {
+    const visit = cairnVisit(v, {
       stage, open, shown, pendingStones, pendingCandles, portrait, cue, look: handlers.wanderer?.choice(),
       project: building ? selectedPlot : page === 'workshop-research' ? selectedTool : null,
-    }));
+    });
+    el.canvas.setAttribute('aria-label', sceneLabel(sceneProps(v), visit.sky.name));
+    cairn.update(visit);
   }
   let pendingSalvage = null;
   function openStation(id, { focus = true, seated = false } = {}) {
@@ -1542,6 +1543,11 @@ export function createSanctuaryPanel(el, handlers) {
     }));
   }
 
+  function sceneProps(v) {
+    return [...(v.tools ?? []).map(t => toolDef(t)?.name ?? t),
+      ...(v.buildings ?? []).map(id => projectDef(id)?.name ?? id)];
+  }
+
   /** The scene, drawn again only when the sky or what is built changes. */
   let sceneKey = '';
   function renderScene(v) {
@@ -1557,7 +1563,7 @@ export function createSanctuaryPanel(el, handlers) {
       // so lighting one never draws the scene again.)
       el.scene.innerHTML = sanctuarySceneMarkup({ band, tools, buildings, idPrefix: 'sanctuary', saga: saga.map((x) => ({ id: x.id, lit: false })), fire,
         candles: (v.candles ?? []).map((c) => ({ country: c.country, lit: false })), heart: v.heart ?? null });
-      el.scene.setAttribute('aria-label', sceneLabel([...tools.map((t) => toolDef(t)?.name ?? t), ...buildings.map((id) => projectDef(id)?.name ?? id)]));
+      el.scene.setAttribute('aria-label', sceneLabel(sceneProps(v)));
     }
     if (open) el.scene.querySelector(`.ss-station[data-station="${open}"]`)?.classList.add('is-open');
     for (const g of el.scene.querySelectorAll('.ss-station.is-open')) if (g.dataset.station !== open) g.classList.remove('is-open');

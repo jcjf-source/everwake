@@ -48,449 +48,508 @@ def flat(*texts):
 
 
 def set_out():
-    s = Piece('Set Out', bpm=92, beats=4, bars=66, loop=False, hall=2.3, seed=3, level=-14.6, tail=4.5)
+    s = Piece('Set Out', bpm=92, beats=4, bars=66, loop=False, hall=5.1, seed=3, level=-16.9, wet=1, tail=4.5)
     s.tempo = [(0, 0.95), (4, 0.97), (12, 1.0), (35, 1.0), (36, 0.97), (40, 0.97), (43, 0.97), (44, 1.0), (60, 1.0), (63, 0.95), (64, 0.84), (66, 0.74)]
-    s.chords(0, 'Dsus2:4 | Bbmaj7:4 | Dsus2:4 | C:4')
+    # Let the second note of the call hang as a ninth over the minor chords.
+    walk = 'Dmadd9:4 | C:4 | Bb:2 F:2 | Gm9:2 C:2'
+    s.chords(0, 'Dsus2 Bbmaj7/D Dsus2 C')
     for bar in (4, 12, 28):
-        s.chords(s.chords(bar, CALL_H), HOME_H)
-    s.chords(s.chords(20, ROAD_H), ROAD2_H)
-    s.chords(36, 'Bbmaj7:4 | C:4 | Am:4 | Dm:4 | Bb:4 | C:4 | D:4 | Bsus4:2 B:2')
+        s.chords(s.chords(bar, walk), HOME_H)
+    s.chords(s.chords(20, ROAD_H), 'Bb:4 | C:2 F:2 | Gm:2 Cm:1 Gm:1 | Asus4:2 A:2')
+    s.chords(36, 'Bbmaj7 Cadd9 Am7 Dm Bb C D Bsus4:2 B:2')
 
-    # Before dawn: a harp, a far horn.
-    s.figure('harp', 0, 4, '0 1 2 3 4 3 2 1', dyn=[.42, .5], lo='D3', art='ring')
-    s.bass('cellos', 0, 4, dyn=[.18, .30], lo='D2')
-    s.bass('basses', 0, 4, dyn=[.18, .28], lo='D1')
-    s.line('horn', 2, 'D4:1.5 E4:.5 A4:2 | G4:4', dyn=[.36, .42, .28])
-    s.hit('harp', 0, 'D2:4 | Bb1:4 | D2:4 | C2:4', dyn=.5)
+    # Before dawn. The pattern of the thumb is what the war drums will
+    # take up later. First the horn calls across the open strings.
+    first = ('D3:.5> A3 E4 D4:1 A3:.5 D4:1 | D3:.5 F3 A3 D4:1 F4:.5 A3:1 | '
+             'D3:.5 A3 D4 E4:1 A3:.5 E4:1 | C3:.5 G3 C4 E4:1 C4:.5 G3:1')
+    s.hit('nylon', 0, first, .55)
+    s.line('sub', 0, 'D1:12 | C1:4', [.41, .56, .49, .61, .51])
+    s.line('basses', 0, 'D2:7 r:1 | D2:4 C2:3 r:1', [.22, .36, .27, .38, .26])
+    s.line('cellos', 0, 'A2:6 r:2', [.19, .32, .17])
+    s.line('horn', 0, 'r:1 D4:1 E4:.5 A4:1.5 | F4:2 D4:1 r:1', [.26, .52, .44, .23])
+    s.line('solo', 1, 'r:2 F3:1 A3:1 | E3:2 D3:1 A2:1 | C3:1.5 E3:.5 G3:1 r:1',
+           [.26, .48, .41, .52, .32])
+    s.beat('taiko', 0, 4, '8... .... .... .... | .... ..4. .... 5...', dyn=[.48, .55, .46], rate=.91)
 
-    # One voice sets out.
-    s.figure('harp', 4, 8, '0 2 3 4 5 4 3 2', dyn=[.44, .5], lo='C3', art='ring')
-    s.line('recorder', 4, CALL, dyn=[.55, .62], up=12)
-    s.line('recorder', 8, HOME, dyn=[.68, .62, .5], up=12)
-    s.pad('cellos violas violins2', 4, 8, dyn=[.2, .3, .26], lo='C3', hi='D4')
-    s.bass('basses', 4, 8, dyn=[.24, .3], lo='D1')
-    s.line('clarinet', 8, 'F4:2 G4:2 | F4:2 A4:2 | Bb4:2 G4:1 G4:1 | F4:4', dyn=[.4, .45, .3])
+    # One voice sets out. The fingers keep the same strings under the
+    # changing chords. There is only a hum in the distance to answer.
+    fingers = ('D3:.5 A3 E4 F4:1 A3:.5 D4:1 | C3:.5 G3 C4 E4:1 C4:.5 G3:1 | '
+               'Bb2:.5 F3 D4 F4 A2 C4 F4:1 | G2:.5 D3 A3 D4 C3 G3 E4:1')
+    home = ('Bb2:.5 F3 Bb3 D4:1 F3:.5 D4:1 | F2:.5 C3 F3 A3:1 C4:.5 F4:1 | '
+            'G2:.5 D3 G3 Bb3:1 D4:.5 C4:1 | D3:.5 A3 D4 F4:1 D4:.5 r:1')
+    s.hit('nylon', 4, fingers, .53)
+    s.hit('nylon', 8, home, .50)
+    s.line('solo', 4, CALL, [.49, .64, .55, .67, .57], up=-12)
+    s.line('solo', 8, HOME, [.65, .56, .63, .40], up=-12)
+    s.line('choir', 6, 'F4:4 | D4:2 G4:2 | F4:6 C4:2 | D4:3 C4:1 | A3:3 r:1',
+           [.19, .45, .39, .50, .23], art='hum')
+    s.line('horn', 8, 'r:2 D4:2 | C4:2 F3:1 r:1 | G3:3 E3:1 | F3:2 r:2', [.22, .42, .30, .39, .19])
+    s.bass('sub', 4, 8, [.51, .58, .49, .61, .45], lo='C1')
+    s.bass('basses', 4, 8, [.28, .38, .31, .42, .23], lo='E1')
+    s.figure('cellos', 6, 6, 'b> . . 2 b . . 1 | b . 2 . 0 . . .', dyn=[.26, .37, .28], lo='E2', art='pizz')
+    s.beat('taiko', 4, 8, '8... ..4. .... 5... | .... .... 6... ..3.', dyn=[.51, .62, .56, .66, .48], rate=.91)
 
-    # Others fall in beside it.
-    s.line('cellos', 12, CALL, dyn=[.55, .62], up=-12)
-    s.line('cellos', 16, HOME, dyn=[.7, .62, .52], up=-12)
-    s.line('horn', 12, CALL, dyn=[.34, .4], up=-12)
-    s.line('horn', 16, HOME, dyn=[.46, .42, .34], up=-12)
-    s.pad('violas violins2 violins', 12, 8, dyn=[.3, .36, .4, .34], lo='A3', hi='D5')
-    s.line('flute', 14, 'r:2 A5:1 G5:1 | F5:1 D5:1 E5:2 | r:1 F5:1 G5:1 F5:1 | C5:2 r:2 | r:1 D5:1 F5:1 G5:1 | A5:4', dyn=[.5, .6, .5])
-    s.figure('harp', 12, 8, '0 2 3 5 4 3 2 3', dyn=.46, lo='C3', art='ring')
-    s.bass('basses', 12, 8, dyn=.5, lo='D1', pulse=2, art='pizz')
-    s.beat('framedrum', 12, 8, '6...3.4.5...3.43', dyn=[.42, .6])
-    s.beat('frametap', 12, 8, '..3...4...3...45', dyn=[.5, .7])
+    # A second walker. The call passes to the horn. The first player is
+    # already singing across it, staying high when the call comes home.
+    s.line('horn', 12, CALL, [.38, .54, .48, .58], up=-12)
+    s.line('horn', 16, HOME, [.59, .53, .58, .36], up=-12)
+    s.line('solo', 12, 'A3:1.5 D4:.5 F4:1 E4:.5 D4:.5 | C4:2 G3:1 E3:1 | '
+           'F3:1 Bb3:1 A3:1 F3:1 | D4:2 C4:1 r:1', [.43, .60, .55, .65, .35])
+    s.line('solo', 16, 'r:1 F3:.5 Bb3:.5 F4:2 | C4:2 A3:1 F3:1 | '
+           'D3:1 G3:1 D4:1 C4:1 | A3:2 F3:1 r:1', [.39, .61, .51, .64, .33])
+    s.line('violas', 12, 'D4:4 | G3:4 | F3:4 | G3:2 C4:2 | Bb3:4 | C4:4 | D4:3 C4:1 | A3:3 r:1',
+           [.17, .29, .24, .35, .21], art='trem')
+    s.line('choir', 14, 'D4:2 F4:2 | G4:4 | Bb3+F4:4 | C4+F4:4 | G3+D4:3 G3+C4:1 | A3+D4:3 r:1',
+           [.23, .42, .48, .41, .53, .27], art='hum')
+    s.hit('guitar', 12, 'D3:.75 A3:.25 D4:.5 F4:1 A3:.5 E4:1 | C3:.75 G3:.25 C4:.5 E4:1 G3:.5 C4:1 | '
+          'Bb2:.5 F3 D4:1 A2:.5 F3 C4:1 | G2:.5 D3 G3:1 C3:.5 G3 E4:1', .56)
+    s.hit('guitar', 16, 'Bb2:.75 F3:.25 Bb3:.5 D4:1 Bb3:.5 F4:1 | F2:.75 C3:.25 F3:.5 C4:1 A3:.5 F3:1 | '
+          'G2:.5 D3 G3 D4:1 G3:.5 C4:1 | D3:.75 A3:.25 D4:.5 F4:1.5 A3:1', .52)
+    s.bass('sub', 12, 8, [.50, .59, .52, .64, .54], lo='C1')
+    s.bass('basses', 12, 8, [.31, .43, .36, .47, .29], lo='E1')
+    s.figure('cellos', 12, 8, 'b> . 0 2 b . 1 . | b> . . 2 b . . 1', dyn=[.32, .42, .35, .46], lo='E2', gate=.93)
+    s.beat('taiko', 12, 8, '8... ..5. .... 6... | 7... ..4. .... ..4.', dyn=[.55, .67, .58, .69], rate=.91)
+    s.beat('framedrum', 12, 8, '.... 4... .4.. ...3 | .... 4... .4.. 6..3', dyn=[.44, .64])
+    s.swell('swellshort', 20, dyn=.37, seconds=2.6)
 
-    # The road opens.
-    s.line('violins', 20, ROAD, dyn=[.6, .66])
-    s.line('violins', 24, ROAD2, dyn=[.7, .76, .72])
-    s.line('violins2', 20, ROAD, dyn=[.5, .55], up=-12 + 12)
-    s.line('violins2', 24, 'Bb4:2 D5:2 | G4:2 F4:2 | G4:2 A4:1 G4:1 | E4:2 C#4:2', dyn=[.6, .66, .6])
-    s.pad('trombones horns horns violas', 20, 8, dyn=[.3, .42, .46, .5], lo='F2', hi='C4')
-    s.line('oboe flute', 21, 'r:2 F5:1 G5:1 | A5:1 r:3 | r:2 E5:1 F5:.5 G5:.5', dyn=[.5, .6])
-    s.line('horns', 25, 'r:2 C4:.5 D4:.5 F4:1 | D4:2 r:2 | E4:2 C#4:1 A3:1', dyn=[.5, .62])
-    s.bass('cellos', 20, 8, dyn=[.5, .62], lo='C2')
-    s.bass('basses', 20, 8, dyn=[.46, .6], lo='D1')
-    s.figure('violas', 20, 8, '0> 2 3 2 0 2 3 2', dyn=[.36, .5], lo='C3')
-    s.figure('harp', 20, 8, '0 1 2 3 4 5 4 3', dyn=.46, lo='F3', art='ring')
-    s.beat('framedrum', 20, 8, '7..35.4.6..35.45', dyn=[.6, .8])
-    s.beat('taiko', 20, 8, '5.......3.....3.', dyn=[.4, .65])
-    s.beat('snare', 24, 4, '3.1121113.112122', dyn=[.2, .55])
-    s.roll('A2', 27, 4, [.2, .7])
-    s.swell('swellmid', 28, dyn=.62)
+    # The road opens. The falling tune turns into a climb, the low strings
+    # crossing over from the plucked beat to a single long bow.
+    s.line('violins', 20, ROAD, [.42, .55, .50, .60, .47])
+    s.line('violins', 24, ROAD2, [.52, .65, .57, .69, .50])
+    s.line('solo', 20, 'r:2 F3:1 Bb3:1 | C4:2 A3:1 F3:1 | D3:1 G3:1 Bb3:2 | G3:3 r:1',
+           [.32, .54, .44, .59, .34])
+    s.line('horns', 24, 'F3:1 Bb3:1 D4:2 | G3:2 A3:1 C4:1 | D4:2 C4:1 D4:1 | E4:2 C#4:1 A3:1',
+           [.36, .50, .43, .60, .47])
+    s.line('violins2', 22, 'G4:2 D5:2 | E4:2 G4:2 | F4:2 D5:2 | C5:2 F4:2 | D4:2 Eb4:1 G4:1 | E4:4',
+           [.21, .36, .29, .44, .33])
+    s.pad('choir choir', 20, 8, [.31, .50, .46, .61, .38], lo='G3', hi='A4')
+    s.bass('cellos', 20, 8, [.35, .48, .41, .52, .43], lo='E2')
+    s.bass('basses', 20, 8, [.39, .48, .43, .54, .46], lo='E1')
+    s.bass('sub', 20, 8, [.55, .62, .56, .66, .57], lo='C1')
+    s.figure('violas', 20, 8, '0> . 2 3 . 2 0 . | 0 . 2 3 2 . 1 .', dyn=[.32, .43, .36, .47], lo='C3')
+    s.figure('guitar', 20, 6, 'b 1 2 4 . 2 3 . | b 2 3 . b 1 3 .', dyn=[.49, .57, .51], lo='F2', art='ring')
+    s.hit('guitar', 26, 'G2:.5 D3 G3 Bb3 Eb3 G3 Bb3 D4 | A2:.5 E3 A3 D4 C#4:1 E4:1', .50)
+    s.beat('framedrum', 20, 8, '.... 5... .4.. 6..3 | .... 5..3 ..4. ..3.', dyn=[.58, .71])
+    s.beat('taiko', 20, 8, '9... ..5. .... 6... | 7... .... ..5. ..4.', dyn=[.64, .73, .66, .77], rate=.91)
+    s.beat('bassdrum', 20, 8, '8... .... .... .... | .... .... .... ....', dyn=[.53, .63])
+    s.roll('A2', 27, 4, [.17, .59])
+    s.swell('swellmid', 28, dyn=.50, seconds=3.8)
 
-    # Everyone walks.
-    s.line('horns', 28, CALL, dyn=[.78, .84], bite=True)
-    s.line('horns', 32, HOME, dyn=[.88, .8, .74], bite=True)
-    s.line('trumpets', 32, HOME, dyn=[.66, .62, .55])
-    s.line('violins', 28, 'A5:2 F5:1 E5:1 | E5:2 G5:2 | F5:2 A5:2 | D5:1 F5:1 E5:2 | F5:3 E5:.5 D5:.5 | C5:2 F5:2 | D5:2 D5:1 C5:1 | A4:4', dyn=[.66, .74, .76, .62])
-    s.figure('violins2', 28, 8, '3 2 4 2 3 2 4 2', dyn=[.5, .58], lo='G3')
-    s.figure('violas cellos', 28, 8, '0> 2 3 0 2> 0 3 2', dyn=[.56, .62], lo='C3')
-    s.pad('trombones trombones trombones', 28, 8, dyn=[.46, .56, .5], lo='F2', hi='D4')
-    s.bass('tuba basses', 28, 8, dyn=[.58, .68, .6], lo='D1')
-    s.bass('cellos', 28, 8, dyn=[.55, .62], lo='C2')
-    s.beat('taiko', 28, 8, '8...4.5.7...4.55', dyn=[.72, .8])
-    s.beat('snare', 28, 8, '5.2242225.224244', dyn=[.5, .56])
-    s.hit('timpani', 28, 'D3:2 A2:1 A2:1 | C3:3 G2:1 | Bb2:2 F2:2 | G2:2 C3:1 C3:1 | Bb2:3 Bb2:1 | F2:3 F2:1 | G2:3 C3:1 | D3:4', dyn=.62)
-    s.beat('crash', 28, 1, '7...............', dyn=.8)
-    s.beat('crash', 32, 1, '7...............', dyn=.8)
-    s.beat('bassdrum', 28, 8, '8.......5.......', dyn=.75)
-    s.bass('sub', 28, 8, dyn=.62, lo='D1')
+    # Everyone walks. One broad horn tune against a slower descent high
+    # above. The drums leave a space at the end of every other bar.
+    s.line('horns', 28, CALL, [.61, .72, .63, .74, .66], bite=True)
+    s.line('horns', 32, HOME, [.76, .67, .71, .41])
+    s.line('violins', 28, 'A5:3 F5:1 | G5:2 E5:2 | D5:2 F5:2 | D5:2 C5:2 | '
+           'F5:3 D5:1 | C5:2 F5:2 | D5:3 C5:1 | A4:3 r:1', [.37, .53, .44, .59, .47, .23])
+    voices = ('D4+A4:4 | G3+C4:2 C4+E4:2 | Bb3+D4:2 C4+F4:2 | G3+D4:2 C4+G4:2 | '
+              'Bb3+F4:4 | C4+F4:4 | G3+D4:3 G3+C4:1 | F3+A3:3 r:1')
+    s.line('choir', 28, voices, [.43, .61, .54, .67, .58, .29])
+    s.line('violins2', 28, 'D5:4 | G4:4 | F4:4 | D4:2 E4:2 | Bb4:4 | F4:4 | G4:3 E4:1 | F4:3 r:1',
+           [.27, .42, .37, .46, .35, .18])
+    s.figure('violas', 28, 8, '0> 2 3 . 0 2 3 . | 0> . 2 3 0 . 2 3', dyn=[.39, .50, .44, .54, .30], lo='C3')
+    s.bass('cellos', 28, 8, [.43, .54, .47, .57, .30], lo='E2')
+    s.bass('basses', 28, 8, [.47, .56, .51, .59, .34], lo='E1')
+    s.bass('sub', 28, 8, [.59, .67, .61, .70, .48], lo='C1')
+    s.beat('taiko', 28, 8, '9... ..6. .... 7... | 8... ..5. ..4. ....', dyn=[.72, .79, .72, .81, .49], rate=.91)
+    s.beat('taikohi', 28, 7, '.... .... 4... ..5. | .... 4... .... ..4.', dyn=[.58, .70, .54])
+    s.beat('framedrum', 28, 7, '.... 5... .5.. ...4 | .... 5..3 ..5. ....', dyn=[.63, .75, .60])
+    s.hit('timpani', 28, 'D3:3 A2:1 | C3:4 | Bb2:2 F2:2 | G2:2 C3:2 | Bb2:4 | F2:4 | G2:3 C3:1 | D3:4', .51)
+    s.beat('bassdrum', 28, 8, '9... .... .... .... | .... .... 6... ....', dyn=[.62, .68, .43])
 
-    # A hill, and the land from it.
-    s.line('flute', 36, 'r:1 F5:1 G5:.5 D6:1.5 | C6:3 r:1', dyn=[.5, .6, .45])
-    s.line('oboe', 37, 'r:1 G4:1 A4:.5 E5:1.5 | D5:2 C5:2', dyn=[.5, .6, .4])
-    s.line('clarinet', 38, 'r:1 A4:1 B4:.5 E5:1.5 | D5:1 A4:3', dyn=[.5, .6, .4])
-    s.line('recorder', 39, 'r:1 D5:1 E5:.5 A5:1.5 | F5:4', dyn=[.5, .62, .4])
-    s.figure('harp', 36, 8, '0 1 2 3 4 5 6 5', dyn=[.5, .56], lo='D3', art='ring')
-    s.pad('cellos violas violins2 violins', 36, 4, dyn=[.3, .26, .3], lo='F3', hi='A4')
-    s.bass('basses', 36, 4, dyn=[.36, .3], lo='D1')
-    s.line('horns', 40, 'Bb3:1.5 C4:.5 F4:2 | C4:1.5 D4:.5 G4:2 | D4:1.5 E4:.5 A4:2 | B3:1.5 C#4:.5 F#4:2', dyn=[.45, .6, .85])
-    s.line('violins', 40, 'D5:2 F5:2 | E5:2 G5:2 | F#5:2 A5:2 | E5:2 D#5:2', dyn=[.4, .6, .84])
-    s.pad('cellos violas violins2', 40, 4, dyn=[.36, .55, .8], lo='F3', hi='F#4', art='trem')
-    s.bass('basses cellos', 40, 4, dyn=[.4, .6, .8], lo='D2')
-    s.pad('trombones trombones trumpets', 42, 2, dyn=[.3, .75], lo='F3', hi='F#4')
-    s.roll('D3', 42, 4, [.2, .5])
-    s.roll('B2', 43, 4, [.5, .88])
-    s.beat('snare', 42, 2, '1111222233334456', dyn=[.35, .7])
-    s.beat('taiko', 42, 2, '3...3...4.4.5555', dyn=[.4, .9])
-    s.swell('swelllong', 44, dyn=.74)
+    # A hill, and the land from it. The first player tries those three
+    # notes alone. Each answer starts a little nearer the sky.
+    s.hit('nylon', 36, 'Bb2:.75 F3:.25 D4:.5 A4:1.5 D4:1 | C3:.5 G3 D4 E4:1 C4:.5 G3:1 | '
+          'A2:.75 E3:.25 C4:.5 G4:1 E4:.5 C4:1 | D3:.5 A3 D4 F4:1.5 r:1', .49)
+    s.line('solo', 36, 'r:1 F3:1 A3:.5 D4:1.5 | C4:2 G3:1 E3:1 | '
+           'A3:1.5 G3:.5 E3:1 C3:1 | D3:2 A3:1 r:1', [.34, .61, .48, .56, .33])
+    s.line('choir', 36, 'F4:4 E4:4 | C4:4 D4:3 r:1', [.27, .46, .34, .48, .28], art='hum')
+    s.bass('basses', 36, 4, [.27, .34, .28, .37], lo='E1')
+    s.bass('sub', 36, 4, [.46, .55, .47, .59], lo='C1')
+    s.line('horns', 40, 'Bb3:1.5 C4:.5 F4:2 | C4:1.5 D4:.5 G4:2 | D4:1.5 E4:.5 A4:2 | B3:1.5 C#4:.5 F#4:2',
+           [.37, .52, .47, .61, .71])
+    s.line('solo', 40, 'r:2 D3:1 F3:1 | E3:1 G3:1 C4:2 | A3:1 D4:1 F#4:2 | E4:2 D#4:1 r:1',
+           [.32, .49, .56, .43])
+    s.line('violins', 40, 'D5:2 F5:2 | E5:2 G5:2 | F#5:2 A5:2 | E5:2 D#5:2', [.23, .39, .55])
+    s.line('violas', 40, 'F3:4 | G3:4 | D4:4 | F#3:4', [.17, .31, .46], art='trem')
+    s.bass('basses', 40, 4, [.34, .46, .55], lo='E1')
+    s.bass('sub', 40, 4, [.52, .59, .65], lo='C1')
+    s.hit('nylon', 40, 'Bb2:.5 F3 Bb3 D4:1 Bb3:.5 F4:1 | C3:.5 G3 C4 E4:1 G3:.5 G4:1 | '
+          'D3:.5 A3 D4 F#4:1 A3:.5 D4:1 | B2:.5 F#3 B3 E4 D#4:1 F#4:1', .52)
+    s.roll('D3', 42, 4, [.16, .37])
+    s.roll('B2', 43, 4, [.34, .61])
+    s.beat('taiko', 40, 4, '8... .... ..4. .... | 7... ..4. .... 5..3', dyn=[.48, .62, .74], rate=.91)
+    s.swell('swelllong', 44, dyn=.55, seconds=4.8)
 
-    # Full light. From here everything is a tone higher.
+    # Full light. A tone higher, in a register the voice can follow.
     s.step = 2
-    s.chords(s.chords(44, CALL_H), RISE_H)
-    s.chords(s.chords(52, ROAD_H), 'Bb:4 | C:2 F:2 | Gm:4 | C:4')
-    s.chords(60, 'Bb:4 | C:4 | Dm:4 | C:4 | D:4 | D:4')
-    s.line('violins', 44, CALL, dyn=[.84, .9], up=12)
-    s.line('violins', 48, RISE, dyn=[.95, .88, .92], up=12)
-    s.line('violins2', 44, CALL, dyn=[.8, .86])
-    s.line('violins2', 48, RISE, dyn=[.92, .84, .88])
-    s.line('horns', 44, CALL, dyn=[.84, .9], bite=True)
-    s.line('horns', 48, UNDER, dyn=[.88, .84], bite=True)
-    s.line('trumpets', 44, 'r:4 | r:2 G4:.5^ A4:.5 C5:1 | r:4 | r:2 E4:.5^ G4:.5 C5:1', dyn=[.7, .8])
-    s.line('trumpets', 48, RISE, dyn=[.86, .78, .84], bite=True)
-    s.pad('choir choir choir choir', 44, 8, dyn=[.62, .74, .7], lo='D3', hi='F5', top=69)
-    s.pad('trombones trombones trombones', 44, 8, dyn=[.6, .7], lo='F2', hi='D4', bite=True)
-    s.bass('tuba basses', 44, 8, dyn=[.72, .8], lo='D1')
-    s.bass('cellos', 44, 8, dyn=[.7, .76], lo='C2')
-    s.figure('violas', 44, 8, '0> 2 3 2 4> 3 2 3', dyn=[.62, .68], lo='C3')
-    s.figure('cellos', 44, 8, '0> . 0 . 2> . 0 2', dyn=[.6, .66], lo='C3')
-    s.beat('taiko', 44, 16, '9...5.5.8...5.75', dyn=[.82, .9])
-    s.beat('bassdrum', 44, 16, '8.......6.......', dyn=.85)
-    s.beat('snare', 44, 16, '6.2252226.225255', dyn=[.58, .68])
-    s.hit('timpani', 44, 'D3:2 A2:1 A2:1 | C3:3 G2:1 | Bb2:2 F2:2 | G2:2 C3:1 C3:1 | Bb2:3 Bb2:1 | F2:3 F2:1 | G2:2 C3:2 | D3:2 A2:1 D3:1', dyn=.74)
-    for bar in (44, 48, 52, 56):
-        s.beat('crash', bar, 1, '8...............', dyn=.86)
+    s.chords(s.chords(44, walk), RISE_H)
+    s.chords(s.chords(52, ROAD_H), 'Bb:4 | C:2 F:2 | Gm7:4 | C:4')
+    s.chords(60, 'Bb:4 | C:4 | Dm:4 | Csus4:3 C:1 | D:4 | D:4')
+    s.line('horns', 44, CALL, [.67, .78, .71, .81, .72], bite=True)
+    s.line('horns', 48, UNDER, [.72, .76, .67, .73])
+    s.line('violins', 44, 'A4:2 D5:2 | C5:2 G5:2 | F5:2 C5:2 | G4:2 E5:2', [.43, .61, .52, .64])
+    s.line('violins', 48, RISE, [.62, .73, .63, .76])
+    s.line('violins2', 44, 'D4:4 | G4:4 | D4:2 A4:2 | G4:2 C5:2 | F4:4 | C4:4 | D4:3 E4:1 | A4:4',
+           [.32, .47, .42, .51, .43])
+    s.line('choir', 44, voices, [.51, .66, .58, .71, .66, .57])
+    s.line('choir', 48, 'D5:4 | C5:2 A4:2 | G4:3 G4:1 | D5:4', [.40, .53, .48, .64])
+    s.figure('violas', 44, 8, '0> . 2 3 0> 2 3 . | 0 2 3 . 0 . 2 3', dyn=[.43, .55, .48, .58], lo='C3')
+    s.bass('cellos', 44, 8, [.48, .57, .50, .61], lo='E2')
+    s.bass('basses', 44, 8, [.50, .59, .54, .62], lo='E1')
+    s.bass('sub', 44, 8, [.60, .68, .62, .71], lo='C1')
+    s.beat('taiko', 44, 8, '9... ..6. .... 7..4 | 9... ..5. 7... ..5.', dyn=[.76, .82, .75, .84], rate=.97)
+    s.beat('framedrum', 44, 8, '.... 6..3 .4.. ..4. | .... 5... .4.. 6.3.', dyn=[.64, .75])
+    s.beat('taikohi', 44, 8, '.... 4... ..5. .... | .... ...4 .... 5.4.', dyn=[.58, .71])
+    s.beat('bassdrum', 44, 8, '9... .... .... .... | 7... .... ..6. ....', dyn=[.66, .72])
+    s.hit('timpani', 44, 'D3:2 A2:2 | C3:3 G2:1 | Bb2:2 F2:2 | G2:2 C3:2 | Bb2:4 | F2:4 | G2:3 C3:1 | D3:4', .57)
+    s.swell('swellshort', 48, dyn=.42, seconds=2.4)
 
-    s.line('violins', 52, ROAD, dyn=[.82, .88], up=12)
-    s.line('violins', 56, 'D5:1 C5:.5 Bb4:.5 F5:2 | E5:.5 D5:.5 C5:1 A4:2 | Bb4:1 D5:1 G5:1 F5:1 | E5:4', dyn=[.9, .95], up=12)
-    s.line('violins2', 52, ROAD, dyn=[.78, .84])
-    s.line('violins2', 56, 'D5:1 C5:.5 Bb4:.5 F5:2 | E5:.5 D5:.5 C5:1 A4:2 | Bb4:1 D5:1 G5:1 F5:1 | E5:4', dyn=[.86, .9])
-    s.line('horns', 52, 'r:2 D4:.5 E4:.5 A4:1 | F4:2 F4:.5 G4:.5 C5:1 | Bb4:2 G4:.5 A4:.5 D5:1 | C5:1 G4:1 E4:2 | F4:2 D4:.5 E4:.5 Bb4:1 | G4:2 F4:2 | G4:2 Bb4:2 | C5:2 G4:2', dyn=[.76, .86, .82, .9], bite=True)
-    s.line('trumpets', 54, 'r:2 D5:1^ Bb4:1 | C5:2 G4:2 | r:4 | r:2 C5:.5^ C5:.5 A4:1 | Bb4:2 D5:2 | C5:2 E5:2', dyn=[.74, .9], bite=True)
-    s.pad('choir choir choir choir', 52, 8, dyn=[.68, .72, .82], lo='D3', hi='F5', top=70)
-    s.pad('trombones trombones trombones', 52, 8, dyn=[.62, .78], lo='F2', hi='D4', bite=True)
-    s.bass('tuba basses', 52, 8, dyn=[.74, .84], lo='D1')
-    s.bass('cellos', 52, 8, dyn=[.72, .8], lo='C2')
-    s.figure('violas', 52, 8, '0> 2 3 2 4> 3 2 3', dyn=[.62, .72], lo='C3')
-    s.hit('timpani', 52, 'Bb2:3 Bb2:1 | F2:3 F2:1 | G2:2 D3:2 | C3:3 C3:1 | Bb2:3 Bb2:1 | C3:2 F2:2 | G2:2 G2:1 G2:1 | C3:2 C3:1 C3:1', dyn=.74)
+    # The road a second time. Drop the drums out for one answering
+    # phrase, so that the final call can be heard arriving.
+    high = 'D5:1 C5:.5 Bb4:.5 F5:2 | E5:.5 D5:.5 C5:1 A4:2 | Bb4:1 D5:1 G5:1 F5:1 | E5:4'
+    s.line('violins', 52, ROAD, [.53, .64, .58, .67])
+    s.line('violins', 56, high, [.65, .73, .68, .75])
+    s.line('solo', 52, ROAD, [.48, .61, .55, .67], up=-12)
+    s.line('horns', 54, 'r:2 D4:2 | C4:1 G3:1 E4:2 | F4:2 D4:2 | G4:2 F4:2 | '
+           'G4:2 Bb4:2 | C5:2 G4:2', [.37, .60, .54, .70, .74])
+    s.line('violins2', 52, 'F4:4 | C4:4 | G4:4 | E4:2 C4:2 | D4:2 Bb4:2 | G4:2 F4:2 | D5:2 Bb4:2 | C5:4',
+           [.28, .40, .35, .48, .54])
+    s.line('choir', 52, 'D4+Bb4:4 | F4+C5:4 | D4+G4:4 | C4+G4:4 | '
+           'D4+F4+Bb4:4 | C4+G4:2 C4+F4+A4:2 | D4+G4+Bb4:4 | E4+G4+C5:4', [.41, .57, .48, .68, .72])
+    s.hit('guitar', 52, 'Bb2:.5 F3 D4 F4:1 D4:.5 F3:1 | F2:.5 C3 F3 C4:1 A3:.5 F3:1 | '
+          'G2:.5 D3 G3 D4:1 G3:.5 Bb3:1 | C3:.5 G3 C4 E4:1 G3:.5 C4:1', .54)
+    s.figure('violas', 54, 6, '0> . 2 3 0> 2 3 . | 0 2 3 . 0 . 2 3', dyn=[.31, .47, .55], lo='C3')
+    s.bass('cellos', 52, 8, [.36, .48, .57, .61], lo='E2')
+    s.bass('basses', 52, 8, [.39, .52, .48, .62], lo='E1')
+    s.bass('sub', 52, 8, [.54, .65, .60, .70], lo='C1')
+    s.beat('taiko', 54, 6, '9... ..6. .... 7..4 | 9... ..5. 7... ..5.', dyn=[.62, .77, .81], rate=.97)
+    s.beat('bassdrum', 54, 6, '9... .... .... .... | .... .... 7... ....', dyn=[.53, .68, .73])
+    s.beat('framedrum', 56, 4, '.... 6..3 .4.. ..4. | .... 5... .4.. 6.3.', dyn=[.65, .74])
+    s.roll('C3', 59, 4, [.21, .62])
+    s.swell('swellmid', 60, dyn=.51, seconds=3.8)
 
-    # The theme's three notes, higher each time, and the same three alone.
-    s.bass('sub', 44, 21, dyn=[.68, .74, .74, .5], lo='D1')
-    s.line('violins', 60, 'F4:1.5 G4:.5 D5:2 | G4:1.5 A4:.5 E5:2 | D5:1.5 E5:.5 A5:2 | G5:2 F5:1 E5:1 | D5:4 | F#5:4', dyn=[.88, .96, .98, .8, .4], up=12 - 12)
-    s.line('violins2', 60, 'F4:1.5 G4:.5 D5:2 | G4:1.5 A4:.5 E5:2 | D5:1.5 E5:.5 A5:2 | G5:2 F5:1 E5:1 | A4:4 | A4:4', dyn=[.84, .92, .94, .74, .36])
-    s.line('horns', 60, 'F4:1.5 G4:.5 D4:2 | G4:1.5 A4:.5 E4:2 | D4:1.5 E4:.5 A4:2 | G4:2 F4:1 E4:1 | F#4:4 | F#4:4', dyn=[.86, .94, .96, .74, .3], bite=True)
-    s.line('trumpets', 60, 'r:2 D5:2 | r:2 E5:2 | D5:1.5^ E5:.5 A5:2 | G5:2 F5:1 E5:1 | D5:4 | r:4', dyn=[.8, .92, .9, .6], bite=True)
-    s.pad('choir choir choir choir', 60, 6, dyn=[.78, .86, .88, .7, .3], lo='D3', hi='F5', top=70)
-    s.pad('trombones trombones trombones', 60, 5, dyn=[.72, .84, .84, .5], lo='F2', hi='D4')
-    s.bass('tuba', 60, 5, dyn=[.78, .86, .5], lo='D1')
-    s.bass('basses cellos', 60, 6, dyn=[.78, .86, .84, .6, .3], lo='D2')
-    s.pad('cellos violas', 64, 2, dyn=[.6, .25], lo='D3', hi='A3')
-    s.beat('taiko', 60, 3, '9...5.5.8.5.5.77', dyn=.95)
-    s.beat('bassdrum', 60, 5, '9...............', dyn=[.9, .8])
-    s.beat('crash', 60, 3, '8...............', dyn=.88)
-    s.roll('C3', 63, 4, [.6, .8])
-    s.roll('D3', 64, 6, [.78, .3, .1])
-    s.swell('swellshort', 64, dyn=.7)
-    s.figure('harp', 64, 1, '0 1 2 3 4 5 6 7', dyn=.6, lo='D3', art='ring')
-    s.line('recorder', 64, 'r:2 D5:1.5 E5:.5 | A5:4', dyn=[.6, .6, .4])
+    # Three calls, then the same three notes alone. The major third
+    # stays in the wood of the guitar as the last bow dies away.
+    s.line('violins', 60, 'F4:1.5 G4:.5 D5:2 | G4:1.5 A4:.5 E5:2 | D5:1.5 E5:.5 A5:2 | '
+           'G5:2 F5:1 E5:1 | D5:4 | F#5:3 r:1', [.61, .76, .79, .56, .29, .13])
+    s.line('horns', 60, 'F4:1.5 G4:.5 D4:2 | G4:1.5 A4:.5 E4:2 | D4:1.5 E4:.5 A4:2 | '
+           'G4:2 F4:1 E4:1 | F#4:3 r:1', [.64, .77, .81, .56, .20], bite=True)
+    s.line('choir', 60, 'Bb3+D4+F4:4 | C4+E4+G4:4 | A3+D4+A4:4 | C4+G4:4 | '
+           'D4+F#4+A4:4 | D4+A4:3 r:1', [.57, .69, .74, .51, .25, .11])
+    s.line('violins2', 60, 'Bb4:4 C5:4 A4:4 C5:4 A4:4', [.38, .50, .54, .29, .14])
+    s.bass('cellos', 60, 5, [.52, .64, .50, .22], lo='E2')
+    s.bass('basses', 60, 6, [.56, .66, .54, .32, .11], lo='E1')
+    s.bass('sub', 60, 6, [.63, .72, .61, .45, .15], lo='C1')
+    s.beat('taiko', 60, 3, '9... ..6. 7... ..5.', dyn=[.79, .85, .73], rate=.97)
+    s.beat('bassdrum', 60, 5, '9... .... .... ....', dyn=[.68, .76, .48])
+    s.roll('C3', 63, 4, [.39, .60])
+    s.roll('D3', 64, 6, [.55, .30, .09])
+    s.swell('swellshort', 64, dyn=.43, seconds=2.7)
+    s.hit('nylon', 64, 'D3:.5 A3 D4 F#4:1 A3:.5 D4:1 | D3:.5 A3 F#4:1 D4:2', .47)
+    s.line('solo', 64, 'r:2 D3:1.5 E3:.5 | A3:4', [.33, .52, .43, .19])
     return s
 
 
 def steel():
-    s = Piece('Steel on the Hill', bpm=140, beats=4, bars=80, over=2, hall=1.9, seed=11, level=-14.3, wet=-1.0, tonic='E1', boom=0.8)
+    s = Piece('Steel on the Hill', bpm=140, beats=4, bars=80, over=2, hall=4.1,
+              seed=11, level=-16.9, wet=0, tonic='E1', boom=.85)
     s.step = 2
-    s.chords(0, 'Dm:4 | Dm:4 | Dm:4 | C:4 | Dm:4 | Dm:4 | Bb:4 | C:4')
-    tune = 'Dm:4 | C:4 | Bb:2 F:2 | Gm:2 C:2 | Bb:4 | C:4 | Gm:3 A:1 | Dm:4'
-    for bar in (8, 16, 68):
-        s.chords(bar, tune)
-    s.chords(24, 'Bb:4 | C:4 | Dm:4 | Dm/C:4 | Bb:4 | C:4 | Gm:4 | A:4')
-    s.chords(32, 'Dm:4 | Eb/D:4 | Dm:4 | Eb/D:4 | Gm/D:4 | Eb:4 | Dm:4 | A:4 | Bb:4 | C:4 | Asus4:4 | A:4')
-    s.chords(44, SLOW_H + ' Bb:8 F:8 Gm:6 C:2 Dm:8')
-    s.chords(60, 'Dm:4 | Dm:4 | Dm:4 | Bb7/D:4 | Dm:4 | Dm:4 | Bb:4 | A:4')
-    s.chords(76, 'Bb:4 | C:4 | Gm:4 | A:4')
+    # Keep the rehearsal numbers of the long score. In performance the
+    # two calls are separated by just one advance and one held breath.
+    s.chords(0, 'Dm Dm Dmadd9 C | Dm Dm Bb C')
+    s.chords(8, 'Dm C Bb:2 F:2 Gmadd9:2 C:2 | Bb:4 C:4 Gmadd9:3 A:1 Dm:4')
+    s.chords(24, 'Bb C Dm Dm/C | Bb C Gm A')
+    s.chords(32, 'Dm Eb/D Dmadd9 Eb/D')
+    s.chords(40, 'Bb C Asus4 A')
+    # The ninth on the first chord and the suspension over C belong
+    # to the original call, drawn out to twice its earlier length.
+    s.chords(44, 'Dmadd9 Dm | C:3 Csus4:1 C:4 | Bb:4 F:4 | Gm:2 F/A:2 C6:4')
+    s.chords(52, 'Bb:6 C/Bb:1 F/Bb:1 | F:3 Fsus4:1 F:4 | Gm:3 F/G:1 Gm:2 C:2 | Dm:8')
+    s.chords(60, 'Dm Dm Dm Bb7/D')
+    s.chords(76, 'Bb C Gm A')
 
-    chug = '0> . 0 0 2 . 0 . 3> . 0 0 2 . 1 .'
-    low = '0> . . . 0 . 0 . 0> . . . 0 . 0 0'
-    taiko = '9..5..7.9..5.77.'
-    taiko2 = '9..5..7.9.7.8888'
+    # Three, three, two. Leave the last accent to the other side of
+    # the circle every second bar. One low drum carries the downbeat.
+    stride = '9... ..6. .... 7... | 8... .... ..6. .5..'
+    answer = '.... 5... .5.. .... | ..4. ..7. .... ..6.'
+    bow = 'b> . . b . 2 3 . | b> . 0 2 . . b 2'
+    run = 'b> . . b . . 2 . b . 0 0 2 . . . | b> . 0 0 . . 2 . b . . b 2 . 0 .'
+    # Written in D, sounding in E. The opening six pitches are the
+    # six strings of an E minor guitar chord. Stop the low strings early.
+    open_hand = ("D2:.5>' A2:.5' D3:.5 F3:.5 A3:1 D4:.5 A3:.5 | "
+                 "D2:.5' A2:.5 D3:.5 A3:1 D4:.5 A3:.5' F3:.5'")
+    climb = ("Bb2:.5>' F3 Bb3 D4:1 F3:.5 Bb3:.5 D4:.5 | "
+             "C3:.5>' G3 C4 E4:1 C4:.5' G3:.5 E4:.5'")
 
-    # The charge begins.
-    s.figure('cellos', 0, 8, chug, step=.25, dyn=[.62, .58, .72], lo='C3')
-    s.figure('basses', 0, 8, low, step=.25, dyn=[.66, .62, .74], lo='D1')
-    s.figure('violas', 2, 6, chug, step=.25, dyn=[.4, .62], lo='C3')
-    s.figure('violins2', 4, 4, '3> 2 3 4 3 2 1 2', step=.5, dyn=[.42, .66], lo='D4')
-    s.line('trombones tuba', 0, 'D3:1> r:3 | r:4 | r:4 | C3:1^ r:2 C3:.5 C3:.5 | D3:1> r:3 | r:4 | Bb2:3 Bb2:.5 Bb2:.5 | C3:3 C3:.5 C3:.5', dyn=[.82, .6, .84], up=-12 + 12, bite=True)
-    s.line('horns', 4, 'A3:4 | A3:2 Bb3:1 A3:1 | F3:2 Bb3:2 | E3:2 C4:2', dyn=[.3, .5, .8])
-    s.beat('taiko', 0, 8, taiko * 3 + taiko2, dyn=[.8, .76, .9])
-    s.beat('bassdrum', 0, 8, '9...............', dyn=.8)
-    s.beat('tomlow', 4, 4, '..5...5..5..5.5.', dyn=[.5, .9])
-    s.beat('snare', 4, 4, '2111211131113122', dyn=[.2, .6])
-    s.beat('crash', 0, 1, '8...............', dyn=.8)
-    s.roll('C3', 7, 4, [.3, .8])
-    s.swell('swellshort', 8, dyn=.66)
+    # The charge begins close to the ground. The cello gets halfway
+    # through the call before the horns answer it across the hill.
+    s.line('sub', 0, 'D1:12 C1:4 | D1:8 Bb0:4 C1:4', [.57, .65, .58, .64, .69])
+    s.line('basses', 0, 'D2:7 r:1 | D2:4 C2:4 | D2:7 r:1 | Bb1:4 C2:4', [.54, .47, .58, .48, .63])
+    s.figure('cellos', 0, 8, bow, lo='C2', dyn=[.68, .57, .63, .71])
+    s.hit('guitar', 0, open_hand, .77)
+    s.hit('guitar', 2, "D2:.5' A2 D3 A3:1 E4:.5 D4:.5 A3:.5 | C3:.5' G3 C4 E4:1 C4:.5 G3:1", .67)
+    s.hit('guitar', 4, open_hand, .70)
+    s.hit('guitar', 6, climb, .73)
+    s.line('solo', 2, 'D3:1.5 E3:.5 A3:2 | G3:1 F3:.5 E3:.5 C3:2 | D3:2 A2:1 D3:1 | F3:2 D3:1 r:1',
+           [.54, .71, .63, .68, .42])
+    s.line('violas', 4, 'A3:6 F3:2 | Bb3:4 C4:3 r:1', [.24, .39, .50, .38], art='trem')
+    s.line('horns', 6, 'r:1 D4:2 F4:1 | E4:1.5 C4:.5 G3:1 r:1', [.37, .61, .53, .31])
+    s.beat('taiko', 0, 6, stride, dyn=[.90, .76, .82, .84], rate=.92)
+    s.beat('taiko', 6, 2, '9... ..6. .... 7... | 8... ..5. 7... ..65', dyn=[.82, .90], rate=.92)
+    s.beat('framedrum', 0, 8, answer, dyn=[.57, .70, .79])
+    s.beat('anvil', 0, 1, '6... .... .... ....', dyn=.63, rate=.86)
+    s.beat('tomlow', 4, 4, '.... 6... ..5. .... | .... 6... .... 5..4', dyn=[.58, .76])
+    s.swell('swellshort', 8, dyn=.57, seconds=1.8)
 
-    # The brass call it, then the violins take it up.
-    first = 'D4:.5> r:.5 D4:.5 E4:.5 A4:2> | G4:1 F4:.5 E4:.5 C4:2 | D4:.5> r:.5 D4:.5 F4:.5 C5:2> | Bb4:1 A4:1 G4:1 E4:1'
-    second = 'D5:2> C5:.5 Bb4:.5 F4:1 | C5:2> Bb4:.5 A4:.5 G4:1 | Bb4:1 A4:1 G4:1 E4:1 | D4:3 r:1'
-    s.line('horns', 8, first, dyn=.82, bite=True)
-    s.line('horns', 12, second, dyn=[.88, .8], bite=True)
-    s.line('trombones', 8, first, dyn=.72, up=-12)
-    s.line('trombones', 12, second, dyn=[.78, .72], up=-12)
-    s.figure('cellos violas', 8, 16, chug, step=.25, dyn=.62, lo='C3')
-    s.figure('basses', 8, 16, low, step=.25, dyn=.68, lo='D1')
-    s.figure('violins2', 8, 8, '3> 2 3 4 3 2 1 2', step=.5, dyn=.56, lo='D4')
-    s.line('violins', 8, 'r:4 | r:2 C5:.25 D5:.25 E5:.25 F5:.25 G5:1> | r:4 | r:2 G5:.25 F5:.25 E5:.25 D5:.25 C5:1> | r:4 | r:2 G5:.25 A5:.25 Bb5:.25 A5:.25 G5:1> | r:4 | A5:.5> r:.5 D5:.25 E5:.25 F5:.25 G5:.25 A5:2>', dyn=.66, bite=True)
-    s.bass('tuba', 8, 16, dyn=.6, lo='D1')
-    s.beat('taiko', 8, 16, taiko * 3 + taiko2, dyn=.84)
-    s.beat('bassdrum', 8, 16, '9.........6.....', dyn=.8)
-    s.beat('snare', 8, 16, '2.1161112.116121', dyn=[.5, .66])
-    s.beat('tomlow', 16, 8, '..5...5..5..5.5.', dyn=.75)
-    s.beat('crash', 8, 16, ('8' + '.' * 15) + '.' * 48, dyn=.8)
-    s.hit('timpani', 8, 'D3:2 D3:1 A2:1 | C3:4 | Bb2:2 F2:2 | G2:2 C3:2 | Bb2:3 Bb2:1 | C3:3 C3:1 | G2:3 A2:1 | D3:2 A2:1 D3:1', dyn=.68)
+    # The quick, broken call. Hand its upper half to the bows.
+    first = ('D4:.5> r:.5 D4:.5 E4:.5 A4:2 | G4:1 F4:.5 E4:.5 C4:2 | '
+             'D4:.5> r:.5 D4:.5 F4:.5 C5:2 | Bb4:1 A4:1 G4:1 E4:1')
+    second = ('D5:2 C5:.5 Bb4:.5 F4:1 | C5:2 Bb4:.5 A4:.5 G4:1 | '
+              'Bb4:1 A4:1 G4:1 E4:1 | D4:3 r:1')
+    s.line('horns', 8, first, [.68, .79, .65, .78, .62])
+    s.line('violins', 12, second, [.66, .70, .64, .73, .44])
+    s.line('horn', 12, 'F3:2 Bb3:2 | E3:2 G3:2 | D4:3 C#4:1 | A3:3 r:1', [.35, .50, .54, .29])
+    s.line('violins2', 8, 'r:2 A4:2 | G4:3 E4:1 | F4:4 | D4:2 C4:2', [.22, .45, .39, .53, .38])
+    s.line('choir', 11, 'r:2 C4:2 | D4+F4:4 | E4+G4:4 | D4:3 E4:1 | F4:3 r:1',
+           [.26, .54, .61, .56, .33], art='hum')
+    s.figure('cellos', 8, 8, run, step=.25, lo='C2', dyn=[.62, .69, .60, .71, .62])
+    s.line('violas', 12, 'D4:2 Bb3:2 | C4:2 E4:2 | G3:3 A3:1 | F3:3 r:1', [.38, .52, .44, .32])
+    s.bass('basses', 8, 8, [.52, .60, .55, .63, .51], lo='F1')
+    s.bass('sub', 8, 8, [.62, .68, .60, .69, .59], lo='C1')
+    s.beat('bassdrum', 8, 1, '9... .... .... ....', dyn=.76)
+    s.beat('taiko', 8, 2, '.... ..6. .... 8... | 8... .... ..6. .5..', dyn=.85, rate=.92)
+    s.beat('taiko', 10, 6, stride, dyn=[.90, .82, .91, .80], rate=.92)
+    s.beat('taikohi', 8, 8, answer, dyn=[.68, .80, .73, .85])
+    s.beat('frametap', 8, 8, '..3. .4.. .4.. ..45 | ..3. .4.. 5... .4.3', dyn=[.63, .80])
+    s.hit('timpani', 14, 'r:2 G2:1 A2:1 | r:2 A2:1 D3:1', .59)
 
-    s.line('violins', 16, first, dyn=.84, up=12, bite=True)
-    s.line('violins', 20, second, dyn=[.9, .82], up=12, bite=True)
-    s.line('violins2', 16, first, dyn=.76, bite=True)
-    s.line('violins2', 20, second, dyn=[.82, .76], bite=True)
-    s.line('trumpets', 16, "r:4 | r:2 E4:.5' G4:.5' C5:1> | r:4 | r:2 G4:.5' G4:.5' C5:1> | r:2 D4:.5' F4:.5' Bb4:1> | r:2 E4:.5' G4:.5' C5:1> | r:4 | A4:.5' A4:.5' D5:2> r:1", dyn=.8, bite=True)
-    s.line('horns', 16, "F4:2 D4:2 | r:2 C4:.5' E4:.5' G4:1> | F4:2 A4:2 | r:2 E4:.5' E4:.5' G4:1> | F4:2 Bb3:.5' D4:.5' F4:1> | E4:2 C4:.5' E4:.5' G4:1> | D4:3 C#4:1 | F4:.5' F4:.5' A4:2> r:1", dyn=.72, bite=True)
-    s.pad('trombones trombones', 16, 8, dyn=.6, lo='F2', hi='D4', bite=True)
-    s.hit('timpani', 16, 'D3:2 D3:1 A2:1 | C3:4 | Bb2:2 F2:2 | G2:2 C3:2 | Bb2:3 Bb2:1 | C3:3 C3:1 | G2:3 A2:1 | D3:2 D3:.5 D3:.5 D3:1', dyn=.7)
+    # The advance. A new, falling answer in the solo cello, taken up
+    # by the strings. Stop the last drum a beat before the breath.
+    s.line('solo', 24, 'D4:2.5 C4:.5 Bb3:1 | G3:2 E3:1 C3:1 | D3:1.5 A3:.5 F3:2 | A3:2 C4:1 r:1',
+           [.66, .74, .61, .70, .62, .45])
+    s.hit('guitar', 24, climb, .73)
+    s.hit('guitar', 26, "D2:.5' A2 D3 A3:1 F3:.5 D3 A2' | C3:.5' F3 A3 D4:1 C4:.5 A3' F3", .69)
+    s.line('choir', 24, 'Bb3+D4:4 | C4+E4:4 | A3+F4:4 | C4+F4:3 r:1', [.44, .63, .56, .65, .41])
+    s.line('violins', 28, 'D5:2.5 C5:.5 Bb4:1 | G4:2 E4:1 G4:1 | D5:2 Bb4:2 | C#5:3 r:1',
+           [.59, .68, .62, .71, .37])
+    s.line('horns', 28, 'F4:3 D4:1 | E4:2 C4:2 | G3:2 D4:2 | E4:3 r:1', [.48, .68, .59, .72, .34])
+    s.line('violins2', 27, 'r:2 A4:2 | F4:4 G4:4 | Bb4:2 G4:2 | A4:3 r:1', [.26, .44, .53, .42, .21])
+    s.figure('cellos', 24, 6, bow, lo='C2', dyn=[.62, .55, .63, .70])
+    s.line('cellos', 30, 'G2:1.5^ D3:.5 Bb2:2 | A2:2^ E3:1 r:1', [.64, .73, .49])
+    s.figure('violas', 28, 4, '0 . 2 3 . 2 1 . | 0 . 2 3 2 . . .', lo='C3', dyn=[.45, .59, .65, .51])
+    s.bass('basses', 24, 8, [.48, .57, .51, .63, .53], lo='F1')
+    s.bass('sub', 24, 8, [.60, .65, .59, .68, .57], lo='C1')
+    s.beat('taiko', 24, 6, '9... .... 7... ..5. | 8... ..6. .... 7..4', dyn=[.80, .86, .75, .89], rate=.92)
+    s.beat('taiko', 30, 2, '9... ..6. 8... ..7. | 9... 6... 7... ....', dyn=[.85, .93, .77], rate=.92)
+    s.beat('framedrum', 24, 6, '.... 6..4 .... 5... | .... 6... ..5. ..4.', dyn=[.65, .78, .86])
+    s.beat('tomlow', 28, 3, '.... 6... .5.. ..6. | .... 6... ..6. ....', dyn=[.62, .78])
+    s.swell('swellmid', 28, dyn=.54, seconds=2.7)
 
-    # The line holds.
-    s.line('trumpets', 24, 'D5:3> C5:.5 Bb4:.5 | C5:2 G4:2 | A4:3 F4:.5 G4:.5 | A4:2 r:2 | D5:3> E5:.5 F5:.5 | E5:2 C5:2 | D5:2 Bb4:2 | C#5:4', dyn=[.84, .8, .88, .92], bite=True)
-    s.line('horns', 24, 'F4:3> E4:.5 D4:.5 | E4:2 C4:2 | D4:3 D4:.5 E4:.5 | F4:1 E4:1 D4:1 C4:1 | F4:3> G4:.5 A4:.5 | G4:2 E4:2 | G4:2 D4:2 | E4:4', dyn=[.84, .8, .88, .9], bite=True)
-    s.pad('trombones trombones trombones', 24, 8, dyn=[.66, .78], lo='F2', hi='D4', bite=True)
-    s.bass('tuba', 24, 8, dyn=.74, lo='D1')
-    s.figure('violins', 24, 8, '3 4 5 4 3 4 5 4 6 5 4 5 3 4 5 4', step=.25, dyn=[.56, .62, .7], lo='D4')
-    s.figure('violins2', 24, 8, '3 2 1 2 3 2 1 2 4 3 2 3 3 2 1 2', step=.25, dyn=[.54, .6, .68], lo='D4')
-    s.figure('violas cellos', 24, 8, chug, step=.25, dyn=.64, lo='C3')
-    s.figure('basses', 24, 8, low, step=.25, dyn=.72, lo='D1')
-    s.beat('taiko', 24, 8, '9.5.7.5.9.5.7.77', dyn=.88)
-    s.beat('bassdrum', 24, 8, '9.......7.......', dyn=.82)
-    s.beat('snare', 24, 8, '3.1181123.118133', dyn=.72)
-    s.beat('tomhigh', 24, 8, '............5.67', dyn=.8)
-    s.beat('crash', 24, 8, ('8' + '.' * 15) + '.' * 48, dyn=.86)
-    s.hit('timpani', 24, 'Bb2:3 Bb2:1 | C3:3 C3:1 | D3:3 D3:1 | C3:4 | Bb2:3 Bb2:1 | C3:3 C3:1 | G2:3 G2:1 | A2:2 A2:1 A2:1', dyn=.72)
+    # Eyes on one another. The cello leans up a semitone from the
+    # open string, and the other guitar answers from across the room.
+    s.line('sub', 32, 'D1:16', [.52, .46, .49, .56])
+    s.line('basses', 32, 'D2:4 Bb1:3 r:1 | D2:4 Bb1:3 r:1', [.31, .40, .25, .36, .27])
+    s.line('solo', 32, 'r:.5 D3:1.5 A3:2 | Bb3:1.5 G3:.5 Eb3:1 D3:1 | '
+           'F3:1.5 E3:.5 D3:1 A2:1 | Bb2:.5 Eb3:1.5 G3:2', [.41, .62, .67, .53, .58, .49, .63])
+    s.line('solo', 40, 'F3:2 D3:1 Bb2:1 | C3:1.5 E3:.5 G3:2 | A3:1 E3:1 D3:2 | C#3:2 A2:1 r:1',
+           [.60, .49, .64, .68, .56, .41])
+    s.hit('nylon', 32, "D2:1' A2:.5' D3 F3:1 A3:1' | D2:1' Bb2:.5 Eb3' G3:1 Bb3:1'", .59)
+    s.hit('nylon', 34, "D2:.5' A2' D3 E3' F3:1 A3:1 | D2:.5' Bb2 Eb3' G3 Bb3:1 G3:1", .61)
+    s.line('violas', 33, 'r:2 G3:2 | A3:4 | G3:3 r:1', [.19, .32, .26, .15], art='trem')
+    s.beat('framedrum', 33, 3, '.... ..5. .... 4... | 6... .... ..4. ....', dyn=[.44, .60])
+    s.hit('guitar', 40, climb, .70)
+    s.hit('guitar', 42, "A2:.5' E3 A3 D4 E4 D4' A3 E3 | A2:.5' E3 A3 C#4 E4' C#4' r:1", .74)
+    s.bass('basses', 40, 4, [.35, .46, .58], lo='F1')
+    s.bass('sub', 40, 4, [.55, .63, .68], lo='C1')
+    s.figure('cellos', 40, 4, bow, lo='C2', dyn=[.38, .51, .64])
+    s.line('horns', 41, 'r:2 C4:2 | E4:3 D4:1 | C#4:3 r:1', [.22, .41, .58, .49])
+    s.line('choir', 42, 'A3+D4:4 | A3+C#4:4', [.24, .50, .64])
+    s.beat('taiko', 40, 4, '7... .... .... 5... | 8... ..6. .... 6..5 | 8... ..6. 7... ..7. | 9... .... 7.65 ....',
+           dyn=[.60, .68, .76, .88], rate=.92)
+    s.roll('A2', 42, 7, [.20, .40, .70])
+    s.swell('swellmid', 44, dyn=.62, seconds=3.2)
 
-    # Between two rushes: breath, and eyes on one another.
-    s.beat('deepdrum', 32, 8, '7.......4.......', dyn=.62)
-    s.beat('bassdrum', 32, 1, '8...............', dyn=.7)
-    s.beat('frametap', 32, 8, '5..3..4.5..3..44', dyn=[.8, .6, .8])
-    s.beat('tomlow', 34, 6, '3.....3.....3.3.', dyn=[.4, .6])
-    s.figure('cellos', 32, 8, '0> . . 0 . . 2 . 0 . . 0 . . 1 .', step=.25, dyn=[.5, .42, .52], lo='C3')
-    s.figure('basses', 32, 8, '0> . . . . . . . 0 . . . . . . .', step=.25, dyn=[.6, .5, .6], lo='D1', art='pizz')
-    s.pad('violins2 violins', 32, 8, dyn=[.34, .28, .4], lo='A4', hi='A5', art='trem')
-    s.line('horn', 33, 'r:1 D4:1 Eb4:.5 Bb4:1.5 | A4:4 | r:1 D4:1 Eb4:.5 G4:1.5 | G4:4', dyn=[.5, .62, .5])
-    s.line('bassoon clarinet', 37, 'r:1 Eb3:1 F3:.5 Bb3:1.5 | A3:2 F3:2 | E3:4', dyn=[.6, .68, .6])
-    s.line('violas', 36, 'Bb3:2 D4:2 | Bb3:2 Eb4:2 | D4:2 F4:2 | E4:2 C#4:2', dyn=[.4, .55])
-    # ... and up again.
-    s.figure('cellos violas', 40, 4, chug, step=.25, dyn=[.5, .74], lo='C3')
-    s.figure('basses', 40, 4, low, step=.25, dyn=[.55, .78], lo='D1')
-    s.line('violins', 40, 'F5:2 D5:2 | G5:2 E5:2 | A5:1 G5:1 D5:1 E5:1 | C#5:1 E5:1 A5:2', dyn=[.5, .9])
-    s.line('violins2', 40, 'D5:2 Bb4:2 | E5:2 C5:2 | D5:1 E5:1 A4:1 D5:1 | A4:1 C#5:1 E5:2', dyn=[.48, .86])
-    s.line('horns', 40, 'D4:2 F4:2 | E4:2 G4:2 | E4:4 | E4:4', dyn=[.4, .86])
-    s.pad('trombones trombones', 42, 2, dyn=[.4, .84], lo='E3', hi='E4')
-    s.beat('snare', 40, 4, '2111211122113122' + '3222322243224433', dyn=[.3, .62, .8])
-    s.beat('taiko', 40, 4, '7.....5.7.....55' + '8.5.8.5.8.8.8888', dyn=[.6, .95])
-    s.roll('A2', 42, 8, [.25, .5, .9])
-    s.swell('swellmid', 44, dyn=.78)
+    # The entire call in broad strokes over the same running feet.
+    # The higher strings wait for the second half to sing the rise.
+    s.line('horns', 44, stretch(CALL, 2), [.70, .83, .72, .82, .73], shape=.04)
+    s.line('horns', 52, stretch(UNDER, 2), [.75, .82, .72, .86, .70], shape=.04)
+    s.line('violins', 44, 'r:2 D5:2 | F5:3 D5:1 | C5:4 G4:2 C5:2 | D5:4 | A4:2 F5:2 | D5:2 C5:4 G4:2',
+           [.22, .54, .45, .58, .49, .62, .51])
+    s.line('violins', 52, stretch(RISE, 2), [.65, .76, .66, .74, .79, .62], shape=.04)
+    s.line('violins2', 48, 'F4:4 A4:4 | G4:2 F4:2 | E4:3 r:1', [.35, .49, .54, .38])
+    s.line('violins2', 52, 'Bb4:4 | D4:2 E4:1 F4:1 | F4:4 C4:4 | D4:3 F4:1 | G4:2 E4:2 | A4:6 F4:2',
+           [.47, .55, .46, .58, .63, .43])
+    s.line('trombones', 44, 'D3:3^ r:1 | A2:4 | C3:3 r:1 | G2:3 r:1', [.53, .62, .49, .39])
+    s.line('trombones', 52, 'Bb2:3^ r:1 | F3:2 G3:1 A3:1 | C3:4 | F2:3 r:1',
+           [.54, .64, .51, .45])
+    s.line('trombones', 57, 'G2:2 C3:2 | D3:4^ A2:2 r:2', [.43, .61, .68, .36])
+    s.line('choir', 45, 'A3:4 | G3:8 | Bb3:4', [.32, .56, .51, .63], art='hum')
+    s.line('choir', 49, 'A3+F4:4 | G3+D4:2 A3+F4:2 | C4+G4:3 r:1', [.48, .62, .68, .54])
+    s.line('choir', 52, 'Bb3+D4+F4:4 | Bb3+D4+F4:2 G3+C4+G4:1 A3+C4+F4:1 | '
+           'F3+C4+F4:4 | A3+C4+F4:4', [.57, .73, .65, .71, .60])
+    s.line('choir', 56, 'G3+D4+Bb4:3 A3+C4+F4:1 | Bb3+D4+G4:2 C4+E4+G4:2 | '
+           'A3+F4+A4+D5:6 r:2', [.63, .73, .80, .74, .42])
+    s.figure('cellos', 44, 8, run, step=.25, lo='C2', dyn=[.67, .72, .63, .71])
+    s.figure('cellos', 52, 6, bow, lo='C2', dyn=[.70, .64, .72, .75])
+    s.line('cellos', 58, 'D2:1.5^ A2:.5 D3:2 | A2:1.5 F2:.5 D2:1 r:1', [.66, .75, .61, .49])
+    s.figure('violas', 52, 6, '0 . 2 3 . 2 0 2 | 0 . . 2 0 2 . 3', lo='C3', dyn=[.50, .61, .52, .69])
+    s.bass('sub', 44, 16, [.66, .69, .63, .70, .67, .73, .62], lo='C1')
+    s.bass('basses', 44, 16, [.58, .64, .55, .65, .59, .69, .51], lo='F1')
+    s.beat('taiko', 44, 8, stride, dyn=[.91, .83, .90, .85, .93], rate=.92)
+    s.beat('taikohi', 44, 8, answer, dyn=[.73, .81, .74, .85])
+    s.beat('anvil', 44, 8, '.... .... 6... .... | .... .... .... ....', dyn=[.67, .74], rate=.86)
+    s.beat('bassdrum', 52, 1, '9... .... .... ....', dyn=.83)
+    s.beat('taiko', 52, 2, '.... ..7. .... 8... | 9... ..6. 7... ..65', dyn=.88, rate=.92)
+    s.beat('taiko', 54, 6, '9... ..7. .... 8... | 9... 5... ..7. ..5.', dyn=[.88, .94, .97, .79], rate=.92)
+    s.beat('tomlow', 52, 8, '.... 6... .5.. ..6. | ..5. ..7. .... 5...', dyn=[.71, .82, .76])
+    s.beat('framedrum', 52, 6, answer, dyn=[.72, .89, .83])
+    s.swell('swellshort', 52, dyn=.59, seconds=2.1)
+    s.swell('swellshort', 58, dyn=.65, seconds=1.9)
 
-    # The whole theme, at half its pace, over the charge.
-    s.line('horns', 44, stretch(CALL, 2), dyn=[.86, .9], bite=True)
-    s.line('horns', 52, stretch(UNDER, 2), dyn=[.92, .86, .92], bite=True)
-    s.line('trombones', 44, stretch(CALL, 2), dyn=[.74, .78], up=-12)
-    s.line('trombones', 52, stretch(RISE, 2), dyn=[.84, .76, .82], up=-12)
-    s.line('trumpets', 52, stretch(RISE, 2), dyn=[.82, .76, .86], bite=True)
-    s.line('trumpets', 46, "r:2 G4:.5' G4:.5' C5:1> | r:4 | r:4 | r:2 F4:.5' A4:.5' C5:1> | r:4 | r:2 G4:.5' G4:.5' E5:1>", dyn=.76, bite=True)
-    s.pad('choir choir choir', 44, 16, dyn=[.4, .56, .66, .6], lo='A3', hi='F5', top=70)
-    s.figure('violins', 44, 16, '6 5 4 5 3 4 5 4 6 5 4 5 3 4 5 4', step=.25, dyn=[.58, .66, .7], lo='A3')
-    s.figure('violins2', 44, 16, '3 2 1 2 3 2 1 2 4 3 2 3 3 2 1 2', step=.25, dyn=[.56, .62, .68], lo='D4')
-    s.figure('violas cellos', 44, 16, chug, step=.25, dyn=[.64, .7], lo='C3')
-    s.figure('basses', 44, 16, low, step=.25, dyn=.72, lo='D1')
-    s.bass('tuba', 44, 16, dyn=.74, lo='D1')
-    s.beat('taiko', 44, 16, taiko * 3 + taiko2, dyn=[.88, .95])
-    s.beat('bassdrum', 44, 16, '9.......7.......', dyn=.85)
-    s.beat('snare', 44, 16, '3.1181123.118133', dyn=[.66, .78])
-    s.beat('tomlow', 52, 8, '..5...5..5..5.5.', dyn=.85)
-    s.beat('crash', 44, 16, ('8' + '.' * 15) + '.' * 48, dyn=.88)
-    s.hit('timpani', 44, 'D3:3 D3:1 | D3:2 A2:2 | C3:3 C3:1 | C3:2 G2:2 | Bb2:4 | F2:4 | G2:4 | C3:2 C3:1 C3:1 | Bb2:3 Bb2:1 | Bb2:2 D3:2 | F2:3 F2:1 | F2:2 C3:2 | G2:4 | C3:2 C3:2 | D3:3 D3:1 | D3:1 A2:1 D3:1 D3:1', dyn=.74)
+    # Steel alone. Put the low chromatic pickup on a higher course
+    # for the player who has already reached the open sixth string.
+    riff = 'D2:.5> D2:.5 r:.5 F2:.5 r:.5 D2:.5 Ab2:.5 G2:.5 | D2:.5> D2:.5 r:.5 F2:.5 r:.5 D2:.5 C2:.5 C#2:.5'
+    s.line('cellos', 60, riff + ' | ' + riff, [.68, .73, .65, .77], up=12, art='short')
+    s.hit('guitar', 60, "D2:.5>' D2' r F2' r D2' Ab2' G2' | D2:.5>' D2' r F2' r D2' C3' C#3'", .80)
+    s.hit('guitar', 62, "D2:.5>' D2' r F2' r D2' Ab2' G2' | D2:.5>' D2' r F2' r D2' C3' C#3'", .82)
+    s.line('sub', 60, 'D1:16', [.62, .66, .57, .67])
+    s.line('basses', 60, 'D2:3 r:1 | D2:2 A1:1 r:1 | D2:3 r:1 | D2:3 r:1', [.56, .47, .59, .64])
+    s.beat('taiko', 60, 4, '9.5. ..7. .... 8... | 9... ..6. ..5. ....', dyn=[.88, .80, .92], rate=.92)
+    s.beat('anvil', 60, 4, '.... .... 8... .... | .... .... 7... ..5.', dyn=[.71, .83], rate=.86)
 
-    # Steel only.
-    riff = "D2:.5> D2:.5' r:.5 F2:.5' r:.5 D2:.5' Ab2:.5> G2:.5' | D2:.5> D2:.5' r:.5 F2:.5' r:.5 D2:.5' C2:.5> C#2:.5'"
-    s.line('cellos', 60, ' | '.join([riff] * 3), dyn=[.7, .74, .8], up=12, art='short')
-    s.line('basses', 60, ' | '.join([riff] * 3), dyn=[.74, .78, .84], art='short')
-    s.line('tuba', 60, ' | '.join([riff] * 3), dyn=[.6, .64, .74], up=0, art='short')
-    s.line('trombones', 62, ' | '.join([riff] * 2), dyn=[.6, .76], up=12, art='short')
-    s.beat('taiko', 60, 6, '9.5...7.5.5.8.7.', dyn=[.85, .95])
-    s.beat('bassdrum', 60, 6, '9...............', dyn=.85)
-    s.beat('anvil', 60, 6, '....7.......7.4.', dyn=[.7, .85])
-    s.beat('tomhigh', 60, 6, '..5..5....55..6.', dyn=.8)
-    s.beat('snare', 62, 4, '1.1121111.112122', dyn=[.3, .6])
-    s.line('horns trumpets', 62, "r:1.5 A4:.5' r:2 | r:1.5 Ab4:.5' r:1 Ab4:.5' G4:.5' | r:1.5 A4:.5' r:2 | r:1.5 A4:.5' r:1 A4:.5' Bb4:.5'", dyn=[.7, .8], art='short')
-    s.line('violins violins2', 64, 'r:4 | r:2 D5:.25 E5:.25 F5:.25 G5:.25 A5:1>', dyn=.72, bite=True)
-    s.figure('cellos violas', 66, 2, chug, step=.25, dyn=[.66, .78], lo='C3')
-    s.figure('basses', 66, 2, low, step=.25, dyn=[.7, .8], lo='D1')
-    s.line('horns', 66, 'D4:2 F4:2 | E4:2 A4:2', dyn=[.5, .9], bite=True)
-    s.line('trumpets', 66, 'F4:2 Bb4:2 | A4:2 C#5:2', dyn=[.5, .88], bite=True)
-    s.bass('trombones tuba', 66, 2, dyn=[.6, .84], lo='D2')
-    s.beat('taiko', 66, 2, '9.5.7.5.9.7.8888', dyn=[.85, 1])
-    s.beat('snare', 66, 2, '4223422344334455', dyn=[.5, .8])
-    s.swell('swellshort', 68, dyn=.76)
-
-    # All of it together.
-    s.line('horns', 68, first, dyn=.9, bite=True)
-    s.line('horns', 72, second, dyn=[.94, .86], bite=True)
-    s.line('trumpets', 68, first, dyn=.82, bite=True)
-    s.line('trumpets', 72, second, dyn=[.88, .8], bite=True)
-    s.line('violins', 68, first, dyn=.88, up=12, bite=True)
-    s.line('violins', 72, second, dyn=[.92, .84], up=12, bite=True)
-    s.figure('violins2', 68, 8, '3 2 1 2 3 2 1 2 4 3 2 3 3 2 1 2', step=.25, dyn=.64, lo='D4')
-    s.pad('trombones trombones trombones', 68, 8, dyn=.74, lo='F2', hi='D4', bite=True)
-    s.bass('tuba', 68, 8, dyn=.76, lo='D1')
-    s.figure('violas cellos', 68, 8, chug, step=.25, dyn=.68, lo='C3')
-    s.figure('basses', 68, 8, low, step=.25, dyn=.74, lo='D1')
-    s.beat('taiko', 68, 8, taiko * 3 + taiko2, dyn=.95)
-    s.beat('bassdrum', 68, 8, '9.......7.......', dyn=.86)
-    s.beat('snare', 68, 8, '3.1181123.118133', dyn=.78)
-    s.beat('tomlow', 68, 8, '..5...5..5..5.5.', dyn=.85)
-    s.beat('crash', 68, 8, ('8' + '.' * 15) + '.' * 48, dyn=.88)
-    s.hit('timpani', 68, 'D3:2 D3:1 A2:1 | C3:4 | Bb2:2 F2:2 | G2:2 C3:2 | Bb2:3 Bb2:1 | C3:3 C3:1 | G2:3 A2:1 | D3:2 A2:1 D3:1', dyn=.76)
-    # The turn, back to the charge.
-    s.bass('sub', 0, 32, dyn=[.6, .68], lo='D1')
-    s.bass('sub', 42, 38, dyn=[.5, .72, .72, .72, .66], lo='D1')
-    s.line('horns trombones', 76, "Bb3:.5> r:1 Bb3:.5' D4:.5> r:1.5 | C4:.5> r:1 C4:.5' E4:.5> r:1.5 | G3:.5> r:1 Bb3:.5' D4:1> D4:1 | C#4:3 r:1", dyn=[.84, .8, .86], bite=True)
-    s.line('trumpets', 76, "F4:.5> r:1 F4:.5' Bb4:.5> r:1.5 | G4:.5> r:1 G4:.5' C5:.5> r:1.5 | D4:.5> r:1 G4:.5' Bb4:1> Bb4:1 | A4:3 r:1", dyn=[.8, .76, .84], bite=True)
-    s.figure('cellos violas', 76, 4, chug, step=.25, dyn=[.6, .72], lo='C3')
-    s.figure('basses', 76, 4, low, step=.25, dyn=[.68, .76], lo='D1')
-    s.line('violins', 78, 'Bb5:.5 A5:.5 G5:.5 F5:.5 D5:.5 C5:.5 Bb4:.5 G4:.5 | A4:.5 C#5:.5 E5:.5 G5:.5 A5:2', dyn=[.6, .74, .84])
-    s.line('violins2', 78, 'G5:.5 F5:.5 D5:.5 C5:.5 Bb4:.5 A4:.5 G4:.5 D4:.5 | E4:.5 A4:.5 C#5:.5 E5:.5 G5:2', dyn=[.56, .7, .8])
-    s.beat('taiko', 76, 4, '9..5....9..5..5.' * 2 + '9..5..7.9..5..7.' + '9.7.8.7.88889999', dyn=.9)
-    s.beat('bassdrum', 76, 4, '9...............', dyn=.82)
-    s.beat('tomlow', 78, 2, '..5...5..5..5.5.', dyn=.85)
-    s.beat('snare', 78, 2, '2111311131114233', dyn=[.5, .8])
-    s.roll('A2', 79, 4, [.4, .85])
-    s.swell('swellshort', 80, dyn=.6)
-    # As played: without the violins' turn at the tune, half the breath, and the second time round.
+    # The turn. Pull the last beat out from under the horns so the
+    # opening stroke lands cleanly, even on the second circuit.
+    s.line('horns', 76, 'D4:1.5 F4:.5 Bb3:2 | E4:1.5 G4:.5 C4:2 | Bb3:1 D4:1 G4:2 | E4:2 C#4:1 r:1',
+           [.57, .75, .67, .81, .64])
+    s.line('violins', 77, 'r:2 G4:1 C5:1 | D5:1 Bb4:.5 G4:.5 D4:2 | E4:1 A4:1 C#5:1 r:1',
+           [.24, .56, .64, .61, .41])
+    s.figure('cellos', 76, 2, run, step=.25, lo='C2', dyn=[.62, .71])
+    s.line('cellos', 78, 'G2:1^ Bb2:.5 D3:.5 G3:2 | A2:1^ C#3:1 E3:1 r:1', [.62, .74, .61])
+    s.bass('sub', 76, 4, [.62, .68, .61], lo='C1')
+    s.bass('basses', 76, 4, [.52, .62, .47], lo='F1')
+    s.hit('guitar', 76, climb, .76)
+    s.beat('taiko', 76, 2, stride, dyn=.88, rate=.92)
+    s.beat('taiko', 78, 2, '9... ..7. 8... ..6. | 9... 7.65 8... ....', dyn=[.88, .95, .82], rate=.92)
+    s.beat('tomlow', 76, 3, answer, dyn=[.65, .79])
+    s.roll('A2', 79, 3, [.35, .73])
+    s.swell('swellshort', 80, dyn=.50, seconds=1.7)
     s.keep((0, 8), (8, 16), (24, 32), (32, 36), (40, 44), (44, 60), (60, 64), (76, 80))
     return s
 
 
 def keepers():
-    s = Piece('Keepers of the Seals', bpm=76, beats=4, bars=40, over=2, hall=2.8, seed=21, level=-14.0, wet=0.5, tonic='C1', boom=1.8)
+    s = Piece('Keepers of the Seals', bpm=76, beats=4, bars=40, over=2, hall=5.0, seed=21, level=-16.9, wet=1, tonic='C1', boom=1.45)
     s.step = -2
     for bar in (0, 4, 8, 28, 32):
         s.chords(bar, WARD_H)
     s.chords(12, 'Dm:4 | Eb/D:4 | Bb7/D:4 | Gm/D:2 A:2 | Dm:4 | Bb:4 | Gm:4 | A:4')
     s.chords(20, 'Dm:4 | Dm:2 Bb7/D:2 | Eb/D:4 | Dm:4 | Gm/D:4 | Ddim7:4 | Eb:4 | A:4')
     s.chords(36, 'Dm:4 | Bb:4 | Gm:4 | Eb:2 A:2')
-    tread = '0> . 0 0 1 . 0 .'
+    # The keepers' three strokes, a beat and a half apart. Leave the
+    # second one to the fingers while the first skin is still ringing.
+    stride = '9... ..5. .... 7... | 8... .... ..5. 7..4'
+    stone = 'D3:1.5 Eb3:.5 Ab3:1 F3:.5 D3:.5 | G3:2 Bb3:1 G3:.5 Eb3:.5'
+    s.line('sub', 0, 'D1:8 | D1:6 A1:2', [.55, .64, .51, .61, .54])
+    s.line('trombones', 0, 'D3:1^ r:1 D3:1 Ab2:1 | G2:2 r:2', [.68, .53, .38])
+    s.line('basses', 0, 'D2:1^ r:1 D2:2 | D2:2.5 r:1.5 | D2:1 r:1 D2:2 | D2:2 A1:2', [.56, .47, .44, .55])
+    s.line('solo', 0, stone, [.52, .72, .60, .70, .55])
+    s.line('solo', 2, 'D3:1.5 A3:.5 B3:1 Ab3:1 | G3:1 D4:1 C#4:1 A3:.5 r:.5', [.48, .7, .63, .72, .43])
+    s.hit('nylon', 0, 'D3:.5> A3 F4 A3 Bb3:1 Ab4:.5 F4 | D3:.5 G3 Bb3 D4:1 G3:.5 Eb4:1', .67)
+    s.hit('nylon', 2, 'D3:.5 A3 F4:1 Ab3:.5 D4 B3:1 | G3:.5 D4 Bb3:1 A3:.5 E4 C#4:1', .62)
+    s.line('horn', 2, 'r:2 F4:1 D4:1 | Bb3:2 E4:1 C#4:.5 r:.5', [.26, .49, .42, .60, .33])
+    s.line('choir', 2, 'F4:4 | D4:2 C#4:2', [.24, .55, .38], art='hum')
+    s.beat('taiko', 0, 4, stride, dyn=[.88, .75, .83], rate=.93)
+    s.beat('framedrum', 1, 3, '.... 5... .... ..6. | .... 5... .5.. ..4.', dyn=[.65, .8])
+    s.beat('gong', 0, 1, '8... .... .... ....', dyn=.68, rate=.85)
+    s.hit('bells', 2, 'D5:4', .51)
 
-    # It stands up.
-    s.line('tuba basses', 0, WARD, dyn=[.78, .8], up=-12, bite=True)
-    s.line('cellos trombones', 0, WARD, dyn=[.78, .8], bite=True)
-    s.figure('violas', 0, 4, tread, dyn=.6, lo='C3')
-    s.beat('taiko', 0, 4, '8...........6.44', dyn=.8)
-    s.beat('anvil', 0, 4, '........7.......', dyn=.7)
-    s.hit('bells', 0, 'D5:4 | r:4 | D5:4 | r:4', dyn=.62)
-    s.beat('deepdrum', 0, 4, '8.......5.......', dyn=.85)
-    s.beat('gong', 0, 1, '8...............', dyn=.75)
-    s.beat('bassdrum', 0, 1, '9...............', dyn=.8)
-    s.pad('choir choir choir', 2, 2, dyn=[.2, .5], lo='D3', hi='D4', art='hum')
-    s.bass('sub', 0, 4, dyn=.55, lo='D1')
+    # The stone stands. The trombones straighten the player's lament
+    # back into the warden's exact intervals over a low, unmoving C.
+    s.bass('sub', 8, 14, [.6, .55, .64, .58, .68, .58, .4], lo='C1')
+    s.line('trombones', 8, WARD, [.62, .7, .58, .74, .65], bite=True)
+    s.figure('cellos', 8, 4, 'b> . 2 . 0 . 2 . | b> . . 2 b . 2 .', lo='C2', dyn=[.48, .55, .49, .59])
+    s.hit('nylon', 8, 'D3:.5 A3 F4:1 Bb3:.5 F4 Ab4:1 | D3:.5 G3 D4:1 G4:1 Eb4:.5 Bb3', .65)
+    s.line('violas', 8, 'F3:2 Bb3:2 | D4:3 G3:1 | A3:2 Ab3:2 | Bb3:2 A3:2', [.32, .44, .4, .49], art='trem')
+    s.line('horns', 9, 'r:2 D4:1 G4:1 | F4:2 D4:1 F4:1 | G4:2 E4:1 r:1', [.36, .58, .51, .67, .39])
+    s.line('violins', 10, 'A4:2 B4:1 Ab4:1 | G4:2 A4:1 E5:1', [.2, .39, .45, .52])
+    s.line('choir', 10, 'D4+F4:4 | D4+G4:2 C#4+E4:2', [.37, .55, .63], art='hum')
+    s.beat('taiko', 8, 4, '9... ..6. .... 7.4. | 9... .... 7..5 ..6.', dyn=[.82, .78, .88], rate=.93)
+    s.beat('taikohi', 8, 4, '.... 5... ..6. .... | .... 5... .... 5.34', dyn=[.65, .8])
+    s.beat('anvil', 8, 3, '.... .... 7... .... | .... .... .... ....', dyn=.77, rate=.84)
+    s.roll('A2', 11, 2, [.21, .67], at=2)
+    s.swell('swellmid', 12, dyn=.49, seconds=3.5)
 
-    # It walks.
-    s.bass('sub', 4, 16, dyn=[.64, .72], lo='D1')
-    s.bass('sub', 28, 12, dyn=[.78, .78, .6], lo='D1')
-    s.figure('cellos', 4, 8, tread, dyn=[.62, .72], lo='C3')
-    s.figure('violas', 8, 4, tread, dyn=[.56, .66], lo='C3')
-    s.figure('basses', 4, 8, 'b> . b b b . b .', dyn=[.68, .76], lo='D1')
-    s.line('tuba', 4, WARD, dyn=[.74, .8], up=-12, bite=True)
-    s.line('trombones', 4, WARD, dyn=[.76, .82], bite=True)
-    s.line('tuba', 8, WARD, dyn=[.78, .84], up=-12, bite=True)
-    s.line('trombones', 8, WARD, dyn=[.8, .86], bite=True)
-    s.line('horns', 8, 'F3:1.5 G3:.5 Bb3:2 | Bb3:3 Bb3:.5 Bb3:.5 | F3:1.5 G3:.5 B3:1 D4:1 | D4:2 C#4:2', dyn=[.74, .84], bite=True)
-    s.line('violins violins2', 8, 'D5:2 Bb4:2 | Bb4:3 Bb4:1 | A4:2 Ab4:1 F4:1 | G4:2 E4:2', dyn=[.5, .6, .66], art='trem')
-    s.beat('deepdrum', 4, 8, '9.......6.....5.', dyn=.9)
-    s.beat('taiko', 4, 8, '....7.......7.44', dyn=[.75, .88])
-    s.beat('anvil', 4, 8, '........8.......', dyn=[.72, .82])
-    s.hit('timpani', 4, 'D3:3 D3:1 | D3:2 D3:2 | D3:3 D3:1 | D3:2 A2:2 | D3:3 D3:1 | D3:2 D3:2 | D3:3 D3:1 | D3:2 A2:1 A2:1', dyn=.68)
-    s.roll('A2', 11, 2, [.4, .8], at=2)
-    s.hit('bells', 8, 'D5:4 | r:4 | D5:4 | r:4', dyn=.6)
-    s.swell('swellmid', 12, dyn=.66)
+    # Thorn. The horns can still sing the travelling call. It comes
+    # back a semitone short as each new shoot winds around the melody.
+    s.line('horns', 12, 'D4:1.5 E4:.5 A4:2 | G4:3 F4:.5 Eb4:.5 | D4:1.5 F4:.5 Ab4:2 | G4:2 E4:1 C#4:.5 r:.5',
+           [.64, .79, .63, .72, .76, .53])
+    s.line('choir', 12, 'D4+A4:4 | G4+Bb4:3 r:1 | D4+Ab4:4 | Bb3+D4:2 A3+E4:2', [.54, .7, .49, .72, .62])
+    s.line('violins', 12, 'r:2 D5:1.5 F5:.5 | Bb5:2 G5:2 | Ab5:1.5 F5:.5 D5:2 | Bb4:2 C#5:2',
+           [.22, .48, .53, .41, .49])
+    s.line('violins2', 12, 'A4:4 | Bb4:3 G4:1 | F4:2 Ab4:2 | G4:2 A4:2', [.31, .49, .38, .43], art='trem')
+    s.line('basses', 12, 'D2:3 r:1 | D2:4 | D2:3 r:1 | D2:2 A1:2', [.51, .45, .55, .49])
+    s.figure('cellos', 12, 4, 'b> . 2 3 . 2 b . | b> . 2 . b> . 1 2', lo='C2', dyn=[.52, .57, .49, .57])
+    s.line('solo', 16, 'A3:1.5 Bb3:.5 D4:2 | F4:1.5 D4:.5 Bb3:1 D4:1 | '
+           'Bb3:1.5 A3:.5 G3:1 D4:1 | E4:1.5 C#4:.5 A3:1 r:1', [.56, .78, .66, .71, .59, .41])
+    s.line('horns', 16, 'r:2 D3:1 A3:1 | Bb3:2 F4:2 | G4:2 D4:2 | A4:2 C#4:1 r:1', [.36, .56, .48, .64, .71, .35])
+    s.hit('nylon', 16, 'D3:.5 A3 F4:1 D4:.5 A3 F4:1 | Bb2:.5 F3 D4:1 Bb3:.5 F3 D4:1', .68)
+    s.hit('nylon', 18, 'G2:.5 D3 D4:1 G4:.5 D4 Bb3:1 | A2:.5 E3 C#4:1 E4:1 A3:1', .63)
+    s.bass('basses', 16, 4, [.44, .56, .51, .60], lo='C2')
+    s.line('violas', 16, 'F3:2 A3:2 | F3:3 D4:1 | G3:2 D4:2 | C#4:3 r:1', [.31, .43, .37, .48, .25])
+    s.line('violins', 17, 'r:2 D5:1 F5:1 | G5:2 Bb5:2 | A5:3 r:1', [.25, .49, .54, .41, .23])
+    s.line('choir', 17, 'D4+F4:4 | D4+G4:4 | C#4+E4+A4:3 r:1', [.37, .58, .66, .71, .31])
+    s.beat('taiko', 12, 8, stride, dyn=[.87, .8, .75, .84, .88], rate=.93)
+    s.beat('tomlow', 12, 8, '.... 5... ..6. .... | .... ..5. .... 5.45', dyn=[.73, .61, .76])
+    s.beat('anvil', 15, 5, '.... .... 7... .... | .... .... .... ....', dyn=[.7, .78], rate=.84)
+    s.beat('bassdrum', 12, 6, '8... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... ....', dyn=.67)
 
-    # The seal's own song. The horns try the theme; it is pulled down each time.
-    s.pad('choir choir choir choir', 12, 8, dyn=[.74, .7, .82, .86], lo='D3', hi='F5', top=69)
-    s.pad('organ organ organ', 12, 8, dyn=[.5, .6], lo='D3', hi='D5')
-    s.line('horns', 12, 'D4:1.5 E4:.5 A4:2 | G4:3 F4:.5 Eb4:.5 | D4:1.5 F4:.5 Ab4:2 | G4:2 E4:1 C#4:1 | A3:1.5 Bb3:.5 D4:2 | F4:2 D4:2 | Bb4:1.5 A4:.5 G4:2 | A4:2 C#4:2', dyn=[.8, .76, .84, .9], bite=True)
-    s.line('trumpets', 16, 'r:2 D4:1 F4:1 | Bb4:3 A4:1 | G4:2 D5:2 | C#5:3 r:1', dyn=[.6, .84], bite=True)
-    s.pad('trombones trombones', 12, 8, dyn=[.6, .72], lo='F2', hi='D4', bite=True)
-    s.bass('tuba basses', 12, 8, dyn=[.7, .8], lo='D1')
-    s.figure('cellos violas', 12, 8, '0> 2 3 2 0> 2 3 2', dyn=[.58, .68], lo='C3')
-    s.line('violins', 12, 'A5:4 | Bb5:4 | Ab5:4 | G5:2 E5:2 | F5:4 | D5:2 F5:2 | G5:2 Bb5:2 | A5:4', dyn=[.56, .6, .72], art='trem')
-    s.line('violins2', 12, 'F5:4 | G5:4 | F5:4 | D5:2 C#5:2 | D5:4 | Bb4:2 D5:2 | D5:2 G5:2 | E5:4', dyn=[.54, .58, .7], art='trem')
-    s.beat('deepdrum', 12, 8, '9.......6.......', dyn=.9)
-    s.beat('taiko', 12, 8, '....6...5...7.55', dyn=[.75, .9])
-    s.beat('crash', 12, 8, ('7' + '.' * 15) + '.' * 48, dyn=.8)
-    s.beat('anvil', 16, 4, '....6.......8...', dyn=.8)
-    s.hit('timpani', 12, 'D3:3 D3:1 | D3:3 D3:1 | D3:3 D3:1 | D3:2 A2:2 | D3:3 D3:1 | Bb2:3 Bb2:1 | G2:3 G2:1 | A2:2 A2:1 A2:1', dyn=.7)
+    # Iron. The empty armour ticks. The second time the cello reaches
+    # for the fifth it finds the diminished one, and the clock runs out.
+    s.line('solo', 20, 'D3:1.5 E3:.5 A3:1 F3:.5 D3:.5 | D3:1.5 Eb3:.5 Ab3:2', [.58, .69, .47, .71, .62])
+    s.hit('nylon', 20, 'D3:.5 A3:1 D4:.5 F4:1 A3:.5 F4 | D3:.5 A3:1 F4:.5 Ab3:.5 Bb3 D4:1', .63)
+    s.line('choir', 20, 'D4+A4:4 | F4:4', [.27, .46, .29], art='hum')
+    s.beat('frametap', 20, 2, '6... 4... 6... 4.5.', dyn=[.66, .81])
+    s.beat('taiko', 20, 2, '8... .... .... .... | 7... .... .... 5...', dyn=[.65, .52], rate=.93)
+    s.hit('bells', 20, 'D5:4', .55)
+    s.bass('sub', 26, 10, [.48, .63, .56, .68, .54], lo='C1')
+    s.line('solo', 26, 'G3:1.5 Bb3:.5 Eb4:1 D4:.5 Bb3:.5 | A3:1 C#4:1 E4:1 r:1', [.53, .72, .6, .69, .45])
+    s.hit('nylon', 26, 'Eb3:.5 Bb3 G4:1 Eb4:.5 Bb3 G3:1 | A2:.5 E3 A3 C#4 E4:2', .65)
+    s.line('horns', 26, 'r:1 G3:1 Bb3:2 | C#4:1 E4:2 r:1', [.29, .51, .46, .68, .41])
+    s.line('violins2', 26, 'Bb4:2 G5:2 | E5:3 r:1', [.23, .35, .57], art='trem')
+    s.beat('frametap', 26, 2, '6... 4... 6.4. 5.45', dyn=[.74, .82])
+    s.beat('taiko', 26, 2, '9... .... ..5. .... | 7... ..6. 7.5. .567', dyn=[.59, .91], rate=.93)
+    s.roll('A2', 27, 3, [.24, .74], at=1)
+    s.swell('swelllong', 28, dyn=.61, seconds=4.9)
 
-    # It waits. Something ticks.
-    s.beat('gong', 20, 1, '7...............', dyn=.72)
-    s.beat('deepdrum', 20, 8, '8...............', dyn=[.8, .6, .8])
-    s.beat('frametap', 20, 8, '4...2...4...2.3.', dyn=[.6, .8])
-    s.hit('bells', 20, 'D5:4 | r:4 | D5:4 | r:4 | D5:4 | r:4 | Eb5:4 | r:4', dyn=.52)
-    s.line('bassoon', 20, 'r:4 | D3:1.5 Eb3:.5 Ab3:2 | G3:3 F3:.5 Eb3:.5 | D3:4 | r:4', dyn=[.5, .66, .5])
-    s.line('cello', 24, 'D3:1.5 Eb3:.5 Bb3:2 | Ab3:3 G3:.5 F3:.5 | Eb3:2 G3:2 | A3:4', dyn=[.55, .72, .7])
-    s.bass('basses', 20, 8, dyn=[.4, .34, .5, .66], lo='D1', art='trem')
-    s.bass('sub', 20, 8, dyn=[.5, .4, .55], lo='D1')
-    s.pad('choir choir choir', 20, 8, dyn=[.46, .34, .4, .62], lo='D3', hi='D4', art='hum')
-    s.pad('violins2 violins', 22, 6, dyn=[.14, .3, .6], lo='A4', hi='Bb5', art='trem')
-    s.hit('harp', 20, 'D2:4 | D2:4 | Eb2:4 | D2:4 | D2:4 | D2:4 | Eb2:4 | A1:4', dyn=.6)
-    s.line('horns', 26, 'G3:2 Bb3:2 | A3:2 C#4:2', dyn=[.3, .8])
-    s.pad('trombones trombones', 26, 2, dyn=[.3, .78], lo='G2', hi='C4')
-    s.roll('A2', 27, 4, [.2, .85])
-    s.beat('taiko', 27, 1, '4...5...6.6.7777', dyn=[.6, 1])
-    s.swell('swelllong', 28, dyn=.74)
-    s.swell('drumrise', 28, dyn=.62, seconds=3)
+    # All three seals. The bells toll over the head of the tune. The
+    # horns move from the half step of the ward to the minor third.
+    s.line('trombones', 28, WARD, [.76, .81, .68, .82, .69], bite=True)
+    s.line('horns', 28, 'D4:1.5 Eb4:.5 D4:2 | Bb3:2 D4:1 G4:1 | D4:1.5 F4:.5 Ab4:1 D4:1 | G4:2 E4:1 r:1',
+           [.69, .76, .62, .8, .63])
+    s.line('cellos', 32, WARD, [.71, .78, .64, .76, .54], bite=True)
+    s.line('horns', 32, 'F4:1.5 A4:.5 Ab4:2 | G4:1.5 Bb4:.5 D5:1 Bb4:1 | A4:1.5 F4:.5 Ab4:1 D4:1 | Bb4:2 A4:1 r:1',
+           [.66, .77, .81, .72, .78, .54])
+    s.line('violins', 28, 'A5:2 Ab5:2 | G5:1.5 D5:.5 Bb4:1 Eb5:1 | F5:2 Ab5:1 B5:1 | Bb5:2 A5:2',
+           [.47, .56, .43, .58, .52])
+    s.line('violins', 32, 'D5:1.5 E5:.5 F5:2 | G5:3 Bb5:1 | A5:2 Ab5:2 | G5:2 E5:1 r:1',
+           [.48, .57, .63, .58, .45, .2])
+    s.line('violins2', 28, 'F4:4 | D4:3 Eb4:1 | A4:2 F4:2 | D4:2 E4:2', [.31, .5, .4, .54], art='trem')
+    s.line('violas', 32, 'F3:2 Bb3:2 | G3:3 Bb3:1 | A3:2 Ab3:2 | G3:2 E3:1 r:1', [.43, .54, .51, .27])
+    s.line('choir', 28, 'F4+A4:2 D4+Ab4:2 | D4+G4:3 Eb4+G4:1 | F4+A4:2 F4+B4:2 | D4+Bb4:2 C#4+A4:2',
+           [.59, .74, .65, .78, .70])
+    s.line('choir', 32, 'D4+F4+A4:2 D4+F4+Ab4:2 | Bb3+D4+G4:3 r:1 | F4+A4:2 F4+Ab4:2 | D4+G4:2 C#4+E4:1 r:1',
+           [.67, .79, .71, .82, .42])
+    s.figure('cellos', 28, 4, 'b> . 2 . 0 . 2 . | b> . . 2 b . 1 2', lo='C2', dyn=[.57, .52, .59])
+    s.line('basses', 32, 'D2:1^ r:1 D2:2 | D2:2.5 r:1.5 | D2:1^ r:1 D2:2 | D2:2 A1:1 r:1', [.59, .52, .57, .32])
+    s.beat('taiko', 28, 8, '9... ..6. .... 8.45 | 9... ..5. 7... ..6.', dyn=[.91, .83, .92, .88, .74], rate=.93)
+    s.beat('taikohi', 28, 7, '.... 5... ..6. .... | .... 6... ..5. 6.45', dyn=[.7, .79, .68, .81])
+    s.beat('anvil', 28, 7, '.... .... 8... .... | .... .... .... ..6.', dyn=[.76, .69, .82], rate=.84)
+    s.hit('bells', 28, 'D5:4 | r:4 | D5:4 | r:4 | D5:4', .68)
+    s.beat('gong', 28, 1, '8... .... .... ....', dyn=.76, rate=.85)
+    s.beat('bassdrum', 28, 7, '8... .... .... .... | .... .... .... ....', dyn=[.68, .62, .71])
 
-    # The weight of it.
-    for bar in (28, 32):
-        s.line('trombones', bar, WARD, dyn=[.95, 1], bite=True)
-        s.line('tuba', bar, WARD, dyn=[.84, .9], up=-12, bite=True)
-        s.line('cellos', bar, WARD, dyn=[.8, .86], bite=True)
-        s.hit('bells', bar, 'D5:4 | r:4 | D5:4 | r:4', dyn=.72)
-    s.line('horns', 28, 'D4:1.5 E4:.5 D4:2 | Bb3:3 C4:.5 Bb3:.5 | D4:1.5 E4:.5 F4:1 Ab4:1 | G4:2 E4:2', dyn=[.84, .9], bite=True)
-    s.line('horns', 32, 'F4:1.5 G4:.5 F4:2 | D4:3 D4:.5 Bb3:.5 | A4:1.5 A4:.5 Ab4:1 D4:1 | Bb4:2 A4:2', dyn=[.88, .94], bite=True)
-    s.line('trumpets', 32, 'D5:1.5 E5:.5 D5:2 | Bb4:3 C5:.5 Bb4:.5 | D5:1.5 E5:.5 F5:1 D5:1 | D5:2 C#5:2', dyn=[.8, .88], bite=True)
-    s.line('violins', 28, 'A5:2 Ab5:2 | G5:3 G5:1 | F5:2 B5:2 | Bb5:2 A5:2 | A5:2 Bb5:2 | G5:3 G5:1 | F5:2 Ab5:2 | G5:2 E5:2', dyn=[.74, .86], bite=True)
-    s.line('violins2', 28, 'F5:2 F5:2 | D5:3 Eb5:1 | D5:2 Ab5:2 | G5:2 E5:2 | F5:2 F5:2 | D5:3 Eb5:1 | D5:2 F5:2 | D5:2 C#5:2', dyn=[.72, .84], bite=True)
-    s.pad('choir choir choir choir', 28, 8, dyn=[.84, .94], lo='D3', hi='F5', top=70)
-    s.pad('organ organ organ', 28, 8, dyn=[.66, .76], lo='D3', hi='D5')
-    s.bass('pedal', 28, 8, dyn=.7, lo='D1')
-    s.figure('violas', 28, 8, '0> 0 2 0 3> 0 2 1', dyn=[.68, .76], lo='C3')
-    s.figure('basses', 28, 8, 'b> . b b b . b b', dyn=[.8, .86], lo='D1')
-    s.beat('deepdrum', 28, 8, '9.......7.....6.', dyn=.95)
-    s.beat('taiko', 28, 8, '6...8...6.5.8.77', dyn=[.88, .98])
-    s.beat('anvil', 28, 8, '........9.......', dyn=.88)
-    s.beat('crash', 28, 8, ('8' + '.' * 15) + '.' * 16, dyn=.86)
-    s.beat('gong', 28, 1, '8...............', dyn=.75)
-    s.hit('timpani', 28, 'D3:3 D3:1 | D3:2 D3:1 D3:1 | D3:3 D3:1 | D3:2 A2:1 A2:1 | D3:3 D3:1 | D3:2 D3:1 D3:1 | D3:3 D3:1 | D3:2 A2:1 A2:1', dyn=.78)
-
-    # Down again, step by step, to where it began.
-    s.line('horns trombones', 36, 'A3:2 F3:2 | F3:2 D3:2 | D3:2 Bb2:2 | G3:2 E3:2', dyn=[.84, .66, .5], bite=True)
-    s.line('tuba basses', 36, 'D2:4 | Bb1:4 | G1:4 | Eb1:2 A1:2', dyn=[.82, .7, .58], bite=True, up=0)
-    s.figure('cellos violas', 36, 4, tread, dyn=[.7, .46], lo='C3')
-    s.pad('choir choir choir', 36, 4, dyn=[.78, .5, .36], lo='D3', hi='A4')
-    s.line('violins violins2', 36, 'D5:2 F5:2 | D5:4 | Bb4:4 | G4:2 C#5:2', dyn=[.66, .5, .4], art='trem')
-    s.beat('deepdrum', 36, 4, '9.......6.......', dyn=[.9, .7])
-    s.beat('taiko', 36, 4, '....7.......6.4.', dyn=[.85, .6])
-    s.beat('anvil', 36, 4, '........7.......', dyn=[.75, .5])
-    s.roll('A2', 39, 2, [.3, .6], at=2)
-    # As played: less of the walk and of the wait, and from its height straight back to the start.
+    # Drop back to the thumb just before the stone lands again.
+    s.hit('nylon', 35, 'r:2 A3:.5 E4 C#4 A3', .69)
     s.keep((0, 4), (8, 12), (12, 20), (20, 22), (26, 28), (28, 36))
     return s
 
@@ -499,391 +558,410 @@ BOSS = dict(bpm=72, beats=4, hall=3.0, over=1)
 
 
 def warden1():
-    s = Piece('The Stair-warden I', bars=36, seed=31, level=-15.0, wet=1.5, **BOSS)
-    s.chords(0, 'D5:4 | Bb7/D:4 | Gm/D:4 | Gm/D:4 | Dm:4 | Ddim7:4 | Gm/D:4 | A:4')
-    s.chords(8, 'Dm:4 | Bb7/D:4 | Gm/D:4 | Gm/D:2 Eb/D:2 | Dm:4 | Ddim7:4 | Gm/D:4 | A:4')
-    s.chords(16, 'D5:4 | D5:4 | Bbmaj7:4 | Asus4:4')
+    s = Piece('The Stair-warden I', bars=36, seed=31, level=-16.9, wet=1, boom=1.18, **{**BOSS, 'hall': 5.9})
+    s.trim.update(choir=1.1, sub=-1.4)
+    s.chords(8, 'Dm:3 Eb/D:1 | Bb7/D:4 | Gm/D:4 | Gm/D:2 Ebadd9/D:2')
+    s.chords(12, 'Dm:3 Eb/D:1 | Ddim7:4 | Gm/D:4 | Asus4:2 A:2')
+    s.chords(16, 'Dsus2:4 | Dsus4:2 Dsus2:2 | Bbmaj7:4 | Asus4:4')
     s.chords(20, WARD_H)
     s.chords(24, WARD_H)
-    s.chords(28, 'Dm:4 | C:4 | Ddim7:4 | Gm/D:4 | Dm:4 | Eb/D:4 | D5:4 | D5:4')
+    s.chords(28, 'Dmadd9 Cadd9 Ddim7 | Gm/D:3 Ebadd9/D:1 | Dm:4 Eb/D D5 D5')
 
-    # It has always stood here. Its pulse never changes.
-    s.beat('deepdrum', 0, 36, '8.....5.........', dyn=[.66, .62, .78, .66, .84, .7, .64])
-    s.bass('sub', 0, 36, dyn=.5, lo='D1')
-    s.bass('pedal', 0, 8, dyn=[.46, .52], lo='D1')
-    s.bass('pedal', 8, 12, dyn=[.5, .6, .44], lo='D1')
-    s.bass('pedal', 20, 16, dyn=[.6, .72, .5, .46], lo='D1')
-    s.beat('gong', 0, 1, '5...............', dyn=.75)
-    s.hit('bells', 0, 'D5:4 | r:4 | r:4 | r:4 | D5:4 | r:4 | r:4 | r:4', dyn=.5)
-    s.line('basses', 0, stretch(WARD, 2), dyn=[.5, .6, .55], up=-12)
-    s.line('cellos', 0, stretch(WARD, 2), dyn=[.44, .56, .5])
-    s.line('tuba', 4, 'D2:3 Eb2:1 | Ab2:4 | G2:4 | A2:4', dyn=[.36, .5])
-    s.pad('choir choir', 2, 6, dyn=[.16, .36, .42], lo='D3', hi='A3', art='hum')
-    s.line('bowed', 2, 'A5:4 | r:4 | Ab5:4 | r:4 | Bb5:4 | A5:4', dyn=[.5, .6])
+    # The ward. Three worn steps, three strokes. The second lands a beat and a half
+    # after the first throughout the rite, even when all that is left is a finger tap.
+    s.line('sub', 8, 'D1:16 D1:12 A1:4', [.53, .61, .55, .64, .57, .39])
+    s.line('basses', 8, 'D2:3 r:1 | F2:3 D2:1 | G2:2 D2:2 | Bb1:2 G2:2 | '
+           'D2:3 r:1 | F2:2 Ab2:2 | G2:3 D2:1 | A1:3 r:1', [.41, .48, .34, .49, .44, .54, .33])
+    s.beat('taiko', 8, 8, '9... ..6. .... 5... | 8... ..5. .... .... | 9... ..7. .... 5... | 7... ..5. .... ..43',
+           dyn=[.78, .66, .72, .81, .54], rate=.82)
+    s.beat('framedrum', 8, 8, '.... ..5. ...3 6..4 | ..3. ..4. .... 7...', dyn=[.58, .70, .63])
+    s.beat('gong', 8, 1, '8... .... .... ....', dyn=.72)
+    s.hit('bells', 8, 'D5:4', .62)
+    s.hit('bells', 12, 'D4:4', .56)
+    s.swell('gongroll', 12, dyn=.45, seconds=3.8)
 
-    # The choir of the stair.
-    s.beat('gong', 8, 1, '7...............', dyn=.75)
-    s.beat('bassdrum', 8, 1, '9...............', dyn=.78)
-    s.beat('taiko', 8, 8, '7...............', dyn=.62)
-    s.line('trombones', 8, stretch(WARD, 2), dyn=[.72, .74, .66])
-    s.line('tuba', 8, stretch(WARD, 2), dyn=[.68, .66], up=-12)
-    s.pad('choir choir choir choir', 8, 8, dyn=[.66, .7, .74, .56], lo='D3', hi='D5', top=65)
-    s.pad('organ organ', 8, 8, dyn=[.36, .5], lo='D3', hi='A4')
-    s.line('violins', 8, 'A5:4 | Ab5:4 | G5:4 | G5:2 Eb5:2 | F5:4 | Ab5:4 | G5:4 | E5:4', dyn=[.3, .42, .46, .3], art='trem')
-    s.line('violins2', 8, 'D5:4 | D5:4 | D5:4 | D5:2 Bb4:2 | D5:4 | B4:4 | D5:4 | C#5:4', dyn=[.28, .4, .44, .28], art='trem')
-    s.bass('basses cellos', 8, 8, dyn=[.5, .6, .5], lo='D2')
-    s.hit('bells', 8, 'D5:4 | r:4 | r:4 | r:4 | D5:4 | r:4 | r:4 | r:4', dyn=.56)
-    s.hit('timpani', 8, 'D3:4 | r:4 | D3:4 | r:2 D3:2 | D3:4 | r:4 | D3:4 | A2:4', dyn=.5)
-    s.swell('gongroll', 12, dyn=.5)
+    # The cellist gives the Warden its name, taking twice as long to say it.
+    # Men at the foot of the stair, women high above it. Each new verse enters earlier.
+    s.line('solo', 8, stretch(WARD, 2), [.62, .75, .65, .59, .77, .72, .81, .53], shape=.065)
+    s.line('choir', 8, 'D3+A3:2.5 r:.5 Bb2+G3:1 | Bb2+F3:3 r:1 | G2+Bb3:4 | G2+G3:2 Bb2+Eb3:2',
+           [.44, .59, .46, .64, .45], art='hum')
+    s.line('choir', 9, 'r:1 F4:2 Ab4:1 | Bb4:2 D5:1 Bb4:1 | G4:2 F4:1 Eb4:1 | F4:2.5 r:1.5',
+           [.31, .58, .67, .55, .35])
+    s.line('horn', 9, 'r:2 D4:2 | Bb3:2 G3:1 D3:1 | G3:2 Eb3:1 r:1',
+           [.32, .51, .41, .28])
+    s.line('choir', 12, 'D3+A3:3 Eb3+G3:1 | F3+B3:3 r:1 | G3+D4:4 | A3+E4:3 r:1',
+           [.46, .62, .57, .65, .32], art='hum')
+    s.line('choir', 12, 'r:.5 A4:2.5 Bb4:1 | Ab4:2 F4:2 | G4:1.5 Bb4:.5 D5:2 | D5:2 C#5:1 r:1',
+           [.39, .62, .49, .71, .58, .23])
+    s.line('horns', 12, 'F3:3 G3:1 | D4:2 Ab3:1 r:1 | Bb3:2 G3:1 D4:1 | E4:2 A3:1 r:1',
+           [.36, .55, .46, .61, .42, .26])
+    s.line('violins', 11, 'r:2 G5:2 | A5:3 G5:1 | F5:2 Ab5:2 | G5:4 E5:3 r:1',
+           [.14, .36, .48, .31, .12], art='trem')
+    s.line('bowed', 8, 'A5:3 r:1 | Ab5:4 | G5:3 r:1', [.31, .52, .29])
+    s.hit('nylon', 10, "G2:.5 D3 Bb3 D4 G4:1 D4:1 | G2:1 Bb2:.5 D3' Eb3:.5 Bb3 G4:1", .51)
+    s.hit('nylon', 14, "G2:.5 D3 G3 Bb3 D4:1 G4:1 | A2:.5 E3 A3 D4' C#4:1 r:1", .54)
 
-    # Someone climbs. Nothing answers.
-    s.line('violin', 16, 'r:1 D5:1 E5:.5 A5:1.5 | G5:2 E5:2 | D5:1 F5:.5 A5:2.5 | D5:2 E5:2', dyn=[.55, .62, .5])
-    s.pad('violas violins2', 16, 4, dyn=[.16, .24, .18], lo='A3', hi='A4')
-    s.bass('cellos', 16, 4, dyn=[.26, .3], lo='D2')
-    s.hit('harp', 16, 'D3:4 | A2:4 | Bb2:4 | A2:4', dyn=.44)
-    s.beat('gong', 19, 1, '........4.......', dyn=.7)
+    # A human hand on the stone. Its step and fourth are both whole again.
+    s.line('sub', 16, 'D1:8 Bb1:4 A1:3 r:1', [.33, .49, .41, .53, .32])
+    s.line('solo', 16, 'r:.5 D3:1 E3:.5 A3:2 | G3:1.5 D3:.5 E3:1 A2:.5 r:.5 | '
+           'Bb2:1.5 D3:.5 F3:1 A3:1 | E3:1.5 D3:.5 A2:1 r:1', [.39, .65, .52, .37, .67, .53, .24])
+    s.hit('nylon', 16, 'A2:.5 D3 A3 E4 A4:.75 E4:.25 A3:1 | G2:.5 D3 A3 D4 E4:.5 A3 D3:1', .60)
+    s.hit('nylon', 18, 'Bb2:.75 F3:.25 A3:.5 D4 F4:1 D4:.5 A3 | A2:.5 E3 A3 D4 E4:1 r:1', .55)
+    s.line('violin', 17, 'r:2 A4:1 D5:1 | F5:1.5 D5:.5 A4:2 | D5:2 E5:1 r:1',
+           [.21, .46, .35, .48, .18])
+    s.line('choir', 17, 'D4:7 r:1 | A3+E4:3 r:1', [.19, .39, .27, .43, .21], art='hum')
+    s.beat('frametap', 16, 4, '7... ..5. .... 6... | 7... ..5. .... ....', dyn=[.64, .73, .48])
+    s.beat('taiko', 18, 2, '7... ..5. .... .... | 6... ..4. .... ...4', dyn=[.49, .67], rate=.82)
+    s.swell('swellmid', 20, dyn=.50, seconds=3.2)
 
-    # It notices.
-    s.line('trombones', 20, WARD, dyn=[.66, .74], bite=True)
-    s.line('trombones', 24, WARD, dyn=[.78, .86], bite=True)
-    s.line('tuba', 20, WARD, dyn=[.62, .7], up=-12, bite=True)
-    s.line('tuba', 24, WARD, dyn=[.74, .82], up=-12, bite=True)
-    s.line('horns', 24, 'F3:1.5 G3:.5 Bb3:2 | Bb3:3 Bb3:.5 G3:.5 | F3:1.5 G3:.5 B3:1 D4:1 | D4:2 C#4:2', dyn=[.7, .84], bite=True)
-    s.pad('choir choir choir choir', 20, 8, dyn=[.54, .7, .84], lo='D3', hi='F5', top=68)
-    s.pad('organ organ organ', 20, 8, dyn=[.4, .62], lo='D3', hi='D5')
-    s.pad('violas violins2 violins', 20, 8, dyn=[.4, .62, .78], lo='A4', hi='Bb5', art='trem')
-    s.figure('cellos', 20, 8, '0> . . . 0 . 0 .', dyn=[.46, .66], lo='D2')
-    s.figure('basses', 20, 8, 'b> . . . b . b .', dyn=[.52, .7], lo='D1')
-    s.hit('bells', 20, 'D5:4 | r:4 | D5:4 | r:4 | D5:4 | r:4 | D5:4 | r:4', dyn=.6)
-    s.hit('timpani', 20, 'D3:3 D3:1 | D3:4 | D3:3 D3:1 | D3:2 A2:2 | D3:3 D3:1 | D3:2 D3:2 | D3:3 D3:1 | D3:2 A2:2', dyn=.64)
-    s.beat('taiko', 24, 4, '7...........5.5.', dyn=[.7, .85])
-    s.roll('A2', 27, 2, [.4, .8], at=2)
-    s.swell('swellmid', 28, dyn=.6)
+    # The ward hears. The same four bars pass from the bow to the brass.
+    # The answering voices climb to the same high D first heard on the stair.
+    s.line('sub', 20, 'D1:14 A1:2 | D1:14 A1:2', [.56, .61, .53, .64, .69, .56])
+    s.line('solo', 20, WARD, [.63, .76, .68, .80, .69])
+    s.line('horns', 20, 'r:2 F3:1 Bb3:1 | D4:2 Bb3:1 G3:1 | A3:1.5 G3:.5 F3:2 | G3:2 E3:1 r:1',
+           [.37, .59, .41, .62, .39])
+    s.line('choir', 20, 'F4:2 Bb4:1 Ab4:1 | G4:2 D4:1 Eb4:1 | F4:2 Ab4:2 | Bb4:2 A4:1 r:1',
+           [.47, .65, .48, .71, .54])
+    s.line('choir', 20, 'D3:1.5 r:.5 Bb2+F3:2 | G2+Bb3:3 Bb2+G3:1 | '
+           'F3+A3:1.5 r:.5 D3+F3:2 | G3+D4:2 A3+C#4:2', [.49, .58, .39, .65, .46], art='hum')
+    s.line('violas', 20, 'A3:1.5 r:.5 F4:2 | D4:3 Bb3:1 | F4:3 D4:1 | Bb3:2 A3:2',
+           [.25, .41, .32, .47, .31], art='trem')
+    s.line('trombones', 24, WARD, [.65, .72, .68, .79, .61], bite=True)
+    s.line('horns', 24, 'F3:1.5 G3:.5 Bb3:2 | D4:2 Bb3:1 G3:1 | F3:1.5 G3:.5 B3:1 D4:1 | D4:2 C#4:1 r:1',
+           [.51, .65, .54, .68, .46])
+    s.line('choir', 24, 'A4:1.5 G4:.5 F4:1 Ab4:1 | Bb4:2 G4:1 Eb4:1 | '
+           'A4:1.5 Bb4:.5 B4:1 D5:1 | Bb4:2 A4:1.5 r:.5', [.55, .73, .60, .74, .77, .54])
+    s.line('choir', 24, 'D4:1.5 r:.5 D4:2 | D4:3 Bb3:1 | F4:4 | G4:2 E4:1.5 r:.5',
+           [.46, .63, .57, .71, .53])
+    s.line('choir', 24, 'A3:1.5 r:.5 F3:2 | G3:3 Eb3:1 | D3:1.5 r:.5 Ab3:2 | G3:2 A3:1 r:1',
+           [.38, .57, .42, .62, .44], art='hum')
+    s.line('violins', 24, 'F5:4 | G5:3 Bb5:1 | A5:1.5 G5:.5 F5:2 | D5:2 E5:1.5 r:.5',
+           [.33, .48, .40, .55, .37], art='trem')
+    s.line('violas', 24, 'D4:1.5 r:.5 Bb3:2 | D4:3 G3:1 | A3:1.5 r:.5 B3:2 | Bb3:2 A3:1 r:1',
+           [.31, .48, .36, .53, .35])
+    s.figure('cellos', 20, 8, 'b> . 2 . 0 . b . | b> . . b . 1 1 .',
+             dyn=[.44, .49, .41, .56, .48], lo='D2')
+    s.line('basses', 24, 'D2:1.5 r:.5 F2:2 | G2:3 Bb1:1 | D2:1.5 r:.5 F2:2 | G2:2 A1:1 r:1',
+           [.44, .51, .42, .54, .36])
+    s.beat('taiko', 20, 8, '9... ..6. .... 7... | 8... ..6. ..5. 6.4. | 9... ..7. .... 7... | 8... ..5. 6... ..43',
+           dyn=[.74, .66, .79, .71, .83, .74], rate=.82)
+    s.beat('taikohi', 20, 8, '.... .... 5..3 ..4. | .... 4... .... .3.4', dyn=[.52, .65, .54, .73])
+    s.beat('framedrum', 20, 8, '.... ..6. ..4. 7..3 | ..4. ..5. ...4 6...', dyn=[.68, .74, .63, .81])
+    s.beat('bassdrum', 23, 1, '.... .... .... 7...', dyn=.64)
+    s.hit('bells', 20, 'D4:4 | r:4 | D5:4', .59)
+    s.hit('bells', 24, 'F4:4 | r:4 | D5:4', .65)
+    s.hit('timpani', 24, "D3:1' r:2 F2:1 | G2:3 Bb2:1 | D3:1' r:1 Ab2:1 B2:1 | G2:2 r:2", .58)
+    s.roll('A2', 27, 2, [.35, .64], at=2)
+    s.swell('swellshort', 28, dyn=.46, seconds=1.8)
 
-    # They climb again; the hammer falls.
-    s.line('violin', 28, 'r:1 D5:1 E5:.5 A5:1.5 | G5:1.5 F5:.5 E5:1 r:1', dyn=[.6, .7, .6])
-    s.line('horn', 28, 'A3:4 | G3:2 C4:2', dyn=[.4, .5])
-    s.pad('violas violins2', 28, 2, dyn=[.3, .4], lo='A3', hi='A4')
-    s.bass('cellos', 28, 2, dyn=[.36, .42], lo='C2')
-    s.beat('bassdrum', 30, 1, '9...............', dyn=.95)
-    s.beat('anvil', 30, 1, '9...............', dyn=.85)
-    s.beat('crash', 30, 1, '7...............', dyn=.7)
-    s.beat('gong', 30, 1, '8...............', dyn=.8)
-    s.line('trombones', 30, 'Ab3:3> r:1 | G3:3 F3:.5 Eb3:.5 | D3:4 | r:4', dyn=[.84, .6, .4], bite=True)
-    s.line('tuba', 30, 'D2:3> r:1 | D2:4 | D2:4 | r:4', dyn=[.8, .56, .4], bite=True)
-    s.pad('choir choir choir choir', 30, 4, dyn=[.78, .6, .4, .3], lo='D3', hi='D5', top=65)
-    s.pad('choir choir', 34, 2, dyn=[.26, .2], lo='D3', hi='A3', art='hum')
-    s.line('basses cellos', 30, 'D2:4 | D2:4 | D2:4 | D2:4 | D2:4 | D2:4', dyn=[.7, .5, .4, .4])
-    s.line('bowed', 32, 'A5:4 | Bb5:4 | A5:4', dyn=[.5, .56, .4])
+    # A second attempt. Leave the very last beat empty before the hammer.
+    s.line('solo', 28, 'r:.5 D3:1 E3:.5 A3:2 | G3:1.5 F3:.5 E3:1 r:1', [.40, .65, .49, .24])
+    s.line('violin', 28, 'r:1 D5:1 E5:.5 A5:1.5 | G5:1.5 F5:.5 E5:1 r:1', [.39, .57, .34])
+    s.hit('nylon', 28, "D3:.5 A3 E4' F4 A4:1 E4:1 | C3:.5 G3 C4 G4 E4:1 r:1", .54)
+    s.line('sub', 28, 'D1:4 C1:3 r:1', [.44, .51, .31])
+    s.line('horn', 28, 'A3:3 F3:1 | G3:2 C4:1 r:1', [.26, .44, .31, .16])
+    s.beat('frametap', 28, 2, '7... ..5. .... 6... | 7... ..5. .... ....', dyn=[.72, .58])
+
+    # The one metal blow. Its tritone rings through the voices on the stair.
+    s.beat('bassdrum', 30, 1, '9... .... .... ....', dyn=.83)
+    s.beat('anvil', 30, 1, '9... .... .... ....', dyn=.81)
+    s.beat('gong', 30, 1, '8... .... .... ....', dyn=.77)
+    s.line('sub', 30, 'D1:8 D1:16', [.48, .64, .52, .42, .56])
+    s.line('trombones', 30, 'Ab3:3> r:1 | G3:3 F3:.5 Eb3:.5 | D3:3 r:1', [.75, .61, .55, .30], bite=True)
+    s.line('horns', 30, 'D4:2 B3:1 r:1 | Bb3:2 D4:1 G3:1 | A3:2 F3:1 r:1', [.71, .58, .47, .29])
+    s.line('choir', 30, 'F4+B4:3 r:1 | G4+Bb4:3 G4+Eb5:1 | F4+D5:3 r:1', [.68, .76, .57, .61, .31])
+    s.line('choir', 30, 'D3+Ab3:3 r:1 | G3+D4:3 Bb3+Eb4:1 | A3+D4:3 r:1', [.61, .70, .54, .41, .30], art='hum')
+    s.line('violins', 30, 'Ab5:3 r:1 | G5:4 F5:3 r:1', [.51, .45, .35, .17], art='trem')
+    s.beat('taiko', 30, 6, '.... ..7. .... 6... | 8... ..6. .... ..4. | 8... ..5. .... 4... | 6... ..4. .... ....',
+           dyn=[.77, .65, .53, .74], rate=.82)
+    s.line('solo', 32, 'r:.5 A3:1.5 F3:1 D3:1 | Bb2:1.5 Eb3:.5 G3:1 Bb3:1 | A3:2 D3:1 A2:1 | D3:3 r:1',
+           [.42, .60, .48, .67, .45, .27])
+    s.hit('nylon', 32, 'D3:.5 A3 D4 F4 A4:1 D4:1 | Eb3:.5 G3 Bb3 G4 Eb4:1 r:1', .48)
+    s.hit('nylon', 34, 'A2:.5 D3 A3 D4 A4:1 r:1 | D3:1 A3:.5 D4 r:2', .45)
+    s.line('choir', 33, 'Eb4+Bb4:3 r:1 | D4+A4:3 r:1 | D3+A3:3 r:1', [.54, .43, .29, .47], art='hum')
+    s.line('bowed', 32, 'A5:4 Bb5:4 A5:3 r:1', [.24, .53, .38, .18])
+    s.swell('gongroll', 36, dyn=.44, seconds=2.5)
     # As played: from the choir of the stair on.
     s.keep((8, 16), (16, 20), (20, 28), (28, 36))
     return s
 
 
 def warden2():
-    s = Piece('The Stair-warden II', bars=36, seed=41, level=-14.2, wet=0.0, **{**BOSS, 'hall': 2.6})
-    stone_h = 'Dm:4 | Bb7/D:4 | Gm/D:2 Eb/D:2 | Dm:4'
-    thorn_h = 'Gm:4 | Ddim7:4 | Gm:2 Cm:2 | A:4'
-    iron_h = 'Dm:4 | Eb:4 | Dm:4 | Bb:2 A:2'
-    s.chords(s.chords(s.chords(0, stone_h), thorn_h), iron_h)
-    s.chords(s.chords(s.chords(12, 'Dm:2 Bb7/D:2 | Bb7/D:4 | Gm/D:2 Eb/D:2 | Dm:4'), thorn_h), iron_h)
-    s.chords(24, 'Dm:4 | Bb7/D:2 Gm/D:2 | Gm:4 | Ddim7:4 | Dm:4 | Eb:4')
-    s.chords(30, WARD_H)
-    s.chords(34, 'Dm:2 Bb7/D:2 | Eb:2 A:2')
-    # What never stops: a clock in sixteenths, under all three.
-    s.beat('frametap', 0, 30, '5.2.3.2.4.2.3.23', dyn=[.7, .76, .84])
+    """Stone, Thorn and Iron. Four bars each, two bars each twice, then together."""
+    s = Piece('The Stair-warden II', bars=28, seed=41, level=-16.9, wet=.8, boom=1.18,
+              **{**BOSS, 'hall': 4.8})
+    s.chords(0, 'Dm Bb7/D Gm/D:2 Eb/D:2 Dm:4 | Gm Ddim7 Gm:2 Cm:2 A:4 | Dm Eb Dm Bb:2 A:2')
+    for b in (12, 18):
+        s.chords(b, 'Dm:2 Bb7/D:2 Bb7/D:2 Gm/D:2 | Gm:4 Ddim7 | Dm Eb')
+    s.chords(24, WARD_H)
+    s.bass('sub', 0, 28, [.66, .46, .6, .72, .51, .73, .6, .76, .71], lo='D1')
+    s.beat('frametap', 0, 24, '5.2. 3.2. 4.2. 3.23', dyn=[.57, .69, .58, .74])
 
-    def stone(bar, bars, f):
-        # Slabs: everything low, all at once, and room between.
-        s.beat('deepdrum', bar, bars, '9.......6..5....', dyn=f + .12)
-        s.beat('taiko', bar, bars, '9.......7..6....', dyn=f + .05)
-        s.hit('timpani', bar, ' | '.join(['D3:2 D3:.75 D3:1.25'] * bars), dyn=f - .04)
-        s.pad('trombones trombones horns', bar, bars, dyn=f, lo='F2', hi='D4', pulse=2, bite=True)
-        s.bass('tuba', bar, bars, dyn=f, lo='D1', pulse=2, bite=True)
-        s.bass('basses cellos', bar, bars, dyn=f, lo='D2', pulse=2, bite=True)
-        s.pad('organ organ organ', bar, bars, dyn=f - .12, lo='D3', hi='C5')
-        s.bass('pedal', bar, bars, dyn=f - .1, lo='D1')
+    def stone(bar, bars, strength):
+        # Leave time for the stone to ring before the smaller stroke.
+        s.beat('deepdrum', bar, bars, '9... .... 6... ....', dyn=strength)
+        s.beat('taiko', bar, bars, '9... .... 7..5 ....', dyn=strength + .04, rate=.83)
+        bass = 'D2:8 D2:2 Eb2:2 D2:4' if bars == 4 else 'D2:1.5 r:.5 D2:6'
+        s.line('basses', bar, bass, [strength - .16, strength - .04, strength - .21], art='trem')
+        s.pad('trombones horns', bar, bars, strength - .09, lo='E3', hi='Bb3', pulse=2, bite=True)
+        s.pad('choir choir choir', bar, bars, [strength - .21, strength, strength - .13], lo='F3', hi='Bb4')
+        s.hit('timpani', bar, ' | '.join(['D3:2 D3:.75 D3:1.25'] * bars), strength - .14)
 
-    creep = ['D4 Eb4 D4 F4 Eb4 D4 C#4 D4 G4 F4 Eb4 D4 Eb4 D4 C#4 Eb4', 'D4 F4 Ab4 F4 B4 Ab4 F4 D4 Eb4 F4 Ab4 G4 F4 Eb4 D4 F4',
-             'G4 F4 Eb4 D4 G4 A4 Bb4 G4 C5 Bb4 Ab4 G4 Eb4 G4 C5 Eb5', 'E4 A4 C#5 A4 E5 C#5 A4 G4 E4 F4 E4 C#4 A3 C#4 E4 G4']
-    creep = [' '.join(n + ':.25' for n in bar.split()) for bar in creep]
+    def thorn(bar, bars, strength):
+        # A single thorny run winds around the soloist. When it returns
+        # it has climbed to the second violins, leaving the viola's range free.
+        vine = ['D4 Eb4 D4 F4 Eb4 D4 C#4 D4 G4 F4 Eb4 D4 Eb4 D4 C#4 Eb4',
+                'D4 F4 Ab4 F4 B4 Ab4 F4 D4 Eb4 F4 Ab4 G4 F4 Eb4 D4 F4',
+                'G4 F4 Eb4 D4 G4 A4 Bb4 G4 C5 Bb4 Ab4 G4 Eb4 G4 C5 Eb5',
+                'E4 A4 C#5 A4 E5 C#5 A4 G4 E4 F4 E4 C#4 A3 C#4 E4 G4']
+        turn = ' | '.join(' '.join(n + ':.25' for n in line.split()) for line in vine[:bars])
+        s.line('violas' if bar == 4 else 'violins2', bar, turn, [strength - .21, strength - .06], art='short')
+        s.figure('nylon', bar, bars, 'b 1 2 . 3 2 . 1 | b . 2 1 3 . 2 1', lo='G2', art='ring', dyn=strength)
+        s.figure('cellos', bar, bars, '0 . 2 . 1 . 2 .', dyn=strength - .09, lo='G2', art='pizz')
+        s.bass('basses', bar, bars, dyn=strength - .06, lo='G1', art='pizz')
+        s.pad('violins', bar, bars, [strength - .32, strength - .16], lo='D5', hi='Bb5', art='trem')
+        s.beat('framedrum', bar, bars, '7... .4.. ..5. .5..', dyn=strength)
 
-    def thorn(bar, bars, f, more=False):
-        # Creepers: one thin line that never leaves go, and others winding round it.
-        text = ' | '.join(creep[i % 4] for i in range(bars))
-        s.line('violas', bar, text, dyn=[f - .06, f + .08], art='short')
-        s.line('violins2', bar, text, dyn=[f - .1, f + .06], art='short', up=12 if more else 0)
-        long = 'G4:1.5 Bb4:.5 A4:.5 F#4:.5 G4:1 | Ab4:3 F4:1 | G4:1 Bb4:1 C5:1 Eb5:1 | C#5:2 A4:2'.split(' | ')
-        s.line('oboe', bar, ' | '.join(long[i % 4] for i in range(bars)), dyn=[f + .06, f + .14])
-        under = 'D3:2 Eb3:1 D3:1 | F3:2 Ab3:1 B3:1 | Bb3:1 G3:1 Eb3:1 C3:1 | E3:2 C#3:2'.split(' | ')
-        s.line('bassoon', bar, ' | '.join(under[i % 4] for i in range(bars)), dyn=[f, f + .1])
-        s.line('clarinet', bar, ' | '.join(under[i % 4] for i in range(bars)), dyn=[f - .06, f + .06], up=12)
-        s.figure('cellos', bar, bars, '0 . 1 . 2 . 1 .', dyn=f - .04, lo='G2', art='pizz')
-        s.bass('basses', bar, bars, dyn=f, lo='G1', pulse=2, art='pizz')
-        s.figure('harp', bar, bars, '0 1 2 3 4 3 2 1', dyn=f - .04, lo='G3', art='ring')
-        s.pad('violins', bar, bars, dyn=[f - .26, f - .1], lo='D5', hi='Bb5', art='trem')
+    def iron(bar, bars, strength):
+        # Let the two hammers answer one another across the hall.
+        s.beat('anvil', bar, bars, '8... ..6. 7... ..5.', dyn=strength + .1)
+        s.beat('anvilhi', bar, bars, '...6 .... ...7 ....', dyn=strength + .05)
+        s.beat('taiko', bar, bars, '9... ..7. 8... ..65', dyn=strength + .04)
+        s.beat('tomlow', bar, bars, '8..6 ..7. ..5. ..67', dyn=strength)
+        s.figure('cellos', bar, bars, '0> 0 . 2 0 . 0 2 0> 0 . 1 0 . 1 2', step=.25, dyn=strength - .08, lo='D2')
+        s.bass('basses', bar, bars, dyn=strength - .1, lo='D1', bite=True)
+        s.pad('violas violins2', bar, bars, [strength - .21, strength - .07], lo='F3', hi='A4')
+        s.bass('trombones', bar, bars, dyn=strength - .15, lo='D2', pulse=2)
 
-    def iron(bar, bars, f):
-        # The forge: hammers in sixteenths, short brass.
-        s.beat('anvil', bar, bars, '8..5..6.8..5.66.', dyn=f + .1)
-        s.beat('anvilhi', bar, bars, '..3..3....3..3..', dyn=f + .05)
-        s.beat('snare', bar, bars, '6.2262226.226266', dyn=f - .04)
-        s.beat('tomlow', bar, bars, '8..6..7.8..6..77', dyn=f + .08)
-        s.figure('cellos violas', bar, bars, '0> 0 0 0 0> 0 0 0 0> 0 0 0 0> 0 1 2', step=.25, dyn=f - .04, lo='C3')
-        s.figure('basses', bar, bars, '0> . 0 . 0> . 0 . 0> . 0 . 0> . 0 0', step=.25, dyn=f, lo='D1')
-        call = "r:.5 A4:.25' A4:.25' D5:.5' A4:.5' r:.5 F4:.25' A4:.25' D5:1> | r:.5 G4:.25' G4:.25' Bb4:.5' G4:.5' r:.5 Eb4:.25' G4:.25' Bb4:1>" \
-               " | r:.5 A4:.25' A4:.25' D5:.5' A4:.5' r:.5 A4:.25' D5:.25' F5:1> | D5:.5' D5:.5' Bb4:1> C#5:.5' C#5:.5' E5:1>"
-        answer = "D4:1> r:1 D4:.5' F4:.5' A4:1> | Eb4:1> r:1 Eb4:.5' G4:.5' Bb4:1> | D4:1> r:1 F4:.5' A4:.5' D5:1> | Bb3:1 D4:1 A3:1 E4:1"
-        s.line('trumpets', bar, ' | '.join(call.split(' | ')[:bars]), dyn=f, bite=True)
-        s.line('horns', bar, ' | '.join(answer.split(' | ')[:bars]), dyn=f, bite=True)
-        s.bass('trombones tuba', bar, bars, dyn=f, lo='D2', pulse=2, bite=True)
+    stone(0, 4, .72)
+    s.line('solo', 0, 'D3:1.5 F3:.5 A3:2 | Ab3:2 F3:1 D3:1 | G3:1.5 Bb3:.5 G3:1 Eb3:1 | D3:3 r:1',
+           [.64, .76, .58, .72, .48])
+    s.line('violins', 0, 'A4:4 Ab4:4 | Bb4:2 G4:2 | A4:4', [.26, .51, .46, .54, .22])
+    s.beat('gong', 0, 1, '7... .... .... ....', dyn=.7)
+    s.swell('swellshort', 4, dyn=.47)
+    thorn(4, 4, .59)
+    s.line('solo', 4, 'G3:1.5 Bb3:.5 D4:1 G3:1 | Ab3:2 F3:1 B2:1 | Bb2:1 D3:1 Eb3:1 G3:1 | A3:2 E3:1 r:1',
+           [.48, .72, .59, .47, .66, .5])
+    s.line('choir', 4, 'Bb3:4 Ab3:4 | D4:2 C4:2 | C#4:4', [.22, .52, .35, .57], art='hum')
+    s.swell('drumrise', 8, dyn=.67, seconds=2.2)
+    iron(8, 4, .73)
+    s.line('horns', 8, 'D4:1> r:1 D4:.5 F4:.5 A4:1 | Eb4:1> r:1 Eb4:.5 G4:.5 Bb4:1 | '
+           'D4:1> r:1 F4:.5 A4:.5 D5:1 | Bb3:1 D4:1 A3:1 E4:1', [.61, .77, .67, .82, .51])
+    s.line('violins', 8, 'F5:3 D5:1 | G5:2 Eb5:2 | F5:2 A5:2 | F5:2 E5:2', [.4, .61, .53, .67, .46])
+    s.roll('A2', 11, 2, [.4, .75], at=2)
 
-    # First time round: each by itself.
-    stone(0, 4, .68)
-    s.line('choir choir', 0, 'D3:4 | D3:4 | D3:2 Eb3:2 | D3:4', dyn=[.5, .6])
-    thorn(4, 4, .5)
-    iron(8, 4, .66)
-    s.beat('gong', 0, 1, '6...............', dyn=.7)
-    s.swell('swellshort', 4, dyn=.4)
-    s.swell('swellshort', 8, dyn=.55)
-    s.roll('A2', 11, 2, [.4, .8], at=2)
-    # Again, and worse: the motif is in all of them now.
-    stone(12, 4, .78)
-    s.line('trombones', 12, 'D3:1.5 Eb3:.5 Ab3:2 | Ab3:2 F3:2 | G3:2 G3:1 Eb3:1 | D3:4', dyn=[.8, .86], bite=True)
-    s.pad('choir choir choir choir', 12, 4, dyn=[.7, .78], lo='D3', hi='D5', top=66)
-    s.line('violins violins2', 12, 'A4:2 D5:2 | Ab4:2 D5:2 | Bb4:2 G4:2 | A4:4', dyn=[.6, .74], bite=True)
-    thorn(16, 4, .6, more=True)
-    s.line('horn', 16, 'r:1 D4:1.5 Eb4:.5 G4:1 | Ab4:4 | G4:2 Eb4:2 | E4:4', dyn=[.5, .66])
-    s.pad('choir choir', 16, 4, dyn=[.3, .5], lo='G3', hi='D4', art='hum')
-    iron(20, 4, .76)
-    s.line('violins', 20, 'D5:1.5 Eb5:.5 Ab5:1 A5:1 | G5:2 Eb5:2 | D5:1.5 Eb5:.5 A5:2 | Bb5:1 F5:1 E5:1 C#5:1', dyn=[.74, .86], bite=True)
-    s.beat('taiko', 20, 4, '9..5..7.9..5..77', dyn=.85)
-    s.beat('crash', 12, 1, '8...............', dyn=.8)
-    s.beat('crash', 20, 1, '8...............', dyn=.8)
-    s.roll('A2', 23, 2, [.4, .88], at=2)
-    s.swell('swellshort', 12, dyn=.6)
-    s.swell('swellshort', 20, dyn=.6)
-    # Then two bars each, then all at once.
-    stone(24, 2, .82)
-    thorn(26, 2, .68, more=True)
-    iron(28, 2, .82)
-    s.beat('crash', 24, 1, '8...............', dyn=.82)
-    s.beat('crash', 28, 1, '8...............', dyn=.82)
-    s.line('trombones tuba', 30, WARD, dyn=[.88, .94], up=0, bite=True)
-    s.line('basses', 30, WARD, dyn=[.84, .9], up=-12, bite=True)
-    s.pad('choir choir choir choir', 30, 4, dyn=[.82, .92], lo='D3', hi='F5', top=69)
-    s.pad('organ organ organ', 30, 4, dyn=[.66, .74], lo='D3', hi='D5')
-    s.figure('violas violins2', 30, 4, '0> 1 2 1 3 2 1 2 0> 1 2 1 3 2 1 2', step=.25, dyn=[.7, .78], lo='D4')
-    s.line('violins', 30, 'D5:2 F5:2 | G5:3 G5:1 | A5:2 B5:2 | Bb5:2 A5:2', dyn=[.8, .9], bite=True)
-    s.line('horns', 30, 'F3:1.5 G3:.5 Bb3:2 | Bb3:3 Bb3:1 | A3:2 D4:2 | D4:2 C#4:2', dyn=[.84, .92], bite=True)
-    s.line('trumpets', 30, "r:2 F4:.5' Ab4:.5' D5:1> | r:2 D5:.5' Bb4:.5' G4:1> | r:2 F4:.5' Ab4:.5' D5:1> | D5:2 C#5:2", dyn=[.78, .88], bite=True)
-    s.beat('anvil', 30, 4, '8..5..6.8..5.66.', dyn=.88)
-    s.beat('deepdrum', 30, 4, '9.......7..6....', dyn=.95)
-    s.beat('taiko', 30, 4, '9..5..7.9..5..77', dyn=.94)
-    s.beat('snare', 30, 4, '5.2252225.225255', dyn=.74)
-    s.beat('crash', 30, 1, '9...............', dyn=.85)
-    s.hit('timpani', 30, 'D3:2 D3:1 D3:1 | D3:3 D3:1 | D3:2 D3:1 D3:1 | D3:2 A2:1 A2:1', dyn=.76)
-    # It sets one down and reaches for the next.
-    for bar, bars, f in ((0, 4, .66), (8, 4, .6), (12, 4, .72), (20, 4, .68), (24, 2, .72), (28, 6, .74), (34, 2, .6)):
-        s.bass('sub', bar, bars, dyn=f, lo='D1')
-    s.beat('deepdrum', 34, 2, '9.......6.......', dyn=.8)
-    s.beat('frametap', 34, 2, '5.2.3.2.4.2.3.23', dyn=.8)
-    s.line('violas', 34, creep[0] + ' | ' + 'Eb4:.25 G4:.25 Bb4:.25 G4:.25 Eb4:.25 G4:.25 Bb4:.25 G4:.25 E4:.25 A4:.25 C#5:.25 A4:.25 E4:.25 C#4:.25 A3:.25 C#4:.25', dyn=[.6, .5, .62], art='short')
-    s.line('basses cellos', 34, 'D2:4 | Eb2:2 A2:2', dyn=[.66, .5, .66])
-    s.pad('choir choir choir', 34, 2, dyn=[.6, .36, .5], lo='D3', hi='A4', art='hum')
-    s.line('horn', 34, 'r:1 D4:1.5 Eb4:.5 Ab3:1 | G3:2 A3:2', dyn=[.6, .5])
-    s.beat('anvil', 34, 2, '7...............', dyn=.6)
-    s.roll('A2', 35, 2, [.3, .78], at=2)
-    s.swell('swellshort', 36, dyn=.5)
-    # As played: four bars of each, then two, then two, then all.
-    s.keep((0, 12), (12, 14), (16, 18), (20, 22), (24, 30), (30, 34))
+    # In the next turns the Warden has infected every seal.
+    for bar, strength in ((12, .75), (18, .82)):
+        stone(bar, 2, strength)
+        thorn(bar + 2, 2, strength - .1)
+        iron(bar + 4, 2, strength)
+        s.line('solo', bar, 'D3:1.5 Eb3:.5 Ab3:2 | F3:1 D3:1 G3:1 r:1', [.64, strength, .52])
+        s.line('solo', bar + 2, 'G3:1.5 Bb3:.5 G3:2 | Ab3:2 F3:1 D3:1', [.55, strength, .49])
+        s.line('horn', bar + 2, 'r:1 D4:1.5 Eb4:.5 G4:1 | Ab4:3 r:1', [.41, strength - .13, .4])
+        s.line('horns', bar + 4, 'D4:1.5 Eb4:.5 A4:2 | G4:2 Eb4:2', [.59, strength + .03, .58])
+        s.line('choir', bar + 4, 'A3+F4:4 Eb4+G4:4', [.41, strength, .45])
+        s.swell('swellmid', bar, dyn=.59, seconds=3.1)
+        s.beat('crash', bar, 1, '7... .... .... ....', dyn=strength - .06)
+    s.line('violins', 18, 'A4:2 Ab4:2 | D5:2 Bb4:2', [.36, .66, .42])
+    s.line('violins', 22, 'D5:1.5 Eb5:.5 A5:2 | G5:2 Eb5:2', [.49, .72, .61])
+    s.swell('swelllong', 24, dyn=.7, seconds=4.6)
+
+    # One line from each seal, with the motif above the three.
+    s.line('trombones', 24, WARD, [.76, .87, .78, .85, .65], bite=True)
+    s.line('basses', 24, WARD, [.71, .8, .73, .8, .64], up=-12, bite=True)
+    s.pad('choir choir choir', 24, 4, [.66, .82, .74, .54], lo='D3', hi='D5', top=69)
+    s.figure('violas', 24, 4, '0> 1 2 1 3 2 1 2 0> 1 2 1 3 2 1 2', step=.25, dyn=[.57, .69, .5], lo='D4')
+    s.line('violins', 24, 'D5:2 F5:2 | G5:3 G5:1 | A5:2 B5:2 | Bb5:2 A5:2', [.61, .76, .71, .44])
+    s.line('horns', 24, 'F3:1.5 G3:.5 Bb3:2 | Bb3:3 Bb3:1 | A3:2 D4:2 | D4:2 C#4:2', [.71, .81, .78, .61])
+    s.beat('anvil', 24, 4, '8... ..6. 8... ..6.', dyn=.84)
+    s.beat('deepdrum', 24, 4, '9... .... 7... ....', dyn=[.83, .76])
+    s.beat('taiko', 24, 4, '9..5 ..7. 9... 7.65', dyn=[.88, .92, .77])
+    s.beat('crash', 24, 1, '9... .... .... ....', dyn=.73)
+    s.roll('A2', 27, 2, [.33, .77], at=2)
+    s.swell('swellshort', 28, dyn=.53)
     return s
 
 
 def warden3():
-    # The same bar as the others, counted in eight.
-    s = Piece('The Stair-warden III', bpm=144, beats=8, bars=40, over=1, hall=2.5, seed=51, level=-13.9, wet=0.0, boom=0.8)
-    ward_h = flat(WARD_H)
-    s.chords(0, ward_h + ' ' + ward_h)
-    s.chords(4, flat(CALL_H) + ' ' + ward_h + ' ' + flat(RISE_H) + ' ' + ward_h)
-    slow_h = SLOW_H + ' ' + stretch(HOME_H, 2)
-    s.chords(12, slow_h)
-    s.chords(20, 'Dm:8 C:8 Bb:4 F:4 Gm:2 Dm/F:2 C/E:2 A:2')
-    s.chords(24, 'Dm:4 Bb7/D:4 Dm:4 F/Eb:4 Dm:8 Asus4:4 A:4')
-    s.chords(28, SLOW_H + ' ' + stretch(RISE_H, 2))
-    s.chords(36, ward_h + ' ' + 'Gm:4 Eb:4 Bb7:4 A:4')
-    run = '0> 1 2 1 3 2 1 2 0> 1 2 1 3 2 1 2 0> 1 2 1 3 2 1 2 0> 1 2 3 4 3 2 1'
-    chug = '0> . 0 0 0 . 0 . 0> . 0 0 0 . 0 0 0> . 0 0 0 . 0 . 0> . 0 0 2 . 1 .'
-    low = 'b> . b . b . b . b> . b . b . b b b> . b . b . b . b> . b . b . b b'
-    taiko = '9..5..7.9..5..7.9..5..7.9.7.8877'
-    snare = '3.1171113.1171123.1171113.117133'
+    """A last watch. Eight quick beats to the same bar, so the three
+    phases of the fight can still answer one another on any downbeat.
+    """
+    s = Piece('The Stair-warden III', bpm=144, beats=8, bars=28, over=1, hall=4.4,
+              seed=51, level=-16.9, wet=.75, boom=.95)
+    s.chords(0, flat(WARD_H, WARD_H, CALL_H, WARD_H))
+    s.chords(8, 'Dmadd9 C Bb:4 F:4 Gm:2 Dm/F:2 C/E:2 A:2')
+    s.chords(12, 'Dm:4 Bb7/D:4 Dm:4 F/Eb:4 Dmadd9:8 Asus4:4 A:4')
+    s.chords(16, SLOW_H + ' ' + stretch(RISE_H, 2))
+    s.chords(24, flat(WARD_H) + ' Gm:4 Eb:4 Bb7:4 A:4')
+    s.bass('sub', 0, 8, [.71, .63, .73, .67, .55], lo='D1')
+    s.bass('sub', 8, 8, [.35, .43, .57, .72], lo='D1')
+    s.bass('sub', 16, 12, [.78, .71, .74, .79, .66, .74], lo='D1')
 
-    def charge(bar, bars, f, g=None):
-        g = f if g is None else g
-        s.figure('violas', bar, bars, run, step=.25, dyn=[f - .12, g - .12], lo='G3')
-        s.figure('cellos', bar, bars, chug, step=.25, dyn=[f - .1, g - .1], lo='C3')
-        s.figure('basses', bar, bars, low, step=.25, dyn=[f - .06, g - .06], lo='D1')
-        s.beat('taiko', bar, bars, taiko, dyn=[f + .1, g + .1])
-        s.beat('bassdrum', bar, bars, '9.......6.......8.......6.......', dyn=[f + .02, g + .02])
-        s.beat('snare', bar, bars, snare, dyn=[f - .08, g - .08])
+    def pursuit(bar, bars, arc):
+        # The strings rush ahead in threes. Only one drum marks the
+        # double time. The massive strokes are still in the old tempo.
+        s.figure('cellos', bar, bars, 'b> . 2 b . 1 b> . 2 1 . 2 b> . 1 .', lo='C2', dyn=arc, gate=.74)
+        s.figure('violas', bar, bars, '. 1 . 2 3 . 2 1 . 2 . 1 3 2 . 1', lo='C3', dyn=[v - .11 for v in arc])
+        s.beat('taiko', bar, bars, '9... ..7. .... 8... 9... ..7. ..6. 7...', dyn=[v + .13 for v in arc])
+        s.beat('taikohi', bar, bars, '.... 6... 7... ..5. .... 6... .5.. ..6.', dyn=arc)
+        s.beat('bassdrum', bar, bars, '9... .... .... .... 8... .... .... ....', dyn=[v + .03 for v in arc])
 
-    def ward(bar, f, high=True):
-        # Two bars of the warden: low brass, choir, organ, anvil.
-        s.line('trombones', bar, flat(WARD), dyn=[f, f + .06], bite=True)
-        s.line('tuba', bar, flat(WARD), dyn=[f, f + .06], up=-12, bite=True)
-        s.line('horns', bar, flat('F3:1.5 G3:.5 Bb3:2 | Bb3:3 Bb3:1 | A3:2 D4:2 | D4:2 C#4:2'), dyn=[f - .04, f + .04], bite=True)
-        s.pad('choir choir choir choir', bar, 2, dyn=[f - .04, f + .04], lo='D3', hi='F5', top=68)
-        s.pad('organ organ organ', bar, 2, dyn=f - .16, lo='D3', hi='D5')
-        s.bass('pedal', bar, 2, dyn=f - .12, lo='D1')
-        s.beat('anvil', bar, 2, '....8.......8.......8.......8.5.', dyn=f)
-        s.hit('timpani', bar, 'D3:3 D3:1 D3:2 D3:2 D3:3 D3:1 D3:2 A2:1 A2:1', dyn=f - .12)
-        if high:
-            s.line('violins violins2', bar, flat("D5:1 r:1 D5:.5 F5:.5 Ab5:1> | G5:2 G5:1 Eb5:1 | D5:1 r:1 D5:.5 F5:.5 B5:1> | Bb5:2 A5:2"), dyn=[f - .08, f], bite=True)
+    def warden(bar, force):
+        s.line('trombones', bar, flat(WARD), [force, force + .08, force - .06], bite=True)
+        s.line('basses', bar, flat(WARD), [force, force + .04, force - .11], up=-12, bite=True)
+        s.line('horns', bar, flat('F3:1.5 G3:.5 Bb3:2 | Bb3:3 Bb3:1 | A3:2 D4:2 | D4:2 C#4:2'),
+               [force - .06, force + .04, force], bite=True)
+        s.pad('choir choir choir', bar, 2, [force - .12, force, force - .04], lo='D3', hi='F5', top=69)
+        s.beat('anvil', bar, 2, '.... 8... .... 6... .... 8... .... ..5.', dyn=force)
 
-    # It comes down the stair.
-    s.bass('sub', 0, 20, dyn=.72, lo='D1')
-    s.bass('sub', 24, 16, dyn=[.5, .78, .78, .74], lo='D1')
-    charge(0, 12, .84)
-    ward(0, .88)
-    ward(2, .92)
-    s.line('trumpets', 2, flat("r:2 F4:.5' Ab4:.5' D5:1> | r:2 D5:.5' Bb4:.5' G4:1> | r:2 F4:.5' Ab4:.5' D5:1> | D5:2 C#5:2"), dyn=.84, bite=True)
-    s.beat('gong', 0, 1, '8' + '.' * 31, dyn=.8)
-    s.beat('crash', 0, 12, ('9' + '.' * 63), dyn=.86)
+    # The warden comes down. The first reply is from the one player,
+    # the next from the whole section, then the cry is cut short.
+    pursuit(0, 8, [.69, .76, .62, .75, .65])
+    warden(0, .75)
+    warden(2, .79)
+    s.line('solo', 0, 'r:2 D4:2 Bb3:2 G3:1 Eb3:1 | A3:2 F3:1 D3:1 Bb2:2 A2:2', [.61, .75, .53, .71, .49])
+    s.line('violins', 2, 'D5:2 F5:2 G5:3 Eb5:1 | F5:2 Ab5:2 G5:2 E5:2', [.56, .71, .63, .75])
+    s.beat('gong', 0, 1, '8....... ........', step=.5, dyn=.68)
+    s.beat('crash', 0, 8, '9....... ........ | ........ ........', step=.5, dyn=[.65, .73, .61])
+    s.hit('timpani', 2, 'D3:3 D3:1 D3:2 D3:2 | D3:3 D3:1 D3:2 A2:2', .66)
+    s.line('horns', 4, flat(CALL), [.73, .83, .71, .84, .67], bite=True)
+    s.line('violins', 4, flat(CALL), [.57, .71, .59, .76, .66], up=12)
+    s.bass('basses', 4, 2, [.66, .58, .72], lo='D1')
+    s.figure('guitar', 4, 2, 'b 2 . 3 1 . 2 .', step=1, dyn=[.56, .68], lo='G2', art='ring')
+    warden(6, .81)
+    s.line('violins2', 6, 'A4:2 Ab4:2 Bb4:3 G4:1 | A4:2 B4:2 G4:2 E4:2', [.51, .63, .49, .41])
+    s.swell('gongroll', 8, dyn=.64, seconds=3.7)
 
-    # The wanderer's theme and the warden's motif, blow for blow.
-    for bar, text, hold in ((4, CALL, False), (8, RISE, True)):
-        s.line('horns', bar, flat(text), dyn=[.9, .94], bite=True)
-        s.line('trumpets', bar, flat(text), dyn=[.82, .88], bite=True)
-        s.line('violins', bar, flat(text), dyn=[.86, .92], up=12, bite=True)
-        s.line('violins2', bar, flat(text), dyn=[.8, .86], bite=True)
-        s.pad('trombones trombones trombones', bar, 2, dyn=.74, lo='F2', hi='D4', bite=True)
-        s.bass('tuba', bar, 2, dyn=.8, lo='D1')
-    s.hit('timpani', 4, 'D3:3 D3:1 C3:3 C3:1 Bb2:2 F2:2 G2:2 C3:2', dyn=.74)
-    s.hit('timpani', 8, 'Bb2:3 Bb2:1 F2:3 F2:1 G2:2 C3:2 D3:2 D3:1 D3:1', dyn=.76)
-    ward(6, .9)
-    ward(10, .94)
-    s.swell('swellshort', 12, dyn=.7)
+    # One breath. The unresolved call is the same length as the eight
+    # fastest bars of the old march. Now the Warden can hear the road.
+    s.beat('deepdrum', 8, 4, '8.....5. ........ ........ 7.......', dyn=[.66, .49, .64])
+    s.line('solo', 8, stretch(CALL.rsplit('|', 1)[0], 2) + ' Bb4:2 A4:2 G4:2 E4:2',
+           [.48, .71, .55, .73, .54, .42], up=-12)
+    s.hit('nylon', 8, 'D3:1 A3 E4:2 F4:1 D4 A3:2 | C3:1 G3 E4:2 C4:1 G3 E3:2 | '
+           'Bb2:1 F3 D4:2 F3:1 A3 C4:2 | G2:1 D3 F3:1 A3 E3:1 G3 A2:2', .57)
+    s.line('horn', 10, 'D4:2 F4:2 C4:2 A3:2 | Bb3:2 A3:2 G3:2 C#4:2', [.36, .51, .42])
+    s.pad('choir choir', 8, 4, [.29, .46, .33, .47], lo='A3', hi='G4', art='hum')
+    s.bass('basses', 8, 4, [.41, .31, .45], lo='D1')
+    s.swell('swellshort', 12, dyn=.53)
 
-    # The theme at its full height; under it the basses still say the warden's name, bent to fit.
-    charge(12, 8, .86)
-    s.line('horns', 12, stretch(CALL, 2) + ' ' + stretch(HOME, 2), dyn=[.9, .94, .97, .88], bite=True)
-    s.line('trumpets', 16, stretch(HOME, 2), dyn=[.88, .8], bite=True)
-    s.line('violins2', 12, stretch(CALL, 2) + ' ' + stretch(HOME, 2), dyn=[.8, .86, .9, .82])
-    s.figure('violins', 12, 8, '6 5 4 5 3 4 5 4 6 5 4 5 3 4 5 4 6 5 4 5 3 4 5 4 6 5 4 5 7 6 5 4', step=.25, dyn=[.66, .74], lo='A3')
-    s.pad('choir choir choir choir', 12, 8, dyn=[.7, .8, .84, .76], lo='D3', hi='F5', top=69)
-    under = 'D2:1.5 Eb2:.5 A2:2 D2:2 A2:1 D2:1 C2:1.5 Db2:.5 G2:2 C2:2 G2:1 C2:1 Bb1:1.5 C2:.5 F2:2 F2:2 C2:2 G2:2 A2:2 C2:2 E2:2' \
-            ' Bb1:1.5 C2:.5 F2:2 Bb1:2 F2:1 Bb1:1 F2:1.5 Gb2:.5 C3:2 F2:2 C3:1 F2:1 G2:1.5 Ab2:.5 D3:2 G2:2 C2:2 D2:1.5 Eb2:.5 A2:2 D2:4'
-    s.line('trombones', 12, under, dyn=[.8, .86], up=12, bite=True)
-    s.line('tuba', 12, under, dyn=[.78, .84], up=0, bite=True)
-    s.hit('timpani', 12, 'D3:3 D3:1 D3:2 A2:2 C3:3 C3:1 C3:2 G2:2 Bb2:4 F2:4 G2:4 C3:2 C3:2 Bb2:3 Bb2:1 Bb2:4 F2:3 F2:1 F2:4 G2:4 G2:2 C3:2 D3:3 D3:1 D3:2 A2:2', dyn=.76)
-    s.beat('crash', 12, 8, ('9' + '.' * 63), dyn=.86)
-    s.beat('tomlow', 16, 4, '..5...5..5..5.5...5...5..5..5.66', dyn=.85)
+    # D Eb Ab opens to D Eb A and finally D E A. Keep the doubled
+    # semitone audible, even as the drum roll grows behind it.
+    turn = 'D4:3 Eb4:1 Ab4:4 | D4:3 Eb4:1 A4:4 | D4:3 E4:1 A4:4 | D4:2 E4:2 A4:2 C#5:2'
+    s.line('horns', 12, turn, [.47, .64, .78, .88], bite=True)
+    s.line('solo', 12, turn, [.56, .69, .72, .8], up=-12)
+    s.line('violins', 12, 'F5:4 D5:4 | F5:4 Eb5:4 | A4:4 F5:4 | E5:4 C#5:2 E5:2',
+           [.25, .43, .59, .74], art='trem')
+    s.line('choir', 12, 'F4+A4:4 F4+Ab4:4 | F4+A4:4 Eb4+A4:4 | D4+F4+A4:8 | A3+D4+E4:4 A3+C#4+E4:4',
+           [.32, .5, .63, .8])
+    s.figure('cellos', 12, 4, '0> . 2 . 0 2 . 1 0> . 2 . 1 . 2 .', lo='C3', dyn=[.36, .55, .74])
+    s.bass('basses', 12, 4, [.44, .67, .73], lo='D1')
+    s.beat('taiko', 12, 4, '7... .... 5... .... 7... .... 6... ..5. | 8... 5... 8... 5... 8.5. 8.5. 8.8. 7678',
+           dyn=[.6, .71, .86])
+    s.roll('D3', 14, 8, [.34, .61])
+    s.roll('A2', 15, 8, [.55, .84])
+    s.swell('swelllong', 16, dyn=.77, seconds=5.4)
+    s.swell('drumrise', 16, dyn=.7, seconds=3.6)
 
-    # One breath. One voice.
-    s.beat('deepdrum', 20, 4, '8.....5.................7.......', dyn=[.8, .66, .76])
-    s.beat('gong', 20, 1, '6' + '.' * 31, dyn=.7)
-    s.line('violin', 20, stretch(CALL.rsplit('|', 1)[0], 2) + ' Bb4:2 A4:2 G4:2 E4:2', dyn=[.6, .7, .74, .6], up=12)
-    s.pad('choir choir choir', 20, 4, dyn=[.36, .42, .4], lo='A3', hi='A4', art='hum')
-    s.figure('cellos', 20, 4, '0> . . 0 . . 2 . 0 . . 0 . . 1 . 0> . . 0 . . 2 . 0 . . 0 . . 1 .', step=.25, dyn=[.42, .4, .48], lo='C3')
-    s.bass('basses', 20, 4, dyn=[.36, .42], lo='D1')
-    s.hit('harp', 20, 'D3:2 A3:2 D4:2 A3:2 C3:2 G3:2 C4:2 G3:2 Bb2:2 F3:2 F2:2 C3:2 G2:2 F2:2 E2:2 A2:2', dyn=.5)
-    s.line('horn', 22, 'D4:2 F4:2 C4:2 A3:2 Bb3:2 A3:2 G3:2 C#4:2', dyn=[.4, .5, .4])
-
-    # The motif, opened a semitone at a time, until it is the theme.
-    s.line('horns', 24, 'D4:3 Eb4:1 Ab4:4 D4:3 Eb4:1 A4:4 D4:3 E4:1 A4:4 D4:2 E4:2 A4:2 C#5:2', dyn=[.5, .7, .86, .97], bite=True)
-    s.line('trombones', 25, 'D3:3 Eb3:1 A3:4 D3:3 E3:1 A3:4 D3:2 E3:2 A3:2 E3:2', dyn=[.5, .78, .94], bite=True)
-    s.line('violins violins2', 24, 'D5:8 D5:4 Eb5:4 D5:4 F5:4 E5:4 C#5:2 E5:2', dyn=[.4, .6, .78, .92], art='trem')
-    s.pad('choir choir choir', 24, 4, dyn=[.4, .56, .74, .92], lo='A3', hi='E5', top=68)
-    s.figure('violas cellos', 24, 4, chug, step=.25, dyn=[.46, .78], lo='C3')
-    s.figure('basses', 24, 4, low, step=.25, dyn=[.5, .82], lo='D1')
-    s.line('trumpets', 26, 'r:4 A4:4 A4:2 D5:2 E5:4', dyn=[.5, .7, .92], bite=True)
-    s.beat('taiko', 24, 4, '7.......5.......7.......5.5.5.5.' + '8...5...8...5...8.5.8.5.8.8.8888', dyn=[.6, .8, 1])
-    s.beat('snare', 25, 3, '2111211121112111221122113222' + '3344', dyn=[.3, .85])
-    s.roll('D3', 26, 8, [.3, .6])
-    s.roll('A2', 27, 8, [.6, .95])
-    s.swell('swelllong', 28, dyn=.84)
-    s.swell('drumrise', 28, dyn=.7, seconds=4)
-
-    # What the warden was keeping.
-    charge(28, 8, .9)
+    # What it was keeping. A single, very broad line for the whole
+    # orchestra, not a unison of every rank at the top of its range.
+    pursuit(16, 8, [.75, .69, .78, .82, .76])
+    s.bass('basses', 16, 8, [.71, .66, .79, .73], lo='D1')
     tall = stretch(CALL, 2) + ' ' + stretch(RISE, 2)
-    s.line('horns', 28, stretch(CALL, 2) + ' ' + stretch(UNDER, 2), dyn=[.94, .97, .98, .97], bite=True)
-    s.line('trumpets', 28, tall, dyn=[.86, .9, .95, .95], bite=True)
-    s.line('violins', 28, tall, dyn=[.92, .95, .97, .97], up=12, bite=True)
-    s.line('violins2', 28, tall, dyn=[.86, .9, .93, .92], bite=True)
-    s.line('choir', 28, tall, dyn=[.84, .88, .92, .92])
-    s.pad('choir choir choir', 28, 8, dyn=[.78, .86], lo='D3', hi='A4')
-    s.pad('organ organ organ', 28, 8, dyn=[.7, .78], lo='D3', hi='D5')
-    s.bass('pedal', 28, 8, dyn=.78, lo='D1')
-    s.pad('trombones trombones trombones', 28, 8, dyn=[.7, .76], lo='F2', hi='D4', bite=True)
-    s.bass('tuba', 28, 8, dyn=.84, lo='D1')
-    s.hit('timpani', 28, 'D3:3 D3:1 D3:2 A2:2 C3:3 C3:1 C3:2 G2:2 Bb2:4 F2:4 G2:4 C3:2 C3:2 Bb2:3 Bb2:1 Bb2:4 F2:3 F2:1 F2:4 G2:4 C3:2 C3:2 D3:3 D3:1 D3:2 A2:2', dyn=.82)
-    s.beat('crash', 28, 8, ('9' + '.' * 31), dyn=.88)
-    s.beat('tomlow', 28, 8, '..5...5..5..5.5...5...5..5..5.66', dyn=.88)
-    s.hit('bells', 28, 'D5:8 C5:8 Bb4:4 A4:4 Bb4:4 C5:4 D5:8 C5:8 D5:4 C5:4 D5:8', dyn=.7)
+    s.line('horns', 16, stretch(CALL, 2) + ' ' + stretch(UNDER, 2), [.79, .86, .77, .88, .81], bite=True)
+    s.line('violins', 16, tall, [.63, .77, .71, .81, .85, .75])
+    s.line('solo', 16, stretch(CALL, 2), [.68, .77, .61, .72, .58], up=-12)
+    s.line('choir', 20, stretch(RISE, 2), [.65, .78, .84, .63])
+    s.line('choir', 16, 'A3+D4:8 G3+C4:8 | Bb3+D4:4 A3+C4:4 | G3+Bb3:2 A3+C4:2 G3+C4:4 | '
+           'F3+Bb3+D4:8 F3+C4:8 | D3+G3+Bb3:6 E3+G3+C4:2 | F3+A3+D4:8', [.59, .73, .61, .72, .79])
+    s.line('trombones', 16, 'D3+A3:8 C3+G3:8', [.56, .65, .53], bite=True)
+    s.pad('trombones trombones', 18, 6, [.61, .58, .73, .64], lo='F2', hi='D4', bite=True)
+    s.line('violins2', 20, stretch(UNDER, 2), [.52, .64, .74, .59], up=12)
+    s.hit('bells', 16, 'D5:8 C5:8 Bb4:4 A4:4 Bb4:4 C5:4 D5:8 C5:8 D5:4 C5:4 D5:8', .64)
+    s.beat('crash', 16, 8, '9....... ........ | ........ ........', step=.5, dyn=[.74, .63, .76])
+    s.beat('tomlow', 20, 4, '..5. ..5. .5.. 5.5. ..5. ..5. .5.. 5.66', dyn=.73)
+    s.swell('swellmid', 20, dyn=.66, seconds=3.5)
 
-    # It has not let go.
-    charge(36, 4, .88, .82)
-    ward(36, .94)
-    s.line('trumpets', 36, flat("r:2 F4:.5' Ab4:.5' D5:1> | r:2 D5:.5' Bb4:.5' G4:1> | r:2 F4:.5' Ab4:.5' D5:1> | D5:2 C#5:2"), dyn=.86, bite=True)
-    s.beat('crash', 36, 1, '9' + '.' * 31, dyn=.86)
-    s.line('trombones horns', 38, 'G3:3> D4:1 Eb4:3> Bb3:1 Ab3:3> D4:1 C#4:2 E4:2', dyn=[.9, .84, .92], bite=True)
-    s.line('tuba', 38, 'G2:4 Eb2:4 Bb1:4 A1:4', dyn=.86, bite=True)
-    s.line('trumpets', 38, 'D5:3 Bb4:1 G4:3 Bb4:1 F4:2 Ab4:2 A4:2 C#5:2', dyn=[.84, .78, .9], bite=True)
-    s.line('violins violins2', 38, 'Bb5:.5 A5:.5 G5:.5 F5:.5 D5:2 Bb5:.5 G5:.5 F5:.5 Eb5:.5 Bb4:2 Ab5:.5 F5:.5 D5:.5 Bb4:.5 F5:2 A5:.5 G5:.5 E5:.5 C#5:.5 A5:2', dyn=[.8, .84], bite=True)
-    s.pad('choir choir choir choir', 38, 2, dyn=[.86, .8, .88], lo='D3', hi='F5', top=68)
-    s.roll('A2', 39, 4, [.5, .92], at=4)
-    s.swell('swellshort', 40, dyn=.74)
-    # As played: one exchange, then the breath, the opening of the motif, the height, and the fall back.
-    s.keep((0, 4), (4, 8), (20, 24), (24, 28), (28, 36), (36, 40))
+    # The lock has not opened. The last chord is still leaning on the
+    # first one when the loop begins again.
+    pursuit(24, 4, [.76, .69, .81, .64])
+    warden(24, .83)
+    s.line('violins', 24, 'F5:2 Ab5:2 G5:3 Eb5:1 | F5:2 B5:2 Bb5:2 A5:2', [.65, .74, .56, .72])
+    s.beat('crash', 24, 1, '9....... ........', step=.5, dyn=.75)
+    s.line('trombones horns', 26, 'G3:3 D4:1 Eb4:3 Bb3:1 | Ab3:3 D4:1 C#4:2 E4:2', [.8, .71, .82, .69], bite=True)
+    s.line('violins', 26, 'Bb5:1 A5:1 G5:1 F5:1 Eb5:3 Bb4:1 | Ab5:1 F5:1 D5:1 Bb4:1 A4:2 C#5:2', [.64, .78, .62, .73, .5])
+    s.bass('basses', 26, 2, [.67, .77, .6], lo='D1')
+    s.pad('choir choir choir', 26, 2, [.78, .67, .74, .53], lo='D3', hi='F5', top=68)
+    s.roll('A2', 27, 4, [.46, .82], at=4)
+    s.swell('swellshort', 28, dyn=.58)
     return s
 
 
 def way_down():
-    s = Piece('The Way Down', bpm=60, beats=4, bars=15, loop=False, hall=2.9, seed=61, level=-16.0, wet=1.5, tail=5.0, boom=3.0)
+    s = Piece('The Way Down', bpm=60, beats=4, bars=15, loop=False, hall=5.8, seed=61, level=-16.9, wet=1, tail=5.0, boom=3.0)
     s.tempo = [(0, 1.0), (3, 1.02), (6, 1.06), (10, 1.04), (11, .96), (13, .9), (15, .78)]
-    s.chords(0, 'D5:4 | Bb7/D:4 | D5:4')
-    s.chords(3, CALL_H)
-    s.chords(7, 'Bb:4 | F/A:4 | Gm:2 C:2 | Dm:4 | Bbmaj7:4 | Gm/D:4 | D:4 | D:4')
+    s.chords(0, 'D5:3.5 Eb/D:.5 | Bb7/D:4 | Dsus2:4')
+    s.chords(3, 'Dmadd9:4 | C:4 | Bb:2 F:2 | Gm9:2 C:2')
+    s.chords(7, 'Bb:4 | F/A:4 | Gm9:2 C:2 | Dm:4 | Bbmaj7:4 | Gm7/D:3 A7sus4/D:1 | D:4 | D:4')
 
-    # The last of the noise goes out of the stones.
-    s.beat('gong', 0, 1, '4...............', dyn=.8)
-    s.beat('deepdrum', 0, 2, '7...............', dyn=[.7, .4])
-    s.hit('bells', 0, 'D5:4', dyn=.42)
-    s.line('basses', 0, 'D2:4 | D2:4 | D2:4', dyn=[.36, .3, .24])
-    s.pad('choir choir', 0, 3, dyn=[.26, .2, .16], lo='D3', hi='A3', art='hum')
-    # The motif, and then the motif let go.
-    s.line('cello', 0, 'r:2 D3:1.5 Eb3:.5 | Ab3:4 | D3:1.5 E3:.5 A3:2', dyn=[.5, .6, .62, .56])
+    # The last blow travels down the stair. The low choir breaks off a
+    # breath before the warden's half-step, leaving the player in the open.
+    s.beat('gong', 0, 1, '6... .... .... ....', dyn=.74)
+    s.beat('bassdrum', 0, 1, '9... .... .... ....', dyn=.65)
+    s.beat('taiko', 0, 1, '9... .... .... ....', dyn=.62, rate=.79)
+    s.hit('bells', 0, 'D5:4', .42)
+    s.line('sub', 0, 'D1:12', [.66, .56, .47, .55])
+    s.line('basses', 0, 'D2:3 r:1 | D2:4 D2:3 r:1', [.43, .33, .26, .35, .21])
+    s.line('choir', 0, 'D3+A3+D4:3 r:1 | F3+Bb3+D4:4 | A3+D4:3 r:1',
+           [.59, .45, .37, .48, .31, .17], art='hum')
+    s.line('horn', 0, 'A3:3 r:1 | F3:2 D3:2 | A3:3 r:1', [.47, .34, .27, .39, .21])
+    # First the frozen interval, then its two notes lifted clear.
+    s.line('solo', 0, 'r:2 D3:1.5 Eb3:.5 | Ab3:4 | D3:1.5 E3:.5 A3:2',
+           [.34, .54, .64, .47, .61, .39], shape=.07)
+    s.hit('nylon', 2, 'r:1 D3:.5 E3 A3:1 D4:1', .42)
 
-    # One voice, walking.
-    s.line('violin', 3, CALL, dyn=[.54, .6, .66, .7], up=12)
-    s.figure('harp', 3, 4, '0 2 3 4 5 4 3 2', dyn=[.42, .5], lo='C3', art='ring')
-    s.pad('cellos violas violins2', 3, 4, dyn=[.2, .26, .4], lo='C3', hi='E4')
-    s.bass('basses', 3, 4, dyn=[.24, .4], lo='D1')
-    s.line('horn', 5, 'F3:2 A3:2 | Bb3:2 C4:2', dyn=[.3, .46])
+    # The same hand that set out on the road, with time now to let the
+    # strings ring. The entire call is heard for the first time in a while.
+    s.hit('nylon', 3, 'D3:.5 A3 E4 F4:1 A3:.5 D4:1 | C3:.5 G3 C4 E4:1 C4:.5 G3:1 | '
+          'Bb2:.5 F3 D4:1 A2:.5 C4 F4:1 | G2:.5 D3 A3:1 C3:.5 G3 E4:1', .51)
+    s.line('solo', 3, CALL, [.47, .61, .55, .66, .62], up=-12)
+    s.line('violin', 4, 'r:2 G4:2 | F4:2 A4:2 | D5:2 C5:2', [.20, .36, .32, .45])
+    s.line('violas', 3, 'D4:4 | C4:3 r:1 | Bb3:2 C4:2 | G3:2 C4:2',
+           [.16, .28, .22, .35], art='trem')
+    s.bass('sub', 3, 4, [.48, .57, .53, .64], lo='C1')
+    s.bass('basses', 3, 4, [.26, .36, .31, .45], lo='E1')
+    s.line('horn', 5, 'F3:2 A3:2 | G3:2 C4:2', [.24, .40, .47])
+    s.line('choir', 5, 'F4:4 | D4:2 G4:2', [.23, .45, .54])
+    s.roll('C3', 6, 2, [.13, .44], at=2)
+    s.swell('swellmid', 7, dyn=.42, seconds=3.5)
 
-    # All of them.
+    # One last vista. Leave the high tune to the first violins. Under it
+    # the horn holds its breath while the bow traces the stairs back down.
     top = 'D5:3 E5:.5 F5:.5 | C5:1.5 Bb4:.5 A4:1 C5:1 | Bb4:1.5 A4:.5 G4:1 C5:1 | A4:4'
-    s.line('violins', 7, top, dyn=[.74, .82, .76, .56], up=12)
-    s.line('violins2', 7, top, dyn=[.7, .78, .72, .54])
-    s.line('horns', 7, 'F4:3 F4:1 | F4:2 C4:2 | D4:2 E4:2 | F4:3 r:1', dyn=[.6, .66, .6, .4])
-    s.line('cellos', 7, 'Bb3:2 D4:1 Bb3:1 | A3:2 F3:2 | G3:1.5 A3:.5 C4:1 G3:1 | F3:2 A3:2', dyn=[.66, .72, .66, .5])
-    s.pad('trombones trombones violas', 7, 4, dyn=[.4, .5, .34], lo='F2', hi='D4')
-    s.pad('choir choir choir', 7, 4, dyn=[.46, .56, .36], lo='D3', hi='D5', art='hum')
-    s.bass('tuba', 7, 4, dyn=[.46, .5, .34], lo='D1')
-    s.bass('basses', 7, 4, dyn=[.56, .62, .4], lo='D1')
-    s.figure('harp', 7, 4, '0 1 2 3 4 5 4 3', dyn=.5, lo='F3', art='ring')
-    s.roll('C3', 6, 2, [.1, .5], at=2)
-    s.hit('timpani', 7, 'Bb2:4 | F2:4 | G2:2 C3:2 | D3:4', dyn=.5)
-    s.swell('swellmid', 7, dyn=.46)
+    s.line('violins', 7, top, [.54, .69, .62, .71, .38])
+    s.line('horns', 7, 'F4:3 D4:1 | F4:2 C4:2 | D4:2 E4:2 | F4:3 r:1', [.45, .57, .50, .61, .28])
+    s.line('solo', 7, 'D4:2 Bb3:1 F3:1 | C4:2 A3:1 F3:1 | '
+           'G3:1 D3:1 E3:1 G3:1 | F3:1.75 E3:.25 D3:2', [.53, .66, .55, .62, .36])
+    s.line('choir', 7, 'Bb3+D4+F4:4 | C4+F4+C5:4 | G3+D4+G4:2 G3+C4+G4:2 | A3+D4+F4:4',
+           [.49, .66, .57, .68, .35])
+    s.line('violins2', 7, 'Bb4:4 | F4:2 C5:2 | G4:4 | D4:4', [.28, .45, .36, .46, .22])
+    s.bass('cellos', 7, 4, [.35, .47, .43, .24], lo='E2')
+    s.bass('basses', 7, 4, [.45, .52, .48, .30], lo='E1')
+    s.bass('sub', 7, 4, [.60, .66, .61, .49], lo='C1')
+    s.hit('nylon', 7, 'Bb2:.75 F3:.25 D4:.5 F4:1 D4:.5 Bb3:1 | A2:.5 C3 F3 C4:1 F4:.5 C4:1 | '
+          'G2:.5 D3 G3 D4 C3 G3 E4:1 | D3:.5 A3 D4 F4:1.5 A3:1', .52)
+    s.beat('taiko', 7, 4, '8... .... ..4. .... | 7... .... .... ....', dyn=[.60, .65, .46], rate=.85)
+    s.beat('bassdrum', 7, 1, '8... .... .... ....', dyn=.58)
 
-    # And home, in the major.
-    s.line('horn', 11, 'r:1 D4:1.5 E4:.5 F4:1 | G4:2 F4:1 E4:1 | D4:4', dyn=[.46, .52, .4])
-    s.pad('cellos violas violins2 violins', 11, 4, dyn=[.36, .34, .32, .26, .12], lo='D3', hi='D5')
-    s.bass('basses', 11, 4, dyn=[.36, .3, .14], lo='D1')
-    s.figure('harp', 11, 2, '0 1 2 3 4 3 2 1', dyn=[.46, .42], lo='D3', art='ring')
-    s.line('recorder', 13, 'r:1 D5:1.5 E5:.5 A5:1 | A5:3 r:1', dyn=[.5, .54, .34])
-    s.hit('harp', 13, 'D2+A2+D3+F#3+A3+D4:4 | r:1 D3:1 A3:1 D4+F#4:1', dyn=.4)
+    # In the major. One last answer from the horn, then a bare string
+    # and the travelling player's three notes in the same register as WARD.
+    s.line('horn', 11, 'r:1 D4:1.5 E4:.5 F4:1 | G4:2 F4:1 E4:1 | D4:3 r:1',
+           [.28, .48, .51, .38, .15])
+    s.line('choir', 11, 'Bb3+D4:4 | G3+D4:4 | A3+D4:3 r:1', [.33, .48, .35, .18], art='hum')
+    s.line('basses', 11, 'Bb1:4 | D2:7 r:1', [.27, .34, .26, .13])
+    s.line('sub', 11, 'Bb1:4 | D1:8', [.43, .51, .40, .14])
+    s.hit('nylon', 11, 'Bb2:.75 F3:.25 A3:.5 D4:1 Bb3:.5 F3:1 | D3:.5 G3 Bb3 D4:1 G3:.5 A3:1 | '
+          'D3:.5 A3 F#4:1 D4:2 | r:1 D3:.5 A3 D4:2', .43)
+    s.line('solo', 13, 'r:1 D3:1.5 E3:.5 A3:4 r:1', [.29, .51, .43, .19], shape=.07)
     return s
 
 

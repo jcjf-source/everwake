@@ -14,7 +14,7 @@ def db(x):
     return 10 ** (x / 20)
 
 
-def hall(seconds, seed=7, predelay=0.022, bright=1.0):
+def hall(seconds, seed=7, predelay=0.032, bright=1.0):
     """A concert hall's impulse response: first reflections off its walls, then a dense tail whose highs die first."""
     rng = np.random.default_rng(seed)
     n = int((seconds * 1.35 + 0.3) * SR)
@@ -64,7 +64,8 @@ def hall(seconds, seed=7, predelay=0.022, bright=1.0):
                         early[c, j] += gain * np.sqrt(0.5 + 0.45 * side * turn)
     early = sosfiltfilt(butter(1, 5200, 'low', fs=SR, output='sos'), early, axis=1)
     early /= np.sqrt((early ** 2).sum(1).mean())
-    return (late * 0.93 + early * 0.42).astype(np.float32)
+    # Keep space between the low drum strokes in the long stone decay.
+    return sosfilt(butter(2, 114, 'high', fs=SR, output='sos'), late * 0.93 + early * 0.42, axis=1).astype(np.float32)
 
 
 def place(x, pan, width):
@@ -151,14 +152,24 @@ def limit(x, ceiling):
 def master(x, target, ceiling=-1.9, drive=(-21.0, 2.0)):
     """Level, glue, level again, limit. `drive`: the compressor's threshold (at -14 LUFS in) and ratio."""
     x = sosfilt(butter(2, 26, 'high', fs=SR, output='sos'), x, axis=1).astype(np.float32)
-    x = shelf(shelf(bell(x, 620, -1.6, 0.7), 7000, 2.0, 'high'), 60, 1.5, 'low')
+    # Carve space between the lower strings and voices. Widen the hall
+    # above the bass without changing the melody in a mono fold-down.
+    x = bell(bell(x, 300, -2.8, .8), 925, -1.5, 1.5)
+    x = shelf(shelf(bell(x, 620, -1.6, .7), 6200, 5.4, 'high'), 72, 2.8, 'low')
+    side = sosfilt(butter(1, 140, 'high', fs=SR, output='sos'), (x[0] - x[1]) * .5).astype(np.float32)
+    x[0] += .4 * side
+    x[1] -= .4 * side
+    del side
     x = x * db(-14 - integrated(x))
     x, most, mean = compress(x, *drive)
     notes = {'compressed': (round(most, 1), round(mean, 1))}
     gain = target - integrated(x)
     for _ in range(3):  # The limiter takes a little loudness: give it back.
         y, cut = limit(x * db(gain), ceiling)
-        gain += target - integrated(y)
+        difference = target - integrated(y)
+        if abs(difference) < .005:
+            break
+        gain += difference
     notes['limited'] = round(cut, 1)
     return y, notes
 

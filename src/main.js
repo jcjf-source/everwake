@@ -67,7 +67,7 @@ async function boot() {
     saveText,
     savePanels,
     wakeText,
-    { planningCost, routeEstimate, homeEstimate, bandAt, bandIndexOf },
+    { planningCost, routeEstimate, homeEstimate, bandAt, bandIndexAt, bandIndexOf },
     { createWakeBar },
     battleFlow,
     battleText,
@@ -1442,10 +1442,17 @@ async function boot() {
   sfx = createSfx({ isOn: () => music.on, level: () => music.soundVolume ** 2 });
   // Rain, wind and thunder, and the Wakestorm's drone and breath: on the same switch, at the sounds' volume.
   ambience = createAmbience({ isOn: () => music.on, level: () => music.soundVolume ** 2 });
+  // The weather left over the pass belongs to the last journey, even after the Wake resets.
+  const sanctuaryBand = () => bandIndexAt(lastReport(game)?.peakWake ?? 0);
   /** Tell the ambience what is out now (called with the music's mood, on every refresh). Silent under the main menu: its title track plays alone, not the saved world's weather. */
   function showAmbience() {
     if (!ambience) return;
     const menuUp = !!document.getElementById('start-dialog')?.open;
+    if (!menuUp && (game.expedition.status === 'ended' || isWaiting(game))) {
+      ambience.set({ sanctuary: sanctuaryBand() });
+      music.setInside(false);
+      return;
+    }
     const w = !menuUp && game.expedition.status === 'active' ? game.expedition.wakestorm : null;
     // (Under ground the weather is the one outside, heard through the rock, under the cave's own drip and air.)
     const inside = !menuUp && !!game.interior && insideKind();
@@ -1463,7 +1470,8 @@ async function boot() {
   let thunderPeriod = null;
   setInterval(() => {
     // (Under ground nothing flashes, but the thunder is still heard, dulled: the ambience muffles it.)
-    if ((weatherParam ?? skyNow()) !== 'storm' || document.getElementById('start-dialog')?.open) return;
+    if (game.expedition.status !== 'active' || isWaiting(game) || document.getElementById('start-dialog')?.open) return;
+    if ((weatherParam ?? skyNow()) !== 'storm') return;
     const strike = weatherArt.lightningAt(performance.now() / 1000);
     if (!strike || strike.period === thunderPeriod) return;
     thunderPeriod = strike.period;
@@ -2888,6 +2896,7 @@ async function boot() {
       // The place (Sanctuary A): the scene, the station open at the side, and the arrival card.
       scene: document.getElementById('sanctuary-scene'),
       canvas: gl ? document.getElementById('sanctuary-model') : null,
+      horizon: document.getElementById('cairn-horizon'),
       cairnTip: document.getElementById('cairn-tip'),
       resetView: document.getElementById('cairn-reset'),
       objective: document.getElementById('cairn-objective'),
@@ -2968,7 +2977,7 @@ async function boot() {
         // The report's picture: the sanctuary, under the sky of the highest the Wake went (render/sceneArt.js).
         banner: {
           kind: 'sanctuary', terrain: world.tileAt(world.sanctuary)?.terrain ?? 'grassland',
-          band: Math.max(0, ['quiet', 'stirring', 'restless', 'surging', 'breaking'].indexOf(bandAt(lastReport(game)?.peakWake ?? 0).id)),
+          band: sanctuaryBand(),
           seed: hashInts(seedToNumber(world.seed), game.expedition.number, 7) >>> 0,
         },
       }),

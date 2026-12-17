@@ -10,15 +10,9 @@ export const LAND_THEMES = Object.freeze({
   gloamwood: 'Where Shadows Root',
 });
 
-// Integrated LUFS of the decoded masters. The land and late Wake pieces are
-// mastered at -17 in tools/music/lands.py. Never amplify an asset at playback.
-const LUFS = {
-  'Awakening of the Deep': -12.63, 'Abandoned Camps': -13.76, 'The Unresolved Fifth': -14.75,
-  'The World Stirs': -15.33, 'The World Stirs More': -15.23, 'The Wrong Victory': -13.04,
-  'Deep Terror 1': -14.01, 'Set Out': -14.75, 'Steel on the Hill': -14.47,
-  'Keepers of the Seals': -14.15, 'The Stair-warden I': -15.15, 'The Stair-warden II': -14.35,
-  'The Stair-warden III': -14.05, 'The Way Down': -16.13,
-};
+// Only these two original recordings need a trim. The other masters
+// already play at the -17 LUFS target in the menu and on the map.
+const LUFS = { 'Awakening of the Deep': -12.63, 'Deep Terror 1': -14.01 };
 
 export function recordings(urlOf) {
   const track = (name, data = {}) => ({

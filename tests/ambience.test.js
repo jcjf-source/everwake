@@ -5,6 +5,20 @@ import { ambienceLevels, thunderDelayMs, createAmbience } from '../src/audio/amb
 import { quake, quakeFor, QUAKES, rumble, rumbleOf, stormFlash, FLASH_MS } from '../src/ui/quake.js';
 import { WEATHER_KINDS } from '../src/data/weather.js';
 
+test('the sanctuary remembers wind and rain from the highest Wake, away from the map weather', () => {
+  let previous = 0;
+  for (const sanctuary of [0, 1, 2, 3, 4]) {
+    const air = ambienceLevels('clear', null, { sanctuary });
+    assert.deepEqual(air, ambienceLevels('wakestorm', { left: 1, warn: 5 }, { sanctuary, country: 'drownmoor', inside: 'cave' }));
+    assert.ok(air.wind > previous);
+    assert.equal(air.wash > 0, sanctuary >= 3);
+    assert.equal(air.patter > 0, sanctuary >= 3);
+    assert.equal(air.drip + air.air + air.breath + air.drone, 0);
+    previous = air.wind;
+  }
+  assert.equal(ambienceLevels('clear').wind, 0);
+});
+
 test('the beds: silent when clear, heavier rain sounds heavier, a storm has the most wind', () => {
   assert.deepEqual(
     Object.values(ambienceLevels('clear')).slice(0, 5),

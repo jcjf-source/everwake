@@ -1,4 +1,4 @@
-"""Measure finished files, and draw them: there is no ear here, so this is what stands in for one.
+"""Measure finished files and draw their spectrograms and loudness curves.
 
     python measure.py <out.png or -> <file.mp3 or .wav> ...
 

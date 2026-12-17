@@ -1,16 +1,17 @@
-import { destination, framing, celebration } from './visit.js';
+import { destination, framing, horizonTransform, celebration } from './visit.js';
 
 /**
  * One optional 3D renderer for the duration of the page. The painted view
  * remains usable until the asset and WebGL context are both ready, or if
  * WebGL drops out. Closing the dialog stops all the frame work.
  */
-function makeCairn({ canvas, dialog, tip, reset, activate, label, highlight, quality }) {
+function makeCairn({ canvas, horizon, dialog, tip, reset, activate, label, highlight, quality }) {
   const media = matchMedia('(prefers-reduced-motion: reduce)');
   let stage, visit, active = false, loading = false, unavailable = false;
   let frame = 0, stamp = 0, time = 1.8, bankAt = null, buildAt = null, growing = null;
   let target, view, yaw = 0, tilt = 0, drag = null, dragged = false, hot = '', pointer = null;
   let dirty = false, width = 0, height = 0, density = 0;
+  let lastTransform = '';
   const size = new ResizeObserver(() => request(true));
 
   function request(resize = false) {
@@ -64,6 +65,7 @@ function makeCairn({ canvas, dialog, tip, reset, activate, label, highlight, qua
   }
   function mount() {
     stage.update(visit);
+    horizon.dataset.sky = visit.sky.name;
     dialog.dataset.cairn = '';
     size.observe(canvas);
     request(true);
@@ -101,6 +103,11 @@ function makeCairn({ canvas, dialog, tip, reset, activate, label, highlight, qua
     view.yaw = chase(view.yaw, target.yaw + yaw);
     view.pitch = chase(view.pitch, target.pitch + tilt);
     stage.view(view.centre, view.zoom, view.yaw, view.pitch);
+    const transform = horizonTransform(view);
+    if (transform !== lastTransform) {
+      horizon.style.transform = transform;
+      lastTransform = transform;
+    }
     const u = stage.lights.uniforms;
     u.bank.value = bankAt && !media.matches ? Math.min(1, (now - bankAt.start) / bankAt.ms) : 0;
     if (buildAt !== null) {
@@ -178,6 +185,22 @@ function makeCairn({ canvas, dialog, tip, reset, activate, label, highlight, qua
     request();
   }
   reset.addEventListener('click', recenter);
+  // After a swipe the browser can deliver the next touch without a click.
+  // Handle a single tap on Reset directly and consume its synthetic click
+  // before hiding the button, so the canvas underneath cannot be picked.
+  let resetPress = null;
+  reset.addEventListener('touchstart', e => {
+    resetPress = e.touches.length === 1 ? e.touches[0] : null;
+  }, { passive: true });
+  reset.addEventListener('touchcancel', () => { resetPress = null; });
+  reset.addEventListener('touchend', e => {
+    const start = resetPress, end = e.changedTouches[0];
+    resetPress = null;
+    if (!start || e.touches.length || start.identifier !== end.identifier ||
+        Math.hypot(end.clientX - start.clientX, end.clientY - start.clientY) >= 8) return;
+    e.preventDefault();
+    recenter();
+  }, { passive: false });
   canvas.addEventListener('click', e => {
     if (!stage || dragged || !visit) return;
     const found = pick(e.clientX, e.clientY);
@@ -225,7 +248,11 @@ function makeCairn({ canvas, dialog, tip, reset, activate, label, highlight, qua
       }
       visit = next;
       target = framing(visit, !media.matches);
-      if (active && stage) { stage.update(visit); request(true); }
+      if (active && stage) {
+        if (horizon.dataset.sky !== visit.sky.name) horizon.dataset.sky = visit.sky.name;
+        stage.update(visit);
+        request(true);
+      }
     },
     bank(ms) {
       bankAt = { start: performance.now(), ms };

@@ -25,6 +25,7 @@ CTRL = 64  # Samples between points of a note's loudness curve.
 NAMES = {'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3, 'E': 4, 'F': 5, 'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11}
 V = 'VSCO-2-CE/'
 L = 'VCSL/'
+T = 'tonejs-instruments/samples/'
 
 
 def midi(name):
@@ -34,6 +35,9 @@ def midi(name):
 
 # articulation: files, the sample names' octave offset (the libraries call middle C C3), kind.
 ARTS = {
+    'solo.sus': (T + 'cello/*', 0, 'sus'),
+    'nylon.sus': (T + 'guitar-nylon/*', 0, 'ring'),
+    'guitar.sus': (T + 'guitar-acoustic/*', 0, 'ring'),
     'violins.sus': (V + 'Strings/Violin Section/susVib/*', 12, 'sus'),
     'violins.trem': (V + 'Strings/Violin Section/Trem/*', 12, 'sus'),
     'violins.spic': (V + 'Strings/Violin Section/Spic/*', 12, 'short'),
@@ -238,6 +242,8 @@ def articulation(key):
                 name = os.path.basename(path)
                 if key in ('organ.sus', 'pedal.sus'):
                     root, layer = shift + int(re.search(r'_(\d+)\.', name)[1]), 0
+                elif pattern.startswith(T):
+                    root, layer = midi(name[:-4].replace('s', '#')), 0
                 else:
                     m = re.search(r'_([A-G]#?)(\d)(?=[_.])', name)
                     root = midi(m[1] + m[2]) + shift
@@ -365,7 +371,7 @@ def nearest(table, pitch, k):
     return near[k % min(len(near), 3)]
 
 
-def held(key, pitch, seconds, curve, rng, players=1, legato=False, release=0.22, detune=6.0, span=SPAN, loose=0.010, quick=False):
+def held(key, pitch, seconds, curve, rng, players=1, legato=False, release=0.22, detune=6.0, span=SPAN, loose=0.010, quick=False, approach=0):
     """A held note. `curve`: dyn at points evenly spread over the note. Returns (sound, samples of it before the beat)."""
     table = articulation(key)
     kind = 'ring' if key == 'timpani.roll' else 'sus' if key.startswith('choir') else ARTS[key][2]
@@ -393,6 +399,15 @@ def held(key, pitch, seconds, curve, rng, players=1, legato=False, release=0.22,
         wander = sum(rng.uniform(1.5, 3.5) * np.sin(2 * np.pi * (f * rng.uniform(0.8, 1.25) * time + rng.uniform(0, 1))) for f in (0.23, 0.6, 1.4))
         if players > 1:
             wander = wander * 1.3 + rng.uniform(2, 5) * np.sin(2 * np.pi * (rng.uniform(4.4, 5.8) * time + rng.uniform(0, 1)))
+        if key == 'solo.sus':
+            # Change of position on a connected bow. Ease into the new pitch from
+            # the preceding one, then let the vibrato open as the note blooms.
+            t = np.maximum(0, time - pre / SR + 0.025)
+            if approach and legato:
+                slide = np.clip(approach, -4, 4) * rng.uniform(11, 18)
+                wander += slide * np.maximum(0, 1 - t / min(0.14, seconds * 0.35)) ** 2
+            vibrato = rng.uniform(4.5, 5.6) * t + .13 * np.sin(4.1 * t)
+            wander += np.clip((t - .12) / .55, 0, 1) * (4 + 8 * dyn) * np.sin(2 * np.pi * vibrato)
         wander = wander * 0.000578  # (cents)
         place = np.clip(np.clip(dyn, 0, 0.999) * len(layers) - 0.5, 0, len(layers) - 1)
         if key.split('.')[0] not in ENSEMBLES and max(curve) - min(curve) < 0.3:
@@ -442,6 +457,15 @@ def struck(key, pitch, dyn, rng, seconds=None, players=1, detune=5.0, span=SPAN,
         if seconds is not None:
             m = min(m, int((seconds + damp * 5) * SR))
         y = resample(s.x, 0.0, rate, m) * decibels(dyn, span)
+        if key in ('nylon.sus', 'guitar.sus'):
+            # Fingertip to nail. A quiet pluck loses much of the initial
+            # snap. Keep the steel strings brighter than the gut courses.
+            touch = np.clip(dyn + spread(rng, .045), .05, 1)
+            cutoff = (710 if key == 'nylon.sus' else 1540) + 2750 * touch ** 2
+            warm = sosfilt(butter(1, cutoff, 'low', fs=SR, output='sos'), y, axis=1)
+            y += ((warm - y) * (.96 - .58 * touch)).astype(np.float32)
+            count = min(m, int(SR * (.008 + .05 * (1 - touch))))
+            y[:, :count] *= np.linspace(.33 + .55 * touch, 1, count) ** 2
         if seconds is not None and m > seconds * SR:
             t = np.arange(m - int(seconds * SR)) / SR
             y[:, int(seconds * SR):] *= np.exp(-t / damp).astype(np.float32)
