@@ -45,52 +45,23 @@ function readAccessor(gltf, bin, accessorIdx) {
   return readPlain(gltf, bin, acc);
 }
 
-/** Read an accessor's own buffer view into a typed array. */
+const ARRAYS = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5121: Uint8Array };
+
+/** Read an accessor's own buffer view into a typed array. (glTF is little-endian, as every machine a browser runs on is.) */
 function readPlain(gltf, bin, acc) {
   const bv = gltf.bufferViews[acc.bufferView];
   const numComp = TYPE_COUNTS[acc.type];
   if (!numComp) throw new Error(`unsupported glTF accessor type ${acc.type}`);
-  const baseOffset = (bv.byteOffset ?? 0) + (acc.byteOffset ?? 0);
-  const count = acc.count;
-
-  const compSize = acc.componentType === 5126 || acc.componentType === 5125 ? 4
-    : acc.componentType === 5123 || acc.componentType === 5122 ? 2 : 1;
-  const stride = bv.byteStride ?? (numComp * compSize);
-  const view = new DataView(bin.buffer, bin.byteOffset, bin.byteLength);
-
-  if (acc.componentType === 5126) {
-    const out = new Float32Array(count * numComp);
-    for (let i = 0; i < count; i++) {
-      const off = baseOffset + i * stride;
-      for (let c = 0; c < numComp; c++) out[i * numComp + c] = view.getFloat32(off + c * 4, true);
-    }
-    return out;
-  }
-  if (acc.componentType === 5125) {
-    const out = new Uint32Array(count * numComp);
-    for (let i = 0; i < count; i++) {
-      const off = baseOffset + i * stride;
-      for (let c = 0; c < numComp; c++) out[i * numComp + c] = view.getUint32(off + c * 4, true);
-    }
-    return out;
-  }
-  if (acc.componentType === 5123) {
-    const out = new Uint16Array(count * numComp);
-    for (let i = 0; i < count; i++) {
-      const off = baseOffset + i * stride;
-      for (let c = 0; c < numComp; c++) out[i * numComp + c] = view.getUint16(off + c * 2, true);
-    }
-    return out;
-  }
-  if (acc.componentType === 5121) {
-    const out = new Uint8Array(count * numComp);
-    for (let i = 0; i < count; i++) {
-      const off = baseOffset + i * stride;
-      for (let c = 0; c < numComp; c++) out[i * numComp + c] = view.getUint8(off + c);
-    }
-    return out;
-  }
-  throw new Error(`unsupported glTF componentType ${acc.componentType}`);
+  const From = ARRAYS[acc.componentType];
+  if (!From) throw new Error(`unsupported glTF componentType ${acc.componentType}`);
+  const start = (bv.byteOffset ?? 0) + (acc.byteOffset ?? 0);
+  const tight = numComp * From.BYTES_PER_ELEMENT;
+  const stride = bv.byteStride ?? tight;
+  // Packed one after another: the bytes as they are (a copy, so they need not be aligned in the file).
+  if (stride === tight) return new From(bin.slice(start, start + acc.count * tight).buffer);
+  const bytes = new Uint8Array(acc.count * tight);
+  for (let i = 0; i < acc.count; i++) bytes.set(bin.subarray(start + i * stride, start + i * stride + tight), i * tight);
+  return new From(bytes.buffer);
 }
 
 /** Parse material color, roughness, metallic, glow (0..1), and role (0..6) from a glTF material. */
@@ -138,11 +109,14 @@ function computeFlatNormals(pos) {
 }
 
 /**
- * Parse a glTF 2.0 `.glb` ArrayBuffer / Uint8Array into a map of named mesh payloads:
- * `Map<string, { pos: Float32Array, nor: Float32Array, col: Float32Array, leaf: Float32Array, glow: Float32Array, role: Uint8Array, morphs?: Array<{ name: string, delta: Float32Array }> }>`.
+ * Open a glTF 2.0 `.glb` ArrayBuffer / Uint8Array: its named meshes, each read only when it is first asked for
+ * (`get`) and then kept. The figures' file holds 88 models and a game draws a dozen or two at a time; reading them
+ * all before the first frame held a phone for seconds. `get` gives
+ * `{ pos: Float32Array, nor: Float32Array, col: Uint8Array, mat: Uint8Array, glow: Uint8Array, role: Uint8Array, shade: Float32Array, morphs?: Array<{ name: string, delta: Float32Array }> }`, or undefined.
  * @param {ArrayBuffer | Uint8Array} input
+ * @returns {{ names: string[], has: (name: string) => boolean, get: (name: string) => object | undefined }}
  */
-export function parseGlb(input) {
+export function openGlb(input) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (bytes.byteLength < 20 || view.getUint32(0, true) !== GLB_MAGIC) {
@@ -158,109 +132,119 @@ export function parseGlb(input) {
     const chunkLen = view.getUint32(offset, true);
     const chunkType = view.getUint32(offset + 4, true);
     offset += 8;
-    const slice = bytes.subarray(offset, offset + chunkLen);
-    if (chunkType === CHUNK_JSON) gltf = JSON.parse(new TextDecoder('utf-8').decode(slice));
-    else if (chunkType === CHUNK_BIN) bin = slice;
+    const chunk = bytes.subarray(offset, offset + chunkLen);
+    if (chunkType === CHUNK_JSON) gltf = JSON.parse(new TextDecoder('utf-8').decode(chunk));
+    else if (chunkType === CHUNK_BIN) bin = new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength); // (a plain view: Node's Buffer has a `slice` of its own, which does not copy)
     offset += chunkLen;
   }
   if (!gltf || !bin) throw new Error('GLB is missing JSON or BIN chunk');
 
-  const meshes = new Map();
   const nodeNameForMesh = new Map();
   for (const node of gltf.nodes ?? []) {
     if (node.mesh !== undefined && node.name && !nodeNameForMesh.has(node.mesh)) {
       nodeNameForMesh.set(node.mesh, node.name);
     }
   }
-
-  (gltf.meshes ?? []).forEach((mesh, meshIdx) => {
-    const name = mesh.name || nodeNameForMesh.get(meshIdx);
-    if (!name) return;
-
-    const posArr = [];
-    const norArr = [];
-    const rawCol = [];
-    const matArr = [];
-    const glowArr = [];
-    const roleArr = [];
-    // Morph targets: one array of moves for each, laid out as the positions are.
-    const targetNames = mesh.extras?.targetNames ?? [];
-    const targetCount = Math.max(0, ...(mesh.primitives ?? []).map((p) => p.targets?.length ?? 0));
-    const morphArr = Array.from({ length: targetCount }, () => []);
-    let hasNormals = true;
-
-    for (const prim of mesh.primitives ?? []) {
-      if (prim.attributes?.POSITION === undefined) continue;
-      const positions = readAccessor(gltf, bin, prim.attributes.POSITION);
-      const normals = prim.attributes.NORMAL !== undefined ? readAccessor(gltf, bin, prim.attributes.NORMAL) : null;
-      if (!normals) hasNormals = false;
-      const indices = prim.indices !== undefined ? readAccessor(gltf, bin, prim.indices) : null;
-      const mat = prim.material !== undefined ? gltf.materials?.[prim.material] : null;
-      const { r, g, b, roughness, metallic, glow, role } = materialMeta(mat);
-      const moves = morphArr.map((_, t) => (prim.targets?.[t]?.POSITION !== undefined ? readAccessor(gltf, bin, prim.targets[t].POSITION) : null));
-      const rU8 = u8(roughness);
-      const mU8 = u8(metallic);
-      const gU8 = u8(glow);
-
-      const vertCount = indices ? indices.length : positions.length / 3;
-      for (let i = 0; i < vertCount; i++) {
-        const vi = indices ? indices[i] : i;
-        posArr.push(positions[vi * 3], positions[vi * 3 + 1], positions[vi * 3 + 2]);
-        if (normals) norArr.push(normals[vi * 3], normals[vi * 3 + 1], normals[vi * 3 + 2]);
-        rawCol.push(r, g, b);
-        matArr.push(rU8, mU8);
-        glowArr.push(gU8);
-        roleArr.push(role);
-        for (let t = 0; t < targetCount; t++) {
-          const mv = moves[t];
-          if (mv) morphArr[t].push(mv[vi * 3], mv[vi * 3 + 1], mv[vi * 3 + 2]);
-          else morphArr[t].push(0, 0, 0);
-        }
-      }
-    }
-
-    const count = posArr.length / 3;
-    if (count === 0) return;
-    const pos = new Float32Array(posArr);
-    const nor = hasNormals ? new Float32Array(norArr) : computeFlatNormals(pos);
-
-    // Subtle ground-contact AO and sky-hemisphere shading baked into vertex colors (zero runtime cost).
-    let minY = Infinity;
-    let maxY = -Infinity;
-    for (let i = 1; i < pos.length; i += 3) {
-      if (pos[i] < minY) minY = pos[i];
-      if (pos[i] > maxY) maxY = pos[i];
-    }
-    const spanY = Math.max(0.08, maxY - minY);
-    const col = new Uint8Array(count * 3);
-    const shade = new Float32Array(count);
-    for (let i = 0; i < count; i++) {
-      let s = 1;
-      if (glowArr[i] < 64) {
-        const h = Math.max(0, Math.min(1, (pos[i * 3 + 1] - minY) / spanY));
-        const t = Math.min(1, h / 0.28);
-        const ground = 0.84 + 0.16 * (t * t * (3 - 2 * t));
-        const up = Math.max(0, Math.min(1, nor[i * 3 + 1] * 0.5 + 0.5));
-        const sky = 0.88 + 0.12 * up;
-        s = ground * sky * (0.95 + 0.09 * h);
-      }
-      shade[i] = s;
-      col[i * 3] = u8(rawCol[i * 3] * s);
-      col[i * 3 + 1] = u8(rawCol[i * 3 + 1] * s);
-      col[i * 3 + 2] = u8(rawCol[i * 3 + 2] * s);
-    }
-
-    meshes.set(name, {
-      pos,
-      nor,
-      col,
-      mat: new Uint8Array(matArr),
-      glow: new Uint8Array(glowArr),
-      role: new Uint8Array(roleArr),
-      shade,
-      ...(targetCount > 0 ? { morphs: morphArr.map((delta, t) => ({ name: targetNames[t] ?? `target${t}`, delta: new Float32Array(delta) })) } : null),
-    });
+  const named = new Map();
+  (gltf.meshes ?? []).forEach((mesh, i) => {
+    const name = mesh.name || nodeNameForMesh.get(i);
+    if (name && (mesh.primitives ?? []).some((p) => countOf(gltf, p) > 0)) named.set(name, mesh);
   });
 
-  return meshes;
+  const read = new Map();
+  return {
+    names: [...named.keys()],
+    has: (name) => named.has(name),
+    get(name) {
+      if (!read.has(name) && named.has(name)) read.set(name, readMesh(gltf, bin, named.get(name)));
+      return read.get(name);
+    },
+  };
+}
+
+/** Every mesh of a `.glb` (openGlb), read at once, by name. */
+export function parseGlb(input) {
+  const glb = openGlb(input);
+  return new Map(glb.names.map((name) => [name, glb.get(name)]));
+}
+
+/** How many vertices a primitive is drawn with, its triangles laid out one after another. */
+function countOf(gltf, prim) {
+  if (prim.attributes?.POSITION === undefined) return 0;
+  return gltf.accessors[prim.indices ?? prim.attributes.POSITION].count;
+}
+
+/** One mesh as flat arrays, its primitives one after another. */
+function readMesh(gltf, bin, mesh) {
+  const prims = (mesh.primitives ?? []).filter((p) => p.attributes?.POSITION !== undefined);
+  const count = prims.reduce((n, p) => n + countOf(gltf, p), 0);
+  // Morph targets: one array of moves for each, laid out as the positions are.
+  const targetNames = mesh.extras?.targetNames ?? [];
+  const targetCount = Math.max(0, ...(mesh.primitives ?? []).map((p) => p.targets?.length ?? 0));
+  const hasNormals = prims.every((p) => p.attributes.NORMAL !== undefined);
+  const pos = new Float32Array(count * 3);
+  const mat = new Uint8Array(count * 2);
+  const glow = new Uint8Array(count);
+  const role = new Uint8Array(count);
+  const morphs = Array.from({ length: targetCount }, (_, t) => ({ name: targetNames[t] ?? `target${t}`, delta: new Float32Array(count * 3) }));
+  let nor = hasNormals ? new Float32Array(count * 3) : null;
+  const spans = []; // the colour of each primitive, and where its vertices end
+
+  let at = 0;
+  for (const prim of prims) {
+    const n = countOf(gltf, prim);
+    const indices = prim.indices !== undefined ? readAccessor(gltf, bin, prim.indices) : null;
+    const lay = (out, accessor) => {
+      const from = readAccessor(gltf, bin, accessor);
+      if (!indices) { out.set(from, at * 3); return; }
+      for (let i = 0, o = at * 3; i < n; i++, o += 3) {
+        const v = indices[i] * 3;
+        out[o] = from[v];
+        out[o + 1] = from[v + 1];
+        out[o + 2] = from[v + 2];
+      }
+    };
+    lay(pos, prim.attributes.POSITION);
+    if (hasNormals) lay(nor, prim.attributes.NORMAL);
+    morphs.forEach((m, t) => { if (prim.targets?.[t]?.POSITION !== undefined) lay(m.delta, prim.targets[t].POSITION); });
+    const meta = materialMeta(prim.material !== undefined ? gltf.materials?.[prim.material] : null);
+    const [rough, metal] = [u8(meta.roughness), u8(meta.metallic)];
+    for (let i = at; i < at + n; i++) {
+      mat[i * 2] = rough;
+      mat[i * 2 + 1] = metal;
+    }
+    glow.fill(u8(meta.glow), at, at + n);
+    role.fill(meta.role, at, at + n);
+    at += n;
+    spans.push({ end: at, r: meta.r, g: meta.g, b: meta.b });
+  }
+  nor ??= computeFlatNormals(pos);
+
+  // Subtle ground-contact AO and sky-hemisphere shading baked into vertex colors (zero runtime cost).
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let i = 1; i < pos.length; i += 3) {
+    if (pos[i] < minY) minY = pos[i];
+    if (pos[i] > maxY) maxY = pos[i];
+  }
+  const spanY = Math.max(0.08, maxY - minY);
+  const col = new Uint8Array(count * 3);
+  const shade = new Float32Array(count);
+  let i = 0;
+  for (const { end, r, g, b } of spans) for (; i < end; i++) {
+    let s = 1;
+    if (glow[i] < 64) {
+      const h = Math.max(0, Math.min(1, (pos[i * 3 + 1] - minY) / spanY));
+      const t = Math.min(1, h / 0.28);
+      const ground = 0.84 + 0.16 * (t * t * (3 - 2 * t));
+      const up = Math.max(0, Math.min(1, nor[i * 3 + 1] * 0.5 + 0.5));
+      const sky = 0.88 + 0.12 * up;
+      s = ground * sky * (0.95 + 0.09 * h);
+    }
+    shade[i] = s;
+    col[i * 3] = u8(r * s);
+    col[i * 3 + 1] = u8(g * s);
+    col[i * 3 + 2] = u8(b * s);
+  }
+  return { pos, nor, col, mat, glow, role, shade, ...(targetCount > 0 ? { morphs } : null) };
 }
