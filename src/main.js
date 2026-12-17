@@ -106,7 +106,7 @@ async function boot() {
     anomalyText,
     leads,
     leadText,
-    { createMusic, createSfx, recordings, battleTrackOf },
+    { createGameOutput, createMusic, createSfx, recordings, battleTrackOf },
     { moodOf },
     { groundOf, terrainOn, toolsOf },
     research,
@@ -1458,12 +1458,14 @@ async function boot() {
   let musicPanel = null;
   let musicStorage = null;
   try { musicStorage = window.localStorage; } catch { musicStorage = null; }
+  const output = createGameOutput();
   const music = createMusic({
+    output,
     storage: musicStorage,
     prefersReducedMotion: !motion,
     seed: () => (world?.seedNumber ?? 0) >>> 0, // each world has its own melodies
-    onChange: (on) => { showMusicButton(on); ambience?.refresh(); musicPanel?.show(); },
-    onTrack: () => musicPanel?.show(),
+    onChange: (on) => { showMusicButton(on); sfx?.refresh(); ambience?.refresh(); musicPanel?.show(); },
+    onTrack: () => { musicPanel?.show(); ambience?.refresh(); },
     tracks: recordings(trackUrl),
   });
   const menuSound = document.getElementById('start-sound');
@@ -1482,9 +1484,13 @@ async function boot() {
   // Sounds (src/audio/sfx.js): one for each kind of thing a card or an enemy does in a fight (ui/battleFx.js),
   // and for what a turn brings out on the map (ui/worldFx.js), on the same switch as the music,
   // but with a volume of their own.
-  sfx = createSfx({ isOn: () => music.on, level: () => music.soundVolume ** 2 });
-  // Rain, wind and thunder, and the Wakestorm's drone and breath: on the same switch, at the sounds' volume.
-  ambience = createAmbience({ isOn: () => music.on, level: () => music.soundVolume ** 2 });
+  sfx = createSfx({ output, isOn: () => music.on, level: () => music.soundVolume ** 2 });
+  // Bring the landscape forward a little between cues. Leave previews clear.
+  ambience = createAmbience({
+    output, isOn: () => music.on,
+    level: () => music.auditioning?.url ? 0 : music.ambienceVolume ** 2,
+    musicLevel: () => music.track ? music.volume ** 2 : 0,
+  });
   // The weather left over the pass belongs to the last journey, even after the Wake resets.
   const sanctuaryBand = () => bandIndexAt(lastReport(game)?.peakWake ?? 0);
   /** Tell the ambience what is out now (called with the music's mood, on every refresh). Silent under the main menu: its title track plays alone, not the saved world's weather. */
@@ -1505,6 +1511,7 @@ async function boot() {
       duck: !!game.battle,
       inside,
       country: menuUp || inside ? null : world.countryAt(player.position),
+      terrain: menuUp || inside ? null : world.tileAt(player.position)?.terrain,
     });
     music.setInside(inside === 'cave'); // (a ruin is open to the sky: the music stays)
   }
@@ -1521,10 +1528,11 @@ async function boot() {
     const distance = (hashInts(strike.period >>> 0, 41, 7) >>> 0) / 0x100000000;
     ambience.thunder(distance, thunderDelayMs(distance));
   }, 120);
-  // The Menu's volume sliders: the music's, and the sounds' (the weather's with them). Both remembered.
+  // The three levels are remembered independently.
   for (const [id, name, get, set] of [
-    ['volume', 'Music volume', () => music.volume, (v) => music.setVolume(v)],
-    ['sound-volume', 'Sound volume', () => music.soundVolume, (v) => { music.setSoundVolume(v); ambience.refresh(); }],
+    ['volume', 'Music volume', () => music.volume, (v) => { music.setVolume(v); ambience.refresh(); }],
+    ['ambience-volume', 'Ambience volume', () => music.ambienceVolume, (v) => { music.setAmbienceVolume(v); ambience.refresh(); }],
+    ['sound-volume', 'Effects volume', () => music.soundVolume, (v) => { music.setSoundVolume(v); sfx.refresh(); }],
   ]) {
     const slider = document.getElementById(id);
     if (!slider) continue;
@@ -2608,7 +2616,7 @@ async function boot() {
     prologue.close();
     // From the main menu its music is not cut off: it plays on as the new world's first track (audio/music.js).
     titleLingers = startPanel.open;
-    music.newWorld(); // (and where it does not, Set Out is)
+    music.newWorld();
     newWorldPanel.close();
     worldPanel.close();
     adopt(next, worldFx.GOAL);

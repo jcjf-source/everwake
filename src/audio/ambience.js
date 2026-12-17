@@ -1,6 +1,6 @@
 /**
- * The sound of the weather and of the Wakestorm: synthesised with the Web
- * Audio API like the battle sounds (audio/sfx.js), with no audio files.
+ * Weather, the landscape and the Wakestorm. Web Audio synthesises the
+ * weather and layers two short stereo field recordings into the trees.
  *
  * **Beds** run all the time and are faded towards the levels the weather
  * asks for (`ambienceLevels`), so a drizzle thickens into rain and a storm
@@ -8,6 +8,7 @@
  *  - `wash`: the body of the rain, filtered noise (brighter and fuller as it gets heavier);
  *  - `patter`: single drops, sparse clicks of noise (what makes a drizzle sound like one);
  *  - `wind`: low noise through a band that wanders, its level rising and falling in gusts;
+ *  - `whistle`, `leaves`, `birds`: air through branches, patches of rustling canopy and distant calls;
  *  - `drone` and `breath`: a Wakestorm coming. A low beating drone and a long in-breath
  *    that swell as the warning counts down (the land drawing breath);
  *  - `drip` and `air`: under ground (inside a cave). Single drops of water, each given back
@@ -23,38 +24,40 @@
  *
  * It makes its audio context on `unlock()` (a tap or a key press, as the music),
  * is silent whenever `isOn()` says so (the music's switch), and follows the
- * sounds' volume (`level`). `set({ duck })` lowers everything under a battle.
+ * ambience volume (`level`). `set({ duck })` lowers the beds under a battle.
  * Nothing here reads the game: main.js says what the weather is.
  */
 
 /** Seconds for a bed to move most of the way to a new level. */
 const FADE = 1.4;
 /** Overall loudness, under the music and the battle sounds. */
-const MASTER = 0.55;
+const MASTER = 0.38;
 /** How loud the beds are while a battle is on (a share of their level). */
 const DUCKED = 0.5;
 /** How much the cave's air is raised: noise kept under a couple of hundred hertz has little power left in it. */
-const AIR_GAIN = 5;
+const AIR_GAIN = 2.3;
 
 /** Above this the surface's sound is not cut at all. */
 const OPEN_AIR = 18000;
-const ZERO = Object.freeze({ wash: 0, patter: 0, wind: 0, drone: 0, breath: 0, washCut: 2500, windCut: 380, drip: 0, air: 0, muffle: OPEN_AIR });
+const ZERO = Object.freeze({ wash: 0, patter: 0, wind: 0, drone: 0, breath: 0, washCut: 2500, windCut: 380, drip: 0, air: 0,
+  whistle: 0, leaves: 0, birds: 0, muffle: OPEN_AIR });
 /** Under ground: how much of the surface's beds is left, the cut-off they are heard through, and the cave's own beds. */
-const INSIDE = Object.freeze({ share: 0.45, muffle: 420, drip: 0.5, air: 0.16 });
+const INSIDE = Object.freeze({ share: 0.45, muffle: 420, drip: 0.24, air: 0.16 });
 /** Inside a ruin, under what is left of its roof: the weather is nearer and brighter, nothing drips, and the air is a hall's, quieter. */
 const INSIDE_RUIN = Object.freeze({ share: 0.75, muffle: 2400, drip: 0, air: 0.07 });
 /**
  * Each country's own air, out on the land (data/countries.js), under whatever the weather is doing: a wind of its own
  * pitch (`windCut` low is a moan, high a hiss), the drip of standing water, a low closed hum under great caps.
- * The green country has none: home is quiet.
+ * Forests carry more detail than open ground. The exposed countries whistle in the wind.
  */
 const COUNTRY_BEDS = Object.freeze({
-  emberwood: Object.freeze({ wind: 0.07, windCut: 900 }),
-  drownmoor: Object.freeze({ wind: 0.03, windCut: 220, drip: 0.22, air: 0.05 }),
-  barrowdowns: Object.freeze({ wind: 0.16, windCut: 420 }),
+  greenwood: Object.freeze({ wind: 0.09, windCut: 430, whistle: 0.32, leaves: 0.2, birds: 0.24 }),
+  emberwood: Object.freeze({ wind: 0.08, windCut: 620, whistle: 0.23, leaves: 0.26, birds: 0.12 }),
+  drownmoor: Object.freeze({ wind: 0.055, windCut: 220, drip: 0.12, air: 0.05 }),
+  barrowdowns: Object.freeze({ wind: 0.16, windCut: 420, whistle: 0.28 }),
   ashlands: Object.freeze({ wind: 0.1, windCut: 200, air: 0.07 }),
-  palereach: Object.freeze({ wind: 0.17, windCut: 760 }),
-  gloamwood: Object.freeze({ wind: 0.02, windCut: 260, drip: 0.08, air: 0.12 }),
+  palereach: Object.freeze({ wind: 0.15, windCut: 740, whistle: 0.32 }),
+  gloamwood: Object.freeze({ wind: 0.05, windCut: 260, drip: 0.08, air: 0.12, leaves: 0.12, whistle: 0.1 }),
 });
 const BED_KEYS = Object.freeze(['wash', 'patter', 'wind', 'drone', 'breath']);
 
@@ -62,9 +65,9 @@ const BED_KEYS = Object.freeze(['wash', 'patter', 'wind', 'drone', 'breath']);
 const WEATHER_BEDS = Object.freeze({
   clear: ZERO,
   fog: Object.freeze({ ...ZERO, wind: 0.07, windCut: 240 }),
-  drizzle: Object.freeze({ ...ZERO, wash: 0.08, patter: 0.5, wind: 0.05, washCut: 2600 }),
-  rain: Object.freeze({ ...ZERO, wash: 0.2, patter: 0.3, wind: 0.1, washCut: 4200 }),
-  storm: Object.freeze({ ...ZERO, wash: 0.36, patter: 0.32, wind: 0.3, washCut: 5600, windCut: 520 }),
+  drizzle: Object.freeze({ ...ZERO, wash: 0.06, patter: 0.32, wind: 0.05, washCut: 2600 }),
+  rain: Object.freeze({ ...ZERO, wash: 0.12, patter: 0.23, wind: 0.1, washCut: 3800 }),
+  storm: Object.freeze({ ...ZERO, wash: 0.19, patter: 0.26, wind: 0.23, washCut: 4600, windCut: 520 }),
 });
 
 /**
@@ -76,28 +79,32 @@ const WEATHER_BEDS = Object.freeze({
  * `country`: the one walked in, whose own air is heard out on the land (COUNTRY_BEDS), but not under a coming Wakestorm.
  * `sanctuary`: the peak Wake band (0 through 4) of a completed journey. Gusts climb the
  * pass and rain reaches the clearing only after a Surging or Breaking expedition.
- * Pure: `{ wash, patter, wind, drone, breath, washCut, windCut, drip, air, muffle }`.
+ * `terrain`: closer leaves and a stronger whistle on wooded hexes.
  */
-export function ambienceLevels(weather, storm = null, { inside = false, country = null, sanctuary = null } = {}) {
+export function ambienceLevels(weather, storm = null, { inside = false, country = null, terrain = null, sanctuary = null } = {}) {
   if (Number.isInteger(sanctuary)) {
     const band = Math.max(0, Math.min(4, sanctuary));
     const rain = Math.max(0, band - 2);
-    return { ...ZERO, wind: .065 + .027 * band, windCut: 530 - 46 * band,
+    return { ...ZERO, wind: .085 + .022 * band, windCut: 530 - 46 * band, whistle: .16, leaves: .11, birds: rain ? 0 : .14,
       wash: .046 * rain, washCut: 2100 + 670 * rain, patter: .09 * rain };
   }
   const out = outsideLevels(weather, storm);
-  if (!inside) return withCountry(out, storm ? null : COUNTRY_BEDS[country]);
+  if (!inside) return storm ? out : withCountry(out, COUNTRY_BEDS[country], terrain, weather);
   const place = inside === 'ruin' ? INSIDE_RUIN : INSIDE;
   for (const k of BED_KEYS) out[k] *= place.share;
   return { ...out, drip: place.drip, air: place.air, muffle: place.muffle };
 }
 
 /** The weather's beds with a country's own air under them: the stronger wind is the one heard. */
-function withCountry(out, own) {
+function withCountry(out, own, terrain, weather) {
   if (!own) return out;
   if (own.wind > out.wind) { out.wind = own.wind; out.windCut = own.windCut; }
   out.drip = own.drip ?? 0;
   out.air = own.air ?? 0;
+  const forest = terrain === 'denseForest' ? 1.45 : terrain === 'forest' ? 1.2 : 0;
+  out.leaves = forest ? Math.max(0.14, own.leaves ?? 0) * forest : own.leaves ?? 0;
+  out.whistle = forest ? Math.max(0.18, own.whistle ?? 0) * forest : own.whistle ?? 0;
+  out.birds = weather === 'clear' ? own.birds ?? 0 : 0;
   return out;
 }
 
@@ -105,7 +112,7 @@ function outsideLevels(weather, storm) {
   if (weather !== 'wakestorm' || !storm) return { ...(WEATHER_BEDS[weather] ?? ZERO) };
   const warn = Math.max(1, storm.warn);
   const near = Math.max(0, Math.min(1, 1 - storm.left / warn)); // 0 when it is first felt, 1 as it strikes
-  return { ...ZERO, wind: 0.1 + 0.12 * near, windCut: 300, drone: 0.1 + 0.18 * near, breath: 0.04 + 0.12 * near };
+  return { ...ZERO, wind: 0.1 + 0.12 * near, windCut: 300, drone: 0.025 + 0.055 * near, breath: 0.035 + 0.09 * near };
 }
 
 /** How much a burst of the thunder's low noise is raised, to stand over the rain (rumble). */
@@ -115,15 +122,17 @@ const RUMBLE_GAIN = 2.6;
 export const thunderDelayMs = (distance) => Math.round(150 + 2600 * Math.max(0, Math.min(1, distance)));
 
 /**
- * @param {{ isOn?: () => boolean, level?: () => number, context?: AudioContext | null }} [opts]
+ * @param {{ isOn?: () => boolean, level?: () => number, musicLevel?: () => number,
+ *   context?: AudioContext | null, output?: () => AudioNode | null }} [opts]
  */
-export function createAmbience({ isOn = () => true, level = () => 1, context = null } = {}) {
+export function createAmbience({ isOn = () => true, level = () => 1, musicLevel = () => 0, context = null, output = null } = {}) {
   let ctx = context;
-  const ownContext = !context;
+  const ownContext = !context && !output;
   let built = false;
   let unlocked = !!context;
   let master = null;
   let nodes = null;
+  const fields = new Map();
   let burstBuf = null; // shared with washBuf so one-shots never stall the main thread
   let target = { weather: 'clear', storm: null, duck: false, inside: false };
   /** What the surface's beds and one-shots pass through: open air, or the rock over a cave (`muffle`). */
@@ -186,6 +195,21 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
     return s;
   }
 
+  // Start each field recording only when first needed. Its destination
+  // already follows the current terrain, even if the player has moved on.
+  // The moving wind and weather continue if a file cannot be fetched.
+  function field(name, dest) {
+    if (fields.has(name) || !ctx.decodeAudioData) return;
+    const url = new URL(`./field/${name}.mp3`, import.meta.url);
+    fields.set(name, fetch(url).then(async (response) => {
+      if (!response.ok) return;
+      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      const rise = gain();
+      loop(buffer).connect(rise).connect(dest);
+      rise.gain.setTargetAtTime(1, ctx.currentTime, 0.8);
+    }).catch(() => {}));
+  }
+
   function filter(type, freq, q = 0.7) {
     const f = ctx.createBiquadFilter();
     f.type = type;
@@ -203,12 +227,14 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
   function build() {
     if (built) return true;
     const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext;
+    const bus = output?.();
+    ctx ??= bus?.context;
     if (!ctx) {
       if (!AC) return false;
       ctx = new AC();
     }
     master = gain(0);
-    master.connect(ctx.destination);
+    master.connect(bus ?? ctx.destination);
     surface = filter('lowpass', OPEN_AIR, 0.5);
     surface.connect(master);
     const washBuf = noise(2);
@@ -239,6 +265,25 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
     sway.connect(swayDepth).connect(windBand.frequency);
     gust.start();
     sway.start();
+
+    // The same gust moves the tree tops and lifts a narrow, breathy
+    // resonance in the wind. A second, slower swell varies each pass.
+    const canopy = gain(1);
+    canopy.connect(surface);
+    gust.connect(gain(0.53)).connect(canopy.gain);
+    const swellWind = ctx.createOscillator();
+    swellWind.frequency.value = 0.031;
+    swellWind.connect(gain(0.38)).connect(canopy.gain);
+    swellWind.start();
+    const whistle = gain();
+    const throat = filter('bandpass', 590, 19);
+    gust.connect(gain(85)).connect(throat.frequency);
+    swellWind.connect(gain(62)).connect(throat.frequency);
+    loop(washBuf, 0.63).connect(throat).connect(whistle).connect(canopy);
+    const leaves = gain();
+    leaves.connect(canopy);
+    const birds = gain();
+    birds.connect(surface);
 
     // The Wakestorm's drone: two low saws a little apart, so it beats, kept dark.
     const drone = gain();
@@ -275,7 +320,7 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
     swell.connect(swellDepth).connect(airBand.frequency);
     swell.start();
 
-    nodes = { wash, washLo, patter, wind, windBand, gustDepth, drone, breath, drip, air };
+    nodes = { wash, washLo, patter, wind, windBand, gustDepth, whistle, throat, leaves, birds, drone, breath, drip, air };
     built = true;
     return true;
   }
@@ -285,7 +330,7 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
 
   /** Whether any continuous bed should be audible right now. */
   function bedsSilent(l = levelsNow()) {
-    return masterLevel() <= 0 || (l.wash + l.patter + l.wind + l.drone + l.breath + l.drip + l.air) <= 0;
+    return masterLevel() <= 0 || (l.wash + l.patter + l.wind + l.drone + l.breath + l.drip + l.air + l.whistle + l.leaves + l.birds) <= 0;
   }
 
   /** Suspend our own AudioContext once silent beds and one-shots have finished fading out. */
@@ -301,22 +346,28 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
   }
 
   function apply() {
-    if (!unlocked || !build()) return;
+    if (!unlocked || (!built && !ctx && !isOn()) || !build()) return;
     const now = ctx.currentTime;
     const l = levelsNow();
     const silent = bedsSilent(l);
     if (!silent) {
+      if (l.leaves) field('wind', nodes.leaves);
+      if (l.birds && !target.duck) field('birds', nodes.birds);
       if (sleepTimer) { clearTimeout(sleepTimer); sleepTimer = null; }
-      if (ctx.state === 'suspended') ctx.resume?.()?.catch?.(() => {});
+      if (ownContext && !globalThis.document?.hidden && ctx.state === 'suspended') ctx.resume?.()?.catch?.(() => {});
     }
-    const bed = target.duck ? DUCKED : 1;
-    master.gain.setTargetAtTime(masterLevel(), now, 0.3);
+    const bed = target.duck ? DUCKED : 1 - 0.3 * musicLevel();
+    master.gain.setTargetAtTime(masterLevel(), now, isOn() ? 0.16 : 0.035);
     nodes.wash.gain.setTargetAtTime(l.wash * bed, now, FADE);
     nodes.washLo.frequency.setTargetAtTime(l.washCut, now, FADE);
     nodes.patter.gain.setTargetAtTime(l.patter * bed, now, FADE);
     nodes.wind.gain.setTargetAtTime(l.wind * bed, now, FADE);
     nodes.gustDepth.gain.setTargetAtTime(l.wind * 0.6 * bed, now, FADE);
     nodes.windBand.frequency.setTargetAtTime(l.windCut, now, FADE);
+    nodes.whistle.gain.setTargetAtTime(l.whistle * bed, now, FADE);
+    nodes.throat.frequency.setTargetAtTime(320 + 0.58 * l.windCut, now, FADE);
+    nodes.leaves.gain.setTargetAtTime(l.leaves * bed, now, FADE);
+    nodes.birds.gain.setTargetAtTime(target.duck ? 0 : l.birds * bed, now, FADE);
     nodes.drone.gain.setTargetAtTime(l.drone * bed, now, FADE);
     nodes.breath.gain.setTargetAtTime(l.breath * bed, now, FADE);
     nodes.drip.gain.setTargetAtTime(l.drip * bed, now, FADE);
@@ -363,7 +414,7 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
 
   /** Ready for a one-shot: unlocked, built and on. */
   function ready() {
-    if (!unlocked || !isOn() || !build()) return false;
+    if (!unlocked || !isOn() || globalThis.document?.hidden || !build()) return false;
     burstBuf ??= noise(2);
     if (sleepTimer) { clearTimeout(sleepTimer); sleepTimer = null; }
     if (ctx.state === 'suspended') ctx.resume?.()?.catch?.(() => {});
@@ -396,6 +447,8 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
   }
 
   return {
+    /** Wait for the requested recordings when rendering a preview offline. */
+    get ready() { return Promise.all(fields.values()); },
     /** Start the audio (after a tap or a key press: the browser allows it then). */
     unlock() {
       unlocked = true;
@@ -405,8 +458,8 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
      * What to sound like now: `weather` (a kind, or 'wakestorm'), the Wakestorm's `storm` countdown, `duck` under a
      * battle, and `inside`: under ground, where the weather is the one outside, heard through the rock.
      */
-    set({ weather = 'clear', storm = null, duck = false, inside = false, country = null, sanctuary = null } = {}) {
-      target = { weather, storm, duck, inside, country, sanctuary };
+    set({ weather = 'clear', storm = null, duck = false, inside = false, country = null, terrain = null, sanctuary = null } = {}) {
+      target = { weather, storm, duck, inside, country, terrain, sanctuary };
       apply();
     },
     /** Follow the on/off switch and the volume now (they are read again on every `set`). */
@@ -418,7 +471,7 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
       if (!ready()) return false;
       const d = Math.max(0, Math.min(1, distance));
       const t = ctx.currentTime + Math.max(0, delayMs) / 1000 + 0.01;
-      const duck = target.duck ? 0.6 : 1;
+      const duck = target.duck ? 0.22 : 0.36;
       const near = 1 - d;
       // The crack (near only), then the tear of it through the middle of the hearing, which carries on any speaker.
       if (d < 0.45) burst('highpass', 3200, 700, t, 0.006, 0.35, 0.8 * near * duck, 0.6);
@@ -439,7 +492,7 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
     near(left = 3) {
       if (!ready()) return false;
       const t = ctx.currentTime + 0.02;
-      const peak = left <= 1 ? 1 : 0.7;
+      const peak = left <= 1 ? 0.52 : 0.36;
       for (const [dt, p] of [[0, peak], [0.27, peak * 0.7]]) {
         sub(72, 38, t + dt, 0.01, 0.22, p);
         burst('lowpass', 400, 120, t + dt, 0.005, 0.15, p * 0.4);
@@ -450,7 +503,7 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
     exhale(sheltered = false) {
       if (!ready()) return false;
       const t = ctx.currentTime + 0.02;
-      const w = sheltered ? 0.55 : 1;
+      const w = sheltered ? 0.28 : 0.52;
       sub(62, 20, t, 0.05, 3.2, 0.9 * w); // the blow
       burst('lowpass', 4200, 140, t, 0.08, 3.4, 0.7 * w, 0.7); // the rush of air
       burst('highpass', 2600, 500, t, 0.005, 0.5, 0.4 * w, 0.6); // the crack

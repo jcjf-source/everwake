@@ -320,8 +320,12 @@
         <input type="range" id="volume" class="setting-row__range" min="0" max="100" step="5" value="100" title="Music volume">
       </div>
       <div class="setting-row">
-        <label for="sound-volume" class="setting-row__label">Sound volume</label>
-        <input type="range" id="sound-volume" class="setting-row__range" min="0" max="100" step="5" value="100" title="Sound volume">
+        <label for="ambience-volume" class="setting-row__label">Ambience volume</label>
+        <input type="range" id="ambience-volume" class="setting-row__range" min="0" max="100" step="5" value="100" title="Ambience volume">
+      </div>
+      <div class="setting-row">
+        <label for="sound-volume" class="setting-row__label">Effects volume</label>
+        <input type="range" id="sound-volume" class="setting-row__range" min="0" max="100" step="5" value="100" title="Effects volume">
       </div>
       <div class="setting-row">
         <span class="setting-row__label" id="music-label">Music and sound</span>
@@ -331,7 +335,7 @@
       <!-- Every recorded track, to listen to (ui/musicPanel.js). -->
       <details class="map-help music-help">
         <summary>Music</summary>
-        <p>Listen to any of it here. The game’s own comes back when you close the Menu.</p>
+        <p>On quiet journeys the music fades, leaving the sounds of the land. Listen to any track here, then close the Menu to return to your journey.</p>
         <p id="music-list-off" hidden>Turn music and sound on to listen.</p>
         <div id="music-list"></div>
       </details>
