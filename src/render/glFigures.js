@@ -230,7 +230,7 @@ export function createFigures(scene, uniforms, warden = null) {
     let pool = pools.get(key);
     if (!pool) {
       const geo = buildModel(key);
-      pool = new Pool(scene, geo, key === 'stairWarden' && wardenMat ? wardenMat : mat, { cast: !key.startsWith('fishShoal'), extras: { aLit: 2, aIdle: 3, aSwing: 4 }, ghost: ghost ? (key.startsWith('player') ? ownGhost : ghostMat) : null, order: ghost ? FIGURE_ORDER + 2 : FIGURE_ORDER });
+      pool = new Pool(scene, geo, key === 'stairWarden' && wardenMat ? wardenMat : mat, { cast: !key.startsWith('fishShoal'), extras: { aLit: 2, aIdle: 3, aSwing: 4 }, ghost: ghost ? (key.startsWith('player') ? ownGhost : ghostMat) : null, order: ghost ? FIGURE_ORDER + 2 : FIGURE_ORDER, steady: true });
       // A model with poses (STANCES; the built stand-in has none): where it is on its track, where it is going, how fast,
       // and how much of each pose it last took. (Every look of the wanderer is the one model, 'player'.)
       const spec = STANCES[key.split(':')[0]];

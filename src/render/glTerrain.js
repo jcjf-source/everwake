@@ -19,7 +19,9 @@
  * (`draw`) when the meshes would not come out the same as they are (`terrain`:
  * the fog, the weather or the zoom's detail changed, or the view has moved
  * past what was filled); the figures are placed on every repaint. Between
- * repaints `render` only moves time on, for the water and the wind.
+ * repaints `render` only moves time on, for the water and the wind. Either way
+ * the scene itself is drawn (`paint`) once, at the end of the display's frame
+ * (core/frameTurn.js): on a walk both happen in one, and only the last is seen.
  *
  * The fog is kept as in the 2D view: unknown hexes are all the same low,
  * dark slab, a few rings deep and fading out; remembered ground is veiled
@@ -57,7 +59,8 @@ import {
   WATER_CALM, WATER_STORM, REMEMBERED_MIX, REMEMBERED_LAND, RIDGE_WAYS,
 } from './tiltRenderer.js';
 import { glClipMatrix } from './glCamera.js';
-import { colour, extend, lin, merge, Pool } from './glKit.js';
+import { createSight } from './inSight.js';
+import { colour, extend, lin, merge, Pool, shadowsOf } from './glKit.js';
 import { createFigures } from './glFigures.js';
 import { createGlWarden, WARDEN_SKIN } from './glWarden.js';
 import { createGlWeather } from './glWeather.js';
@@ -72,6 +75,7 @@ import { PROPS } from './countryProps.js';
 import { COUNTRY_GROUND, STREWN } from './countryGround.js';
 import { createCountryAir } from './countryAir.js';
 import { qualityProfile } from '../core/quality.js';
+import { atFrameEnd } from '../core/frameTurn.js';
 
 /** The depth, in scene units, that each depth level (0 shallow at a shore, 1 shallow, 2 deep beside shallows or land, 3 open deep) stands for. */
 const LEVEL_DEPTH = [0.25, 0.6, 1.1, 1.8];
@@ -554,6 +558,8 @@ const PARTING = `
     }
     return k;
   }`;
+/** The furthest WIND moves a point sideways, for each root of how tall the thing stands and square of how high up it the point is (its gusts at their height). */
+const MOST_SWAY = 0.6;
 /** Things that bend east with the wind: a gentle sway when calm, gusts rolling across in a storm. */
 const WIND = `
   vec4 mvPosition = vec4(transformed, 1.0);
@@ -652,7 +658,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   }
   top.before(canvas);
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
-  canvas.addEventListener('webglcontextrestored', () => { kept = null; onRestore(); });
+  // (three, which hears of it first, has made itself a new shadow map: ours has to be told of the pools' casters again.)
+  canvas.addEventListener('webglcontextrestored', () => { kept = null; shadowsOf(renderer, all); onRestore(); });
 
   renderer.setClearColor(0x0b1011, 1);
   renderer.outputEncoding = THREE.sRGBEncoding;
@@ -664,8 +671,13 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
 
   const scene = new THREE.Scene();
   const camera = new THREE.Camera();
-  // Opaque vertical sky backdrop drawn inside WebGL (smoothly darkens with uStorm, zero CSS repaints).
-  const skyScene = new THREE.Scene();
+  // Opaque vertical sky backdrop drawn inside WebGL (smoothly darkens with uStorm, zero CSS repaints), the first thing in the
+  // scene (a Group's `renderOrder` goes before its children's). Not a scene of its own: the shadows would then be drawn after it
+  // (`paint`). (Drawn last, at the far plane, it would only be shaded where it shows; but a hex's side seen edge on can lie at
+  // the far plane too, by rounding, and the sky then took a speck of it.)
+  const skies = new THREE.Group();
+  skies.renderOrder = -1000;
+  scene.add(skies);
   const skyCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   // A low sun from the west, as in the 2D art: lit west faces, shaded east faces. That is the afternoon:
   // the sun's place, colour and strength follow the day (dayLight.js), set by degrees in `mood`.
@@ -750,7 +762,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     }),
   );
   skyQuad.frustumCulled = false;
-  skyScene.add(skyQuad);
+  skies.add(skyQuad);
   // The far mist (a fight's: `frame.bare`). The low camera sees the ground to where the clip range ends (glCamera.js,
   // Y = -P), a straight cut across the painted land. Standing bands of the painting's own colour, each at its depth, take
   // the ground by degrees before that, so the one runs into the other and what stands nearer stands clear of them.
@@ -783,7 +795,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   }));
   darkQuad.frustumCulled = false;
   darkQuad.visible = false;
-  skyScene.add(darkQuad);
+  skies.add(darkQuad);
 
   const glWeather = weather ? createGlWeather({ motion, rainScale: prof.rainScale }) : null;
 
@@ -902,6 +914,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
    *    its troughs; where the wind is on it a few crests break into white horses, many in a storm; and surf
    *    rolls in on its shores with the shoreward waves.
    * Time is uWaterTime (0 with reduced motion: the water holds still).
+   * What would come to nothing at a pixel is not worked out there, for the noise under it is most of what water costs:
+   * the swell on water that is not the sea's, the foam and surf out of a shore's reach, white horses and caps where no
+   * crest breaks, the sun's work at night. Each test is on what the term is multiplied by, so the picture is the same.
    */
   const waterMat = extend(new THREE.MeshStandardMaterial({ roughness: 0.2, metalness: 0.05 }), U, {
     glint: [0.07, 0.4],
@@ -938,17 +953,21 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   }
   // The sea's swell: two long trains out of the west, coming in sets, their crests sharper than their troughs.
   // xy its slope, z its height (-1 … 1), w how near a crest that might break (0 … 1). One plain train on Low.
+  // (runs: whether there is any here; without, it lies flat, and only its noise is spared: the rest must round as it did.)
   const vec2 SWELL_D0 = vec2(0.9553, -0.2955);
   const vec2 SWELL_D1 = vec2(0.8253, 0.5646);
-  vec4 swell(vec2 p, float t, float storm){
+  vec4 swell(vec2 p, float t, float storm, bool runs){
     float k0 = 0.8, k1 = 1.3, a = 1.0 + 0.7 * storm;
     if (uWaterQ < 0.5) {
       float ph = dot(p, SWELL_D0) * k0 - t * 0.7;
       return vec4(k0 * SWELL_D0 * cos(ph) * a, sin(ph) * a, 0.0);
     }
-    vec2 q = p + 2.2 * (vec2(vn(ROT * p * 0.12 + t * 0.012), vn(ROT * p * 0.12 + vec2(23.0, -t * 0.012))) - 0.5);
-    float g0 = mix(0.3, 1.3, vn(ROT * p * 0.075 - SWELL_D0 * t * 0.03));
-    float g1 = mix(0.15, 1.2, vn(ROT * p * 0.1 - SWELL_D1 * t * 0.04 + 13.0));
+    vec2 q = p; float g0 = 0.0, g1 = 0.0;
+    if (runs) {
+      q = p + 2.2 * (vec2(vn(ROT * p * 0.12 + t * 0.012), vn(ROT * p * 0.12 + vec2(23.0, -t * 0.012))) - 0.5);
+      g0 = mix(0.3, 1.3, vn(ROT * p * 0.075 - SWELL_D0 * t * 0.03));
+      g1 = mix(0.15, 1.2, vn(ROT * p * 0.1 - SWELL_D1 * t * 0.04 + 13.0));
+    }
     float ph0 = dot(q, SWELL_D0) * k0 - t * sqrt(k0) * 0.75;
     float ph1 = dot(q, SWELL_D1) * k1 - t * sqrt(k1) * 0.75;
     float s0 = 0.5 + 0.5 * sin(ph0), s1 = 0.5 + 0.5 * sin(ph1);
@@ -1003,7 +1022,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     float wRough = uWaterQ > 0.5 ? gust(wP, uWaterTime) : 0.5;
     // The sea's swell, fading out where the water is not the sea's and right at a shore.
     float wSea = vSea;
-    vec4 sw = swell(wP, uWaterTime, uStorm) * wSea * smoothstep(0.0, 0.5, vShoreD);
+    vec4 sw = swell(wP, uWaterTime, uStorm, wSea > 0.0 && vShoreD > 0.0) * wSea * smoothstep(0.0, 0.5, vShoreD);
+    // How far along a shore (the phase its lapping, its surf and its waves share), within a wave's reach of one.
+    float wAlong = uWaterQ > 0.5 && vShoreD < 1.0 ? vn(wP * 0.8) * 6.2831 : 0.0;
     {
       float t = uWaterTime, d = vShoreD;
       vec3 shallow = vNear * mix(vec3(1.0), uShallowStorm / uShallow, uStorm), deep = vFar * mix(vec3(1.0), uDeepStorm / uDeep, uStorm);
@@ -1011,7 +1032,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       // Out from every shore the sea goes on darkening, to a blue no lake has; broad patches of it lie lighter and darker.
       float open = smoothstep(1.5, 3.5, vDepth);
       c = mix(c, mix(uAbyss, uAbyssStorm, uStorm) * mix(vec3(1.0), vFar / uDeep, 0.7), open * 0.85);
-      if (uWaterQ > 0.5) c *= 1.0 + (0.3 * vn(ROT * wP * 0.085 + t * vec2(0.012, 0.005)) - 0.15) * max(open, wSea);
+      float broad = max(open, wSea);
+      if (uWaterQ > 0.5 && broad > 0.0) c *= 1.0 + (0.3 * vn(ROT * wP * 0.085 + t * vec2(0.012, 0.005)) - 0.15) * broad;
       // The swell shows in the colour too: its crests thin and light, its troughs dark.
       c *= 1.0 + 0.3 * sw.z;
       if (uWaterQ > 1.5) {
@@ -1022,24 +1044,34 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       } else if (uWaterQ > 0.5) {
         c *= 0.92 + 0.16 * vn(wP * 2.2 + t * vec2(0.12, 0.07));
       }
-      float along = uWaterQ > 0.5 ? vn(wP * 0.8) * 6.2831 : (wP.x + wP.y) * 2.0;
-      float lap = 0.04 * sin(t * 1.3 + along) + (uWaterQ > 0.5 ? 0.05 * vn(wP * 4.0 + t * 0.25) : 0.0);
-      float line = smoothstep(0.05, 0.0, abs(d - 0.05 - lap)) + 0.5 * smoothstep(0.035, 0.0, abs(d - 0.22 - lap * 1.5));
+      float line = 0.0;
+      // (lap is never past 0.09, so past 0.39 neither line of foam is there.)
+      if (d < 0.4) {
+        float along = uWaterQ > 0.5 ? wAlong : (wP.x + wP.y) * 2.0;
+        float lap = 0.04 * sin(t * 1.3 + along) + (uWaterQ > 0.5 ? 0.05 * vn(wP * 4.0 + t * 0.25) : 0.0);
+        line = smoothstep(0.05, 0.0, abs(d - 0.05 - lap)) + 0.5 * smoothstep(0.035, 0.0, abs(d - 0.22 - lap * 1.5));
+      }
       // The sea breaks on its shores: lines of surf that roll in with the shoreward waves (fNormal's phase) and die at the edge.
-      float roll = -sin(d * 9.0 + t * 1.6 + (uWaterQ > 0.5 ? vn(wP * 0.8) * 6.2831 : 0.0));
-      float surf = pow(max(roll, 0.0), 7.0) * smoothstep(0.06, 0.2, d) * smoothstep(1.0, 0.35, d) * min(1.0, wSea * 2.0) * (0.7 + 0.5 * uStorm);
-      line += surf * (uWaterQ > 0.5 ? 0.35 + 0.9 * smoothstep(0.35, 0.65, vn(wP * 2.3 + t * vec2(0.2, -0.12))) : 0.8);
+      if (wSea > 0.0 && d > 0.06 && d < 1.0) {
+        float roll = -sin(d * 9.0 + t * 1.6 + wAlong);
+        if (roll > 0.0) {
+          float surf = pow(roll, 7.0) * smoothstep(0.06, 0.2, d) * smoothstep(1.0, 0.35, d) * min(1.0, wSea * 2.0) * (0.7 + 0.5 * uStorm);
+          line += surf * (uWaterQ > 0.5 ? 0.35 + 0.9 * smoothstep(0.35, 0.65, vn(wP * 2.3 + t * vec2(0.2, -0.12))) : 0.8);
+        }
+      }
       // And out at sea its crests break where the wind is on them: white horses, drawn out along the crest, few on a calm day.
       float horses = 0.0;
-      if (uWaterQ > 0.5) {
+      if (uWaterQ > 0.5 && sw.w > 0.0) {
         float along = dot(wP, vec2(-SWELL_D0.y, SWELL_D0.x));
         float len = smoothstep(0.56, 0.8, vn(vec2(along * 0.9, dot(wP, SWELL_D0) * 0.35) + t * vec2(0.05, -0.12)));
         float lace = 0.35 + 0.65 * smoothstep(0.3, 0.7, vn(ROT * wP * 11.0 + t * vec2(0.3, -0.2)));
         horses = sw.w * len * lace * (0.3 + 0.4 * wRough + uStorm) * 0.8;
       }
       float wet = smoothstep(0.12, 0.0, d);
-      float caps = uWaterQ > 0.5 ? wCrest * uStorm * smoothstep(0.55, 0.82, vn(vec2(wP.x * 2.4, wP.y * 6.5) + t * vec2(-0.5, 0.15))) : wCrest * uStorm * 0.5;
-      float foamBreak = uWaterQ > 0.5 ? (0.5 + 0.6 * smoothstep(0.3, 0.7, vn(wP * 7.0 + t * vec2(0.4, -0.2)))) : 0.8;
+      float caps = 0.0;
+      if (wCrest * uStorm > 0.0) caps = uWaterQ > 0.5 ? wCrest * uStorm * smoothstep(0.55, 0.82, vn(vec2(wP.x * 2.4, wP.y * 6.5) + t * vec2(-0.5, 0.15))) : wCrest * uStorm * 0.5;
+      float foamBreak = 0.8;
+      if (uWaterQ > 0.5 && line + horses > 0.0) foamBreak = (0.5 + 0.6 * smoothstep(0.3, 0.7, vn(wP * 7.0 + t * vec2(0.4, -0.2))));
       line *= 1.0 - 0.85 * vStill.y;
       wFoam = clamp(line * foamBreak + caps * 0.6 + horses * foamBreak * 0.85, 0.0, 1.0);
       c = mix(c, c * 1.3 + 0.04, wet * 0.5);
@@ -1089,8 +1121,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       vec2 grad = wv.xy * 0.11 * mix(0.55, 1.15, wind) + micro * (0.08 + 0.4 * wind + 0.2 * uStorm);
       grad += sw.xy * 0.26;
       grad *= mix(0.35, 1.0, smoothstep(0.0, 0.3, vShoreD));
-      if (uWaterQ > 0.5) {
-        grad += vShoreDir * cos(vShoreD * 9.0 + uWaterTime * 1.6 + vn(wP * 0.8) * 6.2831) * 0.18 * smoothstep(0.9, 0.1, vShoreD) * (1.0 + uStorm);
+      if (uWaterQ > 0.5 && vShoreD < 0.9) {
+        grad += vShoreDir * cos(vShoreD * 9.0 + uWaterTime * 1.6 + wAlong) * 0.18 * smoothstep(0.9, 0.1, vShoreD) * (1.0 + uStorm);
       }
       grad *= (1.0 - 0.96 * wIce) * (1.0 - 0.45 * vStill.y);
       wN = normalize(vec3(-grad.x, 1.0, -grad.y));
@@ -1100,9 +1132,15 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     fEmissive: `{
       if (uWaterQ > 0.5) {
         vec3 V = normalize(vWp - cameraPosition);
-        float path = pow(max(dot(reflect(V, wN), uSunDir), 0.0), 9.0);
-        float g = vn(ROT * wP * 26.0 + uWaterTime * vec2(0.9, -0.6)) * vn(wP * 19.0 - uWaterTime * vec2(0.5, 0.8));
-        totalEmissiveRadiance += vec3(1.0, 0.93, 0.78) * smoothstep(0.8, 0.95, g) * path * (0.25 + 0.75 * wRough) * (1.0 - 0.8 * uStorm) * (1.0 - wFoam) * (1.0 - wMatte) * 0.45 * uDay;
+        float sunward = uDay > 0.0 ? dot(reflect(V, wN), uSunDir) : 0.0;
+        if (sunward > 0.0) {
+          // (Both must be past 0.8, or their product is not: most of the time the first says no.)
+          float g = vn(ROT * wP * 26.0 + uWaterTime * vec2(0.9, -0.6));
+          if (g > 0.79) {
+            g *= vn(wP * 19.0 - uWaterTime * vec2(0.5, 0.8));
+            totalEmissiveRadiance += vec3(1.0, 0.93, 0.78) * smoothstep(0.8, 0.95, g) * pow(sunward, 9.0) * (0.25 + 0.75 * wRough) * (1.0 - 0.8 * uStorm) * (1.0 - wFoam) * (1.0 - wMatte) * 0.45 * uDay;
+          }
+        }
         // Lights in the water, coming and going, drawn along by it.
         if (vLights.r + vLights.g + vLights.b > 0.01) {
           vec2 q = wP * 3.4 + 0.5 * vec2(sin(uWaterTime * 0.3 + wP.y), cos(uWaterTime * 0.25 + wP.x));
@@ -1115,7 +1153,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     }`,
     // Light through the crests: a warm glow when looking towards the low western sun, most where it is thin.
     fLight: `{
-      if (uWaterQ > 0.5) {
+      if (uWaterQ > 0.5 && uDay > 0.0) {
         vec3 V = normalize(vWp - cameraPosition);
         float toward = max(dot(normalize(V.xz), normalize(uSunDir.xz)), 0.0);
         float sss = pow(toward, 4.0) * (0.4 + 0.6 * wCrest) * (0.35 + 0.65 * exp(-vDepth * 1.5)) * (1.0 - 0.6 * uStorm);
@@ -1204,17 +1242,20 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
 
   // What stands on the land is drawn before it: the ground behind a wood is then never shaded, and the ground's is the dearest shader.
   const STANDING = -1;
+  // Only what may be in sight of what is filled is drawn (`sift`).
+  const LAND_POOL = { sifted: true, steady: true };
   const pools = {
     // The parts of a wall's hex inside a ruin's straight-sided rooms (interiorRuins.js): a sixth, and the notch between two hexes.
-    sector: new Pool(scene, prismGeo([[0, 0], [SQ3 / 2, 0.5], [SQ3 / 2, -0.5]]), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3 }, cast: false }),
-    ear: new Pool(scene, prismGeo([60.2, 0.2, -59.8].map((deg) => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)])), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3 }, cast: false }),
-    land: new Pool(scene, hexGeo, landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3, aMixA: 3, aMixB: 3 } }),
-    water: new Pool(scene, hexGeo, waterSideMat, { cast: false, extras: { aOpen: 1 } }),
-    rocks: [0, 1, 2].map((seed) => new Pool(scene, peakGeometry(seed), rockMat, { extras: { aSnow: 1 }, order: STANDING })),
+    sector: new Pool(scene, prismGeo([[0, 0], [SQ3 / 2, 0.5], [SQ3 / 2, -0.5]]), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3 }, cast: false, ...LAND_POOL }),
+    ear: new Pool(scene, prismGeo([60.2, 0.2, -59.8].map((deg) => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)])), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3 }, cast: false, ...LAND_POOL }),
+    land: new Pool(scene, hexGeo, landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3, aMixA: 3, aMixB: 3 }, ...LAND_POOL }),
+    water: new Pool(scene, hexGeo, waterSideMat, { cast: false, extras: { aOpen: 1 }, ...LAND_POOL }),
+    rocks: [0, 1, 2].map((seed) => new Pool(scene, peakGeometry(seed), rockMat, { extras: { aSnow: 1 }, order: STANDING, ...LAND_POOL })),
   };
   /** Everything that grows or lies on the land, by its name in countryProps.js. */
-  const plants = Object.fromEntries(Object.entries(PROPS).map(([name, spec]) => [name, new Pool(scene, spec.make(), matOf(spec), { cast: !!spec.cast, order: STANDING })]));
+  const plants = Object.fromEntries(Object.entries(PROPS).map(([name, spec]) => [name, new Pool(scene, spec.make(), matOf(spec), { cast: !!spec.cast, order: STANDING, ...LAND_POOL, sway: spec.sway ? MOST_SWAY : 0 })]));
   const all = [pools.land, pools.sector, pools.ear, pools.water, ...pools.rocks, ...Object.values(plants)];
+  shadowsOf(renderer, all);
   // The player, enemies, sites and sanctuary (glFigures.js), placed by the frame's `figures` (figurePlace.js).
   const figures = createFigures(scene, U, WARDEN_SKIN);
   // The air inside (interiorAir.js): drawn only while a frame is inside a cave or a ruin.
@@ -1429,6 +1470,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       grow(frame, { h, terrain, x, z, top, veil, border, refs, full, blocked, clear: !!clear, known, terrainAt, sameGround, isLand });
     }
     for (const pool of all) pool.end();
+    sight.forget();
     buildWater(waters, isLand);
     return { box, veilMap, waters, isLand };
   }
@@ -1644,9 +1686,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         waterChanged = true;
       }
     }
-    for (const pool of touched) {
-      if (pool.mesh) pool.mesh.geometry.attributes.aVeil.needsUpdate = true;
-    }
+    for (const pool of touched) pool.resend('aVeil');
     // The rim of what is in sight has moved (sightCorners): the ground of every hex in sight, and of those just out of it.
     if (touched.size && kept.landVeil === REMEMBERED_LAND) {
       const { aDarkA, aDarkB } = pools.land.x;
@@ -1658,8 +1698,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         aDarkB.set(dark.b, i * 3);
         entry.rimmed = entry.st === FOG.VISIBLE;
       }
-      const attrs = pools.land.mesh?.geometry.attributes;
-      if (attrs) { attrs.aDarkA.needsUpdate = true; attrs.aDarkB.needsUpdate = true; }
+      pools.land.resend('aDarkA');
+      pools.land.resend('aDarkB');
     }
     if (waterChanged) buildWater(kept.waters, kept.isLand);
   }
@@ -1668,14 +1708,18 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
    * Make the terrain's meshes right for `frame`: kept if they already are, else filled again. A
    * frame may offer more than it shows (`frame.wider()`: `{ cells, clearings }` a little past the
    * screen's edge), and is then filled from that, so the frames that follow can keep the meshes.
-   * A frame with `bare` ground (the battle scene) is always filled.
+   * A frame with `bare` ground (the battle scene) has no more to offer, and is filled again if it is in any way another:
+   * its cells, what they are clear of, or the ground itself (its `tileAt` another function).
    */
+  function bareKey(frame) {
+    return [contentKey(frame), frame.stage ? 'stair' : 'bare', ...frame.cells.map((h) => `${h.q},${h.r}`), ...(frame.clearings ?? []).map(clearingKey)].join(';');
+  }
   function terrain(frame) {
-    const key = frame.bare ? null : contentKey(frame);
+    const key = frame.bare ? bareKey(frame) : contentKey(frame);
     const fog = frame.fog ?? null;
     const has = frame.has ?? null;
     const fogRev = fog?.revision ?? 0;
-    if (kept && key !== null && kept.key === key && kept.fog === fog && kept.tileAt === frame.tileAt && kept.has === has
+    if (kept && kept.key === key && kept.fog === fog && kept.tileAt === frame.tileAt && kept.has === has
       && frame.cells.every((h) => kept.cells.has(fogKey(h.q, h.r)))
       && (frame.clearings ?? []).every((c) => kept.clearings.has(clearingKey(c)))) {
       if (kept.fogRev !== fogRev && fog) {
@@ -1684,12 +1728,12 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       }
       return;
     }
-    const wider = key !== null ? frame.wider?.() ?? null : null;
+    const wider = frame.bare ? null : frame.wider?.() ?? null;
     const cells = wider?.cells ?? frame.cells;
     const clearings = wider?.clearings ?? frame.clearings ?? [];
     const built = fill(frame, cells, clearings);
     shade(built.box);
-    kept = key === null ? null : {
+    kept = {
       key, fog, fogRev, tileAt: frame.tileAt, has,
       cells: new Set(cells.map((h) => fogKey(h.q, h.r))), clearings: new Set(clearings.map(clearingKey)),
       veilMap: built.veilMap, waters: built.waters, isLand: built.isLand,
@@ -1697,8 +1741,17 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     };
   }
 
+  /** What of the terrain may be in sight (inSight.js), and the view it is seen from. */
+  const sight = createSight();
+  let seenFrom = null;
+  /** Leave out what cannot be seen: worked out again when the view has moved on, or the meshes were refilled. */
+  function sift() {
+    if (sight.aim(seenFrom)) for (const pool of all) pool.show(sight.sees);
+  }
+
   /** The camera as tiltView projects, placed where such an eye would be so the light and glints read right. */
   function aim(view) {
+    seenFrom = view;
     const tx = view.cam.x / BASE_HEX_SIZE;
     const tz = view.cam.y / BASE_HEX_SIZE;
     const sq = view.squash ?? TILT_SQUASH;
@@ -1805,6 +1858,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         renderer.setPixelRatio(ratio);
         renderer.setSize(pxW, pxH, false);
         pxRatio = ratio;
+        // (A canvas given a new size is blank: it is not shown so till the next repaint.)
+        if (ready) { renderer.getDrawingBufferSize(U.uPx.value); atFrameEnd(paint); }
       }
     }
   }
@@ -1911,26 +1966,35 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         renderer.shadowMap.needsUpdate = true;
       }
     }
-    // 1. Opaque sky gradient backdrop (no tone mapping, clears colour + depth).
-    const prevAutoClear = renderer.autoClear;
-    const prevTone = renderer.toneMapping;
-    renderer.autoClear = false;
-    renderer.clear(true, true, true); // (the stencil: each hidden figure's outline is laid on once, glFigures.js)
+    weatherT = t;
+    atFrameEnd(paint);
+  }
+
+  // The time the weather is drawn at (the last `render` was given), and how long the last `paint` took (ms of script).
+  let weatherT = 0;
+  let paintMs = 0;
+  /** Draw the scene as it now stands. */
+  function paint() {
+    const began = performance.now();
+    sift();
+    // 1. The shadows, if they are due (three draws them first of all), then the canvas from a clean start: the sky or the
+    // dark, terrain, water, props, figures. The shadows' own target is never turned to once the canvas is begun:
+    // a phone's GPU, which draws in tiles, would have to put the half-drawn picture by and fetch it back.
     skyQuad.visible = !inside && !stair?.on;
     darkQuad.visible = !!inside;
-    if (!inside) renderer.toneMapping = THREE.NoToneMapping;
-    renderer.render(skyScene, skyCamera);
-    renderer.toneMapping = prevTone;
-    // 2. 3D terrain, water, props and figures.
+    renderer.autoClear = true; // (the stencil too: each hidden figure's outline is laid on once, glFigures.js)
     renderer.render(scene, camera);
+    renderer.autoClear = false;
+    // 2. A fight's far mist, over it.
     if (farMist.visible && !inside) {
+      const prevTone = renderer.toneMapping;
       renderer.toneMapping = THREE.NoToneMapping;
       renderer.render(farScene, skyCamera);
       renderer.toneMapping = prevTone;
     }
-    renderer.autoClear = prevAutoClear;
     // 3. Optional GPU weather overlay pass (zero extra 2D canvas or compositor layer).
-    if (glWeather && weatherState && !stair?.on) glWeather.render(renderer, pxW, pxH, t, weatherState);
+    if (glWeather && weatherState && !stair?.on) glWeather.render(renderer, pxW, pxH, weatherT, weatherState);
+    paintMs = performance.now() - began;
   }
 
   /** Who the trees give way to (`PARTING`): the wanderer, then enemies in sight, the nearest first (those drawn with a ghost; in a fight, all in it). */
@@ -2004,7 +2068,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     U.uBg.value.copy(inside ? BG_INSIDE : BG_LAND);
     U.uFaded.value = inside ? 0 : 1;
     part(frame.figures ?? [], !!frame.bare);
-    if (frame.stage) stair ??= createGlWarden(scene, skyScene, { motion });
+    if (frame.stage) stair ??= createGlWarden(scene, skies, { motion });
     stair?.fill(frame.stage ?? null, { view, width, height, ground: frame.stageY ?? 0, ratio: renderer.getPixelRatio() });
     landAir.fill(frame.stage ? null : standsIn(frame), frame, renderer.getPixelRatio());
     terrain(frame);
@@ -2020,5 +2084,5 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     render(t, weatherNowState, { full: true });
   }
 
-  return { canvas, draw, render, setQuality, hasWeather: !!glWeather };
+  return { canvas, draw, render, setQuality, hasWeather: !!glWeather, get paintMs() { return paintMs; } };
 }

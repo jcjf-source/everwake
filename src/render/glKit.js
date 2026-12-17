@@ -25,6 +25,90 @@ const VEIL = `float faded = uFaded * min(0.5, vVeil * 0.4);
       gl_FragColor.rgb = mix(gl_FragColor.rgb, dot(gl_FragColor.rgb, vec3(0.3, 0.56, 0.14)) * vec3(0.86, 0.96, 1.12), faded);
       gl_FragColor.rgb = mix(gl_FragColor.rgb, uBg, vVeil);`;
 
+/**
+ * The lights, worked out only where they tell. three r150 runs its whole shading sum (GGX, half a dozen roots and powers)
+ * for every light at every pixel, and the sun's seventeen looks into the shadow map too, though a light that is out, out of
+ * reach or behind the surface comes to exactly nothing. The scene always holds five lamps and two suns (glFigures.js keeps
+ * a fixed number, so no shader is ever built again), and at most pixels one of the seven does anything. So each light first says
+ * whether it tells (`visible`, which three sets and looks at for the shadow alone), and only then is it summed: what is skipped
+ * would have added 0, so the picture is the same. These stand in for three's own by name, after its chunks
+ * (it calls them from lights_fragment_begin). The surface's own colour is the same for every light, so it is put to their sum
+ * once, after the last (`extend`, before lights_fragment_maps). No texture with mipmaps and no derivative is read in here.
+ * And what no scene of this game has (a light probe, and with no environment map the mirror of one) is not worked out at all.
+ * tests/glKit.test.js checks three still calls each by these names.
+ */
+export const LIT_ONLY = `
+#if NUM_POINT_LIGHTS > 0
+  void lampLight( const in PointLight lamp, const in GeometricContext geometry, out IncidentLight light ) {
+    vec3 way = lamp.position - geometry.position;
+    light.color = vec3( 0.0 ); light.direction = way;
+    light.visible = lamp.color != vec3( 0.0 ) && ( lamp.distance <= 0.0 || dot( way, way ) < lamp.distance * lamp.distance ) && dot( geometry.normal, way ) > 0.0;
+    if ( light.visible ) getPointLightInfo( lamp, geometry, light );
+  }
+  #define getPointLightInfo lampLight
+#endif
+#if NUM_DIR_LIGHTS > 0
+  void sunLight( const in DirectionalLight sun, const in GeometricContext geometry, out IncidentLight light ) {
+    light.color = sun.color;
+    light.direction = sun.direction;
+    light.visible = sun.color != vec3( 0.0 ) && dot( geometry.normal, sun.direction ) > 0.0;
+  }
+  #define getDirectionalLightInfo sunLight
+#endif
+void litDirect( const in IncidentLight directLight, const in GeometricContext geometry, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+  if ( directLight.visible ) {
+    vec3 irradiance = saturate( dot( geometry.normal, directLight.direction ) ) * directLight.color;
+    reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometry.viewDir, geometry.normal, material.specularColor, material.specularF90, material.roughness );
+    reflectedLight.directDiffuse += irradiance;
+  }
+}
+#undef RE_Direct
+#define RE_Direct litDirect
+#define getLightProbeIrradiance( probe, n ) vec3( 0.0 )
+#ifndef USE_ENVMAP
+  #undef RE_IndirectSpecular
+#endif
+`;
+
+/**
+ * three's plain filter for the sun's shadow (SHADOWMAP_TYPE_PCF) reads the map at seventeen points a texel and half a texel
+ * apart; but the map is not smoothed (each read gives the one texel it falls in), so those seventeen are only ever the nine
+ * texels round the point, some of them read again and again. Here each is read once and counted as often as three's would have
+ * come to it: of the two points half a texel either side of the middle one is still in the middle texel, and which it is says
+ * the weights. Each read is a 0 or a 1, so the sum is the same number. A phone pays for each of these reads, and for the
+ * unpacking after it, at nearly every pixel of the ground. Only for a shadow whose radius is 1 (they all are).
+ */
+export const NINE_READS = `
+#if defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF )
+  float nineReads( sampler2D shadowMap, vec2 shadowMapSize, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
+    float shadow = 1.0;
+    shadowCoord.xyz /= shadowCoord.w;
+    shadowCoord.z += shadowBias;
+    bool inFrustum = shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0;
+    if ( inFrustum && shadowCoord.z <= 1.0 ) {
+      vec2 mid = shadowCoord.xy;
+      vec2 texel = 1.0 / shadowMapSize;
+      // Which side the half steps leave the middle texel by (stepped as three steps, so a point on the line falls as it did).
+      vec2 side = ( floor( ( mid + texel * 0.5 ) * shadowMapSize ) - floor( mid * shadowMapSize ) ) * 2.0 - 1.0;
+      vec2 near = side * texel;
+      float z = shadowCoord.z;
+      shadow = (
+        4.0 * texture2DCompare( shadowMap, mid, z ) +
+        3.0 * ( texture2DCompare( shadowMap, mid + vec2( near.x, 0.0 ), z ) + texture2DCompare( shadowMap, mid + vec2( 0.0, near.y ), z ) ) +
+        2.0 * texture2DCompare( shadowMap, mid + near, z ) +
+        texture2DCompare( shadowMap, mid - vec2( near.x, 0.0 ), z ) +
+        texture2DCompare( shadowMap, mid - vec2( 0.0, near.y ), z ) +
+        texture2DCompare( shadowMap, mid + vec2( near.x, - near.y ), z ) +
+        texture2DCompare( shadowMap, mid + vec2( - near.x, near.y ), z ) +
+        texture2DCompare( shadowMap, mid - near, z )
+      ) * ( 1.0 / 17.0 );
+    }
+    return shadow;
+  }
+  #define getShadow nineReads
+#endif
+`;
+
 let materialId = 0;
 /**
  * Adds to a standard material's shaders. Every material here takes the
@@ -61,6 +145,9 @@ export function extend(mat, uniforms, { vDecl = '', vBegin = '', vColor = '', vP
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${fMetalness}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${fNormal}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${fEmissive}`)
+      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${LIT_ONLY}`)
+      .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${NINE_READS}`)
+      .replace('#include <lights_fragment_maps>', 'reflectedLight.directDiffuse *= BRDF_Lambert( material.diffuseColor );\n#include <lights_fragment_maps>')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${fLight}`)
       .replace('#include <tonemapping_fragment>', `${HOUR(moon)}\n${VEIL}\n#include <tonemapping_fragment>`)
       .replace('#include <encodings_fragment>', `#include <encodings_fragment>\n${fLast}`);
@@ -112,21 +199,44 @@ export function merge(parts) {
  * meshes `morphTargetInfluences`, all 0, for the caller to set: three r150
  * leaves an instanced mesh without them, though it draws them when they are there.
  * The weights are the mesh's, so every instance takes the same pose.
+ * `steady`: the pool is refilled often with mostly the same things (the figures, on every repaint): it keeps what it
+ * last sent to the GPU, and sends again only what has changed.
+ * `sifted`: only some of the instances are drawn: after `end`, and whenever the view has moved on, `show` picks them,
+ * in the order they were added (which thing is in front where two meet exactly is then as it was). All of them still
+ * throw shadows, from a mesh of their own (`caster`), hidden but while the shadows are drawn (`shadowsOf`). `sway`: how far the
+ * material's own shader may move a point sideways, for each unit of the square of its height and of the root of the
+ * instance's (glTerrain.js WIND).
  */
 export class Pool {
-  constructor(scene, geo, mat, { cast = true, extras = {}, ghost = null, order = 0, cap = 8 } = {}) {
+  constructor(scene, geo, mat, { cast = true, extras = {}, ghost = null, order = 0, cap = 8, steady = false, sifted = false, sway = 0 } = {}) {
     this.scene = scene;
     this.geo = geo;
     this.mat = mat;
     this.cast = cast;
     this.ghostMat = ghost;
     this.order = order;
+    this.steady = steady;
+    this.sent = {};
+    this.sifted = sifted;
+    this.sway = sway;
     this.sizes = { aVeil: 1, ...extras };
     this.n = 0;
     this.cap = 0;
     this.mesh = null;
     this.ghost = null;
+    this.caster = null;
     this.x = {};
+    if (sifted) {
+      // How wide the geometry is about its upright, and from how low to how high it goes.
+      const p = geo.attributes.position;
+      this.round = 0; this.low = Infinity; this.high = -Infinity;
+      for (let i = 0; i < p.count; i++) {
+        this.round = Math.max(this.round, Math.hypot(p.getX(i), p.getZ(i)));
+        this.low = Math.min(this.low, p.getY(i));
+        this.high = Math.max(this.high, p.getY(i));
+      }
+      this.shown = 0;
+    }
     this.alloc(cap);
   }
 
@@ -140,6 +250,12 @@ export class Pool {
     this.c = grown(this.c, 3);
     for (const [name, per] of Object.entries(this.sizes)) this.x[name] = grown(this.x[name], per);
     this.cap = cap;
+    if (this.sifted) {
+      this.wide = grown(this.wide, 1);
+      this.picks = new Int32Array(cap);
+      this.out = { instanceMatrix: new Float32Array(cap * 16), instanceColor: new Float32Array(cap * 3) };
+      for (const [name, per] of Object.entries(this.sizes)) this.out[name] = new Float32Array(cap * per);
+    } else this.out = { instanceMatrix: this.m, instanceColor: this.c, ...this.x };
     this.stale = true;
   }
 
@@ -162,27 +278,38 @@ export class Pool {
     m[o + 12] = x; m[o + 13] = y; m[o + 14] = z; m[o + 15] = 1;
     this.c[i * 3] = r; this.c[i * 3 + 1] = g; this.c[i * 3 + 2] = b;
     this.x.aVeil[i] = veil;
+    if (this.sifted) this.wide[i] = Math.max(Math.abs(sx), Math.abs(sz));
     return i;
   }
 
   end() {
     if (this.stale) {
-      for (const old of [this.mesh, this.ghost]) if (old) this.scene.remove(old);
+      for (const old of [this.mesh, this.ghost, this.caster]) if (old) this.scene.remove(old);
       if (this.mesh) { this.mesh.geometry.dispose(); this.mesh.dispose(); }
+      this.caster?.dispose();
       const geo = this.geo.clone();
       for (const [name, per] of Object.entries(this.sizes)) {
-        geo.setAttribute(name, new THREE.InstancedBufferAttribute(this.x[name], per).setUsage(THREE.DynamicDrawUsage));
+        geo.setAttribute(name, new THREE.InstancedBufferAttribute(this.out[name], per).setUsage(THREE.DynamicDrawUsage));
       }
       const mesh = new THREE.InstancedMesh(geo, this.mat, this.cap);
-      mesh.instanceMatrix = new THREE.InstancedBufferAttribute(this.m, 16).setUsage(THREE.DynamicDrawUsage);
-      mesh.instanceColor = new THREE.InstancedBufferAttribute(this.c, 3).setUsage(THREE.DynamicDrawUsage);
-      mesh.castShadow = this.cast;
+      mesh.instanceMatrix = new THREE.InstancedBufferAttribute(this.out.instanceMatrix, 16).setUsage(THREE.DynamicDrawUsage);
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(this.out.instanceColor, 3).setUsage(THREE.DynamicDrawUsage);
+      mesh.castShadow = this.cast && !this.sifted;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false; // the cells are already those in view
       mesh.renderOrder = this.order;
       this.scene.add(mesh);
       this.mesh = mesh;
       this.ghost = null;
+      if (this.cast && this.sifted) {
+        const caster = new THREE.InstancedMesh(geo, this.mat, this.cap);
+        caster.instanceMatrix = new THREE.InstancedBufferAttribute(this.m, 16).setUsage(THREE.DynamicDrawUsage);
+        caster.castShadow = true;
+        caster.frustumCulled = false;
+        caster.visible = false;
+        this.scene.add(caster);
+        this.caster = caster;
+      }
       const poses = geo.morphAttributes.position?.length ?? 0;
       if (poses) mesh.morphTargetInfluences = new Array(poses).fill(0);
       if (this.ghostMat) {
@@ -195,23 +322,88 @@ export class Pool {
         this.ghost = ghost;
       }
       this.stale = false;
+      this.sent = {};
     }
-    const { mesh, ghost } = this;
-    mesh.count = this.n;
-    mesh.visible = this.n > 0;
-    if (ghost) { ghost.count = this.n; ghost.visible = this.n > 0; }
-    if (this.n === 0) return;
-    mesh.instanceMatrix.updateRange.offset = 0;
-    mesh.instanceMatrix.updateRange.count = this.n * 16;
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.instanceColor.updateRange.offset = 0;
-    mesh.instanceColor.updateRange.count = this.n * 3;
-    mesh.instanceColor.needsUpdate = true;
-    for (const [name, per] of Object.entries(this.sizes)) {
-      const attr = mesh.geometry.attributes[name];
-      attr.updateRange.offset = 0;
-      attr.updateRange.count = this.n * per;
-      attr.needsUpdate = true;
-    }
+    if (!this.sifted) { this.put(this.n); return; }
+    if (!this.caster) return;
+    this.caster.count = this.n;
+    if (this.n) this.send('caster', this.caster.instanceMatrix, 16 * this.n);
   }
+
+  /** The first `n` of what is laid out for the GPU are drawn, and sent. */
+  put(n) {
+    const { mesh, ghost } = this;
+    mesh.count = n;
+    mesh.visible = n > 0;
+    if (ghost) { ghost.count = n; ghost.visible = n > 0; }
+    if (n === 0) return;
+    this.send('instanceMatrix', mesh.instanceMatrix, 16 * n);
+    this.send('instanceColor', mesh.instanceColor, 3 * n);
+    for (const [name, per] of Object.entries(this.sizes)) this.send(name, mesh.geometry.attributes[name], per * n);
+  }
+
+  /** (`sifted`) Draw those of the instances that `sees(x, z, r, y0, y1)` (inSight.js) may be in sight. */
+  show(sees) {
+    const { m, picks } = this;
+    let n = 0;
+    for (let i = 0; i < this.n; i++) {
+      const o = i * 16;
+      const y = m[o + 13];
+      const tall = m[o + 5];
+      const r = this.round * this.wide[i] + (this.sway && this.sway * Math.sqrt(tall) * this.high * this.high);
+      if (sees(m[o + 12], m[o + 14], r, y + this.low * tall, y + this.high * tall)) picks[n++] = i;
+    }
+    this.shown = n;
+    this.lay('instanceMatrix', m, 16);
+    this.lay('instanceColor', this.c, 3);
+    for (const [name, per] of Object.entries(this.sizes)) this.lay(name, this.x[name], per);
+    this.put(n);
+  }
+
+  /** (`sifted`) Lay out one attribute of what is shown, as it is in `from`. */
+  lay(name, from, per) {
+    const to = this.out[name];
+    for (let k = 0, t = 0; k < this.shown; k++) { const f = this.picks[k] * per; for (let j = 0; j < per; j++) to[t++] = from[f + j]; }
+  }
+
+  /** (`sifted`) An instance's own attribute was changed where it stands (`x[name]`): send it on. */
+  resend(name) {
+    if (!this.shown) return;
+    this.lay(name, this.x[name], this.sizes[name]);
+    this.send(name, this.mesh.geometry.attributes[name], this.sizes[name] * this.shown);
+  }
+
+  /** Have the first `count` numbers of `attr` sent to the GPU (`steady`: if they are not what is there already). */
+  send(name, attr, count) {
+    if (this.steady) {
+      const now = attr.array;
+      // (Nothing is known of what was not sent yet: NaN is like nothing.)
+      const was = this.sent[name] ??= new Float32Array(now.length).fill(NaN);
+      let i = 0;
+      while (i < count && was[i] === now[i]) i++;
+      if (i === count) return;
+      was.set(now.subarray(0, count));
+    }
+    const range = attr.updateRange;
+    range.offset = 0;
+    // (three puts −1 here once it has sent it: what is still waiting from a fill before this one goes too.)
+    range.count = Math.max(range.count, count);
+    attr.needsUpdate = true;
+  }
+}
+
+/**
+ * Have `renderer` draw the shadows of everything in `pools` that throws one, in sight or not: the sifted pools' casters
+ * are there for the shadows' pass, and for nothing else. (To be asked again when a lost context comes back: three's
+ * `shadowMap` is then another one.)
+ */
+export function shadowsOf(renderer, pools) {
+  const map = renderer.shadowMap;
+  const draw = map.render;
+  const show = (on) => { for (const p of pools) if (p.caster) p.caster.visible = on && p.n > 0; };
+  map.render = (...args) => {
+    if (!map.needsUpdate && !map.autoUpdate) return;
+    show(true);
+    try { draw.apply(map, args); } finally { show(false); }
+  };
 }

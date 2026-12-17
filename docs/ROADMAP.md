@@ -309,6 +309,10 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 ## Small phone battles (2026-12-17)
 - [x] Fan the cards along the bottom in portrait, keep the pouch and turn controls clear, and let a player hold a card to read it, tap to play or drag to a target. Check short screens, larger hands and a resize during battle.
 
+## Faster on phones (2026-12-17)
+- [x] Draw less for the same picture: one draw a frame, only what is in sight, lights and water that show, quicker start-up; with tools that compare two builds pixel by pixel.
+- [ ] Try it on real phones in Chrome and Firefox, and read the frame rate there.
+
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.
 2. Work only on the selected task and its necessary dependencies. If a dependency is missing, stop and report it rather than building unrelated features.

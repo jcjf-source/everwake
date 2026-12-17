@@ -148,9 +148,9 @@ const rgb = (v, c) => v.set(c[0] / 255, c[1] / 255, c[2] / 255);
 
 /**
  * @param {THREE.Scene} scene
- * @param {THREE.Scene} skyScene drawn first, under everything
+ * @param {THREE.Group} skies drawn first, under everything (glTerrain.js)
  */
-export function createGlWarden(scene, skyScene, { motion = true } = {}) {
+export function createGlWarden(scene, skies, { motion = true } = {}) {
   const place = new THREE.Group(); // the place's own axes: X right, Z near
   place.rotation.y = -Math.PI / 4;
   place.visible = false;
@@ -174,7 +174,7 @@ export function createGlWarden(scene, skyScene, { motion = true } = {}) {
   sky.frustumCulled = false;
   sky.renderOrder = 5;
   sky.visible = false;
-  skyScene.add(sky);
+  skies.add(sky);
 
   // ---- the ward
   const air = (fragmentShader, uniforms, vertexShader = PLAIN_V, blending = THREE.NormalBlending) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending, toneMapped: false });

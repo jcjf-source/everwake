@@ -32,6 +32,7 @@
  * turn's hand keeps on the table the cards that stayed: Retain cards and
  * the kept one.
  */
+import { onFrame } from '../core/frameTurn.js';
 import { createCardFace, setCardNumbers } from './cardFace.js';
 import { CARD_RATIO, HAND_FOOT, cardWidth, handShows, handSlots, isTight, keptCount, peekScale, phoneFan, pressKind, slotAt, spring } from './handLayout.js';
 
@@ -395,7 +396,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
       for (const v of live) paint(v, dt, drag?.active && drag.view === v);
       resized = false;
     }
-    requestAnimationFrame(tick);
+    onFrame(tick);
   }
 
   // ---------------------------------------------------------------- the pointer
@@ -536,7 +537,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
       if (running) return;
       running = true;
       last = now();
-      requestAnimationFrame(tick);
+      onFrame(tick);
     },
     /** The scene has closed: put everything away. */
     stop() {

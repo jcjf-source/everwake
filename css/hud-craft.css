@@ -331,6 +331,11 @@
   background: none;
   box-shadow: none;
 }
+/* (Lightened onto the button alone, whose plate is solid: a blend reaches down through everything in its stacking context,
+   and without one nearer that was the whole screen, map and all, drawn apart and put back for every frame. The Gather
+   button's is the bottom stack: one of its own would lift its shadow over the Wake bar.) */
+:is(.hud-button--pack, .hud-button--heal):has(img.icon-art--img),
+.hud-bottom:has(.hud-button--gather img.icon-art--img) { isolation: isolate; }
 .hud-button--pack .hud-button__icon > img.icon-art--img,
 .hud-button--heal .hud-button__icon > img.icon-art--img,
 .hud-button--gather .hud-button__icon > img.icon-art--img {
@@ -465,6 +470,9 @@ button.wake-bar__home:disabled { text-decoration: none; }
 .world-dialog::backdrop {
   background: rgba(9, 10, 11, 0.74);
 }
+/* The fight is the whole screen: square corners (as css/battle.css has them), for a screen's own are rounder, and cutting
+   everything in the scene to three pixels of curve had all of it drawn apart and masked for every frame. */
+.battle-dialog { border-radius: 0; }
 .pack-heading,
 .journal-agenda__heading {
   font-family: var(--font-display);

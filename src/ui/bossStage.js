@@ -14,6 +14,7 @@
  */
 import { MOMENTS, SEALS, stageOf, WARDEN, wardenIn, wardenNow } from '../render/wardenStage.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
+import { onFrame } from '../core/frameTurn.js';
 
 /** How long a title stays (ms), and how long the end's still picture does where nothing may move. */
 const TITLE_MS = Object.freeze({ intro: 3200, change: 2500 });
@@ -101,10 +102,10 @@ export function createBossStage({ dialog, top, repaint, now, motion = true, soun
     const step = () => {
       if (moment !== m || !on) return;
       if (now() - m.t0 >= ms) { over(); return; }
-      if (motion) { repaint(); requestAnimationFrame(step); } else setTimeout(step, 60);
+      if (motion) { repaint(); onFrame(step); } else setTimeout(step, 60);
     };
     repaint();
-    if (motion) requestAnimationFrame(step); else setTimeout(step, 60);
+    if (motion) onFrame(step); else setTimeout(step, 60);
   }
   /** The moment under way is over: the entrance gives the controls back. (The end stays as it ends, till the scene closes.) */
   function over() {

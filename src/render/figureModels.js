@@ -15,11 +15,11 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { colour, merge } from './glKit.js';
 import { wandererColours } from './wandererLook.js';
-import { parseGlb } from './glbLoader.js';
+import { openGlb } from './glbLoader.js';
 import { STAND_INS, standIn } from './modelStandIns.js';
 import { RUIN_SETS } from './ruinSets.js';
 import { LANDMARK_KEYS } from './landmarkSites.js';
-import { buildLandmark } from './landmarkModels.js';
+import { landmarkGeometry } from './landmarkStore.js';
 import { countryBuilders, COUNTRY_IDLE, COUNTRY_SCALE, COUNTRY_STANCES } from './countryModels.js';
 import { carvedSites } from './carvedSites.js';
 import { carvedRooms } from './carvedRooms.js';
@@ -30,17 +30,18 @@ import { carvedDressings } from './carvedDressings.js';
 /**
  * Blender-authored glTF 2.0 figure models (tools/blender/build_models.py ->
  * assets/models/everwake-figures.glb). Loaded once at module init in both
- * browser (fetch) and Node (fs), with procedural builders below as fallback.
+ * browser (fetch) and Node (fs), with procedural builders below as fallback. Each model is read out of it the
+ * first time it is drawn (glbLoader.js openGlb).
  */
 let GLB_MODELS = new Map();
 const GLB_URL = new URL('../../assets/models/everwake-figures.glb', import.meta.url);
 try {
   if (typeof process !== 'undefined' && process.versions?.node) {
     const { readFileSync } = await import('node:fs');
-    GLB_MODELS = parseGlb(readFileSync(GLB_URL));
+    GLB_MODELS = openGlb(readFileSync(GLB_URL));
   } else if (typeof fetch === 'function') {
     const res = await fetch(GLB_URL);
-    if (res.ok) GLB_MODELS = parseGlb(await res.arrayBuffer());
+    if (res.ok) GLB_MODELS = openGlb(await res.arrayBuffer());
   }
 } catch {
   // Fall back gracefully to procedural models if the GLB asset is unavailable.
@@ -1987,7 +1988,7 @@ export function buildModel(asked) {
     return markSoft(markLantern(finishProcedural(merge(player({ cloak: look.cloak, lantern: look.lantern })), 'player')));
   }
   // The lairs and the lookouts are carved in code, at their own size (landmarkModels.js).
-  if (LANDMARK_KEYS.includes(key)) return buildLandmark(key);
+  if (LANDMARK_KEYS.includes(key)) return landmarkGeometry(key);
   // Carved in code (carvedSites.js, carvedRooms.js, carvedNodes.js): these stand in place of the older model.
   if (CARVED[key]) return finishProcedural(merge(CARVED[key]()), key);
   const glb = GLB_MODELS.get(key);

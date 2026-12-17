@@ -1,3 +1,5 @@
+import { comesLater, onFrame } from '../core/frameTurn.js';
+
 /**
  * Keeps a canvas sized to its CSS box at the device pixel ratio and calls
  * `draw(ctx, width, height)` (CSS-pixel units) whenever it needs repainting.
@@ -6,7 +8,8 @@
  * Returns `{ requestRepaint, paintNow, getSize }`; `getSize()` gives the canvas
  * box in CSS pixels, the same units `draw` receives. `paintNow()` draws
  * immediately on the current animation frame (used by the ambient loop so
- * stacked canvases paint in the same frame instead of alternating).
+ * stacked canvases paint in the same frame instead of alternating); it does
+ * nothing if a repaint already asked for is still to come in that frame.
  * @param {HTMLCanvasElement} canvas
  * @param {(ctx: CanvasRenderingContext2D, width: number, height: number) => void} draw
  * @param {(err: unknown, context?: string) => void} report
@@ -45,7 +48,11 @@ export function attachCanvasSurface(canvas, draw, report, { maxDpr = 3 } = {}) {
   function schedule() {
     if (pending) return;
     pending = true;
-    requestAnimationFrame(repaint);
+    onFrame(repaint);
+  }
+
+  function paintNow() {
+    if (!comesLater(repaint)) repaint();
   }
 
   if ('ResizeObserver' in window) {
@@ -56,5 +63,5 @@ export function attachCanvasSurface(canvas, draw, report, { maxDpr = 3 } = {}) {
   window.addEventListener('resize', schedule);
 
   schedule();
-  return { requestRepaint: schedule, paintNow: repaint, getSize };
+  return { requestRepaint: schedule, paintNow, getSize };
 }
