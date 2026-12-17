@@ -667,8 +667,13 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
 
   const scene = new THREE.Scene();
   const camera = new THREE.Camera();
-  // Opaque vertical sky backdrop drawn inside WebGL (smoothly darkens with uStorm, zero CSS repaints).
-  const skyScene = new THREE.Scene();
+  // Opaque vertical sky backdrop drawn inside WebGL (smoothly darkens with uStorm, zero CSS repaints), the first thing in the
+  // scene (a Group's `renderOrder` goes before its children's). Not a scene of its own: the shadows would then be drawn after it
+  // (`paint`). (Drawn last, at the far plane, it would only be shaded where it shows; but a hex's side seen edge on can lie at
+  // the far plane too, by rounding, and the sky then took a speck of it.)
+  const skies = new THREE.Group();
+  skies.renderOrder = -1000;
+  scene.add(skies);
   const skyCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   // A low sun from the west, as in the 2D art: lit west faces, shaded east faces. That is the afternoon:
   // the sun's place, colour and strength follow the day (dayLight.js), set by degrees in `mood`.
@@ -753,7 +758,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     }),
   );
   skyQuad.frustumCulled = false;
-  skyScene.add(skyQuad);
+  skies.add(skyQuad);
   // The far mist (a fight's: `frame.bare`). The low camera sees the ground to where the clip range ends (glCamera.js,
   // Y = -P), a straight cut across the painted land. Standing bands of the painting's own colour, each at its depth, take
   // the ground by degrees before that, so the one runs into the other and what stands nearer stands clear of them.
@@ -786,7 +791,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   }));
   darkQuad.frustumCulled = false;
   darkQuad.visible = false;
-  skyScene.add(darkQuad);
+  skies.add(darkQuad);
 
   const glWeather = weather ? createGlWeather({ motion, rainScale: prof.rainScale }) : null;
 
@@ -1924,24 +1929,21 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   /** Draw the scene as it now stands. */
   function paint() {
     const began = performance.now();
-    // 1. Opaque sky gradient backdrop (no tone mapping, clears colour + depth).
-    const prevAutoClear = renderer.autoClear;
-    const prevTone = renderer.toneMapping;
-    renderer.autoClear = false;
-    renderer.clear(true, true, true); // (the stencil: each hidden figure's outline is laid on once, glFigures.js)
+    // 1. The shadows, if they are due (three draws them first of all), then the canvas from a clean start: the sky or the
+    // dark, terrain, water, props, figures. The shadows' own target is never turned to once the canvas is begun:
+    // a phone's GPU, which draws in tiles, would have to put the half-drawn picture by and fetch it back.
     skyQuad.visible = !inside && !stair?.on;
     darkQuad.visible = !!inside;
-    if (!inside) renderer.toneMapping = THREE.NoToneMapping;
-    renderer.render(skyScene, skyCamera);
-    renderer.toneMapping = prevTone;
-    // 2. 3D terrain, water, props and figures.
+    renderer.autoClear = true; // (the stencil too: each hidden figure's outline is laid on once, glFigures.js)
     renderer.render(scene, camera);
+    renderer.autoClear = false;
+    // 2. A fight's far mist, over it.
     if (farMist.visible && !inside) {
+      const prevTone = renderer.toneMapping;
       renderer.toneMapping = THREE.NoToneMapping;
       renderer.render(farScene, skyCamera);
       renderer.toneMapping = prevTone;
     }
-    renderer.autoClear = prevAutoClear;
     // 3. Optional GPU weather overlay pass (zero extra 2D canvas or compositor layer).
     if (glWeather && weatherState && !stair?.on) glWeather.render(renderer, pxW, pxH, weatherT, weatherState);
     paintMs = performance.now() - began;
@@ -2018,7 +2020,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     U.uBg.value.copy(inside ? BG_INSIDE : BG_LAND);
     U.uFaded.value = inside ? 0 : 1;
     part(frame.figures ?? [], !!frame.bare);
-    if (frame.stage) stair ??= createGlWarden(scene, skyScene, { motion });
+    if (frame.stage) stair ??= createGlWarden(scene, skies, { motion });
     stair?.fill(frame.stage ?? null, { view, width, height, ground: frame.stageY ?? 0, ratio: renderer.getPixelRatio() });
     landAir.fill(frame.stage ? null : standsIn(frame), frame, renderer.getPixelRatio());
     terrain(frame);
