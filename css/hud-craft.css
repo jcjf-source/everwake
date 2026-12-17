@@ -331,6 +331,11 @@
   background: none;
   box-shadow: none;
 }
+/* (Lightened onto the button alone, whose plate is solid: a blend reaches down through everything in its stacking context,
+   and without one nearer that was the whole screen, map and all, drawn apart and put back for every frame. The Gather
+   button's is the bottom stack: one of its own would lift its shadow over the Wake bar.) */
+:is(.hud-button--pack, .hud-button--heal):has(img.icon-art--img),
+.hud-bottom:has(.hud-button--gather img.icon-art--img) { isolation: isolate; }
 .hud-button--pack .hud-button__icon > img.icon-art--img,
 .hud-button--heal .hud-button__icon > img.icon-art--img,
 .hud-button--gather .hud-button__icon > img.icon-art--img {

@@ -881,7 +881,7 @@ button.wake-bar__home:disabled::after { content: none; }
 .hud-log { position: relative; pointer-events: none; }
 .hud-button--pack.hud-button--log { height: 4.65rem; padding: 0.25rem 0 0.25rem; }
 .hud-button--pack.hud-button--log .hud-button__icon { width: 2.85rem; height: 2.85rem; }
-.hud-button--log[data-call] { animation: log-call 1.8s ease-in-out infinite; }
+.hud-button--log[data-call] { animation: log-call 1.8s ease-in-out infinite; will-change: transform; } /* (a layer of its own: its ring is painted anew every frame, and only it) */
 @keyframes log-call {
   0%, 100% { outline: 2px solid rgba(173, 192, 203, 0.25); outline-offset: 2px; }
   50% { outline: 2px solid rgba(173, 192, 203, 0.95); outline-offset: 5px; }
