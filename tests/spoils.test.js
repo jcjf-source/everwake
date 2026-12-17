@@ -104,7 +104,11 @@ test('a pack pays a technique, and it can be traded for a gear card of your choi
   assert.deepEqual([trade.pool, trade.trade], ['cut', true]);
   assert.deepEqual(trade.choices.map((c) => c.cut), tradeable(game));
   const view = eventText.pickView(trade, pickContextOf(game));
-  assert.deepEqual([view.title, view.text, view.skip.text], ['Make room', eventText.TRADE_TEXT, 'Keep them all']);
+  assert.deepEqual([view.title, view.text, view.skip.text], ['Cut which card?', eventText.TRADE_TEXT, 'Keep every card']);
+  // Keeping everything is asked first; only a trade asks (a technique, or a cut you came for, shows its cards at once).
+  assert.deepEqual([view.ask.text, view.ask.keep.text, view.ask.open.text], [eventText.TRADE_ASK, 'Keep every card', 'Cut a card…']);
+  assert.equal(eventText.pickView({ pool: 'cut', choices: trade.choices }, pickContextOf(game)).ask, undefined);
+  assert.equal(eventText.describeSceneEvent({ type: 'rewardPicked', pool: 'cut', picked: null, applied: [] }), 'You keep every card');
   assert.equal(sceneProblem(JSON.parse(JSON.stringify(game.scene)), game), null);
   p = answer(turns, game, trade.choices.findIndex((c) => c.cut === 'brace'));
   assert.equal(game.scene, null);

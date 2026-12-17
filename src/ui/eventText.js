@@ -408,7 +408,7 @@ export function describeSceneEvent(e) {
     // (Leaving the way further into a ruin is turning back, not leaving a find behind.)
     case 'rewardPicked': return [
       e.picked ? null : e.pool === 'rooms' ? 'You turn back for the open air'
-        : e.applied?.some((a) => a.kind === 'skipSpoils') ? 'You catch your breath' : 'You take nothing',
+        : e.applied?.some((a) => a.kind === 'skipSpoils') ? 'You catch your breath' : e.pool === 'cut' ? 'You keep every card' : 'You take nothing',
       ...lines(e.applied),
     ].filter(Boolean).join(' · ');
     case 'eventAbandoned': return e.outcome === 'fled' ? 'You got away, and left the rest behind' : '';
@@ -432,8 +432,9 @@ export const POOL_TEXT = Object.freeze({
   master: 'Master one technique: it starts in your deck on every expedition from now on. Or raise one a rank.',
 });
 
-/** What the trade says above its choices (a `cut` pick with `trade`). */
-export const TRADE_TEXT = 'The technique is yours. Swap out one of the cards you set out with, or keep them all.';
+/** What the trade (a `cut` pick with `trade`) asks first, and what it says above its cards once one is to go. */
+export const TRADE_ASK = 'The technique is in your deck, and so is everything you had. You can also cut one card, so the rest come round sooner.';
+export const TRADE_TEXT = 'The card you choose leaves your deck for the rest of this expedition.';
 /** What a lone beast's spoils say above their choices (a `satchel` pick with `spoils`). */
 export const SUPPLIES_TEXT = 'A small fight pays in small things: take one. Packs, guards and elites teach techniques.';
 
@@ -611,6 +612,8 @@ export function choiceFace(c, ctx) {
  * with some ceremony (ui/lootOpening.js openingOf).
  * `choices`: `[{ index, key, text, detail, label, face }]` (`key` the number
  * key that takes it; `face`: `choiceFace`); `skip` the button that takes nothing.
+ * `ask` (a trade): the question put before the choices are shown, `{ title, text, keep, open }`:
+ * `keep` takes nothing, as `skip` does, and `open` brings the choices up.
  */
 export function pickView(pick, ctx) {
   const choices = pick.choices.map((c, index) => {
@@ -625,8 +628,14 @@ export function pickView(pick, ctx) {
   // The trade for a technique just taken (systems/sites.js): one of the cards you set out with can make way for it.
   if (pick.trade) {
     return {
-      title: 'Make room', text: TRADE_TEXT, choices,
-      skip: { text: 'Keep them all', label: 'Keep every card and go on' },
+      title: 'Cut which card?', text: TRADE_TEXT, choices,
+      // Keeping everything is what most want: it is asked first, so a card is only ever cut on purpose.
+      ask: {
+        title: 'Added to your deck', text: TRADE_ASK,
+        keep: { text: 'Keep every card', label: 'Keep every card and go on' },
+        open: { text: 'Cut a card…', label: 'Choose a card to cut from your deck' },
+      },
+      skip: { text: 'Keep every card', label: 'Keep every card and go on' },
     };
   }
   return {

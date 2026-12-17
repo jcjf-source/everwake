@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Keeping your cards comes first
+- After you take a technique, **Keep every card** is now the first and main choice. The cards only come up if you press **Cut a card…**. They used to appear at once, looking just like the pick before them, so it was easy to cut a card you meant to keep.
+- Holding down a number key no longer answers the next question as well.
+
 ### Clearer card artwork
 - Removed the numbered diamonds and effect badges from cards. Energy costs, bonuses and play limits appear under the name. Damage, block and status effects are written out. Weapon moves also show their values in plain text.
 - When a large draw leaves a very narrow strip of each card visible, its name runs along the edge. Hold or hover to see the full card.

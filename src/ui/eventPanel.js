@@ -30,6 +30,10 @@
  * to say what the tile already said. Only when there is more to tell (a
  * fight starts, or the player fell) is it shown like an outcome.
  *
+ * A pick that would take something away (the trade for a technique:
+ * ui/eventText.js pickView `ask`) asks first: keep everything (focused), or
+ * bring up the cards to cut one. The cards never come up unasked.
+ *
  * A find is opened (ui/lootOpening.js, css/loot.css): a cache and a
  * reliquary come shut, as a box whose wax says how good the best thing
  * inside is (the dialog's `data-loot` is 'sealed'); **Break the seal** opens
@@ -153,6 +157,8 @@ export function createEventPanel(el, handlers) {
   let loot = null;
   /** Has the pick in front of the player been opened already? (A pick shown again is not sealed again.) */
   let lootOpened = false;
+  /** Has the player asked for the choices of a pick that asks first (`ask`)? */
+  let askedFor = false;
   /** The node that holds the pick's own line (the seal's line while it is shut). */
   let pickLine = null;
   /** Are the choices of a rare find or better still coming in? (A tap then skips, and takes nothing.) */
@@ -338,11 +344,55 @@ export function createEventPanel(el, handlers) {
     return li;
   }
 
+  /** The question before a pick that would take something away: keep everything, or bring the choices up. */
+  function renderAsk(ask) {
+    el.dialog.dataset.asking = '';
+    el.text.classList.remove('event-carried');
+    setText(el.title, ask.title);
+    setText(el.text, ask.text);
+    delete el.options.dataset.pick;
+    el.options.replaceChildren(...[['skip', ask.keep], ['ask', ask.open]].map(([option, said], i) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `event-option event-option--${option === 'skip' ? 'keep' : 'skip'}`;
+      b.dataset.option = option;
+      b.setAttribute('aria-label', `${i + 1}. ${said.label}`);
+      const key = document.createElement('span');
+      key.className = 'event-option__key';
+      key.setAttribute('aria-hidden', 'true');
+      key.textContent = String(i + 1);
+      const body = document.createElement('span');
+      body.className = 'event-option__body';
+      const label = document.createElement('span');
+      label.className = 'event-option__label';
+      label.textContent = said.text;
+      body.append(label);
+      b.append(key, body);
+      li.append(b);
+      return li;
+    }));
+    el.options.hidden = false;
+    el.outcome.hidden = true;
+    setText(el.message, '');
+    return true;
+  }
+
+  /** The choices were asked for: bring them up, with keeping everything still the one focused. */
+  function showAsked() {
+    askedFor = true;
+    renderScene();
+    el.dialog.scrollTop = 0;
+    el.options.querySelector('button[data-option="skip"]')?.focus({ preventScroll: true });
+    skippedAt = performance.now(); // a double tap is not also a choice of the card that came up under it
+  }
+
   function renderPick(v) {
     stage = 'pick';
     el.dialog.dataset.stage = stage;
     el.dialog.removeAttribute('data-folded');
     endLoot();
+    if (v.ask && !askedFor) return renderAsk(v.ask);
     // A find that comes shut (ui/lootOpening.js) shows its box and the seal's line until it is opened.
     const o = v.opening ?? null;
     const shut = !!o?.sealed && !lootOpened;
@@ -470,6 +520,7 @@ export function createEventPanel(el, handlers) {
     const sc = handlers.scene();
     if (!sc) return false;
     clearSizeLock();
+    delete el.dialog.dataset.asking;
     showPlace(sc.place, sc.event?.id);
     if (sc.pick) return renderPick(sc.pick);
     endLoot();
@@ -653,7 +704,7 @@ export function createEventPanel(el, handlers) {
     const r = picking ? handlers.onPick(index) : handlers.onChoose(index);
     if ('refused' in r) { setText(el.message, r.refused); return; }
     // The pick is done with: the next one is a new find.
-    if (picking) { endReveal(); lootOpened = false; }
+    if (picking) { endReveal(); lootOpened = false; askedFor = false; }
     // An option that leads straight to a pick shows no outcome screen: what it did heads the pick.
     if (!picking && r.straightOn) {
       carried = { text: r.view.text, lines: r.view.lines };
@@ -700,6 +751,7 @@ export function createEventPanel(el, handlers) {
     if (performance.now() - skippedAt < 350) return;
     const b = e.target.closest('button[data-option]');
     if (b?.dataset.option === 'open') { breakSeal(); return; }
+    if (b?.dataset.option === 'ask') { showAsked(); return; }
     if (b) choose(b.dataset.option === 'skip' ? null : Number(b.dataset.option));
   });
   el.next.addEventListener('click', goOn);
@@ -729,11 +781,14 @@ export function createEventPanel(el, handlers) {
     if (e.altKey || e.ctrlKey || e.metaKey || (stage !== 'choose' && stage !== 'pick')) return;
     const bs = optionButtons();
     if (/^[1-9]$/.test(e.key)) {
-      const b = bs.filter((x) => x.dataset.option !== 'skip')[Number(e.key) - 1];
+      if (e.repeat) return; // (a key held down answers one question, not the next as well)
+      const asking = bs.some((x) => x.dataset.option === 'ask');
+      const b = (asking ? bs : bs.filter((x) => x.dataset.option !== 'skip'))[Number(e.key) - 1];
       if (!b) return;
       e.preventDefault();
       b.focus({ preventScroll: true });
-      choose(Number(b.dataset.option));
+      if (b.dataset.option === 'ask') showAsked();
+      else choose(b.dataset.option === 'skip' ? null : Number(b.dataset.option));
     } else if (['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'].includes(e.key)) {
       if (!bs.length) return;
       e.preventDefault();

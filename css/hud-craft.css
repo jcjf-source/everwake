@@ -509,6 +509,9 @@ button.wake-bar__home:disabled { text-decoration: none; }
   min-height: min(30rem, 84vh);
   padding-top: clamp(4.2rem, 10vh, 6rem);
 }
+/* A question before the tiles (ui/eventPanel.js renderAsk): two buttons need no more room than they take. */
+.event-dialog[data-asking] .world-dialog__form { min-height: 0; }
+.event-dialog[data-asking] .event-options { gap: 0.75rem; }
 .event-dialog .world-dialog__form > :not(.event-banner) {
   position: relative;
   z-index: 2;
@@ -839,6 +842,13 @@ button.wake-bar__home:disabled { text-decoration: none; }
   border: 1px solid rgba(160, 169, 178, 0.34);
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
 }
+/* Keeping everything, where the other way takes something from you (ui/eventPanel.js renderAsk): the one to press. */
+.event-option--keep {
+  min-height: 3.4rem;
+  border-color: var(--craft-brass-hi);
+}
+.event-option--keep .event-option__key { align-self: center; margin-block: 0; }
+.event-option--keep .event-option__label { font-size: var(--fs-l); color: var(--cream-50); }
 .event-option--skip .event-option__label { color: #c6ccd2; }
 .event-option--skip:hover .event-option__label { color: var(--cream-50); }
 .event-outcome {
