@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { moodOf, scaleOf, tempoOf, barPlan, frequencyOf, ROOT, BEATS, MELODY_TOP } from '../src/audio/score.js';
-import { closeSync, openSync, readSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { createMusic, battleTrackOf, TRACKS } from '../src/audio/music.js';
 import { musicRow, MUSIC_LIST } from '../src/ui/musicPanel.js';
 import { recordings } from '../src/audio/recordings.js';
@@ -132,7 +132,7 @@ function fakeAudio(battle = {}) {
     pause() { this.paused = true; }
   }
   return {
-    Ctx, El, voices,
+    Ctx, El, voices, made,
     el: (url) => made.findLast((e) => e.src === url), // (the latest engine's)
     /** Move the context's clock on. */
     pass: (seconds) => { latest.own.currentTime += seconds; },
@@ -141,9 +141,9 @@ function fakeAudio(battle = {}) {
   };
 }
 
-test('into a new world the title track plays on to its end, then the calm ones; otherwise it gives way at once', (t) => {
+test('into a new world the title plays through to the first rest, otherwise it gives way at once', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
-  const { Ctx, El, el } = fakeAudio();
+  const { Ctx, El, el, pass } = fakeAudio();
   const before = { AudioContext: globalThis.AudioContext, Audio: globalThis.Audio };
   Object.assign(globalThis, { AudioContext: Ctx, Audio: El });
   t.after(() => Object.assign(globalThis, before));
@@ -165,14 +165,21 @@ test('into a new world the title track plays on to its end, then the calm ones; 
   assert.equal(m.track, 'title');
   assert.deepEqual([el('title').paused, el('title').currentTime, el('title').loop], [false, 40, false], 'playing on from where it was, once through');
   assert.equal(el('calm-a').paused, true);
-  // Near its end, the calm track whose turn it is takes over.
+  // Leave space for the landscape between pieces.
   el('title').currentTime = 96;
   el('title').emit('timeupdate');
+  assert.equal(m.track, null);
+  t.mock.timers.tick(8000);
+  pass(68);
+  t.mock.timers.tick(100);
   assert.equal(m.track, 'calm-a');
   assert.equal(el('calm-a').paused, false);
   // And the calm ones take turns from there as they always did.
   el('calm-a').currentTime = 96;
   el('calm-a').emit('timeupdate');
+  assert.equal(m.track, null);
+  pass(68);
+  t.mock.timers.tick(100);
   assert.equal(m.track, 'calm-b');
   // Shown again, the menu's track loops again.
   m.setTitle(true);
@@ -242,95 +249,85 @@ test('each country has a distinct theme, and the menu and game share the same le
   const r = recordings((name) => name);
   assert.deepEqual(Object.keys(r.lands).sort(), [...COUNTRY_IDS].sort());
   const tracks = [...r.calm, ...r.high, ...Object.values(r.lands), r.fallback, r.title, r.home, r.hound, ...Object.values(r.battle), r.wayDown];
-  assert.deepEqual(tracks.map((t) => t.url).sort(), MUSIC_LIST.flatMap((g) => g.tracks.map(([name]) => name)).sort());
+  assert.deepEqual([...new Set(tracks.map((t) => t.url))].sort(), MUSIC_LIST.flatMap((g) => g.tracks.map(([name]) => name)).sort());
+  assert.equal(new Set(Object.values(r.lands).map((t) => t.url)).size, COUNTRY_IDS.length);
   assert.ok(tracks.every((t) => t.gain > 0 && t.gain <= 1));
   assert.equal(r.title.url, 'Awakening of the Deep');
-  assert.equal(r.hound.url, 'Deep Terror 1');
-  assert.equal(r.title.gain, 10 ** ((-17 + 12.63) / 20));
-  assert.equal(r.hound.gain, 10 ** ((-17 + 14.01) / 20));
+  assert.equal(r.hound.url, 'Deep Terror');
   for (const t of tracks) {
-    if (t !== r.title && t !== r.hound) assert.equal(t.gain, 1, `no second trim for ${t.url}`);
+    const original = Object.values(TRACKS).find((tr) => tr.name === t.url);
+    assert.ok(Math.abs(original.lufs + 20 * Math.log10(t.gain) + 21) < 0.1, t.url);
   }
 });
 
 test('country changes, late Wake, the Hound and missing streams respect map priority', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
-  const { Ctx, El, el } = fakeAudio();
+  const { Ctx, El, made } = fakeAudio();
+  const el = (name) => made.find((e) => e.src === name);
   const before = { AudioContext: globalThis.AudioContext, Audio: globalThis.Audio };
   Object.assign(globalThis, { AudioContext: Ctx, Audio: El });
   t.after(() => Object.assign(globalThis, before));
   const m = createMusic({ tracks: recordings((name) => name) });
   m.setTense(0, 'greenwood');
   m.unlock();
-  el('Under the Boughs').emit('playing');
-  assert.equal(m.track, 'Under the Boughs');
+  el('The Dorian March').emit('playing');
+  assert.equal(m.track, 'The Dorian March');
   m.setTense(2, 'drownmoor');
-  assert.equal(m.track, 'Bells Below Water');
+  assert.equal(m.track, 'Drownmoor');
   m.setTense(1);
-  assert.equal(m.track, 'Bells Below Water');
+  assert.equal(m.track, 'Drownmoor');
   m.setTense(3);
-  assert.equal(m.track, 'The Tide Ascends');
+  assert.equal(m.track, "The Bell's Last Chime");
   m.setMap({ hunting: true, band: 4, country: 'emberwood' });
-  assert.equal(m.track, 'Deep Terror 1');
-  assert.equal(el('Riven Earth').paused, true);
+  assert.equal(m.track, 'Deep Terror');
+  assert.equal(el('The Ancient Presence Stirs').paused, true);
   m.setHound(false);
-  assert.equal(m.track, 'Riven Earth');
-  el('Riven Earth').emit('error');
-  assert.equal(m.track, 'The Wrong Victory');
+  assert.equal(m.track, 'The Ancient Presence Stirs');
+  el('The Ancient Presence Stirs').emit('error');
+  assert.equal(m.track, 'The Forbidden Divinity');
   m.setTense(1, 'emberwood');
-  assert.equal(m.track, 'Cinders in the Crown');
-  el('Cinders in the Crown').emit('error');
-  assert.equal(m.track, 'The World Stirs');
+  assert.equal(m.track, 'Emberwood');
+  el('Emberwood').emit('error');
+  assert.equal(m.track, "The Bard's Oath");
   m.setMap({ sanctuary: true });
   m.setHound(false);
-  assert.equal(m.track, 'A Fire Kept');
+  assert.equal(m.track, "The Elder's Lute");
   m.setMap({ band: 0 });
-  assert.equal(m.track, 'Abandoned Camps');
+  assert.equal(m.track, "The Bard's Oath");
 });
 
-test('every track has its numbers, its loop is whole bars, and the Menu lists it', () => {
-  const listed = MUSIC_LIST.flatMap((g) => g.tracks.map(([name]) => name));
+test('the music menu lists every shipped MP3 exactly once and the field recordings are separate', () => {
+  const listed = MUSIC_LIST.flatMap((g) => g.tracks.map(([name]) => name + '.mp3')).sort();
+  const assets = new URL('../src/audio/assets/', import.meta.url);
   assert.equal(new Set(listed).size, listed.length);
-  for (const [key, tr] of Object.entries(TRACKS)) {
-    assert.ok(listed.includes(tr.file.replace(/\.mp3$/, '')), `${key} is listed`);
-    assert.ok(tr.gain > 0 && tr.bpm > 0 && tr.beatsPerBar > 0, key);
-    if (key === 'wayDown' || key === 'setOut') continue;
-    const bars = (tr.loopEnd - tr.loopStart) / ((60 / tr.bpm) * tr.beatsPerBar);
-    assert.ok(bars > 0 && Math.abs(bars - Math.round(bars)) < 0.01, `${key}: ${bars} bars`);
-  }
-});
-
-test('the catalogue ships complete, with sample attribution and gapless headers on the new recordings', () => {
-  const { title, hound } = recordings((name) => name);
-  for (const [name] of MUSIC_LIST.flatMap((group) => group.tracks)) {
-    const fd = openSync(new URL(`../src/audio/assets/${name}.mp3`, import.meta.url), 'r');
-    const head = Buffer.alloc(2048);
-    try {
-      assert.equal(readSync(fd, head), head.length, name);
-    } finally {
-      closeSync(fd);
-    }
-    if (name === title.url || name === hound.url) continue;
-    assert.ok(head.includes('tonejs-instruments') && head.includes('creativecommons.org/licenses/by/3.0/'), name);
-    assert.ok(head.includes('Info') && head.includes('LAME'), name);
+  assert.deepEqual(listed, readdirSync(assets).filter((f) => f.endsWith('.mp3')).sort());
+  assert.deepEqual(listed, Object.values(TRACKS).map((t) => t.file).sort());
+  for (const name of listed) assert.ok(statSync(new URL(name, assets)).size > 100000, name);
+  for (const name of ['wind', 'birds']) {
+    assert.ok(statSync(new URL(`../src/audio/field/${name}.mp3`, import.meta.url)).size > 10000);
   }
 });
 
 for (const name of Object.keys(BATTLE)) {
-  test(`the recorded opening of ${name} plays from its first sample in battle and in the Menu`, async (t) => {
+  test(`the full-length ${name} stream enters at its cue, with the complete piece in the menu`, (t) => {
     const { battle } = recordings((file) => file);
-    const { m, voices, settled } = engine(t, { battle });
+    const { m, made, fetched } = engine(t, { battle });
+    const { url, entry } = battle[name];
+    const active = () => made.find((e) => e.src === url && !e.paused);
+    m.prepare(name);
+    assert.equal(active(), undefined);
     m.setBattle(name);
-    await settled();
-    assert.equal(voices.at(-1).buffer.url, battle[name].url);
-    const first = voices.at(-1);
-    assert.deepEqual([first.from, first.loopStart, first.loopEnd], [0, battle[name].loopStart, battle[name].loopEnd]);
+    assert.equal(m.track, url);
+    assert.deepEqual([active().currentTime, active().loop], [entry, true]);
+    assert.deepEqual(fetched, [], 'no full-song PCM buffers');
     m.setBattle(null);
-    assert.equal(m.audition(battle[name].url), true);
-    await settled();
-    assert.notEqual(voices.at(-1), first);
-    assert.equal(voices.at(-1).buffer.url, battle[name].url);
-    assert.equal(voices.at(-1).from, 0);
+    t.mock.timers.tick(4000);
+    assert.equal(m.audition(url), true);
+    assert.deepEqual([active().currentTime, active().loop], [0, false]);
+    active().emit('ended');
+    assert.equal(m.track, null);
+    m.audition(null);
+    assert.equal(m.track, 'calm-a');
   });
 }
 
@@ -350,8 +347,8 @@ test('the map clears for the first hit but can still be heard as a fight resumes
   assert.equal(el('calm-a').paused, true);
 });
 
-test('phase changes in the shipped recordings stay on the first downbeat after a loop', async (t) => {
-  const { battle } = recordings((file) => file);
+test('timed battle loops still hand over on the first downbeat after a loop', async (t) => {
+  const battle = BATTLE;
   const { m, pass, settled, voices } = engine(t, { battle });
   m.setBattle('boss1');
   await settled();
@@ -491,7 +488,7 @@ test('a track that is missing is passed over, and the recorded music goes on', a
 });
 
 test('a new world’s first calm track is the one marked so', (t) => {
-  const { m, el } = engine(t);
+  const { m, el, pass } = engine(t);
   el('set-out').currentTime = 50;
   m.newWorld();
   assert.deepEqual([m.track, el('set-out').currentTime], ['set-out', 0]);
@@ -502,7 +499,85 @@ test('a new world’s first calm track is the one marked so', (t) => {
   assert.equal(m.track, 'title');
   el('title').currentTime = 96;
   el('title').emit('timeupdate');
+  assert.equal(m.track, null);
+  pass(68);
+  t.mock.timers.tick(100);
   assert.equal(m.track, 'set-out');
+});
+
+test('exploration fades to ambience mid-track, then fades back at the saved point', (t) => {
+  const { m, el, pass } = engine(t);
+  t.mock.timers.tick(100);
+  pass(74);
+  t.mock.timers.tick(100);
+  assert.equal(m.track, 'calm-a');
+  el('calm-a').currentTime = 81;
+  pass(47);
+  t.mock.timers.tick(100);
+  assert.equal(m.track, null);
+  assert.equal(el('calm-a').paused, false, 'let the fade finish');
+  t.mock.timers.tick(8000);
+  assert.equal(el('calm-a').paused, true);
+  pass(41);
+  t.mock.timers.tick(100);
+  assert.equal(m.track, null);
+  pass(27);
+  t.mock.timers.tick(100);
+  assert.deepEqual([m.track, el('calm-a').currentTime, el('calm-a').paused], ['calm-a', 81, false]);
+});
+
+test('a quiet stretch survives travel and previews, but yields promptly to danger', async (t) => {
+  const { m, el, pass, settled } = engine(t);
+  const quiet = () => {
+    t.mock.timers.tick(100);
+    pass(121);
+    t.mock.timers.tick(100);
+    assert.equal(m.track, null);
+  };
+  quiet();
+  m.setTense(1, 'emberwood');
+  assert.equal(m.track, null);
+  m.audition('high-1');
+  assert.equal(m.track, 'high-1');
+  m.audition(null);
+  assert.equal(m.track, null);
+  m.setHound(true);
+  assert.deepEqual([m.track, el('hound').loop], ['hound', true]);
+  pass(200);
+  t.mock.timers.tick(100);
+  assert.equal(m.track, 'hound');
+  m.setHound(false);
+  quiet();
+  m.setBattle('fight');
+  await settled();
+  assert.equal(m.track, 'fight');
+  m.setBattle(null);
+  assert.equal(m.track, 'high-1');
+});
+
+test('a country can pause and restart its own song and yield to Surging during the gap', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const { Ctx, El, el, pass } = fakeAudio();
+  const before = { AudioContext: globalThis.AudioContext, Audio: globalThis.Audio };
+  Object.assign(globalThis, { AudioContext: Ctx, Audio: El });
+  t.after(() => Object.assign(globalThis, before));
+  const m = createMusic({ tracks: recordings((name) => name) });
+  m.setMap({ country: 'drownmoor' });
+  m.unlock();
+  const stream = el('Drownmoor');
+  stream.emit('playing');
+  assert.equal(stream.loop, false);
+  stream.currentTime = 95;
+  stream.emit('timeupdate');
+  assert.equal(m.track, null);
+  t.mock.timers.tick(8000);
+  assert.deepEqual([stream.paused, stream.currentTime], [true, 0]);
+  pass(68);
+  t.mock.timers.tick(100);
+  assert.deepEqual([m.track, stream.paused], ['Drownmoor', false]);
+  stream.emit('ended');
+  m.setTense(3);
+  assert.equal(m.track, "The Bell's Last Chime");
 });
 
 test('a fall takes the music down, and it comes back after', async (t) => {
@@ -591,4 +666,19 @@ test('the sounds have a volume of their own, at first the one that was saved for
   m.setSoundVolume(0.2);
   assert.deepEqual([createMusic({ storage }).volume, createMusic({ storage }).soundVolume], [0.9, 0.2]);
   assert.equal(createMusic().soundVolume, 1);
+});
+
+test('ambience inherits the old sound level and keeps its own setting from then on', () => {
+  const kept = new Map([['everwake-volume', '0.5'], ['everwake-sound-volume', '0.7']]);
+  const storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  const m = createMusic({ storage });
+  assert.equal(m.ambienceVolume, 0.7);
+  m.setSoundVolume(0.3);
+  m.setVolume(0);
+  assert.equal(createMusic({ storage }).ambienceVolume, 0.7);
+  assert.equal(m.setAmbienceVolume(1.2), 1);
+  assert.equal(m.setAmbienceVolume(-1), 0);
+  m.setAmbienceVolume(0.55);
+  const next = createMusic({ storage });
+  assert.deepEqual([next.volume, next.soundVolume, next.ambienceVolume], [0, 0.3, 0.55]);
 });

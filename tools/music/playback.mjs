@@ -32,7 +32,8 @@ registerProcessor('meter', Meter);
 
 // Runs only in the test page. Route the engine's destination to a silent meter.
 async function runPlayer(code) {
-  const { createMusic, recordings } = await import('/src/audio/music.js');
+  const { createGameOutput, createMusic, createSfx, recordings } = await import('/src/audio/music.js');
+  const { createAmbience } = await import('/src/audio/ambience.js');
   const ac = window.ac;
   const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
   await ac.audioWorklet.addModule(url);
@@ -49,7 +50,10 @@ async function runPlayer(code) {
     } });
   };
   window.tracks = recordings((name) => '/src/audio/assets/' + encodeURIComponent(name) + '.mp3');
-  window.music = createMusic({ tracks: window.tracks });
+  const output = createGameOutput();
+  window.music = createMusic({ tracks: window.tracks, output });
+  window.ambience = createAmbience({ output });
+  window.sfx = createSfx({ output });
   window.music.setTitle(true);
   window.music.unlock();
   return ac.state;
@@ -79,37 +83,40 @@ try {
       n += block.n;
     }
     const rms = db(Math.sqrt(energy / n));
-    const ok = track === expected + '.mp3' && db(peak) < -1 && rms > -50 && rms < -15;
+    const ok = track === expected + '.mp3' && db(peak) <= -6 && rms > -54 && rms < -17;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${step.padEnd(18)} ${track.padEnd(32)} peak ${db(peak).toFixed(2)} dBFS  RMS ${rms.toFixed(2)} dBFS`);
     if (!ok) process.exitCode = 1;
   }
   await check('Title', '', 'Awakening of the Deep', 6500);
-  await check('First land', 'music.setMap({country:"greenwood"}); music.setTitle(false)', 'Under the Boughs');
-  await check('Across a border', 'music.setMap({country:"drownmoor", band:2})', 'Bells Below Water');
-  await check('Surging', 'music.setTense(3)', 'The Tide Ascends');
-  await check('Breaking', 'music.setTense(4)', 'Riven Earth');
-  await check('Hunt', 'music.setHound(true)', 'Deep Terror 1');
-  await check('Fight', 'music.setBattle("keeper")', 'Keepers of the Seals');
-  await check('Hunt resumes', 'music.setBattle(null)', 'Deep Terror 1');
-  await check('Hound slain', 'music.setHound(false)', 'Riven Earth');
-  await check('Home', 'music.setMap({sanctuary:true})', 'A Fire Kept');
+  await check('First land', 'music.setMap({country:"greenwood"}); music.setTitle(false)', 'The Dorian March');
+  await check('Across a border', 'music.setMap({country:"drownmoor", band:2})', 'Drownmoor');
+  await check('Surging', 'music.setTense(3)', "The Bell's Last Chime");
+  await check('Breaking', 'music.setTense(4)', 'The Ancient Presence Stirs');
+  await check('Hunt', 'music.setHound(true)', 'Deep Terror');
+  await check('Fight', 'music.setBattle("keeper")', 'The Ancient Presence Stirs');
+  await check('Hunt resumes', 'music.setBattle(null)', 'Deep Terror');
+  await check('Hound slain', 'music.setHound(false)', 'The Ancient Presence Stirs');
+  await check('Home', 'music.setMap({sanctuary:true})', "The Elder's Lute");
   await check('Rapid borders', `for (const country of Object.keys(tracks.lands)) {
     music.setMap({ country }); await new Promise(r => setTimeout(r, 220));
-  }`, 'Where Shadows Root');
+  }`, 'Awakening of the Deep');
   await check('Rapid auditions', `for (const t of Object.values(tracks.lands)) {
     music.audition(t.url); await new Promise(r => setTimeout(r, 110));
-  }`, 'Where Shadows Root', 2500);
-  await check('Close music menu', 'music.setMap({sanctuary:true}); music.audition(null)', 'A Fire Kept');
-  // Exercise both entrances to Steel, then give each Warden change a full
-  // bar to land and leave time to measure the music on the far side.
-  await check('First fight', 'music.setBattle("fight")', 'Steel on the Hill');
-  await check('Back to the map', 'music.setMap({country:"emberwood"}); music.setBattle(null)', 'Cinders in the Crown');
-  await check('Fight resumes', 'music.setBattle("fight")', 'Steel on the Hill');
-  await check('The approach', 'music.setTense(4); music.setBattle(null)', 'Riven Earth');
-  await check('First watch', 'music.setBattle("boss1")', 'The Stair-warden I');
-  await check('Three seals', 'music.setBattle("boss2")', 'The Stair-warden II');
-  await check('Last watch', 'music.setBattle("boss3")', 'The Stair-warden III');
-  await check('Warden falls', 'music.playWayDown(); music.setBattle(null)', 'The Way Down');
+  }`, 'Awakening of the Deep', 3500);
+  await check('Close music menu', 'music.setMap({sanctuary:true}); music.audition(null)', "The Elder's Lute");
+  await check('First fight', 'music.setBattle("fight")', "The Anvil's Roll");
+  await check('Back to the map', 'music.setMap({country:"emberwood"}); music.setBattle(null)', 'Emberwood');
+  await check('Fight resumes', 'music.setBattle("fight")', "The Anvil's Roll");
+  await check('The approach', 'music.setTense(4); music.setBattle(null)', 'The Ancient Presence Stirs');
+  await check('First watch', 'music.setBattle("boss1")', 'The Forbidden Divinity');
+  await check('Three seals', 'music.setBattle("boss2")', "The Anvil's Roll");
+  await check('Last watch', 'music.setBattle("boss3")', 'Deep Terror');
+  await check('Warden falls', 'music.playWayDown(); music.setBattle(null)', "The Bell's Last Chime");
+  await check('Woodland alone', `music.setVolume(0); ambience.unlock();
+    ambience.set({country:"greenwood",terrain:"denseForest"}); await ambience.ready;
+    await new Promise(r => setTimeout(r, 1500)); samples.length = 0`, "The Bell's Last Chime", 9000);
+  await check('Storm and blows', `music.setVolume(1); ambience.set({weather:"storm"});
+    ambience.thunder(0, 1900); sfx.play("heavy", 2000); sfx.play("wardenFall", 2000)`, "The Bell's Last Chime");
 } finally {
   await s.close();
 }

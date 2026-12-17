@@ -1,9 +1,33 @@
 # The score
 
-The game ships the MP3s in `src/audio/assets/`, the loop points in `src/audio/tracks.js` and
-the playback catalogue in `src/audio/recordings.js`. These tools run offline. They render the
-seven pieces with timing metadata and fifteen streams. The two original recordings,
-*Awakening of the Deep* and *Deep Terror 1*, are outside both render lists.
+The game streams eleven full-length MP3s from `src/audio/assets/`. The measured
+source loudness is in `src/audio/tracks.js`. Map assignments and combat entry
+points are in `src/audio/recordings.js`. The [woodland recordings](../../src/audio/field/README.md)
+are separate from the music catalogue.
+
+## Checking the current collection
+
+Run these commands from the repository root with Node 22+, Chrome, Python
+and FFmpeg available. Set `FFMPEG` to an executable path if needed.
+
+```
+node --test tests/music.test.js tests/ambience.test.js
+python tools/music/check_levels.py
+node tools/music/decoded.mjs
+node tools/music/playback.mjs
+```
+
+When replacing a song, measure its integrated loudness with FFmpeg's
+`ebur128` filter and update `tracks.js`. The check applies the actual gain
+and full music bus level, aiming for −23 LUFS with headroom for effects.
+The Chrome check includes music transitions, the forest on its own and
+thunder coinciding with combat hits.
+
+## Earlier orchestral score
+
+The renderers below describe the previous score. Use a separate output
+directory to audition it. The legacy publish command overwrites the current
+catalogue and the land renderer defaults to the game's music folder.
 
 | File | What it is |
 | --- | --- |
@@ -25,7 +49,7 @@ seven pieces with timing metadata and fifteen streams. The two original recordin
 | `test_score.py` | Offline tests of all 22 scores, phrasing, attacks and loop tails |
 | `render.py` | Renders pieces, prints levels, publishes them to the game |
 | `measure.py` | Measures finished files and draws their spectrograms |
-| `check_levels.py` | Checks the decoded MP3s with their in-game trims and every Warden crossfade |
+| `check_levels.py` | Checks the current recordings with their in-game trims |
 | `decoded.mjs` | Decodes the game's files in Chrome and checks the loop points |
 | `playback.mjs` | Measures real-time stereo output through changes of land, Wake, hunt, battle and menu |
 | `fetch_samples.py` | Downloads the samples |
@@ -42,11 +66,8 @@ source ../score/venv/bin/activate
 python -m pip install numpy scipy soundfile numba lameenc matplotlib
 python -m unittest discover -s tools/music -p test_score.py -v
 python tools/music/fetch_samples.py ../score/samples
-python tools/music/render.py ../score/samples ../score/out --publish
-python tools/music/lands.py ../score/samples
-python tools/music/check_levels.py
-node tools/music/decoded.mjs
-node tools/music/playback.mjs
+python tools/music/render.py ../score/samples ../score/out
+python tools/music/lands.py ../score/samples --out ../score/preview
 ```
 
 The samples are about 1.7 GB. A piece takes one to three minutes. Add `--check` to either
@@ -99,21 +120,7 @@ in the centre and spreads the upper harmonics so it carries on small speakers.
 | Reserve for either late Wake band | The Wrong Victory |
 | Between expeditions | A Fire Kept |
 
-The Hound's pursuit keeps **Deep Terror 1**, even during Breaking. Menu → Music
-can audition all 24 recordings.
-
-## Levels
-
-The target is −17 LUFS integrated. Both renderers master to that level before encoding.
-`recordings.js` trims the title and pursuit at playback. All other recordings play at unity.
-The trims apply in the game and in the Menu, before the shared music bus and volume slider.
-`check_levels.py` reads the actual gains via Node and checks each decoded recording within
-0.3 LU of target with true peak below −1 dBTP. It also prints the loudest three seconds.
-The same check measures every Warden phase change at full music volume, using the
-game's fades. That includes the direct change from I to III if II cannot load.
-When replacing a master, measure it again and update its entry in `recordings.js`.
-
-## Samples and licences
+## Samples and licences for the earlier orchestral score
 
 - **tonejs-instruments**, Nicholaus P. Brosowsky, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
   https://github.com/nbrosowsky/tonejs-instruments at commit `622c2f1c32c8cfce4158ddc3eb26e518ddef37e5`.

@@ -1,8 +1,6 @@
 /**
- * The music engine: plays the score (src/audio/score.js) with the Web
- * Audio API, synthesised in the browser (no audio files). A soft pad holds
- * each bar's chord, a bass under it, a bell-like melody over it with a long
- * reverb, and a low pulse when the land is Surging or a battle is on.
+ * The music engine streams the recorded collection through Web Audio.
+ * The synthesised score (score.js) is a fallback when no recordings work.
  *
  * - **Starting:** browsers only allow sound after the player does
  *   something, so the audio context is made on the first tap or key press
@@ -12,8 +10,7 @@
  * - **On or off** is remembered in localStorage (`everwake-music`). With no
  *   choice saved it is on, unless the player prefers reduced motion.
  * - **Recorded tracks** (`tracks`, MP3 files in src/audio/assets/): where they
- *   are given they are the music, and the synthesised score only plays until
- *   the first of them sounds, or if none of the calm ones can be loaded. A
+ *   are given they are the music, including their quiet intervals. A
  *   track that can't be loaded is passed over, and what was playing plays on.
  *   One sounds at a time, the first of these that applies (`pick`):
  *   1. the one listened to from the Menu (`audition`);
@@ -23,16 +20,16 @@
  *   5. the battle's, while there is one (`setBattle`, audio/battleTrack.js);
  *   6. the map's (`setMap`): home between expeditions, the Hound while it
  *      hunts, the land until Surging, otherwise the Wake or calm rotation. The
- *      calm ones take turns, each fading into the next as it ends; the others
- *      loop, and the calm one waits where it was.
+ *      quieter stretches fade to the sounds of the landscape, then resume.
  *   Into a new world the title track is not cut off (`setTitle(false, { linger:
- *   true })`): it plays on to its end as the first of the calm ones. A new
+ *   true })`): it plays until the first break as a calm track. A new
  *   world's own first calm track is the one marked `first` (`newWorld`).
  * - **The map's tracks are streamed**, an audio element each, fetched when first
  *   played: long ones cost little memory, and nothing at start-up. An element
  *   can't loop without a gap (an MP3 is padded at both ends) nor start on a
  *   beat, which these do not need.
- * - **The battle's tracks are decoded whole** (an AudioBuffer), because they must
+ * - **Full-length battle tracks** stream from a chosen entry point. Only
+ *   bespoke timed loops are decoded whole (an AudioBuffer), because they must
  *   loop without a seam and change on a bar line. That is some 23 MB a minute at
  *   48 kHz, so at most DECODED are held: the one playing and one more (the
  *   warden's next phase, made ready as the one before it starts). One is fetched
@@ -47,7 +44,7 @@
  * - **Volume** (`setVolume`, 0 to 1) is remembered too (`everwake-volume`;
  *   full with nothing saved), and the sounds' own beside it (`setSoundVolume`,
  *   `everwake-sound-volume`; the one volume there was, where only that is saved):
- *   it is kept here, and main.js gives it to the sounds and the weather. The level follows its square, so the slider
+ *   and the ambience slider inherits that value until set. The level follows its square, so the slider
  *   sounds even along its length. It scales the score and the tracks alike.
  * - The context is suspended while the page is hidden, and nothing is
  *   scheduled more than SCHEDULE_AHEAD seconds ahead, so it costs little.
@@ -56,6 +53,7 @@ import { barPlan, frequencyOf, BEATS, tempoOf } from './score.js';
 
 // The battle's sound effects live beside the music and share its on/off switch (main.js).
 export { createSfx } from './sfx.js';
+export { createGameOutput } from './mix.js';
 export { recordings } from './recordings.js';
 export { TRACKS } from './tracks.js';
 export { battleTrackOf } from './battleTrack.js';
@@ -63,15 +61,18 @@ export { battleTrackOf } from './battleTrack.js';
 const STORAGE_KEY = 'everwake-music';
 const VOLUME_KEY = 'everwake-volume';
 const SOUND_VOLUME_KEY = 'everwake-sound-volume';
+const AMBIENCE_VOLUME_KEY = 'everwake-ambience-volume';
 const SCHEDULE_AHEAD = 0.4;
 const TICK_MS = 60;
-const MASTER = 0.6;
-/** Recorded tracks: their level, the seconds a crossfade takes, and how long before a calm track's end the next one starts. */
+const MASTER = 0.36;
 const TRACK_LEVEL = 0.8;
 /** How much of the music is left under ground (`setInside`). */
 const INSIDE_LEVEL = 0.3;
 const TRACK_FADE = 4;
-const TRACK_HANDOVER = 6;
+// Seconds of exploration music, fade, then seconds with just the world.
+const PHRASE = () => 75 + Math.random() * 45;
+const REST_FADE = 7;
+const REST = () => 35 + Math.random() * 25;
 /**
  * A battle's changes, in seconds: its track in (from the top, on the beat; taken up again, softer) and the map's out
  * under it; its track out and the map's back in; and from one phase to the next, from the bar line.
@@ -81,7 +82,7 @@ const FIGHT = Object.freeze({ top: 0.05, again: 0.7, mapOut: 0.09, out: 2.6, map
 const WAY_DOWN = Object.freeze({ in: 0.3, out: 1.6 });
 // Equal ramps keep a run of rapid Play presses from stacking several loud previews.
 const AUDITION = Object.freeze({ in: 0.25, out: 0.25 });
-const FROM_SILENCE = 3;
+const FROM_SILENCE = 6;
 /** How many of the battle's tracks are held decoded, and for how many seconds after one was last wanted. */
 const DECODED = 2;
 const HOLD = 90;
@@ -112,14 +113,15 @@ function impulse(ctx, seconds = globalThis.matchMedia?.('(pointer: coarse)').mat
 /**
  * @param {{ storage?: Storage | null, prefersReducedMotion?: boolean, seed?: number | (() => number), onChange?: (on: boolean) => void,
  *   onTrack?: () => void, tracks?: { calm: Track[], high: Track[], lands?: Record<string, Track>, home?: Track, fallback?: Track, title?: Track, hound?: Track, wayDown?: Track,
- *   battle?: Record<string, { url: string, gain?: number, bpm: number, beatsPerBar: number, loopStart: number, loopEnd: number }> } | null }} [opts]
+ *   battle?: Record<string, { url: string, gain?: number, entry?: number, bpm?: number, beatsPerBar?: number, loopStart?: number, loopEnd?: number }> } | null,
+ *   output?: () => AudioNode | null }} [opts]
  *   `tracks`: the recorded music: the calm tracks, which take turns, the ones for a rising Wake, one for each
  *   level of `setTense` from 1 up, the main menu's (`setTitle`), the Hound's (`setHound`), the one after the
  *   warden (`playWayDown`), and the battle's by name (`setBattle`; audio/tracks.js).
  *   `onTrack`: called when the track sounding, or whether one can be played, changes.
  * @typedef {string | { url: string, gain?: number, first?: boolean }} Track a URL, or with its level, and whether it is a new world's first calm track.
  */
-export function createMusic({ storage = null, prefersReducedMotion = false, seed = 0, onChange = () => {}, onTrack = () => {}, context = null, tracks = null } = {}) {
+export function createMusic({ storage = null, prefersReducedMotion = false, seed = 0, onChange = () => {}, onTrack = () => {}, context = null, tracks = null, output = null } = {}) {
   let saved = null;
   try { saved = storage?.getItem(STORAGE_KEY) ?? null; } catch { saved = null; }
   let on = saved === null ? !prefersReducedMotion : saved === 'on';
@@ -133,6 +135,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   let volume = savedVolume(VOLUME_KEY, 1);
   // (Saved before the two were apart, the one volume is both.)
   let soundVolume = savedVolume(SOUND_VOLUME_KEY, volume);
+  let ambienceVolume = savedVolume(AMBIENCE_VOLUME_KEY, soundVolume);
   /** The volume as a gain: its square. */
   const level = () => volume * volume;
   /** Move the score's and the tracks' buses to where they should be now, over about `seconds`. */
@@ -142,7 +145,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     out.gain.cancelScheduledValues(t);
     // (Under ground only the map's music steps back: a fight is not far off.)
     const far = inside && mood.id !== 'battle' ? INSIDE_LEVEL : 1;
-    out.gain.setTargetAtTime(on && !live ? MASTER * level() * far : 0, t, seconds);
+    out.gain.setTargetAtTime(on && (!players || broken) ? MASTER * level() * far : 0, t, seconds);
     if (trackOut) {
       trackOut.gain.cancelScheduledValues(t);
       trackOut.gain.setTargetAtTime(on ? TRACK_LEVEL * level() : 0, t, seconds);
@@ -173,6 +176,10 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   let mapOut = null;
   let players = null;
   let current = null;
+  // The context clock stops with the tab. A border crossing does not
+  // restart the phrase or cut a quiet interval short.
+  let playUntil = 0;
+  let quietUntil = 0;
   let calmIndex = 0;
   let tense = 0;
   let land = null;
@@ -199,14 +206,15 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
 
   function build() {
     const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext;
-    if (!context && !AC) return false;
-    ctx = context ?? new AC();
+    const bus = output?.();
+    if (!context && !bus && !AC) return false;
+    ctx = context ?? bus?.context ?? new AC();
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -18;
     comp.ratio.value = 3;
     out = ctx.createGain();
     out.gain.value = 0;
-    out.connect(comp).connect(ctx.destination);
+    out.connect(comp).connect(bus ?? ctx.destination);
     reverb = ctx.createConvolver();
     reverb.buffer = impulse(ctx);
     wet = ctx.createGain();
@@ -229,28 +237,37 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    buildTracks();
+    buildTracks(bus ?? ctx.destination);
     return true;
   }
 
   /** The recorded tracks' players, where there are tracks and a browser to play them. */
-  function buildTracks() {
+  function buildTracks(dest) {
     if (!tracks || context || typeof globalThis.Audio !== 'function' || !ctx.createMediaElementSource) return;
     try {
       trackOut = ctx.createGain();
       trackOut.gain.value = 0;
-      trackOut.connect(ctx.destination);
+      trackOut.connect(dest);
       mapOut = ctx.createGain();
       mapOut.gain.value = inside ? INSIDE_LEVEL : 1;
       mapOut.connect(trackOut);
-      const one = (t, dest) => (t ? player(t, true, dest) : null);
-      const calm = tracks.calm.map((t) => player(t, tracks.calm.length === 1));
+      // Several places share one recording. Keep its position and its
+      // network stream across those changes, even across a Wake band.
+      const streams = new Map();
+      function one(t) {
+        if (!t) return null;
+        const url = t.url ?? t;
+        if (!streams.has(url)) streams.set(url, player(t));
+        return streams.get(url);
+      }
+      const calm = tracks.calm.map(one);
       players = {
         lands: new Map(Object.entries(tracks.lands ?? {}).map(([id, t]) => [id, one(t)])),
         fallback: one(tracks.fallback), home: one(tracks.home),
-        calm, high: tracks.high.map((t) => one(t)), title: one(tracks.title), hound: one(tracks.hound),
-        wayDown: tracks.wayDown ? player(tracks.wayDown, false, trackOut) : null,
-        battle: Object.fromEntries(Object.entries(tracks.battle ?? {}).map(([name, t]) => [name, loopPlayer(name, t)])),
+        calm, high: tracks.high.map(one), title: one(tracks.title), hound: one(tracks.hound),
+        wayDown: tracks.wayDown ? player(tracks.wayDown, trackOut) : null,
+        battle: Object.fromEntries(Object.entries(tracks.battle ?? {}).map(([name, t]) =>
+          [name, t.entry != null ? player(t, trackOut) : loopPlayer(name, t)])),
       };
       calmIndex = ((typeof seed === 'function' ? seed() : seed) >>> 0) % calm.length;
       if (firstWanted) calmIndex = Math.max(0, calm.findIndex((p) => p.first));
@@ -260,10 +277,10 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   }
 
   const isHidden = () => !!globalThis.document?.hidden;
-  const all = () => (players ? [
+  const all = () => (players ? [...new Set([
     ...players.calm, ...players.high, ...players.lands.values(), players.fallback, players.home,
     players.title, players.hound, players.wayDown, ...Object.values(players.battle),
-  ].filter(Boolean) : []);
+  ].filter(Boolean))] : []);
 
   /** Where a level moving in a straight line (`env`) is at time `t`: kept here, as a param can't be asked about a time to come. */
   const levelAt = (env, t) => (t <= env.t0 ? env.from : t >= env.t1 ? env.to : env.from + ((env.to - env.from) * (t - env.t0)) / (env.t1 - env.t0));
@@ -278,22 +295,22 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   }
 
   // ---- The map's tracks, streamed: an element each.
-  function player(track, loop, dest = mapOut) {
-    const { url, gain: peak = 1, first = false } = typeof track === 'string' ? { url: track } : track;
+  function player(track, dest = mapOut) {
+    const { url, gain: peak = 1, first = false, entry } = typeof track === 'string' ? { url: track } : track;
     const el = new globalThis.Audio();
     el.preload = 'none';
-    el.loop = loop;
+    el.loop = false;
     el.src = url;
     const gain = ctx.createGain();
     gain.gain.value = 0;
     ctx.createMediaElementSource(el).connect(gain).connect(dest);
     // (`place`: where the game had it, while it is listened to from the Menu.)
-    const p = { el, gain, env: SILENT, peak, url, first, turn: 0, place: null, missing: false };
+    const p = { el, gain, env: SILENT, peak, url, first, entry, turn: 0, place: null, missing: false };
     el.addEventListener('playing', () => { if (p === current) sounding(); });
     el.addEventListener('error', () => lose(p));
-    // A calm track near its end hands over to the next one.
+    // Leave enough tail for a gentle fade even on a short recording.
     el.addEventListener('timeupdate', () => {
-      if (p === current && p !== players.wayDown && !el.loop && !listening && pick() === p && el.duration - el.currentTime < TRACK_HANDOVER) over(p);
+      if (p === current && !listening && canRest() && el.duration - el.currentTime < REST_FADE) over(p);
     });
     el.addEventListener('ended', () => { el.currentTime = 0; if (p === current) over(p); });
     return p;
@@ -316,9 +333,12 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   /** `p` can't be played (`later`: not now, but it may be by the next fight or the next time it is asked for): it is passed over. */
   function lose(p, later = false) {
     if (p.missing || broken) return;
-    p.missing = later ? 'later' : true;
-    if (listening?.p === p) listening = { p: null };
-    if (p === current) { p.turn++; current = null; }
+    // A second role may point at the same unavailable file.
+    for (const x of all()) if (x.url === p.url) {
+      x.missing = later ? 'later' : true;
+      if (listening?.p === x) listening = { p: null };
+      if (x === current) switchTo(null);
+    }
     if (players.calm.every((c) => c.missing)) fail(); else syncTracks();
     onTrack();
   }
@@ -478,7 +498,9 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   /** How long the change from `old` to `p` (either may be null: silence) takes: the new one in, the old one out. */
   function times(old, p) {
     if (listening) return AUDITION;
-    if (!p) return { in: 0, out: falling || 1 };
+    if (!p) return { in: 0, out: falling || (quietUntil ? REST_FADE : 1) };
+    if (p.entry != null) return { in: 1.5, out: 1.5 };
+    if (old?.entry != null) return { in: FIGHT.mapIn, out: FIGHT.out };
     // Clear the outgoing low end for the opening hit. When resuming
     // mid-piece, crossfade for the full length of the gentler rise.
     if (!p.el) return p.left === null
@@ -518,6 +540,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   function enter(p, seconds) {
     p.turn++;
     keepPlace(p);
+    if (!listening && p.entry != null && p.el.currentTime === 0) p.el.currentTime = p.entry;
     play(p);
     p.env = ramp(p.gain.gain, p.env, p.peak, seconds);
   }
@@ -542,16 +565,37 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     speak(p, barBefore(p, 0), AUDITION.in);
   }
 
+  // The title screen, danger cues and the victory piece have their own pacing.
+  function canRest() {
+    return !title && !falling && !wayDown && !battle && (home || (!hound && tense < 3));
+  }
+  function rest(finished) {
+    playUntil = 0;
+    quietUntil = ctx.currentTime + REST_FADE + REST();
+    const rewind = finished || lingering;
+    lingering = false;
+    switchTo(null, rewind);
+  }
+  function pace() {
+    if (!live || listening || !canRest()) return;
+    if (quietUntil) {
+      if (ctx.currentTime < quietUntil) return;
+      quietUntil = 0;
+      syncTracks();
+    }
+    if (!current?.el || current.el.paused) return;
+    if (!playUntil) playUntil = ctx.currentTime + PHRASE();
+    else if (ctx.currentTime >= playUntil) rest(false);
+  }
+
   /** `p` has come to its end (or, a calm one, is about to): what follows it. */
   function over(p) {
-    if (broken) return;
+    if (broken || !on || isHidden()) return;
     if (listening) { if (listening.p === p) { listening = { p: null }; syncTracks(); onTrack(); } return; }
     if (p === players.wayDown) { wayDown = false; syncTracks(); return; }
-    // The title track, played on into a new world, has reached its end: the calm one whose turn it is follows.
-    if (p === players.title) { lingering = false; syncTracks(); return; }
-    if (!players.calm.includes(p)) return;
-    calmIndex = (calmIndex + 1) % players.calm.length;
-    if (mapPick() === p) play(p); else syncTracks(true);
+    if (!canRest()) return;
+    if (p === players.calm[calmIndex]) calmIndex = (calmIndex + 1) % players.calm.length;
+    rest(true);
   }
 
   const there = (p) => (p && !p.missing ? p : null);
@@ -560,6 +604,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   function setMap({ band = 0, country = null, hunting = false, sanctuary = false }) {
     const level = Math.max(0, Math.min(tracks?.high.length ?? 0, Math.floor(Number(band)) || 0));
     if (tense === level && land === country && hound === hunting && home === sanctuary) return;
+    if (home !== sanctuary) playUntil = quietUntil = 0;
     tense = level;
     land = country;
     hound = hunting;
@@ -589,12 +634,14 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     if (title && there(players.title)) return players.title;
     if (falling) return null;
     if (wayDown && there(players.wayDown)) return players.wayDown;
+    if (canRest() && quietUntil) return null;
     return (battle && battlePick()) || mapPick();
   }
 
   /** Make the right track the one that sounds (`rewind`: the one it takes over from has had its turn). */
   function syncTracks(rewind = false) {
     if (!players || broken || !on || !ctx || isHidden()) return;
+    if (!listening && !canRest()) playUntil = quietUntil = 0;
     let want = pick();
     if (want && !want.el && !want.buffer) {
       // Not ready: what plays, plays on until it is (and with nothing playing, the map's meanwhile).
@@ -603,6 +650,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     }
     // Anything that takes the lingering title track's place ends its turn (but not listening to another for a while).
     if (want !== players.title && !listening) lingering = false;
+    if (want?.el) want.el.loop = !listening && !canRest() && want !== players.wayDown;
     // What has had its turn starts from its top the next time: the title track, the Hound's when the next Hound comes, the Way Down.
     const done = (current === players.title && !listening) || (current === players.hound && !hound) || (current === players.wayDown && !wayDown);
     if (want !== current) switchTo(want, rewind || done);
@@ -705,8 +753,8 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
 
   function tick() {
     if (!ctx || ctx.state !== 'running') return;
-    // A recorded track is sounding: the score rests.
-    if (live) return;
+    // Never fill a pause between recordings with the fallback score.
+    if (players && !broken) { pace(); return; }
     if (nextBar < ctx.currentTime) nextBar = ctx.currentTime + 0.1;
     while (nextBar < ctx.currentTime + SCHEDULE_AHEAD) nextBar += scheduleBar(nextBar);
   }
@@ -776,8 +824,6 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       title = !!next;
       const p = players?.title ?? null;
       lingering = !title && !!linger && !!p && on && live && !broken && current === p;
-      // It loops at the menu, and plays out once when it lingers.
-      if (p) p.el.loop = !lingering;
       if (unlocked) syncTracks();
     },
     /** Under ground (true: inside a cave) the map's music is heard from far off, at INSIDE_LEVEL of itself; it comes back on the way out. A fight's is not. */
@@ -803,6 +849,10 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     prepare(name) {
       const p = players?.battle[name];
       if (!p || !unlocked || !on || broken || isHidden()) return;
+      if (p.el) {
+        if (!p.missing && p.el.preload === 'none') p.el.preload = 'metadata';
+        return;
+      }
       if (p.buffer) hold(p); else load(p);
     },
     /** The Stair-warden has fallen: its last track, once through, then the map's. A new battle ends it. */
@@ -822,6 +872,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     /** A new world begins: the calm track marked `first` is the next of them to play, from its start. */
     newWorld() {
       wayDown = false;
+      playUntil = quietUntil = 0;
       firstWanted = true; // (in case there are no players yet)
       const i = players ? players.calm.findIndex((p) => p.first && !p.missing) : -1;
       if (i < 0) return;
@@ -850,7 +901,10 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       const again = !!p && p === current && !leaving();
       listening = { p };
       settle(0.3);
-      if (again) restart(p); else syncTracks();
+      if (again) {
+        if (p.el) p.el.loop = false;
+        restart(p);
+      } else syncTracks();
       onTrack();
       return true;
     },
@@ -877,7 +931,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       if (on) settle(0.05);
       return volume;
     },
-    /** How loud the sounds are, 0 to 1: the battle's, the map's and the weather's (main.js gives it to them). */
+    /** How loud the action sounds are, 0 to 1. */
     get soundVolume() { return soundVolume; },
     /** Set how loud the sounds are (remembered). Returns the volume kept. */
     setSoundVolume(next) {
@@ -885,7 +939,16 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       if (!Number.isFinite(v)) return soundVolume;
       soundVolume = v;
       remember(SOUND_VOLUME_KEY, v);
+      remember(AMBIENCE_VOLUME_KEY, ambienceVolume);
       return soundVolume;
+    },
+    get ambienceVolume() { return ambienceVolume; },
+    setAmbienceVolume(next) {
+      const v = Math.max(0, Math.min(1, Number(next)));
+      if (!Number.isFinite(v)) return ambienceVolume;
+      ambienceVolume = v;
+      remember(AMBIENCE_VOLUME_KEY, v);
+      return v;
     },
     /** Turn it on or off (remembered). Returns the new state. */
     toggle(want = !on) {

@@ -151,13 +151,29 @@ test('the strike flashes for a couple of seconds, fainter under shelter, and not
   clearTimeout(veil._flashTimer);
 });
 
-test('each country past the green one has its own air, under the weather and never under a coming Wakestorm', () => {
+test('each country has its own air, under the weather and never under a coming Wakestorm', () => {
   const calm = JSON.stringify(ambienceLevels('clear'));
   const heard = COUNTRY_IDS.map((id) => JSON.stringify(ambienceLevels('clear', null, { country: id })));
-  assert.equal(heard[COUNTRY_IDS.indexOf('greenwood')], calm, 'home is quiet');
+  assert.ok(!heard.includes(calm), 'even a clear day in the Greenwood has ambience');
   assert.equal(new Set(heard).size, COUNTRY_IDS.length, 'no two alike');
   assert.equal(ambienceLevels('storm', null, { country: 'palereach' }).wind, ambienceLevels('storm').wind, 'a storm’s wind is the stronger');
   const coming = { left: 3, warn: 8 };
   assert.deepEqual(ambienceLevels('wakestorm', coming, { country: 'palereach' }), ambienceLevels('wakestorm', coming));
   assert.deepEqual(ambienceLevels('clear', null, { inside: true, country: 'palereach' }), ambienceLevels('clear', null, { inside: true }));
+});
+
+test('wind stirs the canopy, birds fall silent in bad weather and indoor spaces have their own air', () => {
+  const woodland = { country: 'greenwood', terrain: 'denseForest' };
+  const open = ambienceLevels('clear', null, { ...woodland, terrain: 'grassland' });
+  const forest = ambienceLevels('clear', null, woodland);
+  assert.ok(open.wind > 0 && open.leaves > 0 && open.whistle > 0);
+  assert.ok(forest.leaves > open.leaves && forest.whistle > open.whistle);
+  assert.ok(forest.birds > 0);
+  assert.equal(ambienceLevels('rain', null, woodland).birds, 0);
+  for (const inside of ['cave', 'ruin']) {
+    const room = ambienceLevels('clear', null, { ...woodland, inside });
+    assert.equal(room.whistle + room.leaves + room.birds, 0);
+    assert.ok(room.air > 0);
+  }
+  assert.equal(ambienceLevels('clear', null, { country: 'palereach' }).leaves, 0);
 });

@@ -4,34 +4,33 @@
  * `audition`); closing the Menu gives the game's back, where it was.
  */
 
+import { TRACKS } from '../audio/tracks.js';
 import { LAND_THEMES } from '../audio/recordings.js';
 import { COUNTRIES } from '../data/countries.js';
 
-/** The list, in order: `{ title, note?, tracks: [[file name, where it plays]] }`. */
+// A recording can play in several places. Give it just one Play button.
+function row(key, ...uses) {
+  const lands = COUNTRIES.filter((c) => LAND_THEMES[c.id] === key).map((c) => c.name);
+  return [TRACKS[key].name, [...lands, ...uses].join(' · ')];
+}
+
 export const MUSIC_LIST = Object.freeze([
-  { title: 'On the map', tracks: [
-    ['Awakening of the Deep', 'The main menu'],
-    ['A Fire Kept', 'Back at the sanctuary'],
-    ['Set Out', 'A new world, and a quiet Wake'],
-    ['Abandoned Camps', 'While the Wake is quiet'],
-    ['The Unresolved Fifth', 'While the Wake is quiet'],
-    ['The World Stirs', 'Stirring in the ward'],
-    ['The World Stirs More', 'Restless in the ward'],
-    ['The Tide Ascends', 'Surging'],
-    ['Riven Earth', 'Breaking'],
-    ['The Wrong Victory', 'Reserve theme for Surging and Breaking'],
-    ['Deep Terror 1', 'The Hound on your trail'],
+  { title: 'Setting out', tracks: [
+    row('title', 'Main menu'),
+    row('lute', 'Sanctuary'),
+    row('bard', 'A new journey', 'Stirring'),
+    row('march', 'Restless'),
   ] },
-  { title: 'Beyond the ward', tracks: COUNTRIES.map((c) => [LAND_THEMES[c.id], c.name]) },
-  { title: 'In a fight', tracks: [
-    ['Steel on the Hill', 'Any fight'],
-    ['Keepers of the Seals', 'Keepers, lords, elites, the Hound'],
+  { title: 'Beyond the ward', tracks: [
+    row('emberwood'),
+    row('drownmoor'),
+    row('bell', 'Surging', 'After the Stair-warden falls'),
+    row('presence', 'Breaking', 'Keepers, lords and elites'),
+    row('divinity', 'The Stair-warden'),
   ] },
-  { title: 'The Stair-warden', note: 'Play one, then the next: it changes on the bar, as it does in the fight.', tracks: [
-    ['The Stair-warden I', 'The ward'],
-    ['The Stair-warden II', 'The three seals'],
-    ['The Stair-warden III', 'The last watch'],
-    ['The Way Down', 'After it falls, once'],
+  { title: 'Pursuit and battle', tracks: [
+    row('hound', 'The Hound on your trail', 'The last watch'),
+    row('anvil', 'Battle', 'The three seals'),
   ] },
 ]);
 

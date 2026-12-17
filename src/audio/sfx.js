@@ -5,7 +5,7 @@
  * one for each thing a turn can be (a step, a site sighted, a gather, the
  * Wake crossing into a band: ui/worldFx.js). This only plays them.
  *
- * - It makes its own audio context the first time a sound is asked for,
+ * - It connects to the game's output the first time a sound is asked for,
  *   which is always after a tap or a key press (a card was played), so the
  *   browser allows it.
  * - It is silent whenever `isOn()` says so: the same switch as the music.
@@ -37,27 +37,30 @@ export const SOUND_NAMES = Object.freeze([
   'sealLit', 'sealCracked', 'wardenRise', 'hammerFall', 'lash', 'wardenReels', 'wardenTurns', 'shieldDown', 'wardenFall', 'stairOpens',
 ]);
 
-const MASTER = 0.5;
+const MASTER = 0.4;
 
 /**
- * @param {{ isOn?: () => boolean, context?: AudioContext | null, level?: () => number }} [opts]
+ * @param {{ isOn?: () => boolean, context?: AudioContext | null, level?: () => number, output?: () => AudioNode | null }} [opts]
  *   `level`: the gain to play at now, 0 to 1 (the sounds' volume slider's, main.js).
  *   `context`: an audio context to use instead of making one (tests).
  */
-export function createSfx({ isOn = () => true, context = null, level = () => 1 } = {}) {
+export function createSfx({ isOn = () => true, context = null, level = () => 1, output = null } = {}) {
   let ctx = context;
   let out = null;
   let noiseBuf = null;
+  const volume = () => isOn() ? MASTER * Math.max(0, Math.min(1, level())) : 0;
 
   function build() {
     const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext;
+    const bus = output?.();
+    ctx ??= bus?.context;
     if (!ctx) {
       if (!AC) return false;
       ctx = new AC();
     }
     out = ctx.createGain();
-    out.gain.value = MASTER;
-    out.connect(ctx.destination);
+    out.gain.value = volume();
+    out.connect(bus ?? ctx.destination);
     noiseBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.6), ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     let s = 0x1f3a5c79;
@@ -357,16 +360,19 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1 }
   return {
     /** The names it can play. */
     names: SOUND_NAMES,
+    refresh() {
+      if (out) out.gain.setTargetAtTime(volume(), ctx.currentTime, 0.025);
+    },
     /**
      * Play sound `name`, `delayMs` from now. Does nothing (and returns
      * false) while sound is off, for an unknown name, or without Web Audio.
      * `variant`: a small whole number for the sounds that vary (which foot, which band).
      */
     play(name, delayMs = 0, variant = 0) {
-      if (!isOn() || !Object.hasOwn(SOUNDS, name)) return false;
+      if (!isOn() || globalThis.document?.hidden || !Object.hasOwn(SOUNDS, name)) return false;
       if (!out && !build()) return false;
       if (ctx.state === 'suspended') ctx.resume?.();
-      out.gain.value = MASTER * Math.max(0, Math.min(1, level()));
+      out.gain.value = volume();
       SOUNDS[name](ctx.currentTime + Math.max(0, delayMs) / 1000 + 0.005, variant);
       return true;
     },
