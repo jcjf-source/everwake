@@ -20,6 +20,21 @@ const loading = window.everwakeLoading ?? { to() {}, done() {}, fail() {} };
 const breathe = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
 async function boot() {
+  // Every other module the start-up comes to, asked for at once: one at a time, each waits a trip to the server of its
+  // own, some forty in a row. (Whatever goes wrong with one is told where it is used, below.)
+  Promise.allSettled([
+    import('./ui/firstTime.js'), import('./ui/hints.js'), import('./ui/hintText.js'), import('./render/tiltView.js'),
+    import('./render/tiltRenderer.js'), import('./ui/worldFx.js'), import('./ui/collapseText.js'), import('./systems/mechanisms.js'),
+    import('./ui/mechanismText.js'), import('./render/collapseMarks.js'), import('./systems/collapse.js'), import('./render/mapFxArt.js'),
+    import('./render/gait.js'), import('./systems/landShift.js'), import('./systems/sanctuaryPrep.js'), import('./systems/hearts.js'),
+    import('./ui/momentCard.js'), import('./render/figurePlace.js'), import('./render/glTerrain.js'), import('./render/wandererLook.js'),
+    import('./ui/caveVeil.js'), import('./world/interiorGen.js'), import('./render/landmarkStore.js'), import('./render/landmarkSites.js'),
+    import('./render/atlasChart.js'), import('./systems/threat.js'), import('./ui/fieldNote.js'), import('./render/horizon.js'),
+    import('./ui/musicPanel.js'), import('./ui/sceneBanner.js'), import('./data/pois.js'), import('./ui/bearings.js'), import('./ui/atlas.js'),
+    import('./systems/keepers.js'), import('./systems/deck.js'), import('./systems/wanderer.js'), import('./systems/ledger.js'),
+    import('./systems/saga.js'), import('./ui/sagaText.js'), import('./data/ledger.js'), import('./ui/crossingVeil.js'), import('./ui/prologue.js'),
+    import('./ui/newWorldPanel.js'), import('./data/wanderer.js'), import('./ui/journalAgenda.js'), import('./ui/mapKeys.js'),
+  ]);
   loading.to(0.1, 'Waking the land…');
   const tuning = await import('./data/expeditionTuning.js');
   const { createFrameGate } = await import('./core/frameGate.js');
