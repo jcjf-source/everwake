@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Quieter Hushed fights
+- The first loud card in a fight explains Hushed once. Later cards still make twice the noise while the enemy is standing. Tap its **Loud ×2** badge to read the rule again.
+- Inspecting an elite no longer repeats the trait already in its name.
+
 ### More room for the map on phones and tablets
 - The Wake meter, Home and the turn count share one slim row. Home still has a full-height tap target. Weather takes up space only when there is a message.
 - Long return costs wrap so you can see how much health the walk home will take. Inside a cave or ruin, the same strip shows the way out and how many chambers you have opened.

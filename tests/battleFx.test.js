@@ -11,7 +11,7 @@ import { battleFx, effectsAt, marksAt, ribbonsOf, sizeOf, soundsOf, visualsAt, F
 import { ENEMY_TYPES } from '../src/data/enemies.js';
 import { BATTLE_CARDS, BAR } from '../src/data/battleCards.js';
 import {
-  actionOf, battleAttackButton, battleBasicButtons, battleGlow, battleGuardButton, battleWeapon, battleSkillButton, battleHandButtons, battleKeepButton, battlePlays, battleThreat,
+  actionOf, battleAttackButton, battleBasicButtons, battleEnemies, battleGlow, battleGuardButton, battleWeapon, battleSkillButton, battleHandButtons, battleKeepButton, battlePlays, battleThreat,
   describeBattleEvent, describeBattleStatus, describeHint, keepDue, keepToggled, shownOf, sumLine, whyNot,
 } from '../src/ui/battleText.js';
 import { hintsFor, HINTS } from '../src/ui/hintText.js';
@@ -32,6 +32,36 @@ function battle(hand, enemies = [{ id: 1, type: 'wolf', home: hex(5, 3) }], play
 }
 const floats = (fx) => fx.items.filter((x) => x.kind === 'float').map((x) => [x.who, x.text, x.tone, x.at]);
 const names = (fx) => soundsOf(fx).map((s) => s.name);
+
+test('a Hushed Skeleton explains doubled noise once per fight, even across turns and a reload', () => {
+  const skeleton = { id: 1, type: 'skeleton', home: hex(5, 3), affixes: ['hushed'] };
+  const start = () => battle(['spark', 'spark', 'spark', 'spark'], [skeleton]);
+  const play = (b, first) => {
+    const { events } = b.act({ type: 'card', index: 0, target: 1 });
+    const labels = floats(battleFx(events)).map(([, text]) => text);
+    assert.deepEqual(labels, first ? ['−4', 'Hushed: twice as loud'] : ['−4']);
+    assert.equal(events.map(describeBattleEvent).filter((s) => /hushed/i.test(s)).length, first ? 1 : 0);
+    assert.ok(battleEnemies(b)[0].tags.includes('Loud ×2'));
+  };
+  const b = start();
+  assert.equal(battleEnemies(b)[0].label.match(/Hushed/g).length, 1);
+  play(b, true);
+  play(b, false);
+  b.act({ type: 'endTurn' });
+  const resumed = restoreBattle(b.serialize(), 7);
+  assert.ok(resumed.ok, resumed.error);
+  play(resumed.battle, false);
+  assert.equal(resumed.battle.noise(), 6 * BATTLE_CARDS.spark.loud);
+  play(start(), true);
+});
+
+test('a normal loud card still shows its cue and a champion names both affixes', () => {
+  const b = battle(['spark']);
+  const { events } = b.act({ type: 'card', index: 0, target: 1 });
+  assert.ok(floats(battleFx(events)).some(([, text]) => text === 'Loud'));
+  const champion = battle(['spark'], [{ id: 1, type: 'skeleton', home: hex(5, 3), affixes: ['hushed', 'warded'] }]);
+  assert.match(battleEnemies(champion)[0].label, /Champion Skeleton.*Hushed:.*Warded:/);
+});
 
 test('a flurry lands blow by blow, a blow looks its size, and a foe falls after the last of them', () => {
   const strike = (damage) => ({ type: 'battleStrike', id: 1, damage, blocked: 0 });

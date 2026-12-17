@@ -20,6 +20,8 @@
  * A blow has a `size` (0…1, `sizeOf` its damage): its number, its burst and the jolt it gives grow with it.
  */
 
+import { firstHushedNoise } from './battleText.js';
+
 /** Timing, in ms. */
 export const FX = Object.freeze({
   /** Between one enemy's act and the next. */
@@ -252,10 +254,10 @@ export function battleFx(events) {
         break;
       case 'battleEnemyWard': beat(); burst(e.id, 'brace', t, sizeOf(e.block)); float(e.id, `Ward +${e.block}`, 'block', t); sound('block'); break;
       case 'battleEnemyRoar': beat(); float(e.id, e.affix ? `${AFFIX_WORD[e.affix] ?? ''} +${e.rage} attack`.trim() : `+${e.rage} attack`, e.affix ? 'affix' : 'status', t); sound('roar'); break;
-      // A loud card: the land hears it (the Wake, after the fight); twice over beside a hushed elite.
+      // The "Loud ×2" badge stays on the enemy after the first explanation.
       case 'battleNoise':
-        float('player', e.hushed !== undefined ? 'Loud ×2' : 'Loud', e.hushed !== undefined ? 'affix' : 'status', t + 140);
-        if (e.hushed !== undefined) float(e.hushed, `${AFFIX_WORD.hushed}: twice as loud`, 'affix', t + 140);
+        if (e.hushed === undefined) float('player', 'Loud', 'status', t + 140);
+        else if (firstHushedNoise(e)) float(e.hushed, `${AFFIX_WORD.hushed}: twice as loud`, 'affix', t + 140);
         break;
       // What the far country lays on you, and how it goes (systems/battle.js).
       case 'battleAfflicted': float('player', e.status === 'grip' ? 'Held!' : `${e.status === 'chill' ? 'Chill' : 'Spores'} ${e.total}`, 'status', t + 120); sound('status', t + 120); break;
