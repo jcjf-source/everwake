@@ -45,7 +45,7 @@ test('the Hound comes once, at the edge of sight, when the Wake reaches Breaking
   assert.equal(hexDistance(h.position, game.player.position), sightRadiusOf(game) + (came.distance - sightRadiusOf(game)));
   assert.ok(came.distance >= sightRadiusOf(game));
   assert.deepEqual(game.expedition.hound, { id: h.id, slain: false });
-  assert.match(describeEvents([came]), /A Hound is coming/);
+  assert.match(describeEvents([came]), /The Wake has called something\. A Hound is hunting you, \d+ hexes off, and it will not stop/);
   // Only once.
   const again = turns.perform(game, { type: 'move', to: hex(12, 6) });
   assert.ok(!again.events.some((e) => e.type === 'houndCame'));

@@ -158,7 +158,10 @@ test('what a country and a lord say: the readout and the title', () => {
     assert.deepEqual([m.kind, m.title, m.line], ['country', c.name, c.line], 'the country, not its tier');
     const slain = { type: 'lordSlain', enemy: c.lord, country: c.id, insight: 40 };
     assert.ok(!/undefined|NaN/.test(describeHuntEvent(slain)), describeHuntEvent(slain));
-    assert.equal(momentOf([slain, entered]).title, TROPHIES[c.lord].name);
+    // (The trophy itself is held up, ui/spoils.js: the title over the map is the country's.)
+    const fell = momentOf([slain, entered]);
+    assert.deepEqual([fell.kind, fell.title, fell.kicker], ['lord', `${c.name} grows calm`, `${ENEMY_TYPES[c.lord].name} has fallen`]);
+    assert.ok(fell.line.includes(`${CALM}%`));
     assert.ok(ENEMY_TYPES[c.lord].lord);
   }
   assert.equal(momentOf([{ type: 'countryEntered', country: 'ashlands', first: false }]).line, undefined);

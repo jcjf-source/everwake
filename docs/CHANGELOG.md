@@ -5,6 +5,19 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The spoils of a fight are held up
+- A lord's trophy, the Hound's relic and gear a fight dropped each rise alone over the map and stay until you press **Take**, before the pick the fight pays. A trophy sits at the top of the rarity ladder. Taken, it flies to the Pack, whose button lights.
+- Trophies are listed in the Pack ("Trophies · kept for good"), each with a picture; one just won is tagged New.
+- Fixed: a title over the map that came out of a fight played behind the pick that followed it, so Greymane's Pelt was never seen. Titles now wait for a scene or pick that is about to open.
+- A lord's title over the map now tells what the country gains ("The Greenwood grows calm").
+
+### The Hound's coming
+- Its coming is held over the map until you answer it: the land goes dark but for where it stands, "Something is hunting you / A Hound has your scent. It will not stop.", how far and which way, and **Go on**. The turn's own title (the Wake breaking) follows it.
+- While the Hound lives the Wake bar says so: "Hunted · the Hound, 6 hexes west". It beats within 3 hexes, says when it waits beyond sanctuary ground or outside a cave, and a press looks at the Hound.
+- A first-time hint teaches the Hound and its two outs. New sounds for its coming and its death.
+- Hunted turns play in order: your step lands, then the Hound lunges after you and settles facing you. A fight it starts opens only once its move has been shown. `?chase=<ms gap>` tunes it; `?chase=off` is the old way.
+- Debug: `?debug=hound` starts an expedition one step short of the Hound; `?spoils=trophy:greymane` holds up a spoil with no fight. `npm run film` records phone-size play (`tools/browser/film.mjs`).
+
 ### Keeping your cards comes first
 - After you take a technique, **Keep every card** is now the first and main choice. The cards only come up if you press **Cut a card…**. They used to appear at once, looking just like the pick before them, so it was easy to cut a card you meant to keep.
 - Holding down a number key no longer answers the next question as well.

@@ -19,7 +19,7 @@ import { battleCardDef } from '../data/battleCards.js';
 import { GEAR_MOMENT_RARITIES } from './gearNews.js';
 import { QUESTS } from '../systems/quests.js';
 import { countryDef } from '../data/countries.js';
-import { TROPHIES } from '../data/trophies.js';
+import { TROPHIES, CALM } from '../data/trophies.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { stingOf } from './lootOpening.js';
 
@@ -33,7 +33,7 @@ export function stepSound(terrain) {
 }
 
 /** What a fight leaves to the map's sounds: the ones about the expedition, not the blow. */
-const AFTER_A_FIGHT = new Set(['band', 'kept', 'relic', 'gear', 'hound', 'pass', 'lootRare', 'lootEpic', 'lootLegend']);
+const AFTER_A_FIGHT = new Set(['band', 'kept', 'relic', 'gear', 'hound', 'dread', 'houndDead', 'pass', 'lootRare', 'lootEpic', 'lootLegend']);
 
 /**
  * The sounds of one turn.
@@ -79,7 +79,9 @@ export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0
       case 'campMade': add('camp'); break;
       case 'returned': add('home', 150); break;
       case 'probed': add('probe'); break;
-      case 'houndCame': add('hound', 500); break;
+      // The Hound has come (ui/houndBeat.js holds the news): the ground's low note, then its howl. Slain: the howl laid to rest.
+      case 'houndCame': add('dread'); add('hound', 700); break;
+      case 'houndSlain': add('houndDead', 300); break;
       case 'passOpened': add('pass', 300); break;
       case 'setOut': add('setOut'); break;
       // Coming out of a cave (going in is sounded in the dark of its crossing: ui/caveVeil.js).
@@ -130,8 +132,8 @@ function momentFor(e, { firstTier = false } = {}) {
       : { kind: 'wakestorm', kicker: `Caught in the open · −${e.damage} health`, title: 'The Wakestorm breaks', tone: 'danger' };
     case 'heartLifted': return { kind: 'heart', kicker: 'The field wakes behind you · run', title: `You carry the ${e.name}`, tone: 'danger' };
     case 'heartKept': return e.gained ? { kind: 'heart', kicker: 'A Heart, kept for good', title: `The ${e.name}${e.rank >= 2 ? ' II' : ''}`, tone: 'gold' } : null;
-    case 'houndCame': return { kind: 'hound', kicker: e.heart ? 'The Heart has called something' : 'The Wake has called something', title: 'A Hound is coming', tone: 'danger' };
-    case 'houndSlain': return { kind: 'hound', kicker: 'The land falls back a step', title: 'The Hound is dead', tone: 'gold' };
+    // (The Hound's coming is not a title that passes: it is held over the map until it is put away, ui/houndBeat.js.)
+    case 'houndSlain': return { kind: 'hound', kicker: 'The land falls back a step', title: 'The Hound is dead', tone: 'gold', line: 'Nothing hunts you now.' };
     case 'tierEntered': return {
       kind: 'tier', kicker: firstTier ? 'Farther than you have ever been' : 'You cross into', title: `The ${e.name}`, tone: firstTier ? 'gold' : 'plain',
     };
@@ -140,7 +142,11 @@ function momentFor(e, { firstTier = false } = {}) {
       const c = countryDef(e.country);
       return { kind: 'country', kicker: e.first ? c.kicker : 'You come back into', title: c.name, tone: e.first ? 'gold' : 'plain', ...(e.first ? { line: c.line } : {}) };
     }
-    case 'lordSlain': return { kind: 'lord', kicker: `${ENEMY_TYPES[e.enemy].name} has fallen · +${e.insight} insight`, title: TROPHIES[e.enemy].name, tone: 'gold', line: TROPHIES[e.enemy].about };
+    // A lord has fallen (systems/lords.js). Its trophy has been held up and taken by now (ui/spoils.js): this is what its country gains.
+    case 'lordSlain': {
+      const c = countryDef(e.country);
+      return { kind: 'lord', kicker: `${ENEMY_TYPES[e.enemy].name} has fallen`, title: c ? `${c.name} grows calm` : TROPHIES[e.enemy].name, tone: 'gold', line: `Steps here stir the land ${CALM}% less from now on.` };
+    }
     case 'attuned': return { kind: 'waystone', kicker: 'Later expeditions can set out from here', title: `${e.name} attuned`, tone: 'gold' };
     case 'techniqueMastered': {
       const name = battleCardDef(e.technique)?.name ?? e.technique;

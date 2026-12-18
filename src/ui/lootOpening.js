@@ -147,6 +147,12 @@ export function openingSounds(o) {
   return out;
 }
 
+/**
+ * The climb of something held up with no box round it (spoils won in a fight: ui/spoils.js): the same rungs,
+ * held as long, up to `tier`: `{ climb: [{ tier, at }], climbMs }`.
+ */
+export const climbOf = (tier) => climbFor(FANFARE.includes(tier) ? tier : 'common');
+
 /** The sound of a tick as the seal climbs a rarity rung. */
 export const SEAL_TAP_SOUND = 'sealTap';
 
