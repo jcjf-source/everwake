@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { EVENTS } from '../src/data/events.js';
 import { COUNTRY_EVENTS } from '../src/data/events/countries.js';
 import { LAIR_EVENTS } from '../src/data/events/lairs.js';
@@ -7,7 +8,7 @@ import { LOOKOUT_EVENTS } from '../src/data/events/lookouts.js';
 import { COUNTRIES, COUNTRY_IDS } from '../src/data/countries.js';
 import { WORLD } from '../src/data/expeditionTuning.js';
 import { eventCandidates } from '../src/systems/events.js';
-import { siteEventOf, unappliedEffects } from '../src/systems/sites.js';
+import { canLeaveBe, siteEventOf, unappliedEffects } from '../src/systems/sites.js';
 import { COUNTRY_AIR, SKIES, skyOf } from '../src/render/sceneArt.js';
 import { EVENT_BANNER_IMAGES, SHARED_BANNERS, eventBannerImage } from '../src/ui/sceneBanner.js';
 import { createGame } from '../src/core/game.js';
@@ -17,10 +18,11 @@ const ALL = [...COUNTRY_EVENTS, ...LAIR_EVENTS, ...LOOKOUT_EVENTS];
 const effects = (d) => d.options.flatMap((o) => o.outcomes.flatMap((out) => out.effects));
 const fightsWith = (d, type) => effects(d).some((e) => e.battle?.enemies.includes(type));
 
-test('the countries’ scenes use only effects the game applies, offer a choice, and are short enough for a phone', () => {
+test('the countries’ scenes use playable effects, offer choices outside the Wolf Stones, and fit a phone', () => {
   for (const d of ALL) {
     assert.deepEqual(unappliedEffects(d), [], d.id);
-    assert.ok(d.options.length >= 2 && d.options.length <= 4, `${d.id}: two to four options`);
+    if (d.id === 'lairWolfStones') assert.equal(d.options.length, 1);
+    else assert.ok(d.options.length >= 2 && d.options.length <= 4, `${d.id}: two to four options`);
     assert.ok(d.text.length <= 270, `${d.id}: text of ${d.text.length}`);
     assert.ok(!/['"]/.test([d.title, d.hint, d.text].join('')), `${d.id}: curly quotes`);
     for (const o of d.options) {
@@ -59,7 +61,13 @@ test('every lair has its own country’s scene, whatever its tier and the Wake, 
   const world = createWorld('everwake', WORLD.radius);
   const game = createGame(world);
   assert.equal(world.lairs.length, COUNTRIES.length);
-  for (const p of world.lairs) assert.deepEqual(EVENTS.byId[siteEventOf(game, p)].countries, [p.country]);
+  for (const p of world.lairs) {
+    const id = siteEventOf(game, p);
+    assert.deepEqual(EVENTS.byId[id].countries, [p.country]);
+    assert.equal(canLeaveBe(game, { id, at: p, step: 0 }), p.country !== 'greenwood', id);
+  }
+  const collar = eventBannerImage('lairWolfStones');
+  assert.ok(collar && existsSync(new URL(collar)), 'Greymane’s collar has its own illustration');
 });
 
 test('a scene’s sky leans to its country, and still shows the Wake', () => {

@@ -3,11 +3,12 @@
  * its lord has fallen. Shape and rules: data/events.js.
  *
  * One to each country, and each lair is searched once in a world, so each
- * scene is met at most once: who the lord was, what it kept, and a choice
- * between carrying something off and letting the country rest (a good deal
- * of Wake). The lord is always dead by now: it holds the lair as its guard
- * (world/enemyPlacement.js), and a held site opens only when its guard has
- * fallen. The hint is read before that, so it speaks of the living one.
+ * scene is met at most once. Searching the Wolf Stones always gives Twin
+ * Fang. The other lairs offer a choice between carrying something off and
+ * letting the country rest. The lord is always dead by now: it holds the
+ * lair as its guard (world/enemyPlacement.js), and a held site opens only
+ * when its guard has fallen. The hint is read before that, so it speaks
+ * of the living one.
  *
  * `tiers` is all three: a lair is its country's whatever its distance.
  */
@@ -19,16 +20,11 @@ export const LAIR_EVENTS = Object.freeze([
     id: 'lairWolfStones',
     title: 'Greymane’s collar',
     ...lairOf('greenwood'),
+    noLeave: true,
     hint: 'Standing stones, and the grass worn flat between them.',
-    text: 'Greymane lies where she fell, between the stones. Under the grey fur is a collar, grown in deep: bronze, with a closed eye. She was a warden’s dog. Behind her, three cubs are doing their best to growl.',
+    text: 'A closed eye is stamped into the bronze clasp at Greymane’s throat. She was a warden’s dog. Two long teeth show under her lip, side by side.',
     options: [
-      { label: 'Search what she dragged home', outcomes: one('Packs, mostly, and a box that none of them could chew through. The cubs watch you take it.', { reward: 'reliquary' }) },
-      { label: 'Take two of her teeth', outcomes: one('They come out together. They had grown from the one root.', { relic: 'twinFang' }, { items: { food: 2 } }) },
-      {
-        label: 'Feed the cubs',
-        requires: { items: { food: 2 } },
-        outcomes: one('They eat out of your hand, then remember themselves. You cut the collar off her and hang it on a stone. Nothing howls that night.', { items: { food: -2 } }, { heal: 8 }, { wake: -20 }),
-      },
+      { label: 'Take the teeth', outcomes: one('They’re joined at the root.', { relic: 'twinFang' }, { items: { food: 2 } }) },
     ],
   },
   {

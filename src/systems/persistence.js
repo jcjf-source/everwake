@@ -378,9 +378,16 @@ function restore(data, radius, makeWorld) {
     log: clone(data.log), enemies: enemies.enemies, progress: clone(progress), expedition: clone(expedition),
     battle, scene: null, interior: null,
   };
-  const sceneIssue = sceneProblem(data.scene, game);
+  // A save made in the Wolf Stones' old reliquary has spent the site but
+  // taken nothing yet. Resume at the collar so the teeth can still be taken.
+  let scene = data.scene;
+  if (scene?.id === 'lairWolfStones' && scene.stage === 'pick' && scene.step === 1 && scene.pick?.pool === 'reliquary'
+    && scene.after?.option === 0 && scene.after.outcome === 0 && scene.after.from === 1) {
+    scene = { ...scene, stage: 'choose', step: 0, pick: null, after: null };
+  }
+  const sceneIssue = sceneProblem(scene, game);
   if (sceneIssue) return fail(sceneIssue);
-  game.scene = data.scene === null ? null : clone(data.scene);
+  game.scene = scene === null ? null : clone(scene);
   if (!('interior' in data)) return fail('the save does not say whether the wanderer is inside a cave');
   const inside = restoreInterior(data.interior, game);
   if (!inside.ok) return fail(inside.error);

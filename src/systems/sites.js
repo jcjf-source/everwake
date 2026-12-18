@@ -311,6 +311,7 @@ export const LEAVE_OPTION = Object.freeze({
 /** May the player leave scene `s`'s site be (`LEAVE_OPTION`)? */
 export function canLeaveBe(game, s) {
   if (!s || s.step !== 0 || s.travel || s.lead || s.spoils || s.nook !== undefined || (s.delve && s.delve.depth > 1)) return false;
+  if (EVENTS.byId[s.id]?.noLeave) return false;
   const poi = game.world.poiAt(s.at);
   return !!poi && !keepsUntilTaken(poi) && game.expedition?.status === 'active';
 }
@@ -319,7 +320,7 @@ export function canLeaveBe(game, s) {
  * The event of scene `s` as the player meets it. Most are their data; a
  * warden door (`puzzle: 'door'`) has its ring's mark written into its text
  * (with the word, once that glyph is known) and its four watchwords into
- * its speaking options. A site's first choice also offers leaving it be.
+ * its speaking options. A site's first choice normally offers leaving it be.
  */
 export function eventFor(game, s) {
   let event = EVENTS.byId[s.id];

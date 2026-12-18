@@ -47,6 +47,7 @@ export const EVENT_BANNER_IMAGES = Object.freeze({
   chestRustedLock: 'chestRustedLock.webp',
   chestSealedReliquary: 'chestSealedReliquary.webp',
   chestWiredLid: 'chestWiredLid.webp',
+  lairWolfStones: 'lairWolfStones.webp',
   laterCaravan: 'laterCaravan.webp',
   laterDrownedShrine: 'laterDrownedShrine.webp',
   laterHuntersTrail: 'laterHuntersTrail.webp',
@@ -156,14 +157,14 @@ function loadImage(url, onReady) {
   return null;
 }
 
-/** Draw `img` covering `(0, 0, w, h)` with a slight vertical focal bias (`yBias` in 0..1). */
-function drawCover(ctx, img, w, h, yBias = 0.45) {
+/** Draw `img` covering `(0, 0, w, h)`. Biases in 0..1 place the crop along the spare axis. */
+function drawCover(ctx, img, w, h, yBias = 0.45, xBias = 0.5) {
   const iw = img.naturalWidth;
   const ih = img.naturalHeight;
   const scale = Math.max(w / iw, h / ih);
   const sw = w / scale;
   const sh = h / scale;
-  const sx = (iw - sw) * 0.5;
+  const sx = (iw - sw) * xBias;
   const sy = (ih - sh) * yBias;
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
 }
@@ -202,6 +203,8 @@ export function createSceneBanner(canvas, { motion = true, isShown = () => true 
     const eventUrl = p.eventId ? eventBannerImage(p.eventId) : null;
     if (eventUrl) {
       const img = loadImage(eventUrl, () => { key = ''; paint(motion ? performance.now() / 1000 : 0); });
+      // Keep Greymane’s clasp and muzzle together in the narrow side panel as well as the wide banner.
+      if (img && p.eventId === 'lairWolfStones') return { url: eventUrl, img, yBias: 0.6, xBias: 0.84 };
       if (img) return { url: eventUrl, img, yBias: 0.38 };
     }
     const roomUrl = p.eventId ? roomImage(p.eventId) : null;
@@ -221,7 +224,7 @@ export function createSceneBanner(canvas, { motion = true, isShown = () => true 
     if (want !== key) {
       const sctx = still.getContext('2d');
       if (art) {
-        drawCover(sctx, art.img, w, h, art.yBias);
+        drawCover(sctx, art.img, w, h, art.yBias, art.xBias);
       } else {
         drawSceneStill(sctx, w, h, place);
       }
