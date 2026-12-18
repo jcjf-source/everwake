@@ -8,7 +8,13 @@ These 23 ideas sit alongside the [country variety brainstorm](../COUNTRY_VARIETY
 
 On seed `sim-1`, the cautious bot fought a wolf at a camp, a wolf on the road and a wolf guarding *Dark hollow*. From challenging that last wolf to taking another step outside, it fought three battles and answered **nine** prompts about spoils or its deck.
 
-I traced that bot’s first trip on 50 maps. **It came home without leaving the Greenwood on 47 of them.** Before crossing the border or returning home, it typically opened four sites and made twelve reward or deck choices. In 38 runs it made at least four such choices between outdoor steps. **Caves and ruins accounted for 43 of the 47 stops** where that happened.
+I traced three bots’ first trips on the same 50 maps, counting reward and deck choices up to the first border crossing, return or defeat. Even the rushing bot made four or more choices between outdoor steps on **30 of 50 maps**. Across all three bots, **158 of the 169 stops** with that many choices involved a cave or ruin.
+
+| Bot | Left the Greenwood | Median choices per trip | Trips with 4+ choices at one stop |
+| --- | ---: | ---: | ---: |
+| Cautious | 3 of 50 | 12 | 38 of 50 |
+| Greedy | 26 of 50 | 23.5 | 46 of 50 |
+| Rushing | 49 of 50 | 10 | 30 of 50 |
 
 My hunch is that too many decisions come **after** committing to a stop. Even the [hint for a distant site](../src/systems/pois.js) usually waits until you’ve opened two of its kind. Put a useful choice on the approach, then let a few stops be over in a tap.
 
@@ -84,6 +90,6 @@ On `sim-1`, a forager might fish, take a bundle and save the long walk for tomor
 
 ### How to check the opening
 
-I traced the [expedition loop](../tools/sim/expeditionRun.mjs) at `be03c46` on seeds `sim-1` through `sim-50`. The [cautious bot](../tools/sim/policy.mjs) turns home early by design. On trip one, stop at the first step outside the Greenwood or the end of the trip. Count first site interactions (`interacted` without `again`) and successful `eventPick` actions, including passes. Only an outdoor `move` starts a new stop. The site and choice counts are medians.
+Use the [expedition loop](../tools/sim/expeditionRun.mjs) from `be03c46` on seeds `sim-1` through `sim-50` with the [cautious, greedy and rusher policies](../tools/sim/policy.mjs). On trip one, stop at the first step outside the Greenwood or the end of the trip. Count successful `eventPick` actions, including passes. Only an outdoor `move` starts a new stop. A stop counts towards caves and ruins if either logged `interacted` without `again`.
 
 For the waymarks I looked for a supply patch and a guarded site outside the ward, at least four hexes apart. On 31 maps both were within ten walking steps of home. Allowing other sites brought that to 49. I measured to within one hex of each target, ignored encounters on the way and ruled out lairs and guards rated *beyond you*. The traces show where play repeats. The playtest asks how it feels.
