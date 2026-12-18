@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Twin Fang passes spells by
+- **Twin Fang** doubles the first card that *strikes* each turn, and a spell is no longer one: a spell lands once and leaves the fang for the first strike after it, as the bar's Attack and the Skill already do. Its text says so ("Spells and the Attack button do not count."). Found in play (2026-12-18): Wildfire+ cast twice at Focus 6 did 24 to every enemy for 2 energy, and the Hush Bell's Focus was doubled with it.
+- Battle lab, 100 seeds, the reader bot, a hatchet deck with one Wildfire: the Barrow King in 5.0 turns before and 5.2 after, every lord and keeper still won 100 of 100 with potions. A caster's deck holding the relic now only pays its catch (the Barrow King in 8.6 turns, against 7.9 without the relic), so the fang is a striker's relic.
+
 ### Earned power: epics, insight and the pouch
 From the same playtest (2026-12-18): "the player gets incredibly strong", "insight feels worthless, all my power is in techniques", "my charged cards are barely ever needed". A four-part review found one cause: the road gave the strong things free (epics from mid-land elites and the Wake, mastery for nothing, hones kept for nothing), so insight had little to sell and a deck built that way never needed its pouch.
 - **Short of the Deep Frontier an epic is earned** (`systems/deck.js mayMeet`). In the Inner and Mid Wilds an epic is met for the first time only as a lord's, keeper's or champion's prize: not from a plain pick (whatever the Wake), an elite's or pity's rare prize, or a place that teaches. No legendary is met short of the deep at all (the design always said so; an elite's prize and a teaching place used to break it). A technique already known is offered as before. The deep is unchanged.

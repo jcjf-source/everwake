@@ -30,7 +30,7 @@ export const RELIC_SLOTS = 2;
  *  - `energy: n`: n more energy each turn; `slowStart: n`: n less on the
  *    first turn of a fight;
  *  - `draw: n`: n more cards each turn; `drawLess: n`: n fewer;
- *  - `twinStrike`: the first card that strikes each turn strikes twice;
+ *  - `twinStrike`: the first card that strikes each turn strikes twice (a spell is not a strike: it is passed by);
  *  - `keepBlock`: block isn't lost at the start of your turn;
  *  - `enemyDamage: n`: every enemy blow deals n more;
  *  - `bleedPlus: n`: Bleed you apply is n higher; `startBleed: n`: you
@@ -168,7 +168,7 @@ const defs = [
     id: 'twinFang',
     name: 'Twin Fang',
     about: 'Two teeth grown from one root. They never quite stop clicking.',
-    upside: 'Your first striking card each turn strikes twice. The Attack button does not count.',
+    upside: 'Your first striking card each turn strikes twice. Spells and the Attack button do not count.',
     catch: 'You draw 1 fewer card each turn.',
     rules: { twinStrike: true, drawLess: 1 },
     catchRules: ['drawLess'],
