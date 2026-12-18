@@ -16,7 +16,7 @@ import { defeat } from '../src/systems/combat.js';
 import { finishExpedition, fallenShare } from '../src/systems/expedition.js';
 import { ledgerTotal } from '../src/systems/ledger.js';
 import { gainRelic } from '../src/systems/relics.js';
-import { addItem, equippedIn } from '../src/systems/inventory.js';
+import { addItem, countOf, equip, equippedIn, unequip } from '../src/systems/inventory.js';
 import { SANCTUARY_WARD } from '../src/systems/enemies.js';
 import { serializeGame, restoreGame } from '../src/systems/persistence.js';
 import { describeEvents } from '../src/ui/clockText.js';
@@ -244,7 +244,11 @@ test('a defeat leaves the pack and relics as remains; the next expedition can ta
   assert.deepEqual(back.relics, ['hollowCoin']);
   assert.equal(game.player.relics[0].id, 'hollowCoin');
   assert.equal(game.player.inventory.items.stone, stones + carried.stone);
-  for (const [slot, id] of Object.entries(worn)) if (id) assert.equal(equippedIn(game.player.inventory, slot), id, 'worn again (the kit’s spare is carried)');
+  for (const [slot, id] of Object.entries(worn)) if (id) {
+    assert.equal(equippedIn(game.player.inventory, slot), id);
+    assert.equal(countOf(game.player.inventory, id), 0);
+    assert.equal(back.items[id], undefined);
+  }
   assert.deepEqual(remainsOf(game), []);
   const readout = describeEvents(res.events);
   assert.match(readout, /You take back what you lost/);
@@ -269,6 +273,28 @@ test('if two graves are in reach, the buttons name and recover the right one', (
   assert.ok(turns.perform(game, actionFor(choices[1])).ok);
   assert.equal(remainsAt(game, east).length, 0);
   assert.equal(remainsAt(game, here).length, 1);
+});
+
+test('repeated deaths replace the starting kit once and preserve extra loot after gear swaps', () => {
+  const { game, world, turns } = setup();
+  const at = world.pois.find((p) => tierOf(world, p) === 'mid');
+  addItem(game.player.inventory, 'huntingKnife', 1);
+  addItem(game.player.inventory, 'ringMail', 1);
+  equip(game.player.inventory, 'ringMail');
+  for (let i = 0; i < 5; i++) {
+    game.player.position = at;
+    finishExpedition(game, defeat(game, null));
+    assert.ok(setOut(game).ok);
+    const inv = game.player.inventory;
+    unequip(inv, 'weapon');
+    game.player.position = at;
+    const result = turns.perform(game, { type: 'recoverRemains', at });
+    assert.ok(result.ok, result.reason);
+    assert.equal(countOf(inv, 'huntingKnife'), 2, 'replacement plus one looted knife');
+    assert.equal(countOf(inv, 'paddedJerkin'), 0);
+    assert.equal(inv.equipped.armor, 'paddedJerkin');
+    assert.equal(countOf(inv, 'ringMail'), 1);
+  }
 });
 
 test('every set of remains is kept: a newer fall, a fall in the ward and a fall with nothing to leave all leave older ones be', () => {
@@ -324,6 +350,8 @@ test('every set of remains is kept: a newer fall, a fall in the ward and a fall 
   const res = turns.perform(game, { type: 'recoverRemains', at: far });
   assert.equal(res.ok, true, res.reason);
   assert.equal(res.events.filter((e) => e.type === 'remainsRecovered').length, 2);
+  assert.equal(countOf(game.player.inventory, 'huntingKnife'), 0);
+  assert.equal(countOf(game.player.inventory, 'paddedJerkin'), 0);
   assert.equal(game.player.relics[0].id, 'hollowCoin', 'the first fall’s relic, after four more falls');
   assert.deepEqual(remainsOf(game).map((r) => r.at), [other], 'the set elsewhere still waits');
   assert.equal(turns.perform(game, { type: 'recoverRemains', at: far }).reason, 'noRemains');
