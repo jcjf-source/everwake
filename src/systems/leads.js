@@ -28,7 +28,7 @@
  * was carried and worn), the relics they had and all of the expedition's
  * insight that was not yet safe (not secured at a waystone,
  * systems/waystones.js); not the pouch. On a later expedition, from beside
- * it, `recoverRemains` (one turn) gives them all back: items into the pack,
+ * it, `recoverRemains` (one turn) restores the pack without doubling the starting gear:
  * worn things put on if their slot is free, relics carried (slotted while a
  * slot is free), and the insight, which is safe from then on and banked
  * when that expedition ends, whatever its end (systems/expedition.js).
@@ -48,7 +48,8 @@ import { tierOf } from '../world/tiers.js';
 import { floodWalkable } from '../world/world.js';
 import { hashInts } from '../core/rng.js';
 import { SANCTUARY_WARD } from './enemies.js';
-import { addItem, takeItems, packFullEvent, equip, equippedIn } from './inventory.js';
+import { STARTING_KIT } from '../entities/player.js';
+import { addItem, countOf, takeItems, packFullEvent, equip, equippedIn } from './inventory.js';
 import { itemDef, slotOf } from '../data/items.js';
 import { carriesRelic, gainRelic } from './relics.js';
 import { relicDef } from '../data/relics.js';
@@ -295,7 +296,7 @@ export function checkRecover(game, at) {
 }
 
 /**
- * Recover the remains at `at` (checked): everything back, and those remains
+ * Recover the remains at `at` (checked): the pack comes back, and those remains
  * are gone; every set lying on that hex is taken, oldest first. Returns,
  * for each set, a `remainsRecovered { at, poi: 'remains', name, items,
  * equipped, relics, insight }` event (`equipped`: the worn things put back
@@ -309,11 +310,21 @@ export function recoverRemains(game, at) {
   for (const r of sets) {
     const inv = game.player.inventory;
     const where = { at: copy(r.at), poi: 'remains', name: REMAINS_NAME };
+    // Setting out after a fall replaces one of each basic piece. Discount
+    // that copy per body, even if a gear swap put it in the pack. Extra
+    // copies can be genuine loot. Work on copies so old saves work too.
+    const pack = { ...r.items };
+    const equipped = { ...r.equipped };
+    for (const [slot, id] of Object.entries(STARTING_KIT.equipped)) {
+      if (equippedIn(inv, slot) !== id && !countOf(inv, id)) continue;
+      if (equipped[slot] === id) delete equipped[slot];
+      else if (pack[id]) pack[id] -= 1;
+    }
     // The healing items up to what the pack holds (data/items.js `carry`); the rest is left with the bones.
-    const { taken, left } = takeItems(inv, r.items);
+    const { taken, left } = takeItems(inv, pack);
     const items = { ...taken };
     const worn = [];
-    for (const [slot, id] of Object.entries(r.equipped)) {
+    for (const [slot, id] of Object.entries(equipped)) {
       addItem(inv, id, 1);
       items[id] = (items[id] ?? 0) + 1;
       if (!equippedIn(inv, slot)) { equip(inv, id); worn.push(id); }
