@@ -5,9 +5,8 @@
  * "New" tag on the piece under Spare gear until the Pack has been looked at
  * (ui/inventoryPanel.js `isNew`).
  *
- * It reads the pack before and after an action, not the events, so every way
- * gear arrives (a pick, a scene's outcome, a find) is told the same way, and
- * wearing or taking off a piece (which moves it, and adds nothing) is not news.
+ * Compare carried and worn gear together so changing slots is silent.
+ * Previously owned items returned from remains are not new finds.
  * Pure; unit tested.
  */
 import { itemDef, rarityOf } from '../data/items.js';
@@ -28,9 +27,15 @@ export function gearCounts(inventory) {
  * The gear gained between two `gearCounts`, rarest first:
  * `[{ id, name, rarity, count }]` (`count`: how many more of it).
  */
-export function gearGained(before, after) {
+export function gearGained(before, after, events = []) {
+  const baseline = { ...before };
+  for (const e of events) {
+    if (e.type !== 'remainsRecovered') continue;
+    // items already includes anything automatically put back on.
+    for (const [id, n] of Object.entries(e.items ?? {})) baseline[id] = (baseline[id] ?? 0) + n;
+  }
   return Object.keys(after)
-    .filter((id) => after[id] > (before[id] ?? 0))
-    .map((id) => ({ id, name: itemDef(id).name, rarity: rarityOf(id), count: after[id] - (before[id] ?? 0) }))
+    .filter((id) => after[id] > (baseline[id] ?? 0))
+    .map((id) => ({ id, name: itemDef(id).name, rarity: rarityOf(id), count: after[id] - (baseline[id] ?? 0) }))
     .sort((a, b) => ORDER.indexOf(b.rarity) - ORDER.indexOf(a.rarity));
 }

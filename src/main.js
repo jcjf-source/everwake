@@ -817,7 +817,7 @@ async function boot() {
    */
   function tellTurn(action, events, was) {
     // Gear the turn brought, out on an expedition (ui/gearNews.js): its sound, a title for a rare piece, and a mark in the Pack.
-    const gear = was.active && game.expedition.status === 'active' ? gearNews.gearGained(was.gear, gearNews.gearCounts(game.player.inventory)) : [];
+    const gear = was.active && game.expedition.status === 'active' ? gearNews.gearGained(was.gear, gearNews.gearCounts(game.player.inventory), events) : [];
     for (const g of gear) newGear.add(g.id);
     // Show relic pickups and victory rewards once the scene closes.
     const won = spoils.spoilsOf(events, { gear, relics: game.player.relics, relicKnown: (id) => isRelicKnown(game, id) });
@@ -1667,6 +1667,7 @@ async function boot() {
     music.setMood(moodOf({ status: x.status, band, battle: !!game.battle, ward }));
     music.setMap({
       band, country: active && !ward ? world.countryAt(player.position) : null,
+      wakestorm: active && !!x.wakestorm && !x.wakestorm.struck,
       hunting: active && !!x.hound && !x.hound.slain, sanctuary: x.status === 'ended',
     });
     // A battle's is over all of those; it is fetched as one nears, to be there on the first blow.

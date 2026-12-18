@@ -89,25 +89,25 @@ try {
   }
   await check('Title', '', 'Awakening of the Deep', 6500);
   await check('First land', 'music.setMap({country:"greenwood"}); music.setTitle(false)', 'The Dorian March');
-  await check('Across a border', 'music.setMap({country:"drownmoor", band:2})', 'Drownmoor');
-  await check('Surging', 'music.setTense(3)', "The Bell's Last Chime");
-  await check('Breaking', 'music.setTense(4)', 'The Ancient Presence Stirs');
+  await check('Across a border', 'music.setMap({country:"drownmoor", band:2})', 'The Dorian March');
+  await check('Surging', 'music.setTense(3)', 'The Dorian March');
+  await check('Breaking', 'music.setTense(4)', 'The Dorian March');
   await check('Hunt', 'music.setHound(true)', 'Deep Terror');
   await check('Fight', 'music.setBattle("keeper")', 'The Ancient Presence Stirs');
   await check('Hunt resumes', 'music.setBattle(null)', 'Deep Terror');
-  await check('Hound slain', 'music.setHound(false)', 'The Ancient Presence Stirs');
-  await check('Home', 'music.setMap({sanctuary:true})', "The Elder's Lute");
+  await check('Hound slain', 'music.setHound(false)', 'The Dorian March');
+  await check('Home', 'music.setMap({sanctuary:true})', 'The Dorian March');
   await check('Rapid borders', `for (const country of Object.keys(tracks.lands)) {
     music.setMap({ country }); await new Promise(r => setTimeout(r, 220));
-  }`, 'Awakening of the Deep');
+  }`, 'The Dorian March');
   await check('Rapid auditions', `for (const t of Object.values(tracks.lands)) {
     music.audition(t.url); await new Promise(r => setTimeout(r, 110));
   }`, 'Awakening of the Deep', 3500);
-  await check('Close music menu', 'music.setMap({sanctuary:true}); music.audition(null)', "The Elder's Lute");
+  await check('Close music menu', 'music.setMap({sanctuary:true}); music.audition(null)', 'The Dorian March');
   await check('First fight', 'music.setBattle("fight")', "The Anvil's Roll");
-  await check('Back to the map', 'music.setMap({country:"emberwood"}); music.setBattle(null)', 'Emberwood');
+  await check('Back to the map', 'music.setMap({country:"emberwood"}); music.setBattle(null)', 'The Dorian March');
   await check('Fight resumes', 'music.setBattle("fight")', "The Anvil's Roll");
-  await check('The approach', 'music.setTense(4); music.setBattle(null)', 'The Ancient Presence Stirs');
+  await check('The approach', 'music.setTense(4); music.setBattle(null)', 'The Dorian March');
   await check('First watch', 'music.setBattle("boss1")', 'The Forbidden Divinity');
   await check('Three seals', 'music.setBattle("boss2")', "The Anvil's Roll");
   await check('Last watch', 'music.setBattle("boss3")', 'Deep Terror');

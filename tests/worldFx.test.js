@@ -9,6 +9,11 @@ import { TERRAIN } from '../src/data/terrain.js';
 
 const names = (list) => list.map((s) => s.name);
 
+test('recovering a relic skips the discovery chime', () => {
+  const sounds = worldSounds({ type: 'recoverRemains' }, [{ type: 'relicFound', poi: 'remains' }]);
+  assert.ok(!names(sounds).includes('relic'));
+});
+
 test('a step sounds like the ground it lands on, and every terrain has a footfall', () => {
   assert.equal(stepSound('grassland'), 'stepSoft');
   assert.equal(stepSound('forest'), 'stepSoft');
