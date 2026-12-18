@@ -567,6 +567,8 @@
     padding: 0; gap: 4px;
   }
   .battle-dialog .battle-pouch .battle-belt-card { width: 100%; margin: 0; border-radius: 4px; overflow: hidden; }
+  /* (The card clips here: the word that it answers this turn stands inside its top edge.) */
+  .battle-dialog .battle-pouch .battle-belt-card__answer { top: 2px; }
   .battle-dialog .battle-pouch .battle-belt-card:hover { transform: none; }
   .battle-dialog .battle-pouch .battle-card__name {
     top: 50%; transform: translateY(-50%); font-size: var(--fs-s); text-shadow: 0 1px 2px #000;

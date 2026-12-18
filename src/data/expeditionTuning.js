@@ -60,6 +60,9 @@ export const HOUND = Object.freeze({ at: 100, setBack: 85 });
  */
 export const MASTERY = Object.freeze({
   most: 8,
+  // What it costs, in insight at the sanctuary, to master a technique proven against a guard (systems/deck.js
+  // `masterProven`), by its rarity: the rarer it is, the more of what you came home with it takes.
+  cost: Object.freeze({ common: 20, uncommon: 35, rare: 60, epic: 100, legendary: 140 }),
   discipline: 3,
   disciplines: Object.freeze({
     bleed: Object.freeze({ bleedPlus: 1 }), // the Bleed you deal is 1 deeper

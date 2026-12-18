@@ -1268,17 +1268,59 @@ export function battleHandButtons(battle, selected = firstFoe(battle), kept = []
 /**
  * Side-belt pouch cards ready in this battle: `[{ index, card, name, title, about, cost, charges, maxCharges, enabled, why, numbers, label }]`.
  */
+/** A blow that takes this share of the health you have left is one worth answering; and never less than this much. */
+const HEAVY_SHARE = 0.3;
+const HEAVY_LEAST = 6;
+/** Hurt past this share of your health, a heal is the answer. */
+const HURT_SHARE = 0.35;
+
+/**
+ * **The pouch answers.** Why charged card `id` answers what the fight shows this turn, in a few words, or ''
+ * when it answers nothing in particular. The belt lights such a card and its label says why: the fights
+ * that want a charge say so, and say which.
+ *  - a Smoke Bomb: the turn's blows would kill you;
+ *  - a Bandage: you bleed, and an enemy's blow lands harder on a bleeding foe;
+ *  - a Ward Stone: a heavy blow is coming (HEAVY_SHARE of your health, HEAVY_LEAST at least);
+ *  - Sleep Dust: a heavy blow is coming from one that can be put to sleep (not a lord, a keeper, the Hound or a
+ *    wakeful elite);
+ *  - a Piercing Thrust: an enemy stands behind block, or in armour;
+ *  - anything that heals: you are badly hurt (HURT_SHARE), or the turn would kill you.
+ */
+export function pouchAnswer(battle, id) {
+  const c = battleCardDef(id);
+  if (!c || battle.outcome?.()) return '';
+  const p = battle.player();
+  const foes = battle.enemies().filter((e) => e.health > 0);
+  const turn = battle.previewTurn();
+  const heavy = turn.taken >= Math.max(HEAVY_LEAST, Math.ceil(p.health * HEAVY_SHARE));
+  const striking = foes.filter((e) => e.intent?.kind === 'attack');
+  if (c.fleeAnywhere) return turn.lethal ? 'the blows coming would kill you, and this gets you out first' : '';
+  if (c.mend && p.bleed > 0 && striking.some((e) => e.intent.on === 'bleed')) return 'stop your bleeding and the blow coming loses what the blood adds';
+  if (c.ward && heavy) return `it soaks ${Math.min(c.ward, turn.taken)} of the ${turn.taken} coming`;
+  if (c.lull && heavy) {
+    const one = striking.find((e) => !(e.affixes ?? []).includes('wakeful') && !ENEMY_TYPES[e.type].lord && !ENEMY_TYPES[e.type].keeper && !ENEMY_TYPES[e.type].guardian && !ENEMY_TYPES[e.type].hunter);
+    if (one) return `${theEnemy(one.type)} would sleep through its blow`;
+  }
+  if (c.pierce) {
+    const one = foes.find((e) => e.block >= HEAVY_LEAST) ?? foes.find((e) => (ENEMY_TYPES[e.type].defense ?? 0) >= 3);
+    if (one) return `it goes through ${theEnemy(one.type)}’s ${one.block >= HEAVY_LEAST ? 'block' : 'armour'}`;
+  }
+  if (c.heal && (turn.lethal || p.health <= p.maxHealth * HURT_SHARE)) return 'you are badly hurt';
+  return '';
+}
+
 export function battlePouchButtons(battle, selected = firstFoe(battle)) {
   const sel = selected ?? firstFoe(battle);
   return (battle.pouchCards?.() ?? []).map((c) => {
     const name = chargedName(c.id, c.charges);
+    const answer = pouchAnswer(battle, c.id);
     const shown = shownOf(battle, { kind: 'pouch', index: c.index }, sel);
     const refused = refusalOf(shown);
     const why = refused ? whyNot(refused, c.cost) : '';
     return {
-      index: c.index, card: c.id, name, title: c.name, about: c.about, cost: c.cost,
-      charges: c.charges, maxCharges: c.maxCharges, enabled: !refused, why, numbers: faceNumbers(shown, sel),
-      label: `Pouch: ${name}, ${c.cost} energy: ${c.about}${landsSaid(battle, shown, sel)}${why ? ` (${why})` : ''}`,
+      index: c.index, card: c.id, name, title: c.name, about: answer ? `${c.about} Now: ${answer}.` : c.about, cost: c.cost,
+      charges: c.charges, maxCharges: c.maxCharges, enabled: !refused, why, numbers: faceNumbers(shown, sel), answer,
+      label: `Pouch: ${name}, ${c.cost} energy: ${c.about}${landsSaid(battle, shown, sel)}${answer ? ` Now: ${answer}.` : ''}${why ? ` (${why})` : ''}`,
     };
   });
 }

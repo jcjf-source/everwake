@@ -143,7 +143,7 @@ function guardOf(game, poi) {
   const e = siteGuards(game, poi)[0];
   if (!e || !game.memory?.isKnown?.(e.position)) return {};
   // `terms`: what the place does to the fight (data/battleModifiers.js), told before it is chosen.
-  return { guard: { id: e.id, type: e.type, elite: e.elite ? [...e.elite] : null, health: e.health, maxHealth: e.maxHealth, threat: threatOf(game, e), masters: canGrowMastery(game), terms: termsInForce(SITE_TERMS[poi.type] ?? [], toolsOf(game)) } };
+  return { guard: { id: e.id, type: e.type, elite: e.elite ? [...e.elite] : null, health: e.health, maxHealth: e.maxHealth, threat: threatOf(game, e), pouch: (game.player.pouch ?? []).reduce((n, c) => n + c.charges, 0), masters: canGrowMastery(game), terms: termsInForce(SITE_TERMS[poi.type] ?? [], toolsOf(game)) } };
 }
 
 /** `{ keeper: type }` for a keep whose keeper of the stair's seals still stands (systems/keepers.js), else `{}`. */

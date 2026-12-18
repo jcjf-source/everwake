@@ -41,14 +41,24 @@
  * MASTERY.most at most, each once. Every expedition's run deck starts with
  * one copy of each (`startingDeck`). This is what a guard beaten leaves you
  * with for good: the deck you set out with grows, expedition by expedition.
+ * **Proven on the road, mastered at home** (2026-12-18).
+ * `game.progress.proven`: the techniques a guard's fall has proven, in the
+ * order proven, not yet mastered. The mastery pick after a guard no longer
+ * masters: it **proves** the technique, which keeps one of the MASTERY.most
+ * places for it. At the sanctuary, between expeditions, a proven technique
+ * is mastered for insight (`masterProven`; MASTERY.cost by its rarity), and
+ * only then does it start in every deck. Proven techniques are kept through
+ * a defeat, and can be let go like mastered ones (`forgetMastery`). So what
+ * the road finds, insight keeps: the two are one system, not two.
+ * Techniques mastered before this rule are mastered still.
  * **A mastered technique keeps its edge.** `game.progress.honedMastery`:
  * the mastered techniques that are honed for good. A technique gets there
- * either way round: honed while it is already mastered, or mastered while
- * it is honed this expedition. From then on every expedition's deck starts
- * with it honed (`startingDeck`). Every other hone, on a gear card or on a
- * technique not mastered, is this expedition's only, as before. So honing
- * is how mastery grows stronger, and it is earned twice: a guard for the
- * mastery, and a hone spent on it.
+ * at the sanctuary, for insight (systems/sanctuaryPrep.js `honeMastery`), or
+ * as a guard's rank-up (rank II, below). From then on every expedition's
+ * deck starts with it honed (`startingDeck`). **A hone taken on the road is
+ * this expedition's only**, on a mastered technique as on any other card
+ * (until 2026-12-18 the road's hone on a mastered technique was kept for
+ * good, which gave away what the sanctuary sells).
  * **Forgetting** (`forgetMastery`, at the sanctuary between expeditions): a
  * mastered technique can be given up. It no longer starts in the deck, and
  * its place is free again, to be filled the way any is: by beating a guard.
@@ -84,9 +94,9 @@ export const emptyDeck = () => ({ techniques: [], honed: [], cut: {} });
  *    takes one of the MASTERY.most places, and counts twice towards its
  *    disciplines (below).
  * A technique that can't be honed goes from I to III. Beating a guard
- * again offers, beside techniques to master, mastered ones to rank up
+ * again offers, beside techniques to prove, mastered ones to rank up
  * (a `{ master: id }` choice naming one already mastered: `drawDeckPick`).
- * Honing a mastered technique on the road also takes it to II, as before.
+ * A guard's rank-up is free: the guard was its price.
  *
  * **Disciplines** (`disciplinesOf`): each mastered technique counts once
  * (rank III twice) towards each of its build tags (data/battleCards.js
@@ -138,6 +148,41 @@ export const isHonedForGood = (game, id) => honedMastery(game).includes(id);
 /** A new expedition's run deck: one copy of each technique mastered, those honed for good already honed. */
 export const startingDeck = (game) => ({ techniques: masteredTechniques(game), honed: honedMastery(game), cut: {} });
 
+/** The techniques proven against a guard and not yet mastered (a copy), in the order proven. */
+export const provenTechniques = (game) => (game.progress?.proven ?? []).filter((id) => !isMastered(game, id));
+
+/** Is technique `id` proven and waiting to be mastered? */
+export const isProven = (game, id) => provenTechniques(game).includes(id);
+
+/** What mastering technique `id` costs in insight (MASTERY.cost, by its rarity). */
+export const masteryCost = (id) => MASTERY.cost[BATTLE_CARDS[id]?.rarity] ?? MASTERY.cost.common;
+
+/**
+ * May proven technique `id` be mastered now? Changes nothing. Refusals: `onExpedition` (only at the
+ * sanctuary, between expeditions), `notProven`, `tooCostly` (with `cost`).
+ */
+export function checkMaster(game, id) {
+  if (game.expedition?.status === 'active') return { ok: false, reason: 'onExpedition' };
+  if (!isProven(game, id)) return { ok: false, reason: 'notProven' };
+  const cost = masteryCost(id);
+  if ((game.progress?.insight ?? 0) < cost) return { ok: false, reason: 'tooCostly', cost };
+  return { ok: true, cost };
+}
+
+/**
+ * Master proven technique `id` for its insight (see the header). Returns `{ ok: true, event }` with a
+ * `techniqueMastered { technique, cost, mastered, most }` event, or `{ ok: false, reason }` having changed
+ * nothing. Not a turn: the caller saves.
+ */
+export function masterProven(game, id) {
+  const v = checkMaster(game, id);
+  if (!v.ok) return v;
+  game.progress.insight -= v.cost;
+  game.progress.proven = provenTechniques(game).filter((x) => x !== id);
+  game.progress.mastered = [...masteredTechniques(game), id];
+  return { ok: true, event: { type: 'techniqueMastered', technique: id, cost: v.cost, mastered: game.progress.mastered.length, most: MASTERY.most } };
+}
+
 /** Keep mastered technique `id`'s hone for good, if it is not kept already. */
 function keepHone(game, id) {
   if (!game.progress || !canHone(id) || isHonedForGood(game, id)) return false;
@@ -166,19 +211,19 @@ export function deckLeftBehind(game) {
 /** Is technique `id` mastered? */
 export const isMastered = (game, id) => (game.progress?.mastered ?? []).includes(id);
 
-/** How many more techniques can be mastered. */
-export const masteryLeft = (game) => Math.max(0, MASTERY.most - masteredTechniques(game).filter((id) => !secondNature(game).includes(id)).length);
+/** How many more techniques can be proven: the places neither a mastered technique (second nature takes none) nor a proven one holds. */
+export const masteryLeft = (game) => Math.max(0, MASTERY.most - masteredTechniques(game).filter((id) => !secondNature(game).includes(id)).length - provenTechniques(game).length);
 
 /** Would beating a guard grow mastery now: a place free to master one (the fight's own technique pick may give one), or a mastered one in the deck to rank up? */
 export const canGrowMastery = (game) => masteryLeft(game) > 0 || rankable(game).length > 0;
 
 /**
- * May mastered technique `id` be given up now? Changes nothing. Refusals:
+ * May mastered (or proven) technique `id` be given up now? Changes nothing. Refusals:
  * `onExpedition` (only at the sanctuary, between expeditions), `notMastered`.
  */
 export function checkForget(game, id) {
   if (game.expedition?.status === 'active') return { ok: false, reason: 'onExpedition' };
-  if (!isMastered(game, id)) return { ok: false, reason: 'notMastered' };
+  if (!isMastered(game, id) && !isProven(game, id)) return { ok: false, reason: 'notMastered' };
   return { ok: true };
 }
 
@@ -191,7 +236,8 @@ export function checkForget(game, id) {
 export function forgetMastery(game, id) {
   const v = checkForget(game, id);
   if (!v.ok) return v;
-  game.progress.mastered = game.progress.mastered.filter((x) => x !== id);
+  game.progress.mastered = (game.progress.mastered ?? []).filter((x) => x !== id);
+  if (Array.isArray(game.progress.proven)) game.progress.proven = game.progress.proven.filter((x) => x !== id);
   // Its hone and its rank go with it.
   if (Array.isArray(game.progress.honedMastery)) game.progress.honedMastery = game.progress.honedMastery.filter((x) => x !== id);
   if (Array.isArray(game.progress.secondNature)) game.progress.secondNature = game.progress.secondNature.filter((x) => x !== id);
@@ -206,12 +252,14 @@ export function masteryView(game) {
   return {
     most: MASTERY.most, left: masteryLeft(game), disciplines: disciplinesOf(game),
     mastered: masteredTechniques(game).map((id) => ({ id, honed: isHonedForGood(game, id), rank: masteryRank(game, id), max: maxRank(id), check: checkForget(game, id) })),
+    // Proven against a guard and waiting for insight (`master`: checkMaster's answer; `cost`: what it takes).
+    proven: provenTechniques(game).map((id) => ({ id, cost: masteryCost(id), master: checkMaster(game, id), check: checkForget(game, id) })),
   };
 }
 
-/** The techniques in the run deck that could be mastered now: each once, none already mastered, none once MASTERY.most are. */
+/** The techniques in the run deck that a guard's fall could prove now: each once, none mastered or proven already, none once the MASTERY.most places are taken. */
 export const masterable = (game) => (masteryLeft(game) > 0
-  ? [...new Set(game.player.deck?.techniques ?? [])].filter((id) => !isMastered(game, id))
+  ? [...new Set(game.player.deck?.techniques ?? [])].filter((id) => !isMastered(game, id) && !isProven(game, id))
   : []);
 
 /** The mastered techniques in the run deck that could be ranked up now, each once. */
@@ -242,7 +290,7 @@ export const isHoned = (game, id) => (game.player.deck?.honed ?? []).includes(id
 export function deckList(game) {
   const cards = deckCards(game);
   const order = [...GEAR_CARD_IDS, ...TECHNIQUE_IDS].filter((id) => cards[id] > 0);
-  return order.map((id) => ({ id, count: cards[id], honed: isHoned(game, id), kind: isTechnique(id) ? 'technique' : 'gear', mastered: isMastered(game, id), kept: isHonedForGood(game, id) }));
+  return order.map((id) => ({ id, count: cards[id], honed: isHoned(game, id), kind: isTechnique(id) ? 'technique' : 'gear', mastered: isMastered(game, id), kept: isHonedForGood(game, id), ...(isProven(game, id) ? { proven: true } : {}) }));
 }
 
 // ---------------------------------------------------------------- what is known
@@ -280,8 +328,26 @@ export function discoverable(game, tierIndex) {
   return TECHNIQUE_IDS.filter((id) => !known.includes(id) && BATTLE_CARDS[id].tier <= tierIndex + 1);
 }
 
+/**
+ * **Short of the Deep Frontier an epic is earned** (2026-12-18). The top of the deck's power was arriving in the
+ * mid lands by luck: from the Wake's step in a plain pick, from an elite's prize, from a dry run's pity, from a
+ * place that teaches. Now, in the Inner and Mid Wilds:
+ *  - a technique met for the first time is an **epic only as the prize of a lord, a keeper or a champion** (a
+ *    pick whose `minRarity` is epic): never from a plain pick, an elite's or pity's rare prize, or a place that
+ *    teaches;
+ *  - **no legendary** is met for the first time at all (docs/GAME_DESIGN.md: they are the Deep Frontier's).
+ * One already known is offered as before, wherever you are: it was earned once. The Deep Frontier is unchanged.
+ */
+const EARNED_FROM = RARITIES.indexOf('epic');
+const rarityIndex = (id) => RARITIES.indexOf(BATTLE_CARDS[id].rarity);
+/** May technique `id` be met for the first time in tier `tierIndex`, in a pick whose prize is `minRarity` or rarer (null: no prize)? */
+export function mayMeet(id, tierIndex, minRarity = null) {
+  if (tierIndex >= 2 || rarityIndex(id) < EARNED_FROM) return true;
+  return BATTLE_CARDS[id].rarity === 'epic' && minRarity !== null && RARITIES.indexOf(minRarity) >= EARNED_FROM;
+}
+
 export function teachTechnique(game, tierIndex, u32, where = {}) {
-  const options = learnableTechniques(game, tierIndex);
+  const options = learnableTechniques(game, tierIndex).filter((id) => mayMeet(id, tierIndex));
   if (!options.length) return null;
   const [id] = sampleByRarity(options, 1, () => u32, tierIndex);
   game.progress.techniques = [...knownTechniques(game), id];
@@ -364,7 +430,7 @@ function sampleByRarity(ids, n, hash, tierIndex, builds = null) {
  * `rarityStep` (a technique pick; data/expeditionTuning.js SPOILS): the pick
  * reads as that many distance tiers further out for how rare its techniques
  * are, and with any step the one not yet known may be of the next tier
- * (never a legendary short of the Deep Frontier).
+ * (never an epic or a legendary short of the Deep Frontier: `mayMeet`).
  * @returns {Array<{ technique: string } | { hone: string } | { cut: string } | { master: string }>}
  */
 export function drawDeckPick(game, pool, hash, extra = 0, tierIndex = 0, { minRarity = null, rarityStep = 0 } = {}) {
@@ -383,10 +449,11 @@ export function drawDeckPick(game, pool, hash, extra = 0, tierIndex = 0, { minRa
       let fresh = [];
       if (minRarity) {
         const atLeast = (id) => RARITIES.indexOf(BATTLE_CARDS[id].rarity) >= RARITIES.indexOf(minRarity);
-        const prize = learnableTechniques(game, tierIndex).filter(atLeast);
+        // (Short of the Deep Frontier only a lord's, keeper's or champion's prize is an epic: `mayMeet`.)
+        const prize = learnableTechniques(game, tierIndex).filter((id) => atLeast(id) && mayMeet(id, tierIndex, minRarity));
         fresh = sampleByRarity(prize.length ? prize : known.filter(atLeast), 1, last, lean, builds);
       }
-      if (!fresh.length) fresh = sampleByRarity(discoverable(game, further).filter((id) => further === tierIndex || near(id)), 1, last, lean, builds);
+      if (!fresh.length) fresh = sampleByRarity(discoverable(game, further).filter((id) => (further === tierIndex || near(id)) && mayMeet(id, tierIndex)), 1, last, lean, builds);
       return [...sampleByRarity(known.filter((id) => !fresh.includes(id)), n - fresh.length, hash, lean, builds), ...fresh].map((id) => ({ technique: id }));
     }
     case 'hone': return sample(data(honeable(game)), n, hash).map((id) => ({ hone: id }));
@@ -412,15 +479,15 @@ export function deckChoiceKind(c) {
 /**
  * Take deck choice `c` (checked by the caller as a current choice): what
  * it did, `{ kind: 'technique' | 'hone' | 'cut' | 'master', card }`, with
- * `kept: true` when a hone is kept for good (the card is mastered) and
- * `honed: true` when a technique is mastered with its hone.
+ * `proven: true` when a mastery pick proved a technique (it waits at the
+ * sanctuary for its insight), or `rank` when it ranked a mastered one up.
  */
 export function takeDeckChoice(game, c) {
   const d = deckOf(game);
   const kind = deckChoiceKind(c);
   const id = c[kind];
   let learned = false;
-  let kept = false;
+  let proven = false;
   if (kind === 'technique') {
     d.techniques.push(id);
     // One met for the first time is learned for good.
@@ -430,11 +497,10 @@ export function takeDeckChoice(game, c) {
     }
   }
   else if (kind === 'hone') {
+    // (This expedition's only, on a mastered technique too: keeping a hone is the sanctuary's to sell.)
     if (!d.honed.includes(id)) d.honed.push(id);
-    // A mastered technique keeps its hone for good.
-    if (isMastered(game, id)) kept = keepHone(game, id);
   }
-  // Mastered: it is in this deck already, and in every deck from now on (honed, if it is honed now).
+  // Proven: it is in this deck already, and waits at the sanctuary to be mastered for insight (`masterProven`).
   // One already mastered is ranked up: to II (honed for good, and honed in this deck too), or to III (second nature).
   else if (kind === 'master') {
     if (game.progress && isMastered(game, id)) {
@@ -444,15 +510,15 @@ export function takeDeckChoice(game, c) {
       } else if (!secondNature(game).includes(id)) game.progress.secondNature = [...secondNature(game), id];
       return { kind, card: id, rank: masteryRank(game, id) };
     }
-    if (game.progress) game.progress.mastered = [...(game.progress.mastered ?? []), id];
-    if (d.honed.includes(id)) kept = keepHone(game, id);
+    if (game.progress) game.progress.proven = [...provenTechniques(game), id];
+    proven = true;
   }
   else if (kind === 'cut') {
     const at = d.techniques.indexOf(id);
     if (at >= 0) d.techniques.splice(at, 1);
     else d.cut[id] = (d.cut[id] ?? 0) + 1;
   } else if (kind !== 'technique') throw new Error('takeDeckChoice: not a deck choice');
-  return { kind, card: id, ...(learned ? { learned: true } : {}), ...(kept ? (kind === 'master' ? { honed: true } : { kept: true }) : {}) };
+  return { kind, card: id, ...(learned ? { learned: true } : {}), ...(proven ? { proven: true } : {}) };
 }
 
 /** Problem with one saved deck choice against the game, or null. */
@@ -510,6 +576,14 @@ export function masteredProblem(list, known, second = []) {
  * Problem with a saved list of mastered techniques honed for good, or null: mastered ones (`mastered`) that
  * can be honed, each once. A save from before has none.
  */
+/** Problem with a saved list of proven techniques (optional: a save from before there were any has none), or null. */
+export function provenProblem(list, known = [], mastered = []) {
+  if (list === undefined) return null;
+  if (Array.isArray(list) && list.length > MASTERY.most) return `proven techniques must be a list of at most ${MASTERY.most}`;
+  if (!Array.isArray(list) || list.some((id) => !isTechnique(id) || !(known ?? []).includes(id) || (mastered ?? []).includes(id)) || new Set(list).size !== list.length) return 'proven techniques must be known ones not yet mastered, each once';
+  return null;
+}
+
 export function honedMasteryProblem(list, mastered = []) {
   if (list === undefined) return null;
   if (!Array.isArray(list) || list.some((id) => !(mastered ?? []).includes(id) || !canHone(id)) || new Set(list).size !== list.length) return 'techniques honed for good must be mastered ones, each once';

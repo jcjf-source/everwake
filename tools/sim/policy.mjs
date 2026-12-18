@@ -35,7 +35,8 @@ import { craft, craftView } from '../../src/systems/crafting.js';
 import { buyUpgrade, upgradeView } from '../../src/systems/progression.js';
 import { doResearch, needsOf, researchView, study } from '../../src/systems/research.js';
 import { PROJECT_IDS } from '../../src/data/research.js';
-import { isMastered, masteryLeft, masteryRank, disciplinesOf } from '../../src/systems/deck.js';
+import { isMastered, masteryLeft, masteryRank, disciplinesOf, masteryView, masterProven } from '../../src/systems/deck.js';
+import { checkRequisition, buyRequisition } from '../../src/systems/sanctuaryPrep.js';
 export { masteryRank, disciplinesOf };
 import { tierIndexOf } from '../../src/world/tiers.js';
 import { sceneEvent, scenePick } from '../../src/systems/sites.js';
@@ -782,7 +783,8 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
 // ---------------------------------------------------------------- the sanctuary
 
 /**
- * Between expeditions: buy upgrades (cheapest next level among BUY, while
+ * Between expeditions: master what was proven and hone the mastered, while
+ * insight lasts; buy upgrades (cheapest next level among BUY, while
  * affordable); in the Workshop, study every relic and sample that can be
  * studied and do every project level that can be done (it lasts, so it
  * comes before crafting, which spends the same materials); then craft
@@ -791,6 +793,21 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
  */
 export function prepare(game) {
   const bought = [];
+  // First what the road found: master every proven technique it can afford, the rarest first (systems/deck.js
+  // masterProven), then hone the mastered ones for good (systems/sanctuaryPrep.js), then the upgrades.
+  const mastered = [];
+  for (;;) {
+    const can = masteryView(game).proven.filter((m) => m.master.ok).sort((a, b) => b.cost - a.cost)[0];
+    if (!can) break;
+    masterProven(game, can.id);
+    mastered.push(can.id);
+  }
+  const honed = [];
+  while (checkRequisition(game, 'honeMastery').ok) {
+    const r = buyRequisition(game, 'honeMastery');
+    if (!r.ok) break;
+    honed.push(r.event.technique);
+  }
   for (;;) {
     const can = upgradeView(game).filter((u) => BUY.includes(u.id) && u.check.ok).sort((a, b) => a.cost - b.cost || BUY.indexOf(a.id) - BUY.indexOf(b.id))[0];
     if (!can) break;
@@ -818,7 +835,7 @@ export function prepare(game) {
     craft(game, can.id);
     crafted.push(can.id);
   }
-  return { bought, researched, studied, crafted };
+  return { bought, researched, studied, crafted, mastered, honed };
 }
 
 /** Distance tier of the player's hex (0 inner, 1 mid, 2 deep). */

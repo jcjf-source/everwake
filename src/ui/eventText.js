@@ -108,7 +108,7 @@ export function optionNature(option, available = true) {
 /** What a `reward` effect's pick is called on an option's chip. */
 const POOL_CHIP = Object.freeze({
   satchel: 'Supplies', cache: 'A cache', reliquary: 'A relic', materials: 'Materials',
-  technique: 'A technique', hone: 'Hone a card', cut: 'Cut a card', master: 'Master a technique',
+  technique: 'A technique', hone: 'Hone a card', cut: 'Cut a card', master: 'Prove a technique',
 });
 const POOL_GLYPH = Object.freeze({ reliquary: 'relic', technique: 'card', hone: 'card', cut: 'card', master: 'learn' });
 
@@ -327,7 +327,7 @@ export function outcomeView(result, lines = null, { fight = false, pick = false 
   else if (pick === 'rooms') next = { text: 'Look further in', label: 'Look further in: the place goes on' };
   else if (pick === 'technique') next = { text: 'What you learned', label: 'What you learned: a technique to take from the fight' };
   else if (pick === 'hone' || pick === 'cut') next = { text: 'Choose a card', label: 'Choose a card from your deck' };
-  else if (pick === 'master') next = { text: 'Master a technique', label: 'Master a technique: one in your deck, kept for good' };
+  else if (pick === 'master') next = { text: 'Prove a technique', label: 'Prove a technique: one in your deck, to master at the Insight stone' };
   else if (pick) next = { text: 'Choose a find', label: 'Choose a find: pick one of what you found' };
   else if (result.chain) next = { text: 'Go on', label: 'Go on: the scene continues' };
   return { text: result.text ?? QUIET_OUTCOME, lines: said, next };
@@ -364,13 +364,13 @@ export function describeApplied(a) {
     case 'inscription': return a.already ? 'You have these marks in your journal already' : 'The marks are in your journal';
     case 'room': return a.wake > 0 ? 'You go further in, and the land hears you' : 'You go further in';
     case 'technique': return `${cardName(a.card)} joins your deck for this expedition`;
-    case 'hone': return `${cardName(a.card)} is honed${a.kept ? ', for good (you have mastered it)' : ''}: ${cardAs(a.card, true)?.about ?? ''}`;
+    case 'hone': return `${cardName(a.card)} is honed for this expedition: ${cardAs(a.card, true)?.about ?? ''}`;
     case 'cut': return `You put ${cardName(a.card)} out of your deck`;
     case 'master':
       // Mastery ranks (systems/deck.js): II is honed for good, III second nature.
       if (a.rank === 2) return `${cardName(a.card)} rises to rank II: it starts honed on every expedition from now on`;
       if (a.rank === 3) return `${cardName(a.card)} rises to rank III, second nature: it no longer takes a place among your mastered techniques, and counts twice towards its disciplines`;
-      return `${cardName(a.card)} is mastered: it starts in your deck${a.honed ? ', honed,' : ''} on every expedition from now on`;
+      return `${cardName(a.card)} is proven: master it at the Insight stone for ${MASTERY.cost[battleCardDef(a.card)?.rarity] ?? MASTERY.cost.common} insight and it starts in your deck on every expedition`;
     case 'relic': return relicLine(a);
     case 'reveal': return a.mapped > 0 ? `The land around is mapped (${a.mapped} ${a.mapped === 1 ? 'hex' : 'hexes'})` : 'The land around is already on your map';
     case 'spawn': return a.at ? describeEffect({ spawn: a.enemy }) : null;
@@ -429,7 +429,7 @@ export const POOL_TEXT = Object.freeze({
   technique: 'Take one technique into your deck for this expedition, or none.',
   hone: 'Hone one card for this expedition: every copy plays better.',
   cut: 'Cut one card for this expedition: what matters comes round sooner.',
-  master: 'Master one technique: it starts in your deck on every expedition from now on. Or raise one a rank.',
+  master: 'Prove one technique: master it at the Insight stone and it starts in your deck on every expedition. Or raise one a rank.',
 });
 
 /** What the trade (a `cut` pick with `trade`) asks first, and what it says above its cards once one is to go. */
@@ -522,7 +522,7 @@ export function choiceText(c, ctx) {
     // Only what changes, in numbers ("Block 5 → 8"); the card shows the rest. A mastered technique
     // keeps the hone: said first, since it is the one that lasts.
     const diff = honeDiff(c.hone) ?? `Honed: ${cardAs(c.hone, true).about}`;
-    return { text: `Hone ${now?.name ?? idName(c.hone)}`, detail: `${ctx.mastered?.(c.hone) ? 'Mastered: it stays honed for good. ' : ''}${diff}` };
+    return { text: `Hone ${now?.name ?? idName(c.hone)}`, detail: `${ctx.mastered?.(c.hone) ? 'For this expedition: the Insight stone hones a mastered technique for good. ' : ''}${diff}` };
   }
   if (c.cut) {
     const def = cardAs(c.cut, ctx.honed?.(c.cut));
@@ -547,8 +547,9 @@ export function choiceText(c, ctx) {
     }
     // Why it matters: it starts every expedition, and it takes one of the places (the card shows what it does).
     const count = ctx.masteredCount?.();
-    const places = count !== undefined ? ` Mastered ${count} → ${count + 1} of ${MASTERY.most}.` : '';
-    return { text: `Master ${def?.name ?? idName(c.master)}${honed ? '+' : ''}`, detail: `It starts in your deck${honed ? ', honed,' : ''} on every expedition.${places}` };
+    const places = count !== undefined ? ` Places ${count} → ${count + 1} of ${MASTERY.most}.` : '';
+    const cost = MASTERY.cost[def?.rarity] ?? MASTERY.cost.common;
+    return { text: `Prove ${def?.name ?? idName(c.master)}`, detail: `Master it at the Insight stone for ${cost} insight, and it starts in your deck on every expedition.${places}` };
   }
   const d = relicDef(c.relic);
   return { text: `Relic: ${d?.name ?? idName(c.relic)}`, detail: `${d.upside} Catch: ${catchText(c.relic, ctx.known(c.relic))}` };
@@ -601,9 +602,9 @@ export function choiceFace(c, ctx) {
     const tag = fit ? `Technique · ${BUILD_WORD[fit] ?? fit} ×${builds[fit]}` : 'Technique';
     return { kind: 'technique', tag, fit: fit ?? null, card: cardFaceOf(c.technique, { honed: !!ctx.honed?.(c.technique) }) };
   }
-  if (c.hone) return { kind: 'hone', tag: ctx.mastered?.(c.hone) ? 'Hone for good' : 'Hone', card: cardFaceOf(c.hone, { honed: true }) };
+  if (c.hone) return { kind: 'hone', tag: 'Hone', card: cardFaceOf(c.hone, { honed: true }) };
   if (c.cut) return { kind: 'cut', tag: 'Cut', card: cardFaceOf(c.cut, { honed: !!ctx.honed?.(c.cut) }) };
-  if (c.master) return { kind: 'master', rankUp: (ctx.rank?.(c.master) ?? 0) >= 1, tag: (ctx.rank?.(c.master) ?? 0) >= 1 ? 'Rank up' : 'Master', card: cardFaceOf(c.master, { honed: !!ctx.honed?.(c.master) || (ctx.rank?.(c.master) ?? 0) >= 1 }) };
+  if (c.master) return { kind: 'master', rankUp: (ctx.rank?.(c.master) ?? 0) >= 1, tag: (ctx.rank?.(c.master) ?? 0) >= 1 ? 'Rank up' : 'Prove', card: cardFaceOf(c.master, { honed: !!ctx.honed?.(c.master) || (ctx.rank?.(c.master) ?? 0) >= 1 }) };
   return { kind: 'relic', tag: 'Relic', card: null, icon: relicIcon(c.relic), image: iconImage(c.relic) ?? iconImage('wardensSeal') };
 }
 
@@ -639,7 +640,7 @@ export function pickView(pick, ctx) {
     };
   }
   return {
-    title: pick.pool === 'rooms' ? 'Further in' : pick.pool === 'master' ? 'Master a technique' : 'Choose one',
+    title: pick.pool === 'rooms' ? 'Further in' : pick.pool === 'master' ? 'Prove a technique' : 'Choose one',
     text: pick.spoils ? SUPPLIES_TEXT : POOL_TEXT[pick.pool] ?? 'You can take one.',
     choices,
     ...(opening ? { opening } : {}),

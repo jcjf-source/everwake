@@ -56,9 +56,18 @@ export function describeRank(affixes) {
  * "Wolf · health 8/8 · hunting you · a fair fight"; an elite or a champion goes by its name:
  * "Enraged Wolf (elite) · …". `threat` (systems/threat.js threatOf) is left out when not given.
  */
-export function describeEnemy(enemy, intent, threat = null) {
+export function describeEnemy(enemy, intent, threat = null, pouch = null) {
   const def = ENEMY_TYPES[enemy.type];
-  return [`${rankedName(enemy.type, enemy.elite)}`, `health ${enemy.health}/${enemy.maxHealth ?? def.health}`, INTENT_TEXT[intent], threat ? THREAT_TEXT[threat] : null].filter(Boolean).join(' · ');
+  return [`${rankedName(enemy.type, enemy.elite)}`, `health ${enemy.health}/${enemy.maxHealth ?? def.health}`, INTENT_TEXT[intent], threat ? THREAT_TEXT[threat] : null, pouchSaid(threat, pouch)].filter(Boolean).join(' · ');
+}
+
+/**
+ * The pouch, said beside a fight that reads dangerous or beyond you: those are the fights its charges are
+ * for. `charges`: the charges carried in it (null: not said). '' for any other fight.
+ */
+export function pouchSaid(threat, charges) {
+  if (charges === null || charges === undefined || (threat !== 'dangerous' && threat !== 'beyond')) return '';
+  return charges > 0 ? `${charges} ${charges === 1 ? 'charge' : 'charges'} in your pouch` : 'your pouch is empty';
 }
 
 /** Suffix for a readout about a hex with a visible enemy: "" or " · <enemy>". */
@@ -72,11 +81,11 @@ export const SPOILS_TEXT = Object.freeze({
 });
 
 /** Readout for tapping a hex with a visible enemy (no turn passes). `spoils`: what beating it would pay (SPOILS_TEXT), when known. */
-export const describeEnemyHex = (label, enemy, intent, threat = null, spoils = null) =>
-  `${label} · ${describeEnemy(enemy, intent, threat)} · ${ENEMY_TYPES[enemy.type].behaviour}${enemy.site ? ` · ${GUARD_NOTE}` : ''}${rankOf(enemy.elite) ? ` · ${describeRank(enemy.elite)}` : ''}${spoils && !enemy.site ? ` · ${SPOILS_TEXT[spoils]}` : ''}`;
+export const describeEnemyHex = (label, enemy, intent, threat = null, spoils = null, pouch = null) =>
+  `${label} · ${describeEnemy(enemy, intent, threat, pouch)} · ${ENEMY_TYPES[enemy.type].behaviour}${enemy.site ? ` · ${GUARD_NOTE}` : ''}${rankOf(enemy.elite) ? ` · ${describeRank(enemy.elite)}` : ''}${spoils && !enemy.site ? ` · ${SPOILS_TEXT[spoils]}` : ''}`;
 
 /** What a site's guard is, told when it is looked at. */
-export const GUARD_NOTE = 'It holds the place beside it and will not leave it: the fight is yours to start. Beat it and you can master a technique for good.';
+export const GUARD_NOTE = 'It holds the place beside it and will not leave it: the fight is yours to start. Beat it and you prove a technique, to master at the Insight stone.';
 
 const the = theEnemy;
 const The = TheEnemy;

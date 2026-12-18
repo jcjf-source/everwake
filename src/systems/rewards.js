@@ -20,7 +20,7 @@
  * Pure apart from what taking a choice gives. Simulation only (no DOM).
  */
 import { REWARD_POOLS, DECK_POOL_IDS, isRelicEntry } from '../data/rewards.js';
-import { drawDeckPick, deckChoiceKind, takeDeckChoice, isHoned, isMastered, masteryRank, deckCards, deckSize, deckBuilds, masteryLeft, masteredTechniques } from './deck.js';
+import { drawDeckPick, deckChoiceKind, takeDeckChoice, isHoned, isMastered, masteryRank, deckCards, deckSize, deckBuilds, masteryLeft, masteredTechniques, masteryCost } from './deck.js';
 import { pickWeighted, lootKind } from '../data/items.js';
 import { resolveGear } from '../data/gearLoot.js';
 import { takeItems, packFullEvent, countOf } from './inventory.js';
@@ -150,7 +150,8 @@ export function takeChoice(game, c, where = {}) {
     case 'master': {
       const applied = takeDeckChoice(game, c);
       // A rank-up (systems/deck.js mastery ranks) is told as one.
-      const e = applied.rank ? { type: 'masteryRanked', technique: applied.card, rank: applied.rank, ...where } : { type: 'techniqueMastered', technique: applied.card, ...where };
+      // A technique proven waits at the sanctuary to be mastered for insight (systems/deck.js masterProven).
+      const e = applied.rank ? { type: 'masteryRanked', technique: applied.card, rank: applied.rank, ...where } : { type: 'techniqueProven', technique: applied.card, cost: masteryCost(applied.card), ...where };
       return { applied, events: [e], found: {} };
     }
     default:

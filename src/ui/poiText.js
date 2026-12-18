@@ -15,7 +15,7 @@ import { prizeOf } from '../systems/events.js';
 import { BATTLE_MODIFIERS } from '../data/battleModifiers.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { theEnemy } from './enemyNames.js';
-import { rankedName, THREAT_TEXT } from './enemyText.js';
+import { rankedName, THREAT_TEXT, pouchSaid } from './enemyText.js';
 import { walkedText, walkedJournalText } from './interiorText.js';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -134,17 +134,20 @@ export const sealText = (s) => (s.keeper ? `the ${ENEMY_TYPES[s.keeper].name} ho
 export const KEEPER_NOTE = 'Two of the three keepers must fall before the cliff stair can be gone down; the third makes its warden weaker.';
 
 /** What beating a site's guard is worth: "beat it to master a technique"; null when nobody holds it, or no more can be mastered. */
-export const masteryText = (s) => (s.guard?.masters ? 'beat it to master a technique' : null);
+export const masteryText = (s) => (s.guard?.masters ? 'beat it to prove a technique' : null);
 
 /** Who holds a site, and how the fight reads: "held by a Skeleton (a fair fight)"; null for a site nobody holds. */
+/** How a held site's fight reads, with the pouch said beside a dangerous one: "dangerous · 3 charges in your pouch". */
+const readsAs = (g) => [THREAT_TEXT[g.threat], pouchSaid(g.threat, g.pouch ?? null)].filter(Boolean).join(' · ');
+
 export function guardText(s) {
   if (!s.guard) return null;
   const name = rankedName(s.guard.type, s.guard.elite);
   // A keeper of the stair's seals is the only one of its kind.
-  if (ENEMY_TYPES[s.guard.type].keeper) return `held by the ${name}, keeper of one of the stair’s seals (${THREAT_TEXT[s.guard.threat]})`;
+  if (ENEMY_TYPES[s.guard.type].keeper) return `held by the ${name}, keeper of one of the stair’s seals (${readsAs(s.guard)})`;
   // So is a country's lord, which goes by its own name.
-  if (ENEMY_TYPES[s.guard.type].lord) return `held by ${name.replace(/^The /, 'the ')} (${THREAT_TEXT[s.guard.threat]})`;
-  return `held by ${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name} (${THREAT_TEXT[s.guard.threat]})`;
+  if (ENEMY_TYPES[s.guard.type].lord) return `held by ${name.replace(/^The /, 'the ')} (${readsAs(s.guard)})`;
+  return `held by ${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name} (${readsAs(s.guard)})`;
 }
 
 /** The place card's short form of who holds a site: "Adder · a fair fight"; null for a site nobody holds. */
@@ -264,7 +267,7 @@ export function interactButton(o) {
     return {
       text: `Fight ${foe.lord ? theEnemy(o.guard.type) : lower(foe.name)}`,
       where,
-      label: `Fight ${theEnemy(o.guard.type)} that holds ${o.poi.name} ${whereLong} (${THREAT_TEXT[o.guard.threat]})${o.guard.masters ? ': win to master a technique' : ''}`,
+      label: `Fight ${theEnemy(o.guard.type)} that holds ${o.poi.name} ${whereLong} (${THREAT_TEXT[o.guard.threat]})${o.guard.masters ? ': win to prove a technique' : ''}`,
     };
   }
   // W09: a waystone is attuned by a touch, and after that held to go home.

@@ -56,7 +56,7 @@ import {
   reportTitle, reportSummary, reportTiles, reportDetails, reportKicker, reportHighlights, reportBests, describeInsight, describeBalance, upgradeRow, setOutText, startRow,
 } from './expeditionText.js';
 import { sanctuarySceneMarkup, projectArt, STATIONS, VIEW } from '../render/sanctuaryScene.js';
-import { arrivalLine, arrivalRewards, arrivalTiles, waitingCard, homeCard, stationName, stationStatus, storesOf, sceneLabel, RITE } from './sanctuaryText.js';
+import { arrivalLine, arrivalRewards, arrivalTiles, waitingCard, homeCard, stationName, stationStatus, storesOf, sceneLabel, RITE, insightBought } from './sanctuaryText.js';
 import { sagaStrip, kindleCard, kindleMany, roadAhead, roadHeading, arrivalVoice, nextStep, stoneName, STONES, candleCard, candleMany, candleTip, candleCount } from './sagaText.js';
 import { toolDef, projectDef } from '../data/research.js';
 import { makeCairn } from '../render/cairn/controller.js';
@@ -165,7 +165,7 @@ function makeRow({ key, name, details, note, button, headline = null, glyph = nu
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'hud-button hud-button--small pack-button';
-  if (!button.disabled && /^(temper|research|craft|req|equip|hone):/.test(key)) btn.classList.add('hud-button--primary');
+  if (!button.disabled && /^(temper|research|craft|req|equip|hone|master):/.test(key)) btn.classList.add('hud-button--primary');
   btn.dataset.key = key;
   btn.textContent = button.text;
   if (button.price !== undefined) btn.append(priceOf(button.price, button.short));
@@ -539,9 +539,9 @@ export function createSanctuaryPanel(el, handlers) {
     sections.setAttribute('aria-label', stationName(open));
     // Count improvements. Equipping, forgetting and discarding are always
     // possible in a full pack and should never draw attention as upgrades.
-    const available = (page) => open === 'armoury'
-      ? page.querySelectorAll('button[data-key^="temper:"]:enabled, button[data-key^="hone:"]:enabled').length
-      : page.querySelectorAll('li:has(button:enabled)').length;
+    const available = (page) => (open === 'armoury' || page.dataset.section === 'Mastery'
+      ? page.querySelectorAll('button[data-key^="temper:"]:enabled, button[data-key^="hone:"]:enabled, button[data-key^="master:"]:enabled').length
+      : page.querySelectorAll('li:has(button:enabled)').length);
     sections.replaceChildren(...pages.map((page) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -563,7 +563,8 @@ export function createSanctuaryPanel(el, handlers) {
       });
       return button;
     }));
-    const first = pages.find(available) ?? pages[0];
+    // (At the stone, a proven technique that can be mastered comes before an upgrade: it is what the road just found.)
+    const first = pages.find((p) => p.dataset.section === 'Mastery' && p.querySelector('button[data-key^="master:"]:enabled')) ?? pages.find(available) ?? pages[0];
     showSection(part, choices.get(part) ?? first);
   }
   el.back.addEventListener('click', closeStation);
@@ -629,7 +630,7 @@ export function createSanctuaryPanel(el, handlers) {
     const id = guide?.station ?? 'gate';
     const { ready } = stationNeeds(handlers.view());
     const page = id === 'workbench' && ready.build ? 'Build'
-      : id === 'armoury' && !ready.temper && ready.hone ? 'Mastery' : null;
+      : id === 'stone' && ready.hone ? 'Mastery' : null;
     const part = parts.find((p) => p.dataset.station === id);
     if (page) choices.set(part, part.querySelector(`[data-section="${page}"]`));
     else choices.delete(part);
@@ -680,12 +681,12 @@ export function createSanctuaryPanel(el, handlers) {
         + (v.research?.studies ?? []).filter((s) => s.check?.ok).length,
       craft: (v.crafts ?? []).filter((c) => c.check?.ok).length,
       temper: (v.armory?.worn ?? []).filter((w) => w.temper?.ok).length,
-      hone: (v.mastery?.mastered ?? []).filter((m) => m.hone?.shortfall === 0).length,
+      hone: (v.mastery?.mastered ?? []).filter((m) => m.hone?.shortfall === 0).length + (v.mastery?.proven ?? []).filter((m) => m.master?.ok).length,
     };
     const gear = (v.armory?.carried ?? []).length + (v.armory?.relics ?? []).length + (v.hearts?.rows ?? []).filter((r) => r.owned).length;
     const needed = {
       workbench: ready.build + ready.research + ready.craft > 0 || v.next >= 3,
-      armoury: ready.temper + ready.hone > 0 || gear > 0 || v.next >= 3,
+      armoury: ready.temper > 0 || gear > 0 || v.next >= 3,
     };
     return { ready, gear, needed };
   }
@@ -1016,6 +1017,14 @@ export function createSanctuaryPanel(el, handlers) {
       const btn = e.target.closest('button[data-key]');
       if (!btn || btn.disabled) return;
       const [action, id] = btn.dataset.key.split(':');
+      if (action === 'master') {
+        armed = null;
+        el.message.textContent = handlers.onMaster(id);
+        render();
+        flashRow(el.mastery, `button[data-key="forget:${id}"]`);
+        (el.mastery.querySelector('button[data-key^="master:"]:enabled') ?? el.mastery.querySelector('button[data-key^="hone:"]:enabled') ?? fallback()).focus();
+        return;
+      }
       if (action === 'hone') {
         armed = null;
         el.message.textContent = handlers.onRequisition('honeMastery', id);
@@ -1051,14 +1060,18 @@ export function createSanctuaryPanel(el, handlers) {
     if (!el.mastery || !v.mastery) return;
     el.masteryHeading.textContent = describeMasteryHeading(v.mastery.mastered.length, v.mastery.most, v.mastery);
     if (el.disciplines) el.disciplines.textContent = describeDisciplines(v.mastery.disciplines);
-    if (v.mastery.mastered.length === 0) {
+    if (v.mastery.mastered.length + (v.mastery.proven ?? []).length === 0) {
       const li = document.createElement('li');
       li.className = 'pack-row pack-row--empty';
       li.textContent = NO_MASTERY;
       el.mastery.replaceChildren(li);
       return;
     }
-    el.mastery.replaceChildren(...masteryRows(v.mastery, armed).map((r) => makeRow({
+    el.mastery.replaceChildren(...masteryRows({ ...v.mastery, insight: v.insight }, armed).map((r) => makeRow(r.proven ? {
+      // A technique proven against a guard: Master, for its insight; or let it go.
+      key: `master:${r.id}`, name: r.name, details: [r.detail, r.next], note: r.master.note,
+      button: r.master, second: { key: `forget:${r.id}`, ...r.forget },
+    } : {
       key: `${r.hone ? 'hone' : 'forget'}:${r.id}`, name: r.name, details: [r.detail, r.next],
       preview: r.hone?.preview, note: r.hone?.note, button: r.hone ?? r.forget,
       second: r.hone ? { key: `forget:${r.id}`, ...r.forget } : null,
@@ -1380,6 +1393,8 @@ export function createSanctuaryPanel(el, handlers) {
       return li;
     }));
     renderRequisitions(v);
+    // What insight holds, over the stone's lists (ui/sanctuaryText.js insightBought).
+    if (el.bought) { const said = insightBought(v); el.bought.textContent = said; el.bought.hidden = !said; }
     renderResearch(v);
     renderPrepare(v);
     renderArmory(v);
@@ -1414,7 +1429,8 @@ export function createSanctuaryPanel(el, handlers) {
    */
   function renderStations(v) {
     const { ready } = stationNeeds(v);
-    const counts = { stone: ready.learn, workbench: ready.build + ready.research + ready.craft, armoury: ready.temper + ready.hone };
+    // (Mastery is the stone's: what can be mastered or honed for insight counts there.)
+    const counts = { stone: ready.learn + ready.hone, workbench: ready.build + ready.research + ready.craft, armoury: ready.temper };
     const shownIds = [];
     for (const b of buttons) {
       const id = b.dataset.station;

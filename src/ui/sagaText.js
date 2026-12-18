@@ -191,10 +191,11 @@ export function nextStep(ready, { shown = [], fresh = null, next = 1 } = {}) {
     if (fresh === 'workbench') return { station: fresh, text: make > 0 ? 'The workbench stands ready. See what can be made.' : 'The workbench is uncovered. See what it could make of what you bring home.' };
     return { station: fresh, text: 'The armoury is open. See to your gear.' };
   }
+  // What the road proved comes first: a technique to master (or one to hone for good) is the stone's best use of insight.
+  if ((ready.hone ?? 0) > 0 && has('stone')) return { station: 'stone', text: 'The stone will keep what you proved: a technique can be mastered or honed.' };
   if ((ready.learn ?? 0) > 0 && has('stone')) return { station: 'stone', text: `The stone will teach you: ${plural(ready.learn, 'thing', 'things')} within reach.` };
   if (make > 0 && has('workbench')) return { station: 'workbench', text: `${plural(make, 'thing', 'things')} can be made at the workbench.` };
   if ((ready.temper ?? 0) > 0 && has('armoury')) return { station: 'armoury', text: 'Your gear can be tempered at the armoury.' };
-  if (ready.hone && has('armoury')) return { station: 'armoury', text: 'Hone a mastered technique at the armoury.' };
   if (next === 1 && has('tent')) return { station: 'tent', text: 'Choose your background and colours at the tent.' };
   return { station: 'gate', text: `Nothing more to do here. Expedition ${next} waits at the gate.` };
 }

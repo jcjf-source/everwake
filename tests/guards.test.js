@@ -124,17 +124,17 @@ test('a guard holds its site: it never notices you, never moves, and says so', (
 test('a held site says who holds it and how the fight reads, and its button starts the fight', () => {
   const { game, guard, site } = atHeldSite((e) => !e.elite);
   const s = poiState(game, site);
-  assert.deepEqual(s.guard, { id: guard.id, type: guard.type, elite: null, health: guard.health, maxHealth: guard.maxHealth, threat: threatOf(game, guard), masters: true, terms: [...SITE_TERMS[site.type]] });
+  assert.deepEqual(s.guard, { id: guard.id, type: guard.type, elite: null, health: guard.health, maxHealth: guard.maxHealth, threat: threatOf(game, guard), pouch: 0, masters: true, terms: [...SITE_TERMS[site.type]] });
   // The terms of the place are on its card as tags: each by name, with what it does behind it.
   assert.deepEqual(poiText.placeCard(interactOptions(game).find((x) => hexEquals(x.at, site))).lines.filter((l) => l.kind === 'terms').map((l) => `${l.text}: ${l.about}`), SITE_TERMS[site.type].map(termText));
   const name = ENEMY_TYPES[guard.type].name;
   // What beating it is worth, said wherever it is held: the readout, the button, the place card.
-  assert.ok(poiText.describePoi(s).includes('beat it to master a technique'));
-  assert.ok(poiText.describePoi(s).includes(`held by ${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name} (${enemyText.THREAT_TEXT[s.guard.threat]})`), poiText.describePoi(s));
+  assert.ok(poiText.describePoi(s).includes('beat it to prove a technique'));
+  assert.ok(poiText.describePoi(s).includes(`held by ${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name} (${[enemyText.THREAT_TEXT[s.guard.threat], enemyText.pouchSaid(s.guard.threat, 0)].filter(Boolean).join(' · ')})`), poiText.describePoi(s));
   const o = interactOptions(game).find((x) => hexEquals(x.at, site));
   const button = poiText.interactButton(o);
   assert.equal(button.text, `Fight ${name.toLowerCase()}`);
-  assert.match(button.label, new RegExp(`^Fight the ${name.toLowerCase()} that holds ${site.name} .*\\(${enemyText.THREAT_TEXT[s.guard.threat]}\\): win to master a technique$`));
+  assert.match(button.label, new RegExp(`^Fight the ${name.toLowerCase()} that holds ${site.name} .*\\(${enemyText.THREAT_TEXT[s.guard.threat]}\\): win to prove a technique$`));
   assert.ok(poiText.placeCard(o).lines.some((l) => l.kind === 'mastery'));
   // With no room to master another, nothing is promised.
   game.progress.mastered = Array.from({ length: 8 }, (_, i) => `t${i}`);

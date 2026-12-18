@@ -68,7 +68,7 @@ import { bringHeartHome } from './heartfall.js';
 import { heartPower } from './hearts.js';
 import { insightFor, INSIGHT } from './progression.js';
 import { tierIndexOf, tierDef } from '../world/tiers.js';
-import { clearPouch } from './pouch.js';
+import { clearPouch, refillPouch } from './pouch.js';
 import { startingDeck, deckLeftBehind } from './deck.js';
 import { clearRelics } from './relics.js';
 import { leaveRemains } from './leads.js';
@@ -127,6 +127,7 @@ export function keptOf(e) {
   switch (e.type) {
     case 'techniqueLearned': return { kind: 'technique', id: e.technique };
     case 'techniqueMastered': return { kind: 'mastered', id: e.technique };
+    case 'techniqueProven': return { kind: 'proven', id: e.technique };
     case 'masteryRanked': return { kind: 'ranked', id: e.technique, rank: e.rank };
     case 'attuned': return { kind: 'waystone', name: e.name };
     case 'glyphLearned': return { kind: 'mark', id: e.glyph };
@@ -380,6 +381,8 @@ export function finishExpedition(game, e) {
     clearRelics(game); // W04: and so are the relics, slotted or not
   }
   if (outcome === 'returned') collectHomeYield(game, report);
+  // Home safe, the cards that came back in the pouch are made up to their full charges (systems/pouch.js).
+  if (outcome === 'returned') refillPouch(game);
   game.expedition.status = 'ended';
   // A scene still open goes with the expedition: a fall on the turn a site's scene opened (the Wakestorm
   // striking as it is opened) left it open into the next one, at a site the land may since have turned over.
