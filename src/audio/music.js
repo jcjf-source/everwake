@@ -14,7 +14,7 @@
  *   track that can't be loaded is passed over, and what was playing plays on.
  *   One sounds at a time, the first of these that applies (`pick`):
  *   1. the one listened to from the Menu (`audition`);
- *   2. the title track, while the main menu is up (`setTitle`);
+ *   2. the title track, with its own start and level while the main menu is up (`setTitle`);
  *   3. nothing, while the player falls (`setFalling`: it fades out over the fall);
  *   4. the Way Down, once through, after the Stair-warden falls (`playWayDown`);
  *   5. the battle's, while there is one (`setBattle`, audio/battleTrack.js);
@@ -117,7 +117,8 @@ function impulse(ctx, seconds = globalThis.matchMedia?.('(pointer: coarse)').mat
  *   level of `setTense` from 1 up, the main menu's (`setTitle`), the Hound's (`setHound`), the one after the
  *   warden (`playWayDown`), and the battle's by name (`setBattle`; audio/tracks.js).
  *   `onTrack`: called when the track sounding, or whether one can be played, changes.
- * @typedef {string | { url: string, gain?: number, first?: boolean }} Track a URL, or with its level, and whether it is a new world's first calm track.
+ * @typedef {string | { url: string, gain?: number, first?: boolean, menu?: { start: number, fade: number, gain: number } }} Track
+ *   The title's optional `menu` cue is in seconds, with its own gain before the volume slider.
  */
 export function createMusic({ storage = null, prefersReducedMotion = false, seed = 0, onChange = () => {}, onTrack = () => {}, context = null, tracks = null, output = null } = {}) {
   let saved = null;
@@ -242,7 +243,8 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     if (!tracks || context || typeof globalThis.Audio !== 'function' || !ctx.createMediaElementSource) return;
     try {
       trackOut = ctx.createGain();
-      trackOut.gain.value = 0;
+      // The title has its own short fade. Start its bus at the saved level to avoid a second, slower fade.
+      trackOut.gain.value = title && tracks.title?.menu ? TRACK_LEVEL * level() : 0;
       trackOut.connect(dest);
       mapOut = ctx.createGain();
       mapOut.gain.value = inside ? INSIDE_LEVEL : 1;
@@ -492,6 +494,13 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   }
 
   // ---- Which plays, and the change from one to another.
+  // A single stream can play through the title, a preview and the first stretch of the map.
+  const menuCue = (p) => title && !listening && p === players.title ? tracks.title.menu : null;
+  function streamGain(p, seconds) {
+    const target = menuCue(p)?.gain ?? p.peak;
+    if (target !== p.env.to) p.env = ramp(p.gain.gain, p.env, target, seconds);
+  }
+
   /** How long the change from `old` to `p` (either may be null: silence) takes: the new one in, the old one out. */
   function times(old, p) {
     if (listening) return AUDITION;
@@ -504,7 +513,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       ? { in: FIGHT.top, out: FIGHT.mapOut }
       : { in: FIGHT.again, out: FIGHT.again };
     if (p === players.wayDown) return WAY_DOWN;
-    if (!old) return { in: live ? FROM_SILENCE : TRACK_FADE, out: 0 };
+    if (!old) return { in: menuCue(p)?.fade ?? (live ? FROM_SILENCE : TRACK_FADE), out: 0 };
     return old.el ? { in: TRACK_FADE, out: TRACK_FADE } : { in: FIGHT.mapIn, out: FIGHT.out };
   }
 
@@ -537,9 +546,10 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   function enter(p, seconds) {
     p.turn++;
     keepPlace(p);
-    if (!listening && p.entry != null && p.el.currentTime === 0) p.el.currentTime = p.entry;
+    const entry = menuCue(p)?.start ?? p.entry;
+    if (!listening && entry != null && p.el.currentTime === 0) p.el.currentTime = entry;
     play(p);
-    p.env = ramp(p.gain.gain, p.env, p.peak, seconds);
+    streamGain(p, seconds);
   }
   function leave(p, seconds, rewind) {
     p.env = ramp(p.gain.gain, p.env, 0, seconds);
@@ -556,7 +566,12 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   }
   /** The one playing, from its top again. */
   function restart(p) {
-    if (p.el) { keepPlace(p); if (p.el.paused) play(p); return; }
+    if (p.el) {
+      keepPlace(p);
+      streamGain(p, AUDITION.in);
+      if (p.el.paused) play(p);
+      return;
+    }
     hush(p, AUDITION.out);
     p.left = null;
     speak(p, barBefore(p, 0), AUDITION.in);
@@ -641,6 +656,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     if (want !== current) switchTo(want, done);
     else if (want?.el) {
       if (!listening) keepPlace(want);
+      streamGain(want, TRACK_FADE);
       if (want.el.paused) play(want);
     }
   }

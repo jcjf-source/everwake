@@ -88,7 +88,10 @@ export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0
       case 'interiorLeft': add('caveOut', 120); break;
       // Inside: a chamber opened (the heart's deeper), a nook searched or a light kindled in it.
       case 'chamberEntered': add('chamber', 0, e.heart ? 1 : 0); break;
-      case 'nookFound': add(e.kind === 'light' ? 'kindle' : 'nook', 60); break;
+      case 'nookFound':
+        if (e.kind === 'light') add('kindle', 60);
+        else add('nook', 80, Object.values(e.found ?? {}).some((n) => n > 0) ? 1 : 0);
+        break;
       // A gate raised (systems/mechanisms.js): the chain, then the stone taking the weight. Something asleep, seen; a small scene stepped up to.
       case 'gateRaised': add('sealRattle'); add('chamber', 260, 1); break;
       case 'sleeperSeen': add('noticed', 80); break;

@@ -27,7 +27,7 @@ async function boot() {
     import('./render/tiltRenderer.js'), import('./ui/worldFx.js'), import('./ui/collapseText.js'), import('./systems/mechanisms.js'),
     import('./ui/mechanismText.js'), import('./render/collapseMarks.js'), import('./systems/collapse.js'), import('./render/mapFxArt.js'),
     import('./render/gait.js'), import('./systems/landShift.js'), import('./systems/sanctuaryPrep.js'), import('./systems/hearts.js'),
-    import('./ui/momentCard.js'), import('./render/figurePlace.js'), import('./render/glTerrain.js'), import('./render/wandererLook.js'),
+    import('./ui/momentCard.js'), import('./ui/pickups.js'), import('./render/figurePlace.js'), import('./render/glTerrain.js'), import('./render/wandererLook.js'),
     import('./ui/caveVeil.js'), import('./world/interiorGen.js'), import('./render/landmarkStore.js'), import('./render/landmarkSites.js'),
     import('./render/atlasChart.js'), import('./systems/threat.js'), import('./ui/fieldNote.js'), import('./render/horizon.js'),
     import('./ui/musicPanel.js'), import('./ui/sceneBanner.js'), import('./data/pois.js'), import('./ui/bearings.js'), import('./ui/atlas.js'),
@@ -367,7 +367,7 @@ async function boot() {
     keys: window,
     onFrame: (fn) => requestAnimationFrame(fn),
     onOpen: () => { if (motion) navigator.vibrate?.([50, 110, 180]); },
-    onClose: () => { momentCard.flush(); hints.once('hound', hintText.HINTS.hound); },
+    onClose: () => { momentCard.flush(); pickups.flush(); hints.once('hound', hintText.HINTS.hound); },
   });
   const huntedSign = createHuntedSign(document.getElementById('hunted-sign'), {
     // A press looks at the Hound (Recentre comes back to the wanderer).
@@ -378,6 +378,11 @@ async function boot() {
   const debugHound = new URLSearchParams(window.location.search).getAll('debug').includes('hound');
   // (…or is about to be: a scene or a pick that this refresh will open. A moment let out then would pass behind it.)
   const momentCard = createMomentCard(document.getElementById('moment'), { isBlocked: () => !!document.querySelector('dialog[open]') || sceneWaits() || houndBeat.open });
+  const { createPickups } = await import('./ui/pickups.js');
+  const pickups = createPickups(document.getElementById('pickups'), {
+    isBlocked: () => crossingCave || game.battle || sceneWaits() || houndBeat.open || document.querySelector('dialog[open]'),
+    onSound: (name, delay) => sfx?.play(name, delay),
+  });
   // The spoils of a fight (a lord's trophy, a relic, gear it dropped) are held up until taken (ui/spoils.js), once
   // the fight's scene has closed and before the pick it pays; taken, they go to the Pack's button.
   const spoils = await import('./ui/spoils.js');
@@ -816,6 +821,7 @@ async function boot() {
    * `was` is how things stood before it.
    */
   function tellTurn(action, events, was) {
+    pickups.queue(events);
     // Gear the turn brought, out on an expedition (ui/gearNews.js): its sound, a title for a rare piece, and a mark in the Pack.
     const gear = was.active && game.expedition.status === 'active' ? gearNews.gearGained(was.gear, gearNews.gearCounts(game.player.inventory), events) : [];
     for (const g of gear) newGear.add(g.id);
@@ -1768,7 +1774,7 @@ async function boot() {
       }
     }
     // A moment that came while a panel was up is shown once the map is in view; none outlives its expedition.
-    if (game.expedition.status === 'ended') { momentCard.clear(); houndBeat.clear(); }
+    if (game.expedition.status === 'ended') { momentCard.clear(); houndBeat.clear(); pickups.clear(); }
     else { houndBeat.flush(); momentCard.flush(); }
     // Between expeditions, and in a new game until it sets out, the sanctuary screen is always up (after a
     // reload, or once a dialog over it closes), except while a fall is shown.
@@ -1860,6 +1866,7 @@ async function boot() {
     // (The sanctuary needs no hint of its own: coming home is told a part at a time, ui/sanctuaryPanel.js.)
     // A hint follows whatever dialog is now on top.
     hints.replace();
+    pickups.flush();
   }
 
   /** The turn at the last refresh, and the turn a walk under way started from (-1: none). */
@@ -2354,6 +2361,7 @@ async function boot() {
       caveVeil.flash();
     } finally {
       crossingCave = false;
+      pickups.flush();
     }
   }
 
@@ -2678,6 +2686,7 @@ async function boot() {
     fellAt = null;
     lastEvents = [];
     momentCard.clear(); // (a moment of the world before is not this one's)
+    pickups.clear();
     spoilsPanel.clear();
     newTrophies.clear();
     houndBeat.clear();
