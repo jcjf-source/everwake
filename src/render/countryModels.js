@@ -2,8 +2,8 @@
  * The models of the countries' creatures (data/enemies/countryTypes.js): what
  * figureModels.js and figurePlace.js need to know of each, kept together here.
  * The models themselves are in the GLB pack: tools/blender/country_creatures.py
- * makes them (the wolves, the white bear and the dead from the sculpts of the
- * wolf, the bear and the skeleton; the others carved on skeletons of their own).
+ * makes them (the wolves and the white bear from the sculpts of the wolf and
+ * bear, the two dead in barrow.py, the others carved in clay).
  *
  *  - `COUNTRY_SCALE`: how large each is drawn (the same numbers as in
  *    country_creatures.py `CREATURES`: change both alike);
@@ -40,28 +40,35 @@ const wolfish = (swaySeconds, ease) => Object.freeze({ track: Object.freeze([[-1
  */
 const carved = (track, swaySeconds, ease) => Object.freeze({ track: Object.freeze(track), wrap: 3, wrapFrom: 1.1, sway: 'sway', swaySeconds, ease });
 const armed = (swaySeconds, ease) => carved([[-1, 'block'], [-0.5, 'block1'], [0, null], [0.55, 'up1'], [1, 'windup'], [1.4, 'swing1'], [2, 'strike'], [2.5, 'recover'], [3, null]], swaySeconds, ease);
+// A sword turns through most of a circle. Follow the edge round the arc
+// in small turns so that the blade keeps its length between poses.
+const sword = (swaySeconds, ease) => carved([
+  [-1, 'block'], [-2 / 3, 'block2'], [-1 / 3, 'block1'], [0, null],
+  [0.25, 'up1'], [0.5, 'up2'], [0.75, 'up3'], [1, 'windup'],
+  [4 / 3, 'swing1'], [5 / 3, 'swing2'], [2, 'strike'], [2.5, 'recover'], [3, null],
+], swaySeconds, ease);
 const whole = (swaySeconds, ease) => carved([[-1, 'block'], [0, null], [0.55, 'up1'], [1, 'windup'], [1.4, 'swing1'], [2, 'strike'], [3, null]], swaySeconds, ease);
 /**
  * The beasts: the Rustantler puts its antlers down and paws before it charges and tosses; the Mirelurk sinks
- * into the mud, or rears with both arms up and brings them down; the wight holds its blade upright to parry, or
- * over its shoulder; the Cinderling huddles behind its arms, or throws one back, its jaw open; the Gloamcap
+ * into the mud, or rears with both arms up and brings them down; the wight parries or reaches with a bare hand
+ * as it draws back its sword; the Cinderling huddles behind its arms, or throws one back, its jaw open; the Gloamcap
  * hides behind its cap, or leans back and shows its gills.
- * The lords, larger and slower (a lower `ease`): the Barrow King stands with both hands on his sword, and lifts
- * it overhead; the Kilnheart brings both fists down; Old Sallow swings the near arm over; the Pale Moth beats its
+ * The lords, larger and slower (a lower `ease`): the Barrow King stands with both hands on his sword, then sinks
+ * low to swing it; the Kilnheart brings both fists down; Old Sallow swings the near arm over; the Pale Moth beats its
  * wings as it idles, folds them before it to guard, and lifts them to strike.
  * Old Winter is the bear, but rears only half as far (`up2`): it is too large to stand.
  */
 export const COUNTRY_STANCES = Object.freeze({
   rustantler: whole(5, 10),
   mirelurk: whole(5.6, 9),
-  wight: armed(5.4, 10),
+  wight: sword(5.4, 10),
   cinderling: armed(2.6, 12),
   rimewolf: wolfish(3.8, 10),
   gloamcap: whole(4.6, 9),
   greymane: wolfish(5.2, 9),
   redHart: whole(5.8, 8.5),
   oldSallow: armed(7, 7.5),
-  barrowKing: armed(6.2, 8),
+  barrowKing: sword(6.2, 8),
   kilnheart: armed(4.4, 7.5),
   oldWinter: Object.freeze({ track: Object.freeze([[-1, 'block'], [-0.5, 'block1'], [0, null], [0.5, 'up1'], [1, 'up2'], [2, 'strike'], [2.5, 'recover'], [3, null]]), wrap: 3, wrapFrom: 1.1, sway: 'sway', swaySeconds: 6.4, ease: 7.5 }),
   paleMoth: whole(2.4, 8),
@@ -152,35 +159,82 @@ export function countryBuilders({ part, C, ico, box, cyl, cone, octa, canine }) 
     return out;
   }
 
-  /** A dead swordsman; `king`: crowned, cloaked in red, with the sword planted before him. */
+  /** The two swordsmen at rest as in barrow.py, even if the pack could not be read. */
   function dead(king) {
-    const steel = king ? C(78, 82, 92) : C(136, 152, 152);
-    const cloth = king ? C(112, 28, 36) : C(166, 178, 170);
-    const bone = C(206, 214, 200);
-    const glow = C(140, 255, 220);
-    const gold = C(214, 166, 72);
+    const steel = king ? C(92, 101, 118) : C(88, 122, 125);
+    const iron = king ? C(60, 64, 78) : C(54, 78, 82);
+    const cloth = king ? C(136, 34, 46) : C(114, 142, 143);
+    const rim = king ? C(224, 174, 85) : C(165, 133, 82);
+    const bone = C(221, 216, 190);
+    const glow = C(72, 247, 233);
+    const shadow = C(14, 20, 25);
+    const x = king ? 0.02 : 0.07;
+    const y = king ? 0.61 : 0.585;
     const out = [
-      part(cyl(0.07, 0.065, 0.2, -0.01, 0.46, 0, { seg: 9 }).scale(1, 1, 1.25), steel),
-      part(cone(0.11, 0.2, -0.01, 0.28, 0, { seg: 8 }), cloth),
-      part(ico(0.055, 0.065, 0.052, 0, 0.62, 0, 1), king ? bone : steel),
-      part(ico(0.035, 0.035, 0.035, 0.03, 0.6, 0), bone),
-      part(box(0.03, 0.5, 0.22, -0.1, 0.3, 0), cloth),
-      ...pair((s) => [
-        part(ico(0.011, 0.009, 0.01, 0.053, 0.621, s * 0.019), glow, 1),
-        part(ico(0.05, 0.035, 0.045, -0.02, 0.55, s * 0.11), steel),
-        part(cyl(0.025, 0.02, 0.22, 0.02, 0.44, s * 0.13, { seg: 6, rz: 0.4 }), steel),
-        part(cyl(0.032, 0.026, 0.27, -0.01, 0.15, s * 0.07, { seg: 6 }), steel),
-        part(box(0.09, 0.03, 0.05, 0.01, 0.015, s * 0.08), steel),
-      ]),
+      part(cyl(0.098, 0.068, 0.2, 0, 0.44, 0, { rz: king ? 0 : -0.22 }).scale(1, 1, 1.24), iron),
+      part(cyl(0.074, 0.12, 0.12, 0, 0.285, 0), steel),
+      part(cyl(0.09, 0.09, 0.035, 0, 0.346, 0), rim),
+      part(cone(0.049, 0.16, 0.098, 0.235, 0, { rx: PI }), cloth),
+      part(ico(0.058, 0.067, 0.061, x, y, 0, 1), bone),
+      part(ico(0.04, 0.026, 0.06, x + 0.029, y, 0), shadow),
+      part(box(0.031, 0.01, 0.055, x + 0.044, y - 0.035, 0), shadow),
+      part(ico(0.035, 0.016, 0.035, x + 0.033, y - 0.023, 0), bone),
+      part(ico(0.064, 0.058, 0.066, x - 0.005, y + 0.035, 0, 1), steel),
+      part(cyl(0.073, 0.072, 0.022, x, y + 0.03, 0, { seg: 10 }), rim),
+      part(ico(0.12, 0.065, king ? 0.19 : 0.136, -0.025, y - 0.088, 0, 1), king ? C(98, 77, 66) : C(156, 178, 176)),
     ];
-    if (king) {
-      out.push(part(cyl(0.064, 0.062, 0.03, 0, 0.665, 0, { seg: 10 }), gold), part(cone(0.04, 0.16, 0.05, 0.51, 0, { seg: 5, rx: PI }), C(206, 208, 200)));
-      for (let i = 0; i < 7; i++) { const a = (i / 7) * 2 * PI; out.push(part(cone(0.014, 0.08, Math.cos(a) * 0.06, 0.715, Math.sin(a) * 0.056, { seg: 4 }), gold)); }
-      out.push(part(box(0.012, 0.42, 0.05, 0.17, 0.22, 0), C(138, 150, 160)), part(box(0.014, 0.36, 0.01, 0.172, 0.24, 0), glow, 1), part(box(0.02, 0.018, 0.17, 0.17, 0.435, 0), gold), part(cyl(0.01, 0.01, 0.12, 0.17, 0.5, 0, { seg: 5 }), C(58, 42, 34)));
-    } else {
-      out.push(...pair((s) => [part(cone(0.02, 0.13, -0.03, 0.69, s * 0.06, { seg: 4, rx: s * 0.2 }), C(92, 138, 118))]));
-      out.push(part(box(0.36, 0.03, 0.01, 0.23, 0.24, 0.14), C(150, 168, 172)), part(box(0.28, 0.008, 0.012, 0.22, 0.24, 0.14), glow, 0.8), part(box(0.015, 0.02, 0.09, 0.05, 0.25, 0.14), C(92, 138, 118)));
+    // Join elbows to hands and knees to boots in the standing pose.
+    const link = ([a, b, c], [u, v, w], r, colour) => {
+      const dx = u - a; const dy = v - b; const dz = w - c;
+      const rod = cyl(r, r, Math.hypot(dx, dy, dz), 0, 0, 0, { seg: 6 });
+      rod.rotateZ(-Math.atan2(Math.hypot(dx, dz), dy)).rotateY(-Math.atan2(dz, dx));
+      out.push(part(rod.translate(a + dx / 2, b + dy / 2, c + dz / 2), colour));
+    };
+    const grip = king ? [0.21, 0.464, 0.03] : [0.16, 0.315, -0.137];
+    for (const s of [-1, 1]) {
+      const bare = !king && s > 0;
+      const elbow = king ? [0.092, 0.415, s * 0.155] : [0.042, 0.386, s * 0.15];
+      const hand = bare ? [0.195, 0.304, 0.18] : king && s < 0 ? [0.202, 0.525, 0.027] : grip;
+      const knee = [0.068 + s * 0.042, 0.174, s * 0.085];
+      const foot = [s * 0.072, 0.038, s * 0.103];
+      link([0, 0.51, s * 0.13], elbow, 0.03, iron);
+      link(elbow, hand, bare ? 0.014 : 0.033, bare ? bone : steel);
+      link([0, 0.3, s * 0.058], knee, 0.043, iron);
+      link(knee, foot, bare ? 0.017 : 0.035, bare ? bone : steel);
+      out.push(
+        part(octa(0.011, 0.009, 0.015, x + 0.064, y, s * 0.022), glow, 1),
+        part(ico(0.079, 0.058, 0.072, 0, y - 0.094, s * 0.13), steel),
+        part(octa(0.023, 0.033, 0.019, 0.055, y - 0.094, s * 0.16), rim),
+        part(ico(0.037, 0.032, 0.033, ...hand), bare ? bone : iron),
+        part(octa(0.045, 0.056, 0.044, ...knee), rim),
+        part(cyl(0.032, 0.04, 0.052, 0, 0.026, foot[2], { seg: 7 }).scale(1.6, 1, 1).translate(foot[0] + 0.017, 0, 0), iron),
+      );
+      if (!king) out.push(
+        part(cone(0.038, 0.19, 0.014, 0.677, s * 0.075, { seg: 4, rx: s * 0.29, rz: 0.56 }), iron),
+        part(cone(0.029, 0.18, -0.003, 0.655, s * 0.076, { seg: 4, rx: s * 0.35, rz: 0.94 }), steel),
+      );
     }
+    if (king) {
+      out.push(part(cyl(0.13, 0.21, 0.48, 0, 0, 0).scale(0.31, 1, 1).rotateZ(-0.43).translate(-0.161, 0.31, 0), cloth));
+      out.push(part(cone(0.053, 0.139, 0.093, 0.493, 0, { rx: PI, rz: 0.32 }), C(166, 170, 170)));
+      for (let i = 0; i < 8; i++) {
+        const a = i * PI / 4;
+        out.push(part(cone(0.026, i % 2 ? 0.064 : 0.122, x + 0.056 * Math.cos(a), i % 2 ? 0.67 : 0.699, 0.056 * Math.sin(a), { seg: 4 }), rim));
+      }
+      out.push(part(octa(0.014, 0.022, 0.013, 0.095, 0.652, 0), glow, 0.7));
+    } else {
+      for (let i = -2; i <= 2; i++) out.push(part(cone(0.052, 0.416 + 0.06 * (i % 2), -0.193, 0.316, i * 0.043, { seg: 4, rz: 2.39 + i * 0.07 }), cloth));
+    }
+    // Make the sword point down at the origin, then turn the whole hilt and blade together.
+    const swordPart = (g, colour, light = 0) => part(g.rotateZ(king ? 0.14 : 1.08).rotateY(king ? -0.38 : -0.58).translate(...grip), colour, light);
+    const length = king ? 0.415 : 0.315;
+    out.push(
+      swordPart(cyl(0.012, 0.012, 0.17, 0, 0.031, 0), iron),
+      swordPart(box(king ? 0.19 : 0.145, 0.025, 0.028, 0, -0.053, 0), rim),
+      swordPart(cyl(king ? 0.036 : 0.026, 0.014, length * 0.84, 0, -0.053 - length * 0.42, 0, { seg: 4 }).scale(1, 1, 0.32), C(166, 190, 195)),
+      swordPart(cyl(0.014, 0, length * 0.16, 0, -0.053 - length * 0.92, 0, { seg: 4 }).scale(1, 1, 0.32), C(211, 226, 228)),
+      swordPart(octa(0.006, length * 0.28, 0.015, 0, -0.053 - length * 0.36, 0), glow, 0.8),
+    );
     return out;
   }
 

@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The dead of the Barrow Downs
+- The Barrow King wears a fur mantle and the crown carved over his tomb. He rests both hands on his sword and crouches to swing it.
+- The Barrow-wight wears a winged helm and a torn shroud. It reaches for you with a bare hand as it draws back its chipped blade.
+
 ### The spoils of a fight are held up
 - A lord's trophy, the Hound's relic and gear a fight dropped each rise alone over the map and stay until you press **Take**, before the pick the fight pays. A trophy sits at the top of the rarity ladder. Taken, it flies to the Pack, whose button lights.
 - Trophies are listed in the Pack ("Trophies · kept for good"), each with a picture; one just won is tagged New.
