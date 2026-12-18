@@ -641,6 +641,48 @@ test('each country beast and lord has a model of its own, with every pose its fi
   }
 });
 
+test('the Barrow King and the wight lift their swords to parry and swing them through a full arc', () => {
+  for (const key of ['barrowKing', 'wight']) {
+    const geo = buildModel(key);
+    const spec = STANCES[key];
+    const { position, aGlow } = geo.attributes;
+    const moved = (name) => geo.morphAttributes.position[geo.userData.morphs.indexOf(name)];
+    // The point reaches furthest forward at full extension. Follow that same
+    // vertex and the top of the glowing inlay (below the belt at rest).
+    const strike = moved('strike');
+    const reach = (i) => position.getX(i) + strike.getX(i);
+    let tip = 0; let inlay = -1;
+    for (let i = 0; i < position.count; i++) {
+      if (reach(i) > reach(tip)) tip = i;
+      if (aGlow.getX(i) > 0.6 && position.getY(i) < 0.4 && (inlay < 0 || position.getY(i) > position.getY(inlay))) inlay = i;
+    }
+    assert.ok(inlay >= 0, `${key} has a lit blade`);
+    const at = (i, stance) => {
+      const p = [position.getX(i), position.getY(i), position.getZ(i)];
+      for (const [name, weight] of Object.entries(stanceWeights(spec, stance))) {
+        const d = moved(name);
+        p[0] += d.getX(i) * weight; p[1] += d.getY(i) * weight; p[2] += d.getZ(i) * weight;
+      }
+      return p;
+    };
+    if (key === 'barrowKing') assert.ok(Math.abs(position.getY(tip)) < 0.01, 'the King rests the point on the ground');
+    assert.ok(at(tip, -1)[1] > 0.6, `${key} lifts the point to guard`);
+    assert.ok(at(tip, 1)[0] < 0, `${key} draws it back behind the shoulder`);
+    assert.ok(at(tip, 2)[0] > 0.65, `${key} cuts out in front`);
+    // Blending two poses shortens a turning blade most at their midpoint.
+    const length = (stance) => {
+      const a = at(tip, stance); const b = at(inlay, stance);
+      return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    };
+    const full = length(0);
+    for (let i = 1; i < spec.track.length; i++) {
+      const [s] = spec.track[i];
+      assert.ok(Math.abs(length(s) - full) < 0.001, `${key} keeps the blade rigid at ${s}`);
+      assert.ok(length((s + spec.track[i - 1][0]) / 2) > full * 0.85, `${key} follows the arc into ${s}`);
+    }
+  }
+});
+
 test('the Thorn-keeper is baked in several poses: behind its shield it steps forward, striking it levels its spear out in front', () => {
   const spec = STANCES.thornKeeper;
   const geo = buildModel('thornKeeper');

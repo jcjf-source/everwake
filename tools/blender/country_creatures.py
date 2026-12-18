@@ -1,14 +1,13 @@
 """
 The creatures of the countries (src/data/enemies/countryTypes.js): the six beasts and the seven
 lords. None has a sculpted source. Each is made here, by build_models.py as it builds the pack:
-the wolves, the white bear and the dead from the sculpts already baked (sculpt.py `Donor`: their
-triangles and poses kept, recoloured and dressed), the others carved in clay on a skeleton of
-their own (sculpt.py `Creature`).
+the wolves and the white bear dressed from the sculpts already baked (sculpt.py `Donor`), the
+dead in their burial armour (barrow.py), the others carved in clay (sculpt.py `Creature`).
 
 Every one has the poses a fight asks for (src/render/countryModels.js COUNTRY_STANCES):
   sway                its idle's other pose;
-  block1, block       its guard;
-  up1, windup         what it holds while it means to strike;
+  block1.., block     its guard;
+  up1.., windup       what it holds while it means to strike;
   swing1.., strike    the blow;
   recover             on the way back from it.
 A fight is seen from the creature's left and a little from in front.
@@ -17,7 +16,8 @@ import math
 
 import numpy as np
 
-from sculpt import Creature, Dice, Donor, TAU, baked, faces_of, noise3, rot, spots, unit
+import barrow
+from sculpt import Creature, Dice, Donor, TAU, noise3, rot, spots, unit
 
 
 def palette(make_mat, prefix, colours):
@@ -176,158 +176,9 @@ def old_winter(m, make_mat):
     w.finish()
 
 
-# ---------------------------------------------------------------- the dead
-
-HAND = np.array((0.0, 0.305, 0.152))              # where the skeleton's right fist closes
-BLADE = unit((0.25, -0.135, 0.185))               # the way the sword in it pointed
-EDGE = unit(np.cross(BLADE, np.cross((0, 1, 0), BLADE)))
-
-
-def dead(m, colours, coat, wide=1.0):
-    """
-    The baked skeleton without its sword and its shield, on a skeleton of its own, so that it can be given
-    another weapon and other poses. `coat(mid, normal, rgb)` names its faces' colours.
-    """
-    bones = {
-        "root": (None, (0, 0, 0)), "hips": ("root", (-0.01, 0.31, 0)), "chest": ("hips", (-0.015, 0.40, 0)), "head": ("chest", (-0.015, 0.57, 0)),
-        "cloak": ("hips", (-0.05, 0.40, 0)), "sword": ("root", tuple(HAND)),
-    }
-    for s, z in (("R", 1), ("L", -1)):
-        bones.update({
-            f"arm{s}": ("chest", (-0.025, 0.54, z * 0.085)), f"fore{s}": (f"arm{s}", (-0.028, 0.425, z * 0.131)), f"hand{s}": (f"fore{s}", (-0.010, 0.333, z * 0.160)),
-            f"thigh{s}": ("hips", (-0.012, 0.305, z * 0.052)), f"shin{s}": (f"thigh{s}", (0.0, 0.20, z * 0.070)), f"foot{s}": (f"shin{s}", (-0.025, 0.055, z * 0.080)),
-        })
-    c = Creature(m, colours, bones)
-    for s, z in (("R", 1), ("L", -1)):
-        c.limb(f"A{s}", f"arm{s}", f"fore{s}", f"hand{s}", (-0.8, -0.25, z * 0.5), plant=False)
-        c.limb(f"L{s}", f"thigh{s}", f"shin{s}", f"foot{s}", (1.0, 0, z * 0.2))
-    c.held("sword", BLADE, EDGE)
-    c.grip("AR", "sword", (-0.010, 0.333, 0.160), turns=True)
-
-    verts, _poses, tris, rgb = baked("skeleton")
-    mid, normal = faces_of(verts, tris)
-    z, y = mid[:, 2], mid[:, 1]
-    bone = (rgb[:, 0] > 145) & (rgb[:, 0] - rgb[:, 2] > 14)
-    arms = ~bone & (((z > 0.105) & (y < 0.36)) | ((z < -0.102) & (y > 0.2) & (y < 0.47)) | ((z > 0.1) & (mid[:, 0] > 0.03) & (y < 0.4)))
-    tris, names = tris[~arms], [n for n, a in zip(coat(mid, normal, rgb), arms) if not a]
-    used = sorted({int(i) for t in tris for i in t})
-    at = {i: k for k, i in enumerate(used)}
-    verts = verts[used]
-    # Which bone holds what: the nearest, by the line each lies along.
-    lines = {"hips": ((-0.015, 0.22, 0), (-0.015, 0.37, 0)), "chest": ((-0.015, 0.40, 0), (-0.015, 0.53, 0)), "head": ((-0.01, 0.575, 0), (-0.01, 0.66, 0))}
-    for s, k in (("R", 1), ("L", -1)):
-        lines.update({
-            f"arm{s}": ((-0.025, 0.54, k * 0.095), (-0.028, 0.425, k * 0.131)), f"fore{s}": ((-0.028, 0.42, k * 0.131), (-0.010, 0.335, k * 0.160)), f"hand{s}": ((-0.008, 0.325, k * 0.158), (0.0, 0.29, k * 0.15)),
-            f"thigh{s}": ((-0.012, 0.27, k * 0.06), (0.0, 0.20, k * 0.070)), f"shin{s}": ((0.0, 0.195, k * 0.070), (-0.025, 0.06, k * 0.080)), f"foot{s}": ((-0.03, 0.03, k * 0.08), (0.04, 0.015, k * 0.085)),
-        })
-    wide_of = {"hips": 0.055, "chest": 0.055, "head": 0.045}
-    d = []
-    for name, (a, b) in lines.items():
-        a, b = np.asarray(a, float), np.asarray(b, float)
-        t = np.clip((verts - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
-        d.append(np.linalg.norm(verts - a - t[:, None] * (b - a), axis=1) - wide_of.get(name, 0.012))
-    d = np.stack(d)
-    near = np.exp(-(d - d.min(axis=0)) / 0.005)
-    weights = [{n: float(k) for n, k in zip(lines, near[:, i]) if k > 0.05} for i in range(len(verts))]
-    if wide != 1.0:
-        verts = verts * np.array((1.0, 1.0, wide))
-    c.mesh(verts, [tuple(at[int(i)] for i in t) for t in tris], names, weights)
-    return c
-
-
-def sword(c, guard, length, width, steel, hilt, rune=None, grip=0.05, thick=0.008, pommel=0.012):
-    """A straight sword in the right hand as the skeleton's was held: `guard` the half-length of its cross, `grip` how far the hilt runs back from the fist."""
-    side = np.cross(BLADE, EDGE)
-    col = c.colours
-
-    def ring(d, w, t):
-        o = HAND + BLADE * d
-        return [tuple(o + EDGE * w), tuple(o + side * t), tuple(o - EDGE * w), tuple(o - side * t)]
-    g = 0.032
-    c.m.loft([ring(g, width, thick), ring(g + length * 0.5, width * 0.86, thick * 0.9), ring(g + length * 0.88, width * 0.66, thick * 0.7), ring(g + length, 0.001, 0.001)], col[steel])
-    if rune:
-        c.m.loft([ring(g + 0.01, width * 0.2, thick * 1.12), ring(g + length * 0.45, width * 0.17, thick * 1.05), ring(g + length * 0.7, width * 0.04, thick * 0.9)], col[rune])
-    for s in (-1, 1):
-        a, b = HAND + BLADE * g, HAND + BLADE * (g + 0.012) + EDGE * s * guard
-        c.m.tube([(*a, 0.011, 0.011), (*(a + (b - a) * 0.7), 0.009, 0.009), (*b, 0.012, 0.012)], segs=5, mat=col[hilt])
-    a, b = HAND + BLADE * g, HAND - BLADE * grip
-    c.m.tube([(*a, 0.0085), (*b, 0.0085)], segs=6, mat=col["leather"])
-    c.m.sphere(tuple(b - BLADE * 0.006), (pommel,) * 3, col[hilt], subdiv=1)
-    c.hold("sword")
-
-
-def cape(c, dice, top, hem, half, colours, trail=0.04, rows=8, cols=11, tear=0.09, fold=0.012, trim=None, shoulder=0.095):
-    """A cloak hung from the shoulders down the back: `top`, `hem` its heights, `half` how far round it goes (degrees each way from the back)."""
-    front, back = [], []
-    for r in range(rows + 1):
-        t = r / rows
-        for k in range(cols + 1):
-            u = k / cols * 2 - 1
-            a = math.radians(half * (1 - 0.12 * t)) * u
-            y = top + (hem - top) * t
-            if r == rows:
-                y += dice(0, tear) + (tear * 0.5 if k % 2 else 0)
-            rx = 0.066 + trail * t + fold * t * math.cos(k * math.pi)
-            rz = shoulder + 0.045 * t + fold * t * math.cos(k * math.pi)
-            sag = 0.02 * (1 - t) ** 3
-            p = np.array((-math.cos(a) * rx - 0.012 - trail * t * 0.6, y - sag * abs(u), math.sin(a) * rz))
-            front.append(p)
-            back.append(p - np.array((-math.cos(a), 0.0, math.sin(a))) * 0.006)
-    n = cols + 1
-    faces, names = [], []
-
-    def quad(i, j, k, l, name):
-        faces.extend([(i, j, k), (i, k, l)])
-        names.extend([name, name])
-    off = len(front)
-    for r in range(rows):
-        for k in range(cols):
-            i = r * n + k
-            name = trim if trim and (r == rows - 1) else colours[(k + (r // 3)) % len(colours)]
-            quad(i, i + 1, i + n + 1, i + n, name)
-            quad(off + i, off + i + n, off + i + n + 1, off + i + 1, colours[-1])
-    for r in range(rows):
-        for k in (0, cols):
-            i = r * n + k
-            quad(i, i + n, off + i + n, off + i, colours[-1])
-    for k in range(cols):
-        i = rows * n + k
-        quad(i, i + 1, off + i + 1, off + i, colours[-1])
-
-    def weight(p):
-        t = min(1.0, max(0.0, (top - 0.03 - p[1]) / (top - hem) * 1.5))
-        return {"chest": 1 - t, "cloak": t}
-    pts = np.array(front + back)
-    c.mesh(pts, faces, names, [weight(p) for p in pts])
-
-
-def plates(c, steel, dark, trim=None, big=1.0):
-    """Armour on the dead: a mail coat, shoulder plates, sleeves, vambraces and cuisses."""
-    col, m = c.colours, c.m
-
-    def flute(a, x, y, z):
-        k = 1.0 + 0.03 * math.cos(a * 5)
-        return x * k, y, z * k
-    m.loft([m.ellipse_ring((-0.010, y, 0), rx * big, rz * big, 12, profile_fn=flute) for y, rx, rz in ((0.372, 0.060, 0.074), (0.42, 0.064, 0.078), (0.48, 0.071, 0.088), (0.53, 0.068, 0.092), (0.558, 0.048, 0.066))], col[dark], seg_mats=[col[dark], col[steel], col[steel], col[steel]])
-    if trim:
-        m.loft([m.ellipse_ring((-0.010, y, 0), rx * big, rz * big, 12) for y, rx, rz in ((0.548, 0.062, 0.08), (0.566, 0.052, 0.066))], col[trim])
-    c.hold("chest")
-    for s, k in (("R", 1), ("L", -1)):
-        for i, (dy, r) in enumerate(((0.004, 1.0), (-0.024, 0.86))):
-            m.sphere((-0.022, 0.552 + dy, k * (0.105 + i * 0.012) * big), (0.048 * r * big, 0.030 * r * big, 0.042 * r * big), col[steel if i == 0 else dark], subdiv=1, rot=(k * 0.5, 0, 0))
-        if trim:
-            m.tube([(-0.066 * big, 0.540, k * 0.118 * big, 0.006), (-0.022, 0.552, k * 0.150 * big, 0.007), (0.022 * big, 0.540, k * 0.118 * big, 0.006)], segs=4, mat=col[trim])
-        c.hold(lambda p, s=s: {f"arm{s}": 0.55, "chest": 0.45})
-        m.tube([(-0.026, 0.53, k * 0.092, 0.026 * big), (-0.028, 0.445, k * 0.124, 0.021 * big)], segs=7, mat=col[dark])
-        c.hold(f"arm{s}")
-        m.tube([(-0.026, 0.418, k * 0.134, 0.020 * big), (-0.018, 0.38, k * 0.147, 0.021 * big), (-0.011, 0.343, k * 0.157, 0.016 * big)], segs=7, mat=col[steel])
-        c.hold(f"fore{s}")
-        m.tube([(-0.010, 0.285, k * 0.056, 0.036 * big), (-0.002, 0.215, k * 0.068, 0.029 * big)], segs=7, mat=col[dark])
-        c.hold(f"thigh{s}")
-
-
 # The poses between the stations. Each costs the pack as much as the model's own shape, so there are only as many
 # as the moves need: ARM_POSES for what swings an arm through a wide arc, BODY_POSES for what moves all of a piece.
+# The swordsmen have a longer track of their own in barrow.poses.
 BODY_POSES = (
     ("sway", "idle", "SWAY", 1.0), ("block", "idle", "BLOCK", 1.0),
     ("up1", "idle", "WINDUP", 0.55), ("windup", "idle", "WINDUP", 1.0),
@@ -336,189 +187,14 @@ BODY_POSES = (
 ARM_POSES = (*BODY_POSES, ("block1", "idle", "BLOCK", 0.5), ("recover", "STRIKE", "idle", 0.5))
 
 
-def wight(m, make_mat):
-    """The Barrow-wight: dead, grave-pale, in a warrior's rotted mail, its long cloak in ribbons and a cold light in its eyes."""
-    c = palette(make_mat, "wt", {
-        "bone": ((164, 182, 178),), "bone_hi": ((206, 218, 208),), "bone_dark": ((104, 122, 122),), "hollow": ((20, 28, 32),),
-        "steel": ((136, 152, 152), 0.0, 0.5, 0.3), "mail": ((78, 92, 98), 0.0, 0.6, 0.3), "rust": ((104, 78, 58), 0.0, 0.8, 0.2), "bronze": ((92, 138, 118), 0.0, 0.6, 0.3),
-        "cloth": ((166, 178, 170),), "cloth_dark": ((108, 124, 124),), "leather": ((54, 44, 38),), "eye": ((150, 255, 226), 1.0), "blade": ((150, 168, 172), 0.0, 0.35, 0.6), "rune": ((120, 240, 214), 0.8),
-    })
+# ---------------------------------------------------------------- the dead
 
-    def coat(mid, normal, rgb):
-        lum = rgb.mean(axis=1)
-        warm = rgb[:, 0] - rgb[:, 2]
-        out = []
-        for p, l, w in zip(mid, lum, warm):
-            if p[1] > 0.55 and l < 90 and p[0] > 0.015 and 0.598 < p[1] < 0.642 and abs(p[2]) < 0.034:
-                out.append("hollow")
-            elif l > 205:
-                out.append("bone_hi")
-            elif l > 130 and w > 14:
-                out.append("bone")
-            elif l > 100 and w > 14:
-                out.append("bone_dark")
-            elif 0.15 < p[1] < 0.37 and l < 100:
-                out.append("cloth_dark" if l < 60 else "cloth")
-            else:
-                out.append("mail" if l < 80 else "steel" if w < 22 else "rust")
-        return out
-    w = dead(m, c, coat)
-    dice = Dice(5)
-    plates(w, "steel", "mail")
-    # The helm: a ridge over the crown, a nasal, brow bronze and mail hanging from it to the shoulders.
-    m.tube([(0.050, 0.640, 0, 0.008, 0.006), (0.036, 0.688, 0, 0.011, 0.007), (-0.008, 0.712, 0, 0.013, 0.008), (-0.05, 0.69, 0, 0.011, 0.007), (-0.066, 0.64, 0, 0.007, 0.006)], segs=5, mat=c["bronze"])
-    m.tube([(0.054, 0.652, 0, 0.007, 0.006), (0.060, 0.606, 0, 0.004, 0.007)], segs=4, mat=c["bronze"])
-    for s in (-1, 1):
-        m.tube([(0.052, 0.648, 0, 0.006), (0.034, 0.642, s * 0.040, 0.007), (-0.01, 0.634, s * 0.053, 0.006), (-0.055, 0.63, s * 0.03, 0.006)], segs=4, mat=c["bronze"])
-        m.sphere((0.041, 0.621, s * 0.0185), (0.010, 0.0085, 0.0095), c["eye"], subdiv=1)
-        # A swept wing of iron on each side of the helm: the silhouette that is not the skeleton's.
-        for i, (h, b) in enumerate(((0.135, 0.05), (0.105, 0.075), (0.07, 0.095))):
-            w.lock((-0.012 - i * 0.014, 0.640 - i * 0.006, s * 0.052), (-b * 4.2, h * 5.5, s * 0.16), h, 0.030, "steel" if i else "bronze", out=(-1, 0, 0), curl=0.16, thick=0.35)
-    w.hold("head")
-    m.loft([m.ellipse_ring((-0.016, y, 0), rx, rz, 11) for y, rx, rz in ((0.545, 0.074, 0.084), (0.585, 0.058, 0.060), (0.618, 0.050, 0.052))], c["mail"], cap_start=False, cap_end=False)
-    w.hold(lambda p: {"head": 0.5, "chest": 0.5} if p[1] < 0.57 else {"head": 1.0})
-    cape(w, dice, 0.555, 0.045, 98, ["cloth", "cloth_dark", "cloth"], trail=0.085, tear=0.13, fold=0.012)
-    # Ribbons of the cloak torn loose, and a belt with a bronze clasp.
-    for i in range(9):
-        u = -0.11 + i * 0.0275
-        w.lock((-0.115 - 0.03 * math.cos(u * 12), 0.20 + dice(-0.03, 0.05), u), (-0.35 + dice(-0.1, 0.1), -1, u * 1.2), dice(0.13, 0.19), 0.026, "cloth" if i % 2 else "cloth_dark", out=(-1, 0, 0), curl=0.1, thick=0.2)
-    w.hold("cloak")
-    m.box((0.02, 0.034, 0.04), (0.056, 0.335, 0), c["bronze"], bevel=0.006)
-    w.hold("hips")
-    sword(w, 0.048, 0.37, 0.017, "blade", "bronze", rune="rune")
-    w.station("base", {
-        "move:hips": (0, -0.008, 0), "hips": (0, -8, 0), "chest": (0, 6, -9), "head": (0, 6, 4), "cloak": (0, 0, -2),
-        "move:sword": (0.035, 0.0, 0.005), "aim:sword": (0.80, -0.50, -0.10), "edge:sword": (0.5, 0.8, 0.1),
-        "at:LR": (0.045, 0, 0.01), "at:LL": (-0.04, 0, -0.005), "at:AL": (0.03, 0.02, -0.005),
-    })
-    w.station("SWAY", {"move:hips": (0, -0.013, 0.004), "chest": (0, 8, -11), "head": (0, 12, 5), "cloak": (2, 0, -6), "move:sword": (0.035, -0.008, 0.004), "at:AL": (0.034, 0.012, -0.009)})
-    # Its parry: the blade upright before it, the other hand laid along the flat.
-    w.station("BLOCK", {
-        "move:hips": (-0.035, -0.04, 0), "hips": (0, -14, 0), "chest": (0, -6, -8), "head": (0, 14, 6), "cloak": (0, 0, 6),
-        "move:sword": (0.095, 0.075, -0.085), "aim:sword": (0.12, 1.0, -0.30), "edge:sword": (1, 0, 0.3),
-        "at:LR": (0.07, 0, 0.01), "at:LL": (-0.085, 0, -0.01), "at:AL": (0.125, 0.205, 0.085),
-    })
-    w.station("WINDUP", {
-        "move:hips": (-0.03, -0.012, 0), "hips": (0, -22, 2), "chest": (0, -22, 6), "head": (0, 36, -6), "cloak": (0, 0, -10),
-        "move:sword": (-0.035, 0.345, -0.03), "aim:sword": (-0.78, 0.62, 0.12), "edge:sword": (-0.6, -0.7, 0),
-        "at:LR": (-0.06, 0, 0.02), "at:LL": (0.06, 0, -0.01), "at:AL": (0.12, 0.14, 0.0), "free:LR": 0.0,
-    })
-    w.station("OVER", {
-        "move:hips": (0.04, -0.015, 0), "hips": (0, -4, -3), "chest": (0, 4, -4), "head": (0, 4, 0), "cloak": (0, 0, -24),
-        "move:sword": (0.12, 0.35, -0.08), "aim:sword": (0.40, 0.92, 0.05), "edge:sword": (0.9, -0.4, 0),
-        "at:LR": (0.06, 0.03, 0.01), "at:LL": (0.03, 0, -0.01), "at:AL": (0.03, 0.05, -0.02),
-    })
-    w.station("STRIKE", {
-        "move:hips": (0.095, -0.055, 0), "hips": (0, 14, -6), "chest": (0, 22, -20), "head": (0, -20, 14), "cloak": (0, 0, -34),
-        "move:sword": (0.25, 0.065, -0.125), "aim:sword": (0.86, -0.50, -0.12), "edge:sword": (0.5, 0.86, 0),
-        "at:LR": (0.20, 0, 0.0), "at:LL": (-0.03, 0, -0.01), "at:AL": (-0.10, 0.07, -0.04),
-    })
-    w.poses(ARM_POSES)
-    w.finish()
+def wight(m, make_mat):
+    barrow.build(m, palette(make_mat, "wt", barrow.WIGHT), king=False)
 
 
 def barrow_king(m, make_mat):
-    """The Barrow King: crowned, bearded, wrapped in a king's furs and a mantle gone the colour of old blood, both hands on a greatsword that stands as high as his breast."""
-    c = palette(make_mat, "bk", {
-        "bone": ((176, 180, 162),), "bone_hi": ((218, 216, 194),), "bone_dark": ((112, 114, 104),), "hollow": ((16, 18, 20),),
-        "steel": ((78, 82, 92), 0.0, 0.42, 0.5), "mail": ((46, 48, 58), 0.0, 0.5, 0.45), "gold": ((214, 166, 72), 0.0, 0.35, 0.6), "gold_dark": ((142, 104, 48), 0.0, 0.5, 0.5),
-        "cloth": ((112, 28, 36),), "cloth_dark": ((62, 16, 26),), "leather": ((58, 42, 34),), "fur": ((58, 54, 56),), "fur_hi": ((132, 126, 120),), "beard": ((206, 208, 200),), "beard_dark": ((158, 162, 158),),
-        "eye": ((120, 255, 206), 1.0), "gem": ((96, 255, 196), 0.9), "blade": ((138, 150, 160), 0.0, 0.32, 0.6), "rune": ((104, 255, 200), 1.0),
-    })
-
-    def coat(mid, normal, rgb):
-        lum = rgb.mean(axis=1)
-        warm = rgb[:, 0] - rgb[:, 2]
-        out = []
-        for p, l, w in zip(mid, lum, warm):
-            if p[1] > 0.55 and l < 90 and p[0] > 0.015 and 0.598 < p[1] < 0.642 and abs(p[2]) < 0.034:
-                out.append("hollow")
-            elif l > 205:
-                out.append("bone_hi")
-            elif l > 130 and w > 14:
-                out.append("bone")
-            elif l > 100 and w > 14:
-                out.append("bone_dark")
-            elif 0.15 < p[1] < 0.37 and l < 100:
-                out.append("cloth_dark" if l < 60 else "cloth")
-            elif p[1] > 0.6:
-                out.append("mail")
-            else:
-                out.append("steel" if l > 70 else "mail")
-        return out
-    w = dead(m, c, coat)
-    dice = Dice(9)
-    plates(w, "steel", "mail", trim="gold", big=1.16)
-    # The crown: a band with tall points, the front one tallest, and a stone that still burns.
-    m.loft([m.ellipse_ring((-0.006, y, 0), rx, rz, 14) for y, rx, rz in ((0.642, 0.062, 0.056), (0.668, 0.064, 0.058))], c["gold_dark"])
-    for i in range(9):
-        a = i / 9 * TAU
-        h = 0.115 if i == 0 else 0.085 if i % 2 == 0 else 0.062
-        p = np.array((-0.006 + math.cos(a) * 0.062, 0.655, math.sin(a) * 0.056))
-        w.lock(p, (math.cos(a) * 0.22, 1, math.sin(a) * 0.22), h, 0.030 if i % 2 == 0 else 0.022, "gold", out=(-math.cos(a), 0, -math.sin(a)), curl=0.02, thick=0.4)
-    m.sphere((0.058, 0.662, 0), (0.010, 0.016, 0.012), c["gem"], subdiv=1)
-    for s in (-1, 1):
-        m.sphere((0.041, 0.621, s * 0.0185), (0.011, 0.0085, 0.010), c["eye"], subdiv=1)
-    # The beard, and hair falling from under the crown.
-    for i in range(15):
-        u = (i % 5 - 2) / 2
-        row = i // 5
-        w.lock((0.052 - abs(u) * 0.014 - row * 0.008, 0.588 - row * 0.012, u * 0.030), (0.32 - row * 0.1, -1, u * 0.28), dice(0.12, 0.16) * (1.35 - 0.4 * abs(u)), 0.026, "beard" if (i + row) % 2 else "beard_dark", out=(-1, 0, 0), curl=0.22, thick=0.5)
-    for i in range(10):
-        a = math.radians(95 + i * 19)
-        w.lock((-0.01 + math.cos(a) * 0.052, 0.60, math.sin(a) * 0.050), (math.cos(a) * 0.35, -1, math.sin(a) * 0.45), dice(0.09, 0.13), 0.030, "beard_dark" if i % 2 else "beard", out=(0, 0, 0.01), curl=0.05, thick=0.4)
-    w.hold("head")
-    # Furs about the shoulders.
-    for r in range(3):
-        for i in range(19 - r):
-            a = math.radians(42 + i * (276 / (18 - r)))
-            rx, rz = 0.072 + r * 0.013, 0.102 + r * 0.021
-            w.lock((-0.016 + math.cos(a) * rx, 0.580 - r * 0.018, math.sin(a) * rz), (math.cos(a) * 0.9, -0.72 - 0.1 * r, math.sin(a) * 0.9), dice(0.052, 0.074), 0.038, "fur_hi" if (r == 0 and dice() > 0.35) or dice() > 0.75 else "fur", out=(-math.cos(a), 1, -math.sin(a)), curl=-0.1, thick=0.6)
-    w.hold("chest")
-    cape(w, dice, 0.565, 0.02, 112, ["cloth", "cloth_dark", "cloth"], trail=0.12, rows=9, cols=13, tear=0.05, fold=0.016, trim="gold_dark", shoulder=0.112)
-    # A long tabard before and behind, and a belt of gold plates.
-    for i in range(5):
-        u = (i - 2) * 0.026
-        w.lock((0.058 - abs(u) * 0.2, 0.345, u), (0.10, -1, u * 1.2), 0.22 - abs(i - 2) * 0.018, 0.036, "cloth" if i % 2 == 0 else "cloth_dark", out=(1, 0, 0), curl=0.04, thick=0.3)
-    for i in range(12):
-        a = i / 12 * TAU
-        m.box((0.012, 0.030, 0.034), (-0.012 + math.cos(a) * 0.072, 0.350, math.sin(a) * 0.088), c["gold" if i % 2 == 0 else "gold_dark"], rot=(0, -a, 0), bevel=0.004)
-    w.hold("hips")
-    for s, k in (("R", 1), ("L", -1)):
-        m.tube([(-0.02, 0.165, k * 0.074, 0.037), (-0.026, 0.095, k * 0.08, 0.030)], segs=7, mat=c["steel"])
-        m.sphere((0.016, 0.200, k * 0.071), (0.022, 0.026, 0.024), c["gold_dark"], subdiv=1)
-        w.hold(f"shin{s}")
-    sword(w, 0.082, 0.475, 0.027, "blade", "gold", rune="rune", grip=0.105, thick=0.010, pommel=0.019)
-    w.grip("AL", "sword", HAND - BLADE * 0.062 + np.array((0.0, 0.02, 0.0)))
-    # He stands with the point of it on the ground before him and both hands on the hilt.
-    w.station("base", {
-        "move:hips": (-0.01, -0.004, 0), "chest": (0, 0, -3), "head": (0, 0, 2), "cloak": (0, 0, -1),
-        "move:sword": (0.150, 0.202, -0.145), "aim:sword": (0.03, -1.0, 0.0), "edge:sword": (0, 0, 1),
-        "at:LR": (0.01, 0, 0.018), "at:LL": (-0.01, 0, -0.018), "pole:AR": (0.3, 0, 0.9), "pole:AL": (0.3, 0, -0.9),
-    })
-    w.station("SWAY", {"move:hips": (-0.01, -0.008, 0), "chest": (0, 2, -5), "head": (0, 9, 3), "cloak": (1, 0, -4)})
-    w.station("BLOCK", {
-        "move:hips": (-0.03, -0.035, 0), "hips": (0, -10, 0), "chest": (0, -4, -7), "head": (0, 10, 4), "cloak": (0, 0, 5),
-        "move:sword": (0.070, 0.080, -0.085), "aim:sword": (0.16, 1.0, -0.42), "edge:sword": (1, 0, 0.3),
-        "at:LR": (0.06, 0, 0.02), "at:LL": (-0.08, 0, -0.02), "pole:AR": (0, -0.4, 0.8), "pole:AL": (0, -0.4, -0.8),
-    })
-    w.station("WINDUP", {
-        "move:hips": (-0.03, 0.0, 0), "hips": (0, -10, 4), "chest": (0, -10, 10), "head": (0, 18, -10), "cloak": (0, 0, -10),
-        "move:sword": (0.02, 0.39, -0.145), "aim:sword": (-0.85, 0.50, 0.12), "edge:sword": (-0.5, -0.85, 0),
-        "at:LR": (-0.07, 0, 0.02), "at:LL": (0.06, 0, -0.015), "pole:AR": (0.8, 0.2, 0.9), "pole:AL": (0.8, 0.2, -0.9),
-    })
-    w.station("OVER", {
-        "move:hips": (0.03, -0.01, 0), "hips": (0, 0, -2), "chest": (0, 0, -2), "head": (0, 2, 0), "cloak": (0, 0, -22),
-        "move:sword": (0.13, 0.36, -0.145), "aim:sword": (0.42, 0.92, 0.0), "edge:sword": (0.9, -0.4, 0),
-        "at:LR": (0.06, 0.03, 0.01), "at:LL": (0.03, 0, -0.015), "pole:AR": (0, -0.2, 0.9), "pole:AL": (0, -0.2, -0.9),
-    })
-    w.station("STRIKE", {
-        "move:hips": (0.08, -0.05, 0), "hips": (0, 4, -8), "chest": (0, 6, -20), "head": (0, -4, 14), "cloak": (0, 0, -32),
-        "move:sword": (0.26, 0.055, -0.145), "aim:sword": (0.84, -0.54, 0.0), "edge:sword": (0.54, 0.84, 0),
-        "at:LR": (0.19, 0, 0.01), "at:LL": (-0.04, 0, -0.015), "pole:AR": (0, -0.5, 0.9), "pole:AL": (0, -0.5, -0.9),
-    })
-    w.poses(ARM_POSES)
-    w.finish()
+    barrow.build(m, palette(make_mat, "bk", barrow.KING), king=True)
 
 
 # ---------------------------------------------------------------- stags
