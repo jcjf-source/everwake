@@ -760,9 +760,11 @@ function buildBattle(state) {
     const plain = spec.spell
       ? Math.max(1, spec.bonus + player.focus + found)
       : damageOf(player.attack + player.might + spec.bonus + found, spec.pierce ? 0 : def.defense);
-    // A standing stone (data/enemies.js `trait`): a spell does half as much on each hit, rounded up.
+    // A standing stone (data/enemies.js `trait`): a spell does half as much on each hit, rounded up. So does one
+    // on a shrouded enemy: an elite's affix (data/elites.js), or the turn a step shrouds it (data/enemies.js `shroud`).
     const stone = trait?.id === 'standingStone';
-    const dulled = stone && spec.spell ? Math.floor(plain / 2) : 0;
+    const shrouded = trait?.id === 'shrouded' || e.affixes.includes('shrouded');
+    const dulled = (stone || shrouded) && spec.spell ? Math.floor(plain / 2) : 0;
     const each = Math.max(1, plain - scattered - dulled);
     let block = spec.pierce || spec.sunder ? 0 : e.block + hide;
     // (No further than the phase it is in: `floorOf`.)
@@ -788,7 +790,7 @@ function buildBattle(state) {
     const armour = spec.spell || spec.pierce ? 0 : def.defense;
     const sum = {
       power, armour, each, hits, blocked,
-      ...(spec.spell ? { spell: true } : {}), ...(each > power - armour - scattered - dulled ? { floor: true } : {}), ...(scattered ? { scattered } : {}), ...(dulled ? { dulled } : {}),
+      ...(spec.spell ? { spell: true } : {}), ...(each > power - armour - scattered - dulled ? { floor: true } : {}), ...(scattered ? { scattered } : {}), ...(dulled ? { dulled, ...(stone ? {} : { shrouded: true }) } : {}),
       ...(weak > open ? { exposed: weak - open } : {}), ...(weak && open ? { open } : {}), ...(broke ? { shattered: broke } : {}),
       ...(hide ? { hide } : {}), ...(over ? { over } : {}), ...(edge && hits ? { edge } : {}),
     };
@@ -875,7 +877,14 @@ function buildBattle(state) {
     // (A thick hide's block is taken up as the blow lands: what the blow doesn't use stays until its turn.)
     if (!spec.pierce) e.block = Math.max(0, e.block + (blow.hide ?? 0) - blow.blocked);
     if (!again) e.struck = cap((e.struck ?? 0) + 1);
-    return wound(e, blow.damage, { type: 'battleStrike', card, ...bar, id: e.id, enemy: e.type, ...blow });
+    const events = wound(e, blow.damage, { type: 'battleStrike', card, ...bar, id: e.id, enemy: e.type, ...blow });
+    // One that drinks light (data/enemies.js `trait`): a spell that strikes it and leaves it standing feeds it, once a play.
+    const t = ENEMY_TYPES[e.type].trait;
+    if (spec.spell && !again && t?.id === 'drinksLight' && e.health > 0) {
+      e.rage = cap(e.rage + t.rage);
+      events.push({ type: 'battleEnemyRoar', id: e.id, enemy: e.type, trait: 'drinksLight', card, ...bar, rage: t.rage, total: e.rage });
+    }
+    return events;
   }
 
   /** You have taken up block (a card's, or Guard's: `card` null) while a provoked enemy (data/enemies.js `trait`) shows an attack: its attack grows for the rest of the fight. */
@@ -963,7 +972,8 @@ function buildBattle(state) {
       if (wakeful) events.push({ type: 'battleResisted', card, id: e.id, enemy: e.type, status: 'staggered' });
       else add('staggered', c.stagger);
     }
-    if (c.burn) { if (trait === 'standingStone') resist('burn'); else add('burn', c.burn + rules.burnPlus); }
+    // (A fireborn one, data/enemies.js: a thing of live coal has nothing left to burn.)
+    if (c.burn) { if (trait === 'standingStone' || ENEMY_TYPES[e.type].fireborn) resist('burn'); else add('burn', c.burn + rules.burnPlus); }
     if (c.lull) {
       if (wakeful || sleepless(e.type)) events.push({ type: 'battleResisted', card, id: e.id, enemy: e.type, status: 'lulled' });
       else {

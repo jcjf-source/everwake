@@ -57,7 +57,7 @@ function standBeside(game, e) {
 const roomBeside = (game, e, n = 1) => hexNeighbors(e.position).filter((h) => world.isWalkable(h) && !game.enemies.at(h) && !world.poiAt(h)).length >= n;
 
 test('affixes and ranks are valid: champions are rarer, stronger and better rewarded, and both commoner further out', () => {
-  assert.deepEqual(AFFIX_IDS, ['enraged', 'warded', 'vengeful', 'wakeful', 'hushed', 'rallying']);
+  assert.deepEqual(AFFIX_IDS, ['enraged', 'warded', 'vengeful', 'wakeful', 'hushed', 'rallying', 'shrouded']);
   for (const id of AFFIX_IDS) assert.ok(AFFIXES[id].name && AFFIXES[id].about, id);
   assert.equal(affixDef('nope'), null);
   assert.equal(affixDef('toString'), null);

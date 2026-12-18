@@ -5,6 +5,30 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### What stands against spells, and a threat word that reads the build
+From a playtest (2026-12-18): a hatchet build with one Wildfire walked over the Barrow Downs, and the Barrow King read "beyond you" before falling in five turns. Spells went round almost everything (armour, a parry, a thick hide, a wight's second rising, a vengeful elite), and the word saw only health, attack, defence and a count of techniques.
+- **Shrouded** (a new elite affix, beyond the Inner Wilds): spells do half as much against it, rounded up. Steel, Bleed and Burn are untouched. About one ranked enemy in seven carries it there, in place of the affix it would have had, so the other affixes of an existing world stay as they were. Badge "Spells ½"; the sum under a blow says "− 3 shrouded".
+- **A shrouded turn.** The Mirelurk and Old Sallow are Shrouded for the turn they sink: the chip is on the plate that turn. Cast on their other turns.
+- **The Wisp drinks light.** Each spell that strikes it and leaves it standing gives it 2 more attack for the rest of the fight, so its blast grows. Put it out with steel.
+- **The fireborn can't be made to burn:** Cinderlings and the Kilnheart. A spell's own harm still lands; the Burn does not take ("Won't burn"). Their plates say so.
+- **The threat word reads the build** (`systems/threat.js buildShape`): the share of your blows that are spells (past armour, a stance and a thick hide; halved by a shroud; fed to a wisp), your deck's Burn (none on the fireborn), rarer and honed techniques counting for more, and the rules of gear and relics (Guard's block, Ward, thorns, the first strike twice, more cards, a card fewer drawn). A deck of common techniques under no rules reads exactly as before.
+- **Measured** (battle lab, `--words`; a fight's word is right when it matches what the fight cost the neutral bot):
+  - the playtest build, 88 fights: read right 31 before, 67 after; more than a word out 7 before, 1 after. The Barrow King reads "beneath you" where he read "beyond you" (he costs it a quarter of its health: a word easy).
+  - the lab's own decks, 515 fights: 360 right before, 358 after; more than a word out 6 before, 2 after. No better and no worse for an ordinary deck.
+  - the new rules in the lab (60 seeds, reader): a caster against a Mirelurk guard 12% → 19% of its health, a Cinderling 10% → 16%, Old Sallow 66% → 74%, the Kilnheart 93% won at 117% → 83% won at 128%. The built deck (two Cinders) against the Kilnheart: 98% at 86% → 93% at 113%. A striker is unchanged everywhere. The Kilnheart is the one to watch.
+- **The expedition sim** (`npm run sim:power`, three strategies × 6 worlds × 8 expeditions, the rarest technique picked; before on main, after on this branch; cost is health lost plus healing used):
+  - before, 1,358 fights: an ordinary fight cost 5% of health in the Inner Wilds, 10% in the Mid, 15% in the Deep; a guard 10 to 14%, an elite 11 to 25%, a lord 30 to 41%. The word shown: beneath you 4%, a fair fight 11%, dangerous 29%, beyond you 44% (and 85% of those were won). Expeditions ended in defeat: cautious 1 of 48, greedy 9 of 48, rusher 20 of 48.
+  - after, 1,508 fights: ordinary fights 5%, 10%, 16%. The word shown: beneath you 7%, a fair fight 15%, dangerous 36%, beyond you 55% (65% won): each word now costs nearer what it says. The bots, reading their own builds, go further: 245 ordinary deep fights against 145, 48 deep elites against 21, 50 lords and keepers fought against 36. Defeats: cautious 0, greedy 11, rusher 20 of 48 each.
+  - the changed beasts, before → after: Mirelurk 8% → 9%, Wisp 17% → 17% (won 95% → 88%), Cinderling 17% → 20%.
+  - what a build holds (after): an epic technique mastered in 33% of runs after expedition 3 and 72% after expedition 4; epic gear worn in 39% and 50%; a legendary in 1 run in 10 at most. On the first step into a mid country (expedition 2 to 5) the bot has 34 to 36 health and 4 to 6 mastered techniques.
+  - These are bots, 18 runs a side, and the after bots choose different fights, so the two sides are not a controlled comparison.
+- **Not changed, and why: what mid and deep enemies are worth** (`TIERS`). Tried in the lab (+50% on the mid and deep bonuses): an ordinary mid fight went from 19% to 28% of a weak deck's health and from 2% to 2% of the playtest deck's. A flat raise falls on the weak deck. What makes a strong build walk over the mid lands is how early its pieces arrive (below), not what the beasts there are worth.
+- **Tools:**
+  - `npm run sim:power` (new, `tools/sim/power.mjs`): the expedition sim's policy over seeded worlds, recording every fight (where, what kind, the word shown, how it ended, and its cost: health lost plus healing used) and the build after every expedition and on the first step into each country. `--report` reads its files.
+  - the sim's policy can pick the rarest technique offered (`sceneChoice { picks: 'rarest' }`; `sim:power` does; `npm run sim` still takes the first).
+  - the battle lab: a `playtest` deck; `--decks a,b` for `--wilds` and `--words`; `--words --save f` / `--load f` to refit the word against fights already played; `--no-build`; a said-against-was table.
+- No save change: no enemy is placed anew and nothing new is saved.
+
 ### The dead of the Barrow Downs
 - The Barrow King wears a fur mantle and the crown carved over his tomb. He rests both hands on his sword and crouches to swing it.
 - The Barrow-wight wears a winged helm and a torn shroud. It reaches for you with a bare hand as it draws back its chipped blade.

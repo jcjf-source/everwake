@@ -103,6 +103,7 @@ const SHORT = Object.freeze({
   wakeful: 'it can’t be slept or staggered',
   hushed: 'your loud cards are twice as loud',
   rallying: 'it brings its kin',
+  shrouded: 'spells do half against it',
 });
 const shortAbout = (id) => SHORT[id] ?? AFFIXES[id]?.about ?? '';
 

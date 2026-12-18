@@ -330,6 +330,13 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 ## Finding remains (2026-12-17)
 - [x] Mark every recovery hex with a small light and arrow. Keep the marker in place through rotation and zoom, distinguish nearby graves on the recovery buttons and clear each marker when its pack is recovered.
 
+## What stands against spells, and a word that reads the build (2026-12-18)
+- [x] A Shrouded elite affix beyond the Inner Wilds (spells do half), a shrouded turn for the Mirelurk and Old Sallow, a Wisp that drinks light, and Cinderlings and the Kilnheart that can't be made to burn.
+- [x] The threat word reads the build: spells, Burn, rarer and honed techniques, and the rules of gear and relics.
+- [x] `npm run sim:power`: every fight's cost and the build as the expeditions go by.
+- [ ] Not done, for the owner to choose: how early a build's strong pieces arrive (epic techniques and gear in the Inner and Mid Wilds), and an affix that caps what one turn can take from an enemy. A flat raise of mid and deep enemies was measured and left out: it falls on the weak deck.
+- [ ] Not checked in a browser: the Shrouded badge and glyph, the shrouded turn's chip, "Won't burn" on a Cinderling.
+
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.
 2. Work only on the selected task and its necessary dependencies. If a dependency is missing, stop and report it rather than building unrelated features.

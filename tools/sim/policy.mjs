@@ -13,7 +13,7 @@ import { findPath } from '../../src/world/pathfinding.js';
 import { DIRECTIONS, hexDistance, hexEquals, hexKey, hexNeighbor } from '../../src/world/hex.js';
 import { TERRAIN } from '../../src/data/terrain.js';
 import { WAKE_BANDS } from '../../src/data/expeditionTuning.js';
-import { battleCardDef } from '../../src/data/battleCards.js';
+import { battleCardDef, RARITIES } from '../../src/data/battleCards.js';
 import { ENEMY_TYPES } from '../../src/data/enemies.js';
 import { ITEMS, itemDef, slotOf } from '../../src/data/items.js';
 import { planRoute } from '../../src/systems/movement.js';
@@ -620,6 +620,9 @@ function nookChoice(game, strategy) {
   return choose(strategy?.rush && share >= 0.8 && sleeper.beast !== 'bear' ? 1 : 0);
 }
 
+/** Of the choice indexes `at`, the one whose card (`idOf(i)`) is rarest; the first of equals. */
+const rarest = (at, idOf) => at.reduce((best, i) => (RARITIES.indexOf(battleCardDef(idOf(i))?.rarity) > RARITIES.indexOf(battleCardDef(idOf(best))?.rarity) ? i : best), at[0]);
+
 /**
  * The option the sim takes in a site's scene: the first it can take that
  * isn't a gamble while health is under half, else the first it can take;
@@ -631,7 +634,7 @@ function nookChoice(game, strategy) {
  * turning home, or while under half health with nothing safe to take,
  * unless the site holds something the Workshop wants.
  */
-export function sceneChoice(game, { mastery = true, strategy = null } = {}) {
+export function sceneChoice(game, { mastery = true, strategy = null, picks = 'first' } = {}) {
   const beside = nookChoice(game, strategy);
   if (beside) return beside;
   // A mastery pick (systems/deck.js): the first technique offered, or none when the run is played without mastery.
@@ -639,6 +642,11 @@ export function sceneChoice(game, { mastery = true, strategy = null } = {}) {
     if (!mastery) return { type: 'eventPick', choice: null };
     // Mastery ranks: with four or more mastered (or no place left), a rank-up first, else the first offered.
     const choices = scenePick(game).choices;
+    // `picks: 'rarest'`: the rarest technique not yet mastered, as a player building a deck would.
+    if (picks === 'rarest') {
+      const fresh = choices.map((c, i) => (isMastered(game, c.master) ? -1 : i)).filter((i) => i >= 0);
+      if (fresh.length) return { type: 'eventPick', choice: rarest(fresh, (i) => choices[i].master) };
+    }
     const ranks = choices.map((c, i) => (isMastered(game, c.master) ? i : -1)).filter((i) => i >= 0);
     const many = (game.progress.mastered ?? []).length >= 4 || masteryLeft(game) === 0;
     return { type: 'eventPick', choice: many && ranks.length ? ranks[0] : choices.findIndex((c) => !isMastered(game, c.master)) >= 0 ? choices.findIndex((c) => !isMastered(game, c.master)) : 0 };
@@ -648,6 +656,8 @@ export function sceneChoice(game, { mastery = true, strategy = null } = {}) {
   if (offer && offer.pool === 'cut') return { type: 'eventPick', choice: null };
   // The way further in: on while in good health, else out.
   if (offer && offer.pool === 'rooms') return { type: 'eventPick', choice: game.player.health >= 0.6 * game.player.maxHealth ? 0 : null };
+  // A technique pick: the first offered, or (`picks: 'rarest'`) the rarest, the first of those.
+  if (offer && offer.pool === 'technique' && picks === 'rarest') return { type: 'eventPick', choice: rarest(offer.choices.map((_, i) => i), (i) => offer.choices[i].technique) };
   if (offer && (offer.pool === 'technique' || offer.pool === 'hone')) return { type: 'eventPick', choice: 0 };
   if (offer) {
     const low = game.player.health < 0.5 * game.player.maxHealth;
