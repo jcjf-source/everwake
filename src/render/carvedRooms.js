@@ -11,6 +11,7 @@
  * bays against their walls), and what glowed still glows. They are flat-shaded and made of plain solids: bevelled
  * blocks, prisms, turned shapes, each of one colour, so that the detail is in the shape.
  */
+import { ruinProps } from './ruinProps.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { noise, odd, put, rock, sway, warp, TAU } from './sculpt.js';
 
@@ -776,6 +777,7 @@ export function carvedRooms(kit) {
   }
 
   return {
+    ...ruinProps({ P, B, X, col, wood, stone, ico, lathe, prism, frus, move, candle, tableBoards, chunk, flame }),
     salvageStash, interiorAltar, pew, sarcophagus: () => sarcophagus(false), sarcophagusOpen: () => sarcophagus(true),
     bedroll, shelf, crates, ruinBrazier, fallenBeam, weaponRack, guardTable, patrolTable, heartAltar, urns, candles, woodStack,
   };

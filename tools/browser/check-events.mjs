@@ -9,8 +9,8 @@
  *    an outcome, and the panel closes when the scene ends;
  *  - taps (touch on phones) take options; the panel fits the viewport
  *    with no sideways scroll; no console errors;
- *  - a real ruins scene (W03), from a game prepared in Node beside Inner or Mid
- *    Wilds ruins: Search opens the scene of the event the site draws; a
+ *  - a real ruins scene (W03), from a game walked to its first room in
+ *    Node (check:ruin covers walking there in a browser). The scene matches the site, a
  *    reload resumes it; an option's outcome lists what it did, and the
  *    readout tells it once the panel closes; a fight option's Continue is
  *    "Fight" and opens the battle scene;
@@ -22,10 +22,12 @@
  */
 import { startSession, VIEWPORTS } from './cdp.mjs';
 import { createWorld } from '../../src/world/world.js';
-import { createGame } from '../../src/core/game.js';
+import { createGame, createTurnSystem } from '../../src/core/game.js';
 import { serializeGame } from '../../src/systems/persistence.js';
 import { SAVE_KEY } from '../../src/systems/saveSlot.js';
-import { siteEventOf } from '../../src/systems/sites.js';
+import { createCombatReactions } from '../../src/systems/battleFlow.js';
+import { useSite } from '../../tests/helpers/interior.js';
+import { siteEventOf, sceneEvent } from '../../src/systems/sites.js';
 import { sightRadiusOf } from '../../src/systems/expedition.js';
 import { EVENTS } from '../../src/data/events.js';
 import { tierOf } from '../../src/world/tiers.js';
@@ -37,8 +39,8 @@ const world = createWorld('everwake', R);
 const fights = (o) => o.outcomes.some((x) => x.effects.some((e) => 'battle' in e));
 
 /**
- * A new game standing beside Inner or Mid Wilds ruins (enemies near it gone), as a
- * save: the first ruins whose event `want` accepts. `{ text, id }`.
+ * A game in the first wing of an Inner or Mid Wilds ruin, before choosing.
+ * Walk there through the turn system so the scene and the save are genuine.
  */
 function ruinsSave(want) {
   for (const poi of world.pois.filter((p) => p.type === 'ruins' && tierOf(world, p) !== 'deep')) {
@@ -50,7 +52,9 @@ function ruinsSave(want) {
     for (const e of game.enemies.list) if (e.health > 0 && hexDistance(e.position, poi) <= 8) game.enemies.kill(e);
     game.player.position = spot;
     game.memory.observe(spot, sightRadiusOf(game));
-    return { text: JSON.stringify(serializeGame(game)), id };
+    const turns = createTurnSystem({ reactions: createCombatReactions() });
+    if (!useSite(turns, game, poi).ok || game.scene?.id !== id) throw new Error(`Can't walk to ${id}`);
+    return { text: JSON.stringify(serializeGame(game)), event: sceneEvent(game) };
   }
   return null;
 }
@@ -98,27 +102,10 @@ async function until(cond, ms = 10000) {
   return false;
 }
 
-/**
- * Go on from the start screen: wait for the screen to open (startup time varies, so never a fixed wait),
- * Continue (or, with no save, New world and Set out as it stands, then the crossing), and wait for it to close,
- * so nothing behind it is clicked while it is up.
- */
-async function continueSaved() {
-  await until(`document.getElementById('start-dialog')?.open && document.getElementById('start-dialog').hasAttribute('data-waking')`);
-  await s.ev(`document.getElementById('start-wake').click()`); // (wakes it: any click does)
-  if (await s.ev(`document.getElementById('start-continue').hidden`)) {
-    await s.ev(`document.getElementById('start-new').click()`);
-    await until(`document.getElementById('newworld-dialog').open`);
-    await s.ev(`document.getElementById('newworld-go').click()`);
-    await until(`!document.getElementById('newworld-dialog').open && !document.getElementById('crossing-veil').open`);
-  } else await s.ev(`document.getElementById('start-continue').click()`);
-  await until(`!document.getElementById('start-dialog').open`);
-  await s.frame();
-}
-
 async function tapSelector(sel, isTouch) {
   const p = await s.ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.scrollIntoView({ block: 'nearest' });
     const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  if (!p) throw new Error(`Missing ${sel}: ${JSON.stringify(await state())}`);
   await s.tap(p.x, p.y, isTouch);
 }
 
@@ -127,14 +114,8 @@ try {
     const tag = (what) => `${vp.name}: ${what}`;
     await s.setViewport(vp);
     await s.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); // measured as it opens: no slide-in (css/motion.css)
-    await s.send('Page.navigate', { url: `${s.appUrl}?seed=everwake&debug=event` });
-    // Wait for the page to be up (the preview, or the start screen before it), not for a fixed time.
-    for (const end = Date.now() + 10000; Date.now() < end && !(await s.ev(`!!document.querySelector('dialog[open]')`));) await s.wait(100);
-    await s.wait(300);
-    await s.frame();
-    // The start screen comes first (the first time with no save: a new world is made from it), and the
-    // preview waits for it to close.
-    if (await s.ev(`document.getElementById('start-dialog').open`)) await continueSaved();
+    // Each viewport starts from the same save. The shared browser harness handles the main menu.
+    await s.openSave(SAVE_KEY, serializeGame(createGame(world)), { url: `${s.appUrl}?seed=everwake&debug=event` });
     await until(`document.getElementById('event-dialog').open`);
     await s.frame();
 
@@ -188,13 +169,13 @@ try {
   }
 
   // A real ruins scene (W03), on the first desktop and the first phone viewport.
-  const calm = ruinsSave((d) => d.options.some((o) => !o.requires && !fights(o)));
+  const calm = ruinsSave((d) => d.id === 'ruinsTowerStair');
   const fight = ruinsSave((d) => d.options.some((o) => !o.requires && fights(o) && o.outcomes.length === 1));
-  check(calm && fight, 'this world has ruins with a calm scene and one with a fight');
+  check(calm && fight, 'this world has the patrol map and a fight');
   async function openSaved(saved) {
     await s.openSave(SAVE_KEY, saved.text);
+    await until(`document.getElementById('event-dialog').open`);
   }
-  const search = () => s.ev(`(() => { const b = [...document.querySelectorAll('button[data-index]')].find((x) => /^Search ruins/.test(x.textContent)); if (b) b.click(); return !!b; })()`);
   const readout = () => s.ev(`document.getElementById('selection-readout').textContent`);
   for (const vp of [VIEWPORTS.find((v) => !v.mobile), VIEWPORTS.find((v) => v.mobile)].filter(Boolean)) {
     if (!calm || !fight) break;
@@ -202,19 +183,19 @@ try {
     await s.setViewport(vp);
     await s.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); // measured as it opens: no slide-in (css/motion.css)
     await openSaved(calm);
-    const event = EVENTS.byId[calm.id];
-    check(await search(), tag('a Search ruins button'));
+    const event = calm.event;
     await s.frame();
     let st = await state();
-    check(st.open && st.stage === 'choose' && st.title === event.title, tag(`Search opens the site's scene (${st.title})`));
+    check(st.open && st.stage === 'choose' && st.title === event.title, tag(`the first wing shows the site's scene (${st.title})`));
     check(st.options.length === event.options.length && st.fits && !st.sideways, tag('every option shown; the panel fits'));
     // Reload mid-scene: it resumes.
     await s.send('Page.navigate', { url: s.appUrl });
-    await continueSaved();
+    await s.passMenu();
     await until(`document.getElementById('event-dialog').open`);
     st = await state();
     check(st.open && st.title === event.title, tag('a reload resumes the scene'));
-    const index = event.options.findIndex((o) => !o.requires && !fights(o));
+    const index = event.options.findIndex((o) => !o.requires && o.outcomes.every((out) => out.effects.some((e) => e.reward)));
+    check(index >= 0, tag('the patrol map offers the satchel'));
     await tapSelector(`#event-options button[data-option="${index}"]`, vp.mobile);
     st = await state();
     // An option that leads to a find goes straight to the pick, what it did at its head (ui/eventPanel.js);
@@ -249,29 +230,19 @@ try {
       if (vp.mobile) await tapSelector('#event-options button[data-option="0"]', true);
       else await press('1');
       st = await state();
-      check(st.stage !== 'outcome' && st.stage !== 'taken', tag(`taking a find goes straight on, with no screen between (${st.stage})`));
-    }
-    // Ruins go on: the way further in is offered. Leave, and the scene ends.
-    let turnedBack = false;
-    if (!followUp && st.open && st.title === 'Further in') {
-      turnedBack = true;
-      check(st.stage === 'pick' && st.options.at(-1).label === 'Leave this place', tag(`the way on is offered (${st.options.length - 1} rooms, and Leave)`));
-      check(st.fits && !st.sideways, tag('the way on fits'));
-      if (shotsDir) await s.screenshot(`${shotsDir}/event-${vp.name}-rooms.png`);
-      await tapSelector('#event-options button[data-option="skip"]', vp.mobile);
-      st = await state();
+      // The closed dialog keeps the last stage it drew. A walked room returns to the floor.
+      check(!st.open, tag('taking a find closes the panel immediately'));
     }
     if (!followUp) {
-      check(!st.open, tag('the panel closes when the scene ends'));
+      if (!picks) check(!st.open, tag('the panel closes when the scene ends'));
       const said = await readout();
-      // The readout tells the last thing done: the option taken, or what came after it (a find chosen, the way on left).
-      check(turnedBack ? /^You turn back/.test(said) : picks ? said.length > 0 && !/^Welcome back/.test(said) : said.startsWith(event.options[index].label), tag(`the readout tells it (${said})`));
-      check(!(await search()), tag('the ruins are spent: no Search button'));
+      check(picks ? said.length > 0 && !/^Welcome back/.test(said) : said.startsWith(event.options[index].label), tag(`the readout tells it (${said})`));
+      const inside = await s.ev(`JSON.parse(localStorage.getItem(${JSON.stringify(SAVE_KEY)})).interior`);
+      check(inside?.opened.length === 1 && inside.opened[0][1] === event.id, tag('still inside, with just the patrol map resolved'));
     }
 
     await openSaved(fight);
-    const fe = EVENTS.byId[fight.id];
-    await search();
+    const fe = fight.event;
     await s.frame();
     const fi = fe.options.findIndex((o) => !o.requires && fights(o) && o.outcomes.length === 1);
     await tapSelector(`#event-options button[data-option="${fi}"]`, vp.mobile);

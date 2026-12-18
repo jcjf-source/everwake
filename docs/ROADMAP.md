@@ -332,6 +332,8 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 
 ## Ruin encounters (2026-12-18)
 - [x] Replace the tower stair with the patrol map. Show the table in the room and in the illustration, and keep the map reveal, risks and costs.
+- [x] Give each ruin encounter a place indoors. Match the furnishings, hint, illustration and choices in all 21 scenes, including the vault and barred cell.
+- [x] Fix each room's encounter on entry, keep the heart in its hall, and show danger only where a fight can happen. Preserve current saves and the warden door's free return.
 
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.

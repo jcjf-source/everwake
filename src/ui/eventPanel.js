@@ -521,7 +521,6 @@ export function createEventPanel(el, handlers) {
     if (!sc) return false;
     clearSizeLock();
     delete el.dialog.dataset.asking;
-    el.dialog.toggleAttribute('data-map-table', sc.event?.id === 'ruinsTowerStair');
     showPlace(sc.place, sc.event?.id);
     if (sc.pick) return renderPick(sc.pick);
     endLoot();

@@ -112,6 +112,7 @@ function nookLabel(n, kind) {
 export function describeInsideHex(layout, chambers, h, { known = true, here = false, nooks = null } = {}) {
   const w = wordsOf(layout.kind);
   if (!known) return w.unseen;
+  if (layout.warded?.(h)) return 'Sealed · find the door with three hollows';
   if (!layout.isWalkable(h)) return w.wall;
   const tail = here ? ' · you are here' : '';
   if (h.q === layout.mouth.q && h.r === layout.mouth.r) return `${w.doorTitle}: the way out${tail}`;
