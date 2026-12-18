@@ -9,7 +9,8 @@
  *  - **each fight**: where (distance tier), what (plain, a site's guard, an elite, a lord, a keeper), the threat
  *    word it showed, how it ended, and its **cost**: health lost plus healing used in it, as a share of
  *    maximum health (what the battle lab counts). Charged cards spent are counted beside it;
- *  - **each expedition's end**: how it ended and why, the fights fought, the potions drunk, and the build;
+ *  - **each expedition's end**: how it ended and why, the fights fought, the potions drunk, the build, the
+ *    insight in hand and the techniques proven and waiting to be mastered for it;
  *  - **the first step into each country**: the build then.
  * One strategy and a range of seeded worlds a run, written as it goes (a run stopped keeps what it played),
  * so several can be played side by side. `--report` reads any number of those files and prints the tables.
@@ -46,6 +47,8 @@ function buildOf(game) {
     expedition: game.expedition.number, health: game.player.maxHealth, attack: s.attack, defense: s.defense, focus: s.focus, strength: strengthOf(game),
     gear, relics: slottedRelics(game), techniques: deck.techniques.length, techRarity: rarities(deck.techniques), honed: (deck.honed ?? []).length,
     mastered: (game.progress.mastered ?? []).length, masteredRarity: rarities(game.progress.mastered ?? []), honedMastery: (game.progress.honedMastery ?? []).length,
+    // Insight in hand (at an expedition's end: banked, before the sanctuary spends it) and the techniques proven and waiting for it.
+    insight: game.progress.insight ?? 0, proven: (game.progress.proven ?? []).length,
   };
 }
 const kindOf = (f) => (f.keeper ? 'keeper' : f.lord ? 'lord' : f.elite ? 'elite' : f.guard ? 'guard' : 'plain');
@@ -141,6 +144,13 @@ function report(files) {
     if (!xs.length) continue;
     const dead = xs.filter((e) => e.outcome === 'defeated');
     console.log(`${pad(`${s} ${b}`, 20)}${pad(xs.length, 5)}${pad(pct(dead.length, xs.length), 10)}${pad(pct(dead.filter((e) => e.cause && !['wake', 'wakestorm', 'heartfall'].includes(e.cause)).length, xs.length), 12)}${pad(mean(xs.map((e) => e.fights)).toFixed(1), 8)}${pad(share(mean(xs.map((e) => e.harm))), 7)}${pad(mean(xs.map((e) => Object.entries(e.used).filter(([id]) => /otion/.test(id)).reduce((n, [, k]) => n + k, 0))).toFixed(1), 9)}${mean(xs.map((e) => e.deepest)).toFixed(2)}`);
+  }
+
+  console.log(`\n${pad('after expedition', 18)}${pad('insight in hand', 17)}${pad('proven, waiting', 17)}honed for good`);
+  for (const n of [1, 2, 3, 4, 6, 8, 10, 12]) {
+    const xs = R.ends.filter((e) => e.number === n);
+    if (!xs.length) continue;
+    console.log(`${pad(n, 18)}${pad(median(xs.map((e) => e.insight ?? NaN)), 17)}${pad(median(xs.map((e) => e.proven ?? NaN)), 17)}${median(xs.map((e) => e.honedMastery))}`);
   }
 
   console.log(`\n${pad('after expedition', 18)}${pad('health', 8)}${pad('atk', 5)}${pad('def', 5)}${pad('mastered', 10)}${pad('relics', 8)}${pad('gear rare+', 12)}${pad('epic+', 7)}${pad('legendary', 11)}${pad('rare+ technique', 17)}epic+ technique`);

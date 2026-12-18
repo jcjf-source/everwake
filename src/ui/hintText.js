@@ -84,7 +84,7 @@ export const HINTS = Object.freeze({
   prepare: {
     glyph: 'card',
     title: 'New: the armoury',
-    text: 'Compare and temper gear, slot relics, manage your pouch or choose a mastered technique to hone for good.',
+    text: 'Compare and temper gear, slot relics and manage your pouch. Mastery is kept at the Insight stone.',
   },
 });
 

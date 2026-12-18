@@ -50,6 +50,28 @@ export const REQUISITIONS = Object.freeze([
     cost: 15,
     card: 'herbalSurge',
   }),
+  // The pouch's better cards, for insight: an answer packed for the fight you mean to pick (2026-12-18).
+  Object.freeze({
+    id: 'wardStone',
+    name: 'Pack a Ward Stone',
+    about: 'Put a fresh Ward Stone (2 uses: Ward 6, costs nothing) onto your combat belt.',
+    cost: 25,
+    card: 'wardStone',
+  }),
+  Object.freeze({
+    id: 'keenOil',
+    name: 'Pack a Keen Oil',
+    about: 'Put a fresh Keen Oil (2 uses: 2 Might, costs nothing) onto your combat belt.',
+    cost: 30,
+    card: 'keenOil',
+  }),
+  Object.freeze({
+    id: 'sleepDust',
+    name: 'Pack a Sleep Dust',
+    about: 'Put a fresh Sleep Dust (2 uses: an enemy sleeps through its next turn) onto your combat belt.',
+    cost: 30,
+    card: 'sleepDust',
+  }),
   Object.freeze({
     id: 'honeMastery',
     name: 'Sharpen a mastered technique',

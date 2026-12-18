@@ -5,6 +5,36 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Earned power: epics, insight and the pouch
+From the same playtest (2026-12-18): "the player gets incredibly strong", "insight feels worthless, all my power is in techniques", "my charged cards are barely ever needed". A four-part review found one cause: the road gave the strong things free (epics from mid-land elites and the Wake, mastery for nothing, hones kept for nothing), so insight had little to sell and a deck built that way never needed its pouch.
+- **Short of the Deep Frontier an epic is earned** (`systems/deck.js mayMeet`). In the Inner and Mid Wilds an epic is met for the first time only as a lord's, keeper's or champion's prize: not from a plain pick (whatever the Wake), an elite's or pity's rare prize, or a place that teaches. No legendary is met short of the deep at all (the design always said so; an elite's prize and a teaching place used to break it). A technique already known is offered as before. The deep is unchanged.
+- **Proven on the road, mastered at home.** The mastery pick after a guard now **proves** a technique (`progress.proven`): it holds one of the eight places, through a fall too. The Insight stone **masters** it for insight by rarity: common 20, uncommon 35, rare 60, epic 100, legendary 140 (`MASTERY.cost`, `masterProven`). Techniques already mastered stay mastered. A proven technique can be let go like a mastered one.
+- **A hone taken on the road lasts that expedition**, on a mastered technique too. Keeping one is the Insight stone's (35 insight, as before) or a guard's rank-up (free: the guard was its price). Proving a technique that is honed keeps no hone.
+- **Mastery is under the Insight stone**, between Upgrades and Requisitions: the proven techniques with their price, then the mastered ones with Hone and Forget. The stone opens there when a proven technique can be mastered, its badge counts what can be mastered or honed, and the homecoming guide points to it first. A line over the stone's lists says what your insight holds ("Survivor 2 · 4 techniques mastered, 2 honed for good"). Tempering stays at the Armoury with the gear it is done to, and is not in that line (a piece's affix levels don't say which were tempered).
+- **The pouch:**
+  - **Refilled on a safe return** (`systems/pouch.js refillPouch`): every card that comes home is made up to its full charges.
+  - **Insight buys its better cards** (requisitions): a Ward Stone for 25, a Keen Oil or a Sleep Dust for 30.
+  - **The pouch answers** (`ui/battleText.js pouchAnswer`): the belt lights the card that answers what the turn shows, with "Now" over it, and its label and lifted text say why: a Ward Stone or Sleep Dust for a heavy blow (30% of your health, 6 at least; Sleep Dust only where the enemy can sleep: not a lord, a keeper, the Hound or a wakeful elite), a Piercing Thrust for block or armour, a Bandage for a blow that lands harder on a bleeding foe, a heal when you are at 35% health or the turn would kill you, a Smoke Bomb for a turn that would kill you.
+  - **A dangerous fight says what the pouch holds:** an enemy's readout and a held site's line add "3 charges in your pouch" or "your pouch is empty" when the fight reads dangerous or beyond you.
+  - The review's suggestion was a new telegraphed move for each lord that a charged card cancels. Every lord already has one or two telegraphed heavy blows, and no lord can be put to sleep, so this was built as the pouch saying which card answers the blow shown, for every fight, and no lord's pattern was changed.
+- **The sim's bot** masters what it proved (the dearest first) and hones the mastered, before it buys upgrades (`tools/sim/policy.mjs prepare`); `npm run sim:power` also records the insight in hand and the techniques proven and waiting.
+- **Measured** (`npm run sim:power`, three strategies × 6 worlds × 8 expeditions, the rarest technique picked; before is PR #199's branch, after is this one; bots, 18 runs a side):
+
+  | | before | after |
+  |---|---|---|
+  | An epic technique mastered after expedition 2 / 4 / 8 | 22% / 72% / 72% of runs | 0% / 17% / 44% |
+  | Techniques mastered after expedition 2 / 4 / 8 (median) | 4 / 8 / 11 | 1 / 4 / 9 |
+  | Maximum health after expedition 4 / 8 (median) | 36 / 46 | 32 / 32 |
+  | Insight in hand at an expedition's end (median) | not recorded | 76 to 144 |
+  | Techniques proven and waiting for insight (median) | none | 1 to 2 |
+  | An ordinary fight, inner / mid / deep | 5% / 10% / 16% | 4% / 11% / 18% |
+  | Ordinary deep fights won | 96% of 245 | 86% of 143 |
+  | Expeditions lost: cautious / greedy / rusher, of 48 | 0 / 11 / 20 | 2 / 13 / 22 |
+
+  Insight is now short where it used to pile up: the bot comes home with one or two techniques it can't yet afford to master, and its health upgrades wait behind them. A build's top end arrives about four expeditions later. The game is a little harder for the bots.
+- **Saves:** nothing is refused. `progress.proven` is optional (a save without it has none). Existing masteries and hones are kept.
+- **Tests:** `tests/earnedEpics.test.js` (5), `tests/pouchMatters.test.js` (6), and `tests/mastery.test.js` rewritten for proving and mastering (17).
+
 ### What stands against spells, and a threat word that reads the build
 From a playtest (2026-12-18): a hatchet build with one Wildfire walked over the Barrow Downs, and the Barrow King read "beyond you" before falling in five turns. Spells went round almost everything (armour, a parry, a thick hide, a wight's second rising, a vengeful elite), and the word saw only health, attack, defence and a count of techniques.
 - **Shrouded** (a new elite affix, beyond the Inner Wilds): spells do half as much against it, rounded up. Steel, Bleed and Burn are untouched. About one ranked enemy in seven carries it there, in place of the affix it would have had, so the other affixes of an existing world stay as they were. Badge "Spells ½"; the sum under a blow says "− 3 shrouded".

@@ -175,6 +175,20 @@ export function findCard(game, id, where = {}) {
   return { type: 'cardFound', card: id, charges, ...(r.ok ? {} : { left: true }), ...where };
 }
 
+/**
+ * Home safe: every card still in the pouch is made up to its full charges (one with more than that, from an
+ * Ember Tooth, keeps them). So a charge spent on the road costs nothing once you are home, and there is no
+ * reason to carry one unspent past the fight that wanted it. Returns how many cards were made up.
+ */
+export function refillPouch(game) {
+  let made = 0;
+  for (const c of game.player.pouch ?? []) {
+    const full = maxChargesOf(c.id);
+    if (c.charges < full) { c.charges = full; made += 1; }
+  }
+  return made;
+}
+
 /** Empty the pouch (a defeat). */
 export function clearPouch(game) {
   leaveSpare(game);

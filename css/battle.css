@@ -270,6 +270,24 @@
 .battle-belt-card:hover, .battle-belt-card:focus-visible { transform: translateY(-5px); }
 .battle-belt-card:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; border-radius: var(--r-sm); }
 .battle-belt-card[data-disabled="true"] { filter: saturate(0.45) brightness(0.62); }
+/* The pouch answers (ui/battleText.js pouchAnswer): a card that answers what this turn shows wears a pale ring and a
+   word over its corner. Pale, not gold: gold is the lantern's and Glow's. */
+.battle-belt-card.is-answer { filter: drop-shadow(0 0 0 #eef2f3) drop-shadow(0 0 5px rgba(238, 242, 243, 0.75)); }
+.battle-belt-card__answer {
+  position: absolute;
+  /* Over the card's top edge; on a phone, where the belt's cards are bars that clip, inside it (css/weapon.css). */
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 6px;
+  border-radius: var(--r-pill, 999px);
+  background: #eef2f3;
+  color: #14181a;
+  font: 700 0.6875rem/1.2 var(--font-ui, system-ui, sans-serif);
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  z-index: 2;
+}
 .battle-belt-card__uses { display: inline-flex; gap: 3px; }
 .battle-belt-card__pip {
   width: 7px;

@@ -841,8 +841,10 @@ async function verifyReturn(name) {
   g.player.inventory.items.stone = 12;
   g.player.inventory.items.herbs = 3;
   g.progress.mastered = ['rend', 'findGap'];
+  // A technique proven against a guard, waiting at the Insight stone to be mastered (20 insight for a common one).
+  g.progress.proven = ['pressOn'];
   g.player.inventory.items.shortSword = 1;
-  g.progress.insight = 80;
+  g.progress.insight = 100;
   g.progress.lore = ['wrenJournal', 'companyLedger'];
   await load({ game: g });
   check(await ev(`document.getElementById('moment').hidden`), 'a game that is continued is not told the goal again');
@@ -884,6 +886,15 @@ async function verifyReturn(name) {
   check(await ev(`document.querySelector('#sanctuary-wanderer-lantern .wanderer__colour').textContent === 'Moonlight'`), 'the selected lantern is named');
   await shot(`${name}-tent`);
   await clickEl('[data-shortcut="stone"]');
+  // Proven on the road, mastered at home: the stone opens on Mastery, with the proven technique first and its price.
+  check(await ev(`!document.getElementById('prepare-mastery').hidden && document.querySelector('#mastery-list li button')?.dataset.key === 'master:pressOn'`), 'the stone opens on Mastery, the proven technique first');
+  check((await text('mastery-heading')).includes('1 proven, waiting'), `the heading counts it: "${await text('mastery-heading')}"`);
+  check((await text('insight-bought')).includes('2 techniques mastered'), `the stone says what insight holds: "${await text('insight-bought')}"`);
+  await shot(`${name}-stone-proven`);
+  await clickEl('#mastery-list button[data-key="master:pressOn"]');
+  check(await ev(`!document.querySelector('[data-key="master:pressOn"]') && !!document.querySelector('[data-key="hone:pressOn"]')`), 'mastering moves it among the mastered, to be honed');
+  check((await text('insight-bought')).includes('3 techniques mastered') && (await text('mastery-heading')).includes('3 of 8') && !(await text('mastery-heading')).includes('proven'), `it is mastered for its insight: "${await text('mastery-heading')}"`);
+  await clickEl('[aria-controls="insight-upgrades"]');
   await clickEl('#upgrade-list button[data-upgrade="survivor"]');
   check(await ev(`document.querySelectorAll('#upgrade-list .rank-marks .earned').length === 1`), 'learning fills the first rank');
   await shot(`${name}-insight`);
@@ -901,6 +912,8 @@ async function verifyReturn(name) {
   await clickEl('[aria-controls="prepare-pouch"]');
   await clickEl('[aria-controls="prepare-gear"]');
   check(await ev(`document.querySelector('${salvage}').textContent === 'Salvage'`), 'changing section cancels salvage');
+  // (Mastery is the Insight stone's since 2026-12-18.)
+  await clickEl('[data-shortcut="stone"]');
   await clickEl('[aria-controls="prepare-mastery"]');
   await shot(`${name}-mastery`);
   await clickEl('#mastery-list button[data-key="hone:findGap"]');
@@ -956,9 +969,12 @@ async function verifyBuiltHome(name) {
   await clickEl('#station-hearth');
   check((await text('report-rows')).includes(bonus), 'the full report records the same payout');
   check((await text('report-insight')).includes('5 from the scribe’s desk'), 'the scribe’s contribution is explained');
-  await clickEl('[data-shortcut="armoury"]');
-  check(await ev(`!document.getElementById('prepare-mastery').hidden
-    && document.querySelector('[aria-controls="prepare-mastery"] span')?.textContent === '2'`), 'only honing is affordable, so Mastery opens with both choices counted');
+  await clickEl('[data-shortcut="stone"]');
+  // (The stone opens on Mastery only when a proven technique can be mastered; here there are hones, counted on its tab.)
+  check(await ev(`document.querySelector('[aria-controls="prepare-mastery"] span')?.textContent === '2'`), 'the stone counts both hones on its Mastery tab');
+  await clickEl('[aria-controls="prepare-mastery"]');
+  check(await ev(`!document.getElementById('prepare-mastery').hidden && !!document.getElementById('insight-bought').textContent.includes('mastered')`), 'Mastery opens at the stone, under the line for what insight holds');
+  await shot(`${name}-stone-mastery`);
   await clickEl('#mastery-list button[data-key="forget:rend"]');
   await clickEl('#mastery-list button[data-key="forget:rend"]');
   check(await ev(`document.activeElement.dataset.key === 'forget:findGap'`), 'forgetting keeps keyboard focus away from purchases');

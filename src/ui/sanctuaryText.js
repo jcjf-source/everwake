@@ -77,7 +77,7 @@ export const RITE = Object.freeze({
   banked: (n) => ({ kicker: 'Banked', title: `+${n} insight`, line: 'What you learned out there rises into the stone. It is yours for good.' }),
   uncovered: (id) => (id === 'workbench'
     ? { kicker: 'Uncovered', title: 'The workbench', line: 'Raise buildings that reward safe returns, make lasting tools or craft cards for your pouch.' }
-    : { kicker: 'Uncovered', title: 'The armoury', line: 'Gear, relics and what you have mastered are kept here between expeditions.' }),
+    : { kicker: 'Uncovered', title: 'The armoury', line: 'Gear, relics and your pouch are kept here between expeditions.' }),
 });
 
 /**
@@ -95,19 +95,37 @@ export function stationStatus(id, v, ready = {}) {
       return parts.length ? parts.join(' · ') : 'Nothing ready yet';
     }
     case 'stone': {
-      const n = ready.learn ?? 0;
-      return n ? `${n} to learn` : `${v.insight} insight`;
+      // What insight can do now: upgrades to learn, and techniques to master or hone (the stone keeps mastery).
+      const parts = [];
+      if (ready.learn) parts.push(`${ready.learn} to learn`);
+      if (ready.hone) parts.push(`${ready.hone} to master or hone`);
+      return parts.length ? parts.join(' · ') : `${v.insight} insight`;
     }
     case 'armoury': {
       const parts = [`Pouch ${v.pouch?.length ?? 0} of ${v.capacity ?? 0}`];
       if (ready.temper) parts.push(`${ready.temper} to temper`);
-      if (ready.hone) parts.push(`${ready.hone} to hone`);
       return parts.join(' · ');
     }
     case 'hearth': return 'The full report';
     case 'gate': return `Expedition ${v.next}`;
     default: return '';
   }
+}
+
+/**
+ * **What your insight holds**, as one line over the Insight stone's lists: the upgrades learned and the
+ * techniques mastered and honed for good. So the power insight buys is said in one place, and not only as rows
+ * that go once they are bought. '' with nothing yet. (Tempered gear is not counted: a piece's affix levels do
+ * not say which were tempered and which it was found with.)
+ * `v`: the sanctuary's view (`upgrades`: systems/progression.js upgradeView; `mastery`: systems/deck.js masteryView).
+ */
+export function insightBought(v) {
+  const parts = [];
+  for (const u of v.upgrades ?? []) if ((u.level ?? 0) > 0) parts.push(`${u.def?.name ?? u.id} ${u.level}`);
+  const mastered = (v.mastery?.mastered ?? []).length;
+  const honed = (v.mastery?.mastered ?? []).filter((m) => m.honed).length;
+  if (mastered) parts.push(`${mastered} ${mastered === 1 ? 'technique' : 'techniques'} mastered${honed ? `, ${honed} honed for good` : ''}`);
+  return parts.length ? `Your insight holds: ${parts.join(' · ')}.` : '';
 }
 
 /** The stores over the scene, in order: `[{ key, label, count }]` (materials from the pack; lore read, kept). */

@@ -754,9 +754,16 @@
             <p id="report-insight" class="report-insight"></p>
           </section>
           <section id="panel-insight" class="station-panel__part" data-station="stone" hidden>
+            <p id="insight-bought" class="world-dialog__current" hidden></p>
             <div id="insight-upgrades" data-section="Upgrades">
               <h3 class="pack-heading">Permanent upgrades</h3>
               <ul id="upgrade-list" class="pack-list upgrade-list" aria-label="Upgrades"></ul>
+            </div>
+            <div id="prepare-mastery" data-section="Mastery">
+              <h3 id="mastery-heading" class="pack-heading">Mastered</h3>
+              <ul id="mastery-list" class="pack-list" aria-labelledby="mastery-heading"></ul>
+              <p id="mastery-disciplines" class="world-dialog__current"></p>
+              <p class="world-dialog__note">A guard beaten proves a technique. Master it here for insight and it starts in your deck on every expedition; hone it here and it starts honed. A hone taken on the road lasts that expedition. Forget one and its place is free again.</p>
             </div>
             <div id="insight-requisitions" data-section="Requisitions">
               <h3 class="pack-heading">Repeatable requisitions</h3>
@@ -792,12 +799,6 @@
             <div id="prepare-pouch" data-section="Pouch">
               <h3 id="sanctuary-pouch-heading" class="pack-heading">Pouch</h3>
               <ul id="sanctuary-pouch" class="pack-list" aria-labelledby="sanctuary-pouch-heading"></ul>
-            </div>
-            <div id="prepare-mastery" data-section="Mastery">
-              <h3 id="mastery-heading" class="pack-heading">Mastered</h3>
-              <ul id="mastery-list" class="pack-list" aria-labelledby="mastery-heading"></ul>
-              <p id="mastery-disciplines" class="world-dialog__current"></p>
-              <p class="world-dialog__note">A mastered technique starts in your deck on every expedition, and keeps its hone once it is honed. Forget one and its place is free again, to be earned back by beating a guard.</p>
             </div>
           </section>
           <section id="panel-wanderer" class="station-panel__part" data-station="tent" hidden>

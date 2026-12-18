@@ -2125,7 +2125,7 @@ async function boot() {
         ui.preview = null;
         ui.selected = action.at;
         // (With what the fight would pay: systems/sites.js spoilsKindOf.)
-        readoutText = enemyText.describeEnemyHex(labelOf(action.at), foe, enemyIntent(game, foe), threatOf(game, foe), game.expedition?.status === 'active' ? spoilsKindOf(game, foe) : null);
+        readoutText = enemyText.describeEnemyHex(labelOf(action.at), foe, enemyIntent(game, foe), threatOf(game, foe), game.expedition?.status === 'active' ? spoilsKindOf(game, foe) : null, pouchList(game).reduce((n, c) => n + c.charges, 0));
         break;
       }
       case 'impassable':
@@ -3026,6 +3026,7 @@ async function boot() {
       balance: document.getElementById('sanctuary-balance'),
       upgrades: document.getElementById('upgrade-list'),
       requisitions: document.getElementById('requisition-list'),
+      bought: document.getElementById('insight-bought'),
       armory: document.getElementById('armory-list'),
       message: document.getElementById('sanctuary-message'),
       setOut: document.getElementById('set-out'),
@@ -3131,6 +3132,12 @@ async function boot() {
           seed: hashInts(seedToNumber(world.seed), game.expedition.number, 7) >>> 0,
         },
       }),
+      // Mastering a proven technique for its insight is not a turn; saved straight after.
+      onMaster(id) {
+        const r = mastery.masterProven(game, id);
+        if (r.ok) autosave();
+        return r.ok ? craftText.describeCraftEvent?.(r.event) ?? `Mastered ${id}` : r.reason === 'tooCostly' ? `Not enough insight: mastering it takes ${r.cost}` : 'It can’t be mastered now';
+      },
       // Forgetting a mastered technique is not a turn; saved straight after.
       onForget(id) {
         const r = mastery.forgetMastery(game, id);

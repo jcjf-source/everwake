@@ -21,7 +21,7 @@ import { damageOf } from '../src/systems/combat.js';
 import { rollLoot } from '../src/world/enemyPlacement.js';
 import {
   addCard, applyBattleCharges, checkAddCard, fillDebugPouch, pouchCapacityOf, pouchList, pouchProblem,
-} from '../src/systems/pouch.js';
+ refillPouch } from '../src/systems/pouch.js';
 import { createGame, createTurnSystem, setOut } from '../src/core/game.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { restoreGame, SAVE_VERSION, serializeGame } from '../src/systems/persistence.js';
@@ -319,7 +319,7 @@ test('a defeat loses the pouch with the pack; a return keeps it; each new expedi
   assert.deepEqual(game.player.pouch, []);
   setOut(game);
   assert.deepEqual(game.player.pouch, []);
-  // A return keeps it, charges and all.
+  // A return keeps it, and makes each card up to its full charges (one with more than that keeps them).
   game.player.pouch = [{ id: 'fireFlask', charges: 1 }, { id: 'whirlwind', charges: 1 }];
   const step = realWorld.sanctuary;
   game.player.position = { ...step };
@@ -327,8 +327,14 @@ test('a defeat loses the pouch with the pack; a return keeps it; each new expedi
   assert.equal(turns.perform(game, { type: 'return' }).ok, true);
   assert.equal(lastReport(game).outcome, 'returned');
   assert.deepEqual(roundTrip(game).player.pouch, game.player.pouch, 'saved between expeditions');
+  assert.deepEqual(game.player.pouch, [{ id: 'fireFlask', charges: 1 }, { id: 'whirlwind', charges: 2 }]);
   setOut(game);
-  assert.deepEqual(game.player.pouch, [{ id: 'fireFlask', charges: 1 }, { id: 'whirlwind', charges: 1 }]);
+  assert.deepEqual(game.player.pouch, [{ id: 'fireFlask', charges: 1 }, { id: 'whirlwind', charges: 2 }]);
+  // (One with more charges than a new one has, from an Ember Tooth, keeps them; a full pouch is left alone.)
+  const held = { player: { pouch: [{ id: 'herbalSurge', charges: 3 }, { id: 'whirlwind', charges: 0 }] } };
+  assert.equal(refillPouch(held), 1);
+  assert.deepEqual(held.player.pouch, [{ id: 'herbalSurge', charges: 3 }, { id: 'whirlwind', charges: 2 }]);
+  assert.equal(refillPouch(held), 0);
 });
 
 test('dropping a card: a pipeline action that is not a turn, logged and saved; refused in a battle or for a stale card', () => {
