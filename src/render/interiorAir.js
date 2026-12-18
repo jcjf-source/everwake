@@ -423,7 +423,7 @@ export function createInteriorAir(scene, U, { motion = true } = {}) {
     const chambers = sceneIn.chambers ?? [];
     const sky = sceneIn.sky ?? 'clear';
     court = kind === 'ruin' && layout.court && seen(layout.court) ? { ...hexWorld(layout.court), y: groundY(layout.court), sky } : null;
-    const h = chambers.find((c) => c.heart && !c.opened && seen(c.at));
+    const h = chambers.find((c) => c.heart && !c.opened && !c.warded && seen(c.at));
     heart = h ? { ...hexWorld(h.at), col: h.tell === 'crystal' || (!h.tell && kind === 'cave') ? [0.46, 0.9, 0.86] : [0.95, 0.78, 0.42] } : null;
 
     // The floor's sheet covers what is known of the place (the rock and walls over it hide what is not floor).

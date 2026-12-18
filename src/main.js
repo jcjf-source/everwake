@@ -1040,7 +1040,7 @@ async function boot() {
         enemies: cave ? [] : enemiesNow(now),
         walked: debugWalked ? sp.memory.isWalked : null,
         // Under ground: the day's light mostly shut out, the unknown as rock, the lantern the light to see by, and 3D props inside.
-        ...(cave ? { inside: insideLight(), unknownHeight: tilt?.INSIDE_UNKNOWN_HEIGHT, lamp: insideLamp(), interiorScene: { layout: cave, site: game.interior.at, chambers: interior.chambersOf(game).filter((c) => cave.isWalkable(c.at)), nooks: interior.nooksOf(game).filter((n) => cave.isWalkable(n.at)), works: mechanismsOf(game), sky: skyNow() } } : {}),
+        ...(cave ? { inside: insideLight(), unknownHeight: tilt?.INSIDE_UNKNOWN_HEIGHT, lamp: insideLamp(), interiorScene: { layout: cave, site: game.interior.at, chambers: interior.chambersOf(game).filter((c) => c.warded || cave.isWalkable(c.at)), nooks: interior.nooksOf(game).filter((n) => cave.isWalkable(n.at)), works: mechanismsOf(game), sky: skyNow() } } : {}),
       };
       if (gl) {
         Object.assign(frame, figureArt.mapFigures(frame));
@@ -1719,21 +1719,21 @@ async function boot() {
     const me = standing();
     insideMarks = [
       { at: cave.mouth, kind: 'mouth', here: hexEquals(me, cave.mouth) },
-      ...chambers.filter((c) => !c.opened && !c.lost && mem.isKnown(c.at)).map((c) => ({ at: c.at, kind: c.heart ? 'heart' : 'chamber' })),
+      ...chambers.filter((c) => !c.opened && !c.lost && !c.warded && mem.isKnown(c.at)).map((c) => ({ at: c.at, kind: c.heart ? 'heart' : 'chamber' })),
       // (Not over a beast asleep: it is seen for itself.)
       ...interior.nooksOf(game).filter((n) => !n.claimed && !n.lost && mem.isKnown(n.at) && !(n.kind === 'sleeper' && !game.interior.collapse)).map((n) => ({ at: n.at, kind: 'nook' })),
     ].map((m) => ({ ...m, near: hexDistance(me, m.at) }));
     markFall(cave, mem, me);
     if (!travel.active || !insideEyes.length) insideEyes = steadyEyes(insideEyes, eyesInDark(game), {
       at: me, wary: EYES_WARY,
-      // (Still honest where it was: nothing here opened yet, so the one thing may be in any room; this one not buried, and none of it in the light.)
-      holds: (eye) => { const c = chambers[eye.chamber]; return !game.interior.opened.length && !!c && !c.lost && cave.isWalkable(c.at) && !c.hexes.some((h) => mem.isVisible(h)); },
+      // Only a cave's first encounter can move from one chamber to another.
+      holds: (eye) => { const c = chambers[eye.chamber]; return cave.kind === 'cave' && !game.interior.opened.length && !!c && !c.lost && cave.isWalkable(c.at) && !c.hexes.some((h) => mem.isVisible(h)); },
     });
     else insideEyes = insideEyes.filter((eye) => { const c = chambers[eye.chamber]; return c && !c.opened && !c.lost && !c.hexes.some((h) => mem.isVisible(h)); });
     hud.showDepth(interiorText.depthPips(chambers, insideKind()));
     insideSafe = null; // (measured again when next drawn: safeInside)
     const heart = chambers.find((c) => c.heart);
-    const seen = !!heart && !heart.opened && mem.isKnown(heart.at);
+    const seen = !!heart && !heart.opened && !heart.warded && mem.isKnown(heart.at);
     if (heartSight.key !== spaceKey) heartSight = { key: spaceKey, seen };
     else if (seen && !heartSight.seen) {
       heartSight.seen = true;

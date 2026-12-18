@@ -31,13 +31,14 @@ export const LORE_EVENTS = Object.freeze([
   },
   {
     id: 'ruinsCompanyLedger',
+    tell: 'desk',
     title: 'The paymaster’s desk',
     sites: ['ruins'],
     tiers: ['mid'],
     unique: true,
     weight: 3,
-    hint: 'A desk, and a company mark on the door.',
-    text: 'Someone made an office of this ruin: a desk, a stool, a strongbox with its lid prised up. The Corran Company mark is cut into the door. In the desk, a ledger.',
+    hint: 'An open ledger and a quill in a pot of dry ink.',
+    text: 'The Corran Company mark is cut into the edge of the desk. A ledger lies open between a pot of dry ink and a strongbox with its lid prised up.',
     options: [
       { label: 'Read the ledger', outcomes: [{ weight: 1, text: 'Names, wages, shares. In the margin of the last page, a note about a cache.', effects: [{ lore: 'companyLedger' }, { lead: 'companyCache' }] }] },
       { label: 'Go through the strongbox', outcomes: [{ weight: 1, text: 'Whoever prised it open missed a false bottom.', effects: [{ reward: 'satchel' }] }] },

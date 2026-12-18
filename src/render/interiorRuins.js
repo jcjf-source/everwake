@@ -360,6 +360,13 @@ export function riseAt(rise, angle = 0) {
 // ---------------------------------------------------------------- what stands where
 
 
+// Floor and wall treatment, centrepiece, light and six furnishing bays.
+// The room is seen through the entrance opposite its first pair of bays.
+const furnish = (name, model, color, bays) => Object.freeze({ name, model, color, bays: Object.freeze(bays) });
+const guard = ['weaponRack', 'weaponRack', 'candles', 'barrels', 'pew', 'crates'];
+const stores = ['shelf', 'shelf', 'barrels', 'crates', 'urns', 'crates'];
+const chapel = ['candles', 'candles', 'pew', 'pew', 'pew', 'pew'];
+
 /**
  * What each kind of room holds in its bays, by its tell (systems/interior.js tellOfEvent): the two at the far end from
  * the court, the two at its sides, the two by the court.
@@ -369,10 +376,54 @@ export const ROOM_KINDS = Object.freeze({
   chest: Object.freeze({ name: 'store', bays: ['shelf', 'shelf', 'barrels', 'crates', 'urns', 'crates'] }),
   camp: Object.freeze({ name: 'camp', bays: ['bedroll', 'bedroll', 'woodStack', 'crates', 'fallenBeam', 'urns'] }),
   altar: Object.freeze({ name: 'chapel', bays: ['candles', 'candles', 'pew', 'pew', 'pew', 'pew'] }),
-  patrolMap: Object.freeze({ name: 'guardroom', bays: ['weaponRack', 'weaponRack', 'candles', 'barrels', 'pew', 'crates'] }),
+  patrolMap: furnish('guardroom', 'patrolTable', 0xffc577, guard),
+  practice: furnish('guardroom', 'practicePosts', 0xffc483, ['weaponRack', 'weaponRack', 'pew', 'pew', 'weaponRack', 'weaponRack']),
+  signal: furnish('guardroom', 'signalBrazier', 0xff9038, ['urns', 'urns', 'weaponRack', 'barrels', 'woodStack', 'guardTable']),
+  sentry: furnish('guardroom', 'sentryArch', 0xb4daef, guard),
+  watch: furnish('guardroom', 'watchSteps', 0xffbd68, guard),
+  strongroom: furnish('store', 'strongroomDoor', 0xffcc75, stores),
+  cellar: furnish('store', 'cellarSteps', 0x93c7ec, ['urns', 'shelf', 'barrels', 'urns', 'crates', 'fallenBeam']),
+  desk: furnish('store', 'payDesk', 0xffd894, ['shelf', 'shelf', 'candles', 'crates', 'pew', 'crates']),
+  rubble: furnish('store', 'collapsedHall', 0xffce7b, ['shelf', 'shelf', 'brokenColumn', 'fallenBeam', 'brokenColumn', 'fallenBeam']),
+  seal: furnish('store', 'sealedSlab', 0xffdda3, stores),
+  garden: furnish('court', 'herbBed', 0xffec99, ['pew', 'pew', 'urns', 'brokenColumn', 'urns', 'brokenColumn']),
+  well: furnish('court', 'dryWell', 0xffd891, ['urns', 'barrels', 'crates', 'brokenColumn', 'urns', 'brokenColumn']),
+  cistern: furnish('court', 'cisternPool', 0x74e7f4, ['urns', 'urns', 'brokenColumn', 'brokenColumn', 'barrels', 'barrels']),
+  flood: furnish('chapel', 'drownedAltar', 0x64cfe6, chapel),
+  offering: furnish('chapel', 'offeringBowl', 0xffba65, chapel),
+  ossuary: furnish('crypt', 'ossuaryWall', null, ['urns', 'candles', 'sarcophagusOpen', 'candles', 'urns', 'sarcophagus']),
+  warden: furnish('chapel', 'wardenSlab', 0xb4a4ff, ['brokenColumn', 'brokenColumn', 'candles', 'urns', 'candles', 'urns']),
+  wolf: furnish('camp', 'pinnedBeam', 0xffbb6d, ['fallenBeam', 'fallenBeam', 'bedroll', 'brokenColumn', 'woodStack', 'crates']),
+  stranger: furnish('camp', 'player:slate:amber', 0xffc27a, ['bedroll', 'woodStack', 'barrels', 'crates', 'pew', 'bedroll']),
   brazier: Object.freeze({ name: 'guardroom', bays: ['weaponRack', 'weaponRack', 'guardTable', 'barrels', 'pew', 'crates'] }),
 });
 const COURT_BAYS = Object.freeze(['brokenColumn', 'fallenBeam', 'urns', 'brokenColumn', 'fallenBeam', 'brokenColumn']);
+
+/** A room's centrepiece, just behind the middle of its hex. Occupants leave when the scene resolves. */
+export function encounterFigures({ tell, opened, warded, ring }, c, y, veil, beat) {
+  const { model, color } = ROOM_KINDS[tell];
+  if (opened && tell === 'stranger') return [];
+  const x = c.x;
+  const z = c.z - 0.44;
+  const quiet = opened || warded;
+  const base = { x, y, z, turn: -0.12, veil, lit: quiet ? 0.1 : 1, bright: quiet ? 0.64 : 1, ghost: false };
+  const fire = ['patrolMap', 'signal', 'offering', 'stranger'].includes(tell);
+  const slab = ring === 'middle' ? 'wardenSlabMiddle' : ring === 'inner' ? 'wardenSlabInner' : model;
+  const out = [{
+    ...base, key: tell === 'warden' ? slab : model,
+    ...(tell === 'stranger' ? { turn: -0.86, scale: 1.5 } : {}),
+    ...(quiet || !color ? {} : { light: { color, power: 1.3, reach: 2.2, y: 0.82, pulse: beat(fire ? 'fire' : 'breathe') } }),
+  }];
+  if (!opened) {
+    if (tell === 'sentry') out.push({ ...base, key: 'skeleton', x: x + 0.12, y: y + 0.086, turn: -1.12, scale: 0.71 });
+    if (tell === 'watch') out.push(
+      { ...base, key: 'skeleton', x: x - 0.24, y: y + 0.245, z: z - 0.13, turn: -1.27, scale: 0.62 },
+      { ...base, key: 'husk', x: x + 0.24, y: y + 0.245, z: z - 0.08, turn: -1.9, scale: 0.62 },
+    );
+    if (tell === 'wolf') out.push({ ...base, key: 'wolf', x: x + 0.04, y: y - 0.016, z: z + 0.06, turn: -1.04, scale: 1.04, stance: -1, sy: 0.85 });
+  }
+  return out;
+}
 
 const pick = (list, roll) => list[Math.min(list.length - 1, Math.floor(roll * list.length))];
 
@@ -477,7 +528,12 @@ function dress(plan, { layout, chambers, site, y, stateAt, set }) {
   const arch = set === 'ashlar' ? 'ruinsAshlarArch' : 'ruinsCloisterArch';
   for (const d of plan.doors) {
     const s = shown(d.owners);
-    if (!s?.stands || !d.framed) continue;
+    if (!s?.stands) continue;
+    // Across every way into the sealed rooms, including the passages between wings.
+    if (layout.warded && d.owners.some(layout.warded) && !d.owners.every(layout.warded)) {
+      put('wardChain', d, frontTurn(d.nx, d.nz), s.veil, { lit: 1, sx: d.len });
+    }
+    if (!d.framed) continue;
     const room = kindOf.get(d.rooms[0]) ?? 'hall';
     const n = 500 + Math.round(d.x * 7 + d.z * 13);
     put('ruinSill', d, frontTurn(d.nx, d.nz), s.veil, { tint: stone('sill', room, n, n) });
@@ -520,9 +576,9 @@ function dress(plan, { layout, chambers, site, y, stateAt, set }) {
     r.bays.forEach((b, i) => {
       const s = shown(b.owners);
       if (!s?.stands) return;
-      // (A heart always has its candles at the far end.)
+      // Bespoke rooms use their own far bays, including the practice hall's blade racks.
       const place = b.place ^ flip;
-      const thing = r.heart && place < 2 && r.half < 3 ? 'candles' : things[place];
+      const thing = !kind?.model && r.heart && place < 2 && r.half < 3 ? 'candles' : things[place];
       const glow = thing === 'candles';
       put(thing, b, frontTurn(-Math.cos(b.angle), -Math.sin(b.angle)) + (roll(n * 7 + i, 641) - 0.5) * 0.3, s.veil, {
         lit: glow ? (done ? 0.1 : 1) : 0, bright: done ? 0.82 : 1,

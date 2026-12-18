@@ -84,8 +84,8 @@
  * somewhere.
  * From room DELVE.richFrom on, finds are a tier richer (`rewardTierOf`).
  * **Caves and ruins are walked** (systems/interior.js): the rooms are the
- * chambers of a place, each opening as it is stepped into (the first is the
- * site's own event, then `chamberRoom` and `openRoom`), so no way on is
+ * chambers of a place, each opening as it is stepped into. Ruins deal
+ * their rooms on entry and caves draw as they go. No way on is
  * offered there; a shut door closes the chambers not yet opened, and leaving
  * the place be puts the wanderer out of it. Every site with rooms is walked
  * now, so the way-on pick above is no longer reached in play.
@@ -252,7 +252,10 @@ export function openScene(game, poi, id) {
   const left = poi.uses - game.changes.poiUsesTaken(poi);
   // (A field's heart is spent only when its Heart is lifted: the `lift` effect.)
   if (left > 0 && !keepsUntilTaken(poi)) game.changes.recordPoiUse(poi, left);
-  if (!game.changes.siteEvent(poi)) game.changes.recordSiteEvent(poi, id, game.expedition?.number ?? 1);
+  // A ruin can be explored in any order. Its advertised event stays in the first wing.
+  const advertised = game.interior?.ruinRooms?.[0] ?? id;
+  if (!game.changes.siteEvent(poi)) game.changes.recordSiteEvent(poi, advertised, game.expedition?.number ?? 1);
+  if (id !== advertised) rememberRoom(game, poi, id);
   game.scene = { at: copy(poi), id, step: 0, stage: 'choose', after: null, pick: null };
   const rooms = roomsOf(game, poi);
   if (rooms > 1) game.scene.delve = { depth: 1, max: rooms, seen: [id] };
@@ -347,6 +350,11 @@ export function eventFor(game, s) {
     const options = [...event.options];
     if (away < 0) options.push(LEAVE_OPTION);
     else options[away] = { ...options[away], risk: LEAVE_HINT, outcomes: options[away].outcomes.map((x) => ({ ...x, effects: [SETTLE] })) };
+    // This one option takes the player out of the whole ruin. Later rooms can simply be left alone.
+    if (game.interior?.ruinRooms) {
+      const i = away < 0 ? options.length - 1 : away;
+      options[i] = { ...options[i], label: 'Leave the ruins' };
+    }
     event = { ...event, options };
   }
   return event;
@@ -376,14 +384,15 @@ function roomsThatFit(game, at, seen, last) {
   const poi = game.world.poiAt(at);
   const tier = tierOf(game.world, at);
   const wake = game.expedition?.wake ?? 0;
+  const number = game.expedition?.number ?? 0;
   const all = EVENTS.list.filter((d) => !d.followUp && !d.manual && !d.unique && !d.puzzle
     && d.sites.includes(poi.type) && d.tiers.includes(tier) && !seen.includes(d.id)
+    && (d.minExpedition === undefined || Math.max(1, number) >= d.minExpedition)
     && (d.countries === undefined || d.countries.includes(game.world.countryAt?.(at)))
     && (d.minWake === undefined || wake >= d.minWake) && (d.maxWake === undefined || wake <= d.maxWake));
   const hearts = all.filter((d) => d.heart);
   const rooms = last && hearts.length ? hearts : all.filter((d) => !d.heart);
   // Not a scene already met this expedition (as a room, or as a site's own), while others fit.
-  const number = game.expedition?.number ?? 0;
   const met = new Set([...(game.expedition?.tally?.rooms ?? []), ...game.changes.siteEvents().filter((e) => e.expedition === number).map((e) => e.id)]);
   const unmet = rooms.filter((d) => !met.has(d.id));
   return unmet.length ? unmet : [...rooms];
@@ -400,13 +409,19 @@ export function chamberRoom(game, at, seen, { chamber, heart }) {
   return fits.length ? fits[hashInts(seedOf(game), at.q, at.r, 0x30000 + chamber) % fits.length].id : null;
 }
 
+/** The site's own event is recorded separately, even if it is reached after another room. */
+function rememberRoom(game, poi, id) {
+  const tally = game.expedition?.tally;
+  if (tally && game.changes.siteEvent(poi)?.id !== id) tally.rooms = [...(tally.rooms ?? []), id];
+}
+
 /**
  * Open room `id` of the site `poi` as the scene, walked into
  * (systems/interior.js), after the rooms `seen`: what taking the way on
  * does (`pickReward`, pool `rooms`), DELVE.wake and all. Returns the Wake's events.
  */
 export function openRoom(game, poi, id, seen) {
-  if (game.expedition?.tally) game.expedition.tally.rooms = [...(game.expedition.tally.rooms ?? []), id];
+  rememberRoom(game, poi, id);
   game.scene = { at: copy(poi), id, step: 0, stage: 'choose', after: null, pick: null, delve: { depth: seen.length + 1, max: roomsOf(game, poi), seen: [...seen, id] } };
   return raiseWake(game, DELVE.wake, 'deeper');
 }

@@ -22,11 +22,12 @@ const leave = (text) => ({ label: 'Leave it be', outcomes: [{ weight: 1, ...(tex
 export const RUINS_EVENTS = Object.freeze([
   {
     id: 'ruinsCellarStair',
+    tell: 'cellar',
     title: 'The cellar stair',
     sites: ['ruins'],
     tiers: ['inner', 'mid'],
-    hint: 'A stair goes down into the dark.',
-    text: 'Under a fallen floor, a stair runs down into the cellars. The air that comes up is cold and smells of old smoke.',
+    hint: 'Steps vanish through a break in the floor.',
+    text: 'A line of broken jars leads to a stair in the floor. Cold air comes up between the steps, carrying the smell of old smoke.',
     options: [
       {
         label: 'Feel your way down',
@@ -46,11 +47,12 @@ export const RUINS_EVENTS = Object.freeze([
   },
   {
     id: 'ruinsSentry',
+    tell: 'sentry',
     title: 'The sentry',
     sites: ['ruins'],
     tiers: ['inner', 'mid'],
-    hint: 'Something stands very still in the gateway.',
-    text: 'A skeleton in rusted mail stands under the far arch, spear grounded, as if it were still on watch. Behind it, on a sill, sits an iron box.',
+    hint: 'A spear stands upright under the arch.',
+    text: 'A skeleton in rusted mail stands under the arch. Its spear is planted between two flagstones. On the sill behind it sits an iron box.',
     options: [
       {
         label: 'Fight your way past',
@@ -69,11 +71,12 @@ export const RUINS_EVENTS = Object.freeze([
   },
   {
     id: 'ruinsWalledGarden',
+    tell: 'garden',
     title: 'The walled garden',
     sites: ['ruins'],
     tiers: ['inner'],
-    hint: 'Green growing behind broken walls.',
-    text: 'Inside the walls, an old physic garden has run wild. Some of the plants you know. Others have leaves that glisten as if wet.',
+    hint: 'Sunlight falls on a bed of herbs.',
+    text: 'A hole in the roof lets the sun in. Under it a stone bed spills over with herbs. Some you know by their smell. Others glisten as if wet.',
     options: [
       { label: 'Pick what you know', outcomes: [{ weight: 1, text: 'You fill a pouch with leaves you trust.', effects: [{ items: { herbs: 2 } }] }] },
       {
@@ -89,11 +92,12 @@ export const RUINS_EVENTS = Object.freeze([
   },
   {
     id: 'ruinsDryWell',
+    tell: 'well',
     title: 'The dry well',
     sites: ['ruins'],
     tiers: ['inner', 'mid'],
-    hint: 'A well, and something glinting at the bottom.',
-    text: 'Coins and trinkets glint at the bottom of a dry well, thrown in for luck by people long gone. It is deep, but the stones of its shaft are rough.',
+    hint: 'A glint deep in a dry well.',
+    text: 'The stones round the lip of the well are worn smooth. Those below jut out far enough for a boot. A long way down, coins and trinkets catch the light.',
     options: [
       {
         label: 'Climb down on a rope',
@@ -119,11 +123,12 @@ export const RUINS_EVENTS = Object.freeze([
   },
   {
     id: 'ruinsColdAltar',
+    tell: 'offering',
     title: 'The cold altar',
     sites: ['ruins'],
     tiers: ['mid'],
-    hint: 'Candles burn where nobody lives.',
-    text: 'Candles burn on the altar of a roofless chapel. No one has lived here in years, but the wax is fresh. Beside them sits an empty offering bowl.',
+    hint: 'Fresh wax runs down three candles.',
+    text: 'Three candles burn on a cold slab. A brass offering bowl stands empty between them. Someone has laid coins and a pendant beside it.',
     options: [
       {
         label: 'Leave a potion in the bowl',
@@ -131,7 +136,7 @@ export const RUINS_EVENTS = Object.freeze([
         outcomes: [{ weight: 1, text: 'The flames bow towards you, and something you never knew is suddenly plain.', effects: [{ items: { healingPotion: -1 } }, { blueprint: true }] }],
       },
       {
-        label: 'Take the offerings left before',
+        label: 'Take the offerings beside the bowl',
         risk: 'It feels like stealing.',
         outcomes: [
           { weight: 2, text: 'Nothing happens. You feel watched all the way out.', effects: [{ reward: 'reliquary' }] },
@@ -174,11 +179,12 @@ export const RUINS_EVENTS = Object.freeze([
   },
   {
     id: 'ruinsTrappedWolf',
+    tell: 'wolf',
     title: 'The trapped wolf',
     sites: ['ruins'],
     tiers: ['inner', 'mid'],
-    hint: 'Low growling under a fallen roof.',
-    text: 'Under a fallen roof a wolf lies panting, one leg pinned by a beam. Past her, a traveller’s pack lies torn open on the floor.',
+    hint: 'A low growl from under a beam.',
+    text: 'A fallen beam pins a grey wolf by one paw. Her eyes follow you. Just past her teeth lies a traveller’s pack, torn open.',
     options: [
       {
         label: 'Kill her and take the pack',
@@ -202,11 +208,12 @@ export const RUINS_EVENTS = Object.freeze([
   },
   {
     id: 'ruinsSealedDoor',
+    tell: 'seal',
     title: 'The sealed door',
     sites: ['ruins'],
     tiers: ['mid'],
-    hint: 'A door with no handle, and fresh scratches.',
-    text: 'A heavy door is set into the wall here, its seams sealed with lead. Someone has been at the seal with a blade, and the scratches are new. Their tracks lead away north.',
+    hint: 'Fresh scratches in a lead seal.',
+    text: 'A door without a handle, its seams stopped with lead. Someone has been at the lead with a knife. Muddy prints cross the floor to a loose stone.',
     options: [
       {
         label: 'Break the seal',
@@ -218,7 +225,7 @@ export const RUINS_EVENTS = Object.freeze([
       },
       {
         label: 'Follow the tracks',
-        outcomes: [{ weight: 1, text: 'They lead out by a gap in the wall, to a cold camp on a rise. Whoever made it left in a hurry. You can see a long way from there, before you go back.', effects: [{ reveal: 4 }, { reward: 'satchel' }] }],
+        outcomes: [{ weight: 1, text: 'Behind the stone you find a surveyor’s pack. A sketch sewn into the lining shows the hills around this place.', effects: [{ reveal: 4 }, { reward: 'satchel' }] }],
       },
       {
         label: 'Slip the catch the ledger described',
@@ -230,29 +237,31 @@ export const RUINS_EVENTS = Object.freeze([
   },
   {
     id: 'ruinsSealedVault',
+    tell: 'vault',
     followUp: true,
     title: 'The vault',
     sites: ['ruins'],
     tiers: ['mid'],
-    hint: 'A sealed vault.',
-    text: 'Shelves of rotten ledgers, a strongbox rusted shut, and on the far wall a map of the valley scratched deep into the plaster.',
+    hint: 'A rusted box beneath a map.',
+    text: 'A map of the valley is scratched deep into the plaster. Below it, among the rotten ledgers, sits a strongbox rusted shut.',
     options: [
       { label: 'Prise open the strongbox', outcomes: [{ weight: 1, text: 'The lid gives with a shriek of rust.', effects: [{ reward: 'cache' }] }] },
       { label: 'Copy the map', outcomes: [{ weight: 1, text: 'You copy it line by line. Half the valley is on it.', effects: [{ reveal: 8 }] }] },
       {
         label: 'Take your time over both',
         risk: 'The noise of the box will carry.',
-        outcomes: [{ weight: 1, text: 'You take the box and the map. As you leave, something outside is coming to see.', effects: [{ reward: 'cache' }, { reveal: 8 }, { wake: 5 }, { spawn: 'skeleton' }] }],
+        outcomes: [{ weight: 1, text: 'You finish the copy and wrench the lid free. The shriek of iron carries out through the passage.', effects: [{ reward: 'cache' }, { reveal: 8 }, { wake: 5 }, { spawn: 'skeleton' }] }],
       },
     ],
   },
   {
     id: 'ruinsDrownedChapel',
+    tell: 'flood',
     title: 'The drowned chapel',
     sites: ['ruins'],
     tiers: ['deep'],
-    hint: 'A roof showing above black water.',
-    text: 'This was a chapel. Now it stands waist-deep in a black pool that wasn’t here when it was built. You can see the altar under the water, and something on it that shines.',
+    hint: 'Gold shines under the water between the pews.',
+    text: 'Black water laps at the pews. A glint of gold marks the sunken altar. High above it, a thread of yellow glass winds through blue hills.',
     options: [
       {
         label: 'Dive for the altar',
@@ -262,7 +271,7 @@ export const RUINS_EVENTS = Object.freeze([
           { weight: 1, text: 'You come up gasping, cut on something under the water. But you came up with it.', effects: [{ damage: 6 }, { reward: 'reliquary' }] },
         ],
       },
-      { label: 'Climb the bell tower', outcomes: [{ weight: 1, text: 'The bell is long gone, but the view isn’t.', effects: [{ reveal: 8 }] }] },
+      { label: 'Trace the path in the glass', outcomes: [{ weight: 1, text: 'The yellow line is a pilgrims’ way. Each little round of glass marks a place they stopped.', effects: [{ reveal: 8 }] }] },
       {
         label: 'Pole the raft out over it',
         requires: { tool: 'raft' },
@@ -273,18 +282,19 @@ export const RUINS_EVENTS = Object.freeze([
   },
   {
     id: 'ruinsOssuary',
+    tell: 'ossuary',
     title: 'The ossuary',
     sites: ['ruins'],
     tiers: ['deep'],
-    hint: 'Skulls set into the walls.',
-    text: 'A vaulted room, its walls built from skulls set in rows. Each one has a closed eye scratched into its brow. In the niches between them, the dead were left their things.',
+    hint: 'Skulls in rows, each marked with a closed eye.',
+    text: 'A closed eye is cut into the brow of every skull. Between the rows, in little niches, the dead were left their things. An inscription runs over the door.',
     options: [
       {
         label: 'Search the niches',
         risk: 'The dead here were left to keep watch.',
         outcomes: [
           { weight: 1, text: 'The skulls watch you work, and that is all they do.', effects: [{ reward: 'cache' }] },
-          { weight: 1, text: 'Two of them come loose from the wall, and the rest of them follows.', effects: [{ battle: { enemies: ['skeleton', 'skeleton'] } }, { reward: 'cache' }] },
+          { weight: 1, text: 'Two skulls come loose. The bones in the wall knit themselves together beneath them.', effects: [{ battle: { enemies: ['skeleton', 'skeleton'] } }, { reward: 'cache' }] },
         ],
       },
       {
@@ -301,11 +311,12 @@ export const RUINS_EVENTS = Object.freeze([
   },
   {
     id: 'ruinsCollapsedHall',
+    tell: 'rubble',
     title: 'The collapsed hall',
     sites: ['ruins'],
     tiers: ['deep'],
-    hint: 'A great hall, fallen in on itself.',
-    text: 'This was a great hall. Its roof has come down, but not all of it. Through a gap in the rubble you can see a room still standing, and shelves still full.',
+    hint: 'Through a gap in the rubble, shelves still full.',
+    text: 'A fallen column rests across a pile of broken stone. Through a gap beneath it you can see shelves stacked with jars and bundles.',
     options: [
       { label: 'Dig a way through', outcomes: [{ weight: 1, text: 'Hours of hauling stone. The noise carries, but the room is yours.', effects: [{ wake: 6 }, { reward: 'cache' }, { reward: 'materials' }] }] },
       {
@@ -315,40 +326,42 @@ export const RUINS_EVENTS = Object.freeze([
       },
       { label: 'Pick over the rubble', outcomes: [{ weight: 1, text: 'Dressed stone and old timber.', effects: [{ reward: 'materials' }] }] },
       {
-        label: 'Climb in over the roof',
+        label: 'Cut handholds in the rubble',
         requires: { tool: 'picks' },
-        outcomes: [{ weight: 1, text: 'The picks bite into the fallen stone, and you go in from above without a sound.', effects: [{ reward: 'cache' }] }],
+        outcomes: [{ weight: 1, text: 'The picks bite cleanly. A few steps up the broken column bring the top shelf within reach.', effects: [{ reward: 'cache' }] }],
       },
     ],
   },
   {
     id: 'ruinsBeacon',
-    title: 'The beacon',
+    tell: 'signal',
+    title: 'The signal brazier',
     sites: ['ruins'],
     tiers: ['deep'],
-    hint: 'A watchtower with a fire-basket on top.',
-    text: 'A squat watchtower goes up from this room, and its ladder holds. At the top, an iron fire-basket still has dry wood in it, and beside it, jars of lamp oil sealed with wax.',
+    hint: 'A brazier beneath a valley cast in bronze.',
+    text: 'Coals glow beneath a bronze relief of the valley. Fine channels run from the fire into the hills. Sealed jars of oil stand beside the watchmen’s kit.',
     options: [
-      { label: 'Light the beacon', outcomes: [{ weight: 1, text: 'The fire roars up and lights the land for miles. Everything for miles sees it too.', effects: [{ wake: 12 }, { reveal: 10 }] }] },
+      { label: 'Stir the coals', outcomes: [{ weight: 1, text: 'One by one the old roads glow red in the bronze. A bell rings in the wall. Far away, another answers.', effects: [{ wake: 12 }, { reveal: 10 }] }] },
       { label: 'Take the oil', outcomes: [{ weight: 1, text: 'Good oil, and it will burn hot.', effects: [{ card: 'fireFlask' }] }] },
-      { label: 'Search the guardroom', outcomes: [{ weight: 1, text: 'The last watch left their kit behind.', effects: [{ reward: 'satchel' }] }] },
+      { label: 'Search the watchmen’s kit', outcomes: [{ weight: 1, text: 'The last watch left their kit behind.', effects: [{ reward: 'satchel' }] }] },
     ],
   },
   // ------------------------------------------------------------ hearts
-  // The heart of a ruin (data/events.js `heart`): never its first scene, only its last room, so going all
-  // the way in leads somewhere. Each pays better than a room on the way, and asks something for it.
+  // The heart occupies the far hall, even when the player walks straight to it.
+  // Each pays better than a room on the way, and asks something for it.
   {
     id: 'ruinsHeartStrongroom',
+    tell: 'strongroom',
     title: 'The strongroom',
     heart: true,
     sites: ['ruins'],
     tiers: ['inner', 'mid', 'deep'],
-    hint: 'The last door: iron, and still shut.',
-    text: 'The innermost room was built to be the last one standing, and it is. An iron door hangs a hand’s width open on a room of shelves. Something in mail sits against the far wall with its head down, and has not moved yet.',
+    hint: 'An iron door stands a hand’s width open.',
+    text: 'Through the gap in the iron door you can see shelves of wrapped bundles. Something in mail sits against the far wall, head bowed over a sword.',
     options: [
       {
         label: 'Go in and take what you came for',
-        outcomes: [{ weight: 1, text: 'The door grinds. The head comes up. There is one way out of this room and you are standing in it.', effects: [{ battle: { enemies: ['skeleton'], modifiers: ['cornered'] } }, { reward: 'reliquary' }] }],
+        outcomes: [{ weight: 1, text: 'The door grinds. The head comes up. A gauntlet closes on the hilt.', effects: [{ battle: { enemies: ['skeleton'], modifiers: ['cornered'] } }, { reward: 'reliquary' }] }],
       },
       {
         label: 'Reach in for the nearest shelf',
@@ -363,33 +376,35 @@ export const RUINS_EVENTS = Object.freeze([
   },
   {
     id: 'ruinsHeartDrillYard',
-    title: 'The drill yard',
+    tell: 'practice',
+    title: 'The practice hall',
     heart: true,
     sites: ['ruins'],
     tiers: ['inner', 'mid', 'deep'],
-    hint: 'An inner court, open to the sky.',
-    text: 'At the centre of the place is a yard the walls kept the wind out of. Wooden posts stand in a row, hacked to the grain by people who trained here every morning. A rack by the wall still holds their practice blades.',
+    hint: 'Three practice posts, hacked to the grain.',
+    text: 'The same cut has been struck a thousand times on each of the three oak posts. A rack by the benches still holds the practice blades.',
     options: [
       { label: 'Work the posts as they did', risk: 'It is not quiet work.', outcomes: [{ weight: 1, text: 'The marks on the posts show you where they struck, and after an hour, why.', effects: [{ wake: 4 }, { reward: 'technique' }] }] },
-      { label: 'Go through what you already know, slowly', outcomes: [{ weight: 1, text: 'Out of the wind, with nothing watching, you find the fault you have been carrying.', effects: [{ reward: 'hone' }] }] },
+      { label: 'Practise a familiar stroke slowly', outcomes: [{ weight: 1, text: 'Halfway through the stroke you catch your back foot slipping. The next time, you plant it firmly.', effects: [{ reward: 'hone' }] }] },
       { label: 'Search the rack and the benches', outcomes: [{ weight: 1, text: 'Most of it is rot. Not all.', effects: [{ reward: 'cache' }] }] },
     ],
   },
   {
     id: 'ruinsHeartCistern',
+    tell: 'cistern',
     title: 'The cistern',
     heart: true,
     sites: ['ruins'],
     tiers: ['inner', 'mid', 'deep'],
-    hint: 'Steps going down to still water.',
-    text: 'Under the last room a stair goes down to a cistern, roofed in stone and still full. The water is black and clear. Things were lowered into it on chains, long ago, to keep them from whoever came next.',
+    hint: 'An iron chain dips into a pool of still water.',
+    text: 'A stone cistern fills the middle of the room. The water is clear and very deep. An iron chain runs over the wet rim. It draws tight when you pull.',
     options: [
       {
-        label: 'Haul up a chain',
-        risk: 'The chains are old, and the water is cold.',
+        label: 'Haul up the chain',
+        risk: 'The links are rusted through in places.',
         outcomes: [
           { weight: 2, text: 'It comes up hand over hand, streaming, with a sealed box on the end of it.', effects: [{ reward: 'reliquary' }] },
-          { weight: 1, text: 'The chain parts and takes you in after it. You come out with the box and without your breath.', effects: [{ damage: 5 }, { reward: 'reliquary' }] },
+          { weight: 1, text: 'A link parts as the box breaks the surface. You go in after it and come out gasping.', effects: [{ damage: 5 }, { reward: 'reliquary' }] },
         ],
       },
       { label: 'Drink, wash, and sit a while', outcomes: [{ weight: 1, text: 'It is the cleanest water you have had since the sanctuary. Nothing down here has been disturbed in a long time, and for an hour neither are you.', effects: [{ heal: 8 }, { wake: -3 }] }] },

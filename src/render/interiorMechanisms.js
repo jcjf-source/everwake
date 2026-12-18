@@ -49,6 +49,10 @@ export function mechanismFigures({ layout, works }, { groundY, seen, veilOf }) {
     const way = toward(layout.court, n.at);
     const taken = works.strongboxTaken;
     out.push({
+      key: 'cellShelf', x: c.x + way.x * 0.47, y: groundY(n.at), z: c.z + way.z * 0.47, turn: Math.atan2(-way.x, -way.z),
+      veil: veilOf(n.at), lit: taken ? 0 : 1, bright: taken ? 0.64 : 1, ghost: false,
+    });
+    out.push({
       key: taken ? 'chestOpen' : 'chest', x: c.x + way.x * 0.15, y: groundY(n.at), z: c.z + way.z * 0.15, turn: 0, veil: veilOf(n.at), lit: taken ? 0 : 0.9, bright: taken ? 0.6 : 1.1, ghost: false, scale: 0.95,
       ...(taken ? {} : { light: { color: 0xf0c870, power: 1.5, reach: 2.2, y: 0.4, pulse: 'breathe' } }),
     });

@@ -1905,11 +1905,12 @@ const BUILDERS = Object.freeze({
  * whatever the Blender file or the builders above hold for it, as the lairs and lookouts are (landmarkModels.js).
  */
 const CARVE_KIT = Object.freeze({ part, C, ico, box, cyl, cone, octa, torus });
-const CARVED = Object.freeze({ ...carvedSites(CARVE_KIT), ...carvedRooms(CARVE_KIT), ...carvedNodes(CARVE_KIT), ...carvedRuinStone(CARVE_KIT), ...carvedDressings(CARVE_KIT) });
+const ROOM_MODELS = carvedRooms(CARVE_KIT);
+const CARVED = Object.freeze({ ...carvedSites(CARVE_KIT), ...ROOM_MODELS, ...carvedNodes(CARVE_KIT), ...carvedRuinStone(CARVE_KIT), ...carvedDressings(CARVE_KIT) });
 export const CARVED_KEYS = Object.freeze(Object.keys(CARVED));
 
 /** The keys of what is drawn inside a cave or a ruin: the old builders', and the new pieces carved for a ruin's inside. */
-export const INTERIOR_MODEL_KEYS = Object.freeze([...new Set([...INTERIOR_BUILT, 'patrolTable', ...Object.keys(carvedRuinStone(CARVE_KIT)), ...Object.keys(carvedDressings(CARVE_KIT))])]);
+export const INTERIOR_MODEL_KEYS = Object.freeze([...new Set([...INTERIOR_BUILT, ...Object.keys(ROOM_MODELS), ...Object.keys(carvedRuinStone(CARVE_KIT)), ...Object.keys(carvedDressings(CARVE_KIT))])]);
 
 export const MODEL_KEYS = Object.freeze([...Object.keys(BUILDERS), 'remains', ...Object.keys(STAND_INS), ...LANDMARK_KEYS]);
 /** A table by model key, with each stand-in (modelStandIns.js) given what the model drawn for it has. */
