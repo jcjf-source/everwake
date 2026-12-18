@@ -22,7 +22,7 @@
  * a card means that, and `actionOf` puts it in the action.
  */
 import { BATTLE_MODIFIERS, termText } from '../data/battleModifiers.js';
-import { ASPECTS, ASPECT_IDS, ENEMY_TYPES, patternOf, phaseName, phaseOf, traitNow } from '../data/enemies.js';
+import { ASPECTS, ASPECT_IDS, ENEMY_TYPES, SHROUDED, patternOf, phaseName, phaseOf, traitNow } from '../data/enemies.js';
 import { AFFIXES, affixDef, rankOf } from '../data/elites.js';
 import { ITEMS, itemDef } from '../data/items.js';
 import { BAR, GLOW_MAX, battleCardDef, isTechnique } from '../data/battleCards.js';
@@ -74,7 +74,7 @@ const TAG_NOTES = Object.freeze({
 });
 
 /** Every trait a plate may name: each type's own, and those the marks of the seals give (data/enemies.js ASPECTS). */
-const TRAIT_LIST = [...Object.values(ENEMY_TYPES).map((d) => d.trait), ...ASPECT_IDS.flatMap((a) => [ASPECTS[a].whole, ASPECTS[a].cracked])].filter(Boolean);
+const TRAIT_LIST = [...Object.values(ENEMY_TYPES).map((d) => d.trait), ...ASPECT_IDS.flatMap((a) => [ASPECTS[a].whole, ASPECTS[a].cracked]), SHROUDED].filter(Boolean);
 
 /** Tooltip / toast explanation for a plate tag chip (e.g. "Exposed 2", "Warded +4", "Block 5"). */
 export function tagNote(tag) {
@@ -112,6 +112,7 @@ export const AFFIX_ANSWER = Object.freeze({
   wakeful: 'No sleeping or staggering it.',
   hushed: 'The land hears it after the fight: mind the Wake.',
   rallying: 'Its kin come in already hurt: strike them all.',
+  shrouded: 'Use steel, Bleed or Burn; a spell still lands for half.',
 });
 
 /** What an enemy's named step is called when it acts ("charges into you"), by step name. */
@@ -242,7 +243,7 @@ export function describeBattleEvent(e) {
       return `${The(e.enemy)} ${GUARD_VERB[e.name] ?? 'guards'} (${e.block} block)${also.length ? ` · ${also.join(' · ')}` : ''}`;
     }
     case 'battleEnemyWard': return `${The(e.enemy)} raises a ward: ${e.block} block for every enemy`;
-    case 'battleEnemyRoar': return e.trait === 'provoked' ? `${The(e.enemy)} is provoked: +${e.rage} attack` : e.affix ? `${The(e.enemy)}’s rage grows: +${e.rage} attack` : `${The(e.enemy)} ${ROAR_TEXT[e.name]?.acts ?? 'roars'}: +${e.rage} attack`;
+    case 'battleEnemyRoar': return e.trait === 'provoked' ? `${The(e.enemy)} is provoked: +${e.rage} attack` : e.trait === 'drinksLight' ? `${The(e.enemy)} drinks the light of ${e.card ? cardName(e.card) : 'your blow'}: +${e.rage} attack` : e.affix ? `${The(e.enemy)}’s rage grows: +${e.rage} attack` : `${The(e.enemy)} ${ROAR_TEXT[e.name]?.acts ?? 'roars'}: +${e.rage} attack`;
     case 'battleFled': return e.card ? `${cardName(e.card)}: you slip away` : '';
     // W09: a waystone's hold.
     case 'battleArrived': {
@@ -333,14 +334,15 @@ function affixTag(battle, e, affix) {
     case 'wakeful': return 'Can’t sleep';
     case 'hushed': return `Loud ×${AFFIXES.hushed.noise}`;
     case 'rallying': return 'Brought kin';
+    case 'shrouded': return 'Spells ½';
     default: return affixDef(affix)?.name ?? String(affix);
   }
 }
 
 /** Which affix a badge's first word stands for (affixTag), and the older wordings ("Vengeful ↩3"). */
 const AFFIX_BY_WORD = Object.freeze({
-  grows: 'enraged', grown: 'enraged', 're-blocks': 'warded', hits: 'vengeful', 'can’t': 'wakeful', loud: 'hushed', brought: 'rallying',
-  enraged: 'enraged', warded: 'warded', vengeful: 'vengeful', wakeful: 'wakeful', hushed: 'hushed', rallying: 'rallying',
+  grows: 'enraged', grown: 'enraged', 're-blocks': 'warded', hits: 'vengeful', 'can’t': 'wakeful', loud: 'hushed', brought: 'rallying', spells: 'shrouded',
+  enraged: 'enraged', warded: 'warded', vengeful: 'vengeful', wakeful: 'wakeful', hushed: 'hushed', rallying: 'rallying', shrouded: 'shrouded',
 });
 
 /** The affix a plate tag stands for, or null. */
@@ -877,7 +879,7 @@ export function whyNot(reason, cost = 1, glow = null) {
 export function sumLine(foe) {
   const s = foe?.sum;
   if (!s) return '';
-  const less = [s.armour ? `${s.armour} armour` : '', s.scattered ? `${s.scattered} scattered` : '', s.dulled ? `${s.dulled} stone` : ''].filter(Boolean);
+  const less = [s.armour ? `${s.armour} armour` : '', s.scattered ? `${s.scattered} scattered` : '', s.dulled ? `${s.dulled} ${s.shrouded ? 'shrouded' : 'stone'}` : ''].filter(Boolean);
   let line = s.floor ? 'at least 1' : [String(s.power), ...less].join(' − ');
   if (s.hits > 1) line = `${s.floor || less.length === 0 ? line : `(${line})`} × ${s.hits}`;
   for (const [n, what] of [[s.exposed, 'exposed'], [s.open, 'off balance'], [s.shattered, 'brittle']]) if (n) line += ` + ${n} ${what}`;

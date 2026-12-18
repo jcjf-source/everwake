@@ -11,6 +11,7 @@
  * bays against their walls), and what glowed still glows. They are flat-shaded and made of plain solids: bevelled
  * blocks, prisms, turned shapes, each of one colour, so that the detail is in the shape.
  */
+import { ruinProps } from './ruinProps.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { noise, odd, put, rock, sway, warp, TAU } from './sculpt.js';
 
@@ -570,11 +571,8 @@ export function carvedRooms(kit) {
     ...[0, 1, 2].map((i) => P(put(X(0.022, 0.134, 0.022, 0, 0.064, 0.05, { rx: -0.2 }), { ry: (i / 3) * TAU + 0.4 }), wood(n + 1 + i, 0.86))),
   ];
 
-  /** The guards' table: a jug and cups, bread on a plate, a knife stuck in its boards; a stool by it, another kicked over. */
-  function guardTable() {
-    const tin = col(150, 150, 142);
-    const clay = col(152, 96, 64);
-    const table = [
+  function tableBoards() {
+    return [
       ...[-0.111, -0.037, 0.037, 0.111].map((z, i) => P(B(0.52 - 0.012 * (i % 2), 0.03, 0.071, 0.004 * (i % 2), 0.232, z, 0.004), wood(180 + i, 1.15 + 0.2 * (i % 2)))),
       ...[-1, 1].flatMap((s) => [
         P(X(0.44, 0.036, 0.016, 0, 0.2, s * 0.116), wood(185, 0.82)), P(X(0.016, 0.036, 0.216, s * 0.214, 0.2, 0), wood(186, 0.82)),
@@ -582,6 +580,62 @@ export function carvedRooms(kit) {
         P(X(0.022, 0.024, 0.16, s * 0.2, 0.06, 0), wood(192, 1.0)),
       ]),
       P(X(0.38, 0.024, 0.022, 0, 0.06, 0), wood(193, 1.0)),
+    ];
+  }
+
+  /** The patrol map, the oak beam that pins it and a satchel well clear of it. */
+  function patrolTable() {
+    const sheet = col(233, 212, 157);
+    const river = col(47, 88, 110);
+    const ink = col(139, 61, 27);
+    const out = tableBoards();
+    const map = [
+      P(B(0.366, 0.009, 0.23, 0, 0.252, 0.012, 0.002), sheet, 0.22),
+      ...[-1, 1].map((s) => P(new THREE.CylinderGeometry(0.02, 0.02, 0.234, 8).rotateX(Math.PI / 2).translate(s * 0.182, 0.268, 0.012), col(239, 221, 174), 0.15)),
+    ];
+    for (const [x, z, n] of [[-0.095, -0.044, 0.047], [-0.051, -0.04, 0.029], [0.108, 0.073, 0.035]]) {
+      map.push(P(prism([[-n, n * 0.45], [n, n * 0.45], [0, -n * 0.7]], 0.002, 'y').translate(x, 0.257, z), col(96, 79, 60)));
+    }
+    const bends = [[0.018, -0.101], [0.033, -0.054], [-0.018, -0.023], [-0.039, 0.023], [0.021, 0.078], [0.008, 0.125]];
+    for (const [i, [x, z]] of bends.entries()) {
+      if (!i) continue;
+      const [a, b] = bends[i - 1];
+      map.push(P(X(Math.hypot(a - x, b - z) + 0.006, 0.002, 0.013, (x + a) / 2, 0.258, (z + b) / 2, { ry: Math.atan2(z - b, a - x) }), river));
+    }
+    for (let i = 0; i < 10; i++) map.push(P(X(0.017, 0.002, 0.014, -0.138 + i * 0.03, 0.26, 0.026 + 0.03 * Math.sin(i * 0.54), { ry: 0.2 }), ink));
+    out.push(...move(map, { ry: -0.06 }));
+    const timber = [
+      P(B(0.42, 0.115, 0.12, 0.21, 0, 0, 0.009), wood(219, 0.87)),
+      P(X(0.41, 0.004, 0.027, 0.21, 0.056, -0.018), wood(224, 1.25)),
+      P(X(0.40, 0.004, 0.008, 0.21, 0.056, 0.035), wood(226, 0.72)),
+      P(B(0.039, 0.122, 0.126, 0.295, 0, 0, 0.006), IRON),
+      P(B(0.014, 0.012, 0.015, 0.295, 0.063, 0), GOLD),
+    ];
+    // The splintered end. This edge rests on the map.
+    for (let i = 0; i < 4; i++) {
+      const length = [0.05, 0.09, 0.066, 0.033][i];
+      timber.push(P(prism([[0.013, -0.051], [0.013, 0.051], [-length, 0.042 - 0.024 * i]], 0.028, 'z').translate(0, 0, i * 0.028 - 0.042), wood(226 + i, 1.5)));
+    }
+    out.push(...move(timber, { x: 0.027, y: 0.316, z: -0.039, ry: 0.59, rz: 0.08 }));
+    // Leather bag with a brass buckle, hung from the near end of the table.
+    const leather = col(115, 54, 25);
+    out.push(
+      P(B(0.128, 0.112, 0.062, -0.197, 0.125, 0.155, 0.016), leather),
+      P(B(0.135, 0.059, 0.067, -0.197, 0.163, 0.16, 0.012), col(153, 79, 46)),
+      ...[-1, 1].map((s) => P(X(0.014, 0.072, 0.016, -0.197 + s * 0.024, 0.206, 0.149, { rz: 0.59 * s }), leather)),
+      P(B(0.042, 0.041, 0.009, -0.197, 0.14, 0.199, 0.003), GOLD),
+      P(X(0.022, 0.018, 0.005, -0.197, 0.14, 0.205), leather),
+    );
+    out.push(...candle(-0.224, 0.247, -0.1, 0.088, 864));
+    return out;
+  }
+
+  /** The guards' table: a jug and cups, bread on a plate, a knife stuck in its boards; a stool by it, another kicked over. */
+  function guardTable() {
+    const tin = col(150, 150, 142);
+    const clay = col(152, 96, 64);
+    const table = [
+      ...tableBoards(),
       // What is on it.
       P(lathe([[0, 0], [0.03, 0], [0.045, 0.03], [0.041, 0.058], [0.025, 0.078], [0.031, 0.1], [0.025, 0.1], [0.021, 0.084], [0, 0.084]], 7).translate(0.1, 0.247, -0.05), clay),
       P(X(0.01, 0.012, 0.012, 0.142, 0.325, -0.05), clay), P(X(0.01, 0.05, 0.012, 0.152, 0.305, -0.05), clay), P(X(0.012, 0.012, 0.012, 0.146, 0.282, -0.05), clay),
@@ -723,7 +777,8 @@ export function carvedRooms(kit) {
   }
 
   return {
+    ...ruinProps({ P, B, X, col, wood, stone, ico, lathe, prism, frus, move, candle, tableBoards, chunk, flame }),
     salvageStash, interiorAltar, pew, sarcophagus: () => sarcophagus(false), sarcophagusOpen: () => sarcophagus(true),
-    bedroll, shelf, crates, ruinBrazier, fallenBeam, weaponRack, guardTable, heartAltar, urns, candles, woodStack,
+    bedroll, shelf, crates, ruinBrazier, fallenBeam, weaponRack, guardTable, patrolTable, heartAltar, urns, candles, woodStack,
   };
 }

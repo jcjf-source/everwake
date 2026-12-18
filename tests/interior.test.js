@@ -432,7 +432,7 @@ function gameAtRuin({ great = false } = {}) {
   return { game, ruin, turns: newTurns() };
 }
 
-test('a ruin is walked into as a cave is: laid out by its walls, seen a hex further, its scene in the first room come to', () => {
+test('a ruin follows its walls, is seen a hex further, and keeps its advertised scene in the first wing', () => {
   const { game, ruin, turns } = gameAtRuin();
   assert.ok(isWalkedInto(game, ruin));
   assert.equal(poiState(game, ruin).enters, true);
@@ -452,7 +452,7 @@ test('a ruin is walked into as a cave is: laid out by its walls, seen a hex furt
   const back = reload(save(game));
   assert.ok(back.ok, back.error);
   assert.deepEqual(back.game.interior.position, game.interior.position);
-  // On into a room: the site's own scene, and the ruin is spent, every use of it.
+  // Into the first wing: the site's own scene, and the ruin is spent, every use of it.
   const first = layout.chambers[0];
   for (const to of findPath(layout.mouth, first.at, { costOf: (h) => (layout.isWalkable(h) ? 1 : Infinity) }).path.slice(1)) {
     const step = turns.perform(game, { type: 'interiorMove', to });

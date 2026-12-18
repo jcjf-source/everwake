@@ -88,8 +88,12 @@ export function eliteOf(world, enemy) {
   const unit = (n) => (hashInts(s, q, r, n) >>> 0) / 0x100000000;
   const pick = (n, of) => (hashInts(s, q, r, n) >>> 0) % of;
   // The affixes this kind of creature can carry: one that keeps to itself never rallies.
-  const ids = ENEMY_TYPES[enemy.type].health >= AFFIXES.rallying.lone ? AFFIX_IDS.filter((id) => id !== 'rallying') : AFFIX_IDS;
+  // (Shrouded is rolled apart, below: the affixes a world already gave stay as they were.)
+  const rolled = AFFIX_IDS.filter((id) => id !== 'shrouded');
+  const ids = ENEMY_TYPES[enemy.type].health >= AFFIXES.rallying.lone ? rolled.filter((id) => id !== 'rallying') : rolled;
   const count = ids.length;
+  // Shrouded (data/elites.js): beyond the Inner Wilds, a share of the ranked carry it in place of an affix they would have had.
+  const shroud = tier >= AFFIXES.shrouded.from && unit(6) < AFFIXES.shrouded.chance;
   if (unit(3) < CHAMPION.chance[tier]) {
     const first = pick(4, count);
     let second = (first + 1 + pick(5, count - 1)) % count;
@@ -98,10 +102,10 @@ export function eliteOf(world, enemy) {
       second = (second + 1) % count;
       if (second === first) second = (second + 1) % count;
     }
-    return [ids[first], ids[second]];
+    return [ids[first], shroud ? 'shrouded' : ids[second]];
   }
   if (unit(1) >= ELITE.chance[tier]) return null;
-  return [ids[pick(2, count)]];
+  return [shroud ? 'shrouded' : ids[pick(2, count)]];
 }
 
 /**

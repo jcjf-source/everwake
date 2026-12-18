@@ -13,6 +13,16 @@ import { createFrameGate } from '../core/frameGate.js';
 
 const FPS = 20;
 
+// Where to frame the subject of each room when the wide banner crops its square painting.
+// Faces and the routes in the glass sit high, the chain and coins at the bottom of the wells sit low.
+const ROOM_FOCUS = Object.freeze({
+  ruinsTowerStair: 0.27, ruinsBeacon: 0.52, ruinsDrownedChapel: 0.29, ruinsHeartDrillYard: 0.22,
+  laterRisenGuard: 0.23, ruinsSentry: 0.19, ruinsTrappedWolf: 0.28, laterRival: 0.19,
+  ruinsHeartCistern: 0.81, ruinsDryWell: 0.81, ruinsCellarStair: 0.66, ruinsCollapsedHall: 0.48,
+  ruinsColdAltar: 0.58, ruinsOssuary: 0.44, ruinsSealedDoor: 0.35, ruinsHeartStrongroom: 0.28,
+  ruinsStrongbox: 0.44,
+});
+
 /** Per-event illustrated widescreen banners (`assets/banners/<file>`), synced by `tools/art/generate-banners.mjs`. */
 export const EVENT_BANNER_IMAGES = Object.freeze({
   anomalyDriftEye: 'anomalyDriftEye.webp',
@@ -197,7 +207,7 @@ export function createSceneBanner(canvas, { motion = true, isShown = () => true 
     const roomUrl = p.eventId ? roomImage(p.eventId) : null;
     if (roomUrl) {
       const img = loadImage(roomUrl, () => { key = ''; paint(motion ? performance.now() / 1000 : 0); });
-      if (img) return { url: roomUrl, img, yBias: 0.42 };
+      if (img) return { url: roomUrl, img, yBias: ROOM_FOCUS[p.eventId] ?? 0.42 };
     }
     const siteUrl = siteBannerImage(p.kind);
     const img = siteUrl && loadImage(siteUrl, () => { key = ''; paint(motion ? performance.now() / 1000 : 0); });

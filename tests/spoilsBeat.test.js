@@ -26,13 +26,14 @@ test('a lord’s trophy is held up at the top of the ladder, in the game’s wor
   const [s] = spoilsOf([slain, won]);
   assert.deepEqual(s, {
     kind: 'trophy', id: 'greymane', tier: 'legendary', crown: true,
-    kicker: 'Greymane has fallen', rank: 'Trophy · kept for good', title: 'Greymane’s Pelt',
+    kicker: 'Greymane has fallen', rank: 'Trophy · always active · no slot needed', title: 'Greymane’s Pelt',
     line: 'Creatures notice you from one hex closer.', also: '+40 insight, banked · 1 of 7 lords',
   });
   assert.equal(s.tier, FANFARE[FANFARE.length - 1]);
   for (const c of COUNTRIES) {
     const t = trophySpoil({ enemy: c.lord, insight: 80, won: 2, of: COUNTRIES.length });
     assert.equal(t.title, TROPHIES[c.lord].name);
+    assert.match(t.rank, /always active · no slot needed/);
     assert.equal(t.line, TROPHIES[c.lord].about);
     assert.ok(t.kicker.startsWith(ENEMY_TYPES[c.lord].name));
     for (const text of [t.kicker, t.rank, t.title, t.line, t.also]) assert.ok(!/undefined|NaN|!/.test(text), text);
@@ -49,12 +50,12 @@ test('nothing is held up unless a fight was won, and nothing for a fight that le
 test('the Hound’s relic is held up as an epic, and says whether it was slotted', () => {
   const events = [{ type: 'houndSlain', relic: relicId, wake: 10 }, { type: 'relicFound', relic: relicId, slotted: true, from: 'hound' }, won];
   const [s] = spoilsOf(events);
-  assert.deepEqual([s.kind, s.id, s.tier, s.kicker, s.rank, s.title, s.also], ['relic', relicId, 'epic', 'The Hound is dead', 'Relic', RELICS[relicId].name, 'Slotted']);
+  assert.deepEqual([s.kind, s.id, s.tier, s.kicker, s.rank, s.title, s.also], ['relic', relicId, 'epic', 'The Hound is dead', 'Relic', RELICS[relicId].name, 'Automatically equipped and active']);
   assert.equal(s.line, `${RELICS[relicId].upside} Catch: ???`);
   const known = spoilsOf(events, { relicKnown: () => true })[0];
   assert.equal(known.line, `${RELICS[relicId].upside} Catch: ${RELICS[relicId].catch}`);
   const carried = relicSpoil({ relic: relicId, slotted: false });
-  assert.deepEqual([carried.kicker, carried.also], ['After the fight', 'Carried · both slots are taken']);
+  assert.deepEqual([carried.kicker, carried.also], ['Relic found', 'Inactive. All slots full. Swap relics in your Pack.']);
 });
 
 test('gear a fight dropped is held up on the rung of its rarity; gear chosen from a pick is not', () => {
@@ -157,4 +158,33 @@ test('Greymane, killed in a real fight: her pelt and the piece she dropped are h
   // What is left for the title over the map is the country's news, not the trophy's name.
   const m = momentOf(r.events, { gear: [] });
   assert.deepEqual([m.kind, m.title], ['lord', 'The Greenwood grows calm']);
+});
+
+test('every hunt relic shows its effect and the equipped pair, including when full', () => {
+  for (const [id, def] of Object.entries(RELICS)) {
+    const [first, second] = Object.keys(RELICS).filter((key) => key !== id);
+    for (const slotted of [true, false]) {
+      const pair = [first, slotted ? id : second];
+      const relics = pair.map((id) => ({ id, slotted: true }));
+      if (!slotted) relics.push({ id, slotted });
+      const [, pickup] = spoilsOf([slain, won, { type: 'relicFound', relic: id, slotted }], { relics });
+      assert.equal(pickup.title, def.name);
+      assert.ok(pickup.line.includes(def.upside));
+      assert.match(pickup.also, slotted ? /^Automatically equipped/ : /^Inactive/);
+      assert.equal(pickup.also.split('\n')[1], 'Equipped · ' + pair.map((key) => RELICS[key].name).join(' + '));
+    }
+  }
+});
+
+test('Twin Fang gets its own reveal even outside combat with no extra gear reveal', () => {
+  const found = { type: 'relicFound', relic: 'twinFang', slotted: true };
+  const results = spoilsOf([found, { type: 'rewardPicked' }], { gear: [{ id: 'huntingKnife' }] });
+  assert.equal(results.length, 1);
+  const [s] = results;
+  assert.equal(s.title, 'Twin Fang');
+  assert.equal(s.kicker, 'Relic found');
+  assert.match(s.also, /Automatically equipped/);
+  assert.match(s.line, /strikes twice/);
+  assert.match(s.line, /Catch: [?]{3}/);
+  assert.ok(spoilsOf([found], { relicKnown: () => true })[0].line.includes(RELICS.twinFang.catch));
 });

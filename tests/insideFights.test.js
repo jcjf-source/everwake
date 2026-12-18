@@ -23,7 +23,7 @@ import { prizeOf } from '../src/systems/events.js';
 import { EVENTS } from '../src/data/events.js';
 import { PROJECT_IDS, PROJECTS } from '../src/data/research.js';
 import { battleTermPills, briefIntent, describeBattleEvent } from '../src/ui/battleText.js';
-import { openNextChamber } from './helpers/interior.js';
+import { openNextChamber, walkInside } from './helpers/interior.js';
 import { STRATEGIES, battleChoice, sceneChoice } from '../tools/sim/policy.mjs';
 
 const R = 40;
@@ -162,7 +162,7 @@ test('a fight in a cave is in the dark, once, unless the Lantern is carried', ()
   assert.ok(!fightTermsOf(game).includes('dark'));
 });
 
-test('the eyes in the dark are honest: only where the chamber’s scene can fight or shows the beast, never in the light, one pair for the site’s own', () => {
+test('eyes in the dark follow each ruin room’s fight or the one encounter waiting in a cave, never in the light', () => {
   let shown = 0;
   let checked = 0;
   for (const { game, turns } of placesInside()) {
@@ -170,17 +170,25 @@ test('the eyes in the dark are honest: only where the chamber’s scene can figh
     checked++;
     const layout = insideLayout(game);
     const eyes = eyesInDark(game);
-    assert.ok(eyes.length <= 1, 'before a chamber is opened the site’s scene is one pair of eyes');
+    if (layout.kind === 'cave') assert.ok(eyes.length <= 1, 'the cave’s first scene is one pair of eyes');
     const site = siteEventOf(game, game.world.poiAt(game.interior.at));
     for (const e of eyes) {
       shown++;
       const c = layout.chambers[e.chamber];
       assert.ok(!c.hexes.some((h) => game.interior.memory.isVisible(h)), 'never in the light');
-      assert.equal(e.threat, threatOfScene(site, { heart: c.heart, kind: layout.kind }));
-      assert.ok(e.threat === 'beast' || prizeOf(EVENTS.byId[site], EVENTS.byId).fight);
-      // Walked into, the chamber's scene is what the eyes said.
+      const id = layout.kind === 'ruin' ? game.interior.ruinRooms[c.index] : site;
+      assert.equal(e.threat, threatOfScene(id, { heart: c.heart, kind: layout.kind }));
+      assert.ok((layout.kind === 'cave' && e.threat === 'beast') || prizeOf(EVENTS.byId[id], EVENTS.byId).fight);
+    }
+    if (!eyes.length) continue;
+    if (layout.kind === 'cave') {
       const step = openNextChamber(turns, game);
-      if (step && game.scene) assert.ok(threatOfScene(game.scene.id, { heart: c.heart, kind: layout.kind }) !== null);
+      if (step && game.scene) assert.ok(threatOfScene(game.scene.id) !== null);
+    } else {
+      // A gated heart can be approached only through a wing, which opens first.
+      const c = layout.chambers[eyes[0].chamber];
+      walkInside(turns, game, c.at);
+      if (game.interior.opened[0]?.chamber === c.index) assert.equal(game.scene.id, game.interior.ruinRooms[c.index]);
     }
   }
   assert.ok(shown > 0, 'some eyes are shown');

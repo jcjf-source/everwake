@@ -168,7 +168,7 @@ const defs = [
     id: 'twinFang',
     name: 'Twin Fang',
     about: 'Two teeth grown from one root. They never quite stop clicking.',
-    upside: 'The first card that strikes each turn strikes twice. Spells don’t.',
+    upside: 'Your first striking card each turn strikes twice. Spells and the Attack button do not count.',
     catch: 'You draw 1 fewer card each turn.',
     rules: { twinStrike: true, drawLess: 1 },
     catchRules: ['drawLess'],
