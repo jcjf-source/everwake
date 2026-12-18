@@ -122,12 +122,13 @@ export const INSIDE_EVENTS = Object.freeze([
   left('caveLairLeft', 'cache', 'A heap of bones and torn canvas, pressed into the shape of something very large, and still warm. It was up and past you at the first crack of the rock. The strongbox it slept by, it left.'),
   {
     id: 'ruinsStrongbox',
+    tell: 'cell',
     manual: true,
     title: 'The barred cell',
     sites: ['ruins'],
     tiers: ['inner', 'mid', 'deep'],
-    hint: 'A strongbox, and a guard’s shelf over it.',
-    text: 'Inside the gate, a cell no wider than a bed: a strongbox bolted to the floor, and over it the shelf where a guard kept what he needed through the night. Nobody has stood in here since the bars came down.',
+    hint: 'A bolted chest beneath a guard’s shelf.',
+    text: 'Behind the bars a strongbox is bolted to the floor. On the shelf above it sit a cup, a candle and a guard’s provisions for a watch that never ended.',
     options: [
       { label: 'Break the strongbox open', risk: 'The noise will carry.', outcomes: [{ weight: 1, text: 'The bolts shear, one after the other, and each one rings through the place.', effects: [{ wake: 2 }, { reward: 'cache' }] }] },
       { label: 'Clear the shelf, and leave the box', outcomes: [{ weight: 1, text: 'You take it down piece by piece, and make no more noise than he would have.', effects: [{ reward: 'satchel' }] }] },

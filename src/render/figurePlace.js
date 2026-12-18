@@ -24,7 +24,7 @@ import { POI_GLYPH_SIZE } from './poiArt.js';
 import { DETAIL_MIN_SIZE } from './terrainArt.js';
 import { NODE_GLYPH_SIZE } from './resourceArt.js';
 import { RUIN_SETS } from './ruinSets.js';
-import { ruinArenaFigures, ruinFigures } from './interiorRuins.js';
+import { encounterFigures, ROOM_KINDS, ruinArenaFigures, ruinFigures } from './interiorRuins.js';
 import { caveBackdrop, caveFigures } from './interiorCaves.js';
 import { eyeOf } from './caveRock.js';
 import { mechanismFigures } from './interiorMechanisms.js';
@@ -422,7 +422,9 @@ export function interiorFigures(scene, { groundY, stateAt, angle = 0, eye = SOUT
     const tell = ch.tell ?? (isRuin ? 'brazier' : 'crystal');
     const x = c.x;
     const z = c.z - 0.34;
-    if (tell === 'bones') {
+    if (isRuin && ROOM_KINDS[tell]?.model) {
+      out.push(...encounterFigures(ch, c, y, veil, beat));
+    } else if (tell === 'bones') {
       out.push({ key: 'bonePile', x, y, z, turn: hashCoords(ch.at.q, ch.at.r, 501) * Math.PI * 2, veil, lit: 0, bright: open ? 0.55 : 1, ghost: false });
     } else if (tell === 'chest') {
       out.push({

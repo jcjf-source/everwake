@@ -3,7 +3,8 @@
  * chambers of the cave or ruin the wanderer is in show a pair of eyes from
  * beyond the light (render/interiorEyes.js draws them).
  *
- * The eyes are honest: they show only where something is really there. A
+ * A ruin uses the fixed scene of each room and only shows eyes for fights.
+ * In a cave, the eyes show only where something is really there. A
  * chamber not yet opened holds what it would hold if it were walked into
  * next (systems/interior.js: the first chamber opened holds the site's own
  * scene, whichever it is; each later one the room drawn for it, after the
@@ -43,12 +44,13 @@ export function threatOfScene(id, { heart = false, kind = 'cave' } = {}) {
   const ev = id ? EVENTS.byId[id] : null;
   if (!ev) return null;
   if (prizeOf(ev, EVENTS.byId).fight) return 'fight';
-  return tellOfEvent(id, { heart, kind }) === 'bones' ? 'beast' : null;
+  return kind === 'cave' && tellOfEvent(id, { heart, kind }) === 'bones' ? 'beast' : null;
 }
 
 /** The scene chamber `c` of the place the wanderer is in would hold if it were walked into next (see the header), or null. */
 function nextSceneOf(game, c, seen) {
   const inside = game.interior;
+  if (inside.ruinRooms) return inside.ruinRooms[c.index];
   if (!inside.opened.length) return siteEventOf(game, game.world.poiAt(inside.at));
   return chamberRoom(game, inside.at, seen, { chamber: c.index, heart: c.heart });
 }
@@ -79,6 +81,6 @@ export function eyesInDark(game, { reach = EYES_REACH } = {}) {
     out.push({ chamber: c.index, at: { q: c.at.q, r: c.at.r }, heart: c.heart, threat, distance, wary: distance <= EYES_WARY });
   }
   // The site's own scene is one thing, wherever it waits (see the header).
-  if (!inside.opened.length && out.length > 1) return [out.reduce((a, b) => (b.distance < a.distance ? b : a))];
+  if (!inside.ruinRooms && !inside.opened.length && out.length > 1) return [out.reduce((a, b) => (b.distance < a.distance ? b : a))];
   return out;
 }

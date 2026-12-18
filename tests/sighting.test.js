@@ -152,7 +152,7 @@ test('travelling towards a sighted site: the route runs to the mapped hex neares
 test('the readout of a sighted site says what it is and its hint, never the land', () => {
   const s = { at: hex(12, 0), poi: { type: 'ruins', name: 'Broken chapel', uses: 2 }, left: 2, event: 'ruinsSentry' };
   assert.equal(P.describeSightedSite(s, '4 steps to the edge of your map nearest it'),
-    'Sighted Broken chapel (ruins) · Something stands very still in the gateway. · 4 steps to the edge of your map nearest it');
+    'Sighted Broken chapel (ruins) · A spear stands upright under the arch. · 4 steps to the edge of your map nearest it');
   assert.equal(P.describeSightedSite({ ...s, poi: { ...s.poi, type: 'cave', name: 'Dark hollow' }, event: null }, null), 'Sighted Dark hollow (cave) · A dark mouth in the rock.');
 });
 
