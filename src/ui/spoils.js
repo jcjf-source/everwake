@@ -32,7 +32,7 @@ import { FANFARE, LADDER, REVEAL, SEAL_TAP_SOUND, climbOf } from './lootOpening.
 /** The button that takes what is held up. */
 export const TAKE = 'Take';
 /** What the Pack's list of trophies is called (ui/inventoryPanel.js). */
-export const TROPHIES_HEADING = 'Trophies · kept for good';
+export const TROPHIES_HEADING = 'Trophies · always active';
 
 /** After it has risen, how long before it can be taken (ms): long enough to be seen, and for a second tap not to take it unread. */
 export const TAKE_AFTER = 420;
@@ -53,7 +53,7 @@ export function trophySpoil(e) {
   return {
     kind: 'trophy', id: e.enemy, tier: 'legendary', crown: true,
     kicker: `${ENEMY_TYPES[e.enemy]?.name ?? 'A lord'} has fallen`,
-    rank: 'Trophy · kept for good',
+    rank: 'Trophy · always active · no slot needed',
     title: t?.name ?? e.enemy,
     line: t?.about ?? '',
     also: `${e.insight ? `+${e.insight} insight, banked` : ''}${e.insight ? lords : lords.slice(3)}`,
@@ -63,16 +63,16 @@ export function trophySpoil(e) {
 /**
  * A relic, from its `relicFound` event (systems/relics.js).
  * @param {{ relic: string, slotted?: boolean }} e
- * @param {{ known?: boolean, hound?: boolean }} [ctx] `known`: its catch is known; `hound`: the Hound left it
+ * @param {{ known?: boolean, hound?: boolean, victory?: boolean }} [ctx] `known`: its catch is known; `hound`: the Hound left it
  */
-export function relicSpoil(e, { known = false, hound = false } = {}) {
+export function relicSpoil(e, { known = false, hound = false, victory = false } = {}) {
   return {
     kind: 'relic', id: e.relic, tier: 'epic', crown: false,
-    kicker: hound ? 'The Hound is dead' : 'After the fight',
+    kicker: hound ? 'The Hound is dead' : victory ? 'After the fight' : 'Relic found',
     rank: 'Relic',
     title: relicName(e.relic),
     line: relicDef(e.relic) ? `${relicDef(e.relic).upside} Catch: ${catchText(e.relic, known)}` : '',
-    also: e.slotted ? 'Slotted' : 'Carried · both slots are taken',
+    also: e.slotted ? 'Automatically equipped and active' : 'Inactive. All slots full. Swap relics in your Pack.',
   };
 }
 
@@ -91,23 +91,28 @@ export function gearSpoil(g) {
 }
 
 /**
- * What one turn's events hold up: `[]` unless a fight was won in it, else its trophies, relics and
- * gear, the greatest first. The supplies it left are told under the first (`more`).
+ * Every new relic, plus trophies and gear from victories, the greatest first. The supplies it left are told under the first (`more`).
  * @param {Array<{ type: string }>} events the turn's events
- * @param {{ gear?: Array<{ id: string, name: string, rarity: string, count: number }>, relicKnown?: (id: string) => boolean }} [ctx]
+ * @param {{ gear?: Array<{ id: string, name: string, rarity: string, count: number }>, relics?: Array<{id: string, slotted: boolean}>, relicKnown?: (id: string) => boolean }} [ctx]
  *   `gear`: the gear the turn brought (ui/gearNews.js gearGained); `relicKnown`: is a relic's catch known
  * @returns {Array<{ kind: 'trophy' | 'relic' | 'gear', id: string, tier: string, crown: boolean, kicker: string, rank: string,
  *   title: string, line: string, also: string, more?: string }>}
  */
-export function spoilsOf(events, { gear = [], relicKnown = () => false } = {}) {
+export function spoilsOf(events, { gear = [], relics = [], relicKnown = () => false } = {}) {
   const ended = events.find((e) => e.type === 'battleEnded');
-  if (!ended || ended.outcome !== 'won') return [];
+  const victory = ended?.outcome === 'won';
   const hound = events.some((e) => e.type === 'houndSlain');
   const out = [];
   for (const e of events) {
-    if (e.type === 'lordSlain' && TROPHIES[e.enemy]) out.push(trophySpoil(e));
-    else if (e.type === 'relicFound' && relicDef(e.relic)) out.push(relicSpoil(e, { known: relicKnown(e.relic), hound: hound && e.from === 'hound' }));
+    if (victory && e.type === 'lordSlain' && TROPHIES[e.enemy]) out.push(trophySpoil(e));
+    else if (e.type === 'relicFound' && relicDef(e.relic)) {
+      const spoil = relicSpoil(e, { victory, known: relicKnown(e.relic), hound: hound && e.from === 'hound' });
+      const active = relics.filter((r) => r.slotted).map((r) => relicName(r.id));
+      if (active.length) spoil.also += `\nEquipped · ${active.join(' + ')}`;
+      out.push(spoil);
+    }
   }
+  if (!victory) return out;
   // Gear chosen from a pick has been looked at already: only what simply came.
   if (!events.some((e) => e.type === 'rewardPicked')) for (const g of gear) out.push(gearSpoil(g));
   out.sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || rank(b.tier) - rank(a.tier));

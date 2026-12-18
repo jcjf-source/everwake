@@ -253,8 +253,8 @@ export function createInventoryPanel(el, handlers) {
     if (isRelic) {
       labels.append(part('pack-item-pop__tag', 'Relic'));
       if (trigger.dataset.previewSlotted === 'true') {
-        labels.append(part('pack-item-pop__tag pack-item-pop__tag--gold', 'Slotted'));
-      }
+        labels.append(part('pack-item-pop__tag pack-item-pop__tag--gold', 'Equipped'));
+      } else labels.append(part('pack-item-pop__tag', 'Inactive'));
     } else if (def) {
       const slot = slotOf(id);
       if (slot) labels.append(part('pack-item-pop__tag', SLOT_NAMES[slot]));
@@ -474,7 +474,7 @@ export function createInventoryPanel(el, handlers) {
         li.className = `pack-relic${r.slotted ? ' pack-relic--slotted' : ''}`;
         li.dataset.relic = r.relic;
 
-        if (r.slotted) li.append(part('pack-tile__status', 'Slotted'));
+        li.append(part('pack-tile__status', r.slotted ? 'Equipped' : 'Inactive'));
 
         const inspect = document.createElement('button');
         inspect.type = 'button';

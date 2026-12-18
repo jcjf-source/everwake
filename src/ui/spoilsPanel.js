@@ -42,7 +42,7 @@ export function createSpoilsPanel({ doc = document, packButton = null, motion = 
   const dialog = make('dialog', 'spoils');
   dialog.id = 'spoils-dialog';
   dialog.setAttribute('aria-labelledby', 'spoils-title');
-  dialog.setAttribute('aria-describedby', 'spoils-line');
+  dialog.setAttribute('aria-describedby', 'spoils-line spoils-also');
   const card = make('div', 'spoils__card');
   const kicker = make('p', 'spoils__kicker');
   const stage = make('div', 'spoils__stage');
@@ -57,6 +57,7 @@ export function createSpoilsPanel({ doc = document, packButton = null, motion = 
   const line = make('p', 'spoils__line');
   line.id = 'spoils-line';
   const also = make('p', 'spoils__also');
+  also.id = 'spoils-also';
   const more = make('p', 'spoils__more');
   const take = make('button', 'hud-button hud-button--primary hud-button--large spoils__take', TAKE);
   take.type = 'button';
@@ -104,7 +105,8 @@ export function createSpoilsPanel({ doc = document, packButton = null, motion = 
     more.hidden = !spoil.more;
     count.textContent = list.length > 1 ? `${index + 1} of ${list.length}` : '';
     take.disabled = true;
-    take.setAttribute('aria-label', `${TAKE} ${spoil.title}`);
+    take.textContent = spoil.kind === 'gear' ? TAKE : 'Continue';
+    take.setAttribute('aria-label', `${take.textContent} ${spoil.title}`);
     stage.dataset.rung = beat.climb[0]?.tier ?? spoil.tier;
     // Start its motion again for the next one: take the mark off, let the browser see it gone, put it back.
     delete dialog.dataset.state;

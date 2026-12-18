@@ -819,8 +819,8 @@ async function boot() {
     // Gear the turn brought, out on an expedition (ui/gearNews.js): its sound, a title for a rare piece, and a mark in the Pack.
     const gear = was.active && game.expedition.status === 'active' ? gearNews.gearGained(was.gear, gearNews.gearCounts(game.player.inventory)) : [];
     for (const g of gear) newGear.add(g.id);
-    // What a fight that was won left to keep is held up once its scene has closed (ui/spoils.js): `refresh` puts it up.
-    const won = spoils.spoilsOf(events, { gear, relicKnown: (id) => isRelicKnown(game, id) });
+    // Show relic pickups and victory rewards once the scene closes.
+    const won = spoils.spoilsOf(events, { gear, relics: game.player.relics, relicKnown: (id) => isRelicKnown(game, id) });
     spoilsPanel.queue(won);
     // (Gear held up sounds there, and is not titled over the map as well.)
     const told = won.some((w) => w.kind === 'gear') ? [] : gear;
