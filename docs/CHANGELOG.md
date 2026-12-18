@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Twin Fang passes spells by
+- **Twin Fang** doubles the first card that *strikes* each turn, and a spell is no longer one: a spell lands once and leaves the fang for the first strike after it, as the bar's Attack and the Skill already do. Its text says so ("Spells don’t."). Found in play (2026-12-18): Wildfire+ cast twice at Focus 6 did 24 to every enemy for 2 energy, and the Hush Bell's Focus was doubled with it.
+- Battle lab, 100 seeds, the reader bot, a hatchet deck with one Wildfire: the Barrow King in 5.0 turns before and 5.2 after, every lord and keeper still won 100 of 100 with potions. A caster's deck holding the relic now only pays its catch (the Barrow King in 8.6 turns, against 7.9 without the relic), so the fang is a striker's relic.
+
 ### The dead of the Barrow Downs
 - The Barrow King wears a fur mantle and the crown carved over his tomb. He rests both hands on his sword and crouches to swing it.
 - The Barrow-wight wears a winged helm and a torn shroud. It reaches for you with a bare hand as it draws back its chipped blade.

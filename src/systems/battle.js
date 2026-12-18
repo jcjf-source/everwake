@@ -1304,9 +1304,11 @@ function buildBattle(state) {
       events.push({ type: 'battleEnergy', card: id, energy: more });
     }
     if (c.attack) {
-      // Twin Fang (`twinStrike`): the first card that strikes each turn strikes twice.
-      const twice = !bar && rules.twinStrike && !player.twinUsed;
-      if (!bar && rules.twinStrike) player.twinUsed = true;
+      // Twin Fang (`twinStrike`): the first card that strikes each turn strikes twice. A spell is not a strike:
+      // the fang passes it by, as it does the bar, and waits for the first card that is one.
+      const fanged = !bar && rules.twinStrike && !c.attack.spell;
+      const twice = fanged && !player.twinUsed;
+      if (fanged) player.twinUsed = true;
       const spec = specOf(c);
       player.struck = cap(player.struck + 1);
       const struck = [];

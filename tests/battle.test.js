@@ -699,6 +699,13 @@ test('relic rules change the turn: energy, cards, a twin strike, block that stay
   assert.equal(r.events.filter((e) => e.type === 'battleStrike').length, 2);
   r = b.act({ type: 'card', index: 0, target: 1 });
   assert.equal(r.events.filter((e) => e.type === 'battleStrike').length, 1, 'only the first');
+  // A spell is not a strike: the fang passes it by, and still waits for the first card that strikes.
+  b = withHand(['spark', 'slash'], { rules: rulesWith({ twinStrike: true }), enemies: [wolf(1, big('wolf'))] });
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.equal(r.events.filter((e) => e.type === 'battleStrike').length, 1, 'a spell lands once');
+  assert.equal(b.player().twinUsed, false, 'and leaves the fang');
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.equal(r.events.filter((e) => e.type === 'battleStrike').length, 2, 'for the first strike');
 
   // Standing Stone: block carries over. Coal Heart's catch: every enemy blow deals 1 more.
   b = withHand(['holdFast', 'brace'], { rules: rulesWith({ keepBlock: true, enemyDamage: 1 }) });
