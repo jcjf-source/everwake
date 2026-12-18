@@ -330,6 +330,14 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 ## Finding remains (2026-12-17)
 - [x] Mark every recovery hex with a small light and arrow. Keep the marker in place through rotation and zoom, distinguish nearby graves on the recovery buttons and clear each marker when its pack is recovered.
 
+## Earned power: epics, insight and the pouch (2026-12-18)
+- [x] Short of the Deep Frontier an epic is a lord's, keeper's or champion's prize; no legendary there.
+- [x] A guard proves a technique; the Insight stone masters it for insight by rarity; a road hone lasts the expedition.
+- [x] Mastery under the Insight stone, with a line for what insight holds.
+- [x] The pouch: refilled on a safe return, its better cards for insight, the belt lights the card that answers the turn, a dangerous fight says what the pouch holds.
+- [ ] To watch in play: whether paying to master feels like a tax in the first two expeditions; whether health upgrades are starved (the bot's health stays at 32 through expedition 8); the mastery prices.
+- [ ] Not built: a move for each lord that only a charged card cancels (lords can't be put to sleep; the belt's answers cover their heavy blows); counting tempers in the stone's line (they are not tracked).
+
 ## What stands against spells, and a word that reads the build (2026-12-18)
 - [x] A Shrouded elite affix beyond the Inner Wilds (spells do half), a shrouded turn for the Mirelurk and Old Sallow, a Wisp that drinks light, and Cinderlings and the Kilnheart that can't be made to burn.
 - [x] The threat word reads the build: spells, Burn, rarer and honed techniques, and the rules of gear and relics.

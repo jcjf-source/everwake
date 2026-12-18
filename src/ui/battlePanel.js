@@ -958,6 +958,15 @@ export function createBattlePanel(el, handlers, report) {
           btn.setAttribute('aria-label', c.label);
           btn.title = c.label;
           if (!c.enabled) { btn.dataset.disabled = 'true'; btn.setAttribute('aria-disabled', 'true'); }
+          // The pouch answers (ui/battleText.js pouchAnswer): a card that answers what the turn shows is lit, with a word over it.
+          if (c.answer && c.enabled) {
+            btn.classList.add('is-answer');
+            const tag = document.createElement('span');
+            tag.className = 'battle-belt-card__answer';
+            tag.setAttribute('aria-hidden', 'true');
+            tag.textContent = 'Now';
+            btn.append(tag);
+          }
           // A small card, as the hand's are, and a pip for each charge it holds (a spent one hollow).
           const face = createCardFace({ ...cardFaceOf(c.card, { kind: 'charged', charges: c.charges }), numbers: c.numbers });
           const uses = document.createElement('span');

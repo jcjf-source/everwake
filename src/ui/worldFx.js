@@ -152,6 +152,10 @@ function momentFor(e, { firstTier = false } = {}) {
       const name = battleCardDef(e.technique)?.name ?? e.technique;
       return { kind: 'mastery', kicker: 'Mastered for good', title: name, tone: 'gold' };
     }
+    case 'techniqueProven': {
+      const name = battleCardDef(e.technique)?.name ?? e.technique;
+      return { kind: 'mastery', kicker: `Proven · master it at home${e.cost ? ` for ${e.cost} insight` : ''}`, title: name, tone: 'gold' };
+    }
     case 'masteryRanked': {
       const name = battleCardDef(e.technique)?.name ?? e.technique;
       const kicker = e.rank >= 3 ? 'Second nature · Rank III' : 'Starts honed · Rank II';

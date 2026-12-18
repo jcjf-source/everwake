@@ -77,7 +77,7 @@ import { battleFitProblem } from './battleFlow.js';
 import { pouchProblem, spareProblem } from './pouch.js';
 import { CHARGED_CARD_IDS } from '../data/battleCards.js';
 import { blueprintsProblem } from './blueprints.js';
-import { deckProblem, techniquesProblem, masteredProblem, honedMasteryProblem, secondNatureProblem } from './deck.js';
+import { deckProblem, techniquesProblem, masteredProblem, honedMasteryProblem, secondNatureProblem, provenProblem } from './deck.js';
 import { attunedProblem } from './waystones.js';
 import { leadsProblem } from './leads.js';
 import { scriptProblem } from './script.js';
@@ -217,6 +217,7 @@ function progressProblem(p) {
     ?? masteredProblem(p.mastered, p.techniques, p.secondNature)
     ?? honedMasteryProblem(p.honedMastery, p.mastered)
     ?? secondNatureProblem(p.secondNature, p.mastered)
+    ?? provenProblem(p.proven, p.techniques, p.mastered)
     ?? bundleProblem(p.prepared, CHARGED_CARD_IDS, 'cards crafted at the sanctuary')
     ?? knownRelicsProblem(p.knownRelics)
     ?? heartsProblem(p.hearts)

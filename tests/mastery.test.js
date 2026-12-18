@@ -15,7 +15,9 @@ import { scenePick } from '../src/systems/sites.js';
 import {
   masteredTechniques, masterable, masteryLeft, isMastered, startingDeck, deckList, deckCards, drawDeckPick, masteredProblem, knownTechniques,
   checkForget, forgetMastery, masteryView, honedMastery, isHonedForGood, deckLeftBehind, honedMasteryProblem, takeDeckChoice, isHoned,
+  provenTechniques, masteryCost, checkMaster, masterProven, provenProblem,
 } from '../src/systems/deck.js';
+import { buyRequisition } from '../src/systems/sanctuaryPrep.js';
 import { describeDeckLeft, reportRows, reportDetails } from '../src/ui/expeditionText.js';
 import { lastReport } from '../src/systems/expedition.js';
 import { cardAs, canHone } from '../src/data/battleCards.js';
@@ -110,26 +112,45 @@ test('beating a site’s guard: the technique pick, then a mastery pick from the
   assert.ok(saved.ok, saved.error);
   // The panel says what it is, in words.
   const view = eventText.pickView(offer, { known: () => false, charges: () => 0, pouchFull: false, honed: () => false });
-  assert.equal(view.title, 'Master a technique');
-  assert.match(view.text, /every expedition from now on/);
-  assert.match(view.choices[0].text, /^Master /);
-  assert.match(view.choices[0].detail, /^It starts in your deck on every expedition\./);
-  assert.equal(view.choices[0].face.tag, 'Master');
-  // Master it.
+  assert.equal(view.title, 'Prove a technique');
+  assert.match(view.text, /master it at the Insight stone/);
+  assert.match(view.choices[0].text, /^Prove /);
+  assert.match(view.choices[0].detail, /^Master it at the Insight stone for \d+ insight, and it starts in your deck on every expedition\./);
+  assert.equal(view.choices[0].face.tag, 'Prove');
+  // Prove it: the guard's fall keeps a place for it, and insight at the sanctuary masters it.
   const done = pick(turns, game, 0);
   const told = done.events.find((e) => e.type === 'rewardPicked');
-  assert.deepEqual(told.applied, [{ kind: 'master', card: took }]);
-  assert.match(eventText.describeApplied(told.applied[0]), /is mastered: it starts in your deck on every expedition from now on$/);
-  const mastered = done.events.find((e) => e.type === 'techniqueMastered');
-  assert.equal(mastered.technique, took);
-  assert.match(describeEvent(mastered), /^You master .*: it starts in your deck on every expedition from now on$/);
-  assert.deepEqual(masteredTechniques(game), [took]);
+  assert.deepEqual(told.applied, [{ kind: 'master', card: took, proven: true }]);
+  assert.match(eventText.describeApplied(told.applied[0]), /is proven: master it at the Insight stone for \d+ insight and it starts in your deck on every expedition$/);
+  assert.equal(done.events.some((e) => e.type === 'techniqueMastered'), false);
+  const proven = done.events.find((e) => e.type === 'techniqueProven');
+  assert.deepEqual([proven.technique, proven.cost], [took, masteryCost(took)]);
+  assert.match(describeEvent(proven), /^You have proven .*: master it at the Insight stone for \d+ insight, and it starts in your deck on every expedition$/);
+  assert.deepEqual(masteredTechniques(game), []);
+  assert.deepEqual(provenTechniques(game), [took]);
+  assert.equal(masteryLeft(game), MASTERY.most - 1, 'it holds a place');
+  assert.deepEqual(masterable(game), [], 'and is not offered to be proven again');
   assert.equal(game.scene, null);
   assert.deepEqual(game.player.deck.techniques, [took], 'still one copy in this deck');
+  assert.ok(!deckList(game).find((c) => c.id === took).mastered);
+  const saved2 = roundTrip(game);
+  assert.ok(saved2.ok, saved2.error);
+  assert.deepEqual(provenTechniques(saved2.game), [took]);
+  // Not on the road, and not without the insight.
+  assert.deepEqual(checkMaster(game, took), { ok: false, reason: 'onExpedition' });
+  game.expedition.status = 'ended';
+  game.progress.insight = masteryCost(took) - 1;
+  assert.deepEqual(checkMaster(game, took), { ok: false, reason: 'tooCostly', cost: masteryCost(took) });
+  assert.deepEqual(checkMaster(game, 'noSuchCard'), { ok: false, reason: 'notProven' });
+  game.progress.insight = masteryCost(took) + 5;
+  const m = masterProven(game, took);
+  assert.deepEqual(m.event, { type: 'techniqueMastered', technique: took, cost: masteryCost(took), mastered: 1, most: MASTERY.most });
+  assert.match(describeEvent(m.event), /^You master .* for \d+ insight: it starts in your deck on every expedition from now on$/);
+  assert.equal(game.progress.insight, 5);
+  assert.deepEqual([masteredTechniques(game), provenTechniques(game)], [[took], []]);
   assert.ok(deckList(game).find((c) => c.id === took).mastered);
   assert.match(deckRows(deckList(game)).find((c) => c.card === took).detail, /\(mastered: it starts in your deck on every expedition\)$/);
-  assert.ok(roundTrip(game).ok);
-  assert.match(GUARD_NOTE, /master a technique for good/);
+  assert.match(GUARD_NOTE, /prove a technique/);
 });
 
 test('mastery can be declined, and taking no technique with an empty deck leaves nothing to master', () => {
@@ -188,7 +209,7 @@ test('a mastered technique starts in the deck on every expedition after, through
   const took = scenePick(game).choices[0].technique;
   pick(turns, game, 0);
   pick(turns, game, 0);
-  assert.deepEqual(masteredTechniques(game), [took]);
+  assert.deepEqual(provenTechniques(game), [took]);
   const base = Object.values(deckCards(createGame(world))).reduce((a, b) => a + b, 0);
   // Fall to another guard: the pack is lost, the mastery is not.
   const other = game.enemies.list.find((e) => e.site && e.health > 0 && hexNeighbors(e.site).some((h) => world.isWalkable(h) && !game.enemies.at(h) && !world.poiAt(h)));
@@ -198,7 +219,11 @@ test('a mastered technique starts in the deck on every expedition after, through
   fightGuard(turns, game, { q: other.site.q, r: other.site.r });
   const lost = loseBattle(turns, game);
   assert.ok(lost.events.some((e) => e.type === 'defeated'));
-  assert.deepEqual(masteredTechniques(game), [took], 'kept through the defeat');
+  assert.deepEqual(provenTechniques(game), [took], 'what was proven is kept through the defeat');
+  // Home (as the defeated are), it is mastered for its insight.
+  game.progress.insight = masteryCost(took);
+  assert.ok(masterProven(game, took).ok);
+  assert.deepEqual(masteredTechniques(game), [took]);
   assert.ok(setOut(game).ok);
   assert.equal(game.expedition.number, 2);
   assert.deepEqual(game.player.deck, { techniques: [took], honed: [], cut: {} });
@@ -306,7 +331,7 @@ test('the sanctuary lists what is mastered, and Forget asks twice', () => {
   assert.match(armed.forget.label, /^Press again to forget /);
   assert.equal(calm.forget.text, 'Forget');
   assert.equal(pouchText.describeForgetArmed(id), `Forget ${name}? It will no longer start in your deck, and the place must be earned back from a guard. Press again to forget it.`);
-  assert.equal(pouchText.describeForgotten({ type: 'masteryForgotten', technique: id, mastered: 1, most: 8 }), `You let ${name} go · 1 of 8 mastered: beat a guard to master another`);
+  assert.equal(pouchText.describeForgotten({ type: 'masteryForgotten', technique: id, mastered: 1, most: 8 }), `You let ${name} go · 1 of 8 mastered: beat a guard to prove another`);
   for (const reason of ['onExpedition', 'notMastered', 'other']) assert.ok(!/undefined/.test(pouchText.describeForgetRefused(reason)));
 });
 
@@ -315,67 +340,95 @@ test('the sanctuary lists what is mastered, and Forget asks twice', () => {
 /** A technique known from the start that can be honed, and another. */
 const HONEABLE = T.filter((id) => canHone(id));
 
-test('hone a mastered technique and it is honed for good; any other hone is this expedition’s only', () => {
+test('a hone on the road is this expedition’s only, on a mastered technique too; the sanctuary hones it for good', () => {
   const game = createGame(world);
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   const known = knownTechniques(game).filter((id) => canHone(id));
   const [mine, other] = known;
   game.progress.mastered = [mine];
   game.player.deck.techniques = [mine, other];
-  // A hone on a technique not mastered, and on a gear card: kept by nothing.
-  assert.deepEqual(takeDeckChoice(game, { hone: other }), { kind: 'hone', card: other });
-  assert.deepEqual(takeDeckChoice(game, { hone: 'slash' }), { kind: 'hone', card: 'slash' });
-  assert.deepEqual(honedMastery(game), []);
-  // A hone on the mastered one: kept.
-  assert.deepEqual(takeDeckChoice(game, { hone: mine }), { kind: 'hone', card: mine, kept: true });
-  assert.deepEqual(honedMastery(game), [mine]);
-  assert.ok(isHonedForGood(game, mine) && !isHonedForGood(game, other) && !isHonedForGood(game, 'slash'));
-  assert.match(eventText.describeApplied({ kind: 'hone', card: mine, kept: true }), /is honed, for good \(you have mastered it\): /);
-  assert.ok(!/for good/.test(eventText.describeApplied({ kind: 'hone', card: other })));
-  // What the expedition will leave behind: the other technique, and two hones.
-  assert.deepEqual(deckLeftBehind(game), { techniques: 1, honed: 2 });
+  for (const id of [other, 'slash', mine]) assert.deepEqual(takeDeckChoice(game, { hone: id }), { kind: 'hone', card: id });
+  assert.deepEqual(honedMastery(game), [], 'the road keeps no hone');
+  assert.ok(isHoned(game, mine) && !isHonedForGood(game, mine));
+  assert.match(eventText.describeApplied({ kind: 'hone', card: mine }), /is honed for this expedition: /);
+  // What the expedition will leave behind: the other technique, and all three hones.
+  assert.deepEqual(deckLeftBehind(game), { techniques: 1, honed: 3 });
   assert.ok(roundTrip(game).ok);
-  // Home, and out again: the mastered one starts honed, nothing else does.
+  // Home: nothing is honed for good until the Insight stone is paid.
   turns.perform(game, { type: 'wait' });
   assert.ok(turns.perform(game, { type: 'return' }).ok);
-  assert.deepEqual(lastReport(game).deckLeft, { techniques: 1, honed: 2 });
+  assert.deepEqual(lastReport(game).deckLeft, { techniques: 1, honed: 3 });
+  game.progress.insight = 35;
+  const bought = buyRequisition(game, 'honeMastery', mine);
+  assert.ok(bought.ok, bought.reason);
+  assert.equal(game.progress.insight, 0);
+  assert.deepEqual(honedMastery(game), [mine]);
   assert.ok(setOut(game).ok);
   assert.deepEqual(game.player.deck, { techniques: [mine], honed: [mine], cut: {} });
   assert.ok(isHoned(game, mine) && !isHoned(game, 'slash'));
   const row = deckList(game).find((c) => c.id === mine);
   assert.deepEqual([row.honed, row.mastered, row.kept], [true, true, true]);
   assert.match(deckRows(deckList(game)).find((c) => c.card === mine).detail, /mastered and honed for good/);
-  // Through a defeat too, and through a save.
   const back = roundTrip(game);
   assert.ok(back.ok, back.error);
   assert.deepEqual(honedMastery(back.game), [mine]);
 });
 
-test('master a technique that is honed now, and it is mastered with its hone', () => {
+test('proving a technique that is honed now keeps no hone: the pick says what it will cost to master', () => {
   const game = createGame(world);
   const [a, b] = knownTechniques(game).filter((id) => canHone(id));
   game.player.deck.techniques = [a, b];
   takeDeckChoice(game, { hone: a });
-  assert.deepEqual(honedMastery(game), [], 'not mastered yet: nothing is kept');
-  assert.deepEqual(takeDeckChoice(game, { master: a }), { kind: 'master', card: a, honed: true });
-  assert.deepEqual(takeDeckChoice(game, { master: b }), { kind: 'master', card: b });
-  assert.deepEqual(masteredTechniques(game), [a, b]);
-  assert.deepEqual(honedMastery(game), [a]);
-  assert.deepEqual(startingDeck(game), { techniques: [a, b], honed: [a], cut: {} });
-  assert.match(eventText.describeApplied({ kind: 'master', card: a, honed: true }), /starts in your deck, honed, on every expedition/);
+  assert.deepEqual(takeDeckChoice(game, { master: a }), { kind: 'master', card: a, proven: true });
+  assert.deepEqual(takeDeckChoice(game, { master: b }), { kind: 'master', card: b, proven: true });
+  assert.deepEqual([masteredTechniques(game), provenTechniques(game), honedMastery(game)], [[], [a, b], []]);
+  assert.deepEqual(startingDeck(game), { techniques: [], honed: [], cut: {} });
+  assert.match(eventText.describeApplied({ kind: 'master', card: a, proven: true }), /is proven: master it at the Insight stone for \d+ insight/);
   // The pick says so before it is taken.
   const ctx = { known: () => false, charges: () => 0, pouchFull: false, honed: (id) => id === a, mastered: (id) => id === b };
   const master = eventText.choiceText({ master: a }, ctx);
-  assert.match(master.text, /\+$/);
-  // (Its card shows what it does: the words say why it matters, and not the card's text again.)
-  assert.match(master.detail, /^It starts in your deck, honed, on every expedition\./);
+  assert.match(master.text, /^Prove /);
+  assert.ok(master.detail.startsWith(`Master it at the Insight stone for ${masteryCost(a)} insight, and it starts in your deck on every expedition.`));
   assert.ok(!master.detail.includes(cardAs(a, true).about));
-  assert.ok(!/honed/.test(eventText.choiceText({ master: b }, ctx).detail));
   const hone = eventText.choiceText({ hone: b }, ctx);
-  assert.match(hone.detail, /^Mastered: it stays honed for good\. /);
-  assert.ok(!/Mastered/.test(eventText.choiceText({ hone: a }, ctx).detail));
-  assert.equal(eventText.choiceFace({ hone: b }, ctx).tag, 'Hone for good');
+  assert.match(hone.detail, /^For this expedition: the Insight stone hones a mastered technique for good\. /);
+  assert.ok(!/Insight stone/.test(eventText.choiceText({ hone: a }, ctx).detail));
+  assert.equal(eventText.choiceFace({ hone: b }, ctx).tag, 'Hone');
   assert.equal(eventText.choiceFace({ hone: a }, ctx).tag, 'Hone');
+  // What it costs goes by rarity, and a save with a proven list that could not be is refused.
+  assert.deepEqual(MASTERY.cost, { common: 20, uncommon: 35, rare: 60, epic: 100, legendary: 140 });
+  for (const id of TECHNIQUE_IDS) assert.equal(masteryCost(id), MASTERY.cost[battleCardDef(id).rarity]);
+  assert.equal(provenProblem(undefined), null, 'a save from before there were any');
+  assert.equal(provenProblem([a], [a, b], []), null);
+  assert.ok(provenProblem([a], [a, b], [a]), 'one already mastered');
+  assert.ok(provenProblem([a, a], [a, b], []));
+  assert.ok(provenProblem(['noSuchCard'], [a, b], []));
+});
+
+test('a proven technique holds a place, shows at the sanctuary with its price, and can be let go', () => {
+  const game = createGame(world);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const [a, b] = knownTechniques(game);
+  game.player.deck.techniques = [a, b];
+  takeDeckChoice(game, { master: a });
+  turns.perform(game, { type: 'wait' });
+  assert.ok(turns.perform(game, { type: 'return' }).ok);
+  game.progress.insight = 0;
+  let view = masteryView(game);
+  assert.deepEqual(view.proven.map((m) => [m.id, m.cost, m.master.reason]), [[a, masteryCost(a), 'tooCostly']]);
+  assert.equal(view.left, MASTERY.most - 1);
+  assert.equal(pouchText.describeMasteryHeading(0, MASTERY.most, view), 'Mastered · 1 of 8 places · 1 proven, waiting');
+  let [row] = pouchText.masteryRows({ ...view, insight: 0 });
+  assert.deepEqual([row.proven, row.master.text, row.master.price, row.master.disabled], [true, 'Master', masteryCost(a), true]);
+  assert.match(row.master.note, /more insight needed/);
+  assert.match(row.detail, /^Proven · /);
+  game.progress.insight = 500;
+  view = masteryView(game);
+  [row] = pouchText.masteryRows({ ...view, insight: 500 });
+  assert.equal(row.master.disabled, false);
+  // Let go: the place is free again, and nothing was spent.
+  assert.ok(forgetMastery(game, a).ok);
+  assert.deepEqual([provenTechniques(game), masteryLeft(game), game.progress.insight], [[], MASTERY.most, 500]);
 });
 
 test('forgetting a mastered technique gives up its hone with it; the sanctuary shows which are honed', () => {
@@ -391,7 +444,7 @@ test('forgetting a mastered technique gives up its hone with it; the sanctuary s
   const [rowA, rowB] = pouchText.masteryRows(view);
   assert.match(rowA.name, /\+$/);
   assert.ok(rowA.detail.includes(cardAs(a, true).about) && /^Honed for good\./.test(rowA.next));
-  assert.match(rowB.next, /^Hone it on an expedition and it stays honed/);
+  assert.match(rowB.next, /^Hone it here for insight, or beat a guard to rank it up/);
   assert.ok(forgetMastery(game, a).ok);
   assert.deepEqual(honedMastery(game), []);
   assert.deepEqual(game.progress.honedMastery, []);

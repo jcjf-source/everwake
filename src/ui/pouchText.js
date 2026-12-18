@@ -56,7 +56,7 @@ export function deckRows(deck) {
     const def = cardAs(c.id, c.honed);
     return {
       card: c.id, name: `${def.name}${c.count > 1 ? ` ×${c.count}` : ''}`,
-      detail: `${def.cost} energy · ${def.about}${c.kind !== 'technique' ? '' : c.mastered ? (c.kept ? ' (mastered and honed for good: it starts in your deck honed on every expedition)' : ' (mastered: it starts in your deck on every expedition)') : ' (a technique: lost when the expedition ends)'}${c.honed && !c.kept ? ' Its hone is this expedition’s only.' : ''}`,
+      detail: `${def.cost} energy · ${def.about}${c.kind !== 'technique' ? '' : c.mastered ? (c.kept ? ' (mastered and honed for good: it starts in your deck honed on every expedition)' : ' (mastered: it starts in your deck on every expedition)') : c.proven ? ' (proven: master it at the Insight stone and it starts in your deck on every expedition)' : ' (a technique: lost when the expedition ends)'}${c.honed && !c.kept ? ' Its hone is this expedition’s only.' : ''}`,
     };
   });
 }
@@ -65,8 +65,9 @@ export function deckRows(deck) {
 export const describeMasteryHeading = (count, most, view = null) => {
   if (!view) return `Mastered · ${count} of ${most}`;
   const taken = most - view.left;
-  const second = view.mastered.length - taken;
-  return `Mastered · ${taken} of ${most} places${second > 0 ? ` · ${second} second nature` : ''}`;
+  const waiting = (view.proven ?? []).length;
+  const second = view.mastered.length - (taken - waiting);
+  return `Mastered · ${taken} of ${most} places${waiting > 0 ? ` · ${waiting} proven, waiting` : ''}${second > 0 ? ` · ${second} second nature` : ''}`;
 };
 
 const RANK = ['', 'I', 'II', 'III'];
@@ -86,7 +87,7 @@ export const DISCIPLINE_TEXT = Object.freeze({
 });
 
 /** What the sanctuary says when nothing is mastered. */
-export const NO_MASTERY = 'Nothing mastered yet. Beat the guard of a site and you can master a technique from your deck: it then starts in your deck on every expedition, and keeps any hone you give it.';
+export const NO_MASTERY = 'Nothing mastered yet. Beat the guard of a site and you prove a technique from your deck. Master it here for insight, and it starts in your deck on every expedition.';
 
 /** Show the cost and rules of the honed card before spending insight. */
 function honeButton(m) {
@@ -107,7 +108,7 @@ function masteryNext(m) {
   }
   if (m.honed) return 'Honed for good. Beat a guard to make it second nature.';
   if (m.hone) return 'Honing keeps this upgrade on every expedition.';
-  return 'Hone it on an expedition and it stays honed, or beat a guard to rank it up.';
+  return 'Hone it here for insight, or beat a guard to rank it up. A hone taken on the road lasts that expedition.';
 }
 
 /**
@@ -116,6 +117,31 @@ function masteryNext(m) {
  * `armed`: the id whose Forget has been pressed once; its button then asks to be pressed again.
  */
 export function masteryRows(view, armed = null) {
+  // First the techniques proven against a guard, waiting to be mastered for insight; then the mastered ones.
+  const proven = (view.proven ?? []).map((m) => {
+    const def = battleCardDef(m.id);
+    const short = m.master.ok ? 0 : m.master.reason === 'tooCostly' ? Math.max(0, m.cost - (view.insight ?? 0)) : 0;
+    const sure = armed === m.id;
+    return {
+      id: m.id, name: def?.name ?? m.id, proven: true,
+      master: {
+        text: 'Master', price: m.cost, short: !m.master.ok, disabled: !m.master.ok,
+        note: !m.master.ok && m.master.reason === 'tooCostly' ? (short ? `${short} more insight needed` : 'not enough insight') : '',
+        label: `Master ${def?.name ?? m.id} for ${m.cost} insight: it starts in your deck on every expedition`,
+      },
+      detail: `Proven · ${def.cost} energy · ${def.about}`,
+      next: `Master it for ${m.cost} insight and it starts in your deck on every expedition.`,
+      forget: {
+        text: sure ? 'Let go for good?' : 'Let go',
+        label: sure ? `Press again to let ${def?.name ?? m.id} go: its place is free for another` : `Let ${def?.name ?? m.id} go: its place is free for another to be proven`,
+        disabled: !m.check.ok,
+      },
+    };
+  });
+  return [...proven, ...masteredRows(view, armed)];
+}
+
+function masteredRows(view, armed = null) {
   return view.mastered.map((m) => {
     const def = cardAs(m.id, !!m.honed) ?? battleCardDef(m.id);
     const name = `${battleCardDef(m.id)?.name ?? m.id}${m.honed ? '+' : ''}`;
@@ -140,7 +166,7 @@ export function masteryRows(view, armed = null) {
 export const describeForgetArmed = (id) => `Forget ${battleCardDef(id)?.name ?? id}? It will no longer start in your deck, and the place must be earned back from a guard. Press again to forget it.`;
 
 /** A `masteryForgotten` event as a sentence. */
-export const describeForgotten = (e) => `You let ${battleCardDef(e.technique)?.name ?? e.technique} go · ${e.mastered} of ${e.most} mastered: beat a guard to master another`;
+export const describeForgotten = (e) => `You let ${battleCardDef(e.technique)?.name ?? e.technique} go · ${e.mastered} of ${e.most} mastered: beat a guard to prove another`;
 
 /** Why forgetting was refused. */
 export function describeForgetRefused(reason) {

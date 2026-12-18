@@ -141,7 +141,7 @@ test('picks: three techniques from those known, up to three cards to hone or to 
   assert.ok(cut.length === 3 && cut.every((c) => choiceKind(c) === 'cut'));
   // Taking one says what it did.
   assert.deepEqual(takeChoice(game, hone[0]), { applied: { kind: 'hone', card: hone[0].hone }, events: [], found: {} });
-  assert.equal(eventText.describeApplied({ kind: 'hone', card: 'slash' }), 'Slash is honed: Strike, +3 attack.');
+  assert.equal(eventText.describeApplied({ kind: 'hone', card: 'slash' }), 'Slash is honed for this expedition: Strike, +3 attack.');
   assert.equal(eventText.describeApplied({ kind: 'technique', card: 'rend' }), 'Rend joins your deck for this expedition');
   assert.equal(eventText.describeApplied({ kind: 'cut', card: 'brace' }), 'You put Brace out of your deck');
   // The pick panel says what each choice is.
