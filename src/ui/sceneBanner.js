@@ -197,7 +197,7 @@ export function createSceneBanner(canvas, { motion = true, isShown = () => true 
     const roomUrl = p.eventId ? roomImage(p.eventId) : null;
     if (roomUrl) {
       const img = loadImage(roomUrl, () => { key = ''; paint(motion ? performance.now() / 1000 : 0); });
-      if (img) return { url: roomUrl, img, yBias: 0.42 };
+      if (img) return { url: roomUrl, img, yBias: p.eventId === 'ruinsTowerStair' ? 0.27 : 0.42 };
     }
     const siteUrl = siteBannerImage(p.kind);
     const img = siteUrl && loadImage(siteUrl, () => { key = ''; paint(motion ? performance.now() / 1000 : 0); });

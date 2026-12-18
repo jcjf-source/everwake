@@ -1398,3 +1398,17 @@ button.wake-bar__home:disabled { text-decoration: none; }
   0%, 100% { transform: none; }
   50% { transform: translateY(-0.2rem); }
 }
+
+/* Leave a patch of the map in the light, and keep the words on the dark wood. */
+@media (min-height: 501px) and (pointer: fine), (min-height: 501px) and (orientation: portrait), (min-height: 761px) {
+  .event-dialog[data-map-table]:is([data-stage="choose"], [data-stage="outcome"]) .world-dialog__form {
+    --story: clamp(8.5rem, 22vh, 13.5rem);
+    padding-top: var(--story);
+  }
+  .event-dialog[data-map-table]:is([data-stage="choose"], [data-stage="outcome"]) .event-banner {
+    height: calc(var(--story) + 7.5rem);
+  }
+  .event-dialog[data-map-table]:is([data-stage="choose"], [data-stage="outcome"]) .event-banner::after {
+    background: linear-gradient(to bottom, #090a0c26 0%, #090a0c00 calc(var(--story) - 5.5rem), #0c0e10b9 var(--story), #0c0d0ee8 calc(var(--story) + 3.5rem), var(--ink) 100%);
+  }
+}

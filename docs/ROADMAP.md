@@ -330,6 +330,9 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 ## Finding remains (2026-12-17)
 - [x] Mark every recovery hex with a small light and arrow. Keep the marker in place through rotation and zoom, distinguish nearby graves on the recovery buttons and clear each marker when its pack is recovered.
 
+## Ruin encounters (2026-12-18)
+- [x] Replace the tower stair with the patrol map. Show the table in the room and in the illustration, and keep the map reveal, risks and costs.
+
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.
 2. Work only on the selected task and its necessary dependencies. If a dependency is missing, stop and report it rather than building unrelated features.

@@ -247,9 +247,10 @@ const COMPANY_NOTES = Object.freeze([
   'Scratched into the lintel: “The wardens built for quiet. Walk softly.”',
 ]);
 
-/** Visual tell prop for a chamber's event: 'altar' | 'crystal' | 'bones' | 'chest' | 'camp' | 'brazier'. */
+/** Use the event's own prop when specified. Other chambers take their cue from the hint. */
 export function tellOfEvent(id, { heart = false, kind = 'cave' } = {}) {
   const ev = id ? EVENTS.byId[id] : null;
+  if (ev?.tell) return ev.tell;
   const text = `${id ?? ''} ${ev?.hint ?? ''} ${ev?.title ?? ''}`.toLowerCase();
   if (/(bone|skull|track|growl|kill|beast|den|skeleton|dead|sentry|guard|claw|fang)/.test(text)) return 'bones';
   if (/(chest|lock|metal|strongroom|hoard|gold|glint|coin|stash|box|armour|armor)/.test(text)) return 'chest';

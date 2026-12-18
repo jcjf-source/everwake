@@ -5,6 +5,9 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The patrol map
+- In a ruined guardroom, a fallen beam pins a map to a table. Lift it, prop it up with timber, use a rope or take the satchel instead. The map shows as much land as the old tower climb did.
+
 ### The dead of the Barrow Downs
 - The Barrow King wears a fur mantle and the crown carved over his tomb. He rests both hands on his sword and crouches to swing it.
 - The Barrow-wight wears a winged helm and a torn shroud. It reaches for you with a bare hand as it draws back its chipped blade.
