@@ -14,6 +14,7 @@
     "check:ruin": "node tools/browser/cave-walk.mjs \"\" desktop ruins",
     "perf": "node tools/browser/perf.mjs",
     "tour": "node tools/browser/tour.mjs",
+    "film": "node tools/browser/film.mjs",
     "sounds": "node tools/browser/sounds.mjs",
     "sim": "node --import ./tools/sim/overrides.mjs tools/sim/expeditions.mjs",
     "sim:battles": "node --import ./tools/sim/overrides.mjs tools/sim/battles.mjs",
