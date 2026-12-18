@@ -167,7 +167,7 @@ test('into a new world the title plays through to the first rest, otherwise it g
   assert.equal(el('calm-a').paused, true);
   // Leave space for the landscape between pieces.
   el('title').currentTime = 96;
-  el('title').emit('timeupdate');
+  el('title').emit('ended');
   assert.equal(m.track, null);
   t.mock.timers.tick(8000);
   pass(68);
@@ -176,7 +176,7 @@ test('into a new world the title plays through to the first rest, otherwise it g
   assert.equal(el('calm-a').paused, false);
   // And the calm ones take turns from there as they always did.
   el('calm-a').currentTime = 96;
-  el('calm-a').emit('timeupdate');
+  el('calm-a').emit('ended');
   assert.equal(m.track, null);
   pass(68);
   t.mock.timers.tick(100);
@@ -190,13 +190,11 @@ test('into a new world the title plays through to the first rest, otherwise it g
   m.setTitle(false);
   assert.equal(m.track, 'calm-a');
 
-  // A rising Wake takes the lingering track's place, and it does not come back after.
+  // Ordinary Wake changes leave the opening song intact.
   m = atMenu();
   m.setTitle(false, { linger: true });
   m.setTense(1);
-  assert.equal(m.track, 'high-1');
-  m.setTense(0);
-  assert.equal(m.track, 'calm-a');
+  assert.equal(m.track, 'title');
 
   // With the music off there is nothing to carry on: turned on later, the world's own music plays.
   m = atMenu();
@@ -262,7 +260,7 @@ test('each country has a distinct theme, and the menu and game share the same le
 
 test('country changes, late Wake, the Hound and missing streams respect map priority', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
-  const { Ctx, El, made } = fakeAudio();
+  const { Ctx, El, made, pass } = fakeAudio();
   const el = (name) => made.find((e) => e.src === name);
   const before = { AudioContext: globalThis.AudioContext, Audio: globalThis.Audio };
   Object.assign(globalThis, { AudioContext: Ctx, Audio: El });
@@ -272,28 +270,35 @@ test('country changes, late Wake, the Hound and missing streams respect map prio
   m.unlock();
   el('The Dorian March').emit('playing');
   assert.equal(m.track, 'The Dorian March');
+  const finish = () => {
+    el(m.track).emit('ended');
+    assert.equal(m.track, null);
+    pass(61);
+    t.mock.timers.tick(100);
+  };
   m.setTense(2, 'drownmoor');
-  assert.equal(m.track, 'Drownmoor');
-  m.setTense(1);
-  assert.equal(m.track, 'Drownmoor');
   m.setTense(3);
-  assert.equal(m.track, "The Bell's Last Chime");
+  assert.equal(m.track, 'The Dorian March');
   m.setMap({ hunting: true, band: 4, country: 'emberwood' });
   assert.equal(m.track, 'Deep Terror');
-  assert.equal(el('The Ancient Presence Stirs').paused, true);
   m.setHound(false);
+  assert.equal(m.track, 'The Dorian March');
+  finish();
   assert.equal(m.track, 'The Ancient Presence Stirs');
-  el('The Ancient Presence Stirs').emit('error');
+  assert.equal(el(m.track).loop, false);
+  el(m.track).emit('error');
   assert.equal(m.track, 'The Forbidden Divinity');
   m.setTense(1, 'emberwood');
+  finish();
   assert.equal(m.track, 'Emberwood');
-  el('Emberwood').emit('error');
+  el(m.track).emit('error');
   assert.equal(m.track, "The Bard's Oath");
   m.setMap({ sanctuary: true });
-  m.setHound(false);
+  assert.equal(m.track, "The Bard's Oath");
+  finish();
   assert.equal(m.track, "The Elder's Lute");
   m.setMap({ band: 0 });
-  assert.equal(m.track, "The Bard's Oath");
+  assert.equal(m.track, "The Elder's Lute");
 });
 
 test('the music menu lists every shipped MP3 exactly once and the field recordings are separate', () => {
@@ -498,39 +503,66 @@ test('a new world’s first calm track is the one marked so', (t) => {
   m.setTitle(false, { linger: true });
   assert.equal(m.track, 'title');
   el('title').currentTime = 96;
-  el('title').emit('timeupdate');
+  el('title').emit('ended');
   assert.equal(m.track, null);
   pass(68);
   t.mock.timers.tick(100);
   assert.equal(m.track, 'set-out');
 });
 
-test('exploration fades to ambience mid-track, then fades back at the saved point', (t) => {
+test('only a natural ending starts the 35–60 second rest', (t) => {
   const { m, el, pass } = engine(t);
   t.mock.timers.tick(100);
-  pass(74);
+  pass(240);
+  const song = el('calm-a');
+  song.currentTime = song.duration - 1;
+  song.emit('timeupdate');
   t.mock.timers.tick(100);
   assert.equal(m.track, 'calm-a');
-  el('calm-a').currentTime = 81;
-  pass(47);
-  t.mock.timers.tick(100);
-  assert.equal(m.track, null);
-  assert.equal(el('calm-a').paused, false, 'let the fade finish');
-  t.mock.timers.tick(8000);
-  assert.equal(el('calm-a').paused, true);
-  pass(41);
+  song.emit('ended');
+  pass(34);
   t.mock.timers.tick(100);
   assert.equal(m.track, null);
   pass(27);
   t.mock.timers.tick(100);
-  assert.deepEqual([m.track, el('calm-a').currentTime, el('calm-a').paused], ['calm-a', 81, false]);
+  assert.equal(m.track, 'calm-b');
+});
+
+test('battle over hunt over Wakestorm, then resume the original song', async (t) => {
+  const { m, el, settled } = engine(t);
+  el('calm-a').currentTime = 48;
+  m.setMap({ wakestorm: true, band: 1 });
+  t.mock.timers.tick(2000);
+  assert.equal(m.track, null);
+  assert.equal(el('calm-a').paused, true);
+  m.setHound(true);
+  assert.equal(m.track, 'hound');
+  m.setBattle('fight');
+  await settled();
+  assert.equal(m.track, 'fight');
+  m.setBattle(null);
+  assert.equal(m.track, 'hound');
+  m.setHound(false);
+  assert.equal(m.track, null);
+  m.setMap({ band: 1 });
+  assert.deepEqual([m.track, el('calm-a').currentTime], ['calm-a', 48]);
+});
+
+test('a song finishing during the battle fade is not replayed on return', async (t) => {
+  const { m, el, settled } = engine(t);
+  m.setBattle('fight');
+  await settled();
+  el('calm-a').emit('ended');
+  assert.equal(m.track, 'fight');
+  m.setBattle(null);
+  assert.equal(m.track, 'calm-b');
 });
 
 test('a quiet stretch survives travel and previews, but yields promptly to danger', async (t) => {
   const { m, el, pass, settled } = engine(t);
   const quiet = () => {
     t.mock.timers.tick(100);
-    pass(121);
+    el(m.track).emit('ended');
     t.mock.timers.tick(100);
     assert.equal(m.track, null);
   };
@@ -555,7 +587,7 @@ test('a quiet stretch survives travel and previews, but yields promptly to dange
   assert.equal(m.track, 'high-1');
 });
 
-test('a country can pause and restart its own song and yield to Surging during the gap', (t) => {
+test('a country can replay its theme and Surging waits for the gap to end', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
   const { Ctx, El, el, pass } = fakeAudio();
   const before = { AudioContext: globalThis.AudioContext, Audio: globalThis.Audio };
@@ -568,7 +600,7 @@ test('a country can pause and restart its own song and yield to Surging during t
   stream.emit('playing');
   assert.equal(stream.loop, false);
   stream.currentTime = 95;
-  stream.emit('timeupdate');
+  stream.emit('ended');
   assert.equal(m.track, null);
   t.mock.timers.tick(8000);
   assert.deepEqual([stream.paused, stream.currentTime], [true, 0]);
@@ -577,6 +609,9 @@ test('a country can pause and restart its own song and yield to Surging during t
   assert.deepEqual([m.track, stream.paused], ['Drownmoor', false]);
   stream.emit('ended');
   m.setTense(3);
+  assert.equal(m.track, null);
+  pass(61);
+  t.mock.timers.tick(100);
   assert.equal(m.track, "The Bell's Last Chime");
 });
 

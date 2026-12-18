@@ -18,9 +18,9 @@
  *   3. nothing, while the player falls (`setFalling`: it fades out over the fall);
  *   4. the Way Down, once through, after the Stair-warden falls (`playWayDown`);
  *   5. the battle's, while there is one (`setBattle`, audio/battleTrack.js);
- *   6. the map's (`setMap`): home between expeditions, the Hound while it
- *      hunts, the land until Surging, otherwise the Wake or calm rotation. The
- *      quieter stretches fade to the sounds of the landscape, then resume.
+ *   6. the Hound, then the approaching Wakestorm (ambience alone), then
+ *      the exploration song. Only choose a new song after the last one
+ *      finishes and the landscape has had a little time to itself.
  *   Into a new world the title track is not cut off (`setTitle(false, { linger:
  *   true })`): it plays until the first break as a calm track. A new
  *   world's own first calm track is the one marked `first` (`newWorld`).
@@ -69,9 +69,7 @@ const TRACK_LEVEL = 0.8;
 /** How much of the music is left under ground (`setInside`). */
 const INSIDE_LEVEL = 0.3;
 const TRACK_FADE = 4;
-// Seconds of exploration music, fade, then seconds with just the world.
-const PHRASE = () => 75 + Math.random() * 45;
-const REST_FADE = 7;
+// Seconds of ambience between completed songs.
 const REST = () => 35 + Math.random() * 25;
 /**
  * A battle's changes, in seconds: its track in (from the top, on the beat; taken up again, softer) and the map's out
@@ -176,17 +174,15 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   let mapOut = null;
   let players = null;
   let current = null;
-  // The context clock stops with the tab. A border crossing does not
-  // restart the phrase or cut a quiet interval short.
-  let playUntil = 0;
+  // The same stream survives travel and temporary interruptions.
+  let exploration = null;
+  let storm = false;
   let quietUntil = 0;
   let calmIndex = 0;
   let tense = 0;
   let land = null;
   let home = false;
   let title = false;
-  /** The title track is playing on after the menu, as the first calm track (see the header). */
-  let lingering = false;
   let hound = false;
   /** The battle's track wanted (its name in `tracks.battle`), or null. */
   let battle = null;
@@ -308,11 +304,12 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     const p = { el, gain, env: SILENT, peak, url, first, entry, turn: 0, place: null, missing: false };
     el.addEventListener('playing', () => { if (p === current) sounding(); });
     el.addEventListener('error', () => lose(p));
-    // Leave enough tail for a gentle fade even on a short recording.
-    el.addEventListener('timeupdate', () => {
-      if (p === current && !listening && canRest() && el.duration - el.currentTime < REST_FADE) over(p);
+    el.addEventListener('ended', () => {
+      el.currentTime = 0;
+      if (p === current) over(p);
+      // A song may reach its last note while fading into a danger cue.
+      else if (p === exploration && p.place === null) finishExploration(p);
     });
-    el.addEventListener('ended', () => { el.currentTime = 0; if (p === current) over(p); });
     return p;
   }
 
@@ -498,7 +495,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   /** How long the change from `old` to `p` (either may be null: silence) takes: the new one in, the old one out. */
   function times(old, p) {
     if (listening) return AUDITION;
-    if (!p) return { in: 0, out: falling || (quietUntil ? REST_FADE : 1) };
+    if (!p) return { in: 0, out: falling || (quietUntil ? 0 : 1) };
     if (p.entry != null) return { in: 1.5, out: 1.5 };
     if (old?.entry != null) return { in: FIGHT.mapIn, out: FIGHT.out };
     // Clear the outgoing low end for the opening hit. When resuming
@@ -565,60 +562,47 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     speak(p, barBefore(p, 0), AUDITION.in);
   }
 
-  // The title screen, danger cues and the victory piece have their own pacing.
-  function canRest() {
-    return !title && !falling && !wayDown && !battle && (home || (!hound && tense < 3));
-  }
-  function rest(finished) {
-    playUntil = 0;
-    quietUntil = ctx.currentTime + REST_FADE + REST();
-    const rewind = finished || lingering;
-    lingering = false;
-    switchTo(null, rewind);
-  }
   function pace() {
-    if (!live || listening || !canRest()) return;
-    if (quietUntil) {
-      if (ctx.currentTime < quietUntil) return;
+    if (quietUntil && !listening && ctx.currentTime >= quietUntil) {
       quietUntil = 0;
       syncTracks();
     }
-    if (!current?.el || current.el.paused) return;
-    if (!playUntil) playUntil = ctx.currentTime + PHRASE();
-    else if (ctx.currentTime >= playUntil) rest(false);
   }
 
-  /** `p` has come to its end (or, a calm one, is about to): what follows it. */
+  function finishExploration(p) {
+    if (p === players.calm[calmIndex]) calmIndex = (calmIndex + 1) % players.calm.length;
+    exploration = null;
+  }
+
   function over(p) {
     if (broken || !on || isHidden()) return;
     if (listening) { if (listening.p === p) { listening = { p: null }; syncTracks(); onTrack(); } return; }
     if (p === players.wayDown) { wayDown = false; syncTracks(); return; }
-    if (!canRest()) return;
-    if (p === players.calm[calmIndex]) calmIndex = (calmIndex + 1) % players.calm.length;
-    rest(true);
+    if (p !== exploration || title) return;
+    finishExploration(p);
+    quietUntil = ctx.currentTime + REST();
+    switchTo(null);
   }
 
   const there = (p) => (p && !p.missing ? p : null);
   // Commit all map changes together. In particular, reaching Breaking and
   // summoning the Hound on one step should only start one stream.
-  function setMap({ band = 0, country = null, hunting = false, sanctuary = false }) {
+  function setMap({ band = 0, country = null, hunting = false, sanctuary = false, wakestorm = false }) {
     const level = Math.max(0, Math.min(tracks?.high.length ?? 0, Math.floor(Number(band)) || 0));
-    if (tense === level && land === country && hound === hunting && home === sanctuary) return;
-    if (home !== sanctuary) playUntil = quietUntil = 0;
+    if (tense === level && land === country && hound === hunting && home === sanctuary && storm === wakestorm) return;
+    storm = wakestorm;
     tense = level;
     land = country;
     hound = hunting;
     home = sanctuary;
     if (unlocked) syncTracks();
   }
-  /** The Hound leads. Beyond the ward the land plays until Surging, then the late Wake cues take over. */
+  /** Beyond the ward the land plays until Surging, then the late Wake cues take over. */
   function mapPick() {
     if (home && there(players.home)) return players.home;
-    if (hound && there(players.hound)) return players.hound;
     if (tense < 3 && there(players.lands.get(land))) return players.lands.get(land);
     if (tense >= 3 && !there(players.high[tense - 1]) && there(players.fallback)) return players.fallback;
     if (tense && there(players.high[tense - 1])) return players.high[tense - 1];
-    if (lingering && there(players.title)) return players.title;
     // (There is always one: with every calm track missing, there is no recorded music at all. `fail`.)
     for (let i = 0; i < players.calm.length && players.calm[calmIndex].missing; i++) calmIndex = (calmIndex + 1) % players.calm.length;
     return players.calm[calmIndex];
@@ -634,26 +618,27 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     if (title && there(players.title)) return players.title;
     if (falling) return null;
     if (wayDown && there(players.wayDown)) return players.wayDown;
-    if (canRest() && quietUntil) return null;
-    return (battle && battlePick()) || mapPick();
+    const fight = battle && battlePick();
+    if (fight) return fight;
+    if (hound && there(players.hound)) return players.hound;
+    if (storm || quietUntil) return null;
+    exploration = there(exploration) ?? mapPick();
+    return exploration;
   }
 
-  /** Make the right track the one that sounds (`rewind`: the one it takes over from has had its turn). */
-  function syncTracks(rewind = false) {
+  function syncTracks() {
     if (!players || broken || !on || !ctx || isHidden()) return;
-    if (!listening && !canRest()) playUntil = quietUntil = 0;
+    if (!listening && (title || falling || wayDown || battle || hound || storm)) quietUntil = 0;
     let want = pick();
     if (want && !want.el && !want.buffer) {
       // Not ready: what plays, plays on until it is (and with nothing playing, the map's meanwhile).
       load(want);
-      want = current ?? (listening ? null : mapPick());
+      want = current ?? (listening || storm ? null : (exploration ??= mapPick()));
     }
-    // Anything that takes the lingering title track's place ends its turn (but not listening to another for a while).
-    if (want !== players.title && !listening) lingering = false;
-    if (want?.el) want.el.loop = !listening && !canRest() && want !== players.wayDown;
-    // What has had its turn starts from its top the next time: the title track, the Hound's when the next Hound comes, the Way Down.
-    const done = (current === players.title && !listening) || (current === players.hound && !hound) || (current === players.wayDown && !wayDown);
-    if (want !== current) switchTo(want, rewind || done);
+    if (want?.el) want.el.loop = !listening && want !== players.wayDown && (title || want !== exploration);
+    const done = (current === players.title && current !== exploration && !listening)
+      || (current === players.hound && !hound) || (current === players.wayDown && !wayDown);
+    if (want !== current) switchTo(want, done);
     else if (want?.el) {
       if (!listening) keepPlace(want);
       if (want.el.paused) play(want);
@@ -813,7 +798,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       if (turned && inside && on) settle(0.5);
     },
     setMap,
-    setTense(band, country = land) { setMap({ band, country, hunting: hound, sanctuary: home }); },
+    setTense(band, country = land) { setMap({ band, country, hunting: hound, sanctuary: home, wakestorm: storm }); },
     /**
      * The main menu is up (true) or gone: its track plays in place of the others while it is. Only matters where there is a title track.
      * `linger` (as the menu goes, into a new world): the track is not cut off, but plays on to its end as the first calm track
@@ -823,7 +808,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       if (title === !!next) return;
       title = !!next;
       const p = players?.title ?? null;
-      lingering = !title && !!linger && !!p && on && live && !broken && current === p;
+      if (!title && linger && p && on && live && !broken && current === p) exploration = p;
       if (unlocked) syncTracks();
     },
     /** Under ground (true: inside a cave) the map's music is heard from far off, at INSIDE_LEVEL of itself; it comes back on the way out. A fight's is not. */
@@ -833,7 +818,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       if (on) settle(next ? 0.9 : 0.5);
     },
     /** The Hound is hunting the player (true) or not: its track plays in place of the calm and the high ones while it is. Only matters where there is a Hound track. */
-    setHound(next) { setMap({ band: tense, country: land, hunting: !!next, sanctuary: home }); },
+    setHound(next) { setMap({ band: tense, country: land, hunting: !!next, sanctuary: home, wakestorm: storm }); },
     /**
      * A battle is on: the name of its track in `tracks.battle` (audio/battleTrack.js battleTrackOf), or null for none.
      * Between the warden's phases the change lands on a bar line. Only matters where there is such a track.
@@ -872,11 +857,12 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     /** A new world begins: the calm track marked `first` is the next of them to play, from its start. */
     newWorld() {
       wayDown = false;
-      playUntil = quietUntil = 0;
+      exploration = null;
+      quietUntil = 0;
       firstWanted = true; // (in case there are no players yet)
       const i = players ? players.calm.findIndex((p) => p.first && !p.missing) : -1;
       if (i < 0) return;
-      if (current !== players.calm[i]) players.calm[i].el.currentTime = 0;
+      players.calm[i].el.currentTime = 0;
       calmIndex = i;
       if (unlocked) syncTracks();
     },

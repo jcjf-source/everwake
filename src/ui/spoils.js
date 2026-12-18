@@ -116,7 +116,7 @@ export function spoilsOf(events, { gear = [], relics = [], relicKnown = () => fa
   const out = [];
   for (const e of events) {
     if (victory && e.type === 'lordSlain' && TROPHIES[e.enemy]) out.push(trophySpoil(e));
-    else if (e.type === 'relicFound' && relicDef(e.relic)) {
+    else if (e.type === 'relicFound' && e.poi !== 'remains' && relicDef(e.relic)) {
       const spoil = relicSpoil(e, { victory, known: relicKnown(e.relic), hound: hound && e.from === 'hound' });
       const active = relics.filter((r) => r.slotted).map((r) => relicName(r.id));
       if (active.length) spoil.also += `\nEquipped · ${active.join(' + ')}`;

@@ -19,6 +19,18 @@ import {
 import { TROPHY_ART_IDS, trophyIcon } from '../src/ui/trophyArt.js';
 
 const relicId = Object.keys(RELICS)[0];
+
+test('recovered gear and relics do not announce themselves as new loot', () => {
+  const events = [
+    { type: 'remainsRecovered', items: { huntingKnife: 1 }, equipped: ['huntingKnife'] },
+    { type: 'remainsRecovered', items: { huntingKnife: 1 }, relics: [relicId] },
+    { type: 'relicFound', poi: 'remains', relic: relicId, slotted: true },
+  ];
+  assert.deepEqual(spoilsOf(events), []);
+  assert.deepEqual(gearGained({}, { huntingKnife: 2 }, events), []);
+  const fresh = gearGained({}, { huntingKnife: 3 }, events);
+  assert.deepEqual(fresh.map((g) => [g.id, g.count]), [['huntingKnife', 1]]);
+});
 const won = { type: 'battleEnded', outcome: 'won', loot: {} };
 const slain = { type: 'lordSlain', enemy: 'greymane', country: 'greenwood', insight: 40, won: 1, of: 7 };
 

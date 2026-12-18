@@ -253,36 +253,77 @@ export function ruinProps({ P, B, X, col, wood, stone, ico, lathe, prism, frus, 
     ], { x, y, z, ry: 0.28 });
   }
 
-  /** The slab with three hollows is distinct from the door with a cut lead seam. */
-  function slab(warden) {
+  // The two arcs meet at a pointed crown. Fit each stone to its neighbours
+  // at both radii so the arch closes cleanly above the recessed doors.
+  function wardenGate(mark) {
+    const slate = col(67, 65, 101);
+    const trim = col(207, 167, 92);
+    const out = [
+      P(B(1.26, 0.066, 0.65, 0, 0.033, -0.025, 0.014), stone(14)),
+      P(B(1.14, 0.07, 0.48, 0, 0.099, -0.084, 0.012), stone(25, 1.22)),
+    ];
+    for (const s of sides) {
+      const arc = (r, i) => {
+        const angle = i / 6 * Math.acos(0.34 / r);
+        return [s * (r * Math.cos(angle) - 0.34), 0.64 + r * Math.sin(angle)];
+      };
+      const edge = Array.from({ length: 7 }, (_, i) => arc(0.68, i));
+      out.push(P(prism([[0, 0.13], [s * 0.34, 0.13], ...edge], 0.16, 'z').translate(0, 0, -0.144), slate));
+      for (let i = 0; i < 6; i++) {
+        for (const [a, b, depth, tint] of [
+          [0.68, 0.713, 0.24, trim], [0.713, 0.82, 0.31, stone(i + s, 1.24)],
+          [0.82, 0.829, 0.33, stone(17, 1.45)],
+        ]) {
+          const j = i + 0.985;
+          out.push(P(prism([arc(a, i), arc(b, i), arc(b, j), arc(a, j)], depth, 'z').translate(0, 0, -0.125), tint));
+        }
+      }
+      const x = s * 0.435;
+      out.push(P(B(0.182, 0.51, 0.31, x, 0.386, -0.124, 0.012), stone(27)),
+        P(disc(0.071, 0.4, x, 0.392, 0.049, 8), stone(25, 1.39)),
+        P(X(0.016, 0.88, 0.012, s * 0.014, 0.577, -0.052), brass),
+        P(X(0.023, 0.51, 0.019, s * 0.319, 0.385, -0.05), trim));
+      for (const y of [0.174, 0.607]) {
+        out.push(P(B(0.239, 0.085, 0.418, x, y, -0.078, 0.012), stone(13, 1.32)),
+          P(disc(0.083, 0.028, x, y < 0.3 ? y + 0.052 : y - 0.052, 0.049, 8), brass));
+      }
+      for (const y of [0.37, 0.76]) {
+        out.push(P(X(0.033, 0.365, 0.02, s * 0.122, y, -0.039, { rz: s * (y < 0.5 ? -0.64 : 0.64) }), trim));
+      }
+      out.push(P(chunk(0.08, s * 0.499, 0.19, 44 + s, { y: 0.065 }), stone(11)));
+    }
+    // Three empty sockets across the leaves and the journal's ring on the crown.
+    const hoop = (x, y, z, radius, tube, color, light = 0) =>
+      P(new THREE.TorusGeometry(radius, tube, 5, 16).translate(x, y, z), color, light);
+    for (const x of [-0.202, 0, 0.202]) {
+      out.push(P(ico(0.088, 0.088, 0.028, x, 0.56, -0.017, 1), ink),
+        hoop(x, 0.56, 0, 0.084, 0.014, trim), hoop(x, 0.56, 0.013, 0.06, 0.012, violet, 1));
+    }
+    out.push(P(B(0.205, 0.205, 0.16, 0, 1.102, 0.018, 0.014, { rz: Math.PI / 4 }), trim),
+      P(disc(0.099, 0.02, 0, 0, 0, 16).rotateX(Math.PI / 2).translate(0, 1.102, 0.104), ink),
+      hoop(0, 1.102, 0.12, 0.077, 0.012, violet, 1));
+    if (mark === 'middle') out.push(hoop(0, 1.102, 0.12, 0.039, 0.009, violet, 1));
+    if (mark === 'inner') out.push(P(ico(0.041, 0.041, 0.015, 0, 1.102, 0.12, 1), violet, 1));
+    return out;
+  }
+
+  function sealedSlab() {
     const out = [
       P(B(1.095, 0.092, 0.511, 0, 0.046, -0.07, 0.019), stone(13)),
-      P(B(0.695, 0.803, 0.159, 0, 0.49, -0.14, 0.018), warden ? col(80, 91, 134) : col(80, 90, 94)),
+      P(B(0.695, 0.803, 0.159, 0, 0.49, -0.14, 0.018), col(80, 90, 94)),
       P(B(1.1, 0.135, 0.364, 0, 0.919, -0.133, 0.019), stone(8, 1.12)),
     ];
     for (const side of sides) {
       for (let i = 0; i < 4; i++) out.push(P(B(0.178, 0.188, 0.325, side * 0.442, 0.19 + i * 0.191, -0.129, 0.012), stone(13 + side + i)));
-      out.push(P(X(0.022, 0.764, 0.018, side * 0.337, 0.477, -0.047), warden ? violet : steel, warden ? 0.65 : 0.15));
+      out.push(P(X(0.022, 0.764, 0.018, side * 0.337, 0.477, -0.047), steel, 0.15));
       out.push(P(chunk(0.114, 0.43 * side, 0.131, 45 + side, { y: 0.087 }), stone(47 + side)));
     }
-    if (warden) {
-      // The lintel carries the very same mark as the speaking options and journal.
-      const hoop = (r) => P(new THREE.TorusGeometry(r, 0.009, 4, 14).translate(0, 0.919, 0.056), violet, 0.95);
-      out.push(P(disc(0.074, 0.014, 0, 0, 0, 12).rotateX(Math.PI / 2).translate(0, 0.919, 0.049), ink), hoop(0.059));
-      if (warden === 'middle') out.push(hoop(0.032));
-      if (warden === 'inner') out.push(P(ico(0.034, 0.034, 0.012, 0, 0.919, 0.058, 1), violet, 1));
-      for (const x of [-0.189, 0, 0.189]) {
-        out.push(P(new THREE.TorusGeometry(0.055, 0.011, 5, 11).translate(x, 0.588, -0.045), violet, 0.94),
-          P(ico(0.057, 0.058, 0.012, x, 0.589, -0.046), ink));
-      }
-    } else {
-      for (const x of [-0.112, 0, 0.112]) {
-        out.push(P(X(0.029, 0.31, 0.018, x, 0.498, -0.045, { rz: -0.63 }), ink),
-          P(X(0.017, 0.31, 0.018, x - 0.016, 0.505, -0.043, { rz: -0.63 }), bone, 0.44));
-      }
-      out.push(...pack(-0.295, 0, 0.254));
-      for (let i = 0; i < 4; i++) out.push(P(ico(0.033, 0.013, 0.062, 0.134 - i * 0.082, 0.011, 0.241 + i % 2 * 0.111), col(83, 57, 40)));
+    for (const x of [-0.112, 0, 0.112]) {
+      out.push(P(X(0.029, 0.31, 0.018, x, 0.498, -0.045, { rz: -0.63 }), ink),
+        P(X(0.017, 0.31, 0.018, x - 0.016, 0.505, -0.043, { rz: -0.63 }), bone, 0.44));
     }
+    out.push(...pack(-0.295, 0, 0.254));
+    for (let i = 0; i < 4; i++) out.push(P(ico(0.033, 0.013, 0.062, 0.134 - i * 0.082, 0.011, 0.241 + i % 2 * 0.111), col(83, 57, 40)));
     return out;
   }
 
@@ -360,31 +401,69 @@ export function ruinProps({ P, B, X, col, wood, stone, ico, lathe, prism, frus, 
 
   /** A guard's head is bowed, hands still folded over the pommel. */
   function strongroomDoor() {
+    const red = col(156, 37, 35);
+    const mail = col(100, 119, 133);
     const out = [
-      P(B(1.17, 0.073, 0.75, 0, 0.038, 0, 0.016), stone(11, 0.8)),
-      P(B(1.148, 0.848, 0.077, 0, 0.432, -0.331, 0.008), wood(24, 0.49)),
-      P(B(0.542, 0.843, 0.102, -0.301, 0.488, 0.117, 0.009), iron),
-      P(frus(0.298, 0.21, 0.236, 0.169, 0.347).translate(0.239, 0.255, -0.071), col(106, 107, 102)),
-      P(ico(0.135, 0.157, 0.123, 0.237, 0.683, -0.02, 1), iron),
-      P(B(0.197, 0.121, 0.059, 0.237, 0.662, 0.076, 0.014, { rx: 0.49 }), steel),
-      P(X(0.159, 0.021, 0.018, 0.237, 0.701, 0.124, { rx: 0.49 }), ink),
-      P(X(0.027, 0.377, 0.031, 0.239, 0.264, 0.202), steel),
-      P(X(0.17, 0.032, 0.051, 0.239, 0.383, 0.202), brass),
-      P(ico(0.038, 0.049, 0.041, 0.239, 0.515, 0.202), gold, 0.32),
+      P(B(1.26, 0.067, 0.8, 0, 0.034, 0, 0.014), stone(11)),
+      P(B(1.16, 0.064, 0.63, 0, 0.097, -0.067, 0.012), stone(12, 1.2)),
+    ];
+    // Broken masonry, a hanging standard and the stores behind the open leaf.
+    for (const s of sides) {
+      for (let i = 0; i < (s < 0 ? 5 : 3); i++) {
+        out.push(P(B(0.156, 0.17, 0.23, s * 0.536, 0.215 + i * 0.172, -0.274, 0.012), stone(i + s, 1.25)));
+      }
+    }
+    for (const y of [0.14, 0.445, 0.75]) {
+      out.push(P(B(0.55, 0.043, 0.29, -0.215, y, -0.218, 0.007), wood(17, 1.35)));
+    }
+    out.push(...box(-0.203, 0.162, -0.212, 0.84), ...pack(-0.178, 0.467, -0.219));
+    for (const s of sides) {
+      const x = -0.219 + s * 0.108;
+      out.push(P(B(0.196, 0.134, 0.201, x, 0.839, -0.212, 0.029), s < 0 ? leather : paper),
+        P(X(0.027, 0.139, 0.208, x, 0.839, -0.212), wood(21, 0.7)));
+    }
+    out.push(P(X(0.055, 0.81, 0.06, 0.035, 0.536, -0.315), wood(22)),
+      P(X(0.62, 0.04, 0.046, 0.289, 0.927, -0.312), brass),
+      P(prism([[0.084, 0.92], [0.48, 0.92], [0.48, 0.51], [0.282, 0.37], [0.084, 0.51]], 0.022, 'z').translate(0, 0, -0.288), red),
+      P(X(0.115, 0.115, 0.018, 0.282, 0.815, -0.265, { rz: Math.PI / 4 }), gold));
+    const leaf = [];
+    for (let i = 0; i < 4; i++) {
+      leaf.push(P(B(0.089, 0.705, 0.056, 0.092 * i, 0.353, 0, 0.007), i % 2 ? mail : iron));
+    }
+    for (const y of [0.105, 0.579]) {
+      leaf.push(P(X(0.38, 0.062, 0.073, 0.138, y, 0), brass));
+      for (const x of [0, 0.138, 0.276]) leaf.push(P(ico(0.019, 0.019, 0.018, x, y, 0.04), gold));
+    }
+    leaf.push(P(new THREE.TorusGeometry(0.051, 0.012, 4, 10).translate(0.244, 0.344, 0.051), gold));
+    out.push(...move(leaf, { x: -0.54, y: 0.13, z: -0.12, ry: -1.09 }));
+
+    // Bowed helm, mantle, articulated knees and a sword held point down.
+    const knight = [
+      P(B(0.33, 0.283, 0.246, 0, 0.143, -0.093, 0.019), stone(17)),
+      P(frus(0.4, 0.224, 0.265, 0.132, 0.46).translate(0, 0.09, -0.111), red),
+      P(ico(0.162, 0.194, 0.117, 0, 0.398, -0.018, 1), mail),
+      P(ico(0.123, 0.147, 0.126, 0, 0.619, 0.042, 1), steel),
+      P(B(0.202, 0.089, 0.08, 0, 0.596, 0.129, 0.014, { rx: 0.36 }), iron),
+      P(X(0.186, 0.02, 0.019, 0, 0.606, 0.173), ink),
+      P(X(0.021, 0.117, 0.02, 0, 0.609, 0.18, { rx: 0.26 }), gold),
+      P(shard(0.037, 0.199, 0, 0.197, 0.289), steel),
+      P(B(0.246, 0.033, 0.049, 0, 0.384, 0.289, 0.008), gold),
+      P(disc(0.019, 0.147, 0, 0.46, 0.289, 7), leather),
+      P(ico(0.035, 0.038, 0.037, 0, 0.537, 0.289), gold, 0.36),
     ];
     for (const s of sides) {
-      const x = 0.239 + s * 0.131;
-      out.push(P(B(0.104, 0.301, 0.139, x, 0.216, 0.193, 0.017, { rx: -0.163 }), iron),
-        P(B(0.138, 0.094, 0.274, x, 0.313, 0.068, 0.024), wood(63, 0.66)),
-        P(ico(0.103, 0.077, 0.112, x, 0.576, -0.043, 1), steel),
-        P(B(0.098, 0.104, 0.247, 0.239 + s * 0.085, 0.483, 0.095, 0.014, { rx: 0.41, ry: -s * 0.625 }), iron),
-        P(ico(0.055, 0.045, 0.056, 0.239 + s * 0.027, 0.456, 0.201), steel));
+      const x = s * 0.133;
+      knight.push(P(B(0.106, 0.247, 0.121, x, 0.143, 0.172, 0.018, { rx: -0.2 }), iron),
+        P(B(0.115, 0.081, 0.182, x, 0.046, 0.223, 0.016), leather),
+        P(B(0.125, 0.11, 0.212, x, 0.272, 0.069, 0.021), mail),
+        P(ico(0.072, 0.077, 0.071, x, 0.273, 0.176, 1), steel),
+        P(ico(0.105, 0.091, 0.134, x, 0.509, 0.011, 1), steel),
+        P(disc(0.107, 0.026, x, 0.483, 0.011, 8), brass),
+        P(B(0.095, 0.102, 0.261, 0.097 * s, 0.443, 0.159, 0.018, { rx: 0.21, ry: -s * 0.51 }), mail),
+        P(ico(0.055, 0.047, 0.053, s * 0.035, 0.441, 0.274, 1), steel));
     }
-    for (const y of [0.225, 0.688]) {
-      out.push(P(X(0.568, 0.066, 0.039, -0.3, y, 0.179), ink),
-        P(X(0.537, 0.05, 0.28, -0.284, y, -0.174), wood(27)), ...box(-0.243, y + 0.025, -0.152, 0.7));
-      for (let i = 0; i < 4; i++) out.push(P(ico(0.021, 0.022, 0.019, -0.513 + 0.138 * i, y, 0.208), gold));
-    }
+    out.push(...move(knight, { x: 0.258, y: 0.13, z: -0.01 }),
+      ...box(-0.184, 0.13, 0.113, 0.83, true));
     return out;
   }
 
@@ -443,8 +522,8 @@ export function ruinProps({ P, B, X, col, wood, stone, ico, lathe, prism, frus, 
 
   return {
     cellarSteps, herbBed, dryWell: () => basin(false), cisternPool: () => basin(true), practicePosts,
-    signalBrazier, drownedAltar, offeringBowl, sealedSlab: () => slab(false),
-    wardenSlab: () => slab('outer'), wardenSlabMiddle: () => slab('middle'), wardenSlabInner: () => slab('inner'),
+    signalBrazier, drownedAltar, offeringBowl, sealedSlab,
+    wardenSlab: () => wardenGate('outer'), wardenSlabMiddle: () => wardenGate('middle'), wardenSlabInner: () => wardenGate('inner'),
     collapsedHall, payDesk, cellShelf, ossuaryWall, strongroomDoor, sentryArch: () => landing(false),
     watchSteps: () => landing(true), pinnedBeam, wardChain,
   };
