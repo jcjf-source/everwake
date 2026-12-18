@@ -95,9 +95,26 @@ async function check(country, choice, id, held, viewport, known = false) {
   await s.setViewport(viewport);
   await s.openSave(SAVE_KEY, lairSave(country, held, known && id));
   await waitFor('#event-dialog[open][data-stage="choose"]:not([data-intro])');
+  if (country === 'greenwood') {
+    assert.equal(await text('#event-title'), 'Greymane’s collar');
+    assert.deepEqual(await s.ev(`[...document.querySelectorAll('#event-options .event-option__label')].map(el => el.textContent)`), ['Take the teeth']);
+    assert.ok((await text(option(0))).includes('Twin Fang'));
+    await waitFor('#event-banner');
+    assert.ok(await s.until(() => s.ev(`performance.getEntriesByType('resource').some(e =>
+      e.name.endsWith('/assets/banners/lairWolfStones.webp') && e.decodedBodySize > 0)`)), 'Collar illustration loaded');
+    await s.ev(`Promise.all(document.querySelector('#event-options li').getAnimations().map(a => a.finished)).then(() => true)`);
+    await s.frame();
+    assert.ok(await s.ev(`(() => {
+      const take = document.querySelector('#event-options button'), b = take.getBoundingClientRect();
+      return b.top > 0 && b.bottom <= innerHeight && take.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+    })()`), 'Take the teeth is visible without scrolling');
+  }
   await shot(tag + '-choice');
   await press(option(choice));
-  if (id) {
+  if (country === 'greenwood') {
+    await waitFor('#spoils-dialog[open][data-kind="relic"]');
+    assert.match(await s.ev(`document.querySelector('.spoils__more').textContent`), /joined at the root.*\+2 food/);
+  } else if (id) {
     await waitFor('#event-dialog[data-stage="outcome"] #event-next');
     await shot(tag + '-outcome');
     await press('#event-next');
@@ -158,8 +175,9 @@ async function checkPickup(tag, id, held, known, battle = false) {
 }
 
 try {
+  await s.send('Page.addScriptToEvaluateOnNewDocument', { source: 'performance.setResourceTimingBufferSize(4096);' });
   await s.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  await check('greenwood', 1, 'twinFang', ['standingStone', 'stillHourglass', 'whettedShard', 'crowFeather'], VIEWPORTS[3], true);
+  await check('greenwood', 0, 'twinFang', ['standingStone', 'stillHourglass', 'whettedShard', 'crowFeather'], VIEWPORTS[3], true);
   await checkHound();
   await check('barrowdowns', 0, null, [], VIEWPORTS[0]);
   await check('emberwood', 1, 'cinderGlass', ['twinFang'], VIEWPORTS[0]);
@@ -167,9 +185,9 @@ try {
   await check('ashlands', 0, 'coalHeart', [], VIEWPORTS[0]);
   await check('palereach', 0, 'stillHourglass', [], VIEWPORTS[0]);
   await check('gloamwood', 1, 'glassMoth', [], VIEWPORTS[0]);
-  await check('greenwood', 1, 'twinFang', ['hollowCoin', 'emberTooth'], VIEWPORTS[2]);
+  await check('greenwood', 0, 'twinFang', ['hollowCoin', 'emberTooth'], VIEWPORTS[2]);
   await s.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
-  await check('greenwood', 1, 'twinFang', [], VIEWPORTS[0]);
+  await check('greenwood', 0, 'twinFang', [], VIEWPORTS[0]);
   assert.deepEqual(s.logs.filter((line) => line.startsWith('EXC ')), []);
 } catch (error) {
   console.error(await text('dialog[open]'), s.logs.slice(-5));

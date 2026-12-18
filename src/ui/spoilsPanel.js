@@ -42,7 +42,7 @@ export function createSpoilsPanel({ doc = document, packButton = null, motion = 
   const dialog = make('dialog', 'spoils');
   dialog.id = 'spoils-dialog';
   dialog.setAttribute('aria-labelledby', 'spoils-title');
-  dialog.setAttribute('aria-describedby', 'spoils-line spoils-also');
+  dialog.setAttribute('aria-describedby', 'spoils-line spoils-also spoils-more');
   const card = make('div', 'spoils__card');
   const kicker = make('p', 'spoils__kicker');
   const stage = make('div', 'spoils__stage');
@@ -59,6 +59,7 @@ export function createSpoilsPanel({ doc = document, packButton = null, motion = 
   const also = make('p', 'spoils__also');
   also.id = 'spoils-also';
   const more = make('p', 'spoils__more');
+  more.id = 'spoils-more';
   const take = make('button', 'hud-button hud-button--primary hud-button--large spoils__take', TAKE);
   take.type = 'button';
   take.id = 'spoils-take';

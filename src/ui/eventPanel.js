@@ -55,7 +55,7 @@ import { openingSounds } from './lootOpening.js';
  *   outcome: HTMLElement, outcomeText: HTMLElement, outcomeLines: HTMLElement, message: HTMLElement,
  *   next: HTMLButtonElement }} el
  * @param {{ scene: () => { event: object, options: object[] } | { pick: object } | null,
- *   onChoose: (index: number) => { refused: string } | { view: { text: string, lines: string[], next: { text: string, label: string } } },
+ *   onChoose: (index: number) => { refused: string } | { view: { text: string, lines: string[], next: { text: string, label: string } } | null, straightOn?: boolean },
  *   onPick?: (index: number | null) => { refused: string } | { view: object, straightOn?: boolean },
  *   onNext: () => void }} handlers
  *   `scene` is the event in front of the player and its options (systems/events.js optionsOf), or
@@ -143,6 +143,7 @@ export function createEventPanel(el, handlers) {
   /** The place the scene is at (`{ kind, typeName, name, terrain, band, seed }`, from the caller), or nothing. */
   function showPlace(place, eventId) {
     if (place) el.dialog.dataset.site = place.kind; else delete el.dialog.dataset.site;
+    if (eventId) el.dialog.dataset.event = eventId; else delete el.dialog.dataset.event;
     if (el.kicker) setText(el.kicker, place ? placeKicker(place) : '');
     el.banner?.show(place ? (eventId ? { ...place, eventId } : place) : null);
   }
@@ -530,10 +531,10 @@ export function createEventPanel(el, handlers) {
     el.dialog.dataset.stage = stage;
     delete el.options.dataset.pick;
     setText(el.title, v.title);
-    // A scene met before is folded to its one-line hint, with its full text a tap away (ui/firstTime.js).
+    // Repeat scenes fold to their hint. Keep a one-time reward's story beside the action on reload.
     const met = !!(sc.event.id && el.seen?.has(`event:${sc.event.id}`));
     el.seen?.mark(`event:${sc.event.id}`);
-    folded = met && !!v.hint && v.hint !== v.text;
+    folded = met && !sc.event.noLeave && !!v.hint && v.hint !== v.text;
     showText(folded ? v.hint : v.text, folded ? v.text : null);
     el.options.replaceChildren(...v.options.map((o) => {
       const li = document.createElement('li');
@@ -705,9 +706,9 @@ export function createEventPanel(el, handlers) {
     if ('refused' in r) { setText(el.message, r.refused); return; }
     // The pick is done with: the next one is a new find.
     if (picking) { endReveal(); lootOpened = false; askedFor = false; }
-    // An option that leads straight to a pick shows no outcome screen: what it did heads the pick.
+    // A following pick carries the outcome. A relic reveal tells it in its own panel.
     if (!picking && r.straightOn) {
-      carried = { text: r.view.text, lines: r.view.lines };
+      carried = r.view ? { text: r.view.text, lines: r.view.lines } : null;
       advance();
       return;
     }

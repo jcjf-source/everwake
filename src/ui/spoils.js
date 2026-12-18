@@ -90,6 +90,17 @@ export function gearSpoil(g) {
   };
 }
 
+/** Show the Wolf Stones' actual haul once, on the relic reveal or in the scene if the teeth are already carried. */
+export function wolfStonesOutcome(events) {
+  const scene = events.find((e) => e.type === 'eventResolved' && e.event === 'lairWolfStones');
+  if (!scene) return null;
+  const reveal = events.some((e) => e.type === 'relicFound');
+  const taken = describeBundle(scene.found);
+  const left = describeBundle(events.find((e) => e.type === 'packFull')?.left ?? {});
+  const lines = [!reveal && `You already carry ${relicName('twinFang')}`, taken && `+${taken}`, left && `${left} left behind`].filter(Boolean);
+  return { reveal, text: scene.text, lines };
+}
+
 /**
  * Every new relic, plus trophies and gear from victories, the greatest first. The supplies it left are told under the first (`more`).
  * @param {Array<{ type: string }>} events the turn's events
@@ -112,7 +123,11 @@ export function spoilsOf(events, { gear = [], relics = [], relicKnown = () => fa
       out.push(spoil);
     }
   }
-  if (!victory) return out;
+  if (!victory) {
+    const scene = out.length && wolfStonesOutcome(events);
+    if (scene) out[0].more = [scene.text, ...scene.lines].join(' · ');
+    return out;
+  }
   // Gear chosen from a pick has been looked at already: only what simply came.
   if (!events.some((e) => e.type === 'rewardPicked')) for (const g of gear) out.push(gearSpoil(g));
   out.sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || rank(b.tier) - rank(a.tier));

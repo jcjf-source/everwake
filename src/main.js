@@ -1854,7 +1854,7 @@ async function boot() {
       flushSave();
       eventPanel.show();
     }
-    if (eventPanel.open && sceneEvent(game)) hints.once('scene', hintText.HINTS.scene);
+    if (eventPanel.open && sceneEvent(game)?.options.length > 1) hints.once('scene', hintText.HINTS.scene);
     if (eventPanel.open && scenePick(game)?.pool === 'technique') hints.once('technique', hintText.HINTS.technique);
     // (The sanctuary needs no hint of its own: coming home is told a part at a time, ui/sanctuaryPanel.js.)
     // A hint follows whatever dialog is now on top.
@@ -2387,8 +2387,10 @@ async function boot() {
     const result = act({ type: 'eventChoose', option: index });
     if (!result.ok) return { refused: eventText.describeRefused({ reason: result.reason, missing }) };
     readoutText = clockText.describeEvents(lastEvents);
+    const teeth = spoils.wolfStonesOutcome(lastEvents);
+    if (teeth?.reveal) return { view: null, straightOn: true };
     const told = lastEvents.find((e) => e.type === 'eventResolved');
-    const lines = eventText.appliedLines(told.applied);
+    const lines = teeth?.lines ?? eventText.appliedLines(told.applied);
     if (lastEvents.some((e) => e.type === 'defeated')) lines.push('You fall, and wake at the sanctuary.');
     // (A card found with the pouch full asks what makes way for it next, as a pick.)
     const pickNext = spareOffer(game) ? 'swap' : scenePick(game)?.pool ?? false;

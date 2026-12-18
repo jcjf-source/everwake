@@ -11,10 +11,16 @@ import { NO_EFFECTS, effectsOf } from '../src/data/upgrades.js';
 import { calmOf, claimTrophy, enterCountry, lairOf } from '../src/systems/lords.js';
 import { sightLair } from '../src/systems/pois.js';
 import { siteGuards } from '../src/systems/enemies.js';
+import { capOf } from '../src/systems/inventory.js';
+import { isRelicOpen } from '../src/systems/ledger.js';
+import { gainRelic, relicList } from '../src/systems/relics.js';
+import { sceneEvent } from '../src/systems/sites.js';
+import { winBattle } from './helpers/battle.js';
 import { playerStats } from '../src/systems/combat.js';
 import { stepContext, stepWake } from '../src/systems/wake.js';
 import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import { huntLog, describeHuntEvent } from '../src/ui/huntText.js';
+import { spoilsOf, wolfStonesOutcome } from '../src/ui/spoils.js';
 import { interactButton } from '../src/ui/poiText.js';
 import { momentOf } from '../src/ui/worldFx.js';
 import { countryNames } from '../src/ui/bearings.js';
@@ -108,6 +114,75 @@ test('a lord slain in battle leaves its trophy, its insight, a legendary piece a
   const back = reload(game);
   assert.ok(back.ok, back.error);
   assert.deepEqual(back.game.progress.trophies, ['barrowKing']);
+});
+
+function searchWolfStones() {
+  const game = createGame(world);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const lair = lairOf(game, 'greenwood');
+  const [lord] = siteGuards(game, lair);
+  game.player.position = beside(game, lair);
+  game.memory.observe(game.player.position, 4);
+  lord.health = 1;
+  startBattle(game, [lord]);
+  winBattle(turns, game, { sturdy: false });
+  assert.deepEqual(game.progress.trophies, ['greymane']);
+  assert.deepEqual(relicList(game), [], 'finding the teeth takes a search');
+  const search = { type: 'interact', at: { q: lair.q, r: lair.r } };
+  const r = turns.perform(game, search);
+  assert.ok(r.ok, r.reason);
+  return { game, turns, search };
+}
+
+test('searching the Wolf Stones guarantees Twin Fang once, even before it enters the random relic pool', () => {
+  const { game, turns, search } = searchWolfStones();
+  assert.equal(isRelicOpen(game, 'twinFang'), false);
+  assert.deepEqual(sceneEvent(game).options.map((o) => o.label), ['Take the teeth']);
+  assert.equal(turns.perform(game, { type: 'eventChoose', option: 1 }).reason, 'noOption');
+  const back = reload(game);
+  assert.ok(back.ok, back.error);
+  const r = turns.perform(back.game, { type: 'eventChoose', option: 0 });
+  assert.ok(r.ok, r.reason);
+  assert.deepEqual(r.events.find((e) => e.type === 'eventResolved').found, { food: 2 });
+  assert.deepEqual(r.events.filter((e) => e.type === 'relicFound').map((e) => e.relic), ['twinFang']);
+  assert.deepEqual(relicList(back.game), [{ id: 'twinFang', slotted: true }]);
+  assert.equal(back.game.scene, null);
+  assert.equal(turns.perform(back.game, search).ok, false);
+});
+
+test('full slots keep Twin Fang in the Pack and the reveal counts only the food that fits', () => {
+  const { game, turns } = searchWolfStones();
+  for (const id of ['hollowCoin', 'emberTooth']) gainRelic(game, id);
+  const active = relicList(game);
+  game.player.inventory.items.food = capOf('food') - 1;
+  const r = turns.perform(game, { type: 'eventChoose', option: 0 });
+  assert.ok(r.ok, r.reason);
+  assert.deepEqual(relicList(game), [...active, { id: 'twinFang', slotted: false }]);
+  const [reveal] = spoilsOf(r.events, { relics: relicList(game) });
+  assert.equal(reveal.title, 'Twin Fang');
+  assert.match(reveal.also, /^Inactive/);
+  assert.equal(reveal.more, `${wolfStonesOutcome(r.events).text} · +1 food · 1 food left behind`);
+});
+
+test('an unfinished Wolf Stones reliquary resumes at the collar, including when Twin Fang is already carried', () => {
+  const { game, turns } = searchWolfStones();
+  gainRelic(game, 'twinFang');
+  game.player.inventory.items.food = capOf('food');
+  Object.assign(game.scene, {
+    step: 1, stage: 'pick', after: { option: 0, outcome: 0, from: 1 },
+    pick: { pool: 'reliquary', choices: [{ relic: 'hollowCoin' }] },
+  });
+  const back = reload(game);
+  assert.ok(back.ok, back.error);
+  assert.deepEqual(sceneEvent(back.game).options.map((o) => o.label), ['Take the teeth']);
+  const r = turns.perform(back.game, { type: 'eventChoose', option: 0 });
+  assert.ok(r.ok, r.reason);
+  assert.equal(r.events.some((e) => e.type === 'relicFound'), false);
+  const outcome = wolfStonesOutcome(r.events);
+  assert.equal(outcome.reveal, false);
+  assert.deepEqual(outcome.lines, ['You already carry Twin Fang', '2 food left behind']);
+  assert.deepEqual(relicList(back.game), [{ id: 'twinFang', slotted: true }]);
+  assert.equal(back.game.scene, null);
 });
 
 test('a trophy works at once, after a reload and on later expeditions', () => {
