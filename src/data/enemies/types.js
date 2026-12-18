@@ -68,7 +68,9 @@ export const ENEMY_DEFS = [
     health: 56, attack: 16, defense: 0, from: 28,
     pattern: [{ kind: 'wait', name: 'channel', block: 8 }, { kind: 'wait', name: 'channel', block: 8 }, attack({ name: 'blast' })],
     detectRange: 4, leashRange: 6, moveEvery: 2, attackRange: 1,
-    behaviour: 'Draws in light for two turns behind a veil of block, then looses all of it. Break through and put it out, or be ready for the blast.',
+    // What punishes a deck of spells: it is made of what they are made of.
+    trait: { id: 'drinksLight', name: 'Drinks light', about: 'each spell that strikes it and leaves it standing gives it 2 more attack for the rest of the fight.', rage: 2 },
+    behaviour: 'Draws in light for two turns behind a veil of block, then looses all of it. Break through and put it out, or be ready for the blast. Drinks light: every spell you cast at it makes the blast worse. Put it out with steel.',
     loot: [[2, { herbs: 2 }], [1, { healingPotion: 1 }]],
     habitat: { ruins: 0.9, rocky: 0.55, hills: 0.4, denseForest: 0.4 },
   },

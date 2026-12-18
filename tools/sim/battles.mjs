@@ -10,8 +10,10 @@
  *                                       (see KEEPER_DECKS), by the neutral bot; --bot reader for another
  *   npm run sim:battles -- --wilds      the countries' beasts, packs and lords against the decks met where they live
  *                                       (see WILDS_ROWS), by the reader; --bot neutral for another; --only lords for one part
+ *                                       (beasts, packs, lords); --decks built,playtest for those decks in every row
  *   npm run sim:battles -- --words      the threat word (systems/threat.js) against what each fight really costs; --all
- *                                       for every fight
+ *                                       for every fight; --no-build for the word without the build; --save f / --load f to keep
+ *                                       the fights' costs and refit the word against them without playing them again
  *   npm run sim:battles -- --gear       what rolled gear is worth (see GEAR_KITS), then step 4's rows (--riders)
  *   npm run sim:battles -- --riders     only step 4's rows: each weapon, rider, link and legendary, a bleedPlus
  *                                       kit, a Rend deck, the Kindled cards against their bases, and combinations
@@ -58,6 +60,7 @@
  * Node only. Repeatable: battles are seeded and the bots have no
  * randomness of their own.
  */
+import { readFileSync, writeFileSync } from 'node:fs';
 import { runFights } from './pool.mjs';
 import { canHone } from '../../src/data/battleCards.js';
 import { itemDef } from '../../src/data/items.js';
@@ -254,7 +257,17 @@ const RETURNED = Object.freeze({
 const VETERAN = Object.freeze({
   ...SEALED, name: 'veteran', health: 40, attack: SEALED.attack + 1, rules: { guardPlus: 3, startFocus: 1 }, honed: [...SEALED.honed, 'rend', 'longReach'],
 });
-const WILDS_DECKS = Object.freeze({ starter: STARTER, seasoned: SEASONED, returned: RETURNED, geared: GEARED, built: BUILT, sealed: SEALED, veteran: VETERAN, striker: STRIKER, bleeder: BLEEDER, caster: CASTER });
+/**
+ * The deck of the playtest of 2026-12-18, which walked over the Barrow Downs: a hatchet, a Storm lantern and a cinder
+ * locket, Twin Fang and the Hush Bell, and four mastered techniques honed, two of them epic. A real build found in the
+ * mid lands, above what the lab's own decks hold there. `--decks playtest` puts it in a table.
+ */
+const PLAYTEST = Object.freeze({
+  name: 'playtest', health: 36, attack: 6, defense: 3, weapon: 'hatchet', honed: ['flick', 'crossCut', 'killingRhythm', 'wildfire'], pack: { healingPotion: 3 },
+  rules: { guardPlus: 4, startFocus: 3, startWard: 2, thorns: 1, exposePlus: 1, burnPlus: 1, glowStart: 1, skillBrace: 5, steadyGlow: 1, spellHush: 1, blockLess: 1, twinStrike: true, drawLess: 1 },
+  cards: { hack: 3, bash: 1, brace: 4, dodge: 1, flick: 1, crossCut: 1, killingRhythm: 1, wildfire: 1 },
+});
+const WILDS_DECKS = Object.freeze({ starter: STARTER, seasoned: SEASONED, returned: RETURNED, geared: GEARED, built: BUILT, sealed: SEALED, veteran: VETERAN, striker: STRIKER, bleeder: BLEEDER, caster: CASTER, playtest: PLAYTEST });
 const pack = (types) => types.map((t) => `${t}:pack`);
 /** `[tier, decks, the fights]`, by part. */
 const WILDS_ROWS = Object.freeze({
@@ -289,19 +302,29 @@ const BASE_CARDS = new Set(['slash', 'lunge', 'brace', 'dodge', 'holdFast']);
 async function wordsTable(seeds, items) {
   const pad = (s, n) => String(s).padEnd(n);
   const pct = (x) => `${String(Math.round(100 * x)).padStart(4)}%`;
-  const rows = WORD_ROWS.flatMap(([tier, decks, fights]) => fights.flatMap((foes) => decks.map((d) => ({ tier, foes, deck: d, player: items ? WILDS_DECKS[d] : { ...WILDS_DECKS[d], pack: {} } }))));
+  // (`--decks a,b`: those decks in place of each row's own.)
+  const rows = WORD_ROWS.flatMap(([tier, own, fights]) => fights.flatMap((foes) => (decksArg() ?? own).map((d) => ({ tier, foes, deck: d, player: items ? WILDS_DECKS[d] : { ...WILDS_DECKS[d], pack: {} } }))));
   const bots = ['neutral', 'reader'];
-  const results = await runFights(rows.flatMap((r) => bots.flatMap((bot) => seedList(seeds).map((s) => [bot, r.player, r.tier, r.foes, s * SEED_STEP]))));
+  // `--save file`: keep what each fight cost; `--load file`: read that in place of playing them, to refit the word
+  // (systems/threat.js) against the same fights in a second or two. (The same rows: the same `--decks`.)
+  const fileOf = (flag) => { const at = process.argv.indexOf(flag); return at > 0 ? process.argv[at + 1] : null; };
+  const kept = fileOf('--load') ? JSON.parse(readFileSync(fileOf('--load'), 'utf8')) : null;
+  if (kept && kept.length !== rows.length) throw new Error(`--load: ${kept.length} fights kept, ${rows.length} asked for`);
+  const results = kept ? [] : await runFights(rows.flatMap((r) => bots.flatMap((bot) => seedList(seeds).map((s) => [bot, r.player, r.tier, r.foes, s * SEED_STEP]))));
   let k = 0;
-  for (const r of rows) {
-    const you = { health: r.player.health, attack: r.player.attack, defense: r.player.defense, techniques: Object.entries(r.player.cards).reduce((n, [id, c]) => n + (BASE_CARDS.has(id) ? 0 : c), 0) };
+  for (const [i, r] of rows.entries()) {
+    // (`--no-build`: the word as it read before it was given the build, a count of techniques alone.)
+    const build = process.argv.includes('--no-build') ? {} : { build: { cards: r.player.cards, honed: r.player.honed ?? [], rules: r.player.rules ?? {}, focus: r.player.focus ?? PLAYER_BASE.focus } };
+    const you = { health: r.player.health, attack: r.player.attack, defense: r.player.defense, techniques: Object.entries(r.player.cards).reduce((n, [id, c]) => n + (BASE_CARDS.has(id) ? 0 : c), 0), ...build };
     r.score = packScore(you, start(r.player, r.tier, r.foes, SEED_STEP).enemies());
     r.word = threatWord(r.score);
     for (const bot of bots) {
+      if (kept) { r[bot] = kept[i][bot]; continue; }
       const runs = results.slice(k, (k += seeds));
       r[bot] = { won: runs.filter((x) => x.outcome === 'won').length / seeds, cost: runs.reduce((n, x) => n + (x.outcome === 'won' ? (x.lost + x.healed) / r.player.health : 1.5), 0) / seeds };
     }
   }
+  if (fileOf('--save')) writeFileSync(fileOf('--save'), JSON.stringify(rows.map((r) => ({ deck: r.deck, tier: r.tier, foes: r.foes, neutral: r.neutral, reader: r.reader }))));
   const line = (r) => `${pad(r.word, 10)}${r.score.toFixed(2).padStart(6)}  ${pad(r.deck, 9)}${pad(r.tier, 6)}${pad(r.foes.join('+'), 34)}neutral ${pct(r.neutral.won)} won${pct(r.neutral.cost)} cost · reader ${pct(r.reader.won)} won${pct(r.reader.cost)} cost`;
   console.log(`Everwake battle lab · the threat word against the fight · ${seeds} seeds a fight · cost: health lost plus healing used, as a share of health; a loss counts 150%`);
   if (process.argv.includes('--all')) for (const r of rows) console.log(line(r));
@@ -314,6 +337,9 @@ async function wordsTable(seeds, items) {
   const meant = (r) => THREATS.indexOf(wordFor(r.neutral));
   const right = rows.filter((r) => told(r) === meant(r)).length;
   console.log(`read right ${right} of ${rows.length}; a word out ${rows.filter((r) => Math.abs(told(r) - meant(r)) === 1).length}; more ${rows.filter((r) => Math.abs(told(r) - meant(r)) > 1).length}; said "beyond" of a fight won with half its health to spare: ${rows.filter((r) => r.word === 'beyond' && r.neutral.won >= 0.9 && r.neutral.cost < 0.5).length}; said less of one lost half the time: ${rows.filter((r) => r.word !== 'beyond' && r.neutral.won < 0.5).length}`);
+  // What it said (down) against what the fight was (across).
+  console.log(`${pad('said \\ was', 12)}${THREATS.map((w) => pad(w, 11)).join('')}`);
+  for (const w of THREATS) console.log(`${pad(w, 12)}${THREATS.map((m) => pad(rows.filter((r) => r.word === w && wordFor(r.neutral) === m).length, 11)).join('')}`);
   console.log('read worst:');
   for (const r of [...rows].sort((a, b) => Math.abs(told(b) - meant(b)) - Math.abs(told(a) - meant(a)) || Math.abs(b.score - b.neutral.cost) - Math.abs(a.score - a.neutral.cost)).slice(0, 25)) console.log(`  should say ${pad(wordFor(r.neutral), 10)} ${line(r)}`);
 }
@@ -321,13 +347,24 @@ async function wordsTable(seeds, items) {
 /** The word a fight deserves, by how the neutral bot fares: often lost (or won with nothing left), won at a heavy price, at some price, or almost untouched. */
 const wordFor = ({ won, cost }) => (won < 0.75 || cost >= 0.95 ? 'beyond' : cost >= 0.45 || won < 0.97 ? 'dangerous' : cost >= 0.17 ? 'fair' : 'beneath');
 
+/** `--decks a,b`: the decks a `--wilds` table is played with, in place of each row's own, or null. */
+function decksArg() {
+  const at = process.argv.indexOf('--decks');
+  if (at < 0) return null;
+  const names = String(process.argv[at + 1] ?? '').split(',').filter(Boolean);
+  for (const n of names) if (!WILDS_DECKS[n]) throw new Error(`--decks: no deck called ${n} (${Object.keys(WILDS_DECKS).join(', ')})`);
+  return names;
+}
+
 async function wildsTable(seeds, items, bot, only) {
   const pad = (s, n) => String(s).padEnd(n);
   console.log(`Everwake battle lab · the countries' creatures · ${seeds} seeds a fight · the ${bot} bot`);
   console.log('each cell: fights won, the turns a fight won took, and what a fight cost (health lost plus healing used, as a share of starting health; a loss counts 150%)');
   for (const [part, blocks] of Object.entries(WILDS_ROWS)) {
     if (only && part !== only) continue;
-    for (const [tier, decks, fights] of blocks) {
+    for (const [tier, own, fights] of blocks) {
+      // (`--decks a,b`: these decks in place of each row's own.)
+      const decks = decksArg() ?? own;
       const players = decks.map((d) => (items ? WILDS_DECKS[d] : { ...WILDS_DECKS[d], pack: {} }));
       const results = await runFights(fights.flatMap((foes) => players.flatMap((player) => seedList(seeds).map((s) => [bot, player, tier, foes, s * SEED_STEP]))));
       let k = 0;

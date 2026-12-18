@@ -42,6 +42,12 @@
  *  - **wakeful**: it can't be put to sleep or Staggered. No stalling;
  *  - **hushed** (`noise`): while it stands, a loud card is this many times
  *    as loud. Magic is paid for on the map;
+ *  - **shrouded** (`from`, `chance`): a spell does half as much against it
+ *    (rounded up, on each hit; Burn still takes hold). Steel is not dulled.
+ *    It is rolled apart from the rest (systems/bands.js eliteOf): in tier
+ *    `from` and beyond, this share of elites carry it in place of the affix
+ *    they would have had (a champion, of its second), so the affixes a
+ *    world gave before there was a shroud are otherwise as they were;
  *  - **rallying** (`pack`, `lone`, `health`): this many more of its kind
  *    join the fight as it begins, already hurt, with this share of their
  *    health. Strike them all. Only creatures that run in company rally:
@@ -75,6 +81,7 @@ const defs = [
   { id: 'wakeful', name: 'Wakeful', about: 'It can’t be put to sleep or Staggered.' },
   { id: 'hushed', name: 'Hushed', about: 'While it stands, your loud cards are twice as loud.', noise: 2 },
   { id: 'rallying', name: 'Rallying', about: 'More of its kind, already hurt, join the fight as it begins.', pack: 2, lone: 56, health: 0.5 },
+  { id: 'shrouded', name: 'Shrouded', about: 'Spells do half as much against it.', from: 1, chance: 0.15 },
 ];
 
 /** Affixes keyed by id. */

@@ -6,8 +6,8 @@
  *
  * The reading is an estimate, not the battle rules: `threatScore` walks the
  * enemy's pattern turn by turn with a plain picture of a turn of yours.
- * You have ENERGY actions. Against a blow you spend up to BLOCKERS of them
- * on block (BLOCK each) and take what is left over, plus a small share of
+ * You have ENERGY actions (TURN, and what the build's rules add). Against a blow you spend up to BLOCKERS of them
+ * on block (BLOCK each: CARD_BLOCK, and what the build adds) and take what is left over, plus a small share of
  * every blow for the turns the hand has no block in it; the rest of your
  * actions strike, for your attack through its armor (more for each
  * technique in the deck). A guard's block soaks your strikes first, a
@@ -39,14 +39,31 @@
  * "dangerous", and what it often loses, or wins only with all its health and
  * healing gone, "beyond you". Run it again when fights or decks change.
  *
+ * **The build** (`you.build`, optional: `{ cards, honed, rules, focus }`, as a fight is given them). Without
+ * it the picture above is all there is, and a wanderer's deck is only a count of techniques. With it the
+ * estimate reads what that count can't (`buildShape`), each plainly:
+ *  - **spells**: the share of a turn's blows that are spells (the bar's Attack is always steel). That share goes past armour, a thick hide, a
+ *    stance's answer and a vengeful one's, at the spells' own power (theirs and your Focus); it keeps the
+ *    unrested down; it is halved by a shroud (an elite's, a step's, a standing stone's) and feeds one that
+ *    drinks light;
+ *  - **Burn**: what the deck's Burn deals a turn, and none on the fireborn or on stone. Burn keeps the
+ *    unrested down too;
+ *  - **rarer and honed techniques** count for more than a common one;
+ *  - **the rules of gear and relics**: block from Guard and from block cards, Ward to start with, thorns, the
+ *    first strike landing twice, more cards or energy a turn, and a card fewer drawn.
+ * A deck of common techniques, none honed, under no rules reads exactly as it did without one.
+ *
  * Simulation only (no DOM).
  */
 import { ENEMY_TYPES, patternOf, phaseOf, traitNow } from '../data/enemies.js';
+import { battleCardDef } from '../data/battleCards.js';
 import { AFFIXES } from '../data/elites.js';
 import { CHARGE_BONUS, playerStats } from './combat.js';
 import { enemyAttackOf, inPack } from './bands.js';
 import { packOf } from './enemies.js';
 import { crackedSeals } from './keepers.js';
+import { deckCards } from './deck.js';
+import { battleRulesOf } from './battleFlow.js';
 
 /** The four readings, easiest first. */
 export const THREATS = Object.freeze(['beneath', 'fair', 'dangerous', 'beyond']);
@@ -55,10 +72,10 @@ export const THREATS = Object.freeze(['beneath', 'fair', 'dangerous', 'beyond'])
 export const THREAT_BOUNDS = Object.freeze({ beneath: 0.1, fair: 0.4, dangerous: 0.9 });
 
 /** Actions in a turn of yours, for the estimate: what its energy buys, and the bar's free one (systems/battle.js). */
-const ENERGY = 3.9;
+const TURN = 3.9;
 /** The block cards a turn can be counted on for, and what each gives. */
 const BLOCKERS = 3;
-const BLOCK = 4.5;
+const CARD_BLOCK = 4.5;
 /** How many of those a hand nearly always holds. */
 const SURE_BLOCKERS = 2;
 /** The share of every blow that lands anyway: the hands with no block in them. */
@@ -72,12 +89,68 @@ const MOST_DECK = 1.05;
 const THROWN = Object.freeze({ kind: 'wait', open: 4 });
 /** A fight this long is not one you win. */
 const MOST_TURNS = 40;
+/** What a technique counts for in the deck's worth, by rarity, in common ones (a build given); and a honed one, as much again by this. */
+const RARITY_WORTH = Object.freeze({ common: 1, uncommon: 1, rare: 1.25, epic: 1.7, legendary: 2 });
+const HONED_WORTH = 0.25;
+/** What a point of Burn laid on deals before it dies away (it loses a third a turn), as a share of itself. */
+const BURN_RUN = 2;
+/** The cards a turn plays (systems/battle.js: two count), for what a deck's Burn and spells come to a turn. */
+const CARDS_A_TURN = 2;
+/** The share of a turn's blows that are cards: two of them, and the bar's Attack. */
+const CARD_SHARE = CARDS_A_TURN / (CARDS_A_TURN + 1);
+/** Guard is one of the two or three things a turn blocks with: its bonus counts for this share of every block. */
+const GUARD_SHARE = 0.5;
+/** What a rule that gives a card or an energy more a turn is worth, in actions; and a card fewer drawn. */
+const MORE_ACTION = 0.8;
+const DRAWN_LESS = 0.2;
+
+/**
+ * What the estimate reads of a build (the header's **The build**), or null for none. `build`:
+ * `{ cards: { id: n }, honed?: [id], rules?: {…}, focus?: n }` (the deck, the cards honed, the fight's rules
+ * and the Focus it starts with: systems/battleFlow.js). `gear`: the ids that are gear cards, not techniques
+ * (they are in every deck: only techniques add to its worth).
+ */
+export function buildShape(build, attack) {
+  if (!build?.cards) return null;
+  const rules = build.rules ?? {};
+  const honed = new Set(build.honed ?? []);
+  const focus = (build.focus ?? 0) + (rules.startFocus ?? 0);
+  let strikes = 0; let spells = 0; let spellCards = 0; let burn = 0; let size = 0; let worth = 0;
+  for (const [id, n] of Object.entries(build.cards)) {
+    const base = battleCardDef(id);
+    if (!base || !(n > 0)) continue;
+    size += n;
+    const c = honed.has(id) && base.plus ? { ...base, ...base.plus } : base;
+    if (base.kind === 'technique') worth += n * (RARITY_WORTH[base.rarity] ?? 1) * (honed.has(id) ? 1 + HONED_WORTH : 1);
+    if (c.burn) burn += n * (c.burn + (rules.burnPlus ?? 0));
+    if (!c.attack) continue;
+    const hits = c.attack.hits ?? 1;
+    if (c.attack.spell) { spells += n * Math.max(1, c.attack.bonus + focus) * hits; spellCards += n; }
+    else strikes += n * Math.max(1, attack + c.attack.bonus) * hits;
+  }
+  const blows = strikes + spells;
+  return {
+    // The share of a turn's blows that are spells, and what a spell comes to: the cards' share of them, and the
+    // bar's Attack is steel whatever the deck (CARD_SHARE of a turn's blows are cards).
+    spells: blows > 0 ? (CARD_SHARE * spells) / blows : 0,
+    spellPower: spellCards > 0 ? spells / spellCards : 0,
+    // What its Burn deals a turn: the cards a turn plays, of a deck this size.
+    burn: size > 0 ? (BURN_RUN * burn * CARDS_A_TURN) / size : 0,
+    worth,
+    block: (rules.blockPlus ?? 0) - (rules.blockLess ?? 0) + GUARD_SHARE * (rules.guardPlus ?? 0),
+    ward: rules.startWard ?? 0,
+    thorns: rules.thorns ?? 0,
+    twin: rules.twinStrike ? 1 : 0,
+    actions: MORE_ACTION * ((rules.cardsMore ?? 0) + (rules.energy ?? 0)) - DRAWN_LESS * (rules.drawLess ?? 0),
+  };
+}
 
 /**
  * The threat score of `foe` against `you`: about the share of your health
  * the fight would cost (Infinity: you would not bring it down). Pure.
- * @param {{ health: number, attack: number, defense: number, techniques?: number, against?: number }} you
- *   (`against`: how many of them there are, if this is one of a pack; `after`: the turns before you get to it)
+ * @param {{ health: number, attack: number, defense: number, techniques?: number, against?: number, build?: object }} you
+ *   (`against`: how many of them there are, if this is one of a pack; `after`: the turns before you get to it;
+ *   `build`: the deck and the rules it fights under, for `buildShape`: without it the deck is a count of techniques)
  * @param {{ type: string, health: number, maxHealth?: number, attack: number, affixes?: string[], cracked?: string[] }} foe
  */
 export function threatScore(you, foe) {
@@ -85,8 +158,20 @@ export function threatScore(you, foe) {
   const affixes = foe.affixes ?? [];
   const has = (id) => affixes.includes(id);
   const maxHealth = foe.maxHealth ?? foe.health;
-  const deck = 1 + Math.min(MOST_DECK, PER_TECHNIQUE * (you.techniques ?? 0));
-  const strike = Math.max(1, you.attack + STRIKE_BONUS - def.defense) * deck;
+  // The build, if one is given: what the count of techniques can't say (`buildShape`). `spell` is the share of your blows that are spells.
+  const b = buildShape(you.build, you.attack);
+  const spell = b?.spells ?? 0;
+  const ENERGY = TURN + (b?.actions ?? 0);
+  const BLOCK = Math.max(1, CARD_BLOCK + (b?.block ?? 0));
+  const deck = 1 + Math.min(MOST_DECK, PER_TECHNIQUE * (b ? Math.max(b.worth, you.techniques ?? 0) : you.techniques ?? 0));
+  // A shroud (an elite's affix; a standing stone's own) halves the spells; a step's does for its turn (below).
+  const dulls = (t) => (has('shrouded') || t?.id === 'standingStone' || t?.id === 'shrouded' ? 0.5 : 1);
+  const steel = Math.max(1, you.attack + STRIKE_BONUS - def.defense) * deck;
+  const cast = Math.max(1, b?.spellPower ?? 0) * deck;
+  // What one action of yours deals: steel through its armour, and the spells' share past it, at their own power.
+  const strikeNow = (t) => (1 - spell) * steel + spell * cast * dulls(t);
+  // Burn: what the deck lays on a turn (none on the fireborn, or on stone).
+  const burns = def.fireborn || def.trait?.id === 'standingStone' ? 0 : b?.burn ?? 0;
   const through = (attack) => Math.max(1, attack - you.defense);
   // A rallying one's company: two more at half health, fighting too.
   let health = foe.health * (has('rallying') ? 2 : 1);
@@ -95,10 +180,12 @@ export function threatScore(you, foe) {
   let block = has('warded') ? AFFIXES.warded.block : 0;
   let fury = 0;
   let rage = 0;
-  let taken = 0;
+  // (Ward to start with soaks the first of it.)
+  let taken = -(b?.ward ?? 0);
   const share = 1 + ((you.against ?? 1) - 1) / 2;
   let trait = def.trait ?? null;
-  if (trait?.id === 'unrested') health += trait.back / 2;
+  // An unrested one's second rising: a spell or Burn keeps it down, so the spells' share of your blows does, and Burn half the time.
+  if (trait?.id === 'unrested') health += (trait.back / 2) * (1 - spell) * (burns > 0 ? 0.5 : 1);
   // You block a blow whole if you can, unless its every turn is such a blow: then one action always strikes.
   const lull = def.pattern.some((s) => s.kind !== 'attack' || through(attack + (s.more ?? 0)) * (s.hits ?? 1) <= (ENERGY - 1) * BLOCK);
   const most = lull ? BLOCKERS : ENERGY - 1;
@@ -110,7 +197,7 @@ export function threatScore(you, foe) {
     const shown = pattern[at % pattern.length];
     const cracked = !!shown.aspect && !!foe.cracked?.includes(shown.aspect);
     const step = thrown ? THROWN : shown.kind === 'watch' ? shown.answers.guard : cracked ? { ...shown, ...shown.crack } : shown;
-    trait = traitNow(foe.type, { aspect: shown.aspect, cracked });
+    trait = traitNow(foe.type, { aspect: shown.aspect, cracked, shroud: step.shroud });
     if (!thrown && !step.stays) at += 1; // (Thrown off its feet, its pattern waits for it.)
     thrown = false;
     // What it means to do this turn, and so how many of your actions go on block.
@@ -120,6 +207,7 @@ export function threatScore(you, foe) {
     const prey = step.on ? step.by * (step.on === 'spores' ? 3 : step.on === 'glow' ? 2 : step.on === 'block' ? BLOCK : 0.5) : 0;
     if (step.kind === 'attack') coming = through(attack + prey + (step.vent ? rage : 0) + (step.more ?? 0) - (step.less ?? 0) + (step.charge ? CHARGE_BONUS : 0)) * (step.hits ?? 1) * ((step.hits ?? 1) > 1 ? 0.75 : 1) * crowd;
     let strikes = ENERGY;
+    const strike = strikeNow(trait);
     // A blow from behind its ward: break the ward with this turn's strikes and it never comes.
     if (step.kind === 'attack' && step.behind && strike * ENERGY > block) coming = 0;
     // (A charge that breaks on block: worth as many as it takes.)
@@ -143,14 +231,21 @@ export function threatScore(you, foe) {
     // A stance: you block first and strike once, so its answer lands on your block.
     if (step.kind === 'counter') {
       const answer = through(attack - (step.less ?? 0));
-      strikes = 1;
-      hurt += Math.max(answer * LEAK, answer - (ENERGY - 1) * BLOCK);
+      // (A spell is not answered: the spells' share of the turn is cast as on any other, and the stance answers the rest.)
+      strikes = 1 + spell * (strikes - 1);
+      hurt += Math.max(answer * LEAK, answer - (ENERGY - 1) * BLOCK) * (1 - spell);
     }
     // A vengeful one answers every strike; some of yours go round it (spells, reach) or land behind block.
-    if (has('vengeful')) hurt += through(Math.ceil(attack * AFFIXES.vengeful.share)) * strikes * 0.25;
-    const turned = (trait?.id === 'thickHide' && strikes > 0 ? trait.block : 0) + (trait?.id === 'scatter' ? trait.less * Math.max(0, strikes - 1) : 0);
+    if (has('vengeful')) hurt += through(Math.ceil(attack * AFFIXES.vengeful.share)) * strikes * 0.25 * (1 - spell);
+    const turned = ((trait?.id === 'thickHide' && strikes > 0 ? trait.block : 0) + (trait?.id === 'scatter' ? trait.less * Math.max(0, strikes - 1) : 0)) * (1 - spell);
+    // The first strike landing twice (a rule of the build): one more blow of steel a turn you strike in.
+    const twice = b?.twin && strikes > 0 ? (1 - spell) * steel : 0;
+    // Thorns: what strikes you is struck.
+    const pricked = coming > 0 ? (b?.thorns ?? 0) * (step.hits ?? 1) : 0;
     // (One of a pack still to be got to is not struck yet.)
-    const dealt = turn < (you.after ?? 0) ? 0 : Math.max(0, each * strikes - block - turned);
+    const dealt = turn < (you.after ?? 0) ? 0 : Math.max(0, each * strikes + twice - block - turned) + burns + pricked;
+    // One that drinks light: the spells a turn casts feed it.
+    if (trait?.id === 'drinksLight') attack += trait.rage * CARDS_A_TURN * spell;
     if (trait?.id === 'provoked' && step.kind === 'attack') attack += trait.rage * blockers;
     if (step.vent) { attack -= rage; rage = 0; }
     const edge = def.staged && phase < def.phases.length ? Math.ceil(def.phases[phase].below * maxHealth) - 1 : 0;
@@ -164,7 +259,7 @@ export function threatScore(you, foe) {
     health -= dealt;
     taken += hurt;
     if (health <= 0 && trait?.id === 'embers') taken += Math.max(0, trait.harm + rage - BLOCK / share);
-    if (health <= 0) return (taken * (has('wakeful') ? 1.05 : 1)) / Math.max(1, you.health);
+    if (health <= 0) return (Math.max(0, taken) * (has('wakeful') ? 1.05 : 1)) / Math.max(1, you.health);
     // Its turn: block down, then what it does.
     block = 0;
     if (step.kind === 'guard' || step.kind === 'ward') block += step.block;
@@ -202,8 +297,10 @@ export function packScore(you, foes) {
  */
 export function threatOf(game, enemy) {
   const p = game.player;
-  const { attack, defense } = playerStats(p);
-  const you = { health: p.health, attack, defense, techniques: p.deck?.techniques?.length ?? 0 };
+  const { attack, defense, focus } = playerStats(p);
+  // The build as a fight would be given it: the run deck, what is honed, and the rules of gear, relics and the ground stood on.
+  const build = { cards: deckCards(game), honed: p.deck?.honed ?? [], rules: battleRulesOf(game), focus };
+  const you = { health: p.health, attack, defense, techniques: p.deck?.techniques?.length ?? 0, build };
   const foeOf = (e) => ({ type: e.type, health: e.health, maxHealth: e.maxHealth, attack: enemyAttackOf(game, e), affixes: e.elite ?? [], ...(ENEMY_TYPES[e.type].guardian ? { cracked: crackedSeals(game) } : {}) });
   const pack = inPack(enemy) && game.enemies ? packOf(game, enemy) : [enemy];
   return threatWord(packScore(you, (pack.length ? pack : [enemy]).map(foeOf)));

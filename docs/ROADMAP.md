@@ -330,6 +330,13 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 ## Finding remains (2026-12-17)
 - [x] Mark every recovery hex with a small light and arrow. Keep the marker in place through rotation and zoom, distinguish nearby graves on the recovery buttons and clear each marker when its pack is recovered.
 
+## What stands against spells, and a word that reads the build (2026-12-18)
+- [x] A Shrouded elite affix beyond the Inner Wilds (spells do half), a shrouded turn for the Mirelurk and Old Sallow, a Wisp that drinks light, and Cinderlings and the Kilnheart that can't be made to burn.
+- [x] The threat word reads the build: spells, Burn, rarer and honed techniques, and the rules of gear and relics.
+- [x] `npm run sim:power`: every fight's cost and the build as the expeditions go by.
+- [ ] Not done, for the owner to choose: how early a build's strong pieces arrive (epic techniques and gear in the Inner and Mid Wilds), and an affix that caps what one turn can take from an enemy. A flat raise of mid and deep enemies was measured and left out: it falls on the weak deck.
+- [ ] Not checked in a browser: the Shrouded badge and glyph, the shrouded turn's chip, "Won't burn" on a Cinderling.
+
 ## Ruin encounters (2026-12-18)
 - [x] Replace the tower stair with the patrol map. Show the table in the room and in the illustration, and keep the map reveal, risks and costs.
 - [x] Give each ruin encounter a place indoors. Match the furnishings, hint, illustration and choices in all 21 scenes, including the vault and barred cell.

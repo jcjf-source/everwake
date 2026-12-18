@@ -61,7 +61,10 @@
  *      three steps, of which it carries out the one your turn chose: the last
  *      thing you did that struck it (`strike`) or put up a guard (`guard`),
  *      or neither (`still`). What it shows changes as you play;
- *    - `stays: true`: its pattern waits: the same step comes round again.
+ *    - `stays: true`: its pattern waits: the same step comes round again;
+ *    - `shroud: true` (a wait, guard or ward step of an enemy with no trait
+ *      of its own): while it shows this step it is shrouded (`traitNow`):
+ *      spells do half as much. Cast on its other turns.
  *   `name` is what the step is called on screen (ui/battleText.js) when
  *   its kind doesn't say enough.
  * - phases (optional): `[{ below, pattern }]`, in order of falling health:
@@ -106,7 +109,15 @@
  *      it properly;
  *    - `embers` (`harm`): when it falls it bursts, for `harm` and its Rage,
  *      over you (block and Ward soak it) and every other enemy: choose when
- *      and beside what it dies.
+ *      and beside what it dies;
+ *    - `drinksLight` (`rage`): each spell that strikes it and leaves it
+ *      standing gives it `rage` more attack for the rest of the fight (once a
+ *      card, however many times it strikes): put it out with steel;
+ *    - `fireborn`: the chip of a `fireborn` enemy (below) that has no other
+ *      trait;
+ *    - `shrouded`: what a step's `shroud` gives for that turn (SHROUDED): a
+ *      spell does half as much (rounded up) on each hit. No type has it as
+ *      its own.
  *   A keeper's trait is what it is weak to:
  *    - `emptyMail`: it can't be made to bleed (its armour, `defense`, is what
  *      turns blades; spells and Burn pass it as they pass any armour);
@@ -115,6 +126,8 @@
  *      spell) of `from` or more does half as much again;
  *    - `regrowth` (`heal`): at the start of its turn it grows back `heal`
  *      health (never above its maximum), unless it is bleeding.
+ * - fireborn (optional, `true`): it can't be made to burn: Burn doesn't take
+ *   hold on it (a spell's own harm still lands). Said in its trait's words.
  * - hurtGuard (optional): below half health it guards for this much block
  *   instead of its step, on a seeded 1-in-3 roll.
  * - detectRange: hex distance at which an idle enemy notices the player on
@@ -234,14 +247,17 @@ export const ASPECTS = Object.freeze({
 });
 export const ASPECT_IDS = Object.freeze(Object.keys(ASPECTS));
 
-/** The trait an enemy of type `id` has while it shows `intent`: its own, or the mark's it wears, or null. */
-export const traitNow = (id, intent = null) => ENEMY_TYPES[id]?.trait ?? (intent?.aspect ? ASPECTS[intent.aspect][intent.cracked ? 'cracked' : 'whole'] : null);
+/** What a step's `shroud` gives its enemy for that turn (data note `shroud`). */
+export const SHROUDED = Object.freeze({ id: 'shrouded', name: 'Shrouded', about: 'this turn spells do half as much against it.' });
+
+/** The trait an enemy of type `id` has while it shows `intent`: its own, or the mark's it wears, or a shroud's, or null. */
+export const traitNow = (id, intent = null) => ENEMY_TYPES[id]?.trait ?? (intent?.aspect ? ASPECTS[intent.aspect][intent.cracked ? 'cracked' : 'whole'] : intent?.shroud ? SHROUDED : null);
 
 /** What a `watch` step answers, by what your turn came to (data note `watch`). */
 export const ANSWERS = Object.freeze(['strike', 'guard', 'still']);
 
 /** The traits an enemy may have (data note `trait`), and the number each carries (null: none). */
-export const TRAITS = Object.freeze({ scatter: 'less', thickHide: 'block', provoked: 'rage', brittle: 'from', unrested: 'over', embers: 'harm', emptyMail: null, standingStone: 'from', regrowth: 'heal' });
+export const TRAITS = Object.freeze({ scatter: 'less', thickHide: 'block', provoked: 'rage', brittle: 'from', unrested: 'over', embers: 'harm', drinksLight: 'rage', fireborn: null, shrouded: null, emptyMail: null, standingStone: 'from', regrowth: 'heal' });
 
 /** The kinds of step a pattern may hold. */
 export const STEP_KINDS = Object.freeze(['attack', 'wait', 'counter', 'guard', 'ward', 'roar', 'watch']);
@@ -258,7 +274,7 @@ const posInt = (v) => Number.isInteger(v) && v >= 1;
 export function stepProblem(step) {
   if (!step || typeof step !== 'object' || Array.isArray(step) || !STEP_KINDS.includes(step.kind)) return 'unknown step';
   if (step.kind === 'watch') return watchProblem(step);
-  const allowed = { attack: ['hits', 'bleed', 'charge', 'more', 'behind', 'chill', 'spores', 'grip', 'on', 'by', 'drain', 'breaks', 'vent', 'past', 'less'], wait: ['open', 'block', 'rage', 'chill', 'spores', 'grip', 'balk'], counter: ['less', 'bleed', 'rage', 'chill', 'drain'], guard: ['block', 'staunch', 'rage', 'balk'], ward: ['block'], roar: ['rage', 'balk'] }[step.kind];
+  const allowed = { attack: ['hits', 'bleed', 'charge', 'more', 'behind', 'chill', 'spores', 'grip', 'on', 'by', 'drain', 'breaks', 'vent', 'past', 'less'], wait: ['open', 'block', 'rage', 'chill', 'spores', 'grip', 'balk', 'shroud'], counter: ['less', 'bleed', 'rage', 'chill', 'drain'], guard: ['block', 'staunch', 'rage', 'balk', 'shroud'], ward: ['block', 'shroud'], roar: ['rage', 'balk'] }[step.kind];
   for (const [k, v] of Object.entries(step)) {
     if (k === 'kind') continue;
     if (k === 'name') { if (typeof v !== 'string' || !v) return 'a step name must be text'; continue; }
@@ -273,7 +289,7 @@ export function stepProblem(step) {
     }
     if (!allowed.includes(k)) return `a ${step.kind} step can't have ${k}`;
     if (k === 'on') { if (!Object.hasOwn(PREY, v)) return 'on must name a state of yours'; continue; }
-    if (k === 'charge' || k === 'behind' || k === 'vent' || k === 'past') { if (v !== true) return `${k} must be true`; continue; }
+    if (k === 'charge' || k === 'behind' || k === 'vent' || k === 'past' || k === 'shroud') { if (v !== true) return `${k} must be true`; continue; }
     if (!posInt(v) || v > STEP_LIMITS[k]) return `${k} is out of range`;
   }
   if ((step.kind === 'guard' || step.kind === 'ward') && !step.block) return `a ${step.kind} step needs block`;
@@ -342,7 +358,13 @@ export function validateEnemyType(d, sightRadius = 4) {
       p.push(`${d.id}: trait must be { id, name, about } of a known kind, with its number`);
     }
     if (t?.id === 'unrested' && (!posInt(t.back) || t.back > d.health)) p.push(`${d.id}: an unrested one needs the health it gets up with (back)`);
+    if (t?.id === 'shrouded') p.push(`${d.id}: shrouded is a step's (shroud), not a type's own trait`);
+    if (t?.id === 'fireborn' && d.fireborn !== true) p.push(`${d.id}: a fireborn trait needs fireborn: true`);
   }
+  if (d.fireborn !== undefined && d.fireborn !== true) p.push(`${d.id}: fireborn must be true when given`);
+  // (A fireborn one says so on its plate: in a trait of its own.)
+  if (d.fireborn === true && d.trait === undefined) p.push(`${d.id}: a fireborn one needs a trait that says so`);
+  if (d.trait !== undefined && [...(d.pattern ?? []), ...(d.phases ?? []).flatMap((ph) => ph?.pattern ?? [])].some((s) => s?.shroud)) p.push(`${d.id}: a step can shroud only an enemy with no trait of its own`);
   if (d.guardian !== undefined && d.guardian !== true) p.push(`${d.id}: guardian must be true when given`);
   if (d.keeper !== undefined && d.keeper !== true) p.push(`${d.id}: keeper must be true when given`);
   if (d.keeper && (d.guardian || d.hunter || Object.keys(d.habitat ?? {}).length || !d.trait)) p.push(`${d.id}: a keeper is neither a guardian nor a hunter, never roams, and has a trait`);
