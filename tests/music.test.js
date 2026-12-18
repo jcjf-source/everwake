@@ -112,6 +112,11 @@ function fakeAudio(battle = {}) {
         const v = { start(at, from) { v.at = at; v.from = from; voices.push(v); }, stop(at = 0) { v.until = at; }, connect: () => anything(), disconnect() {} };
         return v;
       },
+      // A stream's first gain node sets its level before the shared volume slider.
+      createMediaElementSource: (el) => ({ connect(node) {
+        node.gain.linearRampToValueAtTime = (target, at) => { el.ramp = { target, at }; };
+        return node;
+      } }),
       // The bytes stand for the URL. A real loop has a quarter-second of tail past its join.
       decodeAudioData: async (url) => {
         const track = Object.values(battle).find((tr) => tr.url === url);
@@ -140,6 +145,39 @@ function fakeAudio(battle = {}) {
     sounding: (url) => voices.filter((v) => v.buffer.url === url && !(v.until <= latest.own.currentTime)),
   };
 }
+
+test('the title enters on the swell at its old level, then hands the same stream back to Gloamwood', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const { Ctx, El, el, made, pass } = fakeAudio();
+  const before = { AudioContext: globalThis.AudioContext, Audio: globalThis.Audio };
+  Object.assign(globalThis, { AudioContext: Ctx, Audio: El });
+  t.after(() => Object.assign(globalThis, before));
+  const tracks = recordings((name) => name);
+  const m = createMusic({ tracks });
+  m.setMap({ country: 'gloamwood' });
+  m.setTitle(true);
+  assert.equal(made.length, 0, 'wait for the first gesture');
+  m.unlock();
+  const theme = el(tracks.title.url);
+  theme.emit('playing');
+  assert.equal(theme.currentTime, 3.5);
+  assert.equal(theme.ramp.at, 0.35);
+  const menuGain = theme.ramp.target;
+  assert.ok(Math.abs(TRACKS.title.lufs + 20 * Math.log10(menuGain) + 17) < 0.01);
+  pass(1);
+  theme.currentTime = 4.5;
+  m.audition(theme.src);
+  assert.equal(theme.currentTime, 0, 'the music list still plays the whole recording');
+  assert.equal(theme.ramp.target, tracks.title.gain);
+  m.audition(null);
+  assert.equal(theme.currentTime, 4.5);
+  assert.equal(theme.ramp.target, menuGain);
+  m.setTitle(false);
+  assert.equal(made.filter((e) => e.src === theme.src).length, 1);
+  assert.deepEqual([theme.currentTime, theme.paused, theme.loop], [4.5, false, false]);
+  assert.equal(theme.ramp.target, tracks.lands.gloamwood.gain);
+  assert.ok(theme.ramp.at > 1, 'the level changes smoothly');
+});
 
 test('into a new world the title plays through to the first rest, otherwise it gives way at once', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });

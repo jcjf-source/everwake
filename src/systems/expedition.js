@@ -273,8 +273,8 @@ export function recordTurn(game, { action, events }) {
         // (`verb`: the bar's Attack, by the weapon's word for it.)
         if (e.damage > (t.bestHit?.damage ?? 0)) t.bestHit = { damage: e.damage, card: e.card ?? null, ...(e.verb ? { verb: e.verb } : {}) };
         break;
-      // W03: what a site's scene gave.
-      case 'eventResolved': case 'eventContinued': case 'rewardPicked': addBundle(t.found, e.found); break;
+      // What a site's scene or a find on its floor actually added to the pack.
+      case 'eventResolved': case 'eventContinued': case 'rewardPicked': case 'nookFound': addBundle(t.found, e.found); break;
       case 'defeated':
         t.farthest = Math.max(t.farthest, hexDistance(e.at, home));
         t.passNearest = nearer(t.passNearest ?? null, passDistanceOf(game, e.at));

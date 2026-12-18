@@ -5,6 +5,7 @@
  * (ui/caveVeil.js); a reload comes back inside; taps
  * on the floor walk to the first chamber, whose scene opens; a reload
  * comes back to that scene; and from the mouth, Leave goes back to the land.
+ * Check the insight shown after a scene and the supplies picked up on the floor.
  *
  * The same moves are made on a twin game in Node, which is how the script
  * knows where the wanderer stands inside and what has been seen.
@@ -34,7 +35,8 @@ const { createGame, createTurnSystem } = await imp('src/core/game.js');
 const { createCombatReactions } = await imp('src/systems/battleFlow.js');
 const { siteGuards } = await imp('src/systems/enemies.js');
 const { serializeGame } = await imp('src/systems/persistence.js');
-const { insideLayout } = await imp('src/systems/interior.js');
+const { insideLayout, interiorLayout, standInside } = await imp('src/systems/interior.js');
+const { itemDef } = await imp('src/data/items.js');
 const { findPath } = await imp('src/world/pathfinding.js');
 const { SIGHT_RADIUS } = await imp('src/world/mapMemory.js');
 const SLOT = await imp('src/systems/saveSlot.js');
@@ -60,10 +62,11 @@ const veilUp = () => ev(`!document.getElementById('cave-veil').hidden`);
 const veilGone = (ms = 6000) => s.until(async () => !(await veilUp()), ms);
 
 /** A twin game beside a cave nobody holds, its ground mapped. */
-function twinAtCave() {
+function twinAtCave(nookKind = null) {
   const game = createGame(world);
   const cave = world.pois.find((p) => p.type === siteType && (place === 'cave' || !!p.great === (place === 'great')) && (place === 'great' || !siteGuards(game, p).length)
-    && hexNeighbors(p).some((h) => world.isWalkable(h) && !game.enemies.at(h)));
+    && hexNeighbors(p).some((h) => world.isWalkable(h) && !game.enemies.at(h))
+    && (!nookKind || interiorLayout(game, p).nooks.some((n) => n.kind === nookKind)));
   for (const e of siteGuards(game, cave)) game.enemies.kill(e);
   const stand = hexNeighbors(cave).find((h) => world.isWalkable(h) && !game.enemies.at(h));
   game.player.position = { q: stand.q, r: stand.r };
@@ -88,6 +91,40 @@ async function insideView(game) {
   return T.createTiltView(cam, vp.w, vp.h, heightAt, layout.has);
 }
 
+/** Load one step from a real find, walk onto it and compare the notice with what reached the pack. */
+async function checkFind(kind) {
+  const { game, cave, turns } = twinAtCave(kind);
+  if (kind === 'seam') game.progress.research.picks = 1;
+  turns.perform(game, { type: 'interact', at: { q: cave.q, r: cave.r } });
+  const layout = insideLayout(game);
+  const { at } = layout.nooks.find((n) => n.kind === kind);
+  const beside = hexNeighbors(at).find((h) => layout.isWalkable(h) && layout.chamberAt(h) < 0);
+  standInside(game, beside);
+  await s.openSave(SLOT.SAVE_KEY, serializeGame(game), { url });
+  await s.until(() => ev("!document.getElementById('start-dialog').getClientRects().length"));
+  await s.click('#recenter');
+  const p = hexToScreen(await insideView(game), at);
+  const step = turns.perform(game, { type: 'interiorMove', to: at });
+  const got = step.events.find((e) => e.type === 'nookFound').found;
+  const expected = Object.entries(got).map(([id, n]) => `+${n} ${itemDef(id).name}`);
+  check(Object.entries(got).every(([id, n]) => game.expedition.tally.found[id] === n), 'the expedition’s finds include the pickup');
+  check(expected.length > 0 && !(await text('pickups')), 'a load shows no earlier pickups');
+  await tap(p.x, p.y, vp.mobile);
+  check(await s.until(async () => {
+    const notice = await text('pickups');
+    return expected.every((line) => notice.includes(line));
+  }, 3000), `${kind} shows ${expected.join(' and ')} on the map`);
+  await s.wait(400);
+  await shot('6-' + kind);
+  check(await ev(`[...document.querySelectorAll('#pickups .chip')].length === ${expected.length}
+    && [...document.querySelectorAll('#pickups .chip')].every(c => {
+      const r = c.getBoundingClientRect();
+      return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight
+        && getComputedStyle(c).pointerEvents === 'none' && Number(getComputedStyle(c).opacity) > 0.9;
+    })`), 'each find is visible and leaves the floor tappable');
+  check(await s.until(async () => !(await text('pickups')), 3500), 'finds clear without a tap');
+}
+
 try {
   await s.setViewport(vp);
   const { game, cave, turns } = twinAtCave();
@@ -99,7 +136,8 @@ try {
 
   // In.
   await s.click('#place-action button');
-  check(turns.perform(game, { type: 'interact', at: { q: cave.q, r: cave.r } }).ok && !!game.interior, 'the twin goes in');
+  const entry = turns.perform(game, { type: 'interact', at: { q: cave.q, r: cave.r } });
+  check(entry.ok && !!game.interior, 'the twin goes in');
   check(await veilUp(), 'the screen goes dark first');
   check(await s.until(async () => (await text('player-status')).startsWith('Inside '), 3000), `the map turns to the inside: "${await text('player-status')}"`);
   check(await s.until(async () => (await ev(`document.getElementById('cave-veil').dataset.phase`)) === 'card', 2000)
@@ -107,8 +145,10 @@ try {
   await s.wait(300);
   await shot('2a-crossing');
   check(await veilGone(), 'and the dark opens on the inside');
-  await s.wait(300);
+  await s.wait(900);
   await shot('2-inside-mouth');
+  const earned = entry.events.find((e) => e.type === 'insightEarned');
+  if (earned) check((await text('pickups')).includes(`+${earned.insight} Insight`), 'insight earned on entry shows after the crossing');
   check(new RegExp(`Leave ${word}`).test(await ev(`document.querySelector('#place-action button')?.textContent ?? ''`)), 'at the mouth the place card offers Leave');
 
   // A reload comes back inside.
@@ -121,6 +161,7 @@ try {
   // Walk to the first chamber, a leg at a time: the furthest hex of the way that is seen and clear of the HUD.
   const layout = insideLayout(game);
   const costOf = (h) => (layout.isWalkable(h) ? 1 : Infinity);
+  let insight = 0;
   for (let leg = 0; leg < 14 && !game.scene; leg++) {
     await s.click('#recenter');
     await frame();
@@ -147,7 +188,9 @@ try {
     await tap(p.x, p.y, vp.mobile && !byMouse);
     // The twin walks the same way, stopping where a chamber opens.
     for (const h of findPath(game.interior.position, to, { costOf: seenFloor }).path.slice(1)) {
-      if (!turns.perform(game, { type: 'interiorMove', to: h }).ok) check(false, 'a twin step was refused');
+      const step = turns.perform(game, { type: 'interiorMove', to: h });
+      if (!step.ok) check(false, 'a twin step was refused');
+      insight += step.events?.find((e) => e.type === 'insightEarned')?.insight ?? 0;
       if (game.scene) break;
     }
     // (A step inside is not a turn, so the clock says nothing: the page's own save says where it stands.)
@@ -164,9 +207,21 @@ try {
   await s.wait(800);
   await shot('4-first-chamber-scene');
 
+  // Keep the game's own save from the chamber for the reload check.
+  const chamberSave = await ev(`localStorage.getItem(${JSON.stringify(SLOT.SAVE_KEY)})`);
+  if (place !== 'great') {
+    check(insight > 0 && !(await text('pickups')), 'the first room earns insight and holds the notice while its scene is open');
+    await s.until(() => ev("!document.getElementById('event-dialog').hasAttribute('data-intro')"), 12000);
+    await s.click('#event-options button[data-nature="leave"]');
+    await s.until(() => ev("document.getElementById('event-dialog').dataset.stage === 'outcome'"), 2000);
+    await s.click('#event-next');
+    check(await s.until(async () => !(await isOpen('event-dialog')) && (await text('pickups')).includes(`+${insight} Insight`), 3000),
+      `+${insight} Insight shows after the scene closes`);
+    await s.wait(700);
+    await shot('4b-insight');
+  }
   // A reload comes back to the scene, inside.
-  await s.send('Page.navigate', { url });
-  await s.passMenu();
+  await s.openSave(SLOT.SAVE_KEY, chamberSave, { url });
   check(await s.until(() => isOpen('event-dialog'), 6000), 'a reload comes back to the chamber’s scene');
   check((await text('player-status')).startsWith('Inside '), 'and still inside');
 
@@ -185,6 +240,8 @@ try {
   await s.wait(500);
   await shot('5-outside-again');
   check(new RegExp(`Enter ${word}`).test(await ev(`document.querySelector('#place-action button')?.textContent ?? ''`)), 'a place left untouched can be entered again');
+
+  if (place !== 'great') await checkFind(place === 'cave' ? 'cache' : 'seam');
 
   const errors = logs.filter((l) => /^EXC|^error|LOG error/i.test(String(l)));
   check(errors.length === 0, `no errors in the console${errors.length ? `: ${errors.slice(0, 5).join(' | ')}` : ''}`);

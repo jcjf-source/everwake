@@ -70,7 +70,7 @@ try {
   if (state !== 'running') throw new Error('Could not start music: ' + state);
 
   const db = (amp) => 20 * Math.log10(amp);
-  async function check(step, action, expected, duration = 5400) {
+  async function check(step, action, expected, duration = 5400, minRms = -54) {
     const acted = await s.ev(`(async () => { ${action}; return true; })().catch(e => String(e.stack))`);
     if (acted !== true) throw new Error(step + ' failed: ' + acted);
     await s.wait(duration);
@@ -83,11 +83,14 @@ try {
       n += block.n;
     }
     const rms = db(Math.sqrt(energy / n));
-    const ok = track === expected + '.mp3' && db(peak) <= -6 && rms > -54 && rms < -17;
+    const ok = track === expected + '.mp3' && db(peak) <= -6 && rms > minRms && rms < -17;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${step.padEnd(18)} ${track.padEnd(32)} peak ${db(peak).toFixed(2)} dBFS  RMS ${rms.toFixed(2)} dBFS`);
     if (!ok) process.exitCode = 1;
   }
-  await check('Title', '', 'Awakening of the Deep', 6500);
+  // A long average can hide a silent opening when the player quickly presses Continue.
+  if (!await s.until(() => s.ev('!!music.track'))) throw new Error('Title did not start');
+  await check('Title first second', 'samples.length = 0', 'Awakening of the Deep', 1000, -40);
+  await check('Title', '', 'Awakening of the Deep', 5500);
   await check('First land', 'music.setMap({country:"greenwood"}); music.setTitle(false)', 'The Dorian March');
   await check('Across a border', 'music.setMap({country:"drownmoor", band:2})', 'The Dorian March');
   await check('Surging', 'music.setTense(3)', 'The Dorian March');

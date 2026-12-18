@@ -20,8 +20,9 @@ node tools/music/playback.mjs
 When replacing a song, measure its integrated loudness with FFmpeg's
 `ebur128` filter and update `tracks.js`. The check applies the actual gain
 and full music bus level, aiming for −23 LUFS with headroom for effects.
-The Chrome check includes music transitions, the forest on its own and
-thunder coinciding with combat hits.
+The title screen raises its theme by 4 dB and enters on the first swell.
+The Chrome check measures its first second separately, then checks music
+transitions, the forest on its own and thunder coinciding with combat hits.
 
 ## Earlier orchestral score
 

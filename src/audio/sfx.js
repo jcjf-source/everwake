@@ -18,7 +18,7 @@ export const SOUND_NAMES = Object.freeze([
   'strike', 'heavy', 'guarded', 'parry', 'shatter', 'status', 'bleed', 'block', 'dodge', 'heal', 'energy', 'draw', 'spent',
   'hurt', 'heavyHurt', 'roar', 'down', 'arrive', 'turn', 'win', 'lose', 'flee',
   // The map (ui/worldFx.js) and sanctuary.
-  'stepSoft', 'stepHard', 'stepWet', 'gather', 'sight', 'open', 'bearing', 'reward', 'relic', 'gear', 'kept', 'band', 'tier',
+  'stepSoft', 'stepHard', 'stepWet', 'gather', 'sight', 'insight', 'open', 'bearing', 'reward', 'relic', 'gear', 'kept', 'band', 'tier',
   'noticed', 'camp', 'setOut', 'home', 'probe', 'hound', 'dread', 'houndDead', 'pass', 'choose', 'upgrade', 'craft',
   // Under ground (systems/interior.js): a step on a cave's floor, going in, and coming out.
   'stepCave', 'caveIn', 'caveOut',
@@ -212,8 +212,18 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
       swell('sine', 440, 440, t + 0.48, 1.9, 0.05, 0.4);
       swell('sine', 1175, 1175, t + 0.8, 1.6, 0.018, 0.3); swell('sine', 1760, 1760, t + 1.0, 1.4, 0.01, 0.3);
     },
-    // A nook searched: a small glint, two high notes, and a tick of something lifted.
-    nook(t) { hiss('highpass', 3600, 5200, t, 0.04, 0.06); tone('sine', 1175, 1175, t + 0.02, 0.35, 0.05); tone('sine', 1760, 1760, t + 0.1, 0.45, 0.035); },
+    // A nook searched. When something goes into the pack, a solid clack and two clear plucked notes.
+    nook(t, taken) {
+      hiss('highpass', 3600, 5200, t, 0.04, 0.06);
+      if (taken) {
+        tone('triangle', 330, 165, t, 0.1, 0.09);
+        tone('triangle', 587, 587, t + 0.025, 0.34, 0.12);
+        tone('sine', 880, 880, t + 0.12, 0.56, 0.11);
+      } else {
+        tone('sine', 1175, 1175, t + 0.02, 0.35, 0.05);
+        tone('sine', 1760, 1760, t + 0.1, 0.45, 0.035);
+      }
+    },
     // A brazier or a crystal kindled: a breath of flame or cold light rising, and a warm fifth under it.
     kindle(t) {
       hiss('bandpass', 260, 2200, t, 0.55, 0.09, 0.9);
@@ -226,6 +236,12 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
     gather(t) { hiss('highpass', 2600, 4400, t, 0.08, 0.1); hiss('highpass', 3000, 5200, t + 0.09, 0.07, 0.08); tone('triangle', 392, 440, t + 0.05, 0.12, 0.05); },
     // A site on the skyline: two bell notes, a fifth apart, left to ring.
     sight(t) { tone('sine', 587, 587, t, 0.55, 0.1); tone('sine', 880, 880, t + 0.11, 0.7, 0.08); tone('triangle', 1760, 1760, t + 0.11, 0.3, 0.015); },
+    // Insight: a bright bell above a softer octave, resolving the notes of a sighting.
+    insight(t) {
+      tone('sine', 1175, 1175, t, 0.85, 0.115);
+      tone('sine', 2349, 2349, t, 0.38, 0.032);
+      tone('sine', 587, 587, t + 0.065, 1.05, 0.085);
+    },
     // A site opened: something heavy gives.
     open(t) { tone('sine', 147, 104, t, 0.24, 0.2); hiss('lowpass', 620, 190, t, 0.16, 0.14); tone('triangle', 294, 277, t + 0.05, 0.16, 0.04); },
     bearing(t) { tone('triangle', 440, 441, t, 0.2, 0.06); tone('sine', 660, 660, t + 0.09, 0.54, 0.08); },
@@ -379,7 +395,8 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
     play(name, delayMs = 0, variant = 0) {
       if (!isOn() || globalThis.document?.hidden || !Object.hasOwn(SOUNDS, name)) return false;
       if (!out && !build()) return false;
-      if (ctx.state === 'suspended') ctx.resume?.();
+      // Offline checks schedule the sounds before startRendering() can run them.
+      if (ctx.state === 'suspended' && !ctx.startRendering) ctx.resume?.();
       out.gain.value = volume();
       SOUNDS[name](ctx.currentTime + Math.max(0, delayMs) / 1000 + 0.005, variant);
       return true;

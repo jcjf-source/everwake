@@ -18,7 +18,9 @@ export function recordings(urlOf) {
     high: ['bard', 'march', 'bell', 'presence'].map((key) => track(key)),
     fallback: track('divinity'),
     home: track('lute'),
-    title: track('title'),
+    // The opening screen comes in on the first swell at the original −17 LUFS.
+    // Gloamwood and music previews share the file but use the full, quieter track.
+    title: track('title', { menu: { start: 3.5, fade: 0.35, gain: 10 ** ((-17 - TRACKS.title.lufs) / 20) } }),
     hound: track('hound'),
     // These are full songs. Enter at a musical change for combat, and let
     // the listening menu play the whole piece from the beginning.
