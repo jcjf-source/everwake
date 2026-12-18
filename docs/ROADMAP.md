@@ -350,6 +350,14 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 - [x] Give each ruin encounter a place indoors. Match the furnishings, hint, illustration and choices in all 21 scenes, including the vault and barred cell.
 - [x] Fix each room's encounter on entry, keep the heart in its hall, and show danger only where a fight can happen. Preserve current saves and the warden door's free return.
 
+## Progression and the seven countries (2026-12-18)
+Started from play: the wanderer is very strong early, the cave and ruin loop of loot and event grows tiresome, and there are seven lands still to cross. Research, measurements and compiled ideas are in `docs/PROGRESSION_IDEAS.md`. Nothing is built.
+- [x] Measured: how often a scene has been seen before (two ruin scenes in three by expeditions 3 to 4), rooms against the scenes that can fill them, what each country's beast and lord cost three single-style decks, and techniques known and countries entered by expedition
+- [x] A panel's top three ideas for one new thing on the map in each country, from a ballot of 90
+- [ ] For the owner to choose: the trial country and which idea goes in; schools (each technique first met in one country); whether each lord should ask for a deck, as the keepers do; more ruin scenes or fewer rooms in the deep
+- [ ] Not built: the seen-before readout in the expedition sim, and preferring a scene not yet met in this world (tested in a local copy only)
+- [ ] None of it has been played by hand: every number is the bots', and the panel's judges were agents, not players
+
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.
 2. Work only on the selected task and its necessary dependencies. If a dependency is missing, stop and report it rather than building unrelated features.

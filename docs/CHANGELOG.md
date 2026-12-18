@@ -5,6 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Progression and the seven countries: research and compiled ideas
+A document only: no game code or data changed. From play (2026-12-18): the wanderer is very strong early, the cave and ruin loop grows tiresome, and there are seven lands still to cross.
+- **`docs/PROGRESSION_IDEAS.md`**: what was measured, what other games do, what to change in progression, a panel's top three ideas for one new thing on the map in each country, and the whole ballot of 90.
+- **Measured** (bots; main 09f16d5): by expeditions 3 to 4, 63% of the ruin scenes a run meets are ones it has met before, and 80% by expeditions 8 to 10; the deep holds 107 ruin rooms a world and 9 scenes that can fill them; the bleed deck is the cheapest of three against all six lords, where the keepers sort the three decks three ways; any mid country can show all 35 tier-2 techniques for the first time.
+- **Not built:** the tools behind those numbers (a seen-before readout in the expedition sim, and a patch that prefers a scene not yet met in this world) were local copies.
+
 ### Twin Fang passes spells by
 - **Twin Fang** doubles the first card that *strikes* each turn, and a spell is no longer one: a spell lands once and leaves the fang for the first strike after it, as the bar's Attack and the Skill already do. Its text says so ("Spells and the Attack button do not count."). Found in play (2026-12-18): Wildfire+ cast twice at Focus 6 did 24 to every enemy for 2 energy, and the Hush Bell's Focus was doubled with it.
 - Battle lab, 100 seeds, the reader bot, a hatchet deck with one Wildfire: the Barrow King in 5.0 turns before and 5.2 after, every lord and keeper still won 100 of 100 with potions. A caster's deck holding the relic now only pays its catch (the Barrow King in 8.6 turns, against 7.9 without the relic), so the fang is a striker's relic.

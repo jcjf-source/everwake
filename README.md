@@ -111,6 +111,7 @@ Uncaught errors, unhandled promise rejections, and startup and render failures a
 ## Documentation
 
 - [Game design](docs/GAME_DESIGN.md), and the detailed designs it points to: [the exploration rework](docs/EXPLORATION_REWORK.md) and [the lands and the centre](docs/THE_CENTRE.md) (a draft)
+- [Progression and the seven countries](docs/PROGRESSION_IDEAS.md): research, measurements and compiled ideas (nothing built)
 - [Roadmap](docs/ROADMAP.md)
 - [Technical notes](docs/TECHNICAL.md)
 - [AI development rules](docs/AI_RULES.md)
