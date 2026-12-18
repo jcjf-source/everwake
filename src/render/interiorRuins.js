@@ -369,6 +369,7 @@ export const ROOM_KINDS = Object.freeze({
   chest: Object.freeze({ name: 'store', bays: ['shelf', 'shelf', 'barrels', 'crates', 'urns', 'crates'] }),
   camp: Object.freeze({ name: 'camp', bays: ['bedroll', 'bedroll', 'woodStack', 'crates', 'fallenBeam', 'urns'] }),
   altar: Object.freeze({ name: 'chapel', bays: ['candles', 'candles', 'pew', 'pew', 'pew', 'pew'] }),
+  patrolMap: Object.freeze({ name: 'guardroom', bays: ['weaponRack', 'weaponRack', 'candles', 'barrels', 'pew', 'crates'] }),
   brazier: Object.freeze({ name: 'guardroom', bays: ['weaponRack', 'weaponRack', 'guardTable', 'barrels', 'pew', 'crates'] }),
 });
 const COURT_BAYS = Object.freeze(['brokenColumn', 'fallenBeam', 'urns', 'brokenColumn', 'fallenBeam', 'brokenColumn']);

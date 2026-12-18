@@ -449,6 +449,11 @@ export function interiorFigures(scene, { groundY, stateAt, angle = 0, eye = SOUT
         key: 'interiorAltar', x, y, z, turn: 0, veil, lit: open ? 0.15 : 1, bright: open ? 0.65 : 1, ghost: false, scale: ch.heart ? 1.12 : 0.92,
         ...(open ? {} : { light: { color: ch.heart ? 0xf2d07c : 0xaadcd4, power: ch.heart ? 2.1 : 1.4, reach: ch.heart ? 2.8 : 2.1, y: 0.5, pulse: beat('breathe') } }),
       });
+    } else if (tell === 'patrolMap') {
+      out.push({
+        key: 'patrolTable', x, y, z: c.z - 0.44, turn: -0.12, veil, lit: open ? 0.1 : 1, bright: open ? 0.64 : 1, ghost: false,
+        ...(open ? {} : { light: { color: 0xffc577, power: 1.3, reach: 2.2, y: 0.82, pulse: beat('fire') } }),
+      });
     } else if (tell === 'brazier') {
       out.push({
         key: 'ruinBrazier', x, y, z, turn: 0, veil, lit: open ? 0.15 : 1, bright: open ? 0.65 : 1, ghost: false, scale: ch.heart ? 1.08 : 0.92,

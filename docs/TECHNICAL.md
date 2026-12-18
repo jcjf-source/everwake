@@ -977,6 +977,7 @@ A ruin is walked into as a cave is: the same state, actions, turn rules, chamber
 - **Sight:** `RUIN_SIGHT` (3 hexes, 4 with the Lantern); `sightInside(game, kind)`.
 - **Hunted at the door:** `enemies.js` `createEnemyReaction` and `travelEvents.js` `canOpen` do nothing while `game.interior`, so the turn that goes inside starts no fight and no travel scene (either would be a save `restoreInterior` refuses). Caves too.
 - **Events:** as a cave's, with `poi: 'ruins'`. `caveWalked` is now `interiorWalked` for both (journal, `pois.js` `walkedOf`).
+- **The patrol map** (2026-12-18) keeps the `ruinsTowerStair` event ID for saves and seeded outcomes. An event's optional `tell` takes precedence over words in the hint. The map uses `patrolMap` for the guardroom and its lit `patrolTable` model. See `tests/patrolTable.test.js`.
 - **Save:** format 46 (the journal's entry type changed; a ruin's scene opens in its first room). The `interior` part is as it was.
 - **Terrain** (`data/terrain.js` `INTERIOR_TERRAIN`): `ruinFloor`, `ruinWall` (colours in `terrainStyle.js`, heights in `tiltView.js`: the wall 2.8 slabs, level; a few fallen stones on the paving in `glTerrain.js`).
 - **UI** (`main.js`): `insideKind()` picks `insideLight()` (0.32 in a ruin, 0.6 in a cave), the lamp's power, the arena (`ruinArenaTile`: paving 10 by 5, walls beyond), the step's sound and the words. `ui/interiorText.js` takes a kind, or reads an event's `poi`: rooms for chambers, the doorway for the mouth.

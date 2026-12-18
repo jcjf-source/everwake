@@ -1909,7 +1909,7 @@ const CARVED = Object.freeze({ ...carvedSites(CARVE_KIT), ...carvedRooms(CARVE_K
 export const CARVED_KEYS = Object.freeze(Object.keys(CARVED));
 
 /** The keys of what is drawn inside a cave or a ruin: the old builders', and the new pieces carved for a ruin's inside. */
-export const INTERIOR_MODEL_KEYS = Object.freeze([...new Set([...INTERIOR_BUILT, ...Object.keys(carvedRuinStone(CARVE_KIT)), ...Object.keys(carvedDressings(CARVE_KIT))])]);
+export const INTERIOR_MODEL_KEYS = Object.freeze([...new Set([...INTERIOR_BUILT, 'patrolTable', ...Object.keys(carvedRuinStone(CARVE_KIT)), ...Object.keys(carvedDressings(CARVE_KIT))])]);
 
 export const MODEL_KEYS = Object.freeze([...Object.keys(BUILDERS), 'remains', ...Object.keys(STAND_INS), ...LANDMARK_KEYS]);
 /** A table by model key, with each stand-in (modelStandIns.js) given what the model drawn for it has. */
@@ -1933,7 +1933,7 @@ export const MODEL_SCALE = withStandIns({
   sanctuary: 1, sanctuaryArch: 1, sanctuaryStones: 1, sanctuaryBrazier: 1,
   caveCrystal: 1.35, stalagmite: 1.35, crystalCluster: 1, crystalSpray: 1, caveBoulder: 1, caveColumn: 1, boneScatter: 1.15, ribCage: 1.15, bonePile: 1.45, ruinBrazier: 1.35, interiorAltar: 1.35, interiorArch: 1.5, salvageStash: 1.45, crackedSeam: 1.45, companyNote: 1.45,
   // (What a ruin's rooms hold stands larger than it is, as everything on the map does; its walls' own parts are built in hex sizes.)
-  sarcophagus: 1.3, sarcophagusOpen: 1.3, urns: 1.5, candles: 1.35, barrels: 1.45, crates: 1.4, shelf: 1.15, bedroll: 1.35, woodStack: 1.3, pew: 1.2, weaponRack: 1.15, guardTable: 1.35, fallenBeam: 1.2, brokenColumn: 1.2,
+  sarcophagus: 1.3, sarcophagusOpen: 1.3, urns: 1.5, candles: 1.35, barrels: 1.45, crates: 1.4, shelf: 1.15, bedroll: 1.35, woodStack: 1.3, pew: 1.2, weaponRack: 1.15, guardTable: 1.35, patrolTable: 1.94, fallenBeam: 1.2, brokenColumn: 1.2,
   gateShut: 1, gateRaised: 1, winch: 1.35, winchWound: 1.35, sleepMark: 1.1,
   looseStone: NODE, looseStoneB: NODE, looseStoneC: NODE, looseStoneTaken: NODE,
   herbPatch: NODE, herbPatchB: NODE, herbPatchC: NODE, herbPatchCut: NODE,
