@@ -27,7 +27,7 @@
  *     (progress.quests: the quests done, systems/quests.js, format 37)
  *     log:        the capped game log
  *     interior:   systems/interior.js serializeInterior (inside a cave or a ruin: where, what has been seen and
- *                 walked there, the chambers opened), or null on the map (format 45)
+ *                 walked there, the chambers opened and a ruin's optional room plan), or null on the map (format 45)
  *   }
  *
  * **No compatibility while the game is early:** only SAVE_VERSION loads.
@@ -385,6 +385,11 @@ function restore(data, radius, makeWorld) {
   const inside = restoreInterior(data.interior, game);
   if (!inside.ok) return fail(inside.error);
   game.interior = inside.interior;
+  // Earlier v50 saves could be inside an undiscovered ruin. Keep its new
+  // plan stable even if Wake or discoveries change before the first room.
+  if (game.interior?.ruinRooms && !game.changes.siteEvent(game.interior.at)) {
+    game.changes.recordSiteEvent(game.interior.at, game.interior.ruinRooms[0], game.expedition.number);
+  }
   // (After the scene and the inside: a battle is fought on the scene's terms and the hex's, systems/battleFlow.js fightTermsOf.)
   if (battle) {
     const misfit = battleFitProblem(battle, game);

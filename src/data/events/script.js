@@ -13,14 +13,16 @@
 const leave = (text) => ({ label: 'Leave it be', outcomes: [{ weight: 1, ...(text ? { text } : {}), effects: [] }] });
 
 /** One of a door's four watchwords: the first outcome if it is the ring's, the second if not. */
-const say = (n) => ({
+const say = (n, ruin) => ({
   label: 'Say three words', // the words are written in when the scene is shown (systems/sites.js eventFor)
   speak: n,
   risk: 'The wrong words are heard, too.',
   outcomes: [
     {
       weight: 1,
-      text: 'The stone takes the words and is quiet for a breath. Then the door draws back into the hill, without a sound, as if it had only been waiting to be asked properly.',
+      text: ruin
+        ? 'The three hollows catch your breath. The slab slides back into the wall without a sound.'
+        : 'The stone takes the words and is quiet for a breath. Then the door draws back into the hill, without a sound, as if it had only been waiting to be asked properly.',
       effects: [{ reward: 'reliquary' }, { teach: true }, { glyph: true }],
     },
     {
@@ -31,15 +33,16 @@ const say = (n) => ({
   ],
 });
 
-const door = (id, sites, title, hint, text) => ({
+const door = (id, sites, title, hint, text, tell) => ({
   id, title, sites, tiers: ['inner', 'mid', 'deep'], puzzle: 'door', hint, text,
-  options: [say(0), say(1), say(2), say(3), leave('You take your hand from the stone. The door has waited this long.')],
+  ...(tell ? { tell } : {}),
+  options: [...[0, 1, 2, 3].map((n) => say(n, sites.includes('ruins'))), leave('You take your hand from the stone. The door has waited this long.')],
 });
 
 export const SCRIPT_EVENTS = Object.freeze([
   door('ruinsWardenDoor', ['ruins'], 'The door in the wall',
-    'A wall with a door in it that has never been opened.',
-    'Behind the fallen stones, a door of one fitted slab, with no handle, no hinge and no keyhole. Over the lintel a single mark is cut: {ring}. At the height of your mouth, three shallow hollows, worn smooth, as if by breath.'),
+    'Three hollows in a door of solid stone.',
+    'Behind the fallen stones, a door of one fitted slab, with no handle, no hinge and no keyhole. Over the lintel a single mark is cut: {ring}. At the height of your mouth, three shallow hollows, worn smooth, as if by breath.', 'warden'),
   door('caveWardenDoor', ['cave'], 'The door at the back of the cave',
     'A cave that ends in worked stone.',
     'The rock ends here in a wall too flat to be the hill’s own. One mark is cut above it: {ring}. Below, three shallow hollows in a row, each the size of a spoken word.'),

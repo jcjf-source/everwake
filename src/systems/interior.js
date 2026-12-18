@@ -9,7 +9,7 @@
  *
  * `game.interior` is null on the map, or while inside:
  *
- *   { at, position, memory, opened, claimed, raised, woken, collapse }
+ *   { at, position, memory, opened, ruinRooms?, claimed, raised, woken, collapse }
  *
  *  - `at`: the cave's hex on the world map;
  *  - `position`: where the wanderer stands inside, a hex of the cave's own
@@ -19,6 +19,10 @@
  *  - `opened`: the chambers opened so far, in the order they were:
  *    `{ chamber, event }` (`chamber` its index in the layout, `event` the
  *    scene it held, or null: a bare chamber, or one a shut door closed);
+ *  - `ruinRooms` (ruins only): scene IDs by chamber index, fixed on entry.
+ *    The advertised scene is in wing zero, the heart in the far hall.
+ *    Walking to either first spends the site. A warden door bars the
+ *    other rooms until its words have been spoken;
  *  - `claimed`: the nooks (alcoves, cells) whose find has been taken;
  *  - `raised`: a ruin's gates are up; `woken`: a cave's sleeper was fought
  *    (both systems/mechanisms.js). Raised gates are floor to `insideLayout`;
@@ -55,7 +59,7 @@
  *
  * **Chambers.** The cave has one chamber for each of its rooms
  * (systems/sites.js roomsOf). Stepping into a chamber not yet opened opens
- * its scene at once. The first opened holds the site's own event (the one
+ * its scene at once. In caves the first opened holds the site's own event (the one
  * hinted at from outside): it is opened as a site's scene always was
  * (`openScene`), which **spends the site**, and the `interacted` event is
  * told then. Each later one holds a room drawn as it is entered (`chamberRoom`:
@@ -82,7 +86,7 @@
  *
  * The cave's layout is not saved: it is made again from the world's seed
  * and the site (`interiorLayout`), and the save notes the layout's version.
- * Saved as `{ version, at: [q, r], position: [q, r], memory, opened: [[chamber, event]], claimed: [nook], raised, woken, collapse: [fallen, wait, ended] | null }`,
+ * Saved as `{ version, at: [q, r], position: [q, r], memory, opened: [[chamber, event]], ruinRooms?: [event], claimed: [nook], raised, woken, collapse: [fallen, wait, ended] | null }`,
  * or null on the map.
  *
  * Simulation only (no DOM).
@@ -90,12 +94,13 @@
 import { caveInterior, ruinInterior, raisedLayout, litFrom, CAVE_ROOMS, RUIN_ROOMS, SCENE_NOOKS, INTERIOR_LAYOUT_VERSION } from '../world/interiorGen.js';
 import { createMapMemory, restoreMapMemory } from '../world/mapMemory.js';
 import { hexDistance, hexEquals, DIRECTIONS } from '../world/hex.js';
+import { tierOf } from '../world/tiers.js';
 import { INTERACT_REACH } from './pois.js';
-import { roomsOf, siteEventOf, openScene, chamberRoom, openRoom } from './sites.js';
+import { roomsOf, siteEventOf, noteSiteEvent, openScene, chamberRoom, openRoom } from './sites.js';
 import { hasTool } from './tools.js';
 import { takeItems, packFullEvent } from './inventory.js';
 import { settleWake } from './wake.js';
-import { isTriedDoor } from './script.js';
+import { isTriedDoor, ringAt } from './script.js';
 import { noticing, openNook, sleeperFlees, mechanismsProblem } from './mechanisms.js';
 import { hashInts } from '../core/rng.js';
 import { EVENTS } from '../data/events.js';
@@ -171,7 +176,41 @@ const groundOf = (game, inside) => {
  * The layout of the cave the wanderer is in, as it stands (its gates as they
  * are, and what has fallen as rock: systems/collapse.js), or null on the map.
  */
-export const insideLayout = (game) => (game.interior ? collapsedLayout(groundOf(game, game.interior), game.interior.collapse) : null);
+export function insideLayout(game) {
+  const inside = game.interior;
+  if (!inside) return null;
+  const layout = collapsedLayout(groundOf(game, inside), inside.collapse);
+  const door = inside.ruinRooms?.[0];
+  if (EVENTS.byId[door]?.puzzle !== 'door') return layout;
+  const awaitingWords = !inside.opened.length || (game.scene?.id === door && game.scene.step === 0);
+  return awaitingWords ? wardedLayout(layout) : layout;
+}
+
+// A warden door left unanswered is free to revisit. Other rooms cannot pay
+// out first or their rewards could be collected again on every visit.
+const warded = new WeakMap();
+function wardedLayout(layout) {
+  if (!warded.has(layout)) {
+    const blocked = (h) => !!h && layout.chamberAt(h) > 0;
+    warded.set(layout, Object.freeze({
+      ...layout, warded: blocked,
+      isWalkable: (h) => layout.isWalkable(h) && !blocked(h),
+      floor: Object.freeze(layout.floor.filter((h) => !blocked(h))),
+    }));
+  }
+  return warded.get(layout);
+}
+
+/** Deal in layout order, without replacement. Older saves keep every room already opened, even a displaced site event. */
+function planRuin(game, layout, at, opened = []) {
+  const ids = new Array(layout.rooms);
+  for (const { chamber, event } of opened) ids[chamber] = event;
+  if (!opened.length) ids[0] = siteEventOf(game, game.world.poiAt(at));
+  for (const c of layout.chambers) {
+    if (ids[c.index] === undefined) ids[c.index] = chamberRoom(game, at, ids, { chamber: c.index, heart: c.heart });
+  }
+  return Object.freeze(ids);
+}
 
 /**
  * Is the site `poi` walked into when it is used (systems/pois.js)? A cave
@@ -211,6 +250,12 @@ export function enterInterior(game, at) {
   const memory = createMapMemory(layout.radius);
   const sight = sightInside(game, layout.kind);
   game.interior = { at: copy(at), position: copy(layout.mouth), memory, opened: [], claimed: [], raised: false, woken: false, collapse: null };
+  if (layout.kind === 'ruin') {
+    // Walking in straight from the fog can precede discovery. Remember what was
+    // advertised before the turn changes Wake or discovers neighbouring sites.
+    noteSiteEvent(game, game.world.poiAt(at));
+    game.interior.ruinRooms = planRuin(game, layout, at);
+  }
   const noticed = noticing(game, () => standInside(game, layout.mouth));
   return { ok: true, events: [{ type: 'interiorEntered', ...placeOf(game, at), rooms: layout.rooms, sight, lantern: hasTool(game, 'lantern') }, ...noticed] };
 }
@@ -247,9 +292,10 @@ const COMPANY_NOTES = Object.freeze([
   'Scratched into the lintel: “The wardens built for quiet. Walk softly.”',
 ]);
 
-/** Visual tell prop for a chamber's event: 'altar' | 'crystal' | 'bones' | 'chest' | 'camp' | 'brazier'. */
+/** Use the event's own prop when specified. Other chambers take their cue from the hint. */
 export function tellOfEvent(id, { heart = false, kind = 'cave' } = {}) {
   const ev = id ? EVENTS.byId[id] : null;
+  if (ev?.tell) return ev.tell;
   const text = `${id ?? ''} ${ev?.hint ?? ''} ${ev?.title ?? ''}`.toLowerCase();
   if (/(bone|skull|track|growl|kill|beast|den|skeleton|dead|sentry|guard|claw|fang)/.test(text)) return 'bones';
   if (/(chest|lock|metal|strongroom|hoard|gold|glint|coin|stash|box|armour|armor)/.test(text)) return 'chest';
@@ -456,8 +502,8 @@ function openChamber(game, chamber) {
   const heart = insideLayout(game).chambers[chamber].heart;
   const seen = inside.opened.map((o) => o.event).filter((id) => id !== null);
   if (!inside.opened.length) {
-    // The first: the site's own event, opened as a site's scene always was. The site is spent now.
-    const id = siteEventOf(game, poi);
+    // The first room spends the site, even when the player goes straight to the heart.
+    const id = inside.ruinRooms ? inside.ruinRooms[chamber] : siteEventOf(game, poi);
     const used = game.changes.poiUsesTaken(poi);
     inside.opened.push({ chamber, event: id });
     if (!id) {
@@ -472,7 +518,7 @@ function openChamber(game, chamber) {
       { type: 'chamberEntered', ...place, chamber, heart, event: id, depth: 1 },
     ];
   }
-  const id = chamberRoom(game, inside.at, seen, { chamber, heart });
+  const id = inside.ruinRooms ? inside.ruinRooms[chamber] : chamberRoom(game, inside.at, seen, { chamber, heart });
   inside.opened.push({ chamber, event: id });
   const told = { type: 'chamberEntered', ...place, chamber, heart, event: id, depth: seen.length + 1 };
   return id ? [told, ...openRoom(game, poi, id, seen)] : [told];
@@ -545,29 +591,28 @@ export function chambersOf(game) {
   const layout = insideLayout(game);
   const poi = game.world.poiAt(inside.at);
   const seen = inside.opened.map((o) => o.event).filter((id) => id !== null);
-  const firstEvent = !inside.opened.length ? siteEventOf(game, poi) : null;
+  const firstEvent = !inside.ruinRooms && !inside.opened.length ? siteEventOf(game, poi) : null;
   const previewSeen = !inside.opened.length && firstEvent ? [firstEvent] : seen;
   const base = groundOf(game, inside);
   return layout.chambers.map((c) => {
     const o = inside.opened.find((x) => x.chamber === c.index);
     // A chamber not opened whose floor has all come down is lost (`lost`): there is no walking into it.
     const lost = !o && c.hexes.every((h) => isFallen(base, inside.collapse, h));
-    if (o) {
-      return { index: c.index, at: c.at, hexes: c.hexes, heart: c.heart, opened: true, event: o.event ?? null, hint: null, tell: tellOfEvent(o.event, { heart: c.heart, kind: layout.kind }) };
-    }
-    const previewId = !inside.opened.length && c.index === 0
-      ? firstEvent
-      : chamberRoom(game, inside.at, previewSeen, { chamber: c.index, heart: c.heart });
-    const ev = previewId ? EVENTS.byId[previewId] : null;
+    const id = o ? o.event : inside.ruinRooms ? inside.ruinRooms[c.index]
+      : firstEvent && c.index === 0 ? firstEvent
+        : chamberRoom(game, inside.at, previewSeen, { chamber: c.index, heart: c.heart });
+    const ev = EVENTS.byId[id];
     return {
       index: c.index,
       at: c.at,
       hexes: c.hexes,
       heart: c.heart,
-      opened: false,
-      event: null,
-      hint: ev?.hint ?? null,
-      tell: tellOfEvent(previewId, { heart: c.heart, kind: layout.kind }),
+      opened: !!o,
+      event: o?.event ?? null,
+      ...(layout.warded?.(c.at) ? { warded: true } : {}),
+      ...(ev?.tell === 'warden' ? { ring: ringAt(game.world, inside.at) } : {}),
+      hint: o ? null : ev?.hint ?? null,
+      tell: tellOfEvent(id, { heart: c.heart, kind: layout.kind }),
       ...(lost ? { lost: true } : {}),
     };
   });
@@ -592,6 +637,29 @@ export function nooksOf(game) {
 
 // ---------------------------------------------------------------- saves
 
+/** Check the deal against the site and actual visits. Never re-roll against the player's later Wake or finds. */
+function validRuinRooms(game, layout, { at, opened }, ids) {
+  if (!Array.isArray(ids) || ids.length !== layout.rooms) return false;
+  const site = siteEventOf(game, game.world.poiAt(at));
+  // In a pre-assignment save the first scene could be in any room. That room has already been opened.
+  if (ids[0] !== site && (!opened.length || opened[0].event !== site)) return false;
+  if (opened.some(({ chamber, event }) => event !== null && ids[chamber] !== event)) return false;
+  const used = new Set();
+  for (const c of layout.chambers) {
+    const id = ids[c.index];
+    const visited = opened.find((o) => o.chamber === c.index);
+    if (id === null && visited?.event === null) continue; // Sealed before room plans were saved.
+    const ev = typeof id === 'string' && Object.hasOwn(EVENTS.byId, id) && EVENTS.byId[id];
+    if (!ev || used.has(id) || !ev.sites.includes('ruins') || ev.manual || ev.followUp) return false;
+    used.add(id);
+    if (id === site) continue;
+    if (ev.unique || ev.puzzle || !!ev.heart !== c.heart || !ev.tiers.includes(tierOf(game.world, at))) return false;
+    // Older games could already have met a later-expedition visitor in a side room.
+    if (!visited && ev.minExpedition && ev.minExpedition > game.expedition.number) return false;
+  }
+  return true;
+}
+
 /** The save form of `game.interior` (see the header), or null on the map. */
 export function serializeInterior(interior) {
   if (!interior) return null;
@@ -601,6 +669,7 @@ export function serializeInterior(interior) {
     position: [interior.position.q, interior.position.r],
     memory: interior.memory.serialize(),
     opened: interior.opened.map((o) => [o.chamber, o.event]),
+    ...(interior.ruinRooms ? { ruinRooms: [...interior.ruinRooms] } : {}),
     claimed: [...(interior.claimed ?? [])],
     raised: !!interior.raised,
     woken: !!interior.woken,
@@ -684,6 +753,11 @@ export function restoreInterior(saved, game) {
     if (isFallen(layout, collapse, position)) return fail('the wanderer stands in the rubble');
   }
   const interior = { at, position, memory: m, opened, claimed, raised: saved.raised, woken: saved.woken, collapse };
+  if (layout.kind === 'ruin') {
+    const ids = saved.ruinRooms === undefined ? planRuin(game, layout, at, opened) : saved.ruinRooms;
+    if (!validRuinRooms(game, layout, interior, ids)) return fail('the ruin’s rooms do not match its chambers');
+    interior.ruinRooms = Object.freeze([...ids]);
+  } else if (saved.ruinRooms !== undefined) return fail('a cave cannot hold a ruin’s rooms');
   const misfit = mechanismsProblem({ ...game, interior });
   if (misfit) return fail(misfit);
   const sight = sightInside(game, layout.kind);

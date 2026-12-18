@@ -44,6 +44,7 @@ export const LATER_EVENTS = Object.freeze([
   },
   {
     id: 'laterRival',
+    tell: 'stranger',
     title: 'Another lantern',
     minExpedition: 2,
     sites: ['ruins', 'camp'],
@@ -77,25 +78,26 @@ export const LATER_EVENTS = Object.freeze([
   // ---------------------------------------------------------------- from the third
   {
     id: 'laterRisenGuard',
+    tell: 'watch',
     title: 'The risen watch',
     minExpedition: 3,
     sites: ['ruins'],
     tiers: ['mid', 'deep'],
-    hint: 'Figures standing very still on the walls.',
-    text: 'The dead of this place have stood up since you last came out. Two of them keep watch on the broken walls, facing outward, as if they remember what they were guarding. Behind them, a door is open that was buried before.',
+    hint: 'Two sentries on the landing.',
+    text: 'Two of the dead stand shoulder to shoulder at the top of three worn steps. One still wears a warden’s mail. The door behind them stands open.',
     options: [
       {
         label: 'Fight your way to the door',
         risk: 'Two of them, one in a warden’s mail, and they hold the high ground.',
-        outcomes: [{ weight: 1, text: 'They fall one after the other off the walls. Through the door, the thing they died for.', effects: [{ battle: { enemies: ['skeleton', 'husk'] } }, { reward: 'reliquary' }] }],
+        outcomes: [{ weight: 1, text: 'Their armour clatters down the steps. Beyond the door lies the thing they died for.', effects: [{ battle: { enemies: ['skeleton', 'husk'] } }, { reward: 'reliquary' }] }],
       },
       {
         label: 'Slip past them in the dark',
         requires: { tool: 'lantern' },
-        risk: 'If one turns, they all will.',
+        risk: 'If one turns, so will the other.',
         outcomes: [
-          { weight: 2, text: 'Shuttered lantern, slow steps. None of them turns.', effects: [{ wake: 5 }, { reward: 'reliquary' }] },
-          { weight: 1, text: 'A loose stone. Every head turns at once.', effects: [{ battle: { enemies: ['skeleton', 'skeleton'], modifiers: ['ambush'] } }, { reward: 'reliquary' }] },
+          { weight: 2, text: 'Shuttered lantern, slow steps. Neither turns.', effects: [{ wake: 5 }, { reward: 'reliquary' }] },
+          { weight: 1, text: 'One loose stone and both heads turn.', effects: [{ battle: { enemies: ['skeleton', 'skeleton'], modifiers: ['ambush'] } }, { reward: 'reliquary' }] },
         ],
       },
       leave('You don’t wake what is keeping watch.'),

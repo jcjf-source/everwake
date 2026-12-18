@@ -55,6 +55,9 @@ export function createHints({ seen }) {
     const dialogs = [...document.querySelectorAll('dialog[open]')];
     const host = dialogs.at(-1) ?? null;
     placedIn = host;
+    // Keep the hint for the next screen. A reward needs the whole card for its effect and controls.
+    box.hidden = host?.id === 'spoils-dialog';
+    if (box.hidden) return;
     box.style.top = '';
     box.style.bottom = '';
     if (!host) {
@@ -95,7 +98,6 @@ export function createHints({ seen }) {
     title.textContent = current.title;
     text.textContent = current.text;
     place();
-    box.hidden = false;
   }
 
   window.addEventListener('resize', () => { if (current && box.dataset.at === 'battle') place(); });

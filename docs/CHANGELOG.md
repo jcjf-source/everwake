@@ -59,6 +59,15 @@ From a playtest (2026-12-18): a hatchet build with one Wildfire walked over the 
   - the battle lab: a `playtest` deck; `--decks a,b` for `--wilds` and `--words`; `--words --save f` / `--load f` to refit the word against fights already played; `--no-build`; a said-against-was table.
 - No save change: no enemy is placed anew and nothing new is saved.
 
+### Reading a ruin from the court
+- The objects you can see now explain the choices inside. Trace the pilgrims’ way in the drowned chapel's glass, light the roads in a bronze relief, or practise the worn cuts on three oak posts. The other rooms have their own furnishings and illustrations too.
+- A hint stays with its room, whichever way you go. You can walk straight to an accessible heart and find its treasure there. The first room spends the site, and each extra room still costs Wake. The option that takes you out now says “Leave the ruins”.
+- The garden, the warden door and the empty barred cell no longer suggest a lurking beast. In a ruin the eyes warn of possible fights. A warden's three hollows mark the passages it seals until you answer.
+- Saved expeditions keep the rooms they have already opened. The rival and the risen watch wait for their intended expeditions. On wide screens the illustration sits beside the text, and long choice details wrap on narrow phones.
+
+### The patrol map
+- In a ruined guardroom, a fallen beam pins a map to a table. Lift it, prop it up with timber, use a rope or take the satchel instead. The map shows as much land as the old tower climb did.
+
 ### The dead of the Barrow Downs
 - The Barrow King wears a fur mantle and the crown carved over his tomb. He rests both hands on his sword and crouches to swing it.
 - The Barrow-wight wears a winged helm and a torn shroud. It reaches for you with a bare hand as it draws back its chipped blade.

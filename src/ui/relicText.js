@@ -47,7 +47,7 @@ export function relicRows(relics) {
 /** Why a relic can't be slotted or unslotted now, as a short note. */
 export function relicRefusalNote(reason) {
   switch (reason) {
-    case 'slotsFull': return 'both slots are taken';
+    case 'slotsFull': return 'all slots are taken';
     case 'inBattle': return 'not during a battle';
     case 'noExpedition': return 'set out first';
     default: return 'not now';
@@ -57,7 +57,7 @@ export function relicRefusalNote(reason) {
 /** Why slotting or unslotting a relic was refused (the Pack dialog's message line). */
 export function describeRelicRefused(reason) {
   switch (reason) {
-    case 'slotsFull': return 'Both relic slots are taken: unslot one first';
+    case 'slotsFull': return 'All relic slots are full. Unslot one first.';
     case 'noRelic': return 'That relic is not in your pack';
     case 'inBattle': return 'Not during a battle';
     case 'inScene': return 'Not now: answer the scene first';
@@ -72,7 +72,7 @@ const signed = (n) => (n >= 0 ? `+${n}` : `−${-n}`);
 /** One relic event as a sentence, or null if it is not one. */
 export function describeRelicEvent(e) {
   switch (e.type) {
-    case 'relicFound': return `You find the ${relicName(e.relic)}${e.slotted ? ' · slotted' : ' · carried (both slots are taken)'}`;
+    case 'relicFound': return `You find the ${relicName(e.relic)}${e.slotted ? ' · equipped' : ' · inactive (all slots full)'}`;
     case 'relicRevealed': return `The ${relicName(e.relic)} shows its catch: ${relicDef(e.relic).catch}`;
     case 'relicSlotted': return e.slotted ? `You slot the ${relicName(e.relic)}` : `You unslot the ${relicName(e.relic)}`;
     case 'relicHealth':

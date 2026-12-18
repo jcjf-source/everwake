@@ -26,16 +26,17 @@ export function walkInside(turns, game, to) {
 export function openNextChamber(turns, game) {
   const layout = insideLayout(game);
   const costOf = (h) => (layout.isWalkable(h) ? 1 : Infinity);
-  const next = chambersOf(game).filter((c) => !c.opened)
-    .map((c) => ({ c, steps: findPath(game.interior.position, c.at, { costOf }).path.length }))
+  const next = chambersOf(game).filter((c) => !c.opened && !c.lost && !c.warded)
+    .map((c) => ({ c, steps: findPath(game.interior.position, c.at, { costOf }).path?.length }))
+    .filter(({ steps }) => steps)
     .sort((a, b) => a.steps - b.steps || a.c.index - b.c.index)[0];
   return next ? walkInside(turns, game, next.c.at) : null;
 }
 
 /**
  * Use the site at `at` as a player does: the `interact` action, and where
- * that goes inside (a cave, a ruin), on into its nearest chamber, whose scene
- * is the site's own. Returns the result that opened the scene (its events
+ * that goes inside, on into the chamber holding the site's own scene.
+ * Returns the result that opened the scene (its events
  * begin with `interacted`), with `entered`: the result of going in; or the
  * `interact` result itself where the site is not walked into or the action
  * was refused.
@@ -43,7 +44,8 @@ export function openNextChamber(turns, game) {
 export function useSite(turns, game, at) {
   const entered = turns.perform(game, { type: 'interact', at });
   if (!entered.ok || !game.interior || game.scene || game.battle) return entered;
-  const r = openNextChamber(turns, game);
+  const layout = insideLayout(game);
+  const r = layout.kind === 'ruin' ? walkInside(turns, game, layout.chambers[0].at) : openNextChamber(turns, game);
   return { ...r, entered };
 }
 

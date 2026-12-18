@@ -339,7 +339,7 @@ const blueprintLine = (id) => (id ? `Blueprint: ${cardName(id)}` : 'A blueprint,
 const relicName = (id) => relicDef(id)?.name ?? idName(id);
 const relicLine = (a) => {
   if (a.slotted === null) return `The ${relicName(a.relic)}, but you carry one already`;
-  return `Relic: ${relicName(a.relic)}${a.slotted ? ' (slotted)' : ' (carried: both slots are taken)'}`;
+  return `Relic: ${relicName(a.relic)}${a.slotted ? ' (equipped)' : ' (inactive, all slots full)'}`;
 };
 
 /**

@@ -149,7 +149,7 @@ test('taking what an option requires takes it from the pack', () => {
   game.player.inventory.items.wood = 3;
   enter(turns, game);
   const known = game.memory.knownCount;
-  const r = choose(turns, game, 1); // Shore up the gaps: −2 wood, +3 Wake, reveal 6
+  const r = choose(turns, game, 1); // Prop up the beam: −2 wood, +3 Wake, reveal 6
   assert.equal(r.ok, true, r.reason);
   assert.equal(countOf(game.player.inventory, 'wood'), 1);
   assert.deepEqual(r.events[0].applied[1], { kind: 'wake', amount: 3 });
@@ -161,7 +161,7 @@ test('taking what an option requires takes it from the pack', () => {
 test('a reward is a pick of 1 of 3 (W04): the scene waits for it, then ends', () => {
   const { game, turns } = setup('ruinsTowerStair');
   enter(turns, game);
-  const r = choose(turns, game, 2); // Search the guardroom: a satchel
+  const r = choose(turns, game, 2); // Take the satchel instead
   assert.deepEqual(r.events[0].applied, [{ kind: 'reward', pool: 'satchel', offered: 3 }]);
   assert.equal(game.scene.stage, 'pick');
   assert.equal(sceneEvent(game), null, 'no options while the pick is up');

@@ -247,58 +247,79 @@ const candle = (x, y, h = 12) => `<rect x="${f(x - 2.5)}" y="${f(y - h)}" width=
 /** Hoofprints in a line, going up into (x, y). */
 const tracks = (list) => list.map(([x, y, s]) => at(x, y, 0, s, `<ellipse cx="-3" cy="0" rx="2.6" ry="4.4" fill="#2a2118"/><ellipse cx="3" cy="0" rx="2.6" ry="4.4" fill="#2a2118"/>`)).join('');
 
+// The same road picked out in the brass relief, the glass and the vault map.
+const valley = (stone, peak, road) => poly([[9, 9], [91, 9], [91, 50], [9, 50]], stone)
+  + poly([[10, 41], [27, 21], [39, 36], [55, 15], [64, 32], [72, 23], [89, 41]], peak)
+  + line([[11, 34], [35, 40], [52, 33], [69, 35], [89, 21]], road, 2.7)
+  + [[35, 40], [52, 33], [69, 35]].map(([x, y]) => circle(x, y, 3.6, road)).join('');
+
 /** Rooms, by the event each leads to (data/events: ruins and caves), drawn to match what its line says. */
 const ROOMS = Object.freeze({
-  // "A stair goes down into the dark."
+  // "Steps vanish through a break in the floor."
   ruinsCellarStair: () => masonry(8, 14, 84, 30, 2) + poly([[8, 44], [92, 44], [92, 92], [8, 92]], '#141a18')
     + [0, 1, 2, 3, 4].map((i) => poly([[16 + i * 8, 48 + i * 9], [84 - i * 8, 48 + i * 9], [80 - i * 8, 55 + i * 9], [20 + i * 8, 55 + i * 9]], i % 2 ? '#7a766d' : '#8a867c')).join('')
     + `<rect x="8" y="44" width="84" height="48" fill="url(#ca-dark)"/>`,
-  // "Something stands very still in the gateway."
-  ruinsSentry: () => gateway(at(50, 92, 0, 1, poly([[-7, -46], [0, -46], [0, 0], [-8, 0], [-10, -22]], '#7d827e') + poly([[0, -46], [7, -46], [10, -22], [8, 0], [0, 0]], '#5c615d') + circle(0, -52, 7, '#7d827e') + eyes(0, -53, 0.32, '#e8f4ff'))),
-  // "Green growing behind broken walls."
-  ruinsWalledGarden: () => leaf(30, 40, 0.9, -30) + leaf(52, 30, 1, 10) + leaf(72, 42, 0.85, 35) + circle(42, 50, 4, '#f2a6c8') + circle(64, 36, 3.6, '#f2e08a')
+  // "A spear stands upright under the arch."
+  ruinsSentry: () => gateway(poly([[39, 56], [54, 56], [57, 88], [36, 88]], '#797f81') + skull(46, 49, 0.78)
+    + line([[60, 87], [60, 45]], '#b2885c', 3) + poly([[56, 47], [60, 34], [64, 47], [60, 51]], '#d3dade')),
+  // "Sunlight falls on a bed of herbs."
+  ruinsWalledGarden: () => poly([[24, 6], [56, 6], [82, 72], [21, 72]], '#ffeea7', ' opacity="0.24"')
+    + leaf(30, 40, 0.9, -30) + leaf(52, 30, 1, 10) + leaf(72, 42, 0.85, 35) + circle(42, 50, 4, '#f2a6c8') + circle(64, 36, 3.6, '#f2e08a')
     + poly([[8, 92], [8, 58], [20, 54], [28, 62], [36, 56], [36, 92]], '#8a867c') + poly([[60, 92], [60, 62], [70, 54], [80, 60], [92, 56], [92, 92]], '#7a766d')
     + masonry(36, 74, 24, 18, 2),
-  // "A well, and something glinting at the bottom."
+  // "A glint deep in a dry well."
   ruinsDryWell: () => `<ellipse cx="50" cy="44" rx="34" ry="14" fill="#8a867c"/><ellipse cx="50" cy="46" rx="26" ry="10" fill="#0b0e0d"/>`
     + poly([[16, 44], [84, 44], [84, 80], [16, 80]], '#7a766d') + `<ellipse cx="50" cy="80" rx="34" ry="12" fill="#6a665f"/>` + masonry(16, 48, 68, 30, 3).replace(/#9a968c/g, '#8a867c')
     + spark(54, 47, 5),
-  // "Candles burn where nobody lives."
+  // "Fresh wax runs down three candles."
   ruinsColdAltar: () => masonry(8, 10, 84, 40, 3).replace(/#9a968c|#8a867c|#7a766d/g, (m) => ({ '#9a968c': '#5e5b54', '#8a867c': '#55524c', '#7a766d': '#4c4944' }[m]))
     + poly([[22, 62], [78, 62], [74, 92], [26, 92]], '#8a867c') + poly([[18, 56], [82, 56], [78, 64], [22, 64]], '#a8a49a')
-    + candle(32, 56, 12) + candle(46, 56, 16) + candle(62, 56, 10) + candle(72, 56, 14),
-  // "A tower still stands, mostly."
-  ruinsTowerStair: () => `<ellipse cx="50" cy="92" rx="30" ry="4" fill="#000" opacity="0.3"/>` + poly([[34, 92], [36, 22], [46, 14], [52, 22], [58, 12], [64, 24], [66, 92]], '#8a867c')
-    + poly([[50, 92], [52, 22], [58, 12], [64, 24], [66, 92]], '#6f6b63') + `<path d="M45 56L45 48Q50 42 55 48L55 56Z" fill="#141a18"/><path d="M45 80L45 70Q50 64 55 70L55 80Z" fill="#141a18"/>`
-    + poly([[24, 92], [30, 84], [36, 88], [32, 92]], '#7a766d'),
-  // "Low growling under a fallen roof."
-  ruinsTrappedWolf: () => poly([[8, 92], [8, 70], [92, 50], [92, 92]], '#141a18') + poly([[4, 72], [96, 46], [96, 56], [4, 80]], '#7a5436') + poly([[4, 72], [96, 46], [96, 50], [4, 76]], '#9a7a50')
-    + poly([[20, 92], [26, 76], [34, 92]], '#6a665f') + eyes(58, 74, 1) + line([[40, 84], [48, 82], [44, 88]], '#c8c2ee', 1.4, ' opacity="0.6"'),
-  // "A door with no handle, and fresh scratches."
-  ruinsSealedDoor: () => masonry(8, 12, 84, 80, 5) + poly([[30, 92], [30, 32], [70, 32], [70, 92]], '#5a3c24') + poly([[50, 92], [50, 32], [70, 32], [70, 92]], '#4a3220')
-    + line([[30, 50], [70, 50]], '#2a1c12', 2) + line([[30, 72], [70, 72]], '#2a1c12', 2)
-    + [[38, 58], [44, 56], [50, 54]].map(([x, y]) => line([[x, y], [x + 8, y + 14]], '#e8d8b8', 1.6)).join(''),
-  // "A roof showing above black water."
-  ruinsDrownedChapel: () => poly([[6, 58], [94, 58], [94, 92], [6, 92]], '#0e1a1e') + poly([[24, 62], [50, 26], [76, 62]], '#6a665f') + poly([[50, 26], [76, 62], [50, 62]], '#55524c')
-    + poly([[47, 26], [53, 26], [53, 14], [47, 14]], '#6a665f') + line([[44, 18], [56, 18]], '#6a665f', 3)
-    + `<path d="M10 66Q30 62 50 66T90 66M16 78Q36 74 56 78T96 78" fill="none" stroke="#5a7a86" stroke-width="1.6" opacity="0.7"/>`,
-  // "Skulls set into the walls."
+    + candle(28, 56, 15) + candle(36, 56, 23) + candle(72, 56, 14) + circle(36, 58, 2.8, '#ffe191')
+    + `<path d="M40 46Q53 71 66 46Z" fill="#b17d3c"/><ellipse cx="53" cy="46" rx="13" ry="4" fill="#4e2f1c" stroke="#edc264" stroke-width="2"/>`,
+  // A fallen beam pins a map to the guardroom table.
+  ruinsTowerStair: () => masonry(8, 9, 84, 52, 3)
+    + poly([[6, 55], [80, 48], [94, 78], [14, 89]], '#765139')
+    + poly([[13, 53], [72, 47], [82, 72], [22, 82]], '#e8d5a0')
+    + line([[36, 50], [47, 58], [42, 67], [55, 76]], '#567982', 2.7)
+    + line([[28, 64], [36, 70], [50, 63], [71, 64]], '#a25b32', 3, ' stroke-dasharray="3 4"')
+    + poly([[50, 42], [80, 8], [92, 18], [61, 57], [55, 52], [47, 58]], '#64442c')
+    + poly([[47, 43], [78, 8], [88, 14], [56, 46], [44, 52]], '#a77c51'),
+  // "A low growl from under a beam."
+  ruinsTrappedWolf: () => masonry(7, 12, 86, 62, 4)
+    + poly([[23, 27], [39, 37], [60, 37], [76, 27], [71, 58], [50, 73], [29, 58]], '#7d8387')
+    + poly([[31, 45], [50, 54], [69, 45], [50, 70]], '#d6d1c4') + eyes(50, 46, 1.35) + circle(50, 59, 4, '#141718')
+    + poly([[6, 75], [92, 58], [96, 73], [9, 91]], '#865734') + line([[8, 76], [91, 60]], '#be8756', 3),
+  // "Fresh scratches in a lead seal."
+  ruinsSealedDoor: () => masonry(8, 12, 84, 80, 5)
+    + `<path d="M28 92V30H72V92" fill="#454747" stroke="#acafa9" stroke-width="4"/>`
+    + [35, 45, 55].map((x) => line([[x, 69], [x + 13, 48]], '#e8d8b8', 2.4)).join(''),
+  // "Gold shines under the water between the pews."
+  ruinsDrownedChapel: () => valley('#16365b', '#578fc0', '#ffe382')
+    + poly([[9, 50], [91, 50], [91, 92], [9, 92]], '#20586e')
+    + [14, 26].map((y) => line([[9, 44 + y], [29, 46 + y]], '#513629', 6) + line([[71, 46 + y], [91, 44 + y]], '#513629', 6)).join('')
+    + line([[36, 72], [61, 72]], '#93ccb8', 3) + spark(50, 64, 9),
+  // "Skulls in rows, each marked with a closed eye."
   ruinsOssuary: () => masonry(6, 10, 88, 82, 5).replace(/#9a968c|#8a867c|#7a766d/g, (m) => ({ '#9a968c': '#7d796f', '#8a867c': '#716d64', '#7a766d': '#66625a' }[m]))
-    + [[24, 30], [50, 30], [76, 30], [37, 56], [63, 56], [24, 80], [50, 80], [76, 80]].map(([x, y]) => circle(x, y, 11, '#1a1714') + skull(x, y + 2, 0.72)).join(''),
-  // "A great hall, fallen in on itself."
+    + [[24, 30], [50, 30], [76, 30], [37, 56], [63, 56], [24, 80], [50, 80], [76, 80]].map(([x, y]) => circle(x, y, 11, '#1a1714') + skull(x, y + 2, 0.72)
+      + line([[x - 3, y - 5], [x, y - 4], [x + 3, y - 5]], '#70553f', 1.25)).join(''),
+  // "Through a gap in the rubble, shelves still full."
   ruinsCollapsedHall: () => `<ellipse cx="50" cy="90" rx="44" ry="5" fill="#000" opacity="0.3"/>`
     + [[16, 26], [40, 40], [62, 18], [84, 50]].map(([x, top]) => poly([[x - 6, 90], [x - 6, top], [x + 6, top + 6], [x + 6, 90]], '#9a968c') + poly([[x, 90], [x, top + 3], [x + 6, top + 6], [x + 6, 90]], '#7a766d')).join('')
     + poly([[22, 70], [52, 58], [56, 64], [26, 76]], '#8a867c') + poly([[30, 90], [40, 78], [52, 82], [60, 90]], '#7a766d') + poly([[60, 90], [66, 80], [78, 84], [80, 90]], '#8a867c'),
-  // "A watchtower with a fire-basket on top."
-  ruinsBeacon: () => `<ellipse cx="50" cy="92" rx="22" ry="4" fill="#000" opacity="0.3"/>` + poly([[38, 92], [40, 40], [50, 36], [50, 92]], '#8a867c') + poly([[50, 92], [50, 36], [60, 40], [62, 92]], '#6f6b63')
-    + poly([[34, 38], [66, 38], [62, 30], [38, 30]], '#4a4440') + flame(50, 18, 0.9) + `<path d="M46 60L46 52Q50 48 54 52L54 60Z" fill="#141a18"/>`,
+  // "A brazier beneath a valley cast in bronze."
+  ruinsBeacon: () => valley('#673b23', '#ac7343', '#ffce63')
+    + line([[39, 68], [34, 93]], '#807669', 5) + line([[61, 68], [66, 93]], '#807669', 5)
+    + flame(50, 51, 0.8) + poly([[31, 56], [69, 56], [61, 73], [39, 73]], '#513932')
+    + line([[30, 56], [70, 56]], '#d2853d', 3) + [40, 50, 60].map((x) => line([[x, 59], [x * 0.65 + 17.5, 68]], '#ffb552', 3)).join(''),
   // "A lantern burning where no one should be." (data/events/later.js)
   laterRival: () => gateway(circle(56, 70, 16, '#f2c94c', ' opacity="0.22"') + poly([[52, 66], [60, 66], [61, 78], [51, 78]], '#3a2e22')
     + poly([[53.5, 68], [58.5, 68], [59, 76], [53, 76]], '#f6d27a') + line([[56, 66], [56, 60]], '#3a2e22', 1.6)),
-  // "Figures standing very still on the walls."
-  laterRisenGuard: () => masonry(6, 50, 88, 42, 3)
-    + [[22, 50], [50, 50], [78, 50]].map(([x, y]) => at(x, y, 0, 0.62, poly([[-7, -46], [0, -46], [0, 0], [-8, 0], [-10, -22]], '#7d827e')
-      + poly([[0, -46], [7, -46], [10, -22], [8, 0], [0, 0]], '#5c615d') + circle(0, -52, 7, '#7d827e') + eyes(0, -53, 0.32, '#e8f4ff'))).join(''),
+  // "Two sentries on the landing."
+  laterRisenGuard: () => masonry(8, 8, 84, 70, 4)
+    + `<path d="M21 75V33Q50 3 79 33V75Z" fill="#141a18"/>`
+    + [36, 62].map((x) => poly([[x - 8, 42], [x + 8, 42], [x + 10, 69], [x - 10, 69]], '#696c71') + skull(x, 36, 0.8)).join('')
+    + poly([[54, 39], [54, 28], [62, 22], [70, 28], [70, 39], [62, 45]], '#98836a') + line([[56, 33], [68, 33]], '#17171b', 3)
+    + [0, 1, 2].map((i) => line([[18 - 4 * i, 71 + 8 * i], [82 + 4 * i, 71 + 8 * i]], i % 2 ? '#77746c' : '#9e9b91', 7)).join(''),
   // "Loose rock, and the dark beyond it."
   caveDarkMouth: () => caveRock(),
   // "Fresh tracks lead inside."
@@ -322,22 +343,33 @@ const ROOMS = Object.freeze({
   caveSleeperWolf: () => caveRock() + `<ellipse cx="50" cy="84" rx="22" ry="5" fill="#000" opacity="0.4"/><path d="M30 82C28 68 40 62 52 63C66 64 73 72 70 82C60 87 40 87 30 82Z" fill="#6d747c"/><path d="M30 82C28 68 40 62 52 63C44 68 40 76 42 85Z" fill="#8a929a"/>`
     + `<path d="M70 80C62 88 46 88 38 82C48 84 58 82 62 76Z" fill="#565c64"/>` + poly([[36, 80], [46, 72], [52, 76], [48, 83]], '#a3abb3') + poly([[44, 73], [46, 65], [50, 74]], '#8a929a') + line([[42, 78], [46, 77]], '#23262a', 1.4)
     + [[60, 54, 5], [68, 44, 7], [78, 31, 9]].map(([x, y, s]) => line([[x - s / 2, y - s / 2], [x + s / 2, y - s / 2], [x - s / 2, y + s / 2], [x + s / 2, y + s / 2]], '#cfe0ff', 1.6)).join(''),
+  ruinsWardenDoor: () => masonry(8, 8, 84, 84, 5)
+    + poly([[24, 92], [24, 26], [76, 26], [76, 92]], '#444962')
+    + [35, 50, 65].map((x) => circle(x, 54, 5.5, '#2f2948', ' stroke="#c8bcff" stroke-width="2"')).join(''),
+  ruinsCompanyLedger: () => masonry(8, 9, 84, 44, 3) + poly([[5, 54], [88, 48], [96, 87], [9, 91]], '#744e30')
+    + poly([[12, 42], [31, 38], [50, 44], [67, 39], [84, 42], [86, 78], [67, 75], [50, 80], [29, 75], [13, 78]], '#dec38a')
+    + line([[50, 45], [50, 80]], '#835f38', 2) + [51, 60, 69].map((y) => line([[18, y], [43, y + 1]], '#7b5a40', 2) + line([[55, y], [78, y - 1]], '#7b5a40', 2)).join(''),
+  ruinsSealedVault: () => valley('#b0926a', '#715539', '#ffe1a2')
+    + poly([[24, 58], [76, 58], [76, 88], [24, 88]], '#764832') + line([[24, 69], [76, 69]], '#b67b46', 4)
+    + [34, 66].map((x) => line([[x, 58], [x, 88]], '#413e3c', 5)).join('') + circle(50, 72, 4.8, '#d0a24a'),
   ruinsStrongbox: () => masonry(8, 12, 84, 80, 5) + poly([[24, 92], [24, 26], [76, 26], [76, 92]], '#141a18')
     + [31, 40.5, 50, 59.5, 69].map((x) => line([[x, 26], [x, 40]], '#8b929c', 2.6) + poly([[x - 2.4, 39], [x + 2.4, 39], [x, 45]], '#aab2bd')).join('') + line([[24, 33], [76, 33]], '#8b929c', 2.4)
+    + line([[28, 57], [72, 57]], '#bb8154', 4) + candle(38, 55, 6) + circle(57, 51, 5, '#d4a45e')
     + poly([[33, 90], [33, 72], [67, 72], [67, 90]], '#7a5436') + poly([[33, 72], [37, 64], [63, 64], [67, 72]], '#94693f') + line([[33, 72], [67, 72]], '#d9b25a', 2) + line([[42, 65], [42, 90]], '#55595f', 2.4) + line([[58, 65], [58, 90]], '#55595f', 2.4) + circle(50, 76, 3, '#f0c870') + spark(62, 60, 4),
   // The hearts (data/events.js `heart`): the last room of a ruin or a cave.
-  // "The last door: iron, and still shut."
+  // "An iron door stands a hand’s width open."
   ruinsHeartStrongroom: () => masonry(8, 12, 84, 80, 5) + poly([[30, 92], [30, 30], [70, 30], [70, 92]], '#4a4f55') + poly([[50, 92], [50, 30], [70, 30], [70, 92]], '#3a3e44')
     + line([[30, 46], [70, 46]], '#23262a', 3) + line([[30, 76], [70, 76]], '#23262a', 3) + circle(62, 61, 3.2, '#15171a')
-    + [[36, 38], [44, 38], [56, 38], [64, 38], [36, 84], [44, 84], [56, 84], [64, 84]].map(([x, y]) => circle(x, y, 1.6, '#7d848c')).join(''),
-  // "An inner court, open to the sky."
-  ruinsHeartDrillYard: () => `<ellipse cx="50" cy="88" rx="44" ry="7" fill="#6a5a44"/>`
+    + [[36, 38], [44, 38], [56, 38], [64, 38], [36, 84], [44, 84], [56, 84], [64, 84]].map(([x, y]) => circle(x, y, 1.6, '#7d848c')).join('')
+    + poly([[63, 30], [70, 30], [70, 92], [63, 92]], '#17171b') + line([[69, 32], [69, 92], [28, 92]], '#ffd580', 2.2),
+  // "Three practice posts, hacked to the grain."
+  ruinsHeartDrillYard: () => masonry(7, 9, 86, 60, 4) + `<ellipse cx="50" cy="88" rx="44" ry="7" fill="#6a5a44"/>`
     + [[26, 34], [50, 28], [74, 36]].map(([x, top]) => poly([[x - 5, 88], [x - 5, top], [x + 5, top], [x + 5, 88]], '#8a6a44') + poly([[x, 88], [x, top], [x + 5, top], [x + 5, 88]], '#6e5234')
       + line([[x - 5, top + 14], [x + 2, top + 20]], '#3a2a1a', 1.6) + line([[x - 3, top + 30], [x + 5, top + 26]], '#3a2a1a', 1.6) + line([[x - 5, top + 40], [x + 1, top + 46]], '#3a2a1a', 1.6)).join(''),
-  // "Steps going down to still water."
+  // "An iron chain dips into a pool of still water."
   ruinsHeartCistern: () => masonry(6, 8, 88, 40, 3) + poly([[6, 48], [94, 48], [94, 92], [6, 92]], '#0e1a1e')
     + [[10, 48, 34], [18, 56, 26], [26, 64, 18]].map(([x, y, w]) => poly([[x, y], [x + w, y], [x + w, y + 8], [x, y + 8]], '#8a867c') + poly([[x, y + 8], [x + w, y + 8], [x + w, y + 10], [x, y + 10]], '#55524c')).join('')
-    + line([[70, 14], [70, 74]], '#9aa0a6', 1.6) + `<path d="M40 80Q56 76 72 80T96 80M50 88Q64 85 78 88" fill="none" stroke="#5a7a86" stroke-width="1.6" opacity="0.7"/>`,
+    + [0, 1, 2, 3, 4, 5].map((n) => `<ellipse cx="70" cy="${16 + 10 * n}" rx="${n % 2 ? 2 : 4}" ry="7" fill="none" stroke="#bbc3cb" stroke-width="2"/>`).join('') + `<path d="M40 80Q56 76 72 80T96 80M50 88Q64 85 78 88" fill="none" stroke="#5a7a86" stroke-width="1.6" opacity="0.7"/>`,
   // "The sound of water, a long way in."
   caveHeartPool: () => caveRock(false) + `<ellipse cx="50" cy="80" rx="30" ry="9" fill="#2f6f8a"/><ellipse cx="50" cy="80" rx="20" ry="5.4" fill="#8fd6ee" opacity="0.55"/><ellipse cx="50" cy="80" rx="9" ry="2.4" fill="#e8f6ff" opacity="0.8"/>`
     + line([[50, 30], [50, 62]], '#bfe0f4', 1.2, ' opacity="0.5"'),
@@ -390,6 +422,7 @@ export const ROOM_ART_IMAGES = Object.freeze({
   ruinsOssuary: 'ruinsOssuary.webp',
   ruinsSealedDoor: 'ruinsSealedDoor.webp',
   ruinsSentry: 'ruinsSentry.webp',
+  ruinsStrongbox: 'ruinsStrongbox.webp',
   ruinsTowerStair: 'ruinsTowerStair.webp',
   ruinsTrappedWolf: 'ruinsTrappedWolf.webp',
   ruinsWalledGarden: 'ruinsWalledGarden.webp',

@@ -1398,3 +1398,52 @@ button.wake-bar__home:disabled { text-decoration: none; }
   0%, 100% { transform: none; }
   50% { transform: translateY(-0.2rem); }
 }
+
+/* Long enemy names and watchword rewards still fit the smallest phones. */
+.event-dialog[data-site="ruins"] .event-option .chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* A portrait screen keeps the painting above the choices. Short screens already use the side view above. */
+@media (max-width: 959px) and (min-height: 501px) and (pointer: fine), (max-width: 959px) and (min-height: 501px) and (orientation: portrait), (max-width: 959px) and (min-height: 761px) {
+  .event-dialog[data-site="ruins"]:is([data-stage="choose"], [data-stage="outcome"]) .world-dialog__form {
+    --story: clamp(8.5rem, 22vh, 13.5rem);
+    padding-top: var(--story);
+  }
+  .event-dialog[data-site="ruins"]:is([data-stage="choose"], [data-stage="outcome"]) .event-banner {
+    height: calc(var(--story) + 7.5rem);
+  }
+  .event-dialog[data-site="ruins"]:is([data-stage="choose"], [data-stage="outcome"]) .event-banner::after {
+    background: linear-gradient(to bottom, #090a0c26 0%, #090a0c00 calc(var(--story) - 5.5rem), #0c0e10b9 var(--story), #0c0d0ee8 calc(var(--story) + 3.5rem), var(--ink) 100%);
+  }
+}
+/* On wide screens keep the whole subject in view beside the story, even while scrolling through choices. */
+@media (min-width: 960px) and (min-height: 501px) and (pointer: fine), (min-width: 960px) and (min-height: 761px) {
+  .event-dialog[data-site="ruins"]:is([data-stage="choose"], [data-stage="outcome"]) {
+    --art-w: clamp(19rem, 34vw, 28rem);
+    width: min(calc(100vw - 2rem), 65rem);
+  }
+  .event-dialog[data-site="ruins"]:is([data-stage="choose"], [data-stage="outcome"]) .world-dialog__form {
+    position: static;
+    justify-content: flex-start;
+    min-height: min(max(32rem, var(--stage-h, 0px)), 85dvh);
+    max-height: calc(100dvh - 2rem - 2px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1.35rem 1.35rem 1.35rem calc(var(--art-w) + 1rem);
+  }
+  .event-dialog[data-site="ruins"]:is([data-stage="choose"], [data-stage="outcome"]) h2 { margin-top: auto; }
+  .event-dialog[data-site="ruins"]:is([data-stage="choose"], [data-stage="outcome"]) .world-dialog__form::after { content: ""; margin-bottom: auto; }
+  .event-dialog[data-site="ruins"]:is([data-stage="choose"], [data-stage="outcome"]) .event-banner {
+    inset: 5px auto 5px 5px;
+    width: var(--art-w);
+    height: auto;
+  }
+  .event-dialog[data-site="ruins"] .event-banner__art { max-height: none; }
+  .event-dialog[data-site="ruins"]:is([data-stage="choose"], [data-stage="outcome"]) .event-banner::after {
+    background:
+      linear-gradient(to right, transparent 72%, #1214168c 90%, #121416 100%),
+      linear-gradient(to bottom, #0a0b0d80, transparent 28%, transparent 80%, #0a0b0d52);
+  }
+}
