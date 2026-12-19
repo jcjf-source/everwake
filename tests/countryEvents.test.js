@@ -10,7 +10,7 @@ import { WORLD } from '../src/data/expeditionTuning.js';
 import { eventCandidates } from '../src/systems/events.js';
 import { canLeaveBe, siteEventOf, unappliedEffects } from '../src/systems/sites.js';
 import { COUNTRY_AIR, SKIES, skyOf } from '../src/render/sceneArt.js';
-import { EVENT_BANNER_IMAGES, SHARED_BANNERS, eventBannerImage } from '../src/ui/sceneBanner.js';
+import { EVENT_BANNER_IMAGES, SHARED_BANNERS, eventBannerImage, siteBannerImage } from '../src/ui/sceneBanner.js';
 import { createGame } from '../src/core/game.js';
 import { createWorld } from '../src/world/world.js';
 
@@ -66,8 +66,12 @@ test('every lair has its own country’s scene, whatever its tier and the Wake, 
     assert.deepEqual(EVENTS.byId[id].countries, [p.country]);
     assert.equal(canLeaveBe(game, { id, at: p, step: 0 }), p.country !== 'greenwood', id);
   }
-  const collar = eventBannerImage('lairWolfStones');
-  assert.ok(collar && existsSync(new URL(collar)), 'Greymane’s collar has its own illustration');
+  for (const d of LAIR_EVENTS) {
+    const img = eventBannerImage(d.id);
+    assert.ok(img && existsSync(new URL(img)), `${d.id} has its own illustration`);
+  }
+  const lairFallback = siteBannerImage('lair');
+  assert.ok(lairFallback && existsSync(new URL(lairFallback)), 'generic lair fallback banner exists');
 });
 
 test('a scene’s sky leans to its country, and still shows the Wake', () => {
@@ -85,5 +89,5 @@ test('a picture shared with another event is a real one, for a real event with n
     assert.ok(EVENTS.byId[id] && !EVENT_BANNER_IMAGES[id], id);
     assert.ok(EVENT_BANNER_IMAGES[other] && eventBannerImage(id).endsWith(EVENT_BANNER_IMAGES[other]), other);
   }
-  assert.equal(eventBannerImage('ashWalkers'), null);
+  assert.equal(eventBannerImage('ashWarmGround'), null);
 });

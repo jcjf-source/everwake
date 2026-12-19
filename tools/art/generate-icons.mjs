@@ -26,7 +26,14 @@ const ICON_ART_JS = join(ROOT, 'src', 'ui', 'iconArt.js');
 const API_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const API_REVISION = '2026-05-20';
 const REF_FILES = ['standLikeStone.jpg', 'hollowLight.jpg', 'rend.jpg'];
-const ICON_IDS = Object.keys(ICONS);
+const EXTRA_ICON_IDS = [
+  'trophyGreymane', 'trophyRedHart', 'trophyOldSallow', 'trophyBarrowKing',
+  'trophyKilnheart', 'trophyOldWinter', 'trophyPaleMoth',
+  'heartDrift', 'heartStillwater', 'heartHollowLight', 'heartMirefog',
+  'wardCharm', 'relicCase', 'stillFlask',
+];
+const ICON_IDS = [...Object.keys(ICONS), ...EXTRA_ICON_IDS];
+const MANIFEST_ICON_IDS = [...Object.keys(ICONS), ...EXTRA_ICON_IDS.filter((id) => !id.startsWith('trophy'))];
 
 async function loadApiKey() {
   if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY.trim();
@@ -110,7 +117,7 @@ async function syncManifest() {
   const files = (await readdir(OUT_DIR))
     .filter((f) => ['.jpg', '.jpeg', '.png', '.webp'].includes(extname(f).toLowerCase()))
     .sort();
-  const validIds = new Set(ICON_IDS);
+  const validIds = new Set(MANIFEST_ICON_IDS);
   const entries = [];
   for (const file of files) {
     const id = file.slice(0, -extname(file).length);

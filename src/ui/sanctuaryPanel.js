@@ -71,7 +71,7 @@ import { rarityOf, slotOf } from '../data/items.js';
 import { TEMPER_COST } from '../systems/sanctuaryPrep.js';
 import { catchText } from './relicText.js';
 import { chipRow, chipNode, glyphNode, costChip } from './glyphs.js';
-import { itemIcon, relicIcon } from './iconArt.js';
+import { iconImage, heartImage, itemIcon, relicIcon } from './iconArt.js';
 
 /** The tiles' icons: line drawings on a 24-unit square, by the name `reportTiles` gives. */
 const ICONS = Object.freeze({
@@ -116,11 +116,16 @@ function rankMarks(level, max) {
   return marks;
 }
 
-function makeRow({ key, name, details, note, button, headline = null, glyph = null, chips = null, flavour = null, rarity = null, chipsLabel = '', second = null, art, preview, rank }) {
+function makeRow({ key, name, details, note, button, headline = null, glyph = null, chips = null, flavour = null, rarity = null, chipsLabel = '', second = null, art, img = null, preview, rank }) {
   const li = document.createElement('li');
   li.className = 'pack-row upgrade-row';
   li.dataset.action = key.split(':')[0];
-  if (art) {
+  if (img) {
+    const icon = document.createElement('span');
+    icon.className = 'gear-art';
+    icon.innerHTML = `<img src="${img}" alt="" decoding="async" draggable="false">`;
+    li.append(icon);
+  } else if (art) {
     const icon = document.createElement('span');
     icon.className = 'gear-art';
     icon.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${art}</svg>`;
@@ -1149,10 +1154,12 @@ export function createSanctuaryPanel(el, handlers) {
       // What is done goes last: what can still be made is what you came to see.
       ...v.research.projects.filter((p) => !p.def.building).sort((a, b) => Number(a.level >= a.max) - Number(b.level >= b.max)).map((p) => {
         const t = projectRow(p);
+        const art = projectArt(p.id);
+        const img = art ? null : iconImage(p.id);
         return makeRow({
           // The price and any shortfall are visible. The button names the missing materials too.
           key: `research:${p.id}`, name: t.name, details: [], note: '',
-          headline: t.headline, glyph: p.def.tool ? null : 'tool', art: projectArt(p.id),
+          headline: t.headline, glyph: (p.def.tool || img) ? null : 'tool', art, img,
           chips: t.chips, flavour: t.about, rank: p.max > 1 ? p : null,
           button: { text: t.button, label: t.label, disabled: !p.check.ok },
         });
@@ -1258,6 +1265,7 @@ export function createSanctuaryPanel(el, handlers) {
     const owned = h.rows.filter((r) => r.owned).map((r) => makeRow({
       key: `heart:${r.kind}:${r.set ? '0' : '1'}`,
       name: `Heart: ${r.name}`,
+      img: heartImage(r.kind),
       details: [r.text],
       note: r.set ? 'set' : '',
       button: { text: r.set ? 'Take out' : 'Set', label: `${r.set ? 'Take out' : 'Set'} the ${r.name}`, disabled: !r.can },

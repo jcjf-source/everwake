@@ -25,7 +25,7 @@ import { BACKGROUND_BY_ID, DEFAULT_WANDERER } from '../data/wanderer.js';
 import { drawPlayer } from '../render/entityArt.js';
 import { drawWandererPortrait } from '../render/wandererPortrait.js';
 import { TROPHIES_HEADING } from './spoils.js';
-import { trophyIcon } from './trophyArt.js';
+import { trophyIcon, trophyImage } from './trophyArt.js';
 
 const PORTRAIT = Object.freeze({ width: 136, height: 196 });
 
@@ -371,7 +371,17 @@ export function createInventoryPanel(el, handlers) {
       li.dataset.trophy = t.id;
       const pic = part('pack-medallion pack-medallion--md pack-medallion--round');
       pic.setAttribute('aria-hidden', 'true');
-      pic.innerHTML = iconSvg(trophyIcon(t.id), 'pack-medallion__svg');
+      const url = trophyImage(t.id);
+      if (url) {
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = '';
+        img.decoding = 'async';
+        img.draggable = false;
+        pic.append(img);
+      } else {
+        pic.innerHTML = iconSvg(trophyIcon(t.id), 'pack-medallion__svg');
+      }
       li.append(pic, part('pack-trophy__name', t.name), part('pack-trophy__about', t.about));
       if (t.isNew) { li.dataset.new = ''; li.append(part('pack-tile__new', 'New')); }
       return li;

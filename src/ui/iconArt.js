@@ -465,6 +465,10 @@ export const ICON_ART_IMAGES = Object.freeze({
   haresFoot: 'haresFoot.webp',
   hatchet: 'hatchet.webp',
   healingPotion: 'healingPotion.webp',
+  heartDrift: 'heartDrift.webp',
+  heartHollowLight: 'heartHollowLight.webp',
+  heartMirefog: 'heartMirefog.webp',
+  heartStillwater: 'heartStillwater.webp',
   herbPatch: 'herbPatch.webp',
   herbs: 'herbs.webp',
   hideVest: 'hideVest.webp',
@@ -491,6 +495,7 @@ export const ICON_ART_IMAGES = Object.freeze({
   quarterstaff: 'quarterstaff.webp',
   rations: 'rations.webp',
   redThread: 'redThread.webp',
+  relicCase: 'relicCase.webp',
   ringMail: 'ringMail.webp',
   room: 'room.webp',
   scaleCoat: 'scaleCoat.webp',
@@ -499,6 +504,7 @@ export const ICON_ART_IMAGES = Object.freeze({
   smokePot: 'smokePot.webp',
   spear: 'spear.webp',
   standingStone: 'standingStone.webp',
+  stillFlask: 'stillFlask.webp',
   stillHourglass: 'stillHourglass.webp',
   stillwaterSample: 'stillwaterSample.webp',
   stone: 'stone.webp',
@@ -507,6 +513,7 @@ export const ICON_ART_IMAGES = Object.freeze({
   torch: 'torch.webp',
   twinFang: 'twinFang.webp',
   twinWick: 'twinWick.webp',
+  wardCharm: 'wardCharm.webp',
   wardedCloak: 'wardedCloak.webp',
   wardensRod: 'wardensRod.webp',
   wardensSeal: 'wardensSeal.webp',
@@ -524,6 +531,16 @@ export function iconImage(id) {
   const file = ICON_ART_IMAGES[id] ?? ICON_ART_IMAGES[baseOf(id)];
   return file ? new URL(`../../assets/icons/${file}`, import.meta.url).href : null;
 }
+
+const HEART_ICON_KEYS = Object.freeze({
+  drift: 'heartDrift',
+  stillwater: 'heartStillwater',
+  hollowLight: 'heartHollowLight',
+  mirefog: 'heartMirefog',
+});
+
+/** Resolved URL for anomaly Heart `kind`'s painted icon, or null if unavailable. */
+export const heartImage = (kind) => iconImage(HEART_ICON_KEYS[kind]);
 
 /** Raster <img> markup when `id` has an illustrated icon, otherwise the fallback SVG element. */
 export function iconMarkup(id, fallbackInner, cls = 'icon-art') {

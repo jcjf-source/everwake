@@ -4,7 +4,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ICONS, itemIcon, nodeIcon, relicIcon, bundleIcon, iconSvg, roomIcon, ROOM_ICON_IDS } from '../src/ui/iconArt.js';
+import { existsSync } from 'node:fs';
+import { ICONS, iconImage, heartImage, itemIcon, nodeIcon, relicIcon, bundleIcon, iconSvg, roomIcon, ROOM_ICON_IDS } from '../src/ui/iconArt.js';
+import { HEARTS } from '../src/data/anomalies.js';
 import { EVENTS } from '../src/data/events.js';
 import { POI_TYPES } from '../src/data/pois.js';
 import { NODE_KINDS } from '../src/data/resources.js';
@@ -59,5 +61,16 @@ test('every room the way on can lead to has its own picture, matching its line',
     const svg = roomIcon(id);
     assert.ok(!/NaN|undefined|Infinity/.test(svg), id);
     assert.ok(!/url\(#(?!ca-)/.test(svg), `${id}: only the shared gradients`);
+  }
+});
+
+test('every anomaly Heart and non-atlas research project has painted icon art on disk', () => {
+  for (const kind of Object.keys(HEARTS)) {
+    const url = heartImage(kind);
+    assert.ok(url && existsSync(new URL(url)), `heart ${kind}`);
+  }
+  for (const id of ['wardCharm', 'relicCase', 'stillFlask']) {
+    const url = iconImage(id);
+    assert.ok(url && existsSync(new URL(url)), `project ${id}`);
   }
 });
