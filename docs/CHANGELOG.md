@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The sim bots sing
+- **The expedition bots follow calls.** In good health they walk to a wonder they've heard, through the mist, and play it by its answer (so faster than a player). They sing a fight song before a hard fight, and Hartstride, Reedveil or Nightbloom with a voice to spare. They weigh the costs on the pieces the wonders leave. `npm run sim` reports wonders answered, songs and voices, songs sung, fights under a song and the pieces left; `--baseline` compares them.
+- **The battle lab** (`sim:battles -- --riders`) measures the fight songs, each verse and Starfire on the Gambler's knuckle, and gives the pieces the land made their slot rows.
+- 12 seeds × 6 expeditions, against main: a first song by expedition 1 for greedy and rusher bots (3 for cautious). Greedy defeats fell from 25% to 18%; rusher defeats rose from 42% to 49%, with fewer seals broken. The wonders left 31 pieces over 36 runs.
+
 ### What the wonders leave, and other verses
 From the loot panels (`claude/loot-variety-vote.md`, `claude/loot-wildsongs-vote.md` in the project): the affix pool is small and songs outweigh loot. (A fight song still adds to the gear worn: a Gambler's knuckle and Starfire stack, by the owner's choice.)
 - **What the wonders leave:** once a song is at rank II, the next answers in its country each leave one piece made by the land (nine in all, one to three a country): never rolled, no affixes, not tempered, epic, each a bargain shaped like its wonder (a strong line and a cost from the relics' catches, now open to gear: slower first turn, less block, harder blows, starting bleeding, louder loud cards). Counted from the answered grounds, so nothing new is saved. The gift is held up like a fight's spoils.

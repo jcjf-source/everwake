@@ -15,7 +15,8 @@
  *                                       for every fight; --no-build for the word without the build; --save f / --load f to keep
  *                                       the fights' costs and refit the word against them without playing them again
  *   npm run sim:battles -- --gear       what rolled gear is worth (see GEAR_KITS), then step 4's rows (--riders)
- *   npm run sim:battles -- --riders     only step 4's rows: each weapon, rider, link and legendary, a bleedPlus
+ *   npm run sim:battles -- --riders     only step 4's rows: each weapon, rider, link and legendary (and the pieces the
+ *                                       wonders leave, the fight songs and their verses: SONG_ROWS), a bleedPlus
  *                                       kit, a Rend deck, the Kindled cards against their bases, and combinations
  *                                       (RIDER_ROWS, COMBO_ROWS), with a standard error on each cut; 100 seeds
  *                                       unless --seeds; --bot neutral to play them with another bot; --adaptive
@@ -67,6 +68,7 @@ import { itemDef } from '../../src/data/items.js';
 import { rollGear } from '../../src/data/gearLoot.js';
 import { GEAR_AFFIXES, GEAR_AFFIX_IDS, ONCE_RULES } from '../../src/data/gearAffixes.js';
 import { ITEMS, LEGENDARY_IDS } from '../../src/data/items.js';
+import { WILDSONGS } from '../../src/data/wildsongs.js';
 import { PLAYER_BASE } from '../../src/entities/player.js';
 import { MAX_RULE } from '../../src/systems/battle.js';
 import { hashInts } from '../../src/core/rng.js';
@@ -577,6 +579,24 @@ const BUILD_ROWS = Object.freeze(BUILDS.flatMap(([name, build, ids]) => [
   [`${name} build`, build],
   ...ids.map((id) => [`  ${id} (${name} build)`, { ...build, pieces: build.pieces.map((p, i) => (i === SLOT_AT[ITEMS[id].kind] ? id : p)), against: `${name} build` }]),
 ]));
+/**
+ * The fight songs (Wildsongs, data/wildsongs.js) as one fight's rules on top of the plain kit, each rank, against the
+ * plain kit; each piece the land made that carries a verse (data/items/landmade.js), sung as that verse at rank II,
+ * against the same piece with no song; and Starfire II over the Gambler's knuckle, against the knuckle (they stack).
+ * The pieces the land made are measured alone in their slot's rows above (BASE_PIECES).
+ */
+const songOf = (pieces, country, rank) => pieces.map(itemDef).find((d) => d.verse?.song === country)?.verse.ranks[rank - 1] ?? WILDSONGS[country].battle[rank - 1];
+const FIGHT_SONGS = Object.freeze(Object.keys(WILDSONGS).filter((c) => WILDSONGS[c].battle));
+const SONG_ROWS = Object.freeze([
+  ...FIGHT_SONGS.flatMap((c) => [1, 2].map((rank) => [`song: ${WILDSONGS[c].song} ${'I'.repeat(rank)}`, { pieces: PLAIN_KIT, song: songOf(PLAIN_KIT, c, rank) }])),
+  ...Object.keys(ITEMS).filter((id) => ITEMS[id].verse).flatMap((id) => {
+    const pieces = swapped(ITEMS[id].kind, id);
+    const c = ITEMS[id].verse.song;
+    return [[`  (${id}, no song)`, { pieces }], [`verse: ${id} II`, { pieces, song: songOf(pieces, c, 2), against: `  (${id}, no song)` }]];
+  }),
+  ['  (gamblersKnuckle, no song)', { pieces: swapped('charm', 'gamblersKnuckle') }],
+  ['song: Starfire II, knuckle', { pieces: swapped('charm', 'gamblersKnuckle'), song: WILDSONGS.ashlands.battle[1], against: '  (gamblersKnuckle, no song)' }],
+]);
 const BANDS = Object.freeze({ rider: [2, 6], link: [3, 8], legendary: [6, 15] });
 /**
  * The bot for step 4's rows: the plain reader (health counts double), not the neutral style. The neutral style
@@ -594,9 +614,11 @@ const botArg = () => { const at = process.argv.indexOf('--bot'); return at > 0 ?
 const RIDER_FOES = Object.freeze([...MASTERY_FOES, ['mid', ['bear!vengeful']], ['mid', ['skeleton!warded']]]);
 
 /** A kit's fights (pool.mjs jobs): every RIDER_FOES fight and seed (from + 1…seeds), in order, by `bot`. */
-function kitJobs(pieces, cards, seeds, items, bot, from = 0) {
+function kitJobs(pieces, cards, seeds, items, bot, from = 0, song = null) {
   const player = wearing(pieces, items);
   if (cards) for (const [id, k] of Object.entries(cards)) player.cards[id] = (player.cards[id] ?? 0) + k;
+  // A fight song sung for the fight: its rules add to the gear's, as systems/battleFlow.js battleRulesOf adds them.
+  if (song) for (const [k, n] of Object.entries(song)) player.rules[k] = Math.min(MAX_RULE, (player.rules[k] ?? 0) + n);
   return RIDER_FOES.flatMap(([tier, foes]) => seedList(seeds, from).map((s) => [bot, player, tier, foes, s * SEED_STEP]));
 }
 /**
@@ -621,7 +643,7 @@ function kitCosts(jobs, results) {
  * Rows that make the same wanderer (a rider row and a combo's base, say) play their fights once.
  */
 async function kitsCosts(kits, seeds, items, bot, from = 0) {
-  const jobs = kits.map(([pieces, cards]) => kitJobs(pieces, cards, seeds, items, bot, from));
+  const jobs = kits.map(([pieces, cards, song]) => kitJobs(pieces, cards, seeds, items, bot, from, song));
   const first = new Map();
   const own = jobs.map((j, i) => {
     const key = JSON.stringify(j[0][1]);
@@ -688,7 +710,7 @@ async function adaptiveCosts(rows, most, items, bot) {
     const play = new Set();
     for (const i of open) for (let j = i; j !== null && !play.has(j); j = baseOf(j)) play.add(j);
     const list = [...play].sort((a, b) => a - b);
-    const got = await kitsCosts(list.map((i) => [rows[i][1].pieces, rows[i][1].cards]), to, items, bot, from);
+    const got = await kitsCosts(list.map((i) => [rows[i][1].pieces, rows[i][1].cards, rows[i][1].song]), to, items, bot, from);
     for (const [k, i] of list.entries()) {
       const { costs, bar } = got[k];
       const own = played[i];
@@ -714,8 +736,8 @@ async function riderTable(seeds, items, bot, adaptive = false) {
   console.log(`fights: the mastery fights and ${RIDER_FOES.length - MASTERY_FOES.length} elites. cost: health lost plus healing used, as a share of starting health (a loss counts 150%), the mean; cut: what the row saves against the plain kit (a link: against its rider alone; kindled: against two of its base), in points, ± one standard error (paired by fight and seed). band: ok inside; LOW/HIGH more than 2 SE outside; ~ outside but within the noise${adaptive ? '. seeds: what the row played' : ''}`);
   console.log(`${pad('row', 34)}${pad('won', 6)}${pad('cost', 8)}${pad('cut ± se', 14)}${pad('band', 12)}${adaptive ? pad('seeds', 7) : ''}skill/turn  guard/turn  kept/turn  energy left  kindled/fight`);
   const runs = {};
-  const rows = [...RIDER_ROWS, ...COMBO_ROWS, ...BUILD_ROWS];
-  const played = adaptive ? await adaptiveCosts(rows, seeds, items, bot) : await kitsCosts(rows.map(([, row]) => [row.pieces, row.cards]), seeds, items, bot);
+  const rows = [...RIDER_ROWS, ...COMBO_ROWS, ...BUILD_ROWS, ...SONG_ROWS];
+  const played = adaptive ? await adaptiveCosts(rows, seeds, items, bot) : await kitsCosts(rows.map(([, row]) => [row.pieces, row.cards, row.song]), seeds, items, bot);
   for (const [i, [label, row]] of rows.entries()) {
     const { costs, bar } = played[i];
     runs[label] = played[i];

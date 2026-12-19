@@ -175,6 +175,14 @@ function report(records, opts) {
     lines.push(`keeper fights: ${keepers.map((t) => `${t} ${count(keeperFights, (b) => b.enemies.includes(t))} (${tally(keeperFights.filter((b) => b.enemies.includes(t)).map((b) => b.outcome))})`).join('; ') || 'none'}`
       + (keeperFights.length ? `; health at their start ${median(keeperFights.map((b) => b.health))} of ${median(keeperFights.map((b) => b.maxHealth))}, Wake ${median(keeperFights.map((b) => b.wake))} (medians)` : ''));
     const wardenFights = battles.filter((b) => b.enemies.some((t) => ENEMY_TYPES[t]?.guardian));
+    // Wildsongs: the wonders answered, songs and voices by expedition, what was sung, and the pieces the land made.
+    const songsBy = byNumber.map((n) => `${n}: ${median(done.filter((r) => r.number === n).map((r) => r.songs?.length ?? 0))}`);
+    const firstSong = firstAt((r) => (r.songs?.length ?? 0) > 0);
+    const firstII = firstAt((r) => (r.songsII?.length ?? 0) > 0);
+    lines.push(`Wildsongs: wonders answered an expedition ${mean(done.map((r) => r.answered ?? 0))} (mean); songs known by expedition (median): ${songsBy.join(', ')}; `
+      + `a first song in ${firstSong.length} of ${runs.length} runs (by expedition ${median(firstSong)}), a rank II in ${firstII.length} (by ${median(firstII)}); voices at the end ${tally(lasts.map((r) => r.voices ?? 0))}`);
+    lines.push(`songs sung: ${tally(done.flatMap((r) => Object.entries(r.sung ?? {}).flatMap(([c, k]) => Array(k).fill(c))))}; fights under a fight song ${count(battles, (b) => b.song)} of ${battles.length} (${tally(battles.filter((b) => b.song).map((b) => b.outcome))})`);
+    lines.push(`left by the wonders: ${tally(done.flatMap((r) => r.gifts ?? []))}; worn at the end of a run: ${tally(lasts.flatMap((r) => r.wornGifts ?? []))}`);
     lines.push(`the stair: open in ${opened.length} of ${runs.length} runs (from expedition ${median(opened)}, median); Stair-warden fights ${wardenFights.length} (${tally(wardenFights.map((b) => b.outcome))})`
       + (wardenFights.length ? `; health at their start ${median(wardenFights.map((b) => b.health))} of ${median(wardenFights.map((b) => b.maxHealth))}, Wake ${median(wardenFights.map((b) => b.wake))} (medians)` : ''));
   }
@@ -206,6 +214,8 @@ function headline(all) {
     ['seals broken at the end (mean of runs)', avg(runs.map((run) => run.at(-1)?.seals ?? 0))],
     ['stair open at the end, % of runs', share(runs, (run) => !!run.at(-1)?.stairOpen)],
     ['expedition the stair opened (median)', mid(runs.map((run) => run.find((r) => r.stairOpen)?.number ?? NaN))],
+    ['wonders answered an expedition (mean)', avg(done.map((r) => r.answered ?? 0))],
+    ['songs known at the end (mean of runs)', avg(runs.map((run) => run.at(-1)?.songs?.length ?? 0))],
   ];
 }
 
