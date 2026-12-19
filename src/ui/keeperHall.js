@@ -5,8 +5,12 @@
  */
 import { onFrame } from '../core/frameTurn.js';
 import { ASPECT_IDS, ENEMY_TYPES } from '../data/enemies.js';
+import { cardAs } from '../data/battleCards.js';
+import { cardImage } from './cardArt.js';
 import { MARK_PATH } from './bossStage.js';
 import { THREAT_TEXT } from './enemyText.js';
+import { cardFaceOf } from './eventText.js';
+import { createCardFace } from './cardFace.js';
 import { crossingFrame, gateFrame, hallFrame } from '../render/keeperHall.js';
 
 const PLACES = {
@@ -65,7 +69,129 @@ export function createKeeperHall(dialog, hooks) {
   const canvas = stage.querySelector('canvas');
   const advance = el('advance');
   const watch = el('watch');
+  const ready = el('ready');
+  const readyCount = el('ready-count');
+  const readyTray = el('tray');
+  const readyChips = el('chips');
+  const readyMsg = el('ready-msg');
   let gl, scene, pending = false, dirty = false, last = 0;
+
+  // Hover/focus card preview popover for deck chips inside the keeper hall.
+  const cardPop = document.createElement('div');
+  cardPop.className = 'pack-card-pop';
+  cardPop.hidden = true;
+  dialog.append(cardPop);
+
+  const hideCardPop = () => { cardPop.hidden = true; cardPop.replaceChildren(); };
+  function showCardPop(chip) {
+    const id = chip.dataset.cardPreview;
+    if (!id) return;
+    const face = cardFaceOf(id, { honed: chip.dataset.cardHoned === 'true' });
+    if (!face) return;
+    const cardEl = createCardFace(face);
+    cardEl.setAttribute('aria-hidden', 'true');
+    cardPop.replaceChildren(cardEl);
+    cardPop.hidden = false;
+    cardPop.style.left = '0px';
+    cardPop.style.top = '0px';
+    const rect = chip.getBoundingClientRect();
+    const base = cardPop.getBoundingClientRect();
+    const pad = 10;
+    const vx = Math.max(pad, Math.min(rect.left + (rect.width - base.width) / 2, window.innerWidth - base.width - pad));
+    let vy = rect.top - base.height - 10;
+    if (vy < pad) vy = rect.bottom + 10;
+    cardPop.style.left = `${Math.round(vx - base.left)}px`;
+    cardPop.style.top = `${Math.round(vy - base.top)}px`;
+  }
+
+  function makeChip(id, { count = 1, honed = false, mastered = false, action = 'set' } = {}) {
+    const face = cardFaceOf(id, { honed });
+    const def = cardAs(id, honed);
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = `pack-chip${action === 'back' ? ' pack-chip--aside' : ''}`;
+    chip.dataset.art = face?.art ?? 'trick';
+    chip.dataset.cardPreview = id;
+    if (honed) chip.dataset.cardHoned = 'true';
+    chip.dataset.hallAside = action;
+    chip.setAttribute('aria-label', `${def?.name ?? id}${count > 1 ? ` ×${count}` : ''}. ${action === 'set' ? 'Tap to set aside.' : 'Tap to bring back.'}`);
+    const stripe = document.createElement('span');
+    stripe.className = 'pack-chip__stripe';
+    chip.append(stripe);
+    const imgUrl = cardImage(id);
+    if (imgUrl) {
+      const img = document.createElement('img');
+      img.className = 'pack-chip__thumb';
+      img.src = imgUrl;
+      img.alt = '';
+      img.decoding = 'async';
+      img.draggable = false;
+      chip.append(img);
+    }
+    const name = document.createElement('span');
+    name.className = 'pack-chip__name';
+    name.textContent = def?.name ?? id;
+    chip.append(name);
+    if (count > 1) {
+      const qty = document.createElement('span');
+      qty.className = 'pack-chip__qty';
+      qty.textContent = `×${count}`;
+      chip.append(qty);
+    }
+    if (mastered) {
+      const star = document.createElement('span');
+      star.className = 'pack-chip__star';
+      star.textContent = '★';
+      chip.append(star);
+    }
+    return chip;
+  }
+
+  function renderReady() {
+    if (!ready) return;
+    if (!scene || !scene.inside || scene.pass || !hooks.deckView) {
+      ready.hidden = true;
+      return;
+    }
+    const v = hooks.deckView();
+    const aside = v.aside ?? [];
+    const asideMax = v.asideMax ?? 3;
+    const deckMap = new Map(v.deck.map((c) => [c.id, c]));
+    ready.hidden = false;
+    readyCount.textContent = `${v.deckSize} ${v.deckSize === 1 ? 'card' : 'cards'} in play`;
+
+    const head = document.createElement('div');
+    head.className = 'pack-tray__head';
+    const title = document.createElement('span');
+    title.className = 'pack-tray__title';
+    title.textContent = 'Set aside';
+    const cnt = document.createElement('span');
+    cnt.className = `pack-tray__count${aside.length >= asideMax ? ' is-full' : ''}`;
+    cnt.textContent = `${aside.length} / ${asideMax}`;
+    head.append(title, cnt);
+
+    const slots = document.createElement('div');
+    slots.className = 'pack-tray__slots';
+    for (let i = 0; i < asideMax; i++) {
+      const slot = document.createElement('div');
+      slot.className = 'pack-tray__slot';
+      const id = aside[i];
+      if (!id) slot.textContent = 'Empty';
+      else {
+        const live = deckMap.get(id);
+        slot.append(makeChip(id, { honed: !!live?.honed, mastered: !!live?.mastered, action: 'back' }));
+      }
+      slots.append(slot);
+    }
+    const hint = document.createElement('p');
+    hint.className = 'pack-tray__hint';
+    hint.textContent = aside.length
+      ? 'Tap a card here to bring it back. Tap a card in your deck to set it aside.'
+      : 'Tap a card in your deck to leave it out of your next fights. You can bring it back here.';
+    readyTray.replaceChildren(head, slots, hint);
+
+    readyChips.replaceChildren(...v.deck.map((c) => makeChip(c.id, { count: c.count, honed: c.honed, mastered: c.mastered, action: 'set' })));
+  }
   const request = () => {
     if (!pending && dialog.open) { pending = true; onFrame(paint); }
   };
@@ -140,6 +266,8 @@ export function createKeeperHall(dialog, hooks) {
     advance.textContent = view.action;
     advance.disabled = view.locked;
     el('pack').hidden = !!pass || !inside;
+    if (readyMsg) { readyMsg.textContent = ''; readyMsg.classList.remove('is-refused'); }
+    renderReady();
     if (!dialog.open) dialog.showModal();
     dialog.querySelector('.keeper-hall__copy').scrollTop = 0;
     el('title').focus({ preventScroll: true });
@@ -147,6 +275,7 @@ export function createKeeperHall(dialog, hooks) {
   }
 
   function close() {
+    hideCardPop();
     scene = null;
     dialog.close();
   }
@@ -180,5 +309,36 @@ export function createKeeperHall(dialog, hooks) {
     close();
     hooks.pack(site);
   });
+  if (ready) {
+    ready.addEventListener('pointerover', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const chip = e.target.closest('button[data-card-preview]');
+      if (chip) showCardPop(chip);
+    });
+    ready.addEventListener('pointerout', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      if (e.target.closest('button[data-card-preview]')) hideCardPop();
+    });
+    ready.addEventListener('focusin', (e) => {
+      const chip = e.target.closest('button[data-card-preview]');
+      if (chip) showCardPop(chip);
+    });
+    ready.addEventListener('focusout', hideCardPop);
+    ready.addEventListener('click', (e) => {
+      const chip = e.target.closest('button[data-hall-aside]');
+      if (!chip || !scene || !hooks.setAside) return;
+      hideCardPop();
+      const res = hooks.setAside(chip.dataset.cardPreview, chip.dataset.hallAside === 'set');
+      if (readyMsg) {
+        readyMsg.textContent = res.text;
+        readyMsg.classList.toggle('is-refused', !res.ok);
+      }
+      if (hooks.refreshSite) scene.site = hooks.refreshSite(scene.site);
+      const view = hallReading(scene.site, scene.inside, scene.pass);
+      scene.view = view;
+      el('foe').textContent = view.foe;
+      renderReady();
+    });
+  }
   return { show, setQuality(profile) { gl?.setQuality(profile); repaint(); } };
 }

@@ -8,8 +8,9 @@ import { hex } from '../src/world/hex.js';
 import { BATTLE_CARDS, TECHNIQUE_IDS, TECHNIQUES_START, RARITIES, cardTags } from '../src/data/battleCards.js';
 import { EVENTS } from '../src/data/events.js';
 import {
-  MIN_DECK, deckCards, deckList, deckSize, drawDeckPick, takeDeckChoice, honeable, cuttable, isHoned,
+  MIN_DECK, ASIDE_MAX, deckCards, deckList, deckSize, drawDeckPick, takeDeckChoice, honeable, cuttable, isHoned,
   knownTechniques, learnableTechniques, teachTechnique, deckProblem, techniquesProblem, deckChoiceProblem, deckBuilds, buildLean,
+  asideList, asidePlace, checkSetAside, activeDeckBuilds,
 } from '../src/systems/deck.js';
 import { drawPick, choiceKind, takeChoice, pickContextOf } from '../src/systems/rewards.js';
 import { scenePick, sceneProblem } from '../src/systems/sites.js';
@@ -271,5 +272,94 @@ test('saves: the run deck, the techniques known and a spoils pick under way all 
   bad((d) => { d.scene.pick.choices = [{ technique: 'slash' }]; }, /technique/);
   bad((d) => { d.scene.stage = 'choose'; }, /spoils/);
   assert.equal(deckProblem({ techniques: [], honed: [], cut: {} }), null);
+  assert.equal(deckProblem({ techniques: [], honed: [], cut: {}, aside: ['slash'] }), null);
+  assert.match(deckProblem({ techniques: [], honed: [], cut: {}, aside: ['slash', 'slash', 'slash', 'slash'] }), /set-aside/);
+  assert.match(deckProblem({ techniques: [], honed: [], cut: {}, aside: ['fireFlask'] }), /set-aside/);
   assert.equal(techniquesProblem([...TECHNIQUES_START]), null);
+});
+
+test('set aside: allowed at camp, attuned waystone, sanctuary or keep; capped at 3 and MIN_DECK; undoable and saved', () => {
+  const { game, world } = asciiGame([
+    'S . . . . . .',
+    '. . . . . . .',
+    '. . . . . . .',
+  ]);
+  world.setPoi(hex(4, 0), 'camp', 1, 'Old camp');
+  world.setPoi(hex(6, 0), 'waystone', 1, 'North stone');
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+
+  // Starting on sanctuary: allowed.
+  assert.equal(asidePlace(game)?.kind, 'sanctuary');
+  const startSize = deckSize(game);
+  const startSlash = deckCards(game).slash;
+  assert.ok(startSlash >= 2 && startSize >= MIN_DECK + 3);
+
+  // Setting a card aside takes 0 turns and reduces the active deck.
+  const turn0 = game.clock.turn;
+  let r = turns.perform(game, { type: 'setAside', card: 'slash', aside: true });
+  assert.equal(r.ok, true);
+  assert.equal(game.clock.turn, turn0);
+  assert.equal(deckSize(game), startSize - 1);
+  assert.equal(deckCards(game).slash, startSlash - 1);
+  assert.deepEqual(asideList(game), ['slash']);
+  assert.match(describeEvent(r.events[0]), /set aside/i);
+
+  // Save round-trip preserves set-aside cards (using a real seeded world).
+  const rw = createWorld('everwake', 16);
+  const rg = createGame(rw);
+  assert.equal(turns.perform(rg, { type: 'setAside', card: 'slash', aside: true }).ok, true);
+  const saved = serializeGame(rg);
+  assert.deepEqual(saved.player.deck.aside, ['slash']);
+  const restored = restoreGame(saved, { radius: 16, makeWorld: () => rw });
+  assert.ok(restored.ok, restored.error);
+  assert.deepEqual(asideList(restored.game), ['slash']);
+  assert.equal(deckSize(restored.game), deckSize(rg));
+
+  // Move onto open road: locked, but set-aside card stays out of the deck.
+  game.player.position = hex(2, 0);
+  assert.equal(asidePlace(game), null);
+  assert.equal(checkSetAside(game, 'brace', true).reason, 'notHere');
+  assert.equal(checkSetAside(game, 'slash', false).reason, 'notHere');
+  assert.deepEqual(asideList(game), ['slash']);
+
+  // Move to unattuned waystone: still locked; once attuned: unlocked.
+  game.player.position = hex(6, 0);
+  assert.equal(asidePlace(game), null);
+  game.progress.attuned = [hex(6, 0)];
+  assert.equal(asidePlace(game)?.kind, 'waystone');
+
+  // Move to camp: unlocked. Add a technique so offer-lean vs in-play builds can be checked.
+  game.player.position = hex(4, 0);
+  assert.equal(asidePlace(game)?.kind, 'camp');
+  takeDeckChoice(game, { technique: 'rend' });
+  assert.equal(deckBuilds(game).bleed, 1);
+
+  // Set aside Rend + Brace (reaches cap of 3); 4th is refused.
+  assert.equal(turns.perform(game, { type: 'setAside', card: 'rend', aside: true }).ok, true);
+  assert.equal(turns.perform(game, { type: 'setAside', card: 'brace', aside: true }).ok, true);
+  assert.equal(asideList(game).length, ASIDE_MAX);
+  assert.equal(turns.perform(game, { type: 'setAside', card: 'brace', aside: true }).reason, 'asideFull');
+
+  // Offer lean still counts set-aside Rend; activeDeckBuilds shows bleed 0 of 1.
+  assert.equal(deckBuilds(game).bleed, 1);
+  const bleedRow = activeDeckBuilds(game).find((b) => b.tag === 'bleed');
+  assert.deepEqual(bleedRow, { tag: 'bleed', active: 0, total: 1 });
+
+  // Bringing Rend back restores it to the active deck.
+  r = turns.perform(game, { type: 'setAside', card: 'rend', aside: false });
+  assert.equal(r.ok, true);
+  assert.equal(deckCards(game).rend, 1);
+  assert.match(describeEvent(r.events[0]), /back in your deck/i);
+
+  // inventoryView exposes aside state and active builds.
+  const v = inventoryView(game);
+  assert.equal(v.asideMax, ASIDE_MAX);
+  assert.equal(v.asidePlace?.kind, 'camp');
+  assert.deepEqual(v.aside, ['slash', 'brace']);
+
+  // Cutting the last copy of a set-aside card prunes it from aside.
+  takeDeckChoice(game, { cut: 'slash' });
+  takeDeckChoice(game, { cut: 'slash' });
+  takeDeckChoice(game, { cut: 'slash' });
+  assert.equal(asideList(game).includes('slash'), false);
 });

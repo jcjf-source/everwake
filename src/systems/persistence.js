@@ -136,7 +136,7 @@ export function serializeGame(game, { savedAt = new Date().toISOString() } = {})
       pouch: (p.pouch ?? []).map((c) => ({ id: c.id, charges: c.charges })),
       ...(p.spare?.length ? { spare: p.spare.map((c) => ({ id: c.id, charges: c.charges })) } : {}),
       relics: (p.relics ?? []).map((r) => ({ id: r.id, slotted: r.slotted })),
-      deck: { techniques: [...(p.deck?.techniques ?? [])], honed: [...(p.deck?.honed ?? [])], cut: { ...(p.deck?.cut ?? {}) } },
+      deck: { techniques: [...(p.deck?.techniques ?? [])], honed: [...(p.deck?.honed ?? [])], cut: { ...(p.deck?.cut ?? {}) }, ...(p.deck?.aside?.length ? { aside: [...p.deck.aside] } : {}) },
     },
     expedition: clone(game.expedition),
     battle: game.battle ? game.battle.serialize() : null,

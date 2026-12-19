@@ -370,6 +370,11 @@ export function runCardsFor(player) {
     if (cards[id] === 0) delete cards[id];
   }
   for (const id of player.deck?.techniques ?? []) cards[id] = (cards[id] ?? 0) + 1;
+  for (const id of player.deck?.aside ?? []) {
+    if (!cards[id]) continue;
+    cards[id] -= 1;
+    if (cards[id] <= 0) delete cards[id];
+  }
   return cards;
 }
 

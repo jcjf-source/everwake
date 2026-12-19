@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · Set cards aside</title>
+<link rel="icon" href="../../../../favicon.svg">
+<link rel="stylesheet" href="../../../../css/tokens.css">
+<style>
+  :root {
+    --card-face: #d8dee3;
+    --card-ink: #1d2125;
+    --seal: #f59e67;
+    --root: '../../../../';
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: radial-gradient(ellipse at 30% 20%, #1e2429, #0c0e10 70%);
+    color: var(--cream-100);
+    font: 500 1rem/1.5 var(--font-ui);
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+  }
+  button { font: inherit; color: inherit; }
+
+  /* ------------------------------------------------ Mockup chrome (not game UI) */
+  .mock-bar {
+    display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;
+    padding: 0.45rem 0.8rem;
+    background: #08090b; border-bottom: 1px dashed #3b424b;
+    font: 600 0.74rem/1.3 var(--font-mono);
+  }
+  .mock-bar__title { color: var(--fog); letter-spacing: 0.1em; text-transform: uppercase; margin-right: 0.3rem; }
+  .mock-tab {
+    cursor: pointer; padding: 0.3rem 0.55rem; border-radius: 3px;
+    background: #15181b; border: 1px solid #2c3238; color: var(--fog);
+  }
+  .mock-tab[aria-pressed="true"] { color: #101416; background: var(--frost-300); border-color: var(--frost-300); }
+  .mock-tab:hover { border-color: var(--frost-300); }
+  .mock-sep { width: 1px; height: 1.3rem; background: #2c3238; }
+  .mock-spacer { flex: 1; }
+
+  .mock-notes {
+    position: fixed; left: 1rem; bottom: 1rem; z-index: 40;
+    width: min(23rem, calc(100vw - 2rem));
+    background: #fdf6d8; color: #2b2615;
+    border-radius: 4px; box-shadow: 0 8px 30px #000a;
+    font: 500 0.82rem/1.45 var(--font-ui);
+    padding: 0.7rem 0.9rem;
+  }
+  .mock-notes[hidden] { display: none; }
+  .mock-notes__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.45rem; font-weight: 800; letter-spacing: 0.04em; }
+  .mock-notes__close { cursor: pointer; background: none; border: 0; color: inherit; font-weight: 800; padding: 0 0.25rem; }
+  .mock-notes ul { margin: 0; padding: 0 0 0 1.2rem; }
+  .mock-notes li + li { margin-top: 0.3rem; }
+
+  main { position: relative; min-height: 0; }
+  .view { position: absolute; inset: 0; display: none; }
+  .view.is-on { display: grid; }
+
+  /* ------------------------------------------------ Shared: chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .chip {
+    position: relative;
+    display: inline-flex; align-items: center; gap: 0.35rem;
+    height: 1.75rem; padding: 0 0.5rem 0 0;
+    border: 0; border-radius: 4px;
+    background: var(--card-face); color: #1a1d21;
+    font: 700 0.9rem/1 var(--font-display);
+    box-shadow: 0 1px 3px rgba(0,0,0,.45);
+    white-space: nowrap; overflow: hidden; max-width: 100%;
+    cursor: pointer;
+    transition: transform 100ms ease-out, box-shadow 120ms ease-out, opacity 160ms;
+  }
+  .chip:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 0 0 1.5px var(--gold-hi), 0 4px 10px rgba(0,0,0,.55); }
+  .chip:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+  .chip__stripe { width: 5px; height: 100%; flex: none; background: var(--gold-700); }
+  .chip[data-art="attack"] .chip__stripe { background: #8a4033; }
+  .chip[data-art="block"] .chip__stripe { background: #3f5d75; }
+  .chip[data-art="dodge"] .chip__stripe { background: #464e58; }
+  .chip[data-art="spell"] .chip__stripe { background: #6a4a8c; }
+  .chip__thumb { width: 1.45rem; height: 1.45rem; border-radius: 2px; object-fit: cover; margin-left: -2px; flex: none; }
+  .chip__name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .chip__qty { font: 700 0.72rem/1 var(--font-ui); color: #5c5746; }
+  .chip__star { color: #3f5663; font-size: 0.74rem; }
+  .chip--cut {
+    cursor: help; opacity: 0.5; text-decoration: line-through;
+    box-shadow: 0 0 0 1.5px var(--tone-loss);
+  }
+  .chip--cut .chip__tag { text-decoration: none; }
+  .chip__tag {
+    font: 700 0.6rem/1 var(--font-ui); letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 0.18rem 0.3rem; border-radius: 2px; background: #2a2f35; color: #e9ecef;
+  }
+  .chip--locked { cursor: not-allowed; }
+  .chip.is-shake { animation: shake 260ms; }
+  @keyframes shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+
+  /* ------------------------------------------------ Shared: set-aside tray */
+  .tray {
+    display: grid; gap: 0.45rem;
+    padding: 0.6rem 0.7rem;
+    border-radius: 5px;
+    background: repeating-linear-gradient(135deg, #15181b 0 8px, #121417 8px 16px);
+    border: 1px dashed #4a535d;
+  }
+  .tray__head { display: flex; align-items: baseline; gap: 0.6rem; justify-content: space-between; flex-wrap: wrap; }
+  .tray__title { font: 700 0.7rem/1.3 var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--parchment); }
+  .tray__count { font: 600 0.78rem/1 var(--font-mono); color: var(--frost-300); }
+  .tray__count.is-full { color: var(--ember-300); }
+  .tray__slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
+  .tray__slot {
+    min-height: 2.15rem; border-radius: 4px;
+    border: 1px dashed #3b424b; background: #0d0f11;
+    display: grid; place-items: center; padding: 0.2rem;
+    color: var(--fog-dim); font: 500 0.72rem/1.2 var(--font-ui); text-align: center;
+  }
+  .tray__slot .chip { width: 100%; opacity: 0.72; filter: saturate(0.6); }
+  .tray__slot .chip:hover { opacity: 1; filter: none; }
+  .tray__hint { font: 500 0.78rem/1.4 var(--font-ui); color: var(--fog); margin: 0; }
+  .tray.is-locked { border-style: solid; border-color: #2c3238; }
+  .tray.is-locked .tray__title::before { content: "🔒 "; filter: grayscale(1); }
+
+  .msg { min-height: 1.3em; margin: 0; font: 600 0.8rem/1.4 var(--font-ui); color: var(--ember-300); }
+  .msg.is-good { color: var(--frost-300); }
+
+  /* ------------------------------------------------ View: Pack */
+  #view-pack { place-items: center; padding: 1.2rem; overflow: auto; }
+  .pack {
+    width: min(64rem, 100%);
+    display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1rem;
+    padding: 1rem;
+    background: var(--craft-plate);
+    border: 1px solid var(--fjord-seam); border-radius: 6px;
+    box-shadow: 0 20px 60px #000c, inset 0 1px 0 var(--craft-pewter-hi);
+  }
+  .pack__head { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
+  .pack__title { font: 400 1.75rem/1 var(--font-display); margin: 0; }
+  .place-pill {
+    display: inline-flex; align-items: center; gap: 0.45rem;
+    padding: 0.3rem 0.7rem; border-radius: 99px;
+    font: 600 0.8rem/1.2 var(--font-ui);
+    border: 1px solid var(--frost-rim); background: var(--frost-tint); color: var(--frost-100);
+  }
+  .place-pill.is-locked { border-color: #4a535d; background: #15181b; color: var(--fog); }
+  .pack__close { margin-left: auto; cursor: pointer; background: none; border: 1px solid var(--fjord-seam); border-radius: 3px; padding: 0.25rem 0.6rem; color: var(--fog); }
+
+  .worn { display: grid; gap: 0.45rem; align-content: start; }
+  .worn__slot {
+    display: grid; grid-template-columns: 2.4rem 1fr; gap: 0.55rem; align-items: center;
+    padding: 0.45rem; border-radius: 4px; background: #15181b; border: 1px solid #262b31;
+  }
+  .worn__icon { width: 2.4rem; height: 2.4rem; border-radius: 3px; background: #0d0f11; display: grid; place-items: center; font-size: 1.2rem; }
+  .worn__slot small { display: block; color: var(--fog); font: 700 0.64rem/1.2 var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; }
+  .worn__slot b { font: 400 0.98rem/1.2 var(--font-display); }
+  .worn__stats { margin-top: 0.4rem; display: flex; gap: 0.4rem; }
+  .stat { flex: 1; padding: 0.4rem; border-radius: 3px; background: #0d0f11; text-align: center; font: 600 0.72rem/1.2 var(--font-ui); color: var(--fog); }
+  .stat b { display: block; font: 600 1.1rem/1.2 var(--font-mono); color: var(--cream-100); }
+
+  .deck {
+    display: grid; gap: 0.7rem; align-content: start;
+    padding: 0.8rem 0.9rem; border-radius: 5px;
+    background: rgba(10,11,13,.56); border: 1px solid var(--craft-brass-hair);
+    box-shadow: inset 0 2px 10px rgba(0,0,0,.45);
+  }
+  .deck__head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+  .deck__heading { flex: 1; margin: 0; font: 400 1.2rem/1.2 var(--font-display); }
+  .tag {
+    padding: 0.15rem 0.45rem; border-radius: 1px;
+    font: 700 0.72rem/1.3 var(--font-ui);
+    background: rgba(255,255,255,.06); border: 1px solid rgba(160,169,178,.2); color: var(--fog);
+  }
+  .tag--aside { color: var(--frost-100); border-color: var(--frost-rim); }
+  .tag--cut { color: var(--tone-loss); border-color: rgba(240,138,122,.45); }
+
+  .builds { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; font: 600 0.78rem/1.3 var(--font-ui); color: var(--fog); }
+  .builds__lead { margin-right: 0.2rem; }
+  .build {
+    padding: 0.12rem 0.5rem; border-radius: 99px;
+    background: #1b1f23; border: 1px solid #333a42; color: var(--parchment);
+    transition: color 160ms, border-color 160ms;
+  }
+  .build b { font-family: var(--font-mono); margin-left: 0.2rem; }
+  .build.is-top { border-color: var(--frost-rim); color: var(--frost-100); }
+  .build.is-down { color: var(--ember-300); }
+
+  .groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem 0.9rem; }
+  .group { display: grid; gap: 0.3rem; align-content: start; }
+  .group--wide { grid-column: 1 / -1; }
+  .group__label { font: 700 0.68rem/1.3 var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--fog); }
+  .group__label em { font-style: normal; letter-spacing: 0.02em; text-transform: none; font-weight: 600; color: var(--frost-300); margin-left: 0.35rem; }
+  .group__label em.is-run { color: var(--fog-dim); }
+
+  /* ------------------------------------------------ View: Keeper's door */
+  #view-door { grid-template-columns: minmax(0, 1fr) clamp(23rem, 34vw, 36rem); background: #0d1114; }
+  .door__stage { position: relative; overflow: hidden; min-width: 0; }
+  .door__stage::before {
+    content: ""; position: absolute; inset: 0 auto 0 0; width: 145.5%;
+    background: var(--door-bg) left center / cover no-repeat;
+  }
+  .door__stage::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(to left, #0d1114, transparent 14%), radial-gradient(ellipse, transparent 55%, #03050788);
+  }
+  .door__side {
+    display: flex; flex-direction: column; min-height: 0;
+    padding: 0.9rem clamp(1.2rem, 2.4vw, 2.4rem) 0.9rem 1.2rem; gap: 0.75rem;
+  }
+  .door__copy { overflow-y: auto; scrollbar-width: thin; min-height: 0; padding-right: 0.35rem; }
+  .door__place { color: var(--seal); font: 600 0.72rem/1.4 var(--font-mono); letter-spacing: 0.18em; text-transform: uppercase; }
+  .door__title { font: 400 clamp(1.65rem, 2.4vw, 2.45rem)/1.1 var(--font-display); margin: 0.2rem 0 0.4rem; }
+  .door__foe { color: var(--seal); font-size: 0.88rem; font-weight: 600; }
+  .word { display: inline-block; padding: 0 0.15rem; border-radius: 2px; transition: color 200ms; }
+  .word[data-word="beyond"] { color: var(--ember-500); }
+  .word[data-word="danger"] { color: var(--ember-300); }
+  .word[data-word="fair"] { color: var(--frost-100); }
+  .word.is-pop { animation: pop 420ms ease-out; }
+  @keyframes pop { 0% { background: #ffffff30; transform: scale(1.12); } 100% { background: transparent; transform: none; } }
+  .door__story { margin: 0.6rem 0; font: 400 0.98rem/1.45 var(--font-display); }
+  .door__trait { margin: 0 0 0.75rem; border-left: 2px solid var(--seal); padding-left: 0.85rem; font: 500 0.84rem/1.48 var(--font-ui); color: #ccc8bc; }
+  .door__trait b { color: var(--seal); }
+
+  .ready { display: grid; gap: 0.55rem; padding-top: 0.75rem; border-top: 1px solid #c9b59430; }
+  .ready__head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; }
+  .ready__title { margin: 0; font: 400 1.2rem/1.2 var(--font-display); }
+  .ready__count { font: 600 0.78rem/1.3 var(--font-mono); color: var(--fog); }
+
+  .door__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem; padding-top: 1rem; border-top: 1px solid #c9b59445; flex-shrink: 0; }
+  .door__actions button {
+    cursor: pointer; min-height: 2.9rem; padding: 0.55rem 0.4rem;
+    font: 600 0.9rem/1.25 var(--font-ui);
+    background: #171b1e; color: var(--cream-100); border: 1px solid #b5ac9470; border-radius: 3px;
+  }
+  .door__actions .primary { grid-column: 1 / -1; background: var(--seal); color: #101416; border-color: var(--seal); font-weight: 750; }
+
+  /* ------------------------------------------------ Card popover */
+  .pop {
+    position: fixed; z-index: 50; pointer-events: none;
+    width: 11.5rem; border-radius: 7px; overflow: hidden;
+    background: linear-gradient(180deg, #2c3137, #1b1f23); border: 1px solid #5a636d;
+    box-shadow: 0 14px 34px #000d;
+    opacity: 0; transform: translateY(4px); transition: opacity 120ms, transform 120ms;
+  }
+  .pop.is-on { opacity: 1; transform: none; }
+  .pop__rarity { position: absolute; top: 0.4rem; left: 50%; transform: translateX(-50%); padding: 0.1rem 0.45rem; border-radius: 3px; background: #1d2125ee; border: 1px solid currentColor; font: 800 0.56rem/1.3 var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; }
+  .pop__art { height: 6.4rem; background: #111 center / cover; }
+  .pop__body { padding: 0.5rem 0.65rem 0.65rem; }
+  .pop__name { font: 700 1.05rem/1.15 var(--font-display); }
+  .pop__cost { font: 600 0.72rem/1.3 var(--font-ui); color: var(--fog); }
+  .pop__about { margin-top: 0.35rem; font: 500 0.78rem/1.4 var(--font-ui); color: var(--parchment); }
+  .pop__note { margin-top: 0.45rem; padding-top: 0.4rem; border-top: 1px solid #3b424b; font: 600 0.72rem/1.35 var(--font-ui); color: var(--frost-300); }
+  .pop__note.is-bad { color: var(--ember-300); }
+
+  /* ------------------------------------------------ Narrow / phone */
+  @media (max-width: 760px) {
+    .pack { grid-template-columns: 1fr; }
+    .worn { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .worn__stats { grid-column: 1 / -1; }
+    .groups { grid-template-columns: 1fr; }
+  }
+  @media (orientation: portrait), (max-width: 760px) {
+    #view-door { grid-template-columns: 1fr; grid-template-rows: 28vh minmax(0, 1fr); }
+    .door__stage::after { background: linear-gradient(to top, #0d1114, transparent 25%); }
+    .door__side { padding: 0.4rem 5vw 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header class="mock-bar" aria-label="Mockup controls">
+  <span class="mock-bar__title">Mockup · Set cards aside</span>
+  <button class="mock-tab" data-view="pack" data-place="camp" aria-pressed="true">Pack · at a camp</button>
+  <button class="mock-tab" data-view="pack" data-place="road" aria-pressed="false">Pack · on the road</button>
+  <span class="mock-sep"></span>
+  <button class="mock-tab" data-view="door" data-keeper="stone" aria-pressed="false">Door · Stone-keeper</button>
+  <button class="mock-tab" data-view="door" data-keeper="thorn" aria-pressed="false">Door · Thorn-keeper</button>
+  <button class="mock-tab" data-view="door" data-keeper="iron" aria-pressed="false">Door · Iron-keeper</button>
+  <span class="mock-spacer"></span>
+  <button class="mock-tab" id="toggle-notes" aria-pressed="false">Design notes</button>
+  <button class="mock-tab" id="reset" aria-pressed="false">Reset</button>
+</header>
+
+<main>
+  <!-- ======================================================= PACK -->
+  <section class="view is-on" id="view-pack" aria-label="Pack">
+    <div class="pack">
+      <div class="pack__head">
+        <h1 class="pack__title">Pack</h1>
+        <span class="place-pill" id="place-pill"></span>
+        <button class="pack__close" type="button">Close</button>
+      </div>
+
+      <aside class="worn" aria-label="Worn">
+        <div class="worn__slot"><span class="worn__icon">🗡️</span><div><small>Weapon</small><b>Hunting knife</b></div></div>
+        <div class="worn__slot"><span class="worn__icon">🛡️</span><div><small>Armour</small><b>Ring mail</b></div></div>
+        <div class="worn__slot"><span class="worn__icon">🔥</span><div><small>Off-hand</small><b>Torch</b></div></div>
+        <div class="worn__slot"><span class="worn__icon">✧</span><div><small>Charm</small><b style="color:var(--fog)">Empty</b></div></div>
+        <div class="worn__stats">
+          <div class="stat"><b>2</b>Attack</div>
+          <div class="stat"><b>3</b>Defence</div>
+          <div class="stat"><b>28</b>Health</div>
+        </div>
+      </aside>
+
+      <div class="deck">
+        <div class="deck__head">
+          <h2 class="deck__heading" id="deck-heading"></h2>
+          <span class="tag tag--aside" id="tag-aside"></span>
+          <span class="tag tag--cut">1 cut</span>
+        </div>
+        <div class="builds" id="builds"></div>
+        <div class="groups" id="groups"></div>
+        <div class="tray" id="pack-tray"></div>
+        <p class="msg" id="pack-msg" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================= KEEPER'S DOOR -->
+  <section class="view" id="view-door" aria-label="Keeper's door">
+    <div class="door__stage" aria-hidden="true"></div>
+    <div class="door__side">
+      <div class="door__copy">
+        <div class="door__place">Fallen keep</div>
+        <h1 class="door__title" id="door-title"></h1>
+        <div class="door__foe" id="door-foe"></div>
+        <p class="door__story" id="door-story"></p>
+        <p class="door__trait" id="door-trait"></p>
+
+        <section class="ready" aria-label="Ready your deck">
+          <div class="ready__head">
+            <h2 class="ready__title">Ready your deck</h2>
+            <span class="ready__count" id="ready-count"></span>
+          </div>
+          <div class="tray" id="door-tray"></div>
+          <div class="chips" id="door-chips"></div>
+          <p class="msg" id="door-msg" aria-live="polite"></p>
+        </section>
+      </div>
+      <div class="door__actions">
+        <button class="primary" type="button">Enter the hall</button>
+        <button type="button">Open pack</button>
+        <button type="button">Turn back</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<aside class="mock-notes" id="mock-notes" hidden aria-label="Design notes">
+  <div class="mock-notes__head">
+    <span>Design notes</span>
+    <button class="mock-notes__close" type="button" id="close-notes" aria-label="Close notes">✕</button>
+  </div>
+  <ul>
+    <li><b>Up to 3 cards</b> can be set aside, and never so many that the deck drops below 5.</li>
+    <li>You can change them only <b>at a camp, an attuned waystone or a keeper's door</b>. Anywhere else they're locked, but they stay set aside.</li>
+    <li><b>Setting aside can be undone. A cut can't</b>, and a cut card doesn't take one of the 3 places (see the struck-through Slash).</li>
+    <li>Set-aside cards still count toward which techniques you're offered. The build line shows only the cards in play.</li>
+    <li>At the door, there are no card suggestions — the keeper's trait tells you what works, and the fight word reads the deck as set.</li>
+    <li>Everything resets when the expedition ends, along with the rest of the run deck.</li>
+  </ul>
+</aside>
+
+<div class="pop" id="pop" role="tooltip"></div>
+
+<script>
+const ROOT = '../../../../';
+
+/* ---------------------------------------------------------------- Card data (from src/data/battleCards.js) */
+const CARDS = {
+  slash:        { name: 'Slash',         cost: 1, rarity: 'common',   art: 'attack', tags: [],                about: 'Strike, +1 attack.' },
+  lunge:        { name: 'Lunge',         cost: 1, rarity: 'common',   art: 'attack', tags: ['guard'],         about: 'Strike, and 3 block.' },
+  brace:        { name: 'Brace',         cost: 1, rarity: 'common',   art: 'block',  tags: ['guard'],         about: '5 block.' },
+  holdFast:     { name: 'Hold Fast',     cost: 2, rarity: 'uncommon', art: 'block',  tags: ['guard'],         about: '10 block.' },
+  dodge:        { name: 'Dodge',         cost: 2, rarity: 'common',   art: 'dodge',  tags: [],                about: 'The next attack against you this turn misses. Exhaust.' },
+  brand:        { name: 'Brand',         cost: 1, rarity: 'common',   art: 'attack', tags: ['burn'],          about: 'Strike, and Burn 2. Loud.' },
+  rend:         { name: 'Rend',          cost: 1, rarity: 'common',   art: 'attack', tags: ['bleed'],         about: 'Strike, and Bleed 3.' },
+  kindle:       { name: 'Kindle',        cost: 1, rarity: 'uncommon', art: 'spell',  tags: ['burn'],          about: 'Burn 5. Loud.' },
+  openVein:     { name: 'Open a Vein',   cost: 1, rarity: 'uncommon', art: 'attack', tags: ['bleed'],         about: 'Bleed 4.' },
+  rupture:      { name: 'Rupture',       cost: 1, rarity: 'rare',     art: 'attack', tags: ['bleed'],         about: 'The enemy takes its Bleed at once.' },
+  reapingArc:   { name: 'Reaping Arc',   cost: 2, rarity: 'rare',     art: 'attack', tags: ['bleed'],         about: 'Strike every enemy, +1 attack, and Bleed 2.' },
+  searingBrand: { name: 'Searing Brand', cost: 1, rarity: 'uncommon', art: 'spell',  tags: ['burn', 'spell'], about: 'A spell: 3 damage, and 2 more for each Burn on the enemy. Loud.' },
+  siphon:       { name: 'Siphon',        cost: 1, rarity: 'rare',     art: 'spell',  tags: ['spell'],         about: 'A spell: 3 damage, and you heal what it takes. Loud.' },
+  hamstring:    { name: 'Hamstring',     cost: 1, rarity: 'uncommon', art: 'attack', tags: ['control'],       about: 'Strike, and Stagger for 2 turns.' },
+  pressOn:      { name: 'Press On',      cost: 1, rarity: 'common',   art: 'attack', tags: ['followUp'],      about: 'Strike. Follow-up: +2 attack.' },
+  overhead:     { name: 'Overhead Blow', cost: 2, rarity: 'uncommon', art: 'attack', tags: [],                about: 'Strike, +6 attack.' },
+};
+const BUILD_WORD = { bleed: 'Bleed', burn: 'Burn', expose: 'Expose', guard: 'Guard', flurry: 'Flurry', spell: 'Spells', control: 'Control', followUp: 'Follow-up' };
+const RARITY_COLOUR = { common: 'var(--rarity-common)', uncommon: 'var(--rarity-uncommon)', rare: 'var(--rarity-rare)', epic: 'var(--rarity-epic)', legendary: 'var(--rarity-legendary)' };
+
+/* ---------------------------------------------------------------- The run deck: one entry per copy */
+const GROUPS = [
+  { key: 'weapon',  label: 'Weapon · Hunting knife' },
+  { key: 'armour',  label: 'Armour · Ring mail' },
+  { key: 'offhand', label: 'Off-hand · Torch' },
+  { key: 'mastered', label: 'Mastered', note: 'starts every expedition' },
+  { key: 'found',   label: 'Found', note: 'this expedition only', run: true, wide: true },
+];
+const DECK = [];
+let uid = 0;
+const add = (id, group, n = 1, extra = {}) => { for (let i = 0; i < n; i++) DECK.push({ uid: uid++, id, group, ...extra }); };
+add('slash', 'weapon', 2); add('slash', 'weapon', 1, { cut: true }); add('lunge', 'weapon');
+add('brace', 'armour', 3); add('holdFast', 'armour'); add('dodge', 'armour');
+add('brand', 'offhand', 2);
+add('rend', 'mastered', 1, { mastered: true }); add('kindle', 'mastered', 1, { mastered: true });
+for (const id of ['openVein', 'rupture', 'reapingArc', 'searingBrand', 'siphon', 'hamstring', 'pressOn', 'overhead']) add(id, 'found');
+
+const CAP = 3, MIN_DECK = 5;
+
+/* ---------------------------------------------------------------- Keepers (src/data/enemies/types.js, src/ui/keeperHall.js) */
+const KEEPERS = {
+  stone: {
+    name: 'Stone-keeper', hp: 190, gate: 'The split drum', seal: '#cddde2',
+    story: 'A tower lists over the arch. Hundreds of little blows have barely chipped the door. One deep impact has split it from crown to sill.',
+    trait: '<b>Standing stone.</b> Stone neither bleeds nor burns, and a spell does half as much. A single strike of 10 or more does half as much again.',
+    good: { overhead: 'One heavy blow does half as much again' },
+    weak: { rend: 'Its Bleed won’t take hold', brand: 'Its Burn won’t take hold', reapingArc: 'Its Bleed won’t take hold', searingBrand: 'Spells do half', siphon: 'Spells do half' },
+    dead: { openVein: 'Stone doesn’t bleed', rupture: 'Stone doesn’t bleed', kindle: 'Stone doesn’t burn' },
+    spare: ['searingBrand', 'siphon', 'brand', 'rend', 'reapingArc'],
+    words: { danger: -0.15, fair: -0.09 },
+  },
+  thorn: {
+    name: 'Thorn-keeper', hp: 140, gate: 'The winter chapel', seal: '#b7d590',
+    story: 'A living thorn has grown through the chapel. Red berries trace a narrow seam where the door keeps healing shut.',
+    trait: '<b>Regrowth.</b> At the start of its turn it grows back 8 health, unless it is bleeding.',
+    good: { rend: 'Bleed stops the regrowth', openVein: 'Bleed stops the regrowth', rupture: 'Bleed stops the regrowth', reapingArc: 'Bleed stops the regrowth' },
+    weak: {}, dead: {},
+    spare: ['dodge', 'brace', 'lunge', 'slash', 'holdFast'],
+    spareWhy: 'One card fewer between you and your Bleed',
+    words: { danger: 0.15, fair: 0.23 },
+  },
+  iron: {
+    name: 'Iron-keeper', hp: 150, gate: 'The chained foundry', seal: '#f59e67',
+    story: 'Two furnaces breathe through narrow slits. With each blow of a hammer, a red seam runs through the bars of the gate.',
+    trait: '<b>Empty mail.</b> There is nothing in the mail to cut: it can’t be made to bleed, and its armour turns most of a blade. Spells and Burn go through the mail.',
+    good: { brand: 'Burn goes through the mail', kindle: 'Burn goes through the mail', searingBrand: 'Spells go through the mail', siphon: 'Spells go through the mail' },
+    weak: Object.fromEntries(['slash', 'lunge', 'overhead', 'pressOn', 'hamstring', 'rend', 'reapingArc'].map((id) => [id, 'The mail turns most of a blade, and it strikes back'])),
+    dead: { openVein: 'Nothing in the mail to bleed', rupture: 'Nothing in the mail to bleed' },
+    spare: ['slash', 'pressOn', 'lunge', 'overhead', 'hamstring', 'rend', 'reapingArc'],
+    words: { danger: -0.02, fair: 0.08 },
+  },
+};
+const fitOf = (k, id) => (k.good[id] ? 'good' : k.dead[id] ? 'dead' : k.weak[id] ? 'weak' : 'plain');
+const whyOf = (k, id) => k.good[id] ?? k.dead[id] ?? k.weak[id] ?? null;
+const VALUE = { good: 1, plain: 0, weak: -0.5, dead: -1 };
+
+/* ---------------------------------------------------------------- State */
+const state = { view: 'pack', place: 'camp', keeper: 'iron', fromDoor: false, aside: [] /* uids, in the order set aside */ };
+const inPlay = () => DECK.filter((c) => !c.cut && !state.aside.includes(c.uid));
+const editable = () => state.view === 'door' || state.place === 'camp' || state.place === 'door';
+
+function setAside(id, group, el, msgEl) {
+  if (!editable()) return say(msgEl, 'You can change what’s set aside at a camp, an attuned waystone or a keeper’s door.', el);
+  if (state.aside.length >= CAP) return say(msgEl, 'Three cards are set aside already. Bring one back first.', el);
+  if (inPlay().length <= MIN_DECK) return say(msgEl, `A deck can’t go below ${MIN_DECK} cards.`, el);
+  const c = [...inPlay()].reverse().find((x) => x.id === id && (!group || x.group === group));
+  if (!c) return;
+  state.aside.push(c.uid);
+  render();
+  say(msgEl, `${CARDS[id].name} is set aside. It stays out of your deck until you bring it back.`, null, true);
+}
+function bringBack(u, el, msgEl) {
+  if (!editable()) return say(msgEl, 'You can change what’s set aside at a camp, an attuned waystone or a keeper’s door.', el);
+  const c = DECK.find((x) => x.uid === u);
+  state.aside = state.aside.filter((x) => x !== u);
+  render();
+  say(msgEl, `${CARDS[c.id].name} is back in your deck.`, null, true);
+}
+function say(msgEl, text, shakeEl, good = false) {
+  msgEl.textContent = text;
+  msgEl.classList.toggle('is-good', good);
+  if (shakeEl) { shakeEl.classList.remove('is-shake'); void shakeEl.offsetWidth; shakeEl.classList.add('is-shake'); }
+}
+
+/* ---------------------------------------------------------------- Rendering helpers */
+function chip(id, { qty = 0, star = false, cut = false, locked = false, tag = null } = {}) {
+  const c = CARDS[id];
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'chip' + (cut ? ' chip--cut' : '') + (locked ? ' chip--locked' : '');
+  b.dataset.art = c.art;
+  b.dataset.card = id;
+  b.innerHTML = `<span class="chip__stripe"></span><img class="chip__thumb" alt="" src="${ROOT}assets/cards/${id}.webp">`
+    + `<span class="chip__name">${c.name}</span>`
+    + (star ? '<span class="chip__star" title="Mastered">★</span>' : '')
+    + (qty > 1 ? `<span class="chip__qty">×${qty}</span>` : '')
+    + (tag ? `<span class="chip__tag">${tag}</span>` : '');
+  return b;
+}
+
+function renderTray(el, msgEl) {
+  const locked = !editable();
+  el.classList.toggle('is-locked', locked);
+  const n = state.aside.length;
+  el.innerHTML = `<div class="tray__head"><span class="tray__title">Set aside</span><span class="tray__count${n >= CAP ? ' is-full' : ''}">${n} / ${CAP}</span></div>`;
+  const slots = document.createElement('div');
+  slots.className = 'tray__slots';
+  for (let i = 0; i < CAP; i++) {
+    const s = document.createElement('div');
+    s.className = 'tray__slot';
+    const u = state.aside[i];
+    if (u === undefined) s.textContent = locked ? '—' : 'Empty';
+    else {
+      const c = DECK.find((x) => x.uid === u);
+      const b = chip(c.id, { star: c.mastered, locked });
+      b.title = locked ? 'Locked here' : 'Bring it back';
+      b.addEventListener('click', () => bringBack(u, b, msgEl));
+      s.append(b);
+    }
+    slots.append(s);
+  }
+  el.append(slots);
+  const hint = document.createElement('p');
+  hint.className = 'tray__hint';
+  hint.textContent = locked
+    ? 'Set aside cards stay out of your deck. Change them at a camp, an attuned waystone or a keeper’s door.'
+    : n ? 'Tap a card here to bring it back. Tap a card in your deck to set it aside.' : 'Tap a card in your deck to leave it out of your next fights. You can bring it back here.';
+  el.append(hint);
+}
+
+/* ---------------------------------------------------------------- Pack */
+function renderPack() {
+  const play = inPlay();
+  const locked = !editable();
+  const pill = document.getElementById('place-pill');
+  pill.className = 'place-pill' + (locked ? ' is-locked' : '');
+  pill.innerHTML = locked
+    ? '🔒 On the road · what’s set aside is locked here'
+    : state.place === 'door'
+      ? `🚪 At ${KEEPERS[state.keeper].gate} · you can set cards aside here`
+      : '⛺ At a camp · you can set cards aside here';
+  const closeBtn = document.querySelector('.pack__close');
+  closeBtn.textContent = state.fromDoor ? 'Back to door' : 'Close';
+
+  document.getElementById('deck-heading').textContent = `Deck · ${play.length} cards in play`;
+  const tagAside = document.getElementById('tag-aside');
+  tagAside.textContent = `${state.aside.length} set aside`;
+  tagAside.hidden = !state.aside.length;
+
+  // Build line: what is in play now (the offer lean still counts everything carried).
+  const all = {}, now = {};
+  for (const c of DECK.filter((x) => !x.cut)) for (const t of CARDS[c.id].tags) all[t] = (all[t] ?? 0) + 1;
+  for (const c of play) for (const t of CARDS[c.id].tags) now[t] = (now[t] ?? 0) + 1;
+  const order = Object.keys(all).sort((a, b) => (now[b] ?? 0) - (now[a] ?? 0) || all[b] - all[a]);
+  const top = order[0];
+  const builds = document.getElementById('builds');
+  builds.innerHTML = '<span class="builds__lead">In play:</span>' + order.map((t) =>
+    `<span class="build${t === top ? ' is-top' : ''}${(now[t] ?? 0) < all[t] ? ' is-down' : ''}" title="${(now[t] ?? 0) < all[t] ? `${all[t] - (now[t] ?? 0)} set aside` : ''}">${BUILD_WORD[t]}<b>${now[t] ?? 0}</b></span>`).join('');
+
+  const groups = document.getElementById('groups');
+  groups.replaceChildren();
+  const msg = document.getElementById('pack-msg');
+  for (const g of GROUPS) {
+    const cards = DECK.filter((c) => c.group === g.key);
+    const box = document.createElement('div');
+    box.className = 'group' + (g.wide ? ' group--wide' : '');
+    box.innerHTML = `<div class="group__label">${g.label}${g.note ? `<em class="${g.run ? 'is-run' : ''}">${g.note}</em>` : ''}</div>`;
+    const row = document.createElement('div');
+    row.className = 'chips';
+    const ids = [...new Set(cards.map((c) => c.id))];
+    for (const id of ids) {
+      const live = play.filter((c) => c.id === id && c.group === g.key);
+      if (live.length) {
+        const b = chip(id, { qty: live.length, star: live[0].mastered, locked });
+        b.addEventListener('click', () => setAside(id, g.key, b, msg));
+        row.append(b);
+      }
+      for (const c of cards.filter((x) => x.id === id && x.cut)) {
+        const b = chip(id, { cut: true, tag: 'Cut' });
+        b.dataset.cut = '1';
+        b.addEventListener('click', () => say(msg, `${CARDS[id].name} was cut at a shrine for this expedition. A cut can’t be undone and doesn’t take one of the 3 set-aside places.`));
+        row.append(b);
+      }
+    }
+    if (!row.children.length) row.innerHTML = '<span style="color:var(--fog-dim);font-size:.8rem">All set aside</span>';
+    box.append(row);
+    groups.append(box);
+  }
+  renderTray(document.getElementById('pack-tray'), msg);
+}
+
+/* ---------------------------------------------------------------- Keeper's door */
+let lastWord = null;
+function scoreFor(k) {
+  const play = inPlay();
+  const counts = { good: 0, plain: 0, weak: 0, dead: 0 };
+  let sum = 0;
+  for (const c of play) { const f = fitOf(k, c.id); counts[f] += 1; sum += VALUE[f]; }
+  const s = sum / play.length;
+  const word = s >= k.words.fair ? 'fair' : s >= k.words.danger ? 'danger' : 'beyond';
+  return { counts, word, total: play.length };
+}
+const WORD_TEXT = { beyond: 'beyond you', danger: 'dangerous', fair: 'a fair fight' };
+
+function renderDoor() {
+  const k = KEEPERS[state.keeper];
+  const view = document.getElementById('view-door');
+  view.style.setProperty('--seal', k.seal);
+  document.documentElement.style.setProperty('--seal', k.seal);
+  view.querySelector('.door__stage').style.setProperty('--door-bg', `url("${ROOT}shots/keeper-halls-live/${state.keeper}-gate.png")`);
+  document.getElementById('door-title').textContent = k.gate;
+  document.getElementById('door-story').textContent = k.story;
+  document.getElementById('door-trait').innerHTML = k.trait;
+
+  const { word, total } = scoreFor(k);
+  const key = `${state.keeper}:${word}`;
+  document.getElementById('door-foe').innerHTML = `${k.name} · ${k.hp} HP · <span class="word${lastWord && lastWord !== key && lastWord.startsWith(state.keeper) ? ' is-pop' : ''}" data-word="${word}">${WORD_TEXT[word]}</span>`;
+  lastWord = key;
+  document.getElementById('ready-count').textContent = `${total} cards in play`;
+
+  // One chip per card kind in play, in deck order (no hints: the keeper's trait tells you what matters).
+  const msg = document.getElementById('door-msg');
+  const row = document.getElementById('door-chips');
+  row.replaceChildren();
+  const play = inPlay();
+  const ids = [...new Set(play.map((c) => c.id))];
+  for (const id of ids) {
+    const n = play.filter((c) => c.id === id).length;
+    const b = chip(id, { qty: n, star: play.find((c) => c.id === id).mastered });
+    b.addEventListener('click', () => setAside(id, null, b, msg));
+    row.append(b);
+  }
+  renderTray(document.getElementById('door-tray'), msg);
+}
+
+/* ---------------------------------------------------------------- Popover */
+const pop = document.getElementById('pop');
+function showPop(el) {
+  const id = el.dataset.card; if (!id) return;
+  const c = CARDS[id];
+  let note = '', bad = false;
+  if (el.dataset.cut) { note = 'Cut at a shrine, for this expedition. A cut can’t be undone and doesn’t take one of the 3 places.'; bad = true; }
+  else if (el.closest('.tray')) note = 'Set aside. Tap to bring it back.';
+  else if (editable()) note = 'Tap to set aside for now.';
+  pop.innerHTML = `<div class="pop__art" style="background-image:url('${ROOT}assets/cards/${id}.webp')"></div>`
+    + `<span class="pop__rarity" style="color:${RARITY_COLOUR[c.rarity]}">${c.rarity}</span>`
+    + `<div class="pop__body"><div class="pop__name">${c.name}</div><div class="pop__cost">${c.cost} energy${c.tags.length ? ' · ' + c.tags.map((t) => BUILD_WORD[t]).join(', ') : ''}</div>`
+    + `<div class="pop__about">${c.about}</div>${note ? `<div class="pop__note${bad ? ' is-bad' : ''}">${note}</div>` : ''}</div>`;
+  const r = el.getBoundingClientRect();
+  const w = pop.offsetWidth || 184, h = pop.offsetHeight || 240;
+  let x = r.left + r.width / 2 - w / 2, y = r.top - h - 10;
+  if (y < 8) y = r.bottom + 10;
+  x = Math.max(8, Math.min(innerWidth - w - 8, x));
+  pop.style.left = `${x}px`; pop.style.top = `${y}px`;
+  pop.classList.add('is-on');
+}
+document.addEventListener('pointerover', (e) => { const el = e.target.closest('.chip'); if (el) showPop(el); });
+document.addEventListener('pointerout', (e) => { if (e.target.closest('.chip')) pop.classList.remove('is-on'); });
+document.addEventListener('focusin', (e) => { const el = e.target.closest('.chip'); if (el) showPop(el); });
+document.addEventListener('focusout', () => pop.classList.remove('is-on'));
+document.addEventListener('click', () => pop.classList.remove('is-on'), true);
+
+/* ---------------------------------------------------------------- Mockup tabs */
+function render() {
+  document.getElementById('view-pack').classList.toggle('is-on', state.view === 'pack');
+  document.getElementById('view-door').classList.toggle('is-on', state.view === 'door');
+  for (const t of document.querySelectorAll('.mock-tab[data-view]')) {
+    const on = t.dataset.view === state.view && (state.view === 'pack' ? t.dataset.place === state.place : t.dataset.keeper === state.keeper);
+    t.setAttribute('aria-pressed', String(on));
+  }
+  if (state.view === 'pack') renderPack(); else renderDoor();
+}
+for (const t of document.querySelectorAll('.mock-tab[data-view]')) {
+  t.addEventListener('click', () => {
+    state.view = t.dataset.view;
+    state.fromDoor = false;
+    if (t.dataset.place) state.place = t.dataset.place;
+    if (t.dataset.keeper) state.keeper = t.dataset.keeper;
+    for (const m of document.querySelectorAll('.msg')) m.textContent = '';
+    render();
+  });
+}
+document.getElementById('reset').addEventListener('click', () => { state.aside = []; for (const m of document.querySelectorAll('.msg')) m.textContent = ''; render(); });
+const notesEl = document.getElementById('mock-notes');
+const notesBtn = document.getElementById('toggle-notes');
+const setNotes = (on) => { notesEl.hidden = !on; notesBtn.setAttribute('aria-pressed', String(on)); };
+notesBtn.addEventListener('click', () => setNotes(notesEl.hidden));
+document.getElementById('close-notes').addEventListener('click', () => setNotes(false));
+document.querySelector('.door__actions button:nth-child(2)').addEventListener('click', () => { state.view = 'pack'; state.place = 'door'; state.fromDoor = true; render(); });
+document.querySelector('.pack__close').addEventListener('click', () => { if (state.fromDoor) { state.view = 'door'; state.fromDoor = false; render(); } });
+
+// Deep links for screenshots: #door-iron, #pack-road, #door-iron+aside
+function applyHash() {
+  const hash = location.hash.slice(1);
+  if (!hash) return;
+  const [what, more] = hash.split('+');
+  const [v, arg] = what.split('-');
+  state.aside = [];
+  state.fromDoor = false;
+  if (v === 'door') { state.view = 'door'; state.keeper = KEEPERS[arg] ? arg : 'iron'; }
+  if (v === 'pack') { state.view = 'pack'; state.place = arg === 'road' ? 'road' : 'camp'; }
+  if (more === 'aside') state.aside = DECK.filter((c) => ['dodge', 'openVein', 'rupture'].includes(c.id)).map((c) => c.uid);
+}
+window.addEventListener('hashchange', () => { applyHash(); render(); });
+applyHash();
+render();
+</script>
+</body>
+</html>

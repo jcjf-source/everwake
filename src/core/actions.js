@@ -40,6 +40,7 @@ import { checkBattleAction, applyBattleAction } from '../systems/battleFlow.js';
 import {
   checkUse, useItem, checkEquip, equipItem, checkUnequip, unequipSlot,
 } from '../systems/items.js';
+import { checkSetAside, setAsideCard } from '../systems/deck.js';
 import { enterCountry } from '../systems/lords.js';
 import { checkReturn, returnHome, tierEnteredEvent } from '../systems/expedition.js';
 import { chargeOf, payCharge, settleWake } from '../systems/wake.js';
@@ -394,6 +395,19 @@ export const ACTIONS = Object.freeze({
     interior: true,
     validate: (game, action) => checkSlotRelic(game, action.index, action.relic, action.slotted),
     apply: (game, action) => ({ events: slotRelic(game, action.index, action.slotted) }),
+  }),
+  /**
+   * Set one copy of `card` aside (`aside: true`) or bring one back (`aside: false`)
+   * during an expedition (systems/deck.js): `{ type: 'setAside', card, aside }`.
+   * Not a turn (cost 0); allowed at a camp, attuned waystone, fallen keep, lair,
+   * pass, or sanctuary. Up to ASIDE_MAX cards may be set aside at once.
+   */
+  setAside: Object.freeze({
+    cost: 0,
+    keepsSpare: true,
+    interior: true,
+    validate: (game, action) => checkSetAside(game, action.card, action.aside),
+    apply: (game, action) => ({ events: setAsideCard(game, action.card, action.aside) }),
   }),
   /**
    * Stay put and let a turn pass: `{ type: 'wait' }`. It raises no Wake,

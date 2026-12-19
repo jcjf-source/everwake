@@ -54,9 +54,10 @@ export function createPlayer(position, {
     pouch: pouch.map((c) => ({ id: c.id, charges: c.charges })),
     ...(spare.length ? { spare: spare.map((c) => ({ id: c.id, charges: c.charges })) } : {}),
     relics: relics.map((r) => ({ id: r.id, slotted: r.slotted })),
-    // The run deck (systems/deck.js): what this expedition has added to, honed in and cut from the gear's cards.
+    // The run deck (systems/deck.js): what this expedition has added to, honed in, cut from and set aside.
     deck: {
       techniques: [...(deck?.techniques ?? [])], honed: [...(deck?.honed ?? [])], cut: { ...(deck?.cut ?? {}) },
+      ...(deck?.aside?.length ? { aside: [...deck.aside] } : {}),
     },
   };
 }

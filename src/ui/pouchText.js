@@ -177,14 +177,32 @@ export function describeForgetRefused(reason) {
   }
 }
 
-/** One pouch event as a sentence, or null if it is not one. */
+/** One pouch/deck event as a sentence, or null if it is not one. */
 export function describePouchEvent(e) {
   switch (e.type) {
     case 'cardDropped': return `You drop ${chargedName(e.card, e.charges)}`;
     case 'cardFound': return describeCardFound(e);
     case 'cardSwapped': return e.out ? `You swap ${chargedName(e.out, e.outCharges)} for ${chargedName(e.card, e.charges)}` : `${chargedName(e.card, e.charges)} goes into your pouch: there is room now`;
     case 'cardLeft': return `You leave the ${battleCardDef(e.card)?.name ?? e.card}`;
+    case 'cardSetAside': {
+      const name = battleCardDef(e.card)?.name ?? e.card;
+      return e.aside ? `${name} is set aside. It stays out of your deck until you bring it back.` : `${name} is back in your deck.`;
+    }
     default: return null;
+  }
+}
+
+/** Why setting a card aside or bringing it back was refused. */
+export function describeSetAsideRefused(reason) {
+  switch (reason) {
+    case 'notHere': return 'You can change what’s set aside at a camp, an attuned waystone, a fallen keep or a lair.';
+    case 'asideFull': return 'Three cards are set aside already. Bring one back first.';
+    case 'minDeck': return 'A deck can’t go below 5 cards.';
+    case 'noCard': return 'That card is not in your deck.';
+    case 'notAside': return 'That card is not set aside.';
+    case 'inBattle': return 'Not during a fight.';
+    case 'noExpedition': return 'Only while out on an expedition.';
+    default: return `You cannot do that (${reason}).`;
   }
 }
 

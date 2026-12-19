@@ -57,13 +57,24 @@ function medallion(id, { relic = false, cls = 'pack-medallion' } = {}) {
   return wrap;
 }
 
+const BUILD_WORD = Object.freeze({
+  bleed: 'Bleed', burn: 'Burn', expose: 'Expose', guard: 'Guard',
+  flurry: 'Flurry', spell: 'Spells', control: 'Control', followUp: 'Follow-up',
+});
+
 /** A compact parchment card chip with real .webp card thumbnail and art-kind stripe. */
-function cardChip(id, { count = 1, honed = false, diff = null, mastered = false, charges = null, kind = null, title = '' } = {}) {
+function cardChip(id, { count = 1, honed = false, diff = null, mastered = false, charges = null, kind = null, title = '', aside = null, locked = false } = {}) {
   const face = cardFaceOf(id, { honed, kind, charges });
   const def = cardAs(id, honed);
   const chip = document.createElement('button');
   chip.type = 'button';
-  chip.className = `pack-chip${diff === 'add' ? ' pack-chip--add' : diff === 'rem' ? ' pack-chip--rem' : ''}`;
+  const cls = ['pack-chip'];
+  if (diff === 'add') cls.push('pack-chip--add');
+  if (diff === 'rem') cls.push('pack-chip--rem');
+  if (aside === 'cut') cls.push('pack-chip--cut');
+  if (aside === 'tray') cls.push('pack-chip--aside');
+  if (locked) cls.push('pack-chip--locked');
+  chip.className = cls.join(' ');
   chip.dataset.art = face?.art ?? 'trick';
   chip.dataset.cardPreview = id;
   if (honed) chip.dataset.cardHoned = 'true';
@@ -71,8 +82,15 @@ function cardChip(id, { count = 1, honed = false, diff = null, mastered = false,
   if (kind) chip.dataset.cardKind = kind;
   if (mastered) chip.dataset.cardMastered = 'true';
   if (diff) chip.dataset.cardDiff = diff;
+  if (aside === 'deck') chip.dataset.asideAction = 'set';
+  if (aside === 'tray') chip.dataset.asideAction = 'back';
+  if (aside === 'cut') chip.dataset.cardCut = 'true';
   chip.setAttribute('aria-expanded', 'false');
-  chip.setAttribute('aria-label', `${def?.name ?? id}${count > 1 ? ` ×${count}` : ''}${charges !== null && charges !== undefined ? `, ${charges} uses` : ''}. Tap or hover to view card.`);
+  const actionHint = aside === 'deck' ? (locked ? 'Set aside locked here.' : 'Tap to set aside.')
+    : aside === 'tray' ? (locked ? 'Set aside locked here.' : 'Tap to bring back.')
+      : aside === 'cut' ? 'Cut for this expedition.'
+        : 'Tap or hover to view card.';
+  chip.setAttribute('aria-label', `${def?.name ?? id}${count > 1 ? ` ×${count}` : ''}${charges !== null && charges !== undefined ? `, ${charges} uses` : ''}. ${actionHint}`);
   if (title) chip.title = title;
 
   chip.append(part('pack-chip__stripe'));
@@ -90,6 +108,7 @@ function cardChip(id, { count = 1, honed = false, diff = null, mastered = false,
   if (count > 1) chip.append(part('pack-chip__qty', `×${count}`));
   if (charges !== null && charges !== undefined) chip.append(part('pack-chip__qty', describeUses(charges)));
   if (mastered) chip.append(part('pack-chip__star', '★'));
+  if (aside === 'cut') chip.append(part('pack-chip__tag', 'Cut'));
   return chip;
 }
 
@@ -209,6 +228,8 @@ export function createInventoryPanel(el, handlers) {
     if (chip.dataset.cardMastered === 'true') tags.push({ cls: 'pack-card-pop__tag--gold', text: 'Mastered' });
     if (chip.dataset.cardDiff === 'add') tags.push({ cls: 'pack-card-pop__tag--add', text: 'Added by swap' });
     if (chip.dataset.cardDiff === 'rem') tags.push({ cls: 'pack-card-pop__tag--rem', text: 'Removed by swap' });
+    if (chip.dataset.cardCut === 'true') tags.push({ cls: 'pack-card-pop__tag--rem', text: 'Cut this expedition' });
+    if (chip.dataset.asideAction === 'back') tags.push({ cls: 'pack-card-pop__tag--gold', text: 'Set aside · tap to return' });
     if (tags.length) {
       const meta = document.createElement('div');
       meta.className = 'pack-card-pop__meta';
@@ -604,7 +625,14 @@ export function createInventoryPanel(el, handlers) {
         ? `Deck with ${previewEntry.def.name} · ${projectedSize} ${projectedSize === 1 ? 'card' : 'cards'}`
         : describeDeckHeading(v.deckSize);
 
-      // Diff banner & Equip/Cancel controls when previewing.
+      const aside = v.aside ?? [];
+      const asideMax = v.asideMax ?? 3;
+      const asidePlace = v.asidePlace ?? null;
+      const locked = !asidePlace;
+      const cutMap = v.cut ?? {};
+      const cutTotal = Object.values(cutMap).reduce((a, b) => a + b, 0);
+
+      // Diff banner & Equip/Cancel controls when previewing, or aside/cut tags otherwise.
       if (el.deckDiff) {
         if (previewEntry) {
           el.deckDiff.hidden = false;
@@ -614,6 +642,12 @@ export function createInventoryPanel(el, handlers) {
           if (addedCount > 0) parts.push(part('pack-diff-tag pack-diff-tag--add', `+${addedCount} ${addedCount === 1 ? 'card' : 'cards'}`));
           if (removedCount > 0) parts.push(part('pack-diff-tag pack-diff-tag--rem', `−${removedCount} ${removedCount === 1 ? 'card' : 'cards'}`));
           if (addedCount === 0 && removedCount === 0) parts.push(part('pack-diff-tag', 'Same cards'));
+          el.deckDiff.replaceChildren(...parts);
+        } else if (aside.length > 0 || cutTotal > 0) {
+          el.deckDiff.hidden = false;
+          const parts = [];
+          if (aside.length > 0) parts.push(part('pack-diff-tag pack-diff-tag--aside', `${aside.length} set aside`));
+          if (cutTotal > 0) parts.push(part('pack-diff-tag pack-diff-tag--rem', `${cutTotal} cut`));
           el.deckDiff.replaceChildren(...parts);
         } else {
           el.deckDiff.hidden = true;
@@ -625,6 +659,8 @@ export function createInventoryPanel(el, handlers) {
       const groups = document.createElement('div');
       groups.className = 'pack-deck__groups';
       const usedGearCounts = {};
+      const shownCutCounts = {};
+      const chipMode = previewEntry ? null : 'deck';
 
       for (const s of v.slots) {
         const isPreview = previewSlot === s.slot;
@@ -655,15 +691,25 @@ export function createInventoryPanel(el, handlers) {
             const row = document.createElement('div');
             row.className = 'pack-deck__chips';
             for (const [cid, n] of cards) {
-              usedGearCounts[cid] = (usedGearCounts[cid] ?? 0) + n;
+              const prevUsed = usedGearCounts[cid] ?? 0;
+              usedGearCounts[cid] = prevUsed + n;
               const live = deckMap.get(cid);
-              if (!live) continue;
-              row.append(cardChip(cid, { count: Math.min(n, live.count), honed: live.honed, title: rowsById.get(cid)?.detail }));
+              const liveForSlot = live ? Math.max(0, Math.min(n, live.count - prevUsed)) : 0;
+              if (liveForSlot > 0) {
+                row.append(cardChip(cid, { count: liveForSlot, honed: live.honed, title: rowsById.get(cid)?.detail, aside: chipMode, locked }));
+              }
+              const cutAvail = (cutMap[cid] ?? 0) - (shownCutCounts[cid] ?? 0);
+              const cutHere = Math.min(cutAvail, Math.max(0, n - liveForSlot));
+              if (cutHere > 0) {
+                shownCutCounts[cid] = (shownCutCounts[cid] ?? 0) + cutHere;
+                row.append(cardChip(cid, { count: cutHere, honed: !!live?.honed, aside: 'cut' }));
+              }
             }
-            if (row.children.length > 0) {
-              g.append(row);
-              groups.append(g);
+            if (row.children.length === 0) {
+              row.append(part('pack-deck__empty', 'All set aside'));
             }
+            g.append(row);
+            groups.append(g);
           }
         }
       }
@@ -677,28 +723,112 @@ export function createInventoryPanel(el, handlers) {
         const row = document.createElement('div');
         row.className = 'pack-deck__chips';
         for (const c of leftoverGear) {
-          row.append(cardChip(c.id, { count: c.count - (usedGearCounts[c.id] ?? 0), honed: c.honed, title: rowsById.get(c.id)?.detail }));
+          row.append(cardChip(c.id, { count: c.count - (usedGearCounts[c.id] ?? 0), honed: c.honed, title: rowsById.get(c.id)?.detail, aside: chipMode, locked }));
         }
         g.append(row);
         groups.append(g);
       }
 
       // Expedition & mastered techniques.
-      const techniques = v.deck.filter((c) => c.kind === 'technique');
-      if (techniques.length > 0) {
+      const masteredTechs = v.deck.filter((c) => c.kind === 'technique' && c.mastered);
+      const foundTechs = v.deck.filter((c) => c.kind === 'technique' && !c.mastered);
+      if (masteredTechs.length > 0) {
         const g = document.createElement('div');
         g.className = 'pack-deck__group';
-        g.append(part('pack-deck__label', 'Techniques'));
+        const lbl = document.createElement('div');
+        lbl.className = 'pack-deck__label';
+        lbl.append(document.createTextNode('Mastered '), part('pack-deck__sub', 'starts every expedition'));
+        g.append(lbl);
         const row = document.createElement('div');
         row.className = 'pack-deck__chips';
-        for (const c of techniques) {
-          row.append(cardChip(c.id, { count: c.count, honed: c.honed, mastered: c.mastered, title: rowsById.get(c.id)?.detail }));
+        for (const c of masteredTechs) {
+          row.append(cardChip(c.id, { count: c.count, honed: c.honed, mastered: true, title: rowsById.get(c.id)?.detail, aside: chipMode, locked }));
+        }
+        g.append(row);
+        groups.append(g);
+      }
+      if (foundTechs.length > 0) {
+        const g = document.createElement('div');
+        g.className = 'pack-deck__group';
+        const lbl = document.createElement('div');
+        lbl.className = 'pack-deck__label';
+        lbl.append(document.createTextNode(masteredTechs.length ? 'Found ' : 'Techniques '), part('pack-deck__sub pack-deck__sub--run', 'this expedition only'));
+        g.append(lbl);
+        const row = document.createElement('div');
+        row.className = 'pack-deck__chips';
+        for (const c of foundTechs) {
+          row.append(cardChip(c.id, { count: c.count, honed: c.honed, mastered: false, title: rowsById.get(c.id)?.detail, aside: chipMode, locked }));
         }
         g.append(row);
         groups.append(g);
       }
 
-      const deckChildren = [groups];
+      const deckChildren = [];
+
+      // Place status & build summary (hidden during a gear-swap preview to keep the diff clean).
+      if (!previewEntry) {
+        const placeBar = document.createElement('div');
+        placeBar.className = `pack-aside-place${locked ? ' is-locked' : ''}`;
+        placeBar.textContent = asidePlace
+          ? `At ${asidePlace.name} · tap a card to set it aside`
+          : 'On the road · set aside locked here';
+        deckChildren.push(placeBar);
+
+        if (v.deckBuilds?.length > 0) {
+          const builds = document.createElement('div');
+          builds.className = 'pack-builds';
+          builds.append(part('pack-builds__lead', 'In play:'));
+          v.deckBuilds.forEach((b, i) => {
+            const pill = document.createElement('span');
+            pill.className = `pack-build${i === 0 ? ' is-top' : ''}${b.active < b.total ? ' is-down' : ''}`;
+            if (b.active < b.total) pill.title = `${b.total - b.active} set aside`;
+            pill.append(document.createTextNode(BUILD_WORD[b.tag] ?? b.tag));
+            const num = document.createElement('b');
+            num.textContent = String(b.active);
+            pill.append(num);
+            builds.append(pill);
+          });
+          deckChildren.push(builds);
+        }
+      }
+
+      deckChildren.push(groups);
+
+      // Set-aside tray (3 slots, undoable at camps, attuned waystones, keeps, lairs).
+      if (!previewEntry) {
+        const tray = document.createElement('div');
+        tray.className = `pack-tray${locked ? ' is-locked' : ''}`;
+        const head = document.createElement('div');
+        head.className = 'pack-tray__head';
+        head.append(
+          part('pack-tray__title', 'Set aside'),
+          part(`pack-tray__count${aside.length >= asideMax ? ' is-full' : ''}`, `${aside.length} / ${asideMax}`),
+        );
+        const slotsEl = document.createElement('div');
+        slotsEl.className = 'pack-tray__slots';
+        for (let i = 0; i < asideMax; i++) {
+          const slotEl = document.createElement('div');
+          slotEl.className = 'pack-tray__slot';
+          const id = aside[i];
+          if (!id) {
+            slotEl.textContent = locked ? '—' : 'Empty';
+          } else {
+            const live = deckMap.get(id);
+            slotEl.append(cardChip(id, { honed: !!live?.honed, mastered: !!live?.mastered, aside: 'tray', locked }));
+          }
+          slotsEl.append(slotEl);
+        }
+        const hint = part(
+          'pack-tray__hint',
+          locked
+            ? 'Set aside cards stay out of your deck. Change them at a camp, an attuned waystone, a fallen keep or a lair.'
+            : aside.length
+              ? 'Tap a card here to bring it back. Tap a card in your deck to set it aside.'
+              : 'Tap a card in your deck to leave it out of your next fights. You can bring it back here.',
+        );
+        tray.append(head, slotsEl, hint);
+        deckChildren.push(tray);
+      }
 
       // Action bar when previewing a spare piece.
       if (previewEntry) {
@@ -896,9 +1026,24 @@ export function createInventoryPanel(el, handlers) {
   el.dialog.addEventListener('click', (e) => {
     if (e.target === el.dialog) { close(); return; }
 
-    // Tap/click a deck or pouch card chip to toggle pinning its full card view.
+    // Tap/click a deck or pouch card chip.
     const chip = e.target.closest('button[data-card-preview]');
     if (chip) {
+      if (chip.dataset.cardCut === 'true') {
+        const name = cardAs(chip.dataset.cardPreview, chip.dataset.cardHoned === 'true')?.name ?? chip.dataset.cardPreview;
+        el.message.textContent = `${name} was cut for this expedition. A cut can’t be undone and doesn’t take one of the 3 set-aside places.`;
+        return;
+      }
+      if (chip.dataset.asideAction && !previewItem) {
+        hideCardPop();
+        el.message.textContent = handlers.onAction({
+          type: 'setAside',
+          card: chip.dataset.cardPreview,
+          aside: chip.dataset.asideAction === 'set',
+        });
+        if (el.dialog.open) render();
+        return;
+      }
       if (pinnedChip === chip) hideCardPop();
       else showCardPop(chip, { pin: true });
       return;

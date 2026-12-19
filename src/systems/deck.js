@@ -67,12 +67,16 @@
  *
  * Simulation only (no DOM).
  */
-import { BATTLE_CARDS, TECHNIQUE_IDS, TECHNIQUES_START, RARITIES, battleCardDef, canHone, isTechnique, GEAR_CARD_IDS, rarityWeight, cardTags, BUILD_TAGS } from '../data/battleCards.js';
-import { runCardsFor } from './battle.js';
+import { BATTLE_CARDS, TECHNIQUE_IDS, TECHNIQUES_START, RARITIES, battleCardDef, canHone, isTechnique, isChargedCard, GEAR_CARD_IDS, rarityWeight, cardTags, BUILD_TAGS } from '../data/battleCards.js';
+import { battleDeckFor, runCardsFor } from './battle.js';
 import { MASTERY } from '../data/expeditionTuning.js';
+import { keepersOf } from './keepers.js';
+import { DIRECTIONS, hexDistance, hexEquals, hexNeighbor } from '../world/hex.js';
 
-/** A deck is never cut below this many cards. */
+/** A deck is never cut or set aside below this many cards. */
 export const MIN_DECK = 5;
+/** How many cards may be set aside at once during an expedition. */
+export const ASIDE_MAX = 3;
 /** The most techniques one expedition can hold (a save check; far more than fights allow). */
 export const MAX_TECHNIQUES = 60;
 /** The picks this module draws (data/rewards.js DECK_POOL_IDS names the same three). */
@@ -270,6 +274,124 @@ const deckOf = (game) => {
   if (!d || typeof d !== 'object') game.player.deck = emptyDeck();
   return game.player.deck;
 };
+
+// ---------------------------------------------------------------- set aside
+
+/** Cards currently set aside, in the order set aside (a copy). */
+export const asideList = (game) => [...(game.player.deck?.aside ?? [])];
+
+/** All cards in the run deck before `aside` is subtracted: gear minus cut, plus techniques. */
+function rawDeckCards(player) {
+  const cards = battleDeckFor(player.inventory);
+  for (const [id, n] of Object.entries(player.deck?.cut ?? {})) {
+    if (!cards[id]) continue;
+    cards[id] = Math.max(0, cards[id] - n);
+    if (cards[id] === 0) delete cards[id];
+  }
+  for (const id of player.deck?.techniques ?? []) cards[id] = (cards[id] ?? 0) + 1;
+  return cards;
+}
+
+/**
+ * Drop any set-aside entry that the deck no longer carries (e.g. after swapping gear or cutting a card).
+ */
+export function pruneAside(game) {
+  const aside = game.player.deck?.aside;
+  if (!aside?.length) return;
+  const raw = rawDeckCards(game.player);
+  const kept = [];
+  const used = {};
+  for (const id of aside) {
+    const n = (used[id] ?? 0) + 1;
+    if (n <= (raw[id] ?? 0)) {
+      used[id] = n;
+      kept.push(id);
+    }
+  }
+  if (kept.length !== aside.length) {
+    if (kept.length) game.player.deck.aside = kept;
+    else delete game.player.deck.aside;
+  }
+}
+
+/**
+ * Where the player may change which cards are set aside: at a camp, an attuned
+ * waystone, a fallen keep, a lair, the pass, or on sanctuary ground.
+ * Returns `{ kind, name }` or `null` when on the open road.
+ */
+export function asidePlace(game) {
+  const world = game.world;
+  const here = game.player?.position;
+  if (!world || !here) return null;
+  const attuned = game.progress?.attuned ?? [];
+  const keepers = keepersOf(game);
+  const hexes = [here, ...DIRECTIONS.map((_, i) => hexNeighbor(here, i))];
+  for (const h of hexes) {
+    const poi = world.poiAt?.(h);
+    if (!poi) continue;
+    if (poi.type === 'camp') return { kind: 'camp', name: poi.name || 'Abandoned camp' };
+    if (poi.type === 'waystone' && attuned.some((a) => hexEquals(a, poi))) return { kind: 'waystone', name: poi.name || 'Waystone' };
+    if (poi.type === 'lair') return { kind: 'lair', name: poi.name || 'Lair' };
+    if (poi.type === 'pass') return { kind: 'pass', name: poi.name || 'Pass' };
+    if (poi.type === 'ruins' && keepers.some((k) => k.site.q === poi.q && k.site.r === poi.r)) {
+      return { kind: 'keep', name: poi.name || 'Fallen keep' };
+    }
+  }
+  if (world.sanctuary && hexDistance(here, world.sanctuary) < 2) return { kind: 'sanctuary', name: 'Sanctuary' };
+  return null;
+}
+
+/**
+ * May the player set `card` aside (`aside: true`) or bring it back (`aside: false`)?
+ * Refusals: `badAction`, `notHere`, `asideFull`, `minDeck`, `noCard`, `notAside`.
+ */
+export function checkSetAside(game, card, aside) {
+  if (typeof card !== 'string' || !BATTLE_CARDS[card] || isChargedCard(card) || typeof aside !== 'boolean') {
+    return { ok: false, reason: 'badAction' };
+  }
+  if (!asidePlace(game)) return { ok: false, reason: 'notHere' };
+  if (aside) {
+    if (asideList(game).length >= ASIDE_MAX) return { ok: false, reason: 'asideFull' };
+    if (deckSize(game) <= MIN_DECK) return { ok: false, reason: 'minDeck' };
+    if (!((deckCards(game)[card] ?? 0) > 0)) return { ok: false, reason: 'noCard' };
+  } else {
+    if (!asideList(game).includes(card)) return { ok: false, reason: 'notAside' };
+  }
+  return { ok: true };
+}
+
+/** Set one copy of `card` aside or bring one back (validated). */
+export function setAsideCard(game, card, aside) {
+  const d = deckOf(game);
+  if (aside) {
+    (d.aside ??= []).push(card);
+  } else if (d.aside) {
+    const idx = d.aside.lastIndexOf(card);
+    if (idx >= 0) d.aside.splice(idx, 1);
+    if (d.aside.length === 0) delete d.aside;
+  }
+  return [{ type: 'cardSetAside', card, aside }];
+}
+
+/**
+ * Build-tag counts for display: `[{ tag, active, total }]` sorted by active count descending.
+ * Counts every card in the deck (gear + techniques) so the player sees what is in play now.
+ */
+export function activeDeckBuilds(game) {
+  const raw = rawDeckCards(game.player);
+  const active = deckCards(game);
+  const all = {};
+  const now = {};
+  for (const [id, n] of Object.entries(raw)) {
+    for (const t of cardTags(id)) all[t] = (all[t] ?? 0) + n;
+  }
+  for (const [id, n] of Object.entries(active)) {
+    for (const t of cardTags(id)) now[t] = (now[t] ?? 0) + n;
+  }
+  return BUILD_TAGS.filter((t) => all[t] > 0)
+    .map((tag) => ({ tag, active: now[tag] ?? 0, total: all[tag] }))
+    .sort((a, b) => b.active - a.active || b.total - a.total || BUILD_TAGS.indexOf(a.tag) - BUILD_TAGS.indexOf(b.tag));
+}
 
 // ---------------------------------------------------------------- reading
 
@@ -517,6 +639,7 @@ export function takeDeckChoice(game, c) {
     const at = d.techniques.indexOf(id);
     if (at >= 0) d.techniques.splice(at, 1);
     else d.cut[id] = (d.cut[id] ?? 0) + 1;
+    pruneAside(game);
   } else if (kind !== 'technique') throw new Error('takeDeckChoice: not a deck choice');
   return { kind, card: id, ...(learned ? { learned: true } : {}), ...(proven ? { proven: true } : {}) };
 }
@@ -542,12 +665,18 @@ export function deckChoiceProblem(c, game) {
  */
 export function deckProblem(deck) {
   if (!deck || typeof deck !== 'object' || Array.isArray(deck)) return 'the deck must be an object';
-  if (Object.keys(deck).sort().join() !== 'cut,honed,techniques') return 'the deck must be { techniques, honed, cut }';
+  const keys = Object.keys(deck).filter((k) => k !== 'aside').sort().join();
+  if (keys !== 'cut,honed,techniques') return 'the deck must be { techniques, honed, cut }';
   if (!Array.isArray(deck.techniques) || deck.techniques.length > MAX_TECHNIQUES || deck.techniques.some((id) => !isTechnique(id))) return 'the deck holds unknown techniques';
   if (!Array.isArray(deck.honed) || deck.honed.some((id) => !canHone(id)) || new Set(deck.honed).size !== deck.honed.length) return 'the deck’s honed cards are impossible';
   if (!deck.cut || typeof deck.cut !== 'object' || Array.isArray(deck.cut)) return 'the deck’s cut cards must be an object';
   for (const [id, n] of Object.entries(deck.cut)) {
     if (!GEAR_CARD_IDS.includes(id) || !Number.isSafeInteger(n) || n < 1 || n > 20) return 'the deck’s cut cards are impossible';
+  }
+  if (deck.aside !== undefined) {
+    if (!Array.isArray(deck.aside) || deck.aside.length > ASIDE_MAX || deck.aside.some((id) => typeof id !== 'string' || !BATTLE_CARDS[id] || isChargedCard(id))) {
+      return 'the deck’s set-aside cards are impossible';
+    }
   }
   return null;
 }
