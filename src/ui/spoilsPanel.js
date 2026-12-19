@@ -20,11 +20,15 @@
  */
 import { beatOf, TAKE, FLY_MS, TAKEN_MS, GOT_MS } from './spoils.js';
 import { iconImage, iconSvg, itemIcon, relicIcon } from './iconArt.js';
-import { trophyIcon } from './trophyArt.js';
+import { trophyIcon, trophyImage } from './trophyArt.js';
 
 /** The picture of a spoil, as markup: a painted icon where there is one, else the drawn one. */
 export function spoilArt(spoil) {
-  if (spoil.kind === 'trophy') return iconSvg(trophyIcon(spoil.id), 'spoils__svg');
+  if (spoil.kind === 'trophy') {
+    const url = trophyImage(spoil.id);
+    if (url) return `<img class="spoils__img" src="${url}" alt="" decoding="async" draggable="false">`;
+    return iconSvg(trophyIcon(spoil.id), 'spoils__svg');
+  }
   const url = iconImage(spoil.id);
   if (url) return `<img class="spoils__img" src="${url}" alt="" decoding="async" draggable="false">`;
   const inner = spoil.kind === 'relic' ? relicIcon(spoil.id) : itemIcon(spoil.id);

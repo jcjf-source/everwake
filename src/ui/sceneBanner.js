@@ -29,6 +29,8 @@ export const EVENT_BANNER_IMAGES = Object.freeze({
   anomalyHollowLight: 'anomalyHollowLight.webp',
   anomalyMirefogHeart: 'anomalyMirefogHeart.webp',
   anomalyStillwaterPool: 'anomalyStillwaterPool.webp',
+  ashGlassCave: 'ashGlassCave.webp',
+  ashWalkers: 'ashWalkers.webp',
   campColdHearth: 'campColdHearth.webp',
   campCompanyCrates: 'campCompanyCrates.webp',
   campDrillBook: 'campDrillBook.webp',
@@ -47,6 +49,18 @@ export const EVENT_BANNER_IMAGES = Object.freeze({
   chestRustedLock: 'chestRustedLock.webp',
   chestSealedReliquary: 'chestSealedReliquary.webp',
   chestWiredLid: 'chestWiredLid.webp',
+  downsKneeling: 'downsKneeling.webp',
+  emberRedStag: 'emberRedStag.webp',
+  gloamLampSeller: 'gloamLampSeller.webp',
+  greenBirdsStop: 'greenBirdsStop.webp',
+  lairBurningOak: 'lairBurningOak.webp',
+  lairKiln: 'lairKiln.webp',
+  lairKilnShelves: 'lairKilnShelves.webp',
+  lairKingsBarrow: 'lairKingsBarrow.webp',
+  lairLanternHollow: 'lairLanternHollow.webp',
+  lairSallowHouse: 'lairSallowHouse.webp',
+  lairSunkenTree: 'lairSunkenTree.webp',
+  lairWhiteDen: 'lairWhiteDen.webp',
   lairWolfStones: 'lairWolfStones.webp',
   laterCaravan: 'laterCaravan.webp',
   laterDrownedShrine: 'laterDrownedShrine.webp',
@@ -63,6 +77,9 @@ export const EVENT_BANNER_IMAGES = Object.freeze({
   lookoutLastWatch: 'lookoutLastWatch.webp',
   lookoutMapmaker: 'lookoutMapmaker.webp',
   lookoutStillPosted: 'lookoutStillPosted.webp',
+  moorEelWoman: 'moorEelWoman.webp',
+  paleBreathingCave: 'paleBreathingCave.webp',
+  paleOneSet: 'paleOneSet.webp',
   ruinsCompanyLedger: 'ruinsCompanyLedger.webp',
   ruinsSealedVault: 'ruinsSealedVault.webp',
   ruinsWardenDoor: 'ruinsWardenDoor.webp',
@@ -118,7 +135,7 @@ export function eventBannerImage(id) {
 }
 
 /** Site kinds with no illustrated banner yet: drawn instead (render/sceneArt.js). Take a kind out when its picture is added. */
-const DRAWN_KINDS = Object.freeze(['lair']);
+const DRAWN_KINDS = Object.freeze([]);
 
 /** Resolved URL for a site kind's illustrated banner (`assets/banners/<kind>.webp`), or null for one that is drawn. */
 export function siteBannerImage(kind) {
@@ -138,6 +155,7 @@ const BANNER_Y_BIAS = Object.freeze({
   passOpen: 0.4,
   waystone: 0.38,
   anomaly: 0.4,
+  lair: 0.44,
 });
 
 /** Shared image cache across banners: URL -> HTMLImageElement | 'error'. */
@@ -205,6 +223,9 @@ export function createSceneBanner(canvas, { motion = true, isShown = () => true 
       const img = loadImage(eventUrl, () => { key = ''; paint(motion ? performance.now() / 1000 : 0); });
       // Keep Greymane’s clasp and muzzle together in the narrow side panel as well as the wide banner.
       if (img && p.eventId === 'lairWolfStones') return { url: eventUrl, img, yBias: 0.6, xBias: 0.84 };
+      if (img && p.eventId === 'lairSunkenTree') return { url: eventUrl, img, yBias: 0.45, xBias: 0.64 };
+      if (img && p.eventId === 'lairKilnShelves') return { url: eventUrl, img, yBias: 0.45, xBias: 0.68 };
+      if (img && p.eventId === 'lairKiln') return { url: eventUrl, img, yBias: 0.42, xBias: 0.44 };
       if (img) return { url: eventUrl, img, yBias: 0.38 };
     }
     const roomUrl = p.eventId ? roomImage(p.eventId) : null;

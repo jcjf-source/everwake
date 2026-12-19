@@ -1239,6 +1239,7 @@
   border-radius: var(--r-md);
 }
 .gear-art > svg { display: block; width: 100%; }
+.gear-art > img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: inherit; }
 #armory-list .pack-row__text { display: flex; flex-direction: column; gap: .25rem; }
 #armory-list .gear-preview { border-left: 2px solid var(--frost-500); padding-left: .5rem; }
 @container (min-width: 27rem) {

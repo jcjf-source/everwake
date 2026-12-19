@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { createWorld } from '../src/world/world.js';
 import { createGame, createTurnSystem } from '../src/core/game.js';
 import { createCombatReactions, startBattle, fromBattleAction } from '../src/systems/battleFlow.js';
@@ -16,7 +17,7 @@ import { momentOf } from '../src/ui/worldFx.js';
 import {
   TAKE, TAKE_AFTER, FLY_MS, TAKEN_MS, TROPHIES_HEADING, beatOf, gearSpoil, relicSpoil, sampleSpoil, spoilsOf, trophyRows, trophySpoil,
 } from '../src/ui/spoils.js';
-import { TROPHY_ART_IDS, trophyIcon } from '../src/ui/trophyArt.js';
+import { TROPHY_ART_IDS, trophyIcon, trophyImage } from '../src/ui/trophyArt.js';
 
 const relicId = Object.keys(RELICS)[0];
 
@@ -144,6 +145,8 @@ test('every trophy has a picture of its own', () => {
     const svg = trophyIcon(id);
     assert.ok(svg.length > 200 && !/undefined|NaN/.test(svg), id);
     seen.add(svg);
+    const url = trophyImage(id);
+    assert.ok(url && existsSync(new URL(url)), `${id} has a painted trophy icon`);
   }
   assert.equal(seen.size, TROPHY_ART_IDS.length);
   assert.ok(trophyIcon('nobody').length > 0);

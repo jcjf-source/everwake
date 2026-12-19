@@ -83,6 +83,23 @@ function wing() {
 /** By the lord's enemy type (data/trophies.js TROPHIES). */
 const ART = Object.freeze({ greymane: pelt, redHart: tine, oldSallow: heartwood, barrowKing: ring, kilnheart: coal, oldWinter: claw, paleMoth: wing });
 
+/** Painted Style A .webp trophy icons (`assets/icons/<file>`), by lord enemy type. */
+export const TROPHY_ART_IMAGES = Object.freeze({
+  greymane: 'trophyGreymane.webp',
+  redHart: 'trophyRedHart.webp',
+  oldSallow: 'trophyOldSallow.webp',
+  barrowKing: 'trophyBarrowKing.webp',
+  kilnheart: 'trophyKilnheart.webp',
+  oldWinter: 'trophyOldWinter.webp',
+  paleMoth: 'trophyPaleMoth.webp',
+});
+
+/** Resolved URL for trophy `id`'s painted icon, or null to fall back to SVG. */
+export function trophyImage(id) {
+  const file = TROPHY_ART_IMAGES[id];
+  return file ? new URL(`../../assets/icons/${file}`, import.meta.url).href : null;
+}
+
 /** The trophies that have a picture of their own. */
 export const TROPHY_ART_IDS = Object.freeze(Object.keys(ART));
 
