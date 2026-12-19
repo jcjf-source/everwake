@@ -6,6 +6,7 @@
 import { anomalyJournalText } from './anomalyText.js';
 import { leadJournalText } from './leadText.js';
 import { POI_TYPES } from '../data/pois.js';
+import { WILDSONGS } from '../data/wildsongs.js';
 import { describeBundle } from './itemText.js';
 import { hexDistance, hexToPixel } from '../world/hex.js';
 import { DIRECTION_ARROWS, DIRECTION_NAMES } from './gatherText.js';
@@ -321,6 +322,8 @@ export const journalWhen = (turn) => `Turn ${turn}`;
 
 /** A journal entry's line (no bearing: the journal is read from anywhere; where its place lies is the panel's to say). */
 export function journalText(e) {
+  if (e.type === 'songHeard') return `Heard ${e.name} · marked on the Map`;
+  if (e.type === 'wonderAnswered') return `${e.name} · ${e.gained ? (WILDSONGS[e.country]?.song ?? 'Wildsong') + (e.rank === 2 ? ' II' : '') + ' · ' : ''}shelter from the Wakestorm`;
   if (e.type === 'anomalyStudied') return anomalyJournalText(e); // W11
   const lead = leadJournalText(e); // W12
   if (lead !== null) return lead;
@@ -337,8 +340,8 @@ export function describeJournalSummary(entries) {
   const found = new Set();
   const used = new Set();
   for (const e of entries) {
-    if (e.type === 'discovered') found.add(`${e.at.q},${e.at.r}`);
-    else if (e.type === 'interacted') used.add(`${e.at.q},${e.at.r}`);
+    if (e.type === 'discovered' || e.type === 'songHeard') found.add(`${e.at.q},${e.at.r}`);
+    else if (e.type === 'interacted' || e.type === 'wonderAnswered') used.add(`${e.at.q},${e.at.r}`);
   }
   if (found.size === 0) return 'Nothing recorded yet. Explore to discover places.';
   return `${plural(found.size, 'place', 'places')} discovered · ${used.size} explored`;

@@ -1,0 +1,239 @@
+/* A country has the same colour on the land, at the strip and in the book. */
+#app #songs-button[hidden], .wonder[hidden] { display: none; }
+#app #songs-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem;
+  padding-inline: 0.55rem; color: var(--frost-100);
+}
+#songs-button svg { width: 1.35rem; height: 1.35rem; }
+#song-voices { font-size: var(--fs-xs); line-height: 1; font-variant-numeric: tabular-nums; }
+#song-voices:empty { display: none; }
+#app #songs-button:is([data-active], [data-call]) {
+  background: radial-gradient(ellipse at 50% 100%, #804a24, #352b21);
+  color: #ffe7ad; box-shadow: inset 0 -2px #dcab61;
+}
+#app #songs-button[data-call] svg { filter: drop-shadow(0 0 5px #ffcd67); }
+#app .hud-clock:has(#songs-button:not([hidden])) { flex-wrap: wrap; }
+@media (max-width: 360px) {
+  #app #songs-button { padding-inline: 0.35rem; }
+  #songs-button svg { display: none; }
+}
+
+.songs :is(h2, h3, p), .wonder :is(p, h2) { margin: 0; }
+.song-device {
+  width: 100%; height: 100%; fill: none; stroke: var(--light); stroke-linecap: round;
+  stroke-linejoin: round; stroke-width: 2; filter: drop-shadow(0 1px 2px #000);
+}
+.song-key, .wonder__mark, .songs__note {
+  min-height: var(--tap); min-width: var(--tap); border: 1px solid var(--fjord-seam);
+  border-radius: var(--r-sm); padding: 0.4rem 0.75rem;
+  cursor: pointer; color: var(--cream-50); font: 600 var(--fs-s)/1.2 var(--font-ui);
+  background: linear-gradient(#353d45, #24292f);
+  box-shadow: inset 0 1px #ffffff18, 0 2px 3px #0004;
+  touch-action: manipulation;
+}
+.song-key--main {
+  background: linear-gradient(180deg, var(--light), color-mix(in srgb, var(--light) 68%, var(--shade)));
+  border-color: var(--light); color: #131618; font-weight: 700;
+}
+.song-key small { display: block; margin-top: 0.1rem; font-size: 0.75rem; font-weight: 500; }
+.song-key:disabled { color: #b7c2ca; background: #20252a; border-color: var(--fjord-seam); box-shadow: none; cursor: default; }
+:is(.songs, .wonder) :is(button, summary):focus-visible { outline: 2px solid white; outline-offset: 1px; }
+@media (hover: hover) {
+  :is(.songs, .wonder) button:enabled:hover { border-color: var(--light); filter: brightness(1.1); }
+  .songs summary:hover { color: var(--light); }
+}
+:is(.songs, .wonder) button:enabled:active { filter: brightness(0.8); }
+
+/* Information beside the playfield. The device opens help without a turn. */
+.wonder {
+  width: min(29rem, calc(100vw - 1.5rem)); max-width: 100%;
+  pointer-events: auto;
+  display: flex; flex-direction: column; align-items: stretch;
+  padding: 0.55rem 0.8rem 0.65rem; gap: 0.35rem;
+  background: radial-gradient(ellipse at top left, color-mix(in srgb, var(--shade) 32%, #14181b), transparent 80%), #11161af7;
+  border: 1px solid color-mix(in srgb, var(--light) 52%, #000);
+  box-shadow: 0 4px 18px #0009, inset 0 0 0 3px #090e1155;
+  border-radius: var(--r-md);
+}
+.wonder__head { display: flex; align-items: center; gap: 0.65rem; }
+.wonder__mark {
+  position: relative; width: var(--tap); height: var(--tap);
+  border-radius: 50%; padding: 0.28rem; border-color: var(--shade); background: #151b22;
+}
+.wonder__mark::after {
+  content: '?'; position: absolute; right: -0.12rem; bottom: -0.12rem;
+  background: var(--light); color: #151b22; width: 1rem; border-radius: 50%; font-size: 0.75rem; line-height: 1rem;
+}
+.wonder__words { flex: 1; min-width: 0; }
+.wonder h2 { color: var(--cream-50); font: 400 1.18rem/1.18 var(--font-display); text-wrap: balance; }
+.wonder__words p { color: var(--light); font-size: var(--fs-xs); margin-top: 0.15rem; }
+.wonder__hint { font: 500 var(--fs-s)/1.35 var(--font-ui); color: #dbe0e3; }
+.wonder__buttons { display: flex; gap: 0.45rem; margin-top: 0.1rem; }
+.wonder__buttons button { flex: 1; padding: 0.2rem; }
+.wonder__tune { display: flex; gap: 0.35rem; flex-wrap: wrap; align-items: center; }
+.wonder__tune span { min-width: 0.6rem; text-align: center; line-height: 1.3; }
+.wonder__tune span[data-done] { opacity: 0.7; text-decoration: line-through; }
+.wonder__tune span[data-next] { color: white; box-shadow: 0 1px var(--light); }
+
+/* Do not lay an old place title or floating gains across the puzzle.
+   Immediate danger still comes through. */
+#app:has(#wonder[data-active]:not([hidden])) :is(.moment:not([data-tone="danger"]), .pickups) { visibility: hidden; }
+#app:has(#wonder[data-active]:not([hidden])) :is(.turn-banner, #trail) { visibility: hidden; }
+/* Old tutorial notes (often Camp on an imported save) can fill the
+   whole board on a phone. They return on leaving the clearing. */
+#app .hud-bottom:has(#wonder:not([hidden])) .hint[data-at="map"] { display: none; }
+@media (max-height: 345px) {
+  #app:has(#wonder:not([hidden])):has(.hint[data-at="map"]) .hud-zoom { visibility: visible; }
+}
+@media (pointer: coarse) and (max-width: 1366px), (max-width: 733px), (max-height: 500px) {
+  #app #trail[data-kind="wonder"]:not([hidden]) ~ .turn-banner { visibility: hidden; }
+  #app #trail[data-kind="wonder"] .trail__target { padding-inline: 0.35rem; gap: 0.35rem; }
+  #app #trail[data-kind="wonder"] .trail__target small { font-size: 0.78rem; }
+  #app:has(.moment[data-long]:not([hidden])) #trail[data-kind="wonder"] { visibility: hidden; }
+}
+
+@media (max-width: 540px), (max-height: 540px) {
+  .wonder { padding: 0.4rem 0.6rem 0.5rem; gap: 0.28rem; }
+  .wonder__head { gap: 0.5rem; }
+  .wonder h2 { font-size: 1.08rem; }
+  .wonder__hint { font-size: 0.84rem; }
+}
+@media (max-height: 540px) and (min-width: 481px), (max-height: 760px) and (orientation: landscape) and (pointer: coarse) {
+  /* A transform makes a fixed child relative to the stack. Let the
+     guide use the left of the viewport, clear of the hexes and Log. */
+  #app .hud-bottom:has(#wonder:not([hidden])) {
+    left: max(9.6rem, calc(9rem + env(safe-area-inset-left)));
+    right: max(0.75rem, env(safe-area-inset-right)); width: auto; max-width: none;
+    transform: none; animation: none; align-items: flex-end;
+  }
+  #app .hud-bottom:has(#wonder:not([hidden])) #selection-readout {
+    position: static; flex: 1 1 8rem; min-width: 0; min-height: 0; margin: 0;
+    font-size: var(--fs-xs); line-height: 1.3; text-align: left;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+    white-space: normal; overflow: hidden; translate: none;
+  }
+  #app .hud-bottom:has(#wonder:not([hidden])) #wake-bar { margin: 0; flex: 1.4 1 16rem; }
+  #app .hud-bottom:has(#wonder:not([hidden])) .pickups { left: auto; right: 0; transform: none; }
+  #app:has(#wonder:not([hidden])) .hud-heal {
+    position: fixed; top: auto; left: auto; right: max(0.75rem, env(safe-area-inset-right));
+    bottom: calc(max(0.6rem, env(safe-area-inset-bottom)) + 4.8rem);
+  }
+  .wonder {
+    position: fixed; right: auto; left: max(0.6rem, env(safe-area-inset-left));
+    top: calc(var(--info-bottom, 4rem) + 0.4rem); bottom: auto;
+    width: min(30vw, 17rem); max-height: calc(100dvh - var(--info-bottom, 4rem) - 5.6rem);
+    overflow: auto; touch-action: pan-y;
+  }
+  .wonder__mark { display: none; }
+  .wonder__buttons { gap: 0.2rem; }
+  .wonder .song-key { font-size: var(--fs-xs); padding-inline: 0.2rem; }
+}
+@media (max-height: 640px) and (max-width: 480px), (max-height: 345px) {
+  /* On the shortest screens the stock counts stay in the Pack while
+     the player needs all three rows of a peal or both bell chains. */
+  #app:has(#wonder[data-active]:not([hidden])) :is(#inventory-status, #insight-status) { display: none; }
+}
+@media (max-height: 460px) and (max-width: 680px) and (min-width: 481px) {
+  .wonder { width: 33vw; padding: 0.4rem; }
+  .wonder h2 { font-size: 0.94rem; }
+  .wonder__hint, .wonder__words p { font-size: 0.75rem; }
+  .wonder__head { gap: 0.25rem; }
+  #app .hud-bottom:has(#wonder:not([hidden])) #selection-readout { flex-basis: 100%; -webkit-line-clamp: 1; }
+  #app .hud-bottom:has(#wonder:not([hidden])) #wake-bar { flex-basis: 100%; }
+}
+
+/* The book. The heading and close key stay put even on a short screen. */
+.world-dialog.songs {
+  width: min(calc(100vw - 1.2rem), 31rem);
+  border-color: #52606c; background: #15191e; box-shadow: 0 20px 48px #000b;
+}
+.songs[open] { display: flex; flex-direction: column; }
+.songs::backdrop { background: rgba(6, 10, 14, 0.74); }
+.songs__head {
+  flex: none; display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  padding: 0.8rem 1rem; background: linear-gradient(110deg, #293039, #1b2026);
+  border-bottom: 1px solid var(--line);
+}
+.songs h2 { font: 400 1.65rem/1.12 var(--font-display); color: var(--cream-50); }
+#songs-count { margin-top: 0.22rem; font: 500 var(--fs-xs)/1.25 var(--font-ui); color: var(--frost-100); }
+#songs-close { width: var(--tap); height: var(--tap); font-size: 1.5rem; padding: 0; }
+.songs__leaves { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#song-circle {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;
+  padding: 0.9rem 1rem 1rem;
+  background: linear-gradient(#111519, #1b2127);
+}
+.songs__tier {
+  display: grid; grid-template-columns: repeat(3, minmax(var(--tap), 1fr));
+  justify-items: center; gap: 0.5rem 0;
+}
+.songs__tier p, .songs__label {
+  grid-column: 1/-1; text-align: center;
+  font: 700 0.74rem/1.25 var(--font-ui); color: var(--frost-300); text-transform: uppercase; letter-spacing: 0.12em;
+}
+.songs__note, .songs__seal {
+  position: relative; width: clamp(var(--tap), 12vw, 3.45rem); aspect-ratio: 1;
+  border-radius: 50%; padding: 0.35rem;
+  background: radial-gradient(circle at 50% 100%, var(--shade), #171c21 80%);
+  border: 1px solid var(--light);
+  box-shadow: inset 0 0 0 3px #10131795, 0 2px 6px #0007;
+}
+.songs__note:disabled { opacity: 0.4; cursor: default; background: #14181e; }
+.songs__note[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--ink), 0 0 0 3px var(--light), 0 0 20px var(--shade);
+}
+.songs__note span {
+  position: absolute; bottom: -0.25rem; right: -0.07rem;
+  min-width: 1.2rem; border-radius: 50%; background: #111518; color: var(--light);
+  font: 600 0.76rem/1.1rem var(--font-display); border: 1px solid var(--shade);
+}
+.songs__note[data-active] span { background: var(--light); color: var(--ink); }
+#song-page { font: 500 var(--fs-s)/1.48 var(--font-ui); }
+.songs__hero {
+  position: relative; display: flex; align-items: center; gap: 0.9rem;
+  min-height: clamp(5rem, 14dvh, 7rem); padding: 0.85rem 1rem;
+  background-size: cover; background-position: center 50%; border-block: 1px solid var(--line);
+  isolation: isolate;
+}
+.songs__hero::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg, #0b0f14bf, #0b0f1470 65%, transparent), linear-gradient(transparent 20%, #0b0f1480);
+}
+.songs__seal { width: 4.25rem; flex: none; padding: 0.48rem; }
+.songs h3 { color: #fff9ed; font: 400 clamp(1.45rem, 7vw, 1.95rem)/1.16 var(--font-display); text-shadow: 0 2px 5px black; }
+.songs .songs__label { color: var(--light); text-align: left; margin-bottom: 0.25rem; text-shadow: 0 1px 3px black; }
+.songs__detail, .songs__tips { padding: 0.9rem 1.15rem; }
+.songs .songs__quote { font: italic 1.12rem/1.3 "Crimson Text", serif; color: #becdd5; margin-bottom: 0.85rem; }
+.songs__effect { color: var(--cream-50); }
+.songs__detail .song-key { width: 100%; margin-top: 0.8rem; font-size: 1rem; }
+.songs .songs__on { color: var(--light); margin-top: 0.5rem; }
+.songs__quest {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.75rem 1rem;
+  padding: 0.85rem 1.15rem; border-top: 1px solid var(--line); background: #20262c;
+}
+.songs__quest strong { font-size: var(--fs-s); font-weight: 600; color: var(--cream-50); }
+.songs__quest p { color: var(--light); font-size: var(--fs-xs); }
+.songs__quest button { flex: none; max-width: 8rem; min-width: 5rem; }
+.songs__quest .songs__walk { grid-column: 1/-1; max-width: none; color: var(--light); }
+.songs__tips { font-size: var(--fs-xs); padding-block: 0.25rem; }
+.songs__tips p { padding: 0.6rem 0; color: #c3cdd3; }
+.songs__tips summary { cursor: pointer; padding-block: 0.7rem; min-height: var(--tap); color: var(--frost-100); }
+.songs__tips details + details { border-top: 1px solid var(--line); }
+.songs__tips summary + p { padding-top: 0; }
+:is(.songs__tips, .songs__quest):empty { display: none; }
+.songs footer { padding: 0.9rem 1.15rem; font-size: var(--fs-xs); line-height: 1.5; color: #afbdc7; background: #0f1419; }
+#song-promise { color: var(--frost-100); margin-bottom: 0.3rem; }
+@media (max-width: 359px) {
+  #song-circle { gap: 0.4rem; padding-inline: 0.3rem; }
+  .songs__tier p { font-size: 0.68rem; }
+  .songs__note span { min-width: 1rem; line-height: 0.9rem; font-size: 0.66rem; }
+  .songs__seal { width: 3.45rem; }
+  .songs__quest { gap: 0.4rem; }
+}
+@media (max-height: 550px) {
+  .songs__head { padding-block: 0.4rem; }
+  .songs h2 { font-size: 1.25rem; }
+  #song-circle { padding-block: 0.6rem; }
+  .songs__hero { min-height: 4rem; padding-block: 0.5rem; }
+  .songs__seal { width: 3rem; }
+}

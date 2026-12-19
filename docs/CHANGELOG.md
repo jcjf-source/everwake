@@ -5,6 +5,13 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Wildsongs of the Mid Wilds and the Deep Frontier
+
+- A call on the road invites you to follow a bearing through the mist. Find one of six kinds of open-air wonders and play it on the map. Each country has a different second challenge.
+- Learn a song to travel quietly, hide from hunters, prepare for a fight, leave a return point or see across the land. Songs and their stronger second verses stay with you even if you fall. Reaching the deep and learning all six give you more voices.
+- Each answered ground becomes a Wakestorm shelter. Songs, calls, shelters and snowprints appear in the field guide, Map, Log and expedition report where relevant.
+- New figures, map effects and musical phrases accompany the encounters. Every puzzle works with the sound off and motion reduced. Existing version 50 saves keep their terrain, sites, creatures and progress.
+
 ### Progression and the seven countries: research and compiled ideas
 A document only: no game code or data changed. From play (2026-12-18): the wanderer is very strong early, the cave and ruin loop grows tiresome, and there are seven lands still to cross.
 - **`docs/PROGRESSION_IDEAS.md`**: what was measured, what other games do, what to change in progression, a panel's top three ideas for one new thing on the map in each country, and the whole ballot of 90.

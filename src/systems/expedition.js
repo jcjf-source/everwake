@@ -73,6 +73,7 @@ import { startingDeck, deckLeftBehind } from './deck.js';
 import { clearRelics } from './relics.js';
 import { leaveRemains } from './leads.js';
 import { turnLand } from './landShift.js';
+import { hearWonders } from './wonders.js';
 import { freshWake, bandIndexOf } from './wake.js';
 import { weatheredSight } from './weather.js';
 import { TERRAIN } from '../data/terrain.js';
@@ -141,6 +142,7 @@ export function keptOf(e) {
     case 'heartKept': return e.gained ? { kind: 'heart', id: e.kind, name: e.name, rank: e.rank } : null;
     case 'lordSlain': return { kind: 'trophy', id: e.enemy };
     case 'countryEntered': return e.first ? { kind: 'country', id: e.country, name: e.name } : null;
+    case 'wonderAnswered': return e.gained ? { kind: 'wildsong', id: e.country, rank: e.rank } : null;
     case 'questDone': return { kind: 'quest', id: e.quest, insight: e.insight };
     default: return null;
   }
@@ -289,7 +291,8 @@ export function recordTurn(game, { action, events }) {
       case 'loreFound': t.lore = (t.lore ?? 0) + 1; boosted(INSIGHT.lore); break;
       case 'anomalyStudied': t.studied = (t.studied ?? 0) + 1; boosted(INSIGHT.studied); break;
       // Out of a place ahead of its fall (systems/collapse.js): the last to see it, which counts as one more place explored.
-      case 'collapseEscaped': t.explored += 1; boosted(INSIGHT.explored); break;
+      case 'collapseEscaped':
+      case 'wonderAnswered': t.explored += 1; boosted(INSIGHT.explored); break;
       // Insight taken back from your remains (systems/leads.js): banked when this expedition ends, whatever its end.
       case 'remainsRecovered': if (e.insight > 0) t.recovered = (t.recovered ?? 0) + e.insight; break;
       // G12: charged cards found (into the pouch, or left behind when it was full) and blueprints learned.
@@ -384,6 +387,8 @@ export function finishExpedition(game, e) {
   // Home safe, the cards that came back in the pouch are made up to their full charges (systems/pouch.js).
   if (outcome === 'returned') refillPouch(game);
   game.expedition.status = 'ended';
+  delete game.expedition.wonder;
+  delete game.expedition.songs;
   // A scene still open goes with the expedition: a fall on the turn a site's scene opened (the Wakestorm
   // striking as it is opened) left it open into the next one, at a site the land may since have turned over.
   if (game.scene) game.scene = null;
@@ -483,7 +488,7 @@ export function beginExpedition(game, { from = null } = {}) {
   const seedCatch = relicRule(game, 'startWake') > 0 ? noteRule(game, 'startWake') : [];
   // W05: discovered after the expedition begins, so a site's event is drawn for this expedition.
   // The Noon-seed (a Heart in the socket, systems/hearts.js): every site within its reach is sighted from the start.
-  const found = [...discoverIn(game, newly), ...sightIn(game), ...sightWithin(game, heartPower(game, 'hollowLight'))];
+  const found = [...discoverIn(game, newly), ...sightIn(game), ...sightWithin(game, heartPower(game, 'hollowLight')), ...hearWonders(game)];
   // G13: the cards crafted at the sanctuary since the last ending go into this expedition's report.
   game.expedition.tally.crafted = { ...(game.progress.prepared ?? {}) };
   game.progress.prepared = {};

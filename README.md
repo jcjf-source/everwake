@@ -7,8 +7,9 @@ A turn-based, hex-grid exploration roguelite for the browser. You set out from a
 **How it plays**
 - **Before setting out**, choose your wanderer: a cloak, a lantern and a background with a small gift.
 - **Explore** by tapping hexes: a neighbour to step, a farther hex to preview a route, then again to walk it. Sites on the skyline show a hint of what they hold.
+- **Listen for Wildsongs** on the way into the Mid Wilds and the Deep Frontier. Open **Songs** (or press **S** on the map), choose a call and follow it. Step into the clearing and **Listen**. Each of the six countries beyond the Greenwood teaches a different power. A second clearing in the same country changes the challenge and strengthens the song.
 - **At a site**, a short scene offers a few options with different costs and risks, and often a pick of one reward from three. Later expeditions meet scenes the first ones never did.
-- **The Wake** is the expedition's clock. It rises with every step, site and fight, makes the wilds more dangerous, and past Breaking every step costs health, so you have to head home.
+- **The Wake** is the expedition's clock. Travel, sites and fights stir the land, and past Breaking even walking costs health. A song can buy you a few more steps.
 - **Fights** are card battles: 3 energy, a hand of 5, enemies that show what they will do next. Beating a site's guard lets you master a technique for good.
 - **Return or fall.** Return and you keep your pack; fall and you lose it. Either way the report shows your heaviest blow, your toughest foe and any new bests. You keep the map and what you have learned, spend insight, craft, research, and set out again.
 
@@ -55,6 +56,8 @@ This runs the unit tests in `tests/` with Node's built-in test runner (`node --t
 npm run check:browser        # smoke check on four viewports; pass a folder to save screenshots:
 node tools/browser/check-world.mjs shots
 npm run check:events         # the event panel and a ruins scene
+npm run check:wildsongs -- --journey          # follow a call through fog, play all six wonders and sing
+npm run check:wildsongs -- --second --reload  # the six harder versions, saving and reopening each
 npm run perf                 # frame times: start-up, dragging at three zooms, a walked route; add -- --profile for hot functions
 npm run tour -- shots        # a bot plays a few expeditions; every kind of screen it met is saved as a picture
 npm run sounds               # how loud each sound effect is (rendered off line, nothing is played)
@@ -68,10 +71,13 @@ Set `VIEWPORT=phone-390` (any viewport-name fragment) to run a check on one view
 
 ```sh
 npm run sim                  # whole expeditions
+npm run sim:wildsongs        # walk from home to learn and strengthen every song on the everwake seed
 npm run sim:battles          # the battle lab
 npm run sim:cards            # what each card is worth in a fight
 npm run fuzz                 # every save made in play loads (about 5 minutes)
 ```
+
+For a hands-on Wildsongs playtest, run `npm run sim:wildsongs -- shots/wildsongs` with a fresh output folder. The simulation exports a save at the first call, one before each Listen and one at home. If a fight interrupts Listen, a file marked `after-fight` picks up on the other side. **Open the game in a private browser window** and choose **Import save** there. An import replaces the save in that window. Start with `00-first-call.json` to follow a bearing or `04-ashlands-1.json` to try the first deep encounter.
 
 ## Deploy to GitHub Pages
 

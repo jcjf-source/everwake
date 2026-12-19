@@ -40,6 +40,8 @@ import { createWorldChanges } from '../world/worldChanges.js';
 import { createJournal } from '../systems/journal.js';
 import { discoverIn, sightIn, knowPass, knowKeeps, sightLair } from '../systems/pois.js';
 import { enterCountry } from '../systems/lords.js';
+import { hearWonders, walkWonder, wonderAt } from '../systems/wonders.js';
+import { answered, spendSongStep } from '../systems/wildsongs.js';
 import { createEnemies } from '../systems/enemies.js';
 import { createProgress, insightFor } from '../systems/progression.js';
 import { questsIn } from '../systems/quests.js';
@@ -181,6 +183,11 @@ export function createTurnSystem({ reactions = [], onSave = null, sightRadius = 
       // So does the first sight of something asleep (systems/mechanisms.js): what to do about it is the player's to say.
       if (!interrupt && events.some((e) => e.type === 'sleeperSeen')) interrupt = { reason: 'sleeper' };
 
+      // Count the step through the last covered enemy reaction. Wonders
+      // follow the actual end of a step, including any displacement.
+      if (action.type === 'move') events.push(...spendSongStep(game));
+      if (!inside && !v.def.battle) events.push(...walkWonder(game, action));
+
       // 5. visibility, then discovery of POIs that just came into sight
       const { revealed, newly } = game.memory.observe(game.player.position, sightRadius ?? sightRadiusOf(game));
       markStanding(game);
@@ -188,6 +195,23 @@ export function createTurnSystem({ reactions = [], onSave = null, sightRadius = 
       const found = [...discoverIn(game, newly), ...sightIn(game)];
       // (A site found or sighted is told, but does not stop a walk: main.js keeps it in the readout to the walk's end.)
       if (found.length) events.push(...found);
+
+      // A call follows travel, waiting out in the open, or an answer.
+      // Keep it out of unrelated interactions and their reward reports.
+      if (!inside && (action.type === 'move' || action.type === 'wait'
+          || (action.type === 'sing' && action.recall) || events.some((e) => e.type === 'wonderAnswered'))) {
+        const calls = hearWonders(game);
+        events.push(...calls);
+        // Don't walk through a first invitation or keep following an old
+        // route after a puzzle changes underfoot.
+        if (action.type === 'move' && !interrupt) {
+          const at = wonderAt(game, game.player.position);
+          if ((at && !answered(game, at.id)) || game.expedition?.wonder
+              || calls.some((e) => e.first) || events.some((e) => e.type === 'wonderAnswered')) {
+            interrupt = { reason: 'wonder' };
+          }
+        }
+      }
 
       // A new wanderer's quests (systems/quests.js): a guard beaten, home again, the Stair-warden defeated.
       events.push(...questsIn(game, events));

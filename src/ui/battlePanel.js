@@ -889,7 +889,7 @@ export function createBattlePanel(el, handlers, report) {
     const b = sc.battle;
     const table = battleTable(b);
     setText(el.turn, table.turn);
-    renderTerms(battleTermPills(sc.terms, sc.ground));
+    renderTerms([...battleTermPills(sc.terms, sc.ground), ...(sc.songPills ?? [])]);
     setText(el.status, describeBattleStatus(b));
     setText(el.hint, describeHint(b, pending));
     setText(el.energy.firstElementChild, String(table.energy));

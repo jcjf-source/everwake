@@ -10,6 +10,7 @@ import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../data/enemies.js';
 import { SLOTS } from '../data/items.js';
 import { UPGRADES } from '../data/upgrades.js';
 import { TROPHIES } from '../data/trophies.js';
+import { WILDSONGS } from '../data/wildsongs.js';
 import { bandAt } from '../systems/wake.js';
 import { TIERS } from '../data/expeditionTuning.js';
 import { describeBundle, itemNoun } from './itemText.js';
@@ -524,6 +525,7 @@ export function describeKept(k) {
     case 'blueprint': return `How to make ${battleCardDef(k.id)?.plural ?? cardName(k.id)}`;
     case 'tier': return `First into the ${k.name}`;
     case 'country': return `First into ${k.name.replace(/^The /, 'the ')}`;
+    case 'wildsong': return `Wildsong · ${WILDSONGS[k.id]?.song ?? k.id}${k.rank === 2 ? ' II' : ''}`;
     case 'trophy': return `${TROPHIES[k.id]?.name ?? k.id}: ${TROPHIES[k.id]?.about ?? ''}`;
     case 'pass': return `${k.name} opened`;
     case 'quest': return `Quest done: ${QUESTS[k.id]?.title ?? k.id} · +${k.insight} insight`;

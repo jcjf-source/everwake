@@ -22,9 +22,21 @@ import { countryDef } from '../data/countries.js';
 import { TROPHIES, CALM } from '../data/trophies.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { stingOf } from './lootOpening.js';
+import { WILDSONGS } from '../data/wildsongs.js';
+import { litCount } from '../systems/wonders.js';
+import { songTitle } from './wildsongText.js';
 
 const HARD_GROUND = new Set(['hills', 'rocky', 'mountains']);
 const WET_GROUND = new Set(['shallowWater', 'deepWater']);
+
+// Six small tunes in the score's D minor. Even on mute the three notes
+// of a peal have names and a sequence in the field strip.
+const SONGS = {
+  emberwood: [0, 3, 5, 7], drownmoor: [4, 1, 3, 0], barrowdowns: [2, 0, 3, 1],
+  ashlands: [0, 4, 3, 7, 8], palereach: [7, 5, 3, 5, 7], gloamwood: [3, 4, 5, 2, 7],
+};
+export const songSounds = (country, delay = 0) => SONGS[country].map((variant, i) => ({ name: 'wildNote', at: delay + i * 145, variant }));
+export const pealSounds = (tune) => tune.map((variant, i) => ({ name: 'peal', at: i * 420, variant }));
 
 /** The footfall for a step onto `terrain` (a terrain id, data/terrain.js). */
 export function stepSound(terrain) {
@@ -60,6 +72,21 @@ export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0
   if (action?.type === 'interiorMove') add(inside === 'ruin' ? 'stepHall' : 'stepCave', 0, steps);
   for (const e of events) {
     switch (e.type) {
+      case 'songHeard': if (e.first && !out.some((s) => s.name === 'wildNote')) out.push(...songSounds(e.country, 280).slice(0, 2)); break;
+      case 'wonderBegan': out.push(...(e.tune ? pealSounds(e.tune) : songSounds(e.country))); break;
+      case 'stoneRung': add('peal', 0, e.note); if (!e.right) add('sealCracked', 160, 2); break;
+      case 'bellHauled': add('sealRattle'); if (e.slipped) add('stepWet', 180); if (e.damage) add('hurt', 120); break;
+      case 'bellTolled': add('peal', 0, 0); add('stepWet', 150); break;
+      case 'hindTurned': add('wildNote', 50, 7); break;
+      case 'glassLit': add('wildNote', 0, e.count); break;
+      case 'glassReset': add(e.broken ? 'sealCracked' : 'wildNote'); break;
+      case 'capsChanged': add('wildNote', 50, litCount(e.caps)); break;
+      case 'wonderAnswered':
+        add('choir', 120);
+        out.push(...songSounds(e.country, 250));
+        if (e.choir) [0, 2, 3, 6, 7, 8].forEach((variant, i) => out.push({ name: 'wildNote', at: 1080 + i * 125, variant }));
+        break;
+      case 'songSung': out.push(...songSounds(e.country)); break;
       case 'gathered': add('gather'); break;
       case 'discovered': case 'leadRevealed': add('sight', 140); break;
       case 'interacted': add('open'); break;
@@ -102,7 +129,7 @@ export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0
       default:
     }
   }
-  if (kept > 0) add('kept', 260);
+  if (kept > 0 && !out.some((s) => s.name === 'choir')) add('kept', 260);
   if (gear > 0) add('gear', 40);
   const sting = gear > 0 && !events.some((e) => e.type === 'rewardPicked') ? stingOf(gearRarity) : null;
   if (sting) add(sting, 320);
@@ -125,6 +152,17 @@ const turnsText = (n) => `${n} ${n === 1 ? 'turn' : 'turns'}`;
 /** Each event's moment, or null. The first in MOMENT_ORDER that a turn holds is the one shown. */
 function momentFor(e, { firstTier = false } = {}) {
   switch (e.type) {
+    case 'songHeard': return e.first ? {
+      kind: 'call', kicker: 'A Wildsong calls · open Songs to track it', title: e.name, tone: 'gold', line: WILDSONGS[e.country].sign,
+    } : null;
+    case 'wonderAnswered': return {
+      kind: 'wonder', kicker: e.choir ? 'All six Wildsongs · a third voice' : e.gained ? 'A Wildsong kept for good' : 'A new Wakestorm shelter',
+      title: e.gained ? songTitle(e.country, e.rank) : e.name, tone: 'gold',
+      line: e.choir ? 'From every corner of the wilds, the other five sing back.' : WILDSONGS[e.country].answer,
+    };
+    case 'songSung': return {
+      kind: 'song', kicker: e.recall ? 'The tracks come together' : 'A Wildsong rises', title: songTitle(e.country, e.rank), tone: 'gold',
+    };
     case 'passOpened': return { kind: 'pass', kicker: 'The way through the wall', title: 'The pass is open', tone: 'gold' };
     // A keeper of the stair's seals has fallen (systems/keepers.js).
     case 'sealBroken': return { kind: 'seal', kicker: `${e.won} of ${e.of} · ${e.won >= e.needed ? 'the stair can be gone down' : `${e.needed} open the stair`}`, title: 'A seal of the stair is broken', tone: 'gold' };
@@ -178,7 +216,7 @@ export function gearMoment(gear = []) {
 }
 
 /** Which kind of moment wins when a turn holds several (first wins). */
-export const MOMENT_ORDER = Object.freeze(['pass', 'lord', 'seal', 'heart', 'wakestorm', 'hound', 'mastery', 'quest', 'gear', 'country', 'tier', 'waystone', 'band', 'setOut', 'goal']);
+export const MOMENT_ORDER = Object.freeze(['pass', 'lord', 'seal', 'heart', 'wakestorm', 'hound', 'wonder', 'mastery', 'quest', 'gear', 'call', 'country', 'tier', 'waystone', 'band', 'song', 'setOut', 'goal']);
 
 /**
  * What a new world's wanderer is there to do. It is told once, when the world is made and before

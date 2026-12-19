@@ -1,6 +1,6 @@
 /** Non-turn shortcuts use the very same controls as the pointer. */
 const KEYS = Object.freeze({
-  m: 'map-button', l: 'log-button', p: 'pack-button', i: 'pack-button',
+  m: 'map-button', l: 'log-button', p: 'pack-button', i: 'pack-button', s: 'songs-button',
   c: 'recenter', '=': 'zoom-in', '+': 'zoom-in', '-': 'zoom-out',
   q: 'turn-left', e: 'turn-right',
 });

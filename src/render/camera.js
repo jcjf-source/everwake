@@ -136,6 +136,24 @@ export function initialZoom(width, height, { hexesAcross = height > width * 1.25
   return Math.min(maxZoom, Math.max(minZoom, zoom));
 }
 
+/** Fit the whole clearing in the part of the map left by the controls.
+ * Allow for a second ring of glass, and the chimes above the pillars.
+ * On Recentre the listener can keep a zoom of their own. */
+export function wonderCamera(tilt, cam, width, height, { at, country, free, heightAt, fit = true }) {
+  const glass = country === 'ashlands';
+  const chimes = country === 'barrowdowns';
+  const wide = free.right - free.left;
+  const high = free.bottom - free.top;
+  const limit = initialZoom(width, height, { hexesAcross: glass ? 6.6 : 4.9, maxZoom: glass ? 1.82 : 2.12 });
+  const across = wide / (glass ? 5.25 : 3.5);
+  const down = high / (glass ? (tilt ? 4.15 : 4.6) : 3.15);
+  const zoom = fit ? Math.min(limit, Math.max(0.72, Math.min(across, down) / hexDimensions(BASE_HEX_SIZE).width)) : cam.zoom;
+  const x = (free.right + free.left) / 2;
+  const y = (free.bottom + free.top) / 2 + (chimes ? 0.71 : 0.12) * BASE_HEX_SIZE * zoom;
+  if (tilt) return tilt.centerHexAt({ ...cam, zoom }, width, height, heightAt, at, x, y);
+  return panBy(centerOnHex({ ...cam, zoom }, at), x - width / 2, y - height / 2);
+}
+
 // ---------------------------------------------------------------- inside a cave or a ruin
 //
 // Out on the land the wanderer is put in the middle of the screen. Inside, the place is a small thing in the dark

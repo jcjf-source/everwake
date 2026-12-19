@@ -35,14 +35,17 @@
 import { checkStep } from '../systems/movement.js';
 import { groundOf } from '../systems/tools.js';
 import { checkGather, gatherFrom } from '../systems/gathering.js';
-import { checkInteract, interactWith } from '../systems/pois.js';
+import { checkInteract, interactWith, discoverIn } from '../systems/pois.js';
 import { checkBattleAction, applyBattleAction } from '../systems/battleFlow.js';
 import {
   checkUse, useItem, checkEquip, equipItem, checkUnequip, unequipSlot,
 } from '../systems/items.js';
 import { enterCountry } from '../systems/lords.js';
 import { checkReturn, returnHome, tierEnteredEvent } from '../systems/expedition.js';
-import { chargeOf, payCharge } from '../systems/wake.js';
+import { chargeOf, payCharge, settleWake } from '../systems/wake.js';
+import { WILDSONGS } from '../data/wildsongs.js';
+import { checkWonder, playWonder } from '../systems/wonders.js';
+import { checkSong, sing } from '../systems/wildsongs.js';
 import { bandSpawns } from '../systems/bands.js';
 import { checkDropCard, dropCard, checkSwapCard, swapCard } from '../systems/pouch.js';
 import { checkChoose, chooseOption, checkPick, pickReward } from '../systems/sites.js';
@@ -61,6 +64,38 @@ import { checkWinch, turnWinch } from '../systems/mechanisms.js';
 const isHex = (h) => !!h && Number.isInteger(h.q) && Number.isInteger(h.r);
 
 export const ACTIONS = Object.freeze({
+  /** Listen at the centre of a wonder, haul a chain, or sound a bell. */
+  wonder: Object.freeze({
+    cost: 1,
+    validate: checkWonder,
+    apply(game, action) {
+      const events = playWonder(game, action);
+      // All of the puzzle must be readable even on a foggy night.
+      if (action.act === 'listen') events.push(...discoverIn(game, game.memory.reveal(game.player.position, 2).newly));
+      return { events };
+    },
+  }),
+  /** A Wildsong takes an outdoor turn. A return to a snowprint is a single jump, never a walk along the intervening ground. */
+  sing: Object.freeze({
+    cost: 1,
+    validate: checkSong,
+    apply(game, action) {
+      const e = sing(game, action);
+      const events = [e];
+      if (e.recall) {
+        const tier = tierEnteredEvent(game);
+        const land = enterCountry(game);
+        if (tier) events.push(tier);
+        if (land) events.push(land);
+      } else if (e.country === 'gloamwood') {
+        const song = WILDSONGS.gloamwood;
+        const { newly } = game.memory.reveal(e.at, song.radius[e.rank - 1]);
+        e.revealed = newly.length;
+        events.push(...discoverIn(game, newly), ...settleWake(game, song.settle[e.rank - 1], 'song'));
+      }
+      return { events };
+    },
+  }),
   /**
    * W11: throw a stone at a hex within ANOMALY.probeRange: `{ type: 'probe', at }`.
    * Costs 1 stone and a turn, but no Wake. Shows whether the hex is anomaly ground.

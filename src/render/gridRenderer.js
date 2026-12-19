@@ -232,6 +232,7 @@ export function drawGrid(ctx, frame) {
     ctx.stroke();
   }
 
+  frame.drawWonders?.();
   drawRemains(ctx, frame);
   // Route preview or the route being travelled, then a "no way" marker.
   if (frame.route && frame.player) drawRoute(ctx, view, frame.player, frame.route.path, frame.route.mode);
