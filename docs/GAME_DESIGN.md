@@ -77,6 +77,10 @@ The player chooses **Listen** at the centre. These encounters take place on the 
 
 Each answer gives insight and makes the centre a permanent Wakestorm shelter. The first in a country teaches its song and the second takes it to rank II. Later calls there still restore a spent voice and make new shelters. Every answered ground and learned song survives a fall.
 
+**What the wonders leave.** Once a song is at rank II, the next answers in its country each leave a piece made by the land, until its country has none left to give: the White Hind a cord of her hair, the Bell Below mail of its chain, the Last Peal creaking mail and then a token with the tune cut backwards, a Fallen Star a bead, a shard and a jerkin of its glass, the Second Tracks a buckler, the Night Garden a lantern of its caps. They are never rolled, carry no affixes, can't be tempered, and are epic. Each is a bargain shaped like its puzzle, a line of its own and a real cost, level with a plain piece of its slot or a little better, never past the best rider (the cord: Attack can't be countered and the first two cards don't count, but the first turn has 1 less energy; the bell's mail: ring mail with more block and thorns 3, but you start each fight bleeding). The gift is held up like a fight's spoils.
+
+**Verses.** Three of those pieces are plain pieces that carry another verse of a fight song. Sing the song while one is worn and it gives the verse in place of its own lines, never more: the Cinder shard sings Starfire as Focus and quiet spells, the Glass-paned jerkin as a few first cards that don't count, and neither lifts the two-card limit; the Turned-peal token sings Graveguard as Ward on every Guard, none at the start.
+
 Singing outdoors costs a turn and a voice. Start with one voice when the first song is learned, have two with a Deep Frontier song and three with all six. They refill each expedition. Going back to a snowprint costs a turn and uses up the print. It cannot carry a Heart. The Hound still hunts through Reedveil.
 
 ## Sites, events and rewards

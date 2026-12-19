@@ -28,8 +28,15 @@
  *    little else; a charm gives no cards, only `rules`. Either may add
  *    `attack` or `defense`. None is in the starting kit: they are found.
  * Any of the four may have `rules`: passive effects while worn, `{ rule: n }`
- * (data/gearAffixes.js GEAR_RULES). A piece of gear can also be built from
- * one of these as its base and affixes: see "gear built from parts" below.
+ * (data/gearAffixes.js GEAR_RULES).
+ * A piece the land made (data/items/landmade.js) has `wonder`: the country
+ * whose wonder leaves it. It is never rolled and carries no affixes, like a
+ * legendary, and is epic. It may have a `verse` in place of rules or beside
+ * them, `{ song, name, ranks: [rules, rules] }`: while it is worn, the fight
+ * song `song` (a country of data/wildsongs.js with `battle`) gives those
+ * rules at the rank sung, in place of its own (systems/wildsongs.js).
+ * A piece of gear can also be built from one of these as its base and
+ * affixes: see "gear built from parts" below.
  *
  * Gathered resources (data/resources.js) keep their ids here: wood, stone,
  * herbs and food (what you forage or fish). Rations are the food you set
@@ -47,6 +54,8 @@ import { ARMOUR } from './items/armour.js';
 import { OFFHANDS } from './items/offhands.js';
 import { CHARMS } from './items/charms.js';
 import { LEGENDARIES } from './items/legendaries.js';
+import { LANDMADE } from './items/landmade.js';
+import { WILDSONGS } from './wildsongs.js';
 
 /**
  * Equipment slots, in display order. A slot is named for the item `kind`
@@ -58,10 +67,11 @@ import { LEGENDARIES } from './items/legendaries.js';
 export const SLOTS = Object.freeze(['weapon', 'offhand', 'armor', 'charm']);
 
 // The definitions, a file for each kind (data/items/). Their order here is the order of ITEM_IDS.
-const defs = [...SUPPLIES, ...WEAPONS, ...ARMOUR, ...OFFHANDS, ...CHARMS, ...LEGENDARIES];
+const defs = [...SUPPLIES, ...WEAPONS, ...ARMOUR, ...OFFHANDS, ...CHARMS, ...LEGENDARIES, ...LANDMADE];
 for (const d of defs) {
   if (d.battleCards) Object.freeze(d.battleCards);
   if (d.skill) Object.freeze(d.skill);
+  if (d.verse) { d.verse.ranks.forEach(Object.freeze); Object.freeze(d.verse.ranks); Object.freeze(d.verse); }
   Object.freeze(d);
 }
 
@@ -103,6 +113,7 @@ export function gearProblem(base, affixes) {
   if (!b || !SLOTS.includes(b.kind)) return `${base} is not gear`;
   if (!Array.isArray(affixes)) return 'affixes must be a list';
   if (b.legendary && affixes.length) return `${base} is legendary: it carries no affixes`;
+  if (b.wonder && affixes.length) return `${base} was made by the land: it carries no affixes`;
   if (affixes.length > MAX_AFFIXES) return `a piece carries at most ${MAX_AFFIXES} affixes`;
   const seen = new Set();
   for (const a of affixes) {
@@ -138,11 +149,12 @@ export function gearKey(base, affixes = []) {
 
 /**
  * How rare a piece is, from what it carries: `{ base, affixes }` (a base item id and `[{ id }]`).
- * Legendary: a legendary base (it carries nothing). Epic: a rider and a link. Rare: a rider.
+ * Legendary: a legendary base (it carries nothing). Epic: a piece the land made, or a rider and a link. Rare: a rider.
  * Uncommon: number affixes only. Common: nothing.
  */
 export const gearRarity = ({ base, affixes = [] }) => {
   if (ITEMS[base]?.legendary) return 'legendary';
+  if (ITEMS[base]?.wonder) return 'epic';
   const has = (kind) => affixes.some((a) => affixKind(a.id) === kind);
   return has('link') ? 'epic' : has('rider') ? 'rare' : affixes.length ? 'uncommon' : 'common';
 };
@@ -197,6 +209,9 @@ export const itemDef = (id) => {
 
 /** How rare a piece of gear is (`common` for a plain one), or null for what is not gear. */
 export const rarityOf = (id) => { const d = itemDef(id); return !d || !SLOTS.includes(d.kind) ? null : d.rarity ?? gearRarity({ base: d.id }); };
+
+/** The pieces each wonder leaves, by country, in the order given (data/items/landmade.js). */
+export const LANDMADE_IDS = Object.freeze(Object.fromEntries(Object.keys(WILDSONGS).map((c) => [c, Object.freeze(defs.filter((d) => d.wonder === c).map((d) => d.id))])));
 
 /** The legendary pieces, in ITEM order (never rolled: data/gearLoot.js `{ legendary: true }`). */
 export const LEGENDARY_IDS = Object.freeze(defs.filter((d) => d.legendary).map((d) => d.id));
@@ -348,6 +363,17 @@ export function validateItem(d) {
       problems.push(`${d.id}: unknown kind ${d.kind}`);
   }
   if (d.legendary !== undefined && (d.legendary !== true || !SLOTS.includes(d.kind) || !d.rules)) problems.push(`${d.id}: legendary is true, on gear with rules`);
+  if (d.wonder !== undefined) {
+    if (!Object.hasOwn(WILDSONGS, d.wonder) || !SLOTS.includes(d.kind) || d.legendary) problems.push(`${d.id}: wonder is a country with a Wildsong, on gear that is not legendary`);
+    if (!d.rules && !d.verse) problems.push(`${d.id}: a piece the land made has rules or a verse`);
+  }
+  if (d.verse !== undefined) {
+    const v = d.verse;
+    if (d.wonder === undefined) problems.push(`${d.id}: only a piece the land made has a verse`);
+    if (!v || typeof v !== 'object' || !WILDSONGS[v.song]?.battle) problems.push(`${d.id}: a verse is of a fight song`);
+    else if (typeof v.name !== 'string' || !v.name || !Array.isArray(v.ranks) || v.ranks.length !== WILDSONGS[v.song].battle.length) problems.push(`${d.id}: a verse has a name and rules for each rank`);
+    else v.ranks.forEach((r, i) => problems.push(...gearRulesProblems(r, `${d.id} verse rank ${i + 1}`)));
+  }
   if (d.rules !== undefined) {
     if (!SLOTS.includes(d.kind)) problems.push(`${d.id}: only gear has rules`);
     else problems.push(...gearRulesProblems(d.rules, d.id));

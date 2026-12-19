@@ -98,6 +98,7 @@ export function validateGearLoot(loot) {
     else for (const [, id] of g.bases) {
       if (!SLOTS.includes(ITEMS[id]?.kind)) problems.push(`${t} bases: ${id} is not gear`);
       else if (ITEMS[id].legendary) problems.push(`${t} bases: ${id} is legendary, and never rolled`);
+      else if (ITEMS[id].wonder) problems.push(`${t} bases: ${id} was made by the land, and never rolled`);
     }
     const grades = weightsProblem(g.grade, `${t} grade`);
     if (grades) problems.push(grades);

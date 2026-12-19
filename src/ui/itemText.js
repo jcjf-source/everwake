@@ -8,6 +8,7 @@ import { ITEMS, SLOTS, itemDef, sortItems, attackVerbOf, skillOf, rarityOf } fro
 import { battleCardDef } from '../data/battleCards.js';
 import { GEAR_RULES, GEAR_AFFIXES, affixKind } from '../data/gearAffixes.js';
 import { RESOURCE_KINDS } from '../data/resources.js';
+import { WILDSONGS } from '../data/wildsongs.js';
 import { countOf } from '../systems/inventory.js';
 
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
@@ -81,6 +82,12 @@ const RULE_TEXT = Object.freeze({
   exposePlus: (n) => `+${n} damage to Exposed enemies`,
   burnPlus: (n) => `+${n} to Burn you apply`,
   spellHush: (n) => `spells wake the land ${n} less`,
+  // Costs (the pieces the land made).
+  slowStart: (n) => `${n} less energy on your first turn`,
+  blockLess: (n) => `−${n} block from block cards and Guard`,
+  enemyDamage: (n) => `enemies deal ${n} more`,
+  startBleed: (n) => `start each fight bleeding ${n}`,
+  loudMore: (n) => (n === 1 ? 'loud cards are twice as loud' : `loud cards are ${n + 1} times as loud`),
   // Riders, links and legendaries: their line (RULE_LINES) as a phrase.
   ...Object.fromEntries(Object.keys(RULE_LINES_DEF).map((k) => [k, (n) => lower(RULE_LINES_DEF[k](n)).replace(/\.$/, '')])),
 });
@@ -88,11 +95,24 @@ const RULE_TEXT = Object.freeze({
 /** Passive effects `{ rule: n }` as a list of phrases, in GEAR_RULES order. */
 export const describeRules = (rules) => GEAR_RULES.filter((k) => rules?.[k] > 0).map((k) => RULE_TEXT[k](rules[k]));
 
+/**
+ * A worn piece's verse (data/items/landmade.js) in words: "Starfire, sung while worn: start with Focus 3, … (II: …), in place of its own lines",
+ * or '' for none.
+ */
+export function verseText(id) {
+  const v = itemDef(id)?.verse;
+  if (!v) return '';
+  const [one, two] = v.ranks.map((r) => describeRules(r).join(', ').replaceAll('start each fight with', 'start with'));
+  return `${WILDSONGS[v.song].song}, sung while worn: ${one} (II: ${two}), in place of its own lines`;
+}
+
 /** What a worn item adds: "+2 attack", "+1 defence", "+3 attack, start each fight with Ward 2" (or "" for nothing, or for what cannot be worn). */
 export function bonusText(id) {
   const d = itemDef(id);
   if (!d || !SLOTS.includes(d.kind)) return '';
-  return [d.attack ? `+${d.attack} attack` : '', d.defense ? `+${d.defense} defence` : '', ...describeRules(d.rules)].filter(Boolean).join(', ');
+  const said = [d.attack ? `+${d.attack} attack` : '', d.defense ? `+${d.defense} defence` : '', ...describeRules(d.rules)].filter(Boolean).join(', ');
+  const verse = verseText(id);
+  return said && verse ? `${said}. ${verse}` : said || verse;
 }
 
 /**

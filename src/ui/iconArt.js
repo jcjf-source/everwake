@@ -157,6 +157,17 @@ export const ICONS = Object.freeze({
   knottedCord: () => line([[14, 30], [30, 46], [44, 40], [58, 56], [72, 50], [86, 70]], '#a07a4a', 5)
     + [[30, 46], [44, 40], [58, 56], [72, 50]].map(([x, y]) => circle(x, y, 6, '#7a5a34')).join(''),
   emberblade: () => sword(24, 78, -45, 70) + flame(62, 36, 0.55) + spark(76, 22, 4),
+  // What the wonders leave (data/items/landmade.js), each its own.
+  hindHairCord: () => `<path d="M18 30C34 50 30 70 50 80C70 70 66 50 82 30" fill="none" stroke="#f4f0e4" stroke-width="5"/>`
+    + `<path d="M18 30C34 50 30 70 50 80C70 70 66 50 82 30" fill="none" stroke="#d8c890" stroke-width="1.6" stroke-dasharray="4 5"/>` + circle(50, 80, 6, GOLD[1]),
+  bellChainMail: () => garment(50, 54, ['#5f7a70', '#46605a'], { rings: true }) + [[38, 70], [50, 74], [62, 70]].map(([x, y]) => fang(x, y, 0.5, 0)).join(''),
+  creakingMail: () => garment(50, 54, ['#8a8e86', '#666a62'], { rings: true }) + fade(0.6, line([[30, 30], [70, 30]], '#e6ecff', 2)),
+  turnedPealToken: () => disc(50, 58, ['#c8c2b0', '#948e7c', '#625c4c'], line([[-8, -8], [-8, 8]], '#3a3428', 2.4) + line([[0, -8], [0, 8]], '#3a3428', 2.4) + line([[8, 8], [8, -2]], '#3a3428', 2.4)),
+  starGlassBead: () => line([[50, 12], [50, 28]], LEATHER, 2) + circle(50, 58, 22, '#1e1c22') + circle(50, 58, 9, '#ffb060', ' opacity="0.85"') + spark(58, 50, 4),
+  cinderShard: () => poly([[40, 20], [64, 34], [58, 86], [36, 70]], '#26232a') + poly([[50, 28], [62, 36], [56, 76]], '#ff9a50', ' opacity="0.55"') + spark(70, 24, 4),
+  panedJerkin: () => garment(50, 54, ['#6a5844', '#4e4030']) + [[-12, -2], [8, -2], [-12, 16], [8, 16]].map(([x, y]) => poly([[50 + x, 54 + y], [50 + x + 8, 54 + y], [50 + x + 8, 54 + y + 10], [50 + x, 54 + y + 10]], '#1e1c22')).join(''),
+  twoTrackBuckler: () => shield(50, 52, 34) + [[40, 40], [52, 50], [44, 62], [56, 70]].map(([x, y]) => circle(x, y, 3, '#efe4cc')).join(''),
+  capLantern: () => line([[50, 88], [50, 40]], '#6a4a2c', 4) + [[34, 40], [50, 30], [66, 40], [42, 52], [58, 52]].map(([x, y]) => `<path d="M${x - 8} ${y}Q${x} ${y - 10} ${x + 8} ${y}Z" fill="#b8f0c8"/>`).join(''),
   // The relics, each its own.
   hollowCoin: () => disc(50, 54, ['#f2d68e', '#c9a95c', '#8f7232'], null, 1.15, true),
   weepingStone: () => stone(50, 52, 1.35, '#9cc6e8') + drops([[40, 82, 3.6], [58, 88, 3]]).replace(/#b52d2a/g, '#5a9cc8').replace(/#e2584e/g, '#bfe0f4'),

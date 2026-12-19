@@ -212,7 +212,8 @@ export function insideFightTerms(game, foes = 1) {
  * systems/battle.js NO_RULES for their shape), and for a number rule, what
  * the gear worn, the disciplines held, the terrain fought on and the terms
  * of the place (`fightTermsOf`, for `foes`) add, up to MAX_RULE. A term's
- * flag switches a flag rule on.
+ * flag switches a flag rule on. A fight song (systems/wildsongs.js
+ * songBattleRules) adds to them too.
  */
 export function battleRulesOf(game, foes = undefined) {
   const inv = game.player.inventory;

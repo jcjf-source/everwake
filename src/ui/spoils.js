@@ -90,6 +90,11 @@ export function gearSpoil(g) {
   };
 }
 
+/** What a wonder left (systems/wonders.js wonderGift), from its `wonderAnswered` event: a piece of gear, held up. */
+export function wonderGiftSpoil(e) {
+  return { ...gearSpoil({ id: e.gift, name: itemDef(e.gift).name, rarity: rarityOf(e.gift), count: 1 }), kicker: `${e.name} leaves something` };
+}
+
 /** Show the Wolf Stones' actual haul once, on the relic reveal or in the scene if the teeth are already carried. */
 export function wolfStonesOutcome(events) {
   const scene = events.find((e) => e.type === 'eventResolved' && e.event === 'lairWolfStones');
@@ -102,7 +107,7 @@ export function wolfStonesOutcome(events) {
 }
 
 /**
- * Every new relic, plus trophies and gear from victories, the greatest first. The supplies it left are told under the first (`more`).
+ * Every new relic and wonder's gift, plus trophies and gear from victories, the greatest first. The supplies it left are told under the first (`more`).
  * @param {Array<{ type: string }>} events the turn's events
  * @param {{ gear?: Array<{ id: string, name: string, rarity: string, count: number }>, relics?: Array<{id: string, slotted: boolean}>, relicKnown?: (id: string) => boolean }} [ctx]
  *   `gear`: the gear the turn brought (ui/gearNews.js gearGained); `relicKnown`: is a relic's catch known
@@ -116,6 +121,7 @@ export function spoilsOf(events, { gear = [], relics = [], relicKnown = () => fa
   const out = [];
   for (const e of events) {
     if (victory && e.type === 'lordSlain' && TROPHIES[e.enemy]) out.push(trophySpoil(e));
+    else if (e.type === 'wonderAnswered' && e.gift && itemDef(e.gift)) out.push(wonderGiftSpoil(e));
     else if (e.type === 'relicFound' && e.poi !== 'remains' && relicDef(e.relic)) {
       const spoil = relicSpoil(e, { victory, known: relicKnown(e.relic), hound: hound && e.from === 'hound' });
       const active = relics.filter((r) => r.slotted).map((r) => relicName(r.id));
@@ -129,7 +135,9 @@ export function spoilsOf(events, { gear = [], relics = [], relicKnown = () => fa
     return out;
   }
   // Gear chosen from a pick has been looked at already: only what simply came.
-  if (!events.some((e) => e.type === 'rewardPicked')) for (const g of gear) out.push(gearSpoil(g));
+  // (A wonder's gift is held up as its own.)
+  const gifts = new Set(events.filter((e) => e.type === 'wonderAnswered' && e.gift).map((e) => e.gift));
+  if (!events.some((e) => e.type === 'rewardPicked')) for (const g of gear) if (!gifts.has(g.id)) out.push(gearSpoil(g));
   out.sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || rank(b.tier) - rank(a.tier));
   if (out.length) {
     const rest = Object.fromEntries(Object.entries(ended.loot ?? {}).filter(([id]) => !slotOf(id)));

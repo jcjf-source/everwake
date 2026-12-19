@@ -10,6 +10,8 @@ import { hashInts } from '../core/rng.js';
 import { hexDistance, hexEquals, hexNeighbor, hexNeighbors, hexKey } from '../world/hex.js';
 import { answered, songRanks, voices, wonderById } from './wildsongs.js';
 import { raiseWake } from './wake.js';
+import { addItem } from './inventory.js';
+import { LANDMADE_IDS } from '../data/items.js';
 
 const copy = (h) => ({ q: h.q, r: h.r });
 const mod6 = (n) => (n + 6) % 6;
@@ -153,10 +155,23 @@ export function checkWonder(game, { id, act, note }) {
   return { ok: false, reason: 'badWonderAction' };
 }
 
+/**
+ * What answering a wonder in `country` leaves, once its song is raised: the
+ * next of the country's pieces the land made (data/items/landmade.js), by
+ * how many of its wonders were answered before; null for none. Counted from
+ * the answered grounds alone, so nothing more is saved.
+ */
+export function wonderGift(game, country) {
+  const before = (game.progress?.wonders ?? []).filter((id) => wonderById(game, id)?.country === country).length;
+  return LANDMADE_IDS[country]?.[before - 2] ?? null;
+}
+
 function answer(game, w) {
   const before = songRanks(game);
   const rank = before[w.country] ?? 0;
+  const gift = wonderGift(game, w.country);
   (game.progress.wonders ??= []).push(w.id);
+  if (gift) addItem(game.player.inventory, gift, 1);
   delete game.expedition.wonder;
   const songs = game.expedition.songs;
   const restored = !!songs?.spent;
@@ -166,6 +181,7 @@ function answer(game, w) {
   return {
     type: 'wonderAnswered', country: w.country, at: copy(w.at), poi: 'wonder', name: WILDSONGS[w.country].wonder,
     rank: Math.min(2, rank + 1), gained: rank < 2, restored, voices: max, extra, choir: extra && max === 3,
+    ...(gift ? { gift } : {}),
   };
 }
 

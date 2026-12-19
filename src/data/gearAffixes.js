@@ -41,6 +41,11 @@
  *  - `thorns: n`: an enemy that strikes you takes n damage;
  *  - `bleedPlus: n`: Bleed you apply is n higher;
  *  - `exposePlus: n`: a card that strikes an Exposed enemy deals n more still.
+ *  - costs, which only the pieces the land made carry (a bargain's price;
+ *    systems/battle.js): `slowStart` (n less energy on the first turn),
+ *    `blockLess` (block cards and Guard give n less), `enemyDamage` (enemies
+ *    deal n more), `startBleed` (you start each fight bleeding n), `loudMore`
+ *    (each loud card is that many times louder again).
  *
  * The riders', links' and legendaries' rules (ONCE_RULES) are counted once:
  * across the pieces worn a rule is its highest value, not the sum
@@ -63,6 +68,8 @@
 
 /** The battle rules gear may change (base items and affixes). */
 export const GEAR_RULES = Object.freeze(['energy', 'firstQuick', 'draw', 'blockPlus', 'guardPlus', 'startFocus', 'startWard', 'thorns', 'bleedPlus', 'exposePlus', 'burnPlus', 'spellHush',
+  // Costs, for the pieces the land made (data/items/landmade.js): the relics' catches (data/relics.js).
+  'slowStart', 'blockLess', 'enemyDamage', 'startBleed', 'loudMore',
   // Riders, links and legendaries (ONCE_RULES).
   'attackBleed', 'attackBurn', 'attackExpose', 'attackReach', 'attackStagger', 'guardFirst', 'guardWard', 'guardGlow', 'glowStart', 'skillKillGlow',
   'guardFree', 'attackEdge', 'secondGlow', 'skillBrace',
