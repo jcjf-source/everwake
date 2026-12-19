@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex } from '../src/world/hex.js';
 import { createBattle, restoreBattle, NO_RULES } from '../src/systems/battle.js';
-import { battleFx, effectsAt, marksAt, ribbonsOf, sizeOf, soundsOf, visualsAt, FX, HEAVY } from '../src/ui/battleFx.js';
+import { battleFx, effectsAt, marksAt, openingSounds, ribbonsOf, sizeOf, soundsOf, visualsAt, FX, HEAVY } from '../src/ui/battleFx.js';
 import { ENEMY_TYPES } from '../src/data/enemies.js';
 import { BATTLE_CARDS, BAR } from '../src/data/battleCards.js';
 import {
@@ -498,4 +498,77 @@ test('the weapon card: its name, which move was done this turn, and a short reas
   assert.ok(poor.act({ type: 'card', index: 0 }).ok, 'Bulwark leaves 1 energy');
   const [fin] = battleHandButtons(poor, 1);
   assert.deepEqual([fin.reason, fin.brief], ['noEnergy', `needs ${fin.cost}`]);
+});
+
+test('elemental and spell cards play their own combat sounds, while martial strikes and bleed keep theirs', () => {
+  // Fire spell (cinder) -> fire + burn status
+  const cinder = battleFx(battle(['cinder']).act({ type: 'card', index: 0, target: 1 }).events);
+  assert.deepEqual(names(cinder), ['fire', 'burn']);
+
+  // Heavy fire AoE (wildfire) -> fire + burn
+  const wildfire = battleFx(battle(['wildfire']).act({ type: 'card', index: 0 }).events);
+  assert.ok(names(wildfire).includes('fire'));
+  assert.ok(names(wildfire).includes('burn'));
+
+  // Fire Flask splash on second foe -> fire (heavy) + burn sizzle
+  const flask = battleFx([
+    { type: 'battleStrike', card: 'fireFlask', id: 1, damage: 9, blocked: 0 },
+    { type: 'battleSplash', card: 'fireFlask', id: 2, damage: 3 },
+  ]);
+  assert.deepEqual(soundsOf(flask).map((s) => [s.name, s.variant ?? 0]), [['fire', 1], ['burn', 0]]);
+
+  // Arcane spell (spark normal, hollowLight heavy variant 1)
+  const spark = battleFx(battle(['spark']).act({ type: 'card', index: 0, target: 1 }).events);
+  assert.deepEqual(soundsOf(spark), [{ at: 0, name: 'arcane' }]);
+  const hollow = battleFx(battle(['hollowLight']).act({ type: 'card', index: 0, target: 1 }).events);
+  assert.deepEqual(soundsOf(hollow), [{ at: 0, name: 'arcane', variant: 1 }]);
+
+  // Lightning (thunderstone) plays a single crack even across multiple enemies
+  const thunder = battleFx([
+    { type: 'battleStrike', card: 'thunderstone', id: 1, damage: 6, blocked: 0, sum: { spell: true } },
+    { type: 'battleStrike', card: 'thunderstone', id: 2, damage: 6, blocked: 0, sum: { spell: true } },
+    { type: 'battleStatus', id: 1, status: 'staggered', total: 1 },
+  ]);
+  assert.equal(names(thunder).filter((n) => n === 'lightning').length, 1);
+
+  // Sleep (firstVerse / lulled)
+  const sleep = battleFx(battle(['firstVerse']).act({ type: 'card', index: 0, target: 1 }).events);
+  assert.ok(names(sleep).includes('sleep'));
+
+  // Burn tick and burn burst vs bleed tick and bleed burst
+  assert.deepEqual(names(battleFx([{ type: 'battleBurn', id: 1, damage: 3 }])), ['burn']);
+  assert.deepEqual(soundsOf(battleFx([{ type: 'battleBurst', id: 1, status: 'burn', damage: 8 }])), [{ at: 0, name: 'fire', variant: 1 }]);
+  assert.deepEqual(names(battleFx([{ type: 'battleBleed', id: 1, damage: 3 }])), ['bleed']);
+  assert.deepEqual(names(battleFx([{ type: 'battleBurst', id: 1, status: 'bleed', damage: 8 }])), ['heavy']);
+
+  // All new sounds exist in SOUND_NAMES
+  for (const s of ['fire', 'arcane', 'lightning', 'sleep', 'burn', 'lordRise', 'lordFall', 'keeperRise', 'stoneKeeperRise', 'thornKeeperRise', 'ironKeeperRise', 'keeperFall']) {
+    assert.ok(SOUND_NAMES.includes(s), s);
+  }
+});
+
+test('country lords and seal keepers have bespoke entrance and fall cues', () => {
+  const fresh = (type) => battle(['slash'], [{ id: 1, type, home: hex(5, 3) }]);
+  assert.deepEqual(openingSounds(fresh('greymane')), [{ at: 120, name: 'lordRise' }]);
+  assert.deepEqual(openingSounds(fresh('stoneKeeper')), [{ at: 120, name: 'stoneKeeperRise' }]);
+  assert.deepEqual(openingSounds(fresh('thornKeeper')), [{ at: 120, name: 'thornKeeperRise' }]);
+  assert.deepEqual(openingSounds(fresh('ironKeeper')), [{ at: 120, name: 'ironKeeperRise' }]);
+  assert.deepEqual(openingSounds(fresh('wolf')), []);
+  assert.deepEqual(openingSounds(fresh('stairWarden')), []);
+
+  // Resumed/damaged fight does not replay the entrance cue
+  const damaged = fresh('greymane').serialize();
+  damaged.enemies[0].health -= 1;
+  assert.deepEqual(openingSounds(restoreBattle(damaged, 7).battle), []);
+  const later = fresh('stoneKeeper').serialize();
+  later.turn = 2;
+  assert.deepEqual(openingSounds(restoreBattle(later, 7).battle), []);
+
+  // Fall cues by enemy class
+  assert.deepEqual(names(battleFx([{ type: 'battleEnemyDown', id: 1, enemy: 'greymane' }])), ['lordFall']);
+  assert.deepEqual(names(battleFx([{ type: 'battleEnemyDown', id: 1, enemy: 'kilnheart' }])), ['lordFall']);
+  assert.deepEqual(names(battleFx([{ type: 'battleEnemyDown', id: 1, enemy: 'stoneKeeper' }])), ['keeperFall']);
+  assert.deepEqual(names(battleFx([{ type: 'battleEnemyDown', id: 1, enemy: 'ironKeeper' }])), ['keeperFall']);
+  assert.deepEqual(names(battleFx([{ type: 'battleEnemyDown', id: 1, enemy: 'thornKeeper' }])), ['keeperFall']);
+  assert.deepEqual(names(battleFx([{ type: 'battleEnemyDown', id: 1, enemy: 'wolf' }])), ['down']);
 });
