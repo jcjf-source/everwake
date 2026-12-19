@@ -2,12 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createTiltView, project, unproject, pickHex, tiltVisibleHexes, hexTopCentre,
-  zoomAtTilt, panByTilt, makeHeightAt, terrainHeight, UNKNOWN_HEIGHT, SLAB,
+  zoomAtTilt, panByTilt, makeHeightAt, terrainHeight, wayOnScreen, UNKNOWN_HEIGHT, SLAB, TILT_SQUASH,
 } from '../src/render/tiltView.js';
 import { createCamera, centerOnHex, BASE_HEX_SIZE } from '../src/render/camera.js';
 import { hexToScreen, screenToHex, visibleHexes } from '../src/render/gridView.js';
 import { hex, hexToPixel, hexEquals, hexesInRange } from '../src/world/hex.js';
 import { FOG } from '../src/world/mapMemory.js';
+import { createWorld } from '../src/world/world.js';
+import { WORLD } from '../src/data/expeditionTuning.js';
 
 const W = 900;
 const H = 600;
@@ -125,4 +127,33 @@ test('unknown hexes all share one height, so the fog hides the terrain', () => {
   }
   assert.ok(terrainHeight('mountains') > terrainHeight('grassland'));
   assert.equal(terrainHeight('deepWater'), 0);
+});
+
+const close = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
+
+test('the way to a place on screen (the compass needle): as the world lies on a flat view, turned and flattened on a tilted one', () => {
+  const from = { q: 0, r: 0 };
+  // East (q + 1) is to the right on a flat view.
+  const east = wayOnScreen({}, from, { q: 4, r: 0 });
+  assert.ok(close(east.x, 1) && close(east.y, 0));
+  // A tilted view not turned: north (r - 1, up the screen) is up, and the ground is flattened top to bottom.
+  const flat = { ca: 1, sa: 0 };
+  const north = wayOnScreen(flat, from, { q: 2, r: -4 });
+  assert.ok(close(north.x, 0) && north.y < 0);
+  const diag = wayOnScreen(flat, from, { q: 2, r: -2 });
+  const plain = wayOnScreen({}, from, { q: 2, r: -2 });
+  assert.ok(Math.abs(diag.y / diag.x) < Math.abs(plain.y / plain.x), 'steeper ways are flattened');
+  assert.ok(close(Math.abs(diag.y / diag.x), Math.abs(plain.y / plain.x) * TILT_SQUASH, 1e-9));
+  // Turned a quarter: east is now down the screen.
+  const turned = wayOnScreen({ ca: Math.cos(Math.PI / 2), sa: Math.sin(Math.PI / 2) }, from, { q: 4, r: 0 });
+  assert.ok(close(turned.x, 0, 1e-9) && turned.y > 0);
+  // Always a unit vector; none to where you stand.
+  for (const w of [east, north, diag, turned]) assert.ok(close(Math.hypot(w.x, w.y), 1));
+  assert.equal(wayOnScreen(flat, from, from), null);
+});
+
+test('from the sanctuary, the stair lies up and to the right on the map as it is first shown', () => {
+  const world = createWorld('everwake', WORLD.radius);
+  const way = wayOnScreen({ ca: 1, sa: 0 }, world.sanctuary, world.pass.at);
+  assert.ok(way.x > 0 && way.y < 0, `${way.x}, ${way.y}`);
 });

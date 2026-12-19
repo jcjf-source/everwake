@@ -98,7 +98,7 @@ const PAGES = {
     ['pack', click('#pack-button'), 800], ['menu', async (s) => { await close('pack-dialog')(s); await click('#seed-button')(s); }, 800],
     ['log', async (s) => { await close('world-dialog')(s); await click('#log-button')(s); }, 800], ['atlas', async (s) => { await close('log-dialog')(s); await click('#map-button')(s); }, 800]] },
   newcomer: { save: SCENES.shore.save, fresh: true, query: 'weather=clear', ready: UP, shots: [['still', null, 1000]] },
-  storm: { save: SCENES.storm.save, query: 'weather=storm&wisp=now', ready: UP, shots: [['still', null, 400], ['wisp', null, 2500]] },
+  storm: { save: SCENES.storm.save, query: 'weather=storm', ready: UP, shots: [['still', null, 400], ['later', null, 2500]] },
   ruins: { save: () => beside('ruins'), ready: UP, shots: [['place', null, 3000], ['inside', click('#place-action button'), 6000]] },
   event: { save: () => beside('shrine'), ready: UP, shots: [['place', null, 3000], ['scene', click('#place-action button'), 6000], ['chosen', click('#event-options button:not([aria-disabled="true"])'), 3000], ['on', click('#event-next'), 3000], ['later', null, 3000]] },
   cave: { save: SCENES.cave.save, ready: SCENES.cave.ready, shots: [['still', null, 2000], ['dragged', drag]] },
