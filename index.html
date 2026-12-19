@@ -662,7 +662,7 @@
 
       <footer class="pack-table__foot">
         <p id="pack-message" class="pack-message" aria-live="polite"></p>
-        <p class="pack-table__note">Using or equipping takes one turn; enemies act after it. Dropping a pouch card or slotting a relic takes no time.</p>
+        <p class="pack-table__note">Using or equipping takes one turn; enemies act after it. Setting cards aside, dropping a pouch card or slotting a relic takes no time.</p>
       </footer>
     </form>
   </dialog>
@@ -904,6 +904,15 @@
         <p id="hall-story"></p>
         <div id="hall-seals"></div>
         <p id="hall-clue" aria-live="polite"></p>
+        <section id="hall-ready" class="hall-ready" hidden aria-label="Ready your deck">
+          <div class="hall-ready__head">
+            <h3 class="hall-ready__title">Ready your deck</h3>
+            <span id="hall-ready-count" class="hall-ready__count"></span>
+          </div>
+          <div id="hall-tray" class="pack-tray"></div>
+          <div id="hall-chips" class="pack-deck__chips"></div>
+          <p id="hall-ready-msg" class="hall-ready__msg" aria-live="polite"></p>
+        </section>
         <details id="hall-watch">
           <summary>Read the Warden’s watch</summary>
           <p></p>

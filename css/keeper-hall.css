@@ -70,6 +70,35 @@
   color: #ccc8bc;
 }
 #hall-clue { border-left: 2px solid var(--seal); padding-left: 0.95rem; }
+.hall-ready {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #c9b59430;
+}
+.hall-ready__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.hall-ready__title {
+  margin: 0;
+  font: 400 1.15rem/1.2 var(--font-display);
+  color: var(--cream-100);
+}
+.hall-ready__count {
+  font: 600 0.78rem/1.3 var(--font-mono);
+  color: var(--fog);
+}
+.hall-ready__msg {
+  min-height: 1.3em;
+  margin: 0;
+  font: 600 0.8rem/1.4 var(--font-ui);
+  color: var(--frost-300);
+}
+.hall-ready__msg.is-refused { color: var(--ember-300); }
 #hall-watch { margin-top: 1rem; }
 #hall-watch summary { cursor: pointer; color: var(--seal); }
 #hall-watch p { white-space: pre-line; margin: 0.8rem 0; }

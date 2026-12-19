@@ -15,7 +15,7 @@ import { CONSUMABLE_IDS, ITEMS, SLOTS, itemDef, slotOf, sortItems, gearKey } fro
 import { addItem, countOf, equip, equippedIn, removeItem, unequip, gearRules } from './inventory.js';
 import { playerStats } from './combat.js';
 import { pouchCapacityOf, pouchList } from './pouch.js';
-import { deckList, deckSize } from './deck.js';
+import { deckList, deckSize, asideList, asidePlace, activeDeckBuilds, pruneAside, ASIDE_MAX } from './deck.js';
 import { relicRule, noteRule, relicList, relicSlotsOf, checkSlotRelic, isRelicKnown } from './relics.js';
 
 // ---------------------------------------------------------------- use
@@ -91,6 +91,7 @@ const statsNow = (game) => {
 export function equipItem(game, item) {
   const slot = slotOf(item);
   const replaced = equip(game.player.inventory, item);
+  pruneAside(game);
   return [{ type: 'equipped', item, slot, replaced, ...statsNow(game) }];
 }
 
@@ -104,6 +105,7 @@ export function checkUnequip(game, slot) {
 /** Take off what is worn in `slot` (validated). */
 export function unequipSlot(game, slot) {
   const item = unequip(game.player.inventory, slot);
+  pruneAside(game);
   return [{ type: 'unequipped', item, slot, ...statsNow(game) }];
 }
 
@@ -178,5 +180,8 @@ export function inventoryView(game) {
     pouch: pouchList(game), pouchCapacity: pouchCapacityOf(game), drop,
     // The run deck (systems/deck.js): the gear's cards and this expedition's techniques.
     deck: deckList(game), deckSize: deckSize(game),
+    aside: asideList(game), asideMax: ASIDE_MAX, asidePlace: asidePlace(game),
+    cut: { ...(p.deck?.cut ?? {}) },
+    deckBuilds: activeDeckBuilds(game),
   };
 }

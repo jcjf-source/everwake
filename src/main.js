@@ -2549,6 +2549,15 @@ async function boot() {
         if (option) keeperHall.show(option.o, null, true);
       }, { once: true });
     },
+    deckView: () => inventoryView(game),
+    refreshSite: (site) => atKeep(site)?.o ?? site,
+    setAside(card, aside) {
+      const result = act({ type: 'setAside', card, aside });
+      const text = result.ok ? clockText.describeEvents(lastEvents) : pouchText.describeSetAsideRefused(result.reason);
+      readoutText = text;
+      refresh();
+      return { ok: result.ok, text };
+    },
   });
   function scenePlace() {
     const sc = game.scene;
@@ -3502,8 +3511,9 @@ async function boot() {
         const result = act(action);
         ui.noWay = null;
         const refused = action.type === 'dropCard' ? pouchText.describePouchRefused
-          : action.type === 'slotRelic' ? relicText.describeRelicRefused
-            : (reason) => itemText.describeItemRefused(action.type, reason);
+          : action.type === 'setAside' ? pouchText.describeSetAsideRefused
+            : action.type === 'slotRelic' ? relicText.describeRelicRefused
+              : (reason) => itemText.describeItemRefused(action.type, reason);
         readoutText = result.ok ? clockText.describeEvents(lastEvents) : refused(result.reason);
         const shown = readoutText;
         refresh(); // a defeat closes the dialog and rewrites the readout
