@@ -17,14 +17,15 @@ import { tierOf } from '../../src/world/tiers.js';
 import { sceneEvent, LEAVE_HINT } from '../../src/systems/sites.js';
 import { songRanks, voices } from '../../src/systems/wildsongs.js';
 import { SLOTS, itemDef } from '../../src/data/items.js';
+import { hexKey } from '../../src/world/hex.js';
 
 const WORLD_RADIUS = WORLD.radius; // as src/main.js
 /** Safety cap: actions per expedition (a stuck policy is reported, not looped forever). */
 const MAX_ACTIONS = 6000;
 
 /** Play one expedition (the game is between expeditions, or at the start of the first). Returns its record. */
-function playExpedition(game, turns, strategy, spend, mastery = true, from = null, goal = null) {
-  const explorer = createExplorer(STRATEGIES[strategy], { goal });
+function playExpedition(game, turns, strategy, spend, mastery = true, from = null, goal = null, fellIn = {}) {
+  const explorer = createExplorer(STRATEGIES[strategy], { goal, fellIn });
   const x = game.expedition;
   const rec = {
     number: x.number, chargesStart: chargesOf(game), pouchStart: game.player.pouch.length,
@@ -117,6 +118,15 @@ export function playRun(seed, strategy, { expeditions, spend, mastery = true, en
   const noteKeepers = (rec, strength) => {
     for (const b of rec.battles ?? []) if (b.outcome !== 'won') for (const t of b.enemies) if (isKeeper(t)) lost[t] = strength;
   };
+  // The waystones it set out from and then lost a fight, and how strong it was then (policy.mjs setOutFrom);
+  // the expeditions lost to a fight, and how strong it was then (their remains: policy.mjs pickTarget).
+  const fell = {};
+  const fellIn = {};
+  const noteFall = (rec, from, strength) => {
+    if (!rec.battles.some((b) => b.outcome === 'defeated')) return;
+    fellIn[rec.number] = strength;
+    if (from) fell[hexKey(from)] = strength;
+  };
   const game = createGame(createWorld(seed, WORLD_RADIUS));
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   const out = [];
@@ -124,12 +134,13 @@ export function playRun(seed, strategy, { expeditions, spend, mastery = true, en
     if (i > 0) {
       const prep = prepare(game);
       const goal = goalFor(game);
-      const from = setOutFrom(game, goal);
+      const from = setOutFrom(game, goal, fell);
       const v = setOut(game, { from });
       if (!v.ok) throw new Error(`could not set out: ${v.reason}`);
       const strength = strengthOf(game);
-      const rec = playExpedition(game, turns, strategy, spend, mastery, from, goal);
+      const rec = playExpedition(game, turns, strategy, spend, mastery, from, goal, fellIn);
       noteKeepers(rec, strength);
+      noteFall(rec, from, strength);
       out.push({
         seed, strategy, ...rec, bought: prep.bought, crafted: prep.crafted, researched: prep.researched, studied: prep.studied,
         upgrades: { ...game.progress.upgrades }, research: { ...(game.progress.research ?? {}) },
@@ -137,8 +148,9 @@ export function playRun(seed, strategy, { expeditions, spend, mastery = true, en
       });
     } else {
       const strength = strengthOf(game);
-      out.push({ seed, strategy, ...playExpedition(game, turns, strategy, spend, mastery, null, goalFor(game)), bought: [], crafted: [], researched: [], studied: [], upgrades: {}, research: {} });
+      out.push({ seed, strategy, ...playExpedition(game, turns, strategy, spend, mastery, null, goalFor(game), fellIn), bought: [], crafted: [], researched: [], studied: [], upgrades: {}, research: {} });
       noteKeepers(out.at(-1), strength);
+      noteFall(out.at(-1), null, strength);
     }
     if (out.at(-1).outcome === 'stuck') break;
   }

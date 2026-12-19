@@ -9,8 +9,8 @@ import { createWorld } from '../src/world/world.js';
 import { createGame } from '../src/core/game.js';
 import { WORLD } from '../src/data/expeditionTuning.js';
 import { keepersOf, sealsOf } from '../src/systems/keepers.js';
-import { hexDistance } from '../src/world/hex.js';
-import { STRATEGIES, campaignGoal, strengthOf } from '../tools/sim/policy.mjs';
+import { hexDistance, hexKey } from '../src/world/hex.js';
+import { STRATEGIES, campaignGoal, setOutFrom, strengthOf } from '../tools/sim/policy.mjs';
 
 const game = () => createGame(createWorld('sim-1', WORLD.radius));
 /** A wanderer with the build `strategy` wants for a keeper. */
@@ -40,6 +40,19 @@ test('a keeper that beat it is left until it is stronger', () => {
   assert.notEqual(campaignGoal(g, s, g.player.position, lost).enemy, first);
   g.player.maxHealth += 4;
   assert.equal(campaignGoal(g, s, g.player.position, lost).enemy, first);
+});
+
+test('a waystone it set out from and lost a fight is left until it is stronger', () => {
+  const g = game();
+  const s = g.world.sanctuary;
+  const stones = g.world.pois.filter((w) => w.type === 'waystone').sort((a, b) => hexDistance(b, s) - hexDistance(a, s)).slice(0, 2);
+  g.progress.attuned = stones.map((w) => ({ q: w.q, r: w.r }));
+  const far = setOutFrom(g);
+  assert.deepEqual(far, { q: stones[0].q, r: stones[0].r });
+  const fell = { [hexKey(far)]: strengthOf(g) };
+  assert.deepEqual(setOutFrom(g, null, fell), { q: stones[1].q, r: stones[1].r });
+  g.player.maxHealth += 4;
+  assert.deepEqual(setOutFrom(g, null, fell), far);
 });
 
 test('with the seals broken it sets out for the stair once its warden reads within what it dares', () => {
