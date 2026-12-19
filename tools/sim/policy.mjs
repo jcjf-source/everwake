@@ -299,19 +299,21 @@ export function campaignGoal(game, strategy, from = game.player.position, lost =
 
 /**
  * The next exploration target: the nearest remains it left where it fell, if
- * they can be reached; else the cheapest frontier hex (or, for the
+ * they can be reached (not those left by a fight it lost while it is no stronger than then: `fellIn`,
+ * `{ [expedition]: strengthOf then }`, kept by the run; it would walk back into the same fight); else the cheapest frontier hex (or, for the
  * rusher, the one farthest out for its cost), with a pull towards unused
  * places and wanted resource nodes. Null when nothing is left to explore.
  * With a `goal` (campaignGoal): the hex beside it once one can be reached; until then the frontier is
  * scored by how much nearer the goal it is than here, so the fog is opened towards it.
  */
-function pickTarget(game, strategy, goal = null) {
+function pickTarget(game, strategy, goal = null, fellIn = {}) {
   const home = game.world.sanctuary;
   const dist = costsFrom(game);
   const wants = researchWants(game);
   // What was left where it fell comes first, as it would for a player: of every set of remains still
   // out there, the hex beside one (or on it) that is cheapest to reach.
-  const fallen = remainsOf(game).filter((r) => r.expedition < game.expedition.number).map((r) => r.at);
+  const strength = strengthOf(game);
+  const fallen = remainsOf(game).filter((r) => r.expedition < game.expedition.number && !(fellIn[r.expedition] >= strength)).map((r) => r.at);
   if (fallen.length) {
     const by = fallen.flatMap((at) => [at, ...DIRECTIONS.map((_, i) => hexNeighbor(at, i))]).map((h) => dist.get(hexKey(h))).filter((d) => d && d.cost > 0)
       .sort((a, b) => a.cost - b.cost)[0];
@@ -381,14 +383,19 @@ export function exitPlan(game, strategy, tried = new Set()) {
 /**
  * Where to set out from: the attuned waystone farthest from the sanctuary, else the sanctuary (null).
  * With a `goal` (campaignGoal): whichever of them, the sanctuary included, is nearest it.
+ * `fell`: `{ [hexKey]: strengthOf then }`, kept by the run, for each waystone it set out from and then lost a
+ * fight: that one is left until the build is stronger, as campaignGoal leaves a keeper that beat it. Without
+ * it a run that attuned a deep stone early set out from it into the same fight, expedition after expedition.
  */
-export function setOutFrom(game, goal = null) {
+export function setOutFrom(game, goal = null, fell = {}) {
   const s = game.world.sanctuary;
+  const strength = strengthOf(game);
+  const open = attunedOf(game).filter((w) => !(fell[hexKey(w)] >= strength));
   if (goal) {
-    const near = attunedOf(game).sort((a, b) => hexDistance(a, goal.at) - hexDistance(b, goal.at) || a.r - b.r || a.q - b.q)[0];
+    const near = open.sort((a, b) => hexDistance(a, goal.at) - hexDistance(b, goal.at) || a.r - b.r || a.q - b.q)[0];
     return near && hexDistance(near, goal.at) < hexDistance(s, goal.at) ? near : null;
   }
-  return attunedOf(game).sort((a, b) => hexDistance(b, s) - hexDistance(a, s) || a.r - b.r || a.q - b.q)[0] ?? null;
+  return open.sort((a, b) => hexDistance(b, s) - hexDistance(a, s) || a.r - b.r || a.q - b.q)[0] ?? null;
 }
 
 // ---------------------------------------------------------------- one expedition's choices
@@ -400,7 +407,7 @@ export function setOutFrom(game, goal = null) {
  * fight has been had there, or once it stands beside it and won't start one
  * (it is hurt, or the reading has turned), and then it explores as ever.
  */
-export function createExplorer(strategy, { goal = null } = {}) {
+export function createExplorer(strategy, { goal = null, fellIn = {} } = {}) {
   let mode = 'explore';
   let target = null;
   let path = [];
@@ -603,7 +610,7 @@ export function createExplorer(strategy, { goal = null } = {}) {
         } else if (!path.length) quarry = null;
       }
       if (!path.length) {
-        target = pickTarget(game, strategy, goal);
+        target = pickTarget(game, strategy, goal, fellIn);
         if (!target) { headHome(game, 'explored'); return plan(game); }
         const r = routeTo(game, target);
         path = r.status === 'ok' ? r.path : [];

@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The sim bots stop walking back into the fight that beat them
+- **After losing a fight, an expedition bot leaves that place until it is stronger.** It won't set out again from the waystone it left from, and won't go back for the remains it left there, until its strength (`policy.mjs strengthOf`) is above what it was when it fell. This is the same rule it already uses for a keeper that beat it.
+- Found in a 10 seeds × 25 expeditions run: on `sim-1`, the rusher attuned a deep waystone at expedition 2. It then lost every expedition after it to crows, either near that waystone or beside its own remains. That one seed gave rusher a quarter of its defeats.
+- Rusher on `sim-1`, 25 expeditions: 25 defeats before, 8 after. Upgrades all bought by expedition 7 (never before), and 3 seals broken (none before).
+
 ### Behind the great doors
 - The Stone-keeper waits beside a siege ram, the Thorn-keeper stands among the roots of a chapel and the Iron-keeper holds an armoury. Approach the gate to look inside. You can check your pack or turn back before you commit to the fight.
 - Watch the Stair-warden from the head of the stair. The three marks above the door show which seals you have broken. Two open the way and the third wounds the Warden.
