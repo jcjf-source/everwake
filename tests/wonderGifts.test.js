@@ -44,21 +44,20 @@ function solve(g, w) {
 }
 const wear = (g, id) => { addItem(g.player.inventory, id, 1); equip(g.player.inventory, id); };
 
-test('a song is not added to the gear: the Gambler’s knuckle and Starfire are three cards a turn, not four', () => {
+test('a song adds to the gear worn: the Gambler’s knuckle and Starfire stack (the owner’s call, 2026-12-19)', () => {
   const g = createGame(world);
   g.progress.wonders = [at('ashlands').id];
   wear(g, 'gamblersKnuckle');
   const before = battleRulesOf(g);
   act(g, sing('ashlands'));
   const rules = battleRulesOf(g);
-  assert.equal(rules.cardsMore, before.cardsMore);
-  assert.equal(rules.energy, before.energy);
-  // Graveguard's Ward over a Bronze token: the higher, not the sum.
+  assert.equal(rules.cardsMore, before.cardsMore + 1);
+  assert.equal(rules.energy, before.energy + 1);
   const h = createGame(world);
   h.progress.wonders = [at('barrowdowns').id];
   wear(h, 'bronzeToken');
   act(h, sing('barrowdowns'));
-  assert.equal(battleRulesOf(h).startWard, Math.max(ITEMS.bronzeToken.rules.startWard, WILDSONGS.barrowdowns.battle[0].startWard));
+  assert.equal(battleRulesOf(h).startWard, ITEMS.bronzeToken.rules.startWard + WILDSONGS.barrowdowns.battle[0].startWard);
 });
 
 test('the pieces the land made: never rolled, no affixes, epic, not tempered, each valid and with its picture of words', () => {
