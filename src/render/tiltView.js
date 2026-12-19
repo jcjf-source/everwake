@@ -157,6 +157,26 @@ export function project(view, wx, wy, z = 0) {
   return { x: view.cx + X * s, y: view.cy + (Y * sq - z * view.zoom) * s, s };
 }
 
+/**
+ * Which way `to` lies from `from` (hexes) on the screen, as a unit vector: the world direction
+ * turned and squashed as the view draws the ground (a tilted view: by its turn, then flattened
+ * top to bottom; a flat view: as it is). Null if they are the same hex. (The compass needle, main.js.)
+ */
+export function wayOnScreen(view, from, to) {
+  const a = hexToPixel(from, 1);
+  const b = hexToPixel(to, 1);
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  let x = dx;
+  let y = dy;
+  if (view && Number.isFinite(view.ca)) {
+    x = dx * view.ca - dy * view.sa;
+    y = (dx * view.sa + dy * view.ca) * TILT_SQUASH;
+  }
+  const n = Math.hypot(x, y);
+  return n > 0 ? { x: x / n, y: y / n } : null;
+}
+
 /** Screen centre of a hex's top. */
 export function hexTopCentre(view, h) {
   const p = hexToPixel(h, BASE_HEX_SIZE);

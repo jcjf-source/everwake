@@ -119,7 +119,7 @@ async function boot() {
     weatherArt,
     { wakestormOf },
     wakestormText,
-    wispArt,
+    { wayOnScreen },
     { isPassOpen },
     huntText,
     { isCalm, countriesKnown },
@@ -212,7 +212,7 @@ async function boot() {
     import('./render/weatherArt.js'),
     import('./systems/wakestorm.js'),
     import('./ui/wakestormText.js'),
-    import('./render/wispArt.js'),
+    import('./render/tiltView.js'),
     import('./systems/relics.js'),
     import('./ui/huntText.js'),
     import('./systems/lords.js'),
@@ -1104,7 +1104,7 @@ async function boot() {
       } else if (tilted) tiltScene = tiltArt.drawTiltGrid(ctx, frame, tiltLayers, now / 1000, motion, { sway: quality.profile.sway2d });
       else drawGrid(ctx, frame);
       if (destination && !cave && !falling) {
-        const way = wispArt.wayOnScreen(view, at, destination.at);
+        const way = wayOnScreen(view, at, destination.at);
         if (way) needle.style.transform = `rotate(${Math.atan2(way.x, -way.y)}rad)`;
         chart.drawBeacon(ctx, view, destination);
       }
@@ -1134,40 +1134,13 @@ async function boot() {
     player.position,
   );
 
-  // The 2D sky canvas over the map: used for wisps always, and for 2D weather whenever WebGL
+  // The 2D sky canvas over the map: used for map effects always, and for 2D weather whenever WebGL
   // weather (glWeather.js) is not active (?view=tilt, ?view=flat, or no WebGL). Painted
   // synchronously inside the ambient tick so stacked canvases never alternate across rAFs.
   const weatherCanvas = document.createElement('canvas');
   weatherCanvas.className = 'weather-canvas';
   weatherCanvas.setAttribute('aria-hidden', 'true');
   canvas.after(weatherCanvas);
-  // Now and then a wisp of mist blows across the map towards the cliff stair (render/wispArt.js): out on an
-  // expedition, while the pass is held, and not when it is already near. A wisp that can't come when it is
-  // due is skipped; the next is still at its time. `wispShown`: one was drawn last frame (so it is cleared).
-  let wisp = null;
-  let wispN = 0;
-  // `?wisp=now` (a testing aid): the first wisp comes at once.
-  let wispNext = performance.now() + (params.get('wisp') === 'now' ? 0.5 : wispArt.wispGap(world.seedNumber, 0)) * 1000;
-  let wispShown = false;
-  const wispCanCome = () => !!world.pass && !isPassOpen(game) && game.expedition?.status === 'active' && !game.interior
-    && hexDistance(game.player.position, world.pass.at) > wispArt.WISP_NEAR;
-  /** The wisp on screen at `now` (ms): `{ seed, age }`, age 0…1; null if none. */
-  function wispNow(now) {
-    if (!wisp && now >= wispNext) {
-      // Something open in front of the map only puts it off a little; otherwise it comes, or is skipped.
-      if (document.querySelector('dialog[open]')) {
-        wispNext = now + 3000;
-        return null;
-      }
-      if (wispCanCome()) wisp = { seed: (world.seedNumber + wispN * 7919) | 0, start: now };
-      wispN += 1;
-      wispNext = now + (wispArt.WISP_SECONDS + wispArt.wispGap(world.seedNumber, wispN)) * 1000;
-    }
-    if (!wisp) return null;
-    const age = (now - wisp.start) / (wispArt.WISP_SECONDS * 1000);
-    if (age >= 1) { wisp = null; return null; }
-    return { seed: wisp.seed, age };
-  }
   // While it has nothing on it, it is hidden: an empty layer over the whole screen is still blended over the map by a
   // phone's compositor for every frame the map draws. (Drawn on and shown in the same frame, so nothing flashes.)
   let skyHidden = false;
@@ -1177,7 +1150,7 @@ async function boot() {
       const now = performance.now();
       let bare = !!gl?.hasWeather;
       if (gl?.hasWeather) {
-        // WebGL draws the weather itself; this canvas only draws the rare wisp.
+        // WebGL draws the weather itself; this canvas only draws the map effects.
         ctx.clearRect(0, 0, width, height);
       } else {
         const ws = weatherRenderState(now);
@@ -1188,16 +1161,12 @@ async function boot() {
           weatherArt.drawWeather(ctx, width, height, now / 1000, ws.kind, { motion, rainScale });
         }
       }
-      const w = wispNow(now);
-      wispShown = !!w;
       songAirShown = songAir && motion;
-      const viewNow = (w || mapFx.length || songAirShown) ? mainView(width, height) : null;
+      const viewNow = (mapFx.length || songAirShown) ? mainView(width, height) : null;
       if (songAirShown) {
         bare = false;
         wonderArt.drawWonderAir(ctx, viewNow, wonders, width, height, now / 1000);
       }
-      if (w) bare = false;
-      if (w) wispArt.drawWisp(ctx, width, height, wispArt.wayOnScreen(viewNow, game.player.position, world.pass.at), w.age, w.seed, { motion });
       mapFx = mapFxArt.pruneMapFx(mapFx, now);
       mapFxShown = mapFx.length > 0;
       if (mapFxShown) bare = false;
@@ -1238,7 +1207,7 @@ async function boot() {
         : prof.tilt2dFps;
       const need2dWeather = !gl?.hasWeather && (kind !== 'clear' || skyKind !== 'clear' || changing);
       const hasMapFx = mapFx.length > 0 || mapFxShown || songAir || songAirShown || !!game.interior;
-      const wantSky = need2dWeather || wispShown || now >= wispNext || hasMapFx;
+      const wantSky = need2dWeather || hasMapFx;
       const skyFps = (need2dWeather && !slowSky) || hasMapFx ? prof.weatherFps : Math.min(prof.weatherFps, 15);
 
       const doAmbient = ambientDue(now, ambientFps);
@@ -1253,7 +1222,7 @@ async function boot() {
           }
           if (doSky) {
             // Paint synchronously in this same rAF so the compositor never wakes twice per cycle.
-            if (need2dWeather || wispShown || hasMapFx || wispNow(now)) sky.paintNow();
+            sky.paintNow();
           }
         } catch (err) {
           report(err, 'Render failed');
@@ -1266,12 +1235,6 @@ async function boot() {
       onFrame(tick);
     };
     onFrame(tick);
-  } else {
-    // Reduced motion: nothing else redraws the sky on its own, so a wisp's fade in and out is stepped here, slowly.
-    setInterval(() => {
-      if (document.querySelector('dialog[open]')) return;
-      if (wispShown || wispNow(performance.now())) sky.requestRepaint();
-    }, 150);
   }
 
   /** The world hex under a canvas point, or null if outside the map. */
@@ -2708,7 +2671,7 @@ async function boot() {
     gl?.setQuality?.(prof);
     battlePanel?.setQuality?.(prof);
     surface.requestRepaint();
-    if (!gl?.hasWeather || wispShown) sky.requestRepaint();
+    if (!gl?.hasWeather) sky.requestRepaint();
     syncQualityButtons();
   };
   syncQualityButtons();

@@ -13,7 +13,7 @@ const HOW = Object.freeze({
   guard: 'Tap a site on the skyline to walk there; beat its guard to prove a technique, then master it at the Insight stone.',
   home: 'Every step, gather and fight wakes the land.',
   seals: 'Three keepers each hold a fallen keep, marked on the Map. Each falls fastest to one kind of harm: spells, plain blows or Bleed.',
-  warden: 'It holds the cliff stair, the way down. Follow the wisp to find it.',
+  warden: 'It holds the cliff stair, the way down.',
 });
 
 /**
