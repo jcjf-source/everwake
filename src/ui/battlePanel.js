@@ -60,7 +60,7 @@ import {
   actionOf, battleAttackButton, battleGuardButton, battleSkillButton, battleGlow, battleWeapon, battleKeepButton, battleKindleButton, battlePlays, battleEnemies, battleThreat, battleHandButtons, battlePouchButtons, battleBasicButtons,
   battleTable, choiceButtons, describeBattleStatus, battleTermPills, describeHint, keepDue, keepToggled, pickChoice, shownOf, startChoice, tagNote, tagAffix, tagGlyph, tagTrait, turnIsSpent,
 } from './battleText.js';
-import { battleFx, effectsAt, marksAt, ribbonsOf, soundsOf, visualsAt, FX } from './battleFx.js';
+import { battleFx, effectsAt, marksAt, openingSounds, ribbonsOf, soundsOf, visualsAt, FX } from './battleFx.js';
 import { cardPicture, createCardFace } from './cardFace.js';
 import { cardFaceOf } from './eventText.js';
 import { createBattleHand } from './battleHand.js';
@@ -1479,7 +1479,10 @@ export function createBattlePanel(el, handlers, report) {
         plates.clear();
         el.dialog.showModal();
         hand.start();
-        boss.open(handlers.scene().battle);
+        const openBattle = handlers.scene().battle;
+        boss.open(openBattle);
+        const intro = openingSounds(openBattle);
+        if (intro.length) handlers.onSound?.(intro);
       }
       render();
     },

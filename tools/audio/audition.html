@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Everwake — AAA SFX Audition Board</title>
+  <style>
+    :root {
+      --bg: #0f1412;
+      --card: #17201c;
+      --card-hi: #1f2b26;
+      --border: #2c3b34;
+      --gold: #c9a95c;
+      --gold-dim: rgba(201, 169, 92, 0.35);
+      --text: #ece6d6;
+      --muted: #98a49c;
+      --accent: #7aa3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 0%, #1a2621 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      padding: 2rem 1.25rem 3rem;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+      gap: 1rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: 0.02em; color: #f6eedb; }
+    .sub { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--muted); }
+    .controls {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem;
+      margin: 1.25rem 0 1.5rem; padding: 0.85rem 1rem;
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    }
+    button.primary {
+      background: var(--gold); color: #121513; border: 0; border-radius: 7px;
+      padding: 0.5rem 1rem; font-weight: 600; font-size: 0.875rem; cursor: pointer;
+    }
+    button.primary:hover { filter: brightness(1.08); }
+    .toggle {
+      display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden;
+    }
+    .toggle button {
+      background: transparent; color: var(--muted); border: 0; padding: 0.45rem 0.75rem;
+      font-size: 0.8rem; cursor: pointer; font-weight: 500;
+    }
+    .toggle button.active { background: var(--card-hi); color: var(--gold); }
+    .status { font-size: 0.85rem; color: var(--muted); flex: 1; min-width: 140px; }
+    .meter-wrap { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--muted); }
+    .meter { width: 80px; height: 8px; border-radius: 99px; background: #0b0f0d; border: 1px solid var(--border); overflow: hidden; }
+    .meter > div { height: 100%; width: 0%; background: var(--gold); transition: width 60ms linear; }
+    label.vol { display: flex; align-items: center; gap: 0.45rem; font-size: 0.8rem; color: var(--muted); }
+    input[type="range"] { accent-color: var(--gold); width: 96px; cursor: pointer; }
+    section { margin-top: 1.5rem; }
+    section h2 {
+      margin: 0 0 0.75rem; font-size: 0.85rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--gold); display: flex; justify-content: space-between;
+    }
+    section h2 span { color: var(--muted); font-family: ui-monospace, monospace; font-weight: 400; text-transform: none; letter-spacing: 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 0.7rem; }
+    .pad {
+      text-align: left; padding: 0.85rem 0.95rem; border-radius: 9px;
+      background: var(--card); border: 1px solid var(--border); color: var(--text);
+      cursor: pointer; transition: border-color 120ms, background 120ms, transform 80ms;
+    }
+    .pad:hover { border-color: var(--gold-dim); background: var(--card-hi); }
+    .pad:active { transform: scale(0.98); }
+    .pad.playing { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); background: var(--card-hi); }
+    .pad .title { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.25rem; }
+    .pad .desc { font-size: 0.75rem; color: var(--muted); line-height: 1.35; margin-bottom: 0.4rem; }
+    .pad .meta { font-size: 0.72rem; font-family: ui-monospace, monospace; color: var(--accent); }
+    .bench {
+      margin-top: 1.75rem; padding-top: 1rem; border-top: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--muted);
+    }
+    .bench button {
+      background: var(--card); color: var(--muted); border: 1px solid var(--border);
+      border-radius: 6px; padding: 0.35rem 0.65rem; font-family: ui-monospace, monospace; font-size: 0.75rem; cursor: pointer;
+    }
+    .bench button:hover { color: var(--text); border-color: var(--gold-dim); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Everwake — AAA SFX Audition Board</h1>
+        <p class="sub">Real 44.1 kHz stereo MP3 samples (<code>src/audio/sfx/*.mp3</code>) vs. legacy procedural synth fallback.</p>
+      </div>
+    </header>
+
+    <div class="controls">
+      <button id="showcaseBtn" class="primary" type="button">Play Showcase</button>
+      <div class="toggle" role="group" aria-label="Playback source">
+        <button id="modeMp3" class="active" type="button">AAA MP3</button>
+        <button id="modeSynth" type="button">Old Synth (A/B)</button>
+      </div>
+      <span id="status" class="status">Loading MP3 buffers…</span>
+      <div class="meter-wrap">
+        <span>Peak</span>
+        <div class="meter"><div id="meterBar"></div></div>
+      </div>
+      <label class="vol">Vol <input id="volSlider" type="range" min="0" max="100" value="100" /><span id="volOut">100%</span></label>
+    </div>
+
+    <section>
+      <h2>Strike &amp; Block Abilities <span>44.1 kHz stereo · melee &amp; shield foley</span></h2>
+      <div id="gridCombat" class="grid"></div>
+    </section>
+
+    <section>
+      <h2>Elemental &amp; Spell Combat <span>44.1 kHz stereo · balanced vs strike −13.9 dB</span></h2>
+      <div id="gridElemental" class="grid"></div>
+    </section>
+
+    <section>
+      <h2>Country Lord &amp; Seal Keeper Cues <span>cinematic entrances &amp; falls</span></h2>
+      <div id="gridBosses" class="grid"></div>
+    </section>
+
+    <div class="bench">
+      <span>Compare existing synth cues:</span>
+      <div id="benchStrip" style="display:flex;flex-wrap:wrap;gap:0.45rem;"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { createSfx } from '../../src/audio/sfx.js';
+
+    const MASTER = 0.4;
+    const status = document.getElementById('status');
+    const meterBar = document.getElementById('meterBar');
+    const volSlider = document.getElementById('volSlider');
+    const volOut = document.getElementById('volOut');
+    const showcaseBtn = document.getElementById('showcaseBtn');
+    const modeMp3 = document.getElementById('modeMp3');
+    const modeSynth = document.getElementById('modeSynth');
+
+    let ctx = null;
+    let analyser = null;
+    let sfxMp3 = null;
+    let sfxSynth = null;
+    let useSynth = false;
+    let meterRaf = 0;
+    let timers = [];
+    let activeBtn = null;
+
+    const getLevel = () => Number(volSlider.value) / 100;
+
+    async function ensureAudio() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        ctx = new AC();
+        analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.connect(ctx.destination);
+        sfxMp3 = createSfx({ context: ctx, output: () => analyser, level: getLevel });
+        // Force synth fallback by passing a context with no decodeAudioData? No — use a separate node wrapper:
+        const synthProxy = new Proxy(ctx, {
+          get(target, prop) {
+            if (prop === 'decodeAudioData') return undefined;
+            const val = target[prop];
+            return typeof val === 'function' ? val.bind(target) : val;
+          },
+        });
+        sfxSynth = createSfx({ context: synthProxy, output: () => analyser, level: getLevel });
+        status.textContent = 'Decoding 17 studio MP3s…';
+        await sfxMp3.ready();
+        status.textContent = 'Ready — click any pad to play';
+      }
+      if (ctx.state === 'suspended') await ctx.resume();
+    }
+
+    const COMBAT = [
+      { id: 'strike', v: 0, title: 'Strike', desc: 'Light sword slash & leather cut', meta: '−13.9 dB · 0.55s · 10 KB' },
+      { id: 'heavy', v: 0, title: 'Heavy', desc: 'Greatsword cleave & bass thud', meta: '−11.5 dB · 0.85s · 14 KB' },
+      { id: 'block', v: 0, title: 'Block', desc: 'Iron-bound oak shield brace', meta: '−13.1 dB · 0.64s · 11 KB' },
+      { id: 'guarded', v: 0, title: 'Guarded', desc: 'Blade deflected off shield', meta: '−14.4 dB · 0.54s · 10 KB' },
+      { id: 'parry', v: 0, title: 'Parry', desc: 'High-ringing steel-on-steel clash', meta: '−13.4 dB · 0.75s · 13 KB' },
+      { id: 'shatter', v: 0, title: 'Shatter', desc: 'Guard-break & crystal ward burst', meta: '−15.5 dB · 0.90s · 15 KB' },
+    ];
+
+    const ELEMENTAL = [
+      { id: 'fire', v: 0, title: 'Fire', desc: 'Cinder, Wildfire, Fire Flask', meta: '−13.6 dB · 1.19s · 20 KB' },
+      { id: 'fire', v: 1, title: 'Fire (Heavy)', desc: '0.90× pitch + 1.25× gain (≥8 dmg)', meta: 'heavy variant' },
+      { id: 'arcane', v: 0, title: 'Arcane', desc: 'Deep pew-pew laser bolt (Spark, Ashbolt)', meta: '−13.9 dB · 0.95s · 16 KB' },
+      { id: 'arcane', v: 1, title: 'Arcane (Heavy)', desc: 'Hollow Light, The Unmaking', meta: 'heavy variant' },
+      { id: 'lightning', v: 0, title: 'Lightning', desc: 'Thunderstone (single AoE crack)', meta: '−15.1 dB · 1.59s · 27 KB' },
+      { id: 'sleep', v: 0, title: 'Sleep', desc: 'First Verse, Sleep Dust, Long Sleep', meta: '−21.0 dB · 1.79s · 30 KB' },
+      { id: 'burn', v: 0, title: 'Burn', desc: 'Burn tick, Burn apply, Fire splash', meta: '−14.6 dB · 0.90s · 16 KB' },
+    ];
+
+    const BOSSES = [
+      { id: 'lordRise', v: 0, title: 'Lord Rise', desc: 'War-horn & tremor on Lord entrance', meta: '−11.8 dB · 3.62s · 66 KB' },
+      { id: 'lordFall', v: 0, title: 'Lord Fall', desc: 'Impact + funeral bell & cello', meta: '−10.6 dB · 2.78s · 46 KB' },
+      { id: 'stoneKeeperRise', v: 0, title: 'Stone-keeper Rise', desc: 'Grand organ chord + grinding stone slabs', meta: '−12.1 dB · 4.59s · 73 KB' },
+      { id: 'thornKeeperRise', v: 0, title: 'Thorn-keeper Rise', desc: 'Haunting organ chord + snapping briars & roots', meta: '−11.8 dB · 4.59s · 73 KB' },
+      { id: 'ironKeeperRise', v: 0, title: 'Iron-keeper Rise', desc: 'Organ & brass chord + iron chains & bell', meta: '−11.5 dB · 4.59s · 73 KB' },
+      { id: 'keeperFall', v: 0, title: 'Keeper Fall', desc: 'Seismic collapse, crystal shatter & cathedral bell', meta: '−11.5 dB · 4.48s · 72 KB' },
+    ];
+
+    const BENCH = ['down', 'wardenRise', 'wardenFall'];
+
+    function runMeter() {
+      if (!analyser) return;
+      const buf = new Uint8Array(analyser.fftSize);
+      const tick = () => {
+        analyser.getByteTimeDomainData(buf);
+        let peak = 0;
+        for (let i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs((buf[i] - 128) / 128));
+        meterBar.style.width = `${Math.min(100, Math.round(peak * 220))}%`;
+        meterRaf = peak > 0.004 ? requestAnimationFrame(tick) : 0;
+      };
+      if (meterRaf) cancelAnimationFrame(meterRaf);
+      meterRaf = requestAnimationFrame(tick);
+    }
+
+    function highlight(btn) {
+      if (activeBtn) activeBtn.classList.remove('playing');
+      activeBtn = btn;
+      if (btn) btn.classList.add('playing');
+    }
+
+    async function trigger(pad, btn) {
+      await ensureAudio();
+      const player = useSynth ? sfxSynth : sfxMp3;
+      player.play(pad.id, 0, pad.v || 0);
+      highlight(btn);
+      status.textContent = `Playing (${useSynth ? 'Old Synth' : 'AAA MP3'}): ${pad.title || pad.id}`;
+      runMeter();
+    }
+
+    function makePad(pad, container) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pad';
+      btn.innerHTML = `<div class="title">${pad.title}</div><div class="desc">${pad.desc}</div><div class="meta">${pad.meta}</div>`;
+      btn.addEventListener('click', () => { stopShowcase(); trigger(pad, btn); });
+      container.appendChild(btn);
+      return { pad, btn };
+    }
+
+    const queue = [];
+    const gCombat = document.getElementById('gridCombat');
+    const gEl = document.getElementById('gridElemental');
+    const gBoss = document.getElementById('gridBosses');
+    COMBAT.forEach((p) => queue.push(makePad(p, gCombat)));
+    ELEMENTAL.forEach((p) => queue.push(makePad(p, gEl)));
+    BOSSES.forEach((p) => queue.push(makePad(p, gBoss)));
+
+    const benchStrip = document.getElementById('benchStrip');
+    BENCH.forEach((id) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = id;
+      b.addEventListener('click', () => { stopShowcase(); trigger({ id, v: 0, title: id }, b); });
+      benchStrip.appendChild(b);
+    });
+
+    function stopShowcase() {
+      for (const t of timers) clearTimeout(t);
+      timers = [];
+      showcaseBtn.textContent = 'Play Showcase';
+    }
+
+    showcaseBtn.addEventListener('click', async () => {
+      if (timers.length) {
+        stopShowcase();
+        status.textContent = 'Showcase stopped';
+        return;
+      }
+      await ensureAudio();
+      showcaseBtn.textContent = 'Stop';
+      let offset = 0;
+      queue.forEach(({ pad, btn }, i) => {
+        const wait = pad.id === 'stoneKeeperRise' || pad.id === 'thornKeeperRise' || pad.id === 'ironKeeperRise' || pad.id === 'keeperFall'
+          ? 4800
+          : pad.id === 'lordRise'
+            ? 4500
+            : pad.id.endsWith('Rise') || pad.id.endsWith('Fall')
+              ? 3000
+              : pad.id === 'sleep'
+                ? 2100
+                : COMBAT.some((c) => c.id === pad.id)
+                  ? 1100
+                  : 1450;
+        timers.push(setTimeout(() => {
+          trigger(pad, btn);
+          if (i === queue.length - 1) {
+            timers.push(setTimeout(() => { stopShowcase(); status.textContent = 'Showcase complete'; }, wait));
+          }
+        }, offset));
+        offset += wait;
+      });
+    });
+
+    modeMp3.addEventListener('click', () => {
+      useSynth = false;
+      modeMp3.classList.add('active');
+      modeSynth.classList.remove('active');
+      status.textContent = 'Source: AAA MP3 samples';
+    });
+    modeSynth.addEventListener('click', () => {
+      useSynth = true;
+      modeSynth.classList.add('active');
+      modeMp3.classList.remove('active');
+      status.textContent = 'Source: Old procedural synth fallback';
+    });
+    volSlider.addEventListener('input', () => {
+      volOut.textContent = `${volSlider.value}%`;
+      sfxMp3?.refresh();
+      sfxSynth?.refresh();
+    });
+  </script>
+</body>
+</html>

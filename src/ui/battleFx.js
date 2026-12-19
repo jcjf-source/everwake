@@ -21,6 +21,12 @@
  */
 
 import { firstHushedNoise } from './battleText.js';
+import { ENEMY_TYPES } from '../data/enemies.js';
+
+/** Cards that strike or splash with fire. */
+const FIRE_CARDS = new Set(['cinder', 'kindledCinder', 'wildfire', 'searingBrand', 'fireFlask', 'lampOil', 'brand', 'emberStorm', 'flare', 'douse']);
+/** Cards that strike with lightning. */
+const LIGHTNING_CARDS = new Set(['thunderstone']);
 
 /** Timing, in ms. */
 export const FX = Object.freeze({
@@ -99,7 +105,7 @@ export function battleFx(events) {
   let enemyPhase = false;
   let quiet = null; // when the win is sounded (ms), if it waits for a quiet
   const float = (who, text, tone, at = t + pause, heavy = false, size = 0) => items.push({ at, kind: 'float', who, text, tone, ...(heavy ? { heavy: true } : {}), ...(size ? { size } : {}) });
-  const sound = (name, at = t) => items.push({ at, kind: 'sound', name });
+  const sound = (name, at = t, variant = 0) => items.push({ at, kind: 'sound', name, ...(variant ? { variant } : {}) });
   const flash = (who, at = t) => items.push({ at, kind: 'flash', who });
   const lunge = (who, at = t, more = null) => items.push({ at, kind: 'lunge', who, ...more });
   const burst = (who, style, at = t, size = 0) => items.push({ at, kind: 'burst', who, style, size });
@@ -133,7 +139,10 @@ export function battleFx(events) {
           float(e.id, `−${e.damage}`, 'damage', at + pause, big, size);
           burst(e.id, e.blocked > 0 ? 'shatter' : big ? 'heavy' : 'slash', at, size);
           if (big) shake(1.2 + 2 * size, at);
-          sound(big ? 'heavy' : 'strike', at);
+          if (LIGHTNING_CARDS.has(e.card)) { if (!late) sound('lightning', at); }
+          else if (FIRE_CARDS.has(e.card)) sound('fire', at, big ? 1 : 0);
+          else if (e.sum?.spell) sound('arcane', at, big ? 1 : 0);
+          else sound(big ? 'heavy' : 'strike', at);
           if (e.blocked > 0) sound('shatter', at + 30);
         } else {
           float(e.id, e.blocked ? 'Blocked' : '0', 'block', at + pause);
@@ -146,10 +155,11 @@ export function battleFx(events) {
         flash(e.id);
         burst(e.id, 'slash');
         float(e.id, `−${e.damage}`, 'damage');
+        if (e.type === 'battleSplash' && FIRE_CARDS.has(e.card)) sound('burn', t + 45);
         break;
       case 'battleStatus':
         float(e.id, `${STATUS[e.status] ?? e.status} ${e.total}`, 'status');
-        sound('status');
+        sound(e.status === 'lulled' ? 'sleep' : e.status === 'burn' ? 'burn' : 'status');
         break;
       case 'battleBleed':
         if (e.player) { float('player', `−${e.damage}`, 'damage'); sound('bleed'); } else {
@@ -169,7 +179,8 @@ export function battleFx(events) {
         burst(e.id, big ? 'heavy' : 'slash', t, sizeOf(e.damage));
         if (big) shake(1.2 + 2 * sizeOf(e.damage));
         float(e.id, `−${e.damage}`, 'damage', t + pause, big, sizeOf(e.damage));
-        sound(big ? 'heavy' : 'strike');
+        if (e.status === 'burn') sound('fire', t, big ? 1 : 0);
+        else sound(big ? 'heavy' : 'strike');
         break;
       }
       case 'battleResisted': float(e.id, e.status === 'staggered' ? 'Unshaken' : e.status === 'bleed' ? 'No blood' : e.status === 'burn' ? 'Won’t burn' : 'Won’t sleep', 'miss'); break;
@@ -181,7 +192,7 @@ export function battleFx(events) {
       case 'battleBurn':
         if (!enemyPhase) beat();
         float(e.id, `−${e.damage}`, 'damage', t);
-        sound('bleed');
+        sound('burn');
         break;
       case 'battleDodge': float('player', 'Dodge', 'block', t); sound('dodge'); break;
       case 'battleHeal':
@@ -291,7 +302,8 @@ export function battleFx(events) {
           break;
         }
         fall(e.id, at);
-        sound('down', at);
+        const def = ENEMY_TYPES[e.enemy];
+        sound(def?.lord ? 'lordFall' : def?.keeper ? 'keeperFall' : 'down', at);
         break;
       }
       case 'battleArrived': sound('arrive', t + FX.step / 2); break;
@@ -322,8 +334,25 @@ export function marksAt(fx, now) {
   return yours ? Math.max(0, Math.min(1, (now - yours.at) / FX.flash)) : 0;
 }
 
-/** The sounds of a timeline, in order: `[{ at, name }]`. */
-export const soundsOf = (fx) => fx.items.filter((x) => x.kind === 'sound').map((x) => ({ at: x.at, name: x.name })).sort((a, b) => a.at - b.at);
+/** The sounds of a timeline, in order: `[{ at, name, variant? }]`. */
+export const soundsOf = (fx) => fx.items.filter((x) => x.kind === 'sound').map((x) => ({ at: x.at, name: x.name, ...(x.variant ? { variant: x.variant } : {}) })).sort((a, b) => a.at - b.at);
+
+const KEEPER_RISE_SOUNDS = Object.freeze({
+  stoneKeeper: 'stoneKeeperRise',
+  thornKeeper: 'thornKeeperRise',
+  ironKeeper: 'ironKeeperRise',
+});
+
+/** Entrance sound cues when a fresh Country Lord or Seal Keeper fight opens (Stair-warden is sounded by bossStage). */
+export function openingSounds(battle) {
+  if (!battle || (battle.turn?.() ?? 0) > 1) return [];
+  const foes = battle.enemies?.() ?? [];
+  const fresh = foes.filter((e) => e.health > 0 && e.health === e.maxHealth);
+  if (fresh.some((e) => ENEMY_TYPES[e.type]?.lord)) return [{ at: 120, name: 'lordRise' }];
+  const keeper = fresh.find((e) => ENEMY_TYPES[e.type]?.keeper);
+  if (keeper) return [{ at: 120, name: KEEPER_RISE_SOUNDS[keeper.type] ?? 'keeperRise' }];
+  return [];
+}
 
 /**
  * The visuals of a timeline that are showing `now` ms after it began:

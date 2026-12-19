@@ -20,12 +20,14 @@ try {
   await s.wait(500);
   const rows = await s.ev(`(async () => {
     const { createSfx, SOUND_NAMES } = await import('${s.appUrl}src/audio/sfx.js');
-    const RATE = 44100, SECONDS = 4;
+    const RATE = 44100, SECONDS = 5;
     const rows = [];
     for (const name of SOUND_NAMES) {
       for (const variant of name === 'band' ? [1, 2, 3, 4] : name === 'nook' ? [0, 1] : [0]) {
         const ctx = new OfflineAudioContext(1, RATE * SECONDS, RATE);
-        createSfx({ context: ctx }).play(name, 0, variant);
+        const sfx = createSfx({ context: ctx });
+        await sfx.ready();
+        sfx.play(name, 0, variant);
         const d = (await ctx.startRendering()).getChannelData(0);
         let peak = 0, last = 0, first = -1;
         for (let i = 0; i < d.length; i++) {

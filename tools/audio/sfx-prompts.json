@@ -1,0 +1,94 @@
+{
+  "fire": {
+    "maxDur": 1.2,
+    "fadeOut": 0.22,
+    "prompt": "Close-up slow-motion dark fantasy scene of a fist-sized fireball erupting instantly from pitch darkness in a silent stone cavern, flames flaring outward with hot embers. Sound design ONLY: immediate explosive magical fire whoosh, deep resonant roaring flame blast, and crisp crackling hot embers fading quickly. Zero music, zero speech, zero voices, zero ambient wind."
+  },
+  "arcane": {
+    "maxDur": 0.95,
+    "fadeOut": 0.18,
+    "prompt": "Close-up sci-fantasy dark arcane scene in a silent dark chamber: a pulsing deep violet-blue energy laser beam bolt fires instantaneously across the frame with a clean resonant plasma zip. Sound design ONLY: a punchy deep pew-pew laser bolt sound — crisp high-tech crystalline energy zap sweeping rapidly downward into a deep resonant sub-bass laser pulse thump. Zero fire, zero explosions, zero crackling embers, zero roaring flames, zero music, zero voices."
+  },
+  "lightning": {
+    "maxDur": 1.6,
+    "fadeOut": 0.3,
+    "prompt": "Dark stormy night over barren slate rocks: a single blinding bolt of white-blue lightning strikes a boulder right at the start of frame, sending sparks flying. Sound design ONLY: immediate razor-sharp electrical crack and high-voltage arc snap followed by a visceral chest-shaking close thunderclap and short rumbling decay. Zero music, zero speech, zero voices, no continuous rain."
+  },
+  "sleep": {
+    "maxDur": 1.8,
+    "fadeOut": 0.35,
+    "prompt": "Quiet dark mossy forest clearing at twilight: fine silver luminescent sleep dust drifts softly downward from a gloved hand, shimmering gently as silence falls. Sound design ONLY: delicate ethereal magical shimmer, warm hushed airy exhalation, soft crystal glass chimes descending gently into deep calm stillness. Zero music, zero voices, zero harsh noises."
+  },
+  "burn": {
+    "maxDur": 0.9,
+    "fadeOut": 0.18,
+    "prompt": "Extreme close-up of glowing red-orange embers searing into dry charred wood and iron armor in a completely silent dark room. Sound design ONLY: immediate sharp fiery sizzle, intense crackling hot coals popping, and brief dry scorch hiss. Zero music, zero voices, zero wind."
+  },
+  "lordRise": {
+    "maxDur": 4.15,
+    "fadeOut": 0.95,
+    "tempo": 0.86,
+    "tailPad": 0.8,
+    "tailEcho": "0.88:0.76:41|73|113|167:0.24|0.18|0.13|0.09",
+    "prompt": "Cinematic dark fantasy reveal in a misty northern wilderness clearing: an ancient towering mythic beast lord rises slowly from the fog, eyes glowing faintly, earth trembling beneath its weight. Sound design ONLY: deep cinematic low war-horn resonance and primal sub-bass earth rumble building with eerie dark tension like an Elden Ring or Witcher boss reveal. Zero dialogue, zero singing, zero upbeat melody."
+  },
+  "lordFall": {
+    "maxDur": 2.8,
+    "fadeOut": 0.35,
+    "prompt": "Cinematic dark fantasy scene in a quiet misty clearing: a colossal mythic beast lord collapses heavily onto mossy earth and goes still as golden embers drift upward into calm twilight air. Sound design ONLY: heavy cinematic body impact and ground thud followed by a deep solemn low funeral bronze bell toll and haunting dark cello resonance fading into peaceful silence. Zero dialogue, zero voices."
+  },
+  "stoneKeeperRise": {
+    "genDur": "6s",
+    "maxDur": 4.6,
+    "fadeOut": 0.75,
+    "prompt": "Epic dark fantasy boss reveal inside a colossal ancient subterranean stone cathedral: right at frame zero a towering monolithic Stone-keeper statue awakens in a vast echoing vault, ancient masonry splitting and dust cascading as runes ignite. Grand cinematic sound design ONLY: IMMEDIATELY at 0 seconds a massive, thunderous gothic cathedral pipe-organ minor chord crashes in at full majesty and holds and sustains grandly for 4 full seconds across cavernous cathedral reverb, layered with colossal seismic grinding stone monoliths, heavy rock slabs shifting, and deep sub-bass earth rumble before echoing smoothly into stillness. Zero dialogue, zero vocals, zero singing, zero drums."
+  },
+  "thornKeeperRise": {
+    "genDur": "6s",
+    "maxDur": 4.6,
+    "fadeOut": 0.75,
+    "prompt": "Epic dark fantasy boss reveal inside a vast overgrown gothic cathedral ruin: right at frame zero a towering Thorn-keeper guardian wrapped in giant black briars and living roots rises from the shadowed nave. Grand cinematic sound design ONLY: IMMEDIATELY at 0 seconds a massive, dark, haunting gothic cathedral pipe-organ chord crashes in at full grandeur and holds and sustains grandly for 4 full seconds across huge vaulted reverb, layered with heavy gnarled wooden roots cracking, thick thorny briar vines creaking and snapping taut, rustling dead leaves, and deep subterranean rumble before fading smoothly into stillness. Zero dialogue, zero vocals, zero singing, zero drums."
+  },
+  "ironKeeperRise": {
+    "genDur": "6s",
+    "maxDur": 4.6,
+    "fadeOut": 0.75,
+    "prompt": "Epic dark fantasy boss reveal inside a colossal vaulted iron-and-stone sanctum: right at frame zero a towering empty suit of ancient knight plate-mail, the Iron-keeper, rises with immense weight as runes flare across its giant shield. Grand cinematic sound design ONLY: IMMEDIATELY at 0 seconds a massive, monumental gothic cathedral pipe-organ and low brass chord crashes in at full grandeur and holds and sustains grandly for 4 full seconds across huge stone hall reverb, layered with heavy hollow steel plate-armor clanking, massive iron chains groaning, and a resonant iron-bell harmonic ringing out smoothly into cavernous stillness. Zero dialogue, zero vocals, zero singing, zero drums."
+  },
+  "keeperFall": {
+    "genDur": "5s",
+    "maxDur": 4.5,
+    "fadeOut": 0.9,
+    "prompt": "Epic dark fantasy boss defeat inside a vast ruined stone cathedral: a colossal armoured Seal Keeper collapses to one knee with earth-shaking weight as its towering luminous arcane ward seal shatters overhead into a storm of radiant crystalline shards. Grand cinematic sound design ONLY: monumental sub-bass seismic armor-and-stone impact boom reverberating across the giant hall, immediately blooming into a sweeping, glorious crystalline seal shatter and a deep, majestic cathedral bronze bell toll over a solemn dark low brass and strings release chord echoing grandly into peaceful stillness like an Elden Ring boss felled cue. Zero dialogue, zero vocals, zero singing."
+  },
+  "strike": {
+    "maxDur": 0.55,
+    "fadeOut": 0.12,
+    "prompt": "Close-up medieval combat foley in a quiet dark studio: a sharp tempered steel sword slices cleanly through the air and cuts a leather target right at the start of frame. Sound design ONLY: immediate crisp metallic blade whoosh and sharp cutting slice impact, tight and punchy like Witcher or Dark Souls light sword attack. Zero voices, zero music, zero screams."
+  },
+  "heavy": {
+    "maxDur": 0.85,
+    "fadeOut": 0.18,
+    "prompt": "Close-up medieval combat foley in a silent hall: a heavy steel greatsword cleaves downward with immense momentum into solid armor and wood right at the start of frame. Sound design ONLY: deep heavy weapon swing whoosh into a visceral bone-rattling metallic cleave and low bass impact thud like Dark Souls heavy attack. Zero voices, zero music, zero screams."
+  },
+  "block": {
+    "maxDur": 0.65,
+    "fadeOut": 0.15,
+    "prompt": "Close-up medieval armor foley in a silent stone room: a knight snaps a heavy iron-bound oak shield firmly up into a defensive guard stance right at the start of frame. Sound design ONLY: solid weighty wooden and iron shield brace thud with a tight leather-and-iron harness clack, grounded and tactile like Elden Ring shield raise. Zero voices, zero music, zero sword hit."
+  },
+  "guarded": {
+    "maxDur": 0.55,
+    "fadeOut": 0.12,
+    "prompt": "Close-up medieval combat foley in a silent courtyard: a blade strikes squarely against the thick center of an iron-rimmed oak shield and bounces off right at the start of frame. Sound design ONLY: immediate solid resonant shield block knock — dull heavy metallic iron-and-wood deflection thump with a brief damped iron ring. Zero voices, zero music."
+  },
+  "parry": {
+    "maxDur": 0.75,
+    "fadeOut": 0.16,
+    "prompt": "Close-up medieval swordplay foley in a silent stone hall: two sharp steel blades clash violently in a precise riposte parry right at the start of frame, sending sparks flying. Sound design ONLY: immediate razor-sharp high-ringing steel-on-steel metallic clash and crisp resonant sword ring like Sekiro or Dark Souls parry. Zero voices, zero music."
+  },
+  "shatter": {
+    "maxDur": 0.9,
+    "fadeOut": 0.2,
+    "prompt": "Close-up dark fantasy combat foley in a silent chamber: a glowing runic crystal-and-stone protective ward shield shatters explosively on impact right at the start of frame. Sound design ONLY: immediate heavy guard-break crack followed by bright cascading crystalline glass and stone shards shattering outward with a resonant chime drop. Zero voices, zero music."
+  }
+}

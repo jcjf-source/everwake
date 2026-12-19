@@ -33,10 +33,59 @@ export const SOUND_NAMES = Object.freeze([
   'prologueBeat', 'prologueGoal',
   // A find opened (ui/lootOpening.js): the seal, and what is inside by its rarity.
   'sealTap', 'sealRattle', 'sealBreak', 'lootNote', 'lootRare', 'lootEpic', 'lootLegend',
+  // Elemental and spell combat (ui/battleFx.js).
+  'fire', 'arcane', 'lightning', 'sleep', 'burn',
+  // The country lords and the seal keepers: their entrances and their falls (ui/battleFx.js).
+  'lordRise', 'lordFall', 'keeperRise', 'stoneKeeperRise', 'thornKeeperRise', 'ironKeeperRise', 'keeperFall',
   // The fight at the cliff stair (ui/bossStage.js, ui/battleFx.js): a seal taken up, a cracked one, the warden getting
   // up, its blows, a phase falling in, it turning to what you did, its shield let go, its fall, and the stair opening.
   'sealLit', 'sealCracked', 'wardenRise', 'hammerFall', 'lash', 'wardenReels', 'wardenTurns', 'shieldDown', 'wardenFall', 'stairOpens',
 ]);
+
+/** Studio-grade sampled MP3 sound effects (`src/audio/sfx/<id>.mp3`), decoded into Web Audio buffers with synth fallback. */
+export const SAMPLE_SOUNDS = Object.freeze({
+  strike: 'sfx/strike.mp3',
+  heavy: 'sfx/heavy.mp3',
+  block: 'sfx/block.mp3',
+  guarded: 'sfx/guarded.mp3',
+  parry: 'sfx/parry.mp3',
+  shatter: 'sfx/shatter.mp3',
+  fire: 'sfx/fire.mp3',
+  arcane: 'sfx/arcane.mp3',
+  lightning: 'sfx/lightning.mp3',
+  sleep: 'sfx/sleep.mp3',
+  burn: 'sfx/burn.mp3',
+  lordRise: 'sfx/lordRise.mp3',
+  lordFall: 'sfx/lordFall.mp3',
+  stoneKeeperRise: 'sfx/stoneKeeperRise.mp3',
+  thornKeeperRise: 'sfx/thornKeeperRise.mp3',
+  ironKeeperRise: 'sfx/ironKeeperRise.mp3',
+  keeperFall: 'sfx/keeperFall.mp3',
+});
+
+/** Per-sample gain trim so sampled MP3s sit naturally beside the procedural synth cues under MASTER. */
+const SAMPLE_GAINS = Object.freeze({
+  strike: 0.85,
+  heavy: 0.98,
+  block: 0.7,
+  guarded: 0.72,
+  parry: 0.78,
+  shatter: 0.8,
+  fire: 0.72,
+  arcane: 0.84,
+  lightning: 0.82,
+  sleep: 0.65,
+  burn: 0.65,
+  lordRise: 0.9,
+  lordFall: 0.92,
+  stoneKeeperRise: 1.08,
+  thornKeeperRise: 0.96,
+  ironKeeperRise: 0.9,
+  keeperFall: 0.92,
+});
+
+const PITCH_JITTER_SOUNDS = new Set(['strike', 'heavy', 'block', 'guarded', 'parry', 'shatter', 'fire', 'arcane', 'lightning', 'burn']);
+const HEAVY_VARIANT_SOUNDS = new Set(['fire', 'arcane', 'lightning', 'burn']);
 
 const MASTER = 0.4;
 
@@ -49,7 +98,44 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
   let ctx = context;
   let out = null;
   let noiseBuf = null;
+  const buffers = new Map();
+  let loading = null;
   const volume = () => isOn() ? MASTER * Math.max(0, Math.min(1, level())) : 0;
+
+  function preload() {
+    if (loading || !ctx || typeof fetch !== 'function' || typeof ctx.decodeAudioData !== 'function') return loading ?? Promise.resolve();
+    loading = Promise.all(Object.entries(SAMPLE_SOUNDS).map(async ([name, file]) => {
+      try {
+        const res = await fetch(new URL(file, import.meta.url).href);
+        if (!res.ok) return;
+        const arr = await res.arrayBuffer();
+        const decoded = await ctx.decodeAudioData(arr);
+        buffers.set(name, decoded);
+      } catch {
+        // Offline/test environments fall back seamlessly to procedural synth.
+      }
+    }));
+    return loading;
+  }
+
+  function playSample(name, t, variant) {
+    const buf = buffers.get(name);
+    if (!buf) return false;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    let gain = SAMPLE_GAINS[name] ?? 0.75;
+    if (variant && HEAVY_VARIANT_SOUNDS.has(name)) {
+      src.playbackRate.value = 0.9;
+      gain *= 1.25;
+    } else if (PITCH_JITTER_SOUNDS.has(name) && !ctx.startRendering) {
+      src.playbackRate.value = 0.97 + Math.random() * 0.06;
+    }
+    g.gain.value = gain;
+    src.connect(g).connect(out);
+    src.start(t);
+    return true;
+  }
 
   function build() {
     const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext;
@@ -69,6 +155,7 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
       s ^= s << 13; s ^= s >>> 17; s ^= s << 5;
       d[i] = ((s >>> 0) / 0xffffffff) * 2 - 1;
     }
+    preload();
     return true;
   }
 
@@ -353,6 +440,110 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
       }
     },
 
+    // Elemental and spell combat (ui/battleFx.js). `v` is 1 for a heavy blow.
+    // Fire: ignition whoosh, low flame body, three crisp ember crackles.
+    fire(t, v) {
+      hiss('bandpass', 220, 1450, t, 0.24, 0.56, 1.0);
+      tone('sawtooth', 165, 82, t, 0.19, 0.26);
+      tone('sine', 110, 58, t, 0.22, v ? 0.5 : 0.38);
+      hiss('highpass', 3200, 4400, t + 0.03, 0.035, 0.24);
+      hiss('highpass', 4600, 5800, t + 0.09, 0.03, 0.2);
+      hiss('highpass', 3800, 5000, t + 0.16, 0.035, 0.18);
+      if (v) tone('sine', 78, 42, t, 0.28, 0.38);
+    },
+    // Arcane spell: swept air, warden D root, and shimmering fifth/twilight harmonics.
+    arcane(t, v) {
+      hiss('bandpass', 600, 2800, t, 0.22, 0.28, 2.0);
+      tone('sine', 294, 220, t, 0.2, 0.26);
+      tone('sine', 587, 578, t, 0.26, 0.26);
+      tone('triangle', 880, 910, t + 0.02, 0.24, 0.18);
+      tone('sine', 1318, 1175, t + 0.04, 0.28, 0.11);
+      if (v) {
+        swell('sine', 147, 110, t, 0.36, 0.34, 0.04);
+        tone('sine', 1760, 1740, t + 0.05, 0.32, 0.09);
+      }
+    },
+    // Lightning: instant electric crack, staggered arc snap, rolling thunder body.
+    lightning(t) {
+      hiss('highpass', 4200, 1200, t, 0.07, 0.58);
+      tone('sawtooth', 1800, 140, t, 0.075, 0.2);
+      hiss('bandpass', 3600, 900, t + 0.055, 0.06, 0.36, 2.4);
+      tone('square', 920, 210, t + 0.055, 0.05, 0.09);
+      tone('sine', 95, 36, t + 0.03, 0.42, 0.44);
+      hiss('lowpass', 480, 95, t + 0.04, 0.42, 0.38);
+    },
+    // Sleep: soft exhaled hush and descending lullaby bells in D minor.
+    sleep(t) {
+      hiss('lowpass', 950, 280, t, 0.45, 0.16);
+      swell('sine', 659, 587, t, 0.48, 0.22, 0.08);
+      swell('sine', 440, 392, t + 0.14, 0.56, 0.19, 0.1);
+      swell('sine', 294, 294, t + 0.28, 0.65, 0.15, 0.12);
+    },
+    // Burn: dry ember sizzle, sharp pops, and warm low sear.
+    burn(t) {
+      hiss('bandpass', 2200, 900, t, 0.18, 0.42, 1.4);
+      hiss('highpass', 4400, 5800, t + 0.02, 0.025, 0.22);
+      hiss('highpass', 3600, 5000, t + 0.085, 0.03, 0.18);
+      tone('sawtooth', 175, 105, t, 0.16, 0.18);
+    },
+
+    // ---- The country lords and the seal keepers.
+    // A lord enters: dark ground-tremor breath and primal horn fifth with minor-sixth tension.
+    lordRise(t) {
+      hiss('lowpass', 280, 110, t, 0.9, 0.18);
+      swell('sine', 55, 73.4, t, 0.85, 0.22, 0.35);
+      swell('sawtooth', 147, 146, t + 0.12, 0.95, 0.075, 0.16);
+      swell('triangle', 147, 146, t + 0.12, 0.95, 0.12, 0.16);
+      swell('sine', 220, 218, t + 0.28, 0.9, 0.11, 0.18);
+      swell('sine', 233, 220, t + 0.42, 0.75, 0.055, 0.15);
+    },
+    // A lord falls: heavy collapse and a solemn bell toll settling into an open fifth.
+    lordFall(t) {
+      tone('sine', 88, 34, t, 0.55, 0.34);
+      hiss('lowpass', 620, 110, t, 0.45, 0.24);
+      tone('sine', 147, 145.5, t + 0.18, 1.5, 0.16);
+      tone('triangle', 294, 293, t + 0.18, 0.95, 0.055);
+      swell('sine', 220, 220, t + 0.48, 1.35, 0.085, 0.28);
+      swell('sine', 294, 294, t + 0.62, 1.3, 0.07, 0.28);
+    },
+    // A seal keeper enters: grinding stone, iron mail shifting, struck seal chord.
+    keeperRise(t) {
+      hiss('lowpass', 380, 150, t, 0.7, 0.2);
+      hiss('bandpass', 1800, 950, t + 0.08, 0.12, 0.14, 3.5);
+      hiss('bandpass', 1400, 800, t + 0.24, 0.12, 0.12, 3.5);
+      tone('sine', 110, 108, t + 0.15, 1.15, 0.22);
+      tone('triangle', 220, 219, t + 0.15, 0.85, 0.075);
+      swell('sine', 330, 330, t + 0.32, 0.95, 0.07, 0.22);
+    },
+    // Stone-keeper enters: sustained dark organ chord in D minor with grinding stone slabs.
+    stoneKeeperRise(t) {
+      for (const [f, pk] of [[73.4, 0.18], [146.8, 0.11], [174.6, 0.08], [220, 0.08]]) swell('sawtooth', f, f * 0.996, t, 4.0, pk * 0.55, 0.04);
+      for (const [f, pk] of [[146.8, 0.12], [293.7, 0.08]]) swell('triangle', f, f, t, 4.0, pk, 0.04);
+      hiss('lowpass', 320, 120, t, 1.4, 0.22);
+    },
+    // Thorn-keeper enters: haunting organ chord with gnarled briar crack and creaking roots.
+    thornKeeperRise(t) {
+      for (const [f, pk] of [[73.4, 0.16], [138.6, 0.07], [174.6, 0.09], [220, 0.075]]) swell('sawtooth', f, f * 0.997, t, 4.0, pk * 0.55, 0.04);
+      hiss('bandpass', 1900, 620, t, 0.16, 0.2, 2.2);
+      hiss('lowpass', 540, 180, t + 0.12, 1.0, 0.14);
+    },
+    // Iron-keeper enters: monumental organ & brass chord with hollow plate clank and bell ring.
+    ironKeeperRise(t) {
+      for (const [f, pk] of [[73.4, 0.18], [110, 0.12], [146.8, 0.11], [220, 0.09]]) swell('sawtooth', f, f * 0.998, t, 4.0, pk * 0.58, 0.04);
+      hiss('bandpass', 2200, 1050, t, 0.14, 0.18, 3.8);
+      tone('triangle', 440, 438, t + 0.04, 2.4, 0.06);
+    },
+    // A seal keeper falls: stone and iron collapse, crystalline seal fracture, resonant release.
+    keeperFall(t) {
+      tone('sine', 76, 32, t, 0.5, 0.34);
+      hiss('lowpass', 720, 130, t, 0.38, 0.28);
+      hiss('bandpass', 2200, 1000, t + 0.08, 0.14, 0.18, 3);
+      hiss('highpass', 2800, 1100, t + 0.24, 0.16, 0.22);
+      tone('triangle', 587, 440, t + 0.24, 0.42, 0.11);
+      tone('sine', 880, 880, t + 0.32, 0.9, 0.085);
+      swell('sine', 147, 147, t + 0.3, 1.2, 0.12, 0.2);
+    },
+
     // ---- The fight at the cliff stair. Low, and left to ring: stone, mail and cold air.
     // A seal taken up (v: which of the three): a struck stone with a note under it.
     sealLit(t, v) { const f = [196, 233, 294][v % 3]; hiss('bandpass', 1500, 700, t, 0.07, 0.14, 3); tone('sine', f, f * 0.995, t + 0.02, 0.9, 0.1); tone('triangle', f * 2.01, f * 2, t + 0.04, 0.5, 0.03); },
@@ -404,13 +595,18 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
   return {
     /** The names it can play. */
     names: SOUND_NAMES,
+    /** Preload and decode sampled MP3 SFX (returns a promise settling when all attempts finish). */
+    ready() {
+      if (!out && !build()) return Promise.resolve();
+      return preload();
+    },
     refresh() {
       if (out) out.gain.setTargetAtTime(volume(), ctx.currentTime, 0.025);
     },
     /**
      * Play sound `name`, `delayMs` from now. Does nothing (and returns
      * false) while sound is off, for an unknown name, or without Web Audio.
-     * `variant`: a small whole number for the sounds that vary (which foot, which band).
+     * `variant`: a small whole number for the sounds that vary (which foot, which band, heavy hit).
      */
     play(name, delayMs = 0, variant = 0) {
       if (!isOn() || globalThis.document?.hidden || !Object.hasOwn(SOUNDS, name)) return false;
@@ -418,7 +614,8 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
       // Offline checks schedule the sounds before startRendering() can run them.
       if (ctx.state === 'suspended' && !ctx.startRendering) ctx.resume?.();
       out.gain.value = volume();
-      SOUNDS[name](ctx.currentTime + Math.max(0, delayMs) / 1000 + 0.005, variant);
+      const at = ctx.currentTime + Math.max(0, delayMs) / 1000 + 0.005;
+      if (!playSample(name, at, variant)) SOUNDS[name](at, variant);
       return true;
     },
     /** Play a list of `{ at, name, variant? }` (ui/battleFx.js soundsOf, ui/worldFx.js worldSounds), `at` in ms from now. */
