@@ -15,6 +15,8 @@ import { sealsOf, isKeeper } from '../../src/systems/keepers.js';
 import { isPassOpen } from '../../src/systems/relics.js';
 import { tierOf } from '../../src/world/tiers.js';
 import { sceneEvent, LEAVE_HINT } from '../../src/systems/sites.js';
+import { songRanks, voices } from '../../src/systems/wildsongs.js';
+import { SLOTS, itemDef } from '../../src/data/items.js';
 
 const WORLD_RADIUS = WORLD.radius; // as src/main.js
 /** Safety cap: actions per expedition (a stuck policy is reported, not looped forever). */
@@ -33,6 +35,8 @@ function playExpedition(game, turns, strategy, spend, mastery = true, from = nul
     mastered: (game.progress.mastered ?? []).length,
     // The campaign (policy.mjs campaignGoal): what it set out for, if anything ('keep' or 'stair', and whose).
     goal: goal ? { kind: goal.kind, enemy: goal.enemy } : null,
+    // Wildsongs: songs sung (by country), wonders answered, and the pieces they left.
+    sung: {}, answered: 0, gifts: [], songFights: 0,
   };
   let battle = null;
   let actions = 0;
@@ -46,6 +50,8 @@ function playExpedition(game, turns, strategy, spend, mastery = true, from = nul
         // Was it a fight for a held site (data/guards.js)?
         guard: game.battle.enemies().some((e) => !!game.enemies.list.find((x) => x.id === e.id)?.site),
         hold: holding,
+        // A fight song held for it (systems/wildsongs.js: the rank it was sung at).
+        song: game.expedition.songs?.star ? 'ashlands' : game.expedition.songs?.guard ? 'barrowdowns' : null,
       };
       holding = false;
     }
@@ -67,6 +73,8 @@ function playExpedition(game, turns, strategy, spend, mastery = true, from = nul
         if (e.type === 'returned') rec.via = e.via ?? 'sanctuary';
         if (e.type === 'holdStarted') holding = true;
         if (e.type === 'remainsRecovered') rec.recovered = true;
+        if (e.type === 'songSung') rec.sung[e.country] = (rec.sung[e.country] ?? 0) + 1;
+        if (e.type === 'wonderAnswered') { rec.answered += 1; if (e.gift) rec.gifts.push(e.gift); }
         if (e.type === 'battleEnded' && battle) {
           rec.battles.push({ ...battle, outcome: e.outcome, used: Object.values(e.chargesUsed ?? {}).reduce((a, b) => a + b, 0) });
           battle = null;
@@ -91,6 +99,9 @@ function playExpedition(game, turns, strategy, spend, mastery = true, from = nul
     ledger: rep.ledger?.after ?? 0, ledgerSteps: (rep.ledger?.steps ?? []).map((e) => e.step),
     // The stair (systems/keepers.js): its seals broken by the end of this expedition, how many it needs, and whether it is open.
     seals: sealsOf(game).won, sealsNeeded: sealsOf(game).needed, stairOpen: isPassOpen(game),
+    // Wildsongs after this expedition: the songs known and at rank II, the voices, and the pieces the land made being worn.
+    songs: Object.keys(songRanks(game)), songsII: Object.entries(songRanks(game)).filter(([, r]) => r === 2).map(([c]) => c), voices: voices(game).max,
+    wornGifts: SLOTS.map((s) => game.player.inventory.equipped[s]).filter((id) => itemDef(id)?.wonder),
   };
 }
 

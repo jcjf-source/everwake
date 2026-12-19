@@ -10,7 +10,7 @@ import { insideLayout, chambersOf, collapseOf, isWalkedInto } from '../../src/sy
 import { checkWinch, mechanismsOf } from '../../src/systems/mechanisms.js';
 import { ringsOf } from '../../src/systems/collapse.js';
 import { findPath } from '../../src/world/pathfinding.js';
-import { DIRECTIONS, hexDistance, hexEquals, hexKey, hexNeighbor } from '../../src/world/hex.js';
+import { DIRECTIONS, hexDistance, hexEquals, hexKey, hexNeighbor, hexesInRange } from '../../src/world/hex.js';
 import { TERRAIN } from '../../src/data/terrain.js';
 import { WAKE_BANDS } from '../../src/data/expeditionTuning.js';
 import { battleCardDef, RARITIES } from '../../src/data/battleCards.js';
@@ -44,6 +44,12 @@ import { isTriedDoor } from '../../src/systems/script.js';
 import { optionsOf, eventContextOf } from '../../src/systems/events.js';
 import { wakestormOf } from '../../src/systems/wakestorm.js';
 import { readerChoice } from './battleBots.mjs';
+import { WILDSONGS } from '../../src/data/wildsongs.js';
+import { answered, checkSong, songRanks, voices } from '../../src/systems/wildsongs.js';
+import { activeWonder, heard, wonderGift } from '../../src/systems/wonders.js';
+// The puzzles are played by the answer the tests use (tests/helpers/wonders.js): the bots never get one wrong,
+// so they answer faster than a player who has to work each out.
+import { nextWonderAction } from '../../tests/helpers/wonders.js';
 
 /**
  * The strategies (W06: the Wake in place of G15's stamina and nights; W14
@@ -71,6 +77,52 @@ import { readerChoice } from './battleBots.mjs';
  * sanctuary, as a player would once they have one, or from the one nearest
  * what it has set out for (`setOutFrom`).
  */
+// ---------------------------------------------------------------- Wildsongs
+
+/** How far off (in hexes) a wonder it has heard is worth walking to, and the share of health it wants first. */
+const WONDER_REACH = 15;
+const WONDER_HEALTH = 0.7;
+/** Walked away from (as a player gives up): a puzzle still open after this many of its own actions, or below this share of health. */
+const WONDER_ACTIONS = 60;
+const WONDER_GIVE_UP = 0.5;
+/** A wonder is worth its walk while it still teaches (rank under II) or still leaves a piece (systems/wonders.js wonderGift). */
+export const wonderWorth = (game, w) => !answered(game, w.id) && ((songRanks(game)[w.country] ?? 0) < 2 || !!wonderGift(game, w.country));
+
+/** The costs a piece the land made carries (data/items/landmade.js): counted against it when gear is weighed. */
+const COST_RULES = Object.freeze(['slowStart', 'blockLess', 'enemyDamage', 'startBleed', 'loudMore', 'drawLess']);
+
+/**
+ * A song to sing now, before `action`, or null. Fight songs (Starfire, then Graveguard) are kept for a fight it is
+ * about to start or that is coming for it, read above "beneath you"; the road songs only with a voice to spare
+ * beyond one kept for a fight: Hartstride on a long way home, Reedveil with a beast hunting it while hurt or on the
+ * way home, Nightbloom when nothing near is left to find. Snowprint is not sung: the bots have no use for a return point.
+ */
+export function songChoice(game, action, { mode, pathLength = 0 } = {}) {
+  if (game.interior || game.battle || game.scene || game.expedition?.wonder) return null;
+  const ranks = songRanks(game);
+  if (!Object.keys(ranks).length || voices(game, ranks).left <= 0) return null;
+  const can = (country) => checkSong(game, { country, recall: false }).ok;
+  const sing = (country) => ({ type: 'sing', country, recall: false });
+  const s = game.expedition.songs ?? {};
+  const here = game.player.position;
+  const fightSongs = ['ashlands', 'barrowdowns'].filter((c) => ranks[c]);
+  // A fight ahead: a held site it is about to open, or a beast hunting it close by, either read above "beneath you".
+  const guard = action?.type === 'interact' ? interactOptions(game).find((o) => hexEquals(o.at, action.at))?.guard : null;
+  const hunter = game.enemies.list.find((e) => e.health > 0 && e.mode === 'hunting' && hexDistance(e.position, here) <= 2 && threatOf(game, e) !== 'beneath');
+  const fightAhead = (guard && guard.threat !== 'beneath') || !!hunter;
+  if (fightAhead && !s.guard && !s.star) {
+    const song = fightSongs.find(can);
+    if (song) return sing(song);
+  }
+  const spare = voices(game, ranks).left - (fightSongs.length ? 1 : 0);
+  if (spare <= 0) return null;
+  if (mode === 'home' && pathLength >= 8 && ranks.emberwood && can('emberwood')) return sing('emberwood');
+  const stalker = game.enemies.list.find((e) => e.health > 0 && e.mode === 'hunting' && e.type !== 'hound' && !e.site && hexDistance(e.position, here) <= 4);
+  if (stalker && (mode === 'home' || game.player.health < 0.7 * game.player.maxHealth) && ranks.drownmoor && can('drownmoor')) return sing('drownmoor');
+  if (mode === 'explore' && pathLength > 10 && ranks.gloamwood && can('gloamwood')) return sing('gloamwood');
+  return null;
+}
+
 /** The share of health at which an explorer sets on a wary beast beside it (the `attack` action). */
 const WARY_HEALTH = 0.7;
 /** How far off (in hexes) a wary beast in sight is worth walking up to. */
@@ -358,6 +410,9 @@ export function createExplorer(strategy, { goal = null } = {}) {
   const tried = new Set(); // waystones whose hold it has started (one fled is not tried again)
   let quarry = null; // the wary beast it is walking up to (its id)
   const passed = new Set(); // wary beasts it has walked up to, or couldn't
+  let wonder = null; // the wonder it is walking to (its id)
+  let wonderActions = 0; // actions spent on the puzzle under way
+  const givenUp = new Set(); // wonders it has walked away from, or couldn't reach
 
   function headHome(game, reason) {
     if (mode === 'home') return;
@@ -381,7 +436,8 @@ export function createExplorer(strategy, { goal = null } = {}) {
    * Gear found on the way is worn at once when it is better: by a rough worth, attack and defense
    * counted twice and every rule point once (gear built from parts, data/gearAffixes.js).
    */
-  const worth = (id) => { const d = itemDef(id); return d ? 2 * (d.attack ?? 0) + 2 * (d.defense ?? 0) + Object.values(d.rules ?? {}).reduce((a, b) => a + b, 0) : -1; };
+  // (A cost a piece the land made carries counts against it.)
+  const worth = (id) => { const d = itemDef(id); return d ? 2 * (d.attack ?? 0) + 2 * (d.defense ?? 0) + Object.entries(d.rules ?? {}).reduce((a, [k, n]) => a + (COST_RULES.includes(k) ? -n : n), 0) : -1; };
   function better(game) {
     const inv = game.player.inventory;
     for (const item of Object.keys(inv.items)) {
@@ -410,7 +466,68 @@ export function createExplorer(strategy, { goal = null } = {}) {
     return null;
   }
 
+  /**
+   * The wonder under way, played by its answer, or walked away from when it drags on or hurts; else, in good health
+   * while exploring, the nearest one heard within reach that is still worth it: listen at it, or walk there.
+   */
+  function wonderChoice(game) {
+    const here = game.player.position;
+    const w = activeWonder(game);
+    if (w) {
+      if (mode === 'home' || ++wonderActions > WONDER_ACTIONS || game.player.health < WONDER_GIVE_UP * game.player.maxHealth) {
+        givenUp.add(w.id);
+        wonder = null;
+        const away = routeTo(game, game.world.sanctuary);
+        return away.status === 'ok' && away.path.length ? { type: 'move', to: away.path[0] } : null;
+      }
+      return nextWonderAction(w, game.expedition.wonder, here);
+    }
+    wonderActions = 0;
+    if (mode !== 'explore' || game.player.health < WONDER_HEALTH * game.player.maxHealth) { wonder = null; return null; }
+    const worthIt = (v) => v && !givenUp.has(v.id) && wonderWorth(game, v);
+    const at = game.world.wonders?.find((v) => hexEquals(v.at, here));
+    if (worthIt(at)) { wonder = null; path = []; return nextWonderAction(at, null, here); }
+    let current = wonder && game.world.wonders.find((v) => v.id === wonder);
+    if (!worthIt(current)) {
+      current = (game.world.wonders ?? []).filter((v) => heard(game, v) && worthIt(v) && hexDistance(v.at, here) <= WONDER_REACH)
+        .sort((a, b) => hexDistance(a.at, here) - hexDistance(b.at, here))[0];
+      wonder = current?.id ?? null;
+      if (current) path = [];
+    }
+    // (A fight or a stop on the way clears the path: the way there is found again.)
+    if (current && !path.length) {
+      const way = wayToward(game, current.at);
+      if (!way) { givenUp.add(current.id); wonder = null; return null; }
+      path = way;
+    }
+    return null;
+  }
+
+  /**
+   * A way towards `to`: the route there over known ground, or else to the known hex in reach nearest it (a call
+   * pins a bearing and reveals nothing: the way is found by walking into the mist and looking again). Null for none
+   * nearer than where it stands.
+   */
+  function wayToward(game, to) {
+    const direct = routeTo(game, to);
+    if (direct.status === 'ok' && direct.path.length && direct.path.length <= WONDER_REACH + 5) return direct.path;
+    const here = game.player.position;
+    const ground = groundOf(game);
+    const nearer = hexesInRange(here, WONDER_REACH).filter((h) => game.memory.isKnown(h) && ground.isWalkable(h) && hexDistance(h, to) < hexDistance(here, to))
+      .sort((a, b) => hexDistance(a, to) - hexDistance(b, to) || hexDistance(a, here) - hexDistance(b, here));
+    for (const h of nearer.slice(0, 6)) {
+      const r = routeTo(game, h);
+      if (r.status === 'ok' && r.path.length) return r.path;
+    }
+    return null;
+  }
+
   function next(game) {
+    const action = plan(game);
+    return songChoice(game, action, { mode, pathLength: path.length }) ?? action;
+  }
+
+  function plan(game) {
     const x = game.expedition;
     const here = game.player.position;
     // A place coming down about the wanderer (systems/collapse.js): out first, before gear or a heal (each a turn, so a ring).
@@ -430,6 +547,14 @@ export function createExplorer(strategy, { goal = null } = {}) {
       if (r.status === 'ok' && r.path.length) return { type: 'move', to: r.path[0] };
     }
     if (mode === 'home' && inSanctuaryWard(game.world, here) && game.clock.turn > x.startTurn) return { type: 'return' };
+    // (Whether to turn home is asked before a wonder: one is never a reason to stay out.)
+    if (mode === 'explore') {
+      const why = shouldTurn(game);
+      if (why) headHome(game, why);
+    }
+    // A wonder (Wildsongs): the puzzle under way, or one worth walking to (it sets the path).
+    const song = wonderChoice(game);
+    if (song) return song;
     // What was left where it last fell, when in reach.
     const remains = recoverOptions(game)[0];
     if (remains) return { type: 'recoverRemains', at: remains.at };
@@ -479,7 +604,7 @@ export function createExplorer(strategy, { goal = null } = {}) {
       }
       if (!path.length) {
         target = pickTarget(game, strategy, goal);
-        if (!target) { headHome(game, 'explored'); return next(game); }
+        if (!target) { headHome(game, 'explored'); return plan(game); }
         const r = routeTo(game, target);
         path = r.status === 'ok' ? r.path : [];
         if (!path.length) { failures += 1; if (failures > 20) headHome(game, 'stuck'); return { type: 'wait' }; }
