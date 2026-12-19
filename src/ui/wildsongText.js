@@ -7,7 +7,8 @@ import { countryDef } from '../data/countries.js';
 import { hexDistance, hexEquals, hexNeighbor } from '../world/hex.js';
 import { countriesKnown } from '../systems/lords.js';
 import { activeWonder, biteOf, chainLength, echoArrival, glassPanes, heard, hindNext, litCount, mateNext, peal, wonderAt } from '../systems/wonders.js';
-import { answered, checkSong, songRanks, voices } from '../systems/wildsongs.js';
+import { answered, checkSong, songRanks, verseWorn, voices } from '../systems/wildsongs.js';
+import { describeRules } from './itemText.js';
 import { bearingOf, wayTo } from './bearings.js';
 
 export const NOTES = ['Sun', 'Moon', 'Star'];
@@ -35,6 +36,18 @@ export function songEffect(country, rank) {
   }
 }
 
+/**
+ * What a song does while `game`'s worn gear is as it is: a fight song with a
+ * piece carrying another of its verses (data/items/landmade.js) says that
+ * verse, and the piece's name.
+ */
+export function songEffectFor(game, country, rank) {
+  const piece = verseWorn(game, country);
+  if (!piece) return songEffect(country, rank);
+  const said = describeRules(piece.verse.ranks[rank - 1]).map((x) => x.replace('start each fight with', 'start with'));
+  return `Next fight, ${said.join(', ')}. Sung as ${piece.verse.name}, while you wear the ${piece.name.toLowerCase()}.`;
+}
+
 /** Use the verse carried into this fight, even if a second copy of the
  * song was learned after the first was sung. */
 export function battleSongPills(game) {
@@ -43,7 +56,7 @@ export function battleSongPills(game) {
   for (const [id, rank] of [['barrowdowns', s?.guard], ['ashlands', s?.star]]) {
     if (!rank) continue;
     const text = songTitle(id, rank);
-    const note = songEffect(id, rank).replace('Next fight', 'This fight');
+    const note = songEffectFor(game, id, rank).replace('Next fight', 'This fight');
     out.push({ text, note: `${text} · ${note}`, good: true });
   }
   return out;
@@ -82,8 +95,8 @@ export function songbook(game) {
     const can = rank && checkSong(game, action);
     return {
       country, tier, land, rank, active: singing(game, country), name: songTitle(country, rank),
-      effect: songEffect(country, rank || 1), quote: rank ? d.answer : d.sign,
-      wonder: d.wonder, invitation: rank ? d.second : d.invitation, upgrade: rank === 1 ? songEffect(country, 2) : null,
+      effect: songEffectFor(game, country, rank || 1), quote: rank ? d.answer : d.sign,
+      wonder: d.wonder, invitation: rank ? d.second : d.invitation, upgrade: rank === 1 ? songEffectFor(game, country, 2) : null,
       next, bearing: next ? wayTo(here, next.at) : null,
       sing: rank ? { action, label: can.ok ? (recall ? 'Return to print' : `Sing ${d.song}`) : NO_SONG[can.reason], disabled: !can.ok } : null,
     };

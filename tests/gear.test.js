@@ -114,8 +114,8 @@ test('a piece is its base and its affixes, written one way as its id', () => {
 });
 
 test('every affix makes a piece on every base of its slots, at every level', () => {
-  // (Not a legendary: it carries nothing. A link goes with a rider, the first that fits.)
-  const gear = ITEM_IDS.filter((id) => SLOTS.includes(ITEMS[id].kind) && !ITEMS[id].legendary);
+  // (Not a legendary, nor a piece the land made: they carry nothing. A link goes with a rider, the first that fits.)
+  const gear = ITEM_IDS.filter((id) => SLOTS.includes(ITEMS[id].kind) && !ITEMS[id].legendary && !ITEMS[id].wonder);
   const riderFor = (slot) => GEAR_AFFIX_IDS.find((r) => GEAR_AFFIXES[r].kind === 'rider' && GEAR_AFFIXES[r].slots.includes(slot));
   let made = 0;
   for (const id of GEAR_AFFIX_IDS) {

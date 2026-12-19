@@ -5,6 +5,13 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### What the wonders leave, and other verses
+From the loot panels (`claude/loot-variety-vote.md`, `claude/loot-wildsongs-vote.md` in the project): the affix pool is small and songs outweigh loot.
+- **A song is not added to the gear.** Where a fight song and the gear worn give the same rule, the higher counts. A Gambler's knuckle and Starfire played four cards a turn; now three.
+- **What the wonders leave:** once a song is at rank II, the next answers in its country each leave one piece made by the land (nine in all, one to three a country): never rolled, no affixes, not tempered, epic, each a bargain shaped like its wonder (a strong line and a cost from the relics' catches, now open to gear: slower first turn, less block, harder blows, starting bleeding, louder loud cards). Counted from the answered grounds, so nothing new is saved. The gift is held up like a fight's spoils.
+- **Verses:** three of the pieces carry another verse of Starfire or Graveguard, sung in the song's place while worn; none lifts the two-card limit. The songbook and the fight's song pill say the verse.
+- No save version change: new items and rules only; the loot tables are untouched.
+
 ### Wildsongs of the Mid Wilds and the Deep Frontier
 
 - A call on the road invites you to follow a bearing through the mist. Find one of six kinds of open-air wonders and play it on the map. Each country has a different second challenge.

@@ -212,7 +212,8 @@ export function insideFightTerms(game, foes = 1) {
  * systems/battle.js NO_RULES for their shape), and for a number rule, what
  * the gear worn, the disciplines held, the terrain fought on and the terms
  * of the place (`fightTermsOf`, for `foes`) add, up to MAX_RULE. A term's
- * flag switches a flag rule on.
+ * flag switches a flag rule on. A fight song (systems/wildsongs.js
+ * songBattleRules) is not added to the gear: each rule takes the higher.
  */
 export function battleRulesOf(game, foes = undefined) {
   const inv = game.player.inventory;
@@ -224,7 +225,8 @@ export function battleRulesOf(game, foes = undefined) {
   return Object.fromEntries(Object.keys(BATTLE_RULE_DEFAULTS).map((k) => {
     const v = relicRule(game, k);
     if (typeof v === 'boolean') return [k, v || terms[k] === true];
-    return [k, typeof v === 'number' ? Math.min(MAX_RULE, v + gearRule(inv, k) + disciplineRule(game, k) + (terrain[k] ?? 0) + (bg[k] ?? 0) + (terms[k] ?? 0) + (songs[k] ?? 0)) : v];
+    // A song is not added to the gear worn: each rule takes the higher of the two (a Gambler's knuckle and Starfire are three cards a turn, not four).
+    return [k, typeof v === 'number' ? Math.min(MAX_RULE, v + Math.max(gearRule(inv, k), songs[k] ?? 0) + disciplineRule(game, k) + (terrain[k] ?? 0) + (bg[k] ?? 0) + (terms[k] ?? 0)) : v];
   }));
 }
 

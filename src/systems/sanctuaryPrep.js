@@ -115,8 +115,8 @@ export function slotRelicAtSanctuary(game, index, id, slotted) {
 export function salvageYieldOf(id) {
   const def = itemDef(id);
   if (!def || !SLOTS.includes(def.kind)) return null;
-  // (A legendary carries no affixes: it breaks down as richly as a piece with six levels.)
-  const levels = def.legendary ? 6 : (def.affixes ?? []).reduce((n, a) => n + a.level, 0);
+  // (A legendary carries no affixes: it breaks down as richly as a piece with six levels; a piece the land made, four.)
+  const levels = def.legendary ? 6 : def.wonder ? 4 : (def.affixes ?? []).reduce((n, a) => n + a.level, 0);
   return { wood: 1, stone: 1 + Math.min(2, levels), insight: 3 + levels * 3 };
 }
 
@@ -143,8 +143,8 @@ export function salvageAtSanctuary(game, id) {
 /** Compute the tempered next item id for worn piece `id`, or null if already maxed. */
 export function nextTemperedId(id, seed = 1) {
   const def = itemDef(id);
-  // (A legendary carries nothing, so there is nothing to temper.)
-  if (!def || !SLOTS.includes(def.kind) || def.legendary) return null;
+  // (A legendary, or a piece the land made, carries nothing, so there is nothing to temper.)
+  if (!def || !SLOTS.includes(def.kind) || def.legendary || def.wonder) return null;
   const base = def.base ?? def.id;
   const kind = ITEMS[base].kind;
   const affixes = (def.affixes ?? []).map((a) => ({ id: a.id, level: a.level }));

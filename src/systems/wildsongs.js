@@ -9,6 +9,7 @@
 import { WILDSONGS, SONG_COUNTRIES } from '../data/wildsongs.js';
 import { countryDef } from '../data/countries.js';
 import { hexDistance, hexKey } from '../world/hex.js';
+import { SLOTS, itemDef } from '../data/items.js';
 
 export const wonderById = (game, id) => game.world.wonders?.find((w) => w.id === id) ?? null;
 export const answered = (game, id) => game.progress?.wonders?.includes(id) ?? false;
@@ -44,11 +45,36 @@ export function spendSongStep(game) {
   return events;
 }
 
-/** Hold the rank at which the song was sung, through the whole of the next fight, including a saved hold. */
+/**
+ * The piece worn that carries another verse of fight song `country`
+ * (data/items/landmade.js `verse`), the first in slot order, or null.
+ */
+export function verseWorn(game, country) {
+  const worn = game.player?.inventory?.equipped ?? {};
+  for (const slot of SLOTS) {
+    const d = itemDef(worn[slot]);
+    if (d?.verse?.song === country) return d;
+  }
+  return null;
+}
+
+/** What fight song `country` gives at `rank`: a worn piece's verse, or the song's own. */
+export const songRulesOf = (game, country, rank) => verseWorn(game, country)?.verse.ranks[rank - 1] ?? WILDSONGS[country].battle[rank - 1];
+
+/**
+ * Hold the rank at which the song was sung, through the whole of the next
+ * fight, including a saved hold. A verse is read from what is worn as the
+ * fight begins (gear cannot be changed in a fight).
+ */
 export function songBattleRules(game) {
   const s = game.expedition?.songs;
   if (!s?.guard && !s?.star) return {};
-  return { ...WILDSONGS.barrowdowns.battle[s.guard - 1], ...WILDSONGS.ashlands.battle[s.star - 1] };
+  const out = {};
+  for (const [country, rank] of [['barrowdowns', s.guard], ['ashlands', s.star]]) {
+    if (!rank) continue;
+    for (const [k, n] of Object.entries(songRulesOf(game, country, rank))) out[k] = (out[k] ?? 0) + n;
+  }
+  return out;
 }
 
 export function endBattleSongs(game) {

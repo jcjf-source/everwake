@@ -852,7 +852,9 @@ async function boot() {
     songs.notice(events);
     pickups.queue(events);
     // Gear the turn brought, out on an expedition (ui/gearNews.js): its sound, a title for a rare piece, and a mark in the Pack.
-    const gear = was.active && game.expedition.status === 'active' ? gearNews.gearGained(was.gear, gearNews.gearCounts(game.player.inventory), events) : [];
+    // (A wonder answered as a fight began has left its gift already: it is held up with the answer, after the fight.)
+    const gear = (was.active && game.expedition.status === 'active' ? gearNews.gearGained(was.gear, gearNews.gearCounts(game.player.inventory), events) : [])
+      .filter((g) => g.id !== answer?.gift);
     for (const g of gear) newGear.add(g.id);
     // Show relic pickups and victory rewards once the scene closes.
     const won = spoils.spoilsOf(events, { gear, relics: game.player.relics, relicKnown: (id) => isRelicKnown(game, id) });
