@@ -34,6 +34,8 @@ async function boot() {
     import('./systems/keepers.js'), import('./systems/deck.js'), import('./systems/wanderer.js'), import('./systems/ledger.js'),
     import('./systems/saga.js'), import('./ui/sagaText.js'), import('./data/ledger.js'), import('./ui/crossingVeil.js'), import('./ui/prologue.js'),
     import('./ui/newWorldPanel.js'), import('./data/wanderer.js'), import('./ui/journalAgenda.js'), import('./ui/mapKeys.js'),
+    import('./ui/wildsongPanel.js'), import('./ui/wildsongText.js'),
+    import('./render/wonderArt.js'), import('./render/wonderView.js'),
   ]);
   loading.to(0.1, 'Waking the land…');
   const tuning = await import('./data/expeditionTuning.js');
@@ -306,6 +308,8 @@ async function boot() {
   const { drawCollapseMarks } = await import('./render/collapseMarks.js');
   const { ringsOf } = await import('./systems/collapse.js');
   const mapFxArt = await import('./render/mapFxArt.js');
+  const wonderArt = await import('./render/wonderArt.js');
+  const { wonderView, hindLeap, hindPose } = await import('./render/wonderView.js');
   // How the wanderer carries itself on the move (render/gait.js): `weight` unless `?move=off|piece|weight|both` says otherwise.
   const gaitArt = await import('./render/gait.js');
   const moveParam = params.get('move');
@@ -345,6 +349,10 @@ async function boot() {
   /** Active world-space map pings and floating gain/hurt chips (render/mapFxArt.js). */
   let mapFx = [];
   let mapFxShown = false;
+  let wonders = null;
+  let leap = null;
+  let songAir = false;
+  let songAirShown = false;
   // A moment's title over the map (a new tier, the Wake crossing a band, a Wakestorm): it waits while a panel is up.
   const { createMomentCard } = await import('./ui/momentCard.js');
   // The Hound (systems/hound.js): its coming is held over the map until it is put away (ui/houndBeat.js), a moment's
@@ -367,7 +375,10 @@ async function boot() {
     keys: window,
     onFrame: (fn) => requestAnimationFrame(fn),
     onOpen: () => { if (motion) navigator.vibrate?.([50, 110, 180]); },
-    onClose: () => { momentCard.flush(); pickups.flush(); hints.once('hound', hintText.HINTS.hound); },
+    onClose: () => {
+      momentCard.flush(); pickups.flush(); hints.once('hound', hintText.HINTS.hound);
+      if (pendingAnswer) refresh();
+    },
   });
   const huntedSign = createHuntedSign(document.getElementById('hunted-sign'), {
     // A press looks at the Hound (Recentre comes back to the wanderer).
@@ -379,8 +390,9 @@ async function boot() {
   // (…or is about to be: a scene or a pick that this refresh will open. A moment let out then would pass behind it.)
   const momentCard = createMomentCard(document.getElementById('moment'), { isBlocked: () => !!document.querySelector('dialog[open]') || sceneWaits() || houndBeat.open });
   const { createPickups } = await import('./ui/pickups.js');
+  const fieldBlocked = () => crossingCave || game.battle || sceneWaits() || houndBeat.open || document.querySelector('dialog[open]');
   const pickups = createPickups(document.getElementById('pickups'), {
-    isBlocked: () => crossingCave || game.battle || sceneWaits() || houndBeat.open || document.querySelector('dialog[open]'),
+    isBlocked: fieldBlocked,
     onSound: (name, delay) => sfx?.play(name, delay),
   });
   // The spoils of a fight (a lord's trophy, a relic, gear it dropped) are held up until taken (ui/spoils.js), once
@@ -561,6 +573,7 @@ async function boot() {
     insideSafe = null;
     // (A phone turned on its side is another picture: composed again, at the player's own zoom if they chose one.)
     if (game.interior) onFrame(() => onFrame(() => { insideSafe = null; insideFresh = true; refresh(); }));
+    if (game.expedition?.wonder) onFrame(() => frameWonder(true));
   });
   /** Whether the heart of the place (`key`) was in sight at the last refresh: its first sight is a moment. */
   let heartSight = { key: null, seen: false };
@@ -670,7 +683,8 @@ async function boot() {
   // W13: the terrain as the player meets it (the Raft and the Picks open deep water and mountains).
   const terrainOf = (h) => terrainOn(groundOf(game), h);
   // (Coordinates only with the Menu’s "Hex coordinates" setting on: otherwise a player reads where things lie from the sanctuary.)
-  const labelOf = (h) => text.placeLabel(h, terrainOf(h), world.sanctuary, { coords: ui.showCoords });
+  const songText = await import('./ui/wildsongText.js');
+  const labelOf = (h) => songText.wonderName(game, h) ?? text.placeLabel(h, terrainOf(h), world.sanctuary, { coords: ui.showCoords });
   const describeHex = (h) => describeSelection(h, terrainOf(h), world.sanctuary, { coords: ui.showCoords });
 
   // Resource nodes as the player knows them: only on mapped hexes.
@@ -693,6 +707,11 @@ async function boot() {
   };
   /** A site sighted from afar whose ground is not mapped yet (W05): its POI state, or null. */
   const sightedInfo = (h) => (h && memory.isSighted(h) && !memory.isKnown(h) ? poiState(game, h) : null);
+  const sightedAt = (h) => sightedInfo(h) ?? songText.wonderName(game, h);
+  const describeSighting = (h, route = null) => {
+    const name = songText.wonderName(game, h);
+    return name ? [name, 'Wildsong', route].filter(Boolean).join(' · ') : poiText.describeSightedSite(sightedInfo(h), route);
+  };
   /** Every such site, for the renderers (a few dozen at most). */
   const sightedSites = () => memory.sightedHexes().map(sightedInfo).filter(Boolean);
   // Enemies are mobile: known only while their hex is in sight.
@@ -706,7 +725,7 @@ async function boot() {
     mountains: ' · peak (+2 sight, +1 opening energy)',
   });
   const terrainNoteFor = (h) => (h && memory.isKnown(h) ? TERRAIN_TACTICS[world.tileAt(h)?.terrain] ?? '' : '');
-  const noteFor = (h) => terrainNoteFor(h) + gatherText.nodeNote(nodeInfo(h)) + poiText.poiNote(poiInfo(h)) + enemyNoteFor(h);
+  const noteFor = (h) => terrainNoteFor(h) + gatherText.nodeNote(nodeInfo(h)) + poiText.poiNote(poiInfo(h)) + songText.wonderNote(game, h) + enemyNoteFor(h);
   const { createFieldNote, fieldNote } = await import('./ui/fieldNote.js');
   const notes = createFieldNote(document.getElementById('field-note'), (h) => {
     if (falling || crossingCave || travel.active) return null;
@@ -718,7 +737,7 @@ async function boot() {
     }
     return fieldNote(h, {
       memory, from: player.position, site: labelOf, ground: terrainOf, notes: noteFor,
-      sighted: (at) => poiText.describeSightedSite(sightedInfo(at), null),
+      sighted: (at) => describeSighting(at),
     });
   });
   /** Enemies in sight, as the renderer draws them. */
@@ -778,6 +797,7 @@ async function boot() {
   // An expedition ended (return or defeat) by the most recent action,
   // handled on the next refresh.
   let pendingEnd = null;
+  let pendingAnswer = null;
   // Where the player fell, if the most recent action was a defeat: the fall is shown there
   // (render/fall.js) before the expedition's end is.
   let fellAt = null;
@@ -821,6 +841,15 @@ async function boot() {
    * `was` is how things stood before it.
    */
   function tellTurn(action, events, was) {
+    // A beast can attack on the winning step. The song is earned and
+    // saved now. Hold its music, figures and words for the return to the map.
+    const answer = game.battle && events.find((e) => e.type === 'wonderAnswered');
+    if (answer) {
+      pendingAnswer = answer;
+      events = events.filter((e) => e !== answer);
+      if (answer.gained) was = { ...was, kept: was.kept + 1 };
+    }
+    songs.notice(events);
     pickups.queue(events);
     // Gear the turn brought, out on an expedition (ui/gearNews.js): its sound, a title for a rare piece, and a mark in the Pack.
     const gear = was.active && game.expedition.status === 'active' ? gearNews.gearGained(was.gear, gearNews.gearCounts(game.player.inventory), events) : [];
@@ -882,7 +911,12 @@ async function boot() {
   }
 
   // Each travel step is its own move action, and so its own turn.
-  const legState = () => ({ position: game.player.position, knows: memory.isKnown, enemyAt: enemyInfo, stepCost: planningCost(game) });
+  // A call can carry across a whole country. Walk only on known ground
+  // and plan each leg as it comes into view.
+  const legState = (to) => ({
+    position: player.position, knows: memory.isKnown, enemyAt: enemyInfo, stepCost: planningCost(game),
+    maxReach: songText.wonderName(game, to) ? Infinity : undefined,
+  });
   const travel = createTravel({
     // (Inside a cave a walk is along its floor: systems/interior.js.)
     step: (to) => act({ type: game.interior ? 'interiorMove' : 'move', to }),
@@ -892,7 +926,7 @@ async function boot() {
     // W07: the walk never takes the step that would spend the last of your health past Breaking (§5.4).
     guard: (to) => (!game.interior && routeEstimate(game, [to]).deadly ? 'deadly' : null),
     // W07: a walk towards a sighted site goes on in legs, as the fog lifts, until the site is in reach.
-    next: () => (ui.towards && !game.interior ? nextLegTowards(groundOf(game), legState(), ui.towards)?.path ?? null : null),
+    next: () => (ui.towards && !game.interior ? nextLegTowards(groundOf(game), legState(ui.towards), ui.towards)?.path ?? null : null),
   });
 
   /** The main map's view of the camera: flat, or tilted with `?view=tilt`. */
@@ -1016,6 +1050,9 @@ async function boot() {
       else if (ui.preview) route = { path: ui.preview.path, mode: 'preview' };
       const options = contextOptions();
       const now = performance.now();
+      songAir = false;
+      const hind = hindPose(leap, now);
+      if (hind) surface.requestRepaint();
       const frame = {
         horizon: cave ? null : horizon(world.countryAt(at), width, height),
         width, height, view, cells, weather: weatherNow() === 'wakestorm' ? 'storm' : weatherNow(), // a Wakestorm darkens the land as a storm does
@@ -1039,6 +1076,11 @@ async function boot() {
         nodeAt: cave ? NOTHING : nodeInfo,
         poiAt: cave ? NOTHING : poiDrawn,
         sighted: cave ? [] : sightedSites(),
+        wonders, hind,
+        drawWonders: wonders ? () => {
+          songAir = wonderArt.drawWonderGrounds(ctx, view, wonders, { width, height, gl: !!gl, hind });
+          if (songAir && !motion) wonderArt.drawWonderAir(ctx, view, wonders, width, height, 0);
+        } : null,
         anomalies: cave ? { known: [], shimmers: [], waking: [], next: [], wakingKind: null } : anomalyView(cells),
         leads: cave ? { circles: [], remains: [] } : leadView(),
         gatherable: falling ? [] : options.filter((x) => x.kind === 'gather').map((x) => x.o.at),
@@ -1146,7 +1188,12 @@ async function boot() {
       }
       const w = wispNow(now);
       wispShown = !!w;
-      const viewNow = (w || mapFx.length) ? mainView(width, height) : null;
+      songAirShown = songAir && motion;
+      const viewNow = (w || mapFx.length || songAirShown) ? mainView(width, height) : null;
+      if (songAirShown) {
+        bare = false;
+        wonderArt.drawWonderAir(ctx, viewNow, wonders, width, height, now / 1000);
+      }
       if (w) bare = false;
       if (w) wispArt.drawWisp(ctx, width, height, wispArt.wayOnScreen(viewNow, game.player.position, world.pass.at), w.age, w.seed, { motion });
       mapFx = mapFxArt.pruneMapFx(mapFx, now);
@@ -1188,7 +1235,7 @@ async function boot() {
         ? (gl.hasWeather && kind !== 'clear' && !slowSky ? Math.max(prof.ambientFps, prof.weatherFps) : prof.ambientFps)
         : prof.tilt2dFps;
       const need2dWeather = !gl?.hasWeather && (kind !== 'clear' || skyKind !== 'clear' || changing);
-      const hasMapFx = mapFx.length > 0 || mapFxShown || !!game.interior; // (inside, the marks live: render/interiorMarks.js)
+      const hasMapFx = mapFx.length > 0 || mapFxShown || songAir || songAirShown || !!game.interior;
       const wantSky = need2dWeather || wispShown || now >= wispNext || hasMapFx;
       const skyFps = (need2dWeather && !slowSky) || hasMapFx ? prof.weatherFps : Math.min(prof.weatherFps, 15);
 
@@ -1228,7 +1275,9 @@ async function boot() {
   /** The world hex under a canvas point, or null if outside the map. */
   function hexAt(point) {
     const { width, height } = surface.getSize();
-    const h = screenToHex(mainView(width, height), point.x, point.y);
+    const view = mainView(width, height);
+    const active = wonders?.grounds.find((w) => w.active);
+    const h = wonderArt.wonderStepHit(view, active, point) ?? screenToHex(view, point.x, point.y);
     return spaceOf().has(h) ? h : null;
   }
 
@@ -1248,12 +1297,12 @@ async function boot() {
   let followHeld = false;
   function glideCamera(target) {
     if (!motion) { updateCamera(target); return; }
-    camGlide = { fromX: cam.x, fromY: cam.y, toX: target.x, toY: target.y, start: performance.now() };
+    camGlide = { fromX: cam.x, fromY: cam.y, toX: target.x, toY: target.y, fromZoom: cam.zoom, toZoom: target.zoom, start: performance.now() };
     const tick = () => {
       if (!camGlide) return;
       const t = glide.easeInOut(glide.progress(camGlide.start, glide.CAMERA_GLIDE_MS, performance.now()));
       const g = camGlide;
-      setCamera(camera.clampCamera({ ...cam, x: g.fromX + (g.toX - g.fromX) * t, y: g.fromY + (g.toY - g.fromY) * t }));
+      setCamera(camera.clampCamera({ ...cam, x: g.fromX + (g.toX - g.fromX) * t, y: g.fromY + (g.toY - g.fromY) * t, zoom: g.fromZoom + (g.toZoom - g.fromZoom) * t }));
       if (t < 1) onFrame(tick);
       else camGlide = null;
     };
@@ -1303,13 +1352,57 @@ async function boot() {
     cam = next;
     hud.showZoom(cam);
     // (Inside, the marks on the sky canvas move with the map: render/interiorMarks.js.)
-    if (game.interior) try { sky.requestRepaint(); } catch { /* the sky layer is made later in start-up */ }
+    if (game.interior || songAirShown) try { sky.requestRepaint(); } catch { /* the sky layer is made later in start-up */ }
     // The world moved under a stationary mouse: keep hover truthful.
     if (lastPointer) setHovered(hexAt(lastPointer));
     surface.requestRepaint();
   }
 
   const hudBottom = document.querySelector('.hud-bottom');
+
+  // Close in on a newly opened clearing. Leave a deliberate zoom alone,
+  // otherwise give back the previous scale when walking away or winning.
+  let focus = null;
+  function clearingCamera(c, fit = false, free = wonderSpace()) {
+    const { width, height } = surface.getSize();
+    return camera.wonderCamera(tilted ? tilt : null, c, width, height, {
+      at: focus.at, country: focus.country, free, fit,
+      heightAt: tilted ? tilt.makeHeightAt(world.has, world.tileAt, memory) : null,
+    });
+  }
+  // Rotate around the clearing when framed. Its centre can be a long
+  // way from the centre of the canvas, especially in landscape.
+  function rotateMap(c, radians) {
+    const turned = tilt.rotateTilt(c, radians);
+    return focus && !focus.held && Math.abs(c.zoom - focus.zoom) < 0.001
+      ? clearingCamera(turned, false, focus.free) : turned;
+  }
+  function frameWonder(resized = false) {
+    if (focus?.game !== game) focus = null;
+    const active = wonders?.grounds.find((w) => w.active);
+    if (!active && !focus) return;
+    const auto = focus && Math.abs((camGlide?.toZoom ?? cam.zoom) - focus.zoom) < 0.001;
+    if (!active) {
+      const before = focus.before;
+      focus = null;
+      if (auto && !game.interior && !falling && game.expedition.status === 'active') {
+        glideCamera(centredOn({ ...cam, zoom: before }, standing()));
+      }
+      return;
+    }
+    if (game.battle || game.scene || travel.active || (focus && (!resized || !auto || focus.held))) return;
+    const free = wonderSpace();
+    if (focus && Object.keys(free).every((k) => Math.abs(focus.free[k] - free[k]) < 1)) return;
+    focus = { game, country: active.country, at: active.at, before: focus?.before ?? cam.zoom, free };
+    const target = clearingCamera(cam, true, free);
+    focus.zoom = target.zoom;
+    glideCamera(target);
+  }
+  // The guide can wrap, or the healing row appear, during a challenge.
+  if (globalThis.ResizeObserver) {
+    const refit = new ResizeObserver(() => { if (focus) frameWonder(true); });
+    for (const sel of ['.hud-info', '#heal-actions', '.hud-bottom', '#wonder', '.hud-zoom']) refit.observe(document.querySelector(sel));
+  }
   /**
    * Camera follow: recentre when the player nears the edge of the view, or
    * goes under the bottom stack (the hand bar, G04, is tall on phones).
@@ -1331,7 +1424,11 @@ async function boot() {
   }
 
   /** The camera `c` centred on hex `h` of the land; inside a cave or a ruin, composed on the place (insideComposed). */
-  const centredOn = (c, h) => (game.interior ? insideComposed(c) : camera.centerOnHex(c, h));
+  function centredOn(c, h) {
+    if (game.interior) return insideComposed(c);
+    if (focus && game.expedition.wonder && Math.abs(c.zoom - focus.zoom) < 0.001) return clearingCamera(c);
+    return camera.centerOnHex(c, h);
+  }
 
   // Inside, the picture is composed in what the HUD leaves (render/camera.js insideCamera): on the ground that is
   // known and the way ahead, not on the wanderer alone. A walk moves it once, softly, towards what it will show at its
@@ -1774,8 +1871,13 @@ async function boot() {
       }
     }
     // A moment that came while a panel was up is shown once the map is in view; none outlives its expedition.
-    if (game.expedition.status === 'ended') { momentCard.clear(); houndBeat.clear(); pickups.clear(); }
+    if (game.expedition.status === 'ended') { pendingAnswer = null; momentCard.clear(); houndBeat.clear(); pickups.clear(); }
     else { houndBeat.flush(); momentCard.flush(); }
+    if (pendingAnswer && !fieldBlocked()) {
+      const answer = pendingAnswer;
+      pendingAnswer = null;
+      tellTurn(null, [answer], { kept: keptCount(), inBattle: false });
+    }
     // Between expeditions, and in a new game until it sets out, the sanctuary screen is always up (after a
     // reload, or once a dialog over it closes), except while a fall is shown.
     if ((game.expedition.status === 'ended' || isWaiting(game)) && !pendingEnd && !falling && !document.querySelector('dialog[open]')) sanctuaryPanel.show();
@@ -1807,7 +1909,7 @@ async function boot() {
     hud.setWaitEnabled(!travel.active && game.expedition.status === 'active');
     // Wait is held back on the first expedition, until an enemy has hunted you (when standing still is a choice).
     if (lastEvents.some((e) => e.type === 'enemyDetected')) seen.mark('shown:wait');
-    hud.showWait(game.expedition.number > 1 || seen.has('shown:wait'));
+    hud.showWait(!!game.expedition.wonder || game.expedition.number > 1 || seen.has('shown:wait'));
     // A resource shows once you carry some: no row of noughts before the first gather.
     hud.showInventory(itemText.inventoryEntries(player.inventory).filter((e) => e.count > 0));
     // Quiet badge on Pack when carrying an unslotted relic with a free slot, or gear for an empty slot.
@@ -1832,6 +1934,10 @@ async function boot() {
     if (logCallout) logCallout.hidden = !callLog;
     const actions = contextOptions();
     hud.showActions(actions.map(buttonFor));
+    songs.refresh({ travelling: travel.active });
+    const scene = wonderView(game);
+    leap = motion ? hindLeap(wonders, scene, leap, performance.now()) : null;
+    wonders = scene;
     if (actions.some((o) => o.kind === 'camp') && game.clock.turn - game.expedition.startTurn >= 15) hints.once('camp', hintText.HINTS.camp);
     showWakeBar();
     // A place just come into is composed now that the HUD stands as it will (and again when the window changes).
@@ -1840,6 +1946,7 @@ async function boot() {
     rumble(document.getElementById('app'), game.battle ? 0 : rumbleOf(wakestormOf(game)?.left, tuning.WAKESTORM.shake));
     showMusicMood();
     showTrail();
+    frameWonder();
     surface.requestRepaint();
     if (!gl?.hasWeather && weatherNow() !== skyKind) sky.requestRepaint();
     if (savePending && (!travel.active || game.battle || pendingEnd || sceneWaits())) flushSave();
@@ -1888,7 +1995,7 @@ async function boot() {
     const p = game.player;
     const key = [
       world.seed, p.position.q, p.position.r, p.health, memory.revision, memory.walkedCount(),
-      x.status, x.wake, x.wakeCarry, x.hurtCarry,
+      x.status, x.wake, x.wakeCarry, x.hurtCarry, x.songs?.stride ?? 0,
       JSON.stringify(game.progress.research), JSON.stringify(game.progress.upgrades),
       JSON.stringify(game.progress.studied), JSON.stringify(game.progress.probed),
     ].join('|');
@@ -2117,14 +2224,14 @@ async function boot() {
         const p = action.preview;
         ui.preview = p;
         ui.selected = p.target;
-        readoutText = poiText.describeSightedSite(sightedInfo(p.target), text.describeTowards(p.path.length, routeText(p.path)));
+        readoutText = describeSighting(p.target, text.describeTowards(p.path.length, routeText(p.path)));
         break;
       }
       case 'sighted': {
         ui.preview = null;
         ui.selected = action.at;
         const near = planTowardsWay(action.at);
-        readoutText = poiText.describeSightedSite(sightedInfo(action.at), near);
+        readoutText = describeSighting(action.at, near);
         break;
       }
       case 'enemy': {
@@ -2150,7 +2257,7 @@ async function boot() {
 
   /** Why there is no route towards a sighted site (W05): as near as the map goes, or no mapped way nearer. */
   function planTowardsWay(site) {
-    const r = planTowards(groundOf(game), player.position, site, { knows: memory.isKnown, avoid: enemyInfo, stepCost: planningCost(game) });
+    const r = planTowards(groundOf(game), player.position, site, { ...legState(site), avoid: enemyInfo });
     return r.status === 'here' ? text.TOWARDS_HERE : text.TOWARDS_NO_WAY;
   }
 
@@ -2201,9 +2308,8 @@ async function boot() {
     const { stop, action } = decideTap(
       groundOf(game),
       {
-        position: player.position, preview: ui.preview, travelling: travel.destination,
-        travelTarget: ui.travelTarget, knows: memory.isKnown, nodeAt: liveNodeAt, enemyAt: enemyInfo,
-        stepCost: planningCost(game), sightedAt: sightedInfo,
+        ...legState(h), preview: ui.preview, travelling: travel.destination,
+        travelTarget: ui.travelTarget, nodeAt: liveNodeAt, sightedAt,
       },
       h,
     );
@@ -2257,6 +2363,7 @@ async function boot() {
       },
       onRecenter() {
         insideHeld = false;
+        if (focus) focus.held = false;
         updateCamera(centredOn(cam, standing()));
         // (What the picture was composed from, for tools/browser/cave-walk.mjs to work out where each hex is shown.)
         if (game.interior) canvas.dataset.inside = JSON.stringify({ free: safeInside().free, foot: safeInside().foot, zoom: cam.zoom, squash: cam.squash, angle: cam.angle ?? 0 });
@@ -2552,6 +2659,7 @@ async function boot() {
         turn: game.clock.turn,
         // What the place does to the fight, shown for the whole of it (ui/battleText.js battleTermPills).
         terms: battleFlow.fightTermsOf(game), ground: game.interior ? {} : battleFlow.terrainBattleRules(world, player.position),
+        songPills: songText.battleSongPills(game),
         // What the Attack button is called: the plain attack of the weapon in hand (data/items.js `verb`).
         verb: weaponVerb(player.inventory),
         // The weapon in hand, drawn as the card the bar stands on (its picture and name; null bare-handed).
@@ -2683,6 +2791,7 @@ async function boot() {
     worldPanel.showSeed(world.seed);
     Object.assign(ui, { selected: null, hovered: null, preview: null, noWay: null, travelTarget: null, towards: null });
     pendingEnd = null;
+    pendingAnswer = null;
     fellAt = null;
     lastEvents = [];
     momentCard.clear(); // (a moment of the world before is not this one's)
@@ -2850,8 +2959,10 @@ async function boot() {
     destination = game.interior || falling ? null : trail.resolve(game);
     trailBox.hidden = !destination;
     if (!destination) return;
+    trailBox.dataset.kind = destination.kind;
     trailBox.querySelector('strong').textContent = destination.label;
-    trailBox.querySelector('small').textContent = bearings.wayTo(player.position, destination.at);
+    const way = bearings.wayTo(player.position, destination.at);
+    trailBox.querySelector('small').textContent = destination.kind === 'wonder' ? way.replace(' to the ', ' ') : way;
   }
   function track(place) {
     trail.set(game, place);
@@ -2859,6 +2970,43 @@ async function boot() {
     surface.requestRepaint();
     if (place) sfx?.play('bearing');
   }
+  const { createWildsongPanel, wonderSpace } = await import('./ui/wildsongPanel.js');
+  function takeSongAction(action) {
+    if (travel.active || falling || crossingCave) return;
+    const result = act(action);
+    ui.preview = ui.noWay = ui.selected = null;
+    readoutText = result.ok ? clockText.describeEvents(lastEvents) : 'The song falls silent.';
+    if (result.ok && (action.recall || action.act === 'listen')) updateCamera(camera.centerOnHex(cam, player.position));
+    refresh();
+  }
+  const songs = createWildsongPanel({
+    game: () => game,
+    tracked: () => destination?.id,
+    onOpen() {
+      if (falling || crossingCave || game.battle || game.interior || sceneWaits()) return false;
+      travel.stop();
+      if (momentCard.showing?.kind === 'call') momentCard.clear();
+      notes.clear();
+      return true;
+    },
+    onTrack: (id) => track(id ? atlas.atlasPlaces(game).find((place) => place.id === id) : null),
+    approach(to) {
+      const preview = nextLegTowards(groundOf(game), legState(to), to);
+      if (!preview) return null;
+      return {
+        steps: preview.path.length, cost: routeText(preview.path),
+        go() {
+          applyTapAction({ kind: 'travel', preview });
+          refresh();
+        },
+      };
+    },
+    onStep: handleTap,
+    onAct: takeSongAction,
+    onSelect: (country) => sfx?.playAll(worldFx.songSounds(country)),
+    onTune: (tune) => sfx?.playAll(worldFx.pealSounds(tune)),
+  });
+  document.getElementById('songs-dialog').addEventListener('close', () => refresh());
   const mapPanel = createMapPanel(
     {
       button: document.getElementById('map-button'),
@@ -2920,7 +3068,7 @@ async function boot() {
         ui.noWay = null;
         ui.selected = h;
         // W05: a site only sighted from afar: its ground is not on the map, so say nothing of it.
-        readoutText = memory.isKnown(h) ? describeHex(h) + noteFor(h) : poiText.describeSightedSite(sightedInfo(h), null);
+        readoutText = memory.isKnown(h) ? describeHex(h) + noteFor(h) : describeSighting(h);
         refresh();
         updateCamera(camera.centerOnHex(cam, h));
       },
@@ -3303,7 +3451,7 @@ async function boot() {
         ui.noWay = null;
         ui.selected = h;
         // W05: a site only sighted from afar: its ground is not on the map, so say nothing of it.
-        readoutText = memory.isKnown(h) ? describeHex(h) + noteFor(h) : poiText.describeSightedSite(sightedInfo(h), null);
+        readoutText = memory.isKnown(h) ? describeHex(h) + noteFor(h) : describeSighting(h);
         refresh();
         updateCamera(camera.centerOnHex(cam, h));
       },
@@ -3395,11 +3543,11 @@ async function boot() {
     const ease = () => {
       const step = Math.abs(left) < 0.004 ? left : left * 0.28;
       left -= step;
-      setCamera(tilt.rotateTilt(cam, step));
+      setCamera(rotateMap(cam, step));
       if (left) onFrame(ease);
       // Land exactly on the sixth, so rounding never leaves the map a hair off square.
       else {
-        setCamera(tilt.rotateTilt({ ...cam, angle: 0 }, Math.round((cam.angle ?? 0) / (Math.PI / 3)) * (Math.PI / 3)));
+        setCamera(rotateMap({ ...cam, angle: 0 }, Math.round((cam.angle ?? 0) / (Math.PI / 3)) * (Math.PI / 3)));
         if (game.interior) followPlayer(); // (a turned place is another shape on the screen)
       }
     };
@@ -3413,7 +3561,7 @@ async function boot() {
         const target = (way > 0 ? Math.floor(now / sixth + 1e-6) + 1 : Math.ceil(now / sixth - 1e-6) - 1) * sixth;
         const idle = left === 0;
         left = target - (cam.angle ?? 0);
-        if (!motion) { left = 0; updateCamera(tilt.rotateTilt(cam, target - (cam.angle ?? 0))); } else if (idle) onFrame(ease);
+        if (!motion) { left = 0; updateCamera(rotateMap(cam, target - (cam.angle ?? 0))); } else if (idle) onFrame(ease);
       });
     }
   }
@@ -3444,11 +3592,18 @@ async function boot() {
       } else if (!point) notes.clear();
     },
     onTap(point) {
+      const peal = wonders?.grounds.find((w) => w.bells);
+      if (peal && !travel.active) {
+        const { width, height } = surface.getSize();
+        const note = wonderArt.bellHit(mainView(width, height), peal.at, point);
+        if (note !== null) { takeSongAction({ type: 'wonder', id: peal.id, act: 'ring', note }); return; }
+      }
       handleTap(hexAt(point));
     },
     onPan(dx, dy) {
       followHeld = true;
       insideHeld = true;
+      if (focus) focus.held = true;
       updateCamera((tilted ? tilt.panByTilt : camera.panBy)(cam, dx, dy));
     },
     onZoom(factor, x, y) {
@@ -3457,7 +3612,7 @@ async function boot() {
       updateCamera((tilted ? tilt.zoomAtTilt : camera.zoomAt)(cam, factor, x, y, width, height));
     },
     // Only the WebGL terrain can be turned (the 2D layers paint in rows from the far edge).
-    onRotate: gl ? (radians) => updateCamera(tilt.rotateTilt(cam, radians)) : undefined,
+    onRotate: gl ? (radians) => updateCamera(rotateMap(cam, radians)) : undefined,
     onDragChange(dragging) {
       if (dragging) { lastPointer = null; notes.clear(); }
       canvas.style.cursor = dragging ? 'grabbing' : 'grab';

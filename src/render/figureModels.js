@@ -26,6 +26,7 @@ import { carvedRooms } from './carvedRooms.js';
 import { carvedNodes } from './carvedNodes.js';
 import { carvedRuinStone } from './carvedRuinStone.js';
 import { carvedDressings } from './carvedDressings.js';
+import { carvedWonders } from './carvedWonders.js';
 
 /**
  * Blender-authored glTF 2.0 figure models (tools/blender/build_models.py ->
@@ -1906,13 +1907,14 @@ const BUILDERS = Object.freeze({
  */
 const CARVE_KIT = Object.freeze({ part, C, ico, box, cyl, cone, octa, torus });
 const ROOM_MODELS = carvedRooms(CARVE_KIT);
-const CARVED = Object.freeze({ ...carvedSites(CARVE_KIT), ...ROOM_MODELS, ...carvedNodes(CARVE_KIT), ...carvedRuinStone(CARVE_KIT), ...carvedDressings(CARVE_KIT) });
+const WONDER_MODELS = carvedWonders(CARVE_KIT);
+const CARVED = Object.freeze({ ...carvedSites(CARVE_KIT), ...WONDER_MODELS, ...ROOM_MODELS, ...carvedNodes(CARVE_KIT), ...carvedRuinStone(CARVE_KIT), ...carvedDressings(CARVE_KIT) });
 export const CARVED_KEYS = Object.freeze(Object.keys(CARVED));
 
 /** The keys of what is drawn inside a cave or a ruin: the old builders', and the new pieces carved for a ruin's inside. */
 export const INTERIOR_MODEL_KEYS = Object.freeze([...new Set([...INTERIOR_BUILT, ...Object.keys(ROOM_MODELS), ...Object.keys(carvedRuinStone(CARVE_KIT)), ...Object.keys(carvedDressings(CARVE_KIT))])]);
 
-export const MODEL_KEYS = Object.freeze([...Object.keys(BUILDERS), 'remains', ...Object.keys(STAND_INS), ...LANDMARK_KEYS]);
+export const MODEL_KEYS = Object.freeze([...Object.keys(BUILDERS), ...Object.keys(WONDER_MODELS), 'remains', ...Object.keys(STAND_INS), ...LANDMARK_KEYS]);
 /** A table by model key, with each stand-in (modelStandIns.js) given what the model drawn for it has. */
 const withStandIns = (table) => Object.freeze({ ...Object.fromEntries(Object.entries(STAND_INS).filter(([, as]) => as in table).map(([key, as]) => [key, table[as]])), ...table });
 
@@ -1965,6 +1967,11 @@ export const MODEL_IDLE = withStandIns({
   stoneKeeper: { breath: 0, hover: 0 },
   thornKeeper: { breath: 0.02, hover: 0 },
   ...COUNTRY_IDLE,
+  whiteHind: { breath: 0.02, hover: 0.014 },
+  silverHind: { breath: 0.02, hover: 0.014 },
+  drownedBell: { breath: 0, hover: 0.024 },
+  fallenStar: { breath: 0.05, hover: 0.085 },
+  nightCaps: { breath: 0.024, hover: 0 },
   sleepMark: { breath: 0.04, hover: 0.03 },
   fishShoal: { breath: 0, hover: 0.015, spin: 0.55 },
   fishShoalB: { breath: 0, hover: 0.016, spin: 0.48 },

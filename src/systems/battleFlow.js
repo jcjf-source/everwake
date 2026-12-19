@@ -91,6 +91,7 @@ import { hexDistance, hexEquals, hexNeighbors, hexKey } from '../world/hex.js';
 import { ITEMS } from '../data/items.js';
 import { rollLoot, rollLootCard } from '../world/enemyPlacement.js';
 import { createBattle, battlePlayerFrom, battlePackFor, MAX_RULE } from './battle.js';
+import { songBattleRules, endBattleSongs } from './wildsongs.js';
 import { createEnemyReaction } from './enemies.js';
 import { chargeOf, enemyAttackOf } from './bands.js';
 import { raiseWake, settleWake } from './wake.js';
@@ -219,10 +220,11 @@ export function battleRulesOf(game, foes = undefined) {
   const terrain = game.interior ? {} : terrainBattleRules(game.world, game.player?.position);
   const bg = backgroundRulesOf(game.player?.background);
   const terms = termRules(fightTermsOf(game, foes));
+  const songs = songBattleRules(game);
   return Object.fromEntries(Object.keys(BATTLE_RULE_DEFAULTS).map((k) => {
     const v = relicRule(game, k);
     if (typeof v === 'boolean') return [k, v || terms[k] === true];
-    return [k, typeof v === 'number' ? Math.min(MAX_RULE, v + gearRule(inv, k) + disciplineRule(game, k) + (terrain[k] ?? 0) + (bg[k] ?? 0) + (terms[k] ?? 0)) : v];
+    return [k, typeof v === 'number' ? Math.min(MAX_RULE, v + gearRule(inv, k) + disciplineRule(game, k) + (terrain[k] ?? 0) + (bg[k] ?? 0) + (terms[k] ?? 0) + (songs[k] ?? 0)) : v];
   }));
 }
 
@@ -411,6 +413,7 @@ export function endBattle(game, turnEvents = []) {
   const reward = b.enemies().filter((e) => e.health <= 0).map((e) => (ENEMY_TYPES[e.type].guardian ? GUARDIAN.reward : ENEMY_TYPES[e.type].keeper || ENEMY_TYPES[e.type].lord ? KEEPERS.reward : rewardOf(e.affixes)))
     .reduce((best, r) => (r && RARITIES.indexOf(r) > RARITIES.indexOf(best) ? r : best), null);
   game.battle = null;
+  endBattleSongs(game);
   // G14: charges spent in this battle, per card (the pouch still holds what it had when the battle began).
   const chargesUsed = {};
   const left = b.charged().map((c) => c.charges);

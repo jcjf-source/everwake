@@ -16,6 +16,9 @@ export const MARK_COLOURS = Object.freeze({
   waystone: '#a9d6cc',
   lookout: '#ecd08c',
   door: '#c9b6ee',
+  wonder: '#ffdd92',
+  refuge: '#add6c8',
+  print: '#acf0ff',
   lair: '#ef8f7c',
   place: '#e8dfc8',
 });
@@ -25,6 +28,9 @@ export const TRACKED = '#cddce4';
 
 /** Single-stroke devices in a 24 × 24 square, for both chart and directory. */
 export const MARK_PATHS = Object.freeze({
+  wonder: 'M7 3 4 5Q3 18 12 19Q21 18 20 5L17 3M4 7H20M9 7V15M12 7V18M15 7V15M8 21H16',
+  refuge: 'M2 12 12 3 22 12 M5 12V20H19V12 M12 9 9 14 12 17 15 14Z',
+  print: 'M12 2V22 M3 7L21 17 M3 17L21 7 M9 4L12 7 15 4 M9 20L12 17 15 20 M4 11L7 9 7 5 M17 5V9L20 11 M17 19V15L20 13 M7 19V15L4 13',
   player: 'M12 2 20 21 12 17 4 21Z M12 3V17',
   sanctuary: 'M3 19H21 M4 16V8L12 3 20 8V16 M9 15Q6 12 12 7Q12 10 15 11T13 16Q11 14 9 15',
   pass: 'M3 21V5M21 21V5M2 5H22M6 20H18M8 16H16M10 12H14M9 2H15',

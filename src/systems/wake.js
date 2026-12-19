@@ -53,8 +53,10 @@ import { heartPower } from './hearts.js';
 import { groundOf, researchEffect, terrainOn } from './tools.js';
 import { RESEARCH } from '../data/research.js';
 import { WAKE, WAKE_BANDS } from '../data/expeditionTuning.js';
+import { hexKey } from '../world/hex.js';
 import { levelOf, effectsOf } from '../data/upgrades.js';
 import { calmOf } from './lords.js';
+import { stridesLeft } from './wildsongs.js';
 import { inSanctuaryWard, siteGuards } from './enemies.js';
 import { planRoute } from './movement.js';
 
@@ -159,6 +161,7 @@ export function chargeOf(game, action) {
   if (game.expedition?.status !== 'active') return { units: 0, hurtCost: 0, whole: 0 };
   switch (action.type) {
     case 'move': {
+      if (stridesLeft(game)) return { units: 0, hurtCost: 0, whole: 0 };
       const e = stepWake(stepContext(game), action.to);
       return { units: Number.isFinite(e) ? e : 0, hurtCost: stepHurtCost(groundOf(game), action.to), whole: 0 };
     }
@@ -282,15 +285,22 @@ export const freshWake = () => ({ wake: 0, wakeCarry: 0, hurtCarry: 0 });
  */
 export function routeEstimate(game, path) {
   const ctx = stepContext(game);
+  // A free step still makes walked ground. Count a later crossing on
+  // this same route as walked without changing the real map.
+  const entered = new Set();
+  ctx.isWalked = (h) => game.memory.isWalked(h) || entered.has(hexKey(h));
   const x = game.expedition;
   const start = x?.wake ?? 0;
   let wake = start;
   let carry = x?.wakeCarry ?? 0;
   let hurt = x?.hurtCarry ?? 0;
   let health = 0;
+  let free = stridesLeft(game);
   for (const to of path) {
     const e = stepWake(ctx, to);
     if (!Number.isFinite(e)) return { wake: Infinity, wakeAfter: Infinity, health: Infinity, healthAfter: 0, deadly: true };
+    entered.add(hexKey(to));
+    if (free > 0) { free--; continue; }
     const rate = hurtRate(wake);
     if (rate > 0) {
       const owed = hurt + stepHurtCost(ctx.world, to) * rate;

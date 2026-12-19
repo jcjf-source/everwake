@@ -25,6 +25,7 @@ import { describeWakestormEvent } from './wakestormText.js';
 import { describeInteriorEvent } from './interiorText.js';
 import { describeCollapseEvent } from './collapseText.js';
 import { describeMechanismEvent } from './mechanismText.js';
+import { describeSongEvent } from './wildsongText.js';
 
 /**
  * The expedition line: "Expedition 2 · turn 14" (W06: no days or day parts;
@@ -45,6 +46,8 @@ export function turnBannerText(turn, passed) {
 
 /** One game event (see game.js) as a short sentence. */
 export function describeEvent(e) {
+  const song = describeSongEvent(e);
+  if (song !== null) return song;
   const wake = describeWakeEvent(e);
   if (wake !== null) return wake;
   if (e.type === 'gathered') return describeGathered(e, NODE_KINDS[e.kind]);

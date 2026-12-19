@@ -72,6 +72,7 @@
  */
 import { anomalyAt } from './anomalies.js';
 import { weatherOf } from './weather.js';
+import { veiled } from './wildsongs.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { PACK } from '../data/encounters.js';
 import { TERRAIN } from '../data/terrain.js';
@@ -410,6 +411,7 @@ function giveUpReason(game, enemy) {
   if (anomalyAt(game, p)?.kind === 'mirefog') return 'hidden';
   // W10: a hunter (the Hound) never gives up; it waits outside the ward instead (actEnemy).
   if (def.hunter) return null;
+  if (veiled(game)) return 'hidden';
   if (inWard(game, p)) return 'sanctuary';
   if (hexDistance(enemy.position, p) > def.leashRange) return 'distance';
   if (def.territory && hexDistance(postOf(game, enemy), p) > def.territory) return 'territory';

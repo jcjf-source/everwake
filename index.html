@@ -34,6 +34,7 @@
   <link rel="stylesheet" href="css/boss.css">
   <link rel="stylesheet" href="css/hud-strip.css">
   <link rel="stylesheet" href="css/hound.css">
+  <link rel="stylesheet" href="css/wildsongs.css">
 </head>
 <body>
   <!-- The main menu (ui/savePanels.js createStartPanel; css/title.css): the game's name over the sanctuary's painting,
@@ -222,6 +223,12 @@
       <div class="hud-clock">
         <p id="clock-status" class="hud-status hud-status--clock" aria-live="polite"></p>
         <span class="hud-clock__buttons">
+          <button type="button" class="hud-button hud-button--small" id="songs-button" title="Wildsongs" aria-haspopup="dialog" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M7 3 4 5Q3 18 12 19Q21 18 20 5L17 3M4 7H20M9 7V15M12 7V18M15 7V15M8 21H16"/>
+            </svg>
+            Songs <span id="song-voices"></span>
+          </button>
           <span id="utility-actions" class="hud-utility"></span>
           <button type="button" id="wait-button" class="hud-button hud-button--small"
                   title="Wait: let one turn pass where you stand">Wait</button>
@@ -274,6 +281,7 @@
 
     <div class="hud-bottom">
       <div id="pickups" class="pickups" role="status" aria-atomic="true"></div>
+      <section id="wonder" class="wonder" aria-label="Wildsong" aria-live="polite" hidden></section>
       <section id="place-card" class="place-card" aria-labelledby="place-title" hidden>
         <div class="place-card__text">
           <p id="place-kicker" class="place-card__kicker"></p>
@@ -388,7 +396,7 @@
         <p>Tap a neighbouring hex to step. Tap farther away to see a route and its cost, then tap again to walk it. Tap anywhere to stop.</p>
         <p>Hover or hold a finger on mapped ground to inspect it without taking a turn. Drag to pan. Pinch or scroll to zoom.</p>
         <p id="turn-help">Twist two fingers or drag with the right mouse button to turn the map.</p>
-        <p><kbd>M</kbd> Map &nbsp; <kbd>P</kbd> Pack &nbsp; <kbd>L</kbd> Log &nbsp; <kbd>C</kbd> Centre</p>
+        <p><kbd>M</kbd> Map &nbsp; <kbd>P</kbd> Pack &nbsp; <kbd>L</kbd> Log &nbsp; <kbd>C</kbd> Centre &nbsp; <kbd>S</kbd> Songs once heard</p>
         <p><kbd>+</kbd> <kbd>−</kbd> Zoom &nbsp; <span id="turn-keys"><kbd>Q</kbd> <kbd>E</kbd> Turn &nbsp; </span><kbd>Esc</kbd> Cancel route</p>
       </details>
       <p class="world-dialog__current">Current world: <strong id="world-current-seed"></strong></p>
@@ -463,6 +471,24 @@
   </dialog>
 
   <input type="file" id="import-file" accept=".json,application/json" hidden>
+
+  <dialog id="songs-dialog" class="world-dialog songs" aria-labelledby="songs-title">
+    <header class="songs__head">
+      <div>
+        <h2 id="songs-title">Wildsongs</h2>
+        <p id="songs-count"></p>
+      </div>
+      <button type="button" class="hud-button" id="songs-close" aria-label="Close Wildsongs" autofocus>×</button>
+    </header>
+    <div class="songs__leaves">
+      <nav id="song-circle" aria-label="Songs by region"></nav>
+      <article id="song-page" aria-live="polite"></article>
+      <footer>
+        <p id="song-promise"></p>
+        <p>One turn and one voice to sing outdoors. Voices refill each expedition. Answer a wonder to restore one.</p>
+      </footer>
+    </div>
+  </dialog>
 
   <dialog id="map-dialog" class="world-dialog pack-dialog map-dialog" aria-labelledby="map-dialog-title">
     <form class="pack-table atlas" method="dialog">
@@ -892,7 +918,7 @@
           <span class="wake-bar__marks" aria-hidden="true"><i></i><i></i><i></i></span>
           <span id="battle-wake-text" class="wake-bar__text"></span>
         </div>
-        <p id="battle-terms" class="battle-terms" aria-label="What this place does to the fight"></p>
+        <p id="battle-terms" class="battle-terms" aria-label="Effects on this fight"></p>
         <p id="battle-status" class="battle-sr" role="status"></p>
       </div>
       <div class="battle-arena">

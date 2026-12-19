@@ -5,7 +5,7 @@
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** What each shelter is called. */
-const SHELTER = Object.freeze({ sanctuary: 'sanctuary ground', cave: 'a cave', ruins: 'the ruins', waystone: 'a waystone', anomaly: 'a field’s heart, blazing' });
+const SHELTER = Object.freeze({ sanctuary: 'sanctuary ground', cave: 'a cave', ruins: 'the ruins', waystone: 'a waystone', anomaly: 'a field’s heart, blazing', wonder: 'a Wildsong shelter' });
 
 /** Where to shelter, as the HUD says it. */
 function shelterText(shelter, left) {

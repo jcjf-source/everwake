@@ -88,8 +88,8 @@ export function rollTravelEvent(game) {
   return id ? { id, key: hashInts(seedOf(game), x.number, n, 2) } : null;
 }
 
-/** Can a travel event open now? Not in a battle or a scene, nor on the turn the wanderer goes inside a cave or a ruin, nor once the player has fallen. */
-const canOpen = (game) => !game.battle && !game.scene && !game.interior && game.player.health > 0;
+/** A turn in an open-air wonder counts the leg as usual, without interrupting it with a second encounter. */
+const canOpen = (game) => !game.battle && !game.scene && !game.interior && !game.expedition.wonder && game.player.health > 0;
 
 /**
  * The leg reaction (core/game.js step 4, after a step). Returns its events

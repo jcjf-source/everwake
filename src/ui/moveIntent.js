@@ -59,7 +59,7 @@ import { planApproach } from '../systems/gathering.js';
  * @param {{ position: Hex, preview: RoutePreview | null, travelling: Hex | null,
  *   travelTarget?: Hex | null, knows?: (h: Hex) => boolean,
  *   nodeAt?: (h: Hex) => unknown, enemyAt?: (h: Hex) => unknown,
- *   stepCost?: (h: Hex) => number }} state
+ *   stepCost?: (h: Hex) => number, maxReach?: number }} state
  *   `travelling` is the current destination while a route is being walked,
  *   and `travelTarget` the node it goes next to, if any;
  *   `knows` is map memory's isKnown (omitted: everything is mapped);
@@ -67,6 +67,7 @@ import { planApproach } from '../systems/gathering.js';
  *   `enemyAt` is truthy for a hex with an enemy the player can see;
  *   `stepCost` weights routes (systems/wake.js planningCost; omitted: terrain cost);
  *   `sightedAt` is truthy for an unmapped hex with a site sighted on it (W05).
+ *   `maxReach` extends sighted-site routing for calls heard from farther away.
  * @param {Hex | null} tapped the map hex under the tap, or null if off the map
  * @returns {{ stop: boolean, action: TapAction | null }} `stop`: stop travel
  *   first; `action`: what to do next (null: nothing more).
@@ -92,29 +93,29 @@ export function decideTap(world, state, tapped) {
  * gets nearer. Each leg ends nearer the site than it began, so a walk
  * always ends.
  * @param {{ position: Hex, knows: (h: Hex) => boolean, enemyAt?: ((h: Hex) => unknown) | null,
- *   stepCost?: ((h: Hex) => number) | null }} state
+ *   stepCost?: ((h: Hex) => number) | null, maxReach?: number }} state
  * @returns {RoutePreview | null}
  */
-export function nextLegTowards(world, { position, knows, enemyAt = null, stepCost = null }, site) {
+export function nextLegTowards(world, { position, knows, enemyAt = null, stepCost = null, maxReach }, site) {
   if (hexDistance(position, site) <= 1) return null;
   const leg = knows(site)
     ? planApproach(world, position, site, { knows, stepCost })
-    : (() => { const w = planTowards(world, position, site, { knows, avoid: enemyAt, stepCost }); return w.status === 'ok' ? w : null; })();
+    : (() => { const w = planTowards(world, position, site, { knows, avoid: enemyAt, stepCost, maxReach }); return w.status === 'ok' ? w : null; })();
   if (!leg || leg.path.length === 0 || (enemyAt && leg.path.some((h) => enemyAt(h)))) return null;
   return { destination: leg.destination, target: { q: site.q, r: site.r }, towards: true, path: leg.path, cost: leg.cost };
 }
 
-function idleTap(world, { position, preview, knows = null, nodeAt = null, enemyAt = null, stepCost = null, sightedAt = null }, tapped) {
+function idleTap(world, { position, preview, knows = null, nodeAt = null, enemyAt = null, stepCost = null, sightedAt = null, maxReach }, tapped) {
   if (!tapped || !world.has(tapped)) return { kind: 'clear' };
   if (hexEquals(tapped, position)) return { kind: 'here' };
   // W07: the site a stopped walk was heading for: tap it again to walk on.
   if (knows && preview?.towards && preview.target && hexEquals(preview.target, tapped)) {
-    const leg = nextLegTowards(world, { position, knows, enemyAt, stepCost }, tapped);
+    const leg = nextLegTowards(world, { position, knows, enemyAt, stepCost, maxReach }, tapped);
     if (leg) return { kind: 'travel', preview: leg };
   }
   // W05: a site sighted from afar, its ground not mapped yet: head for it.
   if (knows && !knows(tapped) && sightedAt && sightedAt(tapped)) {
-    const way = planTowards(world, position, tapped, { knows, avoid: enemyAt, stepCost });
+    const way = planTowards(world, position, tapped, { knows, avoid: enemyAt, stepCost, maxReach });
     if (way.status !== 'ok') return { kind: 'sighted', at: tapped };
     const next = { destination: way.destination, target: tapped, towards: true, path: way.path, cost: way.cost };
     const confirm = preview && preview.target && hexEquals(preview.target, tapped);

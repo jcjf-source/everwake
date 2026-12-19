@@ -26,6 +26,7 @@ import { placePois, POI_LAYOUT_VERSION } from './poiPlacement.js';
 import { placeEnemies, ENEMY_LAYOUT_VERSION } from './enemyPlacement.js';
 import { placeAnomalies, ANOMALY_LAYOUT_VERSION } from './anomalyPlacement.js';
 import { layCountries } from './countries.js';
+import { placeWonders } from './wonders.js';
 
 const ORIGIN = hex(0, 0);
 
@@ -73,7 +74,9 @@ export function createWorld(seed, radius) {
   const stairMarks = new Uint8Array(span * span);
   for (const h of pass?.stair ?? []) stairMarks[indexOf(h)] = 1;
   const onStair = (h) => { const i = indexOf(h); return i >= 0 && stairMarks[i] === 1; };
-  if (pass) sanctuary.reachable = floodWalkable(sanctuary.hex, isWalkable).length;
+  const steps = [];
+  const reachable = pass ? floodWalkable(sanctuary.hex, isWalkable, steps) : [];
+  if (pass) sanctuary.reachable = reachable.length;
 
   // The countries (data/countries.js): each tile says which it lies in, and its ground is that country's.
   const beside = new Set((pass?.stair ?? []).flatMap((h) => [h, ...hexNeighbors(h)]).map((h) => `${h.q},${h.r}`));
@@ -116,6 +119,10 @@ export function createWorld(seed, radius) {
   }
   const allPois = Object.freeze([...pois.pois, ...heartAt.values()].sort((a, b) => a.r - b.r || a.q - b.q));
   const poiAt = (h) => pois.poiAt(h) ?? heartAt.get(numKey(h)) ?? null;
+  const wonders = placeWonders(seedNumber, {
+    reachable, steps, sanctuary: sanctuary.hex, tileAt, indexOf, onStair, resourceAt: resources.nodeAt,
+    pois: allPois, enemies: enemySpawns, fields: anomalies.fields,
+  });
 
   return Object.freeze({
     seed,
@@ -155,6 +162,8 @@ export function createWorld(seed, radius) {
     ruinRingAt: pois.ruinRingAt,
     /** Every generated point of interest, in map row order. */
     pois: allPois,
+    /** Open-air Wildsong grounds, separate from the sites that draw scenes. */
+    wonders,
     anomalyLayoutVersion: ANOMALY_LAYOUT_VERSION,
     /** W11: the anomaly fields `{ id, kind, heart, hexes, dir }`, by tier then placement order. */
     anomalies: Object.freeze(anomalies.fields),
@@ -260,15 +269,18 @@ export function createRim(seedNumber, radius) {
   };
 }
 
-/** Walkable hexes connected to `start` (6-neighbour flood fill). */
-export function floodWalkable(start, isWalkable) {
+/** Walkable hexes connected to `start`. When asked, also record the
+ * shortest walk to each in the same breadth-first pass, in result order. */
+export function floodWalkable(start, isWalkable, steps = null) {
   const seen = new Set([`${start.q},${start.r}`]);
   const out = [start];
+  if (steps) steps[0] = 0;
   for (let i = 0; i < out.length; i++) {
     for (const n of hexNeighbors(out[i])) {
       const k = `${n.q},${n.r}`;
       if (seen.has(k) || !isWalkable(n)) continue;
       seen.add(k);
+      if (steps) steps[out.length] = steps[i] + 1;
       out.push(n);
     }
   }

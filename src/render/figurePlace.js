@@ -32,6 +32,8 @@ import { STAND_INS } from './modelStandIns.js';
 import { HEART, LANDMARKS, LANDMARK_CLEARING, landmarkModel } from './landmarkSites.js';
 import { dressAt } from './siteDressing.js';
 import { COUNTRY_BATTLE_STANCES, COUNTRY_BLOWS, COUNTRY_TOP } from './countryModels.js';
+import { wonderFigure } from './wonderView.js';
+import { hexEquals } from '../world/hex.js';
 
 /** How far the map's remembered ground is veiled (tiltRenderer.js REMEMBERED_MIX). */
 const REMEMBERED_VEIL = 0.58;
@@ -597,6 +599,48 @@ export function mapFigures(frame) {
     }
   }
 
+  if (at.sites && frame.wonders?.grounds.length) {
+    const drawn = keys(cells);
+    const angle = view.angle ?? 0;
+    const cs = Math.cos(angle);
+    const sn = Math.sin(angle);
+    for (const w of frame.wonders.grounds) {
+      if (!w.known || !drawn.has(w.id)) continue;
+      const origin = hexWorld(w.at);
+      const n = w.panes ? 2 : 1;
+      for (const h of [w.at, ...around(w.at, n)]) {
+        clearings.push({ at: h, ...origin, radius: n === 1 ? 2.46 : 4.05 });
+      }
+      function stand(part, other = false) {
+        const { at: base, offset, lift, ...fig } = wonderFigure(part, frame.wonders.player);
+        const p = hexWorld(base);
+        const leap = part.hind && frame.hind;
+        const from = leap ? (other ? leap.mateFrom : leap.from) : base;
+        const start = hexWorld(from);
+        const k = leap ? leap.k : 1;
+        const side = (leap?.offset ? 1 - k : 0) + (offset ? k : 0);
+        // Leave the centre clear even on a turned map. The bells always
+        // stand on the same sides as the keys that raise them.
+        const dx = part.right != null ? (other ? 1.1 : -1.1) : -side * 0.58;
+        const dz = part.right != null ? -0.35 : -side * 0.54;
+        const x = start.x + (p.x - start.x) * k + dx * cs + dz * sn;
+        const z = start.z + (p.z - start.z) * k + dz * cs - dx * sn;
+        const y = groundY(base) + lift + (leap ? leap.lift + (1 - k) * (groundY(from) - groundY(base)) : 0);
+        const veil = stateAt(base) === FOG.REMEMBERED ? REMEMBERED_VEIL : 0;
+        let turn = angle + (part.hind || fig.key === 'whiteHind' ? -0.27 : 0);
+        if (part.hind) {
+          const aim = leap ? p : hexWorld(part.next);
+          if ((aim.x - start.x) * cs - (aim.z - start.z) * sn < 0) turn = angle + Math.PI + 0.27;
+        }
+        figures.push({ ...fig, x, z, y, turn, veil });
+      }
+      stand(w);
+      if (w.mate && (frame.hind || !hexEquals(w.hind, w.mate))) {
+        stand({ ...w, model: 'silverHind', mark: { light: '#8bd1ff' }, hind: w.mate, next: w.mateNext }, true);
+      }
+      if (w.right != null) stand({ ...w, raised: w.right }, true);
+    }
+  }
   if (frame.interiorScene) figures.push(...interiorFigures(frame.interiorScene, { groundY, stateAt, angle: view.angle ?? 0, eye: eyeOf(view) }));
 
   const player = frame.player;

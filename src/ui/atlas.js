@@ -3,6 +3,8 @@
  * directory and the compass. A bearing is in hexes, never a cost estimate.
  */
 import { COUNTRIES, countryDef } from '../data/countries.js';
+import { WILDSONGS } from '../data/wildsongs.js';
+import { answered } from '../systems/wildsongs.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { leadDef } from '../data/leads.js';
 import { hexDistance, hexKey } from '../world/hex.js';
@@ -36,7 +38,7 @@ export function atlasPlaces(game) {
   const marked = new Set();
   const add = (h, kind, label, group = 'journey', type = TYPES[kind], id = hexKey(h)) => {
     // Remains and the middle of a search circle only happen to be on their hex.
-    if (kind !== 'remains' && type !== SEARCH) marked.add(hexKey(h));
+    if (kind !== 'remains' && kind !== 'print' && type !== SEARCH) marked.add(hexKey(h));
     const at = { q: h.q, r: h.r };
     places.push({
       id: `${kind}/${id}`, at, kind, label, type, group, mapped: memory.isKnown(at),
@@ -50,6 +52,14 @@ export function atlasPlaces(game) {
   if (world.pass) add(world.pass.at, 'pass', isPassOpen(game) ? 'The pass (open)' : 'The pass');
   add(world.sanctuary, 'sanctuary', 'Sanctuary');
   const known = (h) => memory.isKnown(h) || memory.isSighted(h);
+  for (const w of world.wonders ?? []) {
+    if (!known(w.at)) continue;
+    const name = WILDSONGS[w.country].wonder;
+    if (answered(game, w.id)) add(w.at, 'refuge', name, 'sites', 'Wakestorm shelter');
+    else add(w.at, 'wonder', name, 'journey', 'Wildsong');
+  }
+  const print = game.expedition?.songs?.print;
+  if (print) add(print.at, 'print', 'Snowprint', 'journey', 'Return mark');
   for (const l of world.lairs) {
     if (known(l) && !isCalm(game, l.country)) add(l, 'lair', ENEMY_TYPES[countryDef(l.country).lord].name);
   }

@@ -86,6 +86,7 @@ import { houndProblem } from './hound.js';
 import { heartProblem } from './heartfall.js';
 import { heartsProblem } from './hearts.js';
 import { lordsProblem } from './lords.js';
+import { wildsongProblem } from './wildsongSave.js';
 import { wakestormProblem } from './wakestorm.js';
 import { sceneProblem, serializeScene } from './sites.js';
 import { serializeInterior, restoreInterior } from './interior.js';
@@ -392,6 +393,8 @@ function restore(data, radius, makeWorld) {
   const inside = restoreInterior(data.interior, game);
   if (!inside.ok) return fail(inside.error);
   game.interior = inside.interior;
+  const songIssue = wildsongProblem(game);
+  if (songIssue) return fail(songIssue);
   // Earlier v50 saves could be inside an undiscovered ruin. Keep its new
   // plan stable even if Wake or discoveries change before the first room.
   if (game.interior?.ruinRooms && !game.changes.siteEvent(game.interior.at)) {

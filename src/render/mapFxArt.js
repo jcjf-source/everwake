@@ -4,6 +4,7 @@
  * drawn over the map while active and completely idle otherwise.
  */
 import { hexToScreen } from './gridView.js';
+import { drawSongWave } from './songLight.js';
 
 const RES_LABEL = Object.freeze({
   wood: 'Wood',
@@ -36,6 +37,18 @@ export function mapFxFromEvents(events, now, { playerAt = null } = {}) {
   const pinged = new Set();
   for (const e of events ?? []) {
     switch (e.type) {
+      case 'songHeard':
+        if (e.first && !out.some((fx) => fx.kind === 'song')) {
+          out.push({ kind: 'song', at: e.from, from: e.at, country: e.country, start: now, duration: 2100 });
+        }
+        break;
+      case 'songSung':
+      case 'wonderAnswered':
+        out.push({
+          kind: 'song', at: e.to ?? e.at, country: e.country, learned: e.type === 'wonderAnswered', choir: e.choir === true,
+          start: now, duration: e.choir ? 3600 : e.type === 'wonderAnswered' ? 2350 : 1480,
+        });
+        break;
       case 'discovered':
       case 'leadRevealed':
         if (e.at) {
@@ -80,6 +93,7 @@ export function mapFxFromEvents(events, now, { playerAt = null } = {}) {
         }
         break;
       case 'wakeHurt':
+      case 'bellHauled':
       case 'anomalyMire':
         if (e.damage > 0 && playerAt) {
           out.push({ kind: 'chip', at: { q: playerAt.q, r: playerAt.r }, start: now, duration: 1050, text: `−${e.damage} HP`, colour: 'danger' });
@@ -116,6 +130,7 @@ export function drawMapFx(ctx, view, items, now) {
   for (const item of items) {
     const p = (now - item.start) / item.duration;
     if (p < 0 || p >= 1) continue;
+    if (item.kind === 'song') { drawSongWave(ctx, view, item, p); continue; }
     const c = hexToScreen(view, item.at);
     const rgb = COLOURS[item.colour] ?? COLOURS.gold;
     if (item.kind === 'ping') {

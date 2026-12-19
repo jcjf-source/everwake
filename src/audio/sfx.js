@@ -20,6 +20,7 @@ export const SOUND_NAMES = Object.freeze([
   // The map (ui/worldFx.js) and sanctuary.
   'stepSoft', 'stepHard', 'stepWet', 'gather', 'sight', 'insight', 'open', 'bearing', 'reward', 'relic', 'gear', 'kept', 'band', 'tier',
   'noticed', 'camp', 'setOut', 'home', 'probe', 'hound', 'dread', 'houndDead', 'pass', 'choose', 'upgrade', 'craft',
+  'wildNote', 'peal', 'choir',
   // Under ground (systems/interior.js): a step on a cave's floor, going in, and coming out.
   'stepCave', 'caveIn', 'caveOut',
   // In a ruin: a step on its paving, and going in.
@@ -332,6 +333,25 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
     upgrade(t) { tone('sine', 294, 294, t, 0.32, 0.1); tone('sine', 440, 440, t + 0.08, 0.38, 0.1); tone('triangle', 587, 587, t + 0.17, 0.52, 0.09); },
     // Sanctuary craft: tactile double tap and soft chime.
     craft(t) { hiss('bandpass', 1600, 900, t, 0.04, 0.14, 2.5); tone('triangle', 260, 170, t, 0.05, 0.12); tone('sine', 587, 587, t + 0.08, 0.26, 0.09); tone('sine', 880, 880, t + 0.14, 0.32, 0.075); },
+
+    // A breath, metal overtones, then a small choir under a song learned.
+    wildNote(t, v) {
+      const f = [294, 330, 349, 440, 466, 523, 587, 698, 880][v % 9];
+      swell('sine', f * 0.986, f, t, 0.85, 0.095, 0.06);
+      tone('sine', f * 2, f * 2, t + 0.04, 0.44, 0.026);
+    },
+    peal(t, v) {
+      const f = [196, 294, 440][v % 3];
+      tone('sine', f, f, t, 1.5, 0.16);
+      tone('sine', 2.012 * f, 2 * f, t, 1.2, 0.06);
+      tone('triangle', 4.19 * f, 4.19 * f, t, 0.31, 0.027);
+    },
+    choir(t) {
+      for (const f of [147, 220, 294, 349, 440, 587]) {
+        swell('sine', f * 0.98, f, t, 2.2, 0.05, 0.32);
+        swell('triangle', f * 1.02, f * 1.003, t + 0.1, 1.8, 0.015, 0.48);
+      }
+    },
 
     // ---- The fight at the cliff stair. Low, and left to ring: stone, mail and cold air.
     // A seal taken up (v: which of the three): a struck stone with a note under it.

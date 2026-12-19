@@ -305,6 +305,8 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
     if (models.player) outlineTop(ctx, view, frame.player, 'rgba(236,214,160,0)', 'rgba(236,214,160,0.2)', Math.max(1, size * 0.06));
     else outlineTop(ctx, view, frame.player, 'rgba(236,214,160,0.16)', 'rgba(236,214,160,0.6)', Math.max(1, size * 0.06));
   }
+  // Like the rims, glass and roots stay behind the wanderer and any enemy bars.
+  frame.drawWonders?.();
   drawRemains(ctx, frame, models.sites ? remainsAnchor : null);
   if (frame.route && frame.player) drawRoute(ctx, view, frame.player, frame.route.path, frame.route.mode);
   if (s) ctx.restore();
