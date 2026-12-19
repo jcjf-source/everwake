@@ -96,21 +96,23 @@ const RULE_TEXT = Object.freeze({
 export const describeRules = (rules) => GEAR_RULES.filter((k) => rules?.[k] > 0).map((k) => RULE_TEXT[k](rules[k]));
 
 /**
- * A worn piece's verse (data/items/landmade.js) in words: "Starfire, while worn: start each fight with Focus 3, … (II: …), not its own",
+ * A worn piece's verse (data/items/landmade.js) in words: "Starfire, sung while worn: start with Focus 3, … (II: …), in place of its own lines",
  * or '' for none.
  */
 export function verseText(id) {
   const v = itemDef(id)?.verse;
   if (!v) return '';
-  const [one, two] = v.ranks.map((r) => describeRules(r).join(', '));
-  return `${WILDSONGS[v.song].song}, while worn: ${one} (II: ${two}), not its own`;
+  const [one, two] = v.ranks.map((r) => describeRules(r).join(', ').replaceAll('start each fight with', 'start with'));
+  return `${WILDSONGS[v.song].song}, sung while worn: ${one} (II: ${two}), in place of its own lines`;
 }
 
 /** What a worn item adds: "+2 attack", "+1 defence", "+3 attack, start each fight with Ward 2" (or "" for nothing, or for what cannot be worn). */
 export function bonusText(id) {
   const d = itemDef(id);
   if (!d || !SLOTS.includes(d.kind)) return '';
-  return [d.attack ? `+${d.attack} attack` : '', d.defense ? `+${d.defense} defence` : '', ...describeRules(d.rules), verseText(id)].filter(Boolean).join(', ');
+  const said = [d.attack ? `+${d.attack} attack` : '', d.defense ? `+${d.defense} defence` : '', ...describeRules(d.rules)].filter(Boolean).join(', ');
+  const verse = verseText(id);
+  return said && verse ? `${said}. ${verse}` : said || verse;
 }
 
 /**

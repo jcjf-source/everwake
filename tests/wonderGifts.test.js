@@ -78,7 +78,8 @@ test('the pieces the land made: never rolled, no affixes, epic, not tempered, ea
     if (!ITEMS[id].verse) assert.ok(costs.some((k) => ITEMS[id].rules[k] > 0), `${id} has a cost`);
     if (ITEMS[id].verse) {
       assert.ok(!ITEMS[id].verse.ranks.some((r) => r.cardsMore), `${id} lifts no card limit`);
-      assert.match(verseText(id), new RegExp(`^${WILDSONGS[ITEMS[id].verse.song].song}, while worn: `));
+      assert.match(verseText(id), new RegExp(`^${WILDSONGS[ITEMS[id].verse.song].song}, sung while worn: .* in place of its own lines$`));
+      assert.match(bonusText(id), /\. (Starfire|Graveguard), sung while worn/);
     }
   }
 });
