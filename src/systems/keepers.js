@@ -29,8 +29,14 @@ import { KEEPERS } from '../data/expeditionTuning.js';
 /** Is an enemy of type `id` a keeper of the stair's seals? */
 export const isKeeper = (id) => !!ENEMY_TYPES[id]?.keeper;
 
+/** Placed keepers live behind their doors. Their original spawn hex remains in saves. */
+export const inKeep = (enemy) => !!enemy?.site && !enemy.transient && isKeeper(enemy.type);
+
+/** The seal carried by this keeper and carved over its door. */
+export const keeperMark = (type) => ASPECT_IDS.find((id) => ASPECTS[id].keeper === type);
+
 /** The keepers the world placed, fallen or not, in roster order: `[{ id, type, site, health, … }]`. */
-export const keepersOf = (game) => (game?.enemies?.list ?? []).filter((e) => isKeeper(e.type) && e.site && !e.transient);
+export const keepersOf = (game) => (game?.enemies?.list ?? []).filter(inKeep);
 
 /**
  * The stair's seals: `{ won, of, needed }`. `won`: the keepers fallen; `of`:
@@ -48,8 +54,9 @@ export function spareSealBroken(game) {
   return s.of > s.needed && s.won >= s.of;
 }
 
-/** The health a guardian of `maxHealth` comes to its fight with: all of it, less KEEPERS.wardenHurt once the spare seal is broken too. */
-export const wardenHealth = (game, maxHealth) => (spareSealBroken(game) ? Math.max(1, maxHealth - Math.round(maxHealth * KEEPERS.wardenHurt)) : maxHealth);
+/** Both the initial battle and its opening shot recognize the wound from the spare seal. */
+export const woundedHealth = max => Math.max(1, max - Math.round(max * KEEPERS.wardenHurt));
+export const wardenHealth = (game, maxHealth) => spareSealBroken(game) ? woundedHealth(maxHealth) : maxHealth;
 
 /** The marks of the seals broken (data/enemies.js ASPECTS ids): all but those whose keeper still stands. */
 export const crackedSeals = (game) => ASPECT_IDS.filter((a) => !keepersOf(game).some((e) => e.type === ASPECTS[a].keeper && e.health > 0));

@@ -24,8 +24,8 @@ export const PASS_EVENTS = Object.freeze([
     sites: ['pass'],
     tiers: ['inner', 'mid', 'deep'],
     manual: true,
-    hint: 'A stair cut down into the cliff, and something standing on it.',
-    text: 'The road ends at the lip of a cliff, where a stair is cut down into the rock, each step worn hollow in the middle. A few steps down stands a warden: twice your height, in mail gone green, a hammer resting head-down on the step. It does not look at you. The air in front of it has an edge to it, like heat over stone. Three seals are cut into the post at the head of the stair, each the mark of a keep, and while they hold, the first step will not take your weight.',
+    hint: 'Three seals over a door cut into the cliff.',
+    text: 'The road ends at a door cut into the cliff. Three marks run across its crown, one for each keep. Through a seam between the stones you can see the first landing. Something below is drawing breath.',
     options: [
       {
         label: 'Go down the stair',

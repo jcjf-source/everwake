@@ -35,6 +35,7 @@ import { eyeOf } from './caveRock.js';
 import { createTiltView, hexPolygon, project, terrainHeight, tiltVisibleHexes } from './tiltView.js';
 import { battleBackdropFigures, battleFigures, BATTLE_SCALE, ENEMY_MODEL_TOP } from './figurePlace.js';
 import { LOOKS, riseAt, dressWarden, toStage } from './wardenStage.js';
+import { chamberTiles, chamberFloor, chamberBackdrop, dressGiants, shadeChamber } from './giantBattle.js';
 
 /** Largest hex size (CSS px): the line never grows beyond this on big screens. */
 export const LINEUP_MAX_HEX = 80;
@@ -345,6 +346,7 @@ const GROUND_FAR = 1.06;
  * the limit the fight stood on its own strip of ground, a slab hung over the painted land.
  */
 export function lineupTiltGround(view, tiles) {
+  if (view.giant) return chamberTiles;
   const { cam, zoom, P, sa, ca } = view;
   const far = -P * GROUND_FAR;
   const near = (h) => {
@@ -723,8 +725,10 @@ export function drawBattle(ctx, frame) {
     const lunges = new Map((frame.fxExtra?.lunges ?? []).map((l) => [l.who, l.p]));
     const falls = new Map((frame.fxExtra?.falls ?? []).map((f) => [f.who, f.p]));
     const figures3d = battleFigures(groundY, LINEUP_PLAYER, spots, struck, { t, motion, lunges, falls, guard: !!frame.guard });
+    if (view.giant) dressGiants(figures3d, view.giant);
     if (stage) dressWarden(figures3d, stage, frame.fxExtra?.lunges);
-    const backdrop = stage ? { figures: [], clearings: [] } : battleBackdropFigures(tiles, groundY, {
+    const chamber = !!view.giant?.hall;
+    const backdrop = chamber ? chamberBackdrop(view, groundY(lineupHex(0))) : stage ? { figures: [], clearings: [] } : battleBackdropFigures(tiles, groundY, {
       origin: frame.worldOrigin ?? null,
       poiAt: frame.poiAt ?? null,
       sanctuary: frame.sanctuary ?? null,
@@ -741,20 +745,22 @@ export function drawBattle(ctx, frame) {
       cells: stage ? [] : tiles,
       stage,
       stageY: stageBase(ground) / BASE_HEX_SIZE,
-      tileAt,
+      tileAt: chamber ? chamberFloor : tileAt,
       has: EVERYWHERE,
-      bare: lineupBare,
+      bare: chamber ? EVERYWHERE : lineupBare,
       clearings: backdrop.clearings,
       figures: [...backdrop.figures, ...figures3d],
-      horizon: frame.horizon,
-      weather: frame.weather ?? 'clear',
+      horizon: chamber ? null : frame.horizon,
+      weather: chamber ? 'clear' : frame.weather ?? 'clear',
       wakeBand: frame.wakeBand ?? 0,
       turn: frame.turn,
       // Under ground (a fight inside a cave): the day's light shut out, the lantern the light to see by.
-      inside: frame.inside ?? 0,
+      inside: chamber ? 0.771 : frame.inside ?? 0,
       lamp: frame.lamp ?? null,
-    }, frame.t ?? 0, frame.weatherState ?? null);
+    }, frame.t ?? 0, chamber ? null : frame.weatherState ?? null);
     ctx.clearRect(0, 0, width, height);
+    if (view.giant) shadeChamber(ctx, view);
+    if (view.giant?.drop < 1) return;
     if (hovered) {
       ctx.beginPath();
       tracePoly(ctx, view, hovered, 0.86);
@@ -783,11 +789,24 @@ export function drawBattle(ctx, frame) {
     return project(view, pix.x, pix.y, view.heightAt(h));
   };
   const crowd = spots.length >= CROWD;
-  const base = emblemBase(s) * (crowd && height < 500 ? 0.8 : 1);
+  const base = view.giant ? Math.min(emblemBase(s), Math.max(13, view.giant.figH * 0.118)) : emblemBase(s) * (crowd && height < 500 ? 0.8 : 1);
   const you = projOf(LINEUP_PLAYER);
   // (`up`: raised clear of one in front, raisesOf.)
   const headOf = (c, top, r, up = 0) => {
     const sc = c.s ?? 1;
+    if (view.giant) {
+      const { playerH, figH, top: ceiling, hall, warden, sides } = view.giant;
+      if (c === you) return { x: c.x, y: Math.max(ceiling + 1.2 * r, c.y - playerH - 1.51 * r - 3) };
+      if (view.giant.group) {
+        const above = c.giant ? figH + r : playerH * 1.45;
+        return { x: c.x, y: Math.max(ceiling + r * 1.4, c.y - above - r * 1.33) };
+      }
+      const reach = figH * (hall === 'thorn' ? 0.561 : 0.461);
+      const side = !sides && c.x + reach + r * 1.45 < width - 1.4 * r ? 1 : -1;
+      const x = Math.max(1.4 * r, Math.min(width - 1.4 * r, c.x + side * (reach + r * 0.9)));
+      if (width < 630 && warden && !sides) return { x: width * 0.224, y: ceiling + r * 1.238 + 2 };
+      return { x, y: Math.max(topRoomAt(frame.tops, x, r * 1.4) + r * 1.35 + 2, ceiling + r * 1.46, c.y - figH * (width < 630 ? 0.946 : 0.806)) };
+    }
     // (The Stair-warden stands alone, and its mark has a place of its own: below.)
     if (stage && c !== you) return { x: c.x, y: Math.max(topRoomAt(frame.tops, c.x, r * 1.2) + r * 1.4 + 2, c.y - crownOf(s, top, !!frame.gl, sc) - r * 1.35 - 4) };
     return markSpot(c.x, c.y - crownOf(s, top, !!frame.gl, sc) - up, r, topRoomAt(frame.tops, c.x, r * 1.2), s * sc * 0.28, c === you ? {} : { left: you.x + base * 1.6, crowd });
@@ -798,8 +817,9 @@ export function drawBattle(ctx, frame) {
   const put = (at, r, shape, text, fill, more) => marks.push({ ...at, r, draw: [shape, text, fill, more], faint });
   for (const e of stage?.bare ? [] : spots) {
     const c = projOf(e.at);
+    if (view.giant) c.giant = e.type === view.giant.type;
     // (Beside the Stair-warden's head, not over it: the head of that picture is its health. A blow's clear of the hammer it lifts.)
-    if (stage && frame.gl) { const blow = e.intent === 'attack'; c.x += s * (c.s ?? 1) * (blow ? 1.0 : 0.9) + base * (blow ? 0.75 : 0.2); c.y += base * (blow ? 7.4 : 2.9); }
+    if (stage && frame.gl && !view.giant) { const blow = e.intent === 'attack'; c.x += s * (c.s ?? 1) * (blow ? 1.0 : 0.9) + base * (blow ? 0.75 : 0.2); c.y += base * (blow ? 7.4 : 2.9); }
     const top = topOf(e.type, e.pose);
     const up = frame.raises?.get(e.id) ?? 0;
     // Its answer, which what is shown would not draw (a spell, a blow with Reach): there still, but faint.
@@ -831,7 +851,9 @@ export function drawBattle(ctx, frame) {
       put(headOf(c, top, base, up), base, 'shield', '', EMBLEM.steel);
     }
   }
-  spreadMarks(marks, you.x + base);
+  // In a duel at boot height the two symbols sit at different heights.
+  // Forcing the upper one to the right would cover the Warden's worn seal.
+  if (!view.giant || marks.length > 1) spreadMarks(marks, you.x + base);
   faint = false;
 
   // Over your own head: what is coming this turn past the block you hold.
@@ -849,9 +871,9 @@ export function drawBattle(ctx, frame) {
   }
   ctx.globalAlpha = 1;
   // Marks sit on the hex's near edge, clear of the plate under it (a tilted hex is shallower on screen).
-  const markY = s * (view.kind === 'tilt' ? 0.44 : 0.78);
+  const markY = view.giant ? -8 : s * (view.kind === 'tilt' ? 0.44 : 0.78);
   // What is shown would be answered by a countering enemy: what its answer would cost you.
-  if (frame.recoil > 0) drawLabel(ctx, `↩ −${frame.recoil}`, you.x, you.y + markY, Math.max(12, s * 0.4), 'rgb(244,150,130)');
+  if (frame.recoil > 0) drawLabel(ctx, `↩ −${frame.recoil}`, you.x, you.y + markY, Math.max(12, Math.min(view.giant ? 25 : Infinity, s * 0.4)), 'rgb(244,150,130)');
 
   // Whom the current choice offers.
   const offered = spots.filter((e) => frame.targets.includes(e.id));
@@ -880,7 +902,8 @@ export function drawBattle(ctx, frame) {
     const c = placeOf(p.id);
     if (!c) continue;
     const on = aimed && aimed.id === p.id;
-    drawLabel(ctx, p.kills ? `${p.text} ✕` : p.text, c.x, c.y + markY - (view.kind === 'tilt' ? s * 0.12 : 0), Math.max(11, s * (on ? 0.42 : 0.34)), p.kills ? 'rgb(250,226,160)' : 'rgb(240,232,214)', on || !aimed ? 1 : 0.7);
+    const size = Math.max(11, s * (on ? 0.42 : 0.34));
+    drawLabel(ctx, p.kills ? `${p.text} ✕` : p.text, c.x, c.y + markY - (view.kind === 'tilt' ? s * 0.12 : 0), view.giant ? Math.min(size, 30) : size, p.kills ? 'rgb(250,226,160)' : 'rgb(240,232,214)', on || !aimed ? 1 : 0.7);
   }
 
   // What just happened: figures lit as they are struck, impact bursts, and numbers that rise and fade.

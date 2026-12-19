@@ -41,11 +41,18 @@ export function glClipMatrix(view) {
   const rz = [(-1.5 * B * s) / P, 0, (-1.5 * B * c) / P, (1.5 * Y0) / P + 0.5];
   const rw = [(-B * s) / P, 0, (-B * c) / P, 1 + Y0 / P];
   const out = new Array(16);
+  const shift = 1 - (2 * view.cy) / height;
+  const foot = view.lens ? 1 - (2 * view.lens.foot) / height : 0;
   for (let col = 0; col < 4; col++) {
+    const y = ry[col] + shift * rw[col];
+    // Shift the optical centre for a low camera, then converge on the vertical
+    // vanishing point around the line at the player's feet (tiltView.project).
+    const delta = view.lens ? view.lens.convergence * height / 2 * (y - foot * rw[col]) : 0;
     out[col * 4] = rx[col];
-    out[col * 4 + 1] = ry[col];
-    out[col * 4 + 2] = rz[col];
-    out[col * 4 + 3] = rw[col];
+    out[col * 4 + 1] = y + foot * delta;
+    // The chamber floor passes close beneath the eye during the drop.
+    out[col * 4 + 2] = view.lens ? 0.19 * rz[col] + 0.405 * rw[col] : rz[col];
+    out[col * 4 + 3] = rw[col] + delta;
   }
   return out;
 }

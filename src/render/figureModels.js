@@ -18,6 +18,7 @@ import { wandererColours } from './wandererLook.js';
 import { openGlb } from './glbLoader.js';
 import { STAND_INS, standIn } from './modelStandIns.js';
 import { RUIN_SETS } from './ruinSets.js';
+import { keeperArchitecture } from './keeperModels.js';
 import { LANDMARK_KEYS } from './landmarkSites.js';
 import { landmarkGeometry } from './landmarkStore.js';
 import { countryBuilders, COUNTRY_IDLE, COUNTRY_SCALE, COUNTRY_STANCES } from './countryModels.js';
@@ -669,34 +670,6 @@ function stairWarden() {
     part(box(0.2, 0.1, 0.1, 0.06, 0.06, 0.24), iron),
     part(box(0.205, 0.03, 0.105, 0.06, 0.06, 0.24), bronze),
   ];
-}
-
-/**
- * The pass: a stair cut into the cliff between two cut posts. `held`: its
- * warden's ward hangs between the posts, lit. The warden itself is its own
- * figure (figurePlace.js), standing on the stair while it holds it.
- */
-function pass(held) {
-  const rock = C(120, 114, 106);
-  const worn = C(150, 144, 130);
-  const dark = C(72, 70, 68);
-  const out = [];
-  // Five steps climbing away from the near edge.
-  for (let i = 0; i < 5; i++) {
-    out.push(part(box(0.46 - i * 0.03, 0.07 * (i + 1), 0.13, 0, 0.035 * (i + 1), 0.24 - i * 0.13), i % 2 ? rock : worn));
-  }
-  // The cliff the stair is cut from, on either side and behind.
-  out.push(part(ico(0.17, 0.34, 0.28, -0.32, 0.2, -0.08, 1), dark));
-  out.push(part(ico(0.17, 0.4, 0.28, 0.32, 0.22, -0.1, 1), dark));
-  out.push(part(ico(0.4, 0.3, 0.12, 0, 0.3, -0.4, 1), dark));
-  // The posts at the head of the stair.
-  for (const x of [-0.2, 0.2]) {
-    out.push(part(box(0.07, 0.42, 0.07, x, 0.56, -0.3), worn));
-    out.push(part(cone(0.06, 0.07, x, 0.8, -0.3, { seg: 4, spin: PI / 4 }), worn));
-    out.push(part(box(0.074, 0.03, 0.074, x, 0.62, -0.3), C(160, 214, 206), held ? 1 : 0));
-  }
-  if (held) out.push(part(box(0.33, 0.012, 0.012, 0, 0.62, -0.3), C(160, 214, 206), 1));
-  return out;
 }
 
 // Ruins are sculpted pieces in the pack (ruinSets.js). What follows are their stand-ins when the pack is missing
@@ -1857,8 +1830,6 @@ const BUILDERS = Object.freeze({
   stoneKeeper,
   thornKeeper,
   stairWarden,
-  pass: () => pass(true),
-  passOpen: () => pass(false),
   camp,
   chest: () => chest(false),
   chestOpen: () => chest(true),
@@ -1931,7 +1902,6 @@ export const MODEL_SCALE = withStandIns({
   crows: CREATURE, bear: CREATURE, wisp: CREATURE, husk: CREATURE, stairWarden: CREATURE * 1.3,
   ironKeeper: CREATURE * 1.1, stoneKeeper: CREATURE * 1.1, thornKeeper: CREATURE * 1.1,
   ...COUNTRY_SCALE,
-  pass: SITE * 1.2, passOpen: SITE * 1.2,
   camp: SITE, chest: SITE * 1.3, chestOpen: SITE * 1.3, shrine: SITE, cave: SITE, waystone: 1, anomaly: SITE, anomalyDrift: HEART, anomalyStillwater: HEART, anomalyHollowLight: HEART, anomalyMirefog: HEART,
   sanctuary: 1, sanctuaryArch: 1, sanctuaryStones: 1, sanctuaryBrazier: 1,
   caveCrystal: 1.35, stalagmite: 1.35, crystalCluster: 1, crystalSpray: 1, caveBoulder: 1, caveColumn: 1, boneScatter: 1.15, ribCage: 1.15, bonePile: 1.45, ruinBrazier: 1.35, interiorAltar: 1.35, interiorArch: 1.5, salvageStash: 1.45, crackedSeam: 1.45, companyNote: 1.45,
@@ -1980,9 +1950,11 @@ export const MODEL_IDLE = withStandIns({
 
 /**
  * Builds the geometry of model `key`: one of MODEL_KEYS, or the player in a
- * look of its own, `player:<cloak>:<lantern>` (render/wandererLook.js wandererColours).
+ * look of its own, `player:<cloak>:<lantern>` (render/wandererLook.js wandererColours),
+ * or the stonework of a particular keeper (`gate:` and `hall:`, keeperModels.js).
  */
 export function buildModel(asked) {
+  if (asked.startsWith('gate:') || asked.startsWith('hall:')) return keeperArchitecture(asked);
   const key = standIn(asked);
   if (key.startsWith('player:')) {
     const [, cloak, lantern] = key.split(':');

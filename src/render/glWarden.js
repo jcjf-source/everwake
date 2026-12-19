@@ -242,6 +242,13 @@ export function createGlWarden(scene, skies, { motion = true } = {}) {
   const drift = motes(110, [10, 4.2, 6.5], [1.2, 0, -1.4], 1);
   const shedding = motes(52, [1.3, 2.3, 1.0], [WARDEN_AT.X, riseAt(WARDEN_AT.Z) + 0.1, WARDEN_AT.Z + 0.15], 7);
 
+  // The fixed steps and post keep their size. The ward, worn seal and sparks
+  // are measured from the Warden's boots, even on a narrow portrait screen.
+  const mantle = new THREE.Group();
+  const boots = new THREE.Vector3(WARDEN_AT.X, riseAt(WARDEN_AT.Z), WARDEN_AT.Z);
+  mantle.add(pane, briar, shedding, ...orbit.map(s => s.g));
+  place.add(mantle);
+
   // ---- what is shown now
   let stage = null;
   let cur = null;
@@ -260,6 +267,10 @@ export function createGlWarden(scene, skies, { motion = true } = {}) {
     y0 = ground;
     place.position.y = ground;
     place.visible = true;
+    const fit = (view.giant?.scale ?? 1.5) / 1.5;
+    mantle.scale.setScalar(fit);
+    mantle.position.copy(boots).multiplyScalar(1 - fit);
+    if (shield) shield.scale.setScalar(fit);
     sky.visible = true;
     scale = view.size;
     const edge = farEdge(view, ground + yTop);

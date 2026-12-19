@@ -48,6 +48,7 @@ function stateText(s) {
   // A cave walked (systems/interior.js): how far in, as the journal has it.
   if (s.left <= 0 && s.walked) return `walked: ${walkedText(s.walked, s.poi.type === 'ruins' ? 'ruin' : 'cave')}`;
   if (s.left <= 0) return s.def.done;
+  if (s.hall && !s.keeper && s.enters) return 'seal broken · ruins unexplored';
   // (A cave is gone into, not searched from its mouth.)
   if (s.enters) return 'not yet entered';
   if (s.poi.uses === 1) return `not yet ${s.def.done}`;
@@ -262,6 +263,15 @@ export function describeInteractRefused(reason, label) {
 export function interactButton(o) {
   const where = o.direction === null ? 'here' : DIRECTION_ARROWS[o.direction];
   const whereLong = o.direction === null ? 'here' : `to the ${DIRECTION_NAMES[o.direction]}`;
+  if (o.def.effect === 'pass' && o.held) {
+    return { text: 'Approach stair', where, label: `Approach ${o.poi.name} ${whereLong}. Watch the Warden before choosing to descend` };
+  }
+  if (o.keeper && o.guard) {
+    return {
+      text: 'Approach gate', where,
+      label: `Approach ${o.poi.name} ${whereLong}. Look inside before fighting the ${ENEMY_TYPES[o.keeper].name} (${THREAT_TEXT[o.guard.threat]})`,
+    };
+  }
   // A held site: the button starts the fight with its guard.
   if (o.guard) {
     const foe = ENEMY_TYPES[o.guard.type];

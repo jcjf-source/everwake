@@ -18,6 +18,7 @@
 import { hashInts } from '../core/rng.js';
 import { CAMP, WAKESTORM } from '../data/expeditionTuning.js';
 import { inSanctuaryWard } from './enemies.js';
+import { inKeep } from './keepers.js';
 import { openTravelScene } from './sites.js';
 import { raiseWake } from './wake.js';
 import { weatherOf } from './weather.js';
@@ -56,7 +57,7 @@ export function checkCamp(game) {
   if (x?.status !== 'active') return { ok: false, reason: 'noExpedition' };
   if (x.camped) return { ok: false, reason: 'camped' };
   if (inSanctuaryWard(game.world, game.player.position)) return { ok: false, reason: 'sanctuary' };
-  if ((game.enemies?.list ?? []).some((e) => e.health > 0 && e.mode === 'hunting')) return { ok: false, reason: 'hunted' };
+  if ((game.enemies?.list ?? []).some((e) => e.health > 0 && e.mode === 'hunting' && !inKeep(e))) return { ok: false, reason: 'hunted' };
   return { ok: true };
 }
 

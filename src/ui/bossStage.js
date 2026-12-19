@@ -2,18 +2,19 @@
  * The fight with the Stair-warden, over the picture: its name and its phase's as the fight opens, each phase's as
  * it falls in on the last, its health in one bar across the head of the scene, and the moments themselves timed
  * (render/wardenStage.js says what each looks like; ui/battlePanel.js calls this at a few points and is otherwise
- * as it was). In any other fight it does nothing.
+ * as it was). A keeper uses just the entrance and its skippable camera drop.
  *
  * - **Entrance** (`open`): only where the fight is new (the first turn, at the health it began with). The controls
  *   wait for it, so the first press or key only skips it.
  * - **A phase's change** (`act`): nothing waits: the title takes no taps, and whatever is done next puts it away.
  * - **Its end** (`act`): the panel holds the scene for as long as it runs; a press or a key lets it go at once.
- * - With reduced motion the titles show still and the end is a still picture: no moment is played through.
+ * - Reduced motion goes straight to the combat camera. Phase changes and the end use still pictures.
  *
  * A saved fight opened again mid-phase is shown in that phase: only events of this sitting start a moment.
  */
 import { MOMENTS, SEALS, stageOf, WARDEN, wardenIn, wardenNow } from '../render/wardenStage.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
+import { woundedHealth } from '../systems/keepers.js';
 import { onFrame } from '../core/frameTurn.js';
 
 /** How long a title stays (ms), and how long the end's still picture does where nothing may move. */
@@ -23,14 +24,15 @@ const STILL_END = 2200;
 const GRACE = 450;
 
 /** The seals' marks, for the bar (as wardenModels.js `sealMark` cuts them), in a box 20 across. */
-const MARK_PATH = Object.freeze({
+export const MARK_PATH = Object.freeze({
   stone: 'M6 15V5.5H14V15M3.5 15.5H16.5',
   thorn: 'M10 18V2.5M10 8L14.5 3.5M10 12L5.5 7.5M10 16L14.5 11.5',
   iron: 'M10 1.5V18.5M10 4.6A5.4 5.4 0 1 0 10 15.4A5.4 5.4 0 1 0 10 4.6',
 });
 
 /** Was this fight begun just now? (`e`: the warden as `battle.enemies()` has it.) */
-export const isOpening = (turn, e) => turn <= 1 && e.health === e.maxHealth;
+export const isOpening = (turn, e) => turn <= 1 && (e.health === e.maxHealth
+  || (e.type === WARDEN && e.cracked?.length === SEALS.length && e.health === woundedHealth(e.maxHealth)));
 
 /**
  * The bar's numbers, as shares of the whole (0…100): `fill`, the `ticks` where each phase ends, and the part
@@ -59,6 +61,7 @@ export function bossBar(now, e, show = null) {
  */
 export function createBossStage({ dialog, top, repaint, now, motion = true, sound = () => {} }) {
   let on = false;
+  let keeper = false;
   let first = true; // the stage has not been painted yet this time
   let state = null; // the warden as last seen (wardenNow)
   /** The moment under way: `{ kind, t0, ms, from? }`. */
@@ -100,7 +103,7 @@ export function createBossStage({ dialog, top, repaint, now, motion = true, soun
     const m = { kind, t0: now() + wait, ms, from };
     moment = m;
     const step = () => {
-      if (moment !== m || !on) return;
+      if (moment !== m) return;
       if (now() - m.t0 >= ms) { over(); return; }
       if (motion) { repaint(); onFrame(step); } else setTimeout(step, 60);
     };
@@ -117,7 +120,7 @@ export function createBossStage({ dialog, top, repaint, now, motion = true, soun
   // While it enters, the first press or key is spent on skipping it; once it has fallen, on going on.
   let spent = -Infinity;
   const skip = (e) => {
-    if (!on || !moment || moment.kind === 'change') return;
+    if (!moment || moment.kind === 'change') return;
     if (e.type === 'keydown' && ['Tab', 'Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
     e.preventDefault();
     e.stopPropagation();
@@ -128,7 +131,7 @@ export function createBossStage({ dialog, top, repaint, now, motion = true, soun
   dialog.addEventListener('pointerdown', skip, true);
   window.addEventListener('keydown', skip, true); // (Nothing in the dialog need have the focus yet.)
   // (The click that follows the press that skipped.)
-  dialog.addEventListener('click', (e) => { if (on && now() - spent < 500) { e.preventDefault(); e.stopPropagation(); } }, true);
+  dialog.addEventListener('click', (e) => { if ((on || keeper) && now() - spent < 500) { e.preventDefault(); e.stopPropagation(); } }, true);
 
   function makeBar() {
     bar = node('div', 'boss-bar', top);
@@ -141,13 +144,19 @@ export function createBossStage({ dialog, top, repaint, now, motion = true, soun
   return {
     /** Is this the fight at the stair? */
     get on() { return on; },
-    /** Is the warden entering (nothing can be played yet)? */
-    get entering() { return on && moment?.kind === 'intro'; },
+    /** Both the keepers and the Warden own the first press during the descent. */
+    get entering() { return moment?.kind === 'intro'; },
+    get drop() { return this.entering ? Math.min(1, Math.max(0, (now() - moment.t0) / moment.ms)) : 1; },
 
     /** The scene opens on `battle`. */
-    open(battle) {
-      const e = wardenIn(battle.enemies());
+    open(battle, three = true) {
+      const enemies = battle.enemies();
+      const e = wardenIn(enemies);
       on = !!e;
+      const guard = enemies.find(enemy => ENEMY_TYPES[enemy.type]?.keeper);
+      keeper = three && !!guard;
+      spent = -Infinity;
+      dialog.classList.toggle('is-keeper', keeper);
       dialog.classList.toggle('is-boss', on);
       dialog.classList.remove('is-boss-intro', 'is-boss-end');
       first = true;
@@ -156,9 +165,16 @@ export function createBossStage({ dialog, top, repaint, now, motion = true, soun
       untitle();
       if (bar) bar.hidden = !on;
       state = e ? wardenNow(e, def()) : null;
+      if (keeper && motion && battle.turn() <= 1) {
+        dialog.classList.add('is-boss-intro');
+        begin('intro', 2350);
+        title('intro', 'Keeper of the seal', ENEMY_TYPES[guard.type].name);
+        return;
+      }
       if (!on || !isOpening(battle.turn(), e)) return;
+      if (!motion) return;
       dialog.classList.add('is-boss-intro');
-      begin('intro', motion ? MOMENTS.intro : TITLE_MS.intro);
+      begin('intro', MOMENTS.intro);
       title('intro', 'The cliff stair', def().name, state.names[0]);
       sound([...SEALS.map((_, i) => ({ at: 250 + i * 330, name: 'sealLit', variant: i })), { at: 1250, name: 'wardenRise' }]);
     },
@@ -241,6 +257,7 @@ export function createBossStage({ dialog, top, repaint, now, motion = true, soun
     /** The scene is put away. (How it looks is left till the next `open`: it is still fading out, and nothing may come back into it.) */
     close() {
       on = false;
+      keeper = false;
       moment = null;
       state = null;
       onSkip = null;

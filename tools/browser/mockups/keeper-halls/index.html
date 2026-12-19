@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Everwake — The keepers of the stair</title>
+  <meta name="description" content="Four ideas for staging the three keepers and the Stair-warden. Compare the map, the reveal and the marks left by a victory.">
+  <link rel="icon" href="../../../../favicon.svg">
+  <link rel="stylesheet" href="../../../../css/tokens.css">
+  <link rel="stylesheet" href="gallery.css">
+  <script src="gallery.js" defer></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="stone" viewBox="0 0 24 24"><path d="M4 20h16M8 20V5h8v15"/></symbol>
+    <symbol id="thorn" viewBox="0 0 24 24"><path d="M12 3v18m0-10 6-6m-6 10L5 8m7 11 6-6"/></symbol>
+    <symbol id="iron" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v20"/></symbol>
+    <symbol id="stair" viewBox="0 0 24 24"><path d="M3 20h18M5 16h14M7 12h10M9 8h6M11 4h2"/></symbol>
+    <symbol id="grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4l7-7m-7 7 7 7"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  </svg>
+  <main>
+    <header>
+      <div class="byline">
+        <span class="brand"><span class="symbol"><svg aria-hidden="true"><use href="#stair"/></svg></span>Everwake</span>
+        <span class="series">Encounter studies</span>
+        <button type="button" class="compare" id="toggle"><svg aria-hidden="true"><use href="#grid"/></svg>Compare ideas</button>
+      </div>
+      <div class="heading">
+        <h1>Keepers of the stair</h1>
+        <nav aria-label="Choose a guardian" id="sites"></nav>
+      </div>
+    </header>
+    <section id="focus" aria-label="Selected concept">
+      <div class="spread">
+        <div class="art">
+          <div class="frame">
+            <button type="button" id="reference" aria-label="Enlarge the original phone view" hidden>
+              <img width="780" height="1688" alt="">
+              <span>Current camera</span>
+            </button>
+            <button type="button" id="enlarge" aria-label="Enlarge the illustration">
+              <img id="picture" width="1440" height="900" alt="">
+              <span class="expand"><svg aria-hidden="true"><use href="#expand"/></svg></span>
+              <span id="phoneLabel"></span>
+            </button>
+            <video id="film" controls muted playsinline preload="none" hidden aria-label="Camera move through the encounter"></video>
+          </div>
+          <div class="controls">
+            <div role="group" id="moments" aria-label="Choose a view"></div>
+            <button type="button" id="device" hidden>Phone</button>
+            <button type="button" id="toBattle"><span aria-hidden="true">▶</span> Camera drop</button>
+          </div>
+        </div>
+        <article>
+          <div aria-live="polite" aria-atomic="true">
+            <div class="folio"><span id="direction"></span><span id="favourite">My pick</span></div>
+            <h2 id="title"></h2>
+            <p id="idea"></p>
+          </div>
+          <div id="seals" hidden>
+            <div class="seals-heading"><span>Seals broken</span><span role="group" id="counts" aria-label="Preview the number of broken seals"></span></div>
+            <p id="outcome" aria-live="polite"></p>
+          </div>
+          <div id="story" aria-live="polite">
+            <h3 id="scene"></h3>
+            <p id="detail"></p>
+          </div>
+          <p id="cost"></p>
+        </article>
+      </div>
+      <nav id="directions" aria-label="Choose a concept"></nav>
+    </section>
+    <section id="overview" aria-label="Comparison" hidden>
+      <div class="compare-options">
+        <div class="compare-controls" role="group" aria-label="Compare views">
+          <button type="button" data-sheet="ideas">Four ideas</button>
+          <button type="button" data-sheet="sites">Four guardians</button>
+          <button type="button" data-sheet="map">Map scale</button>
+          <button type="button" data-sheet="cameras">Battle cameras</button>
+        </div>
+        <p id="sheetNote" aria-live="polite"></p>
+      </div>
+      <div id="sheet"></div>
+    </section>
+    <footer>
+      <details>
+        <summary>What I’d try first</summary>
+        <div class="columns">
+          <div><h3>Give each keep a door</h3>
+            <p>Start with the Iron-keeper. Move the guard off the neighbouring hex. Put its mark and the existing threat rating on the grate. Let the player inspect it safely, then choose Fight.</p>
+          </div>
+          <div><h3>Save the descent for the Warden</h3>
+            <p>Use the sealed gate on the cliff. Use Watch to show the first landing, with the Warden six times the wanderer’s height. Only Go down starts the fight. The giant should still be visible to anyone who arrives early.</p>
+          </div>
+          <div><h3>Check the approach</h3>
+            <p>Keep all four pins from day one. Try the door from each direction on a small phone. Check that the player can walk past, read the risk and reach the same ruin after victory. No invisible guard should block a path.</p>
+          </div>
+        </div>
+      </details>
+      <p class="source">Rendered with Everwake’s terrain, figures and seal carvings on the <strong>everwake</strong> seed. The architecture, scale and camera moves are mockups. This gallery runs independently of your game and saves. <a href="overview.webp">View the illustrated summary</a>.</p>
+    </footer>
+    <noscript>Enable JavaScript to browse the studies. The <a href="overview.webp">overview</a> shows all four guardians.</noscript>
+  </main>
+  <dialog id="zoom" aria-label="Enlarged illustration">
+    <button type="button" class="close" aria-label="Close image"><svg aria-hidden="true"><use href="#cross"/></svg></button>
+    <img alt="" width="1440" height="900">
+    <div class="lightbox-bar">
+      <button type="button" aria-label="Previous view" id="previous"><svg aria-hidden="true"><use href="#back"/></svg></button>
+      <span id="legend" aria-live="polite"></span>
+      <button type="button" aria-label="Next view" id="next"><svg aria-hidden="true"><use href="#back"/></svg></button>
+    </div>
+  </dialog>
+</body>
+</html>

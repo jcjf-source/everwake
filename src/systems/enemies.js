@@ -80,6 +80,7 @@ import { DIRECTIONS, hexAdd, hexDistance, hexEquals, hexKey } from '../world/hex
 import { findPath } from '../world/pathfinding.js';
 import { chargeOf, detectRangeOf, eliteOf, enemyMaxHealth, inPack, postOf } from './bands.js';
 import { threatOf } from './threat.js';
+import { inKeep } from './keepers.js';
 
 export { detectRangeOf };
 
@@ -130,17 +131,20 @@ export function createEnemies(spawns = [], world = null) {
     const e = { id, type, home, position: { q: position.q, r: position.r }, health: health ?? maxHealth, maxHealth, mode };
     const elite = world ? eliteOf(world, { type, home, transient, pack }) : null;
     if (elite) e.elite = elite;
-    if (e.health > 0 && byHex.has(hexKey(position))) throw new Error(`hex ${hexKey(position)} is already occupied`);
     if (transient) e.transient = true;
     if (pack !== null) e.pack = pack;
+    if (site) e.site = { q: site.q, r: site.r };
+    // The keeper guards the site from its hall. Its old spawn is free to walk on, even after a reload.
+    if (e.health > 0 && !inKeep(e)) {
+      if (byHex.has(hexKey(position))) throw new Error(`hex ${hexKey(position)} is already occupied`);
+      byHex.set(hexKey(position), e);
+    }
     if (site) {
-      e.site = { q: site.q, r: site.r };
       const key = hexKey(site);
       if (!bySite.has(key)) bySite.set(key, []);
       bySite.get(key).push(e);
     }
     list.push(e);
-    if (e.health > 0) byHex.set(hexKey(position), e);
     nextId = Math.max(nextId, id + 1);
     return e;
   }
@@ -201,11 +205,12 @@ export function createEnemies(spawns = [], world = null) {
         e.position = { q: e.home.q, r: e.home.r };
         e.health = e.maxHealth;
         e.mode = 'idle';
-        byHex.set(hexKey(e.position), e);
+        if (!inKeep(e)) byHex.set(hexKey(e.position), e);
       }
     },
     /** Move `enemy` to `h` (no rules checked here; the AI checks them). */
     moveTo(enemy, h) {
+      if (inKeep(enemy)) return;
       byHex.delete(hexKey(enemy.position));
       enemy.position = { q: h.q, r: h.r };
       byHex.set(hexKey(h), enemy);
@@ -234,7 +239,7 @@ export function createEnemies(spawns = [], world = null) {
         e.position = { q, r };
         e.health = health;
         e.mode = mode;
-        if (health > 0) byHex.set(hexKey(e.position), e);
+        if (health > 0 && !inKeep(e)) byHex.set(hexKey(e.position), e);
       }
     },
   };
@@ -247,7 +252,8 @@ const ENEMY_MODES = Object.freeze(['idle', 'hunting', 'returning']);
 /**
  * Rebuild the live roster from its save form, over the world's generated
  * `spawns` (which give each enemy its type and home). Every spawn must be
- * listed exactly once; living enemies must stand on distinct walkable map
+ * listed exactly once. Keepers retain their spawn coordinates inside a keep.
+ * Other living enemies must stand on distinct walkable map
  * hexes outside the sanctuary ward, with no more than their maximum health
  * (their home tier's, G10). Transient enemies need ids no spawn
  * uses, a known type and a home on walkable ground outside the ward. Never
@@ -278,7 +284,9 @@ export function restoreEnemies(data, spawns, world) {
     if (states.has(id)) return { ok: false, error: `enemy ${id} is listed twice` };
     if (!ENEMY_MODES.includes(mode)) return { ok: false, error: `enemy ${id} has unknown mode ${mode}` };
     if (health < 0 || health > enemyMaxHealth(world, { type: spawn.type, home: spawn, site: spawn.site, pack: spawn.pack })) return { ok: false, error: `enemy ${id} has impossible health ${health}` };
-    if (health > 0) {
+    if (inKeep(spawn)) {
+      if (!hexEquals(spawn, { q, r })) return { ok: false, error: `keeper ${id} is away from its keep` };
+    } else if (health > 0) {
       const problem = standOk(id, q, r);
       if (problem) return { ok: false, error: problem };
     }

@@ -206,7 +206,10 @@ test('a new game puts every enemy at home, unaware, at full health', () => {
     const base = Math.round((ENEMY_TYPES[e.type].health + tierDefOf(w, s).health) * (e.site ? GUARD.health : e.pack !== undefined ? PACK.health : 1));
     assert.equal(e.health, ownNumbers(e.type) ? ENEMY_TYPES[e.type].health : rankedHealth(base, e.elite), 'full health for its home tier (G10), an elite\'s share more');
     assert.equal(e.maxHealth, e.health);
-    assert.equal(game.enemies.at(s), e);
+    if (ENEMY_TYPES[e.type].keeper && e.site) {
+      assert.equal(game.enemies.at(s), null, 'keepers leave the exterior hex free');
+      assert.deepEqual(game.enemies.holding(e.site), [e]);
+    } else assert.equal(game.enemies.at(s), e);
   }
 });
 
