@@ -73,7 +73,7 @@ import { startBattle } from './battleFlow.js';
 import { SITE_TERMS, termsInForce } from '../data/battleModifiers.js';
 import { toolsOf } from './tools.js';
 import { heartStateOf } from './heartfall.js';
-import { keepersOf } from './keepers.js';
+import { crackedSeals, inKeep, keeperMark, keepersOf, sealsOf } from './keepers.js';
 import { countryDef } from '../data/countries.js';
 import { isWalkedInto, enterInterior, insideKindOf } from './interior.js';
 
@@ -114,7 +114,7 @@ export function poiState(game, h) {
     ...keeperAt(game, poi),
     // A pass is held by its guardian until it is opened.
     // (`foot`: where its stair comes up to it, so its model can face that way.)
-    ...(POI_TYPES[poi.type].effect === 'pass' ? { held: poi.uses - used > 0, foot: game.world.pass?.foot ?? null } : {}),
+    ...(POI_TYPES[poi.type].effect === 'pass' ? { held: poi.uses - used > 0, foot: game.world.pass?.foot ?? null, cracked: crackedSeals(game), seals: sealsOf(game) } : {}),
     // Heartfall: a field's heart, by its kind, and how its Heart is now (sleeping, lit or blazing: systems/heartfall.js).
     ...(poi.type === 'anomaly' ? { kind: game.world.anomalyFieldAt?.(poi)?.kind ?? null, heart: heartStateOf(game) } : {}),
     // A cave that is walked into when it is used (systems/interior.js): its button says Enter.
@@ -136,20 +136,22 @@ function walkedOf(game, poi) {
 
 /**
  * `{ guard: { id, type, elite, health, maxHealth, threat, masters } }` for a site whose guard stands on
- * mapped ground, else `{}`. `masters`: beating it would let a technique be mastered (systems/deck.js:
+ * mapped ground, else `{}`. A keeper is known once its gate is mapped.
+ * `masters`: beating it would let a technique be mastered (systems/deck.js:
  * there is room for one more).
  */
 function guardOf(game, poi) {
   const e = siteGuards(game, poi)[0];
-  if (!e || !game.memory?.isKnown?.(e.position)) return {};
+  if (!e || !game.memory?.isKnown?.(inKeep(e) ? poi : e.position)) return {};
   // `terms`: what the place does to the fight (data/battleModifiers.js), told before it is chosen.
   return { guard: { id: e.id, type: e.type, elite: e.elite ? [...e.elite] : null, health: e.health, maxHealth: e.maxHealth, threat: threatOf(game, e), pouch: (game.player.pouch ?? []).reduce((n, c) => n + c.charges, 0), masters: canGrowMastery(game), terms: termsInForce(SITE_TERMS[poi.type] ?? [], toolsOf(game)) } };
 }
 
-/** `{ keeper: type }` for a keep whose keeper of the stair's seals still stands (systems/keepers.js), else `{}`. */
+/** A keep retains its architecture after the seal above its door has broken. */
 function keeperAt(game, poi) {
-  const e = keepersOf(game).find((k) => k.health > 0 && k.site.q === poi.q && k.site.r === poi.r);
-  return e ? { keeper: e.type } : {};
+  if (poi.type !== 'ruins') return {};
+  const e = keepersOf(game).find((k) => k.site.q === poi.q && k.site.r === poi.r);
+  return e ? { hall: keeperMark(e.type), ...(e.health > 0 ? { keeper: e.type } : {}) } : {};
 }
 
 /** The `discovered` event for `poi`, drawing its site event first (W05). */

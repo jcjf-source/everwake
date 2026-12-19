@@ -534,12 +534,12 @@ test('the pass is known from the first day: pinned on the map with its hint, and
   assert.ok(game.memory.isSighted(at) && !game.memory.isKnown(at));
   const told = game.log.find((e) => e.type === 'discovered' && e.poi === 'pass');
   assert.ok(told.known && told.sighted);
-  assert.match(describeEvent(told), /^The old road ends at The cliff stair \(pass\) · \d+ hexes north-east · A stair cut down into the cliff, and something standing on it\.$/);
+  assert.match(describeEvent(told), /^The old road ends at The cliff stair \(pass\) · \d+ hexes north-east · Three seals over a door cut into the cliff\.$/);
   assert.match(poiText.journalText(game.journal.entries.find((e) => e.poi === 'pass')), /^Known from the first day: The cliff stair \(pass\)/);
   const s = poiState(game, at);
   assert.equal(s.held, true);
-  assert.equal(poiText.describePoi(s), 'The cliff stair (pass) · held · A stair cut down into the cliff, and something standing on it.');
-  assert.deepEqual(siteModel(s), { key: 'pass', lit: 1, dim: false, centred: true, guardian: 'stairWarden', face: world.pass.foot });
+  assert.equal(poiText.describePoi(s), 'The cliff stair (pass) · held · Three seals over a door cut into the cliff.');
+  assert.deepEqual(siteModel(s), { key: 'gate:stair:sealed:thorn:iron', lit: 1, dim: false, centred: true, face: world.pass.foot });
   // It can't be used from afar, and the save keeps the pin.
   assert.equal(checkInteract(game, at).reason, 'unexplored');
   const back = roundTrip(game);
@@ -640,7 +640,7 @@ test('beating the warden opens the pass for good: its relic, a technique, the op
   const s = poiState(game, at);
   assert.equal(s.held, false);
   assert.equal(poiText.describePoi(s), 'The cliff stair (pass) · open · An empty stair, going down into the dark.');
-  assert.deepEqual(siteModel(s), { key: 'passOpen', lit: 0, dim: false, centred: true, guardian: null, face: game.world.pass.foot });
+  assert.deepEqual(siteModel(s), { key: 'gate:stair:open:stone:thorn:iron', lit: 0, dim: false, centred: true, face: game.world.pass.foot });
   assert.equal(checkInteract(game, at).reason, 'spent');
   assert.match(poiText.journalText(game.journal.entries.find((e) => e.type === 'passOpened')), /^Opened The cliff stair \(pass\): its warden has fallen$/);
   const after = roundTrip(game);

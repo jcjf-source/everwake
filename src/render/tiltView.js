@@ -101,6 +101,7 @@ export function makeHeightAt(has, tileAt, fog, unknownHeight = UNKNOWN_HEIGHT) {
  * @typedef {{
  *   kind: 'tilt', cam: {x:number,y:number,zoom:number}, zoom: number,
  *   cx: number, cy: number, P: number, width: number, height: number,
+ *   lens?: {foot: number, convergence: number},
  *   size: number, originX: number, originY: number,
  *   heightAt: (h:{q:number,r:number}) => number,
  *   toScreen: (h:{q:number,r:number}) => {x:number,y:number},
@@ -110,7 +111,7 @@ export function makeHeightAt(has, tileAt, fog, unknownHeight = UNKNOWN_HEIGHT) {
  */
 
 /**
- * @param {{x:number,y:number,zoom:number}} cam
+ * @param {{x:number,y:number,zoom:number,cy?:number,angle?:number,squash?:number,perspective?:number}} cam
  * @param {number} width
  * @param {number} height
  * @param {(h:{q:number,r:number}) => number} [heightAt] tile top height (world units)
@@ -123,7 +124,7 @@ export function createTiltView(cam, width, height, heightAt = () => 0, has = () 
     cam: { x: cam.x, y: cam.y, zoom: cam.zoom },
     zoom: cam.zoom,
     cx: width / 2,
-    cy: height / 2,
+    cy: cam.cy ?? height / 2,
     // How far the map is turned about the camera centre, and its cosine and sine.
     angle: cam.angle ?? 0,
     ca: Math.cos(cam.angle ?? 0),
@@ -154,7 +155,15 @@ export function project(view, wx, wy, z = 0) {
   const d = Math.max(view.P * MIN_DEPTH, view.P - Y);
   const s = view.P / d;
   const sq = view.squash ?? TILT_SQUASH;
-  return { x: view.cx + X * s, y: view.cy + (Y * sq - z * view.zoom) * s, s };
+  const y = view.cy + (Y * sq - z * view.zoom) * s;
+  // Looking up from the floor makes the verticals converge. The line at the
+  // wanderer's feet stays fixed. glCamera applies this same transform in clip space.
+  if (view.lens) {
+    const { foot, convergence } = view.lens;
+    const k = 1 + (foot - y) * convergence;
+    return { x: view.cx + X * s / k, y: foot + (y - foot) / k, s: s / k };
+  }
+  return { x: view.cx + X * s, y, s };
 }
 
 /**
@@ -189,6 +198,13 @@ export function hexTopCentre(view, h) {
  * horizon. Inverse of `project`.
  */
 export function unproject(view, sx, sy, z = 0) {
+  if (view.lens) {
+    const { foot, convergence } = view.lens;
+    const scale = 1 + (sy - foot) * convergence;
+    if (scale <= 0) return null;
+    sx = view.cx + (sx - view.cx) / scale;
+    sy = foot + (sy - foot) / scale;
+  }
   const k = (sy - view.cy) / view.P;
   const sq = view.squash ?? TILT_SQUASH;
   if (sq + k <= 1e-6) return null;

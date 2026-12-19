@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Behind the great doors
+- The Stone-keeper waits beside a siege ram, the Thorn-keeper stands among the roots of a chapel and the Iron-keeper holds an armoury. Approach the gate to look inside. You can check your pack or turn back before you commit to the fight.
+- Watch the Stair-warden from the head of the stair. The three marks above the door show which seals you have broken. Two open the way and the third wounds the Warden.
+- The camera drops to boot height for all four fights. Press or tap to skip the descent. Reduced motion starts at the low angle.
+
 ### The sim bots sing
 - **The expedition bots follow calls.** In good health they walk to a wonder they've heard, through the mist, and play it by its answer (so faster than a player). They sing a fight song before a hard fight, and Hartstride, Reedveil or Nightbloom with a voice to spare. They weigh the costs on the pieces the wonders leave. `npm run sim` reports wonders answered, songs and voices, songs sung, fights under a song and the pieces left; `--baseline` compares them.
 - **The battle lab** (`sim:battles -- --riders`) measures the fight songs, each verse and Starfire on the Gambler's knuckle, and gives the pieces the land made their slot rows.

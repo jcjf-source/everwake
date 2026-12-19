@@ -65,6 +65,7 @@ import { cardPicture, createCardFace } from './cardFace.js';
 import { cardFaceOf } from './eventText.js';
 import { createBattleHand } from './battleHand.js';
 import { createBossStage } from './bossStage.js';
+import { giantView, onGiant, sidePlates } from '../render/giantBattle.js';
 import { createFrameGate } from '../core/frameGate.js';
 import { onFrame } from '../core/frameTurn.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
@@ -140,6 +141,9 @@ export function createBattlePanel(el, handlers, report) {
   let plateOver = Infinity;
   /** Which enemy id stands in each place of the picture. Held still while effects play. */
   let slots = [];
+  // The hall stays in view through the last blow, even if a hunter joined
+  // the encounter and outlives the keeper.
+  let guardian = null;
   /** The last picture drawn from a live battle, shown on while its last blow plays out. */
   let frozen = null;
   /** The last living enemies seen before an action (so a freshly slain foe stays visible while its fall plays). */
@@ -217,7 +221,7 @@ export function createBattlePanel(el, handlers, report) {
     if (ambientDue(at, fps)) {
       try {
         const ws = handlers.scene?.()?.weatherState?.();
-        gl.render(now() / 1000, ws === undefined ? undefined : ws);
+        gl.render(now() / 1000, lastView?.giant?.hall ? null : ws);
       } catch (err) { report(err, 'Render failed'); }
     }
     onFrame(breathe);
@@ -229,6 +233,7 @@ export function createBattlePanel(el, handlers, report) {
    */
   function syncSlots(enemies) {
     const ids = enemies.map((e) => e.id);
+    if (!slots.length && guardian) slots.push(guardian.id);
     slots = slots.map((id) => (ids.includes(id) || (fx && id !== null) ? id : null));
     for (const id of ids) {
       if (slots.includes(id)) continue;
@@ -273,7 +278,9 @@ export function createBattlePanel(el, handlers, report) {
     // (A short scene's small hexes leave more than a hex's width between two who stand alone.)
     row.unshift(spotOf(LINEUP_PLAYER).x);
     const gap = Math.min(...row.slice(1).map((x, i) => Math.abs(x - row[i])));
-    const width = Math.min(PLATE_MAX, Math.max(PLATE_EASY, Math.round(s * Math.sqrt(3) * 0.96)), Math.max(PLATE_MIN, Math.floor(gap - 5)));
+    const sides = view.giant?.sides;
+    const width = sides ? Math.min(PLATE_MAX, Math.floor(view.width * 0.235))
+      : Math.min(PLATE_MAX, Math.max(PLATE_EASY, Math.round(s * Math.sqrt(3) * 0.96)), Math.max(PLATE_MIN, Math.floor(gap - 5)));
     // When the front rank is closer together than its health bars, stacking
     // the bars would run them into the pouch. Spread them over the fan instead.
     const spread = hand.phone && slots.length <= 3 && gap < width + 5;
@@ -293,7 +300,7 @@ export function createBattlePanel(el, handlers, report) {
     const raised = (names) => raisesOf(heads.map((h) => ({ ...h, nameHalf: names ? h.name : 0 })), emblemBase(s), (x, half) => topRoomAt(tops, x, half));
     // (A name too long for its line takes two.)
     const lines = (h) => (h.long > width * reach * 2 ? 2 : 1);
-    let low = heads.some((h) => h.lift > h.y - 18 * lines(h) - topRoomAt(tops, h.x, h.name));
+    let low = !!view.giant || heads.some((h) => h.lift > h.y - 18 * lines(h) - topRoomAt(tops, h.x, h.name));
     let up = raised(!low);
     if (!low && !up.clear) { low = true; up = raised(false); }
     raises = new Map(heads.map((h, i) => [h.id, up.ups[i]]));
@@ -312,12 +319,19 @@ export function createBattlePanel(el, handlers, report) {
       const c = spotOf(at);
       const sc = c.s ?? 1;
       // (The Stair-warden stands alone: on a small screen its plate may run on to the right, so what it will do is one line.)
-      node.style.width = `${node !== el.you && boss.on ? Math.max(width, el.canvas.clientHeight < 480 ? 150 : 108) : width}px`;
+      const plateWidth = node !== el.you && boss.on && !sides && slots.length === 1 ? Math.max(width, el.canvas.clientHeight < 480 ? 150 : 108) : width;
+      node.style.width = `${plateWidth}px`;
       node.classList.toggle('is-narrow', width < PLATE_NARROW);
+      if (sides) {
+        const left = node === el.you ? 10 : view.width - width - 10;
+        const top = Math.max(topRoomAt(tops, left + width / 2, width / 2) + 4, plateFloor - tall(node) - 24);
+        node.style.transform = `translate(${left}px, ${Math.round(top)}px)`;
+        return;
+      }
       // Under the hex: a tilted hex is shallower on screen (scaled by perspective depth).
-      const under = s * sc * (view.kind === 'tilt' ? 0.56 : 1.02);
+      const under = view.giant ? 12 : s * sc * (view.kind === 'tilt' ? 0.56 : 1.02);
       const x = spread ? (row[0] + row.at(-1)) / 2 + (i + 1 - slots.length / 2) * (width + 5) : c.x;
-      const left = Math.round(x - width / 2);
+      const left = view.giant ? Math.round(Math.max(4, Math.min(view.width - plateWidth - 4, x - plateWidth / 2))) : Math.round(x - width / 2);
       const down = Math.round(c.y + under);
       let top = down;
       if (spread) top = Math.min(down, plateFloor - tall(node));
@@ -452,10 +466,22 @@ export function createBattlePanel(el, handlers, report) {
       lastView = over && lastStair ? lastStair.view : stairView(lastView, data.ground, width, height, fit(topRoom() + 4, height * 0.14), fit(height - cover - PLATE_ROOM * (height < 480 ? 0.3 : 0.55), height * 0.72), stage.near);
       lastStair = { stage, view: lastView };
     }
+    if (g && guardian && !(over && lastStair)) {
+      const enemy = data.enemies.find(e => e.id === guardian.id) ?? guardian;
+      const sides = slots.length === 1 && sidePlates(width, height);
+      const top = (sides || height < 640 ? topRoom() : Math.max(topRoom(), ...tops.map(t => t.bottom))) + 7;
+      const room = sides ? 8 : stage && slots.length === 1 ? Math.max(60, plateRoom - 18) : plateRoom;
+      const foot = height - cover - room - 8;
+      const company = slots.slice(1).map((_, i) => lineupHex(i + 1));
+      lastView = giantView(lastView, LINEUP_PLAYER, lineupHex(0), enemy, top, foot, boss.drop, company, stage?.ended ? stage.near : 0);
+      if (stage) lastStair = { stage, view: lastView };
+    }
     placePlates(lastView, tops);
     // A plate grown past its room (an intent on three lines, a row more of statuses) would run under the belt or the bar:
     // the line is lifted to clear it, for the rest of the fight. (Where the line can go no higher, lifting changes nothing, and is left.)
-    if (plateDirty) {
+    // During the camera drop the plates are hidden and the actors start
+    // below the controls. Only their settled positions measure the needed room.
+    if (plateDirty && !boss.entering && !lastView.giant?.sides) {
       const top = el.canvas.getBoundingClientRect().top;
       const low = Math.max(0, ...[el.you, ...plates.values()].filter((n) => !n.hidden).map((n) => n.getBoundingClientRect().bottom - top));
       const over = Math.ceil(low - (height - cover - PLATE_GAP));
@@ -463,7 +489,7 @@ export function createBattlePanel(el, handlers, report) {
     }
     drawBattle(ctx, {
       width, height, view: lastView, tops, raises, ...data, tileAt, slots, hovered, aim: rim,
-      horizon: data.inside ? null : horizon(data.ground.country, width, height),
+      horizon: data.inside || lastView.giant?.hall ? null : horizon(data.ground.country, width, height),
       tiles: g ? lineupTiltGround(lastView, line) : lineupGround(lastView, width, height, line),
       gl: g, t: now() / 1000, motion, stage,
       weatherState: g?.hasWeather ? (data.weatherStateFn?.() ?? null) : null,
@@ -726,6 +752,7 @@ export function createBattlePanel(el, handlers, report) {
       node.dataset.enemy = e.type;
       node.dataset.intent = e.intent ?? '';
       node.dataset.type = e.type;
+      node.classList.toggle('is-warden', e.id === guardian?.id && boss.on);
       if (e.rank) node.dataset.elite = e.rank; else delete node.dataset.elite;
       node.toggleAttribute('data-open', !!e.open);
       node.toggleAttribute('data-heavy', !!e.heavy);
@@ -739,7 +766,7 @@ export function createBattlePanel(el, handlers, report) {
         losing: hit ? hit.damage : 0, after: hit ? hit.after : null, lethal: !!hit?.lethal,
       });
     }
-    if (boss.on) { const f = foes[enemies[0]?.id]; boss.bar(handlers.scene().battle, f && (f.sum || f.damage > 0) ? f : null); }
+    if (boss.on) { const f = foes[guardian?.id]; boss.bar(handlers.scene().battle, f && (f.sum || f.damage > 0) ? f : null); }
     plateDirty = true;
     heights.clear();
   }
@@ -1035,7 +1062,8 @@ export function createBattlePanel(el, handlers, report) {
     if (i < 0 || !lastView) return null;
     const r = el.canvas.getBoundingClientRect();
     const c = hexToScreen(lastView, lineupHex(i));
-    return { clientX: r.left + c.x, clientY: r.top + c.y };
+    const lift = lastView.giant && (i === 0 || plates.get(id)?.dataset.type === guardian.type) ? lastView.giant.figH * 0.48 : 0;
+    return { clientX: r.left + c.x, clientY: r.top + c.y - lift };
   }
 
   /** The battle's end has been shown: hand back. */
@@ -1292,6 +1320,12 @@ export function createBattlePanel(el, handlers, report) {
   const hexOf = (e) => {
     if (!lastView || !handlers.scene()) return null;
     const p = eventToCanvasPoint(e, el.canvas.getBoundingClientRect());
+    if (lastView.giant) {
+      const foe = foeNear(e);
+      if (!foe) return LINEUP_PLAYER;
+      const at = lineupHex(slots.indexOf(foe.id));
+      return { q: Math.round(at.q), r: Math.round(at.r) };
+    }
     return screenToHex(lastView, p.x, p.y);
   };
   /**
@@ -1312,11 +1346,19 @@ export function createBattlePanel(el, handlers, report) {
       const i = slots.indexOf(foe.id);
       if (i < 0) continue;
       // A small phone may spread the health bars beyond their figures.
-      if (hand.phone) {
+      if (hand.phone || lastView.giant) {
         const box = plates.get(foe.id)?.getBoundingClientRect();
         if (box && e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom) return foe;
       }
       const c = hexToScreen(lastView, lineupHex(i));
+      if (lastView.giant) {
+        const dx = Math.abs(x - c.x);
+        const reach = Math.max(28, lastView.giant.playerH * 1.4);
+        const hit = foe.type === guardian.type ? onGiant(lastView, c, x, y)
+          : dx <= reach && y > c.y - reach * 1.35 && y <= c.y + 12;
+        if (hit && dx < near) { near = dx; best = foe; }
+        continue;
+      }
       const dx = Math.abs(x - c.x);
       const dy = y - c.y;
       const onIt = dx <= s * 0.95 && dy >= -s * 1.2 && dy <= s * 1.1 + plateRoom;
@@ -1480,7 +1522,9 @@ export function createBattlePanel(el, handlers, report) {
         el.dialog.showModal();
         hand.start();
         const openBattle = handlers.scene().battle;
-        boss.open(openBattle);
+        guardian = openBattle.enemies().find(e => ENEMY_TYPES[e.type]?.guardian || ENEMY_TYPES[e.type]?.keeper) ?? null;
+        el.dialog.classList.toggle('has-guardian-company', !!guardian && openBattle.enemies().length > 1);
+        boss.open(openBattle, !!terrain3d());
         const intro = openingSounds(openBattle);
         if (intro.length) handlers.onSound?.(intro);
       }

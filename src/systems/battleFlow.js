@@ -96,7 +96,7 @@ import { createEnemyReaction } from './enemies.js';
 import { chargeOf, enemyAttackOf } from './bands.js';
 import { raiseWake, settleWake } from './wake.js';
 import { GUARDIAN, KEEPERS, WAKE } from '../data/expeditionTuning.js';
-import { crackedSeals, sealsOf } from './keepers.js';
+import { crackedSeals, inKeep, sealsOf } from './keepers.js';
 import { claimTrophy } from './lords.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { createConditionReaction, defeat, playerStats, coverAt } from './combat.js';
@@ -136,7 +136,7 @@ export function battleEnemiesFor(game, engaged) {
   const ids = new Set(engaged.map((e) => e.id));
   const p = game.player.position;
   return game.enemies.list.filter((e) => e.health > 0
-    && (ids.has(e.id) || (e.mode === 'hunting' && hexDistance(e.position, p) <= BATTLE_JOIN_RANGE)));
+    && (ids.has(e.id) || (!inKeep(e) && e.mode === 'hunting' && hexDistance(e.position, p) <= BATTLE_JOIN_RANGE)));
 }
 
 /**
@@ -435,6 +435,8 @@ export function endBattle(game, turnEvents = []) {
     const foe = game.enemies.list.find((x) => x.id === e.id);
     if (!foe || foe.health <= 0) continue;
     if (e.health <= 0) {
+      // The keeper's old spawn is only its save identity. The fight and its spoils belong to the keep.
+      const fallenAt = inKeep(foe) ? foe.site : foe.position;
       if (isHound(game, foe)) hound = true;
       if (foe.site) master = true;
       if (foe.transient && !ENEMY_TYPES[foe.type].hunter) slain += 1;
@@ -445,7 +447,7 @@ export function endBattle(game, turnEvents = []) {
       for (const [id, n] of Object.entries(taken)) loot[id] = (loot[id] ?? 0) + n;
       // What it was, for the report's toughest foe (systems/expedition.js): its rank, and whether it held a site or a pass.
       events.push({
-        type: 'enemyDefeated', id: foe.id, enemy: foe.type, at: copy(foe.position), loot: taken, battle: true,
+        type: 'enemyDefeated', id: foe.id, enemy: foe.type, at: copy(fallenAt), loot: taken, battle: true,
         affixes: [...(e.affixes ?? [])], guard: !!foe.site, guardian: !!ENEMY_TYPES[foe.type].guardian, maxHealth: e.maxHealth,
         ...(ENEMY_TYPES[foe.type].keeper ? { keeper: true } : {}),
         ...(ENEMY_TYPES[foe.type].lord ? { lord: true } : {}),
@@ -455,11 +457,12 @@ export function endBattle(game, turnEvents = []) {
       // A country's lord (systems/lords.js): its trophy is the wanderer's for good.
       const trophy = ENEMY_TYPES[foe.type].lord ? claimTrophy(game, foe.type, foe.position) : null;
       if (trophy) events.push(trophy);
-      const full = packFullEvent(left, foe.position);
+      const full = packFullEvent(left, fallenAt);
       if (full) events.push(full);
       // G12: a card it carried goes into the pouch (after the battle's charges are back), or is left behind.
-      if (card) events.push(findCard(game, card, { at: copy(foe.position), enemy: foe.type }));
-    } else if (ENEMY_TYPES[foe.type].guardian) {
+      if (card) events.push(findCard(game, card, { at: copy(fallenAt), enemy: foe.type }));
+    } else if (ENEMY_TYPES[foe.type].guardian || (foe.transient && ENEMY_TYPES[foe.type].keeper)) {
+      // A Hollow Coin's extra keeper cannot follow us out through the gate.
       game.enemies.remove(foe);
     } else {
       foe.health = e.health;

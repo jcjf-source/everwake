@@ -45,7 +45,14 @@ function bounds(geo, moved = null) {
 test('every enemy type and every kind of site has a model', () => {
   for (const id of ENEMY_TYPE_IDS) assert.ok(MODEL_KEYS.includes(id), id);
   for (const type of POI_TYPE_IDS) {
-    for (const left of [0, 1]) assert.ok(MODEL_KEYS.includes(siteModel(site(type, 0, 0, { left })).key), `${type} left ${left}`);
+    for (const left of [0, 1]) {
+      const { key } = siteModel(site(type, 0, 0, { left }));
+      if (type === 'pass') {
+        const model = buildModel(key);
+        assert.ok(model.attributes.position.count > 0, key);
+        model.dispose();
+      } else assert.ok(MODEL_KEYS.includes(key), `${type} left ${left}`);
+    }
   }
   assert.ok(MODEL_KEYS.includes('player') && MODEL_KEYS.includes('sanctuary'));
 });

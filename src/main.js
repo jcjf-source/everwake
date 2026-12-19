@@ -34,13 +34,14 @@ async function boot() {
     import('./systems/keepers.js'), import('./systems/deck.js'), import('./systems/wanderer.js'), import('./systems/ledger.js'),
     import('./systems/saga.js'), import('./ui/sagaText.js'), import('./data/ledger.js'), import('./ui/crossingVeil.js'), import('./ui/prologue.js'),
     import('./ui/newWorldPanel.js'), import('./data/wanderer.js'), import('./ui/journalAgenda.js'), import('./ui/mapKeys.js'),
-    import('./ui/wildsongPanel.js'), import('./ui/wildsongText.js'),
+    import('./ui/wildsongPanel.js'), import('./ui/wildsongText.js'), import('./ui/keeperHall.js'),
     import('./render/wonderArt.js'), import('./render/wonderView.js'),
   ]);
   loading.to(0.1, 'Waking the land…');
   const tuning = await import('./data/expeditionTuning.js');
   const { createFrameGate } = await import('./core/frameGate.js');
   const { atFrameEnd, onFrame } = await import('./core/frameTurn.js');
+  const { inKeep, keepersOf, sealsOf, wardenHealth } = await import('./systems/keepers.js');
   const { createQualityController, createFrameGovernor, QUALITY_MODES } = await import('./core/quality.js');
   WORLD_RADIUS = tuning.WORLD.radius;
   const WAKESTORM_WARN = tuning.WAKESTORM.warn;
@@ -742,7 +743,7 @@ async function boot() {
   });
   /** Enemies in sight, as the renderer draws them. */
   const visibleEnemies = () => game.enemies.list
-    .filter((e) => e.health > 0 && memory.isVisible(e.position))
+    .filter((e) => e.health > 0 && !inKeep(e) && memory.isVisible(e.position))
     .map((e) => ({ id: e.id, position: e.position, type: e.type, health: e.health, maxHealth: e.maxHealth, intent: enemyIntent(game, e), elite: enemyText.rankId(e.elite) }));
   // What can be done right here (ui/contextActions.js): combat, consumables,
   // POIs, then resource nodes in reach; nothing while travelling.
@@ -1723,7 +1724,7 @@ async function boot() {
     if (game.expedition.status !== 'active') return null;
     if (sceneEvent(game)?.id === 'stairWarden') return battleTrackOf([{ type: 'stairWarden' }]);
     const at = player.position;
-    return battleTrackOf(game.enemies.list.filter((e) => e.health > 0 && hexDistance(e.position, at) <= (e.mode === 'hunting' ? 4 : 2)));
+    return battleTrackOf(game.enemies.list.filter((e) => e.health > 0 && !inKeep(e) && hexDistance(e.position, at) <= (e.mode === 'hunting' ? 4 : 2)));
   }
   function showMusicMood() {
     const x = game.expedition;
@@ -1931,7 +1932,14 @@ async function boot() {
     if (sceneWaits() && !eventPanel.open && !document.querySelector('dialog[open]')) {
       travel.stop({ silent: true });
       flushSave();
-      eventPanel.show();
+      const event = sceneEvent(game);
+      if (event?.id === 'stairWarden' && !scenePick(game) && !spareOffer(game)) {
+        keeperHall.show(poiState(game, game.scene.at), {
+          health: wardenHealth(game, ENEMY_TYPES.stairWarden.health),
+          available: optionsOf(event, eventContextOf(game))[0].available,
+          watch: event.options[1].outcomes[0].text,
+        });
+      } else eventPanel.show();
     }
     if (eventPanel.open && sceneEvent(game)?.options.length > 1) hints.once('scene', hintText.HINTS.scene);
     if (eventPanel.open && scenePick(game)?.pool === 'technique') hints.once('technique', hintText.HINTS.technique);
@@ -2347,6 +2355,10 @@ async function boot() {
         // option; the action is still validated by the turn pipeline.
         const option = contextOptions()[index];
         if (!option || crossingCave) return;
+        if (option.kind === 'interact' && option.o.keeper && option.o.guard) {
+          keeperHall.show(option.o);
+          return;
+        }
         // Going into a cave, or coming out of one, is done in the dark of its crossing (ui/caveVeil.js).
         if ((option.kind === 'interact' && option.o.enters && !option.o.guard) || option.kind === 'leave') { crossCave(option); return; }
         takeOption(option);
@@ -2509,7 +2521,35 @@ async function boot() {
    * Where the scene in front of the player is, for its picture and heading (ui/sceneBanner.js,
    * ui/eventText.js placeKicker): the kind of place, its name, the ground it stands on and the Wake's band.
    */
-  const [{ createSceneBanner }, { POI_TYPES }] = await Promise.all([import('./ui/sceneBanner.js'), import('./data/pois.js')]);
+  const [{ createSceneBanner }, { POI_TYPES }, { createKeeperHall }] = await Promise.all([
+    import('./ui/sceneBanner.js'), import('./data/pois.js'), import('./ui/keeperHall.js'),
+  ]);
+  // Re-read the guard and the options after preparing. Equipment changes still
+  // use the ordinary Pack, including any world turns and interruptions they cost.
+  const atKeep = site => contextOptions().find(({ kind, o }) => kind === 'interact'
+    && o.guard?.id === site.guard.id && o.keeper === site.keeper && hexEquals(o.at, site.at));
+  const keeperHall = createKeeperHall(document.getElementById('keeper-hall'), {
+    motion, world: () => world, refresh,
+    createGl: gl && ((canvas, onRestore) => glArt.createGlTerrain(canvas, { motion, onRestore, quality: quality.profile })),
+    light: (at, width, height) => ({
+      turn: game.clock.turn, weather: skyNow(), wakeBand: bandIndexOf(game), horizon: horizon(world.countryAt(at), width, height),
+    }),
+    enter: () => sfx?.play('ruinIn'),
+    choose: sceneChoose,
+    challenge(site) {
+      const option = atKeep(site);
+      if (option) takeOption(option);
+      else refresh();
+    },
+    pack(site) {
+      inventoryPanel.open();
+      document.getElementById('pack-dialog').addEventListener('close', () => {
+        if (fieldBlocked() || falling || game.expedition.status !== 'active') return;
+        const option = atKeep(site);
+        if (option) keeperHall.show(option.o, null, true);
+      }, { once: true });
+    },
+  });
   function scenePlace() {
     const sc = game.scene;
     // (With no scene, a found card that needs room in the pouch: where it was found, in a place or on a body.)
@@ -2670,6 +2710,7 @@ async function boot() {
   applyQuality = (prof) => {
     gl?.setQuality?.(prof);
     battlePanel?.setQuality?.(prof);
+    keeperHall.setQuality(prof);
     surface.requestRepaint();
     if (!gl?.hasWeather) sky.requestRepaint();
     syncQualityButtons();
@@ -2914,8 +2955,8 @@ async function boot() {
 
   // The atlas uses the live memory for both scales. No explored map or
   // landmark coordinates are duplicated in saves.
-  const [bearings, atlas, { keepersOf, sealsOf }] = await Promise.all([
-    import('./ui/bearings.js'), import('./ui/atlas.js'), import('./systems/keepers.js'),
+  const [bearings, atlas] = await Promise.all([
+    import('./ui/bearings.js'), import('./ui/atlas.js'),
   ]);
   const trail = atlas.createTrail(qualityStorage);
   const trailBox = document.getElementById('trail');

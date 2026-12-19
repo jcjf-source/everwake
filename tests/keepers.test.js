@@ -20,6 +20,7 @@ import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { enemyAttackOf, enemyMaxHealth, eliteOf } from '../src/systems/bands.js';
 import { keepersOf, sealsOf, spareSealBroken, wardenHealth, keepsHeld, isKeeper } from '../src/systems/keepers.js';
 import { poiState } from '../src/systems/pois.js';
+import { gainRelic } from '../src/systems/relics.js';
 import { sceneEvent } from '../src/systems/sites.js';
 import { optionsOf, eventContextOf, missingFor } from '../src/systems/events.js';
 import { questsDone } from '../src/systems/quests.js';
@@ -27,6 +28,8 @@ import { threatScore } from '../src/systems/threat.js';
 import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import * as battleText from '../src/ui/battleText.js';
 import * as poiText from '../src/ui/poiText.js';
+import { hallReading } from '../src/ui/keeperHall.js';
+import { siteModel } from '../src/render/figurePlace.js';
 import { describeNeeds, optionNature } from '../src/ui/eventText.js';
 import { describeEvent } from '../src/ui/clockText.js';
 import { winBattle, fleeBattle } from './helpers/battle.js';
@@ -94,7 +97,7 @@ test('the world holds three keeps: great ruins of the Mid Wilds and beyond, far 
       assert.ok(hexDistance(p, w.sanctuary) >= KEEPERS.from);
     }
     for (let i = 0; i < keeps.length; i++) for (let j = i + 1; j < keeps.length; j++) assert.ok(hexDistance(keeps[i], keeps[j]) >= KEEPERS.spacing, `${seed}: ${hexDistance(keeps[i], keeps[j])} apart`);
-    // Each is held by its keeper, standing beside it, and by nothing else.
+    // The seed still reserves each keeper's old spawn for save compatibility.
     const held = w.enemySpawns.filter((e) => ENEMY_TYPES[e.type].keeper);
     assert.deepEqual(held.map((e) => e.type).sort(), [...KEEPER_IDS].sort());
     keeps.forEach((p, i) => {
@@ -281,6 +284,72 @@ test('the keeps are known from the first day: pinned on the map, said in the log
   for (const k of keepers) assert.ok(back.game.memory.isSighted(k.site));
 });
 
+test('a keeper holds only the room, including across an expedition reset and a save with an occupied exterior hex', () => {
+  const game = createGame(big);
+  const [keeper] = keepersOf(game);
+  const { home, site } = keeper;
+  assert.equal(game.enemies.at(home), null);
+  game.enemies.reset();
+  assert.equal(game.enemies.at(home), null);
+  assert.deepEqual(game.enemies.holding(site), [keeper]);
+  // Someone else may now stand on that old spawn. It stays occupied even when the keeper falls.
+  const wolf = game.enemies.add('wolf', home, undefined, { transient: true });
+  const back = roundTrip(game, BIG);
+  assert.ok(back.ok, back.error);
+  const { enemies } = back.game;
+  assert.equal(enemies.at(home).id, wolf.id);
+  assert.equal(enemies.holding(site)[0].id, keeper.id);
+  enemies.kill(enemies.holding(site)[0]);
+  assert.equal(enemies.at(home).id, wolf.id);
+  assert.deepEqual(enemies.holding(site), []);
+});
+
+test('the door, its safe reading and the cleared ruin have distinct actions', () => {
+  const game = createGame(big);
+  for (const k of keepersOf(game)) {
+    const { site } = k;
+    game.memory.reveal(site, 0);
+    const before = poiState(game, site);
+    assert.equal(before.guard.id, k.id, 'seeing the door suffices to read its threat');
+    assert.equal(siteModel(before).key, `gate:${before.hall}:sealed`);
+    assert.equal(poiText.interactButton({ ...before, direction: null }).text, 'Approach gate');
+    const gate = hallReading(before, false);
+    const hall = hallReading(before, true);
+    assert.equal(gate.action, 'Enter the hall');
+    assert.notEqual(gate.title, hall.title);
+    assert.equal(hall.action, 'Fight the ' + ENEMY_TYPES[k.type].name);
+    assert.match(hall.clue, /Bleed|Burn/);
+    assert.equal(game.battle, null);
+    game.enemies.kill(k);
+    const after = poiState(game, site);
+    assert.equal(after.keeper, undefined);
+    assert.equal(after.guard, undefined);
+    assert.equal(siteModel(after).key, `gate:${before.hall}:open`);
+    assert.match(poiText.describePoi(after), /seal broken · ruins unexplored/);
+    assert.equal(after.left, before.left);
+    assert.equal(poiText.interactButton({ ...after, direction: null }).text, 'Enter ruins');
+  }
+});
+
+test('the gate follows the actual seals in any order, with a safe watch before descent', () => {
+  const game = createGame(big);
+  const pass = () => poiState(game, big.pass.at);
+  const options = () => optionsOf(EVENTS.byId.stairWarden, eventContextOf(game));
+  const read = inside => hallReading(pass(), inside, { health: wardenHealth(game, 220), available: options()[0].available });
+  assert.equal(siteModel(pass()).key, 'gate:stair:sealed');
+  assert.equal(read(false).action, 'Watch the Warden');
+  assert.ok(!read(false).locked && read(true).locked);
+  for (const [type, key, locked] of [
+    ['ironKeeper', 'sealed:iron', true], ['stoneKeeper', 'ajar:stone:iron', false], ['thornKeeper', 'ajar:stone:thorn:iron', false],
+  ]) {
+    game.enemies.kill(keepersOf(game).find(k => k.type === type));
+    assert.equal(siteModel(pass()).key, 'gate:stair:' + key);
+    assert.equal(read(true).locked, locked);
+    assert.equal(read(true).action, 'Go down the stair');
+    assert.match(read(true).foe, type === 'thornKeeper' ? /176 HP/ : /220 HP/);
+  }
+});
+
 test('the stair is sealed: going down it asks for two of the three keepers fallen, and looking at it asks for nothing', () => {
   const held = EVENTS.byId.stairWarden;
   assert.deepEqual(validateEvent(held), []);
@@ -314,7 +383,7 @@ test('at the stair with the seals whole, the way down is refused; with two broke
   game.memory.observe(game.player.position, 4);
   assert.ok(turns.perform(game, { type: 'interact', at }).ok);
   assert.equal(sceneEvent(game).id, 'stairWarden');
-  assert.match(sceneEvent(game).text, /Three seals are cut into the post/);
+  assert.match(sceneEvent(game).text, /Three marks run across its crown/);
   const refused = turns.perform(game, { type: 'eventChoose', option: 0 });
   assert.equal(refused.ok, false);
   assert.equal(refused.reason, 'unmet');
@@ -378,6 +447,7 @@ test('beating a keeper breaks its seal for good: an epic technique, a mastery, i
   const won = winBattle(turns, game, { spoils: 'leave' });
   const fell = won.events.find((e) => e.type === 'enemyDefeated');
   assert.ok(fell.keeper && fell.guard && !fell.guardian);
+  assert.deepEqual(fell.at, first.site);
   const seal = won.events.find((e) => e.type === 'sealBroken');
   assert.deepEqual(seal, { type: 'sealBroken', enemy: first.type, at: { q: first.site.q, r: first.site.r }, won: 1, of: 3, needed: 2 });
   assert.equal(describeEvent(seal), `The ${ENEMY_TYPES[first.type].name} has fallen, and its seal is broken: 1 of 3. One more and the cliff stair can be gone down.`);
@@ -414,6 +484,24 @@ test('fleeing a keeper leaves it at its keep, holding its seal, with the wounds 
   assert.ok(k.health > 0 && k.health < k.maxHealth);
   assert.deepEqual(sealsOf(game), { won: 0, of: 3, needed: 2 });
   assert.equal(poiState(game, k.site).keeper, k.type);
+});
+
+test('a Hollow Coin brings a second keeper to the fight, but neither emerges on the map after flight', () => {
+  const game = createGame(big);
+  const turns = turnsOf();
+  const [k] = keepersOf(game);
+  standBy(game, k);
+  gainRelic(game, 'hollowCoin');
+  assert.ok(turns.perform(game, { type: 'interact', at: k.site }).ok);
+  const echo = game.enemies.list.find(e => e.transient && e.type === k.type);
+  assert.ok(echo && game.battle.enemies().some(e => e.id === echo.id));
+  const back = roundTrip(game, BIG);
+  assert.ok(back.ok, back.error);
+  fleeBattle(turns, back.game);
+  assert.equal(back.game.enemies.at(echo.position), null);
+  assert.equal(back.game.enemies.at(k.home), null);
+  assert.deepEqual(back.game.enemies.holding(k.site).map(e => e.id), [k.id]);
+  assert.deepEqual(sealsOf(back.game), { won: 0, of: 3, needed: 2 });
 });
 
 test('the words for a seal broken follow the count', () => {

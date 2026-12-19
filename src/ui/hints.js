@@ -55,8 +55,10 @@ export function createHints({ seen }) {
     const dialogs = [...document.querySelectorAll('dialog[open]')];
     const host = dialogs.at(-1) ?? null;
     placedIn = host;
-    // Keep the hint for the next screen. A reward needs the whole card for its effect and controls.
-    box.hidden = host?.id === 'spoils-dialog';
+    // Keep the hint for the next screen. Give rewards, the threshold and
+    // the tall silhouettes in the guardian fights the whole picture.
+    box.hidden = host?.id === 'spoils-dialog' || host?.id === 'keeper-hall'
+      || (host?.id === 'battle-dialog' && (host.classList.contains('is-boss') || host.classList.contains('is-keeper')));
     if (box.hidden) return;
     box.style.top = '';
     box.style.bottom = '';

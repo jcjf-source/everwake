@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="css/loot.css">
   <link rel="stylesheet" href="css/inside.css">
   <link rel="stylesheet" href="css/boss.css">
+  <link rel="stylesheet" href="css/keeper-hall.css">
   <link rel="stylesheet" href="css/hud-strip.css">
   <link rel="stylesheet" href="css/hound.css">
   <link rel="stylesheet" href="css/wildsongs.css">
@@ -886,6 +887,35 @@
     </div>
   </dialog>
 
+
+  <dialog id="keeper-hall" class="keeper-hall" aria-labelledby="hall-title" aria-describedby="hall-story hall-clue">
+    <div class="keeper-hall__stage" aria-hidden="true">
+      <canvas class="keeper-hall__canvas"></canvas>
+      <svg class="keeper-hall__crest" viewBox="0 0 100 100" fill="none" stroke="currentColor">
+        <path d="M14 86V46a36 36 0 1 1 72 0v40M20 86V46a30 30 0 1 1 60 0v40M6 86h88M12 91h76M50 56v30M42 68h16M41 71h18"/>
+        <path id="hall-mark" transform="translate(30 25) scale(2)"/>
+      </svg>
+    </div>
+    <section class="keeper-hall__side">
+      <div class="keeper-hall__copy" tabindex="0" role="region" aria-labelledby="hall-title">
+        <p id="hall-place"></p>
+        <h2 id="hall-title" tabindex="-1"></h2>
+        <p id="hall-foe"></p>
+        <p id="hall-story"></p>
+        <div id="hall-seals"></div>
+        <p id="hall-clue" aria-live="polite"></p>
+        <details id="hall-watch">
+          <summary>Read the Warden’s watch</summary>
+          <p></p>
+        </details>
+      </div>
+      <div class="keeper-hall__actions">
+        <button type="button" id="hall-advance"></button>
+        <button type="button" id="hall-pack">Check pack</button>
+        <button type="button" id="hall-back">Turn back</button>
+      </div>
+    </section>
+  </dialog>
 
   <dialog id="event-dialog" class="world-dialog event-dialog" aria-labelledby="event-title" aria-describedby="event-text">
     <div class="world-dialog__form">

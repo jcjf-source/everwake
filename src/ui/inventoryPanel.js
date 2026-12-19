@@ -957,6 +957,7 @@ export function createInventoryPanel(el, handlers) {
 
   return {
     get isOpen() { return el.dialog.open; },
+    open,
     close,
     /** Re-render if open. */
     refresh() {

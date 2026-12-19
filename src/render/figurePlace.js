@@ -43,8 +43,6 @@ const SOUTH = Object.freeze({ x: 0, z: 100 });
 
 /** Where a site's model stands in its hex: towards the back left, clear of a player in the middle. */
 export const SITE_OFFSET = Object.freeze({ x: -0.34, z: -0.26 });
-/** Where a pass's guardian stands on its stair's model: this high up it, and this far back from its middle (hex sizes). */
-export const PASS_STAND = Object.freeze({ y: 0.3, back: 0.1 });
 const NEIGHBOURS = Object.freeze([[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]);
 /** Trees and rocks keep this far from a site's model (hex sizes). */
 export const SITE_CLEARING = 0.45;
@@ -250,11 +248,15 @@ export function siteModel(p) {
   switch (p.poi.type) {
     case 'chest': return { key: live ? 'chest' : 'chestOpen', lit: 0, dim: !live };
     case 'waystone': return { key: 'waystone', lit: p.attuned ? 1 : 0, dim: false, centred: true };
-    // The pass: its ward is lit while its guardian holds it; open, the stair is as bright as ever.
-    case 'pass': return { key: live ? 'pass' : 'passOpen', lit: live ? 1 : 0, dim: false, centred: true, guardian: live ? p.def?.guardian ?? null : null, face: p.foot ?? null };
+    // The doors part at the required count. Which sockets are dark depends on the actual keepers defeated.
+    case 'pass': {
+      const state = !live ? 'open' : p.seals && p.seals.won >= p.seals.needed ? 'ajar' : 'sealed';
+      return { key: ['gate', 'stair', state, ...p.cracked ?? []].join(':'), lit: live ? 1 : 0, dim: false, centred: true, face: p.foot ?? null };
+    }
     // A piece of the ruin's set (`ruinSet`), by hash. Its walls stand over the hexes of its ring (`ruinPieces`).
     // A great ruin: a keep in its own hex, set further back.
     case 'ruins': {
+      if (p.hall) return { key: `gate:${p.hall}:${p.keeper ? 'sealed' : 'open'}`, lit: p.keeper ? 1 : 0, dim: !live, centred: true };
       const at = p.at ?? p.poi;
       const pieces = RUIN_SETS[ruinSet(at)];
       const roll = hashCoords(at.q, at.r, 408);
@@ -286,6 +288,23 @@ export function siteWorld(view, h, lift = 0, centred = false) {
   return { x: c.x + (centred ? 0 : SITE_OFFSET.x), y: view.heightAt(h) / BASE_HEX_SIZE + lift, z: c.z + (centred ? 0 : SITE_OFFSET.z) };
 }
 
+/** Keep the same silhouette and footing when a sighted site comes out of the fog. */
+function sitePlacement(view, h, m) {
+  const w = siteWorld(view, h, 0, m.centred || m.great);
+  if (m.great) { w.x += KEEP_OFFSET.x; w.z += KEEP_OFFSET.z; }
+  const to = m.face ? hexWorld(m.face) : null;
+  const turn = to ? Math.atan2(to.x - w.x, to.z - w.z) : 0;
+  const gate = m.key.startsWith('gate:');
+  const stair = m.key.startsWith('gate:stair:');
+  if (gate) {
+    // The cliff door faces the foot of the stair. A keep leaves room to stand on its steps.
+    const back = stair ? 0.72 : 1.16;
+    w.x -= Math.sin(turn) * back;
+    w.z -= Math.cos(turn) * back;
+  }
+  return { ...w, turn, gate, scale: stair ? 1.14 : 1 };
+}
+
 /** Where a site's model in hex `h` shows on screen, `lift` hex sizes above its foot (for its marks). `great`: a great ruin's keep; `centred`: fills its hex. */
 export function siteAnchor(view, h, lift = 0, great = false, centred = false) {
   const w = siteWorld(view, h, lift, centred);
@@ -296,6 +315,11 @@ export function siteAnchor(view, h, lift = 0, great = false, centred = false) {
 
 /** Just over the top of the landmark in hex `h` (`p`: the site there), on screen; null where there is none. */
 export function landmarkTop(view, h, p) {
+  if (p?.hall || p?.poi?.type === 'pass') {
+    const w = sitePlacement(view, h, siteModel(p));
+    const lift = (p.hall ? 3 : 3.3) * w.scale;
+    return project(view, w.x * BASE_HEX_SIZE, w.z * BASE_HEX_SIZE, (w.y + lift) * BASE_HEX_SIZE);
+  }
   if (p?.poi?.type !== 'lair' && p?.poi?.type !== 'lookout') return null;
   const c = hexWorld(h);
   const y = view.heightAt(h) / BASE_HEX_SIZE + LANDMARKS[landmarkModel(p).key].top + 0.2;
@@ -560,14 +584,21 @@ export function mapFigures(frame) {
     const p = at.sites && frame.poiAt ? frame.poiAt(h) : null;
     if (!p) continue;
     const m = siteModel(p);
-    const w = m.great ? { ...siteWorld(view, h, 0, true), x: hexWorld(h).x + KEEP_OFFSET.x, z: hexWorld(h).z + KEEP_OFFSET.z } : siteWorld(view, h, 0, !!m.centred);
-    // A model that faces somewhere (the pass, down its stair) is turned so its front (+z) points there.
-    const to = m.face ? hexWorld(m.face) : null;
-    const dx = to ? to.x - w.x : 0;
-    const dz = to ? to.z - w.z : 1;
+    const w = sitePlacement(view, h, m);
+    const { turn, gate, scale: size } = w;
     // What its country lays on it (siteDressing.js). A landmark has its own light instead (landmarkSites.js).
     const worn = m.landmark ? landmarkLight(m) : dressAt(frame.tileAt?.(h)?.country, h, p.poi.type);
-    figures.push(reach({ key: m.key, x: w.x, y: w.y, z: w.z, turn: to ? Math.atan2(dx, dz) : 0, veil, lit: m.lit, bright: m.dim ? 0.62 : m.glow ?? 1, ghost: false, ...worn }, usable.has(`${h.q},${h.r}`)));
+    if (gate) {
+      for (const side of [-1, 1]) {
+        const x = size * side * 1.065, z = size * 0.79;
+        figures.push({
+          key: 'ruinBrazier', x: w.x + Math.cos(turn) * x + Math.sin(turn) * z, y: w.y + 0.05,
+          z: w.z + Math.cos(turn) * z - Math.sin(turn) * x, turn, veil, lit: m.lit, bright: 1, ghost: false,
+          scale: 0.81 * size, light: { color: 0xffac57, power: m.lit * 1.16, y: 0.55, reach: 1.38 },
+        });
+      }
+    }
+    figures.push(reach({ key: m.key, x: w.x, y: w.y, z: w.z, turn, veil, lit: m.lit, bright: m.dim ? 0.62 : m.glow ?? 1, ghost: false, ...worn, ...(gate ? { scale: size } : {}) }, usable.has(`${h.q},${h.r}`)));
     clearings.push({ at: h, x: w.x, z: w.z, radius: m.centred ? 1 : m.great ? SITE_CLEARING * 1.4 : SITE_CLEARING });
     if (m.landmark) {
       // It is to be seen: nothing tall grows about it, for a way out on every side.
@@ -587,15 +618,7 @@ export function mapFigures(frame) {
     }
     if (m.centred && !m.landmark) {
       // Nothing of the hexes round it leans in over it either (a range's peaks stand on the edges between its hexes).
-      for (const [dq, dr] of NEIGHBOURS) clearings.push({ at: { q: h.q + dq, r: h.r + dr }, x: w.x, z: w.z, radius: 1 });
-    }
-    // A pass that is held: its guardian stands part-way up the stair, facing down it.
-    if (m.guardian && at.enemies) {
-      const far = Math.hypot(dx, dz) || 1;
-      figures.push({
-        key: m.guardian, x: w.x - (dx / far) * PASS_STAND.back, y: w.y + PASS_STAND.y, z: w.z - (dz / far) * PASS_STAND.back,
-        turn: facingTurn(dx, dz), veil, lit: 1, bright: 1, ghost: true,
-      });
+      for (const [dq, dr] of NEIGHBOURS) clearings.push({ at: { q: h.q + dq, r: h.r + dr }, x: w.x, z: w.z, radius: gate ? 2.05 : 1 });
     }
   }
 
@@ -648,14 +671,11 @@ export function mapFigures(frame) {
   for (const p of at.sites ? frame.sighted ?? [] : []) {
     if (stateAt(p.at) !== FOG.UNKNOWN) continue;
     const m = siteModel(p);
-    const c = hexWorld(p.at);
-    const off = m.centred ? { x: 0, z: 0 } : m.great ? KEEP_OFFSET : SITE_OFFSET;
-    const w = { x: c.x + off.x, z: c.z + off.z };
-    const to = m.face ? hexWorld(m.face) : null;
+    const w = sitePlacement(view, p.at, m);
     const far = m.landmark ? SIGHTED_LANDMARK : SIGHTED;
     figures.push({
-      key: m.key, x: w.x, y: groundY(p.at) - far.sink, z: w.z, turn: to ? Math.atan2(to.x - w.x, to.z - w.z) : 0,
-      veil: far.veil, lit: m.lit, bright: far.bright, scale: far.scale, ghost: false,
+      key: m.key, x: w.x, y: w.y - far.sink, z: w.z, turn: w.turn,
+      veil: far.veil, lit: m.lit, bright: far.bright, scale: far.scale * w.scale, ghost: false,
     });
   }
 

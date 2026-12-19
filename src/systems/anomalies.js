@@ -42,6 +42,7 @@
  */
 import { ANOMALY, ANOMALIES, HEARTFALL, anomalyDef } from '../data/anomalies.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
+import { inKeep } from './keepers.js';
 import { hasTool } from './tools.js';
 import { hexDistance, hexEquals, hexNeighbors, hexNeighbor } from '../world/hex.js';
 import { hashInts } from '../core/rng.js';
@@ -156,7 +157,7 @@ function applyRule(game, f) {
       const { newly } = game.memory.reveal(at, ANOMALY.hollowReveal);
       const drawn = [];
       for (const e of game.enemies.list) {
-        if (e.health <= 0 || hexDistance(e.position, at) > ANOMALY.hollowDraw || e.mode === 'hunting') continue;
+        if (e.health <= 0 || inKeep(e) || hexDistance(e.position, at) > ANOMALY.hollowDraw || e.mode === 'hunting') continue;
         e.mode = 'hunting';
         drawn.push(e.id);
       }
