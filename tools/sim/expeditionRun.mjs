@@ -12,7 +12,7 @@ import { createCombatReactions, battleRulesOf } from '../../src/systems/battleFl
 import { battlePlayerFrom } from '../../src/systems/battle.js';
 import { ENEMY_TYPES } from '../../src/data/enemies.js';
 import { lastReport } from '../../src/systems/expedition.js';
-import { PACK, STRATEGIES, createExplorer, battleChoice, sceneChoice, prepare, chargesOf, masteryRank, disciplinesOf, setOutFrom, campaignGoal, strengthOf, returnCarry } from './policy.mjs';
+import { PACK, STRATEGIES, createExplorer, battleChoice, sceneChoice, prepare, chargesOf, masteryRank, disciplinesOf, setOutFrom, campaignGoal, strengthOf, returnCarry, onBuild } from './policy.mjs';
 import { sealsOf, isKeeper } from '../../src/systems/keepers.js';
 import { isPassOpen } from '../../src/systems/relics.js';
 import { tierOf } from '../../src/world/tiers.js';
@@ -184,18 +184,21 @@ export function playRun(seed, strategy, { expeditions, spend, mastery = true, en
   const out = [];
   for (let i = 0; i < expeditions; i++) {
     if (i > 0) {
-      const prep = prepare(game, { goalFor });
+      const prep = prepare(game, { goalFor, build: STRATEGIES[strategy].build });
       const goal = goalFor(game);
       const from = setOutFrom(game, goal, fell);
-      const carry = returnCarry(game);
+      const carry = returnCarry(game, STRATEGIES[strategy].build);
       const v = setOut(game, { from, carry });
       if (!v.ok) throw new Error(`could not set out: ${v.reason}`);
+      // How focused the deck it set out with is: technique copies, and those carrying the build bots' tags.
+      const techs = game.player.deck?.techniques ?? [];
+      const focus = { total: techs.length, bleed: techs.filter((id) => onBuild('bleed', id)).length, spell: techs.filter((id) => onBuild('spell', id)).length };
       const strength = strengthOf(game);
       const rec = playExpedition(game, turns, strategy, spend, mastery, from, goal, fellIn);
       noteKeepers(rec, strength);
       noteFall(rec, from, strength);
       out.push({
-        seed, strategy, ...rec, carried: carry, bought: prep.bought, crafted: prep.crafted, researched: prep.researched, studied: prep.studied,
+        seed, strategy, ...rec, focus, carried: carry, bought: prep.bought, crafted: prep.crafted, researched: prep.researched, studied: prep.studied,
         salvaged: prep.salvaged, tempered: prep.tempered, slotted: prep.slotted, packed: prep.packed, supplies: prep.supplies.length,
         upgrades: { ...game.progress.upgrades }, research: { ...(game.progress.research ?? {}) },
         ranks: (game.progress.mastered ?? []).map((id) => masteryRank(game, id)), disciplines: disciplinesOf(game).filter((d) => d.held).map((d) => d.tag),

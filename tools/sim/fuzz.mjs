@@ -32,7 +32,7 @@ import { spareOffer } from '../../src/systems/pouch.js';
 import { interiorLayout, isWalkedInto } from '../../src/systems/interior.js';
 import { siteGuards } from '../../src/systems/enemies.js';
 import { hexNeighbors } from '../../src/world/hex.js';
-import { STRATEGIES, battleChoice, createExplorer, prepare, sceneChoice, setOutFrom } from './policy.mjs';
+import { BASE_STRATEGIES, STRATEGIES, battleChoice, createExplorer, prepare, sceneChoice, setOutFrom } from './policy.mjs';
 
 const TURN_LIMIT = 6000;
 
@@ -44,7 +44,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  * of each kind, with where it happened).
  * @param {{ seeds: string[], strategies?: string[], expeditions?: number, forkEvery?: number, radius?: number, dens?: boolean }} opts
  */
-export function fuzz({ seeds, strategies = Object.keys(STRATEGIES), expeditions = 4, forkEvery = 7, radius = WORLD.radius, dens = false }) {
+export function fuzz({ seeds, strategies = [...BASE_STRATEGIES], expeditions = 4, forkEvery = 7, radius = WORLD.radius, dens = false }) {
   const worlds = new Map();
   const makeWorld = (seed, r) => {
     const key = `${seed}:${r}`;
@@ -140,7 +140,7 @@ export function fuzz({ seeds, strategies = Object.keys(STRATEGIES), expeditions 
       const turns = createTurnSystem({ reactions: createCombatReactions() });
       for (let x = 1; x <= expeditions; x++) {
         if (x > 1) {
-          prepare(game);
+          prepare(game, { build: strategy.build });
           const v = setOut(game, { from: setOutFrom(game) });
           if (!v.ok) { fail('setting out was refused', { seed, strategy: name, expedition: x }, { reason: v.reason }); break; }
         }
@@ -178,7 +178,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const argv = process.argv.slice(2);
   const count = Number(arg(argv, 'seeds', 6));
   const seeds = Array.from({ length: count }, (_, i) => `sim-${i + 1}`);
-  const strategies = arg(argv, 'strategies', Object.keys(STRATEGIES).join(',')).split(',');
+  const strategies = arg(argv, 'strategies', BASE_STRATEGIES.join(',')).split(',');
   const expeditions = Number(arg(argv, 'expeditions', 4));
   const forkEvery = Number(arg(argv, 'fork', 7));
   const started = Date.now();
