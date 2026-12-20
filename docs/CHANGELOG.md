@@ -12,6 +12,9 @@ The panel's measuring (`claude/loot-variety-vote.md` in the project) found armou
 - **The vigil's card is no longer free:** it still doesn't count towards the two a turn, but it costs what it costs.
 - Save version 52: what an unopened chest or an elite leaves changed. Older saves are carried over (systems/saveCarry.js).
 
+### Coming home by waystone
+- Win a hold and the carvings light up from the foot of the waystone to its crown. A bell sounds as the way opens, and the light fades into the sanctuary report. Tap or press a key to skip. With reduced motion, the lit stone and destination appear briefly as a still.
+
 ### Breaking no longer offers more than you can carry
 - **Fixed: at Breaking, finds offered more healing potions than the pack holds.** Breaking doubles the supplies in a find or a pick, so "2 healing potions" became 4 when only 3 can be carried, and the 4th was left behind. Doubling now stops at what can be carried: 3 healing potions, 4 rations, 6 food. Materials (wood, stone, herbs) still double in full.
 

@@ -46,7 +46,7 @@ const { openTravelScene } = await imp('src/systems/sites.js');
 const { sightIn } = await imp('src/systems/pois.js');
 const SLOT = await imp('src/systems/saveSlot.js');
 
-const { WORLD } = await imp('src/data/expeditionTuning.js');
+const { WORLD, HOLD } = await imp('src/data/expeditionTuning.js');
 /** What a bar button says once the bar is used: the move done, or the others resting (ui/battlePanel.js usedWord). */
 const usedWhy = (why) => why === 'done' || why === 'rests';
 const R = WORLD.radius; // as WORLD_RADIUS in src/main.js
@@ -856,6 +856,39 @@ async function verifyDialogs() {
   }
 }
 
+/** Live through the last turn of a hold. The expedition is saved before the report appears. */
+async function verifyWaystone({ name, mobile, w, h }) {
+  const distance = (p) => hexDistance(p, world.sanctuary);
+  const stone = world.pois.filter((p) => p.type === 'waystone').sort((a, b) => distance(a) - distance(b))[0];
+  const g = standOn(createGame(world), stone);
+  g.clock.turn = distance(stone);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const touch = () => turns.perform(g, { type: 'interact', at: stone });
+  touch(); // attune
+  touch(); // hold
+  for (let i = 1; i <= HOLD.turns && g.battle; i++) {
+    turns.perform(g, { type: 'battleBasic', kind: 'guard' });
+    if (i < HOLD.turns) turns.perform(g, { type: 'battleBasic', kind: 'endTurn' });
+  }
+  if (g.battle?.hold()?.left !== 1) { fail('could not reach the last turn of the hold'); return; }
+  await load({ game: g });
+  // clickEl waits for two painted frames, which can outlast the crossing on a software renderer.
+  await ev(`document.querySelector('#battle-basics button[data-kind="endTurn"]').click()`);
+  const crossing = await until(() => ev(`!!document.querySelector('#crossing-veil[open][data-phase="waystone"]')`));
+  check(crossing && !(await isOpen('battle-dialog')) && !(await isOpen('sanctuary-dialog')), 'the waystone opens between the battle and the report');
+  if (!crossing) return;
+  check((await text('crossing-words')).includes('sanctuary'), 'the crossing names the destination');
+  check(await ev(`document.querySelector('#crossing-veil img').naturalWidth > 0 && document.querySelector('#crossing-veil svg').clientHeight > 0`), 'the waystone painting and its lights are on screen');
+  check(await ev(`JSON.parse(localStorage.getItem('${SLOT.SAVE_KEY}')).expedition.status === 'ended'`), 'the expedition is saved before the crossing finishes');
+  if (shotDir) {
+    await s.wait(1200);
+    await shot(`${name}-waystone`);
+  } else if (mobile) await tap(w / 2, h / 2, true);
+  check(await until(() => isOpen('sanctuary-dialog')) && !(await isOpen('crossing-veil'))
+    && await ev(`document.getElementById('sanctuary-dialog').dataset.stage === 'arrival'`),
+    mobile && !shotDir ? 'a tap skips just the crossing' : 'the crossing ends on the arrival card by itself');
+}
+
 /**
  * A defeat (render/fall.js): a battle at 1 health is lost; the map shows the fall (the veil up,
  * nothing else open) before the sanctuary screen opens with the report, and the veil goes.
@@ -936,6 +969,7 @@ async function verifyReturn(name) {
   const btn = await ev(`[...document.querySelectorAll('#context-actions button.hud-button--return')][0]?.dataset.index ?? null`);
   if (btn === null) { fail('no Return button on sanctuary ground'); return; }
   await clickEl(`#context-actions button[data-index="${btn}"]`);
+  check(!(await isOpen('crossing-veil')), 'returning on foot needs no waystone crossing');
   check(await until(() => isOpen('sanctuary-dialog')), 'Return opens the sanctuary screen with the report');
   if (VIEW === 'gl') check(await until(() => ev(`!!document.querySelector('#sanctuary-dialog[data-cairn] #sanctuary-model')?.clientWidth`)), 'the Cairn is drawn for a WebGL return');
   await shot(`${name}-sanctuary`);
@@ -1196,6 +1230,8 @@ try {
     await verifyHuntTap(cfg.name, w, h, mobile);
     console.log('  -- a battle');
     await verifyBattle(cfg);
+    console.log('  -- holding a waystone');
+    await verifyWaystone(cfg);
     console.log('  -- a fall');
     await verifyFall(cfg.name);
     console.log('  -- dialogs');
