@@ -338,6 +338,66 @@
   }
 }
 
+/* ------------------------------------------------------------ a waystone opening (ui/crossingVeil.js) */
+@media (prefers-reduced-motion: no-preference) {
+  .crossing[data-phase="waystone"][open] { transition: opacity .18s ease-out; }
+  @starting-style {
+    .crossing[data-phase="waystone"][open] { opacity: 0; }
+  }
+  /* Let the sanctuary's own entrance fade in over the last frame, never the map. */
+  .crossing[data-phase="waystone"] {
+    transition: display .8s allow-discrete, overlay .8s allow-discrete;
+  }
+  .crossing[data-phase="waystone"]:not([open]) { pointer-events: none; }
+  .crossing[data-phase="waystone"] .waystone { animation: stone-dawn var(--waystone-ms) ease-out both; }
+  .waystone__ring { animation: stone-ring var(--waystone-ms) both; }
+  .waystone__marks path { animation: stone-rune calc(.24 * var(--waystone-ms)) .24s both; }
+  .waystone__marks path:nth-child(2) { animation-delay: .48s; }
+  .waystone__marks path:nth-child(3) { animation-delay: .72s; }
+  .waystone__sparks use { animation: stone-rise var(--waystone-ms) linear both; }
+  .waystone__sparks use:nth-child(2) { animation-duration: calc(.82 * var(--waystone-ms)); }
+  .waystone__sparks use:nth-child(3) { animation-delay: .18s; }
+  .waystone__beam { transform-origin: 484px 353px; animation: stone-beam var(--waystone-ms) both; }
+  .waystone__flare { transform-origin: 484px 92px; animation: stone-flare var(--waystone-ms) both; }
+  .crossing[data-phase="waystone"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 42%, #fffce0, #ffcf87a6 25%, #7499b44d 55%, transparent 75%);
+    animation: stone-open var(--waystone-ms) ease-in both;
+  }
+  .crossing[data-phase="waystone"] .crossing__text { animation: stone-words var(--waystone-ms) both; }
+}
+@keyframes stone-dawn { from { opacity: .15; } 20% { opacity: 1; } }
+@keyframes stone-ring {
+  0% { opacity: 0; transform: scale(.26); }
+  30%, 66% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.6); }
+}
+@keyframes stone-rune { from { opacity: 0; } to { opacity: 1; } }
+@keyframes stone-rise {
+  from { opacity: 0; translate: 0 60px; }
+  26%, 78% { opacity: 1; }
+  to { opacity: 0; translate: 0 -162px; }
+}
+@keyframes stone-beam {
+  0%, 10% { opacity: 0; transform: scale(.7, .01); }
+  45% { opacity: .4; transform: scale(.75, 1); }
+  77% { opacity: .86; transform: scale(1, 1.2); }
+  100% { opacity: 1; transform: scale(3, 1.5); }
+}
+@keyframes stone-flare {
+  0%, 35% { opacity: 0; transform: scale(0); }
+  58% { opacity: 1; transform: scale(1.15); }
+  72% { opacity: .8; transform: scale(.9); }
+  100% { opacity: 0; transform: scale(1.85); }
+}
+@keyframes stone-words { 0%, 8% { opacity: 0; } 24%, 80% { opacity: 1; } to { opacity: 0; } }
+@keyframes stone-open {
+  0%, 70% { opacity: 0; transform: scale(.25); }
+  100% { opacity: .92; transform: scale(1.6); }
+}
+
 /* ------------------------------------------------------------ inside a cave or a ruin
    The arrival card's pips (ui/caveVeil.js) light one after another, the heart's last and with a flare; a pip
    beside the turn that has just been opened (ui/hud.js showDepth) flares once. */

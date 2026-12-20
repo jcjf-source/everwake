@@ -9,9 +9,12 @@
  * sanctuary and turn to the map unseen; `reveal` shows the words, holds them
  * and fades in on the map. A tap or a key while the words are up moves on.
  * With reduced motion nothing fades: black, the words, then the map.
+ *
+ * Coming back by waystone uses the same modal in a single, skippable
+ * phase. The sanctuary opens over its last frame (css/motion.css).
  */
-const TIMES = Object.freeze({ fade: 700, words: 600, hold: 1500, out: 500, open: 900 });
-const STILL = Object.freeze({ fade: 0, words: 0, hold: 1400, out: 0, open: 0 });
+const TIMES = Object.freeze({ fade: 700, words: 600, hold: 1500, out: 500, open: 900, waystone: 2500 });
+const STILL = Object.freeze({ fade: 0, words: 0, hold: 1400, out: 0, open: 0, waystone: 1400 });
 const READ_MS = 900;
 
 export function createCrossingVeil(dialog, { motion = true } = {}) {
@@ -21,8 +24,13 @@ export function createCrossingVeil(dialog, { motion = true } = {}) {
   const t = () => ((typeof motion === 'function' ? motion() : motion) ? TIMES : STILL);
   let skip = null;
   dialog.addEventListener('cancel', (e) => { e.preventDefault(); skip?.(); });
-  dialog.addEventListener('pointerdown', () => skip?.());
-  dialog.addEventListener('keydown', (e) => { if (e.key !== 'Tab') skip?.(); });
+  // Wait for release so the tap that skips the crossing cannot also press Continue.
+  dialog.addEventListener('click', () => skip?.());
+  dialog.addEventListener('keydown', (e) => {
+    if (!skip || e.repeat || e.key === 'Tab' || e.key === 'Shift' || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    skip();
+  });
 
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
   /** Wait `ms`, or less if the player moves on. */
@@ -34,6 +42,18 @@ export function createCrossingVeil(dialog, { motion = true } = {}) {
 
   return {
     get isOpen() { return dialog.open; },
+    /** The stone lights from its foot to its crown, then the sanctuary comes into view. */
+    async waystone() {
+      kicker.textContent = 'The waystone opens';
+      words.textContent = 'Returning to the sanctuary';
+      sub.textContent = '';
+      const ms = t().waystone;
+      dialog.style.setProperty('--waystone-ms', `${ms}ms`);
+      dialog.dataset.phase = 'waystone';
+      dialog.showModal();
+      await hold(ms);
+      dialog.close();
+    },
     /** Fade to black over whatever is up; resolves once the screen is black. */
     async cover(text, { kicker: over = '', sub: under = '' } = {}) {
       const times = t();

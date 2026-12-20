@@ -1052,6 +1052,84 @@
 .crossing__kicker:empty, .crossing__sub:empty { display: none; }
 .crossing[data-phase="words"] .crossing__kicker { opacity: 1; }
 .crossing[data-phase="words"] .crossing__sub { opacity: 0.9; }
+
+/* The waystone opens. Keep the carving and the light in the same 960 × 540
+   frame, cropping the hills on a phone and shading their edges on wide screens. */
+.waystone { display: none; }
+.crossing[data-phase="waystone"] {
+  background: #050d15;
+  overflow: hidden;
+  opacity: 1;
+  touch-action: manipulation;
+  user-select: none;
+  cursor: pointer;
+}
+.crossing[data-phase="waystone"] .waystone {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+  height: 100%;
+  aspect-ratio: 16 / 9;
+  pointer-events: none;
+}
+.waystone img { display: block; width: 100%; height: 100%; }
+.waystone svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(ellipse at 50% 43%, transparent 22%, #050d15 69%),
+    linear-gradient(to bottom, #03142ba6, #06204438 46%, #04112470 70%, #050d15 94%);
+}
+.waystone__ring, .waystone__sparks { filter: drop-shadow(0 0 3px #75d8ff); }
+.waystone__marks { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px #38aaff); }
+.waystone__ring { transform-origin: 484px 357px; }
+@media (max-aspect-ratio: 3/5) {
+  .waystone__ring { scale: .68 1; }
+}
+.waystone__beam { opacity: .38; }
+.waystone__flare { opacity: .8; }
+.crossing[data-phase="waystone"] .crossing__text {
+  position: absolute;
+  inset: 73% 0 0;
+  justify-content: center;
+  padding: 0 1rem max(3dvh, env(safe-area-inset-bottom));
+  gap: 1.2dvh;
+  text-shadow: 0 2px 7px #030710, 0 0 1rem #030710;
+}
+.crossing[data-phase="waystone"] :is(.crossing__kicker, .crossing__words) {
+  opacity: 1;
+  translate: none;
+  transition: none;
+}
+.crossing[data-phase="waystone"] .crossing__kicker {
+  display: flex;
+  align-items: center;
+  gap: .8em;
+  color: #ace4ff;
+  font-size: clamp(.69rem, min(3.7vw, 1.9dvh), .92rem);
+}
+.crossing[data-phase="waystone"] .crossing__kicker::before,
+.crossing[data-phase="waystone"] .crossing__kicker::after {
+  content: "";
+  width: min(8vw, 5rem);
+  height: 1px;
+  background: linear-gradient(to right, transparent, currentColor);
+}
+.crossing[data-phase="waystone"] .crossing__kicker::after { scale: -1 1; }
+.crossing[data-phase="waystone"] .crossing__words {
+  padding: 0;
+  color: #fff6df;
+  font-size: clamp(1.45rem, min(7.5vw, 6.2dvh), 3.2rem);
+  font-weight: 400;
+  line-height: 1.18;
+  letter-spacing: .025em;
+  text-wrap: balance;
+}
+
 /* Little height (a phone on its side): the home card keeps to its side of the stores. */
 @media (max-height: 560px) {
   .sanctuary-dialog[data-stage="home"] .arrival { width: min(20rem, 36vw); padding: 0.6rem 0.8rem 0.7rem; }

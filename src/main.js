@@ -815,13 +815,10 @@ async function boot() {
   let lastEvents = [];
   // The Wake crossed into a band (W06) since the bar last showed it: flash it once.
   let bandCrossed = false;
-  // An expedition ended (return or defeat) by the most recent action,
-  // handled on the next refresh.
+  // Keep the ending event until the last blow and any spoils have been shown.
+  // It tells us how the player got home, or where to show the fall.
   let pendingEnd = null;
   let pendingAnswer = null;
-  // Where the player fell, if the most recent action was a defeat: the fall is shown there
-  // (render/fall.js) before the expedition's end is.
-  let fellAt = null;
   // The fall under way: { at, start, timing, from (the camera then), zoom (to go back to) }, else null.
   let falling = null;
 
@@ -926,10 +923,7 @@ async function boot() {
     if (result.ok) for (const { key, hint } of hintText.hintsFor(lastEvents, game.battle)) hints.once(key, hint);
     // The Stair-warden has fallen: its last track comes in on the blow.
     if (lastEvents.some((e) => e.type === 'enemyDefeated' && e.guardian)) music.playWayDown();
-    if (result.ok && result.ended) {
-      pendingEnd = result.ended;
-      fellAt = lastEvents.find((e) => e.type === 'defeated')?.at ?? null;
-    }
+    if (result.ok && result.ended) pendingEnd = lastEvents.find((e) => e.type === result.ended.outcome);
     return result;
   }
 
@@ -1567,12 +1561,17 @@ async function boot() {
    * at the sanctuary. Drop any route, say what happened, look at the
    * sanctuary and open the sanctuary screen with the report.
    */
-  function showEnded() {
+  async function showEnded(via) {
     travel.stop({ silent: true });
     Object.assign(ui, { preview: null, travelTarget: null, towards: null, hunt: null, selected: null, noWay: null });
     if (inventoryPanel.isOpen) inventoryPanel.close();
     readoutText = clockText.describeEvents(lastEvents);
     updateCamera(camera.centerOnHex(cam, player.position));
+    // The return is already saved. Only a live crossing waits for the stone to open.
+    if (via === 'waystone') {
+      sfx?.play('stoneLit');
+      await crossing.waystone();
+    }
     sanctuaryPanel.show();
   }
 
@@ -1844,15 +1843,15 @@ async function boot() {
     markInside();
     // The spoils of a fight just won, now that its scene has closed: nothing else opens until they are taken.
     spoilsPanel.flush();
-    if (pendingEnd && !spoilsPanel.open) {
-      if (!fellAt) {
+    if (pendingEnd && !spoilsPanel.open && !battlePanel.ending) {
+      if (pendingEnd.type === 'returned') {
+        const { via } = pendingEnd;
         pendingEnd = null;
-        showEnded();
+        showEnded(via);
       } else if (!document.querySelector('dialog[open]')) {
         // A defeat: the fall is shown on the map first (once the scene or battle it came from is closed).
-        const at = fellAt;
+        const { at } = pendingEnd;
         pendingEnd = null;
-        fellAt = null;
         showFall(at);
       }
     }
@@ -1865,7 +1864,7 @@ async function boot() {
       tellTurn(null, [answer], { kept: keptCount(), inBattle: false });
     }
     // Between expeditions, and in a new game until it sets out, the sanctuary screen is always up (after a
-    // reload, or once a dialog over it closes), except while a fall is shown.
+    // reload, or once a dialog over it closes), except during a fall or a waystone crossing.
     if ((game.expedition.status === 'ended' || isWaiting(game)) && !pendingEnd && !falling && !document.querySelector('dialog[open]')) sanctuaryPanel.show();
     // A line that tells of something kept for good (systems/expedition.js keptOf) is shown in gold, while it is the line shown.
     const keptNow = game.expedition?.tally?.kept?.length ?? 0;
@@ -2900,7 +2899,6 @@ async function boot() {
     Object.assign(ui, { selected: null, hovered: null, preview: null, noWay: null, travelTarget: null, towards: null, hunt: null });
     pendingEnd = null;
     pendingAnswer = null;
-    fellAt = null;
     lastEvents = [];
     momentCard.clear(); // (a moment of the world before is not this one's)
     pickups.clear();
