@@ -88,11 +88,11 @@ export const ENEMY_DEFS = [
   {
     // W10 (§5.3): placed at the edge of sight once the Wake reaches Breaking; never leashes.
     id: 'hound', name: 'Hound',
-    health: 70, attack: 13, defense: 2,
-    pattern: [attack(), { kind: 'counter', name: 'hackles', less: 4 }, attack(), attack({ name: 'maul', bleed: 3 })],
+    health: 90, attack: 13, defense: 2,
+    pattern: [attack(), { kind: 'counter', name: 'hackles', less: 4, rage: 5 }, attack(), attack({ name: 'maul', bleed: 3 })],
     detectRange: 4, leashRange: 99, moveEvery: 1, attackRange: 1, hunter: true,
     trait: { id: 'drinksLight', name: 'Drinks light', about: 'each spell that strikes it and leaves it standing gives it 2 more attack for the rest of the fight.', rage: 2 },
-    behaviour: 'Comes for those who stay out too long. Never gives up the hunt. Drinks light: every spell you cast at it without felling it makes its jaws worse.',
+    behaviour: 'Comes for those who stay out too long. Never gives up the hunt. When its hackles settle, it gains 5 attack for the rest of the fight. Drinks light: every spell you cast at it without felling it makes its jaws worse.',
     loot: [[1, { food: 2 }]],
     habitat: {},
   },

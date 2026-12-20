@@ -144,7 +144,10 @@ const ALL_MATCHUPS = [
   [GEARED, 'mid', ['husk', 'skeleton']],
   [GEARED, 'mid', ['husk', 'adder']],
   [GEARED, 'mid', ['wolf', 'wolf', 'boar']],
+  [STARTER, 'inner', ['hound']],
+  [SEASONED, 'inner', ['hound']],
   [GEARED, 'mid', ['hound']],
+  [SEALED, 'deep', ['hound']],
   // Follow-up cards (their numbers are set against the free Attack): read against the geared rows above.
   [CHAINED, 'mid', ['bear']],
   [CHAINED, 'mid', ['wolf', 'wolf', 'boar']],

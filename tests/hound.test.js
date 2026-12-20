@@ -84,6 +84,20 @@ test('the Still Hourglass: opening a site adds no Wake, but the Hound comes at 8
   assert.ok(isRelicKnown(game, 'stillHourglass'));
 });
 
+test('a fresh wanderer can flee the Hound on contact, and gain a head start', () => {
+  const { game, turns } = setup({ wake: 110 });
+  turns.perform(game, { type: 'wait' });
+  const h = hound(game);
+  game.enemies.moveTo(h, hex(11, 6));
+  turns.perform(game, { type: 'wait' });
+  assert.ok(game.battle);
+  const r = turns.perform(game, fromBattleAction({ type: 'flee' }));
+  assert.ok(r.events.some((e) => e.type === 'battleEnded' && e.outcome === 'fled'));
+  assert.ok(game.player.health > 0);
+  assert.equal(hound(game), h);
+  assert.equal(h.mode, 'returning');
+});
+
 test('killing the Hound gives a relic and sets the Wake back to 85', () => {
   const { game, turns } = setup({ wake: 110 });
   game.player.health = game.player.maxHealth = 200;
