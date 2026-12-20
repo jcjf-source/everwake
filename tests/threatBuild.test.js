@@ -33,7 +33,7 @@ test('a deck of common techniques under no rules reads exactly as a count of tec
     }
   }
   assert.equal(buildShape(null, 6), null);
-  assert.deepEqual(buildShape(plain, 6), { spells: 0, spellPower: 0, burn: 0, worth: 4, block: 0, ward: 0, thorns: 0, twin: 0, actions: 0 });
+  assert.deepEqual(buildShape(plain, 6), { spells: 0, spellPower: 0, burn: 0, worth: 4, block: 0, ward: 0, thorns: 0, twin: 0, actions: 0, draw: 0 });
 });
 
 test('what a build is read as: its spells, its Burn, the worth of its techniques and its rules', () => {
@@ -99,4 +99,29 @@ test('in the game the word is read with the wanderer’s own deck and rules', ()
   const f = { type: enemy.type, health: enemy.health, maxHealth: enemy.maxHealth, attack: enemyAttackOf(game, enemy), affixes: enemy.elite ?? [] };
   assert.equal(threatOf(game, enemy), threatWord(packScore(y, [f])));
   assert.ok(THREATS.includes(threatOf(game, enemy)));
+});
+
+test('the Stair-warden’s last watch is met by blocking first and striking last, so more block makes it cheaper', () => {
+  // In its last phase (under 30% health) it answers the last thing you do: a strike with the hammer, which block
+  // meets; a guard by turning it on you, past block. Read the plain way, block helps against the hammer.
+  const warden = foe('stairWarden', { health: 90, maxHealth: 320, attack: 27 });
+  const y = { health: 45, attack: 8, defense: 4, techniques: 20 };
+  const thin = threatScore({ ...y, build: build(STRIKER) }, warden);
+  const thick = threatScore({ ...y, build: build(STRIKER, { rules: { guardPlus: 8, blockPlus: 4 } }) }, warden);
+  assert.ok(Number.isFinite(thin));
+  assert.ok(thick < thin, `more block: ${thick} against ${thin}`);
+});
+
+test('a card more drawn and the block that Guard and the Skill add are read', () => {
+  const bear = foe('bear', { health: 120, maxHealth: 120 });
+  const y = { health: 36, attack: 7, defense: 2, techniques: 6 };
+  const plain = threatScore({ ...y, build: build(STRIKER) }, bear);
+  assert.equal(buildShape(build(STRIKER, { rules: { draw: 2 } }), 7).draw, 2);
+  assert.ok(threatScore({ ...y, build: build(STRIKER, { rules: { draw: 2 } }) }, bear) < plain, 'more cards drawn: block in hand more surely');
+  for (const rule of ['guardSpend', 'guardCharge', 'guardFirst', 'skillBrace', 'guardWard', 'skillWard']) {
+    assert.ok(buildShape(build(STRIKER, { rules: { [rule]: 2 } }), 7).block > 0, rule);
+    assert.ok(threatScore({ ...y, build: build(STRIKER, { rules: { [rule]: 2 } }) }, bear) < plain, rule);
+  }
+  // Ward lasts from turn to turn: worth more than as much block from Guard.
+  assert.ok(buildShape(build(STRIKER, { rules: { guardWard: 2 } }), 7).block > buildShape(build(STRIKER, { rules: { guardPlus: 2 } }), 7).block);
 });
