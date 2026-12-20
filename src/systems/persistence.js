@@ -82,7 +82,7 @@ import { battleFitProblem } from './battleFlow.js';
 import { pouchProblem, spareProblem } from './pouch.js';
 import { CHARGED_CARD_IDS } from '../data/battleCards.js';
 import { blueprintsProblem } from './blueprints.js';
-import { deckProblem, techniquesProblem, masteredProblem, honedMasteryProblem, secondNatureProblem, provenProblem } from './deck.js';
+import { deckProblem, techniquesProblem, masteredProblem, honedMasteryProblem, secondNatureProblem, provenProblem, deckChoiceKind, isProven } from './deck.js';
 import { attunedProblem } from './waystones.js';
 import { leadsProblem } from './leads.js';
 import { scriptProblem } from './script.js';
@@ -394,6 +394,12 @@ function restore(data, radius, makeWorld) {
   if (scene?.id === 'lairWolfStones' && scene.stage === 'pick' && scene.step === 1 && scene.pick?.pool === 'reliquary'
     && scene.after?.option === 0 && scene.after.outcome === 0 && scene.after.from === 1) {
     scene = { ...scene, stage: 'choose', step: 0, pick: null, after: null };
+  }
+  // Older saves could still offer a proof already waiting at the stone. Keep the
+  // other choices in order, or finish the guard's pick when none remain.
+  if (scene?.spoils === true && scene.stage === 'pick' && scene.pick?.pool === 'master' && Array.isArray(scene.pick.choices)) {
+    const choices = scene.pick.choices.filter((c) => deckChoiceKind(c) !== 'master' || !isProven(game, c.master));
+    if (choices.length < scene.pick.choices.length) scene = choices.length ? { ...scene, pick: { ...scene.pick, choices } } : null;
   }
   const sceneIssue = sceneProblem(scene, game);
   if (sceneIssue) return fail(sceneIssue);

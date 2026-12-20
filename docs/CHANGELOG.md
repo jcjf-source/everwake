@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Proven techniques and guard rewards
+- A technique you take for the expedition now shows **Already proven** or **Mastered** when applicable. The Pack groups proven techniques together and points to the Insight stone.
+- After a guard, the choices explain what proving saves, what mastery will cost and which cards are already waiting. Rank-ups show the rank change. A stale offer can no longer prove the same technique twice.
+
 ### Card previews at the Insight stone
 - Each proven or mastered technique now has an illustrated thumbnail. Hover or focus it to see the full card, including any permanent hone. Click or tap to keep the card open, then use Close or Escape to return to Mastery.
 

@@ -416,6 +416,16 @@ export function createEventPanel(el, handlers) {
       setText(el.text, line);
       pickLine = el.text;
     }
+    if (v.summary?.length) {
+      const summary = document.createElement('span');
+      summary.className = 'event-mastery';
+      for (const text of v.summary) {
+        const entry = document.createElement('span');
+        entry.textContent = text;
+        summary.append(entry);
+      }
+      pickLine.append(summary);
+    }
     const items = v.choices.map((c) => {
       const li = document.createElement('li');
       const b = document.createElement('button');
@@ -439,9 +449,15 @@ export function createEventPanel(el, handlers) {
       head.append(key, tag);
       const body = document.createElement('span');
       body.className = 'event-option__body';
+      if (c.status) {
+        const status = document.createElement('span');
+        status.className = 'event-pick__status';
+        status.textContent = c.status;
+        body.append(status);
+      }
       const label = document.createElement('span');
       label.className = 'event-option__label';
-      label.textContent = c.text;
+      label.textContent = c.face.kind === 'master' ? c.face.card.title : c.text;
       body.append(label);
       if (c.detail) {
         // A detail of numbers ("Deck 12 → 11 · Brace 2 → 1 copy") is one line per change, never broken mid-change.

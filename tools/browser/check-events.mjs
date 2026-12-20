@@ -17,6 +17,7 @@
  *  - a reward pick (W04) after an option that finds something: "Choose a
  *    find" leads to its choices and Take nothing; a number key or a tap
  *    takes one, and the outcome says what it gave.
+ *  - a guard's technique and mastery picks distinguish copies, proofs and ranks.
  *
  * Usage: node tools/browser/check-events.mjs [--shots <dir>]
  */
@@ -27,7 +28,7 @@ import { serializeGame } from '../../src/systems/persistence.js';
 import { SAVE_KEY } from '../../src/systems/saveSlot.js';
 import { createCombatReactions } from '../../src/systems/battleFlow.js';
 import { useSite } from '../../tests/helpers/interior.js';
-import { siteEventOf, sceneEvent } from '../../src/systems/sites.js';
+import { siteEventOf, sceneEvent, offerSpoils } from '../../src/systems/sites.js';
 import { sightRadiusOf } from '../../src/systems/expedition.js';
 import { EVENTS } from '../../src/data/events.js';
 import { tierOf } from '../../src/world/tiers.js';
@@ -176,6 +177,16 @@ try {
     await s.openSave(SAVE_KEY, saved.text);
     await until(`document.getElementById('event-dialog').open`);
   }
+  // A guard can give another copy of Rend, but the proof at the stone already covers it.
+  const guard = createGame(world);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  turns.perform(guard, { type: 'wait' });
+  guard.progress.proven = ['rend'];
+  guard.progress.mastered = ['findGap'];
+  guard.player.deck.techniques = ['rend', 'findGap', 'pressOn'];
+  offerSpoils(guard, { master: true });
+  guard.scene.pick.choices = [{ technique: 'rend' }, { technique: 'findGap' }, { technique: 'pressOn' }];
+  const guardSave = { text: JSON.stringify(serializeGame(guard)) };
   const readout = () => s.ev(`document.getElementById('selection-readout').textContent`);
   for (const vp of [VIEWPORTS.find((v) => !v.mobile), VIEWPORTS.find((v) => v.mobile)].filter(Boolean)) {
     if (!calm || !fight) break;
@@ -252,6 +263,22 @@ try {
     await s.frame();
     const battle = await s.ev(`document.getElementById('battle-dialog').open`);
     check(!(await state()).open && battle, tag('Fight closes the scene and opens the battle'));
+
+    await openSaved(guardSave);
+    st = await state();
+    const tiles = () => s.ev(`[...document.querySelectorAll('#event-options .event-pick')].map(b => b.innerText)`);
+    const copy = await tiles();
+    check(st.title === 'Add a technique' && /Already proven/i.test(copy[0]) && /Mastered/i.test(copy[1]), tag('ordinary copies show proof and mastery on the cards'));
+    if (vp.mobile) await tapSelector('#event-options button[data-option="0"]', true);
+    else await press('1');
+    await until(`document.getElementById('event-title').textContent === 'Prove or rank up'`);
+    st = await state();
+    const mastery = await tiles();
+    check(st.fits && !st.sideways && mastery.length === 2 && /Already proven · Rend/.test(await s.ev(`document.getElementById('event-text').innerText`)), tag('the guard lists Rend separately from the choices'));
+    check(/Press On.*Master later for 20 insight/is.test(mastery[0]) && /Rank up.*I → II/is.test(mastery[1]), tag('the cost and rank change are visible'));
+    if (shotsDir) await s.screenshot(`${shotsDir}/event-${vp.name}-mastery.png`);
+    await tapSelector('#event-options button[data-option="0"]', vp.mobile);
+    check(!(await state()).open && (await readout()).match(/is proven/g)?.length === 1, tag('one proof has one confirmation'));
   }
 
   const errors = s.logs.filter((l) => /^(EXC|error|LOG error)/.test(l));
@@ -263,4 +290,4 @@ try {
 if (failures.length) {
   console.log(`FAIL (${failures.length})\n  ${failures.join('\n  ')}`);
   process.exitCode = 1;
-} else console.log(`ok: event panel on ${VIEWPORTS.length} viewports, and a ruins scene on 2`);
+} else console.log(`ok: event panel on ${VIEWPORTS.length} viewports, ruins and guard rewards on 2`);

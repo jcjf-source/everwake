@@ -338,6 +338,8 @@ test('set aside: allowed at camp, attuned waystone, sanctuary or keep; capped at
   assert.equal(turns.perform(game, { type: 'setAside', card: 'rend', aside: true }).ok, true);
   assert.equal(turns.perform(game, { type: 'setAside', card: 'brace', aside: true }).ok, true);
   assert.equal(asideList(game).length, ASIDE_MAX);
+  takeDeckChoice(game, { master: 'rend' });
+  assert.deepEqual(inventoryView(game).proven, ['rend'], 'the tray shows a proof even with no copy in play');
   assert.equal(turns.perform(game, { type: 'setAside', card: 'brace', aside: true }).reason, 'asideFull');
 
   // Offer lean still counts set-aside Rend; activeDeckBuilds shows bleed 0 of 1.

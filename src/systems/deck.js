@@ -581,7 +581,7 @@ export function drawDeckPick(game, pool, hash, extra = 0, tierIndex = 0, { minRa
     case 'hone': return sample(data(honeable(game)), n, hash).map((id) => ({ hone: id }));
     case 'cut': return sample(data(cuttable(game)), n, hash).map((id) => ({ cut: id }));
     case 'master': {
-      // Techniques to master, and one mastered to rank up when there is one (more of those when there are few to master).
+      // Techniques to prove, and one mastered to rank up when there is one (more of those when there are few to prove).
       const ranks = sample(data(rankable(game)), n, (i) => hash(i + 211));
       const fresh = sample(data(masterable(game)), n, hash);
       const take = Math.max(n - Math.min(1, ranks.length), n - ranks.length);
@@ -605,8 +605,10 @@ export function deckChoiceKind(c) {
  * sanctuary for its insight), or `rank` when it ranked a mastered one up.
  */
 export function takeDeckChoice(game, c) {
-  const d = deckOf(game);
   const kind = deckChoiceKind(c);
+  // Never let a stale choice spend another place or announce a second proof.
+  if (kind === 'master' && deckChoiceProblem(c, game)) throw new RangeError('takeDeckChoice: cannot prove or rank up this technique');
+  const d = deckOf(game);
   const id = c[kind];
   let learned = false;
   let proven = false;
@@ -650,9 +652,10 @@ export function deckChoiceProblem(c, game) {
   if (!kind) return 'a pick choice is malformed';
   const id = c[kind];
   if (kind === 'technique') return isTechnique(id) ? null : 'a pick offers an unknown technique';
+  // Use the same two pools as the draw, including when a technique has several copies.
+  if (kind === 'master') return isTechnique(id) && (masterable(game).includes(id) || rankable(game).includes(id)) ? null : 'a pick offers a technique that can’t be proven or ranked up';
   const cards = deckCards(game);
   if (!(cards[id] > 0)) return 'a pick names a card that is not in the deck';
-  if (kind === 'master') return isTechnique(id) && ((!isMastered(game, id) && masteryLeft(game) > 0) || canRankUp(game, id)) ? null : 'a pick offers a technique that can’t be mastered';
   if (kind === 'hone' && (!canHone(id) || isHoned(game, id))) return 'a pick offers a card that can’t be honed';
   return null;
 }

@@ -580,6 +580,7 @@ export function checkPick(game, choice) {
   const pick = scenePick(game);
   if (!pick) return { ok: false, reason: 'noPick' };
   if (choice !== null && !(Number.isInteger(choice) && choice >= 0 && choice < pick.choices.length)) return { ok: false, reason: 'noChoice' };
+  if (choice !== null && pick.choices[choice].master && deckChoiceProblem(pick.choices[choice], game)) return { ok: false, reason: 'noChoice' };
   return { ok: true };
 }
 

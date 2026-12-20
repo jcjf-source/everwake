@@ -67,7 +67,7 @@ import { bandItems } from './bands.js';
 import { SHIFT } from '../data/expeditionTuning.js';
 import { SIGHTING } from '../data/sighting.js';
 import { siteGuards } from './enemies.js';
-import { canGrowMastery } from './deck.js';
+import { canGrowMastery, masteryLeft } from './deck.js';
 import { threatOf } from './threat.js';
 import { startBattle } from './battleFlow.js';
 import { SITE_TERMS, termsInForce } from '../data/battleModifiers.js';
@@ -137,14 +137,19 @@ function walkedOf(game, poi) {
 /**
  * `{ guard: { id, type, elite, health, maxHealth, threat, masters } }` for a site whose guard stands on
  * mapped ground, else `{}`. A keeper is known once its gate is mapped.
- * `masters`: beating it would let a technique be mastered (systems/deck.js:
- * there is room for one more).
+ * `masters`: there is room for a proof or a technique to rank up.
+ * With all places taken, only a rank can be offered.
  */
 function guardOf(game, poi) {
   const e = siteGuards(game, poi)[0];
   if (!e || !game.memory?.isKnown?.(inKeep(e) ? poi : e.position)) return {};
   // `terms`: what the place does to the fight (data/battleModifiers.js), told before it is chosen.
-  return { guard: { id: e.id, type: e.type, elite: e.elite ? [...e.elite] : null, health: e.health, maxHealth: e.maxHealth, threat: threatOf(game, e), pouch: (game.player.pouch ?? []).reduce((n, c) => n + c.charges, 0), masters: canGrowMastery(game), terms: termsInForce(SITE_TERMS[poi.type] ?? [], toolsOf(game)) } };
+  const masters = canGrowMastery(game);
+  return { guard: {
+    id: e.id, type: e.type, elite: e.elite ? [...e.elite] : null, health: e.health, maxHealth: e.maxHealth, threat: threatOf(game, e),
+    pouch: (game.player.pouch ?? []).reduce((n, c) => n + c.charges, 0), masters, ...(masters && !masteryLeft(game) ? { rankOnly: true } : {}),
+    terms: termsInForce(SITE_TERMS[poi.type] ?? [], toolsOf(game)),
+  } };
 }
 
 /** A keep retains its architecture after the seal above its door has broken. */
