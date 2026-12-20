@@ -71,6 +71,11 @@
  *   once its health is under `below` (a share of its maximum, 0–1) it
  *   follows that pattern instead (`patternOf`). Every phase's pattern is as
  *   long as the first, so the rhythm of its turns carries over.
+ * - unbowed (optional, a whole number): it loses no more than this much
+ *   health a round (from the start of your turn, every source together: what
+ *   it has lost since, `hurt`, counts), and no block is kept against it (a
+ *   Standing Stone's `keepBlock`). A guardian's: a deck that hits like a
+ *   landslide still has to outlast it.
  * - staged (optional, with `phases`): the names of its phases, the first
  *   included. No phase of a staged enemy can be skipped: harm that would carry
  *   it past a threshold stops there. Crossing one it reels: what it showed is
@@ -351,6 +356,7 @@ export function validateEnemyType(d, sightRadius = 4) {
       });
     }
   }
+  if (d.unbowed !== undefined && (!Number.isSafeInteger(d.unbowed) || d.unbowed < 1 || d.unbowed > 99)) p.push(`${d.id}: unbowed must be a whole number from 1 to 99`);
   if (d.staged !== undefined && (!Array.isArray(d.staged) || d.staged.length !== (d.phases?.length ?? 0) + 1 || d.staged.length < 2 || d.staged.some((n) => typeof n !== 'string' || !n))) p.push(`${d.id}: staged must name each of its phases`);
   if (d.trait !== undefined) {
     const t = d.trait;

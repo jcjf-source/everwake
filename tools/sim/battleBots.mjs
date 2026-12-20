@@ -396,7 +396,7 @@ function reader(b, extra = null, health = HEALTH_WEIGHT, allow = null, cacheKey 
 }
 
 /** How many strikes and spells a deck (`{ cardId: n }`) holds. */
-function deckShape(cards) {
+export function deckShape(cards) {
   let strikes = 0; let spells = 0;
   for (const [id, n] of Object.entries(cards)) {
     const a = battleCardDef(id)?.attack;

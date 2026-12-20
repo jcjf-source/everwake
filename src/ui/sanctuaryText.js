@@ -17,7 +17,7 @@ export const stationName = (id) => STATIONS[id]?.name ?? id;
  */
 export function arrivalLine(r) {
   const turns = plural(r.turns ?? 0, 'turn', 'turns');
-  if (r.outcome === 'defeated') return `You fell after ${turns}. Your proofs and mastery are safe. Temporary techniques stay behind.`;
+  if (r.outcome === 'defeated') return `You fell after ${turns}. What you carried is left where you fell.`;
   return `You came back after ${turns}, with everything you carried.`;
 }
 
@@ -27,13 +27,12 @@ function questRewards(r) {
   return (r?.kept ?? []).filter((k) => k.kind === 'quest' && k.insight > 0);
 }
 
-export function arrivalRewards(r, carry = 0) {
+export function arrivalRewards(r) {
   const quests = questRewards(r);
   const insight = quests.reduce((sum, q) => sum + q.insight, 0);
   const from = quests.length === 1 && quests[0].id === 'home' ? 'First safe return' : 'From quests';
   const bonus = homeYieldText(r);
   return [
-    carry ? `Choose ${plural(carry, 'free technique', 'free techniques')} for your next trip` : '',
     insight ? `${from} · +${insight} insight` : '',
     bonus ? `From your buildings · ${bonus}` : '',
   ].filter(Boolean).join('\n');

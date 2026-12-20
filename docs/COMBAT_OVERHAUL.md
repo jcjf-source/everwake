@@ -229,7 +229,7 @@ The aim is not even power. Every piece should be worth taking, and a player who 
 |A single piece|its band (riders 2–6, links 3–8, legendaries 6–15), with a standard error under a third of the band's width|below the floor: raise it or give it a keyword a build can use; above the ceiling: trim it|
 |A working build (3+ pieces aimed at it)|cuts 15–30 points|under 15: strengthen the pieces that tie it together, not the parts alone|
 |A strong build|over 30 is allowed; over 40 is looked at, not cut by reflex|keep it if it takes 3+ deliberate picks and can't be put together before the Mid Wilds; otherwise gate it|
-|The Stair-warden|no-plan decks (starter, upgraded) win 20% or less; a built deck 70% or more; a working build 90% or more|tune the warden, not the builds|
+|The Stair-warden|since 2026-12-20 the test of an endgame deck (the owner's call): the decks the expedition bots really bring to it win about 80%, with about half their health left (`node tools/sim/warden.mjs`); the lab's mid-game decks (built, sealed) lose; no-plan decks never win|tune the warden, not the builds|
 |Elites and champions|a working build beats them; a no-plan deck often doesn't|—|
 |Early fights (inner tier)|the §5 band against baseline, both ways|—|
 

@@ -74,6 +74,8 @@ const TAG_NOTES = Object.freeze({
   Armour: 'Armour: each hit of a strike deals that much less (never less than 1). Spells and piercing blows go past it.',
   Parrying: 'Counter stance: each strike that leaves it standing takes that much damage back. Spells and Reach go unanswered.',
   Sealed: 'Sealed: stands on sealed ground, drawing strength from an unbroken seal.',
+  // A guardian's (data/enemies.js `unbowed`): the chip says how much more it can lose this round.
+  Unbowed: `Unbowed: it loses no more than ${ENEMY_TYPES.stairWarden.unbowed} health a round, however hard you hit, and no block outlasts a round against it, whatever you wear. The number is what it can still lose this round.`,
 });
 
 /** Every trait a plate may name: each type's own, and those the marks of the seals give (data/enemies.js ASPECTS). */
@@ -750,6 +752,8 @@ export function enemyTags(e) {
     e.risen ? '' : traitNow(e.type, e.intent)?.name ?? '',
     // Sealed ground's (data/expeditionTuning.js SEALED): its note is in the plate's label (`sealedNote`).
     e.sealed ? 'Sealed' : '',
+    // An unbowed one's: what it can still lose this round.
+    ENEMY_TYPES[e.type]?.unbowed ? `Unbowed ${Math.max(0, ENEMY_TYPES[e.type].unbowed - (e.hurt ?? 0))}` : '',
     // Its armour, always: it is in every number a strike shows.
     ENEMY_TYPES[e.type]?.defense ? `Armour ${ENEMY_TYPES[e.type].defense}` : '',
     e.grip ? `Grip ${e.grip}` : '', e.block ? `Block ${e.block}` : '', e.bleed ? `Bleed ${e.bleed}` : '', e.burn ? `Burn ${e.burn}` : '', e.exposed ? `Exposed ${e.exposed}` : '',

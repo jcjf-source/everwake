@@ -17,7 +17,7 @@
  *     battle:     battle.js serialize (the battle under way), or null
  *     scene:      systems/sites.js serializeScene (the site scene under way), or null
  *     progress:   { insight, upgrades, history: [report…], blueprints: [id], prepared: { card: n }, knownRelics: [id],
- *                   masteryCopies?: { technique: n }, attuned: [hex], studied: [kind], probed: [hex], lore: [id], leads: [lead], remains: [remains] }
+ *                   attuned: [hex], studied: [kind], probed: [hex], lore: [id], leads: [lead], remains: [remains] }
  *                   (the waystones attuned, W09, format 15; anomaly knowledge, W11, format 16;
  *                   lore, leads and remains, W12, format 17: systems/leads.js;
  *                   research: { project: level }, W13, format 18: systems/research.js)
@@ -82,7 +82,7 @@ import { battleFitProblem } from './battleFlow.js';
 import { pouchProblem, spareProblem } from './pouch.js';
 import { CHARGED_CARD_IDS } from '../data/battleCards.js';
 import { blueprintsProblem } from './blueprints.js';
-import { deckProblem, techniquesProblem, masteredProblem, masteryCopiesProblem, honedMasteryProblem, secondNatureProblem, provenProblem, deckChoiceKind, isProven, heldProofs } from './deck.js';
+import { deckProblem, techniquesProblem, masteredProblem, honedMasteryProblem, secondNatureProblem, provenProblem } from './deck.js';
 import { attunedProblem } from './waystones.js';
 import { leadsProblem } from './leads.js';
 import { scriptProblem } from './script.js';
@@ -223,7 +223,6 @@ function progressProblem(p) {
     ?? blueprintsProblem(p.blueprints)
     ?? techniquesProblem(p.techniques)
     ?? masteredProblem(p.mastered, p.techniques, p.secondNature)
-    ?? masteryCopiesProblem(p.masteryCopies, p.mastered)
     ?? honedMasteryProblem(p.honedMastery, p.mastered)
     ?? secondNatureProblem(p.secondNature, p.mastered)
     ?? provenProblem(p.proven, p.techniques, p.mastered)
@@ -252,7 +251,7 @@ function expeditionProblem(x, history, world) {
   if (!isPlain(x.tally)) return 'expedition tally must be an object';
   if (x.tally.recovered !== undefined && !isInt(x.tally.recovered, 1)) return 'expedition tally’s recovered insight must be a whole number';
   // The Wake boost (in hundredths of a point) and the insight a waystone has made safe (systems/waystones.js).
-  for (const k of ['boost', 'secured', 'securedOf', 'proofInsight']) {
+  for (const k of ['boost', 'secured', 'securedOf']) {
     if (x.tally[k] !== undefined && !isInt(x.tally[k])) return `expedition tally’s ${k} must be a whole number`;
   }
   // Reach the pass: the nearest the expedition came to the pass (null on a map without one).
@@ -395,18 +394,6 @@ function restore(data, radius, makeWorld) {
   if (scene?.id === 'lairWolfStones' && scene.stage === 'pick' && scene.step === 1 && scene.pick?.pool === 'reliquary'
     && scene.after?.option === 0 && scene.after.outcome === 0 && scene.after.from === 1) {
     scene = { ...scene, stage: 'choose', step: 0, pick: null, after: null };
-  }
-  // Older guard picks could include repeat proofs. Keep valid choices in
-  // order, replacing any repeats still carried with a single insight offer.
-  if (scene?.spoils === true && scene.stage === 'pick' && scene.pick?.pool === 'master' && Array.isArray(scene.pick.choices)) {
-    const old = scene.pick.choices;
-    const choices = old.filter((c) => deckChoiceKind(c) !== 'master' || !isProven(game, c.master));
-    if (choices.length < old.length) {
-      const held = heldProofs(game);
-      const repeat = old.find((c) => deckChoiceKind(c) === 'master' && held.includes(c.master));
-      if (repeat && !choices.some((c) => c?.proofInsight)) choices.push({ proofInsight: repeat.master });
-      scene = choices.length ? { ...scene, pick: { ...scene.pick, choices } } : null;
-    }
   }
   const sceneIssue = sceneProblem(scene, game);
   if (sceneIssue) return fail(sceneIssue);

@@ -37,13 +37,12 @@ const enemyNoun = (type, n) => {
 };
 
 /** The context row's Return button (contextActions.js). */
-export function returnButton(option = {}) {
+export function returnButton(option) {
   const bonus = homeYieldText(option);
   return {
     text: 'Return',
-    where: option.carry ? `+${plural(option.carry, 'technique', 'techniques')} next trip` : 'end expedition',
+    where: 'end expedition',
     label: 'Return: end the expedition and rest at the sanctuary. Your pack is kept.'
-      + (option.carry ? ` Take up to ${plural(option.carry, 'unmastered technique', 'unmastered techniques')} on the next expedition.` : '')
       + (bonus ? ` Your buildings give ${bonus}.` : ''),
     ...(bonus ? { homeYield: option.homeYield } : {}),
   };
@@ -130,12 +129,7 @@ export function describeExpeditionEvent(e) {
       ? `The stone wakes under your hand · hold it for ${e.turns} turns against ${e.waves} ${e.waves === 1 ? 'wave' : 'waves'}`
       : 'The stone wakes under your hand, and nothing comes';
     case 'waystoneOpened': return 'The stone opens';
-    case 'setOut': {
-      // A previous log entry may name a single card instead of listing them.
-      const cards = Array.isArray(e.carry) ? e.carry : e.carry ? [e.carry] : [];
-      const bonus = cards.length ? ` · ${cards.map(cardName).join(' and ')} ${cards.length === 1 ? 'joins' : 'join'} your deck for this trip` : '';
-      return `Expedition ${e.number} sets out from ${e.from ? (e.fromName ?? 'a waystone') : 'the sanctuary'}${bonus}${e.wake ? ` · Wake ${e.wake}` : ''} · health ${e.maxHealth} · sight ${e.sight}`;
-    }
+    case 'setOut': return `Expedition ${e.number} sets out from ${e.from ? (e.fromName ?? 'a waystone') : 'the sanctuary'}${e.wake ? ` · Wake ${e.wake}` : ''} · health ${e.maxHealth} · sight ${e.sight}`;
     // W10: the Hound.
     case 'houndCame': return `${e.heart ? 'The Heart you carry' : 'The Wake'} has called something. A Hound is hunting you, ${e.distance} hexes off, and it will not stop`;
     case 'houndSlain': return `The Hound is dead${e.wake !== undefined ? ` · the land quiets to Wake ${e.wake}` : ''}`;
@@ -186,9 +180,9 @@ export function reportSummary(r) {
   if (r.outcome === 'defeated') {
     const c = causeName(r.cause);
     const by = c ? `${c[0].toUpperCase()}${c.slice(1)} brought you down` : 'You were brought down';
-    return `${by} after ${turns}. Your proofs and mastery are safe. You lose your pouch. Recovering gear restores the cards it supplies, without the techniques from this trip.${insightFate(r.insight)}${heartFate(r.heart)} Your map, journal and leads remain.`;
+    return `${by} after ${turns}. You wake at the sanctuary, wounds tended, but everything you carried and wore is left where you fell.${insightFate(r.insight)}${heartFate(r.heart)} Your map, journal and leads remain.`;
   }
-  return `You came back to the sanctuary after ${turns}. You keep your pack, refill your pouch and bank your insight.${insightFate(r.insight)}${heartFate(r.heart)}`;
+  return `You came back to the sanctuary after ${turns}. You keep your pack for the next expedition, along with your map, journal and insight.${insightFate(r.insight)}${heartFate(r.heart)}`;
 }
 
 /** "2 won, 1 fled" (battles, G08), or "none". */
@@ -232,10 +226,6 @@ export function homeYieldText(r) {
     .map((id) => `+${r.homeYield[id]} ${id}`).join(' · ');
 }
 
-export function returnBonusText(yields, carry) {
-  return [carry ? `take ${plural(carry, 'technique', 'techniques')} next trip` : '', homeYieldText({ homeYield: yields })].filter(Boolean).join(' · ');
-}
-
 /** The report's rows: `[{ key, label, value }]`. */
 export function reportRows(r) {
   const pack = describePack(r.pack) || 'nothing';
@@ -258,7 +248,8 @@ export function reportRows(r) {
     { key: 'used', label: 'Charged cards used', value: describeChargesUsed(r.cardsUsed) || 'none' },
     { key: 'ended', label: 'Ended', value: r.outcome === 'defeated' ? `fell to ${causeName(r.cause) ?? 'the wilds'}` : 'returned safely' },
     { key: 'pack', label: r.outcome === 'defeated' ? 'Left where you fell' : 'Kept', value: pack },
-    { key: 'deck', label: 'Expedition copies and hones', value: describeDeckLeft(r.deckLeft) },
+    // The run deck never outlasts the expedition; what is mastered does (systems/deck.js).
+    { key: 'deck', label: 'Gone with the expedition', value: describeDeckLeft(r.deckLeft) },
   ];
 }
 
@@ -407,7 +398,7 @@ export function reportDetails(r) {
  * places …", and insight taken back from remains is named too.
  */
 export function describeInsight(i, desk = 0) {
-  const extra = [['lore', i.lore], ['studied', i.studied], ['depth', i.depth], ['proven techniques', i.proofInsight], ['the Wake', i.wake]].filter(([, n]) => n > 0).map(([k, n]) => `, ${k} ${n}`).join('');
+  const extra = [['lore', i.lore], ['studied', i.studied], ['depth', i.depth], ['the Wake', i.wake]].filter(([, n]) => n > 0).map(([k, n]) => `, ${k} ${n}`).join('');
   const fell = i.left > 0 || i.lost > 0;
   const notes = [
     desk > 0 ? `${desk} from the scribe’s desk` : '',
@@ -519,7 +510,7 @@ const ringName = { outer: 'the outer ring', middle: 'the middle ring', inner: 't
 /** One thing an expedition kept for good (systems/expedition.js keptOf), as a chip on the report. */
 export function describeKept(k) {
   switch (k.kind) {
-    case 'technique': return `${cardName(k.id)} unlocked for future rewards`;
+    case 'technique': return `Learned ${cardName(k.id)}`;
     case 'mastered': return `Mastered ${cardName(k.id)}`;
     case 'proven': return `Proved ${cardName(k.id)}: master it at the Insight stone`;
     case 'ranked': return `${cardName(k.id)} to rank ${k.rank === 3 ? 'III' : 'II'}`;

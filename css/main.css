@@ -1941,31 +1941,6 @@ button.wake-bar__home:disabled::after { content: none; }
 .event-pick[data-rarity="epic"], .event-pick[data-rarity="legendary"], .event-pick[data-rarity="ember"] { box-shadow: 0 0 0.9rem color-mix(in srgb, var(--kind) 35%, transparent); }
 .event-pick__head { display: flex; align-items: center; gap: 0.6rem; }
 .event-pick__tag { font-size: var(--fs-s); font-weight: 700; letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--kind); }
-.event-pick[data-kind="technique"] .event-pick__tag { font-size: var(--fs-xs); letter-spacing: 0.055em; }
-.event-mastery {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.2rem;
-  margin-top: 0.55rem;
-  font: 600 var(--fs-s)/1.4 var(--font-ui);
-  color: var(--gold-hi);
-}
-.event-mastery > :first-child { color: var(--frost-300); }
-.event-pick__status {
-  align-self: flex-start;
-  padding: 0.15rem 0.55rem;
-  border: 1px solid var(--frost-rim);
-  border-radius: var(--r-sm);
-  background: var(--frost-100);
-  color: var(--ink);
-  font: 700 var(--fs-s)/1.35 var(--font-ui);
-}
-.event-pick[data-kind="master"]:not([data-rank-up]) .event-option__risk { color: var(--gold-hi); }
-.event-pick[data-kind="proofInsight"] { --kind: var(--gold-hi); }
-.event-pick[data-kind="proofInsight"] :is(.event-pick__art, .event-option__label) { color: var(--kind); }
-.event-pick[data-kind="proofInsight"] .event-pick__art { margin-block: auto; }
-.event-pick[data-kind="proofInsight"] .event-option__body { flex: none; }
-.event-pick[data-rank-up] { --kind: #b0d4b1; }
 .event-pick .event-option__body { flex: 1; justify-content: center; gap: 0.45rem; }
 .event-pick .event-option__label { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 700; line-height: 1.2; }
 .event-pick .event-option__risk { font-size: var(--fs-m); font-style: normal; line-height: 1.45; color: #ced3d7; }
@@ -2033,17 +2008,6 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
   .event-pick--card .event-pick__head { grid-area: head; }
   .event-pick--card .battle-card { --card-w: 5.6rem; grid-area: card; }
   .event-pick--card .event-option__body { grid-area: body; }
-  .event-pick:is([data-kind="master"], [data-kind="technique"]) {
-    grid-template-areas: "card head" "card body";
-    min-height: 0;
-    row-gap: 0.2rem;
-    padding: 0.55rem 0.7rem;
-  }
-  .event-pick:is([data-kind="master"], [data-kind="technique"]) .event-pick__head { align-self: end; }
-  .event-pick:is([data-kind="master"], [data-kind="technique"]) .event-option__body { align-self: start; gap: 0.25rem; }
-  .event-dialog__text:has(.event-mastery) { font-size: var(--fs-m); line-height: 1.35; text-wrap: pretty; }
-  .event-mastery { column-gap: 0.65rem; font-size: var(--fs-xs); }
-  .event-pick[data-kind="technique"] .event-pick__tag { text-wrap: balance; }
   .event-pick--art { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "head head" "art body"; align-items: center; text-align: left; column-gap: 0.9rem; }
   .event-pick--art .event-pick__head { grid-area: head; }
   .event-pick--art .event-pick__art { grid-area: art; width: 4.6rem; height: 4.6rem; }
@@ -2112,34 +2076,11 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
   /* Never wider than its tile: an unfolded phone's three columns are narrow. */
   .event-pick .battle-card { --card-w: min(11.5rem, calc((100vw - 12.5rem) / 3)); }
 }
-/* The insight alternative sits beside its emblem like the other guard rewards on a phone. */
-@media (max-width: 620px), (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
-  .event-pick[data-kind="proofInsight"] {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas: "art head" "art body";
-    gap: .25rem .9rem;
-    min-height: 0;
-    padding: .55rem .7rem;
-  }
-  .event-pick[data-kind="proofInsight"] .event-pick__art { grid-area: art; width: 4.6rem; height: 4.6rem; }
-  .event-pick[data-kind="proofInsight"] .event-pick__head { grid-area: head; align-self: end; }
-  .event-pick[data-kind="proofInsight"] .event-option__key { display: none; }
-  .event-pick[data-kind="proofInsight"] .event-option__body { grid-area: body; align-self: start; gap: .25rem; }
-}
-/* Leave room for the status beside a card on a narrow phone. */
-@media (max-width: 380px) {
-  .event-pick:is([data-kind="master"], [data-kind="technique"]) .battle-card { --card-w: 5rem; }
-  .event-pick__status { font-size: var(--fs-xs); }
-  .event-options:has([data-kind="technique"]) .event-option--skip .event-option__body { max-width: 100%; text-align: center; text-wrap: balance; }
-}
-/* A full card says its name and rules. Keep proof status, the future price and rank effects visible. */
+/* Its words go too, and those of one to master (a rank-up keeps them: the card does not say what the rank gives). Not on a touch
+   screen on its side, an unfolded phone's too: its card is small beside the words, too small to read the rules from. */
 @media (min-width: 621px) and (min-height: 501px) and (not ((orientation: landscape) and (pointer: coarse) and (max-height: 760px))) {
   .event-pick--card[data-kind="card"] .event-option__risk { display: none; }
-  .event-pick[data-kind="technique"] .event-option__body:not(:has(.event-pick__status)),
-  .event-pick[data-kind="technique"] .event-option__label,
-  .event-pick[data-kind="master"] .event-option__label { display: none; }
-  .event-pick__status { align-self: center; }
+  .event-pick[data-kind="technique"] .event-option__body, .event-pick[data-kind="master"]:not([data-rank-up]) .event-option__body { display: none; }
 }
 
 /* ------------------------------------------------------------------ scenes: the place and its colours

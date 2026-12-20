@@ -8,7 +8,9 @@
 import { createWorld } from '../../src/world/world.js';
 import { WORLD } from '../../src/data/expeditionTuning.js';
 import { createGame, createTurnSystem, setOut } from '../../src/core/game.js';
-import { createCombatReactions } from '../../src/systems/battleFlow.js';
+import { createCombatReactions, battleRulesOf } from '../../src/systems/battleFlow.js';
+import { battlePlayerFrom } from '../../src/systems/battle.js';
+import { ENEMY_TYPES } from '../../src/data/enemies.js';
 import { lastReport } from '../../src/systems/expedition.js';
 import { STRATEGIES, createExplorer, battleChoice, sceneChoice, prepare, chargesOf, masteryRank, disciplinesOf, setOutFrom, campaignGoal, strengthOf } from './policy.mjs';
 import { sealsOf, isKeeper } from '../../src/systems/keepers.js';
@@ -57,6 +59,15 @@ function playExpedition(game, turns, strategy, spend, mastery = true, from = nul
         song: game.expedition.songs?.star ? 'ashlands' : game.expedition.songs?.guard ? 'barrowdowns' : null,
       };
       holding = false;
+      // The Stair-warden: what the wanderer brought to it, to be fought again in the lab (tools/sim/warden.mjs).
+      if (game.battle.enemies().some((e) => ENEMY_TYPES[e.type]?.guardian)) {
+        const ids = new Set(game.battle.enemies().map((e) => e.id));
+        battle.arrival = {
+          player: battlePlayerFrom(game.player),
+          rules: battleRulesOf(game, game.enemies.list.filter((e) => ids.has(e.id))),
+          enemies: game.battle.serialize().enemies.map(({ id, type, home, health, maxHealth, attack, charge, affixes, cracked }) => ({ id, type, home, health, maxHealth, attack, charge, affixes, cracked })),
+        };
+      }
     }
     const scene = !game.battle && game.scene;
     const action = game.battle ? battleChoice(game, { spend, style: STRATEGIES[strategy].style }) : scene ? sceneChoice(game, { mastery, strategy: STRATEGIES[strategy], picks: 'rarest' }) : explorer.next(game);

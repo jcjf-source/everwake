@@ -21,7 +21,6 @@ import { combatButton } from './combatText.js';
 import { gatherButton } from './gatherText.js';
 import { interactButton, placeCard } from './poiText.js';
 import { checkReturn, returnYield } from '../systems/expedition.js';
-import { returnOffer } from '../systems/deck.js';
 import { returnButton, secureButton } from './expeditionText.js';
 import { secureOptions } from '../systems/waystones.js';
 import { searchOptions, recoverOptions } from '../systems/leads.js';
@@ -73,7 +72,7 @@ export function contextOptions(game, { travelling = false, selected = null, hunt
     ...attackOptions(game).map((o) => ({ kind: 'attack', o })),
     // The one camp of the expedition (systems/camp.js).
     ...(!game.scene && checkCamp(game).ok ? [{ kind: 'camp', o: { quiet: campWakeOf(game) < CAMP.wake } }] : []),
-    ...(checkReturn(game).ok ? [{ kind: 'return', o: { homeYield: returnYield(game), carry: returnOffer(game).limit } }] : []),
+    ...(checkReturn(game).ok ? [{ kind: 'return', o: { homeYield: returnYield(game) } }] : []),
   ];
   // An enemy beside you that you have selected: its card before the place you stand at.
   const picked = selected ? all.findIndex((x) => x.kind === 'attack' && x.o.at.q === selected.q && x.o.at.r === selected.r) : -1;

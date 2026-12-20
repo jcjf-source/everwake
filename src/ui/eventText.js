@@ -327,7 +327,7 @@ export function outcomeView(result, lines = null, { fight = false, pick = false 
   else if (pick === 'rooms') next = { text: 'Look further in', label: 'Look further in: the place goes on' };
   else if (pick === 'technique') next = { text: 'What you learned', label: 'What you learned: a technique to take from the fight' };
   else if (pick === 'hone' || pick === 'cut') next = { text: 'Choose a card', label: 'Choose a card from your deck' };
-  else if (pick === 'master') next = { text: 'Choose mastery', label: 'Prove a technique or rank up a mastered one' };
+  else if (pick === 'master') next = { text: 'Prove a technique', label: 'Prove a technique: one in your deck, to master at the Insight stone' };
   else if (pick) next = { text: 'Choose a find', label: 'Choose a find: pick one of what you found' };
   else if (result.chain) next = { text: 'Go on', label: 'Go on: the scene continues' };
   return { text: result.text ?? QUIET_OUTCOME, lines: said, next };
@@ -364,8 +364,6 @@ export function describeApplied(a) {
     case 'inscription': return a.already ? 'You have these marks in your journal already' : 'The marks are in your journal';
     case 'room': return a.wake > 0 ? 'You go further in, and the land hears you' : 'You go further in';
     case 'technique': return `${cardName(a.card)} joins your deck for this expedition`;
-    // The turn's insightEarned event supplies the amount.
-    case 'proofInsight': return `${cardName(a.card)} was already proven. You keep the proof`;
     case 'hone': return `${cardName(a.card)} is honed for this expedition: ${cardAs(a.card, true)?.about ?? ''}`;
     case 'cut': return `You put ${cardName(a.card)} out of your deck`;
     case 'master':
@@ -393,7 +391,6 @@ export const appliedLines = (applied) => applied.map(describeApplied).filter(Boo
 const toldElsewhere = (a) => a.kind === 'card' || a.kind === 'battle' || (a.kind === 'relic' && a.slotted !== null) || (a.kind === 'blueprint' && a.blueprint)
   || (a.kind === 'lore' && !a.already) || (a.kind === 'lead' && a.placed) // W12: loreFound, leadFound
   || (a.kind === 'teach' && a.technique) // techniqueLearned
-  || (a.kind === 'master' && (a.proven || a.rank)) // techniqueProven, masteryRanked
   || (a.kind === 'glyph' && a.glyph) || (a.kind === 'inscription' && !a.already) || a.kind === 'room'; // glyphLearned, inscriptionCopied, the Wake
 
 /**
@@ -429,10 +426,10 @@ export const POOL_TEXT = Object.freeze({
   reliquary: 'Old things, set aside with care. Take one.',
   materials: 'More than you can carry. Take one bundle.',
   rooms: 'Going further in wakes the land a little more; what lies deeper is better. Choose a way, or leave.',
-  technique: 'Take one copy for this expedition only. You can hold one of each technique, or up to three once mastered.',
+  technique: 'Take one technique into your deck for this expedition, or none.',
   hone: 'Hone one card for this expedition: every copy plays better.',
   cut: 'Cut one card for this expedition: what matters comes round sooner.',
-  master: 'Proving a card reserves a place for free, even if you fall. Master it at the Insight stone to choose 1–3 starting copies.',
+  master: 'Prove one technique: master it at the Insight stone and it starts in your deck on every expedition. Or raise one a rank.',
 });
 
 /** What the trade (a `cut` pick with `trade`) asks first, and what it says above its cards once one is to go. */
@@ -515,10 +512,6 @@ export function choiceText(c, ctx) {
   // A way further in (going deeper): what can be seen of the room from here, and the mark of what it holds.
   // (A tile's title is a heading: no full stop.)
   if (c.room) return { text: (EVENTS.byId[c.room]?.hint ?? 'A way on').replace(/\.$/, ''), detail: prizeText(c.room) };
-  if (c.proofInsight) {
-    const note = `${cardName(c.proofInsight)} is already proven.`;
-    return { text: `+${MASTERY.proofInsight} insight`, note, detail: `${note} Keep your proof and bring the insight home.` };
-  }
   if (c.technique) {
     const def = cardAs(c.technique, ctx.honed?.(c.technique));
     // (Its rarity is on its card and its tag's colour: the title says only its name and cost.)
@@ -544,18 +537,19 @@ export function choiceText(c, ctx) {
   if (c.master) {
     const def = battleCardDef(c.master);
     const honed = !!ctx.honed?.(c.master);
-    // A rank-up takes effect now. Keep the full card description in the accessible label.
+    // One already mastered is ranked up (systems/deck.js): II honed for good, III second nature.
     const rank = ctx.rank?.(c.master) ?? 0;
     if (rank >= 1) {
-      const hone = rank === 1 && canHone(c.master);
-      const note = hone ? 'Starts honed every expedition.' : 'Frees a place and counts twice toward disciplines.';
-      return { text: `${cardName(c.master)} to rank ${rank === 1 ? 'II' : 'III'}`, note, detail: `${note} ${cardAs(c.master, honed || hone || rank >= 2).about}` };
+      const next = rank + 1 === 2 && canHone(c.master) ? 2 : 3;
+      return next === 2
+        ? { text: `${def?.name ?? idName(c.master)} to rank II`, detail: `It starts honed on every expedition. ${cardAs(c.master, true).about}` }
+        : { text: `${def?.name ?? idName(c.master)} to rank III`, detail: `Second nature: it no longer takes a place among your mastered techniques, and counts twice towards its disciplines. ${cardAs(c.master, honed || rank >= 2).about}` };
     }
-    // Proven techniques already take a place. Second nature takes none.
-    const left = ctx.masteryLeft?.();
-    const places = left !== undefined ? ` Places ${MASTERY.most - left} → ${MASTERY.most - left + 1} of ${MASTERY.most}.` : '';
+    // Why it matters: it starts every expedition, and it takes one of the places (the card shows what it does).
+    const count = ctx.masteredCount?.();
+    const places = count !== undefined ? ` Places ${count} → ${count + 1} of ${MASTERY.most}.` : '';
     const cost = MASTERY.cost[def?.rarity] ?? MASTERY.cost.common;
-    return { text: `Prove ${cardName(c.master)}`, note: `Master later for ${cost} insight`, detail: `Master it at the Insight stone for ${cost} insight, and it starts in your deck on every expedition.${places}` };
+    return { text: `Prove ${def?.name ?? idName(c.master)}`, detail: `Master it at the Insight stone for ${cost} insight, and it starts in your deck on every expedition.${places}` };
   }
   const d = relicDef(c.relic);
   return { text: `Relic: ${d?.name ?? idName(c.relic)}`, detail: `${d.upside} Catch: ${catchText(c.relic, ctx.known(c.relic))}` };
@@ -582,14 +576,13 @@ export function bundleRarity(items) {
 /**
  * How a choice of a pick is shown, beside its text: `{ kind, tag, card, icon }`.
  * `kind`: 'supplies', 'gear', 'card', 'relic', 'room', 'technique', 'hone',
- * 'cut', 'master' or 'proofInsight'; `tag`: the word over it; `card`: the card's face when
+ * 'cut' or 'master'; `tag`: the word over it; `card`: the card's face when
  * the choice is a card (for a hone, the card as it would become), else null;
  * `icon` (not a card): its drawn picture (ui/iconArt.js; SVG markup in a
  * 100 × 100 box): the supplies, the rarest piece of gear, the relic, the room the way on leads to.
  * Gear also has `rarity`; a mastery choice `rankUp` (its words say more than its card).
  */
 export function choiceFace(c, ctx) {
-  if (c.proofInsight) return { kind: 'proofInsight', tag: 'Proof kept', card: null, glyph: 'insight' };
   if (c.items) {
     // A choice with gear in it is shown as gear, in the rarity of its rarest piece, and with that piece's picture.
     const rarity = bundleRarity(c.items);
@@ -611,35 +604,8 @@ export function choiceFace(c, ctx) {
   }
   if (c.hone) return { kind: 'hone', tag: 'Hone', card: cardFaceOf(c.hone, { honed: true }) };
   if (c.cut) return { kind: 'cut', tag: 'Cut', card: cardFaceOf(c.cut, { honed: !!ctx.honed?.(c.cut) }) };
-  if (c.master) {
-    const rank = ctx.rank?.(c.master) ?? 0;
-    const tag = rank ? `Rank up · ${rank === 1 ? 'I → II' : 'II → III'}` : 'Prove';
-    return { kind: 'master', rankUp: rank > 0, tag, card: cardFaceOf(c.master, { honed: !!ctx.honed?.(c.master) || (rank > 0 && canHone(c.master)) }) };
-  }
+  if (c.master) return { kind: 'master', rankUp: (ctx.rank?.(c.master) ?? 0) >= 1, tag: (ctx.rank?.(c.master) ?? 0) >= 1 ? 'Rank up' : 'Prove', card: cardFaceOf(c.master, { honed: !!ctx.honed?.(c.master) || (ctx.rank?.(c.master) ?? 0) >= 1 }) };
   return { kind: 'relic', tag: 'Relic', card: null, icon: relicIcon(c.relic), image: iconImage(c.relic) ?? iconImage('wardensSeal') };
-}
-
-/** A guard can offer proofs, ranks and insight for a technique already proven. */
-function masteryPrompt(choices, ctx) {
-  const prove = choices.some((c) => c.face.kind === 'master' && !c.face.rankUp);
-  const rank = choices.some((c) => c.face.rankUp);
-  const insight = choices.some((c) => c.face.kind === 'proofInsight');
-  const left = ctx.masteryLeft?.();
-  const summary = [
-    left !== undefined ? `${MASTERY.most - left} of ${MASTERY.most} places used` : null,
-    ctx.proven?.length ? `Already proven · ${ctx.proven.map(cardName).join(', ')}` : null,
-  ].filter(Boolean);
-  if (insight) return {
-    title: prove || rank ? 'Choose a guard reward' : 'Already proven',
-    text: 'Bring the insight home to spend it. Your proof is safe even if you fall.',
-    summary,
-  };
-  if (!prove && !rank) return { title: 'Already proven', text: 'These cards are waiting at the Insight stone.', summary };
-  return {
-    title: prove ? (rank ? 'Prove or rank up' : 'Prove a technique') : 'Rank up a technique',
-    text: prove ? POOL_TEXT.master : 'Upgrade a mastered technique for free. The new rank is permanent.',
-    summary,
-  };
 }
 
 /**
@@ -651,25 +617,13 @@ function masteryPrompt(choices, ctx) {
  * `keep` takes nothing, as `skip` does, and `open` brings the choices up.
  */
 export function pickView(pick, ctx) {
-  const choices = [];
-  for (const [index, c] of pick.choices.entries()) {
-    // Keep the original action index even if a pending offer went stale.
-    if (c.master && ctx.proven?.includes(c.master)) continue;
-    if (c.technique && ctx.canTake?.(c.technique) === false) continue;
-    const key = choices.length + 1;
+  const choices = pick.choices.map((c, index) => {
     const t = choiceText(c, ctx);
-    const id = c.technique ?? c.hone ?? c.cut;
-    let status = id && (ctx.proven?.includes(id) ? 'Already proven' : ctx.mastered?.(id) ? 'Mastered' : null);
-    if (c.technique && ctx.mastered?.(id) && ctx.heldCopies) {
-      status = `Mastered · Copy ${ctx.heldCopies(id) + 1}/${MASTERY.maxCopies}`;
-    }
-    const label = [`${key}. ${t.text}`, status, c.technique && status ? 'Adds a copy for this expedition only' : null, t.detail].filter(Boolean).join('. ');
-    choices.push({ index, key, text: t.text, detail: t.note ?? t.detail, label, status, face: choiceFace(c, ctx) });
-  }
-  if (pick.pool === 'master') {
-    const skip = choices.length ? { text: 'Skip', label: 'Skip this mastery reward' } : { text: 'Continue', label: 'Continue' };
-    return { ...masteryPrompt(choices, ctx), choices, skip };
-  }
+    return {
+      index, key: index + 1, text: t.text, detail: t.detail, label: [`${index + 1}. ${t.text}`, t.detail].filter(Boolean).join('. '),
+      face: choiceFace(c, ctx),
+    };
+  });
   // How it is opened (ui/lootOpening.js): a cache and a reliquary come sealed, and the best of a find comes in last.
   const opening = pick.trade ? null : openingOf(pick.pool, choices.map((c) => c.face));
   // The trade for a technique just taken (systems/sites.js): one of the cards you set out with can make way for it.
@@ -686,9 +640,8 @@ export function pickView(pick, ctx) {
     };
   }
   return {
-    title: pick.pool === 'rooms' ? 'Further in' : pick.pool === 'technique' ? 'Add a technique' : 'Choose one',
-    text: pick.pool === 'technique' && !choices.length ? 'You already hold as many copies of these techniques as you can carry.'
-      : pick.spoils ? SUPPLIES_TEXT : POOL_TEXT[pick.pool] ?? 'You can take one.',
+    title: pick.pool === 'rooms' ? 'Further in' : pick.pool === 'master' ? 'Prove a technique' : 'Choose one',
+    text: pick.spoils ? SUPPLIES_TEXT : POOL_TEXT[pick.pool] ?? 'You can take one.',
     choices,
     ...(opening ? { opening } : {}),
     skip: pick.pool === 'rooms' ? { text: 'Leave', label: 'Leave this place' }

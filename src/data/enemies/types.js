@@ -148,7 +148,10 @@ export const ENEMY_DEFS = [
     //  3. The last watch: it answers the last thing you do (`watch`). Struck, it brings the hammer down, and block
     //     meets it; guarded against, it turns the guard on you; left alone, it draws breath for the long blow.
     id: 'stairWarden', name: 'Stair-warden', guardian: true,
-    health: 220, attack: 13, defense: 2,
+    health: 320, attack: 23, defense: 2,
+    // Unbowed: it loses at most this much health a round, and no block is kept against it, so a finished deck that hits
+    // like a landslide still has to outlast it. (It is the test of an endgame deck: tools/sim/warden.mjs.)
+    unbowed: 20,
     staged: ['The ward', 'The three seals', 'The last watch'],
     pattern: [{ kind: 'guard', name: 'raiseWard', block: 18, staunch: 9 }, attack({ name: 'hammer', behind: true, more: 10 }), attack()],
     phases: [{

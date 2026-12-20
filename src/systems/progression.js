@@ -22,8 +22,7 @@
  * Insight rewards discovery (W13, design §10.3): places discovered and
  * explored, lore fragments read, anomaly kinds studied and distance tiers
  * reached (INSIGHT). Since W13 it is no longer earned per hex mapped or
- * per enemy defeated. A guard’s proof alternative adds flat field insight
- * (`proofInsight`), outside the Wake boost.
+ * per enemy defeated, so it rewards finding things, not covering ground.
  * Each find is worth more the more awake the land is when it is made
  * (`wake`, the Wake boost: data/expeditionTuning.js INSIGHT_RULES,
  * counted by systems/expedition.js recordTurn in the tally's `boost`). An
@@ -67,9 +66,9 @@ export function createProgress() {
 
 /**
  * The insight an expedition's tally earns:
- * `{ places, explored, lore, studied, depth, proofInsight?, wake, total }` (`depth`: G14; `lore`, `studied`: W13;
+ * `{ places, explored, lore, studied, depth, wake, total }` (`depth`: G14; `lore`, `studied`: W13;
  * `wake`: the Wake boost, the whole points in the tally's `boost`, which is kept in hundredths).
- * @param {{ places: number, explored: number, lore?: number, studied?: number, deepest?: number, proofInsight?: number, boost?: number }} t
+ * @param {{ places: number, explored: number, lore?: number, studied?: number, deepest?: number, boost?: number }} t
  */
 export function insightFor(t) {
   const out = {
@@ -78,10 +77,9 @@ export function insightFor(t) {
     lore: (t.lore ?? 0) * INSIGHT.lore,
     studied: (t.studied ?? 0) * INSIGHT.studied,
     depth: (t.deepest ?? 0) * INSIGHT.tier,
-    ...(t.proofInsight ? { proofInsight: t.proofInsight } : {}),
     wake: Math.floor((t.boost ?? 0) / 100),
   };
-  out.total = out.places + out.explored + out.lore + out.studied + out.depth + out.wake + (out.proofInsight ?? 0);
+  out.total = out.places + out.explored + out.lore + out.studied + out.depth + out.wake;
   return out;
 }
 

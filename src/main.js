@@ -2030,8 +2030,7 @@ async function boot() {
       label: wakeText.describeWakeLabel(wake),
       home: wayOut ? wayOut.text : wakeText.describeHome(home),
       homeFull: wayOut?.full,
-      returnBonus: !wayOut && home.status === 'ok'
-        ? expeditionText.returnBonusText(returnYield(game), mastery.returnOffer(game).limit) : '',
+      returnBonus: !wayOut && home.status === 'ok' ? expeditionText.homeYieldText({ homeYield: returnYield(game) }) : '',
       planningHome: !!ui.preview?.destination && hexEquals(ui.preview.destination, world.sanctuary),
       danger: !wayOut && home.status === 'ok' && home.health > 0,
       walk: wayOut ? !wayOut.here && game.expedition.status === 'active' : home.status === 'ok' && game.expedition.status === 'active',
@@ -3299,7 +3298,6 @@ async function boot() {
       armory: document.getElementById('armory-list'),
       message: document.getElementById('sanctuary-message'),
       setOut: document.getElementById('set-out'),
-      carry: document.getElementById('return-choice'),
       crafts: document.getElementById('craft-list'),
       pouch: document.getElementById('sanctuary-pouch'),
       pouchHeading: document.getElementById('sanctuary-pouch-heading'),
@@ -3394,7 +3392,7 @@ async function boot() {
         // W13: the Workshop.
         research: research.researchView(game),
         // The techniques mastered (systems/deck.js), each of which can be given up here.
-        mastery: masteryWithHoning(), carry: mastery.returnOffer(game),
+        mastery: masteryWithHoning(),
         // The report's picture: the sanctuary, under the sky of the highest the Wake went (render/sceneArt.js).
         banner: {
           kind: 'sanctuary', terrain: world.tileAt(world.sanctuary)?.terrain ?? 'grassland',
@@ -3407,12 +3405,6 @@ async function boot() {
         const r = mastery.masterProven(game, id);
         if (r.ok) autosave();
         return r.ok ? craftText.describeCraftEvent?.(r.event) ?? `Mastered ${id}` : r.reason === 'tooCostly' ? `Not enough insight: mastering it takes ${r.cost}` : 'It can’t be mastered now';
-      },
-      onCopies(id, copies) {
-        const r = mastery.setMasteryCopies(game, id, copies);
-        if (!r.ok) return 'You can change starting copies of mastered techniques at the Insight stone.';
-        autosave();
-        return pouchText.describeStartingCopies(id, copies);
       },
       // Forgetting a mastered technique is not a turn; saved straight after.
       onForget(id) {
@@ -3490,12 +3482,12 @@ async function boot() {
         if (r.ok) autosave();
         return r.ok ? pouchText.describePouchEvent(r.event) : craftText.describeCraftRefused(r);
       },
-      async onSetOut(from, carry) {
+      async onSetOut(from) {
         if (crossing.isOpen) return;
         // A new game's first expedition is already under way: setting out only leaves the sanctuary
         // (and the readout keeps the new world's goal).
         const first = isWaiting(game);
-        const r = first ? departFirst(game) : setOut(game, { from, carry });
+        const r = first ? departFirst(game) : setOut(game, { from });
         if (!r.ok) return;
         useGame(game); // a new expedition has a new player
         autosave();

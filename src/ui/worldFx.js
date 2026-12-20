@@ -199,7 +199,7 @@ function momentFor(e, { firstTier = false } = {}) {
     }
     case 'techniqueProven': {
       const name = battleCardDef(e.technique)?.name ?? e.technique;
-      return { kind: 'mastery', kicker: 'Proven', title: name, line: `Master at the Insight stone${e.cost ? ` for ${e.cost} insight` : ''}.`, tone: 'gold' };
+      return { kind: 'mastery', kicker: `Proven · master it at home${e.cost ? ` for ${e.cost} insight` : ''}`, title: name, tone: 'gold' };
     }
     case 'masteryRanked': {
       const name = battleCardDef(e.technique)?.name ?? e.technique;

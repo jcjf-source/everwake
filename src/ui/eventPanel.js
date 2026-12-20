@@ -47,7 +47,7 @@ import { sceneView, lineTone, placeKicker } from './eventText.js';
 import { createCardFace } from './cardFace.js';
 import { ensureCardArtDefs } from './cardArt.js';
 import { iconSvg } from './iconArt.js';
-import { chipRow, glyphNode } from './glyphs.js';
+import { chipRow } from './glyphs.js';
 import { openingSounds } from './lootOpening.js';
 
 /**
@@ -416,16 +416,6 @@ export function createEventPanel(el, handlers) {
       setText(el.text, line);
       pickLine = el.text;
     }
-    if (v.summary?.length) {
-      const summary = document.createElement('span');
-      summary.className = 'event-mastery';
-      for (const text of v.summary) {
-        const entry = document.createElement('span');
-        entry.textContent = text;
-        summary.append(entry);
-      }
-      pickLine.append(summary);
-    }
     const items = v.choices.map((c) => {
       const li = document.createElement('li');
       const b = document.createElement('button');
@@ -449,15 +439,9 @@ export function createEventPanel(el, handlers) {
       head.append(key, tag);
       const body = document.createElement('span');
       body.className = 'event-option__body';
-      if (c.status) {
-        const status = document.createElement('span');
-        status.className = 'event-pick__status';
-        status.textContent = c.status;
-        body.append(status);
-      }
       const label = document.createElement('span');
       label.className = 'event-option__label';
-      label.textContent = c.face.kind === 'master' ? c.face.card.title : c.text;
+      label.textContent = c.text;
       body.append(label);
       if (c.detail) {
         // A detail of numbers ("Deck 12 → 11 · Brace 2 → 1 copy") is one line per change, never broken mid-change.
@@ -479,12 +463,11 @@ export function createEventPanel(el, handlers) {
         face.setAttribute('aria-hidden', 'true');
         b.classList.add('event-pick--card');
         b.append(face);
-      } else if (c.face.image || c.face.icon || c.face.glyph) {
+      } else if (c.face.image || c.face.icon) {
         // Anything else is shown by its picture (ui/iconArt.js): the supplies, the gear, the relic, the way on.
         const art = document.createElement('span');
         art.className = 'event-pick__art';
-        if (c.face.glyph) art.append(glyphNode(c.face.glyph));
-        else if (c.face.image) {
+        if (c.face.image) {
           const img = document.createElement('img');
           img.className = 'icon-art icon-art--img';
           img.src = c.face.image;

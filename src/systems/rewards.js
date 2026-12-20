@@ -20,8 +20,7 @@
  * Pure apart from what taking a choice gives. Simulation only (no DOM).
  */
 import { REWARD_POOLS, DECK_POOL_IDS, isRelicEntry } from '../data/rewards.js';
-import { MASTERY } from '../data/expeditionTuning.js';
-import { drawDeckPick, deckChoiceKind, takeDeckChoice, canTakeTechnique, techniqueCopies, isHoned, isMastered, masteryRank, deckCards, deckSize, deckBuilds, masteryLeft, provenTechniques, masteryCost } from './deck.js';
+import { drawDeckPick, deckChoiceKind, takeDeckChoice, isHoned, isMastered, masteryRank, deckCards, deckSize, deckBuilds, masteryLeft, masteredTechniques, masteryCost } from './deck.js';
 import { pickWeighted, lootKind } from '../data/items.js';
 import { resolveGear } from '../data/gearLoot.js';
 import { takeItems, packFullEvent, countOf } from './inventory.js';
@@ -84,8 +83,9 @@ export function drawPick(game, poolId, tier, hash, opts = {}) {
 /**
  * What the pick panel needs to know to show choices truthfully
  * (ui/eventText.js pickView): which relics' catches are known, how many
- * charges a card taken now would have, whether the pouch is full, and
- * which techniques are proven, mastered or honed.
+ * charges a card taken now would have (an Ember Tooth adds one), and
+ * whether the pouch is full (a card taken would be left behind).
+ * @returns {{ known: (id: string) => boolean, charges: (id: string) => number, pouchFull: boolean, honed: (id: string) => boolean }}
  */
 export function pickContextOf(game) {
   const known = new Set(game.progress?.knownRelics ?? []);
@@ -94,11 +94,8 @@ export function pickContextOf(game) {
     charges: (id) => fullChargesOf(game, id),
     pouchFull: (game.player.pouch ?? []).length >= pouchCapacityOf(game),
     honed: (id) => isHoned(game, id),
-    // Proven cards wait for insight at home. A road copy of one is still a legal technique pick.
-    proven: provenTechniques(game),
+    // Mastery (systems/deck.js): a hone on a mastered technique is kept for good.
     mastered: (id) => isMastered(game, id),
-    canTake: (id) => canTakeTechnique(game, id),
-    heldCopies: (id) => techniqueCopies(game, id),
     // Mastery ranks: the rank a mastered technique is at (0 when not mastered).
     rank: (id) => masteryRank(game, id),
     // For the pick's words (ui/eventText.js): the deck's size and copies, the builds it holds, the
@@ -106,6 +103,7 @@ export function pickContextOf(game) {
     deckSize: () => deckSize(game),
     copies: (id) => deckCards(game)[id] ?? 0,
     builds: () => deckBuilds(game),
+    masteredCount: () => masteredTechniques(game).length,
     masteryLeft: () => masteryLeft(game),
     carried: (id) => (game.player.inventory ? countOf(game.player.inventory, id) : 0),
   };
@@ -118,7 +116,6 @@ export function choiceKind(c) {
   if ('card' in c) return 'card';
   if ('relic' in c) return 'relic';
   if ('room' in c) return 'room';
-  if ('proofInsight' in c) return 'proofInsight';
   return deckChoiceKind(c);
 }
 
@@ -149,10 +146,6 @@ export function takeChoice(game, c, where = {}) {
       const applied = takeDeckChoice(game, c);
       return { applied, events: applied.learned ? [{ type: 'techniqueLearned', technique: applied.card, ...where }] : [], found: {} };
     }
-    // Counted by recordTurn alongside other field insight. The save names
-    // the card only: the amount is fixed by the game's tuning.
-    case 'proofInsight':
-      return { applied: { kind: 'proofInsight', card: c.proofInsight, insight: MASTERY.proofInsight }, events: [], found: {} };
     case 'master': {
       const applied = takeDeckChoice(game, c);
       // A rank-up (systems/deck.js mastery ranks) is told as one.
