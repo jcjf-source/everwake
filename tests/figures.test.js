@@ -7,6 +7,7 @@ import { FOG } from '../src/world/mapMemory.js';
 import { BASE_HEX_SIZE } from '../src/render/camera.js';
 import { createTiltView, project } from '../src/render/tiltView.js';
 import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { createEnemyWalks, WALKERS } from '../src/render/enemyWalk.js';
 import { MODEL_KEYS, CARVED_KEYS, buildModel, MODEL_IDLE, MODEL_SCALE, SOFT, SWING_PIVOT, LANTERN_AT, ORBIT, STANCES, stanceWeights } from '../src/render/figureModels.js';
 import { parseGlb } from '../src/render/glbLoader.js';
@@ -353,7 +354,7 @@ test('all gathering spots stand in their hexes as models with three variants and
 });
 
 test('Blender GLB pack contains every model and supports dynamic wanderer cloak/lantern tinting', () => {
-  const glb = parseGlb(readFileSync(new URL('../assets/models/everwake-figures.glb', import.meta.url)));
+  const glb = parseGlb(gunzipSync(readFileSync(new URL('../assets/models/everwake-figures.glb.gz', import.meta.url))));
   for (const key of MODEL_KEYS) assert.ok(glb.has(key) || key in STAND_INS || key in LANDMARKS || CARVED_KEYS.includes(key), `GLB contains ${key}`);
   for (const id of KEEPER_IDS) assert.ok(glb.has(id) && buildModel(id).attributes.position.count > 0, `${id} is in Blender GLB pack`);
   const moss = buildModel('player:moss:amber');
@@ -372,7 +373,7 @@ test("the wanderer's soft parts: the cloak's skirt and the hood, and nothing tha
   const geo = buildModel('player:moss:amber');
   const pos = geo.attributes.position;
   const soft = geo.attributes.aSoft;
-  const { role } = parseGlb(readFileSync(new URL('../assets/models/everwake-figures.glb', import.meta.url))).get('player');
+  const { role } = parseGlb(gunzipSync(readFileSync(new URL('../assets/models/everwake-figures.glb.gz', import.meta.url)))).get('player');
   let hem = 0; let hood = 0; let low = 0; let band = 0; let lantern = 0;
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i);

@@ -1,6 +1,7 @@
 /**
  * Minimal zero-dependency glTF 2.0 binary (.glb) parser for Everwake's
- * Blender-authored low-poly figure models (assets/models/everwake-figures.glb).
+ * Blender-authored low-poly figure models (assets/models/everwake-figures.glb.gz: gzipped, its floats packed
+ * by tools/pack-figures.mjs; gunzipGlb opens it).
  *
  * Extracts each named mesh into flat non-indexed arrays matching glKit.js's
  * BufferGeometry layout (`position`, `normal`, `color`, `aLeaf`, `aGlow`),
@@ -27,8 +28,9 @@ const TYPE_COUNTS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
  * (Blender writes a morph target that moves few vertices as one) is filled in: zeros, or its
  * buffer view, with the values it lists set over them.
  */
-function readAccessor(gltf, bin, accessorIdx) {
+export function readAccessor(gltf, bin, accessorIdx) {
   const acc = gltf.accessors[accessorIdx];
+  if (acc.extensions?.EW_packed) return readPacked(gltf, bin, acc);
   if (acc.sparse) {
     const numComp = TYPE_COUNTS[acc.type];
     const out = acc.bufferView === undefined
@@ -62,6 +64,48 @@ function readPlain(gltf, bin, acc) {
   const bytes = new Uint8Array(acc.count * tight);
   for (let i = 0; i < acc.count; i++) bytes.set(bin.subarray(start + i * stride, start + i * stride + tight), i * tight);
   return new From(bytes.buffer);
+}
+
+/**
+ * A float accessor as tools/pack-figures.mjs writes it (`EW_packed: { step }`): each value a whole number of
+ * `step`s, kept as an int16; each component's run (all the x's, then the y's, then the z's) as differences from the
+ * value before; and those int16s as two planes, all the low bytes and then all the high ones. Neighbouring
+ * vertices lie close together, so the differences are small and their high bytes nearly all alike: that is what
+ * lets gzip take the file to a quarter of its float size.
+ */
+function readPacked(gltf, bin, acc) {
+  const { step } = acc.extensions.EW_packed;
+  const numComp = TYPE_COUNTS[acc.type];
+  const n = acc.count * numComp;
+  const bv = gltf.bufferViews[acc.bufferView];
+  const start = (bv.byteOffset ?? 0) + (acc.byteOffset ?? 0);
+  const lo = bin.subarray(start, start + n);
+  const hi = bin.subarray(start + n, start + 2 * n);
+  const out = new Float32Array(n);
+  for (let c = 0, j = 0; c < numComp; c++) {
+    let q = 0;
+    for (let i = 0; i < acc.count; i++, j++) {
+      q = ((q + (lo[j] | (hi[j] << 8))) << 16) >> 16; // (int16 arithmetic, wrapping as the packer's did)
+      out[i * numComp + c] = q * step;
+    }
+  }
+  return out;
+}
+
+/**
+ * The figures' file as it is served is gzipped (tools/pack-figures.mjs): its bytes as a plain `.glb`. Bytes that are
+ * not gzip are given back as they are (a host that serves `.gz` with `Content-Encoding: gzip` has the browser undo it).
+ * @param {Uint8Array} bytes
+ * @returns {Promise<Uint8Array>}
+ */
+export async function gunzipGlb(bytes) {
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return bytes;
+  if (typeof process !== 'undefined' && process.versions?.node) {
+    const { gunzipSync } = await import('node:zlib');
+    return new Uint8Array(gunzipSync(bytes));
+  }
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
 /** Parse material color, roughness, metallic, glow (0..1), and role (0..6) from a glTF material. */

@@ -5,7 +5,9 @@ Usage:
   blender --background --python tools/blender/build_models.py -- [--preview path/to/preview.png]
 
 Outputs:
-  - assets/models/everwake-figures.glb   (runtime glTF 2.0 binary, all 32 models at origin)
+  - tools/blender/everwake-figures.raw.glb (Blender's glTF 2.0 export, all models at origin; not served)
+  - assets/models/everwake-figures.glb.gz  (what the game loads: the export packed by tools/pack-figures.mjs, run
+                                             here with node; a quarter of the size)
   - assets/models/everwake-figures.blend (editable Blender showcase file arranged in a grid)
   - Optional preview render PNG (3-panel lit turnaround contact sheet)
 
@@ -20,6 +22,7 @@ Coordinate convention:
 import json
 import math
 import os
+import subprocess
 import sys
 import bpy
 import bmesh
@@ -33,7 +36,7 @@ TAU = PI * 2.0
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT_DIR = os.path.join(ROOT, "assets", "models")
-GLB_PATH = os.path.join(OUT_DIR, "everwake-figures.glb")
+GLB_PATH = os.path.join(ROOT, "tools", "blender", "everwake-figures.raw.glb")
 BLEND_PATH = os.path.join(OUT_DIR, "everwake-figures.blend")
 
 # Parse optional CLI args after '--'
@@ -2723,6 +2726,11 @@ def main():
     )
     size_kb = os.path.getsize(GLB_PATH) / 1024.0
     print(f"\nExported GLB: {GLB_PATH} ({size_kb:.1f} KB)")
+    # The game loads the packed file, not the export: pack it now (node is on PATH wherever the game is worked on).
+    try:
+        subprocess.run(["node", os.path.join(ROOT, "tools", "pack-figures.mjs")], check=True)
+    except (OSError, subprocess.CalledProcessError) as err:
+        print(f"!! Could not pack the figures ({err}): run `npm run pack:figures` before trying the game.")
 
     # 2. Arrange in a neat showcase grid and save editable .blend (and optional preview PNG)
     if PREVIEW_PATH:
