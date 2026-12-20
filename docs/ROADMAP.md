@@ -369,6 +369,9 @@ Started from play: the wanderer is very strong early, the cave and ruin loop of 
 - [x] Put the clues, controls and rewards on the map, in Songs and in the expedition records. Check both ranks, saves, the ordinary turn rules and touch controls across map views.
 - [ ] Playtest how often people follow a call, return for the second verse and spend a voice to push farther. The automated runs check playability and saves. They cannot measure the surprise of a first encounter.
 
+## Coming home by waystone (2026-12-20)
+- [x] Show the stone opening after a successful hold and name the sanctuary before the report appears. Save the return immediately, allow a tap or key to skip and show a still with reduced motion.
+
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.
 2. Work only on the selected task and its necessary dependencies. If a dependency is missing, stop and report it rather than building unrelated features.
