@@ -17,13 +17,13 @@
  * closes it and gives focus back to the station's button. What each station
  * holds:
  *  - the hearth: the full report (tiles, highlights, rows, the Ledger);
- *  - the insight stone: the upgrades to learn with insight, and requisitions;
+ *  - the insight stone: upgrades, requisitions and mastery. Each technique
+ *    can be inspected before choosing Master, Hone or Forget (pressed twice:
+ *    once to arm it, which says what it does, and again);
  *  - the workbench: research, studies, permanent buildings and crafting
  *    cards for the pouch from blueprints (G13);
  *  - the armoury: gear, relics, tempering and salvage, the pouch with a Drop
- *    button per card, and the techniques mastered, each with a choice of
- *    Hone (where possible) and Forget
- *    (pressed twice: once to arm it, which says what it does, and again);
+ *    button per card;
  *  - the tent: the wanderer picker (ui/wandererPicker.js);
  *  - the gate: open leads, where to set out from (W09), and Set out.
  *
@@ -62,6 +62,7 @@ import { toolDef, projectDef } from '../data/research.js';
 import { makeCairn } from '../render/cairn/controller.js';
 import { cairnVisit } from '../render/cairn/visit.js';
 import { craftRow } from './craftText.js';
+import { createMasteryPreview } from './masteryPreview.js';
 import { describePouchHeading, pouchRows, describeMasteryHeading, masteryRows, describeForgetArmed, describeDisciplines, NO_MASTERY } from './pouchText.js';
 import { projectRow, studyRow, describeTools } from './researchText.js';
 import { createWandererPicker } from './wandererPicker.js';
@@ -530,6 +531,7 @@ export function createSanctuaryPanel(el, handlers) {
   const choices = new Map();
   el.stationBody.before(sections);
   function showSection(part, chosen) {
+    masteryPreview?.hide();
     choices.set(part, chosen);
     for (const page of part.querySelectorAll('[data-section]')) page.hidden = page !== chosen;
     for (const button of sections.children) {
@@ -616,6 +618,7 @@ export function createSanctuaryPanel(el, handlers) {
   // Escape: back to the stones from a station; the screen itself cannot be dismissed.
   const back = (e) => {
     e.preventDefault();
+    if (masteryPreview?.hide()) return;
     if (stage === 'rite') { settleVisit(); render(); return; }
     closeStation();
   };
@@ -1017,8 +1020,22 @@ export function createSanctuaryPanel(el, handlers) {
 
   // Mastery: Forget is pressed twice (see the header).
   let armed = null;
+  const masteryPreview = el.mastery && createMasteryPreview(el.dialog, el.stationBody);
   if (el.mastery) {
+    function disarmForget() {
+      if (armed === null) return;
+      if (el.message.textContent === describeForgetArmed(armed)) el.message.textContent = '';
+      armed = null;
+      renderMastery(handlers.view());
+    }
     el.mastery.addEventListener('click', (e) => {
+      const card = e.target.closest('button[data-card-preview]')?.dataset.cardPreview;
+      if (card) {
+        disarmForget();
+        // A confirmation redraws the row. Return focus to its current thumbnail.
+        masteryPreview.inspect(el.mastery.querySelector(`[data-card-preview="${card}"]`));
+        return;
+      }
       const btn = e.target.closest('button[data-key]');
       if (!btn || btn.disabled) return;
       const [action, id] = btn.dataset.key.split(':');
@@ -1053,16 +1070,13 @@ export function createSanctuaryPanel(el, handlers) {
     // Pressing anything else lets the armed Forget go. (By the click's path, not its target: the list has
     // been drawn again by the time the click reaches the dialog, so the button pressed is no longer in it.)
     el.dialog.addEventListener('click', (e) => {
-      if (armed === null || e.composedPath().includes(el.mastery)) return;
-      // (Its prompt goes with it, unless what was pressed has already said something of its own.)
-      if (el.message.textContent === describeForgetArmed(armed)) el.message.textContent = '';
-      armed = null;
-      renderMastery(handlers.view());
+      if (!e.composedPath().includes(el.mastery)) disarmForget();
     });
   }
 
   function renderMastery(v) {
     if (!el.mastery || !v.mastery) return;
+    masteryPreview.hide();
     el.masteryHeading.textContent = describeMasteryHeading(v.mastery.mastered.length, v.mastery.most, v.mastery);
     if (el.disciplines) el.disciplines.textContent = describeDisciplines(v.mastery.disciplines);
     if (v.mastery.mastered.length + (v.mastery.proven ?? []).length === 0) {
@@ -1072,15 +1086,20 @@ export function createSanctuaryPanel(el, handlers) {
       el.mastery.replaceChildren(li);
       return;
     }
-    el.mastery.replaceChildren(...masteryRows({ ...v.mastery, insight: v.insight }, armed).map((r) => makeRow(r.proven ? {
-      // A technique proven against a guard: Master, for its insight; or let it go.
-      key: `master:${r.id}`, name: r.name, details: [r.detail, r.next], note: r.master.note,
-      button: r.master, second: { key: `forget:${r.id}`, ...r.forget },
-    } : {
-      key: `${r.hone ? 'hone' : 'forget'}:${r.id}`, name: r.name, details: [r.detail, r.next],
-      preview: r.hone?.preview, note: r.hone?.note, button: r.hone ?? r.forget,
-      second: r.hone ? { key: `forget:${r.id}`, ...r.forget } : null,
-    })));
+    el.mastery.replaceChildren(...masteryRows({ ...v.mastery, insight: v.insight }, armed).map((r) => {
+      const offer = r.master ?? r.hone;
+      const row = makeRow({
+        key: `${r.proven ? 'master' : r.hone ? 'hone' : 'forget'}:${r.id}`, name: r.name, details: [r.detail, r.next],
+        preview: r.hone?.preview, note: offer?.note, button: offer ?? r.forget,
+        second: offer ? { key: `forget:${r.id}`, ...r.forget } : null,
+      });
+      const actions = document.createElement('div');
+      actions.className = 'mastery-actions';
+      actions.append(...row.querySelectorAll('.pack-row__note, .pack-button'));
+      row.prepend(masteryPreview.thumbnail(r));
+      row.append(actions);
+      return row;
+    }));
   }
 
   // W13: the Workshop (research projects, then studies). Focus as in Prepare.

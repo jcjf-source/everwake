@@ -113,7 +113,7 @@ function masteryNext(m) {
 
 /**
  * The mastered techniques as rows (systems/deck.js masteryView), with
- * the optional honeMasteryView from the Armoury on each eligible entry.
+ * the current face's hone kept separate from the upgrade on offer.
  * `armed`: the id whose Forget has been pressed once; its button then asks to be pressed again.
  */
 export function masteryRows(view, armed = null) {
@@ -123,7 +123,7 @@ export function masteryRows(view, armed = null) {
     const short = m.master.ok ? 0 : m.master.reason === 'tooCostly' ? Math.max(0, m.cost - (view.insight ?? 0)) : 0;
     const sure = armed === m.id;
     return {
-      id: m.id, name: def?.name ?? m.id, proven: true,
+      id: m.id, name: def?.name ?? m.id, proven: true, honed: false,
       master: {
         text: 'Master', price: m.cost, short: !m.master.ok, disabled: !m.master.ok,
         note: !m.master.ok && m.master.reason === 'tooCostly' ? (short ? `${short} more insight needed` : 'not enough insight') : '',
@@ -147,7 +147,7 @@ function masteredRows(view, armed = null) {
     const name = `${battleCardDef(m.id)?.name ?? m.id}${m.honed ? '+' : ''}`;
     const sure = armed === m.id;
     return {
-      id: m.id, name,
+      id: m.id, name, honed: !!m.honed,
       hone: honeButton(m),
       // Its rank (systems/deck.js) and what it does, and (`next`) how to take it higher.
       detail: `Rank ${RANK[m.rank] ?? 'I'} · ${def.cost} energy · ${def.about}`,

@@ -948,8 +948,42 @@ async function verifyClearingLayout() {
   check(!conflicts.length, `the return card and clearing controls stay separate ${conflicts.join(', ')}`);
 }
 
+/** Inspect a proven card without buying it, even when dismissing over the Master button. */
+async function verifyMasteryPreview(name, mobile) {
+  const thumb = '#mastery-list [data-card-preview="pressOn"]';
+  const center = (sel) => ev(`(() => {
+    const r = document.querySelector('${sel}').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+  const shown = () => ev(`(() => {
+    const face = document.querySelector('.mastery-preview:not([hidden]) .battle-card');
+    const r = face?.getBoundingClientRect();
+    return !!r && r.width > document.querySelector('${thumb}').offsetWidth * 2 &&
+      r.left >= 0 && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth &&
+      face.querySelector('.battle-card__title').textContent === 'Press On' &&
+      face.querySelector('.battle-card__energy').textContent === '1 energy' &&
+      face.querySelector('.battle-card__about').textContent.includes('Follow-up');
+  })()`);
+  const balance = await text('station-stores');
+  await ev(`document.querySelector('${thumb}').scrollIntoView({ block: 'nearest' })`);
+  const { x, y } = await center(thumb);
+  if (!mobile) {
+    await mouse('mouseMoved', x, y, { button: 'none' });
+    check(await until(shown), 'hovering the thumbnail shows the full card beside Mastery');
+    await shot(`${name}-mastery-hover`);
+    await mouse('mouseMoved', 1, 1, { button: 'none' });
+    check(!(await shown()), 'moving away puts the card away');
+  }
+  const master = await center('#mastery-list [data-key="master:pressOn"]');
+  await tap(x, y, mobile);
+  check(await shown() && await ev(`!!document.querySelector('.mastery-viewer[open]')`), 'a tap holds the full card open');
+  await tap(master.x, Math.min(master.y, await ev('innerHeight - 4')), mobile);
+  check(!(await shown()) && await text('station-stores') === balance &&
+    await ev(`!!document.querySelector('#mastery-list [data-key="master:pressOn"]')`), 'dismissing the card spends no insight');
+}
+
 /** Return on sanctuary ground ends the expedition (the sanctuary screen opens), and Set out starts the next. */
-async function verifyReturn(name) {
+async function verifyReturn({ name, mobile }) {
   const g = createGame(world);
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   const step = hexNeighbors(world.sanctuary).find((x) => world.isWalkable(x));
@@ -1006,10 +1040,11 @@ async function verifyReturn(name) {
   await shot(`${name}-tent`);
   await clickEl('[data-shortcut="stone"]');
   // Proven on the road, mastered at home: the stone opens on Mastery, with the proven technique first and its price.
-  check(await ev(`!document.getElementById('prepare-mastery').hidden && document.querySelector('#mastery-list li button')?.dataset.key === 'master:pressOn'`), 'the stone opens on Mastery, the proven technique first');
+  check(await ev(`!document.getElementById('prepare-mastery').hidden && document.querySelector('#mastery-list li:first-child button[data-key]')?.dataset.key === 'master:pressOn'`), 'the stone opens on Mastery, the proven technique first');
   check((await text('mastery-heading')).includes('1 proven, waiting'), `the heading counts it: "${await text('mastery-heading')}"`);
   check((await text('insight-bought')).includes('2 techniques mastered'), `the stone says what insight holds: "${await text('insight-bought')}"`);
   await shot(`${name}-stone-proven`);
+  await verifyMasteryPreview(name, mobile);
   await clickEl('#mastery-list button[data-key="master:pressOn"]');
   check(await ev(`!document.querySelector('[data-key="master:pressOn"]') && !!document.querySelector('[data-key="hone:pressOn"]')`), 'mastering moves it among the mastered, to be honed');
   check((await text('insight-bought')).includes('3 techniques mastered') && (await text('mastery-heading')).includes('3 of 8') && !(await text('mastery-heading')).includes('proven'), `it is mastered for its insight: "${await text('mastery-heading')}"`);
@@ -1037,6 +1072,10 @@ async function verifyReturn(name) {
   await shot(`${name}-mastery`);
   await clickEl('#mastery-list button[data-key="hone:findGap"]');
   check(await ev(`!!document.querySelector('[data-key="hone:rend"]') && !document.querySelector('[data-key="hone:findGap"]')`), 'only the chosen technique was honed');
+  await clickEl('#mastery-list [data-card-preview="findGap"]');
+  check(await ev(`document.querySelector('.mastery-viewer .battle-card--honed .battle-card__title')?.textContent === 'Find the Gap+'`), 'the preview now shows the kept hone');
+  await pressEscape();
+  check(await ev(`document.activeElement.dataset.cardPreview === 'findGap' && !document.querySelector('.mastery-preview:not([hidden])')`), 'Escape returns to the thumbnail without leaving Mastery');
   await clickEl('[data-shortcut="workbench"]');
   await ev(`document.getElementById('sanctuary-dialog').dispatchEvent(new Event('cancel', { cancelable: true }))`);
   check(await ev(`document.getElementById('sanctuary-station').hidden && document.activeElement?.id === 'station-workbench'`), 'Escape goes back to the stones, focus on the workbench');
@@ -1094,6 +1133,11 @@ async function verifyBuiltHome(name) {
   await clickEl('[aria-controls="prepare-mastery"]');
   check(await ev(`!document.getElementById('prepare-mastery').hidden && !!document.getElementById('insight-bought').textContent.includes('mastered')`), 'Mastery opens at the stone, under the line for what insight holds');
   await shot(`${name}-stone-mastery`);
+  await clickEl('#mastery-list button[data-key="forget:rend"]');
+  await clickEl('#mastery-list [data-card-preview="findGap"]');
+  await clickEl('.mastery-viewer button');
+  check(await ev(`document.querySelector('[data-key="forget:rend"]').textContent === 'Forget' &&
+    document.activeElement.dataset.cardPreview === 'findGap'`), 'inspecting another card cancels a pending Forget');
   await clickEl('#mastery-list button[data-key="forget:rend"]');
   await clickEl('#mastery-list button[data-key="forget:rend"]');
   check(await ev(`document.activeElement.dataset.key === 'forget:findGap'`), 'forgetting keeps keyboard focus away from purchases');
@@ -1239,7 +1283,7 @@ try {
     console.log('  -- the wanderer');
     await verifyWanderer(cfg.name);
     console.log('  -- return and set out');
-    await verifyReturn(cfg.name);
+    await verifyReturn(cfg);
     await verifyBuiltHome(cfg.name);
     console.log('  -- coming home');
     await verifyHomecoming(cfg.name);
