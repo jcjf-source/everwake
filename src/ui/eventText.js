@@ -364,6 +364,8 @@ export function describeApplied(a) {
     case 'inscription': return a.already ? 'You have these marks in your journal already' : 'The marks are in your journal';
     case 'room': return a.wake > 0 ? 'You go further in, and the land hears you' : 'You go further in';
     case 'technique': return `${cardName(a.card)} joins your deck for this expedition`;
+    // The turn's insightEarned event supplies the amount.
+    case 'proofInsight': return `${cardName(a.card)} was already proven. You keep the proof`;
     case 'hone': return `${cardName(a.card)} is honed for this expedition: ${cardAs(a.card, true)?.about ?? ''}`;
     case 'cut': return `You put ${cardName(a.card)} out of your deck`;
     case 'master':
@@ -427,10 +429,10 @@ export const POOL_TEXT = Object.freeze({
   reliquary: 'Old things, set aside with care. Take one.',
   materials: 'More than you can carry. Take one bundle.',
   rooms: 'Going further in wakes the land a little more; what lies deeper is better. Choose a way, or leave.',
-  technique: 'Take one copy of a technique for this expedition only.',
+  technique: 'Take one copy for this expedition only. You can hold one of each technique, or up to three once mastered.',
   hone: 'Hone one card for this expedition: every copy plays better.',
   cut: 'Cut one card for this expedition: what matters comes round sooner.',
-  master: 'Proving a card reserves a place for free, even if you fall. Then master it at the Insight stone to start every expedition with it.',
+  master: 'Proving a card reserves a place for free, even if you fall. Master it at the Insight stone to choose 1–3 starting copies.',
 });
 
 /** What the trade (a `cut` pick with `trade`) asks first, and what it says above its cards once one is to go. */
@@ -513,6 +515,10 @@ export function choiceText(c, ctx) {
   // A way further in (going deeper): what can be seen of the room from here, and the mark of what it holds.
   // (A tile's title is a heading: no full stop.)
   if (c.room) return { text: (EVENTS.byId[c.room]?.hint ?? 'A way on').replace(/\.$/, ''), detail: prizeText(c.room) };
+  if (c.proofInsight) {
+    const note = `${cardName(c.proofInsight)} is already proven.`;
+    return { text: `+${MASTERY.proofInsight} insight`, note, detail: `${note} Keep your proof and bring the insight home.` };
+  }
   if (c.technique) {
     const def = cardAs(c.technique, ctx.honed?.(c.technique));
     // (Its rarity is on its card and its tag's colour: the title says only its name and cost.)
@@ -576,13 +582,14 @@ export function bundleRarity(items) {
 /**
  * How a choice of a pick is shown, beside its text: `{ kind, tag, card, icon }`.
  * `kind`: 'supplies', 'gear', 'card', 'relic', 'room', 'technique', 'hone',
- * 'cut' or 'master'; `tag`: the word over it; `card`: the card's face when
+ * 'cut', 'master' or 'proofInsight'; `tag`: the word over it; `card`: the card's face when
  * the choice is a card (for a hone, the card as it would become), else null;
  * `icon` (not a card): its drawn picture (ui/iconArt.js; SVG markup in a
  * 100 × 100 box): the supplies, the rarest piece of gear, the relic, the room the way on leads to.
  * Gear also has `rarity`; a mastery choice `rankUp` (its words say more than its card).
  */
 export function choiceFace(c, ctx) {
+  if (c.proofInsight) return { kind: 'proofInsight', tag: 'Proof kept', card: null, glyph: 'insight' };
   if (c.items) {
     // A choice with gear in it is shown as gear, in the rarity of its rarest piece, and with that piece's picture.
     const rarity = bundleRarity(c.items);
@@ -612,15 +619,21 @@ export function choiceFace(c, ctx) {
   return { kind: 'relic', tag: 'Relic', card: null, icon: relicIcon(c.relic), image: iconImage(c.relic) ?? iconImage('wardensSeal') };
 }
 
-/** A guard may offer only ranks, only proofs, or a choice between the two. */
+/** A guard can offer proofs, ranks and insight for a technique already proven. */
 function masteryPrompt(choices, ctx) {
-  const prove = choices.some((c) => !c.face.rankUp);
+  const prove = choices.some((c) => c.face.kind === 'master' && !c.face.rankUp);
   const rank = choices.some((c) => c.face.rankUp);
+  const insight = choices.some((c) => c.face.kind === 'proofInsight');
   const left = ctx.masteryLeft?.();
   const summary = [
     left !== undefined ? `${MASTERY.most - left} of ${MASTERY.most} places used` : null,
     ctx.proven?.length ? `Already proven · ${ctx.proven.map(cardName).join(', ')}` : null,
   ].filter(Boolean);
+  if (insight) return {
+    title: prove || rank ? 'Choose a guard reward' : 'Already proven',
+    text: 'Bring the insight home to spend it. Your proof is safe even if you fall.',
+    summary,
+  };
   if (!prove && !rank) return { title: 'Already proven', text: 'These cards are waiting at the Insight stone.', summary };
   return {
     title: prove ? (rank ? 'Prove or rank up' : 'Prove a technique') : 'Rank up a technique',
@@ -642,10 +655,14 @@ export function pickView(pick, ctx) {
   for (const [index, c] of pick.choices.entries()) {
     // Keep the original action index even if a pending offer went stale.
     if (c.master && ctx.proven?.includes(c.master)) continue;
+    if (c.technique && ctx.canTake?.(c.technique) === false) continue;
     const key = choices.length + 1;
     const t = choiceText(c, ctx);
     const id = c.technique ?? c.hone ?? c.cut;
-    const status = id && (ctx.proven?.includes(id) ? 'Already proven' : ctx.mastered?.(id) ? 'Mastered' : null);
+    let status = id && (ctx.proven?.includes(id) ? 'Already proven' : ctx.mastered?.(id) ? 'Mastered' : null);
+    if (c.technique && ctx.mastered?.(id) && ctx.heldCopies) {
+      status = `Mastered · Copy ${ctx.heldCopies(id) + 1}/${MASTERY.maxCopies}`;
+    }
     const label = [`${key}. ${t.text}`, status, c.technique && status ? 'Adds a copy for this expedition only' : null, t.detail].filter(Boolean).join('. ');
     choices.push({ index, key, text: t.text, detail: t.note ?? t.detail, label, status, face: choiceFace(c, ctx) });
   }
@@ -670,7 +687,8 @@ export function pickView(pick, ctx) {
   }
   return {
     title: pick.pool === 'rooms' ? 'Further in' : pick.pool === 'technique' ? 'Add a technique' : 'Choose one',
-    text: pick.spoils ? SUPPLIES_TEXT : POOL_TEXT[pick.pool] ?? 'You can take one.',
+    text: pick.pool === 'technique' && !choices.length ? 'You already hold as many copies of these techniques as you can carry.'
+      : pick.spoils ? SUPPLIES_TEXT : POOL_TEXT[pick.pool] ?? 'You can take one.',
     choices,
     ...(opening ? { opening } : {}),
     skip: pick.pool === 'rooms' ? { text: 'Leave', label: 'Leave this place' }

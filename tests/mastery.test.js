@@ -114,7 +114,7 @@ test('beating a site’s guard: the technique pick, then a mastery pick from the
   // The panel says what it is, in words.
   const view = eventText.pickView(offer, { known: () => false, charges: () => 0, pouchFull: false, honed: () => false });
   assert.equal(view.title, 'Prove a technique');
-  assert.match(view.text, /master it at the Insight stone/);
+  assert.match(view.text, /Master it at the Insight stone.*1–3 starting copies/);
   assert.match(view.choices[0].text, /^Prove /);
   assert.match(view.text, /reserves a place for free.*even if you fall/);
   assert.equal(view.choices[0].detail, `Master later for ${masteryCost(took)} insight`);
@@ -164,29 +164,32 @@ test('a road copy shows its status and never offers the same proof again, even a
   game.progress.techniques = [...T];
   game.progress.proven = ['rend'];
   game.progress.mastered = ['findGap'];
-  game.player.deck.techniques = ['rend', 'findGap', 'pressOn', 'pressOn'];
+  game.player.deck.techniques = ['findGap', 'openVein', 'pressOn'];
+  game.progress.mastered.push('openVein');
+  game.progress.secondNature = ['openVein'];
+  game.progress.honedMastery = ['openVein'];
   offerSpoils(game, { master: true });
   const loot = scenePick(game);
-  loot.choices = [{ technique: 'rend' }, { technique: 'findGap' }, { technique: 'pressOn' }];
+  loot.choices = [{ technique: 'rend' }, { technique: 'findGap' }, { technique: 'trip' }];
   const view = eventText.pickView(loot, pickContextOf(game));
   assert.equal(view.title, 'Add a technique');
   assert.match(view.text, /copy.*this expedition only/);
   assert.equal(view.choices[0].status, 'Already proven');
   assert.match(view.choices[0].label, /Rend.*Already proven.*copy for this expedition only/);
   assert.match(view.choices[0].face.tag, /Bleed/, 'the build hint remains');
-  assert.equal(view.choices[1].status, 'Mastered');
+  assert.equal(view.choices[1].status, 'Mastered · Copy 2/3');
   assert.ok(!view.choices[2].status);
   const taken = pick(turns, game, 0);
   assert.ok(!taken.events.some((e) => e.type === 'techniqueProven'));
-  assert.equal(deckCards(game).rend, 2);
+  assert.equal(deckCards(game).rend, 1);
   assert.deepEqual(provenTechniques(game), ['rend']);
   assert.equal(deckList(game).find((c) => c.id === 'rend').proven, true);
   const saved = roundTrip(game);
   assert.ok(saved.ok, saved.error);
   const offer = scenePick(saved.game);
-  assert.deepEqual(offer.choices, [{ master: 'pressOn' }, { master: 'findGap' }]);
+  assert.deepEqual(offer.choices, [{ master: 'pressOn' }, { master: 'findGap' }, { proofInsight: 'rend' }]);
   const mastery = eventText.pickView(offer, pickContextOf(saved.game));
-  assert.equal(mastery.title, 'Prove or rank up');
+  assert.equal(mastery.title, 'Choose a guard reward');
   assert.deepEqual(mastery.summary, ['2 of 8 places used', 'Already proven · Rend']);
   assert.match(mastery.choices[0].label, /Places 2 → 3 of 8/);
   assert.equal(mastery.choices[1].face.tag, 'Rank up · I → II');
@@ -195,7 +198,7 @@ test('a road copy shows its status and never offers the same proof again, even a
   assert.deepEqual(provenTechniques(saved.game), ['rend', 'pressOn']);
 });
 
-test('a stale proof is refused without spending a place, and loading removes only that option', () => {
+test('a stale proof cannot spend a place and becomes a single optional insight reward on load', () => {
   const { game, turns } = atHeldSite();
   game.progress.techniques = [...T];
   game.player.deck.techniques = ['rend', 'pressOn'];
@@ -214,25 +217,51 @@ test('a stale proof is refused without spending a place, and loading removes onl
   assert.deepEqual(view.choices.map((c) => [c.index, c.key, c.face.card.id]), [[1, 1, 'pressOn']]);
   const saved = roundTrip(game);
   assert.ok(saved.ok, saved.error);
-  assert.deepEqual(scenePick(saved.game).choices, [{ master: 'pressOn' }]);
+  assert.deepEqual(scenePick(saved.game).choices, [{ master: 'pressOn' }, { proofInsight: 'rend' }]);
   assert.deepEqual(saved.game.progress.proven, ['rend']);
   assert.equal(offer.choices.length, 2, 'the loaded copy alone changed');
   game.progress.proven.push('pressOn');
   const done = roundTrip(game);
   assert.ok(done.ok, done.error);
-  assert.equal(scenePick(done.game), null);
+  assert.deepEqual(scenePick(done.game).choices, [{ proofInsight: 'rend' }]);
+  assert.equal(done.game.expedition.tally.proofInsight, undefined, 'no payment just for loading');
+  assert.deepEqual(scenePick(roundTrip(done.game).game), scenePick(done.game));
   assert.deepEqual(done.game.progress.proven, ['rend', 'pressOn']);
 });
 
-test('a guard with only proven copies owes no proof, and a mastered copy gets a rank-only prompt', () => {
+test('winning a guard fight with every place taken still offers insight for a held proof', () => {
+  const { game, turns, at } = atHeldSite();
+  const proofs = knownTechniques(game).slice(0, MASTERY.most);
+  game.progress.proven = [...proofs];
+  game.player.deck.techniques = [proofs[0]];
+  assert.equal(masteryLeft(game), 0);
+  fightGuard(turns, game, at);
+  winBattle(turns, game, { spoils: 'leave' });
+  assert.ok(!scenePick(game).choices.some((c) => c.technique === proofs[0]));
+  pick(turns, game, null);
+  const back = roundTrip(game);
+  assert.ok(back.ok, back.error);
+  assert.deepEqual(scenePick(back.game).choices, [{ proofInsight: proofs[0] }]);
+  const result = pick(turns, back.game, 0);
+  const line = describeEvents(result.events);
+  assert.ok(line.includes(battleCardDef(proofs[0]).name));
+  assert.equal(line.match(/\+10 insight/g)?.length, 1);
+  assert.deepEqual(provenTechniques(back.game), proofs);
+  assert.equal(masteryLeft(back.game), 0);
+});
+
+test('a guard with only proven copies offers insight once, and a mastered copy alone gets a rank-only prompt', () => {
   const { game, turns } = atHeldSite();
   game.progress.proven = ['rend'];
   game.player.deck.techniques = ['rend', 'rend'];
   offerSpoils(game, { master: true });
   pick(turns, game, null);
-  assert.equal(scenePick(game), null);
+  assert.deepEqual(scenePick(game).choices, [{ proofInsight: 'rend' }]);
+  const earned = game.expedition.tally.proofInsight;
+  pick(turns, game, null);
+  assert.equal(game.expedition.tally.proofInsight, earned, 'skipping earns no guard insight');
   game.progress.mastered = ['findGap'];
-  game.player.deck.techniques.push('findGap');
+  game.player.deck.techniques = ['findGap'];
   offerSpoils(game, { master: true });
   pick(turns, game, null);
   const view = eventText.pickView(scenePick(game), pickContextOf(game));
@@ -524,6 +553,7 @@ test('a proven technique holds a place, shows at the sanctuary with its price, a
   assert.equal(row.honed, false, 'a proven technique shows the base card even when Master is disabled');
   assert.match(row.master.note, /more insight needed/);
   assert.match(row.detail, /^Proven · /);
+  assert.match(row.next, /1–3 copies/);
   game.progress.insight = 500;
   view = masteryView(game);
   [row] = pouchText.masteryRows({ ...view, insight: 500 });
@@ -593,7 +623,7 @@ test('the report says what went with the expedition, so a lost hone is never a s
   turns.perform(game, { type: 'return' });
   const r = lastReport(game);
   const row = reportRows(r).find((x) => x.key === 'deck');
-  assert.deepEqual(row, { key: 'deck', label: 'Gone with the expedition', value: '2 techniques, 1 hone' });
+  assert.deepEqual(row, { key: 'deck', label: 'Expedition copies and hones', value: '2 techniques, 1 hone' });
   assert.deepEqual(reportDetails(r).find((x) => x.key === 'deck').items, ['2 techniques', '1 hone']);
   // With nothing left behind, the row is not shown.
   assert.equal(reportDetails({ ...r, deckLeft: { techniques: 0, honed: 0 } }).find((x) => x.key === 'deck'), undefined);

@@ -19,7 +19,7 @@ import { createCardFace } from './cardFace.js';
 import { iconImage, itemIcon, relicIcon, iconSvg } from './iconArt.js';
 import { cardFaceOf } from './eventText.js';
 import { describeHealth } from './combatText.js';
-import { describePouchHeading, pouchRows, describeDeckHeading, deckRows, describeUses } from './pouchText.js';
+import { describePouchHeading, pouchRows, describeDeckHeading, deckRows, describeUses, RETURN_HINT } from './pouchText.js';
 import { describeRelicHeading, relicRows } from './relicText.js';
 import { BACKGROUND_BY_ID, DEFAULT_WANDERER } from '../data/wanderer.js';
 import { drawPlayer } from '../render/entityArt.js';
@@ -732,15 +732,15 @@ export function createInventoryPanel(el, handlers) {
         groups.append(g);
       }
 
-      // Proof survives the expedition. Only mastery gives a starting copy.
+      // Proofs survive both endings. A safe return can bring unmastered techniques.
       const techniques = v.deck.filter((c) => c.kind === 'technique');
       const mastered = techniques.filter((c) => c.mastered);
       const proven = techniques.filter((c) => c.proven);
       const found = techniques.filter((c) => !c.mastered && !c.proven);
       for (const [cards, name, note] of [
-        [mastered, 'Mastered', 'starts every expedition'],
+        [mastered, 'Mastered', 'choose 1–3 copies at the Insight stone'],
         [proven, 'Proven', 'master at the Insight stone'],
-        [found, mastered.length || proven.length ? 'Found' : 'Techniques', 'this expedition only'],
+        [found, mastered.length || proven.length ? 'Found' : 'Techniques', RETURN_HINT],
       ]) {
         if (!cards.length) continue;
         const g = document.createElement('div');

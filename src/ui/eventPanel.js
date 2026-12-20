@@ -47,7 +47,7 @@ import { sceneView, lineTone, placeKicker } from './eventText.js';
 import { createCardFace } from './cardFace.js';
 import { ensureCardArtDefs } from './cardArt.js';
 import { iconSvg } from './iconArt.js';
-import { chipRow } from './glyphs.js';
+import { chipRow, glyphNode } from './glyphs.js';
 import { openingSounds } from './lootOpening.js';
 
 /**
@@ -479,11 +479,12 @@ export function createEventPanel(el, handlers) {
         face.setAttribute('aria-hidden', 'true');
         b.classList.add('event-pick--card');
         b.append(face);
-      } else if (c.face.image || c.face.icon) {
+      } else if (c.face.image || c.face.icon || c.face.glyph) {
         // Anything else is shown by its picture (ui/iconArt.js): the supplies, the gear, the relic, the way on.
         const art = document.createElement('span');
         art.className = 'event-pick__art';
-        if (c.face.image) {
+        if (c.face.glyph) art.append(glyphNode(c.face.glyph));
+        else if (c.face.image) {
           const img = document.createElement('img');
           img.className = 'icon-art icon-art--img';
           img.src = c.face.image;
