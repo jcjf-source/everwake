@@ -1961,6 +1961,10 @@ button.wake-bar__home:disabled::after { content: none; }
   font: 700 var(--fs-s)/1.35 var(--font-ui);
 }
 .event-pick[data-kind="master"]:not([data-rank-up]) .event-option__risk { color: var(--gold-hi); }
+.event-pick[data-kind="proofInsight"] { --kind: var(--gold-hi); }
+.event-pick[data-kind="proofInsight"] :is(.event-pick__art, .event-option__label) { color: var(--kind); }
+.event-pick[data-kind="proofInsight"] .event-pick__art { margin-block: auto; }
+.event-pick[data-kind="proofInsight"] .event-option__body { flex: none; }
 .event-pick[data-rank-up] { --kind: #b0d4b1; }
 .event-pick .event-option__body { flex: 1; justify-content: center; gap: 0.45rem; }
 .event-pick .event-option__label { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 700; line-height: 1.2; }
@@ -2107,6 +2111,21 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
   .event-pick[data-kind="technique"], .event-pick[data-kind="master"] { min-height: 0; padding-bottom: 1.3rem; }
   /* Never wider than its tile: an unfolded phone's three columns are narrow. */
   .event-pick .battle-card { --card-w: min(11.5rem, calc((100vw - 12.5rem) / 3)); }
+}
+/* The insight alternative sits beside its emblem like the other guard rewards on a phone. */
+@media (max-width: 620px), (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
+  .event-pick[data-kind="proofInsight"] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "art head" "art body";
+    gap: .25rem .9rem;
+    min-height: 0;
+    padding: .55rem .7rem;
+  }
+  .event-pick[data-kind="proofInsight"] .event-pick__art { grid-area: art; width: 4.6rem; height: 4.6rem; }
+  .event-pick[data-kind="proofInsight"] .event-pick__head { grid-area: head; align-self: end; }
+  .event-pick[data-kind="proofInsight"] .event-option__key { display: none; }
+  .event-pick[data-kind="proofInsight"] .event-option__body { grid-area: body; align-self: start; gap: .25rem; }
 }
 /* Leave room for the status beside a card on a narrow phone. */
 @media (max-width: 380px) {

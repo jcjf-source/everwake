@@ -59,10 +59,12 @@ import { sanctuarySceneMarkup, projectArt, STATIONS, VIEW } from '../render/sanc
 import { arrivalLine, arrivalRewards, arrivalTiles, waitingCard, homeCard, stationName, stationStatus, storesOf, sceneLabel, RITE, insightBought } from './sanctuaryText.js';
 import { sagaStrip, kindleCard, kindleMany, roadAhead, roadHeading, arrivalVoice, nextStep, stoneName, STONES, candleCard, candleMany, candleTip, candleCount } from './sagaText.js';
 import { toolDef, projectDef } from '../data/research.js';
+import { MASTERY } from '../data/expeditionTuning.js';
 import { makeCairn } from '../render/cairn/controller.js';
 import { cairnVisit } from '../render/cairn/visit.js';
 import { craftRow } from './craftText.js';
 import { createMasteryPreview } from './masteryPreview.js';
+import { createReturnPicker } from './returnPicker.js';
 import { describePouchHeading, pouchRows, describeMasteryHeading, masteryRows, describeForgetArmed, describeDisciplines, NO_MASTERY } from './pouchText.js';
 import { projectRow, studyRow, describeTools } from './researchText.js';
 import { createWandererPicker } from './wandererPicker.js';
@@ -115,6 +117,29 @@ function rankMarks(level, max) {
     marks.append(mark);
   }
   return marks;
+}
+
+/** One radio group per mastered technique. The selected number is the starting count. */
+function copyPicker({ id, name, copies }) {
+  const group = document.createElement('span');
+  group.className = 'mastery-copies';
+  group.setAttribute('role', 'radiogroup');
+  group.setAttribute('aria-label', `Starting copies of ${name}`);
+  group.append('Starting copies');
+  const options = document.createElement('span');
+  for (let n = 1; n <= MASTERY.maxCopies; n++) {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = `copies-${id}`;
+    input.dataset.copies = id;
+    input.value = String(n);
+    input.checked = n === copies;
+    label.append(input, String(n));
+    options.append(label);
+  }
+  group.append(options);
+  return group;
 }
 
 function makeRow({ key, name, details, note, button, headline = null, glyph = null, chips = null, flavour = null, rarity = null, chipsLabel = '', second = null, art, img = null, preview, rank }) {
@@ -215,11 +240,11 @@ function headlineOf(text, glyph) {
 /**
  * @param {{ dialog: HTMLDialogElement, title: HTMLElement, summary: HTMLElement, rows: HTMLElement,
  *   insight: HTMLElement, balance: HTMLElement, upgrades: HTMLElement, message: HTMLElement,
- *   setOut: HTMLButtonElement, crafts: HTMLElement, pouch: HTMLElement, pouchHeading: HTMLElement,
+ *   setOut: HTMLButtonElement, carry: HTMLDialogElement, crafts: HTMLElement, pouch: HTMLElement, pouchHeading: HTMLElement,
  *   research: HTMLElement, buildings: HTMLElement, requisitions: HTMLElement, armory: HTMLElement, mastery: HTMLElement,
  *   starts: HTMLElement, startsHeading: HTMLElement, leads?: HTMLElement, leadsHeading?: HTMLElement }} el
  * @param {{
- *   view: () => { report: object, insight: number, upgrades: object[], next: number,
+ *   view: () => { report: object, insight: number, upgrades: object[], next: number, carry: { choices: string[], limit: number },
  *     research: object, buildings: string[], tools: string[], requisitions: object[], armory: object, mastery: object,
  *     crafts: object[], pouch: { id: string, charges: number }[], capacity: number,
  *     starts: { at: { q: number, r: number }, name: string, tier: string, distance: number }[],
@@ -230,9 +255,10 @@ function headlineOf(text, glyph) {
  *   onRequisition: (id: string, technique?: string) => string,
  *   onArmory: (kind: string, args: string[]) => string,
  *   onForget: (id: string) => string,
+ *   onCopies: (id: string, copies: number) => string,
  *   onCraft: (id: string) => string,
  *   onDrop: (index: number, card: string) => string,
- *   onSetOut: (from: { q: number, r: number } | null) => void,
+ *   onSetOut: (from: { q: number, r: number } | null, carry: string[]) => void,
  * }} handlers (W12: `leads` are the open leads' lines, ui/leadText.js openLeadLines; W09: `starts` are the attuned waystones an expedition can set
  *   out from; the one chosen, or null for the sanctuary, goes to `onSetOut`) `onBuy` learns the upgrade, `onCraft` crafts the card
  *   (systems/crafting.js) and `onDrop` drops a pouch card; each returns the text to show.
@@ -910,8 +936,17 @@ export function createSanctuaryPanel(el, handlers) {
   el.dialog.addEventListener('keydown', (e) => { if (stage === 'rite' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); hurry?.(); } });
   /** W09: where the next expedition sets out from: null (the sanctuary) or an attuned waystone's hex. */
   let from = null;
-  el.setOut.addEventListener('click', () => { settleVisit(); handlers.onSetOut(from); });
-  el.gateSetOut?.addEventListener('click', () => handlers.onSetOut(from));
+  // Recheck the offer at departure, after any changes at the Insight stone.
+  const pickReturn = createReturnPicker(el.carry, (chosen) => {
+    settleVisit();
+    handlers.onSetOut(from, chosen);
+  });
+  function chooseDeparture() {
+    const { carry, next } = handlers.view();
+    pickReturn(carry, next);
+  }
+  el.setOut.addEventListener('click', chooseDeparture);
+  el.gateSetOut?.addEventListener('click', chooseDeparture);
   el.starts.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-key]');
     if (!btn || btn.disabled) return;
@@ -1029,6 +1064,14 @@ export function createSanctuaryPanel(el, handlers) {
       armed = null;
       renderMastery(handlers.view());
     }
+    el.mastery.addEventListener('change', (e) => {
+      const id = e.target.dataset.copies;
+      if (!id || !e.target.checked) return;
+      armed = null;
+      el.message.textContent = handlers.onCopies(id, Number(e.target.value));
+      renderMastery(handlers.view());
+      el.mastery.querySelector(`input[data-copies="${id}"]:checked`)?.focus({ preventScroll: true });
+    });
     el.mastery.addEventListener('click', (e) => {
       const card = e.target.closest('button[data-card-preview]')?.dataset.cardPreview;
       if (card) {
@@ -1045,7 +1088,7 @@ export function createSanctuaryPanel(el, handlers) {
         el.message.textContent = handlers.onMaster(id);
         render();
         flashRow(el.mastery, `button[data-key="forget:${id}"]`);
-        (el.mastery.querySelector('button[data-key^="master:"]:enabled') ?? el.mastery.querySelector('button[data-key^="hone:"]:enabled') ?? fallback()).focus();
+        (el.mastery.querySelector(`input[data-copies="${id}"]:checked`) ?? fallback()).focus();
         return;
       }
       if (action === 'hone') {
@@ -1098,6 +1141,7 @@ export function createSanctuaryPanel(el, handlers) {
       actions.className = 'mastery-actions';
       actions.append(...row.querySelectorAll('.pack-row__note, .pack-button'));
       row.prepend(masteryPreview.thumbnail(r));
+      if (!r.proven) row.querySelector('.pack-row__text').append(copyPicker(r));
       row.append(actions);
       return row;
     }));
@@ -1318,7 +1362,7 @@ export function createSanctuaryPanel(el, handlers) {
   function render() {
     const v = handlers.view();
     const r = v.report;
-    const gained = arrivalRewards(r);
+    const gained = arrivalRewards(r, v.carry.limit);
     el.arrivalYield.hidden = !gained;
     el.arrivalYield.textContent = gained;
     renderScene(v);
@@ -1434,13 +1478,18 @@ export function createSanctuaryPanel(el, handlers) {
     renderSections();
     syncModel(v);
     // "Set out", and under it, small, which expedition and from where: one line for the deed, on any screen.
-    const said = setOutText(v.next, from && v.starts.find((s) => s.at.q === from.q && s.at.r === from.r)?.name);
+    const said = setOutText(v.next, from && v.starts.find((s) => s.at.q === from.q && s.at.r === from.r)?.name)
+      + (v.carry.limit ? ` · Choose ${v.carry.limit === 1 ? 'a technique' : `up to ${v.carry.limit} techniques`}` : '');
     const [deed, ...rest] = said.split(' · ');
     const small = document.createElement('span');
     small.className = 'set-out__next';
     small.textContent = rest.join(' · ');
     el.setOut.replaceChildren(deed, ...(rest.length ? [small] : []));
     el.setOut.setAttribute('aria-label', said);
+    for (const button of [el.setOut, el.gateSetOut].filter(Boolean)) {
+      if (v.carry.limit) button.setAttribute('aria-haspopup', 'dialog');
+      else button.removeAttribute('aria-haspopup');
+    }
     if (el.gateSetOut) {
       el.gateSetOut.replaceChildren(deed, ...(rest.length ? [small.cloneNode(true)] : []));
       el.gateSetOut.setAttribute('aria-label', said);
@@ -1716,6 +1765,7 @@ export function createSanctuaryPanel(el, handlers) {
     },
     close() {
       settleVisit();
+      if (el.carry.open) el.carry.close();
       cancelAnimationFrame(counting);
       counting = 0;
       up = false;

@@ -1226,6 +1226,34 @@
 }
 #mastery-list .pack-button { margin: 0; }
 #mastery-list .pack-row__note { flex: 1 0 100%; max-width: none; }
+.mastery-copies {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .6rem;
+  margin-top: .35rem;
+  color: var(--frost-100);
+  font-size: var(--fs-s);
+}
+.mastery-copies > span { display: flex; gap: .25rem; }
+.mastery-copies label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  border: 1px solid var(--frost-rim);
+  border-radius: var(--r-sm);
+  background: var(--craft-plate-deep);
+  color: var(--parchment);
+  font-size: var(--fs-m);
+  font-weight: 700;
+  cursor: pointer;
+}
+.mastery-copies input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.mastery-copies label:hover { border-color: var(--frost-100); }
+.mastery-copies label:has(:checked) { border-color: var(--frost-100); background: var(--frost-100); color: var(--ink); }
+.mastery-copies label:has(:focus-visible) { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 @container (min-width: 32rem) {
   #mastery-list .upgrade-row { grid-template-columns: auto minmax(0, 1fr) 10rem; }
   .mastery-actions { grid-column: 3; flex-direction: column; align-items: stretch; }
@@ -1276,6 +1304,135 @@
 .mastery-viewer .mastery-preview { position: static; --card-w: min(17rem, 80vw, (100dvh - var(--tap) - 3rem) / 1.4); }
 .mastery-viewer .battle-card { pointer-events: auto; cursor: zoom-out; }
 .mastery-viewer button { margin-top: 1rem; min-width: 7rem; }
+
+/* A safe return. Keep the way back and the option to decline in reach
+   while the cards scroll, including on a short landscape screen. */
+.world-dialog.return-choice {
+  width: fit-content;
+  max-width: min(58rem, 100vw - 1rem);
+  max-height: calc(100dvh - 1rem);
+  padding: clamp(.7rem, 2vw, 1.4rem);
+  background: var(--craft-grain), var(--craft-plate-deep);
+  text-align: center;
+  scrollbar-gutter: auto;
+}
+.return-choice[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: .65rem;
+}
+.return-choice header { max-width: 34rem; margin: auto; text-wrap: balance; }
+.return-choice h2 { margin: .15rem 0 .45rem; outline: none; }
+.return-choice h2::after { display: none; }
+#return-note { margin: 0; color: var(--fog); font-size: var(--fs-s); line-height: 1.45; }
+.return-choice__cards {
+  display: flex;
+  justify-content: center;
+  align-content: flex-start;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: .75rem;
+  overflow: auto;
+  scroll-padding-block: .45rem;
+  overscroll-behavior: contain;
+}
+.return-choice__pick {
+  --card-w: clamp(9rem, 40vw, 12rem);
+  position: relative;
+  display: grid;
+  gap: .75rem;
+  background: transparent;
+  color: var(--gold-hi);
+  font: 600 var(--fs-s)/1.3 var(--font-ui);
+  border: 0;
+  cursor: pointer;
+  padding: 0;
+  touch-action: manipulation;
+}
+.return-choice__pick .battle-card { position: relative; }
+.return-choice__pick:enabled:is(:hover, :focus-visible) .battle-card {
+  outline: 2px solid var(--gold-hi);
+  outline-offset: 3px;
+  filter: brightness(1.1);
+}
+.return-choice__pick[aria-pressed="true"] .battle-card {
+  outline: 2px solid var(--frost-100);
+  outline-offset: 3px;
+  box-shadow: 0 0 1rem var(--frost-rim);
+}
+.return-choice__pick:disabled { opacity: .58; cursor: default; }
+.return-choice__action {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .45rem;
+  padding: .3rem .5rem;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--frost-rim);
+  background: var(--frost-tint);
+}
+.return-choice__pick[aria-pressed="true"] .return-choice__action {
+  color: var(--ink);
+  background: var(--frost-100);
+}
+.return-choice__pick[aria-pressed="true"] .return-choice__action::before {
+  content: "";
+  width: .45rem;
+  height: .8rem;
+  transform: translateY(-.12rem) rotate(45deg);
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+}
+.return-choice footer {
+  display: flex;
+  gap: .6rem;
+  justify-content: center;
+  flex-wrap: wrap;
+  padding-top: .75rem;
+  border-top: 1px solid var(--gold-line);
+}
+#return-status {
+  flex-basis: 100%;
+  margin: 0;
+  font: 600 var(--fs-s)/1.35 var(--font-ui);
+  color: var(--frost-100);
+  text-wrap: balance;
+}
+.return-choice [data-depart] { min-width: 10rem; }
+@media (max-width: 520px) {
+  .return-choice__cards { gap: .9rem .8rem; padding: .55rem; }
+  .return-choice__pick { --card-w: min(11rem, 50vw - 2.5rem); }
+  /* Leave space for two long names so the cards stay put as selection changes. */
+  #return-status { min-height: 2lh; align-content: center; }
+  .return-choice footer .hud-button { padding-inline: .75rem; }
+}
+@media (max-width: 380px) {
+  .return-choice h2 { font-size: var(--fs-xl); }
+  .return-choice [data-depart] { min-width: 0; }
+}
+@media (max-height: 500px) {
+  .world-dialog.return-choice { padding-block: .5rem; }
+  .return-choice .arrival__kicker { display: none; }
+  .return-choice h2 { font-size: var(--fs-l); margin: 0; }
+  .return-choice[open] { gap: .2rem; }
+  .return-choice__cards { padding-block: .45rem; }
+  .return-choice__pick { --card-w: clamp(7.5rem, 34dvh, 10rem); }
+  .return-choice__action {
+    position: absolute;
+    z-index: 1;
+    inset: .24rem auto auto .24rem;
+    padding: .15rem .35rem;
+    background: var(--ink);
+    font-size: var(--fs-xs);
+  }
+  .return-choice footer { padding-top: .3rem; gap: .3rem .6rem; align-items: center; }
+  #return-status { font-size: var(--fs-xs); }
+}
+@media (max-height: 500px) and (min-width: 500px) {
+  #return-status { flex: 1; }
+  .return-choice footer [data-back] { order: -1; }
+  .return-choice footer .hud-button { padding-inline: .65rem; }
+}
 @media (prefers-reduced-motion: reduce) {
   .mastery-preview .battle-card { animation: none; }
 }

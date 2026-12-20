@@ -64,10 +64,10 @@ import { siteEventOf, openScene, openPassScene, noteSiteEvent, keepsUntilTaken }
 import { touchWaystone, isAttuned } from './waystones.js';
 import { siteInSight } from './sighting.js';
 import { bandItems } from './bands.js';
-import { SHIFT } from '../data/expeditionTuning.js';
+import { MASTERY, SHIFT } from '../data/expeditionTuning.js';
 import { SIGHTING } from '../data/sighting.js';
 import { siteGuards } from './enemies.js';
-import { canGrowMastery, masteryLeft } from './deck.js';
+import { canGrowMastery, masteryLeft, heldProofs } from './deck.js';
 import { threatOf } from './threat.js';
 import { startBattle } from './battleFlow.js';
 import { SITE_TERMS, termsInForce } from '../data/battleModifiers.js';
@@ -138,7 +138,7 @@ function walkedOf(game, poi) {
  * `{ guard: { id, type, elite, health, maxHealth, threat, masters } }` for a site whose guard stands on
  * mapped ground, else `{}`. A keeper is known once its gate is mapped.
  * `masters`: there is room for a proof or a technique to rank up.
- * With all places taken, only a rank can be offered.
+ * A proof already in the deck can earn insight even with all places taken.
  */
 function guardOf(game, poi) {
   const e = siteGuards(game, poi)[0];
@@ -148,6 +148,7 @@ function guardOf(game, poi) {
   return { guard: {
     id: e.id, type: e.type, elite: e.elite ? [...e.elite] : null, health: e.health, maxHealth: e.maxHealth, threat: threatOf(game, e),
     pouch: (game.player.pouch ?? []).reduce((n, c) => n + c.charges, 0), masters, ...(masters && !masteryLeft(game) ? { rankOnly: true } : {}),
+    ...(heldProofs(game).length ? { proofInsight: MASTERY.proofInsight } : {}),
     terms: termsInForce(SITE_TERMS[poi.type] ?? [], toolsOf(game)),
   } };
 }

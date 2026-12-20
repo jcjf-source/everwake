@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Safe returns, technique copies and guard insight
+- Return on foot or hold a waystone to take up to two different unmastered techniques into your next expedition for free. Select either card again to change your mind, or skip both. A fall keeps every proof. Recovered gear supplies its own cards, and recovery no longer doubles the starting rations and potion.
+- Hold one copy of each technique until mastery. Choose 1–3 starting copies at the Insight stone and change the count for free between trips. Extra copies share upgrades and use no extra mastery places.
+- When you carry an already proven technique, a guard can offer **+10 insight** instead of another proof. The offer names the technique. Taking it keeps your proof and adds to the insight you can bring home.
+
 ### Proven techniques and guard rewards
 - A technique you take for the expedition now shows **Already proven** or **Mastered** when applicable. The Pack groups proven techniques together and points to the Insight stone.
 - After a guard, the choices explain what proving saves, what mastery will cost and which cards are already waiting. Rank-ups show the rank change. A stale offer can no longer prove the same technique twice.

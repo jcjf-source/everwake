@@ -6,6 +6,9 @@
  */
 import { battleCardDef, cardAs } from '../data/battleCards.js';
 import { withArticle } from './craftText.js';
+import { MASTERY } from '../data/expeditionTuning.js';
+
+export const RETURN_HINT = `return safely to bring up to ${MASTERY.returnLimit} techniques next trip`;
 
 /** "1 use", "2 uses". */
 export const describeUses = (n) => `${n} ${n === 1 ? 'use' : 'uses'}`;
@@ -56,7 +59,7 @@ export function deckRows(deck) {
     const def = cardAs(c.id, c.honed);
     return {
       card: c.id, name: `${def.name}${c.count > 1 ? ` ×${c.count}` : ''}`,
-      detail: `${def.cost} energy · ${def.about}${c.kind !== 'technique' ? '' : c.mastered ? (c.kept ? ' (mastered and honed for good: it starts in your deck honed on every expedition)' : ' (mastered: it starts in your deck on every expedition)') : c.proven ? ' (proven: master it at the Insight stone and it starts in your deck on every expedition)' : ' (a technique: lost when the expedition ends)'}${c.honed && !c.kept ? ' Its hone is this expedition’s only.' : ''}`,
+      detail: `${def.cost} energy · ${def.about}${c.kind !== 'technique' ? '' : c.mastered ? (c.kept ? ' (mastered and honed for good: it starts in your deck honed on every expedition)' : ' (mastered: it starts in your deck on every expedition)') : c.proven ? ' (proven: master it at the Insight stone and it starts in your deck on every expedition)' : ` (${RETURN_HINT})`}${c.honed && !c.kept ? ' Its hone is this expedition’s only.' : ''}`,
     };
   });
 }
@@ -127,10 +130,10 @@ export function masteryRows(view, armed = null) {
       master: {
         text: 'Master', price: m.cost, short: !m.master.ok, disabled: !m.master.ok,
         note: !m.master.ok && m.master.reason === 'tooCostly' ? (short ? `${short} more insight needed` : 'not enough insight') : '',
-        label: `Master ${def?.name ?? m.id} for ${m.cost} insight: it starts in your deck on every expedition`,
+        label: `Master ${def?.name ?? m.id} for ${m.cost} insight and choose one to three starting copies`,
       },
       detail: `Proven · ${def.cost} energy · ${def.about}`,
-      next: `Master it for ${m.cost} insight and it starts in your deck on every expedition.`,
+      next: `Master for ${m.cost} insight to start each expedition with 1–3 copies.`,
       forget: {
         text: sure ? 'Let go for good?' : 'Let go',
         label: sure ? `Press again to let ${def?.name ?? m.id} go: its place is free for another` : `Let ${def?.name ?? m.id} go: its place is free for another to be proven`,
@@ -147,7 +150,7 @@ function masteredRows(view, armed = null) {
     const name = `${battleCardDef(m.id)?.name ?? m.id}${m.honed ? '+' : ''}`;
     const sure = armed === m.id;
     return {
-      id: m.id, name, honed: !!m.honed,
+      id: m.id, name, honed: !!m.honed, copies: m.copies ?? 1,
       hone: honeButton(m),
       // Its rank (systems/deck.js) and what it does, and (`next`) how to take it higher.
       detail: `Rank ${RANK[m.rank] ?? 'I'} · ${def.cost} energy · ${def.about}`,
@@ -160,6 +163,11 @@ function masteredRows(view, armed = null) {
       },
     };
   });
+}
+
+export function describeStartingCopies(id, copies) {
+  const name = battleCardDef(id)?.name ?? id;
+  return `You’ll start each expedition with ${copies} ${copies === 1 ? 'copy' : 'copies'} of ${name}.`;
 }
 
 /** What pressing Forget once says: it must be pressed again. */

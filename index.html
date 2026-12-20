@@ -791,7 +791,7 @@
               <h3 id="mastery-heading" class="pack-heading">Mastery</h3>
               <ul id="mastery-list" class="pack-list" aria-labelledby="mastery-heading"></ul>
               <p id="mastery-disciplines" class="world-dialog__current"></p>
-              <p class="world-dialog__note">A proven card holds a place here, even if you fall. Spend insight to master it and start every expedition with it. Hone it here to keep the upgrade. A hone taken on the road lasts one expedition.</p>
+              <p class="world-dialog__note">A proof keeps its place even if you fall. Master a technique to choose 1–3 starting copies. Extra copies cost no insight or mastery places. Hone it here to upgrade every copy permanently.</p>
             </div>
             <div id="insight-requisitions" data-section="Requisitions">
               <h3 class="pack-heading">Repeatable requisitions</h3>
@@ -849,6 +849,20 @@
         <p id="sanctuary-message" class="pack-message station-panel__message" aria-live="polite"></p>
       </section>
     </div>
+  </dialog>
+
+  <dialog id="return-choice" class="world-dialog return-choice" aria-labelledby="return-title" aria-describedby="return-note">
+    <header>
+      <p class="arrival__kicker">Safe return</p>
+      <h2 id="return-title" tabindex="-1" autofocus>Choose techniques</h2>
+      <p id="return-note"></p>
+    </header>
+    <div class="return-choice__cards"></div>
+    <footer>
+      <p id="return-status" role="status" aria-atomic="true"></p>
+      <button type="button" class="hud-button" data-back>Back</button>
+      <button type="button" class="hud-button" data-depart>Skip and set out</button>
+    </footer>
   </dialog>
 
   <!-- The opening of a new world: a few lines over the sanctuary at night, then the goal (ui/prologue.js). -->

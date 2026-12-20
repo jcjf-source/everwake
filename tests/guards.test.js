@@ -155,6 +155,10 @@ test('a held site says who holds it and how the fight reads, and its button star
   assert.doesNotMatch(poiText.describePoi(rank), /prove/);
   game.player.deck.techniques.pop();
   game.progress.mastered = [];
+  game.progress.proven = ['rend'];
+  game.player.deck.techniques.push('rend');
+  const withProof = interactOptions(game).find((x) => hexEquals(x.at, site));
+  assert.ok(poiText.placeCard(withProof).lines.some((l) => l.text === '+10 insight option' && l.about.includes('keep the proof')));
   // A guard standing on ground not yet on the map is not told.
   const fresh = createGame(world);
   assert.equal(poiState(fresh, site).guard, undefined);

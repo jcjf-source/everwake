@@ -252,7 +252,9 @@ test('a defeat leaves the pack and relics as remains; the next expedition can ta
   assert.deepEqual(remainsOf(game), []);
   const readout = describeEvents(res.events);
   assert.match(readout, /You take back what you lost/);
-  assert.match(readout, /2 rations\b/);
+  assert.doesNotMatch(readout, /rations|healing potion/);
+  assert.equal(countOf(game.player.inventory, 'rations'), carried.rations);
+  assert.equal(countOf(game.player.inventory, 'healingPotion'), carried.healingPotion);
   assert.match(readout, /3 stone\b/);
   assert.equal(journalText({ ...back, turn: 1 }), 'Took back the pack and relics left where you fell');
 });

@@ -17,7 +17,8 @@
  *  - a reward pick (W04) after an option that finds something: "Choose a
  *    find" leads to its choices and Take nothing; a number key or a tap
  *    takes one, and the outcome says what it gave.
- *  - a guard's technique and mastery picks distinguish copies, proofs and ranks.
+ *  - a guard's technique and mastery picks distinguish copies, proofs and ranks;
+ *  - a safe return lets you adjust starting copies and select two unmastered cards.
  *
  * Usage: node tools/browser/check-events.mjs [--shots <dir>]
  */
@@ -177,15 +178,16 @@ try {
     await s.openSave(SAVE_KEY, saved.text);
     await until(`document.getElementById('event-dialog').open`);
   }
-  // A guard can give another copy of Rend, but the proof at the stone already covers it.
+  // Take this trip's first copy of Rend. It is already proven, so it can earn insight.
   const guard = createGame(world);
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   turns.perform(guard, { type: 'wait' });
+  guard.progress.insight = 100;
   guard.progress.proven = ['rend'];
   guard.progress.mastered = ['findGap'];
-  guard.player.deck.techniques = ['rend', 'findGap', 'pressOn'];
+  guard.player.deck.techniques = ['findGap', 'pressOn', 'trip', 'harry'];
   offerSpoils(guard, { master: true });
-  guard.scene.pick.choices = [{ technique: 'rend' }, { technique: 'findGap' }, { technique: 'pressOn' }];
+  guard.scene.pick.choices = [{ technique: 'rend' }, { technique: 'findGap' }, { technique: 'flick' }];
   const guardSave = { text: JSON.stringify(serializeGame(guard)) };
   const readout = () => s.ev(`document.getElementById('selection-readout').textContent`);
   for (const vp of [VIEWPORTS.find((v) => !v.mobile), VIEWPORTS.find((v) => v.mobile)].filter(Boolean)) {
@@ -268,17 +270,61 @@ try {
     st = await state();
     const tiles = () => s.ev(`[...document.querySelectorAll('#event-options .event-pick')].map(b => b.innerText)`);
     const copy = await tiles();
-    check(st.title === 'Add a technique' && /Already proven/i.test(copy[0]) && /Mastered/i.test(copy[1]), tag('ordinary copies show proof and mastery on the cards'));
+    check(st.title === 'Add a technique' && /Already proven/i.test(copy[0]) && /Mastered.*Copy 2\/3/i.test(copy[1]), tag('ordinary copies show proof status and the resulting mastered count'));
     if (vp.mobile) await tapSelector('#event-options button[data-option="0"]', true);
     else await press('1');
-    await until(`document.getElementById('event-title').textContent === 'Prove or rank up'`);
+    await until(`document.getElementById('event-title').textContent === 'Choose a guard reward'`);
     st = await state();
     const mastery = await tiles();
-    check(st.fits && !st.sideways && mastery.length === 2 && /Already proven · Rend/.test(await s.ev(`document.getElementById('event-text').innerText`)), tag('the guard lists Rend separately from the choices'));
-    check(/Press On.*Master later for 20 insight/is.test(mastery[0]) && /Rank up.*I → II/is.test(mastery[1]), tag('the cost and rank change are visible'));
+    check(st.fits && !st.sideways && mastery.length === 4 && /Already proven · Rend/.test(await s.ev(`document.getElementById('event-text').innerText`)), tag('the guard identifies the existing proof'));
+    check(/\+10 insight.*Rend is already proven/is.test(mastery[3]), tag('the bonus explains why it replaces a repeat proof'));
+    const prove = mastery.findIndex((text) => /Press On.*Master later for 20 insight/is.test(text));
+    check(prove >= 0 && /Rank up.*I → II/is.test(mastery[2]), tag('the cost and rank change are visible'));
     if (shotsDir) await s.screenshot(`${shotsDir}/event-${vp.name}-mastery.png`);
-    await tapSelector('#event-options button[data-option="0"]', vp.mobile);
+    const saved = `JSON.parse(localStorage.getItem('${SAVE_KEY}'))`;
+    const offered = await s.ev(`localStorage.getItem('${SAVE_KEY}')`);
+    await tapSelector('#event-options button[data-kind="proofInsight"]', vp.mobile);
+    check(await until(`${saved}.expedition.tally.proofInsight === 10 && !${saved}.scene`), tag('taking insight ends the choice'));
+    check(await s.ev(`${saved}.progress.proven.join() === 'rend' && ${saved}.progress.insight === 100`), tag('the field reward keeps the proof and waits to be banked'));
+    await openSaved({ text: offered });
+    await tapSelector(`#event-options button[data-option="${prove}"]`, vp.mobile);
     check(!(await state()).open && (await readout()).match(/is proven/g)?.length === 1, tag('one proof has one confirmation'));
+    await until(`!!document.querySelector('#context-actions .hud-button--return')`);
+    await tapSelector('#context-actions .hud-button--return', vp.mobile);
+    await until(`document.getElementById('sanctuary-dialog').open`);
+    await s.wait(500);
+    await tapSelector('#station-stone', vp.mobile);
+    await until(`!!document.querySelector('#mastery-list [data-key="master:rend"]')?.offsetWidth`);
+    await tapSelector('#mastery-list [data-key="master:rend"]', vp.mobile);
+    const copies = '#mastery-list input[data-copies="rend"]';
+    check(await s.ev(`document.querySelector('${copies}:checked')?.value === '1'`), tag('mastery starts with one copy'));
+    const balance = await s.ev(`${saved}.progress.insight`);
+    await tapSelector(`${copies}[value="3"]`, vp.mobile);
+    check(await s.ev(`${saved}.progress.masteryCopies?.rend === 3 && ${saved}.progress.insight === ${balance}`), tag('three copies selected for free'));
+    if (shotsDir) await s.screenshot(`${shotsDir}/event-${vp.name}-copies.png`);
+    await tapSelector('#station-back', vp.mobile);
+    await tapSelector('#set-out', vp.mobile);
+    check(await until(`document.getElementById('return-choice').open`), tag('safe return offers a choice'));
+    const pickCard = (id) => tapSelector(`#return-choice [data-carry="${id}"]`, vp.mobile);
+    const picked = () => s.ev(`[...document.querySelectorAll('#return-choice [aria-pressed="true"]')].map(b => b.dataset.carry).join()`);
+    check(await s.ev(`[...document.querySelectorAll('#return-choice [data-carry]')].map(b => b.dataset.carry).join() === 'pressOn,trip,harry'`), tag('only unmastered techniques are offered'));
+    await pickCard('trip');
+    check(await picked() === 'trip', tag('one choice does not leave the sanctuary'));
+    if (vp.mobile) await tapSelector('#return-choice [data-back]', true);
+    else await press('Escape');
+    check(await s.ev(`${saved}.expedition.status === 'ended' && !document.getElementById('return-choice').open`), tag('back keeps the bonus and stays home'));
+    await tapSelector('#set-out', vp.mobile);
+    check(await picked() === '', tag('back discards the tentative selection'));
+    await pickCard('pressOn');
+    await pickCard('harry');
+    check(await s.ev(`document.querySelector('#return-choice [data-carry="trip"]').disabled`), tag('two cards fill the allowance'));
+    await pickCard('harry');
+    await pickCard('trip');
+    check(await picked() === 'pressOn,trip' && await s.ev(`${saved}.expedition.status === 'ended'`), tag('either choice can still be changed'));
+    if (shotsDir) await s.screenshot(`${shotsDir}/event-${vp.name}-return.png`);
+    await tapSelector('#return-choice [data-depart]', vp.mobile);
+    check(await until(`${saved}.expedition.number === 2`), tag('the new expedition begins'));
+    check(await s.ev(`${saved}.player.deck.techniques.join() === 'findGap,rend,rend,rend,pressOn,trip' && ${saved}.progress.proven.join() === 'pressOn'`), tag('the next deck has three mastered copies and both chosen cards'));
   }
 
   const errors = s.logs.filter((l) => /^(EXC|error|LOG error)/.test(l));

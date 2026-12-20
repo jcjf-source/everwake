@@ -148,7 +148,7 @@ import { tierOf, tierIndexOf, TIER_IDS } from '../world/tiers.js';
 import { isGated } from './tools.js';
 import { takeItems, packFullEvent, removeItem } from './inventory.js';
 import { drawPick, takeChoice, choiceKind } from './rewards.js';
-import { teachTechnique, deckChoiceProblem, drawDeckPick, tradeable } from './deck.js';
+import { teachTechnique, deckChoiceProblem, drawDeckPick, tradeable, canTakeTechnique, heldProofs } from './deck.js';
 import { doorChoices, knowsGlyph, learnGlyph, copyInscription, shutDoor, openDoor } from './script.js';
 import { glyphDef } from '../data/glyphs.js';
 import { POI_TYPES } from '../data/pois.js';
@@ -509,9 +509,11 @@ export function spoilsKindOf(game, enemy) {
   return ((game.expedition?.tally?.beastWins ?? 0) + 1) % SPOILS.techniqueEvery[tierOf(game.world, enemy.position)] === 0 ? 'technique' : 'supplies';
 }
 
-/** The mastery pick of spoils scene `s` (seeded by its key): `{ pool: 'master', choices }`, or null when nothing in the deck can be mastered. */
+/** One insight alternative for a proven card, without displacing a new proof or rank. */
 function masteryPick(game, s) {
   const choices = drawDeckPick(game, 'master', (n) => hashInts(s.key, n, 0, 11));
+  const proven = heldProofs(game);
+  if (proven.length) choices.push({ proofInsight: proven[hashInts(s.key, 0, 0, 13) % proven.length] });
   return choices.length ? { pool: 'master', choices } : null;
 }
 
@@ -580,7 +582,10 @@ export function checkPick(game, choice) {
   const pick = scenePick(game);
   if (!pick) return { ok: false, reason: 'noPick' };
   if (choice !== null && !(Number.isInteger(choice) && choice >= 0 && choice < pick.choices.length)) return { ok: false, reason: 'noChoice' };
-  if (choice !== null && pick.choices[choice].master && deckChoiceProblem(pick.choices[choice], game)) return { ok: false, reason: 'noChoice' };
+  const c = choice === null ? null : pick.choices[choice];
+  if (c?.proofInsight && (!game.scene.spoils || pick.pool !== 'master' || !heldProofs(game).includes(c.proofInsight))) return { ok: false, reason: 'noChoice' };
+  if (c?.technique && !canTakeTechnique(game, c.technique)) return { ok: false, reason: 'noChoice' };
+  if (c?.master && deckChoiceProblem(c, game)) return { ok: false, reason: 'noChoice' };
   return { ok: true };
 }
 
@@ -1030,12 +1035,16 @@ function chainsFrom(id) {
  * can offer, each a well-formed choice (systems/rewards.js), none twice,
  * and no relic the player already carries.
  */
-function choicesProblem(choices, game) {
+function choicesProblem(choices, game, guard = false) {
   if (!Array.isArray(choices) || choices.length < 1 || choices.length > PICK_SIZE + RELIC_IDS.length) return 'the pick must offer 1 or more choices';
   const seen = new Set();
+  let offeredInsight = false;
   for (const c of choices) {
     const kind = choiceKind(c);
-    if (kind === 'items') {
+    if (kind === 'proofInsight') {
+      if (!guard || offeredInsight || !heldProofs(game).includes(c.proofInsight)) return 'only one proven technique in the deck can offer insight at a guard';
+      offeredInsight = true;
+    } else if (kind === 'items') {
       const entries = isPlain(c.items) ? Object.entries(c.items) : [];
       if (!entries.length || entries.some(([item, n]) => !itemDef(item) || !Number.isSafeInteger(n) || n < 1)) return 'a pick choice holds impossible items';
     } else if (kind === 'card') {
@@ -1082,7 +1091,7 @@ export function sceneProblem(scene, game) {
     // (A lone beast's supplies, a technique, the trade for it, or the mastery pick; a mastery still owed waits behind a technique pick only.)
     if (!isPlain(pick) || !(['technique', 'satchel', 'cut'].includes(pick.pool) || (pick.pool === 'master' && scene.master === undefined))) return 'the spoils scene’s pick is malformed';
     if (scene.master !== undefined && pick.pool !== 'technique') return 'the spoils scene’s pick is malformed';
-    return choicesProblem(pick.choices, game);
+    return choicesProblem(pick.choices, game, pick.pool === 'master');
   }
   const event = Object.hasOwn(EVENTS.byId, id) ? EVENTS.byId[id] : null;
   // (A nook's scene is checked against the place it is in by systems/mechanisms.js mechanismsProblem.)
