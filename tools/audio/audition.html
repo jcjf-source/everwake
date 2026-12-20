@@ -3,104 +3,143 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Everwake — AAA SFX Audition Board</title>
+  <title>Everwake — All Audio Cues</title>
   <style>
     :root {
-      --bg: #0f1412;
-      --card: #17201c;
-      --card-hi: #1f2b26;
-      --border: #2c3b34;
+      --bg: #0e1013;
+      --surface: #171b20;
+      --surface-hi: #21272e;
+      --border: #2f363f;
       --gold: #c9a95c;
-      --gold-dim: rgba(201, 169, 92, 0.35);
-      --text: #ece6d6;
-      --muted: #98a49c;
-      --accent: #7aa3b8;
+      --gold-dim: rgba(201, 169, 92, 0.45);
+      --text: #ece9e0;
+      --muted: #939ea8;
+      --accent: #8fb4c9;
+      --mp3: #7ec48c;
+      --synth: #a4b3c2;
+      --r: 2px;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
-      background: radial-gradient(circle at 50% 0%, #1a2621 0%, var(--bg) 60%);
+      background: radial-gradient(circle at 50% 0%, #1b2128 0%, var(--bg) 55%);
       color: var(--text);
       font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-      padding: 2rem 1.25rem 3rem;
+      padding: 1.75rem 1.25rem 3.5rem;
     }
-    .wrap { max-width: 860px; margin: 0 auto; }
+    .wrap { max-width: 1120px; margin: 0 auto; }
     header {
       display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
-      gap: 1rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border);
+      gap: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border);
     }
-    h1 { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: 0.02em; color: #f6eedb; }
-    .sub { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--muted); }
+    h1 { margin: 0; font-size: 1.45rem; font-weight: 700; letter-spacing: 0.02em; color: #f5f2ea; }
+    .sub { margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--muted); }
+    .counts { font-size: 0.8rem; font-family: ui-monospace, monospace; color: var(--accent); }
+
     .controls {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem;
-      margin: 1.25rem 0 1.5rem; padding: 0.85rem 1rem;
-      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      position: sticky; top: 0; z-index: 10;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem;
+      margin: 1rem 0 1.25rem; padding: 0.75rem 0.9rem;
+      background: rgba(20, 24, 29, 0.96); border: 1px solid var(--border); border-radius: var(--r);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     }
     button.primary {
-      background: var(--gold); color: #121513; border: 0; border-radius: 7px;
-      padding: 0.5rem 1rem; font-weight: 600; font-size: 0.875rem; cursor: pointer;
+      background: var(--gold); color: #121518; border: 0; border-radius: var(--r);
+      padding: 0.45rem 0.9rem; font-weight: 700; font-size: 0.82rem; cursor: pointer;
     }
     button.primary:hover { filter: brightness(1.08); }
     .toggle {
-      display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden;
+      display: inline-flex; border: 1px solid var(--border); border-radius: var(--r); overflow: hidden;
     }
     .toggle button {
-      background: transparent; color: var(--muted); border: 0; padding: 0.45rem 0.75rem;
-      font-size: 0.8rem; cursor: pointer; font-weight: 500;
+      background: transparent; color: var(--muted); border: 0; padding: 0.4rem 0.68rem;
+      font-size: 0.78rem; cursor: pointer; font-weight: 600;
     }
-    .toggle button.active { background: var(--card-hi); color: var(--gold); }
-    .status { font-size: 0.85rem; color: var(--muted); flex: 1; min-width: 140px; }
-    .meter-wrap { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--muted); }
-    .meter { width: 80px; height: 8px; border-radius: 99px; background: #0b0f0d; border: 1px solid var(--border); overflow: hidden; }
+    .toggle button.active { background: var(--surface-hi); color: var(--gold); }
+    .search {
+      flex: 1 1 180px; min-width: 150px;
+      background: #0f1216; color: var(--text); border: 1px solid var(--border); border-radius: var(--r);
+      padding: 0.42rem 0.65rem; font-size: 0.82rem;
+    }
+    .search:focus { outline: 1px solid var(--gold); border-color: var(--gold); }
+    .status { font-size: 0.8rem; color: var(--muted); min-width: 150px; }
+    .meter-wrap { display: flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; color: var(--muted); }
+    .meter { width: 72px; height: 7px; border-radius: var(--r); background: #0b0d10; border: 1px solid var(--border); overflow: hidden; }
     .meter > div { height: 100%; width: 0%; background: var(--gold); transition: width 60ms linear; }
-    label.vol { display: flex; align-items: center; gap: 0.45rem; font-size: 0.8rem; color: var(--muted); }
-    input[type="range"] { accent-color: var(--gold); width: 96px; cursor: pointer; }
+    label.vol { display: flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; color: var(--muted); }
+    input[type="range"] { accent-color: var(--gold); width: 84px; cursor: pointer; }
+
     section { margin-top: 1.5rem; }
-    section h2 {
-      margin: 0 0 0.75rem; font-size: 0.85rem; font-weight: 600; text-transform: uppercase;
-      letter-spacing: 0.08em; color: var(--gold); display: flex; justify-content: space-between;
+    section[hidden] { display: none; }
+    .sec-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 0.5rem; margin: 0 0 0.65rem; padding-bottom: 0.35rem; border-bottom: 1px solid rgba(255, 255, 255, 0.06);
     }
-    section h2 span { color: var(--muted); font-family: ui-monospace, monospace; font-weight: 400; text-transform: none; letter-spacing: 0; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 0.7rem; }
+    .sec-head h2 {
+      margin: 0; font-size: 0.82rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--gold); display: flex; align-items: center; gap: 0.6rem;
+    }
+    .sec-head h2 span { color: var(--muted); font-family: ui-monospace, monospace; font-weight: 400; text-transform: none; letter-spacing: 0; font-size: 0.76rem; }
+    .sec-play {
+      background: var(--surface); color: var(--muted); border: 1px solid var(--border); border-radius: var(--r);
+      padding: 0.25rem 0.6rem; font-size: 0.74rem; font-weight: 600; cursor: pointer;
+    }
+    .sec-play:hover { color: var(--text); border-color: var(--gold-dim); }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 0.6rem; }
     .pad {
-      text-align: left; padding: 0.85rem 0.95rem; border-radius: 9px;
-      background: var(--card); border: 1px solid var(--border); color: var(--text);
-      cursor: pointer; transition: border-color 120ms, background 120ms, transform 80ms;
+      display: flex; flex-direction: column; gap: 0.25rem;
+      text-align: left; padding: 0.72rem 0.82rem; border-radius: var(--r);
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      cursor: pointer; transition: border-color 110ms, background 110ms, transform 70ms;
     }
-    .pad:hover { border-color: var(--gold-dim); background: var(--card-hi); }
-    .pad:active { transform: scale(0.98); }
-    .pad.playing { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); background: var(--card-hi); }
-    .pad .title { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.25rem; }
-    .pad .desc { font-size: 0.75rem; color: var(--muted); line-height: 1.35; margin-bottom: 0.4rem; }
-    .pad .meta { font-size: 0.72rem; font-family: ui-monospace, monospace; color: var(--accent); }
-    .bench {
-      margin-top: 1.75rem; padding-top: 1rem; border-top: 1px solid var(--border);
-      display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--muted);
+    .pad[hidden] { display: none; }
+    .pad:hover { border-color: var(--gold-dim); background: var(--surface-hi); }
+    .pad:active { transform: scale(0.985); }
+    .pad.playing { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); background: var(--surface-hi); }
+    .pad-top { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
+    .pad .title { font-size: 0.9rem; font-weight: 700; color: #f4f1e8; }
+    .badge {
+      font-size: 0.64rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+      padding: 1px 5px; border-radius: var(--r); font-family: ui-monospace, monospace;
+      border: 1px solid currentColor;
     }
-    .bench button {
-      background: var(--card); color: var(--muted); border: 1px solid var(--border);
-      border-radius: 6px; padding: 0.35rem 0.65rem; font-family: ui-monospace, monospace; font-size: 0.75rem; cursor: pointer;
+    .badge--mp3 { color: var(--mp3); background: rgba(126, 196, 140, 0.12); }
+    .badge--synth { color: var(--synth); background: rgba(164, 179, 194, 0.08); }
+    .pad .id { font-size: 0.72rem; font-family: ui-monospace, monospace; color: var(--accent); }
+    .pad .desc { font-size: 0.74rem; color: var(--muted); line-height: 1.32; }
+    .variants { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 0.25rem; }
+    .var-btn {
+      background: #101317; color: var(--muted); border: 1px solid var(--border); border-radius: var(--r);
+      padding: 1px 6px; font-size: 0.68rem; font-family: ui-monospace, monospace; cursor: pointer;
     }
-    .bench button:hover { color: var(--text); border-color: var(--gold-dim); }
+    .var-btn:hover { color: var(--gold); border-color: var(--gold-dim); }
   </style>
 </head>
 <body>
   <div class="wrap">
     <header>
       <div>
-        <h1>Everwake — AAA SFX Audition Board</h1>
-        <p class="sub">Real 44.1 kHz stereo MP3 samples (<code>src/audio/sfx/*.mp3</code>) vs. legacy procedural synth fallback.</p>
+        <h1>Everwake — Audio Cue Board</h1>
+        <p class="sub">All sound cues from <code>src/audio/sfx.js</code> (studio MP3 samples + procedural Web Audio synth).</p>
       </div>
+      <div id="counts" class="counts"></div>
     </header>
 
     <div class="controls">
-      <button id="showcaseBtn" class="primary" type="button">Play Showcase</button>
+      <button id="showcaseBtn" class="primary" type="button">Play Visible</button>
+      <div class="toggle" role="group" aria-label="Filter cues">
+        <button data-filter="all" class="active" type="button">All</button>
+        <button data-filter="mp3" type="button">MP3 Only</button>
+        <button data-filter="synth" type="button">Synth Only</button>
+      </div>
       <div class="toggle" role="group" aria-label="Playback source">
         <button id="modeMp3" class="active" type="button">AAA MP3</button>
         <button id="modeSynth" type="button">Old Synth (A/B)</button>
       </div>
-      <span id="status" class="status">Loading MP3 buffers…</span>
+      <input id="searchInput" class="search" type="search" placeholder="Search cue id or description…" aria-label="Search cues" />
+      <span id="status" class="status">Click any pad to play</span>
       <div class="meter-wrap">
         <span>Peak</span>
         <div class="meter"><div id="meterBar"></div></div>
@@ -108,44 +147,30 @@
       <label class="vol">Vol <input id="volSlider" type="range" min="0" max="100" value="100" /><span id="volOut">100%</span></label>
     </div>
 
-    <section>
-      <h2>Strike &amp; Block Abilities <span>44.1 kHz stereo · melee &amp; shield foley</span></h2>
-      <div id="gridCombat" class="grid"></div>
-    </section>
-
-    <section>
-      <h2>Elemental &amp; Spell Combat <span>44.1 kHz stereo · balanced vs strike −13.9 dB</span></h2>
-      <div id="gridElemental" class="grid"></div>
-    </section>
-
-    <section>
-      <h2>Country Lord &amp; Seal Keeper Cues <span>cinematic entrances &amp; falls</span></h2>
-      <div id="gridBosses" class="grid"></div>
-    </section>
-
-    <div class="bench">
-      <span>Compare existing synth cues:</span>
-      <div id="benchStrip" style="display:flex;flex-wrap:wrap;gap:0.45rem;"></div>
-    </div>
+    <div id="sections"></div>
   </div>
 
   <script type="module">
-    import { createSfx } from '../../src/audio/sfx.js';
+    import { createSfx, SOUND_NAMES, SAMPLE_SOUNDS } from '../../src/audio/sfx.js';
 
-    const MASTER = 0.4;
     const status = document.getElementById('status');
+    const countsEl = document.getElementById('counts');
     const meterBar = document.getElementById('meterBar');
     const volSlider = document.getElementById('volSlider');
     const volOut = document.getElementById('volOut');
     const showcaseBtn = document.getElementById('showcaseBtn');
     const modeMp3 = document.getElementById('modeMp3');
     const modeSynth = document.getElementById('modeSynth');
+    const searchInput = document.getElementById('searchInput');
+    const sectionsEl = document.getElementById('sections');
+    const filterBtns = [...document.querySelectorAll('[data-filter]')];
 
     let ctx = null;
     let analyser = null;
     let sfxMp3 = null;
     let sfxSynth = null;
     let useSynth = false;
+    let activeFilter = 'all';
     let meterRaf = 0;
     let timers = [];
     let activeBtn = null;
@@ -160,7 +185,6 @@
         analyser.fftSize = 256;
         analyser.connect(ctx.destination);
         sfxMp3 = createSfx({ context: ctx, output: () => analyser, level: getLevel });
-        // Force synth fallback by passing a context with no decodeAudioData? No — use a separate node wrapper:
         const synthProxy = new Proxy(ctx, {
           get(target, prop) {
             if (prop === 'decodeAudioData') return undefined;
@@ -169,42 +193,172 @@
           },
         });
         sfxSynth = createSfx({ context: synthProxy, output: () => analyser, level: getLevel });
-        status.textContent = 'Decoding 17 studio MP3s…';
+        status.textContent = `Decoding ${Object.keys(SAMPLE_SOUNDS).length} studio MP3s…`;
         await sfxMp3.ready();
         status.textContent = 'Ready — click any pad to play';
       }
       if (ctx.state === 'suspended') await ctx.resume();
     }
 
-    const COMBAT = [
-      { id: 'strike', v: 0, title: 'Strike', desc: 'Light sword slash & leather cut', meta: '−13.9 dB · 0.55s · 10 KB' },
-      { id: 'heavy', v: 0, title: 'Heavy', desc: 'Greatsword cleave & bass thud', meta: '−11.5 dB · 0.85s · 14 KB' },
-      { id: 'block', v: 0, title: 'Block', desc: 'Iron-bound oak shield brace', meta: '−13.1 dB · 0.64s · 11 KB' },
-      { id: 'guarded', v: 0, title: 'Guarded', desc: 'Blade deflected off shield', meta: '−14.4 dB · 0.54s · 10 KB' },
-      { id: 'parry', v: 0, title: 'Parry', desc: 'High-ringing steel-on-steel clash', meta: '−13.4 dB · 0.75s · 13 KB' },
-      { id: 'shatter', v: 0, title: 'Shatter', desc: 'Guard-break & crystal ward burst', meta: '−15.5 dB · 0.90s · 15 KB' },
+    const SECTIONS = [
+      {
+        title: 'Combat — Strikes, Blocks & Turn Flow',
+        sub: 'melee, shields, statuses, turns & outcomes',
+        cues: [
+          { id: 'strike', title: 'Strike', desc: 'Light sword slash & leather cut' },
+          { id: 'heavy', title: 'Heavy', desc: 'Greatsword cleave & bass thud (≥8 dmg)' },
+          { id: 'block', title: 'Block', desc: 'Iron-bound oak shield brace' },
+          { id: 'guarded', title: 'Guarded', desc: 'Blade deflected off shield / block' },
+          { id: 'parry', title: 'Parry', desc: 'High-ringing steel-on-steel counter clash' },
+          { id: 'shatter', title: 'Shatter', desc: 'Guard-break & crystal ward burst' },
+          { id: 'status', title: 'Status', desc: 'Debuff / status taking hold' },
+          { id: 'bleed', title: 'Bleed', desc: 'Bleed tick or cut' },
+          { id: 'dodge', title: 'Dodge', desc: 'Swift evasive whoosh' },
+          { id: 'heal', title: 'Heal', desc: 'Soft rising two-note restoration' },
+          { id: 'energy', title: 'Energy', desc: 'Bright surge / energy gained' },
+          { id: 'draw', title: 'Draw', desc: 'Quick crisp card draw rustle' },
+          { id: 'spent', title: 'Spent', desc: 'Charged card exhausted / last use' },
+          { id: 'hurt', title: 'Hurt', desc: 'Enemy blow reaching player health' },
+          { id: 'heavyHurt', title: 'Heavy Hurt', desc: 'Large enemy hit on player' },
+          { id: 'roar', title: 'Roar', desc: 'Enemy roar / rage buff' },
+          { id: 'down', title: 'Enemy Down', desc: 'Enemy defeated and falling' },
+          { id: 'arrive', title: 'Arrive', desc: 'Reinforcement / enemy joining fight' },
+          { id: 'turn', title: 'Turn', desc: 'Subtle turn handoff pulse' },
+          { id: 'win', title: 'Win', desc: 'Battle victory three-note cadence' },
+          { id: 'lose', title: 'Lose', desc: 'Battle defeat low descending dyad' },
+          { id: 'flee', title: 'Flee', desc: 'Escaping combat sweep' },
+        ],
+      },
+      {
+        title: 'Elemental & Spell Combat',
+        sub: 'fire, arcane, lightning, sleep & burn',
+        cues: [
+          { id: 'fire', title: 'Fire', desc: 'Cinder, Wildfire, Fire Flask', variants: [['Normal', 0], ['Heavy', 1]] },
+          { id: 'arcane', title: 'Arcane', desc: 'Spark, Ashbolt, Hollow Light', variants: [['Normal', 0], ['Heavy', 1]] },
+          { id: 'lightning', title: 'Lightning', desc: 'Thunderstone AoE crack', variants: [['Normal', 0], ['Heavy', 1]] },
+          { id: 'sleep', title: 'Sleep', desc: 'First Verse, Sleep Dust, Long Sleep' },
+          { id: 'burn', title: 'Burn', desc: 'Burn tick, Burn apply, Fire splash', variants: [['Normal', 0], ['Heavy', 1]] },
+        ],
+      },
+      {
+        title: 'Lords, Seal Keepers & Stair-Warden',
+        sub: 'boss entrances, phases & falls',
+        cues: [
+          { id: 'lordRise', title: 'Lord Rise', desc: 'War-horn & tremor on Country Lord entrance', wait: 3900 },
+          { id: 'lordFall', title: 'Lord Fall', desc: 'Impact + funeral bell & cello on Lord defeat', wait: 3000 },
+          { id: 'keeperRise', title: 'Keeper Rise (Generic)', desc: 'Generic Seal Keeper entrance', wait: 3000 },
+          { id: 'stoneKeeperRise', title: 'Stone-keeper Rise', desc: 'Grand organ chord + grinding stone slabs', wait: 4800 },
+          { id: 'thornKeeperRise', title: 'Thorn-keeper Rise', desc: 'Haunting organ chord + snapping briars', wait: 4800 },
+          { id: 'ironKeeperRise', title: 'Iron-keeper Rise', desc: 'Organ & brass chord + iron chains & bell', wait: 4800 },
+          { id: 'keeperFall', title: 'Keeper Fall', desc: 'Seismic collapse, crystal shatter & bell', wait: 4700 },
+          { id: 'sealLit', title: 'Seal Lit', desc: 'Stair-warden takes up a whole seal' },
+          { id: 'sealCracked', title: 'Seal Cracked', desc: 'Stair-warden takes up a cracked seal' },
+          { id: 'wardenRise', title: 'Warden Rise', desc: 'Stair-warden rising at the cliff stair', wait: 2600 },
+          { id: 'hammerFall', title: 'Hammer Fall', desc: 'Stair-warden heavy hammer slam' },
+          { id: 'lash', title: 'Lash', desc: 'Stair-warden thorn lash' },
+          { id: 'wardenReels', title: 'Warden Reels', desc: 'Stair-warden phase break stagger' },
+          { id: 'wardenTurns', title: 'Warden Turns', desc: 'Stair-warden answering your last watch move' },
+          { id: 'shieldDown', title: 'Shield Down', desc: 'Stair-warden letting go of its ward' },
+          { id: 'wardenFall', title: 'Warden Fall', desc: 'Stair-warden defeated', wait: 2800 },
+          { id: 'stairOpens', title: 'Stair Opens', desc: 'The cliff stair opening after victory', wait: 2800 },
+        ],
+      },
+      {
+        title: 'Map, Travel & Exploration',
+        sub: 'footsteps, Wake bands, Hound & camp',
+        cues: [
+          { id: 'stepSoft', title: 'Step (Soft)', desc: 'Footfall on grass / forest', variants: [['L', 0], ['R', 1]] },
+          { id: 'stepHard', title: 'Step (Hard)', desc: 'Footfall on rock / hills / stone', variants: [['L', 0], ['R', 1]] },
+          { id: 'stepWet', title: 'Step (Wet)', desc: 'Footfall through shallows', variants: [['L', 0], ['R', 1]] },
+          { id: 'gather', title: 'Gather', desc: 'Two rustles and a small pluck' },
+          { id: 'sight', title: 'Site Sighted', desc: 'Two bell notes a fifth apart on skyline' },
+          { id: 'insight', title: 'Insight', desc: 'Bright bell resolving a sighting' },
+          { id: 'open', title: 'Site Opened', desc: 'Heavy stone / chest giving way' },
+          { id: 'bearing', title: 'Bearing', desc: 'Compass / bearing taken' },
+          { id: 'reward', title: 'Reward', desc: 'Three quick rising notes' },
+          { id: 'relic', title: 'Relic', desc: 'Reward chime with high shimmer' },
+          { id: 'gear', title: 'Gear', desc: 'Metal clink + warm rising fifth' },
+          { id: 'kept', title: 'Kept', desc: 'Warm major chord (kept permanently)' },
+          { id: 'band', title: 'Wake Band', desc: 'Low toll as Wake crosses a band', variants: [['Stirring', 1], ['Uneasy', 2], ['Hunted', 3], ['Breaking', 4]] },
+          { id: 'tier', title: 'New Tier', desc: 'Slow rising call entering deeper wilds' },
+          { id: 'noticed', title: 'Noticed', desc: 'Short sour sting when an enemy spots you' },
+          { id: 'camp', title: 'Camp', desc: 'Campfire crackles over low warmth' },
+          { id: 'setOut', title: 'Set Out', desc: 'Two rising notes leaving sanctuary' },
+          { id: 'home', title: 'Home', desc: 'Descending chord returning to sanctuary' },
+          { id: 'probe', title: 'Probe Stone', desc: 'Stone thrown and landing' },
+          { id: 'hound', title: 'Hound Howl', desc: 'Guttural snarl rising into a distant howl', wait: 2800 },
+          { id: 'dread', title: 'Hound Dread', desc: 'Double heartbeat, bowed metal and sinking horn', wait: 3000 },
+          { id: 'houndDead', title: 'Hound Dead', desc: 'Last breath, bronze bell and bowed open fifth', wait: 2800 },
+          { id: 'pass', title: 'Pass Opens', desc: 'Wide rising chord as a pass opens', wait: 2400 },
+          { id: 'choose', title: 'Choice Tap', desc: 'Soft tap choosing an event option' },
+          { id: 'upgrade', title: 'Upgrade', desc: 'Sanctuary upgrade / study rising fifth' },
+          { id: 'craft', title: 'Craft', desc: 'Item crafted at workbench' },
+        ],
+      },
+      {
+        title: 'Wildsongs & Musical Stingers',
+        sub: 'country songs, peals & choir',
+        cues: [
+          { id: 'wildNote', title: 'Wild Note', desc: 'Single resonant wildsong note', variants: [['v0', 0], ['v1', 1], ['v2', 2], ['v3', 3]] },
+          { id: 'peal', title: 'Peal', desc: 'Bell peal', wait: 1800 },
+          { id: 'choir', title: 'Choir', desc: 'Sustained harmonic swell', wait: 2200 },
+        ],
+      },
+      {
+        title: 'Caves & Ruins (Interiors)',
+        sub: 'underground echoes, chambers & nooks',
+        cues: [
+          { id: 'stepCave', title: 'Step (Cave)', desc: 'Hard step with double cavern echo', variants: [['L', 0], ['R', 1]] },
+          { id: 'caveIn', title: 'Enter Cave', desc: 'Three echoing steps + water drop', wait: 1800 },
+          { id: 'caveOut', title: 'Exit Cave', desc: 'Air opening + bright rising note' },
+          { id: 'stepHall', title: 'Step (Hall)', desc: 'Ruin paving step with short wall echo', variants: [['L', 0], ['R', 1]] },
+          { id: 'ruinIn', title: 'Enter Ruin', desc: 'Three stone steps + wind in walls', wait: 1800 },
+          { id: 'chamber', title: 'Chamber Opened', desc: 'Stone giving way + open fifth', variants: [['Standard', 0], ['Heart', 1]] },
+          { id: 'heartSeen', title: 'Heart Seen', desc: 'Low bell + minor chord & shimmer', wait: 2500 },
+          { id: 'nook', title: 'Nook Searched', desc: 'Searching a hidden nook', variants: [['Empty', 0], ['Loot', 1]] },
+          { id: 'kindle', title: 'Kindle', desc: 'Brazier or crystal lit with warm fifth' },
+        ],
+      },
+      {
+        title: 'Sanctuary, Rites & Prologue',
+        sub: 'banking insight, stones, candles & opening',
+        cues: [
+          { id: 'riteBank', title: 'Rite Bank', desc: 'Insight rising into the great stone', wait: 2400 },
+          { id: 'stoneLit', title: 'Stone Lit', desc: 'Deep bell + blooming chord', wait: 2800 },
+          { id: 'uncover', title: 'Station Uncovered', desc: 'Cloth drawn off + two rising notes' },
+          { id: 'candle', title: 'Lord Candle', desc: 'Light catching + small bell' },
+          { id: 'prologueBeat', title: 'Prologue Beat', desc: 'Wind + climbing low note', variants: [['Beat 1', 0], ['Beat 2', 1], ['Beat 3', 2], ['Beat 4', 3]], wait: 2200 },
+          { id: 'prologueGoal', title: 'Prologue Goal', desc: 'Rune catches + open D chord over bell', wait: 3200 },
+        ],
+      },
+      {
+        title: 'Loot & Seal Opening',
+        sub: 'seal taps, break & rarity reveals',
+        cues: [
+          { id: 'sealTap', title: 'Seal Tap', desc: 'Tapping a sealed find' },
+          { id: 'sealRattle', title: 'Seal Rattle', desc: 'Rattling seal before breaking' },
+          { id: 'sealBreak', title: 'Seal Break', desc: 'Wax/stone seal cracking open' },
+          { id: 'lootNote', title: 'Loot (Common)', desc: 'Standard loot reveal note' },
+          { id: 'lootRare', title: 'Loot (Rare)', desc: 'Rare find chime' },
+          { id: 'lootEpic', title: 'Loot (Epic)', desc: 'Epic find resonant reveal' },
+          { id: 'lootLegend', title: 'Loot (Legendary)', desc: 'Legendary find fanfare', wait: 2200 },
+        ],
+      },
     ];
 
-    const ELEMENTAL = [
-      { id: 'fire', v: 0, title: 'Fire', desc: 'Cinder, Wildfire, Fire Flask', meta: '−13.6 dB · 1.19s · 20 KB' },
-      { id: 'fire', v: 1, title: 'Fire (Heavy)', desc: '0.90× pitch + 1.25× gain (≥8 dmg)', meta: 'heavy variant' },
-      { id: 'arcane', v: 0, title: 'Arcane', desc: 'Deep pew-pew laser bolt (Spark, Ashbolt)', meta: '−13.9 dB · 0.95s · 16 KB' },
-      { id: 'arcane', v: 1, title: 'Arcane (Heavy)', desc: 'Hollow Light, The Unmaking', meta: 'heavy variant' },
-      { id: 'lightning', v: 0, title: 'Lightning', desc: 'Thunderstone (single AoE crack)', meta: '−15.1 dB · 1.59s · 27 KB' },
-      { id: 'sleep', v: 0, title: 'Sleep', desc: 'First Verse, Sleep Dust, Long Sleep', meta: '−21.0 dB · 1.79s · 30 KB' },
-      { id: 'burn', v: 0, title: 'Burn', desc: 'Burn tick, Burn apply, Fire splash', meta: '−14.6 dB · 0.90s · 16 KB' },
-    ];
+    // Safety net: include any SOUND_NAMES not explicitly listed above so this board never misses a cue.
+    const listed = new Set(SECTIONS.flatMap((s) => s.cues.map((c) => c.id)));
+    const extra = SOUND_NAMES.filter((id) => !listed.has(id));
+    if (extra.length) {
+      SECTIONS.push({
+        title: 'Other Cues',
+        sub: 'auto-discovered from SOUND_NAMES',
+        cues: extra.map((id) => ({ id, title: id, desc: 'Auto-discovered from src/audio/sfx.js' })),
+      });
+    }
 
-    const BOSSES = [
-      { id: 'lordRise', v: 0, title: 'Lord Rise', desc: 'War-horn & tremor on Lord entrance', meta: '−11.8 dB · 3.62s · 66 KB' },
-      { id: 'lordFall', v: 0, title: 'Lord Fall', desc: 'Impact + funeral bell & cello', meta: '−10.6 dB · 2.78s · 46 KB' },
-      { id: 'stoneKeeperRise', v: 0, title: 'Stone-keeper Rise', desc: 'Grand organ chord + grinding stone slabs', meta: '−12.1 dB · 4.59s · 73 KB' },
-      { id: 'thornKeeperRise', v: 0, title: 'Thorn-keeper Rise', desc: 'Haunting organ chord + snapping briars & roots', meta: '−11.8 dB · 4.59s · 73 KB' },
-      { id: 'ironKeeperRise', v: 0, title: 'Iron-keeper Rise', desc: 'Organ & brass chord + iron chains & bell', meta: '−11.5 dB · 4.59s · 73 KB' },
-      { id: 'keeperFall', v: 0, title: 'Keeper Fall', desc: 'Seismic collapse, crystal shatter & cathedral bell', meta: '−11.5 dB · 4.48s · 72 KB' },
-    ];
-
-    const BENCH = ['down', 'wardenRise', 'wardenFall'];
+    const mp3Count = SOUND_NAMES.filter((id) => id in SAMPLE_SOUNDS).length;
+    countsEl.textContent = `${SOUND_NAMES.length} cues total · ${mp3Count} MP3 · ${SOUND_NAMES.length - mp3Count} Synth`;
 
     function runMeter() {
       if (!analyser) return;
@@ -226,90 +380,144 @@
       if (btn) btn.classList.add('playing');
     }
 
-    async function trigger(pad, btn) {
+    async function trigger(cue, btn, variant = 0, labelSuffix = '') {
       await ensureAudio();
+      const isSample = cue.id in SAMPLE_SOUNDS;
       const player = useSynth ? sfxSynth : sfxMp3;
-      player.play(pad.id, 0, pad.v || 0);
+      player.play(cue.id, 0, variant);
       highlight(btn);
-      status.textContent = `Playing (${useSynth ? 'Old Synth' : 'AAA MP3'}): ${pad.title || pad.id}`;
+      const srcLabel = isSample ? (useSynth ? 'Old Synth A/B' : 'MP3') : 'Synth';
+      status.textContent = `Playing (${srcLabel}): ${cue.title}${labelSuffix}`;
       runMeter();
     }
 
-    function makePad(pad, container) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'pad';
-      btn.innerHTML = `<div class="title">${pad.title}</div><div class="desc">${pad.desc}</div><div class="meta">${pad.meta}</div>`;
-      btn.addEventListener('click', () => { stopShowcase(); trigger(pad, btn); });
-      container.appendChild(btn);
-      return { pad, btn };
+    const allEntries = [];
+
+    for (const sec of SECTIONS) {
+      const section = document.createElement('section');
+      const head = document.createElement('div');
+      head.className = 'sec-head';
+      const h2 = document.createElement('h2');
+      h2.innerHTML = `${sec.title} <span>${sec.sub} (${sec.cues.length})</span>`;
+      const playSecBtn = document.createElement('button');
+      playSecBtn.type = 'button';
+      playSecBtn.className = 'sec-play';
+      playSecBtn.textContent = 'Play section';
+      head.append(h2, playSecBtn);
+
+      const grid = document.createElement('div');
+      grid.className = 'grid';
+      const secEntries = [];
+
+      for (const cue of sec.cues) {
+        const isMp3 = cue.id in SAMPLE_SOUNDS;
+        const pad = document.createElement('div');
+        pad.className = 'pad';
+        pad.role = 'button';
+        pad.tabIndex = 0;
+        pad.dataset.kind = isMp3 ? 'mp3' : 'synth';
+        pad.dataset.search = `${cue.id} ${cue.title} ${cue.desc}`.toLowerCase();
+        pad.innerHTML = `
+          <div class="pad-top">
+            <span class="title">${cue.title}</span>
+            <span class="badge ${isMp3 ? 'badge--mp3' : 'badge--synth'}">${isMp3 ? 'MP3' : 'Synth'}</span>
+          </div>
+          <div class="id">${cue.id}${isMp3 ? ` · ${SAMPLE_SOUNDS[cue.id]}` : ''}</div>
+          <div class="desc">${cue.desc}</div>
+        `;
+        if (cue.variants?.length) {
+          const vWrap = document.createElement('div');
+          vWrap.className = 'variants';
+          for (const [label, v] of cue.variants) {
+            const vb = document.createElement('button');
+            vb.type = 'button';
+            vb.className = 'var-btn';
+            vb.textContent = label;
+            vb.addEventListener('click', (e) => {
+              e.stopPropagation();
+              stopShowcase();
+              trigger(cue, pad, v, ` (${label})`);
+            });
+            vWrap.appendChild(vb);
+          }
+          pad.appendChild(vWrap);
+        }
+        const defaultV = cue.variants?.[0]?.[1] ?? 0;
+        const fire = () => { stopShowcase(); trigger(cue, pad, defaultV); };
+        pad.addEventListener('click', fire);
+        pad.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fire(); } });
+        grid.appendChild(pad);
+        const entry = { cue, pad, defaultV, section };
+        secEntries.push(entry);
+        allEntries.push(entry);
+      }
+
+      playSecBtn.addEventListener('click', () => playList(secEntries.filter((e) => !e.pad.hidden)));
+      section.append(head, grid);
+      sectionsEl.appendChild(section);
     }
 
-    const queue = [];
-    const gCombat = document.getElementById('gridCombat');
-    const gEl = document.getElementById('gridElemental');
-    const gBoss = document.getElementById('gridBosses');
-    COMBAT.forEach((p) => queue.push(makePad(p, gCombat)));
-    ELEMENTAL.forEach((p) => queue.push(makePad(p, gEl)));
-    BOSSES.forEach((p) => queue.push(makePad(p, gBoss)));
-
-    const benchStrip = document.getElementById('benchStrip');
-    BENCH.forEach((id) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = id;
-      b.addEventListener('click', () => { stopShowcase(); trigger({ id, v: 0, title: id }, b); });
-      benchStrip.appendChild(b);
-    });
+    function applyFilter() {
+      const q = searchInput.value.trim().toLowerCase();
+      const visiblePerSection = new Map();
+      for (const e of allEntries) {
+        const matchKind = activeFilter === 'all' || e.pad.dataset.kind === activeFilter;
+        const matchQuery = !q || e.pad.dataset.search.includes(q);
+        const show = matchKind && matchQuery;
+        e.pad.hidden = !show;
+        visiblePerSection.set(e.section, (visiblePerSection.get(e.section) ?? 0) + (show ? 1 : 0));
+      }
+      for (const [sec, n] of visiblePerSection) sec.hidden = n === 0;
+    }
 
     function stopShowcase() {
       for (const t of timers) clearTimeout(t);
       timers = [];
-      showcaseBtn.textContent = 'Play Showcase';
+      showcaseBtn.textContent = 'Play Visible';
     }
 
-    showcaseBtn.addEventListener('click', async () => {
+    async function playList(list) {
       if (timers.length) {
         stopShowcase();
-        status.textContent = 'Showcase stopped';
+        status.textContent = 'Playback stopped';
         return;
       }
+      if (!list.length) return;
       await ensureAudio();
       showcaseBtn.textContent = 'Stop';
       let offset = 0;
-      queue.forEach(({ pad, btn }, i) => {
-        const wait = pad.id === 'stoneKeeperRise' || pad.id === 'thornKeeperRise' || pad.id === 'ironKeeperRise' || pad.id === 'keeperFall'
-          ? 4800
-          : pad.id === 'lordRise'
-            ? 4500
-            : pad.id.endsWith('Rise') || pad.id.endsWith('Fall')
-              ? 3000
-              : pad.id === 'sleep'
-                ? 2100
-                : COMBAT.some((c) => c.id === pad.id)
-                  ? 1100
-                  : 1450;
+      list.forEach(({ cue, pad, defaultV }, i) => {
+        const wait = cue.wait ?? 1100;
         timers.push(setTimeout(() => {
-          trigger(pad, btn);
-          if (i === queue.length - 1) {
-            timers.push(setTimeout(() => { stopShowcase(); status.textContent = 'Showcase complete'; }, wait));
+          pad.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          trigger(cue, pad, defaultV);
+          if (i === list.length - 1) {
+            timers.push(setTimeout(() => { stopShowcase(); status.textContent = 'Playback complete'; }, wait));
           }
         }, offset));
         offset += wait;
       });
-    });
+    }
+
+    showcaseBtn.addEventListener('click', () => playList(allEntries.filter((e) => !e.pad.hidden)));
+    filterBtns.forEach((b) => b.addEventListener('click', () => {
+      activeFilter = b.dataset.filter;
+      filterBtns.forEach((x) => x.classList.toggle('active', x === b));
+      applyFilter();
+    }));
+    searchInput.addEventListener('input', applyFilter);
 
     modeMp3.addEventListener('click', () => {
       useSynth = false;
       modeMp3.classList.add('active');
       modeSynth.classList.remove('active');
-      status.textContent = 'Source: AAA MP3 samples';
+      status.textContent = 'Source: AAA MP3 samples (with synth for non-MP3 cues)';
     });
     modeSynth.addEventListener('click', () => {
       useSynth = true;
       modeSynth.classList.add('active');
       modeMp3.classList.remove('active');
-      status.textContent = 'Source: Old procedural synth fallback';
+      status.textContent = 'Source: Procedural synth fallback (A/B)';
     });
     volSlider.addEventListener('input', () => {
       volOut.textContent = `${volSlider.value}%`;

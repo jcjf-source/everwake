@@ -93,18 +93,30 @@ async function generateRawVideo({ apiKey, model, prompt, rawPath, duration = '3s
     store: true,
   };
 
-  const res = await fetch(API_URL, {
-    method: 'POST',
-    headers: {
-      'x-goog-api-key': apiKey,
-      'Content-Type': 'application/json',
-      'Api-Revision': API_REVISION,
-    },
-    body: JSON.stringify(body),
-  });
+  let res;
+  let lastErrText = '';
+  for (let attempt = 0; attempt < 6; attempt++) {
+    res = await fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'x-goog-api-key': apiKey,
+        'Content-Type': 'application/json',
+        'Api-Revision': API_REVISION,
+      },
+      body: JSON.stringify(body),
+    });
+    if (res.status !== 429) break;
+    lastErrText = await res.text();
+    if (/per day|daily|RPD/i.test(lastErrText)) {
+      throw new Error(`Gemini API 429 (daily quota): ${lastErrText.slice(0, 600)}`);
+    }
+    const waitSec = Math.min(70, Math.max(15, Number(/retry in\s+(\d+)s/i.exec(lastErrText)?.[1] ?? 35) + 3));
+    console.log(`429 rate limit (${lastErrText.slice(0, 140).replace(/\s+/g, ' ')}), waiting ${waitSec}s...`);
+    await new Promise((r) => setTimeout(r, waitSec * 1000));
+  }
 
   if (!res.ok) {
-    const errText = await res.text();
+    const errText = res.status === 429 ? lastErrText : await res.text();
     throw new Error(`Gemini API ${res.status}: ${errText.slice(0, 600)}`);
   }
 
