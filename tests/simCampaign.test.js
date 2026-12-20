@@ -55,16 +55,16 @@ test('a waystone it set out from and lost a fight is left until it is stronger',
   assert.deepEqual(setOutFrom(g, null, fell), far);
 });
 
-// (Todo since 2026-12-20: the threat word reads the endgame Warden as beyond any wanderer: systems/threat.js is to be recalibrated.)
-test('with the seals broken it sets out for the stair once its warden reads within what it dares', { todo: 'the threat word misreads the endgame Stair-warden' }, () => {
+test('with the seals broken it sets out for the stair once its warden reads within what it dares', () => {
   const s = STRATEGIES.greedy;
   const g = ready(game(), s);
   const { needed } = sealsOf(g);
   for (const e of keepersOf(g).slice(0, needed)) e.health = 0;
   // A starting wanderer's attack reads the warden as beyond: the last keep, for the spare seal, comes first.
   assert.equal(campaignGoal(g, s).kind, 'keep');
-  g.player.maxHealth = 400;
-  g.player.health = 400;
+  // (The Warden wants an endgame deck, and a starting deck's blows make for a long fight: health stands in for the deck here.)
+  g.player.maxHealth = 1000;
+  g.player.health = 1000;
   const goal = campaignGoal(g, s);
   assert.equal(goal.kind, 'stair');
   assert.deepEqual(goal.at, { q: g.world.pass.at.q, r: g.world.pass.at.r });

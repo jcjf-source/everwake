@@ -13,6 +13,10 @@
  * The Warden's health and attack are the data's now (data/enemies), its attack raised for the Wake's band it was met in,
  * so a change to the data is measured at once. `--health 1.2` and `--attack 2` try 20% more health and 2 more attack
  * on top, without touching the data.
+ *
+ * Each line also says how the game's threat word (systems/threat.js) reads that Warden for that wanderer, as it
+ * would on the map, beside what the fight really cost (health lost plus healing used, as a share of health; a loss
+ * counts 150%, as in the lab's `--words`), and the word that cost deserves by the lab's measure (`wordFor`).
  */
 import { readFileSync } from 'node:fs';
 import { createBattle, NO_RULES } from '../../src/systems/battle.js';
@@ -20,6 +24,8 @@ import { ENEMY_TYPES } from '../../src/data/enemies.js';
 import { BATTLE_CARDS } from '../../src/data/battleCards.js';
 import { GUARDIAN } from '../../src/data/expeditionTuning.js';
 import { BOTS, deckShape } from './battleBots.mjs';
+import { isTechnique } from '../../src/data/battleCards.js';
+import { THREATS, packScore, threatWord } from '../../src/systems/threat.js';
 
 const MAX_ACTIONS = 4000;
 const TURN_LIMIT = 60;
@@ -58,27 +64,46 @@ function play(a, seed) {
   });
   const ctx = deckShape(player.cards);
   let items = 0;
+  let healed = 0;
   for (let i = 0; i < MAX_ACTIONS && !b.outcome() && b.turn() < TURN_LIMIT; i++) {
     const act = BOTS.reader(b, ctx);
     const r = b.act(act);
     if (!r.ok) throw new Error(`the reader chose a refused action: ${r.reason}`);
-    for (const e of r.events) if (e.type === 'battleUsed') items += 1;
+    for (const e of r.events) if (e.type === 'battleUsed') { items += 1; healed += e.healed ?? 0; }
   }
-  return { outcome: b.outcome() ?? (b.turn() >= TURN_LIMIT ? 'outlasted' : 'stuck'), left: b.player().health, max: a.player.maxHealth, turns: b.turn(), items };
+  const outcome = b.outcome() ?? (b.turn() >= TURN_LIMIT ? 'outlasted' : 'stuck');
+  const left = b.player().health;
+  return { outcome, left, max: a.player.maxHealth, turns: b.turn(), items, cost: outcome === 'won' ? (a.player.health - left + healed) / a.player.health : 1.5 };
 }
+
+/** The threat score the game gives this Warden for this wanderer (systems/threat.js threatOf, from what was recorded). */
+function scoreOf(a) {
+  const p = a.player;
+  const build = { cards: p.cards, honed: p.honed, rules: a.rules, focus: p.focus };
+  const techniques = Object.entries(p.cards).reduce((n, [id, k]) => n + (isTechnique(id) ? k : 0), 0);
+  const you = { health: p.health, attack: p.attack, defense: p.defense, techniques, build };
+  return packScore(you, a.enemies.map((e) => ({ ...foeOf(e, e, a.wake), affixes: e.affixes ?? [] })));
+}
+
+/** The word a fight deserves by what it cost (tools/sim/battles.mjs `wordFor`, here by the reader bot). */
+const wordFor = (won, cost) => (won < 0.75 || cost >= 0.95 ? 'beyond' : cost >= 0.45 || won < 0.97 ? 'dangerous' : cost >= 0.17 ? 'fair' : 'beneath');
 
 const pct = (n, d) => `${Math.round((100 * n) / d)}%`.padStart(4);
 const median = (xs) => { const s = [...xs].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : NaN; };
 console.log(`The Stair-warden against ${arrivals.length} wanderers who reached it · ${seeds} seeds each · the reader bot` +
   `${healthTimes !== 1 ? ` · health ×${healthTimes}` : ''}${attackMore ? ` · attack +${attackMore}` : ''} · Warden health ${Math.round(ENEMY_TYPES.stairWarden.health * healthTimes)}`);
-console.log('bot       run      exp  Wake band  health  cards  won   health left (won)  turns  items');
+console.log('bot       run      exp  Wake band  health  cards  won   health left (won)  turns  items   cost  score  reads      deserves');
 const all = [];
+const words = [];
 for (const a of arrivals) {
   const runs = Array.from({ length: seeds }, (_, i) => play(a, 7919 * (i + 1) + 13));
   const won = runs.filter((r) => r.outcome === 'won');
   all.push(...runs.map((r) => ({ ...r, band: band(a.wake) })));
   const cards = Object.values(a.player.cards).reduce((n, k) => n + k, 0);
-  console.log(`${a.strategy.padEnd(9)} ${a.seed.padEnd(8)} ${String(a.number).padStart(3)}  ${String(a.wake).padStart(4)}  ${band(a.wake)}    ${`${a.player.health}/${a.player.maxHealth}`.padStart(6)}  ${String(cards).padStart(5)}  ${pct(won.length, runs.length)}  ${String(median(won.map((r) => r.left))).padStart(6)} of ${a.player.maxHealth}        ${String(median(runs.map((r) => r.turns))).padStart(5)}  ${(runs.reduce((n, r) => n + r.items, 0) / runs.length).toFixed(1).padStart(5)}`);
+  const cost = runs.reduce((n, r) => n + r.cost, 0) / runs.length;
+  const score = scoreOf(a);
+  words.push({ reads: threatWord(score), deserves: wordFor(won.length / runs.length, cost) });
+  console.log(`${a.strategy.padEnd(9)} ${a.seed.padEnd(8)} ${String(a.number).padStart(3)}  ${String(a.wake).padStart(4)}  ${band(a.wake)}    ${`${a.player.health}/${a.player.maxHealth}`.padStart(6)}  ${String(cards).padStart(5)}  ${pct(won.length, runs.length)}  ${String(median(won.map((r) => r.left))).padStart(6)} of ${a.player.maxHealth}        ${String(median(runs.map((r) => r.turns))).padStart(5)}  ${(runs.reduce((n, r) => n + r.items, 0) / runs.length).toFixed(1).padStart(5)}  ${pct(cost, 1)}  ${score.toFixed(2).padStart(5)}  ${threatWord(score).padEnd(10)} ${wordFor(won.length / runs.length, cost)}`);
 }
 const wonAll = all.filter((r) => r.outcome === 'won');
 const outcomes = {};
@@ -89,3 +114,4 @@ for (const k of [0, 1, 2, 3, 4]) {
   const at = all.filter((r) => r.band === k);
   if (at.length) console.log(`  Wake band ${k}: won ${pct(at.filter((r) => r.outcome === 'won').length, at.length)} of ${at.length}`);
 }
+console.log(`the threat word: ${THREATS.map((w) => `${w} ${words.filter((x) => x.reads === w).length}`).join(', ')} · read right ${words.filter((x) => x.reads === x.deserves).length} of ${words.length}`);
