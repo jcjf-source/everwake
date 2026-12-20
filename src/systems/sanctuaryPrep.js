@@ -16,6 +16,7 @@ import { addItem, countOf, equip, equippedIn, removeItem, unequip } from './inve
 import { checkEquip, checkUnequip, equipItem, unequipSlot } from './items.js';
 import { addCard, checkAddCard, fullChargesOf } from './pouch.js';
 import { checkSlotRelic, isRelicKnown, relicList, relicSlotsOf, slotRelic } from './relics.js';
+import { sealsOf } from './keepers.js';
 import { masteredTechniques, isMastered, isHonedForGood } from './deck.js';
 
 const onExpedition = (game) => game.expedition?.status === 'active';
@@ -228,6 +229,7 @@ export function checkRequisition(game, id, target) {
     if (!isMastered(game, technique)) return { ok: false, reason: 'notMastered' };
     if (!canHone(technique)) return { ok: false, reason: 'cannotHone' };
     if (isHonedForGood(game, technique)) return { ok: false, reason: 'alreadyHoned' };
+    if (!sealsOf(game).won) return { ok: false, reason: 'keeperRequired' };
   }
   if ((game.progress?.insight ?? 0) < def.cost) return { ok: false, reason: 'tooCostly', cost: def.cost };
   if (def.card && !checkAddCard(game, def.card).ok) return { ok: false, reason: 'pouchFull' };

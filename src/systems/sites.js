@@ -148,7 +148,7 @@ import { tierOf, tierIndexOf, TIER_IDS } from '../world/tiers.js';
 import { isGated } from './tools.js';
 import { takeItems, packFullEvent, removeItem } from './inventory.js';
 import { drawPick, takeChoice, choiceKind } from './rewards.js';
-import { teachTechnique, deckChoiceProblem, drawDeckPick, tradeable, canTakeTechnique, heldProofs } from './deck.js';
+import { masteryTier, teachTechnique, deckChoiceProblem, drawDeckPick, tradeable, canTakeTechnique, heldProofs } from './deck.js';
 import { doorChoices, knowsGlyph, learnGlyph, copyInscription, shutDoor, openDoor } from './script.js';
 import { glyphDef } from '../data/glyphs.js';
 import { POI_TYPES } from '../data/pois.js';
@@ -511,7 +511,7 @@ export function spoilsKindOf(game, enemy) {
 
 /** One insight alternative for a proven card, without displacing a new proof or rank. */
 function masteryPick(game, s) {
-  const choices = drawDeckPick(game, 'master', (n) => hashInts(s.key, n, 0, 11));
+  const choices = drawDeckPick(game, 'master', (n) => hashInts(s.key, n, 0, 11), 0, masteryTier(game, s));
   const proven = heldProofs(game);
   if (proven.length) choices.push({ proofInsight: proven[hashInts(s.key, 0, 0, 13) % proven.length] });
   return choices.length ? { pool: 'master', choices } : null;
@@ -526,7 +526,7 @@ function masteryPick(game, s) {
  * `lone`: it was one plain beast (not the Hound) and nothing else, which pays
  * supplies most times (see the header: Spoils).
  */
-export function offerSpoils(game, { reward = null, master = false, lone = false } = {}) {
+export function offerSpoils(game, { reward = null, guardId, master = guardId !== undefined, lone = false } = {}) {
   if (game.scene) return [];
   const at = copy(game.player.position);
   // A lone plain beast pays supplies, and every SPOILS.techniqueEvery-th of them a technique (see the header).
@@ -541,11 +541,11 @@ export function offerSpoils(game, { reward = null, master = false, lone = false 
     const pool = drawn.pick.pool;
     // A technique from a plain fight can be traded for a gear card (not an elite's or a guard's: those add on top).
     const trade = pool === 'technique' && !reward && !master;
-    game.scene = { at, spoils: true, key: drawn.key, id: null, step: 0, stage: 'pick', after: null, pick: drawn.pick, ...(master ? { master: true } : {}), ...(trade ? { trade: true } : {}) };
+    game.scene = { at, spoils: true, ...(guardId !== undefined ? { guardId } : {}), key: drawn.key, id: null, step: 0, stage: 'pick', after: null, pick: drawn.pick, ...(master ? { master: true } : {}), ...(trade ? { trade: true } : {}) };
     return [{ type: 'spoilsOffered', at: copy(at), pool, ...(reward ? { elite: true, reward } : {}), ...(master ? { master: true } : {}), ...(drawn.pity ? { pity: true } : {}) }];
   }
   if (!master) return [];
-  const scene = { at, spoils: true, key: hashInts(seedOf(game), at.q, at.r, 0x5901 + game.clock.turn) >>> 0, id: null, step: 0, stage: 'pick', after: null, pick: null };
+  const scene = { at, spoils: true, ...(guardId !== undefined ? { guardId } : {}), key: hashInts(seedOf(game), at.q, at.r, 0x5901 + game.clock.turn) >>> 0, id: null, step: 0, stage: 'pick', after: null, pick: null };
   scene.pick = masteryPick(game, scene);
   if (!scene.pick) return [];
   game.scene = scene;
@@ -1091,7 +1091,8 @@ export function sceneProblem(scene, game) {
     // (A lone beast's supplies, a technique, the trade for it, or the mastery pick; a mastery still owed waits behind a technique pick only.)
     if (!isPlain(pick) || !(['technique', 'satchel', 'cut'].includes(pick.pool) || (pick.pool === 'master' && scene.master === undefined))) return 'the spoils scene’s pick is malformed';
     if (scene.master !== undefined && pick.pool !== 'technique') return 'the spoils scene’s pick is malformed';
-    return choicesProblem(pick.choices, game, pick.pool === 'master');
+    if (scene.guardId !== undefined && !game.enemies.list.some((e) => e.id === scene.guardId && e.site && e.health <= 0)) return 'invalid guard in spoils';
+    return choicesProblem(pick.choices, { ...game, scene }, pick.pool === 'master');
   }
   const event = Object.hasOwn(EVENTS.byId, id) ? EVENTS.byId[id] : null;
   // (A nook's scene is checked against the place it is in by systems/mechanisms.js mechanismsProblem.)

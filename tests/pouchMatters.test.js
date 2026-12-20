@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex } from '../src/world/hex.js';
+import { keepersOf } from '../src/systems/keepers.js';
 import { createWorld } from '../src/world/world.js';
 import { createGame, createTurnSystem } from '../src/core/game.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
@@ -116,11 +117,12 @@ test('the stone says what insight holds, counts what can be mastered or honed, a
 });
 
 test('the sim’s bot masters what it proved and hones it, while insight lasts', () => {
-  const game = createGame(createWorld('everwake', 30));
+  const game = createGame(createWorld('everwake', 40));
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   const [a, b] = knownTechniques(game).filter((id) => canHone(id));
   turns.perform(game, { type: 'wait' });
   assert.ok(turns.perform(game, { type: 'return' }).ok);
+  game.enemies.kill(keepersOf(game)[0]);
   game.progress.proven = [a, b];
   game.progress.insight = masteryCost(a) + masteryCost(b) + 35;
   const did = prepare(game);

@@ -31,7 +31,7 @@ export function describeMaterials(bundle) {
 export function describeCraftEvent(e) {
   switch (e.type) {
     case 'blueprintLearned': return `You learn to make ${cardPlural(e.blueprint)}`;
-    case 'techniqueMastered': return `You master ${battleCardDef(e.technique)?.name ?? e.technique}${e.cost ? ` for ${e.cost} insight` : ''}: it starts in your deck on every expedition from now on`;
+    case 'techniqueMastered': return `You master ${battleCardDef(e.technique)?.name ?? e.technique}${e.cost ? ` for ${e.cost} insight` : ''}. You can now choose 0–3 starting copies`;
     case 'techniqueProven': return `${battleCardDef(e.technique)?.name ?? e.technique} is proven. Master it at the Insight stone${e.cost ? ` for ${e.cost} insight` : ''}.`;
     case 'masteryRanked': return `${battleCardDef(e.technique)?.name ?? e.technique} rises to rank ${e.rank === 3 ? 'III, second nature' : 'II: it starts honed on every expedition'}`;
     case 'techniqueLearned': return `You learn ${battleCardDef(e.technique)?.name ?? e.technique}: it can turn up after your fights from now on`;

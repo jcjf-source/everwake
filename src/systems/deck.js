@@ -46,7 +46,7 @@
  * masters: it **proves** the technique, which keeps one of the MASTERY.most
  * places for it. At the sanctuary, between expeditions, a proven technique
  * is mastered for insight (`masterProven`; MASTERY.cost by its rarity), and
- * only then does it start in every deck. Proven techniques are kept through
+ * then its starting count can be set from zero to three. Proven techniques are kept through
  * a defeat, and can be let go like mastered ones (`forgetMastery`). So what
  * the road finds, insight keeps: the two are one system, not two.
  * Techniques mastered before this rule are mastered still.
@@ -69,6 +69,7 @@
 import { BATTLE_CARDS, TECHNIQUE_IDS, TECHNIQUES_START, RARITIES, battleCardDef, canHone, isTechnique, isChargedCard, GEAR_CARD_IDS, rarityWeight, cardTags, BUILD_TAGS } from '../data/battleCards.js';
 import { battleDeckFor, runCardsFor } from './battle.js';
 import { MASTERY } from '../data/expeditionTuning.js';
+import { tierIndexOf } from '../world/tiers.js';
 import { keepersOf } from './keepers.js';
 import { DIRECTIONS, hexDistance, hexEquals, hexNeighbor } from '../world/hex.js';
 
@@ -91,7 +92,7 @@ export const emptyDeck = () => ({ techniques: [], honed: [], cut: {} });
 
 /**
  * **Mastery ranks** (2026-12). A mastered technique has a rank:
- *  - **I**, mastered: it starts in every deck;
+ *  - **I**, mastered: it starts with one copy by default;
  *  - **II**, honed for good (`honedMastery`): it starts honed;
  *  - **III**, second nature (`game.progress.secondNature`): it no longer
  *    takes one of the MASTERY.most places, and counts twice towards its
@@ -149,7 +150,7 @@ export const honedMastery = (game) => (game.progress?.honedMastery ?? []).filter
 export const isHonedForGood = (game, id) => honedMastery(game).includes(id);
 
 /** Counts default to one, including for masteries in older saves. */
-const validCopies = (n) => Number.isInteger(n) && n >= 1 && n <= MASTERY.maxCopies;
+const validCopies = (n) => Number.isInteger(n) && n >= 0 && n <= MASTERY.maxCopies;
 function startingCopies(game, id) {
   const n = game.progress?.masteryCopies?.[id];
   return validCopies(n) ? n : 1;
@@ -164,7 +165,7 @@ export function setMasteryCopies(game, id, copies) {
   return { ok: true };
 }
 
-/** Each copy shares its technique's permanent hone. */
+/** Keep permanent hones even at zero copies so a copy found on the road gets the upgrade. */
 export function startingDeck(game) {
   const techniques = masteredTechniques(game).flatMap((id) => Array(startingCopies(game, id)).fill(id));
   return { techniques, honed: honedMastery(game), cut: {} };
@@ -258,7 +259,7 @@ export const isMastered = (game, id) => (game.progress?.mastered ?? []).includes
 export const masteryLeft = (game) => Math.max(0, MASTERY.most - masteredTechniques(game).filter((id) => !secondNature(game).includes(id)).length - provenTechniques(game).length);
 
 /** Would beating a guard grow mastery now: a place free to master one (the fight's own technique pick may give one), or a mastered one in the deck to rank up? */
-export const canGrowMastery = (game) => masteryLeft(game) > 0 || rankable(game).length > 0;
+export const canGrowMastery = (game, site = game.player.position) => masteryLeft(game) > 0 || rankable(game, tierIndexOf(game.world, site)).length > 0;
 
 /**
  * May mastered (or proven) technique `id` be given up now? Changes nothing. Refusals:
@@ -306,8 +307,17 @@ export const masterable = (game) => (masteryLeft(game) > 0
   ? [...new Set(game.player.deck?.techniques ?? [])].filter((id) => !isMastered(game, id) && !isProven(game, id))
   : []);
 
-/** The mastered techniques in the run deck that could be ranked up now, each once. */
-export const rankable = (game) => [...new Set(game.player.deck?.techniques ?? [])].filter((id) => canRankUp(game, id));
+/** The region of the guarded site determines the highest rank it can award. */
+export function masteryTier(game, scene = game.scene) {
+  // A guard may stand across the border from its site. Older spoils only recorded the player hex.
+  const site = scene?.guardId == null ? null : game.enemies.list.find((e) => e.id === scene.guardId)?.site;
+  return tierIndexOf(game.world, site ?? game.player.position);
+}
+
+// Cards without a hone go straight to second nature, also a Deep Frontier reward.
+export const rankTier = (game, id) => canHone(id) && !isHonedForGood(game, id) ? 1 : 2;
+export const rankable = (game, tier = masteryTier(game)) => [...new Set(game.player.deck?.techniques ?? [])]
+  .filter((id) => canRankUp(game, id) && tier >= rankTier(game, id));
 
 const deckOf = (game) => {
   const d = game.player.deck;
@@ -448,7 +458,7 @@ export const isHoned = (game, id) => (game.player.deck?.honed ?? []).includes(id
 /**
  * The deck for display, gear cards first, then techniques, each in data
  * order: `[{ id, count, honed, kind: 'gear' | 'technique', mastered, kept }]`
- * (`mastered`: it starts in the deck on every expedition; `kept`: and honed).
+ * (`mastered`: its starting count can be chosen; `kept`: and honed).
  */
 export function deckList(game) {
   const cards = deckCards(game);
@@ -596,7 +606,7 @@ function sampleByRarity(ids, n, hash, tierIndex, builds = null) {
  * (never an epic or a legendary short of the Deep Frontier: `mayMeet`).
  * @returns {Array<{ technique: string } | { hone: string } | { cut: string } | { master: string }>}
  */
-export function drawDeckPick(game, pool, hash, extra = 0, tierIndex = 0, { minRarity = null, rarityStep = 0 } = {}) {
+export function drawDeckPick(game, pool, hash, extra = 0, tierIndex = pool === 'master' ? masteryTier(game) : 0, { minRarity = null, rarityStep = 0 } = {}) {
   const n = PICK + extra;
   const data = (ids) => ids.sort((a, b) => TECHNIQUE_IDS.concat(GEAR_CARD_IDS).indexOf(a) - TECHNIQUE_IDS.concat(GEAR_CARD_IDS).indexOf(b));
   switch (pool) {
@@ -625,7 +635,7 @@ export function drawDeckPick(game, pool, hash, extra = 0, tierIndex = 0, { minRa
     case 'cut': return sample(data(cuttable(game)), n, hash).map((id) => ({ cut: id }));
     case 'master': {
       // Techniques to prove, and one mastered to rank up when there is one (more of those when there are few to prove).
-      const ranks = sample(data(rankable(game)), n, (i) => hash(i + 211));
+      const ranks = sample(data(rankable(game, tierIndex)), n, (i) => hash(i + 211));
       const fresh = sample(data(masterable(game)), n, hash);
       const take = Math.max(n - Math.min(1, ranks.length), n - ranks.length);
       const picked = fresh.slice(0, take);
@@ -756,7 +766,7 @@ export function masteryCopiesProblem(copies, mastered = []) {
   if (copies === undefined) return null;
   if (!copies || typeof copies !== 'object' || Array.isArray(copies)) return 'mastery copies must be an object';
   for (const [id, n] of Object.entries(copies)) {
-    if (!mastered.includes(id) || !validCopies(n)) return `only mastered techniques may have 1–${MASTERY.maxCopies} starting copies`;
+    if (!mastered.includes(id) || !validCopies(n)) return `only mastered techniques may have 0–${MASTERY.maxCopies} starting copies`;
   }
   return null;
 }

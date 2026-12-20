@@ -129,7 +129,7 @@ function copyPicker({ id, name, copies }) {
   group.setAttribute('aria-label', `Starting copies of ${name}`);
   group.append('Starting copies');
   const options = document.createElement('span');
-  for (let n = 1; n <= MASTERY.maxCopies; n++) {
+  for (let n = 0; n <= MASTERY.maxCopies; n++) {
     const label = document.createElement('label');
     const input = document.createElement('input');
     input.type = 'radio';

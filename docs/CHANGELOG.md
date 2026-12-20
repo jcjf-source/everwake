@@ -5,6 +5,16 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Choose 0–3 starting copies
+
+At the Insight stone, choose 0 to leave a mastered technique out of your starting deck. Its rank, discipline bonuses and use of mastery places stay the same. Add it back for free between expeditions.
+
+### Technique ranks depend on the guarded site
+
+- Guards everywhere can prove techniques. In the Mid Wilds and beyond, guards can also permanently hone a mastered technique. Only Deep Frontier guards can make a technique second nature.
+- Defeating the first Keeper unlocks permanent honing at the Insight stone for 35 insight. Temporary hones still work everywhere.
+- Existing ranks stay earned. Older saves with a pending guard reward use the player's region to remove unavailable rank choices.
+
 ### Terrain bonuses and fight conditions
 
 - Hills and mountains now show what High ground grants. Once per fight, the first card that would count towards the turn limit skips that limit and still costs energy. The battle display tracks the extra play and marks it used.

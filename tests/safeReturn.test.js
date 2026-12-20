@@ -45,12 +45,15 @@ function trip() {
   game.progress.proven = ['rend'];
   game.player.deck = startingDeck(game);
   for (const technique of ['flick', 'pressOn']) takeDeckChoice(game, { technique });
+  const start = game.player.position;
+  game.player.position = { q: world.sanctuary.q + 35, r: world.sanctuary.r };
   for (const id of ['flick', 'pressOn', 'findGap']) {
     offerSpoils(game, { master: true });
     assert.ok(turns.perform(game, { type: 'eventPick', choice: null }).ok);
     const choice = scenePick(game).choices.findIndex((c) => c.master === id);
     assert.ok(turns.perform(game, { type: 'eventPick', choice }).ok);
   }
+  game.player.position = start;
   takeDeckChoice(game, { hone: 'pressOn' });
   addCard(game, 'bandage', 1);
   addItem(game.player.inventory, 'shortSword', 1);
@@ -221,13 +224,34 @@ test('stacked remains restore only surplus supplies, even after using the new st
   assert.equal(turns.perform(back, { type: 'recoverRemains', at }).reason, 'noRemains');
 });
 
-test('mastery unlocks one to three copies, shared hones and one discipline contribution', () => {
+test('zero starting copies keeps the mastery and its hone for later builds and road copies', () => {
+  const home = trip();
+  assert.ok(turns.perform(home, { type: 'return' }).ok);
+  const disciplines = disciplinesOf(home);
+  const places = masteryLeft(home);
+  assert.ok(setMasteryCopies(home, 'findGap', 0).ok);
+  const game = reload(home);
+  assert.equal(masteryView(game).mastered[0].copies, 0);
+  assert.deepEqual(disciplinesOf(game), disciplines);
+  assert.equal(masteryLeft(game), places);
+  assert.equal(masteryRank(game, 'findGap'), 2);
+  assert.ok(setOut(game).ok);
+  assert.deepEqual(game.player.deck.techniques, []);
+  assert.ok(canTakeTechnique(game, 'findGap'));
+  takeDeckChoice(game, { technique: 'findGap' });
+  assert.ok(game.player.deck.honed.includes('findGap'));
+  assert.equal(setMasteryCopies(game, 'findGap', 1).reason, 'onExpedition');
+  assert.ok(setMasteryCopies(home, 'findGap', 2).ok);
+  assert.deepEqual(startingDeck(reload(home)).techniques, ['findGap', 'findGap']);
+});
+
+test('mastery unlocks zero to three copies, shared hones and one discipline contribution', () => {
   const home = trip();
   assert.equal(setMasteryCopies(home, 'findGap', 2).reason, 'onExpedition');
   assert.ok(turns.perform(home, { type: 'return' }).ok);
   assert.equal(masteryView(home).mastered[0].copies, 1, 'default on an older save');
   const before = save(home);
-  for (const n of [0, 4, 1.5, '2', null, undefined, true, NaN]) {
+  for (const n of [-1, 4, 1.5, '2', null, undefined, true, NaN]) {
     assert.equal(setMasteryCopies(home, 'findGap', n).reason, 'badCopies');
   }
   assert.equal(setMasteryCopies(home, 'pressOn', 3).reason, 'notMastered');
@@ -236,7 +260,7 @@ test('mastery unlocks one to three copies, shared hones and one discipline contr
   const { insight } = home.progress;
   const disciplines = disciplinesOf(home);
   const places = masteryLeft(home);
-  for (const n of [3, 2, 1, 3]) {
+  for (const n of [3, 2, 1, 0, 3]) {
     assert.ok(setMasteryCopies(home, 'findGap', n).ok);
     assert.equal(masteryView(reload(home)).mastered[0].copies, n);
     assert.equal(startingDeck(home).techniques.filter((id) => id === 'findGap').length, n);
@@ -300,7 +324,7 @@ test('copy limits include set-aside cards, exclude gear and keep older pending c
 
 test('the guard offers one explicit insight alternative alongside three cards and pays it once', () => {
   const game = trip();
-  for (const technique of ['trip', 'feint', 'rend']) takeDeckChoice(game, { technique });
+  for (const technique of ['trip', 'feint', 'rend', 'openVein']) takeDeckChoice(game, { technique });
   offerSpoils(game, { master: true });
   assert.ok(turns.perform(game, { type: 'eventPick', choice: null }).ok);
   const g = reload(game);
@@ -341,7 +365,7 @@ test('the guard offers one explicit insight alternative alongside three cards an
 
 test('invalid saved copy counts and unearned proof rewards are refused', () => {
   const g = trip();
-  for (const bad of [null, [], { findGap: '2' }, { findGap: 1.1 }, { findGap: 4 }, { findGap: 0 }, { flick: 2 }, { slash: 3 }]) {
+  for (const bad of [null, [], { findGap: '2' }, { findGap: 1.1 }, { findGap: 4 }, { findGap: -1 }, { flick: 2 }, { slash: 3 }]) {
     const data = save(g);
     data.progress.masteryCopies = bad;
     assert.equal(restore(data).ok, false, JSON.stringify(bad));
