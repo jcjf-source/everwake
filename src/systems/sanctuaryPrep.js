@@ -14,7 +14,7 @@ import { battleCardDef, canHone } from '../data/battleCards.js';
 import { hashInts } from '../core/rng.js';
 import { addItem, countOf, equip, equippedIn, removeItem, unequip } from './inventory.js';
 import { checkEquip, checkUnequip, equipItem, unequipSlot } from './items.js';
-import { addCard, checkAddCard, maxChargesOf } from './pouch.js';
+import { addCard, checkAddCard, fullChargesOf } from './pouch.js';
 import { checkSlotRelic, isRelicKnown, relicList, relicSlotsOf, slotRelic } from './relics.js';
 import { masteredTechniques, isMastered, isHonedForGood } from './deck.js';
 
@@ -247,9 +247,9 @@ export function buyRequisition(game, id, target) {
     return { ok: true, event: { type: 'requisitioned', id, cost: def.cost, items: { wood: 3, stone: 3, herbs: 2 } } };
   }
   if (def.card) {
-    addCard(game, def.card);
+    addCard(game, def.card, fullChargesOf(game, def.card));
     game.progress.prepared = { ...(game.progress.prepared ?? {}), [def.card]: (game.progress.prepared?.[def.card] ?? 0) + 1 };
-    return { ok: true, event: { type: 'requisitioned', id, cost: def.cost, card: def.card, charges: maxChargesOf(def.card) } };
+    return { ok: true, event: { type: 'requisitioned', id, cost: def.cost, card: def.card, charges: fullChargesOf(game, def.card) } };
   }
   if (def.id === 'honeMastery') {
     const { technique } = v;

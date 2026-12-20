@@ -14,6 +14,8 @@ import { PACK, PACKS, validatePacks } from '../src/data/encounters.js';
 import { CELL_CHANCE } from '../src/world/enemyPlacement.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { eliteOf, enemyAttackOf, enemyMaxHealth } from '../src/systems/bands.js';
+import { sealedFoe } from '../src/systems/keepers.js';
+import { SEALED } from '../src/data/expeditionTuning.js';
 import { attackOptions, packOf, shiesFrom, withPack } from '../src/systems/enemies.js';
 import { spoilsKindOf } from '../src/systems/sites.js';
 import { packScore, threatScore, threatOf, THREATS } from '../src/systems/threat.js';
@@ -83,7 +85,7 @@ test('one of a pack is a lesser beast than one alone, and never an elite', () =>
     assert.equal(eliteOf(world, e), null);
     assert.equal(e.maxHealth, Math.round((def.health + tierDefOf(world, e.home).health) * PACK.health));
     assert.equal(e.maxHealth, enemyMaxHealth(world, e));
-    assert.equal(enemyAttackOf(game, e), def.attack - PACK.attack);
+    assert.equal(enemyAttackOf(game, e), def.attack - PACK.attack + (sealedFoe(game, e) ? SEALED.damage : 0));
     // It holds back on the first expedition, as an elite does, and never after it.
     game.expedition.number = 1;
     assert.ok(shiesFrom(game, e));

@@ -70,6 +70,7 @@ import { createFrameGate } from '../core/frameGate.js';
 import { onFrame } from '../core/frameTurn.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { glyphNode } from './glyphs.js';
+import { BATTLE_ICONS, tagIconId, tagNumber, tagTone } from './battleIcons.js';
 import { iconMarkup, itemIcon } from './iconArt.js';
 
 /** The longest the scene stays after the battle's last blow (ms). */
@@ -156,13 +157,16 @@ export function createBattlePanel(el, handlers, report) {
   let lastStair = null;
   /** The effects playing: `{ t0, timeline }`, or null. */
   let fx = null;
-  /** Which pile overlay is currently open ('draw' | 'discard' | null). */
+  /** Which pile overlay is currently open ('draw' | 'discard' | 'exhausted' | null). */
   let pileOpen = null;
   let toastTimer = null;
   const arenaEl = el.stage?.querySelector('.battle-arena') ?? null;
   const pouchBelt = el.stage?.querySelector('#battle-pouch') ?? null;
+  const exhaustedBox = el.stage?.querySelector('#battle-exhausted-box') ?? null;
+  const exhaustedPile = el.stage?.querySelector('#battle-exhausted') ?? null;
   const pileView = el.stage?.querySelector('#battle-pile-view') ?? null;
   const pileTitle = pileView?.querySelector('#battle-pile-title') ?? null;
+  const pileTabs = pileView?.querySelector('#battle-pile-tabs') ?? null;
   const pileNote = pileView?.querySelector('#battle-pile-note') ?? null;
   const pileCards = pileView?.querySelector('#battle-pile-cards') ?? null;
   const pileClose = pileView?.querySelector('#battle-pile-close') ?? null;
@@ -525,23 +529,36 @@ export function createBattlePanel(el, handlers, report) {
     pileOpen = null;
     if (pileView) pileView.hidden = true;
   }
-  function openPile(which) {
+  function openPile(which, { toggle = true } = {}) {
     const sc = handlers.scene();
     if (!sc || !pileView || !pileCards) return;
-    if (pileOpen === which) { closePile(); return; }
+    if (toggle && pileOpen === which) { closePile(); return; }
     pileOpen = which;
-    const cards = which === 'draw' ? (sc.battle.drawCards?.() ?? []) : (sc.battle.discardCards?.() ?? []);
-    setText(pileTitle, which === 'draw' ? `Draw pile (${cards.length})` : `Discard pile (${cards.length})`);
-    setText(pileNote, which === 'draw'
-      ? 'Shown alphabetically so draw order stays hidden.'
-      : 'Most recently played or discarded first.');
-    if (cards.length === 0) {
+    const drawList = sc.battle.drawCards?.() ?? [];
+    const discardList = sc.battle.discardCards?.() ?? [];
+    const exhaustedList = sc.battle.exhaustedCards?.() ?? [];
+    const meta = {
+      draw: { cards: drawList, title: `Draw pile (${drawList.length})`, note: 'Shown alphabetically so draw order stays hidden.', empty: 'Draw pile is empty.' },
+      discard: { cards: discardList, title: `Discard pile (${discardList.length})`, note: 'Most recently played or discarded first.', empty: 'Discard pile is empty.' },
+      exhausted: { cards: exhaustedList, title: `Exhausted (${exhaustedList.length})`, note: 'Gone for the rest of this battle.', empty: 'No cards exhausted this battle.' },
+    }[which] ?? { cards: [], title: '', note: '', empty: '' };
+    setText(pileTitle, meta.title);
+    setText(pileNote, meta.note);
+    if (pileTabs) {
+      const counts = { draw: `Draw (${drawList.length})`, discard: `Discard (${discardList.length})`, exhausted: `Exhausted (${exhaustedList.length})` };
+      for (const tab of pileTabs.querySelectorAll('[data-pile-tab]')) {
+        const k = tab.dataset.pileTab;
+        tab.textContent = counts[k] ?? '';
+        tab.setAttribute('aria-selected', String(k === which));
+      }
+    }
+    if (meta.cards.length === 0) {
       const li = document.createElement('li');
       li.className = 'battle-pile-view__empty';
-      li.textContent = which === 'draw' ? 'Draw pile is empty.' : 'Discard pile is empty.';
+      li.textContent = meta.empty;
       pileCards.replaceChildren(li);
     } else {
-      pileCards.replaceChildren(...cards.map((c) => {
+      pileCards.replaceChildren(...meta.cards.map((c) => {
         const li = document.createElement('li');
         const face = createCardFace(cardFaceOf(c.id, { honed: c.honed, kind: c.kind, charges: c.charges }));
         li.append(face);
@@ -616,7 +633,35 @@ export function createBattlePanel(el, handlers, report) {
    * two for a narrow plate. `losing`: the part of its health about to go; `after`: the health it would
    * be left with by what is shown ("→ 43"; null with nothing shown on it); `lethal`: that would fell it.
    */
-  function fillPlate(node, { name, health, maxHealth, tags, intent, short = intent, losing = 0, after = null, lethal = false }) {
+  function makePlatedChip(t, extraClass = '') {
+    const chip = part('span', `battle-tag${extraClass ? ` ${extraClass}` : ''}`);
+    const word = t.split(' ')[0];
+    chip.dataset.tag = word;
+    chip.dataset.full = t;
+    const affix = tagAffix(t);
+    if (affix) chip.dataset.affix = affix;
+    if (tagTrait(t)) chip.classList.add('battle-tag--trait');
+    const iconId = tagIconId(t);
+    const num = tagNumber(t);
+    if (iconId && BATTLE_ICONS[iconId]) {
+      chip.classList.add('battle-tag--plated');
+      chip.dataset.tone = tagTone(iconId, t);
+      chip.innerHTML = `${BATTLE_ICONS[iconId]}${num ? `<span class="battle-tag__num">${num}</span>` : ''}`;
+      chip.setAttribute('aria-label', t);
+    } else {
+      const g = tagGlyph(t);
+      if (g) chip.append(glyphNode(g, 'glyph battle-tag__glyph'));
+      if (g && !affix) {
+        chip.classList.add('battle-tag--icon');
+        if (!tagTrait(t)) chip.append(t.slice(word.length + 1));
+        chip.setAttribute('aria-label', t);
+      } else chip.append(t);
+    }
+    chip.title = tagNote(t);
+    return chip;
+  }
+
+  function fillPlate(node, { name, health, maxHealth, tags, intent, short = intent, losing = 0, after = null, lethal = false, counter = null, incoming = null }) {
     if (!node.firstChild) {
       const bar = part('span', 'battle-bar');
       // The trail (what was just lost, catching up a beat late), the fill, the part of it about to be lost, and the numbers.
@@ -642,30 +687,57 @@ export function createBattlePanel(el, handlers, report) {
     }
     node.classList.toggle('is-shown', after !== null);
     node.classList.toggle('is-lethal', lethal);
-    if (tagsEl.dataset.tags !== tags.join('|')) {
-      const had = tagsEl.dataset.tags === undefined ? tags : tagsEl.dataset.tags.split('|');
-      tagsEl.dataset.tags = tags.join('|');
-      tagsEl.replaceChildren(...tags.map((t) => {
-        const chip = part('span', 'battle-tag');
-        const word = t.split(' ')[0];
-        chip.dataset.tag = word;
-        chip.dataset.full = t;
-        // An elite's affix is a badge of its own (gold, its glyph); a status wears its glyph too.
-        const affix = tagAffix(t);
-        if (affix) chip.dataset.affix = affix;
-        const g = tagGlyph(t);
-        if (g) chip.append(glyphNode(g, 'glyph battle-tag__glyph'));
-        // One it did not have, or that has changed, lands with a small beat (css/battle.css).
-        if (!had.includes(t)) chip.classList.add('is-new');
-        // A status or a trait is its glyph, and its number if it has one, no word (a tap or a hover says what it does); an affix's badge keeps its words.
-        if (g && !affix) {
-          chip.classList.add('battle-tag--icon');
-          if (tagTrait(t)) chip.classList.add('battle-tag--trait'); else chip.append(t.slice(word.length + 1));
-          chip.setAttribute('aria-label', t);
-        } else chip.append(t);
-        chip.title = tagNote(t);
-        return chip;
-      }));
+    const allTags = counter ? [...tags, `Parrying ${counter}`] : tags;
+    const tagSig = allTags.join('|');
+    if (tagsEl.dataset.tags !== tagSig) {
+      const had = tagsEl.dataset.tags === undefined ? allTags : tagsEl.dataset.tags.split('|');
+      tagsEl.dataset.tags = tagSig;
+      // Block clasps onto the left end of the HP bar; Armour clasps onto the right end.
+      bar.querySelectorAll('.battle-bar__clasp:not(.battle-bar__incoming)').forEach((n) => n.remove());
+      const rail = [];
+      for (const t of allTags) {
+        const isNew = !had.includes(t);
+        if (t.startsWith('Block ')) {
+          const clasp = makePlatedChip(t, 'battle-bar__clasp battle-bar__clasp--l');
+          if (isNew) clasp.classList.add('is-new');
+          bar.append(clasp);
+          continue;
+        }
+        if (t.startsWith('Armour ')) {
+          const clasp = makePlatedChip(t, 'battle-bar__clasp battle-bar__clasp--r');
+          if (isNew) clasp.classList.add('is-new');
+          bar.append(clasp);
+          continue;
+        }
+        const chip = makePlatedChip(t);
+        if (isNew) chip.classList.add('is-new');
+        rail.push(chip);
+      }
+      tagsEl.replaceChildren(...rail);
+    }
+    // Player incoming threat: compact ember chip docked to the right end of the Wanderer's HP bar.
+    const incTaken = incoming ? (incoming.after ?? incoming.taken ?? 0) : 0;
+    const incShow = Boolean(incoming && (incTaken > 0 || incoming.lethal));
+    const incSig = incShow ? `${incTaken}|${Boolean(incoming.lethal)}|${incoming.text ?? ''}` : '';
+    if (bar.dataset.incoming !== incSig) {
+      bar.dataset.incoming = incSig;
+      bar.querySelector('.battle-bar__incoming')?.remove();
+      if (incShow) {
+        const chip = part('span', 'battle-tag battle-tag--plated battle-bar__clasp battle-bar__clasp--r battle-bar__incoming');
+        chip.dataset.tone = 'debuff';
+        if (incoming.lethal) chip.dataset.lethal = '';
+        const label = incTaken > 0 ? `−${incTaken}` : '!';
+        if (incoming.lethal) chip.append(glyphNode('skull', 'glyph battle-bar__incoming-skull'));
+        const num = document.createElement('span');
+        num.className = 'battle-bar__incoming-num';
+        num.textContent = label;
+        chip.append(num);
+        if (incoming.text) {
+          chip.title = incoming.text;
+          chip.setAttribute('aria-label', incoming.text);
+        }
+        bar.append(chip);
+      }
     }
     setText(intentEl.children[0], intent ?? '');
     setText(intentEl.children[1], short ?? '');
@@ -712,6 +784,79 @@ export function createBattlePanel(el, handlers, report) {
       return b;
     }));
   }
+
+  /** Center-screen intro card for active fight terms (terrain cover, high ground, modifiers, songs), flying up to `.battle-terms`. */
+  let termIntroEl = null;
+  let termIntroTimers = [];
+  function clearTermIntro() {
+    for (const id of termIntroTimers) clearTimeout(id);
+    termIntroTimers = [];
+    termIntroEl?.remove();
+    termIntroEl = null;
+    el.terms?.classList.remove('is-pending', 'is-arrived');
+  }
+  function termAbout(p) {
+    const raw = String(p.note ?? '').trim();
+    const head = String(p.text ?? '').split('·')[0].trim();
+    const body = head && raw.toLowerCase().startsWith(`${head.toLowerCase()}:`) ? raw.slice(head.length + 1).trim() : raw;
+    return body ? body[0].toUpperCase() + body.slice(1) : '';
+  }
+  function showTermIntro(pills) {
+    clearTermIntro();
+    if (!pills.length || !el.terms || !el.dialog.open || el.dialog.classList.contains('is-boss')) return;
+    const card = document.createElement('div');
+    card.className = 'battle-term-intro';
+    card.setAttribute('aria-hidden', 'true');
+    const allGood = pills.every((p) => p.good);
+    const anyBad = pills.some((p) => !p.good);
+    if (allGood) card.dataset.good = '';
+    else if (anyBad) card.dataset.bad = '';
+    for (const p of pills) {
+      const row = document.createElement('div');
+      row.className = 'battle-term-intro__row';
+      if (p.good) row.dataset.good = '';
+      const title = document.createElement('div');
+      title.className = 'battle-term-intro__title';
+      title.textContent = p.text;
+      const about = document.createElement('div');
+      about.className = 'battle-term-intro__about';
+      about.textContent = termAbout(p);
+      row.append(title, about);
+      card.append(row);
+    }
+    termIntroEl = card;
+    el.terms.classList.add('is-pending');
+    el.dialog.append(card);
+    // Enter on the next frame so the CSS transition plays cleanly.
+    const tEnter = setTimeout(() => { if (termIntroEl === card) card.classList.add('is-in'); }, 30);
+    // Hold long enough to read, then fly up and dock into the top-left `.battle-terms` bar.
+    const tFly = setTimeout(() => {
+      if (termIntroEl !== card) return;
+      if (motion) {
+        const from = card.getBoundingClientRect();
+        const to = el.terms.getBoundingClientRect();
+        if (to.width > 0 && to.height > 0) {
+          const dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+          const dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+          card.style.setProperty('--fly-x', `${dx.toFixed(1)}px`);
+          card.style.setProperty('--fly-y', `${dy.toFixed(1)}px`);
+        }
+        card.classList.add('is-flying');
+      } else {
+        card.classList.remove('is-in');
+      }
+    }, 1850);
+    const tArrive = setTimeout(() => {
+      if (termIntroEl !== card) return;
+      el.terms.classList.remove('is-pending');
+      el.terms.classList.add('is-arrived');
+    }, motion ? 2250 : 1950);
+    const tDone = setTimeout(() => {
+      if (termIntroEl === card) { card.remove(); termIntroEl = null; }
+      el.terms?.classList.remove('is-arrived');
+    }, 3100);
+    termIntroTimers = [tEnter, tFly, tArrive, tDone];
+  }
   /** A plate's health gone. */
   function runOut(node) {
     const bar = node.children[1];
@@ -732,7 +877,7 @@ export function createBattlePanel(el, handlers, report) {
   function renderPlates(enemies, table, threat, look) {
     el.you.hidden = false;
     el.you.dataset.threat = threat.state;
-    fillPlate(el.you, { name: 'You', health: table.health, maxHealth: table.maxHealth, tags: table.tags, intent: threat.plate, losing: threat.after ?? threat.taken });
+    fillPlate(el.you, { name: 'You', health: table.health, maxHealth: table.maxHealth, tags: table.tags, intent: threat.plate, losing: threat.after ?? threat.taken, incoming: threat });
     el.you.dataset.coming = threat.text;
     for (const [id, node] of plates) {
       if (enemies.some((e) => e.id === id)) continue;
@@ -762,8 +907,11 @@ export function createBattlePanel(el, handlers, report) {
       const f = foes[e.id];
       const hit = f && (f.sum || f.damage > 0) ? f : null;
       fillPlate(node, {
-        name: e.name, health: e.health, maxHealth: e.maxHealth, tags: e.tags, intent: e.plain ? '' : e.brief, short: e.plain ? '' : e.briefShort,
+        name: e.name, health: e.health, maxHealth: e.maxHealth, tags: e.tags,
+        // Keep the Stair-warden's multi-line reactive watch text; normal enemies stay icon-only under the bar.
+        intent: e.answers ? e.brief : '', short: e.answers ? e.briefShort : '',
         losing: hit ? hit.damage : 0, after: hit ? hit.after : null, lethal: !!hit?.lethal,
+        counter: e.intent === 'counter' ? e.counter : null,
       });
     }
     if (boss.on) { const f = foes[guardian?.id]; boss.bar(handlers.scene().battle, f && (f.sum || f.damage > 0) ? f : null); }
@@ -925,12 +1073,14 @@ export function createBattlePanel(el, handlers, report) {
     renderEnergyPips(table.energy, table.maxEnergy);
     // The orb's gold: the share of this turn's energy left (more than a turn's, held over, fills it).
     el.energy.style.setProperty('--fill', String(table.maxEnergy > 0 ? Math.min(1, table.energy / table.maxEnergy) : 0));
-    for (const [pile, n, what] of [[el.drawPile, table.draw, 'Draw pile'], [el.discardPile, table.discard, 'Discard pile']]) {
+    for (const [pile, n, what] of [[el.drawPile, table.draw, 'Draw pile'], [el.discardPile, table.discard, 'Discard pile'], [exhaustedPile, table.exhausted, 'Exhausted pile']]) {
+      if (!pile) continue;
       setText(pile, String(n));
       pile.setAttribute('aria-label', `${what}: ${n} (press to inspect)`);
       pile.title = `${what} (${n}) · press to inspect`;
       pile.classList.toggle('is-empty', n === 0);
     }
+    if (exhaustedBox) exhaustedBox.hidden = table.exhausted === 0;
     const enemies = battleEnemies(b);
     // The plates follow what is shown; the controls do not, so a press on one is never lost to a redraw.
     const look = lookOf(b);
@@ -1017,7 +1167,10 @@ export function createBattlePanel(el, handlers, report) {
         // "End turn · keep Brace · +1 Glow": what is kept, and the Glow for energy left, are a part of their own, under the words (the first dot is not shown).
         const [text, ...rest] = x.kind === 'endTurn' ? x.text.split(' · ') : [x.text];
         const more = rest.join(' · ');
-        const btn = button(`battle-basic battle-basic--${x.kind === 'endTurn' ? 'end' : x.kind} hud-button`, text, x.label, { key: `basic${x.kind}`, kind: x.kind }, { enabled: x.enabled, armed: x.armed });
+        const btn = button(`battle-basic battle-basic--${x.kind === 'endTurn' ? 'end' : x.kind} hud-button`, x.kind === 'use' ? '' : text, x.label, { key: `basic${x.kind}`, kind: x.kind }, { enabled: x.enabled, armed: x.armed });
+        if (x.kind === 'use') {
+          btn.innerHTML = `${iconMarkup('healingPotion', itemIcon('healingPotion'), 'battle-basic__icon')}${x.count > 0 ? `<span class="battle-basic__count" aria-hidden="true">${x.count}</span>` : ''}`;
+        }
         if (more) { const sep = part('span', 'battle-basic__sep'); sep.textContent = ' · '; const m = part('span', 'battle-basic__more'); m.textContent = more; btn.append(sep, m); }
         if (x.kind === 'keep') btn.id = 'battle-keep';
         if (x.kind === 'kindle') { btn.id = 'battle-kindle'; btn.setAttribute('aria-pressed', String(!x.off)); btn.classList.toggle('is-off', x.off); }
@@ -1210,8 +1363,13 @@ export function createBattlePanel(el, handlers, report) {
   el.plays?.addEventListener('click', () => { const sc = handlers.scene(); if (sc) showToast(battlePlays(sc.battle).note); });
   el.glow?.addEventListener('click', () => { const sc = handlers.scene(); if (sc) showToast(battleGlow(sc.battle).note); });
 
-  el.drawPile?.addEventListener('click', () => openPile('draw'));
-  el.discardPile?.addEventListener('click', () => openPile('discard'));
+  (el.drawPile?.closest('.battle-pilebox') ?? el.drawPile)?.addEventListener('click', () => openPile('draw'));
+  (el.discardPile?.closest('.battle-pilebox') ?? el.discardPile)?.addEventListener('click', () => openPile('discard'));
+  (exhaustedBox ?? exhaustedPile)?.addEventListener('click', () => openPile('exhausted'));
+  pileTabs?.addEventListener('click', (e) => {
+    const tab = e.target.closest?.('[data-pile-tab]');
+    if (tab) openPile(tab.dataset.pileTab, { toggle: false });
+  });
   pileClose?.addEventListener('click', closePile);
   pileView?.addEventListener('click', (e) => { if (e.target === pileView) closePile(); });
   for (const box of [el.enemies, el.you]) {
@@ -1496,7 +1654,8 @@ export function createBattlePanel(el, handlers, report) {
     /** Open the scene (or refresh it) for the battle under way; `message` is what to show for the last turn. */
     show(message) {
       if (message !== undefined) showToast(message, { show: false });
-      if (!el.dialog.open) {
+      const opened = !el.dialog.open;
+      if (opened) {
         pending = null;
         aim = null;
         selected = null;
@@ -1516,6 +1675,7 @@ export function createBattlePanel(el, handlers, report) {
         slots = [];
         drag = null;
         closePile();
+        clearTermIntro();
         delete el.stage.dataset.ending;
         el.enemies.replaceChildren();
         plates.clear();
@@ -1529,6 +1689,10 @@ export function createBattlePanel(el, handlers, report) {
         if (intro.length) handlers.onSound?.(intro);
       }
       render();
+      if (opened) {
+        const sc = handlers.scene();
+        if (sc) showTermIntro([...battleTermPills(sc.terms, sc.ground), ...(sc.songPills ?? [])]);
+      }
     },
     close() {
       pending = null;
@@ -1539,6 +1703,7 @@ export function createBattlePanel(el, handlers, report) {
       kept = [];
       drag = null;
       closePile();
+      clearTermIntro();
       if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
       el.message?.removeAttribute('data-shown');
       if (arenaEl) arenaEl.style.transform = '';

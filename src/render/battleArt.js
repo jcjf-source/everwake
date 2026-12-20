@@ -571,88 +571,203 @@ function tracePoly(ctx, view, h, scale) {
   ctx.closePath();
 }
 
-/** What each emblem is filled with. */
+/** What each emblem is filled with (semantic key for palette lookup). */
 const EMBLEM = Object.freeze({
   attack: 'rgb(178,56,44)', heavy: 'rgb(208,44,34)', steel: 'rgb(70,104,140)', open: 'rgb(62,132,80)', wait: 'rgb(168,114,48)', safe: 'rgb(70,104,140)',
 });
 
-/** The outline of an emblem of radius `r` about the origin. */
-function emblemPath(ctx, shape, r, spin = 0) {
+/** Rounded rectangle path helper (compatible with all Canvas2D implementations). */
+function roundRectPath(ctx, x, y, w, h, rad) {
+  const r = Math.min(rad, w / 2, h / 2);
   ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/** Semantic cleaved-basalt palette for an intent pill. */
+function emblemPalette(fill) {
+  if (fill === EMBLEM.heavy) return { bgTop: '#351c19', bgBot: '#140c0b', rim: '#f06854', icon: '#ff9682', iconShade: '#b83c2e', glow: 'rgba(240,104,84,' };
+  if (fill === EMBLEM.attack) return { bgTop: '#2b1e1d', bgBot: '#121012', rim: '#e2584e', icon: '#ee8c6f', iconShade: '#a64336', glow: 'rgba(226,88,78,' };
+  if (fill === EMBLEM.steel) return { bgTop: '#222931', bgBot: '#111419', rim: '#9cc0e0', icon: '#c2dbf0', iconShade: '#6284a3', glow: 'rgba(156,192,224,' };
+  if (fill === EMBLEM.open) return { bgTop: '#1e2b23', bgBot: '#101512', rim: '#7ec48c', icon: '#a6dfb0', iconShade: '#4a8559', glow: 'rgba(126,196,140,' };
+  if (fill === EMBLEM.wait) return { bgTop: '#2d261b', bgBot: '#14120e', rim: '#f2d68e', icon: '#f4d993', iconShade: '#9e7a3c', glow: 'rgba(242,214,142,' };
+  if (fill === 'rgb(84,88,128)') return { bgTop: '#222432', bgBot: '#111218', rim: '#a2a8dc', icon: '#c2c8f0', iconShade: '#666b9c', glow: 'rgba(162,168,220,' };
+  return { bgTop: '#252a31', bgBot: '#111317', rim: '#9db4c0', icon: '#d5dfe5', iconShade: '#6c7e89', glow: 'rgba(157,180,192,' };
+}
+
+/** Crisp mini faceted vector icon drawn inside an intent pill, centred at (cx, cy). */
+function drawIntentIcon(ctx, cx, cy, size, shape, pal, spin = 0, text = '') {
+  const s = size * 0.5;
+  ctx.save();
+  ctx.translate(cx, cy);
   if (shape === 'blade') {
-    // A disc drawn out to a point, at you (to the left).
-    const a = Math.atan2(0.84, 0.55);
-    ctx.moveTo(-r * 1.7, 0);
-    ctx.lineTo(-r * 0.55, -r * 0.84);
-    ctx.arc(0, 0, r, Math.PI + a, Math.PI - a, false);
+    // Diagonal faceted sword (matches battleIcons.js).
+    ctx.beginPath();
+    ctx.moveTo(s * 0.85, -s * 0.85);
+    ctx.lineTo(s * 0.18, -s * 0.62);
+    ctx.lineTo(-s * 0.42, s * 0.02);
+    ctx.lineTo(-s * 0.12, s * 0.32);
+    ctx.lineTo(s * 0.55, -s * 0.25);
     ctx.closePath();
-  } else if (shape === 'drop') {
-    // A heart: the health about to be lost (it read as a map pin when it was a point-down disc).
-    ctx.moveTo(0, r * 1.15);
-    ctx.bezierCurveTo(-r * 1.5, r * 0.15, -r * 1.25, -r * 1.15, 0, -r * 0.45);
-    ctx.bezierCurveTo(r * 1.25, -r * 1.15, r * 1.5, r * 0.15, 0, r * 1.15);
+    ctx.fillStyle = pal.icon;
+    ctx.fill();
+    // Darker lower bevel facet
+    ctx.beginPath();
+    ctx.moveTo(s * 0.85, -s * 0.85);
+    ctx.lineTo(-s * 0.12, s * 0.32);
+    ctx.lineTo(s * 0.55, -s * 0.25);
     ctx.closePath();
+    ctx.fillStyle = pal.iconShade;
+    ctx.fill();
+    // Crossguard & hilt
+    ctx.strokeStyle = '#d8dee2';
+    ctx.lineWidth = Math.max(1.5, size * 0.13);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.62, -s * 0.16);
+    ctx.lineTo(s * 0.12, s * 0.58);
+    ctx.moveTo(-s * 0.3, s * 0.24);
+    ctx.lineTo(-s * 0.72, s * 0.66);
+    ctx.stroke();
   } else if (shape === 'shield') {
-    ctx.moveTo(-r, -r * 0.9);
-    ctx.lineTo(r, -r * 0.9);
-    ctx.lineTo(r, r * 0.1);
-    ctx.quadraticCurveTo(r * 0.85, r * 0.95, 0, r * 1.25);
-    ctx.quadraticCurveTo(-r * 0.85, r * 0.95, -r, r * 0.1);
+    // Two-facet heater shield
+    ctx.beginPath();
+    ctx.moveTo(0, -s * 0.9);
+    ctx.lineTo(-s * 0.78, -s * 0.58);
+    ctx.lineTo(-s * 0.66, s * 0.24);
+    ctx.lineTo(0, s * 0.92);
     ctx.closePath();
+    ctx.fillStyle = pal.icon;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0, -s * 0.9);
+    ctx.lineTo(s * 0.78, -s * 0.58);
+    ctx.lineTo(s * 0.66, s * 0.24);
+    ctx.lineTo(0, s * 0.92);
+    ctx.closePath();
+    ctx.fillStyle = pal.iconShade;
+    ctx.fill();
   } else if (shape === 'burst') {
-    for (let i = 0; i < 16; i++) {
-      const a = spin + (i * Math.PI) / 8;
-      const d = i % 2 ? r * 0.92 : r * 1.3;
-      if (i === 0) ctx.moveTo(Math.cos(a) * d, Math.sin(a) * d); else ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+    ctx.rotate(spin);
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const d = i % 2 === 0 ? s * 0.95 : s * 0.42;
+      if (i === 0) ctx.moveTo(Math.cos(a) * d, Math.sin(a) * d);
+      else ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
     }
     ctx.closePath();
-  } else ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = pal.icon;
+    ctx.fill();
+  } else if (text === 'z') {
+    // Crescent moon for sleeping foes
+    ctx.beginPath();
+    ctx.arc(0, 0, s * 0.78, 0.45, Math.PI * 1.65, false);
+    ctx.quadraticCurveTo(-s * 0.2, 0, Math.cos(0.45) * s * 0.78, Math.sin(0.45) * s * 0.78);
+    ctx.closePath();
+    ctx.fillStyle = pal.icon;
+    ctx.fill();
+  } else {
+    // Faceted hourglass for waiting/charging foes
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.65, -s * 0.85);
+    ctx.lineTo(s * 0.65, -s * 0.85);
+    ctx.lineTo(0, 0);
+    ctx.closePath();
+    ctx.fillStyle = pal.icon;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(s * 0.65, s * 0.85);
+    ctx.lineTo(-s * 0.65, s * 0.85);
+    ctx.closePath();
+    ctx.fillStyle = pal.iconShade;
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 /**
- * An intent's emblem centred at (x, y): `shape` ('blade', 'drop',
- * 'shield', 'burst', 'disc') filled with `fill`, `text` on it. `glow`
- * (0…1) is a bright rim for a blow that matters; `fillTo` (0…1) an arc
- * round a disc showing how far a wait has run.
+ * An intent's cleaved-basalt pill centred at (x, y): compact dark slate tile
+ * with a crisp semantic rim, mini faceted icon, and bold tabular numeral.
+ * `glow` (0…1) pulses an ember halo for heavy blows; `fillTo` (0…1) draws a
+ * thin gold progress bar along the bottom edge for timed waits.
  */
 function drawEmblem(ctx, x, y, r, shape, text, fill, { glow = 0, spin = 0, fillTo = null } = {}) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.lineJoin = 'round';
+  const pal = emblemPalette(fill);
+  const h = Math.max(20, Math.round(r * 1.18));
+  const rad = Math.min(7, h * 0.28);
+  const ic = h * 0.56;
+  const px = Math.max(11, Math.round(h * (text.length > 3 ? 0.48 : 0.56)));
+  ctx.font = `800 ${px}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  const hasText = text.length > 0;
+  const tw = hasText ? ctx.measureText(text).width : 0;
+  const padX = h * 0.28;
+  const gap = h * 0.16;
+  const w = hasText ? Math.max(h * 1.5, Math.ceil(padX * 2 + ic + gap + tw)) : Math.round(h * 1.12);
+  const halfW = w / 2;
+  const halfH = h / 2;
+
   if (glow > 0) {
-    emblemPath(ctx, shape, r * 1.18, spin);
-    ctx.fillStyle = `rgba(255,196,160,${(0.3 * glow).toFixed(3)})`;
+    roundRectPath(ctx, -halfW - 3, -halfH - 3, w + 6, h + 6, rad + 2);
+    ctx.fillStyle = `${pal.glow}${(0.28 * glow).toFixed(3)})`;
     ctx.fill();
   }
-  emblemPath(ctx, shape, r, spin);
-  ctx.fillStyle = fill;
+
+  // Cleaved-basalt slate body with subtle drop shadow
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.82)';
+  ctx.shadowBlur = 7;
+  ctx.shadowOffsetY = 2;
+  roundRectPath(ctx, -halfW, -halfH, w, h, rad);
+  const grad = ctx.createLinearGradient(0, -halfH, 0, halfH);
+  grad.addColorStop(0, pal.bgTop);
+  grad.addColorStop(1, pal.bgBot);
+  ctx.fillStyle = grad;
   ctx.fill();
-  ctx.lineWidth = Math.max(2, r * 0.14);
-  ctx.strokeStyle = glow > 0 ? `rgba(255,236,214,${(0.55 + 0.45 * glow).toFixed(3)})` : 'rgba(12,16,14,0.85)';
+  ctx.restore();
+
+  // Top inner bevel highlight
+  ctx.beginPath();
+  ctx.moveTo(-halfW + rad, -halfH + 1.25);
+  ctx.lineTo(halfW - rad, -halfH + 1.25);
+  ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+  ctx.lineWidth = 1;
   ctx.stroke();
-  // A thin light line just inside the edge: a struck token, not a flat shape.
-  emblemPath(ctx, shape, r * 0.82, spin);
-  ctx.lineWidth = Math.max(1, r * 0.06);
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-  ctx.stroke();
+
+  // Thin gold progress bar along the bottom inside edge for timed waits
   if (fillTo !== null) {
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 1.22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, fillTo));
-    ctx.lineWidth = Math.max(2.5, r * 0.2);
-    ctx.strokeStyle = 'rgb(244,214,150)';
-    ctx.lineCap = 'round';
-    ctx.stroke();
+    const progW = Math.max(3, (w - 6) * Math.max(0.04, Math.min(1, fillTo)));
+    ctx.fillStyle = '#f2d68e';
+    ctx.fillRect(-halfW + 3, halfH - 3.5, progW, 2);
   }
-  const px = r * (text.length > 3 ? 0.74 : text.length > 2 ? 0.9 : 1.15);
-  ctx.font = `700 ${Math.round(px)}px system-ui, -apple-system, "Segoe UI", sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineWidth = Math.max(2, px * 0.16);
-  ctx.strokeStyle = 'rgba(10,14,12,0.55)';
-  const ty = r * (shape === 'shield' ? 0.1 : shape === 'drop' ? 0.2 : 0.04);
-  ctx.strokeText(text, 0, ty);
-  ctx.fillStyle = 'rgb(252,246,236)';
-  ctx.fillText(text, 0, ty);
+
+  // Crisp semantic rim
+  roundRectPath(ctx, -halfW, -halfH, w, h, rad);
+  ctx.lineWidth = glow > 0 ? 1.8 : 1.5;
+  ctx.strokeStyle = glow > 0 ? `rgba(255,214,192,${(0.7 + 0.3 * glow).toFixed(3)})` : pal.rim;
+  ctx.stroke();
+
+  // Mini faceted icon + bold tabular numeral
+  const iconX = hasText ? -halfW + padX + ic * 0.5 : 0;
+  drawIntentIcon(ctx, iconX, 0, ic, shape, pal, spin, text);
+
+  if (hasText) {
+    const textX = iconX + ic * 0.5 + gap + tw * 0.5;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = Math.max(2, px * 0.16);
+    ctx.strokeStyle = 'rgba(8,10,12,0.85)';
+    ctx.strokeText(text, textX, 0.5);
+    ctx.fillStyle = '#f3f6f8';
+    ctx.fillText(text, textX, 0.5);
+  }
   ctx.restore();
 }
 
@@ -856,15 +971,7 @@ export function drawBattle(ctx, frame) {
   if (!view.giant || marks.length > 1) spreadMarks(marks, you.x + base);
   faint = false;
 
-  // Over your own head: what is coming this turn past the block you hold.
-  const threat = frame.threat ?? null;
-  if (threat && !stage?.bare && (threat.raw > 0 || threat.lethal)) {
-    // (Lethal with nothing getting through: it is not the blows that would kill, a bleed or a counter's answer.)
-    const hurt = threat.taken > 0 || threat.lethal;
-    const r = base * (hurt ? 1 + 0.4 * Math.min(1, threat.taken / Math.max(1, threat.health ?? threat.taken)) : 1) * (threat.lethal ? 1 + 0.08 * (beat(7) - 0.5) : 1);
-    put(headOf(you, 1.02, r * (hurt ? 1.5 : 1)), r, hurt ? 'drop' : 'shield', !hurt ? '0' : threat.taken > 0 ? `−${threat.taken}` : '!', hurt ? (threat.lethal ? EMBLEM.heavy : EMBLEM.attack) : EMBLEM.safe,
-      { glow: threat.lethal ? 0.4 + 0.6 * beat(7) : 0 });
-  }
+  // Player incoming threat now docks directly onto the Wanderer's HP bar (ui/battlePanel.js), keeping their head uncluttered.
   for (const m of marks) {
     ctx.globalAlpha = (m.faint ? 0.35 : 1) * (frame.marks ?? 1);
     drawEmblem(ctx, m.x, m.y, m.r, ...m.draw);

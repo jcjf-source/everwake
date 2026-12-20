@@ -10,6 +10,7 @@ import { chambersOf, insideLayout, tellOfEvent } from '../src/systems/interior.j
 import { eyesInDark, threatOfScene } from '../src/systems/interiorThreats.js';
 import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import { doorChoices } from '../src/systems/script.js';
+import { fallsAt } from '../src/systems/collapse.js';
 import { sceneEvent } from '../src/systems/sites.js';
 import { hexNeighbors } from '../src/world/hex.js';
 import { FOG, SIGHT_RADIUS } from '../src/world/mapMemory.js';
@@ -22,7 +23,12 @@ import { ICONS, roomIcon, roomImage } from '../src/ui/iconArt.js';
 import { eventBannerImage } from '../src/ui/sceneBanner.js';
 import { walkInside } from './helpers/interior.js';
 
-const world = createWorld('everwake', WORLD.radius);
+// The ruins below are found by what they deal, not where they are (the land's layout moves): in the first of these
+// worlds that deals each. `world` is the one the test under way stands in.
+const SEEDS = ['everwake', 'everwake-13'];
+const worlds = new Map();
+const worldOf = (seed) => worlds.get(seed) ?? worlds.set(seed, createWorld(seed, WORLD.radius)).get(seed);
+let world = worldOf(SEEDS[0]);
 const turns = createTurnSystem({ reactions: createCombatReactions() });
 const save = (game) => JSON.parse(JSON.stringify(serializeGame(game)));
 const restore = (data) => restoreGame(data, { radius: WORLD.radius, makeWorld: () => world });
@@ -47,6 +53,33 @@ function enter(q, r) {
   return game;
 }
 
+/** The first ruin (in SEEDS' worlds, in each world's order) whose rooms, as dealt on entering from the fog, satisfy `deals(ids, game)`: `{ seed, q, r }`. */
+function ruinDealing(deals) {
+  for (const seed of SEEDS) {
+    const w = worldOf(seed);
+    for (const p of w.pois.filter((x) => x.type === 'ruins')) {
+      const game = createGame(w);
+      for (const enemy of siteGuards(game, p)) game.enemies.kill(enemy);
+      const h = hexNeighbors(p).find((at) => w.isWalkable(at) && !game.enemies.at(at));
+      if (!h) continue;
+      game.player.position = h;
+      game.memory.observe(h, SIGHT_RADIUS);
+      game.memory.markWalked(h);
+      if (turns.perform(game, { type: 'interact', at: { q: p.q, r: p.r } }).ok && insideLayout(game)?.kind === 'ruin' && deals(game.interior.ruinRooms, game)) return { seed, q: p.q, r: p.r };
+    }
+  }
+  throw new Error('no ruin in these worlds deals that: add a seed to SEEDS');
+}
+const memo = (f) => { let v; return () => (v ??= f()); };
+/** An old waystation: the tower stair, then the strongroom at its heart; one that comes down once its heart is resolved. */
+const waystation = memo(() => ruinDealing((ids, game) => ids.length === 2 && ids[0] === 'ruinsTowerStair' && ids[1] === 'ruinsHeartStrongroom'
+  && fallsAt(game.world.seedNumber, insideLayout(game), game.interior.at)));
+/** Three rooms, the dry well beside a first that is not a door. */
+const wellBeside = memo(() => ruinDealing((ids) => ids.length === 3 && ids[1] === 'ruinsDryWell' && !EVENTS.byId[ids[0]].puzzle));
+const garden = memo(() => ruinDealing((ids) => ids[0] === 'ruinsWalledGarden'));
+const wardenDoor = memo(() => ruinDealing((ids) => ids[0] === 'ruinsWardenDoor' && ids.length >= 2));
+const enterAt = ({ seed, q, r }) => { world = worldOf(seed); return enter(q, r); };
+
 const visit = (game, index) => walkInside(turns, game, insideLayout(game).chambers[index].at);
 const choose = (game, option) => assert.ok(turns.perform(game, { type: 'eventChoose', option }).ok);
 const figures = (game, state = FOG.VISIBLE) => interiorFigures({
@@ -55,7 +88,7 @@ const figures = (game, state = FOG.VISIBLE) => interiorFigures({
 
 test('Old waystation shows the same map and strongroom whichever room opens first', () => {
   for (const index of [0, 1]) {
-    const game = enter(-41, 17);
+    const game = enterAt(waystation());
     const poi = world.poiAt(game.interior.at);
     const ids = ['ruinsTowerStair', 'ruinsHeartStrongroom'];
     assert.deepEqual(game.interior.ruinRooms, ids);
@@ -98,7 +131,7 @@ test('Old waystation shows the same map and strongroom whichever room opens firs
 });
 
 test('a side room can open before the site event without displacing it or double-counting either', () => {
-  const game = enter(6, -27);
+  const game = enterAt(wellBeside());
   const [site, side] = game.interior.ruinRooms;
   assert.equal(side, 'ruinsDryWell');
   walkInside(turns, game, insideLayout(game).court);
@@ -116,7 +149,7 @@ test('a side room can open before the site event without displacing it or double
 });
 
 test('the garden has flowers, no crypt and no eyes, even after a reload from the fog', () => {
-  const game = enter(-40, 35);
+  const game = enterAt(garden());
   assert.equal(game.changes.siteEvent(game.interior.at).id, 'ruinsWalledGarden');
   const loaded = resume(save(game));
   assert.deepEqual(chambersOf(loaded), chambersOf(game));
@@ -132,7 +165,7 @@ test('the garden has flowers, no crypt and no eyes, even after a reload from the
 });
 
 test('three hollows bar other rooms until the watchword is answered, and leaving keeps the door', () => {
-  const game = enter(24, -66);
+  const game = enterAt(wardenDoor());
   const poi = game.interior.at;
   const { answer, ring } = doorChoices(game, poi);
   const rooms = chambersOf(game);
@@ -159,10 +192,11 @@ test('three hollows bar other rooms until the watchword is answered, and leaving
 });
 
 test('saves without a plan retain a displaced opening scene and fill in only the untouched rooms', () => {
-  const game = enter(-41, 17);
+  const at = waystation();
+  const game = enterAt(at);
   const old = save(game);
   delete old.interior.ruinRooms;
-  old.changes.events = old.changes.events.filter(([q, r]) => q !== -41 || r !== 17);
+  old.changes.events = old.changes.events.filter(([q, r]) => q !== at.q || r !== at.r);
   const fresh = resume(old);
   assert.equal(fresh.changes.siteEvent(fresh.interior.at).id, fresh.interior.ruinRooms[0]);
   assert.deepEqual(resume(save(fresh)).interior.ruinRooms, fresh.interior.ruinRooms);
@@ -180,7 +214,7 @@ test('saves without a plan retain a displaced opening scene and fill in only the
 });
 
 test('ruin plans reject missing, repeated, misplaced or impossible scenes', () => {
-  const game = enter(6, -27);
+  const game = enterAt(wellBeside());
   const [a, b, heart] = game.interior.ruinRooms;
   for (const bad of [null, [], [a, heart], [a, a, heart], [a, null, heart], [b, a, heart], [a, heart, b],
     [a, 'laterRival', heart], [a, 'ruinsStrongbox', heart], [a, 'ruinsSealedVault', heart], [a, 'ruinsWardenDoor', heart],
@@ -209,6 +243,7 @@ test('every ruin encounter has explicit illustration and room art, including the
 });
 
 test('a full ruin has one heart, no repeated rooms and no early visits by later-expedition characters', () => {
+  world = worldOf(SEEDS[0]);
   for (const { q, r } of world.pois.filter((p) => p.type === 'ruins' && p.great)) {
     const game = enter(q, r);
     const ids = game.interior.ruinRooms;
@@ -235,7 +270,7 @@ test('room carvings stand on the paving and only the occupied room shows its res
     assert.ok([min.x, max.x, min.z, max.z].every((v) => Math.abs(v) < 0.86), key);
     model.dispose();
   }
-  const game = enter(-41, 17);
+  const game = enterAt(waystation());
   const layout = insideLayout(game);
   for (const [tell, actors] of Object.entries({ sentry: ['skeleton'], watch: ['skeleton', 'husk'], wolf: ['wolf'], stranger: ['player:slate:amber'] })) {
     const show = (opened) => interiorFigures({

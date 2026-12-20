@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Everwake — Swarmed Enemy HUD & Intent Mockup</title>
+  <!--
+    Live in-engine battle mockup using real Everwake 3D WebGL terrain,
+    creatures, and createBattlePanel, focused on enemy buffs, debuffs,
+    traits, affixes, and intents (with cards/weapon hidden by default).
+    Serve repo root (`npm start`) and open:
+      /tools/browser/mockups/enemy-plates/index.html
+  -->
+  <link rel="stylesheet" href="../../../../css/tokens.css" />
+  <link rel="stylesheet" href="../../../../css/main.css" />
+  <link rel="stylesheet" href="../../../../css/battle.css" />
+  <link rel="stylesheet" href="../../../../css/motion.css" />
+  <link rel="stylesheet" href="../../../../css/clarity.css" />
+  <link rel="stylesheet" href="../../../../css/polish.css" />
+  <link rel="stylesheet" href="../../../../css/weapon.css" />
+  <link rel="stylesheet" href="../../../../css/boss.css" />
+  <link rel="stylesheet" href="../../../../css/keeper-hall.css" />
+  <link rel="stylesheet" href="./plates.css" />
+</head>
+<body data-concept="1" data-icons="faceted" data-plate="slate" data-hand="hidden">
+
+  <dialog id="battle-dialog" class="world-dialog battle-dialog" aria-labelledby="battle-title" aria-describedby="battle-hint">
+    <!-- Floating Mockup Controls -->
+    <div id="mockup-bar" class="mockup-bar" role="toolbar" aria-label="Plate mockup controls">
+      <button type="button" id="mb-toggle" class="mockup-bar__toggle">Mockup</button>
+      <div class="mockup-bar__group" id="mb-scenarios">
+        <button type="button" data-s="swarm" class="is-active">Swarmed (5)</button>
+        <button type="button" data-s="pack">3-Mob Pack</button>
+        <button type="button" data-s="champion">Champion</button>
+        <button type="button" data-s="warden">Stair-Warden</button>
+      </div>
+      <div class="mockup-bar__group" id="mb-concepts">
+        <button type="button" data-c="0">0 Current</button>
+        <button type="button" data-c="1" class="is-active">1 Icon Rail</button>
+        <button type="button" data-c="2">2 Split-Bar</button>
+        <button type="button" data-c="3">3 Dossier</button>
+        <button type="button" data-c="4">4 Plaque</button>
+        <button type="button" data-c="5">5 Focus Lens</button>
+        <button type="button" data-c="6">6 Roster</button>
+        <button type="button" data-c="7">7 Buffs|Debuffs</button>
+        <button type="button" data-c="8">8 Sub-Bar</button>
+      </div>
+      <div class="mockup-bar__group" id="mb-plate">
+        <button type="button" data-p="slate" class="is-active">Slate</button>
+        <button type="button" data-p="hex">Round</button>
+        <button type="button" data-p="none">Bare</button>
+      </div>
+      <div class="mockup-bar__group" id="mb-size">
+        <button type="button" data-sz="20">20px</button>
+        <button type="button" data-sz="24" class="is-active">24px</button>
+        <button type="button" data-sz="28">28px</button>
+      </div>
+      <div class="mockup-bar__group" id="mb-hand">
+        <button type="button" data-h="hidden" class="is-active">Hide Cards</button>
+        <button type="button" data-h="shown">Show Cards</button>
+      </div>
+    </div>
+
+    <div id="mockup-dossier" class="mockup-dossier" aria-live="polite"></div>
+    <div id="mockup-ledger" class="mockup-ledger" aria-label="Enemy tactical roster"></div>
+    <div id="mockup-note" class="mockup-note"></div>
+
+    <div id="battle-stage" class="battle-stage">
+      <div class="battle-top">
+        <h2 id="battle-title" tabindex="-1">Battle</h2>
+        <p id="battle-turn" class="battle-top__turn"></p>
+        <div id="battle-wake" class="wake-bar__meter battle-wake" role="meter" aria-label="Wake" aria-valuemin="0" aria-valuemax="100">
+          <span class="wake-bar__marks" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span id="battle-wake-text" class="wake-bar__text">68 · Restless</span>
+        </div>
+        <p id="battle-terms" class="battle-terms" aria-label="Effects on this fight"></p>
+        <p id="battle-status" class="battle-sr" role="status"></p>
+      </div>
+      <div class="battle-arena">
+        <canvas id="battle-canvas" class="battle-dialog__canvas" aria-label="Battle arena"></canvas>
+        <ul id="battle-enemies" class="battle-enemies" aria-label="Enemies"></ul>
+        <div id="battle-you" class="battle-plate battle-plate--you" hidden></div>
+      </div>
+      <div class="battle-controls">
+        <div class="battle-say">
+          <p id="battle-hint" class="battle-dialog__hint"></p>
+          <div id="battle-choice-row" class="battle-dialog__choices" hidden>
+            <div id="battle-choices" class="battle-choices" role="group" aria-label="Choose" hidden></div>
+            <button type="button" id="battle-cancel" class="hud-button battle-cancel" hidden>Cancel</button>
+          </div>
+        </div>
+        <div class="battle-barrow">
+          <div id="battle-weapon" class="battle-weapon" role="group" aria-labelledby="battle-weapon-name">
+            <span id="battle-weapon-picture" class="battle-weapon__picture" aria-hidden="true"></span>
+            <div class="battle-weapon__head">
+              <span id="battle-weapon-art" class="battle-weapon__art" aria-hidden="true"></span>
+              <span class="battle-weapon__title"><span id="battle-weapon-name" class="battle-weapon__name">Short Sword</span><span class="battle-weapon__note" aria-hidden="true">One a turn</span></span>
+            </div>
+            <div id="battle-bar" class="battle-actbar" role="group" aria-label="The bar"></div>
+            <div id="battle-pouch" class="battle-pouch" role="group" aria-label="Pouch belt" hidden></div>
+            <button type="button" id="battle-glow" class="battle-glow"><span class="battle-glow__name" aria-hidden="true">Glow</span><span class="battle-glow__pips" aria-hidden="true"></span><span class="battle-glow__n" aria-hidden="true"></span></button>
+          </div>
+        </div>
+        <div id="battle-corner-left" class="battle-corner battle-corner--l">
+          <div class="battle-pilebox battle-pilebox--draw"><button type="button" id="battle-draw" class="battle-pile"></button><span>Draw</span></div>
+          <div class="battle-dock">
+            <div id="battle-energy" class="battle-orb" role="img"><b></b><span>Energy</span><i class="battle-orb__wave" aria-hidden="true"></i><span class="battle-orb__pips" aria-hidden="true"></span><span class="battle-orb__of" aria-hidden="true"></span></div>
+            <button type="button" id="battle-plays" class="battle-plays"><span class="battle-plays__name" aria-hidden="true">Plays</span><span class="battle-plays__pips" aria-hidden="true"></span><span class="battle-plays__free" aria-hidden="true"></span></button>
+          </div>
+        </div>
+        <div id="battle-corner-right" class="battle-corner battle-corner--r">
+          <div id="battle-basics" class="battle-basics" role="group" aria-label="Basic actions"></div>
+          <div class="battle-pilebox battle-pilebox--discard"><button type="button" id="battle-discard" class="battle-pile battle-pile--discard"></button><span>Discard</span></div>
+        </div>
+      </div>
+      <div id="battle-hand" class="battle-hand" role="group" aria-label="Battle cards in hand"></div>
+      <p id="battle-message" class="battle-dialog__message" aria-live="polite"></p>
+      <div id="battle-pile-view" class="battle-pile-view" role="region" aria-label="Card pile" hidden>
+        <div class="battle-pile-view__card">
+          <div class="battle-pile-view__head">
+            <h3 id="battle-pile-title"></h3>
+            <button type="button" id="battle-pile-close" class="hud-button hud-button--small">Close</button>
+          </div>
+          <p id="battle-pile-note" class="battle-pile-view__note"></p>
+          <ul id="battle-pile-cards" class="battle-pile-view__cards"></ul>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module">
+    import { createWorld } from '../../../../src/world/world.js';
+    import { createBattle, restoreBattle, NO_RULES } from '../../../../src/systems/battle.js';
+    import { createBattlePanel } from '../../../../src/ui/battlePanel.js';
+    import { battleEnemies, describeBattleEvent, describeBattleRefused, tagGlyph, tagAffix, tagTrait } from '../../../../src/ui/battleText.js';
+    import { ensureCardArtDefs } from '../../../../src/ui/cardArt.js';
+    import { createGlTerrain } from '../../../../src/render/glTerrain.js';
+    import { ENEMY_TYPES, ASPECT_IDS } from '../../../../src/data/enemies.js';
+    import { FACETED_ICONS } from './facetedIcons.js';
+
+    ensureCardArtDefs(document);
+    const world = createWorld('sim-1', 42);
+    const origin = { q: world.sanctuary.q + 3, r: world.sanctuary.r - 2 };
+
+    const BASE_PLAYER = {
+      health: 26, maxHealth: 34, attack: 6, defense: 2, focus: 3, weapon: 'shortSword',
+      cards: { slash: 2, brace: 2, rend: 2, feint: 1, hamstring: 1, dodge: 1, shieldBash: 1 },
+      honed: ['rend'],
+      pack: { healingPotion: 2 },
+      pouch: [{ id: 'herbalSurge', charges: 2 }, { id: 'fireFlask', charges: 2 }],
+    };
+
+    const CONCEPT_NOTES = {
+      '0': ['0 · Current Layout (Baseline)', 'Text pills + status tags + wrapped intent prose all stacked under each mob.'],
+      '1': ['1 · Plated Icon Rail + Overhead Intent Banner', 'Zero words under the mob. Block/Armour clasp onto HP bar ends; plated Intent banner sits overhead; statuses & passives sit in one clean row below.'],
+      '2': ['2 · Split-Bar (Passives Above HP, Debuffs Below)', 'Fight-long passives (Trait & Affixes) dock on a top rail directly over the HP bar; only active combat debuffs/buffs sit underneath.'],
+      '3': ['3 · Selected Target Dossier + Quiet Swarm', 'Unselected mobs show only HP + Block clasp + top 3 debuffs; clicking any mob populates a fixed cleaved-basalt Dossier strip at top with full details.'],
+      '4': ['4 · Unified Basalt Plaque', 'Wraps each mob’s HP bar + plated icon grid into one grounded Fjord-Slate plaque so badges never float loosely over textured 3D ground.'],
+      '5': ['5 · Micro-Pips + Selected Inspector Lens', 'Unselected mobs stay tiny (20px, capped at 3 icons); selecting a mob pops a framed Focus Lens with its full icon set and 1-line intent cue.'],
+      '6': ['6 · Right-Side Tactical Roster', 'Zero clutter under any mob on the 3D arena (just HP bar + overhead intent). All 5 mobs’ buffs, debuffs, traits, and intents live in an aligned right-side roster.'],
+      '7': ['7 · Dual-Row Semantic Split (Strengths | Debuffs)', 'Splits each mob’s tags into two tinted trays: Enemy Strengths (Armour, Rage, Affixes, Trait) vs. Your Debuffs on Them (Bleed, Burn, Exposed, Staggered).'],
+      '8': ['8 · Notched Sub-Bar + Bar-Docked Intent', 'Block clasps left of HP bar, Intent clasps right of HP bar, and compact 20px icons sit in a notched basalt tray fused directly to the bottom edge.'],
+    };
+
+    const mkFoe = (id, type, affixes, dmg) => ({
+      id, type, affixes, home: origin,
+      maxHealth: ENEMY_TYPES[type].health,
+      health: Math.max(1, ENEMY_TYPES[type].health - dmg),
+      attack: ENEMY_TYPES[type].attack,
+    });
+
+    function makeScenario(id) {
+      if (id === 'swarm') {
+        const b = createBattle({
+          seedNumber: 8821, origin, player: BASE_PLAYER, rules: { ...NO_RULES, startWard: 4 },
+          enemies: [
+            mkFoe(1, 'boar', ['enraged', 'vengeful'], 6),
+            mkFoe(2, 'wolf', ['enraged'], 4),
+            mkFoe(3, 'skeleton', ['warded'], 5),
+            mkFoe(4, 'crows', [], 3),
+            mkFoe(5, 'wisp', ['shrouded'], 4),
+          ],
+        });
+        const s = b.serialize();
+        s.player.block = 6; s.player.might = 2; s.player.chill = 1;
+        s.enemies[0].block = 8; s.enemies[0].bleed = 4; s.enemies[0].burn = 5; s.enemies[0].exposed = 2; s.enemies[0].rage = 3;
+        s.enemies[1].bleed = 3; s.enemies[1].exposed = 2; s.enemies[1].staggered = 2; s.enemies[1].rage = 1;
+        s.enemies[2].block = 6; s.enemies[2].burn = 4; s.enemies[2].staggered = 1;
+        s.enemies[3].bleed = 2; s.enemies[3].burn = 3; s.enemies[3].exposed = 1;
+        s.enemies[4].block = 10; s.enemies[4].exposed = 2; s.enemies[4].rage = 2;
+        const res = restoreBattle(s, 8821);
+        if (!res.ok) throw new Error(res.error);
+        return res.battle;
+      }
+      if (id === 'pack') {
+        const b = createBattle({
+          seedNumber: 7919, origin, player: BASE_PLAYER, rules: { ...NO_RULES, startWard: 4 },
+          enemies: [mkFoe(1, 'wolf', ['enraged'], 4), mkFoe(2, 'boar', ['warded'], 6), mkFoe(3, 'crows', [], 3)],
+        });
+        const s = b.serialize();
+        s.player.block = 6; s.player.might = 2; s.player.chill = 1;
+        s.enemies[0].bleed = 3; s.enemies[0].exposed = 2; s.enemies[0].rage = 1;
+        s.enemies[1].block = 6; s.enemies[1].burn = 4; s.enemies[1].rage = 2;
+        s.enemies[2].burn = 3; s.enemies[2].staggered = 2;
+        const res = restoreBattle(s, 7919);
+        if (!res.ok) throw new Error(res.error);
+        return res.battle;
+      }
+      if (id === 'champion') {
+        const b = createBattle({
+          seedNumber: 4201, origin, player: BASE_PLAYER, rules: { ...NO_RULES, startWard: 4 },
+          enemies: [mkFoe(1, 'boar', ['enraged', 'vengeful'], 8)],
+        });
+        const s = b.serialize();
+        s.player.block = 6; s.player.might = 3; s.player.focus = 4;
+        s.enemies[0].block = 8; s.enemies[0].bleed = 4; s.enemies[0].burn = 5;
+        s.enemies[0].exposed = 2; s.enemies[0].staggered = 2; s.enemies[0].rage = 3;
+        const res = restoreBattle(s, 4201);
+        if (!res.ok) throw new Error(res.error);
+        return res.battle;
+      }
+      const def = ENEMY_TYPES.stairWarden;
+      const b = createBattle({
+        seedNumber: 9001, origin, player: { ...BASE_PLAYER, health: 34, maxHealth: 40 }, rules: { ...NO_RULES, startWard: 6 },
+        enemies: [{ id: 1, type: 'stairWarden', affixes: [], home: origin, maxHealth: def.health, health: Math.round(def.health * 0.62), attack: def.attack, cracked: ASPECT_IDS.slice(1) }],
+      });
+      const s = b.serialize();
+      s.player.block = 6; s.player.might = 2;
+      s.enemies[0].block = 10; s.enemies[0].exposed = 2; s.enemies[0].staggered = 1; s.enemies[0].sealed = true;
+      const res = restoreBattle(s, 9001);
+      if (!res.ok) throw new Error(res.error);
+      return res.battle;
+    }
+
+    let battle = makeScenario('swarm');
+    let currentScenario = 'swarm';
+    let currentConcept = '1';
+
+    const el = {
+      dialog: document.getElementById('battle-dialog'),
+      stage: document.getElementById('battle-stage'),
+      turn: document.getElementById('battle-turn'),
+      terms: document.getElementById('battle-terms'),
+      status: document.getElementById('battle-status'),
+      canvas: document.getElementById('battle-canvas'),
+      enemies: document.getElementById('battle-enemies'),
+      you: document.getElementById('battle-you'),
+      energy: document.getElementById('battle-energy'),
+      drawPile: document.getElementById('battle-draw'),
+      discardPile: document.getElementById('battle-discard'),
+      cornerL: document.getElementById('battle-corner-left'),
+      cornerR: document.getElementById('battle-corner-right'),
+      hint: document.getElementById('battle-hint'),
+      bar: document.getElementById('battle-bar'),
+      plays: document.getElementById('battle-plays'),
+      glow: document.getElementById('battle-glow'),
+      choiceRow: document.getElementById('battle-choice-row'),
+      choices: document.getElementById('battle-choices'),
+      cancel: document.getElementById('battle-cancel'),
+      hand: document.getElementById('battle-hand'),
+      basics: document.getElementById('battle-basics'),
+      message: document.getElementById('battle-message'),
+    };
+
+    const panel = createBattlePanel(
+      el,
+      {
+        scene: () => ({
+          battle, tileAt: world.tileAt, has: world.has, poiAt: () => null, sanctuary: world.sanctuary,
+          weather: 'clear', weatherState: () => ({ kind: 'clear', intensity: 0 }),
+          wakeBand: 2, turn: 12, terms: [], ground: { startWard: 4 }, songPills: [], verb: 'Swing', weapon: 'shortSword',
+        }),
+        onAct(action) {
+          const r = battle.act(action);
+          if (!r.ok) return describeBattleRefused(r.reason);
+          const text = r.events.map(describeBattleEvent).filter(Boolean).join(' · ');
+          const ended = !!battle.outcome();
+          if (!ended) { panel.show(); queueMicrotask(decoratePlates); }
+          return { text, events: r.events, ended };
+        },
+        onEnded() {
+          battle = makeScenario(currentScenario);
+          panel.close();
+          panel.show();
+          queueMicrotask(decoratePlates);
+        },
+        motion: true,
+        quality: () => ({ ambientFps: 30, shadows: true, dpr: Math.min(2, devicePixelRatio || 1) }),
+        createGl: (under, onRestore) => createGlTerrain(under, { motion: true, onRestore, weather: false }),
+      },
+      (err) => console.error(err),
+    );
+
+    const DEBUFF_IDS = new Set(['bleed', 'burn', 'exposed', 'staggered', 'asleep', 'chill', 'spores', 'held']);
+
+    function numFromTag(full) {
+      const m = String(full ?? '').match(/([+×−-]?\d+(?:\/\d+)?|½)$/);
+      return m ? m[1] : '';
+    }
+    function iconIdForTag(full) {
+      if (full === 'Sealed') return 'sealed';
+      const g = tagGlyph(full);
+      if (g && FACETED_ICONS[g]) return g;
+      if (String(full ?? '').split(' ')[0].toLowerCase() === 'rage') return 'rage';
+      return null;
+    }
+    function toneForTag(id, chip) {
+      if (chip.hasAttribute('data-affix') || id === 'sealed') return 'affix';
+      if (chip.classList.contains('battle-tag--trait')) return 'trait';
+      if (id === 'block' || id === 'armour' || id === 'dodge') return 'defense';
+      if (id === 'ward' || id === 'focus') return 'ward';
+      if (id === 'burn' || id === 'exposed' || id === 'staggered') return 'fire';
+      if (id === 'bleed' || id === 'rage' || id === 'chill' || id === 'spores' || id === 'held') return 'debuff';
+      return 'buff';
+    }
+
+    function decoratePlates() {
+      const concept = currentConcept;
+      const enemies = battleEnemies(battle);
+      const plateNodes = [...el.enemies.querySelectorAll('.battle-enemy')];
+      const [nTitle, nDesc] = CONCEPT_NOTES[concept];
+      document.getElementById('mockup-note').innerHTML = `<strong>${nTitle}</strong><span>${nDesc}</span>`;
+
+      for (let pi = 0; pi < [el.you, ...plateNodes].length; pi++) {
+        const plate = pi === 0 ? el.you : plateNodes[pi - 1];
+        const enemy = pi === 0 ? null : enemies[pi - 1];
+        plate.querySelectorAll('.plate-clasp, .plate-top-rail, .plate-intent-pill, .plate-split-groups').forEach((n) => n.remove());
+        const bar = plate.querySelector('.battle-bar');
+        const tagsWrap = plate.querySelector('.battle-plate__tags');
+        const tags = [...plate.querySelectorAll('.battle-tag')];
+        if (tagsWrap) tagsWrap.style.display = '';
+
+        let blockVal = null;
+        let armourVal = null;
+        const topRail = [];
+        const splitBuffs = [];
+        const splitDebuffs = [];
+
+        for (const chip of tags) {
+          const full = chip.dataset.full ?? chip.textContent;
+          const id = iconIdForTag(full);
+          const num = numFromTag(full);
+          const isBlock = full.startsWith('Block ');
+          const isArmour = full.startsWith('Armour ');
+          const isAffix = chip.hasAttribute('data-affix') || full === 'Sealed';
+          const isTrait = chip.classList.contains('battle-tag--trait');
+          const isPassive = isAffix || isTrait;
+
+          if (concept !== '0' && isBlock) { blockVal = num; chip.style.display = 'none'; continue; }
+          if ((concept === '1' || concept === '3') && isArmour) { armourVal = num; chip.style.display = 'none'; continue; }
+          if (concept === '2' && isPassive && id) { topRail.push({ id, num, isTrait }); chip.style.display = 'none'; continue; }
+          chip.style.display = '';
+
+          if (concept !== '0' && id && FACETED_ICONS[id]) {
+            chip.classList.add('is-faceted');
+            chip.dataset.tone = toneForTag(id, chip);
+            chip.innerHTML = `${FACETED_ICONS[id]}${num ? `<span class="f-num">${num}</span>` : ''}`;
+          } else {
+            chip.classList.remove('is-faceted');
+            delete chip.dataset.tone;
+          }
+
+          if (concept === '7' && enemy && id && FACETED_ICONS[id]) {
+            const entry = { id, num, full, tone: toneForTag(id, chip) };
+            if (DEBUFF_IDS.has(id)) splitDebuffs.push(entry);
+            else splitBuffs.push(entry);
+          }
+        }
+
+        if (bar && concept !== '0' && blockVal) {
+          const c = document.createElement('span');
+          c.className = 'plate-clasp plate-clasp--l';
+          c.title = `Block ${blockVal}`;
+          c.innerHTML = `${FACETED_ICONS.block}<span class="f-num">${blockVal}</span>`;
+          bar.append(c);
+        }
+        if (bar && (concept === '1' || concept === '3') && armourVal) {
+          const c = document.createElement('span');
+          c.className = 'plate-clasp plate-clasp--r';
+          c.title = `Armour ${armourVal}`;
+          c.innerHTML = `${FACETED_ICONS.armour}<span class="f-num">${armourVal}</span>`;
+          bar.append(c);
+        }
+        if (concept === '2' && topRail.length) {
+          const rail = document.createElement('div');
+          rail.className = 'plate-top-rail';
+          rail.innerHTML = topRail.map((p) => `<span class="ew-mini ${p.isTrait ? 'is-trait' : ''}">${FACETED_ICONS[p.id]}</span>`).join('');
+          plate.prepend(rail);
+        }
+        if (concept === '7' && enemy && tagsWrap) {
+          tagsWrap.style.display = 'none';
+          const wrap = document.createElement('div');
+          wrap.className = 'plate-split-groups';
+          const mkBox = (list, cls) => !list.length ? '' : `<div class="plate-split-box ${cls}">${list.map((x) =>
+            `<span class="battle-tag is-faceted" data-tone="${x.tone}" title="${x.full}">${FACETED_ICONS[x.id]}${x.num ? `<span class="f-num">${x.num}</span>` : ''}</span>`
+          ).join('')}</div>`;
+          wrap.innerHTML = mkBox(splitBuffs, 'plate-split-box--buff') + mkBox(splitDebuffs, 'plate-split-box--debuff');
+          plate.append(wrap);
+        }
+        // Overhead Plated Intent Banner (Concepts 1, 2, 4, 7)
+        if (enemy && ['1', '2', '4', '7'].includes(concept)) {
+          const pill = document.createElement('div');
+          const ic = enemy.intent === 'counter' ? FACETED_ICONS.parry : enemy.intent === 'attack' ? FACETED_ICONS.attack : enemy.intent === 'guard' || enemy.intent === 'ward' ? FACETED_ICONS.block : FACETED_ICONS.watch;
+          const cls = enemy.intent === 'guard' || enemy.intent === 'ward' ? 'is-defend' : enemy.intent !== 'attack' && enemy.intent !== 'counter' ? 'is-watch' : '';
+          const val = enemy.damage ?? enemy.counter ?? (enemy.intent === 'guard' ? 'Guard' : enemy.intent === 'ward' ? 'Ward' : '…');
+          pill.className = `plate-intent-pill ${cls}`;
+          pill.innerHTML = `${ic}<span>${val}</span>`;
+          plate.append(pill);
+        }
+        // Bar-Docked Intent (Concept 8)
+        if (enemy && bar && concept === '8') {
+          const ic = enemy.intent === 'counter' ? FACETED_ICONS.parry : enemy.intent === 'attack' ? FACETED_ICONS.attack : FACETED_ICONS.watch;
+          const val = enemy.damage ?? enemy.counter ?? '';
+          const c = document.createElement('span');
+          c.className = 'plate-clasp plate-clasp--r';
+          c.title = enemy.intentText;
+          c.innerHTML = `${ic}${val ? `<span class="f-num">${val}</span>` : ''}`;
+          bar.append(c);
+        }
+      }
+
+      // Concept 3: Target Dossier
+      const dossier = document.getElementById('mockup-dossier');
+      if (concept === '3' && enemies.length) {
+        const selIdx = Math.max(0, plateNodes.findIndex((n) => n.classList.contains('is-selected')));
+        const e = enemies[selIdx] ?? enemies[0];
+        const passives = e.tags.filter((t) => tagAffix(t) || tagTrait(t) || t === 'Sealed');
+        dossier.innerHTML = `
+          <div class="mockup-dossier__head">
+            <span class="mockup-dossier__name">${e.name}</span>
+            <span style="color:#8e9aa6;font-family:var(--font-mono)">${e.health}/${e.maxHealth}</span>
+            ${passives.map((t) => {
+              const id = iconIdForTag(t);
+              return `<span class="mockup-dossier__chip">${id && FACETED_ICONS[id] ? FACETED_ICONS[id] : ''}<span>${t}</span></span>`;
+            }).join('')}
+          </div>
+          <div class="mockup-dossier__intent">${e.intentText}</div>`;
+      }
+
+      // Concept 6: Right-Side Tactical Roster
+      const ledger = document.getElementById('mockup-ledger');
+      if (concept === '6') {
+        const selIdx = Math.max(0, plateNodes.findIndex((n) => n.classList.contains('is-selected')));
+        ledger.innerHTML = enemies.map((e, i) => `
+          <button type="button" class="mockup-ledger__card ${i === selIdx ? 'is-selected' : ''}" data-pick="${i}">
+            <div class="mockup-ledger__top"><span>${e.name}</span><span class="mockup-ledger__hp">${e.health}/${e.maxHealth}</span></div>
+            <div class="mockup-ledger__icons">${e.tags.map((t) => {
+              const id = iconIdForTag(t);
+              const n = numFromTag(t);
+              return id && FACETED_ICONS[id] ? `<span class="ew-mini" title="${t}">${FACETED_ICONS[id]}${n ? `<span class="f-num">${n}</span>` : ''}</span>` : '';
+            }).join('')}</div>
+            <div class="mockup-ledger__intent">${e.brief || e.intentText}</div>
+          </button>`).join('');
+        ledger.querySelectorAll('[data-pick]').forEach((btn) => {
+          btn.onclick = () => { plateNodes[Number(btn.dataset.pick)]?.click(); setTimeout(decoratePlates, 25); };
+        });
+      }
+    }
+
+    const obs = new MutationObserver(() => {
+      obs.disconnect();
+      decoratePlates();
+      obs.observe(el.enemies, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-tags'] });
+    });
+
+    function openScenario(id) {
+      currentScenario = id;
+      battle = makeScenario(id);
+      panel.close();
+      panel.show();
+      setTimeout(() => {
+        decoratePlates();
+        obs.observe(el.enemies, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-tags'] });
+      }, 60);
+    }
+
+    function forcePlateRefresh() {
+      document.querySelectorAll('.battle-plate__tags').forEach((n) => { delete n.dataset.tags; });
+      panel.show();
+      setTimeout(decoratePlates, 25);
+    }
+
+    const barEl = document.getElementById('mockup-bar');
+    document.getElementById('mb-toggle').onclick = () => barEl.classList.toggle('is-collapsed');
+    document.querySelectorAll('#mb-scenarios button').forEach((b) => {
+      b.onclick = () => {
+        document.querySelectorAll('#mb-scenarios button').forEach((x) => x.classList.toggle('is-active', x === b));
+        openScenario(b.dataset.s);
+      };
+    });
+    document.querySelectorAll('#mb-concepts button').forEach((b) => {
+      b.onclick = () => {
+        currentConcept = b.dataset.c;
+        document.body.dataset.concept = currentConcept;
+        document.querySelectorAll('#mb-concepts button').forEach((x) => x.classList.toggle('is-active', x === b));
+        forcePlateRefresh();
+      };
+    });
+    document.querySelectorAll('#mb-plate button').forEach((b) => {
+      b.onclick = () => {
+        document.body.dataset.plate = b.dataset.p;
+        document.querySelectorAll('#mb-plate button').forEach((x) => x.classList.toggle('is-active', x === b));
+      };
+    });
+    document.querySelectorAll('#mb-size button').forEach((b) => {
+      b.onclick = () => {
+        document.documentElement.style.setProperty('--plate-icon-sz', `${b.dataset.sz}px`);
+        document.querySelectorAll('#mb-size button').forEach((x) => x.classList.toggle('is-active', x === b));
+      };
+    });
+    document.querySelectorAll('#mb-hand button').forEach((b) => {
+      b.onclick = () => {
+        document.body.dataset.hand = b.dataset.h;
+        document.querySelectorAll('#mb-hand button').forEach((x) => x.classList.toggle('is-active', x === b));
+        window.dispatchEvent(new Event('resize'));
+        setTimeout(forcePlateRefresh, 40);
+      };
+    });
+
+    openScenario('swarm');
+  </script>
+</body>
+</html>

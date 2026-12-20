@@ -46,6 +46,7 @@ import { tierOf } from '../world/tiers.js';
 import { createBattle, battlePlayerFrom } from './battle.js';
 import { canSpawnAt, addTransient } from './spawns.js';
 import { enemyAttackOf, chargeOf } from './bands.js';
+import { sealedFoe } from './keepers.js';
 import { bandIndexOf } from './wake.js';
 import { battleRulesOf, startCatches } from './battleFlow.js';
 
@@ -205,6 +206,7 @@ export function startHold(game, poi) {
     const spec = {
       id: e.id, type: e.type, home: copy(e.home), health: e.health,
       maxHealth: e.maxHealth, attack: enemyAttackOf(game, e), charge: chargeOf(game, e),
+      ...(sealedFoe(game, e) ? { sealed: true } : {}),
     };
     if (wave === 0) first.push(spec);
     else reserve.push({ ...spec, arrive: arrivalTurn(wave, waves) });

@@ -47,7 +47,7 @@
  *
  * Simulation only (no DOM).
  */
-import { anomalyAvoidCost } from './anomalies.js';
+import { anomalyAvoidCostFn } from './anomalies.js';
 import { relicRule } from './relics.js';
 import { heartPower } from './hearts.js';
 import { groundOf, researchEffect, terrainOn } from './tools.js';
@@ -144,7 +144,8 @@ export const stepContext = (game) => ({ world: groundOf(game), isWalked: game.me
  */
 export function planningCost(game) {
   const base = planningCostOf(stepContext(game));
-  return (h) => base(h) + anomalyAvoidCost(game, h);
+  const avoid = anomalyAvoidCostFn(game);
+  return (h) => base(h) + avoid(h);
 }
 
 const inWard = (game) => inSanctuaryWard(game.world, game.player.position);

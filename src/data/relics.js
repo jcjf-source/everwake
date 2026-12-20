@@ -69,8 +69,9 @@ export const BATTLE_RULE_DEFAULTS = Object.freeze({
  *  - `noFlee: true`: battles can't be fled (neither from the edge nor by a card);
  *  - `thorns: n`: an enemy that strikes you takes n damage (systems/battle.js);
  *  - `halfHeal: [itemId]`: those items heal half (rounded up), in battle or out;
- *  - `extraCharge: n`: a charged card found comes with n more charges than
- *    a new one has (systems/pouch.js);
+ *  - `extraCharge: n`: a charged card has n more charges than a new one
+ *    has: found, crafted, requisitioned, and made up at home (systems/pouch.js
+ *    fullChargesOf);
  *  - `hurtAfterBattle: n`: lose n health after each battle won or fled
  *    (never below 1);
  *  - `maxHealth: n` (W10): n more maximum health while slotted
@@ -127,7 +128,7 @@ const defs = [
     id: 'emberTooth',
     name: 'Ember Tooth',
     about: 'A fang that is warm to the touch.',
-    upside: 'Charged cards you find have 1 more use.',
+    upside: 'Charged cards in your pouch have 1 more use.',
     catch: 'Lose 1 health after each fight.',
     rules: { extraCharge: 1, hurtAfterBattle: 1 },
     catchRules: ['hurtAfterBattle'],

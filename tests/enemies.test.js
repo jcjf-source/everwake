@@ -527,9 +527,13 @@ test('tapping a visible enemy inspects it; routes go around visible enemies', ()
   game.memory.reveal(hex(10, 2), 6); // mapped, but out of sight
   const enemyAt = (h) => (game.memory.isVisible(h) ? game.enemies.at(h) : null);
   const state = { position: game.player.position, preview: null, travelling: null, knows: game.memory.isKnown, enemyAt };
-  assert.deepEqual(decideTap(world, state, hex(4, 2)).action, { kind: 'enemy', at: hex(4, 2) });
+  const far = decideTap(world, state, hex(4, 2)).action;
+  assert.equal(far.kind, 'enemy');
+  assert.deepEqual(far.at, hex(4, 2));
+  assert.ok(far.approach?.hunt && hexEquals(far.approach.target, hex(4, 2)), 'a far enemy: the way up to it is shown');
+  assert.equal(hexDistance(far.approach.destination, hex(4, 2)), 1, 'the way ends beside it');
   game.enemies.moveTo(wolf, hex(3, 2));
-  assert.deepEqual(decideTap(world, state, hex(3, 2)).action, { kind: 'enemy', at: hex(3, 2) }, 'adjacent: inspect, not step');
+  assert.deepEqual(decideTap(world, state, hex(3, 2)).action, { kind: 'enemy', at: hex(3, 2), approach: null }, 'adjacent: inspect, not step');
   const prev = decideTap(world, state, hex(5, 2)).action;
   assert.equal(prev.kind, 'preview');
   assert.ok(!prev.preview.path.some((h) => hexEquals(h, hex(3, 2))), 'the route avoids the wolf');
@@ -537,6 +541,94 @@ test('tapping a visible enemy inspects it; routes go around visible enemies', ()
   game.enemies.add('boar', hex(15, 2));
   assert.ok(game.memory.isKnown(hex(15, 2)) && !game.memory.isVisible(hex(15, 2)));
   assert.equal(decideTap(world, state, hex(15, 2)).action.kind, 'preview');
+});
+
+test('tapping an enemy again walks up to it, or beside you sets on it', () => {
+  const { game, world } = setup();
+  game.enemies.add('wolf', hex(6, 2));
+  game.enemies.add('boar', hex(6, 1));
+  place(game, hex(2, 2));
+  const enemyAt = (h) => (game.memory.isVisible(h) ? game.enemies.at(h) : null);
+  const state = { position: game.player.position, preview: null, travelling: null, knows: game.memory.isKnown, enemyAt };
+  const first = decideTap(world, state, hex(6, 2)).action;
+  assert.equal(first.kind, 'enemy');
+  assert.ok(!enemyAt(first.approach.destination), 'the way does not end on another enemy');
+  assert.ok(!first.approach.path.some((h) => enemyAt(h)), 'nor walk through one');
+  // The way shown, a second tap on the same enemy walks it.
+  const second = decideTap(world, { ...state, preview: first.approach, selected: hex(6, 2) }, hex(6, 2)).action;
+  assert.equal(second.kind, 'travel');
+  assert.ok(second.preview.hunt);
+  // A way shown up to one enemy is not walked by a tap on another.
+  assert.equal(decideTap(world, { ...state, preview: first.approach }, hex(6, 1)).action.kind, 'enemy');
+  // Beside you: the first tap inspects, the second (it selected) sets on it.
+  place(game, hex(5, 2));
+  const near = { ...state, position: game.player.position };
+  assert.deepEqual(decideTap(world, near, hex(6, 2)).action, { kind: 'enemy', at: hex(6, 2), approach: null });
+  assert.deepEqual(decideTap(world, { ...near, selected: hex(6, 2) }, hex(6, 2)).action, { kind: 'attack', at: hex(6, 2) });
+  // While walking, a tap on an enemy stops the walk and inspects it.
+  const walking = decideTap(world, { ...near, travelling: hex(9, 2), selected: hex(6, 2) }, hex(6, 2));
+  assert.equal(walking.stop, true);
+  assert.equal(walking.action.kind, 'enemy');
+});
+
+test('a beast selected farther off: its card, and Move to and attack', () => {
+  const { game, world } = setup();
+  const wolf = game.enemies.add('wolf', hex(6, 2));
+  place(game, hex(2, 2));
+  const enemyAt = (h) => (game.memory.isVisible(h) ? game.enemies.at(h) : null);
+  const state = { position: game.player.position, preview: null, travelling: null, knows: game.memory.isKnown, enemyAt };
+  const way = decideTap(world, state, hex(6, 2)).action.approach;
+  const hunt = { at: hex(6, 2), enemy: wolf, away: 4, steps: way.path.length, wake: 'no Wake', preview: way };
+  const options = contextOptions(game, { selected: hex(6, 2), hunt });
+  assert.equal(options[0].kind, 'hunt', 'the beast selected comes first: its card is the one shown');
+  const b = buttonFor(options[0], { foeInfo: () => ({ intent: 'idle', threat: 'beneath' }) });
+  assert.equal(b.text, 'Move to and attack');
+  assert.equal(b.where, `${way.path.length} steps · no Wake`);
+  assert.equal(b.card.kicker, 'Wolf · 4 hexes away');
+  assert.equal(b.card.threat, 'beneath');
+  assert.equal(contextOptions(game, { travelling: true, hunt }).length, 0, 'not while walking');
+  // Beside it and it selected: its Attack comes first, before anything else to do here.
+  place(game, hex(5, 2));
+  const near = contextOptions(game, { selected: hex(6, 2) });
+  assert.equal(near[0].kind, 'attack');
+  assert.deepEqual(near[0].o.at, hex(6, 2));
+});
+
+test('the hint after an enemy readout says what a second tap does', () => {
+  const wolf = { type: 'wolf' };
+  assert.equal(enemyText.describeHuntHint(wolf, { adjacent: true }), ' · tap it again or the sword to attack');
+  assert.equal(enemyText.describeHuntHint(wolf, { steps: 3, wake: '+3 Wake' }), ' · 3 steps to reach it · +3 Wake · tap it again or the sword to walk up and attack');
+  assert.match(enemyText.describeHuntHint({ type: 'wolf', site: { q: 0, r: 0 } }, { steps: 3, wake: '+3 Wake' }), /3 steps to reach it · \+3 Wake · tap it again or the sword to walk up and fight$/);
+  assert.equal(enemyText.describeHuntHint(wolf, {}), '', 'no way to it: nothing to offer');
+  assert.equal(enemyText.describeHuntHint({ type: 'wolf', site: { q: 0, r: 0 } }, { adjacent: true }), ' · tap it again or the sword to fight', 'a guard with its site in reach');
+});
+
+test('a site guard (a hunt lord, a keeper) is walked into reach of its site, and fought from there', () => {
+  const { game, world } = setup();
+  // The guard stands at (7, 2), beside its site at (8, 2).
+  const guard = game.enemies.add('skeleton', hex(7, 2), game.enemies.nextId, { site: hex(8, 2) });
+  place(game, hex(3, 2));
+  const enemyAt = (h) => (game.memory.isVisible(h) ? game.enemies.at(h) : null);
+  const state = { position: game.player.position, preview: null, travelling: null, knows: game.memory.isKnown, enemyAt };
+  // Its site's ground not mapped yet: up beside the guard first (main.js walks on into reach as it comes into view).
+  const early = decideTap(world, state, hex(7, 2)).action;
+  assert.ok(early.approach && hexDistance(early.approach.destination, hex(7, 2)) === 1, 'beside the guard');
+  game.memory.reveal(hex(8, 2), 2);
+  const first = decideTap(world, state, hex(7, 2)).action;
+  assert.equal(first.kind, 'enemy');
+  assert.ok(first.approach?.hunt && hexEquals(first.approach.target, hex(7, 2)), 'the card is the guard’s');
+  assert.equal(hexDistance(first.approach.destination, hex(8, 2)), 1, 'the way ends in reach of its site');
+  assert.equal(decideTap(world, { ...state, preview: first.approach, selected: hex(7, 2) }, hex(7, 2)).action.kind, 'travel');
+  // Its site in reach (not beside the guard itself): a second tap fights.
+  place(game, hex(9, 2));
+  const there = { ...state, position: game.player.position };
+  assert.deepEqual(decideTap(world, there, hex(7, 2)).action, { kind: 'enemy', at: hex(7, 2), approach: null });
+  assert.deepEqual(decideTap(world, { ...there, selected: hex(7, 2) }, hex(7, 2)).action, { kind: 'attack', at: hex(7, 2) });
+  // Its card's sword, in reach: Fight.
+  const b = buttonFor({ kind: 'hunt', o: { at: hex(7, 2), enemy: guard, away: 2, steps: 0, wake: '', preview: null } }, { foeInfo: () => ({ threat: 'fair' }) });
+  assert.equal(b.label, 'Fight the skeleton');
+  assert.equal(b.icon, 'shortSword');
+  assert.equal(b.card.title, 'Skeleton');
 });
 
 test('enemy events go to the log, not the journal', () => {
@@ -614,6 +706,17 @@ test('the fight with a wary beast is yours to start: the attack action', () => {
   assert.equal(offered.length, 1);
   assert.equal(buttonFor(offered[0]).text, 'Attack wolf');
   assert.deepEqual(actionFor(offered[0]), { type: 'attack', at: hex(8, 2) });
+  // With what the fight reads (main.js foeInfo), its button carries the beast's card, as a place's does.
+  const info = { intent: 'idle', threat: 'fair', spoils: 'supplies', pouch: 0, sealed: false };
+  const card = buttonFor(offered[0], { foeInfo: () => info }).card;
+  assert.equal(card.kicker, 'Wolf · to the east');
+  assert.equal(card.threat, 'fair');
+  assert.match(card.lines[0].text, /^\d+\/\d+ · a fair fight$/);
+  // Kept small: the one line, and the rest behind its tag (what it is doing, how it fights, what it pays).
+  assert.equal(card.lines.length, 2);
+  const about = card.lines.find((l) => l.text === 'About it')?.about ?? '';
+  assert.ok(/^Has not noticed you\./.test(about) && /supplies/.test(about), about);
+  assert.equal(buttonFor(offered[0], { foeInfo: () => info }).icon, 'shortSword', 'its button is a sword');
   // A site's guard is not attacked this way: its fight starts at its site.
   const guard = game.enemies.add('skeleton', hex(7, 1), game.enemies.nextId, { site: hex(7, 0) });
   assert.deepEqual(checkAttack(game, guard.position), { ok: false, reason: 'guard' });

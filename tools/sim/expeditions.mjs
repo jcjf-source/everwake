@@ -146,6 +146,8 @@ function report(records, opts) {
     lines.push(`crafted: ${tally(done.flatMap((r) => r.crafted))}; cards found ${done.reduce((n, r) => n + (r.cardsFound ?? 0), 0)}`);
     // The Workshop: what was researched and studied, and by which expedition each project was first done.
     const lasts = all.filter((r, i, a) => i === a.length - 1 || a[i + 1].seed !== r.seed);
+    lines.push(`sanctuary prep: salvaged ${all.reduce((n, r) => n + (r.salvaged?.length ?? 0), 0)}, tempered ${all.reduce((n, r) => n + (r.tempered?.length ?? 0), 0)}; relics slotted at end: ${tally(lasts.flatMap((r) => r.slottedRelics ?? []))}; Heart socketed at end: ${tally(lasts.map((r) => r.heartSocket ?? 'none'))}`);
+    lines.push(`tactics: camped in ${pct(count(done, (r) => r.camped), done.length)} of expeditions; Hearts lifted ${done.reduce((n, r) => n + (r.heartsLifted ?? 0), 0)}; warden doors solved ${done.reduce((n, r) => n + (r.doorsSolved ?? 0), 0)}; cards cut ${done.reduce((n, r) => n + (r.cardsCut ?? 0), 0)}`);
     lines.push(`researched by the end (of ${lasts.length} runs): ${tally(lasts.flatMap((r) => Object.entries(r.research ?? {}).map(([k, v]) => `${k}${v}`)))}`);
     const first = {};
     for (const r of all) for (const p of r.researched ?? []) { const id = p.split(':')[0]; if (p.endsWith(':1')) (first[id] ??= []).push(r.number); }
@@ -240,24 +242,46 @@ function compare(records, baseline, opts) {
 }
 
 /**
- * Play every `[seed, strategy]` run, on `threads` threads: each run's records, in the order asked for.
- * A run is seeded and the policy has no randomness of its own, so the records are the same on any number.
+ * Play every seed's runs on `threads` threads, returning all records in `[strategy, seed]` order.
+ * When there are at least as many seeds as threads, all strategies for a seed run together on the
+ * same worker so the immutable world is generated once per seed instead of once per strategy.
  */
-function playRuns(jobs, threads) {
-  if (threads <= 1 || jobs.length <= 1) return Promise.resolve(jobs.map((j) => playRun(...j)));
-  const results = new Array(jobs.length);
+function playRuns(opts, threads) {
+  const runOpts = { expeditions: opts.expeditions, spend: opts.spend, mastery: opts.mastery, endgame: opts.endgame };
+  const seeds = Array.from({ length: opts.seeds }, (_, i) => `sim-${i + 1}`);
+  if (threads <= 1) {
+    const byStrategy = Object.fromEntries(opts.strategies.map((s) => [s, []]));
+    for (const seed of seeds) for (const s of opts.strategies) byStrategy[s].push(...playRun(seed, s, runOpts));
+    return Promise.resolve(opts.strategies.flatMap((s) => byStrategy[s]));
+  }
+  const groupBySeed = opts.strategies.length > 1 && seeds.length >= threads;
+  const tasks = groupBySeed
+    ? seeds.map((seed) => ({ batch: opts.strategies.map((s) => [seed, s, runOpts]) }))
+    : opts.strategies.flatMap((s) => seeds.map((seed) => ({ job: [seed, s, runOpts] })));
+  const results = new Array(tasks.length);
   let next = 0;
   let done = 0;
   return new Promise((resolve, reject) => {
-    const ws = Array.from({ length: Math.min(threads, jobs.length) }, () => new Worker(new URL('./runWorker.mjs', import.meta.url)));
+    const ws = Array.from({ length: Math.min(threads, tasks.length) }, () => new Worker(new URL('./runWorker.mjs', import.meta.url)));
     const stop = () => { for (const w of ws) w.terminate(); };
     for (const w of ws) {
-      const send = () => { if (next < jobs.length) { const at = next++; w.postMessage({ at, job: jobs[at] }); } };
+      const send = () => { if (next < tasks.length) { const at = next++; w.postMessage({ at, ...tasks[at] }); } };
       w.on('message', ({ at, out, error }) => {
         if (error) { stop(); reject(new Error(error)); return; }
         results[at] = out;
         done += 1;
-        if (done === jobs.length) { stop(); resolve(results); } else send();
+        if (done === tasks.length) {
+          stop();
+          if (groupBySeed) {
+            const ordered = [];
+            for (let si = 0; si < opts.strategies.length; si++) {
+              for (let i = 0; i < results.length; i++) ordered.push(...results[i][si]);
+            }
+            resolve(ordered);
+          } else {
+            resolve(results.flat());
+          }
+        } else send();
       });
       w.on('error', (err) => { stop(); reject(err); });
       send();
@@ -269,16 +293,13 @@ async function main() {
   const opts = args(process.argv.slice(2));
   const baseline = opts.baseline ? JSON.parse(readFileSync(opts.baseline, 'utf8')) : null;
   const started = Date.now();
-  const jobs = [];
-  for (const s of opts.strategies) {
-    for (let i = 1; i <= opts.seeds; i++) jobs.push([`sim-${i}`, s, { expeditions: opts.expeditions, spend: opts.spend, mastery: opts.mastery, endgame: opts.endgame }]);
-  }
   const threads = threadsArg();
-  const records = (await playRuns(jobs, threads)).flat();
+  const records = await playRuns(opts, threads);
+  const usedThreads = Math.min(threads, opts.seeds * opts.strategies.length);
   console.log(report(records, opts));
   if (baseline) console.log(compare(records, baseline, opts));
   if (opts.json) writeFileSync(opts.json, `${JSON.stringify(records, null, 1)}\n`);
-  console.error(`(${((Date.now() - started) / 1000).toFixed(1)} s on ${Math.min(threads, jobs.length)} thread${Math.min(threads, jobs.length) === 1 ? '' : 's'})`);
+  console.error(`(${((Date.now() - started) / 1000).toFixed(1)} s on ${usedThreads} thread${usedThreads === 1 ? '' : 's'})`);
 }
 
 await main();

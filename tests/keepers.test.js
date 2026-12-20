@@ -8,7 +8,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex, hexDistance, hexNeighbors } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
-import { keeperSites, rollEliteGear } from '../src/world/enemyPlacement.js';
+import { keeperSites, keeperTypes, rollEliteGear } from '../src/world/enemyPlacement.js';
+import { COUNTRIES } from '../src/data/countries.js';
 import { ENEMY_TYPES, KEEPER_IDS, TRAITS, ownNumbers, validateEnemyType } from '../src/data/enemies.js';
 import { KEEPERS } from '../src/data/expeditionTuning.js';
 import { EVENTS, validateEvent } from '../src/data/events.js';
@@ -18,7 +19,7 @@ import { createBattle, NO_RULES } from '../src/systems/battle.js';
 import { createGame, createTurnSystem } from '../src/core/game.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { enemyAttackOf, enemyMaxHealth, eliteOf } from '../src/systems/bands.js';
-import { keepersOf, sealsOf, spareSealBroken, wardenHealth, keepsHeld, isKeeper } from '../src/systems/keepers.js';
+import { keepersOf, openedBy, sealsOf, spareSealBroken, wardenHealth, keepsHeld, isKeeper } from '../src/systems/keepers.js';
 import { poiState } from '../src/systems/pois.js';
 import { gainRelic } from '../src/systems/relics.js';
 import { sceneEvent } from '../src/systems/sites.js';
@@ -85,30 +86,37 @@ test('there are three keepers, each valid, with numbers of its own, a trait that
 
 // ---------------------------------------------------------------- placement
 
-test('the world holds three keeps: great ruins of the Mid Wilds and beyond, far apart, the nearest held by the first keeper', () => {
+test('the world holds three keeps: great ruins, one in each Mid Wilds country where it has one, each held by the seed\'s keeper', () => {
+  const MIDS = COUNTRIES.filter((c) => c.tier === 'mid').map((c) => c.id);
+  const firsts = new Set();
   for (const seed of ['everwake', 'shore-42', 'a', 'b', 'c']) {
     const w = seed === 'everwake' ? big : createWorld(seed, BIG);
     const keeps = keeperSites(w.seedNumber, w);
     assert.equal(keeps.length, 3, `${seed}: three keeps`);
-    const far = keeps.map((p) => hexDistance(p, w.sanctuary));
-    assert.deepEqual(far, [...far].sort((a, b) => a - b), 'in order of distance from the sanctuary');
     for (const p of keeps) {
       assert.ok(p.great && p.type === 'ruins', 'a fallen keep is a great ruin');
       assert.ok(hexDistance(p, w.sanctuary) >= KEEPERS.from);
     }
-    for (let i = 0; i < keeps.length; i++) for (let j = i + 1; j < keeps.length; j++) assert.ok(hexDistance(keeps[i], keeps[j]) >= KEEPERS.spacing, `${seed}: ${hexDistance(keeps[i], keeps[j])} apart`);
+    // Every Mid Wilds country that has a great ruin far enough out holds a keep, and the first keep is one of them.
+    const far = (p) => p.great && p.type === 'ruins' && hexDistance(p, w.sanctuary) >= KEEPERS.from;
+    const countries = keeps.map((p) => w.countryAt(p));
+    for (const id of MIDS) if (w.pois.some((p) => far(p) && w.countryAt(p) === id)) assert.ok(countries.includes(id), `${seed}: a keep in ${id}`);
+    assert.ok(MIDS.includes(countries[0]), `${seed}: the first keep is in the Mid Wilds`);
+    firsts.add(keeperTypes(w.seedNumber)[0]);
     // The seed still reserves each keeper's old spawn for save compatibility.
     const held = w.enemySpawns.filter((e) => ENEMY_TYPES[e.type].keeper);
     assert.deepEqual(held.map((e) => e.type).sort(), [...KEEPER_IDS].sort());
+    assert.deepEqual([...keeperTypes(w.seedNumber)].sort(), [...KEEPER_IDS].sort());
     keeps.forEach((p, i) => {
       const guards = w.enemySpawns.filter((e) => e.site && e.site.q === p.q && e.site.r === p.r);
-      assert.deepEqual(guards.map((e) => e.type), [KEEPER_IDS[i]]);
+      assert.deepEqual(guards.map((e) => e.type), [keeperTypes(w.seedNumber)[i]]);
       assert.equal(hexDistance(guards[0], p), 1);
     });
     assert.deepEqual(keeperSites(w.seedNumber, w), keeps, 'the same every time');
   }
-  // A small map holds fewer (here two, nearer each other than three journeys would be), and a map with no pass none.
-  assert.equal(small.enemySpawns.filter((e) => ENEMY_TYPES[e.type].keeper).length, 2);
+  assert.ok(firsts.size > 1, 'which keeper is first is the seed\'s');
+  // A small map holds fewer, and a map with no pass none.
+  assert.ok(small.enemySpawns.filter((e) => ENEMY_TYPES[e.type].keeper).length >= 1);
   const tiny = createWorld('everwake', 16);
   assert.equal(tiny.pass, null);
   assert.ok(!tiny.enemySpawns.some((e) => ENEMY_TYPES[e.type].keeper));
@@ -449,8 +457,11 @@ test('beating a keeper breaks its seal for good: an epic technique, a mastery, i
   assert.ok(fell.keeper && fell.guard && !fell.guardian);
   assert.deepEqual(fell.at, first.site);
   const seal = won.events.find((e) => e.type === 'sealBroken');
-  assert.deepEqual(seal, { type: 'sealBroken', enemy: first.type, at: { q: first.site.q, r: first.site.r }, won: 1, of: 3, needed: 2 });
-  assert.equal(describeEvent(seal), `The ${ENEMY_TYPES[first.type].name} has fallen, and its seal is broken: 1 of 3. One more and the cliff stair can be gone down.`);
+  // (The first seal opens the rest of the Mid Wilds: tests/sealedGround.test.js.)
+  assert.ok(seal.opened.length > 0);
+  assert.deepEqual(seal, { type: 'sealBroken', enemy: first.type, at: { q: first.site.q, r: first.site.r }, won: 1, of: 3, needed: 2, opened: openedBy(big, 1) });
+  assert.equal(describeEvent(seal), `The ${ENEMY_TYPES[first.type].name} has fallen, and its seal is broken: 1 of 3. One more and the cliff stair can be gone down.${poiText.unsealedText(seal.opened)}`);
+  assert.match(describeEvent(seal), /The seals no longer hold the /);
   assert.equal(won.events.find((e) => e.type === 'spoilsOffered').reward, KEEPERS.reward);
   assert.ok(!questsDone(game).includes('seals'), 'one seal is not the quest');
   assert.deepEqual(sealsOf(game), { won: 1, of: 3, needed: 2 });
@@ -467,7 +478,7 @@ test('beating a keeper breaks its seal for good: an epic technique, a mastery, i
   const two = winBattle(turns, game, { spoils: 'leave' });
   const seal2 = two.events.find((e) => e.type === 'sealBroken');
   assert.deepEqual([seal2.won, seal2.of, seal2.needed], [2, 3, 2]);
-  assert.match(describeEvent(seal2), /2 of 3\. The cliff stair can be gone down now\. The last keeper still stands: beat it and the Stair-warden is weaker\.$/);
+  assert.match(describeEvent(seal2), /2 of 3\. The cliff stair can be gone down now\. The last keeper still stands: beat it and the Stair-warden is weaker\. The seals no longer hold the /);
   assert.ok(two.events.some((e) => e.type === 'questDone' && e.quest === 'seals'));
   assert.ok(questsDone(game).includes('seals'));
 });

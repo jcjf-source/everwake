@@ -34,7 +34,7 @@
  *  - a guardian (data/enemies.js) that was not beaten leaves the map: it
  *    is back on its stair, whole, the next time its scene is opened;
  *  - a keeper of the stair's seals that fell (systems/keepers.js) breaks its
- *    seal: a `sealBroken { enemy, at, won, of, needed }` event;
+ *    seal: a `sealBroken { enemy, at, won, of, needed, opened }` event (`opened`: the countries no longer sealed);
  *  - a site's guard that fell (data/guards.js) earns a mastery: after the
  *    fight's technique pick, one technique in the deck can be mastered for
  *    good (systems/deck.js);
@@ -96,7 +96,7 @@ import { createEnemyReaction } from './enemies.js';
 import { chargeOf, enemyAttackOf } from './bands.js';
 import { raiseWake, settleWake } from './wake.js';
 import { GUARDIAN, KEEPERS, WAKE } from '../data/expeditionTuning.js';
-import { crackedSeals, inKeep, sealsOf } from './keepers.js';
+import { crackedSeals, inKeep, openedBy, sealedFoe, sealsOf } from './keepers.js';
 import { claimTrophy } from './lords.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { createConditionReaction, defeat, playerStats, coverAt } from './combat.js';
@@ -286,6 +286,8 @@ export function startBattle(game, engaged) {
       maxHealth: e.maxHealth, attack: enemyAttackOf(game, e), charge: chargeOf(game, e), affixes: [...(e.elite ?? [])],
       // The seals the player has broken are cracked on the guardian that wears them.
       ...(ENEMY_TYPES[e.type].guardian ? { cracked: crackedSeals(game) } : {}),
+      // A beast of sealed ground keeps raising its block (systems/keepers.js sealedFoe).
+      ...(sealedFoe(game, e) ? { sealed: true } : {}),
     })),
     rules,
   });
@@ -453,7 +455,11 @@ export function endBattle(game, turnEvents = []) {
         ...(ENEMY_TYPES[foe.type].lord ? { lord: true } : {}),
       });
       // A keeper of the stair's seals (systems/keepers.js): its seal breaks with it, for good.
-      if (ENEMY_TYPES[foe.type].keeper && foe.site) events.push({ type: 'sealBroken', enemy: foe.type, at: copy(foe.site), ...sealsOf(game) });
+      if (ENEMY_TYPES[foe.type].keeper && foe.site) {
+        const seals = sealsOf(game);
+        // (And the countries it opens: sealed ground, systems/keepers.js. Told once the fight is over.)
+        events.push({ type: 'sealBroken', enemy: foe.type, at: copy(foe.site), ...seals, opened: openedBy(game.world, seals.won) });
+      }
       // A country's lord (systems/lords.js): its trophy is the wanderer's for good.
       const trophy = ENEMY_TYPES[foe.type].lord ? claimTrophy(game, foe.type, foe.position) : null;
       if (trophy) events.push(trophy);
@@ -562,7 +568,7 @@ export function battleFitProblem(battle, game) {
     const foe = game.enemies.list.find((x) => x.id === e.id);
     if (!foe || foe.type !== e.type || foe.health <= 0) return `battle enemy ${e.id} is not alive in this world`;
     if (!hexEquals(foe.home, e.home)) return `battle enemy ${e.id} has the wrong home`;
-    if ((e.maxHealth !== foe.maxHealth || e.attack !== enemyAttackOf(game, foe) || e.charge !== chargeOf(game, foe) || JSON.stringify(e.affixes ?? []) !== JSON.stringify(foe.elite ?? []))) {
+    if ((e.maxHealth !== foe.maxHealth || e.attack !== enemyAttackOf(game, foe) || e.charge !== chargeOf(game, foe) || JSON.stringify(e.affixes ?? []) !== JSON.stringify(foe.elite ?? []) || !!e.sealed !== sealedFoe(game, foe))) {
       return `battle enemy ${e.id} has the wrong strength`;
     }
   }

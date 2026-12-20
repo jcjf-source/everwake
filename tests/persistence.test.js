@@ -18,6 +18,7 @@ import {
 } from '../src/systems/saveSlot.js';
 import * as S from '../src/ui/saveText.js';
 import { fleeBattle, loseBattle } from './helpers/battle.js';
+import { CARRY_FROM } from '../src/systems/saveCarry.js';
 
 const R = 40;
 const SEED = 'everwake';
@@ -228,14 +229,15 @@ function rejects(game, mutate, pattern) {
   return r.error;
 }
 
-test('not a save, a newer save, or an unknown version is refused with a reason', () => {
+test('not a save, a newer save, or a version too old to carry over is refused with a reason', () => {
   const game = newGame();
   assert.match(parseSave('{"format":', opts).error, /not valid JSON/);
   assert.match(parseSave('null', opts).error, /not an Everwake save/);
   assert.match(parseSave('[1,2]', opts).error, /not an Everwake save/);
   rejects(game, (d) => { d.format = 'other'; }, /not an Everwake save/);
   rejects(game, (d) => { d.version = SAVE_VERSION + 1; }, /another version of Everwake/);
-  rejects(game, (d) => { d.version = SAVE_VERSION - 1; }, /another version of Everwake.*start a new world/);
+  // (Older saves from CARRY_FROM on are carried over: tests/saveCarry.test.js.)
+  rejects(game, (d) => { d.version = CARRY_FROM - 1; }, /another version of Everwake.*start a new world$/);
 });
 
 test('a save for another world baseline is refused', () => {

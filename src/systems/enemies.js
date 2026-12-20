@@ -562,9 +562,17 @@ export function createEnemyReaction({ startBattle = null } = {}) {
     const events = [];
     const engaged = [];
     let interrupt = false;
+    const p = game.player.position;
+    const playerInWard = inWard(game, p);
+    const detectByType = Object.create(null);
+    const detectOf = (e) => (detectByType[e.type] ??= detectRangeOf(game, e));
     for (const enemy of game.enemies.list) {
       if (game.player.health <= 0) break; // defeated: nothing more happens (systems/combat.js)
-      if (enemy.health <= 0) continue;
+      if (enemy.health <= 0 || enemy.site) continue;
+      // Fast-skip distant idle enemies that cannot notice the player or roam from home.
+      if (enemy.mode === 'idle' && enemy.type !== 'skeleton' && !ENEMY_TYPES[enemy.type].hunter
+        && hexEquals(enemy.position, enemy.home)
+        && (playerInWard || hexDistance(enemy.position, p) > detectOf(enemy))) continue;
       const out = actEnemy(game, enemy, ctx);
       events.push(...out.events);
       if (out.engaged) engaged.push(enemy);

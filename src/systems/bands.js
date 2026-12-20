@@ -26,7 +26,8 @@
 import { ENEMY_TYPES, ownNumbers } from '../data/enemies.js';
 import { itemDef, SLOTS } from '../data/items.js';
 import { AFFIXES, AFFIX_IDS, CHAMPION, ELITE, ELITE_FROM, rankedHealth, together } from '../data/elites.js';
-import { BAND_EFFECTS, GUARDIAN } from '../data/expeditionTuning.js';
+import { BAND_EFFECTS, GUARDIAN, SEALED } from '../data/expeditionTuning.js';
+import { sealedFoe } from './keepers.js';
 import { GUARD } from '../data/guards.js';
 import { effectsOf } from '../data/upgrades.js';
 import { SIGHT_RADIUS } from '../world/mapMemory.js';
@@ -119,25 +120,32 @@ export const enemyMaxHealth = (world, enemy) => (ownNumbers(enemy.type)
 /** Extra damage every enemy deals now (Surging and above). */
 export const bandDamage = (game) => (atBand(game, 'surging') ? BAND_EFFECTS.damage : 0);
 
-/** `enemy`'s attack now: its type's, plus its home tier's bonus (G10) and the band's (Surging+), and GUARD.attack if it holds a site. (One of a pack has no tier bonus, and PACK.attack less.) */
+/** `enemy`'s attack now: its type's, plus its home tier's bonus (G10) and the band's (Surging+), and GUARD.attack if it holds a site. (One of a pack has no tier bonus, and PACK.attack less.) At home in sealed ground (systems/keepers.js sealedFoe), SEALED.damage more. */
 export const enemyAttackOf = (game, enemy) => (ENEMY_TYPES[enemy.type].guardian
   // A guardian: no tier bonus; the Wake gives it a little for each band above Quiet instead.
   ? ENEMY_TYPES[enemy.type].attack + bandIndexOf(game) * GUARDIAN.attackPerBand
   // A keeper of the stair's seals, or a country's lord: its own attack, and what the band gives every enemy.
   : ownNumbers(enemy.type) ? ENEMY_TYPES[enemy.type].attack + bandDamage(game)
-  : ENEMY_TYPES[enemy.type].attack + bandDamage(game) + (inPack(enemy) ? -PACK.attack : tierDefOf(game.world, enemy.home).damage + (enemy.site ? GUARD.attack : 0)));
+  : ENEMY_TYPES[enemy.type].attack + bandDamage(game) + (inPack(enemy) ? -PACK.attack : tierDefOf(game.world, enemy.home).damage + (enemy.site ? GUARD.attack : 0))
+    + (sealedFoe(game, enemy) ? SEALED.damage : 0));
 
-/** Items from sites at Breaking: `items` multiplied by BAND_EFFECTS.breakingRewards (a copy; as given below it). */
+/**
+ * `n` of item `id` at Breaking: BAND_EFFECTS.breakingRewards times as many, but never past what can be carried
+ * of it (a healing item's `carry`: no more potions are offered than fit in the pack), nor fewer than `n`.
+ */
+const breakingAmount = (id, n) => Math.max(n, Math.min(n * BAND_EFFECTS.breakingRewards, itemDef(id)?.carry ?? Infinity));
+
+/** Items from sites at Breaking: `items` multiplied by BAND_EFFECTS.breakingRewards, up to what can be carried (a copy; as given below it). */
 export function bandItems(game, items) {
   if (!atBand(game, 'breaking')) return items;
-  return Object.fromEntries(Object.entries(items).map(([id, n]) => [id, n * BAND_EFFECTS.breakingRewards]));
+  return Object.fromEntries(Object.entries(items).map(([id, n]) => [id, breakingAmount(id, n)]));
 }
 
-/** Items in a reward pick at Breaking: stackable supplies/materials/samples are doubled, gear stays singular. */
+/** Items in a reward pick at Breaking: stackable supplies/materials/samples are doubled (up to what can be carried), gear stays singular. */
 export function bandPickItems(game, items) {
   if (!atBand(game, 'breaking')) return { ...items };
   return Object.fromEntries(Object.entries(items).map(([id, n]) => [
-    id, SLOTS.includes(itemDef(id)?.kind) ? n : n * BAND_EFFECTS.breakingRewards,
+    id, SLOTS.includes(itemDef(id)?.kind) ? n : breakingAmount(id, n),
   ]));
 }
 

@@ -41,7 +41,7 @@ async function boot() {
   const tuning = await import('./data/expeditionTuning.js');
   const { createFrameGate } = await import('./core/frameGate.js');
   const { atFrameEnd, onFrame } = await import('./core/frameTurn.js');
-  const { inKeep, keepersOf, sealsOf, wardenHealth } = await import('./systems/keepers.js');
+  const { inKeep, keepersOf, sealedFoe, sealsOf, wardenHealth } = await import('./systems/keepers.js');
   const { createQualityController, createFrameGovernor, QUALITY_MODES } = await import('./core/quality.js');
   WORLD_RADIUS = tuning.WORLD.radius;
   const WAKESTORM_WARN = tuning.WAKESTORM.warn;
@@ -64,7 +64,7 @@ async function boot() {
     text,
     clockText,
     { createMapPanel },
-    { nodeState },
+    { nodeState, planApproach },
     gatherText,
     { poiState },
     poiText,
@@ -608,6 +608,8 @@ async function boot() {
   const slot = storage ? saveSlot.readSave(storage, { radius: WORLD_RADIUS }) : { status: 'unavailable', error: opened.error };
   /** @type {{ raw: string, error: string } | null} */
   let damaged = slot.status === 'damaged' ? { raw: slot.raw, error: slot.error } : null;
+  /** A save from an older version, carried over (systems/saveCarry.js): told once, as the game is continued. */
+  let carried = slot.status === 'ok' ? slot.carried ?? null : null;
   /** What the save status line says (ui/saveText.js describeSaveStatus). */
   let saveStatus = { state: 'none' };
   if (slot.status === 'unavailable') saveStatus = { state: 'unavailable', error: slot.error };
@@ -670,7 +672,7 @@ async function boot() {
   // that cannot be reached; `selected` is the hex the readout talks about;
   // `travelTarget` is the node a route is walking next to, or the site it heads for, if any;
   // `towards` (W07) is that site while the walk goes on in legs until it is in reach.
-  const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null, towards: null };
+  const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null, towards: null, hunt: null };
   const chart = await import('./render/atlasChart.js');
   let destination = null;
   let readoutText = text.MOVE_HINT;
@@ -751,6 +753,24 @@ async function boot() {
     travelling: travel.active,
     // W11: a selected hex other than your own can have a stone thrown at it.
     selected: ui.selected && !hexEquals(ui.selected, game.player.position) ? ui.selected : null,
+    hunt: huntOption(),
+  });
+  /** The enemy selected farther off, with the way up to it shown (ui/moveIntent.js enemyTap): its card offers to walk there and set on it. */
+  function huntOption() {
+    // A site's guard selected with its site in reach: its card's sword starts that fight (no walk).
+    const guard = ui.selected ? enemyInfo(ui.selected) : null;
+    if (guard?.site && siteInReach(guard)) return { at: { q: ui.selected.q, r: ui.selected.r }, enemy: guard, away: hexDistance(player.position, ui.selected), steps: 0, wake: '', preview: null };
+    const way = ui.preview;
+    if (!way?.hunt || !ui.selected || !hexEquals(way.target, ui.selected) || way.path.length === 0) return null;
+    const enemy = enemyInfo(ui.selected);
+    if (!enemy) return null;
+    return { at: way.target, enemy, away: hexDistance(player.position, way.target), steps: way.path.length, wake: routeText(way.path), preview: way };
+  }
+  /** What an enemy's card (ui/enemyText.js enemyCard) says of the fight with it. */
+  const foeInfo = (e) => ({
+    intent: enemyIntent(game, e), threat: threatOf(game, e),
+    spoils: game.expedition?.status === 'active' ? spoilsKindOf(game, e) : null,
+    pouch: pouchList(game).reduce((n, c) => n + c.charges, 0), sealed: sealedFoe(game, e),
   });
   /**
    * W11: the anomalies to draw among `cells`: field ground the player knows
@@ -929,7 +949,7 @@ async function boot() {
     // W07: the walk never takes the step that would spend the last of your health past Breaking (§5.4).
     guard: (to) => (!game.interior && routeEstimate(game, [to]).deadly ? 'deadly' : null),
     // W07: a walk towards a sighted site goes on in legs, as the fog lifts, until the site is in reach.
-    next: () => (ui.towards && !game.interior ? nextLegTowards(groundOf(game), legState(ui.towards), ui.towards)?.path ?? null : null),
+    next: () => (game.interior ? null : ui.towards ? nextLegTowards(groundOf(game), legState(ui.towards), ui.towards)?.path ?? null : guardLeg()),
   });
 
   /** The main map's view of the camera: flat, or tilted with `?view=tilt`. */
@@ -1510,7 +1530,7 @@ async function boot() {
     if (spaceSynced && !crossingCave && !pendingEnd) caveVeil.flash();
     spaceSynced = true;
     travel.stop({ silent: true });
-    Object.assign(ui, { hovered: null, selected: null, preview: null, noWay: null, travelTarget: null, towards: null });
+    Object.assign(ui, { hovered: null, selected: null, preview: null, noWay: null, travelTarget: null, towards: null, hunt: null });
     camGlide = null;
     camFollow = null;
     arriving = null;
@@ -1549,7 +1569,7 @@ async function boot() {
    */
   function showEnded() {
     travel.stop({ silent: true });
-    Object.assign(ui, { preview: null, travelTarget: null, towards: null, selected: null, noWay: null });
+    Object.assign(ui, { preview: null, travelTarget: null, towards: null, hunt: null, selected: null, noWay: null });
     if (inventoryPanel.isOpen) inventoryPanel.close();
     readoutText = clockText.describeEvents(lastEvents);
     updateCamera(camera.centerOnHex(cam, player.position));
@@ -1564,7 +1584,7 @@ async function boot() {
   const fallVeil = document.getElementById('fall-veil');
   function showFall(at) {
     travel.stop({ silent: true });
-    Object.assign(ui, { preview: null, travelTarget: null, towards: null, selected: null, noWay: null, hovered: null });
+    Object.assign(ui, { preview: null, travelTarget: null, towards: null, hunt: null, selected: null, noWay: null, hovered: null });
     if (inventoryPanel.isOpen) inventoryPanel.close();
     camGlide = null;
     camFollow = null;
@@ -1899,7 +1919,7 @@ async function boot() {
     const logCallout = document.getElementById('log-callout');
     if (logCallout) logCallout.hidden = !callLog;
     const actions = contextOptions();
-    hud.showActions(actions.map(buttonFor));
+    hud.showActions(actions.map((a) => buttonFor(a, { foeInfo })));
     songs.refresh({ travelling: travel.active });
     const scene = wonderView(game);
     leap = motion ? hindLeap(wonders, scene, leap, performance.now()) : null;
@@ -2090,22 +2110,41 @@ async function boot() {
     } else if (e.type === 'arrived') {
       // Walking next to a node (or, W07, a site): keep it selected and say it is in reach.
       const target = ui.travelTarget;
+      const hunted = ui.hunt;
       ui.travelTarget = null;
       ui.towards = null;
+      ui.hunt = null;
       ui.selected = target;
       readoutText = clockText.withEvents(text.describeArrived(label, e.total) + noteFor(target ?? e.destination), told);
+      // Walked up to an enemy: if it is still there beside you (and the fight has not already found you), set on it.
+      // A site's guard: into reach of its site, its fight.
+      if (hunted?.site) {
+        if (hunted.health > 0 && !game.battle && !game.scene && game.expedition?.status === 'active' && siteInReach(hunted)) fightGuard(hunted);
+      } else if (hunted && hunted.health > 0 && !game.battle && !game.scene && game.expedition?.status === 'active'
+        && hexDistance(hunted.position, player.position) === 1 && enemyInfo(hunted.position) === hunted) {
+        takeOption({ kind: 'attack', o: { at: { q: hunted.position.q, r: hunted.position.r } } });
+      } else if (hunted && hunted.health > 0 && !hunted.site && !game.battle && !game.scene && enemyInfo(hunted.position) === hunted) {
+        // (It moved off: show where it went, a tap away from walking on after it.)
+        const again = decideTap(groundOf(game), { ...legState(hunted.position), preview: null, travelling: null, selected: null }, hunted.position).action;
+        if (again?.kind === 'enemy') { applyTapAction(again); readoutText = clockText.withEvents(readoutText, told); }
+      }
     } else if (e.type === 'stopped' || e.type === 'interrupted' || e.type === 'halted') {
       // Keep the rest of the route as a preview: tapping the destination (or
       // the node it leads to, or the site it heads for) resumes it.
       const rest = planRoute(groundOf(game), player.position, e.destination, { knows: memory.isKnown, avoid: enemyInfo, stepCost: planningCost(game) });
       const target = ui.travelTarget;
       const towards = !!ui.towards;
+      // (A walk up to an enemy is taken up again by tapping it: where it stands now.)
+      const hunted = ui.hunt && ui.hunt.health > 0 && enemyInfo(ui.hunt.position) === ui.hunt ? ui.hunt : null;
+      const hunt = !!hunted;
       ui.travelTarget = null;
       ui.towards = null;
+      ui.hunt = null;
+      const huntAt = hunted ? { q: hunted.position.q, r: hunted.position.r } : null;
       ui.preview = rest.status === 'ok'
-        ? { destination: e.destination, path: rest.path, cost: rest.cost, ...(target ? { target } : {}), ...(towards ? { towards } : {}) }
+        ? { destination: e.destination, path: rest.path, cost: rest.cost, ...(huntAt ?? target ? { target: huntAt ?? target } : {}), ...(towards ? { towards } : {}), ...(hunt ? { hunt } : {}) }
         : null;
-      const resumeLabel = target ? targetLabel(target) : label;
+      const resumeLabel = hunted ? enemyText.huntLabel(hunted) : target ? targetLabel(target) : label;
       if (e.type === 'stopped') readoutText = clockText.withEvents(text.describeStopped(resumeLabel, e.done, e.total), earlier);
       else if (e.type === 'halted') readoutText = clockText.withEvents(text.describeHalted(e.done, e.total), earlier);
       else readoutText = clockText.withEvents(text.describeInterrupted(resumeLabel, e.done, e.total), told);
@@ -2113,6 +2152,7 @@ async function boot() {
       ui.preview = null;
       ui.travelTarget = null;
       ui.towards = null;
+      ui.hunt = null;
       ui.noWay = e.at;
       ui.selected = e.at;
       const blocker = e.reason === 'occupied' ? game.enemies.at(e.at) : null;
@@ -2176,6 +2216,8 @@ async function boot() {
         ui.selected = action.preview.target ?? action.preview.destination;
         ui.travelTarget = action.preview.target ?? null;
         ui.towards = action.preview.towards ? action.preview.target : null;
+        // Walking up to an enemy: the one it is (it may move meanwhile), set on when the walk ends beside it.
+        ui.hunt = action.preview.hunt ? enemyInfo(action.preview.target) : null;
         if (action.preview.path.length === 0) {
           // Already next to the node (the approach hex is where you stand).
           ui.travelTarget = null;
@@ -2208,12 +2250,31 @@ async function boot() {
         break;
       }
       case 'enemy': {
-        // Inspect only (no turn): an enemy that reaches you starts a battle (G08).
+        // Inspect (no turn), with the way up to it shown: a second tap walks it and sets on it there,
+        // or, beside you, sets on it at once (ui/moveIntent.js enemyTap).
         const foe = enemyInfo(action.at);
-        ui.preview = null;
+        const way = game.expedition?.status === 'active' ? action.approach : null;
+        ui.preview = way;
         ui.selected = action.at;
+        // (A site's guard is in reach when its site is.)
+        const near = foe.site ? siteInReach(foe) : hexDistance(action.at, player.position) === 1;
+        const hint = game.expedition?.status === 'active'
+          ? enemyText.describeHuntHint(foe, { adjacent: near, steps: way?.path.length ?? 0, wake: way ? routeText(way.path) : '' })
+          : '';
+        // Its card (ui/enemyText.js enemyCard) says the rest: how it fights, its rank, what it pays.
+        const carded = game.expedition?.status === 'active' && !game.scene && (way || near);
+        if (carded) readoutText = `${labelOf(action.at)} · ${enemyText.rankedName(foe.type, foe.elite)}${hint}`;
         // (With what the fight would pay: systems/sites.js spoilsKindOf.)
-        readoutText = enemyText.describeEnemyHex(labelOf(action.at), foe, enemyIntent(game, foe), threatOf(game, foe), game.expedition?.status === 'active' ? spoilsKindOf(game, foe) : null, pouchList(game).reduce((n, c) => n + c.charges, 0));
+        else readoutText = enemyText.describeEnemyHex(labelOf(action.at), foe, enemyIntent(game, foe), threatOf(game, foe), game.expedition?.status === 'active' ? spoilsKindOf(game, foe) : null, pouchList(game).reduce((n, c) => n + c.charges, 0), sealedFoe(game, foe)) + hint;
+        break;
+      }
+      case 'attack': {
+        // A second tap on an enemy beside you: set on it, as its Attack button does. A guard's fight is started from its site.
+        const foe = enemyInfo(action.at);
+        if (!foe || game.expedition?.status !== 'active') { applyTapAction({ kind: 'enemy', at: action.at, approach: null }); break; }
+        if (foe.site) { fightGuard(foe); break; }
+        ui.hunt = null;
+        takeOption({ kind: 'attack', o: { at: action.at } });
         break;
       }
       case 'impassable':
@@ -2282,7 +2343,7 @@ async function boot() {
       groundOf(game),
       {
         ...legState(h), preview: ui.preview, travelling: travel.destination,
-        travelTarget: ui.travelTarget, nodeAt: liveNodeAt, sightedAt,
+        travelTarget: ui.travelTarget, nodeAt: liveNodeAt, sightedAt, selected: ui.selected,
       },
       h,
     );
@@ -2355,16 +2416,48 @@ async function boot() {
         // option; the action is still validated by the turn pipeline.
         const option = contextOptions()[index];
         if (!option || crossingCave) return;
-        if (option.kind === 'interact' && option.o.keeper && option.o.guard) {
-          keeperHall.show(option.o);
+        // Move to and attack: walk the way shown, and set on it on arrival (onTravelEvent); a guard in reach of its site: its fight.
+        if (option.kind === 'hunt') {
+          if (option.o.preview) { applyTapAction({ kind: 'travel', preview: option.o.preview }); refresh(); } else fightGuard(option.o.enemy);
           return;
         }
-        // Going into a cave, or coming out of one, is done in the dark of its crossing (ui/caveVeil.js).
-        if ((option.kind === 'interact' && option.o.enters && !option.o.guard) || option.kind === 'leave') { crossCave(option); return; }
-        takeOption(option);
+        runOption(option);
       },
     },
   );
+
+  /** Do what a context option's button does (onAction): a keeper's hall, a cave's crossing, or the turn pipeline. */
+  function runOption(option) {
+    if (option.kind === 'interact' && option.o.keeper && option.o.guard) {
+      keeperHall.show(option.o);
+      return;
+    }
+    // Going into a cave, or coming out of one, is done in the dark of its crossing (ui/caveVeil.js).
+    if ((option.kind === 'interact' && option.o.enters && !option.o.guard) || option.kind === 'leave') { crossCave(option); return; }
+    takeOption(option);
+  }
+
+  /** Is the site a guard holds (a hunt's lord, a keeper…) in reach: stood on or beside? Its fight starts there. */
+  function siteInReach(foe) { return !!foe?.site && hexDistance(foe.site, player.position) <= 1; }
+
+  /**
+   * A walk up to a site's guard that has ended short of its site (its ground was not mapped when it set out:
+   * ui/moveIntent.js enemyTap): one more leg, into reach of it. Null when in reach, or there is no way.
+   */
+  function guardLeg() {
+    const foe = ui.hunt;
+    if (!foe?.site || foe.health <= 0 || siteInReach(foe) || game.battle || game.scene) return null;
+    const leg = planApproach(groundOf(game), player.position, foe.site, { knows: memory.isKnown, stepCost: planningCost(game), avoid: enemyInfo });
+    return leg?.path.length ? leg.path : null;
+  }
+
+  /** Start the fight with a site's guard, as its site's button does; refused, the readout says why. */
+  function fightGuard(foe) {
+    ui.hunt = null;
+    const option = contextOptions().find((x) => x.kind === 'interact' && hexEquals(x.o.at, foe.site));
+    if (option) runOption(option);
+    else takeOption({ kind: 'interact', o: { at: { q: foe.site.q, r: foe.site.r } } });
+  }
 
   /** Take a context option through the turn pipeline, and say what came of it. */
   function takeOption(option) {
@@ -2804,7 +2897,7 @@ async function boot() {
     freshWorld = false; // (saved below: from now on a new world replaces it)
     writeSeedToUrl(world.seed);
     worldPanel.showSeed(world.seed);
-    Object.assign(ui, { selected: null, hovered: null, preview: null, noWay: null, travelTarget: null, towards: null });
+    Object.assign(ui, { selected: null, hovered: null, preview: null, noWay: null, travelTarget: null, towards: null, hunt: null });
     pendingEnd = null;
     pendingAnswer = null;
     fellAt = null;
@@ -2889,7 +2982,7 @@ async function boot() {
         { offerExport: !damaged },
       );
       if (!ok || !(await clearDamaged())) { refresh(); return; }
-      adopt(r.game, saveText.describeImported(incoming));
+      adopt(r.game, r.carried ? `${saveText.describeImported(incoming)} ${saveText.describeCarried(r.carried)}` : saveText.describeImported(incoming));
       worldPanel.close();
     };
     importInput.click();
@@ -2926,6 +3019,8 @@ async function boot() {
       onContinue() {
         // A battle under way opens at once: its own lines say what is happening.
         readoutText = game.battle ? '' : saveText.describeContinued(gameSummary(game));
+        if (carried) readoutText = `${readoutText} ${saveText.describeCarried(carried)}`;
+        carried = null;
         refresh(); // between expeditions this opens the sanctuary screen
       },
       onNewWorld: () => newWorldPanel.open(freshWorld ? world.seed : urlSeed !== world.seed ? urlSeed : null),

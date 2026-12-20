@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, floodWalkable } from '../src/world/world.js';
+import { keepersOf } from '../src/systems/keepers.js';
 import { createGame, createTurnSystem, setOut } from '../src/core/game.js';
 import { hexDistance, hexEquals, hexKey, hexNeighbor, hexNeighbors, hexesInRange } from '../src/world/hex.js';
 import { tierOf } from '../src/world/tiers.js';
@@ -173,6 +174,8 @@ test('a saved garden must still be possible to finish under its own rules', () =
 
 test('an attack on the Listen turn and a saved fight leave the snow echoes on their first beat', () => {
   let g = createGame(world);
+  // (The seals broken, so the wolf is a plain one: sealed ground is tests/sealedGround.test.js's.)
+  for (const k of keepersOf(g)) k.health = 0;
   const w = at('palereach', 1);
   g.progress.wonders = [at(w.country).id];
   stand(g, w.at);

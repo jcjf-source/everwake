@@ -25,7 +25,7 @@
 import { battleCardDef, CHARGED_CARD_IDS, CRAFT_MATERIALS } from '../data/battleCards.js';
 import { countOf, removeItem } from './inventory.js';
 import { knowsBlueprint } from './blueprints.js';
-import { addCard, checkAddCard, checkDropCard, maxChargesOf, removeCard } from './pouch.js';
+import { addCard, checkAddCard, checkDropCard, fullChargesOf, removeCard } from './pouch.js';
 
 const onExpedition = (game) => game.expedition?.status === 'active';
 
@@ -61,10 +61,11 @@ export function craft(game, id) {
   const v = checkCraft(game, id);
   if (!v.ok) return v;
   for (const [m, n] of Object.entries(v.cost)) removeItem(game.player.inventory, m, n);
-  addCard(game, id);
+  // (With an Ember Tooth slotted, one more charge: systems/pouch.js fullChargesOf.)
+  addCard(game, id, fullChargesOf(game, id));
   const p = game.progress;
   p.prepared = { ...(p.prepared ?? {}), [id]: (p.prepared?.[id] ?? 0) + 1 };
-  return { ok: true, event: { type: 'crafted', card: id, charges: maxChargesOf(id), cost: v.cost } };
+  return { ok: true, event: { type: 'crafted', card: id, charges: fullChargesOf(game, id), cost: v.cost } };
 }
 
 /**
@@ -73,7 +74,7 @@ export function craft(game, id) {
  */
 export function craftView(game) {
   return CHARGED_CARD_IDS.filter((id) => knowsBlueprint(game, id)).map((id) => ({
-    id, def: battleCardDef(id), charges: maxChargesOf(id), cost: craftCost(game, id), check: checkCraft(game, id),
+    id, def: battleCardDef(id), charges: fullChargesOf(game, id), cost: craftCost(game, id), check: checkCraft(game, id),
   }));
 }
 

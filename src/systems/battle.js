@@ -232,6 +232,7 @@ import { ANSWERS, ASPECT_IDS, ENEMY_TYPES, PREY, ownNumbers, patternOf, phaseOf,
 import { AFFIXES, affixesProblem, rankedHealth } from '../data/elites.js';
 import { GUARD } from '../data/guards.js';
 import { PACK } from '../data/encounters.js';
+import { SEALED } from '../data/expeditionTuning.js';
 import { ITEMS, itemDef, SLOTS, attackVerbOf, skillOf } from '../data/items.js';
 import { BATTLE_CARDS, BAR, GLOW_START, GLOW_MAX, battleCardDef, cardAs, canHone, isChargedCard, isTechnique, kindledAs, needsTarget } from '../data/battleCards.js';
 import { CHARGE_BONUS, damageOf, playerStats } from './combat.js';
@@ -267,8 +268,9 @@ export const STAGGER_PENALTY = 2;
  * 14 (loot that changes what you do): the player's `free`, `edge`, `brace` and `handPlays`.
  * 16 (the countries' creatures): the player's `chill` and `spores`; an enemy's `grip`, `thrown`, `risen` and `hurt`.
  * 17 (the Stair-warden's phases): an enemy's `cracked`; an intent's `aspect`, `cracked`, `answer` and `answers`.
+ * 18 (sealed ground): an enemy's `sealed`.
  */
-export const BATTLE_SAVE_VERSION = 17;
+export const BATTLE_SAVE_VERSION = 18;
 
 /** The most Chill you can carry. */
 export const CHILL_MOST = 3;
@@ -433,14 +435,15 @@ function foeFrom(e) {
   if (problem) throw new RangeError(`enemy ${e.id}: ${problem}`);
   const cracked = [...(e.cracked ?? [])];
   if (crackedProblem(cracked)) throw new RangeError(`enemy ${e.id}: ${crackedProblem(cracked)}`);
-  return { id: e.id, type: e.type, home: copy(e.home), health: e.health ?? maxHealth, maxHealth, attack, charge, affixes, cracked };
+  if (e.sealed !== undefined && typeof e.sealed !== 'boolean') throw new TypeError(`enemy ${e.id}: sealed must be true or false`);
+  return { id: e.id, type: e.type, home: copy(e.home), health: e.health ?? maxHealth, maxHealth, attack, charge, affixes, cracked, sealed: !!e.sealed };
 }
 
 /** Problem with an enemy's list of cracked seals (data/enemies.js ASPECTS), or null. */
 const crackedProblem = (list) => (Array.isArray(list) && list.every((id) => ASPECT_IDS.includes(id)) && new Set(list).size === list.length ? null : 'cracked must name seals, each once');
 
-/** The block an enemy with `affixes` holds as a fight begins (a warded elite's). */
-const startBlock = (affixes) => (affixes?.includes('warded') ? AFFIXES.warded.block : 0);
+/** The block an enemy holds as a fight begins: a warded elite's, and sealed ground's (data/expeditionTuning.js SEALED). */
+const startBlock = (e) => (e.affixes?.includes('warded') ? AFFIXES.warded.block : 0) + (e.sealed ? SEALED.block : 0);
 
 /** A fresh enemy's battle state. */
 /** Is an enemy of `type` never put to sleep (the Hound, a guardian, a keeper of the stair's seals, a country's lord)? */
@@ -510,7 +513,7 @@ export function createBattle({ seedNumber, origin, player, enemies, rules = NO_R
     chill: 0, spores: 0,
   };
   // Each enemy after the first starts a step further along its pattern, so a pack doesn't all strike on the same turns.
-  const foes = enemies.map((e, i) => ({ ...foeFrom(e), ...fresh(), turns: i % ENEMY_TYPES[e.type].pattern.length, block: startBlock(e.affixes) }));
+  const foes = enemies.map((e, i) => ({ ...foeFrom(e), ...fresh(), turns: i % ENEMY_TYPES[e.type].pattern.length, block: startBlock(e) }));
   if (asleep) for (const e of foes) if (!e.affixes.includes('wakeful') && !sleepless(e.type)) e.lulled = 1;
   const ids = new Set(foes.map((e) => e.id));
   if (ids.size !== foes.length) throw new RangeError('enemy ids must be distinct');
@@ -939,6 +942,11 @@ function buildBattle(state) {
       e.block = cap(e.block + AFFIXES.warded.block);
       events.push({ type: 'battleEnemyDefend', ...head, affix: 'warded', block: AFFIXES.warded.block });
     }
+    // Sealed ground's beasts take up their block as a warded elite does (data/expeditionTuning.js SEALED).
+    if (e.sealed) {
+      e.block = cap(e.block + SEALED.block);
+      events.push({ type: 'battleEnemyDefend', ...head, affix: 'sealed', block: SEALED.block });
+    }
     return events;
   }
 
@@ -1153,7 +1161,7 @@ function buildBattle(state) {
       }
       const asleep = e.lulled > 0;
       events.push(...carryOut(e, stood.get(e.id)));
-      if (e.affixes.length && !asleep && e.health > 0 && player.health > 0) events.push(...affixTurn(e));
+      if ((e.affixes.length || e.sealed) && !asleep && e.health > 0 && player.health > 0) events.push(...affixTurn(e));
       if (e.staggered > 0) e.staggered -= 1;
       if (player.health <= 0) break;
     }
@@ -1179,7 +1187,7 @@ function buildBattle(state) {
     for (const e of due) {
       hold.reserve.splice(hold.reserve.indexOf(e), 1);
       const { arrive: _, ...rest } = e;
-      enemies.push({ ...rest, ...fresh(), block: startBlock(rest.affixes) });
+      enemies.push({ ...rest, ...fresh(), block: startBlock(rest) });
       came.push({ id: e.id, enemy: e.type });
     }
     return came.length ? [{ type: 'battleArrived', turn, enemies: came, waiting: hold.reserve.length }] : [];
@@ -1733,6 +1741,8 @@ function buildBattle(state) {
     drawCards: () => draw.map(pileCard).sort((a, b) => a.name.localeCompare(b.name)),
     /** Cards in the discard pile (most recently discarded first). */
     discardCards: () => [...discard].reverse().map(pileCard),
+    /** Cards exhausted for the rest of this battle (most recently exhausted first). */
+    exhaustedCards: () => [...exhausted].reverse().map(pileCard),
     drawCount: () => draw.length,
     discardCount: () => discard.length,
     exhaustedCount: () => exhausted.length,
@@ -1983,7 +1993,7 @@ function buildBattle(state) {
 
   /** The save form. */
   function saveForm() {
-    const foe = (e) => ({ id: e.id, type: e.type, home: copy(e.home), health: e.health, maxHealth: e.maxHealth, attack: e.attack, charge: e.charge, affixes: [...e.affixes], cracked: [...e.cracked] });
+    const foe = (e) => ({ id: e.id, type: e.type, home: copy(e.home), health: e.health, maxHealth: e.maxHealth, attack: e.attack, charge: e.charge, affixes: [...e.affixes], cracked: [...e.cracked], ...(e.sealed ? { sealed: true } : {}) });
     return {
       version: BATTLE_SAVE_VERSION,
       origin: copy(origin),
@@ -2034,6 +2044,7 @@ function strengthProblem(e, what) {
   const def = ENEMY_TYPES[e.type];
   const ap = affixesProblem(e.affixes) ?? crackedProblem(e.cracked);
   if (ap) return `${what}: ${ap}`;
+  if (e.sealed !== undefined && e.sealed !== true) return `${what}: sealed is true or left out`;
   // (The most any enemy of its type can have: the furthest tier's, as a site's guard.)
   const most = rankedHealth(Math.round((def.health + MAX_TIER_HEALTH) * GUARD.health), e.affixes);
   // (The least: one of a pack's, data/encounters.js PACK.)
@@ -2182,7 +2193,7 @@ export function cloneBattle(battle) {
 function stateFrom(data, seedNumber, rules) {
   const p = data.player;
   const h = data.hold ?? null;
-  const foe = (e) => ({ id: e.id, type: e.type, home: copy(e.home), health: e.health, maxHealth: e.maxHealth, attack: e.attack, charge: e.charge, affixes: [...e.affixes], cracked: [...e.cracked] });
+  const foe = (e) => ({ id: e.id, type: e.type, home: copy(e.home), health: e.health, maxHealth: e.maxHealth, attack: e.attack, charge: e.charge, affixes: [...e.affixes], cracked: [...e.cracked], ...(e.sealed ? { sealed: true } : {}) });
   return {
     seedNumber,
     origin: copy(data.origin),

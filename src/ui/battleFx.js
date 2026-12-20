@@ -76,7 +76,7 @@ const ANSWER_WORD = Object.freeze({ strike: 'Turns to your blow', guard: 'Turns 
 const COUNTER_NAMES = new Set(['counter', 'parry', 'coil', 'hackles', 'vengeance']);
 
 /** What an affix says when it acts (data/elites.js), so the player sees which rule just bit. */
-const AFFIX_WORD = Object.freeze({ enraged: 'Enraged', warded: 'Warded', vengeful: 'Vengeful', hushed: 'Hushed' });
+const AFFIX_WORD = Object.freeze({ enraged: 'Enraged', warded: 'Warded', vengeful: 'Vengeful', hushed: 'Hushed', sealed: 'Sealed' });
 
 /** Damage from one card that counts as a heavy blow. */
 export const HEAVY = 8;

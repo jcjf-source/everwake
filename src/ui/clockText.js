@@ -17,6 +17,7 @@ import { describePouchEvent } from './pouchText.js';
 import { describeCraftEvent } from './craftText.js';
 import { describeSceneEvent } from './eventText.js';
 import { describeScriptEvent } from './scriptText.js';
+import { describeCarried } from './saveText.js';
 import { describeRelicEvent } from './relicText.js';
 import { describeAnomalyEvent } from './anomalyText.js';
 import { describeLeadEvent } from './leadText.js';
@@ -54,6 +55,7 @@ export function describeEvent(e) {
   if (e.type === 'discovered') return describeDiscovered(e);
   if (e.type === 'interacted') return describeInteracted(e);
   if (e.type === 'passOpened') return describePassOpened(e);
+  if (e.type === 'saveCarried') return describeCarried(e); // an older save carried over (systems/saveCarry.js)
   if (e.type === 'sealBroken') return describeSealBroken(e);
   const hunt = describeHuntEvent(e); // a country entered, a lord slain (systems/lords.js)
   if (hunt !== null) return hunt;

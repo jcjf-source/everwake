@@ -11,7 +11,7 @@ import { hex } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
 import { createGame } from '../src/core/game.js';
 import { hashInts } from '../src/core/rng.js';
-import { bandPickItems, bandPickExtra, bandRewardBonus } from '../src/systems/bands.js';
+import { bandItems, bandPickItems, bandPickExtra, bandRewardBonus } from '../src/systems/bands.js';
 import { drawPick, pickSizeOf } from '../src/systems/rewards.js';
 import { rewardTierOf } from '../src/systems/sites.js';
 import { createBattle, NO_RULES } from '../src/systems/battle.js';
@@ -46,6 +46,10 @@ test('Surging boosts site reward tier; Breaking doubles stackable pick supplies 
   assert.equal(bandPickExtra(game), 1);
   assert.equal(pickSizeOf(game, 'materials', 'inner'), 4);
   assert.deepEqual(bandPickItems(game, { wood: 3, shortSword: 1 }), { wood: 6, shortSword: 1 }, 'stackables double, gear stays singular');
+  // …but never past what can be carried (a healing item's `carry`), and never fewer than given.
+  assert.deepEqual(bandPickItems(game, { healingPotion: 2, rations: 3, food: 2 }), { healingPotion: 3, rations: 4, food: 4 }, 'up to the carry: 3 potions, 4 rations');
+  assert.deepEqual(bandPickItems(game, { healingPotion: 1 }), { healingPotion: 2 });
+  assert.deepEqual(bandItems(game, { healingPotion: 3, stone: 2 }), { healingPotion: 3, stone: 4 }, 'a site’s find likewise');
 
   const quietGame = createGame(world);
   const hash = (n) => hashInts(42, n, 1, 0);

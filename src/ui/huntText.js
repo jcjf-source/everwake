@@ -6,6 +6,7 @@
 import { COUNTRIES, countryDef } from '../data/countries.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { TROPHIES, LORD_INSIGHT, CALM } from '../data/trophies.js';
+import { SEALED } from '../data/expeditionTuning.js';
 import { countriesKnown, isCalm, lairOf } from '../systems/lords.js';
 import { wayTo } from './bearings.js';
 
@@ -42,11 +43,15 @@ const inName = (name) => name.replace(/^The /, 'the ').replace(/^A /, 'a ');
 /** A sentence going on after a colon: "+6 maximum health." stays, "Creatures notice…" drops its capital. */
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
 
+/** Said on crossing into sealed ground (systems/keepers.js, data/expeditionTuning.js SEALED). */
+export const SEALED_LINE = `A keeper’s seal holds this land: its beasts hit ${SEALED.damage} harder and keep raising their block until enough seals are broken.`;
+
 /** What a hunts event says, or null for any other event. */
 export function describeHuntEvent(e) {
   if (e.type === 'countryEntered') {
     const c = countryDef(e.country);
-    return e.first ? `You come into ${inName(c.name)}. ${c.line}` : `You come back into ${inName(c.name)}`;
+    const into = e.first ? `You come into ${inName(c.name)}. ${c.line}` : `You come back into ${inName(c.name)}`;
+    return e.sealed ? `${into}${e.first ? '' : '.'} ${SEALED_LINE}` : into;
   }
   if (e.type === 'lordSlain') {
     const t = TROPHIES[e.enemy];

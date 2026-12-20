@@ -61,7 +61,8 @@ import { AFFIXES } from '../data/elites.js';
 import { CHARGE_BONUS, playerStats } from './combat.js';
 import { enemyAttackOf, inPack } from './bands.js';
 import { packOf } from './enemies.js';
-import { crackedSeals } from './keepers.js';
+import { crackedSeals, sealedFoe } from './keepers.js';
+import { SEALED } from '../data/expeditionTuning.js';
 import { deckCards } from './deck.js';
 import { battleRulesOf } from './battleFlow.js';
 
@@ -177,7 +178,9 @@ export function threatScore(you, foe) {
   let health = foe.health * (has('rallying') ? 2 : 1);
   const crowd = has('rallying') ? 1.8 : 1;
   let attack = foe.attack;
-  let block = has('warded') ? AFFIXES.warded.block : 0;
+  // (Sealed ground's beasts raise their block as a warded elite does: data/expeditionTuning.js SEALED.)
+  const sealedBlock = foe.sealed ? SEALED.block : 0;
+  let block = (has('warded') ? AFFIXES.warded.block : 0) + sealedBlock;
   let fury = 0;
   let rage = 0;
   // (Ward to start with soaks the first of it.)
@@ -270,6 +273,7 @@ export function threatScore(you, foe) {
     if (trait?.id === 'regrowth') health = Math.min(def.staged && phase > 0 ? Math.ceil(def.phases[phase - 1].below * maxHealth) - 1 : maxHealth, health + trait.heal / 2);
     if (has('enraged') && fury < AFFIXES.enraged.most) { fury += AFFIXES.enraged.rage; attack += AFFIXES.enraged.rage; }
     if (has('warded')) block += AFFIXES.warded.block;
+    block += sealedBlock;
   }
   return Infinity;
 }
@@ -301,7 +305,7 @@ export function threatOf(game, enemy) {
   // The build as a fight would be given it: the run deck, what is honed, and the rules of gear, relics and the ground stood on.
   const build = { cards: deckCards(game), honed: p.deck?.honed ?? [], rules: battleRulesOf(game), focus };
   const you = { health: p.health, attack, defense, techniques: p.deck?.techniques?.length ?? 0, build };
-  const foeOf = (e) => ({ type: e.type, health: e.health, maxHealth: e.maxHealth, attack: enemyAttackOf(game, e), affixes: e.elite ?? [], ...(ENEMY_TYPES[e.type].guardian ? { cracked: crackedSeals(game) } : {}) });
+  const foeOf = (e) => ({ type: e.type, health: e.health, maxHealth: e.maxHealth, attack: enemyAttackOf(game, e), affixes: e.elite ?? [], ...(ENEMY_TYPES[e.type].guardian ? { cracked: crackedSeals(game) } : {}), ...(sealedFoe(game, e) ? { sealed: true } : {}) });
   const pack = inPack(enemy) && game.enemies ? packOf(game, enemy) : [enemy];
   return threatWord(packScore(you, (pack.length ? pack : [enemy]).map(foeOf)));
 }

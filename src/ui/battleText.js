@@ -33,6 +33,7 @@ import { chargedName } from './pouchText.js';
 import { KEYWORDS as CARD_KEYWORDS } from './cardFace.js';
 import { GLYPHS } from './glyphs.js';
 import { anEnemy, theEnemy, TheEnemy } from './enemyNames.js';
+import { SEALED_NOTE } from './enemyText.js';
 
 const The = TheEnemy;
 // (A bar action carries its own `verb`: the weapon's, or "Guard". No event of a card says "Strike" any more.)
@@ -71,6 +72,8 @@ const TAG_NOTES = Object.freeze({
   Held: `Held: you begin each turn with ${HELD_ENERGY} energy less, and can’t flee. Damage what holds you to loosen its grip.`,
   Grip: 'Grip: it has hold of you. Each point of damage it takes loosens the grip by 1; at 0, asleep or fallen, it lets go.',
   Armour: 'Armour: each hit of a strike deals that much less (never less than 1). Spells and piercing blows go past it.',
+  Parrying: 'Counter stance: each strike that leaves it standing takes that much damage back. Spells and Reach go unanswered.',
+  Sealed: 'Sealed: stands on sealed ground, drawing strength from an unbroken seal.',
 });
 
 /** Every trait a plate may name: each type's own, and those the marks of the seals give (data/enemies.js ASPECTS). */
@@ -238,6 +241,7 @@ export function describeBattleEvent(e) {
     case 'battleEnemyPhase': return e.reels ? `${The(e.enemy)} ${PHASE_TEXT[e.name] ?? 'reels, and begins again'}` : `${The(e.enemy)} is hurt, and stands the harder for it`;
     case 'battleEnemyAnswers': return `${The(e.enemy)} ${TURN_TEXT[e.answer]}`;
     case 'battleEnemyDefend': {
+      if (e.affix === 'sealed') return `${The(e.enemy)} draws on the seal (${e.block} block)`;
       if (e.affix) return `${The(e.enemy)}’s ward closes again (${e.block} block)`;
       const also = [e.staunched ? `its wounds close (${e.staunched} Bleed gone)` : '', e.rage ? `+${e.rage} attack` : ''].filter(Boolean);
       return `${The(e.enemy)} ${GUARD_VERB[e.name] ?? 'guards'} (${e.block} block)${also.length ? ` · ${also.join(' · ')}` : ''}`;
@@ -373,11 +377,11 @@ export function tagGlyph(tag) {
 export const affixTags = (battle, e) => (e.affixes ?? []).map((a) => affixTag(battle, e, a));
 
 /** An elite's name already says its affix. A champion needs both names. */
-export const affixNotes = (e) => (e.affixes ?? []).map((id) => {
+export const affixNotes = (e) => [...(e.affixes ?? []).map((id) => {
   const affix = affixDef(id);
   if (!affix) return id;
   return e.affixes.length === 1 ? affix.about : `${affix.name}: ${affix.about}`;
-});
+}), ...(e.sealed ? [SEALED_NOTE] : [])];
 
 /**
  * "Turn 2 · Energy 2/3 · Cards 1/2 · Guard used · Glow 3/5 · Health 18/24 · Block 3 · Deck 4 · Discard 2"
@@ -428,7 +432,7 @@ export function battleTable(battle) {
   const p = battle.player();
   return {
     turn: describeBattleTurn(battle), energy: p.energy, maxEnergy: BATTLE_ENERGY + battle.rules().energy,
-    draw: battle.drawCount(), discard: battle.discardCount(), health: p.health, maxHealth: p.maxHealth, tags: playerTags(battle),
+    draw: battle.drawCount(), discard: battle.discardCount(), exhausted: battle.exhaustedCount?.() ?? 0, health: p.health, maxHealth: p.maxHealth, tags: playerTags(battle),
   };
 }
 
@@ -743,6 +747,8 @@ export function enemyTags(e) {
     // Its trait first (data/enemies.js): what it asks of you, whatever else it carries.
     // (One that has got up again has no more of it.)
     e.risen ? '' : traitNow(e.type, e.intent)?.name ?? '',
+    // Sealed ground's (data/expeditionTuning.js SEALED): its note is in the plate's label (`sealedNote`).
+    e.sealed ? 'Sealed' : '',
     // Its armour, always: it is in every number a strike shows.
     ENEMY_TYPES[e.type]?.defense ? `Armour ${ENEMY_TYPES[e.type].defense}` : '',
     e.grip ? `Grip ${e.grip}` : '', e.block ? `Block ${e.block}` : '', e.bleed ? `Bleed ${e.bleed}` : '', e.burn ? `Burn ${e.burn}` : '', e.exposed ? `Exposed ${e.exposed}` : '',
@@ -1327,7 +1333,7 @@ export function battlePouchButtons(battle, selected = firstFoe(battle)) {
 
 /** The actions beside the hand. (The plain strike is the Attack button: `battleAttackButton`.) */
 const BASICS = Object.freeze([
-  { kind: 'use', text: 'Use item', cost: USE_COST, about: 'Heal with a consumable from your pack, for 1 energy.', not: 'nothing to use, at full health, or no energy' },
+  { kind: 'use', text: 'Healing potion', cost: USE_COST, about: 'Drink a healing potion from your pack, for 1 energy.', not: 'no potions left, at full health, or no energy' },
   { kind: 'endTurn', text: 'End turn', cost: 0, about: 'The enemies do what they show; then you draw a new hand (a kept card stays, in place of one drawn).', not: '' },
   { kind: 'flee', text: 'Flee', cost: 0, about: 'Get away, after the enemies do what they show.', not: 'you can’t' },
 ]);
@@ -1341,6 +1347,8 @@ export function battleBasicButtons(battle, pending, kept = []) {
   const held = !!battle.rules?.().noFlee; // W04: a Weeping Stone
   const cards = battle.handCards?.() ?? [];
   const names = kept.map((i) => cards[i]?.name).filter(Boolean);
+  const pack = battle.player().pack ?? {};
+  const potions = usable(battle).reduce((sum, id) => sum + (pack[id] ?? 0), 0);
   // Energy left when the turn ends is 1 Glow (systems/battle.js), unless the lantern is full.
   const t = battle.turnState?.();
   const spare = t && (battle.player().energy ?? 0) > 0 && t.glow < t.glowMax ? 1 : 0;
@@ -1348,12 +1356,14 @@ export function battleBasicButtons(battle, pending, kept = []) {
     const enabled = candidatesFor(battle, { kind: b.kind }).length > 0;
     const not = b.kind === 'flee' && held ? 'your Weeping Stone won’t let you' : b.not;
     const end = b.kind === 'endTurn';
+    const use = b.kind === 'use';
     const keeping = end && names.length > 0;
     const glow = end ? spare : 0;
     return {
       kind: b.kind, text: [b.text, keeping ? `keep ${names.join(', ')}` : '', glow ? `+${glow} Glow` : ''].filter(Boolean).join(' · '), cost: b.cost, enabled, armed: pending?.source.kind === b.kind, why: enabled ? '' : not,
       ...(end ? { glow } : {}),
-      label: `${b.text}${keeping ? `, keeping ${names.join(', ')}` : ''}: ${b.about}${glow ? ` Your energy left gives ${glow} Glow.` : ''}${enabled ? '' : ` (not now: ${not})`}`,
+      ...(use ? { count: potions } : {}),
+      label: `${b.text}${use && potions > 0 ? ` (${potions} left)` : ''}${keeping ? `, keeping ${names.join(', ')}` : ''}: ${b.about}${glow ? ` Your energy left gives ${glow} Glow.` : ''}${enabled ? '' : ` (not now: ${not})`}`,
     };
   });
 }

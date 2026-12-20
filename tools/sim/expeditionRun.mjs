@@ -14,7 +14,7 @@ import { STRATEGIES, createExplorer, battleChoice, sceneChoice, prepare, charges
 import { sealsOf, isKeeper } from '../../src/systems/keepers.js';
 import { isPassOpen } from '../../src/systems/relics.js';
 import { tierOf } from '../../src/world/tiers.js';
-import { sceneEvent, LEAVE_HINT } from '../../src/systems/sites.js';
+import { sceneEvent, scenePick, LEAVE_HINT } from '../../src/systems/sites.js';
 import { songRanks, voices } from '../../src/systems/wildsongs.js';
 import { SLOTS, itemDef } from '../../src/data/items.js';
 import { hexKey } from '../../src/world/hex.js';
@@ -38,6 +38,8 @@ function playExpedition(game, turns, strategy, spend, mastery = true, from = nul
     goal: goal ? { kind: goal.kind, enemy: goal.enemy } : null,
     // Wildsongs: songs sung (by country), wonders answered, and the pieces they left.
     sung: {}, answered: 0, gifts: [], songFights: 0,
+    // Tactics: road camp, Hearts lifted, warden doors solved, and cards cut.
+    camped: false, heartsLifted: 0, doorsSolved: 0, cardsCut: 0,
   };
   let battle = null;
   let actions = 0;
@@ -57,14 +59,20 @@ function playExpedition(game, turns, strategy, spend, mastery = true, from = nul
       holding = false;
     }
     const scene = !game.battle && game.scene;
-    const action = game.battle ? battleChoice(game, { spend }) : scene ? sceneChoice(game, { mastery, strategy: STRATEGIES[strategy] }) : explorer.next(game);
-    if (scene && action.type === 'eventChoose' && sceneEvent(game)?.options[action.option]?.risk === LEAVE_HINT) rec.leftBe += 1;
+    const action = game.battle ? battleChoice(game, { spend, style: STRATEGIES[strategy].style }) : scene ? sceneChoice(game, { mastery, strategy: STRATEGIES[strategy], picks: 'rarest' }) : explorer.next(game);
+    const ev = scene ? sceneEvent(game) : null;
+    const pk = scene ? scenePick(game) : null;
+    if (scene && action.type === 'eventChoose' && ev?.options[action.option]?.risk === LEAVE_HINT) rec.leftBe += 1;
+    const isDoorSpeak = scene && action.type === 'eventChoose' && ev?.puzzle === 'door' && ev.options[action.option]?.speak !== undefined;
+    const isCardCut = scene && action.type === 'eventPick' && action.choice !== null && pk?.pool === 'cut';
     const r = turns.perform(game, action);
     if (!r.ok) {
       rec.refused[r.reason] = (rec.refused[r.reason] ?? 0) + 1;
       if (game.battle) throw new Error(`battle action refused: ${r.reason}`);
       if (scene) throw new Error(`scene option refused: ${r.reason}`);
     } else {
+      if (isDoorSpeak) rec.doorsSolved += 1;
+      if (isCardCut) rec.cardsCut += 1;
       for (const e of r.events) {
         if (e.type === 'wakeBand' && e.band === 'restless' && !rec.atRestless) {
           rec.atRestless = { sites: game.expedition.tally.explored, farthest: game.expedition.tally.farthest, charges: chargesOf(game) };
@@ -74,6 +82,8 @@ function playExpedition(game, turns, strategy, spend, mastery = true, from = nul
         if (e.type === 'returned') rec.via = e.via ?? 'sanctuary';
         if (e.type === 'holdStarted') holding = true;
         if (e.type === 'remainsRecovered') rec.recovered = true;
+        if (e.type === 'campMade') rec.camped = true;
+        if (e.type === 'heartLifted') rec.heartsLifted += 1;
         if (e.type === 'songSung') rec.sung[e.country] = (rec.sung[e.country] ?? 0) + 1;
         if (e.type === 'wonderAnswered') { rec.answered += 1; if (e.gift) rec.gifts.push(e.gift); }
         if (e.type === 'battleEnded' && battle) {
@@ -103,7 +113,20 @@ function playExpedition(game, turns, strategy, spend, mastery = true, from = nul
     // Wildsongs after this expedition: the songs known and at rank II, the voices, and the pieces the land made being worn.
     songs: Object.keys(songRanks(game)), songsII: Object.entries(songRanks(game)).filter(([, r]) => r === 2).map(([c]) => c), voices: voices(game).max,
     wornGifts: SLOTS.map((s) => game.player.inventory.equipped[s]).filter((id) => itemDef(id)?.wonder),
+    heartSocket: game.progress?.hearts?.set ?? null,
+    slottedRelics: (game.player.relics ?? []).filter((r) => r.slotted).map((r) => r.id),
   };
+}
+
+// Single-entry cache for the immutable generated world: running multiple strategies on the same seed reuses it.
+let cachedSeed = null;
+let cachedWorld = null;
+function worldFor(seed) {
+  if (seed !== cachedSeed) {
+    cachedSeed = seed;
+    cachedWorld = createWorld(seed, WORLD_RADIUS);
+  }
+  return cachedWorld;
 }
 
 /**
@@ -127,7 +150,7 @@ export function playRun(seed, strategy, { expeditions, spend, mastery = true, en
     fellIn[rec.number] = strength;
     if (from) fell[hexKey(from)] = strength;
   };
-  const game = createGame(createWorld(seed, WORLD_RADIUS));
+  const game = createGame(worldFor(seed));
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   const out = [];
   for (let i = 0; i < expeditions; i++) {
@@ -143,12 +166,16 @@ export function playRun(seed, strategy, { expeditions, spend, mastery = true, en
       noteFall(rec, from, strength);
       out.push({
         seed, strategy, ...rec, bought: prep.bought, crafted: prep.crafted, researched: prep.researched, studied: prep.studied,
+        salvaged: prep.salvaged, tempered: prep.tempered, slotted: prep.slotted,
         upgrades: { ...game.progress.upgrades }, research: { ...(game.progress.research ?? {}) },
         ranks: (game.progress.mastered ?? []).map((id) => masteryRank(game, id)), disciplines: disciplinesOf(game).filter((d) => d.held).map((d) => d.tag),
       });
     } else {
       const strength = strengthOf(game);
-      out.push({ seed, strategy, ...playExpedition(game, turns, strategy, spend, mastery, null, goalFor(game), fellIn), bought: [], crafted: [], researched: [], studied: [], upgrades: {}, research: {} });
+      out.push({
+        seed, strategy, ...playExpedition(game, turns, strategy, spend, mastery, null, goalFor(game), fellIn),
+        bought: [], crafted: [], researched: [], studied: [], salvaged: [], tempered: [], slotted: [], upgrades: {}, research: {},
+      });
       noteKeepers(out.at(-1), strength);
       noteFall(out.at(-1), null, strength);
     }

@@ -413,7 +413,8 @@
   background: rgba(15, 16, 18, 0.86); box-shadow: 0 8px 16px rgba(0, 0, 0, 0.45);
   pointer-events: auto;
 }
-.battle-dock > .battle-plays { position: static; justify-self: auto; border: 0; border-top: 1px solid rgba(143, 150, 143, 0.3); border-radius: 0; background: none; justify-content: center; }
+.battle-dock > .battle-plays { position: relative; justify-self: auto; border: 0; border-top: 1px solid rgba(143, 150, 143, 0.3); border-radius: 0; background: none; justify-content: center; }
+.battle-dock > .battle-plays::before { inset: 0; }
 /* Energy as a row of pewter hexagons and its count, not an orb. */
 .battle-dialog .battle-dock .battle-orb {
   grid-area: auto; position: static; width: auto; min-width: 0; height: auto; min-height: 34px;
@@ -433,13 +434,13 @@
   .battle-stage { --corner-l: max(20px, env(safe-area-inset-left, 0px)); --corner-b: max(16px, env(safe-area-inset-bottom, 0px)); }
   /* Left: the draw pile right of the weapon card, then the dock, both standing on the bottom edge. */
   .battle-dialog .battle-corner--l {
-    position: absolute; z-index: 3; display: flex; align-items: flex-end; gap: 14px;
+    position: absolute; z-index: 21; display: flex; align-items: flex-end; gap: 14px;
     left: calc(var(--corner-l) + var(--weapon-w) + 16px); bottom: var(--corner-b);
   }
   .battle-dialog .battle-corner--l .battle-pilebox--draw { position: static; }
   .battle-dock > .battle-plays { min-height: 34px; padding: 2px 12px; }
   /* Right: the discard pile, then End turn at the very corner with Keep small over it. */
-  .battle-dialog .battle-corner--r { position: absolute; bottom: var(--corner-b); right: max(20px, env(safe-area-inset-right, 0px)); display: flex; align-items: flex-end; gap: 16px; }
+  .battle-dialog .battle-corner--r { position: absolute; z-index: 21; bottom: var(--corner-b); right: max(20px, env(safe-area-inset-right, 0px)); display: flex; align-items: flex-end; gap: 16px; }
   .battle-dialog .battle-pilebox--discard { order: -1; }
   .battle-dialog .battle-basics { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
   .battle-basics .battle-basic--keep { order: 1; min-height: 44px; width: 7.5rem; font-size: var(--fs-m); padding: 0 0.8rem; }

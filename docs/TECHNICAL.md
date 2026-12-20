@@ -547,9 +547,21 @@ Not checked: a real phone, Firefox or Safari.
 ## Persistence
 - Prefer IndexedDB if saved state grows; localStorage is acceptable for small initial saves if schema/versioning and error handling are included.
 - Use versioned save data. Check data on load and handle malformed saves without deleting them automatically.
-- **No compatibility while the game is early** (decided 2026-11-28): only the current save version loads. A task that changes what is saved bumps the version; an older save is refused ("from another version of Everwake … start a new world").
+- **No conversion, but older saves are carried over** (decided 2026-11-28; carried over since 2026-12-19): only the current save version loads as it is. A task that changes what is saved bumps the version. A save from `CARRY_FROM` up is carried over ("Carrying a save over" below). An older one is refused ("from another version of Everwake … start a new world").
 - Save after significant actions. Include world seed, persistent mutations, player permanent state, map knowledge, and active expedition state if design permits resume.
 - Provide a deliberate reset flow and, when feasible, save export/import.
+
+### Carrying a save over (2026-12-19)
+Asked for by the owner with sealed ground (`SAVE_VERSION` 51), which moves the keeps: every version 50 save would otherwise have been refused.
+- **What it is** (`systems/saveCarry.js carryGame`, called by `persistence.js restore` for a version from `CARRY_FROM` (50) to `SAVE_VERSION` − 1): the world is laid out anew from the seed, a new game is made on it, and the wanderer's `progress`, pack, pouch and relics are put in it. The game is then saved in this version's form and restored with every check, so a carried save that would not fit is refused as any other, with why ("… start a new world (it could not be carried over: …)"). The result says `carried: { from, dropped, keepers }`.
+- **Between expeditions:** the expedition is the last one reported, ended. One under way is let go, unreported (`dropped`): what it had found and earned so far, a Heart carried, a fight or a scene. On the first expedition there is nothing to be between, so the wanderer starts it afresh. The wanderer is at the sanctuary, whole, made as `beginExpedition` makes them.
+- **What stays fallen:**
+  - the keepers, by type: each old keep is in the old journal (`discovered { keep }`, pinned on the first day), and whether its keeper fell is in the old roster under the id of the spawn whose site is that keep. (Spawn ids and sites are kept across enemy layouts; only the type at a keep changes.) Where the roster's count of spawns differs, the `seals` quest stands for `KEEPERS.needed` seals;
+  - the lords whose trophies are held;
+  - the stair, if the pass had been used.
+  Everything else is laid out anew: the map, the journal, the spent sites, the guards.
+- **On screen:** a `saveCarried` log event; the welcome back (or an import) adds `describeCarried` (`ui/saveText.js`). `saveSlot.readSave` keeps the old text under `everwake.save.carried` (`CARRIED_KEY`) before the next save replaces it.
+- **The rule for later versions:** one that changes the form of `progress` or of the pack, pouch, relics or deck must convert it in `saveCarry.js` or raise `CARRY_FROM` to itself. `tests/saveCarry.test.js` loads a real version 50 save made in play (`tests/fixtures/save-v50.json`, by the expedition sim); when `CARRY_FROM` passes 50 that test should expect it refused instead.
 
 ### Implementation (Task 13)
 - **Storage:** one saved world in `localStorage` under `everwake.save` (a few KB: about 3.5 KB at the start, growing slowly with the journal and expedition reports). IndexedDB is not needed at this size. `src/systems/saveSlot.js` wraps it; the storage object is passed in, so tests use an in-memory stand-in.
@@ -1113,6 +1125,27 @@ Three minibosses that stand between a wanderer and the Stair-warden. Asked for b
 
   The matching deck wins in about half the turns. Every deck built round one kind of harm can break two seals. Two things are off the aim of "slow, never shut" and are left for a playtest to judge: a deck with nothing but Bleed can't beat the Iron-keeper (it needs a spell, Burn or a piercing blow), and the Stone-keeper falls to any deck that strikes, a plan or none.
 - **Versions:** `SAVE_VERSION` 44, `ENEMY_LAYOUT_VERSION` 8 (older saves are refused, as ever).
+
+### Sealed ground (2026-12-19)
+The keepers become the way through the land, not a side quest. While they stand, their seals hold the land beyond the first keep: not shut, but harder. Asked for by the owner, after a balance pass found that most expeditions set out for nothing and that progression went flat by expedition 10.
+- **The keeps** (`world/enemyPlacement.js` `keeperSites`, `keeperTypes`; `ENEMY_LAYOUT_VERSION` 13): one keep in each Mid Wilds country, the countries in a seeded order. The first keep's country is open from the start. Within a country, the keep is the first of its great ruins (in a seeded order) that is `KEEPERS.spacing` from those already chosen, with the spacing halved until every Mid Wilds country that has one is covered. A country with no great ruin far enough out (about one world in four) is made up from any other ruin, the Mid Wilds' first. Which keeper holds which keep is the seed's too (`keeperTypes`), so the order of the three fights changes from world to world.
+- **What is sealed** (`systems/keepers.js` `sealedCountries`, `sealedWith`, `isSealedAt`; `SEALED` in `data/expeditionTuning.js`):
+  - always open: the Greenwood and the first keep's country;
+  - open after `SEALED.mid` (1) seal: the rest of the Mid Wilds, and any country that holds a keep, so the next keep is never behind a seal still to break;
+  - open after `SEALED.deep` (2) seals: the rest.
+  Any keeper's fall counts, in any order. Nothing new is saved: read from the roster and the seed, as the seals are.
+- **A sealed beast** (`sealedFoe`: at home in sealed ground, and not a keeper, a lord, the Stair-warden or the Hound):
+  - it hits `SEALED.damage` (2) harder (`systems/bands.js enemyAttackOf`, so the threat word, the battle and the save check agree);
+  - in a fight it is marked `sealed`: it starts with `SEALED.block` (4) and takes it up again after each of its turns (`systems/battle.js` `startBlock`, `affixTurn`: `battleEnemyDefend` with `affix: 'sealed'`), as a warded elite does, but it is not an elite: its rank, name and prizes are its own;
+  - a waystone's hold in sealed ground is fought by sealed beasts (`systems/waystones.js`);
+  - `systems/threat.js` counts the block (`foe.sealed`).
+- **A keeper that falls in a fight** breaks its seal once the fight is over (`sealsBroken` leaves out the keepers of the fight under way), so the foes beside it don't change mid-fight, and a save of the fight still fits.
+- **Saves:** `SAVE_VERSION` 51, `BATTLE_SAVE_VERSION` 18 (an enemy's `sealed`, true or left out). `battleFitProblem` refuses a fight whose `sealed` doesn't match the land.
+- **On screen:**
+  - crossing into a sealed country: the log and the banner add `SEALED_LINE` (`ui/huntText.js`; `countryEntered` carries `sealed`);
+  - a sealed beast: a "Sealed" tag and `SEALED_NOTE` on its plate, a "Sealed +4 block" float, and "draws on the seal" in the log (`ui/battleText.js`, `ui/battleFx.js`); its readout on the map says so (`ui/enemyText.js describeEnemyHex`);
+  - a seal broken: `sealBroken` carries `opened` (`openedBy`), and its line and moment say which countries are no longer held (`ui/poiText.js unsealedText`).
+- **The sim's bot** sets out for a keep on open ground before one in sealed ground (`tools/sim/policy.mjs campaignGoal`). It does not otherwise steer round sealed ground.
 - **Not done:** ~~the expedition bot does not know the keeps or the seals~~ (it does since 2026-12-12: see "The simulation" → the campaign); the Stair-warden's health went to 187 the same day (see the changelog); against a deck that has broken two seals it is still too easy.
 - Coverage in `tests/keepers.test.js`, `tests/guardian.test.js` and `tests/keeperHalls.test.js` includes occupancy, safe inspection, seals, old saves, hall geometry, weapon poses and screen projection.
 

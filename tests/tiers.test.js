@@ -9,7 +9,8 @@ import { GUARD } from '../src/data/guards.js';
 import assert from 'node:assert/strict';
 import { hex, hexDistance, hexKey, hexNeighbors, hexRing } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
-import { TIERS, WORLD } from '../src/data/expeditionTuning.js';
+import { SEALED, TIERS, WORLD } from '../src/data/expeditionTuning.js';
+import { sealedFoe } from '../src/systems/keepers.js';
 import { ENEMY_TYPES, ownNumbers } from '../src/data/enemies.js';
 import { PACK } from '../src/data/encounters.js';
 import { rankedHealth } from '../src/data/elites.js';
@@ -77,7 +78,8 @@ test('enemies have their home tier\'s health and damage, on the map', () => {
     // (A site's guard is stronger than a roaming one of its kind: data/guards.js GUARD.)
     assert.equal(e.maxHealth, rankedHealth(Math.round((ENEMY_TYPES[e.type].health + t.health) * (e.site ? GUARD.health : e.pack !== undefined ? PACK.health : 1)), e.elite));
     assert.equal(e.health, e.maxHealth);
-    assert.equal(enemyAttackOf(game, e), ENEMY_TYPES[e.type].attack + (e.pack !== undefined ? -PACK.attack : t.damage + (e.site ? GUARD.attack : 0)));
+    // (And at home in sealed ground, SEALED.damage more: tests/sealedGround.test.js.)
+    assert.equal(enemyAttackOf(game, e), ENEMY_TYPES[e.type].attack + (e.pack !== undefined ? -PACK.attack : t.damage + (e.site ? GUARD.attack : 0)) + (sealedFoe(game, e) ? SEALED.damage : 0));
   }
   assert.ok(seen.has('inner') && seen.has('mid') && seen.has('deep'), `this world has enemies in every tier: ${[...seen]}`);
   const mid = game.enemies.list.find((e) => tierOf(world, e.home) === 'mid' && !e.elite);
@@ -97,10 +99,11 @@ test('enemies have their home tier\'s health and damage, in battle', () => {
     startBattle(game, [foe]);
     const b = game.battle.enemies().find((e) => e.id === foe.id);
     const t = tierDefOf(world, foe.home);
-    assert.deepEqual([b.maxHealth, b.health, b.attack], [ENEMY_TYPES[foe.type].health + t.health, foe.health, ENEMY_TYPES[foe.type].attack + t.damage], id);
+    const sealed = sealedFoe(game, foe) ? SEALED.damage : 0;
+    assert.deepEqual([b.maxHealth, b.health, b.attack], [ENEMY_TYPES[foe.type].health + t.health, foe.health, ENEMY_TYPES[foe.type].attack + t.damage + sealed], id);
     // Its blows carry the bonus.
     const r = game.battle.serialize();
-    assert.equal(r.enemies.find((e) => e.id === foe.id).attack, ENEMY_TYPES[foe.type].attack + t.damage);
+    assert.equal(r.enemies.find((e) => e.id === foe.id).attack, ENEMY_TYPES[foe.type].attack + t.damage + sealed);
     // The saved battle fits only with the same strength.
     const saved = serializeGame(game, { savedAt: 'x' });
     assert.equal(restoreGame(JSON.parse(JSON.stringify(saved)), opts).ok, true);

@@ -286,3 +286,46 @@ export function anomalyKnowledgeProblem(progress, world) {
 
 /** Route planning (systems/wake.js planningCost): what a known field hex adds, so routes go round it. */
 export const anomalyAvoidCost = (game, h) => (wakesWithin(game, h, 1) ? HEARTFALL.avoidCost : knownAnomalyAt(game, h) ? ANOMALY.avoidCost : 0);
+
+/**
+ * Bound form of `anomalyAvoidCost` for one route-planning call: hoists the per-game
+ * lookups (`wakingOf`, `bandIndexOf`, `studied`, `probed`, `showAnomalies`) once instead
+ * of recomputing them on every expanded hex.
+ */
+export function anomalyAvoidCostFn(game) {
+  const w = game.world;
+  const waking = wakingOf(game);
+  const wakeRings = waking ? Math.min(HEARTFALL.maxRings, waking.rings + 1) : -1;
+  const wakeHeart = waking?.heart ?? null;
+  const hasFields = !!w.anomalyFieldAt;
+  const showAll = hasFields && !!relicRule(game, 'showAnomalies');
+  const studiedList = game.progress?.studied;
+  const studied = hasFields && !showAll && studiedList?.length ? new Set(studiedList) : null;
+  const probedList = game.progress?.probed;
+  const probed = hasFields && !showAll && probedList?.length ? new Set(probedList.map((p) => p.q * 65536 + p.r)) : null;
+  const canKnow = hasFields && (showAll || !!studied || !!probed);
+  if (!waking && !canKnow) return () => 0;
+  const lifted = waking?.field ?? null;
+  const grows = canKnow && !!game.expedition && bandIndexOf(game) >= ANOMALY.growBand;
+  const fieldOf = (h) => {
+    const base = w.anomalyFieldAt(h);
+    if (base) return base.id !== lifted ? base : null;
+    if (!grows || !w.has(h) || !w.isWalkable(h)) return null;
+    const probe = { q: 0, r: 0 };
+    for (let i = 0; i < 6; i++) {
+      const n = hexNeighbor(h, i);
+      probe.q = n.q; probe.r = n.r;
+      const f = w.anomalyFieldAt(probe);
+      if (f && f.id !== lifted) return f;
+    }
+    return null;
+  };
+  return (h) => {
+    if (wakeHeart && wakeRings >= 0 && hexDistance(h, wakeHeart) <= wakeRings) return HEARTFALL.avoidCost;
+    if (!canKnow) return 0;
+    const f = fieldOf(h);
+    if (!f) return 0;
+    if (showAll || (studied && studied.has(f.kind)) || (probed && probed.has(h.q * 65536 + h.r))) return ANOMALY.avoidCost;
+    return 0;
+  };
+}

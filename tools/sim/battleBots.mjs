@@ -256,18 +256,51 @@ function plainHeld(x, ctx) {
   return glowWorth(x) + Math.min(6, 1.2 * (ctx?.spells ?? 0)) * p.focus + (x.outcome() ? 0 : 0.8 * p.block);
 }
 
+/** Compact fingerprint of a battle position for `reader`'s transposition table and turn-plan cache. */
+function stateKey(y) {
+  const p = y.player();
+  const hand = y.hand().slice().sort().join(',');
+  const next = p.next;
+  let k = `${hand}|${p.energy},${p.block},${p.dodge},${p.health},${p.ward},${p.might},${p.focus},${next.energy},${next.draw},${next.block},${p.attacked ? 1 : 0},${p.guarded ? 1 : 0},${p.skilled ? 1 : 0},${p.played},${p.firstUsed},${p.struck},${p.glow},${p.dimmed ? 1 : 0},${p.free},${p.edge},${p.brace},${p.handPlays},${p.chill},${p.spores}|`;
+  const used = y.used();
+  for (const id in used) k += `${id}:${used[id]},`;
+  const enemies = y.enemies();
+  for (let i = 0; i < enemies.length; i++) {
+    const e = enemies[i];
+    k += `|${e.health},${e.block},${e.bleed},${e.exposed},${e.staggered},${e.burn},${e.lulled},${e.grip},${e.risen ? 1 : 0},${e.hurt},${e.rage},${e.intent?.answer ?? ''}`;
+  }
+  return k;
+}
+
+/** Per-battle turn-plan cache: `reader` searches the whole turn, so steps 2..N are reused when the state matches. */
+const planCache = new WeakMap();
+/** Per-battle `deckShape` cache for `readerChoice` (avoids calling `b.serialize()` on every action). */
+const shapeCache = new WeakMap();
+
 /** The best line for this turn: every order of play, the enemies' answer, and the trade it makes (`extra`: more to count, a style's; `health`: what a point of its own health is worth). */
-function reader(b, extra = null, health = HEALTH_WEIGHT, allow = null) {
-  const before = { foes: foeHealth(b), health: b.player().health, used: b.used(), rage: foeRage(b) };
+function reader(b, extra = null, health = HEALTH_WEIGHT, allow = null, cacheKey = null) {
+  const bp = b.player();
+  const lowHealth = bp.health <= DRINK_AT * bp.maxHealth;
+  if (cacheKey !== null) {
+    const cached = planCache.get(b);
+    if (cached && cached.turn === b.turn() && cached.cacheKey === cacheKey && cached.lowHealth === lowHealth
+      && cached.idx < cached.line.length && cached.keys[cached.idx - 1] === stateKey(b)) {
+      return cached.line[cached.idx++];
+    }
+  }
+  const before = { foes: foeHealth(b), health: bp.health, used: b.used(), rage: foeRage(b) };
   // What an item spent this turn costs: hurt enough, a little less than it heals; else more, so only to live.
-  const price = before.health <= DRINK_AT * b.player().maxHealth ? ITEM_PRICE : LIVE_PRICE;
-  const watching = living(b).filter((e) => e.intent?.answers).map((e) => e.id);
-  let best = { score: -Infinity, first: endTurnOf(b) };
+  const price = lowHealth ? ITEM_PRICE : LIVE_PRICE;
+  const livingBefore = b.enemies().filter((e) => e.health > 0);
+  const livingBeforeCount = livingBefore.length;
+  const watching = livingBefore.filter((e) => e.intent?.answers).map((e) => e.id);
+  const end0 = endTurnOf(b);
+  let best = { score: -Infinity, first: end0, line: [end0], keys: [] };
   const seen = new Set();
   const value = (x) => {
     const o = x.outcome();
     return (before.foes - foeHealth(x)) + foeBleed(x) + (o === 'won' ? 40 : 0) - (o === 'defeated' ? 1000 : 0)
-      - health * (before.health - x.player().health) + 6 * (b.enemies().filter((e) => e.health > 0).length - living(x).length)
+      - health * (before.health - x.player().health) + 6 * (livingBeforeCount - living(x).length)
       - health * price * spent(before.used, x.used())
       - health * RAGE_BLOWS * Math.max(0, foeRage(x) - before.rage)
       - health * laidOn(x)
@@ -278,10 +311,62 @@ function reader(b, extra = null, health = HEALTH_WEIGHT, allow = null) {
   const choices = (x) => {
     const opts = x.options();
     const hand = x.handCards();
-    return [...opts, ...opts.filter((o) => o.type === 'card' && hand[o.index]?.kindle).map((o) => ({ ...o, kindle: false }))];
+    let extraOpts = null;
+    for (let i = 0; i < opts.length; i++) {
+      const o = opts[i];
+      if (o.type === 'card' && hand[o.index]?.kindle) {
+        if (!extraOpts) extraOpts = [];
+        extraOpts.push({ ...o, kindle: false });
+      }
+    }
+    return extraOpts ? [...opts, ...extraOpts] : opts;
   };
-  const walk = (x, first, depth) => {
-    const opts = choices(x).filter((o) => o.type !== 'flee' && !(o.type === 'use' && !worthUsing(x, o.item)) && (!allow || allow(o)));
+  const rules = b.rules();
+  const isPureBlock = (c) => !!c && !!c.block && !c.attack && !c.draw && !c.energy && !c.ward && !c.might
+    && !c.focus && !c.dodge && !c.heal && !c.next && !c.burn && !c.bleed && !c.exposed && !c.staggered
+    && !c.lull && !c.sunder && !c.kindle && !c.followUp && !c.glow && !c.fleeAnywhere;
+  const pathActions = [];
+  const pathKeys = [];
+  const walk = (x, depth) => {
+    const rawOpts = choices(x);
+    const handIds = x.hand();
+    const handDefs = x.handCards();
+    const xp = x.player();
+    const foes = x.enemies();
+    let blockUseful = !!rules.keepBlock;
+    const foeSig = new Map();
+    for (let i = 0; i < foes.length; i++) {
+      const e = foes[i];
+      if (e.health <= 0) continue;
+      const ik = e.intent?.kind;
+      if (!blockUseful && (ik === 'attack' || ik === 'counter' || e.intent?.answers)) blockUseful = true;
+      foeSig.set(e.id, `${e.type},${e.health},${e.maxHealth},${e.block},${e.bleed},${e.exposed},${e.staggered},${e.burn},${e.lulled},${e.grip},${e.risen ? 1 : 0},${e.hurt},${e.rage},${e.attack},${e.affixes.join('.')},${e.cracked.join('.')},${ik ?? ''},${e.intent?.answer ?? ''}`);
+    }
+    const guardUseless = !blockUseful && xp.spores === 0 && !rules.guardWard && !rules.guardFree && !rules.guardGlow
+      && (rules.bothHands > 0 || xp.glow >= GLOW_MAX);
+    const seenOpts = new Set();
+    const opts = [];
+    for (let i = 0; i < rawOpts.length; i++) {
+      const o = rawOpts[i];
+      if (o.type === 'flee') continue;
+      if (o.type === 'use' && !worthUsing(x, o.item)) continue;
+      if (allow && !allow(o)) continue;
+      if (o.type === 'guard' && guardUseless) continue;
+      if (!blockUseful && o.type === 'card' && isPureBlock(handDefs[o.index])) continue;
+      // Deduplicate identical hand cards and symmetric enemy targets before cloning.
+      if (o.type === 'card') {
+        const tg = o.target !== undefined ? foeSig.get(o.target) ?? o.target : '';
+        const ck = `c:${handIds[o.index]}:${o.kindle === false ? 0 : 1}:${tg}`;
+        if (seenOpts.has(ck)) continue;
+        seenOpts.add(ck);
+      } else if (o.target !== undefined) {
+        const tg = foeSig.get(o.target) ?? o.target;
+        const tk = `${o.type}:${o.index ?? ''}:${tg}`;
+        if (seenOpts.has(tk)) continue;
+        seenOpts.add(tk);
+      }
+      opts.push(o);
+    }
     for (let i = 0; i < opts.length; i++) {
       const o = opts[i];
       const a = o.type === 'endTurn' ? endTurnOf(x) : o;
@@ -289,23 +374,24 @@ function reader(b, extra = null, health = HEALTH_WEIGHT, allow = null) {
       const y = depth > 0 && i === opts.length - 1 ? x : clone(x);
       const r = y.act(a);
       if (!r.ok) continue;
-      const f = first ?? a;
+      pathActions[depth] = a;
       if (a.type === 'endTurn' || y.outcome()) {
         const score = value(y);
-        if (score > best.score) best = { score, first: f };
+        if (score > best.score) best = { score, first: pathActions[0], line: pathActions.slice(0, depth + 1), keys: pathKeys.slice(0, depth) };
         continue;
       }
       // The same hand, energy, bar, cards played and enemies reached another way is the same position.
-      const p = y.player();
-      const key = JSON.stringify([y.hand().slice().sort(), p.energy, p.block, p.dodge, p.health, p.ward, p.might, p.focus, p.next, y.used(),
-        p.attacked, p.guarded, p.skilled, p.played, p.firstUsed, p.struck, p.glow, p.dimmed, p.free, p.edge, p.brace, p.handPlays,
-        y.enemies().map((e) => [e.health, e.block, e.bleed, e.exposed, e.staggered, e.burn, e.lulled, e.grip, e.risen, e.hurt, e.rage, e.intent?.answer]), p.chill, p.spores]);
+      const key = stateKey(y);
       if (seen.has(key)) continue;
       seen.add(key);
-      if (depth < 8) walk(y, f, depth + 1);
+      pathKeys[depth] = key;
+      if (depth < 8) walk(y, depth + 1);
     }
   };
-  walk(b, null, 0);
+  walk(b, 0);
+  if (cacheKey !== null && best.line.length > 1 && best.line.length <= 8) {
+    planCache.set(b, { turn: b.turn(), cacheKey, lowHealth, line: best.line, keys: best.keys, idx: 1 });
+  }
   return best.first;
 }
 
@@ -321,21 +407,28 @@ function deckShape(cards) {
 }
 
 /**
- * The plain reader's choice for a battle met in play (the expedition sim, tools/sim/policy.mjs), its deck counted
- * from the battle itself. `allow(option)`: an option it may not take is left out of the search (a pouch card
- * being kept for a harder fight).
+ * The styled reader's choice for a battle met in play (the expedition sim, tools/sim/policy.mjs), its deck counted
+ * from the battle itself. Uses `held` (pricing Might, Ward, Burn, Exposed, Staggered, Lulled, and next-turn
+ * energy/draw) with `styleName` ('defender', 'neutral', or 'attacker'). `allow(option)`: an option it may not
+ * take is left out of the search (a pouch card being kept for a harder fight).
  */
-export function readerChoice(b, allow = null) {
-  const s = b.serialize();
-  const cards = {};
-  for (const id of [...s.draw, ...s.hand, ...s.discard]) cards[id] = (cards[id] ?? 0) + 1;
-  const ctx = deckShape(cards);
-  return reader(b, (x) => plainHeld(x, ctx), HEALTH_WEIGHT, allow);
+export function readerChoice(b, allow = null, cacheKey = null, styleName = 'neutral') {
+  let ctx = shapeCache.get(b);
+  if (!ctx) {
+    const s = b.serialize();
+    const cards = {};
+    for (const id of [...s.draw, ...s.hand, ...s.discard]) cards[id] = (cards[id] ?? 0) + 1;
+    ctx = deckShape(cards);
+    shapeCache.set(b, ctx);
+  }
+  const style = STYLES[styleName] ?? STYLES.neutral;
+  const key = allow ? (cacheKey !== null ? `${styleName}:${cacheKey}` : null) : styleName;
+  return reader(b, (x) => held(x, ctx, style), style.health, allow, key);
 }
 
-const styled = (style) => (b, ctx) => reader(b, (x) => held(x, ctx, style), style.health);
+const styled = (name, style) => (b, ctx) => reader(b, (x) => held(x, ctx, style), style.health, null, name);
 
-export const BOTS = { spam, reader: (b, ctx) => reader(b, (x) => plainHeld(x, ctx)), ...Object.fromEntries(Object.entries(STYLES).map(([name, style]) => [name, styled(style)])) };
+export const BOTS = { spam, reader: (b, ctx) => reader(b, (x) => plainHeld(x, ctx), HEALTH_WEIGHT, null, 'reader'), ...Object.fromEntries(Object.entries(STYLES).map(([name, style]) => [name, styled(name, style)])) };
 
 /**
  * One fight, played by bot `bot`: `{ outcome, lost, turns, noise, used, healed, bar }` (`lost`: health lost, net of

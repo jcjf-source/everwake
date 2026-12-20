@@ -22,6 +22,8 @@ import { serializeGame, parseSave } from './persistence.js';
 export const SAVE_KEY = 'everwake.save';
 /** Where a damaged save is kept when the player replaces it. */
 export const DAMAGED_KEY = 'everwake.save.damaged';
+/** Where a save from an older version is kept, as it was, when it is carried over (systems/saveCarry.js). */
+export const CARRIED_KEY = 'everwake.save.carried';
 
 const message = (err) => (err && typeof err === 'object' && 'message' in err ? String(err.message) : String(err));
 const isQuota = (err) => !!err && (err.name === 'QuotaExceededError' || err.code === 22 || err.code === 1014);
@@ -46,8 +48,10 @@ export function openStorage(get = () => globalThis.localStorage) {
  * Read the saved world.
  * @param {{ getItem: (k: string) => string | null }} storage
  * @param {{ radius: number }} opts as for persistence.restoreGame
+ * A save from an older version that is carried over (systems/saveCarry.js) is `ok` with `carried`; its text as
+ * it was is first kept under CARRIED_KEY (if storage takes it), as the next save will replace it.
  * @returns {{ status: 'empty' }
- *   | { status: 'ok', game: object, savedAt: string | null, bytes: number }
+ *   | { status: 'ok', game: object, savedAt: string | null, bytes: number, carried?: object }
  *   | { status: 'damaged', error: string, raw: string }
  *   | { status: 'unavailable', error: string }}
  */
@@ -60,7 +64,11 @@ export function readSave(storage, opts) {
   }
   if (raw === null || raw === undefined) return { status: 'empty' };
   const r = parseSave(raw, opts);
-  return r.ok ? { status: 'ok', game: r.game, savedAt: r.savedAt, bytes: raw.length } : { status: 'damaged', error: r.error, raw };
+  if (!r.ok) return { status: 'damaged', error: r.error, raw };
+  if (r.carried) {
+    try { storage.setItem(CARRIED_KEY, raw); } catch { /* (the carried game still loads; only the old text is not kept) */ }
+  }
+  return { status: 'ok', game: r.game, savedAt: r.savedAt, bytes: raw.length, ...(r.carried ? { carried: r.carried } : {}) };
 }
 
 /**

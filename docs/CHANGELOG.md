@@ -5,6 +5,26 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Breaking no longer offers more than you can carry
+- **Fixed: at Breaking, finds offered more healing potions than the pack holds.** Breaking doubles the supplies in a find or a pick, so "2 healing potions" became 4 when only 3 can be carried, and the 4th was left behind. Doubling now stops at what can be carried: 3 healing potions, 4 rations, 6 food. Materials (wood, stone, herbs) still double in full.
+
+### The Ember Tooth's extra charge now holds
+- **Fixed: a charged card lost the Ember Tooth's extra use.** Only a card *found* got it. Spending a charge and coming home made the card up to its own count, so a 2-use Thunderstone came back with 1. A card crafted or requisitioned at the sanctuary never had it at all. With the tooth slotted, every charged card in your pouch now has one more use: found, crafted, requisitioned, and made up at home. The Prepare list shows the count you will get. The relic now reads "Charged cards in your pouch have 1 more use."
+
+### Tap a beast to go and fight it
+- **A beast you can see can be fought from wherever you stand.** Tapping it opens a small card: its name, its health and how the fight reads (coloured by threat), and a sword. Its rank and sealed ground are tags, and an **About it** tag holds the rest (whether it has noticed you, how it fights, what it pays). The way up to it is drawn on the map, and the readout gives the steps and the Wake. The sword walks you there and starts the fight when you arrive (beside you, it attacks at once); tapping the beast again does the same. The card keeps to the sword: anything else to do where you stand stays in its own row.
+- If the walk is interrupted, tapping the beast again carries on after it. If it has moved off by the time you arrive, its readout shows where it went. A site's guard (a hunt's lord, a keeper…) gets the same card: its sword walks you into reach of the place it holds (its lair) and starts that fight there, as the place's own button does. If that ground is not mapped yet, the walk goes up beside the guard first and on into reach as it comes into view.
+
+### Older saves are carried over
+- **A save from an older version now loads instead of being refused.** Your progress, pack, pouch and relics come with you, and the land is laid out anew from the same seed: you are back at the sanctuary, between expeditions. The keepers and lords you beat stay fallen, and an opened stair stays open. An expedition under way is let go. The game says so when you continue.
+- Saves from version 50 on can be carried. The old save's text is kept aside in the browser (`everwake.save.carried`) before the next save replaces it.
+
+### Sealed ground
+- **The keepers now open the land.** There is one keep in each Mid Wilds country, and the seed decides which is first and which keeper holds each. The Greenwood and the first keep's country are open. Beyond them the land is sealed: its beasts hit 2 harder, and start each fight with 4 block and take 4 more after each of their turns. One broken seal opens the rest of the Mid Wilds, two the Deep Frontier (and the stair, as before). Nothing is shut: a strong wanderer can push through.
+- Crossing into a sealed country says so, a sealed beast is marked "Sealed" in a fight and on the map, and breaking a seal names the countries it frees. The sim bots go for a keep on open ground first.
+- Against main (10 seeds × 20 expeditions): two seals were broken in 9 of 10 cautious runs by expedition 15 (5 of 10 by 18 before), by expedition 7 for greedy (8) and 7.5 for rusher (10.5). Rusher defeats rose from 29% to 44%, mostly in sealed ground.
+- Saves: `SAVE_VERSION` 51 (carried over from 50, above).
+
 ### The sim bots stop walking back into the fight that beat them
 - **After losing a fight, an expedition bot leaves that place until it is stronger.** It won't set out again from the waystone it left from, and won't go back for the remains it left there, until its strength (`policy.mjs strengthOf`) is above what it was when it fell. This is the same rule it already uses for a keeper that beat it.
 - Found in a 10 seeds × 25 expeditions run: on `sim-1`, the rusher attuned a deep waystone at expedition 2. It then lost every expedition after it to crows, either near that waystone or beside its own remains. That one seed gave rusher a quarter of its defeats.
