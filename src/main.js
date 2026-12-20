@@ -35,7 +35,7 @@ async function boot() {
     import('./systems/saga.js'), import('./ui/sagaText.js'), import('./data/ledger.js'), import('./ui/crossingVeil.js'), import('./ui/prologue.js'),
     import('./ui/newWorldPanel.js'), import('./data/wanderer.js'), import('./ui/journalAgenda.js'), import('./ui/mapKeys.js'),
     import('./ui/wildsongPanel.js'), import('./ui/wildsongText.js'), import('./ui/keeperHall.js'),
-    import('./render/wonderArt.js'), import('./render/wonderView.js'),
+    import('./render/wonderArt.js'), import('./render/wonderView.js'), import('./ui/frameMeter.js'),
   ]);
   loading.to(0.1, 'Waking the land…');
   const tuning = await import('./data/expeditionTuning.js');
@@ -442,8 +442,11 @@ async function boot() {
     }
   }
   const tiltLayers = tilted && !gl ? tiltArt.createTiltLayers(canvas) : null;
-  const meter = params.getAll('debug').includes('fps')
-    ? (await import('./ui/frameMeter.js')).createFrameMeter(quality, gl ? 'GL' : '2D') : null;
+  const { createFrameMeter } = await import('./ui/frameMeter.js');
+  const meter = createFrameMeter({
+    button: document.getElementById('fps-toggle'), display: document.getElementById('frame-meter'),
+    quality, renderer: gl ? 'GL' : '2D', storage: qualityStorage, debug: params.getAll('debug').includes('fps'),
+  });
   /** What the moving layers redraw from between full frames (tiltRenderer.drawTiltAmbient). */
   let tiltScene = null;
 
@@ -1145,7 +1148,7 @@ async function boot() {
       const eyesWait = drawInteriorEyes(ctx, view, cave && !game.battle ? insideEyes : [], { now, motion, from: at, place: cave ? `${game.interior.at.q},${game.interior.at.r}` : null });
       clearTimeout(eyesTimer);
       if (eyesWait !== null) eyesTimer = setTimeout(() => surface.requestRepaint(), eyesWait);
-      if (meter) atFrameEnd(meter);
+      if (meter.tick) atFrameEnd(meter.tick);
     },
     report,
     { maxDpr: () => quality.profile.overlayMaxDpr },
@@ -1245,7 +1248,7 @@ async function boot() {
           if (doAmbient && (gl || tiltArt?.tiltSceneMoves(tiltScene))) {
             if (gl) gl.render(now / 1000, gl.hasWeather ? weatherRenderState(now) : null);
             else tiltArt.drawTiltAmbient(tiltLayers, tiltScene, now / 1000);
-            if (meter) atFrameEnd(meter);
+            if (meter.tick) atFrameEnd(meter.tick);
           }
           if (doSky) {
             // Paint synchronously in this same rAF so the compositor never wakes twice per cycle.

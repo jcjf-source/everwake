@@ -67,7 +67,7 @@ node tools/browser/battle-shot.mjs out.png skeleton,wolf   # a screenshot of a f
 node tools/browser/gallery.mjs out.png                     # the 3D models
 ```
 
-On a phone or desktop, add `?debug=fps` to the game URL to see the map's graphics tier, submitted frames per second and 95th percentile frame interval. Compare the same area while dragging or walking. Idle animations intentionally run more slowly.
+Turn on **Menu → Settings → Show map FPS** to see the map's renderer, graphics tier, submitted frames per second and 95th percentile frame interval. The browser remembers the switch. Opening the game with `?debug=fps` also enables the meter for that page. Compare the same area while dragging or walking. Idle animations intentionally run more slowly.
 
 Set `VIEWPORT=phone-390` (any viewport-name fragment) to run a check on one viewport. Each script starts its own dev server (port 8137) and a throwaway headless Chrome, then closes only those.
 

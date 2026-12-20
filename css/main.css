@@ -1271,6 +1271,18 @@ button.wake-bar__home:disabled::after { content: none; }
 .setting-row__choices { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.35rem; }
 .setting-row__choices .hud-button--small { padding: 0 0.7rem; font-size: var(--fs-s); }
 .hud-button--toggle { min-width: 6rem; }
+
+#frame-meter {
+  position: fixed;
+  left: max(4px, env(safe-area-inset-left));
+  top: 35%;
+  z-index: 9999;
+  pointer-events: none;
+  background: #101816e0;
+  color: white;
+  font: 12px monospace;
+  padding: 4px;
+}
 /* The toggle reads "Show", and "Shown" while they are on. */
 #coords-toggle[aria-pressed="true"]::after { content: "n"; }
 .setting-row + .pack-heading { margin-top: 1.4rem; }
