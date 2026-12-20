@@ -309,8 +309,13 @@ export function pickHex(view, sx, sy, has = () => true) {
   // A raised top is drawn above its ground position: look a few rows nearer the camera too.
   for (const h of hexesInRange(g, 3)) {
     if (!has(h)) continue;
+    const floor = hexPolygon(view, h, 0);
+    // Outside a giant's converging lens, raising a point changes only its y.
+    // A whole column can miss the pointer before we look up the tile height,
+    // project the roof and sort twelve corners for its silhouette.
+    if (!view.lens && (floor.every((p) => p.x < sx - 1e-6) || floor.every((p) => p.x > sx + 1e-6))) continue;
     const z = view.heightAt(h);
-    const prism = convexHull([...hexPolygon(view, h, z), ...hexPolygon(view, h, 0)]);
+    const prism = convexHull(z === 0 ? floor : [...hexPolygon(view, h, z), ...floor]);
     if (!insideConvex(prism, sx, sy)) continue;
     const key = drawOrderKey(view, h);
     if (key > bestKey) { best = h; bestKey = key; }

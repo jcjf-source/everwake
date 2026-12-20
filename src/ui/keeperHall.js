@@ -5,6 +5,7 @@
  */
 import { showGlossary } from './cardGlossary.js';
 import { onFrame } from '../core/frameTurn.js';
+import { createFrameGate } from '../core/frameGate.js';
 import { ASPECT_IDS, ENEMY_TYPES } from '../data/enemies.js';
 import { cardAs } from '../data/battleCards.js';
 import { cardImage } from './cardArt.js';
@@ -75,7 +76,8 @@ export function createKeeperHall(dialog, hooks) {
   const readyTray = el('tray');
   const readyChips = el('chips');
   const readyMsg = el('ready-msg');
-  let gl, scene, pending = false, dirty = false, last = 0;
+  let gl, scene, pending = false, dirty = false;
+  const ambientDue = createFrameGate();
 
   // Hover/focus card preview popover for deck chips inside the keeper hall.
   const cardPop = document.createElement('div');
@@ -209,31 +211,29 @@ export function createKeeperHall(dialog, hooks) {
     pending = false;
     if (!dialog.open || !scene) return;
     const { site, inside, view } = scene;
-    const width = stage.clientWidth, height = stage.clientHeight;
-    if (!width || !height) return;
+    const due = ambientDue(now, 30);
     if (!gl && hooks.createGl) {
       try { gl = hooks.createGl(canvas, repaint); }
       catch { /* The mark and the written description remain available. */ }
     }
     if (!gl) return;
     if (dirty) {
+      // ResizeObserver marks a change. The push through the doorway uses the
+      // saved gate dimensions, so no layout read is needed during the move.
+      const width = stage.clientWidth, height = stage.clientHeight;
+      if (!width || !height) return;
       const frame = inside ? hallFrame(view.id, view.type, site.cracked ?? [], width, height)
         : gateFrame(site, hooks.world(), width, height, hooks.light(site.at, width, height));
       if (!inside) scene.gate = frame;
       gl.draw(frame, now / 1000);
       dialog.classList.add('keeper-hall--lit');
       dirty = false;
-      last = now;
     } else if (scene.crossing !== undefined) {
       const t = Math.min(1, Math.max(0, now - scene.crossing) / 930);
       if (t >= 1) { show(site, scene.pass, true); return; }
       stage.style.opacity = String(Math.min(1, (1 - t) * 4));
       gl.draw(crossingFrame(scene.gate, t), now / 1000);
-      last = now;
-    } else if (now - last >= 1000 / 30) {
-      gl.render(now / 1000);
-      last = now;
-    }
+    } else if (due) gl.render(now / 1000);
     if (hooks.motion) request();
   }
 

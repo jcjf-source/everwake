@@ -44,6 +44,7 @@ const { SIGHT_RADIUS } = await imp('src/world/mapMemory.js');
 const { serializeGame } = await imp('src/systems/persistence.js');
 const { openTravelScene } = await imp('src/systems/sites.js');
 const { sightIn } = await imp('src/systems/pois.js');
+const { keepersOf } = await imp('src/systems/keepers.js');
 const SLOT = await imp('src/systems/saveSlot.js');
 
 const { WORLD, HOLD } = await imp('src/data/expeditionTuning.js');
@@ -958,6 +959,8 @@ async function verifyReturn(name) {
   g.player.inventory.items.wood = 22;
   g.player.inventory.items.stone = 12;
   g.player.inventory.items.herbs = 3;
+  // This return checks permanent honing at the stone, unlocked by the first Keeper.
+  g.enemies.kill(keepersOf(g)[0]);
   g.progress.mastered = ['rend', 'findGap'];
   // A technique proven against a guard, waiting at the Insight stone to be mastered (20 insight for a common one).
   g.progress.proven = ['pressOn'];
@@ -1006,7 +1009,7 @@ async function verifyReturn(name) {
   await shot(`${name}-tent`);
   await clickEl('[data-shortcut="stone"]');
   // Proven on the road, mastered at home: the stone opens on Mastery, with the proven technique first and its price.
-  check(await ev(`!document.getElementById('prepare-mastery').hidden && document.querySelector('#mastery-list li button')?.dataset.key === 'master:pressOn'`), 'the stone opens on Mastery, the proven technique first');
+  check(await ev(`!document.getElementById('prepare-mastery').hidden && document.querySelector('#mastery-list li:first-child .mastery-actions button')?.dataset.key === 'master:pressOn'`), 'the stone opens on Mastery, the proven technique first');
   check((await text('mastery-heading')).includes('1 proven, waiting'), `the heading counts it: "${await text('mastery-heading')}"`);
   check((await text('insight-bought')).includes('2 techniques mastered'), `the stone says what insight holds: "${await text('insight-bought')}"`);
   await shot(`${name}-stone-proven`);
@@ -1057,6 +1060,7 @@ async function verifyBuiltHome(name) {
   turns.perform(g, { type: 'move', to: hexNeighbors(world.sanctuary).find((x) => world.isWalkable(x)) });
   g.progress.research = { herbGarden: 1, stoneYard: 1, scribeDesk: 1, rope: 1, lantern: 1 };
   g.progress.quests = ['home', 'guard'];
+  g.enemies.kill(keepersOf(g)[0]); // Both permanent hones are available on this visit.
   g.progress.mastered = ['rend', 'findGap'];
   g.progress.insight = 40;
   Object.assign(g.expedition.tally, { gathered: { herbs: 1 }, battlesWon: 1, explored: 1 });
@@ -1066,7 +1070,7 @@ async function verifyBuiltHome(name) {
   check(await until(() => ev(`!!document.querySelector('#start-dialog[data-waking] #start-scene .ss-root')`), 15000), 'the title wakes on a saved world');
   check(await ev(`document.querySelectorAll('#start-scene [data-building]').length === 3
     && document.querySelectorAll('#start-scene [data-tool]').length === 2
-    && document.querySelectorAll('#start-scene .ss-stone-mark.is-lit').length === 2
+    && document.querySelectorAll('#start-scene .ss-stone-mark.is-lit').length === 3
     && !document.querySelector('#start-scene .ss-mark-hit')`), 'the menu shows this world’s buildings, tools and lit stones');
   await clickEl('#start-wake');
   await until(() => ev(`!document.querySelector('#start-dialog[data-waking]')`));
@@ -1097,8 +1101,8 @@ async function verifyBuiltHome(name) {
   await clickEl('#mastery-list button[data-key="forget:rend"]');
   await clickEl('#mastery-list button[data-key="forget:rend"]');
   check(await ev(`document.activeElement.dataset.key === 'forget:findGap'`), 'forgetting keeps keyboard focus away from purchases');
-  await pressEscape();
-  await until(() => ev(`document.getElementById('sanctuary-station').hidden`));
+  await clickEl('#station-back');
+  check(await until(() => ev(`document.getElementById('sanctuary-station').hidden`)), 'Back leaves the stone before picking a building');
   if (VIEW === 'gl') {
     // Hit the actual pile of stones in the foreground after the camera pulls
     // back. Its projection is near 58% across, 61% down the fitted model.

@@ -87,6 +87,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
   /** A press on a card: `{ view, id, sx, sy, offX, offY, active, lifted }`. */
   let drag = null;
   let resting = []; let slots = [];
+  let arranged = null;
   let running = false;
   let last = 0;
   let timers = [];
@@ -98,6 +99,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
   function measure() {
     const r = el.layer.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return;
+    arranged = null;
     // CSS owns the breakpoint. The row can change height mid-turn, e.g. when the pouch empties.
     const upright = getComputedStyle(el.stage).getPropertyValue('--phone-hand');
     // The browser's bars or a rotation can move the edge a long way. Bring
@@ -234,7 +236,10 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
    * `delay`: how long before the new cards are dealt (ms).
    */
   function sync(cards, { fresh = false, delay = 0 } = {}) {
-    measure();
+    // The layer and controls are observed. Measuring after every button or
+    // energy change would force layout in the middle of updating the hand.
+    if (!W || !H || !('ResizeObserver' in window)) measure();
+    arranged = null;
     const key = (c) => `${c.card}|${c.honed}|${c.charges}`;
     const staying = (v) => !fresh || v.c.retain || !!v.c.kept;
     const n = keptCount(hand.map((v) => key(v.c)), hand.map(staying), cards.map(key));
@@ -245,6 +250,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     });
     hand = stays;
     hand.forEach((v, i) => update(v, cards[i]));
+    if (cards.length === hand.length) return;
     const from = centreOf(el.drawPile);
     cards.slice(hand.length).forEach((c, i) => {
       const v = mount(c, from);
@@ -265,9 +271,10 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     const view = hand[index];
     if (!view) return;
     hand.splice(index, 1);
+    arranged = null;
     retire(view);
     if (!motion) { remove(view); return; }
-    const s = el.layer.getBoundingClientRect();
+    const s = to && el.layer.getBoundingClientRect();
     const at = to ? { x: to.clientX - s.left, y: to.clientY - s.top } : { x: W / 2, y: (H - handH) * 0.5 };
     Object.assign(view.t, { x: at.x, y: at.y, s: to ? 0.5 : 1.05, r: 0, rx: 0, ry: 0 });
     view.z = 300;
@@ -285,6 +292,10 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
 
   function layout(t) {
     const held = drag?.active ? drag.view : null;
+    // Cards keep flying towards their targets every frame. The resting fan
+    // itself changes only on a deal, a resize, or a change of grip or focus.
+    if (arranged && arranged.hover === hover && arranged.held === held && arranged.drag === drag && t < arranged.nextDeal) return;
+    arranged = { hover, held, drag, nextDeal: Infinity };
     resting = hand.filter((v) => v !== held);
     slots = handSlots(resting.length, { centreX: mid || W / 2, baseY: H - handH + ch / 2, cardWidth: cw, room });
     const hi = hover ? resting.indexOf(hover) : -1;
@@ -301,7 +312,10 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     if (tight !== el.layer.hasAttribute('data-tight')) el.layer.toggleAttribute('data-tight', tight);
     resting.forEach((v, i) => {
       if (v.waitUntil) {
-        if (t < v.waitUntil) return; // still in the draw pile
+        if (t < v.waitUntil) {
+          arranged.nextDeal = Math.min(arranged.nextDeal, v.waitUntil);
+          return;
+        }
         v.waitUntil = 0;
         v.el.classList.remove('is-waiting');
       }
@@ -347,12 +361,21 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
 
   function paint(view, dt, held) {
     const snap = resized && resting.includes(view);
+    let changed = view.width !== cw;
     for (const k of PROPS) {
-      if (!motion || snap) { view.p[k] = view.t[k]; view.v[k] = 0; continue; }
+      if (view.p[k] === view.t[k] && view.v[k] === 0) continue;
+      changed = true;
+      // Settle well below the finest transform precision. A later change
+      // of target or a refusal's kick wakes the spring immediately.
+      if (!motion || snap || (Math.abs(view.p[k] - view.t[k]) < 1e-7 && Math.abs(view.v[k]) < 1e-7)) {
+        view.p[k] = view.t[k]; view.v[k] = 0; continue;
+      }
       let stiff = 230; let damp = 24;
       if (k === 'r' || k === 'rx' || k === 'ry') { stiff = 170; damp = 15; } else if (k === 's') { stiff = 300; damp = 28; } else if (held) { stiff = 1000; damp = 52; }
       [view.p[k], view.v[k]] = spring(view.p[k], view.v[k], view.t[k], stiff, damp, dt);
     }
+    if (!changed) return;
+    view.width = cw;
     const p = view.p;
     const text = `translate3d(${(p.x - cw / 2).toFixed(1)}px,${(p.y - ch / 2).toFixed(1)}px,0) rotate(${p.r.toFixed(2)}deg) perspective(700px) rotateX(${p.rx.toFixed(1)}deg) rotateY(${p.ry.toFixed(1)}deg) scale(${p.s.toFixed(3)})`;
     if (text !== view.shown) { view.shown = text; view.el.style.transform = text; }
@@ -492,6 +515,8 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     const observer = new ResizeObserver(measure);
     observer.observe(el.layer);
     observer.observe(controls);
+    observer.observe(el.cornerL);
+    observer.observe(el.cornerR);
   }
   window.addEventListener('resize', measure);
 
@@ -501,6 +526,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     for (const v of live) v.el.remove();
     live.clear();
     hand = [];
+    arranged = null;
     hover = null;
     drag = null;
     told = null;

@@ -121,27 +121,82 @@
         <span id="start-sound-text">Sound on</span>
       </button>
     </div>
-    <!-- Loading: a gold bar along the foot, and what the game is doing. Gone once the game is ready. -->
-    <div id="start-loading" class="title-loading" role="progressbar" aria-label="Loading Everwake" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-      <p class="title-loading__line">Waking the land…</p>
+    <!-- Loading: three bars along the foot (Game & Art required; Audio optional). Gone once ready. -->
+    <div id="start-loading" class="title-loading" aria-label="Loading Everwake">
+      <div class="title-loading__tracks">
+        <div class="title-loading__track" data-track="game">
+          <div class="title-loading__row">
+            <span class="title-loading__label">Game</span>
+            <span class="title-loading__meta">
+              <span class="title-loading__note" id="load-game-note">Waking the land…</span>
+              <span class="title-loading__pct" id="load-game-pct">0%</span>
+            </span>
+          </div>
+          <div class="title-loading__bar" role="progressbar" aria-label="Loading game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span class="title-loading__fill" id="load-game-fill"></span>
+          </div>
+        </div>
+        <div class="title-loading__track" data-track="art">
+          <div class="title-loading__row">
+            <span class="title-loading__label">Art</span>
+            <span class="title-loading__meta">
+              <span class="title-loading__note" id="load-art-note">Waiting…</span>
+              <span class="title-loading__pct" id="load-art-pct">0%</span>
+            </span>
+          </div>
+          <div class="title-loading__bar" role="progressbar" aria-label="Loading art" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span class="title-loading__fill" id="load-art-fill"></span>
+          </div>
+        </div>
+        <div class="title-loading__track title-loading__track--optional" data-track="audio">
+          <div class="title-loading__row">
+            <span class="title-loading__label">Audio <em class="title-loading__opt">optional</em></span>
+            <span class="title-loading__meta">
+              <span class="title-loading__note" id="load-audio-note">Waiting…</span>
+              <span class="title-loading__pct" id="load-audio-pct">0%</span>
+            </span>
+          </div>
+          <div class="title-loading__bar" role="progressbar" aria-label="Loading audio (optional)" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span class="title-loading__fill" id="load-audio-fill"></span>
+          </div>
+        </div>
+      </div>
       <button type="button" id="start-retry" class="title-loading__retry" hidden>Try again</button>
-      <div class="title-loading__bar"><span class="title-loading__fill"></span></div>
     </div>
   </dialog>
   <script>
-    // The menu is opened here, before the game is fetched, so it is what the page is first seen as. The bar:
-    // `everwakeLoading.to(0.5, 'Reading the land…')` moves it on (src/main.js); between stages it creeps a little
-    // towards the next, so it never looks stuck; `done()` fills it, and the bar gives way to the wake screen's
-    // prompt. The first tap or key (not Escape, Tab or a modifier; the sound switch does not count) wakes the menu:
-    // its choices come, and `everwake-woken` is sent on the dialog (ui/savePanels.js whenWoken).
+    // The menu is opened here, before the game is fetched, so it is what the page is first seen as.
+    // Three loading tracks run in parallel: Game (JS + 3D figures) and Art (all 2D art) are required before
+    // the wake screen appears; Audio (SFX + ambience) is optional and continues quietly if still loading.
     (function () {
       var dialog = document.getElementById('start-dialog');
       var el = document.getElementById('start-loading');
-      var fill = el.querySelector('.title-loading__fill');
-      var line = el.querySelector('.title-loading__line');
       var retry = document.getElementById('start-retry');
+      var track = function (name) {
+        var root = el.querySelector('[data-track="' + name + '"]');
+        return {
+          root: root,
+          bar: root.querySelector('.title-loading__bar'),
+          fill: document.getElementById('load-' + name + '-fill'),
+          note: document.getElementById('load-' + name + '-note'),
+          pct: document.getElementById('load-' + name + '-pct'),
+        };
+      };
+      var tracks = { game: track('game'), art: track('art'), audio: track('audio') };
+      function paintTrack(t, ratio, text, isDone) {
+        var pct = Math.max(0, Math.min(1, ratio));
+        var whole = Math.round(pct * 100);
+        t.fill.style.width = (pct * 100).toFixed(1) + '%';
+        t.bar.setAttribute('aria-valuenow', String(whole));
+        var pctText = whole + '%';
+        if (t.pct && t.pct.textContent !== pctText) t.pct.textContent = pctText;
+        if (text != null && t.note.textContent !== text) t.note.textContent = text;
+        t.root.classList.toggle('is-done', !!isDone);
+      }
       // `stage` is how far the game's own start has come (src/main.js), creeping towards `ceiling` between stages.
-      var stage = 0.04, ceiling = 0.12, stageText = line.textContent, shown = 0, done = false, t0 = Date.now();
+      var stage = 0.04, ceiling = 0.12, stageText = 'Waking the land…', gameShown = 0;
+      var gameDone = false, artDone = false, finished = false, t0 = Date.now();
+      var artRetry = null, figFailed = false;
       try { dialog.showModal(); } catch (e) { /* an old browser: the game opens it when it is ready */ }
       // The painting fades in once it has come (css/title.css).
       var art = new Image();
@@ -150,10 +205,7 @@
 
       // The figures (assets/models/everwake-figures.glb.gz, about 4 MB: tools/pack-figures.mjs), the longest wait of
       // all, fetched from here at once and not once the code that reads them has come (render/figureModels.js waits
-      // for `everwakeFigures.bytes`). Half the bar is theirs, filled by the bytes that have come, and the line says how
-      // many. A phone's line drops and stalls: an attempt that has had nothing for STALL_MS is given up, and the next
-      // goes on from the bytes already here (a Range request) or starts again; after AUTO_TRIES the player is told and
-      // asked to try again. The game does not start without them.
+      // for `everwakeFigures.bytes`). Half the Game bar is theirs, filled by the bytes that have come.
       var FIGURES = 'assets/models/everwake-figures.glb.gz', FIG_SHARE = 0.5, STALL_MS = 15000, AUTO_TRIES = 4;
       var fig = { got: 0, total: 0, done: false, note: '', parts: [], etag: null, tries: 0 };
       var figuresCame;
@@ -161,15 +213,22 @@
       var mb = function (n) { return (n / 1048576).toFixed(1); };
       function figLine() {
         if (fig.note) return fig.note;
-        return 'Gathering the figures… ' + (fig.total ? mb(Math.min(fig.got, fig.total)) + ' of ' + mb(fig.total) + ' MB' : mb(fig.got) + ' MB');
+        return 'Figures ' + (fig.total ? mb(Math.min(fig.got, fig.total)) + ' / ' + mb(fig.total) + ' MB' : mb(fig.got) + ' MB');
       }
-      function show() {
+      function showGame() {
         var part = fig.done ? 1 : fig.total ? Math.min(1, fig.got / fig.total) : 0;
-        shown = Math.max(shown, done ? 1 : FIG_SHARE * part + (1 - FIG_SHARE) * stage);
-        fill.style.width = (shown * 100).toFixed(1) + '%';
-        el.setAttribute('aria-valuenow', String(Math.round(shown * 100)));
-        var text = done || fig.done ? stageText : figLine();
-        if (line.textContent !== text) line.textContent = text;
+        gameShown = Math.max(gameShown, gameDone ? 1 : FIG_SHARE * part + (1 - FIG_SHARE) * stage);
+        var text = gameDone ? 'Ready' : (fig.done ? stageText : figLine());
+        paintTrack(tracks.game, gameShown, text, gameDone);
+      }
+      function updateRetry() {
+        retry.hidden = !(figFailed || !!artRetry);
+      }
+      function maybeReady() {
+        if (finished || !gameDone || !artDone) return;
+        finished = true;
+        clearInterval(creep);
+        setTimeout(ready, Math.max(220, 1300 - (Date.now() - t0)));
       }
       function fetchFigures() {
         var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -188,43 +247,49 @@
           var pump = function () {
             return reader.read().then(function (r) {
               if (r.done) return;
-              fig.parts.push(r.value); fig.got += r.value.byteLength; fig.note = ''; watch(); show();
+              fig.parts.push(r.value); fig.got += r.value.byteLength; fig.note = ''; watch(); showGame();
               return pump();
             });
           };
           return pump();
         }).then(function () {
           clearTimeout(stall);
-          // (A host that gzips what it sends counts the smaller size: more bytes than that is fine, fewer is a cut.)
           if (fig.total && fig.got < fig.total) throw new Error('cut short');
           var all = new Uint8Array(fig.got), o = 0;
           for (var i = 0; i < fig.parts.length; i++) { all.set(fig.parts[i], o); o += fig.parts[i].byteLength; }
-          fig.parts = []; fig.done = true; fig.note = ''; show();
+          fig.parts = []; fig.done = true; figFailed = false; fig.note = ''; showGame(); updateRetry();
           figuresCame(all);
         }).catch(function () {
           clearTimeout(stall);
           fig.tries++;
           if (fig.tries < AUTO_TRIES) {
-            fig.note = 'The connection dropped. Trying again…'; show();
+            fig.note = 'Connection dropped. Retrying…'; showGame();
             setTimeout(fetchFigures, 1000 * Math.pow(2, fig.tries - 1));
             return;
           }
-          fig.note = navigator.onLine === false
-            ? 'You are offline. The figures are still to come: connect and try again.'
-            : 'The figures could not be downloaded. Check your connection and try again.';
-          show();
-          retry.hidden = false;
+          figFailed = true;
+          fig.note = navigator.onLine === false ? 'Offline — connect and try again' : 'Download failed — try again';
+          showGame();
+          updateRetry();
         });
       }
       retry.addEventListener('click', function (e) {
         e.stopPropagation();
-        retry.hidden = true; fig.tries = 0; fig.note = 'Trying again…'; show();
-        fetchFigures();
+        if (figFailed) {
+          figFailed = false; fig.tries = 0; fig.note = 'Retrying…'; showGame();
+          fetchFigures();
+        }
+        if (artRetry) {
+          var fn = artRetry;
+          artRetry = null;
+          fn();
+        }
+        updateRetry();
       });
       fetchFigures();
 
-      var creep = setInterval(function () { if (done) return; stage = Math.min(ceiling, stage + (ceiling - stage) * 0.08 + 0.001); show(); }, 120);
-      show();
+      var creep = setInterval(function () { if (gameDone) return; stage = Math.min(ceiling, stage + (ceiling - stage) * 0.08 + 0.001); showGame(); }, 120);
+      showGame();
       var inFront = function () { return !!document.querySelector('dialog[open]:not(#start-dialog)'); };
       function ready() {
         dialog.setAttribute('data-waking', '');
@@ -249,14 +314,30 @@
         wake();
       });
       window.everwakeLoading = {
-        to: function (p, text) { if (done) return; stage = Math.max(stage, p); ceiling = Math.min(0.97, p + 0.12); if (text) stageText = text; show(); },
-        // (Not before the name has had a moment to arrive: the choices follow it, however fast the start.)
+        to: function (p, text) { if (gameDone) return; stage = Math.max(stage, p); ceiling = Math.min(0.97, p + 0.12); if (text) stageText = text; showGame(); },
         done: function () {
-          if (done) return; done = true; clearInterval(creep); show();
-          setTimeout(ready, Math.max(220, 1300 - (Date.now() - t0)));
+          if (gameDone) return;
+          gameDone = true;
+          clearInterval(creep);
+          showGame();
+          maybeReady();
+        },
+        art: function (ratio, text, opts) {
+          opts = opts || {};
+          paintTrack(tracks.art, ratio, text, !!opts.done);
+          artRetry = opts.onRetry || null;
+          updateRetry();
+          if (opts.done && !artDone) {
+            artDone = true;
+            maybeReady();
+          }
+        },
+        audio: function (ratio, text, opts) {
+          opts = opts || {};
+          paintTrack(tracks.audio, ratio, text, !!opts.done);
         },
         // Startup failed: out of the way of the error panel at once.
-        fail: function () { done = true; clearInterval(creep); dialog.removeAttribute('data-loading'); dialog.removeAttribute('data-waking'); if (dialog.open) dialog.close(); },
+        fail: function () { finished = true; gameDone = true; clearInterval(creep); dialog.removeAttribute('data-loading'); dialog.removeAttribute('data-waking'); if (dialog.open) dialog.close(); },
       };
     })();
   </script>

@@ -361,47 +361,60 @@ export class Pool {
       this.sent = {};
     }
     if (!this.sifted) { this.put(this.n); return; }
+    this.shown = 0; // Indices in a new fill need not refer to the same instances.
     if (!this.caster) return;
     this.caster.count = this.n;
     if (this.n) this.send('caster', this.caster.instanceMatrix, 16 * this.n);
   }
 
-  /** The first `n` of what is laid out for the GPU are drawn, and sent. */
-  put(n) {
+  /** Draw the first `n` instances. Only [first, end) needs checking for upload. */
+  put(n, first = 0, end = n) {
     const { mesh, ghost } = this;
     mesh.count = n;
     mesh.visible = n > 0;
     if (ghost) { ghost.count = n; ghost.visible = n > 0; }
-    if (n === 0) return;
-    this.send('instanceMatrix', mesh.instanceMatrix, 16 * n);
-    this.send('instanceColor', mesh.instanceColor, 3 * n);
-    for (const [name, per] of Object.entries(this.sizes)) this.send(name, mesh.geometry.attributes[name], per * n);
+    if (end <= first) return;
+    this.send('instanceMatrix', mesh.instanceMatrix, 16 * end, 16 * first);
+    this.send('instanceColor', mesh.instanceColor, 3 * end, 3 * first);
+    for (const name in this.sizes) {
+      const per = this.sizes[name];
+      this.send(name, mesh.geometry.attributes[name], per * end, per * first);
+    }
   }
 
   /** (`sifted`) Draw those of the instances that `sees(x, z, r, y0, y1)` (inSight.js) may be in sight. */
   show(sees) {
     const { m, picks } = this;
-    let n = 0;
+    // Between fills a camera move often changes only a few rows, or none.
+    // The rest already have the right matrix, colour and custom attributes.
+    let n = 0, first = this.shown, end = 0;
     for (let i = 0; i < this.n; i++) {
       const o = i * 16;
       const y = m[o + 13];
       const tall = m[o + 5];
       const lean = m[o + 4] || m[o + 6] ? Math.hypot(m[o + 4], m[o + 6]) * Math.max(Math.abs(this.low), Math.abs(this.high)) : 0;
       const r = this.round * this.wide[i] + lean + (this.sway && this.sway * Math.sqrt(tall) * this.high * this.high);
-      if (sees(m[o + 12], m[o + 14], r, y + this.low * tall, y + this.high * tall)) picks[n++] = i;
+      if (!sees(m[o + 12], m[o + 14], r, y + this.low * tall, y + this.high * tall)) continue;
+      if (n >= this.shown || picks[n] !== i) {
+        if (n < first) first = n;
+        picks[n] = i;
+        end = n + 1;
+      }
+      n++;
     }
     this.shown = n;
-    if (!n) { this.put(0); return; }
-    this.lay('instanceMatrix', m, 16);
-    this.lay('instanceColor', this.c, 3);
-    for (const [name, per] of Object.entries(this.sizes)) this.lay(name, this.x[name], per);
-    this.put(n);
+    if (end > first) {
+      this.lay('instanceMatrix', m, 16, first, end);
+      this.lay('instanceColor', this.c, 3, first, end);
+      for (const name in this.sizes) this.lay(name, this.x[name], this.sizes[name], first, end);
+    }
+    this.put(n, first, end);
   }
 
   /** (`sifted`) Lay out one attribute of what is shown, as it is in `from`. */
-  lay(name, from, per) {
+  lay(name, from, per, first = 0, end = this.shown) {
     const to = this.out[name];
-    for (let k = 0, t = 0; k < this.shown; k++) { const f = this.picks[k] * per; for (let j = 0; j < per; j++) to[t++] = from[f + j]; }
+    for (let k = first, t = first * per; k < end; k++) { const f = this.picks[k] * per; for (let j = 0; j < per; j++) to[t++] = from[f + j]; }
   }
 
   /** (`sifted`) An instance's own attribute was changed where it stands (`x[name]`): send it on. */
@@ -411,9 +424,8 @@ export class Pool {
     this.send(name, this.mesh.geometry.attributes[name], this.sizes[name] * this.shown);
   }
 
-  /** Have the first `count` numbers of `attr` sent to the GPU (`steady`: if they are not what is there already). */
-  send(name, attr, count) {
-    let start = 0;
+  /** Send numbers [start, count) of `attr` to the GPU (`steady`: if they differ from what is there already). */
+  send(name, attr, count, start = 0) {
     if (this.steady) {
       const now = attr.array;
       // (Nothing is known of what was not sent yet: NaN is like nothing.)

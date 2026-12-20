@@ -203,8 +203,8 @@ export function createGlCave(scene, U) {
     const k = `${detail}|${battle}`;
     if (!rock || rockKey !== k) { rock = createCaveRock({ detail, tall: battle ? TALL.battle : TALL.map }); rockKey = k; kept = null; mesh.geometry.userData.clear = null; }
     const fog = frame.fog ?? null;
-    if (!kept || kept.tileAt !== frame.tileAt || kept.fog !== fog || kept.rev !== (fog?.revision ?? 0) || battle) {
-      kept = { tileAt: frame.tileAt, fog, rev: fog?.revision ?? 0 };
+    if (!kept || kept.tileAt !== frame.tileAt || kept.fog !== fog || kept.rev !== (fog?.revision ?? 0) || (battle && kept.cells !== frame.cells)) {
+      kept = { tileAt: frame.tileAt, fog, rev: fog?.revision ?? 0, cells: frame.cells };
       const cells = layout ? layout.cells : frame.cells;
       const states = new Map();
       for (const h of cells) {

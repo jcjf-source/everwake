@@ -34,6 +34,12 @@ function createStage(canvas, context, bytes) {
   }
   const u = lights.uniforms;
   const pennant = makePennant(u, meshes.get('gate').material.uniforms.selection);
+  // The tall stones have thousands of triangles and a lot of empty space
+  // inside their bounding spheres. Reject misses against their boxes first.
+  // Leave the animated pennant on its own bounds as the cloth changes shape.
+  const pickable = [...meshes.values()].filter(m => !['island', 'trees', 'meadow', 'banks'].includes(m.name));
+  for (const m of pickable) m.geometry.computeBoundingBox();
+  const targets = [pennant.mesh];
   const flock = makeFlock(u);
   const effects = [pennant.mesh, flock, makeStream(u), makeFire(u), makeAir(u, false), makeAir(u, true), makeLeaves(u)];
   scene.add(...effects);
@@ -86,6 +92,8 @@ function createStage(canvas, context, bytes) {
         own.tint.value.setScalar(shown ? 1 : .68);
       }
     }
+    targets.length = 1;
+    for (const m of pickable) if (m.visible) targets.push(m);
   }
   function highlight(id, visit) {
     for (const [name, m] of meshes) {
@@ -123,7 +131,7 @@ function createStage(canvas, context, bytes) {
   }
   function hit(x, y) {
     ray.setFromCamera({ x: x * 2 - 1, y: 1 - y * 2 }, camera);
-    return ray.intersectObjects([pennant.mesh, ...meshes.values()].filter(m => m.visible && !['island', 'trees', 'meadow', 'banks'].includes(m.name)), false)[0]?.object.name;
+    return ray.intersectObjects(targets, false)[0]?.object.name;
   }
   function dispose() {
     lights.uniforms.grain.value.dispose();

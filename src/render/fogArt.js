@@ -44,29 +44,47 @@ const NIGHT_STEPS = 4;
  * @param {Array<{q:number,r:number}>} cells candidate hexes (on screen)
  * @param {(h: {q:number,r:number}) => number} stateAt FOG state
  * @param {((h: {q:number,r:number}) => boolean) | null} [has] what is on the map: past its edge is as unknown as the rest, so the banks go on round it
+ * @param {Array<{q:number,r:number}> | null} [known] the known subset of cells in drawing order, if already collected
  */
-export function fogFrontier(cells, stateAt, has = null) {
-  const key = (q, r) => q * 65536 + r;
-  const onScreen = new Map();
-  const known = [];
+export function fogFrontier(cells, stateAt, has = null, known = null) {
+  const edge = [];
+  const outer = [];
+  if (!cells.length) return { edge, outer };
+  known ??= cells.filter((h) => stateAt(h) !== FOG.UNKNOWN);
+  if (!known.length) return { edge, outer };
+
+  // A compact rectangle about the view, with two extra rows and columns on
+  // each side for the banks beyond the map. Zero is off screen, -1 unknown,
+  // -2 known or already in the outer ring. Positive entries index the edge.
+  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
   for (const h of cells) {
-    const state = stateAt(h);
-    onScreen.set(key(h.q, h.r), state);
-    if (state !== FOG.UNKNOWN) known.push(h);
+    left = Math.min(left, h.q); right = Math.max(right, h.q);
+    top = Math.min(top, h.r); bottom = Math.max(bottom, h.r);
   }
-  /** @type {Map<number, { hex: {q:number,r:number}, dq: number, dr: number, known: number }>} */
-  const edgeByKey = new Map();
+  const stride = right - left + 5;
+  const size = stride * (bottom - top + 5);
+  const origin = (2 - top) * stride + 2 - left;
+  const index = (q, r) => origin + r * stride + q;
+  // Keep a sparse input (e.g. two distant islands) cheap too.
+  const band = size <= 65536 ? new Int32Array(size) : Object.create(null);
+  for (const h of cells) band[index(h.q, h.r)] = -1;
+  for (const h of known) band[index(h.q, h.r)] = -2;
+  const offsets = DIRECTIONS.map((d) => d.r * stride + d.q);
   for (const k of known) {
-    for (const d of DIRECTIONS) {
+    const pos = index(k.q, k.r);
+    for (let i = 0; i < offsets.length; i++) {
+      const id = pos + offsets[i];
+      const state = band[id];
+      if (state === -2) continue;
+      const d = DIRECTIONS[i];
       const q = k.q + d.q;
       const r = k.r + d.r;
-      const id = key(q, r);
-      const state = onScreen.get(id);
-      if (state === undefined ? !has || has({ q, r }) : state !== FOG.UNKNOWN) continue;
-      let e = edgeByKey.get(id);
-      if (!e) {
+      if (!state && (!has || has({ q, r }))) continue;
+      let e;
+      if (state > 0) e = edge[state - 1];
+      else {
         e = { hex: { q, r }, dq: 0, dr: 0, known: 0 };
-        edgeByKey.set(id, e);
+        band[id] = edge.push(e);
       }
       // Direction from the unknown hex back toward this known neighbour.
       e.dq -= d.q;
@@ -74,18 +92,14 @@ export function fogFrontier(cells, stateAt, has = null) {
       e.known++;
     }
   }
-  const edge = [...edgeByKey.values()];
-  const outerKeys = new Set();
-  const outer = [];
   for (const e of edge) {
     for (const d of DIRECTIONS) {
       const q = e.hex.q + d.q;
       const r = e.hex.r + d.r;
-      const id = key(q, r);
-      if (edgeByKey.has(id) || outerKeys.has(id)) continue;
-      const state = onScreen.get(id);
-      if (state === undefined ? !has || has({ q, r }) : state !== FOG.UNKNOWN) continue;
-      outerKeys.add(id);
+      const id = index(q, r);
+      const state = band[id];
+      if (state === -2 || state > 0 || (!state && (!has || has({ q, r })))) continue;
+      band[id] = -2;
       outer.push({ q, r });
     }
   }
@@ -232,7 +246,7 @@ export function drawFogOverSites(ctx, view, sites, foot, air = null) {
  * @param {import('./gridView.js').GridView} view
  * @param {Array<{q:number,r:number}>} cells
  * @param {(h: {q:number,r:number}) => number} stateAt
- * @param {{ has?: ((h: {q:number,r:number}) => boolean) | null, country?: string | null, night?: number, known?: number, radius?: number }} [air] what is on the
+ * @param {{ has?: ((h: {q:number,r:number}) => boolean) | null, country?: string | null, night?: number, known?: number, knownCells?: Array<{q:number,r:number}>, radius?: number }} [air] what is on the
  *   map (fogFrontier), whose fog it is (the country the wanderer stands in), and how far into the night
  */
 export function drawFogEdge(ctx, view, cells, stateAt, air = {}) {
@@ -240,14 +254,17 @@ export function drawFogEdge(ctx, view, cells, stateAt, air = {}) {
   if (s < FOG_EDGE_MIN_SIZE) return;
   // A fully mapped view has no banks unless a cell touches the world's outer rim.
   if (air.known === 0 || (air.known === cells.length && cells.every((h) => inHexGrid(h, air.radius - 1)))) return;
-  const { edge, outer } = fogFrontier(cells, stateAt, air.has ?? null);
+  const { edge, outer } = fogFrontier(cells, stateAt, air.has, air.knownCells);
   if (!edge.length) return;
   const art = cloudBrushes(ctx, air);
   const sqrt3 = Math.sqrt(3);
 
   const stamp = (x, y, radius, alpha, q, r, salt) => {
-    const cloud = art[Math.floor(hashCoords(q, r, salt) * art.length)];
     const rx = view.kind === 'tilt' ? radius * 1.35 : radius;
+    // The tilted view includes ground beyond the screen. All four cloud
+    // profiles fit inside this ellipse's bounds, including their offsets.
+    if (view.width && view.height && (x + rx < -2 || y + radius < -2 || x - rx > view.width + 2 || y - radius > view.height + 2)) return;
+    const cloud = art[Math.floor(hashCoords(q, r, salt) * art.length)];
     drawCloud(ctx, cloud, x, y, rx, radius, alpha);
   };
 

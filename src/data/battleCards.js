@@ -57,6 +57,7 @@
  *    (a spell, or a sign that only wards or lulls), for the card's frame;
  *  - `reach: true` (with `attack`): a countering enemy doesn't answer it;
  *  - `sunder: true` (with `attack`): the enemy's block is broken first;
+ *  - `ignoreUnbowed: true` (with `attack`): ignores an enemy's `unbowed` per-round cap (and doesn't trigger `unbowedRage`);
  *  - `leech: true` (with `attack`): you heal the damage it deals;
  *  - `ifExposed: n`, `ifBurning: n` (with `attack`): n more for each turn
  *    of Exposed the enemy has left / each point of its Burn;
@@ -290,7 +291,7 @@ export function validateBattleCard(d) {
   for (const k of ['block', 'dodge', 'heal', 'draw', 'energy', 'bleed', 'expose', 'stagger', 'ifBleeding', 'splash', 'burn', 'lull', 'might', 'focus', 'ward', 'pain', 'ifExposed', 'ifBurning', 'loud']) {
     if (d[k] !== undefined && !posInt(d[k])) problems.push(`${d.id}: ${k} must be an integer >= 1`);
   }
-  for (const k of ['fleeAnywhere', 'pierce', 'aim', 'exhaust', 'retain', 'reach', 'sunder', 'leech', 'doubleBlock', 'mend', 'quick']) {
+  for (const k of ['fleeAnywhere', 'pierce', 'aim', 'exhaust', 'retain', 'reach', 'sunder', 'ignoreUnbowed', 'leech', 'doubleBlock', 'mend', 'quick']) {
     if (d[k] !== undefined && d[k] !== true) problems.push(`${d.id}: ${k} must be true`);
   }
   if (typeof d.about === 'string' && !!d.quick !== /\bQuick\./.test(d.about)) problems.push(`${d.id}: a quick card says "Quick.", and no other does`);
@@ -311,7 +312,7 @@ export function validateBattleCard(d) {
   }
   if (d.fleeAnywhere && does.some((k) => k !== 'fleeAnywhere' && d[k])) problems.push(`${d.id}: a flee card does nothing else`);
   if ((d.pierce || d.ifBleeding) && !d.attack) problems.push(`${d.id}: pierce and ifBleeding go with an attack`);
-  if ((d.reach || d.sunder || d.leech || d.ifExposed || d.ifBurning) && !d.attack) problems.push(`${d.id}: reach, sunder, leech, ifExposed and ifBurning go with an attack`);
+  if ((d.reach || d.sunder || d.ignoreUnbowed || d.leech || d.ifExposed || d.ifBurning) && !d.attack) problems.push(`${d.id}: reach, sunder, ignoreUnbowed, leech, ifExposed and ifBurning go with an attack`);
   if (d.burst !== undefined && !['bleed', 'burn'].includes(d.burst)) problems.push(`${d.id}: burst must be 'bleed' or 'burn'`);
   if (d.loud !== undefined && d.loud > 3) problems.push(`${d.id}: loud must be 1 to 3`);
   if (d.school !== undefined && d.school !== 'magic') problems.push(`${d.id}: unknown school ${d.school}`);

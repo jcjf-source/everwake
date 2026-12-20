@@ -129,6 +129,40 @@ test('a sifted pool draws those picked, in the order they were added, with all t
   assert.equal(mesh.visible, false);
 });
 
+test('a pan reuses unchanged rows but a new fill with the same picks replaces their data', () => {
+  const pool = new Pool(new THREE.Scene(), new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(),
+    { extras: { aPair: 2 }, sifted: true, steady: true });
+  function fill(y) {
+    pool.begin();
+    for (let i = 0; i < 6; i++) {
+      const index = pool.add(i, y, 0, 1, 1, 1, 0, 1, 1, 1, 0);
+      pool.x.aPair.set([i, y], index * 2);
+    }
+    pool.end();
+  }
+  fill(0);
+  pool.show((x) => x !== 2);
+  const m = pool.mesh.instanceMatrix;
+  const pair = pool.mesh.geometry.attributes.aPair;
+  const version = m.version;
+  m.updateRange.count = pair.updateRange.count = -1;
+  pool.show((x) => x !== 2 && x < 5);
+  assert.equal(pool.mesh.count, 4);
+  assert.equal(m.version, version, 'a shorter prefix only changes the count');
+  pool.show((x) => x !== 1 && x < 5);
+  assert.deepEqual(m.updateRange, { offset: 28, count: 1 });
+  assert.deepEqual(pair.updateRange, { offset: 2, count: 1 });
+  assert.deepEqual([...pair.array.slice(0, 8)], [0, 0, 2, 0, 3, 0, 4, 0]);
+  pool.x.aVeil[5] = 0.5;
+  pool.resend('aVeil');
+  pool.show((x) => x !== 1);
+  assert.equal(pool.mesh.geometry.attributes.aVeil.array[4], 0.5, 'a hidden change arrives on re-entry');
+  fill(7);
+  pool.show((x) => x !== 1);
+  assert.equal(m.array[13], 7);
+  assert.deepEqual([...pair.array.slice(0, 10)], [0, 7, 2, 7, 3, 7, 4, 7, 5, 7]);
+});
+
 test('all of a sifted pool throws its shadow, and only while the shadows are drawn', () => {
   const scene = new THREE.Scene();
   const pool = new Pool(scene, new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), { sifted: true, steady: true, cap: 2 });

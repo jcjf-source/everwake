@@ -33,7 +33,7 @@ export function createFieldNote(el, describe) {
   let timer;
   function clear() {
     clearTimeout(timer);
-    el.hidden = true;
+    if (!el.hidden) el.hidden = true;
   }
   function show(h, point, touch = false) {
     clear();

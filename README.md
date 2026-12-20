@@ -60,7 +60,10 @@ npm run check:wildsongs -- --journey          # follow a call through fog, play 
 npm run check:wildsongs -- --second --reload  # the six harder versions, saving and reopening each
 npm run perf                 # start-up, mouse and touch drag costs at three zooms, a walked route
 npm run perf -- --profile    # functions that take the most time
-npm run perf -- --stress     # frame gaps during sustained pans with 4x CPU slowdown
+npm run perf -- --stress     # sustained pans outdoors, in a cave and in a ruin with 4x CPU slowdown
+node tools/browser/fidelity.mjs capture shots/timing wood,shore,far,cavefight,ruinfight --time
+npm run perf:cairn           # idle and moving Cairn, High desktop
+npm run perf:cairn -- --mobile  # Balanced phone viewport on the same GPU
 npm run tour -- shots        # a bot plays a few expeditions; every kind of screen it met is saved as a picture
 npm run sounds               # how loud each sound effect is (rendered off line, nothing is played)
 node tools/browser/battle-shot.mjs out.png skeleton,wolf   # a screenshot of a fight

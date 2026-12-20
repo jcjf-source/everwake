@@ -4,8 +4,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { BATTLE_CARD_IDS } from '../src/data/battleCards.js';
-import { cardScene, DRAWN_CARD_IDS } from '../src/ui/cardArt.js';
+import { cardImage, cardScene, DRAWN_CARD_IDS, WEAPON_ART_IMAGES } from '../src/ui/cardArt.js';
 
 test('every battle card has a drawn scene, and no scene is for a card that does not exist', () => {
   assert.deepEqual(BATTLE_CARD_IDS.filter((id) => !DRAWN_CARD_IDS.includes(id)), [], 'cards with no scene');
@@ -37,5 +39,14 @@ test('a card’s noise words are picked out, by how loud they are', async () => 
     if (!c.loud) continue;
     const said = aboutParts(c.about).filter((p) => p.loud).map((p) => p.loud);
     assert.deepEqual(said, [c.loud], id);
+  }
+});
+
+test('weapons with dedicated card art resolve to existing files', () => {
+  assert.ok(WEAPON_ART_IMAGES.emberblade, 'Emberblade has its own wide-screen weapon card art');
+  for (const id of Object.keys(WEAPON_ART_IMAGES)) {
+    const url = cardImage(id);
+    assert.ok(url, `${id}: cardImage resolves`);
+    assert.ok(existsSync(fileURLToPath(url)), `${id}: asset file exists`);
   }
 });

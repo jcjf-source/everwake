@@ -10,6 +10,8 @@ import { WORLD } from '../../src/data/expeditionTuning.js';
 import { createGame, createTurnSystem } from '../../src/core/game.js';
 import { createCombatReactions, startBattle } from '../../src/systems/battleFlow.js';
 import { inSanctuaryWard, siteGuards } from '../../src/systems/enemies.js';
+import { useSite } from '../../tests/helpers/interior.js';
+import { sceneEvent } from '../../src/systems/sites.js';
 import { insideLayout } from '../../src/systems/interior.js';
 import { serializeGame } from '../../src/systems/persistence.js';
 import { SAVE_KEY } from '../../src/systems/saveSlot.js';
@@ -92,11 +94,33 @@ function fight(types, turn) {
   return g;
 }
 
+/** Go through a chamber's own fight option so reloading resumes a battle inside the site. */
+function insideFight(type) {
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  for (const site of world.pois) {
+    if (site.type !== type) continue;
+    const stand = hexNeighbors(site).find((h) => world.isWalkable(h) && !inSanctuaryWard(world, h));
+    if (!stand) continue;
+    const g = outAt(stand, { known: SIGHT_RADIUS });
+    for (const e of siteGuards(g, site)) g.enemies.kill(e);
+    if (!useSite(turns, g, site).ok || !g.scene) continue;
+    const option = sceneEvent(g).options.findIndex((o) => !o.requires && o.outcomes.length === 1 && o.outcomes[0].effects.some((e) => 'battle' in e));
+    if (option >= 0 && turns.perform(g, { type: 'eventChoose', option }).ok && g.battle) return pack(g);
+  }
+  throw new Error(`could not find a fight inside a ${type}`);
+}
+
 const UP = `!document.querySelector('dialog[open]') && !!document.querySelector('canvas.gl-layer')`;
 const FIGHT = `!!document.getElementById('battle-dialog')?.open`;
 const INSIDE = `String(document.getElementById('player-status')?.textContent ?? '').startsWith('Inside ') && document.getElementById('cave-veil')?.hidden !== false`;
 const idle = (n, ms = 50) => Array.from({ length: n }, () => ({ ms }));
-const press = (id, times) => async (s) => { for (let i = 0; i < times; i++) await s.ev(`(document.getElementById('${id}')?.click(), 1)`); };
+// Apply a burst of button presses in one browser task. A repaint halfway
+// through zooming can leave different ground in the padded shadow map.
+const press = (id, times) => (s) => s.ev(`(() => {
+  const button = document.getElementById('${id}');
+  for (let i = 0; i < ${times}; i++) button.click();
+  return 1;
+})()`);
 /** A finger dragging the map in a wobbly loop, through the page's own pointer events. */
 const drag = (n, w = 390, h = 844) => {
   const at = (i) => ({ x: w / 2 + Math.sin(i / 4) * w * 0.28, y: h * 0.45 + Math.cos(i / 4) * h * 0.1 });
@@ -113,6 +137,14 @@ const walk = (dx, dy, n) => {
 
 
 const basic = (kind) => (s) => s.ev(`(document.querySelector('#battle-dialog button[data-key="basic${kind}"], #battle-dialog button[data-key="${kind}"]')?.click(), 1)`);
+const openingAttack = () => [
+  { ms: 1500 }, ...idle(3),
+  { kind: 'attack', do: async (s) => {
+    await basic('attack')(s);
+    if (!await s.ev(`!!document.querySelector('#battle-bar .battle-act--attack[data-taken]')`)) throw new Error('Opening attack did not land');
+  } },
+  ...Array.from({ length: 24 }, () => ({ ms: 32, kind: 'attack' })),
+];
 const tier = (t) => (s) => s.ev(`(document.querySelector('button[data-quality="${t}"]').click(), 1)`);
 const lose = (on) => async (s) => { await s.ev(`(() => { const c = document.querySelector('canvas.gl-layer'); const gl = c.getContext('webgl2'); window.__lose ??= gl.getExtension('WEBGL_lose_context'); __lose.${on ? 'loseContext' : 'restoreContext'}(); return 1; })()`); await s.wait(600); };
 const phone = 'quality=balanced';
@@ -128,6 +160,8 @@ export const SCENES = {
   low: { about: 'in the wood on Low', save: () => pack(outAt(wood())), query: 'quality=low&weather=rain', ready: UP, frames: [...idle(5, 70), ...drag(6)] },
   cave: { about: 'inside a cave', save: () => pack(within('cave', 1)), query: phone, ready: INSIDE, frames: [...idle(10), ...drag(8), ...idle(3)] },
   ruin: { about: 'inside a great ruin', save: () => pack(within('ruins', 2, true)), query: phone, ready: INSIDE, frames: [...idle(10), ...drag(8), ...idle(3)] },
+  cavefight: { about: 'an attack in a cave', save: () => insideFight('cave'), query: phone, ready: FIGHT, frames: openingAttack() },
+  ruinfight: { about: 'an attack in a ruin', save: () => insideFight('ruins'), query: phone, ready: FIGHT, frames: openingAttack() },
   battle: { about: 'a fight with three', save: () => pack(fight(['skeleton', 'boar', 'wolf'])), query: phone, ready: FIGHT, frames: [{ ms: 1500 }, ...idle(14, 50)] },
   cairn: { about: 'the sanctuary in the round', save: () => pack(home()), query: phone, ready: UP,
     before: async (s) => { await s.ev(`(document.querySelector('#context-actions button.hud-button--return').click(), 1)`); if (!(await s.until(() => s.ev(`!!document.querySelector('#sanctuary-dialog[open][data-cairn]')`), 40000, 200))) throw new Error('the Cairn did not come up'); },

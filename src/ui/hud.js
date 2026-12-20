@@ -465,8 +465,10 @@ export function createHud(el, handlers) {
     /** Disable zoom buttons at the zoom limits so they never do nothing silently. */
     showZoom(cam) {
       const eps = 1e-6;
-      el.zoomIn.disabled = cam.zoom >= cam.maxZoom - eps;
-      el.zoomOut.disabled = cam.zoom <= cam.minZoom + eps;
+      const atMax = cam.zoom >= cam.maxZoom - eps;
+      const atMin = cam.zoom <= cam.minZoom + eps;
+      if (el.zoomIn.disabled !== atMax) el.zoomIn.disabled = atMax;
+      if (el.zoomOut.disabled !== atMin) el.zoomOut.disabled = atMin;
     },
   };
 }

@@ -535,7 +535,7 @@ function around(h, n) {
 /** A landmark's own light, as a figure carries one (landmarkSites.js). */
 const landmarkLight = (m) => ({ light: LANDMARKS[m.key].light });
 
-export function mapFigures(frame) {
+export function mapFigures(frame, candidates = frame.cells) {
   const { view, cells } = frame;
   const at = modelsAt(view.size);
   const stateAt = frame.fog ? frame.fog.stateAt : () => FOG.VISIBLE;
@@ -550,7 +550,7 @@ export function mapFigures(frame) {
   /** `figure`, lit if it is in reach. */
   const reach = (figure, on) => (on ? { ...figure, bright: figure.bright * IN_REACH.bright, tint: IN_REACH.tint } : figure);
 
-  for (const h of cells) {
+  for (const h of candidates) {
     const st = stateAt(h);
     if (st === FOG.UNKNOWN) continue;
     const veil = st === FOG.REMEMBERED ? REMEMBERED_VEIL : 0;

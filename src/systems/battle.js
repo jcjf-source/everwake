@@ -754,7 +754,7 @@ function buildBattle(state) {
    * `bonus`: the card's own, or what it strikes the others with (`attack.others`).
    */
   const specOf = (c, bonus = c.attack.bonus) => ({
-    bonus: bonus + (c.attack.block ? player.block : 0) + (followsUp(c) ? c.followUp.bonus ?? 0 : 0), hits: c.attack.hits, pierce: !!c.pierce, spell: !!c.attack.spell, sunder: !!c.sunder,
+    bonus: bonus + (c.attack.block ? player.block : 0) + (followsUp(c) ? c.followUp.bonus ?? 0 : 0), hits: c.attack.hits, pierce: !!c.pierce, spell: !!c.attack.spell, sunder: !!c.sunder, ignoreUnbowed: !!c.ignoreUnbowed,
     ifBleeding: c.ifBleeding, ifExposed: c.ifExposed, ifBurning: c.ifBurning,
   });
 
@@ -877,17 +877,17 @@ function buildBattle(state) {
   };
 
   /** `e` takes `damage`: the `first` event, then `battleEnemyDown` (with its loot) if it falls, or `battleEnemyRises` if it gets up again. */
-  function wound(e, damage, first) {
+  function wound(e, damage, first, { ignoreUnbowed = false } = {}) {
     // An earlier splash or Embers burst may already have killed this target.
     if (e.health <= 0) return [];
     const def = ENEMY_TYPES[e.type];
     const phase = phaseOf(def, e.health, e.maxHealth);
     const floor = floorOf(e);
     // An unbowed one (data/enemies.js `unbowed`) loses at most that much a round: what it has lost since your turn began counts.
-    const room = def.unbowed ? Math.max(0, def.unbowed - e.hurt) : Infinity;
+    const room = !ignoreUnbowed && def.unbowed ? Math.max(0, def.unbowed - e.hurt) : Infinity;
     const lost = Math.min(e.health - floor, Math.max(0, damage), room);
     e.health -= lost;
-    e.hurt = cap(e.hurt + lost);
+    if (!ignoreUnbowed) e.hurt = cap(e.hurt + lost);
     const held = lost < damage && (floor > 0 || lost === room);
     const capped = lost === room && lost < damage;
     const events = [{
@@ -936,7 +936,7 @@ function buildBattle(state) {
     // (A thick hide's block is taken up as the blow lands: what the blow doesn't use stays until its turn.)
     if (!spec.pierce) e.block = Math.max(0, e.block + (blow.hide ?? 0) - blow.blocked);
     if (!again) e.struck = cap((e.struck ?? 0) + 1);
-    const events = wound(e, blow.damage, { type: 'battleStrike', card, ...bar, id: e.id, enemy: e.type, ...blow });
+    const events = wound(e, blow.damage, { type: 'battleStrike', card, ...bar, id: e.id, enemy: e.type, ...blow }, { ignoreUnbowed: spec.ignoreUnbowed });
     // One that drinks light (data/enemies.js `trait`): a spell that strikes it and leaves it standing feeds it, once a play.
     const t = ENEMY_TYPES[e.type].trait;
     if (spec.spell && !again && t?.id === 'drinksLight' && e.health > 0) {

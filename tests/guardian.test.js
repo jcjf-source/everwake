@@ -311,6 +311,26 @@ test('a keeper held to its cap digs in, once a round, and hits harder for the re
   assert.equal(W.unbowedRage, undefined);
 });
 
+test('The Unmaking ignores Unbowed without triggering Rage or spending the round cap, while keeping phase floors', () => {
+  // Against an Iron-keeper (unbowed 22), The Unmaking+ (24) deals full damage even after Unbowed is spent, and does not trigger unbowedRage.
+  const K = ENEMY_TYPES.ironKeeper;
+  const fresh = createBattle({ seedNumber: 4242, origin: O, player: you({ cards: { unmaking: 4 }, honed: ['unmaking'] }), enemies: [{ id: 1, type: 'ironKeeper', home: hex(5, 3) }] });
+  const r = play(fresh, 'unmaking');
+  assert.equal(of(r, 'battleStrike')[0].damage, 24);
+  assert.equal(of(r, 'battleStrike')[0].unbowed, undefined);
+  assert.equal(foe(fresh).health, K.health - 24);
+  assert.equal(foe(fresh).hurt, 0, 'Unmaking does not spend the round Unbowed cap');
+  assert.equal(of(r, 'battleEnemyRoar').length, 0, 'Unmaking does not trigger unbowedRage');
+
+  // Even after the Stair-warden has already lost its full Unbowed cap this round, The Unmaking still lands (up to the phase floor).
+  const b = createBattle({ seedNumber: 4242, origin: O, player: you({ attack: 900, cards: { unmaking: 4 } }), enemies: [{ id: 1, type: 'stairWarden', home: hex(5, 3), health: TOP[1] }] });
+  strike(b);
+  assert.equal(foe(b).hurt, W.unbowed);
+  const afterCap = play(b, 'unmaking');
+  assert.equal(of(afterCap, 'battleStrike')[0].damage, 18);
+  assert.equal(foe(b).health, TOP[1] - W.unbowed - 18);
+});
+
 test('a country’s lord keeps its two phases as they were: nothing stops at a threshold, and what it shows is carried out', () => {
   const type = 'greymane';
   const b = createBattle({ seedNumber: 4242, origin: O, player: you({ attack: 80 }), enemies: [{ id: 1, type, home: hex(5, 3) }] });
