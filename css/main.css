@@ -464,6 +464,33 @@ body:has(> :is(.battle-dialog, .sanctuary-dialog)[open]) > .app { visibility: hi
 [data-poi="chest"] { --poi: rgb(214, 176, 96); }
 [data-poi="shrine"] { --poi: rgb(160, 214, 206); }
 [data-poi="cave"] { --poi: rgb(132, 124, 116); }
+/* A beast's card (ui/enemyText.js enemyCard): its edge in the colour of blood. */
+[data-poi="enemy"] { --poi: rgb(196, 104, 88); }
+/*
+ * …and small at every width, so it hides little of the map: one row of its name, how the fight reads and its
+ * tags, and a sword to press (ui/hud.js iconOnly). (Specific enough to win over the narrow screens' card rules.)
+ */
+.place-card[data-poi="enemy"] {
+  flex-direction: row;
+  align-items: center;
+  width: auto;
+  max-width: min(22rem, calc(100vw - var(--tap) - 3.4rem));
+  gap: 0.75rem;
+  padding: 0.35rem 0.4rem 0.35rem 0.75rem;
+}
+.place-card[data-poi="enemy"] .place-card__kicker { display: none; }
+.place-card[data-poi="enemy"] .place-card__title { margin: 0; font-size: var(--fs-m); line-height: 1.15; }
+.place-card[data-poi="enemy"] .place-card__lines { margin-top: 0.1rem; }
+.place-card[data-poi="enemy"] .place-card__tags { margin-top: 0.25rem; }
+.place-card[data-poi="enemy"] .place-card__action { flex-direction: row; }
+.place-card[data-poi="enemy"] .place-card__action .hud-button--main.hud-button--icon-only {
+  flex: none;
+  width: calc(var(--tap) + 0.4rem);
+  min-height: calc(var(--tap) + 0.4rem);
+  padding: 0;
+  justify-content: center;
+}
+.hud-button--icon-only .hud-button__icon { width: 2.5rem; height: 2.5rem; --res: rgb(196, 104, 88); }
 .hud-button__where { color: var(--gold-hi); font-size: 0.95em; }
 /* Use an item: the item's dot. */
 .hud-button--use::before {

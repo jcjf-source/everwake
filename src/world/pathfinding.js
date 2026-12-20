@@ -11,7 +11,7 @@
  * heuristic (straighter towards the goal) and then by insertion order, and
  * neighbours are expanded in fixed DIRECTIONS order.
  */
-import { hexDistance, hexKey, hexNeighbors } from './hex.js';
+import { DIRECTIONS, hexDistance } from './hex.js';
 
 /**
  * @typedef {{ q: number, r: number }} Hex
@@ -20,6 +20,9 @@ import { hexDistance, hexKey, hexNeighbors } from './hex.js';
  */
 
 const passable = (c) => typeof c === 'number' && c >= 1 && Number.isFinite(c);
+const KEY_BIAS = 33554432; // 2^25
+const KEY_SPAN = 67108864; // 2^26 (safe integer for |q|,|r| < 2^25)
+const numKey = (q, r) => (q + KEY_BIAS) * KEY_SPAN + (r + KEY_BIAS);
 
 /**
  * @param {Hex} start
@@ -36,17 +39,19 @@ export function findPath(start, goal, { costOf, minCost = 1, maxExpanded = Infin
   if (start.q === goal.q && start.r === goal.r) return { found: true, path: [start], cost: 0, expanded: 0 };
   if (!passable(costOf(goal))) return { found: false, reason: 'blocked', expanded: 0 };
 
-  const startKey = hexKey(start);
-  const goalKey = hexKey(goal);
+  const startKey = numKey(start.q, start.r);
+  const goalKey = numKey(goal.q, goal.r);
   const g = new Map([[startKey, 0]]);
   const cameFrom = new Map();
   const nodes = new Map([[startKey, start]]);
   const closed = new Set();
   const heap = new MinHeap();
   let seq = 0;
-  heap.push({ f: hexDistance(start, goal) * minCost, h: hexDistance(start, goal), seq: seq++, key: startKey });
+  const h0 = hexDistance(start, goal);
+  heap.push({ f: h0 * minCost, h: h0, seq: seq++, key: startKey });
 
   let expanded = 0;
+  const probe = { q: 0, r: 0 };
   while (heap.size > 0) {
     const { key } = heap.pop();
     if (closed.has(key)) continue; // stale entry superseded by a cheaper one
@@ -55,19 +60,28 @@ export function findPath(start, goal, { costOf, minCost = 1, maxExpanded = Infin
     if (++expanded > maxExpanded) return { found: false, reason: 'limit', expanded };
 
     const current = nodes.get(key);
+    const cq = current.q;
+    const cr = current.r;
     const gCurrent = g.get(key);
-    for (const n of hexNeighbors(current)) {
-      const nk = hexKey(n);
+    for (let i = 0; i < 6; i++) {
+      const d = DIRECTIONS[i];
+      const nq = cq + d.q;
+      const nr = cr + d.r;
+      const nk = numKey(nq, nr);
       if (closed.has(nk)) continue;
-      const step = costOf(n);
+      probe.q = nq;
+      probe.r = nr;
+      const step = costOf(probe);
       if (!passable(step)) continue;
       const tentative = gCurrent + step;
       const known = g.get(nk);
       if (known !== undefined && tentative >= known) continue;
       g.set(nk, tentative);
       cameFrom.set(nk, key);
-      nodes.set(nk, n);
-      const h = hexDistance(n, goal);
+      nodes.set(nk, { q: nq, r: nr });
+      const dq = nq - goal.q;
+      const dr = nr - goal.r;
+      const h = (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2;
       heap.push({ f: tentative + h * minCost, h, seq: seq++, key: nk });
     }
   }

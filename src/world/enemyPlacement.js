@@ -39,10 +39,10 @@ import { pickWeighted, lootItems, lootCard } from '../data/items.js';
 import { resolveGear, rollGear, rollLegendary, LEGENDARY_ODDS } from '../data/gearLoot.js';
 import { rankOf } from '../data/elites.js';
 import { hexDistance, hexNeighbor } from './hex.js';
-import { countryDef, countryOfLord } from '../data/countries.js';
+import { COUNTRIES, countryDef, countryOfLord } from '../data/countries.js';
 
 /** Bump when placement output changes (a golden test guards it). */
-export const ENEMY_LAYOUT_VERSION = 12; // 12: more beasts the further out, and packs. 11: each country's own beasts, and the lords in their lairs. 10: no warden husk holds a ruin in the Inner Wilds. 9: sparser resource nodes (POI layout 10). 8: the three keepers of the stair's seals, each in a fallen keep. 7: every great ruin held. 6: guards follow the denser sites (POI layout 7). 2: adders, crows, bears, wisps and warden husks. 3: none near the pass. 4: guards at every kind of site. 5: the sanctuary by the south-west wall
+export const ENEMY_LAYOUT_VERSION = 13; // 13: one keep in each Mid Wilds country, which keeper holds which by seed. 12: more beasts the further out, and packs. 11: each country's own beasts, and the lords in their lairs. 10: no warden husk holds a ruin in the Inner Wilds. 9: sparser resource nodes (POI layout 10). 8: the three keepers of the stair's seals, each in a fallen keep. 7: every great ruin held. 6: guards follow the denser sites (POI layout 7). 2: adders, crows, bears, wisps and warden husks. 3: none near the pass. 4: guards at every kind of site. 5: the sanctuary by the south-west wall
 
 /** Cell size in hexes (axial). */
 export const CELL = 8;
@@ -86,7 +86,8 @@ export function placeEnemies(seedNumber, ctx) {
   const guards = [];
   const held = new Set();
   // The keeps the keepers of the stair's seals hold (`keeperSites`): `"q,r"` → the keeper's type.
-  const keeps = new Map(keeperSites(seedNumber, ctx).map((p, i) => [`${p.q},${p.r}`, KEEPER_IDS[i]]));
+  const types = keeperTypes(seedNumber);
+  const keeps = new Map(keeperSites(seedNumber, ctx).map((p, i) => [`${p.q},${p.r}`, types[i]]));
   for (const p of ctx.pois) {
     // A lair is held by its country's lord, always.
     if (p.type === 'lair') {
@@ -196,11 +197,14 @@ export function placeEnemies(seedNumber, ctx) {
 /**
  * The keeps of the keepers of the stair's seals: up to KEEPER_IDS.length of
  * the world's great ruins, KEEPERS.from hexes or more from the sanctuary and
- * with free ground beside them, in order of distance from the sanctuary (so
- * the first keeper's is the nearest). None in a world with no pass. They are
- * chosen in a seeded order, each at least KEEPERS.spacing from those chosen
- * before it; where the land holds too few so far apart, the spacing is
- * halved until three are found or it reaches nothing.
+ * with free ground beside them: one in each Mid Wilds country, the countries
+ * in a seeded order, so the first is the keep whose country is open from the
+ * start (data/expeditionTuning.js SEALED). None in a world with no pass.
+ * Each is the first in a seeded order of its country's ruins at least
+ * KEEPERS.spacing from those chosen before it; a country with none is made
+ * up from any other ruin, the Mid Wilds' first. Where the land holds too few so far apart, the
+ * spacing is halved until three are found or it reaches nothing. The
+ * keeper of each, in the same order, is `keeperTypes`'s.
  * @param {number} seedNumber
  * @param {{ pois: ReadonlyArray<object>, sanctuary: {q:number,r:number}, pass?: object | null }} ctx the placement's context, or a world
  * @returns {Array<{ q: number, r: number }>} the keeps' ruins (the world's own POI objects)
@@ -217,16 +221,38 @@ export function keeperSites(seedNumber, ctx) {
   });
   const ruins = ctx.pois.filter((p) => p.great && far(p) >= KEEPERS.from && open(p))
     .sort((a, b) => hashInts(s, a.q, a.r, 90) - hashInts(s, b.q, b.r, 90) || a.r - b.r || a.q - b.q);
+  const countryOf = (p) => ctx.tileAt(p)?.country ?? null;
+  // One keep in each Mid Wilds country, the countries in the seed's order (the first is the one open from the
+  // start: data/expeditionTuning.js SEALED); then, where a country has no great ruin, any other, as far apart as the land allows.
+  const mids = COUNTRIES.filter((c) => c.tier === 'mid').map((c, i) => ({ id: c.id, roll: hashInts(s, i, 91) }))
+    .sort((a, b) => a.roll - b.roll || (a.id < b.id ? -1 : 1)).map((c) => c.id);
+  const held = mids.filter((id) => ruins.some((r) => countryOf(r) === id)).slice(0, KEEPER_IDS.length);
+  const want = Math.min(KEEPER_IDS.length, ruins.length);
+  // (Made up from the Mid Wilds before the Deep Frontier: a keep there is open sooner.)
+  const nearestTierFirst = [...ruins].sort((a, b) => tierIndexAt(far(a)) - tierIndexAt(far(b)));
   let picked = [];
   for (let spacing = KEEPERS.spacing; ; spacing = Math.floor(spacing / 2)) {
     picked = [];
-    for (const p of ruins) {
-      if (picked.length >= KEEPER_IDS.length) break;
-      if (picked.every((o) => hexDistance(o, p) >= spacing)) picked.push(p);
+    const apart = (p) => !picked.includes(p) && picked.every((o) => hexDistance(o, p) >= spacing);
+    for (const id of held) {
+      const p = ruins.find((r) => countryOf(r) === id && apart(r));
+      if (p) picked.push(p);
     }
-    if (picked.length >= Math.min(KEEPER_IDS.length, ruins.length) || spacing === 0) break;
+    // (Every Mid Wilds country with a great ruin keeps one first; only then are the rest made up.)
+    if (picked.length < held.length && spacing > 0) continue;
+    for (const p of nearestTierFirst) {
+      if (picked.length >= want) break;
+      if (apart(p)) picked.push(p);
+    }
+    if (picked.length >= want || spacing === 0) break;
   }
-  return picked.sort((a, b) => far(a) - far(b) || a.r - b.r || a.q - b.q);
+  return picked;
+}
+
+/** Which keeper holds each of `keeperSites`'s keeps, in its order: KEEPER_IDS in the seed's order. */
+export function keeperTypes(seedNumber) {
+  const s = (seedNumber ^ SALT) >>> 0;
+  return KEEPER_IDS.map((id, i) => ({ id, roll: hashInts(s, i, 92) })).sort((a, b) => a.roll - b.roll || (a.id < b.id ? -1 : 1)).map((k) => k.id);
 }
 
 /**

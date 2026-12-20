@@ -12,7 +12,8 @@ import { hexDistance, hexEquals, hexNeighbors } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
 import { ENEMY_TYPES, ownNumbers } from '../src/data/enemies.js';
 import { GUARD, GUARD_FROM, SITE_GUARDS, validateSiteGuards } from '../src/data/guards.js';
-import { WAKE } from '../src/data/expeditionTuning.js';
+import { SEALED, WAKE } from '../src/data/expeditionTuning.js';
+import { sealedFoe } from '../src/systems/keepers.js';
 import { createGame, createTurnSystem } from '../src/core/game.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { enemyIntent, siteGuards } from '../src/systems/enemies.js';
@@ -39,7 +40,10 @@ const roundTrip = (game) => restoreGame(JSON.parse(JSON.stringify(serializeGame(
 function atHeldSite(pick = () => true) {
   const game = createGame(world);
   const turns = createTurnSystem({ reactions: createCombatReactions() });
-  for (const guard of game.enemies.list.filter((e) => e.site && pick(e))) {
+  // (On open ground where there is one, and not a keeper or a lord: sealed ground's guards are tests/sealedGround.test.js's.)
+  const open = (e) => !sealedFoe(game, e) && !ownNumbers(e.type);
+  const held = game.enemies.list.filter((e) => e.site && pick(e));
+  for (const guard of [...held.filter(open), ...held.filter((e) => !open(e))]) {
     const stand = hexNeighbors(guard.site).find((h) => world.isWalkable(h) && !game.enemies.at(h) && !world.poiAt(h)
       && !['shallowWater', 'deepWater'].includes(world.tileAt(h).terrain) && hexDistance(h, world.sanctuary) >= 3);
     if (!stand) continue;
@@ -83,7 +87,7 @@ test('guards are part of the world: beside their site, stronger than their kind,
     const t = tierDefOf(big, e.home);
     tiers.add(t.id);
     if (!e.elite) assert.equal(e.maxHealth, Math.round((ENEMY_TYPES[e.type].health + t.health) * GUARD.health));
-    assert.equal(enemyAttackOf(game, e), ENEMY_TYPES[e.type].attack + t.damage + GUARD.attack);
+    assert.equal(enemyAttackOf(game, e), ENEMY_TYPES[e.type].attack + t.damage + GUARD.attack + (sealedFoe(game, e) ? SEALED.damage : 0));
   }
   assert.deepEqual([...tiers].sort(), ['deep', 'inner', 'mid']);
   const roaming = game.enemies.list.filter((e) => !e.site);
@@ -175,7 +179,8 @@ test('using a held site starts the fight with its guard: nothing of the site is 
 });
 
 test('flee, and the guard holds again, hurt; beat it, and the site is yours to use', () => {
-  const { game, turns, guard, site } = atHeldSite();
+  // (Not an elite: a warded one's block would take the one blow.)
+  const { game, turns, guard, site } = atHeldSite((e) => !e.elite);
   const at = { q: site.q, r: site.r };
   turns.perform(game, { type: 'interact', at });
   assert.ok(turns.perform(game, { type: 'battleBasic', kind: 'attack', target: guard.id }).ok);

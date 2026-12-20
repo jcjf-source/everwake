@@ -22,6 +22,7 @@ import { describeEvents } from '../src/ui/clockText.js';
 import * as WT from '../src/ui/wakeText.js';
 import { asciiGame } from './helpers/asciiMap.js';
 import { winBattle, fleeBattle } from './helpers/battle.js';
+import { ITEMS } from '../src/data/items.js';
 
 const MAP = [
   'S . . . . . . . . . . . . . . . .',
@@ -214,7 +215,7 @@ test('past Breaking the land hurts: travel costs health, and at 0 the Wake bring
   assert.equal(calm.events.some((e) => e.type === 'wakeHurt'), false);
 });
 
-test('at Breaking a find table gives twice as much', () => {
+test('at Breaking a find table gives twice as much (up to what can be carried)', () => {
   const found = (wake) => {
     const { game, world, turns } = setup();
     findsOnly(game); // the find table, not the chest's event (W08)
@@ -233,7 +234,10 @@ test('at Breaking a find table gives twice as much', () => {
   const plain = found(99);
   const doubled = found(100);
   assert.ok(Object.keys(plain).length > 0, 'the chest holds something');
-  assert.deepEqual(doubled, Object.fromEntries(Object.entries(plain).map(([id, n]) => [id, 2 * n])));
+  // (Never past a healing item's carry: no more potions than the pack holds.)
+  const carry = (id) => ITEMS[id]?.carry ?? Infinity;
+  assert.deepEqual(doubled, Object.fromEntries(Object.entries(plain).map(([id, n]) => [id, Math.max(n, Math.min(2 * n, carry(id)))])));
+  assert.ok(Object.entries(doubled).every(([id, n]) => n <= Math.max(carry(id), plain[id])), 'nothing past what can be carried');
 });
 
 test('from Restless (counting the site\'s own Wake), opening a site brings an extra enemy beyond sight', () => {

@@ -30,10 +30,15 @@
  *                 walked there, the chambers opened and a ruin's optional room plan), or null on the map (format 45)
  *   }
  *
- * **No compatibility while the game is early:** only SAVE_VERSION loads.
- * Any other version is refused with a reason, and the player starts a new
- * world. A task that changes what is saved bumps the version and changes
- * the format freely.
+ * **Older saves are carried over, not converted:** only SAVE_VERSION loads
+ * as it is. A save from CARRY_FROM up keeps the wanderer's progress, pack,
+ * pouch and relics, and its world is laid out anew from the seed
+ * (systems/saveCarry.js): the carried game is saved in this version's form
+ * and loaded with every check below, and the result says `carried`. Any
+ * other version is refused with a reason. A task that changes what is saved
+ * bumps the version and changes the format freely, but one that changes the
+ * form of `progress` or the pack must convert it in saveCarry.js or raise
+ * CARRY_FROM.
  *
  * **Checks** are there so a damaged save can't crash the game, not to
  * prove it is a game that could have happened: every part rebuilds through
@@ -98,9 +103,10 @@ import { groundOf } from './tools.js';
 import { wandererProblem } from './wanderer.js';
 import { BACKGROUND_BY_ID } from '../data/wanderer.js';
 import { QUEST_IDS } from './quests.js';
+import { CARRY_FROM, carryGame } from './saveCarry.js';
 
 export const SAVE_FORMAT = 'everwake-save';
-export const SAVE_VERSION = 50; // 50: the countries' creatures and packs (enemy layout 12; a saved fight: battle save 16). 49: the countries (progress.countries, .trophies, expedition.lands; worlds are laid out anew). 48: a ruin's gates and winch, a cave's sleeper (interior.raised, .woken; their scenes carry `nook`; interior layouts 2). 47: a cave or ruin can come down behind the wanderer (interior.collapse: [fallen, wait, ended], or null). 46: ruins are walked as caves are (a ruin's scene opens in its first room; the journal's `caveWalked` is `interiorWalked`). 45: caves are walked (interior: where the wanderer is inside one, or null; a cave's scene opens in its first chamber, not at its mouth). 44: the keepers of the stair's seals (enemy layout 8: three great ruins are held by a keeper; their keeps are pinned from the first day; a saved roster would not match). 43: every set of remains is kept (progress.remains is a list), the Wake boost and insight made safe at waystones (tally.boost, .secured, .securedOf; a report's insight.wake and .secured). 42: Heartfall (progress.hearts, expedition.heart, a Heart with the remains; a field's heart is spent by lifting its Heart, not by opening its scene, and its scenes changed). 41: Sidestep is Dodge, for 2 energy (a saved fight: battle save 15; the card's id changed). 40: loot that changes what you do (a saved fight: battle save 14; gear rolls riders and links, rarity by what a piece carries, legendaries, Kindled techniques: what an unopened chest or an elite leaves changed). 39: Glow and weapon skills (a saved fight: battle save 13; the sword's Cleave, the hatchet's Chop and the spear's Set the Spear leave their decks). 38: the bar and two cards (a saved fight: battle save 12; decks of 3 staples; firstEnergy is firstQuick). 37: a new wanderer's first quests (progress.quests). 36: the December review (lone beasts retuned and given traits, the terms of a fight, spoils by fight, the trade, hearts): a saved fight, roster or scene would not match. 35: enemies retuned (longer fights) and champions kept from some pairs: a saved fight or roster would not match. 34: waystones attune on first touch, Wayfarer, the nearest to the pass in the tally and reports. 33: a defeat banks half its insight and leaves the rest with the remains (progress.remains.insight; a report's insight.banked, which the Company's Ledger counts; tally.recovered). 32: the wanderer (progress.wanderer, player.background). 31: off-hand pieces and charms in the gear rolls. 30: gear rolled with affixes in chests, ruins and enemies' loot (what an unopened one holds changed). 29: the sanctuary by the south-west wall, and the tiers and waystones that follow from it
+export const SAVE_VERSION = 51; // 51: sealed ground (enemy layout 13: one keep in each Mid Wilds country, its keeper by seed; a saved fight: battle save 18, an enemy's `sealed`). 50: the countries' creatures and packs (enemy layout 12; a saved fight: battle save 16). 49: the countries (progress.countries, .trophies, expedition.lands; worlds are laid out anew). 48: a ruin's gates and winch, a cave's sleeper (interior.raised, .woken; their scenes carry `nook`; interior layouts 2). 47: a cave or ruin can come down behind the wanderer (interior.collapse: [fallen, wait, ended], or null). 46: ruins are walked as caves are (a ruin's scene opens in its first room; the journal's `caveWalked` is `interiorWalked`). 45: caves are walked (interior: where the wanderer is inside one, or null; a cave's scene opens in its first chamber, not at its mouth). 44: the keepers of the stair's seals (enemy layout 8: three great ruins are held by a keeper; their keeps are pinned from the first day; a saved roster would not match). 43: every set of remains is kept (progress.remains is a list), the Wake boost and insight made safe at waystones (tally.boost, .secured, .securedOf; a report's insight.wake and .secured). 42: Heartfall (progress.hearts, expedition.heart, a Heart with the remains; a field's heart is spent by lifting its Heart, not by opening its scene, and its scenes changed). 41: Sidestep is Dodge, for 2 energy (a saved fight: battle save 15; the card's id changed). 40: loot that changes what you do (a saved fight: battle save 14; gear rolls riders and links, rarity by what a piece carries, legendaries, Kindled techniques: what an unopened chest or an elite leaves changed). 39: Glow and weapon skills (a saved fight: battle save 13; the sword's Cleave, the hatchet's Chop and the spear's Set the Spear leave their decks). 38: the bar and two cards (a saved fight: battle save 12; decks of 3 staples; firstEnergy is firstQuick). 37: a new wanderer's first quests (progress.quests). 36: the December review (lone beasts retuned and given traits, the terms of a fight, spoils by fight, the trade, hearts): a saved fight, roster or scene would not match. 35: enemies retuned (longer fights) and champions kept from some pairs: a saved fight or roster would not match. 34: waystones attune on first touch, Wayfarer, the nearest to the pass in the tally and reports. 33: a defeat banks half its insight and leaves the rest with the remains (progress.remains.insight; a report's insight.banked, which the Company's Ledger counts; tally.recovered). 32: the wanderer (progress.wanderer, player.background). 31: off-hand pieces and charms in the gear rolls. 30: gear rolled with affixes in chests, ruins and enemies' loot (what an unopened one holds changed). 29: the sanctuary by the south-west wall, and the tiers and waystones that follow from it
 
 /** The widest sight a player can have (base plus every Cartographer level, Wayfinder, and Mountain vantage). */
 const MAX_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer')) + 3;
@@ -150,7 +156,7 @@ export function serializeGame(game, { savedAt = new Date().toISOString() } = {})
 
 /**
  * Parse saved text and restore it (restoreGame). Never throws.
- * @returns {{ ok: true, game: object, savedAt: string | null } | { ok: false, error: string }}
+ * @returns {{ ok: true, game: object, savedAt: string | null, carried?: object } | { ok: false, error: string }}
  */
 export function parseSave(text, opts) {
   let data;
@@ -164,7 +170,8 @@ export function parseSave(text, opts) {
 
 /**
  * Check a save and rebuild the game from it. Never throws, never
- * half-applies.
+ * half-applies. A save from an older version that can be carried over
+ * (systems/saveCarry.js) comes back with `carried: { from, dropped, keepers }`.
  */
 export function restoreGame(data, { radius, makeWorld = createWorld }) {
   try {
@@ -307,7 +314,9 @@ function restore(data, radius, makeWorld) {
   const fail = (error) => ({ ok: false, error });
   if (!isPlain(data) || data.format !== SAVE_FORMAT) return fail('this is not an Everwake save');
   if (data.version !== SAVE_VERSION) {
-    return fail(`the save is from another version of Everwake (save format ${data.version}, this one reads ${SAVE_VERSION}); start a new world`);
+    const refused = `the save is from another version of Everwake (save format ${data.version}, this one reads ${SAVE_VERSION}); start a new world`;
+    if (!isInt(data.version, CARRY_FROM, SAVE_VERSION - 1)) return fail(refused);
+    return carry(data, radius, makeWorld, refused);
   }
 
   const w = data.world;
@@ -407,6 +416,24 @@ function restore(data, radius, makeWorld) {
   }
   game.memory.showSight(player.position, data.sight);
   return { ok: true, game, savedAt: typeof data.savedAt === 'string' ? data.savedAt : null };
+}
+
+/**
+ * An older save carried over (systems/saveCarry.js): its world laid out anew, the game built there saved in this
+ * version's form and restored with every check. Refused, with why, where that can't be done.
+ */
+function carry(data, radius, makeWorld, refused) {
+  const fail = (why) => ({ ok: false, error: `${refused} (it could not be carried over: ${why})` });
+  const w = data.world;
+  const seed = isPlain(w) ? normalizeSeed(w.seed) : { ok: false };
+  if (!seed.ok || seed.seed !== w.seed) return fail('its world seed is not valid');
+  if (w.radius !== radius) return fail(`its map size ${w.radius} is not this version's ${radius}`);
+  const world = makeWorld(seed.seed, radius);
+  if (!isHex(w.sanctuary) || !hexEquals(w.sanctuary, world.sanctuary)) return fail('its sanctuary has moved');
+  const built = carryGame(data, world);
+  if (!built.ok) return fail(built.error);
+  const r = restore(serializeGame(built.game, { savedAt: typeof data.savedAt === 'string' ? data.savedAt : undefined }), radius, () => world);
+  return r.ok ? { ...r, carried: built.carried } : fail(r.error);
 }
 
 /**

@@ -1284,8 +1284,8 @@ test('each skill resolves as its card, for Glow and no energy; it isn’t counte
 
 test('every trait is well formed, and each beast that has one asks for a different plan', () => {
   const having = ENEMY_TYPE_IDS.filter((id) => ENEMY_TYPES[id].trait);
-  // (The keepers of the stair's seals have traits of their own: tests/keepers.test.js. A lord may have its country's beast's.)
-  assert.deepEqual(having.filter((id) => !ENEMY_TYPES[id].keeper && !ENEMY_TYPES[id].lord).map((id) => ENEMY_TYPES[id].trait.id).sort(), ['brittle', 'drinksLight', 'embers', 'provoked', 'scatter', 'thickHide', 'unrested']);
+  // (The keepers of the stair's seals have traits of their own: tests/keepers.test.js. A lord or hunter may share a beast's trait.)
+  assert.deepEqual(having.filter((id) => !ENEMY_TYPES[id].keeper && !ENEMY_TYPES[id].lord && !ENEMY_TYPES[id].hunter).map((id) => ENEMY_TYPES[id].trait.id).sort(), ['brittle', 'drinksLight', 'embers', 'provoked', 'scatter', 'thickHide', 'unrested']);
   for (const id of ENEMY_TYPE_IDS) assert.deepEqual(validateEnemyType(ENEMY_TYPES[id]), [], id);
   assert.ok(validateEnemyType({ ...ENEMY_TYPES.boar, trait: { id: 'nope', name: 'x', about: 'y' } }).some((p) => p.includes('trait')));
   // Its name is a chip on its plate, with what it does behind it.

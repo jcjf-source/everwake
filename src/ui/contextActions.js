@@ -29,7 +29,7 @@ import { checkCamp, campWakeOf } from '../systems/camp.js';
 import { CAMP } from '../data/expeditionTuning.js';
 import { campButton } from './scriptText.js';
 import { attackOptions } from '../systems/enemies.js';
-import { attackButton } from './enemyText.js';
+import { attackButton, enemyCard, huntButton } from './enemyText.js';
 import { DIRECTION_NAMES } from './gatherText.js';
 import { checkLeave, insideLayout, insideKind } from '../systems/interior.js';
 import { leaveButton } from './interiorText.js';
@@ -37,10 +37,13 @@ import { checkWinch, mechanismsOf } from '../systems/mechanisms.js';
 import { winchButton } from './mechanismText.js';
 
 /**
- * @typedef {{ kind: 'use' | 'attack' | 'interact' | 'searchLead' | 'recoverRemains' | 'secureInsight' | 'gather' | 'camp' | 'return' | 'leave' | 'winch', o: object }} ContextOption
+ * @typedef {{ kind: 'use' | 'attack' | 'hunt' | 'interact' | 'searchLead' | 'recoverRemains' | 'secureInsight' | 'gather' | 'camp' | 'return' | 'leave' | 'winch', o: object }} ContextOption
+ * `hunt` (`o`: `{ at, enemy, away, steps, wake, preview }`, given by main.js; `away`: hexes to it, `steps`: to beside it): the enemy selected farther off, and the
+ * way up to it: its button walks there and sets on it. The enemy selected (that one, or one beside you) comes
+ * first, so its card is the one the HUD shows.
  * @returns {ContextOption[]}
  */
-export function contextOptions(game, { travelling = false, selected = null } = {}) {
+export function contextOptions(game, { travelling = false, selected = null, hunt = null } = {}) {
   if (travelling || game.battle) return [];
   if (game.interior) {
     const poi = game.world.poiAt(game.interior.at);
@@ -53,7 +56,8 @@ export function contextOptions(game, { travelling = false, selected = null } = {
     ];
   }
   // The W11 stone-throw (`probe` action, systems/anomalies.js) is shelved: it is no longer offered here.
-  return [
+  const all = [
+    ...(hunt && !game.scene && game.expedition?.status === 'active' ? [{ kind: 'hunt', o: hunt }] : []),
     ...useOptions(game).map((o) => ({ kind: 'use', o })),
     ...interactOptions(game).map((o) => ({ kind: 'interact', o })),
     // W12: a revealed lead's site, and your remains, in reach.
@@ -70,11 +74,22 @@ export function contextOptions(game, { travelling = false, selected = null } = {
     ...(!game.scene && checkCamp(game).ok ? [{ kind: 'camp', o: { quiet: campWakeOf(game) < CAMP.wake } }] : []),
     ...(checkReturn(game).ok ? [{ kind: 'return', o: { homeYield: returnYield(game) } }] : []),
   ];
+  // An enemy beside you that you have selected: its card before the place you stand at.
+  const picked = selected ? all.findIndex((x) => x.kind === 'attack' && x.o.at.q === selected.q && x.o.at.r === selected.r) : -1;
+  return picked > 0 ? [all[picked], ...all.filter((_, i) => i !== picked)] : all;
 }
 
-/** The HUD button (hud.showActions) for one option. */
-export function buttonFor({ kind, o }) {
+/**
+ * The HUD button (hud.showActions) for one option. `opts.foeInfo(enemy)` (main.js): what an enemy's card
+ * says of the fight (ui/enemyText.js enemyCard); without it, an enemy's button has no card.
+ */
+export function buttonFor({ kind, o }, opts = null) {
+  const foeInfo = typeof opts === 'object' ? opts?.foeInfo ?? null : null; // (a map's index is not options)
   switch (kind) {
+    case 'hunt': return {
+      key: `h${o.at.q},${o.at.r}`, kind, poi: 'enemy', ...huntButton(o),
+      ...(foeInfo ? { card: enemyCard(o.enemy, foeInfo(o.enemy), `${o.away} ${o.away === 1 ? 'hex' : 'hexes'} away`) } : {}),
+    };
     // `icon`: the name of its drawn icon (ui/iconArt.js ICONS): the gathering spot, or the item used.
     case 'gather': return { key: `g${o.at.q},${o.at.r}`, kind, resource: o.node.resource, icon: o.def.id, ...gatherButton(o) };
     // A place: its button, and the card the HUD shows it on (ui/poiText.js placeCard).
@@ -84,7 +99,10 @@ export function buttonFor({ kind, o }) {
     case 'leave': return { key: kind, kind, poi: o.poi ?? 'cave', ...leaveButton(o) };
     case 'winch': return { key: kind, kind, poi: 'ruins', ...winchButton(o) };
     case 'camp': return { key: kind, kind, ...campButton(o) };
-    case 'attack': return { key: `a${o.at.q},${o.at.r}`, kind, ...attackButton(o, DIRECTION_NAMES) };
+    case 'attack': return {
+      key: `a${o.at.q},${o.at.r}`, kind, ...attackButton(o, DIRECTION_NAMES),
+      ...(foeInfo ? { poi: 'enemy', icon: 'shortSword', iconOnly: true, card: enemyCard(o.enemy, foeInfo(o.enemy), `to the ${DIRECTION_NAMES[o.direction]}`) } : {}),
+    };
     case 'searchLead': return { key: `l${o.at.q},${o.at.r}`, kind, poi: 'lead', ...searchButton(o) };
     case 'recoverRemains': return { key: `x${o.at.q},${o.at.r}`, kind, poi: 'remains', ...recoverButton(o) };
     case 'secureInsight': return { key: `s${o.at.q},${o.at.r}`, kind, poi: 'waystone', ...secureButton(o) };

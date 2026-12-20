@@ -53,6 +53,12 @@ export const maxChargesOf = (id) => battleCardDef(id)?.charges ?? 0;
  */
 export const chargeCapOf = (id) => maxChargesOf(id) + MAX_EXTRA_CHARGE;
 
+/**
+ * A card's full charges for this wanderer now: its charges when new, plus what a slotted Ember Tooth gives
+ * (relic rule `extraCharge`). A card is found, crafted, requisitioned and made up at home to this.
+ */
+export const fullChargesOf = (game, id) => Math.min(chargeCapOf(id), maxChargesOf(id) + relicRule(game, 'extraCharge'));
+
 const pouchOf = (game) => {
   if (!Array.isArray(game.player.pouch)) game.player.pouch = [];
   return game.player.pouch;
@@ -168,7 +174,7 @@ export function leaveSpare(game) {
  */
 export function findCard(game, id, where = {}) {
   // W04: an Ember Tooth slotted gives a found card more charges than a new one has.
-  const charges = Math.min(chargeCapOf(id), maxChargesOf(id) + relicRule(game, 'extraCharge'));
+  const charges = fullChargesOf(game, id);
   const r = addCard(game, id, charges);
   if (!r.ok && r.reason !== 'full') throw new Error(`findCard: ${id} cannot go in the pouch (${r.reason})`);
   if (!r.ok) (game.player.spare ??= []).push({ id, charges });
@@ -176,14 +182,15 @@ export function findCard(game, id, where = {}) {
 }
 
 /**
- * Home safe: every card still in the pouch is made up to its full charges (one with more than that, from an
- * Ember Tooth, keeps them). So a charge spent on the road costs nothing once you are home, and there is no
- * reason to carry one unspent past the fight that wanted it. Returns how many cards were made up.
+ * Home safe: every card still in the pouch is made up to its full charges (fullChargesOf: with an Ember Tooth
+ * slotted, one more; a card with more than that, from a tooth since put away, keeps them). So a charge spent
+ * on the road costs nothing once you are home, and there is no reason to carry one unspent past the fight
+ * that wanted it. Returns how many cards were made up.
  */
 export function refillPouch(game) {
   let made = 0;
   for (const c of game.player.pouch ?? []) {
-    const full = maxChargesOf(c.id);
+    const full = fullChargesOf(game, c.id);
     if (c.charges < full) { c.charges = full; made += 1; }
   }
   return made;

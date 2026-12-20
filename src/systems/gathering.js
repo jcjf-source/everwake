@@ -97,17 +97,20 @@ export function gatherOptions(game) {
  * The cheapest route to a hex from which `target` can be gathered, for a
  * node the player cannot stand on (mountains, deep water). Tries every
  * walkable, mapped neighbour of `target`; ties go to DIRECTIONS order.
- * @param {{ knows?: (h: Hex) => boolean }} [opts]
+ * Also used to walk up to an enemy (ui/moveIntent.js), when `avoid` (hexes
+ * held by enemies in sight) is neither stood on nor walked through.
+ * @param {{ knows?: (h: Hex) => boolean, avoid?: (h: Hex) => unknown }} [opts]
  * @returns {{ destination: Hex, path: Hex[], cost: number } | null} null: no
  *   way to get next to it.
  */
-export function planApproach(world, from, target, { knows = null, stepCost = null } = {}) {
+export function planApproach(world, from, target, { knows = null, stepCost = null, avoid = null } = {}) {
   let best = null;
   for (let i = 0; i < DIRECTIONS.length; i++) {
     const n = hexNeighbor(target, i);
     if (!world.isWalkable(n) || (knows && !knows(n))) continue;
     if (hexDistance(n, from) === 0) return { destination: n, path: [], cost: 0 };
-    const r = planRoute(world, from, n, { knows, stepCost });
+    if (avoid && avoid(n)) continue;
+    const r = planRoute(world, from, n, { knows, stepCost, ...(avoid ? { avoid } : {}) });
     if (r.status !== 'ok') continue;
     if (!best || r.cost < best.cost || (r.cost === best.cost && r.path.length < best.path.length)) {
       best = { destination: n, path: r.path, cost: r.cost };

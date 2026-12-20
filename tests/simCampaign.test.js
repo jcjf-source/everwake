@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { createWorld } from '../src/world/world.js';
 import { createGame } from '../src/core/game.js';
 import { WORLD } from '../src/data/expeditionTuning.js';
-import { keepersOf, sealsOf } from '../src/systems/keepers.js';
+import { isSealedAt, keepersOf, sealsOf } from '../src/systems/keepers.js';
 import { hexDistance, hexKey } from '../src/world/hex.js';
 import { STRATEGIES, campaignGoal, setOutFrom, strengthOf } from '../tools/sim/policy.mjs';
 
@@ -20,13 +20,13 @@ function ready(g, strategy) {
   return g;
 }
 
-test('a new wanderer sets out for nothing; one with the build sets out for the nearest keep still held', () => {
+test('a new wanderer sets out for nothing; one with the build sets out for the nearest keep still held on open ground', () => {
   const s = STRATEGIES.greedy;
   const g = game();
   assert.equal(campaignGoal(g, s), null);
   ready(g, s);
   const goal = campaignGoal(g, s);
-  const nearest = keepersOf(g).sort((a, b) => hexDistance(a.site, g.player.position) - hexDistance(b.site, g.player.position))[0];
+  const nearest = keepersOf(g).filter((k) => !isSealedAt(g, k.site)).sort((a, b) => hexDistance(a.site, g.player.position) - hexDistance(b.site, g.player.position))[0];
   assert.equal(goal.kind, 'keep');
   assert.equal(goal.enemy, nearest.type);
   assert.deepEqual(goal.at, { q: nearest.site.q, r: nearest.site.r });

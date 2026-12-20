@@ -419,6 +419,91 @@ async function verifyFleeTap() {
 }
 
 /**
+ * Tapping a beast (ui/moveIntent.js enemyTap): the first tap shows its card (ui/enemyText.js enemyCard); from
+ * farther off its Move to and attack walks up to it and starts the fight; beside you, a second tap starts it at once.
+ */
+async function verifyHuntTap(name, w, h, isTouch) {
+  await load({ game: createGame(world) }); // (out on the map, for the HUD to be measured)
+  const hud = await hudBoxes();
+  // (The beast's long readout lifts the bottom stack: on a short screen it would come over a beast low down.)
+  const bottom = await ev(`document.querySelector('.hud-bottom').getBoundingClientRect().top`) - 140;
+  // (Two away: a walk of one step, which always arrives; a longer one may be interrupted by what it comes upon.)
+  for (const reach of [2, 1]) {
+    let g = null, view = null, wolf = null;
+    for (const cand of createGame(world).enemies.list.filter((e) => e.type === 'wolf' && !e.site)) {
+      const t = createGame(world);
+      const foe = t.enemies.list.find((e) => e.id === cand.id);
+      const spot = [...world.cells].find((x) => hexDistance(x, foe.position) === reach && world.isWalkable(x) && !world.poiAt(x) && !t.enemies.at(x) && !inSanctuaryWard(world, x));
+      if (!spot) continue;
+      standOn(t, spot);
+      if (!t.memory.isVisible(foe.position)) continue;
+      const v = mainView(cameraOn(spot, w, h), w, h, t.memory);
+      const p = hexToScreen(v, foe.position);
+      if (p.x < 30 || p.x > w - 30 || p.y < 30 || p.y > bottom || hud.some(([l, tp, r, b]) => p.x >= l && p.x <= r && p.y >= tp && p.y <= b)) continue;
+      for (const e of t.enemies.list) if (e !== foe && hexDistance(e.position, spot) <= 14) t.enemies.kill(e);
+      foe.mode = 'idle';
+      g = t; view = v; wolf = foe; break;
+    }
+    if (!g) { console.log(`  skip no wolf on screen ${reach} from a spot`); continue; }
+    await load({ game: g });
+    // (The menu fades out over the map: wait until it is gone, or it takes the selection with it.)
+    await until(() => ev(`document.getElementById('start-dialog').getBoundingClientRect().width === 0`));
+    await frame();
+    const p = hexToScreen(view, wolf.position);
+    const turn0 = (await playerState())?.turn;
+    await tap(p.x, p.y, isTouch);
+    const said = await text('selection-readout');
+    const hint = reach === 1 ? /tap it again or the sword to attack/ : /tap it again or the sword to walk up and attack/;
+    check(hint.test(said) && (await playerState())?.turn === turn0, `a tap on a wolf ${reach} away tells it and what a second tap does ("${said.slice(-60)}")`);
+    // Its card, kept small: its name, and a sword (its words its label) to press.
+    const card = await ev(`(() => { const c = document.getElementById('place-card'); const b = c.querySelector('.hud-button--main'); const r = c.getBoundingClientRect();
+      return c.hidden ? null : { title: document.getElementById('place-title').textContent, button: b?.getAttribute('aria-label') ?? '', sword: !!b?.querySelector('.hud-button__icon :is(svg, img)'), w: Math.round(r.width), h: Math.round(r.height) }; })()`);
+    const want = reach === 1 ? /^Attack the wolf/ : /^Move to the wolf .* and attack it$/;
+    check(!!card && card.title === 'Wolf' && want.test(card.button) && card.sword && card.h <= 110, `its card shows, small, with a sword: ${JSON.stringify(card)}`);
+    await shot(`${name}-beast-card-${reach}`);
+    // From two away, its button walks up to it; beside it, a second tap on it sets on it.
+    if (reach === 1) await tap(p.x, p.y, isTouch);
+    else await clickEl('#place-card .hud-button--main');
+    const fought = await until(() => isOpen('battle-dialog'), 15000);
+    check(fought, `${reach === 1 ? 'a second tap sets on it' : 'Move to and attack walks up to it and the fight starts'}${fought ? '' : ` ("${await text('selection-readout')}")`}`);
+  }
+  await verifyLordTap(name, w, h, isTouch, hud, bottom);
+}
+
+/** A hunt's lord holds its lair as a guard holds a site: its card's sword walks into reach of the lair and starts that fight. */
+async function verifyLordTap(name, w, h, isTouch, hud, bottom) {
+  let g = null, view = null, lord = null;
+  for (const reach of [3, 4, 2]) {
+    const t = createGame(world);
+    // (The lord nearest the sanctuary: the green country's.)
+    const foe = t.enemies.list.filter((e) => e.site && world.lairs?.some((l) => hexEquals(l, e.site)))
+      .sort((a, b) => hexDistance(a.position, world.sanctuary) - hexDistance(b.position, world.sanctuary))[0];
+    if (!foe) break;
+    const spot = [...world.cells].find((x) => hexDistance(x, foe.position) === reach && hexDistance(x, foe.site) > 1 && world.isWalkable(x) && !world.poiAt(x) && !t.enemies.at(x) && !inSanctuaryWard(world, x)
+      && (() => { const u = standOn(createGame(world), x); const v = mainView(cameraOn(x, w, h), w, h, u.memory); const p = hexToScreen(v, foe.position);
+        return u.memory.isVisible(foe.position) && p.x > 30 && p.x < w - 30 && p.y > 30 && p.y < bottom && !hud.some(([l, tp, r, b]) => p.x >= l && p.x <= r && p.y >= tp && p.y <= b); })());
+    if (!spot) continue;
+    standOn(t, spot);
+    for (const e of t.enemies.list) if (e !== foe && hexDistance(e.position, spot) <= 14) t.enemies.kill(e);
+    g = t; lord = foe; view = mainView(cameraOn(spot, w, h), w, h, t.memory); break;
+  }
+  if (!g) { console.log('  skip no lord on screen'); return; }
+  await load({ game: g });
+  await until(() => ev(`document.getElementById('start-dialog').getBoundingClientRect().width === 0`));
+  await frame();
+  const p = hexToScreen(view, lord.position);
+  await tap(p.x, p.y, isTouch);
+  const card = await ev(`(() => { const c = document.getElementById('place-card'); const b = c.querySelector('.hud-button--main');
+    return c.hidden ? null : { title: document.getElementById('place-title').textContent, button: b?.getAttribute('aria-label') ?? '', poi: c.dataset.poi }; })()`);
+  check(!!card && card.poi === 'enemy' && /^(Move to the .* and fight it|Fight the )/.test(card.button), `a tap on a hunt's lord shows its card with a sword: ${JSON.stringify(card)} ("${(await text('selection-readout')).slice(-70)}")`);
+  await shot(`${name}-lord-card`);
+  if (!card) return;
+  await clickEl('#place-card .hud-button--main');
+  const opened = await until(() => ev(`['battle-dialog', 'event-dialog', 'keeper-hall'].some((id) => document.getElementById(id)?.open || document.getElementById(id)?.dataset.open !== undefined)`), 20000);
+  check(opened, `its sword walks into reach of the lair and starts the fight${opened ? '' : ` ("${await text('selection-readout')}")`}`);
+}
+
+/**
  * A battle: a hunting wolf (a roaming one: a site's guard never attacks) beside the player opens the scene on load.
  * A card dragged onto it is played; the Attack button shows, then does; the turn ends only by End turn.
  */
@@ -1107,6 +1192,8 @@ try {
     console.log('  -- a site scene');
     await verifyScene(cfg.name);
     await verifyTravelScene();
+    console.log('  -- tapping a beast');
+    await verifyHuntTap(cfg.name, w, h, mobile);
     console.log('  -- a battle');
     await verifyBattle(cfg);
     console.log('  -- a fall');

@@ -150,3 +150,27 @@ test('saves keep the cards crafted at the sanctuary', () => {
   assert.equal(back.ok, true, back.error);
   assert.deepEqual(back.game.progress.prepared, { herbalSurge: 1 });
   assert.deepEqual(pouchList(back.game), [{ id: 'herbalSurge', charges: 2 }], 'a crafted card after a defeat is allowed');});
+
+test('Ember Tooth: a Thunderstone crafted has one more use, and is made up to that at home', async () => {
+  const { gainRelic } = await import('../src/systems/relics.js');
+  const { refillPouch, fullChargesOf } = await import('../src/systems/pouch.js');
+  const game = atSanctuary();
+  gainRelic(game, 'emberTooth');
+  const base = BATTLE_CARDS.thunderstone.charges;
+  assert.equal(fullChargesOf(game, 'thunderstone'), base + 1);
+  give(game, BATTLE_CARDS.thunderstone.craft);
+  assert.equal(craftView(game).find((c) => c.id === 'thunderstone').charges, base + 1, 'the Prepare list says so');
+  const r = craft(game, 'thunderstone');
+  assert.equal(r.ok, true);
+  assert.equal(r.event.charges, base + 1);
+  assert.deepEqual(pouchList(game), [{ id: 'thunderstone', charges: base + 1 }]);
+  // A charge spent on the road is made up at home: to the tooth's count, not the card's own.
+  game.player.pouch[0].charges = 1;
+  refillPouch(game);
+  assert.deepEqual(pouchList(game), [{ id: 'thunderstone', charges: base + 1 }]);
+  // The tooth put away: a card's full charges are its own again, and one made up past that keeps them.
+  game.player.relics[0].slotted = false;
+  assert.equal(fullChargesOf(game, 'thunderstone'), base);
+  refillPouch(game);
+  assert.deepEqual(pouchList(game), [{ id: 'thunderstone', charges: base + 1 }]);
+});

@@ -999,6 +999,7 @@
         </div>
         <div id="battle-corner-right" class="battle-corner battle-corner--r">
           <div id="battle-basics" class="battle-basics" role="group" aria-label="Basic actions"></div>
+          <div id="battle-exhausted-box" class="battle-pilebox battle-pilebox--exhausted" hidden><button type="button" id="battle-exhausted" class="battle-pile battle-pile--exhausted"></button><span>Exhaust</span></div>
           <div class="battle-pilebox battle-pilebox--discard"><button type="button" id="battle-discard" class="battle-pile battle-pile--discard"></button><span>Discard</span></div>
         </div>
       </div>
@@ -1008,6 +1009,11 @@
         <div class="battle-pile-view__card">
           <div class="battle-pile-view__head">
             <h3 id="battle-pile-title"></h3>
+            <div id="battle-pile-tabs" class="battle-pile-view__tabs" role="tablist" aria-label="Card piles">
+              <button type="button" class="battle-pile-view__tab" role="tab" data-pile-tab="draw"></button>
+              <button type="button" class="battle-pile-view__tab" role="tab" data-pile-tab="discard"></button>
+              <button type="button" class="battle-pile-view__tab" role="tab" data-pile-tab="exhausted"></button>
+            </div>
             <button type="button" id="battle-pile-close" class="hud-button hud-button--small">Close</button>
           </div>
           <p id="battle-pile-note" class="battle-pile-view__note"></p>

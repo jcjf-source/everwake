@@ -111,6 +111,23 @@ export const KEEPERS = Object.freeze({
 });
 
 /**
+ * Sealed ground (systems/keepers.js `sealedCountries`): while the keepers
+ * stand, their seals hold the land beyond the first keep. Not shut: harder.
+ * One keep stands in each Mid Wilds country (world/enemyPlacement.js
+ * `keeperSites`), and the seed picks which is first and which keeper holds
+ * each. The first keep's country is open from the start. The other two
+ * are sealed until `mid` seals are broken, and the Deep Frontier until
+ * `deep`.
+ *  - A beast whose home lies in sealed ground hits `damage` harder. It
+ *    starts each fight with `block` and takes up `block` again after each
+ *    of its turns, as a warded elite does (data/elites.js), but it is not
+ *    made an elite by it.
+ *  - Not changed: a keeper, a country's lord, the Stair-warden and the
+ *    Hound.
+ */
+export const SEALED = Object.freeze({ mid: 1, deep: 2, damage: 2, block: 4 });
+
+/**
  * The Wakestorm (systems/wakestorm.js): once an expedition the land lets out
  * its breath. It comes when the Wake reaches `at` (Surging), or, `early` in
  * 100 expeditions, at a Wake between `earlyFrom` and `earlyTo` (Restless).

@@ -13,11 +13,12 @@ import { findPath } from '../../src/world/pathfinding.js';
 import { DIRECTIONS, hexDistance, hexEquals, hexKey, hexNeighbor, hexesInRange } from '../../src/world/hex.js';
 import { TERRAIN } from '../../src/data/terrain.js';
 import { WAKE_BANDS } from '../../src/data/expeditionTuning.js';
-import { battleCardDef, RARITIES } from '../../src/data/battleCards.js';
+import { battleCardDef, GEAR_CARD_IDS, RARITIES } from '../../src/data/battleCards.js';
 import { ENEMY_TYPES } from '../../src/data/enemies.js';
-import { ITEMS, itemDef, slotOf } from '../../src/data/items.js';
+import { ITEMS, SLOTS, itemDef, slotOf } from '../../src/data/items.js';
 import { planRoute } from '../../src/systems/movement.js';
-import { homeEstimate, routeEstimate, planningCost, stepWake, stepContext } from '../../src/systems/wake.js';
+import { homeEstimate, routeEstimate, planningCost, stepWake, stepContext, bandIndexOf } from '../../src/systems/wake.js';
+import { anomalyAvoidCost, wakingOf } from '../../src/systems/anomalies.js';
 import { recoverOptions, remainsOf } from '../../src/systems/leads.js';
 import { attunedOf, isAttuned, secureOptions } from '../../src/systems/waystones.js';
 import { groundOf } from '../../src/systems/tools.js';
@@ -25,8 +26,9 @@ import { gatherOptions } from '../../src/systems/gathering.js';
 import { interactOptions } from '../../src/systems/pois.js';
 import { attackOptions, inSanctuaryWard, shiesFrom } from '../../src/systems/enemies.js';
 import { threatOf, THREATS } from '../../src/systems/threat.js';
-import { keepersOf, sealsOf, wardenHealth } from '../../src/systems/keepers.js';
-import { isPassOpen } from '../../src/systems/relics.js';
+import { isSealedAt, keepersOf, sealsOf, wardenHealth } from '../../src/systems/keepers.js';
+import { isPassOpen, relicSlotsOf } from '../../src/systems/relics.js';
+import { heartsOf, setHeart } from '../../src/systems/hearts.js';
 import { POI_TYPES } from '../../src/data/pois.js';
 import { roomFor, countOf } from '../../src/systems/inventory.js';
 import { fromBattleAction } from '../../src/systems/battleFlow.js';
@@ -36,11 +38,13 @@ import { buyUpgrade, upgradeView } from '../../src/systems/progression.js';
 import { doResearch, needsOf, researchView, study } from '../../src/systems/research.js';
 import { PROJECT_IDS } from '../../src/data/research.js';
 import { isMastered, masteryLeft, masteryRank, disciplinesOf, masteryView, masterProven } from '../../src/systems/deck.js';
-import { checkRequisition, buyRequisition } from '../../src/systems/sanctuaryPrep.js';
+import { checkRequisition, buyRequisition, equipAtSanctuary, slotRelicAtSanctuary, checkSalvage, salvageAtSanctuary, checkTemper, temperAtSanctuary } from '../../src/systems/sanctuaryPrep.js';
 export { masteryRank, disciplinesOf };
 import { tierIndexOf } from '../../src/world/tiers.js';
 import { sceneEvent, scenePick } from '../../src/systems/sites.js';
-import { isTriedDoor } from '../../src/systems/script.js';
+import { isTriedDoor, doorChoices, inscriptionsOf, watchwordOf, knowsGlyph } from '../../src/systems/script.js';
+import { checkCamp, campWakeOf } from '../../src/systems/camp.js';
+import { carriedHeart, liftRankOf } from '../../src/systems/heartfall.js';
 import { optionsOf, eventContextOf } from '../../src/systems/events.js';
 import { wakestormOf } from '../../src/systems/wakestorm.js';
 import { readerChoice } from './battleBots.mjs';
@@ -129,10 +133,26 @@ const WARY_HEALTH = 0.7;
 const WARY_REACH = 3;
 
 export const STRATEGIES = Object.freeze({
-  cautious: Object.freeze({ id: 'cautious', turnAt: 60, homeHealth: 0.5, harmShare: 0.2, rush: false, holdHealth: 0.8, leaveAt: 10, dare: 'fair', keeper: Object.freeze({ health: 40, mastered: 6 }) }),
-  greedy: Object.freeze({ id: 'greedy', turnAt: 100, homeHealth: 0.3, harmShare: 0.5, rush: false, holdHealth: 0.6, leaveAt: 15, dare: 'dangerous', keeper: Object.freeze({ health: 36, mastered: 4 }) }),
-  rusher: Object.freeze({ id: 'rusher', turnAt: 110, homeHealth: 0.3, harmShare: 0.5, rush: true, holdHealth: 0.5, leaveAt: 15, dare: 'dangerous', keeper: Object.freeze({ health: 32, mastered: 3 }) }),
+  cautious: Object.freeze({ id: 'cautious', style: 'defender', turnAt: 60, homeHealth: 0.5, harmShare: 0.2, rush: false, holdHealth: 0.8, leaveAt: 10, dare: 'fair', keeper: Object.freeze({ health: 40, mastered: 6 }) }),
+  greedy: Object.freeze({ id: 'greedy', style: 'neutral', turnAt: 100, homeHealth: 0.3, harmShare: 0.5, rush: false, holdHealth: 0.6, leaveAt: 15, dare: 'dangerous', keeper: Object.freeze({ health: 36, mastered: 4 }) }),
+  rusher: Object.freeze({ id: 'rusher', style: 'attacker', turnAt: 110, homeHealth: 0.3, harmShare: 0.5, rush: true, holdHealth: 0.5, leaveAt: 15, dare: 'dangerous', keeper: Object.freeze({ health: 32, mastered: 3 }) }),
 });
+
+/** Rough worth of a gear piece: attack and defense counted twice, rule points once (landmade costs counted against). */
+const gearWorth = (id) => {
+  const d = itemDef(id);
+  return d ? 2 * (d.attack ?? 0) + 2 * (d.defense ?? 0) + Object.entries(d.rules ?? {}).reduce((a, [k, n]) => a + (COST_RULES.includes(k) ? -n : n), 0) : -1;
+};
+
+/** Relic slotting priority in `prepare()`: strongest combat/exploration upsides first. */
+const RELIC_RANK = Object.freeze([
+  'wardensSeal', 'coalHeart', 'crowFeather', 'standingStone', 'ironSeed', 'twinFang',
+  'stillHourglass', 'windVane', 'hollowCoin', 'weepingStone', 'thornknot',
+  'whettedShard', 'hushBell', 'redThread', 'cinderGlass', 'emberTooth', 'glassMoth',
+]);
+
+/** Heart preference when breaking rank ties in `prepare()`. */
+const HEART_PREF = Object.freeze(['drift', 'mirefog', 'stillwater', 'hollowLight']);
 
 /** The healing items in `inventory`, biggest heal first. */
 const healingItems = (inventory) => Object.keys(ITEMS)
@@ -188,45 +208,120 @@ const seenEnemyAt = (game, h) => (game.memory.isVisible(h) ? game.enemies.at(h) 
  * A waystone not yet attuned is touched on the way, as any site is: that attunes it,
  * and the expedition goes on.
  */
+/**
+ * The door-choice index (0..3) that the player's own journal uniquely identifies for the warden door at `h`,
+ * or null if the ring's inscription hasn't been copied or more than one choice still fits the known glyphs.
+ */
+export function doorAnswer(game, h) {
+  if (!h || !game.world) return null;
+  const { ring, choices } = doorChoices(game, h);
+  if (!inscriptionsOf(game).some((x) => x.ring === ring)) return null;
+  const word = watchwordOf(game, ring);
+  const matching = [];
+  for (let i = 0; i < choices.length; i++) {
+    const c = choices[i];
+    let ok = true;
+    for (let j = 0; j < word.length; j++) {
+      if (knowsGlyph(game, word[j]) && c[j] !== word[j]) { ok = false; break; }
+    }
+    if (ok) matching.push(i);
+  }
+  return matching.length === 1 ? matching[0] : null;
+}
+
 const skippedSite = (game, h, goal = null) => {
   const type = game.world.poiAt?.(h)?.type;
   // Heartfall: a field's heart is not spent by looking at it (only by lifting its Heart), so it is looked at once
   // an expedition (`tally.heartsOpened`, systems/pois.js) and then left.
   if (type === 'anomaly') return !!game.expedition?.tally?.heartsOpened?.includes(`${h.q},${h.r}`);
-  // A warden door left be stays unspent (systems/sites.js); the sim never reads the marks, so once tried it is left.
-  if (isTriedDoor(game, h)) return true;
+  // A warden door left be stays unspent (systems/sites.js); once tried it is left until the journal can solve it.
+  if (isTriedDoor(game, h) && doorAnswer(game, h) === null) return true;
   if (type === 'pass') return !(goal?.kind === 'stair' && !isPassOpen(game) && dares(goal.strategy, wardenThreat(game)));
   return type === 'waystone' && isAttuned(game, h);
 };
 
+// Reusable flat buffers for `costsFrom` (avoids per-call Map/string allocations).
+let cfSpan = 0;
+let cfGen = 0;
+let cfStamp = null;
+let cfCost = null;
+let cfOrder = null;
+
 /** Wake-cheapest costs (in Wake units) from the player to every reachable known hex (seen enemies' hexes avoided). */
 function costsFrom(game) {
-  const { memory } = game;
-  const ctx = stepContext(game); // W13: tools and the Ward Charm
-  const start = game.player.position;
-  const dist = new Map([[hexKey(start), { h: start, cost: 0 }]]);
-  const q = heap();
-  q.push({ h: start, cost: 0 });
-  while (q.size) {
-    const { h, cost } = q.pop();
-    if (dist.get(hexKey(h)).cost < cost) continue;
-    for (let i = 0; i < DIRECTIONS.length; i++) {
-      const n = hexNeighbor(h, i);
-      if (!memory.isKnown(n) || seenEnemyAt(game, n)) continue;
-      const step = stepWake(ctx, n);
-      if (!Number.isFinite(step)) continue;
-      const c = cost + Math.max(step, 0.5);
-      const k = hexKey(n);
-      if (!dist.has(k) || dist.get(k).cost > c) { dist.set(k, { h: n, cost: c }); q.push({ h: n, cost: c }); }
+  const { world, memory } = game;
+  const radius = world.radius;
+  const span = 2 * radius + 1;
+  if (span !== cfSpan) {
+    cfSpan = span;
+    cfGen = 0;
+    cfStamp = new Uint32Array(span * span);
+    cfCost = new Float64Array(span * span);
+    cfOrder = new Int32Array(span * span);
+  }
+  const gen = ++cfGen;
+  if (gen === 0) { cfStamp.fill(0); cfGen = 1; }
+  const idxOf = (q, r) => (r + radius) * span + (q + radius);
+
+  // Precompute visible living enemy hex indices once instead of calling `seenEnemyAt` on every edge.
+  let seenEnemies = null;
+  for (const e of game.enemies.list) {
+    if (e.health > 0 && memory.isVisible(e.position)) {
+      if (!seenEnemies) seenEnemies = new Set();
+      seenEnemies.add(idxOf(e.position.q, e.position.r));
     }
   }
-  return dist;
-}
 
-const isFrontier = (game, h) => DIRECTIONS.some((_, i) => {
-  const n = hexNeighbor(h, i);
-  return game.world.has(n) && !game.memory.isKnown(n);
-});
+  const ctx = stepContext(game); // W13: tools and the Ward Charm
+  const start = game.player.position;
+  const sIdx = idxOf(start.q, start.r);
+  cfStamp[sIdx] = cfGen;
+  cfCost[sIdx] = 0;
+  cfOrder[sIdx] = 0;
+  let nextOrder = 1;
+
+  const frontiers = [];
+  const q = heap();
+  q.push({ q: start.q, r: start.r, idx: sIdx, cost: 0 });
+  const probe = { q: 0, r: 0 };
+  while (q.size) {
+    const { q: cq, r: cr, idx, cost } = q.pop();
+    if (cfCost[idx] < cost) continue;
+    let frontier = false;
+    for (let i = 0; i < 6; i++) {
+      const d = DIRECTIONS[i];
+      const nq = cq + d.q;
+      const nr = cr + d.r;
+      probe.q = nq;
+      probe.r = nr;
+      if (!memory.isKnown(probe)) {
+        if (!frontier && world.has(probe)) frontier = true;
+        continue;
+      }
+      const nIdx = idxOf(nq, nr);
+      if (seenEnemies && seenEnemies.has(nIdx)) continue;
+      const step = stepWake(ctx, probe);
+      if (!Number.isFinite(step)) continue;
+      const c = cost + Math.max(step, 0.5);
+      if (cfStamp[nIdx] !== cfGen) {
+        cfStamp[nIdx] = cfGen;
+        cfCost[nIdx] = c;
+        cfOrder[nIdx] = nextOrder++;
+        q.push({ q: nq, r: nr, idx: nIdx, cost: c });
+      } else if (cfCost[nIdx] > c) {
+        cfCost[nIdx] = c;
+        q.push({ q: nq, r: nr, idx: nIdx, cost: c });
+      }
+    }
+    if (frontier && cost > 0) frontiers.push({ q: cq, r: cr, cost, order: cfOrder[idx] });
+  }
+  const get = (h) => {
+    const i = idxOf(h.q, h.r);
+    if (i < 0 || i >= cfStamp.length || cfStamp[i] !== cfGen) return null;
+    return { h: { q: h.q, r: h.r }, cost: cfCost[i], order: cfOrder[i] };
+  };
+  return { get, frontiers, idxOf, gen: cfGen };
+}
 
 /**
  * How many of `resource` the next Workshop project could use: the most any
@@ -276,7 +371,7 @@ export const strengthOf = (game) => {
  * What an expedition sets out for, beyond exploring: the game's own goal (docs/THE_CENTRE.md).
  *  - With the seals the stair needs broken: the stair, when its warden reads within the strategy's `dare`.
  *  - Else (or while the warden reads too hard, for the spare seal that weakens it): the nearest keep still
- *    held, once the build is what the strategy wants for a keeper (`keeper`). A keeper that beat it or
+ *    held, one on open ground before one in sealed ground (systems/keepers.js), once the build is what the strategy wants for a keeper (`keeper`). A keeper that beat it or
  *    drove it off (`lost`: `{ type: strengthOf then }`, kept by the run) is left until it is stronger.
  *    The bot builds no deck against a keeper's weakness, so its fights are a deck met as it happens to be.
  * `{ kind: 'stair' | 'keep', at, enemy, strategy }`, or null: nothing it is ready for, the stair is open,
@@ -292,8 +387,10 @@ export function campaignGoal(game, strategy, from = game.player.position, lost =
   const ready = game.player.maxHealth >= strategy.keeper.health && (game.progress.mastered ?? []).length >= strategy.keeper.mastered;
   if (!ready) return null;
   const strength = strengthOf(game);
+  // (A keep on open ground before one in sealed ground: systems/keepers.js.)
+  const sealed = (e) => (isSealedAt(game, e.site) ? 1 : 0);
   const keep = keepersOf(game).filter((e) => e.health > 0 && !(lost[e.type] >= strength))
-    .sort((a, b) => hexDistance(a.site, from) - hexDistance(b.site, from) || (a.type < b.type ? -1 : 1))[0];
+    .sort((a, b) => sealed(a) - sealed(b) || hexDistance(a.site, from) - hexDistance(b.site, from) || (a.type < b.type ? -1 : 1))[0];
   return keep ? { kind: 'keep', at: { q: keep.site.q, r: keep.site.r }, enemy: keep.type, strategy } : null;
 }
 
@@ -307,7 +404,8 @@ export function campaignGoal(game, strategy, from = game.player.position, lost =
  * scored by how much nearer the goal it is than here, so the fog is opened towards it.
  */
 function pickTarget(game, strategy, goal = null, fellIn = {}) {
-  const home = game.world.sanctuary;
+  const { world, memory, changes } = game;
+  const home = world.sanctuary;
   const dist = costsFrom(game);
   const wants = researchWants(game);
   // What was left where it fell comes first, as it would for a player: of every set of remains still
@@ -315,29 +413,42 @@ function pickTarget(game, strategy, goal = null, fellIn = {}) {
   const strength = strengthOf(game);
   const fallen = remainsOf(game).filter((r) => r.expedition < game.expedition.number && !(fellIn[r.expedition] >= strength)).map((r) => r.at);
   if (fallen.length) {
-    const by = fallen.flatMap((at) => [at, ...DIRECTIONS.map((_, i) => hexNeighbor(at, i))]).map((h) => dist.get(hexKey(h))).filter((d) => d && d.cost > 0)
+    const by = fallen.flatMap((at) => [at, ...DIRECTIONS.map((_, i) => hexNeighbor(at, i))]).map((h) => dist.get(h)).filter((d) => d && d.cost > 0)
       .sort((a, b) => a.cost - b.cost)[0];
     if (by) return by.h;
   }
   if (goal) {
-    const beside = DIRECTIONS.map((_, i) => dist.get(hexKey(hexNeighbor(goal.at, i)))).filter((d) => d && d.cost > 0).sort((a, b) => a.cost - b.cost)[0];
+    const beside = DIRECTIONS.map((_, i) => dist.get(hexNeighbor(goal.at, i))).filter((d) => d && d.cost > 0).sort((a, b) => a.cost - b.cost)[0];
     if (beside) return beside.h;
   }
   const goalFar = goal ? hexDistance(game.player.position, goal.at) : 0;
   let best = null;
-  for (const { h, cost } of dist.values()) {
-    if (cost === 0) continue;
-    let score = Infinity;
-    if (isFrontier(game, h)) score = goal ? cost + 3 * (hexDistance(h, goal.at) - goalFar) : strategy.rush ? cost - 3 * hexDistance(h, home) : cost;
-    for (const at of [h, ...DIRECTIONS.map((_, i) => hexNeighbor(h, i))]) {
-      const poi = game.world.poiAt?.(at);
-      if (poi && game.memory.isKnown(at) && !skippedSite(game, at, goal) && poi.uses > game.changes.poiUsesTaken(at)) score = Math.min(score, cost - 8);
-      const node = game.world.resourceAt?.(at);
-      if (node && game.memory.isKnown(at) && wanted(game, node.resource, wants) && node.uses > game.changes.gathersTaken(at)) {
-        score = Math.min(score, cost - 4);
+  const consider = (q, r, score, order) => {
+    if (!best || score < best.score || (score === best.score && order < best.order)) best = { h: { q, r }, score, order };
+  };
+  for (const f of dist.frontiers) {
+    const score = goal ? f.cost + 3 * (hexDistance(f, goal.at) - goalFar) : strategy.rush ? f.cost - 3 * hexDistance(f, home) : f.cost;
+    consider(f.q, f.r, score, f.order);
+  }
+  const checkAround = (at, bonus) => {
+    const i0 = dist.idxOf(at.q, at.r);
+    if (i0 >= 0 && i0 < cfStamp.length && cfStamp[i0] === dist.gen && cfCost[i0] > 0) {
+      consider(at.q, at.r, cfCost[i0] - bonus, cfOrder[i0]);
+    }
+    for (let i = 0; i < 6; i++) {
+      const nq = at.q + DIRECTIONS[i].q;
+      const nr = at.r + DIRECTIONS[i].r;
+      const ni = dist.idxOf(nq, nr);
+      if (ni >= 0 && ni < cfStamp.length && cfStamp[ni] === dist.gen && cfCost[ni] > 0) {
+        consider(nq, nr, cfCost[ni] - bonus, cfOrder[ni]);
       }
     }
-    if (score < Infinity && (!best || score < best.score)) best = { h, score };
+  };
+  for (const poi of world.pois) {
+    if (memory.isKnown(poi) && !skippedSite(game, poi, goal) && poi.uses > changes.poiUsesTaken(poi)) checkAround(poi, 8);
+  }
+  for (const node of world.resourceNodes) {
+    if (memory.isKnown(node) && wanted(game, node.resource, wants) && node.uses > changes.gathersTaken(node)) checkAround(node, 4);
   }
   return best?.h ?? null;
 }
@@ -360,17 +471,19 @@ const HOLD_BELOW = WAKE_BANDS[4].from;
  * expedition (one not yet attuned is touched first, to attune it). `{ status: 'home' | 'noRoute' }`, or
  * `{ status: 'ok', at, waystone, steps, wakeAfter, health, … }`.
  */
-export function exitPlan(game, strategy, tried = new Set()) {
+export function exitPlan(game, strategy, tried = new Set(), precomputedHome = null) {
   const { world, player, memory } = game;
-  const home = homeEstimate(game);
+  const home = precomputedHome ?? homeEstimate(game);
   if (home.status === 'home') return home;
   let best = home.status === 'ok' ? { ...home, at: world.sanctuary, waystone: false } : null;
   // A hold is a fight, and a bigger one the higher the Wake (systems/waystones.js holdWaves): taken in good health only.
   if (player.health < strategy.holdHealth * player.maxHealth) return best ?? home;
   const far = hexDistance(player.position, world.sanctuary);
+  const ground = groundOf(game);
+  const stepCost = planningCost(game);
   for (const w of world.pois) {
     if (w.type !== 'waystone' || tried.has(hexKey(w)) || !memory.isKnown(w) || hexDistance(player.position, w) >= far) continue;
-    const r = planRoute(groundOf(game), player.position, w, { knows: memory.isKnown, stepCost: planningCost(game) });
+    const r = planRoute(ground, player.position, w, { knows: memory.isKnown, stepCost });
     if (r.status !== 'ok') continue;
     const path = r.path.slice(0, -1); // the stone is opened from beside it
     const est = { status: 'ok', steps: path.length, ...routeEstimate(game, path), at: { q: w.q, r: w.r }, waystone: true };
@@ -428,29 +541,64 @@ export function createExplorer(strategy, { goal = null, fellIn = {} } = {}) {
     path = [];
   }
 
+  let lastHomePath = null;
+  let lastHomePos = null;
+  let lastHomeBand = -1;
+  let lastHomeStudied = -1;
+  let lastHomeProbed = -1;
+
   function shouldTurn(game) {
     const p = game.player;
     if (p.health < strategy.homeHealth * p.maxHealth) return 'health';
+    const here = p.position;
+    if (inSanctuaryWard(game.world, here)) { lastHomePath = null; return null; }
+    const rushNotDeep = strategy.rush && (game.expedition.tally.deepest ?? 0) < 2;
+    const band = bandIndexOf(game);
+    const studiedLen = game.progress?.studied?.length ?? 0;
+    const probedLen = game.progress?.probed?.length ?? 0;
+    // Upper-bound fast path: extend the last known anomaly-free path home by 1 step and evaluate in O(path).
+    // If even that path stays below `turnAt` with zero harm, neither the optimal route nor any waystone can turn us.
+    if (lastHomePath && band === lastHomeBand && studiedLen === lastHomeStudied && probedLen === lastHomeProbed && !wakingOf(game)) {
+      if (hexEquals(here, lastHomePos)) {
+        // unchanged position
+      } else if (hexDistance(here, lastHomePos) === 1 && anomalyAvoidCost(game, lastHomePos) === 0) {
+        if (lastHomePath.length && hexEquals(lastHomePath[0], here)) lastHomePath = lastHomePath.slice(1);
+        else lastHomePath = [lastHomePos, ...lastHomePath];
+        lastHomePos = { q: here.q, r: here.r };
+      } else {
+        lastHomePath = null;
+      }
+      if (lastHomePath) {
+        const est = routeEstimate(game, lastHomePath);
+        if (est.health === 0 && (rushNotDeep || est.wakeAfter < strategy.turnAt)) return null;
+      }
+    }
+    const r = planRoute(groundOf(game), here, game.world.sanctuary, { knows: game.memory.isKnown, stepCost: planningCost(game) });
+    const home = r.status === 'ok' ? { status: 'ok', steps: r.path.length, ...routeEstimate(game, r.path) } : { status: 'noRoute' };
+    if (r.status === 'ok') {
+      lastHomePath = r.path;
+      lastHomePos = { q: here.q, r: here.r };
+      lastHomeBand = band;
+      lastHomeStudied = studiedLen;
+      lastHomeProbed = probedLen;
+      // A waystone can only lower wakeAfter (and never adds harm), so if sanctuary itself wouldn't turn us, skip waystones.
+      if (home.health === 0 && (rushNotDeep || home.wakeAfter < strategy.turnAt)) return null;
+    }
     // The way out it would take: the sanctuary or a nearer waystone.
-    const home = exitPlan(game, strategy, tried);
-    if (home.status !== 'ok') return null;
-    if (home.health > 0 && home.health >= strategy.harmShare * p.health) return 'harm';
-    if (strategy.rush && (game.expedition.tally.deepest ?? 0) < 2) return null;
-    return home.wakeAfter >= strategy.turnAt ? 'wake' : null;
+    const best = exitPlan(game, strategy, tried, home);
+    if (best.status !== 'ok') return null;
+    if (best.health > 0 && best.health >= strategy.harmShare * p.health) return 'harm';
+    if (rushNotDeep) return null;
+    return best.wakeAfter >= strategy.turnAt ? 'wake' : null;
   }
 
-  /**
-   * Gear found on the way is worn at once when it is better: by a rough worth, attack and defense
-   * counted twice and every rule point once (gear built from parts, data/gearAffixes.js).
-   */
-  // (A cost a piece the land made carries counts against it.)
-  const worth = (id) => { const d = itemDef(id); return d ? 2 * (d.attack ?? 0) + 2 * (d.defense ?? 0) + Object.entries(d.rules ?? {}).reduce((a, [k, n]) => a + (COST_RULES.includes(k) ? -n : n), 0) : -1; };
+  /** Gear found on the way is worn at once when it is better (`gearWorth`). */
   function better(game) {
     const inv = game.player.inventory;
     for (const item of Object.keys(inv.items)) {
       const slot = slotOf(item);
       if (!slot || countOf(inv, item) < 1) continue;
-      if (worth(item) > worth(inv.equipped[slot])) return { type: 'equip', item };
+      if (gearWorth(item) > gearWorth(inv.equipped[slot])) return { type: 'equip', item };
     }
     return null;
   }
@@ -487,6 +635,9 @@ export function createExplorer(strategy, { goal = null, fellIn = {} } = {}) {
         const away = routeTo(game, game.world.sanctuary);
         return away.status === 'ok' && away.path.length ? { type: 'move', to: away.path[0] } : null;
       }
+      // Realistic puzzle pacing: a brief observation pause on the wonder's hex after listening (2 turns unseen, 1 for rank II).
+      const pause = (songRanks(game)[w.country] ?? 0) > 0 ? 1 : 2;
+      if (wonderActions <= pause && hexEquals(here, w.at)) return { type: 'wait' };
       return nextWonderAction(w, game.expedition.wonder, here);
     }
     wonderActions = 0;
@@ -545,6 +696,20 @@ export function createExplorer(strategy, { goal = null, fellIn = {} } = {}) {
     if (h) return h;
     // Inside a cave (systems/interior.js): its chambers, then out.
     if (game.interior) return interiorChoice(game);
+    // Heartfall: once a Heart is lifted, sprint straight home out of the waking rings.
+    if (carriedHeart(game)) headHome(game, 'heart');
+    // Make camp once an expedition: when hurt in shelter/rain (or with food), or cheaply in shelter/rain to hone/study.
+    if (checkCamp(game).ok && !carriedHeart(game)) {
+      const p = game.player;
+      const cost = campWakeOf(game);
+      const hurt = p.health <= 0.65 * p.maxHealth;
+      const hasFood = countOf(p.inventory, 'food') >= 1;
+      const room = x.wake + cost < strategy.turnAt;
+      if ((hurt && (cost <= 2 || (hasFood && p.health <= 0.55 * p.maxHealth)) && (room || mode === 'home'))
+        || (mode === 'explore' && cost <= 2 && x.wake >= 25 && x.wake + cost < strategy.turnAt - 10)) {
+        return { type: 'camp' };
+      }
+    }
     // The Wakestorm coming: wait it out in a shelter in reach, else go on as before.
     const storm = wakestormOf(game);
     if (storm?.shelter && storm.shelter.steps <= storm.left) {
@@ -569,10 +734,6 @@ export function createExplorer(strategy, { goal = null, fellIn = {} } = {}) {
     const stone = secureOptions(game)[0];
     if (stone) return { type: 'secureInsight', at: stone.at };
 
-    if (mode === 'explore') {
-      const why = shouldTurn(game);
-      if (why) headHome(game, why);
-    }
     if (mode === 'explore') {
       // Use what is in reach first.
       // (Not a waystone or the pass: `skippedSite`.)
@@ -753,8 +914,23 @@ function nookChoice(game, strategy) {
   return choose(strategy?.rush && share >= 0.8 && sleeper.beast !== 'bear' ? 1 : 0);
 }
 
-/** Of the choice indexes `at`, the one whose card (`idOf(i)`) is rarest; the first of equals. */
-const rarest = (at, idOf) => at.reduce((best, i) => (RARITIES.indexOf(battleCardDef(idOf(i))?.rarity) > RARITIES.indexOf(battleCardDef(idOf(best))?.rarity) ? i : best), at[0]);
+/**
+ * Of the choice indexes `at`, the one whose card (`idOf(i)`) is rarest, breaking ties by discipline synergy
+ * with the deck's current tags (`disciplinesOf`), then the first of equals.
+ */
+function bestCardPick(game, at, idOf) {
+  const activeTags = new Set(disciplinesOf(game).filter((d) => d.count > 0).map((d) => d.tag));
+  const score = (i) => {
+    const def = battleCardDef(idOf(i));
+    const rarity = RARITIES.indexOf(def?.rarity);
+    const synergy = (def?.tags ?? []).some((t) => activeTags.has(t)) ? 1 : 0;
+    return rarity * 2 + synergy;
+  };
+  return at.reduce((best, i) => (score(i) > score(best) ? i : best), at[0]);
+}
+
+/** Starter gear cards preferred for cutting when offered a `cut` pick. */
+const CUT_FIRST = Object.freeze(['slash', 'brace']);
 
 /**
  * The option the sim takes in a site's scene: the first it can take that
@@ -775,10 +951,10 @@ export function sceneChoice(game, { mastery = true, strategy = null, picks = 'fi
     if (!mastery) return { type: 'eventPick', choice: null };
     // Mastery ranks: with four or more mastered (or no place left), a rank-up first, else the first offered.
     const choices = scenePick(game).choices;
-    // `picks: 'rarest'`: the rarest technique not yet mastered, as a player building a deck would.
+    // `picks: 'rarest'`: the rarest technique not yet mastered (breaking ties by discipline synergy).
     if (picks === 'rarest') {
       const fresh = choices.map((c, i) => (isMastered(game, c.master) ? -1 : i)).filter((i) => i >= 0);
-      if (fresh.length) return { type: 'eventPick', choice: rarest(fresh, (i) => choices[i].master) };
+      if (fresh.length) return { type: 'eventPick', choice: bestCardPick(game, fresh, (i) => choices[i].master) };
     }
     const ranks = choices.map((c, i) => (isMastered(game, c.master) ? i : -1)).filter((i) => i >= 0);
     const many = (game.progress.mastered ?? []).length >= 4 || masteryLeft(game) === 0;
@@ -786,11 +962,20 @@ export function sceneChoice(game, { mastery = true, strategy = null, picks = 'fi
   }
   // W04: a reward pick. A heal when under half health, else the first choice; never nothing.
   const offer = scenePick(game);
-  if (offer && offer.pool === 'cut') return { type: 'eventPick', choice: null };
+  // Card cutting: thin starter gear cards (slash/brace first, then any gear card, then common); never cut uncommon+.
+  if (offer && offer.pool === 'cut') {
+    const starter = offer.choices.findIndex((c) => CUT_FIRST.includes(c.cut));
+    if (starter >= 0) return { type: 'eventPick', choice: starter };
+    const gear = offer.choices.findIndex((c) => GEAR_CARD_IDS.includes(c.cut));
+    if (gear >= 0) return { type: 'eventPick', choice: gear };
+    const common = offer.choices.findIndex((c) => battleCardDef(c.cut)?.rarity === 'common');
+    return { type: 'eventPick', choice: common >= 0 ? common : null };
+  }
   // The way further in: on while in good health, else out.
   if (offer && offer.pool === 'rooms') return { type: 'eventPick', choice: game.player.health >= 0.6 * game.player.maxHealth ? 0 : null };
-  // A technique pick: the first offered, or (`picks: 'rarest'`) the rarest, the first of those.
-  if (offer && offer.pool === 'technique' && picks === 'rarest') return { type: 'eventPick', choice: rarest(offer.choices.map((_, i) => i), (i) => offer.choices[i].technique) };
+  // A technique or hone pick: the rarest (with discipline synergy) when `picks: 'rarest'`, else the first offered.
+  if (offer && offer.pool === 'technique' && picks === 'rarest') return { type: 'eventPick', choice: bestCardPick(game, offer.choices.map((_, i) => i), (i) => offer.choices[i].technique) };
+  if (offer && offer.pool === 'hone' && picks === 'rarest') return { type: 'eventPick', choice: bestCardPick(game, offer.choices.map((_, i) => i), (i) => offer.choices[i].hone) };
   if (offer && (offer.pool === 'technique' || offer.pool === 'hone')) return { type: 'eventPick', choice: 0 };
   if (offer) {
     const low = game.player.health < 0.5 * game.player.maxHealth;
@@ -799,6 +984,20 @@ export function sceneChoice(game, { mastery = true, strategy = null, picks = 'fi
     return { type: 'eventPick', choice: at >= 0 ? at : 0 };
   }
   const event = sceneEvent(game);
+  // The campfire (systems/camp.js): heal when hurt (Cook if we have food, else Rest), else study unknown inscription
+  // glyphs to unlock warden doors, else hone a card.
+  if (event.id === 'campfire') {
+    const avail = optionsOf(event, eventContextOf(game)).filter((o) => o.available);
+    const has = (i) => avail.some((o) => o.index === i);
+    if (game.player.health <= 0.75 * game.player.maxHealth) {
+      if (has(1)) return { type: 'eventChoose', option: 1 }; // Cook a warm meal (+14 heal, -3 wake)
+      if (has(0)) return { type: 'eventChoose', option: 0 }; // Rest (+8 heal)
+    }
+    const unreadGlyph = inscriptionsOf(game).some((x) => watchwordOf(game, x.ring).some((id) => !knowsGlyph(game, id)));
+    if (unreadGlyph && has(3)) return { type: 'eventChoose', option: 3 }; // Sit with the marks
+    if (has(2)) return { type: 'eventChoose', option: 2 }; // Go over how you fight (hone)
+    return { type: 'eventChoose', option: avail[0].index };
+  }
   // The cliff stair (data/events/pass.js): down it, and so into the fight with its warden, only when the seals
   // are broken and the warden reads within what the strategy dares; else back.
   const down = event.options.findIndex((o) => o.requires?.seals !== undefined);
@@ -806,24 +1005,38 @@ export function sceneChoice(game, { mastery = true, strategy = null, picks = 'fi
     const can = optionsOf(event, eventContextOf(game)).find((o) => o.index === down)?.available;
     return { type: 'eventChoose', option: can && dares(strategy, wardenThreat(game)) ? down : event.options.length - 1 };
   }
-  // A warden door: the sim doesn't read the marks, so it never guesses.
-  if (event.puzzle === 'door') return { type: 'eventChoose', option: event.options.findIndex((o) => o.speak === undefined) };
+  // A warden door: speak the watchword only when the copied inscription and known glyphs uniquely identify it.
+  if (event.puzzle === 'door') {
+    const ans = doorAnswer(game, game.scene?.at);
+    if (ans !== null) {
+      const idx = event.options.findIndex((o) => o.speak === ans);
+      if (idx >= 0) return { type: 'eventChoose', option: idx };
+    }
+    return { type: 'eventChoose', option: event.options.findIndex((o) => o.speak === undefined) };
+  }
   const options = optionsOf(event, eventContextOf(game)).filter((o) => o.available);
   const low = game.player.health < 0.5 * game.player.maxHealth;
   // The Workshop's wants first: an option that gives what a project still needs (an anomaly sample,
   // mostly), else one that studies a kind not yet studied.
   const effectsOf = (o) => event.options[o.index].outcomes.flatMap((x) => x.effects);
+  // Heartfall: lift the Heart when in good health and it improves our owned rank for this kind; otherwise skip lifting.
+  const liftOpt = options.find((o) => effectsOf(o).some((e) => e.lift));
+  const wantLift = liftOpt && game.player.health >= 0.7 * game.player.maxHealth
+    && (heartsOf(game).owned[event.anomaly] ?? 0) < liftRankOf(game)
+    && (!strategy || game.expedition.wake < strategy.turnAt);
+  if (wantLift) return { type: 'eventChoose', option: liftOpt.index };
+  const pool = liftOpt ? options.filter((o) => o !== liftOpt) : options;
   const wants = researchWants(game);
-  const forResearch = options.find((o) => effectsOf(o).some((e) => e.items && Object.keys(e.items).some((id) => countOf(game.player.inventory, id) < researchWant(game, id, wants))));
-  const studies = options.find((o) => effectsOf(o).some((e) => e.study && !(game.progress.studied ?? []).includes(e.study)));
+  const forResearch = pool.find((o) => effectsOf(o).some((e) => e.items && Object.keys(e.items).some((id) => countOf(game.player.inventory, id) < researchWant(game, id, wants))));
+  const studies = pool.find((o) => effectsOf(o).some((e) => e.study && !(game.progress.studied ?? []).includes(e.study)));
   // Leaving it be (systems/sites.js LEAVE_OPTION): the Wake settles, the site is forgone.
-  const leave = options.find((o) => effectsOf(o).some((e) => 'settle' in e));
+  const leave = pool.find((o) => effectsOf(o).some((e) => 'settle' in e));
   if (strategy && leave && !forResearch && !studies) {
     const late = game.expedition.wake >= strategy.turnAt - strategy.leaveAt;
-    const cornered = low && !options.some((o) => o !== leave && !o.risk);
+    const cornered = low && !pool.some((o) => o !== leave && !o.risk);
     if (late || cornered) return { type: 'eventChoose', option: leave.index };
   }
-  const pick = (low && options.find((o) => !o.risk && o !== leave)) || forResearch || studies || options.find((o) => o !== leave) || options[0];
+  const pick = (low && pool.find((o) => !o.risk && o !== leave)) || forResearch || studies || pool.find((o) => o !== leave) || pool[0];
   return { type: 'eventChoose', option: pick.index };
 }
 
@@ -869,7 +1082,7 @@ export function hardFight(game) {
   return foes.some((e) => e.affixes.length > 0 || ENEMY_TYPES[e.type].hunter || ENEMY_TYPES[e.type].guardian || ENEMY_TYPES[e.type].keeper
     || !!game.enemies.list.find((x) => x.id === e.id)?.site);
 }
-export function battleChoice(game, { spend = 'frugal' } = {}) {
+export function battleChoice(game, { spend = 'frugal', style = 'neutral' } = {}) {
   const b = game.battle;
   const opts = b.options();
   const p = b.player();
@@ -903,7 +1116,7 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
   // The turn itself: the reader's search (tools/sim/battleBots.mjs), which plays out every order of the bar, the
   // cards and the enemies' answer on copies of the fight, so a trait, a counter and a Skill are weighed as they
   // fall. A pouch card is left out of it unless this is a hard fight.
-  const choice = readerChoice(b, (o) => o.type !== 'pouch' || useCharged);
+  const choice = readerChoice(b, (o) => o.type !== 'pouch' || useCharged, useCharged ? 'pouch:1' : 'pouch:0', style);
   // Nothing left to do and the fight going badly: flee it.
   if (choice.type === 'endTurn' && share <= 0.25 && need > 0 && need < p.health) {
     const flee = find((x) => x.type === 'flee');
@@ -924,6 +1137,20 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
  * Returns `{ bought: [id], researched: [id:level], studied: [relic|sample], crafted: [id] }`.
  */
 export function prepare(game) {
+  // Equip any better carried gear first, then salvage spare gear for wood, stone and insight.
+  const inv = game.player.inventory;
+  for (const item of Object.keys(inv.items)) {
+    const slot = slotOf(item);
+    if (slot && countOf(inv, item) > 0 && gearWorth(item) > gearWorth(inv.equipped[slot])) equipAtSanctuary(game, item);
+  }
+  const salvaged = [];
+  for (const item of Object.keys(inv.items)) {
+    if (!slotOf(item)) continue;
+    while (checkSalvage(game, item).ok) {
+      if (!salvageAtSanctuary(game, item).ok) break;
+      salvaged.push(item);
+    }
+  }
   const bought = [];
   // First what the road found: master every proven technique it can afford, the rarest first (systems/deck.js
   // masterProven), then hone the mastered ones for good (systems/sanctuaryPrep.js), then the upgrades.
@@ -960,6 +1187,15 @@ export function prepare(game) {
     if (sample && countOf(game.player.inventory, sample) <= researchWant(game, sample)) continue;
     if (s.check.ok && study(game, s.target).ok) studied.push(s.target.relic ?? sample);
   }
+  // Temper equipped gear (weapon, armor, charm) after research so Workshop projects always get materials first.
+  const tempered = [];
+  for (const slot of SLOTS) {
+    while (checkTemper(game, slot).ok) {
+      const r = temperAtSanctuary(game, slot);
+      if (!r.ok) break;
+      tempered.push(`${slot}:${r.event.to}`);
+    }
+  }
   const crafted = [];
   for (;;) {
     const can = craftView(game).filter((c) => c.check.ok).sort((a, b) => b.def.tier - a.def.tier)[0];
@@ -967,7 +1203,31 @@ export function prepare(game) {
     craft(game, can.id);
     crafted.push(can.id);
   }
-  return { bought, researched, studied, crafted, mastered, honed };
+  // Slot the best carried relics up to `relicSlotsOf(game)` (fills slots opened by Relic Case and swaps upgrades in).
+  const carried = game.player.relics ?? [];
+  const slots = relicSlotsOf(game);
+  const rankOf = (id) => { const i = RELIC_RANK.indexOf(id); return i >= 0 ? i : RELIC_RANK.length; };
+  const wantIdx = new Set(carried.map((r, i) => ({ i, rank: rankOf(r.id) }))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i).slice(0, slots).map((x) => x.i));
+  for (let i = 0; i < carried.length; i++) {
+    if (carried[i].slotted && !wantIdx.has(i)) slotRelicAtSanctuary(game, i, carried[i].id, false);
+  }
+  const slotted = [];
+  for (let i = 0; i < carried.length; i++) {
+    if (!carried[i].slotted && wantIdx.has(i) && slotRelicAtSanctuary(game, i, carried[i].id, true).ok) {
+      slotted.push(carried[i].id);
+    }
+  }
+  // Socket the highest-ranked Heart owned (breaking ties by HEART_PREF).
+  const hearts = heartsOf(game);
+  const ownedKinds = Object.keys(hearts.owned).filter((k) => hearts.owned[k] > 0);
+  let heart = hearts.set;
+  if (ownedKinds.length) {
+    const bestHeart = ownedKinds.sort((a, b) => (hearts.owned[b] - hearts.owned[a])
+      || ((HEART_PREF.indexOf(a) + 1 || 99) - (HEART_PREF.indexOf(b) + 1 || 99)))[0];
+    if (bestHeart !== hearts.set && setHeart(game, bestHeart).ok) heart = bestHeart;
+  }
+  return { bought, researched, studied, crafted, mastered, honed, salvaged, tempered, slotted, heart };
 }
 
 /** Distance tier of the player's hex (0 inner, 1 mid, 2 deep). */

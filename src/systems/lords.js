@@ -22,6 +22,7 @@
  */
 import { COUNTRIES, COUNTRY_IDS, countryDef, countryOfLord } from '../data/countries.js';
 import { TROPHIES, LORD_INSIGHT, CALM, trophyEffects } from '../data/trophies.js';
+import { sealedCountries } from './keepers.js';
 
 /** The countries ever set foot in (a game without progress, as in some tests, has none). */
 export const countriesKnown = (game) => game?.progress?.countries ?? [];
@@ -43,7 +44,7 @@ export function calmOf(game) {
  * The country the player stands in, noted: a `countryEntered` event if this
  * expedition has not been in it before, else null. Called as an expedition
  * begins (the country it starts in is not news: the event is dropped) and
- * after every step.
+ * after every step. `sealed`: a keeper's seal holds it (systems/keepers.js).
  */
 export function enterCountry(game) {
   const id = game.world.countryAt?.(game.player.position) ?? null;
@@ -53,7 +54,7 @@ export function enterCountry(game) {
   const known = (game.progress.countries ??= []);
   const first = !known.includes(id);
   if (first) known.push(id);
-  return { type: 'countryEntered', country: id, name: countryDef(id).name, first };
+  return { type: 'countryEntered', country: id, name: countryDef(id).name, first, ...(sealedCountries(game).has(id) ? { sealed: true } : {}) };
 }
 
 /**

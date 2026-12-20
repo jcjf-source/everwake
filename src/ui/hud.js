@@ -367,6 +367,12 @@ export function createHud(el, handlers) {
         label.className = 'hud-button__label';
         label.textContent = `${small ? b.short ?? b.text : b.text} `;
         btn.append(label, where);
+        // A picture alone (a beast's sword): its words are its aria-label and title.
+        if (b.iconOnly && draw) {
+          btn.classList.add('hud-button--icon-only');
+          label.classList.add('sr-only');
+          where.hidden = true;
+        }
         if (b.homeYield) {
           const rewards = Object.entries(b.homeYield).map(([id, amount]) => ({
             ...(id === 'insight' ? { glyph: 'insight' } : { icon: itemIcon(id) }),
@@ -377,6 +383,7 @@ export function createHud(el, handlers) {
         return btn;
       };
       const all = buttons.map((b, i) => ({ b, i }));
+      const beastCard = (x) => x.b.poi === 'enemy';
       const place = el.place ? all.find((x) => x.b.card) ?? null : null;
       const heals = el.heal ? all.filter((x) => x.b.kind === 'use') : [];
       const utility = el.utility ? all.filter((x) => x.b.kind === 'camp') : [];
@@ -415,10 +422,11 @@ export function createHud(el, handlers) {
           el.placeLines.replaceChildren(...rows);
           // The card's action column: its main button, and under it everything else to do here (gathering,
           // returning, a second place…), smaller, so the card is one panel and not a stack of rows.
-          el.placeAction.replaceChildren(make(place.b, place.i, ' hud-button--main'), ...rest.map((x) => make(x.b, x.i, ' hud-button--sub')));
+          // (A beast's card keeps to its sword: what else there is to do stays in its own row.)
+          el.placeAction.replaceChildren(make(place.b, place.i, ' hud-button--main'), ...(beastCard(place) ? [] : rest.map((x) => make(x.b, x.i, ' hud-button--sub'))));
         } else el.placeAction.replaceChildren();
       }
-      const row = place ? [] : rest;
+      const row = place && !beastCard(place) ? [] : rest;
       el.actions.replaceChildren(...row.map((x) => make(x.b, x.i)));
       el.actions.hidden = row.length === 0;
     },

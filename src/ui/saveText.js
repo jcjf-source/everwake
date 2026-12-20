@@ -129,3 +129,16 @@ export const describeContinued = (s) => `Welcome back to ${describeWorldLine(s)}
 
 /** The readout after a save was imported. */
 export const describeImported = (s) => `Save loaded · ${describeSummary(s)}`;
+
+/**
+ * A save carried over from an older version (systems/saveCarry.js): `{ dropped, keepers }`, as the load gives it
+ * (`keepers`: the keepers that stay fallen, a list or a count) or as its `saveCarried` log event does.
+ */
+export function describeCarried({ dropped = false, keepers = 0 } = {}) {
+  const fallen = Array.isArray(keepers) ? keepers.length : keepers;
+  return [
+    'This save was made by an older Everwake. Your progress, pack and relics came with you, and the land has been laid out anew: you are back at the sanctuary.',
+    dropped ? 'The expedition you were on was let go.' : '',
+    fallen ? `The ${fallen === 1 ? 'keeper' : `${fallen} keepers`} you beat ${fallen === 1 ? 'stays' : 'stay'} fallen.` : '',
+  ].filter(Boolean).join(' ');
+}

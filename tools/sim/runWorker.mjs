@@ -7,10 +7,15 @@
 import { parentPort } from 'node:worker_threads';
 import { playRun } from './expeditionRun.mjs';
 
-parentPort.on('message', ({ at, job }) => {
+parentPort.on('message', ({ at, job, batch }) => {
   try {
-    parentPort.postMessage({ at, out: playRun(...job) });
+    if (batch) {
+      parentPort.postMessage({ at, out: batch.map((j) => playRun(...j)) });
+    } else {
+      parentPort.postMessage({ at, out: playRun(...job) });
+    }
   } catch (err) {
-    parentPort.postMessage({ at, error: `seed ${job[0]}, strategy ${job[1]}: ${String(err?.stack ?? err)}` });
+    const label = batch ? `seed ${batch[0]?.[0]}` : `seed ${job[0]}, strategy ${job[1]}`;
+    parentPort.postMessage({ at, error: `${label}: ${String(err?.stack ?? err)}` });
   }
 });

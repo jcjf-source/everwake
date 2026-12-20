@@ -92,7 +92,7 @@ test('rarity is what a piece carries: plain, number affixes, a rider, a rider an
 test('the five legendaries: hand-made bases with their rules, never in a roll', () => {
   assert.deepEqual(LEGENDARY_IDS, ['twinWick', 'stormLantern', 'gamblersKnuckle', 'knottedCord', 'emberblade']);
   assert.deepEqual(LEGENDARY_IDS.map((id) => [ITEMS[id].kind, ITEMS[id].rules]), [
-    ['charm', { bothHands: 1, blockPlus: 1 }], ['offhand', { steadyGlow: 1, guardPlus: 4 }], ['charm', { cardsMore: 1, energy: 1, draw: 1 }], ['charm', { keepMore: 1, blockPlus: 1 }], ['weapon', { spellAttack: 3 }],
+    ['charm', { bothHands: 1, blockPlus: 1 }], ['offhand', { steadyGlow: 1, guardPlus: 4 }], ['charm', { cardsMore: 1, draw: 1 }], ['charm', { keepMore: 1, blockPlus: 1 }], ['weapon', { spellAttack: 3 }],
   ]);
   for (const id of LEGENDARY_IDS) assert.deepEqual(validateItem(ITEMS[id]), [], id);
   for (const tier of Object.keys(GEAR_LOOT)) for (const [, base] of GEAR_LOOT[tier].bases) assert.ok(!ITEMS[base].legendary, `${tier}: ${base}`);

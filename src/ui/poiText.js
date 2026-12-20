@@ -15,6 +15,7 @@ import { EVENTS } from '../data/events.js';
 import { prizeOf } from '../systems/events.js';
 import { BATTLE_MODIFIERS } from '../data/battleModifiers.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
+import { countryDef } from '../data/countries.js';
 import { theEnemy } from './enemyNames.js';
 import { rankedName, THREAT_TEXT, pouchSaid } from './enemyText.js';
 import { walkedText, walkedJournalText } from './interiorText.js';
@@ -239,7 +240,15 @@ export function describeSealBroken(e) {
     : e.won >= e.of ? (e.of > e.needed ? 'Every seal is broken: the Stair-warden will come to the fight already failing' : 'The cliff stair can be gone down now')
       : e.won === e.needed ? 'The cliff stair can be gone down now. The last keeper still stands: beat it and the Stair-warden is weaker'
         : 'The cliff stair can be gone down';
-  return `The ${ENEMY_TYPES[e.enemy].name} has fallen, and its seal is broken: ${e.won} of ${e.of}. ${then}.`;
+  return `The ${ENEMY_TYPES[e.enemy].name} has fallen, and its seal is broken: ${e.won} of ${e.of}. ${then}.${unsealedText(e.opened)}`;
+}
+
+/** " The seals no longer hold the Emberwood and the Drownmoor." for the countries a broken seal opens (systems/keepers.js openedBy), or "". */
+export function unsealedText(opened = []) {
+  const names = opened.map((id) => countryDef(id)?.name.replace(/^The /, 'the ') ?? id);
+  if (!names.length) return '';
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  return ` The seals no longer hold ${list}.`;
 }
 
 /** Readout for a `guardianFailing` event (systems/sites.js): every seal broken, the warden starts its fight hurt. */

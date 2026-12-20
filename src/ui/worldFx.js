@@ -19,6 +19,8 @@ import { battleCardDef } from '../data/battleCards.js';
 import { GEAR_MOMENT_RARITIES } from './gearNews.js';
 import { QUESTS } from '../systems/quests.js';
 import { countryDef } from '../data/countries.js';
+import { SEALED_LINE } from './huntText.js';
+import { unsealedText } from './poiText.js';
 import { TROPHIES, CALM } from '../data/trophies.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { stingOf } from './lootOpening.js';
@@ -165,7 +167,7 @@ function momentFor(e, { firstTier = false } = {}) {
     };
     case 'passOpened': return { kind: 'pass', kicker: 'The way through the wall', title: 'The pass is open', tone: 'gold' };
     // A keeper of the stair's seals has fallen (systems/keepers.js).
-    case 'sealBroken': return { kind: 'seal', kicker: `${e.won} of ${e.of} · ${e.won >= e.needed ? 'the stair can be gone down' : `${e.needed} open the stair`}`, title: 'A seal of the stair is broken', tone: 'gold' };
+    case 'sealBroken': return { kind: 'seal', kicker: `${e.won} of ${e.of} · ${e.won >= e.needed ? 'the stair can be gone down' : `${e.needed} open the stair`}`, title: 'A seal of the stair is broken', tone: 'gold', ...(e.opened?.length ? { line: unsealedText(e.opened).trim() } : {}) };
     case 'questDone': return { kind: 'quest', kicker: `Quest done · +${e.insight} insight`, title: QUESTS[e.quest]?.title ?? e.quest, tone: 'gold' };
     case 'wakestormWarned': return { kind: 'wakestorm', kicker: `It strikes in ${turnsText(e.left)}`, title: 'A Wakestorm is coming', tone: 'danger' };
     case 'wakestormStruck': return e.shelter
@@ -181,7 +183,9 @@ function momentFor(e, { firstTier = false } = {}) {
     // A country crossed into (systems/lords.js): its name, and what it is like the first time.
     case 'countryEntered': {
       const c = countryDef(e.country);
-      return { kind: 'country', kicker: e.first ? c.kicker : 'You come back into', title: c.name, tone: e.first ? 'gold' : 'plain', ...(e.first ? { line: c.line } : {}) };
+      // (Sealed ground says so, the first time and every time: SEALED_LINE.)
+      const line = [e.first ? c.line : '', e.sealed ? SEALED_LINE : ''].filter(Boolean).join(' ');
+      return { kind: 'country', kicker: e.first ? c.kicker : 'You come back into', title: c.name, tone: e.first ? 'gold' : 'plain', ...(line ? { line } : {}) };
     }
     // A lord has fallen (systems/lords.js). Its trophy has been held up and taken by now (ui/spoils.js): this is what its country gains.
     case 'lordSlain': {

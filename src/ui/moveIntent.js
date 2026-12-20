@@ -18,8 +18,10 @@
  *    again after a stop carries on;
  *  - an impassable hex with a resource node: in reach if adjacent, else
  *    preview a route to a hex next to it, or say there is no way to it;
- *  - a hex with an enemy in sight: inspect it (nothing moves; routes go
- *    around enemies the player can see);
+ *  - a hex with an enemy in sight: inspect it and preview a route to a hex
+ *    next to it; tap it again to walk there and set on it (beside you
+ *    already: the second tap sets on it). Other routes go around enemies
+ *    the player can see;
  *  - off the map: clear.
  * While travelling, a tap first stops travel. Tapping yourself, the
  * destination, or empty space only stops; any other hex is then handled as
@@ -31,9 +33,10 @@ import { planApproach } from '../systems/gathering.js';
 
 /**
  * @typedef {{ q: number, r: number }} Hex
- * @typedef {{ destination: Hex, path: Hex[], cost: number, target?: Hex, towards?: boolean }} RoutePreview
+ * @typedef {{ destination: Hex, path: Hex[], cost: number, target?: Hex, towards?: boolean, hunt?: boolean }} RoutePreview
  *   `target`: a node the route goes next to, or a site it heads for (the route ends at `destination`);
- *   `towards` (W07): it heads for the site `target`, and walks on in legs until it is in reach.
+ *   `towards` (W07): it heads for the site `target`, and walks on in legs until it is in reach;
+ *   `hunt`: it goes next to the enemy on `target`, to set on it there.
  * @typedef {{ kind: 'clear' }
  *   | { kind: 'here' }
  *   | { kind: 'step', to: Hex }
@@ -45,7 +48,8 @@ import { planApproach } from '../systems/gathering.js';
  *   | { kind: 'node', at: Hex }
  *   | { kind: 'approach', preview: RoutePreview }
  *   | { kind: 'blocked', at: Hex }
- *   | { kind: 'enemy', at: Hex }
+ *   | { kind: 'enemy', at: Hex, approach: RoutePreview | null }
+ *   | { kind: 'attack', at: Hex }
  *   | { kind: 'towards', preview: RoutePreview }
  *   | { kind: 'sighted', at: Hex }} TapAction
  *   Sighted sites (W05): `towards` previews a route to the mapped hex nearest
@@ -59,7 +63,8 @@ import { planApproach } from '../systems/gathering.js';
  * @param {{ position: Hex, preview: RoutePreview | null, travelling: Hex | null,
  *   travelTarget?: Hex | null, knows?: (h: Hex) => boolean,
  *   nodeAt?: (h: Hex) => unknown, enemyAt?: (h: Hex) => unknown,
- *   stepCost?: (h: Hex) => number, maxReach?: number }} state
+ *   stepCost?: (h: Hex) => number, maxReach?: number, selected?: Hex | null }} state
+ *   `selected` is the hex the last tap selected (a second tap on an enemy beside you sets on it);
  *   `travelling` is the current destination while a route is being walked,
  *   and `travelTarget` the node it goes next to, if any;
  *   `knows` is map memory's isKnown (omitted: everything is mapped);
@@ -77,7 +82,7 @@ export function decideTap(world, state, tapped) {
     const onlyStop = !tapped || hexEquals(tapped, state.position) || hexEquals(tapped, state.travelling)
       || (state.travelTarget && hexEquals(tapped, state.travelTarget));
     if (onlyStop) return { stop: true, action: null };
-    const action = idleTap(world, { ...state, preview: null }, tapped);
+    const action = idleTap(world, { ...state, preview: null, selected: null }, tapped);
     if (action.kind === 'preview' && hexEquals(action.preview.destination, state.travelling)) {
       return { stop: true, action: null };
     }
@@ -105,7 +110,31 @@ export function nextLegTowards(world, { position, knows, enemyAt = null, stepCos
   return { destination: leg.destination, target: { q: site.q, r: site.r }, towards: true, path: leg.path, cost: leg.cost };
 }
 
-function idleTap(world, { position, preview, knows = null, nodeAt = null, enemyAt = null, stepCost = null, sightedAt = null, maxReach }, tapped) {
+/**
+ * A tap on an enemy in sight: inspect it, with a route to a hex next to it
+ * (`approach`, null if there is none or it is already beside you). Tapped
+ * again: walk that route (`travel`, its preview marked `hunt`; the fight
+ * starts on arrival), or, beside you and already selected, set on it.
+ * A site's guard is fought from its site: the route goes into reach of the
+ * site (on it or beside it), and `attack` there means the site's fight.
+ */
+function enemyTap(world, { position, preview, knows, enemyAt, stepCost, selected }, tapped) {
+  // A site's guard (a hunt's lord, a keeper…) is fought from its site: the way goes into reach of that.
+  const site = enemyAt(tapped)?.site ?? null;
+  const goal = site ?? tapped;
+  if (site ? hexDistance(site, position) <= 1 : hexDistance(tapped, position) === 1) {
+    return selected && hexEquals(selected, tapped) ? { kind: 'attack', at: tapped } : { kind: 'enemy', at: tapped, approach: null };
+  }
+  // (Its site's ground not mapped yet: up beside the guard first; the walk goes on into reach as it comes into view, main.js.)
+  const near = planApproach(world, position, goal, { knows, stepCost, avoid: enemyAt })
+    ?? (site ? planApproach(world, position, tapped, { knows, stepCost, avoid: enemyAt }) : null);
+  if (!near) return { kind: 'enemy', at: tapped, approach: null };
+  const next = { destination: near.destination, target: { q: tapped.q, r: tapped.r }, hunt: true, path: near.path, cost: near.cost };
+  if (preview?.hunt && preview.target && hexEquals(preview.target, tapped)) return { kind: 'travel', preview: next };
+  return { kind: 'enemy', at: tapped, approach: next };
+}
+
+function idleTap(world, { position, preview, knows = null, nodeAt = null, enemyAt = null, stepCost = null, sightedAt = null, maxReach, selected = null }, tapped) {
   if (!tapped || !world.has(tapped)) return { kind: 'clear' };
   if (hexEquals(tapped, position)) return { kind: 'here' };
   // W07: the site a stopped walk was heading for: tap it again to walk on.
@@ -132,7 +161,7 @@ function idleTap(world, { position, preview, knows = null, nodeAt = null, enemyA
     }
     return { kind: 'unexplored', at: tapped };
   }
-  if (enemyAt && enemyAt(tapped)) return { kind: 'enemy', at: tapped };
+  if (enemyAt && enemyAt(tapped)) return enemyTap(world, { position, preview, knows, enemyAt, stepCost, selected }, tapped);
   // A node on a hex nobody can stand on is gathered from next to it.
   if (nodeAt && !world.isWalkable(tapped) && nodeAt(tapped)) {
     if (hexDistance(tapped, position) === 1) return { kind: 'node', at: tapped };

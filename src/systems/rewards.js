@@ -24,7 +24,7 @@ import { drawDeckPick, deckChoiceKind, takeDeckChoice, isHoned, isMastered, mast
 import { pickWeighted, lootKind } from '../data/items.js';
 import { resolveGear } from '../data/gearLoot.js';
 import { takeItems, packFullEvent, countOf } from './inventory.js';
-import { findCard, chargeCapOf, maxChargesOf, pouchCapacityOf } from './pouch.js';
+import { findCard, fullChargesOf, pouchCapacityOf } from './pouch.js';
 import { relicRule, relicsNotCarried, gainRelic } from './relics.js';
 import { bandPickItems, bandPickExtra } from './bands.js';
 
@@ -89,10 +89,9 @@ export function drawPick(game, poolId, tier, hash, opts = {}) {
  */
 export function pickContextOf(game) {
   const known = new Set(game.progress?.knownRelics ?? []);
-  const extra = relicRule(game, 'extraCharge');
   return {
     known: (id) => known.has(id),
-    charges: (id) => Math.min(chargeCapOf(id), maxChargesOf(id) + extra),
+    charges: (id) => fullChargesOf(game, id),
     pouchFull: (game.player.pouch ?? []).length >= pouchCapacityOf(game),
     honed: (id) => isHoned(game, id),
     // Mastery (systems/deck.js): a hone on a mastered technique is kept for good.

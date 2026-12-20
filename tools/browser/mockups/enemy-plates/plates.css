@@ -1,0 +1,366 @@
+/*
+ * Live enemy-HUD & intent concepts for tools/browser/mockups/enemy-plates/index.html.
+ * Focuses purely on enemy buffs, debuffs, traits, affixes, and intents over the real
+ * 3D Everwake battle arena.
+ */
+
+/* Hide cards/weapon/pouch/piles by default so focus stays 100% on enemy HUD */
+body[data-hand="hidden"] .battle-controls,
+body[data-hand="hidden"] .battle-hand {
+  display: none !important;
+}
+body[data-hand="hidden"] .battle-stage {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+/* Floating Mockup Toolbar */
+.mockup-bar {
+  position: fixed;
+  top: 8px;
+  right: 10px;
+  z-index: 9999;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(16, 18, 22, 0.94);
+  border: 1px solid #3b424b;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--fjord-bone);
+  backdrop-filter: blur(6px);
+  max-width: calc(100vw - 20px);
+}
+.mockup-bar.is-collapsed > :not(.mockup-bar__toggle) { display: none; }
+.mockup-bar__group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: #101215;
+  border: 1px solid #2b3038;
+}
+.mockup-bar button {
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fjord-ash);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mockup-bar button:hover { color: var(--fjord-bone); background: rgba(157, 180, 192, 0.14); }
+.mockup-bar button.is-active { background: var(--ember-500); color: #fff; }
+.mockup-bar__toggle { background: #272b30 !important; color: var(--frost-100) !important; border: 1px solid #3b424b !important; }
+
+/* Bottom-left concept description pill */
+.mockup-note {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  z-index: 60;
+  max-width: min(460px, calc(100vw - 28px));
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(18, 20, 24, 0.9);
+  border: 1px solid #3b424b;
+  color: var(--fjord-bone);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.35;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+.mockup-note strong { color: var(--frost-100); }
+.mockup-note span { color: var(--fjord-ash); display: block; margin-top: 2px; font-size: 11px; }
+body[data-hand="shown"] .mockup-note { display: none; }
+
+/* Plated Faceted Icon Badges */
+body[data-icons="faceted"] .battle-tag.is-faceted {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--plate-icon-sz, 24px);
+  height: var(--plate-icon-sz, 24px);
+  padding: 3px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #252a31 0%, #111317 100%) !important;
+  border: 1.5px solid var(--ic-rim, rgba(157, 180, 192, 0.55)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 2px 6px rgba(0, 0, 0, 0.88) !important;
+  overflow: visible;
+}
+body[data-icons="faceted"] .battle-tag.is-faceted[data-tone="defense"] { --ic-rim: rgba(156, 192, 224, 0.82); }
+body[data-icons="faceted"] .battle-tag.is-faceted[data-tone="ward"]    { --ic-rim: rgba(207, 198, 255, 0.85); }
+body[data-icons="faceted"] .battle-tag.is-faceted[data-tone="debuff"]  { --ic-rim: rgba(226, 88, 78, 0.88); }
+body[data-icons="faceted"] .battle-tag.is-faceted[data-tone="fire"]    { --ic-rim: rgba(246, 180, 64, 0.88); }
+body[data-icons="faceted"] .battle-tag.is-faceted[data-tone="affix"]   { --ic-rim: rgba(224, 125, 92, 0.92); background: linear-gradient(180deg, #35221c 0%, #18100d 100%) !important; }
+body[data-icons="faceted"] .battle-tag.is-faceted[data-tone="trait"]   { --ic-rim: rgba(205, 220, 228, 0.78); background: linear-gradient(180deg, #2b3138 0%, #14171b 100%) !important; }
+body[data-icons="faceted"] .battle-tag.is-faceted[data-tone="buff"]    { --ic-rim: rgba(242, 214, 142, 0.85); }
+
+body[data-icons="faceted"][data-plate="hex"] .battle-tag.is-faceted {
+  border-radius: 50%;
+  padding: 3.5px;
+  background: radial-gradient(circle at 35% 28%, #2c323b 0%, #0f1115 100%) !important;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2), 0 0 0 1px #090a0c, 0 2px 7px rgba(0, 0, 0, 0.9) !important;
+}
+body[data-icons="faceted"][data-plate="none"] .battle-tag.is-faceted {
+  padding: 0;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+body[data-icons="faceted"] .battle-tag.is-faceted svg {
+  width: 100%; height: 100%; display: block;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.95));
+}
+body[data-icons="faceted"] .battle-tag.is-faceted .f-num {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  min-width: 13px;
+  padding: 0 2px;
+  border-radius: 3px;
+  background: #0c0e11;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  font-size: 9.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  text-align: center;
+  color: #f3f6f8;
+  pointer-events: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+body[data-icons="faceted"][data-plate="none"] .battle-tag.is-faceted .f-num {
+  background: transparent; border: 0; box-shadow: none; padding: 0;
+  text-shadow: -1px -1px 0 #0f1114, 1px -1px 0 #0f1114, -1px 1px 0 #0f1114, 1px 1px 0 #0f1114;
+}
+
+/* Clasp badges docked to the left/right ends of .battle-bar */
+body[data-concept]:not([data-concept="0"]) .battle-bar { overflow: visible; }
+body[data-concept]:not([data-concept="0"]) .battle-bar > i,
+body[data-concept]:not([data-concept="0"]) .battle-bar > s,
+body[data-concept]:not([data-concept="0"]) .battle-bar > u { border-radius: inherit; }
+.plate-clasp {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  padding: 3px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #252a31 0%, #111317 100%);
+  border: 1.5px solid rgba(156, 192, 224, 0.82);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 2px 6px rgba(0, 0, 0, 0.92);
+  z-index: 5;
+  pointer-events: auto;
+  cursor: pointer;
+}
+body[data-plate="hex"] .plate-clasp { border-radius: 50%; }
+body[data-plate="none"] .plate-clasp { background: transparent; border: 0; box-shadow: none; padding: 0; }
+.plate-clasp--l { left: -14px; }
+.plate-clasp--r { right: -14px; border-color: rgba(226, 88, 78, 0.88); }
+.plate-clasp svg { width: 100%; height: 100%; display: block; }
+.plate-clasp .f-num {
+  position: absolute; right: -3px; bottom: -3px; min-width: 13px; padding: 0 2px; border-radius: 3px;
+  background: #0c0e11; border: 1px solid rgba(255, 255, 255, 0.26); font-size: 9.5px; font-weight: 800;
+  font-variant-numeric: tabular-nums; line-height: 1.15; text-align: center; color: #f3f6f8;
+}
+
+/* Plated Overhead Intent Banner (replaces text intent under mob) */
+.plate-intent-pill {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(100% + var(--lift, 0px) + 22px);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 4px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #261b18 0%, #141010 100%);
+  border: 1.5px solid rgba(226, 88, 78, 0.82);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.8);
+  color: #f3f6f8;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.plate-intent-pill.is-defend { background: linear-gradient(180deg, #1b242c 0%, #10151a 100%); border-color: rgba(156, 192, 224, 0.8); }
+.plate-intent-pill.is-watch  { background: linear-gradient(180deg, #292418 0%, #15130d 100%); border-color: rgba(242, 214, 142, 0.85); color: #f2d68e; }
+.plate-intent-pill svg { width: 16px; height: 16px; display: block; }
+
+/* ---- CONCEPT 1: Plated Icon Rail + Overhead Intent Banner ---- */
+body[data-concept="1"] .battle-enemy .battle-enemy__intent { display: none; }
+body[data-concept="1"] .battle-plate__tags { gap: 4px; margin-top: 3px; }
+
+/* ---- CONCEPT 2: Split-Bar (Passives Docked Above HP Bar, Debuffs Below) ---- */
+body[data-concept="2"] .battle-enemy .battle-enemy__intent { display: none; }
+.plate-top-rail {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  margin-bottom: 2px;
+  order: -1;
+}
+.plate-top-rail .ew-mini {
+  width: 20px; height: 20px; padding: 2px; border-radius: 5px; position: relative;
+  background: linear-gradient(180deg, #32211b 0%, #16100e 100%);
+  border: 1px solid rgba(224, 125, 92, 0.85);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+.plate-top-rail .ew-mini.is-trait {
+  background: linear-gradient(180deg, #272c33 0%, #13161a 100%);
+  border-color: rgba(205, 220, 228, 0.7);
+}
+.plate-top-rail .ew-mini svg { width: 100%; height: 100%; display: block; }
+
+/* ---- CONCEPT 3: Selected Target Dossier + Quiet Swarm ---- */
+body[data-concept="3"] .battle-enemy .battle-enemy__intent { display: none; }
+body[data-concept="3"] .battle-enemy .battle-tag[data-affix],
+body[data-concept="3"] .battle-enemy .battle-tag--trait { display: none; }
+body[data-concept="3"] .battle-enemy:not(.is-selected) .battle-tag:nth-child(n+4) { display: none; }
+.mockup-dossier {
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  display: none;
+  max-width: min(620px, calc(100vw - 24px));
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgba(20, 23, 28, 0.94);
+  border: 1px solid rgba(157, 180, 192, 0.5);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+  color: var(--fjord-bone);
+  font-size: 12px;
+  pointer-events: none;
+}
+body[data-concept="3"] .mockup-dossier { display: block; }
+.mockup-dossier__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 4px; }
+.mockup-dossier__name { font-family: var(--font-display); font-weight: 700; color: var(--ember-300); font-size: 14px; }
+.mockup-dossier__chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 4px;
+  background: #141619; border: 1px solid #3b424b; color: var(--frost-100); font-size: 11px;
+}
+.mockup-dossier__chip svg { width: 14px; height: 14px; }
+.mockup-dossier__intent { color: #f2d68e; font-size: 12px; line-height: 1.3; }
+
+/* ---- CONCEPT 4: Unified Basalt Plaque (Cohesive Card Under Each Mob) ---- */
+body[data-concept="4"] .battle-enemy .battle-enemy__intent { display: none; }
+body[data-concept="4"] .battle-enemy {
+  padding: 5px 6px 6px;
+  border-radius: 8px;
+  background: rgba(16, 18, 22, 0.88);
+  border: 1px solid #3b424b;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.72);
+  gap: 5px;
+}
+body[data-concept="4"] .battle-enemy.is-selected {
+  border-color: var(--frost-100);
+  box-shadow: 0 0 0 1px var(--frost-100), 0 8px 22px rgba(0, 0, 0, 0.8);
+}
+
+/* ---- CONCEPT 5: Micro-Pips + Selected Inspector Lens ---- */
+body[data-concept="5"] .battle-enemy:not(.is-selected) .battle-enemy__intent { display: none; }
+body[data-concept="5"] .battle-enemy:not(.is-selected) { --plate-icon-sz: 20px; }
+body[data-concept="5"] .battle-enemy:not(.is-selected) .battle-tag:nth-child(n+4) { display: none; }
+body[data-concept="5"] .battle-enemy.is-selected {
+  z-index: 20;
+  padding: 6px;
+  border-radius: 8px;
+  background: rgba(18, 21, 26, 0.94);
+  border: 1px solid var(--frost-100);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.85);
+}
+body[data-concept="5"] .battle-enemy.is-selected .battle-enemy__intent {
+  font-size: 11px; color: #f2d68e; margin-top: 2px;
+}
+
+/* ---- CONCEPT 6: Right-Side Tactical Roster (Zero Under Mobs) ---- */
+body[data-concept="6"] .battle-enemy .battle-plate__tags,
+body[data-concept="6"] .battle-enemy .battle-enemy__intent { display: none; }
+.mockup-ledger {
+  position: fixed;
+  top: 56px;
+  right: 12px;
+  z-index: 50;
+  display: none;
+  width: 230px;
+  max-height: calc(100vh - 76px);
+  overflow-y: auto;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: auto;
+}
+body[data-concept="6"] .mockup-ledger { display: flex; }
+.mockup-ledger__card {
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: rgba(20, 23, 28, 0.94);
+  border: 1px solid #3b424b;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+  text-align: left;
+  color: var(--fjord-bone);
+}
+.mockup-ledger__card.is-selected { border-color: var(--frost-100); background: rgba(39, 43, 48, 0.96); }
+.mockup-ledger__top { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 700; }
+.mockup-ledger__hp { font-family: var(--font-mono); color: var(--fjord-ash); font-weight: 600; }
+.mockup-ledger__icons { display: flex; flex-wrap: wrap; gap: 4px; margin: 5px 0; }
+.mockup-ledger__icons .ew-mini {
+  width: 22px; height: 22px; padding: 2px; border-radius: 5px; position: relative; display: inline-flex;
+  background: #141619; border: 1px solid #3b424b;
+}
+.mockup-ledger__icons .ew-mini svg { width: 100%; height: 100%; }
+.mockup-ledger__icons .f-num {
+  position: absolute; right: -3px; bottom: -3px; font-size: 9px; font-weight: 800; color: #fff;
+  background: #0b0c0e; padding: 0 2px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.22);
+}
+.mockup-ledger__intent { font-size: 11px; color: #f2d68e; line-height: 1.25; }
+
+/* ---- CONCEPT 7: Dual-Row Semantic Split (Enemy Strengths | Your Debuffs) ---- */
+body[data-concept="7"] .battle-enemy .battle-enemy__intent { display: none; }
+.plate-split-groups {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 3px;
+  flex-wrap: wrap;
+}
+.plate-split-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 4px;
+  border-radius: 5px;
+  background: rgba(16, 18, 22, 0.85);
+  border: 1px solid #3b424b;
+}
+.plate-split-box--debuff { border-color: rgba(226, 88, 78, 0.55); }
+.plate-split-box--buff   { border-color: rgba(157, 180, 192, 0.55); }
+
+/* ---- CONCEPT 8: Notched Sub-Bar + Bar-Docked Intent ---- */
+body[data-concept="8"] .battle-enemy .battle-enemy__intent { display: none; }
+body[data-concept="8"] .battle-plate { gap: 0; --plate-icon-sz: 20px; }
+body[data-concept="8"] .battle-plate__tags {
+  width: calc(100% - 14px);
+  padding: 3px 4px;
+  gap: 3px;
+  background: rgba(18, 20, 24, 0.94);
+  border: 1px solid #3b424b;
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+}
