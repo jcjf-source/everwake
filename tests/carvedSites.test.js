@@ -46,8 +46,9 @@ test('each stands on the ground, within its hex and about where the old one stoo
   }
 });
 
-test('every face is flat, has an area, and its normal is square to it', () => {
-  for (const key of KEYS) {
+test('every site and singing ground face is flat, has an area, and its normal is square to it', () => {
+  const wonders = ['whiteHind', 'silverHind', 'drownedBell', 'pealStones', 'fallenStar', 'snowArch', 'nightCaps'];
+  for (const key of [...KEYS, ...wonders]) {
     const geo = buildModel(key);
     const p = geo.attributes.position.array; const n = geo.attributes.normal.array;
     for (let i = 0; i < p.length; i += 9) {

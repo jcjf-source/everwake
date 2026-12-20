@@ -9,7 +9,7 @@ import { hexToScreen } from './gridView.js';
 import { hexPolygon } from './tiltView.js';
 import { POI_GLYPH_SIZE } from './poiArt.js';
 import { SONG_MARKS } from './songMarks.js';
-import { clamp, ink, white, squash, ring, shape, glow, spark, glyph, seal, inPicture } from './songLight.js';
+import { clamp, ink, white, squash, ring, shape, glow, spark, glyph, seal, inPicture, wonderGap } from './songLight.js';
 
 export { drawWonderAir } from './songLight.js';
 
@@ -344,14 +344,16 @@ export function drawWonderGrounds(ctx, view, scene, { width, height, gl = false,
     if (!w.active) {
       const extent = w.done ? 0.61 : w.known ? 1.27 : 0.63;
       const r = Math.max(7, s * extent);
-      ring(ctx, c.x, c.y, r, flat, '#1618289f', 3.6);
-      ring(ctx, c.x, c.y, r, flat, w.done ? '#b9ead7' : light, 1.5);
+      const gap = wonderGap(w, s, gl);
+      ring(ctx, c.x, c.y, r, flat, '#1618289f', 3.6, null, gap);
+      ring(ctx, c.x, c.y, r, flat, w.done ? '#b9ead7' : light, 1.5, null, gap);
       if (!w.done) {
-        for (let i = 0; i < 6; i++) spark(ctx, c.x + r * Math.cos(i * TAU / 6), c.y + r * flat * Math.sin(i * TAU / 6), clamp(s * 0.13, 1.5, 5), light);
+        for (let i = 0; i < (gap ? 4 : 6); i++) spark(ctx, c.x + r * Math.cos(i * TAU / 6), c.y + r * flat * Math.sin(i * TAU / 6), clamp(s * 0.13, 1.5, 5), light);
       }
       const big = w.known && !model;
       const radius = clamp(s * (big ? 0.74 : 0.43), 10, big ? 38 : 21);
-      const lift = model ? s * (w.standing ? 2.53 : 2.91) : w.standing ? 1.85 * s : 0.78 * s;
+      // Leave the chain, antlers and crown visible even at the minimum badge size.
+      const lift = model ? s * (w.standing ? 2.23 : 3.32) + radius : w.standing ? 1.85 * s : 0.78 * s;
       if (!w.done) {
         if (!model) {
           const shaft = ctx.createLinearGradient(c.x, c.y - s * 3, c.x, c.y);
