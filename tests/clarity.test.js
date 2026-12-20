@@ -136,7 +136,7 @@ test('a cut and a mastery say what they do to the deck; a technique says the bui
     deckSize: () => 12, copies: () => 2, builds: () => ({ bleed: 2 }), masteryLeft: () => 5, carried: () => 4,
   };
   assert.equal(choiceText({ cut: 'brace' }, ctx).detail, 'Deck 12 → 11 · Brace 2 → 1 copy');
-  assert.match(choiceText({ master: 'rend' }, ctx).detail, /Places 3 → 4 of 8\.$/);
+  assert.match(choiceText({ master: 'rend' }, ctx).detail, /Mastery slots used 3 → 4 of 8\.$/);
   assert.equal(choiceFace({ technique: 'rend' }, ctx).tag, 'Technique · Bleed ×2');
   assert.match(choiceText({ items: { herbs: 3 } }, ctx).detail, /^Herbs 4 → 7 · for /);
   // A weapon in a find says its Attack and its skill, with the Glow that costs.
