@@ -953,13 +953,12 @@ export function sceneChoice(game, { mastery = true, strategy = null, picks = 'fi
     const choices = scenePick(game).choices;
     // `picks: 'rarest'`: the rarest technique not yet mastered (breaking ties by discipline synergy).
     if (picks === 'rarest') {
-      const fresh = choices.map((c, i) => (c.master && !isMastered(game, c.master) ? i : -1)).filter((i) => i >= 0);
+      const fresh = choices.map((c, i) => (isMastered(game, c.master) ? -1 : i)).filter((i) => i >= 0);
       if (fresh.length) return { type: 'eventPick', choice: bestCardPick(game, fresh, (i) => choices[i].master) };
     }
     const ranks = choices.map((c, i) => (isMastered(game, c.master) ? i : -1)).filter((i) => i >= 0);
     const many = (game.progress.mastered ?? []).length >= 4 || masteryLeft(game) === 0;
-    const fresh = choices.findIndex((c) => c.master && !isMastered(game, c.master));
-    return { type: 'eventPick', choice: many && ranks.length ? ranks[0] : fresh >= 0 ? fresh : 0 };
+    return { type: 'eventPick', choice: many && ranks.length ? ranks[0] : choices.findIndex((c) => !isMastered(game, c.master)) >= 0 ? choices.findIndex((c) => !isMastered(game, c.master)) : 0 };
   }
   // W04: a reward pick. A heal when under half health, else the first choice; never nothing.
   const offer = scenePick(game);

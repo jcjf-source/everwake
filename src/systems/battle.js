@@ -877,10 +877,13 @@ function buildBattle(state) {
     const def = ENEMY_TYPES[e.type];
     const phase = phaseOf(def, e.health, e.maxHealth);
     const floor = floorOf(e);
-    const lost = Math.min(e.health - floor, Math.max(0, damage));
+    // An unbowed one (data/enemies.js `unbowed`) loses at most that much a round: what it has lost since your turn began counts.
+    const room = def.unbowed ? Math.max(0, def.unbowed - e.hurt) : Infinity;
+    const lost = Math.min(e.health - floor, Math.max(0, damage), room);
     e.health -= lost;
     e.hurt = cap(e.hurt + lost);
-    const events = [{ ...first, ...(floor > 0 && lost < damage ? { damage: lost } : {}), health: e.health, maxHealth: e.maxHealth }];
+    const held = lost < damage && (floor > 0 || lost === room);
+    const events = [{ ...first, ...(held ? { damage: lost } : {}), ...(lost === room && lost < damage ? { unbowed: true } : {}), health: e.health, maxHealth: e.maxHealth }];
     // Each point it loses loosens its hold on you.
     if (e.grip > 0 && lost > 0) {
       e.grip = Math.max(0, e.grip - lost);
@@ -1574,7 +1577,8 @@ function buildBattle(state) {
   /** Your turn begins: block and dodge are gone, you bleed, then energy and a new hand (`keep`: the hand indexes End turn kept). Returns its events. */
   function beginTurn(keep = []) {
     const events = [];
-    if (!rules.keepBlock) player.block = 0;
+    // (Block isn't kept against an unbowed one: data/enemies.js `unbowed`.)
+    if (!rules.keepBlock || living().some((e) => ENEMY_TYPES[e.type].unbowed)) player.block = 0;
     player.dodge = 0;
     player.twinUsed = false;
     player.struck = 0;

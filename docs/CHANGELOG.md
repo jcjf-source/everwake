@@ -5,17 +5,13 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
-### Safe returns, technique copies and guard insight
-- Return on foot or hold a waystone to take up to two different unmastered techniques into your next expedition for free. Select either card again to change your mind, or skip both. A fall keeps every proof. Recovered gear supplies its own cards, and recovery no longer doubles the starting rations and potion.
-- Hold one copy of each technique until mastery. Choose 1–3 starting copies at the Insight stone and change the count for free between trips. Extra copies share upgrades and use no extra mastery places.
-- When you carry an already proven technique, a guard can offer **+10 insight** instead of another proof. The offer names the technique. Taking it keeps your proof and adds to the insight you can bring home.
-
-### Proven techniques and guard rewards
-- A technique you take for the expedition now shows **Already proven** or **Mastered** when applicable. The Pack groups proven techniques together and points to the Insight stone.
-- After a guard, the choices explain what proving saves, what mastery will cost and which cards are already waiting. Rank-ups show the rank change. A stale offer can no longer prove the same technique twice.
-
-### Card previews at the Insight stone
-- Each proven or mastered technique now has an illustrated thumbnail. Hover or focus it to see the full card, including any permanent hone. Click or tap to keep the card open, then use Close or Escape to return to Mastery.
+### The Stair-warden asks for a finished deck
+A full sim showed every bot that reached the Warden beating it, in 4 to 6 rounds, untouched: by then a wanderer has a finished deck, and most carry the Standing Stone, so their block piled up past anything it could hit for.
+- **It is unbowed.** It loses no more than 20 health a round, however hard you hit, and no block outlasts a round against it, Standing Stone or not. A chip on its plate says how much more it can lose this round.
+- **It is stronger:** 320 health (was 220) and attack 23 (was 13), still more with the Wake.
+- Against the decks the sim's wanderers really bring to it, they win about 4 fights in 5, with about half their health and two potions gone, and fewer the later in the Wake they come. A mid-game deck no longer beats it.
+- **Known gap:** the threat word before the fight still reads it as beyond a finished deck, and the sim's bots go by that word, so for now they don't set out for the stair. To be recalibrated next.
+- For the sim: the expedition sim keeps what each wanderer brought to the Warden, `node tools/sim/warden.mjs full.json` fights those wanderers again, and the battle lab's `--only <enemy>` plays one enemy's rows.
 
 ### The affix pool's holes (from the loot panel)
 The panel's measuring (`claude/loot-variety-vote.md` in the project) found armour could roll only 8 of the 26 affixes, every charm rider gave Glow (worth nothing: Glow is plentiful), four affixes measured nothing at all and the vigil sat far over its band.

@@ -189,7 +189,8 @@ const strike = (b) => b.act({ type: 'attack', target: 1 });
 const of = (r, type) => r.events.filter((e) => e.type === type);
 
 test('a blow that would carry it past a threshold stops there: it reels, its turn is lost, and the next phase begins from its first step', () => {
-  for (const [phase, from] of [[1, W.health], [2, TOP[0]]]) {
+  // (From just above each threshold: an unbowed warden loses at most `most` a round, so no blow starts further off.)
+  for (const [phase, from] of [[1, TOP[0] + 15], [2, TOP[1] + 15]]) {
     let b = stage(from, 1, { player: { attack: 900 }, enemy: { block: phase === 1 ? WARD : 0 } });
     const seen = b.preview({ type: 'attack', target: 1 });
     const r = strike(b);
@@ -212,17 +213,17 @@ test('a blow that would carry it past a threshold stops there: it reels, its tur
     assert.equal(foe(b).intent.name, first.kind === 'watch' ? 'drawBreath' : first.name);
   }
   // The last phase has an end.
-  const b = stage(TOP[1], 0, { player: { attack: 900 } });
+  const b = stage(W.unbowed, 0, { player: { attack: 900 } });
   assert.equal(strike(b).outcome, 'won');
 });
 
 test('whatever carries it there, it stops: Bleed, Burn, splash, thorns, and each strike of a flurry', () => {
   // Bleed and Burn in its own turn: the one that crosses costs it that turn, the other goes on in the new phase.
-  let b = stage(TOP[0] + 3, 2, { enemy: { bleed: 30, burn: 20 } });
+  let b = stage(TOP[0] + 3, 2, { enemy: { bleed: 30, burn: 10 } });
   let r = end(b);
   assert.equal(of(r, 'battleBleed')[0].damage, 3);
-  assert.equal(of(r, 'battleBurn')[0].damage, 20);
-  assert.equal(foe(b).health, TOP[0] - 20);
+  assert.equal(of(r, 'battleBurn')[0].damage, 10);
+  assert.equal(foe(b).health, TOP[0] - 10);
   assert.equal(of(r, 'battleEnemyAttack').length, 0, 'it reels instead of striking');
   assert.equal(foe(b).intent.aspect, 'stone', 'and begins with the first mark');
   // Thorns, on its own blow: the blow has landed, and the next phase begins at once.
@@ -232,18 +233,37 @@ test('whatever carries it there, it stops: Bleed, Burn, splash, thorns, and each
   assert.equal(of(r, 'battleThorns')[0].damage, 1);
   assert.equal(foe(b).health, TOP[0]);
   assert.equal(foe(b).intent.aspect, 'stone');
-  // A Twin Fang's second strike lands in the new phase, and can't skip that one either.
+  // A Twin Fang's second strike lands in the new phase, and is held there by what it can lose in a round (Unbowed).
   b = stage(TOP[0] + 1, 2, { player: { attack: 900, cards: { slash: 4 } }, rules: { twinStrike: true } });
   r = play(b, 'slash');
-  assert.deepEqual(of(r, 'battleEnemyPhase').map((e) => e.phase), [1, 2]);
-  assert.equal(foe(b).health, TOP[1]);
+  assert.deepEqual(of(r, 'battleEnemyPhase').map((e) => e.phase), [1]);
+  assert.equal(foe(b).health, TOP[0] - (W.unbowed - 1));
   // The spare seal broken, it comes a fifth short and still shows all three.
-  b = fight({ player: { attack: 900 }, enemy: { health: W.health - Math.round(W.health * 0.2) } });
+  b = fight({ player: { attack: 900, health: 2000, maxHealth: 2000 }, enemy: { health: W.health - Math.round(W.health * 0.2) } });
   assert.equal(phaseOf(W, foe(b).health, W.health), 0);
   const phases = [];
-  for (let i = 0; i < 12 && !b.outcome(); i++) { phases.push(...of(strike(b), 'battleEnemyPhase').map((e) => e.phase)); if (!b.outcome()) end(b); }
+  for (let i = 0; i < 40 && !b.outcome(); i++) { phases.push(...of(strike(b), 'battleEnemyPhase').map((e) => e.phase)); if (!b.outcome()) end(b); }
   assert.deepEqual(phases, [1, 2]);
   assert.equal(b.outcome(), 'won');
+});
+
+test('Unbowed: it loses at most so much a round, from every source, and no block is kept against it', () => {
+  const most = W.unbowed;
+  assert.ok(Number.isSafeInteger(most) && most > 0);
+  const b = fight({ player: { attack: 900, cards: { slash: 4 } }, rules: { ...NO_RULES, keepBlock: true } });
+  assert.equal(battleText.enemyTags(foe(b)).find((t) => t.startsWith('Unbowed')), `Unbowed ${most}`);
+  assert.match(battleText.tagNote(`Unbowed ${most}`), new RegExp(`no more than ${most} health a round`));
+  const r = strike(b);
+  assert.equal(foe(b).health, W.health - most, 'the rest is lost');
+  assert.deepEqual([of(r, 'battleStrike')[0].damage, of(r, 'battleStrike')[0].unbowed], [most, true]);
+  assert.equal(battleText.enemyTags(foe(b)).find((t) => t.startsWith('Unbowed')), 'Unbowed 0');
+  assert.equal(play(b, 'slash').events.find((e) => e.type === 'battleStrike').damage, 0, 'nothing more this round');
+  // A new round: it can lose as much again. And the block raised in the last is gone, Standing Stone or not.
+  b.act({ type: 'guard' });
+  end(b);
+  assert.equal(b.player().block, 0);
+  strike(b);
+  assert.equal(foe(b).health, W.health - 2 * most);
 });
 
 test('a country’s lord keeps its two phases as they were: nothing stops at a threshold, and what it shows is carried out', () => {
@@ -308,7 +328,7 @@ test('the marks come whole ones first, then the cracked, and it says so before e
   for (const [cracked, order] of orders) {
     const want = order.split(' ');
     const how = (a) => `${a}, ${cracked.includes(a) ? 'cracked' : 'whole'}`;
-    let b = stage(W.health, 2, { player: { attack: 900, health: 900, maxHealth: 900 }, cracked });
+    let b = stage(TOP[0] + 5, 2, { player: { attack: 900, health: 900, maxHealth: 900 }, cracked });
     strike(b);
     assert.ok(battleText.describeIntent(b, foe(b)).endsWith(`then the marks, a turn each: ${want.map(how).join('; ')}`), 'all three are named as it reels');
     const plate = battleText.battleEnemies(b)[0];
@@ -407,8 +427,8 @@ test('played any way at all, every save of the fight loads and goes on just the 
   const cards = { slash: 2, brace: 2, rend: 1, cinder: 1, stoneSign: 1, riposte: 1, dodge: 1, longReach: 1, siphon: 1 };
   const met = new Set();
   for (let seed = 1; seed <= 24; seed++) {
-    let b = createBattle({ seedNumber: seed, origin: O, player: you({ attack: 11, focus: 6, cards, pack: { healingPotion: 2 } }), enemies: [warden({ cracked: ASPECT_IDS.filter((_, i) => (seed >> i) & 1) })] });
-    for (let n = 0; n < 200 && !b.outcome(); n++) {
+    let b = createBattle({ seedNumber: seed, origin: O, player: you({ attack: 11, focus: 6, health: 900, maxHealth: 900, cards, pack: { healingPotion: 2 } }), enemies: [warden({ cracked: ASPECT_IDS.filter((_, i) => (seed >> i) & 1) })] });
+    for (let n = 0; n < 900 && !b.outcome(); n++) {
       const opts = b.options().filter((a) => a.type !== 'flee');
       const a = opts[(seed * 31 + n * 17) % opts.length];
       const before = foe(b);

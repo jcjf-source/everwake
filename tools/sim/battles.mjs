@@ -129,7 +129,7 @@ const CHAINED = Object.freeze({
   cards: { slash: 3, lunge: 1, brace: 3, holdFast: 1, dodge: 1, pressOn: 1, momentum: 1, flowingCut: 1, stepBack: 1, echo: 1, killingRhythm: 1 },
 });
 
-const MATCHUPS = [
+const ALL_MATCHUPS = [
   [STARTER, 'inner', ['wolf']],
   [STARTER, 'inner', ['boar']],
   [STARTER, 'inner', ['skeleton']],
@@ -184,7 +184,8 @@ const MATCHUPS = [
   [BUILT, 'deep', ['husk:guard!warded']],
   [BUILT, 'deep', ['bear:guard']],
   // The Stair-warden (data/enemies.js): a guardian keeps its own numbers, and gains attack with the Wake's band.
-  // Neither a new wanderer nor upgrades alone should beat it; a built deck should, and less surely the later it comes.
+  // Since 2026-12-20 it is the test of an endgame deck, so none of these mid-game decks should beat it: the decks
+  // measured against it are the ones players really bring (tools/sim/warden.mjs). `--only stairWarden` plays these rows alone.
   [STARTER, 'deep', ['stairWarden']],
   [UPGRADED, 'deep', ['stairWarden']],
   [GEARED, 'deep', ['stairWarden']],
@@ -805,6 +806,9 @@ async function main() {
     ? `${pad('player', 9)}${pad('enemies', 26)}${bots.map((b) => pad(`${b}: won  lost turns items`, 34)).join('')}`
     : `${pad('player', 9)}${pad('enemies', 26)}${pad('spam: won  lost turns items', 32)}${pad('reader: won  lost turns items', 34)}gap`);
   const playerOf = (base) => (items ? base : { ...base, pack: {} });
+  // `--only stairWarden`: only the rows whose enemies name it.
+  const onlyAt = process.argv.indexOf('--only');
+  const MATCHUPS = onlyAt > 0 ? ALL_MATCHUPS.filter(([, , foes]) => foes.join('+').includes(process.argv[onlyAt + 1])) : ALL_MATCHUPS;
   const results = await runFights(MATCHUPS.flatMap(([base, tier, foes]) => bots.flatMap((bot) => seedList(seeds).map((s) => [bot, playerOf(base), tier, foes, s * SEED_STEP]))));
   let k = 0;
   for (const [base, tier, foes] of MATCHUPS) {

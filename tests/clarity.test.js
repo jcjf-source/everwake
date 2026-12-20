@@ -133,7 +133,7 @@ test('a hone says only what changes, in numbers', () => {
 test('a cut and a mastery say what they do to the deck; a technique says the build it fits', () => {
   const ctx = {
     known: () => false, charges: () => 1, pouchFull: false, honed: () => false, mastered: () => false, rank: () => 0,
-    deckSize: () => 12, copies: () => 2, builds: () => ({ bleed: 2 }), masteryLeft: () => 5, carried: () => 4,
+    deckSize: () => 12, copies: () => 2, builds: () => ({ bleed: 2 }), masteredCount: () => 3, carried: () => 4,
   };
   assert.equal(choiceText({ cut: 'brace' }, ctx).detail, 'Deck 12 → 11 · Brace 2 → 1 copy');
   assert.match(choiceText({ master: 'rend' }, ctx).detail, /Places 3 → 4 of 8\.$/);

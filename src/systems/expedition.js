@@ -26,9 +26,8 @@
  *  - **return**: the `return` action, taken on sanctuary ground (the ward)
  *    once the expedition has taken at least one turn. The pack is kept: the
  *    next expedition sets out with it, topped up with the starting kit's
- *    basics (`resupply`), a refilled battle pouch (G11) and the relics
- *    (W04), slotted as they were. At departure the player can choose
- *    up to two distinct unmastered techniques from the deck they brought home;
+ *    basics (`resupply`), and so are the battle pouch (G11), charges and
+ *    all, and the relics (W04), slotted as they were;
  *  - **defeat**: health reaches 0 (systems/combat.js carries the player
  *    home). Everything carried and worn is lost, and the pouch and the relics
  *    with it; the next expedition sets out with the basic starting kit, an
@@ -70,7 +69,7 @@ import { heartPower } from './hearts.js';
 import { insightFor, INSIGHT } from './progression.js';
 import { tierIndexOf, tierDef } from '../world/tiers.js';
 import { clearPouch, refillPouch } from './pouch.js';
-import { startingDeck, deckLeftBehind, returnOffer } from './deck.js';
+import { startingDeck, deckLeftBehind } from './deck.js';
 import { clearRelics } from './relics.js';
 import { leaveRemains } from './leads.js';
 import { turnLand } from './landShift.js';
@@ -191,7 +190,6 @@ export function summarize(game) {
     cardsFound: { ...(t.cardsFound ?? {}) }, cardsLeft: { ...(t.cardsLeft ?? {}) }, blueprints: [...(t.blueprints ?? [])],
     crafted: { ...(t.crafted ?? {}) }, cardsUsed: { ...(t.cardsUsed ?? {}) },
     lore: t.lore ?? 0, studied: t.studied ?? 0, boost: t.boost ?? 0,
-    ...(t.proofInsight ? { proofInsight: t.proofInsight } : {}),
     // What the expedition kept for good (`keptOf`), in the order it happened.
     kept: (t.kept ?? []).map((k) => ({ ...k })),
     // The run's highlights (ui/expeditionText.js reportHighlights): its heaviest blow and the toughest foe it felled.
@@ -278,12 +276,7 @@ export function recordTurn(game, { action, events }) {
         if (e.damage > (t.bestHit?.damage ?? 0)) t.bestHit = { damage: e.damage, card: e.card ?? null, ...(e.verb ? { verb: e.verb } : {}) };
         break;
       // What a site's scene or a find on its floor actually added to the pack.
-      case 'eventResolved': case 'eventContinued': case 'rewardPicked': case 'nookFound':
-        addBundle(t.found, e.found);
-        if (e.type === 'rewardPicked') {
-          for (const a of e.applied ?? []) if (a.kind === 'proofInsight') t.proofInsight = (t.proofInsight ?? 0) + a.insight;
-        }
-        break;
+      case 'eventResolved': case 'eventContinued': case 'rewardPicked': case 'nookFound': addBundle(t.found, e.found); break;
       case 'defeated':
         t.farthest = Math.max(t.farthest, hexDistance(e.at, home));
         t.passNearest = nearer(t.passNearest ?? null, passDistanceOf(game, e.at));
@@ -387,7 +380,6 @@ export function finishExpedition(game, e) {
     game.expedition.heart = null;
     report.insight[remains ? 'left' : 'lost'] = share.left;
     game.player.inventory = createInventory();
-    game.player.deck = startingDeck(game); // no temporary cards, cuts or hones in a fallen pack
     clearPouch(game); // G11: the pouch is lost with the pack
     clearRelics(game); // W04: and so are the relics, slotted or not
   }
@@ -448,17 +440,8 @@ export function resupply(inventory) {
 }
 
 /** Can a new expedition set out now? (changes nothing) */
-export function checkSetOut(game, carry = []) {
-  if (isActive(game)) return { ok: false, reason: 'onExpedition' };
-  if (!Array.isArray(carry)) return { ok: false, reason: 'badTechnique' };
-  if (carry.length) {
-    const { choices, limit } = returnOffer(game);
-    if (carry.length > limit) return { ok: false, reason: 'badTechnique' };
-    // Remove each choice as we check it so a second copy is never eligible.
-    const available = new Set(choices);
-    for (const id of carry) if (!available.delete(id)) return { ok: false, reason: 'badTechnique' };
-  }
-  return { ok: true };
+export function checkSetOut(game) {
+  return isActive(game) ? { ok: false, reason: 'onExpedition' } : { ok: true };
 }
 
 /**
@@ -466,10 +449,9 @@ export function checkSetOut(game, carry = []) {
  * player at the sanctuary (Survivor health; the pack kept on a return,
  * the starting kit after a defeat), surviving enemies home and unaware.
  * W09: `from`, an attuned waystone (systems/waystones.js checkStartAt), sets
- * out from there instead, with the Wake at HOLD.setOutWake. `carry` lists
- * the techniques chosen after a safe return, without their road hones.
+ * out from there instead, with the Wake at HOLD.setOutWake.
  */
-export function beginExpedition(game, { from = null, carry = [] } = {}) {
+export function beginExpedition(game, { from = null } = {}) {
   const last = lastReport(game);
   const number = (game.expedition?.number ?? 0) + 1;
   const kept = last?.outcome === 'returned';
@@ -486,11 +468,10 @@ export function beginExpedition(game, { from = null, carry = [] } = {}) {
   const relics = game.player.relics ?? [];
   // W10: a slotted Iron Seed (`maxHealth`) adds to maximum health (relics carry over on a return).
   const relicHealth = (relics ?? []).filter((r) => r.slotted).reduce((n, r) => n + (relicDef(r.id)?.rules.maxHealth ?? 0), 0);
-  const deck = startingDeck(game);
-  deck.techniques.push(...carry);
+  // The run deck starts with the techniques mastered (systems/deck.js): what beating guards has left for good.
   // The background chosen at the sanctuary (systems/wanderer.js) is taken on now, for the whole expedition.
   game.player = createPlayer(from ?? game.world.sanctuary, {
-    maxHealth: maxHealthOf(game) + relicHealth, inventory, pouch, relics, deck, background: wandererOf(game).background, trophies: trophiesOf(game),
+    maxHealth: maxHealthOf(game) + relicHealth, inventory, pouch, relics, deck: startingDeck(game), background: wandererOf(game).background, trophies: trophiesOf(game),
   });
   game.enemies.reset();
   game.battle = null;
@@ -512,5 +493,5 @@ export function beginExpedition(game, { from = null, carry = [] } = {}) {
   game.expedition.tally.crafted = { ...(game.progress.prepared ?? {}) };
   game.progress.prepared = {};
   const start = from ? { from: { q: from.q, r: from.r }, fromName: game.world.poiAt(from)?.name ?? 'Waystone' } : {};
-  return [{ type: 'setOut', number, maxHealth: game.player.maxHealth, sight: sightRadiusOf(game), ...(carry.length ? { carry: [...carry] } : {}), ...(startWake ? { wake: startWake } : {}), ...start }, ...turned, ...seedCatch, ...found];
+  return [{ type: 'setOut', number, maxHealth: game.player.maxHealth, sight: sightRadiusOf(game), ...(startWake ? { wake: startWake } : {}), ...start }, ...turned, ...seedCatch, ...found];
 }

@@ -28,7 +28,7 @@
  * was carried and worn), the relics they had and all of the expedition's
  * insight that was not yet safe (not secured at a waystone,
  * systems/waystones.js); not the pouch. On a later expedition, from beside
- * it, `recoverRemains` (one turn) restores the pack without doubling the starting kit:
+ * it, `recoverRemains` (one turn) restores the pack without doubling the starting gear:
  * worn things put on if their slot is free, relics carried (slotted while a
  * slot is free), and the insight, which is safe from then on and banked
  * when that expedition ends, whatever its end (systems/expedition.js).
@@ -319,11 +319,6 @@ export function recoverRemains(game, at) {
       if (equippedIn(inv, slot) !== id && !countOf(inv, id)) continue;
       if (equipped[slot] === id) delete equipped[slot];
       else if (pack[id]) pack[id] -= 1;
-    }
-    // The sanctuary already replaced the basic supplies, even if spent on
-    // the way here. Leave only the surplus, just as resupply tops up a return.
-    for (const [id, n] of Object.entries(STARTING_KIT.items)) {
-      if (pack[id]) pack[id] = Math.max(0, pack[id] - n);
     }
     // The healing items up to what the pack holds (data/items.js `carry`); the rest is left with the bones.
     const { taken, left } = takeItems(inv, pack);

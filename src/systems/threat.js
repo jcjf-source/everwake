@@ -246,7 +246,8 @@ export function threatScore(you, foe) {
     // Thorns: what strikes you is struck.
     const pricked = coming > 0 ? (b?.thorns ?? 0) * (step.hits ?? 1) : 0;
     // (One of a pack still to be got to is not struck yet.)
-    const dealt = turn < (you.after ?? 0) ? 0 : Math.max(0, each * strikes + twice - block - turned) + burns + pricked;
+    // (An unbowed one loses at most that much a round.)
+    const dealt = Math.min(def.unbowed ?? Infinity, turn < (you.after ?? 0) ? 0 : Math.max(0, each * strikes + twice - block - turned) + burns + pricked);
     // One that drinks light: the spells a turn casts feed it.
     if (trait?.id === 'drinksLight') attack += trait.rage * CARDS_A_TURN * spell;
     if (trait?.id === 'provoked' && step.kind === 'attack') attack += trait.rage * blockers;
