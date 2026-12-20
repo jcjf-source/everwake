@@ -183,8 +183,25 @@
  *  - Guard: `guardFirst` more block if you hold none, Ward `guardWard`,
  *    `guardGlow` more Glow; `glowStart`: more Glow to start the fight;
  *    `skillKillGlow`: a Skill that fells an enemy gives back that much Glow;
+ *    `guardSpend` (Lamplit): Guard spends SPEND_GLOW Glow, if you have it,
+ *    for that much more block; `attackSpend` (Flaring): the Attack spends
+ *    SPEND_GLOW Glow, if you have it, to deal that much more; `skillWard`
+ *    (Sigiled): the Skill also gives that much Ward; `guardCharge` (Rooted):
+ *    Guard gives that much more block while an enemy shows a charge or a
+ *    blow of HEAVY_BLOW or more; `skillCheap` (Trimmed): the Skill costs that
+ *    much less Glow (never under 1); `skillEdge` (Bright): the Skill deals that
+ *    much more on its first hit, if it strikes and isn't a spell;
+ *    `skillDraw` (Echoing): the Skill draws that many;
+ *    `secondEdge` (embers): the turn's second hand card that strikes, not a
+ *    spell, deals that much more on its first hit; `guardSpare` (the vigil):
+ *    after Guard the next card doesn't count towards the turn's two (it
+ *    still costs);
  *  - links: Guard, Attack and the Skill set `player.free`, `edge` and
- *    `brace` (with `guardFree`, `attackEdge`, `skillBrace`), cleared as a
+ *    `brace` (with `guardFree`, `attackEdge`, `skillBrace`; and `wick`,
+ *    `skillWick`: the next striking card that isn't a spell deals that much
+ *    more for each Glow you hold as it plays, up to WICK_MOST; and `parry`,
+ *    `guardParry`: the next answer to a blow this turn, a counter or a
+ *    vengeance, misses as a dodge makes it), cleared as a
  *    turn begins. Each is used by the next hand card that isn't quick and
  *    can use it: `free`, any (it costs `guardFree` less and doesn't count); `edge`,
  *    one that strikes and isn't a spell (`attackEdge` more on its first
@@ -256,6 +273,12 @@ export const USE_COST = 1;
 export const EXPOSED_BONUS = 2;
 /** What a Staggered enemy's blow loses. */
 export const STAGGER_PENALTY = 2;
+/** The Glow that Lamplit's Guard and Flaring's Attack spend (`guardSpend`, `attackSpend`), if you have it. */
+export const SPEND_GLOW = 2;
+/** The most Glow the wick's card counts (`skillWick`). */
+export const WICK_MOST = 4;
+/** The blow, before block, that Rooted's Guard stands against as it does a charge (`guardCharge`). */
+export const HEAVY_BLOW = 7;
 /**
  * 6 (no arena): no tiles or positions.
  * 7 (energy and statuses): energy, the exhausted pile, honed cards, statuses, pattern intents, the wider rules.
@@ -509,6 +532,8 @@ export function createBattle({ seedNumber, origin, player, enemies, rules = NO_R
     glow: GLOW_START, dimmed: false, skilled: false,
     // The links in force this turn (Guard's `free`, Attack's `edge`, the Skill's `brace`) and the hand cards played this turn.
     free: false, edge: false, brace: false, handPlays: 0,
+    // The Skill's wick and Guard's riposte (`skillWick`, `guardParry`), in force this turn.
+    wick: false, parry: false, spare: false,
     // What the far country lays on you (see the header).
     chill: 0, spores: 0,
   };
@@ -582,16 +607,23 @@ function buildBattle(state) {
   /** Would hand card `c` use Guard's link now (`player.free`)? Not a quick one. It costs `guardFree` less and doesn't count. */
   const freeFor = (c) => player.free && !c.quick;
   /** What hand card `c` costs now: less with Guard's link (the vigil). */
-  const costNow = (c) => (freeFor(c) ? Math.max(0, c.cost - rules.guardFree) : c.cost);
+  /** Would hand card `c` be the vigil's spare card now (`player.spare`)? Not a quick one. It doesn't count, and costs what it costs. */
+  const spareFor = (c) => player.spare && !c.quick;
+  const costNow = (c) => Math.max(0, c.cost - (freeFor(c) ? rules.guardFree : 0));
   /** Would hand card `c` count towards the turn's cards now? Not a quick one, nor one of the fight's first `firstQuick`, nor a free one. */
-  const counts = (c) => !c.quick && !freeFor(c) && player.firstUsed >= rules.firstQuick;
+  const counts = (c) => !c.quick && !freeFor(c) && !spareFor(c) && player.firstUsed >= rules.firstQuick;
   /** The block Guard gives now (Bracing's more if you hold none). */
-  const guardBlock = () => Math.max(1, BAR.guard.block + rules.guardPlus + rules.blockPlus - rules.blockLess) + (player.block === 0 ? rules.guardFirst : 0);
+  const guardBlock = () => Math.max(1, BAR.guard.block + rules.guardPlus + rules.blockPlus - rules.blockLess) + (player.block === 0 ? rules.guardFirst : 0)
+    + (rules.guardCharge > 0 && living().some((e) => e.intent?.kind === 'attack' && (e.intent.charge || attackOf(e, e.intent) >= HEAVY_BLOW)) ? rules.guardCharge : 0);
   /** Hand card `c` as it would play now: kindled, if it can be and `kindle` isn't false. */
   const kindleNow = (c, kindle = true) => !!c.kindled && kindle !== false && player.glow >= c.kindled.glow;
   const asPlayed = (c, kindle = true) => (kindleNow(c, kindle) ? kindledAs(c) : c);
   /** Would hand card `c` use Attack's link (`edge`) now? One that strikes and isn't a spell. */
   const edgeFor = (c) => player.edge && !c.quick && !!c.attack && !c.attack.spell;
+  /** What embers (`secondEdge`) adds to hand card `c` now: the turn's second hand card, one that strikes and isn't a spell. */
+  const secondFor = (c) => (rules.secondEdge > 0 && player.handPlays === 1 && !c.quick && !!c.attack && !c.attack.spell ? rules.secondEdge : 0);
+  /** What the Skill's wick (`skillWick`) adds to hand card `c` now: one that strikes and isn't a spell, for each Glow held. */
+  const wickFor = (c) => (player.wick && !c.quick && !!c.attack && !c.attack.spell ? rules.skillWick * Math.min(player.glow, WICK_MOST) : 0);
   /** Would hand card `c` use the Skill's link (`brace`) now? One that blocks. */
   const braceFor = (c) => player.brace && !c.quick && !!(c.block || (c.followUp?.block && player.struck > 0));
   /** The bar's Attack on `e`, as `blowsOn` takes it: a plain strike, or the Emberblade's spell; Heavy's more on a Staggered enemy. */
@@ -606,7 +638,7 @@ function buildBattle(state) {
   /** The skill of the weapon in hand as it plays: `{ id, card, glow }` (the card's id and definition, the Glow it costs), or null bare-handed. */
   const skillNow = () => {
     const s = skillOf(player.weapon);
-    return s ? { id: s.card, card: BATTLE_CARDS[s.card], glow: s.glow } : null;
+    return s ? { id: s.card, card: BATTLE_CARDS[s.card], glow: Math.max(1, s.glow - rules.skillCheap) } : null;
   };
 
   /** Glow changes by `change`, held to 0..GLOW_MAX: a `battleGlow` event (`why` it changed), or none if it could not change. */
@@ -924,7 +956,10 @@ function buildBattle(state) {
    */
   function counterOf(e) {
     const it = e.health > 0 && player.health > 0 ? answerOf(e) : null;
-    return it ? enemyAttack(e, it, true) : [];
+    if (!it) return [];
+    // The riposte: after Guard, the first answer this turn misses, as a dodge makes it (and the dodge is spent on it).
+    if (player.parry) { player.parry = false; player.dodge = cap(player.dodge + 1); }
+    return enemyAttack(e, it, true);
   }
 
   /** What `e`'s affixes do after its own turn (data/elites.js): an enraged elite's attack grows, a warded one takes up its block. */
@@ -1409,18 +1444,23 @@ function buildBattle(state) {
     if (kindle) events.push(...glow(-written.kindled.glow, 'kindle', { card: id }));
     const c = kindle ? kindledAs(written) : written;
     // The links it uses, each once (judged before it counts).
+    const edge = (edgeFor(c) ? rules.attackEdge : 0) + wickFor(c) + secondFor(c);
+    const off = (freeFor(c) ? rules.guardFree : 0);
     const link = {
-      ...(freeFor(c) ? { free: rules.guardFree } : {}),
-      ...(edgeFor(c) ? { edge: rules.attackEdge } : {}),
+      ...(off > 0 ? { free: off } : {}),
+      ...(edge > 0 ? { edge } : {}),
       ...(braceFor(c) ? { brace: rules.skillBrace } : {}),
     };
-    // It counts towards the turn's cards, unless it is quick, free, or one of the fight's first that don't.
-    if (!c.quick && !link.free) {
+    // It counts towards the turn's cards, unless it is quick, free (Guard's link), or one of the fight's first that don't.
+    const uncounted = freeFor(c) || spareFor(c);
+    if (spareFor(c) && !freeFor(c)) player.spare = false;
+    if (!c.quick && !uncounted) {
       if (player.firstUsed < rules.firstQuick) player.firstUsed += 1;
       else player.played = cap(player.played + 1);
     }
-    if (link.free) player.free = false;
-    if (link.edge) player.edge = false;
+    if (uncounted) player.free = false;
+    if (edgeFor(c)) player.edge = false;
+    if (player.wick && !c.quick && !!c.attack && !c.attack.spell) player.wick = false;
     if (link.brace) player.brace = false;
     player.handPlays = cap(player.handPlays + 1);
     const paid = Math.max(0, c.cost - (link.free ?? 0));
@@ -1451,10 +1491,12 @@ function buildBattle(state) {
         const e = enemyById(action.target);
         // (Riders judge the enemy as it stood before the blow.)
         const bleeding = e.bleed > 0;
-        const held = e.block > 0;
-        const spec = attackSpec(e);
+        // Flaring: the Attack spends Glow, if there is enough, to strike harder (before the blow gives its own).
+        const flare = rules.attackSpend > 0 && player.glow >= SPEND_GLOW;
+        const spent = flare ? glow(-SPEND_GLOW, 'flaring') : [];
+        const spec = flare ? { ...attackSpec(e), bonus: attackSpec(e).bonus + rules.attackSpend } : attackSpec(e);
         player.struck = cap(player.struck + 1);
-        const hit = strike(e, spec, null, false, barAttack());
+        const hit = [...spent, ...strike(e, spec, null, false, barAttack())];
         const through = hit[0].damage > 0;
         // (The Glow comes with the blow, before any answer to it. A spell or a Reaching Attack isn't answered.)
         const events = [...hit, ...(rules.bothHands ? [] : glow(1, 'attack')), ...(spec.spell || rules.attackReach ? [] : counterOf(e))];
@@ -1462,16 +1504,20 @@ function buildBattle(state) {
           const rider = (rule, status) => afflict(e, { [status]: rules[rule] }, null, { ...barAttack(), rider: rule });
           if (through && rules.attackBleed > 0 && !bleeding) events.push(...rider('attackBleed', 'bleed'));
           if (through && rules.attackBurn > 0) events.push(...rider('attackBurn', 'burn'));
-          if (held && rules.attackExpose > 0) events.push(...rider('attackExpose', 'expose'));
+          // (Prying Exposed only an enemy that held block, and so almost never: since 2026-12-20, any.)
+          if (rules.attackExpose > 0) events.push(...rider('attackExpose', 'expose'));
         }
         if (rules.attackEdge > 0) player.edge = true;
         return events;
       }
       case 'guard': {
         player.guarded = true;
-        const block = guardBlock();
+        // Lamplit: Guard spends Glow, if there is enough, for more block (before Guard gives its own).
+        const lamp = rules.guardSpend > 0 && player.glow >= SPEND_GLOW;
+        const spent = lamp ? glow(-SPEND_GLOW, 'lamplit') : [];
+        const block = guardBlock() + (lamp ? rules.guardSpend : 0);
         player.block = cap(player.block + block);
-        const events = [{ type: 'battleBlock', card: null, ...barGuard(), block, total: player.block }];
+        const events = [...spent, { type: 'battleBlock', card: null, ...barGuard(), block, total: player.block }];
         if (rules.guardWard > 0) {
           player.ward = cap(player.ward + rules.guardWard);
           events.push({ type: 'battleBuff', card: null, ...barGuard(), buff: 'ward', amount: rules.guardWard, total: player.ward });
@@ -1483,6 +1529,8 @@ function buildBattle(state) {
         }
         if (!rules.bothHands) events.push(...glow(1 + rules.guardGlow, 'guard'));
         if (rules.guardFree > 0) player.free = true;
+        if (rules.guardParry > 0) player.parry = true;
+        if (rules.guardSpare > 0) player.spare = true;
         return [...events, ...provoke(null, barGuard())];
       }
       case 'skill': {
@@ -1490,10 +1538,22 @@ function buildBattle(state) {
         const s = skillNow();
         player.skilled = true;
         const standing = living().length;
-        const events = [...glow(-s.glow, 'skill', { card: s.id }), ...resolveCardPlay(s.id, s.card, action, null, barSkill())];
-        // Echoing: a Skill that fells an enemy gives Glow back.
+        // Bright: a Skill that strikes, not a spell, deals more on its first hit.
+        const bright = rules.skillEdge > 0 && !!s.card.attack && !s.card.attack.spell ? { edge: rules.skillEdge } : {};
+        const events = [...glow(-s.glow, 'skill', { card: s.id }), ...resolveCardPlay(s.id, s.card, action, null, barSkill(), bright)];
+        // A Skill that fells an enemy gives Glow back; Echoing's Skill draws.
         if (rules.skillKillGlow > 0 && living().length < standing) events.push(...glow(rules.skillKillGlow, 'kill', { card: s.id }));
+        if (rules.skillDraw > 0 && living().length > 0 && player.health > 0) {
+          const drawn = drawCards(rules.skillDraw);
+          if (drawn) events.push({ type: 'battleDraw', card: s.id, drawn });
+        }
         if (rules.skillBrace > 0) player.brace = true;
+        if (rules.skillWick > 0) player.wick = true;
+        // Sigiled: the Skill also gives Ward.
+        if (rules.skillWard > 0) {
+          player.ward = cap(player.ward + rules.skillWard);
+          events.push({ type: 'battleBuff', card: null, ...barSkill(), buff: 'ward', amount: rules.skillWard, total: player.ward });
+        }
         return events;
       }
       case 'use': {
@@ -1526,6 +1586,9 @@ function buildBattle(state) {
     player.free = false;
     player.edge = false;
     player.brace = false;
+    player.wick = false;
+    player.parry = false;
+    player.spare = false;
     player.handPlays = 0;
     for (const e of enemies) { e.struck = 0; e.hurt = 0; }
     if (player.bleed > 0) {
@@ -1669,7 +1732,7 @@ function buildBattle(state) {
         bar: player.attacked ? 'attack' : player.guarded ? 'guard' : player.skilled ? 'skill' : null, verb: attackVerbOf(player.weapon), guard: guardBlock(),
         both: rules.bothHands > 0, attacked: player.attacked, guarded: player.guarded, skilled: player.skilled,
         attackOpen: !barTaken('attack'), guardOpen: !barTaken('guard'), skillOpen: !barTaken('skill'),
-        links: { free: player.free, edge: player.edge, brace: player.brace },
+        links: { free: player.free, edge: player.edge, brace: player.brace, wick: player.wick, parry: player.parry, spare: player.spare },
         skill: s && { card: s.id, name: s.card.name, about: s.card.about, glow: s.glow, target: needsTarget(s.card) },
         glow: player.glow, glowMax: GLOW_MAX, dimmed: player.dimmed,
         played: player.played, limit: cardLimit(), free: Math.max(0, rules.firstQuick - player.firstUsed), keep: keepLimit(),
@@ -1718,7 +1781,7 @@ function buildBattle(state) {
       return {
         id, name: c.name, about: c.about, cost: c.cost, honed: !!c.honed, target: needsTarget(c),
         charges: null, maxCharges: null, quick: !!c.quick, counts: counts(c), retain: !!c.retain,
-        kindle: k, free: freeFor(as) ? rules.guardFree : 0, edge: edgeFor(as) ? rules.attackEdge : 0, brace: braceFor(as) ? rules.skillBrace : 0,
+        kindle: k, free: freeFor(as) ? rules.guardFree : 0, edge: (edgeFor(as) ? rules.attackEdge : 0) + wickFor(as) + secondFor(as), brace: braceFor(as) ? rules.skillBrace : 0,
       };
     }),
     /** The card at hand `index` as it plays (data/battleCards.js; honed if honed), or null. */
@@ -1758,12 +1821,13 @@ function buildBattle(state) {
     previewOn(action, id) {
       const e = enemyById(id);
       if (!e || !action) return null;
-      if (action.type === 'attack') return blowsOn(e, attackSpec(e));
+      if (action.type === 'attack') return blowsOn(e, rules.attackSpend > 0 && player.glow >= SPEND_GLOW ? { ...attackSpec(e), bonus: attackSpec(e).bonus + rules.attackSpend } : attackSpec(e));
       const written = action.type === 'card' ? api.cardAt(action.index) : action.type === 'pouch' ? api.pouchCardAt(action.index)
         : action.type === 'skill' ? skillNow()?.card : null;
       const c = written && action.type === 'card' ? asPlayed(written, action.kindle) : written;
       if (!c?.attack) return null;
-      return blowsOn(e, action.type === 'card' && edgeFor(c) ? { ...specOf(c), edge: rules.attackEdge } : specOf(c));
+      const edge = action.type === 'card' ? (edgeFor(c) ? rules.attackEdge : 0) + wickFor(c) + secondFor(c) : action.type === 'skill' && rules.skillEdge > 0 && !c.attack.spell ? rules.skillEdge : 0;
+      return blowsOn(e, edge > 0 ? { ...specOf(c), edge } : specOf(c));
     },
     /**
      * What `action` would do, by doing it on a copy: shown is dealt. The
@@ -1879,7 +1943,7 @@ function buildBattle(state) {
       const it = e ? answerOf(e) : null;
       if (!it) return null;
       const each = damageOf(attackOf(e, it), player.defense);
-      return { each, taken: player.dodge > 0 ? 0 : Math.max(0, each - player.block - player.ward) };
+      return { each, taken: player.dodge > 0 || player.parry ? 0 : Math.max(0, each - player.block - player.ward) };
     },
     /**
      * What an enemy that watches you (data/enemies.js `watch`) would do for each answer, as things stand now:
@@ -2173,6 +2237,11 @@ function restoreChecked(data, seedNumber) {
   if (p.free && !((rules.guardFree ?? 0) > 0 && p.guarded)) return fail('player free has no Guard behind it');
   if (p.edge && !((rules.attackEdge ?? 0) > 0 && p.attacked)) return fail('player edge has no Attack behind it');
   if (p.brace && !((rules.skillBrace ?? 0) > 0 && p.skilled)) return fail('player brace has no Skill behind it');
+  // (The wick and the riposte came later: a battle saved before them has neither.)
+  for (const k of ['wick', 'parry', 'spare']) if (p[k] !== undefined && typeof p[k] !== 'boolean') return fail(`player ${k} must be true or false`);
+  if (p.spare && !((rules.guardSpare ?? 0) > 0 && p.guarded)) return fail('player spare has no Guard behind it');
+  if (p.wick && !((rules.skillWick ?? 0) > 0 && p.skilled)) return fail('player wick has no Skill behind it');
+  if (p.parry && !((rules.guardParry ?? 0) > 0 && p.guarded)) return fail('player parry has no Guard behind it');
 
   const battle = buildBattle(stateFrom(data, seedNumber, copyRules(rules)));
   return { ok: true, battle };
@@ -2207,7 +2276,7 @@ function stateFrom(data, seedNumber, rules) {
       might: p.might, focus: p.focus, ward: p.ward, next: { ...p.next },
       attacked: p.attacked, guarded: p.guarded, played: p.played, firstUsed: p.firstUsed, weapon: p.weapon,
       glow: p.glow, dimmed: p.dimmed, skilled: p.skilled,
-      free: p.free, edge: p.edge, brace: p.brace, handPlays: p.handPlays,
+      free: p.free, edge: p.edge, brace: p.brace, handPlays: p.handPlays, wick: !!p.wick, parry: !!p.parry, spare: !!p.spare,
       chill: p.chill, spores: p.spores,
     },
     enemies: data.enemies.map((e) => ({

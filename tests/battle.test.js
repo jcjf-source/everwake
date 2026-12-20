@@ -978,7 +978,7 @@ test('two cards a turn: a third is refused; quick cards, the first of firstQuick
   let b = withHand(['slash', 'brace', 'slash', 'flick', 'surge'], { player: { pouch: [{ id: 'throwingAxe', charges: 2 }] }, enemies: [wolf(1, big('wolf'))] });
   assert.deepEqual(b.turnState(), {
     bar: null, verb: 'Punch', guard: BAR.guard.block, both: false, attacked: false, guarded: false, skilled: false,
-    attackOpen: true, guardOpen: true, skillOpen: true, links: { free: false, edge: false, brace: false },
+    attackOpen: true, guardOpen: true, skillOpen: true, links: { free: false, edge: false, brace: false, wick: false, parry: false, spare: false },
     skill: null, glow: GLOW_START, glowMax: GLOW_MAX, dimmed: false, played: 0, limit: CARD_LIMIT, free: 0, keep: KEEP,
   });
   assert.deepEqual([CARD_LIMIT, KEEP], [2, 1]);

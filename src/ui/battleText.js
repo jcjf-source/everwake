@@ -203,6 +203,7 @@ export function describeBattleEvent(e) {
       if (e.why === 'kill') return `${cardName(e.card)} fells it: Glow +${e.change} back (${e.total} of ${GLOW_MAX})`;
       if (e.why === 'second') return `${cardName(e.card)}, your second card: Glow +${e.change} (${e.total} of ${GLOW_MAX})`;
       if (e.why === 'hit') return `The blow dims your lantern: Glow −${-e.change} (${e.total} of ${GLOW_MAX})`;
+      if (e.why === 'lamplit' || e.why === 'flaring') return `${e.why === 'lamplit' ? 'Lamplit' : 'Flaring'}: ${-e.change} Glow spent (${e.total} left)`;
       return `${e.why === 'energy' ? 'Energy left over: ' : ''}Glow +${e.change} (${e.total} of ${GLOW_MAX})`;
     case 'battleNoise': return firstHushedNoise(e) ? `Hushed makes ${cardName(e.card)} twice as loud` : '';
     case 'battleResisted': return e.status === 'staggered' ? `${The(e.enemy)} can’t be staggered` : e.status === 'bleed' ? `${The(e.enemy)} has nothing to bleed` : e.status === 'burn' ? `${The(e.enemy)} will not burn` : `${The(e.enemy)} will not sleep`;
@@ -904,9 +905,9 @@ export function sumLine(foe) {
 
 /** The rules of a rider or link that change each bar action (data/gearAffixes.js), in the order they are said. */
 const BAR_RULES = Object.freeze({
-  attack: Object.freeze(['attackBleed', 'attackBurn', 'attackExpose', 'attackReach', 'attackStagger', 'attackEdge']),
-  guard: Object.freeze(['guardFirst', 'guardWard', 'guardGlow', 'guardFree']),
-  skill: Object.freeze(['skillKillGlow', 'skillBrace']),
+  attack: Object.freeze(['attackBleed', 'attackBurn', 'attackExpose', 'attackReach', 'attackStagger', 'attackSpend', 'attackEdge']),
+  guard: Object.freeze(['guardFirst', 'guardWard', 'guardGlow', 'guardSpend', 'guardCharge', 'guardFree', 'guardSpare', 'guardParry']),
+  skill: Object.freeze(['skillKillGlow', 'skillCheap', 'skillEdge', 'skillDraw', 'skillWard', 'skillBrace', 'skillWick']),
 });
 /** The rider or link that gives each of those rules (its `short`), by rule. */
 const RULE_AFFIX = Object.freeze(Object.fromEntries(GEAR_AFFIX_IDS.filter((id) => GEAR_AFFIXES[id].kind)
@@ -1254,7 +1255,7 @@ export function battleHandButtons(battle, selected = firstFoe(battle), kept = []
     // Kindled: it would spend that Glow (`lit`), unless kindling is off. A link it would use (`link`): its word.
     const lit = kindle !== false && c.kindle ? c.kindle : 0;
     const link = c.free ? `−${c.free} cost` : c.edge ? `+${c.edge}` : c.brace ? `+${c.brace} block` : '';
-    const linkSaid = c.free ? ` (from your Guard: it costs ${c.free} less and doesn’t count)` : c.edge ? ` (${c.edge} more on its first hit, from your Attack)`
+    const linkSaid = c.free ? ` (from your Guard: it costs ${c.free} less${c.counts === false ? ' and doesn’t count' : ''})` : c.edge ? ` (${c.edge} more on its first hit, from your Attack)`
       : c.brace ? ` (${c.brace} more block, from your skill)` : '';
     return {
       lit, link, tag: lit ? `−${lit} Glow` : link,
