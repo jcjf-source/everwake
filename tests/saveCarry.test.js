@@ -9,6 +9,7 @@ import { finishExpedition } from '../src/systems/expedition.js';
 import { serializeGame, restoreGame, parseSave, SAVE_VERSION } from '../src/systems/persistence.js';
 import { CARRY_FROM } from '../src/systems/saveCarry.js';
 import { keepersOf, sealsOf } from '../src/systems/keepers.js';
+import { QUESTS } from '../src/systems/quests.js';
 import { isPassOpen } from '../src/systems/relics.js';
 import { readSave, SAVE_KEY, CARRIED_KEY } from '../src/systems/saveSlot.js';
 import { describeEvent } from '../src/ui/clockText.js';
@@ -42,7 +43,11 @@ test('a save from version 50 made in play carries over: its progress, pack and f
   assert.ok(r.ok, r.error);
   assert.deepEqual(r.carried, { from: 50, dropped: true, keepers: ['stoneKeeper', 'thornKeeper'] });
   const g = r.game;
-  assert.deepEqual(g.progress, old.progress, 'progress is kept as it was');
+  assert.deepEqual(g.progress, {
+    ...old.progress,
+    quests: [...old.progress.quests, 'keeper', 'frontier'],
+    insight: old.progress.insight + QUESTS.keeper.insight + QUESTS.frontier.insight,
+  }, 'only the newly recognised keeper and frontier quests change progress');
   assert.deepEqual(g.player.inventory.items, old.player.inventory.items);
   assert.deepEqual(g.player.pouch.map((c) => c.id), old.player.pouch.map((c) => c.id));
   // The expedition under way is let go: between expeditions, at the sanctuary, whole.
@@ -61,6 +66,7 @@ test('a save from version 50 made in play carries over: its progress, pack and f
   const again = restoreGame(JSON.parse(JSON.stringify(serializeGame(g))), opts);
   assert.ok(again.ok, again.error);
   assert.equal(again.carried, undefined);
+  assert.deepEqual(again.game.progress, g.progress, 'quest rewards are not paid again');
   assert.ok(setOut(again.game).ok);
   assert.equal(again.game.expedition.number, old.progress.history.length + 1);
 });

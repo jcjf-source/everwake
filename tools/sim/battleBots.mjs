@@ -308,9 +308,8 @@ function reader(b, extra = null, health = HEALTH_WEIGHT, allow = null, cacheKey 
       + (extra ? extra(x) : 0);
   };
   /** The options at `x`, and a Kindled card played as written beside each that would kindle. */
-  const choices = (x) => {
+  const choices = (x, hand) => {
     const opts = x.options();
-    const hand = x.handCards();
     let extraOpts = null;
     for (let i = 0; i < opts.length; i++) {
       const o = opts[i];
@@ -328,20 +327,34 @@ function reader(b, extra = null, health = HEALTH_WEIGHT, allow = null, cacheKey 
   const pathActions = [];
   const pathKeys = [];
   const walk = (x, depth) => {
-    const rawOpts = choices(x);
     const handIds = x.hand();
     const handDefs = x.handCards();
+    const rawOpts = choices(x, handDefs);
     const xp = x.player();
     const foes = x.enemies();
     let blockUseful = !!rules.keepBlock;
-    const foeSig = new Map();
+    let livingCount = 0;
     for (let i = 0; i < foes.length; i++) {
       const e = foes[i];
       if (e.health <= 0) continue;
+      livingCount += 1;
+      if (blockUseful && ENEMY_TYPES[e.type].unbowed) blockUseful = false;
       const ik = e.intent?.kind;
       if (!blockUseful && (ik === 'attack' || ik === 'counter' || e.intent?.answers)) blockUseful = true;
-      foeSig.set(e.id, `${e.type},${e.health},${e.maxHealth},${e.block},${e.bleed},${e.exposed},${e.staggered},${e.burn},${e.lulled},${e.grip},${e.risen ? 1 : 0},${e.hurt},${e.rage},${e.attack},${e.affixes.join('.')},${e.cracked.join('.')},${ik ?? ''},${e.intent?.answer ?? ''}`);
     }
+    let foeSig = null;
+    const sigOf = (id) => {
+      if (livingCount <= 1) return id;
+      if (!foeSig) {
+        foeSig = new Map();
+        for (let i = 0; i < foes.length; i++) {
+          const e = foes[i];
+          if (e.health <= 0) continue;
+          foeSig.set(e.id, `${e.type},${e.health},${e.maxHealth},${e.block},${e.bleed},${e.exposed},${e.staggered},${e.burn},${e.lulled},${e.grip},${e.risen ? 1 : 0},${e.hurt},${e.rage},${e.attack},${e.affixes.join('.')},${e.cracked.join('.')},${e.intent?.kind ?? ''},${e.intent?.answer ?? ''}`);
+        }
+      }
+      return foeSig.get(id) ?? id;
+    };
     const guardUseless = !blockUseful && xp.spores === 0 && !rules.guardWard && !rules.guardFree && !rules.guardSpare && !rules.guardGlow
       && (rules.bothHands > 0 || xp.glow >= GLOW_MAX);
     const seenOpts = new Set();
@@ -355,12 +368,12 @@ function reader(b, extra = null, health = HEALTH_WEIGHT, allow = null, cacheKey 
       if (!blockUseful && o.type === 'card' && isPureBlock(handDefs[o.index])) continue;
       // Deduplicate identical hand cards and symmetric enemy targets before cloning.
       if (o.type === 'card') {
-        const tg = o.target !== undefined ? foeSig.get(o.target) ?? o.target : '';
+        const tg = o.target !== undefined ? sigOf(o.target) : '';
         const ck = `c:${handIds[o.index]}:${o.kindle === false ? 0 : 1}:${tg}`;
         if (seenOpts.has(ck)) continue;
         seenOpts.add(ck);
       } else if (o.target !== undefined) {
-        const tg = foeSig.get(o.target) ?? o.target;
+        const tg = sigOf(o.target);
         const tk = `${o.type}:${o.index ?? ''}:${tg}`;
         if (seenOpts.has(tk)) continue;
         seenOpts.add(tk);

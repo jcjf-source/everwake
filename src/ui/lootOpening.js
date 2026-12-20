@@ -23,6 +23,8 @@
  * Pure; unit tested.
  */
 
+import { RELIC_RARITY } from './relicText.js';
+
 /** The rungs of the ladder, from the plainest. */
 export const FANFARE = Object.freeze(['common', 'uncommon', 'rare', 'epic', 'legendary']);
 
@@ -67,7 +69,7 @@ export function fanfareOf(face) {
   if (!face) return 'common';
   if (face.kind === 'gear') return FANFARE.includes(face.rarity) ? face.rarity : 'common';
   if (face.kind === 'card') return FANFARE.includes(face.card?.rarity) ? face.card.rarity : 'common';
-  if (face.kind === 'relic') return 'epic';
+  if (face.kind === 'relic') return RELIC_RARITY;
   return 'common';
 }
 
@@ -117,8 +119,7 @@ export function openingOf(pool, faces) {
     taps: shut ? rung.taps : 0,
     title: shut?.title ?? null,
     hint: shut ? rung.hint : null,
-    // A reliquary's best is its relics, which have no rarity to name.
-    word: shut?.box === 'reliquary' && tier === 'epic' ? 'Relics' : rung.word,
+    word: rung.word,
     climb,
     climbMs,
     hold: shut ? rung.hold : 0,

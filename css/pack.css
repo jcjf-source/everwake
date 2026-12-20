@@ -64,9 +64,6 @@
   color: var(--fog);
 }
 
-/* A long passive line takes the numbers onto a row of their own: the close key stays in its corner. */
-.pack-table__head:has(.pack-stat--passive) .pack-table__close { order: 1; }
-.pack-table__head:has(.pack-stat--passive) .pack-stats { order: 2; flex-basis: 100%; }
 .pack-stats {
   display: flex;
   align-items: center;
@@ -87,13 +84,10 @@
 }
 .pack-stat b { color: var(--gold-hi); font-weight: 700; }
 .pack-stat--hp b { color: var(--danger-300); }
-.pack-stat--passive {
-  max-width: 18rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--mist-300);
-  border-color: var(--mist-line);
-}
+.pack-effects, .pack-compare details { font-size: var(--fs-s); }
+.pack-effects summary, .pack-compare summary { cursor: pointer; color: var(--gold-hi); padding-block: .35rem; }
+.pack-effects[open] { flex-basis: 100%; }
+.pack-effects__text { display: block; max-height: 20dvh; overflow: auto; line-height: 1.4; }
 .pack-stat__up { color: var(--tone-gain); font-weight: 700; }
 .pack-stat__dn { color: var(--tone-loss); font-weight: 700; }
 
@@ -210,7 +204,7 @@
 .pack-plate[data-rarity="common"], .pack-item-pop[data-rarity="common"] { --kind: var(--rarity-common); }
 .pack-plate[data-rarity="uncommon"], .pack-item-pop[data-rarity="uncommon"] { --kind: var(--rarity-uncommon); }
 .pack-plate[data-rarity="rare"], .pack-item-pop[data-rarity="rare"] { --kind: var(--rarity-rare); }
-.pack-plate[data-rarity="epic"], .pack-item-pop[data-rarity="epic"] { --kind: var(--rarity-epic); }
+.pack-relic[data-rarity="epic"], .pack-plate[data-rarity="epic"], .pack-item-pop[data-rarity="epic"] { --kind: var(--rarity-epic); }
 .pack-plate[data-rarity="legendary"], .pack-item-pop[data-rarity="legendary"] { --kind: var(--rarity-legendary); }
 .pack-plate[data-rarity="ember"], .pack-item-pop[data-rarity="ember"] { --kind: var(--rarity-ember); }
 
@@ -391,8 +385,11 @@
   background: rgba(10, 11, 13, 0.55);
   border: 1px solid rgba(160, 169, 178, 0.18);
 }
-.pack-relic--slotted {
-  border-color: var(--craft-brass-dim);
+.pack-relic[data-rarity] {
+  border-color: color-mix(in srgb, var(--kind) 45%, transparent);
+}
+.pack-relic.pack-relic--slotted {
+  border-color: var(--kind);
   background: var(--craft-grain), var(--craft-plate-deep);
 }
 .pack-relic--empty {
@@ -437,7 +434,7 @@
   font-weight: 700;
   font-size: 0.9rem;
   line-height: 1.15;
-  color: var(--parchment);
+  color: var(--kind);
   text-align: center;
   max-width: 100%;
   display: -webkit-box;
@@ -446,14 +443,12 @@
   overflow: hidden;
   min-height: 2.3em;
 }
-.pack-relic--slotted .pack-relic__name { color: var(--gold-hi); }
 
 /* ---------------------------------------------------------------- Spare Gear */
 .pack-spare {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(7.25rem, 1fr));
-  grid-auto-rows: 1fr;
-  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, 4.8rem);
+  gap: .6rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -469,33 +464,26 @@
 }
 .pack-plate--spare {
   padding: 0;
-  min-height: 7.75rem;
+  aspect-ratio: 1;
+  min-height: 0;
+  border: 2px solid var(--kind);
 }
-.pack-plate--spare.is-selected {
-  box-shadow: inset 0 0 0 1.5px var(--gold-hi), 0 0 0 1px var(--craft-obsidian), 0 4px 14px rgba(0, 0, 0, 0.5);
-  background: var(--craft-grain), linear-gradient(135deg, #353e47 0 46%, #282f36 46%);
-}
+.pack-plate--spare::before { content: none; }
+.pack-plate--spare.is-selected { outline: 2px solid #ebbd79; outline-offset: 2px; }
 .pack-spare__pick {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
+  display: grid;
+  place-items: center;
   width: 100%;
   height: 100%;
-  padding: 0.65rem 0.45rem 0.55rem 0.6rem;
+  padding: .18rem;
   border: 0;
   border-radius: inherit;
-  background: transparent;
-  color: inherit;
-  text-align: center;
+  background: radial-gradient(#304039, #0f1315);
   cursor: pointer;
-  transition: background var(--dur-fast) ease-out;
 }
-.pack-spare__pick:hover, .pack-spare__pick[aria-expanded="true"] {
-  background: rgba(123, 154, 170, 0.08);
-}
+.pack-spare__pick .pack-medallion { width: 100%; height: 100%; aspect-ratio: 1; background: none; }
+.pack-spare__pick:hover { background: radial-gradient(#465c50, #151e20); }
 .pack-spare__pick:focus-visible {
   outline: 2px solid var(--gold-hi);
   outline-offset: -2px;
@@ -682,15 +670,62 @@
   flex-wrap: wrap;
   gap: 0.35rem;
 }
-.pack-deck__actions {
+/* Satchel comparison, in the same top layer as the Pack and below card previews. */
+.pack-compare {
+  position: fixed;
+  z-index: 15;
+  width: min(28rem, 100vw - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: .9rem;
+  background: var(--craft-grain), linear-gradient(145deg, #303940, #14181b 80%);
+  border: 1px solid #b49c76;
+  border-radius: 5px;
+  box-shadow: 0 12px 48px #000e;
+}
+.pack-compare__line, .pack-compare__cards {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  margin-top: auto;
-  padding-top: 0.55rem;
-  border-top: 1px solid rgba(160, 169, 178, 0.14);
+  gap: .4rem;
 }
+.pack-compare__line { justify-content: space-between; }
+.pack-compare__line:first-child { padding-bottom: .5rem; border-bottom: 1px solid var(--craft-brass-hair); }
+.pack-compare__line:last-child {
+  position: sticky;
+  bottom: 0;
+  margin-top: .6rem;
+  background: #171b1f;
+}
+.pack-compare .pack-plate__name { display: block; overflow: visible; }
+.pack-compare__line .pack-stat__up { color: #9ce1bc; }
+@media (max-height: 480px) {
+  .pack-compare__pair > div { display: grid; grid-template-columns: 2.5rem 1fr; align-content: start; }
+  .pack-compare__pair .pack-medallion { width: 2.5rem; height: 2.5rem; }
+  .pack-compare__label, .pack-compare__cards { grid-column: 1 / -1; }
+  .pack-compare__pair { margin-block: .25rem; }
+}
+.pack-compare__line .pack-button { min-width: 7rem; min-height: 2.5rem; }
+.pack-compare__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.4rem;
+  margin: .75rem 0 .45rem;
+  position: relative;
+}
+.pack-compare__pair::after { content: "→"; position: absolute; place-self: center; }
+.pack-compare__pair > div {
+  align-items: center;
+  gap: .4rem;
+  padding: .5rem .25rem .5rem .5rem;
+  overflow-wrap: anywhere;
+}
+.pack-compare__cards { justify-content: center; flex-wrap: wrap; max-width: 100%; }
+.pack-compare .pack-chip { font-size: .8rem; }
+.pack-compare__label { color: var(--fog); font-size: var(--fs-xs); }
+.pack-compare details[open] { max-height: 30dvh; overflow-y: auto; }
+.pack-compare details span { display: block; margin-block: .35rem; line-height: 1.35; }
+.pack-compare details .pack-plate__name { text-align: left; margin-top: .65rem; }
 .pack-deck__note { font-size: var(--fs-xs); color: var(--danger-300); }
 
 /* Parchment card chips with .webp art thumbnail */
@@ -917,14 +952,6 @@
   font-size: var(--fs-xs);
   color: var(--danger-300);
 }
-.pack-item-pop__hint {
-  padding-top: 0.25rem;
-  border-top: 1px solid rgba(160, 169, 178, 0.14);
-  font-size: 0.72rem;
-  color: var(--fog);
-  opacity: 0.85;
-}
-
 /* ---------------------------------------------------------------- Lower Shelf */
 .pack-shelf {
   display: grid;
@@ -1105,6 +1132,9 @@
 
 /* ---------------------------------------------------------------- Responsive */
 @media (max-width: 960px) {
+  .pack-loadout { grid-row: 1; }
+  .pack-spare { grid-template-columns: repeat(auto-fill, 3.4rem); }
+  .pack-compare { padding: .6rem; }
   .pack-table__main {
     grid-template-columns: 1fr;
   }
@@ -1167,7 +1197,5 @@
 .pack-plate__slot { font-size: var(--fs-xs); }
 .pack-stat__up { color: var(--tone-gain); }
 .pack-stat__dn { color: var(--tone-loss); }
-/* The passive line whole, on as many lines as it needs (an ellipsis never showed: the stat is a flex box). */
-.pack-stat--passive { display: block; max-width: min(100%, 26rem); white-space: normal; line-height: 1.3; overflow: visible; }
 .pack-plate__empty { opacity: 0.8; }
 .world-dialog.pack-dialog h2.pack-table__title { font-weight: 600; letter-spacing: 0.05em; }

@@ -496,7 +496,7 @@ const MAX_NOISE = 999;
  *   player: { health: number, maxHealth: number, attack: number, defense: number, focus?: number,
  *     cards?: Record<string, number>, honed?: string[], pack?: Record<string, number>, pouch?: { id: string, charges: number }[], weapon?: string | null },
  *   enemies: { id: number, type: string, home: Hex, health?: number,
- *     maxHealth?: number, attack?: number, charge?: number, cracked?: string[] }[] }} options
+ *     maxHealth?: number, attack?: number, charge?: number, cracked?: string[], startingRage?: number }[] }} options
  *   `origin` is the world hex the battle is fought on (it seeds the shuffles). `home` is where
  *   an enemy lives on the map (its loot is rolled by it). The player's `focus` is their own spell
  *   power (systems/combat.js playerStats): the Focus they start the fight with, before what the rules add.
@@ -538,7 +538,11 @@ export function createBattle({ seedNumber, origin, player, enemies, rules = NO_R
     chill: 0, spores: 0,
   };
   // Each enemy after the first starts a step further along its pattern, so a pack doesn't all strike on the same turns.
-  const foes = enemies.map((e, i) => ({ ...foeFrom(e), ...fresh(), turns: i % ENEMY_TYPES[e.type].pattern.length, block: startBlock(e) }));
+  const foes = enemies.map((e, i) => {
+    const rage = e.startingRage ?? 0;
+    if (!smallCount(rage)) throw new RangeError('enemy starting Rage must be a small whole number');
+    return { ...foeFrom(e), ...fresh(), turns: i % ENEMY_TYPES[e.type].pattern.length, block: startBlock(e), rage };
+  });
   if (asleep) for (const e of foes) if (!e.affixes.includes('wakeful') && !sleepless(e.type)) e.lulled = 1;
   const ids = new Set(foes.map((e) => e.id));
   if (ids.size !== foes.length) throw new RangeError('enemy ids must be distinct');
@@ -2257,9 +2261,51 @@ function restoreChecked(data, seedNumber) {
  * a live battle's own save is always sound. Never fails.
  */
 export function cloneBattle(battle) {
-  // One copy: stateFrom copies the live state. (The rules are shared: a battle never changes them.)
+  // Fast copy of live state: immutable fields (origin, rules, honed, enemy home/affixes/cracked) are shared.
   const live = battle[LIVE]();
-  return buildBattle(stateFrom(live, battle.seedNumber, live.rules));
+  const p = live.player;
+  const h = live.hold;
+  const enemies = new Array(live.enemies.length);
+  for (let i = 0; i < live.enemies.length; i++) {
+    const e = live.enemies[i];
+    enemies[i] = {
+      id: e.id, type: e.type, home: e.home, health: e.health, maxHealth: e.maxHealth, attack: e.attack, charge: e.charge,
+      affixes: e.affixes, cracked: e.cracked, ...(e.sealed ? { sealed: true } : {}),
+      block: e.block, turns: e.turns, rage: e.rage, bleed: e.bleed, exposed: e.exposed, staggered: e.staggered,
+      burn: e.burn, lulled: e.lulled, fury: e.fury, struck: e.struck,
+      grip: e.grip, thrown: e.thrown, risen: e.risen, hurt: e.hurt,
+      intent: e.intent ? { ...e.intent } : null,
+    };
+  }
+  const charged = new Array(live.charged.length);
+  for (let i = 0; i < live.charged.length; i++) {
+    const c = live.charged[i];
+    charged[i] = { id: c.id, charges: c.charges };
+  }
+  return buildBattle({
+    seedNumber: battle.seedNumber,
+    origin: live.origin,
+    turn: live.turn,
+    shuffles: live.shuffles,
+    outcome: live.outcome,
+    noise: live.noise,
+    player: {
+      health: p.health, maxHealth: p.maxHealth, attack: p.attack, defense: p.defense,
+      block: p.block, dodge: p.dodge, bleed: p.bleed, energy: p.energy, twinUsed: p.twinUsed, struck: p.struck, pack: { ...p.pack },
+      might: p.might, focus: p.focus, ward: p.ward, next: { ...p.next },
+      attacked: p.attacked, guarded: p.guarded, played: p.played, firstUsed: p.firstUsed, weapon: p.weapon,
+      glow: p.glow, dimmed: p.dimmed, skilled: p.skilled,
+      free: p.free, edge: p.edge, brace: p.brace, handPlays: p.handPlays, wick: p.wick, parry: p.parry, spare: p.spare,
+      chill: p.chill, spores: p.spores,
+    },
+    enemies,
+    draw: live.draw.slice(), hand: live.hand.slice(), discard: live.discard.slice(), exhausted: live.exhausted.slice(),
+    loot: { ...live.loot }, used: { ...live.used },
+    charged,
+    honed: live.honed,
+    rules: live.rules,
+    hold: h && { turns: h.turns, reserve: h.reserve.map((e) => ({ ...e })) },
+  });
 }
 
 /** The state buildBattle takes, from save `data` (checked, or a live battle's own), with `rules` as given. */

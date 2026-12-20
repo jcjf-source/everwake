@@ -52,6 +52,8 @@
  * with the lords' candles seen lit (`candle:<world>:<country>`): a candle
  * newly lit has its own part in the rite, after the stones.
  */
+import { markCardKeywords } from './cardFace.js';
+import { bindGlossary } from './cardGlossary.js';
 import {
   reportTitle, reportSummary, reportTiles, reportDetails, reportKicker, reportHighlights, reportBests, describeInsight, describeBalance, upgradeRow, setOutText, startRow,
 } from './expeditionText.js';
@@ -59,9 +61,12 @@ import { sanctuarySceneMarkup, projectArt, STATIONS, VIEW } from '../render/sanc
 import { arrivalLine, arrivalRewards, arrivalTiles, waitingCard, homeCard, stationName, stationStatus, storesOf, sceneLabel, RITE, insightBought } from './sanctuaryText.js';
 import { sagaStrip, kindleCard, kindleMany, roadAhead, roadHeading, arrivalVoice, nextStep, stoneName, STONES, candleCard, candleMany, candleTip, candleCount } from './sagaText.js';
 import { toolDef, projectDef } from '../data/research.js';
+import { MASTERY } from '../data/expeditionTuning.js';
 import { makeCairn } from '../render/cairn/controller.js';
 import { cairnVisit } from '../render/cairn/visit.js';
 import { craftRow } from './craftText.js';
+import { createMasteryPreview } from './masteryPreview.js';
+import { createReturnPicker } from './returnPicker.js';
 import { describePouchHeading, pouchRows, describeMasteryHeading, masteryRows, describeForgetArmed, describeDisciplines, NO_MASTERY } from './pouchText.js';
 import { projectRow, studyRow, describeTools } from './researchText.js';
 import { createWandererPicker } from './wandererPicker.js';
@@ -69,7 +74,7 @@ import { SLOT_NAMES, bonusText, rarityWord, weaponBar } from './itemText.js';
 import { relicDef } from '../data/relics.js';
 import { rarityOf, slotOf } from '../data/items.js';
 import { TEMPER_COST } from '../systems/sanctuaryPrep.js';
-import { catchText } from './relicText.js';
+import { catchText, RELIC_RARITY, RELIC_LABEL } from './relicText.js';
 import { chipRow, chipNode, glyphNode, costChip } from './glyphs.js';
 import { iconImage, heartImage, itemIcon, relicIcon } from './iconArt.js';
 
@@ -114,6 +119,29 @@ function rankMarks(level, max) {
     marks.append(mark);
   }
   return marks;
+}
+
+/** One radio group per mastered technique. The selected number is the starting count. */
+function copyPicker({ id, name, copies }) {
+  const group = document.createElement('span');
+  group.className = 'mastery-copies';
+  group.setAttribute('role', 'radiogroup');
+  group.setAttribute('aria-label', `Starting copies of ${name}`);
+  group.append('Starting copies');
+  const options = document.createElement('span');
+  for (let n = 1; n <= MASTERY.maxCopies; n++) {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = `copies-${id}`;
+    input.dataset.copies = id;
+    input.value = String(n);
+    input.checked = n === copies;
+    label.append(input, String(n));
+    options.append(label);
+  }
+  group.append(options);
+  return group;
 }
 
 function makeRow({ key, name, details, note, button, headline = null, glyph = null, chips = null, flavour = null, rarity = null, chipsLabel = '', second = null, art, img = null, preview, rank }) {
@@ -190,6 +218,11 @@ function makeRow({ key, name, details, note, button, headline = null, glyph = nu
     b2.disabled = !!second.disabled;
     li.append(b2);
   }
+  if (/^(craft|drop|master|hone|forget):/.test(key)) {
+    markCardKeywords(li);
+    if (li.dataset.glossary && btn.disabled) li.tabIndex = 0;
+    bindGlossary(li);
+  }
   return li;
 }
 
@@ -214,11 +247,11 @@ function headlineOf(text, glyph) {
 /**
  * @param {{ dialog: HTMLDialogElement, title: HTMLElement, summary: HTMLElement, rows: HTMLElement,
  *   insight: HTMLElement, balance: HTMLElement, upgrades: HTMLElement, message: HTMLElement,
- *   setOut: HTMLButtonElement, crafts: HTMLElement, pouch: HTMLElement, pouchHeading: HTMLElement,
+ *   setOut: HTMLButtonElement, carry: HTMLDialogElement, crafts: HTMLElement, pouch: HTMLElement, pouchHeading: HTMLElement,
  *   research: HTMLElement, buildings: HTMLElement, requisitions: HTMLElement, armory: HTMLElement, mastery: HTMLElement,
  *   starts: HTMLElement, startsHeading: HTMLElement, leads?: HTMLElement, leadsHeading?: HTMLElement }} el
  * @param {{
- *   view: () => { report: object, insight: number, upgrades: object[], next: number,
+ *   view: () => { report: object, insight: number, upgrades: object[], next: number, carry: { choices: string[], limit: number },
  *     research: object, buildings: string[], tools: string[], requisitions: object[], armory: object, mastery: object,
  *     crafts: object[], pouch: { id: string, charges: number }[], capacity: number,
  *     starts: { at: { q: number, r: number }, name: string, tier: string, distance: number }[],
@@ -229,9 +262,10 @@ function headlineOf(text, glyph) {
  *   onRequisition: (id: string, technique?: string) => string,
  *   onArmory: (kind: string, args: string[]) => string,
  *   onForget: (id: string) => string,
+ *   onCopies: (id: string, copies: number) => string,
  *   onCraft: (id: string) => string,
  *   onDrop: (index: number, card: string) => string,
- *   onSetOut: (from: { q: number, r: number } | null) => void,
+ *   onSetOut: (from: { q: number, r: number } | null, carry: string[]) => void,
  * }} handlers (W12: `leads` are the open leads' lines, ui/leadText.js openLeadLines; W09: `starts` are the attuned waystones an expedition can set
  *   out from; the one chosen, or null for the sanctuary, goes to `onSetOut`) `onBuy` learns the upgrade, `onCraft` crafts the card
  *   (systems/crafting.js) and `onDrop` drops a pouch card; each returns the text to show.
@@ -530,13 +564,14 @@ export function createSanctuaryPanel(el, handlers) {
   const choices = new Map();
   el.stationBody.before(sections);
   function showSection(part, chosen) {
+    masteryPreview?.hide();
     choices.set(part, chosen);
     for (const page of part.querySelectorAll('[data-section]')) page.hidden = page !== chosen;
     for (const button of sections.children) {
       button.setAttribute('aria-pressed', String(button.getAttribute('aria-controls') === chosen.id));
     }
   }
-  function renderSections() {
+  function renderSections(report) {
     const part = parts.find((p) => p.dataset.station === open);
     const pages = [...(part?.querySelectorAll('[data-section]') ?? [])];
     sections.hidden = !pages.length;
@@ -569,7 +604,9 @@ export function createSanctuaryPanel(el, handlers) {
       return button;
     }));
     // (At the stone, a proven technique that can be mastered comes before an upgrade: it is what the road just found.)
-    const first = pages.find((p) => p.dataset.section === 'Mastery' && p.querySelector('button[data-key^="master:"]:enabled')) ?? pages.find(available) ?? pages[0];
+    const returned = open === 'armoury' && report?.heart;
+    const first = (returned && !returned.left && !returned.lost && pages.find((p) => p.dataset.section === 'Hearts'))
+      || pages.find((p) => p.dataset.section === 'Mastery' && p.querySelector('button[data-key^="master:"]:enabled')) || pages.find(available) || pages[0];
     showSection(part, choices.get(part) ?? first);
   }
   el.back.addEventListener('click', closeStation);
@@ -616,6 +653,7 @@ export function createSanctuaryPanel(el, handlers) {
   // Escape: back to the stones from a station; the screen itself cannot be dismissed.
   const back = (e) => {
     e.preventDefault();
+    if (masteryPreview?.hide()) return;
     if (stage === 'rite') { settleVisit(); render(); return; }
     closeStation();
   };
@@ -907,8 +945,17 @@ export function createSanctuaryPanel(el, handlers) {
   el.dialog.addEventListener('keydown', (e) => { if (stage === 'rite' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); hurry?.(); } });
   /** W09: where the next expedition sets out from: null (the sanctuary) or an attuned waystone's hex. */
   let from = null;
-  el.setOut.addEventListener('click', () => { settleVisit(); handlers.onSetOut(from); });
-  el.gateSetOut?.addEventListener('click', () => handlers.onSetOut(from));
+  // Recheck the offer at departure, after any changes at the Insight stone.
+  const pickReturn = createReturnPicker(el.carry, (chosen) => {
+    settleVisit();
+    handlers.onSetOut(from, chosen);
+  });
+  function chooseDeparture() {
+    const { carry, next } = handlers.view();
+    pickReturn(carry, next);
+  }
+  el.setOut.addEventListener('click', chooseDeparture);
+  el.gateSetOut?.addEventListener('click', chooseDeparture);
   el.starts.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-key]');
     if (!btn || btn.disabled) return;
@@ -955,8 +1002,8 @@ export function createSanctuaryPanel(el, handlers) {
     });
   }
 
-  if (el.armory) {
-    el.armory.addEventListener('click', (e) => {
+  for (const list of [el.armory, el.hearts].filter(Boolean)) {
+    list.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-key]');
       if (!btn || btn.disabled) return;
       const key = btn.dataset.key;
@@ -974,9 +1021,10 @@ export function createSanctuaryPanel(el, handlers) {
       el.message.textContent = handlers.onArmory?.(kind, parts.slice(1)) ?? '';
       if (kind === 'salvage') checkWorkbench();
       render();
-      flashRow(el.armory, `button[data-key="${key}"]`);
-      const same = el.armory.querySelector(`button[data-key="${key}"]`);
-      (same && !same.disabled ? same : el.armory.querySelector('button:not(:disabled)') ?? fallback()).focus();
+      const selector = kind === 'heart' ? `button[data-key^="heart:${parts[1]}:"]` : `button[data-key="${key}"]`;
+      flashRow(list, selector);
+      const same = list.querySelector(selector);
+      (same && !same.disabled ? same : list.querySelector('button:not(:disabled)') ?? fallback()).focus();
     });
   }
 
@@ -1017,8 +1065,31 @@ export function createSanctuaryPanel(el, handlers) {
 
   // Mastery: Forget is pressed twice (see the header).
   let armed = null;
+  const masteryPreview = el.mastery && createMasteryPreview(el.dialog, el.stationBody);
   if (el.mastery) {
+    const forgetPrompt = (id) => describeForgetArmed(id, !!el.mastery.querySelector(`button[data-key="master:${id}"]`));
+    function disarmForget() {
+      if (armed === null) return;
+      if (el.message.textContent === forgetPrompt(armed)) el.message.textContent = '';
+      armed = null;
+      renderMastery(handlers.view());
+    }
+    el.mastery.addEventListener('change', (e) => {
+      const id = e.target.dataset.copies;
+      if (!id || !e.target.checked) return;
+      armed = null;
+      el.message.textContent = handlers.onCopies(id, Number(e.target.value));
+      renderMastery(handlers.view());
+      el.mastery.querySelector(`input[data-copies="${id}"]:checked`)?.focus({ preventScroll: true });
+    });
     el.mastery.addEventListener('click', (e) => {
+      const card = e.target.closest('button[data-card-preview]')?.dataset.cardPreview;
+      if (card) {
+        disarmForget();
+        // A confirmation redraws the row. Return focus to its current thumbnail.
+        masteryPreview.inspect(el.mastery.querySelector(`[data-card-preview="${card}"]`));
+        return;
+      }
       const btn = e.target.closest('button[data-key]');
       if (!btn || btn.disabled) return;
       const [action, id] = btn.dataset.key.split(':');
@@ -1027,7 +1098,7 @@ export function createSanctuaryPanel(el, handlers) {
         el.message.textContent = handlers.onMaster(id);
         render();
         flashRow(el.mastery, `button[data-key="forget:${id}"]`);
-        (el.mastery.querySelector('button[data-key^="master:"]:enabled') ?? el.mastery.querySelector('button[data-key^="hone:"]:enabled') ?? fallback()).focus();
+        (el.mastery.querySelector(`input[data-copies="${id}"]:checked`) ?? fallback()).focus();
         return;
       }
       if (action === 'hone') {
@@ -1040,7 +1111,7 @@ export function createSanctuaryPanel(el, handlers) {
       }
       if (armed !== id) {
         armed = id;
-        el.message.textContent = describeForgetArmed(id);
+        el.message.textContent = forgetPrompt(id);
         render();
         el.mastery.querySelector(`button[data-key="forget:${id}"]`)?.focus();
         return;
@@ -1053,16 +1124,13 @@ export function createSanctuaryPanel(el, handlers) {
     // Pressing anything else lets the armed Forget go. (By the click's path, not its target: the list has
     // been drawn again by the time the click reaches the dialog, so the button pressed is no longer in it.)
     el.dialog.addEventListener('click', (e) => {
-      if (armed === null || e.composedPath().includes(el.mastery)) return;
-      // (Its prompt goes with it, unless what was pressed has already said something of its own.)
-      if (el.message.textContent === describeForgetArmed(armed)) el.message.textContent = '';
-      armed = null;
-      renderMastery(handlers.view());
+      if (!e.composedPath().includes(el.mastery)) disarmForget();
     });
   }
 
   function renderMastery(v) {
     if (!el.mastery || !v.mastery) return;
+    masteryPreview.hide();
     el.masteryHeading.textContent = describeMasteryHeading(v.mastery.mastered.length, v.mastery.most, v.mastery);
     if (el.disciplines) el.disciplines.textContent = describeDisciplines(v.mastery.disciplines);
     if (v.mastery.mastered.length + (v.mastery.proven ?? []).length === 0) {
@@ -1072,15 +1140,21 @@ export function createSanctuaryPanel(el, handlers) {
       el.mastery.replaceChildren(li);
       return;
     }
-    el.mastery.replaceChildren(...masteryRows({ ...v.mastery, insight: v.insight }, armed).map((r) => makeRow(r.proven ? {
-      // A technique proven against a guard: Master, for its insight; or let it go.
-      key: `master:${r.id}`, name: r.name, details: [r.detail, r.next], note: r.master.note,
-      button: r.master, second: { key: `forget:${r.id}`, ...r.forget },
-    } : {
-      key: `${r.hone ? 'hone' : 'forget'}:${r.id}`, name: r.name, details: [r.detail, r.next],
-      preview: r.hone?.preview, note: r.hone?.note, button: r.hone ?? r.forget,
-      second: r.hone ? { key: `forget:${r.id}`, ...r.forget } : null,
-    })));
+    el.mastery.replaceChildren(...masteryRows({ ...v.mastery, insight: v.insight }, armed).map((r) => {
+      const offer = r.master ?? r.hone;
+      const row = makeRow({
+        key: `${r.proven ? 'master' : r.hone ? 'hone' : 'forget'}:${r.id}`, name: r.name, details: [r.detail, r.next],
+        preview: r.hone?.preview, note: offer?.note, button: offer ?? r.forget,
+        second: offer ? { key: `forget:${r.id}`, ...r.forget } : null,
+      });
+      const actions = document.createElement('div');
+      actions.className = 'mastery-actions';
+      actions.append(...row.querySelectorAll('.pack-row__note, .pack-button'));
+      row.prepend(masteryPreview.thumbnail(r));
+      if (!r.proven) row.querySelector('.pack-row__text').append(copyPicker(r));
+      row.append(actions);
+      return row;
+    }));
   }
 
   // W13: the Workshop (research projects, then studies). Focus as in Prepare.
@@ -1167,7 +1241,7 @@ export function createSanctuaryPanel(el, handlers) {
       ...v.research.studies.map((s) => {
         const t = studyRow(s);
         const key = s.target.relic ? `relic:${s.target.relic}` : `sample:${s.target.sample}`;
-        return makeRow({ key, name: t.name, details: [t.about], note: '', button: { text: t.button, label: t.label, disabled: !s.check.ok } });
+        return makeRow({ key, name: t.name, rarity: s.target.relic ? RELIC_RARITY : null, details: [t.about], note: '', button: { text: t.button, label: t.label, disabled: !s.check.ok } });
       }),
     );
   }
@@ -1235,7 +1309,8 @@ export function createSanctuaryPanel(el, handlers) {
       if (!def) continue;
       rows.push(makeRow({
         key: `relic:${r.index}:${r.id}:${r.slotted ? '0' : '1'}`,
-        name: `Relic: ${def.name}`,
+        name: `${RELIC_LABEL} · ${def.name}`,
+        rarity: RELIC_RARITY,
         art: relicIcon(r.id),
         details: [`${def.upside} Catch: ${catchText(r.id, r.known)}`],
         note: r.slotted ? 'slotted' : '',
@@ -1252,10 +1327,11 @@ export function createSanctuaryPanel(el, handlers) {
       li.textContent = 'Nothing worn or carried yet. Setting out equips the starting kit.';
       rows.push(li);
     }
-    el.armory.replaceChildren(...rows, ...heartRows(v));
+    el.armory.replaceChildren(...rows);
+    el.hearts.replaceChildren(...heartRows(v));
   }
 
-  /** Heartfall: the Heart socket, first in the armoury: the Hearts brought home, one of them set (ui/anomalyText.js heartSocketText). */
+  /** The Armoury's Hearts tab shows the socket and the permanent collection. */
   function heartRows(v) {
     const h = v.hearts;
     if (!h) return [];
@@ -1267,7 +1343,7 @@ export function createSanctuaryPanel(el, handlers) {
       name: `Heart: ${r.name}`,
       img: heartImage(r.kind),
       details: [r.text],
-      note: r.set ? 'set' : '',
+      note: r.set ? 'Active' : '',
       button: { text: r.set ? 'Take out' : 'Set', label: `${r.set ? 'Take out' : 'Set'} the ${r.name}`, disabled: !r.can },
     }));
     return [head, ...owned];
@@ -1298,7 +1374,7 @@ export function createSanctuaryPanel(el, handlers) {
   function render() {
     const v = handlers.view();
     const r = v.report;
-    const gained = arrivalRewards(r);
+    const gained = arrivalRewards(r, v.carry.limit, v.hearts);
     el.arrivalYield.hidden = !gained;
     el.arrivalYield.textContent = gained;
     renderScene(v);
@@ -1411,16 +1487,21 @@ export function createSanctuaryPanel(el, handlers) {
     renderLeads(v);
     picker?.render();
     renderStations(v);
-    renderSections();
+    renderSections(v.report);
     syncModel(v);
     // "Set out", and under it, small, which expedition and from where: one line for the deed, on any screen.
-    const said = setOutText(v.next, from && v.starts.find((s) => s.at.q === from.q && s.at.r === from.r)?.name);
+    const said = setOutText(v.next, from && v.starts.find((s) => s.at.q === from.q && s.at.r === from.r)?.name)
+      + (v.carry.limit ? ` · Choose ${v.carry.limit === 1 ? 'a technique' : `up to ${v.carry.limit} techniques`}` : '');
     const [deed, ...rest] = said.split(' · ');
     const small = document.createElement('span');
     small.className = 'set-out__next';
     small.textContent = rest.join(' · ');
     el.setOut.replaceChildren(deed, ...(rest.length ? [small] : []));
     el.setOut.setAttribute('aria-label', said);
+    for (const button of [el.setOut, el.gateSetOut].filter(Boolean)) {
+      if (v.carry.limit) button.setAttribute('aria-haspopup', 'dialog');
+      else button.removeAttribute('aria-haspopup');
+    }
     if (el.gateSetOut) {
       el.gateSetOut.replaceChildren(deed, ...(rest.length ? [small.cloneNode(true)] : []));
       el.gateSetOut.setAttribute('aria-label', said);
@@ -1696,6 +1777,7 @@ export function createSanctuaryPanel(el, handlers) {
     },
     close() {
       settleVisit();
+      if (el.carry.open) el.carry.close();
       cancelAnimationFrame(counting);
       counting = 0;
       up = false;

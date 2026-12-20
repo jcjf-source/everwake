@@ -11,7 +11,7 @@ import { bearing } from './poiText.js';
 import { SEALED } from '../data/expeditionTuning.js';
 
 /** What a beast of sealed ground does (data/expeditionTuning.js SEALED), said on its plate and when it is looked at. */
-export const SEALED_NOTE = `Sealed ground: it hits ${SEALED.damage} harder and takes up ${SEALED.block} block after each of its turns. Break a keeper’s seal to lift it.`;
+export const SEALED_NOTE = `This beast hits ${SEALED.damage} harder and gains ${SEALED.block} block after each turn. Track a keeper in Map → Journey. Defeating any keeper breaks one seal.`;
 
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
 
@@ -92,7 +92,7 @@ export const describeEnemyHex = (label, enemy, intent, threat = null, spoils = n
   `${label} · ${describeEnemy(enemy, intent, threat, pouch)} · ${ENEMY_TYPES[enemy.type].behaviour}${enemy.site ? ` · ${GUARD_NOTE}` : ''}${rankOf(enemy.elite) ? ` · ${describeRank(enemy.elite)}` : ''}${sealed ? ` · ${SEALED_NOTE}` : ''}${spoils && !enemy.site ? ` · ${SPOILS_TEXT[spoils]}` : ''}`;
 
 /** What a site's guard is, told when it is looked at. */
-export const GUARD_NOTE = 'It holds the place beside it and will not leave it: the fight is yours to start. Beat it and you prove a technique, to master at the Insight stone.';
+export const GUARD_NOTE = 'It holds the place beside it and will not leave. Beat it to prove a technique for the Insight stone or rank up a mastered one.';
 
 const the = theEnemy;
 const The = TheEnemy;
@@ -139,7 +139,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 /**
  * The place card (ui/hud.js showActions) of an enemy you have selected or stand beside, kept small over the
  * map: its name, its health and how the fight reads (its `threat` colours the card), and tags (their words on
- * a hover, a tap or focus): its rank, sealed ground, and "About it" (what it is doing, how it fights, what it pays).
+ * a hover, a tap or focus): its rank, sealed ground, and "Info" (what it is doing, how it fights, what it pays).
  * `info`: `{ intent, threat, spoils, pouch, sealed }` (main.js foeInfo); `where`: "to the north", "3 steps away".
  * @returns {{ kicker: string, title: string, lines: { kind: string, text: string, about?: string }[], threat: string | null }}
  */
@@ -153,7 +153,7 @@ export function enemyCard(enemy, info, where) {
   if (sealed) lines.push({ kind: 'terms', text: 'Sealed', about: SEALED_NOTE });
   const carried = pouchSaid(threat, pouch);
   const about = [intent ? `${cap(INTENT_TEXT[intent])}.` : null, def.behaviour, carried ? `${cap(carried)}.` : null, spoils ? `${SPOILS_TEXT[spoils]}.` : null];
-  lines.push({ kind: 'terms', text: 'About it', about: about.filter(Boolean).join(' ') });
+  lines.push({ kind: 'info', text: 'Info', about: about.filter(Boolean).join(' ') });
   return { kicker: `${def.name} · ${where}`, title: rankedName(enemy.type, enemy.elite), lines, threat };
 }
 

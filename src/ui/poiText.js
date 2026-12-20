@@ -6,6 +6,7 @@
 import { anomalyJournalText } from './anomalyText.js';
 import { leadJournalText } from './leadText.js';
 import { POI_TYPES } from '../data/pois.js';
+import { MASTERY } from '../data/expeditionTuning.js';
 import { WILDSONGS } from '../data/wildsongs.js';
 import { describeBundle } from './itemText.js';
 import { hexDistance, hexToPixel } from '../world/hex.js';
@@ -78,7 +79,7 @@ export const TYPE_HINTS = Object.freeze({
  * attunes it and the expedition goes on; attuned, it is held, and a hold lived through ends the expedition.
  */
 export const WAYSTONE_ATTUNE = 'Touch the stone to attune it: no fight, and the expedition goes on. Later expeditions can set out from it, and the insight you have earned is made safe from a fall';
-export const WAYSTONE_HOLD = 'Hold the stone to go home: live through its hold and it carries you to the sanctuary with everything you carry, ending this expedition. An attuned stone also keeps your insight safe from a fall';
+export const WAYSTONE_HOLD = `Starting the hold keeps your insight safe from a fall. Survive to return with your pack, refill your pouch and take up to ${MASTERY.returnLimit} unmastered techniques on your next trip.`;
 
 /** The pass, once its guardian has fallen. */
 export const OPEN_STAIR = 'An empty stair, going down into the dark.';
@@ -136,8 +137,9 @@ export const sealText = (s) => (s.keeper ? `the ${ENEMY_TYPES[s.keeper].name} ho
 /** What a keeper is, told wherever its keep is looked at. */
 export const KEEPER_NOTE = 'Two of the three keepers must fall before the cliff stair can be gone down; the third makes its warden weaker.';
 
-/** What beating a site's guard is worth: "beat it to master a technique"; null when nobody holds it, or no more can be mastered. */
-export const masteryText = (s) => (s.guard?.masters ? 'beat it to prove a technique' : null);
+/** When all places are taken, a guard can still offer a rank. */
+const masteryAction = (guard) => guard.rankOnly ? 'rank up a mastered technique' : 'prove a technique';
+export const masteryText = (s) => (s.guard?.masters ? `beat it to ${masteryAction(s.guard)}` : null);
 
 /** Who holds a site, and how the fight reads: "held by a Skeleton (a fair fight)"; null for a site nobody holds. */
 /** How a held site's fight reads, with the pouch said beside a dangerous one: "dangerous · 3 charges in your pouch". */
@@ -160,7 +162,8 @@ export function guardShort(s) {
 }
 
 /** The mastery tag on a held site's card, and what it opens to. */
-export const MASTERY_TAG = { text: 'Master a technique', about: 'Beat its guard to master a technique from your deck: it then starts in your deck on every expedition after.' };
+export const MASTERY_TAG = { text: 'Prove a technique', about: 'Beat the guard to reserve a card from your deck for free. Master it at the Insight stone to choose 1–3 starting copies. A mastered card can rank up instead.' };
+const RANK_TAG = { text: 'Rank up a technique', about: 'All mastery places are taken. Beat the guard to upgrade a mastered technique for free.' };
 
 /** Suffix for a readout about a hex: "" or " · <poi>". */
 export const poiNote = (s) => (s ? ` · ${describePoi(s)}` : '');
@@ -287,7 +290,7 @@ export function interactButton(o) {
     return {
       text: `Fight ${foe.lord ? theEnemy(o.guard.type) : lower(foe.name)}`,
       where,
-      label: `Fight ${theEnemy(o.guard.type)} that holds ${o.poi.name} ${whereLong} (${THREAT_TEXT[o.guard.threat]})${o.guard.masters ? ': win to prove a technique' : ''}`,
+      label: `Fight ${theEnemy(o.guard.type)} that holds ${o.poi.name} ${whereLong} (${THREAT_TEXT[o.guard.threat]})${o.guard.masters ? ` to ${masteryAction(o.guard)}` : ''}`,
     };
   }
   // W09: a waystone is attuned by a touch, and after that held to go home.
@@ -311,7 +314,7 @@ export function interactButton(o) {
  * place and where it is ("Ruins · to the east"), its name, then who holds it and how the fight reads
  * ("Adder · a fair fight"), what is left of it, for a waystone what its button does (attune or hold), and its hint.
  * A line with `about` is a tag: its name on the card, its rules on a hover, a tap or focus. A held site's
- * terms of battle and what beating it is worth (a technique mastered for good) are tags, and it shows no hint:
+ * terms of battle and what beating it is worth are tags, and it shows no hint:
  * the card says what the fight is, and the rest is a tap away. `threat` (systems/threat.js) is the guard's
  * reading, or null for a site nobody holds.
  */
@@ -323,7 +326,8 @@ export function placeCard(o) {
     lines.push({ kind: 'guard', text: guard });
     // What the place does to the fight (data/battleModifiers.js).
     for (const id of o.guard.terms ?? []) lines.push({ kind: 'terms', text: BATTLE_MODIFIERS[id].name, about: BATTLE_MODIFIERS[id].about });
-    if (o.guard.masters) lines.push({ kind: 'mastery', ...MASTERY_TAG });
+    if (o.guard.masters) lines.push({ kind: 'mastery', ...(o.guard.rankOnly ? RANK_TAG : MASTERY_TAG) });
+    if (o.guard.proofInsight) lines.push({ kind: 'mastery', text: `+${o.guard.proofInsight} insight option`, about: 'You carry a technique you’ve already proven. You can take insight as your guard reward and keep the proof.' });
   // (A held site's own state waits until it is yours to use.)
   } else lines.push({ kind: 'state', text: cap(stateText(o)) });
   // W09: what the stone's button does: attune it (the expedition goes on), or hold it (won, the expedition ends).

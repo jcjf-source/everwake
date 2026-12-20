@@ -1,0 +1,81 @@
+﻿<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../"><link rel="icon" href="favicon.svg">
+<title>Everwake · Pack preview</title>
+<body>
+<button class="hud-button" id="pack-button">Reopen Pack</button>
+<style>
+.pack-tray.is-locked,.pack-aside-place.is-locked{display:none!important}body{background:#171c1e url(assets/og-preview.jpg) center/cover;display:grid;place-items:center;min-height:100vh}
+#pack-spare{display:flex;flex-direction:column;gap:.55rem}
+#pack-spare .pack-plate{display:grid;grid-template-columns:3.5rem 1fr auto;gap:.35rem .7rem;align-items:center;padding:.7rem;min-height:0;aspect-ratio:auto;text-align:left}
+#pack-spare .pack-medallion{width:3.5rem;height:3.5rem}
+#pack-spare .pack-plate__name{display:block;text-align:left;font-size:1.04rem}
+#pack-spare .swap{padding:.5rem .95rem;background:linear-gradient(#713623,#351e19);border:1px solid #ba6848;color:#ffe5cd;font-weight:700}
+#pack-spare .swap:hover{background:#88472e}
+#pack-spare small{display:block;color:#a3b3bf;font-size:.8rem;margin-top:.25rem}
+#pack-spare .cost{text-align:center}
+.changes,#pack-spare details{grid-column:1/-1;font-size:.88rem;line-height:1.45}
+.changes{display:flex;flex-wrap:wrap;gap:.35rem .75rem;align-items:center;background:#11151899;border-radius:3px;padding:.35rem .5rem}
+.up{color:#a5dbba}.down{color:#efa38e}
+.changes b{color:#dee9f1}
+summary{cursor:pointer;color:#afc5d3;padding:.2rem 0}
+summary:hover{color:white}
+#pack-spare details p,#pack-stats p{margin:.4rem 0;color:#d2dce2;line-height:1.4}
+#pack-stats details{font-size:.9rem}
+#pack-stats details[open]{flex-basis:100%}
+#pack-stats .pack-stat--passive{display:none}
+#pack-dialog .pack-table__head:has(.pack-stat--passive) .pack-stats{order:0;flex-basis:auto}
+#pack-dialog .pack-deck-wrap{flex:0 0 auto}
+#pack-dialog .pack-table__main{align-items:start}
+@media(max-width:850px){
+#pack-dialog .pack-table__main{grid-template-columns:100%;display:grid}
+#pack-dialog .pack-loadout{grid-row:1}
+#pack-dialog .pack-table__head:has(.pack-stat--passive) .pack-stats{order:2;flex-basis:100%}
+#pack-dialog .pack-table__sub{display:none}
+#pack-dialog #pack-spare .pack-plate{grid-template-columns:2.4rem 1fr auto;padding:.5rem;gap:.35rem}
+#pack-spare .pack-medallion{width:2.4rem;height:2.4rem}
+#pack-spare .swap{padding:.5rem}
+}
+</style>
+<script type="module">
+import {el,inv,panel,equip,itemDef,battleCardDef,SLOT_NAMES,rules} from './tools/pack-fixture.js';
+function cardList(def){
+  return Object.entries(def?.battleCards??{}).map(([id,n])=>battleCardDef(id).name+(n>1?' ×'+n:'')).join(' · ');
+}
+function decorate(){
+  el.subtitle.textContent='Gear & deck';
+  for(const row of el.spare.querySelectorAll('[data-item]')){
+    const {item,slot}=row.dataset;
+    const id=inv.equipped[slot],old=id?itemDef(id):null,next=itemDef(item);
+    const icon=row.querySelector('.pack-medallion'),name=document.createElement('span');
+    name.className='pack-plate__name';
+    name.textContent=next.name;
+    const stat=slot==='weapon'?'attack':'defense';
+    const delta=(next[stat]??0)-(old?.[stat]??0);
+    const label=stat==='attack'?'Attack':'Defence';
+    const diff=delta?(delta>0?'+':'')+delta+' '+label:label+' unchanged';
+    const gain=cardList(next),loss=cardList(old);
+    row.replaceChildren(icon);
+    row.insertAdjacentHTML('beforeend','<div class="title"><small>'+SLOT_NAMES[slot]+'</small></div>'+
+      '<div class="cost"><button class="hud-button swap" type="button">Equip</button><small>1 turn</small></div>'+
+      '<div class="changes"><b>'+diff+'</b>'+(gain?'<span class="up">+ '+gain+'</span>':'')+(loss?'<span class="down">− '+loss+'</span>':'')+'</div>'+
+      '<details><summary>'+(old?'Compare with '+old.name:'Effects & cards')+'</summary>'+rules(item)+rules(id)+'</details>');
+    row.querySelector('.title').append(name);
+    const button=row.querySelector('.swap');
+    button.setAttribute('aria-label','Equip '+next.name);
+    button.onclick=()=>{
+      equip(inv,item);
+      panel.refresh();
+      el.message.textContent='Equipped '+next.name;
+    };
+  }
+}
+new MutationObserver(decorate).observe(el.spare,{childList:true});
+panel.open();
+</script>
+</body>
+</html>
+
+

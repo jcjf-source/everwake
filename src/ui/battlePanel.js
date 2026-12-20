@@ -48,6 +48,7 @@
  * scene stays for the last blow to be seen, then `onEnded` runs. With
  * `motion: false` (reduced motion) nothing moves and nothing waits.
  */
+import { bindGlossary } from './cardGlossary.js';
 import { attachCanvasSurface } from '../render/canvasSurface.js';
 import { hexToScreen, screenToHex } from '../render/gridView.js';
 import { BASE_HEX_SIZE } from '../render/camera.js';
@@ -130,6 +131,7 @@ export function createBattlePanel(el, handlers, report) {
   /** `source` as it would play now: a hand card told not to kindle while kindling is off. */
   const asSource = (source) => (source?.kind === 'card' && kindleOff ? { ...source, kindle: false } : source);
   let lastView = null;
+  let intentBadges = [];
   let sig = null;
   let plateSig = null;
   /** The room kept under the figures for their plates: PLATE_ROOM, and what a taller plate of this fight has needed over it. */
@@ -491,7 +493,7 @@ export function createBattlePanel(el, handlers, report) {
       const over = Math.ceil(low - (height - cover - PLATE_GAP));
       if (over > 0 && over < plateOver) { plateOver = over; plateRoom += over; surface.requestRepaint(); } else { plateDirty = false; plateOver = Infinity; }
     }
-    drawBattle(ctx, {
+    intentBadges = drawBattle(ctx, {
       width, height, view: lastView, tops, raises, ...data, tileAt, slots, hovered, aim: rim,
       horizon: data.inside || lastView.giant?.hall ? null : horizon(data.ground.country, width, height),
       tiles: g ? lineupTiltGround(lastView, line) : lineupGround(lastView, width, height, line),
@@ -561,6 +563,8 @@ export function createBattlePanel(el, handlers, report) {
       pileCards.replaceChildren(...meta.cards.map((c) => {
         const li = document.createElement('li');
         const face = createCardFace(cardFaceOf(c.id, { honed: c.honed, kind: c.kind, charges: c.charges }));
+        if (face.dataset.glossary) li.tabIndex = 0;
+        bindGlossary(li, face);
         li.append(face);
         return li;
       }));
@@ -1154,6 +1158,7 @@ export function createBattlePanel(el, handlers, report) {
             pip.className = `battle-belt-card__pip${i < c.charges ? ' is-lit' : ''}`;
             uses.append(pip);
           }
+          bindGlossary(btn, face);
           btn.append(face, uses);
           return btn;
         }));
@@ -1529,8 +1534,16 @@ export function createBattlePanel(el, handlers, report) {
   // A tap on an enemy (its figure or its plate) selects it, and says what it is; on yourself, how you stand. No turn.
   el.canvas.addEventListener('click', (e) => {
     const sc = handlers.scene();
+    if (!sc) return;
+    const point = eventToCanvasPoint(e, el.canvas.getBoundingClientRect());
+    const badge = intentBadges.findLast((b) => Math.abs(point.x - b.x) <= b.halfW + 3 && Math.abs(point.y - b.y) <= b.halfH + 3);
+    if (badge) {
+      const enemy = battleEnemies(sc.battle).find((foe) => foe.id === badge.id);
+      if (enemy) showToast(enemy.open ? `Off balance · Each strike deals ${enemy.open} extra damage.` : enemy.intentText);
+      return;
+    }
     const h = hexOf(e);
-    if (!sc || !h) return;
+    if (!h) return;
     const foe = foeNear(e);
     if (foe) {
       select(foe.id);

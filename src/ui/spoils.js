@@ -25,7 +25,7 @@ import { ENEMY_TYPES } from '../data/enemies.js';
 import { COUNTRIES } from '../data/countries.js';
 import { relicDef } from '../data/relics.js';
 import { itemDef, rarityOf, slotOf } from '../data/items.js';
-import { relicName, catchText } from './relicText.js';
+import { relicName, catchText, RELIC_RARITY, RELIC_LABEL } from './relicText.js';
 import { bonusText, describeBundle, SLOT_NAMES } from './itemText.js';
 import { FANFARE, LADDER, REVEAL, SEAL_TAP_SOUND, climbOf } from './lootOpening.js';
 
@@ -67,9 +67,9 @@ export function trophySpoil(e) {
  */
 export function relicSpoil(e, { known = false, hound = false, victory = false } = {}) {
   return {
-    kind: 'relic', id: e.relic, tier: 'epic', crown: false,
+    kind: 'relic', id: e.relic, tier: RELIC_RARITY, crown: false,
     kicker: hound ? 'The Hound is dead' : victory ? 'After the fight' : 'Relic found',
-    rank: 'Relic',
+    rank: RELIC_LABEL,
     title: relicName(e.relic),
     line: relicDef(e.relic) ? `${relicDef(e.relic).upside} Catch: ${catchText(e.relic, known)}` : '',
     also: e.slotted ? 'Automatically equipped and active' : 'Inactive. All slots full. Swap relics in your Pack.',

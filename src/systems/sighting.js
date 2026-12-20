@@ -57,14 +57,30 @@ export function siteInSight(game) {
   const from = game.player.position;
   const standing = world.tileAt(from);
   const out = [];
-  for (const h of hexesInRange(from, MAX_SIGHTING)) {
-    if (!world.has(h)) continue;
-    const poi = world.poiAt(h);
-    if (!poi || game.memory.isKnown(h) || game.memory.isSighted(h)) continue;
-    const range = sightingRange(poi.type, standing);
-    // Rain, fog and storm hide far sites (systems/weather.js).
-    if (range === null || hexDistance(from, h) > weatheredSighting(game, range)) continue;
-    if (lineOfSight(world, from, h)) out.push(poi);
+  if (world.pois) {
+    const fq = from.q;
+    const fr = from.r;
+    for (let i = 0; i < world.pois.length; i++) {
+      const poi = world.pois[i];
+      if (Math.abs(poi.q - fq) > MAX_SIGHTING || Math.abs(poi.r - fr) > MAX_SIGHTING) continue;
+      const dist = hexDistance(from, poi);
+      if (dist > MAX_SIGHTING) continue;
+      if (game.memory.isKnown(poi) || game.memory.isSighted(poi)) continue;
+      const range = sightingRange(poi.type, standing);
+      // Rain, fog and storm hide far sites (systems/weather.js).
+      if (range === null || dist > weatheredSighting(game, range)) continue;
+      if (lineOfSight(world, from, poi)) out.push(poi);
+    }
+  } else {
+    for (const h of hexesInRange(from, MAX_SIGHTING)) {
+      if (!world.has(h)) continue;
+      const poi = world.poiAt(h);
+      if (!poi || game.memory.isKnown(h) || game.memory.isSighted(h)) continue;
+      const range = sightingRange(poi.type, standing);
+      // Rain, fog and storm hide far sites (systems/weather.js).
+      if (range === null || hexDistance(from, h) > weatheredSighting(game, range)) continue;
+      if (lineOfSight(world, from, h)) out.push(poi);
+    }
   }
   return out.sort((a, b) => hexDistance(a, from) - hexDistance(b, from) || a.r - b.r || a.q - b.q);
 }

@@ -5,6 +5,22 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The sim's bots buy every upgrade and pack for the fight they pick
+The bots never bought Cartographer or Pathfinder, and the only requisition they used was honing a mastered technique. The keeper and stair numbers didn't include the Ward Stone, Keen Oil and Sleep Dust that were added to be packed for such a fight.
+- **Every upgrade is bought** (`tools/sim/policy.mjs` `BUY`), cheapest next level first, as before.
+- **They pack for the fight they set out for.** When the next expedition sets out for a keeper or the stair, the bot buys a Keen Oil, then a Sleep Dust, then a Ward Stone, one of each while the pouch has room and the insight lasts. It packs before buying upgrades, or the upgrades would spend the insight first. In battle those cards are kept for the keeper's or the Warden's fight until it has been had, unless the bot is at 30% health or less.
+- **Supplies for research.** A Workshop project short only of wood, stone or herbs gets supplies, two requisitions a visit at most.
+- **The report has a requisitioned line:** the cards packed, the supplies bought, and the fights (and keeper or Warden fights) where Keen Oil, Sleep Dust or Ward Stone was spent.
+- 20 seeds × 10 expeditions, against the same seeds with leads only: greedy and the rusher packed before 71 expeditions, and spent a packed card in 45 keeper fights. Before cards were kept back for the keeper it was 14: they went on the hard fights on the way. Seals broken at the end rose by 0.4 for both. The rusher is defeated less (47.5% of expeditions, was 54%); Pathfinder is its most bought upgrade. The cautious bot never sets out for a keeper in 10 expeditions, so it packs nothing; its seals broken fell from 0.8 to 0.5 a run, which may be noise.
+- `tests/simBots.test.js`: packing for a picked fight, and supplies for a project. The salvage-and-temper test now starts with the upgrades bought and more materials, so the new spending leaves it something to temper with.
+
+### The sim's bots follow leads
+The bots picked up leads from Wren Hale's journal and the Company Ledger but never searched a lead's site. Every lead's lore, blueprints and reliquary were out of their reach, and so were the Workshop levels that ask for that lore.
+- **They track a site down as a player does** (`tools/sim/policy.mjs`). They know only the circle marked on the map. Each trail sign's bearing and distance word ("very close", "signs of the trail", "faint traces") rules out hexes, and so does every hex they pass beside without the site showing. They walk beside the nearest hex still possible and search the site once it shows. Leads come after remains and after a keeper or the stair they set out for.
+- **The report has a leads line:** leads found, sites searched, leads still open at the end, and lore read at the end. Lore read and lead sites searched are also headline numbers for `--baseline`.
+- 20 seeds × 10 expeditions: 91 of 100 leads found were searched, and runs end with 2.4–3.5 lore fragments (mean). Lore-gated research climbs: the Ward Charm's second level was done in 28 of 60 runs (was 6), and the scribe's desk in 45 (was 27). The rusher, which chases deep leads, is defeated more (54% of expeditions, was 47.5%). The other two are defeated a little less.
+- `tests/simLeads.test.js`: a bot holding a lead finds its site and searches it.
+
 ### The figures load in a quarter of the time, and the bar says so
 On a phone the figures' file was 17 MB of the game's 21 MB first load. If its download failed, the game quietly drew its plainer hand-built figures for the whole session.
 - **The figures' file is 3.8 MB (was 17 MB).** `tools/pack-figures.mjs` packs Blender's export, which is now `tools/blender/everwake-figures.raw.glb` and is not served. It stores every point as a 16-bit number on a fine grid and gzips the result into `assets/models/everwake-figures.glb.gz`. The game opens it with the browser's own decompression. The grid is 1/16384 of a unit for points and 1/2048 for poses, a fraction of a pixel even on a figure the height of the screen. `tests/figurePack.test.js` checks every point and pose against the export. `build_models.py` runs the packer after each export; by hand, run `npm run pack:figures`.
@@ -29,6 +45,18 @@ A full sim showed every bot that reached the Warden beating it, in 4 to 6 rounds
 - Against the decks the sim's wanderers really bring to it, they win about 4 fights in 5, with about half their health and two potions gone, and fewer the later in the Wake they come. A mid-game deck no longer beats it.
 - **Known gap (fixed in "The threat word reads a finished deck", above):** the threat word before the fight read it as beyond a finished deck, and the sim's bots go by that word, so they didn't set out for the stair.
 - For the sim: the expedition sim keeps what each wanderer brought to the Warden, `node tools/sim/warden.mjs full.json` fights those wanderers again, and the battle lab's `--only <enemy>` plays one enemy's rows.
+
+### Safe returns, technique copies and guard insight
+- Return on foot or hold a waystone to take up to two different unmastered techniques into your next expedition for free. Select either card again to change your mind, or skip both. A fall keeps every proof. Recovered gear supplies its own cards, and recovery no longer doubles the starting rations and potion.
+- Hold one copy of each technique until mastery. Choose 1–3 starting copies at the Insight stone and change the count for free between trips. Extra copies share upgrades and use no extra mastery places.
+- When you carry an already proven technique, a guard can offer **+10 insight** instead of another proof. The offer names the technique. Taking it keeps your proof and adds to the insight you can bring home.
+
+### Proven techniques and guard rewards
+- A technique you take for the expedition now shows **Already proven** or **Mastered** when applicable. The Pack groups proven techniques together and points to the Insight stone.
+- After a guard, the choices explain what proving saves, what mastery will cost and which cards are already waiting. Rank-ups show the rank change. A stale offer can no longer prove the same technique twice.
+
+### Card previews at the Insight stone
+- Each proven or mastered technique now has an illustrated thumbnail. Hover or focus it to see the full card, including any permanent hone. Click or tap to keep the card open, then use Close or Escape to return to Mastery.
 
 ### The affix pool's holes (from the loot panel)
 The panel's measuring (`claude/loot-variety-vote.md` in the project) found armour could roll only 8 of the 26 affixes, every charm rider gave Glow (worth nothing: Glow is plentiful), four affixes measured nothing at all and the vigil sat far over its band.

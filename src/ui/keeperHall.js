@@ -3,6 +3,7 @@
  * save state is needed. Only an explicit challenge reaches the turn pipeline.
  * At the pass, the existing scene supplies both the lock and the watch.
  */
+import { showGlossary } from './cardGlossary.js';
 import { onFrame } from '../core/frameTurn.js';
 import { ASPECT_IDS, ENEMY_TYPES } from '../data/enemies.js';
 import { cardAs } from '../data/battleCards.js';
@@ -55,7 +56,7 @@ export function hallReading(site, inside, pass = null) {
   const threat = site.guard ? THREAT_TEXT[site.guard.threat] : 'three phases';
   return {
     id, type, title: inside ? room.hall : room.gate,
-    foe: `${foe.name} · ${health} HP · ${threat}`,
+    foe: `${foe.name} · ${health} HP · ${threat}${site.startingRage ? ` · +${site.startingRage} Rage` : ''}`,
     story: inside ? room.inside : room.outside,
     clue: pass ? sealClue(site.seals) : inside ? room.clue : 'You can look inside and turn back safely.',
     action: pass ? (inside ? 'Go down the stair' : 'Watch the Warden') : (inside ? `Fight the ${foe.name}` : 'Enter the hall'),
@@ -102,9 +103,10 @@ export function createKeeperHall(dialog, hooks) {
     if (vy < pad) vy = rect.bottom + 10;
     cardPop.style.left = `${Math.round(vx - base.left)}px`;
     cardPop.style.top = `${Math.round(vy - base.top)}px`;
+    showGlossary(cardEl);
   }
 
-  function makeChip(id, { count = 1, honed = false, mastered = false, action = 'set' } = {}) {
+  function makeChip(id, { count = 1, honed = false, mastered = false, proven = false, action = 'set' } = {}) {
     const face = cardFaceOf(id, { honed });
     const def = cardAs(id, honed);
     const chip = document.createElement('button');
@@ -114,7 +116,7 @@ export function createKeeperHall(dialog, hooks) {
     chip.dataset.cardPreview = id;
     if (honed) chip.dataset.cardHoned = 'true';
     chip.dataset.hallAside = action;
-    chip.setAttribute('aria-label', `${def?.name ?? id}${count > 1 ? ` ×${count}` : ''}. ${action === 'set' ? 'Tap to set aside.' : 'Tap to bring back.'}`);
+    chip.setAttribute('aria-label', `${def?.name ?? id}${count > 1 ? ` ×${count}` : ''}. ${proven ? 'Proven. ' : ''}${action === 'set' ? 'Tap to set aside.' : 'Tap to bring back.'}`);
     const stripe = document.createElement('span');
     stripe.className = 'pack-chip__stripe';
     chip.append(stripe);
@@ -143,6 +145,11 @@ export function createKeeperHall(dialog, hooks) {
       star.className = 'pack-chip__star';
       star.textContent = '★';
       chip.append(star);
+    } else if (proven) {
+      const tag = document.createElement('span');
+      tag.className = 'pack-chip__tag';
+      tag.textContent = 'Proven';
+      chip.append(tag);
     }
     return chip;
   }
@@ -179,7 +186,7 @@ export function createKeeperHall(dialog, hooks) {
       if (!id) slot.textContent = 'Empty';
       else {
         const live = deckMap.get(id);
-        slot.append(makeChip(id, { honed: !!live?.honed, mastered: !!live?.mastered, action: 'back' }));
+        slot.append(makeChip(id, { honed: !!live?.honed, mastered: !!live?.mastered, proven: v.proven?.includes(id), action: 'back' }));
       }
       slots.append(slot);
     }
@@ -190,7 +197,7 @@ export function createKeeperHall(dialog, hooks) {
       : 'Tap a card in your deck to leave it out of your next fights. You can bring it back here.';
     readyTray.replaceChildren(head, slots, hint);
 
-    readyChips.replaceChildren(...v.deck.map((c) => makeChip(c.id, { count: c.count, honed: c.honed, mastered: c.mastered, action: 'set' })));
+    readyChips.replaceChildren(...v.deck.map((c) => makeChip(c.id, c)));
   }
   const request = () => {
     if (!pending && dialog.open) { pending = true; onFrame(paint); }

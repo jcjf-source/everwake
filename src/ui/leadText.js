@@ -28,6 +28,7 @@ export function describeLeadEvent(e) {
     case 'remainsRecovered': {
       const what = [describeBundle(e.items), ...e.relics.map((id) => relicDef(id)?.name ?? id)].filter(Boolean).join(', ');
       const insight = e.insight > 0 ? `. ${e.insight} insight comes back to you, safe now and banked when this expedition ends` : '';
+      if (!what && !insight && !e.heart) return 'The sanctuary already replaced your starting kit. Nothing else came back.';
       return `You take back what you lost${what ? `: ${what}` : ''}${insight}${e.heart ? '. The Heart that fell with you is in your hand again, and the Hound knows it' : ''}`;
     }
     default: return null;

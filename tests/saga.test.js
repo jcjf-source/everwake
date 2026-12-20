@@ -68,6 +68,7 @@ test('every stone has a name, a deed and its lines, and pays what its quest pays
   assert.equal(stoneInsight('guard'), QUESTS.guard.insight);
   assert.equal(stoneInsight('seal1'), 0);
   assert.equal(stoneInsight('seal2'), QUESTS.seals.insight, 'the quest is done at the second seal');
+  assert.equal(stoneInsight('seal3'), QUESTS.finalSeal.insight);
   assert.equal(stoneInsight('warden'), QUESTS.warden.insight);
 });
 

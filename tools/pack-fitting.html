@@ -1,0 +1,197 @@
+﻿<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../"><link rel="icon" href="favicon.svg">
+<title>Everwake · Fitting gear</title>
+<body>
+<button class="hud-button" id="pack-button">Reopen Pack</button>
+<style>
+body{background:#111517 url(assets/og-preview.jpg) center/cover;display:grid;place-items:center;min-height:100vh}
+#pack-dialog .pack-stat--passive,.pack-tray.is-locked,.pack-aside-place.is-locked{display:none!important}
+#pack-dialog .pack-table__head .pack-stats{order:0;flex-basis:auto}
+#pack-dialog .pack-table__head .pack-table__close{order:3}
+#pack-dialog .pack-table__main{align-items:start}
+#pack-dialog button{cursor:pointer}
+#pack-dialog .modes{display:flex;gap:4px}
+.modes button,.fit button,#pack-spare .loot,.lens button{background:#171d21;color:#b6c4ce;border:1px solid #465059;border-radius:4px;font:inherit;padding:.45rem .7rem}
+#pack-dialog button:is(.loot,.choice):hover,#pack-dialog .modes button:hover,#pack-dialog button[aria-pressed=true]{border-color:#dfb67c;color:#ffe2ad;background:#392f25}
+#pack-dialog .apply{background:linear-gradient(#80432a,#412215);border:1px solid #cd7d50;color:#ffebd6;padding:.55rem 1rem;font-weight:700;border-radius:4px}
+#pack-dialog .apply:hover{background:#965131}
+#pack-dialog .apply:disabled{background:#1e2828;border-color:#405252;color:#98afac;cursor:default}
+#pack-dialog.is-fit .pack-spare-wrap,#pack-dialog.is-fit #pack-slots,.is-fit .pack-kit>h3:first-child{display:none}
+#pack-dialog.is-fit .pack-kit__stage{display:flex;flex-direction:column;align-items:stretch}
+#pack-dialog.is-fit .pack-portrait{display:none}
+#pack-dialog.is-fit .pack-table__main{grid-template-columns:1fr 1fr}
+.fit{display:grid;grid-column:1/-1;grid-template-columns:1fr 10rem 1fr;grid-template-areas:"weapon figure armor" "offhand figure charm";gap:.8rem}
+#pack-dialog .fit .pack-portrait{display:flex;grid-area:figure}
+.fit article,.lens{padding:.9rem;border-radius:5px;background:var(--craft-grain),linear-gradient(125deg,#2b3238,#171b1f);border:1px solid #424d54;min-width:0}
+.fit article.editing{border-color:#bc9767;box-shadow:inset 0 0 35px #cf9a4910}
+.line,.options,.foot,.pair,.cards,.lens header{display:flex;align-items:center;gap:.55rem}
+.line,.foot,.lens header{justify-content:space-between}
+.fit .pack-heading{margin:0}
+.options{margin:.6rem 0;flex-wrap:wrap}
+#pack-dialog .choice,#pack-spare .loot{position:relative;padding:.15rem;background:radial-gradient(#304039,#0f1315);width:3.8rem;height:3.8rem}
+.choice img,.loot img{width:100%;height:100%;object-fit:contain}
+#pack-dialog .choice[aria-pressed=true],#pack-spare .loot[aria-pressed=true]{outline:2px solid #ebbd79;outline-offset:2px}
+.choice.worn:after{content:"✓";position:absolute;right:-3px;bottom:-3px;color:#10241e;background:#a4dfbc;border-radius:50%;width:1.2rem;height:1.2rem;font:bold .9rem/1.2rem sans-serif}
+.fit h4,.lens h4{font-size:1.06rem;margin:.4rem 0;color:#eee5d5}
+.fit small,.lens small{color:#a7bac4;font-size:.82rem}
+.fit .apply{white-space:nowrap}.fit .foot{margin-top:.7rem;padding-top:.55rem;border-top:1px solid #ffffff1c}
+.cards{gap:.35rem;flex-wrap:wrap}
+.cards span{display:flex;align-items:center;gap:.3rem;font-size:.83rem;color:#dbe3e6;background:#11171b;padding:.16rem .42rem .16rem .15rem;border-radius:4px}
+.cards img{width:1.6rem;height:1.6rem;border-radius:3px}
+.plus{color:#9ce1bc}.minus{color:#f3a088}
+summary{color:#adc2cf;cursor:pointer;font-size:.88rem}
+.fit details,.lens details{margin-top:.5rem}
+.fit p,.lens p{font-size:.86rem;line-height:1.5;color:#b8c7cf}
+#pack-dialog #pack-spare{display:flex;flex-wrap:wrap;gap:.6rem}
+#pack-spare li{list-style:none}
+#pack-spare .loot{width:4.8rem;height:4.8rem}
+.loot small{position:absolute;bottom:0;right:0;background:#111e1bf5;padding:2px 4px;border-radius:3px}
+.lens{position:fixed;z-index:12;width:min(28rem,84vw);max-height:85dvh;overflow:auto;box-shadow:0 12px 48px #000e,0 0 0 1px #b49c76;background:var(--craft-grain),linear-gradient(145deg,#303940,#14181b 80%)}
+.lens header{border-bottom:1px solid #ffffff26;padding-bottom:.55rem}
+.lens .pair{align-items:stretch;text-align:center;margin:.8rem 0}
+.pair section{flex:1;min-width:0;padding:.5rem;background:#0003;border-radius:4px}
+.pair .cards{justify-content:center}
+.pair section>img{display:block;width:4.5rem;margin:auto}
+.pair b{align-self:center}
+.lens .foot{margin-top:.9rem}
+#pack-dialog .lens h4{font-size:.95rem}
+#pack-dialog .tip{font-size:.82rem;color:#9daeb9}
+@media(max-width:900px){
+.fit{grid-template-columns:1fr 1fr;grid-template-areas:"weapon armor" "offhand charm"}
+#pack-dialog .fit .pack-portrait{display:none}
+#pack-dialog .pack-table__main,#pack-dialog.is-fit .pack-table__main{display:flex;flex-direction:column}
+#pack-dialog .pack-table__main>*{width:100%}
+#pack-dialog:not(.is-fit) .pack-loadout{order:-1}
+#pack-dialog .pack-table__head .pack-stats{order:4;flex-basis:100%}
+#pack-dialog .modes button{font-size:.85rem;padding:.45rem}
+}
+@media(max-width:600px){
+.fit{display:flex;flex-direction:column}
+#pack-dialog .fit article{padding:.65rem}
+#pack-dialog .choice,#pack-spare .loot{width:3.25rem;height:3.25rem}
+#pack-dialog .pack-table__head{gap:.4rem}
+.lens{padding:.6rem}
+}
+</style>
+<script type="module">
+import {el,inv,panel,equip,itemDef,battleCardDef,SLOT_NAMES,rules,shield} from './tools/pack-fixture.js';
+import {baseOf,slotOf} from './src/data/items.js';
+Object.assign(inv.items,{torch:1,buckler:1,shortSword:1,ringMail:1,haresFoot:1});
+const $=s=>el.dialog.querySelector(s);
+const stage=$('.pack-kit__stage'),portrait=$('.pack-portrait');
+const fit=document.createElement('div'),lens=document.createElement('div');
+fit.className='fit';
+lens.className='lens';
+lens.hidden=true;
+el.dialog.append(lens);
+el.subtitle.remove();
+$('.pack-table__titles').insertAdjacentHTML('afterend','<div class="modes"><button type="button">Fitting</button><button type="button">Satchel</button></div>');
+let fitting=location.hash!=='#satchel',active=null;
+const picks={offhand:shield};
+const image=id=>'<img alt="" src="assets/icons/'+baseOf(id)+'.webp">';
+const name=id=>id?itemDef(id).name:'Empty';
+const spares=()=>Object.keys(inv.items).filter(id=>inv.items[id]&&slotOf(id));
+function cards(id){
+  return '<div class="cards">'+Object.entries(itemDef(id)?.battleCards??{}).map(([c,n])=>{
+    const def=battleCardDef(c);
+    return '<span title="'+def.about+'"><img alt="" src="assets/cards/'+c+'.webp">'+def.name+(n>1?' ×'+n:'')+'</span>';
+  }).join('')+'</div>';
+}
+function change(a,b){
+  const parts=[];
+  for(const [key,label] of [['attack','Attack'],['defense','Defence']]){
+    const d=(itemDef(b)?.[key]??0)-(itemDef(a)?.[key]??0);
+    if(d)parts.push('<strong class="'+(d>0?'plus':'minus')+'">'+(d>0?'+':'')+d+' '+label+'</strong>');
+  }
+  return parts.join(' ')||'<small>Same stats</small>';
+}
+function commit(id){
+  delete picks[slotOf(id)];
+  equip(inv,id);
+  active=null;
+  panel.refresh();
+  el.message.textContent='Equipped '+name(id);
+}
+function drawSlot(slot){
+  const worn=inv.equipped[slot],selected=picks[slot]||worn;
+  const choices=[worn,...spares().filter(i=>slotOf(i)===slot)].filter(Boolean);
+  const preview=worn!==selected;
+  const box=document.createElement('article');
+  box.style.gridArea=slot;
+  box.classList.toggle('editing',preview);
+  box.innerHTML='<div class="line"><span class="pack-plate__slot">'+SLOT_NAMES[slot]+'</span>'+(preview?change(worn,selected):'<small>'+(choices.length-(worn?1:0))+' spare</small>')+'</div>'+
+    '<div class="options">'+choices.map(id=>'<button type="button" title="'+name(id)+'" aria-label="'+name(id)+'" class="choice '+(id===worn?'worn':'')+'" aria-pressed="'+(id===selected)+'">'+image(id)+'</button>').join('')+'</div>'+
+    '<h4>'+name(selected)+'</h4>'+cards(selected)+
+    '<div class="foot"><small>'+(preview?(worn?'Replaces '+name(worn):'Open slot'):(worn?'✓ Worn':'Choose a charm'))+'</small>'+
+    (preview?'<button type="button" class="apply">Equip · 1 turn</button>':'')+'</div>'+
+    (selected?'<details><summary>'+(preview?'Compare effects':'Effects')+'</summary>'+rules(selected)+(preview?rules(worn):'')+'</details>':'');
+  box.querySelectorAll('.choice').forEach((b,i)=>b.onclick=()=>{
+    picks[slot]=choices[i];
+    const next=drawSlot(slot);
+    box.replaceWith(next);
+    next.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+  });
+  if(preview)box.querySelector('.apply').onclick=()=>commit(selected);
+  return box;
+}
+function closeLens(){
+  lens.hidden=true;
+  active?.setAttribute('aria-pressed','false');
+  active=null;
+}
+function inspect(btn,id){
+  const same=active===btn;
+  closeLens();
+  if(same)return;
+  active=btn;
+  btn.setAttribute('aria-pressed','true');
+  const slot=slotOf(id),old=inv.equipped[slot];
+  const side=(item,label)=>'<section><small>'+label+'</small>'+(item?image(item):'')+'<h4>'+name(item)+'</h4>'+cards(item)+'</section>';
+  lens.innerHTML='<header><span class="pack-plate__slot">'+SLOT_NAMES[slot]+'</span>'+change(old,id)+'<button type="button" aria-label="Close comparison">×</button></header>'+
+    '<div class="pair">'+side(old,'Worn')+'<b>→</b>'+side(id,'In pack')+'</div>'+
+    '<details><summary>Effects & card rules</summary>'+rules(id)+rules(old)+'</details>'+
+    '<div class="foot"><small>1 turn</small><button type="button" class="apply">Equip</button></div>';
+  lens.querySelector('header button').onclick=closeLens;
+  lens.querySelector('.apply').onclick=()=>commit(id);
+  lens.hidden=false;
+  lens.style.left=lens.style.top="0px";const origin=lens.getBoundingClientRect();const r=btn.getBoundingClientRect();
+  lens.style.left=(Math.max(8,Math.min(innerWidth-lens.offsetWidth-8,r.left+r.width/2-lens.offsetWidth/2))-origin.left)+'px';
+  lens.style.top=(Math.max(8,Math.min(r.bottom+8,innerHeight-lens.offsetHeight-10))-origin.top)+'px';
+  lens.scrollTop=0;
+  lens.querySelector('details').ontoggle=()=>{if(!lens.hidden)lens.style.top=(Math.max(8,Math.min(r.bottom+8,innerHeight-lens.offsetHeight-10))-origin.top)+'px'};
+}
+function render(){
+  closeLens();
+  el.dialog.classList.toggle('is-fit',fitting);
+  el.dialog.querySelectorAll('.modes button').forEach((b,i)=>{
+    b.setAttribute('aria-pressed',fitting===(i===0));
+    b.onclick=()=>{fitting=i===0;location.hash=fitting?'fit':'satchel';el.dialog.scrollTop=0;panel.refresh()};
+  });
+  if(fitting){
+    $('.pack-table__main').prepend(fit);
+    fit.replaceChildren(portrait,...['weapon','armor','offhand','charm'].map(drawSlot));
+  }else{
+    stage.append(portrait);
+    fit.remove();
+    for(const row of el.spare.querySelectorAll('[data-item]')){
+      const {item}=row.dataset;
+      row.className='';
+      row.innerHTML='<button type="button" class="loot" aria-pressed="false" title="'+name(item)+'" aria-label="'+name(item)+'">'+image(item)+'</button>';
+      row.firstChild.onclick=()=>inspect(row.firstChild,item);
+    }
+    el.spareHeading.textContent='Satchel · '+spares().length;
+  }
+}
+el.dialog.addEventListener('pointerdown',e=>{if(!e.target.closest('.lens,.loot'))closeLens()});
+el.dialog.addEventListener('cancel',e=>{if(active){e.preventDefault();closeLens()}});
+el.dialog.addEventListener('scroll',closeLens);
+window.addEventListener('resize',closeLens);
+new MutationObserver(render).observe(el.spare,{childList:true});
+panel.open();
+</script>
+</body>
+</html>
+

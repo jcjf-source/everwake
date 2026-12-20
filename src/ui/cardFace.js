@@ -65,6 +65,26 @@ export const KEYWORDS = Object.freeze({
 });
 const KEYWORD_RE = new RegExp(`\\b(${Object.keys(KEYWORDS).map((k) => k.replace('-', '\\-')).join('|')})\\b`, 'g');
 
+/** Mark the card rules in a sanctuary row without replacing its icons or controls. */
+export function markCardKeywords(row) {
+  const notes = new Set();
+  for (const line of row.querySelectorAll('.pack-row__detail, .gear-preview, .pack-row__headline')) {
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const bits = node.data.split(KEYWORD_RE);
+      if (bits.length < 2) continue;
+      node.replaceWith(...bits.map((bit, i) => {
+        if (i % 2 === 0) return bit;
+        notes.add(KEYWORDS[bit]);
+        return span('battle-card__kw', bit);
+      }));
+    }
+  }
+  if (notes.size) row.dataset.glossary = [...notes].join('\n');
+}
+
 /** A card's text as shown on its face: the explanations its keywords carry are left to the glossary. */
 export function faceText(about) {
   return String(about ?? '')
@@ -152,7 +172,6 @@ function fillAbout(el, about, numbers = null) {
       if (!t.trim()) return;
       if (!KEYWORDS[word] || !t.includes(word)) { row.append(t); return; }
       const k = span('battle-card__kw', word);
-      k.title = KEYWORDS[word];
       notes.push(KEYWORDS[word]);
       row.append(t.slice(0, t.indexOf(word)), k, t.slice(t.indexOf(word) + word.length));
     };
@@ -189,7 +208,6 @@ function fillAbout(el, about, numbers = null) {
         return;
       }
       const k = span('battle-card__kw', bit);
-      k.title = KEYWORDS[bit];
       into.append(k);
       notes.push(KEYWORDS[bit]);
     });
@@ -282,4 +300,6 @@ export function setCardText(el, card) {
   if (about.dataset.numbers === key) return;
   about.dataset.numbers = key;
   fillAbout(about, about.dataset.about, numbers);
+  if (about.dataset.glossary) el.dataset.glossary = about.dataset.glossary;
+  else delete el.dataset.glossary;
 }

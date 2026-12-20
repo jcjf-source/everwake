@@ -714,7 +714,7 @@ test('the fight with a wary beast is yours to start: the attack action', () => {
   assert.match(card.lines[0].text, /^\d+\/\d+ · a fair fight$/);
   // Kept small: the one line, and the rest behind its tag (what it is doing, how it fights, what it pays).
   assert.equal(card.lines.length, 2);
-  const about = card.lines.find((l) => l.text === 'About it')?.about ?? '';
+  const about = card.lines.find((l) => l.text === 'Info')?.about ?? '';
   assert.ok(/^Has not noticed you\./.test(about) && /supplies/.test(about), about);
   assert.equal(buttonFor(offered[0], { foeInfo: () => info }).icon, 'shortSword', 'its button is a sword');
   // A site's guard is not attacked this way: its fight starts at its site.

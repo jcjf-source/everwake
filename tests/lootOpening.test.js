@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FANFARE, LADDER, REVEAL, SEALED_HINT, fanfareOf, openingOf, openingSounds, stingOf, SEAL_TAP_SOUND } from '../src/ui/lootOpening.js';
-import { pickView } from '../src/ui/eventText.js';
+import { choiceFace, pickView } from '../src/ui/eventText.js';
 import { SOUND_NAMES } from '../src/audio/sfx.js';
 import { gearKey, rarityOf } from '../src/data/items.js';
 import { REWARD_POOL_IDS, DECK_POOL_IDS } from '../src/data/rewards.js';
@@ -13,7 +13,7 @@ import { REWARD_POOL_IDS, DECK_POOL_IDS } from '../src/data/rewards.js';
 const supplies = { kind: 'supplies' };
 const card = (rarity) => ({ kind: 'card', card: { rarity } });
 const gear = (rarity) => ({ kind: 'gear', rarity });
-const relic = { kind: 'relic' };
+const relic = choiceFace({ relic: 'hollowCoin' }, {});
 
 test('a choice stands on the rung of what it is', () => {
   assert.equal(fanfareOf(supplies), 'common');
@@ -21,7 +21,7 @@ test('a choice stands on the rung of what it is', () => {
   assert.equal(fanfareOf(gear('legendary')), 'legendary');
   assert.equal(fanfareOf(card('uncommon')), 'uncommon');
   assert.equal(fanfareOf(card(undefined)), 'common');
-  assert.equal(fanfareOf(relic), 'epic', 'a relic bends a rule');
+  assert.deepEqual([relic.kind, relic.rarity, relic.tag, fanfareOf(relic)], ['relic', 'epic', 'Epic relic', 'epic']);
   assert.equal(fanfareOf({ kind: 'room' }), 'common');
   assert.equal(fanfareOf(null), 'common');
 });
@@ -46,7 +46,7 @@ test('a cache and a reliquary come sealed neutrally, climbing to the rarity insi
   assert.equal(plain.guarded, false, 'and never holds a tap up');
 
   const r = openingOf('reliquary', [relic, relic, card('common')]);
-  assert.deepEqual([r.box, r.tier, r.word], ['reliquary', 'epic', 'Relics']);
+  assert.deepEqual([r.box, r.tier, r.word], ['reliquary', 'epic', 'Epic']);
 
   const leg = openingOf('cache', [supplies, gear('legendary')]);
   assert.deepEqual(leg.climb.map((s) => s.tier), ['common', 'uncommon', 'rare', 'epic', 'legendary']);

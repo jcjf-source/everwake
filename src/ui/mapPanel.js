@@ -42,7 +42,8 @@ function landCard(c) {
   image.src = picture(c);
   image.alt = '';
   image.loading = 'lazy';
-  row.append(image, make('h4', '', c.name), make('p', '', c.line),
+  const sealNote = c.remaining ? `Sealed · Defeat ${c.remaining} ${c.remaining === 1 ? 'keeper' : 'keepers'} to lift the seal. ` : '';
+  row.append(image, make('h4', '', c.name), make('p', '', sealNote + c.line),
     make('small', '', [c.here ? 'You are here' : '', `${number.format(c.mapped)} mapped`, c.trophy ? `${c.trophy} defeated` : ''].filter(Boolean).join(' · ')));
   return row;
 }
@@ -107,7 +108,7 @@ export function createMapPanel(el, handlers, report) {
     }
     const words = make('span');
     const distance = p.distance ? `${p.distance} ${p.distance === 1 ? 'hex' : 'hexes'} ${p.direction}` : 'You are here';
-    const where = make('small', 'journal-agenda__where', `${p.type} · `);
+    const where = make('small', 'journal-agenda__where', `${p === data.guide?.next ? 'Suggested keeper' : p.type} · `);
     where.append(make('span', '', distance));
     words.append(make('strong', 'journal-agenda__name', p.label), where);
     button.append(seal(p.kind), words, make('b', '', p.distance ? 'Track' : 'Here'));
@@ -138,8 +139,10 @@ export function createMapPanel(el, handlers, report) {
       list.replaceChildren(...data.lands.map(landCard));
     } else {
       const places = placesIn(data.places, tab);
-      brief.textContent = tab === 'journey' ? data.brief : 'Discovered sites and attuned waystones, nearest first.';
-      list.replaceChildren(...places.map(row));
+      const guide = tab === 'journey' && data.guide;
+      const ordered = guide ? [guide.next, ...places.filter((p) => p !== guide.next)] : places;
+      brief.textContent = tab === 'journey' ? guide?.text ?? data.brief : 'Discovered sites and attuned waystones, nearest first.';
+      list.replaceChildren(...ordered.map(row));
       if (!places.length) list.append(make('p', 'atlas__empty', 'Explore the mist to find new places.'));
     }
     list.scrollTop = 0;
@@ -163,7 +166,7 @@ export function createMapPanel(el, handlers, report) {
     const { current, known, total, seals } = data;
     el.summary.textContent = handlers.summary();
     get('#atlas-progress').textContent = `${number.format(known)} of ${number.format(total)} mapped`;
-    get('#atlas-tier').textContent = `${current.kicker} · ${seals.won}/${seals.of} seals`;
+    get('#atlas-tier').textContent = `${data.guide ? 'Sealed ground' : current.kicker} · ${seals.won}/${seals.of} seals broken`;
     get('#atlas-country').textContent = current.name;
     get('#atlas-image').src = picture(current);
     directory();

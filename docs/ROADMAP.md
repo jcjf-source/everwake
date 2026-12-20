@@ -376,6 +376,14 @@ Started from play: the wanderer is very strong early, the cave and ruin loop of 
 - [x] Read the Stair-warden's last watch the way it is played, the block that Guard and the Skill add, and a card more drawn, so a wanderer who can beat the Warden no longer sees it as beyond them. Keep the lab's fit, and check against the wanderers who really reach it.
 - [ ] Play it: whether "dangerous" and "beyond" on the stair match how the Warden feels by hand.
 
+## Clarity when proving techniques (2026-12-20)
+- [x] Distinguish an expedition copy from a proof and a rank-up. Show proven cards and their next step at the Insight stone. Prevent repeat proofs, including when resuming a reward.
+
+## Safe returns and mastery copies (2026-12-20)
+- [x] Let a safe return bring up to two different unmastered techniques on the next trip. Protect proofs on defeat and prevent recovery from doubling basic supplies.
+- [x] Limit unmastered techniques to one copy. Choose one to three starting copies of each mastered technique at the Insight stone.
+- [x] Offer one named insight reward for a proven technique carried into a guard reward. Keep the proof and the other reward choices available.
+
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.
 2. Work only on the selected task and its necessary dependencies. If a dependency is missing, stop and report it rather than building unrelated features.

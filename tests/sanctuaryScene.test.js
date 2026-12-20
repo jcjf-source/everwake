@@ -8,6 +8,20 @@ import { STATIONS, STATION_IDS, STONE_IDS, TOOL_LAYERS, VIEW, projectArt, sanctu
 import { PROJECTS, TOOL_IDS } from '../src/data/research.js';
 import { arrivalLine, arrivalRewards, arrivalTiles, stationName, stationStatus, storesOf, sceneLabel } from '../src/ui/sanctuaryText.js';
 import { reportTiles, reportBests } from '../src/ui/expeditionText.js';
+import { heartSocketText } from '../src/ui/anomalyText.js';
+import { heartView } from '../src/systems/hearts.js';
+
+test('arrival locates the Heart and shows its current rank power and socket state', () => {
+  const game = { progress: { hearts: { owned: { drift: 2 }, set: 'drift' } } };
+  const hearts = heartSocketText(heartView(game));
+  const heart = { kind: 'drift', gained: true, set: false };
+  assert.match(arrivalRewards({ heart }, hearts), /Armoury › Hearts · Wind-knot II \(active\)\nGround you have walked before no longer wakes the land/);
+  assert.match(stationStatus('armoury', { hearts }), /^1 Heart ·/);
+  game.progress.hearts.set = null;
+  assert.match(arrivalRewards({ heart }, heartSocketText(heartView(game))), /stored/);
+  assert.match(arrivalRewards({ heart: { ...heart, gained: false, insight: 5 } }, hearts), /Duplicate Heart · \+5 insight/);
+  assert.equal(arrivalRewards({ heart: { kind: 'drift', left: true } }, hearts), '');
+});
 
 test('the six stations stand inside the scene, each with its own frame', () => {
   assert.deepEqual(STATION_IDS, ['tent', 'workbench', 'stone', 'armoury', 'hearth', 'gate']);

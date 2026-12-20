@@ -17,7 +17,7 @@ export const stationName = (id) => STATIONS[id]?.name ?? id;
  */
 export function arrivalLine(r) {
   const turns = plural(r.turns ?? 0, 'turn', 'turns');
-  if (r.outcome === 'defeated') return `You fell after ${turns}. What you carried is left where you fell.`;
+  if (r.outcome === 'defeated') return `You fell after ${turns}. Your proofs and mastery are safe. Temporary techniques stay behind.`;
   return `You came back after ${turns}, with everything you carried.`;
 }
 
@@ -27,12 +27,19 @@ function questRewards(r) {
   return (r?.kept ?? []).filter((k) => k.kind === 'quest' && k.insight > 0);
 }
 
-export function arrivalRewards(r) {
+export function arrivalRewards(r, second = 0, third = null) {
+  const carry = typeof second === 'number' ? second : (typeof third === 'number' ? third : 0);
+  const hearts = typeof second === 'object' ? second : third;
+  const h = r?.heart;
+  const returned = h && !h.left && !h.lost && hearts?.rows.find((row) => row.kind === h.kind && row.owned);
   const quests = questRewards(r);
   const insight = quests.reduce((sum, q) => sum + q.insight, 0);
   const from = quests.length === 1 && quests[0].id === 'home' ? 'First safe return' : 'From quests';
   const bonus = homeYieldText(r);
   return [
+    carry ? `Choose ${plural(carry, 'free technique', 'free techniques')} for your next trip` : '',
+    returned ? `Armoury › Hearts · ${returned.name} (${returned.set ? 'active' : 'stored'})\n${returned.text}` : '',
+    returned && !h.gained ? `Duplicate Heart · +${h.insight} insight` : '',
     insight ? `${from} · +${insight} insight` : '',
     bonus ? `From your buildings · ${bonus}` : '',
   ].filter(Boolean).join('\n');
@@ -77,7 +84,7 @@ export const RITE = Object.freeze({
   banked: (n) => ({ kicker: 'Banked', title: `+${n} insight`, line: 'What you learned out there rises into the stone. It is yours for good.' }),
   uncovered: (id) => (id === 'workbench'
     ? { kicker: 'Uncovered', title: 'The workbench', line: 'Raise buildings that reward safe returns, make lasting tools or craft cards for your pouch.' }
-    : { kicker: 'Uncovered', title: 'The armoury', line: 'Gear, relics and your pouch are kept here between expeditions.' }),
+    : { kicker: 'Uncovered', title: 'The armoury', line: 'Manage gear, relics and your pouch here. Set an anomaly Heart to gain its power.' }),
 });
 
 /**
@@ -103,6 +110,8 @@ export function stationStatus(id, v, ready = {}) {
     }
     case 'armoury': {
       const parts = [`Pouch ${v.pouch?.length ?? 0} of ${v.capacity ?? 0}`];
+      const count = v.hearts?.rows.filter((row) => row.owned).length;
+      if (count) parts.unshift(plural(count, 'Heart', 'Hearts'));
       if (ready.temper) parts.push(`${ready.temper} to temper`);
       return parts.join(' · ');
     }

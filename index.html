@@ -10,6 +10,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#141619">
   <meta name="description" content="Everwake — Explore seven wild countries, hunt their lords and find the way down in a turn-based fantasy RPG.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://jcjf-source.github.io/everwake/">
+  <meta property="og:title" content="Everwake">
+  <meta property="og:description" content="Explore seven wild countries, hunt their lords and find the way down in a turn-based fantasy RPG.">
+  <meta property="og:image" content="https://jcjf-source.github.io/everwake/assets/og-preview.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Everwake — a glowing standing stone and sanctuary camp in the dark wilds">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Everwake">
+  <meta name="twitter:description" content="Explore seven wild countries, hunt their lords and find the way down in a turn-based fantasy RPG.">
+  <meta name="twitter:image" content="https://jcjf-source.github.io/everwake/assets/og-preview.jpg">
   <title>Everwake</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/tokens.css">
@@ -58,8 +71,35 @@
         <!-- A letter to a span, so each can be moved into place on its own (css/title.css title-gather); read as the one word.
              Letters in boxes of their own lose the font's kerning, so its two pairs here (R W, W A) are given back as margins. -->
         <h2 id="start-title" class="title-mark" aria-label="Everwake"><span aria-hidden="true"><span style="--o: -3.5">E</span><span style="--o: -2.5">v</span><span style="--o: -1.5">e</span><span style="--o: -0.5">r</span><span style="--o: 0.5; margin-left: -0.078em">w</span><span style="--o: 1.5; margin-left: -0.117em">a</span><span style="--o: 2.5">k</span><span style="--o: 3.5">e</span></span></h2>
-        <div class="title-rule" aria-hidden="true"><span></span><i></i><span></span></div>
-        <p class="title-tag">Set out. Map the wilds. Return wiser.</p>
+        <div class="title-rule" aria-hidden="true">
+          <span></span>
+          <svg class="title-rule__lantern" viewBox="0 0 32 42" width="24" height="32" focusable="false">
+            <defs>
+              <linearGradient id="title-lantern-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="12%" stop-color="#f3f6f8"/>
+                <stop offset="48%" stop-color="#cddce4"/>
+                <stop offset="94%" stop-color="#5b7c8e"/>
+              </linearGradient>
+              <radialGradient id="title-lantern-glow" cx="50%" cy="55%" r="50%">
+                <stop offset="0%" stop-color="#f3f6f8" stop-opacity="0.95"/>
+                <stop offset="55%" stop-color="#cddce4" stop-opacity="0.45"/>
+                <stop offset="100%" stop-color="#9db4c0" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <ellipse cx="16" cy="24" rx="5.5" ry="6.5" fill="url(#title-lantern-glow)"/>
+            <circle cx="16" cy="4.2" r="2.5" fill="none" stroke="url(#title-lantern-grad)" stroke-width="1.6"/>
+            <path d="M13.5 9.2 L16 6.8 L18.5 9.2 Z" fill="url(#title-lantern-grad)"/>
+            <path d="M7.5 14.5 L12.2 9.4 L19.8 9.4 L24.5 14.5 Z" fill="url(#title-lantern-grad)"/>
+            <rect x="6.5" y="14.5" width="19" height="1.8" rx="0.8" fill="url(#title-lantern-grad)"/>
+            <path d="M9.4 16.3 L11 32.5 M22.6 16.3 L21 32.5" stroke="url(#title-lantern-grad)" stroke-width="1.75" stroke-linecap="round"/>
+            <path d="M12.6 16.3 L13.4 32.5 M19.4 16.3 L18.6 32.5" stroke="url(#title-lantern-grad)" stroke-width="0.9" stroke-opacity="0.55"/>
+            <path d="M16 19.2 C17.8 21.8 18.6 23.6 18.6 25.3 A2.6 2.6 0 0 1 13.4 25.3 C13.4 23.6 14.2 21.8 16 19.2 Z" fill="#f3f6f8"/>
+            <rect x="8.6" y="32.5" width="14.8" height="2" rx="0.8" fill="url(#title-lantern-grad)"/>
+            <path d="M10.4 34.5 L21.6 34.5 L20 37.4 L12 37.4 Z" fill="url(#title-lantern-grad)"/>
+            <path d="M14.2 37.4 L17.8 37.4 L16 40 Z" fill="url(#title-lantern-grad)"/>
+          </svg>
+          <span></span>
+        </div>
       </header>
       <div class="title-body">
         <div class="title-menu">
@@ -284,13 +324,6 @@
           <path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
         </svg>
       </button>
-      <button type="button" id="map-button" class="hud-button hud-button--icon" aria-haspopup="dialog"
-              aria-label="Map" title="Map: explored areas and where you are">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-          <path d="M3.5 6.2 9 4l6 2.2 5.5-2.2v13.8L15 20l-6-2.2-5.5 2.2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-          <path d="M9 4v13.8M15 6.2V20" stroke="currentColor" stroke-width="1.6"/>
-        </svg>
-      </button>
     </nav>
 
     <section class="hud-info" aria-label="Status">
@@ -332,7 +365,7 @@
       </div>
     </section>
 
-    <nav class="hud-pack" aria-label="Pack, log and healing">
+    <nav class="hud-pack" aria-label="Pack, log, map and healing">
       <div id="heal-actions" class="hud-heal" role="group" aria-label="Heal" hidden></div>
       <button type="button" id="pack-button" class="hud-button hud-button--pack" aria-haspopup="dialog"
               title="Pack: what you carry and wear; use and equip items">
@@ -346,8 +379,13 @@
           <span id="log-art" class="hud-button__icon" aria-hidden="true"></span>
           <span class="hud-button--pack__label">Log</span>
         </button>
-        <p id="log-callout" class="hud-log__callout" hidden>Your quests are here</p>
+        <p id="log-callout" class="hud-log__callout" role="status" hidden>Your quests are here</p>
       </div>
+      <button type="button" id="map-button" class="hud-button hud-button--pack hud-button--map" aria-haspopup="dialog"
+              aria-label="Map" title="Map: explored areas and where you are">
+        <span id="map-art" class="hud-button__icon" aria-hidden="true"></span>
+        <span class="hud-button--pack__label">Map</span>
+      </button>
     </nav>
 
     <!-- The turn, in the middle of the screen as you move: gold, in, counting, out (ui/hud.js showTurnBanner). -->
@@ -687,7 +725,7 @@
       <header class="pack-table__head">
         <div class="pack-table__titles">
           <h2 id="pack-dialog-title" class="pack-table__title">Pack</h2>
-          <p id="pack-subtitle" class="pack-table__sub">Select spare gear to preview its deck</p>
+          <p id="pack-subtitle" class="pack-table__sub">Select gear to compare</p>
         </div>
         <div id="pack-stats" class="pack-stats" aria-label="Stats"></div>
         <button type="submit" id="pack-close" class="hud-button pack-table__close" aria-label="Close pack" title="Close pack">&times;</button>
@@ -707,9 +745,9 @@
           <ul id="pack-relics" class="pack-relics" aria-labelledby="pack-relics-heading"></ul>
         </section>
 
-        <section class="pack-loadout" aria-label="Spare gear and combat deck">
+        <section class="pack-loadout" aria-label="Satchel and combat deck">
           <div class="pack-spare-wrap">
-            <h3 id="pack-spare-heading" class="pack-heading">Spare gear</h3>
+            <h3 id="pack-spare-heading" class="pack-heading">Satchel</h3>
             <ul id="pack-spare" class="pack-spare" aria-labelledby="pack-spare-heading"></ul>
           </div>
           <div class="pack-deck-wrap">
@@ -865,10 +903,10 @@
               <ul id="upgrade-list" class="pack-list upgrade-list" aria-label="Upgrades"></ul>
             </div>
             <div id="prepare-mastery" data-section="Mastery">
-              <h3 id="mastery-heading" class="pack-heading">Mastered</h3>
+              <h3 id="mastery-heading" class="pack-heading">Mastery</h3>
               <ul id="mastery-list" class="pack-list" aria-labelledby="mastery-heading"></ul>
               <p id="mastery-disciplines" class="world-dialog__current"></p>
-              <p class="world-dialog__note">A guard beaten proves a technique. Master it here for insight and it starts in your deck on every expedition; hone it here and it starts honed. A hone taken on the road lasts that expedition. Forget one and its place is free again.</p>
+              <p class="world-dialog__note">A proof keeps its place even if you fall. Master a technique to choose 1–3 starting copies. Extra copies cost no insight or mastery places. Hone it here to upgrade every copy permanently.</p>
             </div>
             <div id="insight-requisitions" data-section="Requisitions">
               <h3 class="pack-heading">Repeatable requisitions</h3>
@@ -901,6 +939,11 @@
               <ul id="armory-list" class="pack-list" aria-labelledby="armory-heading"></ul>
               <p class="world-dialog__note">Temper worn gear to improve its bonuses. Salvaging destroys a spare and returns the materials shown.</p>
             </div>
+            <div id="prepare-hearts" data-section="Hearts">
+              <h3 id="hearts-heading" class="pack-heading">Anomaly Hearts</h3>
+              <p>Hearts stay here for good. Only the Heart in the socket grants its power. You can switch Hearts between expeditions.</p>
+              <ul id="hearts-list" class="pack-list" aria-labelledby="hearts-heading"></ul>
+            </div>
             <div id="prepare-pouch" data-section="Pouch">
               <h3 id="sanctuary-pouch-heading" class="pack-heading">Pouch</h3>
               <ul id="sanctuary-pouch" class="pack-list" aria-labelledby="sanctuary-pouch-heading"></ul>
@@ -926,6 +969,20 @@
         <p id="sanctuary-message" class="pack-message station-panel__message" aria-live="polite"></p>
       </section>
     </div>
+  </dialog>
+
+  <dialog id="return-choice" class="world-dialog return-choice" aria-labelledby="return-title" aria-describedby="return-note">
+    <header>
+      <p class="arrival__kicker">Safe return</p>
+      <h2 id="return-title" tabindex="-1" autofocus>Choose techniques</h2>
+      <p id="return-note"></p>
+    </header>
+    <div class="return-choice__cards"></div>
+    <footer>
+      <p id="return-status" role="status" aria-atomic="true"></p>
+      <button type="button" class="hud-button" data-back>Back</button>
+      <button type="button" class="hud-button" data-depart>Skip and set out</button>
+    </footer>
   </dialog>
 
   <!-- The opening of a new world: a few lines over the sanctuary at night, then the goal (ui/prologue.js). -->

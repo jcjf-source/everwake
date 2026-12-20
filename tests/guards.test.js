@@ -138,14 +138,30 @@ test('a held site says who holds it and how the fight reads, and its button star
   const o = interactOptions(game).find((x) => hexEquals(x.at, site));
   const button = poiText.interactButton(o);
   assert.equal(button.text, `Fight ${name.toLowerCase()}`);
-  assert.match(button.label, new RegExp(`^Fight the ${name.toLowerCase()} that holds ${site.name} .*\\(${enemyText.THREAT_TEXT[s.guard.threat]}\\): win to prove a technique$`));
-  assert.ok(poiText.placeCard(o).lines.some((l) => l.kind === 'mastery'));
+  assert.match(button.label, new RegExp(`^Fight the ${name.toLowerCase()} that holds ${site.name} .*\\(${enemyText.THREAT_TEXT[s.guard.threat]}\\) to prove a technique$`));
+  const proof = poiText.placeCard(o).lines.find((l) => l.kind === 'mastery');
+  assert.equal(proof.text, 'Prove a technique');
+  assert.match(proof.about, /Master it at the Insight stone/);
+  const rankOnly = { ...o, guard: { ...o.guard, rankOnly: true } };
+  assert.equal(poiText.placeCard(rankOnly).lines.find((l) => l.kind === 'mastery').text, 'Rank up a technique');
+  assert.match(poiText.interactButton(rankOnly).label, /to rank up a mastered technique/);
   // With no room to master another, nothing is promised.
   game.progress.mastered = Array.from({ length: 8 }, (_, i) => `t${i}`);
   const full = interactOptions(game).find((x) => hexEquals(x.at, site));
   assert.equal(full.guard.masters, false);
   assert.ok(!poiText.placeCard(full).lines.some((l) => l.kind === 'mastery') && !/master/.test(poiText.interactButton(full).label));
+  game.progress.mastered[0] = 'rend';
+  game.player.deck.techniques.push('rend');
+  const rank = interactOptions(game).find((x) => hexEquals(x.at, site));
+  assert.equal(poiText.placeCard(rank).lines.find((l) => l.kind === 'mastery').text, 'Rank up a technique');
+  assert.match(poiText.interactButton(rank).label, /rank up a mastered technique/);
+  assert.doesNotMatch(poiText.describePoi(rank), /prove/);
+  game.player.deck.techniques.pop();
   game.progress.mastered = [];
+  game.progress.proven = ['rend'];
+  game.player.deck.techniques.push('rend');
+  const withProof = interactOptions(game).find((x) => hexEquals(x.at, site));
+  assert.ok(poiText.placeCard(withProof).lines.some((l) => l.text === '+10 insight option' && l.about.includes('keep the proof')));
   // A guard standing on ground not yet on the map is not told.
   const fresh = createGame(world);
   assert.equal(poiState(fresh, site).guard, undefined);
