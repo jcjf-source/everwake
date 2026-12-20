@@ -261,7 +261,7 @@ function stateKey(y) {
   const p = y.player();
   const hand = y.hand().slice().sort().join(',');
   const next = p.next;
-  let k = `${hand}|${p.energy},${p.block},${p.dodge},${p.health},${p.ward},${p.might},${p.focus},${next.energy},${next.draw},${next.block},${p.attacked ? 1 : 0},${p.guarded ? 1 : 0},${p.skilled ? 1 : 0},${p.played},${p.firstUsed},${p.struck},${p.glow},${p.dimmed ? 1 : 0},${p.free},${p.edge},${p.brace},${p.handPlays},${p.chill},${p.spores}|`;
+  let k = `${hand}|${p.energy},${p.block},${p.dodge},${p.health},${p.ward},${p.might},${p.focus},${next.energy},${next.draw},${next.block},${p.attacked ? 1 : 0},${p.guarded ? 1 : 0},${p.skilled ? 1 : 0},${p.played},${p.firstUsed},${p.struck},${p.glow},${p.dimmed ? 1 : 0},${p.free},${p.edge},${p.brace},${p.wick ? 1 : 0},${p.parry ? 1 : 0},${p.spare ? 1 : 0},${p.handPlays},${p.chill},${p.spores}|`;
   const used = y.used();
   for (const id in used) k += `${id}:${used[id]},`;
   const enemies = y.enemies();
@@ -342,7 +342,7 @@ function reader(b, extra = null, health = HEALTH_WEIGHT, allow = null, cacheKey 
       if (!blockUseful && (ik === 'attack' || ik === 'counter' || e.intent?.answers)) blockUseful = true;
       foeSig.set(e.id, `${e.type},${e.health},${e.maxHealth},${e.block},${e.bleed},${e.exposed},${e.staggered},${e.burn},${e.lulled},${e.grip},${e.risen ? 1 : 0},${e.hurt},${e.rage},${e.attack},${e.affixes.join('.')},${e.cracked.join('.')},${ik ?? ''},${e.intent?.answer ?? ''}`);
     }
-    const guardUseless = !blockUseful && xp.spores === 0 && !rules.guardWard && !rules.guardFree && !rules.guardGlow
+    const guardUseless = !blockUseful && xp.spores === 0 && !rules.guardWard && !rules.guardFree && !rules.guardSpare && !rules.guardGlow
       && (rules.bothHands > 0 || xp.glow >= GLOW_MAX);
     const seenOpts = new Set();
     const opts = [];

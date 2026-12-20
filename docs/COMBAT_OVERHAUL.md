@@ -146,23 +146,31 @@ A fourth button, discarding for Glow, Attack or Guard costing energy, new enemie
 |---|---|---|---|
 |Rending|weapon|Attack past block adds Bleed 2 to an enemy that isn't bleeding.|`attackBleed`|
 |Searing|weapon, off-hand|Attack past block adds Burn 2.|`attackBurn`|
-|Prying|weapon|Attack Exposes an enemy that held block, for 1 turn.|`attackExpose`|
+|Prying|weapon|Attack Exposes the enemy for 2 turns, block held or not (since 2026-12-20; it was only an enemy that held block).|`attackExpose`|
 |Reaching|weapon|Attack can't be countered.|`attackReach`|
 |Heavy|weapon|Attack deals 2 more to a Staggered enemy.|`attackStagger`|
 |Bracing|armour, off-hand|Guard gives 2 more block if you hold none.|`guardFirst`|
 |Hallowed|armour, off-hand|Guard also gives Ward 1.|`guardWard`|
-|Trimmed|off-hand, charm|Guard gives 1 more Glow.|`guardGlow`|
-|Bright|weapon, charm|Start each fight with 1 more Glow.|`glowStart`|
-|Echoing|weapon|Skill gives back 1 Glow if it kills.|`skillKillGlow`|
+|Trimmed|off-hand, charm|Your Skill costs 1 less Glow (since 2026-12-20; it was Guard +1 Glow).|`skillCheap`|
+|Bright|weapon, charm|Your Skill deals 2 more on its first hit (since 2026-12-20; it was +1 starting Glow).|`skillEdge`|
+|Echoing|weapon|Your Skill draws a card (since 2026-12-20; it was 1 Glow back on a kill).|`skillDraw`|
+|Lamplit|charm, off-hand|Guard spends 2 Glow, if you have it, for 4 more block.|`guardSpend`|
+|Flaring|charm, weapon|Attack spends 2 Glow, if you have it, to deal 3 more.|`attackSpend`|
+|Sigiled|charm, armour|Your Skill also gives Ward 2.|`skillWard`|
+|Rooted|armour|Guard gives 4 more block while an enemy shows a charge or a blow of 7 or more.|`guardCharge`|
 
 **Links** (`kind: 'link'`, suffix).
 
 |Name|Slots|Line|Rule|
 |---|---|---|---|
-|the vigil|armour, off-hand|After you Guard, your next card this turn is free and doesn't count.|`guardFree`|
+|the vigil|armour, off-hand|After you Guard, your next card this turn doesn't count (since 2026-12-20 it costs what it costs; free as well, it measured +11.6 against a band of 3 to 8).|`guardSpare`|
 |the opening|weapon|After you Attack, your next striking card this turn deals 2 more on its first hit.|`attackEdge`|
-|embers|weapon, charm|Your second card each turn gives 1 Glow if it cost 2 or more.|`secondGlow`|
+|embers|weapon, charm|Your second card each turn deals 2 more on its first hit, if it strikes (since 2026-12-20; it gave Glow).|`secondEdge`|
 |the reckoning|weapon, charm|After your Skill, your next block card this turn gives 3 more block.|`skillBrace`|
+|the wick|charm, off-hand|After your Skill, your next striking card this turn deals 1 more for each Glow you hold, up to 4.|`skillWick`|
+|the riposte|armour, off-hand|After you Guard, the next blow back at you this turn (a counter or a vengeance) misses.|`guardParry`|
+
+**Number affixes with a price** (2026-12-20): **Ironbound** (armour, off-hand): +2 (+3) defence, 1 less energy on the first turn. **Scribed** (armour, off-hand): start with Focus 3 (4), Loud cards twice as loud. (Focus feeds only spells: with three Sparks in the deck it measured +5.9, a loss of block instead −6.7 in every deck.)
 
 **Legendaries** (`ITEMS`, `legendary: true`).
 

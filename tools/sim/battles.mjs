@@ -525,7 +525,7 @@ const BASE_PIECES = Object.freeze(Object.keys(ITEMS).filter((id) => ITEMS[id].ki
 /** A base piece of `slot` with affix ids added, as an item id. */
 const withAffixes = (slot, ...ids) => [PLAIN_KIT[SLOT_AT[slot]], ...ids].join('+');
 /** Each link's measuring rider (one that fits the same slot and changes the least about the link's own play). */
-const LINK_RIDER = Object.freeze({ vigil: 'hallowed', opening: 'bright', embers: 'bright', reckoning: 'bright' });
+const LINK_RIDER = Object.freeze({ vigil: 'hallowed', opening: 'bright', embers: 'bright', reckoning: 'bright', wick: 'trimmed', riposte: 'hallowed' });
 const KINDLED_BASE = Object.freeze({ kindledRend: 'rend', kindledBulwark: 'bulwark', kindledCinder: 'cinder' });
 const RIDER_ROWS = Object.freeze([
   ['plain', { pieces: PLAIN_KIT }],
@@ -540,6 +540,11 @@ const RIDER_ROWS = Object.freeze([
     ];
   }),
   ...LEGENDARY_IDS.map((id) => [`legendary: ${id}`, { pieces: swapped(itemDef(id).kind, id), kind: 'legendary' }]),
+  // Number affixes with a price, on the armour, beside Stalwart (the number to beat).
+  ...['stalwart', 'ironbound', 'scribed'].map((id) => [`number: ${id}`, { pieces: swapped('armor', withAffixes('armor', id)) }]),
+  // Scribed's Focus feeds only spells: measured again in a deck with three Sparks, against that deck.
+  ['  (three Sparks)', { pieces: PLAIN_KIT, cards: { spark: 3 } }],
+  ['number: scribed, Sparks', { pieces: swapped('armor', withAffixes('armor', 'scribed')), cards: { spark: 3 }, against: '  (three Sparks)' }],
   ['rend deck', { pieces: PLAIN_KIT, cards: { rend: 3 } }],
   ['bleedPlus kit', { pieces: swapped('weapon', 'shortSword+serrated:2'), cards: { rend: 3 }, against: 'rend deck' }],
   ...Object.entries(KINDLED_BASE).flatMap(([k, base]) => [
@@ -557,6 +562,10 @@ const COMBO_ROWS = Object.freeze([
   ['combo: emberblade+marks+searing', { pieces: ['emberblade', 'ringMail', 'buckler+searing', 'ironRing+marks:3'] }],
   ['combo: knuckle+clarity', { pieces: ['shortSword+clarity', 'ringMail', 'buckler', 'gamblersKnuckle'] }],
   ['combo: rending+searing buckler', { pieces: ['shortSword+rending', 'ringMail', 'buckler+searing', 'ironRing'] }],
+  // A Glow gainer beside a spender (the charm's riders are measured alone above, where Glow has little use).
+  ['combo: trimmed buckler+flaring ring', { pieces: ['shortSword', 'ringMail', 'buckler+trimmed', 'ironRing+flaring'] }],
+  ['combo: trimmed buckler+lamplit ring', { pieces: ['shortSword', 'ringMail', 'buckler+trimmed', 'ironRing+lamplit'] }],
+  ['combo: bright sword+wick ring', { pieces: ['shortSword+bright', 'ringMail', 'buckler', 'ironRing+trimmed+wick'] }],
   ['deep kit', { pieces: ['shortSword+keen:2+marks:2', 'ringMail+stalwart:2', 'buckler+stalwart:2', 'ironRing+stalwart:2'] }],
   ['  twinWick in the deep kit', { pieces: ['shortSword+keen:2+marks:2', 'ringMail+stalwart:2', 'buckler+stalwart:2', 'twinWick'], kind: 'legendary', against: 'deep kit' }],
   ['  knottedCord in the deep kit', { pieces: ['shortSword+keen:2+marks:2', 'ringMail+stalwart:2', 'buckler+stalwart:2', 'knottedCord'], kind: 'legendary', against: 'deep kit' }],
@@ -753,9 +762,12 @@ async function riderTable(seeds, items, bot, adaptive = false) {
  * `--ab A B`: two kits (comma-separated item ids, each a whole kit) in RIDER_FOES, by `bot`, and B's cut against A
  * with its standard error. The quick A/B behind a tuning call, in the same fights and wanderer as `--riders`.
  *   npm run sim:battles -- --ab shortSword,ringMail,buckler,ironRing shortSword,ringMail,stormLantern,ironRing --seeds 60
+ * `--cards spark:3,rend:1` adds those cards to both decks.
  */
 async function abTable(a, b, seeds, items, bot) {
-  const [A, B] = await kitsCosts([[a.split(','), null], [b.split(','), null]], seeds, items, bot);
+  const at = process.argv.indexOf('--cards');
+  const cards = at > 0 ? Object.fromEntries(process.argv[at + 1].split(',').map((p) => { const [id, n] = p.split(':'); return [id, Number(n ?? 1)]; })) : null;
+  const [A, B] = await kitsCosts([[a.split(','), cards], [b.split(','), cards]], seeds, items, bot);
   const c = cutOf(A.costs, B.costs);
   console.log(`A/B · ${seeds} seeds a fight · the ${bot} bot · ${RIDER_FOES.length} fights`);
   console.log(`A ${a}: cost ${(100 * meanOf(A.costs)).toFixed(1)}%, won ${Math.round((100 * A.bar.won) / A.bar.fights)}%`);

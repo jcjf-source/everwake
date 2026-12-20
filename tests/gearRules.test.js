@@ -51,8 +51,8 @@ const setFoe = (id, over) => (data) => Object.assign(data.enemies.find((e) => e.
 test('riders and links: one level, one rule counted once, a short of 10 characters or fewer, and the right place', () => {
   const riders = GEAR_AFFIX_IDS.filter((id) => affixKind(id) === 'rider');
   const links = GEAR_AFFIX_IDS.filter((id) => affixKind(id) === 'link');
-  assert.deepEqual(riders, ['rending', 'searing', 'prying', 'reaching', 'heavy', 'bracing', 'hallowed', 'trimmed', 'bright', 'echoing']);
-  assert.deepEqual(links, ['vigil', 'opening', 'embers', 'reckoning']);
+  assert.deepEqual(riders, ['rending', 'searing', 'prying', 'reaching', 'heavy', 'bracing', 'hallowed', 'trimmed', 'bright', 'echoing', 'lamplit', 'flaring', 'sigiled', 'rooted']);
+  assert.deepEqual(links, ['vigil', 'opening', 'embers', 'reckoning', 'wick', 'riposte']);
   for (const id of [...riders, ...links]) {
     const d = GEAR_AFFIXES[id];
     assert.equal(d.levels.length, 1, id);
@@ -67,6 +67,7 @@ test('riders and links: one level, one rule counted once, a short of 10 characte
   assert.deepEqual(slots, {
     rending: 'weapon', searing: 'weapon offhand', prying: 'weapon', reaching: 'weapon', heavy: 'weapon', bracing: 'armor offhand', hallowed: 'armor offhand',
     trimmed: 'offhand charm', bright: 'weapon charm', echoing: 'weapon', vigil: 'armor offhand', opening: 'weapon', embers: 'weapon charm', reckoning: 'weapon charm',
+    lamplit: 'charm offhand', flaring: 'charm weapon', sigiled: 'charm armor', rooted: 'armor', wick: 'charm offhand', riposte: 'armor offhand',
   });
   for (const rule of ONCE_RULES) assert.ok(RULE_LINES[rule], rule);
 });
@@ -142,7 +143,7 @@ test('across pieces a rule counted once is its highest, not the sum; number rule
   const inv = createInventory();
   for (const id of ['shortSword+searing+embers', 'buckler+searing', 'ironRing+trimmed+embers', 'ringMail+stalwart']) { addItem(inv, id, 1); equip(inv, id); }
   assert.equal(gearRule(inv, 'attackBurn'), 2, 'two Searing pieces burn 2, not 4');
-  assert.equal(gearRule(inv, 'secondGlow'), 1, 'embers twice gives 1');
+  assert.equal(gearRule(inv, 'secondEdge'), 2, 'embers twice gives 2, not 4');
   assert.equal(gearRule(inv, 'blockPlus'), 1 + 1, 'Stalwart and the iron ring add');
 });
 
@@ -158,7 +159,7 @@ test('Rending: an Attack past block adds Bleed 2 (and bleedPlus) to an enemy tha
   assert.equal(fight([], { rules: { attackBleed: 2 }, change: setFoe(1, { block: 30 }) }).act({ type: 'attack', target: 1 }).events.some((e) => e.type === 'battleStatus'), false);
 });
 
-test('Searing: past block adds Burn 2; Prying Exposes an enemy that held block, without boosting the blow', () => {
+test('Searing: past block adds Burn 2; Prying Exposes the enemy, block held or not, without boosting the blow', () => {
   const b = fight([], { rules: { attackBurn: 2, burnPlus: 1 } });
   b.act({ type: 'attack', target: 1 });
   assert.equal(foe(b).burn, 3);
@@ -169,7 +170,7 @@ test('Searing: past block adds Burn 2; Prying Exposes an enemy that held block, 
   assert.equal(foe(p).exposed, 1);
   const none = fight([], { rules: { attackExpose: 1 } });
   none.act({ type: 'attack', target: 1 });
-  assert.equal(foe(none).exposed, 0, 'no block held, no Expose');
+  assert.equal(foe(none).exposed, 1, 'no block held: Exposed all the same');
 });
 
 test('Reaching: a countering enemy doesn’t answer the Attack; Heavy: 2 more on the first hit of a Staggered enemy', () => {
@@ -265,7 +266,7 @@ test('links are cleared as a turn begins', () => {
   const b = fight(['slash', 'slash', 'slash', 'slash', 'slash', 'slash', 'slash', 'slash'], { rules: { attackEdge: 2 } });
   b.act({ type: 'attack', target: 1 });
   b.act({ type: 'endTurn' });
-  assert.deepEqual(b.turnState().links, { free: false, edge: false, brace: false });
+  assert.deepEqual(b.turnState().links, { free: false, edge: false, brace: false, wick: false, parry: false, spare: false });
 });
 
 // ---------------------------------------------------------------- legendaries
@@ -389,6 +390,89 @@ test('a save keeps the links, the hand cards played and the bar under Twin-wick;
   bad((d) => { d.version = BATTLE_SAVE_VERSION - 1; }, /version/);
 });
 
+test('Lamplit and Flaring spend 2 Glow, if there is enough, for more block or a harder Attack; Sigiled: the Skill gives Ward', () => {
+  const glowAt = (n) => (d) => { d.player.glow = n; };
+  const lamp = fight([], { rules: { guardSpend: 5 }, change: glowAt(3) });
+  const g = lamp.act({ type: 'guard' });
+  assert.equal(lamp.player().block, BAR.guard.block + 5);
+  assert.deepEqual(glowIn(g).map((e) => [e.why, e.change]), [['lamplit', -2], ['guard', 1]]);
+  const dim = fight([], { rules: { guardSpend: 5 }, change: glowAt(1) });
+  dim.act({ type: 'guard' });
+  assert.equal(dim.player().block, BAR.guard.block, 'too little Glow: plain Guard');
+  const plain = fight([], { change: glowAt(3) }).act({ type: 'attack', target: 1 }).events.find((e) => e.type === 'battleStrike');
+  const flare = fight([], { rules: { attackSpend: 4 }, change: glowAt(3) });
+  assert.equal(flare.act({ type: 'attack', target: 1 }).events.find((e) => e.type === 'battleStrike').damage, plain.damage + 4);
+  const sig = fight([], { player: { weapon: 'shortSword' }, rules: { skillWard: 2 }, change: glowAt(3) });
+  const r = sig.act({ type: 'skill', target: 1 });
+  assert.ok(r.ok, r.reason);
+  assert.equal(sig.player().ward, 2);
+  assert.ok(r.events.some((e) => e.type === 'battleBuff' && e.buff === 'ward' && e.bar === 'skill'));
+});
+
+test('the wick: after the Skill, the next striking card deals 1 more for each Glow held, up to 4, once', () => {
+  const at = (n) => (d) => { d.player.glow = n; };
+  const base = fight(['slash'], { change: at(5) });
+  const plain = base.act({ type: 'card', index: 0, target: 1 }).events.find((e) => e.type === 'battleStrike').damage;
+  const w = fight(['slash', 'slash'], { player: { weapon: 'shortSword' }, rules: { skillWick: 1 }, change: at(5) });
+  w.act({ type: 'skill', target: 1 });
+  const held = w.player().glow;
+  assert.deepEqual(w.handCards().map((c) => c.edge), [Math.min(held, 4), Math.min(held, 4)]);
+  const hit = w.act({ type: 'card', index: 0, target: 1 }).events.find((e) => e.type === 'battleStrike');
+  assert.equal(hit.damage, plain + Math.min(held, 4));
+  assert.equal(w.player().wick, false);
+  assert.deepEqual(w.handCards().map((c) => c.edge), [0], 'once');
+});
+
+test('the riposte: after Guard, the next answer to a blow misses; Rooted: Guard gives more while an enemy shows a charge or a heavy blow', () => {
+  const skel = [enemy('skeleton', 1, big('skeleton'))];
+  const open = fight(['slash'], { enemies: skel });
+  open.act({ type: 'guard' });
+  const hurt = open.player().health + open.player().block;
+  open.act({ type: 'card', index: 0, target: 1 });
+  const parried = fight(['slash'], { enemies: skel, rules: { guardParry: 1 } });
+  parried.act({ type: 'guard' });
+  assert.equal(parried.previewCounter(1)?.taken ?? 0, 0);
+  const before = [parried.player().health, parried.player().block];
+  parried.act({ type: 'card', index: 0, target: 1 });
+  assert.deepEqual([parried.player().health, parried.player().block], before, 'the answer misses');
+  assert.equal(parried.player().parry, false);
+  assert.ok(open.player().health + open.player().block < hurt, 'without it the answer lands');
+  // A boar second in line shows its charge on the first turn.
+  const pack = [enemy('wolf', 1, big('wolf')), enemy('boar', 2, big('boar'))];
+  const rooted = fight([], { enemies: pack, rules: { guardCharge: 4 } });
+  assert.ok(rooted.enemies().some((e) => e.intent?.charge), 'a charge is shown');
+  assert.equal(rooted.turnState().guard, BAR.guard.block + 4);
+  // A boar alone winds up first: no charge and no heavy blow shown.
+  assert.equal(fight([], { enemies: [enemy('boar', 1, big('boar'))], rules: { guardCharge: 4 } }).turnState().guard, BAR.guard.block, 'nothing heavy shown: nothing');
+});
+
+test('retuned (2026-12-20): Trimmed makes the Skill cheaper, Bright harder, Echoing’s Skill draws, embers lifts the second card, the vigil’s card doesn’t count but costs', () => {
+  const at = (n) => (d) => { d.player.glow = n; };
+  const cheap = fight([], { player: { weapon: 'hatchet' }, rules: { skillCheap: 1 } });
+  assert.equal(cheap.turnState().skill.glow, 2, 'the hatchet’s Chop for 2, not 3');
+  assert.equal(fight([], { player: { weapon: 'huntingKnife' }, rules: { skillCheap: 5 } }).turnState().skill.glow, 1, 'never under 1');
+  const plainSkill = fight([], { player: { weapon: 'shortSword' }, change: at(3) }).act({ type: 'skill', target: 1 }).events.find((e) => e.type === 'battleStrike').damage;
+  const bright = fight([], { player: { weapon: 'shortSword' }, rules: { skillEdge: 2 }, change: at(3) }).act({ type: 'skill', target: 1 }).events.find((e) => e.type === 'battleStrike').damage;
+  assert.equal(bright, plainSkill + 2);
+  const echo = fight(['slash', 'slash'], { player: { weapon: 'shortSword' }, rules: { skillDraw: 1 }, change: (d) => { d.player.glow = 3; d.hand = []; d.draw = ['slash']; } });
+  const r = echo.act({ type: 'skill', target: 1 });
+  assert.ok(r.events.some((e) => e.type === 'battleDraw' && e.drawn === 1), 'the Skill draws one');
+  const two = fight(['slash', 'slash'], { rules: { secondEdge: 2 } });
+  const first = two.act({ type: 'card', index: 0, target: 1 }).events.find((e) => e.type === 'battleStrike').damage;
+  assert.equal(two.handCards()[0].edge, 2);
+  assert.equal(two.act({ type: 'card', index: 0, target: 1 }).events.find((e) => e.type === 'battleStrike').damage, first + 2);
+  const vigil = fight(['slash', 'slash', 'slash'], { rules: { guardSpare: 1 } });
+  vigil.act({ type: 'guard' });
+  assert.deepEqual(vigil.handCards().map((c) => [c.free, c.counts]), [[0, false], [0, false], [0, false]], 'full price, uncounted');
+  const energy = vigil.player().energy;
+  vigil.act({ type: 'card', index: 0, target: 1 });
+  assert.equal(vigil.player().energy, energy - 1, 'it costs what it costs');
+  assert.equal(vigil.turnState().played, 0, 'it doesn’t count');
+  assert.deepEqual(vigil.handCards().map((c) => c.counts), [true, true], 'once');
+  vigil.act({ type: 'card', index: 0, target: 1 });
+  assert.ok(vigil.act({ type: 'card', index: 0, target: 1 }).ok, 'three cards this turn');
+});
+
 // ---------------------------------------------------------------- invariants
 
 test('random seeded fights under every step 4 rule keep the turn’s invariants, and every save restores to the same fight', () => {
@@ -396,13 +480,14 @@ test('random seeded fights under every step 4 rule keep the turn’s invariants,
     { attackBleed: 3, attackBurn: 2, attackExpose: 2, attackStagger: 3, guardFirst: 1, guardWard: 1, guardGlow: 1, glowStart: 1, skillKillGlow: 1, guardFree: 1, attackEdge: 3, secondGlow: 1, skillBrace: 5 },
     { bothHands: 1, steadyGlow: 1, cardsMore: 1, keepMore: 1, attackReach: 1, guardFree: 1 },
     { spellAttack: 3, drawLess: 1, cardsMore: 1, skillBrace: 5, attackEdge: 3 },
+    { guardSpend: 4, attackSpend: 3, skillWard: 2, guardCharge: 4, skillWick: 1, guardParry: 1, attackEdge: 3, skillCheap: 1, skillEdge: 2, skillDraw: 1, secondEdge: 2, guardSpare: 1 },
   ];
   const deck = { kindledRend: 2, kindledBulwark: 2, kindledCinder: 2, slash: 2, brace: 2, holdFast: 1, stab: 1, hamstring: 1, flurry: 1 };
   let acted = 0;
   for (const [k, rules] of kits.entries()) {
     for (let seed = 1; seed <= 12; seed++) {
       const b = createBattle({
-        seedNumber: seed * 101 + k, origin: O, player: you({ health: 60, maxHealth: 60, cards: deck, weapon: ['hatchet', 'spear', 'emberblade'][k], pouch: [{ id: 'throwingAxe', charges: 2 }] }),
+        seedNumber: seed * 101 + k, origin: O, player: you({ health: 60, maxHealth: 60, cards: deck, weapon: ['hatchet', 'spear', 'emberblade', 'shortSword'][k], pouch: [{ id: 'throwingAxe', charges: 2 }] }),
         enemies: [enemy('skeleton', 1, big('skeleton')), enemy('wolf', 2)], rules: rulesWith(rules),
       });
       let pick = hashInts(seed, k);
@@ -423,6 +508,9 @@ test('random seeded fights under every step 4 rule keep the turn’s invariants,
         if (p.free) assert.ok(p.guarded && rules.guardFree, 'a link only after its bar action');
         if (p.edge) assert.ok(p.attacked && rules.attackEdge);
         if (p.brace) assert.ok(p.skilled && rules.skillBrace);
+        if (p.wick) assert.ok(p.skilled && rules.skillWick);
+        if (p.parry) assert.ok(p.guarded && rules.guardParry);
+        if (p.spare) assert.ok(p.guarded && rules.guardSpare);
         if (i % 9 === 0) {
           const back = restoreBattle(JSON.parse(JSON.stringify(b.serialize())), b.seedNumber);
           assert.ok(back.ok, back.error);

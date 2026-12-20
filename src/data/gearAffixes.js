@@ -41,7 +41,7 @@
  *  - `thorns: n`: an enemy that strikes you takes n damage;
  *  - `bleedPlus: n`: Bleed you apply is n higher;
  *  - `exposePlus: n`: a card that strikes an Exposed enemy deals n more still.
- *  - costs, which only the pieces the land made carry (a bargain's price;
+ *  - costs, which the pieces the land made and the trade-off affixes carry (a price;
  *    systems/battle.js): `slowStart` (n less energy on the first turn),
  *    `blockLess` (block cards and Guard give n less), `enemyDamage` (enemies
  *    deal n more), `startBleed` (you start each fight bleeding n), `loudMore`
@@ -56,12 +56,22 @@
  *    `attackStagger` (Attack deals n more to a Staggered enemy), `guardFirst`
  *    (Guard gives n more block if you hold none), `guardWard` (Guard gives
  *    Ward n), `guardGlow` (Guard gives n more Glow), `glowStart` (n more Glow
- *    to start a fight), `skillKillGlow` (a Skill that kills gives back n Glow);
+ *    to start a fight), `skillKillGlow` (a Skill that kills gives back n Glow),
+ *    `guardSpend` (Guard spends 2 Glow, if you have it, for n more block),
+ *    `attackSpend` (the Attack spends 2 Glow, if you have it, to deal n more),
+ *    `skillWard` (the Skill also gives Ward n), `guardCharge` (Guard gives n
+ *    more block while an enemy shows a charge or a heavy blow), `skillCheap`
+ *    (the Skill costs n less Glow), `skillEdge` (the Skill deals n more),
+ *    `skillDraw` (the Skill draws n);
  *  - links: `guardFree` (after Guard, the next card costs n less and
  *    doesn't count), `attackEdge` (after Attack, the next striking card deals n more
  *    on its first hit), `secondGlow` (the second card of a turn gives n Glow
  *    if it cost 2 or more), `skillBrace` (after the Skill, the next block
- *    card gives n more block);
+ *    card gives n more block), `skillWick` (after the Skill, the next striking
+ *    card deals n more for each Glow held, up to 4), `guardParry` (after
+ *    Guard, the next counter or vengeance this turn misses), `secondEdge` (the
+ *    turn's second card deals n more if it strikes), `guardSpare` (after
+ *    Guard, the next card doesn't count towards the turn's two);
  *  - legendaries: `bothHands`, `steadyGlow`, `cardsMore`, `drawLess`,
  *    `keepMore`, `spellAttack`.
  */
@@ -72,7 +82,8 @@ export const GEAR_RULES = Object.freeze(['energy', 'firstQuick', 'draw', 'blockP
   'slowStart', 'blockLess', 'enemyDamage', 'startBleed', 'loudMore',
   // Riders, links and legendaries (ONCE_RULES).
   'attackBleed', 'attackBurn', 'attackExpose', 'attackReach', 'attackStagger', 'guardFirst', 'guardWard', 'guardGlow', 'glowStart', 'skillKillGlow',
-  'guardFree', 'attackEdge', 'secondGlow', 'skillBrace',
+  'guardSpend', 'attackSpend', 'skillWard', 'guardCharge', 'skillCheap', 'skillEdge', 'skillDraw',
+  'guardFree', 'attackEdge', 'secondGlow', 'skillBrace', 'skillWick', 'guardParry', 'secondEdge', 'guardSpare',
   'bothHands', 'steadyGlow', 'cardsMore', 'drawLess', 'keepMore', 'spellAttack']);
 
 /** The gear rules counted once across the pieces worn (their highest value, not the sum): the riders', links' and legendaries'. */
@@ -101,6 +112,9 @@ const defs = [
   { id: 'stalwart', name: 'Stalwart', place: 'prefix', slots: ['armor', 'offhand', 'charm'], levels: [{ rules: { blockPlus: 1 } }, { rules: { blockPlus: 2 } }, { rules: { blockPlus: 3 } }] },
   { id: 'barbed', name: 'Barbed', place: 'prefix', slots: ['armor', 'offhand', 'charm'], levels: [{ rules: { thorns: 1 } }, { rules: { thorns: 2 } }] },
   { id: 'ashen', name: 'Ashen', place: 'prefix', slots: ['weapon', 'offhand', 'charm'], levels: [{ rules: { burnPlus: 1 } }, { rules: { burnPlus: 2 } }] },
+  // Trade-offs for the armour (and off-hand): more of one thing for a price.
+  { id: 'ironbound', name: 'Ironbound', place: 'prefix', slots: ['armor', 'offhand'], levels: [{ defense: 2, rules: { slowStart: 1 } }, { defense: 3, rules: { slowStart: 1 } }] },
+  { id: 'scribed', name: 'Scribed', place: 'prefix', slots: ['armor', 'offhand'], levels: [{ rules: { startFocus: 3, loudMore: 1 } }, { rules: { startFocus: 4, loudMore: 1 } }] },
   // Riders (prefixes): what the bar's Attack, Guard or Skill does (docs/COMBAT_OVERHAUL.md §7).
   { id: 'rending', name: 'Rending', place: 'prefix', kind: 'rider', short: '+Bleed 3', slots: ['weapon'], levels: [{ rules: { attackBleed: 3 } }] },
   { id: 'searing', name: 'Searing', place: 'prefix', kind: 'rider', short: '+Burn 2', slots: ['weapon', 'offhand'], levels: [{ rules: { attackBurn: 2 } }] },
@@ -109,9 +123,15 @@ const defs = [
   { id: 'heavy', name: 'Heavy', place: 'prefix', kind: 'rider', short: '+3 stagger', slots: ['weapon'], levels: [{ rules: { attackStagger: 3 } }] },
   { id: 'bracing', name: 'Bracing', place: 'prefix', kind: 'rider', short: '+1 if bare', slots: ['armor', 'offhand'], levels: [{ rules: { guardFirst: 1 } }] },
   { id: 'hallowed', name: 'Hallowed', place: 'prefix', kind: 'rider', short: '+Ward 1', slots: ['armor', 'offhand'], levels: [{ rules: { guardWard: 1 } }] },
-  { id: 'trimmed', name: 'Trimmed', place: 'prefix', kind: 'rider', short: '+1 Glow', slots: ['offhand', 'charm'], levels: [{ rules: { guardGlow: 1 } }] },
-  { id: 'bright', name: 'Bright', place: 'prefix', kind: 'rider', short: '+1 start', slots: ['weapon', 'charm'], levels: [{ rules: { glowStart: 1 } }] },
-  { id: 'echoing', name: 'Echoing', place: 'prefix', kind: 'rider', short: 'kill +1', slots: ['weapon'], levels: [{ rules: { skillKillGlow: 1 } }] },
+  // (Trimmed, Bright and Echoing gave Glow, which measured as worth nothing: Glow is plentiful. Since 2026-12-20 they serve the Skill.)
+  { id: 'trimmed', name: 'Trimmed', place: 'prefix', kind: 'rider', short: 'Skill −1', slots: ['offhand', 'charm'], levels: [{ rules: { skillCheap: 1 } }] },
+  { id: 'bright', name: 'Bright', place: 'prefix', kind: 'rider', short: 'Skill +2', slots: ['weapon', 'charm'], levels: [{ rules: { skillEdge: 2 } }] },
+  { id: 'echoing', name: 'Echoing', place: 'prefix', kind: 'rider', short: 'Skill draw', slots: ['weapon'], levels: [{ rules: { skillDraw: 1 } }] },
+  // Riders that spend the Glow the bar gives (the charm's first that aren't a Glow gain), and the armour's own.
+  { id: 'lamplit', name: 'Lamplit', place: 'prefix', kind: 'rider', short: '+4, 2 Glow', slots: ['charm', 'offhand'], levels: [{ rules: { guardSpend: 4 } }] },
+  { id: 'flaring', name: 'Flaring', place: 'prefix', kind: 'rider', short: '+3, 2 Glow', slots: ['charm', 'weapon'], levels: [{ rules: { attackSpend: 3 } }] },
+  { id: 'sigiled', name: 'Sigiled', place: 'prefix', kind: 'rider', short: '+Ward 2', slots: ['charm', 'armor'], levels: [{ rules: { skillWard: 2 } }] },
+  { id: 'rooted', name: 'Rooted', place: 'prefix', kind: 'rider', short: '+4 charge', slots: ['armor'], levels: [{ rules: { guardCharge: 4 } }] },
   // Suffixes.
   { id: 'quickening', name: 'quickening', place: 'suffix', slots: ['weapon', 'offhand', 'charm'], levels: [{ rules: { firstQuick: 1 } }, { rules: { firstQuick: 2 } }] },
   { id: 'marks', name: 'the marks', place: 'suffix', slots: ['weapon', 'offhand', 'charm'], levels: [{ rules: { startFocus: 1 } }, { rules: { startFocus: 2 } }, { rules: { startFocus: 3 } }] },
@@ -119,10 +139,13 @@ const defs = [
   { id: 'hush', name: 'hush', place: 'suffix', slots: ['weapon', 'armor', 'charm'], levels: [{ rules: { spellHush: 1 } }, { rules: { spellHush: 2 } }] },
   { id: 'clarity', name: 'clarity', place: 'suffix', slots: ['weapon', 'offhand', 'charm'], weight: 1, levels: [{ rules: { draw: 1 } }] },
   // Links (suffixes): the bar and the card after it.
-  { id: 'vigil', name: 'the vigil', place: 'suffix', kind: 'link', short: 'next −1', slots: ['armor', 'offhand'], levels: [{ rules: { guardFree: 1 } }] },
+  // (The vigil's card was free as well, and measured far over its band: since 2026-12-20 it costs what it costs.)
+  { id: 'vigil', name: 'the vigil', place: 'suffix', kind: 'link', short: '+1 card', slots: ['armor', 'offhand'], levels: [{ rules: { guardSpare: 1 } }] },
   { id: 'opening', name: 'the opening', place: 'suffix', kind: 'link', short: 'next +3', slots: ['weapon'], levels: [{ rules: { attackEdge: 3 } }] },
-  { id: 'embers', name: 'embers', place: 'suffix', kind: 'link', short: '2nd +Glow', slots: ['weapon', 'charm'], levels: [{ rules: { secondGlow: 1 } }] },
+  { id: 'embers', name: 'embers', place: 'suffix', kind: 'link', short: '2nd +2', slots: ['weapon', 'charm'], levels: [{ rules: { secondEdge: 2 } }] },
   { id: 'reckoning', name: 'the reckoning', place: 'suffix', kind: 'link', short: 'next +5 bl', slots: ['weapon', 'charm'], levels: [{ rules: { skillBrace: 5 } }] },
+  { id: 'wick', name: 'the wick', place: 'suffix', kind: 'link', short: 'next +Glow', slots: ['charm', 'offhand'], levels: [{ rules: { skillWick: 1 } }] },
+  { id: 'riposte', name: 'the riposte', place: 'suffix', kind: 'link', short: 'next parry', slots: ['armor', 'offhand'], levels: [{ rules: { guardParry: 1 } }] },
 ];
 for (const d of defs) {
   Object.freeze(d.slots);
