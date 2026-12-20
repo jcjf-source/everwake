@@ -23,9 +23,10 @@
  * worth, a drain by half of what lands (you block those blows first), an unrested one's second rising at half, and
  * a cinderling's burst against the block you can be counted on for. Stokes
  * that can be stopped are counted at half. A pack is read whole (`packScore`).
- * One that watches you (`watch`) is read as struck and then guarded against
- * with one action every turn (the plain way through it), and a mark it
- * wears (`aspect`) as whole or cracked as the seals stand. One whose phases
+ * One that watches you (`watch`) is met the cheaper of two plain ways: block
+ * first and strike last, so it answers the strike against your block, or
+ * guard with one action and take what it turns on you. A mark it wears
+ * (`aspect`) is read whole or cracked as the seals stand. One whose phases
  * can't be skipped (`staged`) loses what carries past a threshold, and the
  * turn after it, as in the fight.
  * The score is what you would take before it falls, as a share of the
@@ -49,8 +50,10 @@
  *  - **Burn**: what the deck's Burn deals a turn, and none on the fireborn or on stone. Burn keeps the
  *    unrested down too;
  *  - **rarer and honed techniques** count for more than a common one;
- *  - **the rules of gear and relics**: block from Guard and from block cards, Ward to start with, thorns, the
- *    first strike landing twice, more cards or energy a turn, and a card fewer drawn.
+ *  - **the rules of gear and relics**: block from Guard and from block cards, the block or Ward that Guard and
+ *    the Skill add (Lamplit, Rooted, Sigiled, a link's brace; Ward counts for more, as it lasts), Ward to start
+ *    with, thorns, the first strike landing twice, more cards or energy a turn, and a card more or fewer drawn (more
+ *    drawn: a block card in hand more surely, and fewer hands with none).
  * A deck of common techniques, none honed, under no rules reads exactly as it did without one.
  *
  * Simulation only (no DOM).
@@ -104,6 +107,19 @@ const GUARD_SHARE = 0.5;
 /** What a rule that gives a card or an energy more a turn is worth, in actions; and a card fewer drawn. */
 const MORE_ACTION = 0.8;
 const DRAWN_LESS = 0.2;
+/** Ward lasts from turn to turn, so it is worth this much block. */
+const WARD_WORTH = 1.5;
+/** Cards drawn a turn (systems/battle.js BATTLE_HAND), and how much surer of a block card in hand each card more drawn makes you. */
+const HAND = 4;
+const DRAW_SURE = 0.5;
+
+/**
+ * The block a turn's Guard or Skill adds under `rules` (data/relics.js; systems/battle.js): Guard's own, Lamplit's
+ * (Glow is plentiful), Rooted's (the blows worth reading are heavy ones) and its first, a link's brace from the
+ * Skill, and the Ward either gives.
+ */
+const guarding = (r) => (r.guardPlus ?? 0) + (r.guardSpend ?? 0) + (r.guardCharge ?? 0) + (r.guardFirst ?? 0) + (r.skillBrace ?? 0)
+  + WARD_WORTH * ((r.guardWard ?? 0) + (r.skillWard ?? 0));
 
 /**
  * What the estimate reads of a build (the header's **The build**), or null for none. `build`:
@@ -138,11 +154,13 @@ export function buildShape(build, attack) {
     // What its Burn deals a turn: the cards a turn plays, of a deck this size.
     burn: size > 0 ? (BURN_RUN * burn * CARDS_A_TURN) / size : 0,
     worth,
-    block: (rules.blockPlus ?? 0) - (rules.blockLess ?? 0) + GUARD_SHARE * (rules.guardPlus ?? 0),
+    // Block: from block cards, and what Guard or the Skill adds, as block or Ward (gear's riders and links).
+    block: (rules.blockPlus ?? 0) - (rules.blockLess ?? 0) + GUARD_SHARE * guarding(rules),
     ward: rules.startWard ?? 0,
     thorns: rules.thorns ?? 0,
     twin: rules.twinStrike ? 1 : 0,
     actions: MORE_ACTION * ((rules.cardsMore ?? 0) + (rules.energy ?? 0)) - DRAWN_LESS * (rules.drawLess ?? 0),
+    draw: rules.draw ?? 0,
   };
 }
 
@@ -164,6 +182,10 @@ export function threatScore(you, foe) {
   const spell = b?.spells ?? 0;
   const ENERGY = TURN + (b?.actions ?? 0);
   const BLOCK = Math.max(1, CARD_BLOCK + (b?.block ?? 0));
+  // More cards drawn: a block card in hand more surely, and fewer hands with none (`leak`).
+  const drawn = b?.draw ?? 0;
+  const sure = Math.min(BLOCKERS, SURE_BLOCKERS + DRAW_SURE * drawn);
+  const leak = (LEAK * HAND) / (HAND + drawn);
   const deck = 1 + Math.min(MOST_DECK, PER_TECHNIQUE * (b ? Math.max(b.worth, you.techniques ?? 0) : you.techniques ?? 0));
   // A shroud (an elite's affix; a standing stone's own) halves the spells; a step's does for its turn (below).
   const dulls = (t) => (has('shrouded') || t?.id === 'standingStone' || t?.id === 'shrouded' ? 0.5 : 1);
@@ -192,6 +214,16 @@ export function threatScore(you, foe) {
   // You block a blow whole if you can, unless its every turn is such a blow: then one action always strikes.
   const lull = def.pattern.some((s) => s.kind !== 'attack' || through(attack + (s.more ?? 0)) * (s.hits ?? 1) <= (ENERGY - 1) * BLOCK);
   const most = lull ? BLOCKERS : ENERGY - 1;
+  // The most block a turn puts up against a blow (as below: a third block card counts for half).
+  const wall = () => Math.min(most, sure) * BLOCK + Math.max(0, most - sure) * BLOCK * 0.5;
+  // One that watches you answers the last thing you do (systems/battle.js `turnTo`). The plain way through is the
+  // cheaper of two: block first and strike last, so it answers the strike and your block meets it; or guard with one
+  // action and take what it turns on you.
+  const leftOf = (s) => {
+    const blow = through(attack + (s.on === 'block' ? s.by * BLOCK : 0) + (s.more ?? 0) - (s.less ?? 0)) * (s.hits ?? 1);
+    return s.past ? blow : Math.max(blow * leak, blow - wall());
+  };
+  const watched = (w) => (leftOf(w.answers.strike) <= leftOf(w.answers.guard) ? w.answers.strike : w.answers.guard);
   let at = 0; // where it is in its pattern
   let thrown = false;
   for (let turn = 0; turn < MOST_TURNS; turn++) {
@@ -199,7 +231,7 @@ export function threatScore(you, foe) {
     const phase = phaseOf(def, Math.min(maxHealth, health), maxHealth);
     const shown = pattern[at % pattern.length];
     const cracked = !!shown.aspect && !!foe.cracked?.includes(shown.aspect);
-    const step = thrown ? THROWN : shown.kind === 'watch' ? shown.answers.guard : cracked ? { ...shown, ...shown.crack } : shown;
+    const step = thrown ? THROWN : shown.kind === 'watch' ? watched(shown) : cracked ? { ...shown, ...shown.crack } : shown;
     trait = traitNow(foe.type, { aspect: shown.aspect, cracked, shroud: step.shroud });
     if (!thrown && !step.stays) at += 1; // (Thrown off its feet, its pattern waits for it.)
     thrown = false;
@@ -219,10 +251,10 @@ export function threatScore(you, foe) {
     strikes -= blockers;
     // (A hand rarely holds a third block card: it counts for half.)
     // (Against a pack, each of them meets only its share of your block: some of the blows are stopped by felling or stopping who deals them.)
-    const blocked = step.past ? 0 : (Math.min(blockers, SURE_BLOCKERS) * BLOCK + Math.max(0, blockers - SURE_BLOCKERS) * BLOCK * 0.5) / share;
+    const blocked = step.past ? 0 : (Math.min(blockers, sure) * BLOCK + Math.max(0, blockers - sure) * BLOCK * 0.5) / share;
     const past = Math.max(0, coming - blocked);
     if (step.breaks && coming > 0 && blocked >= step.breaks) thrown = true;
-    let hurt = coming > 0 ? Math.max(coming * LEAK, past) : 0;
+    let hurt = coming > 0 ? Math.max(coming * leak, past) : 0;
     // A bleeding bite takes hold when some of it gets past your block, which now and then it does.
     if (coming > 0 && step.bleed) hurt += step.bleed * 1.5 * (past > 0 ? 1 : 0.35);
     // What it lays on you, as health: it takes hold when some of the blow gets past, or always from a wait.
@@ -236,7 +268,7 @@ export function threatScore(you, foe) {
       const answer = through(attack - (step.less ?? 0));
       // (A spell is not answered: the spells' share of the turn is cast as on any other, and the stance answers the rest.)
       strikes = 1 + spell * (strikes - 1);
-      hurt += Math.max(answer * LEAK, answer - (ENERGY - 1) * BLOCK) * (1 - spell);
+      hurt += Math.max(answer * leak, answer - (ENERGY - 1) * BLOCK) * (1 - spell);
     }
     // A vengeful one answers every strike; some of yours go round it (spells, reach) or land behind block.
     if (has('vengeful')) hurt += through(Math.ceil(attack * AFFIXES.vengeful.share)) * strikes * 0.25 * (1 - spell);

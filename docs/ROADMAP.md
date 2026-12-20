@@ -372,6 +372,10 @@ Started from play: the wanderer is very strong early, the cave and ruin loop of 
 ## Coming home by waystone (2026-12-20)
 - [x] Show the stone opening after a successful hold and name the sanctuary before the report appears. Save the return immediately, allow a tap or key to skip and show a still with reduced motion.
 
+## The threat word for a finished deck (2026-12-20)
+- [x] Read the Stair-warden's last watch the way it is played, the block that Guard and the Skill add, and a card more drawn, so a wanderer who can beat the Warden no longer sees it as beyond them. Keep the lab's fit, and check against the wanderers who really reach it.
+- [ ] Play it: whether "dangerous" and "beyond" on the stair match how the Warden feels by hand.
+
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.
 2. Work only on the selected task and its necessary dependencies. If a dependency is missing, stop and report it rather than building unrelated features.

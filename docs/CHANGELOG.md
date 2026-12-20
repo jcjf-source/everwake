@@ -5,12 +5,22 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The threat word reads a finished deck
+Every wanderer who reached the new Stair-warden saw it as beyond them, though they won about 4 fights in 5. The sim's bots go by that word, so none set out for the stair.
+- **Its last watch is read the way it is played.** The word assumed you guard against the watch every turn, which the Warden turns on you, past block, every time. It now assumes you block first and strike last, so the hammer meets your block, unless guarding would cost less. Only the Warden watches.
+- **The block that Guard and the Skill add is counted,** as Guard's own was: Lamplit, Rooted, a first Guard's, a link's brace from the Skill, and the Ward from Sigiled and Guard. Ward counts for half as much again, because it lasts.
+- **A card more drawn counts:** a block card is in hand more surely, and fewer hands have none.
+- Against the 23 wanderers who really reached the Warden, scores fell from 2.9–5.6 (all "beyond") to 0.55–2.3. 16 of 23 now read the word their fight's real cost deserves (14 before). Every miss is one word too hard but one, which reads "beyond" for a fight that cost under half its health.
+- The battle lab's fit is unchanged: 358 of 515 fights read right, as before. Its decks carry none of these rules.
+- `node tools/sim/warden.mjs` now prints each arrival's score and word beside what the fight cost.
+- **The bots set out for the stair again** (10 runs × 25 expeditions each): greedy opens it in 4 of 10 runs, from expedition 21 (median), and wins all 4 Warden fights; the rusher in 7 of 10, from expedition 18, winning 7 of 9 and fleeing 2. Before this, neither tried.
+
 ### The Stair-warden asks for a finished deck
 A full sim showed every bot that reached the Warden beating it, in 4 to 6 rounds, untouched: by then a wanderer has a finished deck, and most carry the Standing Stone, so their block piled up past anything it could hit for.
 - **It is unbowed.** It loses no more than 20 health a round, however hard you hit, and no block outlasts a round against it, Standing Stone or not. A chip on its plate says how much more it can lose this round.
 - **It is stronger:** 320 health (was 220) and attack 23 (was 13), still more with the Wake.
 - Against the decks the sim's wanderers really bring to it, they win about 4 fights in 5, with about half their health and two potions gone, and fewer the later in the Wake they come. A mid-game deck no longer beats it.
-- **Known gap:** the threat word before the fight still reads it as beyond a finished deck, and the sim's bots go by that word, so for now they don't set out for the stair. To be recalibrated next.
+- **Known gap (fixed in "The threat word reads a finished deck", above):** the threat word before the fight read it as beyond a finished deck, and the sim's bots go by that word, so they didn't set out for the stair.
 - For the sim: the expedition sim keeps what each wanderer brought to the Warden, `node tools/sim/warden.mjs full.json` fights those wanderers again, and the battle lab's `--only <enemy>` plays one enemy's rows.
 
 ### The affix pool's holes (from the loot panel)
