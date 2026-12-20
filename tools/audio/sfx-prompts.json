@@ -257,9 +257,9 @@
     "prompt": "Close-up outdoor foraging foley in a quiet forest: gloved hands briskly pluck fresh wild herbs and snap dry twigs into a leather satchel right at the start of frame. Sound design ONLY: immediate crisp leaf rustle, clean woody stem snap, and tactile satchel tuck. Zero birds, zero wind, zero voices, zero music."
   },
   "sight": {
-    "maxDur": 1.1,
-    "fadeOut": 0.28,
-    "prompt": "Quiet misty northern hills at dawn: ancient stone ruins appear far on the skyline as soft light catches a distant bell. Atmospheric sound design ONLY: immediately at 0 seconds two clear, delicate resonant silver-bronze bell notes a fifth apart ring softly and bloom into misty open air. Zero voices, zero drums."
+    "maxDur": 0.45,
+    "fadeOut": 0.15,
+    "prompt": "Close-up of a weathered leather field journal on a quiet moss-covered rock: a traveller spots a landmark in the mist and makes a tiny quick mark. Minimalist understated sound design ONLY: immediately at 0 seconds a single tiny, soft, muted wooden marimba tap paired with a faint gentle breeze-like glass click, very small, short, quiet and delicate, decaying quickly in under half a second. No bells, no dinner bell, no loud ringing, no sustain, zero voices, zero drums."
   },
   "insight": {
     "maxDur": 1.3,

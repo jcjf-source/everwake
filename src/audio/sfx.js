@@ -149,7 +149,7 @@ const SAMPLE_GAINS = Object.freeze({
   stepSoft: 0.42,
   stepHard: 0.4,
   stepWet: 0.45,
-  sight: 0.74,
+  sight: 0.5,
   insight: 0.78,
   // The howl starts over the fading scent warning, 700 ms into it.
   hound: 0.84,
@@ -400,8 +400,8 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
     caveOut(t) { hiss('bandpass', 420, 2600, t, 0.5, 0.06, 0.8); tone('sine', 587, 587, t + 0.18, 0.5, 0.05); tone('sine', 880, 880, t + 0.26, 0.6, 0.035); },
     // Gathering: two rustles and a small pluck.
     gather(t) { hiss('highpass', 2600, 4400, t, 0.08, 0.1); hiss('highpass', 3000, 5200, t + 0.09, 0.07, 0.08); tone('triangle', 392, 440, t + 0.05, 0.12, 0.05); },
-    // A site on the skyline: two bell notes, a fifth apart, left to ring.
-    sight(t) { tone('sine', 587, 587, t, 0.55, 0.1); tone('sine', 880, 880, t + 0.11, 0.7, 0.08); tone('triangle', 1760, 1760, t + 0.11, 0.3, 0.015); },
+    // A site spotted: a small, quiet two-note wooden/glass tick, brief and understated.
+    sight(t) { tone('triangle', 587, 587, t, 0.12, 0.055); tone('sine', 880, 880, t + 0.055, 0.18, 0.045); },
     // Insight: a bright bell above a softer octave, resolving the notes of a sighting.
     insight(t) {
       tone('sine', 1175, 1175, t, 0.85, 0.115);

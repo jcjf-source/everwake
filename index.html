@@ -448,6 +448,7 @@
     </noscript>
   </main>
 
+  <div id="frame-meter" aria-hidden="true" hidden></div>
   <dialog id="world-dialog" class="world-dialog" aria-labelledby="world-dialog-title">
     <form id="world-form" class="world-dialog__form" method="dialog" novalidate>
       <header class="world-dialog__head">
@@ -496,6 +497,11 @@
           <button type="button" class="hud-button hud-button--small" data-quality="low" aria-pressed="false"
                   title="No shadows, minimal shaders and 12–15 fps effects for older phones">Low</button>
         </div>
+      </div>
+      <div class="setting-row">
+        <span class="setting-row__label" id="fps-label">Show map FPS</span>
+        <button type="button" id="fps-toggle" class="hud-button hud-button--toggle" aria-pressed="false" aria-labelledby="fps-label"
+                title="Show the map renderer, graphics quality, frame rate and frame timing">Off</button>
       </div>
       <div class="setting-row">
         <span class="setting-row__label" id="teach-label">Teaching</span>
