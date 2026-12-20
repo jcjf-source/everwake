@@ -50,9 +50,9 @@ export function createCrossingVeil(dialog, { motion = true } = {}) {
       const ms = t().waystone;
       dialog.style.setProperty('--waystone-ms', `${ms}ms`);
       dialog.dataset.phase = 'waystone';
-      dialog.showModal();
+      if (!dialog.open) dialog.showModal();
       await hold(ms);
-      dialog.close();
+      if (dialog.open) dialog.close();
     },
     /** Fade to black over whatever is up; resolves once the screen is black. */
     async cover(text, { kicker: over = '', sub: under = '' } = {}) {

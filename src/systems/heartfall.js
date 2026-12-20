@@ -145,7 +145,7 @@ function catchPlayer(game, w) {
 export function createHeartfallReaction() {
   return function heartfall(game) {
     const c = carriedHeart(game);
-    if (!c || c.rings === null || game.battle) return undefined;
+    if (!c || c.rings === null || game.player.health <= 0 || game.battle) return undefined;
     const events = [];
     if (c.rings < HEARTFALL.maxRings) {
       c.rings += 1;

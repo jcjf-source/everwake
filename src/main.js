@@ -79,7 +79,7 @@ async function boot() {
     itemText,
     { createInventoryPanel },
     { buyUpgrade, upgradeView },
-    { lastReport, returnYield },
+    { lastReport, returnYield, terrainSightOf },
     expeditionText,
     { parseSave, gameSummary },
     saveSlot,
@@ -442,6 +442,8 @@ async function boot() {
     }
   }
   const tiltLayers = tilted && !gl ? tiltArt.createTiltLayers(canvas) : null;
+  const meter = params.getAll('debug').includes('fps')
+    ? (await import('./ui/frameMeter.js')).createFrameMeter(quality, gl ? 'GL' : '2D') : null;
   /** What the moving layers redraw from between full frames (tiltRenderer.drawTiltAmbient). */
   let tiltScene = null;
 
@@ -701,13 +703,26 @@ async function boot() {
   };
   // The same for the map's own repaints, each place worked out once: a frame asks after every hex in view, some several
   // times, and a drag is nothing but frames. Forgotten whenever something may have changed (an action, a refresh, another game).
-  const poisDrawn = new Map();
-  const poiDrawn = (h) => {
-    const key = h.q * 65536 + h.r;
-    let s = poisDrawn.get(key);
-    if (s === undefined) poisDrawn.set(key, s = poiInfo(h));
-    return s;
-  };
+  const lookups = [];
+  function forMap(read) {
+    const cache = new Map();
+    lookups.push(cache);
+    return (h) => {
+      const key = h.q * 65536 + h.r;
+      let s = cache.get(key);
+      if (s === undefined) cache.set(key, s = read(h));
+      return s;
+    };
+  }
+  const poiDrawn = forMap(poiInfo);
+  const nodeDrawn = forMap(nodeInfo);
+  const anomalyDrawn = forMap((h) => anomalies.knownAnomalyAt(game, h));
+  let drawnEnemies = null;
+  let drawnSites = null;
+  function clearMapLookups() {
+    for (const cache of lookups) cache.clear();
+    drawnEnemies = drawnSites = null;
+  }
   /** A site sighted from afar whose ground is not mapped yet (W05): its POI state, or null. */
   const sightedInfo = (h) => (h && memory.isSighted(h) && !memory.isKnown(h) ? poiState(game, h) : null);
   const sightedAt = (h) => sightedInfo(h) ?? songText.wonderName(game, h);
@@ -716,20 +731,15 @@ async function boot() {
     return name ? [name, 'Wildsong', route].filter(Boolean).join(' · ') : poiText.describeSightedSite(sightedInfo(h), route);
   };
   /** Every such site, for the renderers (a few dozen at most). */
-  const sightedSites = () => memory.sightedHexes().map(sightedInfo).filter(Boolean);
+  const sightedSites = () => drawnSites ??= memory.sightedHexes().map(sightedInfo).filter(Boolean);
   // Enemies are mobile: known only while their hex is in sight.
   const enemyInfo = (h) => (h && memory.isVisible(h) ? game.enemies.at(h) : null);
   const { threatOf } = await import('./systems/threat.js');
   const enemyNoteFor = (h) => { const e = enemyInfo(h); return e ? enemyText.enemyNote(e, enemyIntent(game, e), threatOf(game, e)) : ''; };
-  const TERRAIN_TACTICS = Object.freeze({
-    forest: ' · cover (+2 Ward in battle)',
-    denseForest: ' · deep cover (+4 Ward in battle, −1 sight)',
-    hills: ' · high ground (+1 sight, +1 opening energy)',
-    mountains: ' · peak (+2 sight, +1 opening energy)',
-  });
-  const terrainNoteFor = (h) => (h && memory.isKnown(h) ? TERRAIN_TACTICS[world.tileAt(h)?.terrain] ?? '' : '');
+  const { createFieldNote, fieldNote, terrainNote } = await import('./ui/fieldNote.js');
+  const terrainNoteFor = (h) => (h && memory.isKnown(h)
+    ? terrainNote(battleFlow.terrainBattleRules(world, h), terrainSightOf(game, h)) : '');
   const noteFor = (h) => terrainNoteFor(h) + gatherText.nodeNote(nodeInfo(h)) + poiText.poiNote(poiInfo(h)) + songText.wonderNote(game, h) + enemyNoteFor(h);
-  const { createFieldNote, fieldNote } = await import('./ui/fieldNote.js');
   const notes = createFieldNote(document.getElementById('field-note'), (h) => {
     if (falling || crossingCave || travel.active) return null;
     if (game.interior) {
@@ -744,8 +754,8 @@ async function boot() {
     });
   });
   /** Enemies in sight, as the renderer draws them. */
-  const visibleEnemies = () => game.enemies.list
-    .filter((e) => e.health > 0 && !inKeep(e) && memory.isVisible(e.position))
+  const visibleEnemies = () => drawnEnemies ??= game.enemies.list
+    .filter((e) => e.health > 0 && memory.isVisible(e.position) && !inKeep(e))
     .map((e) => ({ id: e.id, position: e.position, type: e.type, health: e.health, maxHealth: e.maxHealth, intent: enemyIntent(game, e), elite: enemyText.rankId(e.elite) }));
   // What can be done right here (ui/contextActions.js): combat, consumables,
   // POIs, then resource nodes in reach; nothing while travelling.
@@ -781,11 +791,11 @@ async function boot() {
     const known = [];
     for (const h of cells) {
       if (!memory.isKnown(h)) continue;
-      const f = anomalies.knownAnomalyAt(game, h);
+      const f = anomalyDrawn(h);
       if (f) known.push({ at: h, kind: f.kind, dir: f.dir });
     }
     const shimmers = world.anomalies
-      .filter((f) => (memory.isKnown(f.heart) || memory.isSighted(f.heart)) && !anomalies.knownAnomalyAt(game, f.heart))
+      .filter((f) => (memory.isKnown(f.heart) || memory.isSighted(f.heart)) && !anomalyDrawn(f.heart))
       .map((f) => ({ at: f.heart }));
     // Heartfall: the waking ground of the Heart carried, and the ring it takes next turn (seen or not: it is behind you).
     const w = anomalies.wakingOf(game);
@@ -914,7 +924,7 @@ async function boot() {
   function act(action) {
     const was = { kept: keptCount(), inBattle: !!game.battle, active: game.expedition?.status === 'active', gear: gearNews.gearCounts(game.player.inventory) };
     const result = turns.perform(game, action);
-    poisDrawn.clear();
+    clearMapLookups();
     lastEvents = result.ok ? result.events : [];
     if (lastEvents.some((e) => e.type === 'wakeBand')) bandCrossed = true;
     feelWakestorm(lastEvents);
@@ -1090,7 +1100,7 @@ async function boot() {
         route,
         noWay: ui.noWay,
         fog: sp.memory,
-        nodeAt: cave ? NOTHING : nodeInfo,
+        nodeAt: cave ? NOTHING : nodeDrawn,
         poiAt: cave ? NOTHING : poiDrawn,
         sighted: cave ? [] : sightedSites(),
         wonders, hind,
@@ -1135,6 +1145,7 @@ async function boot() {
       const eyesWait = drawInteriorEyes(ctx, view, cave && !game.battle ? insideEyes : [], { now, motion, from: at, place: cave ? `${game.interior.at.q},${game.interior.at.r}` : null });
       clearTimeout(eyesTimer);
       if (eyesWait !== null) eyesTimer = setTimeout(() => surface.requestRepaint(), eyesWait);
+      if (meter) atFrameEnd(meter);
     },
     report,
     { maxDpr: () => quality.profile.overlayMaxDpr },
@@ -1231,9 +1242,10 @@ async function boot() {
       if ((doAmbient || doSky) && !document.querySelector('dialog[open]')) {
         const t0 = performance.now();
         try {
-          if (doAmbient) {
+          if (doAmbient && (gl || tiltArt?.tiltSceneMoves(tiltScene))) {
             if (gl) gl.render(now / 1000, gl.hasWeather ? weatherRenderState(now) : null);
-            else if (tiltArt?.tiltSceneMoves(tiltScene)) tiltArt.drawTiltAmbient(tiltLayers, tiltScene, now / 1000);
+            else tiltArt.drawTiltAmbient(tiltLayers, tiltScene, now / 1000);
+            if (meter) atFrameEnd(meter);
           }
           if (doSky) {
             // Paint synchronously in this same rAF so the compositor never wakes twice per cycle.
@@ -1841,7 +1853,7 @@ async function boot() {
 
   function refresh() {
     notes.clear();
-    poisDrawn.clear();
+    clearMapLookups();
     aheadOf();
     syncSpace();
     markInside();
@@ -2232,7 +2244,9 @@ async function boot() {
           // Already next to the node (the approach hex is where you stand).
           ui.travelTarget = null;
           ui.towards = null;
-          readoutText = gatherText.describeInReach(labelOf(action.preview.target), nodeInfo(action.preview.target));
+          ui.hunt = null;
+          const node = action.preview.target && nodeInfo(action.preview.target);
+          if (node) readoutText = gatherText.describeInReach(labelOf(action.preview.target), node);
           break;
         }
         followHeld = false;
@@ -2785,7 +2799,7 @@ async function boot() {
       } : null),
       onAct(a) {
         const result = act(battleFlow.fromBattleAction(a));
-        if (!result.ok) return battleText.describeBattleRefused(result.reason);
+        if (!result.ok) return battleText.describeBattleRefused(result.reason, battleFlow.fightTermsOf(game));
         const shown = clockText.describeEvents(lastEvents);
         readoutText = shown;
         const ended = !game.battle;
@@ -2904,7 +2918,7 @@ async function boot() {
     travel.stop({ silent: true });
     battlePanel.close();
     useGame(next);
-    poisDrawn.clear();
+    clearMapLookups();
     freshWorld = false; // (saved below: from now on a new world replaces it)
     writeSeedToUrl(world.seed);
     worldPanel.showSeed(world.seed);

@@ -70,7 +70,8 @@ import { WAKE_UNITS } from './wake.js';
 import { restoreMapMemory, SIGHT_RADIUS } from '../world/mapMemory.js';
 import { restoreWorldChanges } from '../world/worldChanges.js';
 import { restoreJournal } from './journal.js';
-import { restoreEnemies } from './enemies.js';
+import { inSanctuaryWard, restoreEnemies } from './enemies.js';
+import { SANCTUARY_RECOVERY } from './combat.js';
 import { createPlayer } from '../entities/player.js';
 import { createInventory } from './inventory.js';
 import { SLOTS, slotOf, itemDef } from '../data/items.js';
@@ -424,6 +425,17 @@ function restore(data, radius, makeWorld) {
   }
   // (After the scene and the inside: a battle is fought on the scene's terms and the hex's, systems/battleFlow.js fightTermsOf.)
   if (battle) {
+    // Older saves could heal the map player just after a challenge started.
+    // Resume with the health the fight used, only for that logged recovery.
+    const hp = battle.player().health;
+    if (battle.turn() === 1 && player.health > hp && inSanctuaryWard(world, player.position)) {
+      const start = game.log.findLastIndex((e) => e.type === 'battleStarted');
+      const amount = Math.min(SANCTUARY_RECOVERY, player.maxHealth - hp);
+      if (start >= 0 && player.health === hp + amount && game.log.slice(start + 1).some((e) =>
+        e.type === 'recovered' && e.amount === amount && e.health === player.health && e.maxHealth === player.maxHealth)) {
+        player.health = hp;
+      }
+    }
     const misfit = battleFitProblem(battle, game);
     if (misfit) return fail(misfit);
   }

@@ -56,11 +56,16 @@ export function shelterAt(game, h) {
   return type && WAKESTORM.shelters.includes(type) ? type : null;
 }
 
+/** The shelter of the place the wanderer is inside (even if entered from beside it), or null on the map. */
+const insideShelter = (game) => (game.interior ? (game.world.poiAt?.(game.interior.at)?.type ?? 'cave') : null);
+
 /**
  * The nearest shelter over mapped, walkable ground, within `limit` steps:
  * `{ steps, at, kind }` (steps 0: you are in one), or null.
  */
 export function nearestShelter(game, limit = 40) {
+  const inside = insideShelter(game);
+  if (inside) return { steps: 0, at: { q: game.interior.at.q, r: game.interior.at.r }, kind: inside };
   const ground = groundOf(game);
   const from = game.player.position;
   const seen = new Set([hexKey(from)]);
@@ -94,7 +99,7 @@ export function wakestormOf(game) {
 function strike(game) {
   const x = game.expedition;
   const p = game.player;
-  const shelter = shelterAt(game, p.position);
+  const shelter = insideShelter(game) ?? shelterAt(game, p.position);
   let killed = 0;
   for (const e of game.enemies?.list ?? []) {
     if (!e.transient || e.health <= 0 || isHound(game, e)) continue;
@@ -120,7 +125,7 @@ function strike(game) {
 export function createWakestormReaction() {
   return function wakestorm(game) {
     const x = game.expedition;
-    if (!x || x.status !== 'active') return undefined;
+    if (!x || x.status !== 'active' || game.player.health <= 0) return undefined;
     if (!x.wakestorm) {
       if (game.battle || x.wake < wakestormThreshold(game)) return undefined;
       x.wakestorm = { left: WAKESTORM.warn, struck: false };

@@ -23,6 +23,7 @@
     "sim:cards": "node --import ./tools/sim/overrides.mjs tools/sim/cards.mjs",
     "sim:power": "node --import ./tools/sim/overrides.mjs tools/sim/power.mjs",
     "sim:holds": "node --import ./tools/sim/overrides.mjs tools/sim/holds.mjs",
+    "sim:keepers": "node --import ./tools/sim/overrides.mjs tools/sim/keepers.mjs",
     "fuzz": "node tools/sim/fuzz.mjs",
     "pack:figures": "node tools/pack-figures.mjs"
   },

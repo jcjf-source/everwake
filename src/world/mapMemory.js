@@ -30,7 +30,7 @@
  *
  * Simulation only: no rendering or DOM.
  */
-import { hexDistance, hexesInRange } from './hex.js';
+import { hexDistance, hexesInRange, inHexGrid } from './hex.js';
 
 export const FOG = Object.freeze({ UNKNOWN: 0, REMEMBERED: 1, VISIBLE: 2 });
 
@@ -66,7 +66,7 @@ export function createMapMemory(radius) {
   /** Counts every change to what is known or in sight, so a renderer can tell when its picture of the fog is stale. Not saved. */
   let revision = 0;
 
-  const inMap = (h) => !!h && Number.isInteger(h.q) && Number.isInteger(h.r) && hexDistance(h, ORIGIN) <= radius;
+  const inMap = (h) => inHexGrid(h, radius);
   const indexOf = (h) => (h.r + radius) * span + (h.q + radius);
 
   function stateAt(h) {
@@ -316,8 +316,10 @@ export function canSee(memory, entity) {
   return entity.kind === 'landmark' ? memory.isKnown(entity.at) : memory.isVisible(entity.at);
 }
 
-/** Dense indices of every map hex, row by row (the bitset order). */
+// Saving and verifying a save both need this row order. Keep only the last radius.
+let lastOrder = null;
 function cellOrder(radius) {
+  if (lastOrder && lastOrder.radius === radius) return lastOrder.cells;
   const span = 2 * radius + 1;
   const out = [];
   for (let r = -radius; r <= radius; r++) {
@@ -325,6 +327,7 @@ function cellOrder(radius) {
       out.push((r + radius) * span + (q + radius));
     }
   }
+  lastOrder = { radius, cells: out };
   return out;
 }
 

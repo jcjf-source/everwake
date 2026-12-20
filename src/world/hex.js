@@ -73,6 +73,14 @@ export function cubeToAxial(c) {
   return hex(c.x, c.z);
 }
 
+/** Integer cell inside an origin-centred hex grid. All three cube coordinates must fit. */
+export function inHexGrid(h, radius) {
+  if (!h) return false;
+  const { q, r } = h;
+  return Number.isInteger(q) && Number.isInteger(r)
+    && Math.abs(q) <= radius && Math.abs(r) <= radius && Math.abs(q + r) <= radius;
+}
+
 /** Number of steps between two hexes. */
 export function hexDistance(a, b) {
   const dq = a.q - b.q;

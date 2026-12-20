@@ -176,6 +176,7 @@ test('an attack on the Listen turn and a saved fight leave the snow echoes on th
   let g = createGame(world);
   // (The seals broken, so the wolf is a plain one: sealed ground is tests/sealedGround.test.js's.)
   for (const k of keepersOf(g)) k.health = 0;
+  g.progress.quests = ['keeper'];
   const w = at('palereach', 1);
   g.progress.wonders = [at(w.country).id];
   stand(g, w.at);

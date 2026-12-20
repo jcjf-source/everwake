@@ -1170,9 +1170,9 @@ function deadfall(cleared) {
   if (cleared) {
     return [
       scrape(0.145, 0.12),
-      part(box(0.068, 0.011, 0.02, -0.04, 0.01, 0.03, { spin: 0.45 }), cut),
-      part(box(0.052, 0.01, 0.016, 0.05, 0.009, -0.02, { spin: -0.65 }), barkMid),
-      part(box(0.04, 0.008, 0.014, 0.01, 0.008, 0.06, { spin: 1.1 }), cut),
+      part(box(0.068, 0.011, 0.02, -0.04, 0.01, 0.03, 0.45), cut),
+      part(box(0.052, 0.01, 0.016, 0.05, 0.009, -0.02, -0.65), barkMid),
+      part(box(0.04, 0.008, 0.014, 0.01, 0.008, 0.06, 1.1), cut),
     ];
   }
   const log = (r, len, x, y, z, spin, c) => part(cyl(r, r * 0.94, len, x, y, z, { seg: 7, rz: PI / 2, spin }), c);

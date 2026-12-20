@@ -7,10 +7,11 @@ import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { startSession } from './cdp.mjs';
 import { createGame } from '../../src/core/game.js';
+import { ENEMY_TYPES } from '../../src/data/enemies.js';
 import { WORLD } from '../../src/data/expeditionTuning.js';
 import { SIGHT_RADIUS } from '../../src/world/mapMemory.js';
 import { createWorld } from '../../src/world/world.js';
-import { keepersOf } from '../../src/systems/keepers.js';
+import { keepersOf, woundedHealth } from '../../src/systems/keepers.js';
 import { serializeGame } from '../../src/systems/persistence.js';
 import { SAVE_KEY } from '../../src/systems/saveSlot.js';
 
@@ -140,6 +141,15 @@ try {
   await enter('thorn', 0, false, phone);
   await press('#hall-back', true);
   await check("!document.querySelector('dialog[open]')");
+  // Late events after the hall has closed must be harmless, even before the next visit.
+  await s.ev(`(() => {
+    document.querySelector('#keeper-hall').dispatchEvent(new Event('cancel', { cancelable: true }));
+    document.querySelector('#hall-back').click();
+    document.querySelector('#hall-pack').click();
+  })()`);
+  await s.frame();
+  assert.deepEqual(s.logs.filter(l => l.startsWith('EXC ')), []);
+  assert.equal(await s.ev("!!document.querySelector('dialog[open]')"), false);
   assert.equal(await save('clock.turn'), 38);
   await press('#place-action button', true);
   await press('#hall-advance', true);
@@ -153,11 +163,12 @@ try {
   await key('Escape', 27);
   await check("!document.querySelector('dialog[open]')");
   assert.equal(await save('scene'), null);
+  const fullHealth = ENEMY_TYPES.stairWarden.health;
   await enter('stair', 2, true, desktop);
-  assert.match(await text('#hall-foe'), /220 HP/);
+  assert.match(await text('#hall-foe'), new RegExp(`\\b${fullHealth} HP\\b`));
   await challenge('stair', desktop, true);
   await enter('stair', 3, false, phone);
-  assert.match(await text('#hall-foe'), /176 HP/);
+  assert.match(await text('#hall-foe'), new RegExp(`\\b${woundedHealth(fullHealth)} HP\\b`));
   await challenge('wounded', phone, false);
   assert.deepEqual(s.logs.filter(l => /^(EXC|error|LOG error)/.test(l)), []);
 } catch (err) {

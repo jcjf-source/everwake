@@ -252,7 +252,7 @@ test('Unbowed: it loses at most so much a round, from every source, and no block
   assert.ok(Number.isSafeInteger(most) && most > 0);
   const b = fight({ player: { attack: 900, cards: { slash: 4 } }, rules: { ...NO_RULES, keepBlock: true } });
   assert.equal(battleText.enemyTags(foe(b)).find((t) => t.startsWith('Unbowed')), `Unbowed ${most}`);
-  assert.match(battleText.tagNote(`Unbowed ${most}`), new RegExp(`no more than ${most} health a round`));
+  assert.match(battleText.tagNote(`Unbowed ${most}`), /loses only so much health a round/);
   const r = strike(b);
   assert.equal(foe(b).health, W.health - most, 'the rest is lost');
   assert.deepEqual([of(r, 'battleStrike')[0].damage, of(r, 'battleStrike')[0].unbowed], [most, true]);
@@ -264,6 +264,51 @@ test('Unbowed: it loses at most so much a round, from every source, and no block
   assert.equal(b.player().block, 0);
   strike(b);
   assert.equal(foe(b).health, W.health - 2 * most);
+});
+
+test('reaching Unbowed exactly grants Rage once and explains subsequent zero damage', () => {
+  const b = createBattle({ seedNumber: 4242, origin: O, player: you({ attack: 13, cards: { slash: 4 } }), enemies: [{ id: 1, type: 'thornKeeper', home: hex(5, 3) }] });
+  const K = ENEMY_TYPES.thornKeeper;
+  strike(b); // 12, leaving exactly 13 for Slash.
+  const exact = play(b, 'slash');
+  assert.equal(foe(b).hurt, K.unbowed);
+  assert.deepEqual(of(exact, 'battleEnemyRoar').map((e) => e.rage), [K.unbowedRage]);
+  const loaded = restoreBattle(b.serialize(), 4242).battle;
+  const preview = loaded.preview(cardOf(loaded, 'slash')).foes[1];
+  assert.equal(preview.damage, 0);
+  assert.equal(battleText.sumLine(preview), '14 − 1 armour − 13 Unbowed');
+  assert.match(battleText.battleHandButtons(loaded)[cardOf(loaded, 'slash').index].label, /Unbowed prevents 13 damage/);
+  assert.equal(of(play(loaded, 'slash'), 'battleEnemyRoar').length, 0);
+  assert.equal(foe(loaded).rage, K.unbowedRage);
+});
+
+test('the Attack breakdown includes only the damage prevented by Unbowed after armour', () => {
+  const b = createBattle({ seedNumber: 4242, origin: O, player: you({ attack: 14, cards: { slash: 4 } }), enemies: [{ id: 1, type: 'thornKeeper', home: hex(5, 3) }] });
+  play(b, 'slash');
+  const attack = battleText.battleAttackButton(b);
+  assert.equal(attack.damage, 11);
+  assert.equal(attack.sum, '14 − 1 armour − 2 Unbowed');
+});
+
+test('a keeper held to its cap digs in, once a round, and hits harder for the rest of the fight', () => {
+  for (const type of ['stoneKeeper', 'thornKeeper', 'ironKeeper']) {
+    const K = ENEMY_TYPES[type];
+    assert.ok(K.unbowed > 0 && K.unbowedRage > 0, type);
+    const b = createBattle({ seedNumber: 4242, origin: O, player: you({ attack: 900, cards: { slash: 4 } }), enemies: [{ id: 1, type, home: hex(5, 3) }] });
+    const rage = foe(b).rage;
+    const r = strike(b);
+    assert.equal(foe(b).health, K.health - K.unbowed, `${type}: held to its cap`);
+    assert.deepEqual(of(r, 'battleEnemyRoar').map((e) => [e.trait, e.rage, e.total]), [['unbowed', K.unbowedRage, rage + K.unbowedRage]], type);
+    assert.match(battleText.describeBattleEvent(of(r, 'battleEnemyRoar')[0]), /digs in: \+\d+ attack/);
+    // Nothing more this round, and no more Rage for it.
+    assert.equal(of(play(b, 'slash'), 'battleEnemyRoar').length, 0, `${type}: once a round`);
+    assert.equal(foe(b).rage, rage + K.unbowedRage);
+  }
+  // A blow that leaves it short of its cap: no Rage.
+  const b = createBattle({ seedNumber: 4242, origin: O, player: you({ attack: 5 }), enemies: [{ id: 1, type: 'thornKeeper', home: hex(5, 3) }] });
+  assert.equal(of(strike(b), 'battleEnemyRoar').length, 0);
+  // The Stair-warden is unbowed but never digs in.
+  assert.equal(W.unbowedRage, undefined);
 });
 
 test('a country’s lord keeps its two phases as they were: nothing stops at a threshold, and what it shows is carried out', () => {

@@ -48,6 +48,20 @@ test('the terms a hex inside sets: a cave is dark, a lit lamp lifts it, the narr
   for (const id of ['narrow', 'vault', 'lit']) assert.ok(BATTLE_MODIFIERS[id].about.length > 20);
 });
 
+test('a lit lamp restores the full cave hand and grants one extra starting Glow', () => {
+  const fight = (hexTerms) => createBattle({
+    seedNumber: 7, origin: hex(0, 0), rules: { ...NO_RULES, halfHeal: [], ...termRules(insideTerms(hexTerms)) },
+    player: { health: 60, maxHealth: 60, attack: 4, defense: 0, cards: { slash: 6 }, pack: {} },
+    enemies: [{ id: 1, type: 'wolf', home: hex(1, 0) }],
+  });
+  const plain = fight({ kind: 'ruin' });
+  const dark = fight({ kind: 'cave' });
+  const lit = fight({ kind: 'cave', lit: true });
+  assert.equal(dark.hand().length, plain.hand().length - 1);
+  assert.equal(lit.hand().length, plain.hand().length);
+  assert.equal(lit.player().glow, plain.player().glow + 1);
+});
+
 test('held back: in the narrows only the foremost enemy acts, the rest wait with their patterns, and the next steps up when it falls', () => {
   const rules = { ...NO_RULES, halfHeal: [], heldBack: 1 };
   const b = createBattle({

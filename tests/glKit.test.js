@@ -117,19 +117,80 @@ test('a steady pool sends only what has changed since it was last sent', () => {
   assert.deepEqual(versions(), first, 'the same again: nothing is sent');
   fill([[1, 0.5, 1], [3, 0.5, 1]]);
   assert.deepEqual(versions(), [first[0] + 1, first[1], first[2]], 'one moved: its place is sent, and nothing else');
-  assert.equal(attrs().m.updateRange.count, 32);
+  assert.deepEqual(attrs().m.updateRange, { offset: 28, count: 1 }, 'only the moved x coordinate');
   // Filled twice before it could be sent: the longer stretch still goes, for it is counted as sent.
   fill([[1, 0.5, 1]]);
   fill([[9, 0.5, 1]]);
-  assert.equal(attrs().m.updateRange.count, 32);
+  assert.deepEqual(attrs().m.updateRange, { offset: 12, count: 17 }, 'include both pending changes');
   upload();
   // One more than ever before: what was never sent is.
   const then = versions();
   fill([[9, 0.5, 1], [3, 0.5, 1], [4, 0.5, 2]]);
   assert.ok(versions().every((v, i) => v > then[i]));
-  assert.equal(attrs().lit.updateRange.count, 6);
+  assert.deepEqual(attrs().lit.updateRange, { offset: 4, count: 2 });
   // Grown past its size: new buffers, all sent afresh.
   fill(Array.from({ length: 9 }, (_, i) => [i, 0.5, 1]));
   assert.equal(pool.mesh.count, 9);
   assert.equal(attrs().m.updateRange.count, 144);
+});
+
+test('a figure carries its veil and idle motion in one slot through growth and culling', () => {
+  const pool = new Pool(new THREE.Scene(), new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(),
+    { extras: { aVeil: 4 }, sifted: true, steady: true, cap: 1 });
+  pool.begin();
+  for (let x = 0; x < 3; x++) {
+    const i = pool.add(x, 0, 0, 1, 1, 1, 0, 1, 1, 1, x / 4);
+    pool.x.aVeil.set([x + 1, x + 2, x + 3], i * 4 + 1);
+  }
+  pool.end();
+  pool.show(x => x !== 1);
+  assert.deepEqual([...pool.mesh.geometry.attributes.aVeil.array.slice(0, 8)], [0, 1, 2, 3, 0.5, 3, 4, 5]);
+});
+
+test('growing a figure pool keeps the original vertex and pose data', () => {
+  const geo = new THREE.BoxGeometry();
+  const pose = geo.attributes.position.clone();
+  geo.morphAttributes.position = [pose];
+  geo.morphTargetsRelative = true;
+  const pool = new Pool(new THREE.Scene(), geo, new THREE.MeshStandardMaterial(), { cap: 1 });
+  for (const count of [1, 5]) {
+    pool.begin();
+    for (let i = 0; i < count; i++) pool.add(i, 0, 0, 1, 1, 1, 0, 1, 1, 1, 0);
+    pool.end();
+    assert.equal(pool.mesh.geometry.attributes.position.array, geo.attributes.position.array);
+    assert.equal(pool.mesh.geometry.morphAttributes.position[0].array, pose.array);
+    assert.deepEqual(pool.mesh.morphTargetInfluences, [0]);
+    assert.equal(pool.mesh.count, count);
+  }
+});
+
+test('reusing terrain across a pan matches rebuilding the same cells in their new order', () => {
+  const make = () => new Pool(new THREE.Scene(), new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(),
+    { cap: 2, sifted: true, steady: true, extras: { aMix: 3, aOpen: 1 } });
+  const pan = make();
+  const fresh = make();
+  const add = (p, x) => {
+    const i = p.add(x, x / 2, -x, 1 + x / 4, 1 + x, 1, x / 5, 1, 0.5, x / 10, x % 2, x / 40);
+    p.x.aMix.set([x, 2 * x, x + 2], i * 3);
+    p.x.aOpen[i] = x + 3;
+  };
+  let old = [];
+  for (const row of [[1, 2], [3, 2, 1, 4], [2, 4, 5], [5, 6, 2, 7, 4], [], [8]]) {
+    pan.begin(true);
+    fresh.begin();
+    for (const x of row) {
+      const from = old.indexOf(x);
+      if (from < 0) add(pan, x);
+      else assert.equal(pan.repeat(from), row.indexOf(x));
+      add(fresh, x);
+    }
+    for (const p of [pan, fresh]) { p.end(); p.show(x => x !== 2); }
+    assert.equal(pan.caster.count, row.length);
+    assert.deepEqual(pan.m, fresh.m);
+    assert.deepEqual(pan.c, fresh.c);
+    assert.deepEqual(pan.wide, fresh.wide);
+    assert.deepEqual(pan.x, fresh.x);
+    assert.deepEqual(pan.out, fresh.out);
+    old = row;
+  }
 });

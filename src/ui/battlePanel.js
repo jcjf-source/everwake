@@ -612,7 +612,7 @@ export function createBattlePanel(el, handlers, report) {
   function marksOf(p) {
     if (!p?.ok || p.bare) return [];
     return Object.entries(p.foes).filter(([, f]) => f.sum || f.damage > 0)
-      .map(([id, f]) => ({ id: Number(id), text: f.damage > 0 ? `−${f.damage}` : f.sum?.blocked ? 'Blocked' : '0', kills: f.lethal }));
+      .map(([id, f]) => ({ id: Number(id), text: f.damage > 0 ? `−${f.damage}` : f.sum?.capped ? 'Unbowed' : f.sum?.blocked ? 'Blocked' : '0', kills: f.lethal }));
   }
   /** The countering enemies that what is shown (or dragged) strikes unanswered: a spell, or a blow with Reach. */
   function unansweredBy(battle, p) {
@@ -1067,10 +1067,11 @@ export function createBattlePanel(el, handlers, report) {
     if (!sc || acting) return;
     const b = sc.battle;
     const table = battleTable(b);
+    const plays = battlePlays(b);
     setText(el.turn, table.turn);
-    renderTerms([...battleTermPills(sc.terms, sc.ground), ...(sc.songPills ?? [])]);
+    renderTerms([...battleTermPills(sc.terms, sc.ground, plays.free), ...(sc.songPills ?? [])]);
     setText(el.status, describeBattleStatus(b));
-    setText(el.hint, describeHint(b, pending));
+    setText(el.hint, describeHint(b, pending, sc.terms));
     setText(el.energy.firstElementChild, String(table.energy));
     el.energy.setAttribute('aria-label', `Energy ${table.energy} of ${table.maxEnergy}`);
     el.energy.classList.toggle('is-empty', table.energy === 0);
@@ -1101,14 +1102,13 @@ export function createBattlePanel(el, handlers, report) {
     const held = b.handCards();
     kept = kept.filter((i) => held[i] && !held[i].retain);
     const cards = battleHandButtons(b, look.sel, kept, { kindle: !kindleOff });
-    const belt = battlePouchButtons(b, look.sel);
-    const basics = battleBasicButtons(b, pending, kept);
+    const belt = battlePouchButtons(b, look.sel, sc.terms);
+    const basics = battleBasicButtons(b, pending, kept, sc.terms);
     const keep = battleKeepButton(b, { on: keepAsked || keepDue(b), kept });
     const kindle = battleKindleButton(b, { off: kindleOff });
     const attack = battleAttackButton(b, look.sel, sc.verb ?? 'Attack');
     const guard = battleGuardButton(b);
     const skill = battleSkillButton(b, look.sel);
-    const plays = battlePlays(b);
     const choices = pending ? choiceButtons(b, pending) : [];
     // Nothing left but to end the turn: End turn is lit (the turn is never ended for you).
     const spent = turnIsSpent(b);
@@ -1307,17 +1307,17 @@ export function createBattlePanel(el, handlers, report) {
   }
 
   /** The control `source` stands for, as its button says it: `{ title, enabled, why }`, or null. */
-  function controlOf(battle, source, sel) {
+  function controlOf({ battle, terms, verb }, source, sel) {
     // (A refused bar button's toast also gives the full line of each rider and link on it.)
     const said = (x) => `${x.why}${x.riders ? `. ${x.riders}` : ''}`;
-    if (source.kind === 'attack') { const a = battleAttackButton(battle, sel, handlers.scene()?.verb ?? 'Attack'); return { title: a.verb, enabled: a.enabled, why: said(a) }; }
+    if (source.kind === 'attack') { const a = battleAttackButton(battle, sel, verb ?? 'Attack'); return { title: a.verb, enabled: a.enabled, why: said(a) }; }
     if (source.kind === 'guard') { const g = battleGuardButton(battle); return { title: g.verb, enabled: g.enabled, why: said(g) }; }
     if (source.kind === 'skill') { const s = battleSkillButton(battle, sel); return s && { title: s.name, enabled: s.enabled, why: said(s) }; }
     if (source.kind === 'kindle') { const k = battleKindleButton(battle, { off: kindleOff }); return { title: 'Kindle', enabled: k.enabled, why: 'no Kindled card in hand' }; }
     if (source.kind === 'card') return battleHandButtons(battle, sel, [], { kindle: !kindleOff })[source.index] ?? null;
     if (source.kind === 'keep') { const k = battleKeepButton(battle); return { title: k.text, enabled: k.enabled, why: k.why }; }
-    if (source.kind === 'pouch') return battlePouchButtons(battle, sel).find((c) => c.index === source.index) ?? null;
-    const basic = battleBasicButtons(battle, null).find((x) => x.kind === source.kind);
+    if (source.kind === 'pouch') return battlePouchButtons(battle, sel, terms).find((c) => c.index === source.index) ?? null;
+    const basic = battleBasicButtons(battle, null, [], terms).find((x) => x.kind === source.kind);
     return basic ? { title: basic.text, enabled: basic.enabled, why: basic.why } : null;
   }
 
@@ -1326,7 +1326,7 @@ export function createBattlePanel(el, handlers, report) {
     const sc = handlers.scene();
     if (!sc || busy()) return;
     const sel = selectedId(sc.battle);
-    const c = controlOf(sc.battle, source, sel);
+    const c = controlOf(sc, source, sel);
     if (!c) return;
     // Keeping: a tap on a card marks it (or lets it go), where Keep was pressed, or by itself once it can no longer be played this turn.
     if (source.kind === 'card' && (keepAsked || (!c.enabled && keepDue(sc.battle)))) {
@@ -1571,7 +1571,7 @@ export function createBattlePanel(el, handlers, report) {
   function dragStart(source) {
     const sc = handlers.scene();
     if (!sc || busy()) return false;
-    const card = controlOf(sc.battle, source, selectedId(sc.battle));
+    const card = controlOf(sc, source, selectedId(sc.battle));
     if (!card) return false;
     const target = source.kind === 'pouch'
       ? sc.battle.pouchCards().find((c) => c.index === source.index)?.target
@@ -1630,7 +1630,7 @@ export function createBattlePanel(el, handlers, report) {
     beltPress = null;
     const index = Number(d.b.dataset.pouch);
     const sc = handlers.scene();
-    const c = sc && battlePouchButtons(sc.battle, selectedId(sc.battle)).find((x) => x.index === index);
+    const c = sc && battlePouchButtons(sc.battle, selectedId(sc.battle), sc.terms).find((x) => x.index === index);
     if (!c || dragStart({ kind: 'pouch', index }) === false) return;
     show(null);
     const face = { ...cardFaceOf(c.card, { kind: 'charged', charges: c.charges }), numbers: c.numbers };
@@ -1704,7 +1704,7 @@ export function createBattlePanel(el, handlers, report) {
       render();
       if (opened) {
         const sc = handlers.scene();
-        if (sc) showTermIntro([...battleTermPills(sc.terms, sc.ground), ...(sc.songPills ?? [])]);
+        if (sc) showTermIntro([...battleTermPills(sc.terms, sc.ground, sc.battle.turnState().free), ...(sc.songPills ?? [])]);
       }
     },
     close() {

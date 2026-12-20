@@ -5,6 +5,26 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Terrain bonuses and fight conditions
+
+- Hills and mountains now show what High ground grants. Once per fight, the first card that would count towards the turn limit skips that limit and still costs energy. The battle display tracks the extra play and marks it used.
+- Corrected the descriptions of Ready for it, Lit hall, Hallowed ground and Caught sleeping. Flee and Smoke Bomb now explain when Cornered blocks escape.
+- Enemy detection and the placement of new group leaders now use the same sight radius as the map, including terrain and the Wayfinder bonus.
+
+### Flaring, Embers and Keeper Halls
+
+- Spending Glow on a Flaring Attack now lets Rending and Searing apply Bleed and Burn when the hit gets past block, even if it also clears Chill.
+- Enemies killed by an earlier hit or Embers burst during the same attack can no longer drop loot or burst a second time. The battle preview accounts for each burst once.
+- A closed Keeper Hall ignores late requests to cancel, turn back or open the Pack.
+
+### Smoother map movement on phones and desktops
+
+- The map skips offscreen scenery while preserving its shadows. Camera drags can reuse a shadow map between small changes in idle poses. Moving figures and changes to the sun or terrain still update it immediately.
+- When a drag reaches the edge of prepared terrain, the next view reuses overlapping ground, trees and rocks. Model vertices and poses no longer need a second copy. Moving sight over mapped water updates just its visibility.
+- Animated figures use one fewer vertex attribute so they can render on Firefox drivers that ran out of slots.
+- The Plays indicator in combat has a taller tap area without changing its appearance. The sanctuary buttons stop sliding under the pointer when the 3D model loads.
+- Open the game with `?debug=fps` to see the map renderer, current graphics tier, frame rate and slow frame intervals. The Chrome benchmark now exercises touch in both phone orientations and can measure long frames with CPU throttling.
+
 ### The sim's bots buy every upgrade and pack for the fight they pick
 The bots never bought Cartographer or Pathfinder, and the only requisition they used was honing a mastered technique. The keeper and stair numbers didn't include the Ward Stone, Keen Oil and Sleep Dust that were added to be packed for such a fight.
 - **Every upgrade is bought** (`tools/sim/policy.mjs` `BUY`), cheapest next level first, as before.

@@ -141,7 +141,7 @@ test('a held site says who holds it and how the fight reads, and its button star
   assert.match(button.label, new RegExp(`^Fight the ${name.toLowerCase()} that holds ${site.name} .*\\(${enemyText.THREAT_TEXT[s.guard.threat]}\\) to prove a technique$`));
   const proof = poiText.placeCard(o).lines.find((l) => l.kind === 'mastery');
   assert.equal(proof.text, 'Prove a technique');
-  assert.match(proof.about, /Master it at the Insight stone/);
+  assert.match(proof.about, /master it at the Sanctuary’s Insight stone/);
   const rankOnly = { ...o, guard: { ...o.guard, rankOnly: true } };
   assert.equal(poiText.placeCard(rankOnly).lines.find((l) => l.kind === 'mastery').text, 'Rank up a technique');
   assert.match(poiText.interactButton(rankOnly).label, /to rank up a mastered technique/);

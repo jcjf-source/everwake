@@ -14,7 +14,7 @@
  * nothing about hidden terrain.
  */
 import { drawSoftDisc, softGradient } from './softDisc.js';
-import { DIRECTIONS } from '../world/hex.js';
+import { DIRECTIONS, inHexGrid } from '../world/hex.js';
 import { hashCoords } from '../core/hash.js';
 import { COUNTRY_LOOKS } from './countryLook.js';
 import { hexToScreen } from './gridView.js';
@@ -47,11 +47,12 @@ const NIGHT_STEPS = 4;
  */
 export function fogFrontier(cells, stateAt, has = null) {
   const key = (q, r) => q * 65536 + r;
-  const onScreen = new Set();
+  const onScreen = new Map();
   const known = [];
   for (const h of cells) {
-    onScreen.add(key(h.q, h.r));
-    if (stateAt(h) !== FOG.UNKNOWN) known.push(h);
+    const state = stateAt(h);
+    onScreen.set(key(h.q, h.r), state);
+    if (state !== FOG.UNKNOWN) known.push(h);
   }
   /** @type {Map<number, { hex: {q:number,r:number}, dq: number, dr: number, known: number }>} */
   const edgeByKey = new Map();
@@ -60,11 +61,10 @@ export function fogFrontier(cells, stateAt, has = null) {
       const q = k.q + d.q;
       const r = k.r + d.r;
       const id = key(q, r);
-      const off = !onScreen.has(id);
-      if (off && (!has || has({ q, r }))) continue;
+      const state = onScreen.get(id);
+      if (state === undefined ? !has || has({ q, r }) : state !== FOG.UNKNOWN) continue;
       let e = edgeByKey.get(id);
       if (!e) {
-        if (!off && stateAt({ q, r }) !== FOG.UNKNOWN) continue;
         e = { hex: { q, r }, dq: 0, dr: 0, known: 0 };
         edgeByKey.set(id, e);
       }
@@ -83,7 +83,8 @@ export function fogFrontier(cells, stateAt, has = null) {
       const r = e.hex.r + d.r;
       const id = key(q, r);
       if (edgeByKey.has(id) || outerKeys.has(id)) continue;
-      if (onScreen.has(id) ? stateAt({ q, r }) !== FOG.UNKNOWN : !has || has({ q, r })) continue;
+      const state = onScreen.get(id);
+      if (state === undefined ? !has || has({ q, r }) : state !== FOG.UNKNOWN) continue;
       outerKeys.add(id);
       outer.push({ q, r });
     }
@@ -231,14 +232,17 @@ export function drawFogOverSites(ctx, view, sites, foot, air = null) {
  * @param {import('./gridView.js').GridView} view
  * @param {Array<{q:number,r:number}>} cells
  * @param {(h: {q:number,r:number}) => number} stateAt
- * @param {{ has?: ((h: {q:number,r:number}) => boolean) | null, country?: string | null, night?: number }} [air] what is on the
+ * @param {{ has?: ((h: {q:number,r:number}) => boolean) | null, country?: string | null, night?: number, known?: number, radius?: number }} [air] what is on the
  *   map (fogFrontier), whose fog it is (the country the wanderer stands in), and how far into the night
  */
 export function drawFogEdge(ctx, view, cells, stateAt, air = {}) {
   const s = view.size;
   if (s < FOG_EDGE_MIN_SIZE) return;
-  const art = cloudBrushes(ctx, air);
+  // A fully mapped view has no banks unless a cell touches the world's outer rim.
+  if (air.known === 0 || (air.known === cells.length && cells.every((h) => inHexGrid(h, air.radius - 1)))) return;
   const { edge, outer } = fogFrontier(cells, stateAt, air.has ?? null);
+  if (!edge.length) return;
+  const art = cloudBrushes(ctx, air);
   const sqrt3 = Math.sqrt(3);
 
   const stamp = (x, y, radius, alpha, q, r, salt) => {

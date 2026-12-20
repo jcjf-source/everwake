@@ -184,6 +184,15 @@ export function createEnemies(spawns = [], world = null) {
       const i = list.indexOf(enemy);
       if (i < 0) return;
       if (byHex.get(hexKey(enemy.position)) === enemy) byHex.delete(hexKey(enemy.position));
+      if (enemy.site) {
+        const key = hexKey(enemy.site);
+        const guards = bySite.get(key);
+        if (guards) {
+          const gi = guards.indexOf(enemy);
+          if (gi >= 0) guards.splice(gi, 1);
+          if (!guards.length) bySite.delete(key);
+        }
+      }
       list.splice(i, 1);
       nextId = list.reduce((n, e) => Math.max(n, e.id + 1), 0);
     },

@@ -86,6 +86,35 @@ test('a step into a country not entered this expedition is told once, as a first
   assert.equal(enterCountry(game).first, false, 'a later expedition comes back to it');
 });
 
+test('killing the Hollow Coin copy and fleeing leaves the real lord and its trophy in place', () => {
+  const game = createGame(world);
+  const lair = lairOf(game, 'palereach');
+  const [lord] = siteGuards(game, lair);
+  game.player.position = beside(game, lair);
+  game.memory.observe(game.player.position, 5);
+  gainRelic(game, 'hollowCoin');
+  startBattle(game, [lord]);
+  const save = serializeGame(game);
+  const copy = save.battle.enemies.find((e) => e.id !== lord.id && e.type === lord.type);
+  assert.ok(copy);
+  copy.health = 1;
+  copy.block = 0;
+  const back = restoreGame(save, opts);
+  assert.ok(back.ok, back.error);
+  const g = back.game;
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const insight = g.progress.insight;
+  const hit = turns.perform(g, { type: 'battleBasic', kind: 'attack', target: copy.id });
+  assert.ok(hit.events.some((e) => e.type === 'battleEnemyDown' && e.id === copy.id));
+  const fled = turns.perform(g, { type: 'battleBasic', kind: 'flee' });
+  assert.ok(fled.events.some((e) => e.type === 'battleEnded' && e.outcome === 'fled'));
+  assert.equal(siteGuards(g, lair)[0].id, lord.id);
+  assert.ok(!fled.events.some((e) => e.type === 'lordSlain' || e.lord));
+  assert.equal(g.progress.insight, insight);
+  assert.deepEqual(g.progress.trophies, []);
+  assert.deepEqual(reload(g).game.progress.trophies, []);
+});
+
 test('a lord slain in battle leaves its trophy, its insight, a legendary piece and a calm country, for good', () => {
   const game = createGame(world);
   const lair = lairOf(game, 'barrowdowns');

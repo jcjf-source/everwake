@@ -23,7 +23,7 @@ const PAN = 1.5;
 /** Room for rounding. */
 const SPARE = 0.1;
 
-export function createSight() {
+export function createSight(pan = PAN) {
   // (w + x, w − x, w + y, w − y): what each is at the origin, its slopes along x, y and z, and along the ground at its steepest.
   const sums = Array.from({ length: 4 }, () => ({ at: 0, x: 0, y: 0, z: 0, flat: 0 }));
   let was = null;
@@ -31,9 +31,10 @@ export function createSight() {
   return {
     /** Look from `view` (tiltView.js). True if what was worked out before no longer holds. */
     aim(view) {
-      const key = [view.zoom, view.angle ?? 0, view.P, view.width, view.height, view.squash].join();
+      const key = [view.zoom, view.angle ?? 0, view.P, view.width, view.height, view.squash,
+        view.cy, view.lens?.foot, view.lens?.convergence].join();
       const { x, y } = view.cam;
-      if (was && was.key === key && Math.hypot(x - was.x, y - was.y) <= PAN * BASE_HEX_SIZE) return false;
+      if (was && was.key === key && Math.hypot(x - was.x, y - was.y) <= pan * BASE_HEX_SIZE) return false;
       was = { key, x, y };
       const m = glClipMatrix(view);
       sums.forEach((s, i) => {
@@ -49,7 +50,7 @@ export function createSight() {
     sees(x, z, r, y0, y1) {
       for (let i = 0; i < 4; i++) {
         const s = sums[i];
-        if (s.at + s.x * x + s.z * z + Math.max(s.y * y0, s.y * y1) + s.flat * (r + PAN + SPARE) < 0) return false;
+        if (s.at + s.x * x + s.z * z + Math.max(s.y * y0, s.y * y1) + s.flat * (r + pan + SPARE) < 0) return false;
       }
       return true;
     },

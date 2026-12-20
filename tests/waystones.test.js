@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { asciiGame } from './helpers/asciiMap.js';
-import { hex, hexDistance, hexEquals } from '../src/world/hex.js';
+import { hex, hexDistance, hexEquals, hexNeighbors } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
 import { tierOf } from '../src/world/tiers.js';
 import { GUARDIAN, HOLD, WORLD } from '../src/data/expeditionTuning.js';
 import { SIGHTING } from '../src/data/sighting.js';
-import { createTurnSystem, setOut } from '../src/core/game.js';
+import { createGame, createTurnSystem, setOut } from '../src/core/game.js';
 import { createCombatReactions, fromBattleAction, battleFitProblem } from '../src/systems/battleFlow.js';
 import { createBattle, restoreBattle } from '../src/systems/battle.js';
 import { arrivalTurn, holdWaves, isAttuned, attunedOf, checkStartAt } from '../src/systems/waystones.js';
@@ -200,6 +200,29 @@ test('a waystone is never spent, and activating it again keeps it attuned once',
   assert.deepEqual(attunedOf(game), [STONE]);
 });
 
+test('an occupied waystone opens at the stone after a reload, even when held from beside it', () => {
+  const world = createWorld('everwake', WORLD.radius);
+  const game = createGame(world);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const stone = world.pois.find((p) => p.type === 'waystone' && tierOf(world, p) === 'inner');
+  const at = hex(stone.q, stone.r);
+  game.progress.attuned = [at];
+  game.enemies.moveTo(game.enemies.list.find((e) => e.type === 'wolf' && !e.site), at);
+  const beside = hexNeighbors(at).find((h) => world.isWalkable(h) && !game.enemies.at(h));
+  game.player.position = beside;
+  game.memory.observe(beside, 4);
+  game.player.health = game.player.maxHealth = 100;
+  const started = turns.perform(game, { type: 'interact', at });
+  assert.ok(started.ok, started.reason);
+  assert.deepEqual(game.battle.origin(), beside);
+  const back = restoreGame(serializeGame(game), { radius: world.radius, makeWorld: () => world });
+  assert.ok(back.ok, back.error);
+  const events = playOut(turns, back.game).at(-1).events;
+  assert.deepEqual(events.find((e) => e.type === 'waystoneOpened').at, at);
+  assert.deepEqual(events.find((e) => e.type === 'returned').at, at);
+  assert.deepEqual(events.find((e) => e.type === 'battleEnded').at, beside);
+});
+
 test('later bands bring more waves, waiting on the map until they arrive; fleeing sends them away', () => {
   const { game, turns } = setup({ wake: 50 });
   const r = turns.perform(game, { type: 'interact', at: STONE });
@@ -256,7 +279,6 @@ test('a waystone not yet attuned can\'t be set out from', () => {
 });
 
 test('saves keep attuned waystones, and refuse one that names no waystone', async () => {
-  const { createGame } = await import('../src/core/game.js');
   const w = createWorld('everwake', WORLD.radius);
   const game = createGame(w);
   const stone = w.pois.find((p) => p.type === 'waystone');

@@ -6,6 +6,15 @@
 import { hexDistance } from '../world/hex.js';
 import { keepDots } from './hud.js';
 
+/** Use the same sight and battle effects as standing on the inspected hex. */
+export function terrainNote({ startWard, firstQuick }, sight) {
+  const notes = [];
+  if (sight) notes.push(`${sight > 0 ? '+' : '−'}${Math.abs(sight)} sight`);
+  if (startWard) notes.push(`Cover (+${startWard} starting Ward)`);
+  if (firstQuick) notes.push(`High ground (+${firstQuick} card play per fight)`);
+  return notes.length ? ' · ' + notes.join(' · ') : '';
+}
+
 export function fieldNote(h, { memory, from, site, ground, notes, sighted }) {
   if (!h) return null;
   if (!memory.isKnown(h)) {

@@ -67,7 +67,7 @@ const copy = (h) => ({ q: h.q, r: h.r });
  * defeat by the Wake (W06: travel past Breaking took the last of their
  * health; the event gets `wake: true`, the report's cause is 'wake').
  */
-export function defeat(game, by = null, { wake = false, wakestorm = false, heartfall = false } = {}) {
+export function defeat(game, by = null, { wake = false, wakestorm = false, heartfall = false, mirefog = false } = {}) {
   const p = game.player;
   const at = copy(p.position);
   p.position = copy(game.world.sanctuary);
@@ -77,6 +77,7 @@ export function defeat(game, by = null, { wake = false, wakestorm = false, heart
   if (!by && wake) event.wake = true;
   if (!by && wakestorm) event.wakestorm = true;
   if (!by && heartfall) event.heartfall = true;
+  if (!by && mirefog) event.mirefog = true;
   return event;
 }
 
@@ -90,15 +91,14 @@ export function createConditionReaction() {
   return function condition(game, { events = [] } = {}) {
     const p = game.player;
     if (p.health <= 0) {
-      // A step past Breaking that took the last of your health (W06) is a defeat by the Wake.
-      const wake = events.some((e) => e.type === 'wakeHurt');
-      // …and one the Wakestorm caught in the open (systems/wakestorm.js), the Wakestorm's.
-      const wakestorm = events.some((e) => e.type === 'wakestormStruck' && e.damage > 0);
-      // …and one the waking ground of a lifted Heart took (systems/heartfall.js), the Heartfall's.
-      const heartfall = !wakestorm && events.some((e) => e.type === 'heartfallCaught' && e.damage > 0);
-      return { events: [defeat(game, null, { wake: wake && !wakestorm && !heartfall, wakestorm, heartfall })], interrupt: { reason: 'defeat' } };
+      const fatal = events.find((e) => e.damage > 0 && e.health === 0)?.type;
+      const fallen = defeat(game, null, {
+        wake: fatal === 'wakeHurt', wakestorm: fatal === 'wakestormStruck',
+        heartfall: fatal === 'heartfallCaught', mirefog: fatal === 'anomalyMire',
+      });
+      return { events: [fallen], interrupt: { reason: 'defeat' } };
     }
-    if (p.health < p.maxHealth && inSanctuaryWard(game.world, p.position)) {
+    if (!game.battle && p.health < p.maxHealth && inSanctuaryWard(game.world, p.position)) {
       const amount = Math.min(SANCTUARY_RECOVERY, p.maxHealth - p.health);
       p.health += amount;
       return { events: [{ type: 'recovered', amount, health: p.health, maxHealth: p.maxHealth }] };

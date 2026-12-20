@@ -587,6 +587,17 @@ test('the map edge and distant sites draw round fog directly, including after a 
   assert.equal(gradients.length, 4, 'the same brushes are reused');
   drawFogEdge(ctx, view, cells, stateAt, { ...air, night: 1 });
   assert.notDeepEqual(gradients[4], gradients[0], 'the tint changes after dark');
+  const before = painted.length;
+  const skip = () => assert.fail('no need to query fog a second time');
+  drawFogEdge(ctx, view, cells, skip, { ...air, known: 0, radius: 2 });
+  drawFogEdge(ctx, view, cells, skip, { ...air, known: cells.length, radius: 3 });
+  assert.equal(painted.length, before);
+  let calls = 0;
+  drawFogEdge(ctx, view, cells, () => { calls++; return FOG.VISIBLE; }, {
+    ...air, known: cells.length, radius: 2, has: (h) => hexDistance(ORIGIN, h) <= 2,
+  });
+  assert.equal(calls, cells.length, 'each cell is read just once');
+  assert.equal(painted.length - before, 18 + 24, 'the world rim keeps both banks even on a fully explored map');
   for (const stops of gradients) {
     assert.deepEqual(stops.map(([at]) => at), [0, 1]);
     assert.match(stops[1][1], /,0\)$/, 'completely transparent at the rim');

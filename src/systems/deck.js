@@ -360,6 +360,7 @@ export function pruneAside(game) {
  * Returns `{ kind, name }` or `null` when on the open road.
  */
 export function asidePlace(game) {
+  if (game.interior) return null;
   const world = game.world;
   const here = game.player?.position;
   if (!world || !here) return null;
@@ -743,8 +744,9 @@ export function techniquesProblem(list) {
  */
 export function masteredProblem(list, known, second = []) {
   if (list === undefined) return null;
+  const free = Array.isArray(second) ? second : [];
   // Second-nature techniques (rank III) take no place.
-  if (!Array.isArray(list) || list.filter((id) => !(second ?? []).includes(id)).length > MASTERY.most) return `mastered techniques must be a list of at most ${MASTERY.most}`;
+  if (!Array.isArray(list) || list.filter((id) => !free.includes(id)).length > MASTERY.most) return `mastered techniques must be a list of at most ${MASTERY.most}`;
   if (list.some((id) => !isTechnique(id) || !known.includes(id)) || new Set(list).size !== list.length) return 'mastered techniques must be known techniques, each once';
   return null;
 }

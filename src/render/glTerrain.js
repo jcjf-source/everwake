@@ -144,8 +144,37 @@ const WATER_TOP = (() => {
     // C, cb, ca · ca, ab, A · cb, B, ab · ca, cb, ab (counter-clockwise seen from above).
     order.push(0, 7 + k1, 7 + k, 7 + k, 13 + k, 1 + k, 7 + k1, 1 + k1, 13 + k, 7 + k, 7 + k1, 13 + k);
   }
-  return { points, order };
+  // The same neighbours touch each point on every hex. Keep AROUND order for the sums.
+  const touching = points.map(([x, z]) => AROUND.flatMap(([q, r], i) =>
+    hexNorm(x - SQ3 * (q + r / 2), z - 1.5 * r) <= 0.8661 ? [i] : []));
+  return { points, order, touching };
 })();
+
+function waterNeighbours(w, byKey, neighbours) {
+  for (let i = 0; i < 6; i++) {
+    const [dq, dr] = AROUND[i];
+    neighbours[i] = byKey.get((w.h.q + dq) * 65536 + w.h.r + dr);
+  }
+}
+
+/** Sight moved over mapped water. Only the veil changes, including its shared edges and corners. */
+export function updateWaterVeils(waters, veil) {
+  const byKey = new Map();
+  for (const w of waters) byKey.set(w.h.q * 65536 + w.h.r, w);
+  const neighbours = [];
+  let v = 0;
+  for (const w of waters) {
+    waterNeighbours(w, byKey, neighbours);
+    for (const touching of WATER_TOP.touching) {
+      let sum = w.veil, n = 1;
+      for (const i of touching) {
+        const other = neighbours[i];
+        if (other) { sum += other.veil; n++; }
+      }
+      veil[v++] = sum / n;
+    }
+  }
+}
 
 /**
  * How a water hex looks by its country (countryLook.js `water`), as the twelve numbers a point of it carries: its
@@ -211,9 +240,8 @@ export function waterSurfaceArrays(waters, isLand, into = null) {
   if (out.hexes < waters.length) throw new RangeError(`room for ${out.hexes} water hexes, ${waters.length} given`);
   const byKey = new Map();
   for (const w of waters) byKey.set(w.h.q * 65536 + w.h.r, w);
-  // A point's values, worked out by the first hex to reach it: key → its place in `vals` (6 + TONES a point).
+  // Index only shared points. The first hex's output already holds the values for its neighbours.
   const seen = new Map();
-  const vals = new Float64Array(waters.length * WATER_POINTS * (6 + TONES));
   // How much each hex is the sea's: the most open water within two rings of it.
   for (const w of waters) {
     let most = openOf(w);
@@ -228,10 +256,14 @@ export function waterSurfaceArrays(waters, isLand, into = null) {
   // The depth and sea of the water hexes a point is on (one inside a hex, two on an edge, up to three at a corner).
   let onDepth = 0; let onSea = 0; let onVeil = 0;
   const onTone = new Float64Array(TONES);
-  const over = (px, pz) => {
-    let n = 0; onDepth = 0; onSea = 0; onVeil = 0; onTone.fill(0);
-    for (const t of touch) {
-      if (hexNorm(px - t.x, pz - t.z) > 0.8661) continue;
+  const neighbours = [];
+  const over = (w, p) => {
+    let n = 1; onDepth = depthOf(w); onSea = w.sea; onVeil = w.veil;
+    const base = w.tone ?? PLAIN_WATER;
+    for (let i = 0; i < TONES; i++) onTone[i] = base[i];
+    for (const j of WATER_TOP.touching[p]) {
+      const t = neighbours[j];
+      if (!t) continue;
       n += 1; onVeil += t.veil; onDepth += depthOf(t); onSea += t.sea;
       const tone = t.tone ?? PLAIN_WATER;
       for (let i = 0; i < TONES; i++) onTone[i] += tone[i];
@@ -239,10 +271,8 @@ export function waterSurfaceArrays(waters, isLand, into = null) {
     onDepth /= n; onSea /= n; onVeil /= n;
     for (let i = 0; i < TONES; i++) onTone[i] /= n;
   };
-  let used = 0;
   const landX = new Float64Array(18);
   const landZ = new Float64Array(18);
-  const touch = [];
   const probe = { q: 0, r: 0 };
   const { position, aVeil, aShoreD, aDepth, aShoreDir, aSea } = out;
   const toned = [out.aNear, out.aFar, out.aStill, out.aLights];
@@ -259,15 +289,16 @@ export function waterSurfaceArrays(waters, isLand, into = null) {
         lands += 1;
       }
     }
-    touch.length = 0;
-    touch.push(w);
-    for (const [dq, dr] of AROUND) { const n = byKey.get((w.h.q + dq) * 65536 + w.h.r + dr); if (n) touch.push(n); }
+    waterNeighbours(w, byKey, neighbours);
     for (let p = 0; p < WATER_POINTS; p++) {
       const px = w.x + WATER_TOP.points[p][0];
       const pz = w.z + WATER_TOP.points[p][1];
       // A number, not a string: this runs for every point of every repaint. (Points fall on a 1/4 grid.)
-      const key = Math.round(px * 1024) * 4194304 + Math.round(pz * 1024);
-      let at = seen.get(key);
+      const v = wi * WATER_POINTS + p;
+      position[v * 3] = px; position[v * 3 + 1] = 0; position[v * 3 + 2] = pz;
+      const shared = WATER_TOP.touching[p].length > 0;
+      const key = shared ? Math.round(px * 1024) * 4194304 + Math.round(pz * 1024) : 0;
+      const at = shared ? seen.get(key) : undefined;
       if (at === undefined) {
         // The nearest known land, and the way to it: across the edge of that hex that faces the point.
         let d = 2; let sx = 0; let sz = 0;
@@ -281,27 +312,23 @@ export function waterSurfaceArrays(waters, isLand, into = null) {
           const s = best > 0 ? -1 : 1;
           sx = bx * s; sz = bz * s;
         }
-        over(px, pz);
+        over(w, p);
         let depth = onDepth; let sea = onSea;
         const veil = onVeil;
         if (p >= 7 && p <= 12) {
           // Half way out to a corner: half way between the centre's values and the corner's.
-          over(w.x + WATER_TOP.points[p - 6][0], w.z + WATER_TOP.points[p - 6][1]);
+          over(w, p - 6);
           depth = (depth + onDepth) / 2; sea = (sea + onSea) / 2;
         }
-        at = used;
-        used += 6 + TONES;
-        for (let i = 0; i < TONES; i++) vals[at + 6 + i] = onTone[i];
-        vals[at] = d; vals[at + 1] = veil; vals[at + 2] = d < 2 ? Math.min(depth, 0.12 + 1.1 * d) : depth; vals[at + 3] = sx; vals[at + 4] = sz;
-        vals[at + 5] = sea;
-        seen.set(key, at);
+        for (let i = 0; i < TONES; i++) toned[(i / 3) | 0][v * 3 + (i % 3)] = onTone[i];
+        aShoreD[v] = d; aVeil[v] = veil; aDepth[v] = d < 2 ? Math.min(depth, 0.12 + 1.1 * d) : depth;
+        aShoreDir[v * 2] = sx; aShoreDir[v * 2 + 1] = sz; aSea[v] = sea;
+        if (shared) seen.set(key, v);
+      } else {
+        aShoreD[v] = aShoreD[at]; aVeil[v] = aVeil[at]; aDepth[v] = aDepth[at]; aSea[v] = aSea[at];
+        aShoreDir[v * 2] = aShoreDir[at * 2]; aShoreDir[v * 2 + 1] = aShoreDir[at * 2 + 1];
+        for (const a of toned) for (let i = 0; i < 3; i++) a[v * 3 + i] = a[at * 3 + i];
       }
-      const v = wi * WATER_POINTS + p;
-      position[v * 3] = px; position[v * 3 + 1] = 0; position[v * 3 + 2] = pz;
-      aShoreD[v] = vals[at]; aVeil[v] = vals[at + 1]; aDepth[v] = vals[at + 2];
-      aShoreDir[v * 2] = vals[at + 3]; aShoreDir[v * 2 + 1] = vals[at + 4];
-      aSea[v] = vals[at + 5];
-      for (let i = 0; i < TONES; i++) toned[(i / 3) | 0][v * 3 + (i % 3)] = vals[at + 6 + i];
     }
   }
   return out;
@@ -659,7 +686,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   top.before(canvas);
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
   // (three, which hears of it first, has made itself a new shadow map: ours has to be told of the pools' casters again.)
-  canvas.addEventListener('webglcontextrestored', () => { kept = null; shadowsOf(renderer, all); onRestore(); });
+  canvas.addEventListener('webglcontextrestored', () => { kept = null; shadowsOf(renderer, all, figures.casters); onRestore(); });
 
   renderer.setClearColor(0x0b1011, 1);
   renderer.outputEncoding = THREE.sRGBEncoding;
@@ -970,7 +997,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     }
     float ph0 = dot(q, SWELL_D0) * k0 - t * sqrt(k0) * 0.75;
     float ph1 = dot(q, SWELL_D1) * k1 - t * sqrt(k1) * 0.75;
-    float s0 = 0.5 + 0.5 * sin(ph0), s1 = 0.5 + 0.5 * sin(ph1);
+    float s0 = max(0.5 + 0.5 * sin(ph0), 1e-5), s1 = max(0.5 + 0.5 * sin(ph1), 1e-5);
     float h0 = pow(s0, 1.7), h1 = pow(s1, 1.7);
     vec2 g = 0.62 * g0 * 1.7 * pow(s0, 0.7) * cos(ph0) * k0 * SWELL_D0 + 0.38 * g1 * 1.7 * pow(s1, 0.7) * cos(ph1) * k1 * SWELL_D1;
     float h = 0.62 * g0 * (2.0 * h0 - 0.8) + 0.38 * g1 * (2.0 * h1 - 0.8);
@@ -1039,7 +1066,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       if (uWaterQ > 1.5) {
         c *= 0.9 + 0.2 * fbm(wP * 2.2 + t * vec2(0.12, 0.07));
         vec2 cp = wP * 2.4 + 0.45 * vec2(vn(wP * 1.3 + t * 0.15), vn(wP * 1.3 - t * 0.15 + 9.0));
-        float caustic = pow(smoothstep(0.32, 0.0, cellEdge(cp, t * 0.6)), 2.2) * (0.45 + 0.55 * vn(wP * 3.0 + t * 0.3));
+        float caustic = pow(max(smoothstep(0.32, 0.0, cellEdge(cp, t * 0.6)), 1e-5), 2.2) * (0.45 + 0.55 * vn(wP * 3.0 + t * 0.3));
         c += vec3(0.3, 0.42, 0.36) * caustic * exp(-vDepth * 3.5) * (0.07 - 0.05 * uStorm) * (1.0 - vStill.y);
       } else if (uWaterQ > 0.5) {
         c *= 0.92 + 0.16 * vn(wP * 2.2 + t * vec2(0.12, 0.07));
@@ -1156,7 +1183,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       if (uWaterQ > 0.5 && uDay > 0.0) {
         vec3 V = normalize(vWp - cameraPosition);
         float toward = max(dot(normalize(V.xz), normalize(uSunDir.xz)), 0.0);
-        float sss = pow(toward, 4.0) * (0.4 + 0.6 * wCrest) * (0.35 + 0.65 * exp(-vDepth * 1.5)) * (1.0 - 0.6 * uStorm);
+        float toward2 = toward * toward;
+        float sss = toward2 * toward2 * (0.4 + 0.6 * wCrest) * (0.35 + 0.65 * exp(-vDepth * 1.5)) * (1.0 - 0.6 * uStorm);
         reflectedLight.indirectDiffuse += vec3(0.55, 0.42, 0.22) * sss * 0.06 * uDay;
       }
       // The sky in the water: every wave mirrors a little of it, more where its face leans away from the eye
@@ -1164,11 +1192,14 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       // towards the sun. The sun's glitter is then the brightest part of a sheen, not a patch on flat colour.
       vec3 E = normalize(cameraPosition - vWp);
       vec3 R = reflect(-E, wN);
-      float fres = 0.02 + 0.98 * pow(1.0 - max(dot(wN, E), 0.0), 4.0);
+      float fresBase = 1.0 - max(dot(wN, E), 0.0);
+      float fres2 = fresBase * fresBase;
+      float fres = 0.02 + 0.98 * fres2 * fres2;
       float up = clamp(R.y, 0.0, 1.0);
       vec3 sky = uSkyCol * vec3(0.82, 1.0, 1.03) * mix(1.25, 0.55, up);
       float sunward = max(dot(R, uSunDir), 0.0);
-      sky += uSunCol * (0.3 * pow(sunward, 6.0) + 0.04 * sunward * sunward) * (1.0 - 0.7 * uStorm);
+      float sunward2 = sunward * sunward;
+      sky += uSunCol * (0.3 * sunward2 * sunward2 * sunward2 + 0.04 * sunward2) * (1.0 - 0.7 * uStorm);
       float mirror = fres * (1.0 - wFoam) * (1.0 - wMatte) * SKY_GAIN;
       reflectedLight.directDiffuse *= 1.0 - 0.5 * mirror;
       reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * (1.0 - 0.5 * mirror) + sky * mirror;
@@ -1249,15 +1280,15 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     sector: new Pool(scene, prismGeo([[0, 0], [SQ3 / 2, 0.5], [SQ3 / 2, -0.5]]), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3 }, cast: false, ...LAND_POOL }),
     ear: new Pool(scene, prismGeo([60.2, 0.2, -59.8].map((deg) => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)])), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3 }, cast: false, ...LAND_POOL }),
     land: new Pool(scene, hexGeo, landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3, aMixA: 3, aMixB: 3 }, ...LAND_POOL }),
-    water: new Pool(scene, hexGeo, waterSideMat, { cast: false, extras: { aOpen: 1 }, ...LAND_POOL }),
+    water: new Pool(scene, hexGeo.clone(), waterSideMat, { cast: false, extras: { aOpen: 1 }, ...LAND_POOL }),
     rocks: [0, 1, 2].map((seed) => new Pool(scene, peakGeometry(seed), rockMat, { extras: { aSnow: 1 }, order: STANDING, ...LAND_POOL })),
   };
   /** Everything that grows or lies on the land, by its name in countryProps.js. */
   const plants = Object.fromEntries(Object.entries(PROPS).map(([name, spec]) => [name, new Pool(scene, spec.make(), matOf(spec), { cast: !!spec.cast, order: STANDING, ...LAND_POOL, sway: spec.sway ? MOST_SWAY : 0 })]));
   const all = [pools.land, pools.sector, pools.ear, pools.water, ...pools.rocks, ...Object.values(plants)];
-  shadowsOf(renderer, all);
   // The player, enemies, sites and sanctuary (glFigures.js), placed by the frame's `figures` (figurePlace.js).
   const figures = createFigures(scene, U, WARDEN_SKIN);
+  shadowsOf(renderer, all, figures.casters);
   // The air inside (interiorAir.js): drawn only while a frame is inside a cave or a ruin.
   const air = createInteriorAir(scene, U, { motion });
   air.setScale(prof.rainScale);
@@ -1342,7 +1373,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
    * Refills the terrain's meshes from `cells` (the frame's, or more: `terrain`), with nothing
    * standing in `clearings`. Returns the cells' extent and incremental fog-veil index.
    */
-  function fill(frame, cells, clearings) {
+  function fill(frame, cells, clearings, reuse) {
     const { tileAt, view } = frame;
     const fog = frame.fog ?? null;
     const stateAt = fog ? fog.stateAt : () => FOG.VISIBLE;
@@ -1381,7 +1412,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const waters = [];
     const veilMap = [];
     const box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
-    for (const pool of all) pool.begin();
+    for (const pool of all) pool.begin(!!reuse);
     // Clearings (figurePlace.js): nothing stands this close to a site's model, so it shows.
     const clearAt = new Map();
     for (const c of clearings) {
@@ -1408,6 +1439,19 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         pools.land.x.aGround.set([0, 0, 1], i * 3);
         pools.land.x.aDarkA.set(NO_DARK.a, i * 3);
         pools.land.x.aDarkB.set(NO_DARK.b, i * 3);
+        continue;
+      }
+      // A pan beyond the padding usually keeps most of the same ground. Preserve fill order
+      // and leave any old or new clearing to be planted again with its current footprint.
+      const id = fogKey(h.q, h.r);
+      const old = reuse?.cells.get(id);
+      if (old && old.st === st && !old.cleared && !clearAt.has(id)) {
+        for (const ref of old.refs) ref[1] = ref[0].repeat(ref[1]);
+        if (old.isWater) {
+          waters.push(reuse.waters[old.waterIdx]);
+          old.waterIdx = waters.length - 1;
+        }
+        veilMap.push(old);
         continue;
       }
       const tile = tileAt(h);
@@ -1460,19 +1504,22 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       pools.land.x.aDarkA.set(dark.a, i * 3);
       pools.land.x.aDarkB.set(dark.b, i * 3);
       const refs = [[pools.land, i]];
-      veilMap.push({ h, st, isWater: false, waterIdx: -1, refs, rimmed: st === FOG.VISIBLE });
+      const clear = clearAt.get(id);
+      veilMap.push({ h, st, isWater: false, waterIdx: -1, refs, rimmed: st === FOG.VISIBLE, cleared: !!clear });
       // `frame.bare`: ground kept clear of anything standing (the battle scene's line).
       if (!props || frame.bare?.(h)) continue;
       // Whether something standing at (px, pz), `foot` across, would cover a clearing in this hex.
-      const clear = clearAt.get(fogKey(h.q, h.r));
       const blocked = clear ? (px, pz, foot) => clear.some((c) => Math.hypot(px - c.x, pz - c.z) < c.radius + foot) : () => false;
 
       grow(frame, { h, terrain, x, z, top, veil, border, refs, full, blocked, clear: !!clear, known, terrainAt, sameGround, isLand });
     }
     for (const pool of all) pool.end();
     sight.forget();
-    buildWater(waters, isLand);
-    return { box, veilMap, waters, isLand };
+    // A different neighbour can change the colour or depth at a shared edge.
+    if (!reuse || waters.length !== reuse.waters.length || waters.some((w, i) => w !== reuse.waters[i])) {
+      buildWater(waters, isLand);
+    }
+    return { box, veilMap, waters };
   }
 
   /**
@@ -1701,7 +1748,12 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       pools.land.resend('aDarkA');
       pools.land.resend('aDarkB');
     }
-    if (waterChanged) buildWater(kept.waters, kept.isLand);
+    if (waterChanged) {
+      const attr = waterSurface.geometry.attributes.aVeil;
+      updateWaterVeils(kept.waters, attr.array);
+      attr.updateRange.count = kept.waters.length * WATER_POINTS;
+      attr.needsUpdate = true;
+    }
   }
 
   /**
@@ -1719,7 +1771,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const fog = frame.fog ?? null;
     const has = frame.has ?? null;
     const fogRev = fog?.revision ?? 0;
-    if (kept && kept.key === key && kept.fog === fog && kept.tileAt === frame.tileAt && kept.has === has
+    const same = kept && kept.key === key && kept.fog === fog && kept.tileAt === frame.tileAt && kept.has === has;
+    if (same
       && frame.cells.every((h) => kept.cells.has(fogKey(h.q, h.r)))
       && (frame.clearings ?? []).every((c) => kept.clearings.has(clearingKey(c)))) {
       if (kept.fogRev !== fogRev && fog) {
@@ -1731,12 +1784,17 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const wider = frame.bare ? null : frame.wider?.() ?? null;
     const cells = wider?.cells ?? frame.cells;
     const clearings = wider?.clearings ?? frame.clearings ?? [];
-    const built = fill(frame, cells, clearings);
+    const reuse = same && !frame.bare && !frame.inside && !frame.interiorScene
+      && kept.fogRev === fogRev && kept.turn === frame.turn ? kept : null;
+    const built = fill(frame, cells, clearings, reuse);
     shade(built.box);
+    const byCell = new Map();
+    for (const h of cells) byCell.set(fogKey(h.q, h.r), null);
+    for (const e of built.veilMap) byCell.set(fogKey(e.h.q, e.h.r), e);
     kept = {
-      key, fog, fogRev, tileAt: frame.tileAt, has,
-      cells: new Set(cells.map((h) => fogKey(h.q, h.r))), clearings: new Set(clearings.map(clearingKey)),
-      veilMap: built.veilMap, waters: built.waters, isLand: built.isLand,
+      key, fog, fogRev, turn: frame.turn, tileAt: frame.tileAt, has,
+      cells: byCell, clearings: new Set(clearings.map(clearingKey)),
+      veilMap: built.veilMap, waters: built.waters,
       landVeil: frame.inside ? REMEMBERED_MIX : REMEMBERED_LAND, waterVeil: frame.inside ? REMEMBERED_WATER : REMEMBERED_LAND_WATER,
     };
   }
@@ -1973,6 +2031,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   // The time the weather is drawn at (the last `render` was given), and how long the last `paint` took (ms of script).
   let weatherT = 0;
   let paintMs = 0;
+  let shadowAt = -Infinity;
   /** Draw the scene as it now stands. */
   function paint() {
     const began = performance.now();
@@ -1983,6 +2042,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     skyQuad.visible = !inside && !stair?.on;
     darkQuad.visible = !!inside;
     renderer.autoClear = true; // (the stencil too: each hidden figure's outline is laid on once, glFigures.js)
+    if (renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) shadowAt = weatherT;
     renderer.render(scene, camera);
     renderer.autoClear = false;
     // 2. A fight's far mist, over it.
@@ -2071,12 +2131,15 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     if (frame.stage) stair ??= createGlWarden(scene, skies, { motion });
     stair?.fill(frame.stage ?? null, { view, width, height, ground: frame.stageY ?? 0, ratio: renderer.getPixelRatio() });
     landAir.fill(frame.stage ? null : standsIn(frame), frame, renderer.getPixelRatio());
+    const previousTerrain = kept;
     terrain(frame);
     if (frame.stage) shade(stair.box);
     cave.fill(frame);
-    figures.fill(frame.figures ?? [], frame.lamp ?? null, inside ? REMEMBERED_MIX : REMEMBERED_LAND);
+    const moved = figures.fill(frame.figures ?? [], frame.lamp ?? null, inside ? REMEMBERED_MIX : REMEMBERED_LAND, view);
     air.fill(frame, figures.lights(), renderer.getPixelRatio());
-    if (renderer.shadowMap.enabled) {
+    // A camera pan alone does not move the sun or its casters. Only idle pose shadows can
+    // lag (by at most a tenth of a second during a drag). The sun and quality invalidate separately.
+    if (renderer.shadowMap.enabled && (previousTerrain !== kept || moved || frame.bare || inside || t - shadowAt >= 0.1)) {
       renderer.shadowMap.needsUpdate = true;
       ambientTick = 0;
     }

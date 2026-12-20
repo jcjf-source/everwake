@@ -108,8 +108,14 @@ test('an affix badge says what it does, stands for its affix, and its note says 
 
 test('the place’s terms are shown for the whole fight, good ones apart from bad', () => {
   const pills = battleTermPills(['dark', 'readied'], { startWard: 2, firstQuick: 1 });
-  assert.deepEqual(pills.map((p) => [p.text, p.good]), [['In the dark', false], ['Ready for it', true], ['Cover · Ward 2', true], ['High ground · a free card', true]]);
+  assert.deepEqual(pills.map((p) => [p.text, p.good]), [['In the dark', false], ['Ready for it · +1 play', true], ['Cover · Ward 2', true], ['High ground · +1 play', true]]);
   assert.ok(pills.every((p) => p.note.startsWith(p.text.split(' ·')[0])));
+  for (const pill of [pills[1], pills[3]]) assert.match(pill.note, /energy cost/);
+  const oneLeft = battleTermPills(['readied'], { firstQuick: 1 }, 1);
+  assert.deepEqual(oneLeft.map(p => p.text), ['Ready for it · +1 play', 'High ground · Used']);
+  const spent = battleTermPills(['readied', 'dark'], { firstQuick: 1 }, 0);
+  assert.deepEqual(spent.map(p => p.text), ['Ready for it · Used', 'In the dark', 'High ground · Used']);
+  for (const pill of [spent[0], spent[2]]) assert.match(pill.note, /usual energy.*didn’t count/);
   assert.deepEqual(battleTermPills(), []);
 });
 

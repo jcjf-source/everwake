@@ -74,8 +74,8 @@ const TAG_NOTES = Object.freeze({
   Armour: 'Armour: each hit of a strike deals that much less (never less than 1). Spells and piercing blows go past it.',
   Parrying: 'Counter stance: each strike that leaves it standing takes that much damage back. Spells and Reach go unanswered.',
   Sealed: SEALED_NOTE,
-  // A guardian's (data/enemies.js `unbowed`): the chip says how much more it can lose this round.
-  Unbowed: `Unbowed: it loses no more than ${ENEMY_TYPES.stairWarden.unbowed} health a round, however hard you hit, and no block outlasts a round against it, whatever you wear. The number is what it can still lose this round.`,
+  // A guardian's or a keeper's (data/enemies.js `unbowed`, `unbowedRage`): the chip says how much more it can lose this round.
+  Unbowed: 'Unbowed: it loses only so much health a round, however hard you hit (the number is what it can still lose this round), and no block outlasts a round against it, whatever you wear. A keeper held to it digs in and hits harder for the rest of the fight.',
 });
 
 /** Every trait a plate may name: each type's own, and those the marks of the seals give (data/enemies.js ASPECTS). */
@@ -98,14 +98,27 @@ export function tagNote(tag) {
  * What the place does to a fight, as pills for the whole of it:
  * `[{ text, note, good }]`. `terms`: data/battleModifiers.js ids
  * (systems/battleFlow.js fightTermsOf); `ground`: the ground's own rules
- * (terrainBattleRules: Ward in the woods, energy on high ground).
+ * (terrainBattleRules: Ward in the woods, an extra play on high ground).
+ * `extraPlays` is the shared number left from all firstQuick sources.
+ * Show those in display order so two bonuses never promise the same remaining play.
  */
-export function battleTermPills(terms = [], ground = {}) {
-  const GOOD = new Set(['asleep', 'readied', 'rubble', 'hallowed', 'narrow', 'lit']);
+export function battleTermPills(terms = [], ground = {}, extraPlays = Infinity) {
+  const GOOD = new Set(['asleep', 'rubble', 'hallowed', 'narrow', 'lit']);
+  let shown = 0;
+  function playPill(name) {
+    const used = shown >= extraPlays;
+    shown++;
+    const about = used
+      ? 'Your card used the extra play. It cost its usual energy and didn’t count towards the turn limit.'
+      : BATTLE_MODIFIERS.readied.about;
+    return { text: `${name} · ${used ? 'Used' : '+1 play'}`, note: `${name}: ${about}`, good: true };
+  }
   const pills = terms.map((id) => BATTLE_MODIFIERS[id]).filter(Boolean)
-    .map((m) => ({ text: m.name, note: `${m.name}: ${m.about}`, good: GOOD.has(m.id) }));
+    .map((m) => m.rules.firstQuick
+      ? playPill(m.name)
+      : { text: m.name, note: `${m.name}: ${m.about}`, good: GOOD.has(m.id) });
   if (ground.startWard) pills.push({ text: `Cover · Ward ${ground.startWard}`, note: `Cover: the trees give you Ward ${ground.startWard} as the fight starts.`, good: true });
-  if (ground.firstQuick) pills.push({ text: 'High ground · a free card', note: 'High ground: your first card doesn’t count towards the two a turn.', good: true });
+  if (ground.firstQuick) pills.push(playPill('High ground'));
   return pills;
 }
 
@@ -250,7 +263,7 @@ export function describeBattleEvent(e) {
       return `${The(e.enemy)} ${GUARD_VERB[e.name] ?? 'guards'} (${e.block} block)${also.length ? ` · ${also.join(' · ')}` : ''}`;
     }
     case 'battleEnemyWard': return `${The(e.enemy)} raises a ward: ${e.block} block for every enemy`;
-    case 'battleEnemyRoar': return e.trait === 'provoked' ? `${The(e.enemy)} is provoked: +${e.rage} attack` : e.trait === 'drinksLight' ? `${The(e.enemy)} drinks the light of ${e.card ? cardName(e.card) : 'your blow'}: +${e.rage} attack` : e.affix ? `${The(e.enemy)}’s rage grows: +${e.rage} attack` : `${The(e.enemy)} ${ROAR_TEXT[e.name]?.acts ?? 'roars'}: +${e.rage} attack`;
+    case 'battleEnemyRoar': return e.trait === 'provoked' ? `${The(e.enemy)} is provoked: +${e.rage} attack` : e.trait === 'unbowed' ? `${The(e.enemy)} digs in: +${e.rage} attack` : e.trait === 'drinksLight' ? `${The(e.enemy)} drinks the light of ${e.card ? cardName(e.card) : 'your blow'}: +${e.rage} attack` : e.affix ? `${The(e.enemy)}’s rage grows: +${e.rage} attack` : `${The(e.enemy)} ${ROAR_TEXT[e.name]?.acts ?? 'roars'}: +${e.rage} attack`;
     case 'battleFled': return e.card ? `${cardName(e.card)}: you slip away` : '';
     // W09: a waystone's hold.
     case 'battleArrived': {
@@ -276,7 +289,7 @@ export function describeBattleEvent(e) {
 }
 
 /** Why a battle action was refused (nothing happens). */
-export function describeBattleRefused(reason) {
+export function describeBattleRefused(reason, terms = []) {
   switch (reason) {
     case 'noBattle': return 'There is no battle';
     case 'over': return 'The battle is over';
@@ -291,7 +304,7 @@ export function describeBattleRefused(reason) {
     case 'noItem': return 'You have none of that left';
     case 'fullHealth': return 'You are at full health';
     case 'notUsable': return 'That cannot be used';
-    case 'noFlee': return 'Your Weeping Stone won’t let you flee';
+    case 'noFlee': return terms.includes('cornered') ? 'You’re cornered and can’t flee' : 'Your Weeping Stone won’t let you flee';
     case 'held': return 'It has hold of you: hurt it until it lets go, and then flee';
     default: return `You cannot do that (${reason})`;
   }
@@ -401,13 +414,16 @@ function barSaid(t, ready) {
   return t.bar ? `${t.bar === 'attack' ? t.verb : t.bar === 'skill' ? t.skill.name : 'Guard'} used` : ready;
 }
 
+const extraPlaysLeft = (n) => `${n} extra play${n > 1 ? 's' : ''} left this fight`;
+
 export function describeBattleStatus(battle) {
   const p = battle.player();
   const turn = describeBattleTurn(battle);
   const yours = playerTags(battle);
   const t = battle.turnState();
   const bar = barSaid(t, t.both ? `${t.verb} and Guard ready` : `${t.verb} or Guard ready`);
-  return [turn, `Energy ${p.energy}/${BATTLE_ENERGY + battle.rules().energy}`, `Cards ${t.played}/${t.limit}`, bar, `Glow ${t.glow}/${t.glowMax}`, `Health ${p.health}/${p.maxHealth}`, ...yours,
+  const cards = `Cards ${t.played}/${t.limit}${t.free ? `, ${extraPlaysLeft(t.free)}` : ''}`;
+  return [turn, `Energy ${p.energy}/${BATTLE_ENERGY + battle.rules().energy}`, cards, bar, `Glow ${t.glow}/${t.glowMax}`, `Health ${p.health}/${p.maxHealth}`, ...yours,
     `Deck ${battle.drawCount()}`, `Discard ${battle.discardCount()}`].join(' · ');
 }
 
@@ -864,7 +880,7 @@ export function shownOf(battle, source, selected = firstFoe(battle)) {
 const refusalOf = (p) => (!p ? 'badAction' : !p.ok ? p.reason : p.bare ? 'noTarget' : p.blocked ?? null);
 
 /** Why not, in a few words, for a button or a card that is refused ("needs 1 energy"). `cost`: its energy; `glow`: the Glow a skill costs. */
-export function whyNot(reason, cost = 1, glow = null) {
+export function whyNot(reason, cost = 1, glow = null, terms = []) {
   switch (reason) {
     case 'noEnergy': return `needs ${cost} energy`;
     case 'barUsed': return 'used this turn';
@@ -874,7 +890,7 @@ export function whyNot(reason, cost = 1, glow = null) {
     case 'noTarget': return 'no enemy to strike';
     case 'noItem': return 'you have none left';
     case 'fullHealth': return 'you are at full health';
-    case 'noFlee': return 'your Weeping Stone won’t let you';
+    case 'noFlee': return terms.includes('cornered') ? 'you’re cornered' : 'your Weeping Stone won’t let you';
     case 'held': return 'it has hold of you';
     case 'over': return 'the battle is over';
     default: return 'not now';
@@ -893,7 +909,7 @@ export function sumLine(foe) {
   const less = [s.armour ? `${s.armour} armour` : '', s.scattered ? `${s.scattered} scattered` : '', s.dulled ? `${s.dulled} ${s.shrouded ? 'shrouded' : 'stone'}` : ''].filter(Boolean);
   let line = s.floor ? 'at least 1' : [String(s.power), ...less].join(' − ');
   if (s.hits > 1) line = `${s.floor || less.length === 0 ? line : `(${line})`} × ${s.hits}`;
-  for (const [n, what] of [[s.exposed, 'exposed'], [s.open, 'off balance'], [s.shattered, 'brittle']]) if (n) line += ` + ${n} ${what}`;
+  for (const [n, what] of [[s.edge, 'bonus'], [s.exposed, 'exposed'], [s.open, 'off balance'], [s.shattered, 'brittle']]) if (n) line += ` + ${n} ${what}`;
   // A thick hide soaks with its block (systems/battle.js blowsOn): the hide's share is said apart.
   const hide = Math.min(s.hide ?? 0, s.blocked);
   if (s.blocked > hide) line += ` − ${s.blocked - hide} block`;
@@ -901,8 +917,9 @@ export function sumLine(foe) {
   // (Felled, and not for good: data/enemies.js `unrested`.)
   if (foe.rises) return `${line} · gets up again`;
   if (s.over) line += ` − ${s.over} spare`;
+  if (s.capped) line += ` − ${s.capped} Unbowed`;
   // What came after the first strike on it (a Twin Fang's second, a burst).
-  const first = s.each * s.hits + (s.exposed ?? 0) + (s.open ?? 0) + (s.shattered ?? 0) - s.blocked - (s.over ?? 0);
+  const first = s.each * s.hits + (s.edge ?? 0) + (s.exposed ?? 0) + (s.open ?? 0) + (s.shattered ?? 0) - s.blocked - (s.over ?? 0) - (s.capped ?? 0);
   if (foe.damage > first) line += ` + ${foe.damage - first} more`;
   return /[−+×]|least/.test(line) ? line : '';
 }
@@ -1027,7 +1044,7 @@ export function battleGlow(battle, shown = null, { ending = false } = {}) {
   // A blow that would get through when the turn ends takes the top ember (End turn's own preview has already taken it).
   const steady = !!battle.rules?.().steadyGlow;
   const through = shown?.ok && !shown.bare ? (shown.coming?.total ?? 0) : battle.previewTurn().taken;
-  const risk = !ending && !steady && !t.dimmed && after > 0 && through > 0 ? after - 1 : -1;
+  const risk = !ending && !steady && !t.dimmed && !shown?.you?.dimmed && after > 0 && through > 0 ? after - 1 : -1;
   const skill = t.skill ? `Your skill, ${t.skill.name}, costs ${t.skill.glow}.` : 'A weapon’s skill spends it; bare-handed you have none.';
   return {
     glow: t.glow, max: t.glowMax, after, pips, risk, label: `Glow ${t.glow} of ${t.glowMax}${change}${risk >= 0 ? ', 1 at risk if you are hurt' : ''}`,
@@ -1041,11 +1058,11 @@ export function battleGlow(battle, shown = null, { ending = false } = {}) {
  */
 export function battlePlays(battle) {
   const t = battle.turnState();
-  const free = t.free > 0 ? ` Your next ${t.free > 1 ? `${t.free} cards don’t` : 'card doesn’t'} count.` : '';
+  const extra = t.free > 0 ? extraPlaysLeft(t.free) : '';
   return {
     played: Math.min(t.played, t.limit), limit: t.limit, free: t.free,
-    label: `Cards: ${t.played} of ${t.limit} played${t.free > 0 ? `, ${t.free} more free` : ''}`,
-    note: `Up to ${t.limit} cards a turn: ${t.played} played. Quick cards, pouch cards and items don’t count.${free}`,
+    label: `Cards: ${t.played} of ${t.limit} played${extra ? `, ${extra}` : ''}`,
+    note: `Up to ${t.limit} cards a turn: ${t.played} played. Quick cards, pouch cards and items don’t count.${extra ? ` ${extra}. Energy costs stay the same.` : ''}`,
   };
 }
 
@@ -1161,13 +1178,14 @@ export const turnIsSpent = (battle) => !battle.outcome() && battle.options().eve
   || (a.type === 'pouch' && !!battle.pouchCardAt?.(a.index)?.fleeAnywhere));
 
 /** What the scene asks for now. */
-export function describeHint(battle, pending) {
+export function describeHint(battle, pending, terms = []) {
   if (!pending) {
     const p = battle.player();
     const t = battle.turnState();
     const skill = !t.skill ? '' : t.glow >= t.skill.glow ? `, or ${t.skill.name} for ${t.skill.glow} Glow` : ` (${t.skill.name} needs ${t.skill.glow} Glow)`;
     const bar = t.bar ? `${barSaid(t, '')}.` : t.both ? `${t.verb} and Guard, free${skill}.` : `${t.verb} or Guard, once, free${skill}.`;
-    const cards = t.played >= t.limit ? `${t.played} of ${t.limit} cards played.` : `Up to ${t.limit - t.played} ${t.played > 0 ? 'more ' : ''}card${t.limit - t.played > 1 ? 's' : ''} with your ${p.energy} energy.`;
+    const leftToPlay = t.limit - t.played + t.free;
+    const cards = leftToPlay <= 0 ? `${t.played} of ${t.limit} cards played.` : `Up to ${leftToPlay} ${t.played > 0 ? 'more ' : ''}card${leftToPlay > 1 ? 's' : ''} with your ${p.energy} energy.`;
     const left = `${bar} ${cards} Then End turn${canKeep(battle) ? `, keeping ${t.keep > 1 ? `up to ${t.keep} cards` : 'one card'} if you like` : ''}.`;
     // Something stands ready to answer your strikes: say how to strike it (block first), or that you now can.
     const stance = p.energy > 0 || !t.bar ? battle.enemies().filter((e) => e.health > 0 && e.intent?.kind === 'counter').map((e) => battle.previewCounter(e.id)).filter(Boolean) : [];
@@ -1175,7 +1193,7 @@ export function describeHint(battle, pending) {
     const parry = !worst ? '' : worst.taken === 0 ? ' Your block covers its answer: you can strike.'
       : worst.taken < worst.each ? ` Your block takes some of its answer: ${worst.taken} would get through.`
         : ' It answers each strike: Guard or block first and the answer lands on your block.';
-    return `${left}${parry} The enemies then do what they show.${battle.rules?.().noFlee ? ' Your Weeping Stone won’t let you flee.' : ''}`;
+    return `${left}${parry} The enemies then do what they show.${battle.rules?.().noFlee ? ` ${describeBattleRefused('noFlee', terms)}.` : ''}`;
   }
   return resolveChoice(battle, pending).stage === 'item' ? 'Choose what to use' : 'That cannot be done now';
 }
@@ -1224,6 +1242,7 @@ function landsSaid(battle, p, selected) {
   if (!foe) return '';
   const hit = foe.sum || foe.damage > 0 ? `${foe.damage} damage to ${enemyNames(battle.enemies()).get(selected)}${foe.lethal ? ', which fells it' : ''}` : '';
   const given = Object.entries(foe.status).map(([s, n]) => `${STATUS_TEXT[s]?.name ?? s} ${n}`);
+  if (foe.sum?.capped) given.unshift(`Unbowed prevents ${foe.sum.capped} damage`);
   if (!hit && given.length === 0) return '';
   return ` ${[hit || `${enemyNames(battle.enemies()).get(selected)}:`, ...given].join(hit ? ', ' : ' ')}.`;
 }
@@ -1320,14 +1339,14 @@ export function pouchAnswer(battle, id) {
   return '';
 }
 
-export function battlePouchButtons(battle, selected = firstFoe(battle)) {
+export function battlePouchButtons(battle, selected = firstFoe(battle), terms = []) {
   const sel = selected ?? firstFoe(battle);
   return (battle.pouchCards?.() ?? []).map((c) => {
     const name = chargedName(c.id, c.charges);
     const answer = pouchAnswer(battle, c.id);
     const shown = shownOf(battle, { kind: 'pouch', index: c.index }, sel);
     const refused = refusalOf(shown);
-    const why = refused ? whyNot(refused, c.cost) : '';
+    const why = refused ? whyNot(refused, c.cost, null, terms) : '';
     return {
       index: c.index, card: c.id, name, title: c.name, about: answer ? `${c.about} Now: ${answer}.` : c.about, cost: c.cost,
       charges: c.charges, maxCharges: c.maxCharges, enabled: !refused, why, numbers: faceNumbers(shown, sel), answer,
@@ -1348,8 +1367,8 @@ const BASICS = Object.freeze([
  * `kept`: the hand indexes marked to keep; End turn then names them ("End turn · keep Brace"), and while
  * energy is left it says what that gives ("End turn · +1 Glow"; `glow`: that Glow, 0 with none or the lantern full).
  */
-export function battleBasicButtons(battle, pending, kept = []) {
-  const held = !!battle.rules?.().noFlee; // W04: a Weeping Stone
+export function battleBasicButtons(battle, pending, kept = [], terms = []) {
+  const held = !!battle.rules?.().noFlee;
   const cards = battle.handCards?.() ?? [];
   const names = kept.map((i) => cards[i]?.name).filter(Boolean);
   const pack = battle.player().pack ?? {};
@@ -1359,7 +1378,7 @@ export function battleBasicButtons(battle, pending, kept = []) {
   const spare = t && (battle.player().energy ?? 0) > 0 && t.glow < t.glowMax ? 1 : 0;
   return BASICS.map((b) => {
     const enabled = candidatesFor(battle, { kind: b.kind }).length > 0;
-    const not = b.kind === 'flee' && held ? 'your Weeping Stone won’t let you' : b.not;
+    const not = b.kind === 'flee' && held ? whyNot('noFlee', 0, null, terms) : b.not;
     const end = b.kind === 'endTurn';
     const use = b.kind === 'use';
     const keeping = end && names.length > 0;

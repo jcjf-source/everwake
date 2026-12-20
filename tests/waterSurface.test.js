@@ -4,11 +4,25 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { waterSurfaceArrays, waterSurfaceBuffers, ringsToShore, OPEN_RINGS, WATER_POINTS, WATER_INDICES, terrainPadding } from '../src/render/glTerrain.js';
+import { waterSurfaceArrays, waterSurfaceBuffers, updateWaterVeils, ringsToShore, OPEN_RINGS, WATER_POINTS, WATER_INDICES, terrainPadding } from '../src/render/glTerrain.js';
 
 const SQ3 = Math.sqrt(3);
 const water = (q, r, level) => ({ h: { q, r }, x: SQ3 * (q + r / 2), z: 1.5 * r, level, veil: 0 });
 const near = (a, b) => Math.abs(a - b) < 1e-6; // the buffers are 32-bit floats
+
+test('moving sight over water matches a full refill, including partial edges and three-way joins', () => {
+  const waters = [];
+  for (let r = -4; r <= 4; r++) for (let q = -4; q <= 4; q++) {
+    if ((q + 3 * r) % 5) waters.push(water(q, r, 2));
+  }
+  const land = ({ q, r }) => (q + 3 * r) % 5 === 0;
+  const out = waterSurfaceArrays(waters, land);
+  for (let x = -5; x <= 5; x++) {
+    for (const w of waters) w.veil = Math.abs(w.h.q - x) < 2 ? 0 : 0.4;
+    updateWaterVeils(waters, out.aVeil);
+    assert.deepEqual(out, waterSurfaceArrays(waters, land));
+  }
+});
 
 test('each water hex is 24 triangles over 19 points, facing up', () => {
   const a = waterSurfaceArrays([water(0, 0, 3)], () => false);

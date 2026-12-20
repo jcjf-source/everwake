@@ -18,8 +18,9 @@ export const songShelter = (game, at) => !!game.progress?.wonders?.length && ans
 export function songRanks(game) {
   const ranks = {};
   for (const id of game.progress?.wonders ?? []) {
-    const country = wonderById(game, id).country;
-    ranks[country] = Math.min(2, (ranks[country] ?? 0) + 1);
+    const w = wonderById(game, id);
+    if (!w) continue;
+    ranks[w.country] = Math.min(2, (ranks[w.country] ?? 0) + 1);
   }
   return ranks;
 }

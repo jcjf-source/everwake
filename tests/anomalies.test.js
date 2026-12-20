@@ -203,3 +203,56 @@ test('saves keep what has been studied and probed, and refuse nonsense', () => {
   assert.match(restoreGame(bad, { radius: WORLD.radius }).error, /probed/);
   assert.ok(Object.keys(ANOMALIES).every((k) => ANOMALIES[k].rule && ANOMALIES[k].about));
 });
+
+test('a lethal Wake step leaves the pack where the player fell, before Drift or Mirefog', () => {
+  for (const kind of ['drift', 'mirefog']) {
+    const { game, world, turns } = setup({ wake: 100 });
+    const to = hex(7, 4);
+    world.setAnomaly(kind, [hex(8, 4), to], 0);
+    game.player.health = 1;
+    game.expedition.hurtCarry = 3;
+    game.expedition.mireCarry = ANOMALY.mireSteps - 1;
+    const r = turns.perform(game, { type: 'move', to });
+    assert.equal(r.interrupt.reason, 'defeat');
+    assert.equal(game.progress.history.at(-1).cause, 'wake');
+    assert.deepEqual(game.progress.remains[0].at, to);
+    assert.ok(!r.events.some((e) => e.type.startsWith('anomaly')));
+  }
+});
+
+test('a fatal Mirefog tick precedes the storm, while a surviving player can fall to it', () => {
+  for (const health of [1, 2]) {
+    const { game, world, turns } = setup();
+    const to = hex(7, 4);
+    world.setAnomaly('mirefog', [to]);
+    game.player.health = health;
+    game.expedition.mireCarry = ANOMALY.mireSteps - 1;
+    game.expedition.wakestorm = { left: 1, struck: false };
+    const r = turns.perform(game, { type: 'move', to });
+    assert.equal(r.events.some((e) => e.type === 'wakestormStruck'), health === 2);
+    assert.equal(game.progress.history.at(-1).cause, health === 1 ? 'mirefog' : 'wakestorm');
+  }
+});
+
+test('probe keeps the enemy hex index in sync when luring', () => {
+  const { game } = setup();
+  const turns = createTurnSystem({ reactions: [] });
+  game.player.inventory.items.stone = 1;
+  const from = hex(9, 4);
+  const wolf = game.enemies.add('wolf', from);
+  const r = turns.perform(game, { type: 'probe', at: hex(8, 4) });
+  assert.ok(r.ok, r.reason);
+  const lured = r.events.find((e) => e.type === 'enemyLured');
+  assert.ok(lured, 'wolf was lured');
+  assert.equal(game.enemies.at(from), null, 'old hex is cleared in byHex');
+  assert.equal(game.enemies.at(wolf.position), wolf, 'new hex is indexed in byHex');
+});
+
+test('Hollow Light does not set site guards hunting', () => {
+  const { game, world, turns } = setup();
+  world.setAnomaly('hollowLight', [hex(7, 4)]);
+  const guard = game.enemies.add('wolf', hex(9, 4), undefined, { site: hex(9, 4) });
+  const r = turns.perform(game, { type: 'move', to: hex(7, 4) });
+  assert.ok(r.ok, r.reason);
+  assert.equal(guard.mode, 'idle', 'site guard stays idle');
+});

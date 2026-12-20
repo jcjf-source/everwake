@@ -184,10 +184,17 @@ test('two cards a turn: the pips count them, a third says why not, a quick card 
   assert.deepEqual([brace.enabled, brace.why], [false, 'the turn’s cards are played']);
   assert.match(brace.label, /\(the turn’s cards are played\)$/);
   assert.match(describeHint(b, null), /2 of 2 cards played\. Then End turn, keeping one card if you like\./);
-  // The fight's first card under a `firstQuick` rule doesn't count either, and the pips say one more is free.
+  // The first card skips a play, but still costs energy.
   const high = createBattle({ seedNumber: 7, origin: hex(4, 3), enemies: [{ id: 1, type: 'wolf', home: hex(5, 3) }], rules: { ...NO_RULES, halfHeal: [], firstQuick: 1 }, player: { health: 24, maxHealth: 24, attack: 4, defense: 1, cards: { slash: 5 }, pack: {} } });
-  assert.deepEqual([battlePlays(high).free, battlePlays(high).label], [1, 'Cards: 0 of 2 played, 1 more free']);
+  assert.deepEqual([battlePlays(high).free, battlePlays(high).label], [1, 'Cards: 0 of 2 played, 1 extra play left this fight']);
+  assert.match(battlePlays(high).note, /Energy costs stay the same/);
+  assert.match(describeBattleStatus(high), /Cards 0\/2, 1 extra play left this fight/);
+  assert.match(describeHint(high, null), /Up to 3 cards with your 3 energy/);
   assert.ok(battleHandButtons(high, 1).every((c) => c.flag === 'Uncounted'));
+  high.act({ type: 'card', index: 0, target: 1 });
+  assert.match(describeHint(high, null), /Up to 2 cards with your 2 energy/);
+  assert.doesNotMatch(describeBattleStatus(high), /extra play/);
+  assert.equal(battlePlays(high).free, 0);
 });
 
 test('keep: once the turn’s cards are played a tap marks a card, End turn names it, and it is the action’s keep', () => {
@@ -442,6 +449,18 @@ test('not enough Glow: the skill says what it needs, its number still shown, and
   b.act({ type: 'attack', target: 1 });
   b.act({ type: 'endTurn' });
   assert.equal(battleSkillButton(b, 1).enabled, b.turnState().glow >= 3);
+});
+
+test('a counter in the preview already took the only Glow at risk this round', () => {
+  const b = battle(['slash'], [
+    { id: 1, type: 'skeleton', home: hex(5, 3) },
+    { id: 2, type: 'wolf', home: hex(6, 3) },
+  ]);
+  const shown = shownOf(b, { kind: 'card', index: 0 }, 1);
+  assert.ok(shown.you.recoil > 0 && shown.coming.total > 0);
+  assert.equal(battleGlow(b, shown).after, 1);
+  assert.equal(battleGlow(b, shown).risk, -1);
+  assert.equal(battleGlow(b).risk, 1, 'preview leaves the live lantern alone');
 });
 
 test('the Glow pips: what you hold, what a shown action would give, and the rule; End turn says the Glow spare energy gives', () => {

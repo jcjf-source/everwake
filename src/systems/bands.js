@@ -30,7 +30,7 @@ import { BAND_EFFECTS, GUARDIAN, SEALED } from '../data/expeditionTuning.js';
 import { sealedFoe } from './keepers.js';
 import { GUARD } from '../data/guards.js';
 import { effectsOf } from '../data/upgrades.js';
-import { SIGHT_RADIUS } from '../world/mapMemory.js';
+import { sightRadiusOf } from './expedition.js';
 import { DIRECTIONS, hexDistance, hexesInRange, hexKey, hexNeighbor } from '../world/hex.js';
 import { hashInts } from '../core/rng.js';
 import { tierDefOf, tierIndexOf, tierOf } from '../world/tiers.js';
@@ -38,14 +38,11 @@ import { LINEUP_COUNT, PACK, lineupFor } from '../data/encounters.js';
 import { inSanctuaryWard } from './enemies.js';
 import { atBand, bandIndexOf, wakeOf } from './wake.js';
 import { heartPower } from './hearts.js';
-import { weatheredSight, weatherHush } from './weather.js';
+import { weatherHush } from './weather.js';
 import { addTransient, canSpawnAt, freeNeighbour } from './spawns.js';
 
 const POST_SALT = 0x5a1e7051;
 const SPAWN_SALT = 0x0d0a5e11;
-
-/** The player's sight radius (the base plus Cartographer, less what the weather takes: expedition.js sightRadiusOf). */
-const sightOf = (game) => weatheredSight(game, SIGHT_RADIUS + effectsOf(game).sight);
 
 /**
  * How close the player must be for `enemy` to notice them: its type's
@@ -57,7 +54,7 @@ const sightOf = (game) => weatheredSight(game, SIGHT_RADIUS + effectsOf(game).si
 export function detectRangeOf(game, enemy) {
   const base = ENEMY_TYPES[enemy.type].detectRange + (atBand(game, 'stirring') ? BAND_EFFECTS.detectBonus : 0);
   // (…and the Mire-breath, a Heart in the socket: systems/hearts.js.)
-  return Math.max(1, Math.min(sightOf(game), base) - effectsOf(game).stealth - weatherHush(game) - heartPower(game, 'mirefog'));
+  return Math.max(1, Math.min(sightRadiusOf(game), base) - effectsOf(game).stealth - weatherHush(game) - heartPower(game, 'mirefog'));
 }
 
 /** How far `enemy` charges from (hexes in a straight line), or 0 for a type that does not charge. */
@@ -217,7 +214,7 @@ const spawnedEvent = (e, pair) => ({ type: 'enemySpawned', id: e.id, enemy: e.ty
 export function bandSpawns(game) {
   if (!atBand(game, 'restless')) return [];
   const x = game.expedition;
-  const sight = sightOf(game);
+  const sight = sightRadiusOf(game);
   const here = game.player.position;
   const seed = ((game.world.seedNumber ?? 0) ^ SPAWN_SALT) >>> 0;
   const band = atBand(game, 'surging') ? 'surging' : 'restless';

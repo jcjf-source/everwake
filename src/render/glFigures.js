@@ -30,6 +30,7 @@
  */
 import * as THREE from '../vendor/three.module.min.js';
 import { colour, extend, Pool } from './glKit.js';
+import { createSight } from './inSight.js';
 import { REMEMBERED_MIX } from './tiltRenderer.js';
 import { buildModel, LANTERN_AT, MODEL_IDLE, heldWeights, MODEL_SCALE, ORBIT, STANCES, stanceWeights, SWING_PIVOT } from './figureModels.js';
 import { wandererColours } from './wandererLook.js';
@@ -67,7 +68,7 @@ const TURN_GLSL = 'vec2 legTurn(vec2 d, float t) { float c = cos(t); float s = s
 const FLICKER = `(
   (0.5 * sin(T * 4.5) + 0.3 * sin(T * 3.1 + 1.3) + 0.2 * sin(T * 7.9 + 4.1))
   * (0.55 + 0.45 * sin(T * 0.37 + 0.6 * sin(T * 0.13)))
-  - 0.8 * pow(max(0.0, sin(T * 0.71 + 2.0 * sin(T * 0.23))), 12.0))`;
+  - 0.8 * pow(max(1e-5, sin(T * 0.71 + 2.0 * sin(T * 0.23))), 12.0))`;
 function flicker(T) {
   const { sin, pow, max } = Math;
   return (0.5 * sin(T * 4.5) + 0.3 * sin(T * 3.1 + 1.3) + 0.2 * sin(T * 7.9 + 4.1))
@@ -107,8 +108,9 @@ export function createFigures(scene, uniforms, warden = null) {
   const skin = () => new THREE.MeshStandardMaterial({ roughness: 0.82, flatShading: true, vertexColors: true, transparent: true });
   const parts = {
     moon: 0.1,
-    vDecl: `uniform float uTime; uniform float uWind; attribute float aGlow; attribute vec2 aMat; attribute vec2 aLit; attribute vec3 aIdle; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; varying float vGlow; varying vec2 vMat; varying float vEdge; varying vec3 vForm; ${DRESSING_VARYING} ${TURN_GLSL}`,
-    vBegin: `vGlow = aGlow * aLit.x; vMat = aMat;
+    vDecl: `uniform float uTime; uniform float uWind; attribute float aGlow; attribute vec2 aMat; attribute vec2 aLit; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; varying float vGlow; varying vec2 vMat; varying float vEdge; varying vec3 vForm; ${DRESSING_VARYING} ${TURN_GLSL}`,
+    vBegin: `vec3 aIdle = aVeil.yzw;
+      vGlow = aGlow * aLit.x; vMat = aMat;
       vEdge = aLit.y > 3.5 ? 0.18 : aLit.y > 1.5 ? 1.0 : aLit.y > 0.5 ? 0.45 : 0.0;
       vDress = max(0.0, -aLit.y); vDressAt = position;
       // The whole shape the facets are cut from: upright and tapering for the wanderer, rounder for a beast.
@@ -180,7 +182,7 @@ export function createFigures(scene, uniforms, warden = null) {
     fRoughness: 'roughnessFactor = clamp(vMat.x, 0.15, 1.0);',
     fMetalness: 'metalnessFactor = clamp(vMat.y, 0.0, 0.85);',
     fEmissive: 'totalEmissiveRadiance += diffuseColor.rgb * (vGlow + dressGlow) * 1.5;',
-    fLight: 'float rim = pow(1.0 - saturate(dot(geometry.normal, geometry.viewDir)), 3.0); reflectedLight.indirectDiffuse += mix(vec3(0.55, 0.64, 0.72), diffuseColor.rgb, 0.45) * rim * 0.14;'
+    fLight: 'float rimBase = 1.0 - saturate(dot(geometry.normal, geometry.viewDir)); float rim = rimBase * rimBase * rimBase; reflectedLight.indirectDiffuse += mix(vec3(0.55, 0.64, 0.72), diffuseColor.rgb, 0.45) * rim * 0.14;'
       // The living stand out from the land, whatever its colours: the wanderer is edged and lifted by lantern light, beasts by a paler, fainter one.
       + `if (vEdge > 0.0) {
         bool me = vEdge > 0.9 || vEdge < 0.2;
@@ -226,11 +228,22 @@ export function createFigures(scene, uniforms, warden = null) {
 
   /** @type {Map<string, Pool>} */
   const pools = new Map();
+  // Figures are filled on every camera move, so their bounds need no allowance for a later pan.
+  const sight = createSight(0);
+  const casters = [];
   function poolFor(key, ghost) {
-    let pool = pools.get(key);
+    const id = ghost ? `${key}|ghost` : key;
+    let pool = pools.get(id);
     if (!pool) {
       const geo = buildModel(key);
-      pool = new Pool(scene, geo, key === 'stairWarden' && wardenMat ? wardenMat : mat, { cast: !key.startsWith('fishShoal'), extras: { aLit: 2, aIdle: 3, aSwing: 4 }, ghost: ghost ? (key.startsWith('player') ? ownGhost : ghostMat) : null, order: ghost ? FIGURE_ORDER + 2 : FIGURE_ORDER, steady: true });
+      // Only rigid scenery. Animated models, outlines and moving cloth can extend beyond their rest mesh.
+      const sifted = !ghost && !MODEL_IDLE[key] && !geo.attributes.aSoft && !geo.morphAttributes.position;
+      pool = new Pool(scene, geo, key === 'stairWarden' && wardenMat ? wardenMat : mat, {
+        cast: !key.startsWith('fishShoal'), extras: { aLit: 2, aVeil: 4, aSwing: 4 },
+        ghost: ghost ? (key.startsWith('player') ? ownGhost : ghostMat) : null,
+        order: ghost ? FIGURE_ORDER + 2 : FIGURE_ORDER, steady: true, sifted,
+      });
+      if (sifted) casters.push(pool);
       // A model with poses (STANCES; the built stand-in has none): where it is on its track, where it is going, how fast,
       // and how much of each pose it last took. (Every look of the wanderer is the one model, 'player'.)
       const spec = STANCES[key.split(':')[0]];
@@ -239,7 +252,7 @@ export function createFigures(scene, uniforms, warden = null) {
         const names = geo.userData.morphs;
         pool.stance = { spec, names, at: 0, to: 0, speed: 0, w: {}, hold: {}, holdTo: null, pace: 1, snap: false, lantern: geo.userData.lanternMoves ?? null, falls: !!spec.fall && spec.fall.poses.every((p) => names.includes(p)), fall: null };
       }
-      pools.set(key, pool);
+      pools.set(id, pool);
     }
     return pool;
   }
@@ -250,11 +263,14 @@ export function createFigures(scene, uniforms, warden = null) {
   /**
    * Draws `figures` (figurePlace.js Figure) until the next fill.
    * @param {Array<import('./figurePlace.js').Figure>} figures
-   * @param {{ reach?: number, power?: number } | null} [lampAs] the lantern where it is the light to see by (under
+   * @param {{ reach?: number, power?: number } | null} lampAs the lantern where it is the light to see by (under
    *   ground): how far it reaches, in hexes, and how strong it is (times its own); null out in the day
-   * @param {number} [remembered] how far what stands on remembered ground is veiled, if not REMEMBERED_MIX (the open land: glTerrain.js)
+   * @param {number} remembered how far what stands on remembered ground is veiled
+   * @param {import('./tiltView.js').TiltView} view
+   * @returns {boolean} whether the shadow casters or their transforms changed
    */
-  function fill(figures, lampAs = null, remembered = REMEMBERED_MIX) {
+  function fill(figures, lampAs, remembered, view) {
+    sight.aim(view);
     lamp.distance = lampAs?.reach ? (lampAs.reach + 0.6) * HEX_STEP : LAMP_REACH;
     for (const pool of pools.values()) { pool.begin(); if (pool.stance) { pool.stance.walk = null; pool.stance.fall = null; } }
     let lampOn = false;
@@ -276,9 +292,10 @@ export function createFigures(scene, uniforms, warden = null) {
       pool.x.aLit[i * 2] = f.lit;
       pool.x.aLit[i * 2 + 1] = f.key === 'player' ? (f.ghost ? 2 : 4) + (f.rest ?? 1) : f.ghost ? 1 : -(f.dress ?? 0); // (2 and up: the wanderer, and how still, with 4 and up close by in a fight, where it needs less edge; 1: a beast; below 0: what a site wears, siteDressing.js)
       const idle = MODEL_IDLE[f.key] ?? NO_IDLE;
-      pool.x.aIdle[i * 3] = idle.breath;
-      pool.x.aIdle[i * 3 + 1] = idle.hover;
-      pool.x.aIdle[i * 3 + 2] = idle.spin ?? 0;
+      // Share the veil's slot so Firefox has room for gl_VertexID on models with morph targets.
+      pool.x.aVeil[i * 4 + 1] = idle.breath;
+      pool.x.aVeil[i * 4 + 2] = idle.hover;
+      pool.x.aVeil[i * 4 + 3] = idle.spin ?? 0;
       pool.x.aSwing[i * 4] = f.swing?.fwd ?? 0;
       pool.x.aSwing[i * 4 + 1] = f.swing?.side ?? 0;
       pool.x.aSwing[i * 4 + 2] = f.trail?.back ?? 0;
@@ -324,8 +341,18 @@ export function createFigures(scene, uniforms, warden = null) {
         slot.light.intensity = 0;
       }
     }
-    for (const pool of pools.values()) pool.end();
+    let moved = false;
+    for (const pool of pools.values()) {
+      const before = pool.caster ?? pool.mesh;
+      const count = before?.count;
+      const version = before?.instanceMatrix.version;
+      pool.end();
+      if (pool.sifted) pool.show(sight.sees);
+      const after = pool.caster ?? pool.mesh;
+      if (pool.cast && (before !== after || count !== after.count || version !== after.instanceMatrix.version)) moved = true;
+    }
     landmarkAir.fill(figures);
+    return moved;
   }
 
   /**
@@ -394,5 +421,5 @@ export function createFigures(scene, uniforms, warden = null) {
   /** The lantern and the pool of local lights, for what is lit by them (render/interiorAir.js). */
   const lights = () => [lamp, ...locals.map((s) => s.light)];
 
-  return { fill, tick, lights };
+  return { fill, tick, lights, casters };
 }

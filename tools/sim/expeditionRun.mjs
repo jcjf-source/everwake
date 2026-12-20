@@ -60,15 +60,18 @@ function playExpedition(game, turns, strategy, spend, mastery = true, from = nul
         hold: holding,
         // A fight song held for it (systems/wildsongs.js: the rank it was sung at).
         song: game.expedition.songs?.star ? 'ashlands' : game.expedition.songs?.guard ? 'barrowdowns' : null,
+        // How close it was: the lowest health in the fight, and the health healed by items used in it.
+        lowest: game.player.health, healed: 0,
       };
       holding = false;
-      // The Stair-warden: what the wanderer brought to it, to be fought again in the lab (tools/sim/warden.mjs).
-      if (game.battle.enemies().some((e) => ENEMY_TYPES[e.type]?.guardian)) {
+      // The Stair-warden or a keeper of the stair's seals: what the wanderer brought to it, to be fought again in the
+      // lab (tools/sim/warden.mjs, tools/sim/keepers.mjs). A keeper's Rage for the seals already broken is kept.
+      if (game.battle.enemies().some((e) => ENEMY_TYPES[e.type]?.guardian || ENEMY_TYPES[e.type]?.keeper)) {
         const ids = new Set(game.battle.enemies().map((e) => e.id));
         battle.arrival = {
           player: battlePlayerFrom(game.player),
           rules: battleRulesOf(game, game.enemies.list.filter((e) => ids.has(e.id))),
-          enemies: game.battle.serialize().enemies.map(({ id, type, home, health, maxHealth, attack, charge, affixes, cracked }) => ({ id, type, home, health, maxHealth, attack, charge, affixes, cracked })),
+          enemies: game.battle.serialize().enemies.map(({ id, type, home, health, maxHealth, attack, charge, affixes, cracked, rage }) => ({ id, type, home, health, maxHealth, attack, charge, affixes, cracked, startingRage: rage ?? 0 })),
         };
       }
     }
@@ -89,7 +92,9 @@ function playExpedition(game, turns, strategy, spend, mastery = true, from = nul
     } else {
       if (isDoorSpeak) rec.doorsSolved += 1;
       if (isCardCut) rec.cardsCut += 1;
+      if (battle) battle.lowest = Math.min(battle.lowest, game.player.health);
       for (const e of r.events) {
+        if (e.type === 'battleUsed' && battle) battle.healed += e.healed ?? 0;
         if (e.type === 'wakeBand' && e.band === 'restless' && !rec.atRestless) {
           rec.atRestless = { sites: game.expedition.tally.explored, farthest: game.expedition.tally.farthest, charges: chargesOf(game) };
         }
@@ -107,7 +112,7 @@ function playExpedition(game, turns, strategy, spend, mastery = true, from = nul
         if (e.type === 'songSung') rec.sung[e.country] = (rec.sung[e.country] ?? 0) + 1;
         if (e.type === 'wonderAnswered') { rec.answered += 1; if (e.gift) rec.gifts.push(e.gift); }
         if (e.type === 'battleEnded' && battle) {
-          rec.battles.push({ ...battle, outcome: e.outcome, used: Object.values(e.chargesUsed ?? {}).reduce((a, b) => a + b, 0),
+          rec.battles.push({ ...battle, outcome: e.outcome, healthAfter: game.player.health, used: Object.values(e.chargesUsed ?? {}).reduce((a, b) => a + b, 0),
             // The cards packed for a picked fight (policy.mjs PACK) that were spent in it, packed or crafted.
             packedUsed: Object.keys(e.chargesUsed ?? {}).filter((id) => PACK.includes(id)) });
           battle = null;

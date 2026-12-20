@@ -157,6 +157,7 @@ const causeName = (cause) => {
   if (cause === 'wake') return 'the Wake';
   if (cause === 'wakestorm') return 'the Wakestorm';
   if (cause === 'heartfall') return 'the waking ground';
+  if (cause === 'mirefog') return 'the Mirefog';
   return theEnemy(cause);
 };
 

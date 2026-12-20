@@ -178,6 +178,16 @@ function report(records, opts) {
     const keepers = [...new Set(keeperFights.flatMap((b) => b.enemies.filter(isKeeper)))].sort();
     lines.push(`keeper fights: ${keepers.map((t) => `${t} ${count(keeperFights, (b) => b.enemies.includes(t))} (${tally(keeperFights.filter((b) => b.enemies.includes(t)).map((b) => b.outcome))})`).join('; ') || 'none'}`
       + (keeperFights.length ? `; health at their start ${median(keeperFights.map((b) => b.health))} of ${median(keeperFights.map((b) => b.maxHealth))}, Wake ${median(keeperFights.map((b) => b.wake))} (medians)` : ''));
+    // How close the keeper fights were: of those won, the lowest health in the fight and the health after (as a share
+    // of the most), the health healed by items in it, and the wins that fell to a quarter or less of the most.
+    const closeness = (fights) => {
+      const won = fights.filter((b) => b.outcome === 'won' && b.lowest !== undefined);
+      if (!won.length) return 'no wins recorded';
+      const share = (v, b) => Math.round((100 * v) / b.maxHealth);
+      return `of ${won.length} won: lowest ${median(won.map((b) => share(b.lowest, b)))}%, after ${median(won.map((b) => share(b.healthAfter, b)))}%, `
+        + `healed ${median(won.map((b) => b.healed))}, lost ${median(won.map((b) => b.health - b.lowest))} (medians); at a quarter or less ${count(won, (b) => b.lowest <= b.maxHealth / 4)}`;
+    };
+    for (const t of keepers) lines.push(`  ${t}: ${closeness(keeperFights.filter((b) => b.enemies.includes(t)))}`);
     const wardenFights = battles.filter((b) => b.enemies.some((t) => ENEMY_TYPES[t]?.guardian));
     // Wildsongs: the wonders answered, songs and voices by expedition, what was sung, and the pieces the land made.
     const songsBy = byNumber.map((n) => `${n}: ${median(done.filter((r) => r.number === n).map((r) => r.songs?.length ?? 0))}`);
@@ -189,6 +199,7 @@ function report(records, opts) {
     lines.push(`left by the wonders: ${tally(done.flatMap((r) => r.gifts ?? []))}; worn at the end of a run: ${tally(lasts.flatMap((r) => r.wornGifts ?? []))}`);
     lines.push(`the stair: open in ${opened.length} of ${runs.length} runs (from expedition ${median(opened)}, median); Stair-warden fights ${wardenFights.length} (${tally(wardenFights.map((b) => b.outcome))})`
       + (wardenFights.length ? `; health at their start ${median(wardenFights.map((b) => b.health))} of ${median(wardenFights.map((b) => b.maxHealth))}, Wake ${median(wardenFights.map((b) => b.wake))} (medians)` : ''));
+    if (wardenFights.length) lines.push(`  stairWarden: ${closeness(wardenFights)}`);
   }
   return lines.join('\n');
 }

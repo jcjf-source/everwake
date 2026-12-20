@@ -878,6 +878,8 @@ function buildBattle(state) {
 
   /** `e` takes `damage`: the `first` event, then `battleEnemyDown` (with its loot) if it falls, or `battleEnemyRises` if it gets up again. */
   function wound(e, damage, first) {
+    // An earlier splash or Embers burst may already have killed this target.
+    if (e.health <= 0) return [];
     const def = ENEMY_TYPES[e.type];
     const phase = phaseOf(def, e.health, e.maxHealth);
     const floor = floorOf(e);
@@ -887,7 +889,17 @@ function buildBattle(state) {
     e.health -= lost;
     e.hurt = cap(e.hurt + lost);
     const held = lost < damage && (floor > 0 || lost === room);
-    const events = [{ ...first, ...(held ? { damage: lost } : {}), ...(lost === room && lost < damage ? { unbowed: true } : {}), health: e.health, maxHealth: e.maxHealth }];
+    const capped = lost === room && lost < damage;
+    const events = [{
+      ...first, ...(held ? { damage: lost } : {}), ...(capped ? { unbowed: true } : {}),
+      ...(capped && first.sum ? { sum: { ...first.sum, capped: damage - lost } } : {}),
+      health: e.health, maxHealth: e.maxHealth,
+    }];
+    // Reaching the cap exactly counts. Later hits have no room left, so cannot trigger Rage again.
+    if (def.unbowedRage && lost > 0 && lost === room && e.health > 0) {
+      e.rage = cap(e.rage + def.unbowedRage);
+      events.push({ type: 'battleEnemyRoar', id: e.id, enemy: e.type, trait: 'unbowed', rage: def.unbowedRage, total: e.rage });
+    }
     // Each point it loses loosens its hold on you.
     if (e.grip > 0 && lost > 0) {
       e.grip = Math.max(0, e.grip - lost);
@@ -1380,8 +1392,10 @@ function buildBattle(state) {
       // Attack's link: its more on the card's first hit, the first strike only.
       let edge = link.edge ?? 0;
       for (let round = 0; round < (twice ? 2 : 1); round++) {
-        const targets = c.attack.all ? living() : [enemyById(action.target)].filter(Boolean);
+        // Check health as each strike lands. An earlier kill can set off Embers.
+        const targets = c.attack.all ? enemies : [enemyById(action.target)].filter(Boolean);
         for (const e of targets) {
+          if (e.health <= 0) continue;
           events.push(...strike(e, edge ? { ...spec, edge } : spec, id, struck.includes(e), bar));
           edge = 0;
           if (!struck.includes(e)) struck.push(e);
@@ -1389,7 +1403,8 @@ function buildBattle(state) {
         }
         // `others`: then every other enemy, with that bonus in place of the card's.
         if (c.attack.others !== undefined) {
-          for (const e of living().filter((x) => x.id !== action.target)) {
+          for (const e of enemies) {
+            if (e.id === action.target || e.health <= 0) continue;
             events.push(...strike(e, specOf(c, c.attack.others), id, struck.includes(e), bar));
             if (!struck.includes(e)) struck.push(e);
           }
@@ -1503,10 +1518,10 @@ function buildBattle(state) {
         const spent = flare ? glow(-SPEND_GLOW, 'flaring') : [];
         const spec = flare ? { ...attackSpec(e), bonus: attackSpec(e).bonus + rules.attackSpend } : attackSpec(e);
         player.struck = cap(player.struck + 1);
-        const hit = [...spent, ...strike(e, spec, null, false, barAttack())];
-        const through = hit[0].damage > 0;
+        const hit = strike(e, spec, null, false, barAttack());
+        const through = hit.some((ev) => ev.type === 'battleStrike' && ev.damage > 0);
         // (The Glow comes with the blow, before any answer to it. A spell or a Reaching Attack isn't answered.)
-        const events = [...hit, ...(rules.bothHands ? [] : glow(1, 'attack')), ...(spec.spell || rules.attackReach ? [] : counterOf(e))];
+        const events = [...spent, ...hit, ...(rules.bothHands ? [] : glow(1, 'attack')), ...(spec.spell || rules.attackReach ? [] : counterOf(e))];
         if (e.health > 0 && player.health > 0) {
           const rider = (rule, status) => afflict(e, { [status]: rules[rule] }, null, { ...barAttack(), rider: rule });
           if (through && rules.attackBleed > 0 && !bleeding) events.push(...rider('attackBleed', 'bleed'));
@@ -1695,7 +1710,10 @@ function buildBattle(state) {
     if (hold && turn > hold.turns) return done('won', { type: 'battleHeld', turns: hold.turns }, { type: 'battleWon', loot: { ...loot } });
     if (hold) events.push(...arrive(living().length === 0));
     events.push(...beginTurn(action.keep ?? []));
-    if (player.health <= 0) return done('defeated', { type: 'battleDefeated', bleed: true });
+    if (player.health <= 0) {
+      const bloomed = events.some((e) => e.type === 'battleBloom');
+      return done('defeated', { type: 'battleDefeated', ...(bloomed ? { spores: true } : { bleed: true }) });
+    }
     showIntents();
     events.push({ type: 'battleTurn', turn, hand: hand.slice(), energy: player.energy });
     return { ok: true, events, outcome };
@@ -1849,7 +1867,7 @@ function buildBattle(state) {
      *    and `status` (`{ bleed: 2, … }`, what it was given);
      *  - `you`: `gained` (`block` and `ward` taken up), `recoil` (health lost
      *    to a counter, or to what bursts as it falls), `health` and `glow` (yours after the action: for End
-     *    turn, after the enemies have acted);
+     *    turn, after the enemies have acted), and `dimmed` if the lantern has already dimmed;
      *  - `coming`: the enemies' blows if the turn ended after it, `total` and
      *    `by[id]`, what gets past block, Ward and dodge in the order they act
      *    (`lethal`: the turn's end would be your last; `bloom`: what the spores
@@ -1912,7 +1930,8 @@ function buildBattle(state) {
         else if (ev.type === 'battleBuff' && ev.buff === 'ward') gained.ward += ev.amount;
         else if ((ev.type === 'battleEnemyAttack' && ev.counter) || (ev.type === 'battleEmbers' && !ending)) recoil += ev.damage;
       }
-      const you = { gained, recoil, health: twin.player().health, glow: twin.player().glow };
+      const playerAfter = twin.player();
+      const you = { gained, recoil, health: playerAfter.health, glow: playerAfter.glow, ...(playerAfter.dimmed ? { dimmed: true } : {}) };
       const coming = ending ? { ...blowsIn(done.events), full: api.previewTurn().taken, lethal: done.outcome === 'defeated' } : comingOn();
       return { ok: true, foes, you, coming, outcome: done.outcome, ...price };
     },

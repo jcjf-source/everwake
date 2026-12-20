@@ -36,10 +36,13 @@ export function showGlossary(anchor, pinned = false) {
   panel.popover = 'manual';
   for (const note of notes.split('\n')) {
     const split = note.indexOf(': ');
-    const term = document.createElement('strong');
-    term.textContent = note.slice(0, split);
     const entry = document.createElement('div');
-    entry.append(term, note.slice(split + 2));
+    if (split === -1) entry.textContent = note;
+    else {
+      const term = document.createElement('strong');
+      term.textContent = note.slice(0, split);
+      entry.append(term, note.slice(split + 2));
+    }
     panel.append(entry);
   }
   const events = new AbortController();
