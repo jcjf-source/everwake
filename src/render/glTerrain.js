@@ -99,8 +99,6 @@ const EDGE_NORM = [
   [1, 0], [0.5, -0.8660254], [-0.5, -0.8660254],
   [-1, 0], [-0.5, 0.8660254], [0.5, 0.8660254],
 ];
-// A hex's three edge directions (each with its opposite): a point's distance to a hex is in the hex's own measure.
-const AXES = [[1, 0], [0.5, 0.8660254], [-0.5, 0.8660254]];
 /**
  * How many rings out from `h` the nearest hex that `isShore` owns lies: 1 … `max` (`max` with none nearer).
  * The hex `isShore` is handed is reused, so it must not keep it.
@@ -147,7 +145,15 @@ const WATER_TOP = (() => {
   // The same neighbours touch each point on every hex. Keep AROUND order for the sums.
   const touching = points.map(([x, z]) => AROUND.flatMap(([q, r], i) =>
     hexNorm(x - SQ3 * (q + r / 2), z - 1.5 * r) <= 0.8661 ? [i] : []));
-  return { points, order, touching };
+  // Each shared point has a fixed matching corner or edge midpoint on its
+  // neighbours. Resolve these once, without hashing projected coordinates.
+  const twins = touching.map((sides, p) => sides.map((side) => {
+    const [q, r] = AROUND[side];
+    const x = points[p][0] - SQ3 * (q + r / 2);
+    const z = points[p][1] - 1.5 * r;
+    return points.findIndex(([px, pz]) => Math.abs(px - x) < 1e-6 && Math.abs(pz - z) < 1e-6);
+  }));
+  return { points, order, touching, twins };
 })();
 
 function waterNeighbours(w, byKey, neighbours) {
@@ -190,6 +196,8 @@ export function waterTone(a, b = a, mid = 0) {
 const TONES = 12;
 const PLAIN_WATER = waterTone(LOOKS[0].water);
 
+const WATER_ATTRS = { position: 3, aVeil: 1, aShoreD: 1, aDepth: 1, aShoreDir: 2, aSea: 1, aNear: 3, aFar: 3, aStill: 3, aLights: 3 };
+
 /** Buffers for the surface of up to `hexes` water hexes (waterSurfaceArrays fills them). The index never changes. */
 export function waterSurfaceBuffers(hexes) {
   const points = hexes * WATER_POINTS;
@@ -209,6 +217,45 @@ export function waterSurfaceBuffers(hexes) {
   };
 }
 
+/** A pan keeps the same ground and fog. A vertex depends only on the tiles
+ * touching it, including their updated sea values. Reuse the whole tile if
+ * none of these have changed. An unchanged tile keeps its object identity. */
+function retainWater(out, waters, byKey, previous, stableSea) {
+  const from = new Int32Array(waters.length).fill(-1);
+  const changed = [];
+  let last = -1;
+  for (let j = 0; j < previous.length; j++) {
+    const w = previous[j];
+    const i = byKey.get(fogKey(w.h.q, w.h.r));
+    if (i === undefined) { changed.push(w.h); continue; }
+    if (waters[i] !== w || !stableSea[i]) continue;
+    // Row order also settles ties between equally close shores.
+    if (i <= last) return null;
+    last = i;
+    from[i] = j;
+  }
+  for (let i = 0; i < waters.length; i++) if (from[i] < 0) changed.push(waters[i].h);
+  for (const h of changed) {
+    for (const [dq, dr] of AROUND) {
+      const i = byKey.get(fogKey(h.q + dq, h.r + dr));
+      if (i !== undefined) from[i] = -1;
+    }
+  }
+
+  // Source and destination are in the same order. Move towards the start
+  // going forwards, then towards the end going backwards, before filling
+  // gaps. No second mesh or per-tile scratch buffers are needed.
+  function move(i) {
+    for (const name in WATER_ATTRS) {
+      const n = WATER_POINTS * WATER_ATTRS[name];
+      out[name].copyWithin(i * n, from[i] * n, (from[i] + 1) * n);
+    }
+  }
+  for (let i = 0; i < from.length; i++) if (from[i] > i) move(i);
+  for (let i = from.length - 1; i >= 0; i--) if (from[i] >= 0 && from[i] < i) move(i);
+  return from;
+}
+
 /**
  * The water's surface as one mesh: each water hex's top cut into 24 triangles (its six sectors, each
  * in four) over 19 points, every point given its values from where it is in the world, so the same
@@ -216,6 +263,7 @@ export function waterSurfaceBuffers(hexes) {
  * `[{ h, x, z, level, veil, open }]` (`open`: an open deep hex's rings to the nearest shallows or land,
  * ringsToShore; 2 if not given; each is also given `sea` here); `isLand(hex)`: known land (the foam and shallows run along it only; a
  * shore in fog is not given away; the hex it is handed is reused, so it must not keep it).
+ * On a pan, `previous` is the water list still in `into`, with the same land and fog.
  * Fills `into` (waterSurfaceBuffers, with room for every hex of `waters`) or new buffers of the
  * exact size, and returns them:
  *  - position, normal (up), index (three a triangle);
@@ -235,39 +283,45 @@ export function waterSurfaceBuffers(hexes) {
  * This runs on every repaint of the terrain that has water in it, so it allocates little: typed
  * arrays throughout, and each point's values worked out once however many hexes share it.
  */
-export function waterSurfaceArrays(waters, isLand, into = null) {
+export function waterSurfaceArrays(waters, isLand, into = null, previous = null) {
   const out = into ?? waterSurfaceBuffers(waters.length);
   if (out.hexes < waters.length) throw new RangeError(`room for ${out.hexes} water hexes, ${waters.length} given`);
   const byKey = new Map();
-  for (const w of waters) byKey.set(w.h.q * 65536 + w.h.r, w);
-  // Index only shared points. The first hex's output already holds the values for its neighbours.
-  const seen = new Map();
+  for (let i = 0; i < waters.length; i++) byKey.set(fogKey(waters[i].h.q, waters[i].h.r), i);
   // How much each hex is the sea's: the most open water within two rings of it.
-  for (const w of waters) {
+  const stableSea = previous && into ? new Uint8Array(waters.length) : null;
+  for (let i = 0; i < waters.length; i++) {
+    const w = waters[i];
     let most = openOf(w);
     for (let dq = -2; dq <= 2 && most < SEA_RINGS[1]; dq++) {
       for (let dr = Math.max(-2, -dq - 2); dr <= Math.min(2, -dq + 2); dr++) {
-        const n = byKey.get((w.h.q + dq) * 65536 + w.h.r + dr);
-        if (n && openOf(n) > most) most = openOf(n);
+        const index = byKey.get(fogKey(w.h.q + dq, w.h.r + dr));
+        if (index !== undefined) most = Math.max(most, openOf(waters[index]));
       }
     }
-    w.sea = Math.min(1, Math.max(0, (most - SEA_RINGS[0]) / (SEA_RINGS[1] - SEA_RINGS[0])));
+    const sea = Math.min(1, Math.max(0, (most - SEA_RINGS[0]) / (SEA_RINGS[1] - SEA_RINGS[0])));
+    if (stableSea && w.sea === sea) stableSea[i] = 1;
+    w.sea = sea;
   }
+  const retained = stableSea && retainWater(out, waters, byKey, previous, stableSea);
   // The depth and sea of the water hexes a point is on (one inside a hex, two on an edge, up to three at a corner).
   let onDepth = 0; let onSea = 0; let onVeil = 0;
-  const onTone = new Float64Array(TONES);
+  const mixedTone = new Float64Array(TONES);
+  let onTone;
   const neighbours = [];
   const over = (w, p) => {
     let n = 1; onDepth = depthOf(w); onSea = w.sea; onVeil = w.veil;
-    const base = w.tone ?? PLAIN_WATER;
-    for (let i = 0; i < TONES; i++) onTone[i] = base[i];
+    onTone = w.tone ?? PLAIN_WATER;
     for (const j of WATER_TOP.touching[p]) {
-      const t = neighbours[j];
-      if (!t) continue;
+      const index = neighbours[j];
+      if (index === undefined) continue;
+      const t = waters[index];
+      if (n === 1) { mixedTone.set(onTone); onTone = mixedTone; }
       n += 1; onVeil += t.veil; onDepth += depthOf(t); onSea += t.sea;
       const tone = t.tone ?? PLAIN_WATER;
       for (let i = 0; i < TONES; i++) onTone[i] += tone[i];
     }
+    if (n === 1) return;
     onDepth /= n; onSea /= n; onVeil /= n;
     for (let i = 0; i < TONES; i++) onTone[i] /= n;
   };
@@ -277,6 +331,7 @@ export function waterSurfaceArrays(waters, isLand, into = null) {
   const { position, aVeil, aShoreD, aDepth, aShoreDir, aSea } = out;
   const toned = [out.aNear, out.aFar, out.aStill, out.aLights];
   for (let wi = 0; wi < waters.length; wi++) {
+    if (retained && retained[wi] >= 0) continue;
     const w = waters[wi];
     // Known land within two rings: the shore this hex's points may be near.
     let lands = 0;
@@ -293,22 +348,33 @@ export function waterSurfaceArrays(waters, isLand, into = null) {
     for (let p = 0; p < WATER_POINTS; p++) {
       const px = w.x + WATER_TOP.points[p][0];
       const pz = w.z + WATER_TOP.points[p][1];
-      // A number, not a string: this runs for every point of every repaint. (Points fall on a 1/4 grid.)
       const v = wi * WATER_POINTS + p;
       position[v * 3] = px; position[v * 3 + 1] = 0; position[v * 3 + 2] = pz;
-      const shared = WATER_TOP.touching[p].length > 0;
-      const key = shared ? Math.round(px * 1024) * 4194304 + Math.round(pz * 1024) : 0;
-      const at = shared ? seen.get(key) : undefined;
-      if (at === undefined) {
+      // A neighbour drawn earlier has the exact values for this vertex,
+      // including at three-way joins. The first to draw it still sets them.
+      let at = -1;
+      const sides = WATER_TOP.touching[p];
+      for (let i = 0; i < sides.length; i++) {
+        const other = neighbours[sides[i]];
+        if (other < wi) { at = other * WATER_POINTS + WATER_TOP.twins[p][i]; break; }
+      }
+      if (at < 0) {
         // The nearest known land, and the way to it: across the edge of that hex that faces the point.
-        let d = 2; let sx = 0; let sz = 0;
+        let d = 2, dx = 0, dz = 0;
         for (let i = 0; i < lands; i++) {
-          const dx = px - landX[i]; const dz = pz - landZ[i];
-          const e = Math.max(0, hexNorm(dx, dz) - 0.8660254);
-          if (e >= d) continue;
-          d = e;
-          let best = 0; let bx = 0; let bz = 0;
-          for (const [ax, az] of AXES) { const along = dx * ax + dz * az; if (Math.abs(along) > Math.abs(best)) { best = along; bx = ax; bz = az; } }
+          const x = px - landX[i], z = pz - landZ[i];
+          const e = Math.max(0, hexNorm(x, z) - 0.8660254);
+          if (e < d) { d = e; dx = x; dz = z; }
+        }
+        // Only the winning hex needs a shore direction. Test the same three
+        // axes as hexNorm in order, retaining the first in case of a tie.
+        let sx = 0, sz = 0;
+        if (d < 2) {
+          const right = dx * 0.5 + dz * 0.8660254;
+          const left = -dx * 0.5 + dz * 0.8660254;
+          let best = dx, bx = 1, bz = 0;
+          if (Math.abs(right) > Math.abs(best)) { best = right; bx = 0.5; bz = 0.8660254; }
+          if (Math.abs(left) > Math.abs(best)) { best = left; bx = -0.5; bz = 0.8660254; }
           const s = best > 0 ? -1 : 1;
           sx = bx * s; sz = bz * s;
         }
@@ -323,7 +389,6 @@ export function waterSurfaceArrays(waters, isLand, into = null) {
         for (let i = 0; i < TONES; i++) toned[(i / 3) | 0][v * 3 + (i % 3)] = onTone[i];
         aShoreD[v] = d; aVeil[v] = veil; aDepth[v] = d < 2 ? Math.min(depth, 0.12 + 1.1 * d) : depth;
         aShoreDir[v * 2] = sx; aShoreDir[v * 2 + 1] = sz; aSea[v] = sea;
-        if (shared) seen.set(key, v);
       } else {
         aShoreD[v] = aShoreD[at]; aVeil[v] = aVeil[at]; aDepth[v] = aDepth[at]; aSea[v] = aSea[at];
         aShoreDir[v * 2] = aShoreDir[at * 2]; aShoreDir[v * 2 + 1] = aShoreDir[at * 2 + 1];
@@ -1242,13 +1307,13 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
 
   /** The water surface's buffers (waterSurfaceBuffers): kept, and grown when a repaint has more water than they hold. */
   let waterBuf = null;
-  const WATER_ATTRS = { position: 3, aVeil: 1, aShoreD: 1, aDepth: 1, aShoreDir: 2, aSea: 1, aNear: 3, aFar: 3, aStill: 3, aLights: 3 };
   /** Refill the water's surface from this repaint's water hexes (waterSurfaceArrays). */
-  function buildWater(waters, isLand) {
+  function buildWater(waters, isLand, previous) {
     const n = waters.length;
     waterSurface.visible = n > 0;
     if (!n) return;
     if (!waterBuf || waterBuf.hexes < n) {
+      previous = null;
       waterBuf = waterSurfaceBuffers(Math.max(256, Math.ceil(n * 1.5)));
       const geo = new THREE.BufferGeometry();
       geo.setIndex(new THREE.BufferAttribute(waterBuf.index, 1));
@@ -1259,7 +1324,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       waterSurface.geometry.dispose();
       waterSurface.geometry = geo;
     }
-    waterSurfaceArrays(waters, isLand, waterBuf);
+    waterSurfaceArrays(waters, isLand, waterBuf, previous);
     const geo = waterSurface.geometry;
     for (const [name, per] of Object.entries(WATER_ATTRS)) {
       const a = geo.attributes[name];
@@ -1381,7 +1446,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const { size } = view;
     const props = size >= PROP_MIN_SIZE;
     const full = size >= FULL_PROP_SIZE;
-    const rings = fog && !frame.horizon ? fogRings(cells, stateAt, UNKNOWN_FADE_RINGS) : null;
+    const rings = fog && !frame.horizon && !frame.inside ? fogRings(cells, stateAt, UNKNOWN_FADE_RINGS) : null;
     const unknownTop = (frame.unknownHeight ?? UNKNOWN_HEIGHT) / BASE_HEX_SIZE;
     const known = (n) => has(n) && stateAt(n) !== FOG.UNKNOWN;
     const terrainAt = (n) => tileAt(n).terrain;
@@ -1421,6 +1486,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       clearAt.get(key).push(c);
     }
 
+    const sameSpace = (a, b) => a === b || (a && b && a.length === b.length && a.every((c, i) =>
+      c.radius === b[i].radius && c.x === b[i].x && c.z === b[i].z));
     for (const h of cells) {
       const st = stateAt(h);
       const x = SQ3 * (h.q + h.r / 2);
@@ -1441,11 +1508,10 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         pools.land.x.aDarkB.set(NO_DARK.b, i * 3);
         continue;
       }
-      // A pan beyond the padding usually keeps most of the same ground. Preserve fill order
-      // and leave any old or new clearing to be planted again with its current footprint.
+      // On a pan only new ground and changed clearings need planting.
       const id = fogKey(h.q, h.r);
       const old = reuse?.cells.get(id);
-      if (old && old.st === st && !old.cleared && !clearAt.has(id)) {
+      if (old && old.st === st && sameSpace(reuse.clearAt.get(id), clearAt.get(id))) {
         for (const ref of old.refs) ref[1] = ref[0].repeat(ref[1]);
         if (old.isWater) {
           waters.push(reuse.waters[old.waterIdx]);
@@ -1505,7 +1571,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       pools.land.x.aDarkB.set(dark.b, i * 3);
       const refs = [[pools.land, i]];
       const clear = clearAt.get(id);
-      veilMap.push({ h, st, isWater: false, waterIdx: -1, refs, rimmed: st === FOG.VISIBLE, cleared: !!clear });
+      veilMap.push({ h, st, isWater: false, waterIdx: -1, refs, rimmed: st === FOG.VISIBLE });
       // `frame.bare`: ground kept clear of anything standing (the battle scene's line).
       if (!props || frame.bare?.(h)) continue;
       // Whether something standing at (px, pz), `foot` across, would cover a clearing in this hex.
@@ -1517,9 +1583,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     sight.forget();
     // A different neighbour can change the colour or depth at a shared edge.
     if (!reuse || waters.length !== reuse.waters.length || waters.some((w, i) => w !== reuse.waters[i])) {
-      buildWater(waters, isLand);
+      buildWater(waters, isLand, reuse?.waters);
     }
-    return { box, veilMap, waters };
+    return { box, veilMap, waters, clearAt };
   }
 
   /**
@@ -1708,12 +1774,29 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     return [
       frame.fog?.knownCount ?? 0, frame.weather === 'storm' ? 1 : 0,
       size >= PROP_MIN_SIZE ? 1 : 0, size >= FULL_PROP_SIZE ? 1 : 0,
-      prof.landQuality, frame.inside ? 1 : 0, frame.horizon ? 1 : 0,
+      prof.landQuality, frame.inside ? 1 : 0, frame.horizon ? 1 : 0, frame.stage ? 'stair' : frame.bare ? 'bare' : 'map',
       // (Inside a ruin, what its rooms are: their floors are laid by it.)
       frame.interiorScene?.layout?.kind === 'ruin' ? floorsKey(frame.interiorScene.chambers ?? []) : '',
     ].join('|');
   }
-  const clearingKey = (c) => `${c.at.q},${c.at.r},${c.x.toFixed(2)},${c.z.toFixed(2)},${c.radius}`;
+  // Most clearings stand in exactly the same place from frame to frame.
+  // Keep the old hundredth-of-a-hex precision for the ones that move.
+  const samePosition = (a, b) => a === b || a.toFixed(2) === b.toFixed(2);
+  const sameClearing = (a, b) => a.radius === b.radius && a.at.q === b.at.q && a.at.r === b.at.r
+    && samePosition(a.x, b.x) && samePosition(a.z, b.z);
+  const sameCells = (a, b) => a === b || (a.length === b.length && a.every((h, i) => h.q === b[i].q && h.r === b[i].r));
+  function covers(frame) {
+    const clearings = frame.clearings ?? [];
+    if (frame.cells === kept.order && clearings === kept.clearings) return true;
+    if (frame.bare) {
+      // A fight needs exactly its ground, in order. Its camera often stays
+      // fixed through an entire action, so the arrays themselves can match.
+      return sameCells(frame.cells, kept.order) && (clearings === kept.clearings
+        || (clearings.length === kept.clearings.length && clearings.every((c, i) => sameClearing(c, kept.clearings[i]))));
+    }
+    return frame.cells.every((h) => kept.cells.has(fogKey(h.q, h.r)))
+      && clearings.every((c) => kept.clearAt.get(fogKey(c.at.q, c.at.r))?.some((old) => sameClearing(c, old)));
+  }
 
   /** Fast path: only update `aVeil` on hexes whose VISIBLE/REMEMBERED state flipped. */
   function updateFogVeil(fog) {
@@ -1763,18 +1846,13 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
    * A frame with `bare` ground (the battle scene) has no more to offer, and is filled again if it is in any way another:
    * its cells, what they are clear of, or the ground itself (its `tileAt` another function).
    */
-  function bareKey(frame) {
-    return [contentKey(frame), frame.stage ? 'stair' : 'bare', ...frame.cells.map((h) => `${h.q},${h.r}`), ...(frame.clearings ?? []).map(clearingKey)].join(';');
-  }
   function terrain(frame) {
-    const key = frame.bare ? bareKey(frame) : contentKey(frame);
+    const key = contentKey(frame);
     const fog = frame.fog ?? null;
     const has = frame.has ?? null;
     const fogRev = fog?.revision ?? 0;
     const same = kept && kept.key === key && kept.fog === fog && kept.tileAt === frame.tileAt && kept.has === has;
-    if (same
-      && frame.cells.every((h) => kept.cells.has(fogKey(h.q, h.r)))
-      && (frame.clearings ?? []).every((c) => kept.clearings.has(clearingKey(c)))) {
+    if (same && covers(frame)) {
       if (kept.fogRev !== fogRev && fog) {
         updateFogVeil(fog);
         kept.fogRev = fogRev;
@@ -1793,7 +1871,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     for (const e of built.veilMap) byCell.set(fogKey(e.h.q, e.h.r), e);
     kept = {
       key, fog, fogRev, turn: frame.turn, tileAt: frame.tileAt, has,
-      cells: byCell, clearings: new Set(clearings.map(clearingKey)),
+      cells: byCell, clearAt: built.clearAt, order: cells, clearings,
       veilMap: built.veilMap, waters: built.waters,
       landVeil: frame.inside ? REMEMBERED_MIX : REMEMBERED_LAND, waterVeil: frame.inside ? REMEMBERED_WATER : REMEMBERED_LAND_WATER,
     };

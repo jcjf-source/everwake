@@ -63,6 +63,19 @@ test('a raised hex covers the hex behind it, top and sides', () => {
   assert.ok(hexEquals(pickHex(v, side.x, side.y), front));
 });
 
+test('picking on a turned map skips heights outside the pointer column', () => {
+  let reads = 0;
+  const v = createTiltView({ ...cam, angle: 1.22 }, W, H, () => { reads++; return 10; });
+  const at = hex(-2, 1);
+  const p = hexTopCentre(v, at);
+  assert.deepEqual(pickHex(v, p.x, p.y), at);
+  assert.ok(reads < hexesInRange(at, 3).length / 2);
+  // A lens that makes verticals converge still tests the full prism.
+  v.lens = { foot: 480, convergence: 0.001 };
+  const tilted = hexTopCentre(v, at);
+  assert.deepEqual(pickHex(v, tilted.x, tilted.y), at);
+});
+
 test('hexes that do not exist are never picked over ones that do', () => {
   const v = createTiltView(cam, W, H, () => 9, (h) => h.r <= 0);
   const c = hexTopCentre(v, hex(0, 1));

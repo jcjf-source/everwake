@@ -351,6 +351,20 @@ test('fog edge: clouds go on unknown hexes bordering the map, and one ring beyon
   assert.deepEqual(fogFrontier(cells, () => FOG.VISIBLE), { edge: [], outer: [] });
 });
 
+test('the two banks preserve drawing order with shared map knowledge, gaps and distant cells', async () => {
+  const { fogFrontier } = await import('../src/render/fogArt.js');
+  const left = hex(-4, 2);
+  const right = hex(-2, 2);
+  const strip = [left, hex(-3, 2), right, hex(-3, 1), hex(-2, 1), hex(-4, 1), hex(-3, 0)];
+  const known = [left, right];
+  const expected = fogFrontier(strip, (h) => known.includes(h) ? FOG.REMEMBERED : FOG.UNKNOWN);
+  assert.deepEqual(expected.edge[0], { hex: hex(-3, 2), dq: 0, dr: 0, known: 2 });
+  assert.deepEqual(expected.outer, [hex(-3, 0)]);
+  const skip = () => assert.fail('the map has already collected what is known');
+  assert.deepEqual(fogFrontier(strip, skip, null, known), expected);
+  assert.deepEqual(fogFrontier([...strip, hex(800, 900)], skip, null, known), expected);
+});
+
 test('the fog goes on round the edge of the map, and not round the edge of the screen', async () => {
   const { fogFrontier } = await import('../src/render/fogArt.js');
   const R = 3;
@@ -581,6 +595,8 @@ test('the map edge and distant sites draw round fog directly, including after a 
   };
   drawFogEdge(ctx, view, cells, stateAt, air);
   assert.equal(painted.length, 6 + 12, 'one wash per edge hex and one per outer hex');
+  drawFogEdge(ctx, { ...view, width: 360, height: 300, originX: -1000 }, cells, stateAt, air);
+  assert.equal(painted.length, 18, 'a fully off-screen bank needs no canvas calls');
   const sites = [{ at: ORIGIN }, { at: hex(1, 1) }];
   drawFogOverSites(ctx, view, sites, (h) => ({ x: 100, y: 110, tall: !!h.q }), air);
   assert.equal(painted.length, 18 + 3 + 4, 'both ordinary and tall landmarks');

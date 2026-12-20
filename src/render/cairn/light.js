@@ -131,10 +131,13 @@ const fragmentShader = `
     illum+=vec3(.076,.068,.05)*sky;
     if(kind==7. || kind==9.)illum=mix(illum,vec3(.57+.52*sun)*sky,.38);
     vec3 bounce=vec3(0.);
+    const float falloff=.17;
     for(int i=0;i<8;i++){
       vec3 d=beacons[i]-p;
       float d2=dot(d,d);
-      float light=warmth[i]*max(0.,1.-d2*.17)/(.28+d2*1.7);
+      // Outside the light's reach its contribution is already zero.
+      if(d2>=1./falloff)continue;
+      float light=warmth[i]*max(0.,1.-d2*falloff)/(.28+d2*1.7);
       bounce+=vec3(1.,.512,.123)*light*(.37+.63*max(0.,dot(n,d*inversesqrt(.001+d2))));
     }
     vec3 delta=lanternAt-p;

@@ -104,8 +104,9 @@ function traceHex(ctx, cx, cy, size) {
  *   `sighted` (W05): POI states of sites sighted from afar whose hex is not
  *   mapped, drawn as silhouettes over the fog.
  *   `enemies`: enemies to draw (the caller passes only those in sight).
+ * @param {Array<{q:number,r:number}> | null} [known] mapped cells in drawing order, when already collected
  */
-export function drawGrid(ctx, frame) {
+export function drawGrid(ctx, frame, known = null) {
   const { width, height, view, cells, tileAt, sanctuary, ui } = frame;
   const { size } = view;
 
@@ -127,7 +128,7 @@ export function drawGrid(ctx, frame) {
   const off = cornerOffsets(cellSize);
   const outline = size >= 10; // at tiny sizes an outline is just noise
   const fog = frame.fog ?? null;
-  const known = fog ? cells.filter((h) => fog.stateAt(h) !== FOG.UNKNOWN) : cells;
+  known ??= fog ? cells.filter((h) => fog.stateAt(h) !== FOG.UNKNOWN) : cells;
   const tiles = known.map(tileAt);
   const buckets = new Map();
   for (const t of tiles) {
@@ -190,7 +191,7 @@ export function drawGrid(ctx, frame) {
       ctx.fill();
     }
     // (Under ground, `frame.inside`, the unknown is the dark itself: no banks of cloud lie along it.)
-    if (!frame.inside) drawFogEdge(ctx, view, cells, fog.stateAt);
+    if (!frame.inside && known.length < cells.length) drawFogEdge(ctx, view, cells, fog.stateAt, { knownCells: known });
   }
 
   // W05: sites sighted from afar, pinned in the fog over unknown ground.

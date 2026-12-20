@@ -1,4 +1,30 @@
 import { destination, framing, horizonTransform, celebration } from './visit.js';
+import { createFrameGate } from '../../core/frameGate.js';
+
+// Let High follow the display during a move. Keep a ceiling on the lighter
+// tiers and give the GPU a rest once only the ambient scenery is moving.
+export function cairnFps(profile, moving) {
+  if (!moving) return profile.ambientFps;
+  return profile.tier === 'high' ? Infinity : profile.tier === 'balanced' ? 60 : 30;
+}
+
+// Ease in real time so faster draws don't change the length of the journey.
+// Finish on the target itself once the remaining difference is subpixel.
+export function approachCamera(view, target, dt, rite) {
+  if (!view || view === target) return target;
+  const k = 1 - Math.exp(-dt * (rite ? 3.85 : 7.4));
+  let moving = false;
+  function chase(from, to) {
+    if (Math.abs(to - from) < .0001) return to;
+    moving = true;
+    return from + (to - from) * k;
+  }
+  const centre = target.centre.map((n, i) => chase(view.centre[i], n));
+  const zoom = chase(view.zoom, target.zoom);
+  const yaw = chase(view.yaw, target.yaw);
+  const pitch = chase(view.pitch, target.pitch);
+  return moving ? { centre, zoom, yaw, pitch } : target;
+}
 
 /**
  * One optional 3D renderer for the duration of the page. The painted view
@@ -13,6 +39,13 @@ function makeCairn({ canvas, horizon, dialog, tip, reset, activate, label, highl
   let dirty = false, width = 0, height = 0, density = 0;
   let lastTransform = '';
   const size = new ResizeObserver(() => request(true));
+  const due = createFrameGate();
+
+  function aim() {
+    target = framing(visit, !media.matches);
+    target.yaw += yaw;
+    target.pitch += tilt;
+  }
 
   function request(resize = false) {
     if (resize) dirty = true;
@@ -88,28 +121,26 @@ function makeCairn({ canvas, horizon, dialog, tip, reset, activate, label, highl
       stamp = 0;
       return;
     }
-    if (!dirty && stamp && now - stamp < 1000 / quality().ambientFps - 2) { request(); return; }
+    const moving = view !== target || buildAt !== null || bankAt !== null;
+    if (!due(now, cairnFps(quality(), moving)) && !dirty && stamp && !media.matches) { request(); return; }
     const dt = stamp ? Math.min(.095, (now - stamp) / 1000) : 0;
     stamp = now;
     if (!media.matches) time += dt;
+    const updateCamera = dirty || view !== target;
     if (dirty) resize();
     if (!width || !height) return;
-    const speed = visit.stage === 'rite' ? 3.85 : 7.4;
-    const k = media.matches || !view ? 1 : 1 - Math.exp(-dt * speed);
-    const chase = (prev, next) => prev + (next - prev) * k;
-    view ??= { ...target };
-    view.centre = target.centre.map((n, i) => chase(view.centre[i], n));
-    view.zoom = chase(view.zoom, target.zoom);
-    view.yaw = chase(view.yaw, target.yaw + yaw);
-    view.pitch = chase(view.pitch, target.pitch + tilt);
-    stage.view(view.centre, view.zoom, view.yaw, view.pitch);
-    const transform = horizonTransform(view);
-    if (transform !== lastTransform) {
-      horizon.style.transform = transform;
-      lastTransform = transform;
+    if (updateCamera) {
+      view = media.matches ? target : approachCamera(view, target, dt, visit.stage === 'rite');
+      stage.view(view.centre, view.zoom, view.yaw, view.pitch);
+      const transform = horizonTransform(view);
+      if (transform !== lastTransform) {
+        horizon.style.transform = transform;
+        lastTransform = transform;
+      }
     }
     const u = stage.lights.uniforms;
     u.bank.value = bankAt && !media.matches ? Math.min(1, (now - bankAt.start) / bankAt.ms) : 0;
+    if (media.matches || u.bank.value === 1) bankAt = null;
     if (buildAt !== null) {
       const progress = media.matches ? 1 : Math.min(1, (now - buildAt) / 1240);
       u.burst.value = progress;
@@ -166,12 +197,16 @@ function makeCairn({ canvas, horizon, dialog, tip, reset, activate, label, highl
       if (!width || !height) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (!dragged && Math.hypot(dx, dy) < 6) return;
-      dragged = true;
-      hover(null);
-      reset.hidden = false;
-      canvas.classList.add('turning');
+      if (!dragged) {
+        dragged = true;
+        pointer = null;
+        hover(null);
+        reset.hidden = false;
+        canvas.classList.add('turning');
+      }
       yaw = Math.max(-.66, Math.min(.66, drag.yaw - dx / width * 1.9));
       tilt = Math.max(-.155, Math.min(.244, drag.tilt + dy / height * .7));
+      aim();
     } else if (e.pointerType === 'mouse') pointer = { x: e.clientX, y: e.clientY };
     request();
   });
@@ -182,6 +217,7 @@ function makeCairn({ canvas, horizon, dialog, tip, reset, activate, label, highl
   canvas.addEventListener('pointerleave', () => { pointer = null; hover(null); request(); });
   function recenter() {
     yaw = tilt = 0;
+    aim();
     reset.hidden = true;
     request();
   }
@@ -211,7 +247,7 @@ function makeCairn({ canvas, horizon, dialog, tip, reset, activate, label, highl
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fallback(); });
   canvas.addEventListener('webglcontextrestored', () => { unavailable = false; if (active) load(); });
   media.addEventListener?.('change', () => {
-    if (visit) target = framing(visit, !media.matches);
+    if (visit) aim();
     request(true);
   });
   document.addEventListener('visibilitychange', () => document.hidden ? stop() : request(true));
@@ -222,6 +258,7 @@ function makeCairn({ canvas, horizon, dialog, tip, reset, activate, label, highl
       active = true;
       view = null;
       yaw = tilt = 0;
+      aim();
       if (stage) mount(); else load();
     },
     hide() {
@@ -248,7 +285,7 @@ function makeCairn({ canvas, horizon, dialog, tip, reset, activate, label, highl
         }
       }
       visit = next;
-      target = framing(visit, !media.matches);
+      aim();
       if (active && stage) {
         if (horizon.dataset.sky !== visit.sky.name) horizon.dataset.sky = visit.sky.name;
         stage.update(visit);

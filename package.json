@@ -14,6 +14,7 @@
     "check:cave": "node tools/browser/cave-walk.mjs",
     "check:ruin": "node tools/browser/cave-walk.mjs \"\" desktop ruins",
     "perf": "node tools/browser/perf.mjs",
+    "perf:cairn": "node tools/browser/perf-cairn.mjs",
     "tour": "node tools/browser/tour.mjs",
     "film": "node tools/browser/film.mjs",
     "sounds": "node tools/browser/sounds.mjs",

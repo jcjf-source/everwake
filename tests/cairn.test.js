@@ -19,11 +19,49 @@ import { readCairn } from '../src/render/cairn/model.js';
 import { cairnVisit, destination, framing, celebration, horizonTransform } from '../src/render/cairn/visit.js';
 import { windAt } from '../src/render/cairn/weather.js';
 import { makePennant } from '../src/render/cairn/pennant.js';
+import { approachCamera, cairnFps } from '../src/render/cairn/controller.js';
+import { qualityProfile } from '../src/core/quality.js';
+import { createFrameGate } from '../src/core/frameGate.js';
 import { bandIndexAt } from '../src/systems/wake.js';
 
 const shown = Object.keys(sites);
 const model = readFileSync(new URL('../assets/sanctuary/cairn.glb', import.meta.url)).buffer;
 const parts = new Map(readCairn(model).map((m) => [m.name, m]));
+
+test('moving the Cairn uses the display on High and falls back to ambient pacing once still', () => {
+  for (const [tier, rate] of [['high', 144], ['balanced', 60], ['low', 30]]) {
+    const profile = qualityProfile(tier);
+    const due = createFrameGate();
+    function draws(second, moving) {
+      let count = 0;
+      for (let i = 0; i < 144; i++) {
+        if (due((second + i / 144) * 1000, cairnFps(profile, moving))) count++;
+      }
+      return count;
+    }
+    assert.equal(draws(0, false), profile.ambientFps);
+    assert.ok(Math.abs(draws(1, true) - rate) <= 1, tier);
+    assert.ok(Math.abs(draws(2, false) - profile.ambientFps) <= 1, tier);
+  }
+});
+
+test('station moves keep their timing across frame rates and settle on the exact pose', () => {
+  const home = framing(cairnVisit({}));
+  const target = framing(cairnVisit({}, { open: 'tent', portrait: true }));
+  assert.equal(approachCamera(null, home, 0, false), home);
+  for (const rite of [false, true]) {
+    function move(fps, seconds) {
+      let view = home;
+      for (let i = 0; i < fps * seconds; i++) view = approachCamera(view, target, 1 / fps, rite);
+      return view;
+    }
+    const slow = move(30, .5), fast = move(120, .5);
+    assert.ok(slow.zoom > home.zoom && slow.zoom < target.zoom);
+    for (const key of ['zoom', 'yaw', 'pitch']) assert.ok(Math.abs(slow[key] - fast[key]) < 1e-10);
+    assert.ok(slow.centre.every((n, i) => Math.abs(n - fast.centre[i]) < 1e-10));
+    assert.equal(move(60, 4), target);
+  }
+});
 
 test('the pass keeps one sky from arrival through the rite and every station', () => {
   const css = readFileSync(new URL('../css/cairn.css', import.meta.url), 'utf8');

@@ -14,8 +14,8 @@ const report = installErrorReporter({
 // Bounded prototype map (radius in data/expeditionTuning.js WORLD; set at boot); see world.js for chunking.
 let WORLD_RADIUS = 0;
 
-/** The loading screen (index.html): moved on at each stage of starting, put away once the map is drawn. */
-const loading = window.everwakeLoading ?? { to() {}, done() {}, fail() {} };
+/** The loading screen (index.html): moved on at each stage of starting, put away once the map and art are ready. */
+const loading = window.everwakeLoading ?? { to() {}, done() {}, art() {}, audio() {}, fail() {} };
 /** Let the loading bar be drawn before a long piece of work that holds the page. */
 const breathe = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
@@ -38,6 +38,45 @@ async function boot() {
     import('./render/wonderArt.js'), import('./render/wonderView.js'), import('./ui/frameMeter.js'),
   ]);
   loading.to(0.1, 'Waking the land…');
+  // Preload 2D art (required) and SFX/ambience audio (optional) in parallel with startup.
+  import('./core/assetPreload.js').then(({ artUrls, audioUrls, preloadBatch }) => {
+    const allArt = artUrls();
+    let artLoadedTotal = 0;
+    const runArt = (urls) => {
+      const base = artLoadedTotal;
+      loading.art(base / allArt.length, `${base} / ${allArt.length}`);
+      preloadBatch(urls, {
+        concurrency: 6,
+        onProgress({ loaded }) {
+          const doneNow = base + loaded;
+          loading.art(doneNow / allArt.length, `${doneNow} / ${allArt.length}`);
+        },
+      }).then((res) => {
+        artLoadedTotal = base + res.loaded;
+        if (res.failed === 0) {
+          loading.art(1, 'Ready', { done: true });
+        } else {
+          const note = navigator.onLine === false
+            ? `Offline (${res.failed} missing)`
+            : `${res.failed} failed — try again`;
+          loading.art(artLoadedTotal / allArt.length, note, { onRetry: () => runArt(res.failedUrls) });
+        }
+      });
+    };
+    runArt(allArt);
+
+    const allAudio = audioUrls();
+    loading.audio(0, `0 / ${allAudio.length}`);
+    preloadBatch(allAudio, {
+      concurrency: 3,
+      retries: 1,
+      onProgress({ loaded, total }) {
+        loading.audio(loaded / total, `${loaded} / ${total}`);
+      },
+    }).then((res) => {
+      loading.audio(res.loaded / res.total, res.failed === 0 ? 'Ready' : `${res.loaded} / ${res.total}`, { done: res.failed === 0 });
+    });
+  });
   const tuning = await import('./data/expeditionTuning.js');
   const { createFrameGate } = await import('./core/frameGate.js');
   const { atFrameEnd, onFrame } = await import('./core/frameTurn.js');
@@ -722,9 +761,23 @@ async function boot() {
   const anomalyDrawn = forMap((h) => anomalies.knownAnomalyAt(game, h));
   let drawnEnemies = null;
   let drawnSites = null;
+  let drawnInterior = null;
+  let drawnRim = null;
+  let gatherable = [];
+  let usable = [];
+  // A step, a gate opening or a collapse can change these. Camera movement
+  // only changes the projection of the same chambers and nooks.
+  function interiorScene(cave, chambers, nooks) {
+    return drawnInterior ??= {
+      layout: cave, site: game.interior.at,
+      chambers: (chambers ?? interior.chambersOf(game)).filter((c) => c.warded || cave.isWalkable(c.at)),
+      nooks: (nooks ?? interior.nooksOf(game)).filter((n) => cave.isWalkable(n.at)),
+      works: mechanismsOf(game), sky: skyNow(),
+    };
+  }
   function clearMapLookups() {
     for (const cache of lookups) cache.clear();
-    drawnEnemies = drawnSites = null;
+    drawnEnemies = drawnSites = drawnInterior = drawnRim = null;
   }
   /** A site sighted from afar whose ground is not mapped yet (W05): its POI state, or null. */
   const sightedInfo = (h) => (h && memory.isSighted(h) && !memory.isKnown(h) ? poiState(game, h) : null);
@@ -790,10 +843,9 @@ async function boot() {
    * (mapped, and a studied kind, a probed hex or a Glass Moth), and the
    * shimmer of each field whose heart is seen or sighted but not understood.
    */
-  function anomalyView(cells) {
+  function anomalyView(cells, mapped) {
     const known = [];
-    for (const h of cells) {
-      if (!memory.isKnown(h)) continue;
+    for (const h of mapped) {
       const f = anomalyDrawn(h);
       if (f) known.push({ at: h, kind: f.kind, dir: f.dir });
     }
@@ -1075,10 +1127,13 @@ async function boot() {
       const cave = caveNow();
       const at = standing();
       const cells = visibleHexes(view, width, height, sp.has);
+      // Share one list with the figures, anomaly marks and fog. The terrain
+      // and the advancing Wake still need the whole view, including the unknown.
+      // Interior models use their own floor plan. There are no outdoor marks.
+      const mapped = cave ? [] : cells.filter(memory.isKnown);
       let route = null;
       if (travel.active) route = { path: travel.remaining, mode: 'travel' };
       else if (ui.preview) route = { path: ui.preview.path, mode: 'preview' };
-      const options = contextOptions();
       const now = performance.now();
       songAir = false;
       const hind = hindPose(leap, now);
@@ -1098,7 +1153,7 @@ async function boot() {
         playerCameFrom: cameFrom,
         playerPose: motion && !falling && gait.style !== 'off' ? (m, facing) => poseNow(now, m, facing) : null,
         playerFall: falling ? fallArt.fallPose(now - falling.start, falling.timing) : null,
-        stepRim: travel.active || falling ? [] : cave ? hexNeighbors(at).filter(cave.isWalkable)
+        stepRim: travel.active || falling ? [] : drawnRim ??= cave ? hexNeighbors(at).filter(cave.isWalkable)
           : hexNeighbors(at).filter((h) => groundOf(game).isWalkable(h) && !enemyInfo(h)),
         route,
         noWay: ui.noWay,
@@ -1111,26 +1166,26 @@ async function boot() {
           songAir = wonderArt.drawWonderGrounds(ctx, view, wonders, { width, height, gl: !!gl, hind });
           if (songAir && !motion) wonderArt.drawWonderAir(ctx, view, wonders, width, height, 0, !!gl);
         } : null,
-        anomalies: cave ? { known: [], shimmers: [], waking: [], next: [], wakingKind: null } : anomalyView(cells),
+        anomalies: cave ? { known: [], shimmers: [], waking: [], next: [], wakingKind: null } : anomalyView(cells, mapped),
         leads: cave ? { circles: [], remains: [] } : leadView(),
-        gatherable: falling ? [] : options.filter((x) => x.kind === 'gather').map((x) => x.o.at),
-        usable: falling ? [] : options.filter((x) => x.kind === 'interact').map((x) => x.o.at),
+        gatherable: falling || travel.active ? [] : gatherable,
+        usable: falling || travel.active ? [] : usable,
         enemies: cave ? [] : enemiesNow(now),
         walked: debugWalked ? sp.memory.isWalked : null,
         // Under ground: the day's light mostly shut out, the unknown as rock, the lantern the light to see by, and 3D props inside.
-        ...(cave ? { inside: insideLight(), unknownHeight: tilt?.INSIDE_UNKNOWN_HEIGHT, lamp: insideLamp(), interiorScene: { layout: cave, site: game.interior.at, chambers: interior.chambersOf(game).filter((c) => c.warded || cave.isWalkable(c.at)), nooks: interior.nooksOf(game).filter((n) => cave.isWalkable(n.at)), works: mechanismsOf(game), sky: skyNow() } } : {}),
+        ...(cave ? { inside: insideLight(), unknownHeight: tilt?.INSIDE_UNKNOWN_HEIGHT, lamp: insideLamp(), interiorScene: interiorScene(cave) } : {}),
       };
       if (gl) {
-        Object.assign(frame, figureArt.mapFigures(frame));
+        Object.assign(frame, figureArt.mapFigures(frame, mapped));
         // The terrain is filled a little past the screen's edge, so most repaints can keep its meshes (render/glTerrain.js).
         if (!cave) frame.wider = () => {
           const wide = visibleHexes(view, width, height, world.has, glArt.terrainPadding(view.size));
           return { cells: wide, clearings: figureArt.mapFigures({ ...frame, cells: wide, enemies: [], playerPose: null }).clearings };
         };
         gl.draw(frame, now / 1000, gl.hasWeather ? weatherRenderState(now) : null);
-        tiltArt.drawTiltOverlays(ctx, frame);
+        tiltArt.drawTiltOverlays(ctx, frame, mapped);
       } else if (tilted) tiltScene = tiltArt.drawTiltGrid(ctx, frame, tiltLayers, now / 1000, motion, { sway: quality.profile.sway2d });
-      else drawGrid(ctx, frame);
+      else drawGrid(ctx, frame, cave ? null : mapped);
       if (destination && !cave && !falling) {
         const way = wayOnScreen(view, at, destination.at);
         if (way) needle.style.transform = `rotate(${Math.atan2(way.x, -way.y)}rad)`;
@@ -1820,12 +1875,14 @@ async function boot() {
     }
     const mem = game.interior.memory;
     const chambers = interior.chambersOf(game);
+    const nooks = interior.nooksOf(game);
+    if (gl) interiorScene(cave, chambers, nooks);
     const me = standing();
     insideMarks = [
       { at: cave.mouth, kind: 'mouth', here: hexEquals(me, cave.mouth) },
       ...chambers.filter((c) => !c.opened && !c.lost && !c.warded && mem.isKnown(c.at)).map((c) => ({ at: c.at, kind: c.heart ? 'heart' : 'chamber' })),
       // (Not over a beast asleep: it is seen for itself.)
-      ...interior.nooksOf(game).filter((n) => !n.claimed && !n.lost && mem.isKnown(n.at) && !(n.kind === 'sleeper' && !game.interior.collapse)).map((n) => ({ at: n.at, kind: 'nook' })),
+      ...nooks.filter((n) => !n.claimed && !n.lost && mem.isKnown(n.at) && !(n.kind === 'sleeper' && !game.interior.collapse)).map((n) => ({ at: n.at, kind: 'nook' })),
     ].map((m) => ({ ...m, near: hexDistance(me, m.at) }));
     markFall(cave, mem, me);
     if (!travel.active || !insideEyes.length) insideEyes = steadyEyes(insideEyes, eyesInDark(game), {
@@ -1943,6 +2000,10 @@ async function boot() {
       logCallout.hidden = !callLog;
     }
     const actions = contextOptions();
+    // The map highlights the same places as the buttons. Moving the camera
+    // doesn't need another search for available actions on every frame.
+    gatherable = actions.filter((x) => x.kind === 'gather').map((x) => x.o.at);
+    usable = actions.filter((x) => x.kind === 'interact').map((x) => x.o.at);
     hud.showActions(actions.map((a) => buttonFor(a, { foeInfo })));
     songs.refresh({ travelling: travel.active });
     const scene = wonderView(game);
@@ -1957,8 +2018,12 @@ async function boot() {
     showMusicMood();
     showTrail();
     frameWonder();
-    surface.requestRepaint();
-    if (!gl?.hasWeather && weatherNow() !== skyKind) sky.requestRepaint();
+    // The battle covers the whole map. Refresh the ground on entry and
+    // when handing back to the player, without redrawing it for every card.
+    if (!game.battle || !battlePanel.open) {
+      surface.requestRepaint();
+      if (!gl?.hasWeather && weatherNow() !== skyKind) sky.requestRepaint();
+    }
     if (savePending && (!travel.active || game.battle || pendingEnd || sceneWaits())) flushSave();
     mapPanel.refresh();
     logPanel.refresh();
@@ -3160,7 +3225,7 @@ async function boot() {
         drawGrid(ctx, {
           width, height, view,
           cells,
-          anomalies: anomalyView(cells), // W11
+          anomalies: anomalyView(cells, cells), // The chart already contains only known hexes.
           leads: lv, // W12
           has: world.has,
           tileAt: world.tileAt,
@@ -3174,7 +3239,7 @@ async function boot() {
           walked: debugWalked ? memory.isWalked : null,
           // G10: where the Mid Wilds and the Deep Frontier begin, along mapped ground.
           tierRings: tierBoundaries(world).map((r) => r.edges.filter(([a, b]) => memory.isKnown(a) || memory.isKnown(b))),
-        });
+        }, cells);
         const lookouts = world.pois.filter((p) => p.type === 'lookout' && poiInfo(p)).map((p) => ({ ...hexToScreen(view, p), inside: true, label: '' }));
         // The countries walked into, named across the ground mapped in them.
         const names = bearings.countryNames(cells, world.countryAt, (id) => countriesKnown(game).includes(id))

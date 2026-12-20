@@ -643,9 +643,17 @@ export const CARD_ART_IMAGES = Object.freeze({
   wildfire: 'wildfire.webp',
 });
 
-/** Resolved URL for card `id`'s illustrated raster art, or null to fall back to SVG. */
+/**
+ * Illustrated wide-screen art for weapons that share another weapon's skill card
+ * (kept separate from CARD_ART_IMAGES so generate-cards.mjs --sync-manifest preserves it).
+ */
+export const WEAPON_ART_IMAGES = Object.freeze({
+  emberblade: 'emberblade.webp',
+});
+
+/** Resolved URL for card or weapon `id`'s illustrated raster art, or null to fall back to SVG. */
 export function cardImage(id) {
-  const file = CARD_ART_IMAGES[id];
+  const file = CARD_ART_IMAGES[id] ?? WEAPON_ART_IMAGES[id];
   return file ? new URL(`../../assets/cards/${file}`, import.meta.url).href : null;
 }
 

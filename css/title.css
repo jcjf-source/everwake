@@ -262,24 +262,45 @@
 .title-note--message { color: var(--danger-300); }
 .title-note--message:empty { margin: 0; }
 
-/* Loading: what the game is doing, over a gold bar the width of the screen, along its foot. */
+/* Loading: three stacked bars (Game, Art, Audio) along the foot. Game & Art are required; Audio is optional. */
 .start-dialog[data-loading] .title-menu, .start-dialog[data-loading] .title-sound { visibility: hidden; }
-.title-loading { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; }
+.title-loading {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 max(env(safe-area-inset-right), 1.25rem) max(env(safe-area-inset-bottom), 1.25rem) max(env(safe-area-inset-left), 1.25rem);
+  pointer-events: none;
+}
 .start-dialog:not([data-loading]) .title-loading { visibility: hidden; opacity: 0; }
-.title-loading__line {
-  margin: 0 0 0.7rem;
-  min-height: 1.4em;
+.title-loading__tracks {
+  display: grid;
+  gap: 0.55rem;
+  max-width: 24rem;
+  margin: 0 auto;
+}
+.title-loading__track { display: grid; gap: 0.22rem; }
+.title-loading__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
   font-family: var(--font-ui);
   font-size: var(--fs-xs);
-  letter-spacing: 0.12em;
-  text-align: center;
-  color: var(--fog);
+  letter-spacing: 0.1em;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
-/* The figures would not come (index.html fetchFigures): the line says so, and this asks again. */
+.title-loading__label { color: var(--parchment); text-transform: uppercase; font-weight: 600; white-space: nowrap; }
+.title-loading__opt { font-style: normal; font-weight: 400; text-transform: none; letter-spacing: 0.04em; color: var(--fog); opacity: 0.72; margin-left: 0.25rem; }
+.title-loading__meta { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 0.55rem; min-width: 0; }
+.title-loading__note { color: var(--fog); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title-loading__pct { min-width: 3.1em; text-align: right; font-variant-numeric: tabular-nums; color: var(--parchment); white-space: nowrap; }
+.title-loading__track.is-done .title-loading__note,
+.title-loading__track.is-done .title-loading__pct { color: var(--gold-300); }
+/* A required track failed (figures or art): this asks again. */
 .title-loading__retry {
   display: block;
-  margin: -0.2rem auto 0.8rem;
+  margin: 0.85rem auto 0;
   min-height: var(--tap);
   padding: 0 1.4rem;
   pointer-events: auto;
@@ -294,13 +315,17 @@
 }
 .title-loading__retry[hidden] { display: none; }
 .title-loading__retry:hover, .title-loading__retry:focus-visible { background: rgba(40, 44, 50, 0.85); border-color: var(--gold-300); }
-.title-loading__bar { position: relative; height: 3px; overflow: hidden; background: rgba(123, 154, 170, 0.16); }
+.title-loading__bar { position: relative; height: 3px; overflow: hidden; border-radius: 2px; background: rgba(123, 154, 170, 0.18); }
 .title-loading__fill {
   position: absolute;
   inset: 0 auto 0 0;
   width: 0;
   background: linear-gradient(90deg, var(--gold-700), var(--gold-500) 50%, var(--gold-300));
-  box-shadow: 0 0 12px rgba(173, 192, 203, 0.6);
+  box-shadow: 0 0 10px rgba(173, 192, 203, 0.5);
+}
+.title-loading__track--optional .title-loading__fill {
+  background: linear-gradient(90deg, rgba(123, 154, 170, 0.55), rgba(173, 192, 203, 0.85));
+  box-shadow: none;
 }
 
 /* Sound, in the corner: the Menu's own switch (main.js showMusicButton), within reach before the game is in. */
@@ -383,6 +408,7 @@
     translate: -100% 0;
     animation: title-sheen 1.6s ease-in-out infinite;
   }
+  .title-loading__track.is-done .title-loading__fill::after { animation: none; opacity: 0; }
   /* Waking: the light comes up and the name rises (as fast as the choices come, so they never meet). */
   .title-art__shade::after { transition: opacity 1.4s ease-out; }
   .title-head { transition: translate 1s var(--ease-out); }

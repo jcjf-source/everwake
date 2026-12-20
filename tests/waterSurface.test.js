@@ -24,6 +24,36 @@ test('moving sight over water matches a full refill, including partial edges and
   }
 });
 
+test('sliding the water mesh in place matches a fresh fill across shore, deep water and changes of order', () => {
+  const coast = [];
+  const land = ({ q, r }) => r < -2 || q === 0 && r === 0;
+  for (let r = -2; r <= 3; r++) for (let q = -6; q <= 6; q++) {
+    if (land({ q, r })) continue;
+    const w = water(q, r, q === 5 ? 3 : 1);
+    w.open = q === 5 ? 3 : 0;
+    w.veil = r > 0 ? 0.4 : 0;
+    w.tone = Array.from({ length: 12 }, (_, j) => (q + 6 + j) / 24);
+    coast.push(w);
+  }
+  const buf = waterSurfaceBuffers(coast.length);
+  let previous = null;
+  function slide(next, reuse = true) {
+    let probes = 0;
+    const expected = waterSurfaceArrays(next.map((w) => ({ ...w })), land);
+    const actual = waterSurfaceArrays(next, (h) => { probes++; return land(h); }, buf, previous);
+    if (previous && reuse) assert.ok(probes < next.length * 18, 'only changed tiles check their shores');
+    for (const [key, values] of Object.entries(expected)) {
+      if (key !== 'hexes') assert.deepEqual(actual[key].subarray(0, values.length), values, key);
+    }
+    previous = next;
+  }
+  slide(coast.filter((w) => w.h.q < 5));
+  slide(coast.filter((w) => w.h.q > -5));
+  slide(coast);
+  slide(coast.map((w, i) => i === 8 ? { ...w, veil: 0.2 } : w));
+  slide([...coast].reverse(), false);
+});
+
 test('each water hex is 24 triangles over 19 points, facing up', () => {
   const a = waterSurfaceArrays([water(0, 0, 3)], () => false);
   assert.equal(a.position.length / 3, WATER_POINTS);
@@ -71,6 +101,25 @@ test('where two water hexes meet, both give each shared point the same depth, di
   // Out in the deep hex's middle: deep, and far from land.
   const middle = seen.get('0,0');
   assert.ok(middle[0] > 1.0e6 && middle[1] > 1.5e6);
+});
+
+test('a corner mixes all three water colours, depths and veils whichever hex is drawn first', () => {
+  const tiles = [water(-3, -4, 0), water(-2, -4, 1), water(-3, -3, 2)];
+  for (const [i, tile] of tiles.entries()) {
+    tile.tone = Object.freeze(Array.from({ length: 12 }, (_, j) => (i * 12 + j) / 36));
+    tile.veil = 0.3 * i;
+  }
+  for (const order of [[0, 1, 2], [1, 2, 0], [2, 0, 1]]) {
+    const a = waterSurfaceArrays(order.map((i) => tiles[i]), () => false);
+    for (const [slot, i] of order.entries()) {
+      const v = slot * WATER_POINTS + [1, 3, 5][i]; // the same corner on each tile
+      assert.ok(near(a.aDepth[v], (0.25 + 0.6 + 1.1) / 3));
+      assert.ok(near(a.aVeil[v], 0.3));
+      for (const [k, buffer] of [a.aNear, a.aFar, a.aStill, a.aLights].entries()) {
+        for (let c = 0; c < 3; c++) assert.ok(near(buffer[3 * v + c], (12 + 3 * k + c) / 36));
+      }
+    }
+  }
 });
 
 test('with no known land near, the water is its full depth, the distance capped, and no way to shore', () => {

@@ -53,7 +53,7 @@ import { attachCanvasSurface } from '../render/canvasSurface.js';
 import { hexToScreen, screenToHex } from '../render/gridView.js';
 import { BASE_HEX_SIZE } from '../render/camera.js';
 import { project } from '../render/tiltView.js';
-import { battleTileAt, drawBattle, lineupGround, lineupHex, lineupTiles, lineupView, lineupTiltView, lineupTiltGround, nameLiftOf, crownOf, emblemBase, raisesOf, stairView, topOf, topRoomAt, LINEUP_PLAYER } from '../render/battleArt.js';
+import { battleTileAt, drawBattle, lineupBackdrop, lineupGround, lineupHex, lineupTiles, lineupView, lineupTiltView, lineupTiltGround, nameLiftOf, crownOf, emblemBase, raisesOf, stairView, topOf, topRoomAt, LINEUP_PLAYER } from '../render/battleArt.js';
 import { createHorizon } from '../render/horizon.js';
 import { hexEquals, hexToPixel } from '../world/hex.js';
 import { eventToCanvasPoint } from './pointerInput.js';
@@ -62,6 +62,7 @@ import {
   battleTable, choiceButtons, describeBattleStatus, battleTermPills, describeHint, keepDue, keepToggled, pickChoice, shownOf, startChoice, tagNote, tagAffix, tagGlyph, tagTrait, turnIsSpent,
 } from './battleText.js';
 import { battleFx, effectsAt, marksAt, openingSounds, ribbonsOf, soundsOf, visualsAt, FX } from './battleFx.js';
+import { cardImage } from './cardArt.js';
 import { cardPicture, createCardFace } from './cardFace.js';
 import { cardFaceOf } from './eventText.js';
 import { createBattleHand } from './battleHand.js';
@@ -209,14 +210,31 @@ export function createBattlePanel(el, handlers, report) {
     }
     return gl;
   }
-  /** The ground fought on (battleArt.js battleTileAt): the same function for as long as it is the same ground, so the WebGL scene can keep its meshes (glTerrain.js `terrain`). */
-  let tiles = null;
-  function tilesOf({ ground, worldOrigin, worldTileAt, worldHas }) {
-    const at = `${worldOrigin?.q},${worldOrigin?.r}`;
-    if (!tiles || tiles.ground !== ground || tiles.at !== at || tiles.worldTileAt !== worldTileAt || tiles.worldHas !== worldHas) {
-      tiles = { ground, at, worldTileAt, worldHas, tileAt: battleTileAt(ground, worldOrigin, worldTileAt, worldHas) };
-    }
-    return tiles.tileAt;
+  // The origin and surrounding ground belong to the fight. In particular the
+  // cave and ruin samplers supplied by scene() are fresh closures each time.
+  let arena = null;
+  function groundOf(sc) {
+    if (arena?.battle === sc.battle) return arena;
+    const worldOrigin = sc.battle.origin();
+    const ground = sc.tileAt(worldOrigin);
+    arena = { battle: sc.battle, worldOrigin, ground, tileAt: battleTileAt(ground, worldOrigin, sc.tileAt, sc.has) };
+    return arena;
+  }
+
+  // Reuse the line while the controls leave it the same amount of room.
+  // The giant and stair cameras still move independently over this base view.
+  let layout = null;
+  function lineupOf(width, height, cover, top, data, tilted) {
+    const { tileAt, ground } = data;
+    const count = slots.length;
+    if (layout && layout.tileAt === tileAt && layout.width === width && layout.height === height
+      && layout.cover === cover && layout.top === top && layout.plateRoom === plateRoom
+      && layout.count === count && layout.tilted === tilted) return layout;
+    const line = lineupTiles(count);
+    const view = tilted ? lineupTiltView(line, width, height, plateRoom, ground.terrain, cover, top, count, tileAt)
+      : lineupView(line, width, height, plateRoom, cover);
+    layout = { tileAt, width, height, cover, top, plateRoom, count, tilted, line, view, tiles: null };
+    return layout;
   }
   /** While the scene is open the water and the wind move on, paced by the quality tier. */
   let ambient = false;
@@ -226,7 +244,7 @@ export function createBattlePanel(el, handlers, report) {
     const fps = handlers.quality?.()?.ambientFps ?? 30;
     if (ambientDue(at, fps)) {
       try {
-        const ws = handlers.scene?.()?.weatherState?.();
+        const ws = ending || over ? null : picture?.sc.weatherState?.();
         gl.render(now() / 1000, lastView?.giant?.hall ? null : ws);
       } catch (err) { report(err, 'Render failed'); }
     }
@@ -379,63 +397,65 @@ export function createBattlePanel(el, handlers, report) {
 
   /** An enemy that will do nothing more (it has fallen, or the fight is over): no mark over its head. */
   const still = (e) => ({ ...e, intent: null });
+  // Controls and target previews change on an action or a new aim. Keep their
+  // snapshot for all frames of a lunge, hit or fall. Only the effect clock moves.
+  let picture = null;
+  function preparePicture({ sc, enemies, look, threat }) {
+    // Keep freshly fallen enemies in the lineup while their fall animation plays.
+    // (From the start of the effects: it falls a beat after the blow, and must stand there till then.)
+    const falls = fx ? fx.timeline.items.filter((x) => x.kind === 'fall') : [];
+    if (falls.length) {
+      const liveIds = new Set(enemies.map((e) => e.id));
+      const falling = falls
+        .filter((f) => !liveIds.has(f.who))
+        .map((f) => lastLiving.find((e) => e.id === f.who))
+        .filter(Boolean).map(still);
+      if (falling.length) enemies = [...enemies, ...falling];
+    } else {
+      lastLiving = enemies;
+    }
+    syncSlots(enemies);
+    const { ground, worldOrigin, tileAt } = groundOf(sc);
+    frozen = {
+      enemies, ground, worldOrigin, tileAt,
+      poiAt: sc.poiAt ?? null,
+      sanctuary: sc.sanctuary ?? null,
+      weather: sc.weather ?? 'clear',
+      weatherStateFn: sc.weatherState ?? null,
+      wakeBand: sc.wakeBand ?? 0,
+      turn: sc.turn,
+      // A fight under ground (main.js): how far the day's light is shut out, and the lantern as the light to see by.
+      inside: sc.inside ?? 0,
+      lamp: sc.lamp ?? null,
+    };
+    // What is shown (or dragged), done on a copy: the marks under the enemies, what would still come at you, what a counter sends back.
+    const player = sc.battle.player();
+    const data = {
+      ...frozen,
+      // A dragged card that must be let go over an enemy: each of them is offered.
+      targets: drag?.aimed ? enemies.map((e) => e.id) : [],
+      previews: marksOf(look.p),
+      threat: { raw: threat.raw, taken: threat.after ?? threat.taken, lethal: threat.lethal, health: player.health },
+      recoil: threat.recoil,
+      unanswered: unansweredBy(sc.battle, look.p),
+      guard: player.block > 0, // the wanderer stands in its guard while it holds block (render/figurePlace.js PLAYER_STANCE)
+    };
+    // The rim: on the enemy a drag points at, or on the selected one where there is a choice.
+    const rim = drag ? aim : enemies.length > 1 ? look.sel : null;
+    return { data, rim };
+  }
+
   const horizon = createHorizon(() => surface.requestRepaint());
   const surface = attachCanvasSurface(el.canvas, (ctx, width, height) => {
-    const sc = el.dialog.open ? handlers.scene() : null;
+    const sc = el.dialog.open && !ending && !over ? picture?.sc : null;
     let data;
     let rim = null;
     const fxNow = fx ? now() - fx.t0 : 0;
     const fxVis = fx ? visualsAt(fx.timeline, fxNow) : null;
     const fxExtra = fx ? effectsAt(fx.timeline, fxNow) : null;
     if (sc) {
-      let enemies = battleEnemies(sc.battle);
-      // Keep freshly fallen enemies in the lineup while their fall animation plays.
-      // (From the start of the effects: it falls a beat after the blow, and must stand there till then.)
-      const falls = fx ? fx.timeline.items.filter((x) => x.kind === 'fall') : [];
-      if (falls.length) {
-        const liveIds = new Set(enemies.map((e) => e.id));
-        const falling = falls
-          .filter((f) => !liveIds.has(f.who))
-          .map((f) => lastLiving.find((e) => e.id === f.who))
-          .filter(Boolean).map(still);
-        if (falling.length) enemies = [...enemies, ...falling];
-      } else {
-        lastLiving = enemies;
-      }
-      syncSlots(enemies);
-      const worldOrigin = sc.battle.origin();
-      frozen = {
-        enemies,
-        ground: sc.tileAt(worldOrigin),
-        worldOrigin,
-        worldTileAt: sc.tileAt,
-        worldHas: sc.has ?? null,
-        poiAt: sc.poiAt ?? null,
-        sanctuary: sc.sanctuary ?? null,
-        weather: sc.weather ?? 'clear',
-        weatherStateFn: sc.weatherState ?? null,
-        wakeBand: sc.wakeBand ?? 0,
-        turn: sc.turn,
-        // A fight under ground (main.js): how far the day's light is shut out, and the lantern as the light to see by.
-        inside: sc.inside ?? 0,
-        lamp: sc.lamp ?? null,
-      };
-      // What is shown (or dragged), done on a copy: the marks under the enemies, what would still come at you, what a counter sends back.
-      const look = lookOf(sc.battle);
-      const threat = battleThreat(sc.battle, look.p);
-      data = {
-        ...frozen,
-        // A dragged card that must be let go over an enemy: each of them is offered.
-        targets: drag?.aimed ? enemies.map((e) => e.id) : [],
-        previews: marksOf(look.p),
-        threat: { raw: threat.raw, taken: threat.after ?? threat.taken, lethal: threat.lethal, health: sc.battle.player().health },
-        recoil: threat.recoil,
-        unanswered: unansweredBy(sc.battle, look.p),
-        marks: fx ? marksAt(fx.timeline, fxNow) : 1,
-        guard: sc.battle.player().block > 0, // the wanderer stands in its guard while it holds block (render/figurePlace.js PLAYER_STANCE)
-      };
-      // The rim: on the enemy a drag points at, or on the selected one where there is a choice.
-      rim = drag ? aim : enemies.length > 1 ? look.sel : null;
+      picture.prepared ??= preparePicture(picture);
+      ({ data, rim } = picture.prepared);
     } else if (frozen && (fx || over || ending)) data = { ...frozen, enemies: frozen.enemies.map(still), targets: [], previews: [] }; // the battle is over: its last blow plays out, and what stands then is faded out
     else return;
     if (arenaEl) {
@@ -448,7 +468,6 @@ export function createBattlePanel(el, handlers, report) {
     }
     const hurt = motion ? fxExtra?.hurt ?? 0 : 0;
     if (hurt !== hurtShown) { hurtShown = hurt; hurtEl.style.opacity = hurt.toFixed(3); }
-    const line = lineupTiles(slots.length);
     const g = terrain3d();
     const cover = coverOf();
     const key = `${width}:${height}:${Math.round(cover)}`;
@@ -460,8 +479,9 @@ export function createBattlePanel(el, handlers, report) {
       plateOver = Infinity;
       plateDirty = true;
     }
-    const tileAt = tilesOf(data);
-    lastView = g ? lineupTiltView(line, width, height, plateRoom, data.ground.terrain, cover, titleEl ? Math.max(0, titleEl.getBoundingClientRect().bottom - el.canvas.getBoundingClientRect().top) : 0, slots.length, tileAt) : lineupView(line, width, height, plateRoom, cover);
+    const titleTop = g && titleEl ? Math.max(0, titleEl.getBoundingClientRect().bottom - el.canvas.getBoundingClientRect().top) : 0;
+    const base = lineupOf(width, height, cover, titleTop, data, !!g);
+    lastView = base.view;
     plateFloor = height - cover - PLATE_GAP;
     const tops = topBoxes();
     // (As the scene fades out the stair stays as it was last seen, though the boss's own part is put away.)
@@ -493,10 +513,15 @@ export function createBattlePanel(el, handlers, report) {
       const over = Math.ceil(low - (height - cover - PLATE_GAP));
       if (over > 0 && over < plateOver) { plateOver = over; plateRoom += over; surface.requestRepaint(); } else { plateDirty = false; plateOver = Infinity; }
     }
+    let tiles, backdrop;
+    if (lastView === base.view) {
+      tiles = base.tiles ??= g ? lineupTiltGround(lastView, base.line) : lineupGround(lastView, width, height, base.line);
+      if (g && !stage) backdrop = base.backdrop ??= lineupBackdrop(lastView, tiles, data);
+    } else tiles = stage ? [] : lineupTiltGround(lastView, base.line);
     intentBadges = drawBattle(ctx, {
-      width, height, view: lastView, tops, raises, ...data, tileAt, slots, hovered, aim: rim,
+      width, height, view: lastView, tops, raises, ...data, tiles, backdrop, slots, hovered, aim: rim,
       horizon: data.inside || lastView.giant?.hall ? null : horizon(data.ground.country, width, height),
-      tiles: g ? lineupTiltGround(lastView, line) : lineupGround(lastView, width, height, line),
+      marks: sc && fx ? marksAt(fx.timeline, fxNow) : 1,
       gl: g, t: now() / 1000, motion, stage,
       weatherState: g?.hasWeather ? (data.weatherStateFn?.() ?? null) : null,
       fx: fxVis,
@@ -1011,8 +1036,9 @@ export function createBattlePanel(el, handlers, report) {
     // A drawn picture of our own (pure strings from ui/iconArt.js); none bare-handed.
     const pic = w.id ? itemIcon(w.id) : null;
     if (weaponArt) weaponArt.innerHTML = pic ? iconMarkup(w.id, pic, 'icon-art battle-weapon__pic') : '';
-    // On a wide screen the card wears its skill's picture across its top (css/weapon.css); none bare-handed.
-    if (weaponPicture) weaponPicture.replaceChildren(...(w.skill ? [cardPicture(w.skill)] : []));
+    // On a wide screen the card wears its own picture if it has one, else its skill's (css/weapon.css); none bare-handed.
+    const artId = w.id && cardImage(w.id) ? w.id : w.skill;
+    if (weaponPicture) weaponPicture.replaceChildren(...(artId ? [cardPicture(artId)] : []));
   }
   /** Energy as a row of pips, lit for what is left, and "/3 energy" (shown on a wide screen: css/weapon.css). More than a turn's, held over, adds pips. */
   function renderEnergyPips(energy, max) {
@@ -1090,6 +1116,7 @@ export function createBattlePanel(el, handlers, report) {
     // The plates follow what is shown; the controls do not, so a press on one is never lost to a redraw.
     const look = lookOf(b);
     const threat = battleThreat(b, look.p);
+    picture = { sc, enemies, look, threat };
     const plateNext = JSON.stringify([enemies, table, threat, look]);
     if (plateNext !== plateSig) {
       plateSig = plateNext;
@@ -1269,9 +1296,11 @@ export function createBattlePanel(el, handlers, report) {
     // (The warden's end is held for its own length, and let go by a press.)
     const held = boss.act(r.events ?? [], timeline, () => { if (endTimer) { clearTimeout(endTimer); finish(); } });
     if (playing) {
+      // A second action can take over before the previous effects finish.
+      // The pending tick will follow the new timeline.
+      if (!fx) onFrame(tick);
       fx = { t0: now(), timeline };
       lockedUntil = fx.t0 + timeline.pause;
-      onFrame(tick);
     }
     if (r.ended) {
       // The battle is over: let its last blow be seen, then hand back.
@@ -1721,6 +1750,7 @@ export function createBattlePanel(el, handlers, report) {
       el.message?.removeAttribute('data-shown');
       if (arenaEl) arenaEl.style.transform = '';
       hand.stop();
+      arena = layout = picture = null;
       boss.close();
       if (endTimer) { clearTimeout(endTimer); endTimer = null; }
       ending = false;

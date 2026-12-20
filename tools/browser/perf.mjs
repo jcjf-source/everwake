@@ -132,7 +132,7 @@ async function measureStress() {
   const count = 150;
   await s.setViewport({ w: 390, h: 844, dpr: 3, mobile: true });
   console.log('390x844@3, Balanced, 4x CPU slowdown, animation frame gaps during a sustained pan');
-  for (const name of ['wood', 'shore', 'storm', 'far']) {
+  for (const name of ['wood', 'shore', 'storm', 'far', 'ruin', 'cave']) {
     const scene = SCENES[name];
     const { key, save } = scene.save();
     await s.openSave(key, save, { url: `${s.appUrl}?seed=${SEED}&all=1&${scene.query}` });

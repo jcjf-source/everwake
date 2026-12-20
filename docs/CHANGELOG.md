@@ -5,6 +5,16 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Smoother exploration and combat
+
+- Panning and walking reuse more of the terrain already on screen. Water tiles share work along their edges, and the map skips fog banks outside the view.
+- Combat keeps the ground and target previews in place between actions. The covered world map no longer redraws with every card, and moving a card leaves the rest of the hand less work to do.
+
+### Smoother camera movement at the Cairn
+
+- Dragging, returning to centre, moving between stations and celebrating upgrades now follow the display on High, with limits of 60 FPS on Balanced and 30 FPS on Low. When the movement ends, the scenery returns to its usual idle rate.
+- The camera keeps the same travel time across frame rates. Hovering and tapping skip detailed triangle checks for objects outside the pointer's path.
+
 ### Choose 0–3 starting copies
 
 At the Insight stone, choose 0 to leave a mastered technique out of your starting deck. Its rank, discipline bonuses and use of mastery places stay the same. Add it back for free between expeditions.

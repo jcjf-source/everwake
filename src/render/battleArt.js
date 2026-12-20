@@ -788,6 +788,19 @@ function drawLabel(ctx, text, x, y, px, fill, alpha = 1) {
   ctx.restore();
 }
 
+/** Scenery around a fixed fighting line. Animated combatants are added separately. */
+export function lineupBackdrop(view, tiles, frame, tileAt = frame.tileAt) {
+  return battleBackdropFigures(tiles, (h) => view.heightAt(h) / BASE_HEX_SIZE, {
+    origin: frame.worldOrigin ?? null,
+    poiAt: frame.poiAt ?? null,
+    sanctuary: frame.sanctuary ?? null,
+    ground: frame.ground,
+    bare: lineupBare,
+    tileAt: frame.inside ? tileAt : null,
+    eye: eyeOf(view),
+  });
+}
+
 /**
  * @param {CanvasRenderingContext2D} ctx
  * @param {{ width: number, height: number, view: object,
@@ -810,7 +823,6 @@ function drawLabel(ctx, text, x, y, px, fill, alpha = 1) {
  */
 export function drawBattle(ctx, frame) {
   const { width, height, view, tiles, ground } = frame;
-  const keys = new Set(tiles.map(hexKey));
   const s = view.size;
   const slots = frame.slots ?? frame.enemies.map((e) => e.id);
   const slotOf = (id) => slots.indexOf(id);
@@ -822,7 +834,6 @@ export function drawBattle(ctx, frame) {
     return i >= 0 ? hexToScreen(view, lineupHex(i)) : null;
   };
   const hexOf = (who) => (who === 'player' ? LINEUP_PLAYER : slotOf(who) >= 0 ? lineupHex(slotOf(who)) : null);
-  const figures = spots.map((e) => ({ position: e.at, type: e.type, health: e.health, maxHealth: e.maxHealth, intent: RING[e.intent] ?? 'idle', elite: e.rank ?? null }));
   const t = frame.t ?? 0;
   const motion = !!frame.motion;
   /** A slow beat (0…1…0) for things that should draw the eye. */
@@ -845,15 +856,7 @@ export function drawBattle(ctx, frame) {
     if (view.giant) dressGiants(figures3d, view.giant);
     if (stage) dressWarden(figures3d, stage, frame.fxExtra?.lunges);
     const chamber = !!view.giant?.hall;
-    const backdrop = chamber ? chamberBackdrop(view, groundY(lineupHex(0))) : stage ? { figures: [], clearings: [] } : battleBackdropFigures(tiles, groundY, {
-      origin: frame.worldOrigin ?? null,
-      poiAt: frame.poiAt ?? null,
-      sanctuary: frame.sanctuary ?? null,
-      ground,
-      bare: lineupBare,
-      tileAt: frame.inside ? tileAt : null,
-      eye: eyeOf(view),
-    });
+    const backdrop = chamber ? chamberBackdrop(view, groundY(lineupHex(0))) : stage ? { figures: [], clearings: [] } : frame.backdrop ?? lineupBackdrop(view, tiles, frame, tileAt);
     frame.gl.draw({
       width,
       height,
@@ -887,16 +890,20 @@ export function drawBattle(ctx, frame) {
       ctx.strokeStyle = 'rgba(228,220,198,0.32)';
       ctx.stroke();
     }
-  } else drawGrid(ctx, {
-    width, height, view,
-    cells: tiles,
-    has: (h) => keys.has(hexKey(h)),
-    tileAt,
-    sanctuary: null,
-    ui: { hovered, selected: null, showCoords: false },
-    player: LINEUP_PLAYER,
-    enemies: figures,
-  });
+  } else {
+    const keys = new Set(tiles.map(hexKey));
+    const figures = spots.map((e) => ({ position: e.at, type: e.type, health: e.health, maxHealth: e.maxHealth, intent: RING[e.intent] ?? 'idle', elite: e.rank ?? null }));
+    drawGrid(ctx, {
+      width, height, view,
+      cells: tiles,
+      has: (h) => keys.has(hexKey(h)),
+      tileAt,
+      sanctuary: null,
+      ui: { hovered, selected: null, showCoords: false },
+      player: LINEUP_PLAYER,
+      enemies: figures,
+    });
+  }
   if (stage && !frame.gl && spots.length) drawWardenFlat(ctx, frame, stage, placeOf(spots[0].id));
 
   // Intents: an emblem over each enemy's head (in 3D, over its model scaled by perspective; flat, over its hex).
