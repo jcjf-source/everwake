@@ -3,6 +3,7 @@
  * the moving air above an encounter, and the brief light of a song.
  */
 import { hexToScreen } from './gridView.js';
+import { POI_GLYPH_SIZE } from './poiArt.js';
 import { SONG_COUNTRIES } from '../data/wildsongs.js';
 import { SONG_MARKS } from './songMarks.js';
 
@@ -13,9 +14,17 @@ export const ink = '#101621';
 export const white = '#fffaf0';
 export const squash = (v) => v.squash ?? 1;
 
-export function ring(ctx, x, y, r, flat, colour, width, fill = null) {
+/** The ground ring and its moving ripple share the same opening. */
+export function wonderGap(w, s, gl) {
+  return gl && w.known && !w.standing && !w.done && s >= POI_GLYPH_SIZE ? 1.15 * s : 0;
+}
+
+export function ring(ctx, x, y, r, flat, colour, width, fill = null, rearGap = 0) {
   ctx.beginPath();
-  ctx.ellipse(x, y, r, r * flat, 0, 0, TAU);
+  // The overlay has no depth buffer. Leave the back of the ground ring
+  // open where it would otherwise cut across a standing model.
+  const start = rearGap ? -Math.acos(Math.min(1, rearGap / r)) : 0;
+  ctx.ellipse(x, y, r, r * flat, 0, start, rearGap ? Math.PI - start : TAU);
   if (fill) { ctx.fillStyle = fill; ctx.fill(); }
   if (width) { ctx.lineWidth = width; ctx.strokeStyle = colour; ctx.stroke(); }
 }
@@ -99,7 +108,7 @@ function aurora(ctx, c, s, t) {
 
 /** Sky layer only while a living wonder is on screen or a song in effect.
  * A still version sits on the map for players who reduce motion. */
-export function drawWonderAir(ctx, view, scene, width, height, t) {
+export function drawWonderAir(ctx, view, scene, width, height, t, gl = false) {
   if (!scene) return;
   const s = view.size;
   const flat = squash(view);
@@ -128,7 +137,7 @@ export function drawWonderAir(ctx, view, scene, width, height, t) {
     if (!w.active) {
       const a = (t * 0.24 + 0.32) % 1;
       ctx.globalAlpha = (1 - a) * 0.79;
-      ring(ctx, c.x, c.y, (1.28 + 1.36 * a) * s, flat, light, 1.4);
+      ring(ctx, c.x, c.y, (1.28 + 1.36 * a) * s, flat, light, 1.4, null, wonderGap(w, s, gl));
       ctx.globalAlpha = 1;
     }
   }

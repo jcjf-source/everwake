@@ -1096,7 +1096,7 @@ async function boot() {
         wonders, hind,
         drawWonders: wonders ? () => {
           songAir = wonderArt.drawWonderGrounds(ctx, view, wonders, { width, height, gl: !!gl, hind });
-          if (songAir && !motion) wonderArt.drawWonderAir(ctx, view, wonders, width, height, 0);
+          if (songAir && !motion) wonderArt.drawWonderAir(ctx, view, wonders, width, height, 0, !!gl);
         } : null,
         anomalies: cave ? { known: [], shimmers: [], waking: [], next: [], wakingKind: null } : anomalyView(cells),
         leads: cave ? { circles: [], remains: [] } : leadView(),
@@ -1180,7 +1180,7 @@ async function boot() {
       const viewNow = (mapFx.length || songAirShown) ? mainView(width, height) : null;
       if (songAirShown) {
         bare = false;
-        wonderArt.drawWonderAir(ctx, viewNow, wonders, width, height, now / 1000);
+        wonderArt.drawWonderAir(ctx, viewNow, wonders, width, height, now / 1000, !!gl);
       }
       mapFx = mapFxArt.pruneMapFx(mapFx, now);
       mapFxShown = mapFx.length > 0;
