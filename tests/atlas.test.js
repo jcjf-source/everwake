@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld } from '../src/world/world.js';
 import { createGame } from '../src/core/game.js';
-import { DIRECTIONS, hexKey } from '../src/world/hex.js';
-import { keepersOf } from '../src/systems/keepers.js';
-import { atlasBrief, atlasLands, atlasPlaces, createTrail, placesIn } from '../src/ui/atlas.js';
+import { DIRECTIONS, hexKey, hexesInRange } from '../src/world/hex.js';
+import { keepersOf, isSealedAt, sealsRemaining } from '../src/systems/keepers.js';
+import { atlasBrief, atlasLands, atlasPlaces, createTrail, placesIn, sealGuide } from '../src/ui/atlas.js';
 import { chartHit, chartMarks, chartView } from '../src/render/atlasChart.js';
 import { clearOf, layoutLabels, linesCross, markText } from '../src/render/mapMarks.js';
 import { hexToScreen } from '../src/render/gridView.js';
@@ -90,6 +90,28 @@ test('the journey has every landmark, even under remains left on the same hex', 
   assert.equal(journey.filter((p) => p.kind === 'keep').length, 3);
 });
 
+test('sealed countries point to living keepers and update after each victory', () => {
+  const game = createGame(world);
+  const needed = sealsRemaining(game);
+  game.player.position = hexesInRange({ q: 0, r: 0 }, world.radius)
+    .find((h) => needed.get(world.countryAt(h)) === 2 && world.isWalkable(h));
+  const guide = () => sealGuide(game, atlasPlaces(game), atlasLands(game));
+  const first = guide();
+  assert.match(first.text, /Defeat 2 keepers/);
+  assert.equal(isSealedAt(game, first.next.at), false);
+  const trail = createTrail();
+  trail.set(game, first.next);
+  assert.equal(trail.resolve(game).id, first.next.id);
+  const defeat = (p) => { keepersOf(game).find((k) => hexKey(k.site) === hexKey(p.at)).health = 0; };
+  defeat(first.next);
+  const second = guide();
+  assert.match(second.text, /Defeat 1 keeper/);
+  assert.notEqual(second.next.id, first.next.id);
+  defeat(second.next);
+  assert.equal(guide(), null);
+  assert.equal(isSealedAt(game, game.player.position), false);
+});
+
 test('the journey responds to the seals actually broken', () => {
   const game = createGame(world);
   assert.match(atlasBrief(game), /Break 2 seals/);
@@ -100,6 +122,14 @@ test('the journey responds to the seals actually broken', () => {
   third.health = 0;
   assert.match(atlasBrief(game), /weakened/);
   assert.ok(!atlasPlaces(game).some((p) => p.kind === 'keep'));
+});
+
+test('the remaining keeper stays trackable after opening the pass', () => {
+  const game = createGame(world);
+  const [first, second, last] = keepersOf(game);
+  first.health = second.health = 0;
+  game.changes.recordPoiUse(world.pass.at, 1);
+  assert.deepEqual(atlasPlaces(game).find((p) => p.kind === 'keep').at, last.site);
 });
 
 test('a bearing survives reload, takes no turn and clears on arrival', () => {

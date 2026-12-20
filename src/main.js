@@ -564,7 +564,7 @@ async function boot() {
     // (On a phone the readout is over the bar: a line of it is always allowed for, so the picture does not shift as it is said.)
     if (bar && getComputedStyle(document.getElementById('selection-readout')).order === '-1') bar.top -= 26;
     const at = camera.insideFree(box.width, box.height, {
-      info: rectOf('.hud-info'), pack: rectOf('#pack-button', '#log-button'), zoom: rectOf('.hud-zoom'), bar, stack,
+      info: rectOf('.hud-info'), pack: rectOf('#pack-button', '#log-button', '#map-button'), zoom: rectOf('.hud-zoom'), bar, stack,
     });
     // (Where the mouth counts as in view: the map above the bottom stack.)
     insideSafe = { ...at.safe, free: at.free, foot: at.foot, seen: { left: 0, top: 0, right: box.width, bottom: Math.min(at.foot, at.free.bottom) } };
@@ -1835,6 +1835,10 @@ async function boot() {
     else if (heartNews) readoutText = heartNews;
   }
 
+  function hasNewPreparation(log) {
+    return log.quests.some((q) => q.optional && !q.done) && !seen.has(`shown:preparation:${world.seed}`);
+  }
+
   function refresh() {
     notes.clear();
     poisDrawn.clear();
@@ -1910,13 +1914,19 @@ async function boot() {
       packBtn.toggleAttribute('data-badge', hasUnslottedRelic || hasEmptySlotGear || newGear.size > 0 || newTrophies.size > 0);
     }
     // A quiet mark on the Log while there are quests in it that have not been looked at.
-    const questsLeft = questText.questLog(game).left > 0;
-    document.getElementById('log-button')?.toggleAttribute('data-badge', !seen.has('shown:log') && questsLeft);
-    // On each new world, until its Log is opened, the Log glows and a tag beside it says the quests are there.
-    const callLog = questsLeft && !seen.has(`shown:log:${world.seed}`);
+    const questList = questText.questLog(game);
+    const questsLeft = questList.left > 0;
+    const newPreparation = hasNewPreparation(questList);
+    document.getElementById('log-button')?.toggleAttribute('data-badge', (!seen.has('shown:log') && questsLeft) || newPreparation);
+    // Call attention to the Log again when the second seal unlocks optional quests.
+    const callLog = newPreparation || (questsLeft && !seen.has(`shown:log:${world.seed}`));
     document.getElementById('log-button')?.toggleAttribute('data-call', callLog);
     const logCallout = document.getElementById('log-callout');
-    if (logCallout) logCallout.hidden = !callLog;
+    if (logCallout) {
+      const message = newPreparation ? 'New quests unlocked' : 'Your quests are here';
+      if (logCallout.textContent !== message) logCallout.textContent = message;
+      logCallout.hidden = !callLog;
+    }
     const actions = contextOptions();
     hud.showActions(actions.map((a) => buttonFor(a, { foeInfo })));
     songs.refresh({ travelling: travel.active });
@@ -2030,7 +2040,8 @@ async function boot() {
       label: wakeText.describeWakeLabel(wake),
       home: wayOut ? wayOut.text : wakeText.describeHome(home),
       homeFull: wayOut?.full,
-      returnBonus: !wayOut && home.status === 'ok' ? expeditionText.homeYieldText({ homeYield: returnYield(game) }) : '',
+      returnBonus: !wayOut && home.status === 'ok'
+        ? expeditionText.returnBonusText(returnYield(game), mastery.returnOffer(game).limit) : '',
       planningHome: !!ui.preview?.destination && hexEquals(ui.preview.destination, world.sanctuary),
       danger: !wayOut && home.status === 'ok' && home.health > 0,
       walk: wayOut ? !wayOut.here && game.expedition.status === 'active' : home.status === 'ok' && game.expedition.status === 'active',
@@ -2366,6 +2377,7 @@ async function boot() {
       insight: document.getElementById('insight-status'),
       packArt: document.getElementById('pack-art'),
       logArt: document.getElementById('log-art'),
+      mapArt: document.getElementById('map-art'),
       carried: {
         box: document.getElementById('carried'), button: document.getElementById('carried-button'),
         label: document.getElementById('carried-label'), todo: document.getElementById('carried-todo'),
@@ -3155,11 +3167,15 @@ async function boot() {
         });
         return { view, marks };
       },
-      snapshot: () => ({
-        current: countryDef(world.countryAt(player.position)), known: memory.knownCount, total: memory.totalCount,
-        places: atlas.atlasPlaces(game), lands: atlas.atlasLands(game), brief: atlas.atlasBrief(game),
-        position: player.position, seals: sealsOf(game), inside: !!game.interior, target: trail.resolve(game),
-      }),
+      snapshot: () => {
+        const places = atlas.atlasPlaces(game);
+        const lands = atlas.atlasLands(game);
+        return {
+          current: countryDef(world.countryAt(player.position)), known: memory.knownCount, total: memory.totalCount,
+          places, lands, brief: atlas.atlasBrief(game), guide: atlas.sealGuide(game, places, lands),
+          position: player.position, seals: sealsOf(game), inside: !!game.interior, target: trail.resolve(game),
+        };
+      },
       target: () => trail.resolve(game),
       onTrack: track,
       summary: () => bearings.mapSummary({
@@ -3296,8 +3312,10 @@ async function boot() {
       requisitions: document.getElementById('requisition-list'),
       bought: document.getElementById('insight-bought'),
       armory: document.getElementById('armory-list'),
+      hearts: document.getElementById('hearts-list'),
       message: document.getElementById('sanctuary-message'),
       setOut: document.getElementById('set-out'),
+      carry: document.getElementById('return-choice'),
       crafts: document.getElementById('craft-list'),
       pouch: document.getElementById('sanctuary-pouch'),
       pouchHeading: document.getElementById('sanctuary-pouch-heading'),
@@ -3392,7 +3410,7 @@ async function boot() {
         // W13: the Workshop.
         research: research.researchView(game),
         // The techniques mastered (systems/deck.js), each of which can be given up here.
-        mastery: masteryWithHoning(),
+        mastery: masteryWithHoning(), carry: mastery.returnOffer(game),
         // The report's picture: the sanctuary, under the sky of the highest the Wake went (render/sceneArt.js).
         banner: {
           kind: 'sanctuary', terrain: world.tileAt(world.sanctuary)?.terrain ?? 'grassland',
@@ -3405,6 +3423,12 @@ async function boot() {
         const r = mastery.masterProven(game, id);
         if (r.ok) autosave();
         return r.ok ? craftText.describeCraftEvent?.(r.event) ?? `Mastered ${id}` : r.reason === 'tooCostly' ? `Not enough insight: mastering it takes ${r.cost}` : 'It can’t be mastered now';
+      },
+      onCopies(id, copies) {
+        const r = mastery.setMasteryCopies(game, id, copies);
+        if (!r.ok) return 'You can change starting copies of mastered techniques at the Insight stone.';
+        autosave();
+        return pouchText.describeStartingCopies(id, copies);
       },
       // Forgetting a mastered technique is not a turn; saved straight after.
       onForget(id) {
@@ -3482,12 +3506,12 @@ async function boot() {
         if (r.ok) autosave();
         return r.ok ? pouchText.describePouchEvent(r.event) : craftText.describeCraftRefused(r);
       },
-      async onSetOut(from) {
+      async onSetOut(from, carry) {
         if (crossing.isOpen) return;
         // A new game's first expedition is already under way: setting out only leaves the sanctuary
         // (and the readout keeps the new world's goal).
         const first = isWaiting(game);
-        const r = first ? departFirst(game) : setOut(game, { from });
+        const r = first ? departFirst(game) : setOut(game, { from, carry });
         if (!r.ok) return;
         useGame(game); // a new expedition has a new player
         autosave();
@@ -3533,6 +3557,7 @@ async function boot() {
     },
     {
       quests: () => questText.questLog(game),
+      onTrackKeeper: (at) => track(atlas.atlasPlaces(game).find((p) => p.kind === 'keep' && hexEquals(p.at, at))),
       hunts: () => huntText.huntLog(game),
       entries: () => game.journal.entries,
       game: () => game,
@@ -3542,15 +3567,17 @@ async function boot() {
         for (const e of game.journal.entries) if (e.type === 'discovered') places.set(`${e.at.q},${e.at.r}`, e.at);
         return agendaOf([...places.values()].map(poiInfo), player.position);
       },
-      // As with the map, travel would carry on behind the modal: stop it. The quests have now been looked at.
-      onOpen() {
+      onOpen(questList) {
         travel.stop();
+        const reveal = hasNewPreparation(questList);
         seen.mark('shown:log');
         seen.mark(`shown:log:${world.seed}`);
+        if (reveal) seen.mark(`shown:preparation:${world.seed}`);
         document.getElementById('log-button')?.removeAttribute('data-badge');
         document.getElementById('log-button')?.removeAttribute('data-call');
         const logCallout = document.getElementById('log-callout');
         if (logCallout) logCallout.hidden = true;
+        return reveal;
       },
       onPick(h) {
         // (From inside a cave the land is not in view: say so, and leave the cave's own view alone.)

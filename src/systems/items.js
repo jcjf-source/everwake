@@ -15,7 +15,7 @@ import { CONSUMABLE_IDS, ITEMS, SLOTS, itemDef, slotOf, sortItems, gearKey } fro
 import { addItem, countOf, equip, equippedIn, removeItem, unequip, gearRules } from './inventory.js';
 import { playerStats } from './combat.js';
 import { pouchCapacityOf, pouchList } from './pouch.js';
-import { deckList, deckSize, asideList, asidePlace, activeDeckBuilds, pruneAside, ASIDE_MAX } from './deck.js';
+import { deckList, deckSize, asideList, asidePlace, activeDeckBuilds, pruneAside, provenTechniques, ASIDE_MAX } from './deck.js';
 import { relicRule, noteRule, relicList, relicSlotsOf, checkSlotRelic, isRelicKnown } from './relics.js';
 
 // ---------------------------------------------------------------- use
@@ -181,6 +181,8 @@ export function inventoryView(game) {
     // The run deck (systems/deck.js): the gear's cards and this expedition's techniques.
     deck: deckList(game), deckSize: deckSize(game),
     aside: asideList(game), asideMax: ASIDE_MAX, asidePlace: asidePlace(game),
+    // A proof still applies when every copy was set aside and deckList omits it.
+    proven: provenTechniques(game),
     cut: { ...(p.deck?.cut ?? {}) },
     deckBuilds: activeDeckBuilds(game),
   };

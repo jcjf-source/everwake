@@ -49,6 +49,7 @@ test('the deck is the gear\'s cards, less the cut, plus the techniques; honing i
   assert.deepEqual(game.player.deck, { techniques: [], honed: [], cut: {} });
   assert.deepEqual(deckCards(game), { slash: 3, lunge: 1, brace: 3, dodge: 1 });
   assert.equal(deckSize(game), 8);
+  game.progress.mastered = ['rend'];
   takeDeckChoice(game, { technique: 'rend' });
   takeDeckChoice(game, { technique: 'rend' });
   takeDeckChoice(game, { hone: 'slash' });
@@ -105,6 +106,8 @@ test('picks lean towards the build the deck already holds', () => {
     }
     return hits / all;
   };
+  // Keep the same eligible pool for both measurements, even after taking a copy.
+  game.progress.mastered = ['rend', 'openVein'];
   const plain = share('bleed');
   assert.deepEqual(deckBuilds(game), {}, 'a new run deck holds no build');
   for (const id of ['rend', 'openVein']) takeDeckChoice(game, { technique: id });
@@ -133,6 +136,8 @@ test('picks: three techniques from those known, up to three cards to hone or to 
   const probe = setup().game;
   assert.deepEqual(takeDeckChoice(probe, { technique: fresh }), { kind: 'technique', card: fresh, learned: true });
   assert.ok(knownTechniques(probe).includes(fresh) && knownTechniques(probe).length === before + 1);
+  assert.throws(() => takeDeckChoice(probe, { technique: fresh }), /another copy/);
+  takeDeckChoice(probe, { cut: fresh });
   assert.deepEqual(takeDeckChoice(probe, { technique: fresh }), { kind: 'technique', card: fresh }, 'known now: nothing more to learn');
   assert.equal(new Set(techniques.map((c) => c.technique)).size, 3);
   assert.deepEqual(drawPick(game, 'technique', 'inner', hash), techniques, 'seeded');
@@ -338,6 +343,8 @@ test('set aside: allowed at camp, attuned waystone, sanctuary or keep; capped at
   assert.equal(turns.perform(game, { type: 'setAside', card: 'rend', aside: true }).ok, true);
   assert.equal(turns.perform(game, { type: 'setAside', card: 'brace', aside: true }).ok, true);
   assert.equal(asideList(game).length, ASIDE_MAX);
+  takeDeckChoice(game, { master: 'rend' });
+  assert.deepEqual(inventoryView(game).proven, ['rend'], 'the tray shows a proof even with no copy in play');
   assert.equal(turns.perform(game, { type: 'setAside', card: 'brace', aside: true }).reason, 'asideFull');
 
   // Offer lean still counts set-aside Rend; activeDeckBuilds shows bleed 0 of 1.

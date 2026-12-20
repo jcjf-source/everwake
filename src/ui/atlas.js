@@ -8,7 +8,7 @@ import { answered } from '../systems/wildsongs.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { leadDef } from '../data/leads.js';
 import { hexDistance, hexKey } from '../world/hex.js';
-import { keepersOf, sealsOf } from '../systems/keepers.js';
+import { keepersOf, sealsOf, sealsRemaining } from '../systems/keepers.js';
 import { openLeads, remainsOf, REMAINS_NAME } from '../systems/leads.js';
 import { isCalm, countriesKnown } from '../systems/lords.js';
 import { isPassOpen } from '../systems/relics.js';
@@ -46,9 +46,8 @@ export function atlasPlaces(game) {
     });
   };
   for (const r of remainsOf(game)) add(r.at, 'remains', REMAINS_NAME, 'journey', `Expedition ${r.expedition}`);
-  if (!isPassOpen(game)) {
-    for (const k of keepersOf(game)) if (k.health > 0) add(k.site, 'keep', ENEMY_TYPES[k.type].name);
-  }
+  // The optional final seal can still be tracked after opening the pass.
+  for (const k of keepersOf(game)) if (k.health > 0) add(k.site, 'keep', ENEMY_TYPES[k.type].name);
   if (world.pass) add(world.pass.at, 'pass', isPassOpen(game) ? 'The pass (open)' : 'The pass');
   add(world.sanctuary, 'sanctuary', 'Sanctuary');
   const known = (h) => memory.isKnown(h) || memory.isSighted(h);
@@ -81,6 +80,7 @@ export function atlasPlaces(game) {
 export const placesIn = (places, tab) => places.filter((p) => p.group === tab || (tab === 'sites' && p.kind === 'waystone'));
 
 export function atlasLands(game) {
+  const remaining = sealsRemaining(game);
   const visits = new Set(countriesKnown(game));
   const here = game.world.countryAt(game.player.position);
   visits.add(here);
@@ -90,8 +90,20 @@ export function atlasLands(game) {
     counts.set(id, (counts.get(id) ?? 0) + 1);
   }
   return COUNTRIES.map(({ id, name, line, kicker, lord }) => visits.has(id)
-    ? { id, name, line, kicker, mapped: counts.get(id) ?? 0, here: here === id, trophy: isCalm(game, id) ? ENEMY_TYPES[lord].name : null }
+    ? { id, name, line, kicker, remaining: remaining.get(id), mapped: counts.get(id) ?? 0, here: here === id, trophy: isCalm(game, id) ? ENEMY_TYPES[lord].name : null }
     : null);
+}
+
+/** The directory is distance sorted. Prefer a keep on open ground, even if another is closer. */
+export function sealGuide(game, places, lands) {
+  const remaining = lands.find((c) => c?.here)?.remaining;
+  if (!remaining) return null;
+  const sealed = sealsRemaining(game);
+  const keeps = places.filter((p) => p.kind === 'keep');
+  const next = keeps.find((p) => !sealed.get(game.world.countryAt(p.at))) ?? keeps[0];
+  if (!next) return null;
+  const count = remaining === 1 ? '1 keeper' : `${remaining} keepers`;
+  return { next, text: `Defeat ${count} to lift the seal here. Any keeper counts.` };
 }
 
 export function atlasBrief(game) {

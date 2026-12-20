@@ -19,7 +19,7 @@ import { createBattle, NO_RULES } from '../src/systems/battle.js';
 import { createGame, createTurnSystem } from '../src/core/game.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { enemyAttackOf, enemyMaxHealth, eliteOf } from '../src/systems/bands.js';
-import { keepersOf, openedBy, sealsOf, spareSealBroken, wardenHealth, keepsHeld, isKeeper } from '../src/systems/keepers.js';
+import { keepersOf, openedBy, sealsOf, spareSealBroken, wardenHealth, keepsHeld, isKeeper, unsealedKeeper } from '../src/systems/keepers.js';
 import { poiState } from '../src/systems/pois.js';
 import { gainRelic } from '../src/systems/relics.js';
 import { sceneEvent } from '../src/systems/sites.js';
@@ -30,6 +30,7 @@ import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import * as battleText from '../src/ui/battleText.js';
 import * as poiText from '../src/ui/poiText.js';
 import { hallReading } from '../src/ui/keeperHall.js';
+import { momentOf } from '../src/ui/worldFx.js';
 import { siteModel } from '../src/render/figurePlace.js';
 import { describeNeeds, optionNature } from '../src/ui/eventText.js';
 import { describeEvent } from '../src/ui/clockText.js';
@@ -439,7 +440,8 @@ test('a world with only as many keepers as are needed has no seal to spare: its 
 test('beating a keeper breaks its seal for good: an epic technique, a mastery, its gear, the count, and the quest at two', () => {
   const game = createGame(big);
   const turns = turnsOf();
-  const [first, second] = keepersOf(game);
+  const first = unsealedKeeper(game);
+  const second = keepersOf(game).find((k) => k !== first);
   standBy(game, first);
   const s = poiState(game, first.site);
   assert.equal(s.guard.type, first.type);
@@ -464,6 +466,7 @@ test('beating a keeper breaks its seal for good: an epic technique, a mastery, i
   assert.match(describeEvent(seal), /The seals no longer hold the /);
   assert.equal(won.events.find((e) => e.type === 'spoilsOffered').reward, KEEPERS.reward);
   assert.ok(!questsDone(game).includes('seals'), 'one seal is not the quest');
+  assert.ok(won.events.some((e) => e.type === 'questDone' && e.quest === 'keeper'));
   assert.deepEqual(sealsOf(game), { won: 1, of: 3, needed: 2 });
   assert.equal(poiState(game, first.site).keeper, undefined, 'the keep is nobody’s now');
   assert.equal(keepsHeld(game).length, 2);
@@ -483,6 +486,27 @@ test('beating a keeper breaks its seal for good: an epic technique, a mastery, i
   assert.ok(questsDone(game).includes('seals'));
 });
 
+test('each broken seal adds one starting Rage to the next keeper, including after a reload', () => {
+  let baseline;
+  for (const broken of [0, 1, 2]) {
+    const game = createGame(big);
+    const keeper = keepersOf(game).find((k) => k.type === 'thornKeeper');
+    for (const other of keepersOf(game).filter((k) => k !== keeper).slice(0, broken)) game.enemies.kill(other);
+    standBy(game, keeper);
+    const site = poiState(game, keeper.site);
+    assert.equal(site.startingRage, broken);
+    assert.equal(hallReading(site, true).foe.includes(`+${broken} Rage`), broken > 0);
+    assert.ok(turnsOf().perform(game, { type: 'interact', at: keeper.site }).ok);
+    const hit = game.battle.previewIntent(keeper.id).each;
+    baseline ??= hit;
+    assert.equal(hit, baseline + broken);
+    assert.equal(game.battle.enemies()[0].rage, broken);
+    const back = roundTrip(game, BIG);
+    assert.ok(back.ok, back.error);
+    assert.equal(back.game.battle.previewIntent(keeper.id).each, hit);
+  }
+});
+
 test('fleeing a keeper leaves it at its keep, holding its seal, with the wounds it took', () => {
   const game = createGame(big);
   const turns = turnsOf();
@@ -500,22 +524,29 @@ test('fleeing a keeper leaves it at its keep, holding its seal, with the wounds 
 test('a Hollow Coin brings a second keeper to the fight, but neither emerges on the map after flight', () => {
   const game = createGame(big);
   const turns = turnsOf();
-  const [k] = keepersOf(game);
+  const [k, fallen] = keepersOf(game);
+  game.enemies.kill(fallen);
   standBy(game, k);
   gainRelic(game, 'hollowCoin');
   assert.ok(turns.perform(game, { type: 'interact', at: k.site }).ok);
   const echo = game.enemies.list.find(e => e.transient && e.type === k.type);
   assert.ok(echo && game.battle.enemies().some(e => e.id === echo.id));
+  assert.equal(game.battle.enemies().find(e => e.id === echo.id).rage, 0);
+  assert.equal(game.battle.enemies().find(e => e.id === k.id).rage, 1);
   const back = roundTrip(game, BIG);
   assert.ok(back.ok, back.error);
   fleeBattle(turns, back.game);
   assert.equal(back.game.enemies.at(echo.position), null);
   assert.equal(back.game.enemies.at(k.home), null);
   assert.deepEqual(back.game.enemies.holding(k.site).map(e => e.id), [k.id]);
-  assert.deepEqual(sealsOf(back.game), { won: 0, of: 3, needed: 2 });
+  assert.deepEqual(sealsOf(back.game), { won: 1, of: 3, needed: 2 });
 });
 
 test('the words for a seal broken follow the count', () => {
+  const notice = (won) => momentOf([{ type: 'sealBroken', won, of: 3, needed: 2 }]);
+  assert.match(notice(1).line, /remaining keepers deal 1 extra damage/);
+  assert.match(notice(2).line, /last keeper deals 2 extra damage/);
+  assert.equal(notice(3).line, undefined);
   const said = (won, of, needed) => poiText.describeSealBroken({ enemy: 'ironKeeper', won, of, needed });
   assert.match(said(1, 3, 2), /1 of 3\. One more and the cliff stair can be gone down\.$/);
   assert.match(said(1, 3, 3), /1 of 3\. 2 more and the cliff stair can be gone down\.$/);

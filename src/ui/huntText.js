@@ -44,7 +44,7 @@ const inName = (name) => name.replace(/^The /, 'the ').replace(/^A /, 'a ');
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
 
 /** Said on crossing into sealed ground (systems/keepers.js, data/expeditionTuning.js SEALED). */
-export const SEALED_LINE = `A keeper’s seal holds this land: its beasts hit ${SEALED.damage} harder and keep raising their block until enough seals are broken.`;
+export const SEALED_LINE = `Sealed ground. Beasts hit ${SEALED.damage} harder and gain ${SEALED.block} block each turn. Track a keeper in Map → Journey to break a seal.`;
 
 /** What a hunts event says, or null for any other event. */
 export function describeHuntEvent(e) {

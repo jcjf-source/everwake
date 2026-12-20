@@ -21,6 +21,7 @@ import { QUESTS } from '../systems/quests.js';
 import { countryDef } from '../data/countries.js';
 import { SEALED_LINE } from './huntText.js';
 import { unsealedText } from './poiText.js';
+import { KEEPERS } from '../data/expeditionTuning.js';
 import { TROPHIES, CALM } from '../data/trophies.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { stingOf } from './lootOpening.js';
@@ -167,7 +168,12 @@ function momentFor(e, { firstTier = false } = {}) {
     };
     case 'passOpened': return { kind: 'pass', kicker: 'The way through the wall', title: 'The pass is open', tone: 'gold' };
     // A keeper of the stair's seals has fallen (systems/keepers.js).
-    case 'sealBroken': return { kind: 'seal', kicker: `${e.won} of ${e.of} · ${e.won >= e.needed ? 'the stair can be gone down' : `${e.needed} open the stair`}`, title: 'A seal of the stair is broken', tone: 'gold', ...(e.opened?.length ? { line: unsealedText(e.opened).trim() } : {}) };
+    case 'sealBroken': {
+      const who = e.of - e.won === 1 ? 'The last keeper deals' : 'The remaining keepers deal';
+      const bonus = e.won < e.of ? `${who} ${e.won * KEEPERS.ragePerSeal} extra damage per hit.` : '';
+      const line = [unsealedText(e.opened).trim(), bonus].filter(Boolean).join(' ');
+      return { kind: 'seal', kicker: `${e.won} of ${e.of} · ${e.won >= e.needed ? 'the stair can be gone down' : `${e.needed} open the stair`}`, title: 'A seal of the stair is broken', tone: 'gold', ...(line ? { line } : {}) };
+    }
     case 'questDone': return { kind: 'quest', kicker: `Quest done · +${e.insight} insight`, title: QUESTS[e.quest]?.title ?? e.quest, tone: 'gold' };
     case 'wakestormWarned': return { kind: 'wakestorm', kicker: `It strikes in ${turnsText(e.left)}`, title: 'A Wakestorm is coming', tone: 'danger' };
     case 'wakestormStruck': return e.shelter
@@ -199,7 +205,7 @@ function momentFor(e, { firstTier = false } = {}) {
     }
     case 'techniqueProven': {
       const name = battleCardDef(e.technique)?.name ?? e.technique;
-      return { kind: 'mastery', kicker: `Proven · master it at home${e.cost ? ` for ${e.cost} insight` : ''}`, title: name, tone: 'gold' };
+      return { kind: 'mastery', kicker: 'Proven', title: name, line: `Master at the Insight stone${e.cost ? ` for ${e.cost} insight` : ''}.`, tone: 'gold' };
     }
     case 'masteryRanked': {
       const name = battleCardDef(e.technique)?.name ?? e.technique;

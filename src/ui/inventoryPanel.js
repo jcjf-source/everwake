@@ -9,6 +9,7 @@
  * (dropCard, slotRelic). Previewing a spare piece of gear is purely local UI
  * state and costs nothing until confirmed with Equip.
  */
+import { showGlossary } from './cardGlossary.js';
 import {
   SLOT_NAMES, describeSlot, describePassives, effectText, itemButton, rarityWord, refusalNote, unequipButton, weaponBar,
 } from './itemText.js';
@@ -19,8 +20,8 @@ import { createCardFace } from './cardFace.js';
 import { iconImage, itemIcon, relicIcon, iconSvg } from './iconArt.js';
 import { cardFaceOf } from './eventText.js';
 import { describeHealth } from './combatText.js';
-import { describePouchHeading, pouchRows, describeDeckHeading, deckRows, describeUses } from './pouchText.js';
-import { describeRelicHeading, relicRows } from './relicText.js';
+import { describePouchHeading, pouchRows, describeDeckHeading, deckRows, describeUses, RETURN_HINT } from './pouchText.js';
+import { describeRelicHeading, relicRows, RELIC_RARITY, RELIC_LABEL } from './relicText.js';
 import { BACKGROUND_BY_ID, DEFAULT_WANDERER } from '../data/wanderer.js';
 import { drawPlayer } from '../render/entityArt.js';
 import { drawWandererPortrait } from '../render/wandererPortrait.js';
@@ -63,7 +64,7 @@ const BUILD_WORD = Object.freeze({
 });
 
 /** A compact parchment card chip with real .webp card thumbnail and art-kind stripe. */
-function cardChip(id, { count = 1, honed = false, diff = null, mastered = false, charges = null, kind = null, title = '', aside = null, locked = false } = {}) {
+function cardChip(id, { count = 1, honed = false, diff = null, mastered = false, proven = false, charges = null, kind = null, title = '', aside = null, locked = false } = {}) {
   const face = cardFaceOf(id, { honed, kind, charges });
   const def = cardAs(id, honed);
   const chip = document.createElement('button');
@@ -81,6 +82,7 @@ function cardChip(id, { count = 1, honed = false, diff = null, mastered = false,
   if (charges !== null && charges !== undefined) chip.dataset.cardCharges = String(charges);
   if (kind) chip.dataset.cardKind = kind;
   if (mastered) chip.dataset.cardMastered = 'true';
+  if (proven) chip.dataset.cardProven = 'true';
   if (diff) chip.dataset.cardDiff = diff;
   if (aside === 'deck') chip.dataset.asideAction = 'set';
   if (aside === 'tray') chip.dataset.asideAction = 'back';
@@ -90,7 +92,8 @@ function cardChip(id, { count = 1, honed = false, diff = null, mastered = false,
     : aside === 'tray' ? (locked ? 'Set aside locked here.' : 'Tap to bring back.')
       : aside === 'cut' ? 'Cut for this expedition.'
         : 'Tap or hover to view card.';
-  chip.setAttribute('aria-label', `${def?.name ?? id}${count > 1 ? ` ×${count}` : ''}${charges !== null && charges !== undefined ? `, ${charges} uses` : ''}. ${actionHint}`);
+  const status = proven ? 'Proven. Master at the Insight stone. ' : mastered ? 'Mastered. ' : '';
+  chip.setAttribute('aria-label', `${def?.name ?? id}${count > 1 ? ` ×${count}` : ''}${charges !== null && charges !== undefined ? `, ${charges} uses` : ''}. ${status}${actionHint}`);
   if (title) chip.title = title;
 
   chip.append(part('pack-chip__stripe'));
@@ -153,7 +156,11 @@ export function createInventoryPanel(el, handlers) {
   let pinnedChip = null;
   let activeItemEl = null;
   let pinnedItemEl = null;
-  let lastPointerType = '';
+  const comparison = document.createElement('div');
+  comparison.className = 'pack-compare';
+  comparison.hidden = true;
+  comparison.setAttribute('role', 'dialog');
+  el.dialog.append(comparison);
 
   // Floating full-card preview popover inside the dialog top layer.
   const cardPop = document.createElement('div');
@@ -226,6 +233,7 @@ export function createInventoryPanel(el, handlers) {
 
     const tags = [];
     if (chip.dataset.cardMastered === 'true') tags.push({ cls: 'pack-card-pop__tag--gold', text: 'Mastered' });
+    if (chip.dataset.cardProven === 'true') tags.push({ cls: 'pack-card-pop__tag--gold', text: 'Proven · Master at the Insight stone' });
     if (chip.dataset.cardDiff === 'add') tags.push({ cls: 'pack-card-pop__tag--add', text: 'Added by swap' });
     if (chip.dataset.cardDiff === 'rem') tags.push({ cls: 'pack-card-pop__tag--rem', text: 'Removed by swap' });
     if (chip.dataset.cardCut === 'true') tags.push({ cls: 'pack-card-pop__tag--rem', text: 'Cut this expedition' });
@@ -239,6 +247,7 @@ export function createInventoryPanel(el, handlers) {
 
     cardPop.replaceChildren(...nodes);
     placePopover(cardPop, chip);
+    showGlossary(cardEl);
   }
 
   function showItemPop(trigger, { pin = false } = {}) {
@@ -254,7 +263,7 @@ export function createInventoryPanel(el, handlers) {
     trigger.setAttribute('aria-expanded', 'true');
 
     const def = isRelic ? null : itemDef(id);
-    const rarity = isRelic ? '' : rarityOf(id);
+    const rarity = isRelic ? RELIC_RARITY : rarityOf(id);
     if (rarity) itemPop.dataset.rarity = rarity;
     else delete itemPop.dataset.rarity;
 
@@ -272,7 +281,7 @@ export function createInventoryPanel(el, handlers) {
     const labels = document.createElement('div');
     labels.className = 'pack-item-pop__labels';
     if (isRelic) {
-      labels.append(part('pack-item-pop__tag', 'Relic'));
+      labels.append(part('pack-item-pop__tag pack-item-pop__tag--rarity', RELIC_LABEL));
       if (trigger.dataset.previewSlotted === 'true') {
         labels.append(part('pack-item-pop__tag pack-item-pop__tag--gold', 'Equipped'));
       } else labels.append(part('pack-item-pop__tag', 'Inactive'));
@@ -323,11 +332,6 @@ export function createInventoryPanel(el, handlers) {
       nodes.push(part('pack-item-pop__note', trigger.dataset.previewNote));
     }
 
-    if (kind === 'spare') {
-      const isSelected = trigger.dataset.preview === previewItem;
-      nodes.push(part('pack-item-pop__hint', isSelected ? 'Previewing deck below' : 'Tap to preview deck & equip'));
-    }
-
     itemPop.replaceChildren(...nodes);
     placePopover(itemPop, trigger);
   }
@@ -345,6 +349,74 @@ export function createInventoryPanel(el, handlers) {
       : action.type === 'slotRelic' ? `slotRelic:${action.relic}` : `${action.type}:${action.item ?? action.slot}`;
     actions.push(action);
     return btn;
+  }
+
+  function positionComparison() {
+    const anchor = el.spare?.querySelector('[aria-expanded="true"]');
+    if (anchor && previewItem) placePopover(comparison, anchor);
+  }
+
+  function compareGear(entry, worn, honed, attack, defence) {
+    const id = entry.item;
+    const header = document.createElement('div');
+    header.className = 'pack-compare__line';
+    header.append(part('pack-plate__slot', SLOT_NAMES[slotOf(id)]));
+    for (const [label, delta] of [['Attack', attack], ['Defence', defence]]) {
+      if (delta) header.append(part(delta > 0 ? 'pack-stat__up' : 'pack-stat__dn',
+        (delta > 0 ? '+' : '') + delta + ' ' + label));
+    }
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'hud-button pack-table__close';
+    cancel.dataset.cancelPreview = 'true';
+    cancel.setAttribute('aria-label', 'Close comparison');
+    cancel.textContent = '×';
+    header.append(cancel);
+
+    const pair = document.createElement('div');
+    pair.className = 'pack-compare__pair';
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = 'Effects & card rules';
+    details.append(summary);
+    details.addEventListener('toggle', positionComparison);
+    for (const [item, label] of [[worn, 'Worn'], [id, 'In pack']]) {
+      const side = document.createElement('div');
+      side.className = item ? 'pack-plate gear-slot' : 'pack-plate gear-slot gear-slot--empty';
+      if (item) side.dataset.rarity = rarityOf(item);
+      side.append(part('pack-compare__label', label));
+      pair.append(side);
+      if (!item) {
+        side.append(part('pack-plate__empty', 'Empty'));
+        continue;
+      }
+      const def = itemDef(item);
+      side.append(medallion(item, { cls: 'pack-medallion pack-medallion--lg' }),
+        part('pack-plate__name', def.name));
+      const lines = [effectText(item), weaponBar(item)?.text];
+      const cards = document.createElement('div');
+      cards.className = 'pack-compare__cards';
+      for (const [card, count] of Object.entries(def.battleCards ?? {})) {
+        const face = cardAs(card, honed.has(card));
+        cards.append(cardChip(card, { count, honed: honed.has(card) }));
+        lines.push(face.name + ' · ' + face.cost + ' energy · ' + face.about);
+      }
+      side.append(cards);
+      const rarity = rarityWord(item);
+      details.append(part('pack-plate__name', def.name + (rarity ? ' · ' + rarity : '')));
+      for (const line of lines.filter(Boolean)) details.append(part('pack-compare__rule', line));
+      if (def.about) details.append(part('pack-compare__label', def.about));
+    }
+
+    const footer = document.createElement('div');
+    footer.className = 'pack-compare__line';
+    const check = entry.action.check;
+    footer.append(check.ok ? part('pack-compare__label', '1 turn') : part('pack-deck__note', refusalNote(check.reason)),
+      actionButton('Equip', itemButton(entry).label, { type: 'equip', item: id }, check, 'hud-button--primary'));
+    comparison.setAttribute('aria-label', 'Compare ' + entry.def.name);
+    comparison.replaceChildren(header, pair, details, footer);
+    comparison.scrollTop = 0;
+    positionComparison();
   }
 
   function drawPortrait() {
@@ -442,16 +514,19 @@ export function createInventoryPanel(el, handlers) {
     }
     const passives = describePassives(v.passives);
     if (passives) {
-      const pChip = part('pack-stat pack-stat--passive', passives);
-      pChip.title = passives;
-      statNodes.push(sep(), pChip);
+      const effects = document.createElement('details');
+      effects.className = 'pack-effects';
+      const summary = document.createElement('summary');
+      summary.textContent = 'Active effects';
+      effects.append(summary, part('pack-effects__text', passives));
+      statNodes.push(effects);
     }
     el.stats.replaceChildren(...statNodes);
     el.stats.setAttribute('aria-label', `${describeHealth(v.stats.health, v.stats.maxHealth)}, Attack ${v.stats.attack}, Defence ${v.stats.defense}${v.stats.focus === undefined ? '' : `, Focus ${v.stats.focus}`}`);
 
     if (el.subtitle) {
       el.subtitle.textContent = spareGear.length
-        ? 'Hover or tap loot for details · Select spare gear to preview its deck'
+        ? 'Select gear to compare'
         : 'Hover or tap items for details';
     }
 
@@ -504,6 +579,7 @@ export function createInventoryPanel(el, handlers) {
         const li = document.createElement('li');
         li.className = `pack-relic${r.slotted ? ' pack-relic--slotted' : ''}`;
         li.dataset.relic = r.relic;
+        li.dataset.rarity = RELIC_RARITY;
 
         li.append(part('pack-tile__status', r.slotted ? 'Equipped' : 'Inactive'));
 
@@ -517,7 +593,7 @@ export function createInventoryPanel(el, handlers) {
         inspect.dataset.previewSlotted = String(r.slotted);
         if (r.note) inspect.dataset.previewNote = r.note;
         inspect.setAttribute('aria-expanded', 'false');
-        inspect.setAttribute('aria-label', `${r.name}: ${r.detail}. Tap or hover for details.`);
+        inspect.setAttribute('aria-label', `${r.name}. ${RELIC_LABEL}. ${r.detail}. Tap or hover for details.`);
         inspect.append(
           medallion(r.relic, { relic: true, cls: 'pack-medallion pack-medallion--lg pack-medallion--round' }),
           part('pack-relic__name', cleanName),
@@ -543,9 +619,9 @@ export function createInventoryPanel(el, handlers) {
       renderTrophies();
     }
 
-    // 3. Spare Gear (uniform icon + name tiles; hover/tap for full details, select to preview deck diff).
+    // 3. Satchel. Selecting an icon opens its comparison and previews the deck.
     if (el.spare) {
-      if (el.spareHeading) el.spareHeading.textContent = spareGear.length ? `Spare gear · ${spareGear.length}` : 'Spare gear';
+      if (el.spareHeading) el.spareHeading.textContent = spareGear.length ? `Satchel · ${spareGear.length}` : 'Satchel';
       if (spareGear.length === 0) {
         const empty = document.createElement('li');
         empty.className = 'pack-spare__empty';
@@ -567,34 +643,30 @@ export function createInventoryPanel(el, handlers) {
           btn.type = 'button';
           btn.className = 'pack-spare__pick';
           btn.dataset.preview = e.item;
-          btn.dataset.itemPreview = e.item;
-          btn.dataset.previewKind = 'spare';
-          btn.dataset.previewCount = String(e.count);
-          if (isNew) btn.dataset.previewNew = 'true';
-          btn.setAttribute('aria-pressed', String(selected));
-          btn.setAttribute('aria-expanded', 'false');
-
-          const effect = effectText(e.item);
-          const bar = weaponBar(e.item);
-          const rare = rarityWord(e.item);
-          btn.setAttribute('aria-label', `${e.def.name} (${SLOT_NAMES[slotOf(e.item)]}${rare ? `, ${rare.toLowerCase()}` : ''})${effect ? `: ${effect}` : ''}${bar ? `. ${bar.text}` : ''}`);
+          btn.setAttribute('aria-haspopup', 'dialog');
+          btn.setAttribute('aria-expanded', String(selected));
+          btn.title = e.def.name;
+          btn.setAttribute('aria-label', 'Compare ' + e.def.name + (isNew ? ', new' : '') + (e.count > 1 ? ', ' + e.count + ' carried' : ''));
 
           if (e.count > 1) btn.append(part('pack-tile__qty', `×${e.count}`));
           if (isNew) btn.append(part('pack-tile__new', 'New'));
 
-          btn.append(
-            medallion(e.item, { cls: 'pack-medallion pack-medallion--lg' }),
-            part('pack-plate__name', e.def.name),
-          );
+          btn.append(medallion(e.item, { cls: 'pack-medallion pack-medallion--lg' }));
           li.append(btn);
           return li;
         }));
       }
     }
 
+    const honedSet = new Set(v.deck.filter((c) => c.honed).map((c) => c.id));
+    if (previewEntry) compareGear(previewEntry, replacedId, honedSet, dAtk, dDef);
+    else {
+      comparison.hidden = true;
+      comparison.replaceChildren();
+    }
+
     // 4. Deck & Live Swap Preview.
     if (el.deck) {
-      const honedSet = new Set(v.deck.filter((c) => c.honed).map((c) => c.id));
       const deckMap = new Map(v.deck.map((c) => [c.id, c]));
       const rowsById = new Map(deckRows(v.deck).map((r) => [r.card, r]));
 
@@ -632,7 +704,7 @@ export function createInventoryPanel(el, handlers) {
       const cutMap = v.cut ?? {};
       const cutTotal = Object.values(cutMap).reduce((a, b) => a + b, 0);
 
-      // Diff banner & Equip/Cancel controls when previewing, or aside/cut tags otherwise.
+      // Diff banner when previewing, or aside/cut tags otherwise.
       if (el.deckDiff) {
         if (previewEntry) {
           el.deckDiff.hidden = false;
@@ -729,35 +801,27 @@ export function createInventoryPanel(el, handlers) {
         groups.append(g);
       }
 
-      // Expedition & mastered techniques.
-      const masteredTechs = v.deck.filter((c) => c.kind === 'technique' && c.mastered);
-      const foundTechs = v.deck.filter((c) => c.kind === 'technique' && !c.mastered);
-      if (masteredTechs.length > 0) {
+      // Proofs survive both endings. A safe return can bring unmastered techniques.
+      const techniques = v.deck.filter((c) => c.kind === 'technique');
+      const mastered = techniques.filter((c) => c.mastered);
+      const proven = techniques.filter((c) => c.proven);
+      const found = techniques.filter((c) => !c.mastered && !c.proven);
+      for (const [cards, name, note] of [
+        [mastered, 'Mastered', 'choose 1–3 copies at the Insight stone'],
+        [proven, 'Proven', 'master at the Insight stone'],
+        [found, mastered.length || proven.length ? 'Found' : 'Techniques', RETURN_HINT],
+      ]) {
+        if (!cards.length) continue;
         const g = document.createElement('div');
         g.className = 'pack-deck__group';
         const lbl = document.createElement('div');
         lbl.className = 'pack-deck__label';
-        lbl.append(document.createTextNode('Mastered '), part('pack-deck__sub', 'starts every expedition'));
+        lbl.append(document.createTextNode(`${name} `), part(cards === found ? 'pack-deck__sub pack-deck__sub--run' : 'pack-deck__sub', note));
         g.append(lbl);
         const row = document.createElement('div');
         row.className = 'pack-deck__chips';
-        for (const c of masteredTechs) {
-          row.append(cardChip(c.id, { count: c.count, honed: c.honed, mastered: true, title: rowsById.get(c.id)?.detail, aside: chipMode, locked }));
-        }
-        g.append(row);
-        groups.append(g);
-      }
-      if (foundTechs.length > 0) {
-        const g = document.createElement('div');
-        g.className = 'pack-deck__group';
-        const lbl = document.createElement('div');
-        lbl.className = 'pack-deck__label';
-        lbl.append(document.createTextNode(masteredTechs.length ? 'Found ' : 'Techniques '), part('pack-deck__sub pack-deck__sub--run', 'this expedition only'));
-        g.append(lbl);
-        const row = document.createElement('div');
-        row.className = 'pack-deck__chips';
-        for (const c of foundTechs) {
-          row.append(cardChip(c.id, { count: c.count, honed: c.honed, mastered: false, title: rowsById.get(c.id)?.detail, aside: chipMode, locked }));
+        for (const c of cards) {
+          row.append(cardChip(c.id, { ...c, title: rowsById.get(c.id)?.detail, aside: chipMode, locked }));
         }
         g.append(row);
         groups.append(g);
@@ -814,7 +878,9 @@ export function createInventoryPanel(el, handlers) {
             slotEl.textContent = locked ? '—' : 'Empty';
           } else {
             const live = deckMap.get(id);
-            slotEl.append(cardChip(id, { honed: !!live?.honed, mastered: !!live?.mastered, aside: 'tray', locked }));
+            const proven = v.proven?.includes(id);
+            slotEl.append(cardChip(id, { honed: !!live?.honed, mastered: !!live?.mastered, proven, aside: 'tray', locked }));
+            if (proven) slotEl.append(part('pack-chip__tag', 'Proven'));
           }
           slotsEl.append(slotEl);
         }
@@ -828,30 +894,6 @@ export function createInventoryPanel(el, handlers) {
         );
         tray.append(head, slotsEl, hint);
         deckChildren.push(tray);
-      }
-
-      // Action bar when previewing a spare piece.
-      if (previewEntry) {
-        const bar = document.createElement('div');
-        bar.className = 'pack-deck__actions';
-        const b = itemButton(previewEntry);
-        const equipBtn = actionButton(
-          `Equip ${previewEntry.def.name}`,
-          b.label,
-          { type: 'equip', item: previewEntry.item },
-          previewEntry.action?.check,
-          'hud-button--primary',
-        );
-        const cancelBtn = document.createElement('button');
-        cancelBtn.type = 'button';
-        cancelBtn.className = 'hud-button hud-button--small pack-button--ghost';
-        cancelBtn.textContent = 'Cancel';
-        cancelBtn.dataset.cancelPreview = 'true';
-        bar.append(equipBtn, cancelBtn);
-        if (previewEntry.action && !previewEntry.action.check.ok) {
-          bar.append(part('pack-deck__note', refusalNote(previewEntry.action.check.reason)));
-        }
-        deckChildren.push(bar);
       }
 
       el.deck.replaceChildren(...deckChildren);
@@ -982,7 +1024,21 @@ export function createInventoryPanel(el, handlers) {
   el.button.addEventListener('click', open);
   el.dialog.addEventListener('close', () => { hideAllPops(); handlers.onClose?.(); });
   el.dialog.querySelector('.pack-table')?.addEventListener('scroll', hideAllPops, { passive: true });
-  el.dialog.addEventListener('pointerdown', (e) => { lastPointerType = e.pointerType || ''; });
+  function dismissComparison() {
+    const id = previewItem;
+    previewItem = null;
+    render();
+    el.spare?.querySelector('button[data-preview="' + id + '"]')?.focus({ preventScroll: true });
+  }
+  el.dialog.addEventListener('cancel', (e) => {
+    if (!previewItem) return;
+    e.preventDefault();
+    dismissComparison();
+  });
+  window.addEventListener('resize', () => {
+    if (el.dialog.open && previewItem) positionComparison();
+  });
+  comparison.addEventListener('scroll', hideAllPops, { passive: true });
 
   // Hover & focus popovers for deck/pouch cards and loot/item tiles.
   el.dialog.addEventListener('pointerover', (e) => {
@@ -1026,6 +1082,13 @@ export function createInventoryPanel(el, handlers) {
   el.dialog.addEventListener('click', (e) => {
     if (e.target === el.dialog) { close(); return; }
 
+    if (previewItem && (e.target.closest('[data-cancel-preview]') ||
+        (!comparison.contains(e.target) && !e.target.closest('button[data-preview], #pack-close')))) {
+      e.preventDefault();
+      dismissComparison();
+      return;
+    }
+
     // Tap/click a deck or pouch card chip.
     const chip = e.target.closest('button[data-card-preview]');
     if (chip) {
@@ -1050,30 +1113,13 @@ export function createInventoryPanel(el, handlers) {
     }
     if (pinnedChip) hideCardPop();
 
-    // Cancel spare gear preview.
-    if (e.target.closest('button[data-cancel-preview]')) {
-      previewItem = null;
-      render();
-      return;
-    }
-
-    // Select/deselect a spare piece of gear to preview its deck diff (and show details on tap).
     const pick = e.target.closest('button[data-preview]');
     if (pick) {
-      const id = pick.dataset.preview;
-      const wasSelected = previewItem === id;
-      previewItem = wasSelected ? null : id;
-      render();
-      const next = el.dialog.querySelector(`button[data-preview="${id}"]`);
-      if (next) {
-        next.focus({ preventScroll: true });
-        if (!wasSelected) {
-          showItemPop(next, { pin: lastPointerType === 'touch' });
-        } else if (lastPointerType === 'mouse') {
-          showItemPop(next);
-        } else {
-          hideItemPop();
-        }
+      if (previewItem === pick.dataset.preview) dismissComparison();
+      else {
+        previewItem = pick.dataset.preview;
+        render();
+        comparison.querySelector('[data-cancel-preview]').focus({ preventScroll: true });
       }
       return;
     }
@@ -1091,12 +1137,14 @@ export function createInventoryPanel(el, handlers) {
     const btn = e.target.closest('button[data-index]');
     const action = btn && !btn.disabled ? actions[Number(btn.dataset.index)] : null;
     if (!action) return;
-    if (action.type === 'equip') previewItem = null;
+    const equipSlot = action.type === 'equip' ? slotOf(action.item) : null;
+    if (equipSlot) previewItem = null;
     el.message.textContent = handlers.onAction(action);
     if (el.dialog.open) {
       render();
       const again = el.dialog.querySelector(`button[data-key="${btn.dataset.key}"]:not([disabled])`);
-      (again ?? el.dialog.querySelector('#pack-close'))?.focus();
+      const replacement = equipSlot ? el.spare?.querySelector('[data-slot="' + equipSlot + '"] button') : null;
+      (again ?? replacement ?? el.dialog.querySelector('#pack-close'))?.focus({ preventScroll: true });
     }
   });
 

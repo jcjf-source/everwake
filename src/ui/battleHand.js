@@ -32,6 +32,7 @@
  * turn's hand keeps on the table the cards that stayed: Retain cards and
  * the kept one.
  */
+import { bindGlossary, previewHandKeywords } from './cardGlossary.js';
 import { onFrame } from '../core/frameTurn.js';
 import { createCardFace, setCardText } from './cardFace.js';
 import { CARD_RATIO, HAND_FOOT, cardWidth, handShows, handSlots, isTight, keptCount, peekScale, phoneFan, pressKind, slotAt, spring } from './handLayout.js';
@@ -80,6 +81,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     const index = view ? view.c.index : null;
     if (index === told) return;
     told = index;
+    previewHandKeywords(view?.el);
     cb.onShow?.(index);
   }
   /** A press on a card: `{ view, id, sx, sy, offX, offY, active, lifted }`. */
@@ -145,6 +147,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
 
   function mount(c, from) {
     const b = createCardFace(c, 'button');
+    bindGlossary(b, b, true);
     el.layer.append(b);
     const p = { x: from.x, y: from.y, r: -30, s: 0.25, rx: 0, ry: 0 };
     const view = { c, el: b, p, t: { ...p }, v: { x: 0, y: 0, r: 0, s: 0, rx: 0, ry: 0 }, z: -1, waitUntil: 0, shown: '' };

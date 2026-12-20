@@ -96,7 +96,7 @@ import { createEnemyReaction } from './enemies.js';
 import { chargeOf, enemyAttackOf } from './bands.js';
 import { raiseWake, settleWake } from './wake.js';
 import { GUARDIAN, KEEPERS, WAKE } from '../data/expeditionTuning.js';
-import { crackedSeals, inKeep, openedBy, sealedFoe, sealsOf } from './keepers.js';
+import { crackedSeals, inKeep, keeperRage, openedBy, sealedFoe, sealsOf } from './keepers.js';
 import { claimTrophy } from './lords.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { createConditionReaction, defeat, playerStats, coverAt } from './combat.js';
@@ -284,6 +284,7 @@ export function startBattle(game, engaged) {
     enemies: foes.map((e) => ({
       id: e.id, type: e.type, health: e.health, home: copy(e.home),
       maxHealth: e.maxHealth, attack: enemyAttackOf(game, e), charge: chargeOf(game, e), affixes: [...(e.elite ?? [])],
+      startingRage: keeperRage(game, e),
       // The seals the player has broken are cracked on the guardian that wears them.
       ...(ENEMY_TYPES[e.type].guardian ? { cracked: crackedSeals(game) } : {}),
       // A beast of sealed ground keeps raising its block (systems/keepers.js sealedFoe).

@@ -28,12 +28,13 @@ import { scriptPage } from './scriptText.js';
  *   `agenda`: where the places still to search go; `handlers.agenda` gives them (ui/journalAgenda.js agendaOf).
  *   The dialog's Close button is a `method="dialog"` submit, so it needs no handler.
  * @param {{
- *   quests: () => { quests: ReadonlyArray<{ id: string, title: string, how: string, insight: number, done: boolean }>, left: number, note: string },
+ *   quests: () => { quests: ReadonlyArray<{ id: string, title: string, how: string, insight: number, done: boolean, at?: {q:number,r:number} }>, left: number, note: string },
+ *   onTrackKeeper: (at: {q:number,r:number}) => void,
  *   hunts?: () => { hunts: ReadonlyArray<object>, note: string },
  *   entries: () => ReadonlyArray<{ turn: number, type: string, at: {q:number,r:number} }>,
  *   onPick: (h: {q:number,r:number}) => void,
- *   onOpen?: () => void,
- * }} handlers `onOpen` runs before the dialog shows (main.js stops travel there).
+ *   onOpen?: (log: object) => boolean,
+ * }} handlers `onOpen` returns true to reveal newly unlocked optional quests.
  */
 export function createLogPanel(el, handlers) {
   const TABS = Object.keys(el.tabs);
@@ -69,7 +70,7 @@ export function createLogPanel(el, handlers) {
     pip.setAttribute('aria-hidden', 'true');
     const name = document.createElement('span');
     name.className = 'log-quest__name';
-    name.textContent = q.title;
+    name.textContent = q.optional ? `Optional · ${q.title}` : q.title;
     const state = document.createElement('span');
     state.className = 'sr-only';
     state.textContent = q.done ? 'Done: ' : 'To do: ';
@@ -114,7 +115,18 @@ export function createLogPanel(el, handlers) {
     if (log.left > 0) el.tabs.quests.dataset.badge = String(log.left);
     else delete el.tabs.quests.dataset.badge;
     el.quests.note.textContent = log.note;
-    el.quests.list.replaceChildren(...log.quests.map(questRow));
+    el.quests.list.replaceChildren(...log.quests.map((q) => {
+      const li = questRow(q);
+      if (q.at) {
+        const go = document.createElement('button');
+        go.type = 'button';
+        go.className = 'log-quest__go';
+        go.textContent = 'Track keeper';
+        go.addEventListener('click', () => { handlers.onTrackKeeper(q.at); close(); });
+        li.append(go);
+      }
+      return li;
+    }));
     return log;
   }
 
@@ -200,11 +212,15 @@ export function createLogPanel(el, handlers) {
   }
 
   function open() {
-    handlers.onOpen?.();
     const log = render();
-    showTab(chosen ?? (log.left > 0 ? 'quests' : 'journal'));
+    const reveal = handlers.onOpen?.(log);
+    showTab(reveal ? 'quests' : chosen ?? (log.left > 0 ? 'quests' : 'journal'));
     if (typeof el.dialog.showModal === 'function') el.dialog.showModal();
     else el.dialog.setAttribute('open', '');
+    if (reveal) {
+      const index = log.quests.findIndex((q) => q.optional && !q.done);
+      el.quests.list.children[index]?.scrollIntoView({ block: 'start' });
+    }
   }
 
   function close() {

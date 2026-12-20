@@ -12,7 +12,7 @@ import { createCombatReactions, battleRulesOf } from '../../src/systems/battleFl
 import { battlePlayerFrom } from '../../src/systems/battle.js';
 import { ENEMY_TYPES } from '../../src/data/enemies.js';
 import { lastReport } from '../../src/systems/expedition.js';
-import { STRATEGIES, createExplorer, battleChoice, sceneChoice, prepare, chargesOf, masteryRank, disciplinesOf, setOutFrom, campaignGoal, strengthOf } from './policy.mjs';
+import { PACK, STRATEGIES, createExplorer, battleChoice, sceneChoice, prepare, chargesOf, masteryRank, disciplinesOf, setOutFrom, campaignGoal, strengthOf, returnCarry } from './policy.mjs';
 import { sealsOf, isKeeper } from '../../src/systems/keepers.js';
 import { isPassOpen } from '../../src/systems/relics.js';
 import { tierOf } from '../../src/world/tiers.js';
@@ -20,6 +20,7 @@ import { sceneEvent, scenePick, LEAVE_HINT } from '../../src/systems/sites.js';
 import { songRanks, voices } from '../../src/systems/wildsongs.js';
 import { SLOTS, itemDef } from '../../src/data/items.js';
 import { hexKey } from '../../src/world/hex.js';
+import { leadsOf } from '../../src/systems/leads.js';
 
 const WORLD_RADIUS = WORLD.radius; // as src/main.js
 /** Safety cap: actions per expedition (a stuck policy is reported, not looped forever). */
@@ -40,8 +41,10 @@ function playExpedition(game, turns, strategy, spend, mastery = true, from = nul
     goal: goal ? { kind: goal.kind, enemy: goal.enemy } : null,
     // Wildsongs: songs sung (by country), wonders answered, and the pieces they left.
     sung: {}, answered: 0, gifts: [], songFights: 0,
-    // Tactics: road camp, Hearts lifted, warden doors solved, and cards cut.
-    camped: false, heartsLifted: 0, doorsSolved: 0, cardsCut: 0,
+    // Tactics: road camp, Hearts lifted, warden doors solved, cards cut, set aside, and pouch swaps.
+    camped: false, heartsLifted: 0, doorsSolved: 0, cardsCut: 0, cardsAside: 0, cardsSwapped: 0,
+    // Leads (systems/leads.js): given by a scene, and their sites searched.
+    leadsFound: 0, leadsSearched: 0,
   };
   let battle = null;
   let actions = 0;
@@ -70,7 +73,9 @@ function playExpedition(game, turns, strategy, spend, mastery = true, from = nul
       }
     }
     const scene = !game.battle && game.scene;
-    const action = game.battle ? battleChoice(game, { spend, style: STRATEGIES[strategy].style }) : scene ? sceneChoice(game, { mastery, strategy: STRATEGIES[strategy], picks: 'rarest' }) : explorer.next(game);
+    // Set out for a keeper or the stair: the cards packed for it are kept for that fight until it has been had.
+    const reserve = goal && !rec.battles.some((b) => b.enemies.some((t) => isKeeper(t) || ENEMY_TYPES[t]?.guardian)) ? PACK : [];
+    const action = game.battle ? battleChoice(game, { spend, style: STRATEGIES[strategy].style, reserve }) : scene ? sceneChoice(game, { mastery, strategy: STRATEGIES[strategy], picks: 'rarest' }) : explorer.next(game);
     const ev = scene ? sceneEvent(game) : null;
     const pk = scene ? scenePick(game) : null;
     if (scene && action.type === 'eventChoose' && ev?.options[action.option]?.risk === LEAVE_HINT) rec.leftBe += 1;
@@ -95,10 +100,16 @@ function playExpedition(game, turns, strategy, spend, mastery = true, from = nul
         if (e.type === 'remainsRecovered') rec.recovered = true;
         if (e.type === 'campMade') rec.camped = true;
         if (e.type === 'heartLifted') rec.heartsLifted += 1;
+        if (e.type === 'leadFound') rec.leadsFound += 1;
+        if (e.type === 'leadSearched') rec.leadsSearched += 1;
+        if (e.type === 'cardSetAside' && e.aside) rec.cardsAside += 1;
+        if (e.type === 'cardSwapped' && e.out) rec.cardsSwapped += 1;
         if (e.type === 'songSung') rec.sung[e.country] = (rec.sung[e.country] ?? 0) + 1;
         if (e.type === 'wonderAnswered') { rec.answered += 1; if (e.gift) rec.gifts.push(e.gift); }
         if (e.type === 'battleEnded' && battle) {
-          rec.battles.push({ ...battle, outcome: e.outcome, used: Object.values(e.chargesUsed ?? {}).reduce((a, b) => a + b, 0) });
+          rec.battles.push({ ...battle, outcome: e.outcome, used: Object.values(e.chargesUsed ?? {}).reduce((a, b) => a + b, 0),
+            // The cards packed for a picked fight (policy.mjs PACK) that were spent in it, packed or crafted.
+            packedUsed: Object.keys(e.chargesUsed ?? {}).filter((id) => PACK.includes(id)) });
           battle = null;
         }
       }
@@ -125,6 +136,8 @@ function playExpedition(game, turns, strategy, spend, mastery = true, from = nul
     songs: Object.keys(songRanks(game)), songsII: Object.entries(songRanks(game)).filter(([, r]) => r === 2).map(([c]) => c), voices: voices(game).max,
     wornGifts: SLOTS.map((s) => game.player.inventory.equipped[s]).filter((id) => itemDef(id)?.wonder),
     heartSocket: game.progress?.hearts?.set ?? null,
+    // Lore fragments read by the end of this expedition, and the leads still open (found, their site not searched).
+    lore: (game.progress.lore ?? []).length, leadsOpen: leadsOf(game).filter((l) => !l.done).length,
     slottedRelics: (game.player.relics ?? []).filter((r) => r.slotted).map((r) => r.id),
   };
 }
@@ -166,18 +179,19 @@ export function playRun(seed, strategy, { expeditions, spend, mastery = true, en
   const out = [];
   for (let i = 0; i < expeditions; i++) {
     if (i > 0) {
-      const prep = prepare(game);
+      const prep = prepare(game, { goalFor });
       const goal = goalFor(game);
       const from = setOutFrom(game, goal, fell);
-      const v = setOut(game, { from });
+      const carry = returnCarry(game);
+      const v = setOut(game, { from, carry });
       if (!v.ok) throw new Error(`could not set out: ${v.reason}`);
       const strength = strengthOf(game);
       const rec = playExpedition(game, turns, strategy, spend, mastery, from, goal, fellIn);
       noteKeepers(rec, strength);
       noteFall(rec, from, strength);
       out.push({
-        seed, strategy, ...rec, bought: prep.bought, crafted: prep.crafted, researched: prep.researched, studied: prep.studied,
-        salvaged: prep.salvaged, tempered: prep.tempered, slotted: prep.slotted,
+        seed, strategy, ...rec, carried: carry, bought: prep.bought, crafted: prep.crafted, researched: prep.researched, studied: prep.studied,
+        salvaged: prep.salvaged, tempered: prep.tempered, slotted: prep.slotted, packed: prep.packed, supplies: prep.supplies.length,
         upgrades: { ...game.progress.upgrades }, research: { ...(game.progress.research ?? {}) },
         ranks: (game.progress.mastered ?? []).map((id) => masteryRank(game, id)), disciplines: disciplinesOf(game).filter((d) => d.held).map((d) => d.tag),
       });
@@ -185,7 +199,7 @@ export function playRun(seed, strategy, { expeditions, spend, mastery = true, en
       const strength = strengthOf(game);
       out.push({
         seed, strategy, ...playExpedition(game, turns, strategy, spend, mastery, null, goalFor(game), fellIn),
-        bought: [], crafted: [], researched: [], studied: [], salvaged: [], tempered: [], slotted: [], upgrades: {}, research: {},
+        carried: [], bought: [], crafted: [], researched: [], studied: [], salvaged: [], tempered: [], slotted: [], packed: [], supplies: 0, upgrades: {}, research: {},
       });
       noteKeepers(out.at(-1), strength);
       noteFall(out.at(-1), null, strength);

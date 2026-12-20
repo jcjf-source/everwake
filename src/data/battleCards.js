@@ -213,9 +213,9 @@ export const rarityWeight = (id, tierIndex = 0) => RARITY_WEIGHT[battleCardDef(i
  * (systems/deck.js). Plain cards have none.
  */
 export const BUILD_TAGS = Object.freeze(['bleed', 'burn', 'expose', 'guard', 'flurry', 'spell', 'control', 'followUp']);
-export function cardTags(id) {
-  const c = battleCardDef(id);
-  if (!c) return [];
+const EMPTY_TAGS = Object.freeze([]);
+const CARD_TAGS = Object.freeze(Object.fromEntries(BATTLE_CARD_IDS.map((id) => {
+  const c = BATTLE_CARDS[id];
   const has = {
     bleed: !!(c.bleed || c.ifBleeding || c.burst === 'bleed'),
     burn: !!(c.burn || c.ifBurning || c.burst === 'burn'),
@@ -226,8 +226,9 @@ export function cardTags(id) {
     control: !!(c.stagger || c.lull),
     followUp: !!c.followUp,
   };
-  return BUILD_TAGS.filter((t) => has[t]);
-}
+  return [id, Object.freeze(BUILD_TAGS.filter((t) => has[t]))];
+})));
+export const cardTags = (id) => (typeof id === 'string' && Object.hasOwn(CARD_TAGS, id) ? CARD_TAGS[id] : EMPTY_TAGS);
 
 /** Gear card ids: from what is worn. */
 export const GEAR_CARD_IDS = Object.freeze(BATTLE_CARD_IDS.filter((id) => !isChargedCard(id) && !isTechnique(id)));

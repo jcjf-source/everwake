@@ -73,7 +73,7 @@ const TAG_NOTES = Object.freeze({
   Grip: 'Grip: it has hold of you. Each point of damage it takes loosens the grip by 1; at 0, asleep or fallen, it lets go.',
   Armour: 'Armour: each hit of a strike deals that much less (never less than 1). Spells and piercing blows go past it.',
   Parrying: 'Counter stance: each strike that leaves it standing takes that much damage back. Spells and Reach go unanswered.',
-  Sealed: 'Sealed: stands on sealed ground, drawing strength from an unbroken seal.',
+  Sealed: SEALED_NOTE,
   // A guardian's (data/enemies.js `unbowed`): the chip says how much more it can lose this round.
   Unbowed: `Unbowed: it loses no more than ${ENEMY_TYPES.stairWarden.unbowed} health a round, however hard you hit, and no block outlasts a round against it, whatever you wear. The number is what it can still lose this round.`,
 });

@@ -45,21 +45,18 @@ export const WAKE = Object.freeze({
 export const HOUND = Object.freeze({ at: 100, setBack: 85 });
 
 /**
- * Mastery (systems/deck.js): beating a site's guard (data/guards.js) lets the
- * player master one technique from the run deck. A mastered technique
- * starts in the deck on every expedition from then on, for good. `most`:
- * how many can be mastered in all, so the deck you set out with stays one
- * you chose.
- */
-/**
  * Mastery (systems/deck.js): `most` techniques mastered at once (second-nature
- * ones, rank III, take no place). `discipline`: the points in a build tag
+ * ones, rank III, take no place). Each starts with 1 to `maxCopies` cards.
+ * `discipline`: the points in a build tag
  * that hold its discipline (each mastered technique counts 1 towards each
  * of its tags, rank III 2); `disciplines`: the battle rule each one adds
  * (systems/battleFlow.js battleRulesOf; data/relics.js BATTLE_RULE_DEFAULTS).
  */
 export const MASTERY = Object.freeze({
   most: 8,
+  maxCopies: 3,
+  returnLimit: 2, // distinct unmastered techniques a safe return can bring on the next trip
+  proofInsight: 10, // a guard's alternative to proving a technique again
   // What it costs, in insight at the sanctuary, to master a technique proven against a guard (systems/deck.js
   // `masterProven`), by its rarity: the rarer it is, the more of what you came home with it takes.
   cost: Object.freeze({ common: 20, uncommon: 35, rare: 60, epic: 100, legendary: 140 }),
@@ -101,12 +98,13 @@ export const GUARDIAN = Object.freeze({ attackPerBand: 2, reward: 'epic', cleari
  *    allows, so the three are three journeys;
  *  - `reward`: the plainest rarity the technique offered for beating one can be;
  *  - `gear`: the piece one leaves, rolled as a champion's is (data/elites.js);
+ *  - `ragePerSeal`: starting Rage for each seal already broken when a keeper is challenged;
  *  - `wardenHurt`: with every keeper fallen the Stair-warden comes to its
  *    fight short of this share of its health: the third seal is not needed,
  *    and is worth having.
  */
 export const KEEPERS = Object.freeze({
-  needed: 2, from: 35, spacing: 30, reward: 'epic', wardenHurt: 0.2,
+  needed: 2, from: 35, spacing: 30, reward: 'epic', wardenHurt: 0.2, ragePerSeal: 1,
   gear: Object.freeze({ tier: 'deep', atLeast: 2, grade: 'link' }),
 });
 

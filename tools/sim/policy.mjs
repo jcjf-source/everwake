@@ -13,13 +13,15 @@ import { findPath } from '../../src/world/pathfinding.js';
 import { DIRECTIONS, hexDistance, hexEquals, hexKey, hexNeighbor, hexesInRange } from '../../src/world/hex.js';
 import { TERRAIN } from '../../src/data/terrain.js';
 import { WAKE_BANDS } from '../../src/data/expeditionTuning.js';
-import { battleCardDef, GEAR_CARD_IDS, RARITIES } from '../../src/data/battleCards.js';
+import { battleCardDef, cardTags, GEAR_CARD_IDS, RARITIES } from '../../src/data/battleCards.js';
 import { ENEMY_TYPES } from '../../src/data/enemies.js';
 import { ITEMS, SLOTS, itemDef, slotOf } from '../../src/data/items.js';
 import { planRoute } from '../../src/systems/movement.js';
 import { homeEstimate, routeEstimate, planningCost, stepWake, stepContext, bandIndexOf } from '../../src/systems/wake.js';
 import { anomalyAvoidCost, wakingOf } from '../../src/systems/anomalies.js';
-import { recoverOptions, remainsOf } from '../../src/systems/leads.js';
+import { recoverOptions, remainsOf, leadsOf, searchOptions } from '../../src/systems/leads.js';
+import { LEAD } from '../../src/data/leads.js';
+import { bearingOf } from '../../src/ui/bearings.js';
 import { attunedOf, isAttuned, secureOptions } from '../../src/systems/waystones.js';
 import { groundOf } from '../../src/systems/tools.js';
 import { gatherOptions } from '../../src/systems/gathering.js';
@@ -37,7 +39,8 @@ import { craft, craftView } from '../../src/systems/crafting.js';
 import { buyUpgrade, upgradeView } from '../../src/systems/progression.js';
 import { doResearch, needsOf, researchView, study } from '../../src/systems/research.js';
 import { PROJECT_IDS } from '../../src/data/research.js';
-import { isMastered, masteryLeft, masteryRank, disciplinesOf, masteryView, masterProven } from '../../src/systems/deck.js';
+import { isMastered, masteryLeft, masteryRank, disciplinesOf, masteryView, masterProven, returnOffer, setMasteryCopies, asidePlace, asideList, checkSetAside, deckCards, deckSize, ASIDE_MAX, MIN_DECK } from '../../src/systems/deck.js';
+import { spareOffer } from '../../src/systems/pouch.js';
 import { checkRequisition, buyRequisition, equipAtSanctuary, slotRelicAtSanctuary, checkSalvage, salvageAtSanctuary, checkTemper, temperAtSanctuary } from '../../src/systems/sanctuaryPrep.js';
 export { masteryRank, disciplinesOf };
 import { tierIndexOf } from '../../src/world/tiers.js';
@@ -138,11 +141,77 @@ export const STRATEGIES = Object.freeze({
   rusher: Object.freeze({ id: 'rusher', style: 'attacker', turnAt: 110, homeHealth: 0.3, harmShare: 0.5, rush: true, holdHealth: 0.5, leaveAt: 15, dare: 'dangerous', keeper: Object.freeze({ health: 32, mastered: 3 }) }),
 });
 
-/** Rough worth of a gear piece: attack and defense counted twice, rule points once (landmade costs counted against). */
-const gearWorth = (id) => {
+const ruleScore = (rules) => Object.entries(rules ?? {}).reduce((a, [k, n]) => a + (COST_RULES.includes(k) ? -n : n), 0);
+
+/** Rough worth of a gear piece: attack and defense counted twice, rule points once (landmade costs counted against, active verses half-weighted). */
+const gearWorth = (id, game = null) => {
   const d = itemDef(id);
-  return d ? 2 * (d.attack ?? 0) + 2 * (d.defense ?? 0) + Object.entries(d.rules ?? {}).reduce((a, [k, n]) => a + (COST_RULES.includes(k) ? -n : n), 0) : -1;
+  if (!d) return -1;
+  let score = 2 * (d.attack ?? 0) + 2 * (d.defense ?? 0) + ruleScore(d.rules);
+  if (game && d.verse) {
+    const rank = songRanks(game)[d.verse.song] ?? 0;
+    if (rank > 0) score += 0.5 * ruleScore(d.verse.ranks[rank - 1]);
+  }
+  return score;
 };
+
+/** Score a pouch card `{ id, charges }` for full-pouch swap decisions. */
+const pouchCardWorth = (c) => ((battleCardDef(c.id)?.tier ?? 1) * 2 + (PACK.includes(c.id) ? 2 : 0)) * c.charges;
+
+/**
+ * When a charged card waits for room in a full pouch (`spareOffer`), swap it in for the weakest carried card
+ * if it scores higher, otherwise leave it cleanly.
+ */
+export function spareChoice(game) {
+  const spare = spareOffer(game);
+  if (!spare) return null;
+  const pouch = game.player.pouch ?? [];
+  if (!pouch.length) return { type: 'swapCard', index: null, card: spare.id };
+  let worst = 0;
+  for (let i = 1; i < pouch.length; i++) {
+    if (pouchCardWorth(pouch[i]) < pouchCardWorth(pouch[worst])) worst = i;
+  }
+  if (pouchCardWorth(spare) > pouchCardWorth(pouch[worst])) {
+    return { type: 'swapCard', index: worst, card: spare.id, out: pouch[worst].id };
+  }
+  return { type: 'swapCard', index: null, card: spare.id };
+}
+
+/**
+ * At a place that allows setting cards aside (camp, attuned waystone, fallen keep, lair, pass, sanctuary),
+ * set aside up to ASIDE_MAX starter/gear cards to thin the deck toward stronger cards (down to MIN_DECK).
+ */
+export function setAsideChoice(game) {
+  if (!asidePlace(game) || asideList(game).length >= ASIDE_MAX || deckSize(game) <= MIN_DECK) return null;
+  const cards = deckCards(game);
+  const techCount = game.player.deck?.techniques?.length ?? 0;
+  // Thin duplicate starter slash/brace first; with techniques in the deck, thin remaining slash/brace and then other gear cards.
+  const candidates = [
+    ...CUT_FIRST.filter((id) => (cards[id] ?? 0) > 1),
+    ...(techCount >= 2 ? CUT_FIRST.filter((id) => (cards[id] ?? 0) === 1) : []),
+    ...(techCount >= 4 ? GEAR_CARD_IDS.filter((id) => !CUT_FIRST.includes(id) && (cards[id] ?? 0) > 0) : []),
+  ];
+  for (const card of candidates) {
+    if (checkSetAside(game, card, true).ok) return { type: 'setAside', card, aside: true };
+  }
+  return null;
+}
+
+/**
+ * Pick up to `limit` distinct unmastered techniques to carry into the next expedition after a safe return
+ * (`returnOffer`), rarest first with discipline synergy tie-breaking.
+ */
+export function returnCarry(game) {
+  const { choices, limit } = returnOffer(game);
+  if (!limit) return [];
+  const pool = [...choices];
+  const out = [];
+  while (out.length < limit && pool.length) {
+    const idx = bestCardPick(game, pool.map((_, i) => i), (i) => pool[i]);
+    out.push(pool.splice(idx, 1)[0]);
+  }
+  return out;
+}
 
 /** Relic slotting priority in `prepare()`: strongest combat/exploration upsides first. */
 const RELIC_RANK = Object.freeze([
@@ -161,8 +230,16 @@ const healingItems = (inventory) => Object.keys(ITEMS)
 
 /** Materials worth gathering up to this many (for crafting, and food for the road; food's cap is 6). */
 const WANT = Object.freeze({ food: 6, herbs: 6, wood: 5, stone: 5 });
-/** Upgrades the sim buys, cheapest next level first among these. */
-const BUY = Object.freeze(['survivor', 'bandolier', 'scavenger', 'wayfarer']);
+/** Upgrades the sim buys, cheapest next level first among these (ties in this order): every upgrade there is. */
+const BUY = Object.freeze(['survivor', 'pathfinder', 'bandolier', 'scavenger', 'wayfarer', 'cartographer']);
+/**
+ * The pouch's better cards a bot packs for the fight it means to pick (a keeper or the stair: campaignGoal), one of
+ * each in this order while there is room and insight (systems/sanctuaryPrep.js REQUISITIONS).
+ */
+export const PACK = Object.freeze(['keenOil', 'sleepDust', 'wardStone']);
+/** What one supplies requisition gives (systems/sanctuaryPrep.js), and how many the bot buys at most a visit (a nudge to research, not where the insight goes). */
+const SUPPLIES = Object.freeze({ wood: 3, stone: 3, herbs: 2 });
+const SUPPLIES_MOST = 2;
 
 // ---------------------------------------------------------------- the map
 
@@ -240,12 +317,16 @@ const skippedSite = (game, h, goal = null) => {
   return type === 'waystone' && isAttuned(game, h);
 };
 
-// Reusable flat buffers for `costsFrom` (avoids per-call Map/string allocations).
+// Reusable flat buffers for `costsFrom` (avoids per-call Map/string/object allocations).
 let cfSpan = 0;
 let cfGen = 0;
 let cfStamp = null;
 let cfCost = null;
 let cfOrder = null;
+let cfStepStamp = null;
+let cfStep = null;
+let cfHeapIdx = new Int32Array(256);
+let cfHeapCost = new Float64Array(256);
 
 /** Wake-cheapest costs (in Wake units) from the player to every reachable known hex (seen enemies' hexes avoided). */
 function costsFrom(game) {
@@ -255,12 +336,15 @@ function costsFrom(game) {
   if (span !== cfSpan) {
     cfSpan = span;
     cfGen = 0;
-    cfStamp = new Uint32Array(span * span);
-    cfCost = new Float64Array(span * span);
-    cfOrder = new Int32Array(span * span);
+    const size = span * span;
+    cfStamp = new Uint32Array(size);
+    cfCost = new Float64Array(size);
+    cfOrder = new Int32Array(size);
+    cfStepStamp = new Uint32Array(size);
+    cfStep = new Float64Array(size);
   }
   const gen = ++cfGen;
-  if (gen === 0) { cfStamp.fill(0); cfGen = 1; }
+  if (gen === 0) { cfStamp.fill(0); cfStepStamp.fill(0); cfGen = 1; }
   const idxOf = (q, r) => (r + radius) * span + (q + radius);
 
   // Precompute visible living enemy hex indices once instead of calling `seenEnemyAt` on every edge.
@@ -280,13 +364,60 @@ function costsFrom(game) {
   cfOrder[sIdx] = 0;
   let nextOrder = 1;
 
+  // Flat typed-array binary min-heap keyed by cost (zero object allocations).
+  let heapSize = 0;
+  const heapPush = (idx, cost) => {
+    if (heapSize >= cfHeapIdx.length) {
+      const nextIdx = new Int32Array(cfHeapIdx.length * 2);
+      const nextCost = new Float64Array(cfHeapCost.length * 2);
+      nextIdx.set(cfHeapIdx);
+      nextCost.set(cfHeapCost);
+      cfHeapIdx = nextIdx;
+      cfHeapCost = nextCost;
+    }
+    let i = heapSize++;
+    cfHeapIdx[i] = idx;
+    cfHeapCost[i] = cost;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (cfHeapCost[p] <= cost) break;
+      cfHeapIdx[i] = cfHeapIdx[p];
+      cfHeapCost[i] = cfHeapCost[p];
+      i = p;
+    }
+    cfHeapIdx[i] = idx;
+    cfHeapCost[i] = cost;
+  };
+
   const frontiers = [];
-  const q = heap();
-  q.push({ q: start.q, r: start.r, idx: sIdx, cost: 0 });
+  heapPush(sIdx, 0);
   const probe = { q: 0, r: 0 };
-  while (q.size) {
-    const { q: cq, r: cr, idx, cost } = q.pop();
+  while (heapSize > 0) {
+    const idx = cfHeapIdx[0];
+    const cost = cfHeapCost[0];
+    heapSize -= 1;
+    if (heapSize > 0) {
+      const lastIdx = cfHeapIdx[heapSize];
+      const lastCost = cfHeapCost[heapSize];
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1;
+        const r = l + 1;
+        let m = i;
+        let mCost = lastCost;
+        if (l < heapSize && cfHeapCost[l] < mCost) { m = l; mCost = cfHeapCost[l]; }
+        if (r < heapSize && cfHeapCost[r] < mCost) { m = r; mCost = cfHeapCost[r]; }
+        if (m === i) break;
+        cfHeapIdx[i] = cfHeapIdx[m];
+        cfHeapCost[i] = cfHeapCost[m];
+        i = m;
+      }
+      cfHeapIdx[i] = lastIdx;
+      cfHeapCost[i] = lastCost;
+    }
     if (cfCost[idx] < cost) continue;
+    const cr = Math.floor(idx / span) - radius;
+    const cq = (idx % span) - radius;
     let frontier = false;
     for (let i = 0; i < 6; i++) {
       const d = DIRECTIONS[i];
@@ -300,17 +431,25 @@ function costsFrom(game) {
       }
       const nIdx = idxOf(nq, nr);
       if (seenEnemies && seenEnemies.has(nIdx)) continue;
-      const step = stepWake(ctx, probe);
-      if (!Number.isFinite(step)) continue;
-      const c = cost + Math.max(step, 0.5);
+      let step;
+      if (cfStepStamp[nIdx] === cfGen) {
+        step = cfStep[nIdx];
+      } else {
+        const raw = stepWake(ctx, probe);
+        step = Number.isFinite(raw) ? Math.max(raw, 0.5) : -1;
+        cfStep[nIdx] = step;
+        cfStepStamp[nIdx] = cfGen;
+      }
+      if (step < 0) continue;
+      const c = cost + step;
       if (cfStamp[nIdx] !== cfGen) {
         cfStamp[nIdx] = cfGen;
         cfCost[nIdx] = c;
         cfOrder[nIdx] = nextOrder++;
-        q.push({ q: nq, r: nr, idx: nIdx, cost: c });
+        heapPush(nIdx, c);
       } else if (cfCost[nIdx] > c) {
         cfCost[nIdx] = c;
-        q.push({ q: nq, r: nr, idx: nIdx, cost: c });
+        heapPush(nIdx, c);
       }
     }
     if (frontier && cost > 0) frontiers.push({ q: cq, r: cr, cost, order: cfOrder[idx] });
@@ -402,8 +541,11 @@ export function campaignGoal(game, strategy, from = game.player.position, lost =
  * places and wanted resource nodes. Null when nothing is left to explore.
  * With a `goal` (campaignGoal): the hex beside it once one can be reached; until then the frontier is
  * scored by how much nearer the goal it is than here, so the fog is opened towards it.
+ * Without one, a lead comes next (`leadAims`: hexes its site may lie on, or the site once found): the
+ * cheapest hex beside one, so the circle is swept as a player sweeps it; until one can be reached, the
+ * frontier is opened towards the nearest, as for a goal.
  */
-function pickTarget(game, strategy, goal = null, fellIn = {}) {
+function pickTarget(game, strategy, goal = null, fellIn = {}, leadAims = []) {
   const { world, memory, changes } = game;
   const home = world.sanctuary;
   const dist = costsFrom(game);
@@ -421,13 +563,20 @@ function pickTarget(game, strategy, goal = null, fellIn = {}) {
     const beside = DIRECTIONS.map((_, i) => dist.get(hexNeighbor(goal.at, i))).filter((d) => d && d.cost > 0).sort((a, b) => a.cost - b.cost)[0];
     if (beside) return beside.h;
   }
-  const goalFar = goal ? hexDistance(game.player.position, goal.at) : 0;
+  if (!goal && leadAims.length) {
+    const near = leadAims.flatMap((at) => [at, ...DIRECTIONS.map((_, i) => hexNeighbor(at, i))]).map((h) => dist.get(h)).filter((d) => d && d.cost > 0)
+      .sort((a, b) => a.cost - b.cost || a.order - b.order)[0];
+    if (near) return near.h;
+  }
+  const here = game.player.position;
+  const aim = goal ? goal.at : leadAims.length ? leadAims.reduce((a, b) => (hexDistance(b, here) < hexDistance(a, here) ? b : a)) : null;
+  const aimFar = aim ? hexDistance(here, aim) : 0;
   let best = null;
   const consider = (q, r, score, order) => {
     if (!best || score < best.score || (score === best.score && order < best.order)) best = { h: { q, r }, score, order };
   };
   for (const f of dist.frontiers) {
-    const score = goal ? f.cost + 3 * (hexDistance(f, goal.at) - goalFar) : strategy.rush ? f.cost - 3 * hexDistance(f, home) : f.cost;
+    const score = aim ? f.cost + 3 * (hexDistance(f, aim) - aimFar) : strategy.rush ? f.cost - 3 * hexDistance(f, home) : f.cost;
     consider(f.q, f.r, score, f.order);
   }
   const checkAround = (at, bonus) => {
@@ -447,8 +596,13 @@ function pickTarget(game, strategy, goal = null, fellIn = {}) {
   for (const poi of world.pois) {
     if (memory.isKnown(poi) && !skippedSite(game, poi, goal) && poi.uses > changes.poiUsesTaken(poi)) checkAround(poi, 8);
   }
-  for (const node of world.resourceNodes) {
-    if (memory.isKnown(node) && wanted(game, node.resource, wants) && node.uses > changes.gathersTaken(node)) checkAround(node, 4);
+  const wantedRes = new Set();
+  for (const r of Object.keys(WANT)) if (wanted(game, r, wants)) wantedRes.add(r);
+  for (const r of wants.keys()) if (wanted(game, r, wants)) wantedRes.add(r);
+  if (wantedRes.size) {
+    for (const node of world.resourceNodes) {
+      if (wantedRes.has(node.resource) && memory.isKnown(node) && node.uses > changes.gathersTaken(node)) checkAround(node, 4);
+    }
   }
   return best?.h ?? null;
 }
@@ -533,6 +687,54 @@ export function createExplorer(strategy, { goal = null, fellIn = {} } = {}) {
   let wonder = null; // the wonder it is walking to (its id)
   let wonderActions = 0; // actions spent on the puzzle under way
   const givenUp = new Set(); // wonders it has walked away from, or couldn't reach
+  // Leads (systems/leads.js): for each lead whose site is not found yet, the hexes of its circle it may still lie on
+  // (by hexKey), narrowed only as a player can narrow them: by each trail sign's bearing and distance word
+  // (ui/leadText.js), by every hex walked beside without the site showing, and by ground seen to be unwalkable.
+  const leadSigns = new Map();
+  const distanceWord = (d) => (d <= 2 ? 0 : d <= 4 ? 1 : 2); // "very close", "signs of the trail", "faint traces"
+
+  function signsOf(game, l) {
+    if (!leadSigns.has(l.id)) {
+      const m = new Map();
+      for (const h of hexesInRange(l.centre, l.radius)) if (game.world.has(h)) m.set(hexKey(h), h);
+      leadSigns.set(l.id, m);
+    }
+    return leadSigns.get(l.id);
+  }
+
+  /** Where to look for the open leads: the site of each one found, else every hex its site may still lie on. */
+  function leadAims(game) {
+    const out = [];
+    for (const l of leadsOf(game)) {
+      if (l.done) continue;
+      if (l.revealed) { out.push(l.at); continue; }
+      const signs = signsOf(game, l);
+      for (const [k, h] of signs) {
+        if (game.memory.isKnown(h) && !game.world.isWalkable(h)) signs.delete(k);
+        else out.push(h);
+      }
+    }
+    return out;
+  }
+
+  /** Narrow each open lead's hexes by what this turn showed. True when a trail sign was read (the way is planned again). */
+  function narrowLeads(game, events) {
+    const here = game.player.position;
+    let read = false;
+    for (const l of leadsOf(game)) {
+      if (l.done || l.revealed) continue;
+      const signs = signsOf(game, l);
+      for (const [k, h] of signs) if (hexDistance(h, here) <= LEAD.reveal) signs.delete(k);
+      for (const e of events) {
+        if (e.type !== 'leadTrail' || e.lead !== l.id) continue;
+        read = true;
+        const word = distanceWord(e.distance);
+        const way = bearingOf(e.from, e.to);
+        for (const [k, h] of signs) if (distanceWord(hexDistance(e.from, h)) !== word || bearingOf(e.from, h) !== way) signs.delete(k);
+      }
+    }
+    return read;
+  }
 
   function headHome(game, reason) {
     if (mode === 'home') return;
@@ -598,7 +800,7 @@ export function createExplorer(strategy, { goal = null, fellIn = {} } = {}) {
     for (const item of Object.keys(inv.items)) {
       const slot = slotOf(item);
       if (!slot || countOf(inv, item) < 1) continue;
-      if (gearWorth(item) > gearWorth(inv.equipped[slot])) return { type: 'equip', item };
+      if (gearWorth(item, game) > gearWorth(inv.equipped[slot], game)) return { type: 'equip', item };
     }
     return null;
   }
@@ -690,12 +892,17 @@ export function createExplorer(strategy, { goal = null, fellIn = {} } = {}) {
     const here = game.player.position;
     // A place coming down about the wanderer (systems/collapse.js): out first, before gear or a heal (each a turn, so a ring).
     if (game.interior && collapseOf(game)?.falling) return interiorChoice(game);
+    const spare = spareChoice(game);
+    if (spare) return spare;
     const gear = better(game);
     if (gear) return gear;
     const h = heal(game);
     if (h) return h;
     // Inside a cave (systems/interior.js): its chambers, then out.
     if (game.interior) return interiorChoice(game);
+    // At a camp, attuned waystone, keep, lair, pass, or sanctuary: thin starter gear cards for free.
+    const aside = setAsideChoice(game);
+    if (aside) return aside;
     // Heartfall: once a Heart is lifted, sprint straight home out of the waking rings.
     if (carriedHeart(game)) headHome(game, 'heart');
     // Make camp once an expedition: when hurt in shelter/rain (or with food), or cheaply in shelter/rain to hone/study.
@@ -733,6 +940,9 @@ export function createExplorer(strategy, { goal = null, fellIn = {} } = {}) {
     // Insight earned since the last time is made safe at an attuned waystone in reach.
     const stone = secureOptions(game)[0];
     if (stone) return { type: 'secureInsight', at: stone.at };
+    // A lead's site found and in reach: searched, on the way out or home alike (a turn and a site's Wake).
+    const lead = !carriedHeart(game) && searchOptions(game)[0];
+    if (lead) return { type: 'searchLead', at: lead.at };
 
     if (mode === 'explore') {
       // Use what is in reach first.
@@ -771,7 +981,7 @@ export function createExplorer(strategy, { goal = null, fellIn = {} } = {}) {
         } else if (!path.length) quarry = null;
       }
       if (!path.length) {
-        target = pickTarget(game, strategy, goal, fellIn);
+        target = pickTarget(game, strategy, goal, fellIn, leadAims(game));
         if (!target) { headHome(game, 'explored'); return plan(game); }
         const r = routeTo(game, target);
         path = r.status === 'ok' ? r.path : [];
@@ -813,6 +1023,8 @@ export function createExplorer(strategy, { goal = null, fellIn = {} } = {}) {
     }
     if (!result.ok && action.type !== 'move') failures += 1;
     if (result.ok && (result.interrupt || game.battle)) path = [];
+    // A trail sign narrows where a lead's site may be: the sweep is planned again (while exploring, not on a wonder's way).
+    if (result.ok && narrowLeads(game, result.events) && mode === 'explore' && !wonder && !quarry) path = [];
   }
 
   return { next, note, get turnedAt() { return turnedAt; }, get mode() { return mode; } };
@@ -919,11 +1131,12 @@ function nookChoice(game, strategy) {
  * with the deck's current tags (`disciplinesOf`), then the first of equals.
  */
 function bestCardPick(game, at, idOf) {
-  const activeTags = new Set(disciplinesOf(game).filter((d) => d.count > 0).map((d) => d.tag));
+  const activeTags = new Set(disciplinesOf(game).filter((d) => d.points > 0).map((d) => d.tag));
   const score = (i) => {
-    const def = battleCardDef(idOf(i));
+    const id = idOf(i);
+    const def = battleCardDef(id);
     const rarity = RARITIES.indexOf(def?.rarity);
-    const synergy = (def?.tags ?? []).some((t) => activeTags.has(t)) ? 1 : 0;
+    const synergy = cardTags(id).some((t) => activeTags.has(t)) ? 1 : 0;
     return rarity * 2 + synergy;
   };
   return at.reduce((best, i) => (score(i) > score(best) ? i : best), at[0]);
@@ -944,6 +1157,8 @@ const CUT_FIRST = Object.freeze(['slash', 'brace']);
  * unless the site holds something the Workshop wants.
  */
 export function sceneChoice(game, { mastery = true, strategy = null, picks = 'first' } = {}) {
+  const spare = spareChoice(game);
+  if (spare) return spare;
   const beside = nookChoice(game, strategy);
   if (beside) return beside;
   // A mastery pick (systems/deck.js): the first technique offered, or none when the run is played without mastery.
@@ -953,12 +1168,13 @@ export function sceneChoice(game, { mastery = true, strategy = null, picks = 'fi
     const choices = scenePick(game).choices;
     // `picks: 'rarest'`: the rarest technique not yet mastered (breaking ties by discipline synergy).
     if (picks === 'rarest') {
-      const fresh = choices.map((c, i) => (isMastered(game, c.master) ? -1 : i)).filter((i) => i >= 0);
+      const fresh = choices.map((c, i) => (c.master && !isMastered(game, c.master) ? i : -1)).filter((i) => i >= 0);
       if (fresh.length) return { type: 'eventPick', choice: bestCardPick(game, fresh, (i) => choices[i].master) };
     }
     const ranks = choices.map((c, i) => (isMastered(game, c.master) ? i : -1)).filter((i) => i >= 0);
     const many = (game.progress.mastered ?? []).length >= 4 || masteryLeft(game) === 0;
-    return { type: 'eventPick', choice: many && ranks.length ? ranks[0] : choices.findIndex((c) => !isMastered(game, c.master)) >= 0 ? choices.findIndex((c) => !isMastered(game, c.master)) : 0 };
+    const fresh = choices.findIndex((c) => c.master && !isMastered(game, c.master));
+    return { type: 'eventPick', choice: many && ranks.length ? ranks[0] : fresh >= 0 ? fresh : 0 };
   }
   // W04: a reward pick. A heal when under half health, else the first choice; never nothing.
   const offer = scenePick(game);
@@ -1082,7 +1298,7 @@ export function hardFight(game) {
   return foes.some((e) => e.affixes.length > 0 || ENEMY_TYPES[e.type].hunter || ENEMY_TYPES[e.type].guardian || ENEMY_TYPES[e.type].keeper
     || !!game.enemies.list.find((x) => x.id === e.id)?.site);
 }
-export function battleChoice(game, { spend = 'frugal', style = 'neutral' } = {}) {
+export function battleChoice(game, { spend = 'frugal', style = 'neutral', reserve = [] } = {}) {
   const b = game.battle;
   const opts = b.options();
   const p = b.player();
@@ -1092,6 +1308,9 @@ export function battleChoice(game, { spend = 'frugal', style = 'neutral' } = {})
   const find = (f) => opts.find(f);
   // Charged cards play as any other in a hard fight (or with spend: 'free').
   const useCharged = spend === 'free' || hardFight(game);
+  // Cards packed for a keeper or the Stair-warden (`reserve`) are kept for that fight, unless it is in danger.
+  const keep = foes.some((e) => ENEMY_TYPES[e.type].keeper || ENEMY_TYPES[e.type].guardian) || share <= 0.3 ? [] : reserve;
+  const allowed = (o) => o.type !== 'pouch' || (useCharged && !keep.includes(b.pouchCardAt?.(o.index)?.id));
   /** What the enemies' shown attacks would take past your block and dodge. */
   const blows = foes.map((e) => b.previewIntent(e.id)?.total ?? 0).sort((x, y) => y - x);
   const coming = blows.slice(p.dodge).reduce((n, x) => n + x, 0);
@@ -1116,7 +1335,7 @@ export function battleChoice(game, { spend = 'frugal', style = 'neutral' } = {})
   // The turn itself: the reader's search (tools/sim/battleBots.mjs), which plays out every order of the bar, the
   // cards and the enemies' answer on copies of the fight, so a trait, a counter and a Skill are weighed as they
   // fall. A pouch card is left out of it unless this is a hard fight.
-  const choice = readerChoice(b, (o) => o.type !== 'pouch' || useCharged, useCharged ? 'pouch:1' : 'pouch:0', style);
+  const choice = readerChoice(b, allowed, `pouch:${useCharged ? 1 : 0}:${keep.join('+')}`, style);
   // Nothing left to do and the fight going badly: flee it.
   if (choice.type === 'endTurn' && share <= 0.25 && need > 0 && need < p.health) {
     const flee = find((x) => x.type === 'flee');
@@ -1129,19 +1348,21 @@ export function battleChoice(game, { spend = 'frugal', style = 'neutral' } = {})
 
 /**
  * Between expeditions: master what was proven and hone the mastered, while
- * insight lasts; buy upgrades (cheapest next level among BUY, while
- * affordable); in the Workshop, study every relic and sample that can be
- * studied and do every project level that can be done (it lasts, so it
- * comes before crafting, which spends the same materials); then craft
- * cards, highest tier first, while the pouch has room.
- * Returns `{ bought: [id], researched: [id:level], studied: [relic|sample], crafted: [id] }`.
+ * insight lasts; when the next expedition sets out for a keeper or the stair
+ * (`goalFor`, usually campaignGoal), pack PACK's cards for it; buy upgrades
+ * (cheapest next level among BUY, while affordable); in the Workshop, study
+ * every relic and sample that can be studied and do every project level that
+ * can be done, requisitioning supplies for one short only of wood, stone or
+ * herbs (it lasts, so it comes before crafting, which spends the same
+ * materials); then craft cards, highest tier first, while the pouch has room.
+ * Returns `{ bought: [id], researched: [id:level], studied: [relic|sample], crafted: [id], packed: [card], supplies: ['materials'], … }`.
  */
-export function prepare(game) {
+export function prepare(game, { goalFor = null } = {}) {
   // Equip any better carried gear first, then salvage spare gear for wood, stone and insight.
   const inv = game.player.inventory;
   for (const item of Object.keys(inv.items)) {
     const slot = slotOf(item);
-    if (slot && countOf(inv, item) > 0 && gearWorth(item) > gearWorth(inv.equipped[slot])) equipAtSanctuary(game, item);
+    if (slot && countOf(inv, item) > 0 && gearWorth(item, game) > gearWorth(inv.equipped[slot], game)) equipAtSanctuary(game, item);
   }
   const salvaged = [];
   for (const item of Object.keys(inv.items)) {
@@ -1167,15 +1388,39 @@ export function prepare(game) {
     if (!r.ok) break;
     honed.push(r.event.technique);
   }
+  // Set 2 starting copies for the top 2 rarest/honed non-exhaust mastered techniques (1 for the rest).
+  const doubleEligible = masteryView(game).mastered
+    .filter((m) => {
+      const def = battleCardDef(m.id);
+      return def && !def.exhaust && (m.honed || RARITIES.indexOf(def.rarity) >= 2);
+    })
+    .sort((a, b) => (RARITIES.indexOf(battleCardDef(b.id)?.rarity) - RARITIES.indexOf(battleCardDef(a.id)?.rarity)) || (b.rank - a.rank));
+  const doubled = new Set(doubleEligible.slice(0, 2).map((m) => m.id));
+  for (const m of masteryView(game).mastered) {
+    const want = doubled.has(m.id) ? 2 : 1;
+    if (m.copies !== want) setMasteryCopies(game, m.id, want);
+  }
+  // Packing for the fight it means to pick (`goalFor`: campaignGoal) comes before the upgrades, or they would
+  // spend the insight first; a goal the upgrades make it ready for (Survivor's health) is packed for after them.
+  const packed = [];
+  const goal = goalFor?.(game) ?? null;
+  if (goal) packed.push(...packFor(game));
   for (;;) {
     const can = upgradeView(game).filter((u) => BUY.includes(u.id) && u.check.ok).sort((a, b) => a.cost - b.cost || BUY.indexOf(a.id) - BUY.indexOf(b.id))[0];
     if (!can) break;
     buyUpgrade(game, can.id);
     bought.push(can.id);
   }
+  if (!goal && goalFor?.(game)) packed.push(...packFor(game));
   const researched = [];
+  const supplies = [];
   for (;;) {
-    const can = researchView(game).projects.find((p) => p.check.ok);
+    let can = researchView(game).projects.find((p) => p.check.ok);
+    // A project short only of wood, stone or herbs: supplies requisitioned for it.
+    if (!can) {
+      const times = supplyFor(game, SUPPLIES_MOST - supplies.length);
+      if (times) { supplies.push(...Array(times).fill('materials')); can = researchView(game).projects.find((p) => p.check.ok); }
+    }
     if (!can) break;
     const r = doResearch(game, can.id);
     researched.push(`${can.id}:${r.event.level}`);
@@ -1227,7 +1472,30 @@ export function prepare(game) {
       || ((HEART_PREF.indexOf(a) + 1 || 99) - (HEART_PREF.indexOf(b) + 1 || 99)))[0];
     if (bestHeart !== hearts.set && setHeart(game, bestHeart).ok) heart = bestHeart;
   }
-  return { bought, researched, studied, crafted, mastered, honed, salvaged, tempered, slotted, heart };
+  return { bought, researched, studied, crafted, mastered, honed, salvaged, tempered, slotted, heart, packed, supplies };
+}
+
+/** Pack the cards of PACK, one of each while the pouch has room and insight lasts. Returns the cards packed. */
+function packFor(game) {
+  const out = [];
+  for (const card of PACK) if (buyRequisition(game, card).ok) out.push(card);
+  return out;
+}
+
+/**
+ * Requisition supplies for the first Workshop project whose only unmet needs are wood, stone or herbs, when
+ * `most` requisitions or fewer cover them and the insight is there. How many it bought (0: none).
+ */
+function supplyFor(game, most) {
+  for (const id of PROJECT_IDS) {
+    const unmet = (needsOf(game, id) ?? []).filter((n) => n.have < n.need);
+    if (!unmet.length || !unmet.every((n) => n.kind === 'item' && SUPPLIES[n.id])) continue;
+    const times = Math.max(...unmet.map((n) => Math.ceil((n.need - n.have) / SUPPLIES[n.id])));
+    if (times > most || !checkRequisition(game, 'materials').ok || game.progress.insight < times * checkRequisition(game, 'materials').def.cost) continue;
+    for (let i = 0; i < times; i++) buyRequisition(game, 'materials');
+    return times;
+  }
+  return 0;
 }
 
 /** Distance tier of the player's hex (0 inner, 1 mid, 2 deep). */

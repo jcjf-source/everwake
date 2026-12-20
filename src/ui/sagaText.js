@@ -24,7 +24,7 @@ export const STONES = Object.freeze({
     name: 'The Blade-stone',
     deed: 'Beat the guard of a site',
     lit: 'Something that held its ground no longer does.',
-    how: 'About half the sites are held by a guard. Win, and you master one technique for good.',
+    how: 'Beat a guard to prove a technique from your deck. Master it at the Insight stone to start every expedition with it.',
   }),
   seal1: Object.freeze({
     name: 'The First Seal',
@@ -55,9 +55,10 @@ export const STONES = Object.freeze({
 /** A stone's name ("The Blade-stone"). */
 export const stoneName = (id) => STONES[id]?.name ?? id;
 
-/** The insight a stone's deed pays when it is done (the quests'; a seal on its own pays none), or 0. */
+/** The insight paid for the matching quest, or zero for a stone without one. */
 export function stoneInsight(id) {
   if (id === 'seal2') return QUESTS.seals.insight;
+  if (id === 'seal3') return QUESTS.finalSeal.insight;
   return sealOf(id) ? 0 : QUESTS[id]?.insight ?? 0;
 }
 

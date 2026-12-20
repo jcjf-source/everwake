@@ -5,7 +5,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { restoreBattle } from '../src/systems/battle.js';
 import { BOTS, start, fight } from '../tools/sim/battleBots.mjs';
-import { createExplorer, STRATEGIES, prepare, sceneChoice, doorAnswer } from '../tools/sim/policy.mjs';
+import { createExplorer, STRATEGIES, prepare, sceneChoice, doorAnswer, returnCarry, setAsideChoice, spareChoice } from '../tools/sim/policy.mjs';
+import { addCard } from '../src/systems/pouch.js';
+import { BATTLE_CARDS, cardTags } from '../src/data/battleCards.js';
 import { doorChoices, copyInscription, watchwordOf } from '../src/systems/script.js';
 import { createWorld } from '../src/world/world.js';
 import { createGame } from '../src/core/game.js';
@@ -85,14 +87,42 @@ test('between expeditions the sim researches what it can, before crafting spends
   assert.equal(game.progress.research.rope, 1);
 });
 
+test('between expeditions the sim packs for a keeper or the stair it means to fight, before the upgrades spend the insight', () => {
+  const goalFor = () => ({ kind: 'keep' });
+  const game = createGame(createWorld('everwake', 40));
+  game.expedition.status = 'returned';
+  game.progress.insight = 85;
+  const prep = prepare(game, { goalFor });
+  assert.deepEqual(prep.packed, ['keenOil', 'sleepDust'], 'one of each while the pouch (2) has room');
+  assert.deepEqual(game.player.pouch.map((c) => c.id), ['keenOil', 'sleepDust']);
+  assert.deepEqual(prep.bought, ['survivor'], 'the upgrades get what is left');
+  const plain = createGame(createWorld('everwake', 40));
+  plain.expedition.status = 'returned';
+  plain.progress.insight = 85;
+  assert.deepEqual(prepare(plain, { goalFor: () => null }).packed, [], 'nothing packed without a fight picked');
+});
+
+test('between expeditions the sim requisitions supplies for a project short only of materials', () => {
+  const game = createGame(createWorld('everwake', 40));
+  game.expedition.status = 'returned';
+  game.progress.upgrades = { survivor: 3, cartographer: 2, pathfinder: 2, scavenger: 2, bandolier: 2, wayfarer: 2 };
+  game.progress.insight = 30;
+  game.progress.lore = ['l1']; // the rope needs a fragment read, and 6 wood
+  const prep = prepare(game);
+  assert.deepEqual(prep.supplies, ['materials', 'materials'], 'two lots of 3 wood');
+  assert.ok(prep.researched.includes('rope:1'), prep.researched.join(','));
+});
+
 test('between expeditions the sim salvages spare gear, tempers worn gear, slots best relics, and sockets a Heart', () => {
   const game = createGame(createWorld('everwake', 40));
   game.expedition.status = 'returned';
   game.progress.insight = 200;
+  game.progress.upgrades = { survivor: 3, cartographer: 2, pathfinder: 2, scavenger: 2, bandolier: 2, wayfarer: 2 }; // nothing to buy before tempering
   const spare = game.player.inventory.equipped.weapon;
   addItem(game.player.inventory, spare, 1); // spare weapon to salvage
-  addItem(game.player.inventory, 'wood', 6);
-  addItem(game.player.inventory, 'stone', 6);
+  // Enough for the Workshop levels it can do (they come first) and a temper after them.
+  addItem(game.player.inventory, 'wood', 12);
+  addItem(game.player.inventory, 'stone', 12);
   game.player.relics = [
     { id: 'glassMoth', slotted: true },
     { id: 'emberTooth', slotted: true },
@@ -140,4 +170,80 @@ test('campfire scene cooks when hurt with food, studies marks when unread, else 
   assert.deepEqual(sceneChoice(game), { type: 'eventChoose', option: 3 }, 'studies unread inscription glyphs');
   game.progress.glyphs = [...watchwordOf(game, game.progress.inscriptions[0].ring)];
   assert.deepEqual(sceneChoice(game), { type: 'eventChoose', option: 2 }, 'hones a card when healthy and marks read');
+});
+
+test('bestCardPick breaks rarity ties by active discipline synergy', () => {
+  const game = createGame(createWorld('everwake', 40));
+  const commons = Object.keys(BATTLE_CARDS).filter((id) => BATTLE_CARDS[id].kind === 'technique' && BATTLE_CARDS[id].rarity === 'common');
+  const bleedCard = commons.find((id) => cardTags(id).includes('bleed'));
+  const nonBleedCard = commons.find((id) => !cardTags(id).includes('bleed'));
+  assert.ok(bleedCard && nonBleedCard, 'need a bleed and non-bleed common technique');
+  // Master a bleed technique so the bleed discipline has points > 0.
+  const otherBleed = Object.keys(BATTLE_CARDS).find((id) => id !== bleedCard && BATTLE_CARDS[id].kind === 'technique' && cardTags(id).includes('bleed'));
+  game.progress.mastered = [otherBleed];
+  game.scene = {
+    id: 'spoils',
+    stage: 'pick',
+    pick: { pool: 'technique', choices: [{ technique: nonBleedCard }, { technique: bleedCard }] },
+  };
+  assert.deepEqual(sceneChoice(game, { picks: 'rarest' }), { type: 'eventPick', choice: 1 });
+});
+
+test('returnCarry picks up to two rarest unmastered techniques after a safe return', () => {
+  const game = createGame(createWorld('everwake', 40));
+  const byRarity = (r) => Object.keys(BATTLE_CARDS).find((id) => BATTLE_CARDS[id].kind === 'technique' && BATTLE_CARDS[id].rarity === r);
+  const common = byRarity('common');
+  const uncommon = byRarity('uncommon');
+  const rare = byRarity('rare');
+  game.player.deck.techniques = [common, uncommon, rare];
+  game.expedition.status = 'returned';
+  game.progress.history.push({ number: 1, outcome: 'returned' });
+  assert.deepEqual(returnCarry(game), [rare, uncommon]);
+});
+
+test('setAsideChoice thins starter gear at sanctuary and stops on the open road', () => {
+  const game = createGame(createWorld('everwake', 40));
+  assert.deepEqual(setAsideChoice(game), { type: 'setAside', card: 'slash', aside: true });
+  game.player.deck.aside = ['slash', 'brace', 'slash'];
+  assert.equal(setAsideChoice(game), null, 'stops at ASIDE_MAX');
+});
+
+test('prepare sets two starting copies for top rare/honed non-exhaust mastered techniques', () => {
+  const game = createGame(createWorld('everwake', 40));
+  const rare = Object.keys(BATTLE_CARDS).find((id) => BATTLE_CARDS[id].kind === 'technique' && BATTLE_CARDS[id].rarity === 'rare' && !BATTLE_CARDS[id].exhaust);
+  const common = Object.keys(BATTLE_CARDS).find((id) => BATTLE_CARDS[id].kind === 'technique' && BATTLE_CARDS[id].rarity === 'common' && !BATTLE_CARDS[id].exhaust);
+  assert.ok(rare && common);
+  game.expedition.status = 'returned';
+  game.progress.mastered = [common, rare];
+  prepare(game);
+  assert.equal(game.progress.masteryCopies?.[rare], 2, 'rare non-exhaust mastered technique gets 2 copies');
+  assert.equal(game.progress.masteryCopies?.[common] ?? 1, 1, 'unhoned common stays at 1 copy');
+});
+
+test('spareChoice swaps a stronger waiting card into a full pouch and declines a weaker one', () => {
+  const game = createGame(createWorld('everwake', 40));
+  addCard(game, 'smokeBomb', 1);
+  addCard(game, 'herbalSurge', 2);
+  game.player.spare = [{ id: 'keenOil', charges: 2 }];
+  assert.deepEqual(spareChoice(game), { type: 'swapCard', index: 0, card: 'keenOil', out: 'smokeBomb' });
+  game.player.pouch = [{ id: 'keenOil', charges: 2 }, { id: 'sleepDust', charges: 2 }];
+  game.player.spare = [{ id: 'smokeBomb', charges: 1 }];
+  assert.deepEqual(spareChoice(game), { type: 'swapCard', index: null, card: 'smokeBomb' });
+});
+
+test('gearWorth values active wonder verses when their song is known', () => {
+  const withoutSong = createGame(createWorld('everwake', 40));
+  withoutSong.expedition.status = 'returned';
+  withoutSong.player.inventory.equipped.charm = 'hindHairCord';
+  addItem(withoutSong.player.inventory, 'turnedPealToken', 1);
+  prepare(withoutSong);
+  assert.equal(withoutSong.player.inventory.equipped.charm, 'hindHairCord', 'without the song, hindHairCord scores higher');
+
+  const withSong = createGame(createWorld('everwake', 40));
+  withSong.expedition.status = 'returned';
+  withSong.player.inventory.equipped.charm = 'hindHairCord';
+  addItem(withSong.player.inventory, 'turnedPealToken', 1);
+  withSong.progress.wonders = withSong.world.wonders.filter((w) => w.country === 'barrowdowns').slice(0, 2).map((w) => w.id);
+  prepare(withSong);
+  assert.equal(withSong.player.inventory.equipped.charm, 'turnedPealToken', 'with Barrowdowns II, active verse pushes turnedPealToken ahead');
 });

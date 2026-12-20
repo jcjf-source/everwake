@@ -124,15 +124,18 @@ function appendLog(game, events) {
 
 /**
  * Set out on the next expedition from the sanctuary (Task 12), once the last
- * one has ended, or (W09) from `from`, an attuned waystone. Not a turn: no
- * time passes and nothing reacts.
+ * one has ended, or (W09) from `from`, an attuned waystone. A safe return
+ * allows a choice of unmastered techniques in `carry`. No time passes and nothing reacts.
  */
-export function setOut(game, { from = null } = {}) {
-  const v = checkSetOut(game);
+export function setOut(game, { from = null, carry = [] } = {}) {
+  // Also accept a single technique from callers using the original picker.
+  if (typeof carry === 'string') carry = [carry];
+  if (carry === null) carry = [];
+  const v = checkSetOut(game, carry);
   if (!v.ok) return v;
   const at = checkStartAt(game, from);
   if (!at.ok) return at;
-  const events = beginExpedition(game, { from: from && { q: from.q, r: from.r } });
+  const events = beginExpedition(game, { from: from && { q: from.q, r: from.r }, carry });
   markStanding(game);
   appendLog(game, events);
   return { ok: true, events };

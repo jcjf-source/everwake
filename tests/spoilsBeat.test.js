@@ -63,7 +63,7 @@ test('nothing is held up unless a fight was won, and nothing for a fight that le
 test('the Hound’s relic is held up as an epic, and says whether it was slotted', () => {
   const events = [{ type: 'houndSlain', relic: relicId, wake: 10 }, { type: 'relicFound', relic: relicId, slotted: true, from: 'hound' }, won];
   const [s] = spoilsOf(events);
-  assert.deepEqual([s.kind, s.id, s.tier, s.kicker, s.rank, s.title, s.also], ['relic', relicId, 'epic', 'The Hound is dead', 'Relic', RELICS[relicId].name, 'Automatically equipped and active']);
+  assert.deepEqual([s.kind, s.id, s.tier, s.kicker, s.rank, s.title, s.also], ['relic', relicId, 'epic', 'The Hound is dead', 'Epic relic', RELICS[relicId].name, 'Automatically equipped and active']);
   assert.equal(s.line, `${RELICS[relicId].upside} Catch: ???`);
   const known = spoilsOf(events, { relicKnown: () => true })[0];
   assert.equal(known.line, `${RELICS[relicId].upside} Catch: ${RELICS[relicId].catch}`);

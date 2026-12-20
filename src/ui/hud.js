@@ -11,7 +11,7 @@
 import { hexDistance } from '../world/hex.js';
 import { toolDef } from '../data/research.js';
 import { ensureCardArtDefs } from './cardArt.js';
-import { ICONS, iconMarkup, itemIcon } from './iconArt.js';
+import { ICONS, iconMarkup, iconSvg, itemIcon } from './iconArt.js';
 import { chipRow } from './glyphs.js';
 
 let tagCount = 0;
@@ -131,10 +131,11 @@ export function createHud(el, handlers) {
   el.zoomOut.addEventListener('click', () => handlers.onZoomStep(1 / 1.25));
   el.recenter.addEventListener('click', () => handlers.onRecenter());
   el.wait.addEventListener('click', () => handlers.onWait());
-  // The Pack and Log buttons on the left edge: illustrated leather rucksack and field journal medallions.
-  if (el.packArt || el.logArt) ensureCardArtDefs(document);
+  // The Pack, Log and Map buttons on the left edge: illustrated rucksack, field journal and folded map medallions.
+  if (el.packArt || el.logArt || el.mapArt) ensureCardArtDefs(document);
   if (el.packArt) el.packArt.innerHTML = iconMarkup('pack', ICONS.pack());
   if (el.logArt) el.logArt.innerHTML = iconMarkup('log', ICONS.log());
+  if (el.mapArt) el.mapArt.innerHTML = iconMarkup('map', '');
   // What can be done here is shown in four places (showActions); a press in any of them is the same action.
   for (const box of [el.actions, el.heal, el.place, el.utility]) {
     box?.addEventListener('click', (e) => {
@@ -359,7 +360,7 @@ export function createHud(el, handlers) {
           ensureCardArtDefs(document);
           const icon = document.createElement('span');
           icon.className = 'hud-button__icon';
-          icon.innerHTML = iconMarkup(b.icon, draw());
+          icon.innerHTML = b.iconOnly ? iconSvg(draw()) : iconMarkup(b.icon, draw());
           btn.classList.add('has-icon');
           btn.append(icon);
         }

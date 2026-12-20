@@ -147,7 +147,9 @@ function report(records, opts) {
     // The Workshop: what was researched and studied, and by which expedition each project was first done.
     const lasts = all.filter((r, i, a) => i === a.length - 1 || a[i + 1].seed !== r.seed);
     lines.push(`sanctuary prep: salvaged ${all.reduce((n, r) => n + (r.salvaged?.length ?? 0), 0)}, tempered ${all.reduce((n, r) => n + (r.tempered?.length ?? 0), 0)}; relics slotted at end: ${tally(lasts.flatMap((r) => r.slottedRelics ?? []))}; Heart socketed at end: ${tally(lasts.map((r) => r.heartSocket ?? 'none'))}`);
-    lines.push(`tactics: camped in ${pct(count(done, (r) => r.camped), done.length)} of expeditions; Hearts lifted ${done.reduce((n, r) => n + (r.heartsLifted ?? 0), 0)}; warden doors solved ${done.reduce((n, r) => n + (r.doorsSolved ?? 0), 0)}; cards cut ${done.reduce((n, r) => n + (r.cardsCut ?? 0), 0)}`);
+    lines.push(`requisitioned: packed for a keeper or the stair ${tally(all.flatMap((r) => r.packed ?? []))} (before ${count(all, (r) => r.packed?.length)} expeditions); supplies ${all.reduce((n, r) => n + (r.supplies ?? 0), 0)}; Keen Oil, Sleep Dust or Ward Stone spent (packed or crafted) in ${count(battles, (b) => b.packedUsed?.length)} fights, ${count(battles, (b) => b.packedUsed?.length && b.enemies.some((t) => isKeeper(t) || ENEMY_TYPES[t]?.guardian))} of them a keeper's or the Stair-warden's`);
+    lines.push(`tactics: camped in ${pct(count(done, (r) => r.camped), done.length)} of expeditions; Hearts lifted ${done.reduce((n, r) => n + (r.heartsLifted ?? 0), 0)}; warden doors solved ${done.reduce((n, r) => n + (r.doorsSolved ?? 0), 0)}; cards cut ${done.reduce((n, r) => n + (r.cardsCut ?? 0), 0)}, set aside ${done.reduce((n, r) => n + (r.cardsAside ?? 0), 0)}, carried on return ${done.reduce((n, r) => n + (r.carried?.length ?? 0), 0)}, pouch swaps ${done.reduce((n, r) => n + (r.cardsSwapped ?? 0), 0)}`);
+    lines.push(`leads: found ${done.reduce((n, r) => n + (r.leadsFound ?? 0), 0)}, sites searched ${done.reduce((n, r) => n + (r.leadsSearched ?? 0), 0)} (in ${count(done, (r) => r.leadsSearched > 0)} expeditions); still open at the end ${tally(lasts.map((r) => r.leadsOpen ?? 0))}; lore read at the end ${tally(lasts.map((r) => r.lore ?? 0))}`);
     lines.push(`researched by the end (of ${lasts.length} runs): ${tally(lasts.flatMap((r) => Object.entries(r.research ?? {}).map(([k, v]) => `${k}${v}`)))}`);
     const first = {};
     for (const r of all) for (const p of r.researched ?? []) { const id = p.split(':')[0]; if (p.endsWith(':1')) (first[id] ??= []).push(r.number); }
@@ -217,6 +219,8 @@ function headline(all) {
     ['stair open at the end, % of runs', share(runs, (run) => !!run.at(-1)?.stairOpen)],
     ['expedition the stair opened (median)', mid(runs.map((run) => run.find((r) => r.stairOpen)?.number ?? NaN))],
     ['wonders answered an expedition (mean)', avg(done.map((r) => r.answered ?? 0))],
+    ['lore read at the end (mean of runs)', avg(runs.map((run) => run.at(-1)?.lore ?? NaN))],
+    ['lead sites searched an expedition (mean)', avg(done.map((r) => r.leadsSearched ?? NaN))],
     ['songs known at the end (mean of runs)', avg(runs.map((run) => run.at(-1)?.songs?.length ?? 0))],
   ];
 }

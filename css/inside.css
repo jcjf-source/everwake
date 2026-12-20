@@ -59,8 +59,8 @@
     gap: 0.3rem;
     max-width: none;
   }
-  .app[data-inside] .hud-button--pack, .app[data-inside] .hud-button--pack.hud-button--log { width: 3.1rem; height: var(--row); min-height: 0; padding: 0.1rem; grid-template-rows: 1fr; }
-  .app[data-inside] .hud-button--pack .hud-button__icon, .app[data-inside] .hud-button--pack.hud-button--log .hud-button__icon { width: 2.4rem; height: 2.4rem; }
+  .app[data-inside] .hud-button--pack { width: 3.1rem; height: var(--row); min-height: 0; padding: 0.1rem; grid-template-rows: 1fr; }
+  .app[data-inside] .hud-button--pack .hud-button__icon { width: 2.4rem; height: 2.4rem; }
   .app[data-inside] .hud-button--pack__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .app[data-inside] .hud-log__callout { display: none; }
   /* Healing over the Wake bar's left end, where a thumb finds it. */

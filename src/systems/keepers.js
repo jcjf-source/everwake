@@ -72,6 +72,9 @@ export const crackedSeals = (game) => ASPECT_IDS.filter((a) => !keepersOf(game).
 /** The keeps still held, as the world's own sites: `[{ q, r, … }]` (a keeper's `site` is its ruin's hex). */
 export const keepsHeld = (game) => keepersOf(game).filter((e) => e.health > 0).map((e) => game.world.poiAt(e.site)).filter(Boolean);
 
+/** Only the keepers at their own gates gain Rage, never a borrowed Hollow Coin keeper. */
+export const keeperRage = (game, enemy) => inKeep(enemy) ? sealsBroken(game) * KEEPERS.ragePerSeal : 0;
+
 // ---------------------------------------------------------------- sealed ground
 
 /** Per world: the countries of its keeps, the first keep's first (world/enemyPlacement.js keeperSites). */
@@ -83,6 +86,13 @@ function countriesOfKeeps(world) {
     keepCountries.set(world, list);
   }
   return list;
+}
+
+/** The keeper on initially open ground stays the same however the seals fall. */
+export function unsealedKeeper(game) {
+  if (!game.world?.pass) return null;
+  const first = countriesOfKeeps(game.world)[0];
+  return keepersOf(game).find((k) => game.world.countryAt(k.site) === first) ?? null;
 }
 
 /**
@@ -104,15 +114,24 @@ function sealsBroken(game) {
  */
 export const sealedCountries = (game) => sealedWith(game.world, sealsBroken(game));
 
+function opensAt(c, keeps) {
+  if (!keeps.length || c.tier === 'inner' || c.id === keeps[0]) return 0;
+  return Math.min(c.tier === 'mid' || keeps.includes(c.id) ? SEALED.mid : SEALED.deep, keeps.length);
+}
+
+/** Remaining keeper victories by country, including zero for open ground. */
+export function sealsRemaining(game) {
+  const keeps = countriesOfKeeps(game.world);
+  const won = sealsBroken(game);
+  return new Map(COUNTRIES.map((c) => [c.id, Math.max(0, opensAt(c, keeps) - won)]));
+}
+
 /** The countries of `world` sealed with `won` seals broken (`sealedCountries`'s rule). */
 export function sealedWith(world, won) {
   const keeps = countriesOfKeeps(world);
   const out = new Set();
-  if (!keeps.length) return out;
   for (const c of COUNTRIES) {
-    if (c.tier === 'inner' || c.id === keeps[0]) continue;
-    const opensAt = c.tier === 'mid' || keeps.includes(c.id) ? SEALED.mid : SEALED.deep;
-    if (won < Math.min(opensAt, keeps.length)) out.add(c.id);
+    if (won < opensAt(c, keeps)) out.add(c.id);
   }
   return out;
 }

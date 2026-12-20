@@ -1,0 +1,161 @@
+﻿<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Everwake · Pack studies</title>
+<style>
+@font-face{font-family:Display;src:url(../assets/fonts/Marcellus.woff2)}
+@font-face{font-family:UI;src:url(../assets/fonts/InstrumentSans-Variable.woff2)}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#394146;--gold:#efc78a;--dim:#a7b6bf}
+body{margin:0;background:radial-gradient(ellipse at top,#243035,transparent 70%),#0d1013;color:#ebebe6;font:16px/1.45 UI,sans-serif;min-height:100vh}
+main{width:min(1100px,96%);margin:auto;padding:4vh 0}
+header,nav,.row,.stats,.actions,.piece,footer{display:flex;align-items:center;gap:12px}
+header,footer{justify-content:space-between}
+nav,.stats{flex-wrap:wrap}
+nav{margin:14px 0;gap:6px}
+small,h2{display:block;font:bold 12px/1.5 UI,sans-serif;text-transform:uppercase;letter-spacing:.15em;color:var(--dim)}
+header small,summary{color:var(--gold)}
+button,summary{cursor:pointer}
+button{color:inherit;background:linear-gradient(#292f34,#1a1e23);border:1px solid #465058;border-radius:4px;padding:10px 15px;font:600 16px UI,sans-serif;min-height:44px}
+button:hover,button[aria-pressed=true]{border-color:var(--gold);background:#39312a;color:#ffe2b8}
+button:focus-visible,summary:focus-visible{outline:2px solid white;outline-offset:3px}
+#pack,dialog{background:linear-gradient(130deg,#202529,#14171a);border:1px solid #465158;border-top:2px solid #98abb3;border-radius:6px;padding:24px;box-shadow:0 15px 45px #0006;color:inherit}
+h1,h3{font:normal 34px Display,serif;margin:0}
+h2{display:flex;align-items:center;gap:12px;margin:20px 0 10px}
+h2:after{content:"";height:1px;background:var(--line);flex:1}
+.stats{color:var(--dim);gap:18px;font-size:15px}
+.stats b{color:white;margin-left:4px}
+.grid,.split,.kit,.choices{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+.split{grid-template-columns:1fr 1.25fr}
+.kit{grid-template-columns:repeat(4,1fr)}
+article,.tile,.inset{background:linear-gradient(115deg,#292f34,#1c2024);border:1px solid var(--line);padding:16px;border-radius:5px;min-width:0}
+.tile,.inset{background:#111517;padding:10px}
+.piece{min-width:0;text-align:left;flex:1}
+img{width:62px;height:62px;object-fit:contain;background:radial-gradient(#2b3934,#0a1011);border-radius:5px;flex:none}
+.tile img,.compact img{width:44px;height:44px}
+strong{display:block;color:var(--tone);line-height:1.25;font-size:18px}
+.tile strong,.compact strong{font-size:16px}
+em{font-style:normal;color:var(--dim);font-size:14px}
+.gain,.loss{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:9px 0}
+.gain{color:#9ae0bc}
+.loss{color:#f6ab95}
+.chip{background:#101518aa;border:1px solid #ffffff18;padding:3px 7px;border-radius:4px;font-size:15px;display:inline-flex;align-items:center;gap:5px}
+.chip img{width:23px;height:23px}
+.actions{margin-top:14px;justify-content:space-between}
+.equip{background:linear-gradient(#a34e31,#672c20);border-color:#dc895c;color:#fff6ed;min-width:116px}
+.equip:hover{background:#a84e2b;color:white}
+details{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
+summary{font-size:15px;padding:4px 0}
+p{margin:8px 0;color:#c6d0d4}
+.list{display:grid;gap:8px;align-content:start}
+.list button,.choices button{width:100%;text-align:left}
+.list .piece{margin-bottom:6px}
+.choices button{padding:14px}
+.choices img{width:74px;height:74px}
+.choices .piece{flex-direction:column;text-align:center}
+footer{color:var(--dim);font-size:15px;margin-top:16px}
+dialog{width:min(480px,94vw)}
+dialog::backdrop{background:#04080bc9;backdrop-filter:blur(4px)}
+#notice{color:#9ae0bc}
+.dock{position:sticky;bottom:8px;margin-top:14px;background:#222a2e;border:1px solid #80959c;box-shadow:0 -6px 22px #0005}
+@media(max-width:780px){
+main{padding:12px 0}#pack,dialog{padding:13px}.grid,.split{grid-template-columns:1fr}.kit,nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.kit button{padding:8px}.kit button .piece{flex-direction:column;align-items:start}.grid button .row{flex-wrap:wrap}.grid article .chip img{display:none}
+.stats{gap:8px 12px;font-size:14px}#pack>header{flex-wrap:wrap;gap:4px}
+article{padding:12px}.tile .piece,.choices .piece{gap:6px}.tile .piece{align-items:start;flex-direction:column}
+.choices button,nav button{padding:8px}.choices img{width:50px;height:50px}
+.split .list{grid-template-columns:1fr 1fr}.split .piece{flex-wrap:wrap}
+.split button{padding:8px}.split button img{display:none}.split .tile{grid-column:1/-1}.split .list h2{display:none}
+strong{font-size:16px;overflow-wrap:anywhere}.actions{gap:6px}.equip{min-width:76px;padding:8px}
+}
+</style>
+<main>
+<header><small>Everwake &nbsp; / &nbsp; Pack studies</small><button data-reset>Reset kit</button></header>
+<nav aria-label="Design options"></nav>
+<section id="pack"></section>
+<footer><span id="hint"></span><span role="status" id="notice"></span></footer>
+</main>
+<dialog aria-label="Compare gear"></dialog>
+<script>
+const $ = s=>document.querySelector(s);
+const modes=['A · Inline swap','B · Inspector','C · By slot','D · Quick tray'];
+const hints=['Equip directly on the spare item. Expand either card for specifics.','Select a spare to compare it with your kit.','Choose a worn slot to see its replacement.','Pick a tile to bring up the swap controls.'];
+const gear=[
+ {slot:'Off-hand',name:'Ashen lamplit kite shield',icon:'kiteShield',tone:'#7cbcff',tags:['+1 Burn','Guard boosts block'],cards:['Hold Fast','Bash'],rules:'Apply 1 extra Burn. Guard spends 2 Glow when available for 4 extra block.'},
+ {slot:'Weapon',name:'Hunting knife',icon:'huntingKnife',tags:['Double Cut'],cards:['Slash ×3','Lunge'],rules:'Double Cut costs 2 Glow and strikes twice.'},
+ {slot:'Off-hand',name:'Hallowed ember stone of the wick',icon:'emberStone',tone:'#cd99ff',tags:['1 starting Focus','Guard grants Ward','Glow strike'],cards:['Spark'],rules:'Start with 1 Focus. Guard grants 1 Ward. After your Skill, your next strike this turn deals +1 per Glow held, up to +4.'},
+ {slot:'Weapon',name:'Serrated hatchet',icon:'hatchet',tone:'#82d49a',tags:['+1 Bleed','Fell'],cards:['Hack ×3'],rules:'Apply 1 extra Bleed. Fell costs 3 Glow and strikes with +5 attack.'},
+ {slot:'Armour',name:'Padded jerkin',icon:'paddedJerkin'}, {slot:'Charm',name:'Empty'}
+];
+const effects={'Hold Fast':'2 energy · 10 block',Bash:'1 energy · Strike at −1 attack and Stagger for 1 turn',Spark:'1 energy · 4 spell damage, loud','Slash ×3':'1 energy · Strike at +1 attack',Lunge:'1 energy · Strike and gain 3 block','Hack ×3':'1 energy · Strike and apply 1 Bleed'};
+let mode=0,pick=0,worn=[2,3];
+const spare=i=>gear[worn[i]===i?i+2:i];
+function piece(g){
+ return '<div class="piece" style="--tone:'+(g.tone||'#e1e6e9')+'">'+(g.icon?'<img alt="" src="../assets/icons/'+g.icon+'.webp">':'')+'<div><small>'+g.slot+'</small><strong>'+g.name+'</strong></div></div>';
+}
+function chips(g,cards=true){
+ return [...g.tags,...(cards?g.cards:[])].map(t=>{
+ const id=t[0].toLowerCase()+t.slice(1).replace(' ×3','').replace(' ','');
+ return '<span class="chip">'+(effects[t]?'<img alt="" src="../assets/cards/'+id+'.webp">':'')+t+'</span>';
+ }).join('');
+}
+function rules(g){
+ return '<p><b>'+g.name+'</b><br>'+g.rules+'</p>'+g.cards.map(c=>'<p>'+c+' · '+effects[c]+'</p>').join('');
+}
+function delta(i){
+ return i?'Attack unchanged':worn[0]===2?'Defence 1 → 3':'Defence 3 → 1';
+}
+function equip(i){return '<button class="equip" data-equip="'+i+'" aria-label="Equip '+spare(i).name+'">Equip</button>'}
+function compare(i){
+ const a=spare(i),b=gear[worn[i]];
+ return '<div class="row">'+piece(a)+equip(i)+'</div><div class="actions"><b>'+delta(i)+'</b><em>1 turn</em></div>'+
+ '<div class="gain">+ '+(mode===0?a.cards.join(' · '):chips(a))+'</div><em>Replaces '+b.name+'</em><div class="loss">− '+(mode===0?b.cards.join(' · '):chips(b))+'</div>'+
+ '<details><summary>Effects & card rules</summary>'+(mode===0?'<div class="gain">+ '+chips(a,false)+'</div><div class="loss">− '+chips(b,false)+'</div>':'')+rules(a)+rules(b)+'</details>';
+}
+function draw(msg=''){
+ $('nav').innerHTML=modes.map((m,i)=>'<button data-mode="'+i+'" aria-pressed="'+(mode===i)+'">'+m+'</button>').join('');
+ $('#hint').textContent=hints[mode];
+ $('#notice').textContent=msg;
+ const pair=[0,1],kit=[...worn,4,5].map((id,i)=>mode===2&&i<2?'<button data-slot="'+i+'">'+piece(gear[id])+'<div class="actions">Change →</div></button>':'<div class="tile">'+piece(gear[id])+'</div>').join('');
+ const kitBlock='<h2>Worn kit</h2><div class="kit">'+kit+'</div>';
+ const choices=pair.map(i=>'<button data-pick="'+i+'" aria-pressed="'+(pick===i)+'">'+piece(spare(i))+'<em>'+delta(i)+'</em></button>').join('');
+ let content;
+ if(mode===0)content='<div class="grid">'+pair.map(i=>'<article>'+compare(i)+'</article>').join('')+'</div>';
+ if(mode===1)content='<div class="split"><div class="list">'+choices+'<h2>Currently worn</h2><div class="tile">'+piece(gear[worn[pick]])+'</div></div><article>'+compare(pick)+'</article></div>';
+ if(mode===2)content='<h2>Spare gear · 2</h2><div class="grid">'+pair.map(i=>'<button data-slot="'+i+'"><div class="row">'+piece(spare(i))+'<span>Compare →</span></div></button>').join('')+'</div>';
+ if(mode===3)content='<div class="choices">'+choices+'</div>';
+ $('#pack').innerHTML='<header><h1>Pack</h1><div class="stats"><span>Health <b>28/28</b></span><span>Attack <b>6</b></span><span>Defence <b>'+(worn[0]===2?1:3)+'</b></span><span>Focus <b>3</b></span></div></header>'+
+ (mode===2?kitBlock:'<h2>Spare gear · 2</h2>')+content+(mode===2?'':kitBlock)+
+ '<details><summary>Worn effects & skills</summary>'+worn.map(id=>'<p>'+gear[id].rules+'</p>').join('')+'</details>'+
+ (mode===3?'<article class="dock compact"><div class="row">'+piece(spare(pick))+equip(pick)+'</div><div class="actions"><b>'+delta(pick)+'</b><em>1 turn</em></div><div class="gain">+ '+spare(pick).cards.join(' · ')+'</div><div class="loss">− '+gear[worn[pick]].cards.join(' · ')+'</div><details><summary>Compare effects</summary>'+rules(spare(pick))+rules(gear[worn[pick]])+'</details></article>':'');
+}
+document.addEventListener('click',e=>{
+ const btn=e.target.closest('button');
+ if(!btn)return;
+ const d=btn.dataset,modal=$('dialog');
+ if('slot' in d){
+  pick=+d.slot;
+  modal.innerHTML='<header><small>Change '+gear[pick].slot+'</small><button data-close>Cancel</button></header><h2>Wearing</h2>'+piece(gear[worn[pick]])+'<h2>In pack</h2>'+compare(pick);
+  return modal.showModal();
+ }
+ if('close' in d)return modal.close();
+ let msg='',focus;
+ if('reset' in d){worn=[2,3];pick=0}
+ if('mode' in d){mode=+d.mode;focus='[data-mode="'+mode+'"]'}
+ if('pick' in d){pick=+d.pick;focus='[data-pick="'+pick+'"]'}
+ if('equip' in d){
+  modal.close();
+  pick=+d.equip;
+  msg='Equipped '+spare(pick).name;
+  worn[pick]=gear.indexOf(spare(pick));
+  focus=mode===2?'[data-slot="'+pick+'"]':'[data-equip="'+pick+'"]';
+ }
+ draw(msg);
+ if(focus)$(focus).focus({preventScroll:true});
+});
+draw();
+</script>
+</html>
+
+
+

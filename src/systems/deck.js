@@ -3,17 +3,16 @@
  * it grows.
  *
  * **What it is.** `game.player.deck: { techniques, honed, cut }`:
- *  - `techniques`: the technique cards picked up this expedition (ids, a
- *    card may be held more than once);
+ *  - `techniques`: one entry per copy. A technique can be held once,
+ *    or up to MASTERY.maxCopies times after mastery;
  *  - `honed`: the card ids honed this expedition. Honing is by card, not
  *    by copy: every Slash you hold is Slash+ once Slash is honed;
  *  - `cut`: how many copies of each gear card have been cut,
  *    `{ cardId: n }` (a cut technique is simply taken out of `techniques`).
  * The deck itself is derived: the gear's cards, less the cut, plus the
  * techniques (systems/battle.js runCardsFor), so changing gear in the
- * field changes the deck with it. The run deck never outlasts the
- * expedition, whether it ends in a return or a defeat: a new one starts
- * with only the techniques **mastered** (below) in it.
+ * field changes the deck with it. After a safe return, the player can
+ * take up to MASTERY.returnLimit different unmastered techniques on the next expedition
  * (systems/expedition.js beginExpedition).
  *
  * **How it grows.** Three picks (systems/rewards.js draws them through
@@ -39,8 +38,8 @@
  * a tier the place's distance allows. Kept through defeat, like blueprints.
  * `game.progress.mastered`: the techniques mastered, in the order mastered,
  * MASTERY.most at most, each once. Every expedition's run deck starts with
- * one copy of each (`startingDeck`). This is what a guard beaten leaves you
- * with for good: the deck you set out with grows, expedition by expedition.
+ * the copies chosen at the Insight stone (`game.progress.masteryCopies`,
+ * default one). Extra copies take no places or discipline points.
  * **Proven on the road, mastered at home** (2026-12-18).
  * `game.progress.proven`: the techniques a guard's fall has proven, in the
  * order proven, not yet mastered. The mastery pick after a guard no longer
@@ -77,8 +76,8 @@ import { DIRECTIONS, hexDistance, hexEquals, hexNeighbor } from '../world/hex.js
 export const MIN_DECK = 5;
 /** How many cards may be set aside at once during an expedition. */
 export const ASIDE_MAX = 3;
-/** The most techniques one expedition can hold (a save check; far more than fights allow). */
-export const MAX_TECHNIQUES = 60;
+/** Even a second-nature technique can start with all its copies. */
+export const MAX_TECHNIQUES = TECHNIQUE_IDS.length * MASTERY.maxCopies;
 /** The picks this module draws (data/rewards.js DECK_POOL_IDS names the same three). */
 export const DECK_POOLS = Object.freeze(['technique', 'hone', 'cut', 'master']);
 /** Choices a deck pick offers before relics add to it. */
@@ -149,14 +148,55 @@ export const honedMastery = (game) => (game.progress?.honedMastery ?? []).filter
 /** Is mastered technique `id` honed for good? */
 export const isHonedForGood = (game, id) => honedMastery(game).includes(id);
 
-/** A new expedition's run deck: one copy of each technique mastered, those honed for good already honed. */
-export const startingDeck = (game) => ({ techniques: masteredTechniques(game), honed: honedMastery(game), cut: {} });
+/** Counts default to one, including for masteries in older saves. */
+const validCopies = (n) => Number.isInteger(n) && n >= 1 && n <= MASTERY.maxCopies;
+function startingCopies(game, id) {
+  const n = game.progress?.masteryCopies?.[id];
+  return validCopies(n) ? n : 1;
+}
+
+/** A free change between expeditions. Ranks and disciplines still count distinct masteries. */
+export function setMasteryCopies(game, id, copies) {
+  if (game.expedition?.status === 'active') return { ok: false, reason: 'onExpedition' };
+  if (!isMastered(game, id)) return { ok: false, reason: 'notMastered' };
+  if (!validCopies(copies)) return { ok: false, reason: 'badCopies' };
+  (game.progress.masteryCopies ??= {})[id] = copies;
+  return { ok: true };
+}
+
+/** Each copy shares its technique's permanent hone. */
+export function startingDeck(game) {
+  const techniques = masteredTechniques(game).flatMap((id) => Array(startingCopies(game, id)).fill(id));
+  return { techniques, honed: honedMastery(game), cut: {} };
+}
+
+/** Count the whole deck, including copies temporarily set aside at the Keeper's Hall. */
+export function techniqueCopies(game, id) {
+  let held = 0;
+  for (const card of game.player.deck?.techniques ?? []) if (card === id) held += 1;
+  return held;
+}
+
+export function canTakeTechnique(game, id) {
+  const max = isMastered(game, id) ? MASTERY.maxCopies : 1;
+  return isTechnique(id) && techniqueCopies(game, id) < max;
+}
+
+/** Preview the bonus on the road, then recheck at departure after any new masteries. */
+export function returnOffer(game) {
+  const eligible = game.expedition?.status === 'active' || game.progress?.history?.at(-1)?.outcome === 'returned';
+  const choices = eligible ? [...new Set(game.player.deck?.techniques ?? [])].filter((id) => !isMastered(game, id)) : [];
+  return { choices, limit: Math.min(choices.length, MASTERY.returnLimit) };
+}
 
 /** The techniques proven against a guard and not yet mastered (a copy), in the order proven. */
 export const provenTechniques = (game) => (game.progress?.proven ?? []).filter((id) => !isMastered(game, id));
 
 /** Is technique `id` proven and waiting to be mastered? */
 export const isProven = (game, id) => provenTechniques(game).includes(id);
+
+/** Only a proven technique actually carried on this trip can earn insight at a guard. */
+export const heldProofs = (game) => provenTechniques(game).filter((id) => game.player.deck?.techniques?.includes(id));
 
 /** What mastering technique `id` costs in insight (MASTERY.cost, by its rarity). */
 export const masteryCost = (id) => MASTERY.cost[BATTLE_CARDS[id]?.rarity] ?? MASTERY.cost.common;
@@ -196,16 +236,15 @@ function keepHone(game, id) {
 
 /**
  * What of the run deck does not outlast this expedition: `{ techniques, honed }`,
- * the techniques in it that are not mastered (counted by copy; a second
- * copy of a mastered one counts) and the cards honed in it that are not
- * honed for good. For the report (systems/expedition.js).
+ * the copies beyond the chosen starting deck and the temporary hones.
+ * For the report (systems/expedition.js), before a safe return's choice.
  */
 export function deckLeftBehind(game) {
   const d = game.player.deck ?? emptyDeck();
-  const kept = new Set(masteredTechniques(game));
+  const kept = new Map(masteredTechniques(game).map((id) => [id, startingCopies(game, id)]));
   let techniques = 0;
   for (const id of d.techniques ?? []) {
-    if (kept.has(id)) kept.delete(id); // the one copy that is mastered
+    if (kept.get(id)) kept.set(id, kept.get(id) - 1);
     else techniques += 1;
   }
   const honed = (d.honed ?? []).filter((id) => !isHonedForGood(game, id)).length;
@@ -242,20 +281,21 @@ export function forgetMastery(game, id) {
   if (!v.ok) return v;
   game.progress.mastered = (game.progress.mastered ?? []).filter((x) => x !== id);
   if (Array.isArray(game.progress.proven)) game.progress.proven = game.progress.proven.filter((x) => x !== id);
-  // Its hone and its rank go with it.
+  // Its copies, hone and rank go with it.
+  if (game.progress.masteryCopies) delete game.progress.masteryCopies[id];
   if (Array.isArray(game.progress.honedMastery)) game.progress.honedMastery = game.progress.honedMastery.filter((x) => x !== id);
   if (Array.isArray(game.progress.secondNature)) game.progress.secondNature = game.progress.secondNature.filter((x) => x !== id);
   return { ok: true, event: { type: 'masteryForgotten', technique: id, mastered: game.progress.mastered.length, most: MASTERY.most } };
 }
 
 /**
- * The sanctuary's mastery list: `{ most, mastered: [{ id, honed, check }] }` in the
+ * The sanctuary's mastery list: `{ most, mastered: [{ id, copies, honed, check }] }` in the
  * order mastered (`honed`: it is honed for good; `check`: checkForget's answer).
  */
 export function masteryView(game) {
   return {
     most: MASTERY.most, left: masteryLeft(game), disciplines: disciplinesOf(game),
-    mastered: masteredTechniques(game).map((id) => ({ id, honed: isHonedForGood(game, id), rank: masteryRank(game, id), max: maxRank(id), check: checkForget(game, id) })),
+    mastered: masteredTechniques(game).map((id) => ({ id, copies: startingCopies(game, id), honed: isHonedForGood(game, id), rank: masteryRank(game, id), max: maxRank(id), check: checkForget(game, id) })),
     // Proven against a guard and waiting for insight (`master`: checkMaster's answer; `cost`: what it takes).
     proven: provenTechniques(game).map((id) => ({ id, cost: masteryCost(id), master: checkMaster(game, id), check: checkForget(game, id) })),
   };
@@ -562,7 +602,9 @@ export function drawDeckPick(game, pool, hash, extra = 0, tierIndex = 0, { minRa
     case 'technique': {
       // The last of them is one not yet known, if the ground here has one to show (systems/deck.js discoverable).
       const last = (i) => hash(i + 101);
-      const known = knownTechniques(game);
+      // Apply the cap before sampling, including an elite's guaranteed prize.
+      const available = (id) => canTakeTechnique(game, id);
+      const known = knownTechniques(game).filter(available);
       const builds = deckBuilds(game);
       // The Wake's step: rarer weights, and a look one tier further for the one not yet known.
       const lean = Math.min(2, tierIndex + Math.max(0, rarityStep));
@@ -572,16 +614,16 @@ export function drawDeckPick(game, pool, hash, extra = 0, tierIndex = 0, { minRa
       if (minRarity) {
         const atLeast = (id) => RARITIES.indexOf(BATTLE_CARDS[id].rarity) >= RARITIES.indexOf(minRarity);
         // (Short of the Deep Frontier only a lord's, keeper's or champion's prize is an epic: `mayMeet`.)
-        const prize = learnableTechniques(game, tierIndex).filter((id) => atLeast(id) && mayMeet(id, tierIndex, minRarity));
+        const prize = learnableTechniques(game, tierIndex).filter((id) => available(id) && atLeast(id) && mayMeet(id, tierIndex, minRarity));
         fresh = sampleByRarity(prize.length ? prize : known.filter(atLeast), 1, last, lean, builds);
       }
-      if (!fresh.length) fresh = sampleByRarity(discoverable(game, further).filter((id) => (further === tierIndex || near(id)) && mayMeet(id, tierIndex)), 1, last, lean, builds);
+      if (!fresh.length) fresh = sampleByRarity(discoverable(game, further).filter((id) => available(id) && (further === tierIndex || near(id)) && mayMeet(id, tierIndex)), 1, last, lean, builds);
       return [...sampleByRarity(known.filter((id) => !fresh.includes(id)), n - fresh.length, hash, lean, builds), ...fresh].map((id) => ({ technique: id }));
     }
     case 'hone': return sample(data(honeable(game)), n, hash).map((id) => ({ hone: id }));
     case 'cut': return sample(data(cuttable(game)), n, hash).map((id) => ({ cut: id }));
     case 'master': {
-      // Techniques to master, and one mastered to rank up when there is one (more of those when there are few to master).
+      // Techniques to prove, and one mastered to rank up when there is one (more of those when there are few to prove).
       const ranks = sample(data(rankable(game)), n, (i) => hash(i + 211));
       const fresh = sample(data(masterable(game)), n, hash);
       const take = Math.max(n - Math.min(1, ranks.length), n - ranks.length);
@@ -605,8 +647,11 @@ export function deckChoiceKind(c) {
  * sanctuary for its insight), or `rank` when it ranked a mastered one up.
  */
 export function takeDeckChoice(game, c) {
-  const d = deckOf(game);
   const kind = deckChoiceKind(c);
+  if (kind === 'technique' && !canTakeTechnique(game, c.technique)) throw new RangeError('takeDeckChoice: cannot add another copy of this technique');
+  // Never let a stale choice spend another place or announce a second proof.
+  if (kind === 'master' && deckChoiceProblem(c, game)) throw new RangeError('takeDeckChoice: cannot prove or rank up this technique');
+  const d = deckOf(game);
   const id = c[kind];
   let learned = false;
   let proven = false;
@@ -649,10 +694,13 @@ export function deckChoiceProblem(c, game) {
   const kind = deckChoiceKind(c);
   if (!kind) return 'a pick choice is malformed';
   const id = c[kind];
+  // An older save may be on a technique pick that is now at the cap. The
+  // panel hides those choices and checkPick still blocks stale actions.
   if (kind === 'technique') return isTechnique(id) ? null : 'a pick offers an unknown technique';
+  // Use the same two pools as the draw, including when a technique has several copies.
+  if (kind === 'master') return isTechnique(id) && (masterable(game).includes(id) || rankable(game).includes(id)) ? null : 'a pick offers a technique that can’t be proven or ranked up';
   const cards = deckCards(game);
   if (!(cards[id] > 0)) return 'a pick names a card that is not in the deck';
-  if (kind === 'master') return isTechnique(id) && ((!isMastered(game, id) && masteryLeft(game) > 0) || canRankUp(game, id)) ? null : 'a pick offers a technique that can’t be mastered';
   if (kind === 'hone' && (!canHone(id) || isHoned(game, id))) return 'a pick offers a card that can’t be honed';
   return null;
 }
@@ -701,10 +749,16 @@ export function masteredProblem(list, known, second = []) {
   return null;
 }
 
-/**
- * Problem with a saved list of mastered techniques honed for good, or null: mastered ones (`mastered`) that
- * can be honed, each once. A save from before has none.
- */
+/** Optional per-technique starting counts. Older saves use the default of one. */
+export function masteryCopiesProblem(copies, mastered = []) {
+  if (copies === undefined) return null;
+  if (!copies || typeof copies !== 'object' || Array.isArray(copies)) return 'mastery copies must be an object';
+  for (const [id, n] of Object.entries(copies)) {
+    if (!mastered.includes(id) || !validCopies(n)) return `only mastered techniques may have 1–${MASTERY.maxCopies} starting copies`;
+  }
+  return null;
+}
+
 /** Problem with a saved list of proven techniques (optional: a save from before there were any has none), or null. */
 export function provenProblem(list, known = [], mastered = []) {
   if (list === undefined) return null;

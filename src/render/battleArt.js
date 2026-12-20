@@ -769,6 +769,7 @@ function drawEmblem(ctx, x, y, r, shape, text, fill, { glow = 0, spin = 0, fillT
     ctx.fillText(text, textX, 0.5);
   }
   ctx.restore();
+  return { x, y, halfW, halfH };
 }
 
 /** Outlined text centred at (x, y). */
@@ -805,6 +806,7 @@ function drawLabel(ctx, text, x, y, px, fill, alpha = 1) {
  *   `tops`: what hangs over the picture (topRoomAt); `raises`: how much higher an enemy's mark goes (raisesOf);
  *   `marks`: how plainly the marks over the heads show (0…1);
  *   `unanswered`: the countering enemies that what is shown strikes without being answered.
+ * @returns {Array<{id:number,x:number,y:number,halfW:number,halfH:number}>} Visible intent badges in canvas CSS pixels.
  */
 export function drawBattle(ctx, frame) {
   const { width, height, view, tiles, ground } = frame;
@@ -875,7 +877,7 @@ export function drawBattle(ctx, frame) {
     }, frame.t ?? 0, chamber ? null : frame.weatherState ?? null);
     ctx.clearRect(0, 0, width, height);
     if (view.giant) shadeChamber(ctx, view);
-    if (view.giant?.drop < 1) return;
+    if (view.giant?.drop < 1) return [];
     if (hovered) {
       ctx.beginPath();
       tracePoly(ctx, view, hovered, 0.86);
@@ -929,8 +931,8 @@ export function drawBattle(ctx, frame) {
   /** The marks to draw: gathered, moved apart where two would meet, then drawn. */
   const marks = [];
   let faint = false;
-  const put = (at, r, shape, text, fill, more) => marks.push({ ...at, r, draw: [shape, text, fill, more], faint });
   for (const e of stage?.bare ? [] : spots) {
+    const put = (at, r, shape, text, fill, more) => marks.push({ id: e.id, ...at, r, draw: [shape, text, fill, more], faint });
     const c = projOf(e.at);
     if (view.giant) c.giant = e.type === view.giant.type;
     // (Beside the Stair-warden's head, not over it: the head of that picture is its health. A blow's clear of the hammer it lifts.)
@@ -972,9 +974,11 @@ export function drawBattle(ctx, frame) {
   faint = false;
 
   // Player incoming threat now docks directly onto the Wanderer's HP bar (ui/battlePanel.js), keeping their head uncluttered.
+  const badges = [];
   for (const m of marks) {
     ctx.globalAlpha = (m.faint ? 0.35 : 1) * (frame.marks ?? 1);
-    drawEmblem(ctx, m.x, m.y, m.r, ...m.draw);
+    const bounds = drawEmblem(ctx, m.x, m.y, m.r, ...m.draw);
+    if (ctx.globalAlpha > 0) badges.push({ id: m.id, ...bounds });
   }
   ctx.globalAlpha = 1;
   // Marks sit on the hex's near edge, clear of the plate under it (a tilted hex is shallower on screen).
@@ -1015,7 +1019,7 @@ export function drawBattle(ctx, frame) {
 
   // What just happened: figures lit as they are struck, impact bursts, and numbers that rise and fade.
   const fx = frame.fx;
-  if (!fx) return;
+  if (!fx) return badges;
   for (const f of fx.flashes) {
     const at = hexOf(f.who);
     if (!at) continue;
@@ -1048,4 +1052,5 @@ export function drawBattle(ctx, frame) {
     const most = /^[−+]?\d+$/.test(f.text) ? 44 + 44 * (f.size ?? (f.heavy ? 0.5 : 0)) : f.heavy ? 34 : 27;
     drawLabel(ctx, f.text, x, y, Math.min(most, Math.max(f.heavy ? 18 : 14, s * scale)) * pop, tone, alpha);
   }
+  return badges;
 }

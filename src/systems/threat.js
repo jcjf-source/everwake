@@ -64,7 +64,7 @@ import { AFFIXES } from '../data/elites.js';
 import { CHARGE_BONUS, playerStats } from './combat.js';
 import { enemyAttackOf, inPack } from './bands.js';
 import { packOf } from './enemies.js';
-import { crackedSeals, sealedFoe } from './keepers.js';
+import { crackedSeals, keeperRage, sealedFoe } from './keepers.js';
 import { SEALED } from '../data/expeditionTuning.js';
 import { deckCards } from './deck.js';
 import { battleRulesOf } from './battleFlow.js';
@@ -338,7 +338,12 @@ export function threatOf(game, enemy) {
   // The build as a fight would be given it: the run deck, what is honed, and the rules of gear, relics and the ground stood on.
   const build = { cards: deckCards(game), honed: p.deck?.honed ?? [], rules: battleRulesOf(game), focus };
   const you = { health: p.health, attack, defense, techniques: p.deck?.techniques?.length ?? 0, build };
-  const foeOf = (e) => ({ type: e.type, health: e.health, maxHealth: e.maxHealth, attack: enemyAttackOf(game, e), affixes: e.elite ?? [], ...(ENEMY_TYPES[e.type].guardian ? { cracked: crackedSeals(game) } : {}), ...(sealedFoe(game, e) ? { sealed: true } : {}) });
+  const foeOf = (e) => ({
+    type: e.type, health: e.health, maxHealth: e.maxHealth,
+    attack: enemyAttackOf(game, e) + keeperRage(game, e), affixes: e.elite ?? [],
+    ...(ENEMY_TYPES[e.type].guardian ? { cracked: crackedSeals(game) } : {}),
+    ...(sealedFoe(game, e) ? { sealed: true } : {}),
+  });
   const pack = inPack(enemy) && game.enemies ? packOf(game, enemy) : [enemy];
   return threatWord(packScore(you, (pack.length ? pack : [enemy]).map(foeOf)));
 }

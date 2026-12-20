@@ -5,6 +5,9 @@
  */
 import { relicDef } from '../data/relics.js';
 
+export const RELIC_RARITY = 'epic';
+export const RELIC_LABEL = 'Epic relic';
+
 /** A relic's name ("Hollow Coin"), or a readable form of an unknown id. */
 export const relicName = (id) => relicDef(id)?.name ?? String(id);
 
