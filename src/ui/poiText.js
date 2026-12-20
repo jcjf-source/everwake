@@ -162,7 +162,7 @@ export function guardShort(s) {
 }
 
 /** The mastery tag on a held site's card, and what it opens to. */
-export const MASTERY_TAG = { text: 'Prove a technique', about: 'Beat the guard to reserve a card from your deck for free. Master it at the Insight stone to choose 1–3 starting copies. A mastered card can rank up instead.' };
+export const MASTERY_TAG = { text: 'Prove a technique', about: 'Beat the guard to prove a card from your deck. Even if you fall, you can master it at the Sanctuary’s Insight stone. A mastered card can rank up instead.' };
 const RANK_TAG = { text: 'Rank up a technique', about: 'All mastery places are taken. Beat the guard to upgrade a mastered technique for free.' };
 
 /** Suffix for a readout about a hex: "" or " · <poi>". */

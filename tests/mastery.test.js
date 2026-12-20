@@ -114,9 +114,10 @@ test('beating a site’s guard: the technique pick, then a mastery pick from the
   // The panel says what it is, in words.
   const view = eventText.pickView(offer, { known: () => false, charges: () => 0, pouchFull: false, honed: () => false });
   assert.equal(view.title, 'Prove a technique');
-  assert.match(view.text, /Master it at the Insight stone.*1–3 starting copies/);
+  assert.match(view.text, /master it at the Sanctuary’s Insight stone even if you fall/);
   assert.match(view.choices[0].text, /^Prove /);
-  assert.match(view.text, /reserves a place for free.*even if you fall/);
+  assert.match(view.text, /choose 1–3 starting copies/);
+  assert.deepEqual(eventText.pickView(offer, pickContextOf(game)).summary, ['Mastery slots used · 0/8']);
   assert.equal(view.choices[0].detail, `Master later for ${masteryCost(took)} insight`);
   assert.match(view.choices[0].label, /Master it at the Insight stone for \d+ insight, and it starts in your deck on every expedition\./);
   assert.equal(view.choices[0].face.tag, 'Prove');
@@ -190,8 +191,8 @@ test('a road copy shows its status and never offers the same proof again, even a
   assert.deepEqual(offer.choices, [{ master: 'pressOn' }, { master: 'findGap' }, { proofInsight: 'rend' }]);
   const mastery = eventText.pickView(offer, pickContextOf(saved.game));
   assert.equal(mastery.title, 'Choose a guard reward');
-  assert.deepEqual(mastery.summary, ['2 of 8 places used', 'Already proven · Rend']);
-  assert.match(mastery.choices[0].label, /Places 2 → 3 of 8/);
+  assert.deepEqual(mastery.summary, ['Mastery slots used · 2/8', 'Already proven · Rend']);
+  assert.match(mastery.choices[0].label, /Mastery slots used 2 → 3 of 8/);
   assert.equal(mastery.choices[1].face.tag, 'Rank up · I → II');
   assert.match(mastery.choices[1].detail, /honed every expedition/);
   pick(turns, saved.game, 0);
@@ -278,7 +279,7 @@ test('a guard with only proven copies offers insight once, and a mastered copy a
   assert.equal(next.choices[0].face.tag, 'Rank up · II → III');
   takeDeckChoice(game, { master: 'findGap' });
   const fresh = eventText.pickView({ pool: 'master', choices: [{ master: 'pressOn' }] }, pickContextOf(game));
-  assert.match(fresh.choices[0].label, /Places 1 → 2 of 8/, 'second nature takes no place');
+  assert.match(fresh.choices[0].label, /Mastery slots used 1 → 2 of 8/, 'second nature takes no place');
 });
 
 test('mastery can be declined, and taking no technique with an empty deck leaves nothing to master', () => {

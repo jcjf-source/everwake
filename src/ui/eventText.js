@@ -432,7 +432,7 @@ export const POOL_TEXT = Object.freeze({
   technique: 'Take one copy for this expedition only. You can hold one of each technique, or up to three once mastered.',
   hone: 'Hone one card for this expedition: every copy plays better.',
   cut: 'Cut one card for this expedition: what matters comes round sooner.',
-  master: 'Proving a card reserves a place for free, even if you fall. Master it at the Insight stone to choose 1–3 starting copies.',
+  master: `Once you prove a card, you can master it at the Sanctuary’s Insight stone even if you fall. Mastering it lets you choose 1–${MASTERY.maxCopies} starting copies.`,
 });
 
 /** What the trade (a `cut` pick with `trade`) asks first, and what it says above its cards once one is to go. */
@@ -553,7 +553,7 @@ export function choiceText(c, ctx) {
     }
     // Proven techniques already take a place. Second nature takes none.
     const left = ctx.masteryLeft?.();
-    const places = left !== undefined ? ` Places ${MASTERY.most - left} → ${MASTERY.most - left + 1} of ${MASTERY.most}.` : '';
+    const places = left !== undefined ? ` Mastery slots used ${MASTERY.most - left} → ${MASTERY.most - left + 1} of ${MASTERY.most}.` : '';
     const cost = MASTERY.cost[def?.rarity] ?? MASTERY.cost.common;
     return { text: `Prove ${cardName(c.master)}`, note: `Master later for ${cost} insight`, detail: `Master it at the Insight stone for ${cost} insight, and it starts in your deck on every expedition.${places}` };
   }
@@ -626,7 +626,7 @@ function masteryPrompt(choices, ctx) {
   const insight = choices.some((c) => c.face.kind === 'proofInsight');
   const left = ctx.masteryLeft?.();
   const summary = [
-    left !== undefined ? `${MASTERY.most - left} of ${MASTERY.most} places used` : null,
+    left !== undefined ? `Mastery slots used · ${MASTERY.most - left}/${MASTERY.most}` : null,
     ctx.proven?.length ? `Already proven · ${ctx.proven.map(cardName).join(', ')}` : null,
   ].filter(Boolean);
   if (insight) return {
