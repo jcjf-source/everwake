@@ -92,7 +92,7 @@ export const describeEnemyHex = (label, enemy, intent, threat = null, spoils = n
   `${label} · ${describeEnemy(enemy, intent, threat, pouch)} · ${ENEMY_TYPES[enemy.type].behaviour}${enemy.site ? ` · ${GUARD_NOTE}` : ''}${rankOf(enemy.elite) ? ` · ${describeRank(enemy.elite)}` : ''}${sealed ? ` · ${SEALED_NOTE}` : ''}${spoils && !enemy.site ? ` · ${SPOILS_TEXT[spoils]}` : ''}`;
 
 /** What a site's guard is, told when it is looked at. */
-export const GUARD_NOTE = 'It holds the place beside it and will not leave it: the fight is yours to start. Beat it and you prove a technique, to master at the Insight stone.';
+export const GUARD_NOTE = 'It holds the place beside it and will not leave. Beat it to prove a technique for the Insight stone or rank up a mastered one.';
 
 const the = theEnemy;
 const The = TheEnemy;

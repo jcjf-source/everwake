@@ -67,7 +67,7 @@ export const describeMasteryHeading = (count, most, view = null) => {
   const taken = most - view.left;
   const waiting = (view.proven ?? []).length;
   const second = view.mastered.length - (taken - waiting);
-  return `Mastered · ${taken} of ${most} places${waiting > 0 ? ` · ${waiting} proven, waiting` : ''}${second > 0 ? ` · ${second} second nature` : ''}`;
+  return `Mastery · ${taken} of ${most} places${waiting > 0 ? ` · ${waiting} proven, waiting` : ''}${second > 0 ? ` · ${second} second nature` : ''}`;
 };
 
 const RANK = ['', 'I', 'II', 'III'];
@@ -87,7 +87,7 @@ export const DISCIPLINE_TEXT = Object.freeze({
 });
 
 /** What the sanctuary says when nothing is mastered. */
-export const NO_MASTERY = 'Nothing mastered yet. Beat the guard of a site and you prove a technique from your deck. Master it here for insight, and it starts in your deck on every expedition.';
+export const NO_MASTERY = 'Beat a site’s guard and choose a technique to prove. It will wait here even if you fall.';
 
 /** Show the cost and rules of the honed card before spending insight. */
 function honeButton(m) {
@@ -163,7 +163,9 @@ function masteredRows(view, armed = null) {
 }
 
 /** What pressing Forget once says: it must be pressed again. */
-export const describeForgetArmed = (id) => `Forget ${battleCardDef(id)?.name ?? id}? It will no longer start in your deck, and the place must be earned back from a guard. Press again to forget it.`;
+export const describeForgetArmed = (id, proven = false) => proven
+  ? `Let ${battleCardDef(id)?.name ?? id} go? This frees its place. You’ll need to prove it again before you can master it. Press again to let it go.`
+  : `Forget ${battleCardDef(id)?.name ?? id}? It will no longer start in your deck, and the place must be earned back from a guard. Press again to forget it.`;
 
 /** A `masteryForgotten` event as a sentence. */
 export const describeForgotten = (e) => `You let ${battleCardDef(e.technique)?.name ?? e.technique} go · ${e.mastered} of ${e.most} mastered: beat a guard to prove another`;

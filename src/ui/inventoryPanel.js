@@ -63,7 +63,7 @@ const BUILD_WORD = Object.freeze({
 });
 
 /** A compact parchment card chip with real .webp card thumbnail and art-kind stripe. */
-function cardChip(id, { count = 1, honed = false, diff = null, mastered = false, charges = null, kind = null, title = '', aside = null, locked = false } = {}) {
+function cardChip(id, { count = 1, honed = false, diff = null, mastered = false, proven = false, charges = null, kind = null, title = '', aside = null, locked = false } = {}) {
   const face = cardFaceOf(id, { honed, kind, charges });
   const def = cardAs(id, honed);
   const chip = document.createElement('button');
@@ -81,6 +81,7 @@ function cardChip(id, { count = 1, honed = false, diff = null, mastered = false,
   if (charges !== null && charges !== undefined) chip.dataset.cardCharges = String(charges);
   if (kind) chip.dataset.cardKind = kind;
   if (mastered) chip.dataset.cardMastered = 'true';
+  if (proven) chip.dataset.cardProven = 'true';
   if (diff) chip.dataset.cardDiff = diff;
   if (aside === 'deck') chip.dataset.asideAction = 'set';
   if (aside === 'tray') chip.dataset.asideAction = 'back';
@@ -90,7 +91,8 @@ function cardChip(id, { count = 1, honed = false, diff = null, mastered = false,
     : aside === 'tray' ? (locked ? 'Set aside locked here.' : 'Tap to bring back.')
       : aside === 'cut' ? 'Cut for this expedition.'
         : 'Tap or hover to view card.';
-  chip.setAttribute('aria-label', `${def?.name ?? id}${count > 1 ? ` ×${count}` : ''}${charges !== null && charges !== undefined ? `, ${charges} uses` : ''}. ${actionHint}`);
+  const status = proven ? 'Proven. Master at the Insight stone. ' : mastered ? 'Mastered. ' : '';
+  chip.setAttribute('aria-label', `${def?.name ?? id}${count > 1 ? ` ×${count}` : ''}${charges !== null && charges !== undefined ? `, ${charges} uses` : ''}. ${status}${actionHint}`);
   if (title) chip.title = title;
 
   chip.append(part('pack-chip__stripe'));
@@ -226,6 +228,7 @@ export function createInventoryPanel(el, handlers) {
 
     const tags = [];
     if (chip.dataset.cardMastered === 'true') tags.push({ cls: 'pack-card-pop__tag--gold', text: 'Mastered' });
+    if (chip.dataset.cardProven === 'true') tags.push({ cls: 'pack-card-pop__tag--gold', text: 'Proven · Master at the Insight stone' });
     if (chip.dataset.cardDiff === 'add') tags.push({ cls: 'pack-card-pop__tag--add', text: 'Added by swap' });
     if (chip.dataset.cardDiff === 'rem') tags.push({ cls: 'pack-card-pop__tag--rem', text: 'Removed by swap' });
     if (chip.dataset.cardCut === 'true') tags.push({ cls: 'pack-card-pop__tag--rem', text: 'Cut this expedition' });
@@ -729,35 +732,27 @@ export function createInventoryPanel(el, handlers) {
         groups.append(g);
       }
 
-      // Expedition & mastered techniques.
-      const masteredTechs = v.deck.filter((c) => c.kind === 'technique' && c.mastered);
-      const foundTechs = v.deck.filter((c) => c.kind === 'technique' && !c.mastered);
-      if (masteredTechs.length > 0) {
+      // Proof survives the expedition. Only mastery gives a starting copy.
+      const techniques = v.deck.filter((c) => c.kind === 'technique');
+      const mastered = techniques.filter((c) => c.mastered);
+      const proven = techniques.filter((c) => c.proven);
+      const found = techniques.filter((c) => !c.mastered && !c.proven);
+      for (const [cards, name, note] of [
+        [mastered, 'Mastered', 'starts every expedition'],
+        [proven, 'Proven', 'master at the Insight stone'],
+        [found, mastered.length || proven.length ? 'Found' : 'Techniques', 'this expedition only'],
+      ]) {
+        if (!cards.length) continue;
         const g = document.createElement('div');
         g.className = 'pack-deck__group';
         const lbl = document.createElement('div');
         lbl.className = 'pack-deck__label';
-        lbl.append(document.createTextNode('Mastered '), part('pack-deck__sub', 'starts every expedition'));
+        lbl.append(document.createTextNode(`${name} `), part(cards === found ? 'pack-deck__sub pack-deck__sub--run' : 'pack-deck__sub', note));
         g.append(lbl);
         const row = document.createElement('div');
         row.className = 'pack-deck__chips';
-        for (const c of masteredTechs) {
-          row.append(cardChip(c.id, { count: c.count, honed: c.honed, mastered: true, title: rowsById.get(c.id)?.detail, aside: chipMode, locked }));
-        }
-        g.append(row);
-        groups.append(g);
-      }
-      if (foundTechs.length > 0) {
-        const g = document.createElement('div');
-        g.className = 'pack-deck__group';
-        const lbl = document.createElement('div');
-        lbl.className = 'pack-deck__label';
-        lbl.append(document.createTextNode(masteredTechs.length ? 'Found ' : 'Techniques '), part('pack-deck__sub pack-deck__sub--run', 'this expedition only'));
-        g.append(lbl);
-        const row = document.createElement('div');
-        row.className = 'pack-deck__chips';
-        for (const c of foundTechs) {
-          row.append(cardChip(c.id, { count: c.count, honed: c.honed, mastered: false, title: rowsById.get(c.id)?.detail, aside: chipMode, locked }));
+        for (const c of cards) {
+          row.append(cardChip(c.id, { ...c, title: rowsById.get(c.id)?.detail, aside: chipMode, locked }));
         }
         g.append(row);
         groups.append(g);
@@ -814,7 +809,9 @@ export function createInventoryPanel(el, handlers) {
             slotEl.textContent = locked ? '—' : 'Empty';
           } else {
             const live = deckMap.get(id);
-            slotEl.append(cardChip(id, { honed: !!live?.honed, mastered: !!live?.mastered, aside: 'tray', locked }));
+            const proven = v.proven?.includes(id);
+            slotEl.append(cardChip(id, { honed: !!live?.honed, mastered: !!live?.mastered, proven, aside: 'tray', locked }));
+            if (proven) slotEl.append(part('pack-chip__tag', 'Proven'));
           }
           slotsEl.append(slotEl);
         }

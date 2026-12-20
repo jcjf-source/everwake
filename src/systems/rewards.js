@@ -20,7 +20,7 @@
  * Pure apart from what taking a choice gives. Simulation only (no DOM).
  */
 import { REWARD_POOLS, DECK_POOL_IDS, isRelicEntry } from '../data/rewards.js';
-import { drawDeckPick, deckChoiceKind, takeDeckChoice, isHoned, isMastered, masteryRank, deckCards, deckSize, deckBuilds, masteryLeft, masteredTechniques, masteryCost } from './deck.js';
+import { drawDeckPick, deckChoiceKind, takeDeckChoice, isHoned, isMastered, masteryRank, deckCards, deckSize, deckBuilds, masteryLeft, provenTechniques, masteryCost } from './deck.js';
 import { pickWeighted, lootKind } from '../data/items.js';
 import { resolveGear } from '../data/gearLoot.js';
 import { takeItems, packFullEvent, countOf } from './inventory.js';
@@ -83,9 +83,8 @@ export function drawPick(game, poolId, tier, hash, opts = {}) {
 /**
  * What the pick panel needs to know to show choices truthfully
  * (ui/eventText.js pickView): which relics' catches are known, how many
- * charges a card taken now would have (an Ember Tooth adds one), and
- * whether the pouch is full (a card taken would be left behind).
- * @returns {{ known: (id: string) => boolean, charges: (id: string) => number, pouchFull: boolean, honed: (id: string) => boolean }}
+ * charges a card taken now would have, whether the pouch is full, and
+ * which techniques are proven, mastered or honed.
  */
 export function pickContextOf(game) {
   const known = new Set(game.progress?.knownRelics ?? []);
@@ -94,7 +93,8 @@ export function pickContextOf(game) {
     charges: (id) => fullChargesOf(game, id),
     pouchFull: (game.player.pouch ?? []).length >= pouchCapacityOf(game),
     honed: (id) => isHoned(game, id),
-    // Mastery (systems/deck.js): a hone on a mastered technique is kept for good.
+    // Proven cards wait for insight at home. A road copy of one is still a legal technique pick.
+    proven: provenTechniques(game),
     mastered: (id) => isMastered(game, id),
     // Mastery ranks: the rank a mastered technique is at (0 when not mastered).
     rank: (id) => masteryRank(game, id),
@@ -103,7 +103,6 @@ export function pickContextOf(game) {
     deckSize: () => deckSize(game),
     copies: (id) => deckCards(game)[id] ?? 0,
     builds: () => deckBuilds(game),
-    masteredCount: () => masteredTechniques(game).length,
     masteryLeft: () => masteryLeft(game),
     carried: (id) => (game.player.inventory ? countOf(game.player.inventory, id) : 0),
   };

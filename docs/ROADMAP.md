@@ -375,6 +375,9 @@ Started from play: the wanderer is very strong early, the cave and ruin loop of 
 ## Card previews at the Insight stone (2026-12-20)
 - [x] Show each proven and mastered technique as a thumbnail. Show the full card on hover or keyboard focus and let a tap open it without spending insight.
 
+## Clarity when proving techniques (2026-12-20)
+- [x] Distinguish an expedition copy from a proof and a rank-up. Show proven cards and their next step at the Insight stone. Prevent repeat proofs, including when resuming a reward.
+
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.
 2. Work only on the selected task and its necessary dependencies. If a dependency is missing, stop and report it rather than building unrelated features.

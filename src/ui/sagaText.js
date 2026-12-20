@@ -24,7 +24,7 @@ export const STONES = Object.freeze({
     name: 'The Blade-stone',
     deed: 'Beat the guard of a site',
     lit: 'Something that held its ground no longer does.',
-    how: 'About half the sites are held by a guard. Win, and you master one technique for good.',
+    how: 'Beat a guard to prove a technique from your deck. Master it at the Insight stone to start every expedition with it.',
   }),
   seal1: Object.freeze({
     name: 'The First Seal',

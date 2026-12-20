@@ -1022,9 +1022,10 @@ export function createSanctuaryPanel(el, handlers) {
   let armed = null;
   const masteryPreview = el.mastery && createMasteryPreview(el.dialog, el.stationBody);
   if (el.mastery) {
+    const forgetPrompt = (id) => describeForgetArmed(id, !!el.mastery.querySelector(`button[data-key="master:${id}"]`));
     function disarmForget() {
       if (armed === null) return;
-      if (el.message.textContent === describeForgetArmed(armed)) el.message.textContent = '';
+      if (el.message.textContent === forgetPrompt(armed)) el.message.textContent = '';
       armed = null;
       renderMastery(handlers.view());
     }
@@ -1057,7 +1058,7 @@ export function createSanctuaryPanel(el, handlers) {
       }
       if (armed !== id) {
         armed = id;
-        el.message.textContent = describeForgetArmed(id);
+        el.message.textContent = forgetPrompt(id);
         render();
         el.mastery.querySelector(`button[data-key="forget:${id}"]`)?.focus();
         return;
