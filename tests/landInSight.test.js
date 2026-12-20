@@ -10,6 +10,46 @@ import { createTiltView } from '../src/render/tiltView.js';
 import { glClipMatrix } from '../src/render/glCamera.js';
 import { BASE_HEX_SIZE } from '../src/render/camera.js';
 import { Pool, shadowsOf } from '../src/render/glKit.js';
+import { createFigures } from '../src/render/glFigures.js';
+
+test('a change in optical centre or lens invalidates the visibility bounds', () => {
+  const sight = createSight(0);
+  const v = createTiltView({ x: 0, y: 0, zoom: 1 }, 390, 844);
+  assert.equal(sight.aim(v), true);
+  assert.equal(sight.aim(v), false);
+  v.cy += 10;
+  assert.equal(sight.aim(v), true);
+  v.lens = { foot: 500, convergence: 0.001 };
+  assert.equal(sight.aim(v), true);
+  v.lens.foot++;
+  assert.equal(sight.aim(v), true);
+});
+
+test('a pan changes the scenery in view while its shadows keep the full set of casters', () => {
+  const scene = new THREE.Scene();
+  const figures = createFigures(scene, {});
+  const view = (x) => createTiltView({ x: x * BASE_HEX_SIZE, y: 0, zoom: 1 }, 390, 844);
+  const at = (x) => ({ key: 'sanctuary', x, y: 0, z: 0, turn: 0, bright: 1, lit: 1, veil: 0 });
+  const list = [at(0), at(60)];
+  const fill = (x) => figures.fill(list, null, 0.4, view(x));
+  assert.equal(fill(0), true);
+  const [pool] = figures.casters;
+  assert.equal(pool.caster.count, 2);
+  assert.equal(pool.mesh.count, 1);
+  assert.equal(pool.mesh.instanceMatrix.array[12], 0);
+  assert.equal(fill(60), false);
+  assert.equal(pool.mesh.instanceMatrix.array[12], 60);
+  assert.equal(fill(30), false);
+  assert.equal(pool.mesh.visible, false);
+  assert.equal(pool.caster.count, 2);
+  list[0].x++;
+  assert.equal(fill(30), true);
+  list.pop();
+  assert.equal(fill(30), true);
+  list.length = 0;
+  assert.equal(fill(30), true);
+  assert.equal(pool.caster.count, 0);
+});
 
 /** Dice with no memory of the day: the same throws every run. */
 function dice(seed) {

@@ -51,7 +51,7 @@ export function createReturnPicker(dialog, depart) {
       return button;
     }));
     update(limit);
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
     cards.scrollTop = 0;
   };
 }

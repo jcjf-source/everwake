@@ -3,7 +3,7 @@
  * The grid only answers "which hexes exist"; terrain comes from
  * world/worldGen.js via world/world.js.
  */
-import { hex, hexDistance, hexesInRange } from './hex.js';
+import { hex, inHexGrid, hexesInRange } from './hex.js';
 
 const ORIGIN = Object.freeze(hex(0, 0));
 
@@ -18,7 +18,7 @@ export function createHexGrid(radius) {
     cells,
     /** @param {{ q: number, r: number } | null | undefined} h */
     has(h) {
-      return !!h && Number.isInteger(h.q) && Number.isInteger(h.r) && hexDistance(h, ORIGIN) <= radius;
+      return inHexGrid(h, radius);
     },
   });
 }

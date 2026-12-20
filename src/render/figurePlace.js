@@ -542,7 +542,8 @@ export function mapFigures(frame) {
   const groundY = (h) => view.heightAt(h) / BASE_HEX_SIZE;
   const figures = [];
   const clearings = [];
-  const keys = (list) => new Set((list ?? []).map((x) => `${x.q},${x.r}`));
+  const key = (h) => h.q * 65536 + h.r;
+  const keys = (list) => new Set((list ?? []).map(key));
   const gatherable = keys(frame.gatherable);
   const usable = keys(frame.usable);
   const graves = at.sites && frame.leads?.remains?.length ? keys(frame.leads.remains) : null;
@@ -553,7 +554,7 @@ export function mapFigures(frame) {
     const st = stateAt(h);
     if (st === FOG.UNKNOWN) continue;
     const veil = st === FOG.REMEMBERED ? REMEMBERED_VEIL : 0;
-    if (graves?.has(`${h.q},${h.r}`)) {
+    if (graves?.has(key(h))) {
       const w = remainsWorld(view, h);
       figures.push({ key: 'remains', ...w, turn: 0, veil, lit: 1, bright: 1.08, ghost: true });
       clearings.push({ at: h, x: w.x, z: w.z, radius: 0.36 });
@@ -578,7 +579,7 @@ export function mapFigures(frame) {
     const nm = n ? nodeModel(n) : null;
     if (nm) {
       const w = nodeWorld(view, h);
-      figures.push(reach({ key: nm.key, x: w.x, y: w.y, z: w.z, turn: hashCoords(h.q, h.r, 307) * Math.PI * 2, veil, lit: 1, bright: nm.dim ? 0.6 : 1, ghost: false }, gatherable.has(`${h.q},${h.r}`)));
+      figures.push(reach({ key: nm.key, x: w.x, y: w.y, z: w.z, turn: hashCoords(h.q, h.r, 307) * Math.PI * 2, veil, lit: 1, bright: nm.dim ? 0.6 : 1, ghost: false }, gatherable.has(key(h))));
       clearings.push({ at: h, x: w.x, z: w.z, radius: NODE_CLEARING });
     }
     const p = at.sites && frame.poiAt ? frame.poiAt(h) : null;
@@ -598,7 +599,7 @@ export function mapFigures(frame) {
         });
       }
     }
-    figures.push(reach({ key: m.key, x: w.x, y: w.y, z: w.z, turn, veil, lit: m.lit, bright: m.dim ? 0.62 : m.glow ?? 1, ghost: false, ...worn, ...(gate ? { scale: size } : {}) }, usable.has(`${h.q},${h.r}`)));
+    figures.push(reach({ key: m.key, x: w.x, y: w.y, z: w.z, turn, veil, lit: m.lit, bright: m.dim ? 0.62 : m.glow ?? 1, ghost: false, ...worn, ...(gate ? { scale: size } : {}) }, usable.has(key(h))));
     clearings.push({ at: h, x: w.x, z: w.z, radius: m.centred ? 1 : m.great ? SITE_CLEARING * 1.4 : SITE_CLEARING });
     if (m.landmark) {
       // It is to be seen: nothing tall grows about it, for a way out on every side.
@@ -623,12 +624,12 @@ export function mapFigures(frame) {
   }
 
   if (at.sites && frame.wonders?.grounds.length) {
-    const drawn = keys(cells);
     const angle = view.angle ?? 0;
     const cs = Math.cos(angle);
     const sn = Math.sin(angle);
     for (const w of frame.wonders.grounds) {
-      if (!w.known || !drawn.has(w.id)) continue;
+      // There are only a few wonders. Avoid creating a string and a Set entry for every tile.
+      if (!w.known || !cells.some((h) => hexEquals(h, w.at))) continue;
       const origin = hexWorld(w.at);
       const n = w.panes ? 2 : 1;
       for (const h of [w.at, ...around(w.at, n)]) {

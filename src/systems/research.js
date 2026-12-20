@@ -96,7 +96,13 @@ export function doResearch(game, id) {
 /** The studies open now: relics carried with an unknown catch, then samples of kinds not yet studied (`{ relic } | { sample }`). */
 export function studiesOf(game) {
   const out = [];
-  for (const r of game.player.relics ?? []) if (!isRelicKnown(game, r.id)) out.push({ relic: r.id });
+  const seen = new Set();
+  for (const r of game.player.relics ?? []) {
+    if (!seen.has(r.id) && !isRelicKnown(game, r.id)) {
+      seen.add(r.id);
+      out.push({ relic: r.id });
+    }
+  }
   for (const [kind, item] of Object.entries(SAMPLES)) {
     if (countOf(game.player.inventory, item) > 0 && !isStudied(game, kind)) out.push({ sample: item });
   }

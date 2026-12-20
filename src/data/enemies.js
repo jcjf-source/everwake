@@ -76,6 +76,11 @@
  *   it has lost since, `hurt`, counts), and no block is kept against it (a
  *   Standing Stone's `keepBlock`). A guardian's: a deck that hits like a
  *   landslide still has to outlast it.
+ * - unbowedRage (optional, with `unbowed`): the first time in a round it is
+ *   held to its `unbowed`, it digs in for this much more attack for the
+ *   rest of the fight. A keeper's: a deck that never reaches the cap meets
+ *   the keeper as it was, one that hits like a landslide meets a keeper
+ *   that hits harder each round it is held.
  * - staged (optional, with `phases`): the names of its phases, the first
  *   included. No phase of a staged enemy can be skipped: harm that would carry
  *   it past a threshold stops there. Crossing one it reels: what it showed is
@@ -357,6 +362,7 @@ export function validateEnemyType(d, sightRadius = 4) {
     }
   }
   if (d.unbowed !== undefined && (!Number.isSafeInteger(d.unbowed) || d.unbowed < 1 || d.unbowed > 99)) p.push(`${d.id}: unbowed must be a whole number from 1 to 99`);
+  if (d.unbowedRage !== undefined && (d.unbowed === undefined || !Number.isSafeInteger(d.unbowedRage) || d.unbowedRage < 1 || d.unbowedRage > 9)) p.push(`${d.id}: unbowedRage must be a whole number from 1 to 9, with unbowed`);
   if (d.staged !== undefined && (!Array.isArray(d.staged) || d.staged.length !== (d.phases?.length ?? 0) + 1 || d.staged.length < 2 || d.staged.some((n) => typeof n !== 'string' || !n))) p.push(`${d.id}: staged must name each of its phases`);
   if (d.trait !== undefined) {
     const t = d.trait;

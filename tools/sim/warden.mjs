@@ -37,7 +37,8 @@ const healthTimes = arg('--health', 1);
 const attackMore = arg('--attack', 0);
 
 const recs = JSON.parse(readFileSync(file, 'utf8'));
-const arrivals = recs.flatMap((r) => r.battles.filter((b) => b.arrival).map((b) => ({ strategy: r.strategy, seed: r.seed, number: r.number, wake: b.wake, ...b.arrival })));
+// (Keepers' fights record an arrival too: tools/sim/keepers.mjs plays those.)
+const arrivals = recs.flatMap((r) => r.battles.filter((b) => b.arrival?.enemies.some((e) => ENEMY_TYPES[e.type]?.guardian)).map((b) => ({ strategy: r.strategy, seed: r.seed, number: r.number, wake: b.wake, ...b.arrival })));
 if (!arrivals.length) { console.error(`${file} has no recorded arrivals: rerun the expedition sim on a build that records them`); process.exit(1); }
 
 // The Wake's band as the lab counts it (tools/sim/battles.mjs `stairWarden:bandN`): 0 Quiet, 1 Stirring … 4 Breaking.

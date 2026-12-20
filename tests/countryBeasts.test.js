@@ -8,6 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex } from '../src/world/hex.js';
+import { rollLoot } from '../src/world/enemyPlacement.js';
 import { COUNTRIES } from '../src/data/countries.js';
 import { ENEMY_TYPES, ENEMY_TYPE_IDS, patternOf, validateEnemyType } from '../src/data/enemies.js';
 import { damageOf } from '../src/systems/combat.js';
@@ -143,7 +144,16 @@ test('Spores: laid on you whatever you block, brushed off by Guard, and at their
   // And it can be the end of you, which is said too.
   b = patched(fight(['wolf'], { health: 8, maxHealth: 24 }), (d) => { d.player.spores = SPORES_FULL; d.player.block = 60; });
   assert.equal(b.preview({ type: 'endTurn' }).coming.lethal, true);
-  assert.equal(end(b).outcome, 'defeated');
+  const death = end(b);
+  assert.equal(death.outcome, 'defeated');
+  assert.deepEqual(of(death, 'battleDefeated'), [{ type: 'battleDefeated', spores: true }]);
+  // Bleeding resolves first. A lethal tick prevents the bloom.
+  const bleeding = patched(fight(['wolf'], { health: 1 }), (d) => {
+    Object.assign(d.player, { spores: SPORES_FULL, block: 60, bleed: 1 });
+  });
+  const tick = end(bleeding);
+  assert.deepEqual(of(tick, 'battleDefeated'), [{ type: 'battleDefeated', bleed: true }]);
+  assert.equal(of(tick, 'battleBloom').length, 0);
 });
 
 // ---------------------------------------------------------------- the hold
@@ -227,6 +237,30 @@ test('Embers: what falls bursts over you and over the others, and one can set of
   assert.equal(shown.you.recoil, harm + 3 - 2 + harm, 'and it was shown');
   assert.equal(shown.foes[2].lethal, true);
 });
+
+for (const card of ['sparkShower', 'cleave', 'volley']) {
+  test(`${card} skips a later target killed by Embers and awards its loot only once`, () => {
+    // Cleave and Volley hit a primary target before their secondary strikes or splash.
+    const all = card === 'sparkShower';
+    const types = all ? ['cinderling', 'cinderling'] : ['wolf', 'cinderling', 'cinderling'];
+    const harm = ENEMY_TYPES.cinderling.trait.harm;
+    const b = fight(types.map(type => ({ type, health: 1 })), { health: 2 * harm + 1, cards: { [card]: 1 } });
+    const loot = {};
+    for (const e of b.enemies()) {
+      for (const [id, n] of Object.entries(rollLoot(SEED, e))) loot[id] = (loot[id] ?? 0) + n;
+    }
+    const action = { type: 'card', index: 0, ...(all ? {} : { target: 1 }) };
+    const shown = b.preview(action);
+    const r = b.act(action);
+    assert.ok(r.ok, r.reason);
+    assert.deepEqual(of(r, 'battleEnemyDown').map(e => e.id), all ? [1, 2] : [1, 2, 3]);
+    assert.deepEqual(of(r, 'battleEmbers').map(e => e.id), all ? [1, 2] : [2, 3]);
+    assert.equal(foe(b, types.length).struck, 0);
+    assert.deepEqual(b.loot(), loot);
+    assert.deepEqual([shown.outcome, shown.you.health, shown.you.recoil], ['won', 1, 2 * harm]);
+    assert.deepEqual([r.outcome, b.player().health], ['won', 1]);
+  });
+}
 
 // ---------------------------------------------------------------- the dead
 

@@ -163,6 +163,7 @@ function makeCairn({ canvas, horizon, dialog, tip, reset, activate, label, highl
   canvas.addEventListener('pointermove', e => {
     if (!stage || !e.isPrimary) return;
     if (drag) {
+      if (!width || !height) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (!dragged && Math.hypot(dx, dy) < 6) return;
       dragged = true;

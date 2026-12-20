@@ -102,38 +102,41 @@ export const ENEMY_DEFS = [
   // Burn), plain blows, or Bleed. The other kinds still win, slowly (tools/sim/battles.mjs --keepers).
   // Their order here is the order of their keeps from the sanctuary outward (world/enemyPlacement.js): the
   // nearest falls to plain blows, which every deck has; the farthest to spells.
+  // Each is unbowed, and digs in when held to it (`unbowedRage`): a deck that would burst it in three turns has to
+  // stand up to it for eight or nine, against a keeper that hits harder each round, while a deck that never hits
+  // that hard meets it as before (tools/sim/keepers.mjs: the decks the campaign brings; battles.mjs --keepers).
   {
     // Weak to plain blows. Bleed and Burn don't take hold and a spell does half; a heavy strike breaks it,
     // and every third turn it gathers itself, off balance.
-    id: 'stoneKeeper', name: 'Stone-keeper', keeper: true,
+    id: 'stoneKeeper', name: 'Stone-keeper', keeper: true, unbowed: 30, unbowedRage: 6,
     health: 190, attack: 14, defense: 1,
     pattern: [{ kind: 'wait', name: 'gather', open: 3, rage: 2 }, attack({ name: 'slam', more: 7 }), attack()],
     detectRange: 1, leashRange: 2, moveEvery: 1, attackRange: 1,
     trait: { id: 'standingStone', name: 'Standing stone', about: 'stone neither bleeds nor burns, and a spell does half as much. A single strike of 10 or more does half as much again.', from: 10 },
-    behaviour: 'A warden gone to stone where it stood. It gathers itself, off balance, then slams, then strikes, and hits harder each time round. Standing stone: Bleed and Burn don’t take hold and spells do half; a single strike of 10 or more does half as much again.',
+    behaviour: 'A warden gone to stone where it stood. It gathers itself, off balance, then slams, then strikes, and hits harder each time round. Standing stone: Bleed and Burn don’t take hold and spells do half; a single strike of 10 or more does half as much again. Unbowed: it loses no more than 30 health a round; held to that, it digs in and hits harder.',
     loot: [[1, { healingPotion: 1 }]],
     habitat: {},
   },
   {
     // Weak to Bleed. Each turn it grows back part of what was cut, unless it is bleeding.
-    id: 'thornKeeper', name: 'Thorn-keeper', keeper: true,
+    id: 'thornKeeper', name: 'Thorn-keeper', keeper: true, unbowed: 25, unbowedRage: 6,
     health: 140, attack: 14, defense: 1,
     pattern: [attack({ name: 'lash', bleed: 2 }), attack(), { kind: 'guard', name: 'knit', block: 8, rage: 2 }],
     detectRange: 1, leashRange: 2, moveEvery: 1, attackRange: 1,
     trait: { id: 'regrowth', name: 'Regrowth', about: 'at the start of its turn it grows back 8 health, unless it is bleeding.', heal: 8 },
-    behaviour: 'A warden the briar has grown through and holds up. It lashes, leaving you bleeding, strikes, then knits itself closed behind its thorns, and hits harder each time round. Regrowth: each turn it grows back 8 health, unless it is bleeding.',
+    behaviour: 'A warden the briar has grown through and holds up. It lashes, leaving you bleeding, strikes, then knits itself closed behind its thorns, and hits harder each time round. Regrowth: each turn it grows back 8 health, unless it is bleeding. Unbowed: it loses no more than 25 health a round; held to that, it digs in and hits harder.',
     loot: [[1, { healingPotion: 1 }]],
     habitat: {},
   },
   {
     // Weak to magic. Its mail turns blades (defense 4) and it has nothing to bleed; a spell or Burn passes the mail.
     // Its stance answers strikes and not spells.
-    id: 'ironKeeper', name: 'Iron-keeper', keeper: true,
+    id: 'ironKeeper', name: 'Iron-keeper', keeper: true, unbowed: 22, unbowedRage: 6,
     health: 150, attack: 12, defense: 3,
     pattern: [{ kind: 'counter', name: 'parry', less: 3, rage: 2 }, attack(), attack({ name: 'hammer', more: 5 })],
     detectRange: 1, leashRange: 2, moveEvery: 1, attackRange: 1,
     trait: { id: 'emptyMail', name: 'Empty mail', about: 'there is nothing in the mail to cut: it can’t be made to bleed, and its armour turns most of a blade. Spells and Burn go through the mail.' },
-    behaviour: 'A warden’s mail, standing, with nothing in it. It sets its shield and strikes back at whatever strikes it, then swings, then brings the hammer down, and hits harder each time round. Empty mail: it can’t bleed and its armour turns blades; spells and Burn go through.',
+    behaviour: 'A warden’s mail, standing, with nothing in it. It sets its shield and strikes back at whatever strikes it, then swings, then brings the hammer down, and hits harder each time round. Empty mail: it can’t bleed and its armour turns blades; spells and Burn go through. Unbowed: it loses no more than 22 health a round; held to that, it digs in and hits harder.',
     loot: [[1, { healingPotion: 1 }]],
     habitat: {},
   },

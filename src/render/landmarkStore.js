@@ -15,7 +15,7 @@ const asked = new Set();
 let worker = null;
 let failed = false;
 
-/** A geometry of its own over the same numbers (nothing here writes to them: glKit.js Pool takes a copy). */
+/** A geometry of its own over the same read-only numbers. Each pool attaches its own instance data. */
 function share(geo) {
   const out = new THREE.BufferGeometry();
   for (const [name, a] of Object.entries(geo.attributes)) out.setAttribute(name, new THREE.BufferAttribute(a.array, a.itemSize, a.normalized));

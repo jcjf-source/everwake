@@ -238,6 +238,11 @@
   position: static;
   place-self: stretch;
 }
+/* The painted scene offsets each pin by half its width and its full height.
+   Once docked, keep the button under the pointer as the model appears. */
+#sanctuary-dialog[data-cairn] .sanctuary__stations .station {
+  transition-property: background-color, border-color;
+}
 #sanctuary-dialog[data-cairn] :is(.station, .station-nav button):not([hidden]) {
   position: relative;
   inset: auto;

@@ -116,7 +116,7 @@ import { insideLayout } from './interior.js';
 import { litFrom } from '../world/interiorGen.js';
 import { toolsOf } from './tools.js';
 import { createLegReaction } from './travelEvents.js';
-import { openWaystone, dismissReserve } from './waystones.js';
+import { isAttuned, openWaystone, dismissReserve } from './waystones.js';
 import { createHoundReaction, isHound, houndSlain } from './hound.js';
 
 /** Hunting enemies this close to the player join a battle that starts (hex distance). */
@@ -317,7 +317,10 @@ export const createCombatReactions = () => [
 function createStrengthReaction() {
   return (game) => {
     const foeOf = (e) => game.enemies.list.find((x) => x.id === e.id);
-    game.battle?.matchStrength((e) => ({ attack: enemyAttackOf(game, foeOf(e)), charge: chargeOf(game, foeOf(e)) }));
+    game.battle?.matchStrength((e) => {
+      const foe = foeOf(e);
+      return foe ? { attack: enemyAttackOf(game, foe), charge: chargeOf(game, foe) } : { attack: e.attack, charge: e.charge };
+    });
     return null;
   };
 }
@@ -440,6 +443,8 @@ export function endBattle(game, turnEvents = []) {
     if (e.health <= 0) {
       // The keeper's old spawn is only its save identity. The fight and its spoils belong to the keep.
       const fallenAt = inKeep(foe) ? foe.site : foe.position;
+      // Only the lair's guard is the country's lord. A Hollow Coin copy has no site.
+      const lord = !!foe.site && !!ENEMY_TYPES[foe.type].lord;
       if (isHound(game, foe)) hound = true;
       if (foe.site) master = true;
       if (foe.transient && !ENEMY_TYPES[foe.type].hunter) slain += 1;
@@ -453,7 +458,7 @@ export function endBattle(game, turnEvents = []) {
         type: 'enemyDefeated', id: foe.id, enemy: foe.type, at: copy(fallenAt), loot: taken, battle: true,
         affixes: [...(e.affixes ?? [])], guard: !!foe.site, guardian: !!ENEMY_TYPES[foe.type].guardian, maxHealth: e.maxHealth,
         ...(ENEMY_TYPES[foe.type].keeper ? { keeper: true } : {}),
-        ...(ENEMY_TYPES[foe.type].lord ? { lord: true } : {}),
+        ...(lord ? { lord: true } : {}),
       });
       // A keeper of the stair's seals (systems/keepers.js): its seal breaks with it, for good.
       if (ENEMY_TYPES[foe.type].keeper && foe.site) {
@@ -462,7 +467,7 @@ export function endBattle(game, turnEvents = []) {
         events.push({ type: 'sealBroken', enemy: foe.type, at: copy(foe.site), ...seals, opened: openedBy(game.world, seals.won) });
       }
       // A country's lord (systems/lords.js): its trophy is the wanderer's for good.
-      const trophy = ENEMY_TYPES[foe.type].lord ? claimTrophy(game, foe.type, foe.position) : null;
+      const trophy = lord ? claimTrophy(game, foe.type, foe.position) : null;
       if (trophy) events.push(trophy);
       const full = packFullEvent(left, fallenAt);
       if (full) events.push(full);
@@ -520,7 +525,12 @@ export function endBattle(game, turnEvents = []) {
   // W09: a hold lived through opens the waystone; otherwise those still waiting never come.
   if (hold) {
     dismissReserve(game, waiting);
-    if (outcome === 'won') events.push(...openWaystone(game, at));
+    if (outcome === 'won') {
+      // An occupied stone is held from beside it. Waystone spacing guarantees
+      // only one attuned stone in reach, including for saves made mid-hold.
+      const stone = isAttuned(game, at) ? at : hexNeighbors(at).find((h) => isAttuned(game, h));
+      events.push(...openWaystone(game, stone ?? at));
+    }
   }
   if (outcome === 'defeated') {
     // (Or the burst of one that fell; with neither, the last of them to act: its spores, or its bite bled out.)

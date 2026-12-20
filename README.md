@@ -53,17 +53,21 @@ This runs the unit tests in `tests/` with Node's built-in test runner (`node --t
 **Browser checks** (need Node 22+ and Google Chrome; set `CHROME_PATH` if Chrome is elsewhere):
 
 ```sh
-npm run check:browser        # smoke check on four viewports; pass a folder to save screenshots:
+npm run check:browser        # smoke check on six desktop, phone and foldable viewports
 node tools/browser/check-world.mjs shots
 npm run check:events         # the event panel and a ruins scene
 npm run check:wildsongs -- --journey          # follow a call through fog, play all six wonders and sing
 npm run check:wildsongs -- --second --reload  # the six harder versions, saving and reopening each
-npm run perf                 # frame times: start-up, dragging at three zooms, a walked route; add -- --profile for hot functions
+npm run perf                 # start-up, mouse and touch drag costs at three zooms, a walked route
+npm run perf -- --profile    # functions that take the most time
+npm run perf -- --stress     # frame gaps during sustained pans with 4x CPU slowdown
 npm run tour -- shots        # a bot plays a few expeditions; every kind of screen it met is saved as a picture
 npm run sounds               # how loud each sound effect is (rendered off line, nothing is played)
 node tools/browser/battle-shot.mjs out.png skeleton,wolf   # a screenshot of a fight
 node tools/browser/gallery.mjs out.png                     # the 3D models
 ```
+
+On a phone or desktop, add `?debug=fps` to the game URL to see the map's graphics tier, submitted frames per second and 95th percentile frame interval. Compare the same area while dragging or walking. Idle animations intentionally run more slowly.
 
 Set `VIEWPORT=phone-390` (any viewport-name fragment) to run a check on one viewport. Each script starts its own dev server (port 8137) and a throwaway headless Chrome, then closes only those.
 

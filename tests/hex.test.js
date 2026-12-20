@@ -3,11 +3,20 @@ import assert from 'node:assert/strict';
 import {
   DIRECTIONS, hex, hexKey, hexEquals, hexAdd, hexSubtract, hexNeighbor, hexNeighbors,
   hexDistance, axialToCube, cubeToAxial, hexRound, hexToPixel, pixelToHex,
-  hexCorners, hexesInRange, hexDimensions,
+  hexCorners, hexesInRange, hexDimensions, inHexGrid,
 } from '../src/world/hex.js';
 import { hash01 } from '../src/core/hash.js';
 
 const close = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
+
+test('grid bounds agree with distance on all sides and reject invalid coordinates', () => {
+  for (let radius = 0; radius <= 6; radius++) {
+    for (let q = -8; q <= 8; q++) for (let r = -8; r <= 8; r++) {
+      assert.equal(inHexGrid({ q, r }, radius), hexDistance({ q, r }, hex(0, 0)) <= radius);
+    }
+  }
+  for (const bad of [null, {}, { q: 0, r: 0.5 }, { q: NaN, r: 0 }, { q: '1', r: 1 }]) assert.equal(inHexGrid(bad, 6), false);
+});
 
 test('six directions: distinct, unit distance, opposite pairs cancel', () => {
   assert.equal(DIRECTIONS.length, 6);

@@ -409,6 +409,30 @@ test('Lamplit and Flaring spend 2 Glow, if there is enough, for more block or a 
   assert.ok(r.events.some((e) => e.type === 'battleBuff' && e.buff === 'ward' && e.bar === 'skill'));
 });
 
+test('Flaring still applies Rending and Searing when the Attack gets past block, even when it clears Chill', () => {
+  const rules = { attackSpend: 3, attackBleed: 3, attackBurn: 2 };
+  for (const { chill = 0, block = 0, bleed = 0, added } of [
+    { added: { bleed: 3, burn: 2 } },
+    { chill: 1, block: 1, added: { bleed: 3, burn: 2 } },
+    { chill: 1, block: 30, added: {} },
+    { bleed: 1, added: { burn: 2 } },
+  ]) {
+    const b = fight([], { rules, change(d) {
+      Object.assign(d.player, { glow: 2, chill });
+      Object.assign(d.enemies[0], { block, bleed });
+    } });
+    const attack = { type: 'attack', target: 1 };
+    const shown = b.preview(attack);
+    const r = b.act(attack);
+    assert.ok(r.ok, r.reason);
+    assert.equal(glowIn(r)[0].why, 'flaring');
+    assert.equal(b.player().chill, 0);
+    assert.deepEqual(shown.foes[1].status, added);
+    assert.equal(foe(b).bleed, bleed + (added.bleed ?? 0));
+    assert.equal(foe(b).burn, added.burn ?? 0);
+  }
+});
+
 test('the wick: after the Skill, the next striking card deals 1 more for each Glow held, up to 4, once', () => {
   const at = (n) => (d) => { d.player.glow = n; };
   const base = fight(['slash'], { change: at(5) });

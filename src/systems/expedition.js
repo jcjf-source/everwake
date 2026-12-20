@@ -84,9 +84,9 @@ import { giftOf } from '../data/wanderer.js';
 import { wandererOf } from './wanderer.js';
 import { ledgerTotal, ledgerStores, passLedgerSteps } from './ledger.js';
 
-/** Sight bonus or light penalty from the terrain the player stands on (hills +1, mountains +2, denseForest −1). */
-export function terrainSightOf(game) {
-  const t = game?.world?.tileAt && game?.player?.position ? game.world.tileAt(game.player.position)?.terrain : null;
+/** Sight bonus or penalty at the player's position, or at a hex being inspected. */
+export function terrainSightOf(game, at = game?.player?.position) {
+  const t = at ? game?.world?.tileAt?.(at)?.terrain : null;
   const mod = (t && TERRAIN[t]?.sightModifier) || 0;
   return mod < 0 ? (t === 'denseForest' ? -1 : 0) : mod;
 }
@@ -361,7 +361,7 @@ export function finishExpedition(game, e) {
   game.interior = null; // (a fall inside a cave leaves it: systems/interior.js)
   const outcome = e.type === 'defeated' ? 'defeated' : 'returned';
   const report = {
-    ...summarize(game), outcome, cause: outcome === 'defeated' ? e.enemy ?? (e.wake ? 'wake' : e.wakestorm ? 'wakestorm' : e.heartfall ? 'heartfall' : null) : null,
+    ...summarize(game), outcome, cause: outcome === 'defeated' ? e.enemy ?? (e.wake ? 'wake' : e.wakestorm ? 'wakestorm' : e.heartfall ? 'heartfall' : e.mirefog ? 'mirefog' : null) : null,
     pack: copyPack(game.player.inventory),
     // What of the run deck goes with the expedition (systems/deck.js): techniques not mastered, hones not kept.
     deckLeft: deckLeftBehind(game),

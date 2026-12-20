@@ -178,6 +178,10 @@ export function createTurnSystem({ reactions = [], onSave = null, sightRadius = 
           const out = react(game, { action, turn, from, events });
           if (!out) continue;
           if (out.events) events.push(...out.events);
+          if (out.events?.some((e) => e.type === 'defeated')) {
+            interrupt = { reason: 'defeat' };
+            break;
+          }
           if (out.interrupt && !interrupt) interrupt = out.interrupt;
         }
       }
@@ -188,8 +192,9 @@ export function createTurnSystem({ reactions = [], onSave = null, sightRadius = 
 
       // Count the step through the last covered enemy reaction. Wonders
       // follow the actual end of a step, including any displacement.
-      if (action.type === 'move') events.push(...spendSongStep(game));
-      if (!inside && !v.def.battle) events.push(...walkWonder(game, action));
+      const fell = events.some((e) => e.type === 'defeated');
+      if (action.type === 'move' && !fell) events.push(...spendSongStep(game));
+      if (!inside && !v.def.battle && !fell) events.push(...walkWonder(game, action));
 
       // 5. visibility, then discovery of POIs that just came into sight
       const { revealed, newly } = game.memory.observe(game.player.position, sightRadius ?? sightRadiusOf(game));
@@ -201,7 +206,7 @@ export function createTurnSystem({ reactions = [], onSave = null, sightRadius = 
 
       // A call follows travel, waiting out in the open, or an answer.
       // Keep it out of unrelated interactions and their reward reports.
-      if (!inside && (action.type === 'move' || action.type === 'wait'
+      if (!inside && !fell && (action.type === 'move' || action.type === 'wait'
           || (action.type === 'sing' && action.recall) || events.some((e) => e.type === 'wonderAnswered'))) {
         const calls = hearWonders(game);
         events.push(...calls);

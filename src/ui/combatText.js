@@ -19,6 +19,7 @@ export function describeCombatEvent(e) {
     case 'defeated':
       if (e.enemy) return `You fall to ${theEnemy(e.enemy)} · you wake at the sanctuary, wounds tended, your pack lost`;
       if (e.wake) return 'The Wake takes the last of your strength · you wake at the sanctuary, wounds tended, your pack lost';
+      if (e.mirefog) return 'The Mirefog takes your last breath · you wake at the sanctuary, wounds tended';
       if (e.heartfall) return 'The waking ground takes you · you wake at the sanctuary, wounds tended, your pack and the Heart left where you fell';
       if (e.wakestorm) return 'The Wakestorm catches you in the open · you wake at the sanctuary, wounds tended, your pack lost';
       return 'You fall · you wake at the sanctuary, wounds tended, your pack lost';

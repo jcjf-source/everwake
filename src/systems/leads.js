@@ -47,7 +47,7 @@ import { hexDistance, hexEquals, hexesInRange } from '../world/hex.js';
 import { tierOf } from '../world/tiers.js';
 import { floodWalkable } from '../world/world.js';
 import { hashInts } from '../core/rng.js';
-import { SANCTUARY_WARD } from './enemies.js';
+import { inSanctuaryWard, SANCTUARY_WARD } from './enemies.js';
 import { STARTING_KIT } from '../entities/player.js';
 import { addItem, countOf, takeItems, packFullEvent, equip, equippedIn } from './inventory.js';
 import { itemDef, slotOf } from '../data/items.js';
@@ -225,6 +225,7 @@ export function createLeadReaction() {
 export function checkSearch(game, at) {
   if (!isHex(at)) return { ok: false, reason: 'badTarget' };
   if (game.expedition?.status !== 'active') return { ok: false, reason: 'notActive' };
+  if (game.interior) return { ok: false, reason: 'inside' };
   const l = leadAt(game, at);
   if (!l || l.done || !l.revealed) return { ok: false, reason: 'noLead' };
   if (hexDistance(at, game.player.position) > 1) return { ok: false, reason: 'tooFar' };
@@ -271,7 +272,7 @@ export function leaveRemains(game, at, insight = 0, heart = null) {
   const relics = (game.player.relics ?? []).map((r) => r.id);
   const w = game.world;
   const empty = !Object.keys(items).length && !Object.keys(equipped).length && !relics.length && !(insight > 0) && !heart;
-  if (empty || !isHex(at) || !w.has(at) || (w.sanctuary && hexDistance(at, w.sanctuary) <= SANCTUARY_WARD)) return null;
+  if (empty || !isHex(at) || !w.has(at) || (w.sanctuary && inSanctuaryWard(w, at))) return null;
   // Heartfall: a Heart carried lies with them (`heart: { kind, rank }`).
   const left = { at: copy(at), items, equipped, relics, insight, expedition: game.expedition?.number ?? 1, ...(heart ? { heart: { kind: heart.kind, rank: heart.rank } } : {}) };
   if (!Array.isArray(game.progress.remains)) game.progress.remains = [];
@@ -290,6 +291,7 @@ const recoverable = (game, at) => remainsAt(game, at).filter((r) => r.expedition
 export function checkRecover(game, at) {
   if (!isHex(at)) return { ok: false, reason: 'badTarget' };
   if (game.expedition?.status !== 'active') return { ok: false, reason: 'notActive' };
+  if (game.interior) return { ok: false, reason: 'inside' };
   if (!recoverable(game, at).length) return { ok: false, reason: 'noRemains' };
   if (hexDistance(at, game.player.position) > 1) return { ok: false, reason: 'tooFar' };
   return { ok: true };

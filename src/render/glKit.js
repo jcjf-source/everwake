@@ -133,8 +133,9 @@ export function extend(mat, uniforms, { vDecl = '', vBegin = '', vColor = '', vP
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     let v = s.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute float aVeil; varying float vVeil;\n${vDecl}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvVeil = aVeil;\n${vBegin}`)
+      // Only figures supply yzw (idle motion). Other meshes still upload one float per veil.
+      .replace('#include <common>', `#include <common>\nattribute vec4 aVeil; varying float vVeil;\n${vDecl}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvVeil = aVeil.x;\n${vBegin}`)
       .replace('#include <color_vertex>', `#include <color_vertex>\n${vColor}`);
     if (vProject) v = v.replace('#include <project_vertex>', vProject);
     s.vertexShader = v;
@@ -191,7 +192,8 @@ export function merge(parts) {
 
 /**
  * One instanced mesh that is refilled each repaint: `begin`, `add` per
- * instance, `end`. Grows as needed. `extras` are further per-instance
+ * instance, `end`. Each pool owns its geometry and attaches its instance attributes
+ * directly, so even large morph targets need no second copy. `extras` are further per-instance
  * attributes ({ name: item size }), written through `x[name]` after `add`.
  * `ghost`: a second material drawn with the same instances (glFigures.js
  * uses it for the outline of a figure hidden behind trees or hills).
@@ -229,12 +231,15 @@ export class Pool {
     if (sifted) {
       // How wide the geometry is about its upright, and from how low to how high it goes.
       const p = geo.attributes.position;
-      this.round = 0; this.low = Infinity; this.high = -Infinity;
+      let radiusSquared = 0;
+      this.low = Infinity; this.high = -Infinity;
       for (let i = 0; i < p.count; i++) {
-        this.round = Math.max(this.round, Math.hypot(p.getX(i), p.getZ(i)));
+        const x = p.getX(i), z = p.getZ(i);
+        radiusSquared = Math.max(radiusSquared, x * x + z * z);
         this.low = Math.min(this.low, p.getY(i));
         this.high = Math.max(this.high, p.getY(i));
       }
+      this.round = Math.sqrt(radiusSquared);
       this.shown = 0;
     }
     this.alloc(cap);
@@ -259,7 +264,38 @@ export class Pool {
     this.stale = true;
   }
 
-  begin() { this.n = 0; }
+  /** For a pan, retain the previous fill in scratch buffers so the overlap can be copied in its new order. */
+  begin(retain = false) {
+    if (retain && this.n) {
+      const saved = this.saved ??= { x: {} };
+      const keep = (previous, array, per) => {
+        const count = this.n * per;
+        const buffer = previous?.length >= count ? previous : new Float32Array(this.cap * per);
+        buffer.set(array.subarray(0, count));
+        return buffer;
+      };
+      saved.m = keep(saved.m, this.m, 16);
+      saved.c = keep(saved.c, this.c, 3);
+      if (this.sifted) saved.wide = keep(saved.wide, this.wide, 1);
+      for (const name in this.sizes) saved.x[name] = keep(saved.x[name], this.x[name], this.sizes[name]);
+    }
+    this.n = 0;
+  }
+
+  /** Append a complete instance by its index before `begin(true)`, including custom attributes. */
+  repeat(from) {
+    if (this.n === this.cap) this.alloc(this.cap * 2);
+    const i = this.n++;
+    const saved = this.saved;
+    for (let j = 0; j < 16; j++) this.m[i * 16 + j] = saved.m[from * 16 + j];
+    for (let j = 0; j < 3; j++) this.c[i * 3 + j] = saved.c[from * 3 + j];
+    if (this.sifted) this.wide[i] = saved.wide[from];
+    for (const name in this.sizes) {
+      const per = this.sizes[name], to = this.x[name], old = saved.x[name];
+      for (let j = 0; j < per; j++) to[i * per + j] = old[from * per + j];
+    }
+    return i;
+  }
 
   /**
    * Place an instance: position, scale, a turn about the upright, colour (linear), veil. Returns its index.
@@ -277,7 +313,7 @@ export class Pool {
     m[o + 8] = sn * sz; m[o + 9] = 0; m[o + 10] = cs * sz; m[o + 11] = 0;
     m[o + 12] = x; m[o + 13] = y; m[o + 14] = z; m[o + 15] = 1;
     this.c[i * 3] = r; this.c[i * 3 + 1] = g; this.c[i * 3 + 2] = b;
-    this.x.aVeil[i] = veil;
+    this.x.aVeil[i * this.sizes.aVeil] = veil;
     if (this.sifted) this.wide[i] = Math.max(Math.abs(sx), Math.abs(sz));
     return i;
   }
@@ -285,9 +321,9 @@ export class Pool {
   end() {
     if (this.stale) {
       for (const old of [this.mesh, this.ghost, this.caster]) if (old) this.scene.remove(old);
-      if (this.mesh) { this.mesh.geometry.dispose(); this.mesh.dispose(); }
+      if (this.mesh) this.mesh.dispose();
       this.caster?.dispose();
-      const geo = this.geo.clone();
+      const geo = this.geo;
       for (const [name, per] of Object.entries(this.sizes)) {
         geo.setAttribute(name, new THREE.InstancedBufferAttribute(this.out[name], per).setUsage(THREE.DynamicDrawUsage));
       }
@@ -350,10 +386,12 @@ export class Pool {
       const o = i * 16;
       const y = m[o + 13];
       const tall = m[o + 5];
-      const r = this.round * this.wide[i] + (this.sway && this.sway * Math.sqrt(tall) * this.high * this.high);
+      const lean = m[o + 4] || m[o + 6] ? Math.hypot(m[o + 4], m[o + 6]) * Math.max(Math.abs(this.low), Math.abs(this.high)) : 0;
+      const r = this.round * this.wide[i] + lean + (this.sway && this.sway * Math.sqrt(tall) * this.high * this.high);
       if (sees(m[o + 12], m[o + 14], r, y + this.low * tall, y + this.high * tall)) picks[n++] = i;
     }
     this.shown = n;
+    if (!n) { this.put(0); return; }
     this.lay('instanceMatrix', m, 16);
     this.lay('instanceColor', this.c, 3);
     for (const [name, per] of Object.entries(this.sizes)) this.lay(name, this.x[name], per);
@@ -375,19 +413,24 @@ export class Pool {
 
   /** Have the first `count` numbers of `attr` sent to the GPU (`steady`: if they are not what is there already). */
   send(name, attr, count) {
+    let start = 0;
     if (this.steady) {
       const now = attr.array;
       // (Nothing is known of what was not sent yet: NaN is like nothing.)
       const was = this.sent[name] ??= new Float32Array(now.length).fill(NaN);
-      let i = 0;
-      while (i < count && was[i] === now[i]) i++;
-      if (i === count) return;
-      was.set(now.subarray(0, count));
+      while (start < count && was[start] === now[start]) start++;
+      if (start === count) return;
+      while (count > start + 1 && was[count - 1] === now[count - 1]) count--;
+      was.set(now.subarray(start, count), start);
     }
     const range = attr.updateRange;
-    range.offset = 0;
     // (three puts −1 here once it has sent it: what is still waiting from a fill before this one goes too.)
-    range.count = Math.max(range.count, count);
+    if (range.count > 0) {
+      start = Math.min(start, range.offset);
+      count = Math.max(count, range.offset + range.count);
+    }
+    range.offset = start;
+    range.count = count - start;
     attr.needsUpdate = true;
   }
 }
@@ -397,10 +440,13 @@ export class Pool {
  * are there for the shadows' pass, and for nothing else. (To be asked again when a lost context comes back: three's
  * `shadowMap` is then another one.)
  */
-export function shadowsOf(renderer, pools) {
+export function shadowsOf(renderer, pools, figures = []) {
   const map = renderer.shadowMap;
   const draw = map.render;
-  const show = (on) => { for (const p of pools) if (p.caster) p.caster.visible = on && p.n > 0; };
+  const show = (on) => {
+    for (const p of pools) if (p.caster) p.caster.visible = on && p.n > 0;
+    for (const p of figures) if (p.caster) p.caster.visible = on && p.n > 0;
+  };
   map.render = (...args) => {
     if (!map.needsUpdate && !map.autoUpdate) return;
     show(true);

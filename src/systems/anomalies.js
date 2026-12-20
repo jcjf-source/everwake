@@ -157,7 +157,7 @@ function applyRule(game, f) {
       const { newly } = game.memory.reveal(at, ANOMALY.hollowReveal);
       const drawn = [];
       for (const e of game.enemies.list) {
-        if (e.health <= 0 || inKeep(e) || hexDistance(e.position, at) > ANOMALY.hollowDraw || e.mode === 'hunting') continue;
+        if (e.health <= 0 || e.site || inKeep(e) || hexDistance(e.position, at) > ANOMALY.hollowDraw || e.mode === 'hunting') continue;
         e.mode = 'hunting';
         drawn.push(e.id);
       }
@@ -191,7 +191,7 @@ function applyRule(game, f) {
  */
 export function createAnomalyReaction() {
   return function anomaly(game, { action } = {}) {
-    if (game.expedition?.status !== 'active' || game.battle || game.scene) return undefined;
+    if (game.expedition?.status !== 'active' || game.player.health <= 0 || game.battle || game.scene) return undefined;
     if (action && action.type !== 'move' && action.type !== 'wait') return undefined;
     const f = anomalyAt(game, game.player.position);
     if (!f) return undefined;
@@ -252,7 +252,7 @@ export function probe(game, at) {
       .sort((a, b) => hexDistance(a, at) - hexDistance(b, at))[0];
     if (step) {
       const from = copy(lure.position);
-      lure.position = copy(step);
+      game.enemies.moveTo(lure, step);
       events.push({ type: 'enemyLured', id: lure.id, enemy: lure.type, from, to: copy(step) });
     }
   }

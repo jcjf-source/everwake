@@ -37,13 +37,13 @@ export const BATTLE_MODIFIERS = Object.freeze({
   dark: term({ id: 'dark', name: 'In the dark', about: 'You draw 1 card fewer each turn. A Lantern undoes it.', rules: { drawLess: 1 }, unlessTool: 'lantern' }),
   cornered: term({ id: 'cornered', name: 'Cornered', about: 'There is no way out: you can’t flee.', rules: { noFlee: true } }),
   ambush: term({ id: 'ambush', name: 'Ambushed', about: 'It is on you first: 1 less energy on your first turn.', rules: { slowStart: 1 } }),
-  asleep: term({ id: 'asleep', name: 'Caught sleeping', about: 'It is asleep for the first turn.', asleep: true }),
-  readied: term({ id: 'readied', name: 'Ready for it', about: 'You chose the moment: your first card doesn’t count towards the two a turn.', rules: { firstQuick: 1 } }),
+  asleep: term({ id: 'asleep', name: 'Caught sleeping', about: 'Enemies that can sleep miss their first turn.', asleep: true }),
+  readied: term({ id: 'readied', name: 'Ready for it', about: 'One extra play this fight. Your next card uses it at its usual energy cost. Quick cards don’t use the bonus.', rules: { firstQuick: 1 } }),
   rubble: term({ id: 'rubble', name: 'Broken walls', about: 'There is cover everywhere: your block cards and Guard give 1 more.', rules: { blockPlus: 1 } }),
   narrow: term({ id: 'narrow', name: 'In the narrows', about: 'Only one can reach you here: only the foremost enemy acts each turn, and the rest are held back behind it.', rules: { heldBack: 1 } }),
   vault: term({ id: 'vault', name: 'Under the vault', about: 'The stone carries every sound: loud cards are twice as loud.', rules: { loudMore: 1 } }),
-  lit: term({ id: 'lit', name: 'Lit hall', about: 'The lamp you lit holds the dark back: no dark here, and you start with 1 Glow.', rules: { glowStart: 1 } }),
-  hallowed: term({ id: 'hallowed', name: 'Hallowed ground', about: 'Spells come easily and quietly here: you start with Focus 2, and spells wake the land less.', rules: { startFocus: 2, spellHush: 1 } }),
+  lit: term({ id: 'lit', name: 'Lit hall', about: 'The lamp cancels darkness and gives you 1 extra Glow at the start of the fight.', rules: { glowStart: 1 } }),
+  hallowed: term({ id: 'hallowed', name: 'Hallowed ground', about: 'Start with 2 extra Focus. Each loud spell makes 1 less noise.', rules: { startFocus: 2, spellHush: 1 } }),
 });
 
 export const BATTLE_MODIFIER_IDS = Object.freeze(Object.keys(BATTLE_MODIFIERS));

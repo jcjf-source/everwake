@@ -384,6 +384,19 @@ Started from play: the wanderer is very strong early, the cave and ruin loop of 
 - [x] Limit unmastered techniques to one copy. Choose one to three starting copies of each mastered technique at the Insight stone.
 - [x] Offer one named insight reward for a proven technique carried into a guard reward. Keep the proof and the other reward choices available.
 
+## Map performance and Firefox rendering (2026-12-20)
+- [x] Reduce offscreen draws, shadow work, model copies and repeated water and fog calculations while retaining the existing graphics settings.
+- [x] Check phone-sized touch and desktop views, fix animated figure shaders on Firefox and add an optional on-device frame meter.
+
+## Flaring, Embers and Keeper Halls (2026-12-20)
+- [x] Apply Rending and Searing after a damaging Flaring Attack, including when spending Glow clears Chill.
+- [x] Count each death, loot drop and Embers burst once across area attacks, secondary strikes and splash.
+- [x] Ignore late Cancel, Turn back and Pack events after a Keeper Hall closes and allow the next visit to proceed normally.
+
+## Terrain bonuses and fight conditions (2026-12-20)
+- [x] Match field notes and combat hints to the actual terrain and fight rules. Show when High ground and Ready for it have been used and distinguish extra plays from energy.
+- [x] Test card limits, energy, cover, fight conditions, stacking and saved battles. Use the map's sight radius for enemy detection and the placement of new group leaders.
+
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.
 2. Work only on the selected task and its necessary dependencies. If a dependency is missing, stop and report it rather than building unrelated features.

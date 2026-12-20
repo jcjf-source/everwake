@@ -203,6 +203,21 @@ test('lore counts as knowledge for event requirements', async () => {
   assert.ok(eventContextOf(game).knowledge.includes('orderVow'));
 });
 
+test('the first unprotected ring leaves recoverable gear after a fatal storm', () => {
+  const { game, world, turns } = setup();
+  const at = world.cells.find((h) => hexDistance(h, world.sanctuary) === SANCTUARY_WARD && world.isWalkable(h) && !world.poiAt(h));
+  game.player.position = at;
+  game.player.health = 1;
+  game.expedition.wakestorm = { left: 1, struck: false };
+  const weapon = game.player.inventory.equipped.weapon;
+  assert.ok(weapon);
+  turns.perform(game, { type: 'wait' });
+  assert.equal(remainsAt(game, at)[0].equipped.weapon, weapon);
+  const saved = restoreGame(serializeGame(game), { radius: RADIUS });
+  assert.ok(saved.ok, saved.error);
+  assert.equal(remainsAt(saved.game, at)[0].equipped.weapon, weapon);
+});
+
 test('a defeat leaves the pack and relics as remains; the next expedition can take them back', () => {
   const { game, world, turns } = setup();
   const fell = world.pois.find((p) => tierOf(world, p) === 'mid');

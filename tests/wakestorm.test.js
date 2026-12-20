@@ -164,3 +164,20 @@ test('the HUD line names the nearest shelter, and urges when it is out of reach'
   const s = nearestShelter(game);
   if (s) assert.ok(s.steps > 0 && game.memory.isKnown(s.at));
 });
+
+test('being inside a cave entered from an adjacent hex still shelters from a Wakestorm', () => {
+  const game = inTheOpen();
+  const cave = world.pois.find((p) => p.type === 'cave' || p.type === 'ruins');
+  assert.ok(cave, 'world has a cave or ruins');
+  // Simulate standing on the open hex beside the cave while inside it.
+  game.interior = { at: { q: cave.q, r: cave.r } };
+  assert.deepEqual(nearestShelter(game), { steps: 0, at: { q: cave.q, r: cave.r }, kind: cave.type });
+  const health = game.player.health;
+  game.expedition.wakestorm = { left: 1, struck: false };
+  const r = createWakestormReaction()(game);
+  const struck = r.events.find((e) => e.type === 'wakestormStruck');
+  assert.ok(struck, 'it struck');
+  assert.equal(struck.shelter, cave.type);
+  assert.equal(struck.damage, 0);
+  assert.equal(game.player.health, health);
+});

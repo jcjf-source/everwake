@@ -14,8 +14,11 @@ import { createWorld } from '../src/world/world.js';
 import { createGame, createTurnSystem } from '../src/core/game.js';
 import { sightRadiusOf, terrainSightOf } from '../src/systems/expedition.js';
 import { battleRulesOf, terrainBattleRules, createCombatReactions } from '../src/systems/battleFlow.js';
+import { bandSpawns, detectRangeOf } from '../src/systems/bands.js';
+import { BAND_EFFECTS } from '../src/data/expeditionTuning.js';
 import { weatherAt, weatherForecast } from '../src/systems/weather.js';
 import { weatherLine } from '../src/ui/weatherText.js';
+import { terrainNote } from '../src/ui/fieldNote.js';
 import { gatherFrom } from '../src/systems/gathering.js';
 import { rewardTierOf } from '../src/systems/sites.js';
 import { doResearch, checkResearch } from '../src/systems/research.js';
@@ -43,12 +46,19 @@ function turnOf(seed, kind) {
 
 test('terrain sight modifiers and terrain battle cover/vantage rules apply cleanly', () => {
   const { game } = asciiGame([
-    'S . f d ^ .',
+    'S . f d ^ M',
   ]);
   // Ensure clear weather so sight tests are exact.
   game.clock.turn = turnOf(game.world.seedNumber, 'clear');
 
   game.player.position = hex(1, 0); // grassland
+  // A hover/long press describes the inspected tile, even when standing elsewhere.
+  const noteAt = (h) => terrainNote(terrainBattleRules(game.world, h), terrainSightOf(game, h));
+  assert.equal(noteAt(hex(1, 0)), '');
+  assert.equal(noteAt(hex(2, 0)), ' · Cover (+2 starting Ward)');
+  assert.equal(noteAt(hex(3, 0)), ' · −1 sight · Cover (+4 starting Ward)');
+  assert.equal(noteAt(hex(4, 0)), ' · +1 sight · High ground (+1 card play per fight)');
+  assert.equal(noteAt(hex(5, 0)), ' · +2 sight · High ground (+1 card play per fight)');
   assert.equal(terrainSightOf(game), 0);
   assert.equal(sightRadiusOf(game), SIGHT_RADIUS);
   assert.deepEqual(terrainBattleRules(game.world, hex(1, 0)), {});
@@ -66,6 +76,25 @@ test('terrain sight modifiers and terrain battle cover/vantage rules apply clean
   assert.equal(terrainSightOf(game), 1);
   assert.equal(sightRadiusOf(game), SIGHT_RADIUS + 1);
   assert.equal(battleRulesOf(game).firstQuick, 1);
+});
+
+test('enemy detection and new groups use the same terrain-adjusted sight as the map', () => {
+  const { game, world } = asciiGame(['S' + '.'.repeat(24), ...Array(22).fill('.'.repeat(25))]);
+  game.clock.turn = turnOf(world.seedNumber, 'clear');
+  game.expedition.wake = 50;
+  const at = hex(12, 11);
+  game.player.position = at;
+  world.set(at, 'denseForest');
+  assert.equal(detectRangeOf(game, { type: 'wolf' }), sightRadiusOf(game));
+  world.set(at, 'hills');
+  assert.equal(detectRangeOf(game, { type: 'wolf' }), sightRadiusOf(game));
+  for (let i = 0; i < 6; i++) {
+    game.expedition.tally.explored = i;
+    const lead = bandSpawns(game).find(e => !e.pair);
+    assert.ok(lead);
+    const distance = hexDistance(at, lead.at) - sightRadiusOf(game);
+    assert.ok(distance >= 1 && distance <= BAND_EFFECTS.spawnBeyondSight, 'the group starts beyond sight');
+  }
 });
 
 test('weatherForecast looks ahead, drizzle boosts herb gathers, and storm charges anomaly hearts', () => {

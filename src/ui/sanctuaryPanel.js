@@ -901,6 +901,10 @@ export function createSanctuaryPanel(el, handlers) {
       for (const countries of groups) {
         if (riteCut) break;
         const first = (v.candles ?? []).find((c) => c.country === countries[0]);
+        if (countries.length === 1 && !first) {
+          pendingCandles = pendingCandles.filter((c) => !countries.includes(c));
+          continue;
+        }
         say(countries.length > 1 ? candleMany(countries.length) : candleCard(first.lord, first.land));
         handlers.onSound?.('candle');
         for (const c of countries) {

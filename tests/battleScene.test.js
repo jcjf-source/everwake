@@ -18,7 +18,7 @@ import { addItem, countOf, createInventory } from '../src/systems/inventory.js';
 import { rollLoot } from '../src/world/enemyPlacement.js';
 import { restoreBattle } from '../src/systems/battle.js';
 import {
-  createCombatReactions, fromBattleAction, toBattleAction, BATTLE_JOIN_RANGE,
+  createCombatReactions, fromBattleAction, toBattleAction, BATTLE_JOIN_RANGE, fightTermsOf, startBattle,
 } from '../src/systems/battleFlow.js';
 import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import { contextOptions } from '../src/ui/contextActions.js';
@@ -27,7 +27,7 @@ import { describeEvent, describeEvents } from '../src/ui/clockText.js';
 import { describeBattles, reportRows } from '../src/ui/expeditionText.js';
 import { asciiGame } from './helpers/asciiMap.js';
 import { battleAct, fleeBattle, loseBattle, winBattle, skipSpoils } from './helpers/battle.js';
-import { scenePick } from '../src/systems/sites.js';
+import { openTravelScene, scenePick } from '../src/systems/sites.js';
 
 // An open field with a wood (f) and a pond (~). S (the sanctuary) is at the west end.
 const FIELD = [
@@ -102,6 +102,141 @@ test('an enemy that reaches you starts a battle where you stand, and travel stop
   const last = game.log.at(-1);
   assert.equal(last.type, 'battleStarted');
   assert.deepEqual(last.enemies, ['skeleton']);
+});
+
+test('terrain under the player grants opening Ward or an extra play, with normal energy costs', () => {
+  for (const [terrain, ward, extra] of [
+    ['grassland', 0, 0], ['forest', 2, 0], ['denseForest', 4, 0], ['hills', 0, 1], ['mountains', 0, 1],
+  ]) {
+    const { game, world, turns } = setup();
+    const at = hex(6, 3);
+    world.set(at, terrain);
+    place(game, at);
+    const bear = foe(game, 'bear', hex(7, 3));
+    wait(turns, game);
+    assert.equal(game.battle.player().ward, ward, terrain);
+    setHand(game, ['flick', 'slash', 'slash', 'slash']);
+    const play = () => battleAct(turns, game, { type: 'card', index: 0, target: bear.id });
+    const b = game.battle;
+    assert.ok(play().ok, 'Quick');
+    assert.equal(b.turnState().free, extra, 'Quick leaves any bonus play available');
+    assert.ok(play().ok);
+    assert.deepEqual([b.player().energy, b.turnState().played, b.turnState().free], [2, 1 - extra, 0], terrain);
+    assert.ok(play().ok);
+    const third = play();
+    if (extra) assert.ok(third.ok, terrain);
+    else assert.equal(third.reason, 'cardLimit', terrain);
+    assert.equal(b.player().energy, 1 - extra, terrain);
+    assert.ok(battleAct(turns, game, { type: 'endTurn' }).ok);
+    assert.equal(b.turnState().free, 0, 'the bonus is once per fight');
+  }
+});
+
+test('the high ground play waits for a counting card and never waives its energy cost', () => {
+  const { game, world } = setup();
+  const at = hex(6, 3);
+  world.set(at, 'hills');
+  place(game, at);
+  startBattle(game, [foe(game, 'bear', hex(7, 3))]);
+  assert.ok(game.battle.act({ type: 'guard' }).ok);
+  assert.ok(game.battle.act({ type: 'endTurn' }).ok);
+  setHand(game, ['dodge', 'dodge', 'brace']);
+  const b = game.battle;
+  assert.equal(b.turnState().free, 1);
+  assert.ok(b.act({ type: 'card', index: 0 }).ok);
+  assert.deepEqual([b.player().energy, b.turnState().played, b.turnState().free], [1, 0, 0]);
+  const before = b.serialize();
+  assert.equal(b.act({ type: 'card', index: 0 }).reason, 'noEnergy');
+  assert.deepEqual(b.serialize(), before);
+  assert.ok(b.act({ type: 'card', index: 1 }).ok);
+  assert.deepEqual([b.player().energy, b.turnState().played], [0, 1]);
+});
+
+test('site effects change the deal, card previews and actual plays', () => {
+  function atSite(kind, lantern = false) {
+    const { game, world } = setup();
+    place(game, hex(6, 3));
+    const at = hex(7, 3);
+    const enemy = foe(game, 'bear', at);
+    if (kind) {
+      world.setPoi(at, kind);
+      enemy.site = at;
+    }
+    if (lantern) game.progress.research.lantern = 1;
+    startBattle(game, [enemy]);
+    return game;
+  }
+  const plain = atSite().battle;
+  const cave = atSite('cave').battle;
+  const ambush = atSite('chest').battle;
+  const camp = atSite('camp').battle;
+  assert.equal(camp.enemies()[0].intent.name, 'asleep');
+  assert.ok(camp.act({ type: 'endTurn' }).ok);
+  assert.notEqual(camp.enemies()[0].intent.name, 'asleep');
+  assert.equal(atSite('cave', true).battle.hand().length, plain.hand().length);
+  assert.equal(ambush.player().energy, plain.player().energy - 1);
+  assert.equal(cave.hand().length, plain.hand().length - 1);
+  for (const b of [plain, cave, ambush]) assert.ok(b.act({ type: 'endTurn' }).ok);
+  assert.equal(ambush.player().energy, plain.player().energy);
+  assert.equal(cave.hand().length, plain.hand().length - 1);
+
+  for (const kind of [null, 'ruins', 'shrine']) {
+    const game = atSite(kind);
+    setHand(game, ['brace', 'sparkShower']);
+    const b = game.battle;
+    const [brace, sparks] = BT.battleHandButtons(b);
+    const guard = BT.battleGuardButton(b);
+    assert.equal(guard.block, kind === 'ruins' ? 5 : 4);
+    assert.equal(brace.numbers.block, kind === 'ruins' ? 6 : 5);
+    assert.ok(b.act({ type: 'guard' }).ok);
+    assert.ok(b.act({ type: 'card', index: 0 }).ok);
+    assert.equal(b.player().block, guard.block + brace.numbers.block);
+    assert.equal(sparks.numbers.damage, kind === 'shrine' ? 8 : 6);
+    const before = b.enemies()[0].health;
+    assert.ok(b.act({ type: 'card', index: 0 }).ok);
+    assert.equal(before - b.enemies()[0].health, sparks.numbers.damage);
+    assert.equal(b.noise(), kind === 'shrine' ? 0 : 1);
+  }
+});
+
+test('Ready for it works alone or with high ground, and only unused plays survive a save', () => {
+  for (const [terrain, bonus] of [['grassland', 1], ['hills', 2]]) {
+    const { game, world, turns } = setup();
+    const at = hex(6, 3);
+    world.set(at, terrain);
+    place(game, at);
+    openTravelScene(game, 'laterHuntersTrail', 42);
+    assert.ok(turns.perform(game, { type: 'eventChoose', option: 0 }).ok); // Turn and face it
+    assert.deepEqual(fightTermsOf(game), ['readied']);
+    assert.equal(game.battle.turnState().free, bonus);
+    setHand(game, ['slash', 'slash']);
+    const card = { type: 'card', index: 0, target: game.battle.enemies()[0].id };
+    assert.ok(battleAct(turns, game, card).ok);
+    const saved = restoreBattle(game.battle.serialize(), world.seedNumber);
+    assert.ok(saved.ok, saved.error);
+    assert.equal(saved.battle.turnState().free, bonus - 1);
+    assert.ok(saved.battle.act(card).ok);
+    assert.equal(saved.battle.turnState().free, 0);
+    assert.equal(saved.battle.turnState().played, 2 - bonus);
+    assert.equal(saved.battle.player().energy, 1);
+  }
+});
+
+test('Cornered prevents escape and tells the player why on both Flee and Smoke Bomb', () => {
+  const { game } = setup();
+  place(game, hex(6, 3));
+  game.scene = { id: 'ruinsHeartStrongroom', stage: 'battle', after: { option: 0, outcome: 0, from: 1 } };
+  game.player.pouch = [{ id: 'smokeBomb', charges: 1 }];
+  startBattle(game, [foe(game, 'skeleton', hex(7, 3))]);
+  const terms = fightTermsOf(game);
+  assert.deepEqual(terms, ['cornered']);
+  const flee = BT.battleBasicButtons(game.battle, null, [], terms).find(b => b.kind === 'flee');
+  const [smoke] = BT.battlePouchButtons(game.battle, null, terms);
+  for (const control of [flee, smoke]) {
+    assert.equal(control.enabled, false);
+    assert.match(control.why, /cornered/);
+  }
+  assert.match(BT.describeHint(game.battle, null, terms), /cornered/);
 });
 
 test('hunting enemies within 2 hexes join; farther or unaware ones do not', () => {
@@ -389,6 +524,29 @@ function battleGame() {
   assert.ok(game.battle);
   return { game, turns, wolf };
 }
+
+test('challenging from sanctuary ground keeps health consistent, including a logged legacy heal', () => {
+  const game = createGame(realWorld);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const ring = (h, n) => hexDistance(h, realWorld.sanctuary) === n && realWorld.isWalkable(h);
+  const at = [...hexesInRange(realWorld.sanctuary, 1)].find((h) => ring(h, 1) && [...hexesInRange(h, 1)].some((x) => ring(x, 2)));
+  const target = [...hexesInRange(at, 1)].find((h) => ring(h, 2));
+  assert.ok(turns.perform(game, { type: 'move', to: at }).ok);
+  game.player.health = 10;
+  game.enemies.moveTo(game.enemies.list.find((e) => e.type === 'wolf' && !e.site), target);
+  const result = turns.perform(game, { type: 'attack', at: target });
+  assert.ok(result.ok, result.reason);
+  assert.equal(game.player.health, 10);
+  assert.equal(roundTrip(game).battle.player().health, 10);
+  const old = serializeGame(game);
+  old.player.health = 12;
+  assert.equal(restoreGame(old, opts).ok, false, 'unexplained health changes are still refused');
+  old.log.push({ type: 'recovered', amount: 2, health: 12, maxHealth: game.player.maxHealth });
+  const restored = restoreGame(old, opts);
+  assert.ok(restored.ok, restored.error);
+  assert.equal(restored.game.player.health, 10);
+  assert.equal(roundTrip(restored.game).player.health, 10);
+});
 
 test('a reload mid-battle resumes the same battle, and plays on identically', () => {
   const { game, turns } = battleGame();

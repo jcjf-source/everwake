@@ -155,6 +155,7 @@ function secure(game, at) {
 export function checkSecure(game, at) {
   if (!at || !Number.isSafeInteger(at.q) || !Number.isSafeInteger(at.r)) return { ok: false, reason: 'badTarget' };
   if (game.expedition?.status !== 'active') return { ok: false, reason: 'notActive' };
+  if (game.interior) return { ok: false, reason: 'inside' };
   if (!game.world.has(at) || !game.memory.isKnown(at) || !isWaystone(game.world, at)) return { ok: false, reason: 'notWaystone' };
   if (!isAttuned(game, at)) return { ok: false, reason: 'notAttuned' };
   if (hexDistance(at, game.player.position) > 1) return { ok: false, reason: 'tooFar' };

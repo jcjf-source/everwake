@@ -287,6 +287,7 @@ export function createKeeperHall(dialog, hooks) {
     dialog.close();
   }
   function choose(fight) {
+    if (!scene) return;
     const { site, pass, inside } = scene;
     if (pass) {
       // Watching remains safe. Leaving after the watch records that answer.
@@ -312,6 +313,7 @@ export function createKeeperHall(dialog, hooks) {
   el('back').addEventListener('click', () => choose(false));
   dialog.addEventListener('cancel', e => { e.preventDefault(); choose(false); });
   el('pack').addEventListener('click', () => {
+    if (!scene) return;
     const { site } = scene;
     close();
     hooks.pack(site);
