@@ -5,7 +5,8 @@
  * mapped, the deepest tier reached, defeats and their causes, charges left
  * and insight. W14 extends it for the targets of docs/EXPLORATION_REWORK.md §14.
  *
- *   npm run sim                       50 seeds × 6 expeditions × every strategy
+ *   npm run sim                       50 seeds × 6 expeditions × cautious, greedy and rusher
+ *   npm run sim -- --strategy greedy,bleeder,caster   the build bots (policy.mjs), against greedy
  *   npm run sim -- --seeds 10 --expeditions 4 --strategy cautious
  *   npm run sim -- --json out.json    also write every expedition's record
  *   npm run sim -- --spend free       charged cards played whenever they land
@@ -35,7 +36,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Worker } from 'node:worker_threads';
-import { STRATEGIES } from './policy.mjs';
+import { BASE_STRATEGIES, STRATEGIES } from './policy.mjs';
 import { playRun } from './expeditionRun.mjs';
 import { threadsArg } from './pool.mjs';
 import { isKeeper } from '../../src/systems/keepers.js';
@@ -43,7 +44,7 @@ import { ENEMY_TYPES } from '../../src/data/enemies.js';
 import { overridesGiven } from './overrides.mjs';
 
 function args(argv) {
-  const out = { seeds: 50, expeditions: 6, strategies: Object.keys(STRATEGIES), json: null, spend: 'frugal', mastery: true, endgame: true, baseline: null };
+  const out = { seeds: 50, expeditions: 6, strategies: [...BASE_STRATEGIES], json: null, spend: 'frugal', mastery: true, endgame: true, baseline: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const v = argv[i + 1];
@@ -159,6 +160,9 @@ function report(records, opts) {
     lines.push(`kept for good: ${tally(done.flatMap((r) => r.keptKinds ?? []))}`);
     // Mastery ranks and disciplines at the end of each run (systems/deck.js).
     lines.push(`mastery at the end (of ${lasts.length} runs): ranks ${tally(lasts.flatMap((r) => (r.ranks ?? []).map((k) => `${['', 'I', 'II', 'III'][k]}`)))}; disciplines held ${tally(lasts.flatMap((r) => r.disciplines ?? []))}`);
+    // How focused each run's last starting deck was (the build bots commit to bleed or spell).
+    const focused = lasts.filter((r) => r.focus?.total);
+    if (focused.length) lines.push(`starting deck at the last set-out (median of ${focused.length} runs): ${median(focused.map((r) => r.focus.total))} technique cards; bleed ${pct(median(focused.map((r) => r.focus.bleed / r.focus.total)) * 100, 100)}, spell ${pct(median(focused.map((r) => r.focus.spell / r.focus.total)) * 100, 100)}`);
     const byNumber = [...new Set(all.map((r) => r.number))].sort((a, b) => a - b);
     const stepsBy = byNumber.map((n) => {
       const runs = [...new Set(all.map((r) => r.seed))].map((seed) => all.filter((r) => r.seed === seed && r.number <= n).reduce((m, r) => m + (r.ledgerSteps?.length ?? 0), 0));

@@ -247,3 +247,21 @@ test('gearWorth values active wonder verses when their song is known', () => {
   prepare(withSong);
   assert.equal(withSong.player.inventory.equipped.charm, 'turnedPealToken', 'with Barrowdowns II, active verse pushes turnedPealToken ahead');
 });
+
+test('the build bots start with their build: more copies on-build, none off-build once two on-build are mastered', () => {
+  const copies = (build) => {
+    const game = createGame(createWorld('everwake', 40));
+    game.expedition.status = 'ended';
+    game.progress.mastered = ['rend', 'openVein', 'cinder'];
+    prepare(game, { build });
+    return Object.fromEntries(['rend', 'openVein', 'cinder'].map((id) => [id, game.progress.masteryCopies?.[id] ?? 1]));
+  };
+  assert.equal(STRATEGIES.bleeder.build, 'bleed');
+  assert.equal(STRATEGIES.caster.build, 'spell');
+  // Bleed: Open Vein (uncommon) is the rarest on-build one; Cinder is left out.
+  assert.deepEqual(copies('bleed'), { rend: 2, openVein: 3, cinder: 0 });
+  // Spell: only Cinder is on-build, so the others stay in at one copy.
+  assert.deepEqual(copies('spell'), { rend: 1, openVein: 1, cinder: 3 });
+  // No build: one copy each (none of these is a doubling pick).
+  assert.deepEqual(copies(null), { rend: 1, openVein: 1, cinder: 1 });
+});
