@@ -50,6 +50,22 @@ export const SAMPLE_SOUNDS = Object.freeze({
   guarded: 'sfx/guarded.mp3',
   parry: 'sfx/parry.mp3',
   shatter: 'sfx/shatter.mp3',
+  status: 'sfx/status.mp3',
+  bleed: 'sfx/bleed.mp3',
+  dodge: 'sfx/dodge.mp3',
+  heal: 'sfx/heal.mp3',
+  energy: 'sfx/energy.mp3',
+  draw: 'sfx/draw.mp3',
+  spent: 'sfx/spent.mp3',
+  hurt: 'sfx/hurt.mp3',
+  heavyHurt: 'sfx/heavyHurt.mp3',
+  roar: 'sfx/roar.mp3',
+  down: 'sfx/down.mp3',
+  arrive: 'sfx/arrive.mp3',
+  turn: 'sfx/turn.mp3',
+  win: 'sfx/win.mp3',
+  lose: 'sfx/lose.mp3',
+  flee: 'sfx/flee.mp3',
   fire: 'sfx/fire.mp3',
   arcane: 'sfx/arcane.mp3',
   lightning: 'sfx/lightning.mp3',
@@ -57,20 +73,56 @@ export const SAMPLE_SOUNDS = Object.freeze({
   burn: 'sfx/burn.mp3',
   lordRise: 'sfx/lordRise.mp3',
   lordFall: 'sfx/lordFall.mp3',
+  keeperRise: 'sfx/keeperRise.mp3',
   stoneKeeperRise: 'sfx/stoneKeeperRise.mp3',
   thornKeeperRise: 'sfx/thornKeeperRise.mp3',
   ironKeeperRise: 'sfx/ironKeeperRise.mp3',
   keeperFall: 'sfx/keeperFall.mp3',
+  sealLit: 'sfx/sealLit.mp3',
+  sealCracked: 'sfx/sealCracked.mp3',
+  wardenRise: 'sfx/wardenRise.mp3',
+  hammerFall: 'sfx/hammerFall.mp3',
+  lash: 'sfx/lash.mp3',
+  wardenReels: 'sfx/wardenReels.mp3',
+  wardenTurns: 'sfx/wardenTurns.mp3',
+  shieldDown: 'sfx/shieldDown.mp3',
+  wardenFall: 'sfx/wardenFall.mp3',
+  stairOpens: 'sfx/stairOpens.mp3',
+  tier: 'sfx/tier.mp3',
+  stepSoft: 'sfx/stepSoft.mp3',
+  stepHard: 'sfx/stepHard.mp3',
+  stepWet: 'sfx/stepWet.mp3',
+  sight: 'sfx/sight.mp3',
+  insight: 'sfx/insight.mp3',
+  hound: 'sfx/hound.mp3',
+  dread: 'sfx/dread.mp3',
+  houndDead: 'sfx/houndDead.mp3',
 });
 
 /** Per-sample gain trim so sampled MP3s sit naturally beside the procedural synth cues under MASTER. */
 const SAMPLE_GAINS = Object.freeze({
   strike: 0.85,
   heavy: 0.98,
-  block: 0.7,
+  block: 0.78,
   guarded: 0.72,
   parry: 0.78,
   shatter: 0.8,
+  status: 0.72,
+  bleed: 0.78,
+  dodge: 0.74,
+  heal: 0.78,
+  energy: 0.76,
+  draw: 0.62,
+  spent: 0.72,
+  hurt: 0.86,
+  heavyHurt: 0.95,
+  roar: 0.88,
+  down: 0.86,
+  arrive: 0.82,
+  turn: 0.58,
+  win: 0.88,
+  lose: 0.9,
+  flee: 0.78,
   fire: 0.72,
   arcane: 0.84,
   lightning: 0.82,
@@ -78,13 +130,39 @@ const SAMPLE_GAINS = Object.freeze({
   burn: 0.65,
   lordRise: 0.9,
   lordFall: 0.92,
+  keeperRise: 0.92,
   stoneKeeperRise: 1.08,
   thornKeeperRise: 0.96,
   ironKeeperRise: 0.9,
   keeperFall: 0.92,
+  sealLit: 0.88,
+  sealCracked: 0.86,
+  wardenRise: 1.0,
+  hammerFall: 0.96,
+  lash: 0.86,
+  wardenReels: 0.92,
+  wardenTurns: 0.88,
+  shieldDown: 0.9,
+  wardenFall: 0.98,
+  stairOpens: 0.98,
+  tier: 0.92,
+  stepSoft: 0.42,
+  stepHard: 0.4,
+  stepWet: 0.45,
+  sight: 0.74,
+  insight: 0.78,
+  // The howl starts over the fading scent warning, 700 ms into it.
+  hound: 0.84,
+  dread: 0.8,
+  houndDead: 0.9,
 });
 
-const PITCH_JITTER_SOUNDS = new Set(['strike', 'heavy', 'block', 'guarded', 'parry', 'shatter', 'fire', 'arcane', 'lightning', 'burn']);
+const PITCH_JITTER_SOUNDS = new Set([
+  'strike', 'heavy', 'block', 'guarded', 'parry', 'shatter',
+  'status', 'bleed', 'dodge', 'draw', 'hurt', 'heavyHurt', 'down',
+  'fire', 'arcane', 'lightning', 'burn',
+  'stepSoft', 'stepHard', 'stepWet',
+]);
 const HEAVY_VARIANT_SOUNDS = new Set(['fire', 'arcane', 'lightning', 'burn']);
 
 const MASTER = 0.4;
@@ -402,16 +480,35 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
     home(t) { tone('sine', 440, 440, t, 0.45, 0.1); tone('sine', 370, 370, t + 0.18, 0.5, 0.085); tone('sine', 294, 294, t + 0.36, 1.1, 0.1); tone('sine', 147, 147, t + 0.36, 1.2, 0.08); },
     // A stone thrown: the throw, then where it lands.
     probe(t) { hiss('bandpass', 600, 2200, t, 0.12, 0.08, 1.4); tone('triangle', 820, 480, t + 0.3, 0.05, 0.09); hiss('bandpass', 1500, 800, t + 0.3, 0.04, 0.1, 3); },
-    // The Hound, far off: a long falling howl.
-    hound(t) { tone('sawtooth', 311, 226, t, 1.0, 0.07); tone('sine', 311, 226, t, 1.1, 0.14); tone('sine', 466, 340, t + 0.05, 0.8, 0.04); },
-    // The Hound has your scent: two beats of a heart, and under them a low tritone sinking (a phone's speaker gives the upper notes, not the ground).
-    dread(t) {
-      tone('sine', 96, 46, t, 0.2, 0.24); tone('sine', 92, 44, t + 0.3, 0.24, 0.19);
-      tone('sine', 55, 49, t, 2.4, 0.2); tone('triangle', 110, 98, t, 2.2, 0.12); tone('sawtooth', 156, 139, t + 0.05, 2.0, 0.035);
-      hiss('lowpass', 260, 90, t, 1.8, 0.1);
+    // The Hound, far off: a terrifying spectral snarl-howl over a sub-bass growl and eerie tritone overtone.
+    hound(t) {
+      tone('sawtooth', 78, 52, t, 1.4, 0.14);
+      hiss('bandpass', 420, 180, t, 1.25, 0.24, 2.2);
+      swell('sawtooth', 262, 168, t + 0.04, 1.55, 0.13, 0.18);
+      swell('sine', 268, 172, t + 0.05, 1.6, 0.18, 0.18);
+      swell('triangle', 370, 238, t + 0.12, 1.3, 0.08, 0.25);
+      hiss('bandpass', 1400, 620, t + 0.08, 1.1, 0.1, 4.5);
     },
-    // The Hound is dead: its howl's last note let down to rest on an open fifth.
-    houndDead(t) { tone('sine', 226, 147, t, 0.9, 0.12); tone('sine', 147, 147, t + 0.6, 1.6, 0.1); tone('sine', 220, 220, t + 0.72, 1.5, 0.07); hiss('lowpass', 300, 120, t + 0.6, 1.0, 0.06); },
+    // The Hound has your scent: violent double heartbeat, screeching horror-string dissonance, and an abyssal sinking drone.
+    dread(t) {
+      tone('sine', 110, 38, t, 0.24, 0.38); tone('sine', 102, 34, t + 0.28, 0.28, 0.34);
+      hiss('lowpass', 320, 75, t, 2.2, 0.22);
+      tone('sawtooth', 58, 43, t, 2.5, 0.16);
+      tone('sine', 55, 41, t, 2.6, 0.28);
+      tone('triangle', 116, 87, t, 2.3, 0.14);
+      swell('sawtooth', 1245, 1180, t + 0.06, 1.9, 0.055, 0.22);
+      swell('sawtooth', 1318, 1260, t + 0.09, 1.85, 0.048, 0.25);
+      hiss('bandpass', 2400, 1650, t + 0.08, 1.6, 0.08, 6);
+    },
+    // The Hound is dead: a heavy fading growl-thud resolving into a solemn low bell and open fifth.
+    houndDead(t) {
+      tone('sawtooth', 168, 74, t, 0.85, 0.1);
+      tone('sine', 96, 48, t + 0.12, 0.55, 0.24);
+      hiss('lowpass', 420, 110, t, 1.2, 0.14);
+      tone('sine', 73.4, 73, t + 0.55, 2.1, 0.2);
+      tone('sine', 147, 147, t + 0.58, 1.9, 0.12);
+      tone('sine', 220, 220, t + 0.72, 1.7, 0.08);
+    },
     // The pass opens: a wide chord, laid from the bottom up.
     pass(t) { [147, 220, 294, 370, 440, 587].forEach((f, i) => tone('sine', f, f, t + i * 0.13, 1.8, 0.085)); hiss('lowpass', 300, 120, t, 1.2, 0.12); },
     // A choice made in a scene: a soft tap.

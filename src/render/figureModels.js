@@ -15,7 +15,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { colour, merge } from './glKit.js';
 import { wandererColours } from './wandererLook.js';
-import { openGlb } from './glbLoader.js';
+import { gunzipGlb, openGlb } from './glbLoader.js';
 import { STAND_INS, standIn } from './modelStandIns.js';
 import { RUIN_SETS } from './ruinSets.js';
 import { keeperArchitecture } from './keeperModels.js';
@@ -31,22 +31,30 @@ import { carvedWonders } from './carvedWonders.js';
 
 /**
  * Blender-authored glTF 2.0 figure models (tools/blender/build_models.py ->
- * assets/models/everwake-figures.glb). Loaded once at module init in both
- * browser (fetch) and Node (fs), with procedural builders below as fallback. Each model is read out of it the
+ * tools/pack-figures.mjs -> assets/models/everwake-figures.glb.gz). Loaded once at module init in both
+ * browser and Node (fs), with procedural builders below as fallback. Each model is read out of it the
  * first time it is drawn (glbLoader.js openGlb).
+ *
+ * In the game the page fetches it (index.html `everwakeFigures`): it starts at once, moves the loading bar by the
+ * bytes that have come, and tries again when the line drops, so this waits for that and not for a fetch of its own.
+ * The game is not started without its figures: the hand-built stand-ins below are for pages without that loader
+ * (the tool pages), Node, and a file that will not open.
  */
 let GLB_MODELS = new Map();
-const GLB_URL = new URL('../../assets/models/everwake-figures.glb', import.meta.url);
+const GLB_URL = new URL('../../assets/models/everwake-figures.glb.gz', import.meta.url);
 try {
   if (typeof process !== 'undefined' && process.versions?.node) {
     const { readFileSync } = await import('node:fs');
-    GLB_MODELS = openGlb(readFileSync(GLB_URL));
+    GLB_MODELS = openGlb(await gunzipGlb(readFileSync(GLB_URL)));
+  } else if (typeof window !== 'undefined' && window.everwakeFigures) {
+    GLB_MODELS = openGlb(await gunzipGlb(await window.everwakeFigures.bytes));
   } else if (typeof fetch === 'function') {
     const res = await fetch(GLB_URL);
-    if (res.ok) GLB_MODELS = openGlb(await res.arrayBuffer());
+    if (res.ok) GLB_MODELS = openGlb(await gunzipGlb(new Uint8Array(await res.arrayBuffer())));
   }
-} catch {
-  // Fall back gracefully to procedural models if the GLB asset is unavailable.
+} catch (err) {
+  // Fall back to the hand-built models if the file will not open.
+  console.warn('Figures: using the hand-built models', err);
 }
 
 const toU8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));

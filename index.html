@@ -5,8 +5,7 @@
   <link rel="preload" href="assets/fonts/Marcellus.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/PlusJakartaSans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/sanctuary/sanctuary.webp" as="image" type="image/webp">
-  <!-- The map's models, the longest wait of all: asked for now, after everything the menu needs, not once the code that reads them has come (render/figureModels.js). -->
-  <link rel="preload" href="assets/models/everwake-figures.glb" as="fetch" crossorigin fetchpriority="low">
+  <!-- (The map's models, the longest wait of all, are fetched by the loading screen's script below, as soon as the menu is up.) -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#141619">
@@ -85,6 +84,7 @@
     <!-- Loading: a gold bar along the foot, and what the game is doing. Gone once the game is ready. -->
     <div id="start-loading" class="title-loading" role="progressbar" aria-label="Loading Everwake" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <p class="title-loading__line">Waking the land…</p>
+      <button type="button" id="start-retry" class="title-loading__retry" hidden>Try again</button>
       <div class="title-loading__bar"><span class="title-loading__fill"></span></div>
     </div>
   </dialog>
@@ -99,14 +99,91 @@
       var el = document.getElementById('start-loading');
       var fill = el.querySelector('.title-loading__fill');
       var line = el.querySelector('.title-loading__line');
-      var at = 0.04, ceiling = 0.12, done = false, t0 = Date.now();
+      var retry = document.getElementById('start-retry');
+      // `stage` is how far the game's own start has come (src/main.js), creeping towards `ceiling` between stages.
+      var stage = 0.04, ceiling = 0.12, stageText = line.textContent, shown = 0, done = false, t0 = Date.now();
       try { dialog.showModal(); } catch (e) { /* an old browser: the game opens it when it is ready */ }
       // The painting fades in once it has come (css/title.css).
       var art = new Image();
       art.onload = art.onerror = function () { dialog.setAttribute('data-painted', ''); };
       art.src = 'assets/sanctuary/sanctuary.webp';
-      function show() { fill.style.width = (at * 100).toFixed(1) + '%'; el.setAttribute('aria-valuenow', String(Math.round(at * 100))); }
-      var creep = setInterval(function () { if (done) return; at = Math.min(ceiling, at + (ceiling - at) * 0.08 + 0.001); show(); }, 120);
+
+      // The figures (assets/models/everwake-figures.glb.gz, about 4 MB: tools/pack-figures.mjs), the longest wait of
+      // all, fetched from here at once and not once the code that reads them has come (render/figureModels.js waits
+      // for `everwakeFigures.bytes`). Half the bar is theirs, filled by the bytes that have come, and the line says how
+      // many. A phone's line drops and stalls: an attempt that has had nothing for STALL_MS is given up, and the next
+      // goes on from the bytes already here (a Range request) or starts again; after AUTO_TRIES the player is told and
+      // asked to try again. The game does not start without them.
+      var FIGURES = 'assets/models/everwake-figures.glb.gz', FIG_SHARE = 0.5, STALL_MS = 15000, AUTO_TRIES = 4;
+      var fig = { got: 0, total: 0, done: false, note: '', parts: [], etag: null, tries: 0 };
+      var figuresCame;
+      window.everwakeFigures = { bytes: new Promise(function (r) { figuresCame = r; }) };
+      var mb = function (n) { return (n / 1048576).toFixed(1); };
+      function figLine() {
+        if (fig.note) return fig.note;
+        return 'Gathering the figures… ' + (fig.total ? mb(Math.min(fig.got, fig.total)) + ' of ' + mb(fig.total) + ' MB' : mb(fig.got) + ' MB');
+      }
+      function show() {
+        var part = fig.done ? 1 : fig.total ? Math.min(1, fig.got / fig.total) : 0;
+        shown = Math.max(shown, done ? 1 : FIG_SHARE * part + (1 - FIG_SHARE) * stage);
+        fill.style.width = (shown * 100).toFixed(1) + '%';
+        el.setAttribute('aria-valuenow', String(Math.round(shown * 100)));
+        var text = done || fig.done ? stageText : figLine();
+        if (line.textContent !== text) line.textContent = text;
+      }
+      function fetchFigures() {
+        var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        var stall = 0;
+        var watch = function () { clearTimeout(stall); stall = setTimeout(function () { if (ctrl) ctrl.abort(); }, STALL_MS); };
+        var headers = {};
+        if (fig.got > 0) { headers.Range = 'bytes=' + fig.got + '-'; if (fig.etag) headers['If-Range'] = fig.etag; }
+        watch();
+        fetch(FIGURES, { headers: headers, signal: ctrl ? ctrl.signal : undefined }).then(function (res) {
+          var range = res.status === 206 && /\/(\d+)\s*$/.exec(res.headers.get('Content-Range') || '');
+          if (range) fig.total = Number(range[1]);
+          else if (res.ok) { fig.parts = []; fig.got = 0; fig.total = Number(res.headers.get('Content-Length')) || 0; fig.etag = res.headers.get('ETag'); }
+          else throw new Error('HTTP ' + res.status);
+          if (!res.body || !res.body.getReader) return res.arrayBuffer().then(function (b) { fig.parts.push(new Uint8Array(b)); fig.got += b.byteLength; });
+          var reader = res.body.getReader();
+          var pump = function () {
+            return reader.read().then(function (r) {
+              if (r.done) return;
+              fig.parts.push(r.value); fig.got += r.value.byteLength; fig.note = ''; watch(); show();
+              return pump();
+            });
+          };
+          return pump();
+        }).then(function () {
+          clearTimeout(stall);
+          // (A host that gzips what it sends counts the smaller size: more bytes than that is fine, fewer is a cut.)
+          if (fig.total && fig.got < fig.total) throw new Error('cut short');
+          var all = new Uint8Array(fig.got), o = 0;
+          for (var i = 0; i < fig.parts.length; i++) { all.set(fig.parts[i], o); o += fig.parts[i].byteLength; }
+          fig.parts = []; fig.done = true; fig.note = ''; show();
+          figuresCame(all);
+        }).catch(function () {
+          clearTimeout(stall);
+          fig.tries++;
+          if (fig.tries < AUTO_TRIES) {
+            fig.note = 'The connection dropped. Trying again…'; show();
+            setTimeout(fetchFigures, 1000 * Math.pow(2, fig.tries - 1));
+            return;
+          }
+          fig.note = navigator.onLine === false
+            ? 'You are offline. The figures are still to come: connect and try again.'
+            : 'The figures could not be downloaded. Check your connection and try again.';
+          show();
+          retry.hidden = false;
+        });
+      }
+      retry.addEventListener('click', function (e) {
+        e.stopPropagation();
+        retry.hidden = true; fig.tries = 0; fig.note = 'Trying again…'; show();
+        fetchFigures();
+      });
+      fetchFigures();
+
+      var creep = setInterval(function () { if (done) return; stage = Math.min(ceiling, stage + (ceiling - stage) * 0.08 + 0.001); show(); }, 120);
       show();
       var inFront = function () { return !!document.querySelector('dialog[open]:not(#start-dialog)'); };
       function ready() {
@@ -132,10 +209,10 @@
         wake();
       });
       window.everwakeLoading = {
-        to: function (p, text) { if (done) return; at = Math.max(at, p); ceiling = Math.min(0.97, p + 0.12); if (text) line.textContent = text; show(); },
+        to: function (p, text) { if (done) return; stage = Math.max(stage, p); ceiling = Math.min(0.97, p + 0.12); if (text) stageText = text; show(); },
         // (Not before the name has had a moment to arrive: the choices follow it, however fast the start.)
         done: function () {
-          if (done) return; done = true; clearInterval(creep); at = 1; show();
+          if (done) return; done = true; clearInterval(creep); show();
           setTimeout(ready, Math.max(220, 1300 - (Date.now() - t0)));
         },
         // Startup failed: out of the way of the error panel at once.

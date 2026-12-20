@@ -72,9 +72,9 @@
     "prompt": "Close-up medieval combat foley in a silent hall: a heavy steel greatsword cleaves downward with immense momentum into solid armor and wood right at the start of frame. Sound design ONLY: deep heavy weapon swing whoosh into a visceral bone-rattling metallic cleave and low bass impact thud like Dark Souls heavy attack. Zero voices, zero music, zero screams."
   },
   "block": {
-    "maxDur": 0.65,
-    "fadeOut": 0.15,
-    "prompt": "Close-up medieval armor foley in a silent stone room: a knight snaps a heavy iron-bound oak shield firmly up into a defensive guard stance right at the start of frame. Sound design ONLY: solid weighty wooden and iron shield brace thud with a tight leather-and-iron harness clack, grounded and tactile like Elden Ring shield raise. Zero voices, zero music, zero sword hit."
+    "maxDur": 0.72,
+    "fadeOut": 0.16,
+    "prompt": "Close-up medieval blacksmith and armor foley in a silent stone hall: a massive forged iron tower shield is slammed firmly into a braced iron guard stance right at the start of frame. Sound design ONLY: immediate heavy, deep, resonant metallic iron slam — weighty low-end steel clank, dark ringing forged-iron resonance, and solid heavy armor lock-in like Elden Ring greatshield raise. Zero wood, zero voices, zero music."
   },
   "guarded": {
     "maxDur": 0.55,
@@ -90,5 +90,403 @@
     "maxDur": 0.9,
     "fadeOut": 0.2,
     "prompt": "Close-up dark fantasy combat foley in a silent chamber: a glowing runic crystal-and-stone protective ward shield shatters explosively on impact right at the start of frame. Sound design ONLY: immediate heavy guard-break crack followed by bright cascading crystalline glass and stone shards shattering outward with a resonant chime drop. Zero voices, zero music."
+  },
+  "status": {
+    "maxDur": 0.75,
+    "fadeOut": 0.16,
+    "prompt": "Close-up dark fantasy spellcraft foley in a silent stone vault: a dark runic hex mark sears instantaneously onto cold iron armor right at the start of frame, pulsing with ominous tension. Sound design ONLY: immediate sharp dissonant bronze-and-crystal curse sting with a low eerie resonant hum and brief dark hiss fading swiftly, like Darkest Dungeon or Elden Ring status affliction. Zero voices, zero speech, zero music."
+  },
+  "bleed": {
+    "maxDur": 0.5,
+    "fadeOut": 0.11,
+    "prompt": "Extreme close-up foley in a silent studio: a razor-sharp thin steel dagger slices swiftly and cleanly through taut heavy leather in one quick flick right at the start of frame. Sound design ONLY: immediate crisp high-speed razor slicing zip and sharp clean serrated leather-cut shing, tight, biting, and visceral like a bleed slash tick. Zero water, zero drops, zero voices, zero music."
+  },
+  "dodge": {
+    "maxDur": 0.55,
+    "fadeOut": 0.14,
+    "prompt": "Close-up medieval combat foley in a silent misty clearing: a cloaked ranger lunges sideways in a lightning-fast evasive sidestep right at the start of frame, heavy wool cloak snapping sharply through the air. Sound design ONLY: immediate crisp rapid air whoosh and taut cloth-and-leather snap, light and agile like Sekiro or Dark Souls dodge roll whoosh. Zero voices, zero footsteps after, zero music."
+  },
+  "heal": {
+    "maxDur": 1.15,
+    "fadeOut": 0.24,
+    "prompt": "Close-up dark fantasy alchemy foley in a silent stone sanctuary: a warm golden-amber healing elixir glows brightly right at the start of frame, radiating gentle restorative warmth. Sound design ONLY: immediate soft crystalline glass chime blooming into a warm, lush harp-like harmonic shimmer and gentle comforting low-mid warmth like Elden Ring flask heal. Zero voices, zero speech, zero drums."
+  },
+  "energy": {
+    "maxDur": 0.8,
+    "fadeOut": 0.18,
+    "prompt": "Close-up dark fantasy artifact foley in a silent chamber: a pale silver-blue runic lantern crystal flares suddenly to full charge right at the start of frame. Sound design ONLY: immediate crisp rising crystalline harmonic chime and clean energetic arcane swell snapping to a bright silver bell overtone, tactile and rewarding like Slay the Spire energy gain. Zero voices, zero explosions, zero music."
+  },
+  "draw": {
+    "maxDur": 0.35,
+    "fadeOut": 0.08,
+    "prompt": "Extreme close-up tabletop foley in a completely silent studio: a single thick linen-textured parchment playing card is snapped briskly off a deck right at the start of frame. Sound design ONLY: immediate ultra-crisp dry parchment card flick and swift paper slide, tight and tactile like Hearthstone or Slay the Spire card draw. Zero voices, zero ambient noise, zero music."
+  },
+  "spent": {
+    "maxDur": 0.85,
+    "fadeOut": 0.2,
+    "prompt": "Close-up dark fantasy artifact foley in a silent room: a small glowing amber charm cracks and its last ember fades to cold ash right at the start of frame. Sound design ONLY: immediate delicate glassy crackle and descending warm crystalline sigh fading cleanly into quiet ash, like a magic charge burning out. Zero voices, zero explosions, zero music."
+  },
+  "hurt": {
+    "maxDur": 0.65,
+    "fadeOut": 0.15,
+    "prompt": "Close-up medieval foley studio in a silent stone room: a heavy wooden mallet strikes squarely against a padded leather-and-chainmail armor breastplate mounted on an oak stand right at the start of frame. Sound design ONLY: immediate deep weighty padded thump impact with tight leather crunch and dull iron chainmail rattle. Zero voices, zero music."
+  },
+  "heavyHurt": {
+    "maxDur": 0.95,
+    "fadeOut": 0.22,
+    "prompt": "Close-up medieval armor foley in a silent stone hall: a heavy iron warhammer strikes forcefully into a thick steel breastplate mounted on a heavy oak post right at the start of frame, vibrating the stone floor. Sound design ONLY: immediate thunderous sub-bass metallic impact crunch, heavy steel plate resonance, and deep floor boom. Zero voices, zero music."
+  },
+  "roar": {
+    "maxDur": 1.35,
+    "fadeOut": 0.28,
+    "prompt": "Close-up dark northern wilderness scene: a giant grey timber wolf-beast bares its fangs and unleashes a fierce primal predatory snarl-roar right at the start of frame in a misty pine forest. Sound design ONLY: immediate ferocious guttural wild beast roar and deep resonant chest growl with raw primal power like Witcher 3 or Elden Ring monster roar. Zero human speech, zero music."
+  },
+  "down": {
+    "maxDur": 0.95,
+    "fadeOut": 0.22,
+    "prompt": "Close-up medieval foley in a quiet misty clearing: a heavy empty suit of iron chainmail and wooden shield topples over onto mossy flagstones right at the start of frame and comes to rest. Sound design ONLY: immediate weighty armor-and-wood collapse thud with brief dull iron clatter and low resonant finality drop. Zero voices, zero music."
+  },
+  "arrive": {
+    "maxDur": 0.95,
+    "fadeOut": 0.2,
+    "prompt": "Dark northern forest clearing at dusk: a heavy shadowed predator leaps out of the pine brush onto wet earth right at the start of frame, ready to attack. Sound design ONLY: immediate low ominous deep drum-like ground thud and sharp rustling brush lunge with a dark tense brass-like swell, signaling an enemy joining battle. Zero voices, zero speech, zero melody."
+  },
+  "turn": {
+    "maxDur": 0.45,
+    "fadeOut": 0.12,
+    "prompt": "Extreme close-up foley in a silent stone chamber: a heavy carved slate-and-iron runic token clicks firmly into a stone slot right at the start of frame. Sound design ONLY: immediate crisp low-key carved stone click and subtle damped bronze tick, understated and refined for a turn handoff. Zero voices, zero music, zero harsh ringing."
+  },
+  "win": {
+    "maxDur": 2.1,
+    "fadeOut": 0.45,
+    "prompt": "Peaceful atmospheric dark-fantasy still scene in a quiet sunlit forest clearing with soft golden dust motes drifting in still air, no characters and no weapons. Musical sound design ONLY: immediately at 0 seconds a warm, intimate, resonant solo felt acoustic piano plays a short, graceful 3-note ascending resolving victory motif in D major (warm resonant chords blooming gently upward) with lush natural hall decay fading smoothly into stillness. Zero swords, zero metal clangs, zero armor, zero footsteps, zero horns, zero drums, zero voices."
+  },
+  "lose": {
+    "maxDur": 2.2,
+    "fadeOut": 0.45,
+    "prompt": "Somber dark fantasy defeat in a cold misty northern forest: a lantern flame flickers out in rain-soaked darkness as silence falls. Cinematic sound design ONLY: immediately at 0 seconds a deep, heavy, mournful funeral bronze bell toll and dark descending low cello dyad sinking into hollow sub-bass stillness like Dark Souls defeat cue. Zero voices, zero speech, zero drums."
+  },
+  "flee": {
+    "maxDur": 0.9,
+    "fadeOut": 0.22,
+    "prompt": "Close-up dark northern forest foley: a cloaked wanderer breaks away in a sudden burst of speed through dry brush and mist right at the start of frame, escaping swiftly into the trees. Sound design ONLY: immediate swift billowing cloak whoosh and three rapid fading footsteps on forest earth retreating quickly into quiet distance. Zero voices, zero music."
+  },
+  "keeperRise": {
+    "genDur": "5s",
+    "maxDur": 4.2,
+    "fadeOut": 0.75,
+    "prompt": "Epic dark fantasy boss reveal inside a vast ancient stone cathedral ruin: right at frame zero a towering monolithic seal keeper awakens in echoing gloom. Grand cinematic sound design ONLY: immediately at 0 seconds a monumental gothic cathedral pipe-organ minor chord crashes in and sustains majestically across cavernous stone reverb, layered with deep grinding monolith stone and sub-bass earth rumble. Zero voices, zero singing, zero drums."
+  },
+  "sealLit": {
+    "maxDur": 1.6,
+    "fadeOut": 0.35,
+    "prompt": "Dark gothic cathedral altar: right at frame zero a colossal glowing golden runic seal ignites blindingly on an ancient stone pillar. Grand cinematic sound design ONLY: immediately at 0 seconds a dramatic Bach-style gothic cathedral pipe-organ chord stab crashes in with a radiant resonant bronze bell harmonic and stone-vault reverb. Zero voices, zero drums."
+  },
+  "sealCracked": {
+    "maxDur": 1.5,
+    "fadeOut": 0.32,
+    "prompt": "Dark gothic stone cathedral: right at frame zero a fractured runic stone seal flares erratically with jagged amber cracks and crumbling stone dust. Cinematic sound design ONLY: immediately at 0 seconds a tense dissonant gothic cathedral pipe-organ minor chord layered with sharp cracking granite stone and falling grit echoing in a vault. Zero voices, zero drums."
+  },
+  "wardenRise": {
+    "genDur": "6s",
+    "maxDur": 4.8,
+    "fadeOut": 0.85,
+    "prompt": "Monumental dark fantasy final boss reveal at a colossal ancient cliffside cathedral stair in swirling mist: right at frame zero the gigantic armored Stair-warden rises to full height as three great runic seals blaze overhead. Grandiose cinematic sound design ONLY: immediately at 0 seconds a thunderous, grandiose Bach Toccata and Fugue in D minor style cathedral pipe-organ flourish explodes into a colossal sustained gothic pipe-organ pedal-bass chord reverberating across a vast stone abyss, layered with colossal iron armor plates shifting and sub-bass stone rumble. Zero voices, zero singing, zero drums."
+  },
+  "hammerFall": {
+    "maxDur": 1.4,
+    "fadeOut": 0.32,
+    "prompt": "Colossal dark cathedral battle hall: right at frame zero a giant iron warhammer slams down with earth-shattering force onto ancient granite flagstones. Grand cinematic sound design ONLY: immediate cataclysmic sub-bass stone-and-iron impact boom paired with a thunderous low gothic pipe-organ pedal bass slam reverberating across the vast hall. Zero voices, zero drums."
+  },
+  "lash": {
+    "maxDur": 1.1,
+    "fadeOut": 0.24,
+    "prompt": "Dark gothic stone ruin: right at frame zero a massive iron-spined briar whip lashes violently through the air and snaps against stone. Cinematic sound design ONLY: immediate fierce heavy metallic-vine whip crack and sweeping air lash punctuated by a sharp dark gothic pipe-organ minor stab. Zero voices, zero drums."
+  },
+  "wardenReels": {
+    "maxDur": 2.0,
+    "fadeOut": 0.45,
+    "prompt": "Vast gothic stone cathedral hall: right at frame zero a towering armored stone-and-iron guardian staggers backward heavily as its glowing seal fractures. Grand cinematic sound design ONLY: immediate colossal metallic armor stagger and grinding stone shift accompanied by a dramatic descending Bach-style gothic cathedral pipe-organ chord echoing through the hall. Zero voices, zero drums."
+  },
+  "wardenTurns": {
+    "maxDur": 1.4,
+    "fadeOut": 0.32,
+    "prompt": "Vast shadowy gothic cathedral stair: right at frame zero a colossal iron-armored guardian pivots slowly and deliberately to face forward, eyes glowing. Cinematic sound design ONLY: immediate ominous sustained gothic cathedral pipe-organ minor chord layered with heavy iron plate armor grinding and deep stone resonance. Zero voices, zero drums."
+  },
+  "shieldDown": {
+    "maxDur": 1.8,
+    "fadeOut": 0.4,
+    "prompt": "Vast ancient stone cathedral: right at frame zero a gigantic iron tower shield is lowered and dropped heavily onto stone flagstones as glowing ward energy dissipates. Grand cinematic sound design ONLY: immediate massive resonant iron shield clang hitting granite flagstones followed by a solemn, dramatic gothic pipe-organ chord fading into vast stone reverb. Zero voices, zero drums."
+  },
+  "wardenFall": {
+    "genDur": "6s",
+    "maxDur": 4.8,
+    "fadeOut": 0.9,
+    "prompt": "Monumental dark fantasy boss defeat at an ancient cliffside cathedral stair: right at frame zero the colossal armored Stair-warden collapses heavily to the stone floor and goes still as radiant golden dust rises. Grandiose cinematic sound design ONLY: immediately at 0 seconds a thunderous seismic armor-and-stone collapse boom blooms into a solemn, majestic Bach-style gothic cathedral pipe-organ minor-to-major resolution chord and a deep cathedral bronze bell toll echoing grandly into peaceful stillness. Zero voices, zero singing, zero drums."
+  },
+  "stairOpens": {
+    "genDur": "6s",
+    "maxDur": 4.8,
+    "fadeOut": 0.9,
+    "prompt": "Awe-inspiring dark fantasy vista at a colossal ancient stone cliff stair: right at frame zero massive carved stone seal gates grind open, revealing sunlit mists descending into a vast new realm below. Grandiose cinematic sound design ONLY: immediately at 0 seconds colossal ancient stone monolith gates grinding open smoothly, crowned by a glorious, triumphant Bach-style gothic cathedral pipe-organ D major resolution chord swelling with luminous brass-like organ stops and echoing grandly across the canyon. Zero voices, zero singing, zero drums."
+  },
+  "tier": {
+    "genDur": "4s",
+    "maxDur": 3.0,
+    "fadeOut": 0.65,
+    "prompt": "Sweeping cinematic northern wilderness vista at twilight: mist parts over vast jagged pine ridges and ancient monoliths as a lone wanderer crosses into a deeper wild frontier. Grand cinematic sound design ONLY: immediately at 0 seconds a noble, resonant low French horn and deep dark cello swell rises cleanly in a grand D-root fifth-to-octave frontier call over subtle cold mountain wind and vast natural reverb, majestic and atmospheric like Elden Ring or Witcher new region discovery. Zero voices, zero drums."
+  },
+  "stepSoft": {
+    "maxDur": 0.28,
+    "fadeOut": 0.08,
+    "prompt": "Extreme close-up nature foley in a quiet forest: a single leather boot steps softly once onto damp mossy grass right at the start of frame. Sound design ONLY: immediate single subtle soft muted footstep thud on grass and moss, dry and quiet. Zero birds, zero wind, zero voices, zero music."
+  },
+  "stepHard": {
+    "maxDur": 0.25,
+    "fadeOut": 0.07,
+    "prompt": "Extreme close-up foley on a quiet mountain path: a single leather boot steps firmly once onto dry flat slate rock right at the start of frame. Sound design ONLY: immediate single crisp hard stone footstep tap on dry slate, tight and clean. Zero wind, zero voices, zero music."
+  },
+  "stepWet": {
+    "maxDur": 0.35,
+    "fadeOut": 0.1,
+    "prompt": "Extreme close-up nature foley at a quiet stream edge: a single leather boot steps once into shallow ankle-deep water right at the start of frame. Sound design ONLY: immediate single crisp small water splash footstep, clean and subtle. Zero rain, zero birds, zero voices, zero music."
+  },
+  "gather": {
+    "maxDur": 0.65,
+    "fadeOut": 0.16,
+    "prompt": "Close-up outdoor foraging foley in a quiet forest: gloved hands briskly pluck fresh wild herbs and snap dry twigs into a leather satchel right at the start of frame. Sound design ONLY: immediate crisp leaf rustle, clean woody stem snap, and tactile satchel tuck. Zero birds, zero wind, zero voices, zero music."
+  },
+  "sight": {
+    "maxDur": 1.1,
+    "fadeOut": 0.28,
+    "prompt": "Quiet misty northern hills at dawn: ancient stone ruins appear far on the skyline as soft light catches a distant bell. Atmospheric sound design ONLY: immediately at 0 seconds two clear, delicate resonant silver-bronze bell notes a fifth apart ring softly and bloom into misty open air. Zero voices, zero drums."
+  },
+  "insight": {
+    "maxDur": 1.3,
+    "fadeOut": 0.32,
+    "prompt": "Quiet stone observatory at twilight: a pale silver runic crystal illuminates with sudden clarity right at the start of frame. Atmospheric sound design ONLY: immediately at 0 seconds a bright crystalline chime resolves into a warm pure harmonic bell overtone in D, serene and enlightening. Zero voices, zero drums."
+  },
+  "open": {
+    "maxDur": 0.85,
+    "fadeOut": 0.2,
+    "prompt": "Close-up foley in an ancient stone ruin: a heavy iron-bound wooden chest lid and stone latch unbolt and creak open firmly right at the start of frame. Sound design ONLY: immediate weighty iron latch clunk, brief heavy stone-and-wood slide, and grounded resonant settle. Zero voices, zero music."
+  },
+  "bearing": {
+    "maxDur": 0.8,
+    "fadeOut": 0.2,
+    "prompt": "Close-up foley in a quiet studio: an antique brass compass needle settles with a delicate click and subtle metallic ring right at the start of frame. Sound design ONLY: immediate crisp brass click followed by a gentle pure rising harmonic bell note. Zero voices, zero music."
+  },
+  "reward": {
+    "maxDur": 0.95,
+    "fadeOut": 0.24,
+    "prompt": "Warm candlelit sanctuary table: three small silver coins and a carved rune token shimmer softly right at the start of frame. Musical sound design ONLY: immediately at 0 seconds three crisp, warm ascending harp-and-celesta notes in D major blooming cleanly with subtle shimmer. Zero voices, zero drums."
+  },
+  "relic": {
+    "maxDur": 1.5,
+    "fadeOut": 0.35,
+    "prompt": "Ancient misty shrine: a luminous golden-etched antique relic rises softly from velvet right at the start of frame. Musical sound design ONLY: immediately at 0 seconds a warm resonant harp arpeggio in D blooming into an ethereal shimmering crystal-bell chord with lush hall decay. Zero voices, zero drums."
+  },
+  "gear": {
+    "maxDur": 0.95,
+    "fadeOut": 0.22,
+    "prompt": "Close-up medieval armory foley in a quiet stone room: a freshly forged steel blade and iron clasp are set firmly onto an oak workbench right at the start of frame. Sound design ONLY: immediate crisp tempered-steel clink and leather buckle snap followed by a warm low-mid resonant metallic ring. Zero voices, zero music."
+  },
+  "kept": {
+    "maxDur": 1.35,
+    "fadeOut": 0.32,
+    "prompt": "Warm quiet stone sanctuary lit by hearth fire: a treasured keepsake is placed into an ironbound coffer as golden warmth glows. Musical sound design ONLY: immediately at 0 seconds a warm, comforting solo acoustic felt piano and soft harp major chord in D opening gently upward into peaceful decay. Zero voices, zero drums."
+  },
+  "band": {
+    "maxDur": 1.85,
+    "fadeOut": 0.45,
+    "prompt": "Dark misty northern moor at nightfall: a distant weathered iron watchtower bell tolls once heavily through cold fog right at the start of frame. Atmospheric sound design ONLY: immediately at 0 seconds a deep, ominous, resonant low bronze bell toll with dark sub-bass shudder and hollow misty decay. Zero voices, zero drums."
+  },
+  "noticed": {
+    "maxDur": 0.65,
+    "fadeOut": 0.16,
+    "prompt": "Dark misty pine forest: golden predator eyes flash suddenly from deep shadow right at the start of frame. Cinematic sound design ONLY: immediate sharp tense bowed-cello sul-ponticello scrape and sudden dark low sting signaling being spotted by an enemy. Zero voices, zero screams, zero drums."
+  },
+  "camp": {
+    "maxDur": 1.25,
+    "fadeOut": 0.3,
+    "prompt": "Close-up cozy twilight wilderness foley: dry pine kindling catches flame cleanly over flint sparks right at the start of frame, settling into a warm campfire crackle. Sound design ONLY: immediate crisp flint spark strike, soft flame whoosh, and warm cozy crackling wood embers. Zero wind, zero voices, zero music."
+  },
+  "setOut": {
+    "maxDur": 1.2,
+    "fadeOut": 0.3,
+    "prompt": "Dawn mist rising over an ancient stone archway leading into northern wilds. Atmospheric musical sound design ONLY: immediately at 0 seconds two warm, resolute solo cello and soft horn notes rising cleanly from D to A over a faint breeze, evoking setting out on a journey. Zero voices, zero drums."
+  },
+  "home": {
+    "maxDur": 1.65,
+    "fadeOut": 0.4,
+    "prompt": "Warm golden lantern light glowing inside a sheltered northern stone sanctuary at dusk. Atmospheric musical sound design ONLY: immediately at 0 seconds a gentle, deeply comforting three-note descending solo felt piano and warm cello cadence coming home to rest on D major. Zero voices, zero drums."
+  },
+  "probe": {
+    "maxDur": 0.75,
+    "fadeOut": 0.18,
+    "prompt": "Close-up outdoor foley in a quiet rocky clearing: a small flat river stone is tossed through the air and clacks sharply onto dry slate pebbles right at the start of frame. Sound design ONLY: immediate brief light stone-throw air flick followed by a crisp pebble clack and tiny bounce. Zero voices, zero music."
+  },
+  "hound": {
+    "genDur": "4s",
+    "maxDur": 2.6,
+    "fadeOut": 0.55,
+    "prompt": "Terrifying pitch-dark foggy northern wilderness at midnight: an enormous shadowy spectral black wolf-hound emerges from mist, eyes burning pale, and unleashes a bone-chilling demonic predatory howl-roar right at the start of frame. Horror sound design ONLY: immediate spine-chilling, monstrous guttural wolf-hound howl layered with deep raspy chest snarl, eerie hollow canyon echo, and unsettling sub-bass shudder like a Bloodborne or Witcher nightmare beast hunt. Zero human speech, zero music."
+  },
+  "dread": {
+    "genDur": "4s",
+    "maxDur": 2.8,
+    "fadeOut": 0.55,
+    "prompt": "Pure psychological horror moment in a pitch-black fog-choked forest at midnight: unseen monstrous eyes lock onto the trail from the darkness right at the start of frame. Cinematic horror sound design ONLY: immediately at 0 seconds two violent chest-pounding sub-bass heartbeat thumps collide with an agonizing, terrifying high-pitched horror waterphone and screeching bowed-metal string dissonance over an abyssal sinking sub-bass brass dread horn, like a Bloodborne or Silent Hill ambush terror cue. Zero voices, zero screams."
+  },
+  "houndDead": {
+    "genDur": "4s",
+    "maxDur": 2.6,
+    "fadeOut": 0.55,
+    "prompt": "Moonlit misty northern clearing as a monstrous shadowy hound dissolves into drifting ash and cold night air falls silent. Dark cinematic sound design ONLY: immediately at 0 seconds a low fading spectral beast exhale and heavy sub-bass ground thud resolve slowly into a solemn, eerie low cathedral bronze bell toll and dark cello open fifth echoing into uneasy relief. Zero voices, zero drums."
+  },
+  "pass": {
+    "maxDur": 2.3,
+    "fadeOut": 0.5,
+    "prompt": "High misty northern mountain pass: ancient weathered stone barrier pillars slowly part as cold mist clears to reveal the road beyond. Cinematic sound design ONLY: immediately at 0 seconds deep grinding ancient stone layered under a wide, awe-inspiring rising D-major harp and warm strings chord opening smoothly into mountain reverb. Zero voices, zero drums."
+  },
+  "choose": {
+    "maxDur": 0.25,
+    "fadeOut": 0.06,
+    "prompt": "Extreme close-up tabletop foley in a silent room: a small smooth carved river stone is tapped gently once onto polished dark wood right at the start of frame. Sound design ONLY: immediate clean, subtle, tactile wood-and-stone UI tap, warm and understated. Zero voices, zero music."
+  },
+  "upgrade": {
+    "maxDur": 1.3,
+    "fadeOut": 0.32,
+    "prompt": "Warm candlelit northern sanctuary workshop: an engraved stone rune glows softly with golden light as an upgrade completes. Musical sound design ONLY: immediately at 0 seconds a crisp resonant chime followed by a warm rising fifth-to-octave harmonic chord on harp and soft bronze bell in D. Zero voices, zero drums."
+  },
+  "craft": {
+    "maxDur": 0.9,
+    "fadeOut": 0.2,
+    "prompt": "Close-up medieval artisan workbench foley in a quiet stone room: a blacksmith hammer strikes a glowing iron clasp cleanly once on an anvil right at the start of frame, finishing an item. Sound design ONLY: immediate crisp resonant anvil-and-iron craft strike with a brief bright ring and solid leather settle. Zero voices, zero music."
+  },
+  "wildNote": {
+    "maxDur": 1.5,
+    "fadeOut": 0.4,
+    "prompt": "Quiet misty northern forest shrine at twilight: a single luminous runic wind-harp string vibrates cleanly right at the start of frame. Musical sound design ONLY: immediately at 0 seconds a single pure, haunting, resonant Celtic harp and glass-bell harmonic note in D ringing out clearly into misty natural reverb. Zero voices, zero drums."
+  },
+  "peal": {
+    "maxDur": 2.2,
+    "fadeOut": 0.5,
+    "prompt": "Ancient stone bell tower overlooking misty northern valleys at sunrise: great bronze sanctuary bells ring a short solemn celebratory peal right at the start of frame. Musical sound design ONLY: immediately at 0 seconds three clear, resonant ancient bronze cathedral bells pealing in a noble D-major cadence echoing across open hills. Zero voices, zero drums."
+  },
+  "choir": {
+    "maxDur": 2.6,
+    "fadeOut": 0.6,
+    "prompt": "Sunbeams streaming down through ancient standing stones in a sacred misty northern glade. Atmospheric musical sound design ONLY: immediately at 0 seconds an ethereal, reverent wordless orchestral string-and-organ celestial harmonic swell blooming warmly in D major with cathedral reverb. Zero spoken words, zero lyrics, zero drums."
+  },
+  "stepCave": {
+    "maxDur": 0.45,
+    "fadeOut": 0.14,
+    "prompt": "Close-up foley inside a quiet dark subterranean limestone cave: a single leather boot steps once firmly onto damp cave rock right at the start of frame. Sound design ONLY: immediate single crisp rocky footstep followed by a brief natural hollow cavern echo. Zero voices, zero music."
+  },
+  "caveIn": {
+    "maxDur": 1.9,
+    "fadeOut": 0.4,
+    "prompt": "Dark rocky cavern mouth descending underground into silence: three echoing footsteps walk down onto damp stone followed by a single clear water droplet echoing in deep darkness. Sound design ONLY: three slow echoing cave footsteps, subtle subterranean air hush, and one resonant water drop echo. Zero voices, zero music."
+  },
+  "caveOut": {
+    "maxDur": 1.3,
+    "fadeOut": 0.32,
+    "prompt": "Emerging from a dark stone tunnel into fresh sunlit open mountain air right at the start of frame. Atmospheric sound design ONLY: immediate gentle rush of fresh open breeze blooming into a bright, airy resonant harp harmonic note in D signaling daylight and relief. Zero voices, zero drums."
+  },
+  "stepHall": {
+    "maxDur": 0.35,
+    "fadeOut": 0.1,
+    "prompt": "Close-up foley inside a quiet ancient stone ruin hallway: a single leather boot steps once cleanly onto flat marble paving right at the start of frame. Sound design ONLY: immediate crisp stone-paving footstep with a short dry stone-wall reflection. Zero voices, zero music."
+  },
+  "ruinIn": {
+    "maxDur": 1.9,
+    "fadeOut": 0.4,
+    "prompt": "Entering a shadowed ancient stone ruin archway: three measured footsteps walk onto old stone flagstones as a low hollow draft sighs through cracked walls. Sound design ONLY: three echoing stone-hall footsteps over a soft eerie draft of wind through stone corridors. Zero voices, zero music."
+  },
+  "chamber": {
+    "maxDur": 1.85,
+    "fadeOut": 0.45,
+    "prompt": "Deep subterranean ancient stone vault: right at frame zero a heavy carved stone chamber doorway slides open smoothly, revealing a vast echoing room. Cinematic sound design ONLY: immediate heavy stone slab grinding open over a deep hollow sub-bass hum, blooming into a mysterious open fifth resonance in cavernous reverb. Zero voices, zero drums."
+  },
+  "heartSeen": {
+    "maxDur": 2.6,
+    "fadeOut": 0.55,
+    "prompt": "Deep ancient subterranean chamber: right at frame zero a pulsing luminescent crystalline Heart of the cavern is revealed in dark stillness. Cinematic sound design ONLY: immediately at 0 seconds a deep solemn subterranean bell toll blooms into a mysterious, haunting dark D-minor string-and-crystal shimmer chord echoing in a vast cavern. Zero voices, zero drums."
+  },
+  "nook": {
+    "maxDur": 0.85,
+    "fadeOut": 0.2,
+    "prompt": "Close-up foley inside a dim stone ruin: gloved hands pry aside a loose wall brick and lift out a small hidden wooden trinket box right at the start of frame. Sound design ONLY: immediate crisp stone scrape, solid wooden clack, and two subtle warm discovery chime notes. Zero voices, zero music."
+  },
+  "kindle": {
+    "maxDur": 1.35,
+    "fadeOut": 0.32,
+    "prompt": "Dark stone crypt chamber: right at frame zero an ancient iron brazier bursts cleanly into warm golden firelight, banishing shadow. Sound design ONLY: immediate crisp torch-ignition flame whoosh and crackling embers blooming into a warm, comforting low-mid harmonic fifth swell. Zero voices, zero drums."
+  },
+  "riteBank": {
+    "maxDur": 2.4,
+    "fadeOut": 0.5,
+    "prompt": "Ancient stone circle inside a twilight sanctuary: golden sparks of insight rise smoothly from a hearth fire into a tall standing rune-stone right at the start of frame. Musical sound design ONLY: immediately at 0 seconds a shimmering ascending run of delicate crystalline harp notes rising cleanly into a deep, resonant stone-bell answer chord. Zero voices, zero drums."
+  },
+  "stoneLit": {
+    "maxDur": 2.8,
+    "fadeOut": 0.6,
+    "prompt": "Sacred northern sanctuary stone circle at dusk: right at frame zero a colossal carved standing stone ignites with glowing silver-gold runes from base to crown. Grand cinematic sound design ONLY: immediately at 0 seconds a deep resonant sanctuary bronze bell toll blooms into a majestic warm organ-and-harp fifth chord with crystalline shimmer fading into calm stillness. Zero voices, zero drums."
+  },
+  "uncover": {
+    "maxDur": 1.25,
+    "fadeOut": 0.3,
+    "prompt": "Candlelit ancient stone workshop: heavy linen dust-cloth is pulled smoothly off a carved stone workbench right at the start of frame, revealing glowing artisan tools. Sound design ONLY: immediate brisk heavy linen cloth sweep followed by two warm, clear ascending harp-and-bell notes. Zero voices, zero drums."
+  },
+  "candle": {
+    "maxDur": 1.15,
+    "fadeOut": 0.28,
+    "prompt": "Quiet stone memorial alcove: a single tall beeswax candle wick catches flame cleanly right at the start of frame, casting warm golden light. Sound design ONLY: immediate delicate match-flare flame catch followed by a single pure, solemn small silver bell note ringing gently into silence. Zero voices, zero drums."
+  },
+  "prologueBeat": {
+    "maxDur": 2.3,
+    "fadeOut": 0.55,
+    "prompt": "Still misty northern twilight landscape under drifting clouds, vast and contemplative. Atmospheric musical sound design ONLY: immediately at 0 seconds a soft cold wind breath swells gently into a single deep, warm, resonant low cello and felt piano note in D ringing slowly into open air. Zero voices, zero drums."
+  },
+  "prologueGoal": {
+    "maxDur": 3.2,
+    "fadeOut": 0.7,
+    "prompt": "Ancient northern stone gateway glowing softly with a golden rune under dawn mist. Cinematic musical sound design ONLY: immediately at 0 seconds a deep bronze bell strikes once as a luminous, noble D-major open chord on warm strings, felt piano, and subtle pipe organ blooms majestically into stillness. Zero voices, zero drums."
+  },
+  "sealTap": {
+    "maxDur": 0.35,
+    "fadeOut": 0.09,
+    "prompt": "Extreme close-up foley in a silent studio: a knuckle taps crisply once against a heavy stamped wax-and-stone seal on a wooden coffer right at the start of frame. Sound design ONLY: immediate sharp, tactile stone-and-wax knock with a tiny resonant click. Zero voices, zero music."
+  },
+  "sealRattle": {
+    "maxDur": 0.65,
+    "fadeOut": 0.16,
+    "prompt": "Extreme close-up foley in a silent room: a heavy iron-clasped wooden reliquary chest rattles and strains against its wax-and-stone seal right at the start of frame. Sound design ONLY: immediate tense wooden-and-iron rattle with creaking tension and cracking wax. Zero voices, zero music."
+  },
+  "sealBreak": {
+    "maxDur": 0.9,
+    "fadeOut": 0.22,
+    "prompt": "Extreme close-up foley in a silent studio: a heavy glowing runic wax-and-crystal seal snaps and shatters open cleanly right at the start of frame as a treasure coffer unlatches. Sound design ONLY: immediate crisp explosive seal crack, bright crystalline snap, and heavy wooden lid opening burst. Zero voices, zero music."
+  },
+  "lootNote": {
+    "maxDur": 0.9,
+    "fadeOut": 0.24,
+    "prompt": "Quiet candlelit table: a clean silver-etched parchment card flips face-up right at the start of frame. Musical sound design ONLY: immediately at 0 seconds a single crisp, pleasant warm harp pluck and subtle silver bell shimmer in D. Zero voices, zero drums."
+  },
+  "lootRare": {
+    "maxDur": 1.35,
+    "fadeOut": 0.32,
+    "prompt": "Candlelit velvet table: a gleaming sapphire-blue rare relic card flips face-up with a bright crystalline glint right at the start of frame. Musical sound design ONLY: immediately at 0 seconds a bright, uplifting two-note ascending crystal-harp and celesta chime blooming cleanly with resonant sparkle. Zero voices, zero drums."
+  },
+  "lootEpic": {
+    "maxDur": 1.8,
+    "fadeOut": 0.4,
+    "prompt": "Dark stone treasury: an ornate violet-gold epic weapon card flips face-up in a swirl of luminous dust right at the start of frame. Musical sound design ONLY: immediately at 0 seconds a rich, dramatic ascending three-note harp and resonant bronze bell reveal chord blooming with deep harmonic shimmer. Zero voices, zero drums."
+  },
+  "lootLegend": {
+    "maxDur": 2.4,
+    "fadeOut": 0.55,
+    "prompt": "Radiant golden light bursting from an ancient carved reliquary as a legendary artifact is revealed right at the start of frame. Grand musical sound design ONLY: immediately at 0 seconds a glorious, triumphant ascending golden harp arpeggio crowned by a resonant cathedral bell and shimmering warm horn-and-strings D-major fanfare chord. Zero voices, zero drums."
   }
 }

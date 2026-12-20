@@ -32,6 +32,7 @@ export const MIME_TYPES = {
   '.woff': 'font/woff',
   '.mp3': 'audio/mpeg',
   '.glb': 'model/gltf-binary',
+  '.gz': 'application/gzip',
 };
 
 /** Resolve a URL path to a file inside ROOT, or null if it escapes ROOT. */
@@ -95,7 +96,7 @@ async function handle(req, res) {
       res.end(body.subarray(range.start, range.end + 1));
       return;
     }
-    res.writeHead(200, headers);
+    res.writeHead(200, { ...headers, 'Content-Length': body.length });
     res.end(body);
   } catch (err) {
     if (err.code === 'ENOENT' || err.code === 'ENOTDIR') {

@@ -5,6 +5,13 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The figures load in a quarter of the time, and the bar says so
+On a phone the figures' file was 17 MB of the game's 21 MB first load. If its download failed, the game quietly drew its plainer hand-built figures for the whole session.
+- **The figures' file is 3.8 MB (was 17 MB).** `tools/pack-figures.mjs` packs Blender's export, which is now `tools/blender/everwake-figures.raw.glb` and is not served. It stores every point as a 16-bit number on a fine grid and gzips the result into `assets/models/everwake-figures.glb.gz`. The game opens it with the browser's own decompression. The grid is 1/16384 of a unit for points and 1/2048 for poses, a fraction of a pixel even on a figure the height of the screen. `tests/figurePack.test.js` checks every point and pose against the export. `build_models.py` runs the packer after each export; by hand, run `npm run pack:figures`.
+- **The loading bar shows the download.** The loading screen fetches the figures as soon as it opens. Half the bar is theirs, and the line counts the megabytes ("Gathering the figures… 1.2 of 3.8 MB").
+- **A dropped connection no longer costs the figures.** A download that stalls for 15 s or breaks is tried again, continuing from the bytes already received where the host allows it. After four failed attempts the screen says so and offers **Try again**. The game no longer starts without its figures.
+- The dev server now sends `Content-Length`, which the bar needs, and serves `.gz` files.
+
 ### The threat word reads a finished deck
 Every wanderer who reached the new Stair-warden saw it as beyond them, though they won about 4 fights in 5. The sim's bots go by that word, so none set out for the stair.
 - **Its last watch is read the way it is played.** The word assumed you guard against the watch every turn, which the Warden turns on you, past block, every time. It now assumes you block first and strike last, so the hammer meets your block, unless guarding would cost less. Only the Warden watches.
