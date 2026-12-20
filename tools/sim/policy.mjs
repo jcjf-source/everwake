@@ -15,7 +15,7 @@ import { TERRAIN } from '../../src/data/terrain.js';
 import { WAKE_BANDS, MASTERY } from '../../src/data/expeditionTuning.js';
 import { battleCardDef, cardTags, GEAR_CARD_IDS, RARITIES } from '../../src/data/battleCards.js';
 import { ENEMY_TYPES } from '../../src/data/enemies.js';
-import { ITEMS, SLOTS, itemDef, slotOf } from '../../src/data/items.js';
+import { ITEMS, SLOTS, itemDef, slotOf, baseOf } from '../../src/data/items.js';
 import { planRoute } from '../../src/systems/movement.js';
 import { homeEstimate, routeEstimate, planningCost, stepWake, stepContext, bandIndexOf } from '../../src/systems/wake.js';
 import { anomalyAvoidCost, wakingOf } from '../../src/systems/anomalies.js';
@@ -87,6 +87,11 @@ import { nextWonderAction } from '../../tests/helpers/wonders.js';
  *    on-build ones are mastered. Off-build cards are cut before anything else
  *    but starter gear. `bleeder` and `caster` take greedy's risks, so they read
  *    against greedy. They are not in the default run: name them with --strategy.
+ *  - `favour`, `favourFocus`, `weapon` (the drainer): cards it puts before even
+ *    its build (the `favour` ids, and with `favourFocus` any card that gives
+ *    Focus), and gear it wears first (the `weapon` base, and pieces that bring a
+ *    favoured card or start a fight with Focus). `drainer` is a spell build
+ *    around Siphon, Hollow Out and Focus, with the Ash staff.
  * Every strategy sets out from the attuned waystone farthest from the
  * sanctuary, as a player would once they have one, or from the one nearest
  * what it has set out for (`setOutFrom`).
@@ -148,21 +153,32 @@ export const BASE_STRATEGIES = Object.freeze(['cautious', 'greedy', 'rusher']);
 /** Does card `id` carry build tag `build`? (False without a build.) */
 export const onBuild = (build, id) => !!build && cardTags(id).includes(build);
 
+/** Is card `id` one a build bot's `plan` (a strategy) puts first: its `favour` ids, or with `favourFocus` any card that gives Focus? */
+export const favoured = (plan, id) => !!plan && (!!plan.favour?.includes(id) || (!!plan.favourFocus && !!battleCardDef(id)?.focus));
+
+/** A card's standing in a build bot's `plan`: 2 favoured, 1 on its build, 0 neither (always 0 without a build). */
+const planRank = (plan, id) => (!plan?.build ? 0 : favoured(plan, id) ? 2 : onBuild(plan.build, id) ? 1 : 0);
+
 export const STRATEGIES = Object.freeze({
   cautious: Object.freeze({ id: 'cautious', style: 'defender', turnAt: 60, homeHealth: 0.5, harmShare: 0.2, rush: false, holdHealth: 0.8, leaveAt: 10, dare: 'fair', keeper: Object.freeze({ health: 40, mastered: 6 }) }),
   greedy: Object.freeze({ id: 'greedy', style: 'neutral', turnAt: 100, homeHealth: 0.3, harmShare: 0.5, rush: false, holdHealth: 0.6, leaveAt: 15, dare: 'dangerous', keeper: Object.freeze({ health: 36, mastered: 4 }) }),
   rusher: Object.freeze({ id: 'rusher', style: 'attacker', turnAt: 110, homeHealth: 0.3, harmShare: 0.5, rush: true, holdHealth: 0.5, leaveAt: 15, dare: 'dangerous', keeper: Object.freeze({ health: 32, mastered: 3 }) }),
   bleeder: Object.freeze({ id: 'bleeder', style: 'neutral', turnAt: 100, homeHealth: 0.3, harmShare: 0.5, rush: false, holdHealth: 0.6, leaveAt: 15, dare: 'dangerous', keeper: Object.freeze({ health: 36, mastered: 4 }), build: 'bleed' }),
   caster: Object.freeze({ id: 'caster', style: 'neutral', turnAt: 100, homeHealth: 0.3, harmShare: 0.5, rush: false, holdHealth: 0.6, leaveAt: 15, dare: 'dangerous', keeper: Object.freeze({ health: 36, mastered: 4 }), build: 'spell' }),
+  drainer: Object.freeze({ id: 'drainer', style: 'neutral', turnAt: 100, homeHealth: 0.3, harmShare: 0.5, rush: false, holdHealth: 0.6, leaveAt: 15, dare: 'dangerous', keeper: Object.freeze({ health: 36, mastered: 4 }), build: 'spell', favour: Object.freeze(['siphon', 'hollowOut']), favourFocus: true, weapon: 'ashStaff' }),
 });
 
 const ruleScore = (rules) => Object.entries(rules ?? {}).reduce((a, [k, n]) => a + (COST_RULES.includes(k) ? -n : n), 0);
 
 /** Rough worth of a gear piece: attack and defense counted twice, rule points once (landmade costs counted against, active verses half-weighted). */
-const gearWorth = (id, game = null) => {
+const gearWorth = (id, game = null, plan = null) => {
   const d = itemDef(id);
   if (!d) return -1;
   let score = 2 * (d.attack ?? 0) + 2 * (d.defense ?? 0) + ruleScore(d.rules);
+  // A plan's weapon comes first; then pieces that bring a favoured card, or start a fight with Focus for a Focus plan.
+  if (plan?.weapon && baseOf(id) === plan.weapon) score += 20;
+  if (plan?.build) for (const [card, n] of Object.entries(d.battleCards ?? {})) if (favoured(plan, card)) score += 2 * n;
+  if (plan?.favourFocus) score += 2 * (d.rules?.startFocus ?? 0);
   if (game && d.verse) {
     const rank = songRanks(game)[d.verse.song] ?? 0;
     if (rank > 0) score += 0.5 * ruleScore(d.verse.ranks[rank - 1]);
@@ -216,13 +232,13 @@ export function setAsideChoice(game) {
  * Pick up to `limit` distinct unmastered techniques to carry into the next expedition after a safe return
  * (`returnOffer`), rarest first with discipline synergy tie-breaking.
  */
-export function returnCarry(game, build = null) {
+export function returnCarry(game, plan = null) {
   const { choices, limit } = returnOffer(game);
   if (!limit) return [];
   const pool = [...choices];
   const out = [];
   while (out.length < limit && pool.length) {
-    const idx = bestCardPick(game, pool.map((_, i) => i), (i) => pool[i], build);
+    const idx = bestCardPick(game, pool.map((_, i) => i), (i) => pool[i], plan);
     out.push(pool.splice(idx, 1)[0]);
   }
   return out;
@@ -815,7 +831,7 @@ export function createExplorer(strategy, { goal = null, fellIn = {} } = {}) {
     for (const item of Object.keys(inv.items)) {
       const slot = slotOf(item);
       if (!slot || countOf(inv, item) < 1) continue;
-      if (gearWorth(item, game) > gearWorth(inv.equipped[slot], game)) return { type: 'equip', item };
+      if (gearWorth(item, game, strategy) > gearWorth(inv.equipped[slot], game, strategy)) return { type: 'equip', item };
     }
     return null;
   }
@@ -1143,31 +1159,37 @@ function nookChoice(game, strategy) {
 
 /**
  * Of the choice indexes `at`, the one whose card (`idOf(i)`) is rarest, breaking ties by discipline synergy
- * with the deck's current tags (`disciplinesOf`), then the first of equals. With a `build`, a card that carries
- * its tag comes before any that does not, whatever the rarity.
+ * with the deck's current tags (`disciplinesOf`), then the first of equals. With a build bot's `plan`, a favoured
+ * card comes first, then one that carries its build's tag, whatever the rarity (`planRank`).
  */
-function bestCardPick(game, at, idOf, build = null) {
+function bestCardPick(game, at, idOf, plan = null) {
   const activeTags = new Set(disciplinesOf(game).filter((d) => d.points > 0).map((d) => d.tag));
   const score = (i) => {
     const id = idOf(i);
     const def = battleCardDef(id);
     const rarity = RARITIES.indexOf(def?.rarity);
     const synergy = cardTags(id).some((t) => activeTags.has(t)) ? 1 : 0;
-    return (onBuild(build, id) ? 100 : 0) + rarity * 2 + synergy;
+    return planRank(plan, id) * 100 + rarity * 2 + synergy;
   };
   return at.reduce((best, i) => (score(i) > score(best) ? i : best), at[0]);
 }
 
 /**
- * A build bot's starting copies of mastered technique `m` (masteryView): the rarest on-build one 3, other
- * on-build ones 2 (1 if they exhaust); an off-build one 0 once two on-build ones are mastered, else 1.
+ * A build bot's starting copies of mastered technique `m` (masteryView): a favoured one 3 (2 if it exhausts); the
+ * rarest other on-build one 3, the rest 2 (1 if they exhaust); an off-build one 0 once two on-build or favoured
+ * ones are mastered, else 1.
  */
-function buildCopies(game, build, m) {
-  const on = masteryView(game).mastered.filter((x) => onBuild(build, x.id))
-    .sort((a, b) => RARITIES.indexOf(battleCardDef(b.id)?.rarity) - RARITIES.indexOf(battleCardDef(a.id)?.rarity) || b.rank - a.rank);
-  if (!onBuild(build, m.id)) return on.length >= 2 ? 0 : 1;
-  if (battleCardDef(m.id)?.exhaust) return 1;
-  return on[0]?.id === m.id ? Math.min(3, MASTERY.maxCopies) : 2;
+function buildCopies(game, plan, m) {
+  const most = Math.min(3, MASTERY.maxCopies);
+  const exhausts = !!battleCardDef(m.id)?.exhaust;
+  const mine = masteryView(game).mastered.filter((x) => planRank(plan, x.id) > 0);
+  const rank = planRank(plan, m.id);
+  if (rank === 0) return mine.length >= 2 ? 0 : 1;
+  if (rank === 2) return exhausts ? 2 : most;
+  if (exhausts) return 1;
+  const rarest = mine.filter((x) => planRank(plan, x.id) === 1)
+    .sort((a, b) => RARITIES.indexOf(battleCardDef(b.id)?.rarity) - RARITIES.indexOf(battleCardDef(a.id)?.rarity) || b.rank - a.rank)[0];
+  return rarest?.id === m.id ? most : 2;
 }
 
 /** Starter gear cards preferred for cutting when offered a `cut` pick. */
@@ -1191,22 +1213,23 @@ export function sceneChoice(game, { mastery = true, strategy = null, picks = 'fi
   if (beside) return beside;
   // A mastery pick (systems/deck.js): the first technique offered, or none when the run is played without mastery.
   const build = strategy?.build ?? null;
+  const plan = build ? strategy : null;
   if (scenePick(game)?.pool === 'master') {
     if (!mastery) return { type: 'eventPick', choice: null };
-    // A build bot: an on-build technique to master first, else an on-build one to rank up, else as below.
+    // A build bot: a favoured or on-build technique to master first, else one to rank up (favoured first), else as below.
     if (build) {
       const choices = scenePick(game).choices;
-      const on = choices.map((c, i) => (c.master && onBuild(build, c.master) ? i : -1)).filter((i) => i >= 0);
+      const on = choices.map((c, i) => (c.master && planRank(plan, c.master) > 0 ? i : -1)).filter((i) => i >= 0);
       const fresh = on.filter((i) => !isMastered(game, choices[i].master));
-      if (fresh.length) return { type: 'eventPick', choice: bestCardPick(game, fresh, (i) => choices[i].master, build) };
-      if (on.length) return { type: 'eventPick', choice: on[0] };
+      if (fresh.length) return { type: 'eventPick', choice: bestCardPick(game, fresh, (i) => choices[i].master, plan) };
+      if (on.length) return { type: 'eventPick', choice: on.reduce((best, i) => (planRank(plan, choices[i].master) > planRank(plan, choices[best].master) ? i : best), on[0]) };
     }
     // Mastery ranks: with four or more mastered (or no place left), a rank-up first, else the first offered.
     const choices = scenePick(game).choices;
     // `picks: 'rarest'`: the rarest technique not yet mastered (breaking ties by discipline synergy).
     if (picks === 'rarest') {
       const fresh = choices.map((c, i) => (c.master && !isMastered(game, c.master) ? i : -1)).filter((i) => i >= 0);
-      if (fresh.length) return { type: 'eventPick', choice: bestCardPick(game, fresh, (i) => choices[i].master, build) };
+      if (fresh.length) return { type: 'eventPick', choice: bestCardPick(game, fresh, (i) => choices[i].master, plan) };
     }
     const ranks = choices.map((c, i) => (isMastered(game, c.master) ? i : -1)).filter((i) => i >= 0);
     const many = (game.progress.mastered ?? []).length >= 4 || masteryLeft(game) === 0;
@@ -1221,7 +1244,7 @@ export function sceneChoice(game, { mastery = true, strategy = null, picks = 'fi
     if (starter >= 0) return { type: 'eventPick', choice: starter };
     // A build bot cuts off-build cards next: gear, then commons, then uncommons.
     if (build) {
-      const off = (c) => c.cut && !onBuild(build, c.cut);
+      const off = (c) => c.cut && planRank(plan, c.cut) === 0;
       for (const test of [(c) => GEAR_CARD_IDS.includes(c.cut), (c) => battleCardDef(c.cut)?.rarity === 'common', (c) => battleCardDef(c.cut)?.rarity === 'uncommon']) {
         const at = offer.choices.findIndex((c) => off(c) && test(c));
         if (at >= 0) return { type: 'eventPick', choice: at };
@@ -1235,12 +1258,12 @@ export function sceneChoice(game, { mastery = true, strategy = null, picks = 'fi
   // The way further in: on while in good health, else out.
   if (offer && offer.pool === 'rooms') return { type: 'eventPick', choice: game.player.health >= 0.6 * game.player.maxHealth ? 0 : null };
   // A technique or hone pick: the rarest (with discipline synergy) when `picks: 'rarest'`, else the first offered.
-  if (offer && offer.pool === 'technique' && picks === 'rarest') return { type: 'eventPick', choice: bestCardPick(game, offer.choices.map((_, i) => i), (i) => offer.choices[i].technique, build) };
-  if (offer && offer.pool === 'hone' && picks === 'rarest') return { type: 'eventPick', choice: bestCardPick(game, offer.choices.map((_, i) => i), (i) => offer.choices[i].hone, build) };
+  if (offer && offer.pool === 'technique' && picks === 'rarest') return { type: 'eventPick', choice: bestCardPick(game, offer.choices.map((_, i) => i), (i) => offer.choices[i].technique, plan) };
+  if (offer && offer.pool === 'hone' && picks === 'rarest') return { type: 'eventPick', choice: bestCardPick(game, offer.choices.map((_, i) => i), (i) => offer.choices[i].hone, plan) };
   if (offer && (offer.pool === 'technique' || offer.pool === 'hone')) {
     if (!build) return { type: 'eventPick', choice: 0 };
     const key = offer.pool;
-    return { type: 'eventPick', choice: bestCardPick(game, offer.choices.map((_, i) => i), (i) => offer.choices[i][key], build) };
+    return { type: 'eventPick', choice: bestCardPick(game, offer.choices.map((_, i) => i), (i) => offer.choices[i][key], plan) };
   }
   if (offer) {
     const low = game.player.health < 0.5 * game.player.maxHealth;
@@ -1406,12 +1429,13 @@ export function battleChoice(game, { spend = 'frugal', style = 'neutral', reserv
  * materials); then craft cards, highest tier first, while the pouch has room.
  * Returns `{ bought: [id], researched: [id:level], studied: [relic|sample], crafted: [id], packed: [card], supplies: ['materials'], … }`.
  */
-export function prepare(game, { goalFor = null, build = null } = {}) {
+export function prepare(game, { goalFor = null, plan = null } = {}) {
+  const build = plan?.build ?? null;
   // Equip any better carried gear first, then salvage spare gear for wood, stone and insight.
   const inv = game.player.inventory;
   for (const item of Object.keys(inv.items)) {
     const slot = slotOf(item);
-    if (slot && countOf(inv, item) > 0 && gearWorth(item, game) > gearWorth(inv.equipped[slot], game)) equipAtSanctuary(game, item);
+    if (slot && countOf(inv, item) > 0 && gearWorth(item, game, plan) > gearWorth(inv.equipped[slot], game, plan)) equipAtSanctuary(game, item);
   }
   const salvaged = [];
   for (const item of Object.keys(inv.items)) {
@@ -1426,16 +1450,16 @@ export function prepare(game, { goalFor = null, build = null } = {}) {
   // masterProven), then hone the mastered ones for good (systems/sanctuaryPrep.js), then the upgrades.
   const mastered = [];
   for (;;) {
-    const can = masteryView(game).proven.filter((m) => m.master.ok).sort((a, b) => onBuild(build, b.id) - onBuild(build, a.id) || b.cost - a.cost)[0];
+    const can = masteryView(game).proven.filter((m) => m.master.ok).sort((a, b) => planRank(plan, b.id) - planRank(plan, a.id) || b.cost - a.cost)[0];
     if (!can) break;
     masterProven(game, can.id);
     mastered.push(can.id);
   }
   const honed = [];
   while (checkRequisition(game, 'honeMastery').ok) {
-    // A build bot hones its on-build masteries first, rarest first.
-    const first = build ? masteryView(game).mastered.filter((m) => onBuild(build, m.id) && checkRequisition(game, 'honeMastery', m.id).ok)
-      .sort((a, b) => RARITIES.indexOf(battleCardDef(b.id)?.rarity) - RARITIES.indexOf(battleCardDef(a.id)?.rarity))[0]?.id : undefined;
+    // A build bot hones its favoured, then on-build, masteries first, rarest first.
+    const first = build ? masteryView(game).mastered.filter((m) => planRank(plan, m.id) > 0 && checkRequisition(game, 'honeMastery', m.id).ok)
+      .sort((a, b) => planRank(plan, b.id) - planRank(plan, a.id) || RARITIES.indexOf(battleCardDef(b.id)?.rarity) - RARITIES.indexOf(battleCardDef(a.id)?.rarity))[0]?.id : undefined;
     const r = buyRequisition(game, 'honeMastery', first);
     if (!r.ok) break;
     honed.push(r.event.technique);
@@ -1449,7 +1473,7 @@ export function prepare(game, { goalFor = null, build = null } = {}) {
     .sort((a, b) => (RARITIES.indexOf(battleCardDef(b.id)?.rarity) - RARITIES.indexOf(battleCardDef(a.id)?.rarity)) || (b.rank - a.rank));
   const doubled = new Set(doubleEligible.slice(0, 2).map((m) => m.id));
   for (const m of masteryView(game).mastered) {
-    const want = build ? buildCopies(game, build, m) : doubled.has(m.id) ? 2 : 1;
+    const want = build ? buildCopies(game, plan, m) : doubled.has(m.id) ? 2 : 1;
     if (m.copies !== want && !setMasteryCopies(game, m.id, want).ok && want === 0) setMasteryCopies(game, m.id, 1);
   }
   // Packing for the fight it means to pick (`goalFor`: campaignGoal) comes before the upgrades, or they would

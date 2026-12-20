@@ -12,13 +12,13 @@ import { createCombatReactions, battleRulesOf } from '../../src/systems/battleFl
 import { battlePlayerFrom } from '../../src/systems/battle.js';
 import { ENEMY_TYPES } from '../../src/data/enemies.js';
 import { lastReport } from '../../src/systems/expedition.js';
-import { PACK, STRATEGIES, createExplorer, battleChoice, sceneChoice, prepare, chargesOf, masteryRank, disciplinesOf, setOutFrom, campaignGoal, strengthOf, returnCarry, onBuild } from './policy.mjs';
+import { PACK, STRATEGIES, createExplorer, battleChoice, sceneChoice, prepare, chargesOf, masteryRank, disciplinesOf, setOutFrom, campaignGoal, strengthOf, returnCarry, onBuild, favoured } from './policy.mjs';
 import { sealsOf, isKeeper } from '../../src/systems/keepers.js';
 import { isPassOpen } from '../../src/systems/relics.js';
 import { tierOf } from '../../src/world/tiers.js';
 import { sceneEvent, scenePick, LEAVE_HINT } from '../../src/systems/sites.js';
 import { songRanks, voices } from '../../src/systems/wildsongs.js';
-import { SLOTS, itemDef } from '../../src/data/items.js';
+import { SLOTS, itemDef, baseOf } from '../../src/data/items.js';
 import { hexKey } from '../../src/world/hex.js';
 import { leadsOf } from '../../src/systems/leads.js';
 
@@ -184,15 +184,20 @@ export function playRun(seed, strategy, { expeditions, spend, mastery = true, en
   const out = [];
   for (let i = 0; i < expeditions; i++) {
     if (i > 0) {
-      const prep = prepare(game, { goalFor, build: STRATEGIES[strategy].build });
+      const prep = prepare(game, { goalFor, plan: STRATEGIES[strategy] });
       const goal = goalFor(game);
       const from = setOutFrom(game, goal, fell);
-      const carry = returnCarry(game, STRATEGIES[strategy].build);
+      const carry = returnCarry(game, STRATEGIES[strategy]);
       const v = setOut(game, { from, carry });
       if (!v.ok) throw new Error(`could not set out: ${v.reason}`);
       // How focused the deck it set out with is: technique copies, and those carrying the build bots' tags.
       const techs = game.player.deck?.techniques ?? [];
-      const focus = { total: techs.length, bleed: techs.filter((id) => onBuild('bleed', id)).length, spell: techs.filter((id) => onBuild('spell', id)).length };
+      const plan = STRATEGIES[strategy];
+      const focus = {
+        total: techs.length, bleed: techs.filter((id) => onBuild('bleed', id)).length, spell: techs.filter((id) => onBuild('spell', id)).length,
+        // The drainer's own: its favoured technique copies, and the weapon it wore.
+        ...(plan.favour || plan.favourFocus ? { favoured: techs.filter((id) => favoured(plan, id)).length, weapon: baseOf(game.player.inventory.equipped.weapon ?? '') || null } : {}),
+      };
       const strength = strengthOf(game);
       const rec = playExpedition(game, turns, strategy, spend, mastery, from, goal, fellIn);
       noteKeepers(rec, strength);
