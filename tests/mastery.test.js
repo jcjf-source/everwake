@@ -420,6 +420,7 @@ test('a proven technique holds a place, shows at the sanctuary with its price, a
   assert.equal(pouchText.describeMasteryHeading(0, MASTERY.most, view), 'Mastered · 1 of 8 places · 1 proven, waiting');
   let [row] = pouchText.masteryRows({ ...view, insight: 0 });
   assert.deepEqual([row.proven, row.master.text, row.master.price, row.master.disabled], [true, 'Master', masteryCost(a), true]);
+  assert.equal(row.honed, false, 'a proven technique shows the base card even when Master is disabled');
   assert.match(row.master.note, /more insight needed/);
   assert.match(row.detail, /^Proven · /);
   game.progress.insight = 500;
@@ -442,6 +443,7 @@ test('forgetting a mastered technique gives up its hone with it; the sanctuary s
   const view = masteryView(game);
   assert.deepEqual(view.mastered.map((m) => [m.id, m.honed]), [[a, true], [b, false]]);
   const [rowA, rowB] = pouchText.masteryRows(view);
+  assert.deepEqual([rowA.honed, rowB.honed], [true, false]);
   assert.match(rowA.name, /\+$/);
   assert.ok(rowA.detail.includes(cardAs(a, true).about) && /^Honed for good\./.test(rowA.next));
   assert.match(rowB.next, /^Hone it here for insight, or beat a guard to rank it up/);

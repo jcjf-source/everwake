@@ -1209,6 +1209,76 @@
 }
 #build-list [data-state="built"] .gear-preview { color: var(--tone-gain); }
 #mastery-list .gear-preview { padding: .4rem .5rem; background: var(--frost-tint); }
+/* Keep the thumbnail beside its description and the price beside its action.
+   On the narrower stone, the actions share a line below the card. */
+#mastery-list .upgrade-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: .9rem;
+}
+.mastery-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .5rem;
+}
+#mastery-list .pack-button { margin: 0; }
+#mastery-list .pack-row__note { flex: 1 0 100%; max-width: none; }
+@container (min-width: 32rem) {
+  #mastery-list .upgrade-row { grid-template-columns: auto minmax(0, 1fr) 10rem; }
+  .mastery-actions { grid-column: 3; flex-direction: column; align-items: stretch; }
+  #mastery-list .pack-row__note { text-align: center; flex: none; }
+}
+
+/* Keep the picture, gem and frame. The rules are already beside the picture. */
+.mastery-thumb {
+  --card-w: 4.5rem;
+  --caption: 1.7rem;
+  position: relative;
+  width: var(--card-w);
+  aspect-ratio: 5 / 6;
+  border: none;
+  border-radius: var(--r-sm);
+  padding: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.mastery-thumb .battle-card { height: 100%; grid-template-rows: minmax(0, 1fr) var(--caption); }
+.mastery-thumb .battle-card__name, .mastery-thumb .battle-card__about { display: none; }
+.mastery-thumb__label {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--caption);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .26rem;
+  font: 600 var(--fs-xs) var(--font-ui);
+  color: var(--frost-100);
+}
+.mastery-thumb__label svg { width: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.mastery-thumb:is(:focus-visible, [data-previewing]) { outline: 2px solid var(--frost-100); outline-offset: 3px; }
+.mastery-thumb[data-previewing] .mastery-thumb__label { color: var(--ink); background: var(--frost-100); }
+.pack-card-pop.mastery-preview { --card-w: min(14rem, 100vw - 8.5rem, 63dvh); }
+/* Leave room for the rarity bar under long spells, including the noise badge. */
+.mastery-preview .battle-card__about { padding-inline: calc(var(--card-w) * .045); line-height: 1.16; }
+.mastery-viewer {
+  max-height: none;
+  border: 0;
+  padding: .5rem;
+  background: transparent;
+  overflow: visible;
+  text-align: center;
+}
+.mastery-viewer::backdrop { background: rgb(5 9 14 / 80%); }
+.mastery-viewer .mastery-preview { position: static; --card-w: min(17rem, 80vw, (100dvh - var(--tap) - 3rem) / 1.4); }
+.mastery-viewer .battle-card { pointer-events: auto; cursor: zoom-out; }
+.mastery-viewer button { margin-top: 1rem; min-width: 7rem; }
+@media (prefers-reduced-motion: reduce) {
+  .mastery-preview .battle-card { animation: none; }
+}
 .station-nav, .station-sections:not([hidden]) {
   display: flex;
   flex: none;

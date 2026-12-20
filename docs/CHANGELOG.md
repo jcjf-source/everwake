@@ -5,6 +5,9 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Card previews at the Insight stone
+- Each proven or mastered technique now has an illustrated thumbnail. Hover or focus it to see the full card, including any permanent hone. Click or tap to keep the card open, then use Close or Escape to return to Mastery.
+
 ### The affix pool's holes (from the loot panel)
 The panel's measuring (`claude/loot-variety-vote.md` in the project) found armour could roll only 8 of the 26 affixes, every charm rider gave Glow (worth nothing: Glow is plentiful), four affixes measured nothing at all and the vigil sat far over its band.
 - **Eight new affixes (34 in all).** Riders: Lamplit (Guard spends 2 Glow for 4 more block), Flaring (Attack spends 2 Glow to deal 3 more), Sigiled (the Skill gives Ward 2), Rooted (Guard +4 against a charge or a heavy blow). Links: the wick (after the Skill, the next striking card deals 1 more per Glow held, up to 4), the riposte (after Guard, the next counter misses). Number affixes with a price: Ironbound (more defence, 1 less energy the first turn), Scribed (Focus for spells, Loud cards twice as loud). Armour can roll 13 now.
