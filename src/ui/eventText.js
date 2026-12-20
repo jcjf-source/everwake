@@ -372,7 +372,7 @@ export function describeApplied(a) {
       // Mastery ranks (systems/deck.js): II is honed for good, III second nature.
       if (a.rank === 2) return `${cardName(a.card)} rises to rank II: it starts honed on every expedition from now on`;
       if (a.rank === 3) return `${cardName(a.card)} rises to rank III, second nature: it no longer takes a place among your mastered techniques, and counts twice towards its disciplines`;
-      return `${cardName(a.card)} is proven: master it at the Insight stone for ${MASTERY.cost[battleCardDef(a.card)?.rarity] ?? MASTERY.cost.common} insight and it starts in your deck on every expedition`;
+      return `${cardName(a.card)} is proven: master it at the Insight stone for ${MASTERY.cost[battleCardDef(a.card)?.rarity] ?? MASTERY.cost.common} insight to choose your starting copies`;
     case 'relic': return relicLine(a);
     case 'reveal': return a.mapped > 0 ? `The land around is mapped (${a.mapped} ${a.mapped === 1 ? 'hex' : 'hexes'})` : 'The land around is already on your map';
     case 'spawn': return a.at ? describeEffect({ spawn: a.enemy }) : null;
@@ -432,7 +432,7 @@ export const POOL_TEXT = Object.freeze({
   technique: 'Take one copy for this expedition only. You can hold one of each technique, or up to three once mastered.',
   hone: 'Hone one card for this expedition: every copy plays better.',
   cut: 'Cut one card for this expedition: what matters comes round sooner.',
-  master: `Once you prove a card, you can master it at the Sanctuary’s Insight stone even if you fall. Mastering it lets you choose 1–${MASTERY.maxCopies} starting copies.`,
+  master: `Once you prove a card, you can master it at the Sanctuary’s Insight stone even if you fall. Mastering it lets you choose 0–${MASTERY.maxCopies} starting copies.`,
 });
 
 /** What the trade (a `cut` pick with `trade`) asks first, and what it says above its cards once one is to go. */
@@ -555,7 +555,7 @@ export function choiceText(c, ctx) {
     const left = ctx.masteryLeft?.();
     const places = left !== undefined ? ` Mastery slots used ${MASTERY.most - left} → ${MASTERY.most - left + 1} of ${MASTERY.most}.` : '';
     const cost = MASTERY.cost[def?.rarity] ?? MASTERY.cost.common;
-    return { text: `Prove ${cardName(c.master)}`, note: `Master later for ${cost} insight`, detail: `Master it at the Insight stone for ${cost} insight, and it starts in your deck on every expedition.${places}` };
+    return { text: `Prove ${cardName(c.master)}`, note: `Master later for ${cost} insight`, detail: `Master it at the Insight stone for ${cost} insight to choose your starting copies.${places}` };
   }
   const d = relicDef(c.relic);
   return { text: `Relic: ${d?.name ?? idName(c.relic)}`, detail: `${d.upside} Catch: ${catchText(c.relic, ctx.known(c.relic))}` };

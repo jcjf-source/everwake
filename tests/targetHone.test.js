@@ -1,3 +1,4 @@
+import { keepersOf } from '../src/systems/keepers.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, setOut } from '../src/core/game.js';
@@ -13,13 +14,27 @@ import { createWorld } from '../src/world/world.js';
 
 const world = createWorld('everwake', 40);
 
-function atHome(insight = 70) {
+function atHome(insight = 70, keeperDefeated = true) {
   const game = createGame(world);
   finishExpedition(game, { type: 'returned', number: 1 });
   game.progress.mastered = ['rend', 'findGap'];
+  if (keeperDefeated) game.enemies.kill(keepersOf(game)[0]);
   game.progress.insight = insight;
   return game;
 }
+
+test('the first Keeper unlocks both targeted and automatic permanent hones', () => {
+  const game = atHome(70, false);
+  for (const target of [undefined, 'rend']) {
+    assert.deepEqual(buyRequisition(game, 'honeMastery', target), { ok: false, reason: 'keeperRequired' });
+  }
+  assert.equal(game.progress.insight, 70);
+  assert.equal(rows(game)[0].hone, null);
+  assert.match(rows(game)[0].next, /Defeat a Keeper/);
+  game.enemies.kill(keepersOf(game)[0]);
+  assert.equal(rows(game)[0].hone.disabled, false);
+  assert.ok(buyRequisition(game, 'honeMastery', 'rend').ok);
+});
 
 function rows(game) {
   const view = masteryView(game);

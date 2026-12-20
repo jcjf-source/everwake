@@ -92,7 +92,7 @@ export const describeEnemyHex = (label, enemy, intent, threat = null, spoils = n
   `${label} · ${describeEnemy(enemy, intent, threat, pouch)} · ${ENEMY_TYPES[enemy.type].behaviour}${enemy.site ? ` · ${GUARD_NOTE}` : ''}${rankOf(enemy.elite) ? ` · ${describeRank(enemy.elite)}` : ''}${sealed ? ` · ${SEALED_NOTE}` : ''}${spoils && !enemy.site ? ` · ${SPOILS_TEXT[spoils]}` : ''}`;
 
 /** What a site's guard is, told when it is looked at. */
-export const GUARD_NOTE = 'It holds the place beside it and will not leave. Beat it to prove a technique for the Insight stone or rank up a mastered one.';
+export const GUARD_NOTE = 'It holds the place beside it and will not leave. Beat it to prove a technique for the Insight stone. Guards can hone techniques in the Mid Wilds and beyond, and grant second nature in the Deep Frontier.';
 
 const the = theEnemy;
 const The = TheEnemy;

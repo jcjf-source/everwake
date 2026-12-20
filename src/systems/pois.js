@@ -143,7 +143,7 @@ function walkedOf(game, poi) {
 function guardOf(game, poi) {
   const e = siteGuards(game, poi)[0];
   if (!e || !game.memory?.isKnown?.(inKeep(e) ? poi : e.position)) return {};
-  const masters = canGrowMastery(game);
+  const masters = canGrowMastery(game, poi);
   // `terms`: what the place does to the fight (data/battleModifiers.js), told before it is chosen.
   return { guard: {
     id: e.id, type: e.type, elite: e.elite ? [...e.elite] : null, health: e.health, maxHealth: e.maxHealth, threat: threatOf(game, e),

@@ -59,7 +59,7 @@ export function deckRows(deck) {
     const def = cardAs(c.id, c.honed);
     return {
       card: c.id, name: `${def.name}${c.count > 1 ? ` ×${c.count}` : ''}`,
-      detail: `${def.cost} energy · ${def.about}${c.kind !== 'technique' ? '' : c.mastered ? (c.kept ? ' (mastered and honed for good: it starts in your deck honed on every expedition)' : ' (mastered: it starts in your deck on every expedition)') : c.proven ? ' (proven: master it at the Insight stone and it starts in your deck on every expedition)' : ` (${RETURN_HINT})`}${c.honed && !c.kept ? ' Its hone is this expedition’s only.' : ''}`,
+      detail: `${def.cost} energy · ${def.about}${c.kind !== 'technique' ? '' : c.mastered ? (c.kept ? ' (mastered and honed for good)' : ' (mastered: choose starting copies at the Insight stone)') : c.proven ? ' (proven: master it at the Insight stone to choose starting copies)' : ` (${RETURN_HINT})`}${c.honed && !c.kept ? ' Its hone is this expedition’s only.' : ''}`,
     };
   });
 }
@@ -109,9 +109,10 @@ function masteryNext(m) {
   if (m.rank === 3 || (m.max === 2 && m.rank === 2)) {
     return 'Second nature. It takes no place and counts twice towards its disciplines.';
   }
-  if (m.honed) return 'Honed for good. Beat a guard to make it second nature.';
-  if (m.hone) return 'Honing keeps this upgrade on every expedition.';
-  return 'Hone it here for insight, or beat a guard to rank it up. A hone taken on the road lasts that expedition.';
+  if (m.honed) return 'Honed for good. Beat a Deep Frontier guard to make it second nature.';
+  if (m.max === 2) return 'Beat a Deep Frontier guard to make it second nature.';
+  if (m.hone) return 'Hone permanently here or defeat a guard in the Mid Wilds or beyond.';
+  return 'Defeat a Keeper to unlock honing here, or earn a permanent hone from a guard in the Mid Wilds or beyond.';
 }
 
 /**
@@ -130,10 +131,10 @@ export function masteryRows(view, armed = null) {
       master: {
         text: 'Master', price: m.cost, short: !m.master.ok, disabled: !m.master.ok,
         note: !m.master.ok && m.master.reason === 'tooCostly' ? (short ? `${short} more insight needed` : 'not enough insight') : '',
-        label: `Master ${def?.name ?? m.id} for ${m.cost} insight and choose one to three starting copies`,
+        label: `Master ${def?.name ?? m.id} for ${m.cost} insight and choose zero to three starting copies`,
       },
       detail: `Proven · ${def.cost} energy · ${def.about}`,
-      next: `Master for ${m.cost} insight to start each expedition with 1–3 copies.`,
+      next: `Master for ${m.cost} insight to choose 0–3 copies for your starting deck.`,
       forget: {
         text: sure ? 'Let go for good?' : 'Let go',
         label: sure ? `Press again to let ${def?.name ?? m.id} go: its place is free for another` : `Let ${def?.name ?? m.id} go: its place is free for another to be proven`,
@@ -167,6 +168,7 @@ function masteredRows(view, armed = null) {
 
 export function describeStartingCopies(id, copies) {
   const name = battleCardDef(id)?.name ?? id;
+  if (copies === 0) return `${name} stays mastered but leaves your starting deck. You can add it back for free.`;
   return `You’ll start each expedition with ${copies} ${copies === 1 ? 'copy' : 'copies'} of ${name}.`;
 }
 

@@ -6,6 +6,7 @@
  *  - Sanctuary Armory, Forge (salvage/temper), repeatable Insight requisitions
  *  - Skip-technique compensation (+2 HP, +2 Insight) and campfire Cut option
  */
+import { keepersOf } from '../src/systems/keepers.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld } from '../src/world/world.js';
@@ -218,6 +219,7 @@ test('Sanctuary Armory, Forge (salvage/temper), and repeatable Insight requisiti
   assert.equal(buyRequisition(game, 'materials').ok, true);
   assert.equal(buyRequisition(game, 'smokeBomb').ok, true);
   assert.equal(game.player.pouch.some((c) => c.id === 'smokeBomb'), true);
+  game.enemies.kill(keepersOf(game)[0]);
   assert.equal(buyRequisition(game, 'honeMastery').ok, true);
   assert.deepEqual(game.progress.honedMastery, ['rend']);
 

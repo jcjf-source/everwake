@@ -46,7 +46,7 @@ export const HOUND = Object.freeze({ at: 100, setBack: 85 });
 
 /**
  * Mastery (systems/deck.js): `most` techniques mastered at once (second-nature
- * ones, rank III, take no place). Each starts with 1 to `maxCopies` cards.
+ * ones, rank III, take no place). Each starts with 0 to `maxCopies` cards.
  * `discipline`: the points in a build tag
  * that hold its discipline (each mastered technique counts 1 towards each
  * of its tags, rank III 2); `disciplines`: the battle rule each one adds

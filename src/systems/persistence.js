@@ -83,7 +83,7 @@ import { battleFitProblem } from './battleFlow.js';
 import { pouchProblem, spareProblem } from './pouch.js';
 import { CHARGED_CARD_IDS } from '../data/battleCards.js';
 import { blueprintsProblem } from './blueprints.js';
-import { deckProblem, techniquesProblem, masteredProblem, masteryCopiesProblem, honedMasteryProblem, secondNatureProblem, provenProblem, deckChoiceKind, isProven, heldProofs } from './deck.js';
+import { deckProblem, techniquesProblem, masteredProblem, masteryCopiesProblem, honedMasteryProblem, secondNatureProblem, provenProblem, deckChoiceKind, isProven, heldProofs, canRankUp, masteryTier, rankTier } from './deck.js';
 import { attunedProblem } from './waystones.js';
 import { leadsProblem } from './leads.js';
 import { scriptProblem } from './script.js';
@@ -397,11 +397,13 @@ function restore(data, radius, makeWorld) {
     && scene.after?.option === 0 && scene.after.outcome === 0 && scene.after.from === 1) {
     scene = { ...scene, stage: 'choose', step: 0, pick: null, after: null };
   }
-  // Older guard picks could include repeat proofs. Keep valid choices in
-  // order, replacing any repeats still carried with a single insight offer.
+  // Older guard picks could include repeat proofs and ranks beyond the local tier.
+  // Keep valid choices in order and convert carried repeats to one insight offer.
   if (scene?.spoils === true && scene.stage === 'pick' && scene.pick?.pool === 'master' && Array.isArray(scene.pick.choices)) {
     const old = scene.pick.choices;
-    const choices = old.filter((c) => deckChoiceKind(c) !== 'master' || !isProven(game, c.master));
+    const tier = masteryTier(game, scene);
+    const choices = old.filter((c) => deckChoiceKind(c) !== 'master' ||
+      (!isProven(game, c.master) && !(scene.guardId === undefined && canRankUp(game, c.master) && tier < rankTier(game, c.master))));
     if (choices.length < old.length) {
       const held = heldProofs(game);
       const repeat = old.find((c) => deckChoiceKind(c) === 'master' && held.includes(c.master));

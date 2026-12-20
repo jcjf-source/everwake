@@ -186,7 +186,9 @@ try {
   guard.progress.proven = ['rend'];
   guard.progress.mastered = ['findGap'];
   guard.player.deck.techniques = ['findGap', 'pressOn', 'trip', 'harry'];
-  offerSpoils(guard, { master: true });
+  const midGuard = guard.enemies.list.find((e) => e.site && tierOf(world, e.site) === 'mid');
+  guard.enemies.kill(midGuard);
+  offerSpoils(guard, { guardId: midGuard.id });
   guard.scene.pick.choices = [{ technique: 'rend' }, { technique: 'findGap' }, { technique: 'flick' }];
   const guardSave = { text: JSON.stringify(serializeGame(guard)) };
   const readout = () => s.ev(`document.getElementById('selection-readout').textContent`);
@@ -299,6 +301,8 @@ try {
     const copies = '#mastery-list input[data-copies="rend"]';
     check(await s.ev(`document.querySelector('${copies}:checked')?.value === '1'`), tag('mastery starts with one copy'));
     const balance = await s.ev(`${saved}.progress.insight`);
+    await tapSelector(`${copies}[value="0"]`, vp.mobile);
+    check(await s.ev(`${saved}.progress.masteryCopies?.rend === 0 && document.querySelector('${copies}:checked')?.value === '0'`), tag('zero copies saved and selected'));
     await tapSelector(`${copies}[value="3"]`, vp.mobile);
     check(await s.ev(`${saved}.progress.masteryCopies?.rend === 3 && ${saved}.progress.insight === ${balance}`), tag('three copies selected for free'));
     if (shotsDir) await s.screenshot(`${shotsDir}/event-${vp.name}-copies.png`);

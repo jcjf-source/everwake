@@ -434,7 +434,7 @@ export function endBattle(game, turnEvents = []) {
   const loot = {};
   let hound = false;
   // A site's guard that fell (data/guards.js): a technique can be mastered (systems/sites.js offerSpoils).
-  let master = false;
+  let guardId;
   // The beasts the Wake brought (transient, never the Hound) slain: each settles the Wake (below).
   let slain = 0;
   for (const e of b.enemies()) {
@@ -446,7 +446,7 @@ export function endBattle(game, turnEvents = []) {
       // Only the lair's guard is the country's lord. A Hollow Coin copy has no site.
       const lord = !!foe.site && !!ENEMY_TYPES[foe.type].lord;
       if (isHound(game, foe)) hound = true;
-      if (foe.site) master = true;
+      if (foe.site) guardId = foe.id;
       if (foe.transient && !ENEMY_TYPES[foe.type].hunter) slain += 1;
       const l = rollLoot(seedOf(game), foe);
       const card = rollLootCard(seedOf(game), foe);
@@ -521,7 +521,7 @@ export function endBattle(game, turnEvents = []) {
   // (Not after a hold: the stone carries you home, and the run deck ends with the expedition.)
   if (game.scene) events.push(...continueScene(game, outcome, { reward }));
   // (What it pays depends on the fight: a lone plain beast, supplies; anything more, a technique. systems/sites.js)
-  else if (outcome === 'won' && !hold && game.expedition?.status === 'active') events.push(...offerSpoils(game, { reward, master, lone: !hound && b.enemies().length === 1 }));
+  else if (outcome === 'won' && !hold && game.expedition?.status === 'active') events.push(...offerSpoils(game, { reward, guardId, lone: !hound && b.enemies().length === 1 }));
   // W09: a hold lived through opens the waystone; otherwise those still waiting never come.
   if (hold) {
     dismissReserve(game, waiting);

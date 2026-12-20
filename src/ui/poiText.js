@@ -162,7 +162,7 @@ export function guardShort(s) {
 }
 
 /** The mastery tag on a held site's card, and what it opens to. */
-export const MASTERY_TAG = { text: 'Prove a technique', about: 'Beat the guard to prove a card from your deck. Even if you fall, you can master it at the Sanctuary’s Insight stone. A mastered card can rank up instead.' };
+export const MASTERY_TAG = { text: 'Prove a technique', about: 'Beat the guard to prove a card from your deck. Even if you fall, you can master it at the Sanctuary’s Insight stone. Guards in the Mid Wilds and beyond can hone mastered cards. Only Deep Frontier guards grant second nature.' };
 const RANK_TAG = { text: 'Rank up a technique', about: 'All mastery places are taken. Beat the guard to upgrade a mastered technique for free.' };
 
 /** Suffix for a readout about a hex: "" or " · <poi>". */

@@ -807,7 +807,7 @@ export function createInventoryPanel(el, handlers) {
       const proven = techniques.filter((c) => c.proven);
       const found = techniques.filter((c) => !c.mastered && !c.proven);
       for (const [cards, name, note] of [
-        [mastered, 'Mastered', 'choose 1–3 copies at the Insight stone'],
+        [mastered, 'Mastered', 'choose 0–3 copies at the Insight stone'],
         [proven, 'Proven', 'master at the Insight stone'],
         [found, mastered.length || proven.length ? 'Found' : 'Techniques', RETURN_HINT],
       ]) {

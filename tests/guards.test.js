@@ -153,8 +153,9 @@ test('a held site says who holds it and how the fight reads, and its button star
   game.progress.mastered[0] = 'rend';
   game.player.deck.techniques.push('rend');
   const rank = interactOptions(game).find((x) => hexEquals(x.at, site));
-  assert.equal(poiText.placeCard(rank).lines.find((l) => l.kind === 'mastery').text, 'Rank up a technique');
-  assert.match(poiText.interactButton(rank).label, /rank up a mastered technique/);
+  assert.equal(rank.guard.masters, false, 'a Greenwood guard cannot rank up a mastered card');
+  assert.ok(!poiText.placeCard(rank).lines.some((l) => l.kind === 'mastery'));
+  assert.doesNotMatch(poiText.interactButton(rank).label, /rank up/);
   assert.doesNotMatch(poiText.describePoi(rank), /prove/);
   game.player.deck.techniques.pop();
   game.progress.mastered = [];

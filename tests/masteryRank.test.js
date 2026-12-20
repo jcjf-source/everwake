@@ -26,9 +26,34 @@ function withMastered(ids) {
   const game = createGame(world);
   game.progress.techniques = [...new Set([...(game.progress.techniques ?? []), ...ids])];
   game.progress.mastered = [...ids];
+  game.player.position = { q: world.sanctuary.q + 80, r: world.sanctuary.r };
   game.player.deck.techniques = [...ids];
   return game;
 }
+
+test('guards use the site tier for both offers and selections, even across a border', () => {
+  const [id, fresh] = honeable;
+  const game = withMastered([id]);
+  game.player.deck.techniques.push(fresh);
+  const guard = game.enemies.list.find((e) => e.site);
+  game.scene = { guardId: guard.id };
+  const at = (distance) => ({ q: world.sanctuary.q + distance, r: world.sanctuary.r });
+  game.player.position = at(35);
+  guard.site = at(34);
+  const offers = () => drawDeckPick(game, 'master', (n) => n).map((c) => c.master);
+  assert.deepEqual(offers(), [fresh]);
+  assert.throws(() => takeDeckChoice(game, { master: id }), /cannot prove or rank up/);
+  takeDeckChoice(game, { hone: id });
+  assert.equal(masteryRank(game, id), 1);
+  guard.site = at(35);
+  game.player.position = at(34);
+  assert.ok(offers().includes(id));
+  assert.equal(takeDeckChoice(game, { master: id }).rank, 2);
+  assert.deepEqual(offers(), [fresh]);
+  assert.throws(() => takeDeckChoice(game, { master: id }), /cannot prove or rank up/);
+  guard.site = at(80);
+  assert.equal(takeDeckChoice(game, { master: id }).rank, 3);
+});
 
 test('ranking up: I, then II (honed for good, and honed now), then III (second nature: no place taken)', () => {
   const id = honeable[0];
@@ -98,6 +123,7 @@ test('saves: second nature is kept, and must be mastered techniques', () => {
   const game = withMastered([id]);
   takeDeckChoice(game, { master: id });
   takeDeckChoice(game, { master: id });
+  game.player.position = { ...world.sanctuary };
   const back = restoreGame(JSON.parse(JSON.stringify(serializeGame(game))), { radius: 40, makeWorld: () => world });
   assert.ok(back.ok, back.error);
   assert.deepEqual(back.game.progress.secondNature, [id]);
