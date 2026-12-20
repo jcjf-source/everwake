@@ -249,19 +249,36 @@ test('gearWorth values active wonder verses when their song is known', () => {
 });
 
 test('the build bots start with their build: more copies on-build, none off-build once two on-build are mastered', () => {
-  const copies = (build) => {
+  const copies = (plan) => {
     const game = createGame(createWorld('everwake', 40));
     game.expedition.status = 'ended';
     game.progress.mastered = ['rend', 'openVein', 'cinder'];
-    prepare(game, { build });
+    prepare(game, { plan });
     return Object.fromEntries(['rend', 'openVein', 'cinder'].map((id) => [id, game.progress.masteryCopies?.[id] ?? 1]));
   };
   assert.equal(STRATEGIES.bleeder.build, 'bleed');
   assert.equal(STRATEGIES.caster.build, 'spell');
   // Bleed: Open Vein (uncommon) is the rarest on-build one; Cinder is left out.
-  assert.deepEqual(copies('bleed'), { rend: 2, openVein: 3, cinder: 0 });
+  assert.deepEqual(copies(STRATEGIES.bleeder), { rend: 2, openVein: 3, cinder: 0 });
   // Spell: only Cinder is on-build, so the others stay in at one copy.
-  assert.deepEqual(copies('spell'), { rend: 1, openVein: 1, cinder: 3 });
+  assert.deepEqual(copies(STRATEGIES.caster), { rend: 1, openVein: 1, cinder: 3 });
   // No build: one copy each (none of these is a doubling pick).
   assert.deepEqual(copies(null), { rend: 1, openVein: 1, cinder: 1 });
+});
+
+test('the drainer puts Siphon, Hollow Out and Focus first, and wears the Ash staff', () => {
+  const plan = STRATEGIES.drainer;
+  const game = createGame(createWorld('everwake', 40));
+  game.expedition.status = 'ended';
+  // Siphon exhausts (2 copies); Still Mind gives Focus but exhausts (2); Cinder is a plain spell; Rend is off-build.
+  game.progress.mastered = ['siphon', 'stillMind', 'cinder', 'rend'];
+  prepare(game, { plan });
+  const c = (id) => game.progress.masteryCopies?.[id] ?? 1;
+  assert.deepEqual([c('siphon'), c('stillMind'), c('cinder'), c('rend')], [2, 2, 3, 0]);
+  game.progress.mastered = [];
+  // The Ash staff over a stronger plain weapon.
+  addItem(game.player.inventory, 'ashStaff', 1);
+  addItem(game.player.inventory, 'hatchet', 1);
+  prepare(game, { plan });
+  assert.equal(game.player.inventory.equipped.weapon, 'ashStaff');
 });

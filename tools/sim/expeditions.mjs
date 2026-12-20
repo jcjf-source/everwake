@@ -163,6 +163,8 @@ function report(records, opts) {
     // How focused each run's last starting deck was (the build bots commit to bleed or spell).
     const focused = lasts.filter((r) => r.focus?.total);
     if (focused.length) lines.push(`starting deck at the last set-out (median of ${focused.length} runs): ${median(focused.map((r) => r.focus.total))} technique cards; bleed ${pct(median(focused.map((r) => r.focus.bleed / r.focus.total)) * 100, 100)}, spell ${pct(median(focused.map((r) => r.focus.spell / r.focus.total)) * 100, 100)}`);
+    const drained = focused.filter((r) => r.focus.favoured !== undefined);
+    if (drained.length) lines.push(`  favoured (Siphon, Hollow Out, Focus): ${pct(median(drained.map((r) => r.focus.favoured / r.focus.total)) * 100, 100)} of technique cards (median); weapon worn ${tally(drained.map((r) => r.focus.weapon ?? 'none'))}`);
     const byNumber = [...new Set(all.map((r) => r.number))].sort((a, b) => a - b);
     const stepsBy = byNumber.map((n) => {
       const runs = [...new Set(all.map((r) => r.seed))].map((seed) => all.filter((r) => r.seed === seed && r.number <= n).reduce((m, r) => m + (r.ledgerSteps?.length ?? 0), 0));

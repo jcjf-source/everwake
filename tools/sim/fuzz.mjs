@@ -140,7 +140,7 @@ export function fuzz({ seeds, strategies = [...BASE_STRATEGIES], expeditions = 4
       const turns = createTurnSystem({ reactions: createCombatReactions() });
       for (let x = 1; x <= expeditions; x++) {
         if (x > 1) {
-          prepare(game, { build: strategy.build });
+          prepare(game, { plan: strategy });
           const v = setOut(game, { from: setOutFrom(game) });
           if (!v.ok) { fail('setting out was refused', { seed, strategy: name, expedition: x }, { reason: v.reason }); break; }
         }
