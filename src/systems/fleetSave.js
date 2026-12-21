@@ -58,6 +58,8 @@ export function fleetFits(s,w,pos) {
   if (!isPlain(s.ranks) || !Object.keys(SYSTEMS).every(k=>isInt(s.ranks[k],0,MAX_RANK))) return false;
   if (!isInt(s.hull,1,maxHull(s)) || !isInt(s.cargo,0,capacity(s)) || !isInt(s.chains,0,6)
       || !isInt(s.repairs,0,4) || ![1,-1].includes(s.heading) || !text(s.note)) return false;
+  if (s.flotsam!=null && (!isPlain(s.flotsam) || !isHex(s.flotsam.at) || !w.isSailable(s.flotsam.at)
+      || !isInt(s.flotsam.cargo,1,Math.ceil(Math.max(...s.fleet.map(i=>capacity(s,i)))/2)))) return false;
   if (!['bank','wake','trip','miles','kills','victories','losses','contracts','crossing','season'].every(k=>isInt(s[k]))) return false;
   if (!Array.isArray(s.damage) || s.damage.length!==3 || !s.damage.every(d=>typeof d==='boolean')) return false;
   if (!Array.isArray(s.reports) || s.reports.length>12 || !s.reports.every(text)) return false;

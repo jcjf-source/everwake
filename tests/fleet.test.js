@@ -316,3 +316,35 @@ test('earned sea prizes can be fitted away from port once without losing the rep
   assert.equal(g.ship.bank,money+8);
   assert.deepEqual(resume(serializeGame(g)).ship.claimed,[0,1]);
 });
+
+test('sinking leaves a marked half load to retrieve, with no duplication on partial recovery',()=>{
+  let g=arrive();
+  order(g,'cast');
+  const hull=g.ship.hullId;
+  const target=g.world.chart.marks.find(m=>m.type==='hunt' && m.sea===0 && !g.ship.taken.includes(m.id));
+  g.ship.at=g.player.position=target.at;
+  g.ship.cargo=9;
+  order(g,'mark.'+target.id);
+  for(let turn=0;turn<20 && g.ship.battle;turn++) order(g,'end');
+  g=resume(serializeGame(g));
+  assert.equal(g.ship.shore,'harbour');
+  assert.equal(g.ship.hullId,hull);
+  assert.equal(g.ship.cargo,0);
+  assert.equal(g.ship.flotsam.cargo,5);
+  assert.deepEqual(g.ship.flotsam.at,target.at);
+  order(g,'cast');
+  assert.equal(turns.perform(g,{type:'fleet',id:'recover'}).ok,false);
+  g.ship.at=g.player.position=target.at;
+  g.ship.cargo=capacity(g.ship)-2;
+  order(g,'recover');
+  assert.equal(g.ship.wake,15);
+  assert.equal(g.ship.cargo,capacity(g.ship));
+  assert.equal(g.ship.flotsam.cargo,3);
+  assert.equal(turns.perform(g,{type:'fleet',id:'recover'}).ok,false);
+  g=resume(serializeGame(g));
+  g.ship.cargo=0;
+  order(g,'recover');
+  assert.equal(g.ship.cargo,3);
+  assert.equal(g.ship.flotsam,null);
+  assert.equal(turns.perform(g,{type:'fleet',id:'recover'}).ok,false);
+});

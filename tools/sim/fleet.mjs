@@ -14,7 +14,7 @@ import { battleChoice, sceneChoice } from './policy.mjs';
 import { drills } from '../../src/data/company.js';
 import { LEGENDS, legendId } from '../../src/data/legends.js';
 import { bellStatus } from '../../src/systems/diving.js';
-import { watch } from './fleetPilot.mjs';
+import { watch, unnecessaryRepair } from './fleetPilot.mjs';
 import { seaPrize } from '../../src/systems/seaPrizes.js';
 import { destination, convoyStart } from '../../src/data/convoys.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -86,6 +86,7 @@ function battle() {
         'crew',s.battle.crew,s.battle.intent,planned.join(' '));
     }
     for(const id of planned) {
+      if (unnecessaryRepair(s,id)) continue;
       stats.orders++;
       command(id);
       if (!s.battle) break;

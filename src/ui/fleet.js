@@ -101,6 +101,7 @@ export function fleetPanel(dialog,options,show) {
       ${s.shore==='harbour'?'<button data-trial>Skiff trial</button>':''}${buttons(menu.filter(o=>['tow','season','abandon'].includes(o.id)))}</div>
       <p>${(s.delivered??[]).reduce((a,b)=>a+b,0)}/18 convoys delivered. Visit Pilots at any secure dock to escort a tender.</p>
       <p>Each sea awards a prize for breaking its first blockade and another for defeating seven marked patrols.</p>
+      ${s.flotsam?'<p>Salvage · '+s.flotsam.cargo+' cargo is still afloat. Cast off and plot for your wreck. The next cargo wreck will replace it.</p>':''}
       <p>Progress stays in this tab. Export a save for another session. Import it through the game menu in a Reach preview.</p>
       ${s.reports.map(note=>'<p class="log-line">'+text(note)+'</p>').join('')}`;
   }
@@ -116,7 +117,7 @@ export function fleetPanel(dialog,options,show) {
     return `<button class="sail-leg" data-sail>${s.quiet?'Drift':'Sail'} ${leg.length} hexes <small>${name} · ${distance} left</small>
       <small class="${contact||chase?'alert':''}">${warning}${storm&&(contact||chase)?' · Squall':''}</small></button>`;
   }
-  const contacts=menu=>menu.filter(o=>o.id==='land'||o.id.startsWith('mark.'));
+  const contacts=menu=>menu.filter(o=>o.id==='land'||o.id==='recover'||o.id.startsWith('mark.'));
   function sea(menu) {
     const here=w.islands.find(i=>hexEquals(i.landing.water,s.at));
     const contact=contacts(menu);
@@ -129,6 +130,7 @@ export function fleetPanel(dialog,options,show) {
         ${buttons(menu.filter(o=>o.id==='kit'||o.id==='rig'))}</div>
       <p>${prompt || (steer ? 'Gold marks the next leg. Dark patches are squalls.' : 'Tap water or an island to plot a course. Drag to pan.')}</p>
       ${s.bounty ? '<button data-mark="'+s.bounty+'">Track bounty</button>' : ''}
+      ${s.flotsam && !contact.some(o=>o.id==='recover')?'<button data-wreck>Plot for your wreck · '+s.flotsam.cargo+' cargo</button>':''}
       ${!s.kills ? '<button data-dest="gulls">Plot for Gull Rock</button>' : ''}`;
   }
   function content(menu) {
@@ -280,6 +282,7 @@ export function fleetPanel(dialog,options,show) {
       select(target,true);
       return true;
     }
+    if ('wreck' in d) { select(s.flotsam.at,true);return true; }
     if (d.dest || d.mark) {
       const target=d.dest ? port(w,d.dest).landing.water : w.chart.marks.find(m=>m.id===d.mark).at;
       select(target,true);

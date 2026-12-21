@@ -124,6 +124,13 @@ export function sailingChart(canvas, game, choose) {
       points.push({...p,at:m.at,range:12});
     }
     const used=[];
+    if (s.flotsam) {
+      const p=xy(s.flotsam.at);
+      circle(p,14,'#753416ca','#ffcf84');
+      label('Your wreck',p.x,p.y-20,'#ffe4b6',12);
+      label('+',p.x,p.y,'#ffcf84',16);
+      points.push({...p,at:s.flotsam.at,range:14});
+    }
     for (const i of w.islands) {
       const p=xy(i.centre), dock=xy(i.landing.water);
       if (!visible(p,100)) continue;

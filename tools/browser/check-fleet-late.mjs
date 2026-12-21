@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { startReachPreview } from '../serve.mjs';
 import { startSession, VIEWPORTS } from './cdp.mjs';
-import { watch } from '../sim/fleetPilot.mjs';
+import { watch, unnecessaryRepair } from '../sim/fleetPilot.mjs';
 import { submerged } from '../../src/systems/navalIntents.js';
 const s=await startSession();
 const {server,url}=await startReachPreview();
@@ -109,6 +109,7 @@ try {
       await shot('monster');
     }
     for(const id of watch(ship)) {
+      if (unnecessaryRepair(await state(),id)) continue;
       await click('#voyage [data-order="'+id+'"]:enabled');
       const current=await state();
       if (!current.battle) break;

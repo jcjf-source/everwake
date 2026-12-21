@@ -1,7 +1,11 @@
 /** A one-round lookahead for campaign testing. Only compare displayed
  * damage and the worst noise a cannon can make. Never read the powder roll
  * or next turn's lanes. Keep the search small enough for whole voyages. */
-import { orders, issue, incoming, maxNoise } from '../../src/systems/naval.js';
+import { orders, issue, incoming, maxNoise, maxHull } from '../../src/systems/naval.js';
+
+// A plan reserves crew for the worst outcome. Only after an actual shot
+// can we see whether Undertow struck and the repair is still needed.
+export const unnecessaryRepair=(s,id)=>id==='repair' && s.hull===maxHull(s) && !s.damage.some(Boolean);
 function branch(s,id,noise) {
   const b=s.battle;
   const copy={...s,damage:[...s.damage],battle:{...b,used:[...b.used],charges:{...b.charges}}};

@@ -95,6 +95,10 @@ export function fleetOrders(game) {
     const land=shipHere(w,s);
     if (land && canDock(s,land.id)) list.push(choice('land','Go ashore',land.name));
     list.push(choice('rig',s.quiet?'Full sail':'Run quiet',s.quiet?'Direct route · More range':'Avoid patrols · 60% range'));
+    if (s.flotsam && near(s.at,s.flotsam.at)) {
+      const haul=Math.min(capacity(s)-s.cargo,s.flotsam.cargo);
+      list.push(choice('recover','Recover cargo',haul?'+'+haul+' cargo · +15 Wake':'Hold full',!haul));
+    }
     if (s.repairs && (s.hull<maxHull(s) || s.damage.some(Boolean))) list.push(choice('kit','Field repair','+10 hull · '+s.repairs+' left'));
     for (const m of contacts(w,s)) {
       const label = {wreck:'Salvage',spring:'Take shelter',abyss:'Face the Leviathan',hunt:'Hunt',guard:'Break blockade',legend:'Pursue legend',dive:'Lower bell'}[m.type];
@@ -169,12 +173,16 @@ function resolveSea(game,id) {
   const {world:w,ship:s}=game;
   const key=s.quarry;
   const b=s.battle;
+  const cargo=s.cargo;
   const report=issue(s,id);
   s.note=report.text;
   if (!report.outcome) return;
   s.quarry=null;
   if (report.outcome!=='won') {
+    const wreck=report.outcome==='sunk' && cargo>0;
+    if (wreck) s.flotsam={at:{...s.at},cargo:Math.ceil(cargo/2)};
     rescue(game,report.outcome==='sunk' ? 'Your ship foundered.' : 'The pilots carried you home.',id==='dive' && s.hull>0);
+    if (wreck) s.note+=' Recover '+s.flotsam.cargo+' cargo at the marked wreck.';
     return;
   }
   s.kills++;
@@ -346,6 +354,13 @@ export function fleetApply(game,a) {
     else s.note=STORIES[place.id].line+' Open Island to choose a site.';
   } else if (id==='rest') refuel(game);
   else if (id==='tow') rescue(game,'The pilots answered.');
+  else if (id==='recover') {
+    const haul=Math.min(capacity(s)-s.cargo,s.flotsam.cargo);
+    s.flotsam.cargo-=haul;
+    if (!s.flotsam.cargo) s.flotsam=null;
+    s.wake=Math.min(99,s.wake+15);
+    s.note='Crates fished out of the sea. '+prize(s,haul)+'. The splash carries far.';
+  }
   else if (id==='kit') {
     s.repairs--;
     s.damage.fill(false);
