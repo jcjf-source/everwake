@@ -72,7 +72,7 @@ function startHold(build, tier, band, share, seed) {
     const health = def.health + t.health;
     const spec = {
       id: i + 1, type, home: { q: i, r: seed % 13 }, health, maxHealth: health,
-      attack: def.attack + t.damage + (band >= 3 ? BAND_EFFECTS.damage : 0),
+      attack: def.attack + t.damage + (band >= 3 ? BAND_EFFECTS.damage.surging : band >= 2 ? BAND_EFFECTS.damage.restless : 0),
       charge: def.charge ? def.charge + (band >= 2 ? BAND_EFFECTS.boarChargeBonus : 0) : 0,
     };
     if (wave === 0) first.push(spec);
