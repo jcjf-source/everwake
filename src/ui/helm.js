@@ -1,4 +1,4 @@
-import { hexEquals } from '../world/hex.js';
+import { hexDistance, hexEquals } from '../world/hex.js';
 import { shipHere, moored } from '../systems/fleet.js';
 import { wakeWord } from '../systems/naval.js';
 import { actions, bearing, canSteer, nameAt, plan, tap } from './sailing.js';
@@ -34,6 +34,11 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   }
   let ready;
   let target='';
+  let suggest=true;
+  const trail=app.querySelector('#trail');
+  const dial=trail.querySelector('.trail__target');
+  const dismiss=trail.querySelector('.trail__clear');
+  const landDial=dial.title,landDismiss=dismiss.title;
   function clear() {
     Object.assign(ui,{preview:null,selected:null,noWay:null,travelTarget:null,towards:null,hunt:null});
   }
@@ -53,11 +58,33 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     ready=present;
     app.toggleAttribute('data-at-sea',!!present);
     app.querySelector('#health-status').setAttribute('aria-label',present?'Hull':'Health');
+    app.querySelector('#wake-bar').setAttribute('aria-label',present?'Wake and sail setting':'The Wake and the way home');
+    if (present) dial.removeAttribute('aria-haspopup');
+    else {
+      dial.setAttribute('aria-haspopup','dialog');
+      dial.title=landDial;
+      dismiss.setAttribute('aria-label',dismiss.title=landDismiss);
+    }
     nav.setAttribute('aria-label',present?'Ship, captain’s log and sailing chart':previous);
     if (present) {
+      suggest=true;
       const goal=restore(s.course);
       say(goal?'Resume · '+goal.detail:s.note);
     }
+  }
+  function compass() {
+    const g=current(),s=g.ship;
+    if (!canSteer(s)) return null;
+    const at=travel.destination ?? ui.preview?.destination ?? (suggest && bearing(g));
+    if (!at || hexEquals(at,s.at)) return null;
+    const label=travel.active?target:ui.preview?.name ?? nameAt(g.world,s,at);
+    const detail=travel.active ? travel.remaining.length+' nm left'
+      : ui.preview ? 'Sail · '+ui.preview.path.length+' nm'
+      : 'Plot course · '+hexDistance(s.at,at)+' nm';
+    dial.title=travel.active?'Centre on ship':(ui.preview?'Sail to ':'Plot course to ')+label;
+    dismiss.title=travel.active?'Stop sailing':ui.preview?'Clear course':'Hide suggestions until next departure';
+    dismiss.setAttribute('aria-label',dismiss.title);
+    return {kind:'sail',at,label,detail};
   }
   function dockActions() {
     const g=current(),s=g.ship;
@@ -72,23 +99,43 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   }
   function go(preview) {
     if (!preview?.path.length || !canSteer(current().ship)) return;
+    if (travel.active && !hexEquals(travel.destination,preview.destination)
+      && !act({type:'fleet',id:'course',to:preview.destination}).ok) return;
     target=preview.name;
     clear();
     resume();
-    travel.start(preview.path);
+    if (travel.redirect(preview.path)) {
+      say(preview.detail);
+      refresh();
+    } else travel.start(preview.path);
   }
   function choose(id) {
     if (id==='stop') { travel.stop();return; }
     if (id==='orders' || id==='prizes') { showFleet(id==='prizes'?id:undefined);return; }
     if (id==='go') { go(ui.preview);return; }
     const g=current();
-    if (id==='bearing') { steer(bearing(g));return; }
+    if (id==='bearing') {
+      if (travel.active) app.querySelector('#recenter').click();
+      else if (ui.preview) go(ui.preview);
+      else steer(bearing(g),true);
+      return;
+    }
+    if (id==='dismiss') {
+      if (travel.active) travel.stop();
+      else if (ui.preview) steer(null);
+      else {suggest=false;refresh();}
+      return;
+    }
     if (!id) return;
-    if (travel.active) travel.stop();
+    if (travel.active && id!=='rig') travel.stop();
     if (id==='cast' && !g.ship && !act({type:'fleet',id:'commission'}).ok) return;
     const before=ui.preview?.destination;
     if (!act({type:'fleet',id}).ok) return;
     const s=g.ship;
+    if (id==='rig' && travel.active) {
+      go(plan(g,travel.destination));
+      return;
+    }
     if (id==='land' || id==='cast') {
       resume();
       centre();
@@ -98,14 +145,16 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     refresh();
     if (s.battle || s.dive) showFleet();
   }
-  function steer(h) {
+  function steer(h,inspect=false) {
     const g=current();
-    const action=tap(g,h,ui.preview,travel.destination);
+    const action=tap(g,h,ui.preview,travel.destination,inspect);
+    if (action.kind==='travel') { go(action.preview);return; }
     if (travel.active) travel.stop();
     if (action.kind==='stop') return;
     if (action.kind==='orders') { showFleet();return; }
     if (action.kind==='land') { choose('land');return; }
-    if (action.kind==='travel') { go(action.preview);return; }
+    if (g.ship.course && (action.kind==='clear' || action.kind==='here'))
+      act({type:'fleet',id:'course',to:null});
     clear();
     if (action.kind==='preview') {
       ui.preview=action.preview;
@@ -150,6 +199,6 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   document.addEventListener('visibilitychange',()=>{
     if (document.hidden && ready && travel.active) travel.stop();
   });
-  return {sync,restore,dockActions,step,event,choose,tap:steer,status,
+  return {sync,restore,dockActions,compass,step,event,choose,tap:steer,status,
     actions:()=>actions(current(),ui.preview,travel.active)};
 }

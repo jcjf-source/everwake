@@ -15,6 +15,7 @@
 import { hashCoords } from '../core/hash.js';
 import { FOG } from '../world/mapMemory.js';
 import { BASE_HEX_SIZE } from './camera.js';
+import { coastFeature } from './coastStyle.js';
 import { project } from './tiltView.js';
 import { easeInOut, HOP } from './motion.js';
 import { GRAVE_OFFSET } from './leadArt.js';
@@ -569,8 +570,7 @@ export function mapFigures(frame, candidates = frame.cells) {
       figures.push({ key: 'remains', ...w, turn: 0, veil, lit: 1, bright: 1.08, ghost: true });
       clearings.push({ at: h, x: w.x, z: w.z, radius: 0.36 });
     }
-    const feature = frame.harbour && at.sanctuary && frame.tileAt(h)?.feature;
-    if (frame.boat && (feature==='skiff' || (feature==='pier' && frame.boat.aboard))) continue;
+    const feature = frame.harbour && at.sanctuary && coastFeature(frame.tileAt(h),frame.boat);
     if (feature) {
       const c = hexWorld(h);
       const scatter = feature === 'palms' || feature === 'coral' || feature === 'kelp';

@@ -1,4 +1,12 @@
 /** The Shattered Coast palette, shared by the chart, Canvas and WebGL. */
+// The hull at the quay takes the pier's place while alongside. The
+// abandoned skiff is gone for good once the player takes command.
+export function coastFeature(tile,boat) {
+  const feature=tile?.feature;
+  if (boat && (feature==='skiff' || (feature==='pier' && tile.q===boat.at.q && tile.r===boat.at.r))) return null;
+  return feature;
+}
+
 export const COAST_GROUND = Object.freeze({
   sand: [211, 181, 122], grassland: [80, 141, 84], forest: [32, 100, 78],
   hills: [101, 139, 85], rocky: [134, 125, 106],

@@ -1,5 +1,7 @@
 /** Small hand-drawn silhouettes for flat maps and devices without WebGL. */
 import { hexToScreen } from './gridView.js';
+import { coastFeature } from './coastStyle.js';
+import { hexCorners } from '../world/hex.js';
 
 // Centred in a 40-unit hex. Each layer is a filled outline.
 const wood = '#905335', sail = '#f8e3b7', slate = '#263e47', roof = '#b74a31', mint = '#65ad8c';
@@ -26,11 +28,11 @@ const layers = {
 };
 const paths = new Map();
 
-export function drawCoastFeatures(ctx, view, tiles) {
+export function drawCoastFeatures(ctx, view, tiles, boat) {
   if (view.size < 9) return;
   const scale = view.size / 20;
   for (const tile of tiles) {
-    const id = tile.feature;
+    const id = coastFeature(tile,boat);
     if (!id || !layers[id]) continue;
     if (!paths.has(id)) paths.set(id, layers[id].map(([colour, d]) => [colour, new Path2D(d)]));
     const p = hexToScreen(view, tile);
@@ -47,4 +49,40 @@ export function drawCoastFeatures(ctx, view, tiles) {
     }
     ctx.restore();
   }
+}
+
+// Blend neighbouring depths at low resolution, then clip the colour
+// field against the coastline at full resolution. Shared by the flat
+// fallback and the captain's chart. Islands retain their cell borders.
+const depthLayers=new WeakMap();
+export function depthWash(ctx,width,height,size) {
+  let layer=depthLayers.get(ctx);
+  if (!layer) {
+    layer=document.createElement('canvas');
+    depthLayers.set(ctx,layer);
+  }
+  const scale=Math.min(1,1.6/size);
+  const w=Math.ceil(width*scale),h=Math.ceil(height*scale);
+  if (layer.width!==w || layer.height!==h) {layer.width=w;layer.height=h;}
+  const wash=layer.getContext('2d');
+  wash.setTransform(scale,0,0,scale,0,0);
+  wash.clearRect(0,0,w/scale,h/scale);
+  const clip=new Path2D();
+  const corners=hexCorners(0,0,size+.6);
+  return {
+    add(p,fill) {
+      clip.moveTo(p.x+corners[0].x,p.y+corners[0].y);
+      for (let i=1;i<6;i++) clip.lineTo(p.x+corners[i].x,p.y+corners[i].y);
+      clip.closePath();
+      wash.fillStyle=fill;
+      wash.fillRect(p.x-size*1.16,p.y-size*1.16,size*2.32,size*2.32);
+    },
+    draw() {
+      ctx.save();
+      ctx.clip(clip);
+      ctx.imageSmoothingEnabled=true;
+      ctx.drawImage(layer,0,0,w/scale,h/scale);
+      ctx.restore();
+    },
+  };
 }

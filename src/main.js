@@ -1237,7 +1237,7 @@ async function boot() {
       if (destination && !cave && !falling) {
         const way = wayOnScreen(view, at, destination.at);
         if (way) needle.style.transform = `rotate(${Math.atan2(way.x, -way.y)}rad)`;
-        chart.drawBeacon(ctx, view, destination);
+        if (!atSea()) chart.drawBeacon(ctx, view, destination);
       }
       // Inside: the way out, unopened chambers, and unclaimed nooks where they have been seen (render/interiorMarks.js).
       // With motion they live on the sky canvas, which the ambient loop repaints; with reduced motion they stand still here.
@@ -2586,7 +2586,9 @@ async function boot() {
       onRecenter() {
         insideHeld = false;
         if (focus) focus.held = false;
+        if (atSea()) followHeld=false;
         updateCamera(centredOn(cam, standing()));
+        if (atSea() && travel.active && motion) followWalk();
         // (What the picture was composed from, for tools/browser/cave-walk.mjs to work out where each hex is shown.)
         if (game.interior) canvas.dataset.inside = JSON.stringify({ free: safeInside().free, foot: safeInside().foot, zoom: cam.zoom, squash: cam.squash, angle: cam.angle ?? 0 });
       },
@@ -3379,11 +3381,15 @@ async function boot() {
   const trailBox = document.getElementById('trail');
   const needle = trailBox.querySelector('.trail__needle');
   function showTrail() {
-    destination = game.interior || falling ? null : trail.resolve(game);
+    destination = game.interior || falling ? null : atSea() ? helm.compass() : trail.resolve(game);
     trailBox.hidden = !destination;
     if (!destination) return;
     trailBox.dataset.kind = destination.kind;
     trailBox.querySelector('strong').textContent = destination.label;
+    if (atSea()) {
+      trailBox.querySelector('small').textContent=destination.detail;
+      return;
+    }
     const way = bearings.wayTo(player.position, destination.at);
     trailBox.querySelector('small').textContent = destination.kind === 'wonder' ? way.replace(' to the ', ' ') : way;
   }
@@ -3505,8 +3511,8 @@ async function boot() {
     report,
   );
 
-  trailBox.querySelector('.trail__target').addEventListener('click', mapPanel.open);
-  trailBox.querySelector('.trail__clear').addEventListener('click', () => track(null));
+  trailBox.querySelector('.trail__target').addEventListener('click', () => atSea()?helm.choose('bearing'):mapPanel.open());
+  trailBox.querySelector('.trail__clear').addEventListener('click', () => atSea()?helm.choose('dismiss'):track(null));
 
   // Sanctuary screen: the report of the expedition that just ended, insight
   // and upgrades, crafting from blueprints (G13), and Set out (the only way back to the map).
@@ -4021,6 +4027,7 @@ async function boot() {
     onPress: notes.clear,
     onInspect(point) {
       if (travel.active) { travel.stop(); return; }
+      if (atSea()) { helm.tap(hexAt(point),true);return; }
       notes.show(hexAt(point), point, true);
     },
     onHover(point) {

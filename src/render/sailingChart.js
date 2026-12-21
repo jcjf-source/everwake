@@ -3,6 +3,8 @@ import { availableMarks, cleared, unlocked, nextLeg } from '../world/seaChart.js
 import { SEAS, regionOf, flagship } from '../data/archipelago.js';
 import { destination } from '../data/convoys.js';
 import { squallAt } from '../world/seaWeather.js';
+import { depthWash } from './coastArt.js';
+import { drawCourse } from './seaCourse.js';
 
 const fills = { tidal:'#387e80',coastal:'#20636d',kelp:'#195450',reef:'#af6253',open:'#164759',deep:'#103142',abyss:'#121a2c',
   sand:'#e6c480',forest:'#497e67',grassland:'#739466',hills:'#a78966',rocky:'#8a8075' };
@@ -10,6 +12,8 @@ const signs = {hunt:'×',guard:'!',wreck:'+',spring:'≈',abyss:'☉',legend:'�
 const tints = {hunt:'#ff956f',guard:'#ffac79',wreck:'#ffd78a',spring:'#9bf1dc',abyss:'#ff6f59',legend:'#eab6ff',dive:'#86cfff'};
 const gold='#ffda96';
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+const stormFills={tidal:'#284c5b',coastal:'#183d51',kelp:'#1a3844',open:'#13283f',deep:'#121d35'};
+const sounded={tidal:'#438c8d',coastal:'#2e727b',kelp:'#235c59',open:'#205365',deep:'#1c3f4e'};
 
 /** A pannable chart of the same pointy hexes as the walking map. No
  * destination is committed by inspecting it or by dragging the paper. */
@@ -63,6 +67,8 @@ export function sailingChart(canvas, game, choose) {
     c.fillStyle='#081924';
     c.fillRect(0,0,width,height);
     const corners=hexCorners(0,0,size*(size>11 ? .99 : 1.04));
+    const water=depthWash(c,width,height,size);
+    const reefs=[],rain=[];
     const centre=pixelToHex(focus.x,focus.y,1);
     const radius=Math.ceil(Math.hypot(width,height)/(2*size*1.5))+2;
     const low=size<4;
@@ -77,39 +83,40 @@ export function sailingChart(canvas, game, choose) {
       if (!visible(p,size*2)) continue;
       const tile=w.tileAt(h);
       if (!tile || w.isRim(h)) continue;
-      const key=tile.sea ?? tile.terrain;
-      c.fillStyle=fills[key] ?? '#798972';
+      if (tile.sea) {
+        const reef=tile.sea==='reef';
+        const storm=!reef && squallAt(w,h,s.miles);
+        const key=reef?'coastal':tile.sea;
+        const known=!low && size>=6 && game.memory.isKnown(h);
+        water.add(p,(storm && stormFills[key]) || (known && sounded[key]) || fills[key]);
+        if (reef) reefs.push(p);
+        if (storm && !low && (h.q+2*h.r)%6===0) rain.push(p);
+        continue;
+      }
+      c.fillStyle=fills[tile.terrain] ?? '#798972';
       c.beginPath();
       for (const d of corners) c.lineTo(p.x+d.x,p.y+d.y);
       c.closePath();
       c.fill();
-      if (tile.sea && tile.sea!=='reef' && squallAt(w,h,s.miles)) {
-        c.fillStyle='#0c082959';
-        c.fill();
-        if (!low && (h.q+2*h.r)%6===0) {
-          for(const dx of [-2,2]) line({x:p.x+dx,y:p.y-3},{x:p.x+dx-2,y:p.y+3},'#b3c0ee75',1);
-        }
-      }
       if (!low && size>=6 && game.memory.isKnown(h)) {
         c.fillStyle='#9cf5df1b';
         c.fill();
       }
-      if (!low && size>=7 && tile.sea && (h.q*7+h.r*3)%11===0) {
-        line({x:p.x-size*.43,y:p.y},{x:p.x+size*.43,y:p.y},'#aae3e529',1);
-      }
     }
+    water.draw();
+    for (const p of reefs) circle(p,size*.65,fills.reef);
+    for (const p of rain) for(const dx of [-2,2])
+      line({x:p.x+dx,y:p.y-3},{x:p.x+dx-2,y:p.y+3},'#b3c0ee75',1);
     points=[];
     const centreEye=xy({q:0,r:0});
     if (visible(centreEye,14*size)) {
       for (let i=0;i<4;i++) circle(centreEye,(11-i*2.4)*size,'#09131e70','#54748b65');
       if (!low) label('Black Abyss',centreEye.x,centreEye.y,'#9a9dbc');
     }
-    for (let i=1;i<path.length;i++) {
-      const p=xy(path[i]);
-      line(xy(path[i-1]),p,i<=leg.length ? gold : '#ffedc68c',i<=leg.length ? 3 : 2);
-      if (!low) circle(p,2,'#fffadd');
-    }
     if (leg.length) {
+      const course=path.map(xy);
+      drawCourse(c,course.slice(leg.length),'#ffedc68c',1.75,[5,5]);
+      drawCourse(c,course.slice(0,leg.length+1),gold,2.75,[]);
       const last=leg.at(-1);
       circle(xy(last.at),7,last.contact||last.chase?'#b84228':'#12352e',gold);
     }

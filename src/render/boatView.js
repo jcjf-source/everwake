@@ -5,6 +5,7 @@ import { availableMarks, cleared, unlocked } from '../world/seaChart.js';
 import { BASE_HEX_SIZE } from './camera.js';
 import { project } from './tiltView.js';
 import { createBoatWake, drawSailboat } from './boatWake.js';
+import { drawCourse } from './seaCourse.js';
 import { markName } from '../systems/fleet.js';
 
 const tau=2*Math.PI, gold='#ffdc8f',mint='#9ff5dd',red='#ff9278';
@@ -25,25 +26,6 @@ function ring(ctx,p,r,colour,width=1.6,fill=null) {
   ctx.beginPath();ctx.arc(p.x,p.y,r,0,tau);
   if (fill) {ctx.fillStyle=fill;ctx.fill();}
   ctx.lineWidth=width;ctx.strokeStyle=colour;ctx.stroke();
-}
-
-function line(ctx,points,colour,size) {
-  if (points.length<2) return;
-  ctx.beginPath();
-  ctx.moveTo(points[0].x,points[0].y);
-  for(let i=1;i<points.length-1;i++) {
-    const p=points[i],b=points[i+1];
-    ctx.quadraticCurveTo(p.x,p.y,(p.x+b.x)/2,(p.y+b.y)/2);
-  }
-  ctx.lineTo(points.at(-1).x,points.at(-1).y);
-  ctx.strokeStyle='#09202f9c';
-  ctx.lineWidth=size+2;
-  ctx.stroke();
-  ctx.strokeStyle=colour;
-  ctx.lineWidth=size;
-  ctx.setLineDash([8,6]);
-  ctx.stroke();
-  ctx.setLineDash([]);
 }
 
 export function seaProjection(view) {
@@ -104,8 +86,8 @@ export function createBoatView() {
         const clip=new Path2D();clip.rect(0,0,width,height);
         clip.ellipse(craft.x,craft.y-size*.47,size*boat.scale*1.1,size*boat.scale*1.22,0,0,tau);
         ctx.clip(clip,'evenodd');
-        if (split>0) line(ctx,points.slice(split),'#f8e4b8a8',1.6);
-        line(ctx,split?points.slice(0,split+1):points,gold,2.4);
+        if (split>0) drawCourse(ctx,points.slice(split),'#f8e4b8a8',1.6);
+        drawCourse(ctx,split?points.slice(0,split+1):points,gold,2.4);
         ctx.restore();
         if (split) ring(ctx,points[split],14,red,2,'#db62372b');
         if (!nearBoat(points.at(-1))) ring(ctx,points.at(-1),18,gold,2,'#f4c35729');
@@ -127,9 +109,12 @@ export function createBoatView() {
         mark(m.at,m.type,markName(m),s.bounty===m.id || same(m.at,selected?.destination));
       }
       if (s.flotsam) mark(s.flotsam.at,'wreck','Lost cargo',true);
-      const h=ui.hovered;
-      if (h && !nearBoat(pos(h)) && !path.length && !ui.noWay)
-        ring(ctx,pos(h),7,w.isSailable(h) || w.tileAt(h)?.island?gold:red,1.4);
+      // Under way the hull can be behind its last committed position.
+      // Tapping the visible boat still stops it, even on a tight turn.
+      if (route?.mode==='travel') {
+        hits.unshift({...craft,y:craft.y-size*.25,w:size*.85,h:size*.55,at:s.at},
+          {...craft,y:craft.y-size*1.05,w:size*.48,h:size*.55,at:s.at});
+      }
     }
     if (!gl) drawSailboat(ctx,at,boat,size,motion?now/1000:0,s.hullId);
     ctx.restore();

@@ -118,10 +118,11 @@ export function fleetOrders(game) {
 
 export function fleetCheck(game,a) {
   if (!game.world.chart || game.battle || game.scene) return false;
-  if (a.id==='sail' || a.id==='sailStep') {
+  if (a.id==='sail' || a.id==='sailStep' || a.id==='course') {
     const s=game.ship;
     if (!s || s.shore || s.battle || s.dive) return false;
-    if (a.id==='sail') return (seaPath(game.world,s,a.to)?.length ?? 0)>1;
+    if (a.id==='course' && a.to===null) return !!s.course;
+    if (a.id!=='sailStep') return (seaPath(game.world,s,a.to)?.length ?? 0)>1;
     const water=h=>Number.isInteger(h?.q) && Number.isInteger(h.r) && game.world.isSailable(h);
     return water(a.to) && hexDistance(s.at,a.to)===1 && (a.destination==null || water(a.destination));
   }
@@ -346,6 +347,7 @@ export function fleetApply(game,a) {
   } else if (id==='abandon' || /^(prow|carve)\./.test(id)) pilotCommand(s,id);
   else if (id==='sail') sail(game,a.to);
   else if (id==='sailStep') sail(game,a.destination??a.to,a.to);
+  else if (id==='course') s.course=a.to && {q:a.to.q,r:a.to.r};
   else if (id==='rig') {
     s.quiet=!s.quiet;
     s.note=s.quiet?'Running quiet. Slower passages lower Wake, skirt patrols and favour fair weather.':'Full sail. Direct course, full speed.';
@@ -428,6 +430,6 @@ export function fleetApply(game,a) {
     } else engageAt(game,m);
   } else if (/^(mate|hone|cut)\./.test(id)) crewCommand(game,id);
   else if (id!=='commission') refit(s,id);
-  if (!s.battle && !s.raid && !s.dive && id!=='sail' && id!=='sailStep') record(s);
+  if (!s.battle && !s.raid && !s.dive && !['sail','sailStep','course'].includes(id)) record(s);
   return {events};
 }

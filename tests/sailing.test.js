@@ -6,7 +6,7 @@ import { serializeGame,restoreGame } from '../src/systems/persistence.js';
 import { mooring, port, nextLeg, seaPath } from '../src/world/seaChart.js';
 import { hexNeighbors, hexDistance, hexEquals } from '../src/world/hex.js';
 import { fleetCheck } from '../src/systems/fleet.js';
-import { pace, plan, tap, actions } from '../src/ui/sailing.js';
+import { pace, plan, tap, actions, bearing } from '../src/ui/sailing.js';
 import { plan as navalOrders } from '../tools/sim/naval.mjs';
 
 const start=startAtHarbour('everwake');
@@ -47,10 +47,54 @@ test('tap a nearby water hex, preview a longer passage, confirm by tapping the i
   assert.equal(tap(g,null,null,gulls).kind,'stop');
   assert.equal(tap(g,null,preview).kind,'clear');
   assert.equal(tap(g,next,null,gulls).kind,'travel');
+  assert.equal(tap(g,mooring(w,'pines'),null,gulls).kind,'travel');
+  assert.equal(tap(g,next,null,null,true).kind,'preview');
   assert.equal(s.miles,0);
   assert.equal(s.course,null);
   assert.ok(actions(g,preview,false).some(o=>o.id==='go'));
   assert.deepEqual(actions(g,null,true).map(o=>o.id),['stop']);
+});
+
+test('sea compass guides a campaign without the chart and honours an accepted contract',()=>{
+  const g=sail(),s=g.ship;
+  assert.deepEqual(bearing(g),gulls);
+  const hunt=w.chart.marks.find(m=>m.type==='hunt' && !m.sea);
+  s.bounty=hunt.id;
+  assert.deepEqual(bearing(g),hunt.at);
+  s.bounty=null;
+  s.sites.push('gulls.3');
+  const next=bearing(g);
+  assert.notDeepEqual(next,gulls);
+  assert.ok(['pines','bell','tide','steps','moss'].some(id=>hexEquals(next,mooring(w,id))));
+  s.sites.push('pines.3','steps.3','bell.3');
+  assert.deepEqual(bearing(g),mooring(w,'crown'));
+  s.chains=1;
+  assert.notDeepEqual(bearing(g),mooring(w,'crown'));
+  s.chains=6;
+  assert.deepEqual(bearing(g),w.chart.marks.find(m=>m.type==='abyss').at);
+  s.finished=true;
+  assert.deepEqual(bearing(g),mooring(w,'harbour'));
+});
+
+test('steering and then stopping before the next mile preserves that destination through reload',()=>{
+  const g=sail();
+  const to=plan(g,gulls).path[0];
+  order(g,'sailStep',{to,destination:gulls});
+  const before=structuredClone(g.ship);
+  const target=mooring(w,'pines');
+  order(g,'course',{to:target});
+  assert.deepEqual(g.ship,{...before,course:target});
+  const saved=reload(g);
+  assert.deepEqual(saved.ship,g.ship);
+  order(saved,'course',{to:null});
+  assert.equal(reload(saved).ship.course,null);
+  for(const bad of [null,undefined,{},to,w.harbour,{q:0,r:0}])
+    assert.equal(act(saved,'course',{to:bad}).ok,false);
+  for(const bow of [-1,6,1.2,'1',null]) {
+    const data=serializeGame(saved);
+    data.zones.drownedReach.ship.bow=bow;
+    assert.equal(restoreGame(data,{makeWorld:()=>w,inactiveZone:start.inactiveZone}).ok,false);
+  }
 });
 
 test('a one-hex sailing order rejects jumps, reefs, land and illegal modes without changing state',()=>{

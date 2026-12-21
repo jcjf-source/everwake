@@ -49,7 +49,7 @@ export function draw(ctx,view,game,screen) {
     }
     ctx.restore();
   }
-  mark(s.at,4,'#ffebbc');
+  if (view.size<20) mark(s.at,4,'#ffebbc');
   for (const site of game.world.chart.sites[s.shore]??[]) {
     if (s.sites.includes(site.id)) mark(site.at,5,'#9cebd2',.65);
     else {

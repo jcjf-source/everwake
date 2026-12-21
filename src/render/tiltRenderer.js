@@ -244,7 +244,7 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
   ctx.clearRect(0, 0, width, height);
   const showSanctuary = sanctuary && (!fog || canSee(fog, { at: sanctuary, kind: 'landmark' }));
   if (frame.harbour) {
-    if (!models.sanctuary) drawCoastFeatures(ctx, view, known.map(frame.tileAt));
+    if (!models.sanctuary) drawCoastFeatures(ctx, view, known.map(frame.tileAt),frame.boat);
   } else if (showSanctuary && isOnScreen(view, sanctuary, width, height)) drawSanctuary(ctx, view, sanctuary, { glowOnly: models.sanctuary });
   if (frame.nodeAt && size >= NODE_MIN_SIZE) {
     drawResourceNodes(ctx, view, known.map(frame.nodeAt).filter(Boolean), { modelled: models.nodes ? (n) => !!nodeModel(n) : null });

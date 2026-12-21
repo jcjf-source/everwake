@@ -1,10 +1,10 @@
 /** The overworld owns the camera, input and travel timer. These decisions
  * only describe the boat's route, what to show and which order to issue. */
 import { hexDistance, hexEquals } from '../world/hex.js';
-import { availableMarks, mooring, nextLeg, seaPath, unlocked } from '../world/seaChart.js';
+import { availableMarks, cleared, mooring, nextLeg, seaPath, unlocked } from '../world/seaChart.js';
 import { capacity, hullOf, rangeOf } from '../data/shipyard.js';
 import { destination as convoyPort } from '../data/convoys.js';
-import { flagship, regionOf } from '../data/archipelago.js';
+import { flagship, regionOf, REGIONS } from '../data/archipelago.js';
 import { canDock, fleetOrders, markName, progressIn } from '../systems/fleet.js';
 import { FOES, maxHull } from '../systems/naval.js';
 export { maxHull };
@@ -48,7 +48,7 @@ export function plan(game,to,route=null) {
   return {destination,path:path.slice(1),name,detail,intercept:danger?at:null};
 }
 
-export function tap(game,h,preview,travelling) {
+export function tap(game,h,preview,travelling,inspect=false) {
   const {ship:s,world:w}=game;
   if (!canSteer(s)) return {kind:'orders'};
   if (!h) return {kind:travelling?'stop':'clear'};
@@ -57,7 +57,7 @@ export function tap(game,h,preview,travelling) {
   const to=island?.landing.water ?? h;
   if (travelling && (same(to,s.at) || same(to,travelling))) return {kind:'stop'};
   if (same(to,s.at)) {
-    if (island && canDock(s,island.id)) return {kind:'land'};
+    if (!inspect && island && canDock(s,island.id)) return {kind:'land'};
     return {kind:'here'};
   }
   if (!w.isSailable(to)) return {kind:'blocked',at:h,
@@ -65,18 +65,25 @@ export function tap(game,h,preview,travelling) {
   if (island && !unlocked(s,island.id)) return {kind:'blocked',at:h,message:island.name+' is sealed. Break its chain first.'};
   if (island && flagship(island.id) && progressIn(s,regionOf(island.id))<4)
     return {kind:'blocked',at:h,message:'Secure four islands in this sea to open '+island.name+'.'};
-  if (!travelling && same(preview?.destination,to)) return {kind:'travel',preview};
+  if (!inspect && !travelling && same(preview?.destination,to)) return {kind:'travel',preview};
   const next=plan(game,to);
   if (!next) return {kind:'blocked',at:h,message:'No clear water route.'};
-  return {kind:hexDistance(s.at,to)===1?'travel':'preview',preview:next};
+  return {kind:!inspect && (travelling || hexDistance(s.at,to)===1)?'travel':'preview',preview:next};
 }
 
+/** A suggestion, never an automatic destination. Contracts take priority,
+ * then the nearest unfinished outpost, the fortress and finally the eye. */
 export function bearing(game) {
   const {world:w,ship:s}=game;
   if (s.convoy) return mooring(w,convoyPort(s.convoy));
   if (s.bounty) return w.chart.marks.find(m=>m.id===s.bounty)?.at;
-  if (!s.taken.includes('gulls') && !s.chains) return mooring(w,'gulls');
-  return null;
+  if (s.finished) return mooring(w,'harbour');
+  if (s.chains===REGIONS.length) return w.chart.marks.find(m=>m.id==='abyss').at;
+  if (!cleared(s,'gulls') && !s.chains) return mooring(w,'gulls');
+  const ports=REGIONS[s.chains];
+  if (progressIn(s,s.chains)>=4) return mooring(w,ports.at(-1));
+  const goals=ports.slice(0,-1).filter(id=>!cleared(s,id)).map(id=>mooring(w,id));
+  return goals.reduce((a,b)=>hexDistance(s.at,a)<=hexDistance(s.at,b)?a:b);
 }
 
 export function status(game) {
@@ -86,7 +93,7 @@ export function status(game) {
 }
 
 export function actions(game,preview,travelling) {
-  const {world:w,ship:s}=game;
+  const {ship:s}=game;
   const list=[];
   function add(id,text,where='',kind='helm') {
     list.push({id,kind,text,where,label:[text,where].filter(Boolean).join(' · ')});
@@ -106,9 +113,6 @@ export function actions(game,preview,travelling) {
     const label=o.id==='land'?o.hint:o.id==='defend'?'Tender':o.id==='recover'?o.hint:'';
     add(o.id,o.label,label,o.id==='land'?'land':'contact');
   }
-  const target=bearing(game);
-  if (target && !preview && !same(target,s.at) && !nearby.some(o=>o.id==='defend') && list.length<2)
-    add('bearing','Course',nameAt(w,s,target),'bearing');
   if (seaPrize(s)) add('prizes','Prizes','','prizes');
   if (list.length<3 && menu.some(o=>o.id==='kit')) add('kit','Repair',String(s.repairs),'kit');
   return list;
