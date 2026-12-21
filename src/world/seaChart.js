@@ -1,0 +1,71 @@
+/** Static features for the long campaign. Only the preview registers this map. */
+import { hashInts } from '../core/rng.js';
+import { ARCHIPELAGO, REGIONS, SEAS, regionOf, flagship } from '../data/archipelago.js';
+import { createReachWorld } from './reach.js';
+import { hexDistance, hexKey, hexesInRange, hexRing } from './hex.js';
+import { findPath } from './pathfinding.js';
+
+export const port = (world,id) => world.islands.find(i=>i.id===id);
+export const mooring = (world,id) => port(world,id).landing.water;
+export const cleared = (s,id) => id==='harbour' || s.sites.includes(id+'.3');
+export const unlocked = (s,id) => regionOf(id)<=s.chains;
+export const near = (a,b) => hexDistance(a,b)<=1;
+
+function shoreSites(w,p) {
+  const zone = SEAS[regionOf(p.id)];
+  const beach = p.landing.land;
+  const cells = hexesInRange(p.centre,14).filter(h=>w.tileAt(h)?.island===p.id && w.isWalkable(h));
+  const chosen = [beach];
+  // Separate discoveries even on the little islands. Leave the beach free.
+  return zone.sites.map((name,index)=>{
+    const score = h => Math.min(...chosen.map(t=>hexDistance(h,t)))*16
+      + hashInts(w.seedNumber,h.q,h.r,index)%15;
+    const at = cells.reduce((a,b)=>score(a)>=score(b) ? a : b);
+    chosen.push(at);
+    const roll = hashInts(w.seedNumber,at.q,at.r,index);
+    const foes = index ? [zone.land[roll%zone.land.length]] : [];
+    if (index===3 && (regionOf(p.id)>=2 || flagship(p.id))) foes.push(zone.land[(roll+2)%zone.land.length]);
+    return { id:p.id+'.'+index, index, name, at, foes };
+  });
+}
+
+export function chartWorld(seed,radius) {
+  const w = createReachWorld(seed,radius,ARCHIPELAGO);
+  const sites = {}, marks = [], occupied = new Set();
+  const add = m => { marks.push(m); occupied.add(hexKey(m.at)); };
+  for (const p of w.islands) {
+    if (p.id==='harbour') continue;
+    const sea = regionOf(p.id);
+    const zone = SEAS[sea];
+    const berth = p.landing.water;
+    sites[p.id] = shoreSites(w,p);
+    const species = i => zone.foes[hashInts(w.seedNumber,p.centre.q,p.centre.r,i)%zone.foes.length];
+    add({ id:p.id, port:p.id, at:berth, type:'guard', sea, kind:species(0) });
+    for (let i=1;i<=4;i++) {
+      const choices = hexRing(p.centre,10+i).filter(h=>w.isSailable(h)
+        && !occupied.has(hexKey(h)) && w.islands.every(other=>hexDistance(other.landing.water,h)>3));
+      if (!choices.length) continue;
+      const at = choices[hashInts(w.seedNumber,berth.q,berth.r,i)%choices.length];
+      add({id:p.id+'-'+i,at,port:p.id,sea,type:i<=2 ? 'hunt' : i===3 ? 'wreck':'spring',kind:species(i)});
+    }
+  }
+  const eye = hexRing({q:0,r:0},14).find(h=>w.isSailable(h) && !occupied.has(hexKey(h)));
+  add({id:'abyss',at:eye,sea:6,type:'abyss',kind:'leviathan'});
+  return { ...w, chart:{ sites, marks } };
+}
+
+export function seaPath(w,s,dest) {
+  if (!dest || !Number.isInteger(dest.q) || !Number.isInteger(dest.r) || !w.isSailable(dest)) return null;
+  return findPath(s.at,dest,{costOf:h=>w.isSailable(h) ? 1 : Infinity}).path ?? null;
+}
+
+export function landPath(game,dest) {
+  const id = game.ship.shore;
+  return findPath(game.player.position,dest,{costOf:h=>game.world.tileAt(h)?.island===id
+    && game.world.isWalkable(h) ? 1 : Infinity}).path ?? null;
+}
+
+export function availableMarks(w,s) {
+  return w.chart.marks.filter(m=>m.sea<=s.chains && !s.taken.includes(m.id)
+    && !(m.type==='guard' && flagship(m.id) && REGIONS[m.sea].filter(id=>cleared(s,id)).length<4));
+}

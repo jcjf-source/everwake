@@ -280,7 +280,7 @@ export function restoreEnemies(data, spawns, world) {
   const taken = new Set();
   const standOk = (id, q, r) => {
     const at = { q, r };
-    if (!world.has(at) || !world.isWalkable(at) || inSanctuaryWard(world, at)) return `enemy ${id} stands where it cannot (${q}, ${r})`;
+    if (!world.has(at) || !world.isWalkable(at) || protectedGround(world, at)) return `enemy ${id} stands where it cannot (${q}, ${r})`;
     if (taken.has(hexKey(at))) return `two enemies share hex ${q}, ${r}`;
     taken.add(hexKey(at));
     return null;
@@ -312,7 +312,7 @@ export function restoreEnemies(data, spawns, world) {
     if (!Object.hasOwn(ENEMY_TYPES, type)) return { ok: false, error: `transient enemy ${id} has unknown type ${type}` };
     if (!ENEMY_MODES.includes(mode)) return { ok: false, error: `enemy ${id} has unknown mode ${mode}` };
     const home = { q: hq, r: hr };
-    if (!world.has(home) || !world.isWalkable(home) || inSanctuaryWard(world, home)) return { ok: false, error: `transient enemy ${id} has an impossible home` };
+    if (!world.has(home) || !world.isWalkable(home) || protectedGround(world, home)) return { ok: false, error: `transient enemy ${id} has an impossible home` };
     if (health < 0 || health > enemyMaxHealth(world, { type, home, transient: true })) return { ok: false, error: `enemy ${id} has impossible health ${health}` };
     if (health > 0) {
       const problem = standOk(id, q, r);
@@ -345,6 +345,9 @@ export function withPack(game, engaged) {
 
 /** Is `h` on the sanctuary's warded ground (the sanctuary and its six neighbours)? */
 export const inSanctuaryWard = (world, h) => !!world.harbour || hexDistance(h, world.sanctuary) < SANCTUARY_WARD;
+// Expedition reactions stay asleep in the Reach. A shore party may still
+// fight the sentries of a remote island, including across a save.
+const protectedGround = (world,h) => world.shipping ? world.islandAt(h)?.id==='harbour' : inSanctuaryWard(world,h);
 const inWard = (game, h) => inSanctuaryWard(game.world, h);
 
 /** Can `enemy` stand on `h` right now? (on the map, walkable, empty, outside the ward) */

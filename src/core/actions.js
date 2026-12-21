@@ -67,6 +67,12 @@ import { checkWinch, turnWinch } from '../systems/mechanisms.js';
 const isHex = (h) => !!h && Number.isInteger(h.q) && Number.isInteger(h.r);
 
 export const ACTIONS = Object.freeze({
+  fleet: Object.freeze({
+    cost: 0,
+    keepsSpare: true,
+    validate: (game,a) => game.world.shipping?.fleetCheck(game,a) ? {ok:true} : {ok:false,reason:'noOption'},
+    apply: (game,a) => game.world.shipping.fleetApply(game,a),
+  }),
   /** Listen at the centre of a wonder, haul a chain, or sound a bell. */
   wonder: Object.freeze({
     cost: 1,
@@ -448,6 +454,7 @@ export function validateAction(game, action) {
   // Between expeditions (after a return or a defeat) nothing happens in the
   // world until the player sets out again (core/game.js setOut).
   if (game.expedition && game.expedition.status !== 'active') return { ok: false, reason: 'noExpedition' };
+  if (game.ship && (!game.ship.shore || game.ship.battle) && action.type!=='fleet') return { ok:false,reason:'atSea' };
   // While a battle is running (G08) only battle actions are taken.
   if (game.battle && !def.battle) return { ok: false, reason: 'inBattle' };
   // While a site's scene is up (W03) only its options are taken.

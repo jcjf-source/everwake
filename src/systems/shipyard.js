@@ -1,0 +1,78 @@
+import { hullOf, HULLS, PARTS, SYSTEMS, MAX_RANK, upgradeCost } from '../data/shipyard.js';
+import { maxHull } from './naval.js';
+import { mooring } from '../world/seaChart.js';
+
+export function commission(w) {
+  const s = {
+    version:1, at:mooring(w,'harbour'), shore:'harbour', hullId:0, fleet:[0], parts:['oak','barb','mist'],
+    slots:['oak','mist'], ranks:Object.fromEntries(Object.keys(SYSTEMS).map(id=>[id,0])),
+    bank:12, cargo:0, wake:0, damage:[false,false,false], storm:false,
+    miles:0, trip:1, chains:0, taken:[], sites:[], visits:['harbour'], kills:0, victories:0,
+    losses:0, raid:null, battle:null, quarry:null, bounty:null, contracts:0,
+    crossing:0, season:0, finished:false, heading:1, repairs:2, reports:[],
+    note:'Your first command. Take the skiff east to Gull Rock and break the blockade.',
+  };
+  s.hull = maxHull(s);
+  return s;
+}
+
+export const berthOrder = (id,label,hint,disabled=false) => ({id,label,hint,disabled:!!disabled});
+
+export function yardOrders(s) {
+  const menu = [];
+  const order = (id,label,hint,disabled) => menu.push(berthOrder(id,label,hint,disabled));
+  HULLS.forEach((h,i)=>{
+    const owned = s.fleet.includes(i);
+    const locked = i>s.chains+1 || (i===6 && s.chains<6);
+    const status = s.hullId===i ? 'In command' : owned ? 'Switch hull' : locked ? 'Break more chains' : h.price+' silver';
+    order('hull.'+i,h.name,status, s.hullId===i || (!owned && (locked || h.price>s.bank)));
+  });
+  for (const [id,[name,hint]] of Object.entries(SYSTEMS)) {
+    const cost = upgradeCost(s,id);
+    const rank = s.ranks[id];
+    const locked = rank>=s.chains+2;
+    order('raise.'+id,name+' · '+rank+'/'+MAX_RANK,hint+' · '+(rank===MAX_RANK ? 'Max' : locked ? 'Chain locked' : cost+' silver'),
+      rank>=MAX_RANK || locked || cost>s.bank);
+  }
+  for (const p of Object.values(PARTS)) {
+    const owned = s.parts.includes(p.id);
+    const inUse = s.slots.includes(p.id);
+    const full = s.slots.length>=hullOf(s).slots;
+    const locked = s.chains<p.sea;
+    const hint = owned ? (inUse ? 'Remove' : full ? 'Slots full' : 'Fit') : locked ? 'Needs '+p.sea+' chains' : 'Buy · '+p.price+' silver';
+    order('part.'+p.id,p.name,hint,owned ? full && !inUse : locked || s.bank<p.price);
+  }
+  return menu;
+}
+
+// Called only for a checked order at a secure dock.
+export function refit(s,id) {
+  const [op,key] = id.split('.');
+  if (op==='hull') {
+    const n = Number(key);
+    if (!s.fleet.includes(n)) { s.bank-=HULLS[n].price; s.fleet.push(n); }
+    s.hullId=n;
+    s.slots=s.slots.slice(0,hullOf(s).slots);
+    s.note='Now commanding '+hullOf(s).name+'. Check your fittings before casting off.';
+  }
+  if (op==='raise') {
+    s.bank-=upgradeCost(s,key);
+    s.ranks[key]++;
+    s.note=SYSTEMS[key][0]+' improved. '+SYSTEMS[key][1]+'.';
+  }
+  if (op==='part') {
+    const part=PARTS[key];
+    if (!s.parts.includes(key)) {
+      s.bank-=part.price;
+      s.parts.push(key);
+      s.note=part.name+' added to the locker. Fit it in a free slot.';
+    } else if (s.slots.includes(key)) {
+      s.slots.splice(s.slots.indexOf(key),1);
+      s.note=part.name+' returned to the locker.';
+    } else {
+      s.slots.push(key);
+      s.note=part.name+' fitted.';
+    }
+  }
+  s.hull=maxHull(s);
+}

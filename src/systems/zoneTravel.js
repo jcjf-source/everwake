@@ -27,13 +27,16 @@ export function checkHarbour(game) {
 }
 
 export function checkPass(game) {
+  if (game.ship && (game.ship.shore!=='harbour' || game.ship.battle)) return {ok:false,reason:'atSea'};
   return game.world.zoneId === DROWNED_REACH.id && game.inactiveZone?.id === FIRST_LAND.id
     ? { ok: true } : { ok: false, reason: 'noOption' };
 }
 
 export function harbourProblem(data) {
   const x = data.expedition;
-  if (x?.status !== 'active' || x.waiting || data.battle || data.scene || data.interior ||
+  const ship=data.zones[DROWNED_REACH.id]?.ship;
+  if (x?.status !== 'active' || x.waiting || !!data.battle!==!!ship?.raid ||
+      (data.scene && !(ship?.shore && data.scene.spoils)) || data.interior ||
       landEffects.some(k => x[k] != null)) return 'invalid expedition at the harbour';
   return null;
 }
@@ -93,6 +96,7 @@ export function crossStair(game) {
     position = state.world.harbour;
   }
 
+  delete game.ship;
   Object.assign(game, state, { inactiveZone: saved.inactive, scene: null });
   game.player.position = { q: position.q, r: position.r };
   for (const key of landEffects) delete expedition[key];

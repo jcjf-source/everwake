@@ -40,6 +40,7 @@ export function serializeZone(game) {
   return {
     world: { seed: w.seed, radius: w.radius, sanctuary: copyHex(w.sanctuary), versions: worldVersions(w) },
     position: copyHex(game.player.position),
+    ...(game.ship ? { ship:clone(game.ship) } : {}),
     memory: game.memory.serialize(),
     sight: game.memory.sight ?? sightRadiusOf(game),
     changes: game.changes.serialize(),
@@ -99,11 +100,14 @@ export function restoreZone(data, seed, id, progress, opts = {}) {
   if (!isInt(data.sight, 0, MAX_FLAT_SIGHT + (world.maxVantage ?? 2))) return fail('sight radius is impossible');
   const position = data.position;
   const ground = groundOf({ world, progress });
-  if (!isHex(position) || !ground.has(position) || !ground.isWalkable(position)) return fail('player stands where they cannot');
+  if (!isHex(position) || !ground.has(position)) return fail('player stands where they cannot');
+  if (data.ship !== undefined && !world.shipping?.fleetFits(data.ship,world,position)) return fail('invalid ship or mooring');
+  if (!ground.isWalkable(position) && data.ship?.shore !== null) return fail('player stands where they cannot');
   if (enemies.enemies.at(position)) return fail('an enemy stands on the player');
   const state = {
     world, memory: memory.memory, changes: changes.changes, journal: journal.journal,
     enemies: enemies.enemies, zoneProgress: clone(zoneProgress),
+    ...(data.ship ? { ship:clone(data.ship) } : {}),
   };
   return { ok: true, state };
 }

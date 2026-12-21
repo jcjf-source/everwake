@@ -1,0 +1,328 @@
+/** The long campaign. A single checked turn can sail one leg. Stop at the
+ * first contact, and resolve combat orders one by one just like the skiff. */
+import { hashInts } from '../core/rng.js';
+import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
+import { capacity, rangeOf, fitted } from '../data/shipyard.js';
+import { ENEMY_TYPES } from '../data/enemies.js';
+import { hexEquals, hexDistance, hexesInRange } from '../world/hex.js';
+import { availableMarks, cleared, near, mooring, port, seaPath, unlocked } from '../world/seaChart.js';
+import { commission, yardOrders, refit, berthOrder as choice } from './shipyard.js';
+import { engageFleet, FOES, issue, orders, maxHull } from './naval.js';
+import { startBattle } from './battleFlow.js';
+
+export const progressIn = (s,sea) => REGIONS[sea].filter(id=>cleared(s,id)).length;
+export const canDock = (s,id) => id==='harbour' || s.taken.includes(id);
+export const secure = s => !!s.shore && cleared(s,s.shore);
+export const moored = (game) => game.ship.shore && hexDistance(game.player.position,port(game.world,game.ship.shore).landing.land)<=1;
+export const shipHere = (w,s) => w.islands.find(p=>hexEquals(p.landing.water,s.at));
+export const atYard = game => secure(game.ship) && moored(game);
+const heal = (player,n) => { player.health=Math.min(player.maxHealth,player.health+n); };
+const markById = (w,id) => w.chart.marks.find(m=>m.id===id);
+const seaLevel = (s,sea) => sea+s.season*2;
+const prize = (s,n) => {
+  const add=Math.min(n,capacity(s)-s.cargo);
+  s.cargo+=add;
+  return add===n ? '+'+add+' cargo' : '+'+add+' cargo · Hold full';
+};
+const record = s => { s.reports.unshift(s.note); s.reports.length=Math.min(12,s.reports.length); };
+
+export function objective(s) {
+  if (s.finished) return 'The deep is quiet. Finish the charts or begin a stronger tide at Lantern Isle.';
+  if (s.chains===SEAS.length) return 'Find the red eye at the edge of the Black Abyss. Slay the Leviathan.';
+  const n=progressIn(s,s.chains), end=REGIONS[s.chains].at(-1);
+  if (cleared(s,end)) return 'Face '+SEAS[s.chains].boss+' at the '+portName(end)+' dock.';
+  return n<4 ? 'Secure four islands in '+SEAS[s.chains].name+' · '+n+'/4' : 'Take the beacon on '+portName(end)+'.';
+}
+
+export function contacts(w,s) {
+  return availableMarks(w,s).filter(m=>hexDistance(m.at,s.at)<= (m.type==='guard' ? 0 : 1));
+}
+
+export function siteOrders(game) {
+  const s=game.ship;
+  return (game.world.chart.sites[s.shore] ?? []).map(site=>{
+    const done=s.sites.includes(site.id);
+    const needs=site.index===3 && ![1,2].every(i=>s.sites.includes(s.shore+'.'+i));
+    const enemies=site.foes.map(id=>ENEMY_TYPES[id].name).join(' + ');
+    const nearby=near(site.at,game.player.position);
+    return { ...site, done, needs, nearby, enemies,
+      hint:done ? 'Cleared' : needs ? 'Defeat both sentries first' : site.index ? enemies : 'Recover supplies' };
+  });
+}
+
+export function fleetOrders(game) {
+  const {world:w,ship:s,player:p}=game;
+  if (!s) return hexDistance(p.position,w.harbour)<=2 ? [choice('commission','Take command','Lantern Skiff')] : [];
+  if (s.battle) return orders(s);
+  const list = [];
+  if (s.shore) {
+    const atDock=moored(game);
+    const home=s.shore==='harbour';
+    const sea=regionOf(s.shore);
+    if (atDock || (home && hexDistance(p.position,w.harbour)<=2)) {
+      list.push(choice('cast','Cast off','Explore by sea'));
+      if (secure(s)) {
+        list.push(choice('rest','Unload & repair',s.cargo+' cargo · Recover all'));
+        list.push(...yardOrders(s));
+        for (const id of s.visits) if (cleared(s,id) && id!==s.shore) {
+          list.push(choice('passage.'+id,portName(id),'Pilot passage · Empty hold',!!s.cargo));
+        }
+        if (flagship(s.shore) && s.chains===sea) list.push(choice('boss',SEAS[sea].boss,'Challenge the guardian'));
+        if (home && s.finished) list.push(choice('season','Next tide','Reset encounters · Keep your fleet'));
+        const hunts=availableMarks(w,s).filter(m=>m.type==='hunt');
+        for (const m of hunts) if (s.bounty!==m.id) list.push(choice('bounty.'+m.id,FOES[m.kind].name,portName(m.port)+' · '+(9+m.sea*4)+' silver'));
+      }
+    }
+    for (const t of siteOrders(game)) {
+      if (!t.done && !t.needs && t.nearby) list.push(choice('site.'+t.index,t.name,t.hint));
+    }
+  } else {
+    const land=shipHere(w,s);
+    if (land && canDock(s,land.id)) list.push(choice('land','Go ashore',land.name));
+    if (s.repairs && (s.hull<maxHull(s) || s.damage.some(Boolean))) list.push(choice('kit','Field repair','+10 hull · '+s.repairs+' left'));
+    for (const m of contacts(w,s)) {
+      const label = {wreck:'Salvage',spring:'Take shelter',abyss:'Face the Leviathan',hunt:'Hunt',guard:'Break blockade'}[m.type];
+      list.push(choice('mark.'+m.id,label,m.type==='wreck' ? 'Cargo · Loud' : m.type==='spring' ? 'Hull & quiet' : FOES[m.kind].name));
+    }
+  }
+  if (s.shore!=='harbour') list.push(choice('tow','Call for a tow','Lose cargo · Lantern Isle'));
+  return list;
+}
+
+export function fleetCheck(game,a) {
+  if (!game.world.chart || game.battle || game.scene) return false;
+  if (a.id==='sail') {
+    const s=game.ship;
+    return !!s && !s.shore && !s.battle && (seaPath(game.world,s,a.to)?.length ?? 0)>1;
+  }
+  return fleetOrders(game).some(o=>o.id===a.id && !o.disabled);
+}
+
+function relocate(game,id) {
+  const {world:w,ship:s}=game;
+  s.shore=id;
+  s.at=mooring(w,id);
+  game.player.position={...port(w,id).landing.land};
+  if (!s.visits.includes(id)) s.visits.push(id);
+  s.storm=false;
+}
+
+function refuel(game) {
+  const s=game.ship;
+  const earnings=s.cargo;
+  s.bank+=earnings;
+  s.cargo=0;
+  s.hull=maxHull(s);
+  s.damage.fill(false);
+  s.wake=0;
+  s.repairs=2;
+  heal(game.player,game.player.maxHealth);
+  s.note='Rested at '+portName(s.shore)+'. Banked '+earnings+' silver. Hull, crew and kits restored.';
+}
+
+function rescue(game,reason,keep=false) {
+  const s=game.ship;
+  if (!keep) s.cargo=0;
+  s.quarry=s.raid=s.battle=null;
+  s.losses++;
+  relocate(game,'harbour');
+  refuel(game);
+  s.note=reason+' '+(keep ? 'The cargo made it home.' : 'Cargo lost.')+' Your fleet is safe.';
+}
+
+function engageAt(game,m) {
+  const {world:w,ship:s}=game;
+  const boss=m.type==='boss' || m.type==='abyss';
+  const roll=hashInts(w.seedNumber,m.at.q,m.at.r,s.trip+s.kills);
+  s.quarry=m.id;
+  engageFleet(s,m.kind,roll,seaLevel(s,m.sea),boss);
+  s.note=(m.type==='boss' ? SEAS[m.sea].boss : FOES[m.kind].name)+' closes in. Red lanes strike at round end.';
+}
+
+function resolveSea(game,id) {
+  const {world:w,ship:s}=game;
+  const key=s.quarry;
+  const b=s.battle;
+  const report=issue(s,id);
+  s.note=report.text;
+  if (!report.outcome) return;
+  s.quarry=null;
+  if (report.outcome!=='won') {
+    rescue(game,report.outcome==='sunk' ? 'Your ship foundered.' : 'The pilots carried you home.',id==='dive' && s.hull>0);
+    return;
+  }
+  s.kills++;
+  if (key==='guardian') {
+    const sea=SEAS[s.chains];
+    const pay=35+s.chains*20;
+    s.chains++;
+    s.bank+=pay;
+    s.note=sea.boss+' fell. Chain '+s.chains+' broken. +'+pay+' silver. '+objective(s);
+    refuelAfterBoss(game);
+  } else if (key==='abyss') {
+    s.finished=true;
+    s.victories++;
+    s.bank+=250;
+    s.taken.push(key);
+    s.note='The Leviathan sinks. The chains are gone. +250 silver. Return to Lantern Isle to choose another tide.';
+  } else {
+    const m=markById(w,key);
+    const reward=prize(s,5+(m?.sea ?? s.chains)*2);
+    if (m) s.taken.push(key);
+    s.note=FOES[b.kind].name+' defeated. '+reward+'.';
+    if (m?.type==='guard') s.note+=' '+portName(m.port)+' is open.';
+    if (s.bounty===key) {
+      const fee=9+m.sea*4;
+      s.note+=' Bounty paid · +'+fee+' silver.';
+      s.bank+=fee;
+      s.contracts++;
+      s.bounty=null;
+    }
+    if (s.wake>=70) s.note+=' Hunters are closing.';
+  }
+}
+
+function refuelAfterBoss(game) {
+  const text=game.ship.note;
+  refuel(game);
+  game.ship.note=text;
+}
+
+function sail(game,to) {
+  const {world:w,ship:s}=game;
+  const path=seaPath(w,s,to).slice(1,rangeOf(s)+1);
+  const threats=availableMarks(w,s);
+  for (const at of path) {
+    const dx=at.q-s.at.q+(at.r-s.at.r)/2;
+    s.heading=dx<0 ? -1 : 1;
+    s.at={q:at.q,r:at.r};
+    game.player.position={...s.at};
+    game.memory.reveal(at,4);
+    s.miles++;
+    s.crossing++;
+    const roll=hashInts(w.seedNumber,Math.floor(s.miles/14),s.trip);
+    s.storm=roll%5===0 || s.wake>=70;
+    if (s.miles%6===0) s.wake=Math.min(99,s.wake+1);
+    const danger=threats.find(m=>m.type==='guard' && hexEquals(at,m.at))
+      ?? threats.find(m=>m.type==='hunt' && hexDistance(at,m.at)<=(s.wake>=70 ? 3 : 1));
+    if (danger) { engageAt(game,danger); break; }
+    if (s.crossing>=18 && s.wake>=70 && !shipHere(w,s)) {
+      s.crossing=0;
+      const sea=Math.min(5,s.chains);
+      engageAt(game,{id:'pursuit',type:'hunt',at,sea,kind:SEAS[sea].foes[roll%3]});
+      break;
+    }
+    const p=shipHere(w,s);
+    if (p && !unlocked(s,p.id)) {
+      s.note='The passage to '+p.name+' is sealed. '+objective(s);
+      break;
+    }
+    if (p && flagship(p.id) && !canDock(s,p.id) && progressIn(s,regionOf(p.id))<4) {
+      s.note='Four outposts must be secure before the flagship will answer.';
+      break;
+    }
+    if (p) { s.note='Moored at '+p.name+'. Go ashore to explore.'; break; }
+    s.note=w.terrainAt(at).name+' · '+(s.storm ? 'Squall' : 'Fair wind')+' · '+s.miles+' hexes sailed.';
+  }
+}
+
+function finishSite(game,t) {
+  const s=game.ship;
+  const sea=regionOf(s.shore);
+  s.sites.push(t.id);
+  if (t.index===0) {
+    heal(game.player,20);
+    s.repairs=Math.min(4,s.repairs+1);
+    s.note=t.name+' · Found a repair kit and recovered up to 20 health.';
+  } else if (t.index===3) {
+    const pay=12+sea*5;
+    s.bank+=pay;
+    refuel(game);
+    s.note=portName(s.shore)+' secured. +'+pay+' silver and cargo banked. A new repair dock is open.';
+  } else {
+    s.note=t.name+' taken. '+prize(s,4+sea)+'.';
+    heal(game.player,6+(fitted(s,'doctor') ? 8 : 0));
+  }
+}
+
+export function settleShore(game,outcome) {
+  const s=game.ship;
+  const t=game.world.chart.sites[s.shore].find(t=>t.id===s.raid);
+  s.raid=null;
+  game.enemies.removeTransient();
+  if (outcome==='won') finishSite(game,t);
+  else if (outcome==='defeated') rescue(game,'Your crew pulled you from the shore.');
+  else s.note='You broke contact. The sentries still hold '+t.name+'.';
+  record(s);
+}
+
+function challenge(game,t) {
+  const s=game.ship;
+  if (!t.foes.length) { finishSite(game,t); return []; }
+  s.raid=t.id;
+  const hosts=hexesInRange(game.player.position,3).filter(h=>!hexEquals(h,game.player.position)
+    && game.world.tileAt(h)?.island===s.shore && game.world.isWalkable(h))
+    .sort((a,b)=>hexDistance(a,t.at)-hexDistance(b,t.at));
+  const foes=t.foes.map((id,i)=>game.enemies.add(id,hosts[i],undefined,{transient:true}));
+  return startBattle(game,foes);
+}
+
+export function fleetApply(game,a) {
+  const {world:w,player:p}=game;
+  const {id}=a;
+  if (id==='commission') game.ship=commission(w);
+  const s=game.ship;
+  let events=[];
+  if (s.battle) resolveSea(game,id);
+  else if (id==='sail') sail(game,a.to);
+  else if (id==='cast') {
+    p.position={...s.at};
+    s.shore=null;
+    s.trip++;
+    s.crossing=0;
+    s.note='Select any sea hex or island on the chart, then sail.';
+  } else if (id==='land') {
+    const place=shipHere(w,s);
+    relocate(game,place.id);
+    if (cleared(s,place.id)) refuel(game);
+    else s.note=place.line+' Open Island to choose a site.';
+  } else if (id==='rest') refuel(game);
+  else if (id==='tow') rescue(game,'The pilots answered.');
+  else if (id==='kit') {
+    s.repairs--;
+    s.damage.fill(false);
+    s.hull=Math.min(maxHull(s),s.hull+10);
+    s.note='A field repair clears all faults and patches up to 10 hull.';
+  } else if (id==='boss') {
+    engageAt(game,{id:'guardian',type:'boss',at:s.at,sea:s.chains,kind:SEAS[s.chains].guardian});
+  } else if (id==='season') {
+    const carry={};
+    for (const k of ['fleet','hullId','slots','parts','ranks','bank','miles','kills','contracts','victories','losses']) carry[k]=s[k];
+    Object.assign(s,commission(w),carry,{season:s.season+1});
+    s.hull=maxHull(s);
+    s.note='Tide '+(s.season+1)+'. The fleet returns to a stronger sea.';
+  } else if (id.startsWith('passage.')) {
+    relocate(game,id.split('.')[1]);
+    refuel(game);
+  } else if (id.startsWith('bounty.')) {
+    s.bounty=id.slice(7);
+    s.note='Contract taken. Hunt the marked quarry for silver.';
+  } else if (id.startsWith('site.')) {
+    events=challenge(game,w.chart.sites[s.shore][Number(id.slice(5))]);
+  } else if (id.startsWith('mark.')) {
+    const m=markById(w,id.slice(5));
+    if (m.type==='wreck' || m.type==='spring') {
+      s.taken.push(m.id);
+      if (m.type==='wreck') {
+        s.wake=Math.min(99,s.wake+15);
+        s.note='Shattered timbers. '+prize(s,6+2*m.sea)+'. The sea stirs.';
+      } else {
+        s.hull=Math.min(maxHull(s),s.hull+12);
+        s.wake=Math.max(0,s.wake-45);
+        s.note='Fresh water and a quiet anchorage. Recover up to 12 hull.';
+      }
+    } else engageAt(game,m);
+  } else if (id!=='commission') refit(s,id);
+  if (!s.battle && !s.raid && id!=='sail') record(s);
+  return {events};
+}
