@@ -2650,6 +2650,7 @@ async function boot() {
 
   const helm=reachAccess()?.shore?.createHelm?.({
     current:()=>game,ui,act,travel,showFleet,refresh,centre:centreNewMap,
+    quality:()=>quality.profile,motion,
     say:message=>{readoutText=message;},sound:id=>sfx?.play(id),
     resume:()=>{followHeld=false;guidedWalk=false;},
   });

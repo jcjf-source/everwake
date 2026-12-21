@@ -86,6 +86,7 @@ float breakerPhase(vec2 local, float index, float time) {
 const common = `
 uniform float clock;
 uniform float level;
+uniform float released, redSea;
 uniform vec2 maelstrom;
 uniform sampler2D grain;
 
@@ -125,7 +126,7 @@ void main() {
   vec2 q = (p - maelstrom) / vec2(650., 978.);
   q.x -= .085*q.y;
   float radius = max(.001, length(q));
-  float pull = 1.-smoothstep(.49, 1.35, radius);
+  float pull = (1.-smoothstep(.49, 1.35, radius))*(1.-released);
 
   vec3 offset = vec3(0.);
   vec2 gradient = vec2(0.);
@@ -167,7 +168,7 @@ void main() {
   float lip = smoothstep(.31,.7,d) * (1.-smoothstep(.69,1.13,d));
   float sink = 68.*(1.-smoothstep(.18,.55,d)) + 224.*(1.-smoothstep(.05,.33,d));
   float amplitude = (8.+4.*eddy)*pull;
-  float vortex = (6.+9.*draw)*lip + amplitude*curl - sink;
+  float vortex = ((6.+9.*draw)*lip + amplitude*curl - sink)*(1.-released);
   // Smooth the long spiral ridges analytically. Preserve the small facets
   // with the triangle normal on the breaking face.
   vec2 radial = q/radius;
@@ -176,7 +177,7 @@ void main() {
   vec2 ridge = cos(phase)*amplitude
              * ((21.+5.76*invRadius)*radial + 3.*invRadius*tangent);
   gradient *= (1.-.86*pull);
-  gradient += (ridge*.62 + (1.-smoothstep(.34,.58,d))*185.*radial) / vec2(650.,978.);
+  gradient += (ridge*.62 + (1.-smoothstep(.34,.58,d))*185.*radial) * (1.-released) / vec2(650.,978.);
 
   // Incoming waves steepen and rebound where they meet stone.
   coast = vec2(1000.,0.);
@@ -296,10 +297,12 @@ void main() {
   vec3 scatter = mix(vec3(.29,.15,.14),vec3(.055,.246,.272),east);
   scatter += vec3(.08,.19,.16)*swell.z;
   vec3 water = mix(deep,scatter,.14+.55*crest+.28*swell.z);
+  water = mix(water,vec3(.086,.013,.048)+vec3(.36,.031,.049)*crest*crest,redSea*(1.-released));
+  water = mix(water,vec3(.021,.097,.154)+vec3(.044,.19,.19)*crest,released);
   water *= .69 + .38*trough;
   vec2 beast = p - vec2(430.*sin(2.03-.018*clock), -846.);
   beast.y += 83.*sin(.015*beast.x-clock*.16) + .14*beast.x + normal.z*25.;
-  float body = 1.-smoothstep(.65,1.04,length(beast/vec2(344.,69.)));
+  float body = (1.-smoothstep(.65,1.04,length(beast/vec2(344.,69.))))*(1.-released);
   water = mix(water, vec3(.009,.018,.041),body*.91);
 
   vec3 colour = mix(water, reflected, (.15+.62*fresnel)*(1.-.34*body));
@@ -360,7 +363,7 @@ void main() {
 }
 `;
 
-export function createReachWater(sky, quality) {
+export function createReachWater(sky, quality, { released=false, redSea=false }={}) {
   const tier = quality.waterQuality ?? 2;
   const { grain, clock, flash, daylight, sun, stormLight, power } = sky.material.uniforms;
   const wind = windTexture();
@@ -378,6 +381,7 @@ export function createReachWater(sky, quality) {
       reflection: { value: target?.texture },
       mirrorMatrix: { value: mirrorMatrix },
       level: { value: SEA },
+      released: { value: Number(released) }, redSea: { value: Number(redSea) },
       maelstrom: { value: new THREE.Vector2(...MAELSTROM) },
       breakers: { value: BREAKERS },
     },

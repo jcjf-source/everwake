@@ -88,6 +88,7 @@ const fragmentShader = horizon + `
 varying vec3 ray;
 uniform float clock;
 uniform float daylight;
+uniform float cleared;
 uniform vec3 sun;
 uniform vec3 stormLight;
 uniform float flash;
@@ -101,6 +102,7 @@ void main() {
   float cold = exp(-3.8*length(r-stormLight));
   vec3 haze = seaMist(r,sun,stormLight);
   vec3 col = r.y > 0. ? mix(sky(r,sun,warm,cold),haze,exp(-r.y*34.)) : haze;
+  col += cleared*vec3(1.,.71,.38)*(.72*warm*warm + .93*(1.-smoothstep(.044,.056,length(r-sun))));
   gl_FragColor = vec4(mix(vec3(.045,.065,.09),col,daylight),1.);
 }`;
 
@@ -121,6 +123,7 @@ export function createReachSky(random) {
     uniforms: {
       clock: { value: 0 },
       daylight: { value: 0 },
+      cleared: { value: 0 },
       sun: { value: new THREE.Vector3(-.515,.223,-1).normalize() },
       stormLight: { value: new THREE.Vector3(.47,.098,-1).normalize() },
       power: { value: new THREE.Vector3() },

@@ -30,3 +30,123 @@
 #app[data-at-sea] :is(.hud-button--prizes,.hud-button--contact) { color: #ffe0a0; border-color: #cdab6e; }
 #app[data-at-sea] .hud-button--stop-sail { border-color: #dcab82; }
 #app[data-at-sea] #selection-readout { text-shadow: 0 1px 5px #000, 0 0 8px #041823; }
+
+/* The glass sits clear of the compass. It never covers the map with a
+   clickable element larger than the button itself. */
+#reach-watch {
+  display:none;
+  position:absolute;
+  z-index:4;
+  right:max(1.05rem,env(safe-area-inset-right));
+  top:max(4.95rem,calc(env(safe-area-inset-top) + 4.3rem));
+  min-height:44px;
+  padding:7px 12px;
+  align-items:center;
+  gap:.5rem;
+  pointer-events:auto;
+  color:#ffcf96;
+  border-color:#a36350;
+  background:linear-gradient(#3d2631f7,#1a131df7);
+}
+#reach-watch svg { width:1.48rem; height:1.48rem; }
+#reach-watch b { font-size:.86rem; font-variant-numeric:tabular-nums; color:#efe4d0; }
+#app[data-at-sea] #reach-watch { display:flex; }
+#reach-watch:hover:enabled { border-color:#ffcf96; background:#512336; }
+#reach-watch:disabled { opacity:.52; }
+#reach-glass {
+  width:100%;
+  height:100dvh;
+  max-width:none;
+  max-height:none;
+  margin:0;
+  padding:0;
+  border:0;
+  color:#fff0db;
+  background:#100b15;
+  font:500 1rem/1.48 var(--font-ui);
+  overscroll-behavior:contain;
+  isolation:isolate;
+}
+#reach-glass[open] { display:flex; flex-direction:column; justify-content:space-between; }
+#reach-glass::backdrop { background:#110e18; }
+#reach-glass canvas { position:absolute; inset:0; width:100%; height:100%; z-index:-1; }
+#reach-glass header,#reach-glass section {
+  padding:clamp(1rem,3vw,3.4rem);
+  text-shadow:0 2px 4px #0d0a14,0 0 9px #04050d;
+}
+#reach-glass header {
+  display:flex; gap:.6rem; align-items:center; justify-content:space-between;
+  padding-top:max(1rem,env(safe-area-inset-top));
+  background:linear-gradient(#080610b8,transparent);
+}
+#reach-glass header span {
+  margin-right:auto;
+  font:500 clamp(.9rem,1.5vw,1.4rem)/1.3 var(--font-display);
+  text-transform:uppercase;
+  letter-spacing:.19em;
+}
+#reach-glass section {
+  background:linear-gradient(transparent,#0c0812cf 24%,#090811ed);
+  padding-top:4.7rem;
+  padding-bottom:max(1.45rem,env(safe-area-inset-bottom));
+  text-align:center;
+}
+#reach-glass h2 { margin:0; font:400 clamp(1.62rem,3vw,3.25rem)/1.28 var(--font-display); }
+#reach-glass .glass-story { min-height:3.4em; margin:.4em auto; color:#ffdebf; }
+#reach-glass p { margin:0; }
+#reach-glass nav { display:flex; justify-content:center; gap:clamp(4px,1vw,12px); }
+#reach-glass button {
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:.4rem;
+  padding:.55rem 1rem;
+  min-height:44px;
+  background:#171322e6;
+  border:1px solid #8a6666;
+  border-radius:3px;
+  color:#ffdcac;
+  font:inherit;
+  font-weight:600;
+  touch-action:manipulation;
+}
+#reach-glass nav button { width:min(22vw,9.1rem); }
+#reach-glass button svg { width:1.2rem; height:1.2rem; color:#ff8947; }
+#reach-glass [data-free] svg { color:#9ab9eb; }
+#reach-glass button:is(:hover,:focus-visible,[aria-pressed="true"]) {
+  border-color:#f7c78c; background:#49232bec; color:#fff7d6;
+}
+#reach-glass[data-scenery] :is(header,section) { visibility:hidden; }
+#reach-glass button[data-restore] {
+  position:absolute; inset:0; width:100%; height:100%;
+  background:transparent; border:0; opacity:0;
+}
+#reach-glass button[hidden] { display:none; }
+@media (max-width:590px) {
+  #reach-glass header span { display:none; }
+}
+@media (max-width:800px), (max-height:550px) {
+  #app[data-at-sea] #reach-watch {
+    top:max(4.25rem,calc(env(safe-area-inset-top) + 3.8rem));
+    left:max(.6rem,env(safe-area-inset-left)); right:auto;
+    width:44px; height:46px; padding:2px; flex-direction:column;
+    justify-content:center; gap:0;
+  }
+  #reach-watch span { display:none; }
+  #reach-watch svg { width:22px; height:22px; }
+  #reach-watch b { font-size:12px; line-height:14px; }
+  #reach-glass { font-size:.88rem; }
+  #reach-glass nav button { padding:.4rem .2rem; gap:.14rem; }
+  #reach-glass header button { padding:.42rem .72rem; flex:none; }
+}
+@media (max-width:460px) {
+  #reach-glass nav button { flex-direction:column; min-height:52px; }
+  #reach-glass h2 { font-size:clamp(1.22rem,5.5vw,1.55rem); }
+}
+@media (max-height:500px) {
+  #reach-glass header { padding:.45rem max(1rem,env(safe-area-inset-right)); }
+  #reach-glass section { padding:1.4rem 1rem .52rem; }
+  #reach-glass .glass-story { min-height:auto; margin:.18rem 0 .5rem; }
+  #reach-glass h2 { font-size:1.4rem; }
+}

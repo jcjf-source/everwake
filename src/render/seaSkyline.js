@@ -50,7 +50,7 @@ function strike(seed) {
 }
 const discharges = [strike(613),strike(158),strike(881)];
 
-function stormFront(c,w,y,t,flash) {
+export function stormFront(c,w,y,t,flash) {
   c.save();
   c.beginPath();
   c.rect(0,0,w,y);
@@ -269,6 +269,22 @@ export function paintedSea(c,w,h,horizon,t,storm,finished) {
   sky.addColorStop(1,'#ab5451');
   c.fillStyle=sky;
   c.fillRect(0,0,w,y);
+  // Several sloping shelves of storm cloud, shaded at their folds.
+  for (let tier=0;tier<5;tier++) {
+    const row=tier*.148;
+    const count=20;
+    for (let i=0;i<count;i++) {
+      const edge=k=>[w*k/count,y*(row+.13+.09*sin(k*.92+tier*2+t*.067)+.069*sin(k*2.9+tier))];
+      const a=edge(i),b=edge(i+1);
+      c.fillStyle=i%2?'#1d162628':'#351c311c';
+      c.beginPath();
+      c.moveTo(...a);
+      c.lineTo(...b);
+      c.lineTo(b[0]+y*.07,0);
+      c.lineTo(a[0]+y*.07,0);
+      c.fill();
+    }
+  }
   const sx=.197*w,sy=y-.119*h;
   glow(c,w*.755,sy,.32*h,'#939be9');
   glow(c,sx,sy,.29*h,'#f36024');

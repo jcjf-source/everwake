@@ -2,6 +2,7 @@ import { hexDistance, hexEquals } from '../world/hex.js';
 import { shipHere, moored } from '../systems/fleet.js';
 import { wakeWord } from '../systems/naval.js';
 import { actions, bearing, canSteer, nameAt, plan, tap } from './sailing.js';
+import { createAbyssWatch } from './abyss.js';
 
 // Keep the overworld's camera, menus, action row, wake bar and input.
 // The three walking shortcuts give way to the ship, log and optional atlas.
@@ -11,7 +12,7 @@ const tools=[
   ['deck','Chart','Choose a distant destination','M4 10L14 6L26 10L36 6V30L26 34L14 30L4 34Z M14 6V30 M26 10V34 M18 16L23 21 M23 16L18 21'],
 ];
 
-export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,sound,resume}) {
+export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,sound,resume,quality,motion}) {
   const app=document.getElementById('app');
   const nav=app.querySelector('.hud-pack');
   const previous=nav.getAttribute('aria-label');
@@ -19,6 +20,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   style.href=new URL('../../css/sailing.css',import.meta.url).href;
   style.rel='stylesheet';
   document.head.append(style);
+  const watch=createAbyssWatch({app,current,travel,quality,motion,sound});
   for(const [page,label,title,path] of tools) {
     const button=document.createElement('button');
     button.className='hud-button hud-button--pack helm-button';
@@ -198,6 +200,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   function status(hud,bar) {
     const {ship:s}=current();
     const underway=canSteer(s);
+    watch(s);
     const label=wakeWord(s.wake);
     bar.show({wake:Math.min(100,s.wake),band:s.wake>=70?'surging':s.wake>=34?'restless':'quiet',
       text:'Wake · '+label,label:'Wake · '+label,walk:true,
