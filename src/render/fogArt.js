@@ -186,17 +186,29 @@ const brushes = new WeakMap();
 
 function cloudBrushes(ctx, air) {
   const country = air?.country;
+  const sea = !!air?.atSea;
   const night = Math.round((air?.night ?? 0) * NIGHT_STEPS) / NIGHT_STEPS;
   const last = brushes.get(ctx);
-  if (last && last.country === country && last.night === night) return last.set;
-  const tones = fogTones(COUNTRY_LOOKS[country]?.light.mist ?? null, night, FOG_DIM[country] ?? 1);
-  const set = CLOUDS.map((_, i) => {
+  if (last && last.country === country && last.night === night && last.sea === sea) return last;
+  const tones = sea ? fogTones([55, 97, 114], night)
+    : fogTones(COUNTRY_LOOKS[country]?.light.mist ?? null, night, FOG_DIM[country] ?? 1);
+  // Lay a single colour under the clouds at sea. Overlapping banks blend
+  // into a sheet, hiding the straight edges of the last water tiles.
+  let bank = null;
+  if (sea) {
+    const base = tones[0].map((v) => Math.round(v * 0.5)).join(',');
+    bank = softGradient(ctx, `rgb(${base})`, `rgba(${base},0)`);
+    bank.addColorStop(0.43, `rgba(${base},0.995)`);
+    bank.addColorStop(0.8, `rgba(${base},0.14)`);
+  }
+  const art = CLOUDS.map((_, i) => {
     const { x, y, radius, alpha, lit, rim } = cloudProfile(i, tones);
     const fill = softGradient(ctx, `rgba(${lit.join(',')},${alpha})`, `rgba(${rim.join(',')},0)`);
     return { x, y, radius, fill };
   });
-  brushes.set(ctx, { country, night, set });
-  return set;
+  const style = { country, night, sea, art, bank };
+  brushes.set(ctx, style);
+  return style;
 }
 
 function drawCloud(ctx, cloud, x, y, rx, ry, alpha) {
@@ -218,7 +230,7 @@ const DEEP_ALPHA = 0.5;
 export function drawFogOverSites(ctx, view, sites, foot, air = null) {
   const s = view.size;
   if (s < FOG_EDGE_MIN_SIZE || !sites.length) return;
-  const art = cloudBrushes(ctx, air);
+  const { art } = cloudBrushes(ctx, air);
   for (const { at: h } of sites) {
     const c = foot(h);
     // Something on the horizon (a landmark) stands out of the fog; the banks lie wide about its foot.
@@ -246,7 +258,7 @@ export function drawFogOverSites(ctx, view, sites, foot, air = null) {
  * @param {import('./gridView.js').GridView} view
  * @param {Array<{q:number,r:number}>} cells
  * @param {(h: {q:number,r:number}) => number} stateAt
- * @param {{ has?: ((h: {q:number,r:number}) => boolean) | null, country?: string | null, night?: number, known?: number, knownCells?: Array<{q:number,r:number}>, radius?: number }} [air] what is on the
+ * @param {{ has?: ((h: {q:number,r:number}) => boolean) | null, country?: string | null, night?: number, known?: number, knownCells?: Array<{q:number,r:number}>, radius?: number, atSea?: boolean }} [air] what is on the
  *   map (fogFrontier), whose fog it is (the country the wanderer stands in), and how far into the night
  */
 export function drawFogEdge(ctx, view, cells, stateAt, air = {}) {
@@ -256,7 +268,7 @@ export function drawFogEdge(ctx, view, cells, stateAt, air = {}) {
   if (air.known === 0 || (air.known === cells.length && cells.every((h) => inHexGrid(h, air.radius - 1)))) return;
   const { edge, outer } = fogFrontier(cells, stateAt, air.has, air.knownCells);
   if (!edge.length) return;
-  const art = cloudBrushes(ctx, air);
+  const { art, bank } = cloudBrushes(ctx, air);
   const sqrt3 = Math.sqrt(3);
 
   const stamp = (x, y, radius, alpha, q, r, salt) => {
@@ -267,6 +279,25 @@ export function drawFogEdge(ctx, view, cells, stateAt, air = {}) {
     const cloud = art[Math.floor(hashCoords(q, r, salt) * art.length)];
     drawCloud(ctx, cloud, x, y, rx, radius, alpha);
   };
+
+  if (bank) {
+    const squash = view.kind === 'tilt' ? view.squash : 1;
+    const fringe = [];
+    for (const { hex: h } of edge) {
+      const { x, y } = hexToScreen(view, h);
+      // Allow for the wider, offset clouds in the second pass.
+      const pad = 5 * s;
+      if (view.width && view.height && (x < -pad || y < -pad || x > view.width + pad || y > view.height + pad)) continue;
+      const r = s * (2.35 + hashCoords(h.q, h.r, 43) * 0.9);
+      drawSoftDisc(ctx, bank, x, y, r, r * squash);
+      fringe.push({ x, y, h });
+    }
+    for (const { x, y, h } of fringe) {
+      const shift = (k) => (hashCoords(h.q, h.r, k) - 0.5) * s * 1.45;
+      stamp(x + shift(41), y + shift(42), s * (1.9 + hashCoords(h.q, h.r, 33)), 0.28, h.q, h.r, 44);
+    }
+    return;
+  }
 
   // Deeper fog first, so the edge banks sit on top of it.
   for (const h of outer) {

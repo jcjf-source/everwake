@@ -261,7 +261,8 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
   // (Under ground, `frame.inside`, the unknown is the dark itself: no banks of cloud lie along it.)
   // (Deeper by night, over the WebGL terrain: dayLight.js. The 2D view has no day.)
   const night = models !== NO_MODELS && Number.isFinite(frame.turn) ? dayLightAt(frame.turn).night : 0;
-  const air = { has: frame.has ?? null, country: frame.player && !frame.inside ? frame.tileAt(frame.player)?.country ?? null : null, night, known: known.length, knownCells: known, radius: fog?.radius };
+  const air = { has: frame.has ?? null, country: frame.player && !frame.inside ? frame.tileAt(frame.player)?.country ?? null : null,
+    night, known: known.length, knownCells: known, radius: fog?.radius, atSea: frame.boat?.aboard };
   if (fog && !frame.inside) drawFogEdge(ctx, view, cells, fog.stateAt, air);
   // Where sites are models, a sighted one is its model standing in the fog (figurePlace.js SIGHTED), under banks of it.
   if (frame.sighted?.length && size >= POI_MIN_SIZE) {
