@@ -1,0 +1,463 @@
+# Everwake — Zone 2: The Drowned Reach
+
+**Expansion design and implementation plan · Draft 1**
+
+The Stair-warden kneels. Beyond the stair, the wanderer follows a tunnel to a cliff overlooking a vast ocean. A ruined lighthouse stands above the harbour. Far below, something larger than a ship moves beneath the waves.
+
+## 1. Overview
+
+The Drowned Reach is a proposed second world of scattered islands, forgotten settlements, submerged ruins and sea monsters. Defeating the Stair-warden permanently opens the way. Expeditions now involve choosing a vessel, charting a route, deciding where to land and getting the cargo home before the sea wakes.
+
+Keep the existing card combat, exploration memory, procedural generation and permanent character progression. Give the ship its own progression and make the ocean itself a source of danger. Preserve desktop and mobile performance and make future zones easier to add.
+
+This proposes an alternative to Thread in [The Six Lands and the Centre](THE_CENTRE.md). It keeps the current first land intact and migrates existing saves. The [roadmap](ROADMAP.md) still governs scheduling. All sizes, costs, stats and content counts below are playtest targets. Start with the [first playable version](#16-first-playable-version).
+
+## 2. Entering the Drowned Reach
+
+Keep the existing fight and rewards. After victory, offer **Descend the staircase** and **Return to the sanctuary**. Keep the open stair usable on later expeditions, including for players who already defeated the Warden.
+
+The tunnels open onto a small, safe island. The player finds an abandoned coastal settlement, a ruined lighthouse, a damaged wooden sailing boat and the remains of previous expeditions. A distant silhouette hints at what lives offshore.
+
+Aim for a 15–30 minute introduction.
+
+| Objective | Unlock |
+|---|---|
+| Explore the settlement | Harbour |
+| Recover timber and sailcloth | Ship repairs |
+| Repair the abandoned boat | Sailing |
+| Sail to a nearby island | Island exploration |
+| Restore the lighthouse | Fast travel |
+| Defeat the first sea monster | Ship upgrades |
+| Discover an ancient nautical chart | Main zone objective |
+
+## 3. World generation
+
+Derive a separate, deterministic seed from the existing world seed and zone ID. Only the active world needs to be fully loaded.
+
+| Property | Existing world | Drowned Reach target |
+|---|---|---|
+| Radius | 85 | 100 |
+| Total hexes | 21,931 | 30,301 |
+| Ocean / land | Mixed | 70% / 30% |
+| Major / minor islands | — | 6 / 15–25 |
+| Primary traversal | Walking | Sailing and walking |
+| Home base | Sanctuary | Harbour |
+
+### Regions
+
+Give each region a silhouette and palette recognisable from a distance, with its own resources, encounters, enemies and hazards.
+
+| Region | Environment | Primary danger |
+|---|---|---|
+| The Shattered Coast | Turquoise shallows, beaches and reefs | Reef predators |
+| The Emerald Isles | Tropical jungle and waterfalls | Poison and ambushes |
+| The Gravewater | Shipwrecks and perpetual fog | Ghost ships |
+| The Ashen Chain | Volcanic islands and black sand | Eruptions and fire |
+| The Frozen Sound | Icebergs and frozen settlements | Freezing waters |
+| The Black Abyss | Nearly black water and violent storms | Ancient sea monsters |
+
+### Terrain and generation rules
+
+**Water** includes coastal shallows, open ocean, deep ocean, abyssal water, coral reefs, kelp forests, whirlpool fields, ice-covered water, storm water and submerged ruins.
+
+**Land** includes beaches, jungle, coastal grassland, mangroves, volcanic rock, black sand, frozen shoreline, ancient stone and sea caves.
+
+Guarantee a safe starting island with enough early repair materials. Every explorable island needs a usable landing. Validate routes between mandatory destinations using the movement and equipment available at that point in progression. Spread points of interest along viable routes. Reserve the dangerous central ocean for the final boss. Identical seeds and generator versions must reproduce the same geography after a reload.
+
+## 4. Sailing
+
+| Mechanic | Walking | Sailing |
+|---|---|---|
+| Terrain | Land | Water |
+| Movement per action | 1 hex | Initially 2–3 hexes, depending on vessel |
+| Threats | Land enemies | Sea monsters |
+| Environment | Terrain | Wind, waves and currents |
+| Durability | Wanderer health | Ship hull |
+
+Reuse hex route previews and automatic movement. Process encounters, hazards and enemy reactions for each crossed hex. Interrupt travel when a threat needs a decision.
+
+At a suitable coast the player can disembark. Leave the ship visible and marked on the map at its landing. Resume normal walking, exploration and land combat. Returning to the vessel resumes sailing. Provide rescue if the player becomes stranded.
+
+Turn the ship into the direction of travel. Animate the sails, rock the hull gently at rest, displace water and leave a trail of white foam. Increase wave intensity in storms and show visible damage when hull integrity is low.
+
+## 5. Ship progression
+
+### Vessel classes
+
+| Ship | Hull | Speed | Cargo | Specialisation |
+|---|---:|---:|---:|---|
+| Makeshift Skiff | 40 | 2 | 4 | Starting vessel |
+| Coastal Sloop | 70 | 3 | 8 | Exploration |
+| Merchant Brig | 100 | 3 | 16 | Resources |
+| Hunter's Cutter | 90 | 4 | 8 | Monster hunting |
+| Ironclad Galleon | 160 | 2 | 12 | Combat |
+| Ancient Ark | 200 | 4 | 20 | Endgame |
+
+### Components
+
+Give each component several upgrade tiers and visible changes to the ship model.
+
+| Component | Benefit |
+|---|---|
+| Hull | Maximum durability and damage resistance |
+| Sails | Movement speed and efficiency |
+| Rudder | Manoeuvrability and resistance to currents |
+| Harpoon | Naval combat damage |
+| Cannons | Powerful ranged attacks |
+| Lantern | Visibility |
+| Cargo hold | Additional storage |
+| Armour plating | Reduced incoming damage |
+| Diving bell | Access to submerged locations |
+| Figurehead | Unique passive bonuses |
+
+### Shipwrecks
+
+At zero hull, end the expedition and return the wanderer to the harbour. Lose unsecured cargo, leave recoverable wreckage at the sinking location and retain permanent upgrades. Always provide a basic seaworthy vessel so that losing cargo or repair materials cannot end the campaign.
+
+## 6. The harbour
+
+The harbour serves as the local sanctuary. Show the ruined settlement growing into a working port as the player restores its buildings.
+
+| Building | Function |
+|---|---|
+| Shipyard | Construct and upgrade ships |
+| Dry dock | Repair hull damage |
+| Lighthouse | Fast travel and navigation |
+| Cartographer | Purchase charts and reveal locations |
+| Fishery | Fishing equipment and supplies |
+| Salvage yard | Process recovered wreckage |
+| Blacksmith | New equipment and weapons |
+| Research hall | Research ancient technology |
+| Tavern | Rumours, contracts and quests |
+| Warehouse | Permanent resource storage |
+
+## 7. Sea monsters and enemies
+
+| Common enemy | Behaviour |
+|---|---|
+| Reefstalker | Ambushes ships in shallow water |
+| Razorfin | Hunts in groups and targets damaged ships |
+| Giant Crab | Armoured coastal enemy |
+| Storm Eel | Electrifies nearby water |
+| Drowned Sailor | Boards ships and attacks the wanderer directly |
+| Siren | Pulls ships towards dangerous terrain |
+| Corsair | Pursues valuable cargo |
+| Spore Jellyfish | Creates poisonous areas |
+| Ice Serpent | Hides beneath frozen water |
+| Abyssal Angler | Lures ships with false lights |
+
+**Elites** include the Ancient Megalodon, Ghost Galleon, Armoured Sea Turtle, Deepwater Hydra, Drowned Captain and Abyssal Watcher.
+
+Vary detection and movement. Creatures may circle, follow silently below the surface, hunt only in storms, lie dormant until disturbed, seek damaged vessels, flee stronger predators or guard underwater treasures. Occasionally show shadows, fins and ripples without starting combat.
+
+## 8. Naval combat
+
+Keep the wanderer's deck, techniques, equipment and relics. Installed components make additional cards available aboard ship. Give the vessel its own hull health and show whether each enemy intends to attack the vessel or the wanderer. Keep intents and both health pools readable in the existing battle interface.
+
+| Card | Energy | Effect |
+|---|---:|---|
+| Fire Harpoon | 1 | Deal damage and apply Bleed |
+| Broadside | 2 | Damage all enemies |
+| Brace Hull | 1 | Gain ship armour |
+| Emergency Repairs | 2 | Restore hull durability |
+| Evasive Turn | 1 | Avoid the next targeted ship attack |
+| Drop Anchor | 0 | Resist forced movement |
+| Full Sail | 1 | Increase escape chance |
+| Chain Shot | 2 | Interrupt a dangerous enemy attack |
+| Depth Charge | 2 | Damage submerged enemies |
+| Ramming Speed | 2 | Deal heavy damage at a hull cost |
+
+| Effect | Rule |
+|---|---|
+| Submerged | Temporary protection from surface attacks |
+| Flooding | Recurring hull damage |
+| Entangled | Restricted manoeuvres |
+| Boarded | Enemies can attack the wanderer directly |
+| Exposed | Increased vulnerability to naval attacks |
+| Electrified | Increased lightning damage |
+| Capsizing | Escalating threat requiring immediate action |
+
+## 9. The ocean Wake
+
+Keep the Wake as the expedition clock. Make the choice to press on visible in the sea around the ship.
+
+| Wake | Stage | Effects |
+|---|---|---|
+| 0–24 | Calm | Clear skies and normal encounters |
+| 25–49 | Restless | Fog, stronger currents and more activity |
+| 50–74 | Turbulent | Storms and aggressive predators |
+| 75–99 | The Rising | Deep-sea monsters surface |
+| 100+ | The Breaking | The Leviathan wakes and hunts the player |
+
+Unexplored waters, monster fights, salvaging wrecks, disturbing ruins, firing powerful weapons, entering abyssal waters and harvesting rare resources raise Wake.
+
+Restored lighthouses, sheltered coves, specialised equipment, rituals, favourable currents and returning to harbour help manage it.
+
+## 10. Dynamic ocean systems
+
+Move weather independently across the map. Give enough warning for players to choose a safer route or risk a shortcut.
+
+| Weather | Effect |
+|---|---|
+| Clear skies | Normal conditions |
+| Favourable winds | Increased sailing range |
+| Heavy rain | Reduced visibility |
+| Dense fog | Concealed enemies and locations |
+| Thunderstorm | Lightning and hull damage |
+| Hurricane | Powerful forced movement |
+| Frozen mist | Reduced movement |
+| Blood tide | Increased monster activity |
+
+Directional currents reward sailing with the flow and increase costs against it. Strong currents can move the vessel, sometimes towards hidden locations. Better rudders reduce the penalty.
+
+Optional activities include fishing, treasure hunting, wreck salvage, pearl diving, underwater expeditions, monster contracts, merchant escorts and distress signals.
+
+## 11. Island exploration
+
+Give each major island a local story, challenge and reward worth leaving the ship for.
+
+| Island | Theme | Unique mechanic |
+|---|---|---|
+| Havenfall | Starting settlement | Harbour restoration |
+| Verdant Crown | Overgrown jungle | Spreading poison |
+| Deadman's Rest | Haunted settlement | Spectral encounters |
+| Embermaw | Volcanic island | Periodic eruptions |
+| Frostholm | Frozen civilisation | Exposure and warmth |
+| The Sunken Throne | Ancient civilisation | Flooding and underwater puzzles |
+
+Populate the islands with abandoned villages, pirate strongholds, ancient temples, smuggler caves, stranded survivors, lighthouse ruins, buried treasure, coastal watchtowers, monster nests, volcanic shrines, ancient observatories and flooded dungeons.
+
+| Content | Full target |
+|---|---:|
+| Ocean encounters | 20 |
+| Island encounters | 25 |
+| Shipwreck encounters | 10 |
+| Underwater encounters | 10 |
+| Unique quest chains | 6 |
+| Major dungeons | 3 |
+| Hidden locations | 10+ |
+
+## 12. Resources and crafting
+
+| Resource | Source | Use |
+|---|---|---|
+| Driftwood | Beaches | Basic repairs |
+| Hardwood | Jungle islands | Ship construction |
+| Sailcloth | Shipwrecks | Sail upgrades |
+| Iron fittings | Salvage | Hull upgrades |
+| Coral | Reefs | Equipment |
+| Pearls | Diving | Trading |
+| Monster bone | Sea monsters | Weapons |
+| Leviathan scales | Elite monsters | Armour |
+| Abyssal crystal | Deep ocean | Advanced upgrades |
+| Ancient alloy | Submerged ruins | Endgame crafting |
+
+Keep meaningful recipes for Zone 1 resources. Add harpoon weapons, cutlasses, coral armour, diving equipment, storm-resistant cloaks, abyssal jewellery, nautical relics and ancient weapons. Design gear around interactions with existing techniques so established characters have new build choices.
+
+## 13. Main progression and bosses
+
+### The three anchors
+
+Ancient structures hold the Leviathan beneath the ocean. Overcome all three guardians to access its lair. High Wake can trigger a hunt before the lair opens. Keep escape possible during these encounters.
+
+| Guardian | Encounter | Reward |
+|---|---|---|
+| The Drowned Admiral | An undead commander aboard a ruined flagship summons ghost ships, sends drowned sailors aboard and unleashes cannon volleys. | The Admiral's Compass |
+| The Maw Below | A kraken at a submerged temple attacks with independent tentacles, entangles the ship and pulls it under. Strike the exposed core between phases. | The Abyssal Harpoon |
+| The Stormcaller | A sea serpent in a permanent thunderstorm dives, manipulates weather, electrifies the ocean and charges powerful strikes. | The Heart of the Storm |
+
+### The Leviathan
+
+Foreshadow the creature with enormous skeletons, destroyed fleets, ancient warnings, distant roars, unexpected tidal waves and a shadow spanning multiple hexes.
+
+| Phase | Objective |
+|---|---|
+| I — The Awakening | Survive attacks from below |
+| II — The Rising | Destroy the exposed creature's armour |
+| III — The Maelstrom | Fight through violent currents and summoned monsters |
+| IV — The Heart | Destroy the exposed ancient core |
+
+Victory permanently calms the central abyss, ends the Leviathan's hunts and reveals the way to a future third zone.
+
+## 14. Technical architecture
+
+### World and character state
+
+| Scope | State |
+|---|---|
+| Shared game | World seed, player, permanent progression, equipment, techniques, research, active expedition and active zone ID |
+| Existing world | Seed, map memory, walked ground, world changes, waystones and guardians |
+| Drowned Reach | Seed, map memory, walked ground, world changes, lighthouses, harbour, ship, landing location and guardians |
+
+Each zone definition supplies radius, terrain generation, enemy and encounter pools, movement rules, resource distribution, environmental effects, home base, progression requirements and guardian encounters.
+
+Keep the existing land's seed and generation unchanged. Derive the second seed once the player first enters. Preserve each zone's position and exploration independently even where coordinates coincide.
+
+### Save compatibility
+
+Version the save format. Migrate current saves into Zone 1 with their original seed, layout, discoveries, encounters and permanent progress. Use the existing open-pass state to recognise prior victories and unlock descent without a rematch. Keep export and import working. Verify saves before and after victory, at sea, ashore with the vessel docked, after a wreck and following travel in both directions.
+
+### Performance
+
+Fully instantiate only the active world. Rebuild terrain from seed and apply saved changes on return. Load zone assets on demand, reuse rendering and combat systems and scale ocean effects down on lower-powered devices. Benchmark loading, movement and frame times against Zone 1 on desktop and mobile. Track save size as exploration expands.
+
+## 15. Implementation roadmap
+
+Work through the milestones one task at a time. Use the smaller scope in section 16 for the first playable build, then fill out the remaining targets. Check each exit criterion before marking the milestone complete.
+
+### 1. Multi-zone foundations (High)
+
+- [ ] Introduce zone definitions
+- [ ] Separate permanent and zone-specific progress
+- [ ] Remove single-world radius assumptions
+- [ ] Generate independent worlds
+- [ ] Switch zones
+- [ ] Migrate existing saves
+- [ ] Connect the Stair-warden victory to descent
+- [ ] Enable return travel
+- [ ] Regression-test the existing game
+
+**Exit check.** Defeat the Warden, enter a placeholder second world, return and reload without losing progress. Repeat with a previously cleared save.
+
+### 2. Ocean generation and rendering (High)
+
+- [ ] Generate ocean terrain
+- [ ] Place major and minor islands
+- [ ] Shape beaches and coastlines
+- [ ] Vary water depth
+- [ ] Animate water
+- [ ] Add reefs and ocean decorations
+- [ ] Distinguish regional environments
+- [ ] Validate navigability across seeds
+- [ ] Benchmark mobile performance
+
+**Exit check.** Generate visually distinct ocean worlds with reachable objectives across the test seeds.
+
+### 3. Sailing (Medium–high)
+
+- [ ] Model the starting vessel
+- [ ] Implement sailing movement
+- [ ] Route across water
+- [ ] Dock at a coast
+- [ ] Disembark and reboard
+- [ ] Animate the ship
+- [ ] Track hull durability
+- [ ] Recover from shipwrecks
+- [ ] Save and restore vessel locations
+
+**Exit check.** Sail between islands, explore on foot, reload ashore and return to the vessel.
+
+### 4. Harbour and ship progression (Medium)
+
+- [ ] Create the harbour interface
+- [ ] Repair vessels
+- [ ] Upgrade components
+- [ ] Add crafting resources
+- [ ] Manage cargo
+- [ ] Build additional ship classes
+- [ ] Restore harbour buildings
+- [ ] Activate lighthouses
+
+**Exit check.** Complete a round trip that gathers resources, returns to port and upgrades the ship.
+
+### 5. Naval combat (High)
+
+- [ ] Move sea monsters on the map
+- [ ] Implement naval battle states
+- [ ] Grant component cards
+- [ ] Target the hull
+- [ ] Add naval effects
+- [ ] Handle boarding
+- [ ] Build initial monsters
+- [ ] Add battle animation and audio
+- [ ] Balance existing builds
+
+**Exit check.** Resolve sea monster encounters through the existing card system, including escape and defeat.
+
+### 6. Ocean hazards (Medium–high)
+
+- [ ] Apply ocean Wake stages
+- [ ] Move weather across the map
+- [ ] Implement currents
+- [ ] Render fog
+- [ ] Add whirlpools
+- [ ] Resolve storm damage
+- [ ] Warn of approaching hazards
+- [ ] Introduce the roaming Leviathan
+
+**Exit check.** Demonstrate escalating danger over an expedition and a viable response to each warning.
+
+### 7. Exploration content (High content volume)
+
+- [ ] Populate major islands
+- [ ] Write ocean encounters
+- [ ] Write island encounters
+- [ ] Salvage wrecks
+- [ ] Add fishing
+- [ ] Explore underwater sites
+- [ ] Add equipment and relics
+- [ ] Build regional quests
+- [ ] Hide optional locations
+- [ ] Implement dungeons
+
+**Exit check.** Each region offers a distinct activity, challenge and reward.
+
+### 8. Guardians and final boss (High)
+
+- [ ] Track the three anchors
+- [ ] Build the Drowned Admiral
+- [ ] Build the Maw Below
+- [ ] Build the Stormcaller
+- [ ] Grant guardian rewards
+- [ ] Implement the Leviathan fight
+- [ ] Play the ending sequence
+- [ ] Reveal the future Zone 3 entrance
+
+**Exit check.** Complete the expansion starting from an existing Zone 1 save.
+
+### 9. Polish and balancing
+
+- [ ] Compose ocean music
+- [ ] Add ambient ocean audio
+- [ ] Polish ship and monster animation
+- [ ] Balance resource acquisition
+- [ ] Balance old and new gear
+- [ ] Extend automated expedition simulations
+- [ ] Test migration and recovery
+- [ ] Test numerous procedural seeds
+- [ ] Compare mobile and desktop performance
+- [ ] Play through the full campaign
+
+**Exit check.** Finish a campaign from a fresh start, confirm migrated saves still work and document performance and balance results.
+
+## 16. First playable version
+
+Start with the zone transition, ocean generation and sailing. Then build enough of the harbour, combat, weather and island content to play a complete expedition. Test whether choosing a route, leaving the boat, fighting a monster and deciding when to return are enjoyable together before producing the remaining regions.
+
+| Feature | First playable | Full expansion |
+|---|---:|---:|
+| Ocean regions | 1 | 6 |
+| Major islands | 2 | 6 |
+| Minor islands | 5 | 15–25 |
+| Ships | 1 | 6 |
+| Ship components | 3 | 10 |
+| Common enemies | 3 | 10 |
+| Elite enemies | 1 | 6 |
+| Encounters | 10 | 65+ |
+| Guardians | 1 | 3 |
+| Final boss | — | 1 |
+| Weather types | 2 | 8 |
+
+## 17. Long-term vision
+
+Each guardian could open a world with a different way of travelling and surviving. The later zones are possibilities outside the scope of this expansion.
+
+| Zone | Environment | Signature mechanic |
+|---|---|---|
+| 1 | Existing wilderness | Overland exploration |
+| 2 | The Drowned Reach | Ships and ocean exploration |
+| 3 | The World Below | Underground exploration and excavation |
+| 4 | The Shattered Sky | Airships and floating islands |
+| 5 | The Endless Winter | Survival and settlement building |
+| 6 | The Forgotten Realm | Reality manipulation |
+| Final | The Hollow | Bring earlier mechanics together |
