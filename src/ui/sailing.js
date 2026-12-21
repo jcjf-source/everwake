@@ -2,7 +2,7 @@
  * only describe the boat's route, what to show and which order to issue. */
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { availableMarks, cleared, mooring, nextLeg, seaPath, unlocked } from '../world/seaChart.js';
-import { capacity, hullOf, rangeOf } from '../data/shipyard.js';
+import { capacity, hullOf, knots } from '../data/shipyard.js';
 import { destination as convoyPort } from '../data/convoys.js';
 import { flagship, regionOf, REGIONS } from '../data/archipelago.js';
 import { canDock, fleetOrders, markName, progressIn } from '../systems/fleet.js';
@@ -14,11 +14,11 @@ const same=(a,b)=>!!a && !!b && hexEquals(a,b);
 const mooredAt=(w,h)=>w.islands.find(p=>same(p.landing.water,h));
 export const canSteer=s=>s?.shore===null && !s.battle && !s.dive;
 
-/** Keep a short hand step readable while a long passage gathers speed.
- * Sailing range, refits and slow running still matter on a continuous route. */
+/** A passage builds speed over the first few miles. Don't round a quiet
+ * ship up to whole knots, or cap the last few refits on a fast hull. */
 export function pace(s,steps) {
-  const cruise=Math.max(105,Math.round(2150/rangeOf(s)));
-  return Math.round(cruise+(385-cruise)*Math.max(0,1-steps/5));
+  const cruise=2700/knots(s);
+  return Math.round(cruise+130*Math.max(0,1-steps/5));
 }
 
 export function nameAt(w,s,h) {
@@ -89,7 +89,7 @@ export function bearing(game) {
 export function status(game) {
   const {ship:s}=game;
   return {hull:maxHull(s),name:hullOf(s).name,cargo:'Cargo '+s.cargo+'/'+capacity(s)+' · '+s.bank+' silver',
-    quiet:s.quiet?'Running quiet':'Full sail'};
+    rig:(s.quiet?'Quiet ':'Full ')+knots(s)+' kt'};
 }
 
 export function actions(game,preview,travelling) {

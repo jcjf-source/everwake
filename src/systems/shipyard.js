@@ -79,7 +79,7 @@ export function refit(s,id) {
   if (op==='refit') {
     s.bank-=refitCost(s);
     (s.refits??=HULLS.map(()=>0))[s.hullId]++;
-    s.note=hullOf(s).name+' refitted. +1 fitting slot, +7 hull, +4 hold, +1 sailing range.';
+    s.note=hullOf(s).name+' refitted. +1 fitting slot, +7 hull, +4 hold, +1 knot.';
   }
   if (op==='banner') {
     s.banner=+key;

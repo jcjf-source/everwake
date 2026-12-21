@@ -1,7 +1,7 @@
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { landPath, seaPath, port, cleared } from '../world/seaChart.js';
 import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
-import { PARTS, hullOf, rangeOf, gradeOf } from '../data/shipyard.js';
+import { PARTS, hullOf, knots, gradeOf } from '../data/shipyard.js';
 import { diveList, showDive } from './dive.js';
 import { OFFICERS, officerAt, drills, mate, renown, landingRules } from '../data/company.js';
 import { deckSize } from '../systems/deck.js';
@@ -181,7 +181,7 @@ export function fleetPanel(dialog,options,show) {
           <div class="fleet-grid">${tab('crew','Back to crew')}${mode==='hone'?tab('cut','Cut cards'):tab('hone','Hone cards')}</div>
           <div class="sea-title">${mode==='hone'?'Hone a card':'Cut a card'}</div>
           <div class="fleet-grid">${buttons(matching(mode)) || '<p>No eligible cards.</p>'}</div>`;
-      case 'ships': return '<h3>Shipwright</h3><p>Wins with your current hull unlock refits. Each adds 1 fitting slot, 7 hull, 4 hold and 1 range, up to 8 slots.</p>'+
+      case 'ships': return '<h3>Shipwright</h3><p>Wins with your current hull unlock refits. Each adds 1 fitting slot, 7 hull, 4 hold and 1 knot, up to 8 slots.</p>'+
         buttons(menu.filter(o=>o.id==='refit'))+'<p>Systems are shared. Each hull remembers its own fittings.</p><div class="fleet-grid">'+
         matching('hull').map((o,i)=>{
           const h=hullOf(s,i);
@@ -200,7 +200,7 @@ export function fleetPanel(dialog,options,show) {
       case 'log': return journal(menu);
       case 'progress': return tab('log','Back to log')+seaLog(game);
       default: if (!s.shore) return sea(menu);
-        return `<h3>${hullOf(s).name}</h3><p>${hullOf(s).perk} · ${rangeOf(s)} knots</p>
+        return `<h3>${hullOf(s).name}</h3><p>${hullOf(s).perk} · ${knots(s)} knots</p>
           <div class="fleet-grid">${buttons(menu.filter(o=>['boss','cast','rest'].includes(o.id) || o.id==='refit'&&!o.disabled))}
           ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Upgrade ship')}</div>
           ${s.chains?'<p>'+tab('escorts',s.convoy?'Next · '+portName(destination(s.convoy)):'Escort a convoy')+' '+tab('prows','Figureheads')+'</p>':''}

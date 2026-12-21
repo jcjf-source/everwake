@@ -1061,8 +1061,8 @@ async function boot() {
   function glideAt(now) {
     if (!walkGlide) return null;
     const t = glide.progress(walkGlide.start, walkGlide.duration, now);
-    if (t >= 1) return null;
     const crossing=walkGlide.crossing;
+    if (t >= 1 && !(crossing?.through && (travel.active || !hexEquals(shownAt,standing())))) return null;
     return { from: walkGlide.from, to: walkGlide.to, t, k: glide.chain(glide.glideEase(walkGlide.kind, t), walkGlide.lead), hop: glide.hopOf(walkGlide.kind),
       ...(crossing?boatMotion.crossingAt(crossing,t):{}) };
   }
@@ -1429,7 +1429,10 @@ async function boot() {
     const tick = () => {
       if (camFollow !== mine) return;
       const now = performance.now();
-      const share = glide.followShare(Math.min(64, now - mine.last));
+      // Keep even the fastest ship within about half a mile of centre
+      // so a small screen leaves water to steer into ahead of the bow.
+      const lag=atSea()?Math.min(155,sailing.pace(game.ship,travel.walked)*.55):undefined;
+      const share = glide.followShare(Math.min(64, now - mine.last),lag);
       mine.last = now;
       const m = glideAt(now);
       const to = centredOn(cam, m?.point ?? standing());
@@ -2020,7 +2023,7 @@ async function boot() {
     hud.showInsight(shipStatus?{text:shipStatus.cargo}:game.expedition.status === 'active' && !isWaiting(game)
       ? expeditionText.insightLine(insightNow(game), tuning.INSIGHT_RULES.boostByBand[bandIndexOf(game)] ?? 0, bandAt(game.expedition.wake).name)
       : null);
-    hud.showTurn(game.expedition.status === 'active' ? game.clock.turn : null,shipStatus?.quiet);
+    hud.showTurn(game.expedition.status === 'active' ? game.clock.turn : null,shipStatus?.rig);
     // The turn in the middle of the screen whenever it moves on over the map: it counts a walk from its
     // first step ("+6 turns"), and a step by hand on its own. Not under a dialog; not on a load.
     const turnNow = game.clock.turn;
@@ -2261,6 +2264,13 @@ async function boot() {
 
   function onTravelEvent(e) {
     if (atSea()) {
+      if (e.type==='stopped' && walkGlide?.crossing?.through) {
+        const now=performance.now();
+        const t=glide.progress(walkGlide.start,walkGlide.duration,now);
+        walkGlide.crossing=boatMotion.dropSail(walkGlide.crossing,t);
+        walkGlide.duration=Math.max(165,walkGlide.duration*(1-t));
+        walkGlide.start=now;
+      }
       helm.event(e);
       if (e.type!=='step') flushSave();
       if (e.type!=='stopped') followPlayer();

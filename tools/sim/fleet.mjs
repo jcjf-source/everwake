@@ -1,6 +1,7 @@
 /** Play a campaign through the same commands as the browser. No direct
  * ship, deck, health or map edits. Run `npm run sim:fleet -- everwake all`
- * to include every outpost, patrol, wreck and spring. */
+ * to include every outpost, patrol, wreck and spring. Add --overworld
+ * to sail the continuous routes used by the map, one mile at a time. */
 import { startAtHarbour } from '../previewReach.js';
 import { createTurnSystem } from '../../src/core/game.js';
 import { serializeGame, restoreGame } from '../../src/systems/persistence.js';
@@ -8,7 +9,8 @@ import { REGIONS } from '../../src/data/archipelago.js';
 import { hullOf } from '../../src/data/shipyard.js';
 import { landPath, mooring, port, cleared } from '../../src/world/seaChart.js';
 import { hexDistance, hexEquals } from '../../src/world/hex.js';
-import { siteOrders, fleetOrders, moored } from '../../src/systems/fleet.js';
+import { siteOrders, fleetOrders, moored, shipHere } from '../../src/systems/fleet.js';
+import { plan } from '../../src/ui/sailing.js';
 import { maxHull } from '../../src/systems/naval.js';
 import { battleChoice, sceneChoice } from './policy.mjs';
 import { drills } from '../../src/data/company.js';
@@ -22,6 +24,7 @@ import { exportText } from '../../src/systems/saveSlot.js';
 
 const seed=process.argv[2]??'everwake';
 const full=process.argv.includes('all');
+const overworld=process.argv.includes('--overworld');
 const game=startAtHarbour(seed);
 const w=game.world;
 const turns=createTurnSystem();
@@ -106,7 +109,18 @@ function sail(to) {
     if (i>60) throw Error('Cannot reach '+JSON.stringify(to));
     if (s.hull<maxHull(s)-6 && can('kit')) command('kit');
     stats.sails++;
-    command('sail',to);
+    if (overworld) {
+      const preview=plan(game,to);
+      if (!preview) throw Error('No water course to '+JSON.stringify(to));
+      for (const at of preview.path) {
+        act({type:'fleet',id:'sailStep',to:at,destination:to});
+        if (s.battle || shipHere(w,s)) break;
+      }
+      if (preview.intercept && (!s.battle || !hexEquals(s.at,preview.intercept))) {
+        throw Error('The intercept did not match the course preview');
+      }
+      if (s.battle && !preview.intercept) throw Error('An unannounced interception occurred');
+    } else command('sail',to);
     if (s.battle) battle();
     if (s.shore) return false;
   }
@@ -299,7 +313,7 @@ try {
     campaign();
   }
 } finally {
-  console.log(JSON.stringify({seed,full,victories:s.victories,...stats,miles:s.miles,wins:s.kills,sites:s.sites.length,losses:s.losses,
+  console.log(JSON.stringify({seed,full,overworld,victories:s.victories,...stats,miles:s.miles,wins:s.kills,sites:s.sites.length,losses:s.losses,
     contracts:s.contracts,chains:s.chains,bank:s.bank,oaths:s.honours.length,hull:s.hullId,refits:s.refits,
     escorts:s.delivered,carvings:s.carvings,ranks:s.ranks,slots:s.slots,marks:s.taken.length}));
 }
