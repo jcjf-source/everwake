@@ -146,6 +146,10 @@ export async function startSession({ serverPort = Number(process.env.EVERWAKE_PO
     return false;
   }
 
+  /** A sliding dialog's buttons move under the pointer until the transition ends. */
+  const settleDialog = sel => ev(`Promise.allSettled(document.querySelector(${JSON.stringify(sel)})
+    .getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished)).then(() => true)`);
+
   /** Click the middle of the element matching `sel` with the mouse; false if there is none on screen. */
   async function click(sel) {
     const r = await ev(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return null; el.scrollIntoView({ block: 'nearest' }); const b = el.getBoundingClientRect(); return b.width ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : null; })()`);
@@ -214,7 +218,7 @@ export async function startSession({ serverPort = Number(process.env.EVERWAKE_PO
     return boot;
   }
 
-  return { appUrl, send, ev, frame, mouse, touch, tap, measureDrag, setViewport, screenshot, logs, close, wait, until, click, openSave, passMenu };
+  return { appUrl, send, ev, frame, mouse, touch, tap, measureDrag, setViewport, screenshot, logs, close, wait, until, click, openSave, passMenu, settleDialog };
 }
 
 /** Standard viewports used by the checks. */

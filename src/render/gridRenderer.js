@@ -20,6 +20,7 @@ import { hexCorners, hexEquals } from '../world/hex.js';
 import { hexToScreen } from './gridView.js';
 import { tileFill } from './terrainStyle.js';
 import { drawTerrainDetails, drawSanctuary } from './terrainArt.js';
+import { drawCoastFeatures } from './coastArt.js';
 import { drawStepRim, drawRoute, drawNoWayMarker, drawPlayer } from './entityArt.js';
 import { tokenPoint } from './motion.js';
 import { FOG, canSee } from '../world/mapMemory.js';
@@ -152,7 +153,8 @@ export function drawGrid(ctx, frame, known = null) {
   drawTerrainDetails(ctx, view, tiles);
 
   const showSanctuary = sanctuary && (!fog || canSee(fog, { at: sanctuary, kind: 'landmark' }));
-  if (showSanctuary && isOnScreen(view, sanctuary, width, height)) drawSanctuary(ctx, view, sanctuary);
+  if (frame.harbour) drawCoastFeatures(ctx, view, tiles);
+  else if (showSanctuary && isOnScreen(view, sanctuary, width, height)) drawSanctuary(ctx, view, sanctuary);
 
   // Resource nodes are landmarks: drawn once their hex is mapped (under the
   // remembered veil when out of sight).

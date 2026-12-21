@@ -11,7 +11,7 @@ A turn-based, hex-grid exploration roguelite for the browser. You set out from a
 - **At a site**, a short scene offers a few options with different costs and risks, and often a pick of one reward from three. Later expeditions meet scenes the first ones never did.
 - **The Wake** is the expedition's clock. Travel, sites and fights stir the land, and past Breaking even walking costs health. A song can buy you a few more steps.
 - **Fights** are card battles: 3 energy, a hand of 5, enemies that show what they will do next. Beating a site's guard lets you master a technique for good.
-- **The Drowned Reach** lies beyond the Stair-warden. Descend the cliff stair and choose **Continue to the harbour** at the overlook. Explore the island, then choose **Back to the pass** on the Wake bar. On later expeditions, track the open stair in **Map → Journey**.
+- **The Drowned Reach** lies beyond the Stair-warden. Choose **Continue to the harbour** at the overlook. Gather timber on Lantern Isle and walk to the ruined lighthouse to see farther out to sea. Choose **Back to the pass** on the Wake bar to return. On later expeditions, track the stair in **Map → Journey**.
 - **Return or fall.** Return and you keep your pack; fall and you lose it. Either way the report shows your heaviest blow, your toughest foe and any new bests. You keep the map and what you have learned, spend insight, craft, research, and set out again.
 
 The game saves after every turn. The Menu shows the world seed, makes a new world, and exports or imports a save.
@@ -33,6 +33,8 @@ npm start            # serves on http://localhost:8080/
 node tools/serve.mjs 3000   # or choose a port
 # http://localhost:8080/tools/ lists every dev page and mockup under tools/
 ```
+
+Open the [Shattered Coast chart](http://localhost:8080/tools/coast.html) to preview all seven islands for a seed and trace the water routes between their landing beaches. The preview leaves your save untouched. Sailing is still in development.
 
 **Any other static server works too**, for example:
 
@@ -59,6 +61,7 @@ node tools/browser/check-world.mjs shots
 npm run check:loading        # files that fail with a 503 while the game loads
 npm run check:events         # the event panel and a ruins scene
 npm run check:descent        # finish the Warden fight, cross to the harbour, reload and return
+npm run check:coast          # inspect the atlas and walk to the lighthouse on desktop, phone and the flat map
 npm run check:wildsongs -- --journey          # follow a call through fog, play all six wonders and sing
 npm run check:wildsongs -- --second --reload  # the six harder versions, saving and reopening each
 npm run perf                 # start-up, mouse and touch drag costs at three zooms, a walked route
@@ -81,6 +84,7 @@ Set `VIEWPORT=phone-390` (any viewport-name fragment) to run a check on one view
 
 ```sh
 npm run sim                  # whole expeditions
+npm run sim:coast -- 1000    # check each island and its water approach over 1,000 seeds
 npm run sim:wildsongs        # walk from home to learn and strengthen every song on the everwake seed
 npm run sim:battles          # the battle lab
 npm run sim:cards            # what each card is worth in a fight

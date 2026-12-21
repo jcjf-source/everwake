@@ -24,8 +24,8 @@ export function createZoneState(world) {
   };
 }
 
-/** The widest sight a player can have (base plus every Cartographer level, Wayfinder, and Mountain vantage). */
-const MAX_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer')) + 3;
+/** Base, full Cartographer and Wayfinder, before the best vantage in each world. */
+const MAX_FLAT_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer')) + 1;
 
 const copyHex = (h) => ({ q: h.q, r: h.r });
 /** Generator versions that together make a world's baseline. */
@@ -96,7 +96,7 @@ export function restoreZone(data, seed, id, progress, opts = {}) {
     ?? leadsProblem(progress, zoneProgress, world)
     ?? scriptProblem(progress, zoneProgress, world);
   if (problem) return fail(problem);
-  if (!isInt(data.sight, 0, MAX_SIGHT)) return fail('sight radius is impossible');
+  if (!isInt(data.sight, 0, MAX_FLAT_SIGHT + (world.maxVantage ?? 2))) return fail('sight radius is impossible');
   const position = data.position;
   const ground = groundOf({ world, progress });
   if (!isHex(position) || !ground.has(position) || !ground.isWalkable(position)) return fail('player stands where they cannot');

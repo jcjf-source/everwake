@@ -54,6 +54,7 @@ import { COUNTRY_IDS } from '../data/countries.js';
 import { hashCoords } from '../core/hash.js';
 import { BASE_HEX_SIZE } from './camera.js';
 import { terrainHeight, UNKNOWN_HEIGHT, isWaterTerrain, TILT_SQUASH } from './tiltView.js';
+import { COAST_WATER } from './coastStyle.js';
 import {
   tileColour, EDGE_NEIGHBOURS, SOIL_MIX, UNKNOWN_TOP, UNKNOWN_FADE_RINGS, unknownVeil,
   WATER_CALM, WATER_STORM, REMEMBERED_MIX, REMEMBERED_LAND, RIDGE_WAYS,
@@ -195,6 +196,7 @@ export function waterTone(a, b = a, mid = 0) {
 }
 const TONES = 12;
 const PLAIN_WATER = waterTone(LOOKS[0].water);
+const COAST_TONES = Object.fromEntries(Object.entries(COAST_WATER).map(([id, style]) => [id, waterTone(style)]));
 
 const WATER_ATTRS = { position: 3, aVeil: 1, aShoreD: 1, aDepth: 1, aShoreDir: 2, aSea: 1, aNear: 3, aFar: 3, aStill: 3, aLights: 3 };
 
@@ -1537,8 +1539,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         } else {
           level = AROUND.some(([dq, dr]) => isLand({ q: h.q + dq, r: h.r + dr })) ? 0 : 1;
         }
+        if (tile.sea) level = COAST_WATER[tile.sea].level;
         const toneKey = `${border.a}|${border.b}|${border.mid.toFixed(2)}`;
-        let tone = tones.get(toneKey);
+        let tone = tile.sea ? COAST_TONES[tile.sea] : tones.get(toneKey);
         if (!tone) { tone = waterTone(LOOKS[border.a].water, LOOKS[border.b].water, border.mid); tones.set(toneKey, tone); }
         const c = [0, 1, 2].map((i) => tone[i] + (tone[i + 3] - tone[i]) * (level / 3));
         const wet = remembered ? outWaterVeil : 0;

@@ -170,6 +170,10 @@ Keep the distinction between:
 
 `game.seed` is the campaign seed used for links and exports. `world/zones.js` selects a generator and radius by ID. The first land uses the original seed directly. The Reach derives a seed from the campaign seed and its zone ID on the first crossing. Its radius is 100.
 
+`world/reach.js` grows seven connected islands from the centres in `data/reach.js`. A flood from the combined shorelines measures depth. Each island has a sandy landing and an adjacent water hex with a channel through the reefs. `world.isWalkable` includes the tidal fringe of Lantern Isle. `world.isSailable` excludes reefs, the central abyss and the outer rim. Only walking is enabled in play. The [chart preview](../tools/coast.html) and `npm run sim:coast` use these same rules.
+
+`render/coastStyle.js` supplies the colours for the atlas, Canvas and WebGL. The animated water uses the existing waves and surf. `render/carvedCoast.js` builds the harbour and shore models. `render/coastArt.js` draws their flat silhouettes. The quay and pier add two sight rings and the lighthouse adds four.
+
 `game.world.zoneId` identifies the active map. `core/game.js` builds its state with `createZoneState(world)`. Only that map is live. `game.zoneProgress` holds waystones, probed hexes, leads, remains, inscriptions, shut doors, known countries and answered Wildsong grounds. `game.progress` holds the shared character progression. For example, a known glyph travels with the character. A copied inscription belongs to the map where it was found.
 
 ## Turn/action pipeline
@@ -599,6 +603,7 @@ Asked for by the owner with sealed ground (`SAVE_VERSION` 51), which moves the k
 - **Storage** uses one slot in `localStorage` under `everwake.save`. `src/systems/saveSlot.js` wraps it; the storage object is passed in, so tests use an in-memory stand-in.
 - **Format 53** in `src/systems/persistence.js` stores `{ format, version, savedAt, seed, activeZone, zones, clock, player, expedition, battle, scene, progress, log, interior }`. The first trip adds `zones.drownedReach` alongside `zones.firstLand`. Each holds `{ world, position, memory, sight, changes, journal, enemies, progress }`. The active position comes from `player.position`.
   - `systems/zoneState.js` rebuilds and checks either map. `systems/zoneTravel.js` keeps the other one as a frozen record containing its JSON and mapped count. Imports check both maps in sequence. Autosave reuses an already checked record only if its zone, campaign seed and contents still match.
+  - The original Reach baseline (all five versions at 1) upgrades terrain and resources to 2 before either map is checked. The harbour, walkable area and original deadfall remain valid. The loader still checks the standing position, memory, uses and generator versions.
   - The first land also holds `paused` while the player is away. This preserves the Hound, Wakestorm, carried Heart and Wildsongs. Moving and gathering on the island take turns without raising Wake or triggering first-land reactions. Expedition reports count newly mapped ground across both maps.
   - **The world is not saved.** It is regenerated from the seed. `world` records the seed, radius, sanctuary and the five generator versions (terrain, resources, POIs, enemies, anomalies). A save whose baseline would differ is refused rather than applied to a different map.
   - Each part uses its module's own versioned save form: clock, map memory (known-hex bitset; since G01 also walked ground), world changes, journal, and (new) the enemy roster `[[id, q, r, health, mode]…]`, whose type and home come from the world's spawns. The rest (player, expedition, progress, log) is plain data.

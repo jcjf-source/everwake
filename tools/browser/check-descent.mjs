@@ -66,12 +66,15 @@ async function visitHarbour(name) {
   await shot(name + '-harbour');
   await click('#map-button');
   await shown('#atlas-list .journal-agenda__name');
+  await s.settleDialog('#map-dialog');
   assert.match(await ev('document.querySelector("#atlas-list").textContent'), /Harbour/);
   assert.equal(await ev('document.querySelector("#atlas-country").textContent'), 'The Drowned Reach');
   await click('#atlas-tab-lands');
   await shown('#atlas-list .atlas__land');
+  assert.match(await ev('document.querySelector("#atlas-list").textContent'), /Lantern Isle/);
   await shot(name + '-chart');
   await click('#map-close');
+  await s.settleDialog('#map-dialog');
   await click('.hud-button--gather');
   const gathered = await currentSave();
   assert.equal(gathered.zones.drownedReach.changes.gathered.length, 1);

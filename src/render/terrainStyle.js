@@ -6,6 +6,7 @@ import { TERRAIN_IDS, INTERIOR_TERRAIN_IDS } from '../data/terrain.js';
 import { hashCoords } from '../core/hash.js';
 import { createNoise2D } from '../world/noise.js';
 import { countryLook, groundColour } from './countryLook.js';
+import { COAST_GROUND, COAST_WATER } from './coastStyle.js';
 
 /** Base colour per terrain id: deep greens, warm earth and stone, dark water. */
 export const TERRAIN_COLORS = Object.freeze({
@@ -87,14 +88,15 @@ export function tilePaletteIndex(tile) {
  * a country that colours its ground otherwise (countryLook.js), the same shade and drift of that. Each worked out once.
  */
 export function tileFill(tile) {
+  if (tile.sea) return `rgb(${COAST_WATER[tile.sea].colour.join(',')})`;
   const index = tilePaletteIndex(tile);
-  const base = groundColour(tile.terrain, tile.country);
+  const base = tile.island ? COAST_GROUND[tile.terrain] : groundColour(tile.terrain, tile.country);
   if (!base) return TERRAIN_PALETTE[index];
-  const key = `${tile.country}|${index}`;
+  const key = `${tile.island ? 'coast' : tile.country}|${index}`;
   let fill = countryFills.get(key);
   if (!fill) {
     const shade = SHADES[index % SHADES.length];
-    const drift = countryLook(tile.country).tint;
+    const drift = tile.island ? 0.65 : countryLook(tile.country).tint;
     fill = `rgb(${base.map((v, i) => Math.min(255, Math.round(v * shade * (1 + (tileTint(tile)[i] - 1) * drift)))).join(',')})`;
     countryFills.set(key, fill);
   }

@@ -135,14 +135,15 @@ export function createMapPanel(el, handlers, report) {
     }
     const brief = get('#atlas-brief');
     if (tab === 'lands') {
-      brief.textContent = data.harbour ? data.brief
+      brief.textContent = data.harbour ? 'Islands on your chart'
         : `${data.lands.filter(Boolean).length} of ${data.lands.length} countries visited · ${data.lands.filter((l) => l?.trophy).length} lords defeated`;
       list.replaceChildren(...data.lands.map(landCard));
     } else {
       const places = placesIn(data.places, tab);
       const guide = tab === 'journey' && data.guide;
       const ordered = guide ? [guide.next, ...places.filter((p) => p !== guide.next)] : places;
-      brief.textContent = tab === 'journey' ? guide?.text ?? data.brief : 'Discovered sites and attuned waystones, nearest first.';
+      brief.textContent = tab === 'journey' ? guide?.text ?? data.brief
+        : data.harbour ? 'Coastal landmarks, nearest first.' : 'Discovered sites and attuned waystones, nearest first.';
       list.replaceChildren(...ordered.map(row));
       if (!places.length) list.append(make('p', 'atlas__empty', 'Explore the mist to find new places.'));
     }
@@ -163,7 +164,9 @@ export function createMapPanel(el, handlers, report) {
 
   function refresh() {
     if (!dialog.open) return;
+    const wasCoast = !!data?.harbour;
     data = handlers.snapshot();
+    if (wasCoast !== !!data.harbour) realm = !data.harbour;
     const { current, known, total, seals } = data;
     el.summary.textContent = handlers.summary();
     get('#atlas-progress').textContent = `${number.format(known)} of ${number.format(total)} mapped`;

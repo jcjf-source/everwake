@@ -738,7 +738,8 @@ async function boot() {
   // (Coordinates only with the Menu’s "Hex coordinates" setting on: otherwise a player reads where things lie from the sanctuary.)
   const songText = await import('./ui/wildsongText.js');
   const locationOptions = () => ({ coords: ui.showCoords, home: world.harbour ? 'Harbour' : 'Sanctuary' });
-  const labelOf = (h) => songText.wonderName(game, h) ?? text.placeLabel(h, terrainOf(h), world.sanctuary, locationOptions());
+  const coastSight = h => h && world.landmarkAt && memory.isKnown(h) ? world.landmarkAt(h) : null;
+  const labelOf = (h) => coastSight(h)?.name ?? songText.wonderName(game, h) ?? text.placeLabel(h, terrainOf(h), world.sanctuary, locationOptions());
   const describeHex = (h) => describeSelection(h, terrainOf(h), world.sanctuary, locationOptions());
 
   // Resource nodes as the player knows them: only on mapped hexes.
@@ -802,7 +803,11 @@ async function boot() {
   const { createFieldNote, fieldNote, terrainNote } = await import('./ui/fieldNote.js');
   const terrainNoteFor = (h) => (h && memory.isKnown(h)
     ? terrainNote(battleFlow.terrainBattleRules(world, h), terrainSightOf(game, h)) : '');
-  const noteFor = (h) => terrainNoteFor(h) + gatherText.nodeNote(nodeInfo(h)) + poiText.poiNote(poiInfo(h)) + songText.wonderNote(game, h) + enemyNoteFor(h);
+  const noteFor = (h) => {
+    const sight = coastSight(h);
+    if (sight) return ` · ${sight.line}`;
+    return terrainNoteFor(h) + gatherText.nodeNote(nodeInfo(h)) + poiText.poiNote(poiInfo(h)) + songText.wonderNote(game, h) + enemyNoteFor(h);
+  };
   const notes = createFieldNote(document.getElementById('field-note'), (h) => {
     if (falling || crossingCave || travel.active) return null;
     if (game.interior) {
@@ -1154,6 +1159,7 @@ async function boot() {
         has: sp.has,
         tileAt: sp.tileAt,
         sanctuary: cave ? null : world.sanctuary,
+        harbour: !!world.harbour,
         ui,
         // While the fall is shown (render/fall.js) the player is drawn where they fell, going down.
         player: falling ? falling.at : at,
@@ -1967,7 +1973,9 @@ async function boot() {
     worldPanel.showSaveStatus(saveText.describeSaveStatus(saveStatus));
     hud.showStatus(game.interior ? [interiorText.describeInsideStatus(caveName(), interior.chambersOf(game), insideKind()), collapseText.collapseStatus(interior.collapseOf(game))].filter(Boolean).join(' · ') : text.describePlayer(player));
     hud.showHealth(combatText.describeHealth(player.health, player.maxHealth), player.health, player.maxHealth);
-    const region = world.harbour ? 'Harbour' : countryDef(world.countryAt(player.position))?.name;
+    const region = world.harbour
+      ? (hexDistance(world.harbour, player.position) <= 1 ? 'Harbour' : world.islandAt(player.position)?.name)
+      : countryDef(world.countryAt(player.position))?.name;
     hud.showClock(clockText.describeClock(game.expedition, game.clock.turn, region));
     // What the expedition has earned, what a find is worth while the land is this awake, and how much a fall would cost.
     hud.showInsight(game.expedition.status === 'active' && !isWaiting(game)
@@ -3305,6 +3313,7 @@ async function boot() {
           has: world.has,
           tileAt: world.tileAt,
           sanctuary: world.sanctuary,
+          harbour: !!world.harbour,
           ui: { hovered: null, selected: null, showCoords: false },
           overview: true, chart: true,
           fog: memory,
@@ -3313,7 +3322,7 @@ async function boot() {
           sighted: sightedSites(),
           walked: debugWalked ? memory.isWalked : null,
           // G10: where the Mid Wilds and the Deep Frontier begin, along mapped ground.
-          tierRings: tierBoundaries(world).map((r) => r.edges.filter(([a, b]) => memory.isKnown(a) || memory.isKnown(b))),
+          tierRings: world.harbour ? null : tierBoundaries(world).map((r) => r.edges.filter(([a, b]) => memory.isKnown(a) || memory.isKnown(b))),
         }, cells);
         const lookouts = world.pois.filter((p) => p.type === 'lookout' && poiInfo(p)).map((p) => ({ ...hexToScreen(view, p), inside: true, label: '' }));
         // The countries walked into, named across the ground mapped in them.
@@ -3328,7 +3337,7 @@ async function boot() {
         const places = atlas.atlasPlaces(game);
         const lands = atlas.atlasLands(game);
         return {
-          harbour: !!world.harbour, current: world.harbour ? lands[0] : countryDef(world.countryAt(player.position)),
+          harbour: !!world.harbour, current: world.harbour ? atlas.coastRegion : countryDef(world.countryAt(player.position)),
           known: memory.knownCount, total: memory.totalCount,
           places, lands, brief: atlas.atlasBrief(game), guide: atlas.sealGuide(game, places, lands),
           position: player.position, seals: sealsOf(game), inside: !!game.interior, target: trail.resolve(game),

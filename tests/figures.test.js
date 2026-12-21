@@ -71,13 +71,17 @@ test('every model stands on the ground and fits within its hex', () => {
     // (A guardian stands far taller than anything else, and so do the posts of its stair, the waystone monolith and the sanctuary.)
     // (A ruin's pieces and the sanctuary's ring pieces stand over seven hexes, placed apart: figurePlace.js.)
     const great = key.startsWith('ruins') || (key.startsWith('sanctuary') && key !== 'sanctuary');
+    // The quay spans a full hex and the lighthouse rises above the other roofs.
+    const coast = key.startsWith('coast:');
     // (A keeper of the stair's seals stands taller than a beast too.)
     // (And a country's lord, which is long as well: it holds its lair, and nothing stands in the hex beside it but you.)
-    assert.ok(max.y * k < (ENEMY_TYPES[key]?.guardian || ENEMY_TYPES[key]?.keeper || ENEMY_TYPES[key]?.lord || key.startsWith('pass') || key === 'waystone' || key === 'sanctuary' || great ? 1.9 : 1.3), `${key} is too tall (${max.y * k})`);
+    const tall = ENEMY_TYPES[key]?.guardian || ENEMY_TYPES[key]?.keeper || ENEMY_TYPES[key]?.lord || key.startsWith('pass') || key === 'waystone' || key === 'sanctuary' || great;
+    const height = key === 'coast:lighthouse' ? 2.2 : coast ? 1.5 : tall ? 1.9 : 1.3;
+    assert.ok(max.y * k < height, `${key} is too tall (${max.y * k})`);
     // A creature stands in the middle of its hex (inner radius 0.87); a site's model, set back in it, must leave the middle clear.
     const reach = Math.max(-min.x, max.x, -min.z, max.z) * k;
     // (The sanctuary, waystone array and pass fill their hex; the sanctuary and waystone leave the middle clear for the player.)
-    const limit = key === 'sanctuary' || key === 'waystone' || key.startsWith('pass') ? 0.9 : ENEMY_TYPES[key]?.lord ? 1 : creatures.has(key) ? 0.87 : great ? 0.6 : 0.5;
+    const limit = coast || key === 'sanctuary' || key === 'waystone' || key.startsWith('pass') ? 0.9 : ENEMY_TYPES[key]?.lord ? 1 : creatures.has(key) ? 0.87 : great ? 0.6 : 0.5;
     assert.ok(reach < limit, `${key} reaches ${reach.toFixed(2)} from its foot`);
   }
 });

@@ -330,15 +330,25 @@ export function landmarkTop(view, h, p) {
 /** The scene point of the player's feet (hex sizes): its hex's centre, or along its glide and hop while `frame.playerMotion` is set. */
 function playerWorld(frame) {
   const { view, player } = frame;
-  const groundY = (h) => view.heightAt(h) / BASE_HEX_SIZE;
+  function foot(h) {
+    const p = hexWorld(h);
+    p.y = view.heightAt(h) / BASE_HEX_SIZE;
+    if (frame.harbour) {
+      const feature = frame.tileAt(h)?.feature;
+      if (feature === 'quay') p.y += 0.06;
+      if (feature === 'pier') p.y += 0.275;
+      if (feature === 'lighthouse' || feature === 'cottages') p.z += 0.48;
+    }
+    return p;
+  }
   const m = frame.playerMotion;
-  if (!m) return { ...hexWorld(player), y: groundY(player) };
-  const a = hexWorld(m.from);
-  const b = hexWorld(m.to);
+  if (!m) return foot(player);
+  const a = foot(m.from);
+  const b = foot(m.to);
   const k = m.k ?? easeInOut(m.t);
   return {
     x: a.x + (b.x - a.x) * k,
-    y: groundY(m.from) + (groundY(m.to) - groundY(m.from)) * k + Math.sin(Math.PI * Math.min(1, Math.max(0, m.t))) * (m.hop ?? HOP),
+    y: a.y + (b.y - a.y) * k + Math.sin(Math.PI * Math.min(1, Math.max(0, m.t))) * (m.hop ?? HOP),
     z: a.z + (b.z - a.z) * k,
   };
 }
@@ -558,6 +568,16 @@ export function mapFigures(frame, candidates = frame.cells) {
       const w = remainsWorld(view, h);
       figures.push({ key: 'remains', ...w, turn: 0, veil, lit: 1, bright: 1.08, ghost: true });
       clearings.push({ at: h, x: w.x, z: w.z, radius: 0.36 });
+    }
+    const feature = frame.harbour && at.sanctuary && frame.tileAt(h)?.feature;
+    if (feature) {
+      const c = hexWorld(h);
+      const scatter = feature === 'palms' || feature === 'coral' || feature === 'kelp';
+      if (feature === 'lighthouse') c.z -= 0.32;
+      const turn = scatter ? hashCoords(h.q, h.r, 501) * Math.PI * 2 : feature === 'skiff' ? -0.38 : 0;
+      figures.push({ key: `coast:${feature}`, x: c.x, y: groundY(h), z: c.z, turn, veil, lit: 1, bright: 1, ghost: false });
+      clearings.push({ at: h, x: c.x, z: c.z, radius: 0.85 });
+      continue;
     }
     if (at.sanctuary && frame.sanctuary && h.q === frame.sanctuary.q && h.r === frame.sanctuary.r) {
       const c = hexWorld(h);
