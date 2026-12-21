@@ -1,0 +1,212 @@
+/**
+ * Close-range sculptures of the things that break the surface. A single
+ * transparent stage serves every fight. Both the body and its reflection
+ * meet the swell at the same point as the painted fallback.
+ */
+import * as T from '../vendor/three.module.min.js';
+import { SEA_BEASTS, seaBeast } from './seaBeasts.js';
+
+const {sin,cos,PI}=Math;
+const WIDTH=344, ABOVE=144, HEIGHT=184;
+// Position in the sculpture, reach of the light and its colour.
+const organs={
+  reef:[-120,72,10,34,0xff641e],
+  eel:[-56,72,30,49,0x24d8ff],
+  kraken:[0,29,53,39,0xff3109],
+  hydra:[-27,79,49,24,0x9dff1b],
+  siren:[0,43,43,52,0xc963ff],
+  leviathan:[0,72,79,69,0xff2c09],
+};
+const vertexShader=`
+attribute vec4 aFlex;
+attribute vec3 color;
+attribute float aGlow;
+attribute vec2 aMat;
+uniform float uTime;
+varying vec3 vNormal, vView, vPoint, vColour, vMat;
+void main() {
+  vec3 p = position + sin(uTime*1.58+aFlex.w)*aFlex.xyz;
+  vPoint = p;
+  vColour = color;
+  vNormal = normalMatrix * normal;
+  vMat = vec3(aMat, aGlow);
+  vView = (modelViewMatrix*vec4(p,1.)).xyz;
+  gl_Position = projectionMatrix*vec4(vView,1.);
+}`;
+
+const fragmentShader=`
+varying vec3 vNormal, vView, vPoint, vColour, vMat;
+uniform float uTime, uFlash, uHurt;
+uniform vec4 uLight;
+uniform vec3 uTint;
+float hash(vec2 p) {
+  vec3 v = fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
+  v += dot(v, v.yzx + 31.12);
+  return fract((v.x+v.y)*v.z);
+}
+float noise(vec2 p) {
+  vec2 i=floor(p), f=fract(p);
+  f=f*f*(3.-2.*f);
+  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x),
+             mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
+}
+void main() {
+  vec3 p=vPoint;
+  float water = 1.55*sin(p.x*.089+p.z*.066+uTime*2.3)
+    + .67*cos(p.x*.17-uTime*3.6+p.z*.1) + .41*sin(p.x*.37+uTime*3.3);
+  if (p.y<water) discard;
+  vec3 n=normalize(vNormal);
+  vec3 plane=normalize(cross(dFdx(vView),dFdy(vView)));
+  n=normalize(mix(n.z<0. ? -n : n,plane,.27));
+  // Light rakes across broken scales from the eclipse and from the squall.
+  vec2 uv=p.xy+vec2(.33,.75)*p.z;
+  float grain = noise(uv*.39)-.5;
+  float fleck = smoothstep(.54,.9,noise(uv*.69)+grain*.47);
+  float edge = pow(max(0.,1.-n.z),2.);
+  vec3 sun = normalize(vec3(-.84,.59,-.19));
+  vec3 cold = normalize(vec3(.5,.72,.18));
+  vec3 copper = vec3(1.,.48,.22);
+  vec3 blue = vec3(.56,.84,1.);
+  vec3 sky = blue*(.55+.45*uFlash);
+  float rough=vMat.x, metal=vMat.y;
+  float left = max(0.,dot(n,sun)), right = max(0.,dot(n,cold));
+  float key = max(0.,dot(n,normalize(vec3(-.38,.89,.45))));
+  vec3 paint = vColour*(.94+.33*grain+.15*fleck);
+  vec3 c = paint*(vec3(.37,.37,.41)+key*.72+copper*left*.58+sky*right*.68);
+  c += (.41*sky*right*right+.72*copper*left*left)*edge;
+  vec3 r = reflect(vec3(0.,0.,-1.),n);
+  float focus = mix(76.,9.,rough);
+  vec3 shine = copper*pow(max(0.,dot(r,sun)),focus) + sky*pow(max(0.,dot(r,cold)),focus);
+  c += shine*(.71+.41*fleck)*(1.+metal);
+  c += metal*(paint*(.8*key+edge)-vec3(.07));
+  c += (1.-smoothstep(0.,30.,p.y-water))*vec3(.16,.039,.027);
+  c = mix(c,vec3(.93,.79,.68),1.-smoothstep(.04,1.9,p.y-water));
+  float pulse = .5+.5*sin(uTime*2.5-p.x*.061+p.y*.024);
+  c = mix(c, vColour*(1.04+.3*pulse)+vec3(.12,.08,.06)*n.z, vMat.z);
+  float light=max(0.,1.-distance(uLight.xyz,p)/max(1.,uLight.w));
+  c += uTint*light*light*(.94+.19*sin(uTime*3.4))*(.9-.66*vMat.z);
+  c += uHurt*vec3(1.,.46,.14)*(.21+.70*edge+.31*key);
+  gl_FragColor=vec4(c,1.);
+}`;
+
+function build() {
+  const canvas=document.createElement('canvas');
+  const context=canvas.getContext('webgl2',{alpha:true,antialias:true});
+  if(!context) return null;
+  const renderer=new T.WebGLRenderer({canvas,context});
+  const scene=new T.Scene();
+  const camera=new T.OrthographicCamera(-WIDTH/2,WIDTH/2,ABOVE,ABOVE-HEIGHT,1,900);
+  camera.position.z=450;
+  const target=new T.Vector4(), tint=new T.Color(), centre=new T.Vector3();
+  const uniforms={uTime:{value:0},uFlash:{value:0},uHurt:{value:0},uLight:{value:target},uTint:{value:tint}};
+  const material=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide});
+  const meshes=new Map();
+  function draw(width,{kind,t,phase,flash,hit}) {
+    const w=Math.max(384,Math.min(1424,Math.ceil(width/32)*32));
+    if (w!==canvas.width) renderer.setSize(w,Math.ceil(w*HEIGHT/WIDTH),false);
+    const key=kind==='leviathan'?kind+phase:kind;
+    let mesh=meshes.get(key);
+    if(!mesh) {
+      mesh=new T.Mesh(seaBeast(kind,phase),material);
+      meshes.set(key,mesh);
+    }
+    uniforms.uTime.value=t;
+    uniforms.uFlash.value=flash;
+    uniforms.uHurt.value=hit;
+    const source=kind==='leviathan' && phase!==3 ? null : organs[kind];
+    if (source) {
+      target.fromArray(source);
+      tint.setHex(source[4]);
+    } else target.set(0,-400,0,0);
+    const broadside=kind==='reef'||kind==='eel';
+    mesh.rotation.set(.11+.025*sin(t*1.42),(broadside?.19:0)+.075*sin(t*.81),-.055*hit,'XYZ');
+    mesh.position.y=1.5*sin(t*1.24)+4*hit;
+    scene.add(mesh);
+    renderer.render(scene,camera);
+    scene.remove(mesh);
+    if(source) centre.copy(target).applyMatrix4(mesh.matrixWorld);
+    return {canvas,centre,source};
+  }
+  return {draw, lost:()=>context.isContextLost()};
+}
+
+let stage;
+function visitorStage() {
+  if(stage===undefined) {
+    try {stage=build();}
+    catch(error) {
+      console.warn('Drowned Reach: painting the encounter',error);
+      stage=null;
+    }
+  }
+  return stage?.lost()?null:stage;
+}
+
+function froth(c,t,kind,energy) {
+  const bases=kind==='reef'?[-77,-25,31,90]:kind==='eel'?[-39,-5,59,106,135]:[-103,-58,-21,21,58,103];
+  c.save();
+  c.lineCap='round';
+  for(let j=0;j<bases.length;j++) {
+    const x=bases[j]+7*sin(t*2+j*2.8);
+    for(let i=0;i<15;i++) {
+      const u=(t*(.8+(i%4)*.11)+j*.46+i*.618)%1;
+      const s=i%2?1:-1, width=8+i*1.45;
+      const h=(i%3?3:9)*(1+energy);
+      const dx=x+s*(7+width*u);
+      const dy=1+.28*i-4*h*u*(1-u);
+      c.strokeStyle=i%3?'#d5efee9f':'#fff0d4b0';
+      c.lineWidth=i%3?1.9:1.2;
+      c.beginPath();
+      c.moveTo(dx,dy);
+      c.lineTo(dx+s*(i%3?6:1.1),dy+(u-.5)*3);
+      c.stroke();
+    }
+  }
+  c.restore();
+}
+
+/** The ridge and the bows are on the same plane as the opposing lanes. */
+export function drawVisitor(c,x,y,span,tall,options) {
+  const {kind,t,roll,flip,hit}=options;
+  if(!SEA_BEASTS.includes(kind)) return false;
+  const stage=visitorStage();
+  if(!stage) return false;
+  const {canvas:image,centre,source}=stage.draw(options.resolution*c.getTransform().a*1.35,options);
+  c.save();
+  c.translate(x,y);
+  c.rotate(roll*.36);
+  c.scale(-flip*span/300,Math.min(span/300,tall/112));
+  c.save();
+  c.scale(1,.12);
+  const shade=c.createRadialGradient(0,0,8,0,0,161);
+  shade.addColorStop(0,'#040b1be8');
+  shade.addColorStop(1,'#040b1b00');
+  c.fillStyle=shade;
+  c.fillRect(-165,-165,330,330);
+  c.restore();
+  const alpha=c.globalAlpha;
+  for(let i=0;i<11;i++) {
+    const from=image.height*(ABOVE-(i+1)*8)/HEIGHT;
+    const dx=(1.3+i*.44)*sin(t*2.7+i*1.81);
+    c.globalAlpha=alpha*.28*(1-i/11);
+    c.drawImage(image,0,from,image.width,image.height*8/HEIGHT,-WIDTH/2+dx,i*4,WIDTH,4.2);
+  }
+  c.globalAlpha=alpha;
+  c.drawImage(image,-WIDTH/2,-ABOVE,WIDTH,HEIGHT);
+  if(source) {
+    const r=source[3]*(.76+.13*sin(t*3.4));
+    const colour='#'+source[4].toString(16).padStart(6,'0');
+    const glow=c.createRadialGradient(centre.x,-centre.y,1,centre.x,-centre.y,r);
+    glow.addColorStop(0,colour+(kind==='leviathan'?'28':'8a'));
+    glow.addColorStop(.23,colour+'53');
+    glow.addColorStop(1,colour+'00');
+    c.save();
+    c.globalCompositeOperation='lighter';
+    c.fillStyle=glow;
+    c.fillRect(centre.x-r,-centre.y-r,r*2,r*2);
+    c.restore();
+  }
+  froth(c,t,kind,hit);
+  c.restore();
+  return true;
+}

@@ -1,6 +1,7 @@
 import { createSea, HORIZON, buoyancy } from './voyageSea.js';
 import { shipArt, monsterArt, wash, cliffs, wreckArt, smoke } from './voyageArt.js';
 import { drawSkiff } from './skiffStage.js';
+import { drawVisitor } from './navalStage.js';
 import { LANES, lanes } from '../systems/naval.js';
 import { intentOf, submerged } from '../systems/navalIntents.js';
 import { lightningAt, seaSkyline, skylineLayout, paintedSea } from './seaSkyline.js';
@@ -142,8 +143,8 @@ export function voyageView(water, art, s, world) {
     };
     const drift = active ? b.pos-pos : 0;
     const pace = active ? cap(Math.abs(drift)*3) : sailing ? (s.quiet ? .56 : 1) : .075;
-    const span = active ? step*2.91 : Math.min(w*.55,h*.91);
-    const waterline = active ? .816 : .76;
+    const span = active ? step*2.91 : b?.breach ? Math.min(w*.23,h*.22) : Math.min(w*.55,h*.91);
+    const waterline = active ? .816 : b?.breach ? .815 : .76;
     if (!reduce && sailing) travel += Math.min(.08,dt*.001)*5*pace*(s.heading??1);
     const flash=lightningAt(t,storm);
     const layout=skylineLayout(w,h*HORIZON,region===6?1:approach);
@@ -160,7 +161,7 @@ export function voyageView(water, art, s, world) {
     function skiff(px,v,span,pace) {
       const { y, roll } = keel(px,v);
       const hurt = s.hull < 9 || s.damage.some(Boolean);
-      const unit = Math.min(span*.43,h*(active ? .172 : .285));
+      const unit = Math.min(span*.43,h*(active ? .163 : .285));
       if (!drawSkiff(c,px,y,unit,{ t, ship:s, turn:bow, roll, pace, region, storm, dark, listing:Number(hurt),
         ...(active && { angle:.14 }) })) return false;
       if (hurt) {
@@ -174,6 +175,10 @@ export function voyageView(water, art, s, world) {
     }
     function vessel(px,v,span,kind,flip,pace,tender=false) {
       const { y, roll } = keel(px,v);
+      const hit = !reduce && age>.22 && age<.59 && !fx.returning && b?.hp<fx.hp
+        ? sin((age-.22)*PI/.37)**2 : 0;
+      if (kind && sea && drawVisitor(c,px,y,span,h*(b.breach ? .34 : .219),
+        {kind,t,phase:b.breach?0:b.phase??0,roll,flip,flash,hit,resolution:b.breach?span:step*(b.kind==='leviathan'?4:3)})) return;
       c.save();
       c.translate(px,y);
       c.rotate(roll);
@@ -235,18 +240,21 @@ export function voyageView(water, art, s, world) {
       c.setLineDash([6,6]);
       line(c,x(tip),h*.78,x(tip),h*.39,'#fff5be',2);
       c.setLineDash([]);
+      const reach=b.kind==='leviathan'?step*4:b.boss?step*3.02:step*2.84;
       if (submerged(b)) {
         c.save();
         c.globalAlpha=.32;
-        vessel(x(enemy),.415,step*2.84,b.kind,-1,0);
+        vessel(x(enemy),.415,reach,b.kind,-1,0);
         c.restore();
-      } else vessel(x(enemy),.398,step*2.84,b.kind,-1,0);
+      } else vessel(x(enemy),.398,reach,b.kind,-1,0);
       if (b.intent==='swarm' && !b.interrupted) {
         for (const side of [-1,1]) vessel(x(b.mark)+side*.31*step,.56,step*.66,'reef',-side,.1);
       }
       const px = x(b.weak), py = h*.37;
       c.save();
       c.translate(px,py);
+      const marker = Math.min(1,Math.max(.72,step*.009));
+      c.scale(marker,marker);
       c.rotate(PI/4);
       c.fillStyle = '#38261a';
       c.fillRect(-10,-10,20,20);
@@ -256,7 +264,7 @@ export function voyageView(water, art, s, world) {
       c.fillStyle = b.kind==='leviathan' && b.phase===3?'#ee5641':'#ffcc64';
       c.fillRect(-4,-4,8,8);
       c.restore();
-    } else if (b?.breach) vessel(w*.5,.5,Math.min(w*.98,980),'leviathan',1,0);
+    } else if (b?.breach) vessel(w*.5,.535,Math.min(w*.87,h*1.56,1150),'leviathan',-1,0);
     if (s.convoy?.hp && !b?.breach) {
       if (active && b.escortLane!=null) vessel(x(b.escortLane),.608,step*.95,null,1,.1,true);
       else if (!active) vessel(w*.805,.49,span*.43,null,s.heading??1,pace,true);
@@ -300,7 +308,7 @@ export function voyageView(water, art, s, world) {
       if (b) {
         const shots = id === 'end' ? b.targets : id === 'spear' ? [lanes(b)[2]]
           : id === 'guns' ? lanes(b) : ['chain','ram','mortar','relic','sun','spark'].includes(id) ? [b.enemy] : [];
-        if (shots.length) fx = { shots, at: performance.now(), returning: id === 'end',
+        if (shots.length) fx = { shots, at: performance.now(), returning: id === 'end', hp:b.hp,
           kind: id === 'end' ? b.kind : null, hot: id !== 'spear' };
       }
       if (reduce) invalidate();

@@ -1,9 +1,18 @@
 import { availableMarks } from '../world/seaChart.js';
 import { markName } from '../systems/fleet.js';
+import { SEA_BEASTS, seaBeast } from './seaBeasts.js';
+import { supplyModel } from './figureModels.js';
 
 const landmarks={spring:'cask',wreck:'wreck',dive:'bell'};
 const ships=new Set(['corsair','raider','queen','admiral','ironclad','ghost']);
 const large=new Set(['kraken','hydra','leviathan']);
+
+// The full-sized creatures would span all seven lanes. Lift the crests
+// a little on the miniature so they still read from high above the ship.
+for (const kind of SEA_BEASTS) supplyModel('coast:'+kind,()=>{
+  const geo=seaBeast(kind,0,false);
+  return geo.scale(.0058,.0084,.009);
+});
 
 /** A remembered contact keeps its symbol. Only a contact currently in
  * sight has a physical presence, and claims no new space on the map. */
@@ -13,11 +22,12 @@ export function sightings({ship:s,world:w,memory}) {
   if (s.flotsam) marks.push({id:'lost',type:'wreck',at:s.flotsam.at});
   return marks.map(m=>{
     const {q,r}=m.at;
-    const model=landmarks[m.type] ?? (ships.has(m.kind)?'boatRaider':large.has(m.kind)?'monster':'stalker');
-    const scale=model==='boatRaider'?.57:model==='monster'?1.15:model==='stalker'?.98:.75;
+    const beast=SEA_BEASTS.includes(m.kind);
+    const model=landmarks[m.type] ?? (beast ? m.kind : ships.has(m.kind) ? 'boatRaider' : 'stalker');
+    const scale=model==='boatRaider' ? .57 : large.has(m.kind) ? 1.15 : beast||model==='stalker' ? .98 : .75;
     return {...m,model,scale,visible:memory.isVisible(m.at),
       label:m.id==='lost'?'Lost cargo':markName(m),
-      x:Math.sqrt(3)*(q+r/2),z:1.5*r,turn:Math.PI+.4*Math.sin(q+2*r)};
+      x:Math.sqrt(3)*(q+r/2),z:1.5*r,turn:(beast ? .13 : Math.PI)+.4*Math.sin(q+2*r)};
   });
 }
 
