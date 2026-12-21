@@ -2,7 +2,7 @@
 import { FIRST_LAND, DROWNED_REACH } from '../data/zones.js';
 import { STAIR_LANDINGS } from '../data/events/pass.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
-import { createZoneWorld } from '../world/zones.js';
+import { createZoneWorld, reachAccess } from '../world/zones.js';
 import { fail, isPlain } from './saveValues.js';
 import { createZoneState, restoreZone, serializeZone } from './zoneState.js';
 import { isPassOpen } from './relics.js';
@@ -18,7 +18,7 @@ const landEffects = ['hound', 'wakestorm', 'heart', 'songs', 'wonder'];
 const atPass = (state, position) => isPassOpen(state) && hexDistance(position, state.world.pass.at) <= 1;
 
 export function checkHarbour(game) {
-  if (game.world.zoneId !== FIRST_LAND.id || game.interior || game.expedition?.status !== 'active' || game.expedition.waiting ||
+  if (!reachAccess() || game.world.zoneId !== FIRST_LAND.id || game.interior || game.expedition?.status !== 'active' || game.expedition.waiting ||
       sceneEvent(game)?.id !== 'stairDescent' || game.scene.landing !== STAIR_LANDINGS.length - 1 ||
       !atPass(game, game.player.position) || !game.scene.at || !hexEquals(game.scene.at, game.world.pass.at)) {
     return { ok: false, reason: 'noOption' };
@@ -66,6 +66,7 @@ export function restoreInactive(data, seed, id, progress, { cached, ...opts } = 
 
 /** Prepare and check both sides before changing any part of the live game. */
 export function crossStair(game) {
+  if (!reachAccess()) return { ok: false, reason: 'zoneUnavailable' };
   const { world, seed, expedition, progress, inactiveZone } = game;
   const outward = world.zoneId === FIRST_LAND.id;
   const id = outward ? DROWNED_REACH.id : FIRST_LAND.id;

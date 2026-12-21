@@ -33,7 +33,7 @@ function lastBlow() {
   return serializeGame(fight);
 }
 
-const s = await startSession();
+const s = await startSession({ reach: true });
 const { ev, click, until, frame, send } = s;
 const shot = async (name) => {
   if (process.argv[2]) await s.screenshot(join(process.argv[2], 'descent-' + name + '.png'));
@@ -66,12 +66,14 @@ async function visitHarbour(name) {
   await shot(name + '-harbour');
   await click('#map-button');
   await shown('#atlas-list .journal-agenda__name');
+  await s.settleDialog('#map-dialog');
   assert.match(await ev('document.querySelector("#atlas-list").textContent'), /Harbour/);
   assert.equal(await ev('document.querySelector("#atlas-country").textContent'), 'The Drowned Reach');
   await click('#atlas-tab-lands');
   await shown('#atlas-list .atlas__land');
   await shot(name + '-chart');
   await click('#map-close');
+  await s.settleDialog('#map-dialog');
   await click('.hud-button--gather');
   const gathered = await currentSave();
   assert.equal(gathered.zones.drownedReach.changes.gathered.length, 1);

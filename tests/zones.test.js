@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import '../tools/enableReach.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createGame, createTurnSystem, createZoneState, setOut } from '../src/core/game.js';

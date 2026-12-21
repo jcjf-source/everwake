@@ -30,7 +30,7 @@
  * Simulation only (no DOM).
  */
 import { FIRST_LAND, DROWNED_REACH } from '../data/zones.js';
-import { createZoneWorld } from '../world/zones.js';
+import { createZoneWorld, reachAccess } from '../world/zones.js';
 import { normalizeSeed } from '../world/seed.js';
 import { hexEquals } from '../world/hex.js';
 import { serializeClock, restoreClock } from '../core/clock.js';
@@ -268,6 +268,9 @@ function restore(data, opts) {
   }
 
   const { seed, activeZone, zones, progress, expedition } = data;
+  if (!reachAccess() && isPlain(zones) && Object.hasOwn(zones, DROWNED_REACH.id)) {
+    return fail('this save includes the Drowned Reach, which is only available in the local preview');
+  }
   const normalized = normalizeSeed(seed);
   if (!normalized.ok || normalized.seed !== seed) return fail('world seed is not valid');
   const land = FIRST_LAND.id, reach = DROWNED_REACH.id;

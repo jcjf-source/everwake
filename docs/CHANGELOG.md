@@ -14,6 +14,7 @@ This file records notable project changes, newest first. There are no releases y
 - Once the Stair-warden falls, take the winding stair through the cliff. From the ledge you can watch waves break against the lighthouse and follow three chains into the whirlpool.
 - The main menu theme, *Awakening of the Deep*, returns as you descend and continues while you look out over the sea.
 - The walk saves at each landing. You can return to the pass or go home safely from the overlook. To visit again, track **The Drowned Reach** in **Map → Journey**. This also works in worlds where you already defeated the Warden.
+- The ordinary game keeps the two exits at the overlook. A local playtest opens the harbour island with its own tab-only save.
 
 ### Keepers recover when you leave
 

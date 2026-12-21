@@ -4,17 +4,19 @@
  * ES modules cannot load from file:// URLs, so the game must be served over HTTP.
  *
  * Usage: node tools/serve.mjs [port]   (default 8080, or $PORT)
+ *        npm run preview:reach        (private loopback link, random port)
  *
  * /tools/ lists every page under tools/ (benches, galleries, mockups): see pages.mjs.
  */
 import { createServer } from 'node:http';
+import { randomBytes } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findPages, pagesHtml } from './pages.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const PORT = Number(process.argv[2] || process.env.PORT || 8080);
+const PREVIEW = join(ROOT, 'tools', 'previewReach.js');
 
 export const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -53,7 +55,7 @@ export function parseRange(header, size) {
   return start <= end && start < size ? { start, end } : null;
 }
 
-async function handle(req, res) {
+async function handle(req, res, mode = 'normal') {
   let filePath;
   try {
     filePath = resolveRequestPath(ROOT, req.url || '/');
@@ -62,6 +64,19 @@ async function handle(req, res) {
   }
   if (!filePath) {
     res.writeHead(400).end('Bad request');
+    return;
+  }
+
+  if (mode === 'preview') {
+    // Serve only the game and its local entry point, never the rest of the
+    // working tree. Check the resolved path, including encoded separators.
+    if (![ROOT, join(ROOT, 'index.html'), join(ROOT, 'favicon.svg'), PREVIEW].includes(filePath)
+        && !['assets', 'css', 'src'].some(d => filePath.startsWith(join(ROOT, d) + sep))) {
+      res.writeHead(404).end();
+      return;
+    }
+  } else if (filePath === PREVIEW) {
+    res.writeHead(404).end();
     return;
   }
 
@@ -83,7 +98,14 @@ async function handle(req, res) {
       filePath = join(filePath, 'index.html');
       info = await stat(filePath);
     }
-    const body = await readFile(filePath);
+    let body = await readFile(filePath);
+    if (mode !== 'normal' && filePath === join(ROOT, 'index.html')) {
+      const entry = mode === 'preview' ? 'previewReach' : 'enableReach';
+      body = Buffer.from(body.toString('utf8').replace(
+        '<script type="module" src="src/main.js"></script>',
+        `<script type="module">import './tools/${entry}.js'; import './src/main.js';</script>`,
+      ));
+    }
     const headers = {
       'Content-Type': MIME_TYPES[extname(filePath).toLowerCase()] || 'application/octet-stream',
       'Cache-Control': 'no-store',
@@ -108,10 +130,38 @@ async function handle(req, res) {
   }
 }
 
+/** A different origin and unlisted path on every launch. No shared password
+ * or URL flag in the game. Stop this process to retire the link. */
+export function startReachPreview() {
+  const prefix = '/' + randomBytes(16).toString('hex') + '/';
+  const server = createServer((req, res) => {
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Frame-Options', 'DENY');
+    if (req.headers.host !== '127.0.0.1:' + req.socket.localPort || !req.url.startsWith(prefix)) {
+      res.writeHead(404).end();
+      return;
+    }
+    req.url = '/' + req.url.slice(prefix.length);
+    return handle(req, res, 'preview');
+  });
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      resolve({ server, url: `http://127.0.0.1:${server.address().port}${prefix}` });
+    });
+  });
+}
+
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isMain) {
-  createServer(handle).listen(PORT, () => {
-    console.log(`Everwake dev server: http://localhost:${PORT}/`);
-    console.log(`Tools and mockups:   http://localhost:${PORT}/tools/`);
+if (isMain && process.argv[2] === '--reach') {
+  const { url } = await startReachPreview();
+  console.log(`Drowned Reach · Open on this computer\n${url}\nProgress stays in this tab. Press Ctrl+C to stop the preview.`);
+} else if (isMain) {
+  const port = Number(process.argv[2] || process.env.PORT || 8080);
+  const test = process.argv[3] === '--test-reach';
+  const server = createServer((req, res) => handle(req, res, test ? 'test' : 'normal'));
+  server.listen(port, test ? '127.0.0.1' : undefined, () => {
+    console.log(`Everwake dev server: http://localhost:${port}/`);
+    console.log(`Tools and mockups:   http://localhost:${port}/tools/`);
   });
 }

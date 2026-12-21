@@ -24,7 +24,9 @@ The main menu theme, *Awakening of the Deep*, plays throughout the walk and at t
 
 Press **Walk on**, tap the path or press **W** to start and pause. The game saves at each landing. Reduced motion advances one landing at a time. On the ledge, drag or use the left and right arrows to look around. **Home** centres the view. Tap the view or press **H** to hide or show the controls. **Back to the pass** continues the expedition, while **Return to the sanctuary** ends it safely.
 
-Choose **Continue to the harbour** at the overlook to explore a small island and gather wood. **Back to the pass** on the Wake bar works anywhere on the island. Both crossings are free and keep the same expedition. The next visit resumes where you left the island. The open sea is still closed.
+**Local playtest only.** The ordinary game ends at the overlook. Run `npm run preview:reach` from the repository and open the printed link on the same computer. A fresh tab starts on the harbour island. Refresh to resume. The playtest uses tab storage and leaves your normal save alone. Press Ctrl+C to stop serving the link.
+
+Explore the island and gather wood. **Back to the pass** on the Wake bar works anywhere on the island. To revisit, descend and choose **Continue to the harbour** at the overlook in the playtest. Both crossings are free and keep the same expedition. The next visit resumes where you left the island.
 
 Run `npm start` and open [the descent preview](http://localhost:8080/tools/descent.html) or [the unobstructed overlook](http://localhost:8080/tools/descent.html#overlook) to try the scenery without changing a save. Run `npm run check:descent` to test both crossings in headless Chrome. After changing the scene, run `node tools/browser/bake-descent.mjs` to refresh the still views for devices without WebGL 2.
 
