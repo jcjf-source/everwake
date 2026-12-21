@@ -142,6 +142,7 @@
 #voyage.fleet:is([data-phase=dock],[data-phase=sailing]) :is(header,footer) { padding-inline:clamp(10px,3vw,55px); }
 .fleet-menu nav { display:flex; flex-wrap:wrap; gap:4px; padding:10px; border-bottom:1px solid #40575e; }
 #voyage .fleet-menu nav button { flex:auto; min-height:40px; padding:4px 8px; font-size:.96em; }
+#voyage .fleet-menu nav [data-tab=prizes] { color:var(--gold); border-color:#cfa760; }
 #voyage .fleet-menu button[aria-current], #voyage .fleet-menu button.installed, #voyage .fleet-menu .sail-leg {
   background:linear-gradient(#286264,#17474d); border-color:#8bc9bc; color:#fff2cf;
 }

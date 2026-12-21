@@ -15,6 +15,7 @@ import { drills } from '../../src/data/company.js';
 import { LEGENDS, legendId } from '../../src/data/legends.js';
 import { bellStatus } from '../../src/systems/diving.js';
 import { watch } from './fleetPilot.mjs';
+import { seaPrize } from '../../src/systems/seaPrizes.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { exportText } from '../../src/systems/saveSlot.js';
 
@@ -88,6 +89,12 @@ function battle() {
       command(id);
       if (!s.battle) break;
     }
+  }
+  if (!process.argv.includes('no-prizes')) {
+    const prize=seaPrize(s);
+    if (!prize) return;
+    const card=['patch','salt','lens','ink','star','siphon'].find(id=>prize.cards.some(p=>p.id===id))??prize.cards[0]?.id;
+    command('claim.'+prize.key+'.'+(card?card+'.store':'silver'));
   }
 }
 function sail(to) {

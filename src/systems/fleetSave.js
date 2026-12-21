@@ -9,6 +9,7 @@ import { OFFICERS, mate, recruited, drills } from '../data/company.js';
 import { LEGENDS, legendId, revealed } from '../data/legends.js';
 import { REGIONS, SEAS } from '../data/archipelago.js';
 import { bannerRank } from '../data/banners.js';
+import { earnedPrizes } from './seaPrizes.js';
 
 const list = (a,ok,max=1000) => Array.isArray(a) && a.length<=max && a.every(ok) && new Set(a).size===a.length;
 const text = x => typeof x==='string' && x.length<800;
@@ -48,6 +49,9 @@ export function fleetFits(s,w,pos) {
       || s.refits.some((n,i)=>!isInt(n,0,8-HULLS[i].slots) || (n>0 && ((s.hullWins?.[i]??0)<REFIT_WINS[n-1]
         || !s.season && n>s.chains+1))))) return false;
   if (!list(s.parts,k=>text(k) && Object.hasOwn(PARTS,k)) || !list(s.slots,k=>s.parts.includes(k),hullOf(s).slots)) return false;
+  if (s.berths!==undefined && (!Array.isArray(s.berths) || s.berths.length!==HULLS.length
+      || s.berths.some((slots,i)=>slots!==null && (s.hullId===i || !s.fleet.includes(i)
+        || !list(slots,k=>s.parts.includes(k),hullOf(s,i).slots))))) return false;
   if (!isInt(s.pearls??0) || !isInt(s.bell??0,0,4)
       || !list(s.etched??[],k=>s.parts.includes(k) && PARTS[k].uses>0)) return false;
   if (!isPlain(s.ranks) || !Object.keys(SYSTEMS).every(k=>isInt(s.ranks[k],0,MAX_RANK))) return false;
@@ -60,11 +64,13 @@ export function fleetFits(s,w,pos) {
   if (!list(s.sites,k=>sites.has(k)) || !list(s.visits,id=>!!port(w,id))
       || !list(s.taken,id=>w.chart.marks.some(m=>m.id===id))) return false;
   if (s.finished!==s.taken.includes('abyss') || s.wake>(s.battle?.breach?150:99)) return false;
+  const earned=earnedPrizes(s);
+  if (!list(s.claimed??[],k=>earned.includes(k),12)) return false;
   if (!s.visits.includes('harbour') || s.visits.some(id=>id!=='harbour' && !s.taken.includes(id))) return false;
   if (s.shore && !s.visits.includes(s.shore)) return false;
   if (s.sites.some(site=>!s.visits.includes(site.split('.')[0]))) return false;
   if (!list(s.sworn??[],id=>s.sites.includes(id+'.0') && !s.sites.includes(id+'.3'))
-      || !list(s.honours??[],id=>!!w.chart.sites[id] && (s.season>0 || s.sites.includes(id+'.3')))
+      || !list(s.honours??[],id=>text(id) && Object.hasOwn(w.chart.sites,id) && (s.season>0 || s.sites.includes(id+'.3')))
       || (s.banner!=null && (!isInt(s.banner,0,5) || !bannerRank(s,s.banner)))) return false;
   if (w.chart.marks.some(m=>s.taken.includes(m.id) && m.sea>s.chains)) return false;
   for (const [i,row] of REGIONS.entries()) {

@@ -32,7 +32,7 @@ export function hullOf(s,i=s.hullId) {
   return grade?{...h,health:h.health+7*grade,slots:h.slots+grade}:h;
 }
 export const refitCost=s=>25*(1+gradeOf(s))**2+10*s.hullId;
-export const capacity = s => 12 + 5*s.hullId + 4*gradeOf(s) + 6*s.ranks.hold;
+export const capacity = (s,i=s.hullId) => 12 + 5*i + 4*gradeOf(s,i) + 6*s.ranks.hold;
 export const rangeOf = s => Math.ceil((9 + s.hullId + gradeOf(s) + 2*s.ranks.silks)*(s.quiet ? .6 : 1));
 
 // Each row supplies its unlock, price, activation cost, uses per fight and text.

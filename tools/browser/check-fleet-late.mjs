@@ -2,6 +2,7 @@
  * save files from the turn system, including all previous rewards. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { startReachPreview } from '../serve.mjs';
 import { startSession, VIEWPORTS } from './cdp.mjs';
 import { watch } from '../sim/fleetPilot.mjs';
@@ -29,12 +30,32 @@ async function resume(name) {
   await reopen();
   assert.deepEqual(await state(),JSON.parse(raw).zones.drownedReach.ship);
 }
+async function importCampaign(name) {
+  const file=resolve('shots/crew/'+name+'.json');
+  await s.settleDialog('#start-dialog');
+  await click('#seed-button');
+  await wait("document.querySelector('#world-dialog').open");
+  await s.settleDialog('#world-dialog');
+  await s.send('Page.setInterceptFileChooserDialog',{enabled:true});
+  await click('#save-import');
+  const {root}= (await s.send('DOM.getDocument')).result;
+  const {nodeId}= (await s.send('DOM.querySelector',{nodeId:root.nodeId,selector:'#import-file'})).result;
+  await s.send('DOM.setFileInputFiles',{nodeId,files:[file]});
+  await s.send('Page.setInterceptFileChooserDialog',{enabled:false});
+  await wait("document.querySelector('#confirm-dialog').open");
+  await s.settleDialog('#confirm-dialog');
+  await click('#confirm-ok');
+  await wait("!document.querySelector('dialog[open]')");
+  assert.deepEqual(await state(),JSON.parse(readFileSync(file,'utf8')).zones.drownedReach.ship);
+  await click('.hud-button--sail');
+  await wait("!!document.querySelector('#voyage[open].fleet [data-order]')");
+}
 try {
   await s.setViewport(VIEWPORTS[0]);
   await s.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await s.send('Page.navigate',{url});
   await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')");
-  await resume('final-dock');
+  await importCampaign('final-dock');
   await shot('ark');
   await click('[data-tab=locker]');
   await shot('locker');

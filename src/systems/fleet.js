@@ -15,6 +15,7 @@ import { OFFICERS, officerAt, recruited } from '../data/company.js';
 import { diveOrders, diveAction } from './diving.js';
 import { STORIES, oathAt } from '../data/islandStories.js';
 import { BANNERS, sworn } from '../data/banners.js';
+import { prizeOrders, claimPrize, seaPrize } from './seaPrizes.js';
 
 export const progressIn = (s,sea) => REGIONS[sea].filter(id=>cleared(s,id)).length;
 export const canDock = (s,id) => id==='harbour' || s.taken.includes(id);
@@ -101,6 +102,7 @@ export function fleetOrders(game) {
     }
   }
   if (s.shore!=='harbour') list.push(choice('tow','Call for a tow','Lose cargo · Lantern Isle'));
+  list.push(...prizeOrders(s));
   return list;
 }
 
@@ -192,6 +194,7 @@ function resolveSea(game,id) {
   } else {
     const m=markById(w,key);
     const reward=prize(s,5+(m?.sea ?? s.chains)*2);
+    const prizes=seaPrize(s)?.count??0;
     if (m) s.taken.push(key);
     s.note=FOES[b.kind].name+' defeated. '+reward+'.';
     if (m?.type==='guard') s.note+=' '+portName(m.port)+' is open.';
@@ -203,6 +206,7 @@ function resolveSea(game,id) {
       s.bounty=null;
     }
     if (s.wake>=70) s.note+=' Hunters are closing.';
+    if ((seaPrize(s)?.count??0)>prizes) s.note+=' Choose a fitting under Prizes.';
   }
 }
 
@@ -308,6 +312,7 @@ export function fleetApply(game,a) {
   let events=[];
   if (s.battle) resolveSea(game,id);
   else if (s.dive) diveAction(w,s,id);
+  else if (id.startsWith('claim.')) claimPrize(s,id);
   else if (id==='sail') sail(game,a.to);
   else if (id==='rig') {
     s.quiet=!s.quiet;
@@ -341,6 +346,7 @@ export function fleetApply(game,a) {
       bell:s.bell??0, etched:s.etched??[], pearls:s.pearls??0,
       banner:s.banner??null, honours:s.honours??[],
       refits:s.refits??HULLS.map(()=>0), hullWins:s.hullWins??HULLS.map(()=>0),
+      berths:s.berths??HULLS.map(()=>null),
     };
     for (const k of ['fleet','hullId','slots','parts','ranks','bank','miles','kills','contracts','victories','losses']) carry[k]=s[k];
     Object.assign(s,commission(w),carry,{season:s.season+1});

@@ -1,4 +1,4 @@
-import { hullOf, HULLS, PARTS, SYSTEMS, MAX_RANK, upgradeCost, etchCost, bellCost, gradeOf, REFIT_WINS, refitCost } from '../data/shipyard.js';
+import { hullOf, HULLS, PARTS, SYSTEMS, MAX_RANK, upgradeCost, etchCost, bellCost, gradeOf, REFIT_WINS, refitCost, capacity } from '../data/shipyard.js';
 import { maxHull } from './naval.js';
 import { mooring } from '../world/seaChart.js';
 import { BANNERS, bannerRank } from '../data/banners.js';
@@ -11,6 +11,7 @@ export function commission(w) {
     bell:0, dive:null, pearls:0, etched:[],
     banner:null, honours:[], sworn:[],
     refits:HULLS.map(()=>0), hullWins:HULLS.map(()=>0),
+    berths:HULLS.map(()=>null), claimed:[],
     bank:12, cargo:0, wake:0, damage:[false,false,false], storm:false,
     miles:0, trip:1, chains:0, taken:[], sites:[], visits:['harbour'], kills:0, victories:0,
     losses:0, raid:null, battle:null, quarry:null, bounty:null, contracts:0,
@@ -37,8 +38,9 @@ export function yardOrders(s) {
   HULLS.forEach((h,i)=>{
     const owned = s.fleet.includes(i);
     const locked = i>s.chains+1 || (i===6 && s.chains<6);
-    const status = s.hullId===i ? 'In command' : owned ? 'Switch hull' : locked ? 'Break more chains' : h.price+' silver';
-    order('hull.'+i,h.name,status, s.hullId===i || (!owned && (locked || h.price>s.bank)));
+    const tooSmall=s.cargo>capacity(s,i);
+    const status = s.hullId===i ? 'In command' : tooSmall ? 'Unload cargo first' : owned ? 'Switch hull' : locked ? 'Break more chains' : h.price+' silver';
+    order('hull.'+i,h.name,status, s.hullId===i || tooSmall || (!owned && (locked || h.price>s.bank)));
   });
   for (const [id,[name,hint]] of Object.entries(SYSTEMS)) {
     const cost = upgradeCost(s,id);
@@ -93,8 +95,13 @@ export function refit(s,id) {
   if (op==='hull') {
     const n = Number(key);
     if (!s.fleet.includes(n)) { s.bank-=HULLS[n].price; s.fleet.push(n); }
+    // Only berthed vessels need saved layouts. A new ship inherits as
+    // many of the current fittings as it can carry on the first outing.
+    const berths=s.berths??=HULLS.map(()=>null);
+    berths[s.hullId]=s.slots;
     s.hullId=n;
-    s.slots=s.slots.slice(0,hullOf(s).slots);
+    s.slots=berths[n]??s.slots.slice(0,hullOf(s).slots);
+    berths[n]=null;
     s.note='Now commanding '+hullOf(s).name+'. Check your fittings before casting off.';
   }
   if (op==='raise') {

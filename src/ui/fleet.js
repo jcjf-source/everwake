@@ -13,6 +13,7 @@ import { legendBook } from './legendBook.js';
 import { LEGENDS } from '../data/legends.js';
 import { BANNERS, bannerRank, honours, sworn } from '../data/banners.js';
 import { STORIES, oathAt } from '../data/islandStories.js';
+import { seaPrize } from '../systems/seaPrizes.js';
 
 const buttons = (rows) => rows.map(o=>`<button data-order="${o.id}" ${o.disabled?'disabled':''}><strong>${o.label}</strong>
   <small>${o.hint}</small></button>`).join('');
@@ -26,6 +27,7 @@ export function fleetPanel(dialog,options,show) {
   const {game,run}=options;
   const {ship:s,world:w}=game;
   let mode='deck', dest=s.course??null, route=dest&&seaPath(w,s,dest), prompt='', ask='', zoomAfter=!!dest;
+  let pick=null;
   const get=selector=>dialog.querySelector(selector);
   dialog.classList.add('fleet');
   dialog.insertAdjacentHTML('beforeend',`
@@ -95,6 +97,7 @@ export function fleetPanel(dialog,options,show) {
       <p>${s.visits.length-1}/42 islands visited · ${s.sites.length}/168 sites cleared · ${s.chains}/6 chains broken · ${s.victories} Leviathans slain</p>
       <div class="fleet-grid"><button data-export>Export campaign</button>
       ${s.shore==='harbour'?'<button data-trial>Skiff trial</button>':''}${buttons(menu.filter(o=>['tow','season'].includes(o.id)))}</div>
+      <p>Each sea awards a prize for breaking its first blockade and another for defeating seven marked patrols.</p>
       <p>Progress stays in this tab. Export a save for another session. Import it through the game menu in a Reach preview.</p>
       ${s.reports.map(note=>'<p class="log-line">'+text(note)+'</p>').join('')}`;
   }
@@ -127,6 +130,20 @@ export function fleetPanel(dialog,options,show) {
   function content(menu) {
     const matching=prefix=>menu.filter(o=>o.id.startsWith(prefix+'.'));
     switch(mode) {
+      case 'prizes': {
+        const {key,cards,sea}=seaPrize(s);
+        const chosen=cards.find(p=>p.id===pick);
+        if (chosen) return `<h3>${chosen.name}</h3><p>${chosen.text}</p>
+          <div class="fleet-grid">${buttons(matching('claim.'+key+'.'+chosen.id))}</div>
+          <p>Your other fittings stay in the locker. You can swap them at any secure dock.</p>
+          ${tab('prizes','Back to prizes')}`;
+        return `<h3>Prize from ${SEAS[sea].name}</h3><p>${key%2?'Seven patrols defeated':'First blockade broken'}.
+          ${cards.length?'Choose one fitting for your fleet or sell the prize.':'You own every fitting in this sea. Sell the prize for silver.'}</p>
+          <div class="fleet-grid">${cards.map(p=>`<button class="fitting" data-pick="${p.id}">
+            <small>${p.uses?p.cost+' crew · '+p.uses+' per fight':'Passive'}</small>
+            <strong>${p.name}</strong><span>${p.text}</span><b>Choose fitting</b></button>`).join('')}
+            ${buttons(matching('claim').filter(o=>o.id.endsWith('.silver')))}</div>`;
+      }
       case 'island': return land(menu);
       case 'ports': return targets();
       case 'legends': return legendBook(game);
@@ -159,11 +176,13 @@ export function fleetPanel(dialog,options,show) {
           <div class="sea-title">${mode==='hone'?'Hone a card':'Cut a card'}</div>
           <div class="fleet-grid">${buttons(matching(mode)) || '<p>No eligible cards.</p>'}</div>`;
       case 'ships': return '<h3>Shipwright</h3><p>Wins with your current hull unlock refits. Each adds 1 fitting slot, 7 hull, 4 hold and 1 range, up to 8 slots.</p>'+
-        buttons(menu.filter(o=>o.id==='refit'))+'<p>Hulls share systems. Changing hulls keeps the fittings that fit.</p><div class="fleet-grid">'+
+        buttons(menu.filter(o=>o.id==='refit'))+'<p>Systems are shared. Each hull remembers its own fittings.</p><div class="fleet-grid">'+
         matching('hull').map((o,i)=>{
           const h=hullOf(s,i);
+          const parts=s.hullId===i?s.slots:s.berths?.[i];
           return face(o,h.health+' base hull · '+h.slots+' slots','<canvas width="330" height="202" aria-hidden="true"></canvas>'+h.perk+
-            (s.fleet.includes(i)?'<br>'+(s.hullWins?.[i]??0)+' wins · '+gradeOf(s,i)+' refits':''),shipClass(s,i));
+            (s.fleet.includes(i)?'<br>'+(s.hullWins?.[i]??0)+' wins · '+gradeOf(s,i)+' refits':'')+
+            (parts?'<br>'+(parts.map(k=>PARTS[k].name).join(' · ')||'No fittings'):''),shipClass(s,i));
         }).join('')+'</div>';
       case 'systems': return '<h3>Permanent upgrades</h3><p>Each new rank improves every ship. Breaking chains unlocks higher ranks.</p><div class="fleet-grid">'+buttons(matching('raise'))+'</div>';
       case 'locker': return `<h3>Fittings · ${s.slots.length}/${hullOf(s).slots}</h3>
@@ -194,6 +213,8 @@ export function fleetPanel(dialog,options,show) {
       : landOnly ? {island:'Island',log:'Log'} :
       {deck:'Dock',...(s.shore==='harbour'?{}:{island:'Island'}),ships:'Hulls',systems:'Systems',locker:'Fittings',crew:'Crew',pilots:'Pilots',bounties:'Bounties',log:'Log'};
     const training=yard && ['hone','cut','banners'].includes(mode);
+    const prize=seaPrize(s);
+    if (prize) tabs.prizes='Prizes · '+prize.count;
     tabs.legends='Legends';
     if (!s.shore || yard) tabs.dives='Dives';
     if (!Object.hasOwn(tabs,mode) && !training && !(mode==='view'&&!s.shore)) mode=landOnly?'island':'deck';
@@ -216,7 +237,7 @@ export function fleetPanel(dialog,options,show) {
     const old=pages.scrollTop;
     pages.innerHTML=ask ? `<h3>Confirm order</h3><p>${ask==='withdraw'?'Abandon the oath? The local challenge and its reward will be gone for this tide.':
       ask.startsWith('cut.')?'Spend a drill to remove one '+menu.find(o=>o.id===ask).label+' from your current deck?':
-      ask==='tow'?'Return home and forfeit all unbanked cargo?':'Begin a stronger tide? All island sites, contracts and encounters reset. Your ship and silver carry over.'}</p>
+      ask==='tow'?'Return home and forfeit all unbanked cargo?':'Begin a stronger tide? All island sites, contracts, unclaimed prizes and encounters reset. Your ship and silver carry over.'}</p>
       <button data-confirm>Proceed</button> <button data-cancel>Cancel</button>` : content(menu);
     pages.scrollTop=old;
     if (mode==='ships') pages.querySelectorAll('canvas').forEach((canvas,hullId)=>{
@@ -238,7 +259,8 @@ export function fleetPanel(dialog,options,show) {
   }
   function click(el) {
     const d=el.dataset;
-    if (d.tab) { mode=d.tab;ask='';pages.scrollTop=0;show();return true; }
+    if (d.tab) { mode=d.tab;pick=null;ask='';pages.scrollTop=0;show();return true; }
+    if (d.pick) { pick=d.pick;pages.scrollTop=0;show();return true; }
     if (d.zoom) { if (+d.zoom) map.zoom(+d.zoom);else map.centre();return true; }
     if (d.lead) {
       const lead=d.lead, island=lead.includes('.')?lead.split('.')[0]:null;
@@ -270,6 +292,7 @@ export function fleetPanel(dialog,options,show) {
     ask='';
     const oldRoute=route;
     if (!run(id,dest)) return true;
+    if (id.startsWith('claim.')) { pick=null;pages.scrollTop=0; }
     if (id==='rig' && dest) route=seaPath(w,s,dest);
     if (id==='dive.cut' || id==='dive.rise' || id.startsWith('mark.dive-')) {
       mode='deck';

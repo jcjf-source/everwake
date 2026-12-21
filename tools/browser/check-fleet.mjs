@@ -83,6 +83,12 @@ try {
     }
   }
   await shot('victory');
+  await tab('prizes');
+  await shot('prize');
+  await click('[data-pick="double"]');
+  await order('claim.0.double.oak');
+  assert.deepEqual((await data()).ship.slots,['double','mist']);
+  assert.equal((await data()).ship.hull,20);
   await order('land');
   await shot('beach');
   await open();

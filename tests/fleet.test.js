@@ -267,3 +267,52 @@ test('chart forecast agrees with contact, weather and Wake on both courses',()=>
     assert.equal(g.ship.wake<40,quiet);
   }
 });
+
+test('each hull keeps its loadout across swaps and reloads, even when deliberately empty',()=>{
+  let g=resume(snapshot);
+  order(g,'commission');
+  g.ship.bank=120;
+  order(g,'hull.1');
+  order(g,'part.barb');
+  order(g,'hull.0');
+  assert.deepEqual(g.ship.slots,['oak','mist']);
+  order(g,'part.mist');
+  order(g,'part.oak');
+  order(g,'hull.1');
+  g=resume(serializeGame(g));
+  assert.deepEqual(g.ship.slots,['oak','mist','barb']);
+  const forged=serializeGame(g);
+  forged.zones.drownedReach.ship.berths[0]=['oak','mist','barb'];
+  assert.equal(restoreGame(forged,{makeWorld:()=>initial.world,inactiveZone:initial.inactiveZone}).ok,false);
+  g.ship.cargo=13;
+  assert.equal(turns.perform(g,{type:'fleet',id:'hull.0'}).ok,false);
+  order(g,'rest');
+  order(g,'hull.0');
+  assert.deepEqual(g.ship.slots,[]);
+});
+
+test('earned sea prizes can be fitted away from port once without losing the replaced card',()=>{
+  let g=arrive();
+  const offers=()=>fleetOrders(g).filter(o=>o.id.startsWith('claim.')).map(o=>o.id);
+  const first=offers();
+  assert.ok(first.includes('claim.0.double.oak'));
+  assert.equal(turns.perform(g,{type:'fleet',id:'claim.0.sun.oak'}).ok,false);
+  order(g,'cast');
+  g=resume(serializeGame(g));
+  assert.deepEqual(offers(),first);
+  order(g,'claim.0.double.oak');
+  assert.deepEqual(g.ship.slots,['double','mist']);
+  assert.ok(g.ship.parts.includes('oak'));
+  assert.ok(g.ship.hull<=20);
+  assert.equal(turns.perform(g,{type:'fleet',id:'claim.0.silver'}).ok,false);
+  g=resume(serializeGame(g));
+  assert.deepEqual(offers(),[]);
+  const hunts=g.world.chart.marks.filter(m=>m.sea===0&&m.type==='hunt').slice(0,7);
+  g.ship.taken.push(...hunts.slice(0,6).map(m=>m.id));
+  assert.deepEqual(offers(),[]);
+  g.ship.taken.push(hunts[6].id);
+  const money=g.ship.bank;
+  order(g,'claim.1.silver');
+  assert.equal(g.ship.bank,money+8);
+  assert.deepEqual(resume(serializeGame(g)).ship.claimed,[0,1]);
+});
