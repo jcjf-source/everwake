@@ -2,7 +2,7 @@
 
 **Expansion design and implementation plan · Draft 1**
 
-**Current branch build** · The [campaign playtest guide](PLAYTEST.md) covers the rules and controls on `expansion-1`. The design below retains the original targets for comparison. The local campaign uses six regional chains, a fitting locker and seven hull classes. The public game still stops at the overlook.
+**Current branch build** · The [campaign playtest guide](PLAYTEST.md) covers the rules and controls on `expansion-1`. Sail directly on the overworld. The grid stays hidden at sea and reappears when you walk ashore. The local campaign uses six regional chains, a fitting locker and seven hull classes. The public game still stops at the overlook. The design below retains the original targets for comparison.
 
 The Stair-warden kneels. Beyond the stair, the wanderer follows a tunnel to a cliff overlooking a vast ocean. A ruined lighthouse stands above the harbour. Far below, something larger than a ship moves beneath the waves.
 
@@ -36,13 +36,15 @@ Explore the abandoned cottages, gather timber near the quay and wade out along t
 
 ### Campaign playtest
 
-Choose **Set sail** near the quay. Cast off, plot a course to an island or a sea hex and sail one leg at a time. Use **Look to sea** for a waterline view of the same crossing. Win a blockade, go ashore and walk to sites on the normal map. Secure four outposts and the fortress in each sea. Defeat its guardian at the fortress dock to open the next sea. See the [campaign guide](PLAYTEST.md) for refitting, convoys and mid-campaign saves.
+Choose **Set sail** near the quay. Tap nearby water to move or tap **Gull Rock** on the compass and choose **Sail**. Tap a new heading while under way, switch to **Run quiet** to slip past patrols, or tap the boat to stop. **Ship** opens the waterline view. **Chart** lets you plan a longer passage. Win a blockade, go ashore and walk to sites on the same map. Return to your vessel and **Cast off**.
+
+Secure four outposts and the fortress in each sea. Defeat its guardian at the fortress dock to open the next sea. See the [campaign guide](PLAYTEST.md) for refitting, convoys and mid-campaign saves.
 
 **Export campaign** at the dock or in the captain’s log before closing the preview tab. Load the file from **Menu → Import save** in another Reach preview.
 
 ### Skiff playtest
 
-Choose **Set sail → Log → Skiff trial** at the quay. The short trial loans you a seaworthy skiff with one fitting. Choose the trial again to resume the last order, including after a reload in the same tab. The trial keeps cargo, Wake and score separate from the campaign.
+Choose **Shipyard → Log → Skiff trial** at the quay. The short trial loans you a seaworthy skiff with one fitting. Choose the trial again to resume the last order, including after a reload in the same tab. The trial keeps cargo, Wake and score separate from the campaign.
 
 1. **Learn the stations.** Pick **Oak ribs → Gull Rock → Run downwind → Slip past**. On the default seed the first strike points at your guns. Try bracing or moving two lanes. On another run, take the hit and tap the flooded station. Compare the cost with **Damage control**.
 2. **Try a quiet crossing.** Fit barbed iron. Shift or turn so the dashed line from the bow meets the gold diamond, then fire the harpoon. At landfall, take treasure or gather timber to patch the skiff. Sail home to bank the cargo.
@@ -396,17 +398,19 @@ Run `npm run sim:coast -- 1000` to check all 7,000 beach approaches, connected l
 
 ### 3. Sailing (Medium–high)
 
-- [ ] Model the starting vessel
-- [ ] Implement sailing movement
-- [ ] Route across water
-- [ ] Dock at a coast
-- [ ] Disembark and reboard
-- [ ] Animate the ship
-- [ ] Track hull durability
-- [ ] Recover from shipwrecks
-- [ ] Keep track of the docked vessel and its cargo during the expedition
+- [x] Model the starting vessel
+- [x] Implement sailing movement
+- [x] Route across water
+- [x] Dock at a coast
+- [x] Disembark and reboard
+- [x] Animate the ship
+- [x] Track hull durability
+- [x] Recover from shipwrecks
+- [x] Keep track of the docked vessel and its cargo during the expedition
 
 **Exit check.** Sail to another island, explore on foot, return to the docked vessel and sail home in one session.
+
+In the local preview, `npm run check:sailing` tests the helm, course changes, interruptions and touch controls. `npm run check:fleet` visits Gull Rock, fights on land, reboards and returns to Lantern Isle to bank cargo.
 
 ### 4. Harbour and ship progression (Medium)
 

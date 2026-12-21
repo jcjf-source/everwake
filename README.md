@@ -34,11 +34,11 @@ node tools/serve.mjs 3000   # or choose a port
 # http://localhost:8080/tools/ lists every dev page and mockup under tools/
 ```
 
-**[The Drowned Reach campaign](docs/expansion1/PLAYTEST.md)** is playable locally on `expansion-1`. Run `npm run preview:reach` and open the link on this computer. Start at the quay past the Warden. Choose **Set sail → Cast off → Plot for Gull Rock**. Sail until the blockade intercepts you. Win, claim a fitting from **Prizes**, go ashore and use **Island** to walk to your first card battle.
+**[The Drowned Reach campaign](docs/expansion1/PLAYTEST.md)** is playable locally on `expansion-1`. Run `npm run preview:reach` and open the link on this computer. At the quay, choose **Set sail**. Tap nearby water to move, or tap **Gull Rock** on the compass and choose **Sail**. Tap another patch of water to steer under way. Defeat the blockade, claim a fitting from **Prizes**, go ashore and use **Island** to walk to your first card battle.
 
 **Before closing the tab, choose Export campaign** at a dock or in the ship’s **Log**. Refresh resumes in the same tab. Use **Menu → Import save** in a fresh preview to continue later. Ctrl+C stops the server. Each launch prints a new loopback link. The regular save stays separate. GitHub Pages and `npm start` keep the harbour closed.
 
-**Short skiff trial.** On Lantern Isle choose **Set sail → Log → Skiff trial → Oak ribs → Gull Rock → Run downwind → Slip past**. This [standalone encounter](docs/expansion1/DROWNED_REACH.md#skiff-playtest) uses its own score and replay. The [Shattered Coast chart](http://localhost:8080/tools/coast.html) served by `npm start` still shows the original seven islands.
+**Short skiff trial.** On Lantern Isle choose **Shipyard → Log → Skiff trial → Oak ribs → Gull Rock → Run downwind → Slip past**. This [standalone encounter](docs/expansion1/DROWNED_REACH.md#skiff-playtest) uses its own score and replay. The [Shattered Coast chart](http://localhost:8080/tools/coast.html) served by `npm start` still shows the original seven islands.
 
 **Any other static server works too**, for example:
 
@@ -67,8 +67,9 @@ npm run check:events         # the event panel and a ruins scene
 npm run check:descent        # finish the Warden fight, cross to the harbour, reload and return
 npm run check:preview        # verify the public lock and the tab-only playtest
 npm run check:voyage         # play a crossing, reload during combat and bank cargo in Chrome
-npm run check:fleet          # chart, blockade, fitting prize, land deck, spoils and reboarding
-npm run sim:fleet -- everwake all oaths --samples  # full campaign and late saves in shots/crew
+npm run check:sailing        # steer, pause and resume on the overworld in WebGL, tilt and flat views
+npm run check:fleet          # blockade, prize, land deck, reboarding and sailing home to bank cargo
+npm run sim:fleet -- everwake all oaths --overworld --samples  # map routes and late saves in shots/crew
 npm run check:fleet-late     # after generating samples, import a save and play through the finale
 npm run sim:naval -- 100     # compare three combat policies over 100 seeds per enemy
 npm run check:coast          # inspect the atlas and walk to the lighthouse on desktop, phone and the flat map
