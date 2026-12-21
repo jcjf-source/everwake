@@ -48,8 +48,8 @@ async function waitFor(fn, what, timeoutMs = 15000) {
   throw new Error(`Timed out waiting for ${what}`);
 }
 
-/** @param {{ serverPort?: number }} [opts] */
-export async function startSession({ serverPort = Number(process.env.EVERWAKE_PORT) || 8137 } = {}) {
+/** @param {{ serverPort?: number, chromeArgs?: string[] }} [opts] */
+export async function startSession({ serverPort = Number(process.env.EVERWAKE_PORT) || 8137, chromeArgs = [] } = {}) {
   const chromePath = CHROME_CANDIDATES.find((p) => existsSync(p));
   if (!chromePath) throw new Error('Chrome not found; set CHROME_PATH');
 
@@ -60,7 +60,7 @@ export async function startSession({ serverPort = Number(process.env.EVERWAKE_PO
   const profile = mkdtempSync(join(tmpdir(), 'everwake-chrome-'));
   const chrome = spawn(chromePath, [
     '--headless=new', '--mute-audio', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-    '--no-first-run', '--no-default-browser-check', '--window-size=1440,900', 'about:blank',
+    '--no-first-run', '--no-default-browser-check', '--window-size=1440,900', ...chromeArgs, 'about:blank',
   ], { stdio: 'ignore' });
   const port = await waitFor(() => readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim(), 'Chrome DevTools port');
   // Chrome can publish /json before the first page exists. An empty
