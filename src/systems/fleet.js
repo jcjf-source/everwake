@@ -359,7 +359,7 @@ export function fleetApply(game,a) {
     s.heading=1;
     s.trip++;
     s.crossing=0;
-    s.note='Tap nearby water to move. Tap farther away twice to sail. Tap an island to find its landing.';
+    s.note='Tap nearby water once. Tap farther water or land twice.';
   } else if (id==='land') {
     const place=shipHere(w,s);
     relocate(game,place.id);

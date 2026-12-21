@@ -4,6 +4,7 @@
  */
 import * as THREE from '../vendor/three.module.min.js';
 import { carvedBoats } from './carvedBoats.js';
+import { carvedContacts } from './carvedContacts.js';
 
 const PI = Math.PI;
 
@@ -193,6 +194,7 @@ export function carvedCoast({ part, C, box, cyl, cone, ico, torus, octa }) {
 
   return {
     ...carvedBoats({part,C,box,octa,beam,sheet}),
+    ...carvedContacts({part,C,box,cyl,ico,torus,beam,sheet}),
     'coast:quay': () => jetty(true), 'coast:pier': () => jetty(false), 'coast:skiff': skiff,
     'coast:lighthouse': lighthouse, 'coast:cottages': cottages, 'coast:palms': palms,
     'coast:coral': coral, 'coast:kelp': kelp, 'coast:arch': arch,

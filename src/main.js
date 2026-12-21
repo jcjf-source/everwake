@@ -1048,7 +1048,8 @@ async function boot() {
     if (!tilted) return camera.cameraToView(cam, width, height);
     const sp = spaceOf();
     // (Under ground the unknown is rock: it stands as high as the walls.)
-    return tilt.createTiltView(cam, width, height, tilt.makeHeightAt(sp.has, sp.tileAt, sp.memory, game.interior ? tilt.INSIDE_UNKNOWN_HEIGHT : undefined), sp.has);
+    const unknownHeight=game.interior ? tilt.INSIDE_UNKNOWN_HEIGHT : game.ship ? 0 : undefined;
+    return tilt.createTiltView(cam, width, height, tilt.makeHeightAt(sp.has, sp.tileAt, sp.memory,unknownHeight), sp.has);
   }
 
   // Larger-world pass: the token glides one hex at a time (render/motion.js). A move of one hex
@@ -1214,6 +1215,7 @@ async function boot() {
         ...(cave ? { inside: insideLight(), unknownHeight: tilt?.INSIDE_UNKNOWN_HEIGHT, lamp: insideLamp(), interiorScene: interiorScene(cave) } : {}),
       };
       if (game.ship && boatMotion) {
+        frame.horizon=boatView.horizon();
         frame.boat=boatMotion.vessel(game.ship,frame.playerMotion,sailing.maxHull(game.ship));
         if (frame.boat.aboard) {
           frame.player=null;
@@ -1223,6 +1225,7 @@ async function boot() {
       }
       if (gl) {
         Object.assign(frame, figureArt.mapFigures(frame, mapped));
+        if (frame.boat?.aboard) boatView.models(frame);
         // The terrain is filled a little past the screen's edge, so most repaints can keep its meshes (render/glTerrain.js).
         if (!cave) frame.wider = () => {
           const wide = visibleHexes(view, width, height, world.has, glArt.terrainPadding(view.size));
@@ -1978,6 +1981,7 @@ async function boot() {
     aheadOf();
     syncSpace();
     helm?.sync();
+    boatView?.scan(game);
     markInside();
     // The spoils of a fight just won, now that its scene has closed: nothing else opens until they are taken.
     spoilsPanel.flush();
@@ -2666,19 +2670,23 @@ async function boot() {
     if (!canSail() || document.querySelector('dialog[open]')) return;
     const run = (id,to) => act({type:'fleet',id,to}).ok;
     if (!game.ship && !run('commission')) return;
-    let ashore,course;
+    let ashore,course,plotted;
     const was=game.ship.shore;
     const planned=ui.preview?.destination;
     try {
       await reachAccess().voyage(world,qualityStorage,sfx,ambience,{
         game,run,sfx,exportSave,page,planned,
         walk(path) { ashore=path; },
+        plot(to) { plotted=to; },
         sail(to) { course=to; },
         closed() {
           centreNewMap();
           readoutText=game.ship.note;
           helm.sync();
-          if (atSea()) helm.restore(course ?? (was?null:planned) ?? game.ship.course);
+          if (atSea()) {
+            const preview=helm.restore(course ?? plotted ?? (was?null:planned) ?? game.ship.course);
+            if (preview && plotted && !course) readoutText=preview.detail;
+          }
           refresh();
           if (ashore) walkToShore(ashore);
           else if (course) helm.choose('go');

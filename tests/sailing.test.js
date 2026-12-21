@@ -8,6 +8,9 @@ import { hexNeighbors, hexDistance, hexEquals } from '../src/world/hex.js';
 import { fleetCheck } from '../src/systems/fleet.js';
 import { pace, plan, tap, actions, bearing } from '../src/ui/sailing.js';
 import { plan as navalOrders } from '../tools/sim/naval.mjs';
+import { sightings, placeSightings } from '../src/render/seaSights.js';
+import { vessel } from '../src/render/boatMotion.js';
+import { seaProjection } from '../src/render/boatView.js';
 
 const start=startAtHarbour('everwake');
 const turns=createTurnSystem();
@@ -28,6 +31,26 @@ function sail() {
 }
 const w=start.world;
 const gulls=mooring(w,'gulls');
+
+test('only discovered contacts appear and only visible contacts get waterline models',()=>{
+  const g=sail();
+  const marks=sightings(g);
+  assert.ok(marks.some(m=>m.type==='spring'));
+  assert.ok(marks.some(m=>m.type==='hunt'));
+  assert.ok(marks.every(m=>g.memory.isKnown(m.at)));
+  const {x,z}=vessel(g.ship,null,26);
+  const view={size:22,originX:500-22*x,originY:320-22*z};
+  const frame={width:1000,height:640,view,figures:[],boat:{x,z}};
+  const lifts=placeSightings(frame,marks,seaProjection(view));
+  assert.ok(lifts.size>0 && lifts.size===frame.figures.length);
+  assert.ok(frame.figures.every(m=>m.boat && m.key.startsWith('coast:')));
+  const memory={isKnown:()=>true,isVisible:()=>false};
+  assert.equal(placeSightings(frame,sightings({...g,memory}),seaProjection(view)).size,0);
+  assert.deepEqual(sightings({...g,ship:{...g.ship,shore:'harbour'}}),[]);
+  const target=marks.find(m=>m.type==='hunt');
+  g.ship.taken.push(target.id);
+  assert.ok(!sightings(g).some(m=>m.id===target.id));
+});
 
 test('tap a nearby water hex, preview a longer passage, confirm by tapping the island or its berth',()=>{
   const g=sail(), s=g.ship;

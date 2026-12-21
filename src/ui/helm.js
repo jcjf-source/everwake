@@ -40,7 +40,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   const dismiss=trail.querySelector('.trail__clear');
   const landDial=dial.title,landDismiss=dismiss.title;
   function clear() {
-    Object.assign(ui,{preview:null,selected:null,noWay:null,travelTarget:null,towards:null,hunt:null});
+    Object.assign(ui,{preview:null,passage:null,selected:null,noWay:null,travelTarget:null,towards:null,hunt:null});
   }
   function restore(to) {
     clear();
@@ -80,7 +80,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     const label=travel.active?target:ui.preview?.name ?? nameAt(g.world,s,at);
     const detail=travel.active ? travel.remaining.length+' nm left'
       : ui.preview ? 'Sail · '+ui.preview.path.length+' nm'
-      : 'Plot course · '+hexDistance(s.at,at)+' nm';
+      : 'Plot course · ~'+hexDistance(s.at,at)+' nm';
     dial.title=travel.active?'Centre on ship':(ui.preview?'Sail to ':'Plot course to ')+label;
     dismiss.title=travel.active?'Stop sailing':ui.preview?'Clear course':'Hide suggestions until next departure';
     dismiss.setAttribute('aria-label',dismiss.title);
@@ -103,6 +103,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
       && !act({type:'fleet',id:'course',to:preview.destination}).ok) return;
     target=preview.name;
     clear();
+    ui.passage=preview;
     resume();
     if (travel.redirect(preview.path)) {
       say(preview.detail);
@@ -140,7 +141,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
       resume();
       centre();
     } else if (before) restore(before);
-    say(s.note);
+    say(id==='rig' && ui.preview ? ui.preview.detail : s.note);
     sound(id==='cast'?'setOut':id==='land'?'arrive':id==='kit'?'craft':'choose');
     refresh();
     if (s.battle || s.dive) showFleet();
@@ -176,7 +177,10 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   function event(e) {
     const {ship:s,world:w}=current();
     if (e.type==='step') {
-      say(target+' · '+(e.total-e.done)+' nm left · '+(s.storm?'Squall':w.terrainAt(s.at).name));
+      const {warning,stopIn,stormIn}=ui.passage;
+      const weather=s.storm?'Squall':stormIn>e.done?'Squall in '+(stormIn-e.done)+' nm':w.terrainAt(s.at).name;
+      const alert=warning ? warning+' in '+(stopIn-e.done)+' nm' : 'Tap water to steer';
+      say(alert+' · '+weather);
     } else if (e.type==='blocked') {
       clear();
       say('No passage. Choose a different heading.');

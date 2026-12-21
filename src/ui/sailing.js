@@ -45,7 +45,8 @@ export function plan(game,to,route=null) {
   const detail=[name,(path.length-1)+' nm',
     warning && warning!==name ? warning+' in '+forecast.length+' nm' : null,
     forecast.some(step=>step.storm)?'Squall':null].filter(Boolean).join(' · ');
-  return {destination,path:path.slice(1),name,detail,intercept:danger?at:null};
+  return {destination,path:path.slice(1),name,detail,intercept:danger?at:null,
+    warning,stopIn:forecast.length,stormIn:forecast.findIndex(step=>step.storm)+1};
 }
 
 export function tap(game,h,preview,travelling,inspect=false) {
@@ -110,7 +111,7 @@ export function actions(game,preview,travelling) {
   const menu=fleetOrders(game).filter(o=>!o.disabled);
   const nearby=menu.filter(o=>o.id==='defend' || o.id==='recover' || o.id.startsWith('mark.') || o.id==='land');
   for (const o of nearby.slice(0,2)) {
-    const label=o.id==='land'?o.hint:o.id==='defend'?'Tender':o.id==='recover'?o.hint:'';
+    const label=o.id==='defend'?'Tender':['land','recover'].includes(o.id) || o.label==='Hunt'?o.hint:'';
     add(o.id,o.label,label,o.id==='land'?'land':'contact');
   }
   if (seaPrize(s)) add('prizes','Prizes','','prizes');

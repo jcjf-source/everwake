@@ -1,12 +1,14 @@
 /** Waterline bearings on the overworld. Routes are smooth ribbons and
  * each contact is picked at the same projected point where it is drawn. */
 import { hexDistance, hexEquals } from '../world/hex.js';
-import { availableMarks, cleared, unlocked } from '../world/seaChart.js';
+import { cleared, unlocked } from '../world/seaChart.js';
+import { patrolRange } from '../world/seaWeather.js';
+import { createNoise2D, fbm } from '../world/noise.js';
 import { BASE_HEX_SIZE } from './camera.js';
 import { project } from './tiltView.js';
 import { createBoatWake, drawSailboat } from './boatWake.js';
 import { drawCourse } from './seaCourse.js';
-import { markName } from '../systems/fleet.js';
+import { placeSightings, sightings } from './seaSights.js';
 
 const tau=2*Math.PI, gold='#ffdc8f',mint='#9ff5dd',red='#ff9278';
 const emblems={
@@ -33,9 +35,37 @@ export function seaProjection(view) {
   return (x,z,y=0)=>({x:view.originX+x*view.size,y:view.originY+(z-y*.92)*view.size});
 }
 
+/** Use the overworld's painted backdrop path for the fog at sea. Wide
+ * banks of mist replace the row of empty slabs beyond the visible water.
+ * This texture has no access to the map or to the campaign's random state. */
+function seaMist() {
+  const image=document.createElement('canvas');
+  const w=image.width=288,h=image.height=192;
+  const ctx=image.getContext('2d');
+  const pixels=ctx.createImageData(w,h);
+  const noise=createNoise2D(197);
+  for(let y=0;y<h;y++) for (let x=0;x<w;x++) {
+    const u=x/w,v=y/h;
+    const bank=fbm(noise,u*3.6,v*8+.23);
+    const light=(1-v)**1.5*(.56+.44*Math.sin(Math.PI*u))+.3*bank;
+    const i=4*(y*w+x);
+    pixels.data[i]=7+light*56;
+    pixels.data[i+1]=25+light*70;
+    pixels.data[i+2]=39+light*69;
+    pixels.data[i+3]=255;
+  }
+  ctx.putImageData(pixels,0,0);
+  return image;
+}
+
 export function createBoatView() {
   let hits=[];
+  let marks=[];
+  let haze;
+  const horizon=()=>haze??=seaMist();
   const foam=createBoatWake();
+  function scan(game) { marks=sightings(game); }
+  function models(frame) { frame.lifts=placeSightings(frame,marks,seaProjection(frame.view)); }
   function pick(point) {
     return hits.find(h=>Math.abs(point.x-h.x)<h.w && Math.abs(point.y-h.y)<h.h)?.at;
   }
@@ -61,9 +91,13 @@ export function createBoatView() {
       ctx.strokeText(text,p.x,p.y);ctx.fillText(text,p.x,p.y);
       hits.push({...p,w:ctx.measureText(text).width/2+3,h:10,at:h});
     }
-    function mark(h,kind,text,focus=false) {
-      const p=pos(h);
-      if (!onScreen(p) || nearBoat(p)) return;
+    function mark(h,kind,text,focus=false,lift=0) {
+      const base=pos(h);
+      const p={x:base.x,y:base.y-lift};
+      if (!onScreen(base) || nearBoat(base) || !onScreen(p)) return;
+      if (lift) {
+        hits.push({x:p.x,y:base.y-lift/2,w:size*.63,h:lift/2+4,at:h});
+      }
       const [path,colour]=emblems[kind];
       ctx.save();ctx.translate(p.x,p.y);ctx.scale(scale,scale);
       if (focus) ring(ctx,{x:0,y:0},16,gold);
@@ -76,8 +110,26 @@ export function createBoatView() {
         label({x:p.x,y:p.y-21*scale},text,colour,h);
     }
     if (boat.aboard) {
-      const selected=ui.preview;
+      const selected=ui.preview ?? ui.passage;
       const path=route?.path ?? [];
+      // Outline a nearby patrol's current reach while inspecting or
+      // plotting. The red stop on the route also accounts for future Wake.
+      const reach=patrolRange(s,s.wake);
+      if (reach) for(const m of marks) {
+        if (m.type!=='hunt' || !m.visible || (!path.length && !same(m.at,ui.hovered))) continue;
+        const radius=Math.sqrt(3)*(reach+.36);
+        ctx.beginPath();
+        for (let i=0;i<=40;i++) {
+          const angle=tau*i/40;
+          const p=at(m.x+Math.cos(angle)*radius,m.z+Math.sin(angle)*radius);
+          if (!i) ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
+        }
+        ctx.fillStyle='#bc302717';
+        ctx.fill();
+        ctx.strokeStyle='#ff9777ae';
+        ctx.lineWidth=1.5;
+        ctx.setLineDash([4,6]);ctx.stroke();ctx.setLineDash([]);
+      }
       if (path.length) {
         const points=[craft,...path.map(pos)];
         const split=path.findIndex(h=>same(h,selected?.intercept))+1;
@@ -104,11 +156,10 @@ export function createBoatView() {
         }
         if (open && (s.taken.includes(island.id) || island.id==='harbour')) mark(landing,'port',labelled?'':island.name);
       }
-      for(const m of availableMarks(w,s)) {
-        if (!memory.isKnown(m.at)) continue;
-        mark(m.at,m.type,markName(m),s.bounty===m.id || same(m.at,selected?.destination));
+      for(const m of marks) {
+        const focus=m.id==='lost' || s.bounty===m.id || same(m.at,selected?.destination);
+        mark(m.at,m.type,m.label,focus,frame.lifts?.get(m.id));
       }
-      if (s.flotsam) mark(s.flotsam.at,'wreck','Lost cargo',true);
       // Under way the hull can be behind its last committed position.
       // Tapping the visible boat still stops it, even on a tight turn.
       if (route?.mode==='travel') {
@@ -120,5 +171,5 @@ export function createBoatView() {
     ctx.restore();
     return tick;
   }
-  return {pick,draw};
+  return {pick,draw,scan,models,horizon};
 }

@@ -5,6 +5,9 @@ import { plan } from '../sim/naval.mjs';
 import '../previewReach.js';
 import { parseSave } from '../../src/systems/persistence.js';
 import { battleChoice } from '../sim/policy.mjs';
+import { createCamera, centerOnHex, MIN_ZOOM } from '../../src/render/camera.js';
+import { panByTilt,createTiltView } from '../../src/render/tiltView.js';
+import { hexToScreen } from '../../src/render/gridView.js';
 
 const s = await startSession();
 const { server, url } = await startReachPreview();
@@ -26,6 +29,47 @@ async function open() {
 async function reload() {
   await s.send('Page.navigate',{url:'about:blank'});
   await s.send('Page.navigate',{url});
+}
+
+async function sailHome() {
+  const before=(await data()).ship;
+  assert.equal(before.shore,null);
+  assert.ok(before.cargo>0);
+  if (!before.quiet) await click('#home-estimate');
+  // Drag west, then tap the actual island from a distance. Neither
+  // an atlas selection nor an order in the ship dialog is needed.
+  for(let i=0;i<9 && !await s.ev("document.querySelector('#zoom-out').disabled");i++)
+    await click('#zoom-out');
+  assert.ok(await s.ev("document.querySelector('#zoom-out').disabled"));
+  await click('#recenter');
+  const view=VIEWPORTS[0];
+  const cam=centerOnHex(createCamera({zoom:MIN_ZOOM}),before.at);
+  const dx=480;
+  await s.mouse('mousePressed',332,380,{clickCount:1});
+  for(let i=1;i<=6;i++) await s.mouse('mouseMoved',332+i*dx/6,380,{buttons:1});
+  await s.mouse('mouseReleased',332+dx,380,{clickCount:1});
+  await s.frame();
+  const loaded=parseSave(await s.ev("sessionStorage.getItem('everwake.save')"));
+  assert.ok(loaded.ok,loaded.error);
+  const home=loaded.game.world.islands.find(i=>i.id==='harbour');
+  const p=hexToScreen(createTiltView(panByTilt(cam,dx,0),view.w,view.h),home.centre);
+  await s.tap(p.x,p.y,false);
+  await wait("!!document.querySelector('.hud-button--sail-route')");
+  assert.match(await s.ev("document.querySelector('#trail strong').textContent"),/Lantern Isle/);
+  assert.equal((await data()).ship.miles,before.miles);
+  await shot('home-course');
+  await click('.hud-button--sail-route');
+  await wait("!!document.querySelector('.hud-button--land') && !document.querySelector('dialog[open]')");
+  await shot('off-lantern');
+  await click('.hud-button--land');
+  await wait("!document.querySelector('#app[data-at-sea]') && !!document.querySelector('.hud-button--cast')");
+  const after=(await data()).ship;
+  assert.equal(after.shore,'harbour');
+  assert.equal(after.cargo,0);
+  assert.equal(after.bank,before.bank+before.cargo);
+  assert.deepEqual(after.slots,before.slots);
+  assert.ok(after.miles>before.miles);
+  await shot('returned');
 }
 
 // The normal land UI owns its cooldowns, targeting and card animation.
@@ -115,6 +159,12 @@ try {
   await shot('ports');
   await click('[data-dest=gulls]');
   await shot('course');
+  await click('#voyage header [data-close]');
+  await wait("!document.querySelector('dialog[open]') && !!document.querySelector('.hud-button--sail-route')");
+  assert.equal((await data()).ship.miles,0);
+  assert.equal(await s.ev("document.querySelector('#trail strong').textContent"),'Gull Rock');
+  await click('[data-helm=deck]');
+  await wait("!!document.querySelector('#voyage [data-sail]')");
   await order('rig');
   assert.equal((await data()).ship.quiet,true);
   await shot('quiet');
@@ -152,7 +202,10 @@ try {
   await order('claim.0.double.oak');
   assert.deepEqual((await data()).ship.slots,['double','mist']);
   assert.equal((await data()).ship.hull,20);
-  await order('land');
+  await click('#voyage header [data-close]');
+  await wait("!document.querySelector('dialog[open]') && !!document.querySelector('.hud-button--land')");
+  await shot('moored');
+  await click('.hud-button--land');
   await shot('beach');
   await open();
   await shot('island');
@@ -189,8 +242,11 @@ try {
   await click('.voyage-time summary');
   await shot('time');
   assert.match(await s.ev("document.querySelector('.voyage-time').innerText"),/Land combat/);
+  await click('#voyage header [data-close]');
+  await wait("!document.querySelector('dialog[open]')");
+  await sailHome();
   assert.deepEqual(s.logs.filter(l=>/^(EXC|error|LOG error)/.test(l)),[]);
-  console.log('Shipyard, sailing, blockade, prize, landing, walking, deck victory, spoils, reboarding and both reloads passed.');
+  console.log('Shipyard, sailing, blockade, prize, landing, walking, deck victory, spoils, reboarding, both reloads and sailing home to bank cargo passed.');
 } catch(e) {
   console.log(await s.ev("document.body.innerText.slice(-1100)"));
   await shot('error');

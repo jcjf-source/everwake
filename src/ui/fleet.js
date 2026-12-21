@@ -51,6 +51,7 @@ export function fleetPanel(dialog,options,show) {
     ask='';
     dest=at;
     route=seaPath(w,s,at);
+    if (route?.length>1) options.plot(at);
     prompt=route ? '' : 'No passage. Reefs, the rim and the abyss block your ship.';
     if (frame) {mode='deck';zoomAfter=true;}
     show();
