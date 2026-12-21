@@ -36,6 +36,8 @@ node tools/serve.mjs 3000   # or choose a port
 
 **Local harbour playtest.** Run `npm run preview:reach` and open the link it prints on this computer. It starts at the quay, past the Warden and the stair. Refresh to resume in the same tab. Closing the tab ends that playthrough. Press Ctrl+C in the terminal to stop the server. Every launch creates a new loopback link. The regular save stays separate. GitHub Pages and `npm start` keep the harbour closed.
 
+**Skiff combat.** At the quay choose **Set sail → Oak ribs → Gull Rock → Run downwind → Slip past**. Try lining the bow up with the gold diamond. Then fire a broadside and see what follows you home. **Guide** explains the stations. **Pause** returns to Lantern Isle and **Set sail** resumes the voyage. For the harder run, bring the crown back from the Sunken Crown. See the [playtest notes](docs/expansion1/DROWNED_REACH.md#skiff-playtest).
+
 For an overview, run `npm start` and open the [Shattered Coast chart](http://localhost:8080/tools/coast.html) to inspect all seven islands without changing a save. Sailing is still in development.
 
 **Any other static server works too**, for example:
@@ -64,6 +66,8 @@ npm run check:loading        # files that fail with a 503 while the game loads
 npm run check:events         # the event panel and a ruins scene
 npm run check:descent        # finish the Warden fight, cross to the harbour, reload and return
 npm run check:preview        # verify the public lock and the tab-only playtest
+npm run check:voyage         # play a crossing, reload during combat and bank cargo in Chrome
+npm run sim:naval -- 100     # compare three combat policies over 100 seeds per enemy
 npm run check:coast          # inspect the atlas and walk to the lighthouse on desktop, phone and the flat map
 npm run check:wildsongs -- --journey          # follow a call through fog, play all six wonders and sing
 npm run check:wildsongs -- --second --reload  # the six harder versions, saving and reopening each

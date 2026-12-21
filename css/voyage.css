@@ -68,10 +68,19 @@
 #voyage [data-order=end] { color: #22180d; background: #e1b574; font-weight: 700; border-color: #ffdc9e; }
 #voyage [data-order=end]:hover { color: white; }
 #voyage [role=status] { margin: .5em 0 .78em; color: #e0e9e9; }
+.sea-warning { color: var(--gold); margin-inline-start: .7em; }
+#voyage[data-wake=Close] .sea-warning { color: #ffab80; }
+#voyage[data-wake=Close] :is([data-order=guns],[data-order=chain]):enabled {
+  border-color: #d27750; background: linear-gradient(#592f27,#321f20);
+}
 .sea-orders { display: grid; grid-template-columns: repeat(var(--cols),1fr); gap: 6px; }
 #voyage .sea-orders button { min-height: 57px; padding: 6px 3px; }
 .sea-orders small { display: block; color: #c2d6db; font-size: .91em; }
-.sea-orders b { color: var(--gold); padding-left: .6em; }
+.sea-orders b {
+  display: inline-grid; place-items: center; border: 1px solid #b59259;
+  margin-left: .52em; color: var(--gold); background: #161d20;
+  border-radius: 50%; width: 1.48em; height: 1.48em; font-size: .9em;
+}
 .sea-orders :is([data-order=guns],[data-order=chain],[data-order=wreck]) small { color: #ffb296; }
 #voyage section { position: absolute; inset: 0; background: #09161efa; padding: 6vh max(24px,(100% - 620px)/2); overflow-y: auto; font-size: 1.12em; }
 @media (max-width: 650px) {
@@ -82,7 +91,7 @@
   #voyage button { padding-inline: 8px; }
   .sea-orders { gap: 4px; }
   .sea-orders small { font-size: 11px; }
-  .sea-orders b { padding-left: .32em; }
+  .sea-orders b { margin-left: .24em; }
   #voyage .sea-deck > * { font-size: 10px; flex-direction: column; padding: 3px 0; }
   .sea-context { font-size: 1em; }
   #voyage [role=status] { font-size: 12px; min-height: 2.8em; }

@@ -92,7 +92,8 @@ export function voyageOrders(world, s) {
         choice('take', s.port === 'crown' ? 'Take the crown' : 'Load treasure', '+4 cargo · Loud'),
         choice('patch', 'Scavenge timber', 'Quiet · +6 hull & repair'),
       ];
-      return [choice('walk', s.looted ? 'Back to skiff' : 'Walk inland', (path.length - 1) + ' hexes'),
+      if (s.looted) return [choice('walk', 'Back to skiff', (path.length - 1) + ' hexes')];
+      return [choice('walk','Walk inland',(path.length - 1) + ' hexes'),
         choice('board', 'Return aboard', 'Leave this island')];
     }
     case 'report': return [choice('again', 'Refit skiff', 'Begin another voyage')];

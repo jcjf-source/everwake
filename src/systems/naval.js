@@ -47,7 +47,7 @@ export function orders(ship) {
   if (!b) return [];
   if (b.breach) return [
     { id: 'cut', label: 'Cut cargo', hint: 'Lose all cargo and escape', cost: 0, disabled: !ship.cargo },
-    { id: 'dive', label: 'Run the gauntlet', hint: 'Lose 6 hull and escape', cost: 0 },
+    { id: 'dive', label: 'Run the gauntlet', hint: ship.hull > 6 ? 'Lose 6 hull and escape' : 'Lethal · lose skiff and cargo', cost: 0 },
   ];
   const [helm, guns, bow] = ship.damage;
   const tip = lanes(b)[2];

@@ -79,6 +79,29 @@ export function shipArt(c,t,kind,damaged) {
 }
 
 export function monsterArt(c,t,kind) {
+  if (kind === 'leviathan') {
+    // One great whale-like head. The dorsal spikes break the horizon
+    // before the pale lower jaw and its baleen clear the surface.
+    paint(c,'M-148 1 L-137 -43 L-125 -22 L-114 -68 L-94 -42 L-79 -105 L-63 -78 L-39 -150 L-16 -94 L19 -125 L47 -77 L77 -93 L95 -45 L128 -61 L143 0Z',
+      fade(c,-120,0,'#244758','#061421'),'#091322',3);
+    paint(c,'M-139 0 Q-125 -106 0 -109 Q125 -106 139 0Z',
+      fade(c,-109,-3,'#255264','#081523'),ink,3);
+    paint(c,'M-112 -4 Q0 -120 112 -4 Q0 9 -112 -4Z','#050b14','#4f8590',4);
+    for (let i=-11;i<=11;i++) {
+      c.save();
+      c.translate(i*9,-58+i*i*.405);
+      c.scale(1,(1-i*i/130)*(.98+.13*cos(i*13+t)));
+      paint(c,'M-4 0 L0 43 L4 0Z',fade(c,0,42,'#a2e1d0','#376778'));
+      c.restore();
+    }
+    for (const side of [-1,1]) for (let i=0;i<3;i++) {
+      const x = side*(80+i*13), y = -53+i*9;
+      dot(c,x,y,9-i,ink);
+      dot(c,x,y,6-i,'#67ffff');
+      dot(c,x,y,3-i*.6,'#edfffe');
+    }
+    return;
+  }
   const kraken = kind === 'kraken', eel = kind === 'eel';
   const skin = kraken ? '#8b496b' : eel ? '#3596aa' : '#3b695f';
   const edge = eel ? '#99fcff' : '#e79a64';

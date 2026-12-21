@@ -30,7 +30,20 @@ Press **Walk on**, tap the path or press **W** to start and pause. The game save
 
 Explore the abandoned cottages, gather timber near the quay and wade out along the pier to see the damaged skiff. Walk to the ruined lighthouse for a wider view of the reefs and open water. **Map → Sites** lists discovered landmarks and **Map → Islands** lists the islands you have mapped.
 
-**Back to the pass** on the Wake bar works anywhere on Lantern Isle. To revisit, descend and choose **Continue to the harbour** at the overlook in the playtest. Both crossings are free and keep the same expedition. The next visit resumes where you left the island. Repairing the skiff and sailing to the other islands come later.
+**Back to the pass** on the Wake bar works anywhere on Lantern Isle. To revisit, descend and choose **Continue to the harbour** at the overlook in the playtest. Both crossings are free and keep the same expedition. The next visit resumes where you left the island.
+
+### Skiff playtest
+
+Choose **Set sail** within two hexes of the quay. The prototype loans you a seaworthy skiff with one fitting. **Pause** returns to the island. **Set sail** resumes the last order, including after a reload in the same tab. The game keeps voyage cargo, Wake and score separate from the expedition on foot.
+
+1. **Learn the stations.** Pick **Oak ribs → Gull Rock → Run downwind → Slip past**. On the default seed the first strike points at your guns. Try bracing or moving two lanes. On another run, take the hit and tap the flooded station. Compare the cost with **Damage control**.
+2. **Try a quiet crossing.** Fit barbed iron. Shift or turn so the dashed line from the bow meets the gold diamond, then fire the harpoon. At landfall, take treasure or gather timber to patch the skiff. Sail home to bank the cargo.
+3. **Push your luck.** Flank the Crown Kraken, salvage the wreck and try a broadside. Flanking denies the enemy its opening attack. Watch the Wake before firing again. If the Leviathan takes the fight, decide whether your cargo is worth six hull.
+4. **Bring the crown home.** Beat the Kraken, go ashore and follow the route to the arch. Take the crown and get it back to Lantern Isle. Keep enough hull for pursuit.
+
+The crossings and shore walks follow plotted hex routes between fixed points. The skiff, crews and monsters use temporary illustrations. Free steering, full island exploration, permanent upgrades and the final Leviathan fight remain outside this slice. For this trial the station rules below take precedence over the proposed naval cards. Land combat is unchanged.
+
+**Questions for a playtest.** Can you predict damage before ending the round? Does turning feel useful compared with shifting? When did you decide to stop using powder? Does the horizon carry a sense of scale while still letting you read the lanes in a squall?
 
 Run `npm start` and open [the descent preview](http://localhost:8080/tools/descent.html) or [the unobstructed overlook](http://localhost:8080/tools/descent.html#overlook) to try the scenery without changing a save. Run `npm run check:descent` to test both crossings in headless Chrome. After changing the scene, run `node tools/browser/bake-descent.mjs` to refresh the still views for devices without WebGL 2.
 
@@ -175,6 +188,10 @@ Vary detection and movement. Creatures may circle, follow silently below the sur
 ## 8. Naval combat
 
 See [Naval combat ideas](combat_ideas.md) for alternative designs to try during playtesting.
+
+**Current trial.** Spend four crew each round across three physical stations on a seven-lane track. The enemy locks its lanes before you move. A snare doubles helm costs, flooding disables both powder weapons and leaks one hull per round, and a broken bow prevents harpooning. A station costs one crew to mend. Two crew clear all faults and restore two hull. Brace absorbs three damage from the helm towards the bow. Chain shot interrupts a salvo. A broadside hits each overlapping lane. Both powder weapons roll noise and can provoke a breach immediately, even on a finishing shot. The voyage carries damage and Wake between fights.
+
+**Original card proposal for comparison**
 
 Keep the wanderer's deck, techniques, equipment and relics. Installed components make additional cards available aboard ship. Give the vessel its own hull health and show whether each enemy intends to attack the vessel or the wanderer. Keep intents and both health pools readable in the existing battle interface.
 

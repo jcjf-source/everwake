@@ -67,9 +67,35 @@ try {
   assert.equal(await phase(),'report');
   assert.match(await status(),/Banked 6/);
   await click('again');
-  for (const id of ['barb','crown','flank','wreck']) await click(id);
+  await s.setViewport({...VIEWPORTS[2],dpr:2});
+  for (const id of ['barb','crown']) await tap(id);
+  await shot('phone-chart');
+  for (const id of ['flank','wreck']) await tap(id);
   await shot('kraken');
   assert.equal(await phase(),'battle');
+  await tap('guns');
+  assert.match(await status(),/Powder risks a breach/);
+  await shot('close');
+  await tap('end');
+  await tap('guns');
+  assert.match(await status(),/Leviathan/);
+  await shot('breach');
+  await tap('cut');
+  assert.equal(await phase(),'report');
+  assert.match(await status(),/Banked 0/);
+  assert.ok(await s.click('#voyage [data-close]'));
+  await s.ev(`(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(name,...args) {
+      if (name === 'webgl2' && this.closest('#voyage')) return null;
+      return original.call(this,name,...args);
+    };
+  })()`);
+  assert.ok(await s.click('.hud-button--sail'));
+  assert.ok(await wait("!!document.querySelector('#voyage[open] [data-order]')"));
+  await tap('again');
+  await shot('canvas-sea');
+  assert.equal(await phase(),'dock');
   assert.deepEqual(s.logs.filter(l=>/^(EXC|error|LOG error)/.test(l)),[]);
   console.log('Desktop, touch, saved combat, landfall, banking and a second voyage passed.');
 } finally {

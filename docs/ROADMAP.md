@@ -270,6 +270,8 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 
 - [x] The first guardian (2026-11-30): the pass at the middle of the north-east edge, its stair, the Stair-warden and its scene, the Warden's Seal.
 - [x] Walk the cliff stair to the Drowned Reach overlook (2026-12-21). The open pass can be revisited on later expeditions and in existing saves. The walk ends above the sea.
+- [x] [Skiff playtest](expansion1/DROWNED_REACH.md#skiff-playtest) on `expansion-1` (2026-12-21). Chart a crossing, fight with four crew on seven lanes, land and bank the haul. The local preview has two sea states and five opponents.
+- [ ] Playtest the skiff on physical phones. Can players read which stations will break, weigh a loud finish against pursuit and recover from a bad salvo?
 - [x] The goal told on a new world (2026-12-06): "You must defeat the Stair-warden", as a title over the map and in the readout, once per world
 - [x] The keepers of the stair's seals (2026-12-12): three minibosses, each in a fallen keep known from the first day, each with a very large pool of health and one kind of harm that goes through it quickly (plain blows, Bleed, spells and Burn). Two of the three must fall before the Stair-warden can be fought; the third leaves it a fifth short of its health. Numbers from the battle lab only (`npm run sim:battles -- --keepers`)
 - [ ] Play the keepers by hand on a phone: is each weakness read from its chip and its first turns? Is the wrong deck slow, and not shut out?

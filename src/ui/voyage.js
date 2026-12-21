@@ -109,7 +109,7 @@ export function openVoyage(world, storage, sfx, ambience) {
       <p>Bring the Sunken Crown back to Lantern Isle. Each landfall gives you a choice between treasure and repairs. Only cargo brought home scores.</p>
       <p>Spend four crew per round. Shift or turn to line up the bow with the gold diamond for a double hit. Broadside hits each overlapping lane. Each weapon fires once a round.</p>
       <p>Red lanes strike when you end the round. Brace absorbs three damage, starting at the helm. A snared helm doubles shift costs. Flooding shuts down guns and costs one hull each round. A broken bow stops harpoons.</p>
-    <p>Tap a damaged station to mend it for one crew. Damage control clears all faults and restores two hull. Chain shot cancels the enemy salvo. Break off with four crew to escape empty-handed.</p>
+      <p>Tap a damaged station to mend it for one crew. Damage control clears all faults and restores two hull. Chain shot cancels the enemy salvo. Break off with four crew to escape empty-handed.</p>
       <p>Powder stirs the Wake. At Close, expect pursuit. Another blast may call the Leviathan, even on a killing blow. Storms and deep water carry sound farther.</p>
       <button data-help>Back aboard</button></section>`;
   document.body.append(dialog);
@@ -122,8 +122,9 @@ export function openVoyage(world, storage, sfx, ambience) {
     dialog.dataset.phase = s.phase;
     ambience.set({ weather: s.storm || s.wake >= 70 ? 'storm' : 'coast' });
     const stage = wakeWord(s.wake);
-    get('.sea-stats').innerHTML = `<span>Hull <b>${s.hull}/${maxHull(s)}</b></span>
-      <span>Cargo <b>${s.cargo}</b></span><span class="${s.wake >= 70 ? 'alert' : ''}">Wake <b>${stage}</b></span>`;
+    dialog.dataset.wake = stage;
+    get('.sea-stats').innerHTML = `<span class="${s.hull <= 6 ? 'alert' : ''}">Hull <b>${s.hull}/${maxHull(s)}</b></span>
+      <span>Cargo <b>${s.cargo}${s.crown && s.cargo ? ' ♛' : ''}</b></span><span class="${s.wake >= 70 ? 'alert' : ''}">Wake <b>${stage}</b></span>`;
     const foe = fighting ? FOES[b.kind] : null;
     const subtitle = fighting ? 'Round '+b.round+' · '+foe.attack+' · ◆ '+foe.weak
       : 'The Shattered Coast · '+(s.storm ? 'Squall' : 'Fair wind');
@@ -137,6 +138,10 @@ export function openVoyage(world, storage, sfx, ambience) {
          <button data-order="end">End round</button>`
       : `<strong>Voyage ${s.trip}</strong><span>Banked ${s.bank} · Crowns ${s.victories}</span>`;
     get('[role=status]').textContent = s.note;
+    if (fighting) {
+      const warning = stage === 'Close' ? 'Powder risks a breach' : stage === 'Stirred' ? 'Something stirs below' : '';
+      if (warning) get('[role=status]').insertAdjacentHTML('beforeend','<b class="sea-warning">'+warning+'</b>');
+    }
     get('.sea-orders').innerHTML = menu.filter(o=>o.id !== 'end').map(button).join('');
     get('.sea-orders').style.setProperty('--cols',Math.min(3,menu.length));
     get('[data-close]').textContent = ['dock','report'].includes(s.phase) ? 'Leave' : 'Pause';
@@ -147,22 +152,38 @@ export function openVoyage(world, storage, sfx, ambience) {
     if (!el) return;
     if (el.hasAttribute('data-close')) return dialog.close();
     if (el.hasAttribute('data-help')) {
-      get('section').hidden = !get('section').hidden;
+      const up = get('section').hidden;
+      get('section').hidden = !up;
+      for (const node of dialog.querySelectorAll('header,.sea-scene,footer')) node.inert = up;
+      get(up ? 'section button' : 'header [data-help]').focus();
       return;
     }
     const id = el.dataset.order;
     const lost = id === 'end' && incoming(s).loss;
+    const attack = id === 'end' && s.battle.targets.length && s.battle.kind;
+    const stage = wakeWord(s.wake);
     view.order(id);
     const result = command(world,s,id);
     if (!result) return;
     log.push(id);
     memory.set(key,log);
     try { storage?.setItem(key,JSON.stringify(log)); } catch { /* still resumable until reload */ }
-    sfx.play(lost ? 'heavyHurt' : sounds[id] ?? 'choose');
+    if (attack) {
+      sfx.play(({eel:'lightning',kraken:'lash',ghost:'arcane',reef:'roar',corsair:'heavy'})[attack]);
+      sfx.play(lost ? 'heavyHurt' : 'guarded',270);
+    } else sfx.play(sounds[id] ?? 'choose');
+    if (id === 'guns') sfx.play('hammerFall',130);
+    if (stage !== 'Close' && wakeWord(s.wake) === 'Close') sfx.play('dread',320);
     if (result.outcome === 'won') sfx.play('win',280);
     if (s.battle?.breach) sfx.play('roar',220);
     show();
-    if (e.detail === 0) get('button[data-order="'+id+'"]:enabled')?.focus();
+    if (e.detail === 0) (get('button[data-order="'+id+'"]:enabled') ?? get('.sea-orders button:enabled') ?? get('[data-order=end]'))?.focus();
+  });
+  dialog.addEventListener('cancel',e => {
+    if (!get('section').hidden) {
+      e.preventDefault();
+      get('section button').click();
+    }
   });
   dialog.addEventListener('close',() => { ambience.set({weather:'coast'}); view.close(); dialog.remove(); }, { once:true });
 }

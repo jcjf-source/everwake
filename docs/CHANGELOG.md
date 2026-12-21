@@ -11,6 +11,9 @@ This file records notable project changes, newest first. There are no releases y
 
 ### The Drowned Reach
 
+- In the local playtest, use **Set sail** near the quay. Fit out the skiff, choose a direct or flanking route and decide whether to salvage a wreck. Fight on rolling water, land for repairs or treasure and get the cargo back to Lantern Isle.
+- Shift or turn across seven lanes. Four crew can work the helm, fire weapons, brace and mend damaged stations. Powder carries across the water. The Leviathan can take your quarry before you collect the spoils.
+
 - Once the Stair-warden falls, take the winding stair through the cliff. From the ledge you can watch waves break against the lighthouse and follow three chains into the whirlpool.
 - The main menu theme, *Awakening of the Deep*, returns as you descend and continues while you look out over the sea.
 - The walk saves at each landing. You can return to the pass or go home safely from the overlook. To visit again, track **The Drowned Reach** in **Map → Journey**. This also works in worlds where you already defeated the Warden.

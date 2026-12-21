@@ -49,6 +49,54 @@ function impact(c,x,y,r,p,hot) {
   c.restore();
 }
 
+function volley(c,fx,px,h,step,age) {
+  const p = cap(age*3.6);
+  const y = h*(fx.returning ? .4+.4*p : .8-.4*p);
+  const fade = cap((age-.278)*2.2);
+  const r = Math.min(step,h*.23);
+  c.save();
+  c.globalAlpha = 1-fade;
+  if (fx.kind === 'kraken') {
+    c.beginPath();
+    c.moveTo(px,.37*h);
+    c.bezierCurveTo(px+r*.7,h*.53,px-r*.54,y-.14*h,px,y);
+    c.lineCap = 'round';
+    for (const [colour,width] of [['#281528',.25],['#963c5f',.21],['#ffb786',.044]]) {
+      c.strokeStyle = colour;
+      c.lineWidth = width*r;
+      c.stroke();
+    }
+  } else if (fx.kind === 'eel') {
+    c.beginPath();
+    c.moveTo(px,0);
+    for (let i=1;i<24;i++) c.lineTo(px+r*.11*sin(i*5.2+age*22),y*i/24);
+    c.lineTo(px,y);
+    c.shadowBlur = 14;
+    c.shadowColor = '#33cdff';
+    c.strokeStyle = '#dcffff';
+    c.lineWidth = 4;
+    c.stroke();
+  } else if (fx.kind === 'reef') {
+    for (const side of [-1,1]) {
+      c.beginPath();
+      c.moveTo(px+side*.26*r,y-r*.55);
+      c.lineTo(px+side*.05*r,y);
+      c.lineTo(px+side*.09*r,y-r*.55);
+      c.fillStyle = '#fff1c7';
+      c.fill();
+    }
+  } else if (!fx.hot) {
+    line(c,px,h*.8,px,y,'#ece0b1',1.4);
+    line(c,px,y+21,px,y,'#f8fcff',4);
+    for (const dx of [-7,7]) line(c,px,y,px+dx,y+10,'#fff0c2',3);
+  } else if (p < 1) {
+    line(c,px,y+(fx.returning ? -22 : 22),px,y,fx.kind === 'ghost' ? '#86fff2' : '#ffda83',5);
+    impact(c,px,h*(fx.returning ? .4 : .8),r*.5,p,true);
+  }
+  c.restore();
+  if (p === 1) impact(c,px,y,r,fade,fx.hot);
+}
+
 export function voyageView(water, art, s) {
   const c = art.getContext('2d');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -160,7 +208,7 @@ export function voyageView(water, art, s) {
       c.fillStyle = '#ffcc64';
       c.fillRect(-4,-4,8,8);
       c.restore();
-    } else if (b?.breach) vessel(w*.5,.57,Math.min(w*.9,850),'kraken',1,0);
+    } else if (b?.breach) vessel(w*.5,.5,Math.min(w*.98,980),'leviathan',1,0);
     vessel(x(pos),waterline,span,null,active ? b.facing : 1,pace);
     if (active) for (const lane of b.targets) {
       for (let j=0;j<2;j++) {
@@ -172,16 +220,7 @@ export function voyageView(water, art, s) {
         }
       }
     }
-    if (age < .75 && !reduce) {
-      for (const shot of fx.shots) {
-        const p = cap(age*3.6);
-        const px = x(shot), y = h*(fx.returning ? .42+.4*p : .82-.4*p);
-        if (p < 1) {
-          line(c,px,y+(fx.returning ? -22 : 22),px,y,'#ffda83',3);
-          impact(c,px,h*(fx.returning ? .42 : .82),step*.45,p,fx.hot);
-        } else impact(c,px,y,step*.89,cap((age-.278)*2.2),fx.hot);
-      }
-    }
+    if (age < .75 && !reduce) for (const shot of fx.shots) volley(c,fx,x(shot),h,step,age);
     if (storm > .7) {
       for (let i=0;i<Math.floor(w*.32);i++) {
         const px = ((i*.618033-t*.19)%1+1)%1*w, py = ((i*.313+t*(1+i%5*.17))%1)*h;
@@ -199,7 +238,8 @@ export function voyageView(water, art, s) {
       if (b) {
         const shots = id === 'end' ? b.targets : id === 'spear' ? [lanes(b)[2]]
           : id === 'guns' ? lanes(b) : id === 'chain' ? [b.enemy] : [];
-        fx = { shots, at: performance.now(), returning: id === 'end', hot: id !== 'spear' };
+        if (shots.length) fx = { shots, at: performance.now(), returning: id === 'end',
+          kind: id === 'end' ? b.kind : null, hot: id !== 'spear' };
       }
       if (reduce) invalidate();
     },
