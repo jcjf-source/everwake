@@ -25,6 +25,22 @@
   <meta name="twitter:image" content="https://jcjf-source.github.io/everwake/assets/og-preview.jpg">
   <title>Everwake</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <script>
+    // A file the host failed to send (GitHub Pages answers 503 now and then). A stylesheet is asked for again, in its
+    // place; the game's own script can't be, so the page is loaded again (everwakeLoading.lost, below).
+    document.addEventListener('error', function (e) {
+      var el = e.target;
+      if (el.tagName === 'SCRIPT' && el.type === 'module') { if (window.everwakeLoading) window.everwakeLoading.lost(); return; }
+      if (el.tagName !== 'LINK' || el.rel !== 'stylesheet') return;
+      var tries = Number(el.dataset.tries || 0) + 1;
+      if (tries > 3) return;
+      setTimeout(function () {
+        var again = el.cloneNode();
+        again.dataset.tries = tries;
+        el.replaceWith(again);
+      }, 500 * Math.pow(2, tries - 1));
+    }, true);
+  </script>
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/main.css">
   <link rel="stylesheet" href="css/battle.css">
@@ -198,6 +214,13 @@
       var stage = 0.04, ceiling = 0.12, stageText = 'Waking the land…', gameShown = 0;
       var gameDone = false, artDone = false, finished = false, t0 = Date.now();
       var artRetry = null, figFailed = false;
+      // Code that didn't come (`lost`): a failed module can't be counted on to be fetched again in the same page (browsers
+      // differ), so the page is loaded again, after each of these waits in turn. How many times it has been is kept for the tab until the game is up.
+      var RELOAD_AFTER = [1500, 4000], RELOADS = 'everwake-reloads';
+      var lost = false, lostNote = '', reloadable = false;
+      // (With nowhere to keep the count, never by itself: it might not stop.)
+      function reloadsSoFar() { try { return Number(sessionStorage.getItem(RELOADS)) || 0; } catch (e) { return RELOAD_AFTER.length; } }
+      function keepReloads(n) { try { if (n) sessionStorage.setItem(RELOADS, String(n)); else sessionStorage.removeItem(RELOADS); return true; } catch (e) { return false; } }
       try { dialog.showModal(); } catch (e) { /* an old browser: the game opens it when it is ready */ }
       // The painting fades in once it has come (css/title.css).
       var art = new Image();
@@ -219,15 +242,16 @@
       function showGame() {
         var part = fig.done ? 1 : fig.total ? Math.min(1, fig.got / fig.total) : 0;
         gameShown = Math.max(gameShown, gameDone ? 1 : FIG_SHARE * part + (1 - FIG_SHARE) * stage);
-        var text = gameDone ? 'Ready' : (fig.done ? stageText : figLine());
+        var text = lostNote ? lostNote : gameDone ? 'Ready' : (fig.done ? stageText : figLine());
         paintTrack(tracks.game, gameShown, text, gameDone);
       }
       function updateRetry() {
-        retry.hidden = !(figFailed || !!artRetry);
+        retry.hidden = !(figFailed || !!artRetry || reloadable);
       }
       function maybeReady() {
         if (finished || !gameDone || !artDone) return;
         finished = true;
+        keepReloads(0);
         clearInterval(creep);
         setTimeout(ready, Math.max(220, 1300 - (Date.now() - t0)));
       }
@@ -276,6 +300,7 @@
       }
       retry.addEventListener('click', function (e) {
         e.stopPropagation();
+        if (reloadable) { keepReloads(0); location.reload(); return; }
         if (figFailed) {
           figFailed = false; fig.tries = 0; fig.note = 'Retrying…'; showGame();
           fetchFigures();
@@ -336,6 +361,22 @@
         audio: function (ratio, text, opts) {
           opts = opts || {};
           paintTrack(tracks.audio, ratio, text, !!opts.done);
+        },
+        // Some of the game's code didn't come: load the page again, twice by itself and then when asked. (Nothing has been played yet.)
+        lost: function () {
+          if (lost || finished) return;
+          lost = true;
+          clearInterval(creep);
+          var n = reloadsSoFar(), offline = navigator.onLine === false;
+          if (!offline && n < RELOAD_AFTER.length && keepReloads(n + 1)) {
+            lostNote = 'Connection dropped. Retrying…';
+            setTimeout(function () { location.reload(); }, RELOAD_AFTER[n]);
+          } else {
+            lostNote = offline ? 'Offline — connect and try again' : 'Couldn’t load — try again';
+            reloadable = true;
+          }
+          showGame();
+          updateRetry();
         },
         // Startup failed: out of the way of the error panel at once.
         fail: function () { finished = true; gameDone = true; clearInterval(creep); dialog.removeAttribute('data-loading'); dialog.removeAttribute('data-waking'); if (dialog.open) dialog.close(); },
