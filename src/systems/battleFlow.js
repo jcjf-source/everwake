@@ -38,7 +38,8 @@
  *  - a site's guard that fell (data/guards.js) earns a mastery: after the
  *    fight's technique pick, one technique in the deck can be mastered for
  *    good (systems/deck.js);
- *  - survivors keep the wounds they took; after a flee they turn for home
+ *  - survivors keep the wounds they took (but a keeper in its keep is whole
+ *    again, as the Stair-warden is); after a flee they turn for home
  *    (`returning`: standing decision 3, so the battle does not start again on
  *    your next step);
  *  - the pouch (G11, systems/pouch.js) takes the charges its cards have
@@ -477,7 +478,8 @@ export function endBattle(game, turnEvents = []) {
       // A Hollow Coin's extra keeper cannot follow us out through the gate.
       game.enemies.remove(foe);
     } else {
-      foe.health = e.health;
+      // (A keeper left standing is whole when you come back: its fight is won in one go.)
+      foe.health = inKeep(foe) ? e.maxHealth : e.health;
       // (A site's guard never left its post: it simply holds again.)
       if (outcome === 'fled') foe.mode = foe.site ? 'idle' : 'returning';
     }

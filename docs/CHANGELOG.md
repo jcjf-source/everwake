@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Keepers recover when you leave
+
+- A keeper you flee from, or slip away from with a Smoke Bomb, is back at full health when you return, as the Stair-warden already was. Before, it kept its wounds, so it could be worn down over several visits. Other site guards still keep theirs until the expedition ends.
+
 ### Smoother exploration and combat
 
 - Panning and walking reuse more of the terrain already on screen. Water tiles share work along their edges, and the map skips fog banks outside the view.

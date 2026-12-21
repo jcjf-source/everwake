@@ -34,7 +34,8 @@ import { momentOf } from '../src/ui/worldFx.js';
 import { siteModel } from '../src/render/figurePlace.js';
 import { describeNeeds, optionNature } from '../src/ui/eventText.js';
 import { describeEvent } from '../src/ui/clockText.js';
-import { winBattle, fleeBattle } from './helpers/battle.js';
+import { winBattle, fleeBattle, battleAct } from './helpers/battle.js';
+import { fillDebugPouch } from '../src/systems/pouch.js';
 
 const BIG = 85;
 const big = createWorld('everwake', BIG);
@@ -507,18 +508,30 @@ test('each broken seal adds one starting Rage to the next keeper, including afte
   }
 });
 
-test('fleeing a keeper leaves it at its keep, holding its seal, with the wounds it took', () => {
-  const game = createGame(big);
-  const turns = turnsOf();
-  const k = keepersOf(game).find((e) => e.type === 'stoneKeeper');
-  standBy(game, k);
-  assert.ok(turns.perform(game, { type: 'interact', at: k.site }).ok);
-  assert.ok(turns.perform(game, { type: 'battleBasic', kind: 'attack', target: k.id }).ok);
-  const fled = fleeBattle(turns, game);
-  assert.ok(!fled.events.some((e) => e.type === 'sealBroken'));
-  assert.ok(k.health > 0 && k.health < k.maxHealth);
-  assert.deepEqual(sealsOf(game), { won: 0, of: 3, needed: 2 });
-  assert.equal(poiState(game, k.site).keeper, k.type);
+test('leaving a keeper, by Flee or a Smoke Bomb, leaves it at its keep, holding its seal and whole again', () => {
+  for (const way of ['flee', 'smokeBomb']) {
+    const game = createGame(big);
+    const turns = turnsOf();
+    const k = keepersOf(game).find((e) => e.type === 'stoneKeeper');
+    standBy(game, k);
+    fillDebugPouch(game, ['smokeBomb']);
+    assert.ok(turns.perform(game, { type: 'interact', at: k.site }).ok);
+    assert.ok(turns.perform(game, { type: 'battleBasic', kind: 'attack', target: k.id }).ok);
+    assert.ok(game.battle.enemies()[0].health < k.maxHealth, `${way}: hurt in the fight`);
+    const left = way === 'flee' ? fleeBattle(turns, game) : battleAct(turns, game, { type: 'pouch', index: 0 });
+    assert.ok(left.ok, left.reason);
+    assert.equal(left.events.find((e) => e.type === 'battleEnded').outcome, 'fled', way);
+    assert.ok(!left.events.some((e) => e.type === 'sealBroken'));
+    assert.equal(k.health, k.maxHealth, way);
+    assert.deepEqual(sealsOf(game), { won: 0, of: 3, needed: 2 });
+    assert.equal(poiState(game, k.site).keeper, k.type);
+    // Back through its door, after a reload: the fight starts from the top.
+    const back = roundTrip(game, BIG);
+    assert.ok(back.ok, back.error);
+    assert.ok(turns.perform(back.game, { type: 'interact', at: k.site }).ok);
+    const again = back.game.battle.enemies()[0];
+    assert.deepEqual([again.id, again.health], [k.id, k.maxHealth], way);
+  }
 });
 
 test('a Hollow Coin brings a second keeper to the fight, but neither emerges on the map after flight', () => {
