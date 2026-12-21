@@ -268,14 +268,14 @@ test('Restless: skeletons leave their ruins for posts beside other ruins, moving
   assert.ok(hexDistance(walker.position, post) < d0, 'it heads for its post');
 });
 
-test('Surging: enemies deal +1 damage, on the map and in battle', () => {
+test('Restless and Surging: enemies deal more damage, on the map and in battle', () => {
   const { game } = setup();
   const wolf = { type: 'wolf', home: world.sanctuary };
-  for (const [wake, extra] of [[RESTLESS, 0], [SURGING - 1, 0], [SURGING, BAND_EFFECTS.damage], [140, BAND_EFFECTS.damage]]) {
+  for (const [wake, extra] of [[RESTLESS - 1, 0], [RESTLESS, 1], [SURGING - 1, 1], [SURGING, 3], [140, 3]]) {
     setWake(game, wake);
     assert.equal(enemyAttackOf(game, wolf), ENEMY_TYPES.wolf.attack + extra, `Wake ${wake}`);
   }
-  // In battle: a foe met while Surging hits 1 harder.
+  // In battle: a foe met while Surging hits harder.
   const fresh = setup();
   const at = quietSpot(fresh.game);
   moveTo(fresh.game, at);
@@ -285,8 +285,30 @@ test('Surging: enemies deal +1 damage, on the map and in battle', () => {
   startBattle(fresh.game, [e]);
   const foe = fresh.game.battle.enemies().find((x) => x.id === e.id);
   assert.equal(foe.attack, enemyAttackOf(fresh.game, e));
-  assert.equal(foe.attack, ENEMY_TYPES.wolf.attack + tierDefOf(world, e.home).damage + BAND_EFFECTS.damage);
+  assert.equal(foe.attack, ENEMY_TYPES.wolf.attack + tierDefOf(world, e.home).damage + BAND_EFFECTS.damage.surging);
   assert.equal(foe.maxHealth, enemyMaxHealth(world, foe), 'health is not raised by the Wake');
+});
+
+test('a fight saved under the older band damage loads at the strength the bands give now', () => {
+  for (const [wake, before] of [[RESTLESS, 0], [SURGING, 1]]) {
+    const { game } = setup();
+    const foe = game.enemies.list.find((e) => !e.site && e.type === 'wolf' && hexNeighbors(e.position).some((h) => world.isWalkable(h) && !game.enemies.at(h)));
+    moveTo(game, hexNeighbors(foe.position).find((h) => world.isWalkable(h) && !game.enemies.at(h)));
+    foe.mode = 'hunting';
+    setWake(game, wake);
+    startBattle(game, [foe]);
+    const saved = JSON.parse(JSON.stringify(serializeGame(game, { savedAt: 'x' })));
+    const now = enemyAttackOf(game, foe);
+    const old = now - (wake === SURGING ? BAND_EFFECTS.damage.surging : BAND_EFFECTS.damage.restless) + before;
+    const row = saved.battle.enemies.find((e) => e.id === foe.id);
+    assert.equal(row.attack, now);
+    row.attack = old;
+    const r = restoreGame(JSON.parse(JSON.stringify(saved)), opts);
+    assert.ok(r.ok, r.error);
+    assert.equal(r.game.battle.enemies().find((e) => e.id === foe.id).attack, now, `Wake ${wake}`);
+    row.attack = now + 1;
+    assert.match(restoreGame(saved, opts).error, /wrong strength/, 'any other strength is still refused');
+  }
 });
 
 // ---------------------------------------------------------------- transient enemies

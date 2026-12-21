@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { asciiGame } from './helpers/asciiMap.js';
 import { hex, hexDistance } from '../src/world/hex.js';
-import { WORLD, WAKESTORM, WAKE } from '../src/data/expeditionTuning.js';
+import { WORLD, WAKESTORM, WAKE, BAND_EFFECTS } from '../src/data/expeditionTuning.js';
 import { HEARTFALL, HEARTS, HEART_POWER, ANOMALY_IDS } from '../src/data/anomalies.js';
 import { EVENTS } from '../src/data/events.js';
 import { createWorld } from '../src/world/world.js';
@@ -394,11 +394,12 @@ test('a battle that begins on the step whose leg wakes the land to the next band
   wolf.mode = 'hunting';
   game.expedition.wake = 74; // one short of Surging
   const calm = enemyAttackOf(game, wolf);
+  const step = BAND_EFFECTS.damage.surging - BAND_EFFECTS.damage.restless;
   game.expedition.travelCarry = LEG_UNITS - 1; // and the step ends a leg
   const r = turns.perform(game, { type: 'move', to: hex(16, 11) });
   const types = r.events.map((e) => e.type);
   assert.ok(types.includes('battleStarted') && types.indexOf('wakeBand') > types.indexOf('battleStarted'), types.join());
-  assert.equal(enemyAttackOf(game, wolf), calm + 1);
-  assert.equal(game.battle.enemies()[0].attack, calm + 1);
+  assert.equal(enemyAttackOf(game, wolf), calm + step);
+  assert.equal(game.battle.enemies()[0].attack, calm + step);
   assert.equal(battleFitProblem(game.battle, game), null);
 });

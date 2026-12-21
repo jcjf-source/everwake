@@ -11,8 +11,8 @@
  * | Band      | Effect                                                          |
  * |-----------|-----------------------------------------------------------------|
  * | Stirring  | enemies notice you from BAND_EFFECTS.detectBonus hex further, capped at your sight radius |
- * | Restless  | a line-up of two beyond sight after each site (`bandSpawns`, data/encounters.js; three from Surging), never the same twice running; boars charge from BAND_EFFECTS.boarChargeBonus further; skeletons leave their ruins: each keeps watch at a *post* beside any ruin within BAND_EFFECTS.skeletonRoamRange of its home (`postOf`) |
- * | Surging   | enemies deal BAND_EFFECTS.damage more                           |
+ * | Restless  | a line-up of two beyond sight after each site (`bandSpawns`, data/encounters.js; three from Surging), never the same twice running; boars charge from BAND_EFFECTS.boarChargeBonus further; skeletons leave their ruins: each keeps watch at a *post* beside any ruin within BAND_EFFECTS.skeletonRoamRange of its home (`postOf`); enemies deal BAND_EFFECTS.damage.restless more |
+ * | Surging   | enemies deal BAND_EFFECTS.damage.surging more instead           |
  * | Breaking  | `items` from sites are doubled (systems/sites.js, systems/pois.js); travel costs health (systems/wake.js) |
  *
  * Each band includes the ones below it. Later tasks add the rest of §5.2
@@ -114,10 +114,17 @@ export const enemyMaxHealth = (world, enemy) => (ownNumbers(enemy.type)
   ? ENEMY_TYPES[enemy.type].health // a guardian's numbers are its own, and a keeper's (data/enemies.js)
   : rankedHealth(Math.round((ENEMY_TYPES[enemy.type].health + tierDefOf(world, enemy.home).health) * (enemy.site ? GUARD.health : inPack(enemy) ? PACK.health : 1)), eliteOf(world, enemy)));
 
-/** Extra damage every enemy deals now (Surging and above). */
-export const bandDamage = (game) => (atBand(game, 'surging') ? BAND_EFFECTS.damage : 0);
+/** Extra damage every enemy deals now (from Restless, and more from Surging). */
+export const bandDamage = (game) => (atBand(game, 'surging') ? BAND_EFFECTS.damage.surging : atBand(game, 'restless') ? BAND_EFFECTS.damage.restless : 0);
 
-/** `enemy`'s attack now: its type's, plus its home tier's bonus (G10) and the band's (Surging+), and GUARD.attack if it holds a site. (One of a pack has no tier bonus, and PACK.attack less.) At home in sealed ground (systems/keepers.js sealedFoe), SEALED.damage more. */
+/**
+ * What `enemyAttackOf` gave before Restless hit harder (2026-12-21: 1 from Surging, nothing below). A fight saved
+ * then holds these numbers; persistence.js brings them up to date rather than refuse the save.
+ */
+export const enemyAttackBefore = (game, enemy) => enemyAttackOf(game, enemy)
+  - (ENEMY_TYPES[enemy.type].guardian ? 0 : bandDamage(game) - (atBand(game, 'surging') ? 1 : 0));
+
+/** `enemy`'s attack now: its type's, plus its home tier's bonus (G10) and the band's (Restless+), and GUARD.attack if it holds a site. (One of a pack has no tier bonus, and PACK.attack less.) At home in sealed ground (systems/keepers.js sealedFoe), SEALED.damage more. */
 export const enemyAttackOf = (game, enemy) => (ENEMY_TYPES[enemy.type].guardian
   // A guardian: no tier bonus; the Wake gives it a little for each band above Quiet instead.
   ? ENEMY_TYPES[enemy.type].attack + bandIndexOf(game) * GUARDIAN.attackPerBand
