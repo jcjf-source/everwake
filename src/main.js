@@ -1217,6 +1217,7 @@ async function boot() {
       if (game.ship && boatMotion) {
         frame.horizon=boatView.horizon();
         frame.boat=boatMotion.vessel(game.ship,frame.playerMotion,sailing.maxHull(game.ship));
+        frame.boatWake=boatView.wake(frame.boat,now,motion);
         if (frame.boat.aboard) {
           frame.player=null;
           frame.ui={hovered:null,selected:null,showCoords:false};

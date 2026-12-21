@@ -1,62 +1,92 @@
-/** A wake lives in water coordinates. A turn leaves its old track behind
- * and a camera move simply reprojects it. Nothing is added to the save. */
-const tau=Math.PI*2;
+import { hash01 } from '../core/hash.js';
+import { drawSoftDisc, softGradient } from './softDisc.js';
+
+// Sample the keel at equal intervals in water coordinates. A fast display
+// must not produce denser foam or erase a turn sooner than a slow display.
+const spacing=.11, maxLength=18, lifetimeMs=1550;
+const dropsPerSample=9;
 export function createBoatWake() {
-  let trail=[],last,serial=0;
-  return function drawWake(ctx,boat,project,size,now,motion) {
-    if (!motion || !boat?.aboard) {trail=[];last=null;return false;}
+  const trail=[];
+  let last=null,serial=0,distance=0,carry=0;
+  // Packed x, z, radius, opacity. Both renderers use the same short trail.
+  const foam={data:new Float32Array(4*dropsPerSample*(2+Math.ceil(maxLength/spacing))),count:0};
+  function spray(x,z,r,alpha) {
+    if (alpha<.006) return;
+    const i=4*foam.count++;
+    foam.data[i]=x;
+    foam.data[i+1]=z;
+    foam.data[i+2]=r;
+    foam.data[i+3]=alpha;
+  }
+  function clear() {
+    trail.length=0;
+    last=null;
+    carry=distance=serial=0;
+  }
+  return function wake(boat,now,motion) {
+    foam.count=0;
+    if (!motion || !boat?.aboard) { clear();return null; }
     const {x,z,turn,scale,thrust}=boat;
     const ax=Math.cos(turn),az=-Math.sin(turn);
     const jump=last?Math.hypot(x-last.x,z-last.z):0;
-    if (jump>2 || (last && now-last.t>600)) trail=[];
-    if (last && thrust && jump>0 && jump<=2) {
-      const count=Math.ceil(jump/.12);
-      for(let i=0;i<count;i++) {
-        const f=i/count;
+    if (last && (jump>2 || now-last.t>600 || now<last.t)) clear();
+    if (last && jump>0) {
+      // Keep the fraction of a sample left over between frames.
+      let offset=carry;
+      while (thrust>0 && offset<jump) {
+        const f=offset/jump;
         trail.push({x:last.x+(x-last.x)*f,z:last.z+(z-last.z)*f,
           dx:last.ax+(ax-last.ax)*f,dz:last.az+(az-last.az)*f,
-          t:last.t+(now-last.t)*f,n:serial++,thrust});
+          t:last.t+(now-last.t)*f,n:serial++,thrust,d:distance+offset});
+        offset+=spacing;
       }
+      carry=thrust>0?offset-jump:0;
+      distance+=jump;
     }
     last={x,z,ax,az,t:now};
-    const life=1420;
-    while (trail.length && (now-trail[0].t>life || trail.length>180)) trail.shift();
-    if (!trail.length) return false;
-    ctx.save();
-    ctx.lineCap='round';
-    ctx.lineJoin='round';
-    for(const side of [-1,1]) {
-      let prev;
-      for(const p of trail) {
-        const age=(now-p.t)/life;
-        const r=.5+.5*Math.sin(p.n*82.13+side*2.6);
-        const swash=(.31+age*(1.31+.34*r)*p.thrust+.04*Math.sin(p.n*.57+age*7))*scale;
-        const v=project(p.x-p.dx*.54*scale-side*p.dz*swash,p.z-p.dz*.54*scale+side*p.dx*swash);
-        const alpha=(1-age)**1.6*p.thrust;
-        if (prev) {
-          ctx.beginPath();
-          ctx.moveTo(prev.x,prev.y);
-          ctx.lineTo(v.x,v.y);
-          ctx.globalAlpha=alpha*.20;
-          ctx.strokeStyle='#8ef2e6';
-          ctx.lineWidth=size*(.18+.29*age);
-          ctx.stroke();
-          ctx.globalAlpha=alpha*(.27+.52*r);
-          ctx.lineWidth=Math.max(1,size*(.026+.05*r));
-          ctx.strokeStyle='#f3fff7';
-          ctx.stroke();
+    while (trail.length && (now-trail[0].t>=lifetimeMs || distance-trail[0].d>=maxLength)) trail.shift();
+    for(const p of trail) {
+      const age=(now-p.t)/lifetimeMs;
+      const behind=distance-p.d;
+      const energy=p.thrust*(1-age)**1.65*(1-(behind/maxLength)**2);
+      const sternX=p.x-p.dx*.73*scale,sternZ=p.z-p.dz*.73*scale;
+      const seed=p.n*11;
+      // Churn down the centre, with two crests that spread out and break
+      // up in the water. No simulation randomness or camera coordinates.
+      const churn=(hash01(seed)-.5)*(.25+.35*age);
+      spray(sternX-p.dz*churn,sternZ+p.dx*churn,(.21+.31*age)*scale,.14*energy);
+      for (const side of [-1,1]) {
+        const k=seed+(side<0?1:6);
+        const r=hash01(k),b=hash01(k+1);
+        const spread=(.51*scale+.16*behind+.37*age)*(.65+.35*p.thrust);
+        const width=side*(spread+(r-.5)*(.09+.33*age));
+        const cx=sternX-p.dz*width,cz=sternZ+p.dx*width;
+        spray(cx,cz,(.187+.24*age+.08*r)*scale,energy*(.13+.13*b));
+        spray(cx,cz,(.05+.075*b)*scale,energy*(.27+.62*r));
+        for (let i=2;i<=3;i++) {
+          const drift=(hash01(k+i)-.53)*(.42+age*.93);
+          const along=(hash01(k+i+1)-.5)*.23;
+          spray(cx+p.dx*along-p.dz*drift,cz+p.dz*along+p.dx*drift,(.024+.037*r)*scale,energy*.91);
         }
-        ctx.globalAlpha=alpha*.87;
-        ctx.fillStyle='#e9fffc';
-        ctx.beginPath();
-        ctx.arc(v.x+Math.sin(13*p.n)*size*.15,v.y+(r-.5)*size*.34,Math.max(.6,size*.031*r),0,tau);
-        ctx.fill();
-        prev=v;
       }
     }
-    ctx.restore();
-    return true;
+    return foam.count?foam:null;
   };
+}
+
+const brushes=new WeakMap();
+export function drawBoatWake(ctx,foam,project,size) {
+  if (!foam) return;
+  if (!brushes.has(ctx)) brushes.set(ctx,[
+    softGradient(ctx,'#f6fffc','#eaffff00'),softGradient(ctx,'#a2efed','#75c4cd00'),
+  ]);
+  const pens=brushes.get(ctx);
+  for (let i=0;i<foam.count*4;i+=4) {
+    const p=project(foam.data[i],foam.data[i+1]);
+    const r=foam.data[i+2];
+    const px=Math.max(1,r*size);
+    drawSoftDisc(ctx,pens[Number(r>.16)],p.x,p.y,px,px*.76,foam.data[i+3]);
+  }
 }
 
 /** Canvas fallback for the flat map and devices without a GL context.

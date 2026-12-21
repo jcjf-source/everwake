@@ -63,6 +63,7 @@ import { glClipMatrix } from './glCamera.js';
 import { createSight } from './inSight.js';
 import { colour, extend, lin, merge, Pool, shadowsOf } from './glKit.js';
 import { createFigures } from './glFigures.js';
+import { createGlBoatWake } from './glBoatWake.js';
 import { createGlWarden, WARDEN_SKIN } from './glWarden.js';
 import { createGlWeather } from './glWeather.js';
 import { createInteriorAir } from './interiorAir.js';
@@ -1299,6 +1300,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     fLast: FOOT('vOpen'),
   });
   const waterSurface = new THREE.Mesh(new THREE.BufferGeometry(), waterMat);
+  let fillBoatWake;
   waterSurface.receiveShadow = true;
   waterSurface.frustumCulled = false; // built from the cells in view
   scene.add(waterSurface);
@@ -2193,6 +2195,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   function draw(frame, t, weatherNowState = weatherState) {
     const { width, height, view } = frame;
     const boat=frame.boat;
+    if (frame.boatWake) fillBoatWake ??= createGlBoatWake(scene,U);
+    fillBoatWake?.(frame.boatWake,view.size);
     if (boat) {
       U.uKeel.value.set(boat.x,boat.z,Math.cos(boat.turn),-Math.sin(boat.turn));
       U.uHull.value.set(boat.scale,boat.thrust);

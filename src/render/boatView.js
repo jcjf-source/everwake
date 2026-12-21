@@ -6,7 +6,7 @@ import { patrolRange } from '../world/seaWeather.js';
 import { createNoise2D, fbm } from '../world/noise.js';
 import { BASE_HEX_SIZE } from './camera.js';
 import { project } from './tiltView.js';
-import { createBoatWake, drawSailboat } from './boatWake.js';
+import { createBoatWake, drawBoatWake, drawSailboat } from './boatWake.js';
 import { drawCourse } from './seaCourse.js';
 import { placeSightings, sightings } from './seaSights.js';
 
@@ -63,7 +63,7 @@ export function createBoatView() {
   let marks=[];
   let haze;
   const horizon=()=>haze??=seaMist();
-  const foam=createBoatWake();
+  const wake=createBoatWake();
   function scan(game) { marks=sightings(game); }
   function models(frame) { frame.lifts=placeSightings(frame,marks,seaProjection(frame.view)); }
   function pick(point) {
@@ -77,7 +77,7 @@ export function createBoatView() {
     const size=view.size;
     const craft=at(boat.x,boat.z);
     const onScreen=p=>p.x>-26 && p.y>-16 && p.x<width+26 && p.y<height+16;
-    const tick=foam(ctx,boat,at,size,now,motion);
+    if (!gl) drawBoatWake(ctx,frame.boatWake,at,size);
     hits=[];
     ctx.save();
     ctx.lineJoin=ctx.lineCap='round';
@@ -169,7 +169,7 @@ export function createBoatView() {
     }
     if (!gl) drawSailboat(ctx,at,boat,size,motion?now/1000:0,s.hullId);
     ctx.restore();
-    return tick;
+    return !!frame.boatWake;
   }
-  return {pick,draw,scan,models,horizon};
+  return {pick,draw,scan,models,horizon,wake};
 }
