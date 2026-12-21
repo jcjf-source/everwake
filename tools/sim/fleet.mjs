@@ -13,6 +13,7 @@ import { maxHull } from '../../src/systems/naval.js';
 import { battleChoice, sceneChoice } from './policy.mjs';
 import { drills } from '../../src/data/company.js';
 import { LEGENDS, legendId } from '../../src/data/legends.js';
+import { bellStatus } from '../../src/systems/diving.js';
 import { watch } from './fleetPilot.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { exportText } from '../../src/systems/saveSlot.js';
@@ -22,7 +23,7 @@ const full=process.argv.includes('all');
 const game=startAtHarbour(seed);
 const w=game.world;
 const turns=createTurnSystem();
-const stats={sails:0,watches:0,orders:0,cards:0,rounds:0,fights:0,choices:0,steps:0,escapes:0};
+const stats={sails:0,watches:0,orders:0,cards:0,rounds:0,fights:0,choices:0,steps:0,escapes:0,dives:0,descents:0};
 const act=a=>{
   const r=turns.perform(game,a);
   if (!r.ok) throw Error(JSON.stringify([a,r.reason,r.error,game.ship.note]));
@@ -51,6 +52,8 @@ function yard() {
   }
   // Choose the next affordable hull. Invest in quiet fire first.
   if (s.hullId<6) tryOrder('hull.'+(s.hullId+1));
+  if (s.bank>100) tryOrder('bell');
+  if (s.pearls>=8 && s.bank>40) for(const id of s.slots) tryOrder('etch.'+id);
   const desired=['mist','barb','patch','lens','ink','star','sun','salt','coral','net'];
   for (const id of desired.slice(0,hullOf(s).slots)) {
     if (!s.parts.includes(id)) tryOrder('part.'+id);
@@ -153,6 +156,21 @@ function patrol(sea,id) {
     if (m.type==='hunt' && can('bounty.'+m.id)) command('bounty.'+m.id);
     if (sail(m.at) && !s.taken.includes(m.id)) {
       command('mark.'+m.id);
+      if (s.dive) {
+        stats.dives++;
+        while(s.dive) {
+          const {paths,air,level}=bellStatus(w,s);
+          const safe=paths.filter(p=>air-p.cost>level);
+          const value=p=>(p.pearls??0)*2+(p.silver??0)*.22-p.cost;
+          safe.sort((a,b)=>value(b)-value(a));
+          if (safe.length) {
+            command('dive.'+safe[0].lane);
+            if (level===1 && stats.dives===1) {checkpoint();sample('diving');}
+            stats.descents++;
+          } else if (paths.length && can('dive.pump')) command('dive.pump');
+          else command('dive.rise');
+        }
+      }
       battle();
     }
     arrive(id);

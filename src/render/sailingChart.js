@@ -5,8 +5,8 @@ import { rangeOf } from '../data/shipyard.js';
 
 const fills = { tidal:'#387e80',coastal:'#20636d',kelp:'#195450',reef:'#af6253',open:'#164759',deep:'#103142',abyss:'#121a2c',
   sand:'#e6c480',forest:'#497e67',grassland:'#739466',hills:'#a78966',rocky:'#8a8075' };
-const signs = {hunt:'×',guard:'!',wreck:'+',spring:'≈',abyss:'☉',legend:'✦'};
-const tints = {hunt:'#ff956f',guard:'#ffac79',wreck:'#ffd78a',spring:'#9bf1dc',abyss:'#ff6f59',legend:'#eab6ff'};
+const signs = {hunt:'×',guard:'!',wreck:'+',spring:'≈',abyss:'☉',legend:'✦',dive:'▽'};
+const tints = {hunt:'#ff956f',guard:'#ffac79',wreck:'#ffd78a',spring:'#9bf1dc',abyss:'#ff6f59',legend:'#eab6ff',dive:'#86cfff'};
 const gold='#ffda96';
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 

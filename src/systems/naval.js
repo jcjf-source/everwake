@@ -1,7 +1,7 @@
 /** One watch at a time. Only issuing an order advances the fight. */
 import { hashInts } from '../core/rng.js';
 
-import { hullOf, PARTS, fitted, crewOf } from '../data/shipyard.js';
+import { hullOf, PARTS, fitted, crewOf, chargeLimit } from '../data/shipyard.js';
 import { prepareIntent, intentOf, strikePower } from './navalIntents.js';
 
 export const FOES = {
@@ -77,7 +77,7 @@ export function engageFleet(ship, kind, seed, rank, boss = false) {
   b.maxHp = b.hp = b.hp + rank*10 + (boss ? 20+rank*6 : 0);
   b.bonus = Math.floor(rank*.68) + Number(boss);
   b.boss = boss;
-  b.charges = Object.fromEntries(ship.slots.map(id=>[id,PARTS[id].uses]));
+  b.charges = Object.fromEntries(ship.slots.map(id=>[id,chargeLimit(ship,id)]));
   b.fire = 0;
   forecast(b,ship);
   ship.battle = b;

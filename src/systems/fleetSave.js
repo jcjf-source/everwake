@@ -1,7 +1,8 @@
 import { isHex, isInt, isPlain } from './saveValues.js';
 import { hexEquals } from '../world/hex.js';
 import { port, mooring } from '../world/seaChart.js';
-import { HULLS, PARTS, SYSTEMS, MAX_RANK, capacity } from '../data/shipyard.js';
+import { HULLS, PARTS, SYSTEMS, MAX_RANK, capacity, chargeLimit } from '../data/shipyard.js';
+import { diveFits } from './diving.js';
 import { FOES, maxHull } from './naval.js';
 import { intentOK } from './navalIntents.js';
 import { OFFICERS, mate, recruited, drills } from '../data/company.js';
@@ -30,7 +31,7 @@ function battleOK(b,s,w) {
     && isInt(b.startCrew??4,1,20) && isInt(b.boarded??0,0,1)
     && typeof (b.saved??false)==='boolean'
     && Array.isArray(b.used) && b.used.every(text) && isPlain(b.charges)
-    && s.slots.every(id=>isInt(b.charges[id],0,PARTS[id].uses))
+    && s.slots.every(id=>isInt(b.charges[id],0,chargeLimit(s,id)))
     && !!b.breach===(s.wake>=100) && (b.hp>0 || b.breach);
 }
 
@@ -40,6 +41,8 @@ export function fleetFits(s,w,pos) {
   if (s.course!=null && (s.shore || !isHex(s.course) || !w.isSailable(s.course))) return false;
   if (!list(s.fleet,i=>isInt(i,0,HULLS.length-1)) || !s.fleet.includes(s.hullId)) return false;
   if (!list(s.parts,k=>text(k) && Object.hasOwn(PARTS,k)) || !list(s.slots,k=>s.parts.includes(k),HULLS[s.hullId].slots)) return false;
+  if (!isInt(s.pearls??0) || !isInt(s.bell??0,0,4)
+      || !list(s.etched??[],k=>s.parts.includes(k) && PARTS[k].uses>0)) return false;
   if (!isPlain(s.ranks) || !Object.keys(SYSTEMS).every(k=>isInt(s.ranks[k],0,MAX_RANK))) return false;
   if (!isInt(s.hull,1,maxHull(s)) || !isInt(s.cargo,0,capacity(s)) || !isInt(s.chains,0,6)
       || !isInt(s.repairs,0,4) || ![1,-1].includes(s.heading) || !text(s.note)) return false;
@@ -75,5 +78,5 @@ export function fleetFits(s,w,pos) {
     if (!hexEquals(s.at,pos)) return false;
   } else if (!port(w,s.shore) || !hexEquals(s.at,mooring(w,s.shore)) || w.islandAt(pos)?.id!==s.shore) return false;
   if (s.raid!==null && (s.battle || s.sites.includes(s.raid) || !w.chart.sites[s.shore]?.some(t=>t.id===s.raid && t.foes.length>0))) return false;
-  return battleOK(s.battle,s,w);
+  return battleOK(s.battle,s,w) && diveFits(w,s);
 }

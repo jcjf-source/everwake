@@ -174,13 +174,13 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
   }
   show();
   dialog.addEventListener('click',e => {
-    const el = e.target.closest('button');
+    const el = e.target.closest('button,.dive-hit');
     if (!el) return;
     if (el.hasAttribute('data-close')) return dialog.close();
     if (el.hasAttribute('data-help')) {
       const up = get('section').hidden;
       get('section').hidden = !up;
-      for (const node of dialog.querySelectorAll('header,.sea-scene,footer,.fleet-menu,.sea-map')) node.inert = up;
+      for (const node of dialog.querySelectorAll('header,.sea-scene,footer,.fleet-menu,.sea-map,.bell-map')) node.inert = up;
       get(up ? 'section button' : 'header [data-help]').focus();
       return;
     }

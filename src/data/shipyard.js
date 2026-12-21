@@ -70,3 +70,6 @@ export const PARTS = Object.fromEntries(parts.map(([id,name,sea,price,cost,uses,
 export const fitted = (s,id) => !!s.slots?.includes(id);
 export const crewOf = s => 4 + Number(s.hullId >= 5 || (s.hullId === 3 && s.storm));
 export const dockPrice = (s,id) => PARTS[id].price;
+export const chargeLimit = (s,id) => PARTS[id].uses+Number(s.etched?.includes(id)??false);
+export const etchCost = id => 12+PARTS[id].sea*8;
+export const bellCost = s => 20+25*(s.bell??0);

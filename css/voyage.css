@@ -123,6 +123,15 @@
 #voyage.fleet .fleet-menu { grid-area:2/2; }
 #voyage.fleet section { z-index:10; }
 .fleet-menu, .sea-map { display:none; }
+.bell-map { display:none; }
+#voyage.fleet[data-page=dive] :is(.sea-scene,nav) { display:none; }
+#voyage.fleet[data-page=dive] .bell-map {
+  display:block; grid-area:2/1; min-height:0;
+  background:linear-gradient(#317887,#114359 38%,#051424 74%,#020e15);
+}
+.bell-map svg { width:100%; height:100%; display:block; }
+.dive-hit { cursor:pointer; }
+.dive-hit:hover { fill:#f8e6a833; }
 #voyage.fleet:not([data-page=fight],[data-page=view]) .fleet-menu {
   display:flex; flex-direction:column; min-height:0; min-width:0; border-left:1px solid #597078;
   background:linear-gradient(175deg,#18333c,#0b1920);

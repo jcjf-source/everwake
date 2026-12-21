@@ -3,13 +3,14 @@ import test from 'node:test';
 import { startAtHarbour } from '../tools/previewReach.js';
 import { createTurnSystem } from '../src/core/game.js';
 import { serializeGame,restoreGame } from '../src/systems/persistence.js';
-import { landPath, mooring, availableMarks, seaPath } from '../src/world/seaChart.js';
+import { landPath, mooring, port, availableMarks, seaPath } from '../src/world/seaChart.js';
 import { LEGENDS, legendId } from '../src/data/legends.js';
 import { battleChoice, sceneChoice } from '../tools/sim/policy.mjs';
 import { plan } from '../tools/sim/naval.mjs';
 import { siteOrders, fleetOrders } from '../src/systems/fleet.js';
 import { drills, landingRules } from '../src/data/company.js';
 import { deckSize } from '../src/systems/deck.js';
+import { bellStatus } from '../src/systems/diving.js';
 
 const initial=startAtHarbour('everwake');
 const snapshot=serializeGame(initial);
@@ -26,10 +27,13 @@ function perform(game,a) {
 function order(game,id,to) { perform(game,{type:'fleet',id,to}); }
 function arrive() {
   let g=resume(snapshot);
+  const start=g.clock.turn;
   order(g,'commission');
   order(g,'cast');
   for (let i=0;i<10 && !g.ship.battle;i++) order(g,'sail',mooring(g.world,'gulls'));
   assert.ok(g.ship.battle);
+  assert.ok(g.ship.miles>0);
+  assert.equal(g.clock.turn,start);
   g=resume(serializeGame(g));
   for (let i=0;i<24 && g.ship.battle;i++) {
     for(const id of plan(g.ship,'mixed')) {
@@ -144,4 +148,48 @@ test('legends count discoveries in any order, stay off the market and appear on 
     s.taken.push(legendId(i));
     assert.ok(!target());
   }
+});
+
+test('a supply chart opens a dive, cutting loose never pays and a return seals the wreck',()=>{
+  let g=arrive();
+  const id='dive-gulls';
+  const mark=()=>availableMarks(g.world,g.ship).find(m=>m.id===id);
+  assert.ok(!mark());
+  walk(g,siteOrders(g)[0].at);
+  order(g,'site.0');
+  const at=mark().at;
+  walk(g,port(g.world,'gulls').landing.land);
+  order(g,'cast');
+  g.ship.at=g.player.position=at;
+  order(g,'mark.'+id);
+  order(g,'dive.0');
+  assert.equal(turns.perform(g,{type:'fleet',id:'dive.2'}).ok,false);
+  assert.equal(turns.perform(g,{type:'fleet',id:'sail',to:mooring(g.world,'gulls')}).ok,false);
+  g=resume(serializeGame(g));
+  order(g,'dive.cut');
+  assert.equal(g.ship.pearls,0);
+  order(g,'mark.'+id);
+  order(g,'dive.pump');
+  assert.equal(turns.perform(g,{type:'fleet',id:'dive.pump'}).ok,false);
+  for (let i=0;i<5;i++) order(g,'dive.1');
+  const {pearls}=bellStatus(g.world,g.ship);
+  assert.ok(pearls>=4);
+  order(g,'dive.rise');
+  assert.equal(g.ship.pearls,pearls);
+  assert.ok(!mark());
+  assert.equal(resume(serializeGame(g)).ship.dive,null);
+});
+
+test('pearl inlay is permanent and increases active card charges exactly once',()=>{
+  const g=resume(snapshot);
+  order(g,'commission');
+  g.ship.pearls=18;
+  g.ship.bank=100;
+  order(g,'etch.mist');
+  assert.equal(g.ship.pearls,10);
+  assert.equal(turns.perform(g,{type:'fleet',id:'etch.mist'}).ok,false);
+  assert.equal(turns.perform(g,{type:'fleet',id:'etch.oak'}).ok,false);
+  order(g,'cast');
+  for(let i=0;i<12 && !g.ship.battle;i++) order(g,'sail',mooring(g.world,'gulls'));
+  assert.equal(resume(serializeGame(g)).ship.battle.charges.mist,2);
 });

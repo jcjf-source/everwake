@@ -59,6 +59,14 @@ export function chartWorld(seed,radius) {
     const at=choices[hashInts(w.seedNumber,sea,37)%choices.length];
     add({id:legendId(sea),sea,at,type:'legend',kind});
   });
+  // Soundings come last so adding a dive cannot displace an old patrol.
+  for (const p of w.islands.filter(p=>p.id!=='harbour')) {
+    const radius=ARCHIPELAGO.find(t=>t.id===p.id).extent+5;
+    const choices=hexRing(p.centre,radius).filter(h=>w.isSailable(h) && !occupied.has(hexKey(h))
+      && w.islands.every(other=>hexDistance(other.landing.water,h)>2));
+    const at=choices[hashInts(w.seedNumber,p.centre.q,p.centre.r,731)%choices.length];
+    add({id:'dive-'+p.id,at,port:p.id,sea:regionOf(p.id),type:'dive'});
+  }
   return { ...w, chart:{ sites, marks } };
 }
 
@@ -76,5 +84,6 @@ export function landPath(game,dest) {
 export function availableMarks(w,s) {
   return w.chart.marks.filter(m=>m.sea<=s.chains && !s.taken.includes(m.id)
     && (m.type!=='legend' || revealed(s,m.sea))
+    && (m.type!=='dive' || s.sites.includes(m.port+'.0'))
     && !(m.type==='guard' && flagship(m.id) && REGIONS[m.sea].filter(id=>cleared(s,id)).length<4));
 }

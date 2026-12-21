@@ -1,4 +1,4 @@
-import { hullOf, HULLS, PARTS, SYSTEMS, MAX_RANK, upgradeCost } from '../data/shipyard.js';
+import { hullOf, HULLS, PARTS, SYSTEMS, MAX_RANK, upgradeCost, etchCost, bellCost } from '../data/shipyard.js';
 import { maxHull } from './naval.js';
 import { mooring } from '../world/seaChart.js';
 
@@ -7,6 +7,7 @@ export function commission(w) {
     version:1, at:mooring(w,'harbour'), shore:'harbour', hullId:0, fleet:[0], parts:['oak','barb','mist'],
     slots:['oak','mist'], ranks:Object.fromEntries(Object.keys(SYSTEMS).map(id=>[id,0])),
     mate:'bryn', trained:0, priorPorts:0, recruits:[],
+    bell:0, dive:null, pearls:0, etched:[],
     bank:12, cargo:0, wake:0, damage:[false,false,false], storm:false,
     miles:0, trip:1, chains:0, taken:[], sites:[], visits:['harbour'], kills:0, victories:0,
     losses:0, raid:null, battle:null, quarry:null, bounty:null, contracts:0,
@@ -43,13 +44,28 @@ export function yardOrders(s) {
     const hint = owned ? (inUse ? 'Remove' : full ? 'Slots full' : 'Fit')
       : p.legend ? 'Legend · '+p.legend : locked ? 'Needs '+p.sea+' chains' : 'Buy · '+p.price+' silver';
     order('part.'+p.id,p.name,hint,owned ? full && !inUse : !!p.legend || locked || s.bank<p.price);
+    if (p.uses && owned && !s.etched?.includes(p.id)) {
+      order('etch.'+p.id,p.name,'+1 use · 8 pearls and '+etchCost(p.id)+' silver',(s.pearls??0)<8 || s.bank<etchCost(p.id));
+    }
   }
+  order('bell','Diving bell · '+(s.bell??0)+'/4',s.bell===4?'Max':'+2 air · '+bellCost(s)+' silver',s.bell===4 || s.bank<bellCost(s));
   return menu;
 }
 
 // Called only for a checked order at a secure dock.
 export function refit(s,id) {
   const [op,key] = id.split('.');
+  if (op==='bell') {
+    s.bank-=bellCost(s);
+    s.bell=(s.bell??0)+1;
+    s.note='Air reservoir increased by two.';
+  }
+  if (op==='etch') {
+    s.bank-=etchCost(key);
+    s.pearls-=8;
+    (s.etched??=[]).push(key);
+    s.note=PARTS[key].name+' inlaid with pearl. One extra use every fight.';
+  }
   if (op==='hull') {
     const n = Number(key);
     if (!s.fleet.includes(n)) { s.bank-=HULLS[n].price; s.fleet.push(n); }

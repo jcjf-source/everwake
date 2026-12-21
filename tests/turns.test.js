@@ -93,7 +93,7 @@ test('clock: save round trip and malformed saves', () => {
 // ---------------------------------------------------------------- actions
 
 test('every action has a whole turn cost and only the listed actions are free', () => {
-  const free = ['dropCard', 'swapCard', 'eventChoose', 'eventPick', 'stairStep', 'enterHarbour', 'backToPass',
+  const free = ['dropCard', 'swapCard', 'eventChoose', 'eventPick', 'stairStep', 'enterHarbour', 'backToPass', 'fleet',
     'slotRelic', 'setAside', 'camp', 'interiorMove', 'interiorLeave'];
   for (const [type, def] of Object.entries(ACTIONS)) {
     assert.ok(Number.isInteger(def.cost) && def.cost >= (free.includes(type) ? 0 : 1), type);

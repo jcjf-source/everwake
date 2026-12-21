@@ -1,7 +1,8 @@
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { landPath, seaPath, port, cleared, availableMarks } from '../world/seaChart.js';
 import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
-import { HULLS, PARTS, hullOf, rangeOf } from '../data/shipyard.js';
+import { HULLS, PARTS, hullOf, rangeOf, chargeLimit } from '../data/shipyard.js';
+import { diveList, showDive } from './dive.js';
 import { OFFICERS, officerAt, drills, mate, renown, landingRules } from '../data/company.js';
 import { deckSize } from '../systems/deck.js';
 import { fleetOrders, siteOrders, objective, atYard, progressIn, moored } from '../systems/fleet.js';
@@ -27,8 +28,9 @@ export function fleetPanel(dialog,options,show) {
   dialog.classList.add('fleet');
   dialog.insertAdjacentHTML('beforeend',`
     <aside class="fleet-menu"><nav></nav><div class="fleet-pages"></div></aside>
+    <div class="bell-map"></div>
     <div class="sea-map"><canvas aria-label="Sailing chart"></canvas>
-    <div class="chart-key">! Blockade　× Hunt　+ Wreck　≈ Shelter</div>
+    <div class="chart-key">! Blockade　× Hunt　+ Wreck　≈ Shelter　▽ Dive</div>
     <div class="chart-tools"><button data-zoom="1.4" aria-label="Zoom in">+</button>
     <button data-zoom="0" aria-label="Centre on ship">Ship</button>
     <button data-zoom=".7" aria-label="Zoom out">−</button></div></div>`);
@@ -90,7 +92,7 @@ export function fleetPanel(dialog,options,show) {
     if (!(distance>0)) return '';
     const next=w.islands.find(i=>hexEquals(i.landing.water,dest));
     const mark=availableMarks(w,s).find(m=>hexEquals(m.at,dest));
-    const name=next?.name ?? (mark ? ({wreck:'Wreck',spring:'Shelter',legend:LEGENDS[mark.sea]?.target})[mark.type]??FOES[mark.kind].name : w.terrainAt(dest).name);
+    const name=next?.name ?? (mark ? ({wreck:'Wreck',spring:'Shelter',dive:'Dive',legend:LEGENDS[mark.sea]?.target})[mark.type]??FOES[mark.kind].name : w.terrainAt(dest).name);
     return `<button class="sail-leg" data-sail>Sail ${Math.min(distance,rangeOf(s))} hexes <small>${name} · ${distance} left</small></button>`;
   }
   const contacts=menu=>menu.filter(o=>o.id==='land'||o.id.startsWith('mark.'));
@@ -113,6 +115,7 @@ export function fleetPanel(dialog,options,show) {
       case 'island': return land(menu);
       case 'ports': return targets();
       case 'legends': return legendBook(game);
+      case 'dives': return diveList(game,menu,buttons);
       case 'crew': {
         const rank=renown(s), perks=landingRules(s);
         return `<h3>Company · Rank ${rank}/6</h3>
@@ -142,7 +145,7 @@ export function fleetPanel(dialog,options,show) {
         <p>Remove a fitted part to free its slot. Active orders refill at the start of a fight.</p>
         <div class="fleet-grid">${matching('part').map(o=>{
           const p=PARTS[o.id.slice(5)];
-          return face(o,p.uses?p.cost+' crew · '+p.uses+' per fight':'Passive',p.text,s.slots.includes(p.id)?'installed':'');
+          return face(o,p.uses?p.cost+' crew · '+chargeLimit(s,p.id)+' per fight'+(s.etched?.includes(p.id)?' · Pearl':''):'Passive',p.text,s.slots.includes(p.id)?'installed':'');
         }).join('')}</div>`;
       case 'pilots': return '<h3>Pilot routes</h3><p>Unload before taking a free passage between secured outposts.</p><div class="fleet-grid">'+
         (buttons(matching('passage')) || '<p>Secure another island first.</p>')+'</div>';
@@ -167,14 +170,19 @@ export function fleetPanel(dialog,options,show) {
       {deck:'Dock',...(s.shore==='harbour'?{}:{island:'Island'}),ships:'Hulls',systems:'Systems',locker:'Fittings',crew:'Crew',pilots:'Pilots',bounties:'Bounties',log:'Log'};
     const training=yard && ['hone','cut'].includes(mode);
     tabs.legends='Legends';
+    if (!s.shore || yard) tabs.dives='Dives';
     if (!Object.hasOwn(tabs,mode) && !training && !(mode==='view'&&!s.shore)) mode=landOnly?'island':'deck';
-    dialog.dataset.page=s.battle ? 'fight' : mode;
-    const mapUp=!s.shore && !s.battle && mode==='deck';
+    dialog.dataset.page=s.battle ? 'fight' : s.dive?'dive':mode;
+    const mapUp=!s.shore && !s.battle && !s.dive && mode==='deck';
     if (mapUp && scene.parentNode!==side) side.append(scene);
     if (!mapUp && scene.parentNode!==dialog) dialog.insertBefore(scene,get('footer'));
     dialog.classList.toggle('chart-open',mapUp);
     if (s.battle) return;
     const menu=fleetOrders(game);
+    if (s.dive) {
+      get('header [data-close]').textContent='Pause';
+      return showDive(game,dialog,menu,buttons);
+    }
     nav.innerHTML=Object.entries(tabs).map(([id,label])=>tab(id,label)).join('');
     nav.querySelector('[data-tab="'+(training?'crew':mode)+'"]')?.setAttribute('aria-current','page');
     const old=pages.scrollTop;
@@ -233,6 +241,10 @@ export function fleetPanel(dialog,options,show) {
     ask='';
     const oldRoute=route;
     if (!run(id,dest)) return true;
+    if (id==='dive.cut' || id==='dive.rise' || id.startsWith('mark.dive-')) {
+      mode='deck';
+      pages.scrollTop=0;
+    }
     if (id==='sail') {
       const index=oldRoute.findIndex(h=>hexEquals(s.at,h));
       route=seaPath(w,s,dest);
