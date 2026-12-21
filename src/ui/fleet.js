@@ -1,7 +1,7 @@
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { landPath, seaPath, port, cleared, availableMarks, nextLeg } from '../world/seaChart.js';
 import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
-import { PARTS, hullOf, rangeOf, chargeLimit, gradeOf } from '../data/shipyard.js';
+import { PARTS, hullOf, rangeOf, gradeOf } from '../data/shipyard.js';
 import { diveList, showDive } from './dive.js';
 import { OFFICERS, officerAt, drills, mate, renown, landingRules } from '../data/company.js';
 import { deckSize } from '../systems/deck.js';
@@ -17,6 +17,7 @@ import { seaPrize } from '../systems/seaPrizes.js';
 import { destination, FIGUREHEADS } from '../data/convoys.js';
 import { pilots, escorts, prows, convoyLead } from './pilots.js';
 import { seaLog } from './seaLog.js';
+import { locker } from './locker.js';
 
 const buttons = (rows) => rows.map(o=>`<button data-order="${o.id}" ${o.disabled?'disabled':''}><strong>${o.label}</strong>
   <small>${o.hint}</small></button>`).join('');
@@ -31,6 +32,7 @@ export function fleetPanel(dialog,options,show) {
   const {ship:s,world:w}=game;
   let mode='deck', dest=s.course??null, route=dest&&seaPath(w,s,dest), prompt='', ask='', zoomAfter=!!dest;
   let pick=null;
+  const layout={selected:null,group:'all'};
   const get=selector=>dialog.querySelector(selector);
   dialog.classList.add('fleet');
   dialog.insertAdjacentHTML('beforeend',`
@@ -192,12 +194,7 @@ export function fleetPanel(dialog,options,show) {
             (parts?'<br>'+(parts.map(k=>PARTS[k].name).join(' · ')||'No fittings'):''),shipClass(s,i));
         }).join('')+'</div>';
       case 'systems': return '<h3>Permanent upgrades</h3><p>Each new rank improves every ship. Breaking chains unlocks higher ranks.</p><div class="fleet-grid">'+buttons(matching('raise'))+'</div>';
-      case 'locker': return `<h3>Fittings · ${s.slots.length}/${hullOf(s).slots}</h3>
-        <p>Remove a fitted part to free its slot. Active orders refill at the start of a fight.</p>
-        <div class="fleet-grid">${matching('part').map(o=>{
-          const p=PARTS[o.id.slice(5)];
-          return face(o,p.uses?p.cost+' crew · '+chargeLimit(s,p.id)+' per fight'+(s.etched?.includes(p.id)?' · Pearl':''):'Passive',p.text,s.slots.includes(p.id)?'installed':'');
-        }).join('')}</div>`;
+      case 'locker': return locker(s,menu,layout);
       case 'pilots': return pilots(s,menu,buttons,tab);
       case 'escorts': return escorts(s,menu,buttons,tab);
       case 'prows': return prows(s,menu,buttons,tab);
@@ -273,7 +270,21 @@ export function fleetPanel(dialog,options,show) {
   }
   function click(el) {
     const d=el.dataset;
-    if (d.tab) { mode=d.tab;pick=null;ask='';pages.scrollTop=0;show();return true; }
+    if (d.tab) {
+      mode=d.tab;pick=null;ask='';
+      layout.selected=null;
+      layout.group='all';
+      pages.scrollTop=0;
+      show();
+      return true;
+    }
+    if (d.slot || d.group || 'clearSlot' in d) {
+      layout.selected=d.slot && layout.selected!==d.slot ? d.slot : null;
+      layout.group=d.group??'owned';
+      pages.scrollTop=0;
+      show();
+      return true;
+    }
     if (d.pick) { pick=d.pick;pages.scrollTop=0;show();return true; }
     if (d.zoom) { if (+d.zoom) map.zoom(+d.zoom);else map.centre();return true; }
     if (d.lead) {
@@ -307,6 +318,13 @@ export function fleetPanel(dialog,options,show) {
     ask='';
     const oldRoute=route;
     if (!run(id,dest)) return true;
+    if (id.startsWith('swap.') || id.startsWith('part.')) {
+      layout.selected=null;
+      if (id.startsWith('swap.') || layout.group==='market') {
+        layout.group='owned';
+        pages.scrollTop=0;
+      }
+    }
     if (id.startsWith('claim.')) { pick=null;pages.scrollTop=0; }
     if (id==='rig' && dest) route=seaPath(w,s,dest);
     if (id==='dive.cut' || id==='dive.rise' || id.startsWith('mark.dive-')) {

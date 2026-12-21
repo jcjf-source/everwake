@@ -40,7 +40,7 @@ function checkpoint() {
   if (!r.ok) throw Error('Save failed at '+s.shore+' '+r.error);
 }
 function sample(name) {
-  if (!process.argv.includes('--samples')) return;
+  if (!process.argv.includes('--samples') || s.season>0) return;
   mkdirSync('shots/crew',{recursive:true});
   writeFileSync('shots/crew/'+name+'.json',exportText(game));
 }
@@ -224,7 +224,7 @@ function patrol(sea,id) {
     if (s.shore===id) yard();
   }
 }
-try {
+function campaign() {
   yard();
   for(const [i,row] of REGIONS.entries()) {
     const left=row.slice(0,-1);
@@ -288,8 +288,18 @@ try {
   checkpoint();
   sample('epilogue');
   console.log('Leviathan slain.');
+}
+try {
+  campaign();
+  if (process.argv.includes('--next-tide')) {
+    if (s.shore!=='harbour') command('tow');
+    command('season');
+    checkpoint();
+    console.log('Resuming with the same ship in tide',s.season+1);
+    campaign();
+  }
 } finally {
-  console.log(JSON.stringify({seed,full,...stats,miles:s.miles,wins:s.kills,sites:s.sites.length,losses:s.losses,
+  console.log(JSON.stringify({seed,full,victories:s.victories,...stats,miles:s.miles,wins:s.kills,sites:s.sites.length,losses:s.losses,
     contracts:s.contracts,chains:s.chains,bank:s.bank,oaths:s.honours.length,hull:s.hullId,refits:s.refits,
     escorts:s.delivered,carvings:s.carvings,ranks:s.ranks,slots:s.slots,marks:s.taken.length}));
 }

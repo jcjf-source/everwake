@@ -66,7 +66,16 @@ try {
   await open();
   await shot('quay');
   await tab('locker');
+  await click('[data-group="market"]');
+  await shot('market');
+  await click('[data-slot="oak"]');
+  await order('swap.oak.barb');
+  assert.deepEqual((await data()).ship.slots,['barb','mist']);
+  await click('[data-slot="barb"]');
+  await order('swap.barb.oak');
   await order('part.mist');
+  assert.equal(await s.ev("document.querySelectorAll('.fleet-slots [data-group=owned]').length"),1);
+  await click('.fleet-slots [data-group=owned]');
   await order('part.barb');
   await shot('fittings');
   assert.deepEqual((await data()).ship.slots,['oak','barb']);

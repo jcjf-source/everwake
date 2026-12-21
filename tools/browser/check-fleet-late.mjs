@@ -64,6 +64,11 @@ try {
   assert.equal((await state()).prow,0);
   await click('[data-tab=locker]');
   await shot('locker');
+  await s.setViewport({...VIEWPORTS[2],dpr:1});
+  await click('[data-slot]');
+  await shot('slots');
+  await click('[data-clear-slot]');
+  await s.setViewport(VIEWPORTS[0]);
   await click('[data-tab=dives]');
   await shot('pearls');
   await resume('escort');

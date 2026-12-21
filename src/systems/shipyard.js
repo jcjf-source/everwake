@@ -58,6 +58,9 @@ export function yardOrders(s) {
     const hint = owned ? (inUse ? 'Remove' : full ? 'Slots full' : 'Fit')
       : p.legend ? 'Legend · '+p.legend : locked ? 'Needs '+p.sea+' chains' : 'Buy · '+p.price+' silver';
     order('part.'+p.id,p.name,hint,owned ? full && !inUse : !!p.legend || locked || s.bank<p.price);
+    if (owned && !inUse) for (const slot of s.slots) {
+      order('swap.'+slot+'.'+p.id,p.name,'Replace '+PARTS[slot].name);
+    }
     if (p.uses && owned && !s.etched?.includes(p.id)) {
       order('etch.'+p.id,p.name,'+1 use · 8 pearls and '+etchCost(p.id)+' silver',(s.pearls??0)<8 || s.bank<etchCost(p.id));
     }
@@ -72,7 +75,7 @@ export function yardOrders(s) {
 
 // Called only for a checked order at a secure dock.
 export function refit(s,id) {
-  const [op,key] = id.split('.');
+  const [op,key,replacement] = id.split('.');
   if (op==='refit') {
     s.bank-=refitCost(s);
     (s.refits??=HULLS.map(()=>0))[s.hullId]++;
@@ -109,6 +112,10 @@ export function refit(s,id) {
     s.bank-=upgradeCost(s,key);
     s.ranks[key]++;
     s.note=SYSTEMS[key][0]+' improved. '+SYSTEMS[key][1]+'.';
+  }
+  if (op==='swap') {
+    s.slots[s.slots.indexOf(key)]=replacement;
+    s.note=PARTS[replacement].name+' fitted. '+PARTS[key].name+' returned to the locker.';
   }
   if (op==='part') {
     const part=PARTS[key];

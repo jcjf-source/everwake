@@ -13,7 +13,7 @@ Run `npm run preview:reach` and open the printed link on this computer. A fresh 
 3. Win and open **Prizes**. Try Twin bolt in place of Oak ribs. The ship gives up six maximum hull for another harpoon shot. The ribs stay in your locker.
 4. **Go ashore**. Tap the supply marker on the map or use **Island** to walk to it. Take supplies, or swear a harder oath before touching either sentry. Both options chart a dive.
 5. Walk to a sentry and choose **Fight**. Play your ordinary Everwake cards. Take the spoils. Defeat both sentries to open the final guard. Winning secures a repair dock, banks cargo and earns a crew drill.
-6. Walk back to the ship marker. Visit **Hulls**, **Systems**, **Fittings** and **Crew**. A new hull inherits as many fittings as it can hold. Each hull then remembers its own layout.
+6. Walk back to the ship marker. Visit **Hulls**, **Systems**, **Fittings** and **Crew**. A new hull inherits as many fittings as it can hold. Each hull then remembers its own layout. Under **Fittings**, pick a numbered slot and choose an owned card to replace it in place.
 
 ## The voyage
 
@@ -85,4 +85,4 @@ The simulation writes importable files to the ignored `shots/crew/` directory. U
 | `final-dock.json` | The fully progressed fleet before the trip to the Abyss |
 | `leviathan.json`, `epilogue.json` | The final battle and its aftermath |
 
-Use `npm run sim:fleet -- everwake` for the shorter route. Add `quiet` to use quiet sailing, `skiff` to keep the original hull, or `all` to include the optional routes. Quiet sailing still allows the crew to use powder in a fight. The browser checks require Chrome. Pass `-- shots` to a browser check to save screenshots in an existing directory.
+Use `npm run sim:fleet -- everwake` for the shorter route. Add `quiet` to use quiet sailing, `skiff` to keep the original hull, or `all` to include the optional routes. Quiet sailing still allows the crew to use powder in a fight. Add `--next-tide` to carry the fleet through a second campaign. The browser checks require Chrome. Pass `-- shots` to a browser check to save screenshots in an existing directory.

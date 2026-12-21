@@ -348,3 +348,21 @@ test('sinking leaves a marked half load to retrieve, with no duplication on part
   assert.equal(g.ship.flotsam,null);
   assert.equal(turns.perform(g,{type:'fleet',id:'recover'}).ok,false);
 });
+
+test('a fitting swaps in place only when owned, available, and in a secure shipyard',()=>{
+  const g=resume(snapshot);
+  order(g,'commission');
+  const tryOrder=id=>turns.perform(g,{type:'fleet',id}).ok;
+  assert.equal(tryOrder('swap.mist.oak'),false);
+  assert.equal(tryOrder('swap.oak.sun'),false);
+  assert.equal(tryOrder('swap.barb.mist'),false);
+  order(g,'swap.oak.barb');
+  assert.equal(g.ship.hull,20);
+  assert.deepEqual(resume(serializeGame(g)).ship.slots,['barb','mist']);
+  assert.equal(g.ship.bank,12);
+  order(g,'cast');
+  assert.equal(tryOrder('swap.barb.oak'),false);
+  order(g,'land');
+  order(g,'swap.barb.oak');
+  assert.equal(g.ship.hull,26);
+});
