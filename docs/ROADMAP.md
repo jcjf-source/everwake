@@ -266,7 +266,7 @@ The combat overhaul, `docs/COMBAT_OVERHAUL.md`: four steps, each shipped alone.
 ## The lands and the centre
 The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a central one, crossed in a fixed order, each with its own sanctuary and a guardian at its pass. Only the first guardian is built. Hold the rest until the combat above has been played and settled.
 
-[The Drowned Reach](DROWNED_REACH.md) is an alternative draft for the second land beyond the Stair-warden. It covers sailing, island exploration, naval combat, save migration and a staged implementation plan.
+[The Drowned Reach](expansion1/DROWNED_REACH.md) is an alternative draft for the second land beyond the Stair-warden. It covers sailing, island exploration, naval combat, save migration and a staged implementation plan.
 
 - [x] The first guardian (2026-11-30): the pass at the middle of the north-east edge, its stair, the Stair-warden and its scene, the Warden's Seal.
 - [x] Walk the cliff stair to the Drowned Reach overlook (2026-12-21). The open pass can be revisited on later expeditions and in existing saves. The walk ends above the sea.
