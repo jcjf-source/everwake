@@ -131,7 +131,7 @@ export function voyageView(water, art, s) {
     const age = fx ? (now-fx.at)/1000 : 10;
     const active = b && !b.breach;
     const move = reduce ? 1 : 1-Math.exp(-dt*.014);
-    const sailing = s.phase === 'passage';
+    const sailing = s.phase === 'passage' || (s.shore===null && !b);
     const offset = sailing || s.phase === 'walk' ? -.55 : 0;
     pos += ((active ? b.pos : 3+offset)-pos)*move;
     enemy += ((active ? b.enemy : 3)-enemy)*move;
@@ -143,9 +143,9 @@ export function voyageView(water, art, s) {
     const pace = active ? cap(Math.abs(drift)*3) : sailing ? 1 : .075;
     const span = active ? step*2.91 : Math.min(w*.55,h*.91);
     const waterline = active ? .816 : .76;
-    if (!reduce && sailing) travel += Math.min(.08,dt*.001)*5;
+    if (!reduce && sailing) travel += Math.min(.08,dt*.001)*5*(s.heading??1);
     if (sea) {
-      const wake = [x(pos)/w,keel(x(pos),waterline).y/h,span/h,drift < 0 ? -pace : pace];
+      const wake = [x(pos)/w,keel(x(pos),waterline).y/h,span/h,drift < 0 || (sailing && s.heading<0) ? -pace : pace];
       sea.draw(w,h,t,storm,power,dark,scale,travel,wake);
       c.clearRect(0,0,w,h);
     } else fallback(c,w,h,t,storm);
@@ -163,12 +163,12 @@ export function voyageView(water, art, s) {
       c.ellipse(0,0,139,49,0,0,PI*2);
       c.fill();
       c.restore();
-      if (kind && !['corsair','ghost'].includes(kind)) monsterArt(c,t,kind);
+      if (kind && !['corsair','ghost','ironclad','raider','queen','admiral'].includes(kind)) monsterArt(c,t,kind);
       else shipArt(c,t,kind,!kind && s.hull < 9);
       wash(c,t,pace);
       c.restore();
     }
-    if (sailing) {
+    if (s.phase==='passage') {
       c.save();
       const px = w*(.63+.055*cos(t*.32));
       c.translate(px,keel(px,.425).y);
@@ -209,7 +209,7 @@ export function voyageView(water, art, s) {
       c.fillRect(-4,-4,8,8);
       c.restore();
     } else if (b?.breach) vessel(w*.5,.5,Math.min(w*.98,980),'leviathan',1,0);
-    vessel(x(pos),waterline,span,null,active ? b.facing : 1,pace);
+    vessel(x(pos),waterline,span,null,active ? b.facing : s.heading??1,pace);
     if (active) for (const lane of b.targets) {
       for (let j=0;j<2;j++) {
         const y = h*(.461+.026*j+.006*sin(t*4));

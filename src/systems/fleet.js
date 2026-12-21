@@ -13,7 +13,8 @@ import { startBattle } from './battleFlow.js';
 export const progressIn = (s,sea) => REGIONS[sea].filter(id=>cleared(s,id)).length;
 export const canDock = (s,id) => id==='harbour' || s.taken.includes(id);
 export const secure = s => !!s.shore && cleared(s,s.shore);
-export const moored = (game) => game.ship.shore && hexDistance(game.player.position,port(game.world,game.ship.shore).landing.land)<=1;
+export const moored = game => game.ship.shore==='harbour' ? hexDistance(game.player.position,game.world.harbour)<=2
+  : !!game.ship.shore && hexDistance(game.player.position,port(game.world,game.ship.shore).landing.land)<=1;
 export const shipHere = (w,s) => w.islands.find(p=>hexEquals(p.landing.water,s.at));
 export const atYard = game => secure(game.ship) && moored(game);
 const heal = (player,n) => { player.health=Math.min(player.maxHealth,player.health+n); };
@@ -59,7 +60,7 @@ export function fleetOrders(game) {
     const atDock=moored(game);
     const home=s.shore==='harbour';
     const sea=regionOf(s.shore);
-    if (atDock || (home && hexDistance(p.position,w.harbour)<=2)) {
+    if (atDock) {
       list.push(choice('cast','Cast off','Explore by sea'));
       if (secure(s)) {
         list.push(choice('rest','Unload & repair',s.cargo+' cargo · Recover all'));
@@ -101,6 +102,7 @@ export function fleetCheck(game,a) {
 function relocate(game,id) {
   const {world:w,ship:s}=game;
   s.shore=id;
+  s.course=null;
   s.at=mooring(w,id);
   game.player.position={...port(w,id).landing.land};
   if (!s.visits.includes(id)) s.visits.push(id);
@@ -190,6 +192,7 @@ function refuelAfterBoss(game) {
 
 function sail(game,to) {
   const {world:w,ship:s}=game;
+  s.course={q:to.q,r:to.r};
   const path=seaPath(w,s,to).slice(1,rangeOf(s)+1);
   const threats=availableMarks(w,s);
   for (const at of path) {
@@ -224,6 +227,7 @@ function sail(game,to) {
     if (p) { s.note='Moored at '+p.name+'. Go ashore to explore.'; break; }
     s.note=w.terrainAt(at).name+' · '+(s.storm ? 'Squall' : 'Fair wind')+' · '+s.miles+' hexes sailed.';
   }
+  if (hexEquals(s.at,to)) s.course=null;
 }
 
 function finishSite(game,t) {

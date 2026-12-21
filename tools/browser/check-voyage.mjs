@@ -27,7 +27,10 @@ async function open() {
   await s.settleDialog('#start-dialog');
   await shot('harbour');
   assert.ok(await s.click('.hud-button--sail'));
-  assert.ok(await wait("!!document.querySelector('#voyage[open] [data-order]')"));
+  assert.ok(await wait("!!document.querySelector('#voyage[open].fleet [data-order]')"));
+  assert.ok(await s.click('#voyage [data-tab=log]'));
+  assert.ok(await s.click('#voyage [data-trial]'));
+  assert.ok(await wait("!!document.querySelector('#voyage[open]:not(.fleet) [data-order]')"));
 }
 try {
   await s.setViewport(VIEWPORTS[0]);
@@ -92,7 +95,10 @@ try {
     };
   })()`);
   assert.ok(await s.click('.hud-button--sail'));
-  assert.ok(await wait("!!document.querySelector('#voyage[open] [data-order]')"));
+  assert.ok(await wait("!!document.querySelector('#voyage[open].fleet [data-order]')"));
+  assert.ok(await s.click('#voyage [data-tab=log]'));
+  assert.ok(await s.click('#voyage [data-trial]'));
+  assert.ok(await wait("!!document.querySelector('#voyage[open]:not(.fleet) [data-order]')"));
   await tap('again');
   await shot('canvas-sea');
   assert.equal(await phase(),'dock');

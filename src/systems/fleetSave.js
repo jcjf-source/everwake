@@ -24,6 +24,7 @@ function battleOK(b,s,w) {
 
 export function fleetFits(s,w,pos) {
   if (!isPlain(s) || s.version!==1 || !isHex(s.at) || !w.isSailable(s.at)) return false;
+  if (s.course!=null && (s.shore || !isHex(s.course) || !w.isSailable(s.course))) return false;
   if (!list(s.fleet,i=>isInt(i,0,HULLS.length-1)) || !s.fleet.includes(s.hullId)) return false;
   if (!list(s.parts,k=>text(k) && Object.hasOwn(PARTS,k)) || !list(s.slots,k=>s.parts.includes(k),HULLS[s.hullId].slots)) return false;
   if (!isPlain(s.ranks) || !Object.keys(SYSTEMS).every(k=>isInt(s.ranks[k],0,MAX_RANK))) return false;

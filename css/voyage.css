@@ -109,3 +109,75 @@
   #voyage .sea-deck > * { font-size: 10px; flex-direction: column; }
   #voyage [role=status] { min-height: 2.8em; }
 }
+
+/* The chart and dock share the view at the waterline. Keep the sea in
+   sight while picking a route or comparing equipment. */
+#voyage.fleet:is([data-phase=dock],[data-phase=sailing]):not([data-page=view]) {
+  display:grid; grid-template-columns:minmax(0,1fr) clamp(385px,38vw,650px);
+  grid-template-rows:auto minmax(0,1fr) auto;
+}
+#voyage.fleet :is(header,footer) { grid-column:1/-1; }
+#voyage.fleet:not([data-page=fight],[data-page=view]) :is(.sea-scene,.sea-map) { grid-area:2/1; }
+#voyage.fleet .fleet-menu { grid-area:2/2; }
+#voyage.fleet section { z-index:10; }
+.fleet-menu, .sea-map { display:none; }
+#voyage.fleet:not([data-page=fight],[data-page=view]) .fleet-menu {
+  display:flex; flex-direction:column; min-height:0; min-width:0; border-left:1px solid #597078;
+  background:linear-gradient(175deg,#18333c,#0b1920);
+}
+#voyage.fleet.chart-open[data-page=deck] .sea-map { display:block; }
+#voyage.fleet.chart-open[data-page=deck] .sea-scene { display:none; }
+#voyage.fleet:is([data-phase=dock],[data-phase=sailing]) :is(header,footer) { padding-inline:clamp(10px,3vw,55px); }
+.fleet-menu nav { display:flex; flex-wrap:wrap; gap:4px; padding:10px; border-bottom:1px solid #40575e; }
+#voyage .fleet-menu nav button { flex:auto; min-height:40px; padding:4px 8px; font-size:.96em; }
+#voyage .fleet-menu button[aria-current], #voyage .fleet-menu button.installed, #voyage .fleet-menu .sail-leg {
+  background:linear-gradient(#286264,#17474d); border-color:#8bc9bc; color:#fff2cf;
+}
+.fleet-pages { padding:clamp(12px,1.6vw,25px); overflow:auto; scrollbar-color:#547681 #10202a; }
+.fleet-pages h3 { font:400 clamp(1.28rem,2.2vw,2rem)/1.2 var(--font-display); margin:0 0 .6em; color:#ffdcac; }
+.fleet-pages p { color:#cadad8; margin:.72em 0 1em; line-height:1.58; }
+.fleet-pages .log-line { padding:.67em 0; border-bottom:1px solid #3b5155; margin:0; }
+.fleet-pages .log-line b { color:var(--gold); }
+.fleet-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+#voyage .fleet-grid button { min-height:60px; padding:10px; }
+.fleet-grid :is(small,strong,span,b) { display:block; }
+.fleet-grid small { color:#b9d5d6; font-size:.9em; }
+#voyage .fitting { text-align:left; display:flex; flex-direction:column; gap:.45em; justify-content:flex-start; }
+#voyage .fitting strong { font:400 1.25em var(--font-display); color:#ffe8bb; }
+#voyage .fitting span { color:#e0eaee; font-size:.95em; }
+#voyage .fitting b { margin-top:auto; color:#97e2c9; }
+#voyage .fitting:disabled { opacity:.7; }
+.sea-title,.fleet-summary { font-weight:700; color:var(--gold); margin:1em 0 .3em; }
+.sea-map { position:relative; min-height:0; overflow:hidden; }
+.sea-map canvas { width:100%;height:100%;display:block; touch-action:none; cursor:crosshair; }
+.chart-tools,.chart-key { position:absolute; right:8px; display:flex; gap:5px; }
+.chart-tools { top:8px; }
+.chart-key { bottom:8px; background:#061421e8; padding:.52em .8em; pointer-events:none; color:#ffe4b5; font-size:.92em; }
+.sea-cards { display:flex; gap:6px; grid-column:1/-1; overflow-x:auto; padding:2px; }
+#voyage .sea-cards button { border-color:#aa874c; background:linear-gradient(#3a3b30,#242824); flex:1 0 175px; }
+#voyage.fleet:not([data-page=fight]) .sea-context span { text-align:right; flex:1; font-size:.95em; }
+#voyage.fleet:not([data-page=fight]) .sea-context strong { flex-shrink:0; }
+@media (max-width:820px) and (orientation:portrait) {
+  #voyage.fleet:is([data-phase=dock],[data-phase=sailing]):not([data-page=view]) {
+    grid-template-columns:1fr; grid-template-rows:auto minmax(155px,33dvh) minmax(175px,1fr) auto;
+  }
+  #voyage.fleet.chart-open[data-page=deck] { grid-template-rows:auto minmax(195px,42dvh) minmax(175px,1fr) auto; }
+  #voyage.fleet .fleet-menu { grid-area:3/1; }
+  #voyage .fleet-menu nav { padding:5px; }
+  #voyage .fleet-menu nav button { min-height:36px; }
+  #voyage .fleet-pages h3 { font-size:19px; margin-bottom:7px; }
+  #voyage .fleet-pages { padding:10px; }
+  #voyage .fleet-grid button { padding:7px; min-height:50px; }
+  #voyage .fleet-pages p { line-height:1.38; margin:.5em 0; }
+  #voyage .chart-key { font-size:11px; }
+  #voyage .chart-tools button { min-height:34px; }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  #voyage.fleet:is([data-phase=dock],[data-phase=sailing]):not([data-page=view]) { grid-template-columns:1fr 46%; }
+  #voyage.fleet[data-page=fight] footer { grid-column:2; overflow-y:auto; }
+  #voyage.fleet[data-page=view] { grid-template-columns:1fr 38%; }
+  #voyage.fleet[data-page=view] footer { grid-column:2; }
+  #voyage.fleet:not([data-page=fight]) [role=status] { margin:3px 0; min-height:0; }
+  #voyage .fleet-menu nav { padding:4px; }
+  #voyage .fleet-menu nav button { min-height:30px; }
+}

@@ -3,6 +3,7 @@ import { createGame, createTurnSystem } from '../src/core/game.js';
 import { STAIR_LANDINGS } from '../src/data/events/pass.js';
 import { createZoneWorld, registerReach } from '../src/world/zones.js';
 import * as coast from '../src/world/campaign.js';
+import * as shore from '../src/ui/shore.js';
 
 // Start a throwaway campaign at a cleared pass. Take the real stair so the
 // return journey, discoveries and saves work exactly as they do in play.
@@ -26,4 +27,4 @@ export function startAtHarbour(seed) {
 registerReach(coast, startAtHarbour, async (...args) => {
   const { openVoyage } = await import('../src/ui/voyage.js');
   openVoyage(...args);
-});
+}, shore);

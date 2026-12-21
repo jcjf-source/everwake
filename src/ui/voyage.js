@@ -1,3 +1,7 @@
+import { orders } from '../systems/naval.js';
+import { capacity, crewOf } from '../data/shipyard.js';
+import { SEAS } from '../data/archipelago.js';
+import { fleetPanel } from './fleet.js';
 import { voyageView } from '../render/voyageView.js';
 import { launch, command, voyageOrders, island, approaches, hike, PORTS } from '../systems/voyage.js';
 import { STATIONS, DAMAGE, FOES, incoming, lanes, wakeWord, maxHull } from '../systems/naval.js';
@@ -22,7 +26,7 @@ function restore(world, storage, key) {
 
 function heading(world, s) {
   if (s.battle?.breach) return 'The Leviathan';
-  if (s.battle) return FOES[s.battle.kind].name + ' · ' + s.battle.hp + ' / ' + FOES[s.battle.kind].hp;
+  if (s.battle) return (s.quarry==='guardian'?SEAS[s.chains].boss:FOES[s.battle.kind].name) + ' · ' + s.battle.hp + ' / ' + (s.battle.maxHp ?? FOES[s.battle.kind].hp);
   switch (s.phase) {
     case 'dock': return 'Outfit the skiff';
     case 'chart': return 'Plot a course';
@@ -41,11 +45,12 @@ function deck(s) {
     const i = lanes(b).indexOf(lane);
     const danger = b.targets.includes(lane);
     const tag = s.damage[i] ? 'button' : 'span';
-    const fix = s.damage[i] ? 'data-order="fix'+i+'" aria-label="Mend '+STATIONS[i]+' for one crew" '+(!b.crew ? 'disabled' : '') : '';
+    const cost = s.damage[i] ? orders(s).find(o=>o.id==='fix'+i).cost : 0;
+    const fix = s.damage[i] ? 'data-order="fix'+i+'" aria-label="Mend '+STATIONS[i]+' for '+cost+' crew" '+(cost>b.crew ? 'disabled' : '') : '';
     const hit = i < 0 ? b.power : harm[i];
     return `<${tag} ${fix} class="${danger ? 'danger' : ''} ${i >= 0 ? 'aboard' : ''}">
       ${i < 0 ? '' : '<strong>'+STATIONS[i]+'</strong>'}
-      ${s.damage[i] ? '<em>'+DAMAGE[i]+'</em><u>Fix 1</u>' : ''}
+      ${s.damage[i] ? '<em>'+DAMAGE[i]+'</em><u>Fix '+cost+'</u>' : ''}
       ${danger ? '<b>'+(hit ? '↓ '+hit : 'Blocked')+'</b>' : i < 0 ? lane+1 : s.damage[i] ? '' : 'Safe'}
     </${tag}>`;
   }).join('');
@@ -88,10 +93,10 @@ const button = o => `<button data-order="${o.id}" ${o.disabled ? 'disabled' : ''
   <strong>${o.label}</strong>${o.cost ? '<b aria-label="'+o.cost+' crew">'+o.cost+'</b>' : ''}
   <small>${o.hint}</small></button>`;
 
-export function openVoyage(world, storage, sfx, ambience) {
+export function openVoyage(world, storage, sfx, ambience, options=null) {
   if (document.querySelector('dialog[open]')) return;
   const key = 'everwake-voyage-2:' + world.seed;
-  const { ship: s, log } = restore(world,storage,key);
+  const { ship: s, log } = options?.game ?? restore(world,storage,key);
   const dialog = document.createElement('dialog');
   dialog.id = 'voyage';
   dialog.setAttribute('aria-label','The Drowned Reach');
@@ -106,7 +111,7 @@ export function openVoyage(world, storage, sfx, ambience) {
     <div class="sea-scene"><canvas></canvas><canvas></canvas><div class="sea-sky"></div><div class="sea-deck"></div></div>
     <footer><div class="sea-context"></div><p role="status"></p><div class="sea-orders"></div></footer>
     <section hidden><h2>Skiff orders</h2>
-      <p>Bring the Sunken Crown back to Lantern Isle. Each landfall gives you a choice between treasure and repairs. Only cargo brought home scores.</p>
+      ${options ? '<p>Cast off from a dock. Tap a destination or choose Islands to plot a course. Each press sails one leg. After breaking a blockade, go ashore, open Island and walk to a sentry. Return to Island to fight with your deck. Beat both sentries and the final guard to secure a repair dock.</p><p>Unload cargo for silver to buy hulls, upgrade systems and fit equipment. Secure four islands per sea, take the marked fortress and challenge its guardian from the dock. Use Log for export, rescue or the short skiff trial.</p>' : '<p>Bring the Sunken Crown back to Lantern Isle. Each landfall gives you a choice between treasure and repairs. Only cargo brought home scores.</p>'}
       <p>Spend four crew per round. Shift or turn to line up the bow with the gold diamond for a double hit. Broadside hits each overlapping lane. Each weapon fires once a round.</p>
       <p>Red lanes strike when you end the round. Brace absorbs three damage, starting at the helm. A snared helm doubles shift costs. Flooding shuts down guns and costs one hull each round. A broken bow stops harpoons.</p>
       <p>Tap a damaged station to mend it for one crew. Damage control clears all faults and restores two hull. Chain shot cancels the enemy salvo. Break off with four crew to escape empty-handed.</p>
@@ -116,25 +121,35 @@ export function openVoyage(world, storage, sfx, ambience) {
   dialog.showModal();
   const get = selector => dialog.querySelector(selector);
   const view = voyageView(...dialog.querySelectorAll('canvas'),s);
+  const panel=options && fleetPanel(dialog,{...options,
+    walk(path){dialog.close();options.walk(path);},
+    trial(){dialog.close();setTimeout(()=>openVoyage(world,storage,sfx,ambience),0);},
+  },show);
   function show() {
     const b = s.battle;
     const fighting = b && !b.breach;
-    dialog.dataset.phase = s.phase;
+    dialog.dataset.phase = options ? b?'battle':s.shore?'dock':'sailing' : s.phase;
     ambience.set({ weather: s.storm || s.wake >= 70 ? 'storm' : 'coast' });
     const stage = wakeWord(s.wake);
     dialog.dataset.wake = stage;
     get('.sea-stats').innerHTML = `<span class="${s.hull <= 6 ? 'alert' : ''}">Hull <b>${s.hull}/${maxHull(s)}</b></span>
-      <span>Cargo <b>${s.cargo}${s.crown && s.cargo ? ' ♛' : ''}</b></span><span class="${s.wake >= 70 ? 'alert' : ''}">Wake <b>${stage}</b></span>`;
+      <span>Cargo <b>${s.cargo}${options?"/"+capacity(s):""}${s.crown && s.cargo ? ' ♛' : ''}</b></span><span class="${s.wake >= 70 ? 'alert' : ''}">Wake <b>${stage}</b></span>`;
+    get('[role=status]').textContent = s.note;
+    if (panel) {
+      panel.render();
+      get('.sea-deck').innerHTML='';
+      if (!b) return;
+    }
     const foe = fighting ? FOES[b.kind] : null;
     const subtitle = fighting ? 'Round '+b.round+' · '+foe.attack+' · ◆ '+foe.weak
       : 'The Shattered Coast · '+(s.storm ? 'Squall' : 'Fair wind');
     get('.sea-sky').innerHTML = `<small>${subtitle}</small><h2>${heading(world,s)}</h2>`+
       (['walk','passage','route'].includes(s.phase) ? mapInset(world,s) : '');
     get('.sea-deck').innerHTML = fighting ? deck(s) : '';
-    const menu = voyageOrders(world,s).filter(o=>!o.id.startsWith('fix'));
+    const menu = (panel?orders(s):voyageOrders(world,s)).filter(o=>!o.id.startsWith('fix'));
     const { loss, flood } = fighting ? incoming(s) : {};
     get('.sea-context').innerHTML = fighting
-      ? `<strong>Crew ${b.crew}/4</strong><span class="${loss ? 'alert' : ''}">${loss ? '−'+loss+' hull' : 'Hull safe'}${loss >= s.hull ? ' · Sinking' : flood ? ' · 1 leak' : b.guard ? ' · Braced' : ''}</span>
+      ? `<strong>Crew ${b.crew}/${crewOf(s)}</strong><span class="${loss ? 'alert' : ''}">${loss ? '−'+loss+' hull' : 'Hull safe'}${loss >= s.hull ? ' · Sinking' : flood ? ' · 1 leak' : b.guard ? ' · '+b.guard+' guard' : ''}</span>
          <button data-order="end">End round</button>`
       : `<strong>Voyage ${s.trip}</strong><span>Banked ${s.bank} · Crowns ${s.victories}</span>`;
     get('[role=status]').textContent = s.note;
@@ -142,7 +157,9 @@ export function openVoyage(world, storage, sfx, ambience) {
       const warning = stage === 'Close' ? 'Powder risks a breach' : stage === 'Stirred' ? 'Something stirs below' : '';
       if (warning) get('[role=status]').insertAdjacentHTML('beforeend','<b class="sea-warning">'+warning+'</b>');
     }
-    get('.sea-orders').innerHTML = menu.filter(o=>o.id !== 'end').map(button).join('');
+    const cards=menu.filter(o=>o.charges!==undefined);
+    get('.sea-orders').innerHTML = menu.filter(o=>o.id !== 'end' && o.charges===undefined).map(button).join('')+
+      (cards.length ? '<div class="sea-cards">'+cards.map(o=>button({...o,label:o.label+' ×'+o.charges})).join('')+'</div>' : '');
     get('.sea-orders').style.setProperty('--cols',Math.min(3,menu.length));
     get('[data-close]').textContent = ['dock','report'].includes(s.phase) ? 'Leave' : 'Pause';
   }
@@ -154,20 +171,28 @@ export function openVoyage(world, storage, sfx, ambience) {
     if (el.hasAttribute('data-help')) {
       const up = get('section').hidden;
       get('section').hidden = !up;
-      for (const node of dialog.querySelectorAll('header,.sea-scene,footer')) node.inert = up;
+      for (const node of dialog.querySelectorAll('header,.sea-scene,footer,.fleet-menu,.sea-map')) node.inert = up;
       get(up ? 'section button' : 'header [data-help]').focus();
       return;
     }
+    if (panel?.click(el)) return;
     const id = el.dataset.order;
     const lost = id === 'end' && incoming(s).loss;
     const attack = id === 'end' && s.battle.targets.length && s.battle.kind;
     const stage = wakeWord(s.wake);
     view.order(id);
-    const result = command(world,s,id);
-    if (!result) return;
-    log.push(id);
-    memory.set(key,log);
-    try { storage?.setItem(key,JSON.stringify(log)); } catch { /* still resumable until reload */ }
+    let result;
+    if (panel) {
+      if (!options.run(id)) return;
+      result={outcome:!s.battle && !s.shore?'won':null};
+      if (!s.battle) panel.reset();
+    } else {
+      result=command(world,s,id);
+      if (!result) return;
+      log.push(id);
+      memory.set(key,log);
+      try { storage?.setItem(key,JSON.stringify(log)); } catch { /* still resumable until reload */ }
+    }
     if (attack) {
       sfx.play(({eel:'lightning',kraken:'lash',ghost:'arcane',reef:'roar',corsair:'heavy'})[attack]);
       sfx.play(lost ? 'heavyHurt' : 'guarded',270);
@@ -185,5 +210,5 @@ export function openVoyage(world, storage, sfx, ambience) {
       get('section button').click();
     }
   });
-  dialog.addEventListener('close',() => { ambience.set({weather:'coast'}); view.close(); dialog.remove(); }, { once:true });
+  dialog.addEventListener('close',() => { ambience.set({weather:'coast'}); view.close(); panel?.close(); dialog.remove(); options?.closed(); }, { once:true });
 }

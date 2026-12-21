@@ -1209,6 +1209,7 @@ async function boot() {
         tiltArt.drawTiltOverlays(ctx, frame, mapped);
       } else if (tilted) tiltScene = tiltArt.drawTiltGrid(ctx, frame, tiltLayers, now / 1000, motion, { sway: quality.profile.sway2d });
       else drawGrid(ctx, frame, cave ? null : mapped);
+      if (game.ship) reachAccess()?.shore?.draw(ctx,view,game,hexToScreen);
       if (destination && !cave && !falling) {
         const way = wayOnScreen(view, at, destination.at);
         if (way) needle.style.transform = `rotate(${Math.atan2(way.x, -way.y)}rad)`;
@@ -1999,7 +2000,7 @@ async function boot() {
     }
     turnMark = turnNow;
     if (!travel.active) walkFrom = -1;
-    hud.setWaitEnabled(!travel.active && game.expedition.status === 'active');
+    hud.setWaitEnabled(!travel.active && game.expedition.status === 'active' && !atSea());
     // Wait is held back on the first expedition, until an enemy has hunted you (when standing still is a choice).
     if (lastEvents.some((e) => e.type === 'enemyDetected')) seen.mark('shown:wait');
     hud.showWait(!!game.expedition.wonder || game.expedition.number > 1 || seen.has('shown:wait'));
@@ -2037,7 +2038,12 @@ async function boot() {
     gatherable = actions.filter((x) => x.kind === 'gather').map((x) => x.o.at);
     usable = actions.filter((x) => x.kind === 'interact').map((x) => x.o.at);
     const buttons = actions.map((a) => buttonFor(a, { foeInfo }));
-    if (canSail()) buttons.unshift({ kind: 'sail', text: 'Set sail', where: 'Skiff', label: 'Set sail · Drowned Reach' });
+    if (canSail()) {
+      const name = !game.ship ? 'Set sail' : game.ship.battle ? 'Resume fight' : !game.ship.shore ? 'Resume sailing'
+        : game.ship.shore==='harbour' ? 'Shipyard' : 'Island';
+      if (atSea()) buttons.length=0;
+      buttons.unshift({kind:'sail',text:name,where:game.ship ? game.ship.bank+' silver' : 'Skiff',label:name+' · Drowned Reach'},...shoreActions());
+    }
     hud.showActions(buttons);
     songs.refresh({ travelling: travel.active });
     const scene = wonderView(game);
@@ -2139,7 +2145,8 @@ async function boot() {
   /** The Wake bar (W06): the Wake with its band, and the Home estimate; a band crossed flashes it. */
   function showWakeBar() {
     const wake = game.expedition.status === 'active' ? game.expedition.wake : 0;
-    const wayOut = world.harbour ? { text: 'Back to the pass', here: false } : wayOutNow();
+    const away = game.ship && (game.ship.shore!=='harbour' || game.ship.battle);
+    const wayOut = world.harbour ? { text: away ? 'Ship & chart' : 'Back to the pass', here: false } : wayOutNow();
     const home = wayOut ? null : homeEstimateCached();
     const wNow = weatherOf(game);
     const wForecast = game.expedition.status === 'active' ? weatherForecast(game, 8) : null;
@@ -2161,7 +2168,7 @@ async function boot() {
       planningHome: !!ui.preview?.destination && hexEquals(ui.preview.destination, world.sanctuary),
       danger: !wayOut && home.status === 'ok' && home.health > 0,
       walk: wayOut ? !wayOut.here && game.expedition.status === 'active' : home.status === 'ok' && game.expedition.status === 'active',
-      walkHint: world.harbour ? 'Climb the stair and continue this expedition' : wayOut ? interiorText.WAY_OUT_PRESS : undefined,
+      walkHint: away ? 'Open ship orders' : world.harbour ? 'Climb the stair and continue this expedition' : wayOut ? interiorText.WAY_OUT_PRESS : undefined,
       // A Wakestorm coming (systems/wakestorm.js), else the weather (or incoming forecast) out in the wilds.
       // The weather is said only once it has first taken something away (rain, fog, a storm): until
       // then a forecast of drizzle is one more thing to read that changes nothing (ui/firstTime.js).
@@ -2287,6 +2294,10 @@ async function boot() {
     if (e.type !== 'step' && e.type !== 'leg') flushSave();
     if (e.type !== 'stopped') followPlayer();
     refresh();
+    if (guidedWalk && !['step','leg'].includes(e.type)) {
+      guidedWalk=false;
+      if (e.type==='arrived') showFleet();
+    }
   }
 
   function applyTapAction(action) {
@@ -2466,6 +2477,12 @@ async function boot() {
 
   function handleTap(h) {
     if (crossingCave) return;
+    if (canSail() && game.ship) {
+      if (atSea()) { showFleet(); return; }
+      const step=reachAccess().shore?.tap(game,h);
+      if (step?.open) { showFleet(); return; }
+      if (step?.path) { walkToShore(step.path); return; }
+    }
     if (game.interior) { handleInsideTap(h); return; }
     const { stop, action } = decideTap(
       groundOf(game),
@@ -2545,10 +2562,17 @@ async function boot() {
         // option; the action is still validated by the turn pipeline.
         if (canSail()) {
           if (index === 0) {
-            reachAccess().voyage(world, qualityStorage, sfx, ambience);
+            showFleet();
             return;
           }
           index--;
+          const sites=shoreActions();
+          if (index<sites.length) {
+            if (act({type:'fleet',id:sites[index].id}).ok) readoutText=game.ship.note;
+            refresh();
+            return;
+          }
+          index-=sites.length;
         }
         const option = contextOptions()[index];
         if (!option || crossingCave) return;
@@ -2562,9 +2586,42 @@ async function boot() {
     },
   );
 
+  function atSea() { return game.ship && (!game.ship.shore || game.ship.battle); }
+  function shoreActions() { return game.ship && !atSea() ? reachAccess().shore?.actions(game) ?? [] : []; }
+  let guidedWalk=false;
+  function walkToShore(path) {
+    guidedWalk=true;
+    followHeld=false;
+    walkFound=[];
+    Object.assign(ui,{preview:null,travelTarget:null,towards:null,hunt:null});
+    travel.start(path);
+    refresh();
+  }
   function canSail() {
-    return world.harbour && reachAccess()?.voyage && !travel.active && !game.scene && !crossingCave
-      && hexDistance(world.harbour, player.position) <= 2;
+    return world.harbour && reachAccess()?.voyage && !travel.active && !game.scene && !game.battle && !crossingCave
+      && ((game.ship && game.ship.shore!=='harbour') || hexDistance(world.harbour, player.position) <= 2);
+  }
+
+  async function showFleet() {
+    if (!canSail() || document.querySelector('dialog[open]')) return;
+    const run = (id,to) => act({type:'fleet',id,to}).ok;
+    if (!game.ship && !run('commission')) return;
+    let ashore;
+    try {
+      await reachAccess().voyage(world,qualityStorage,sfx,ambience,{
+        game,run,sfx,exportSave,
+        walk(path) { ashore=path; },
+        closed() {
+          centreNewMap();
+          readoutText=game.ship.note;
+          refresh();
+          if (ashore) walkToShore(ashore);
+        },
+      });
+    } catch (error) {
+      report(error,'Ship orders could not open');
+      refresh();
+    }
   }
 
   /** Do what a context option's button does (onAction): a keeper's hall, a cave's crossing, or the turn pipeline. */
@@ -2698,6 +2755,11 @@ async function boot() {
   // (a route shown, its cost told, and a second press or a tap on it walks it).
   document.getElementById('home-estimate').addEventListener('click', () => {
     if (game.expedition.status !== 'active') return;
+    if (game.ship && (game.ship.shore!=='harbour' || game.ship.battle)) {
+      travel.stop();
+      showFleet();
+      return;
+    }
     if (world.harbour) { crossZone('backToPass'); return; }
     // (From inside a cave there is no walk home to plan: the line is the way out, and pressing it walks there.)
     if (game.interior) { if (!crossingCave) handleInsideTap(caveNow().mouth); return; }
@@ -3945,7 +4007,12 @@ async function boot() {
   // Started: once the map's first frame is up, the loading screen fills and fades.
   loading.to(0.92, 'Lighting the lanterns…');
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    loading.done(preview && !damaged ? () => startPanel.close() : undefined);
+    loading.done(preview && !damaged ? () => {
+      startPanel.close();
+      // While the title covered the map, refresh deferred any pending
+      // battle and spoils dialogs. A preview skips the usual Continue.
+      if (game.battle || sceneWaits()) refresh();
+    } : undefined);
     // Keep the optional model off the critical path. Let the wake screen and
     // map present first, then prepare for a return without moving the controls.
     if (gl && !navigator.connection?.saveData) {
