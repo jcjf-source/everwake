@@ -3,7 +3,7 @@
  * The campaign owns the seed, active zone ID, player and permanent progress,
  * clock, log and current expedition (including battle, scene and interior).
  * Each zone owns its world baseline, position, map memory and sight, changes,
- * journal, enemies and location-specific progress. See serializeZone below.
+ * journal, enemies and location-specific progress. See zoneState.js.
  *
  * Format 52 has the same map and rules. Repackage it without ending a run
  * or losing a discovery. Formats 50 and 51 used older layouts and still
@@ -29,24 +29,19 @@
  *
  * Simulation only (no DOM).
  */
-import { anomalyKnowledgeProblem } from './anomalies.js';
-import { FIRST_LAND } from '../data/zones.js';
-import { createZoneWorld, playableZone, zoneSeed } from '../world/zones.js';
+import { FIRST_LAND, DROWNED_REACH } from '../data/zones.js';
+import { createZoneWorld } from '../world/zones.js';
 import { normalizeSeed } from '../world/seed.js';
 import { hexEquals } from '../world/hex.js';
 import { serializeClock, restoreClock } from '../core/clock.js';
 import { POUCH, WAKE } from '../data/expeditionTuning.js';
 import { WAKE_UNITS } from './wake.js';
-import { restoreMapMemory, SIGHT_RADIUS } from '../world/mapMemory.js';
-import { restoreWorldChanges } from '../world/worldChanges.js';
-import { restoreJournal } from './journal.js';
-import { inSanctuaryWard, restoreEnemies } from './enemies.js';
+import { inSanctuaryWard } from './enemies.js';
 import { SANCTUARY_RECOVERY } from './combat.js';
 import { createPlayer } from '../entities/player.js';
 import { createInventory } from './inventory.js';
 import { SLOTS, slotOf, itemDef } from '../data/items.js';
-import { UPGRADE_IDS, maxLevel, effectAt, upgradeEffects, effectsOf } from '../data/upgrades.js';
-import { sightRadiusOf } from './expedition.js';
+import { UPGRADE_IDS, maxLevel, upgradeEffects, effectsOf } from '../data/upgrades.js';
 import { LOG_LIMIT } from '../core/game.js';
 import { restoreBattle } from './battle.js';
 import { battleFitProblem } from './battleFlow.js';
@@ -54,72 +49,44 @@ import { pouchProblem, spareProblem } from './pouch.js';
 import { CHARGED_CARD_IDS } from '../data/battleCards.js';
 import { blueprintsProblem } from './blueprints.js';
 import { deckProblem, techniquesProblem, masteredProblem, masteryCopiesProblem, honedMasteryProblem, secondNatureProblem, provenProblem, deckChoiceKind, isProven, heldProofs, canRankUp, masteryTier, rankTier } from './deck.js';
-import { attunedProblem } from './waystones.js';
-import { leadsProblem } from './leads.js';
-import { scriptProblem } from './script.js';
 import { POI_TYPE_IDS } from '../data/pois.js';
 import { houndProblem } from './hound.js';
 import { heartProblem } from './heartfall.js';
 import { heartsProblem } from './hearts.js';
-import { lordsProblem } from './lords.js';
 import { wildsongProblem } from './wildsongSave.js';
 import { wakestormProblem } from './wakestorm.js';
 import { sceneProblem, serializeScene } from './sites.js';
 import { serializeInterior, restoreInterior } from './interior.js';
 import { LEG_UNITS } from './travelEvents.js';
 import { EVENTS } from '../data/events.js';
-import { relicsProblem, knownRelicsProblem, relicSlotsOf } from './relics.js';
+import { isPassOpen, relicsProblem, knownRelicsProblem, relicSlotsOf } from './relics.js';
 import { researchProblem } from './research.js';
-import { groundOf } from './tools.js';
 import { wandererProblem } from './wanderer.js';
 import { BACKGROUND_BY_ID } from '../data/wanderer.js';
 import { QUEST_IDS, restoreQuestProgress } from './quests.js';
 import { CARRY_FROM, carryGame, splitLegacyProgress } from './saveCarry.js';
 import { ZONE_PROGRESS_KEYS } from './progression.js';
+import { clone, isInt, isPlain, isHex, fail } from './saveValues.js';
+import { serializeZone, restoreZone } from './zoneState.js';
+import { restoreInactive, harbourProblem } from './zoneTravel.js';
 
 export const SAVE_FORMAT = 'everwake-save';
 export const SAVE_VERSION = 53; // Campaign and zone snapshots.
 // 52: the armour's and the charm's new affixes, the dead riders and the vigil retuned (what an unopened chest or an elite leaves changed; a saved fight's player may have `wick`, `parry` and `spare`). 51: sealed ground (enemy layout 13: one keep in each Mid Wilds country, its keeper by seed; a saved fight: battle save 18, an enemy's `sealed`). 50: the countries' creatures and packs (enemy layout 12; a saved fight: battle save 16). 49: the countries (progress.countries, .trophies, expedition.lands; worlds are laid out anew). 48: a ruin's gates and winch, a cave's sleeper (interior.raised, .woken; their scenes carry `nook`; interior layouts 2). 47: a cave or ruin can come down behind the wanderer (interior.collapse: [fallen, wait, ended], or null). 46: ruins are walked as caves are (a ruin's scene opens in its first room; the journal's `caveWalked` is `interiorWalked`). 45: caves are walked (interior: where the wanderer is inside one, or null; a cave's scene opens in its first chamber, not at its mouth). 44: the keepers of the stair's seals (enemy layout 8: three great ruins are held by a keeper; their keeps are pinned from the first day; a saved roster would not match). 43: every set of remains is kept (progress.remains is a list), the Wake boost and insight made safe at waystones (tally.boost, .secured, .securedOf; a report's insight.wake and .secured). 42: Heartfall (progress.hearts, expedition.heart, a Heart with the remains; a field's heart is spent by lifting its Heart, not by opening its scene, and its scenes changed). 41: Sidestep is Dodge, for 2 energy (a saved fight: battle save 15; the card's id changed). 40: loot that changes what you do (a saved fight: battle save 14; gear rolls riders and links, rarity by what a piece carries, legendaries, Kindled techniques: what an unopened chest or an elite leaves changed). 39: Glow and weapon skills (a saved fight: battle save 13; the sword's Cleave, the hatchet's Chop and the spear's Set the Spear leave their decks). 38: the bar and two cards (a saved fight: battle save 12; decks of 3 staples; firstEnergy is firstQuick). 37: a new wanderer's first quests (progress.quests). 36: the December review (lone beasts retuned and given traits, the terms of a fight, spoils by fight, the trade, hearts): a saved fight, roster or scene would not match. 35: enemies retuned (longer fights) and champions kept from some pairs: a saved fight or roster would not match. 34: waystones attune on first touch, Wayfarer, the nearest to the pass in the tally and reports. 33: a defeat banks half its insight and leaves the rest with the remains (progress.remains.insight; a report's insight.banked, which the Company's Ledger counts; tally.recovered). 32: the wanderer (progress.wanderer, player.background). 31: off-hand pieces and charms in the gear rolls. 30: gear rolled with affixes in chests, ruins and enemies' loot (what an unopened one holds changed). 29: the sanctuary by the south-west wall, and the tiers and waystones that follow from it
 
-/** The widest sight a player can have (base plus every Cartographer level, Wayfinder, and Mountain vantage). */
-const MAX_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer')) + 3;
-
-const clone = typeof globalThis.structuredClone === 'function'
-  ? (x) => globalThis.structuredClone(x)
-  : (x) => JSON.parse(JSON.stringify(x));
-const copyHex = (h) => ({ q: h.q, r: h.r });
-/** Generator versions that together make a world's baseline. */
-const worldVersions = (w) => ({
-  terrain: w.generatorVersion, resources: w.resourceLayoutVersion, pois: w.poiLayoutVersion, enemies: w.enemyLayoutVersion,
-  anomalies: w.anomalyLayoutVersion, // W11
-});
-
-/** Capture the active map without storing its generated tiles or a copy of the character. */
-function serializeZone(game) {
-  const w = game.world;
-  return {
-    world: { seed: w.seed, radius: w.radius, sanctuary: copyHex(w.sanctuary), versions: worldVersions(w) },
-    position: copyHex(game.player.position),
-    memory: game.memory.serialize(),
-    sight: game.memory.sight ?? sightRadiusOf(game),
-    changes: game.changes.serialize(),
-    journal: game.journal.serialize(),
-    enemies: game.enemies.serialize(),
-    progress: clone(game.zoneProgress),
-  };
-}
-
 /** The save form of `game` (plain JSON data). */
 export function serializeGame(game, { savedAt = new Date().toISOString() } = {}) {
   const p = game.player;
   const activeZone = game.world.zoneId;
+  const zones = { [activeZone]: serializeZone(game) };
+  if (game.inactiveZone) zones[game.inactiveZone.id] = JSON.parse(game.inactiveZone.json);
   return {
     format: SAVE_FORMAT,
     version: SAVE_VERSION,
     savedAt,
     seed: game.seed,
     activeZone,
-    zones: { [activeZone]: serializeZone(game) },
+    zones,
     clock: serializeClock(game.clock),
     player: {
       health: p.health, maxHealth: p.maxHealth, background: p.background ?? null,
@@ -166,10 +133,6 @@ export function restoreGame(data, opts = {}) {
 }
 
 // ---------------------------------------------------------------- checks
-
-const isInt = (n, min = 0, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(n) && n >= min && n <= max;
-const isPlain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
-const isHex = (h) => isPlain(h) && Number.isSafeInteger(h.q) && Number.isSafeInteger(h.r);
 
 /** Problem with a `{ id: count ≥ 1 }` bundle whose ids must be in `ids`, or null. */
 function bundleProblem(b, ids, name) {
@@ -266,10 +229,8 @@ function expeditionProblem(x, history, world) {
   return null;
 }
 
-/** `ground`: where the player may stand (W13: systems/tools.js groundOf, the tools researched); `relicSlots`: with the Relic case. */
-function playerProblem(p, position, ground, pouchCapacity, relicSlots) {
+function playerProblem(p, pouchCapacity, relicSlots) {
   if (!isPlain(p)) return 'player must be an object';
-  if (!isHex(position) || !ground.has(position) || !ground.isWalkable(position)) return 'player stands where they cannot';
   if (!isInt(p.maxHealth, 1)) return 'player maximum health must be at least 1';
   if (!isInt(p.health, 1, p.maxHealth)) return 'player health is impossible';
   if (p.background !== null && !Object.hasOwn(BACKGROUND_BY_ID, p.background)) return `unknown background ${p.background}`;
@@ -281,22 +242,7 @@ function logProblem(log) {
   return log.every((e) => isPlain(e) && typeof e.type === 'string') ? null : 'log entries must be events';
 }
 
-/** Recorded uses must belong to a generated node or place and not exceed what it holds. */
-function changesProblem(saved, world) {
-  for (const [q, r, taken] of saved.gathered ?? []) {
-    const node = world.resourceAt({ q, r });
-    if (!node || taken > node.uses) return `gathers recorded at ${q}, ${r} do not fit this world`;
-  }
-  for (const [q, r, taken] of saved.pois ?? []) {
-    const poi = world.poiAt({ q, r });
-    if (!poi || taken > poi.uses) return `place uses recorded at ${q}, ${r} do not fit this world`;
-  }
-  return null;
-}
-
 // ---------------------------------------------------------------- restore
-
-const fail = (error) => ({ ok: false, error });
 
 /** Reorganise a single-world save, then run every current validation on it. */
 function migrate52(data) {
@@ -308,48 +254,6 @@ function migrate52(data) {
     ...campaign, version: SAVE_VERSION, seed: world?.seed, activeZone: FIRST_LAND.id,
     zones: { [FIRST_LAND.id]: zone }, player, progress,
   };
-}
-
-function restoreZone(data, seed, id, progress, opts) {
-  const radius = opts.radius ?? playableZone(id).radius;
-  const w = data.world;
-  if (!isPlain(w)) return fail('world is missing');
-  if (w.seed !== zoneSeed(seed, id)) return fail('world seed does not match the zone');
-  if (w.radius !== radius) return fail(`map size ${w.radius} does not match this version's ${radius}`);
-  const world = createZoneWorld(seed, id, opts);
-  const want = worldVersions(world);
-  if (!isPlain(w.versions) || Object.keys(want).some((k) => w.versions[k] !== want[k])) {
-    return fail('the save was made with a different world generator');
-  }
-  if (!isHex(w.sanctuary) || !hexEquals(w.sanctuary, world.sanctuary)) return fail('the world does not match the save (sanctuary moved)');
-
-  const memory = restoreMapMemory(data.memory, radius);
-  if (!memory.ok) return fail(memory.error);
-  const changes = restoreWorldChanges(data.changes);
-  if (!changes.ok) return fail(changes.error);
-  const changeFit = changesProblem(data.changes, world);
-  if (changeFit) return fail(changeFit);
-  const journal = restoreJournal(data.journal);
-  if (!journal.ok) return fail(journal.error);
-  const enemies = restoreEnemies(data.enemies, world.enemySpawns ?? [], world);
-  if (!enemies.ok) return fail(enemies.error);
-
-  const zoneProgress = data.progress;
-  if (!isPlain(zoneProgress) || Object.keys(zoneProgress).some((k) => !ZONE_PROGRESS_KEYS.includes(k))) {
-    return fail('invalid zone progress');
-  }
-  const problem = attunedProblem(zoneProgress.attuned, world)
-    ?? lordsProblem(progress, zoneProgress)
-    ?? anomalyKnowledgeProblem(progress, zoneProgress, world)
-    ?? leadsProblem(progress, zoneProgress, world)
-    ?? scriptProblem(progress, zoneProgress, world);
-  if (problem) return fail(problem);
-  if (!isInt(data.sight, 0, MAX_SIGHT)) return fail('sight radius is impossible');
-  const state = {
-    world, memory: memory.memory, changes: changes.changes, journal: journal.journal,
-    enemies: enemies.enemies, zoneProgress: clone(zoneProgress),
-  };
-  return { ok: true, state };
 }
 
 function restore(data, opts) {
@@ -366,23 +270,36 @@ function restore(data, opts) {
   const { seed, activeZone, zones, progress, expedition } = data;
   const normalized = normalizeSeed(seed);
   if (!normalized.ok || normalized.seed !== seed) return fail('world seed is not valid');
-  // Until travel is available, accepting additional maps here would discard them on the next save.
-  if (typeof activeZone !== 'string' || !isPlain(zones) || Object.keys(zones).length !== 1 ||
-      !Object.hasOwn(zones, activeZone) || !isPlain(zones[activeZone])) return fail('missing or invalid active zone');
+  const land = FIRST_LAND.id, reach = DROWNED_REACH.id;
+  if (!isPlain(zones) || !isPlain(zones[land]) || (activeZone !== land && activeZone !== reach) ||
+      Object.keys(zones).some(id => (id !== land && id !== reach) || !isPlain(zones[id])) ||
+      !Object.hasOwn(zones, activeZone) || zones[activeZone].paused !== undefined) return fail('missing or invalid active zone');
   const sharedProblem = progressProblem(progress);
   if (sharedProblem) return fail(sharedProblem);
+  // Check the other map first and release it before building the live one.
+  const other = activeZone === land ? reach : land;
+  let inactiveZone;
+  if (Object.hasOwn(zones, other)) {
+    const result = restoreInactive(zones[other], seed, other, progress, { cached: opts.inactiveZone });
+    if (!result.ok) return result;
+    inactiveZone = result.inactive;
+  }
   const zone = zones[activeZone];
   const restoredZone = restoreZone(zone, seed, activeZone, progress, opts);
   if (!restoredZone.ok) return restoredZone;
-  const { world, enemies } = restoredZone.state;
+  if (activeZone === land && inactiveZone && !isPassOpen(restoredZone.state)) return fail('the stair to the harbour is closed');
+  if (activeZone === reach) {
+    const issue = harbourProblem(data);
+    if (issue) return fail(issue);
+  }
+  const { world } = restoredZone.state;
   const clock = restoreClock(data.clock);
   if (!clock.ok) return fail(clock.error);
   const pos = zone.position;
-  const problem = playerProblem(data.player, pos, groundOf({ world, progress }), POUCH.capacity + effectsOf({ progress }).pouch, relicSlotsOf({ progress }))
+  const problem = playerProblem(data.player, POUCH.capacity + effectsOf({ progress }).pouch, relicSlotsOf({ progress }))
     ?? expeditionProblem(expedition, progress.history, world)
     ?? logProblem(data.log);
   if (problem) return fail(problem);
-  if (enemies.at(pos)) return fail('an enemy stands on the player');
 
   let battle = null;
   if (!('battle' in data)) return fail('the save does not say whether a battle is under way');
@@ -410,6 +327,7 @@ function restore(data, opts) {
   player.health = data.player.health;
   const game = {
     ...restoredZone.state, seed, player, clock: clock.clock,
+    ...(inactiveZone ? { inactiveZone } : {}),
     log: clone(data.log), progress: clone(progress), expedition: clone(expedition),
     battle, scene: null, interior: null,
   };
@@ -495,6 +413,7 @@ function carry(data, opts, refused) {
 export function gameSummary(game) {
   return {
     seed: game.seed,
+    activeZone: game.world.zoneId,
     expedition: game.expedition.number,
     status: game.expedition.status,
     wake: game.expedition.status === 'active' ? game.expedition.wake : 0,

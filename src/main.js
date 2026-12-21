@@ -557,7 +557,7 @@ async function boot() {
     ({ world, player, memory } = next);
     setWandererLook(next.progress.wanderer);
     calmWake();
-    if (debugHound) houndSys.primeHound(next);
+    if (debugHound && !world.harbour) houndSys.primeHound(next);
   }
   // Inside a cave or a ruin (systems/interior.js; `cave` below is either) the map shows the place's own small map in place of the land:
   // `spaceOf()` is what is drawn and tapped, `standing()` where the wanderer is in it.
@@ -737,8 +737,9 @@ async function boot() {
   const terrainOf = (h) => terrainOn(groundOf(game), h);
   // (Coordinates only with the Menu’s "Hex coordinates" setting on: otherwise a player reads where things lie from the sanctuary.)
   const songText = await import('./ui/wildsongText.js');
-  const labelOf = (h) => songText.wonderName(game, h) ?? text.placeLabel(h, terrainOf(h), world.sanctuary, { coords: ui.showCoords });
-  const describeHex = (h) => describeSelection(h, terrainOf(h), world.sanctuary, { coords: ui.showCoords });
+  const locationOptions = () => ({ coords: ui.showCoords, home: world.harbour ? 'Harbour' : 'Sanctuary' });
+  const labelOf = (h) => songText.wonderName(game, h) ?? text.placeLabel(h, terrainOf(h), world.sanctuary, locationOptions());
+  const describeHex = (h) => describeSelection(h, terrainOf(h), world.sanctuary, locationOptions());
 
   // Resource nodes as the player knows them: only on mapped hexes.
   const nodeInfo = (h) => (h && memory.isKnown(h) ? nodeState(game, h) : null);
@@ -985,6 +986,7 @@ async function boot() {
   function act(action) {
     const was = { kept: keptCount(), inBattle: !!game.battle, active: game.expedition?.status === 'active', gear: gearNews.gearCounts(game.player.inventory) };
     const result = turns.perform(game, action);
+    if (world !== game.world) ({ world, player, memory } = game);
     clearMapLookups();
     lastEvents = result.ok ? result.events : [];
     if (lastEvents.some((e) => e.type === 'wakeBand')) bandCrossed = true;
@@ -1749,8 +1751,8 @@ async function boot() {
   function showAmbience() {
     if (!ambience) return;
     const menuUp = !!document.getElementById('start-dialog')?.open;
-    if (!menuUp && game.scene?.id === 'stairDescent') {
-      const below = (game.scene.landing ?? 0) < 3;
+    if (!menuUp && (game.scene?.id === 'stairDescent' || world.harbour)) {
+      const below = !world.harbour && (game.scene.landing ?? 0) < 3;
       ambience.set({ weather: 'coast', inside: below });
       // The cliff muffles the surf, while the theme plays through the reveal.
       music.setInside(false);
@@ -1838,7 +1840,7 @@ async function boot() {
     music.setMood(moodOf({ status: x.status, band, battle: !!game.battle, ward }));
     music.setMap({
       band, country: active && !ward ? world.countryAt(player.position) : null,
-      descent: game.scene?.id === 'stairDescent',
+      descent: game.scene?.id === 'stairDescent' || !!world.harbour,
       wakestorm: active && !!x.wakestorm && !x.wakestorm.struck,
       hunting: active && !!x.hound && !x.hound.slain, sanctuary: x.status === 'ended',
     });
@@ -1965,7 +1967,8 @@ async function boot() {
     worldPanel.showSaveStatus(saveText.describeSaveStatus(saveStatus));
     hud.showStatus(game.interior ? [interiorText.describeInsideStatus(caveName(), interior.chambersOf(game), insideKind()), collapseText.collapseStatus(interior.collapseOf(game))].filter(Boolean).join(' · ') : text.describePlayer(player));
     hud.showHealth(combatText.describeHealth(player.health, player.maxHealth), player.health, player.maxHealth);
-    hud.showClock(clockText.describeClock(game.expedition, game.clock.turn, countryDef(world.countryAt(player.position))?.name ?? null));
+    const region = world.harbour ? 'Harbour' : countryDef(world.countryAt(player.position))?.name;
+    hud.showClock(clockText.describeClock(game.expedition, game.clock.turn, region));
     // What the expedition has earned, what a find is worth while the land is this awake, and how much a fall would cost.
     hud.showInsight(game.expedition.status === 'active' && !isWaiting(game)
       ? expeditionText.insightLine(insightNow(game), tuning.INSIGHT_RULES.boostByBand[bandIndexOf(game)] ?? 0, bandAt(game.expedition.wake).name)
@@ -2119,8 +2122,8 @@ async function boot() {
   /** The Wake bar (W06): the Wake with its band, and the Home estimate; a band crossed flashes it. */
   function showWakeBar() {
     const wake = game.expedition.status === 'active' ? game.expedition.wake : 0;
-    const home = homeEstimateCached();
-    const wayOut = wayOutNow();
+    const wayOut = world.harbour ? { text: 'Back to the pass', here: false } : wayOutNow();
+    const home = wayOut ? null : homeEstimateCached();
     const wNow = weatherOf(game);
     const wForecast = game.expedition.status === 'active' ? weatherForecast(game, 8) : null;
     const wakingNow = anomalies.wakingOf(game);
@@ -2141,7 +2144,7 @@ async function boot() {
       planningHome: !!ui.preview?.destination && hexEquals(ui.preview.destination, world.sanctuary),
       danger: !wayOut && home.status === 'ok' && home.health > 0,
       walk: wayOut ? !wayOut.here && game.expedition.status === 'active' : home.status === 'ok' && game.expedition.status === 'active',
-      walkHint: wayOut ? interiorText.WAY_OUT_PRESS : undefined,
+      walkHint: world.harbour ? 'Climb the stair and continue this expedition' : wayOut ? interiorText.WAY_OUT_PRESS : undefined,
       // A Wakestorm coming (systems/wakestorm.js), else the weather (or incoming forecast) out in the wilds.
       // The weather is said only once it has first taken something away (rain, fog, a storm): until
       // then a forecast of drizzle is one more thing to read that changes nothing (ui/firstTime.js).
@@ -2666,6 +2669,7 @@ async function boot() {
   // (a route shown, its cost told, and a second press or a tap on it walks it).
   document.getElementById('home-estimate').addEventListener('click', () => {
     if (game.expedition.status !== 'active') return;
+    if (world.harbour) { crossZone('backToPass'); return; }
     // (From inside a cave there is no walk home to plan: the line is the way out, and pressing it walks there.)
     if (game.interior) { if (!crossingCave) handleInsideTap(caveNow().mouth); return; }
     handleTap(world.sanctuary);
@@ -2791,6 +2795,7 @@ async function boot() {
       return result.ok;
     },
     leave: (option) => !sceneChoose(option).refused,
+    enterHarbour: () => crossZone('enterHarbour'),
     refresh,
   });
   const eventDialog = document.getElementById('event-dialog');
@@ -3012,6 +3017,44 @@ async function boot() {
     return true;
   }
 
+  /** Clear the previous map's route, selection and camera motion together. */
+  function centreNewMap() {
+    Object.assign(ui, { selected: null, hovered: null, preview: null, noWay: null, travelTarget: null, towards: null, hunt: null });
+    lastPointer = null;
+    shownAt = { ...standing() };
+    walkGlide = cameFrom = null;
+    gait.reset();
+    updateCamera(camera.centerOnHex({ ...cam, bounds: camera.gridWorldBounds(world.radius) }, player.position));
+  }
+
+  /** Switch the map under the same veil used for setting out. */
+  async function crossZone(type) {
+    if (crossing.isOpen) return;
+    const outward = type === 'enterHarbour';
+    travel.stop({ silent: true });
+    flushSave();
+    await crossing.cover(outward ? 'The Drowned Reach' : 'The cliff stair', {
+      kicker: outward ? 'The harbour' : 'Back at the pass',
+    });
+    const result = act({ type });
+    if (!result.ok) {
+      crossing.cancel();
+      report(new Error(result.error ?? result.reason), 'Could not cross the stair');
+      return;
+    }
+    if (outward) descent.close();
+    resetTurnMark();
+    hints.clear();
+    momentCard.clear();
+    pickups.clear();
+    houndBeat.clear();
+    centreNewMap();
+    readoutText = clockText.describeEvent(result.events[0]);
+    refresh();
+    await crossing.reveal();
+    refresh();
+  }
+
   /** Put `next` in play (a new world or an imported save), save it, and show it. */
   function adopt(next, readout) {
     trail.set(game, null);
@@ -3023,7 +3066,6 @@ async function boot() {
     freshWorld = false; // (saved below: from now on a new world replaces it)
     writeSeedToUrl(game.seed);
     worldPanel.showSeed(game.seed);
-    Object.assign(ui, { selected: null, hovered: null, preview: null, noWay: null, travelTarget: null, towards: null, hunt: null });
     pendingEnd = null;
     pendingAnswer = null;
     lastEvents = [];
@@ -3036,7 +3078,7 @@ async function boot() {
     startPanel.close();
     autosave();
     readoutText = readout;
-    updateCamera(camera.centerOnHex({ ...cam, bounds: camera.gridWorldBounds(world.radius) }, player.position));
+    centreNewMap();
     refresh(); // between expeditions this opens the sanctuary screen
   }
 
@@ -3286,14 +3328,15 @@ async function boot() {
         const places = atlas.atlasPlaces(game);
         const lands = atlas.atlasLands(game);
         return {
-          current: countryDef(world.countryAt(player.position)), known: memory.knownCount, total: memory.totalCount,
+          harbour: !!world.harbour, current: world.harbour ? lands[0] : countryDef(world.countryAt(player.position)),
+          known: memory.knownCount, total: memory.totalCount,
           places, lands, brief: atlas.atlasBrief(game), guide: atlas.sealGuide(game, places, lands),
           position: player.position, seals: sealsOf(game), inside: !!game.interior, target: trail.resolve(game),
         };
       },
       target: () => trail.resolve(game),
       onTrack: track,
-      summary: () => bearings.mapSummary({
+      summary: () => world.harbour ? `You are ${bearings.whereFrom(player.position, world.harbour, 'the harbour')}.` : bearings.mapSummary({
         known: memory.knownCount, total: memory.totalCount, position: player.position, sanctuary: world.sanctuary,
         tier: tierDefOf(world, player.position).name, country: countryDef(world.countryAt(player.position))?.name ?? null, pass: world.pass?.at ?? null, passOpen: isPassOpen(game),
       }),

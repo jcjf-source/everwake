@@ -1,0 +1,100 @@
+/** The open stair links two maps in the same expedition. */
+import { FIRST_LAND, DROWNED_REACH } from '../data/zones.js';
+import { STAIR_LANDINGS } from '../data/events/pass.js';
+import { hexDistance, hexEquals } from '../world/hex.js';
+import { createZoneWorld } from '../world/zones.js';
+import { fail, isPlain } from './saveValues.js';
+import { createZoneState, restoreZone, serializeZone } from './zoneState.js';
+import { isPassOpen } from './relics.js';
+import { sceneEvent } from './sites.js';
+import { heartProblem } from './heartfall.js';
+import { houndProblem } from './hound.js';
+import { wakestormProblem } from './wakestorm.js';
+import { wildsongProblem } from './wildsongSave.js';
+
+// These effects refer to an enemy, a field, a position or a countdown on
+// the first map. Keep them with that map until the expedition comes back.
+const landEffects = ['hound', 'wakestorm', 'heart', 'songs', 'wonder'];
+const atPass = (state, position) => isPassOpen(state) && hexDistance(position, state.world.pass.at) <= 1;
+
+export function checkHarbour(game) {
+  if (game.world.zoneId !== FIRST_LAND.id || game.interior || game.expedition?.status !== 'active' || game.expedition.waiting ||
+      sceneEvent(game)?.id !== 'stairDescent' || game.scene.landing !== STAIR_LANDINGS.length - 1 ||
+      !atPass(game, game.player.position) || !game.scene.at || !hexEquals(game.scene.at, game.world.pass.at)) {
+    return { ok: false, reason: 'noOption' };
+  }
+  return { ok: true };
+}
+
+export function checkPass(game) {
+  return game.world.zoneId === DROWNED_REACH.id && game.inactiveZone?.id === FIRST_LAND.id
+    ? { ok: true } : { ok: false, reason: 'noOption' };
+}
+
+export function harbourProblem(data) {
+  const x = data.expedition;
+  if (x?.status !== 'active' || x.waiting || data.battle || data.scene || data.interior ||
+      landEffects.some(k => x[k] != null)) return 'invalid expedition at the harbour';
+  return null;
+}
+
+// A checked snapshot contains only primitives. A verified autosave can
+// reuse it if the bytes still match. Imports always validate both maps.
+const checked = new WeakSet();
+
+export function restoreInactive(data, seed, id, progress, { cached, ...opts } = {}) {
+  const json = JSON.stringify(data);
+  if (checked.has(cached) && cached.id === id && cached.seed === seed && cached.json === json) {
+    return { ok: true, inactive: cached };
+  }
+  const restored = restoreZone(data, seed, id, progress, opts);
+  if (!restored.ok) return restored;
+  const { state } = restored;
+  const { paused, position } = data;
+  if (id === FIRST_LAND.id) {
+    if (!atPass(state, position)) return fail('the return stair is not open at this position');
+    if (!isPlain(paused) || Object.keys(paused).some(k => !landEffects.includes(k))) return fail('invalid paused expedition effects');
+    const issue = houndProblem(paused.hound) ?? wakestormProblem(paused.wakestorm) ?? heartProblem(paused.heart, state.world, 'active');
+    if (issue) return fail(issue);
+  } else if (paused !== undefined) return fail('unexpected paused expedition effects');
+  const song = wildsongProblem({ ...state, progress, player: { position }, expedition: { status: 'active', ...paused } });
+  if (song) return fail(song);
+  const inactive = Object.freeze({ id, seed, json, knownCount: state.memory.knownCount });
+  checked.add(inactive);
+  return { ok: true, inactive };
+}
+
+/** Prepare and check both sides before changing any part of the live game. */
+export function crossStair(game) {
+  const { world, seed, expedition, progress, inactiveZone } = game;
+  const outward = world.zoneId === FIRST_LAND.id;
+  const id = outward ? DROWNED_REACH.id : FIRST_LAND.id;
+  const leaving = serializeZone(game);
+  if (outward) {
+    leaving.paused = Object.fromEntries(landEffects.filter(k => Object.hasOwn(expedition, k)).map(k => [k, expedition[k]]));
+  }
+  const saved = restoreInactive(leaving, seed, world.zoneId, progress, { radius: world.radius, makeWorld: () => world });
+  if (!saved.ok) return { ok: false, reason: 'zoneUnavailable', error: saved.error };
+
+  let state, position, paused;
+  if (inactiveZone) {
+    if (!checked.has(inactiveZone) || inactiveZone.id !== id || inactiveZone.seed !== seed) {
+      return { ok: false, reason: 'zoneUnavailable' };
+    }
+    const data = JSON.parse(inactiveZone.json);
+    const target = restoreZone(data, seed, id, progress, { radius: data.world.radius });
+    if (!target.ok) return { ok: false, reason: 'zoneUnavailable', error: target.error };
+    state = target.state;
+    position = data.position;
+    paused = data.paused;
+  } else {
+    state = createZoneState(createZoneWorld(seed, id));
+    position = state.world.harbour;
+  }
+
+  Object.assign(game, state, { inactiveZone: saved.inactive, scene: null });
+  game.player.position = { q: position.q, r: position.r };
+  for (const key of landEffects) delete expedition[key];
+  if (paused) Object.assign(expedition, paused);
+  return { events: [{ type: 'zoneEntered', zone: id }] };
+}

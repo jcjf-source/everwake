@@ -5,11 +5,12 @@ const END = STAIR_LANDINGS.length - 1;
 
 /** One continuous walk, with pause and resume. A reload starts at the last
  * landing. With reduced motion, each press goes directly to the next view. */
-export function createDescent(dialog, { motion, advance, leave, refresh, sound, thunder }) {
+export function createDescent(dialog, { motion, advance, leave, enterHarbour, refresh, sound, thunder }) {
   const title = dialog.querySelector('h2');
   const line = dialog.querySelector('p');
   const walk = dialog.querySelector('#descent-walk');
   const back = dialog.querySelector('#descent-back');
+  const harbour = dialog.querySelector('#descent-harbour');
   const home = dialog.querySelector('#descent-home');
   const canvas = dialog.querySelector('canvas');
   let view, frame, previous, position, time, walking, ready, visit = 0;
@@ -28,6 +29,7 @@ export function createDescent(dialog, { motion, advance, leave, refresh, sound, 
     title.textContent = end ? 'The Drowned Reach' : 'The cliff stair';
     line.textContent = STAIR_LANDINGS[Math.floor(position)];
     walk.hidden = end;
+    if (harbour) harbour.hidden = !end || !enterHarbour;
     home.hidden = !end;
     walk.textContent = walking ? 'Pause' : 'Walk on';
     if (end) {
@@ -101,6 +103,10 @@ export function createDescent(dialog, { motion, advance, leave, refresh, sound, 
 
   function exit(option) {
     if (!leave(option)) return;
+    close();
+    refresh();
+  }
+  function close() {
     visit++;
     cancelAnimationFrame(frame);
     window.removeEventListener('resize', paint);
@@ -108,7 +114,6 @@ export function createDescent(dialog, { motion, advance, leave, refresh, sound, 
     view = null;
     dialog.style.backgroundImage = '';
     dialog.close();
-    refresh();
   }
   walk.addEventListener('click', toggle);
   canvas.addEventListener('click', () => {
@@ -135,6 +140,8 @@ export function createDescent(dialog, { motion, advance, leave, refresh, sound, 
   });
   canvas.addEventListener('lostpointercapture', () => { drag = null; });
   back.addEventListener('click', () => exit(0));
+  // The standalone scenery preview has no game to travel in.
+  if (enterHarbour) harbour.addEventListener('click', enterHarbour);
   home.addEventListener('click', () => exit(1));
   dialog.addEventListener('cancel', (e) => {
     e.preventDefault();
@@ -171,6 +178,7 @@ export function createDescent(dialog, { motion, advance, leave, refresh, sound, 
   });
 
   return {
+    close,
     async show(landing, quality, { clear = false } = {}) {
       const current = ++visit;
       position = landing;

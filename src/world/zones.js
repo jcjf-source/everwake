@@ -2,13 +2,14 @@
 import { FIRST_LAND, DROWNED_REACH } from '../data/zones.js';
 import { hashString } from '../core/rng.js';
 import { createWorld } from './world.js';
+import { createHarbourWorld } from './harbour.js';
 
 const zones = new Map([
   [FIRST_LAND.id, Object.freeze({ ...FIRST_LAND, generate: createWorld })],
-  [DROWNED_REACH.id, Object.freeze({ ...DROWNED_REACH, generate: null })],
+  [DROWNED_REACH.id, Object.freeze({ ...DROWNED_REACH, generate: createHarbourWorld })],
 ]);
 
-/** Unknown and still unplayable zones must never silently load the first land. */
+/** Unknown zones must never silently load the first land. */
 export function playableZone(id) {
   const zone = zones.get(id);
   if (!zone?.generate) throw new Error('unknown or unavailable zone');

@@ -88,7 +88,7 @@ export function writeSave(storage, game, { now = () => new Date().toISOString(),
     return { ok: false, error: `the game could not be saved (${message(err)})` };
   }
   if (verify) {
-    const check = parseSave(text, { radius: game.world.radius, makeWorld: () => game.world });
+    const check = parseSave(text, { radius: game.world.radius, makeWorld: () => game.world, inactiveZone: game.inactiveZone });
     if (!check.ok) return { ok: false, unloadable: true, error: `this turn's save would not load, so the last one was kept (${check.error})` };
   }
   try {

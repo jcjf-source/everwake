@@ -344,7 +344,7 @@ export function withPack(game, engaged) {
 }
 
 /** Is `h` on the sanctuary's warded ground (the sanctuary and its six neighbours)? */
-export const inSanctuaryWard = (world, h) => hexDistance(h, world.sanctuary) < SANCTUARY_WARD;
+export const inSanctuaryWard = (world, h) => !!world.harbour || hexDistance(h, world.sanctuary) < SANCTUARY_WARD;
 const inWard = (game, h) => inSanctuaryWard(game.world, h);
 
 /** Can `enemy` stand on `h` right now? (on the map, walkable, empty, outside the ward) */

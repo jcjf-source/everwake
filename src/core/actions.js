@@ -51,6 +51,7 @@ import { bandSpawns } from '../systems/bands.js';
 import { checkDropCard, dropCard, checkSwapCard, swapCard } from '../systems/pouch.js';
 import { checkChoose, chooseOption, checkPick, pickReward, sceneEvent } from '../systems/sites.js';
 import { STAIR_LANDINGS } from '../data/events/pass.js';
+import { checkHarbour, checkPass, crossStair } from '../systems/zoneTravel.js';
 import { checkSlotRelic, slotRelic } from '../systems/relics.js';
 import { checkProbe, probe } from '../systems/anomalies.js';
 import { checkSearch, searchLead, checkRecover, recoverRemains } from '../systems/leads.js';
@@ -382,6 +383,9 @@ export const ACTIONS = Object.freeze({
       game.scene.landing = (game.scene.landing ?? 0) + 1;
     },
   }),
+  /** Only the overlook leads out. Anywhere on the sheltered island leads back. */
+  enterHarbour: Object.freeze({ cost: 0, scene: true, validate: checkHarbour, apply: crossStair }),
+  backToPass: Object.freeze({ cost: 0, keepsSpare: true, validate: checkPass, apply: crossStair }),
   /**
    * Take choice `choice` of the reward pick in front of the player (W04,
    * systems/sites.js), or nothing (`choice: null`):
