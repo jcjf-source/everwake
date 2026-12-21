@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Loading recovers from a dropped file
+
+- When the host fails to send one of the game's code files, the loading screen says so and reloads the page by itself, up to twice, then offers **Try again**. Before, a failed file could stop the game from starting, and some left the loading screen waiting for ever. A stylesheet that fails is fetched again without a reload.
+
 ### The Drowned Reach
 
 - Once the Stair-warden falls, take the winding stair through the cliff. From the ledge you can watch waves break against the lighthouse and follow three chains into the whirlpool.

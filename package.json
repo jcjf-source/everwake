@@ -8,6 +8,7 @@
     "start": "node tools/serve.mjs",
     "test": "node --test",
     "check:browser": "node tools/browser/check-world.mjs",
+    "check:loading": "node tools/browser/check-loading.mjs",
     "check:cairn": "node tools/browser/check-cairn.mjs",
     "check:events": "node tools/browser/check-events.mjs",
     "check:wildsongs": "node tools/browser/check-wildsongs.mjs",

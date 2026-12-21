@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatError, installErrorReporter, isResizeNotice } from '../src/core/errorReporter.js';
+import { formatError, installErrorReporter, isLoadFailure, isResizeNotice } from '../src/core/errorReporter.js';
 
 test('formats Error instances with name, message and stack', () => {
   const err = new TypeError('bad thing');
@@ -44,4 +44,15 @@ test('the browser\'s ResizeObserver notice is not an error; anything else is sho
   on.error({ error: new Error('real'), message: 'real' });
   assert.equal(panel.hidden, false);
   assert.equal(list.children.length, 1);
+});
+
+test('code that never came is told from code that is wrong', () => {
+  for (const message of [
+    'Failed to fetch dynamically imported module: https://example.com/src/data/ledger.js',
+    'error loading dynamically imported module: https://example.com/src/data/ledger.js',
+    'Importing a module script failed.',
+  ]) assert.ok(isLoadFailure(new TypeError(message)), message);
+  assert.ok(!isLoadFailure(new TypeError('x is not a function')));
+  assert.ok(!isLoadFailure(new SyntaxError('Unexpected token')));
+  assert.ok(!isLoadFailure(undefined));
 });

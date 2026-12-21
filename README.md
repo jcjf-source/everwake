@@ -56,6 +56,7 @@ This runs the unit tests in `tests/` with Node's built-in test runner (`node --t
 ```sh
 npm run check:browser        # smoke check on six desktop, phone and foldable viewports
 node tools/browser/check-world.mjs shots
+npm run check:loading        # files that fail with a 503 while the game loads
 npm run check:events         # the event panel and a ruins scene
 npm run check:descent        # finish the Warden fight, take the stair and return from the overlook
 npm run check:wildsongs -- --journey          # follow a call through fog, play all six wonders and sing
@@ -122,6 +123,8 @@ docs/                 Design, roadmap, technical notes, changelog
 ## Error reporting
 
 Uncaught errors, unhandled promise rejections, and startup and render failures appear in an on-screen panel, which helps on mobile where there's no console. The errors are still logged to the browser console. **Dismiss** clears the panel.
+
+A file the host fails to send while the game loads (GitHub Pages answers 503 now and then) is asked for again. Art and stylesheets are fetched again in place. For code, the page reloads itself up to twice, then offers **Try again**.
 
 ## Documentation
 

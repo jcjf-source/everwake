@@ -50,6 +50,17 @@ export function isResizeNotice(event) {
 }
 
 /**
+ * Did an `import()` fail because the file (or one it imports) never came, and
+ * not because of what is in it? Browsers say so only in words, each its own:
+ * Chrome and Edge, Firefox, Safari.
+ * @param {unknown} err
+ */
+export function isLoadFailure(err) {
+  return err instanceof TypeError
+    && /^(Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed)/i.test(err.message);
+}
+
+/**
  * Install global handlers and wire the on-page error panel.
  * @param {{ panel: HTMLElement, list: HTMLElement, dismiss: HTMLElement }} elements
  * @param {Window} [win]

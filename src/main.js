@@ -3,7 +3,7 @@
  * The error reporter is installed first and everything else is loaded
  * dynamically, so a failure in any later module is shown on screen.
  */
-import { installErrorReporter } from './core/errorReporter.js';
+import { installErrorReporter, isLoadFailure } from './core/errorReporter.js';
 
 const report = installErrorReporter({
   panel: document.getElementById('error-panel'),
@@ -16,6 +16,16 @@ let WORLD_RADIUS = 0;
 
 /** The loading screen (index.html): moved on at each stage of starting, put away once the map and art are ready. */
 const loading = window.everwakeLoading ?? { to() {}, done() {}, art() {}, audio() {}, fail() {} };
+/** Starting went wrong: code that never came is asked for again (index.html `lost`); anything else is shown. */
+function startupFailed(err) {
+  if (loading.lost && isLoadFailure(err)) {
+    console.error('[Everwake] Code did not load', err);
+    loading.lost();
+    return;
+  }
+  loading.fail();
+  report(err, 'Startup failed');
+}
 /** Let the loading bar be drawn before a long piece of work that holds the page. */
 const breathe = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
@@ -76,7 +86,7 @@ async function boot() {
     }).then((res) => {
       loading.audio(res.loaded / res.total, res.failed === 0 ? 'Ready' : `${res.loaded} / ${res.total}`, { done: res.failed === 0 });
     });
-  });
+  }).catch(startupFailed);
   const tuning = await import('./data/expeditionTuning.js');
   const { createFrameGate } = await import('./core/frameGate.js');
   const { atFrameEnd, onFrame } = await import('./core/frameTurn.js');
@@ -3875,7 +3885,4 @@ async function boot() {
   }));
 }
 
-boot().catch((err) => {
-  loading.fail();
-  report(err, 'Startup failed');
-});
+boot().catch(startupFailed);
