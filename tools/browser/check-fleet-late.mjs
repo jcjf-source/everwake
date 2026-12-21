@@ -19,9 +19,9 @@ const state=()=>s.ev("JSON.parse(sessionStorage.getItem('everwake.save')).zones.
 async function reopen() {
   await s.send('Page.navigate',{url:'about:blank'});
   await s.send('Page.navigate',{url});
-  await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')");
+  await wait("!!document.querySelector('.hud-button--sail, #app[data-at-sea] [data-helm=deck]') && !document.querySelector('dialog[open]')");
   await s.settleDialog('#start-dialog');
-  await click('.hud-button--sail');
+  await click(await s.ev("!!document.querySelector('.hud-button--sail')")?'.hud-button--sail':'[data-helm=deck]');
   await wait("!!document.querySelector('#voyage[open].fleet [data-order]')");
 }
 async function resume(name) {

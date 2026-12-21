@@ -3,6 +3,7 @@
  * One unit is a hex radius. The pier meets the beach at the top of the sand.
  */
 import * as THREE from '../vendor/three.module.min.js';
+import { carvedBoats } from './carvedBoats.js';
 
 const PI = Math.PI;
 
@@ -19,7 +20,7 @@ function sheet(...vertices) {
   return geo;
 }
 
-export function carvedCoast({ part, C, box, cyl, cone, ico, torus }) {
+export function carvedCoast({ part, C, box, cyl, cone, ico, torus, octa }) {
   const dark = C(53, 49, 46), timber = C(124, 77, 48), rail = C(185, 125, 72), rope = C(220, 185, 119);
   const stone = C(131, 126, 110), pale = C(232, 218, 178), chalk = C(246, 227, 189), rust = C(170, 61, 38);
   const copper = C(42, 119, 117), iron = C(48, 68, 72), gold = C(239, 172, 78);
@@ -191,6 +192,7 @@ export function carvedCoast({ part, C, box, cyl, cone, ico, torus }) {
   }
 
   return {
+    ...carvedBoats({part,C,box,octa,beam,sheet}),
     'coast:quay': () => jetty(true), 'coast:pier': () => jetty(false), 'coast:skiff': skiff,
     'coast:lighthouse': lighthouse, 'coast:cottages': cottages, 'coast:palms': palms,
     'coast:coral': coral, 'coast:kelp': kelp, 'coast:arch': arch,

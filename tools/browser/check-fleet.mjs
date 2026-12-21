@@ -96,6 +96,8 @@ try {
   await shot('legends');
   await tab('deck');
   await order('cast');
+  await wait("!!document.querySelector('#app[data-at-sea]') && !document.querySelector('dialog[open]')");
+  await click('[data-helm=deck]');
   await shot('chart');
   const point=await s.ev(`(() => {
     const rect=document.querySelector('.sea-map canvas').getBoundingClientRect();
@@ -120,12 +122,14 @@ try {
   await tab('view');
   await shot('sail');
   await click('[data-sail]');
+  await wait("!!document.querySelector('.hud-button--stop-sail')");
   await shot('offshore');
-  await tab('deck');
+  await click('.hud-button--stop-sail');
   assert.ok((await data()).ship.course);
   await s.setViewport({...VIEWPORTS[2],dpr:1});
   await shot('phone');
-  for(let i=0;i<12 && !(await data()).ship.battle;i++) await click('[data-sail]');
+  await click('.hud-button--sail-route');
+  await wait("!!document.querySelector('#voyage[open].fleet [data-order=end]')");
   await shot('fight');
   const saved=(await data()).ship;
   assert.ok(saved.battle);
@@ -181,7 +185,7 @@ try {
   await shot('reboarded');
   const timed=(await data()).ship.playtime;
   assert.ok(timed.land>0 && timed.naval>0 && timed.sailing>=saved.playtime.sailing);
-  await tab('log');
+  await click('[data-helm=log]');
   await click('.voyage-time summary');
   await shot('time');
   assert.match(await s.ev("document.querySelector('.voyage-time').innerText"),/Land combat/);

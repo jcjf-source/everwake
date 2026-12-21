@@ -255,12 +255,12 @@ export function createHud(el, handlers) {
         return pip;
       }));
     },
-    showTurn(turn) {
+    showTurn(turn,label=null) {
       const chip = document.getElementById('turn-chip');
       const count = document.getElementById('turn-count');
       if (!chip || !count) return;
       chip.hidden = turn === null;
-      const t = turn === null ? '' : `Turn ${turn}`;
+      const t = turn === null ? '' : label ?? `Turn ${turn}`;
       if (count.textContent !== t) count.textContent = t;
     },
     /**

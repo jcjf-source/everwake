@@ -570,6 +570,7 @@ export function mapFigures(frame, candidates = frame.cells) {
       clearings.push({ at: h, x: w.x, z: w.z, radius: 0.36 });
     }
     const feature = frame.harbour && at.sanctuary && frame.tileAt(h)?.feature;
+    if (frame.boat && (feature==='skiff' || (feature==='pier' && frame.boat.aboard))) continue;
     if (feature) {
       const c = hexWorld(h);
       const scatter = feature === 'palms' || feature === 'coral' || feature === 'kelp';
@@ -725,6 +726,10 @@ export function mapFigures(frame, candidates = frame.cells) {
     }
   }
 
+  if (frame.boat) {
+    const {key,x,z,turn,scale,damaged,aboard}=frame.boat;
+    figures.push({key,x,y:0,z,turn,scale,boat:true,damaged,veil:0,lit:1,bright:1.14,ghost:aboard});
+  }
   if (at.player && player) {
     const m = frame.playerMotion;
     const { x, y, z } = playerWorld(frame);

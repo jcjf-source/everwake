@@ -5,7 +5,7 @@ import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago
 import { capacity, fitted, PARTS, HULLS, hullOf } from '../data/shipyard.js';
 import { LEGENDS, legendFoe } from '../data/legends.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
-import { hexEquals, hexDistance, hexesInRange } from '../world/hex.js';
+import { DIRECTIONS, hexEquals, hexDistance, hexesInRange } from '../world/hex.js';
 import { availableMarks, cleared, near, mooring, port, seaPath, nextLeg, unlocked } from '../world/seaChart.js';
 import { commission, yardOrders, refit, berthOrder as choice } from './shipyard.js';
 import { engageFleet, FOES, issue, orders, maxHull } from './naval.js';
@@ -25,6 +25,10 @@ export const secure = s => !!s.shore && cleared(s,s.shore);
 export const moored = game => game.ship.shore==='harbour' ? hexDistance(game.player.position,game.world.harbour)<=2
   : !!game.ship.shore && hexDistance(game.player.position,port(game.world,game.ship.shore).landing.land)<=1;
 export const shipHere = (w,s) => w.islands.find(p=>hexEquals(p.landing.water,s.at));
+export function markName(m) {
+  if (m.type==='legend') return LEGENDS[m.sea].target;
+  return ({wreck:'Wreck',dive:'Dive',spring:'Shelter',abyss:'Leviathan'})[m.type] ?? FOES[m.kind]?.name;
+}
 export const atYard = game => secure(game.ship) && moored(game);
 const heal = (player,n) => { player.health=Math.min(player.maxHealth,player.health+n); };
 const markById = (w,id) => w.chart.marks.find(m=>m.id===id);
@@ -94,7 +98,7 @@ export function fleetOrders(game) {
   } else {
     const land=shipHere(w,s);
     if (land && canDock(s,land.id)) list.push(choice('land','Go ashore',land.name));
-    list.push(choice('rig',s.quiet?'Full sail':'Run quiet',s.quiet?'Direct route · More range':'Avoid patrols · 60% range'));
+    list.push(choice('rig',s.quiet?'Full sail':'Run quiet',s.quiet?'Direct route · More speed':'Avoid patrols · 60% speed'));
     if (s.flotsam && near(s.at,s.flotsam.at)) {
       const haul=Math.min(capacity(s)-s.cargo,s.flotsam.cargo);
       list.push(choice('recover','Recover cargo',haul?'+'+haul+' cargo · +15 Wake':'Hold full',!haul));
@@ -243,6 +247,7 @@ function sail(game,to,step=null) {
   for (const {at,storm,wake,contact,chase,stop:p} of leg) {
     const dx=at.q-s.at.q+(at.r-s.at.r)/2;
     s.heading=dx<0 ? -1 : 1;
+    s.bow=DIRECTIONS.findIndex(d=>s.at.q+d.q===at.q && s.at.r+d.r===at.r);
     s.at={q:at.q,r:at.r};
     game.player.position={...s.at};
     game.memory.reveal(at,4);
@@ -267,7 +272,7 @@ function sail(game,to,step=null) {
       break;
     }
     if (p) { s.note='Moored at '+p.name+'. Go ashore to explore.'; break; }
-    s.note=w.terrainAt(at).name+' · '+(s.storm ? 'Squall' : 'Fair wind')+' · '+s.miles+' hexes sailed.';
+    s.note=w.terrainAt(at).name+' · '+(s.storm ? 'Squall' : 'Fair wind')+' · '+s.miles+' nm sailed.';
   }
   if (hexEquals(s.at,to)) s.course=null;
 }
@@ -343,11 +348,13 @@ export function fleetApply(game,a) {
   else if (id==='sailStep') sail(game,a.destination??a.to,a.to);
   else if (id==='rig') {
     s.quiet=!s.quiet;
-    s.note=s.quiet?'Running quiet. Shorter legs lose Wake, skirt patrols and favour fair weather.':'Full sail. Direct course, full range.';
+    s.note=s.quiet?'Running quiet. Slower passages lower Wake, skirt patrols and favour fair weather.':'Full sail. Direct course, full speed.';
   }
   else if (id==='cast') {
     p.position={...s.at};
     s.shore=null;
+    s.bow=0;
+    s.heading=1;
     s.trip++;
     s.crossing=0;
     s.note='Tap nearby water to move. Tap farther away twice to sail. Tap an island to find its landing.';

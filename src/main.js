@@ -294,6 +294,7 @@ async function boot() {
   /** The weather drawn now: out in the wilds, the real weather, or the red sky of a Wakestorm coming (systems/wakestorm.js); at the sanctuary, clear. */
   const weatherNow = () => {
     if (weatherParam) return weatherParam;
+    if (game?.ship?.shore===null) return game.ship.storm?'storm':'clear';
     if (game?.interior) return 'clear'; // (no weather under ground, and none drawn in a ruin: it is heard there)
     return skyNow();
   };
@@ -303,6 +304,9 @@ async function boot() {
     return game.expedition.wakestorm && !game.expedition.wakestorm.struck ? 'wakestorm' : weatherOf(game).kind;
   };
   const preview = reachAccess()?.preview;
+  const sailing = reachAccess()?.shore?.sailing;
+  const boatMotion = reachAccess()?.shore?.boatMotion;
+  const boatView = reachAccess()?.shore?.createBoatView?.();
   const voyageClock = reachAccess()?.shore?.createVoyageClock?.();
   if (preview) document.title = 'Everwake · Local playtest';
   // Keep playtest progress and preferences in this tab. Never fall back to
@@ -1029,14 +1033,14 @@ async function boot() {
   });
   const travel = createTravel({
     // (Inside a cave a walk is along its floor: systems/interior.js.)
-    step: (to) => act({ type: game.interior ? 'interiorMove' : 'move', to }),
+    step: (to) => atSea() ? helm.step(to) : act({ type: game.interior ? 'interiorMove' : 'move', to }),
     onEvent: onTravelEvent,
     // Costly ground is slower to cross, and long walks speed up into a run (the glide keeps the same pace: playerMotion).
-    delay: (at, steps) => paceOf(game.interior ? INSIDE_MOVE_COST : terrainOf(at)?.moveCost, steps),
+    delay: (at, steps) => atSea() ? sailing.pace(game.ship,steps) : paceOf(game.interior ? INSIDE_MOVE_COST : terrainOf(at)?.moveCost, steps),
     // W07: the walk never takes the step that would spend the last of your health past Breaking (§5.4).
-    guard: (to) => (!game.interior && routeEstimate(game, [to]).deadly ? 'deadly' : null),
+    guard: (to) => (!atSea() && !game.interior && routeEstimate(game, [to]).deadly ? 'deadly' : null),
     // W07: a walk towards a sighted site goes on in legs, as the fog lifts, until the site is in reach.
-    next: () => (game.interior ? null : ui.towards ? nextLegTowards(groundOf(game), legState(ui.towards), ui.towards)?.path ?? null : guardLeg()),
+    next: () => (atSea() || game.interior ? null : ui.towards ? nextLegTowards(groundOf(game), legState(ui.towards), ui.towards)?.path ?? null : guardLeg()),
   });
 
   /** The main map's view of the camera: flat, or tilted with `?view=tilt`. */
@@ -1058,7 +1062,9 @@ async function boot() {
     if (!walkGlide) return null;
     const t = glide.progress(walkGlide.start, walkGlide.duration, now);
     if (t >= 1) return null;
-    return { from: walkGlide.from, to: walkGlide.to, t, k: glide.chain(glide.glideEase(walkGlide.kind, t), walkGlide.lead), hop: glide.hopOf(walkGlide.kind) };
+    const crossing=walkGlide.crossing;
+    return { from: walkGlide.from, to: walkGlide.to, t, k: glide.chain(glide.glideEase(walkGlide.kind, t), walkGlide.lead), hop: glide.hopOf(walkGlide.kind),
+      ...(crossing?boatMotion.crossingAt(crossing,t):{}) };
   }
   /** The carriage at `now` (render/gait.js): repaints while its springs settle, and puts dust where a piece lands. */
   function poseNow(now, m, facing) {
@@ -1071,6 +1077,7 @@ async function boot() {
     }
     return pose;
   }
+  let lastBow;
   function playerMotion() {
     const now = performance.now();
     const at = standing();
@@ -1082,15 +1089,17 @@ async function boot() {
         // is, at a steady pace until the walk's last hex (render/motion.js).
         const before = glideAt(now);
         const more = travel.active;
+        const crossing=atSea()?boatMotion.makeCrossing(shownAt,at,travel.remaining[0],before,lastBow):null;
         walkGlide = {
-          from: shownAt, to: { ...at }, start: now,
+          from: shownAt, to: { ...at }, start: now,crossing,
           kind: glide.glideKind(!!before, more),
           lead: before ? 1 - before.k : 0,
-          duration: glide.glideMs(paceOf(game.interior ? INSIDE_MOVE_COST : terrainOf(at)?.moveCost, travel.active ? travel.walked : 0), !!before || more),
+          duration: glide.glideMs(atSea() ? sailing.pace(game.ship,travel.walked) : paceOf(game.interior ? INSIDE_MOVE_COST : terrainOf(at)?.moveCost, travel.active ? travel.walked : 0), !!before || more),
         };
       } else { walkGlide = null; if (!step) gait.reset(); }
       shownAt = { ...at };
     }
+    lastBow=atSea()?boatMotion.restTurn(game.ship):undefined;
     const m = glideAt(now);
     if (!m) { walkGlide = null; return null; }
     surface.requestRepaint();
@@ -1182,7 +1191,7 @@ async function boot() {
         playerCameFrom: cameFrom,
         playerPose: motion && !falling && gait.style !== 'off' ? (m, facing) => poseNow(now, m, facing) : null,
         playerFall: falling ? fallArt.fallPose(now - falling.start, falling.timing) : null,
-        stepRim: travel.active || falling ? [] : drawnRim ??= cave ? hexNeighbors(at).filter(cave.isWalkable)
+        stepRim: travel.active || falling || atSea() ? [] : drawnRim ??= cave ? hexNeighbors(at).filter(cave.isWalkable)
           : hexNeighbors(at).filter((h) => groundOf(game).isWalkable(h) && !enemyInfo(h)),
         route,
         noWay: ui.noWay,
@@ -1204,6 +1213,14 @@ async function boot() {
         // Under ground: the day's light mostly shut out, the unknown as rock, the lantern the light to see by, and 3D props inside.
         ...(cave ? { inside: insideLight(), unknownHeight: tilt?.INSIDE_UNKNOWN_HEIGHT, lamp: insideLamp(), interiorScene: interiorScene(cave) } : {}),
       };
+      if (game.ship && boatMotion) {
+        frame.boat=boatMotion.vessel(game.ship,frame.playerMotion,sailing.maxHull(game.ship));
+        if (frame.boat.aboard) {
+          frame.player=null;
+          frame.ui={hovered:null,selected:null,showCoords:false};
+          frame.route=frame.noWay=null;
+        }
+      }
       if (gl) {
         Object.assign(frame, figureArt.mapFigures(frame, mapped));
         // The terrain is filled a little past the screen's edge, so most repaints can keep its meshes (render/glTerrain.js).
@@ -1215,7 +1232,8 @@ async function boot() {
         tiltArt.drawTiltOverlays(ctx, frame, mapped);
       } else if (tilted) tiltScene = tiltArt.drawTiltGrid(ctx, frame, tiltLayers, now / 1000, motion, { sway: quality.profile.sway2d });
       else drawGrid(ctx, frame, cave ? null : mapped);
-      if (game.ship) reachAccess()?.shore?.draw(ctx,view,game,hexToScreen);
+      if (frame.boat && boatView.draw(ctx,frame,game,route,ui,now,motion,!!gl)) surface.requestRepaint();
+      if (game.ship?.shore) reachAccess()?.shore?.draw(ctx,view,game,hexToScreen);
       if (destination && !cave && !falling) {
         const way = wayOnScreen(view, at, destination.at);
         if (way) needle.style.transform = `rotate(${Math.atan2(way.x, -way.y)}rad)`;
@@ -1354,6 +1372,10 @@ async function boot() {
 
   /** The world hex under a canvas point, or null if outside the map. */
   function hexAt(point) {
+    if (atSea()) {
+      const picked=boatView.pick(point);
+      if (picked) return picked;
+    }
     const { width, height } = surface.getSize();
     const view = mainView(width, height);
     const active = wonders?.grounds.find((w) => w.active);
@@ -1410,8 +1432,8 @@ async function boot() {
       const share = glide.followShare(Math.min(64, now - mine.last));
       mine.last = now;
       const m = glideAt(now);
-      const to = centredOn(cam, standing());
-      const from = m ? centredOn(cam, m.from) : to;
+      const to = centredOn(cam, m?.point ?? standing());
+      const from = m && !m.point ? centredOn(cam, m.from) : to;
       const k = m ? m.k : 1;
       const target = camera.clampCamera({ ...cam, x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k });
       const dx = target.x - cam.x;
@@ -1490,7 +1512,7 @@ async function boot() {
   function followPlayer() {
     if (camFollow || falling) return; // (a fall moves the camera itself)
     if (game.interior) { followInside(); return; }
-    if (motion && travel.active && !followHeld) { followWalk(); return; }
+    if (motion && (travel.active || atSea()) && !followHeld) { followWalk(); return; }
     const { width, height } = surface.getSize();
     const view = mainView(width, height);
     const c = hexToScreen(view, standing());
@@ -1773,7 +1795,7 @@ async function boot() {
     const menuUp = !!document.getElementById('start-dialog')?.open;
     if (!menuUp && (game.scene?.id === 'stairDescent' || world.harbour)) {
       const below = !world.harbour && (game.scene.landing ?? 0) < 3;
-      ambience.set({ weather: 'coast', inside: below });
+      ambience.set({ weather: game.ship?.storm && !game.ship.shore?'storm':'coast', inside: below });
       // The cliff muffles the surf, while the theme plays through the reveal.
       music.setInside(false);
       return;
@@ -1952,6 +1974,7 @@ async function boot() {
     clearMapLookups();
     aheadOf();
     syncSpace();
+    helm?.sync();
     markInside();
     // The spoils of a fight just won, now that its scene has closed: nothing else opens until they are taken.
     spoilsPanel.flush();
@@ -1986,16 +2009,18 @@ async function boot() {
     hud.showSaveWarning(saveText.hudSaveWarning(saveStatus));
     worldPanel.showSaveStatus(saveText.describeSaveStatus(saveStatus));
     hud.showStatus(game.interior ? [interiorText.describeInsideStatus(caveName(), interior.chambersOf(game), insideKind()), collapseText.collapseStatus(interior.collapseOf(game))].filter(Boolean).join(' · ') : text.describePlayer(player));
-    hud.showHealth(combatText.describeHealth(player.health, player.maxHealth), player.health, player.maxHealth);
+    const shipStatus=atSea()?sailing.status(game):null;
+    if (shipStatus) hud.showHealth('Hull '+game.ship.hull+'/'+shipStatus.hull,game.ship.hull,shipStatus.hull);
+    else hud.showHealth(combatText.describeHealth(player.health, player.maxHealth), player.health, player.maxHealth);
     const region = world.harbour
       ? (hexDistance(world.harbour, player.position) <= 1 ? 'Harbour' : world.islandAt(player.position)?.name)
       : countryDef(world.countryAt(player.position))?.name;
-    hud.showClock(clockText.describeClock(game.expedition, game.clock.turn, region));
+    hud.showClock(shipStatus?shipStatus.name:clockText.describeClock(game.expedition, game.clock.turn, region));
     // What the expedition has earned, what a find is worth while the land is this awake, and how much a fall would cost.
-    hud.showInsight(game.expedition.status === 'active' && !isWaiting(game)
+    hud.showInsight(shipStatus?{text:shipStatus.cargo}:game.expedition.status === 'active' && !isWaiting(game)
       ? expeditionText.insightLine(insightNow(game), tuning.INSIGHT_RULES.boostByBand[bandIndexOf(game)] ?? 0, bandAt(game.expedition.wake).name)
       : null);
-    hud.showTurn(game.expedition.status === 'active' ? game.clock.turn : null);
+    hud.showTurn(game.expedition.status === 'active' ? game.clock.turn : null,shipStatus?.quiet);
     // The turn in the middle of the screen whenever it moves on over the map: it counts a walk from its
     // first step ("+6 turns"), and a step by hand on its own. Not under a dialog; not on a load.
     const turnNow = game.clock.turn;
@@ -2009,9 +2034,9 @@ async function boot() {
     hud.setWaitEnabled(!travel.active && game.expedition.status === 'active' && !atSea());
     // Wait is held back on the first expedition, until an enemy has hunted you (when standing still is a choice).
     if (lastEvents.some((e) => e.type === 'enemyDetected')) seen.mark('shown:wait');
-    hud.showWait(!!game.expedition.wonder || game.expedition.number > 1 || seen.has('shown:wait'));
+    hud.showWait(!shipStatus && (!!game.expedition.wonder || game.expedition.number > 1 || seen.has('shown:wait')));
     // A resource shows once you carry some: no row of noughts before the first gather.
-    hud.showInventory(itemText.inventoryEntries(player.inventory).filter((e) => e.count > 0));
+    hud.showInventory(shipStatus ? [] : itemText.inventoryEntries(player.inventory).filter((e) => e.count > 0));
     // Quiet badge on Pack when carrying an unslotted relic with a free slot, or gear for an empty slot.
     const packBtn = document.getElementById('pack-button');
     if (packBtn) {
@@ -2038,17 +2063,16 @@ async function boot() {
       if (logCallout.textContent !== message) logCallout.textContent = message;
       logCallout.hidden = !callLog;
     }
-    const actions = contextOptions();
+    const actions = atSea() ? [] : contextOptions();
     // The map highlights the same places as the buttons. Moving the camera
     // doesn't need another search for available actions on every frame.
     gatherable = actions.filter((x) => x.kind === 'gather').map((x) => x.o.at);
     usable = actions.filter((x) => x.kind === 'interact').map((x) => x.o.at);
     const buttons = actions.map((a) => buttonFor(a, { foeInfo }));
-    if (canSail()) {
-      const name = !game.ship ? 'Set sail' : game.ship.battle ? 'Resume fight' : !game.ship.shore ? 'Resume sailing'
-        : game.ship.shore==='harbour' ? 'Shipyard' : 'Island';
-      if (atSea()) buttons.length=0;
-      buttons.unshift({kind:'sail',text:name,where:game.ship ? game.ship.bank+' silver' : 'Skiff',label:name+' · Drowned Reach'},...shoreActions());
+    if (atSea()) {
+      buttons.push(...helm.actions());
+    } else if (canSail()) {
+      buttons.unshift(...helm.dockActions(),...shoreActions());
     }
     hud.showActions(buttons);
     songs.refresh({ travelling: travel.active });
@@ -2056,7 +2080,8 @@ async function boot() {
     leap = motion ? hindLeap(wonders, scene, leap, performance.now()) : null;
     wonders = scene;
     if (actions.some((o) => o.kind === 'camp') && game.clock.turn - game.expedition.startTurn >= 15) hints.once('camp', hintText.HINTS.camp);
-    showWakeBar();
+    if (atSea()) helm.status(hud,wakeBar);
+    else showWakeBar();
     // A place just come into is composed now that the HUD stands as it will (and again when the window changes).
     if (insideFresh && game.interior) { insideFresh = false; insideSafe = null; cam = insideFitted(cam); hud.showZoom(cam); }
     // The last turns before a Wakestorm: the ground shakes without a stop (not under a battle, where the count waits).
@@ -2235,6 +2260,17 @@ async function boot() {
   }
 
   function onTravelEvent(e) {
+    if (atSea()) {
+      helm.event(e);
+      if (e.type!=='step') flushSave();
+      if (e.type!=='stopped') followPlayer();
+      refresh();
+      if (game.ship.battle) {
+        const battle=game.ship.battle;
+        setTimeout(()=>{if (game.ship?.battle===battle) showFleet();},Math.max(0,landsAt()-performance.now()));
+      }
+      return;
+    }
     if (game.interior) { onInsideTravel(e); return; }
     // W07: a walk towards a site is named by the site, whichever leg it is on.
     const label = ui.towards ? targetLabel(ui.towards) : labelOf(e.destination);
@@ -2483,8 +2519,8 @@ async function boot() {
 
   function handleTap(h) {
     if (crossingCave) return;
+    if (atSea()) { helm.tap(h); return; }
     if (canSail() && game.ship) {
-      if (atSea()) { showFleet(); return; }
       const step=reachAccess().shore?.tap(game,h);
       if (step?.open) { showFleet(); return; }
       if (step?.path) { walkToShore(step.path); return; }
@@ -2566,12 +2602,11 @@ async function boot() {
       onAction(index) {
         // Buttons are rebuilt on every refresh, so `index` names a current
         // option; the action is still validated by the turn pipeline.
+        if (atSea()) { helm.choose(helm.actions()[index]?.id); return; }
         if (canSail()) {
-          if (index === 0) {
-            showFleet();
-            return;
-          }
-          index--;
+          const dock=helm.dockActions();
+          if (index<dock.length) { helm.choose(dock[index].id); return; }
+          index-=dock.length;
           const sites=shoreActions();
           if (index<sites.length) {
             if (sites[index].id==='site.0') { showFleet(); return; }
@@ -2593,7 +2628,12 @@ async function boot() {
     },
   );
 
-  function atSea() { return game.ship && (!game.ship.shore || game.ship.battle); }
+  const helm=reachAccess()?.shore?.createHelm?.({
+    current:()=>game,ui,act,travel,showFleet,refresh,centre:centreNewMap,
+    say:message=>{readoutText=message;},sound:id=>sfx?.play(id),
+    resume:()=>{followHeld=false;guidedWalk=false;},
+  });
+  function atSea() { return !!game.ship && (!game.ship.shore || !!game.ship.battle); }
   function shoreActions() { return game.ship && !atSea() ? reachAccess().shore?.actions(game) ?? [] : []; }
   let guidedWalk=false;
   function walkToShore(path) {
@@ -2609,20 +2649,27 @@ async function boot() {
       && ((game.ship && game.ship.shore!=='harbour') || hexDistance(world.harbour, player.position) <= 2);
   }
 
-  async function showFleet() {
+  async function showFleet(page) {
+    if (atSea()) travel.stop();
     if (!canSail() || document.querySelector('dialog[open]')) return;
     const run = (id,to) => act({type:'fleet',id,to}).ok;
     if (!game.ship && !run('commission')) return;
-    let ashore;
+    let ashore,course;
+    const was=game.ship.shore;
+    const planned=ui.preview?.destination;
     try {
       await reachAccess().voyage(world,qualityStorage,sfx,ambience,{
-        game,run,sfx,exportSave,
+        game,run,sfx,exportSave,page,planned,
         walk(path) { ashore=path; },
+        sail(to) { course=to; },
         closed() {
           centreNewMap();
           readoutText=game.ship.note;
+          helm.sync();
+          if (atSea()) helm.restore(course ?? (was?null:planned) ?? game.ship.course);
           refresh();
           if (ashore) walkToShore(ashore);
+          else if (course) helm.choose('go');
         },
       });
     } catch (error) {
@@ -2762,6 +2809,7 @@ async function boot() {
   // (a route shown, its cost told, and a second press or a tap on it walks it).
   document.getElementById('home-estimate').addEventListener('click', () => {
     if (game.expedition.status !== 'active') return;
+    if (atSea()) { helm.choose(sailing.canSteer(game.ship)?'rig':'orders'); return; }
     if (game.ship && (game.ship.shore!=='harbour' || game.ship.battle)) {
       travel.stop();
       showFleet();
@@ -3980,7 +4028,7 @@ async function boot() {
       const changed = setHovered(point ? hexAt(point) : null);
       canvas.style.cursor = ui.hovered ? 'pointer' : 'grab';
       if (changed) {
-        notes.show(ui.hovered, point);
+        if (!atSea()) notes.show(ui.hovered, point);
         surface.requestRepaint();
       } else if (!point) notes.clear();
     },

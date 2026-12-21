@@ -5,6 +5,9 @@ import { port, landPath } from '../world/seaChart.js';
 import { siteOrders } from '../systems/fleet.js';
 export { createVoyageClock } from '../systems/voyageTime.js';
 export * as sailing from './sailing.js';
+export { createHelm } from './helm.js';
+export * as boatMotion from '../render/boatMotion.js';
+export { createBoatView } from '../render/boatView.js';
 
 const colour=['#99eac9','#ffd6a6','#ffd6a6','#ffd55a'];
 const icon=[
@@ -18,6 +21,7 @@ const icon=[
 const glyphs=[];
 export function draw(ctx,view,game,screen) {
   const s=game.ship;
+  if (!s.shore) return;
   const scale=Math.max(.54,Math.min(1.28,view.size/27));
   function mark(at,index,ink,alpha=1,number='') {
     const {x,y}=screen(view,at);

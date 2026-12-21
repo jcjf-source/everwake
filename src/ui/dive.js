@@ -11,7 +11,7 @@ export function diveList(game,menu,buttons) {
     <p>Search supply sites ashore to chart submerged wrecks. Follow a blue triangle, then lower the bell. Inlay active fittings at a dock to add one charge per fight.</p>
     ${bell?buttons([bell]):''}
     <div class="sea-title">${sites.length} soundings · ${s.taken.filter(k=>k.startsWith('dive-')).length}/42 recovered</div>
-    <div class="fleet-grid">${sites.map(m=>`<button data-lead="${m.id}"><strong>${portName(m.port)}</strong><small>${s.shore?'Cast off':'Plot course'} · ${hexDistance(s.at,m.at)} hexes</small></button>`).join('')}</div>
+    <div class="fleet-grid">${sites.map(m=>`<button data-lead="${m.id}"><strong>${portName(m.port)}</strong><small>${s.shore?'Cast off':'Plot course'} · ${hexDistance(s.at,m.at)} nm</small></button>`).join('')}</div>
     <div class="sea-title">${s.pearls??0} pearls in reserve</div>
     ${bell?'<div class="fleet-grid">'+buttons(menu.filter(o=>o.id.startsWith('etch.')))+'</div>':'<p>Return to a secure dock for upgrades.</p>'}`;
 }

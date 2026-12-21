@@ -108,7 +108,7 @@ export function createFigures(scene, uniforms, warden = null) {
   const skin = () => new THREE.MeshStandardMaterial({ roughness: 0.82, flatShading: true, vertexColors: true, transparent: true });
   const parts = {
     moon: 0.1,
-    vDecl: `uniform float uTime; uniform float uWind; attribute float aGlow; attribute vec2 aMat; attribute vec2 aLit; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; varying float vGlow; varying vec2 vMat; varying float vEdge; varying vec3 vForm; ${DRESSING_VARYING} ${TURN_GLSL}`,
+    vDecl: `uniform float uTime; uniform float uWaterTime; uniform float uWind; attribute float aGlow; attribute vec2 aMat; attribute vec2 aLit; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; varying float vGlow; varying vec2 vMat; varying float vEdge; varying vec3 vForm; ${DRESSING_VARYING} ${TURN_GLSL}`,
     vBegin: `vec3 aIdle = aVeil.yzw;
       vGlow = aGlow * aLit.x; vMat = aMat;
       vEdge = aLit.y > 3.5 ? 0.18 : aLit.y > 1.5 ? 1.0 : aLit.y > 0.5 ? 0.45 : 0.0;
@@ -163,8 +163,23 @@ export function createFigures(scene, uniforms, warden = null) {
           transformed.z += still * ${LIFE.shift} * sin(uTime * 0.47 + ph * 0.7) * transformed.y;
           transformed.x += still * ${LIFE.shift} * 0.45 * sin(uTime * 0.31 + ph) * transformed.y;
         }
-        transformed.y *= 1.0 + aIdle.x * sin(uTime * 2.4 + ph) * uWind;
-        if (aIdle.z != 0.0) {
+        if (aIdle.x < 0.0) {
+          // Match the long wave directions and clock on the terrain. Pitch
+          // along the keel and roll across it, even while turning the view.
+          vec2 p=instanceMatrix[3].xz;
+          vec2 forward=normalize(instanceMatrix[0].xz);
+          vec2 side=vec2(-forward.y,forward.x);
+          vec2 d0=vec2(.9553,-.2955), d1=vec2(.8253,.5646);
+          float a=dot(p,d0)*.8-uWaterTime*.671;
+          float b=dot(p,d1)*1.3-uWaterTime*.855;
+          float wave=uWind*(1.+uStorm*.75);
+          vec2 slope=(d0*.051*cos(a)+d1*.043*cos(b))*wave;
+          float roll=dot(slope,side)*1.33+.035*sin(uTime*1.8)*wave+aIdle.y;
+          transformed.yz=legTurn(transformed.yz,-roll);
+          transformed.xy=legTurn(transformed.xy,dot(slope,forward));
+          transformed.y+=(.037*sin(a)+.024*sin(b))*wave;
+          transformed.z+=smoothstep(.65,2.,position.y)*.039*sin(5.*uTime+position.x*6.)*wave;
+        } else if (aIdle.z != 0.0) {
           // A shoal circles its spot, each side cresting above the water and dipping back under in turn.
           float th = atan(transformed.z, transformed.x);
           float ang = uTime * aIdle.z * uWind;
@@ -172,6 +187,7 @@ export function createFigures(scene, uniforms, warden = null) {
           transformed.xz = vec2(transformed.x * ca - transformed.z * sa, transformed.x * sa + transformed.z * ca);
           transformed.y += aIdle.y * sin(uTime * 1.9 + ph + th) * uWind;
         } else {
+          transformed.y *= 1.0 + aIdle.x * sin(uTime * 2.4 + ph) * uWind;
           transformed.y += aIdle.y * sin(uTime * 1.7 + ph) * uWind;
         }
       #endif`,
@@ -293,8 +309,9 @@ export function createFigures(scene, uniforms, warden = null) {
       pool.x.aLit[i * 2 + 1] = f.key === 'player' ? (f.ghost ? 2 : 4) + (f.rest ?? 1) : f.ghost ? 1 : -(f.dress ?? 0); // (2 and up: the wanderer, and how still, with 4 and up close by in a fight, where it needs less edge; 1: a beast; below 0: what a site wears, siteDressing.js)
       const idle = MODEL_IDLE[f.key] ?? NO_IDLE;
       // Share the veil's slot so Firefox has room for gl_VertexID on models with morph targets.
-      pool.x.aVeil[i * 4 + 1] = idle.breath;
-      pool.x.aVeil[i * 4 + 2] = idle.hover;
+      // A negative breath marks a vessel. Reuse the hover channel for list.
+      pool.x.aVeil[i * 4 + 1] = f.boat ? -1 : idle.breath;
+      pool.x.aVeil[i * 4 + 2] = f.boat ? (f.damaged ? .19 : 0) : idle.hover;
       pool.x.aVeil[i * 4 + 3] = idle.spin ?? 0;
       pool.x.aSwing[i * 4] = f.swing?.fwd ?? 0;
       pool.x.aSwing[i * 4 + 1] = f.swing?.side ?? 0;

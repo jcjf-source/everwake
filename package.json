@@ -18,6 +18,7 @@
     "check:preview": "node tools/browser/check-reach-preview.mjs",
     "check:coast": "node tools/browser/check-coast.mjs",
     "check:voyage": "node tools/browser/check-voyage.mjs",
+    "check:sailing": "node tools/browser/check-sailing.mjs",
     "check:fleet": "node tools/browser/check-fleet.mjs",
     "check:fleet-late": "node tools/browser/check-fleet-late.mjs",
     "sim:naval": "node tools/sim/naval.mjs",

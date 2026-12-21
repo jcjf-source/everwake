@@ -4,26 +4,21 @@ import { hexDistance, hexEquals } from '../world/hex.js';
 import { availableMarks, mooring, nextLeg, seaPath, unlocked } from '../world/seaChart.js';
 import { capacity, hullOf, rangeOf } from '../data/shipyard.js';
 import { destination as convoyPort } from '../data/convoys.js';
-import { LEGENDS } from '../data/legends.js';
 import { flagship, regionOf } from '../data/archipelago.js';
-import { canDock, fleetOrders, progressIn, shipHere } from '../systems/fleet.js';
-import { FOES, maxHull, wakeWord } from '../systems/naval.js';
+import { canDock, fleetOrders, markName, progressIn } from '../systems/fleet.js';
+import { FOES, maxHull } from '../systems/naval.js';
+export { maxHull };
 import { seaPrize } from '../systems/seaPrizes.js';
 
 const same=(a,b)=>!!a && !!b && hexEquals(a,b);
 const mooredAt=(w,h)=>w.islands.find(p=>same(p.landing.water,h));
-export const sailing=s=>s?.shore===null && !s.battle && !s.dive;
+export const canSteer=s=>s?.shore===null && !s.battle && !s.dive;
 
 /** Keep a short hand step readable while a long passage gathers speed.
  * Sailing range, refits and slow running still matter on a continuous route. */
 export function pace(s,steps) {
   const cruise=Math.max(105,Math.round(2150/rangeOf(s)));
   return Math.round(cruise+(385-cruise)*Math.max(0,1-steps/5));
-}
-
-export function markName(m) {
-  if (m.type==='legend') return LEGENDS[m.sea].target;
-  return ({wreck:'Wreck',dive:'Dive',spring:'Shelter',abyss:'Leviathan'})[m.type] ?? FOES[m.kind]?.name;
 }
 
 export function nameAt(w,s,h) {
@@ -36,10 +31,10 @@ export function nameAt(w,s,h) {
 
 /** Preview the same water and interceptions that the individual steps use.
  * Keep the final destination through a fight, stop or page reload. */
-export function plan(game,to) {
+export function plan(game,to,route=null) {
   const {world:w,ship:s}=game;
-  if (!sailing(s) || !to || same(s.at,to)) return null;
-  const path=seaPath(w,s,to);
+  if (!canSteer(s) || !to || same(s.at,to)) return null;
+  const path=route ?? seaPath(w,s,to);
   if (!path || path.length<2) return null;
   const forecast=nextLeg(w,s,path,path.length-1);
   const {contact,chase,stop,at}=forecast.at(-1);
@@ -47,15 +42,15 @@ export function plan(game,to) {
   const danger=contact?FOES[contact.kind].name:chase?'Pursuit':null;
   const warning=danger || (stop && !same(at,destination)?stop.name:null);
   const name=nameAt(w,s,destination);
-  const detail=[name,(path.length-1)+(path.length===2?' hex':' hexes'),
-    warning && warning!==name ? warning+' in '+forecast.length : null,
+  const detail=[name,(path.length-1)+' nm',
+    warning && warning!==name ? warning+' in '+forecast.length+' nm' : null,
     forecast.some(step=>step.storm)?'Squall':null].filter(Boolean).join(' · ');
   return {destination,path:path.slice(1),name,detail,intercept:danger?at:null};
 }
 
 export function tap(game,h,preview,travelling) {
   const {ship:s,world:w}=game;
-  if (!sailing(s)) return {kind:'orders'};
+  if (!canSteer(s)) return {kind:'orders'};
   if (!h) return {kind:travelling?'stop':'clear'};
   // The tidal fringe can be waded through on foot and sailed through by boat.
   const island=w.tileAt(h)?.island && w.islandAt(h);
@@ -85,10 +80,9 @@ export function bearing(game) {
 }
 
 export function status(game) {
-  const {ship:s,world:w}=game;
+  const {ship:s}=game;
   return {hull:maxHull(s),name:hullOf(s).name,cargo:'Cargo '+s.cargo+'/'+capacity(s)+' · '+s.bank+' silver',
-    area:shipHere(w,s)?.name ?? (s.storm?'Squall':w.terrainAt(s.at).name),
-    wake:wakeWord(s.wake), quiet:s.quiet?'Running quiet':'Full sail'};
+    quiet:s.quiet?'Running quiet':'Full sail'};
 }
 
 export function actions(game,preview,travelling) {
@@ -101,7 +95,7 @@ export function actions(game,preview,travelling) {
     add('stop','Stop sailing','','stop-sail');
     return list;
   }
-  if (!sailing(s)) {
+  if (!canSteer(s)) {
     add('orders',s.dive?'Resume dive':'Resume fight','','sail');
     return list;
   }

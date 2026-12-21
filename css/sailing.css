@@ -1,0 +1,32 @@
+/* The Reach reuses the overworld controls and their touch layouts. */
+#app:not([data-at-sea]) .helm-button,
+#app[data-at-sea] .hud-pack > :not(.helm-button) { display: none; }
+#app[data-at-sea] .helm-button .hud-button__icon { color: #edcb86; }
+#app[data-at-sea] .helm-button[data-helm="deck"] .hud-button__icon { color: #97ded8; }
+#app[data-at-sea] #health-status:not([data-low]) {
+  background:
+    linear-gradient(to right, transparent calc(var(--hp, 1) * 100%), #0e1012 0) no-repeat,
+    linear-gradient(#347676, #205458 70%, #153e44);
+}
+#app[data-at-sea] #weather-line[hidden] { display: none; }
+@media (min-width: 734px) {
+  #app[data-at-sea] #wake-bar .wake-bar__row {
+    display: grid;
+    grid-template-columns: minmax(7rem,1fr) auto auto;
+    align-items: center;
+  }
+  #app[data-at-sea] #wake-meter { grid-column: 1; }
+}
+#app[data-at-sea] #wake-meter .wake-bar__marks i:nth-child(1) { left: 34%; }
+#app[data-at-sea] #wake-meter .wake-bar__marks i:nth-child(2) { left: 70%; }
+#app[data-at-sea] #wake-meter .wake-bar__marks i:nth-child(3) { display: none; }
+#app[data-at-sea] #wake-meter .wake-bar__lean { display: inline; }
+#app[data-at-sea] #context-actions { flex-wrap: wrap; }
+#app .hud-button--cast, #app[data-at-sea] :is(.hud-button--sail-route,.hud-button--land) {
+  border-color: #b8d3c5;
+  background: linear-gradient(#316466,#17393d);
+  color: #fff1ca;
+}
+#app[data-at-sea] :is(.hud-button--prizes,.hud-button--contact) { color: #ffe0a0; border-color: #cdab6e; }
+#app[data-at-sea] .hud-button--stop-sail { border-color: #dcab82; }
+#app[data-at-sea] #selection-readout { text-shadow: 0 1px 5px #000, 0 0 8px #041823; }

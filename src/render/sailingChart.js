@@ -16,10 +16,9 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 export function sailingChart(canvas, game, choose) {
   const {world:w,ship:s}=game;
   const c=canvas.getContext('2d');
-  let size=9, focus=hexToPixel(s.at,1), path=[], drag, points=[], boat=s.at, animation;
+  let size=9, focus=hexToPixel(s.at,1), path=[], drag, points=[];
   let width=0,height=0,autoFit=false,leg=[];
   const small=()=>canvas.clientWidth<530;
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const xy = h=>{
     const p=hexToPixel(h,size);
     return {x:width/2+p.x-focus.x*size,y:height/2+p.y-focus.y*size};
@@ -150,7 +149,7 @@ export function sailingChart(canvas, game, choose) {
       points.push({x:p.x,y,at:i.landing.water,range:18,label:true});
     }
     if (path.length>1) circle(xy(path.at(-1)),12,'#f6c27533',gold);
-    const p=xy(boat);
+    const p=xy(s.at);
     circle(p,14,'#0d2732',gold);
     c.save();
     c.translate(p.x,p.y);
@@ -206,24 +205,11 @@ export function sailingChart(canvas, game, choose) {
     draw,zoom,
     set(route,centre=false) {
       path=route ?? [];
-      leg=nextLeg(w,s,path);
+      leg=nextLeg(w,s,path,path.length-1);
       if (centre) {autoFit=true;fit();}
       draw();
     },
-    centre(){cancelAnimationFrame(animation);autoFit=false;focus=hexToPixel(s.at,1);size=small()?6:10;boat=s.at;draw();},
-    move(leg) {
-      cancelAnimationFrame(animation);
-      const begin=performance.now();
-      function glide(now) {
-        const f=reduce ? 1 : clamp((now-begin)/Math.min(1000,leg.length*105),0,1);
-        const n=(leg.length-1)*f,i=Math.floor(n),next=leg[i+1]??leg[i];
-        boat={q:leg[i].q+(next.q-leg[i].q)*(n-i),r:leg[i].r+(next.r-leg[i].r)*(n-i)};
-        if (!visible(xy(boat),-26)) focus=hexToPixel(boat,1);
-        draw();
-        if (f<1) animation=requestAnimationFrame(glide);
-      }
-      glide(begin);
-    },
-    close(){cancelAnimationFrame(animation);resize.disconnect();},
+    centre(){autoFit=false;focus=hexToPixel(s.at,1);size=small()?6:10;draw();},
+    close(){resize.disconnect();},
   };
 }

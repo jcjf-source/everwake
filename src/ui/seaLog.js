@@ -39,7 +39,7 @@ export function seaLog(game) {
   const distance=at=>hexDistance(s.at,at);
   function lead(id,name,at) {
     const here=s.shore===id.split('.')[0];
-    const hint=here?'Open island':!ready?'Walk to dock':(s.shore?'Cast off':'Plot course')+' · '+distance(at)+' hexes';
+    const hint=here?'Open island':!ready?'Walk to dock':(s.shore?'Cast off':'Plot course')+' · '+distance(at)+' nm';
     return `<button data-lead="${id}" ${here||ready?'':'disabled'}><strong>${name}</strong><small>${hint}</small></button>`;
   }
   return `<h3>Regional charts</h3>

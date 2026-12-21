@@ -68,6 +68,14 @@ test('every model stands on the ground and fits within its hex', () => {
     const k = MODEL_SCALE[key] ?? 1;
     // A site may be sunk into its slab (a cave's mound); a creature stands on the ground.
     assert.ok(min.y > (creatures.has(key) ? -0.02 : -0.2), `${key} goes below the ground (${min.y})`);
+    // A ship moves across the sea. Its beam fits one lane while its
+    // bowsprit and mast can extend past the walking model's footprint.
+    if (key.startsWith('coast:boat')) {
+      assert.ok(min.y < 0 && max.y < 2.4, `${key} keel and mast`);
+      assert.ok(Math.max(-min.z, max.z) < .87, `${key} beam`);
+      assert.ok(min.x > -1.6 && max.x < 1.9, `${key} length`);
+      continue;
+    }
     // (A guardian stands far taller than anything else, and so do the posts of its stair, the waystone monolith and the sanctuary.)
     // (A ruin's pieces and the sanctuary's ring pieces stand over seven hexes, placed apart: figurePlace.js.)
     const great = key.startsWith('ruins') || (key.startsWith('sanctuary') && key !== 'sanctuary');

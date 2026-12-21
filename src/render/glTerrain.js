@@ -797,6 +797,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   const U = {
     uTime: { value: 0 },
     uWaterTime: { value: 0 },
+    uKeel: { value: new THREE.Vector4() },
+    uHull: { value: new THREE.Vector2() },
     uStorm: { value: 0 },
     uWake: { value: 0 },
     // The day (dayLight.js): how far into night, the warmth of dawn and dusk, and how much of the sun's sparkle is on the water.
@@ -1018,6 +1020,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   attribute vec3 aNear; attribute vec3 aFar; attribute vec3 aStill; attribute vec3 aLights; varying vec3 vNear; varying vec3 vFar; varying vec3 vStill; varying vec3 vLights;\n${PLACE_DECL}`,
     vBegin: `vNear = aNear; vFar = aFar; vStill = aStill; vLights = aLights; vShoreD = aShoreD; vDepth = aDepth; vShoreDir = aShoreDir; vSea = aSea;\n${PLACE}`,
     fDecl: `uniform float uWaterTime; uniform float uStorm; uniform float uWaterQ; uniform vec3 uSunDir; uniform float uDay; uniform float uNight; uniform vec3 uAbsorb; uniform vec3 uSkyCol; uniform vec3 uSunCol;
+  uniform vec4 uKeel; uniform vec2 uHull;
   uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uShallowStorm; uniform vec3 uDeepStorm; uniform vec3 uAbyss; uniform vec3 uAbyssStorm;
   varying float vShoreD; varying float vDepth; varying vec2 vShoreDir; varying float vSea;
   varying vec3 vNear; varying vec3 vFar; varying vec3 vStill; varying vec3 vLights;\n${PLACE_DECL}\n${NOISE}\n${STREWN}
@@ -1175,6 +1178,21 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         vec2 l = strewn(q * 6.5, vStill.z * mix(0.6, 0.16, smoothstep(0.1, 1.2, d)));
         vec3 lc = l.y < 0.4 ? vec3(0.5, 0.11, 0.02) : l.y < 0.75 ? vec3(0.64, 0.27, 0.03) : vec3(0.7, 0.45, 0.08);
         c = mix(c, lc * 0.8, l.x * 0.9); wMatte = max(wMatte, l.x);
+      }
+      // The passing hull darkens the water and parts a bow wave. Use the
+      // rendered keel so the reflection turns and glides with the vessel.
+      if (uHull.x>0.0 && distance(wP,uKeel.xy)<3.8) {
+        vec2 delta=(wP-uKeel.xy)/uHull.x;
+        float stern=-dot(delta,uKeel.zw);
+        float beam=abs(dot(delta,vec2(-uKeel.w,uKeel.z)));
+        float grain=vn(wP*13.0-uKeel.zw*uWaterTime*1.7);
+        float keel=length(vec2(stern*.92,beam*1.92));
+        c*=.49+.51*smoothstep(.42,1.32,keel+.075*grain);
+        float ridge=abs(beam-(.36+.275*stern)+.104*(grain-.5));
+        float bow=(1.-smoothstep(.014,.14,ridge))*smoothstep(-1.,-.56,stern)*(1.-smoothstep(.6,2.7,stern));
+        float wash=(1.-smoothstep(.0,.30+.12*stern,beam))*smoothstep(.49,.94,stern)*(1.-smoothstep(.85,2.55,stern));
+        float lap=(1.-smoothstep(.02,.15,abs(keel-.72+.10*grain)))*.28;
+        wFoam=max(wFoam,(lap+uHull.y*(bow+.68*wash))*(.21+.67*grain));
       }
       c = mix(c, vec3(0.72, 0.78, 0.75), wFoam);
       if (vStill.x > 0.01) {
@@ -2154,7 +2172,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
    */
   function standsIn(frame) {
     if (inside) { landTo = null; landNow = null; landKey = ''; return null; }
-    const at = frame.player ?? HERE;
+    const at = frame.player ?? frame.boat?.at ?? HERE;
     const key = `${at.q},${at.r},${frame.fog?.knownCount ?? frame.tileAt(at)?.country}`;
     if (key === landKey) return standing;
     landKey = key;
@@ -2174,6 +2192,11 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
    */
   function draw(frame, t, weatherNowState = weatherState) {
     const { width, height, view } = frame;
+    const boat=frame.boat;
+    if (boat) {
+      U.uKeel.value.set(boat.x,boat.z,Math.cos(boat.turn),-Math.sin(boat.turn));
+      U.uHull.value.set(boat.scale,boat.thrust);
+    } else U.uHull.value.set(0,0);
     if (frame.horizon && frame.horizon !== landscape?.image) {
       landscapeWas?.dispose();
       // Into another country: the land beyond the fog changes by degrees, as the light does (not when the screen only changed its size).
