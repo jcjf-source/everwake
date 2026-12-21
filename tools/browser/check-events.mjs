@@ -23,7 +23,7 @@
  * Usage: node tools/browser/check-events.mjs [--shots <dir>]
  */
 import { startSession, VIEWPORTS } from './cdp.mjs';
-import { createWorld } from '../../src/world/world.js';
+import { createZoneWorld } from '../../src/world/zones.js';
 import { createGame, createTurnSystem } from '../../src/core/game.js';
 import { serializeGame } from '../../src/systems/persistence.js';
 import { SAVE_KEY } from '../../src/systems/saveSlot.js';
@@ -34,10 +34,8 @@ import { sightRadiusOf } from '../../src/systems/expedition.js';
 import { EVENTS } from '../../src/data/events.js';
 import { tierOf } from '../../src/world/tiers.js';
 import { hexDistance, hexNeighbors } from '../../src/world/hex.js';
-import { WORLD } from '../../src/data/expeditionTuning.js';
 
-const R = WORLD.radius; // as WORLD_RADIUS in src/main.js
-const world = createWorld('everwake', R);
+const world = createZoneWorld('everwake');
 const fights = (o) => o.outcomes.some((x) => x.effects.some((e) => 'battle' in e));
 
 /**

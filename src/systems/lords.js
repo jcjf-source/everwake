@@ -2,7 +2,7 @@
  * The lords of the countries (data/countries.js `lord`, `lair`) and the
  * countries as the wanderer comes to know them.
  *
- *   game.progress.countries = [id…]  every country ever set foot in, in order
+ *   game.zoneProgress.countries = [id…]  every country ever set foot in, in order
  *   game.progress.trophies = [type…] the lords beaten, in order (data/trophies.js)
  *   game.expedition.lands = [id…]    the countries entered this expedition
  *
@@ -25,7 +25,7 @@ import { TROPHIES, LORD_INSIGHT, CALM, trophyEffects } from '../data/trophies.js
 import { sealedCountries } from './keepers.js';
 
 /** The countries ever set foot in (a game without progress, as in some tests, has none). */
-export const countriesKnown = (game) => game?.progress?.countries ?? [];
+export const countriesKnown = (game) => game?.zoneProgress?.countries ?? [];
 
 /** The lords beaten. */
 export const trophiesOf = (game) => game?.progress?.trophies ?? [];
@@ -51,7 +51,7 @@ export function enterCountry(game) {
   const lands = (game.expedition.lands ??= []);
   if (!id || lands.includes(id)) return null;
   lands.push(id);
-  const known = (game.progress.countries ??= []);
+  const known = (game.zoneProgress.countries ??= []);
   const first = !known.includes(id);
   if (first) known.push(id);
   return { type: 'countryEntered', country: id, name: countryDef(id).name, first, ...(sealedCountries(game).has(id) ? { sealed: true } : {}) };
@@ -79,9 +79,9 @@ export function claimTrophy(game, type, at) {
 export const lairOf = (game, id) => game.world.lairs?.find((l) => l.country === id) ?? null;
 
 /** Problem with the saved countries and trophies, or null. */
-export function lordsProblem(progress) {
+export function lordsProblem(progress, zoneProgress) {
   const list = (x, ids) => Array.isArray(x) && x.every((id) => ids.includes(id)) && new Set(x).size === x.length;
-  if (!list(progress.countries, COUNTRY_IDS)) return 'countries seen must be a list of countries, each once';
+  if (!list(zoneProgress.countries, COUNTRY_IDS)) return 'countries seen must be a list of countries, each once';
   if (!list(progress.trophies, Object.keys(TROPHIES))) return 'trophies must be a list of lords, each once';
   return null;
 }

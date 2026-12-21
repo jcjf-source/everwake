@@ -50,7 +50,7 @@ function fits(s, w) {
 }
 
 export function wildsongProblem(game) {
-  const ids = game.progress.wonders;
+  const ids = game.zoneProgress.wonders;
   if (ids !== undefined && (!Array.isArray(ids) || ids.length > game.world.wonders.length
       || new Set(ids).size !== ids.length || !ids.every((id) => wonderById(game, id)))) return 'unknown or repeated Wildsong ground';
   const { wonder, songs, status } = game.expedition;

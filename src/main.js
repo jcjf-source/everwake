@@ -11,9 +11,6 @@ const report = installErrorReporter({
   dismiss: document.getElementById('error-dismiss'),
 });
 
-// Bounded prototype map (radius in data/expeditionTuning.js WORLD; set at boot); see world.js for chunking.
-let WORLD_RADIUS = 0;
-
 /** The loading screen (index.html): moved on at each stage of starting, put away once the map and art are ready. */
 const loading = window.everwakeLoading ?? { to() {}, done() {}, art() {}, audio() {}, fail() {} };
 /** Starting went wrong: code that never came is asked for again (index.html `lost`); anything else is shown. */
@@ -92,14 +89,13 @@ async function boot() {
   const { atFrameEnd, onFrame } = await import('./core/frameTurn.js');
   const { inKeep, keepersOf, sealedFoe, sealsOf, wardenHealth } = await import('./systems/keepers.js');
   const { createQualityController, createFrameGovernor, QUALITY_MODES } = await import('./core/quality.js');
-  WORLD_RADIUS = tuning.WORLD.radius;
   const WAKESTORM_WARN = tuning.WAKESTORM.warn;
   const [
     { attachCanvasSurface },
     camera,
     { hexToScreen, screenToHex, visibleHexes },
     { drawGrid },
-    { createWorld },
+    { createZoneWorld },
     { normalizeSeed, randomSeed, seedToNumber },
     { TERRAIN },
     { hexEquals, hexNeighbors, hexDistance },
@@ -192,7 +188,7 @@ async function boot() {
     import('./render/camera.js'),
     import('./render/gridView.js'),
     import('./render/gridRenderer.js'),
-    import('./world/world.js'),
+    import('./world/zones.js'),
     import('./world/seed.js'),
     import('./data/terrain.js'),
     import('./world/hex.js'),
@@ -523,7 +519,7 @@ async function boot() {
   function newGame(seed) {
     // A new game is out in the Outer Wilds on its first expedition at once: the wanderer is chosen before it
     // (ui/newWorldPanel.js). (A save from before still waiting at the sanctuary, core/game.js isWaiting, opens there.)
-    const g = createGame(createWorld(seed, WORLD_RADIUS));
+    const g = createGame(createZoneWorld(seed));
     if (debugPouch) fillDebugPouch(g);
     if (debugGear) fillDebugGear(g);
     return g;
@@ -659,7 +655,7 @@ async function boot() {
   const urlSeed = seedFromUrl();
   const opened = saveSlot.openStorage();
   const storage = opened.ok ? opened.storage : null;
-  const slot = storage ? saveSlot.readSave(storage, { radius: WORLD_RADIUS }) : { status: 'unavailable', error: opened.error };
+  const slot = storage ? saveSlot.readSave(storage) : { status: 'unavailable', error: opened.error };
   /** @type {{ raw: string, error: string } | null} */
   let damaged = slot.status === 'damaged' ? { raw: slot.raw, error: slot.error } : null;
   /** A save from an older version, carried over (systems/saveCarry.js): told once, as the game is continued. */
@@ -678,7 +674,7 @@ async function boot() {
   };
   useGame(slot.status === 'ok' ? slot.game : newGame(urlSeed ?? randomSeed()));
   aheadOf();
-  writeSeedToUrl(world.seed);
+  writeSeedToUrl(game.seed);
 
   /** Deferred save flag: while auto-walking a route, save once the walk pauses or ends (and on page hide). */
   let savePending = false;
@@ -1223,7 +1219,7 @@ async function boot() {
   cam = camera.centerOnHex(
     camera.createCamera({
       zoom: camera.initialZoom(size0.width, size0.height),
-      bounds: camera.gridWorldBounds(WORLD_RADIUS),
+      bounds: camera.gridWorldBounds(world.radius),
     }),
     player.position,
   );
@@ -1926,7 +1922,7 @@ async function boot() {
   }
 
   function hasNewPreparation(log) {
-    return log.quests.some((q) => q.optional && !q.done) && !seen.has(`shown:preparation:${world.seed}`);
+    return log.quests.some((q) => q.optional && !q.done) && !seen.has(`shown:preparation:${game.seed}`);
   }
 
   function refresh() {
@@ -2009,7 +2005,7 @@ async function boot() {
     const newPreparation = hasNewPreparation(questList);
     document.getElementById('log-button')?.toggleAttribute('data-badge', (!seen.has('shown:log') && questsLeft) || newPreparation);
     // Call attention to the Log again when the second seal unlocks optional quests.
-    const callLog = newPreparation || (questsLeft && !seen.has(`shown:log:${world.seed}`));
+    const callLog = newPreparation || (questsLeft && !seen.has(`shown:log:${game.seed}`));
     document.getElementById('log-button')?.toggleAttribute('data-call', callLog);
     const logCallout = document.getElementById('log-callout');
     if (logCallout) {
@@ -2099,7 +2095,7 @@ async function boot() {
       world.seed, p.position.q, p.position.r, p.health, memory.revision, memory.walkedCount(),
       x.status, x.wake, x.wakeCarry, x.hurtCarry, x.songs?.stride ?? 0,
       JSON.stringify(game.progress.research), JSON.stringify(game.progress.upgrades),
-      JSON.stringify(game.progress.studied), JSON.stringify(game.progress.probed),
+      JSON.stringify(game.progress.studied), JSON.stringify(game.zoneProgress.probed),
     ].join('|');
     if (cachedHome.key === key) return cachedHome.value;
     const value = homeEstimate(game);
@@ -3025,8 +3021,8 @@ async function boot() {
     useGame(next);
     clearMapLookups();
     freshWorld = false; // (saved below: from now on a new world replaces it)
-    writeSeedToUrl(world.seed);
-    worldPanel.showSeed(world.seed);
+    writeSeedToUrl(game.seed);
+    worldPanel.showSeed(game.seed);
     Object.assign(ui, { selected: null, hovered: null, preview: null, noWay: null, travelTarget: null, towards: null, hunt: null });
     pendingEnd = null;
     pendingAnswer = null;
@@ -3040,7 +3036,7 @@ async function boot() {
     startPanel.close();
     autosave();
     readoutText = readout;
-    updateCamera(camera.centerOnHex(cam, player.position));
+    updateCamera(camera.centerOnHex({ ...cam, bounds: camera.gridWorldBounds(world.radius) }, player.position));
     refresh(); // between expeditions this opens the sanctuary screen
   }
 
@@ -3060,7 +3056,7 @@ async function boot() {
     }
     // A fresh page has already built this unplayed seed. On a phone rebuilding
     // all 21,931 hexes here stalls the first tap on Set out.
-    const next = freshWorld && seed === world.seed ? game : newGame(seed);
+    const next = freshWorld && seed === game.seed ? game : newGame(seed);
     wanderer.chooseWanderer(next, choice); // its first moment: the background is taken on at once
     // The first world a player begins opens with a few lines over the sanctuary at night (ui/prologue.js); the
     // fade to black then comes down over its last picture.
@@ -3103,7 +3099,7 @@ async function boot() {
         show(saveText.describeImportError(`the file could not be read (${err?.message ?? err})`));
         return;
       }
-      const r = parseSave(content, { radius: WORLD_RADIUS });
+      const r = parseSave(content);
       if (!r.ok) { show(saveText.describeImportError(r.error)); return; }
       const incoming = gameSummary(r.game);
       const ok = await confirmPanel.ask(
@@ -3152,7 +3148,7 @@ async function boot() {
         carried = null;
         refresh(); // between expeditions this opens the sanctuary screen
       },
-      onNewWorld: () => newWorldPanel.open(freshWorld ? world.seed : urlSeed !== world.seed ? urlSeed : null),
+      onNewWorld: () => newWorldPanel.open(freshWorld ? game.seed : urlSeed !== game.seed ? urlSeed : null),
       onImport: (show) => pickImport(show),
     },
   );
@@ -3506,7 +3502,7 @@ async function boot() {
       onSound: (name) => sfx?.play(name),
       view: () => ({
         // The stones of the ring (systems/saga.js), the keeps still held and the way to the stair, for the gate's road ahead.
-        world: world.seed,
+        world: game.seed,
         ...homeScene(),
         keeps: keepersOf(game).filter((k) => k.health > 0).map((k) => ({ name: ENEMY_TYPES[k.type].name, where: bearings.wayTo(world.sanctuary, k.site) })),
         pass: world.pass ? bearings.wayTo(world.sanctuary, world.pass.at) : null,
@@ -3690,8 +3686,8 @@ async function boot() {
         travel.stop();
         const reveal = hasNewPreparation(questList);
         seen.mark('shown:log');
-        seen.mark(`shown:log:${world.seed}`);
-        if (reveal) seen.mark(`shown:preparation:${world.seed}`);
+        seen.mark(`shown:log:${game.seed}`);
+        if (reveal) seen.mark(`shown:preparation:${game.seed}`);
         document.getElementById('log-button')?.removeAttribute('data-badge');
         document.getElementById('log-button')?.removeAttribute('data-call');
         const logCallout = document.getElementById('log-callout');
@@ -3763,7 +3759,7 @@ async function boot() {
 
   document.getElementById('sanctuary-world').addEventListener('click', () => worldPanel.open());
 
-  worldPanel.showSeed(world.seed);
+  worldPanel.showSeed(game.seed);
   // What the page opens on: the main menu, up since the page opened (as the loading screen, then the wake
   // screen: its track starts with the tap or key that wakes it). Then Continue for a saved world (the sanctuary, or the
   // map mid-expedition), New world for the new-world screen (nothing is saved until it sets out); or, for a damaged save, no choices and the recovery screen over it.
@@ -3774,7 +3770,7 @@ async function boot() {
   } else {
     freshWorld = slot.status !== 'ok';
     startPanel.show({
-      link: !freshWorld && urlSeed && urlSeed !== world.seed ? saveText.linkNote(urlSeed) : '',
+      link: !freshWorld && urlSeed && urlSeed !== game.seed ? saveText.linkNote(urlSeed) : '',
       fresh: freshWorld,
       world: freshWorld ? '' : saveText.describeWorldLine(gameSummary(game)),
       scene: freshWorld ? undefined : homeScene(),

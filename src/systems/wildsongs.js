@@ -12,12 +12,12 @@ import { hexDistance, hexKey } from '../world/hex.js';
 import { SLOTS, itemDef } from '../data/items.js';
 
 export const wonderById = (game, id) => game.world.wonders?.find((w) => w.id === id) ?? null;
-export const answered = (game, id) => game.progress?.wonders?.includes(id) ?? false;
-export const songShelter = (game, at) => !!game.progress?.wonders?.length && answered(game, hexKey(at));
+export const answered = (game, id) => game.zoneProgress?.wonders?.includes(id) ?? false;
+export const songShelter = (game, at) => !!game.zoneProgress?.wonders?.length && answered(game, hexKey(at));
 
 export function songRanks(game) {
   const ranks = {};
-  for (const id of game.progress?.wonders ?? []) {
+  for (const id of game.zoneProgress?.wonders ?? []) {
     const w = wonderById(game, id);
     if (!w) continue;
     ranks[w.country] = Math.min(2, (ranks[w.country] ?? 0) + 1);

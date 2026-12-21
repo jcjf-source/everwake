@@ -5,8 +5,7 @@
  * played on a worker thread (tools/sim/runWorker.mjs): a run is seeded and the
  * policy has no randomness of its own, so where it is played changes nothing.
  */
-import { createWorld } from '../../src/world/world.js';
-import { WORLD } from '../../src/data/expeditionTuning.js';
+import { createZoneWorld } from '../../src/world/zones.js';
 import { createGame, createTurnSystem, setOut } from '../../src/core/game.js';
 import { createCombatReactions, battleRulesOf } from '../../src/systems/battleFlow.js';
 import { battlePlayerFrom } from '../../src/systems/battle.js';
@@ -22,7 +21,6 @@ import { SLOTS, itemDef, baseOf } from '../../src/data/items.js';
 import { hexKey } from '../../src/world/hex.js';
 import { leadsOf } from '../../src/systems/leads.js';
 
-const WORLD_RADIUS = WORLD.radius; // as src/main.js
 /** Safety cap: actions per expedition (a stuck policy is reported, not looped forever). */
 const MAX_ACTIONS = 6000;
 
@@ -153,7 +151,7 @@ let cachedWorld = null;
 function worldFor(seed) {
   if (seed !== cachedSeed) {
     cachedSeed = seed;
-    cachedWorld = createWorld(seed, WORLD_RADIUS);
+    cachedWorld = createZoneWorld(seed);
   }
   return cachedWorld;
 }

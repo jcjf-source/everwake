@@ -293,6 +293,8 @@ Victory permanently calms the central abyss, ends the Leviathan's hunts and reve
 
 ### World and character state
 
+**Implemented in save format 53.** The first land keeps its original seed, radius and layout. The game stores the wanderer and expedition once. The active map has its own position, discoveries, enemies and progress. The Reach has a reserved ID and target radius. The stair still ends at the overlook.
+
 | Scope | State |
 |---|---|
 | Shared game | World seed, player, permanent progression, equipment, techniques, research, active expedition and active zone ID |
@@ -305,7 +307,9 @@ Keep the existing land's seed and generation unchanged. Derive the second seed o
 
 ### Save compatibility
 
-Version the save format. Migrate current saves into Zone 1 with their original seed, layout, discoveries, encounters and permanent progress. Use the existing open-pass state to recognise prior victories and unlock descent without a rematch. Keep export and import working. Verify saves before and after victory, at sea, ashore with the vessel docked, after a wreck and following travel in both directions.
+Format 52 saves resume in the first land with the same map and expedition, even mid-fight or partway down the stair. The next save or export writes format 53. Formats 50 and 51 retain their existing carry-over rules. The pass stays open after a prior victory.
+
+When travel arrives, verify saves in both directions, at sea, ashore with the vessel docked and after a wreck.
 
 ### Performance
 
@@ -317,15 +321,15 @@ Work through the milestones one task at a time. Use the smaller scope in section
 
 ### 1. Multi-zone foundations (High)
 
-- [ ] Introduce zone definitions
-- [ ] Separate permanent and zone-specific progress
-- [ ] Remove single-world radius assumptions
+- [x] Introduce zone definitions
+- [x] Separate permanent and zone-specific progress
+- [x] Remove single-world radius assumptions
 - [ ] Generate independent worlds
 - [ ] Switch zones
-- [ ] Migrate existing saves
+- [x] Migrate existing saves
 - [x] Connect the Stair-warden victory to descent
 - [ ] Enable return travel
-- [ ] Regression-test the existing game
+- [x] Regression-test the existing game
 
 **Exit check.** Defeat the Warden, enter a placeholder second world, return and reload without losing progress. Repeat with a previously cleared save.
 

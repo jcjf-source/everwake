@@ -19,6 +19,7 @@ import { routeEstimate, wakeFloor } from '../src/systems/wake.js';
 import { keptChips } from '../src/ui/expeditionText.js';
 import { nextWonderAction, growAll } from './helpers/wonders.js';
 import { winBattle } from './helpers/battle.js';
+import { singleWorldSave } from './helpers/saves.js';
 
 const world = createWorld('everwake', 85);
 const at = (country, index = 0) => world.wonders.filter((w) => w.country === country)[index];
@@ -155,13 +156,13 @@ test('all six second verses can be learned and saved between every pair of turns
     g = solve(g, at(country, 1), true);
     assert.equal(songRanks(g)[country], 2);
   }
-  assert.equal(roundTrip(g).progress.wonders.length, 12);
+  assert.equal(roundTrip(g).zoneProgress.wonders.length, 12);
 });
 
 test('a saved garden must still be possible to finish under its own rules', () => {
   for (const second of [false, true]) {
     const g = createGame(world);
-    if (second) g.progress.wonders = [at('gloamwood').id];
+    if (second) g.zoneProgress.wonders = [at('gloamwood').id];
     begin(g, at('gloamwood', 1));
     const data = save(g);
     // A single dark cap is reachable only after the roots cross.
@@ -178,7 +179,7 @@ test('an attack on the Listen turn and a saved fight leave the snow echoes on th
   for (const k of keepersOf(g)) k.health = 0;
   g.progress.quests = ['keeper'];
   const w = at('palereach', 1);
-  g.progress.wonders = [at(w.country).id];
+  g.zoneProgress.wonders = [at(w.country).id];
   stand(g, w.at);
   g.enemies.add('wolf', hexNeighbor(w.at, 0), undefined, { mode: 'hunting', transient: true });
   act(g, nextWonderAction(w, null, w.at), live);
@@ -196,7 +197,7 @@ test('an attack on the Listen turn and a saved fight leave the snow echoes on th
 test('the paired bells slip out of balance, cannot be hauled past the lip, and recover on the same attempt', () => {
   const g = createGame(world);
   const w = at('drownmoor', 1);
-  g.progress.wonders = [at(w.country).id];
+  g.zoneProgress.wonders = [at(w.country).id];
   begin(g, w);
   const pull = (act) => ({ type: 'wonder', id: w.id, act });
   const left = pull('haul');
@@ -219,7 +220,7 @@ test('the paired bells slip out of balance, cannot be hauled past the lip, and r
 test('the second peal takes exactly the heard tune backwards, even after a wrong note', () => {
   const g = createGame(world);
   const w = at('barrowdowns', 1);
-  g.progress.wonders = [at(w.country).id];
+  g.zoneProgress.wonders = [at(w.country).id];
   stand(g, w.at);
   const [{ tune }] = act(g, { type: 'wonder', act: 'listen', id: w.id });
   const ring = (note) => act(g, { type: 'wonder', act: 'ring', id: w.id, note });
@@ -237,7 +238,7 @@ test('the second peal takes exactly the heard tune backwards, even after a wrong
 test('a lost wandering spark returns to its original pane, and the last step has to bring it home', () => {
   const g = createGame(world);
   const w = at('ashlands', 1);
-  g.progress.wonders = [at(w.country).id];
+  g.zoneProgress.wonders = [at(w.country).id];
   begin(g, w);
   const step = (to) => act(g, { type: 'move', to });
   const path = glassPanes(w).reverse();
@@ -291,7 +292,7 @@ test('a wrong peal can be retried, broken glass resets at the middle, leaving ne
   act(g, note((peal(w)[1] + 1) % 3));
   assert.equal(g.expedition.wonder.rung, 0);
   act(g, { type: 'move', to: hexNeighbor(w.at, 1) });
-  assert.ok(!g.expedition.wonder && !g.progress.wonders);
+  assert.ok(!g.expedition.wonder && !g.zoneProgress.wonders);
   const a = at('ashlands');
   begin(g, a);
   const panes = glassPanes(a);
@@ -331,7 +332,7 @@ test('Hartstride covers exactly its steps, including Breaking, with the same cos
   const g = createGame(world);
   const w = at('emberwood');
   stand(g, w.at);
-  g.progress.wonders = [w.id];
+  g.zoneProgress.wonders = [w.id];
   act(g, sing(w.country));
   g.expedition.wake = 115;
   const path = Array.from({ length: 18 }, (_, i) => i % 2 ? w.at : hexNeighbor(w.at, 0));
@@ -353,7 +354,7 @@ test('Hartstride covers exactly its steps, including Breaking, with the same cos
 test('Reedveil turns back hunting beasts and protects the last step, never the Hound', () => {
   const g = createGame(world);
   const w = at('drownmoor');
-  g.progress.wonders = [w.id];
+  g.zoneProgress.wonders = [w.id];
   stand(g, w.at);
   const add = (type, dir) => g.enemies.add(type, hexNeighbor(w.at, dir), undefined, { mode: 'hunting', transient: true });
   const wolf = add('wolf', 0);
@@ -372,7 +373,7 @@ test('Reedveil turns back hunting beasts and protects the last step, never the H
 
 test('Graveguard and Starfire compose for one saved fight, and clear on victory', () => {
   let g = createGame(world);
-  g.progress.wonders = [at('barrowdowns').id, at('ashlands').id, at('ashlands', 1).id];
+  g.zoneProgress.wonders = [at('barrowdowns').id, at('ashlands').id, at('ashlands', 1).id];
   const base = battleRulesOf(g);
   act(g, sing('barrowdowns'));
   act(g, sing('ashlands'));
@@ -396,7 +397,7 @@ test('Snowprint spends one voice for both halves, holds across a reload, and can
   let g = createGame(world);
   const w = at('palereach');
   stand(g, w.at);
-  g.progress.wonders = [w.id];
+  g.zoneProgress.wonders = [w.id];
   act(g, sing(w.country));
   act(g, { type: 'move', to: hexNeighbor(w.at, 0) });
   g = roundTrip(g);
@@ -419,7 +420,7 @@ test('Nightbloom maps through fog, discovers sites once, and respects the settli
   const g = createGame(world);
   const w = at('gloamwood');
   stand(g, w.at);
-  g.progress.wonders = [w.id];
+  g.zoneProgress.wonders = [w.id];
   g.expedition.wake = 35;
   g.expedition.tally.peakWake = 50;
   const before = g.memory.knownCount;
@@ -434,6 +435,17 @@ test('Nightbloom maps through fog, discovers sites once, and respects the settli
   roundTrip(g);
 });
 
+test('a format 52 save keeps answered grounds and the Wildsong in progress together', () => {
+  const g = createGame(world);
+  g.zoneProgress.wonders = [at('emberwood').id];
+  begin(g, at('palereach'));
+  const data = save(g);
+  const migrated = load(singleWorldSave(data));
+  assert.ok(migrated.ok, migrated.error);
+  assert.deepEqual(save(migrated.game), data);
+  assert.deepEqual(songRanks(migrated.game), { emberwood: 1 });
+});
+
 test('old saves load, malformed new state is rejected, bad requests cost nothing', () => {
   const g = roundTrip(createGame(world));
   const before = save(g);
@@ -444,7 +456,7 @@ test('old saves load, malformed new state is rejected, bad requests cost nothing
   assert.deepEqual(save(g), before);
   const id = at('emberwood').id;
   for (const ids of [[id, id], ['bad'], {}, 7, null]) {
-    const data = save(g); data.progress.wonders = ids;
+    const data = save(g); data.zones.firstLand.progress.wonders = ids;
     assert.equal(load(data).ok, false);
   }
   for (const songs of [{ spent: -1 }, { spent: 1 }, { spent: 0, guard: 1 }, { spent: 0, print: { at: world.sanctuary, range: 40 } }]) {

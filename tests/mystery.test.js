@@ -108,7 +108,7 @@ test('an inscription is copied as marks, and reads better as marks are learned; 
   while (learnGlyph(game, 3)) { /* learn the rest */ }
   assert.deepEqual([...knownGlyphs(game)].sort(), [...GLYPH_IDS].sort());
   assert.equal(learnGlyph(game, 3), null);
-  assert.equal(scriptProblem(game.progress, game.world), null);
+  assert.equal(scriptProblem(game.progress, game.zoneProgress, game.world), null);
 });
 
 test('a warden door: the ring\'s watchword opens it; any other costs you and shuts it until the land turns over', () => {
@@ -362,8 +362,8 @@ test('saves: the script, a room further in under way, the camp and familiarity r
   const back = restoreGame(saved, opts);
   assert.ok(back.ok, back.error);
   assert.deepEqual(back.game.scene, game.scene);
-  assert.deepEqual([back.game.progress.glyphs, back.game.progress.inscriptions, back.game.progress.familiar, back.game.expedition.camped],
-    [game.progress.glyphs, game.progress.inscriptions, game.progress.familiar, true]);
+  assert.deepEqual([back.game.progress.glyphs, back.game.zoneProgress.inscriptions, back.game.progress.familiar, back.game.expedition.camped],
+    [game.progress.glyphs, game.zoneProgress.inscriptions, game.progress.familiar, true]);
   const bad = (change, re) => {
     const data = JSON.parse(JSON.stringify(saved));
     change(data);
@@ -372,8 +372,8 @@ test('saves: the script, a room further in under way, the camp and familiarity r
     assert.match(r.error, re);
   };
   bad((d) => { d.progress.glyphs = ['nope']; }, /glyphs/);
-  bad((d) => { d.progress.inscriptions = [{ ring: 'sleep', q: 0, r: 0 }]; }, /inscription/);
-  bad((d) => { d.progress.shut = [{ q: 0, r: 0 }]; }, /shut doors/);
+  bad((d) => { d.zones.firstLand.progress.inscriptions = [{ ring: 'sleep', q: 0, r: 0 }]; }, /inscription/);
+  bad((d) => { d.zones.firstLand.progress.shut = [{ q: 0, r: 0 }]; }, /shut doors/);
   bad((d) => { d.progress.familiar = { dragon: 1 }; }, /familiarity/);
   bad((d) => { delete d.expedition.camped; }, /camp/);
   bad((d) => { d.scene.delve.depth = 9; }, /rooms/);

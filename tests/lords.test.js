@@ -69,7 +69,7 @@ test('the green country’s lair is known from the first day, and no other', () 
 test('a step into a country not entered this expedition is told once, as a first only the first time ever', () => {
   const game = createGame(world);
   const turns = createTurnSystem({ reactions: createCombatReactions() });
-  assert.deepEqual(game.progress.countries, ['greenwood'], 'the one it begins in is known, and is not news');
+  assert.deepEqual(game.zoneProgress.countries, ['greenwood'], 'the one it begins in is known, and is not news');
   assert.ok(!game.log.some((e) => e.type === 'countryEntered'));
   const at = within(game, 'emberwood');
   game.player.position = { q: at.q, r: at.r };
@@ -234,7 +234,7 @@ test('a save with countries or lords that are not there is refused', () => {
   const game = createGame(world);
   for (const [key, bad] of [['countries', ['atlantis']], ['countries', ['greenwood', 'greenwood']], ['trophies', ['wolf']], ['trophies', null]]) {
     const data = JSON.parse(JSON.stringify(serializeGame(game, { savedAt: 'x' })));
-    data.progress[key] = bad;
+    (key === 'countries' ? data.zones.firstLand.progress : data.progress)[key] = bad;
     assert.equal(restoreGame(data, opts).ok, false, `${key}: ${JSON.stringify(bad)}`);
   }
 });
@@ -245,7 +245,7 @@ test('the Log lists the hunts of the countries known, with the way to a lair onc
   assert.deepEqual(log.hunts.map((h) => h.id), ['greymane']);
   assert.match(log.hunts[0].how, /The Wolf Stones, \d+ hexes to the /);
   assert.match(log.note, /Six more/);
-  game.progress.countries.push('palereach');
+  game.zoneProgress.countries.push('palereach');
   log = huntLog(game);
   assert.equal(log.hunts.length, 2);
   assert.match(log.hunts[1].how, /somewhere in the Pale Reach/);

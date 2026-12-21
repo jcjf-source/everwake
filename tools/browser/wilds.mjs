@@ -138,7 +138,7 @@ try {
   }
   if (has('log')) {
     const save = saveAt(world.sanctuary, 13);
-    save.progress.countries = ['greenwood', 'emberwood', 'drownmoor', 'palereach'];
+    save.zones[save.activeZone].progress.countries = ['greenwood', 'emberwood', 'drownmoor', 'palereach'];
     save.progress.trophies = ['redHart'];
     await s.openSave(SLOT.SAVE_KEY, save, { url });
     await s.wait(600);
@@ -150,7 +150,7 @@ try {
   }
   if (has('map')) {
     const save = saveAt(world.sanctuary, 400);
-    save.progress.countries = Object.keys(Object.fromEntries(world.lairs.map((l) => [l.country, 1])));
+    save.zones[save.activeZone].progress.countries = Object.keys(Object.fromEntries(world.lairs.map((l) => [l.country, 1])));
     await s.openSave(SLOT.SAVE_KEY, save, { url });
     await s.wait(500);
     await s.ev(`document.getElementById('map-button')?.click()`);

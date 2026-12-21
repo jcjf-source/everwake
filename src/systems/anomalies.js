@@ -7,11 +7,11 @@
  * **Where a field reaches** (`anomalyAt`): its placed hexes, and from Surging
  * (ANOMALY.growBand) one ring further, on walkable ground.
  *
- * **What the player knows** (kept through death, in `game.progress`):
- *  - `studied`: kinds studied (by an event's `study` option, or the first
+ * **What the player knows** (kept through death):
+ *  - `progress.studied`: kinds studied (by an event's `study` option, or the first
  *    time a kind's rule affects the player). A studied kind's fields show
  *    their hexes, its journal entry is filled in, and routes go round them;
- *  - `probed`: hexes a thrown stone found to be in a field (each shows,
+ *  - `zoneProgress.probed`: hexes a thrown stone found to be in a field (each shows,
  *    and routes go round it, even before its kind is studied).
  * The Glass Moth relic (`showAnomalies`) shows every field's hexes while
  * slotted. Before any of that a field shows only as a shimmer near its
@@ -105,7 +105,7 @@ export function wakesWithin(game, h, turns) {
 export const isStudied = (game, kind) => (game.progress?.studied ?? []).includes(kind);
 
 /** Has a probe found `h` to be field ground? */
-export const isProbed = (game, h) => (game.progress?.probed ?? []).some((p) => hexEquals(p, h));
+export const isProbed = (game, h) => (game.zoneProgress?.probed ?? []).some((p) => hexEquals(p, h));
 
 /** Does the player know that `h` is field ground (studied kind, probed hex, or a Glass Moth)? */
 export function knownAnomalyAt(game, h) {
@@ -225,7 +225,7 @@ export function checkProbe(game, at) {
 export function probe(game, at) {
   removeItem(game.player.inventory, 'stone', 1);
   const f = anomalyAt(game, at);
-  if (f && !isProbed(game, at)) (game.progress.probed ??= []).push(copy(at));
+  if (f && !isProbed(game, at)) (game.zoneProgress.probed ??= []).push(copy(at));
   const events = [{ type: 'probed', at: copy(at), field: !!f, kind: f && isStudied(game, f.kind) ? f.kind : null }];
 
   // Lure the nearest roaming, non-guard, non-Hound enemy within 4 hexes 1 step toward the landing stone.
@@ -258,7 +258,7 @@ export function probe(game, at) {
   }
 
   // Dowse for unrevealed active leads within 2 hexes of where the stone landed.
-  for (const l of game.progress?.leads ?? []) {
+  for (const l of game.zoneProgress?.leads ?? []) {
     if (l.done || l.revealed || !l.at) continue;
     const d = hexDistance(at, l.at);
     if (d <= 2) {
@@ -270,9 +270,9 @@ export function probe(game, at) {
 }
 
 /** Problem with saved anomaly knowledge (`studied`, `probed`) for `world`, or null. */
-export function anomalyKnowledgeProblem(progress, world) {
+export function anomalyKnowledgeProblem(progress, zoneProgress, world) {
   const studied = progress.studied ?? [];
-  const probed = progress.probed ?? [];
+  const probed = zoneProgress.probed ?? [];
   if (!Array.isArray(studied) || studied.some((k) => !anomalyDef(k)) || new Set(studied).size !== studied.length) return 'studied anomalies must be distinct kinds';
   if (!Array.isArray(probed)) return 'probed hexes must be a list';
   const seen = new Set();
@@ -301,7 +301,7 @@ export function anomalyAvoidCostFn(game) {
   const showAll = hasFields && !!relicRule(game, 'showAnomalies');
   const studiedList = game.progress?.studied;
   const studied = hasFields && !showAll && studiedList?.length ? new Set(studiedList) : null;
-  const probedList = game.progress?.probed;
+  const probedList = game.zoneProgress?.probed;
   const probed = hasFields && !showAll && probedList?.length ? new Set(probedList.map((p) => p.q * 65536 + p.r)) : null;
   const canKnow = hasFields && (showAll || !!studied || !!probed);
   if (!waking && !canKnow) return () => 0;

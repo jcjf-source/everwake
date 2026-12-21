@@ -32,7 +32,7 @@ function setup({ wake = 0, health = 80, attuned = true } = {}) {
   const { game, world } = asciiGame(MAP);
   world.setPoi(STONE, 'waystone', 1, 'Old waystone');
   // Most tests start at a stone already attuned (a first touch only attunes it).
-  if (attuned) game.progress.attuned = [hex(STONE.q, STONE.r)];
+  if (attuned) game.zoneProgress.attuned = [hex(STONE.q, STONE.r)];
   game.player.position = hex(7, 4);
   game.memory.observe(game.player.position, 8);
   game.player.maxHealth = health;
@@ -206,7 +206,7 @@ test('an occupied waystone opens at the stone after a reload, even when held fro
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   const stone = world.pois.find((p) => p.type === 'waystone' && tierOf(world, p) === 'inner');
   const at = hex(stone.q, stone.r);
-  game.progress.attuned = [at];
+  game.zoneProgress.attuned = [at];
   game.enemies.moveTo(game.enemies.list.find((e) => e.type === 'wolf' && !e.site), at);
   const beside = hexNeighbors(at).find((h) => world.isWalkable(h) && !game.enemies.at(h));
   game.player.position = beside;
@@ -274,7 +274,7 @@ test('a waystone not yet attuned can\'t be set out from', () => {
   const { game, turns } = setup();
   turns.perform(game, { type: 'interact', at: STONE });
   playOut(turns, game);
-  game.progress.attuned = [];
+  game.zoneProgress.attuned = [];
   assert.deepEqual(setOut(game, { from: STONE }), { ok: false, reason: 'notAttuned' });
 });
 
@@ -282,13 +282,13 @@ test('saves keep attuned waystones, and refuse one that names no waystone', asyn
   const w = createWorld('everwake', WORLD.radius);
   const game = createGame(w);
   const stone = w.pois.find((p) => p.type === 'waystone');
-  game.progress.attuned = [{ q: stone.q, r: stone.r }];
+  game.zoneProgress.attuned = [{ q: stone.q, r: stone.r }];
   const data = JSON.parse(JSON.stringify(serializeGame(game)));
   const back = restoreGame(data, { radius: WORLD.radius });
   assert.equal(back.ok, true, back.error);
-  assert.deepEqual(back.game.progress.attuned, [{ q: stone.q, r: stone.r }]);
+  assert.deepEqual(back.game.zoneProgress.attuned, [{ q: stone.q, r: stone.r }]);
   const bad = JSON.parse(JSON.stringify(data));
-  bad.progress.attuned = [{ q: w.sanctuary.q, r: w.sanctuary.r }];
+  bad.zones.firstLand.progress.attuned = [{ q: w.sanctuary.q, r: w.sanctuary.r }];
   assert.match(restoreGame(bad, { radius: WORLD.radius }).error, /no waystone/);
 });
 

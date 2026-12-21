@@ -40,7 +40,7 @@ test('the atlas knows about public journeys and keeps undiscovered countries and
 test('a lead points to the search circle until the site is revealed', () => {
   const game = createGame(world);
   const lead = { id: 'tornPage', centre: { q: 3, r: 4 }, at: { q: 4, r: 4 }, revealed: false };
-  game.progress.leads = [lead];
+  game.zoneProgress.leads = [lead];
   const entry = () => atlasPlaces(game).find((p) => p.kind === 'lead');
   assert.deepEqual(entry().at, lead.centre);
   assert.ok(!entry().id.includes(hexKey(lead.at)));
@@ -61,7 +61,7 @@ test('an attuned waystone is in the journey and among the sites; one only found 
   const named = (tab, p) => placesIn(atlasPlaces(game), tab).find((x) => hexKey(x.at) === hexKey(p));
   assert.equal(named('journey', near), undefined);
   assert.equal(named('sites', near).type, 'Waystone');
-  game.progress.attuned = [{ q: near.q, r: near.r }];
+  game.zoneProgress.attuned = [{ q: near.q, r: near.r }];
   for (const tab of ['journey', 'sites']) {
     assert.equal(named(tab, near).label, near.name);
     assert.equal(named(tab, near).type, 'Attuned');
@@ -80,8 +80,8 @@ test('the journey has every landmark, even under remains left on the same hex', 
   const stone = world.pois.find((p) => p.type === 'waystone');
   const at = { q: stone.q, r: stone.r };
   game.memory.reveal(at, 1);
-  game.progress.attuned = [at];
-  game.progress.remains = [{ at, expedition: 1 }, { at: world.pass.at, expedition: 2 }];
+  game.zoneProgress.attuned = [at];
+  game.zoneProgress.remains = [{ at, expedition: 1 }, { at: world.pass.at, expedition: 2 }];
   const journey = placesIn(atlasPlaces(game), 'journey');
   const kinds = (h) => journey.filter((p) => hexKey(p.at) === hexKey(h)).map((p) => p.kind).sort();
   assert.deepEqual(kinds(at), ['remains', 'waystone']);
@@ -233,7 +233,7 @@ test('on a phone every landmark beyond the chart is named, with no name over ano
   const game = createGame(world);
   game.memory.reveal(world.sanctuary, 14);
   const stones = world.pois.filter((p) => p.type === 'waystone');
-  game.progress.attuned = stones.slice(0, 3).map(({ q, r }) => ({ q, r }));
+  game.zoneProgress.attuned = stones.slice(0, 3).map(({ q, r }) => ({ q, r }));
   const places = placesIn(atlasPlaces(game), 'journey');
   const known = game.memory.knownHexes();
   for (const [width, height] of [[330, 270], [358, 320], [450, 172], [800, 450]]) {
