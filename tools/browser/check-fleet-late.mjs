@@ -86,6 +86,7 @@ try {
   await shot('phone-dive');
   await click('[data-order="dive.rise"]');
   assert.equal((await state()).dive,null);
+  assert.ok((await state()).playtime.diving>0);
   await s.setViewport(VIEWPORTS[0]);
   await resume('legend-1');
   await click('[data-tab=legends]');
@@ -131,6 +132,11 @@ try {
   assert.equal(stages.size,4);
   assert.ok(reloaded);
   await click('[data-tab=log]');
+  const time=(await state()).playtime;
+  assert.ok(time.partial && time.splits[7]>0);
+  await click('.voyage-time summary');
+  assert.match(await s.ev("document.querySelector('.voyage-time').innerText"),/Leviathan/);
+  await shot('time');
   await click('[data-order=tow]');
   await click('[data-confirm]');
   await click('nav [data-tab=log]');
@@ -139,6 +145,9 @@ try {
   const next=await state();
   assert.equal(next.season,1);
   assert.equal(next.chains,0);
+  assert.equal(next.playtime.splits[7],null);
+  assert.equal(next.playtime.naval,0);
+  assert.equal(next.playtime.partial,false);
   assert.equal(next.hullId,6);
   assert.ok(next.slots.length>=6);
   await shot('return');

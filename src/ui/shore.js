@@ -3,6 +3,7 @@
 import { hexEquals } from '../world/hex.js';
 import { port, landPath } from '../world/seaChart.js';
 import { siteOrders } from '../systems/fleet.js';
+export { createVoyageClock } from '../systems/voyageTime.js';
 
 const colour=['#99eac9','#ffd6a6','#ffd6a6','#ffd55a'];
 const icon=[

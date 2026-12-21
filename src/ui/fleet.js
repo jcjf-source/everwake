@@ -16,7 +16,7 @@ import { STORIES, oathAt } from '../data/islandStories.js';
 import { seaPrize } from '../systems/seaPrizes.js';
 import { destination, FIGUREHEADS } from '../data/convoys.js';
 import { pilots, escorts, prows, convoyLead } from './pilots.js';
-import { seaLog } from './seaLog.js';
+import { seaLog, timeLog } from './seaLog.js';
 import { locker } from './locker.js';
 
 const buttons = (rows) => rows.map(o=>`<button data-order="${o.id}" ${o.disabled?'disabled':''}><strong>${o.label}</strong>
@@ -97,11 +97,13 @@ export function fleetPanel(dialog,options,show) {
       <button data-close>Explore on foot</button></div>`;
   }
   function journal(menu) {
+    const count=(n,label)=>n+' '+label+(n===1?'':'s');
     return `<h3>Captain’s log</h3><p>${objective(s)}</p>
-      <div class="fleet-summary">Tide ${s.season+1} · ${s.miles} hexes · ${s.kills} naval wins · ${s.contracts} contracts · ${s.losses} rescues</div>
-      <p>${s.visits.length-1}/42 islands visited · ${s.sites.length}/168 sites cleared · ${s.chains}/6 chains broken · ${s.victories} Leviathans slain</p>
+      <div class="fleet-summary">Tide ${s.season+1} · ${s.miles} ${s.miles===1?'hex':'hexes'} · ${count(s.kills,'naval win')} · ${count(s.contracts,'contract')} · ${count(s.losses,'rescue')}</div>
+      <p>${s.visits.length-1}/42 islands visited · ${s.sites.length}/168 sites cleared · ${s.chains}/6 chains broken · ${count(s.victories,'Leviathan')} slain</p>
       <div class="fleet-grid">${tab('progress','Regional charts')}<button data-export>Export campaign</button>
       ${s.shore==='harbour'?'<button data-trial>Skiff trial</button>':''}${buttons(menu.filter(o=>['tow','season','abandon'].includes(o.id)))}</div>
+      ${timeLog(s)}
       <p>${(s.delivered??[]).reduce((a,b)=>a+b,0)}/18 convoys delivered. Visit Pilots at any secure dock to escort a tender.</p>
       <p>Each sea awards a prize for breaking its first blockade and another for defeating seven marked patrols.</p>
       ${s.flotsam?'<p>Salvage · '+s.flotsam.cargo+' cargo is still afloat. Cast off and plot for your wreck. The next cargo wreck will replace it.</p>':''}

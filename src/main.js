@@ -303,6 +303,7 @@ async function boot() {
     return game.expedition.wakestorm && !game.expedition.wakestorm.struck ? 'wakestorm' : weatherOf(game).kind;
   };
   const preview = reachAccess()?.preview;
+  const voyageClock = reachAccess()?.shore?.createVoyageClock?.();
   if (preview) document.title = 'Everwake · Local playtest';
   // Keep playtest progress and preferences in this tab. Never fall back to
   // the player's normal slot, even if the browser blocks session storage.
@@ -559,6 +560,7 @@ async function boot() {
   const { caveArenaTile, ruinArenaTile } = await import('./world/interiorGen.js');
   function useGame(next) {
     game = next;
+    voyageClock?.begin(document.hidden ? null : game.ship, performance.now());
     ({ world, player, memory } = next);
     setWandererLook(next.progress.wanderer);
     calmWake();
@@ -702,7 +704,10 @@ async function boot() {
     if (savePending) autosave({ verify: true });
   }
   window.addEventListener('pagehide', flushSave);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
+  document.addEventListener('visibilitychange', () => {
+    voyageClock?.begin(document.hidden ? null : game.ship, performance.now());
+    if (document.hidden) flushSave();
+  });
 
   /** Is something waiting for the player's answer in the event panel: a scene, a pick, or a card found with the pouch full? */
   const sceneWaits = () => !!(sceneEvent(game) || scenePick(game) || spareOffer(game));
@@ -717,6 +722,7 @@ async function boot() {
   const turns = createTurnSystem({
     reactions: battleFlow.createCombatReactions(),
     onSave: (_g, res) => {
+      voyageClock?.turn(document.hidden ? null : game.ship, performance.now());
       calmWake();
       if (travel.active && !res.ended && !res.interrupt && !game.battle && !sceneWaits()) {
         savePending = true;

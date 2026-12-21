@@ -14,6 +14,7 @@ This file records notable project changes, newest first. There are no releases y
 - In the [local campaign](expansion1/PLAYTEST.md), choose **Set sail** at the quay. Plot your own course across six seas, run quiet past patrols or fight them for prizes. Go ashore on 42 islands, take on their sentries with your expedition deck and open repair docks.
 - Choose from seven hulls or keep refitting the skiff. Switch between saved loadouts, fit active and passive cards, train your landing party, recover wreck cargo and spend pearls to improve equipment.
 - Protect tenders over 18 convoy routes, carve figureheads, keep island oaths and follow six legends. Break the regional chains to face the Leviathan in four stages. **Export campaign** before closing the preview tab.
+- Open **Log → Active time** to compare time spent fighting, sailing, diving and exploring ashore. The local save keeps your times for the first secure dock, each guardian and the final battle.
 - The short skiff trial is still under **Log** on Lantern Isle. Fit out the skiff, choose a direct or flanking route and decide whether to salvage a wreck. Fight on rolling water, land for repairs or treasure and get the cargo back to Lantern Isle.
 - Shift or turn across seven lanes. Four crew can work the helm, fire weapons, brace and mend damaged stations. Powder carries across the water. The Leviathan can take your quarry before you collect the spoils.
 

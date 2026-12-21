@@ -381,6 +381,7 @@ export function fleetApply(game,a) {
     };
     for (const k of ['fleet','hullId','slots','parts','ranks','bank','miles','kills','contracts','victories','losses']) carry[k]=s[k];
     Object.assign(s,commission(w),carry,{season:s.season+1});
+    delete s.playtime;
     s.hull=maxHull(s);
     s.note='Tide '+(s.season+1)+'. The fleet returns to a stronger sea.';
   } else if (id.startsWith('passage.')) {

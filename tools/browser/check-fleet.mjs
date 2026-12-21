@@ -129,6 +129,7 @@ try {
   await shot('fight');
   const saved=(await data()).ship;
   assert.ok(saved.battle);
+  assert.ok(saved.playtime.sailing>0 && saved.playtime.ashore>0 && !saved.playtime.partial);
   await reload();
   await open();
   assert.deepEqual((await data()).ship,saved);
@@ -178,6 +179,12 @@ try {
   await wait("!!document.querySelector('#voyage[open] [data-order=cast]')");
   await order('cast');
   await shot('reboarded');
+  const timed=(await data()).ship.playtime;
+  assert.ok(timed.land>0 && timed.naval>0 && timed.sailing>=saved.playtime.sailing);
+  await tab('log');
+  await click('.voyage-time summary');
+  await shot('time');
+  assert.match(await s.ev("document.querySelector('.voyage-time').innerText"),/Land combat/);
   assert.deepEqual(s.logs.filter(l=>/^(EXC|error|LOG error)/.test(l)),[]);
   console.log('Shipyard, sailing, blockade, prize, landing, walking, deck victory, spoils, reboarding and both reloads passed.');
 } catch(e) {

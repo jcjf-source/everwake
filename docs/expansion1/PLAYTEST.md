@@ -61,7 +61,9 @@ The goal applies to an exploration-heavy playthrough. The main route can be much
 
 The full oath run covered 9,983 hexes at sea, 560 naval rounds, 1,781 naval orders, 1,696 land battle actions and 272 dive moves. Its 327 encounters would need to average about **2 minutes 12 seconds each**, including time spent travelling, reading, diving and refitting, to reach 12 hours. This is a pacing benchmark. Actual human playtime and the point where fights start to feel repetitive still need measurement.
 
-For a timed playtest, note active time at the first secure dock, each broken chain and the end of the final fight. Record which optional activities drew you away from the next guardian, the last upgrade that changed your tactics and the first point where you could win without reading the lanes.
+For a timed playtest, open **Log → Active time**. You can compare naval fights, land battles, sailing, dives and time ashore. The log marks the first dock you secured, each broken chain and the end of the final fight. Time is estimated between successful actions. Hidden tabs and gaps longer than two minutes are skipped. Times travel with the exported save and reset at the next tide. Older campaigns and simulator saves start measuring partway through a tide, so their totals are labelled **Partial tide**.
+
+Note which optional activities drew you away from the next guardian, the last upgrade that changed your tactics and the first point where you could win without reading the lanes.
 
 ## Jump to a later save
 

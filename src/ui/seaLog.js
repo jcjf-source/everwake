@@ -4,8 +4,29 @@ import { availableMarks, mooring, cleared } from '../world/seaChart.js';
 import { moored, progressIn } from '../systems/fleet.js';
 import { hexDistance } from '../world/hex.js';
 import { FOES } from '../systems/naval.js';
+import { activeTime } from '../systems/voyageTime.js';
 
 const actions={guard:'Blockade',hunt:'Patrol',spring:'Shelter',wreck:'Wreck',dive:'Dive'};
+
+function duration(ms) {
+  const seconds=Math.floor(ms/1000);
+  const hours=Math.floor(seconds/3600), minutes=Math.floor(seconds/60)%60;
+  return (hours?hours+'h ':'')+minutes+'m '+seconds%60+'s';
+}
+
+export function timeLog(s) {
+  const t=s.playtime;
+  if (!t) return '';
+  const labels=['First dock',...SEAS.map(sea=>sea.boss),'Leviathan'];
+  return `<details class="legend voyage-time">
+    <summary>Active time · ${duration(activeTime(t))}${t.partial?' · Partial tide':''}</summary>
+    <p>Naval combat · ${duration(t.naval)}<br>Land combat · ${duration(t.land)}<br>
+    Sailing · ${duration(t.sailing)}<br>Diving · ${duration(t.diving)}<br>
+    Ashore and in port · ${duration(t.ashore)}</p>
+    ${t.splits.map((value,i)=>value===null?'':'<p class="log-line">'+labels[i]+' · '+duration(value)+'</p>').join('')}
+    <p>${t.partial?'Timing started partway through this tide. ':''}Counts time between orders. Hidden tabs and gaps over two minutes are skipped. Your next tide starts a fresh record.</p>
+  </details>`;
+}
 
 /** Work backwards from the actual discoveries, including hauls made
  * without taking a bounty. A lead chooses a course without spending a leg. */
