@@ -34,11 +34,11 @@ node tools/serve.mjs 3000   # or choose a port
 # http://localhost:8080/tools/ lists every dev page and mockup under tools/
 ```
 
-**Local harbour playtest.** Run `npm run preview:reach` and open the link it prints on this computer. It starts at the quay, past the Warden and the stair. Refresh to resume in the same tab. Closing the tab ends that playthrough. Press Ctrl+C in the terminal to stop the server. Every launch creates a new loopback link. The regular save stays separate. GitHub Pages and `npm start` keep the harbour closed.
+**[The Drowned Reach campaign](docs/expansion1/PLAYTEST.md)** is playable locally on `expansion-1`. Run `npm run preview:reach` and open the link on this computer. Start at the quay past the Warden. Choose **Set sail → Cast off → Plot for Gull Rock**. Sail until the blockade intercepts you. Win, claim a fitting from **Prizes**, go ashore and use **Island** to walk to your first card battle.
 
-**Skiff combat.** At the quay choose **Set sail → Oak ribs → Gull Rock → Run downwind → Slip past**. Try lining the bow up with the gold diamond. Then fire a broadside and see what follows you home. **Guide** explains the stations. **Pause** returns to Lantern Isle and **Set sail** resumes the voyage. For the harder run, bring the crown back from the Sunken Crown. See the [playtest notes](docs/expansion1/DROWNED_REACH.md#skiff-playtest).
+**Before closing the tab, choose Export campaign** at a dock or in the ship’s **Log**. Refresh resumes in the same tab. Use **Menu → Import save** in a fresh preview to continue later. Ctrl+C stops the server. Each launch prints a new loopback link. The regular save stays separate. GitHub Pages and `npm start` keep the harbour closed.
 
-For an overview, run `npm start` and open the [Shattered Coast chart](http://localhost:8080/tools/coast.html) to inspect all seven islands without changing a save. Sailing is still in development.
+**Short skiff trial.** On Lantern Isle choose **Set sail → Log → Skiff trial → Oak ribs → Gull Rock → Run downwind → Slip past**. This [standalone encounter](docs/expansion1/DROWNED_REACH.md#skiff-playtest) uses its own score and replay. The [Shattered Coast chart](http://localhost:8080/tools/coast.html) served by `npm start` still shows the original seven islands.
 
 **Any other static server works too**, for example:
 
@@ -67,6 +67,9 @@ npm run check:events         # the event panel and a ruins scene
 npm run check:descent        # finish the Warden fight, cross to the harbour, reload and return
 npm run check:preview        # verify the public lock and the tab-only playtest
 npm run check:voyage         # play a crossing, reload during combat and bank cargo in Chrome
+npm run check:fleet          # chart, blockade, fitting prize, land deck, spoils and reboarding
+npm run sim:fleet -- everwake all oaths --samples  # full campaign and late saves in shots/crew
+npm run check:fleet-late     # after generating samples, import a save and play through the finale
 npm run sim:naval -- 100     # compare three combat policies over 100 seeds per enemy
 npm run check:coast          # inspect the atlas and walk to the lighthouse on desktop, phone and the flat map
 npm run check:wildsongs -- --journey          # follow a call through fog, play all six wonders and sing

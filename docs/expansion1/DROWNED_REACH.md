@@ -2,6 +2,8 @@
 
 **Expansion design and implementation plan · Draft 1**
 
+**Current branch build** · The [campaign playtest guide](PLAYTEST.md) covers the rules and controls on `expansion-1`. The design below retains the original targets for comparison. The local campaign uses six regional chains, a fitting locker and seven hull classes. The public game still stops at the overlook.
+
 The Stair-warden kneels. Beyond the stair, the wanderer follows a tunnel to a cliff overlooking a vast ocean. A ruined lighthouse stands above the harbour. Far below, something larger than a ship moves beneath the waves.
 
 ## 1. Overview
@@ -32,9 +34,15 @@ Explore the abandoned cottages, gather timber near the quay and wade out along t
 
 **Back to the pass** on the Wake bar works anywhere on Lantern Isle. To revisit, descend and choose **Continue to the harbour** at the overlook in the playtest. Both crossings are free and keep the same expedition. The next visit resumes where you left the island.
 
+### Campaign playtest
+
+Choose **Set sail** near the quay. Cast off, plot a course to an island or a sea hex and sail one leg at a time. Use **Look to sea** for a waterline view of the same crossing. Win a blockade, go ashore and walk to sites on the normal map. Secure four outposts and the fortress in each sea. Defeat its guardian at the fortress dock to open the next sea. See the [campaign guide](PLAYTEST.md) for refitting, convoys and mid-campaign saves.
+
+**Export campaign** at the dock or in the captain’s log before closing the preview tab. Load the file from **Menu → Import save** in another Reach preview.
+
 ### Skiff playtest
 
-Choose **Set sail** within two hexes of the quay. The prototype loans you a seaworthy skiff with one fitting. **Pause** returns to the island. **Set sail** resumes the last order, including after a reload in the same tab. The game keeps voyage cargo, Wake and score separate from the expedition on foot.
+Choose **Set sail → Log → Skiff trial** at the quay. The short trial loans you a seaworthy skiff with one fitting. Choose the trial again to resume the last order, including after a reload in the same tab. The trial keeps cargo, Wake and score separate from the campaign.
 
 1. **Learn the stations.** Pick **Oak ribs → Gull Rock → Run downwind → Slip past**. On the default seed the first strike points at your guns. Try bracing or moving two lanes. On another run, take the hit and tap the flooded station. Compare the cost with **Damage control**.
 2. **Try a quiet crossing.** Fit barbed iron. Shift or turn so the dashed line from the bow meets the gold diamond, then fire the harpoon. At landfall, take treasure or gather timber to patch the skiff. Sail home to bank the cargo.
@@ -65,7 +73,7 @@ Aim for a 15–30 minute introduction.
 
 Derive a separate, deterministic seed from the existing world seed and zone ID. Only the active world needs to be fully loaded.
 
-**First region implemented.** The Shattered Coast occupies the western part of the radius-100 map. Lantern Isle and the Sunken Crown are the two major islands. Gull Rock, the Windbreak, Salt Steps, Bell Shoal and Lowtide make up the five smaller islands. Most of the map remains open ocean for future regions. The following table gives the full expansion targets.
+**Current geography.** The original chart tool still shows the seven islands of the western Shattered Coast. The campaign adds Mossback and five more seas, with 42 destinations plus Lantern Isle on the radius-100 map. The following table gives the original expansion targets.
 
 Run `npm start` and open the [chart preview](http://localhost:8080/tools/coast.html) to inspect all seven islands without changing a save. Enter a world seed and select an island to trace a clear water route to its beach. The chart measures distance in hexes. Sailing costs and hazards are still to come.
 
