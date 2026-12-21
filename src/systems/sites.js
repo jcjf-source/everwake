@@ -33,7 +33,7 @@
  * Opening one spends the site at once (all its uses), because a scene
  * can't be left without answering it: every event has an option with no
  * requirements, and while the scene is up the turn pipeline accepts only
- * `eventChoose` and `eventPick` (core/actions.js; anything else is
+ * `eventChoose`, `eventPick` and on the open stair `stairStep` (anything else is
  * `inScene`). Taking an option or a pick is not a turn: no time passes and
  * nothing reacts.
  *
@@ -141,9 +141,11 @@ import { HEART_STATE_TEXT, STEP_AWAY } from '../data/events/anomaly.js';
 import { learnLore, giveLead, leadAt } from './leads.js';
 import { leadDef } from '../data/leads.js';
 import { EVENTS } from '../data/events.js';
+import { STAIR_LANDINGS } from '../data/events/pass.js';
+import { returnHome } from './expedition.js';
 import { drawEvent, resolveOption, eventContextOf, missingFor } from './events.js';
 import { hashInts } from '../core/rng.js';
-import { hexDistance } from '../world/hex.js';
+import { hexDistance, hexEquals } from '../world/hex.js';
 import { tierOf, tierIndexOf, TIER_IDS } from '../world/tiers.js';
 import { isGated } from './tools.js';
 import { takeItems, packFullEvent, removeItem } from './inventory.js';
@@ -175,7 +177,7 @@ import { nookChosen, nookLeft } from './mechanisms.js';
 import { INSIDE_EVENTS } from '../data/events/inside.js';
 
 /** The effects this task applies in the game. */
-export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'settle', 'card', 'blueprint', 'teach', 'glyph', 'inscription', 'relic', 'reveal', 'spawn', 'battle', 'chain', 'study', 'lift', 'lead', 'lore', 'pass']);
+export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'settle', 'card', 'blueprint', 'teach', 'glyph', 'inscription', 'relic', 'reveal', 'spawn', 'battle', 'chain', 'study', 'lift', 'lead', 'lore', 'pass', 'home']);
 
 const SALT = 0x5c3e7e01;
 const TRAVEL_SALT = 0x7a3e11c5;
@@ -267,12 +269,13 @@ export function openScene(game, poi, id) {
 export const keepsUntilTaken = (poi) => ['pass', 'anomaly'].includes(POI_TYPES[poi.type].effect);
 
 /**
- * Open the scene of the pass `poi` while it is held (systems/pois.js
- * interactWith): its type's `event`. Nothing is spent. Returns the event id.
+ * Record the original site event even for a carried save with only the
+ * unlock. Once the guardian has fallen, go straight to the walk.
  */
 export function openPassScene(game, poi) {
-  const id = POI_TYPES[poi.type].event;
-  if (!game.changes.siteEvent(poi)) game.changes.recordSiteEvent(poi, id, game.expedition?.number ?? 1);
+  const guardian = POI_TYPES[poi.type].event;
+  if (!game.changes.siteEvent(poi)) game.changes.recordSiteEvent(poi, guardian, game.expedition?.number ?? 1);
+  const id = game.changes.poiUsesTaken(poi) ? 'stairDescent' : guardian;
   game.scene = { at: copy(poi), id, step: 0, stage: 'choose', after: null, pick: null };
   return id;
 }
@@ -970,6 +973,10 @@ function applyEffects(game, effects, from, ref, head) {
         events.push(...startBattle(game, foes));
         return events;
       }
+      case 'home':
+        head.applied.push({ kind });
+        events.push(...returnHome(game));
+        break;
       case 'pass': {
         // The pass is opened for good: its site is spent now, not when its scene was opened.
         const poi = game.world.poiAt(s.at);
@@ -1077,10 +1084,14 @@ export function sceneProblem(scene, game) {
   if (!isPlain(scene)) return 'the scene must be an object or null';
   if (game.expedition?.status !== 'active') return 'a scene is saved between expeditions';
   const { at, id, step, stage, after } = scene;
+  if (!isPlain(at) || !Number.isSafeInteger(at.q) || !Number.isSafeInteger(at.r)) return 'the scene has no site';
+  if (id === 'stairDescent' || id === 'stairOpen') {
+    if (stage !== 'choose' || !game.world.pass || !hexEquals(game.world.pass.at, at) || !game.changes.poiUsesTaken(at)) return 'the stair is not open';
+  }
+  if (scene.landing !== undefined && (id !== 'stairDescent' || !isNat(scene.landing) || scene.landing >= STAIR_LANDINGS.length)) return 'invalid stair landing';
   const pick = scene.pick ?? null;
   // The trade waits only behind a technique pick (see the header).
   if (scene.trade !== undefined && (scene.trade !== true || stage !== 'pick' || !isPlain(pick) || pick.pool !== 'technique' || scene.master !== undefined)) return 'the scene’s trade is malformed';
-  if (!isPlain(at) || !Number.isSafeInteger(at.q) || !Number.isSafeInteger(at.r)) return 'the scene has no site';
   if (scene.spoils !== undefined) {
     // The spoils of a fight outside any scene: a technique pick where the player stands, and nothing else.
     if (scene.spoils !== true || !Number.isSafeInteger(scene.key) || scene.key < 0 || scene.key > 0xffffffff) return 'the spoils scene is malformed';

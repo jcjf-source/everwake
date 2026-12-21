@@ -284,7 +284,7 @@ export function checkInteract(game, at) {
   const state = poiState(game, at);
   if (!state) return { ok: false, reason: 'noPoi' };
   if (hexDistance(game.player.position, at) > INTERACT_REACH) return { ok: false, reason: 'tooFar' };
-  if (state.left <= 0) return { ok: false, reason: 'spent' };
+  if (state.left <= 0 && state.def.effect !== 'pass') return { ok: false, reason: 'spent' };
   return { ok: true, state };
 }
 
@@ -320,7 +320,12 @@ export function interactWith(game, at) {
   // The pass: its scene, as often as the player likes; only its guardian's fall spends it.
   if (def.effect === 'pass') {
     const id = openPassScene(game, poi);
-    return [{ type: 'interacted', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name, use: used + 1, left: poi.uses - used, found: {}, event: id, held: true }];
+    // The open stair is repeatable. Walking it again earns no site insight.
+    const held = used < poi.uses;
+    return [{
+      type: 'interacted', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name,
+      use: poi.uses, left: poi.uses - used, found: {}, event: id, held, ...(!held ? { again: true } : {}),
+    }];
   }
   // W03: a site with an event opens its scene (systems/sites.js), which spends it. Since W08
   // every site type has events, shrines included; the finds and the shrine's reveal below are

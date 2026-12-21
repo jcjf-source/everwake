@@ -107,6 +107,7 @@ test('a guard beaten and a return home each finish their quest once, and bank it
 
 test('the Log lists each quest ticked as it is done, counts those left, and keeps them once all are done', () => {
   const fresh = questLog(gameWith());
+  assert.doesNotMatch(fresh.quests.find(q => q.id === 'warden').how, /Drowned Reach/);
   assert.deepEqual(fresh.quests.map((q) => q.done), [false, false, false, false]);
   assert.equal(fresh.left, 4);
   assert.ok(fresh.quests.every((q) => q.title && q.how && q.insight > 0), 'each with its advice and what it pays');
@@ -114,6 +115,7 @@ test('the Log lists each quest ticked as it is done, counts those left, and keep
   assert.deepEqual(one.quests.map((q) => q.done), [true, false, false, false]);
   assert.deepEqual([one.left, one.note], [3, '3 still to do.']);
   const all = questLog(gameWith({ quests: ['guard', 'home', 'seals', 'warden'] }));
+  assert.match(all.quests.find(q => q.id === 'warden').how, /Drowned Reach in Map → Journey/);
   assert.deepEqual(all.quests.map((q) => q.done), [true, true, true, true]);
   assert.deepEqual([all.left, all.note], [0, 'Every quest is done.']);
   assert.equal(questLog(gameWith({ status: 'ended' })).left, 4, 'between expeditions too');

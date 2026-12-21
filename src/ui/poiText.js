@@ -82,7 +82,7 @@ export const WAYSTONE_ATTUNE = 'Touch the stone to attune it: no fight, and the 
 export const WAYSTONE_HOLD = `Starting the hold keeps your insight safe from a fall. Survive to return with your pack, refill your pouch and take up to ${MASTERY.returnLimit} unmastered techniques on your next trip.`;
 
 /** The pass, once its guardian has fallen. */
-export const OPEN_STAIR = 'An empty stair, going down into the dark.';
+export const OPEN_STAIR = 'The steps wind down to the Drowned Reach.';
 
 /** What each prize mark says (systems/events.js PRIZES). */
 export const PRIZE_TEXT = Object.freeze({
@@ -216,7 +216,7 @@ export function describeInteracted(e) {
   // W09: touching a waystone; the attuning or the hold is told by the events that follow.
   if (e.hold || e.attune) return '';
   // The pass: its scene is opened, and nothing is spent.
-  if (e.held) return `${name}: ${EVENTS.byId[e.event]?.title ?? 'the way is held'}`;
+  if (e.held || e.poi === 'pass') return `${name}: ${EVENTS.byId[e.event]?.title ?? 'the way is held'}`;
   // W03: a site with an event opens its scene; what it gives is told by the scene (W08: shrines too).
   if (e.event) return `${verbed} ${name}: ${EVENTS.byId[e.event]?.title ?? 'something happened here'}`;
   if (def.effect === 'reveal') {
@@ -278,6 +278,7 @@ export function interactButton(o) {
   if (o.def.effect === 'pass' && o.held) {
     return { text: 'Approach stair', where, label: `Approach ${o.poi.name} ${whereLong}. Watch the Warden before choosing to descend` };
   }
+  if (o.def.effect === 'pass') return { text: 'Descend stair', where, label: `Descend the staircase ${whereLong}` };
   if (o.keeper && o.guard) {
     return {
       text: 'Approach gate', where,

@@ -265,7 +265,8 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 
 [The Drowned Reach](DROWNED_REACH.md) is an alternative draft for the second land beyond the Stair-warden. It covers sailing, island exploration, naval combat, save migration and a staged implementation plan.
 
-- [x] The first guardian (2026-11-30): the pass at the middle of the north-east edge, its stair, the Stair-warden and its scene, the Warden's Seal. Beating it is the goal of the game as it stands; what lies beyond is not built.
+- [x] The first guardian (2026-11-30): the pass at the middle of the north-east edge, its stair, the Stair-warden and its scene, the Warden's Seal.
+- [x] Walk the cliff stair to the Drowned Reach overlook (2026-12-21). The open pass can be revisited on later expeditions and in existing saves. The walk ends above the sea.
 - [x] The goal told on a new world (2026-12-06): "You must defeat the Stair-warden", as a title over the map and in the readout, once per world
 - [x] The keepers of the stair's seals (2026-12-12): three minibosses, each in a fallen keep known from the first day, each with a very large pool of health and one kind of harm that goes through it quickly (plain blows, Bleed, spells and Burn). Two of the three must fall before the Stair-warden can be fought; the third leaves it a fifth short of its health. Numbers from the battle lab only (`npm run sim:battles -- --keepers`)
 - [ ] Play the keepers by hand on a phone: is each weakness read from its chip and its first turns? Is the wrong deck slow, and not shut out?

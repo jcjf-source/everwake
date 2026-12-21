@@ -142,8 +142,9 @@ function effectChips(effect) {
     case 'lift': return [{ key: 'lift', glyph: 'relic', text: 'A Heart, for good if you get it home', tone: 'gain' }, { key: 'heartfall', glyph: 'stir', text: 'The field wakes', tone: 'loss' }];
     case 'reveal': return [{ key: 'reveal', glyph: 'map', text: 'Maps the land', tone: 'gain' }];
     case 'pass': return [{ key: 'pass', glyph: 'find', text: 'Opens the way', tone: 'gain' }];
+    case 'home': return [{ key: 'home', glyph: 'map', text: 'End this expedition safely', tone: 'gain' }];
     case 'spawn': return [{ key: 'spawn', glyph: 'stir', text: 'Something stirs', tone: 'loss' }];
-    case 'chain': return [{ key: 'chain', glyph: 'more', text: 'More to it', tone: 'plain' }];
+    case 'chain': return [{ key: 'chain', glyph: 'more', text: v === 'stairDescent' ? 'Walk through the cliff' : 'More to it', tone: 'plain' }];
     default: return [];
   }
 }
@@ -303,6 +304,7 @@ export function describeEffect(effect) {
     case 'lift': return 'You carry the Heart · the field wakes behind you';
     case 'reveal': return 'The land around is mapped';
     case 'pass': return 'The way is opened';
+    case 'home': return 'Return home safely';
     case 'spawn': return `Something stirs nearby: ${ENEMY_TYPES[v]?.name.toLowerCase() ?? idName(v).toLowerCase()}`;
     default: return null; // chain
   }
@@ -379,6 +381,7 @@ export function describeApplied(a) {
     case 'battle': return a.enemies.length ? describeEffect({ battle: { enemies: a.enemies } }) : null;
     case 'lead': case 'lore': return describeLeadApplied(a); // W12
     case 'pass': return 'The stair is open, for good';
+    case 'home': return 'You return to the sanctuary';
     case 'doorLeft': return 'The door is marked on your map: it will wait for you';
     case 'doorShut': return 'The door is marked on your map: it will hear you again on your next expedition';
     case 'skipSpoils': return [a.heal > 0 ? `+${a.heal} health` : null, a.insight > 0 ? `+${a.insight} insight` : null].filter(Boolean).join(', ');

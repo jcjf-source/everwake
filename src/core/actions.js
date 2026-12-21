@@ -27,7 +27,7 @@
  * the battle actions are accepted (`inBattle` otherwise), and Task 10's
  * on-map Attack, Defend and Flee are gone.
  * Since W03 a site's scene (`game.scene`, systems/sites.js) likewise
- * accepts only `eventChoose` (and, W04, `eventPick`; `inScene` otherwise).
+ * accepts only scene actions (choices, picks and the walk beyond the stair).
  * Inside a cave (`game.interior`, systems/interior.js) only the actions
  * marked `interior` are taken (`inside` otherwise): a step there, leaving,
  * waiting and the pack. A scene or a battle inside takes its own as ever.
@@ -49,7 +49,8 @@ import { checkWonder, playWonder } from '../systems/wonders.js';
 import { checkSong, sing } from '../systems/wildsongs.js';
 import { bandSpawns } from '../systems/bands.js';
 import { checkDropCard, dropCard, checkSwapCard, swapCard } from '../systems/pouch.js';
-import { checkChoose, chooseOption, checkPick, pickReward } from '../systems/sites.js';
+import { checkChoose, chooseOption, checkPick, pickReward, sceneEvent } from '../systems/sites.js';
+import { STAIR_LANDINGS } from '../data/events/pass.js';
 import { checkSlotRelic, slotRelic } from '../systems/relics.js';
 import { checkProbe, probe } from '../systems/anomalies.js';
 import { checkSearch, searchLead, checkRecover, recoverRemains } from '../systems/leads.js';
@@ -369,6 +370,17 @@ export const ACTIONS = Object.freeze({
     scene: true,
     validate: (game, action) => checkChoose(game, action.option),
     apply: (game, action) => ({ events: chooseOption(game, action.option) }),
+  }),
+  // A checkpoint on the walk beyond the Warden. As with the scene itself,
+  // nothing on the far side of the door takes a turn.
+  stairStep: Object.freeze({
+    cost: 0,
+    scene: true,
+    validate: (game) => sceneEvent(game)?.id === 'stairDescent' && (game.scene.landing ?? 0) < STAIR_LANDINGS.length - 1
+      ? { ok: true } : { ok: false, reason: 'noOption' },
+    apply(game) {
+      game.scene.landing = (game.scene.landing ?? 0) + 1;
+    },
   }),
   /**
    * Take choice `choice` of the reward pick in front of the player (W04,

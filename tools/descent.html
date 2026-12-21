@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Everwake — The Drowned Reach</title>
+  <link rel="icon" href="../favicon.svg">
+  <meta name="description" content="Walk the cliff stair or jump directly to a landing without changing your save.">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/descent.css">
+  <style>
+    body { background: var(--ink); color: var(--fjord-bone); text-align: center; margin: 12vh auto; font: 16px var(--font-ui); }
+    h1 { font: 36px var(--font-display); }
+    nav { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    nav button { font: inherit; padding: 12px; background: var(--fjord-basalt); color: inherit; border: 1px solid var(--fjord-ash); cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>The Drowned Reach</h1>
+  <p>Preview the descent without changing your save.</p>
+  <nav></nav>
+  <p>Drag to look around at the overlook. Tap the scene or press H to hide or show controls.</p>
+  <script type="module">
+    import { createDescent } from '../src/ui/descent.js';
+    import { qualityProfile } from '../src/core/quality.js';
+    import { createGameOutput, createMusic, recordings } from '../src/audio/music.js';
+    const html = await (await fetch('../index.html')).text();
+    const dialog = new DOMParser().parseFromString(html, 'text/html').querySelector('#descent');
+    document.body.append(dialog);
+    const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const music = createMusic({
+      output: createGameOutput(), prefersReducedMotion: !motion,
+      storage: { getItem: key => localStorage.getItem(key) },
+      tracks: recordings(name => new URL(`../src/audio/assets/${encodeURIComponent(name)}.mp3`, import.meta.url).href),
+    });
+    music.setMap({ descent: true });
+    // The preview can open directly without a preceding menu gesture.
+    function listen() { music.unlock(); music.audition(null); }
+    dialog.addEventListener('pointerup', listen);
+    dialog.addEventListener('keydown', e => { if (e.key !== 'Escape' && !e.repeat) listen(); });
+    const view = createDescent(dialog, {
+      motion, advance: () => true, leave: () => true, refresh() { music.audition(''); }, sound() {},
+    });
+    function start(i) { view.show(i, qualityProfile('high')); }
+    ['Head of the stair', 'First bend', 'Second bend', 'Tunnel mouth', 'Overlook'].forEach((label, i) => {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.onclick = () => { start(i); listen(); };
+      document.querySelector('nav').append(button);
+    });
+    if (location.hash === '#overlook') view.show(4, qualityProfile('high'), { clear: true });
+    else start(0);
+  </script>
+</body>
+</html>

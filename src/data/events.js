@@ -59,6 +59,7 @@
  *  - `spawn: enemyId`: an enemy appears on the map near the site;
  *  - `pass: true`: the pass here is opened for good (`pass` sites only,
  *    after its guardian's battle: data/events/pass.js);
+ *  - `home: true`: leave the open stair and end the expedition safely;
  *  - `chain: eventId`: the scene goes on to a follow-up event at the same
  *    site. At most one per outcome, and the last effect (W04). Chains never loop.
  *
@@ -111,7 +112,7 @@ export const REQUIREMENT_KINDS = Object.freeze(['tool', 'items', 'relic', 'knowl
 /** What an outcome can do. */
 export const EFFECT_KINDS = Object.freeze([
   'reward', 'items', 'heal', 'damage', 'wake', 'battle', 'card', 'blueprint', 'teach', 'glyph', 'inscription',
-  'relic', 'lead', 'lore', 'study', 'lift', 'reveal', 'spawn', 'pass', 'chain',
+  'relic', 'lead', 'lore', 'study', 'lift', 'reveal', 'spawn', 'pass', 'home', 'chain',
 ]);
 
 /**
@@ -190,7 +191,7 @@ function effectProblems(effect, label, chains) {
       return v === true ? [] : [`${label}: blueprint must be true`];
     case 'teach':
       return v === true ? [] : [`${label}: teach must be true`];
-    case 'glyph': case 'inscription': case 'pass': case 'lift':
+    case 'glyph': case 'inscription': case 'pass': case 'lift': case 'home':
       return v === true ? [] : [`${label}: ${kind} must be true`];
     case 'spawn':
       return Object.hasOwn(ENEMY_TYPES, v) ? [] : [`${label}: spawn has unknown enemy ${v}`];
@@ -288,6 +289,10 @@ function eventProblems(d, chains) {
     for (const o of d.options) for (const out of (isPlainObject(o) && Array.isArray(o.outcomes) ? o.outcomes : [])) {
       const fx = isPlainObject(out) && Array.isArray(out.effects) ? out.effects : [];
       const at = fx.findIndex((e) => isPlainObject(e) && Object.hasOwn(e, 'pass'));
+      if (fx.some(e => isPlainObject(e) && Object.hasOwn(e, 'home')) &&
+          (fx.length !== 1 || !['stairOpen', 'stairDescent'].includes(id))) {
+        problems.push(`${id}: home must stand alone at the open stair`);
+      }
       if (at < 0) continue;
       if (!Array.isArray(d.sites) || d.sites.length !== 1 || d.sites[0] !== 'pass') problems.push(`${id}: only a pass event opens a pass`);
       if (!fx.slice(0, at).some((e) => isPlainObject(e) && Object.hasOwn(e, 'battle'))) problems.push(`${id}: a pass opens after a battle`);

@@ -16,6 +16,16 @@ This proposes an alternative to Thread in [The Six Lands and the Centre](THE_CEN
 
 Keep the existing fight and rewards. After victory, offer **Descend the staircase** and **Return to the sanctuary**. Keep the open stair usable on later expeditions, including for players who already defeated the Warden.
 
+**Playable now.** The path winds through the cliff and opens onto a ledge 240 metres above the sea. The wanderer steps aside to reveal the ruined lighthouse, the eclipse and three chained anchors around a whirlpool. A shadow moves below the surface. The walk ends here. The lighthouse and anchors are scenery at this stage.
+
+After the fight, collect the rewards and choose **Descend the staircase**. If the Warden has already fallen, open **Map → Journey**, track **The Drowned Reach**, and use **Descend stair** at the foot of the pass.
+
+The main menu theme, *Awakening of the Deep*, plays throughout the walk and at the overlook. The sound of the surf builds as the stair emerges from the cliff.
+
+Press **Walk on**, tap the path or press **W** to start and pause. The game saves at each landing. Reduced motion advances one landing at a time. On the ledge, drag or use the left and right arrows to look around. **Home** centres the view. Tap the view or press **H** to hide or show the controls. **Back to the pass** continues the expedition, while **Return to the sanctuary** ends it safely.
+
+Run `npm start` and open [the descent preview](http://localhost:8080/tools/descent.html) or [the unobstructed overlook](http://localhost:8080/tools/descent.html#overlook) to try it without changing a save. Run `npm run check:descent` to test the in-game transition in headless Chrome. After changing the scene, run `node tools/browser/bake-descent.mjs` to refresh the still views for devices without WebGL 2.
+
 The tunnels open onto a small, safe island. The player finds an abandoned coastal settlement, a ruined lighthouse, a damaged wooden sailing boat and the remains of previous expeditions. A distant silhouette hints at what lives offshore.
 
 Aim for a 15–30 minute introduction.
@@ -313,7 +323,7 @@ Work through the milestones one task at a time. Use the smaller scope in section
 - [ ] Generate independent worlds
 - [ ] Switch zones
 - [ ] Migrate existing saves
-- [ ] Connect the Stair-warden victory to descent
+- [x] Connect the Stair-warden victory to descent
 - [ ] Enable return travel
 - [ ] Regression-test the existing game
 

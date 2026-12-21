@@ -179,6 +179,35 @@ test('the title enters on the swell at its old level, then hands the same stream
   assert.ok(theme.ramp.at > 1, 'the level changes smoothly');
 });
 
+test('continuing on the cliff stair carries the menu through to the ocean without starting another stream', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const { Ctx, El, el, made } = fakeAudio();
+  const before = { AudioContext: globalThis.AudioContext, Audio: globalThis.Audio };
+  Object.assign(globalThis, { AudioContext: Ctx, Audio: El });
+  t.after(() => Object.assign(globalThis, before));
+  const tracks = recordings(name => name);
+  const m = createMusic({ tracks });
+  m.setTitle(true);
+  m.setMap({ descent: true, country: 'ashlands' });
+  m.unlock();
+  const theme = el(tracks.title.url);
+  theme.emit('playing');
+  theme.currentTime = 18;
+  m.setTitle(false);
+  assert.equal(m.track, tracks.title.url);
+  assert.equal(theme.currentTime, 18);
+  assert.equal(theme.ramp.target, tracks.title.menu.gain);
+  assert.ok(theme.loop);
+  m.setMap({ country: 'ashlands' });
+  assert.equal(m.track, tracks.lands.ashlands.url);
+  t.mock.timers.tick(5000);
+  assert.equal(theme.paused, true);
+  m.setMap({ country: 'ashlands', descent: true });
+  assert.equal(theme.currentTime, tracks.title.menu.start);
+  assert.equal(theme.ramp.target, tracks.title.menu.gain);
+  assert.equal(made.filter(e => e.src === theme.src).length, 1);
+});
+
 test('into a new world the title plays through to the first rest, otherwise it gives way at once', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
   const { Ctx, El, el, pass } = fakeAudio();
@@ -489,6 +518,26 @@ test('after the Way Down the map’s music; a new fight ends it', async (t) => {
   assert.equal(m.track, 'fight');
   m.setBattle(null);
   assert.equal(m.track, 'calm-a');
+});
+
+test('the cliff stair ends the victory cue and holds the theme until the wanderer leaves', (t) => {
+  const { m, el } = engine(t);
+  el('calm-a').currentTime = 23;
+  m.playWayDown();
+  assert.equal(m.track, 'way-down');
+  m.setMap({ descent: true });
+  assert.equal(m.track, 'title');
+  assert.ok(el('title').loop);
+  assert.equal(el('way-down').ramp.target, 0);
+  el('title').currentTime = 45;
+  m.setMap({ descent: true, hunting: true, wakestorm: true });
+  assert.equal(m.track, 'title');
+  assert.equal(el('title').currentTime, 45);
+  m.setMap({ hunting: true });
+  assert.equal(m.track, 'hound');
+  m.setMap({});
+  assert.equal(m.track, 'calm-a');
+  assert.equal(el('calm-a').currentTime, 23);
 });
 
 test('a track that is missing is passed over, and the recorded music goes on', async (t) => {

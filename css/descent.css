@@ -1,0 +1,84 @@
+#descent {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  background: #10171e center / cover no-repeat;
+  color: #f7f0df;
+  text-align: center;
+  overflow: hidden;
+}
+#descent canvas, #descent::before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#descent canvas { cursor: pointer; }
+#descent[data-end] canvas { touch-action: none; cursor: grab; }
+#descent[data-end] canvas:active { cursor: grabbing; }
+#descent::before {
+  content: "";
+  background: linear-gradient(#08101a99, transparent 24%, transparent 68%, #060e16dd);
+  pointer-events: none;
+  z-index: 1;
+}
+#descent-title, .descent-foot {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  z-index: 2;
+  pointer-events: none;
+  text-shadow: 0 2px 9px #07131e, 0 1px 2px #08121c;
+}
+#descent-title {
+  top: max(6%, env(safe-area-inset-top));
+  font: 400 clamp(16px, 2vw, 24px) var(--font-display);
+  margin: 0;
+  letter-spacing: .17em;
+  text-transform: uppercase;
+}
+#descent[data-end] #descent-title {
+  top: max(2.5%, env(safe-area-inset-top));
+  font-size: clamp(19px, 2vw, 32px);
+  letter-spacing: .13em;
+}
+.descent-foot { bottom: max(4%, env(safe-area-inset-bottom)); }
+#descent[data-end] .descent-foot { bottom: max(2.5%, env(safe-area-inset-bottom)); }
+#descent[data-end] #descent-line { margin-bottom: .52rem; }
+#descent[data-clear] :is(#descent-title, .descent-foot), #descent[data-clear]::before { visibility: hidden; }
+#descent-line {
+  margin: 0 auto 1rem;
+  max-width: min(90%, 36em);
+  font: italic 400 clamp(17px, 1.6vw, 23px)/1.2 "Crimson Text", serif;
+  text-wrap: balance;
+}
+.descent-foot > div { display: flex; gap: 10px; justify-content: center; padding: 0 12px; }
+#descent button {
+  pointer-events: auto;
+  border-radius: 3px;
+  border: 1px solid #9db4c099;
+  background: #101c25d9;
+  color: #e6e9ec;
+  font: 600 14px var(--font-ui);
+  min-height: 46px;
+  padding: 8px clamp(10px, 2vw, 30px);
+  cursor: pointer;
+}
+#descent button:not(#descent-back) { border-color: #e2c399; color: #ffdfb2; }
+#descent button:is(:hover,:focus-visible) { background: #354754; }
+#descent button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+#descent[data-end] h2 { animation: reach-title 2.4s ease-out; }
+@keyframes reach-title { from { opacity: 0; letter-spacing: .18em; } }
+@media (prefers-reduced-motion: reduce) { #descent[data-end] h2 { animation: none; } }
+@media (max-height: 500px) {
+  #descent-title { top: 3%; }
+  #descent[data-end] #descent-title { font-size: 17px; }
+  .descent-foot { bottom: 2%; }
+  #descent-line, #descent[data-end] #descent-line { margin-bottom: 5px; font-size: 16px; }
+}

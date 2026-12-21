@@ -1,6 +1,6 @@
 /**
  * The pass (docs/THE_CENTRE.md §4): the cliff stair down out of the first land
- * (to what lies under it, not yet made),
+ * to the overlook above the Drowned Reach,
  * and the Stair-warden that holds it (data/enemies.js `stairWarden`).
  *
  * Shape and rules: data/events.js. What each effect does: systems/sites.js.
@@ -16,6 +16,16 @@
  * (systems/keepers.js). Looking at the warden asks for nothing.
  */
 import { KEEPERS } from '../expeditionTuning.js';
+
+// The walk is a scene. Only completed stretches of the path need saving.
+export const STAIR_LANDINGS = [
+  'The steps have worn hollow in the middle.',
+  'A draught catches your cloak. It smells of salt.',
+  'Somewhere below, a long rush of water. Then silence. Then it comes again.',
+  'Red light spills across the last steps.',
+  'Three chains vanish into the turning sea.',
+];
+const home = { label: 'Return to the sanctuary', outcomes: [{ weight: 1, effects: [{ home: true }] }] };
 
 export const PASS_EVENTS = Object.freeze([
   {
@@ -57,9 +67,24 @@ export const PASS_EVENTS = Object.freeze([
     tiers: ['inner', 'mid', 'deep'],
     followUp: true,
     hint: 'An empty stair, going down.',
-    text: 'The warden watches you a moment longer. Then it sets its hammer down on the step, goes down on one knee, and is only mail and stone. Its watch is over. The edge goes out of the air. Below you the stair goes on down into the dark, and for the first time in a very long while there is nothing standing on it. Cold air comes up it, and a smell of deep stone. The way down is open, and will stay open.\n\nThis is as far as Everwake goes for now: what lies under the land is not yet made.',
+    text: 'The warden sets its hammer on the step, goes down on one knee, and is only mail and stone. Its watch is over.\n\nBeyond it the steps wind out of sight. Cold air comes up from the dark. The way down is open, and will stay open.',
     options: [
-      { label: 'Turn back', outcomes: [{ weight: 1, text: 'You stand a while at the head of the stair, looking down into the dark, and then turn back. The land behind you looks smaller than it did.', effects: [] }] },
+      { label: 'Descend the staircase', outcomes: [{ weight: 1, effects: [{ chain: 'stairDescent' }] }] },
+      home,
+      { label: 'Turn back', outcomes: [{ weight: 1, effects: [] }] },
+    ],
+  },
+  {
+    id: 'stairDescent',
+    title: 'Beyond the stair',
+    sites: ['pass'],
+    tiers: ['inner', 'mid', 'deep'],
+    followUp: true,
+    hint: 'A stair winds through the cliff.',
+    text: 'The last steps lead out onto a ledge high above the sea.',
+    options: [
+      { label: 'Back to the pass', outcomes: [{ weight: 1, effects: [] }] },
+      home,
     ],
   },
 ]);
