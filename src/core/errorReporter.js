@@ -39,6 +39,17 @@ export function formatError(value, context = 'Error') {
 }
 
 /**
+ * Is this the browser's notice that a ResizeObserver's callback changed a size
+ * it watches? The rest is delivered on the next frame, so nothing has failed,
+ * but it arrives as an `error` event (with no Error object).
+ * Chrome and Edge word it both ways, by version; Firefox and Safari as one of them.
+ * @param {{ error?: unknown, message?: string }} event
+ */
+export function isResizeNotice(event) {
+  return !event.error && /^ResizeObserver loop (completed with undelivered notifications|limit exceeded)/.test(event.message ?? '');
+}
+
+/**
  * Install global handlers and wire the on-page error panel.
  * @param {{ panel: HTMLElement, list: HTMLElement, dismiss: HTMLElement }} elements
  * @param {Window} [win]
@@ -71,6 +82,7 @@ export function installErrorReporter(elements, win = window) {
   }
 
   win.addEventListener('error', (event) => {
+    if (isResizeNotice(event)) return;
     // The browser logs uncaught errors itself; we only surface them on screen.
     const value = event.error ?? event.message ?? 'Unknown error';
     const where = event.filename ? ` (${event.filename}:${event.lineno}:${event.colno})` : '';
