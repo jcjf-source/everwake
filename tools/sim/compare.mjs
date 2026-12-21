@@ -1,5 +1,5 @@
 /**
- * Compare a battle lab table with the baseline, against the bands of docs/COMBAT_OVERHAUL.md §5:
+ * Compare a battle lab table with an earlier one (the baseline: save a run before a change), against the bands of docs/COMBAT_OVERHAUL.md §5:
  * per matchup the reader's turns within 1 turn or 15%, health lost within 2 or 25%, and no win rate
  * down 5 points; the spam-to-reader gap in health lost no smaller on average (a row where spam wins
  * under 10% in either table is left out: its gap is only the few fights spam survived).
@@ -8,8 +8,8 @@
  * which way it moved, and the summary counts easier and harder rows and the mean signed change.
  * Holds: every Restless cell within 5 points of win rate, and its median health lost within 2 or 25%.
  *
- *   node docs/combat-handover/compare.mjs docs/combat-handover/baseline/battles.txt new-battles.txt
- *   node docs/combat-handover/compare.mjs --holds baseline/holds.txt new-holds.txt
+ *   node tools/sim/compare.mjs old-battles.txt new-battles.txt
+ *   node tools/sim/compare.mjs --holds old-holds.txt new-holds.txt
  */
 import { readFileSync } from 'node:fs';
 
