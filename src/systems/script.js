@@ -2,10 +2,10 @@
  * The wardens' script (data/glyphs.js): what the player has learned of it,
  * the inscriptions they have copied, and the doors it opens.
  *
- * **Knowledge**, all of it kept for good in `game.progress`:
- *  - `glyphs: [id]`: the glyphs whose meaning is known, in the order learned
+ * **Knowledge** kept through defeat
+ *  - `progress.glyphs: [id]`: the glyphs whose meaning is known, in the order learned
  *    (a `glyph` effect, systems/sites.js, teaches one);
- *  - `inscriptions: [{ ring, q, r }]`: the inscriptions copied into the
+ *  - `zoneProgress.inscriptions: [{ ring, q, r }]`: the inscriptions copied into the
  *    journal (an `inscription` effect), one per ring at most, with where
  *    it was copied.
  * An inscription is a ring's mark and its watchword's three marks. It is
@@ -22,7 +22,7 @@
  * plain words, one of them the ring's (`doorChoices`, seeded by the door's
  * hex, so a door always offers the same four). The right one opens it.
  * The wrong one costs DOOR_FAILURE and shuts the door until the land next
- * turns over (`progress.shut`, systems/landShift.js turnLand; it stays on
+ * turns over (`zoneProgress.shut`, systems/landShift.js turnLand; it stays on
  * that list, and on the map, until it is opened), so
  * guessing is slow and costly, and knowing is free. What the player needs
  * is which mark means which word, and that is learned, or worked out.
@@ -101,7 +101,7 @@ export const knownGlyphs = (game) => game.progress?.glyphs ?? [];
 export const knowsGlyph = (game, id) => knownGlyphs(game).includes(id);
 
 /** The inscriptions copied: `[{ ring, q, r }]`, in the order copied. */
-export const inscriptionsOf = (game) => game.progress?.inscriptions ?? [];
+export const inscriptionsOf = (game) => game.zoneProgress?.inscriptions ?? [];
 
 /**
  * Learn the meaning of one glyph not yet known, picked by `u32`: first
@@ -131,7 +131,7 @@ export function learnGlyph(game, u32, where = {}) {
 export function copyInscription(game, at, where = {}) {
   const ring = ringAt(game.world, at);
   if (inscriptionsOf(game).some((x) => x.ring === ring)) return { ring, already: true, events: [] };
-  game.progress.inscriptions = [...inscriptionsOf(game), { ring, q: at.q, r: at.r }];
+  game.zoneProgress.inscriptions = [...inscriptionsOf(game), { ring, q: at.q, r: at.r }];
   return { ring, already: false, events: [{ type: 'inscriptionCopied', ring, ...where, at: { q: at.q, r: at.r } }] };
 }
 
@@ -167,11 +167,11 @@ export function doorsToTry(game) {
 }
 
 /**
- * The doors stood at and not opened since: `[{ q, r }]` (saved as `progress.shut`). One that heard the
+ * The doors stood at and not opened since: `[{ q, r }]` (saved as `zoneProgress.shut`). One that heard the
  * wrong words is spent until the land next turns over (systems/landShift.js turnLand); one left be is not
  * spent at all (systems/sites.js chooseOption). Each stays here until it is opened (`openDoor`).
  */
-export const shutDoors = (game) => game.progress?.shut ?? [];
+export const shutDoors = (game) => game.zoneProgress?.shut ?? [];
 
 /** Has the player stood at the door at `h` before, and not opened it? */
 export const isTriedDoor = (game, h) => shutDoors(game).some((x) => sameHex(x, h));
@@ -179,19 +179,20 @@ export const isTriedDoor = (game, h) => shutDoors(game).some((x) => sameHex(x, h
 /** Note the door at `h` as stood at and not opened (wrong words, or left be). */
 export function shutDoor(game, h) {
   if (isTriedDoor(game, h)) return;
-  game.progress.shut = [...shutDoors(game), { q: h.q, r: h.r }];
+  game.zoneProgress.shut = [...shutDoors(game), { q: h.q, r: h.r }];
 }
 
 /** The door at `h` is opened (the right words): it is off the list. */
 export function openDoor(game, h) {
-  if (game.progress) game.progress.shut = shutDoors(game).filter((x) => !sameHex(x, h));
+  if (game.zoneProgress) game.zoneProgress.shut = shutDoors(game).filter((x) => !sameHex(x, h));
 }
 
 // ---------------------------------------------------------------- saves
 
-/** Problem with the saved script knowledge in `progress` (for `world`), or null. */
-export function scriptProblem(progress, world) {
-  const { glyphs, inscriptions, shut } = progress;
+/** Problem with the saved script knowledge for `world`, or null. */
+export function scriptProblem(progress, zoneProgress, world) {
+  const { glyphs } = progress;
+  const { inscriptions, shut } = zoneProgress;
   if (!Array.isArray(glyphs) || glyphs.some((id) => !glyphDef(id)) || new Set(glyphs).size !== glyphs.length) return 'known glyphs must be glyphs, each once';
   if (!Array.isArray(inscriptions)) return 'inscriptions must be a list';
   const rings = new Set();

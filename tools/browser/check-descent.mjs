@@ -8,9 +8,10 @@ import { WORLD } from '../../src/data/expeditionTuning.js';
 import { createWorld } from '../../src/world/world.js';
 import { createCombatReactions } from '../../src/systems/battleFlow.js';
 import { keepersOf } from '../../src/systems/keepers.js';
-import { serializeGame } from '../../src/systems/persistence.js';
+import { SAVE_VERSION, serializeGame } from '../../src/systems/persistence.js';
 import { SAVE_KEY } from '../../src/systems/saveSlot.js';
 import { patchHealth } from '../../tests/helpers/battle.js';
+import { singleWorldSave } from '../../tests/helpers/saves.js';
 
 const game = createGame(createWorld('everwake', WORLD.radius));
 const pass = game.world.pass;
@@ -50,7 +51,7 @@ const landing = () => ev(`JSON.parse(localStorage.getItem('${SAVE_KEY}')).scene?
 try {
   await s.setViewport(VIEWPORTS[0]);
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  await s.openSave(SAVE_KEY, serializeGame(game), { url });
+  await s.openSave(SAVE_KEY, singleWorldSave(serializeGame(game)), { url });
   await shot('outside');
   await click('#map-button');
   await shown('#atlas-list [data-track^="pass/"]');
@@ -65,7 +66,10 @@ try {
       assert.equal(await landing(), i);
     }
     if (i === 2) {
-      await s.openSave(SAVE_KEY, await currentSave(), { url });
+      const saved = await currentSave();
+      assert.equal(saved.version, SAVE_VERSION);
+      assert.deepEqual(saved.zones.firstLand.position, pass.foot);
+      await s.openSave(SAVE_KEY, saved, { url });
       assert.ok(await until(open), 'reload midway resumes inside the stair');
       assert.equal(await landing(), i);
     }
@@ -107,7 +111,7 @@ try {
   // Win the battle using the normal game settings, with first-time hints on.
   await s.setViewport(VIEWPORTS[0]);
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
-  await s.openSave(SAVE_KEY, lastBlow());
+  await s.openSave(SAVE_KEY, singleWorldSave(lastBlow()));
   await shown('#battle-dialog[open]:not(.is-boss-intro) .battle-enemy');
   await click('#battle-bar .battle-act--attack');
   await shown('#spoils-dialog[open][data-kind="gear"][data-state="ready"]');

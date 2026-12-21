@@ -19,7 +19,7 @@ import { createHexGrid } from './hexGrid.js';
 import { createTerrainGenerator, GENERATOR_VERSION } from './worldGen.js';
 import { createNoise2D, fbm } from './noise.js';
 import { hashInts } from '../core/rng.js';
-import { WORLD } from '../data/expeditionTuning.js';
+import { FIRST_LAND } from '../data/zones.js';
 import { seedToNumber } from './seed.js';
 import { placeResourceNodes, RESOURCE_LAYOUT_VERSION } from './resourceNodes.js';
 import { placePois, POI_LAYOUT_VERSION } from './poiPlacement.js';
@@ -32,9 +32,9 @@ const ORIGIN = hex(0, 0);
 
 /**
  * @param {string} seed normalised seed text (see seed.js)
- * @param {number} radius map radius in hexes
+ * @param {number} [radius] first-land radius in hexes, overridable for small maps
  */
-export function createWorld(seed, radius) {
+export function createWorld(seed, radius = FIRST_LAND.radius) {
   const grid = createHexGrid(radius);
   const seedNumber = seedToNumber(seed);
   const gen = createTerrainGenerator(seedNumber);
@@ -49,7 +49,7 @@ export function createWorld(seed, radius) {
   const margin = [];
   for (const h of grid.cells) {
     const t = tiles[indexOf(h)];
-    if (t.terrain !== 'deepWater' || radius - hexDistance(h, ORIGIN) > WORLD.rimMax) continue;
+    if (t.terrain !== 'deepWater' || radius - hexDistance(h, ORIGIN) > FIRST_LAND.rimMax) continue;
     if (hexNeighbors(h).some((n) => grid.has(n) && !isWaterId(tiles[indexOf(n)].terrain) && tiles[indexOf(n)].terrain !== 'mountains')) margin.push(h);
   }
   for (const h of margin) tiles[indexOf(h)] = Object.freeze({ ...tiles[indexOf(h)], terrain: 'shallowWater', river: false });
@@ -82,7 +82,7 @@ export function createWorld(seed, radius) {
   const beside = new Set((pass?.stair ?? []).flatMap((h) => [h, ...hexNeighbors(h)]).map((h) => `${h.q},${h.r}`));
   const laid = layCountries(seedNumber, {
     cells: grid.cells, tileAt, sanctuary: sanctuary.hex,
-    keep: (h) => radius - hexDistance(h, ORIGIN) <= WORLD.rimMax + 1 || beside.has(`${h.q},${h.r}`),
+    keep: (h) => radius - hexDistance(h, ORIGIN) <= FIRST_LAND.rimMax + 1 || beside.has(`${h.q},${h.r}`),
   });
   for (const [h, { country, terrain }] of laid) tiles[indexOf(h)] = Object.freeze({ ...tiles[indexOf(h)], terrain, country });
 
@@ -90,7 +90,7 @@ export function createWorld(seed, radius) {
   const rimWall = new Uint8Array(span * span);
   for (const h of grid.cells) {
     const t = tiles[indexOf(h)].terrain;
-    if (radius - hexDistance(h, ORIGIN) <= WORLD.rimMax && (t === 'deepWater' || t === 'mountains')) rimWall[indexOf(h)] = 1;
+    if (radius - hexDistance(h, ORIGIN) <= FIRST_LAND.rimMax && (t === 'deepWater' || t === 'mountains')) rimWall[indexOf(h)] = 1;
   }
   const isRim = (h) => { const i = indexOf(h); return i >= 0 && rimWall[i] === 1; };
 
@@ -125,6 +125,7 @@ export function createWorld(seed, radius) {
   });
 
   return Object.freeze({
+    zoneId: FIRST_LAND.id,
     seed,
     /** Numeric form of the seed (hash input for per-coordinate features). */
     seedNumber,
@@ -176,10 +177,10 @@ export function createWorld(seed, radius) {
 }
 
 /** A map smaller than this has no pass: its rim is most of it. */
-export const PASS_MIN_RADIUS = 24;
+export const PASS_MIN_RADIUS = FIRST_LAND.passMinRadius;
 
 /** How far in from the map's edge the sanctuary is looked for: past the rim, with room for its ward and a first walk. */
-export const SANCTUARY_INSET = WORLD.rimMax + 6;
+export const SANCTUARY_INSET = FIRST_LAND.rimMax + 6;
 
 /**
  * Where the sanctuary is looked for on a map of `radius`: the middle of the
@@ -214,7 +215,7 @@ function carvePass(radius, sanctuary, isWalkable, tileAt, set) {
   const at = passHexOf(radius);
   const key = (h) => `${h.q},${h.r}`;
   const home = new Set(floodWalkable(sanctuary, isWalkable).map(key));
-  const inRim = (h) => radius - hexDistance(h, ORIGIN) <= WORLD.rimMax;
+  const inRim = (h) => radius - hexDistance(h, ORIGIN) <= FIRST_LAND.rimMax;
   const stair = [];
   for (const h of hexLine(at, ORIGIN).slice(1)) {
     if (!inRim(h) && home.has(key(h))) break;
@@ -223,7 +224,7 @@ function carvePass(radius, sanctuary, isWalkable, tileAt, set) {
   const cut = new Set([key(at), ...stair.map(key)]);
   // Beside the stair, open water becomes cliff where it crosses the rim (and a hex beyond, so the rim's sea
   // never laps the stair), and shallows further in, as every shore has.
-  const byRim = (h) => radius - hexDistance(h, ORIGIN) <= WORLD.rimMax + 1;
+  const byRim = (h) => radius - hexDistance(h, ORIGIN) <= FIRST_LAND.rimMax + 1;
   for (const h of [at, ...stair]) {
     for (const n of hexNeighbors(h)) {
       if (!cut.has(key(n)) && tileAt(n)?.terrain === 'deepWater') set(n, byRim(h) ? 'mountains' : 'shallowWater');
@@ -236,14 +237,12 @@ function carvePass(radius, sanctuary, isWalkable, tileAt, set) {
 
 const RIM_SALT = 0x51a7e0d9;
 const isWaterId = (t) => t === 'deepWater' || t === 'shallowWater';
-/** Elevation from which the rim is a wall of mountains rather than open sea. */
-const RIM_CLIFF = 0.6;
 
 /**
  * The world's natural edge (larger-world pass): the outermost rings of the
  * bounded map become open sea, or a wall of mountains where the land runs
  * high, so the end of the map reads as a coast or a range rather than a
- * void. The band is WORLD.rimMin–rimMax hexes deep, varying smoothly round
+ * void. The band is FIRST_LAND.rimMin–rimMax hexes deep, varying smoothly round
  * the map, with a shallow margin on its inner edge where it is sea. Pure:
  * a function of the seed, the radius and the tile. Rim tiles keep their
  * elevation and moisture, so nothing downstream (resources, sites) treats
@@ -251,7 +250,7 @@ const RIM_CLIFF = 0.6;
  */
 export function createRim(seedNumber, radius) {
   const noise = createNoise2D(hashInts(seedNumber, RIM_SALT));
-  const { rimMin, rimMax } = WORLD;
+  const { rimMin, rimMax } = FIRST_LAND;
   const span = rimMax - rimMin;
   return (tile) => {
     const inward = radius - hexDistance(tile, ORIGIN);
@@ -260,7 +259,7 @@ export function createRim(seedNumber, radius) {
     const y = 1.5 * tile.r;
     const depth = rimMin + span * (fbm(noise, x / 14, y / 14, 2) * 0.5 + 0.5);
     if (inward >= depth + 1) return tile;
-    const cliff = tile.elevation >= RIM_CLIFF;
+    const cliff = tile.elevation >= FIRST_LAND.cliffElevation;
     let terrain;
     if (inward >= depth) terrain = cliff ? tile.terrain : 'shallowWater';
     else terrain = cliff ? 'mountains' : 'deepWater';
@@ -287,14 +286,11 @@ export function floodWalkable(start, isWalkable, steps = null) {
   return out;
 }
 
-/** How far from where it is looked for the sanctuary may be placed before any ground of the main land will do. */
-const SANCTUARY_REACH = 14;
-
 /**
  * Pick a safe, accessible start: a grassland hex (falling back to any
  * easy walkable terrain) in the largest walkable region, with all six
  * neighbours walkable, as close to `anchor` as possible (within
- * SANCTUARY_REACH of it and on the map; else the nearest hex of that
+ * FIRST_LAND.sanctuaryReach of it and on the map; else the nearest hex of that
  * region). Deterministic: candidates are scanned in hexesInRange order,
  * sorted by distance from the anchor with a stable sort.
  */
@@ -317,9 +313,9 @@ function placeSanctuary(grid, tileAt, isWalkable, radius, anchor = ORIGIN) {
   const inBest = (h) => regionOf.get(`${h.q},${h.r}`) === best;
   const safe = (h) => hexNeighbors(h).every(isWalkable);
   // (From the middle of the map the search is as wide as it always was: three quarters of the radius.)
-  const reach = hexDistance(anchor, ORIGIN) === 0 ? Math.min(radius, Math.floor(radius * 0.75)) : SANCTUARY_REACH;
+  const reach = hexDistance(anchor, ORIGIN) === 0 ? Math.min(radius, Math.floor(radius * 0.75)) : FIRST_LAND.sanctuaryReach;
   // (By the wall, never in the rim's own band: the sanctuary has open ground on every side.)
-  const inland = (h) => hexDistance(anchor, ORIGIN) === 0 || radius - hexDistance(h, ORIGIN) > WORLD.rimMax + 1;
+  const inland = (h) => hexDistance(anchor, ORIGIN) === 0 || radius - hexDistance(h, ORIGIN) > FIRST_LAND.rimMax + 1;
   const byCentre = hexesInRange(anchor, reach).filter((h) => grid.has(h) && inland(h))
     .sort((a, b) => hexDistance(a, anchor) - hexDistance(b, anchor));
 

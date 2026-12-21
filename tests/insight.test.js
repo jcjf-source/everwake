@@ -39,7 +39,7 @@ const STONE = hex(8, 4);
 function setup({ wake = 0, attuned = true } = {}) {
   const { game, world } = asciiGame(MAP);
   world.setPoi(STONE, 'waystone', 1, 'Old waystone');
-  if (attuned) game.progress.attuned = [hex(STONE.q, STONE.r)];
+  if (attuned) game.zoneProgress.attuned = [hex(STONE.q, STONE.r)];
   game.player.position = hex(7, 4);
   game.memory.observe(game.player.position, 8);
   game.expedition.wake = wake;
@@ -202,7 +202,7 @@ test('saves keep the Wake boost and the insight made safe, and refuse damaged on
   const world = createWorld('everwake', WORLD.radius);
   const game = createGame(world);
   const stone = world.pois.find((p) => p.type === 'waystone');
-  game.progress.attuned = [hex(stone.q, stone.r)];
+  game.zoneProgress.attuned = [hex(stone.q, stone.r)];
   game.player.position = [0, 1, 2, 3, 4, 5].map((d) => hexNeighbor(stone, d)).find((h) => world.isWalkable(h) && !world.poiAt(h));
   game.memory.observe(game.player.position, 3);
   game.expedition.wake = WAKE_BANDS[2].from;

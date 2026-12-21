@@ -325,9 +325,9 @@ test('the save round trip keeps transient enemies', () => {
   assert.ok(extra.length >= 1);
   extra[0].health -= 1;
   const saved = serializeGame(game, { savedAt: 'x' });
-  assert.equal(saved.enemies.version, 2);
-  assert.equal(saved.enemies.transient.length, extra.length);
-  assert.equal(saved.enemies.list.length, world.enemySpawns.length);
+  assert.equal(saved.zones.firstLand.enemies.version, 2);
+  assert.equal(saved.zones.firstLand.enemies.transient.length, extra.length);
+  assert.equal(saved.zones.firstLand.enemies.list.length, world.enemySpawns.length);
   const back = restoreGame(JSON.parse(JSON.stringify(saved)), opts);
   assert.equal(back.ok, true, back.error);
   assert.deepEqual(serializeGame(back.game, { savedAt: 'x' }), saved);

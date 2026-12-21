@@ -46,7 +46,7 @@ const wear = (g, id) => { addItem(g.player.inventory, id, 1); equip(g.player.inv
 
 test('a song adds to the gear worn: the Gambler’s knuckle and Starfire stack (the owner’s call, 2026-12-19)', () => {
   const g = createGame(world);
-  g.progress.wonders = [at('ashlands').id];
+  g.zoneProgress.wonders = [at('ashlands').id];
   wear(g, 'gamblersKnuckle');
   const before = battleRulesOf(g);
   act(g, sing('ashlands'));
@@ -54,7 +54,7 @@ test('a song adds to the gear worn: the Gambler’s knuckle and Starfire stack (
   assert.equal(rules.cardsMore, before.cardsMore + 1);
   assert.equal(rules.energy, before.energy + 1);
   const h = createGame(world);
-  h.progress.wonders = [at('barrowdowns').id];
+  h.zoneProgress.wonders = [at('barrowdowns').id];
   wear(h, 'bronzeToken');
   act(h, sing('barrowdowns'));
   assert.equal(battleRulesOf(h).startWard, ITEMS.bronzeToken.rules.startWard + WILDSONGS.barrowdowns.battle[0].startWard);
@@ -121,7 +121,7 @@ test('the gift is held up, named for its wonder, and not again as gear the turn 
 
 test('a worn verse is sung in the song’s place: the ember verse takes away Starfire’s extra card', () => {
   let g = createGame(world);
-  g.progress.wonders = [at('ashlands').id, at('ashlands', 1).id];
+  g.zoneProgress.wonders = [at('ashlands').id, at('ashlands', 1).id];
   const bare = battleRulesOf(g);
   wear(g, 'cinderShard');
   assert.equal(verseWorn(g, 'ashlands').id, 'cinderShard');
@@ -138,7 +138,7 @@ test('a worn verse is sung in the song’s place: the ember verse takes away Sta
   assert.deepEqual(songBattleRules(g), ITEMS.cinderShard.verse.ranks[1]);
   // Graveguard with the turned verse: Ward on each Guard, none at the start.
   const h = createGame(world);
-  h.progress.wonders = [at('barrowdowns').id];
+  h.zoneProgress.wonders = [at('barrowdowns').id];
   wear(h, 'turnedPealToken');
   assert.deepEqual(songRulesOf(h, 'barrowdowns', 1), { guardWard: 2 });
   const entry = songbook(h).entries.find((x) => x.country === 'barrowdowns');
@@ -146,6 +146,6 @@ test('a worn verse is sung in the song’s place: the ember verse takes away Sta
   assert.match(entry.upgrade, /Ward 3/);
   // Without the piece, the song's own lines.
   const k = createGame(world);
-  k.progress.wonders = [at('barrowdowns').id];
+  k.zoneProgress.wonders = [at('barrowdowns').id];
   assert.deepEqual(songRulesOf(k, 'barrowdowns', 1), WILDSONGS.barrowdowns.battle[0]);
 });

@@ -196,7 +196,8 @@ test('saves without a plan retain a displaced opening scene and fill in only the
   const game = enterAt(at);
   const old = save(game);
   delete old.interior.ruinRooms;
-  old.changes.events = old.changes.events.filter(([q, r]) => q !== at.q || r !== at.r);
+  const { changes } = old.zones.firstLand;
+  changes.events = changes.events.filter(([q, r]) => q !== at.q || r !== at.r);
   const fresh = resume(old);
   assert.equal(fresh.changes.siteEvent(fresh.interior.at).id, fresh.interior.ruinRooms[0]);
   assert.deepEqual(resume(save(fresh)).interior.ruinRooms, fresh.interior.ruinRooms);

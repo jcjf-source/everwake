@@ -374,7 +374,7 @@ export function asidePlace(game) {
   const world = game.world;
   const here = game.player?.position;
   if (!world || !here) return null;
-  const attuned = game.progress?.attuned ?? [];
+  const attuned = game.zoneProgress?.attuned ?? [];
   const keepers = keepersOf(game);
   const hexes = [here, ...DIRECTIONS.map((_, i) => hexNeighbor(here, i))];
   for (const h of hexes) {

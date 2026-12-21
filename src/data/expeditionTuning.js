@@ -290,17 +290,8 @@ export const TIERS = Object.freeze([
   Object.freeze({ id: 'deep', name: 'Deep Frontier', from: 80, health: 22, damage: 4 }),
 ]);
 
-/**
- * The world's size (larger-world pass): the map is a hexagon of `radius`
- * hexes round (0,0). The sanctuary stands by its south-west wall and the
- * pass in its north-east one, some 157 hexes apart. At the draft Wake rates
- * (about 0.46 Wake per new hex, half that on walked ground), the first
- * walk across costs about 70 Wake one way, so the far side is for
- * waystones and for ground already walked. The
- * outermost `rimMin`–`rimMax` rings are the world's natural edge (sea, or
- * cliffs where the land is high; world/world.js), so the void is never in reach.
- */
-export const WORLD = Object.freeze({ radius: 85, rimMin: 3, rimMax: 6 });
+// Existing simulations and browser fixtures build the first land directly.
+export { FIRST_LAND as WORLD } from './zones.js';
 
 /**
  * The battle pouch (G11): how many charged

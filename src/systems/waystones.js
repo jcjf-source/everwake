@@ -3,7 +3,7 @@
  *
  * **Attuning** (reach the pass): the first touch of a waystone (the
  * `interact` action on one not yet attuned, systems/pois.js, `touchWaystone`)
- * attunes it for good (`game.progress.attuned`, kept through defeat, §11).
+ * attunes it for good (`game.zoneProgress.attuned`, kept through defeat, §11).
  * That is all it does: no fight, no Wake, and the expedition goes on. From
  * then on an expedition can set out from it (core/game.js `setOut`), with
  * the Wake starting at HOLD.setOutWake.
@@ -55,10 +55,10 @@ const copy = (h) => ({ q: h.q, r: h.r });
 const key = (h) => `${h.q},${h.r}`;
 
 /** The waystones attuned in this world (hexes), oldest first. */
-export const attunedOf = (game) => (game.progress?.attuned ?? []).map(copy);
+export const attunedOf = (game) => (game.zoneProgress?.attuned ?? []).map(copy);
 
 /** Is the waystone at `h` attuned? */
-export const isAttuned = (game, h) => (game.progress?.attuned ?? []).some((a) => hexEquals(a, h));
+export const isAttuned = (game, h) => (game.zoneProgress?.attuned ?? []).some((a) => hexEquals(a, h));
 
 /** Is there a waystone at `h`? */
 export const isWaystone = (world, h) => world.poiAt?.(h)?.type === 'waystone';
@@ -78,7 +78,7 @@ export function arrivalTurn(k, waves, turns = HOLD.turns) {
  */
 export function attune(game, h) {
   if (isAttuned(game, h)) return [];
-  (game.progress.attuned ??= []).push(copy(h));
+  (game.zoneProgress.attuned ??= []).push(copy(h));
   const poi = game.world.poiAt(h);
   return [{ type: 'attuned', at: copy(h), name: poi?.name ?? 'Waystone' }];
 }

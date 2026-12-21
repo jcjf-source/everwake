@@ -43,7 +43,7 @@ import { enterCountry } from '../systems/lords.js';
 import { hearWonders, walkWonder, wonderAt } from '../systems/wonders.js';
 import { answered, spendSongStep } from '../systems/wildsongs.js';
 import { createEnemies } from '../systems/enemies.js';
-import { createProgress, insightFor } from '../systems/progression.js';
+import { createProgress, createZoneProgress, insightFor } from '../systems/progression.js';
 import { questsIn } from '../systems/quests.js';
 import { collapseAfter } from '../systems/interior.js';
 import { leaveSpare } from '../systems/pouch.js';
@@ -57,6 +57,14 @@ const insightOf = (game) => (game.expedition?.status === 'active' ? insightFor(g
 /** Most recent log entries kept (older ones are dropped). */
 export const LOG_LIMIT = 100;
 
+/** The active zone's generated map and mutable state. Only the active map is live. */
+export function createZoneState(world) {
+  return {
+    world, memory: createMapMemory(world.radius), changes: createWorldChanges(), journal: createJournal(),
+    enemies: createEnemies(world.enemySpawns ?? [], world), zoneProgress: createZoneProgress(),
+  };
+}
+
 /**
  * A new game in `world`: the player on the sanctuary with empty packs, a
  * fresh map with the start revealed, an untouched world, every enemy at home
@@ -65,15 +73,14 @@ export const LOG_LIMIT = 100;
  * active, at Wake 0.
  */
 export function createGame(world) {
-  const memory = createMapMemory(world.radius);
   const game = {
-    world, player: null, memory, changes: createWorldChanges(), journal: createJournal(), clock: createClock(), log: [],
-    enemies: createEnemies(world.enemySpawns ?? [], world), progress: createProgress(), expedition: null,
+    ...createZoneState(world),
+    seed: world.seed, player: null, clock: createClock(), log: [], progress: createProgress(), expedition: null,
     battle: null, scene: null,
     interior: null, // inside a cave or a ruin (systems/interior.js)
   };
   game.player = createPlayer(world.sanctuary, { maxHealth: maxHealthOf(game), background: game.progress.wanderer.background });
-  const newly = memory.observe(game.player.position, sightRadiusOf(game)).newly;
+  const newly = game.memory.observe(game.player.position, sightRadiusOf(game)).newly;
   markStanding(game);
   game.expedition = createExpedition(game, 1);
   enterCountry(game); // (the country it begins in is not news)

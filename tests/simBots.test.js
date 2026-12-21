@@ -168,7 +168,7 @@ test('campfire scene cooks when hurt with food, studies marks when unread, else 
   game.player.health = game.player.maxHealth;
   copyInscription(game, game.world.sanctuary);
   assert.deepEqual(sceneChoice(game), { type: 'eventChoose', option: 3 }, 'studies unread inscription glyphs');
-  game.progress.glyphs = [...watchwordOf(game, game.progress.inscriptions[0].ring)];
+  game.progress.glyphs = [...watchwordOf(game, game.zoneProgress.inscriptions[0].ring)];
   assert.deepEqual(sceneChoice(game), { type: 'eventChoose', option: 2 }, 'hones a card when healthy and marks read');
 });
 
@@ -243,7 +243,7 @@ test('gearWorth values active wonder verses when their song is known', () => {
   withSong.expedition.status = 'returned';
   withSong.player.inventory.equipped.charm = 'hindHairCord';
   addItem(withSong.player.inventory, 'turnedPealToken', 1);
-  withSong.progress.wonders = withSong.world.wonders.filter((w) => w.country === 'barrowdowns').slice(0, 2).map((w) => w.id);
+  withSong.zoneProgress.wonders = withSong.world.wonders.filter((w) => w.country === 'barrowdowns').slice(0, 2).map((w) => w.id);
   prepare(withSong);
   assert.equal(withSong.player.inventory.equipped.charm, 'turnedPealToken', 'with Barrowdowns II, active verse pushes turnedPealToken ahead');
 });
