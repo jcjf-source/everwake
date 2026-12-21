@@ -40,6 +40,13 @@ try {
   await shot('hulls');
   await tab('systems');
   await shot('systems');
+  await tab('crew');
+  await order('mate.edda');
+  assert.equal((await data()).ship.mate,'edda');
+  await shot('crew');
+  await order('mate.bryn');
+  await tab('hone');
+  await shot('drill');
   await tab('deck');
   await order('cast');
   await shot('chart');
@@ -71,7 +78,7 @@ try {
   await shot('island');
   await click('[data-walk="1"]');
   await s.wait(1600);
-  if(!await s.ev("!!document.querySelector('#voyage[open]')")) await open();
+  await wait("!!document.querySelector('#voyage[open] [data-order=\"site.1\"]')");
   await shot('site');
   await order('site.1');
   await shot('battle');

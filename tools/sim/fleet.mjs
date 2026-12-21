@@ -1,0 +1,190 @@
+/** Play a campaign through the same commands as the browser. No direct
+ * ship, deck, health or map edits. Run `npm run sim:fleet -- everwake all`
+ * to include every outpost, patrol, wreck and spring. */
+import { startAtHarbour } from '../previewReach.js';
+import { createTurnSystem } from '../../src/core/game.js';
+import { serializeGame, restoreGame } from '../../src/systems/persistence.js';
+import { REGIONS } from '../../src/data/archipelago.js';
+import { hullOf } from '../../src/data/shipyard.js';
+import { landPath, mooring, port, cleared } from '../../src/world/seaChart.js';
+import { hexDistance, hexEquals } from '../../src/world/hex.js';
+import { siteOrders, fleetOrders, moored } from '../../src/systems/fleet.js';
+import { maxHull } from '../../src/systems/naval.js';
+import { battleChoice, sceneChoice } from './policy.mjs';
+import { drills } from '../../src/data/company.js';
+import { watch } from './fleetPilot.mjs';
+
+const seed=process.argv[2]??'everwake';
+const full=process.argv.includes('all');
+const game=startAtHarbour(seed);
+const w=game.world;
+const turns=createTurnSystem();
+const stats={sails:0,watches:0,orders:0,cards:0,rounds:0,fights:0,choices:0,steps:0,escapes:0};
+const act=a=>{
+  const r=turns.perform(game,a);
+  if (!r.ok) throw Error(JSON.stringify([a,r.reason,r.error,game.ship.note]));
+};
+const command=(id,to)=>act({type:'fleet',id,to});
+command('commission');
+const s=game.ship;
+const can=id=>fleetOrders(game).some(o=>o.id===id && !o.disabled);
+function checkpoint() {
+  const data=serializeGame(game);
+  const r=restoreGame(data,{makeWorld:()=>w,inactiveZone:game.inactiveZone});
+  if (!r.ok) throw Error('Save failed at '+s.shore+' '+r.error);
+}
+function yard() {
+  const tryOrder=id=>{if(can(id)) command(id);};
+  if (!process.argv.includes('untrained')) {
+    for (const key of ['slash','brace','lunge','guard','flurry','cinder','feint','overhead','warCry','momentum']) {
+      if (!drills(s)) break;
+      tryOrder('hone.'+key);
+    }
+  }
+  // Choose the next affordable hull. Invest in quiet fire first.
+  if (s.hullId<6) tryOrder('hull.'+(s.hullId+1));
+  const desired=['mist','barb','patch','lens','ink','star','sun','salt','coral','net'];
+  for (const id of desired.slice(0,hullOf(s).slots)) {
+    if (!s.parts.includes(id)) tryOrder('part.'+id);
+    if (!s.parts.includes(id) || s.slots.includes(id)) continue;
+    if (s.slots.length>=hullOf(s).slots) {
+      const old=s.slots.find(k=>!desired.slice(0,hullOf(s).slots).includes(k));
+      if (old) command('part.'+old);
+    }
+    tryOrder('part.'+id);
+  }
+  for(const key of ['point','struts','hold','guns','felt','silks','keel','pump']) {
+    const cap=(key==='point' || key==='struts' ? 2 : 0)+s.chains;
+    if (s.ranks[key]<cap && (s.bank>=60 || key==='point' || key==='struts')) tryOrder('raise.'+key);
+  }
+}
+function battle() {
+  let i=0;
+  while (s.battle) {
+    if (++i>45) throw Error('Stalled against '+s.quarry);
+    stats.watches++;
+    for(const id of watch(s)) {
+      stats.orders++;
+      command(id);
+      if (!s.battle) break;
+    }
+  }
+}
+function sail(to) {
+  if (s.shore) command('cast');
+  for(let i=0;!hexEquals(s.at,to);i++) {
+    if (i>60) throw Error('Cannot reach '+JSON.stringify(to));
+    if (s.hull<maxHull(s)-6 && can('kit')) command('kit');
+    stats.sails++;
+    command('sail',to);
+    if (s.battle) battle();
+    if (s.shore) return false;
+  }
+  return true;
+}
+function walk(at) {
+  const path=landPath(game,at);
+  if (!path) throw Error('No path '+s.shore+' '+JSON.stringify(at));
+  for(const to of path.slice(1)) {act({type:'move',to});stats.steps++;}
+}
+function arrive(id) {
+  if (s.shore===id) return;
+  if (s.shore && !moored(game)) walk(port(w,s.shore).landing.land);
+  if (can('passage.'+id)) command('passage.'+id);
+  else {
+    if (!sail(mooring(w,id))) return;
+    command('land');
+  }
+}
+function raid(index) {
+  const t=siteOrders(game)[index];
+  if (t.done) return;
+  if (!t.nearby) walk(t.at);
+  command('site.'+index);
+  if (process.argv.includes('trace') && game.battle) {
+    console.log(t.id,'hp',game.player.health,game.battle.enemies().map(e=>e.type+' '+e.health+' / '+e.attack).join(', '),'deck',game.battle.hand().length);
+  }
+  if (game.battle) stats.fights++;
+  for(let i=0;game.battle;i++) {
+    if (i>245) throw Error('Stuck in battle '+t.id);
+    const action=battleChoice(game,{spend:'free'});
+    if(action.kind==='flee') stats.escapes++;
+    if(action.kind==='endTurn') stats.rounds++;
+    stats.cards++;
+    act(action);
+  }
+  for(let i=0;game.scene;i++) {
+    if (i>6) throw Error('Stuck in scene '+t.id);
+    stats.choices++;
+    act(sceneChoice(game,{picks:'rarest'}));
+  }
+  if(process.argv.includes('trace') && !s.sites.includes(t.id)) console.log(t.id,s.note,JSON.stringify(game.player.deck).slice(0,260));
+}
+function secure(id) {
+  const before=s.losses;
+  for(let attempt=0;!cleared(s,id);attempt++) {
+    if(attempt>=5) throw Error('Could not secure '+id+' with '+s.sites.filter(k=>k.startsWith(id+'.'))+' at '+game.player.health+' health');
+    arrive(id);
+    if (s.shore!==id) continue;
+    for(const i of [1,2,0,3]) {
+      if (s.shore!==id) break;
+      if (i===0 && !full && game.player.health===game.player.maxHealth) continue;
+      if (i===3 && siteOrders(game)[3].needs) break;
+      raid(i);
+    }
+    if (s.shore===id && !cleared(s,id)) command('tow');
+  }
+  if (!moored(game)) walk(port(w,id).landing.land);
+  checkpoint();
+  yard();
+  console.log(id,'·',s.kills,'sea',stats.fights,'shore',s.bank,'silver',hullOf(s).name,s.losses-before,'rescues');
+}
+function patrol(sea,id) {
+  for (const m of w.chart.marks.filter(m=>m.sea===sea && m.port===id && m.type!=='guard')) {
+    if (s.taken.includes(m.id)) continue;
+    if (m.type==='hunt' && can('bounty.'+m.id)) command('bounty.'+m.id);
+    if (sail(m.at) && !s.taken.includes(m.id)) {
+      command('mark.'+m.id);
+      battle();
+    }
+    arrive(id);
+    if (s.shore===id) yard();
+  }
+}
+try {
+  yard();
+  for(const [i,row] of REGIONS.entries()) {
+    const left=row.slice(0,-1);
+    for(let n=0;n<(full?6:4);n++) {
+      const distance=id=>hexDistance(s.at,mooring(w,id));
+      left.sort((a,b)=>distance(a)-distance(b));
+      const id=left.shift();
+      secure(id);
+      if(full) patrol(i,id);
+    }
+    const last=row.at(-1);
+    secure(last);
+    if(full) patrol(i,last);
+    for(let attempt=0;s.chains===i;attempt++) {
+      if (attempt>3) throw Error('Could not defeat guardian '+i);
+      arrive(last);
+      command('boss');
+      checkpoint();
+      battle();
+    }
+    yard();
+    console.log('Chain',s.chains,'broken',JSON.stringify(stats));
+  }
+  const boss=w.chart.marks.find(m=>m.type==='abyss');
+  for(let i=0;!s.finished;i++) {
+    if (i>3) throw Error('The Leviathan survived');
+    if (!sail(boss.at)) continue;
+    command('mark.abyss');
+    battle();
+  }
+  checkpoint();
+  console.log('Leviathan slain.');
+} finally {
+  console.log(JSON.stringify({seed,full,...stats,miles:s.miles,wins:s.kills,sites:s.sites.length,losses:s.losses,
+    contracts:s.contracts,chains:s.chains,bank:s.bank,ranks:s.ranks,slots:s.slots,marks:s.taken.length}));
+}

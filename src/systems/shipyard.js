@@ -6,6 +6,7 @@ export function commission(w) {
   const s = {
     version:1, at:mooring(w,'harbour'), shore:'harbour', hullId:0, fleet:[0], parts:['oak','barb','mist'],
     slots:['oak','mist'], ranks:Object.fromEntries(Object.keys(SYSTEMS).map(id=>[id,0])),
+    mate:'bryn', trained:0, priorPorts:0, recruits:[],
     bank:12, cargo:0, wake:0, damage:[false,false,false], storm:false,
     miles:0, trip:1, chains:0, taken:[], sites:[], visits:['harbour'], kills:0, victories:0,
     losses:0, raid:null, battle:null, quarry:null, bounty:null, contracts:0,

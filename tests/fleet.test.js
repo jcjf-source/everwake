@@ -4,9 +4,11 @@ import { startAtHarbour } from '../tools/previewReach.js';
 import { createTurnSystem } from '../src/core/game.js';
 import { serializeGame,restoreGame } from '../src/systems/persistence.js';
 import { landPath, mooring } from '../src/world/seaChart.js';
-import { battleChoice } from '../tools/sim/policy.mjs';
+import { battleChoice, sceneChoice } from '../tools/sim/policy.mjs';
 import { plan } from '../tools/sim/naval.mjs';
-import { siteOrders } from '../src/systems/fleet.js';
+import { siteOrders, fleetOrders } from '../src/systems/fleet.js';
+import { drills, landingRules } from '../src/data/company.js';
+import { deckSize } from '../src/systems/deck.js';
 
 const initial=startAtHarbour('everwake');
 const snapshot=serializeGame(initial);
@@ -88,4 +90,34 @@ test('save rejects impossible water positions and forged unlocks or station slot
     Object.assign(data.zones.drownedReach.ship,patch);
     assert.equal(restoreGame(data,{makeWorld:()=>initial.world,inactiveZone:initial.inactiveZone}).ok,false);
   }
+});
+
+test('a first mate supports both arenas and earned drills change the same expedition deck',()=>{
+  const g=resume(snapshot);
+  order(g,'commission');
+  assert.equal(turns.perform(g,{type:'fleet',id:'mate.venn'}).ok,false);
+  order(g,'mate.edda');
+  assert.equal(landingRules(g.ship).attackBleed,2);
+  assert.equal(drills(g.ship),0);
+  assert.equal(turns.perform(g,{type:'fleet',id:'hone.slash'}).ok,false);
+  // A crew at an established outpost can spend one drill per four victories.
+  g.ship.kills=8;
+  order(g,'hone.slash');
+  assert.ok(g.player.deck.honed.includes('slash'));
+  const before=deckSize(g);
+  const cut=fleetOrders(g).find(o=>o.id.startsWith('cut.') && !o.disabled);
+  order(g,cut.id);
+  assert.equal(deckSize(g),before-1);
+  const restored=resume(serializeGame(g));
+  assert.equal(drills(restored.ship),0);
+  assert.equal(restored.ship.mate,'edda');
+  assert.deepEqual(restored.player.deck,g.player.deck);
+});
+
+test('restore a saved shore fight with distinct landing rules and resolve its loot',()=>{
+  const g=attack();
+  assert.equal(g.battle.rules().guardWard,2);
+  while (g.battle) perform(g,battleChoice(g));
+  while (g.scene) perform(g,sceneChoice(g));
+  assert.equal(resume(serializeGame(g)).ship.sites[0],'gulls.1');
 });

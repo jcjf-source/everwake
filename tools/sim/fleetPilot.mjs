@@ -1,0 +1,55 @@
+/** A one-round lookahead for campaign testing. Only compare displayed
+ * damage and the worst noise a cannon can make. Never read the powder roll
+ * or next turn's lanes. Keep the search small enough for whole voyages. */
+import { orders, issue, incoming } from '../../src/systems/naval.js';
+
+function budget(ship,id) {
+  const loud=['guns','mortar'].includes(id);
+  if (!loud && !['chain','echo','relic'].includes(id)) return 0;
+  return Math.max(3,(loud?45:21)+(ship.battle.rough?6:0)-2*ship.ranks.felt);
+}
+function branch(s,id,noise) {
+  const b=s.battle;
+  const copy={...s,damage:[...s.damage],battle:{...b,used:[...b.used],charges:{...b.charges}}};
+  issue(copy,id);
+  if (noise) copy.wake=s.wake+noise;
+  return copy;
+}
+function rank(s,initial,steps) {
+  const b=s.battle;
+  if (!b) return 2000+s.hull-s.wake*.07-steps*.1;
+  const {loss,harm}=incoming(s);
+  const faults=harm.filter(Boolean).length+s.damage.filter(Boolean).length;
+  return initial.battle.hp-b.hp+Math.min(3,b.crew)*1.2 + b.fire*2.5
+    + (s.hull-loss-initial.hull)*1.22 - faults*1.7 - s.wake*.067 - steps*.1
+    - (loss>=s.hull?1000:0);
+}
+function signature(s) {
+  const b=s.battle;
+  return b ? [s.hull,s.wake,s.damage.join(''),b.crew,b.hp,b.weak,b.pos,b.facing,b.targets.length,
+    b.guard,b.shifted,b.turned,b.fire,[...b.used].sort().join(':'),Object.values(b.charges).join('')].join('|') : 'win';
+}
+export function watch(ship,style='mixed') {
+  let best={s:ship,steps:[],score:-Infinity};
+  let beam=[best];
+  for(let i=0;i<11 && beam.length;i++) {
+    const next=new Map();
+    for(const {s,steps} of beam) {
+      for(const o of orders(s)) {
+        if (o.disabled || o.id==='end' || o.id==='flee') continue;
+        const noise=budget(s,o.id);
+        if (noise && (style==='quiet' || s.wake+noise>=100 || (s.wake>=55 && style==='mixed'))) continue;
+        const child=branch(s,o.id,noise);
+        const score=rank(child,ship,i+1);
+        const x={s:child,steps:steps.concat(o.id),score};
+        if (score>best.score) best=x;
+        if (!child.battle) continue;
+        const sig=signature(child);
+        if (!next.has(sig) || next.get(sig).score<score) next.set(sig,x);
+      }
+    }
+    if (!best.s.battle) break;
+    beam=Array.from(next.values()).sort((a,b)=>b.score-a.score).slice(0,10);
+  }
+  return best.steps.concat('end');
+}

@@ -223,10 +223,11 @@ export function battleRulesOf(game, foes = undefined) {
   const bg = backgroundRulesOf(game.player?.background);
   const terms = termRules(fightTermsOf(game, foes));
   const songs = songBattleRules(game);
+  const landing = game.ship?.raid && game.ship.mate ? game.world.shipping.landingRules(game.ship) : {};
   return Object.fromEntries(Object.keys(BATTLE_RULE_DEFAULTS).map((k) => {
     const v = relicRule(game, k);
-    if (typeof v === 'boolean') return [k, v || terms[k] === true];
-    return [k, typeof v === 'number' ? Math.min(MAX_RULE, v + gearRule(inv, k) + disciplineRule(game, k) + (terrain[k] ?? 0) + (bg[k] ?? 0) + (terms[k] ?? 0) + (songs[k] ?? 0)) : v];
+    if (typeof v === 'boolean') return [k, v || terms[k] === true || landing[k] === true];
+    return [k, typeof v === 'number' ? Math.min(MAX_RULE, v + gearRule(inv, k) + disciplineRule(game, k) + (terrain[k] ?? 0) + (bg[k] ?? 0) + (terms[k] ?? 0) + (songs[k] ?? 0) + (landing[k] ?? 0)) : v];
   }));
 }
 

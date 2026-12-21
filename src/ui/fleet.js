@@ -2,6 +2,8 @@ import { hexDistance, hexEquals } from '../world/hex.js';
 import { landPath, seaPath, port, cleared, availableMarks } from '../world/seaChart.js';
 import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
 import { HULLS, PARTS, hullOf, rangeOf } from '../data/shipyard.js';
+import { OFFICERS, officerAt, drills, mate, renown, landingRules } from '../data/company.js';
+import { deckSize } from '../systems/deck.js';
 import { fleetOrders, siteOrders, objective, atYard, progressIn, moored } from '../systems/fleet.js';
 import { FOES } from '../systems/naval.js';
 import { sailingChart } from '../render/sailingChart.js';
@@ -48,8 +50,10 @@ export function fleetPanel(dialog,options,show) {
           const guard=w.chart.marks.find(m=>m.id===p.id);
           const label=cleared(s,p.id) ? 'Repair dock' : !open ? 'Sealed' : need ? 'Four outposts needed'
             : s.taken.includes(p.id) ? 'Open beach' : FOES[guard.kind].name;
+          const ally=OFFICERS[officerAt(p.id)];
           return `<button data-dest="${p.id}" ${!open || need ? 'disabled':''}><strong>${flagship(p.id)?'◆ ':''}${p.name}</strong>
-            <small>${label} · ${hexDistance(s.at,p.landing.water)} away</small></button>`;
+            <small>${label} · ${hexDistance(s.at,p.landing.water)} away</small>
+            ${ally && !cleared(s,p.id) ? '<small>Recruit '+ally.name+'</small>' : ''}</button>`;
         }).join('')}</div>`;
     }).join('')+(s.chains===6&&!s.finished ? '<button data-mark="abyss">The Black Abyss · Leviathan</button>' : '');
   }
@@ -100,6 +104,25 @@ export function fleetPanel(dialog,options,show) {
     switch(mode) {
       case 'island': return land(menu);
       case 'ports': return targets();
+      case 'crew': {
+        const rank=renown(s), perks=landingRules(s);
+        return `<h3>Company · Rank ${rank}/6</h3>
+          <p>Every port secured and battle won at sea builds experience. Rank benefits all landing parties.</p>
+          <p>Start with ${perks.startWard} Ward · Guard +${perks.guardPlus} · Block +${perks.blockPlus} · Glow +${perks.glowStart} · Basic attack Burn ${perks.attackBurn}</p>
+          <div class="fleet-grid">${tab('hone','Hone cards · '+drills(s))}${tab('cut','Cut cards')}</div>
+          <div class="sea-title">Choose a first mate</div>
+          <div class="fleet-grid">${matching('mate').map(o=>{
+            const key=o.id.slice(5), person=OFFICERS[key];
+            return face(o,person.trade,person.sea+'<br>Ashore · '+person.land,key===mate(s)?'installed':'');
+          }).join('')}</div>`;
+      }
+      case 'hone': case 'cut':
+        return `<h3>${deckSize(game)} cards · ${drills(s)} drills</h3>
+          <p>Each new outpost and every fourth naval victory earns a drill.
+          ${mode==='hone'?'Spend one to hone every copy for this expedition. The improved effect is shown.':'Spend one to remove one copy from your expedition deck.'}</p>
+          <div class="fleet-grid">${tab('crew','Back to crew')}${mode==='hone'?tab('cut','Cut cards'):tab('hone','Hone cards')}</div>
+          <div class="sea-title">${mode==='hone'?'Hone a card':'Cut a card'}</div>
+          <div class="fleet-grid">${buttons(matching(mode)) || '<p>No eligible cards.</p>'}</div>`;
       case 'ships': return '<h3>Shipwright</h3><p>Owned hulls share upgrades. Changing hulls keeps the fittings that fit.</p><div class="fleet-grid">'+
         matching('hull').map((o,i)=>{
           const h=HULLS[i];
@@ -121,6 +144,8 @@ export function fleetPanel(dialog,options,show) {
         return `<h3>${hullOf(s).name}</h3><p>${hullOf(s).perk} · ${rangeOf(s)} hexes per leg</p>
           <div class="fleet-grid">${buttons(menu.filter(o=>['boss','cast','rest'].includes(o.id)))}
           ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Upgrade ship')}</div>
+          <div class="sea-title">First mate · ${OFFICERS[mate(s)].name}</div>
+          <p>${OFFICERS[mate(s)].sea} ${drills(s)>0 ? 'You have '+drills(s)+' crew drills.':''}</p>
           <div class="sea-title">On board</div>${s.slots.map(id=>'<p class="log-line"><b>'+PARTS[id].name+'</b> · '+PARTS[id].text+'</p>').join('')}
           <p>${SEAS[Math.min(5,s.chains)].lore}</p>`;
     }
@@ -130,17 +155,19 @@ export function fleetPanel(dialog,options,show) {
     const landOnly=s.shore && !yard;
     const tabs = !s.shore ? {deck:'Chart',ports:'Islands',log:'Log'}
       : landOnly ? {island:'Island',log:'Log'} :
-      {deck:'Dock',...(s.shore==='harbour'?{}:{island:'Island'}),ships:'Hulls',systems:'Systems',locker:'Fittings',pilots:'Pilots',bounties:'Bounties',log:'Log'};
-    if (!Object.hasOwn(tabs,mode) && !(mode==='view'&&!s.shore)) mode=landOnly?'island':'deck';
+      {deck:'Dock',...(s.shore==='harbour'?{}:{island:'Island'}),ships:'Hulls',systems:'Systems',locker:'Fittings',crew:'Crew',pilots:'Pilots',bounties:'Bounties',log:'Log'};
+    const training=yard && ['hone','cut'].includes(mode);
+    if (!Object.hasOwn(tabs,mode) && !training && !(mode==='view'&&!s.shore)) mode=landOnly?'island':'deck';
     dialog.dataset.page=s.battle ? 'fight' : mode;
     if (s.battle) return;
     const menu=fleetOrders(game);
     const mapUp=!s.shore && mode==='deck';
     dialog.classList.toggle('chart-open',mapUp);
     nav.innerHTML=Object.entries(tabs).map(([id,label])=>tab(id,label)).join('');
-    nav.querySelector('[data-tab="'+mode+'"]')?.setAttribute('aria-current','page');
+    nav.querySelector('[data-tab="'+(training?'crew':mode)+'"]')?.setAttribute('aria-current','page');
     const old=pages.scrollTop;
-    pages.innerHTML=ask ? `<h3>Confirm order</h3><p>${ask==='tow'?'Return home and forfeit all unbanked cargo?':'Begin a stronger tide? All island sites, contracts and encounters reset. Your ship and silver carry over.'}</p>
+    pages.innerHTML=ask ? `<h3>Confirm order</h3><p>${ask.startsWith('cut.')?'Spend a drill to remove one '+menu.find(o=>o.id===ask).label+' from your current deck?':
+      ask==='tow'?'Return home and forfeit all unbanked cargo?':'Begin a stronger tide? All island sites, contracts and encounters reset. Your ship and silver carry over.'}</p>
       <button data-confirm>Proceed</button> <button data-cancel>Cancel</button>` : content(menu);
     pages.scrollTop=old;
     get('.sea-sky').innerHTML=`<small>${s.shore ? 'In port' : s.storm || s.wake>=70?'Squall':'Fair wind'} · Tide ${s.season+1}</small>
@@ -172,7 +199,7 @@ export function fleetPanel(dialog,options,show) {
       return true;
     }
     if ('cancel' in d) { ask='';show();return true; }
-    if (['season','tow'].includes(d.order)) {ask=d.order;show();return true;}
+    if (['season','tow'].includes(d.order) || d.order?.startsWith('cut.')) {ask=d.order;show();return true;}
     if (s.battle) return false;
     const id='sail' in d?'sail':d.order??ask;
     ask='';

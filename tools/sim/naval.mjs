@@ -1,6 +1,6 @@
 /** Deterministic playtest policies. Plan one round using displayed hit & damage
  * previews. Never inspect a powder roll when comparing available shots. */
-import { FOES, engage, incoming, issue, orders, maxHull } from '../../src/systems/naval.js';
+import { engage, incoming, issue, orders, maxHull } from '../../src/systems/naval.js';
 
 const plans = [];
 for (const shift of [[],['left'],['right'],['left','left'],['right','right']]) {
@@ -61,7 +61,7 @@ export function trial(kind, seed, policy, upgrade = 'oak') {
 if (process.argv[1]?.endsWith('naval.mjs')) {
   const n = Number(process.argv[2] ?? 30);
   const rows = [];
-  for (const kind of Object.keys(FOES)) for (const policy of ['quiet','mixed','loud']) {
+  for (const kind of ['reef','corsair','eel','ghost','kraken']) for (const policy of ['quiet','mixed','loud']) {
     const all = Array.from({length:n},(_,i)=>trial(kind,i,policy));
     const count = name => all.filter(r=>r.outcome===name).length;
     const mean = key => (all.reduce((a,r)=>a+r[key],0)/n).toFixed(1);

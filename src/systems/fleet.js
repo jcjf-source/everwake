@@ -9,6 +9,8 @@ import { availableMarks, cleared, near, mooring, port, seaPath, unlocked } from 
 import { commission, yardOrders, refit, berthOrder as choice } from './shipyard.js';
 import { engageFleet, FOES, issue, orders, maxHull } from './naval.js';
 import { startBattle } from './battleFlow.js';
+import { companyOrders, crewCommand } from './company.js';
+import { OFFICERS, officerAt, recruited } from '../data/company.js';
 
 export const progressIn = (s,sea) => REGIONS[sea].filter(id=>cleared(s,id)).length;
 export const canDock = (s,id) => id==='harbour' || s.taken.includes(id);
@@ -64,7 +66,7 @@ export function fleetOrders(game) {
       list.push(choice('cast','Cast off','Explore by sea'));
       if (secure(s)) {
         list.push(choice('rest','Unload & repair',s.cargo+' cargo · Recover all'));
-        list.push(...yardOrders(s));
+        list.push(...yardOrders(s),...companyOrders(game));
         for (const id of s.visits) if (cleared(s,id) && id!==s.shore) {
           list.push(choice('passage.'+id,portName(id),'Pilot passage · Empty hold',!!s.cargo));
         }
@@ -242,7 +244,9 @@ function finishSite(game,t) {
     const pay=12+sea*5;
     s.bank+=pay;
     refuel(game);
-    s.note=portName(s.shore)+' secured. +'+pay+' silver and cargo banked. A new repair dock is open.';
+    const officer=OFFICERS[officerAt(s.shore)];
+    s.note=portName(s.shore)+' secured. +'+pay+' silver and cargo banked. New repair dock and crew drill.'
+      +(officer?' '+officer.name+' joins the crew.':'');
   } else {
     s.note=t.name+' taken. '+prize(s,4+sea)+'.';
     heal(game.player,6+(fitted(s,'doctor') ? 8 : 0));
@@ -264,6 +268,7 @@ function challenge(game,t) {
   const s=game.ship;
   if (!t.foes.length) { finishSite(game,t); return []; }
   s.raid=t.id;
+  s.mate??='bryn';
   const hosts=hexesInRange(game.player.position,3).filter(h=>!hexEquals(h,game.player.position)
     && game.world.tileAt(h)?.island===s.shore && game.world.isWalkable(h))
     .sort((a,b)=>hexDistance(a,t.at)-hexDistance(b,t.at));
@@ -300,7 +305,11 @@ export function fleetApply(game,a) {
   } else if (id==='boss') {
     engageAt(game,{id:'guardian',type:'boss',at:s.at,sea:s.chains,kind:SEAS[s.chains].guardian});
   } else if (id==='season') {
-    const carry={};
+    const carry={
+      recruits:Object.keys(OFFICERS).filter(k=>recruited(s,k)),
+      priorPorts:(s.priorPorts??0)+s.sites.filter(k=>k.endsWith('.3')).length,
+      mate:s.mate??'bryn', trained:s.trained??0,
+    };
     for (const k of ['fleet','hullId','slots','parts','ranks','bank','miles','kills','contracts','victories','losses']) carry[k]=s[k];
     Object.assign(s,commission(w),carry,{season:s.season+1});
     s.hull=maxHull(s);
@@ -326,7 +335,8 @@ export function fleetApply(game,a) {
         s.note='Fresh water and a quiet anchorage. Recover up to 12 hull.';
       }
     } else engageAt(game,m);
-  } else if (id!=='commission') refit(s,id);
+  } else if (/^(mate|hone|cut)\./.test(id)) crewCommand(game,id);
+  else if (id!=='commission') refit(s,id);
   if (!s.battle && !s.raid && id!=='sail') record(s);
   return {events};
 }

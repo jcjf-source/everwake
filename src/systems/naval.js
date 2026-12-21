@@ -46,10 +46,13 @@ function forecast(b, ship) {
   b.used = [];
   b.guard = 0;
   if (!ship?.ranks) return;
+  if (ship.mate==='venn') b.power=Math.max(1,b.power-1);
   if (fitted(ship,'net')) ship.damage[0] = false;
   b.crew = crewOf(ship);
   b.guard = ship.hullId === 4 ? 2 : 0;
   if (b.round === 1) {
+    if (ship.mate==='bryn') b.guard+=3;
+    if (ship.mate==='orra') b.crew+=2;
     if (fitted(ship,'star')) b.crew += 2;
     if (fitted(ship,'brace')) b.guard += 6;
     if (fitted(ship,'anchor')) { b.guard += 9; b.crew++; }
@@ -108,13 +111,14 @@ export function orders(ship) {
   const ranks = ship.ranks ?? {};
   const chain = fitted(ship,'salt') ? 7 : 2;
   const brace = 3+(ranks.struts ?? 0);
-  const pump = 2+(ranks.pump ?? 0);
+  const pump = 2+(ranks.pump ?? 0)+(ship.mate==='tamsin'?4:0);
   const tip = lanes(b)[2];
   const aligned = Math.abs(tip - b.enemy) <= 1;
   const direct = tip === b.weak;
   const spear = (direct ? 6 : 3) + Number(ship.upgrade === 'barb' || fitted(ship,'barb'))
-    + (ranks.point ?? 0) + (ship.hullId === 2 ? 3 : 0) + (direct && fitted(ship,'lens') ? 4 : 0);
-  const salvo = (3+(ranks.guns ?? 0)) * Math.max(0, 3 - Math.abs(b.pos - b.enemy)) + Number(Math.abs(b.weak - b.pos) <= 1);
+    + (ranks.point ?? 0) + (ship.hullId === 2 ? 3 : 0) + (direct && fitted(ship,'lens') ? 4 : 0)
+    + (direct && ship.mate==='edda' ? 3 : 0);
+  const salvo = (3+(ranks.guns ?? 0)+(ship.mate==='asha'?2:0)) * Math.max(0, 3 - Math.abs(b.pos - b.enemy)) + Number(Math.abs(b.weak - b.pos) <= 1);
   const once = id => b.used.includes(id);
   const move = ship.hullId === 1 && !b.shifted ? 0 : helm ? 2 : 1;
   const turn = [0,6].includes(ship.hullId) && !b.turned ? 0 : 1;
@@ -198,6 +202,7 @@ export function issue(ship, id) {
     if (id === 'turn') b.turned = true;
     if (id.startsWith('fix')) b.mended = true;
     if (id === 'spear' && fitted(ship,'siphon')) ship.wake = Math.max(0,ship.wake-7);
+    if (id === 'spear' && ship.mate==='holt') ship.hull=Math.min(maxHull(ship),ship.hull+2);
     if (order.charges) {
       b.charges[id]--;
       if (id === 'flare') b.weak = lanes(b)[2];
@@ -216,12 +221,12 @@ export function issue(ship, id) {
     if (id.startsWith('fix')) ship.damage[Number(id.at(-1))] = false;
     if (id === 'repair') {
       ship.damage.fill(false);
-      ship.hull = Math.min(maxHull(ship), ship.hull + 2 + (ship.ranks?.pump ?? 0));
+      ship.hull = Math.min(maxHull(ship), ship.hull + 2 + (ship.ranks?.pump ?? 0)+(ship.mate==='tamsin'?4:0));
     }
     if (['chain','guns','mortar','relic','echo'].includes(id)) {
       const roll = hashInts(b.seed, b.round, ++b.shots);
       ship.wake += Math.max(3, (['chain','echo','relic'].includes(id) ? 12 + roll % 10 : 27 + roll % 19)
-        + (b.rough ? 6 : 0) - (ship.upgrade === 'felt' ? 7 : (ship.ranks?.felt ?? 0)*2));
+        + (b.rough ? 6 : 0) - (ship.upgrade === 'felt' ? 7 : (ship.ranks?.felt ?? 0)*2) - (ship.mate==='fenn'?8:0));
       if (id === 'chain') b.targets = [];
     }
     if (order.hit || id === 'echo') {

@@ -3,6 +3,7 @@ import { hexEquals } from '../world/hex.js';
 import { port, mooring } from '../world/seaChart.js';
 import { HULLS, PARTS, SYSTEMS, MAX_RANK, capacity } from '../data/shipyard.js';
 import { FOES, maxHull } from './naval.js';
+import { OFFICERS, mate, recruited, drills } from '../data/company.js';
 
 const list = (a,ok,max=1000) => Array.isArray(a) && a.length<=max && a.every(ok) && new Set(a).size===a.length;
 const text = x => typeof x==='string' && x.length<800;
@@ -36,6 +37,9 @@ export function fleetFits(s,w,pos) {
   const sites = new Set(Object.values(w.chart.sites).flat().map(t=>t.id));
   if (!list(s.sites,k=>sites.has(k)) || !list(s.visits,id=>!!port(w,id))
       || !list(s.taken,id=>w.chart.marks.some(m=>m.id===id))) return false;
+  const officer=id=>text(id) && Object.hasOwn(OFFICERS,id);
+  if (!isInt(s.priorPorts??0,0,s.season*42) || !isInt(s.trained??0) || drills(s)<0
+    || !list(s.recruits??[],officer) || !officer(mate(s)) || !recruited(s,mate(s))) return false;
   if (s.bounty!==null && !w.chart.marks.some(m=>m.id===s.bounty && m.type==='hunt' && !s.taken.includes(m.id))) return false;
   if (s.shore===null) {
     if (!hexEquals(s.at,pos)) return false;

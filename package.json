@@ -20,6 +20,7 @@
     "check:voyage": "node tools/browser/check-voyage.mjs",
     "check:fleet": "node tools/browser/check-fleet.mjs",
     "sim:naval": "node tools/sim/naval.mjs",
+    "sim:fleet": "node tools/sim/fleet.mjs",
     "check:ruin": "node tools/browser/cave-walk.mjs \"\" desktop ruins",
     "perf": "node tools/browser/perf.mjs",
     "perf:cairn": "node tools/browser/perf-cairn.mjs",
