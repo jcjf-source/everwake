@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createReachWorld } from '../src/world/reach.js';
+import { command, course, hike, launch, voyageOrders } from '../src/systems/voyage.js';
+import { hexDistance } from '../src/world/hex.js';
+
+const w = createReachWorld('playtest');
+function act(s, ...ids) {
+  for (const id of ids) assert.ok(command(w, s, id), id + ' at ' + s.phase);
+}
+
+test('routes use navigable water between every pair of moorings and reach all sites on foot', () => {
+  for (const world of [w, createReachWorld('gales'), createReachWorld('everwake')]) {
+    for (const a of world.islands) {
+      for (const b of world.islands) if (a !== b) {
+        const path = course(world, a.id, b.id);
+        assert.deepEqual(path[0], a.landing.water);
+        assert.deepEqual(path.at(-1), b.landing.water);
+        assert.ok(path.every((h, i) => world.isSailable(h) && (!i || hexDistance(h, path[i-1]) === 1)));
+      }
+      if (a.id !== 'harbour') {
+        const path = hike(world, { port: a.id, foot: a.landing.land });
+        assert.ok(path.length > 1 && path.every(h => world.tileAt(h).island === a.id));
+      }
+    }
+  }
+});
+
+test('skiff to shore, salvage, return, bank cargo and replay without leaking trip state', () => {
+  const s = launch();
+  assert.equal(command(w, s, 'guns'), null);
+  act(s, 'barb', 'gulls', 'wreck');
+  assert.equal(s.cargo, 2);
+  s.battle.hp = 1;
+  act(s, 'guns', 'land', 'walk', 'take', 'walk');
+  assert.ok(!voyageOrders(w, s).some(o => o.id === 'gulls'));
+  act(s, 'harbour');
+  if (s.battle) {
+    s.battle.hp = 1;
+    if (s.battle.enemy < 3) act(s, 'turn');
+    act(s, 'spear');
+  }
+  assert.equal(s.phase, 'report');
+  assert.ok(s.bank >= 8);
+  act(s, 'again');
+  assert.deepEqual(s, { ...launch(), bank: s.bank, trip: 2 });
+});
+
+test('a close Wake draws pursuit, ditching cargo forfeits the crown, surviving with it wins', () => {
+  const s = launch();
+  act(s, 'oak', 'crown', 'quiet');
+  s.battle.hp = 1;
+  act(s, 'guns', 'land', 'walk', 'take', 'walk');
+  s.wake = 98;
+  act(s, 'harbour', 'guns');
+  const copy = structuredClone(s);
+  act(s, 'cut');
+  assert.equal(s.victories, 0);
+  assert.equal(s.bank, 0);
+  act(copy, 'dive');
+  assert.equal(copy.victories, 1);
+  assert.equal(copy.bank, 9);
+});
