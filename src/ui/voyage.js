@@ -1,10 +1,10 @@
-import { orders } from '../systems/naval.js';
+import { intentOf, intentText, phaseNames } from '../systems/navalIntents.js';
 import { capacity, crewOf } from '../data/shipyard.js';
 import { SEAS } from '../data/archipelago.js';
 import { fleetPanel } from './fleet.js';
 import { voyageView } from '../render/voyageView.js';
 import { launch, command, voyageOrders, island, approaches, hike, PORTS } from '../systems/voyage.js';
-import { STATIONS, DAMAGE, FOES, incoming, lanes, wakeWord, maxHull } from '../systems/naval.js';
+import { STATIONS, DAMAGE, FOES, incoming, lanes, wakeWord, maxHull, orders, cardsUsed } from '../systems/naval.js';
 import { hexToPixel, hexCorners, hexesInRange, hexKey } from '../world/hex.js';
 
 const memory = new Map();
@@ -41,17 +41,19 @@ function heading(world, s) {
 function deck(s) {
   const b = s.battle;
   const { harm } = incoming(s);
+  const intent=intentOf(b);
   return Array.from({ length: 7 }, (_, lane) => {
     const i = lanes(b).indexOf(lane);
     const danger = b.targets.includes(lane);
     const tag = s.damage[i] ? 'button' : 'span';
     const cost = s.damage[i] ? orders(s).find(o=>o.id==='fix'+i).cost : 0;
     const fix = s.damage[i] ? 'data-order="fix'+i+'" aria-label="Mend '+STATIONS[i]+' for '+cost+' crew" '+(cost>b.crew ? 'disabled' : '') : '';
-    const hit = i < 0 ? b.power : harm[i];
-    return `<${tag} ${fix} class="${danger ? 'danger' : ''} ${i >= 0 ? 'aboard' : ''}">
+    const marked=intent?.lane===lane;
+    const hit = (danger ? i < 0 ? b.power : harm[i] : 0) + (marked ? intent.hit??0 : 0);
+    return `<${tag} ${fix} class="${danger ? 'danger' : ''} ${i >= 0 ? 'aboard' : ''} ${marked?'marked':''}">
       ${i < 0 ? '' : '<strong>'+STATIONS[i]+'</strong>'}
       ${s.damage[i] ? '<em>'+DAMAGE[i]+'</em><u>Fix '+cost+'</u>' : ''}
-      ${danger ? '<b>'+(hit ? '↓ '+hit : 'Blocked')+'</b>' : i < 0 ? lane+1 : s.damage[i] ? '' : 'Safe'}
+      ${marked || danger ? '<b>'+(marked?'! ':'')+(hit ? '↓ '+hit : marked ? lane+1 : 'Blocked')+'</b>' : i < 0 ? lane+1 : s.damage[i] ? '' : 'Safe'}
     </${tag}>`;
   }).join('');
 }
@@ -110,11 +112,12 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
   dialog.innerHTML = `<header><div class="sea-stats"></div><button data-help>Guide</button><button data-close>Pause</button></header>
     <div class="sea-scene"><canvas></canvas><canvas></canvas><div class="sea-sky"></div><div class="sea-deck"></div></div>
     <footer><div class="sea-context"></div><p role="status"></p><div class="sea-orders"></div></footer>
-    <section hidden><h2>Skiff orders</h2>
+    <section hidden><h2>${options?'Captain’s orders':'Skiff orders'}</h2>
       ${options ? '<p>Cast off from a dock. Tap a destination or choose Islands to plot a course. Each press sails one leg. After breaking a blockade, go ashore, open Island and walk to a sentry. Return to Island to fight with your deck. Beat both sentries and the final guard to secure a repair dock.</p><p>Unload cargo for silver to buy hulls, upgrade systems and fit equipment. Secure four islands per sea, take the marked fortress and challenge its guardian from the dock. Use Log for export, rescue or the short skiff trial.</p>' : '<p>Bring the Sunken Crown back to Lantern Isle. Each landfall gives you a choice between treasure and repairs. Only cargo brought home scores.</p>'}
       <p>Spend four crew per round. Shift or turn to line up the bow with the gold diamond for a double hit. Broadside hits each overlapping lane. Each weapon fires once a round.</p>
       <p>Red lanes strike when you end the round. Brace absorbs three damage, starting at the helm. A snared helm doubles shift costs. Flooding shuts down guns and costs one hull each round. A broken bow stops harpoons.</p>
       <p>Tap a damaged station to mend it for one crew. Damage control clears all faults and restores two hull. Chain shot cancels the enemy salvo. Break off with four crew to escape empty-handed.</p>
+      ${options?'<p>Striped amber lanes carry a special attack through your guard. Slide clear, or hit the gold diamond with a harpoon to break the manoeuvre. Chain shot and fog stop only red fire. Bosses change formation at two thirds and one third health.</p><p>Play up to two fitting cards each round. Scroll the gold row to see more. Each charge lasts for this fight. Choose a first mate and hone or cut cards under Crew at a secure dock.</p>':''}
       <p>Powder stirs the Wake. At Close, expect pursuit. Another blast may call the Leviathan, even on a killing blow. Storms and deep water carry sound farther.</p>
       <button data-help>Back aboard</button></section>`;
   document.body.append(dialog);
@@ -137,11 +140,12 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     get('[role=status]').textContent = s.note;
     if (panel) {
       panel.render();
+      view.invalidate();
       get('.sea-deck').innerHTML='';
       if (!b) return;
     }
     const foe = fighting ? FOES[b.kind] : null;
-    const subtitle = fighting ? 'Round '+b.round+' · '+foe.attack+' · ◆ '+foe.weak
+    const subtitle = fighting ? 'Round '+b.round+' · '+(b.boss?phaseNames[b.phase??0]:foe.attack)+' · ◆ '+foe.weak
       : 'The Shattered Coast · '+(s.storm ? 'Squall' : 'Fair wind');
     get('.sea-sky').innerHTML = `<small>${subtitle}</small><h2>${heading(world,s)}</h2>`+
       (['walk','passage','route'].includes(s.phase) ? mapInset(world,s) : '');
@@ -149,17 +153,21 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     const menu = (panel?orders(s):voyageOrders(world,s)).filter(o=>!o.id.startsWith('fix'));
     const { loss, flood } = fighting ? incoming(s) : {};
     get('.sea-context').innerHTML = fighting
-      ? `<strong>Crew ${b.crew}/${crewOf(s)}</strong><span class="${loss ? 'alert' : ''}">${loss ? '−'+loss+' hull' : 'Hull safe'}${loss >= s.hull ? ' · Sinking' : flood ? ' · 1 leak' : b.guard ? ' · '+b.guard+' guard' : ''}</span>
+      ? `<strong>Crew ${b.crew}/${b.startCrew??crewOf(s)}</strong><span class="${loss ? 'alert' : ''}">${loss ? '−'+loss+' hull' : 'Hull safe'}${loss >= s.hull ? ' · Sinking' : flood ? ' · 1 leak' : b.guard ? ' · '+b.guard+' guard' : ''}</span>
          <button data-order="end">End round</button>`
-      : `<strong>Voyage ${s.trip}</strong><span>Banked ${s.bank} · Crowns ${s.victories}</span>`;
+      : panel ? '<strong>Breached</strong><span>Choose how to escape</span>'
+        : `<strong>Voyage ${s.trip}</strong><span>Banked ${s.bank} · Crowns ${s.victories}</span>`;
     get('[role=status]').textContent = s.note;
     if (fighting) {
       const warning = stage === 'Close' ? 'Powder risks a breach' : stage === 'Stirred' ? 'Something stirs below' : '';
       if (warning) get('[role=status]').insertAdjacentHTML('beforeend','<b class="sea-warning">'+warning+'</b>');
+      if (intentText(b)) get('[role=status]').insertAdjacentHTML('beforeend','<b class="sea-intent">'+intentText(b)+'</b>');
     }
     const cards=menu.filter(o=>o.charges!==undefined);
+    const scroll=get('.sea-cards')?.scrollLeft??0;
     get('.sea-orders').innerHTML = menu.filter(o=>o.id !== 'end' && o.charges===undefined).map(button).join('')+
-      (cards.length ? '<div class="sea-cards">'+cards.map(o=>button({...o,label:o.label+' ×'+o.charges})).join('')+'</div>' : '');
+      (cards.length ? '<div class="sea-cards"><span>Cards<br>'+cardsUsed(b)+'/2</span>'+cards.map(o=>button({...o,label:o.label+' ×'+o.charges})).join('')+'</div>' : '');
+    if (cards.length) get('.sea-cards').scrollLeft=scroll;
     get('.sea-orders').style.setProperty('--cols',Math.min(3,menu.length));
     get('[data-close]').textContent = ['dock','report'].includes(s.phase) ? 'Leave' : 'Pause';
   }
@@ -194,7 +202,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
       try { storage?.setItem(key,JSON.stringify(log)); } catch { /* still resumable until reload */ }
     }
     if (attack) {
-      sfx.play(({eel:'lightning',kraken:'lash',ghost:'arcane',reef:'roar',corsair:'heavy'})[attack]);
+      sfx.play(({eel:'lightning',kraken:'lash',ghost:'arcane',reef:'roar',siren:'arcane',hydra:'lash',leviathan:'roar'})[attack]??'heavy');
       sfx.play(lost ? 'heavyHurt' : 'guarded',270);
     } else sfx.play(sounds[id] ?? 'choose');
     if (id === 'guns') sfx.play('hammerFall',130);

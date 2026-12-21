@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { engageFleet, issue, maxHull, orders } from '../src/systems/naval.js';
+import { engageFleet, issue, maxHull, orders, incoming, lanes, FOES } from '../src/systems/naval.js';
+import { intentOf } from '../src/systems/navalIntents.js';
 import { SYSTEMS, PARTS, HULLS } from '../src/data/shipyard.js';
 import { ARCHIPELAGO, REGIONS } from '../src/data/archipelago.js';
 import { createReachWorld } from '../src/world/reach.js';
@@ -50,5 +51,59 @@ test('every active fitting has a legal activation and spends its charge',()=>{
     s.wake = 12;
     assert.ok(issue(s,p.id),p.id);
     assert.equal(b.charges[p.id],p.uses-1);
+  }
+});
+
+test('precise harpoons interrupt special attacks independently of red fire',()=>{
+  const s=ready(5,['mist']);
+  const b=engageFleet(s,'eel',4,1);
+  assert.equal(intentOf(b).name,'Live water');
+  issue(s,'mist');
+  assert.equal(incoming(s).loss,3);
+  const station=lanes(b).indexOf(b.mark);
+  const held=structuredClone(s);
+  issue(held,'end');
+  assert.ok(held.damage[station]);
+  assert.equal(held.hull,s.hull-3);
+  b.weak=lanes(b)[2];
+  b.enemy=3;
+  issue(s,'spear');
+  assert.equal(incoming(s).loss,0);
+  assert.equal(intentOf(b),null);
+  assert.equal(s.wake,0);
+});
+
+test('armour, the two-card limit and guardian transitions all update previews',()=>{
+  const s=ready(6,['patch','ward','ink']);
+  const b=engageFleet(s,'ironclad',9,2,true);
+  const shot=()=>orders(s).find(o=>o.id==='guns').hit;
+  const armoured=shot();
+  b.weak=lanes(b)[2];
+  issue(s,'spear');
+  assert.ok(shot()>armoured);
+  issue(s,'patch');
+  issue(s,'ward');
+  assert.equal(issue(s,'ink'),null);
+  b.hp=Math.floor(b.maxHp/2);
+  issue(s,'end');
+  assert.equal(b.phase,1);
+  assert.ok(issue(s,'ink'));
+  b.hp=1;
+  issue(s,'end');
+  assert.equal(b.phase,2);
+});
+
+test('every fleet hazard shows the same total loss as end of watch',()=>{
+  for(const kind of Object.keys(FOES)) for(let seed=0;seed<4;seed++) {
+    const s=ready(5,[]);
+    engageFleet(s,kind,seed,3,true);
+    for(let i=0;i<8;i++) {
+      s.hull=maxHull(s);
+      if (i%2) issue(s,'guard');
+      const {loss}=incoming(s);
+      const before=s.hull;
+      issue(s,'end');
+      assert.equal(s.hull,Math.max(0,before-loss),kind+' round '+i);
+    }
   }
 });

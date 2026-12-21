@@ -1,6 +1,7 @@
 import { createSea, HORIZON, buoyancy } from './voyageSea.js';
 import { shipArt, monsterArt, wash, cliffs, wreckArt } from './voyageArt.js';
 import { LANES, lanes } from '../systems/naval.js';
+import { intentOf } from '../systems/navalIntents.js';
 
 const { sin, cos, PI } = Math;
 const cap = x => Math.max(0,Math.min(1,x));
@@ -164,7 +165,7 @@ export function voyageView(water, art, s) {
       c.fill();
       c.restore();
       if (kind && !['corsair','ghost','ironclad','raider','queen','admiral'].includes(kind)) monsterArt(c,t,kind);
-      else shipArt(c,t,kind,!kind && s.hull < 9);
+      else shipArt(c,t,kind,!kind && (s.hull < 9 || s.damage.some(Boolean)),kind?null:s);
       wash(c,t,pace);
       c.restore();
     }
@@ -178,6 +179,7 @@ export function voyageView(water, art, s) {
       c.restore();
     }
     if (active) {
+      const stripe=intentOf(b)?.lane;
       for (let i=0;i<LANES;i++) {
         const l = x(i)-step*.5;
         if (b.targets.includes(i)) {
@@ -187,6 +189,16 @@ export function voyageView(water, art, s) {
           g.addColorStop(1,'#ff462a99');
           c.fillStyle = g;
           c.fillRect(l,h*.33,step,h*.67);
+        }
+        if (stripe===i) {
+          c.save();
+          c.beginPath();
+          c.rect(l,h*.35,step,h*.65);
+          c.clip();
+          c.fillStyle='#ffc24626';
+          c.fillRect(l,h*.35,step,h*.65);
+          for(let y=h*.35-step+(t*12)%20;y<h;y+=20) line(c,l,y+step,l+step,y,'#ffc45394',3);
+          c.restore();
         }
         line(c,l,h*.35,l,h,'#cae6e761',1);
       }
@@ -233,11 +245,12 @@ export function voyageView(water, art, s) {
   const resize = new ResizeObserver(invalidate);
   resize.observe(stage);
   return {
+    invalidate(){if (reduce) invalidate();},
     order(id) {
       const b = s.battle;
       if (b) {
         const shots = id === 'end' ? b.targets : id === 'spear' ? [lanes(b)[2]]
-          : id === 'guns' ? lanes(b) : id === 'chain' ? [b.enemy] : [];
+          : id === 'guns' ? lanes(b) : ['chain','ram','mortar','relic','sun','spark'].includes(id) ? [b.enemy] : [];
         if (shots.length) fx = { shots, at: performance.now(), returning: id === 'end',
           kind: id === 'end' ? b.kind : null, hot: id !== 'spear' };
       }

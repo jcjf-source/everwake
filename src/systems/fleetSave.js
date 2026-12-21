@@ -3,6 +3,7 @@ import { hexEquals } from '../world/hex.js';
 import { port, mooring } from '../world/seaChart.js';
 import { HULLS, PARTS, SYSTEMS, MAX_RANK, capacity } from '../data/shipyard.js';
 import { FOES, maxHull } from './naval.js';
+import { intentOK } from './navalIntents.js';
 import { OFFICERS, mate, recruited, drills } from '../data/company.js';
 
 const list = (a,ok,max=1000) => Array.isArray(a) && a.length<=max && a.every(ok) && new Set(a).size===a.length;
@@ -11,13 +12,14 @@ const lane = n => isInt(n,0,6);
 
 function battleOK(b,s,w) {
   if (!b) return b===null && s.quarry===null;
-  if (!isPlain(b) || !Object.hasOwn(FOES,b.kind) || !text(s.quarry)) return false;
+  if (!isPlain(b) || !Object.hasOwn(FOES,b.kind) || !text(s.quarry) || !intentOK(b)) return false;
   if (!['guardian','pursuit'].includes(s.quarry) && !w.chart.marks.some(m=>m.id===s.quarry && m.kind===b.kind)) return false;
   if ((s.quarry==='guardian')!==!!s.shore || (s.quarry==='guardian' && s.chains>=6)) return false;
   return isInt(b.seed) && isInt(b.hp,0,b.maxHp) && isInt(b.maxHp,1) && isInt(b.round,1)
     && isInt(b.pos,1,5) && isInt(b.enemy,1,5) && lane(b.weak) && Math.abs(b.weak-b.enemy)<=1
     && [1,-1].includes(b.facing) && isInt(b.crew,0,20) && isInt(b.guard) && isInt(b.power,1)
     && isInt(b.shots) && isInt(b.bonus) && isInt(b.fire,0,3) && list(b.targets,lane,7)
+    && isInt(b.startCrew??4,1,20) && isInt(b.boarded??0,0,1)
     && Array.isArray(b.used) && b.used.every(text) && isPlain(b.charges)
     && s.slots.every(id=>isInt(b.charges[id],0,PARTS[id].uses))
     && !!b.breach===(s.wake>=100) && (b.hp>0 || b.breach);

@@ -7,6 +7,7 @@ import { deckSize } from '../systems/deck.js';
 import { fleetOrders, siteOrders, objective, atYard, progressIn, moored } from '../systems/fleet.js';
 import { FOES } from '../systems/naval.js';
 import { sailingChart } from '../render/sailingChart.js';
+import { shipArt } from '../render/voyageArt.js';
 
 const buttons = (rows) => rows.map(o=>`<button data-order="${o.id}" ${o.disabled?'disabled':''}><strong>${o.label}</strong>
   <small>${o.hint}</small></button>`).join('');
@@ -30,6 +31,7 @@ export function fleetPanel(dialog,options,show) {
     <button data-zoom="0" aria-label="Centre on ship">Ship</button>
     <button data-zoom=".7" aria-label="Zoom out">−</button></div></div>`);
   const pages=get('.fleet-pages'), nav=get('.fleet-menu nav');
+  const scene=get('.sea-scene'),side=get('.fleet-menu');
   const map=sailingChart(get('.sea-map canvas'),game,select);
   function select(at,frame=false) {
     ask='';
@@ -81,21 +83,25 @@ export function fleetPanel(dialog,options,show) {
       <p>Progress stays in this tab. Export a save for another session. Import it through the game menu in a Reach preview.</p>
       ${s.reports.map(note=>'<p class="log-line">'+text(note)+'</p>').join('')}`;
   }
+  function courseButton() {
+    const distance=route?.length-1;
+    if (!(distance>0)) return '';
+    const next=w.islands.find(i=>hexEquals(i.landing.water,dest));
+    const mark=availableMarks(w,s).find(m=>hexEquals(m.at,dest));
+    const name=next?.name ?? (mark ? ({wreck:'Wreck',spring:'Shelter'})[mark.type]??FOES[mark.kind].name : w.terrainAt(dest).name);
+    return `<button class="sail-leg" data-sail>Sail ${Math.min(distance,rangeOf(s))} hexes <small>${name} · ${distance} left</small></button>`;
+  }
+  const contacts=menu=>menu.filter(o=>o.id==='land'||o.id.startsWith('mark.'));
   function sea(menu) {
     const here=w.islands.find(i=>hexEquals(i.landing.water,s.at));
-    const next=dest && w.islands.find(i=>hexEquals(i.landing.water,dest));
-    const mark=dest && availableMarks(w,s).find(m=>hexEquals(m.at,dest));
-    const name=next?.name ?? (mark ? FOES[mark.kind].name : dest && w.terrainAt(dest)?.name);
-    const distance=route?.length-1;
-    const leg=rangeOf(s);
-    const contact=menu.filter(o=>o.id==='land'||o.id.startsWith('mark.'));
-    const steer=distance>0 ? `<button class="sail-leg" data-sail> Sail ${Math.min(distance,leg)} hexes <small>${name} · ${distance} left</small></button>`:'';
+    const contact=contacts(menu);
+    const steer=courseButton();
     return `<h3>${here?.name ?? 'At sea'}</h3>
       <div class="fleet-grid">${buttons(contact)}${steer}
         ${!steer && !contact.length ? '<button data-tab="ports">Choose destination</button>':''}
         <button data-tab="view">Look to sea</button>
         ${buttons(menu.filter(o=>o.id==='kit'))}</div>
-      <p>${prompt || (distance>0 ? 'Gold marks the next leg. Patrols interrupt your course.' : 'Tap water or an island to plot a course. Drag to pan.')}</p>
+      <p>${prompt || (steer ? 'Gold marks the next leg. Patrols interrupt your course.' : 'Tap water or an island to plot a course. Drag to pan.')}</p>
       ${s.bounty ? '<button data-mark="'+s.bounty+'">Track bounty</button>' : ''}
       ${!s.kills ? '<button data-dest="gulls">Plot for Gull Rock</button>' : ''}`;
   }
@@ -126,7 +132,7 @@ export function fleetPanel(dialog,options,show) {
       case 'ships': return '<h3>Shipwright</h3><p>Owned hulls share upgrades. Changing hulls keeps the fittings that fit.</p><div class="fleet-grid">'+
         matching('hull').map((o,i)=>{
           const h=HULLS[i];
-          return face(o,h.health+' base hull · '+h.slots+' slots',h.perk,shipClass(s,i));
+          return face(o,h.health+' base hull · '+h.slots+' slots','<canvas width="330" height="202" aria-hidden="true"></canvas>'+h.perk,shipClass(s,i));
         }).join('')+'</div>';
       case 'systems': return '<h3>Permanent upgrades</h3><p>Each new rank improves every ship. Breaking chains unlocks higher ranks.</p><div class="fleet-grid">'+buttons(matching('raise'))+'</div>';
       case 'locker': return `<h3>Fittings · ${s.slots.length}/${hullOf(s).slots}</h3>
@@ -159,10 +165,12 @@ export function fleetPanel(dialog,options,show) {
     const training=yard && ['hone','cut'].includes(mode);
     if (!Object.hasOwn(tabs,mode) && !training && !(mode==='view'&&!s.shore)) mode=landOnly?'island':'deck';
     dialog.dataset.page=s.battle ? 'fight' : mode;
+    const mapUp=!s.shore && !s.battle && mode==='deck';
+    if (mapUp && scene.parentNode!==side) side.append(scene);
+    if (!mapUp && scene.parentNode!==dialog) dialog.insertBefore(scene,get('footer'));
+    dialog.classList.toggle('chart-open',mapUp);
     if (s.battle) return;
     const menu=fleetOrders(game);
-    const mapUp=!s.shore && mode==='deck';
-    dialog.classList.toggle('chart-open',mapUp);
     nav.innerHTML=Object.entries(tabs).map(([id,label])=>tab(id,label)).join('');
     nav.querySelector('[data-tab="'+(training?'crew':mode)+'"]')?.setAttribute('aria-current','page');
     const old=pages.scrollTop;
@@ -170,11 +178,17 @@ export function fleetPanel(dialog,options,show) {
       ask==='tow'?'Return home and forfeit all unbanked cargo?':'Begin a stronger tide? All island sites, contracts and encounters reset. Your ship and silver carry over.'}</p>
       <button data-confirm>Proceed</button> <button data-cancel>Cancel</button>` : content(menu);
     pages.scrollTop=old;
+    if (mode==='ships') pages.querySelectorAll('canvas').forEach((canvas,hullId)=>{
+      const c=canvas.getContext('2d');
+      c.translate(165,187);
+      shipArt(c,0,null,false,{hullId,ranks:s.ranks});
+    });
     get('.sea-sky').innerHTML=`<small>${s.shore ? 'In port' : s.storm || s.wake>=70?'Squall':'Fair wind'} · Tide ${s.season+1}</small>
       <h2>${s.shore?portName(s.shore):hullOf(s).name}</h2>`;
     get('.sea-context').innerHTML='<strong>'+s.bank+' silver</strong><span>'+objective(s)+'</span>';
-    get('.sea-orders').innerHTML=mode==='view' ? tab('deck','Back to chart') : '';
-    get('.sea-orders').style.setProperty('--cols',1);
+    const actions=get('.sea-orders');
+    actions.innerHTML=mode==='view' ? tab('deck','Back to chart')+courseButton()+buttons(contacts(menu)) : '';
+    actions.style.setProperty('--cols',Math.min(3,Math.max(1,actions.children.length)));
     if (mapUp) {
       map.set(route,zoomAfter);
       zoomAfter=false;

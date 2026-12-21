@@ -18,16 +18,17 @@ function branch(s,id,noise) {
 function rank(s,initial,steps) {
   const b=s.battle;
   if (!b) return 2000+s.hull-s.wake*.07-steps*.1;
-  const {loss,harm}=incoming(s);
+  const {loss,harm,danger}=incoming(s);
   const faults=harm.filter(Boolean).length+s.damage.filter(Boolean).length;
   return initial.battle.hp-b.hp+Math.min(3,b.crew)*1.2 + b.fire*2.5
     + (s.hull-loss-initial.hull)*1.22 - faults*1.7 - s.wake*.067 - steps*.1
-    - (loss>=s.hull?1000:0);
+    - (loss>=s.hull?1000:0) - (danger?.heal??0) - (danger?.fault?2:0)
+    - (danger?.noise??0)*.08 - (danger?.crew??0)*2;
 }
 function signature(s) {
   const b=s.battle;
   return b ? [s.hull,s.wake,s.damage.join(''),b.crew,b.hp,b.weak,b.pos,b.facing,b.targets.length,
-    b.guard,b.shifted,b.turned,b.fire,[...b.used].sort().join(':'),Object.values(b.charges).join('')].join('|') : 'win';
+    b.guard,b.shifted,b.turned,b.fire,b.interrupted,[...b.used].sort().join(':'),Object.values(b.charges).join('')].join('|') : 'win';
 }
 export function watch(ship,style='mixed') {
   let best={s:ship,steps:[],score:-Infinity};

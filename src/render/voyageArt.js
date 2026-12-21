@@ -21,7 +21,15 @@ function fade(c,y,h,top,bottom) {
   return g;
 }
 
-function rig(c,t,enemy,ghost) {
+const livery = [
+  ['#f3d79d','#ba7b48','#783d30'], ['#a7e1cc','#246c74','#074443'],
+  ['#fff1c9','#b47945','#8e3e29'], ['#c4cfec','#5a5988','#3c3761'],
+  ['#b75645','#492331','#f9be72'], ['#6fe0dc','#196077','#fff3b0'],
+  ['#fff4be','#db9858','#0c5f61'],
+];
+
+function rig(c,t,enemy,ghost,hull=0) {
+  const [shade,dark,seal]=livery[hull];
   paint(c,'M-103 -29 L-21 -163 L121 -29 M-18 -147 L-55 -22 M-19 -123 L-84 -23 M-19 -123 L43 -17',null,ink,1.5);
   paint(c,'M-21 -173 L-17 -24 M-82 -133 L50 -141 M-76 -49 L61 -52',null,ink,5);
   paint(c,'M-22 -170 L-18 -24 M-82 -135 L50 -143',null,brass,1);
@@ -30,33 +38,107 @@ function rig(c,t,enemy,ghost) {
   c.rotate(.08*sin(4*t));
   paint(c,'M0 0 Q-24 -9 -58 3 L-39 6 L-57 15 Q-28 6 0 14Z',enemy ? ink : '#b4362d',brass);
   c.restore();
-  const cloth = ghost ? '#6ccbbb' : enemy ? '#8a3332' : '#f3d79d';
-  paint(c,'M-16 -148 Q58 -60 116 -40 Q64 -30 46 -36 Z',fade(c,-138,-33,cloth,enemy ? '#362639' : '#b77d44'),ink,2);
+  const cloth = ghost ? '#6ccbbb' : enemy ? '#8a3332' : shade;
+  paint(c,'M-16 -148 Q58 -60 116 -40 Q64 -30 46 -36 Z',fade(c,-138,-33,cloth,enemy ? '#362639' : dark),ink,2);
   c.save();
   c.transform(1,0,.027*sin(3*t),1,0,0);
-  paint(c,'M-77 -132 L46 -140 Q75 -101 57 -53 Q4 -67 -75 -48 Q-52 -93 -77 -132Z',
-    fade(c,-140,-47,cloth,enemy ? '#261d28' : '#ba7b48'),ink,2);
+  const canvas=fade(c,-140,-47,cloth,enemy ? '#261d28' : dark);
+  if (hull===1) {
+    paint(c,'M-17 -151 Q-31 -112 -105 -44 Q-37 -64 28 -54 Z',canvas,ink,2);
+    paint(c,'M-18 -146 L-27 -60 M-14 -129 L7 -58 M-21 -133 L-74 -55',null,'#29685b78',1.5);
+    paint(c,'M-27 -93 Q-57 -75 -24 -67 Q-41 -80 -18 -95Z',seal);
+    c.restore();
+    return;
+  }
+  paint(c,'M-77 -132 L46 -140 Q75 -101 57 -53 Q4 -67 -75 -48 Q-52 -93 -77 -132Z',canvas,ink,2);
   paint(c,'M-76 -131 Q-14 -116 47 -139 Q70 -108 55 -63 Q62 -96 39 -128 Q-16 -112 -76 -131Z', '#fff4c854');
   paint(c,'M-66 -131 Q-41 -91 -62 -52 M32 -138 Q60 -95 44 -57 M-40 -134 Q-18 -96 -37 -56 M5 -137 Q26 -102 15 -57',null,'#2d1a253d',1.4);
-  paint(c,'M-7 -122 L-2 -98 L21 -92 L-2 -86 L-7 -65 L-13 -86 L-34 -92 L-13 -98Z',enemy ? '#ffb866' : '#783d30',bone);
+  paint(c,'M-7 -122 L-2 -98 L21 -92 L-2 -86 L-7 -65 L-13 -86 L-34 -92 L-13 -98Z',enemy ? '#ffb866' : seal,bone);
+  if (hull>=3) {
+    c.beginPath();
+    c.arc(-7,-92,22,0,2*PI);
+    c.strokeStyle=bone;
+    c.lineWidth=1.3;
+    c.stroke();
+  }
   dot(c,-7,-92,4,cloth);
   c.restore();
 }
 
-export function shipArt(c,t,kind,damaged) {
+function shipLight(c,x,y,t) {
+  const glow=c.createRadialGradient(x,y,1,x,y,20+3*sin(t*3+x));
+  glow.addColorStop(0,'#befff4');
+  glow.addColorStop(.25,'#46eeeec7');
+  glow.addColorStop(1,'#20ffe700');
+  dot(c,x,y,26,glow);
+  dot(c,x,y,3.5,bone);
+}
+
+function refits(c,t,hull,ranks,kind) {
+  if (hull>=4 || ranks?.keel || kind==='ironclad') {
+    const gold=hull===6;
+    paint(c,'M-125 -31 Q-2 6 116 -26 L104 -4 Q-11 9 -101 2Z',
+      fade(c,-25,4,gold?'#dfba6c':'#688287',gold?'#72512b':'#202c35'),ink,2);
+    for(let x=-92;x<=90;x+=17) {
+      const y=-8-x*x*.00085;
+      c.fillStyle=gold?'#673e2c':'#15232e';
+      c.fillRect(x,y,1,8);
+      dot(c,x+4,y+2,1.4,brass);
+    }
+    if ((ranks?.keel??0)>=3) paint(c,'M-115 -14 Q-8 10 110 -12',null,brass,2);
+  }
+  if (hull===2 || ranks?.point || kind==='raider') {
+    paint(c,'M82 -38L138 -64L142 -58L96 -36Z',ink,brass,1.5);
+    paint(c,'M121 -69L151 -76L133 -54L132 -62Z',hull===2?bone:'#bdccd2',ink,1.6);
+    dot(c,90,-38,5,ink);
+  }
+  if (hull>=3 || ranks?.guns || kind==='admiral' || kind==='ironclad') {
+    const n=Math.min(5,2+Math.floor((ranks?.guns??3)/2));
+    for(let i=0;i<n;i++) {
+      const x=(i-(n-1)/2)*24;
+      const y=-29-x*x*.001;
+      c.save();
+      c.translate(x,y);
+      c.rotate(-.17);
+      paint(c,'M-7 4L-5 -3L11 -4L11 1L4 3L4 7L-7 7Z',ink,brass,1);
+      c.restore();
+    }
+  }
+  if (ranks?.silks>=2) paint(c,'M-18 -169Q15 -161 43 -172L34 -166L43 -160Q14 -153 -18 -161Z','#afd8d7',ink);
+  if (hull>=5 || kind==='queen' || kind==='admiral') {
+    paint(c,'M-136 -73L-143 -95L-112 -85L-108 -68Z M97 -22 L146 -68 L135 -41 L152 -54 L115 -12Z',
+      hull===6?'#26897f':ink,brass,2);
+    for (let i=0;i<3;i++) shipLight(c,-134+i*9,-82+i*2,t);
+    shipLight(c,136,-51,t);
+  }
+  if (hull===6) {
+    paint(c,'M-134 -82Q-153 -122 -131 -140Q-142 -114 -120 -84Z M119 -40Q154 -104 120 -125Q140 -98 104 -43Z',brass,bone,2);
+    for(let i=0;i<6;i++) shipLight(c,-91+i*36,-11+(i%2)*2,t);
+  }
+}
+
+export function shipArt(c,t,kind,damaged,ship=null) {
+  const hull=ship?.hullId??0;
   const ghost = kind === 'ghost';
   const trim = ghost ? '#97ffe1' : brass;
-  if (kind) {
+  if (kind || hull>=2) {
     c.save();
     c.translate(-66,-8);
     c.scale(.61,.73);
-    rig(c,t,true,ghost);
+    rig(c,t,!!kind,ghost,hull);
     c.restore();
   }
-  rig(c,t,!!kind,ghost);
+  if (hull>=3 || kind==='admiral') {
+    c.save();
+    c.translate(70,-12);
+    c.scale(.57,.78);
+    rig(c,t,!!kind,ghost,hull);
+    c.restore();
+  }
+  rig(c,t,!!kind,ghost,hull);
   paint(c,'M76 -23 L151 -61 M-119 -53 L-108 -6 M-135 -8 L-119 -46',null,ink,5);
   paint(c,'M-141 -55 L-83 -47 L-69 -33 Q22 -20 117 -42 L138 -53 L104 -4 Q41 10 -101 2Z',
-    fade(c,-52,0,'#8d5036',ink),ink,4);
+    fade(c,-52,0,hull>=4 || kind==='ironclad' ? '#254c5a' : '#8d5036',ink),ink,4);
   paint(c,'M-140 -54 L-85 -46 L-71 -33 Q20 -18 116 -41 L138 -53 M-131 -40 Q-22 -1 123 -33',null,trim,3);
   paint(c,'M-122 -28 Q-26 2 115 -22 M-116 -18 Q-27 6 110 -12',null,'#ae6c42',1.2);
   for (let x=-75;x<90;x+=25) {
@@ -69,6 +151,7 @@ export function shipArt(c,t,kind,damaged) {
     c.fillStyle = ghost ? trim : '#ffc165';
     c.fillRect(x,-66,4,8);
   }
+  refits(c,t,hull,ship?.ranks,kind);
   if (damaged) {
     paint(c,'M-50 -28 L-23 -20 L-34 -15 L-18 1 L-42 -11 L-35 -17Z',ink,'#cf6347',2);
     for (let i=0;i<10;i++) {

@@ -13,6 +13,8 @@ import { maxHull } from '../../src/systems/naval.js';
 import { battleChoice, sceneChoice } from './policy.mjs';
 import { drills } from '../../src/data/company.js';
 import { watch } from './fleetPilot.mjs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { exportText } from '../../src/systems/saveSlot.js';
 
 const seed=process.argv[2]??'everwake';
 const full=process.argv.includes('all');
@@ -32,6 +34,11 @@ function checkpoint() {
   const data=serializeGame(game);
   const r=restoreGame(data,{makeWorld:()=>w,inactiveZone:game.inactiveZone});
   if (!r.ok) throw Error('Save failed at '+s.shore+' '+r.error);
+}
+function sample(name) {
+  if (!process.argv.includes('--samples')) return;
+  mkdirSync('shots/crew',{recursive:true});
+  writeFileSync('shots/crew/'+name+'.json',exportText(game));
 }
 function yard() {
   const tryOrder=id=>{if(can(id)) command(id);};
@@ -164,25 +171,30 @@ try {
     }
     const last=row.at(-1);
     secure(last);
+    if (i===1 || i===4) sample('dock-'+(i+1));
     if(full) patrol(i,last);
     for(let attempt=0;s.chains===i;attempt++) {
       if (attempt>3) throw Error('Could not defeat guardian '+i);
       arrive(last);
       command('boss');
       checkpoint();
+      if (!attempt) sample('guardian-'+(i+1));
       battle();
     }
     yard();
     console.log('Chain',s.chains,'broken',JSON.stringify(stats));
   }
   const boss=w.chart.marks.find(m=>m.type==='abyss');
+  sample('final-dock');
   for(let i=0;!s.finished;i++) {
     if (i>3) throw Error('The Leviathan survived');
     if (!sail(boss.at)) continue;
     command('mark.abyss');
+    if (i===0) sample('leviathan');
     battle();
   }
   checkpoint();
+  sample('epilogue');
   console.log('Leviathan slain.');
 } finally {
   console.log(JSON.stringify({seed,full,...stats,miles:s.miles,wins:s.kills,sites:s.sites.length,losses:s.losses,

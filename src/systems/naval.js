@@ -2,6 +2,7 @@
 import { hashInts } from '../core/rng.js';
 
 import { hullOf, PARTS, fitted, crewOf } from '../data/shipyard.js';
+import { prepareIntent, intentOf, strikePower } from './navalIntents.js';
 
 export const FOES = {
   reef: { name: 'Reefstalker', hp: 18, attack: 'Fangs', weak: 'Eye', pattern: [1, 2, 3], power: 2 },
@@ -37,7 +38,7 @@ function forecast(b, ship) {
   const spread = width === 2 ? [-1, 1] : width === 4 ? [-2, -1, 1, 2] : width === 3 ? [-1, 0, 1] : [0];
   b.targets = spread.map(d => b.pos + d).filter(inside);
   b.power = foe.power + Number(width === 1) + Math.floor((b.round-1)/6);
-  if (b.kind === 'kraken' && b.hp <= foe.hp/2) b.power++;
+  if (b.kind === 'kraken' && b.hp <= (b.maxHp??foe.hp)/2) b.power++;
   b.power += b.bonus ?? 0;
   if (b.kind === 'admiral' && b.round%4 === 0) b.power += 4;
   if (b.kind === 'leviathan' && b.hp < b.maxHp/2) b.power += 2;
@@ -59,9 +60,10 @@ function forecast(b, ship) {
   }
   b.shifted = b.turned = b.mended = false;
   if (b.kind === 'siren' && b.round%3 === 0) b.crew--;
-  if (b.kind === 'raider' && b.round%3 === 0) ship.damage[0] = true;
-  if (b.kind === 'ironclad' && b.round%3 === 2) ship.damage[1] = true;
-  if (b.kind === 'hydra' && b.round%2 === 0) b.hp = Math.min(b.maxHp,b.hp+4);
+  b.crew-=b.boarded??0;
+  b.startCrew=b.crew;
+  b.boarded=0;
+  prepareIntent(b,roll);
 }
 
 export function engage(kind, seed, rough = false) {
@@ -72,7 +74,7 @@ export function engage(kind, seed, rough = false) {
 
 export function engageFleet(ship, kind, seed, rank, boss = false) {
   const b = engage(kind,seed,ship.storm);
-  b.maxHp = b.hp = b.hp + rank*7 + (boss ? 14+rank*4 : 0);
+  b.maxHp = b.hp = b.hp + rank*10 + (boss ? 20+rank*6 : 0);
   b.bonus = Math.floor(rank*.68) + Number(boss);
   b.boss = boss;
   b.charges = Object.fromEntries(ship.slots.map(id=>[id,PARTS[id].uses]));
@@ -82,6 +84,7 @@ export function engageFleet(ship, kind, seed, rank, boss = false) {
   return b;
 }
 
+export const cardsUsed = b => b.used.filter(k=>PARTS[k]?.uses).length;
 function equipment(ship) {
   const b = ship.battle;
   const locked = {
@@ -92,9 +95,10 @@ function equipment(ship) {
   };
   return (ship.slots ?? []).filter(id=>PARTS[id].uses).map(id=>{
     const { name, cost, text } = PARTS[id];
-    const hit = {ram:9,mortar:18,relic:30,sun:24}[id];
-    return { id,label:name,cost,hit,hint:text,charges:b.charges[id],
-      disabled:!b.charges[id] || b.crew<cost || !!locked[id] };
+    const hit = {ram:9,mortar:strikePower(b,18),relic:30,sun:24}[id];
+    const spent=cardsUsed(b)>=2;
+    return { id,label:name,cost,hit,hint:spent?'Two cards played':id==='mortar'?hit+' hit · Thunderous':text,charges:b.charges[id],
+      disabled:spent || !b.charges[id] || b.crew<cost || !!locked[id] };
   });
 }
 
@@ -109,7 +113,7 @@ export function orders(ship) {
   const [helm, flood, bow] = ship.damage;
   const guns = flood && !fitted(ship,'chainmail');
   const ranks = ship.ranks ?? {};
-  const chain = fitted(ship,'salt') ? 7 : 2;
+  const chain = strikePower(b,fitted(ship,'salt') ? 7 : 2);
   const brace = 3+(ranks.struts ?? 0);
   const pump = 2+(ranks.pump ?? 0)+(ship.mate==='tamsin'?4:0);
   const tip = lanes(b)[2];
@@ -118,7 +122,7 @@ export function orders(ship) {
   const spear = (direct ? 6 : 3) + Number(ship.upgrade === 'barb' || fitted(ship,'barb'))
     + (ranks.point ?? 0) + (ship.hullId === 2 ? 3 : 0) + (direct && fitted(ship,'lens') ? 4 : 0)
     + (direct && ship.mate==='edda' ? 3 : 0);
-  const salvo = (3+(ranks.guns ?? 0)+(ship.mate==='asha'?2:0)) * Math.max(0, 3 - Math.abs(b.pos - b.enemy)) + Number(Math.abs(b.weak - b.pos) <= 1);
+  const salvo = strikePower(b,(3+(ranks.guns ?? 0)+(ship.mate==='asha'?2:0)) * Math.max(0,3-Math.abs(b.pos-b.enemy)) + Number(Math.abs(b.weak-b.pos)<=1));
   const once = id => b.used.includes(id);
   const move = ship.hullId === 1 && !b.shifted ? 0 : helm ? 2 : 1;
   const turn = [0,6].includes(ship.hullId) && !b.turned ? 0 : 1;
@@ -154,7 +158,9 @@ export function incoming(ship) {
     return b.power-absorbed;
   });
   const flood = Number(ship.damage[1]);
-  return { struck, harm, flood, loss: harm.reduce((a,b)=>a+b,flood) };
+  const intent=intentOf(b);
+  const danger=intent?.station>=0 ? intent : null;
+  return { struck, harm, flood, danger, loss: harm.reduce((a,b)=>a+b,flood)+(danger?.hit??0) };
 }
 
 // Mutates only a live ship, never on rejected input. Return the result for the voyage.
@@ -170,7 +176,7 @@ export function issue(ship, id) {
     if (b.breach) ship.wake = 45;
     report.outcome = 'escaped';
   } else if (id === 'end') {
-    const { harm, loss, flood } = incoming(ship);
+    const { harm, loss, flood, danger } = incoming(ship);
     ship.hull -= loss;
     const faults = [];
     harm.forEach((hit, i) => {
@@ -179,6 +185,13 @@ export function issue(ship, id) {
         faults.push(STATIONS[i] + ' ' + DAMAGE[i].toLowerCase());
       }
     });
+    if (danger) {
+      if (danger.fault) ship.damage[danger.station]=true;
+      if (danger.noise) ship.wake=Math.min(99,ship.wake+danger.noise);
+      if (danger.heal) b.hp=Math.min(b.maxHp,b.hp+danger.heal);
+      if (danger.crew) b.boarded=danger.crew;
+      faults.push(danger.name);
+    }
     report.text = [loss ? 'Lost ' + loss + ' hull' + (flood ? ' (1 leak)' : '') : 'Hull safe', ...faults].join(' · ');
     if (b.fire) {
       b.fire--;
@@ -203,6 +216,7 @@ export function issue(ship, id) {
     if (id.startsWith('fix')) b.mended = true;
     if (id === 'spear' && fitted(ship,'siphon')) ship.wake = Math.max(0,ship.wake-7);
     if (id === 'spear' && ship.mate==='holt') ship.hull=Math.min(maxHull(ship),ship.hull+2);
+    if (id === 'spear' && b.intent && lanes(b)[2]===b.weak) b.interrupted=true;
     if (order.charges) {
       b.charges[id]--;
       if (id === 'flare') b.weak = lanes(b)[2];

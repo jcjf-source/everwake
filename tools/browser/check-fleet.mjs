@@ -54,6 +54,11 @@ try {
   await shot('ports');
   await click('[data-dest=gulls]');
   await shot('course');
+  await tab('view');
+  await shot('sail');
+  await click('[data-sail]');
+  await tab('deck');
+  assert.ok((await data()).ship.course);
   await s.setViewport({...VIEWPORTS[2],dpr:1});
   await shot('phone');
   for(let i=0;i<12 && !(await data()).ship.battle;i++) await click('[data-sail]');
