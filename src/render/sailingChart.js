@@ -1,6 +1,7 @@
 import { hexToPixel, pixelToHex, hexCorners, hexDistance, hexEquals } from '../world/hex.js';
 import { availableMarks, cleared, unlocked, nextLeg } from '../world/seaChart.js';
 import { SEAS, regionOf, flagship } from '../data/archipelago.js';
+import { destination } from '../data/convoys.js';
 import { squallAt } from '../world/seaWeather.js';
 
 const fills = { tidal:'#387e80',coastal:'#20636d',kelp:'#195450',reef:'#af6253',open:'#164759',deep:'#103142',abyss:'#121a2c',
@@ -129,6 +130,10 @@ export function sailingChart(canvas, game, choose) {
       const colour=cleared(s,i.id) ? '#bdffdb' : unlocked(s,i.id) ? SEAS[regionOf(i.id)].colour : '#8796a1';
       if (low || !unlocked(s,i.id)) circle(p,4,colour,'#1c3441');
       if (!low) circle(dock,3,gold,'#132331');
+      if (s.convoy && destination(s.convoy)===i.id) {
+        circle(dock,17,'#46bfed41','#96ecff');
+        label('Tender',dock.x,dock.y+24,'#96ecff',12);
+      }
       const name=(flagship(i.id)?'◆ ':'')+i.name;
       if (low && i.id!=='harbour' && !flagship(i.id) && !hexEquals(path.at(-1)??s.at,i.landing.water)) continue;
       const y=p.y-(low ? 13 : 4);

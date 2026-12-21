@@ -16,6 +16,7 @@ import { LEGENDS, legendId } from '../../src/data/legends.js';
 import { bellStatus } from '../../src/systems/diving.js';
 import { watch } from './fleetPilot.mjs';
 import { seaPrize } from '../../src/systems/seaPrizes.js';
+import { destination, convoyStart } from '../../src/data/convoys.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { exportText } from '../../src/systems/saveSlot.js';
 
@@ -174,6 +175,27 @@ function secure(id) {
   yard();
   console.log(id,'·',s.kills,'sea',stats.fights,'shore',s.bank,'silver',hullOf(s).name,s.losses-before,'rescues');
 }
+function escort(sea) {
+  for (let attempts=0;s.delivered[sea]<3;attempts++) {
+    if (attempts>=8) throw Error('Convoy losses in sea '+sea+' · '+s.note);
+    arrive(convoyStart(sea));
+    if (!s.shore) continue;
+    command('escort.'+sea);
+    while (s.convoy) {
+      const dest=destination(s.convoy);
+      if (!sail(mooring(w,dest))) break;
+      command('defend');
+      checkpoint();
+      if (!sea && !s.convoy.stage && !s.convoy.rank) sample('escort');
+      battle();
+      if (s.shore) break;
+      command('land');
+    }
+    while (can('carve.'+sea)) command('carve.'+sea);
+    if (can('prow.'+sea)) command('prow.'+sea);
+    checkpoint();
+  }
+}
 function patrol(sea,id) {
   for (const m of w.chart.marks.filter(m=>m.sea===sea && m.port===id && m.type!=='guard')) {
     if (s.taken.includes(m.id)) continue;
@@ -237,6 +259,7 @@ try {
       battle();
     }
     yard();
+    if (full && !process.argv.includes('skip-escorts')) escort(i);
     console.log('Chain',s.chains,'broken',JSON.stringify(stats));
   }
   const boss=w.chart.marks.find(m=>m.type==='abyss');
@@ -266,5 +289,6 @@ try {
   console.log('Leviathan slain.');
 } finally {
   console.log(JSON.stringify({seed,full,...stats,miles:s.miles,wins:s.kills,sites:s.sites.length,losses:s.losses,
-    contracts:s.contracts,chains:s.chains,bank:s.bank,oaths:s.honours.length,hull:s.hullId,refits:s.refits,ranks:s.ranks,slots:s.slots,marks:s.taken.length}));
+    contracts:s.contracts,chains:s.chains,bank:s.bank,oaths:s.honours.length,hull:s.hullId,refits:s.refits,
+    escorts:s.delivered,carvings:s.carvings,ranks:s.ranks,slots:s.slots,marks:s.taken.length}));
 }

@@ -70,6 +70,12 @@
 #voyage [role=status] { margin: .5em 0 .78em; color: #e0e9e9; }
 .sea-warning { color: var(--gold); margin-inline-start: .7em; }
 .sea-intent { display:block; color:#ffe098; }
+.sea-tender { display:block; color:#85dcff; }
+#voyage .sea-deck .escort-lane { box-shadow:inset 0 0 0 2px #78d5ff; }
+#voyage .escort-lane strong:first-child { color:#9fe8ff; }
+#voyage .sea-cards [data-order=signal] { border-color:#91d6ed; background:linear-gradient(#165570,#183749); flex:0 0 144px; }
+.convoy-lead { display:grid; grid-template-columns:1fr auto; align-items:center; color:#99e8ff; gap:4px; margin-bottom:10px; }
+.convoy-lead button { grid-row:1/3; grid-column:2; max-width:155px; }
 #voyage .sea-deck .marked { border:2px solid #ffd070; color:#ffdf9e; background:#5f4016eb; }
 #voyage[data-wake=Close] .sea-warning { color: #ffab80; }
 #voyage:not(.fleet)[data-wake=Close] :is([data-order=guns],[data-order=chain]):enabled, #voyage.fleet .sea-orders button.at-risk:enabled {

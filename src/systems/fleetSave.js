@@ -10,6 +10,7 @@ import { LEGENDS, legendId, revealed } from '../data/legends.js';
 import { REGIONS, SEAS } from '../data/archipelago.js';
 import { bannerRank } from '../data/banners.js';
 import { earnedPrizes } from './seaPrizes.js';
+import { convoyFits } from './convoys.js';
 
 const list = (a,ok,max=1000) => Array.isArray(a) && a.length<=max && a.every(ok) && new Set(a).size===a.length;
 const text = x => typeof x==='string' && x.length<800;
@@ -18,7 +19,7 @@ const lane = n => isInt(n,0,6);
 function battleOK(b,s,w) {
   if (!b) return b===null && s.quarry===null;
   if (!isPlain(b) || !text(b.kind) || !Object.hasOwn(FOES,b.kind) || !text(s.quarry) || !intentOK(b)) return false;
-  if (!['guardian','pursuit'].includes(s.quarry)) {
+  if (!['guardian','pursuit','convoy'].includes(s.quarry)) {
     const m=w.chart.marks.find(m=>m.id===s.quarry);
     if (!m || s.taken.includes(m.id) || m.kind!==b.kind || m.sea>s.chains || ['spring','wreck'].includes(m.type)) return false;
     if (m.type==='legend' && !revealed(s,m.sea)) return false;
@@ -94,5 +95,5 @@ export function fleetFits(s,w,pos) {
     if (!hexEquals(s.at,pos)) return false;
   } else if (!port(w,s.shore) || !hexEquals(s.at,mooring(w,s.shore)) || w.islandAt(pos)?.id!==s.shore) return false;
   if (s.raid!==null && (s.battle || s.sites.includes(s.raid) || !w.chart.sites[s.shore]?.some(t=>t.id===s.raid && t.foes.length>0))) return false;
-  return battleOK(s.battle,s,w) && diveFits(w,s);
+  return battleOK(s.battle,s,w) && diveFits(w,s) && convoyFits(s,w);
 }

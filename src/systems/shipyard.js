@@ -12,6 +12,7 @@ export function commission(w) {
     banner:null, honours:[], sworn:[],
     refits:HULLS.map(()=>0), hullWins:HULLS.map(()=>0),
     berths:HULLS.map(()=>null), claimed:[],
+    delivered:BANNERS.map(()=>0),carvings:BANNERS.map(()=>0),prow:null,convoy:null,
     bank:12, cargo:0, wake:0, damage:[false,false,false], storm:false,
     miles:0, trip:1, chains:0, taken:[], sites:[], visits:['harbour'], kills:0, victories:0,
     losses:0, raid:null, battle:null, quarry:null, bounty:null, contracts:0,

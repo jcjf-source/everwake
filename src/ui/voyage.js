@@ -1,6 +1,7 @@
 import { intentOf, intentText, phaseName, heart } from '../systems/navalIntents.js';
 import { capacity, crewOf } from '../data/shipyard.js';
 import { SEAS } from '../data/archipelago.js';
+import { tenderHull } from '../data/convoys.js';
 import { legendFoe } from '../data/legends.js';
 import { fleetPanel } from './fleet.js';
 import { voyageView } from '../render/voyageView.js';
@@ -50,8 +51,10 @@ function deck(s) {
     const cost = s.damage[i] ? orders(s).find(o=>o.id==='fix'+i).cost : 0;
     const fix = s.damage[i] ? 'data-order="fix'+i+'" aria-label="Mend '+STATIONS[i]+' for '+cost+' crew" '+(cost>b.crew ? 'disabled' : '') : '';
     const marked=intent?.lane===lane;
+    const tender=b.escortLane===lane && !!s.convoy.hp;
     const hit = (danger ? i < 0 ? b.power : harm[i] : 0) + (marked ? intent.hit??0 : 0);
-    return `<${tag} ${fix} class="${danger ? 'danger' : ''} ${i >= 0 ? 'aboard' : ''} ${marked?'marked':''}">
+    return `<${tag} ${fix} class="${danger ? 'danger' : ''} ${i >= 0 ? 'aboard' : ''} ${marked?'marked':''} ${tender?'escort-lane':''}">
+      ${tender ? '<strong>Tender</strong>' : ''}
       ${i < 0 ? '' : '<strong>'+STATIONS[i]+'</strong>'}
       ${s.damage[i] ? '<em>'+DAMAGE[i]+'</em><u>Fix '+cost+'</u>' : ''}
       ${marked || danger ? '<b>'+(marked?'! ':'')+(hit ? '↓ '+hit : marked ? lane+1 : 'Blocked')+'</b>' : i < 0 ? lane+1 : s.damage[i] ? '' : 'Safe'}
@@ -119,6 +122,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
       <p>Red lanes strike when you end the round. Brace absorbs three damage, starting at the helm. A snared helm doubles shift costs. Flooding shuts down guns and costs one hull each round. A broken bow stops harpoons.</p>
       <p>Tap a damaged station to mend it for one crew. Damage control clears all faults and restores two hull. Chain shot cancels the enemy salvo. Break off with four crew to escape empty-handed.</p>
       ${options?'<p>Amber lanes carry a special attack through your guard. Slide clear, or hit the gold diamond with a harpoon to break the manoeuvre. Chain shot and fog stop only red fire. Guardians change formation at two thirds and one third health.</p><p>The Leviathan dives after each quarter of its health. Use the pause to repair before ending your round. In the last stage, aim for the heart. Orders marked ! can cost 10 hull against the Leviathan or trigger a breach in other battles.</p><p>Play up to two fitting cards each round. Scroll the gold row to see more. Charges refill each fight. Choose a first mate and hone or cut cards under Crew at a secure dock.</p>':''}
+      ${options?'<p>Visit Pilots after defeating a guardian to join convoys. Protect the blue lane with any station or spend one crew to signal the tender. Red fire and convoy attacks are independent. Bring the ship home for a figurehead.</p>':''}
       <p>Powder stirs the Wake. At Close, expect pursuit. Another blast may call the Leviathan, even on a killing blow. Storms and deep water carry sound farther.</p>
       <button data-help>Back aboard</button></section>`;
   document.body.append(dialog);
@@ -132,12 +136,15 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
   function show() {
     const b = s.battle;
     const fighting = b && !b.breach;
+    const escort = fighting && b.escortLane!=null;
     dialog.dataset.phase = options ? b?'battle':s.shore?'dock':'sailing' : s.phase;
     ambience.set({ weather: s.storm || s.wake >= 70 ? 'storm' : 'coast' });
     const stage = wakeWord(s.wake);
     dialog.dataset.wake = stage;
     get('.sea-stats').innerHTML = `<span class="${s.hull <= 6 ? 'alert' : ''}">Hull <b>${s.hull}/${maxHull(s)}</b></span>
-      <span>Cargo <b>${s.cargo}${options?"/"+capacity(s):""}${s.crown && s.cargo ? ' ♛' : ''}</b></span><span class="${s.wake >= 70 ? 'alert' : ''}">Wake <b>${stage}</b></span>`;
+      ${escort?'<span>Tender <b>'+s.convoy.hp+'/'+tenderHull(s.convoy)+'</b></span>':
+        '<span>Cargo <b>'+s.cargo+(options?'/'+capacity(s):'')+(s.crown && s.cargo ? ' ♛' : '')+'</b></span>'}
+      <span class="${s.wake >= 70 ? 'alert' : ''}">Wake <b>${stage}</b></span>`;
     get('[role=status]').textContent = s.note;
     if (panel) {
       panel.render();
@@ -152,7 +159,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
       (['walk','passage','route'].includes(s.phase) ? mapInset(world,s) : '');
     get('.sea-deck').innerHTML = fighting ? deck(s) : '';
     const menu = (panel?orders(s):voyageOrders(world,s)).filter(o=>!o.id.startsWith('fix'));
-    const { loss, flood, save } = fighting ? incoming(s) : {};
+    const { loss, flood, save, escortLoss } = fighting ? incoming(s) : {};
     get('.sea-context').innerHTML = fighting
       ? `<strong>Crew ${b.crew}/${b.startCrew??crewOf(s)}</strong><span class="${loss ? 'alert' : ''}">${loss ? '−'+loss+' hull' : 'Hull safe'}${save?' · Heartwood':loss >= s.hull ? ' · Sinking' : flood ? ' · 1 leak' : b.guard ? ' · '+b.guard+' guard' : ''}</span>
          <button data-order="end">End round</button>`
@@ -166,12 +173,19 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
         ? (s.hull<=10?'! May sink you · −10 hull':'! Shots risk −10 hull') : '! Shots risk a breach';
       if (warning) get('[role=status]').insertAdjacentHTML('beforeend','<b class="sea-warning">'+warning+'</b>');
       if (intentText(b)) get('[role=status]').insertAdjacentHTML('beforeend','<b class="sea-intent">'+intentText(b)+'</b>');
+      if (escort) {
+        const status=!s.convoy.hp?'The tender has turned back':escortLoss
+          ? 'Tender −'+escortLoss+' hull · Cover lane '+(b.escortLane+1)+' or signal':'Tender safe this round';
+        get('[role=status]').insertAdjacentHTML('beforeend','<b class="sea-tender">'+status+'</b>');
+      }
     }
     const cards=menu.filter(o=>o.charges!==undefined);
     const scroll=get('.sea-cards')?.scrollLeft??0;
-    get('.sea-orders').innerHTML = menu.filter(o=>o.id !== 'end' && o.charges===undefined).map(button).join('')+
-      (cards.length ? '<div class="sea-cards"><span>Cards<br>'+cardsUsed(b)+'/2</span>'+cards.map(o=>button({...o,label:o.label+' ×'+o.charges})).join('')+'</div>' : '');
-    if (cards.length) get('.sea-cards').scrollLeft=scroll;
+    const signal=menu.find(o=>o.escort);
+    const cardRow=cards.length?'<span>Cards<br>'+cardsUsed(b)+'/2</span>'+cards.map(o=>button({...o,label:o.label+' ×'+o.charges})).join(''):'';
+    get('.sea-orders').innerHTML = menu.filter(o=>o.id !== 'end' && o.charges===undefined && !o.escort).map(button).join('')+
+      (cards.length || signal ? '<div class="sea-cards">'+(signal?button(signal):'')+cardRow+'</div>' : '');
+    if (cards.length || signal) get('.sea-cards').scrollLeft=scroll;
     get('.sea-orders').style.setProperty('--cols',Math.min(3,menu.length));
     get('[data-close]').textContent = ['dock','report'].includes(s.phase) ? 'Leave' : 'Pause';
   }

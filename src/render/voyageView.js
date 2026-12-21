@@ -164,7 +164,7 @@ export function voyageView(water, art, s, world) {
       c.clearRect(0,0,w,h);
     } else fallback(c,w,h,t,storm);
     cliffs(c,w,h*HORIZON,t,storm>.6,!!b || sailing,region);
-    function vessel(px,v,span,kind,flip,pace) {
+    function vessel(px,v,span,kind,flip,pace,tender=false) {
       const { y, roll } = keel(px,v);
       c.save();
       c.translate(px,y);
@@ -178,6 +178,7 @@ export function voyageView(water, art, s, world) {
       c.fill();
       c.restore();
       if (kind && !['corsair','ghost','ironclad','raider','queen','admiral'].includes(kind)) monsterArt(c,t,kind,b?.phase);
+      else if (tender) shipArt(c,t,null,s.convoy.hp<6,{hullId:1,banner:2});
       else shipArt(c,t,kind,!kind && (s.hull < 9 || s.damage.some(Boolean)),kind?null:s);
       wash(c,t,pace);
       c.restore();
@@ -213,6 +214,12 @@ export function voyageView(water, art, s, world) {
           for(let y=h*.35-step+(t*12)%20;y<h;y+=20) line(c,l,y+step,l+step,y,'#ffc45394',3);
           c.restore();
         }
+        if (b.escortLane===i && s.convoy.hp) {
+          c.fillStyle='#61d5ff2c';
+          c.fillRect(l,h*.49,step,h*.51);
+          line(c,l,h*.49,l,h,'#92e5ff',2);
+          line(c,l+step,h*.49,l+step,h,'#92e5ff',2);
+        }
         line(c,l,h*.35,l,h,'#cae6e761',1);
       }
       line(c,x(6)+step*.5,h*.35,x(6)+step*.5,h,'#cae6e761',1);
@@ -242,6 +249,10 @@ export function voyageView(water, art, s, world) {
       c.fillRect(-4,-4,8,8);
       c.restore();
     } else if (b?.breach) vessel(w*.5,.5,Math.min(w*.98,980),'leviathan',1,0);
+    if (s.convoy?.hp && !b?.breach) {
+      if (active && b.escortLane!=null) vessel(x(b.escortLane),.608,step*.95,null,1,.1,true);
+      else if (!active) vessel(w*.805,.49,span*.43,null,s.heading??1,pace,true);
+    }
     vessel(x(pos),waterline,span,null,active ? b.facing : s.heading??1,pace);
     if (active) for (const lane of b.targets) {
       for (let j=0;j<2;j++) {

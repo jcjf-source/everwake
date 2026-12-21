@@ -16,6 +16,8 @@ import { diveOrders, diveAction } from './diving.js';
 import { STORIES, oathAt } from '../data/islandStories.js';
 import { BANNERS, sworn } from '../data/banners.js';
 import { prizeOrders, claimPrize, seaPrize } from './seaPrizes.js';
+import { pilotOrders, convoyOrders, pilotCommand, escortVictory } from './convoys.js';
+import { convoyStart, convoyFoe } from '../data/convoys.js';
 
 export const progressIn = (s,sea) => REGIONS[sea].filter(id=>cleared(s,id)).length;
 export const canDock = (s,id) => id==='harbour' || s.taken.includes(id);
@@ -72,12 +74,12 @@ export function fleetOrders(game) {
       list.push(choice('cast','Cast off','Explore by sea'));
       if (secure(s)) {
         list.push(choice('rest','Unload & repair',s.cargo+' cargo · Recover all'));
-        list.push(...yardOrders(s),...companyOrders(game));
-        for (const id of s.visits) if (cleared(s,id) && id!==s.shore) {
+        list.push(...yardOrders(s),...companyOrders(game),...pilotOrders(s));
+        for (const id of s.visits) if (!s.convoy && cleared(s,id) && id!==s.shore) {
           list.push(choice('passage.'+id,portName(id),'Pilot passage · Empty hold',!!s.cargo));
         }
         if (flagship(s.shore) && s.chains===sea) list.push(choice('boss',SEAS[sea].boss,'Challenge the guardian'));
-        if (home && s.finished) list.push(choice('season','Next tide','Reset encounters · Keep your fleet'));
+        if (home && s.finished && !s.convoy) list.push(choice('season','Next tide','Reset encounters · Keep your fleet'));
         const hunts=availableMarks(w,s).filter(m=>m.type==='hunt');
         for (const m of hunts) if (s.bounty!==m.id) list.push(choice('bounty.'+m.id,FOES[m.kind].name,portName(m.port)+' · '+(9+m.sea*4)+' silver'));
       }
@@ -102,7 +104,7 @@ export function fleetOrders(game) {
     }
   }
   if (s.shore!=='harbour') list.push(choice('tow','Call for a tow','Lose cargo · Lantern Isle'));
-  list.push(...prizeOrders(s));
+  list.push(...prizeOrders(s),...convoyOrders(w,s));
   return list;
 }
 
@@ -143,6 +145,10 @@ function rescue(game,reason,keep=false) {
   const s=game.ship;
   if (!keep) s.cargo=0;
   s.quarry=s.raid=s.battle=null;
+  if (s.convoy) {
+    s.convoy=null;
+    reason+=' Convoy turned back.';
+  }
   s.losses++;
   relocate(game,'harbour');
   refuel(game);
@@ -151,10 +157,11 @@ function rescue(game,reason,keep=false) {
 
 function engageAt(game,m) {
   const {world:w,ship:s}=game;
-  const boss=['boss','abyss','legend'].includes(m.type);
+  const boss=['boss','abyss','legend'].includes(m.type) || (m.type==='convoy' && s.convoy.rank===2 && s.convoy.stage===3);
   const roll=hashInts(w.seedNumber,m.at.q,m.at.r,s.trip+s.kills);
   s.quarry=m.id;
-  engageFleet(s,m.kind,roll,seaLevel(s,m.sea),boss);
+  const rank=seaLevel(s,m.sea)+(m.type==='convoy'?s.convoy.rank:0);
+  engageFleet(s,m.kind,roll,rank,boss);
   s.note=(m.type==='boss' ? SEAS[m.sea].boss : legendFoe(s)??FOES[m.kind].name)+' closes in. Red lanes strike at round end.';
 }
 
@@ -172,7 +179,9 @@ function resolveSea(game,id) {
   }
   s.kills++;
   (s.hullWins??=HULLS.map(()=>0))[s.hullId]++;
-  if (key==='guardian') {
+  if (key==='convoy') {
+    escortVictory(s);
+  } else if (key==='guardian') {
     const sea=SEAS[s.chains];
     const pay=35+s.chains*20;
     s.chains++;
@@ -313,6 +322,12 @@ export function fleetApply(game,a) {
   if (s.battle) resolveSea(game,id);
   else if (s.dive) diveAction(w,s,id);
   else if (id.startsWith('claim.')) claimPrize(s,id);
+  else if (id==='defend') engageAt(game,{id:'convoy',type:'convoy',at:s.at,sea:s.convoy.sea,kind:convoyFoe(s.convoy)});
+  else if (id.startsWith('escort.')) {
+    relocate(game,convoyStart(+id.split('.')[1]));
+    refuel(game);
+    pilotCommand(s,id);
+  } else if (id==='abandon' || /^(prow|carve)\./.test(id)) pilotCommand(s,id);
   else if (id==='sail') sail(game,a.to);
   else if (id==='rig') {
     s.quiet=!s.quiet;
@@ -347,6 +362,7 @@ export function fleetApply(game,a) {
       banner:s.banner??null, honours:s.honours??[],
       refits:s.refits??HULLS.map(()=>0), hullWins:s.hullWins??HULLS.map(()=>0),
       berths:s.berths??HULLS.map(()=>null),
+      delivered:s.delivered,carvings:s.carvings,prow:s.prow,convoy:null,
     };
     for (const k of ['fleet','hullId','slots','parts','ranks','bank','miles','kills','contracts','victories','losses']) carry[k]=s[k];
     Object.assign(s,commission(w),carry,{season:s.season+1});

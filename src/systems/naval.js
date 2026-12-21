@@ -4,6 +4,7 @@ import { hashInts } from '../core/rng.js';
 import { hullOf, PARTS, fitted, crewOf, chargeLimit } from '../data/shipyard.js';
 import { prepareIntent, intentOf, strikePower, boundary, submerged, heart } from './navalIntents.js';
 import { colours } from '../data/banners.js';
+import { prowRank, convoyDamage } from '../data/convoys.js';
 
 export const FOES = {
   reef: { name: 'Reefstalker', hp: 18, attack: 'Fangs', weak: 'Eye', pattern: [1, 2, 3], power: 2 },
@@ -72,6 +73,8 @@ function forecast(b, ship) {
   b.shifted = b.turned = b.mended = false;
   if (b.kind === 'siren' && b.round%3 === 0) b.crew--;
   if (b.round<=colours(ship,5)) b.crew++;
+  if (ship.hull*2<maxHull(ship)) b.crew+=prowRank(ship,5);
+  if (ship.quarry==='convoy') b.escortLane=(roll>>>9)%LANES;
   b.crew-=b.boarded??0;
   b.startCrew=b.crew;
   b.boarded=0;
@@ -134,7 +137,9 @@ export function orders(ship) {
   const spear = (direct ? 6 : 3) + Number(ship.upgrade === 'barb' || fitted(ship,'barb'))
     + (ranks.point ?? 0) + (ship.hullId === 2 ? 3 : 0) + (direct && fitted(ship,'lens') ? 4 : 0)
     + (direct && ship.mate==='edda' ? 3 : 0) + (direct && heart(b)?12:0);
-  const salvo = strikePower(b,(3+(ranks.guns ?? 0)+(ship.mate==='asha'?2:0)) * Math.max(0,3-Math.abs(b.pos-b.enemy)) + Number(Math.abs(b.weak-b.pos)<=1));
+  const overlap=Math.max(0,3-Math.abs(b.pos-b.enemy));
+  const followUp=overlap && b.used.includes('spear') ? 3*prowRank(ship,3) : 0;
+  const salvo = strikePower(b,(3+(ranks.guns ?? 0)+(ship.mate==='asha'?2:0))*overlap + Number(Math.abs(b.weak-b.pos)<=1)+followUp);
   const once = id => b.used.includes(id);
   const move = ship.hullId === 1 && !b.shifted ? 0 : helm ? 2 : 1;
   const turn = [0,6].includes(ship.hullId) && !b.turned ? 0 : 1;
@@ -157,6 +162,11 @@ export function orders(ship) {
     return { id, label, cost, hit, hint: spent ? 'Used' : hint,
       disabled: !!blocked || spent || cost > b.crew };
   }).concat(equipment(ship));
+  if (b.escortLane!=null && ship.convoy.hp) {
+    const signalled=once('signal');
+    menu.push({id:'signal',label:'Signal tender',cost:1,escort:true,disabled:signalled || b.crew<1,
+      hint:signalled?'Covered':'Keep safe this round'});
+  }
   if (boundary(b)) for(const o of menu) {
     if (submerged(b) && (o.hit || ['spark','flare','hook'].includes(o.id))) {
       o.disabled=true;
@@ -191,7 +201,9 @@ export function incoming(ship) {
   const danger=intent?.station>=0 ? intent : null;
   const loss=harm.reduce((a,b)=>a+b,flood)+(danger?.hit??0);
   const save=loss>=ship.hull && fitted(ship,'ribs') && !b.saved;
-  return { struck, harm, flood, danger, save, loss:save?ship.hull-1:loss };
+  const exposed=b.escortLane!=null && !lanes(b).includes(b.escortLane) && !b.used.includes('signal');
+  const escortLoss=exposed?Math.min(ship.convoy.hp,convoyDamage(ship.convoy)):0;
+  return { struck, harm, flood, danger, save, loss:save?ship.hull-1:loss, escortLoss };
 }
 
 // Mutates only a live ship, never on rejected input. Return the result for the voyage.
@@ -207,9 +219,13 @@ export function issue(ship, id) {
     if (b.breach) ship.wake = 45;
     report.outcome = 'escaped';
   } else if (id === 'end') {
-    const { harm, loss, flood, danger, save } = incoming(ship);
+    const { harm, loss, flood, danger, save, escortLoss } = incoming(ship);
     ship.hull -= loss;
     const faults = [];
+    if (escortLoss) {
+      ship.convoy.hp-=escortLoss;
+      faults.push(ship.convoy.hp?'Tender −'+escortLoss:'Tender lost');
+    }
     if (save) {b.saved=true;faults.push('Heartwood held');}
     harm.forEach((hit, i) => {
       if (hit) {
@@ -243,17 +259,19 @@ export function issue(ship, id) {
     if (id === 'turn') b.facing *= -1;
     if (id === 'guard') b.guard += 3+(ship.ranks?.struts ?? 0);
     if (id==='guard' && colours(ship,4)) ship.hull=Math.min(maxHull(ship),ship.hull+colours(ship,4));
-    if (id==='spear' && lanes(b)[2]===b.weak) b.guard+=colours(ship,2)*2;
+    if (id==='guard') ship.wake=Math.max(0,ship.wake-5*prowRank(ship,2));
+    if (id==='spear' && lanes(b)[2]===b.weak) b.guard+=(colours(ship,2)+prowRank(ship,0))*2;
     if (id==='guns' && !b.lit && colours(ship,3)) {
       b.lit=true;
       b.fire=Math.max(b.fire,colours(ship,3));
     }
     if (id === 'left' || id === 'right') {
       if (fitted(ship,'spring') && !b.shifted) b.guard++;
+      if (!b.shifted && prowRank(ship,4)) ship.hull=Math.min(maxHull(ship),ship.hull+prowRank(ship,4));
       b.shifted = true;
     }
     if (id === 'turn') b.turned = true;
-    if (id.startsWith('fix')) b.mended = true;
+    if (id.startsWith('fix')) { b.mended = true; b.guard+=2*prowRank(ship,1); }
     if (id === 'spear' && fitted(ship,'siphon')) ship.wake = Math.max(0,ship.wake-7);
     if (id === 'spear' && ship.mate==='holt') ship.hull=Math.min(maxHull(ship),ship.hull+2);
     if (id === 'spear' && b.intent && lanes(b)[2]===b.weak) b.interrupted=true;
