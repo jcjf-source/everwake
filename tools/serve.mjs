@@ -5,6 +5,8 @@
  *
  * Usage: node tools/serve.mjs [port]   (default 8080, or $PORT)
  *
+ * EVERWAKE_SITE=folder serves that folder instead: a built site (build-site.mjs).
+ *
  * /tools/ lists every page under tools/ (benches, galleries, mockups): see pages.mjs.
  */
 import { createServer } from 'node:http';
@@ -13,7 +15,7 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findPages, pagesHtml } from './pages.mjs';
 
-const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const ROOT = resolve(process.env.EVERWAKE_SITE || fileURLToPath(new URL('..', import.meta.url)));
 const PORT = Number(process.argv[2] || process.env.PORT || 8080);
 
 export const MIME_TYPES = {

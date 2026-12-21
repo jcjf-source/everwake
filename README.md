@@ -19,7 +19,7 @@ The game saves after every turn. The Menu shows the world seed, makes a new worl
 ## Tech
 
 - Plain HTML, CSS, and JavaScript (ES modules) with Canvas 2D, and WebGL (three.js, vendored in `src/vendor/`) for the main map's terrain.
-- No framework, no build step, no runtime dependencies.
+- No framework, no runtime dependencies, and no build step to work on it. (Only the deployed site is built: its code and stylesheets are joined into one file each.)
 - Static files only, so it can be hosted on GitHub Pages.
 
 ## Run locally
@@ -56,6 +56,7 @@ This runs the unit tests in `tests/` with Node's built-in test runner (`node --t
 ```sh
 npm run check:browser        # smoke check on six desktop, phone and foldable viewports
 node tools/browser/check-world.mjs shots
+npm ci --ignore-scripts && npm run build && npm run check:site   # the site as it is deployed, built in _site/ and opened
 npm run check:loading        # files that fail with a 503 while the game loads
 npm run check:events         # the event panel and a ruins scene
 npm run check:descent        # finish the Warden fight, take the stair and return from the overlook
@@ -114,6 +115,7 @@ src/ui/               Panels and HUD, and the text for everything shown (one *Te
 src/audio/            Music, ambience and sound effects
 src/vendor/           three.js (vendored)
 tests/                Unit tests (node --test)
+tools/build-site.mjs  Joins the code and stylesheets for the deployed site (esbuild, the one dev dependency)
 tools/serve.mjs       Zero-dependency local dev server
 tools/browser/        Headless-Chrome checks, screenshots and the frame-time benchmark (CDP)
 tools/sim/            Simulation bots for balance

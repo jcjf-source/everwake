@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Fewer files to load
+
+- The deployed site sends the game's code as one file and its stylesheets as another, in place of over 300 modules and 24 stylesheets, so there is far less for the host to drop. Working on the game is unchanged: no build step, and `npm test` still needs nothing installed.
+
 ### Loading recovers from a dropped file
 
 - When the host fails to send one of the game's code files, the loading screen says so and reloads the page by itself, up to twice, then offers **Try again**. Before, a failed file could stop the game from starting, and some left the loading screen waiting for ever. A stylesheet that fails is fetched again without a reload.
