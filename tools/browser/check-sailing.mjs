@@ -70,11 +70,13 @@ try {
   assert.equal((await ship()).quiet,true);
   await shot('quiet');
   await click('#home-estimate');
-  await click(cancel);
   await tap(2,-1);
   assert.match(await s.ev("document.querySelector('#selection-readout').innerText"),/Coral reef/);
   assert.equal((await ship()).miles,0);
+  await plotted();
+  assert.match(await compass(),/Gull Rock/);
   await shot('reef');
+  await click(cancel);
   await tap(1);
   await s.wait(760);
   await shot('step');
@@ -124,6 +126,37 @@ try {
   await click(cancel);
   assert.equal((await ship()).course,null);
   assert.equal((await ship()).miles,turned.miles);
+  // Hit the visible hull during the glide, away from the mast's next
+  // saved position. Leaving the tab must pause the resumed passage.
+  await s.ev("sessionStorage.setItem('everwake.save',"+JSON.stringify(launch)+")");
+  await reload();
+  await click(dial);
+  await click(dial);
+  await sailing();
+  await s.wait(360);
+  await s.tap(size.w/2+32,size.h/2-16,false);
+  await plotted();
+  const paused=await ship();
+  assert.ok(paused.miles>0 && paused.course);
+  assert.match(await compass(),/Gull Rock/);
+  await click(dial);
+  await sailing();
+  const other=await s.send('Target.createTarget',{url:'about:blank'});
+  try {
+    await wait("document.hidden && !document.querySelector('.hud-button--stop-sail')");
+    const hidden=await ship();
+    assert.ok(hidden.miles>paused.miles && hidden.course);
+    await s.wait(960);
+    assert.deepEqual(await ship(),hidden);
+  } finally {
+    await s.send('Target.closeTarget',{targetId:other.result.targetId});
+    await s.send('Page.bringToFront');
+  }
+  await plotted();
+  await s.send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});
+  await s.send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape'});
+  await wait("!document.querySelector('.hud-button--sail-route')");
+  assert.equal((await ship()).course,null);
   // Start from an actual launch save on each rendering path. Exercise
   // real touch dispatch, including the landscape control layout.
   for (const [view,screen] of [['',2],['?view=tilt',3],['?view=flat',2]]) {
@@ -153,7 +186,7 @@ try {
     assert.equal((await ship()).miles,2);
   }
   assert.deepEqual(s.logs.filter(l=>/^(EXC|error|LOG error)/.test(l)),[]);
-  console.log('Cast off, helm, reef, redirect, quiet, reload, compass, touch landings and reboarding passed across WebGL, tilt and flat.');
+  console.log('Cast off, helm, reef, redirect, quiet, reload, hull tap, tab pause, compass, touch landings and reboarding passed across WebGL, tilt and flat.');
 } catch(e) {
   console.log(await s.ev('document.body.innerText.slice(-840)'));
   await shot('error');

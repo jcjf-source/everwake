@@ -154,6 +154,14 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     if (action.kind==='stop') return;
     if (action.kind==='orders') { showFleet();return; }
     if (action.kind==='land') { choose('land');return; }
+    if (action.kind==='blocked') {
+      // A bad heading stops the ship. Keep the previous course available
+      // for the same one-tap resume as a deliberate stop or a reload.
+      ui.noWay=action.at;
+      say(action.message);
+      refresh();
+      return;
+    }
     if (g.ship.course && (action.kind==='clear' || action.kind==='here'))
       act({type:'fleet',id:'course',to:null});
     clear();
@@ -161,9 +169,6 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
       ui.preview=action.preview;
       ui.selected=action.preview.destination;
       say(action.preview.detail+' · Tap again to sail.');
-    } else if (action.kind==='blocked') {
-      ui.noWay=action.at;
-      say(action.message);
     } else say(nameAt(g.world,g.ship,g.ship.at)+' · Tap nearby water or choose a course.');
     refresh();
   }
