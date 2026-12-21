@@ -71,6 +71,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
   const controls = el.stage.querySelector('.battle-controls');
   let phone = null;
   let resized = false;
+  let stale = false; // something watched has changed size: measure on the next frame
   let strip = 0;
   let hover = null;
   /** The card last told to the panel as shown (`onShow`: its index, or null; undefined: to be told again). */
@@ -97,6 +98,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
   const later = (ms, fn) => { timers.push(setTimeout(fn, ms)); };
 
   function measure() {
+    stale = false;
     const r = el.layer.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return;
     arranged = null;
@@ -384,6 +386,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     if (!running) return;
     const dt = Math.min(0.033, Math.max(0.001, (t - last) / 1000));
     last = t;
+    if (stale) measure();
     if (W > 0) {
       layout(t);
       if (drag?.active) {
@@ -512,7 +515,8 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
   el.layer.addEventListener('focusin', (e) => { const v = viewOf(e.target); if (v && e.target.matches(':focus-visible')) hover = v; });
   el.layer.addEventListener('focusout', (e) => { const v = viewOf(e.target); if (v && hover === v && !drag) hover = null; });
   if ('ResizeObserver' in window) {
-    const observer = new ResizeObserver(measure);
+    // Measuring resizes the corners, which are watched: done in here, the browser would raise a "ResizeObserver loop" error.
+    const observer = new ResizeObserver(() => { stale = true; });
     observer.observe(el.layer);
     observer.observe(controls);
     observer.observe(el.cornerL);
