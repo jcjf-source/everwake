@@ -1,5 +1,6 @@
 /** Inspect the playable coast at normal zoom, including the Canvas fallback. */
 import assert from 'node:assert/strict';
+import '../enableReach.js';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startSession, VIEWPORTS } from './cdp.mjs';
@@ -22,7 +23,7 @@ for (const type of ['stairStep', 'stairStep', 'enterHarbour']) {
 const saved = serializeGame(game);
 const tower = game.world.landmarks.find(l => l.id === 'lighthouse').at;
 const skiff = game.world.landmarks.find(l => l.id === 'skiff').at;
-const s = await startSession();
+const s = await startSession({ reach: true });
 const shots = process.argv.slice(2).find(arg => !arg.startsWith('--'));
 const bench = process.argv.includes('--bench');
 const text = id => s.ev(`document.getElementById('${id}').textContent`);

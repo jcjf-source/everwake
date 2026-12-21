@@ -48,12 +48,14 @@ async function waitFor(fn, what, timeoutMs = 15000) {
   throw new Error(`Timed out waiting for ${what}`);
 }
 
-/** @param {{ serverPort?: number }} [opts] */
-export async function startSession({ serverPort = Number(process.env.EVERWAKE_PORT) || 8137 } = {}) {
+/** @param {{ serverPort?: number, reach?: boolean }} [opts] */
+export async function startSession({ serverPort = Number(process.env.EVERWAKE_PORT) || 8137, reach = false } = {}) {
   const chromePath = CHROME_CANDIDATES.find((p) => existsSync(p));
   if (!chromePath) throw new Error('Chrome not found; set CHROME_PATH');
 
-  const server = spawn(process.execPath, [join(REPO, 'tools/serve.mjs'), String(serverPort)], { stdio: 'ignore' });
+  const args = [join(REPO, 'tools/serve.mjs'), String(serverPort)];
+  if (reach) args.push('--test-reach');
+  const server = spawn(process.execPath, args, { stdio: 'ignore' });
   const appUrl = `http://127.0.0.1:${serverPort}/`;
   await waitFor(async () => (await fetch(appUrl)).ok, 'dev server');
 

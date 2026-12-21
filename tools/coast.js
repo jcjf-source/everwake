@@ -1,5 +1,6 @@
 /** Chart the generated coast in isolation. No game, save, or movement actions. */
 import { DROWNED_REACH } from '../src/data/zones.js';
+import './enableReach.js';
 import { SEA } from '../src/data/reach.js';
 import { createZoneWorld } from '../src/world/zones.js';
 import { normalizeSeed, randomSeed } from '../src/world/seed.js';

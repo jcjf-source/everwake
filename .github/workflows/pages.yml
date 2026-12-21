@@ -28,6 +28,8 @@ jobs:
           mkdir -p _site
           cp index.html favicon.svg .nojekyll _site/
           cp -r assets css src _site/
+          # The public game ends at the overlook. Keep the unreleased generator out of Pages.
+          rm _site/src/world/reach.js
           find _site/assets -name '*.blend*' -delete
       - uses: actions/upload-pages-artifact@v3
         with:

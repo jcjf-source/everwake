@@ -33,7 +33,7 @@ function lastBlow() {
   return serializeGame(fight);
 }
 
-const s = await startSession();
+const s = await startSession({ reach: true });
 const { ev, click, until, frame, send } = s;
 const shot = async (name) => {
   if (process.argv[2]) await s.screenshot(join(process.argv[2], 'descent-' + name + '.png'));

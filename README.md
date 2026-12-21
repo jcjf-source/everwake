@@ -11,7 +11,7 @@ A turn-based, hex-grid exploration roguelite for the browser. You set out from a
 - **At a site**, a short scene offers a few options with different costs and risks, and often a pick of one reward from three. Later expeditions meet scenes the first ones never did.
 - **The Wake** is the expedition's clock. Travel, sites and fights stir the land, and past Breaking even walking costs health. A song can buy you a few more steps.
 - **Fights** are card battles: 3 energy, a hand of 5, enemies that show what they will do next. Beating a site's guard lets you master a technique for good.
-- **The Drowned Reach** lies beyond the Stair-warden. Choose **Continue to the harbour** at the overlook. Gather timber on Lantern Isle and walk to the ruined lighthouse to see farther out to sea. Choose **Back to the pass** on the Wake bar to return. On later expeditions, track the stair in **Map → Journey**.
+- **The Drowned Reach** lies beyond the Stair-warden. Descend to the overlook and choose **Back to the pass** or **Return to the sanctuary**. On later expeditions, track the stair in **Map → Journey**. The harbour is still in local playtesting.
 - **Return or fall.** Return and you keep your pack; fall and you lose it. Either way the report shows your heaviest blow, your toughest foe and any new bests. You keep the map and what you have learned, spend insight, craft, research, and set out again.
 
 The game saves after every turn. The Menu shows the world seed, makes a new world, and exports or imports a save.
@@ -34,7 +34,9 @@ node tools/serve.mjs 3000   # or choose a port
 # http://localhost:8080/tools/ lists every dev page and mockup under tools/
 ```
 
-Open the [Shattered Coast chart](http://localhost:8080/tools/coast.html) to preview all seven islands for a seed and trace the water routes between their landing beaches. The preview leaves your save untouched. Sailing is still in development.
+**Local harbour playtest.** Run `npm run preview:reach` and open the link it prints on this computer. It starts at the quay, past the Warden and the stair. Refresh to resume in the same tab. Closing the tab ends that playthrough. Press Ctrl+C in the terminal to stop the server. Every launch creates a new loopback link. The regular save stays separate. GitHub Pages and `npm start` keep the harbour closed.
+
+For an overview, run `npm start` and open the [Shattered Coast chart](http://localhost:8080/tools/coast.html) to inspect all seven islands without changing a save. Sailing is still in development.
 
 **Any other static server works too**, for example:
 
@@ -61,6 +63,7 @@ node tools/browser/check-world.mjs shots
 npm run check:loading        # files that fail with a 503 while the game loads
 npm run check:events         # the event panel and a ruins scene
 npm run check:descent        # finish the Warden fight, cross to the harbour, reload and return
+npm run check:preview        # verify the public lock and the tab-only playtest
 npm run check:coast          # inspect the atlas and walk to the lighthouse on desktop, phone and the flat map
 npm run check:wildsongs -- --journey          # follow a call through fog, play all six wonders and sing
 npm run check:wildsongs -- --second --reload  # the six harder versions, saving and reopening each

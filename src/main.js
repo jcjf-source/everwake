@@ -95,7 +95,7 @@ async function boot() {
     camera,
     { hexToScreen, screenToHex, visibleHexes },
     { drawGrid },
-    { createZoneWorld },
+    { createZoneWorld, reachAccess },
     { normalizeSeed, randomSeed, seedToNumber },
     { TERRAIN },
     { hexEquals, hexNeighbors, hexDistance },
@@ -302,12 +302,17 @@ async function boot() {
     if (game?.expedition?.status !== 'active') return 'clear';
     return game.expedition.wakestorm && !game.expedition.wakestorm.struck ? 'wakestorm' : weatherOf(game).kind;
   };
+  const preview = reachAccess()?.preview;
+  if (preview) document.title = 'Everwake · Local playtest';
+  // Keep playtest progress and preferences in this tab. Never fall back to
+  // the player's normal slot, even if the browser blocks session storage.
+  const gameStorage = () => preview ? window.sessionStorage : window.localStorage;
   let qualityStorage = null;
-  try { qualityStorage = window.localStorage; } catch { qualityStorage = null; }
+  try { qualityStorage = gameStorage(); } catch { qualityStorage = null; }
   // What this player has been shown already (ui/firstTime.js): hints once, scenes folded once met.
   // `?teach=1` starts as a newcomer (the browser checks), whatever this browser has seen.
   const { createSeen } = await import('./ui/firstTime.js');
-  const seen = createSeen(params.get('teach') === '1' ? null : qualityStorage, { all: params.get('all') === '1' });
+  const seen = createSeen(params.get('teach') === '1' ? null : qualityStorage, { all: !!preview || params.get('all') === '1' });
   // First-time hints (ui/hints.js, ui/hintText.js): one note the first time each thing happens.
   const [{ createHints }, hintText] = await Promise.all([import('./ui/hints.js'), import('./ui/hintText.js')]);
   const hints = createHints({ seen });
@@ -653,7 +658,7 @@ async function boot() {
   loading.to(0.72, 'Finding your way back…');
   await breathe();
   const urlSeed = seedFromUrl();
-  const opened = saveSlot.openStorage();
+  const opened = saveSlot.openStorage(gameStorage);
   const storage = opened.ok ? opened.storage : null;
   const slot = storage ? saveSlot.readSave(storage) : { status: 'unavailable', error: opened.error };
   /** @type {{ raw: string, error: string } | null} */
@@ -672,12 +677,16 @@ async function boot() {
     if (gl && !game.interior) warmLandmarks(world.pois.filter((p) => (p.type === 'lair' || p.type === 'lookout') && (hexDistance(p, player.position) <= LANDMARK_AHEAD || memory.isKnown(p)))
       .map((poi) => landmarkModel({ poi, left: 1 }).key));
   };
-  useGame(slot.status === 'ok' ? slot.game : newGame(urlSeed ?? randomSeed()));
+  const startPreview = preview && !damaged && slot.status !== 'ok';
+  if (slot.status === 'ok') useGame(slot.game);
+  else if (startPreview) useGame(preview(urlSeed ?? 'everwake'));
+  else useGame(newGame(urlSeed ?? randomSeed()));
   aheadOf();
   writeSeedToUrl(game.seed);
 
   /** Deferred save flag: while auto-walking a route, save once the walk pauses or ends (and on page hide). */
   let savePending = false;
+  if (startPreview) autosave();
   /** Save the game now (after every turn, setting out, an upgrade, a new world or an import). */
   function autosave({ verify = true } = {}) {
     savePending = false;
@@ -725,7 +734,7 @@ async function boot() {
   const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null, towards: null, hunt: null };
   const chart = await import('./render/atlasChart.js');
   let destination = null;
-  let readoutText = text.MOVE_HINT;
+  let readoutText = preview ? 'Local playtest · Progress stays in this tab.' : text.MOVE_HINT;
   /** Gear gained since the Pack was last looked at (ui/gearNews.js): item ids. Not saved: a reload forgets it. */
   const newGear = new Set();
   /** How many things the expedition has kept for good, as last shown, and the readout line that told of the latest. */
@@ -1716,12 +1725,10 @@ async function boot() {
   const musicButton = document.getElementById('music-toggle');
   const trackUrl = (name) => new URL(`./audio/assets/${encodeURIComponent(name)}.mp3`, import.meta.url).href;
   let musicPanel = null;
-  let musicStorage = null;
-  try { musicStorage = window.localStorage; } catch { musicStorage = null; }
   const output = createGameOutput();
   const music = createMusic({
     output,
-    storage: musicStorage,
+    storage: qualityStorage,
     prefersReducedMotion: !motion,
     seed: () => (world?.seedNumber ?? 0) >>> 0, // each world has its own melodies
     onChange: (on) => { showMusicButton(on); sfx?.refresh(); ambience?.refresh(); musicPanel?.show(); },
@@ -2803,7 +2810,7 @@ async function boot() {
       return result.ok;
     },
     leave: (option) => !sceneChoose(option).refused,
-    enterHarbour: () => crossZone('enterHarbour'),
+    enterHarbour: reachAccess() ? () => crossZone('enterHarbour') : null,
     refresh,
   });
   const eventDialog = document.getElementById('event-dialog');
@@ -3820,7 +3827,7 @@ async function boot() {
     startPanel.hold();
     startPanel.whenWoken(() => recoveryPanel.show(saveText.recoveryReason(damaged.error)));
   } else {
-    freshWorld = slot.status !== 'ok';
+    freshWorld = !preview && slot.status !== 'ok';
     startPanel.show({
       link: !freshWorld && urlSeed && urlSeed !== game.seed ? saveText.linkNote(urlSeed) : '',
       fresh: freshWorld,
@@ -3924,7 +3931,7 @@ async function boot() {
   // Started: once the map's first frame is up, the loading screen fills and fades.
   loading.to(0.92, 'Lighting the lanterns…');
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    loading.done();
+    loading.done(preview && !damaged ? () => startPanel.close() : undefined);
     // Keep the optional model off the critical path. Let the wake screen and
     // map present first, then prepare for a return without moving the controls.
     if (gl && !navigator.connection?.saveData) {

@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node tools/serve.mjs",
+    "preview:reach": "node tools/serve.mjs --reach",
     "test": "node --test",
     "check:browser": "node tools/browser/check-world.mjs",
     "check:loading": "node tools/browser/check-loading.mjs",
@@ -14,6 +15,7 @@
     "check:wildsongs": "node tools/browser/check-wildsongs.mjs",
     "check:cave": "node tools/browser/cave-walk.mjs",
     "check:descent": "node tools/browser/check-descent.mjs",
+    "check:preview": "node tools/browser/check-reach-preview.mjs",
     "check:coast": "node tools/browser/check-coast.mjs",
     "check:ruin": "node tools/browser/cave-walk.mjs \"\" desktop ruins",
     "perf": "node tools/browser/perf.mjs",

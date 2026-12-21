@@ -2,12 +2,20 @@
 import { FIRST_LAND, DROWNED_REACH } from '../data/zones.js';
 import { hashString } from '../core/rng.js';
 import { createWorld } from './world.js';
-import { createReachWorld } from './reach.js';
 
 const zones = new Map([
   [FIRST_LAND.id, Object.freeze({ ...FIRST_LAND, generate: createWorld })],
-  [DROWNED_REACH.id, Object.freeze({ ...DROWNED_REACH, generate: createReachWorld })],
 ]);
+
+// The shipped game stops at the overlook. Only the local playtest and
+// the simulation tools supply the second map's generator.
+export function registerReach({ createReachWorld, originalHarbour }, preview = null) {
+  zones.set(DROWNED_REACH.id, Object.freeze({
+    ...DROWNED_REACH, generate: createReachWorld, originalHarbour, preview,
+  }));
+}
+
+export const reachAccess = () => zones.get(DROWNED_REACH.id);
 
 /** Unknown zones must never silently load the first land. */
 export function playableZone(id) {
@@ -18,7 +26,7 @@ export function playableZone(id) {
 
 /** Keep the first land byte-for-byte compatible, including maximum-length seeds. */
 export function zoneSeed(seed, id) {
-  if (!zones.has(id)) throw new Error('unknown zone');
+  if (id !== FIRST_LAND.id && id !== DROWNED_REACH.id) throw new Error('unknown zone');
   if (id === FIRST_LAND.id) return seed;
   return `${id}-${hashString(`${id}:${seed}`).toString(16)}`;
 }

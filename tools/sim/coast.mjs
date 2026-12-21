@@ -1,5 +1,6 @@
 /** Exercise both sides of each landing without unlocking sailing in play. */
 import assert from 'node:assert/strict';
+import '../enableReach.js';
 import { pathToFileURL } from 'node:url';
 import { DROWNED_REACH } from '../../src/data/zones.js';
 import { SEA } from '../../src/data/reach.js';
