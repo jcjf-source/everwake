@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
+import { ANCHOR_RUNES } from '../data/anchors.js';
 import { ANCHORS, MAELSTROM, SEA } from './reachSky.js';
 
 const V = THREE.Vector3;
@@ -71,11 +72,6 @@ function obelisk(anchor, index, random) {
   group.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,fog:false})));
 
   // Each seal is scored into the sloping front face.
-  const marks = [
-    [[0,-.39,0,.4],[0,.4,.17,.26],[0,.13,-.13,.24]],
-    [[-.1,-.43,-.1,.4],[-.1,.4,.15,.28],[-.1,.14,.09,.05]],
-    [[-.11,-.38,.06,.16],[.06,.16,-.14,.38],[.06,.16,.16,.28]],
-  ];
   const mark = new THREE.Group();
   mark.position.y = (collar+height)*.5 - radius*.14;
   mark.position.z = width(mark.position.y)+5;
@@ -84,7 +80,7 @@ function obelisk(anchor, index, random) {
   const strokes = new THREE.BoxGeometry(1,1,1);
   const cut = new THREE.MeshBasicMaterial({color:0x050204,fog:false});
   const ember = new THREE.MeshBasicMaterial({color:0xff2306,fog:false});
-  for(const [x0,y0,x1,y1] of marks[index]) {
+  for(const [x0,y0,x1,y1] of ANCHOR_RUNES[index]) {
     for (const mat of [cut,ember]) {
       const stroke = new THREE.Mesh(strokes,mat);
       stroke.scale.set(radius*(mat === cut ? .103 : .049), radius*(Math.hypot(x1-x0,y1-y0)+.024), 1);

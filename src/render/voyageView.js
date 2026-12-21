@@ -3,33 +3,12 @@ import { shipArt, monsterArt, wash, cliffs, wreckArt, smoke } from './voyageArt.
 import { drawSkiff } from './skiffStage.js';
 import { LANES, lanes } from '../systems/naval.js';
 import { intentOf, submerged } from '../systems/navalIntents.js';
+import { lightningAt, seaSkyline, skylineLayout, paintedSea } from './seaSkyline.js';
 import { hexDistance } from '../world/hex.js';
 import { regionOf } from '../data/archipelago.js';
 
 const { sin, cos, PI } = Math;
 const cap = x => Math.max(0,Math.min(1,x));
-
-function fallback(c,w,h,t,storm) {
-  const g = c.createLinearGradient(0,0,0,h);
-  g.addColorStop(0, storm ? '#152838' : '#518299');
-  g.addColorStop(HORIZON, storm ? '#747f85' : '#ffcc87');
-  g.addColorStop(.24,'#537e8d');
-  g.addColorStop(.56,'#125460');
-  g.addColorStop(1,'#04172b');
-  c.fillStyle = g;
-  c.fillRect(0,0,w,h);
-  for (let i=1;i<64;i++) {
-    const d = i/63;
-    c.beginPath();
-    for (let x=0;x<=w+8;x+=8) {
-      const p = x/(d*45)+i*4;
-      c.lineTo(x,h*(HORIZON+.79*d*d)+(sin(p-t)+cos(p*.41+t*1.1))*9*d);
-    }
-    c.strokeStyle = i%4 ? '#02182444' : '#bde0db66';
-    c.lineWidth = 1+d*3;
-    c.stroke();
-  }
-}
 
 function line(c,x,y,x2,y2,colour,size) {
   c.beginPath();
@@ -110,7 +89,7 @@ export function voyageView(water, art, s, world) {
   let pos = s.battle?.pos ?? 3;
   let enemy = s.battle?.enemy ?? 3;
   let bow = (s.battle ? s.battle.facing : s.heading ?? 1) < 0 ? 1 : 0;
-  let here,coast=0,inshore,coastTarget;
+  let here,coast=0,inshore,coastTarget,approach=0;
   function draw(now) {
     frame = requestAnimationFrame(draw);
     const dt = now-last;
@@ -137,7 +116,9 @@ export function voyageView(water, art, s, world) {
         const distance=hexDistance(here,island.centre);
         if (distance<closest) {coast=regionOf(island.id);closest=distance;}
       }
-      if (hexDistance(here,{q:0,r:0})<17) coast=6;
+      const depth=hexDistance(here,{q:0,r:0});
+      approach=cap((66-depth)/52);
+      if (depth<17) coast=6;
     }
     const region=b?.kind==='leviathan' || b?.breach?6:coast;
     const dark = b?.breach ? 1 : s.wake >= 70 ? .79 : s.wake >= 34 ? .36 : 0;
@@ -164,12 +145,15 @@ export function voyageView(water, art, s, world) {
     const span = active ? step*2.91 : Math.min(w*.55,h*.91);
     const waterline = active ? .816 : .76;
     if (!reduce && sailing) travel += Math.min(.08,dt*.001)*5*pace*(s.heading??1);
+    const flash=lightningAt(t,storm);
+    const layout=skylineLayout(w,h*HORIZON,region===6?1:approach);
     if (sea) {
       const wake = [x(pos)/w,keel(x(pos),waterline).y/h,span/h,drift < 0 || (sailing && s.heading<0) ? -pace : pace];
-      sea.draw(w,h,t,storm,power,dark,scale,travel,wake,region,(inshore??0)**2);
+      sea.draw(w,h,t,storm,power,dark,scale,travel,wake,region,(inshore??0)**2,flash,s.finished,layout);
       c.clearRect(0,0,w,h);
-    } else fallback(c,w,h,t,storm);
+    } else paintedSea(c,w,h,HORIZON,t,storm>.6,s.finished);
     cliffs(c,w,h*HORIZON,t,storm>.6,!!b || sailing,region,inshore);
+    seaSkyline(c,w,h*HORIZON,t,flash,layout,s.chains,s.finished);
     const heading = active ? b.facing : s.heading ?? 1;
     bow += ((heading < 0 ? 1 : 0)-bow)*(reduce ? 1 : 1-Math.exp(-dt*.0055));
     /** The skiff herself is a model. False if she has to be painted. */

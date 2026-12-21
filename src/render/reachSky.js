@@ -26,15 +26,8 @@ vec3 seaMist(vec3 ray, vec3 sun, vec3 storm) {
 }
 `;
 
-const fragmentShader = horizon + `
-varying vec3 ray;
-uniform float clock;
-uniform float daylight;
-uniform vec3 sun;
-uniform vec3 stormLight;
-uniform float flash;
-uniform sampler2D grain;
-
+// The stair and waterline cameras look up into the same storm.
+export const eclipseSky = `
 float noise(vec2 p) { return textureLod(grain, p / 256., 0.).r; }
 
 // Piecewise linear noise on a triangular grid. Each face slopes toward
@@ -89,7 +82,18 @@ vec3 sky(vec3 r, vec3 sun, float warm, float cold) {
   vec3 disc = vec3(.156,.077,.079) + vec3(.136,.04,.015)*smoothstep(.033,.058,dist);
   return mix(disc, colour, smoothstep(-.001,.0007,rim));
 }
+`;
 
+const fragmentShader = horizon + `
+varying vec3 ray;
+uniform float clock;
+uniform float daylight;
+uniform vec3 sun;
+uniform vec3 stormLight;
+uniform float flash;
+uniform sampler2D grain;
+
+${eclipseSky}
 void main() {
   if (daylight == 0.) { gl_FragColor = vec4(.045,.065,.09,1.); return; }
   vec3 r = normalize(ray);
@@ -100,7 +104,7 @@ void main() {
   gl_FragColor = vec4(mix(vec3(.045,.065,.09),col,daylight),1.);
 }`;
 
-export function createReachSky(random) {
+export function stormGrain(random) {
   const bytes = Uint8Array.from({ length: 256 * 256 }, () => random() * 256);
   const grain = new THREE.DataTexture(bytes, 256, 256, THREE.RedFormat);
   grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
@@ -108,6 +112,11 @@ export function createReachSky(random) {
   grain.minFilter = THREE.LinearMipmapLinearFilter;
   grain.generateMipmaps = true;
   grain.needsUpdate = true;
+  return grain;
+}
+
+export function createReachSky(random) {
+  const grain = stormGrain(random);
   const material = new THREE.ShaderMaterial({
     uniforms: {
       clock: { value: 0 },

@@ -334,17 +334,17 @@ export function cliffs(c,w,y,t,storm,offshore,region=0,inshore) {
   const near=inshore??(offshore ? .32 : 1);
   if (near<.015) return;
   const profiles=[
-    ['#ad9380','#736969','#344755'],['#958463','#666c53','#264243'],
-    ['#c0dfed','#85abbc','#4d7185'],['#b26955','#7a4241','#402b33'],
-    ['#749780','#487571','#234845'],['#685577','#453b5e','#1b2136'],['#405966','#273948','#091620'],
+    ['#5f3941','#382633','#161624'],['#684032','#392830','#19161d'],
+    ['#8c8395','#625d74','#33304b'],['#923c34','#562530','#210f1c'],
+    ['#505263','#2b3740','#11202a'],['#553b64','#3a2d4e','#151327'],['#402f4c','#211d36','#09101f'],
   ];
   for (const side of [1,-1]) {
     c.save();
     c.translate(side === 1 ? 0 : w,y);
-    c.scale(side*(.25+.75*near),near);
+    c.scale(side*(side===1?.7:.43)*(.25+.75*near),near*(side===1?.77:.6));
     for (const layer of [0,1,2]) {
       const width = w*(.44-layer*.092 + side*.021);
-      c.fillStyle = storm ? ['#687b89','#425969','#203744'][layer] : profiles[region][layer];
+      c.fillStyle = storm ? ['#4c4258','#322d45','#151727'][layer] : profiles[region][layer];
       c.beginPath();
       c.moveTo(0,0);
       for (let x=0;x<=width;x+=2) {
@@ -377,7 +377,7 @@ export function cliffs(c,w,y,t,storm,offshore,region=0,inshore) {
     // A flock wheels over the headland. Keep clear of the enemy title.
     for (let i=0;i<6;i++) {
       const a=t*.31+i*2.37;
-      const x=w*(.85+.105*sin(a)+.012*cos(i));
+      const x=w*(.32+.069*sin(a)+.012*cos(i));
       const v=y*(1-near*(.46+.18*cos(a)+.12*sin(i*4)));
       const tilt=sin(a*.81)*.31;
       const wing=2.3+2.8*sin(i*1.3+t*4.8);
