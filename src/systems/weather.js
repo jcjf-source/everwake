@@ -45,7 +45,7 @@ export function weatherAt(seed, turn) {
 
 /** The weather out now: `{ kind, ...WEATHER[kind] }`. */
 export function weatherOf(game) {
-  const kind = weatherAt(game.world?.seedNumber, game.clock?.turn ?? 0);
+  const kind = game.world?.harbour ? 'clear' : weatherAt(game.world?.seedNumber, game.clock?.turn ?? 0);
   return { kind, ...WEATHER[kind] };
 }
 
@@ -54,6 +54,7 @@ export function weatherOf(game) {
  * or null if steady. Returns `{ kind, inTurns }`.
  */
 export function weatherForecast(game, ahead = 10) {
+  if (game?.world?.harbour) return null;
   const seed = game?.world?.seedNumber;
   const turn = game?.clock?.turn ?? 0;
   const now = weatherAt(seed, turn);

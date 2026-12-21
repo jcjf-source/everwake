@@ -42,6 +42,10 @@ export function createCrossingVeil(dialog, { motion = true } = {}) {
 
   return {
     get isOpen() { return dialog.open; },
+    cancel() {
+      dialog.close();
+      dialog.dataset.phase = '';
+    },
     /** The stone lights from its foot to its crown, then the sanctuary comes into view. */
     async waystone() {
       kicker.textContent = 'The waystone opens';

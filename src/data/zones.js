@@ -1,4 +1,4 @@
-/** Stable save IDs and generation settings. Only the first land has a map so far. */
+/** Stable save IDs and generation settings. */
 export const FIRST_LAND = Object.freeze({
   id: 'firstLand',
   radius: 85,

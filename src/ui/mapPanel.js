@@ -11,7 +11,7 @@ import { eventToCanvasPoint } from './pointerInput.js';
 import { placesIn } from './atlas.js';
 import { wayTo } from './bearings.js';
 
-const picture = (country) => new URL(`../../assets/lands/${country.id}.webp`, import.meta.url).href;
+const picture = (country) => country.image ?? new URL(`../../assets/lands/${country.id}.webp`, import.meta.url).href;
 const number = new Intl.NumberFormat('en');
 const make = (tag, cls, text) => {
   const el = document.createElement(tag);
@@ -135,7 +135,8 @@ export function createMapPanel(el, handlers, report) {
     }
     const brief = get('#atlas-brief');
     if (tab === 'lands') {
-      brief.textContent = `${data.lands.filter(Boolean).length} of ${data.lands.length} countries visited · ${data.lands.filter((l) => l?.trophy).length} lords defeated`;
+      brief.textContent = data.harbour ? data.brief
+        : `${data.lands.filter(Boolean).length} of ${data.lands.length} countries visited · ${data.lands.filter((l) => l?.trophy).length} lords defeated`;
       list.replaceChildren(...data.lands.map(landCard));
     } else {
       const places = placesIn(data.places, tab);
@@ -166,7 +167,9 @@ export function createMapPanel(el, handlers, report) {
     const { current, known, total, seals } = data;
     el.summary.textContent = handlers.summary();
     get('#atlas-progress').textContent = `${number.format(known)} of ${number.format(total)} mapped`;
-    get('#atlas-tier').textContent = `${data.guide ? 'Sealed ground' : current.kicker} · ${seals.won}/${seals.of} seals broken`;
+    get('#atlas-tab-lands').textContent = data.harbour ? 'Islands' : 'Countries';
+    get('#atlas-tier').textContent = data.harbour ? current.kicker
+      : `${data.guide ? 'Sealed ground' : current.kicker} · ${seals.won}/${seals.of} seals broken`;
     get('#atlas-country').textContent = current.name;
     get('#atlas-image').src = picture(current);
     directory();

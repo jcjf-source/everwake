@@ -83,11 +83,11 @@ export const coordText = (h) => `q ${fmt(h.q)}, r ${fmt(h.r)}`;
  * @param {{ coords?: boolean }} [opts] `coords`: name the hex by its coordinates too (the Menu’s "Hex coordinates" setting;
  *   a player reads where things are from the sanctuary, not in q and r).
  */
-export function describeSelection(selected, terrain = null, sanctuary = null, { coords = false } = {}) {
+export function describeSelection(selected, terrain = null, sanctuary = null, { coords = false, home = 'Sanctuary' } = {}) {
   if (!selected) return 'Click or tap a hex to inspect it.';
   const parts = [terrain ? terrain.name : 'Hex', ...(coords ? [coordText(selected)] : [])];
   if (sanctuary && hexDistance(selected, sanctuary) === 0) {
-    parts[0] = `Sanctuary (${terrain ? terrain.name.toLowerCase() : 'hex'})`;
+    parts[0] = `${home} (${terrain ? terrain.name.toLowerCase() : 'hex'})`;
     parts.push('safe start');
     return parts.join(' · ');
   }
@@ -95,7 +95,7 @@ export function describeSelection(selected, terrain = null, sanctuary = null, { 
   if (terrain) parts.push(terrain.walkable ? `move cost ${terrain.moveCost}${terrain.tool ? ` with your ${toolDef(terrain.tool)?.short.toLowerCase() ?? terrain.tool}` : ''}` : 'impassable');
   if (sanctuary) {
     const d = hexDistance(selected, sanctuary);
-    parts.push(`${d} ${d === 1 ? 'hex' : 'hexes'} from sanctuary`);
+    parts.push(`${d} ${d === 1 ? 'hex' : 'hexes'} from ${home.toLowerCase()}`);
   }
   return parts.join(' · ');
 }

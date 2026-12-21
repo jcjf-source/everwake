@@ -1,7 +1,8 @@
 import { test } from 'node:test';
+import '../tools/enableReach.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createGame, createTurnSystem, createZoneState } from '../src/core/game.js';
+import { createGame, createTurnSystem, createZoneState, setOut } from '../src/core/game.js';
 import { hashString } from '../src/core/rng.js';
 import { DROWNED_REACH, FIRST_LAND } from '../src/data/zones.js';
 import { normalizeSeed } from '../src/world/seed.js';
@@ -9,6 +10,13 @@ import { createZoneWorld, zoneSeed } from '../src/world/zones.js';
 import { gameSummary, parseSave, restoreGame, serializeGame, SAVE_VERSION } from '../src/systems/persistence.js';
 import { CARRIED_KEY, exportText, readSave, SAVE_KEY, writeSave } from '../src/systems/saveSlot.js';
 import { isPassOpen } from '../src/systems/relics.js';
+import { createCombatReactions } from '../src/systems/battleFlow.js';
+import { summarize } from '../src/systems/expedition.js';
+import { groundOf } from '../src/systems/tools.js';
+import { WILDSONGS } from '../src/data/wildsongs.js';
+import { hexNeighbors } from '../src/world/hex.js';
+import { atlasPlaces, atlasBrief } from '../src/ui/atlas.js';
+import { describeWorldLine } from '../src/ui/saveText.js';
 import { singleWorldSave } from './helpers/saves.js';
 
 // Captured with format 52 before changing the generator or the save code.
@@ -16,6 +24,19 @@ const raw = readFileSync(new URL('./fixtures/save-v52.json', import.meta.url), '
 const old = JSON.parse(raw);
 const world = createZoneWorld(old.world.seed);
 const opts = { makeWorld: () => world };
+const turns = createTurnSystem({ reactions: createCombatReactions() });
+const save = game => serializeGame(game, { savedAt: old.savedAt });
+function act(game, type, params = {}) {
+  const r = turns.perform(game, { type, ...params });
+  assert.ok(r.ok, r.error ?? r.reason);
+  return r;
+}
+function overlook() {
+  const { game } = parseSave(raw, opts);
+  act(game, 'stairStep');
+  act(game, 'stairStep');
+  return game;
+}
 
 test('the first land reproduces the pre-zone map and uses the original seed', () => {
   assert.equal(world.zoneId, FIRST_LAND.id);
@@ -29,7 +50,7 @@ test('the first land reproduces the pre-zone map and uses the original seed', ()
   assert.equal(hashString(JSON.stringify(layout)), 837984119, 'layout of everwake at 4d0ccfa');
 });
 
-test('the Reach has a distinct deterministic seed but no playable map yet', () => {
+test('the Reach has a distinct deterministic seed and its own generation baseline', () => {
   const seed = 'a'.repeat(32);
   assert.equal(zoneSeed(seed, FIRST_LAND.id), seed);
   const reach = zoneSeed(seed, DROWNED_REACH.id);
@@ -37,7 +58,12 @@ test('the Reach has a distinct deterministic seed but no playable map yet', () =
   assert.equal(zoneSeed(seed, DROWNED_REACH.id), reach);
   assert.notEqual(reach, seed);
   assert.notEqual(reach, zoneSeed('another', DROWNED_REACH.id));
-  for (const id of [DROWNED_REACH.id, 'unknown', '__proto__']) {
+  const coast = createZoneWorld(seed, DROWNED_REACH.id);
+  assert.equal(coast.seed, reach);
+  assert.equal(coast.radius, DROWNED_REACH.radius);
+  assert.equal(coast.cells.length, 30301);
+  assert.throws(() => createZoneWorld(seed, DROWNED_REACH.id, opts), /does not match/);
+  for (const id of ['unknown', '__proto__']) {
     assert.throws(() => createZoneWorld(seed, id, opts), /unavailable zone/);
   }
 });
@@ -126,4 +152,152 @@ test('a mismatched zone, baseline or progress scope cannot silently lose data', 
   }
   const wrong = { ...world, zoneId: DROWNED_REACH.id };
   assert.equal(restoreGame(data, { makeWorld: () => wrong }).ok, false);
+});
+
+test('the crossing requires an open pass, its final landing and the right direction', () => {
+  const middle = parseSave(raw, opts).game;
+  const top = overlook();
+  const closed = overlook();
+  closed.changes = createZoneState(world).changes;
+  const away = overlook();
+  away.player.position = { ...world.sanctuary };
+  for (const game of [createGame(world), middle, closed, away]) {
+    const before = save(game);
+    assert.equal(turns.perform(game, { type: 'enterHarbour' }).ok, false);
+    assert.deepEqual(save(game), before);
+  }
+  assert.equal(turns.perform(top, { type: 'backToPass' }).ok, false);
+  const player = top.player, expedition = top.expedition, progress = top.progress;
+  const turn = top.clock.turn;
+  assert.equal(act(top, 'enterHarbour').cost, 0);
+  assert.equal(top.scene, null);
+  assert.equal(top.world.zoneId, DROWNED_REACH.id);
+  assert.deepEqual(top.player.position, top.world.harbour);
+  assert.equal(top.player, player);
+  assert.equal(top.expedition, expedition);
+  assert.equal(top.progress, progress);
+  assert.match(describeWorldLine(gameSummary(top)), /The Drowned Reach/);
+  assert.ok(atlasPlaces(top).some(p => p.label === 'Harbour'));
+  assert.match(atlasBrief(top), /Back to the pass/);
+  for (const type of ['enterHarbour', 'return', 'camp']) assert.equal(turns.perform(top, { type }).ok, false);
+  assert.equal(act(top, 'backToPass').cost, 0);
+  assert.equal(top.clock.turn, turn);
+  assert.equal(top.world.zoneId, FIRST_LAND.id);
+  assert.deepEqual(player.position, world.pass.foot);
+  assert.ok(isPassOpen(top));
+  assert.equal(turns.perform(top, { type: 'backToPass' }).ok, false);
+});
+
+test('slot and export round trips on both shores retain their own position, changes and discoveries', () => {
+  let game = overlook();
+  let rawSlot;
+  const storage = { getItem: () => rawSlot, setItem: (_, text) => { rawSlot = text; } };
+  function reload() {
+    const written = writeSave(storage, game);
+    assert.ok(written.ok, written.error);
+    const slot = readSave(storage);
+    assert.equal(slot.status, 'ok', slot.error);
+    assert.deepEqual(save(slot.game), save(game));
+    const imported = parseSave(exportText(slot.game));
+    assert.ok(imported.ok, imported.error);
+    assert.deepEqual(save(imported.game), save(game));
+    game = imported.game;
+  }
+  const land = save(game).zones.firstLand;
+  const mapped = summarize(game).mapped;
+  act(game, 'enterHarbour');
+  assert.equal(game.memory.isKnown(world.pass.at), false);
+  assert.equal(game.memory.isWalked(game.world.harbour), true);
+  assert.equal(game.changes.gatheredCount, 0);
+  const node = game.world.resourceNodes.find(n => n.resource === 'wood');
+  act(game, 'gather', { at: node });
+  const timber = game.player.inventory.items.wood;
+  assert.ok(timber > 0);
+  const to = hexNeighbors(game.player.position).find(game.world.isWalkable);
+  act(game, 'move', { to });
+  const shore = save(game).zones.drownedReach;
+  const total = mapped + game.memory.knownCount;
+  assert.equal(summarize(game).mapped, total);
+  reload();
+  act(game, 'backToPass');
+  assert.deepEqual(save(game).zones.firstLand, land);
+  assert.equal(game.player.inventory.items.wood, timber);
+  assert.equal(summarize(game).mapped, total);
+  assert.ok(Object.isFrozen(game.inactiveZone));
+  assert.equal(game.inactiveZone.world, undefined);
+  reload();
+  act(game, 'interact', { at: world.pass.at });
+  for (let i = 0; i < 4; i++) act(game, 'stairStep');
+  act(game, 'enterHarbour');
+  assert.deepEqual(save(game).zones.drownedReach, shore);
+  assert.deepEqual(game.player.position, to);
+  assert.equal(game.changes.gathersTaken(node), 1);
+  act(game, 'backToPass');
+  act(game, 'interact', { at: world.pass.at });
+  const result = act(game, 'eventChoose', { option: 1 });
+  assert.equal(result.ended.outcome, 'returned');
+  assert.equal(game.progress.history.at(-1).mapped, total);
+  assert.ok(setOut(game).ok);
+  assert.equal(summarize(game).mapped, 0);
+  assert.deepEqual(save(game).zones.drownedReach, shore);
+});
+
+test('even past Breaking the island is safe and land effects resume intact after a reload', () => {
+  const game = overlook();
+  const field = world.anomalies[0];
+  game.zoneProgress.wonders = [world.wonders.find(w => w.country === 'palereach').id];
+  game.progress.research.raft = 1;
+  const effects = {
+    hound: { id: 51, slain: false }, wakestorm: { left: 1, struck: false },
+    heart: { kind: field.kind, field: field.id, rank: 1, rings: 0, clear: false },
+    songs: { spent: 1, print: { at: world.pass.foot, range: WILDSONGS.palereach.distance[0] } },
+  };
+  Object.assign(game.expedition, structuredClone(effects), { wake: 10000 });
+  game.player.health = 1;
+  act(game, 'enterHarbour');
+  const ground = groundOf(game);
+  assert.ok(ground.tools.includes('raft'));
+  assert.equal(ground.isWalkable({ q: 0, r: 0 }), false);
+  for (const k of Object.keys(effects)) assert.equal(game.expedition[k], undefined);
+  act(game, 'wait');
+  act(game, 'move', { to: hexNeighbors(game.player.position).find(game.world.isWalkable) });
+  assert.equal(game.expedition.wake, 10000);
+  assert.equal(game.player.health, 1);
+  assert.equal(game.enemies.list.length, 0);
+  const loaded = restoreGame(save(game));
+  assert.ok(loaded.ok, loaded.error);
+  act(loaded.game, 'backToPass');
+  for (const [k, v] of Object.entries(effects)) assert.deepEqual(loaded.game.expedition[k], v);
+});
+
+test('invalid return routes and damaged inactive maps fail closed without overwriting a good slot', () => {
+  const game = overlook();
+  act(game, 'enterHarbour');
+  const data = save(game);
+  for (const mutate of [
+    d => { delete d.zones.firstLand; },
+    d => { d.zones.firstLand.world.versions.enemies++; },
+    d => { d.zones.firstLand.memory.walked = 'broken'; },
+    d => { d.zones.firstLand.position = world.sanctuary; },
+    d => { d.zones.firstLand.changes.pois = []; },
+    d => { d.zones.firstLand.paused.status = 'ended'; },
+    d => { d.zones.firstLand.paused.songs = { spent: 1000 }; },
+    d => { d.zones.drownedReach.position = { q: 0, r: 0 }; },
+    d => { d.expedition.heart = {}; },
+    d => { d.scene = old.scene; },
+  ]) {
+    const bad = structuredClone(data);
+    mutate(bad);
+    const before = structuredClone(bad);
+    assert.equal(restoreGame(bad, { inactiveZone: game.inactiveZone }).ok, false, String(mutate));
+    assert.deepEqual(bad, before);
+  }
+  act(game, 'backToPass');
+  const broken = save(game).zones.drownedReach;
+  broken.changes.gathered = [[0, 0, 1000]];
+  game.inactiveZone = { ...game.inactiveZone, json: JSON.stringify(broken) };
+  const slot = { setItem: () => assert.fail('overwrote the good save') };
+  assert.equal(writeSave(slot, game).unloadable, true);
+  const before = save(game);
+  assert.equal(restoreGame(before, opts).ok, false);
 });

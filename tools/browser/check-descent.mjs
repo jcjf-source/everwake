@@ -33,7 +33,7 @@ function lastBlow() {
   return serializeGame(fight);
 }
 
-const s = await startSession();
+const s = await startSession({ reach: true });
 const { ev, click, until, frame, send } = s;
 const shot = async (name) => {
   if (process.argv[2]) await s.screenshot(join(process.argv[2], 'descent-' + name + '.png'));
@@ -48,6 +48,49 @@ const key = key => send('Input.dispatchKeyEvent', { type: 'keyDown', key });
 const currentSave = () => ev(`JSON.parse(localStorage.getItem('${SAVE_KEY}'))`);
 const url = s.appUrl + '?seed=everwake&all=1';
 const landing = () => ev(`JSON.parse(localStorage.getItem('${SAVE_KEY}')).scene?.landing`);
+
+async function visitHarbour(name) {
+  const before = await currentSave();
+  await shown('#descent-harbour');
+  await click('#descent-harbour');
+  const crossed = async zone => (await currentSave()).activeZone === zone && await ev('!document.querySelector("#crossing-veil[open]")');
+  assert.ok(await until(() => crossed('drownedReach'), 18000), 'arrived at the harbour');
+  await shown('#home-estimate:enabled');
+  assert.equal(await ev('document.querySelector("#home-estimate").textContent'), 'Back to the pass');
+  assert.ok(!(await open()));
+  const saved = await currentSave();
+  assert.equal(saved.scene, null);
+  assert.equal(saved.clock.turn, before.clock.turn);
+  assert.deepEqual(saved.zones.firstLand.position, before.zones.firstLand.position);
+  await frame();
+  await shot(name + '-harbour');
+  await click('#map-button');
+  await shown('#atlas-list .journal-agenda__name');
+  await s.settleDialog('#map-dialog');
+  assert.match(await ev('document.querySelector("#atlas-list").textContent'), /Harbour/);
+  assert.equal(await ev('document.querySelector("#atlas-country").textContent'), 'The Drowned Reach');
+  await click('#atlas-tab-lands');
+  await shown('#atlas-list .atlas__land');
+  await shot(name + '-chart');
+  await click('#map-close');
+  await s.settleDialog('#map-dialog');
+  await click('.hud-button--gather');
+  const gathered = await currentSave();
+  assert.equal(gathered.zones.drownedReach.changes.gathered.length, 1);
+  assert.ok(gathered.player.inventory.items.wood > 0);
+  await s.openSave(SAVE_KEY, gathered, { url });
+  await shown('#home-estimate:enabled');
+  await click('#home-estimate');
+  assert.ok(await until(() => crossed('firstLand'), 18000), 'back at the pass after reload');
+  const returned = await currentSave();
+  assert.deepEqual(returned.zones.drownedReach, gathered.zones.drownedReach);
+  assert.equal(returned.player.inventory.items.wood, gathered.player.inventory.items.wood);
+  assert.deepEqual(returned.zones.firstLand.position, before.zones.firstLand.position);
+  assert.equal(returned.expedition.status, 'active');
+  await s.openSave(SAVE_KEY, returned, { url });
+  assert.match(await ev('document.querySelector("#place-action").textContent'), /Descend stair/);
+}
+
 try {
   await s.setViewport(VIEWPORTS[0]);
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
@@ -65,6 +108,7 @@ try {
       await click('#descent-walk');
       assert.equal(await landing(), i);
     }
+    assert.equal(await ev('document.querySelector("#descent-harbour").hidden'), i < 4);
     if (i === 2) {
       const saved = await currentSave();
       assert.equal(saved.version, SAVE_VERSION);
@@ -99,11 +143,15 @@ try {
   await key('ArrowLeft');
   await frame();
   await shot('look');
-  await click('#descent-back');
+  await visitHarbour('cleared');
   assert.ok(!(await open()));
   await click('#place-action button');
   assert.ok(await until(open));
   await shot('portrait-start');
+  await click('#descent-back');
+  assert.ok(!(await open()));
+  await click('#place-action button');
+  assert.ok(await until(open));
   for (let i=0; i<4; ++i) await click('#descent-walk');
   await click('#descent-home');
   assert.ok(await until(() => ev(`JSON.parse(localStorage.getItem('${SAVE_KEY}')).expedition.status === 'ended'`)), 'safe return');
@@ -156,7 +204,9 @@ try {
     return img.naturalHeight > img.naturalWidth;
   })()`));
   await shot('fallback');
-  await click('#descent-back');
+  await s.setViewport(VIEWPORTS[0]);
+  await visitHarbour('victory');
+  await s.setViewport(VIEWPORTS[2]);
   assert.ok(!(await open()));
   assert.notEqual(await song(), 'Awakening of the Deep', 'leaving restores the map music');
 
@@ -212,12 +262,13 @@ try {
   await escape();
   await frame();
   assert.ok(await open(), 'the first Escape restores the controls');
+  assert.ok(await ev('document.querySelector("#descent-harbour").hidden'), 'the scenery preview stays separate from the campaign');
   assert.ok(!(await clear()));
   await escape();
   assert.ok(await until(async () => !(await open())), 'the second Escape leaves the preview');
   assert.deepEqual(await currentSave(), before, 'the preview leaves the save intact');
   assert.deepEqual(s.logs.filter(l => /EXC |LOG error|THREE.WebGLProgram/.test(l)), []);
-  console.log('The stair, all landings, re-entry, safe return and preview passed.');
+  console.log('The stair, harbour, reloads, both return routes and preview passed.');
 } finally {
   if (s.logs.length) console.log(s.logs.slice(-12));
   await s.close();

@@ -6,13 +6,15 @@
  */
 
 import { describeWake } from './wakeText.js';
+import { DROWNED_REACH } from '../data/zones.js';
 
+const zoneName = s => s.activeZone === DROWNED_REACH.id ? ' · The Drowned Reach' : '';
 const plural = (n, one, many) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
 
 /** "misty-tarn-417 · expedition 3 under way · Stirring" (the Wake's band, as the bar tells it: ui/wakeText.js), or "… over · at the sanctuary" */
 export function describeSummary(s) {
   const exp = s.status === 'active' ? `expedition ${s.expedition} under way` : `expedition ${s.expedition} over · at the sanctuary`;
-  return s.status === 'active' ? `${s.seed} · ${exp} · ${describeWake(s.wake)}` : `${s.seed} · ${exp}`;
+  return s.status === 'active' ? `${s.seed}${zoneName(s)} · ${exp} · ${describeWake(s.wake)}` : `${s.seed} · ${exp}`;
 }
 
 /** "412 of 4,921 hexes mapped · 5 places found · 37 insight · 2 upgrade levels" */
@@ -121,7 +123,7 @@ export const BACKUP_KEPT = 'The damaged save was kept as a backup in this browse
 export const describeWorldLine = (s) => {
   const name = String(s.seed ?? '').replace(/^./, (c) => c.toUpperCase());
   const where = s.status === 'active' ? `expedition ${s.expedition} under way` : `expedition ${s.expedition} over · at the sanctuary`;
-  return `${name} · ${where}`;
+  return `${name}${zoneName(s)} · ${where}`;
 };
 
 /** The readout on continuing a saved world: "Welcome back to Misty-tarn-417 · expedition 3 under way". */

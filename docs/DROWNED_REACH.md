@@ -16,7 +16,7 @@ This proposes an alternative to Thread in [The Six Lands and the Centre](THE_CEN
 
 Keep the existing fight and rewards. After victory, offer **Descend the staircase** and **Return to the sanctuary**. Keep the open stair usable on later expeditions, including for players who already defeated the Warden.
 
-**Playable now.** The path winds through the cliff and opens onto a ledge 240 metres above the sea. The wanderer steps aside to reveal the ruined lighthouse, the eclipse and three chained anchors around a whirlpool. A shadow moves below the surface. The walk ends here. The lighthouse and anchors are scenery at this stage.
+**Playable now.** The path winds through the cliff and opens onto a ledge 240 metres above the sea. The wanderer steps aside to reveal the ruined lighthouse, the eclipse and three chained anchors around a whirlpool. A shadow moves below the surface. The lighthouse and anchors are scenery at this stage.
 
 After the fight, collect the rewards and choose **Descend the staircase**. If the Warden has already fallen, open **Map → Journey**, track **The Drowned Reach**, and use **Descend stair** at the foot of the pass.
 
@@ -24,7 +24,11 @@ The main menu theme, *Awakening of the Deep*, plays throughout the walk and at t
 
 Press **Walk on**, tap the path or press **W** to start and pause. The game saves at each landing. Reduced motion advances one landing at a time. On the ledge, drag or use the left and right arrows to look around. **Home** centres the view. Tap the view or press **H** to hide or show the controls. **Back to the pass** continues the expedition, while **Return to the sanctuary** ends it safely.
 
-Run `npm start` and open [the descent preview](http://localhost:8080/tools/descent.html) or [the unobstructed overlook](http://localhost:8080/tools/descent.html#overlook) to try it without changing a save. Run `npm run check:descent` to test the in-game transition in headless Chrome. After changing the scene, run `node tools/browser/bake-descent.mjs` to refresh the still views for devices without WebGL 2.
+**Local playtest only.** The ordinary game ends at the overlook. Run `npm run preview:reach` from the repository and open the printed link on the same computer. A fresh tab starts on the harbour island. Refresh to resume. The playtest uses tab storage and leaves your normal save alone. Press Ctrl+C to stop serving the link.
+
+Explore the island and gather wood. **Back to the pass** on the Wake bar works anywhere on the island. To revisit, descend and choose **Continue to the harbour** at the overlook in the playtest. Both crossings are free and keep the same expedition. The next visit resumes where you left the island.
+
+Run `npm start` and open [the descent preview](http://localhost:8080/tools/descent.html) or [the unobstructed overlook](http://localhost:8080/tools/descent.html#overlook) to try the scenery without changing a save. Run `npm run check:descent` to test both crossings in headless Chrome. After changing the scene, run `node tools/browser/bake-descent.mjs` to refresh the still views for devices without WebGL 2.
 
 The tunnels open onto a small, safe island. The player finds an abandoned coastal settlement, a ruined lighthouse, a damaged wooden sailing boat and the remains of previous expeditions. A distant silhouette hints at what lives offshore.
 
@@ -293,7 +297,7 @@ Victory permanently calms the central abyss, ends the Leviathan's hunts and reve
 
 ### World and character state
 
-**Implemented in save format 53.** The first land keeps its original seed, radius and layout. The game stores the wanderer and expedition once. The active map has its own position, discoveries, enemies and progress. The Reach has a reserved ID and target radius. The stair still ends at the overlook.
+**Implemented in save format 53.** The first land keeps its original seed, radius and layout. The game stores the wanderer and expedition once. The first crossing creates a distinct Reach map with radius 100. Each map keeps its own position, discoveries, enemies and progress. Only the active map stays live.
 
 | Scope | State |
 |---|---|
@@ -309,7 +313,7 @@ Keep the existing land's seed and generation unchanged. Derive the second seed o
 
 Format 52 saves resume in the first land with the same map and expedition, even mid-fight or partway down the stair. The next save or export writes format 53. Formats 50 and 51 retain their existing carry-over rules. The pass stays open after a prior victory.
 
-When travel arrives, verify saves in both directions, at sea, ashore with the vessel docked and after a wreck.
+The harbour and pass support saving, reloading and importing in both directions. When sailing arrives, also verify saves at sea, ashore with the vessel docked and after a wreck.
 
 ### Performance
 
@@ -324,11 +328,11 @@ Work through the milestones one task at a time. Use the smaller scope in section
 - [x] Introduce zone definitions
 - [x] Separate permanent and zone-specific progress
 - [x] Remove single-world radius assumptions
-- [ ] Generate independent worlds
-- [ ] Switch zones
+- [x] Generate independent worlds
+- [x] Switch zones
 - [x] Migrate existing saves
 - [x] Connect the Stair-warden victory to descent
-- [ ] Enable return travel
+- [x] Enable return travel
 - [x] Regression-test the existing game
 
 **Exit check.** Defeat the Warden, enter a placeholder second world, return and reload without losing progress. Repeat with a previously cleared save.

@@ -70,12 +70,19 @@
   padding: 8px clamp(10px, 2vw, 30px);
   cursor: pointer;
 }
-#descent button:not(#descent-back) { border-color: #e2c399; color: #ffdfb2; }
+#descent :is(#descent-walk, #descent-harbour) { border-color: #e2c399; color: #ffdfb2; }
+#descent #descent-harbour { background: #493727ed; }
+#descent #descent-harbour:is(:hover,:focus-visible) { background: #644a32; }
 #descent button:is(:hover,:focus-visible) { background: #354754; }
 #descent button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 #descent[data-end] h2 { animation: reach-title 2.4s ease-out; }
 @keyframes reach-title { from { opacity: 0; letter-spacing: .18em; } }
 @media (prefers-reduced-motion: reduce) { #descent[data-end] h2 { animation: none; } }
+@media (max-width: 600px) {
+  #descent[data-end] .descent-foot > div { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  #descent-harbour { grid-row: 1; grid-column: 1 / -1; }
+  #descent[data-end] button { padding: 6px 8px; text-wrap: balance; }
+}
 @media (max-height: 500px) {
   #descent-title { top: 3%; }
   #descent[data-end] #descent-title { font-size: 17px; }
