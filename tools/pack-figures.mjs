@@ -83,6 +83,9 @@ function rewrite(index, step, what) {
   let next;
   if (acc.componentType === 5126) {
     const numComp = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[acc.type];
+    // (A model that reaches past two units, the skiff's masthead, takes coarser steps.)
+    const far = values.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
+    while (far / step > 32767) step *= 2;
     next = { bufferView: view(pack(values, numComp, step, what)), componentType: 5126, count: acc.count, type: acc.type, extensions: { EW_packed: { step } } };
   } else {
     next = { bufferView: view(new Uint8Array(values.buffer, values.byteOffset, values.byteLength)), componentType: acc.componentType, count: acc.count, type: acc.type };

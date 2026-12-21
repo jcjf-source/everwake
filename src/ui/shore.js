@@ -6,6 +6,7 @@ import { siteOrders } from '../systems/fleet.js';
 export { createVoyageClock } from '../systems/voyageTime.js';
 export * as sailing from './sailing.js';
 export { createHelm } from './helm.js';
+import '../render/skiffModel.js'; // (the map's skiff, in place of the carved one)
 export * as boatMotion from '../render/boatMotion.js';
 export { createBoatView } from '../render/boatView.js';
 

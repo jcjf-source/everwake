@@ -9,6 +9,7 @@ import { fleetOrders, siteOrders, objective, atYard, progressIn, moored } from '
 import { FOES } from '../systems/naval.js';
 import { sailingChart } from '../render/sailingChart.js';
 import { shipArt } from '../render/voyageArt.js';
+import { drawSkiff } from '../render/skiffStage.js';
 import { legendBook } from './legendBook.js';
 import { BANNERS, bannerRank, honours, sworn } from '../data/banners.js';
 import { STORIES, oathAt } from '../data/islandStories.js';
@@ -252,7 +253,8 @@ export function fleetPanel(dialog,options,show) {
     if (mode==='ships') pages.querySelectorAll('canvas').forEach((canvas,hullId)=>{
       const c=canvas.getContext('2d');
       c.translate(165,187);
-      shipArt(c,0,null,false,{hullId,ranks:s.ranks,refits:s.refits});
+      const ship={hullId,ranks:s.ranks,refits:s.refits};
+      if (hullId || !drawSkiff(c,0,0,73,{ship,pace:.3})) shipArt(c,0,null,false,ship);
     });
     get('.sea-sky').innerHTML=`<small>${s.shore ? 'In port' : s.storm || s.wake>=70?'Squall':'Fair wind'} · Tide ${s.season+1}</small>
       <h2>${s.shore?portName(s.shore):hullOf(s).name}</h2>`;

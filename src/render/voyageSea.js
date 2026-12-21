@@ -15,6 +15,8 @@ const light=[
   [[.56,.43,.71],[.034,.055,.16],[.84,.81,1],[.14,.2,.42]],
   [[.38,.55,.64],[.014,.032,.094],[.56,.75,.99],[.03,.23,.35]],
 ];
+/** A coast's light, for what is drawn on its water: horizon, upper sky, sun and crest. */
+export const coastLight=region=>light[region];
 const swell = [
   // angle off downwind, wavelength, amplitude, initial phase
   [.48, 32, .74, 0], [-.67, 21, .44, 1], [.12, 15, .31, 4],

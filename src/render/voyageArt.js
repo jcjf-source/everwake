@@ -119,6 +119,23 @@ function refits(c,t,hull,ranks,kind) {
   }
 }
 
+export function smoke(c,t) {
+  for (let i=0;i<10;i++) {
+    const k = (i/10+t*.51)%1;
+    dot(c,-56-k*31+sin(i)*5,-28-66*k,3+k*10,'rgba(25,20,20,'+(.6-.6*k)+')');
+  }
+}
+
+/** The carvings a prow can wear, one for each banner. */
+export const PROW_SHAPES=[
+  'M-12 14L-18 -9L-6 -4Q-4 -18 5 -12L20 -6L6 -4L1 4L-2 13Z',
+  'M-15 12Q-25 -12 -9 -16Q7 -20 9 -8L13 -4L9 8L1 6Q1 -9 -8 -8Q-15 -8 -7 0L-4 -4L-2 5Z',
+  'M-12 10L-26 -14L-6 -4L-7 -22L3 -9L16 -5L4 -1L-3 14Z',
+  'M-14 12L-9 -8L-12 -23L-2 -12L5 -11L18 -3L12 3L1 1L-5 13Z',
+  'M-11 12Q-22 1 -5 -6Q5 -13 -7 -19Q8 -22 12 -9L5 -5L17 -3L9 3Q-8 -4 -3 11Z',
+  'M-3 13Q-23 3 -14 -18L-3 -9L3 -23L12 -14L7 -4L17 3L6 8Z',
+];
+
 export function shipArt(c,t,kind,damaged,ship=null) {
   const hull=ship?.hullId??0;
   const ghost = kind === 'ghost';
@@ -156,17 +173,9 @@ export function shipArt(c,t,kind,damaged,ship=null) {
   refits(c,t,hull,ship?.ranks,kind);
   if (ship?.prow!=null) {
     const tone=BANNERS[ship.prow].colour;
-    const shape=[
-      'M-12 14L-18 -9L-6 -4Q-4 -18 5 -12L20 -6L6 -4L1 4L-2 13Z',
-      'M-15 12Q-25 -12 -9 -16Q7 -20 9 -8L13 -4L9 8L1 6Q1 -9 -8 -8Q-15 -8 -7 0L-4 -4L-2 5Z',
-      'M-12 10L-26 -14L-6 -4L-7 -22L3 -9L16 -5L4 -1L-3 14Z',
-      'M-14 12L-9 -8L-12 -23L-2 -12L5 -11L18 -3L12 3L1 1L-5 13Z',
-      'M-11 12Q-22 1 -5 -6Q5 -13 -7 -19Q8 -22 12 -9L5 -5L17 -3L9 3Q-8 -4 -3 11Z',
-      'M-3 13Q-23 3 -14 -18L-3 -9L3 -23L12 -14L7 -4L17 3L6 8Z',
-    ];
     c.save();
     c.translate(138,-55);
-    paint(c,shape[ship.prow],tone,ink,2.2);
+    paint(c,PROW_SHAPES[ship.prow],tone,ink,2.2);
     dot(c,1,-7,2,bone);
     for(let k=0;k<ship.carvings[ship.prow];k++) dot(c,-12-k*5,16+6*k,3,tone);
     c.restore();
@@ -188,10 +197,7 @@ export function shipArt(c,t,kind,damaged,ship=null) {
   }
   if (damaged) {
     paint(c,'M-50 -28 L-23 -20 L-34 -15 L-18 1 L-42 -11 L-35 -17Z',ink,'#cf6347',2);
-    for (let i=0;i<10;i++) {
-      const k = (i/10+t*.51)%1;
-      dot(c,-56-k*31+sin(i)*5,-28-66*k,3+k*10,'rgba(25,20,20,'+(.6-.6*k)+')');
-    }
+    smoke(c,t);
   }
 }
 

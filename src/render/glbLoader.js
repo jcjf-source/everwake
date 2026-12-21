@@ -152,15 +152,8 @@ function computeFlatNormals(pos) {
   return nor;
 }
 
-/**
- * Open a glTF 2.0 `.glb` ArrayBuffer / Uint8Array: its named meshes, each read only when it is first asked for
- * (`get`) and then kept. The figures' file holds 88 models and a game draws a dozen or two at a time; reading them
- * all before the first frame held a phone for seconds. `get` gives
- * `{ pos: Float32Array, nor: Float32Array, col: Uint8Array, mat: Uint8Array, glow: Uint8Array, role: Uint8Array, shade: Float32Array, morphs?: Array<{ name: string, delta: Float32Array }> }`, or undefined.
- * @param {ArrayBuffer | Uint8Array} input
- * @returns {{ names: string[], has: (name: string) => boolean, get: (name: string) => object | undefined }}
- */
-export function openGlb(input) {
+/** The JSON and the binary chunk of a `.glb`. */
+export function glbChunks(input) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (bytes.byteLength < 20 || view.getUint32(0, true) !== GLB_MAGIC) {
@@ -182,6 +175,19 @@ export function openGlb(input) {
     offset += chunkLen;
   }
   if (!gltf || !bin) throw new Error('GLB is missing JSON or BIN chunk');
+  return { gltf, bin };
+}
+
+/**
+ * Open a glTF 2.0 `.glb` ArrayBuffer / Uint8Array: its named meshes, each read only when it is first asked for
+ * (`get`) and then kept. The figures' file holds 88 models and a game draws a dozen or two at a time; reading them
+ * all before the first frame held a phone for seconds. `get` gives
+ * `{ pos: Float32Array, nor: Float32Array, col: Uint8Array, mat: Uint8Array, glow: Uint8Array, role: Uint8Array, shade: Float32Array, morphs?: Array<{ name: string, delta: Float32Array }> }`, or undefined.
+ * @param {ArrayBuffer | Uint8Array} input
+ * @returns {{ names: string[], has: (name: string) => boolean, get: (name: string) => object | undefined }}
+ */
+export function openGlb(input) {
+  const { gltf, bin } = glbChunks(input);
 
   const nodeNameForMesh = new Map();
   for (const node of gltf.nodes ?? []) {

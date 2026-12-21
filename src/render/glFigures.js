@@ -345,7 +345,7 @@ export function createFigures(scene, uniforms, warden = null) {
       const f = litProps[j];
       const slot = locals[j];
       if (f) {
-        slot.light.position.set(f.x, f.y + (f.light.y ?? 0.45), f.z + (f.light.z ?? 0));
+        slot.light.position.set(f.x + (f.light.x ?? 0), f.y + (f.light.y ?? 0.45), f.z + (f.light.z ?? 0));
         slot.light.color.setHex(f.light.color ?? 0xffb86c);
         slot.light.distance = (f.light.reach ?? 2.2) * HEX_STEP;
         slot.power = (f.light.power ?? 1.8) * Math.min(1, f.lit);

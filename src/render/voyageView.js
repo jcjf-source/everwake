@@ -1,5 +1,6 @@
 import { createSea, HORIZON, buoyancy } from './voyageSea.js';
-import { shipArt, monsterArt, wash, cliffs, wreckArt } from './voyageArt.js';
+import { shipArt, monsterArt, wash, cliffs, wreckArt, smoke } from './voyageArt.js';
+import { drawSkiff } from './skiffStage.js';
 import { LANES, lanes } from '../systems/naval.js';
 import { intentOf, submerged } from '../systems/navalIntents.js';
 import { hexDistance } from '../world/hex.js';
@@ -108,6 +109,7 @@ export function voyageView(water, art, s, world) {
   let last = 0, t = 0, frame, fx, scale = 1.35, travel = 0;
   let pos = s.battle?.pos ?? 3;
   let enemy = s.battle?.enemy ?? 3;
+  let bow = (s.battle ? s.battle.facing : s.heading ?? 1) < 0 ? 1 : 0;
   let here,coast=0,inshore,coastTarget;
   function draw(now) {
     frame = requestAnimationFrame(draw);
@@ -168,6 +170,24 @@ export function voyageView(water, art, s, world) {
       c.clearRect(0,0,w,h);
     } else fallback(c,w,h,t,storm);
     cliffs(c,w,h*HORIZON,t,storm>.6,!!b || sailing,region,inshore);
+    const heading = active ? b.facing : s.heading ?? 1;
+    bow += ((heading < 0 ? 1 : 0)-bow)*(reduce ? 1 : 1-Math.exp(-dt*.0055));
+    /** The skiff herself is a model. False if she has to be painted. */
+    function skiff(px,v,span,pace) {
+      const { y, roll } = keel(px,v);
+      const hurt = s.hull < 9 || s.damage.some(Boolean);
+      const unit = Math.min(span*.43,h*(active ? .172 : .285));
+      if (!drawSkiff(c,px,y,unit,{ t, ship:s, turn:bow, roll, pace, region, storm, dark, listing:Number(hurt),
+        ...(active && { angle:.14 }) })) return false;
+      if (hurt) {
+        c.save();
+        c.translate(px,y);
+        c.scale((bow > .5 ? -1 : 1)*unit/140,unit/140);
+        smoke(c,t);
+        c.restore();
+      }
+      return true;
+    }
     function vessel(px,v,span,kind,flip,pace,tender=false) {
       const { y, roll } = keel(px,v);
       c.save();
@@ -257,7 +277,7 @@ export function voyageView(water, art, s, world) {
       if (active && b.escortLane!=null) vessel(x(b.escortLane),.608,step*.95,null,1,.1,true);
       else if (!active) vessel(w*.805,.49,span*.43,null,s.heading??1,pace,true);
     }
-    vessel(x(pos),waterline,span,null,active ? b.facing : s.heading??1,pace);
+    if (s.hullId || !skiff(x(pos),waterline,span,pace)) vessel(x(pos),waterline,span,null,heading,pace);
     if (active) for (const lane of b.targets) {
       for (let j=0;j<2;j++) {
         const y = h*(.461+.026*j+.006*sin(t*4));

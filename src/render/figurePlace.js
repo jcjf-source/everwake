@@ -728,7 +728,9 @@ export function mapFigures(frame, candidates = frame.cells) {
 
   if (frame.boat) {
     const {key,x,z,turn,scale,damaged,aboard}=frame.boat;
-    figures.push({key,x,y:0,z,turn,scale,boat:true,damaged,veil:0,lit:1,bright:1.14,ghost:aboard});
+    // The lantern on the skiff's prow lights the water ahead of her after dark.
+    const lamp=key==='coast:boat0' && {light:{x:1.41*scale*Math.cos(turn),y:.6*scale,z:-1.41*scale*Math.sin(turn),color:0xffa848,reach:1.7,power:2,byDay:.15}};
+    figures.push({key,x,y:0,z,turn,scale,boat:true,damaged,veil:0,lit:1,bright:1.14,ghost:aboard,...lamp});
   }
   if (at.player && player) {
     const m = frame.playerMotion;

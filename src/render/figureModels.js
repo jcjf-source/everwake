@@ -1959,12 +1959,17 @@ export const MODEL_IDLE = withStandIns({
   fishShoalC: { breath: 0, hover: 0.013, spin: 0.65 },
 });
 
+/** Models with a file of their own, loaded only where they are needed (the Reach's: render/skiffModel.js). They stand in place of the built ones. */
+const SUPPLIED = new Map();
+export function supplyModel(key, build) { SUPPLIED.set(key, build); }
+
 /**
  * Builds the geometry of model `key`: one of MODEL_KEYS, or the player in a
  * look of its own, `player:<cloak>:<lantern>` (render/wandererLook.js wandererColours),
  * or the stonework of a particular keeper (`gate:` and `hall:`, keeperModels.js).
  */
 export function buildModel(asked) {
+  if (SUPPLIED.has(asked)) return SUPPLIED.get(asked)();
   if (asked.startsWith('gate:') || asked.startsWith('hall:')) return keeperArchitecture(asked);
   const key = standIn(asked);
   if (key.startsWith('player:')) {
