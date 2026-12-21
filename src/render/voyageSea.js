@@ -38,7 +38,7 @@ export function buoyancy(u, v, aspect, t, strength, travel) {
 }
 
 const common = `
-uniform float time, storm, aspect, strength, shadow, travel;
+uniform float time, storm, aspect, strength, shadow, travel, shallows;
 uniform vec3 haze, upperSky, keyLight, crestColour;
 uniform vec4 keel;
 uniform sampler2D wind;
@@ -107,6 +107,9 @@ void main(){
   sky += keyLight*vec3(.88,.74,.76)*pow(light,13.)*(1.-storm);
   float crest = smoothstep(-1.3,2.4,point.y+1.6*(a.b-.5));
   vec3 sea = mix(vec3(.012,.065,.12),crestColour,crest*crest);
+  // Light scattered back by the shelf vanishes beyond the drop-off.
+  // Use the wind texture already sampled here to break it into shoals.
+  sea += vec3(.006,.115,.084)*shallows*(.32+.68*a.b)*(.75+.25*crest);
   sea += vec3(.03,.12,.105)*max(.0,N.z);
   sea *= 1.-storm*.31;
   // A long shape crosses under the specular layer as the deep wakes.
@@ -142,7 +145,7 @@ export function createSea(canvas) {
   const uniforms = { wind: { value: wind }, keel: { value: new T.Vector4() } };
   const colours=['haze','upperSky','keyLight','crestColour'];
   for (const name of colours) uniforms[name]={value:new T.Vector3()};
-  for (const name of ['aspect','time','storm','strength','shadow','travel']) uniforms[name] = { value: 0 };
+  for (const name of ['aspect','time','storm','strength','shadow','travel','shallows']) uniforms[name] = { value: 0 };
   function add(mesh, vert, frag, depth) {
     const material = new T.ShaderMaterial({ uniforms, vertexShader: vert, fragmentShader: frag,
       depthTest: depth, depthWrite: depth, side: T.DoubleSide });
@@ -154,7 +157,7 @@ export function createSea(canvas) {
   add(new T.PlaneGeometry(2,2), common + 'void main(){uvSea=vec2(uv.x,1.-uv.y);gl_Position=vec4(position,1.);}', sky, false);
   add(new T.PlaneGeometry(1,1,256,160), vertex, fragment, true);
   return {
-    draw(width, h, time, storm, strength, shadow, scale, travel, keel, region=0) {
+    draw(width, h, time, storm, strength, shadow, scale, travel, keel, region=0,shallows=0) {
       const ratio = Math.min(scale, Math.sqrt(1350000 / (width*h)));
       const x = Math.ceil(width*ratio), y = Math.ceil(h*ratio);
       if (canvas.width !== x || canvas.height !== y) renderer.setSize(x,y,false);
@@ -166,6 +169,7 @@ export function createSea(canvas) {
       uniforms.storm.value = storm;
       uniforms.strength.value = strength;
       uniforms.shadow.value = shadow;
+      uniforms.shallows.value = shallows;
       renderer.render(scene,camera);
     },
     dispose() {

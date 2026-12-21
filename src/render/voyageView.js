@@ -108,7 +108,7 @@ export function voyageView(water, art, s, world) {
   let last = 0, t = 0, frame, fx, scale = 1.35, travel = 0;
   let pos = s.battle?.pos ?? 3;
   let enemy = s.battle?.enemy ?? 3;
-  let here,coast=0;
+  let here,coast=0,inshore,coastTarget;
   function draw(now) {
     frame = requestAnimationFrame(draw);
     const dt = now-last;
@@ -127,6 +127,9 @@ export function voyageView(water, art, s, world) {
     const b = s.battle;
     if (s.at && here!==s.at && world?.chart) {
       here=s.at;
+      const distance=world.distanceFromShore(here);
+      coastTarget=1-Math.sqrt(cap((distance-1)/16));
+      inshore??=coastTarget;
       let closest=Infinity;
       for (const island of world.islands) {
         const distance=hexDistance(here,island.centre);
@@ -137,7 +140,8 @@ export function voyageView(water, art, s, world) {
     const region=b?.kind==='leviathan' || b?.breach?6:coast;
     const dark = b?.breach ? 1 : s.wake >= 70 ? .79 : s.wake >= 34 ? .36 : 0;
     const storm = s.storm ? 1 : dark;
-    const power = .82+storm*.61;
+    if (inshore!=null) inshore+=(coastTarget-inshore)*(reduce?1:1-Math.exp(-dt*.0024));
+    const power = .82+storm*.61+(inshore==null?0:(1-inshore)*.18);
     const step = Math.min(w,1080,h*1.84)/LANES;
     const deck = stage.querySelector('.sea-deck');
     if (deck.style.width !== (step*LANES)+'px') deck.style.width = (step*LANES)+'px';
@@ -160,10 +164,10 @@ export function voyageView(water, art, s, world) {
     if (!reduce && sailing) travel += Math.min(.08,dt*.001)*5*pace*(s.heading??1);
     if (sea) {
       const wake = [x(pos)/w,keel(x(pos),waterline).y/h,span/h,drift < 0 || (sailing && s.heading<0) ? -pace : pace];
-      sea.draw(w,h,t,storm,power,dark,scale,travel,wake,region);
+      sea.draw(w,h,t,storm,power,dark,scale,travel,wake,region,(inshore??0)**2);
       c.clearRect(0,0,w,h);
     } else fallback(c,w,h,t,storm);
-    cliffs(c,w,h*HORIZON,t,storm>.6,!!b || sailing,region);
+    cliffs(c,w,h*HORIZON,t,storm>.6,!!b || sailing,region,inshore);
     function vessel(px,v,span,kind,flip,pace,tender=false) {
       const { y, roll } = keel(px,v);
       c.save();

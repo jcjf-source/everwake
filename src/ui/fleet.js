@@ -16,6 +16,7 @@ import { STORIES, oathAt } from '../data/islandStories.js';
 import { seaPrize } from '../systems/seaPrizes.js';
 import { destination, FIGUREHEADS } from '../data/convoys.js';
 import { pilots, escorts, prows, convoyLead } from './pilots.js';
+import { seaLog } from './seaLog.js';
 
 const buttons = (rows) => rows.map(o=>`<button data-order="${o.id}" ${o.disabled?'disabled':''}><strong>${o.label}</strong>
   <small>${o.hint}</small></button>`).join('');
@@ -97,7 +98,7 @@ export function fleetPanel(dialog,options,show) {
     return `<h3>Captain’s log</h3><p>${objective(s)}</p>
       <div class="fleet-summary">Tide ${s.season+1} · ${s.miles} hexes · ${s.kills} naval wins · ${s.contracts} contracts · ${s.losses} rescues</div>
       <p>${s.visits.length-1}/42 islands visited · ${s.sites.length}/168 sites cleared · ${s.chains}/6 chains broken · ${s.victories} Leviathans slain</p>
-      <div class="fleet-grid"><button data-export>Export campaign</button>
+      <div class="fleet-grid">${tab('progress','Regional charts')}<button data-export>Export campaign</button>
       ${s.shore==='harbour'?'<button data-trial>Skiff trial</button>':''}${buttons(menu.filter(o=>['tow','season','abandon'].includes(o.id)))}</div>
       <p>${(s.delivered??[]).reduce((a,b)=>a+b,0)}/18 convoys delivered. Visit Pilots at any secure dock to escort a tender.</p>
       <p>Each sea awards a prize for breaking its first blockade and another for defeating seven marked patrols.</p>
@@ -203,6 +204,7 @@ export function fleetPanel(dialog,options,show) {
       case 'bounties': return '<h3>Hunting contracts</h3><p>Take one at a time. A new contract replaces the old one. Follow the marked quarry on your chart.</p><div class="fleet-grid">'+
         buttons(matching('bounty'))+'</div>';
       case 'log': return journal(menu);
+      case 'progress': return tab('log','Back to log')+seaLog(game);
       default: if (!s.shore) return sea(menu);
         return `<h3>${hullOf(s).name}</h3><p>${hullOf(s).perk} · ${rangeOf(s)} hexes per leg</p>
           <div class="fleet-grid">${buttons(menu.filter(o=>['boss','cast','rest'].includes(o.id) || o.id==='refit'&&!o.disabled))}
@@ -212,7 +214,9 @@ export function fleetPanel(dialog,options,show) {
           <div class="sea-title">First mate · ${OFFICERS[mate(s)].name}${s.banner!=null?' · '+BANNERS[s.banner].name:''}</div>
           <p>${OFFICERS[mate(s)].sea} ${drills(s)>0 ? 'You have '+drills(s)+' crew drills.':''}</p>
           <div class="sea-title">On board</div>${s.slots.map(id=>'<p class="log-line"><b>'+PARTS[id].name+'</b> · '+PARTS[id].text+'</p>').join('')}
-          <p>${SEAS[Math.min(5,s.chains)].lore}</p>`;
+          <p>${SEAS[Math.min(5,s.chains)].lore}</p>
+          <div class="fleet-grid">${tab('progress','Regional charts')}<button data-export>Export campaign</button></div>
+          <p>This playtest saves in this tab. Export a file before closing it.</p>`;
     }
   }
   function render() {
@@ -221,7 +225,7 @@ export function fleetPanel(dialog,options,show) {
     const tabs = !s.shore ? {deck:'Chart',ports:'Islands',log:'Log'}
       : landOnly ? {island:'Island',log:'Log'} :
       {deck:'Dock',...(s.shore==='harbour'?{}:{island:'Island'}),ships:'Hulls',systems:'Systems',locker:'Fittings',crew:'Crew',pilots:'Pilots',bounties:'Bounties',log:'Log'};
-    const parent=yard && (['hone','cut','banners'].includes(mode)?'crew':['prows','escorts'].includes(mode)?'pilots':null);
+    const parent=mode==='progress'?'log':yard && (['hone','cut','banners'].includes(mode)?'crew':['prows','escorts'].includes(mode)?'pilots':null);
     const prize=seaPrize(s);
     if (prize) tabs.prizes='Prizes · '+prize.count;
     tabs.legends='Legends';

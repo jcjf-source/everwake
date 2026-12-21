@@ -88,6 +88,18 @@ try {
   await tab('deck');
   await order('cast');
   await shot('chart');
+  const point=await s.ev(`(() => {
+    const rect=document.querySelector('.sea-map canvas').getBoundingClientRect();
+    return [rect.x+rect.width/2+45,rect.y+rect.height/2];
+  })()`);
+  await s.tap(...point,false);
+  await wait("!!document.querySelector('#voyage [data-sail]')");
+  assert.equal((await data()).ship.miles,0);
+  await tab('log');
+  await tab('progress');
+  await shot('progress');
+  await click('.fleet-pages [data-lead]');
+  await wait("!!document.querySelector('#voyage [data-sail]')");
   await tab('ports');
   await shot('ports');
   await click('[data-dest=gulls]');
@@ -99,6 +111,7 @@ try {
   await tab('view');
   await shot('sail');
   await click('[data-sail]');
+  await shot('offshore');
   await tab('deck');
   assert.ok((await data()).ship.course);
   await s.setViewport({...VIEWPORTS[2],dpr:1});

@@ -209,6 +209,7 @@ export function createReachWorld(seed, radius = DROWNED_REACH.radius, specs = IS
     harbour, sanctuary: harbour, reachableFromSanctuary: reachable, pass: null, countryAt: none,
     maxVantage: SHATTERED_COAST.lighthouseSight,
     islands: chart, islandAt,
+    distanceFromShore: h => Math.min(17,depth[indexOf(h)]??255),
     landmarks: Object.freeze([...landmarks.values()]), landmarkAt: h => landmarks.get(indexOf(h)) ?? null,
     resourceNodes: Object.freeze(resources), resourceAt: h => nodeMap.get(indexOf(h)) ?? null,
     pois: empty, poiAt: none, ruinRingAt: none, lairs: empty, wonders: empty,

@@ -324,7 +324,9 @@ export function wreckArt(c,t) {
   wash(c,t,0);
 }
 
-export function cliffs(c,w,y,t,storm,offshore,region=0) {
+export function cliffs(c,w,y,t,storm,offshore,region=0,inshore) {
+  const near=inshore??(offshore ? .32 : 1);
+  if (near<.015) return;
   const profiles=[
     ['#ad9380','#736969','#344755'],['#958463','#666c53','#264243'],
     ['#c0dfed','#85abbc','#4d7185'],['#b26955','#7a4241','#402b33'],
@@ -333,29 +335,29 @@ export function cliffs(c,w,y,t,storm,offshore,region=0) {
   for (const side of [1,-1]) {
     c.save();
     c.translate(side === 1 ? 0 : w,y);
-    c.scale(side,1);
+    c.scale(side*(.25+.75*near),near);
     for (const layer of [0,1,2]) {
-      const width = w*(.44-layer*.092 + side*.021)*(offshore ? .38 : 1);
+      const width = w*(.44-layer*.092 + side*.021);
       c.fillStyle = storm ? ['#687b89','#425969','#203744'][layer] : profiles[region][layer];
       c.beginPath();
       c.moveTo(0,0);
       for (let x=0;x<=width;x+=2) {
         const d = x/width;
         const rise = .39+.2*sin((15+region*2)*d+side*layer)+.09*sin(d*36+layer)+.032*sin(x*.43+cos(x*.21)*5);
-        c.lineTo(x,-y*(.52+.14*layer)*(1-d)*rise*(offshore ? .32 : 1));
+        c.lineTo(x,-y*(.52+.14*layer)*(1-d)*rise);
       }
       c.lineTo(width,0);
       c.fill();
     }
-    if (region===2 && !offshore) {
+    if (region===2 && near>.4) {
       c.scale(w/1350,y/180);
       paint(c,'M0 -64L38 -82L49 -63L101 -71L106 -30L160 -34L185 0H0Z','#98c5d7');
       paint(c,'M0 -64L38 -82L49 -63L101 -71L89 -49L35 -53L22 -19Z','#cde5e9');
-    } else if (region===3 && !offshore) {
+    } else if (region===3 && near>.4) {
       c.scale(w/1350,y/180);
       paint(c,'M0 0L30 -59L51 -48L56 -93L66 -96L71 -43L77 -74L92 -76L102 -40L194 0Z','#392734');
       for(let i=0;i<6;i++) dot(c,44+i*11,-27,2,'#ffad57');
-    } else if (side === 1 && !offshore) {
+    } else if (side === 1 && near>.55) {
       c.translate(w*.104,0);
       const s = y/170;
       c.scale(s,s);
@@ -364,5 +366,28 @@ export function cliffs(c,w,y,t,storm,offshore,region=0) {
       dot(c,0,-89,5+sin(t),bone);
     }
     c.restore();
+  }
+  if (!storm && inshore>.25) {
+    // A flock wheels over the headland. Keep clear of the enemy title.
+    for (let i=0;i<6;i++) {
+      const a=t*.31+i*2.37;
+      const x=w*(.85+.105*sin(a)+.012*cos(i));
+      const v=y*(1-near*(.46+.18*cos(a)+.12*sin(i*4)));
+      const tilt=sin(a*.81)*.31;
+      const wing=2.3+2.8*sin(i*1.3+t*4.8);
+      const k=Math.min(w/820,y/126)*near*(.55+.22*cos(a));
+      c.save();
+      c.translate(x,v);
+      c.rotate(tilt);
+      c.scale(k,k);
+      c.beginPath();
+      c.moveTo(-10,-wing);
+      c.quadraticCurveTo(-5,-6,0,0);
+      c.quadraticCurveTo(5,-6,10,-wing);
+      c.strokeStyle='#253746';
+      c.lineWidth=2.1;
+      c.stroke();
+      c.restore();
+    }
   }
 }
