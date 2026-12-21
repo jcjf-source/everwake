@@ -154,6 +154,12 @@ export function shipArt(c,t,kind,damaged,ship=null) {
     c.fillRect(x,-66,4,8);
   }
   refits(c,t,hull,ship?.ranks,kind);
+  for(let n=0;n<(ship?.refits?.[hull]??0);n++) {
+    c.save();
+    c.translate(-136+10*n,-42+1.45*n);
+    paint(c,'M-4 -5L4 -5L4 1L0 6L-4 1Z',n%2?'#ae482d':'#196166',bone);
+    c.restore();
+  }
   if (ship?.banner!=null) {
     paint(c,'M-125 -69L-136 -133',null,ink,3);
     c.save();

@@ -51,7 +51,8 @@ function yard() {
     }
   }
   // Choose the next affordable hull. Invest in quiet fire first.
-  if (s.hullId<6) tryOrder('hull.'+(s.hullId+1));
+  if (!process.argv.includes('skiff') && s.hullId<6) tryOrder('hull.'+(s.hullId+1));
+  if (process.argv.includes('skiff') || s.bank>280) tryOrder('refit');
   if (s.bank>100) tryOrder('bell');
   if (s.pearls>=8 && s.bank>40) for(const id of s.slots) tryOrder('etch.'+id);
   const desired=['mist','barb','patch','lens','ink','star','sun','salt','coral','net'];
@@ -236,5 +237,5 @@ try {
   console.log('Leviathan slain.');
 } finally {
   console.log(JSON.stringify({seed,full,...stats,miles:s.miles,wins:s.kills,sites:s.sites.length,losses:s.losses,
-    contracts:s.contracts,chains:s.chains,bank:s.bank,oaths:s.honours.length,ranks:s.ranks,slots:s.slots,marks:s.taken.length}));
+    contracts:s.contracts,chains:s.chains,bank:s.bank,oaths:s.honours.length,hull:s.hullId,refits:s.refits,ranks:s.ranks,slots:s.slots,marks:s.taken.length}));
 }

@@ -2,7 +2,7 @@
  * first contact, and resolve combat orders one by one just like the skiff. */
 import { hashInts } from '../core/rng.js';
 import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
-import { capacity, rangeOf, fitted, PARTS } from '../data/shipyard.js';
+import { capacity, rangeOf, fitted, PARTS, HULLS } from '../data/shipyard.js';
 import { LEGENDS, legendFoe } from '../data/legends.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { hexEquals, hexDistance, hexesInRange } from '../world/hex.js';
@@ -166,6 +166,7 @@ function resolveSea(game,id) {
     return;
   }
   s.kills++;
+  (s.hullWins??=HULLS.map(()=>0))[s.hullId]++;
   if (key==='guardian') {
     const sea=SEAS[s.chains];
     const pay=35+s.chains*20;
@@ -336,6 +337,7 @@ export function fleetApply(game,a) {
       mate:s.mate??'bryn', trained:s.trained??0,
       bell:s.bell??0, etched:s.etched??[], pearls:s.pearls??0,
       banner:s.banner??null, honours:s.honours??[],
+      refits:s.refits??HULLS.map(()=>0), hullWins:s.hullWins??HULLS.map(()=>0),
     };
     for (const k of ['fleet','hullId','slots','parts','ranks','bank','miles','kills','contracts','victories','losses']) carry[k]=s[k];
     Object.assign(s,commission(w),carry,{season:s.season+1});

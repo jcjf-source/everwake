@@ -24,9 +24,16 @@ export const SYSTEMS = {
 };
 export const MAX_RANK = 6;
 export const upgradeCost = (s,id) => SYSTEMS[id][2]*(s.ranks[id]+1);
-export const hullOf = s => HULLS[s.hullId];
-export const capacity = s => 12 + 5*s.hullId + 6*s.ranks.hold;
-export const rangeOf = s => 9 + s.hullId + 2*s.ranks.silks;
+// Refits belong to one hull, unlike the shipyard's shared systems.
+export const REFIT_WINS=[2,5,9,14,20,27];
+export const gradeOf=(s,i=s.hullId)=>s.refits?.[i]??0;
+export function hullOf(s,i=s.hullId) {
+  const h=HULLS[i], grade=gradeOf(s,i);
+  return grade?{...h,health:h.health+7*grade,slots:h.slots+grade}:h;
+}
+export const refitCost=s=>25*(1+gradeOf(s))**2+10*s.hullId;
+export const capacity = s => 12 + 5*s.hullId + 4*gradeOf(s) + 6*s.ranks.hold;
+export const rangeOf = s => 9 + s.hullId + gradeOf(s) + 2*s.ranks.silks;
 
 // Each row supplies its unlock, price, activation cost, uses per fight and text.
 const parts = [

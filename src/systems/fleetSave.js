@@ -1,7 +1,7 @@
 import { isHex, isInt, isPlain } from './saveValues.js';
 import { hexEquals } from '../world/hex.js';
 import { port, mooring } from '../world/seaChart.js';
-import { HULLS, PARTS, SYSTEMS, MAX_RANK, capacity, chargeLimit } from '../data/shipyard.js';
+import { HULLS, PARTS, SYSTEMS, MAX_RANK, capacity, chargeLimit, hullOf, REFIT_WINS } from '../data/shipyard.js';
 import { diveFits } from './diving.js';
 import { FOES, maxHull } from './naval.js';
 import { intentOK } from './navalIntents.js';
@@ -41,7 +41,13 @@ export function fleetFits(s,w,pos) {
       || typeof s.storm!=='boolean' || typeof s.finished!=='boolean') return false;
   if (s.course!=null && (s.shore || !isHex(s.course) || !w.isSailable(s.course))) return false;
   if (!list(s.fleet,i=>isInt(i,0,HULLS.length-1)) || !s.fleet.includes(s.hullId)) return false;
-  if (!list(s.parts,k=>text(k) && Object.hasOwn(PARTS,k)) || !list(s.slots,k=>s.parts.includes(k),HULLS[s.hullId].slots)) return false;
+  if (s.hullWins!==undefined && (!Array.isArray(s.hullWins) || s.hullWins.length!==HULLS.length
+      || s.hullWins.some((n,i)=>!isInt(n) || n>0 && !s.fleet.includes(i))
+      || s.hullWins.reduce((a,b)=>a+b,0)>s.kills)) return false;
+  if (s.refits!==undefined && (!Array.isArray(s.refits) || s.refits.length!==HULLS.length
+      || s.refits.some((n,i)=>!isInt(n,0,8-HULLS[i].slots) || (n>0 && ((s.hullWins?.[i]??0)<REFIT_WINS[n-1]
+        || !s.season && n>s.chains+1))))) return false;
+  if (!list(s.parts,k=>text(k) && Object.hasOwn(PARTS,k)) || !list(s.slots,k=>s.parts.includes(k),hullOf(s).slots)) return false;
   if (!isInt(s.pearls??0) || !isInt(s.bell??0,0,4)
       || !list(s.etched??[],k=>s.parts.includes(k) && PARTS[k].uses>0)) return false;
   if (!isPlain(s.ranks) || !Object.keys(SYSTEMS).every(k=>isInt(s.ranks[k],0,MAX_RANK))) return false;

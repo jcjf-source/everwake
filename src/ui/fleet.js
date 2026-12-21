@@ -1,7 +1,7 @@
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { landPath, seaPath, port, cleared, availableMarks } from '../world/seaChart.js';
 import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
-import { HULLS, PARTS, hullOf, rangeOf, chargeLimit } from '../data/shipyard.js';
+import { PARTS, hullOf, rangeOf, chargeLimit, gradeOf } from '../data/shipyard.js';
 import { diveList, showDive } from './dive.js';
 import { OFFICERS, officerAt, drills, mate, renown, landingRules } from '../data/company.js';
 import { deckSize } from '../systems/deck.js';
@@ -154,10 +154,12 @@ export function fleetPanel(dialog,options,show) {
           <div class="fleet-grid">${tab('crew','Back to crew')}${mode==='hone'?tab('cut','Cut cards'):tab('hone','Hone cards')}</div>
           <div class="sea-title">${mode==='hone'?'Hone a card':'Cut a card'}</div>
           <div class="fleet-grid">${buttons(matching(mode)) || '<p>No eligible cards.</p>'}</div>`;
-      case 'ships': return '<h3>Shipwright</h3><p>Owned hulls share upgrades. Changing hulls keeps the fittings that fit.</p><div class="fleet-grid">'+
+      case 'ships': return '<h3>Shipwright</h3><p>Wins with your current hull unlock refits. Each adds 1 fitting slot, 7 hull, 4 hold and 1 range, up to 8 slots.</p>'+
+        buttons(menu.filter(o=>o.id==='refit'))+'<p>Hulls share systems. Changing hulls keeps the fittings that fit.</p><div class="fleet-grid">'+
         matching('hull').map((o,i)=>{
-          const h=HULLS[i];
-          return face(o,h.health+' base hull · '+h.slots+' slots','<canvas width="330" height="202" aria-hidden="true"></canvas>'+h.perk,shipClass(s,i));
+          const h=hullOf(s,i);
+          return face(o,h.health+' base hull · '+h.slots+' slots','<canvas width="330" height="202" aria-hidden="true"></canvas>'+h.perk+
+            (s.fleet.includes(i)?'<br>'+(s.hullWins?.[i]??0)+' wins · '+gradeOf(s,i)+' refits':''),shipClass(s,i));
         }).join('')+'</div>';
       case 'systems': return '<h3>Permanent upgrades</h3><p>Each new rank improves every ship. Breaking chains unlocks higher ranks.</p><div class="fleet-grid">'+buttons(matching('raise'))+'</div>';
       case 'locker': return `<h3>Fittings · ${s.slots.length}/${hullOf(s).slots}</h3>
@@ -173,7 +175,7 @@ export function fleetPanel(dialog,options,show) {
       case 'log': return journal(menu);
       default: if (!s.shore) return sea(menu);
         return `<h3>${hullOf(s).name}</h3><p>${hullOf(s).perk} · ${rangeOf(s)} hexes per leg</p>
-          <div class="fleet-grid">${buttons(menu.filter(o=>['boss','cast','rest'].includes(o.id)))}
+          <div class="fleet-grid">${buttons(menu.filter(o=>['boss','cast','rest'].includes(o.id) || o.id==='refit'&&!o.disabled))}
           ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Upgrade ship')}</div>
           <div class="sea-title">First mate · ${OFFICERS[mate(s)].name}${s.banner!=null?' · '+BANNERS[s.banner].name:''}</div>
           <p>${OFFICERS[mate(s)].sea} ${drills(s)>0 ? 'You have '+drills(s)+' crew drills.':''}</p>
@@ -216,7 +218,7 @@ export function fleetPanel(dialog,options,show) {
     if (mode==='ships') pages.querySelectorAll('canvas').forEach((canvas,hullId)=>{
       const c=canvas.getContext('2d');
       c.translate(165,187);
-      shipArt(c,0,null,false,{hullId,ranks:s.ranks});
+      shipArt(c,0,null,false,{hullId,ranks:s.ranks,refits:s.refits});
     });
     get('.sea-sky').innerHTML=`<small>${s.shore ? 'In port' : s.storm || s.wake>=70?'Squall':'Fair wind'} · Tide ${s.season+1}</small>
       <h2>${s.shore?portName(s.shore):hullOf(s).name}</h2>`;

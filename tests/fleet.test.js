@@ -13,6 +13,7 @@ import { deckSize } from '../src/systems/deck.js';
 import { bellStatus } from '../src/systems/diving.js';
 import { STORIES } from '../src/data/islandStories.js';
 import { bannerRank } from '../src/data/banners.js';
+import { hullOf, capacity, rangeOf } from '../src/data/shipyard.js';
 
 const initial=startAtHarbour('everwake');
 const snapshot=serializeGame(initial);
@@ -216,4 +217,27 @@ test('every island has a story and oath. Its terms survive a reload and release 
   assert.equal(harder.battle.rules().enemyDamage,normal.battle.rules().enemyDamage+2);
   assert.equal(bannerRank(g.ship,0),0);
   assert.equal(bannerRank({honours:['gulls','pines','bell']},0),2);
+});
+
+test('refitting needs victories on the right hull, survives a switch and never opens phantom slots',()=>{
+  const g=resume(snapshot);
+  order(g,'commission');
+  const s=g.ship;
+  s.bank=150;
+  const hold=capacity(s), range=rangeOf(s), hull=s.hull;
+  assert.equal(turns.perform(g,{type:'fleet',id:'refit'}).ok,false);
+  s.kills=s.hullWins[0]=2;
+  order(g,'refit');
+  assert.equal(capacity(s),hold+4);
+  assert.equal(rangeOf(s),range+1);
+  assert.equal(s.hull,hull+7);
+  assert.equal(hullOf(s).slots,3);
+  order(g,'part.barb');
+  order(g,'hull.1');
+  assert.equal(turns.perform(g,{type:'fleet',id:'refit'}).ok,false);
+  order(g,'hull.0');
+  assert.deepEqual(resume(serializeGame(g)).ship.slots,['oak','mist','barb']);
+  const forged=serializeGame(g);
+  forged.zones.drownedReach.ship.refits[0]=4;
+  assert.equal(restoreGame(forged,{makeWorld:()=>initial.world,inactiveZone:initial.inactiveZone}).ok,false);
 });

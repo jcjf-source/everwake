@@ -1,4 +1,4 @@
-import { hullOf, HULLS, PARTS, SYSTEMS, MAX_RANK, upgradeCost, etchCost, bellCost } from '../data/shipyard.js';
+import { hullOf, HULLS, PARTS, SYSTEMS, MAX_RANK, upgradeCost, etchCost, bellCost, gradeOf, REFIT_WINS, refitCost } from '../data/shipyard.js';
 import { maxHull } from './naval.js';
 import { mooring } from '../world/seaChart.js';
 import { BANNERS, bannerRank } from '../data/banners.js';
@@ -10,6 +10,7 @@ export function commission(w) {
     mate:'bryn', trained:0, priorPorts:0, recruits:[],
     bell:0, dive:null, pearls:0, etched:[],
     banner:null, honours:[], sworn:[],
+    refits:HULLS.map(()=>0), hullWins:HULLS.map(()=>0),
     bank:12, cargo:0, wake:0, damage:[false,false,false], storm:false,
     miles:0, trip:1, chains:0, taken:[], sites:[], visits:['harbour'], kills:0, victories:0,
     losses:0, raid:null, battle:null, quarry:null, bounty:null, contracts:0,
@@ -25,6 +26,14 @@ export const berthOrder = (id,label,hint,disabled=false) => ({id,label,hint,disa
 export function yardOrders(s) {
   const menu = [];
   const order = (id,label,hint,disabled) => menu.push(berthOrder(id,label,hint,disabled));
+  const grade=gradeOf(s), victories=s.hullWins?.[s.hullId]??0;
+  const capped=hullOf(s).slots>=8;
+  if (!capped) {
+    const price=refitCost(s);
+    const ready=victories>=REFIT_WINS[grade] && s.chains>=grade;
+    const hint=ready?'Refit · '+price+' silver':s.chains<grade?'Break '+grade+' chains':victories+'/'+REFIT_WINS[grade]+' wins on this hull';
+    order('refit','Expand '+hullOf(s).name,hint,!ready||price>s.bank);
+  }
   HULLS.forEach((h,i)=>{
     const owned = s.fleet.includes(i);
     const locked = i>s.chains+1 || (i===6 && s.chains<6);
@@ -61,6 +70,11 @@ export function yardOrders(s) {
 // Called only for a checked order at a secure dock.
 export function refit(s,id) {
   const [op,key] = id.split('.');
+  if (op==='refit') {
+    s.bank-=refitCost(s);
+    (s.refits??=HULLS.map(()=>0))[s.hullId]++;
+    s.note=hullOf(s).name+' refitted. +1 fitting slot, +7 hull, +4 hold, +1 sailing range.';
+  }
   if (op==='banner') {
     s.banner=+key;
     s.note=BANNERS[s.banner].name+' is flying. '+BANNERS[s.banner].perk(bannerRank(s,s.banner));
