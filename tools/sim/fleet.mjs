@@ -53,9 +53,11 @@ function yard() {
   // Choose the next affordable hull. Invest in quiet fire first.
   if (!process.argv.includes('skiff') && s.hullId<6) tryOrder('hull.'+(s.hullId+1));
   if (process.argv.includes('skiff') || s.bank>280) tryOrder('refit');
-  if (s.bank>100) tryOrder('bell');
+  if (s.bank>100 && full && s.chains<6) tryOrder('bell');
   if (s.pearls>=8 && s.bank>40) for(const id of s.slots) tryOrder('etch.'+id);
-  const desired=['mist','barb','patch','lens','ink','star','sun','salt','coral','net'];
+  const desired=s.chains===6 ?
+    ['mist','ink','sun','lens','siphon','star','salt','coral','barb'] :
+    ['mist','barb','patch','lens','ink','star','sun','salt','coral','net'];
   for (const id of desired.slice(0,hullOf(s).slots)) {
     if (!s.parts.includes(id)) tryOrder('part.'+id);
     if (!s.parts.includes(id) || s.slots.includes(id)) continue;
@@ -66,6 +68,7 @@ function yard() {
     tryOrder('part.'+id);
   }
   for(const key of ['point','struts','hold','guns','felt','silks','keel','pump']) {
+    if (s.chains===6 && s.bank<160 && !s.parts.includes('sun')) break;
     const cap=(key==='point' || key==='struts' ? 2 : 0)+s.chains;
     if (s.ranks[key]<cap && (s.bank>=60 || key==='point' || key==='struts')) tryOrder('raise.'+key);
   }
@@ -75,7 +78,12 @@ function battle() {
   while (s.battle) {
     if (++i>45) throw Error('Stalled against '+s.quarry);
     stats.watches++;
-    for(const id of watch(s)) {
+    const planned=watch(s);
+    if (process.argv.includes('boss-trace') && s.quarry==='abyss') {
+      console.log('Watch',i,'foe',s.battle.hp,'hull',s.hull,'wake',s.wake,
+        'crew',s.battle.crew,s.battle.intent,planned.join(' '));
+    }
+    for(const id of planned) {
       stats.orders++;
       command(id);
       if (!s.battle) break;
@@ -84,6 +92,7 @@ function battle() {
 }
 function sail(to) {
   if (s.shore) command('cast');
+  if (process.argv.includes('quiet') && !s.quiet) command('rig');
   for(let i=0;!hexEquals(s.at,to);i++) {
     if (i>60) throw Error('Cannot reach '+JSON.stringify(to));
     if (s.hull<maxHull(s)-6 && can('kit')) command('kit');
@@ -227,6 +236,19 @@ try {
   sample('final-dock');
   for(let i=0;!s.finished;i++) {
     if (i>3) throw Error('The Leviathan survived');
+    if (i) {
+      // Learn from a loss. Run real contracts to buy a refit before
+      // challenging the same beast again with a stronger loadout.
+      for(let n=0;n<6;n++) {
+        const mark=w.chart.marks.find(m=>m.type==='hunt' && !s.taken.includes(m.id) && m.sea>=3);
+        if (!mark) break;
+        if(can('bounty.'+mark.id)) command('bounty.'+mark.id);
+        if (sail(mark.at)) arrive('harbour');
+        if (can('refit')) command('refit');
+        yard();
+      }
+      console.log('Return to the abyss after contracts',s.contracts,hullOf(s).name,s.slots.length,'slots');
+    }
     if (!sail(boss.at)) continue;
     command('mark.abyss');
     if (i===0) sample('leviathan');

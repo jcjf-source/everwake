@@ -2,6 +2,8 @@ import { createSea, HORIZON, buoyancy } from './voyageSea.js';
 import { shipArt, monsterArt, wash, cliffs, wreckArt } from './voyageArt.js';
 import { LANES, lanes } from '../systems/naval.js';
 import { intentOf } from '../systems/navalIntents.js';
+import { hexDistance } from '../world/hex.js';
+import { regionOf } from '../data/archipelago.js';
 
 const { sin, cos, PI } = Math;
 const cap = x => Math.max(0,Math.min(1,x));
@@ -98,7 +100,7 @@ function volley(c,fx,px,h,step,age) {
   if (p === 1) impact(c,px,y,r,fade,fx.hot);
 }
 
-export function voyageView(water, art, s) {
+export function voyageView(water, art, s, world) {
   const c = art.getContext('2d');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sea = createSea(water);
@@ -106,6 +108,7 @@ export function voyageView(water, art, s) {
   let last = 0, t = 0, frame, fx, scale = 1.35, travel = 0;
   let pos = s.battle?.pos ?? 3;
   let enemy = s.battle?.enemy ?? 3;
+  let here,coast=0;
   function draw(now) {
     frame = requestAnimationFrame(draw);
     const dt = now-last;
@@ -122,6 +125,16 @@ export function voyageView(water, art, s) {
       c.setTransform(ratio,0,0,ratio,0,0);
     }
     const b = s.battle;
+    if (s.at && here!==s.at && world?.chart) {
+      here=s.at;
+      let closest=Infinity;
+      for (const island of world.islands) {
+        const distance=hexDistance(here,island.centre);
+        if (distance<closest) {coast=regionOf(island.id);closest=distance;}
+      }
+      if (hexDistance(here,{q:0,r:0})<17) coast=6;
+    }
+    const region=b?.kind==='leviathan' || b?.breach?6:coast;
     const dark = b?.breach ? 1 : s.wake >= 70 ? .79 : s.wake >= 34 ? .36 : 0;
     const storm = s.storm ? 1 : dark;
     const power = .82+storm*.61;
@@ -141,16 +154,16 @@ export function voyageView(water, art, s) {
       return { y: h*(v+float.dy), roll: float.roll };
     };
     const drift = active ? b.pos-pos : 0;
-    const pace = active ? cap(Math.abs(drift)*3) : sailing ? 1 : .075;
+    const pace = active ? cap(Math.abs(drift)*3) : sailing ? (s.quiet ? .56 : 1) : .075;
     const span = active ? step*2.91 : Math.min(w*.55,h*.91);
     const waterline = active ? .816 : .76;
-    if (!reduce && sailing) travel += Math.min(.08,dt*.001)*5*(s.heading??1);
+    if (!reduce && sailing) travel += Math.min(.08,dt*.001)*5*pace*(s.heading??1);
     if (sea) {
       const wake = [x(pos)/w,keel(x(pos),waterline).y/h,span/h,drift < 0 || (sailing && s.heading<0) ? -pace : pace];
-      sea.draw(w,h,t,storm,power,dark,scale,travel,wake);
+      sea.draw(w,h,t,storm,power,dark,scale,travel,wake,region);
       c.clearRect(0,0,w,h);
     } else fallback(c,w,h,t,storm);
-    cliffs(c,w,h*HORIZON,t,storm>.6,!!b || sailing);
+    cliffs(c,w,h*HORIZON,t,storm>.6,!!b || sailing,region);
     function vessel(px,v,span,kind,flip,pace) {
       const { y, roll } = keel(px,v);
       c.save();
@@ -233,7 +246,16 @@ export function voyageView(water, art, s) {
       }
     }
     if (age < .75 && !reduce) for (const shot of fx.shots) volley(c,fx,x(shot),h,step,age);
-    if (storm > .7) {
+    if (region===2 || region===3) {
+      const snow=region===2;
+      for(let i=0;i<w*(snow ? .15 : .06);i++) {
+        const px=((i*.618-t*.043+.03*cos(i+t*.45))%1+1)%1*w;
+        const py=((i*.38+t*(.09+i%4*.021))%1)*h;
+        c.fillStyle=snow?'#ddf2ffac':'#ffbf656b';
+        c.fillRect(px,py,.8+(i%3)*.62,2);
+      }
+    }
+    if (storm > .7 && region!==2) {
       for (let i=0;i<Math.floor(w*.32);i++) {
         const px = ((i*.618033-t*.19)%1+1)%1*w, py = ((i*.313+t*(1+i%5*.17))%1)*h;
         line(c,px,py,px-4,py+13,'#ccedff53',1);

@@ -124,7 +124,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
   document.body.append(dialog);
   dialog.showModal();
   const get = selector => dialog.querySelector(selector);
-  const view = voyageView(...dialog.querySelectorAll('canvas'),s);
+  const view = voyageView(...dialog.querySelectorAll('canvas'),s,world);
   const panel=options && fleetPanel(dialog,{...options,
     walk(path){dialog.close();options.walk(path);},
     trial(){dialog.close();setTimeout(()=>openVoyage(world,storage,sfx,ambience),0);},

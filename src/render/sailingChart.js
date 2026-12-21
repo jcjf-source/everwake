@@ -1,7 +1,7 @@
 import { hexToPixel, pixelToHex, hexCorners, hexDistance, hexEquals } from '../world/hex.js';
-import { availableMarks, cleared, unlocked } from '../world/seaChart.js';
+import { availableMarks, cleared, unlocked, nextLeg } from '../world/seaChart.js';
 import { SEAS, regionOf, flagship } from '../data/archipelago.js';
-import { rangeOf } from '../data/shipyard.js';
+import { squallAt } from '../world/seaWeather.js';
 
 const fills = { tidal:'#387e80',coastal:'#20636d',kelp:'#195450',reef:'#af6253',open:'#164759',deep:'#103142',abyss:'#121a2c',
   sand:'#e6c480',forest:'#497e67',grassland:'#739466',hills:'#a78966',rocky:'#8a8075' };
@@ -16,7 +16,7 @@ export function sailingChart(canvas, game, choose) {
   const {world:w,ship:s}=game;
   const c=canvas.getContext('2d');
   let size=9, focus=hexToPixel(s.at,1), path=[], drag, points=[], boat=s.at, animation;
-  let width=0,height=0,autoFit=false;
+  let width=0,height=0,autoFit=false,leg=[];
   const small=()=>canvas.clientWidth<530;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const xy = h=>{
@@ -62,7 +62,7 @@ export function sailingChart(canvas, game, choose) {
     c.setTransform(ratio,0,0,ratio,0,0);
     c.fillStyle='#081924';
     c.fillRect(0,0,width,height);
-    const corners=hexCorners(0,0,size*(size>11 ? .962 : 1.04));
+    const corners=hexCorners(0,0,size*(size>11 ? .99 : 1.04));
     const centre=pixelToHex(focus.x,focus.y,1);
     const radius=Math.ceil(Math.hypot(width,height)/(2*size*1.5))+2;
     const low=size<4;
@@ -83,6 +83,13 @@ export function sailingChart(canvas, game, choose) {
       for (const d of corners) c.lineTo(p.x+d.x,p.y+d.y);
       c.closePath();
       c.fill();
+      if (tile.sea && tile.sea!=='reef' && squallAt(w,h,s.miles)) {
+        c.fillStyle='#0c082959';
+        c.fill();
+        if (!low && (h.q+2*h.r)%6===0) {
+          for(const dx of [-2,2]) line({x:p.x+dx,y:p.y-3},{x:p.x+dx-2,y:p.y+3},'#b3c0ee75',1);
+        }
+      }
       if (!low && size>=6 && game.memory.isKnown(h)) {
         c.fillStyle='#9cf5df1b';
         c.fill();
@@ -99,8 +106,12 @@ export function sailingChart(canvas, game, choose) {
     }
     for (let i=1;i<path.length;i++) {
       const p=xy(path[i]);
-      line(xy(path[i-1]),p,i<=rangeOf(s) ? gold : '#ffedc68c',i<=rangeOf(s) ? 3 : 2);
+      line(xy(path[i-1]),p,i<=leg.length ? gold : '#ffedc68c',i<=leg.length ? 3 : 2);
       if (!low) circle(p,2,'#fffadd');
+    }
+    if (leg.length) {
+      const last=leg.at(-1);
+      circle(xy(last.at),7,last.contact||last.chase?'#b84228':'#12352e',gold);
     }
     for (const m of availableMarks(w,s)) {
       const p=xy(m.at);
@@ -183,6 +194,7 @@ export function sailingChart(canvas, game, choose) {
     draw,zoom,
     set(route,centre=false) {
       path=route ?? [];
+      leg=nextLeg(w,s,path);
       if (centre) {autoFit=true;fit();}
       draw();
     },

@@ -6,6 +6,8 @@ import { hexDistance, hexKey, hexesInRange, hexRing } from './hex.js';
 import { findPath } from './pathfinding.js';
 import { LEGENDS, revealed, legendId } from '../data/legends.js';
 import { STORIES } from '../data/islandStories.js';
+import { squallAt, weatherStep, patrolRange } from './seaWeather.js';
+import { rangeOf } from '../data/shipyard.js';
 
 export const port = (world,id) => world.islands.find(i=>i.id===id);
 export const mooring = (world,id) => port(world,id).landing.water;
@@ -73,7 +75,36 @@ export function chartWorld(seed,radius) {
 
 export function seaPath(w,s,dest) {
   if (!dest || !Number.isInteger(dest.q) || !Number.isInteger(dest.r) || !w.isSailable(dest)) return null;
-  return findPath(s.at,dest,{costOf:h=>w.isSailable(h) ? 1 : Infinity}).path ?? null;
+  if (!s.quiet) return findPath(s.at,dest,{costOf:h=>w.isSailable(h) ? 1 : Infinity}).path ?? null;
+  const risk=new Set();
+  for (const m of availableMarks(w,s)) if (m.type==='hunt' || m.type==='guard') {
+    for (const at of hexesInRange(m.at,m.type==='hunt'?patrolRange(s,s.wake):0)) risk.add(hexKey(at));
+  }
+  return findPath(s.at,dest,{costOf:h=>{
+    if (!w.isSailable(h)) return Infinity;
+    return 1+(risk.has(hexKey(h))?80:0)+(squallAt(w,h,s.miles)?1:0);
+  }}).path??null;
+}
+
+/** The actual portion of the course that an order can cover. Never
+ * sail past a mooring or contact that the chart says will interrupt. */
+export function nextLeg(w,s,path) {
+  if (!path?.length) return [];
+  const threats=availableMarks(w,s).filter(m=>m.type==='guard'||m.type==='hunt');
+  const steps=[];
+  let wake=s.wake;
+  for(const at of path.slice(1,1+rangeOf(s))) {
+    const i=steps.length+1;
+    const weather=weatherStep(w,s,at,s.miles+i,wake);
+    wake=weather.wake;
+    const contact=threats.find(m=>m.type==='guard' && hexDistance(at,m.at)===0)
+      ?? threats.find(m=>m.type==='hunt' && hexDistance(at,m.at)<=patrolRange(s,wake));
+    const stop=w.islands.find(p=>hexDistance(p.landing.water,at)===0);
+    const chase=!stop && wake>=70 && s.crossing+i>=18;
+    steps.push({at,...weather,contact,stop,chase});
+    if(contact || stop || chase) break;
+  }
+  return steps;
 }
 
 export function landPath(game,dest) {

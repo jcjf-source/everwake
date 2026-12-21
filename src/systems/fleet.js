@@ -2,11 +2,11 @@
  * first contact, and resolve combat orders one by one just like the skiff. */
 import { hashInts } from '../core/rng.js';
 import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
-import { capacity, rangeOf, fitted, PARTS, HULLS } from '../data/shipyard.js';
+import { capacity, fitted, PARTS, HULLS, hullOf } from '../data/shipyard.js';
 import { LEGENDS, legendFoe } from '../data/legends.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { hexEquals, hexDistance, hexesInRange } from '../world/hex.js';
-import { availableMarks, cleared, near, mooring, port, seaPath, unlocked } from '../world/seaChart.js';
+import { availableMarks, cleared, near, mooring, port, seaPath, nextLeg, unlocked } from '../world/seaChart.js';
 import { commission, yardOrders, refit, berthOrder as choice } from './shipyard.js';
 import { engageFleet, FOES, issue, orders, maxHull } from './naval.js';
 import { startBattle } from './battleFlow.js';
@@ -91,10 +91,12 @@ export function fleetOrders(game) {
   } else {
     const land=shipHere(w,s);
     if (land && canDock(s,land.id)) list.push(choice('land','Go ashore',land.name));
+    list.push(choice('rig',s.quiet?'Full sail':'Run quiet',s.quiet?'Direct route · More range':'Avoid patrols · 60% range'));
     if (s.repairs && (s.hull<maxHull(s) || s.damage.some(Boolean))) list.push(choice('kit','Field repair','+10 hull · '+s.repairs+' left'));
     for (const m of contacts(w,s)) {
       const label = {wreck:'Salvage',spring:'Take shelter',abyss:'Face the Leviathan',hunt:'Hunt',guard:'Break blockade',legend:'Pursue legend',dive:'Lower bell'}[m.type];
-      list.push(choice('mark.'+m.id,label,m.type==='wreck' ? 'Cargo · Loud' : m.type==='spring' ? 'Hull & quiet'
+      const warning=m.type==='abyss' && (s.hull<60 || hullOf(s).slots<6);
+      list.push(choice('mark.'+m.id,label,warning?'Severe risk · Refit for 6 slots and 60 hull':m.type==='wreck' ? 'Cargo · Loud' : m.type==='spring' ? 'Hull & quiet'
         : m.type==='legend'?LEGENDS[m.sea].target:m.type==='dive'?'Dive · '+portName(m.port):FOES[m.kind].name));
     }
   }
@@ -115,6 +117,7 @@ function relocate(game,id) {
   const {world:w,ship:s}=game;
   s.shore=id;
   s.course=null;
+  s.quiet=false;
   s.at=mooring(w,id);
   game.player.position={...port(w,id).landing.land};
   if (!s.visits.includes(id)) s.visits.push(id);
@@ -212,9 +215,8 @@ function refuelAfterBoss(game) {
 function sail(game,to) {
   const {world:w,ship:s}=game;
   s.course={q:to.q,r:to.r};
-  const path=seaPath(w,s,to).slice(1,rangeOf(s)+1);
-  const threats=availableMarks(w,s);
-  for (const at of path) {
+  const leg=nextLeg(w,s,seaPath(w,s,to));
+  for (const {at,storm,wake,contact,chase,stop:p} of leg) {
     const dx=at.q-s.at.q+(at.r-s.at.r)/2;
     s.heading=dx<0 ? -1 : 1;
     s.at={q:at.q,r:at.r};
@@ -222,19 +224,16 @@ function sail(game,to) {
     game.memory.reveal(at,4);
     s.miles++;
     s.crossing++;
-    const roll=hashInts(w.seedNumber,Math.floor(s.miles/14),s.trip);
-    s.storm=roll%5===0 || s.wake>=70;
-    if (s.miles%6===0) s.wake=Math.min(99,s.wake+1);
-    const danger=threats.find(m=>m.type==='guard' && hexEquals(at,m.at))
-      ?? threats.find(m=>m.type==='hunt' && hexDistance(at,m.at)<=(s.wake>=70 ? 3 : 1));
-    if (danger) { engageAt(game,danger); break; }
-    if (s.crossing>=18 && s.wake>=70 && !shipHere(w,s)) {
+    s.storm=storm;
+    s.wake=wake;
+    if (contact) { engageAt(game,contact); break; }
+    if (chase) {
+      const roll=hashInts(w.seedNumber,Math.floor(s.miles/14),s.trip);
       s.crossing=0;
       const sea=Math.min(5,s.chains);
       engageAt(game,{id:'pursuit',type:'hunt',at,sea,kind:SEAS[sea].foes[roll%3]});
       break;
     }
-    const p=shipHere(w,s);
     if (p && !unlocked(s,p.id)) {
       s.note='The passage to '+p.name+' is sealed. '+objective(s);
       break;
@@ -310,6 +309,10 @@ export function fleetApply(game,a) {
   if (s.battle) resolveSea(game,id);
   else if (s.dive) diveAction(w,s,id);
   else if (id==='sail') sail(game,a.to);
+  else if (id==='rig') {
+    s.quiet=!s.quiet;
+    s.note=s.quiet?'Running quiet. Shorter legs lose Wake, skirt patrols and favour fair weather.':'Full sail. Direct course, full range.';
+  }
   else if (id==='cast') {
     p.position={...s.at};
     s.shore=null;

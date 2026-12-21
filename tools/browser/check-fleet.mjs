@@ -56,6 +56,10 @@ try {
   await shot('ports');
   await click('[data-dest=gulls]');
   await shot('course');
+  await order('rig');
+  assert.equal((await data()).ship.quiet,true);
+  await shot('quiet');
+  await order('rig');
   await tab('view');
   await shot('sail');
   await click('[data-sail]');

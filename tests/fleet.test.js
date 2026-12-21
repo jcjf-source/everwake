@@ -3,7 +3,7 @@ import test from 'node:test';
 import { startAtHarbour } from '../tools/previewReach.js';
 import { createTurnSystem } from '../src/core/game.js';
 import { serializeGame,restoreGame } from '../src/systems/persistence.js';
-import { landPath, mooring, port, availableMarks, seaPath } from '../src/world/seaChart.js';
+import { landPath, mooring, port, availableMarks, seaPath, nextLeg } from '../src/world/seaChart.js';
 import { LEGENDS, legendId } from '../src/data/legends.js';
 import { battleChoice, sceneChoice } from '../tools/sim/policy.mjs';
 import { plan } from '../tools/sim/naval.mjs';
@@ -240,4 +240,30 @@ test('refitting needs victories on the right hull, survives a switch and never o
   const forged=serializeGame(g);
   forged.zones.drownedReach.ship.refits[0]=4;
   assert.equal(restoreGame(forged,{makeWorld:()=>initial.world,inactiveZone:initial.inactiveZone}).ok,false);
+});
+
+test('chart forecast agrees with contact, weather and Wake on both courses',()=>{
+  for (const quiet of [false,true]) {
+    let g=resume(snapshot);
+    order(g,'commission');
+    order(g,'cast');
+    g.ship.wake=40;
+    const range=rangeOf(g.ship);
+    if (quiet) order(g,'rig');
+    assert.equal(rangeOf(g.ship),quiet?Math.ceil(.6*range):range);
+    const to=mooring(g.world,'gulls');
+    for (let n=0;n<12 && !g.ship.battle;n++) {
+      const leg=nextLeg(g.world,g.ship,seaPath(g.world,g.ship,to));
+      const stop=leg.at(-1), start=g.ship.miles;
+      order(g,'sail',to);
+      assert.equal(g.ship.miles,start+leg.length);
+      assert.deepEqual(g.ship.at,stop.at);
+      assert.equal(g.ship.storm,stop.storm);
+      assert.equal(g.ship.wake,stop.wake);
+      assert.equal(g.ship.quarry,stop.contact?.id??null);
+      g=resume(serializeGame(g));
+    }
+    assert.ok(g.ship.battle);
+    assert.equal(g.ship.wake<40,quiet);
+  }
 });

@@ -14,7 +14,7 @@ export function commission(w) {
     bank:12, cargo:0, wake:0, damage:[false,false,false], storm:false,
     miles:0, trip:1, chains:0, taken:[], sites:[], visits:['harbour'], kills:0, victories:0,
     losses:0, raid:null, battle:null, quarry:null, bounty:null, contracts:0,
-    crossing:0, season:0, finished:false, heading:1, repairs:2, reports:[], course:null,
+    crossing:0, season:0, finished:false, heading:1, repairs:2, reports:[], course:null, quiet:false,
     note:'Your first command. Take the skiff east to Gull Rock and break the blockade.',
   };
   s.hull = maxHull(s);

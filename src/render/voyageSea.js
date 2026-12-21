@@ -4,6 +4,17 @@ import { windTexture } from './reachWater.js';
 
 export const HORIZON = .235;
 const height = 11;
+// Horizon, upper sky, key light and crest colour. Keep the original
+// Shattered Coast sunset. Each other coast has its own reflected light.
+const light=[
+  [[.93,.76,.56],[.18,.39,.51],[1,.66,.29],[.02,.41,.44]],
+  [[.98,.75,.47],[.27,.46,.4],[1,.82,.6],[.12,.39,.31]],
+  [[.69,.89,1],[.23,.4,.62],[.78,.97,1],[.06,.46,.59]],
+  [[.99,.47,.26],[.31,.14,.21],[1,.43,.15],[.19,.27,.34]],
+  [[.62,.91,.71],[.17,.34,.37],[.81,.94,.53],[.014,.46,.3]],
+  [[.56,.43,.71],[.034,.055,.16],[.84,.81,1],[.14,.2,.42]],
+  [[.38,.55,.64],[.014,.032,.094],[.56,.75,.99],[.03,.23,.35]],
+];
 const swell = [
   // angle off downwind, wavelength, amplitude, initial phase
   [.48, 32, .74, 0], [-.67, 21, .44, 1], [.12, 15, .31, 4],
@@ -28,12 +39,13 @@ export function buoyancy(u, v, aspect, t, strength, travel) {
 
 const common = `
 uniform float time, storm, aspect, strength, shadow, travel;
+uniform vec3 haze, upperSky, keyLight, crestColour;
 uniform vec4 keel;
 uniform sampler2D wind;
 varying vec2 uvSea;
 const float horizon = ${HORIZON};
 const float eye = ${height.toFixed(1)};
-vec3 mist() { return mix(vec3(.93,.76,.56),vec3(.45,.59,.66),storm); }
+vec3 mist() { return mix(haze,vec3(.45,.59,.66),storm); }
 `;
 
 const sky = common + `
@@ -43,11 +55,11 @@ void main(){
   q.x += time*.004;
   float n = texture2D(wind,q*.27).b*.62 + texture2D(wind,q*.61).b*.28
           + texture2D(wind,q*1.1).b*.10;
-  vec3 zenith = mix(vec3(.18,.39,.51),vec3(.042,.087,.14),storm);
+  vec3 zenith = mix(upperSky,vec3(.042,.087,.14),storm);
   vec3 c = mix(mist(),zenith,smoothstep(0.,horizon,-p.y));
   c = mix(c,zenith*.78,smoothstep(.31,.69,n)*smoothstep(.0,.1,-p.y)*.82);
   float d = length(p-vec2(-.24*aspect,-.065));
-  c += vec3(1.,.66,.29)*(exp(-8.*d)*.88 + (1.-smoothstep(.027,.031,d))*.85)*(1.-storm*.94);
+  c += keyLight*(exp(-8.*d)*.88 + (1.-smoothstep(.027,.031,d))*.85)*(1.-storm*.94);
   gl_FragColor = vec4(c,1.);
 }`;
 
@@ -91,17 +103,17 @@ void main(){
   float sun = max(0.,dot(N,normalize(V+L)));
   vec3 ray = reflect(-V,N);
   float light = max(0.,dot(ray,L));
-  vec3 sky = mix(mist(),vec3(.14,.35,.47)*(1.-.58*storm),smoothstep(.0,.55,abs(ray.y)));
-  sky += vec3(.88,.49,.22)*pow(light,13.)*(1.-storm);
+  vec3 sky = mix(mist(),max(upperSky-.04,vec3(.01))*(1.-.58*storm),smoothstep(.0,.55,abs(ray.y)));
+  sky += keyLight*vec3(.88,.74,.76)*pow(light,13.)*(1.-storm);
   float crest = smoothstep(-1.3,2.4,point.y+1.6*(a.b-.5));
-  vec3 sea = mix(vec3(.012,.065,.12),vec3(.02,.41,.44),crest*crest);
+  vec3 sea = mix(vec3(.012,.065,.12),crestColour,crest*crest);
   sea += vec3(.03,.12,.105)*max(.0,N.z);
   sea *= 1.-storm*.31;
   // A long shape crosses under the specular layer as the deep wakes.
   vec2 body = vec2(uvSea.x-.5-.34*sin(time*.33), uvSea.y-.63+.052*sin(p.x*.48-time));
   sea *= 1.-shadow*.92*(1.-smoothstep(.66,1.,length(body*vec2(2.1,10.))));
   vec3 colour = mix(sea,sky,.09+.78*fresnel);
-  colour += mix(vec3(1.,.68,.29),vec3(.53,.78,1.),storm)*
+  colour += mix(keyLight,vec3(.53,.78,1.),storm)*
     (.36*pow(sun,32.)+.92*pow(sun,178.)+2.*pow(sun,820.))*(1.-storm*.84);
   float froth = peak+.29*(a.b-.5)+.15*(b.a-.5)+.17*(c.b-.5);
   float foam = smoothstep(.32,.55,froth)*smoothstep(.29,.72,b.b+.25*c.a);
@@ -128,6 +140,8 @@ export function createSea(canvas) {
   const camera = new T.Camera();
   const wind = windTexture();
   const uniforms = { wind: { value: wind }, keel: { value: new T.Vector4() } };
+  const colours=['haze','upperSky','keyLight','crestColour'];
+  for (const name of colours) uniforms[name]={value:new T.Vector3()};
   for (const name of ['aspect','time','storm','strength','shadow','travel']) uniforms[name] = { value: 0 };
   function add(mesh, vert, frag, depth) {
     const material = new T.ShaderMaterial({ uniforms, vertexShader: vert, fragmentShader: frag,
@@ -140,13 +154,14 @@ export function createSea(canvas) {
   add(new T.PlaneGeometry(2,2), common + 'void main(){uvSea=vec2(uv.x,1.-uv.y);gl_Position=vec4(position,1.);}', sky, false);
   add(new T.PlaneGeometry(1,1,256,160), vertex, fragment, true);
   return {
-    draw(width, h, time, storm, strength, shadow, scale, travel, keel) {
+    draw(width, h, time, storm, strength, shadow, scale, travel, keel, region=0) {
       const ratio = Math.min(scale, Math.sqrt(1350000 / (width*h)));
       const x = Math.ceil(width*ratio), y = Math.ceil(h*ratio);
       if (canvas.width !== x || canvas.height !== y) renderer.setSize(x,y,false);
       uniforms.time.value = time;
       uniforms.travel.value = travel;
       uniforms.keel.value.set(...keel);
+      colours.forEach((key,i)=>uniforms[key].value.set(...light[region][i]));
       uniforms.aspect.value = width/h;
       uniforms.storm.value = storm;
       uniforms.strength.value = strength;

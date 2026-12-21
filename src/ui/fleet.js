@@ -1,5 +1,5 @@
 import { hexDistance, hexEquals } from '../world/hex.js';
-import { landPath, seaPath, port, cleared, availableMarks } from '../world/seaChart.js';
+import { landPath, seaPath, port, cleared, availableMarks, nextLeg } from '../world/seaChart.js';
 import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
 import { PARTS, hullOf, rangeOf, chargeLimit, gradeOf } from '../data/shipyard.js';
 import { diveList, showDive } from './dive.js';
@@ -104,7 +104,11 @@ export function fleetPanel(dialog,options,show) {
     const next=w.islands.find(i=>hexEquals(i.landing.water,dest));
     const mark=availableMarks(w,s).find(m=>hexEquals(m.at,dest));
     const name=next?.name ?? (mark ? ({wreck:'Wreck',spring:'Shelter',dive:'Dive',legend:LEGENDS[mark.sea]?.target})[mark.type]??FOES[mark.kind].name : w.terrainAt(dest).name);
-    return `<button class="sail-leg" data-sail>Sail ${Math.min(distance,rangeOf(s))} hexes <small>${name} · ${distance} left</small></button>`;
+    const leg=nextLeg(w,s,route);
+    const {contact,chase,storm}=leg.at(-1);
+    const warning=contact?FOES[contact.kind].name:chase?'Pursuit':storm?'Squall':'Fair wind';
+    return `<button class="sail-leg" data-sail>${s.quiet?'Drift':'Sail'} ${leg.length} hexes <small>${name} · ${distance} left</small>
+      <small class="${contact||chase?'alert':''}">${warning}${storm&&(contact||chase)?' · Squall':''}</small></button>`;
   }
   const contacts=menu=>menu.filter(o=>o.id==='land'||o.id.startsWith('mark.'));
   function sea(menu) {
@@ -115,8 +119,8 @@ export function fleetPanel(dialog,options,show) {
       <div class="fleet-grid">${buttons(contact)}${steer}
         ${!steer && !contact.length ? '<button data-tab="ports">Choose destination</button>':''}
         <button data-tab="view">Look to sea</button>
-        ${buttons(menu.filter(o=>o.id==='kit'))}</div>
-      <p>${prompt || (steer ? 'Gold marks the next leg. Patrols interrupt your course.' : 'Tap water or an island to plot a course. Drag to pan.')}</p>
+        ${buttons(menu.filter(o=>o.id==='kit'||o.id==='rig'))}</div>
+      <p>${prompt || (steer ? 'Gold marks the next leg. Dark patches are squalls.' : 'Tap water or an island to plot a course. Drag to pan.')}</p>
       ${s.bounty ? '<button data-mark="'+s.bounty+'">Track bounty</button>' : ''}
       ${!s.kills ? '<button data-dest="gulls">Plot for Gull Rock</button>' : ''}`;
   }
@@ -224,7 +228,7 @@ export function fleetPanel(dialog,options,show) {
       <h2>${s.shore?portName(s.shore):hullOf(s).name}</h2>`;
     get('.sea-context').innerHTML='<strong>'+s.bank+' silver</strong><span>'+objective(s)+'</span>';
     const actions=get('.sea-orders');
-    actions.innerHTML=mode==='view' ? tab('deck','Back to chart')+courseButton()+buttons(contacts(menu)) : '';
+    actions.innerHTML=mode==='view' ? tab('deck','Back to chart')+courseButton()+buttons(contacts(menu))+buttons(menu.filter(o=>o.id==='rig')) : '';
     actions.style.setProperty('--cols',Math.min(3,Math.max(1,actions.children.length)));
     if (mapUp) {
       map.set(route,zoomAfter);
@@ -266,6 +270,7 @@ export function fleetPanel(dialog,options,show) {
     ask='';
     const oldRoute=route;
     if (!run(id,dest)) return true;
+    if (id==='rig' && dest) route=seaPath(w,s,dest);
     if (id==='dive.cut' || id==='dive.rise' || id.startsWith('mark.dive-')) {
       mode='deck';
       pages.scrollTop=0;
@@ -287,5 +292,9 @@ export function fleetPanel(dialog,options,show) {
     show();
     return true;
   }
-  return {render,click,close:map.close,reset(){ mode='deck'; if(s.shore) {dest=route=null;map.centre();} }};
+  return {render,click,close:map.close,reset(){
+    mode='deck';
+    if(s.shore) {dest=route=null;map.centre();}
+    else if (dest) route=seaPath(w,s,dest);
+  }};
 }

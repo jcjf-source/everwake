@@ -38,7 +38,7 @@ function battleOK(b,s,w) {
 
 export function fleetFits(s,w,pos) {
   if (!isPlain(s) || s.version!==1 || !isHex(s.at) || !w.isSailable(s.at)
-      || typeof s.storm!=='boolean' || typeof s.finished!=='boolean') return false;
+      || typeof s.storm!=='boolean' || typeof s.finished!=='boolean' || typeof (s.quiet??false)!=='boolean') return false;
   if (s.course!=null && (s.shore || !isHex(s.course) || !w.isSailable(s.course))) return false;
   if (!list(s.fleet,i=>isInt(i,0,HULLS.length-1)) || !s.fleet.includes(s.hullId)) return false;
   if (s.hullWins!==undefined && (!Array.isArray(s.hullWins) || s.hullWins.length!==HULLS.length
