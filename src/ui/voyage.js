@@ -1,6 +1,7 @@
 import { intentOf, intentText, phaseNames } from '../systems/navalIntents.js';
 import { capacity, crewOf } from '../data/shipyard.js';
 import { SEAS } from '../data/archipelago.js';
+import { legendFoe } from '../data/legends.js';
 import { fleetPanel } from './fleet.js';
 import { voyageView } from '../render/voyageView.js';
 import { launch, command, voyageOrders, island, approaches, hike, PORTS } from '../systems/voyage.js';
@@ -26,7 +27,7 @@ function restore(world, storage, key) {
 
 function heading(world, s) {
   if (s.battle?.breach) return 'The Leviathan';
-  if (s.battle) return (s.quarry==='guardian'?SEAS[s.chains].boss:FOES[s.battle.kind].name) + ' · ' + s.battle.hp + ' / ' + (s.battle.maxHp ?? FOES[s.battle.kind].hp);
+  if (s.battle) return (s.quarry==='guardian'?SEAS[s.chains].boss:legendFoe(s)??FOES[s.battle.kind].name) + ' · ' + s.battle.hp + ' / ' + (s.battle.maxHp ?? FOES[s.battle.kind].hp);
   switch (s.phase) {
     case 'dock': return 'Outfit the skiff';
     case 'chart': return 'Plot a course';
@@ -151,9 +152,9 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
       (['walk','passage','route'].includes(s.phase) ? mapInset(world,s) : '');
     get('.sea-deck').innerHTML = fighting ? deck(s) : '';
     const menu = (panel?orders(s):voyageOrders(world,s)).filter(o=>!o.id.startsWith('fix'));
-    const { loss, flood } = fighting ? incoming(s) : {};
+    const { loss, flood, save } = fighting ? incoming(s) : {};
     get('.sea-context').innerHTML = fighting
-      ? `<strong>Crew ${b.crew}/${b.startCrew??crewOf(s)}</strong><span class="${loss ? 'alert' : ''}">${loss ? '−'+loss+' hull' : 'Hull safe'}${loss >= s.hull ? ' · Sinking' : flood ? ' · 1 leak' : b.guard ? ' · '+b.guard+' guard' : ''}</span>
+      ? `<strong>Crew ${b.crew}/${b.startCrew??crewOf(s)}</strong><span class="${loss ? 'alert' : ''}">${loss ? '−'+loss+' hull' : 'Hull safe'}${save?' · Heartwood':loss >= s.hull ? ' · Sinking' : flood ? ' · 1 leak' : b.guard ? ' · '+b.guard+' guard' : ''}</span>
          <button data-order="end">End round</button>`
       : panel ? '<strong>Breached</strong><span>Choose how to escape</span>'
         : `<strong>Voyage ${s.trip}</strong><span>Banked ${s.bank} · Crowns ${s.victories}</span>`;

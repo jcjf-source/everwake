@@ -1,0 +1,84 @@
+/** Run after npm run sim:fleet -- everwake all --samples. These are real
+ * save files from the turn system, including all previous rewards. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { startReachPreview } from '../serve.mjs';
+import { startSession, VIEWPORTS } from './cdp.mjs';
+import { watch } from '../sim/fleetPilot.mjs';
+const s=await startSession();
+const {server,url}=await startReachPreview();
+const wait=async expr=>assert.ok(await s.until(()=>s.ev(expr),24000),expr);
+const click=async sel=>assert.ok(await s.click(sel),sel);
+const shot=async name=>{
+  await s.wait(350);
+  if (process.argv[2]) await s.screenshot(process.argv[2]+'/late-'+name+'.png');
+};
+const state=()=>s.ev("JSON.parse(sessionStorage.getItem('everwake.save')).zones.drownedReach.ship");
+async function resume(name) {
+  const raw=readFileSync('shots/crew/'+name+'.json','utf8');
+  await s.ev("sessionStorage.setItem('everwake.save',"+JSON.stringify(raw)+")");
+  await s.send('Page.navigate',{url:'about:blank'});
+  await s.send('Page.navigate',{url});
+  await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')");
+  await s.settleDialog('#start-dialog');
+  await click('.hud-button--sail');
+  await wait("!!document.querySelector('#voyage[open].fleet [data-order]')");
+  assert.deepEqual(await state(),JSON.parse(raw).zones.drownedReach.ship);
+}
+try {
+  await s.setViewport(VIEWPORTS[0]);
+  await s.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await s.send('Page.navigate',{url});
+  await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')");
+  await resume('final-dock');
+  await shot('ark');
+  await click('[data-tab=locker]');
+  await shot('locker');
+  await resume('guardian-4');
+  await shot('guardian');
+  await s.setViewport({...VIEWPORTS[3],dpr:1});
+  await shot('wide');
+  await s.setViewport({...VIEWPORTS[2],dpr:1});
+  await resume('leviathan');
+  await shot('sea');
+  assert.ok((await state()).slots.length>=6);
+  const stages=new Set();
+  for(let turn=0;turn<45;turn++) {
+    const ship=await state();
+    if (!ship.battle) break;
+    stages.add(ship.battle.phase);
+    if (turn===1) {
+      await s.setViewport(VIEWPORTS[0]);
+      await shot('monster');
+    }
+    for(const id of watch(ship)) {
+      await click('#voyage [data-order="'+id+'"]:enabled');
+      if (!(await state()).battle) break;
+    }
+  }
+  await shot('win');
+  assert.equal((await state()).finished,true);
+  assert.equal(stages.size,3);
+  await click('[data-tab=log]');
+  await click('[data-order=tow]');
+  await click('[data-confirm]');
+  await click('nav [data-tab=log]');
+  await click('[data-order=season]');
+  await click('[data-confirm]');
+  const next=await state();
+  assert.equal(next.season,1);
+  assert.equal(next.chains,0);
+  assert.equal(next.hullId,6);
+  assert.ok(next.slots.length>=6);
+  await shot('return');
+  assert.deepEqual(s.logs.filter(l=>/^(EXC|error|LOG error)/.test(l)),[]);
+  console.log('Late docks, saved guardian, final encounter, tow and next tide passed.');
+} catch(e) {
+  await shot('error');
+  console.log(await s.ev("document.body.innerText.slice(-950)"));
+  throw e;
+} finally {
+  console.log(s.logs.slice(-8));
+  await s.close();
+  server.close();
+}

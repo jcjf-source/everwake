@@ -3,7 +3,8 @@ import test from 'node:test';
 import { startAtHarbour } from '../tools/previewReach.js';
 import { createTurnSystem } from '../src/core/game.js';
 import { serializeGame,restoreGame } from '../src/systems/persistence.js';
-import { landPath, mooring } from '../src/world/seaChart.js';
+import { landPath, mooring, availableMarks, seaPath } from '../src/world/seaChart.js';
+import { LEGENDS, legendId } from '../src/data/legends.js';
 import { battleChoice, sceneChoice } from '../tools/sim/policy.mjs';
 import { plan } from '../tools/sim/naval.mjs';
 import { siteOrders, fleetOrders } from '../src/systems/fleet.js';
@@ -120,4 +121,27 @@ test('restore a saved shore fight with distinct landing rules and resolve its lo
   while (g.battle) perform(g,battleChoice(g));
   while (g.scene) perform(g,sceneChoice(g));
   assert.equal(resume(serializeGame(g)).ship.sites[0],'gulls.1');
+});
+
+test('legends count discoveries in any order, stay off the market and appear on navigable water',()=>{
+  const g=resume(snapshot);
+  order(g,'commission');
+  const s=g.ship;
+  s.bank=5000;
+  for (const [i,l] of LEGENDS.entries()) {
+    s.chains=i;
+    assert.equal(turns.perform(g,{type:'fleet',id:'part.'+l.reward}).ok,false);
+    const target=()=>availableMarks(g.world,s).find(m=>m.id===legendId(i));
+    for(const [id] of [...l.steps].reverse()) {
+      assert.ok(!target());
+      if (id.includes('.')) s.sites.push(id);
+      else {
+        assert.ok(g.world.chart.marks.some(m=>m.id===id));
+        s.taken.push(id);
+      }
+    }
+    assert.ok(seaPath(g.world,s,target().at));
+    s.taken.push(legendId(i));
+    assert.ok(!target());
+  }
 });

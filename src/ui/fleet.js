@@ -8,6 +8,8 @@ import { fleetOrders, siteOrders, objective, atYard, progressIn, moored } from '
 import { FOES } from '../systems/naval.js';
 import { sailingChart } from '../render/sailingChart.js';
 import { shipArt } from '../render/voyageArt.js';
+import { legendBook } from './legendBook.js';
+import { LEGENDS } from '../data/legends.js';
 
 const buttons = (rows) => rows.map(o=>`<button data-order="${o.id}" ${o.disabled?'disabled':''}><strong>${o.label}</strong>
   <small>${o.hint}</small></button>`).join('');
@@ -88,7 +90,7 @@ export function fleetPanel(dialog,options,show) {
     if (!(distance>0)) return '';
     const next=w.islands.find(i=>hexEquals(i.landing.water,dest));
     const mark=availableMarks(w,s).find(m=>hexEquals(m.at,dest));
-    const name=next?.name ?? (mark ? ({wreck:'Wreck',spring:'Shelter'})[mark.type]??FOES[mark.kind].name : w.terrainAt(dest).name);
+    const name=next?.name ?? (mark ? ({wreck:'Wreck',spring:'Shelter',legend:LEGENDS[mark.sea]?.target})[mark.type]??FOES[mark.kind].name : w.terrainAt(dest).name);
     return `<button class="sail-leg" data-sail>Sail ${Math.min(distance,rangeOf(s))} hexes <small>${name} · ${distance} left</small></button>`;
   }
   const contacts=menu=>menu.filter(o=>o.id==='land'||o.id.startsWith('mark.'));
@@ -110,6 +112,7 @@ export function fleetPanel(dialog,options,show) {
     switch(mode) {
       case 'island': return land(menu);
       case 'ports': return targets();
+      case 'legends': return legendBook(game);
       case 'crew': {
         const rank=renown(s), perks=landingRules(s);
         return `<h3>Company · Rank ${rank}/6</h3>
@@ -163,6 +166,7 @@ export function fleetPanel(dialog,options,show) {
       : landOnly ? {island:'Island',log:'Log'} :
       {deck:'Dock',...(s.shore==='harbour'?{}:{island:'Island'}),ships:'Hulls',systems:'Systems',locker:'Fittings',crew:'Crew',pilots:'Pilots',bounties:'Bounties',log:'Log'};
     const training=yard && ['hone','cut'].includes(mode);
+    tabs.legends='Legends';
     if (!Object.hasOwn(tabs,mode) && !training && !(mode==='view'&&!s.shore)) mode=landOnly?'island':'deck';
     dialog.dataset.page=s.battle ? 'fight' : mode;
     const mapUp=!s.shore && !s.battle && mode==='deck';
@@ -199,6 +203,16 @@ export function fleetPanel(dialog,options,show) {
     const d=el.dataset;
     if (d.tab) { mode=d.tab;ask='';pages.scrollTop=0;show();return true; }
     if (d.zoom) { if (+d.zoom) map.zoom(+d.zoom);else map.centre();return true; }
+    if (d.lead) {
+      const lead=d.lead, island=lead.includes('.')?lead.split('.')[0]:null;
+      if (island && island===s.shore) {mode='island';pages.scrollTop=0;show();return true;}
+      const target=island?port(w,island).landing.water:w.chart.marks.find(m=>m.id===lead).at;
+      if (s.shore && !run('cast')) return true;
+      map.centre();
+      pages.scrollTop=0;
+      select(target,true);
+      return true;
+    }
     if (d.dest || d.mark) {
       const target=d.dest ? port(w,d.dest).landing.water : w.chart.marks.find(m=>m.id===d.mark).at;
       select(target,true);

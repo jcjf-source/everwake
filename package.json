@@ -19,6 +19,7 @@
     "check:coast": "node tools/browser/check-coast.mjs",
     "check:voyage": "node tools/browser/check-voyage.mjs",
     "check:fleet": "node tools/browser/check-fleet.mjs",
+    "check:fleet-late": "node tools/browser/check-fleet-late.mjs",
     "sim:naval": "node tools/sim/naval.mjs",
     "sim:fleet": "node tools/sim/fleet.mjs",
     "check:ruin": "node tools/browser/cave-walk.mjs \"\" desktop ruins",

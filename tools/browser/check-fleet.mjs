@@ -47,6 +47,8 @@ try {
   await order('mate.bryn');
   await tab('hone');
   await shot('drill');
+  await tab('legends');
+  await shot('legends');
   await tab('deck');
   await order('cast');
   await shot('chart');

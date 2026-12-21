@@ -141,6 +141,11 @@
 .fleet-pages p { color:#cadad8; margin:.72em 0 1em; line-height:1.58; }
 .fleet-pages .log-line { padding:.67em 0; border-bottom:1px solid #3b5155; margin:0; }
 .fleet-pages .log-line b { color:var(--gold); }
+.fleet-pages .legend { margin:8px 0; padding:12px; background:#0a18216e; border:1px solid #40575e; border-radius:5px; }
+.legend summary { cursor:pointer; color:#ffe7b6; font-size:1.08em; padding:5px; }
+.legend .leads { display:grid; gap:6px; margin-bottom:10px; }
+.legend button { width:100%; }
+.legend small { display:block; color:#99d8ce; }
 .fleet-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
 #voyage .fleet-grid button { min-height:60px; padding:10px; }
 .fleet-grid :is(small,strong,span,b) { display:block; }

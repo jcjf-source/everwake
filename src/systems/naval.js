@@ -91,13 +91,13 @@ function equipment(ship) {
     flare: Math.abs(lanes(b)[2]-b.enemy)>1 || lanes(b)[2] === b.weak,
     double: !b.used.includes('spear'), ram: b.enemy !== b.pos || ship.hull <= 2,
     reload: !b.used.includes('guns') && !b.used.includes('chain'),
-    mist: !b.targets.length, still: !ship.wake, relic:b.hp>b.maxHp/2,
+    mist: !b.targets.length, mirror: !b.targets.length, still: !ship.wake, relic:b.hp>b.maxHp/2,
   };
   return (ship.slots ?? []).filter(id=>PARTS[id].uses).map(id=>{
     const { name, cost, text } = PARTS[id];
-    const hit = {ram:9,mortar:strikePower(b,18),relic:30,sun:24}[id];
+    const hit = {ram:9,mortar:strikePower(b,18),relic:30,sun:24,mirror:Math.min(26,b.targets.length*b.power)}[id];
     const spent=cardsUsed(b)>=2;
-    return { id,label:name,cost,hit,hint:spent?'Two cards played':id==='mortar'?hit+' hit · Thunderous':text,charges:b.charges[id],
+    return { id,label:name,cost,hit,hint:spent?'Two cards played':id==='mortar'?hit+' hit · Thunderous':id==='mirror'?hit+' hit · Stop fire':text,charges:b.charges[id],
       disabled:spent || !b.charges[id] || b.crew<cost || !!locked[id] };
   });
 }
@@ -160,7 +160,9 @@ export function incoming(ship) {
   const flood = Number(ship.damage[1]);
   const intent=intentOf(b);
   const danger=intent?.station>=0 ? intent : null;
-  return { struck, harm, flood, danger, loss: harm.reduce((a,b)=>a+b,flood)+(danger?.hit??0) };
+  const loss=harm.reduce((a,b)=>a+b,flood)+(danger?.hit??0);
+  const save=loss>=ship.hull && fitted(ship,'ribs') && !b.saved;
+  return { struck, harm, flood, danger, save, loss:save?ship.hull-1:loss };
 }
 
 // Mutates only a live ship, never on rejected input. Return the result for the voyage.
@@ -176,9 +178,10 @@ export function issue(ship, id) {
     if (b.breach) ship.wake = 45;
     report.outcome = 'escaped';
   } else if (id === 'end') {
-    const { harm, loss, flood, danger } = incoming(ship);
+    const { harm, loss, flood, danger, save } = incoming(ship);
     ship.hull -= loss;
     const faults = [];
+    if (save) {b.saved=true;faults.push('Heartwood held');}
     harm.forEach((hit, i) => {
       if (hit) {
         ship.damage[i] = true;
@@ -217,6 +220,10 @@ export function issue(ship, id) {
     if (id === 'spear' && fitted(ship,'siphon')) ship.wake = Math.max(0,ship.wake-7);
     if (id === 'spear' && ship.mate==='holt') ship.hull=Math.min(maxHull(ship),ship.hull+2);
     if (id === 'spear' && b.intent && lanes(b)[2]===b.weak) b.interrupted=true;
+    if (id==='spear' && fitted(ship,'graft') && lanes(b)[2]===b.weak) {
+      ship.hull=Math.min(maxHull(ship),ship.hull+4);
+      ship.wake=Math.max(0,ship.wake-8);
+    }
     if (order.charges) {
       b.charges[id]--;
       if (id === 'flare') b.weak = lanes(b)[2];
@@ -231,6 +238,15 @@ export function issue(ship, id) {
       if (id === 'spark') b.fire = 3;
       if (id === 'reload') { b.used = b.used.filter(k=>k!=='guns' && k!=='chain'); b.crew += 2; }
       if (id === 'echo') b.crew += 3;
+      if (id === 'hook') { b.enemy=b.pos; b.weak=lanes(b)[2]; }
+      if (id === 'mirror') b.targets=[];
+      if (id === 'quench') {ship.wake=Math.max(0,ship.wake-25);b.guard+=6;ship.damage[1]=false;}
+      if (id === 'pennant') {
+        b.targets=[];
+        b.interrupted=true;
+        b.crew=crewOf(ship);
+        b.used=b.used.filter(k=>!['guns','spear','chain'].includes(k));
+      }
     }
     if (id.startsWith('fix')) ship.damage[Number(id.at(-1))] = false;
     if (id === 'repair') {

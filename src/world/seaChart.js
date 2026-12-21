@@ -4,6 +4,7 @@ import { ARCHIPELAGO, REGIONS, SEAS, regionOf, flagship } from '../data/archipel
 import { createReachWorld } from './reach.js';
 import { hexDistance, hexKey, hexesInRange, hexRing } from './hex.js';
 import { findPath } from './pathfinding.js';
+import { LEGENDS, revealed, legendId } from '../data/legends.js';
 
 export const port = (world,id) => world.islands.find(i=>i.id===id);
 export const mooring = (world,id) => port(world,id).landing.water;
@@ -51,6 +52,13 @@ export function chartWorld(seed,radius) {
   }
   const eye = hexRing({q:0,r:0},14).find(h=>w.isSailable(h) && !occupied.has(hexKey(h)));
   add({id:'abyss',at:eye,sea:6,type:'abyss',kind:'leviathan'});
+  LEGENDS.forEach(({kind},sea)=>{
+    const end=port(w,REGIONS[sea].at(-1));
+    const choices=hexRing(end.centre,17).filter(h=>w.isSailable(h) && !occupied.has(hexKey(h))
+      && w.islands.every(p=>hexDistance(p.landing.water,h)>2));
+    const at=choices[hashInts(w.seedNumber,sea,37)%choices.length];
+    add({id:legendId(sea),sea,at,type:'legend',kind});
+  });
   return { ...w, chart:{ sites, marks } };
 }
 
@@ -67,5 +75,6 @@ export function landPath(game,dest) {
 
 export function availableMarks(w,s) {
   return w.chart.marks.filter(m=>m.sea<=s.chains && !s.taken.includes(m.id)
+    && (m.type!=='legend' || revealed(s,m.sea))
     && !(m.type==='guard' && flagship(m.id) && REGIONS[m.sea].filter(id=>cleared(s,id)).length<4));
 }

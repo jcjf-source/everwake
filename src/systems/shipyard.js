@@ -40,8 +40,9 @@ export function yardOrders(s) {
     const inUse = s.slots.includes(p.id);
     const full = s.slots.length>=hullOf(s).slots;
     const locked = s.chains<p.sea;
-    const hint = owned ? (inUse ? 'Remove' : full ? 'Slots full' : 'Fit') : locked ? 'Needs '+p.sea+' chains' : 'Buy · '+p.price+' silver';
-    order('part.'+p.id,p.name,hint,owned ? full && !inUse : locked || s.bank<p.price);
+    const hint = owned ? (inUse ? 'Remove' : full ? 'Slots full' : 'Fit')
+      : p.legend ? 'Legend · '+p.legend : locked ? 'Needs '+p.sea+' chains' : 'Buy · '+p.price+' silver';
+    order('part.'+p.id,p.name,hint,owned ? full && !inUse : !!p.legend || locked || s.bank<p.price);
   }
   return menu;
 }

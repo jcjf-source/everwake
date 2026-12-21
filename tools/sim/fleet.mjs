@@ -12,6 +12,7 @@ import { siteOrders, fleetOrders, moored } from '../../src/systems/fleet.js';
 import { maxHull } from '../../src/systems/naval.js';
 import { battleChoice, sceneChoice } from './policy.mjs';
 import { drills } from '../../src/data/company.js';
+import { LEGENDS, legendId } from '../../src/data/legends.js';
 import { watch } from './fleetPilot.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { exportText } from '../../src/systems/saveSlot.js';
@@ -173,6 +174,18 @@ try {
     secure(last);
     if (i===1 || i===4) sample('dock-'+(i+1));
     if(full) patrol(i,last);
+    if(full) {
+      const legend=w.chart.marks.find(m=>m.id===legendId(i));
+      for(let attempt=0;!s.taken.includes(legend.id);attempt++) {
+        if (attempt>3) throw Error('Lost the trail of '+LEGENDS[i].title);
+        if (!sail(legend.at)) continue;
+        if (!attempt) sample('legend-'+(i+1));
+        command('mark.'+legend.id);
+        battle();
+      }
+      arrive(last);
+      if (!s.parts.includes(LEGENDS[i].reward)) throw Error('Missing relic');
+    }
     for(let attempt=0;s.chains===i;attempt++) {
       if (attempt>3) throw Error('Could not defeat guardian '+i);
       arrive(last);

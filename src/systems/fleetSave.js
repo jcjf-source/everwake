@@ -5,6 +5,8 @@ import { HULLS, PARTS, SYSTEMS, MAX_RANK, capacity } from '../data/shipyard.js';
 import { FOES, maxHull } from './naval.js';
 import { intentOK } from './navalIntents.js';
 import { OFFICERS, mate, recruited, drills } from '../data/company.js';
+import { LEGENDS, legendId, revealed } from '../data/legends.js';
+import { REGIONS, SEAS } from '../data/archipelago.js';
 
 const list = (a,ok,max=1000) => Array.isArray(a) && a.length<=max && a.every(ok) && new Set(a).size===a.length;
 const text = x => typeof x==='string' && x.length<800;
@@ -12,21 +14,29 @@ const lane = n => isInt(n,0,6);
 
 function battleOK(b,s,w) {
   if (!b) return b===null && s.quarry===null;
-  if (!isPlain(b) || !Object.hasOwn(FOES,b.kind) || !text(s.quarry) || !intentOK(b)) return false;
-  if (!['guardian','pursuit'].includes(s.quarry) && !w.chart.marks.some(m=>m.id===s.quarry && m.kind===b.kind)) return false;
-  if ((s.quarry==='guardian')!==!!s.shore || (s.quarry==='guardian' && s.chains>=6)) return false;
+  if (!isPlain(b) || !text(b.kind) || !Object.hasOwn(FOES,b.kind) || !text(s.quarry) || !intentOK(b)) return false;
+  if (!['guardian','pursuit'].includes(s.quarry)) {
+    const m=w.chart.marks.find(m=>m.id===s.quarry);
+    if (!m || s.taken.includes(m.id) || m.kind!==b.kind || m.sea>s.chains || ['spring','wreck'].includes(m.type)) return false;
+    if (m.type==='legend' && !revealed(s,m.sea)) return false;
+  }
+  if ((s.quarry==='guardian')!==!!s.shore) return false;
+  if (s.quarry==='guardian' && (s.chains>=6 || s.shore!==REGIONS[s.chains].at(-1)
+      || b.kind!==SEAS[s.chains].guardian || !s.sites.includes(s.shore+'.3'))) return false;
   return isInt(b.seed) && isInt(b.hp,0,b.maxHp) && isInt(b.maxHp,1) && isInt(b.round,1)
     && isInt(b.pos,1,5) && isInt(b.enemy,1,5) && lane(b.weak) && Math.abs(b.weak-b.enemy)<=1
     && [1,-1].includes(b.facing) && isInt(b.crew,0,20) && isInt(b.guard) && isInt(b.power,1)
     && isInt(b.shots) && isInt(b.bonus) && isInt(b.fire,0,3) && list(b.targets,lane,7)
     && isInt(b.startCrew??4,1,20) && isInt(b.boarded??0,0,1)
+    && typeof (b.saved??false)==='boolean'
     && Array.isArray(b.used) && b.used.every(text) && isPlain(b.charges)
     && s.slots.every(id=>isInt(b.charges[id],0,PARTS[id].uses))
     && !!b.breach===(s.wake>=100) && (b.hp>0 || b.breach);
 }
 
 export function fleetFits(s,w,pos) {
-  if (!isPlain(s) || s.version!==1 || !isHex(s.at) || !w.isSailable(s.at)) return false;
+  if (!isPlain(s) || s.version!==1 || !isHex(s.at) || !w.isSailable(s.at)
+      || typeof s.storm!=='boolean' || typeof s.finished!=='boolean') return false;
   if (s.course!=null && (s.shore || !isHex(s.course) || !w.isSailable(s.course))) return false;
   if (!list(s.fleet,i=>isInt(i,0,HULLS.length-1)) || !s.fleet.includes(s.hullId)) return false;
   if (!list(s.parts,k=>text(k) && Object.hasOwn(PARTS,k)) || !list(s.slots,k=>s.parts.includes(k),HULLS[s.hullId].slots)) return false;
@@ -39,6 +49,24 @@ export function fleetFits(s,w,pos) {
   const sites = new Set(Object.values(w.chart.sites).flat().map(t=>t.id));
   if (!list(s.sites,k=>sites.has(k)) || !list(s.visits,id=>!!port(w,id))
       || !list(s.taken,id=>w.chart.marks.some(m=>m.id===id))) return false;
+  if (s.finished!==s.taken.includes('abyss') || s.wake>(s.battle?.breach?150:99)) return false;
+  if (!s.visits.includes('harbour') || s.visits.some(id=>id!=='harbour' && !s.taken.includes(id))) return false;
+  if (s.shore && !s.visits.includes(s.shore)) return false;
+  if (s.sites.some(site=>!s.visits.includes(site.split('.')[0]))) return false;
+  if (w.chart.marks.some(m=>s.taken.includes(m.id) && m.sea>s.chains)) return false;
+  for (const [i,row] of REGIONS.entries()) {
+    const final=row.at(-1);
+    if (i<s.chains && !s.sites.includes(final+'.3')) return false;
+    if (s.taken.includes(final) && row.slice(0,-1).filter(id=>s.sites.includes(id+'.3')).length<4) return false;
+    if (s.taken.includes(legendId(i)) && (!revealed(s,i) || !s.parts.includes(LEGENDS[i].reward))) return false;
+    if (!s.season && s.parts.includes(LEGENDS[i].reward) && !s.taken.includes(legendId(i))) return false;
+    for (const id of row) {
+      if (s.sites.includes(id+'.3') && (!s.sites.includes(id+'.1') || !s.sites.includes(id+'.2'))) return false;
+    }
+  }
+  if (!s.season && (s.fleet.some(i=>i>s.chains+1 || i===6 && s.chains<6)
+      || s.parts.some(id=>PARTS[id].sea>s.chains)
+      || Object.keys(SYSTEMS).some(k=>s.ranks[k]>s.chains+2))) return false;
   const officer=id=>text(id) && Object.hasOwn(OFFICERS,id);
   if (!isInt(s.priorPorts??0,0,s.season*42) || !isInt(s.trained??0) || drills(s)<0
     || !list(s.recruits??[],officer) || !officer(mate(s)) || !recruited(s,mate(s))) return false;
@@ -46,6 +74,6 @@ export function fleetFits(s,w,pos) {
   if (s.shore===null) {
     if (!hexEquals(s.at,pos)) return false;
   } else if (!port(w,s.shore) || !hexEquals(s.at,mooring(w,s.shore)) || w.islandAt(pos)?.id!==s.shore) return false;
-  if (s.raid!==null && (s.battle || !w.chart.sites[s.shore]?.some(t=>t.id===s.raid && t.foes.length>0))) return false;
+  if (s.raid!==null && (s.battle || s.sites.includes(s.raid) || !w.chart.sites[s.shore]?.some(t=>t.id===s.raid && t.foes.length>0))) return false;
   return battleOK(s.battle,s,w);
 }

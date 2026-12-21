@@ -2,7 +2,8 @@
  * first contact, and resolve combat orders one by one just like the skiff. */
 import { hashInts } from '../core/rng.js';
 import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
-import { capacity, rangeOf, fitted } from '../data/shipyard.js';
+import { capacity, rangeOf, fitted, PARTS } from '../data/shipyard.js';
+import { LEGENDS, legendFoe } from '../data/legends.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { hexEquals, hexDistance, hexesInRange } from '../world/hex.js';
 import { availableMarks, cleared, near, mooring, port, seaPath, unlocked } from '../world/seaChart.js';
@@ -84,8 +85,9 @@ export function fleetOrders(game) {
     if (land && canDock(s,land.id)) list.push(choice('land','Go ashore',land.name));
     if (s.repairs && (s.hull<maxHull(s) || s.damage.some(Boolean))) list.push(choice('kit','Field repair','+10 hull · '+s.repairs+' left'));
     for (const m of contacts(w,s)) {
-      const label = {wreck:'Salvage',spring:'Take shelter',abyss:'Face the Leviathan',hunt:'Hunt',guard:'Break blockade'}[m.type];
-      list.push(choice('mark.'+m.id,label,m.type==='wreck' ? 'Cargo · Loud' : m.type==='spring' ? 'Hull & quiet' : FOES[m.kind].name));
+      const label = {wreck:'Salvage',spring:'Take shelter',abyss:'Face the Leviathan',hunt:'Hunt',guard:'Break blockade',legend:'Pursue legend'}[m.type];
+      list.push(choice('mark.'+m.id,label,m.type==='wreck' ? 'Cargo · Loud' : m.type==='spring' ? 'Hull & quiet'
+        : m.type==='legend'?LEGENDS[m.sea].target:FOES[m.kind].name));
     }
   }
   if (s.shore!=='harbour') list.push(choice('tow','Call for a tow','Lose cargo · Lantern Isle'));
@@ -136,11 +138,11 @@ function rescue(game,reason,keep=false) {
 
 function engageAt(game,m) {
   const {world:w,ship:s}=game;
-  const boss=m.type==='boss' || m.type==='abyss';
+  const boss=['boss','abyss','legend'].includes(m.type);
   const roll=hashInts(w.seedNumber,m.at.q,m.at.r,s.trip+s.kills);
   s.quarry=m.id;
   engageFleet(s,m.kind,roll,seaLevel(s,m.sea),boss);
-  s.note=(m.type==='boss' ? SEAS[m.sea].boss : FOES[m.kind].name)+' closes in. Red lanes strike at round end.';
+  s.note=(m.type==='boss' ? SEAS[m.sea].boss : legendFoe(s)??FOES[m.kind].name)+' closes in. Red lanes strike at round end.';
 }
 
 function resolveSea(game,id) {
@@ -169,6 +171,12 @@ function resolveSea(game,id) {
     s.bank+=250;
     s.taken.push(key);
     s.note='The Leviathan sinks. The chains are gone. +250 silver. Return to Lantern Isle to choose another tide.';
+  } else if (key.startsWith('legend-')) {
+    const story=LEGENDS[markById(w,key).sea];
+    if (!s.parts.includes(story.reward)) s.parts.push(story.reward);
+    else s.bank+=100;
+    s.taken.push(key);
+    s.note=story.end+' '+PARTS[story.reward].name+' in the locker.';
   } else {
     const m=markById(w,key);
     const reward=prize(s,5+(m?.sea ?? s.chains)*2);
