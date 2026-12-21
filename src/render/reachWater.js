@@ -26,7 +26,7 @@ function surfaceGrid(tier) {
 // A seamless field of wind waves. Integer frequencies wrap at both edges
 // of the tile. Pack the two slopes, elevation and curvature together so the
 // smaller ripples can be filtered out where they become sub-pixel.
-function windTexture() {
+export function windTexture() {
   const n = 256;
   const random = createRng(5029).next;
   const sine = Float32Array.from({ length: n }, (_, i) => Math.sin(i * Math.PI * 2 / n));

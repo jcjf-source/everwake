@@ -1,0 +1,185 @@
+import { createSea, HORIZON, buoyancy } from './voyageSea.js';
+import { shipArt, monsterArt, wash, cliffs } from './voyageArt.js';
+import { LANES, lanes } from '../systems/naval.js';
+
+const { sin, cos, PI } = Math;
+const cap = x => Math.max(0,Math.min(1,x));
+
+function fallback(c,w,h,t,storm) {
+  const g = c.createLinearGradient(0,0,0,h);
+  g.addColorStop(0, storm ? '#152838' : '#518299');
+  g.addColorStop(HORIZON, storm ? '#747f85' : '#ffcc87');
+  g.addColorStop(.24,'#537e8d');
+  g.addColorStop(.56,'#125460');
+  g.addColorStop(1,'#04172b');
+  c.fillStyle = g;
+  c.fillRect(0,0,w,h);
+  for (let i=1;i<64;i++) {
+    const d = i/63;
+    c.beginPath();
+    for (let x=0;x<=w+8;x+=8) {
+      const p = x/(d*45)+i*4;
+      c.lineTo(x,h*(HORIZON+.79*d*d)+(sin(p-t)+cos(p*.41+t*1.1))*9*d);
+    }
+    c.strokeStyle = i%4 ? '#02182444' : '#bde0db66';
+    c.lineWidth = 1+d*3;
+    c.stroke();
+  }
+}
+
+function line(c,x,y,x2,y2,colour,size) {
+  c.beginPath();
+  c.moveTo(x,y);
+  c.lineTo(x2,y2);
+  c.strokeStyle = colour;
+  c.lineWidth = size;
+  c.stroke();
+}
+
+function impact(c,x,y,r,p,hot) {
+  c.save();
+  c.globalAlpha = 1-p;
+  for (let i=0;i<34;i++) {
+    const a = i*2.4;
+    const s = r*(.22+.65*(i%7)/7);
+    const dx = cos(a)*s, dy = -Math.abs(sin(a))*s*1.6;
+    line(c,x+dx*p,y+dy*p+p*p*r*.6,x+dx*p*.8,y+dy*p*.8+p*p*r*.6,
+      hot && i%2 ? '#ff9025' : '#fff3d7',r*.06);
+  }
+  c.restore();
+}
+
+export function voyageView(water, art, s) {
+  const c = art.getContext('2d');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sea = createSea(water);
+  const stage = art.parentNode;
+  let last = 0, t = 0, frame, fx, scale = 1.35;
+  let pos = s.battle?.pos ?? 3;
+  let enemy = s.battle?.enemy ?? 3;
+  function draw(now) {
+    frame = requestAnimationFrame(draw);
+    const dt = now-last;
+    if (dt < 30 || document.hidden) return;
+    if (dt > 65 && last && dt < 500) scale = Math.max(.65,scale*.95);
+    last = now;
+    if (!reduce) t += Math.min(.08,dt*.001);
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    const ratio = Math.min(2,devicePixelRatio);
+    if (art.width !== Math.round(w*ratio) || art.height !== Math.round(h*ratio)) {
+      art.width = Math.round(w*ratio);
+      art.height = Math.round(h*ratio);
+      c.setTransform(ratio,0,0,ratio,0,0);
+    }
+    const b = s.battle;
+    const dark = b?.breach ? 1 : s.wake >= 70 ? .79 : s.wake >= 34 ? .36 : 0;
+    const storm = s.storm ? 1 : dark;
+    const power = .82+storm*.61;
+    if (sea) {
+      sea.draw(w,h,t,storm,power,dark,scale);
+      c.clearRect(0,0,w,h);
+    } else fallback(c,w,h,t,storm);
+    cliffs(c,w,h*HORIZON,t,storm>.6);
+    const step = Math.min(w,1080)/LANES;
+    const x = i => w*.5+(i-3)*step;
+    const age = fx ? (now-fx.at)/1000 : 10;
+    const active = b && !b.breach;
+    const move = reduce ? 1 : 1-Math.exp(-dt*.014);
+    pos += ((active ? b.pos : 3)-pos)*move;
+    enemy += ((active ? b.enemy : 3)-enemy)*move;
+    const keel = (px,v) => {
+      const float = buoyancy(px/w,v,w/h,t,power);
+      return { y: h*(v+float.dy), roll: float.roll };
+    };
+    function vessel(px,v,span,kind,flip,pace) {
+      const { y, roll } = keel(px,v);
+      c.save();
+      c.translate(px,y);
+      c.rotate(roll);
+      c.scale(flip*span/300,Math.min(span/300,h*(kind ? .00178 : .00235)));
+      c.save();
+      c.scale(1,.21);
+      c.fillStyle = '#001626ac';
+      c.beginPath();
+      c.ellipse(0,0,139,49,0,0,PI*2);
+      c.fill();
+      c.restore();
+      if (kind && !['corsair','ghost'].includes(kind)) monsterArt(c,t,kind);
+      else shipArt(c,t,kind,!kind && s.hull < 9);
+      wash(c,t,pace);
+      c.restore();
+    }
+    if (active) {
+      for (let i=0;i<LANES;i++) {
+        const l = x(i)-step*.5;
+        if (b.targets.includes(i)) {
+          const g = c.createLinearGradient(0,h*.33,0,h);
+          g.addColorStop(0,'#fd533109');
+          g.addColorStop(.7,'#ff4b355e');
+          g.addColorStop(1,'#ff462a99');
+          c.fillStyle = g;
+          c.fillRect(l,h*.33,step,h*.67);
+          for (let j=0;j<3;j++) {
+            const y = h*(.52+.037*j+.007*sin(t*4));
+            for (const k of [-1,1]) line(c,x(i)+k*step*.13,y,x(i),y+6,'#ffac91',2);
+          }
+        }
+        line(c,l,h*.35,l,h,'#cae6e761',1);
+      }
+      line(c,x(6)+step*.5,h*.35,x(6)+step*.5,h,'#cae6e761',1);
+      const tip = lanes(b)[2];
+      c.setLineDash([6,6]);
+      line(c,x(tip),h*.78,x(tip),h*.39,'#fff5be',2);
+      c.setLineDash([]);
+      vessel(x(enemy),.43,step*2.91,b.kind,-1,0);
+      const px = x(b.weak), py = h*.4;
+      c.save();
+      c.translate(px,py);
+      c.rotate(PI/4);
+      c.fillStyle = '#38261a';
+      c.fillRect(-10,-10,20,20);
+      c.strokeStyle = '#ffe294';
+      c.lineWidth = 2;
+      c.strokeRect(-10,-10,20,20);
+      c.fillStyle = '#ffcc64';
+      c.fillRect(-4,-4,8,8);
+      c.restore();
+    } else if (b?.breach) vessel(w*.5,.57,Math.min(w*.9,850),'kraken',1,0);
+    const pace = active ? cap(Math.abs(pos-b.pos)*2) : s.phase === 'passage' ? 1 : .17;
+    vessel(x(pos),active ? .834 : .76,active ? step*2.91 : Math.min(w*.6,h*.91),
+      null,active ? b.facing : 1,pace);
+    if (age < .75 && !reduce) {
+      for (const shot of fx.shots) {
+        const p = cap(age*3.6);
+        const px = x(shot), y = h*(fx.returning ? .42+.4*p : .82-.4*p);
+        if (p < 1) {
+          line(c,px,y+(fx.returning ? -22 : 22),px,y,'#ffda83',3);
+          impact(c,px,h*(fx.returning ? .42 : .82),step*.45,p,fx.hot);
+        } else impact(c,px,y,step*.89,cap((age-.278)*2.2),fx.hot);
+      }
+    }
+    if (storm > .7) {
+      for (let i=0;i<Math.floor(w*.32);i++) {
+        const px = ((i*.618033-t*.19)%1+1)%1*w, py = ((i*.313+t*(1+i%5*.17))%1)*h;
+        line(c,px,py,px-4,py+13,'#ccedff53',1);
+      }
+    }
+    if (reduce) cancelAnimationFrame(frame);
+  }
+  const invalidate = () => { cancelAnimationFrame(frame); last = 0; frame = requestAnimationFrame(draw); };
+  const resize = new ResizeObserver(invalidate);
+  resize.observe(stage);
+  return {
+    order(id) {
+      const b = s.battle;
+      if (b) {
+        const shots = id === 'end' ? b.targets : id === 'spear' ? [lanes(b)[2]]
+          : id === 'guns' ? lanes(b) : id === 'chain' ? [b.enemy] : [];
+        fx = { shots, at: performance.now(), returning: id === 'end', hot: id !== 'spear' };
+      }
+      if (reduce) invalidate();
+    },
+    close() { resize.disconnect(); cancelAnimationFrame(frame); sea?.dispose(); },
+  };
+}

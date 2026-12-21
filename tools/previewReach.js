@@ -23,4 +23,7 @@ export function startAtHarbour(seed) {
   return game;
 }
 
-registerReach(coast, startAtHarbour);
+registerReach(coast, startAtHarbour, async (...args) => {
+  const { openVoyage } = await import('../src/ui/voyage.js');
+  openVoyage(...args);
+});

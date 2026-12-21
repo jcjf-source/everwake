@@ -2036,7 +2036,9 @@ async function boot() {
     // doesn't need another search for available actions on every frame.
     gatherable = actions.filter((x) => x.kind === 'gather').map((x) => x.o.at);
     usable = actions.filter((x) => x.kind === 'interact').map((x) => x.o.at);
-    hud.showActions(actions.map((a) => buttonFor(a, { foeInfo })));
+    const buttons = actions.map((a) => buttonFor(a, { foeInfo }));
+    if (canSail()) buttons.unshift({ kind: 'sail', text: 'Set sail', where: 'Skiff', label: 'Set sail · Drowned Reach' });
+    hud.showActions(buttons);
     songs.refresh({ travelling: travel.active });
     const scene = wonderView(game);
     leap = motion ? hindLeap(wonders, scene, leap, performance.now()) : null;
@@ -2541,6 +2543,13 @@ async function boot() {
       onAction(index) {
         // Buttons are rebuilt on every refresh, so `index` names a current
         // option; the action is still validated by the turn pipeline.
+        if (canSail()) {
+          if (index === 0) {
+            reachAccess().voyage(world, qualityStorage, sfx);
+            return;
+          }
+          index--;
+        }
         const option = contextOptions()[index];
         if (!option || crossingCave) return;
         // Move to and attack: walk the way shown, and set on it on arrival (onTravelEvent); a guard in reach of its site: its fight.
@@ -2552,6 +2561,11 @@ async function boot() {
       },
     },
   );
+
+  function canSail() {
+    return world.harbour && reachAccess()?.voyage && !travel.active && !game.scene && !crossingCave
+      && hexDistance(world.harbour, player.position) <= 2;
+  }
 
   /** Do what a context option's button does (onAction): a keeper's hall, a cave's crossing, or the turn pipeline. */
   function runOption(option) {

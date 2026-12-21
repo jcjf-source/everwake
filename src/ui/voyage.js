@@ -1,0 +1,154 @@
+import { voyageView } from '../render/voyageView.js';
+import { launch, command, voyageOrders, island, course, hike, PORTS } from '../systems/voyage.js';
+import { STATIONS, DAMAGE, FOES, incoming, lanes, wakeWord, maxHull } from '../systems/naval.js';
+import { hexToPixel, hexCorners, hexesInRange } from '../world/hex.js';
+
+const memory = new Map();
+const sounds = {
+  guns: 'heavy', spear: 'strike', guard: 'block', chain: 'shatter', repair: 'craft',
+  left: 'stepWet', right: 'stepWet', turn: 'dodge', take: 'relic', walk: 'stepSoft',
+  wreck: 'gather', land: 'arrive', dive: 'roar', cut: 'flee', harbour: 'home',
+};
+
+// Replay validated choices instead of trusting saved combat stats or markup.
+function restore(world, storage, key) {
+  const ship = launch();
+  try {
+    const log = memory.get(key) ?? JSON.parse(storage?.getItem(key) ?? '[]');
+    if (Array.isArray(log) && log.every(id => typeof id === 'string' && command(world, ship, id))) return { ship, log };
+  } catch { /* An old playtest can start fresh. */ }
+  return { ship: launch(), log: [] };
+}
+
+function heading(world, s) {
+  if (s.battle?.breach) return 'The Leviathan';
+  if (s.battle) return FOES[s.battle.kind].name + ' · ' + s.battle.hp + ' / ' + FOES[s.battle.kind].hp;
+  switch (s.phase) {
+    case 'dock': return 'Outfit the skiff';
+    case 'chart': return 'Plot a course';
+    case 'passage': return 'Bound for ' + island(world, s.dest).name;
+    case 'shore': return island(world, s.port).name;
+    case 'walk': return PORTS[s.port][1];
+    case 'report': return s.crown ? 'Crown recovered' : 'Lantern Isle';
+  }
+}
+
+function deck(s) {
+  const b = s.battle;
+  const { struck } = incoming(s);
+  return Array.from({ length: 7 }, (_, lane) => {
+    const i = lanes(b).indexOf(lane);
+    const danger = b.targets.includes(lane);
+    return `<span class="${danger ? 'danger' : ''} ${i >= 0 ? 'aboard' : ''}">
+      ${i < 0 ? '' : '<strong>'+STATIONS[i]+'</strong>'}
+      ${s.damage[i] ? '<em>'+DAMAGE[i]+'</em>' : ''}
+      ${danger ? '<b>↓ '+b.power+'</b>' : i < 0 ? lane+1 : 'Safe'}
+    </span>`;
+  }).join('');
+}
+
+function mapInset(world, s) {
+  const land = s.phase === 'walk';
+  const path = land ? hike(world,s) : course(world,s.port,s.dest);
+  const point = h => hexToPixel(h, 1);
+  const cells = land ? hexesInRange(island(world,s.port).centre,14).filter(h => world.tileAt(h)?.island === s.port) : [];
+  const points = path.concat(cells).map(point);
+  const xs = points.map(p => p.x), ys = points.map(p => p.y);
+  const x = Math.min(...xs)-3, y = Math.min(...ys)-3;
+  const width = Math.max(...xs)-x+3, height = Math.max(...ys)-y+3;
+  const r = Math.max(width,height)*.033;
+  const xy = p => p.x+','+p.y;
+  const from = point(path[0]), to = point(path.at(-1));
+  return `<div class="sea-inset"><svg viewBox="${x} ${y} ${width} ${height}">
+    ${cells.map(h => {
+      const p = point(h);
+      const color = { sand:'#b99b65', forest:'#416d60', hills:'#807962' }[world.tileAt(h).terrain] ?? '#6b8069';
+      return '<polygon fill="'+color+'" points="'+hexCorners(p.x,p.y,.96).map(xy).join(' ')+'"/>';
+    }).join('')}
+    <polyline fill="none" stroke="#ffd895" stroke-width="${r*.5}" points="${path.map(h=>xy(point(h))).join(' ')}"/>
+    <circle cx="${from.x}" cy="${from.y}" r="${r}" fill="white"/>
+    <circle cx="${to.x}" cy="${to.y}" r="${r}" fill="#ffb959"/>
+  </svg>${path.length-1} hexes</div>`;
+}
+
+const button = o => `<button data-order="${o.id}" ${o.disabled ? 'disabled' : ''}>
+  <strong>${o.label}</strong>${o.cost ? '<b aria-label="'+o.cost+' crew">'+o.cost+'</b>' : ''}
+  <small>${o.hint}</small></button>`;
+
+export function openVoyage(world, storage, sfx) {
+  if (document.querySelector('dialog[open]')) return;
+  const key = 'everwake-voyage-1:' + world.seed;
+  const { ship: s, log } = restore(world,storage,key);
+  const dialog = document.createElement('dialog');
+  dialog.id = 'voyage';
+  dialog.setAttribute('aria-label','The Drowned Reach');
+  if (!document.querySelector('#voyage-css')) {
+    const link = document.createElement('link');
+    link.id = 'voyage-css';
+    link.rel = 'stylesheet';
+    link.href = new URL('../../css/voyage.css',import.meta.url).href;
+    document.head.append(link);
+  }
+  dialog.innerHTML = `<header><div class="sea-stats"></div><button data-help>Guide</button><button data-close>Pause</button></header>
+    <div class="sea-scene"><canvas></canvas><canvas></canvas><div class="sea-sky"></div><div class="sea-deck"></div></div>
+    <footer><div class="sea-context"></div><p role="status"></p><div class="sea-orders"></div></footer>
+    <section hidden><h2>Skiff orders</h2>
+      <p>Bring the Sunken Crown back to Lantern Isle. Each landfall gives you a choice between treasure and repairs. Only cargo brought home scores.</p>
+      <p>Spend four crew per round. Shift or turn to line up the bow with the gold diamond for a double hit. Broadside hits each overlapping lane. Each weapon fires once a round.</p>
+      <p>Red lanes strike when you end the round. Brace absorbs three damage, starting at the helm. A snared helm doubles shift costs. Flooding shuts down guns and costs one hull each round. A broken bow stops harpoons.</p>
+      <p>Damage control clears all faults. Chain shot cancels the enemy salvo. Break off with four crew to escape empty-handed.</p>
+      <p>Powder stirs the Wake. At Close, expect pursuit. Another blast may call the Leviathan, even on a killing blow. Storms and deep water carry sound farther.</p>
+      <button data-help>Back aboard</button></section>`;
+  document.body.append(dialog);
+  dialog.showModal();
+  const get = selector => dialog.querySelector(selector);
+  const view = voyageView(...dialog.querySelectorAll('canvas'),s);
+  function show() {
+    const b = s.battle;
+    const fighting = b && !b.breach;
+    dialog.dataset.phase = s.phase;
+    const stage = wakeWord(s.wake);
+    get('.sea-stats').innerHTML = `<span>Hull <b>${s.hull}/${maxHull(s)}</b></span>
+      <span>Cargo <b>${s.cargo}</b></span><span class="${s.wake >= 70 ? 'alert' : ''}">Wake <b>${stage}</b></span>`;
+    const foe = fighting ? FOES[b.kind] : null;
+    const subtitle = fighting ? 'Round '+b.round+' · '+foe.attack+' · ◆ '+foe.weak
+      : 'The Shattered Coast · '+(s.storm ? 'Squall' : 'Fair wind');
+    get('.sea-sky').innerHTML = `<small>${subtitle}</small><h2>${heading(world,s)}</h2>`+
+      (['walk','passage'].includes(s.phase) ? mapInset(world,s) : '');
+    get('.sea-deck').innerHTML = fighting ? deck(s) : '';
+    const menu = voyageOrders(world,s);
+    const loss = fighting && incoming(s).loss;
+    get('.sea-context').innerHTML = fighting
+      ? `<strong>Crew ${b.crew}/4</strong><span class="${loss ? 'alert' : ''}">${loss ? '−'+loss+' hull' : 'Hull safe'}${b.guard ? ' · Braced' : ''}</span>
+         <button data-order="end">End round</button>`
+      : `<strong>Voyage ${s.trip}</strong><span>Banked ${s.bank} · Crowns ${s.victories}</span>`;
+    get('[role=status]').textContent = s.note;
+    get('.sea-orders').innerHTML = menu.filter(o=>o.id !== 'end').map(button).join('');
+    get('.sea-orders').style.setProperty('--cols',Math.min(3,menu.length));
+    get('[data-close]').textContent = ['dock','report'].includes(s.phase) ? 'Leave' : 'Pause';
+  }
+  show();
+  dialog.addEventListener('click',e => {
+    const el = e.target.closest('button');
+    if (!el) return;
+    if (el.hasAttribute('data-close')) return dialog.close();
+    if (el.hasAttribute('data-help')) {
+      get('section').hidden = !get('section').hidden;
+      return;
+    }
+    const id = el.dataset.order;
+    const lost = id === 'end' && incoming(s).loss;
+    view.order(id);
+    const result = command(world,s,id);
+    if (!result) return;
+    log.push(id);
+    memory.set(key,log);
+    try { storage?.setItem(key,JSON.stringify(log)); } catch { /* still resumable until reload */ }
+    sfx.play(lost ? 'heavyHurt' : sounds[id] ?? 'choose');
+    if (result.outcome === 'won') sfx.play('win',280);
+    if (s.battle?.breach) sfx.play('roar',220);
+    show();
+    if (e.detail === 0) get('button[data-order="'+id+'"]:enabled')?.focus();
+  });
+  dialog.addEventListener('close',() => { view.close(); dialog.remove(); }, { once:true });
+}

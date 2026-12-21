@@ -1,0 +1,152 @@
+/** Painted silhouettes in local coordinates. Waterline is y=0, beam is 300. */
+const ink = '#0c1a22', brass = '#e8b76b', bone = '#f8e8ae';
+const { sin, cos, PI } = Math;
+const paths = new Map();
+function paint(c, d, fill, stroke, width = 1) {
+  if (!paths.has(d)) paths.set(d, new Path2D(d));
+  const p = paths.get(d);
+  if (fill) { c.fillStyle = fill; c.fill(p); }
+  if (stroke) { c.strokeStyle = stroke; c.lineWidth = width; c.stroke(p); }
+}
+function dot(c,x,y,r,colour) {
+  c.fillStyle = colour;
+  c.beginPath();
+  c.arc(x,y,r,0,2*PI);
+  c.fill();
+}
+function fade(c,y,h,top,bottom) {
+  const g = c.createLinearGradient(0,y,0,h);
+  g.addColorStop(0,top);
+  g.addColorStop(1,bottom);
+  return g;
+}
+
+function rig(c,t,enemy,ghost) {
+  paint(c,'M-103 -29 L-21 -163 L121 -29 M-18 -147 L-55 -22 M-19 -123 L-84 -23 M-19 -123 L43 -17',null,ink,1.5);
+  paint(c,'M-21 -173 L-17 -24 M-82 -133 L50 -141 M-76 -49 L61 -52',null,ink,5);
+  paint(c,'M-22 -170 L-18 -24 M-82 -135 L50 -143',null,brass,1);
+  c.save();
+  c.translate(-20,-169);
+  c.rotate(.08*sin(4*t));
+  paint(c,'M0 0 Q-24 -9 -58 3 L-39 6 L-57 15 Q-28 6 0 14Z',enemy ? ink : '#b4362d',brass);
+  c.restore();
+  const cloth = ghost ? '#6ccbbb' : enemy ? '#8a3332' : '#f3d79d';
+  paint(c,'M-16 -148 Q58 -60 116 -40 Q64 -30 46 -36 Z',fade(c,-138,-33,cloth,enemy ? '#362639' : '#b77d44'),ink,2);
+  c.save();
+  c.transform(1,0,.027*sin(3*t),1,0,0);
+  paint(c,'M-77 -132 L46 -140 Q75 -101 57 -53 Q4 -67 -75 -48 Q-52 -93 -77 -132Z',
+    fade(c,-140,-47,cloth,enemy ? '#261d28' : '#ba7b48'),ink,2);
+  paint(c,'M-76 -131 Q-14 -116 47 -139 Q70 -108 55 -63 Q62 -96 39 -128 Q-16 -112 -76 -131Z', '#fff4c854');
+  paint(c,'M-66 -131 Q-41 -91 -62 -52 M32 -138 Q60 -95 44 -57 M-40 -134 Q-18 -96 -37 -56 M5 -137 Q26 -102 15 -57',null,'#2d1a253d',1.4);
+  paint(c,'M-7 -122 L-2 -98 L21 -92 L-2 -86 L-7 -65 L-13 -86 L-34 -92 L-13 -98Z',enemy ? '#ffb866' : '#783d30',bone);
+  dot(c,-7,-92,4,cloth);
+  c.restore();
+}
+
+export function shipArt(c,t,kind,damaged) {
+  const ghost = kind === 'ghost';
+  const trim = ghost ? '#97ffe1' : brass;
+  if (kind) {
+    c.save();
+    c.translate(-66,-8);
+    c.scale(.61,.73);
+    rig(c,t,true,ghost);
+    c.restore();
+  }
+  rig(c,t,!!kind,ghost);
+  paint(c,'M76 -23 L151 -61 M-119 -53 L-108 -6 M-135 -8 L-119 -46',null,ink,5);
+  paint(c,'M-141 -55 L-83 -47 L-69 -33 Q22 -20 117 -42 L138 -53 L104 -4 Q41 10 -101 2Z',
+    fade(c,-52,0,'#8d5036',ink),ink,4);
+  paint(c,'M-140 -54 L-85 -46 L-71 -33 Q20 -18 116 -41 L138 -53 M-131 -40 Q-22 -1 123 -33',null,trim,3);
+  paint(c,'M-122 -28 Q-26 2 115 -22 M-116 -18 Q-27 6 110 -12',null,'#ae6c42',1.2);
+  for (let x=-75;x<90;x+=25) {
+    const y = -14-x*x*.001;
+    dot(c,x,y,6,ink);
+    dot(c,x-1,y-1,3,ghost ? trim : '#755240');
+  }
+  paint(c,'M-135 -75 L-104 -69 L-98 -50 L-133 -54Z M78 -29 L104 -46 L123 -46 L110 -37Z',ink,trim);
+  for (let x=-128;x<=-109;x+=8) {
+    c.fillStyle = ghost ? trim : '#ffc165';
+    c.fillRect(x,-66,4,8);
+  }
+  if (damaged) {
+    paint(c,'M-50 -28 L-23 -20 L-34 -15 L-18 1 L-42 -11 L-35 -17Z',ink,'#cf6347',2);
+    for (let i=0;i<10;i++) {
+      const k = (i/10+t*.51)%1;
+      dot(c,-56-k*31+sin(i)*5,-28-66*k,3+k*10,'rgba(25,20,20,'+(.6-.6*k)+')');
+    }
+  }
+}
+
+export function monsterArt(c,t,kind) {
+  const kraken = kind === 'kraken', eel = kind === 'eel';
+  const skin = kraken ? '#8b496b' : eel ? '#3596aa' : '#3b695f';
+  const edge = eel ? '#99fcff' : '#e79a64';
+  if (kraken) {
+    for (const flip of [-1,1]) for (const i of [0,1]) {
+      c.save();
+      c.scale(flip,1);
+      c.translate(i*35-10,2);
+      c.rotate(.1*sin(t*2+i+flip));
+      paint(c,'M45 0 Q100 -39 80 -88 C55 -149 139 -146 109 -92 C119 -134 78 -119 96 -92 Q138 -40 72 0Z',skin,ink,4);
+      for (let j=0;j<6;j++) dot(c,97+10*sin(j*.72),-84+j*12,2+j*.34,edge);
+      c.restore();
+    }
+  }
+  paint(c,'M-144 0 L-128 -16 L-135 -52 L-92 -31 L-81 -65 L-58 -51 Q-10 -112 55 -65 L86 -83 L88 -53 L126 -71 L114 -28 L148 -4Z',
+    fade(c,-88,0,skin,ink),ink,4);
+  paint(c,'M-102 -36 L-68 -43 L-56 -56 Q13 -102 72 -48 Q-4 -77 -39 -39Z',skin,edge,2);
+  paint(c,'M-68 -27 Q-2 -60 83 -28 L58 -1 L-39 1Z','#200f1e',skin,4);
+  for (let j=0;j<12;j++) {
+    c.save();
+    c.translate(-56+j*11,-41+(j-5)**2*.39);
+    c.scale(1,1+.4*sin(j*3.6));
+    paint(c,'M0 0 L5 16 L9 0Z',bone);
+    c.restore();
+  }
+  for (const x of [-39,44]) {
+    dot(c,x,-52,10,ink);
+    dot(c,x,-52,6,edge);
+    dot(c,x,-52,2,ink);
+  }
+}
+
+export function wash(c,t,speed) {
+  for (let i=0;i<95;i++) {
+    const f = (i*.618+t*.63)%1;
+    const x = 135*sin(i*17)+f*(sin(i)*34-speed*235);
+    const y = f*(12+9*cos(i)) + 2*sin(x*.08+t*3);
+    c.fillStyle = 'rgba(216,251,242,'+(.78*(1-f))+')';
+    c.fillRect(x,y,4+12*f,1.5+3*(1-f));
+  }
+}
+
+export function cliffs(c,w,y,t,storm) {
+  for (const side of [1,-1]) {
+    c.save();
+    c.translate(side === 1 ? 0 : w,y);
+    c.scale(side,1);
+    for (const layer of [0,1,2]) {
+      const width = w*(.44-layer*.092 + side*.021);
+      c.fillStyle = storm ? ['#687b89','#425969','#203744'][layer] : ['#ad9380','#736969','#344755'][layer];
+      c.beginPath();
+      c.moveTo(0,0);
+      for (let x=0;x<=width;x+=2) {
+        const d = x/width;
+        const rise = .39+.2*sin(15*d+side*layer)+.09*sin(d*36+layer)+.05*sin(x*.43);
+        c.lineTo(x,-y*(.52+.14*layer)*(1-d)*rise);
+      }
+      c.lineTo(width,0);
+      c.fill();
+    }
+    if (side === 1) {
+      c.translate(w*.104,0);
+      const s = y/170;
+      c.scale(s,s);
+      paint(c,'M-12 -9 L-6 -80 L-10 -83 L-8 -96 L0 -104 L9 -96 L10 -83 L6 -80 L13 -9Z','#253643');
+      dot(c,0,-89,12,'#ffbc553a');
+      dot(c,0,-89,5+sin(t),bone);
+    }
+    c.restore();
+  }
+}
