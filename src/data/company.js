@@ -1,3 +1,6 @@
+import { sworn } from './banners.js';
+import { oathAt } from './islandStories.js';
+
 /** A first mate goes ashore with the landing party. Every mate brings a
  * naval specialty and modifies ordinary Everwake battle rules. */
 export const OFFICERS = {
@@ -30,5 +33,6 @@ export function landingRules(s) {
   for(const [key,n] of Object.entries(OFFICERS[mate(s)].rules)) {
     rules[key]=n===true ? true : (rules[key]??0)+n;
   }
+  if (sworn(s)) Object.assign(rules,oathAt(s.shore).rules);
   return rules;
 }

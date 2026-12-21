@@ -5,6 +5,7 @@ import { createReachWorld } from './reach.js';
 import { hexDistance, hexKey, hexesInRange, hexRing } from './hex.js';
 import { findPath } from './pathfinding.js';
 import { LEGENDS, revealed, legendId } from '../data/legends.js';
+import { STORIES } from '../data/islandStories.js';
 
 export const port = (world,id) => world.islands.find(i=>i.id===id);
 export const mooring = (world,id) => port(world,id).landing.water;
@@ -18,7 +19,7 @@ function shoreSites(w,p) {
   const cells = hexesInRange(p.centre,14).filter(h=>w.tileAt(h)?.island===p.id && w.isWalkable(h));
   const chosen = [beach];
   // Separate discoveries even on the little islands. Leave the beach free.
-  return zone.sites.map((name,index)=>{
+  return STORIES[p.id].names.map((name,index)=>{
     const score = h => Math.min(...chosen.map(t=>hexDistance(h,t)))*16
       + hashInts(w.seedNumber,h.q,h.r,index)%15;
     const at = cells.reduce((a,b)=>score(a)>=score(b) ? a : b);

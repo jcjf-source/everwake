@@ -1,3 +1,5 @@
+import { BANNERS } from '../data/banners.js';
+
 /** Painted silhouettes in local coordinates. Waterline is y=0, beam is 300. */
 const ink = '#0c1a22', brass = '#e8b76b', bone = '#f8e8ae';
 const { sin, cos, PI } = Math;
@@ -152,6 +154,15 @@ export function shipArt(c,t,kind,damaged,ship=null) {
     c.fillRect(x,-66,4,8);
   }
   refits(c,t,hull,ship?.ranks,kind);
+  if (ship?.banner!=null) {
+    paint(c,'M-125 -69L-136 -133',null,ink,3);
+    c.save();
+    c.translate(-135,-132);
+    c.rotate(.06*sin(t*4));
+    paint(c,'M0 0Q-28 -8 -49 1L-36 11L-50 23Q-26 16 3 22Z',BANNERS[ship.banner].colour,ink,2);
+    paint(c,'M-16 4L-8 11L-16 17L-24 11Z',ink,bone,1.3);
+    c.restore();
+  }
   if (damaged) {
     paint(c,'M-50 -28 L-23 -20 L-34 -15 L-18 1 L-42 -11 L-35 -17Z',ink,'#cf6347',2);
     for (let i=0;i<10;i++) {

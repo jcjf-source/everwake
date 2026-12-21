@@ -1,6 +1,7 @@
 import { hullOf, HULLS, PARTS, SYSTEMS, MAX_RANK, upgradeCost, etchCost, bellCost } from '../data/shipyard.js';
 import { maxHull } from './naval.js';
 import { mooring } from '../world/seaChart.js';
+import { BANNERS, bannerRank } from '../data/banners.js';
 
 export function commission(w) {
   const s = {
@@ -8,6 +9,7 @@ export function commission(w) {
     slots:['oak','mist'], ranks:Object.fromEntries(Object.keys(SYSTEMS).map(id=>[id,0])),
     mate:'bryn', trained:0, priorPorts:0, recruits:[],
     bell:0, dive:null, pearls:0, etched:[],
+    banner:null, honours:[], sworn:[],
     bank:12, cargo:0, wake:0, damage:[false,false,false], storm:false,
     miles:0, trip:1, chains:0, taken:[], sites:[], visits:['harbour'], kills:0, victories:0,
     losses:0, raid:null, battle:null, quarry:null, bounty:null, contracts:0,
@@ -49,12 +51,20 @@ export function yardOrders(s) {
     }
   }
   order('bell','Diving bell · '+(s.bell??0)+'/4',s.bell===4?'Max':'+2 air · '+bellCost(s)+' silver',s.bell===4 || s.bank<bellCost(s));
+  BANNERS.forEach((b,i)=>{
+    const rank=bannerRank(s,i);
+    order('banner.'+i,b.name,s.banner===i?'Flying':rank?'Hoist':'Complete a local oath',!rank||s.banner===i);
+  });
   return menu;
 }
 
 // Called only for a checked order at a secure dock.
 export function refit(s,id) {
   const [op,key] = id.split('.');
+  if (op==='banner') {
+    s.banner=+key;
+    s.note=BANNERS[s.banner].name+' is flying. '+BANNERS[s.banner].perk(bannerRank(s,s.banner));
+  }
   if (op==='bell') {
     s.bank-=bellCost(s);
     s.bell=(s.bell??0)+1;

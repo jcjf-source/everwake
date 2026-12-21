@@ -11,6 +11,8 @@ import { sailingChart } from '../render/sailingChart.js';
 import { shipArt } from '../render/voyageArt.js';
 import { legendBook } from './legendBook.js';
 import { LEGENDS } from '../data/legends.js';
+import { BANNERS, bannerRank, honours, sworn } from '../data/banners.js';
+import { STORIES, oathAt } from '../data/islandStories.js';
 
 const buttons = (rows) => rows.map(o=>`<button data-order="${o.id}" ${o.disabled?'disabled':''}><strong>${o.label}</strong>
   <small>${o.hint}</small></button>`).join('');
@@ -66,9 +68,18 @@ export function fleetPanel(dialog,options,show) {
   function land(menu) {
     const dock=moored(game);
     const mission=siteOrders(game);
+    const story=STORIES[s.shore];
+    const offered=menu.find(o=>o.id==='swear');
+    const untested=!s.sites.some(id=>id.startsWith(s.shore+'.'));
+    const region=regionOf(s.shore);
+    const oath=`<p>Oath · ${story?.oath}. ${story?oathAt(s.shore).text:''}. Secure this island for ${25+region*5} bonus silver and the ${BANNERS[region].name} banner.</p>`;
     return `<h3>${portName(s.shore)}</h3>
-      <p>${text(port(w,s.shore).line)}</p>
+      <p>${text(story?.line??port(w,s.shore).line)}</p>
+      ${sworn(s)?oath+buttons(menu.filter(o=>o.id==='withdraw')):untested&&story?
+        (offered?oath+'<div class="fleet-grid">'+buttons([{id:'site.0',label:'Take supplies',hint:'Kit, health and dive chart'},{...offered,label:'Swear oath',hint:'Harder battles and dive chart'}])+'</div>':
+        '<p>Visit '+story.names[0]+' before either sentry for supplies or a harder oath.</p>'):''}
       <div class="fleet-grid">${mission.map(t=>{
+        if (t.index===0 && offered) return '';
         const n=hexDistance(t.at,game.player.position);
         const label=t.done ? 'Secured' : t.needs ? 'Locked' : t.nearby ? t.index?'Fight':'Search' : 'Walk · '+n;
         return `<button ${t.nearby?'data-order="site.'+t.index+'"':'data-walk="'+t.index+'"'} ${t.done||t.needs?'disabled':''}>
@@ -122,12 +133,20 @@ export function fleetPanel(dialog,options,show) {
           <p>Every port secured and battle won at sea builds experience. Rank benefits all landing parties.</p>
           <p>Start with ${perks.startWard} Ward · Guard +${perks.guardPlus} · Block +${perks.blockPlus} · Glow +${perks.glowStart} · Basic attack Burn ${perks.attackBurn}</p>
           <div class="fleet-grid">${tab('hone','Hone cards · '+drills(s))}${tab('cut','Cut cards')}</div>
+          <div class="sea-title">Ship banners · ${s.honours?.length??0} oaths kept</div>
+          ${tab('banners','Choose a banner')}
           <div class="sea-title">Choose a first mate</div>
           <div class="fleet-grid">${matching('mate').map(o=>{
             const key=o.id.slice(5), person=OFFICERS[key];
             return face(o,person.trade,person.sea+'<br>Ashore · '+person.land,key===mate(s)?'installed':'');
           }).join('')}</div>`;
       }
+      case 'banners':
+        return '<h3>Ship banners</h3><p>Search an island before engaging its sentries to swear an oath. Keep one, three and six oaths in the same sea to raise a banner’s rank. Only one can fly.</p>'+
+          tab('crew','Back to crew')+'<div class="fleet-grid">'+matching('banner').map((o,i)=>{
+            const b=BANNERS[i], rank=bannerRank(s,i);
+            return face(o,SEAS[i].name+' · '+honours(s,i)+'/7',b.perk(rank||1),s.banner===i?'installed':'');
+          }).join('')+'</div>';
       case 'hone': case 'cut':
         return `<h3>${deckSize(game)} cards · ${drills(s)} drills</h3>
           <p>Each new outpost and every fourth naval victory earns a drill.
@@ -156,7 +175,7 @@ export function fleetPanel(dialog,options,show) {
         return `<h3>${hullOf(s).name}</h3><p>${hullOf(s).perk} · ${rangeOf(s)} hexes per leg</p>
           <div class="fleet-grid">${buttons(menu.filter(o=>['boss','cast','rest'].includes(o.id)))}
           ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Upgrade ship')}</div>
-          <div class="sea-title">First mate · ${OFFICERS[mate(s)].name}</div>
+          <div class="sea-title">First mate · ${OFFICERS[mate(s)].name}${s.banner!=null?' · '+BANNERS[s.banner].name:''}</div>
           <p>${OFFICERS[mate(s)].sea} ${drills(s)>0 ? 'You have '+drills(s)+' crew drills.':''}</p>
           <div class="sea-title">On board</div>${s.slots.map(id=>'<p class="log-line"><b>'+PARTS[id].name+'</b> · '+PARTS[id].text+'</p>').join('')}
           <p>${SEAS[Math.min(5,s.chains)].lore}</p>`;
@@ -168,7 +187,7 @@ export function fleetPanel(dialog,options,show) {
     const tabs = !s.shore ? {deck:'Chart',ports:'Islands',log:'Log'}
       : landOnly ? {island:'Island',log:'Log'} :
       {deck:'Dock',...(s.shore==='harbour'?{}:{island:'Island'}),ships:'Hulls',systems:'Systems',locker:'Fittings',crew:'Crew',pilots:'Pilots',bounties:'Bounties',log:'Log'};
-    const training=yard && ['hone','cut'].includes(mode);
+    const training=yard && ['hone','cut','banners'].includes(mode);
     tabs.legends='Legends';
     if (!s.shore || yard) tabs.dives='Dives';
     if (!Object.hasOwn(tabs,mode) && !training && !(mode==='view'&&!s.shore)) mode=landOnly?'island':'deck';
@@ -179,6 +198,9 @@ export function fleetPanel(dialog,options,show) {
     dialog.classList.toggle('chart-open',mapUp);
     if (s.battle) return;
     const menu=fleetOrders(game);
+    if (mode==='island' && STORIES[s.shore] && s.note.startsWith(STORIES[s.shore].line)) {
+      get('[role=status]').textContent='Defeat the two sentries and the final guard to open a dock. Follow your ship marker to return.';
+    }
     if (s.dive) {
       get('header [data-close]').textContent='Pause';
       return showDive(game,dialog,menu,buttons);
@@ -186,7 +208,8 @@ export function fleetPanel(dialog,options,show) {
     nav.innerHTML=Object.entries(tabs).map(([id,label])=>tab(id,label)).join('');
     nav.querySelector('[data-tab="'+(training?'crew':mode)+'"]')?.setAttribute('aria-current','page');
     const old=pages.scrollTop;
-    pages.innerHTML=ask ? `<h3>Confirm order</h3><p>${ask.startsWith('cut.')?'Spend a drill to remove one '+menu.find(o=>o.id===ask).label+' from your current deck?':
+    pages.innerHTML=ask ? `<h3>Confirm order</h3><p>${ask==='withdraw'?'Abandon the oath? The local challenge and its reward will be gone for this tide.':
+      ask.startsWith('cut.')?'Spend a drill to remove one '+menu.find(o=>o.id===ask).label+' from your current deck?':
       ask==='tow'?'Return home and forfeit all unbanked cargo?':'Begin a stronger tide? All island sites, contracts and encounters reset. Your ship and silver carry over.'}</p>
       <button data-confirm>Proceed</button> <button data-cancel>Cancel</button>` : content(menu);
     pages.scrollTop=old;
@@ -235,7 +258,7 @@ export function fleetPanel(dialog,options,show) {
       return true;
     }
     if ('cancel' in d) { ask='';show();return true; }
-    if (['season','tow'].includes(d.order) || d.order?.startsWith('cut.')) {ask=d.order;show();return true;}
+    if (['season','tow','withdraw'].includes(d.order) || d.order?.startsWith('cut.')) {ask=d.order;show();return true;}
     if (s.battle) return false;
     const id='sail' in d?'sail':d.order??ask;
     ask='';

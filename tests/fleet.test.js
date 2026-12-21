@@ -11,6 +11,8 @@ import { siteOrders, fleetOrders } from '../src/systems/fleet.js';
 import { drills, landingRules } from '../src/data/company.js';
 import { deckSize } from '../src/systems/deck.js';
 import { bellStatus } from '../src/systems/diving.js';
+import { STORIES } from '../src/data/islandStories.js';
+import { bannerRank } from '../src/data/banners.js';
 
 const initial=startAtHarbour('everwake');
 const snapshot=serializeGame(initial);
@@ -192,4 +194,26 @@ test('pearl inlay is permanent and increases active card charges exactly once',(
   order(g,'cast');
   for(let i=0;i<12 && !g.ship.battle;i++) order(g,'sail',mooring(g.world,'gulls'));
   assert.equal(resume(serializeGame(g)).ship.battle.charges.mist,2);
+});
+
+test('every island has a story and oath. Its terms survive a reload and release cleanly',()=>{
+  let g=arrive();
+  assert.equal(Object.keys(STORIES).length,42);
+  for (const [id,group] of Object.entries(g.world.chart.sites)) {
+    assert.deepEqual(group.map(t=>t.name),STORIES[id].names);
+  }
+  walk(g,siteOrders(g)[0].at);
+  order(g,'swear');
+  g=resume(serializeGame(g));
+  const normal=resume(serializeGame(g));
+  order(normal,'withdraw');
+  assert.ok(!fleetOrders(normal).some(o=>o.id==='swear'));
+  for (const game of [normal,g]) {
+    walk(game,siteOrders(game)[1].at);
+    order(game,'site.1');
+  }
+  const harder=resume(serializeGame(g));
+  assert.equal(harder.battle.rules().enemyDamage,normal.battle.rules().enemyDamage+2);
+  assert.equal(bannerRank(g.ship,0),0);
+  assert.equal(bannerRank({honours:['gulls','pines','bell']},0),2);
 });

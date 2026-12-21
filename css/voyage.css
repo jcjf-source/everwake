@@ -156,6 +156,7 @@
 .legend button { width:100%; }
 .legend small { display:block; color:#99d8ce; }
 .fleet-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.fleet-grid + .fleet-grid, .fleet-pages button + .fleet-grid { margin-top:8px; }
 #voyage .fleet-grid button { min-height:60px; padding:10px; }
 .fleet-grid :is(small,strong,span,b) { display:block; }
 .fleet-grid small { color:#b9d5d6; font-size:.9em; }

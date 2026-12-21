@@ -2568,6 +2568,7 @@ async function boot() {
           index--;
           const sites=shoreActions();
           if (index<sites.length) {
+            if (sites[index].id==='site.0') { showFleet(); return; }
             if (act({type:'fleet',id:sites[index].id}).ok) readoutText=game.ship.note;
             refresh();
             return;

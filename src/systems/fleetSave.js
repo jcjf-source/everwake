@@ -8,6 +8,7 @@ import { intentOK } from './navalIntents.js';
 import { OFFICERS, mate, recruited, drills } from '../data/company.js';
 import { LEGENDS, legendId, revealed } from '../data/legends.js';
 import { REGIONS, SEAS } from '../data/archipelago.js';
+import { bannerRank } from '../data/banners.js';
 
 const list = (a,ok,max=1000) => Array.isArray(a) && a.length<=max && a.every(ok) && new Set(a).size===a.length;
 const text = x => typeof x==='string' && x.length<800;
@@ -56,6 +57,9 @@ export function fleetFits(s,w,pos) {
   if (!s.visits.includes('harbour') || s.visits.some(id=>id!=='harbour' && !s.taken.includes(id))) return false;
   if (s.shore && !s.visits.includes(s.shore)) return false;
   if (s.sites.some(site=>!s.visits.includes(site.split('.')[0]))) return false;
+  if (!list(s.sworn??[],id=>s.sites.includes(id+'.0') && !s.sites.includes(id+'.3'))
+      || !list(s.honours??[],id=>!!w.chart.sites[id] && (s.season>0 || s.sites.includes(id+'.3')))
+      || (s.banner!=null && (!isInt(s.banner,0,5) || !bannerRank(s,s.banner)))) return false;
   if (w.chart.marks.some(m=>s.taken.includes(m.id) && m.sea>s.chains)) return false;
   for (const [i,row] of REGIONS.entries()) {
     const final=row.at(-1);

@@ -131,12 +131,19 @@ function raid(index) {
   }
   if(process.argv.includes('trace') && !s.sites.includes(t.id)) console.log(t.id,s.note,JSON.stringify(game.player.deck).slice(0,260));
 }
+function swear() {
+  const t=siteOrders(game)[0];
+  if (!t.nearby) walk(t.at);
+  if (can('swear')) command('swear');
+}
 function secure(id) {
   const before=s.losses;
   for(let attempt=0;!cleared(s,id);attempt++) {
     if(attempt>=5) throw Error('Could not secure '+id+' with '+s.sites.filter(k=>k.startsWith(id+'.'))+' at '+game.player.health+' health');
     arrive(id);
     if (s.shore!==id) continue;
+    if (process.argv.includes('oaths') && !attempt) swear();
+    if (attempt>=2 && can('withdraw')) command('withdraw');
     for(const i of [1,2,0,3]) {
       if (s.shore!==id) break;
       if (i===0 && !full && game.player.health===game.player.maxHealth) continue;
@@ -229,5 +236,5 @@ try {
   console.log('Leviathan slain.');
 } finally {
   console.log(JSON.stringify({seed,full,...stats,miles:s.miles,wins:s.kills,sites:s.sites.length,losses:s.losses,
-    contracts:s.contracts,chains:s.chains,bank:s.bank,ranks:s.ranks,slots:s.slots,marks:s.taken.length}));
+    contracts:s.contracts,chains:s.chains,bank:s.bank,oaths:s.honours.length,ranks:s.ranks,slots:s.slots,marks:s.taken.length}));
 }

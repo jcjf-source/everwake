@@ -83,6 +83,14 @@ try {
   await shot('beach');
   await open();
   await shot('island');
+  await click('[data-walk="0"]');
+  await wait("!!document.querySelector('#voyage[open] [data-order=swear]')");
+  await shot('oath');
+  await order('swear');
+  assert.deepEqual((await data()).ship.sworn,['gulls']);
+  await order('withdraw');
+  await click('[data-confirm]');
+  assert.deepEqual((await data()).ship.sworn,[]);
   await click('[data-walk="1"]');
   await s.wait(1600);
   await wait("!!document.querySelector('#voyage[open] [data-order=\"site.1\"]')");

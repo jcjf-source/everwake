@@ -13,6 +13,8 @@ import { startBattle } from './battleFlow.js';
 import { companyOrders, crewCommand } from './company.js';
 import { OFFICERS, officerAt, recruited } from '../data/company.js';
 import { diveOrders, diveAction } from './diving.js';
+import { STORIES, oathAt } from '../data/islandStories.js';
+import { BANNERS, sworn } from '../data/banners.js';
 
 export const progressIn = (s,sea) => REGIONS[sea].filter(id=>cleared(s,id)).length;
 export const canDock = (s,id) => id==='harbour' || s.taken.includes(id);
@@ -81,7 +83,11 @@ export function fleetOrders(game) {
     }
     for (const t of siteOrders(game)) {
       if (!t.done && !t.needs && t.nearby) list.push(choice('site.'+t.index,t.name,t.hint));
+      if (t.index===0 && !t.done && t.nearby && !s.sites.some(id=>id.startsWith(s.shore+'.'))) {
+        list.push(choice('swear',STORIES[s.shore].oath,oathAt(s.shore).text));
+      }
     }
+    if (sworn(s)) list.push(choice('withdraw','Release oath','Forfeit the banner and bonus'));
   } else {
     const land=shipHere(w,s);
     if (land && canDock(s,land.id)) list.push(choice('land','Go ashore',land.name));
@@ -251,12 +257,20 @@ function finishSite(game,t) {
     s.repairs=Math.min(4,s.repairs+1);
     s.note=t.name+' · Found a repair kit, recovered up to 20 health and charted a dive.';
   } else if (t.index===3) {
-    const pay=12+sea*5;
+    const promised=sworn(s);
+    const pay=12+sea*5+(promised?25+sea*5:0);
     s.bank+=pay;
     refuel(game);
     const officer=OFFICERS[officerAt(s.shore)];
     s.note=portName(s.shore)+' secured. +'+pay+' silver and cargo banked. New repair dock and crew drill.'
       +(officer?' '+officer.name+' joins the crew.':'');
+    if (promised) {
+      s.sworn=s.sworn.filter(id=>id!==s.shore);
+      s.honours??=[];
+      if (!s.honours.includes(s.shore)) s.honours.push(s.shore);
+      s.banner??=sea;
+      s.note+=' Oath kept · '+BANNERS[sea].name+'.';
+    }
   } else {
     s.note=t.name+' taken. '+prize(s,4+sea)+'.';
     heal(game.player,6+(fitted(s,'doctor') ? 8 : 0));
@@ -305,7 +319,7 @@ export function fleetApply(game,a) {
     const place=shipHere(w,s);
     relocate(game,place.id);
     if (cleared(s,place.id)) refuel(game);
-    else s.note=place.line+' Open Island to choose a site.';
+    else s.note=STORIES[place.id].line+' Open Island to choose a site.';
   } else if (id==='rest') refuel(game);
   else if (id==='tow') rescue(game,'The pilots answered.');
   else if (id==='kit') {
@@ -321,6 +335,7 @@ export function fleetApply(game,a) {
       priorPorts:(s.priorPorts??0)+s.sites.filter(k=>k.endsWith('.3')).length,
       mate:s.mate??'bryn', trained:s.trained??0,
       bell:s.bell??0, etched:s.etched??[], pearls:s.pearls??0,
+      banner:s.banner??null, honours:s.honours??[],
     };
     for (const k of ['fleet','hullId','slots','parts','ranks','bank','miles','kills','contracts','victories','losses']) carry[k]=s[k];
     Object.assign(s,commission(w),carry,{season:s.season+1});
@@ -332,6 +347,13 @@ export function fleetApply(game,a) {
   } else if (id.startsWith('bounty.')) {
     s.bounty=id.slice(7);
     s.note='Contract taken. Hunt the marked quarry for silver.';
+  } else if (id==='swear') {
+    (s.sworn??=[]).push(s.shore);
+    s.sites.push(s.shore+'.0');
+    s.note='Oath sworn. '+oathAt(s.shore).text+'. A new dive is marked.';
+  } else if (id==='withdraw') {
+    s.sworn=s.sworn.filter(k=>k!==s.shore);
+    s.note='Oath released. The island’s defences return to normal.';
   } else if (id.startsWith('site.')) {
     events=challenge(game,w.chart.sites[s.shore][Number(id.slice(5))]);
   } else if (id.startsWith('mark.')) {
