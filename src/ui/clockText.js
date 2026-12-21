@@ -49,7 +49,7 @@ export function turnBannerText(turn, passed) {
 /** One game event (see game.js) as a short sentence. */
 export function describeEvent(e) {
   if (e.type === 'zoneEntered') return e.zone === DROWNED_REACH.id
-    ? 'The Drowned Reach · The island is safe to explore.'
+    ? 'The Shattered Coast · Lantern Isle is safe to explore.'
     : 'Back at the pass. The cliff stair stays open.';
   const song = describeSongEvent(e);
   if (song !== null) return song;

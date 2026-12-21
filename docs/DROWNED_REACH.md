@@ -16,7 +16,7 @@ This proposes an alternative to Thread in [The Six Lands and the Centre](THE_CEN
 
 Keep the existing fight and rewards. After victory, offer **Descend the staircase** and **Return to the sanctuary**. Keep the open stair usable on later expeditions, including for players who already defeated the Warden.
 
-**Playable now.** The path winds through the cliff and opens onto a ledge 240 metres above the sea. The wanderer steps aside to reveal the ruined lighthouse, the eclipse and three chained anchors around a whirlpool. A shadow moves below the surface. The lighthouse and anchors are scenery at this stage.
+**Playable now.** The path winds through the cliff and opens onto a ledge 240 metres above the sea. The wanderer steps aside to reveal the ruined lighthouse, the eclipse and three chained anchors around a whirlpool. A shadow moves below the surface. The anchors are scenery at this stage.
 
 After the fight, collect the rewards and choose **Descend the staircase**. If the Warden has already fallen, open **Map → Journey**, track **The Drowned Reach**, and use **Descend stair** at the foot of the pass.
 
@@ -24,13 +24,15 @@ The main menu theme, *Awakening of the Deep*, plays throughout the walk and at t
 
 Press **Walk on**, tap the path or press **W** to start and pause. The game saves at each landing. Reduced motion advances one landing at a time. On the ledge, drag or use the left and right arrows to look around. **Home** centres the view. Tap the view or press **H** to hide or show the controls. **Back to the pass** continues the expedition, while **Return to the sanctuary** ends it safely.
 
-**Local playtest only.** The ordinary game ends at the overlook. Run `npm run preview:reach` from the repository and open the printed link on the same computer. A fresh tab starts on the harbour island. Refresh to resume. The playtest uses tab storage and leaves your normal save alone. Press Ctrl+C to stop serving the link.
+**Local playtest only.** The ordinary game ends at the overlook. Run `npm run preview:reach` from the repository and open the printed link on the same computer. A fresh tab starts on Lantern Isle. Refresh to resume. The playtest uses tab storage and leaves your normal save alone. Press Ctrl+C to stop serving the link.
 
-Explore the island and gather wood. **Back to the pass** on the Wake bar works anywhere on the island. To revisit, descend and choose **Continue to the harbour** at the overlook in the playtest. Both crossings are free and keep the same expedition. The next visit resumes where you left the island.
+Explore the abandoned cottages, gather timber near the quay and wade out along the pier to see the damaged skiff. Walk to the ruined lighthouse for a wider view of the reefs and open water. **Map → Sites** lists discovered landmarks and **Map → Islands** lists the islands you have mapped.
+
+**Back to the pass** on the Wake bar works anywhere on Lantern Isle. To revisit, descend and choose **Continue to the harbour** at the overlook in the playtest. Both crossings are free and keep the same expedition. The next visit resumes where you left the island. Repairing the skiff and sailing to the other islands come later.
 
 Run `npm start` and open [the descent preview](http://localhost:8080/tools/descent.html) or [the unobstructed overlook](http://localhost:8080/tools/descent.html#overlook) to try the scenery without changing a save. Run `npm run check:descent` to test both crossings in headless Chrome. After changing the scene, run `node tools/browser/bake-descent.mjs` to refresh the still views for devices without WebGL 2.
 
-The tunnels open onto a small, safe island. The player finds an abandoned coastal settlement, a ruined lighthouse, a damaged wooden sailing boat and the remains of previous expeditions. A distant silhouette hints at what lives offshore.
+**Planned introduction.** The player finds the remains of previous expeditions around the abandoned settlement. A distant silhouette hints at what lives offshore.
 
 Aim for a 15–30 minute introduction.
 
@@ -47,6 +49,10 @@ Aim for a 15–30 minute introduction.
 ## 3. World generation
 
 Derive a separate, deterministic seed from the existing world seed and zone ID. Only the active world needs to be fully loaded.
+
+**First region implemented.** The Shattered Coast occupies the western part of the radius-100 map. Lantern Isle and the Sunken Crown are the two major islands. Gull Rock, the Windbreak, Salt Steps, Bell Shoal and Lowtide make up the five smaller islands. Most of the map remains open ocean for future regions. The following table gives the full expansion targets.
+
+Run `npm start` and open the [chart preview](http://localhost:8080/tools/coast.html) to inspect all seven islands without changing a save. Enter a world seed and select an island to trace a clear water route to its beach. The chart measures distance in hexes. Sailing costs and hazards are still to come.
 
 | Property | Existing world | Drowned Reach target |
 |---|---|---|
@@ -313,7 +319,7 @@ Keep the existing land's seed and generation unchanged. Derive the second seed o
 
 Format 52 saves resume in the first land with the same map and expedition, even mid-fight or partway down the stair. The next save or export writes format 53. Formats 50 and 51 retain their existing carry-over rules. The pass stays open after a prior victory.
 
-The harbour and pass support saving, reloading and importing in both directions. When sailing arrives, also verify saves at sea, ashore with the vessel docked and after a wreck.
+The harbour and pass support saving, reloading and importing in both directions. The expanded coast keeps format 53 and upgrades the original harbour's terrain and resources from version 1 to 2. Every old standing position and the original timber node still work, including when the island was inactive at save time. When sailing arrives, also verify saves at sea, ashore with the vessel docked and after a wreck.
 
 ### Performance
 
@@ -339,17 +345,19 @@ Work through the milestones one task at a time. Use the smaller scope in section
 
 ### 2. Ocean generation and rendering (High)
 
-- [ ] Generate ocean terrain
-- [ ] Place major and minor islands
-- [ ] Shape beaches and coastlines
-- [ ] Vary water depth
-- [ ] Animate water
-- [ ] Add reefs and ocean decorations
+- [x] Generate ocean terrain
+- [x] Place major and minor islands
+- [x] Shape beaches and coastlines
+- [x] Vary water depth
+- [x] Animate water
+- [x] Add reefs and ocean decorations
 - [ ] Distinguish regional environments
-- [ ] Validate navigability across seeds
+- [x] Validate navigability across seeds
 - [ ] Benchmark mobile performance
 
 **Exit check.** Generate visually distinct ocean worlds with reachable objectives across the test seeds.
+
+Run `npm run sim:coast -- 1000` to check all 7,000 beach approaches, connected land, the starting supplies and the limits of walking with a raft. Run `npm run check:coast` for the harbour, atlas, lighthouse walk, flat view and chart preview in Chrome. Add `-- --bench` to compare the two maps at desktop and emulated phone sizes. The other regional environments and measurements on physical phones remain open.
 
 ### 3. Sailing (Medium–high)
 

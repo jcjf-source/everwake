@@ -71,6 +71,7 @@ async function visitHarbour(name) {
   assert.equal(await ev('document.querySelector("#atlas-country").textContent'), 'The Drowned Reach');
   await click('#atlas-tab-lands');
   await shown('#atlas-list .atlas__land');
+  assert.match(await ev('document.querySelector("#atlas-list").textContent'), /Lantern Isle/);
   await shot(name + '-chart');
   await click('#map-close');
   await s.settleDialog('#map-dialog');

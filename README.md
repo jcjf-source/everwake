@@ -36,6 +36,8 @@ node tools/serve.mjs 3000   # or choose a port
 
 **Local harbour playtest.** Run `npm run preview:reach` and open the link it prints on this computer. It starts at the quay, past the Warden and the stair. Refresh to resume in the same tab. Closing the tab ends that playthrough. Press Ctrl+C in the terminal to stop the server. Every launch creates a new loopback link. The regular save stays separate. GitHub Pages and `npm start` keep the harbour closed.
 
+For an overview, run `npm start` and open the [Shattered Coast chart](http://localhost:8080/tools/coast.html) to inspect all seven islands without changing a save. Sailing is still in development.
+
 **Any other static server works too**, for example:
 
 ```sh
@@ -62,6 +64,7 @@ npm run check:loading        # files that fail with a 503 while the game loads
 npm run check:events         # the event panel and a ruins scene
 npm run check:descent        # finish the Warden fight, cross to the harbour, reload and return
 npm run check:preview        # verify the public lock and the tab-only playtest
+npm run check:coast          # inspect the atlas and walk to the lighthouse on desktop, phone and the flat map
 npm run check:wildsongs -- --journey          # follow a call through fog, play all six wonders and sing
 npm run check:wildsongs -- --second --reload  # the six harder versions, saving and reopening each
 npm run perf                 # start-up, mouse and touch drag costs at three zooms, a walked route
@@ -84,6 +87,7 @@ Set `VIEWPORT=phone-390` (any viewport-name fragment) to run a check on one view
 
 ```sh
 npm run sim                  # whole expeditions
+npm run sim:coast -- 1000    # check each island and its water approach over 1,000 seeds
 npm run sim:wildsongs        # walk from home to learn and strengthen every song on the everwake seed
 npm run sim:battles          # the battle lab
 npm run sim:cards            # what each card is worth in a fight

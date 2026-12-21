@@ -155,7 +155,7 @@ export function startReachPreview() {
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain && process.argv[2] === '--reach') {
   const { url } = await startReachPreview();
-  console.log(`Drowned Reach · Open on this computer\n${url}\nProgress stays in this tab. Press Ctrl+C to stop the preview.`);
+  console.log(`Lantern Isle · Open on this computer\n${url}\nProgress stays in this tab. Press Ctrl+C to stop the preview.`);
 } else if (isMain) {
   const port = Number(process.argv[2] || process.env.PORT || 8080);
   const test = process.argv[3] === '--test-reach';

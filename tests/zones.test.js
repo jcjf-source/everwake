@@ -209,7 +209,7 @@ test('slot and export round trips on both shores retain their own position, chan
   assert.equal(game.memory.isKnown(world.pass.at), false);
   assert.equal(game.memory.isWalked(game.world.harbour), true);
   assert.equal(game.changes.gatheredCount, 0);
-  const node = game.world.resourceNodes.find(n => n.resource === 'wood');
+  const node = hexNeighbors(game.world.harbour).map(game.world.resourceAt).find(n => n?.resource === 'wood');
   act(game, 'gather', { at: node });
   const timber = game.player.inventory.items.wood;
   assert.ok(timber > 0);

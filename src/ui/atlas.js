@@ -3,6 +3,7 @@
  * directory and the compass. A bearing is in hexes, never a cost estimate.
  */
 import { COUNTRIES, countryDef } from '../data/countries.js';
+import { SHATTERED_COAST } from '../data/reach.js';
 import { WILDSONGS } from '../data/wildsongs.js';
 import { answered } from '../systems/wildsongs.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
@@ -15,6 +16,11 @@ import { isPassOpen } from '../systems/relics.js';
 import { doorsToTry } from '../systems/script.js';
 import { attunedOf } from '../systems/waystones.js';
 import { bearingOf } from './bearings.js';
+
+export const coastRegion = Object.freeze({
+  name: 'The Drowned Reach', kicker: SHATTERED_COAST.name,
+  image: new URL('../../assets/descent/4.webp', import.meta.url).href,
+});
 
 const TYPES = Object.freeze({
   keep: 'Seal keeper', pass: 'Cliff stair', sanctuary: 'Home', lair: 'Country lord',
@@ -52,6 +58,11 @@ export function atlasPlaces(game) {
   // discovery, so only name it once the player can take the stair.
   if (world.pass) add(world.pass.at, 'pass', isPassOpen(game) ? 'The Drowned Reach' : 'The pass');
   add(world.sanctuary, 'sanctuary', world.harbour ? 'Harbour' : 'Sanctuary');
+  for (const site of world.landmarks ?? []) {
+    if (!memory.isKnown(site.at)) continue;
+    const kind = { lighthouse: 'lookout', skiff: 'skiff', cottages: 'sanctuary', arch: 'door' }[site.id];
+    add(site.at, kind, site.name, 'sites', 'Coastal landmark');
+  }
   const known = (h) => memory.isKnown(h) || memory.isSighted(h);
   for (const w of world.wonders ?? []) {
     if (!known(w.at)) continue;
@@ -82,11 +93,17 @@ export function atlasPlaces(game) {
 export const placesIn = (places, tab) => places.filter((p) => p.group === tab || (tab === 'sites' && p.kind === 'waystone'));
 
 export function atlasLands(game) {
-  if (game.world.harbour) return [{
-    id: game.world.zoneId, name: 'The Drowned Reach', kicker: 'Sheltered harbour',
-    line: 'The stair climbs from the harbour to the pass.', here: true, mapped: game.memory.knownCount,
-    image: new URL('../../assets/descent/4.webp', import.meta.url).href,
-  }];
+  if (game.world.harbour) {
+    const counts = new Map();
+    for (const h of game.memory.knownHexes()) {
+      const id = game.world.tileAt(h).island;
+      if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    const here = game.world.islandAt(game.player.position)?.id;
+    return game.world.islands.filter(i => counts.has(i.id)).map(i => ({
+      id: i.id, name: i.name, line: i.line, image: coastRegion.image, mapped: counts.get(i.id), here: here === i.id,
+    }));
+  }
   const remaining = sealsRemaining(game);
   const visits = new Set(countriesKnown(game));
   const here = game.world.countryAt(game.player.position);
@@ -114,7 +131,7 @@ export function sealGuide(game, places, lands) {
 }
 
 export function atlasBrief(game) {
-  if (game.world.harbour) return 'Explore the island on foot. Choose Back to the pass to climb the stair.';
+  if (game.world.harbour) return 'Explore Lantern Isle on foot. Choose Back to the pass to climb the stair.';
   const { won, needed, of } = sealsOf(game);
   if (isPassOpen(game)) return 'The pass is open. Descend the cliff stair to the Drowned Reach.';
   if (!of || !game.world.pass) return 'Explore beyond the sanctuary.';

@@ -86,8 +86,9 @@ import { ledgerTotal, ledgerStores, passLedgerSteps } from './ledger.js';
 
 /** Sight bonus or penalty at the player's position, or at a hex being inspected. */
 export function terrainSightOf(game, at = game?.player?.position) {
-  const t = at ? game?.world?.tileAt?.(at)?.terrain : null;
-  const mod = (t && TERRAIN[t]?.sightModifier) || 0;
+  const tile = at ? game?.world?.tileAt?.(at) : null;
+  const t = tile?.terrain;
+  const mod = tile?.sight ?? TERRAIN[t]?.sightModifier ?? 0;
   return mod < 0 ? (t === 'denseForest' ? -1 : 0) : mod;
 }
 

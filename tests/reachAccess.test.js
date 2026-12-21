@@ -54,7 +54,7 @@ test('the private server binds to loopback and only serves the game under its pe
   assert.equal(page.status, 200);
   assert.equal(page.headers.get('referrer-policy'), 'no-referrer');
   assert.match(await page.text(), /tools\/previewReach.js/);
-  for (const path of ['src/main.js', 'tools/previewReach.js', 'src/world/harbour.js', 'css/main.css']) {
+  for (const path of ['src/main.js', 'tools/previewReach.js', 'src/world/reach.js', 'css/main.css']) {
     const file = await fetch(new URL(path, link));
     assert.equal(file.status, 200, path);
     await file.body.cancel();

@@ -256,6 +256,21 @@ function migrate52(data) {
   };
 }
 
+// The expanded coast keeps the old island, its fordable fringe and its
+// original timber. Check every position and change on the new map too.
+function expandHarbour(zones) {
+  const reach = zones[DROWNED_REACH.id];
+  const v = reach?.world?.versions;
+  if (v?.terrain !== 1 || v.resources !== 1 || v.pois !== 1 || v.enemies !== 1 || v.anomalies !== 1) return zones;
+  if (!isHex(reach.position) || typeof reach.world.seed !== 'string') return zones;
+  const original = reachAccess().originalHarbour(reach.world.seed);
+  const gathers = reach.changes?.gathered;
+  if (!original.isWalkable(reach.position) || !Array.isArray(gathers)
+      || gathers.some(g => !Array.isArray(g) || g[0] !== original.timber.q || g[1] !== original.timber.r)) return zones;
+  const world = { ...reach.world, versions: { ...v, terrain: 2, resources: 2 } };
+  return { ...zones, [DROWNED_REACH.id]: { ...reach, world } };
+}
+
 function restore(data, opts) {
   if (!isPlain(data) || data.format !== SAVE_FORMAT) return fail('this is not an Everwake save');
   if (data.version === 52) {
@@ -267,10 +282,11 @@ function restore(data, opts) {
     return carry(data, opts, refused);
   }
 
-  const { seed, activeZone, zones, progress, expedition } = data;
-  if (!reachAccess() && isPlain(zones) && Object.hasOwn(zones, DROWNED_REACH.id)) {
+  const { seed, activeZone, progress, expedition } = data;
+  if (!reachAccess() && isPlain(data.zones) && Object.hasOwn(data.zones, DROWNED_REACH.id)) {
     return fail('this save includes the Drowned Reach, which is only available in the local preview');
   }
+  const zones = isPlain(data.zones) ? expandHarbour(data.zones) : null;
   const normalized = normalizeSeed(seed);
   if (!normalized.ok || normalized.seed !== seed) return fail('world seed is not valid');
   const land = FIRST_LAND.id, reach = DROWNED_REACH.id;
