@@ -31,11 +31,11 @@ import { threadsArg } from './pool.mjs';
 const MAX_ACTIONS = 4000;
 const TURN_LIMIT = 60;
 
-/** The keeper as recorded, with the data's health and attack now (and the band's extra damage at Surging+). */
+/** The keeper as recorded, with the data's health and attack now (and the band's extra damage at Restless+). */
 function foeOf(e, wake) {
   const def = ENEMY_TYPES[e.type];
   if (!def?.keeper) return { ...e };
-  return { ...e, maxHealth: def.health, health: def.health, attack: def.attack + (wake >= 75 ? BAND_EFFECTS.damage : 0), affixes: [...e.affixes] };
+  return { ...e, maxHealth: def.health, health: def.health, attack: def.attack + (wake >= 75 ? BAND_EFFECTS.damage.surging : wake >= 50 ? BAND_EFFECTS.damage.restless : 0), affixes: [...e.affixes] };
 }
 
 function play(a, seed) {

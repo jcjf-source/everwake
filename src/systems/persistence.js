@@ -45,6 +45,7 @@ import { UPGRADE_IDS, maxLevel, upgradeEffects, effectsOf } from '../data/upgrad
 import { LOG_LIMIT } from '../core/game.js';
 import { restoreBattle } from './battle.js';
 import { battleFitProblem } from './battleFlow.js';
+import { enemyAttackBefore, enemyAttackOf } from './bands.js';
 import { pouchProblem, spareProblem } from './pouch.js';
 import { CHARGED_CARD_IDS } from '../data/battleCards.js';
 import { blueprintsProblem } from './blueprints.js';
@@ -398,6 +399,11 @@ function restore(data, opts) {
         player.health = hp;
       }
     }
+    // A fight saved under the older band damage goes on at the strength the bands give now.
+    battle.matchStrength((e) => {
+      const foe = game.enemies.list.find((x) => x.id === e.id && x.type === e.type);
+      return { attack: foe && e.attack === enemyAttackBefore(game, foe) ? enemyAttackOf(game, foe) : e.attack, charge: e.charge };
+    });
     const misfit = battleFitProblem(battle, game);
     if (misfit) return fail(misfit);
   }

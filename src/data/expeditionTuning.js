@@ -261,8 +261,8 @@ export const BAND_EFFECTS = Object.freeze({
   spawnsPerSite: 1,
   /** Restless+: wolves come in pairs, boars charge this many hexes further. */
   boarChargeBonus: 1,
-  /** Surging+: every enemy deals this much more damage. */
-  damage: 1,
+  /** How much more damage every enemy deals at Restless, and from Surging on (instead of Restless's, not on top): the push to turn for home. */
+  damage: Object.freeze({ restless: 1, surging: 3 }),
   /** Extra spawns appear this many hexes beyond your sight, at most (at least 1 beyond). */
   spawnBeyondSight: 4,
   /** Hexes sampled for each extra spawn (none placed if every one is unsuitable). */

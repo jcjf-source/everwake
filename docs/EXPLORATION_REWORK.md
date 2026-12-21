@@ -78,8 +78,8 @@ Walked ground stays cheaper, so known paths home stay cheap, as they are today. 
 |---|---|---|
 | Quiet | 0–24 | the world as generated |
 | Stirring | 25–49 | enemies notice you from 1 hex further; darker travel events join the pool |
-| Restless | 50–74 | an extra spawn appears beyond sight after each site; wolves run in pairs; skeletons leave their ruins; waystone holds have a second wave |
-| Surging | 75–99 | enemies +1 damage; anomaly fields grow by one ring |
+| Restless | 50–74 | an extra spawn appears beyond sight after each site; wolves run in pairs; skeletons leave their ruins; waystone holds have a second wave; enemies +1 damage |
+| Surging | 75–99 | enemies +3 damage; anomaly fields grow by one ring |
 | **Breaking** | 100+ | **the Hound** (§5.3) hunts you; travel events are hostile; site rewards are doubled; **the land starts to hurt you** (§5.4); waystone holds have a third wave |
 
 The HUD shows the Wake as a bar with the band marks. Crossing a band gets a readout line and a short screen effect, because it's meant to be noticed.

@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The Wake hits harder
+
+- Enemies deal 1 more damage once the Wake is Restless, and 3 more from Surging (before: 1 more from Surging, nothing at Restless), so staying out late costs more. The lines told as each band begins say so. A fight saved before the change goes on at the new strength. The Stair-warden's own rise is unchanged.
+
 ### Loading recovers from a dropped file
 
 - When the host fails to send one of the game's code files, the loading screen says so and reloads the page by itself, up to twice, then offers **Try again**. Before, a failed file could stop the game from starting, and some left the loading screen waiting for ever. A stylesheet that fails is fetched again without a reload.
