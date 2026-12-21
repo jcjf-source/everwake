@@ -35,15 +35,18 @@ function heading(world, s) {
 
 function deck(s) {
   const b = s.battle;
-  const { struck } = incoming(s);
+  const { harm } = incoming(s);
   return Array.from({ length: 7 }, (_, lane) => {
     const i = lanes(b).indexOf(lane);
     const danger = b.targets.includes(lane);
-    return `<span class="${danger ? 'danger' : ''} ${i >= 0 ? 'aboard' : ''}">
+    const tag = s.damage[i] ? 'button' : 'span';
+    const fix = s.damage[i] ? 'data-order="fix'+i+'" aria-label="Mend '+STATIONS[i]+' for one crew" '+(!b.crew ? 'disabled' : '') : '';
+    const hit = i < 0 ? b.power : harm[i];
+    return `<${tag} ${fix} class="${danger ? 'danger' : ''} ${i >= 0 ? 'aboard' : ''}">
       ${i < 0 ? '' : '<strong>'+STATIONS[i]+'</strong>'}
-      ${s.damage[i] ? '<em>'+DAMAGE[i]+'</em>' : ''}
-      ${danger ? '<b>↓ '+b.power+'</b>' : i < 0 ? lane+1 : 'Safe'}
-    </span>`;
+      ${s.damage[i] ? '<em>'+DAMAGE[i]+'</em><u>Fix 1</u>' : ''}
+      ${danger ? '<b>'+(hit ? '↓ '+hit : 'Blocked')+'</b>' : i < 0 ? lane+1 : s.damage[i] ? '' : 'Safe'}
+    </${tag}>`;
   }).join('');
 }
 
@@ -96,7 +99,7 @@ export function openVoyage(world, storage, sfx) {
       <p>Bring the Sunken Crown back to Lantern Isle. Each landfall gives you a choice between treasure and repairs. Only cargo brought home scores.</p>
       <p>Spend four crew per round. Shift or turn to line up the bow with the gold diamond for a double hit. Broadside hits each overlapping lane. Each weapon fires once a round.</p>
       <p>Red lanes strike when you end the round. Brace absorbs three damage, starting at the helm. A snared helm doubles shift costs. Flooding shuts down guns and costs one hull each round. A broken bow stops harpoons.</p>
-      <p>Damage control clears all faults. Chain shot cancels the enemy salvo. Break off with four crew to escape empty-handed.</p>
+    <p>Tap a damaged station to mend it for one crew. Damage control clears all faults and restores two hull. Chain shot cancels the enemy salvo. Break off with four crew to escape empty-handed.</p>
       <p>Powder stirs the Wake. At Close, expect pursuit. Another blast may call the Leviathan, even on a killing blow. Storms and deep water carry sound farther.</p>
       <button data-help>Back aboard</button></section>`;
   document.body.append(dialog);
@@ -116,10 +119,10 @@ export function openVoyage(world, storage, sfx) {
     get('.sea-sky').innerHTML = `<small>${subtitle}</small><h2>${heading(world,s)}</h2>`+
       (['walk','passage'].includes(s.phase) ? mapInset(world,s) : '');
     get('.sea-deck').innerHTML = fighting ? deck(s) : '';
-    const menu = voyageOrders(world,s);
-    const loss = fighting && incoming(s).loss;
+    const menu = voyageOrders(world,s).filter(o=>!o.id.startsWith('fix'));
+    const { loss, flood } = fighting ? incoming(s) : {};
     get('.sea-context').innerHTML = fighting
-      ? `<strong>Crew ${b.crew}/4</strong><span class="${loss ? 'alert' : ''}">${loss ? '−'+loss+' hull' : 'Hull safe'}${b.guard ? ' · Braced' : ''}</span>
+      ? `<strong>Crew ${b.crew}/4</strong><span class="${loss ? 'alert' : ''}">${loss ? '−'+loss+' hull' : 'Hull safe'}${loss >= s.hull ? ' · Sinking' : flood ? ' · 1 leak' : b.guard ? ' · Braced' : ''}</span>
          <button data-order="end">End round</button>`
       : `<strong>Voyage ${s.trip}</strong><span>Banked ${s.bank} · Crowns ${s.victories}</span>`;
     get('[role=status]').textContent = s.note;

@@ -54,9 +54,10 @@ test('weak point harpoons are silent, powder is seeded and rough water carries s
   s.battle.weak = 4;
   s.battle.enemy = 3;
   issue(s, 'spear');
-  assert.equal(s.battle.hp, 6);
+  assert.equal(s.battle.hp, 12);
   assert.equal(s.wake, 0);
   assert.ok(option(s, 'spear').disabled);
+  s.battle.hp = 9;
   const copy = JSON.parse(JSON.stringify(s));
   const rough = structuredClone(s);
   rough.battle.rough = true;
@@ -70,6 +71,7 @@ test('chain shot interrupts, breach supersedes lethal damage and forces an escap
   issue(s, 'chain');
   assert.equal(incoming(s).loss, 0);
   s.wake = 90;
+  s.battle.hp = 9;
   s.battle.enemy = 3;
   assert.equal(wakeWord(s.wake), 'Close');
   issue(s, 'guns');
@@ -81,4 +83,30 @@ test('chain shot interrupts, breach supersedes lethal damage and forces an escap
   assert.equal(issue(s, 'cut').outcome, 'escaped');
   assert.equal(s.cargo, 0);
   assert.equal(s.battle, null);
+});
+
+test('one crew can clear a particular station without healing other faults', () => {
+  const s = ship('corsair');
+  issue(s, 'end');
+  issue(s, 'fix0');
+  assert.deepEqual(s.damage, [false, false, true]);
+  assert.equal(option(s, 'left').cost, 1);
+  assert.equal(issue(s, 'fix0'), null);
+  assert.equal(s.battle.crew, 3);
+  issue(s, 'fix2');
+  assert.equal(s.hull, 14);
+  assert.ok(issue(s, 'guns'));
+});
+
+test('every legal end-round preview agrees with hull and broken stations', () => {
+  for (const kind of ['reef','eel','corsair','ghost','kraken']) {
+    for (let pos = 1; pos <= 5; pos++) for (const facing of [1,-1]) for (const guard of [0,3]) {
+      const s = ship(kind);
+      Object.assign(s.battle, { pos, facing, guard });
+      const { loss, harm } = incoming(s);
+      issue(s, 'end');
+      assert.equal(s.hull, 18 - loss);
+      assert.deepEqual(s.damage, harm.map(Boolean));
+    }
+  }
 });

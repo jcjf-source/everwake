@@ -14,9 +14,9 @@ const swell = [
 });
 
 // Sample the same waves for the keel and the mesh. Filter short chop over the hull.
-export function buoyancy(u, v, aspect, t, strength) {
+export function buoyancy(u, v, aspect, t, strength, travel) {
   const depth = height / (v - HORIZON);
-  const x = (u - .5) * aspect * depth;
+  const x = (u - .5) * aspect * depth + travel;
   let lift = 0, roll = 0;
   for (const w of swell.slice(0, 4)) {
     const a = w.x*x - w.z*depth - w.speed*t + w.phase;
@@ -27,7 +27,8 @@ export function buoyancy(u, v, aspect, t, strength) {
 }
 
 const common = `
-uniform float time, storm, aspect, strength, shadow;
+uniform float time, storm, aspect, strength, shadow, travel;
+uniform vec4 keel;
 uniform sampler2D wind;
 varying vec2 uvSea;
 const float horizon = ${HORIZON};
@@ -65,7 +66,7 @@ void main(){
   peak = 0.;
   ${swell.map(w => `{
     vec2 k = vec2(${w.x},${w.z});
-    float phase = dot(k,p)-time*${w.speed}+${w.phase.toFixed(1)};
+  float phase = dot(k,p+vec2(travel,0.))-time*${w.speed}+${w.phase.toFixed(1)};
     float h = sin(phase)*${w.size}*strength;
     y += h;
     peak += h*length(k);
@@ -77,7 +78,7 @@ void main(){
 }`;
 const fragment = water + `
 void main(){
-  vec2 p = point.xz;
+  vec2 p = point.xz+vec2(travel,0.);
   vec4 a = texture2D(wind,(p-vec2(.7,2.1)*time)/48.);
   vec4 b = texture2D(wind,(p.yx-vec2(1.1,-.27)*time)/17.);
   vec4 c = texture2D(wind,(p-vec2(-.35,.85)*time)/8.);
@@ -103,9 +104,19 @@ void main(){
   colour += mix(vec3(1.,.68,.29),vec3(.53,.78,1.),storm)*
     (.36*pow(sun,32.)+.92*pow(sun,178.)+2.*pow(sun,820.))*(1.-storm*.84);
   float froth = peak+.29*(a.b-.5)+.15*(b.a-.5)+.17*(c.b-.5);
-  float foam = smoothstep(.39,.56,froth)*smoothstep(.24,.64,b.b+.25*c.a);
+  float foam = smoothstep(.32,.55,froth)*smoothstep(.29,.72,b.b+.25*c.a);
+  // Bow wave opens into two diverging arms. The churn between them
+  // decays more slowly and breaks up under the wind.
+  vec2 aft = (keel.xy-uvSea)*vec2(aspect,1.)/keel.z;
+  aft.x = aft.x*sign(keel.w)+.41;
+  float dist = abs(aft.y+.048*(a.b-.5)+.084*(b.b-.5));
+  float spread = max(.008,aft.x*.23);
+  float arm = 1.-smoothstep(.0,.052+.049*spread,abs(spread-dist));
+  float churn = (1.-smoothstep(.01,.18+spread*.37,dist))*smoothstep(.33,.92,a.b+c.a*.39);
+  float trail = smoothstep(-.02,.15,aft.x)*(1.-smoothstep(.25,2.2,aft.x));
+  foam = max(foam,trail*abs(keel.w)*(.57*arm+.79*churn));
   colour = mix(colour,vec3(.82,.94,.92)-storm*.18,foam);
-  colour = mix(colour,mist(),1.-exp(-.0038*max(0.,-point.z-12.)));
+  colour = mix(colour,mist(),1.-exp(-.0058*max(0.,-point.z-12.)));
   gl_FragColor = vec4(colour,1.);
 }`;
 
@@ -116,8 +127,8 @@ export function createSea(canvas) {
   const scene = new T.Scene();
   const camera = new T.Camera();
   const wind = windTexture();
-  const uniforms = { wind: { value: wind } };
-  for (const name of ['aspect','time','storm','strength','shadow']) uniforms[name] = { value: 0 };
+  const uniforms = { wind: { value: wind }, keel: { value: new T.Vector4() } };
+  for (const name of ['aspect','time','storm','strength','shadow','travel']) uniforms[name] = { value: 0 };
   function add(mesh, vert, frag, depth) {
     const material = new T.ShaderMaterial({ uniforms, vertexShader: vert, fragmentShader: frag,
       depthTest: depth, depthWrite: depth, side: T.DoubleSide });
@@ -129,11 +140,13 @@ export function createSea(canvas) {
   add(new T.PlaneGeometry(2,2), common + 'void main(){uvSea=vec2(uv.x,1.-uv.y);gl_Position=vec4(position,1.);}', sky, false);
   add(new T.PlaneGeometry(1,1,256,160), vertex, fragment, true);
   return {
-    draw(width, h, time, storm, strength, shadow, scale) {
+    draw(width, h, time, storm, strength, shadow, scale, travel, keel) {
       const ratio = Math.min(scale, Math.sqrt(1350000 / (width*h)));
       const x = Math.ceil(width*ratio), y = Math.ceil(h*ratio);
       if (canvas.width !== x || canvas.height !== y) renderer.setSize(x,y,false);
-      Object.assign(uniforms.time, { value: time });
+      uniforms.time.value = time;
+      uniforms.travel.value = travel;
+      uniforms.keel.value.set(...keel);
       uniforms.aspect.value = width/h;
       uniforms.storm.value = storm;
       uniforms.strength.value = strength;

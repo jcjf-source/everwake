@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createReachWorld } from '../src/world/reach.js';
 import { command, course, hike, launch, voyageOrders } from '../src/systems/voyage.js';
 import { hexDistance } from '../src/world/hex.js';
+import { plan } from '../tools/sim/naval.mjs';
 
 const w = createReachWorld('playtest');
 function act(s, ...ids) {
@@ -60,4 +61,30 @@ test('a close Wake draws pursuit, ditching cargo forfeits the crown, surviving w
   act(copy, 'dive');
   assert.equal(copy.victories, 1);
   assert.equal(copy.bank, 9);
+});
+
+test('a complete crown voyage is winnable through normal commands and replayable', () => {
+  const world = createReachWorld('crown run');
+  const s = launch(), log = [];
+  function play(id) {
+    assert.ok(command(world,s,id), id);
+    log.push(id);
+  }
+  function fight() {
+    while (s.battle && !s.battle.breach && s.battle.round < 22) {
+      for (const id of plan(s,'mixed')) {
+        play(id);
+        if (!s.battle || s.battle.breach) break;
+      }
+    }
+  }
+  ['oak','crown','quiet'].forEach(play);
+  fight();
+  assert.equal(s.phase,'shore');
+  ['land','walk','take','walk','harbour'].forEach(play);
+  fight();
+  assert.equal(s.victories,1);
+  const replay = launch();
+  for (const id of log) command(world,replay,id);
+  assert.deepEqual(replay,s);
 });

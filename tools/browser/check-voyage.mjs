@@ -10,6 +10,17 @@ const shot = async name => {
 };
 const wait = expr => s.until(()=>s.ev(expr),25000);
 const click = async id => assert.ok(await s.click('[data-order="'+id+'"]:enabled'),id);
+async function tap(id) {
+  const p = await s.ev(`(() => {
+    const r = document.querySelector('[data-order="${id}"]:enabled')?.getBoundingClientRect();
+    return r && [r.x+r.width/2,r.y+r.height/2];
+  })()`);
+  assert.ok(p,id);
+  await s.tap(...p,true);
+  await s.frame();
+}
+const phase = () => s.ev("document.querySelector('#voyage').dataset.phase");
+const status = () => s.ev("document.querySelector('#voyage').innerText");
 async function open() {
   await s.send('Page.navigate',{url});
   assert.ok(await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')"));
@@ -32,12 +43,33 @@ try {
   await shot('leak');
   await s.setViewport({...VIEWPORTS[2],dpr:1});
   await shot('phone');
-  await click('repair');
-  await click('guns');
+  assert.match(await status(),/Flooding/);
+  await tap('repair');
+  await tap('guns');
   await shot('fire');
   await s.setViewport({...VIEWPORTS[3],dpr:1});
   await shot('side');
-  console.log(await s.ev("document.querySelector('#voyage').innerText"));
+  const mid = await status();
+  assert.match(mid,/8 \/ 18/);
+  await s.send('Page.navigate',{url:'about:blank'});
+  await s.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await open();
+  assert.equal(await status(),mid);
+  await s.setViewport(VIEWPORTS[0]);
+  for (const id of ['end','repair','left','guard','end','repair','guard','end',
+    'turn','spear','guard','end','repair','spear']) await click(id);
+  assert.equal(await phase(),'shore');
+  await click('land');
+  await shot('ashore');
+  for (const id of ['walk','take','walk','harbour']) await click(id);
+  assert.equal(await phase(),'report');
+  assert.match(await status(),/Banked 6/);
+  await click('again');
+  for (const id of ['barb','crown','wreck']) await click(id);
+  await shot('kraken');
+  assert.equal(await phase(),'battle');
+  assert.deepEqual(s.logs.filter(l=>/^(EXC|error|LOG error)/.test(l)),[]);
+  console.log('Desktop, touch, saved combat, landfall, banking and a second voyage passed.');
 } finally {
   console.log(s.logs.slice(-12));
   await s.close();

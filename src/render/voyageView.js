@@ -54,7 +54,7 @@ export function voyageView(water, art, s) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sea = createSea(water);
   const stage = art.parentNode;
-  let last = 0, t = 0, frame, fx, scale = 1.35;
+  let last = 0, t = 0, frame, fx, scale = 1.35, travel = 0;
   let pos = s.battle?.pos ?? 3;
   let enemy = s.battle?.enemy ?? 3;
   function draw(now) {
@@ -76,28 +76,37 @@ export function voyageView(water, art, s) {
     const dark = b?.breach ? 1 : s.wake >= 70 ? .79 : s.wake >= 34 ? .36 : 0;
     const storm = s.storm ? 1 : dark;
     const power = .82+storm*.61;
-    if (sea) {
-      sea.draw(w,h,t,storm,power,dark,scale);
-      c.clearRect(0,0,w,h);
-    } else fallback(c,w,h,t,storm);
-    cliffs(c,w,h*HORIZON,t,storm>.6);
-    const step = Math.min(w,1080)/LANES;
+    const step = Math.min(w,1080,h*1.84)/LANES;
+    stage.querySelector('.sea-deck').style.width = (step*LANES)+'px';
     const x = i => w*.5+(i-3)*step;
     const age = fx ? (now-fx.at)/1000 : 10;
     const active = b && !b.breach;
     const move = reduce ? 1 : 1-Math.exp(-dt*.014);
-    pos += ((active ? b.pos : 3)-pos)*move;
+    const sailing = s.phase === 'passage';
+    const offset = sailing || s.phase === 'walk' ? -.55 : 0;
+    pos += ((active ? b.pos : 3+offset)-pos)*move;
     enemy += ((active ? b.enemy : 3)-enemy)*move;
     const keel = (px,v) => {
-      const float = buoyancy(px/w,v,w/h,t,power);
+      const float = buoyancy(px/w,v,w/h,t,power,travel);
       return { y: h*(v+float.dy), roll: float.roll };
     };
+    const drift = active ? b.pos-pos : 0;
+    const pace = active ? cap(Math.abs(drift)*3) : sailing ? 1 : .075;
+    const span = active ? step*2.91 : Math.min(w*.55,h*.91);
+    const waterline = active ? .816 : .76;
+    if (!reduce && sailing) travel += Math.min(.08,dt*.001)*5;
+    if (sea) {
+      const wake = [x(pos)/w,keel(x(pos),waterline).y/h,span/h,drift < 0 ? -pace : pace];
+      sea.draw(w,h,t,storm,power,dark,scale,travel,wake);
+      c.clearRect(0,0,w,h);
+    } else fallback(c,w,h,t,storm);
+    cliffs(c,w,h*HORIZON,t,storm>.6,!!b || sailing);
     function vessel(px,v,span,kind,flip,pace) {
       const { y, roll } = keel(px,v);
       c.save();
       c.translate(px,y);
       c.rotate(roll);
-      c.scale(flip*span/300,Math.min(span/300,h*(kind ? .00178 : .00235)));
+      c.scale(flip*span/300,Math.min(span/300,h*(kind ? .00145 : active ? .00164 : .00235)));
       c.save();
       c.scale(1,.21);
       c.fillStyle = '#001626ac';
@@ -120,10 +129,6 @@ export function voyageView(water, art, s) {
           g.addColorStop(1,'#ff462a99');
           c.fillStyle = g;
           c.fillRect(l,h*.33,step,h*.67);
-          for (let j=0;j<3;j++) {
-            const y = h*(.52+.037*j+.007*sin(t*4));
-            for (const k of [-1,1]) line(c,x(i)+k*step*.13,y,x(i),y+6,'#ffac91',2);
-          }
         }
         line(c,l,h*.35,l,h,'#cae6e761',1);
       }
@@ -132,8 +137,8 @@ export function voyageView(water, art, s) {
       c.setLineDash([6,6]);
       line(c,x(tip),h*.78,x(tip),h*.39,'#fff5be',2);
       c.setLineDash([]);
-      vessel(x(enemy),.43,step*2.91,b.kind,-1,0);
-      const px = x(b.weak), py = h*.4;
+      vessel(x(enemy),.398,step*2.84,b.kind,-1,0);
+      const px = x(b.weak), py = h*.37;
       c.save();
       c.translate(px,py);
       c.rotate(PI/4);
@@ -146,9 +151,17 @@ export function voyageView(water, art, s) {
       c.fillRect(-4,-4,8,8);
       c.restore();
     } else if (b?.breach) vessel(w*.5,.57,Math.min(w*.9,850),'kraken',1,0);
-    const pace = active ? cap(Math.abs(pos-b.pos)*2) : s.phase === 'passage' ? 1 : .17;
-    vessel(x(pos),active ? .834 : .76,active ? step*2.91 : Math.min(w*.6,h*.91),
-      null,active ? b.facing : 1,pace);
+    vessel(x(pos),waterline,span,null,active ? b.facing : 1,pace);
+    if (active) for (const lane of b.targets) {
+      for (let j=0;j<2;j++) {
+        const y = h*(.461+.026*j+.006*sin(t*4));
+        for (const k of [-1,1]) {
+          const dx = k*Math.min(13,step*.16);
+          line(c,x(lane)+dx,y,x(lane),y+5,'#631515',5);
+          line(c,x(lane)+dx,y,x(lane),y+5,'#ffd6b8',2);
+        }
+      }
+    }
     if (age < .75 && !reduce) {
       for (const shot of fx.shots) {
         const p = cap(age*3.6);

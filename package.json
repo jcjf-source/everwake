@@ -17,6 +17,8 @@
     "check:descent": "node tools/browser/check-descent.mjs",
     "check:preview": "node tools/browser/check-reach-preview.mjs",
     "check:coast": "node tools/browser/check-coast.mjs",
+    "check:voyage": "node tools/browser/check-voyage.mjs",
+    "sim:naval": "node tools/sim/naval.mjs",
     "check:ruin": "node tools/browser/cave-walk.mjs \"\" desktop ruins",
     "perf": "node tools/browser/perf.mjs",
     "perf:cairn": "node tools/browser/perf-cairn.mjs",

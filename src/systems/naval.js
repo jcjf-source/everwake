@@ -2,11 +2,11 @@
 import { hashInts } from '../core/rng.js';
 
 export const FOES = {
-  reef: { name: 'Reefstalker', hp: 12, attack: 'Fangs', weak: 'Eye', pattern: [1, 2, 3], power: 2 },
-  corsair: { name: 'Ash Corsair', hp: 16, attack: 'Round shot', weak: 'Magazine', pattern: [2, 1, 4], power: 2 },
-  eel: { name: 'Stormcaller', hp: 15, attack: 'Lightning', weak: 'Gills', pattern: [3, 1, 2], power: 2 },
-  ghost: { name: 'Ghost Galleon', hp: 21, attack: 'Grave fire', weak: 'Lantern', pattern: [4, 2, 3], power: 2 },
-  kraken: { name: 'Crown Kraken', hp: 28, attack: 'Tentacles', weak: 'Heart', pattern: [2, 4, 3], power: 3 },
+  reef: { name: 'Reefstalker', hp: 18, attack: 'Fangs', weak: 'Eye', pattern: [1, 2, 3], power: 2 },
+  corsair: { name: 'Ash Corsair', hp: 22, attack: 'Round shot', weak: 'Magazine', pattern: [2, 1, 4], power: 2 },
+  eel: { name: 'Stormcaller', hp: 20, attack: 'Lightning', weak: 'Gills', pattern: [3, 1, 2], power: 2 },
+  ghost: { name: 'Ghost Galleon', hp: 26, attack: 'Grave fire', weak: 'Lantern', pattern: [4, 2, 3], power: 3 },
+  kraken: { name: 'Crown Kraken', hp: 34, attack: 'Tentacles', weak: 'Heart', pattern: [2, 4, 3], power: 3 },
 };
 export const LANES = 7;
 export const STATIONS = ['Helm', 'Guns', 'Bow'];
@@ -27,7 +27,9 @@ function forecast(b) {
   // Lock the salvo before the helm moves. Split shots leave a gap in the middle.
   const spread = width === 2 ? [-1, 1] : width === 4 ? [-2, -1, 1, 2] : width === 3 ? [-1, 0, 1] : [0];
   b.targets = spread.map(d => b.pos + d).filter(inside);
-  b.power = foe.power + Number(width === 1) + Number(b.round > 6);
+  b.power = foe.power + Number(width === 1) + Math.floor((b.round-1)/6);
+  if (b.kind === 'kraken' && b.hp <= foe.hp/2) b.power++;
+  if (b.kind === 'eel' && b.round % 3 === 2) b.power += 3;
   b.crew = MAX_CREW;
   b.used = [];
   b.guard = 0;
@@ -67,6 +69,7 @@ export function orders(ship) {
       !ship.damage.some(Boolean) && ship.hull === maxHull(ship)],
     ['flee', 'Break off', 4, 'Sea tow · lose cargo'],
     ['end', 'End round', 0, 'Take fire'],
+    ...STATIONS.map((name,i) => ['fix'+i, 'Mend '+name, 1, DAMAGE[i], !ship.damage[i]]),
   ];
   return list.map(([id, label, cost, hint, blocked, hit]) => {
     const spent = once(id);
@@ -78,9 +81,15 @@ export function orders(ship) {
 export function incoming(ship) {
   const b = ship.battle;
   const struck = lanes(b).map(lane => b.targets.includes(lane));
-  const hits = struck.filter(Boolean).length;
+  let guard = b.guard;
+  const harm = struck.map(hit => {
+    if (!hit) return 0;
+    const absorbed = Math.min(guard,b.power);
+    guard -= absorbed;
+    return b.power-absorbed;
+  });
   const flood = Number(ship.damage[1]);
-  return { struck, flood, loss: Math.max(0, hits * b.power - b.guard) + flood };
+  return { struck, harm, flood, loss: harm.reduce((a,b)=>a+b,flood) };
 }
 
 // Mutates only a live ship, never on rejected input. Return the result for the voyage.
@@ -96,15 +105,14 @@ export function issue(ship, id) {
     if (b.breach) ship.wake = 45;
     report.outcome = 'escaped';
   } else if (id === 'end') {
-    const { struck, loss, flood } = incoming(ship);
+    const { harm, loss, flood } = incoming(ship);
     ship.hull -= loss;
     const faults = [];
-    struck.forEach((hit, i) => {
-      if (hit && b.guard < b.power) {
+    harm.forEach((hit, i) => {
+      if (hit) {
         ship.damage[i] = true;
         faults.push(STATIONS[i] + ' ' + DAMAGE[i].toLowerCase());
       }
-      if (hit) b.guard = Math.max(0, b.guard - b.power);
     });
     report.text = [loss ? 'Lost ' + loss + ' hull' + (flood ? ' (1 leak)' : '') : 'Hull safe', ...faults].join(' · ');
     b.round++;
@@ -115,6 +123,7 @@ export function issue(ship, id) {
     if (id === 'right') b.pos++;
     if (id === 'turn') b.facing *= -1;
     if (id === 'guard') b.guard = 3;
+    if (id.startsWith('fix')) ship.damage[Number(id.at(-1))] = false;
     if (id === 'repair') {
       ship.damage.fill(false);
       ship.hull = Math.min(maxHull(ship), ship.hull + 2);

@@ -121,25 +121,25 @@ export function wash(c,t,speed) {
   }
 }
 
-export function cliffs(c,w,y,t,storm) {
+export function cliffs(c,w,y,t,storm,offshore) {
   for (const side of [1,-1]) {
     c.save();
     c.translate(side === 1 ? 0 : w,y);
     c.scale(side,1);
     for (const layer of [0,1,2]) {
-      const width = w*(.44-layer*.092 + side*.021);
+      const width = w*(.44-layer*.092 + side*.021)*(offshore ? .38 : 1);
       c.fillStyle = storm ? ['#687b89','#425969','#203744'][layer] : ['#ad9380','#736969','#344755'][layer];
       c.beginPath();
       c.moveTo(0,0);
       for (let x=0;x<=width;x+=2) {
         const d = x/width;
-        const rise = .39+.2*sin(15*d+side*layer)+.09*sin(d*36+layer)+.05*sin(x*.43);
-        c.lineTo(x,-y*(.52+.14*layer)*(1-d)*rise);
+        const rise = .39+.2*sin(15*d+side*layer)+.09*sin(d*36+layer)+.032*sin(x*.43+cos(x*.21)*5);
+        c.lineTo(x,-y*(.52+.14*layer)*(1-d)*rise*(offshore ? .32 : 1));
       }
       c.lineTo(width,0);
       c.fill();
     }
-    if (side === 1) {
+    if (side === 1 && !offshore) {
       c.translate(w*.104,0);
       const s = y/170;
       c.scale(s,s);
