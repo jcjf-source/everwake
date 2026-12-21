@@ -14,7 +14,7 @@
  *   track that can't be loaded is passed over, and what was playing plays on.
  *   One sounds at a time, the first of these that applies (`pick`):
  *   1. the one listened to from the Menu (`audition`);
- *   2. the title track, with its own start and level while the main menu is up (`setTitle`);
+ *   2. the title theme at the main menu and throughout the cliff stair and overlook;
  *   3. nothing, while the player falls (`setFalling`: it fades out over the fall);
  *   4. the Way Down, once through, after the Stair-warden falls (`playWayDown`);
  *   5. the battle's, while there is one (`setBattle`, audio/battleTrack.js);
@@ -183,7 +183,11 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   let tense = 0;
   let land = null;
   let home = false;
-  let title = false;
+  let menu = false;
+  let onStair = false;
+  // Continuing a save on the stair keeps the very same stream running
+  // as the title screen closes, including when the save is on the ledge.
+  const titleTheme = () => menu || onStair;
   let hound = false;
   /** The battle's track wanted (its name in `tracks.battle`), or null. */
   let battle = null;
@@ -244,7 +248,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     try {
       trackOut = ctx.createGain();
       // The title has its own short fade. Start its bus at the saved level to avoid a second, slower fade.
-      trackOut.gain.value = title && tracks.title?.menu ? TRACK_LEVEL * level() : 0;
+      trackOut.gain.value = titleTheme() && tracks.title?.menu ? TRACK_LEVEL * level() : 0;
       trackOut.connect(dest);
       mapOut = ctx.createGain();
       mapOut.gain.value = inside ? INSIDE_LEVEL : 1;
@@ -495,7 +499,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
 
   // ---- Which plays, and the change from one to another.
   // A single stream can play through the title, a preview and the first stretch of the map.
-  const menuCue = (p) => title && !listening && p === players.title ? tracks.title.menu : null;
+  const menuCue = (p) => titleTheme() && !listening && p === players.title ? tracks.title.menu : null;
   function streamGain(p, seconds) {
     const target = menuCue(p)?.gain ?? p.peak;
     if (target !== p.env.to) p.env = ramp(p.gain.gain, p.env, target, seconds);
@@ -593,7 +597,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     if (broken || !on || isHidden()) return;
     if (listening) { if (listening.p === p) { listening = { p: null }; syncTracks(); onTrack(); } return; }
     if (p === players.wayDown) { wayDown = false; syncTracks(); return; }
-    if (p !== exploration || title) return;
+    if (p !== exploration || titleTheme()) return;
     finishExploration(p);
     quietUntil = ctx.currentTime + REST();
     switchTo(null);
@@ -602,9 +606,12 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   const there = (p) => (p && !p.missing ? p : null);
   // Commit all map changes together. In particular, reaching Breaking and
   // summoning the Hound on one step should only start one stream.
-  function setMap({ band = 0, country = null, hunting = false, sanctuary = false, wakestorm = false }) {
+  function setMap({ band = 0, country = null, hunting = false, sanctuary = false, wakestorm = false, descent = false }) {
     const level = Math.max(0, Math.min(tracks?.high.length ?? 0, Math.floor(Number(band)) || 0));
-    if (tense === level && land === country && hound === hunting && home === sanctuary && storm === wakestorm) return;
+    if (tense === level && land === country && hound === hunting && home === sanctuary && storm === wakestorm && onStair === descent) return;
+    onStair = descent;
+    // The victory cue ends at the threshold. It shouldn't resume on the way back.
+    if (onStair) wayDown = false;
     storm = wakestorm;
     tense = level;
     land = country;
@@ -630,7 +637,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   /** The player that should sound (see the header), or null for silence. */
   function pick() {
     if (listening) return listening.p;
-    if (title && there(players.title)) return players.title;
+    if (titleTheme() && there(players.title)) return players.title;
     if (falling) return null;
     if (wayDown && there(players.wayDown)) return players.wayDown;
     const fight = battle && battlePick();
@@ -643,14 +650,14 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
 
   function syncTracks() {
     if (!players || broken || !on || !ctx || isHidden()) return;
-    if (!listening && (title || falling || wayDown || battle || hound || storm)) quietUntil = 0;
+    if (!listening && (titleTheme() || falling || wayDown || battle || hound || storm)) quietUntil = 0;
     let want = pick();
     if (want && !want.el && !want.buffer) {
       // Not ready: what plays, plays on until it is (and with nothing playing, the map's meanwhile).
       load(want);
       want = current ?? (listening || storm ? null : (exploration ??= mapPick()));
     }
-    if (want?.el) want.el.loop = !listening && want !== players.wayDown && (title || want !== exploration);
+    if (want?.el) want.el.loop = !listening && want !== players.wayDown && (titleTheme() || want !== exploration);
     const done = (current === players.title && current !== exploration && !listening)
       || (current === players.hound && !hound) || (current === players.wayDown && !wayDown);
     if (want !== current) switchTo(want, done);
@@ -814,17 +821,17 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       if (turned && inside && on) settle(0.5);
     },
     setMap,
-    setTense(band, country = land) { setMap({ band, country, hunting: hound, sanctuary: home, wakestorm: storm }); },
+    setTense(band, country = land) { setMap({ band, country, hunting: hound, sanctuary: home, wakestorm: storm, descent: onStair }); },
     /**
      * The main menu is up (true) or gone: its track plays in place of the others while it is. Only matters where there is a title track.
      * `linger` (as the menu goes, into a new world): the track is not cut off, but plays on to its end as the first calm track
      * (see the header). Only if it is sounding now: with the music off, or the track not yet started, there is nothing to carry on.
      */
     setTitle(next, { linger = false } = {}) {
-      if (title === !!next) return;
-      title = !!next;
+      if (menu === !!next) return;
+      menu = !!next;
       const p = players?.title ?? null;
-      if (!title && linger && p && on && live && !broken && current === p) exploration = p;
+      if (!menu && linger && p && on && live && !broken && current === p) exploration = p;
       if (unlocked) syncTracks();
     },
     /** Under ground (true: inside a cave) the map's music is heard from far off, at INSIDE_LEVEL of itself; it comes back on the way out. A fight's is not. */
@@ -834,7 +841,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       if (on) settle(next ? 0.9 : 0.5);
     },
     /** The Hound is hunting the player (true) or not: its track plays in place of the calm and the high ones while it is. Only matters where there is a Hound track. */
-    setHound(next) { setMap({ band: tense, country: land, hunting: !!next, sanctuary: home, wakestorm: storm }); },
+    setHound(next) { setMap({ band: tense, country: land, hunting: !!next, sanctuary: home, wakestorm: storm, descent: onStair }); },
     /**
      * A battle is on: the name of its track in `tracks.battle` (audio/battleTrack.js battleTrackOf), or null for none.
      * Between the warden's phases the change lands on a bar line. Only matters where there is such a track.

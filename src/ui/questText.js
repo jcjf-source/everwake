@@ -44,6 +44,7 @@ export function questLog(game) {
         : `Find the ${name} in Map → Journey. Defeat it to break one of the stair’s seals.`;
     }
     if (QUESTS[id].optional) q.optional = true;
+    if (id === 'warden' && q.done) q.how = 'Track the Drowned Reach in Map → Journey. The cliff stair stays open.';
     if (id === 'finalSeal' && done.includes('warden')) q.how = 'The stair is open. Defeat the remaining keeper to break the last seal.';
     if (!q.done && !game.interior && (id === 'keeper' || id === 'finalSeal')) {
       const target = id === 'keeper' ? keeper : keepersOf(game).find((k) => k.health > 0);

@@ -120,6 +120,10 @@ try {
     await new Promise(r => setTimeout(r, 1500)); samples.length = 0`, "The Bell's Last Chime", 9000);
   await check('Storm and blows', `music.setVolume(1); ambience.set({weather:"storm"});
     ambience.thunder(0, 1900); sfx.play("heavy", 2000); sfx.play("wardenFall", 2000)`, "The Bell's Last Chime");
+  await check('Cliff stair', `music.setMap({descent:true});
+    ambience.set({weather:"coast",inside:true})`, 'Awakening of the Deep');
+  await check('Overlook', 'ambience.set({weather:"coast"})', 'Awakening of the Deep');
+  await check('Back to the pass', 'music.setMap({country:"emberwood"})', 'The Dorian March');
 } finally {
   await s.close();
 }

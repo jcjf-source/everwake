@@ -1743,6 +1743,13 @@ async function boot() {
   function showAmbience() {
     if (!ambience) return;
     const menuUp = !!document.getElementById('start-dialog')?.open;
+    if (!menuUp && game.scene?.id === 'stairDescent') {
+      const below = (game.scene.landing ?? 0) < 3;
+      ambience.set({ weather: 'coast', inside: below });
+      // The cliff muffles the surf, while the theme plays through the reveal.
+      music.setInside(false);
+      return;
+    }
     if (!menuUp && (game.expedition.status === 'ended' || isWaiting(game))) {
       ambience.set({ sanctuary: sanctuaryBand() });
       music.setInside(false);
@@ -1767,7 +1774,7 @@ async function boot() {
   setInterval(() => {
     // (Under ground nothing flashes, but the thunder is still heard, dulled: the ambience muffles it.)
     if (game.expedition.status !== 'active' || isWaiting(game) || document.getElementById('start-dialog')?.open) return;
-    if ((weatherParam ?? skyNow()) !== 'storm') return;
+    if (game.scene?.id === 'stairDescent' || (weatherParam ?? skyNow()) !== 'storm') return;
     const strike = weatherArt.lightningAt(performance.now() / 1000);
     if (!strike || strike.period === thunderPeriod) return;
     thunderPeriod = strike.period;
@@ -1825,6 +1832,7 @@ async function boot() {
     music.setMood(moodOf({ status: x.status, band, battle: !!game.battle, ward }));
     music.setMap({
       band, country: active && !ward ? world.countryAt(player.position) : null,
+      descent: game.scene?.id === 'stairDescent',
       wakestorm: active && !!x.wakestorm && !x.wakestorm.struck,
       hunting: active && !!x.hound && !x.hound.slain, sanctuary: x.status === 'ended',
     });
@@ -2048,6 +2056,8 @@ async function boot() {
           available: optionsOf(event, eventContextOf(game))[0].available,
           watch: event.options[1].outcomes[0].text,
         });
+      } else if (event?.id === 'stairDescent' && !spareOffer(game)) {
+        descent.show(game.scene.landing ?? 0, quality.profile);
       } else eventPanel.show();
     }
     if (eventPanel.open && sceneEvent(game)?.options.length > 1) hints.once('scene', hintText.HINTS.scene);
@@ -2666,6 +2676,7 @@ async function boot() {
     const result = act({ type: 'eventChoose', option: index });
     if (!result.ok) return { refused: eventText.describeRefused({ reason: result.reason, missing }) };
     readoutText = clockText.describeEvents(lastEvents);
+    if (event.id === 'stairOpen') return { view: null, straightOn: true };
     const teeth = spoils.wolfStonesOutcome(lastEvents);
     if (teeth?.reveal) return { view: null, straightOn: true };
     const told = lastEvents.find((e) => e.type === 'eventResolved');
@@ -2707,8 +2718,8 @@ async function boot() {
    * Where the scene in front of the player is, for its picture and heading (ui/sceneBanner.js,
    * ui/eventText.js placeKicker): the kind of place, its name, the ground it stands on and the Wake's band.
    */
-  const [{ createSceneBanner }, { POI_TYPES }, { createKeeperHall }] = await Promise.all([
-    import('./ui/sceneBanner.js'), import('./data/pois.js'), import('./ui/keeperHall.js'),
+  const [{ createSceneBanner }, { POI_TYPES }, { createKeeperHall }, { createDescent }] = await Promise.all([
+    import('./ui/sceneBanner.js'), import('./data/pois.js'), import('./ui/keeperHall.js'), import('./ui/descent.js'),
   ]);
   // Re-read the guard and the options after preparing. Equipment changes still
   // use the ordinary Pack, including any world turns and interruptions they cost.
@@ -2764,6 +2775,18 @@ async function boot() {
       seed: hashInts(seedToNumber(world.seed), at.q, at.r) >>> 0,
     };
   }
+  const descent = createDescent(document.getElementById('descent'), {
+    motion,
+    sound: (name) => sfx?.play(name),
+    thunder: () => ambience?.thunder(.82, thunderDelayMs(.82)),
+    advance() {
+      const result = act({ type: 'stairStep' });
+      showAmbience();
+      return result.ok;
+    },
+    leave: (option) => !sceneChoose(option).refused,
+    refresh,
+  });
   const eventDialog = document.getElementById('event-dialog');
   const eventPanel = createEventPanel(
     {
@@ -2787,6 +2810,10 @@ async function boot() {
         const pick = eventPreview.event ? null : scenePick(game);
         if (pick) return { pick: eventText.pickView(pick, pickContextOf(game)), place: scenePlace() };
         const event = eventPreview.event ?? sceneEvent(game);
+        // Show the Warden's Seal before offering the stair. Once the player
+        // chooses to descend, nothing should interrupt the walk.
+        if (!eventPreview.event && (event?.id === 'stairDescent' ||
+            (event?.id === 'stairOpen' && spoilsPanel.waiting))) return null;
         return event ? { event, options: optionsOf(event, eventContextOf(game)), place: scenePlace() } : null;
       },
       onPick: (index) => { const spare = spareOffer(game); return spare ? swapChoose(spare, index) : scenePickChoose(index); },

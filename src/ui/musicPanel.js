@@ -16,7 +16,7 @@ function row(key, ...uses) {
 
 export const MUSIC_LIST = Object.freeze([
   { title: 'Setting out', tracks: [
-    row('title', 'Main menu'),
+    row('title', 'Main menu', 'Cliff stair and overlook'),
     row('lute', 'Sanctuary'),
     row('bard', 'A new journey', 'Stirring'),
     row('march', 'Restless'),

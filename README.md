@@ -11,6 +11,7 @@ A turn-based, hex-grid exploration roguelite for the browser. You set out from a
 - **At a site**, a short scene offers a few options with different costs and risks, and often a pick of one reward from three. Later expeditions meet scenes the first ones never did.
 - **The Wake** is the expedition's clock. Travel, sites and fights stir the land, and past Breaking even walking costs health. A song can buy you a few more steps.
 - **Fights** are card battles: 3 energy, a hand of 5, enemies that show what they will do next. Beating a site's guard lets you master a technique for good.
+- **The Drowned Reach** lies beyond the Stair-warden. Defeat it to descend the cliff stair to the ocean overlook. On later expeditions, track the open stair in **Map → Journey**.
 - **Return or fall.** Return and you keep your pack; fall and you lose it. Either way the report shows your heaviest blow, your toughest foe and any new bests. You keep the map and what you have learned, spend insight, craft, research, and set out again.
 
 The game saves after every turn. The Menu shows the world seed, makes a new world, and exports or imports a save.
@@ -56,6 +57,7 @@ This runs the unit tests in `tests/` with Node's built-in test runner (`node --t
 npm run check:browser        # smoke check on six desktop, phone and foldable viewports
 node tools/browser/check-world.mjs shots
 npm run check:events         # the event panel and a ruins scene
+npm run check:descent        # finish the Warden fight, take the stair and return from the overlook
 npm run check:wildsongs -- --journey          # follow a call through fog, play all six wonders and sing
 npm run check:wildsongs -- --second --reload  # the six harder versions, saving and reopening each
 npm run perf                 # start-up, mouse and touch drag costs at three zooms, a walked route

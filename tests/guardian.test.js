@@ -590,6 +590,7 @@ test('the pass type and its events are valid: its scene is never drawn, and only
   assert.ok(bad((d) => { d.sites = ['ruins']; }).some((p) => /only a pass event opens a pass/.test(p)));
   assert.ok(bad((d) => { d.options[0].outcomes[0].effects.shift(); }).some((p) => /a pass opens after a battle/.test(p)));
   assert.ok(bad((d) => { d.options[0].outcomes[0].effects[1] = { pass: 1 }; }).length);
+  assert.ok(bad((d) => { d.options[1].outcomes[0].effects = [{ home: true }]; }).some(p => /open stair/.test(p)));
 });
 
 // ---------------------------------------------------------------- the scene
@@ -714,23 +715,56 @@ test('beating the warden opens the pass for good: its relic, a technique, the op
   assert.ok(picked.events.some((e) => e.type === 'relicFound' && e.relic === 'wardensSeal'));
   assert.ok(carriesRelic(game, 'wardensSeal'));
   assert.ok(isPassOpen(game));
-  // The scene goes on to the open stair, which says plainly that this is as far as the game goes.
+  // The rewards come before the choice of descending or going home.
   assert.equal(sceneEvent(game).id, 'stairOpen');
-  assert.match(sceneEvent(game).text, /as far as Everwake goes for now/);
+  assert.deepEqual(sceneEvent(game).options.slice(0, 2).map(o => o.label), ['Descend the staircase', 'Return to the sanctuary']);
   const there = roundTrip(game);
   assert.ok(there.ok, there.error);
+  const home = choose(turns, there.game, 1);
+  assert.equal(home.ended.outcome, 'returned');
+  assert.deepEqual(there.game.player.position, there.game.world.sanctuary);
+  assert.ok(roundTrip(there.game).ok);
+  assert.ok(choose(turns, game, 0).ok);
+  assert.equal(sceneEvent(game).id, 'stairDescent');
+  const before = game.clock.turn;
+  for (let i = 1; i <= 4; i++) {
+    assert.ok(turns.perform(game, { type: 'stairStep' }).ok);
+    const saved = roundTrip(game);
+    assert.ok(saved.ok, saved.error);
+    assert.equal(saved.game.scene.landing, i);
+  }
+  assert.equal(game.clock.turn, before);
+  assert.equal(turns.perform(game, { type: 'stairStep' }).ok, false);
   assert.ok(choose(turns, game, 0).ok);
   assert.equal(game.scene, null);
   // Open for good.
   const s = poiState(game, at);
   assert.equal(s.held, false);
-  assert.equal(poiText.describePoi(s), 'The cliff stair (pass) · open · An empty stair, going down into the dark.');
+  assert.equal(poiText.describePoi(s), 'The cliff stair (pass) · open · The steps wind down to the Drowned Reach.');
   assert.deepEqual(siteModel(s), { key: 'gate:stair:open:stone:thorn:iron', lit: 0, dim: false, centred: true, face: game.world.pass.foot });
-  assert.equal(checkInteract(game, at).reason, 'spent');
+  assert.ok(checkInteract(game, at).ok);
   assert.match(poiText.journalText(game.journal.entries.find((e) => e.type === 'passOpened')), /^Opened The cliff stair \(pass\): its warden has fallen$/);
   const after = roundTrip(game);
   assert.ok(after.ok, after.error);
   assert.ok(isPassOpen(after.game));
+  assert.ok(climb(turns, after.game, at).ok);
+  assert.equal(sceneEvent(after.game).id, 'stairDescent');
+  assert.equal(choose(turns, after.game, 1).ended.outcome, 'returned');
+});
+
+test('a carried pass unlock with no recorded scene admits the wanderer and saves the walk', () => {
+  const { game, turns, at } = atThePass();
+  assert.equal(turns.perform(game, { type: 'stairStep' }).ok, false);
+  game.changes.resetPoi(at);
+  game.changes.recordPoiUse(at, 1);
+  const explored = game.expedition.tally.explored;
+  assert.ok(climb(turns, game, at).ok);
+  assert.equal(game.expedition.tally.explored, explored);
+  assert.equal(sceneEvent(game).id, 'stairDescent');
+  const saved = roundTrip(game);
+  assert.ok(saved.ok, saved.error);
+  game.scene.landing = 9;
+  assert.equal(roundTrip(game).ok, false);
 });
 
 test('the Warden’s Seal starts each fight with Ward 8, and picks can offer it once the pass is open', () => {

@@ -124,6 +124,21 @@ test('the journey responds to the seals actually broken', () => {
   assert.ok(!atlasPlaces(game).some((p) => p.kind === 'keep'));
 });
 
+test('the pass bearing reveals the Drowned Reach after victory and still leads to the stair', () => {
+  const game = createGame(world);
+  const trail = createTrail();
+  const stair = atlasPlaces(game).find((p) => p.kind === 'pass');
+  assert.equal(stair.label, 'The pass');
+  assert.doesNotMatch(atlasBrief(game), /Drowned Reach/);
+  trail.set(game, stair);
+  game.changes.recordPoiUse(world.pass.at, 1);
+  const destination = trail.resolve(game);
+  assert.equal(destination.label, 'The Drowned Reach');
+  assert.equal(destination.id, stair.id);
+  assert.deepEqual(destination.at, world.pass.at);
+  assert.match(atlasBrief(game), /Descend the cliff stair/);
+});
+
 test('the remaining keeper stays trackable after opening the pass', () => {
   const game = createGame(world);
   const [first, second, last] = keepersOf(game);

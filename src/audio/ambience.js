@@ -64,6 +64,7 @@ const BED_KEYS = Object.freeze(['wash', 'patter', 'wind', 'drone', 'breath']);
 /** Each weather's beds: gains (0 to 1) and the cut-offs of the wash and the wind. */
 const WEATHER_BEDS = Object.freeze({
   clear: ZERO,
+  coast: Object.freeze({ ...ZERO, wash: .125, washCut: 1350, wind: .18, windCut: 565, whistle: .16 }),
   fog: Object.freeze({ ...ZERO, wind: 0.07, windCut: 240 }),
   drizzle: Object.freeze({ ...ZERO, wash: 0.06, patter: 0.32, wind: 0.05, washCut: 2600 }),
   rain: Object.freeze({ ...ZERO, wash: 0.12, patter: 0.23, wind: 0.1, washCut: 3800 }),

@@ -48,6 +48,7 @@
   <link rel="stylesheet" href="css/hud-strip.css">
   <link rel="stylesheet" href="css/hound.css">
   <link rel="stylesheet" href="css/wildsongs.css">
+  <link rel="stylesheet" href="css/descent.css">
 </head>
 <body>
   <!-- The main menu (ui/savePanels.js createStartPanel; css/title.css): the game's name over the sanctuary's painting,
@@ -1189,6 +1190,18 @@
     </section>
   </dialog>
 
+  <dialog id="descent" aria-labelledby="descent-title" aria-describedby="descent-line">
+    <canvas aria-hidden="true"></canvas>
+    <h2 id="descent-title">The cliff stair</h2>
+    <div class="descent-foot">
+      <p id="descent-line" aria-live="polite"></p>
+      <div>
+        <button id="descent-back" type="button">Back to the pass</button>
+        <button id="descent-walk" type="button" autofocus>Walk on</button>
+        <button id="descent-home" type="button" hidden>Return to the sanctuary</button>
+      </div>
+    </div>
+  </dialog>
   <dialog id="event-dialog" class="world-dialog event-dialog" aria-labelledby="event-title" aria-describedby="event-text">
     <div class="world-dialog__form">
       <div class="event-banner">

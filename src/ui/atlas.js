@@ -48,7 +48,9 @@ export function atlasPlaces(game) {
   for (const r of remainsOf(game)) add(r.at, 'remains', REMAINS_NAME, 'journey', `Expedition ${r.expedition}`);
   // The optional final seal can still be tracked after opening the pass.
   for (const k of keepersOf(game)) if (k.health > 0) add(k.site, 'keep', ENEMY_TYPES[k.type].name);
-  if (world.pass) add(world.pass.at, 'pass', isPassOpen(game) ? 'The pass (open)' : 'The pass');
+  // Keep the same bearing when the Warden falls. Its destination is a
+  // discovery, so only name it once the player can take the stair.
+  if (world.pass) add(world.pass.at, 'pass', isPassOpen(game) ? 'The Drowned Reach' : 'The pass');
   add(world.sanctuary, 'sanctuary', 'Sanctuary');
   const known = (h) => memory.isKnown(h) || memory.isSighted(h);
   for (const w of world.wonders ?? []) {
@@ -108,7 +110,7 @@ export function sealGuide(game, places, lands) {
 
 export function atlasBrief(game) {
   const { won, needed, of } = sealsOf(game);
-  if (isPassOpen(game)) return 'The pass is open. The cliff stair is yours.';
+  if (isPassOpen(game)) return 'The pass is open. Descend the cliff stair to the Drowned Reach.';
   if (!of || !game.world.pass) return 'Explore beyond the sanctuary.';
   if (won >= needed) return won < of
     ? 'The stair is unsealed. Defeat the last keeper to weaken its warden.'
