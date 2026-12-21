@@ -54,5 +54,6 @@ export function vessel(s,glide,maxHull) {
   return {aboard,at:s.at,point,turn,scale,key:'coast:boat'+s.hullId,
     thrust:aboard && glide?.point ? (s.quiet?.45:1)*(glide.flow??1) : 0,
     x:Math.sqrt(3)*(point.q+point.r/2),z:point.r*1.5,
-    damaged:s.hull*3<=maxHull,storm:s.storm};
+    damaged:s.hull*3<=maxHull,storm:s.storm,
+    chains:s.chains??0, wake:s.wake??0, released:!!s.finished};
 }

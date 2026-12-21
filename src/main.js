@@ -1216,7 +1216,10 @@ async function boot() {
       };
       if (game.ship && boatMotion) {
         frame.horizon=boatView.horizon();
+        if (gl) frame.ocean=boatView.ocean;
         frame.boat=boatMotion.vessel(game.ship,frame.playerMotion,sailing.maxHull(game.ship));
+        frame.wakeBand=frame.boat.wake/25;
+        if (frame.boat.storm) frame.weather='storm';
         frame.boatWake=boatView.wake(frame.boat,now,motion);
         if (frame.boat.aboard) {
           frame.player=null;

@@ -1,5 +1,5 @@
 import { createRng } from '../core/rng.js';
-import { ANCHOR_RUNES, chainsHeld } from '../data/anchors.js';
+import { ANCHOR_RUNES, PILLARS, chainsHeld } from '../data/anchors.js';
 import { ANCHORS } from './reachSky.js';
 
 const { sin, cos, PI } = Math;
@@ -311,6 +311,59 @@ export function paintedSea(c,w,h,horizon,t,storm,finished) {
         const length=h*(.05+d*.05)*(.6+.54*cos(2*i));
         line(c,[x-length,py],[x+length,py],side?'#b4deff79':'#ffb57986',.8+1.86*d);
       }
+    }
+  }
+}
+
+// On the paper chart the spires are compact symbols. On the unaccelerated
+// walking and sailing maps use their full height, under routes and labels.
+export function drawEye(c,project,ship,chart=false,t=0) {
+  const centre=project(0,0);
+  const size=project(1,0).x-centre.x;
+  if (!(size>0) || !Number.isFinite(size)) return;
+  const {finished,chains}=ship;
+  c.save();
+  c.translate(centre.x,centre.y);
+  c.scale(size,project(0,1).y-centre.y);
+  const g=c.createRadialGradient(0,0,0,0,0,19.8);
+  const colours=finished?['#82d9e2','#397d8b','#182a4a']:['#07030d','#b52537','#301531'];
+  g.addColorStop(0,colours[0]);
+  g.addColorStop(.21,colours[0]);
+  g.addColorStop(.27,colours[1]);
+  g.addColorStop(.52,colours[2]);
+  g.addColorStop(1,'#1c0a2200');
+  c.fillStyle=g;
+  c.fillRect(-20,-20,40,40);
+  for(let i=0;i<74;i++) {
+    const r=4.4+i*.175;
+    const a=i*4.17+t*(7/r);
+    c.beginPath();
+    for(let j=0;j<=16;j++) {
+      const d=r+.021*j;
+      c.lineTo(d*cos(a+j*.05),d*sin(a+j*.05));
+    }
+    c.strokeStyle=finished?'#b1eaf051':i%3?'#fc756841':'#957aa545';
+    c.lineWidth=.12+i%4*.069;
+    c.stroke();
+  }
+  c.restore();
+  const cables=[];
+  for (const i of [1,2,0]) {
+    const {x,z,height}=PILLARS[i];
+    const foot=project(x,z);
+    const h=chart?size*7:foot.y-project(x,z,height).y;
+    if (!(h>0)) continue;
+    const held=chainsHeld(chains,i);
+    const from=pillar(c,i,foot.x,foot.y,h,held,t,1);
+    cables.push({from,held});
+  }
+  for(const {from,held} of cables) for(let j=0;j<2;j++) {
+    const dx=(j-.5)*size*(chart ? .66 : 1.2);
+    const end=[centre.x+dx,centre.y+dx*.39];
+    if(chart) {
+      if (j<held) line(c,[from[0]+dx,from[1]],end,'#cd988b',Math.max(.6,size*.22));
+    } else {
+      cable(c,[from[0]+dx,from[1]],end,size*2.08,j>=held,.97);
     }
   }
 }

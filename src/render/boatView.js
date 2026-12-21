@@ -9,6 +9,8 @@ import { project } from './tiltView.js';
 import { createBoatWake, drawBoatWake, drawSailboat } from './boatWake.js';
 import { drawCourse } from './seaCourse.js';
 import { placeSightings, sightings } from './seaSights.js';
+import { drawEye } from './seaSkyline.js';
+import { createGlAbyss } from './glAbyss.js';
 
 const tau=2*Math.PI, gold='#ffdc8f',mint='#9ff5dd',red='#ff9278';
 const emblems={
@@ -47,11 +49,13 @@ function seaMist() {
   for(let y=0;y<h;y++) for (let x=0;x<w;x++) {
     const u=x/w,v=y/h;
     const bank=fbm(noise,u*3.6,v*8+.23);
-    const light=(1-v)**1.5*(.56+.44*Math.sin(Math.PI*u))+.3*bank;
+    const light=(1-v)**1.78*(.52+.48*Math.sin(Math.PI*u))+.33*bank;
+    const hot=Math.exp(-Math.abs(u-.235)*4);
+    const cold=Math.exp(-Math.abs(u-.8)*4);
     const i=4*(y*w+x);
-    pixels.data[i]=7+light*56;
-    pixels.data[i+1]=25+light*70;
-    pixels.data[i+2]=39+light*69;
+    pixels.data[i]=12+light*(51+77*hot);
+    pixels.data[i+1]=7+light*(37+37*cold);
+    pixels.data[i+2]=22+light*(42+65*cold);
     pixels.data[i+3]=255;
   }
   ctx.putImageData(pixels,0,0);
@@ -77,7 +81,13 @@ export function createBoatView() {
     const size=view.size;
     const craft=at(boat.x,boat.z);
     const onScreen=p=>p.x>-26 && p.y>-16 && p.x<width+26 && p.y<height+16;
-    if (!gl) drawBoatWake(ctx,frame.boatWake,at,size);
+    if (!gl) {
+      const eye=at(0,0);
+      const range=size*33;
+      if (eye.x>-range && eye.y>-range && eye.x<width+range && eye.y<height+range)
+        drawEye(ctx,at,s,false,motion?now/1000:0);
+      drawBoatWake(ctx,frame.boatWake,at,size);
+    }
     hits=[];
     ctx.save();
     ctx.lineJoin=ctx.lineCap='round';
@@ -171,5 +181,5 @@ export function createBoatView() {
     ctx.restore();
     return !!frame.boatWake;
   }
-  return {pick,draw,scan,models,horizon,wake};
+  return {pick,draw,scan,models,horizon,wake,ocean:createGlAbyss};
 }

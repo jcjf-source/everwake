@@ -190,16 +190,16 @@ function cloudBrushes(ctx, air) {
   const night = Math.round((air?.night ?? 0) * NIGHT_STEPS) / NIGHT_STEPS;
   const last = brushes.get(ctx);
   if (last && last.country === country && last.night === night && last.sea === sea) return last;
-  const tones = sea ? fogTones([55, 97, 114], night)
+  const tones = sea ? fogTones([93, 59, 84], night)
     : fogTones(COUNTRY_LOOKS[country]?.light.mist ?? null, night, FOG_DIM[country] ?? 1);
   // Lay a single colour under the clouds at sea. Overlapping banks blend
   // into a sheet, hiding the straight edges of the last water tiles.
   let bank = null;
   if (sea) {
-    const base = tones[0].map((v) => Math.round(v * 0.5)).join(',');
-    bank = softGradient(ctx, `rgb(${base})`, `rgba(${base},0)`);
-    bank.addColorStop(0.43, `rgba(${base},0.995)`);
-    bank.addColorStop(0.8, `rgba(${base},0.14)`);
+    const base = tones[0].map((v) => Math.round(v * 0.39)).join(',');
+    bank = softGradient(ctx, `rgba(${base},.91)`, `rgba(${base},0)`);
+    bank.addColorStop(0.34, `rgba(${base},.73)`);
+    bank.addColorStop(0.76, `rgba(${base},.12)`);
   }
   const art = CLOUDS.map((_, i) => {
     const { x, y, radius, alpha, lit, rim } = cloudProfile(i, tones);
@@ -288,13 +288,13 @@ export function drawFogEdge(ctx, view, cells, stateAt, air = {}) {
       // Allow for the wider, offset clouds in the second pass.
       const pad = 5 * s;
       if (view.width && view.height && (x < -pad || y < -pad || x > view.width + pad || y > view.height + pad)) continue;
-      const r = s * (2.35 + hashCoords(h.q, h.r, 43) * 0.9);
+      const r = s * (2.56 + hashCoords(h.q, h.r, 43) * 1.72);
       drawSoftDisc(ctx, bank, x, y, r, r * squash);
       fringe.push({ x, y, h });
     }
     for (const { x, y, h } of fringe) {
-      const shift = (k) => (hashCoords(h.q, h.r, k) - 0.5) * s * 1.45;
-      stamp(x + shift(41), y + shift(42), s * (1.9 + hashCoords(h.q, h.r, 33)), 0.28, h.q, h.r, 44);
+      const shift = (k) => (hashCoords(h.q, h.r, k) - 0.5) * s * 2.64;
+      stamp(x + shift(41), y + shift(42), s * (1.56 + 2*hashCoords(h.q, h.r, 33)), 0.18, h.q, h.r, 44);
     }
     return;
   }

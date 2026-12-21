@@ -7,7 +7,7 @@ const TAU = Math.PI*2;
 
 // Flat faces with narrow bevels. The two long edges catch the copper
 // eclipse on the left and the cold storm light on the right.
-function obelisk(anchor, index, random) {
+export function obelisk(anchor, index, random) {
   const { height, radius, collar, lean, x, z } = anchor;
   const group = new THREE.Group();
   group.position.set(x, SEA, z);
@@ -91,7 +91,7 @@ function obelisk(anchor, index, random) {
   }
   group.updateMatrixWorld();
   const hook = group.localToWorld(new V([.62,-.2,-.65][index]*rim,collar,rim));
-  return { group, hook, mark };
+  return { group, hook, mark, ember };
 }
 
 // The chains descend below the near rim. The moving water itself hides
