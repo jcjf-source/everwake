@@ -10,7 +10,9 @@ The Drowned Reach is a proposed second world of scattered islands, forgotten set
 
 Keep the existing card combat, exploration memory, procedural generation and permanent character progression. Give the ship its own progression and make the ocean itself a source of danger. Preserve desktop and mobile performance and make future zones easier to add.
 
-This proposes an alternative to Thread in [The Six Lands and the Centre](THE_CENTRE.md). It keeps the current first land intact and migrates existing saves. The [roadmap](ROADMAP.md) still governs scheduling. All sizes, costs, stats and content counts below are playtest targets. Start with the [first playable version](#16-first-playable-version).
+This proposes an alternative to Thread in [The Six Lands and the Centre](../THE_CENTRE.md). The [roadmap](../ROADMAP.md) still governs scheduling. All sizes, costs, stats and content counts below are playtest targets. Start with the [first playable version](#16-first-playable-version).
+
+Keep `main` as the complete Zone 1 game. Develop the Reach on `expansion-1`. [Playtest saves](#save-compatibility) are disposable until the core mechanics settle.
 
 ## 2. Entering the Drowned Reach
 
@@ -24,7 +26,7 @@ The main menu theme, *Awakening of the Deep*, plays throughout the walk and at t
 
 Press **Walk on**, tap the path or press **W** to start and pause. The game saves at each landing. Reduced motion advances one landing at a time. On the ledge, drag or use the left and right arrows to look around. **Home** centres the view. Tap the view or press **H** to hide or show the controls. **Back to the pass** continues the expedition, while **Return to the sanctuary** ends it safely.
 
-**Local playtest only.** The ordinary game ends at the overlook. Run `npm run preview:reach` from the repository and open the printed link on the same computer. A fresh tab starts on Lantern Isle. Refresh to resume. The playtest uses tab storage and leaves your normal save alone. Press Ctrl+C to stop serving the link.
+**Local playtest only.** The ordinary game ends at the overlook. Run `npm run preview:reach` from the repository and open the printed link on the same computer. A fresh tab starts on Lantern Isle. The current build can resume from tab storage on refresh. Updates may reset playtest progress. Your normal save stays separate. Press Ctrl+C to stop serving the link.
 
 Explore the abandoned cottages, gather timber near the quay and wade out along the pier to see the damaged skiff. Walk to the ruined lighthouse for a wider view of the reefs and open water. **Map → Sites** lists discovered landmarks and **Map → Islands** lists the islands you have mapped.
 
@@ -172,6 +174,8 @@ Vary detection and movement. Creatures may circle, follow silently below the sur
 
 ## 8. Naval combat
 
+See [Naval combat ideas](combat_ideas.md) for alternative designs to try during playtesting.
+
 Keep the wanderer's deck, techniques, equipment and relics. Installed components make additional cards available aboard ship. Give the vessel its own hull health and show whether each enemy intends to attack the vessel or the wanderer. Keep intents and both health pools readable in the existing battle interface.
 
 | Card | Energy | Effect |
@@ -317,9 +321,15 @@ Keep the existing land's seed and generation unchanged. Derive the second seed o
 
 ### Save compatibility
 
-Format 52 saves resume in the first land with the same map and expedition, even mid-fight or partway down the stair. The next save or export writes format 53. Formats 50 and 51 retain their existing carry-over rules. The pass stays open after a prior victory.
+**During development.** The preview must never read or overwrite the player's regular save. A new build may discard incompatible playtest progress. Skip migrations between development builds.
 
-The harbour and pass support saving, reloading and importing in both directions. The expanded coast keeps format 53 and upgrades the original harbour's terrain and resources from version 1 to 2. Every old standing position and the original timber node still work, including when the island was inactive at save time. When sailing arrives, also verify saves at sea, ashore with the vessel docked and after a wreck.
+Keep enough state to finish a full expedition in one session. The skiff must stay where the player docked while they explore an island, and their cargo must make it back to port. Add save and reload support for new mechanics once their rules settle.
+
+**Before release.** Support the upgrade from the released Zone 1 game to the finished expansion. Test with copies of real Zone 1 saves, including a cleared pass, a battle in progress and a player halfway down the stair. Verify that the map, character and expedition survive the upgrade and a subsequent reload. Check saving and resuming at sea, ashore with the vessel docked and after a wreck.
+
+**Already implemented.** Format 52 saves resume in the first land with the same map and expedition, even mid-fight or partway down the stair. The next save or export writes format 53. Formats 50 and 51 retain their existing carry-over rules. The pass stays open after a prior victory.
+
+The harbour and pass support saving, reloading and importing in both directions. The expanded coast keeps format 53 and upgrades the original harbour's terrain and resources from version 1 to 2. Every old standing position and the original timber node still work, including when the island was inactive at save time.
 
 ### Performance
 
@@ -369,9 +379,9 @@ Run `npm run sim:coast -- 1000` to check all 7,000 beach approaches, connected l
 - [ ] Animate the ship
 - [ ] Track hull durability
 - [ ] Recover from shipwrecks
-- [ ] Save and restore vessel locations
+- [ ] Keep track of the docked vessel and its cargo during the expedition
 
-**Exit check.** Sail between islands, explore on foot, reload ashore and return to the vessel.
+**Exit check.** Sail to another island, explore on foot, return to the docked vessel and sail home in one session.
 
 ### 4. Harbour and ship progression (Medium)
 
@@ -449,7 +459,8 @@ Run `npm run sim:coast -- 1000` to check all 7,000 beach approaches, connected l
 - [ ] Balance resource acquisition
 - [ ] Balance old and new gear
 - [ ] Extend automated expedition simulations
-- [ ] Test migration and recovery
+- [ ] Finish saving and restoring expansion progress, including at sea, ashore and after a wreck
+- [ ] Test [migration from the released Zone 1 game](#save-compatibility) and recovery
 - [ ] Test numerous procedural seeds
 - [ ] Compare mobile and desktop performance
 - [ ] Play through the full campaign
