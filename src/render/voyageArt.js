@@ -178,7 +178,7 @@ export function shipArt(c,t,kind,damaged,ship=null) {
   }
 }
 
-export function monsterArt(c,t,kind) {
+export function monsterArt(c,t,kind,phase=0) {
   if (kind === 'leviathan') {
     // One great whale-like head. The dorsal spikes break the horizon
     // before the pale lower jaw and its baleen clear the surface.
@@ -199,6 +199,56 @@ export function monsterArt(c,t,kind) {
       dot(c,x,y,9-i,ink);
       dot(c,x,y,6-i,'#67ffff');
       dot(c,x,y,3-i*.6,'#edfffe');
+    }
+    if (phase===1) {
+      for(const side of [-1,1]) {
+        c.save();
+        c.scale(side,1);
+        paint(c,'M0 -110L46 -104L74 -94L53 -79L0 -68Z M62 -74L83 -89L111 -70L79 -63Z','#587780','#9ecec7',2);
+        c.restore();
+      }
+    }
+    if (phase===3) {
+      const pulse=1+.14*Math.sin(t*6);
+      dot(c,0,-84,38*pulse,'#ff654136');
+      dot(c,0,-84,22*pulse,'#a93a30');
+      dot(c,0,-84,14*pulse,'#ff7948');
+      dot(c,0,-84,7*pulse,bone);
+    }
+    return;
+  }
+  if (kind==='hydra') {
+    for(const side of [-1,1,0]) {
+      c.save();
+      c.translate(side*74,0);
+      c.scale(side||1,side ? .76 : 1);
+      c.rotate(.05*sin(t*2+side*2));
+      paint(c,'M-41 2Q-19 -33 -38 -74Q-50 -107 -14 -114L-20 -142L12 -123L39 -139L29 -112L68 -92L42 -80L18 -81Q-12 -66 40 1Z',
+        fade(c,-119,6,'#5b9776','#092c35'),ink,4);
+      paint(c,'M1 -106L65 -90L25 -86L18 -71L11 -84L-7 -85Z','#132628',brass,2);
+      paint(c,'M12 -75Q-2 -55 22 -21M-2 -76Q-21 -54 1 -14',null,'#9acb8f',3);
+      dot(c,16,-106,8,ink); dot(c,17,-106,5,'#ffcc6e');
+      c.restore();
+    }
+    return;
+  }
+  if (kind==='siren') {
+    for(const side of [-1,1]) {
+      c.save();
+      c.scale(side,1);
+      c.rotate(.08*cos(3*t));
+      paint(c,'M7 -45Q84 -123 142 -107L116 -76L146 -54L94 -37L113 -19L32 -20Z',
+        fade(c,-115,-20,'#b9ffff','#295893'),ink,3);
+      paint(c,'M18 -40L126 -96M23 -38L113 -74M30 -32L124 -54',null,'#82d6dd',2);
+      c.restore();
+    }
+    paint(c,'M-81 -1Q-33 -33 -43 -81L-52 -129L-20 -107L0 -152L18 -108L53 -128L43 -82Q40 -35 83 -1Z',
+      fade(c,-148,0,'#a5dcf0','#3f2555'),ink,4);
+    paint(c,'M-34 -93L-4 -72L-27 -76Z M34 -93L4 -72L27 -76Z',bone,ink,2);
+    for(let i=0;i<3;i++) {
+      c.beginPath();
+      c.arc(0,-47,12+(t*30+i*12)%36,0,Math.PI*2);
+      c.strokeStyle='#9cebefb2'; c.lineWidth=2; c.stroke();
     }
     return;
   }

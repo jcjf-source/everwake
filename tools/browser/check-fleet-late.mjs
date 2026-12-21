@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { startReachPreview } from '../serve.mjs';
 import { startSession, VIEWPORTS } from './cdp.mjs';
 import { watch } from '../sim/fleetPilot.mjs';
+import { submerged } from '../../src/systems/navalIntents.js';
 const s=await startSession();
 const {server,url}=await startReachPreview();
 const wait=async expr=>assert.ok(await s.until(()=>s.ev(expr),24000),expr);
@@ -14,15 +15,18 @@ const shot=async name=>{
   if (process.argv[2]) await s.screenshot(process.argv[2]+'/late-'+name+'.png');
 };
 const state=()=>s.ev("JSON.parse(sessionStorage.getItem('everwake.save')).zones.drownedReach.ship");
-async function resume(name) {
-  const raw=readFileSync('shots/crew/'+name+'.json','utf8');
-  await s.ev("sessionStorage.setItem('everwake.save',"+JSON.stringify(raw)+")");
+async function reopen() {
   await s.send('Page.navigate',{url:'about:blank'});
   await s.send('Page.navigate',{url});
   await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')");
   await s.settleDialog('#start-dialog');
   await click('.hud-button--sail');
   await wait("!!document.querySelector('#voyage[open].fleet [data-order]')");
+}
+async function resume(name) {
+  const raw=readFileSync('shots/crew/'+name+'.json','utf8');
+  await s.ev("sessionStorage.setItem('everwake.save',"+JSON.stringify(raw)+")");
+  await reopen();
   assert.deepEqual(await state(),JSON.parse(raw).zones.drownedReach.ship);
 }
 try {
@@ -59,9 +63,11 @@ try {
   await shot('sea');
   assert.ok((await state()).slots.length>=6);
   const stages=new Set();
+  let reloaded=false;
   for(let turn=0;turn<45;turn++) {
     const ship=await state();
     if (!ship.battle) break;
+    if (!stages.has(ship.battle.phase)) await shot('stage-'+ship.battle.phase);
     stages.add(ship.battle.phase);
     if (turn===1) {
       await s.setViewport(VIEWPORTS[0]);
@@ -69,12 +75,20 @@ try {
     }
     for(const id of watch(ship)) {
       await click('#voyage [data-order="'+id+'"]:enabled');
-      if (!(await state()).battle) break;
+      const current=await state();
+      if (!current.battle) break;
+      if (!reloaded && submerged(current.battle)) {
+        await reopen();
+        assert.deepEqual(await state(),current);
+        assert.match(await s.ev("document.querySelector('.sea-intent').innerText"),/Driven under/);
+        reloaded=true;
+      }
     }
   }
   await shot('win');
   assert.equal((await state()).finished,true);
-  assert.equal(stages.size,3);
+  assert.equal(stages.size,4);
+  assert.ok(reloaded);
   await click('[data-tab=log]');
   await click('[data-order=tow]');
   await click('[data-confirm]');

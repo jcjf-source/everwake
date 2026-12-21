@@ -39,7 +39,7 @@ export const rangeOf = s => Math.ceil((9 + s.hullId + gradeOf(s) + 2*s.ranks.sil
 const parts = [
   ['oak','Oak ribs',0,0,0,0,'Six extra hull.'],
   ['barb','Barbed iron',0,0,0,0,'Harpoons hit for one extra damage.'],
-  ['mist','Mist flask',0,0,1,1,'Hide in fog. Cancel every strike this round.'],
+  ['mist','Mist flask',0,0,1,1,'Hide in fog. Cancel all red fire this round.'],
   ['flare','Signal flare',0,8,1,2,'Mark the lane opposite your bow as the weak point.'],
   ['patch','Pitch barrel',0,10,1,1,'Restore 5 hull and clear every fault.'],
   ['double','Twin bolt',0,16,1,1,'Reload the harpoon. Return one crew.'],
@@ -49,7 +49,7 @@ const parts = [
   ['saw','Shipwright',1,27,0,0,'Mend one damaged station for free each round.'],
   ['ward','Bell of glass',2,24,1,2,'Gain 8 guard. Quiet.'],
   ['lens','Storm lens',2,30,0,0,'A harpoon to the weak point adds 4 damage.'],
-  ['still','Still water',2,35,2,1,'Quiet the Wake by one band.'],
+  ['still','Still water',2,35,2,1,'Reduce Wake by 34.'],
   ['spark','Firepot',2,30,1,2,'Burn the enemy for 4 damage at each of the next 3 round ends.'],
   ['reload','Powder boy',3,42,1,1,'Reload both guns and gain two crew.'],
   ['brace','Iron knees',3,48,0,0,'Start each fight with 6 guard.'],
@@ -70,7 +70,7 @@ const parts = [
   ['mirror','Mirror sail',2,0,2,1,'Cancel red fire and return its force as quiet damage, up to 26.'],
   ['quench','Kiln valve',3,0,1,1,'Vent 25 Wake and gain 6 guard. Clear flooding.'],
   ['graft','Salt graft',4,0,0,0,'Weak-point harpoons mend 4 hull and drain 8 Wake.'],
-  ['pennant','Seventh standard',5,0,2,1,'Take an extra watch. Cancel all attacks and reload every weapon.'],
+  ['pennant','Seventh standard',5,0,2,1,'Stop all attacks. Refill crew and reload guns and harpoon.'],
 ];
 export const PARTS = Object.fromEntries(parts.map(([id,name,sea,price,cost,uses,text]) =>
   [id,{id,name,sea,price,cost,uses,text,legend:LEGENDS.find(l=>l.reward===id)?.title}]));

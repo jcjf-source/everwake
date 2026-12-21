@@ -1,7 +1,7 @@
 import { createSea, HORIZON, buoyancy } from './voyageSea.js';
 import { shipArt, monsterArt, wash, cliffs, wreckArt } from './voyageArt.js';
 import { LANES, lanes } from '../systems/naval.js';
-import { intentOf } from '../systems/navalIntents.js';
+import { intentOf, submerged } from '../systems/navalIntents.js';
 import { hexDistance } from '../world/hex.js';
 import { regionOf } from '../data/archipelago.js';
 
@@ -177,7 +177,7 @@ export function voyageView(water, art, s, world) {
       c.ellipse(0,0,139,49,0,0,PI*2);
       c.fill();
       c.restore();
-      if (kind && !['corsair','ghost','ironclad','raider','queen','admiral'].includes(kind)) monsterArt(c,t,kind);
+      if (kind && !['corsair','ghost','ironclad','raider','queen','admiral'].includes(kind)) monsterArt(c,t,kind,b?.phase);
       else shipArt(c,t,kind,!kind && (s.hull < 9 || s.damage.some(Boolean)),kind?null:s);
       wash(c,t,pace);
       c.restore();
@@ -220,7 +220,15 @@ export function voyageView(water, art, s, world) {
       c.setLineDash([6,6]);
       line(c,x(tip),h*.78,x(tip),h*.39,'#fff5be',2);
       c.setLineDash([]);
-      vessel(x(enemy),.398,step*2.84,b.kind,-1,0);
+      if (submerged(b)) {
+        c.save();
+        c.globalAlpha=.32;
+        vessel(x(enemy),.415,step*2.84,b.kind,-1,0);
+        c.restore();
+      } else vessel(x(enemy),.398,step*2.84,b.kind,-1,0);
+      if (b.intent==='swarm' && !b.interrupted) {
+        for (const side of [-1,1]) vessel(x(b.mark)+side*.31*step,.56,step*.66,'reef',-side,.1);
+      }
       const px = x(b.weak), py = h*.37;
       c.save();
       c.translate(px,py);
@@ -230,7 +238,7 @@ export function voyageView(water, art, s, world) {
       c.strokeStyle = '#ffe294';
       c.lineWidth = 2;
       c.strokeRect(-10,-10,20,20);
-      c.fillStyle = '#ffcc64';
+      c.fillStyle = b.kind==='leviathan' && b.phase===3?'#ee5641':'#ffcc64';
       c.fillRect(-4,-4,8,8);
       c.restore();
     } else if (b?.breach) vessel(w*.5,.5,Math.min(w*.98,980),'leviathan',1,0);

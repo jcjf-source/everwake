@@ -1,18 +1,17 @@
 /** A one-round lookahead for campaign testing. Only compare displayed
  * damage and the worst noise a cannon can make. Never read the powder roll
  * or next turn's lanes. Keep the search small enough for whole voyages. */
-import { orders, issue, incoming } from '../../src/systems/naval.js';
-
-function budget(ship,id) {
-  const loud=['guns','mortar'].includes(id);
-  if (!loud && !['chain','echo','relic'].includes(id)) return 0;
-  return Math.max(3,(loud?45:21)+(ship.battle.rough?6:0)-2*ship.ranks.felt);
-}
+import { orders, issue, incoming, maxNoise } from '../../src/systems/naval.js';
 function branch(s,id,noise) {
   const b=s.battle;
   const copy={...s,damage:[...s.damage],battle:{...b,used:[...b.used],charges:{...b.charges}}};
+  const risk=noise && s.wake+noise>=100;
+  if (risk) copy.wake=0;
   issue(copy,id);
-  if (noise) copy.wake=s.wake+noise;
+  // Assume the most expensive outcome, including Undertow. On the
+  // actual ship the shot can be quieter. Use no information about its roll.
+  if (risk) {copy.wake=99;copy.hull-=10;}
+  else if (noise) copy.wake=s.wake+noise;
   return copy;
 }
 function rank(s,initial,steps) {
@@ -38,8 +37,11 @@ export function watch(ship,style='mixed') {
     for(const {s,steps} of beam) {
       for(const o of orders(s)) {
         if (o.disabled || o.id==='end' || o.id==='flee') continue;
-        const noise=budget(s,o.id);
-        if (noise && (style==='quiet' || s.wake+noise>=100 || (s.wake>=55 && style==='mixed'))) continue;
+        const noise=maxNoise(s,o.id);
+        if (noise && style==='quiet') continue;
+        if (noise && s.battle.kind==='leviathan') {
+          if (s.wake+noise>=100 && s.hull<=10) continue;
+        } else if (noise && (s.wake+noise>=100 || (s.wake>=55 && style==='mixed'))) continue;
         const child=branch(s,o.id,noise);
         const score=rank(child,ship,i+1);
         const x={s:child,steps:steps.concat(o.id),score};

@@ -1,19 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { engageFleet, issue, maxHull, orders, incoming, lanes, FOES } from '../src/systems/naval.js';
-import { intentOf } from '../src/systems/navalIntents.js';
+import { engageFleet, issue, maxHull, orders, incoming, lanes, FOES, maxNoise } from '../src/systems/naval.js';
+import { intentOf, submerged, boundary } from '../src/systems/navalIntents.js';
 import { SYSTEMS, PARTS, HULLS } from '../src/data/shipyard.js';
-import { ARCHIPELAGO, REGIONS } from '../src/data/archipelago.js';
-import { createReachWorld } from '../src/world/reach.js';
+import { REGIONS } from '../src/data/archipelago.js';
+import { chartWorld } from '../src/world/seaChart.js';
 import { floodWalkable } from '../src/world/world.js';
 import { hexKey } from '../src/world/hex.js';
 
-test('every campaign island has a mooring reachable by water',()=>{
+test('every mooring and sea marker is reachable by water and every island site on foot',()=>{
   assert.equal(new Set(REGIONS.flat()).size,42);
   for (const seed of ['tides','coves','everwake','a'.repeat(32)]) {
-    const world = createReachWorld(seed,100,ARCHIPELAGO);
+    const world = chartWorld(seed,100);
     const sea = new Set(floodWalkable(world.islands[0].landing.water,world.isSailable).map(hexKey));
-    for (const i of world.islands) assert.ok(sea.has(hexKey(i.landing.water)),i.name);
+    assert.equal(new Set(world.chart.marks.map(m=>hexKey(m.at))).size,259);
+    for (const m of world.chart.marks) assert.ok(sea.has(hexKey(m.at)),m.id);
+    for (const i of world.islands.slice(1)) {
+      const land=new Set(floodWalkable(i.landing.land,h=>world.isWalkable(h) && world.tileAt(h).island===i.id).map(hexKey));
+      for(const t of world.chart.sites[i.id]) assert.ok(land.has(hexKey(t.at)),t.id);
+    }
   }
 });
 
@@ -106,4 +111,54 @@ test('every fleet hazard shows the same total loss as end of watch',()=>{
       assert.equal(s.hull,Math.max(0,before-loss),kind+' round '+i);
     }
   }
+});
+
+test('the Leviathan submerges between all four stages and exposes its heart',()=>{
+  const s=ready(6,['sun','spark','ward']);
+  const b=engageFleet(s,'leviathan',7,6,true);
+  for (let phase=0;phase<3;phase++) {
+    assert.equal(b.phase,phase);
+    b.hp=boundary(b)+1;
+    b.weak=lanes(b)[2];
+    b.enemy=b.pos;
+    assert.equal(orders(s).find(o=>o.id==='spear').hit,1);
+    issue(s,'spear');
+    assert.ok(submerged(b));
+    assert.equal(incoming(s).loss,0);
+    for (const id of ['sun','spark','guns']) assert.equal(issue(s,id),null);
+    if (phase===0) assert.ok(issue(s,'ward'));
+    b.fire=1;
+    const at=b.hp;
+    issue(s,'end');
+    assert.equal(b.hp,at);
+    assert.equal(b.targets.length,3);
+    assert.equal(submerged(b),false);
+  }
+  assert.equal(b.phase,3);
+  b.weak=lanes(b)[2];
+  b.enemy=b.pos;
+  assert.equal(orders(s).find(o=>o.id==='spear').hit,18);
+  assert.ok(b.pierced);
+});
+
+test('powder previews the worst possible Wake and a lethal backlash beats a killing blow',()=>{
+  const s=ready(6,['echo','mortar','relic']);
+  const b=engageFleet(s,'leviathan',73,6,true);
+  b.hp=1;
+  b.phase=3;
+  s.wake=54;
+  assert.equal(maxNoise(s,'guns'),45);
+  assert.equal(maxNoise(s,'echo'),21);
+  assert.equal(orders(s).some(o=>o.risk),false);
+  s.wake++;
+  assert.deepEqual(orders(s).filter(o=>o.risk).map(o=>o.id),['guns','mortar']);
+  s.wake=99;
+  const safe=structuredClone(s);
+  safe.hull=11;
+  assert.equal(issue(safe,'guns').outcome,'won');
+  assert.equal(safe.hull,1);
+  assert.equal(safe.wake,58);
+  s.hull=10;
+  assert.equal(issue(s,'guns').outcome,'sunk');
+  assert.equal(s.cargo,0);
 });

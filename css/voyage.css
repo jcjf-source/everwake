@@ -72,7 +72,7 @@
 .sea-intent { display:block; color:#ffe098; }
 #voyage .sea-deck .marked { border:2px solid #ffd070; color:#ffdf9e; background:#5f4016eb; }
 #voyage[data-wake=Close] .sea-warning { color: #ffab80; }
-#voyage[data-wake=Close] :is([data-order=guns],[data-order=chain]):enabled {
+#voyage:not(.fleet)[data-wake=Close] :is([data-order=guns],[data-order=chain]):enabled, #voyage.fleet .sea-orders button.at-risk:enabled {
   border-color: #d27750; background: linear-gradient(#592f27,#321f20);
 }
 .sea-orders { display: grid; grid-template-columns: repeat(var(--cols),1fr); gap: 6px; }

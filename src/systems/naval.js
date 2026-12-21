@@ -2,7 +2,7 @@
 import { hashInts } from '../core/rng.js';
 
 import { hullOf, PARTS, fitted, crewOf, chargeLimit } from '../data/shipyard.js';
-import { prepareIntent, intentOf, strikePower } from './navalIntents.js';
+import { prepareIntent, intentOf, strikePower, boundary, submerged, heart } from './navalIntents.js';
 import { colours } from '../data/banners.js';
 
 export const FOES = {
@@ -28,6 +28,16 @@ export const wakeWord = n => n >= 100 ? 'Breached' : n >= 70 ? 'Close' : n >= 34
 export const lanes = b => [b.pos - b.facing, b.pos, b.pos + b.facing];
 const inside = n => n >= 0 && n < LANES;
 const clamp = n => Math.max(1, Math.min(LANES - 2, n));
+const powderOrders=['chain','guns','mortar','relic','echo'];
+function noiseOf(s,id,roll) {
+  const [low,spread]=['chain','echo','relic'].includes(id) ? [12,10] : [27,19];
+  const base=low+(roll===undefined ? spread-1 : roll%spread);
+  const hush=s.upgrade==='felt'?7:(s.ranks?.felt??0)*2;
+  return Math.max(3,base+(s.battle.rough?6:0)-hush-(s.mate==='fenn'?8:0)-2*colours(s,0));
+}
+// Conservatively preview the loudest possible shot. Never expose the
+// deterministic roll until the captain has committed the order.
+export const maxNoise=(s,id)=>powderOrders.includes(id)?noiseOf(s,id):0;
 
 function forecast(b, ship) {
   const foe = FOES[b.kind];
@@ -123,7 +133,7 @@ export function orders(ship) {
   const direct = tip === b.weak;
   const spear = (direct ? 6 : 3) + Number(ship.upgrade === 'barb' || fitted(ship,'barb'))
     + (ranks.point ?? 0) + (ship.hullId === 2 ? 3 : 0) + (direct && fitted(ship,'lens') ? 4 : 0)
-    + (direct && ship.mate==='edda' ? 3 : 0);
+    + (direct && ship.mate==='edda' ? 3 : 0) + (direct && heart(b)?12:0);
   const salvo = strikePower(b,(3+(ranks.guns ?? 0)+(ship.mate==='asha'?2:0)) * Math.max(0,3-Math.abs(b.pos-b.enemy)) + Number(Math.abs(b.weak-b.pos)<=1));
   const once = id => b.used.includes(id);
   const move = ship.hullId === 1 && !b.shifted ? 0 : helm ? 2 : 1;
@@ -142,11 +152,24 @@ export function orders(ship) {
     ['end', 'End round', 0, 'Take fire'],
     ...STATIONS.map((name,i) => ['fix'+i, 'Mend '+name, fitted(ship,'saw') && !b.mended ? 0 : 1, DAMAGE[i], !ship.damage[i]]),
   ];
-  return list.map(([id, label, cost, hint, blocked, hit]) => {
+  const menu=list.map(([id, label, cost, hint, blocked, hit]) => {
     const spent = once(id);
     return { id, label, cost, hit, hint: spent ? 'Used' : hint,
       disabled: !!blocked || spent || cost > b.crew };
   }).concat(equipment(ship));
+  if (boundary(b)) for(const o of menu) {
+    if (submerged(b) && (o.hit || ['spark','flare','hook'].includes(o.id))) {
+      o.disabled=true;
+      o.hint='Submerged';
+    } else if (!o.disabled && o.hit>b.hp-boundary(b)) {
+      o.hit=b.hp-boundary(b);
+      o.hint=o.hit+' · End stage'+(['guns','chain','relic','mortar'].includes(o.id)?' · Loud':'');
+    }
+  }
+  if (ship.ranks) for (const o of menu) {
+    if (!o.disabled && maxNoise(ship,o.id)+ship.wake>=100) o.risk=true;
+  }
+  return menu;
 }
 
 function repairValue(s) {
@@ -199,13 +222,15 @@ export function issue(ship, id) {
       if (danger.noise) ship.wake=Math.min(99,ship.wake+danger.noise);
       if (danger.heal) b.hp=Math.min(b.maxHp,b.hp+danger.heal);
       if (danger.crew) b.boarded=danger.crew;
+      if (danger.shift) b.pos=clamp(b.pos+danger.shift);
       faults.push(danger.name);
     }
-    report.text = [loss ? 'Lost ' + loss + ' hull' + (flood ? ' (1 leak)' : '') : 'Hull safe', ...faults].join(' · ');
+    report.text = [loss ? 'Lost ' + loss + ' hull' + (flood ? ' (1 leak)' : '') : 'No damage last round', ...faults].join(' · ');
     if (b.fire) {
       b.fire--;
-      b.hp = Math.max(0,b.hp-4);
-      report.text += ' · Burn 4';
+      const burn=Math.min(4,Math.max(0,b.hp-boundary(b)));
+      b.hp-=burn;
+      if (burn) report.text += ' · Burn '+burn;
       if (!b.hp) report.outcome = 'won';
     }
     if (ship.hull > 0 && fitted(ship,'coral')) ship.hull = Math.min(maxHull(ship),ship.hull+2);
@@ -232,6 +257,7 @@ export function issue(ship, id) {
     if (id === 'spear' && fitted(ship,'siphon')) ship.wake = Math.max(0,ship.wake-7);
     if (id === 'spear' && ship.mate==='holt') ship.hull=Math.min(maxHull(ship),ship.hull+2);
     if (id === 'spear' && b.intent && lanes(b)[2]===b.weak) b.interrupted=true;
+    if (id==='spear' && b.kind==='leviathan' && b.phase===1 && lanes(b)[2]===b.weak) b.pierced=true;
     if (id==='spear' && fitted(ship,'graft') && lanes(b)[2]===b.weak) {
       ship.hull=Math.min(maxHull(ship),ship.hull+4);
       ship.wake=Math.max(0,ship.wake-8);
@@ -265,17 +291,19 @@ export function issue(ship, id) {
       ship.damage.fill(false);
       ship.hull = Math.min(maxHull(ship), ship.hull + repairValue(ship));
     }
-    if (['chain','guns','mortar','relic','echo'].includes(id)) {
+    if (powderOrders.includes(id)) {
       const roll = hashInts(b.seed, b.round, ++b.shots);
-      ship.wake += Math.max(3, (['chain','echo','relic'].includes(id) ? 12 + roll % 10 : 27 + roll % 19)
-        + (b.rough ? 6 : 0) - (ship.upgrade === 'felt' ? 7 : (ship.ranks?.felt ?? 0)*2)
-        - (ship.mate==='fenn'?8:0) - 2*colours(ship,0));
+      ship.wake += noiseOf(ship,id,roll);
       if (id === 'chain') b.targets = [];
     }
     if (order.hit || id === 'echo') {
       if (order.hit) {
         b.hp = Math.max(0, b.hp - order.hit);
         report.text += ' · ' + order.hit + ' damage';
+        if (submerged(b)) {
+          b.targets=[];
+          b.interrupted=true;
+        }
       }
       // The deep can steal even a killing blow.
       if (ship.wake >= 100 && b.kind === 'leviathan') {

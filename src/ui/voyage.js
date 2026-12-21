@@ -1,4 +1,4 @@
-import { intentOf, intentText, phaseNames } from '../systems/navalIntents.js';
+import { intentOf, intentText, phaseName, heart } from '../systems/navalIntents.js';
 import { capacity, crewOf } from '../data/shipyard.js';
 import { SEAS } from '../data/archipelago.js';
 import { legendFoe } from '../data/legends.js';
@@ -92,8 +92,8 @@ function mapInset(world, s) {
   </svg>${plotting ? "Gold · direct &nbsp; / &nbsp; Coral · flank" : (path.length-1)+" hexes"}</div>`;
 }
 
-const button = o => `<button data-order="${o.id}" ${o.disabled ? 'disabled' : ''}>
-  <strong>${o.label}</strong>${o.cost ? '<b aria-label="'+o.cost+' crew">'+o.cost+'</b>' : ''}
+const button = o => `<button data-order="${o.id}" ${o.disabled ? 'disabled' : ''} ${o.risk?'class="at-risk"':''}>
+  <strong>${o.risk?'! ':''}${o.label}</strong>${o.cost ? '<b aria-label="'+o.cost+' crew">'+o.cost+'</b>' : ''}
   <small>${o.hint}</small></button>`;
 
 export function openVoyage(world, storage, sfx, ambience, options=null) {
@@ -115,10 +115,10 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     <footer><div class="sea-context"></div><p role="status"></p><div class="sea-orders"></div></footer>
     <section hidden><h2>${options?'Captain’s orders':'Skiff orders'}</h2>
       ${options ? '<p>Cast off from a dock. Tap a destination or choose Islands to plot a course. Each press sails one leg. After breaking a blockade, go ashore, open Island and walk to a sentry. Return to Island to fight with your deck. Beat both sentries and the final guard to secure a repair dock.</p><p>Unload cargo for silver to buy hulls, upgrade systems and fit equipment. Secure four islands per sea, take the marked fortress and challenge its guardian from the dock. Use Log for export, rescue or the short skiff trial.</p>' : '<p>Bring the Sunken Crown back to Lantern Isle. Each landfall gives you a choice between treasure and repairs. Only cargo brought home scores.</p>'}
-      <p>Spend four crew per round. Shift or turn to line up the bow with the gold diamond for a double hit. Broadside hits each overlapping lane. Each weapon fires once a round.</p>
+      <p>Spend your crew each round. Shift or turn to line up the bow with the gold diamond for a stronger hit. Broadside hits each overlapping lane. Each weapon fires once a round.</p>
       <p>Red lanes strike when you end the round. Brace absorbs three damage, starting at the helm. A snared helm doubles shift costs. Flooding shuts down guns and costs one hull each round. A broken bow stops harpoons.</p>
       <p>Tap a damaged station to mend it for one crew. Damage control clears all faults and restores two hull. Chain shot cancels the enemy salvo. Break off with four crew to escape empty-handed.</p>
-      ${options?'<p>Striped amber lanes carry a special attack through your guard. Slide clear, or hit the gold diamond with a harpoon to break the manoeuvre. Chain shot and fog stop only red fire. Bosses change formation at two thirds and one third health.</p><p>Play up to two fitting cards each round. Scroll the gold row to see more. Each charge lasts for this fight. Choose a first mate and hone or cut cards under Crew at a secure dock.</p>':''}
+      ${options?'<p>Amber lanes carry a special attack through your guard. Slide clear, or hit the gold diamond with a harpoon to break the manoeuvre. Chain shot and fog stop only red fire. Guardians change formation at two thirds and one third health.</p><p>The Leviathan dives after each quarter of its health. Use the pause to repair before ending your round. In the last stage, aim for the heart. Orders marked ! can cost 10 hull against the Leviathan or trigger a breach in other battles.</p><p>Play up to two fitting cards each round. Scroll the gold row to see more. Charges refill each fight. Choose a first mate and hone or cut cards under Crew at a secure dock.</p>':''}
       <p>Powder stirs the Wake. At Close, expect pursuit. Another blast may call the Leviathan, even on a killing blow. Storms and deep water carry sound farther.</p>
       <button data-help>Back aboard</button></section>`;
   document.body.append(dialog);
@@ -146,7 +146,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
       if (!b) return;
     }
     const foe = fighting ? FOES[b.kind] : null;
-    const subtitle = fighting ? 'Round '+b.round+' · '+(b.boss?phaseNames[b.phase??0]:foe.attack)+' · ◆ '+foe.weak
+    const subtitle = fighting ? 'Round '+b.round+' · '+(b.boss?phaseName(b):foe.attack)+' · ◆ '+(heart(b)?'Heart':foe.weak)
       : 'The Shattered Coast · '+(s.storm ? 'Squall' : 'Fair wind');
     get('.sea-sky').innerHTML = `<small>${subtitle}</small><h2>${heading(world,s)}</h2>`+
       (['walk','passage','route'].includes(s.phase) ? mapInset(world,s) : '');
@@ -160,7 +160,10 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
         : `<strong>Voyage ${s.trip}</strong><span>Banked ${s.bank} · Crowns ${s.victories}</span>`;
     get('[role=status]').textContent = s.note;
     if (fighting) {
-      const warning = stage === 'Close' ? 'Powder risks a breach' : stage === 'Stirred' ? 'Something stirs below' : '';
+      let warning = stage==='Calm' ? '' : 'Something stirs below';
+      if (!panel && stage==='Close') warning='Powder risks a breach';
+      if (menu.some(o=>o.risk)) warning=b.kind==='leviathan'
+        ? (s.hull<=10?'! May sink you · −10 hull':'! Shots risk −10 hull') : '! Shots risk a breach';
       if (warning) get('[role=status]').insertAdjacentHTML('beforeend','<b class="sea-warning">'+warning+'</b>');
       if (intentText(b)) get('[role=status]').insertAdjacentHTML('beforeend','<b class="sea-intent">'+intentText(b)+'</b>');
     }
