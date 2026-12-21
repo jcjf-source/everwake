@@ -88,14 +88,14 @@ function landingFor(island) {
   return Object.freeze({ land: Object.freeze(beach), water: Object.freeze(hex(beach.q + 1, beach.r)) });
 }
 
-export function createReachWorld(seed, radius = DROWNED_REACH.radius) {
+export function createReachWorld(seed, radius = DROWNED_REACH.radius, specs = ISLANDS) {
   const grid = createHexGrid(radius);
   const seedNumber = seedToNumber(seed);
   const noise = createNoise2D(seedNumber);
   const roll = (h, salt) => hashInts(seedNumber, h.q, h.r, salt);
   const span = 2 * radius + 1;
   const indexOf = h => grid.has(h) ? (h.r + radius) * span + h.q + radius : -1;
-  const islands = ISLANDS.map(spec => growIsland(spec, seedNumber, noise));
+  const islands = specs.map(spec => growIsland(spec, seedNumber, noise));
   const islandByHex = new Map();
   for (const island of islands) {
     island.landing = landingFor(island);
