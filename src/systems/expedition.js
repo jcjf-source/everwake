@@ -93,7 +93,7 @@ export function terrainSightOf(game, at = game?.player?.position) {
 }
 
 /** The player's sight radius: base plus Cartographer, Wayfinder, and terrain vantage/cover, then weather. */
-export const sightRadiusOf = (game) => weatheredSight(
+export const sightRadiusOf = (game) => game.world?.shipping?.mastSight?.(game.ship) ?? weatheredSight(
   game,
   Math.max(MIN_SIGHT, SIGHT_RADIUS + effectsOf(game).sight + (giftOf(game.player?.background).sight ?? 0) + terrainSightOf(game)),
 );

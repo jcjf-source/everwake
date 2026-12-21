@@ -88,12 +88,12 @@ export function seaPath(w,s,dest) {
 
 /** The actual portion of the course that an order can cover. Never
  * sail past a mooring or contact that the chart says will interrupt. */
-export function nextLeg(w,s,path) {
+export function nextLeg(w,s,path,limit=rangeOf(s)) {
   if (!path?.length) return [];
   const threats=availableMarks(w,s).filter(m=>m.type==='guard'||m.type==='hunt');
   const steps=[];
   let wake=s.wake;
-  for(const at of path.slice(1,1+rangeOf(s))) {
+  for(const at of path.slice(1,1+limit)) {
     const i=steps.length+1;
     const weather=weatherStep(w,s,at,s.miles+i,wake);
     wake=weather.wake;

@@ -97,11 +97,12 @@ export function restoreZone(data, seed, id, progress, opts = {}) {
     ?? leadsProblem(progress, zoneProgress, world)
     ?? scriptProblem(progress, zoneProgress, world);
   if (problem) return fail(problem);
-  if (!isInt(data.sight, 0, MAX_FLAT_SIGHT + (world.maxVantage ?? 2))) return fail('sight radius is impossible');
   const position = data.position;
   const ground = groundOf({ world, progress });
   if (!isHex(position) || !ground.has(position)) return fail('player stands where they cannot');
   if (data.ship !== undefined && !world.shipping?.fleetFits(data.ship,world,position)) return fail('invalid ship or mooring');
+  const maxSight=Math.max(MAX_FLAT_SIGHT + (world.maxVantage ?? 2), world.shipping?.mastSight?.(data.ship) ?? 0);
+  if (!isInt(data.sight, 0, maxSight)) return fail('sight radius is impossible');
   if (!ground.isWalkable(position) && data.ship?.shore !== null) return fail('player stands where they cannot');
   if (enemies.enemies.at(position)) return fail('an enemy stands on the player');
   const state = {

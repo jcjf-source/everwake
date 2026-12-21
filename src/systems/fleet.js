@@ -1,5 +1,5 @@
-/** The long campaign. A single checked turn can sail one leg. Stop at the
- * first contact, and resolve combat orders one by one just like the skiff. */
+/** The long campaign. The overworld takes one checked step at a time.
+ * A whole leg in simulation uses the same checks for each crossed hex. */
 import { hashInts } from '../core/rng.js';
 import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
 import { capacity, fitted, PARTS, HULLS, hullOf } from '../data/shipyard.js';
@@ -114,9 +114,12 @@ export function fleetOrders(game) {
 
 export function fleetCheck(game,a) {
   if (!game.world.chart || game.battle || game.scene) return false;
-  if (a.id==='sail') {
+  if (a.id==='sail' || a.id==='sailStep') {
     const s=game.ship;
-    return !!s && !s.shore && !s.battle && !s.dive && (seaPath(game.world,s,a.to)?.length ?? 0)>1;
+    if (!s || s.shore || s.battle || s.dive) return false;
+    if (a.id==='sail') return (seaPath(game.world,s,a.to)?.length ?? 0)>1;
+    const water=h=>Number.isInteger(h?.q) && Number.isInteger(h.r) && game.world.isSailable(h);
+    return water(a.to) && hexDistance(s.at,a.to)===1 && (a.destination==null || water(a.destination));
   }
   return fleetOrders(game).some(o=>o.id===a.id && !o.disabled);
 }
@@ -233,10 +236,10 @@ function refuelAfterBoss(game) {
   game.ship.note=text;
 }
 
-function sail(game,to) {
+function sail(game,to,step=null) {
   const {world:w,ship:s}=game;
   s.course={q:to.q,r:to.r};
-  const leg=nextLeg(w,s,seaPath(w,s,to));
+  const leg=nextLeg(w,s,step?[s.at,step]:seaPath(w,s,to));
   for (const {at,storm,wake,contact,chase,stop:p} of leg) {
     const dx=at.q-s.at.q+(at.r-s.at.r)/2;
     s.heading=dx<0 ? -1 : 1;
@@ -337,6 +340,7 @@ export function fleetApply(game,a) {
     pilotCommand(s,id);
   } else if (id==='abandon' || /^(prow|carve)\./.test(id)) pilotCommand(s,id);
   else if (id==='sail') sail(game,a.to);
+  else if (id==='sailStep') sail(game,a.destination??a.to,a.to);
   else if (id==='rig') {
     s.quiet=!s.quiet;
     s.note=s.quiet?'Running quiet. Shorter legs lose Wake, skirt patrols and favour fair weather.':'Full sail. Direct course, full range.';
@@ -346,7 +350,7 @@ export function fleetApply(game,a) {
     s.shore=null;
     s.trip++;
     s.crossing=0;
-    s.note='Select any sea hex or island on the chart, then sail.';
+    s.note='Tap nearby water to move. Tap farther away twice to sail. Tap an island to find its landing.';
   } else if (id==='land') {
     const place=shipHere(w,s);
     relocate(game,place.id);
@@ -417,6 +421,6 @@ export function fleetApply(game,a) {
     } else engageAt(game,m);
   } else if (/^(mate|hone|cut)\./.test(id)) crewCommand(game,id);
   else if (id!=='commission') refit(s,id);
-  if (!s.battle && !s.raid && !s.dive && id!=='sail') record(s);
+  if (!s.battle && !s.raid && !s.dive && id!=='sail' && id!=='sailStep') record(s);
   return {events};
 }
