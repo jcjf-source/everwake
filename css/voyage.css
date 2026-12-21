@@ -44,6 +44,10 @@
   border: 1px solid #c9ac7399; background: #051723b5; padding: 6px; color: var(--gold);
 }
 .sea-inset svg { display: block; width: 100%; height: calc(100% - 22px); }
+#voyage[data-phase=route] .sea-inset {
+  width: min(91%,730px); height: 73%; inset: auto 0 3%; margin: auto;
+  background: radial-gradient(ellipse,#153e49f5,#061621ed);
+}
 .sea-deck {
   position: absolute; inset: auto 0 0; width: min(100%,1080px); margin: auto;
   display: grid; grid-template-columns: repeat(7,1fr); text-align: center;

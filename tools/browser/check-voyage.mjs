@@ -36,6 +36,8 @@ try {
   await click('oak');
   await shot('plot');
   await click('gulls');
+  await shot('course');
+  await click('direct');
   await shot('passage');
   await click('quiet');
   await shot('fight');
@@ -65,7 +67,7 @@ try {
   assert.equal(await phase(),'report');
   assert.match(await status(),/Banked 6/);
   await click('again');
-  for (const id of ['barb','crown','wreck']) await click(id);
+  for (const id of ['barb','crown','flank','wreck']) await click(id);
   await shot('kraken');
   assert.equal(await phase(),'battle');
   assert.deepEqual(s.logs.filter(l=>/^(EXC|error|LOG error)/.test(l)),[]);

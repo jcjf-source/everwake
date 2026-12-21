@@ -1,5 +1,6 @@
 import { hashInts } from '../core/rng.js';
 import { findPath } from '../world/pathfinding.js';
+import { hexDistance, hexRing } from '../world/hex.js';
 import { engage, FOES, issue, maxHull, orders } from './naval.js';
 
 export const PORTS = {
@@ -20,7 +21,7 @@ export function launch() {
   return {
     phase: 'dock', port: 'harbour', hull: 18, damage: [false, false, false], cargo: 0,
     bank: 0, wake: 0, upgrade: null, trip: 1, cleared: [], crown: false, victories: 0,
-    dest: null, foot: null, looted: false, storm: false, battle: null,
+    dest: null, foot: null, looted: false, storm: false, battle: null, track: null, sheltered: false,
     note: 'The shipwright has one fitting ready. Choose it before you sail.',
   };
 }
@@ -29,6 +30,26 @@ export const island = (world, id) => world.islands.find(i => i.id === id);
 export function course(world, from, to) {
   const berth = id => island(world, id).landing.water;
   return findPath(berth(from), berth(to), { costOf: h => world.isSailable(h) ? 1 : Infinity }).path;
+}
+
+// A longer approach via the nearest sheltered water off the direct track.
+// A* still has to clear every headland and reef on both legs.
+export function approaches(world,s) {
+  const direct = course(world,s.port,s.dest);
+  const halfway = direct[Math.floor(direct.length/2)];
+  const distance = h => Math.min(...direct.map(p => hexDistance(p,h)));
+  const lee = hexRing(halfway,6)
+    .filter(h => world.isSailable(h) && distance(h) >= 4)
+    .sort((a,b) => shelter(b)-shelter(a))[0];
+  function shelter(h) {
+    const water = world.tileAt(h).sea;
+    return (water === 'coastal' ? 20 : water === 'kelp' ? 15 : water === 'open' ? 5 : 0) + distance(h);
+  }
+  if (!lee) return { direct };
+  const opts = { costOf: h => world.isSailable(h) ? 1 : Infinity };
+  const first = findPath(direct[0],lee,opts).path;
+  const second = findPath(lee,direct.at(-1),opts).path;
+  return { direct, flank: first && second ? first.slice(0,-1).concat(second) : null };
 }
 
 export function hike(world, s) {
@@ -50,10 +71,15 @@ export function voyageOrders(world, s) {
       if (s.port !== 'harbour') ports.push(home());
       return ports;
     }
+    case 'route': {
+      const { direct, flank } = approaches(world,s);
+      const options = [choice('direct','Run downwind',(direct.length-1)+' hexes · Quiet')];
+      if (flank) options.push(choice('flank','Flank the quarry',(flank.length-1)+' hexes · Loud'));
+      return [...options, choice('back','Replot','Choose another port')];
+    }
     case 'passage': return [
       choice('quiet', s.storm ? 'Reef sails' : 'Slip past', 'Quiet approach'),
       choice('wreck', 'Salvage wreck', '+2 cargo · Loud' + (s.storm ? ' · −2 hull' : ''), s.storm && s.hull <= 2),
-      choice('back', 'Replot', 'Choose another port'),
     ];
     case 'battle': return orders(s);
     case 'shore': return [
@@ -88,7 +114,8 @@ function dock(s, reason) {
 }
 
 function sail(world, s, dest, salvage) {
-  const path = course(world, s.port, dest);
+  const returning = dest === 'harbour';
+  const path = returning ? course(world,s.port,dest) : s.track;
   const mid = path[Math.floor(path.length / 2)];
   const deep = world.tileAt(mid).sea === 'deep';
   const seed = hashInts(world.seedNumber, mid.q, mid.r, s.trip);
@@ -99,10 +126,14 @@ function sail(world, s, dest, salvage) {
     s.wake += 16 + seed % 10;
   }
   s.wake = Math.min(99, s.wake + Math.ceil(path.length / 4));
-  if (dest === 'harbour' && !danger(s)) return dock(s, 'home');
+  if (returning && !danger(s)) return dock(s, 'home');
   s.phase = 'battle';
   s.battle = engage(dest === 'harbour' ? 'reef' : PORTS[dest][0], seed, deep || s.storm);
-  s.note = dest === 'harbour' ? 'Something followed your Wake home.' : 'Red lanes strike at round end. Line up the bow with the gold mark.';
+  if (s.sheltered && !returning) s.battle.targets = [];
+  s.note = returning ? 'Something followed your Wake home.'
+    : s.sheltered ? 'You have the wind. They cannot strike this round.'
+    : 'Red lanes strike at round end. Line up the bow with the gold mark.';
+  s.track = null;
 }
 
 export function command(world, s, id) {
@@ -139,8 +170,14 @@ export function command(world, s, id) {
     s.note = 'Press on or bank the haul. A close Wake draws hunters on the return.';
   } else if (s.phase === 'chart') {
     s.dest = id;
-    s.phase = 'passage';
+    s.phase = 'route';
     s.storm = danger(s) || ['tide', 'bell', 'crown'].includes(id);
+    s.note = 'Run straight in or beat around the flank. Flanking stirs the Wake but gives you a free opening round.';
+  } else if (s.phase === 'route') {
+    s.phase = 'passage';
+    s.track = approaches(world,s)[id];
+    s.sheltered = id === 'flank';
+    if (s.sheltered) s.wake = Math.min(99,s.wake + 12 + hashInts(world.seedNumber,s.trip,s.track.length)%9);
     s.note = s.storm ? 'A wreck pitches in the squall. Powder carries farther in this weather.'
       : 'A merchant wreck drifts across the channel. Her hold lies open.';
   } else if (s.phase === 'passage') {

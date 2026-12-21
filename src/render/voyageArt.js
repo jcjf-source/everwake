@@ -121,6 +121,19 @@ export function wash(c,t,speed) {
   }
 }
 
+export function wreckArt(c,t) {
+  c.rotate(.25+.07*sin(t));
+  paint(c,'M-64 0 L-77 -48 L-42 -39 L-36 -23 L44 -20 L56 -10 L41 -9 L55 -3 L40 7Z',ink,'#9c6743',3);
+  paint(c,'M-10 -5 L-26 -96 M-43 -77 L23 -89',null,ink,6);
+  paint(c,'M-34 -78 L15 -86 L19 -41 L8 -48 L4 -37 L-5 -60 L-8 -35 L-24 -52Z','#7f664b',ink);
+  paint(c,'M-63 -39 L-24 -90 L44 -15',null,ink,1.4);
+  for (let i=0;i<4;i++) {
+    c.fillStyle = '#ffbe6b';
+    c.fillRect(-59+i*12,-17,4,4);
+  }
+  wash(c,t,0);
+}
+
 export function cliffs(c,w,y,t,storm,offshore) {
   for (const side of [1,-1]) {
     c.save();

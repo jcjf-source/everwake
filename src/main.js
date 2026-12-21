@@ -2545,7 +2545,7 @@ async function boot() {
         // option; the action is still validated by the turn pipeline.
         if (canSail()) {
           if (index === 0) {
-            reachAccess().voyage(world, qualityStorage, sfx);
+            reachAccess().voyage(world, qualityStorage, sfx, ambience);
             return;
           }
           index--;

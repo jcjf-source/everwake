@@ -1,5 +1,5 @@
 import { createSea, HORIZON, buoyancy } from './voyageSea.js';
-import { shipArt, monsterArt, wash, cliffs } from './voyageArt.js';
+import { shipArt, monsterArt, wash, cliffs, wreckArt } from './voyageArt.js';
 import { LANES, lanes } from '../systems/naval.js';
 
 const { sin, cos, PI } = Math;
@@ -77,7 +77,8 @@ export function voyageView(water, art, s) {
     const storm = s.storm ? 1 : dark;
     const power = .82+storm*.61;
     const step = Math.min(w,1080,h*1.84)/LANES;
-    stage.querySelector('.sea-deck').style.width = (step*LANES)+'px';
+    const deck = stage.querySelector('.sea-deck');
+    if (deck.style.width !== (step*LANES)+'px') deck.style.width = (step*LANES)+'px';
     const x = i => w*.5+(i-3)*step;
     const age = fx ? (now-fx.at)/1000 : 10;
     const active = b && !b.breach;
@@ -117,6 +118,15 @@ export function voyageView(water, art, s) {
       if (kind && !['corsair','ghost'].includes(kind)) monsterArt(c,t,kind);
       else shipArt(c,t,kind,!kind && s.hull < 9);
       wash(c,t,pace);
+      c.restore();
+    }
+    if (sailing) {
+      c.save();
+      const px = w*(.63+.055*cos(t*.32));
+      c.translate(px,keel(px,.425).y);
+      const size = Math.min(w/860,h/490);
+      c.scale(size,size);
+      wreckArt(c,t);
       c.restore();
     }
     if (active) {

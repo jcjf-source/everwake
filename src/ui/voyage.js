@@ -1,13 +1,13 @@
 import { voyageView } from '../render/voyageView.js';
-import { launch, command, voyageOrders, island, course, hike, PORTS } from '../systems/voyage.js';
+import { launch, command, voyageOrders, island, approaches, hike, PORTS } from '../systems/voyage.js';
 import { STATIONS, DAMAGE, FOES, incoming, lanes, wakeWord, maxHull } from '../systems/naval.js';
-import { hexToPixel, hexCorners, hexesInRange } from '../world/hex.js';
+import { hexToPixel, hexCorners, hexesInRange, hexKey } from '../world/hex.js';
 
 const memory = new Map();
 const sounds = {
   guns: 'heavy', spear: 'strike', guard: 'block', chain: 'shatter', repair: 'craft',
   left: 'stepWet', right: 'stepWet', turn: 'dodge', take: 'relic', walk: 'stepSoft',
-  wreck: 'gather', land: 'arrive', dive: 'roar', cut: 'flee', harbour: 'home',
+  wreck: 'gather', land: 'arrive', dive: 'roar', cut: 'flee', harbour: 'home', direct: 'setOut', flank: 'setOut',
 };
 
 // Replay validated choices instead of trusting saved combat stats or markup.
@@ -26,7 +26,8 @@ function heading(world, s) {
   switch (s.phase) {
     case 'dock': return 'Outfit the skiff';
     case 'chart': return 'Plot a course';
-    case 'passage': return 'Bound for ' + island(world, s.dest).name;
+    case 'passage': return 'A wreck adrift';
+    case 'route': return 'Bound for ' + island(world, s.dest).name;
     case 'shore': return island(world, s.port).name;
     case 'walk': return PORTS[s.port][1];
     case 'report': return s.crown ? 'Crown recovered' : 'Lantern Isle';
@@ -52,35 +53,44 @@ function deck(s) {
 
 function mapInset(world, s) {
   const land = s.phase === 'walk';
-  const path = land ? hike(world,s) : course(world,s.port,s.dest);
+  const plotting = s.phase === 'route';
+  const { direct, flank } = plotting ? approaches(world,s) : {};
+  const path = land ? hike(world,s) : direct ?? s.track;
   const point = h => hexToPixel(h, 1);
-  const cells = land ? hexesInRange(island(world,s.port).centre,14).filter(h => world.tileAt(h)?.island === s.port) : [];
-  const points = path.concat(cells).map(point);
+  const tracks = path.concat(flank ?? []);
+  const near = land ? hexesInRange(island(world,s.port).centre,14)
+    : [...new Map(tracks.flatMap(h => hexesInRange(h,6)).map(h=>[hexKey(h),h])).values()];
+  const cells = near.filter(h => {
+    const tile = world.tileAt(h);
+    return land ? tile?.island === s.port : tile?.island || ['reef','kelp'].includes(tile?.sea);
+  });
+  const points = tracks.concat(cells).map(point);
   const xs = points.map(p => p.x), ys = points.map(p => p.y);
   const x = Math.min(...xs)-3, y = Math.min(...ys)-3;
   const width = Math.max(...xs)-x+3, height = Math.max(...ys)-y+3;
-  const r = Math.max(width,height)*.033;
+  const r = Math.max(width,height)*.024;
   const xy = p => p.x+','+p.y;
-  const from = point(path[0]), to = point(path.at(-1));
+  const from = point(path[s.phase === "passage" ? Math.floor(path.length/2) : 0]), to = point(path.at(-1));
   return `<div class="sea-inset"><svg viewBox="${x} ${y} ${width} ${height}">
     ${cells.map(h => {
       const p = point(h);
-      const color = { sand:'#b99b65', forest:'#416d60', hills:'#807962' }[world.tileAt(h).terrain] ?? '#6b8069';
+      const color = { sand:'#b99b65', forest:'#416d60', hills:'#807962', reef:'#c17d68', kelp:'#246165' }[world.tileAt(h).sea ?? world.tileAt(h).terrain] ?? '#6b8069';
       return '<polygon fill="'+color+'" points="'+hexCorners(p.x,p.y,.96).map(xy).join(' ')+'"/>';
     }).join('')}
+    ${flank ? `<polyline fill="none" stroke="#ff946d" stroke-width="${r*.55}" stroke-dasharray="1.1 .6" points="${flank.map(h=>xy(point(h))).join(' ')}"/>` : ''}
     <polyline fill="none" stroke="#ffd895" stroke-width="${r*.5}" points="${path.map(h=>xy(point(h))).join(' ')}"/>
     <circle cx="${from.x}" cy="${from.y}" r="${r}" fill="white"/>
     <circle cx="${to.x}" cy="${to.y}" r="${r}" fill="#ffb959"/>
-  </svg>${path.length-1} hexes</div>`;
+  </svg>${plotting ? "Gold · direct &nbsp; / &nbsp; Coral · flank" : (path.length-1)+" hexes"}</div>`;
 }
 
 const button = o => `<button data-order="${o.id}" ${o.disabled ? 'disabled' : ''}>
   <strong>${o.label}</strong>${o.cost ? '<b aria-label="'+o.cost+' crew">'+o.cost+'</b>' : ''}
   <small>${o.hint}</small></button>`;
 
-export function openVoyage(world, storage, sfx) {
+export function openVoyage(world, storage, sfx, ambience) {
   if (document.querySelector('dialog[open]')) return;
-  const key = 'everwake-voyage-1:' + world.seed;
+  const key = 'everwake-voyage-2:' + world.seed;
   const { ship: s, log } = restore(world,storage,key);
   const dialog = document.createElement('dialog');
   dialog.id = 'voyage';
@@ -110,6 +120,7 @@ export function openVoyage(world, storage, sfx) {
     const b = s.battle;
     const fighting = b && !b.breach;
     dialog.dataset.phase = s.phase;
+    ambience.set({ weather: s.storm || s.wake >= 70 ? 'storm' : 'coast' });
     const stage = wakeWord(s.wake);
     get('.sea-stats').innerHTML = `<span>Hull <b>${s.hull}/${maxHull(s)}</b></span>
       <span>Cargo <b>${s.cargo}</b></span><span class="${s.wake >= 70 ? 'alert' : ''}">Wake <b>${stage}</b></span>`;
@@ -117,7 +128,7 @@ export function openVoyage(world, storage, sfx) {
     const subtitle = fighting ? 'Round '+b.round+' · '+foe.attack+' · ◆ '+foe.weak
       : 'The Shattered Coast · '+(s.storm ? 'Squall' : 'Fair wind');
     get('.sea-sky').innerHTML = `<small>${subtitle}</small><h2>${heading(world,s)}</h2>`+
-      (['walk','passage'].includes(s.phase) ? mapInset(world,s) : '');
+      (['walk','passage','route'].includes(s.phase) ? mapInset(world,s) : '');
     get('.sea-deck').innerHTML = fighting ? deck(s) : '';
     const menu = voyageOrders(world,s).filter(o=>!o.id.startsWith('fix'));
     const { loss, flood } = fighting ? incoming(s) : {};
@@ -153,5 +164,5 @@ export function openVoyage(world, storage, sfx) {
     show();
     if (e.detail === 0) get('button[data-order="'+id+'"]:enabled')?.focus();
   });
-  dialog.addEventListener('close',() => { view.close(); dialog.remove(); }, { once:true });
+  dialog.addEventListener('close',() => { ambience.set({weather:'coast'}); view.close(); dialog.remove(); }, { once:true });
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createReachWorld } from '../src/world/reach.js';
-import { command, course, hike, launch, voyageOrders } from '../src/systems/voyage.js';
+import { approaches, command, course, hike, launch, voyageOrders } from '../src/systems/voyage.js';
 import { hexDistance } from '../src/world/hex.js';
 import { plan } from '../tools/sim/naval.mjs';
 
@@ -30,7 +30,7 @@ test('routes use navigable water between every pair of moorings and reach all si
 test('skiff to shore, salvage, return, bank cargo and replay without leaking trip state', () => {
   const s = launch();
   assert.equal(command(w, s, 'guns'), null);
-  act(s, 'barb', 'gulls', 'wreck');
+  act(s, 'barb', 'gulls', 'direct', 'wreck');
   assert.equal(s.cargo, 2);
   s.battle.hp = 1;
   act(s, 'guns', 'land', 'walk', 'take', 'walk');
@@ -47,9 +47,24 @@ test('skiff to shore, salvage, return, bank cargo and replay without leaking tri
   assert.deepEqual(s, { ...launch(), bank: s.bank, trip: 2 });
 });
 
+test('flanking takes a real detour and silences the first salvo only', () => {
+  const s = launch();
+  act(s,'oak','crown');
+  const { direct, flank } = approaches(w,s);
+  assert.notDeepEqual(flank,direct);
+  assert.ok(flank.every((h,i) => w.isSailable(h) && (!i || hexDistance(h,flank[i-1]) === 1)));
+  act(s,'flank');
+  assert.ok(s.wake > 0);
+  assert.deepEqual(s.track,flank);
+  act(s,'quiet');
+  assert.deepEqual(s.battle.targets,[]);
+  act(s,'end');
+  assert.ok(s.battle.targets.length);
+});
+
 test('a close Wake draws pursuit, ditching cargo forfeits the crown, surviving with it wins', () => {
   const s = launch();
-  act(s, 'oak', 'crown', 'quiet');
+  act(s, 'oak', 'crown', 'direct', 'quiet');
   s.battle.hp = 1;
   act(s, 'guns', 'land', 'walk', 'take', 'walk');
   s.wake = 98;
@@ -78,7 +93,7 @@ test('a complete crown voyage is winnable through normal commands and replayable
       }
     }
   }
-  ['oak','crown','quiet'].forEach(play);
+  ['oak','crown','direct','quiet'].forEach(play);
   fight();
   assert.equal(s.phase,'shore');
   ['land','walk','take','walk','harbour'].forEach(play);
