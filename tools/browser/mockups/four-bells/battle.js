@@ -77,7 +77,7 @@ export function plot(state,order,rig) {
     const c=e.cmd;
     if(!e.error && c) {
       if(c.power && foe>0) {
-        const shot=aim(e.at,e.target,e.id,c,bonus);
+        const shot=aim(e.at,e.target,c,bonus);
         e.shot=shot;
         e.dealt=Math.min(foe,shot.damage);
         foe-=e.dealt;

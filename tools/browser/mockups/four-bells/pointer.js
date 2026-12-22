@@ -11,7 +11,7 @@ export function gestures(actions) {
     drag?.ghost?.remove();
     drag?.source?.classList.remove('in-flight');
     drag?.target?.classList.remove('drop');
-    host.classList.remove('dragging');
+    host.classList.remove('dragging','card-lifted');
     drag=null;
   }
   host.addEventListener('pointerdown',e=>{
@@ -36,6 +36,7 @@ export function gestures(actions) {
         const ghost=document.createElement('div');
         ghost.className='ghost';
         if(drag.source.dataset.card) {
+          host.classList.add('card-lifted');
           ghost.classList.add('card-drag');
           ghost.append(drag.source.firstElementChild.cloneNode(true));
           drag.source.classList.add('in-flight');
@@ -47,12 +48,14 @@ export function gestures(actions) {
     }
     if(drag.steer) {actions.steer(x,y);return;}
     drag.ghost.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-125%)';
-    const dest=document.elementFromPoint(x,y)?.closest('[data-index],[data-bell]');
+    const isCard=!!drag.source.dataset.card;
+    const selector=isCard?'[data-index],[data-bell],[data-action]':'[data-index],[data-bell],#hand';
+    const dest=document.elementFromPoint(x,y)?.closest(selector);
     if(dest!==drag.target) {
       drag.target?.classList.remove('drop');
       drag.target=dest;
       dest?.classList.add('drop');
-      if(dest && drag.source.dataset.card) actions.peek(drag.source,0,+(dest.dataset.index??dest.dataset.bell));
+      if(dest && isCard && !dest.dataset.action) actions.peek(drag.source,0,+(dest.dataset.index??dest.dataset.bell));
       else actions.clearPeek();
     }
   });
@@ -63,7 +66,8 @@ export function gestures(actions) {
       const t=drag.target.dataset;
       const i=Number(t.index??t.bell);
       const src=drag.source.dataset;
-      if(src.card) actions.face(src.card,i);
+      if(src.card) actions.face(src.card,i,t.action??'');
+      else if(drag.target.id==='hand') actions.recall(+src.slot);
       else actions.swap(+src.slot,i);
     }
     cleanup();

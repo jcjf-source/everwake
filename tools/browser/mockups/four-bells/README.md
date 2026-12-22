@@ -6,9 +6,9 @@ Run `npm start` and open [Four Bells](http://localhost:8080/tools/browser/mockup
 
 ## Take the first pass
 
-Play **Pump out**, **Hard port** and **Broadside**. The first card fixes your flooded guns, the second turns your ship and the third takes both remaining sailors. Click **Sail four bells** to see both ships move. Try dragging Broadside ahead of Hard port to change the firing angle. **Example** can also line up a pass using your current hand.
+Play **Pump out**, **Hard port** and **Broadside**. The first card fixes your flooded guns, the second turns your ship and the third takes both remaining sailors. Click **Sail four bells** to see both ships move. Try dragging Broadside ahead of Hard port to change the firing angle. **Example** can also line up a pass using your current hand. When no shot connects, it can hold a card and steer towards the corsair.
 
-Each card has one action. The gold number is the crew cost. Hover or hold a card to see the full rules and a preview. A dashed turquoise line shows the proposed course. Click a card to use the selected bell or drag it onto a bell in the water or on the rail. Tap an order to take it back or drag it to swap. Empty bells coast. The harpoon, rudder and emergency repairs stay on board regardless of your draw.
+Each card has one action. The gold number is the crew cost. Hover or hold a card to see the full rules and a preview. A dashed turquoise line shows the proposed course. Click a card for the next open bell or drag it onto a bell in the water or on the rail. Tap an order or drag it back to your hand to recall it. Drag between bells to swap. Empty bells coast. The harpoon, rudder and emergency repairs stay on board regardless of your draw.
 
 You can switch between High and Waterline during playback, replay an exchange or rewind to change orders. Both ships carry their headings into the next pass.
 
@@ -30,7 +30,7 @@ You can switch between High and Waterline during playback, replay an exchange or
 
 ## Manage the deck
 
-- **Trade** lets you discard one unplayed card and draw a replacement once per turn. **Keep** carries one card into the next turn. Play the kept card or select **Release** to cancel.
+- **Trade** lets you discard one unplayed card and draw a replacement once per turn. Drag to the discard pile for the same trade. **Keep** carries one card into the next turn. You can also drag a card onto **Keep**. Play the kept card or select **Release** to cancel.
 - After sailing, discard everything else and draw back to five. The discard pile shuffles back in only when needed. Inspect either pile to see its cards and the entire deck. Draw order is hidden.
 - Win a duel to choose a prize or skip it. The prize joins your deck and appears in your next opening hand. Each new corsair has 6 more hull.
 - The first deal is fixed so you can compare opening plans. The reset arrow offers **Retry** for the same deal, **Shuffle** for a random hand with your current deck and **New run** for the original twelve cards. Ship refits stay fitted.

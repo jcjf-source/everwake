@@ -62,8 +62,17 @@ export function swap(o,a,b) {
   [slots[a],slots[b]]=[slots[b],slots[a]];
   return {...o,slots};
 }
+// The wheel can be inspecting an occupied bell. A click then plays on
+// the next open bell, wrapping around. Only a deliberate drop replaces.
+export function nextOpen(order,focus) {
+  for(let step=0;step<BELLS.length;step++) {
+    const i=(focus+step)%BELLS.length;
+    if(!order.slots[i]) return i;
+  }
+  return -1;
+}
 export function place(order,index,item) {
   const next=put(order,index,item);
-  const empty=[1,2,3].map(n=>(index+n)%4).find(i=>!next.slots[i]);
-  return {order:next,index,focus:empty??index};
+  const empty=nextOpen(next,index);
+  return {order:next,index,focus:empty<0?index:empty};
 }

@@ -2,7 +2,7 @@ import { handSlots, peekScale, CARD_RATIO } from '../../../../src/ui/handLayout.
 import { art } from './art.js';
 import { vignette } from './illustrations.js';
 import { kind, inHand, unplayed } from './deck.js';
-import { CREW, FAULT } from './cards.js';
+import { CREW, FAULT, nextOpen } from './cards.js';
 
 const el=id=>document.getElementById(id);
 const motion=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -76,12 +76,13 @@ export function layout() {
   root.style.setProperty('--rise',(-Math.max(.16,(scale-1)*.51)*100)+'%');
   root.style.setProperty('--cw',cw+'px');
   root.style.setProperty('--zoom',scale);
+  const left=root.getBoundingClientRect().left;
   for(const [i,b] of [...root.children].entries()) {
     const s=slots[i];
     b.style.setProperty('--x',s.x+'px');
     b.style.setProperty('--y',s.y+'px');
     b.style.setProperty('--r',s.r+'deg');
-    const x=b.parentNode.getBoundingClientRect().left+s.x,half=cw*scale/2;
+    const x=left+s.x,half=cw*scale/2;
     b.style.setProperty('--nudge',(Math.max(half+6,Math.min(innerWidth-half-6,x))-x)+'px');
   }
 }
@@ -127,17 +128,18 @@ export function renderFan(p,mode) {
     b.remove();
     old.delete(key);
   }
+  const at=nextOpen(p.order,p.focus);
+  const before=p.events[at-1]?.faults??p.state.faults;
+  const free=CREW.length-p.used;
   const enter=[];
   for(const [i,key] of held.entries()) {
     const b=old.get(key)??create(key,p);
     const c=p.kit[kind(key)];
-    const before=p.events[p.focus-1]?.faults??p.state.faults;
     if(refresh && old.has(key)) {
       b.innerHTML=face(key,p.kit);
       b.setAttribute('aria-label',c.name+' · '+c.cost+' crew · '+c.text);
     }
-    const free=CREW.length-p.used+(p.events[p.focus]?.cmd?.cost??0);
-    const issue=before.includes(c.station)?FAULT[c.station]:c.cost>free?'Short crew':'';
+    const issue=at<0?'All bells full':before.includes(c.station)?FAULT[c.station]:c.cost>free?'Short crew':'';
     b.classList.toggle('unready',!!issue && !mode);
     b.classList.toggle('stowed',p.order.keep===key);
     b.setAttribute('aria-pressed',String(p.order.keep===key));
@@ -153,10 +155,12 @@ export function renderFan(p,mode) {
   el('discardCount').textContent=deck.discard.length;
   el('drawPile').classList.toggle('empty',!deck.draw.length);
   el('discardPile').classList.toggle('empty',!deck.discard.length);
-  const top=deck.discard.at(-1);
-  if(top!==el('lastDiscard').dataset.top) {
+  el('drawPile').setAttribute('aria-label','Draw pile, '+deck.draw.length+' cards');
+  el('discardPile').setAttribute('aria-label','Discard pile, '+deck.discard.length+' cards');
+  const top=deck.discard.at(-1)??'';
+  if(refresh || top!==el('lastDiscard').dataset.top) {
     el('lastDiscard').innerHTML=top?face(top,p.kit):'';
-    el('lastDiscard').dataset.top=top??'';
+    el('lastDiscard').dataset.top=top;
   }
   el('rack').dataset.mode=mode;
   el('keep').setAttribute('aria-pressed',String(mode==='keep'||!!p.order.keep));
@@ -166,12 +170,15 @@ export function renderFan(p,mode) {
   el('trade').disabled=deck.traded || !unplayed(deck,p.order).length;
   const iron=p.kit.iron,queued=p.events.find(e=>e.id==='iron');
   el('weapon').setAttribute('aria-pressed',String(!!queued));
-  el('bolt').textContent=queued?'Recall':p.events[3].faults.includes('bow')?'Snared':iron.power+' hit · −9 Wake';
+  const snared=before.includes('bow');
+  el('weapon').classList.toggle('unready',!queued && (snared || free<iron.cost || at<0));
+  el('weapon').setAttribute('aria-label',queued?'Recall the harpoon':'Fire the harpoon once this turn for 1 crew. '+iron.text+' Shed 9 Wake.');
+  el('bolt').textContent=queued?'Recall':snared?'Snared':iron.power+' hit · −9 Wake';
   el('toolHint').hidden=!mode;
   el('toolHint').textContent=mode==='keep'?'Choose one card to carry into the next hand.':'Choose one unkept card to discard and draw again.';
-  if(newTurn || enter.length || old.size!==held.length || el('hand').childElementCount!==previous?.count) {
+  if(newTurn || enter.length || held.length!==previous?.count) {
     layout();
-    if(newTurn && deck.cycles>0 && deck.cycles!==previous?.cycles && motion()) {
+    if(deck.cycles>(previous?.cycles??0) && motion()) {
       el('drawPile').animate([{transform:'rotate(-8deg)'},{transform:'rotate(9deg)'},{transform:'none'}],{duration:375});
     }
     enter.forEach(({button,anchor},i)=>dealFrom(button,anchor.getBoundingClientRect(),i*47));

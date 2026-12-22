@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { plot, resolve, start } from '../tools/browser/mockups/four-bells/battle.js';
-import { blank, fittings, initial, patch, pick, put, swap, weapon } from '../tools/browser/mockups/four-bells/cards.js';
+import { blank, fittings, initial, nextOpen, patch, pick, place, put, swap, weapon } from '../tools/browser/mockups/four-bells/cards.js';
 import { OPENING, STARTER, SPOILS, deal, endTurn, inHand, recruit, trade, unplayed } from '../tools/browser/mockups/four-bells/deck.js';
 import { example } from '../tools/browser/mockups/four-bells/example.js';
 import { frameAt, sequence, sounds } from '../tools/browser/mockups/four-bells/playback.js';
@@ -37,6 +37,17 @@ test('one physical copy per order and one harpoon per turn',()=>{
   assert.equal(two.reason,'');
   assert.equal(two.shots.length,2);
   assert.deepEqual(two.next.deck.discard.slice(0,3),['pump','guns','guns:2']);
+});
+
+test('clicking after a swap finds the next open bell without overwriting a card',()=>{
+  const moved=swap(order([pump,port]),1,2);
+  const i=nextOpen(moved,2);
+  assert.equal(i,3);
+  const placed=place(moved,i,guns);
+  assert.deepEqual(placed.order.slots,[pump,null,port,guns]);
+  assert.equal(placed.focus,1);
+  const full=place(placed.order,placed.focus,brace);
+  assert.equal(nextOpen(full.order,0),-1);
 });
 
 test('keep, trade and preview obey the same draw and discard rules',()=>{
@@ -214,6 +225,30 @@ test('the first lethal hit holds the next shot and prevents the return volley',(
   const last=frameAt(p,seq,seq.duration);
   assert.equal(last.beat.sink,1);
   assert.equal(last.beat.done,true);
+});
+
+test('an example without a shot banks a card and sails back into range',()=>{
+  // This shuffle opens on Hard starboard with no guns. The corsair
+  // pulls away, so retaining a Broadside for the third turn matters.
+  let state=start({opening:[],seed:82383});
+  for(let pass=1;pass<=3;pass++) {
+    const plan=example(state,standard);
+    const p=plot(state,plan,standard);
+    assert.equal(p.reason,'');
+    assert.ok(p.shots.every(e=>e.shot.hits));
+    if(pass===2) {
+      assert.equal(plan.keep,'guns');
+      assert.equal(p.next.deck.hand[0],'guns');
+      const coast=plot(state,order([],0),standard);
+      assert.ok(distance(p.next.player,p.next.enemy)<distance(coast.end,coast.next.enemy));
+    }
+    if(pass===3) {
+      assert.equal(p.shots[0].item.card,'guns');
+      assert.ok(distance(p.next.player,p.next.enemy)<distance(state.player,state.enemy));
+      assert.ok(p.dealt>0);
+    }
+    state=p.next;
+  }
 });
 
 test('both loadouts have a complete replayable duel and unchanged forecasts',()=>{

@@ -56,6 +56,10 @@ async function tap(selector) {
   await s.tap(q.x,q.y,touch);
   if(touch) await s.wait(75);
 }
+async function key(key) {
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key});
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key});
+}
 async function drag(source,target) {
   const a=await locate(source),b=typeof target==='string'?await locate(target):target(a);
   if(touch) await s.touch('touchStart',[a]);
@@ -102,9 +106,16 @@ try {
   assert.match(await text('bells'),/Harpoon/);
   assert.deepEqual(await hand(),starter);
   await tap('#weapon');
+  await drag(face('brace'),'#keep');
+  assert.equal(await text('keepLabel'),'Release');
+  await tap('#keep');
   await tap('#keep');
   await tap(face('brace'));
   assert.equal(await text('keepLabel'),'Release');
+  await tap('#trade');
+  await tap(face('brace'));
+  await piles(7,0);
+  assert.match(await text('announce'),/Release/);
   await tap('#trade');
   await tap(face('charge'));
   assert.deepEqual(await hand(),['pump','port','guns','brace','slip']);
@@ -123,6 +134,11 @@ try {
   await tap('#reset');
   await tap('#retry');
   await piles(7,0);
+  await drag(face('charge'),'#discardPile');
+  await piles(6,1);
+  assert.ok((await hand()).includes('slip'));
+  await tap('#reset');
+  await tap('#retry');
   await tap('#guide');
   await tap('#got');
   await tap('#repair');
@@ -133,6 +149,12 @@ try {
   assert.match(await text('announce'),/Flooded/);
   await drag(face('pump'),at(0));
   await tap(face('port'));
+  await drag(at(1),at(0));
+  await tap(face('guns'));
+  assert.deepEqual(await hand(),['charge','brace']);
+  await drag(at(0),at(1));
+  await drag(at(2),'#hand');
+  assert.deepEqual(await hand(),['guns','charge','brace']);
   await tap(face('guns'));
   await forecast(14,3);
   assert.deepEqual(await hand(),['charge','brace']);
@@ -202,6 +224,7 @@ try {
   await tap('[data-prize="ghost"]');
   assert.equal(await text('round'),'01');
   assert.equal(await text('foe'),'52 / 52');
+  assert.equal(await text('duel'),'Duel 2');
   assert.equal((await hand())[0],'ghost');
   await piles(8,0);
   await tap(face('ghost'));
@@ -219,6 +242,23 @@ try {
 
   await screen(390,844,true);
   await enter();
+  // Number keys follow the hand as it closes up. H recalls the bow
+  // weapon without returning a card or advancing either pile.
+  await key('h');
+  await key('h');
+  for(let i=0;i<3;i++) await key('1');
+  await forecast(14,3);
+  assert.deepEqual(await hand(),['charge','brace']);
+  await key('k');
+  await key('2');
+  assert.equal(await text('keepLabel'),'Release');
+  await key('t');
+  await key('1');
+  assert.deepEqual(await hand(),['brace','slip']);
+  await piles(6,1);
+  await tap('#reset');
+  await tap('#restart');
+  await piles(7,0);
   for(let i=0;i<4;i++) await tap('#commit');
   assert.equal(await phase(),'over');
   assert.equal(await text('result'),'Lost to the Reach');
@@ -230,6 +270,10 @@ try {
   await s.touch('touchEnd',[]);
   await s.wait(125);
   assert.deepEqual(await hand(),starter);
+  await drag(face('brace'),'#keep');
+  assert.equal(await text('keepLabel'),'Release');
+  await drag(face('charge'),'#discardPile');
+  await piles(6,1);
   await drag(face('pump'),pin(0));
   await tap(face('port'));
   await drag(face('guns'),at(2));
@@ -246,7 +290,7 @@ try {
   }
   const errors=s.logs.filter(msg=>/^(EXC |error |LOG error)/.test(msg));
   assert.deepEqual(errors.map(x=>x.slice(0,340)),[]);
-  console.log('Defeat, restart, touch, wheel and compact through desktop layouts passed.',offline?'Offline.':'Dev server.',flat?'Chart.':'WebGL.');
+  console.log('Keyboard, defeat, restart, touch, wheel and compact through desktop layouts passed.',offline?'Offline.':'Dev server.',flat?'Chart.':'WebGL.');
 } finally {
   await s.close();
 }

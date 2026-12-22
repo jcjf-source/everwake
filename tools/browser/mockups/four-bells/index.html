@@ -11,7 +11,7 @@
 <main id="game" data-phase="plot">
 <header>
   <div class="identity"><span data-art="seal"></span><div><small>The Drowned Reach</small><h1>Four Bells</h1></div></div>
-  <div class="turn"><span data-art="bell"></span>Turn <b id="round">01</b></div>
+  <div class="turn"><span id="duel" hidden></span><span data-art="bell"></span>Turn <b id="round">01</b></div>
   <div id="view" role="group" aria-label="Camera">
     <button id="high" aria-pressed="true" title="View from above (V)"><span data-art="over"></span>High</button>
     <button id="low" aria-pressed="false" title="View from the water (V)"><span data-art="wave"></span>Waterline</button>
@@ -85,10 +85,10 @@
     </button>
     <button id="drawPile" class="pile" title="View draw pile and deck"><span class="back"><span data-art="seal"></span><b id="drawCount"></b></span><span>Draw</span></button>
     <div id="hand" role="group" aria-label="Hand of manoeuvre cards"></div>
-    <button id="discardPile" class="pile" title="View discard pile"><span class="back"><span id="lastDiscard"></span><b id="discardCount"></b></span><span>Discard</span></button>
+    <button id="discardPile" data-action="trade" class="pile" title="View discard pile or drag a card here to trade"><span class="back"><span id="lastDiscard"></span><b id="discardCount"></b></span><span>Discard</span></button>
     <div id="deckTools">
-      <button id="keep" title="Choose a card to keep for the next turn"><span data-art="anchor"></span><span id="keepLabel">Keep</span></button>
-      <button id="trade" title="Discard a card and draw one, once a turn"><span data-art="swap"></span><span id="tradeLabel">Trade</span></button>
+      <button id="keep" data-action="keep" title="Choose a card to keep for the next turn"><span data-art="anchor"></span><span id="keepLabel">Keep</span></button>
+      <button id="trade" data-action="trade" title="Discard a card and draw one, once a turn"><span data-art="swap"></span><span id="tradeLabel">Trade</span></button>
       <button id="deckList" title="Inspect your deck"><span data-art="book"></span>Deck</button>
     </div>
   </div>

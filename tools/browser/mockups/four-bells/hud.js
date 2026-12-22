@@ -107,6 +107,8 @@ function meter(id,hp,next,max) {
 function headers(p,current=null) {
   const s=p.state,now=current??s,projected=current??p.next;
   text(get('round'),String(s.round).padStart(2,'0'));
+  get('duel').hidden=s.level===1;
+  text(get('duel'),'Duel '+s.level);
   get('hull').innerHTML=now.hp+' <span>/ '+HULL+'</span>';
   get('foe').innerHTML=now.foe+' <span>/ '+s.maxFoe+'</span>';
   meter('playerBar',now.hp,projected.hp,HULL);

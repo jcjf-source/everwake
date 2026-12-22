@@ -4,7 +4,7 @@ import { chart } from '../sea-duel/chart.js';
 import { soundSwitch } from '../sea-duel/sound.js';
 import { start, plot } from './battle.js';
 import { STEER, steerTo } from './navigation.js';
-import { fittings, initial, patch, place, pick, weapon, put, swap, blank } from './cards.js';
+import { fittings, initial, patch, nextOpen, place, pick, weapon, put, swap, blank } from './cards.js';
 import { inHand, kind, trade, recruit, OPENING } from './deck.js';
 import { lift, collect } from './hand.js';
 import { build, compare, get, impacts, movePins, movieState, renderPlan, setCamera } from './hud.js';
@@ -94,8 +94,8 @@ function tool(name) {
 }
 function queue(item,dest) {
   if(!available()) return;
-  const index=dest??focus;
-  if(order.slots[index] && dest===undefined) {
+  const index=dest??nextOpen(order,focus);
+  if(index<0) {
     toast('Four bells full. Return one order or drop the new card on it.');
     return;
   }
@@ -110,18 +110,24 @@ function queue(item,dest) {
   mode='';
   assign(next.order,next.focus);
 }
-function face(card,drop) {
+function face(card,drop,action=mode) {
   if(!available() || !inHand(state.deck,order).includes(card)) return;
-  if(mode==='keep') {
+  if(action==='keep') {
     mode='';
-    assign({...order,keep:card},focus);
-  } else if(mode==='trade') {
+    assign({...order,keep:order.keep===card?null:card},focus);
+  } else if(action==='trade') {
     const deck=trade(state.deck,order,card);
-    if(!deck) {toast('Release the kept card to trade it.');return;}
+    if(!deck) {
+      mode='';
+      plan();
+      toast(state.deck.traded?'Already traded this turn.':'Release the kept card to trade it.');
+      return;
+    }
+    const shuffled=deck.cycles>state.deck.cycles;
     state={...state,deck};
     mode='';
     plan();
-    toast('Drew '+p.kit[kind(deck.hand.at(-1))].name+'. Trade refreshes next turn.');
+    toast((shuffled?'Reshuffled. ':'')+'Drew '+p.kit[kind(deck.hand.at(-1))].name+'. Trade refreshes next turn.');
   } else queue(pick(card),drop);
 }
 function clearPeek() {
@@ -141,9 +147,9 @@ function peek(button,delay,drop) {
     const card=button.dataset.card;
     if(card && !inHand(state.deck,order).includes(card)) return;
     if(card && drop===undefined) lift(button);
-    if(mode || !card && order.slots.some(o=>o?.id==='iron')) return;
-    const index=drop??focus;
-    if(order.slots[index] && drop===undefined) return;
+    if((mode && drop===undefined) || (!card && order.slots.some(o=>o?.id==='iron'))) return;
+    const index=drop??nextOpen(order,focus);
+    if(index<0) return;
     const next=place(order,index,card?pick(card):weapon());
     const trial=plot(state,next.order,rig);
     if(!trial) return;
@@ -170,7 +176,9 @@ function demo() {
   assign(next,empty<0?2:empty);
   if(waterline) camera(false);
   if(state.round===1 && !rig.drill && OPENING.every(k=>state.deck.hand.includes(k))) toast('Try Refit → Veteran gunners to free a sailor for Brace.');
-  else if(state.round>1) toast('A firing angle to start from. Add orders or change the course.');
+  else if(next.keep) toast('Keeping '+p.kit[kind(next.keep)].name+' for a better angle next turn.');
+  else if(!p.dealt) toast('Repositioning. Try Trade for a new card or change the course.');
+  else toast('A firing angle to start from. Add orders or change the course.');
 }
 
 function reset() {
@@ -224,7 +232,8 @@ function finish() {
   if(!state.outcome) camera(priorView);
   if(!replay && !state.outcome) {
     toast('Dealt '+result.dealt+' · Took '+result.taken+(result.heal?' · Repaired '+result.heal:'')+
-      (result.damage?' · '+result.damage+' damaged':''));
+      (result.damage?' · '+result.damage+' damaged':'')+
+      (state.deck.cycles>result.state.deck.cycles?' · Deck reshuffled':''));
   }
 }
 function play(replay=false) {
@@ -330,13 +339,14 @@ get('hand').onpointerout=e=>{
 };
 get('hand').addEventListener('focusin',e=>{if(e.target.matches(':focus-visible')) peek(e.target,90);});
 get('hand').addEventListener('focusout',clearPeek);
+function recall(i) {
+  mode='';
+  assign(put(order,i,null),i);
+}
 get('bells').onclick=e=>{
   const del=e.target.closest('[data-remove]'),b=e.target.closest('[data-slot]');
-  if(del) assign(put(order,+del.dataset.remove,null),+del.dataset.remove);
-  else if(b) {
-    const i=+b.dataset.slot;
-    assign(order.slots[i]?put(order,i,null):order,i);
-  }
+  if(del) recall(+del.dataset.remove);
+  else if(b) recall(+b.dataset.slot);
 };
 get('pins').onclick=e=>{
   const el=e.target.closest('[data-bell]');
@@ -350,7 +360,7 @@ gestures({
     const world=view.unproject(x-rect.left,y-rect.top);
     if(world) steer(steerTo(p,world));
   },
-  face,swap:(a,b)=>assign(swap(order,a,b),b),
+  face,recall,swap:(a,b)=>assign(swap(order,a,b),b),
 });
 document.addEventListener('keydown',e=>{
   if(get('dialog').open || e.altKey || e.metaKey || e.ctrlKey) return;
@@ -367,7 +377,7 @@ document.addEventListener('keydown',e=>{
   if(e.key.toLowerCase()==='t' && !get('trade').disabled) tool('trade');
   if(e.key.toLowerCase()==='h') get('weapon').click();
   if(/^[1-5]$/.test(e.key) && !e.repeat) face(inHand(state.deck,order)[+e.key-1]);
-  if(e.key==='Delete') assign(put(order,focus,null),focus);
+  if(e.key==='Delete') recall(focus);
   if(e.target!==get('steer') && ['ArrowLeft','ArrowRight'].includes(e.key)) {
     e.preventDefault();
     const next=(focus+(e.key==='ArrowLeft'?3:1))%4;

@@ -20,10 +20,10 @@ export function sheets(actions) {
     open('How to play',`
       <p>Sink the Red Corsair. Both ships sail together once you give the order. Take as long as you need to plan.</p>
       <h3>Play your hand</h3>
-      <p>Draw five cards and command four crew. The gold number on a card is its cost. Tap a card to play it or drag it to a bell on the water. Ships act in bell order. Tap an order to take the card back or drag it to another bell.</p>
+      <p>Draw five cards and command four crew. The gold number on a card is its cost. Tap a card to play it or drag it to a bell on the water. Ships act in bell order. Tap an order or drag it back to your hand to take it back. Drag between bells to change the order.</p>
       <p>Hover or hold to inspect. On touch, hold and release to read without playing. A dashed turquoise course shows a proposed turn. Your bow harpoon is always available once per turn if the bow is sound.</p>
       <h3>Build your deck</h3>
-      <p>Choose <b>Trade</b> and discard a card to draw one, once per turn. Choose <b>Keep</b> and select a card to carry over. The rest of the hand is discarded after sailing. Draw back to five, shuffling the discard pile only when the draw pile runs out.</p>
+      <p>Once a turn, drag a card to the discard pile to draw a replacement. Drag one to <b>Keep</b> to carry it over. You can also tap <b>Trade</b> or <b>Keep</b> and then tap a card. The rest of the hand is discarded after sailing. Draw back to five, shuffling the discard pile only when the draw pile runs out.</p>
       <p>Choose <b>Take a card</b> after winning. A prize joins your deck and appears in your next hand. Each new opponent has 6 more hull. The reset menu also offers a fresh shuffle.</p>
       <h3>Steer the gold course</h3>
       <p>Drag the wheel on the water or set your rudder. A manoeuvre bends the course during its bell. Sail changes last to the end of the pass. The red dashes show the enemy’s committed route. Both ships keep their final headings.</p>

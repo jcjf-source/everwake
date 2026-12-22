@@ -72,7 +72,7 @@ export function inside({at,h,near,far,half},target) {
   return d>=near && d<=far && Math.abs(angle(bearing(at,target)-h))<=half;
 }
 
-export function aim(at,target,id,weapon,bonus=0) {
+export function aim(at,target,weapon,bonus=0) {
   const guns=weapon.station==='guns';
   const starboard=angle(bearing(at,target)-at.h)>0;
   const h=guns?at.h+(starboard?1:-1)*Math.PI/2:at.h;
