@@ -59,7 +59,7 @@ import { hexEquals, hexToPixel } from '../world/hex.js';
 import { eventToCanvasPoint } from './pointerInput.js';
 import {
   actionOf, battleAttackButton, battleGuardButton, battleSkillButton, battleGlow, battleWeapon, battleKeepButton, battleKindleButton, battlePlays, battleEnemies, battleThreat, battleHandButtons, battlePouchButtons, battleBasicButtons,
-  battleTable, choiceButtons, describeBattleStatus, battleTermPills, describeHint, keepDue, keepToggled, pickChoice, shownOf, startChoice, tagNote, tagAffix, tagGlyph, tagTrait, turnIsSpent,
+  battleTable, choiceButtons, describeBattleStatus, battleTermPills, describeHint, inspectEnemy, intentLines, keepDue, keepToggled, pickChoice, shownOf, startChoice, tagNote, tagAffix, tagGlyph, tagTrait, turnIsSpent,
 } from './battleText.js';
 import { battleFx, effectsAt, marksAt, openingSounds, ribbonsOf, soundsOf, visualsAt, FX } from './battleFx.js';
 import { cardImage } from './cardArt.js';
@@ -1569,7 +1569,7 @@ export function createBattlePanel(el, handlers, report) {
     const badge = intentBadges.findLast((b) => Math.abs(point.x - b.x) <= b.halfW + 3 && Math.abs(point.y - b.y) <= b.halfH + 3);
     if (badge) {
       const enemy = battleEnemies(sc.battle).find((foe) => foe.id === badge.id);
-      if (enemy) showToast(enemy.open ? `Off balance · Each strike deals ${enemy.open} extra damage.` : enemy.intentText);
+      if (enemy) showToast(enemy.open ? `Off balance · Each strike deals ${enemy.open} extra damage.` : intentLines(enemy.intentText));
       return;
     }
     const h = hexOf(e);
@@ -1577,7 +1577,7 @@ export function createBattlePanel(el, handlers, report) {
     const foe = foeNear(e);
     if (foe) {
       select(foe.id);
-      showToast(`${foe.label} · ${ENEMY_TYPES[foe.type].behaviour}`);
+      showToast(inspectEnemy(foe));
     } else if (lastView) {
       const r = el.canvas.getBoundingClientRect();
       const you = hexToScreen(lastView, LINEUP_PLAYER);
