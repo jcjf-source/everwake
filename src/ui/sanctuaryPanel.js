@@ -1189,8 +1189,9 @@ export function createSanctuaryPanel(el, handlers) {
     const button = document.createElement('button');
     button.type = 'button';
     const t = projectRow(p);
-    button.dataset.state = t.done ? 'built' : p.check.ok ? 'ready' : 'short';
-    button.title = `${p.def.name} · ${t.done ? 'Built' : p.check.ok ? 'Ready to build' : t.note}`;
+    button.dataset.state = p.check.ok ? 'ready' : p.level ? 'built' : 'short';
+    button.dataset.level = p.level;
+    button.title = `${p.def.name} · ${t.done ? 'Fully built' : p.check.ok ? (p.level ? 'Ready to improve' : 'Ready to build') : p.level ? 'Built' : t.note}`;
     button.setAttribute('aria-label', button.title);
     button.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${projectArt(p.id)}</svg>`;
     if (atBench) {
@@ -1206,6 +1207,15 @@ export function createSanctuaryPanel(el, handlers) {
       });
     } else {
       button.dataset.building = p.id;
+      const words = document.createElement('small');
+      words.textContent = t.caption.gives;
+      button.append(words);
+      if (t.caption.can) {
+        const can = document.createElement('b');
+        can.textContent = t.caption.can;
+        button.append(can);
+      }
+      button.setAttribute('aria-label', `${button.title} · ${t.headline}`);
       button.addEventListener('click', () => openProject(p.id));
     }
     return button;
@@ -1219,12 +1229,13 @@ export function createSanctuaryPanel(el, handlers) {
     el.buildings?.replaceChildren(...plans.map((p) => {
       const t = projectRow(p);
       const row = makeRow({
-        key: `research:${p.id}`, name: p.def.name, details: [t.headline],
+        key: `research:${p.id}`, name: p.def.name, details: [t.headline, t.gain].filter(Boolean), rank: p,
         art: projectArt(p.id), chips: t.chips, flavour: t.about,
-        preview: t.done ? 'Standing at the sanctuary' : '',
+        preview: t.done ? 'Fully built' : p.level ? 'Built · can be improved' : '',
         button: { text: t.button, label: t.label, disabled: !p.check.ok },
       });
       row.dataset.state = t.done ? 'built' : p.check.ok ? 'ready' : 'short';
+      row.dataset.level = p.level;
       row.dataset.plot = p.id;
       return row;
     }));

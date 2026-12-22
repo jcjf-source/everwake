@@ -16,6 +16,11 @@ This file records notable project changes, newest first. There are no releases y
 
 - The Armoury's gear and relic list shows the same pictures as the pack, for each piece and for the wood and stone it costs or gives, not the old drawn icons.
 
+### Sanctuary buildings are worth more, and can be improved
+
+- **Each building has a second level.** The herb garden gives 3 herbs (was 2), then 5 and a healing potion. The stone yard gives 2 stone and 1 wood (was 1 and 1), then 4 and 3. The scribe's desk gives 8 insight (was 5), then 14. Buildings you already have pay the new amounts.
+- In the clearing, each building's button says what it gives and when you can build or improve it. The Workbench shows what the next level gives beside what you have now.
+
 ### The Wake hits harder
 
 - Enemies deal 1 more damage once the Wake is Restless, and 3 more from Surging (before: 1 more from Surging, nothing at Restless), so staying out late costs more. The lines told as each band begins say so. A fight saved before the change goes on at the new strength. The Stair-warden's own rise is unchanged.

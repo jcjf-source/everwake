@@ -326,9 +326,11 @@ export function returnYield(game) {
   const rewards = {};
   if (!isActive(game)) return rewards;
   const tally = game.expedition.tally;
-  if (tally.gathered?.herbs > 0 && researchEffect(game, 'herbGarden')) addBundle(rewards, PROJECTS.herbGarden.yield);
-  if (tally.battlesWon > 0 && researchEffect(game, 'stoneYard')) addBundle(rewards, PROJECTS.stoneYard.yield);
-  if (tally.explored > 0 && researchEffect(game, 'scribeDesk')) addBundle(rewards, PROJECTS.scribeDesk.yield);
+  const earned = { herbGarden: tally.gathered?.herbs > 0, stoneYard: tally.battlesWon > 0, scribeDesk: tally.explored > 0 };
+  for (const [id, deed] of Object.entries(earned)) {
+    const level = researchEffect(game, id);
+    if (deed && level) addBundle(rewards, PROJECTS[id].yields[level - 1]);
+  }
   return rewards;
 }
 

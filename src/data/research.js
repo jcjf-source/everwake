@@ -21,8 +21,9 @@
  * What a project gives: its `tool`, or an `effect` per level:
  *  - `ward`:       Wake from travel −RESEARCH.wardPerLevel % per level (systems/wake.js);
  *  - `relicSlots`: one more relic slot per level (systems/relics.js).
- * A project marked `building` gives its `yield` once on a qualifying
- * return to the sanctuary (systems/expedition.js).
+ * A project marked `building` gives the `yields` of its level (not of
+ * those below it too) once on each qualifying return to the sanctuary
+ * (systems/expedition.js).
  *
  * **Studies** are not listed here: any relic carried whose catch isn't known
  * can be studied (it becomes known, and stays carried), and any anomaly
@@ -126,24 +127,25 @@ const defs = [
   {
     id: 'herbGarden', name: 'Herb garden', effect: 'herbGarden', building: true,
     about: 'The roots you bring back take hold in the shelter of the stones.',
-    levels: [level({ items: { wood: 4, herbs: 2 } })],
-    yield: Object.freeze({ herbs: 2 }),
+    levels: [level({ items: { wood: 4, herbs: 2 } }), level({ items: { wood: 8, herbs: 6 } })],
+    yields: [{ herbs: 3 }, { herbs: 5, healingPotion: 1 }],
   },
   {
     id: 'stoneYard', name: 'Stone yard', effect: 'stoneYard', building: true,
     about: 'The masons sort the spoils of a hard fight into timber and stone.',
-    levels: [level({ items: { stone: 5, wood: 3 } })],
-    yield: Object.freeze({ stone: 1, wood: 1 }),
+    levels: [level({ items: { stone: 5, wood: 3 } }), level({ items: { stone: 10, wood: 8 } })],
+    yields: [{ stone: 2, wood: 1 }, { stone: 4, wood: 3 }],
   },
   {
     id: 'scribeDesk', name: 'Scribe’s desk', effect: 'scribeDesk', building: true,
     about: 'By the hearth, a scribe pieces your field notes into a record of the land.',
-    levels: [level({ items: { wood: 6, stone: 3 }, lore: 2 })],
-    yield: Object.freeze({ insight: 5 }),
+    levels: [level({ items: { wood: 6, stone: 3 }, lore: 2 }), level({ items: { wood: 10, stone: 6 }, lore: 4 })],
+    yields: [{ insight: 8 }, { insight: 14 }],
   },
 ];
 for (const d of defs) {
   Object.freeze(d.levels);
+  if (d.yields) for (const y of [...d.yields, d.yields]) Object.freeze(y);
   Object.freeze(d);
 }
 
