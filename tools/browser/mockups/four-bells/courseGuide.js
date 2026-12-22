@@ -27,10 +27,13 @@ export function changeHint(trial) {
 // Keep the forecast beside the wheel without covering the route, a
 // ship or a control. Directions are in screen space, so narrow screens
 // can also use the pockets above and below the end of a sharp turn.
-export function labelSpot(pins,ships,w,h,width,height,top,bottom) {
+export function labelSpot(pins,ships,w,h,width,height,zone) {
+  const {edge,header,top,bottom}=zone;
   const end=pins[3];
   const gap=w<=760?21:25;
   const near=[...pins.slice(0,3),...ships];
+  // Prefer a direct neighbour. Only use the corners or the longer
+  // offsets when the closer choices would cover a mark.
   const rooms=[
     [end.x-gap-width,end.y-height/2],
     [end.x+gap,end.y-height/2],
@@ -38,14 +41,26 @@ export function labelSpot(pins,ships,w,h,width,height,top,bottom) {
     [end.x-width/2,end.y+gap],
     [end.x-gap-width,end.y-height],
     [end.x+gap,end.y-height],
+    [end.x-gap-width,end.y+5],
+    [end.x+gap,end.y+5],
+    [end.x-gap-width-27,end.y-height/2],
+    [end.x+gap+27,end.y-height/2],
+    [end.x-width,end.y+gap],
+    [end.x,end.y+gap],
+    [end.x-width,end.y-gap-height],
+    [end.x,end.y-gap-height],
+    [end.x-width/2,end.y+gap+19],
+    [end.x-width,end.y+gap+19],
+    [end.x-2*gap-width,end.y+gap+12],
   ];
   let best,cost=Infinity;
   for(const [i,[left,y0]] of rooms.entries()) {
     const x=clamp(left,5,w-width-5);
-    const y=clamp(y0,top,Math.max(top,h-bottom-height));
+    const min=x<edge || x+width>w-edge?Math.max(top,header):top;
+    const y=clamp(y0,min,Math.max(min,h-bottom-height));
     const gapTo=q=>Math.hypot(q.x-clamp(q.x,x,x+width),q.y-clamp(q.y,y,y+height));
-    const penalty=near.reduce((n,q,j)=>n+Math.max(0,(j<3?18:32)-gapTo(q)),0);
-    const value=penalty+4*Math.max(0,gap-1-gapTo(end))+.5*(Math.abs(x-left)+Math.abs(y-y0))+i*1.7;
+    const penalty=near.reduce((n,q,j)=>n+(j<3?5:1)*Math.max(0,(j<3?17:28)-gapTo(q)),0);
+    const value=penalty+9*Math.max(0,gap-1-gapTo(end))+.5*(Math.abs(x-left)+Math.abs(y-y0))+i*1.5;
     if(value<cost) {best={x,y};cost=value;}
   }
   return best;

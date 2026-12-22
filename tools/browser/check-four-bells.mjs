@@ -97,6 +97,12 @@ try {
   assert.equal(await text('angle'),'Centre');
   assert.match(await text('arrival'),/Salvo .9/);
   assert.equal(await ev(id('helmPanel')+'.hidden'),true);
+  const beforeSailing=await snap();
+  await tap('#trace');
+  await wait('document.getElementById("routeLine").textContent.includes("Preview IV")');
+  await wait('!document.getElementById("game").classList.contains("tracing")');
+  assert.deepEqual(await snap(),beforeSailing);
+  await piles(7,0);
   await tap('#openHelm');
   await tap(steering(1));
   await forecast(0,0);
@@ -191,6 +197,7 @@ try {
   assert.equal(await ev(id('back')+'.disabled'),true);
   await drag(at(1),at(2));
   await forecast(0,9);
+  assert.match(await text("hint"),/fire before you turn/);
   await drag(at(2),at(1));
   await forecast(14,0);
   // Recheck the same pass under a custom rudder, including the close bow shot.
@@ -339,7 +346,15 @@ try {
     await screen(w,h,w<=1024);
     const extent=await ev('[document.documentElement.scrollWidth,document.documentElement.scrollHeight]');
     assert.deepEqual(extent,[w,h]);
-    for(const key of ['#commit','#trace','#openHelm','#example',face('guns'),at(1),pin(0),pin(3)]) await locate(key);
+    const overlap=await ev(`(()=>{
+      const rect=document.getElementById("arrival").getBoundingClientRect();
+      return [...document.querySelectorAll(".ship,.pin")].some(el=>{
+        const b=el.getBoundingClientRect();
+        return b.left+3<rect.right && b.right-3>rect.left && b.top+3<rect.bottom && b.bottom-3>rect.top;
+      });
+    })()`);
+    assert.equal(overlap,false,'Finish marker has space at '+w+' × '+h);
+    for(const key of ['#commit','#trace','#openHelm','#example',face('guns'),at(1),...Array.from({length:4},(_,i)=>pin(i))]) await locate(key);
   }
   const errors=s.logs.filter(msg=>/^(EXC |error |LOG error)/.test(msg));
   assert.deepEqual(errors.map(x=>x.slice(0,340)),[]);

@@ -121,7 +121,7 @@ function headers(p,current=null) {
   get('wake').innerHTML=art('wave')+' Wake '+wake+(!current && p.breach?' · Breach!':'');
   get('wake').classList.toggle('danger',(!current&&p.breach)||projected.wake>=70);
   const a=p.incoming;
-  get('enemyOrder').innerHTML=(!now.foe?'Sinking':`Salvo ${a.power} · ${STATIONS[a.station]}`)+art('target');
+  get('enemyOrder').innerHTML=(!now.foe?'Sinking':`Salvo ${a.power} after IV · ${STATIONS[a.station]}`)+art('target');
 }
 
 function crew(p,progress=null) {
@@ -150,18 +150,24 @@ export function tip(p) {
   if(p.next.outcome==='won') return 'Sinking shot · their return fire will fall silent.';
   if(p.next.outcome==='lost') return 'This course will sink the brig.';
   const miss=p.shots.find(e=>!e.shot.hits);
-  if(miss) return BELLS[miss.index]+' · '+miss.shot.miss+'. Turn the wheel or move the shot.';
+  if(miss) {
+    if(p.events.some(e=>e.index>miss.index && e.turn)) return 'You fire before you turn. Try moving the turn card ahead of the shot.';
+    return miss.shot.miss==='Out of range'?'Too far away. Try firing at a closer bell.':'Your shot points away from the target. Turn or move the shot.';
+  }
   const lesson=p.state.round===1 && OPENING.every(key=>p.state.deck.hand.includes(key));
-  if(!p.order.slots.some(Boolean) && lesson && p.order.course===0) return 'You sail forward automatically. Play Pump out, then Hard port.';
-  if(!p.order.slots.some(Boolean) && p.state.faults.includes('helm')) return 'Jammed helm · limited to 15°. Repair it to unlock manoeuvres.';
+  if(!p.order.slots.some(Boolean) && lesson && p.order.course===0) return 'You sail forward automatically. Try Pump out, then Hard port to dodge.';
+  if(!p.order.slots.some(Boolean) && p.state.faults.includes('helm')) return 'Your helm is jammed. Repair it to make a full turn.';
   if(!p.order.slots.some(Boolean)) return p.danger?'Finish outside the stripes. Turn with a blue card or use Steer.':
     p.chase?'Clear of the stripes. Their bow gun can still reach you.':'Your course is clear. Play a card to line up a shot.';
-  if(!p.dealt && p.used<4 && lesson) return p.events[3].faults.includes('guns')?'Your guns are flooded. Play Pump out before firing.':
-    p.events.some(e=>e.turn)?'Preview the turn or try Broadside at the next bell.':'Play Hard port now to bend the gold line away from the stripes.';
+  if(!p.dealt && p.used<4 && lesson) {
+    if(p.events[3].faults.includes('guns')) return 'Your guns are flooded. Play Pump out before firing.';
+    if(p.order.course===0 && p.events[1].turn && !p.order.slots[2]) return 'Turning at II clears the stripes. Try Broadside at III.';
+    if(p.order.course===0 && p.order.slots[0] && !p.order.slots[1]) return 'Play Hard port at II to turn left and dodge the salvo.';
+  }
   if(p.damage) return 'Salvo will hit the '+STATIONS[p.damage].toLowerCase()+'. Steer out of the stripes or brace.';
-  if(p.chase && p.hurt) return 'Clear of the salvo. A close shot will still deal 3 at the exit.';
+  if(p.chase && p.hurt) return 'Outside the stripes, but close enough for their bow gun to hit.';
   if(p.blast && !p.hurt) return 'Guard absorbs all '+p.blast+' incoming damage.';
-  return 'Your ship finishes clear. It will keep this heading next turn.';
+  return 'You finish clear and keep this heading next turn.';
 }
 
 export function renderPlan(p,history,over=false,mode='') {
@@ -231,7 +237,7 @@ export function setCamera(deck,flat) {
 // Keep bells in sailing order when a sharp bend projects two positions
 // less than a button width apart. A hairline joins any offset button
 // to its true position, and the wheel stays on the end of the course.
-export function locateBells(points,w,h) {
+export function locateBells(points,w,h,{edge=0,header=0,start=null}={}) {
   const compact=w<760 || h<425;
   const gap=compact?30:32;
   const coords=points.map(v=>({...v}));
@@ -249,13 +255,27 @@ export function locateBells(points,w,h) {
         }
       }
       q.x=clamp(q.x,20,w-(i===3?24:20));
-      q.y=clamp(q.y,42,h-(w<=760?86:61));
+      const inHeader=q.x<edge+16 || q.x>w-edge-16;
+      q.y=clamp(q.y,inHeader?header+16:42,h-(w<=760?86:61));
+    }
+  }
+  // At the lower edge a vertical push can run into the controls.
+  // In that case use the nearest clear slot to either side.
+  for(let i=2;i>=0;i--) {
+    const a=coords[i],fixed=coords.slice(i+1);
+    const clear=x=>(a.y>=header+16 || x>=edge+16 && x<=w-edge-16) &&
+      (!start || Math.hypot(x-start.x,a.y-start.y)>=23) &&
+      fixed.every(q=>Math.hypot(q.x-x,q.y-a.y)>=gap-1);
+    if(clear(a.x)) continue;
+    for(let j=1;j<=4;j++) {
+      const x=[a.x+j*gap,a.x-j*gap].find(x=>x>=20 && x<=w-20 && clear(x));
+      if(x!==undefined) {a.x=x;break;}
     }
   }
   return coords;
 }
 let marked;
-function showFinish(view,p,coords,w,h) {
+function showFinish(view,p,coords,w,h,zone) {
   const tag=get('arrival');
   if(marked!==p) {
     marked=p;
@@ -264,15 +284,17 @@ function showFinish(view,p,coords,w,h) {
     tag.dataset.tone=tone;
     pin[3].el.setAttribute('aria-label','Bell IV · Finish · '+label+'. Drag to steer.');
   }
-  const ships=[view.project(p.state.player,18),view.project(p.state.enemy,18)];
-  const label=labelSpot(coords,ships,w,h,tag.offsetWidth,tag.offsetHeight,
-    w<=760?55:6,w<=760?68:52);
+  const ships=[zone.start,view.project(p.state.enemy,18)];
+  const label=labelSpot(coords,ships,w,h,tag.offsetWidth,tag.offsetHeight,zone);
   tag.style.transform='translate('+label.x+'px,'+label.y+'px)';
 }
 export function movePins(view,p,hidden) {
   get('pins').hidden=hidden;
   if(hidden) return;
   const w=get('sea').clientWidth,h=get('sea').clientHeight;
+  const badge=get('sea').querySelector('.ship');
+  const zone={edge:badge.offsetLeft+badge.offsetWidth+3,header:badge.offsetTop+badge.offsetHeight+3,
+    start:view.project(p.state.player,10),top:w<=760?59:9,bottom:w<=760?70:54};
   const points=p.events.map(e=>view.project(e.at));
   const coords=locateBells(points.map((q,i)=>{
     if(i===3) return q;
@@ -282,7 +304,7 @@ export function movePins(view,p,hidden) {
     const a=Math.atan2(next.y-last.y,next.x-last.x);
     const r=(w<760?24:32)*(p.turn>0?-1:1);
     return {x:q.x-r*Math.sin(a),y:q.y+r*Math.cos(a)};
-  }),w,h);
+  }),w,h,zone);
   const button=get('repair');
   if(!button.hidden && !p.tracing) {
     const n={helm:-21,bow:22,guns:0}[button.dataset.fault];
@@ -299,7 +321,7 @@ export function movePins(view,p,hidden) {
     button.classList.toggle('right',pos>0);
     button.style.transform='translate('+x+'px,'+y+'px)';
   }
-  showFinish(view,p,coords,w,h);
+  showFinish(view,p,coords,w,h,zone);
   for(const [i,point] of coords.entries()) {
     const {leader,el}=pin[i];
     const dx=points[i].x-point.x,dy=points[i].y-point.y;

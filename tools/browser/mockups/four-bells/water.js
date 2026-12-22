@@ -1,5 +1,7 @@
 import { angle, clamp, DEG, distance, helm, samples, step } from '../sea-duel/courses.js';
 import { arrow, circle, line, route, silhouette, swath } from '../sea-duel/ink.js';
+import { STRIDE } from './navigation.js';
+import { kind } from './deck.js';
 import { outfit } from './stations.js';
 
 const GOLD='#ffda80',SKY='#8cfce9',RED='#ff795f',PAPER='#fff6da';
@@ -45,6 +47,7 @@ export function paintCourse(c,p,running) {
     line(c,preview.end,tip,tone,1.95);
     arrow(c,tip,tone,8);
     if(p.tracing) {
+      circle(c,preview.end,10,preview.hurt?RED:SKY,2.5);
       circle(c,e.at,27,SKY,1.75,[4,3]);
       circle(c,e.target,24,RED,1.2,[4,3]);
     } else silhouette(c,p.incoming.at,RED);
@@ -74,8 +77,13 @@ export function bounds(p) {
   const mast=(list,rise)=>({z:Math.min(...list.map(q=>q.z))-6,rise});
   const masts=[mast(points,44)];
   const own=[];
-  for(let i=-150;i<=150;i+=15) own.push(...samples(helm(p.state.player,i,191),1,4).map(local));
-  masts.push(mast([local(p.state.player)],49));
+  // Leave room for a Full sail at I and the stern of the starting
+  // ship. Playing or taking back a card won't move the camera.
+  const extra=Math.max(0,...p.state.deck.hand.map(card=>p.kit[kind(card)].extra??0));
+  const reach=Math.max(191,4*(STRIDE+extra));
+  own.push(local(step(p.state.player,p.state.player.h,-29)));
+  for(let i=-150;i<=150;i+=15) own.push(...samples(helm(p.state.player,i,reach),1,4).map(local));
+  masts.push(mast(own,27));
   points.push(...own);
   const x=points.map(q=>q.x),z=points.map(q=>q.z);
   const l=Math.min(...x),r=Math.max(...x),t=Math.min(...z),b=Math.max(...z);
@@ -90,8 +98,8 @@ export function fit(box,w,h) {
   const fov=25;
   const tilt=clamp(.96/aspect,.66,1.09);
   const c=Math.cos(tilt),s=Math.sin(tilt),k=Math.tan(fov*DEG/2);
-  const high=1-2*clamp((w<760?57:27)/h,.055,.195);
-  const low=1-2*clamp((w<760?78:42)/h,.076,.26);
+  const high=1-2*clamp((w<=760?63:37)/h,.056,.23);
+  const low=1-2*clamp((w<=760?81:56)/h,.082,.30);
   const edge=k*aspect*(w<600?.88:.93);
   const a=c+s/(k*low),b=s/(k*high)-c;
   const half=(box.depth-71)/2;

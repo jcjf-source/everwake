@@ -5,10 +5,10 @@ import { blank, fittings, initial, nextOpen, patch, pick, place, put, swap, weap
 import { OPENING, STARTER, SPOILS, deal, endTurn, inHand, recruit, trade, unplayed } from '../tools/browser/mockups/four-bells/deck.js';
 import { example } from '../tools/browser/mockups/four-bells/example.js';
 import { frameAt, sequence, sounds } from '../tools/browser/mockups/four-bells/playback.js';
-import { landing } from '../tools/browser/mockups/four-bells/courseGuide.js';
+import { labelSpot, landing } from '../tools/browser/mockups/four-bells/courseGuide.js';
 import { describeBell, previewTime } from '../tools/browser/mockups/four-bells/rehearsal.js';
 import { bounds, fit } from '../tools/browser/mockups/four-bells/water.js';
-import { locateBells } from '../tools/browser/mockups/four-bells/hud.js';
+import { locateBells, tip } from '../tools/browser/mockups/four-bells/hud.js';
 import { steerTo } from '../tools/browser/mockups/four-bells/navigation.js';
 import { angle, distance } from '../tools/browser/mockups/sea-duel/courses.js';
 
@@ -197,6 +197,7 @@ test('a new course holds the previous heading until the actual manoeuvre',()=>{
   assert.equal(late.turn,-54);
   assert.deepEqual([timely.dealt,timely.taken],[14,0]);
   assert.deepEqual([late.dealt,late.taken],[0,9]);
+  assert.match(tip(late),/fire before you turn/);
   assert.deepEqual(example(s,standard),timely.order);
   const next=plot(timely.next,initial(),standard);
   close(next.end.h,timely.end.h);
@@ -349,5 +350,39 @@ test('closely projected bell markers keep their order on a narrow screen',()=>{
   for(let i=1;i<pins.length;i++) {
     assert.ok(pins[i].y>pins[i-1].y);
     assert.ok(Math.hypot(pins[i].x-pins[i-1].x,pins[i].y-pins[i-1].y)>=29.99);
+  }
+});
+
+test('the planning view includes the full length of a first-bell Full sail',()=>{
+  const s=opening([pump,port,guns],0).next;
+  const plain=plot(s,initial(),standard);
+  const fast=plot(s,order([pick('run')],0),standard);
+  assert.ok(fast.length>plain.length);
+  assert.deepEqual(bounds(fast),bounds(plain));
+  for(const [w,h] of [[320,235],[390,421],[844,179],[1366,380],[1920,571]]) {
+    const view=fit(bounds(plain),w,h);
+    const {far,tilt,yaw,fov}=view;
+    for(const q of [s.player,...fast.events.map(e=>e.at)]) {
+      const dx=q.x-view.x,dz=q.z-view.z;
+      const z=dz*Math.cos(yaw)-dx*Math.sin(yaw);
+      const scale=h/(2*Math.tan(fov*Math.PI/360)*(far-z*Math.cos(tilt)));
+      const y=h/2+z*Math.sin(tilt)*scale;
+      assert.ok(y>18 && y<h-45,'usable water at '+w+' × '+h);
+    }
+  }
+});
+
+test('a tight turn on a short screen leaves touch targets and the forecast separate',()=>{
+  const zone={edge:154,header:57,top:59,bottom:70,start:{x:181,y:112}};
+  const pins=locateBells([{x:196,y:126},{x:198,y:118},{x:211,y:85},{x:236,y:73}],320,235,zone);
+  const tag=labelSpot(pins,[zone.start,{x:50,y:112}],320,235,68,34,zone);
+  assert.ok(tag.x>=0 && tag.x+68<=320);
+  assert.ok(tag.y>=zone.header && tag.y+34<=235-zone.bottom);
+  for(const [i,a] of pins.entries()) {
+    const x=Math.max(tag.x-a.x,0,a.x-tag.x-68);
+    const y=Math.max(tag.y-a.y,0,a.y-tag.y-34);
+    assert.ok(Math.hypot(x,y)>=(i===3?16:11));
+    assert.ok(Math.hypot(a.x-zone.start.x,a.y-zone.start.y)>=23);
+    for(const b of pins.slice(i+1)) assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>=29);
   }
 });
