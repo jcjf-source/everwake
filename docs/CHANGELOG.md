@@ -5,6 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The tools for the far keeps come sooner
+
+- The **Raft** takes 6 wood instead of 10, and the **Climbing picks** 2 lore instead of 4. You need one of them to reach a second keep and open the stair.
+- The **Still flask** takes 2 off the Wake of opening a site instead of 1. A site still adds at least 1.
+- Packing a **Smoke Bomb** costs 10 insight instead of 15.
+
 ### Distance wakes the land
 
 - Travel raises the **Wake** twice as fast, on new ground and walked. A walk to the Mid Wilds and back now nears Restless before any site or fight, so early expeditions stay closer to home. **Wayfarer**, fully learned, halves it again and opens the far country.

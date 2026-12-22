@@ -322,7 +322,7 @@ test('the socket: one Heart at a time, changed only at home, and only its power 
   game.progress.hearts.set = 'stillwater';
   assert.equal(search(), WAKE.site - 1, 'opening a site adds 1 less');
   game.progress.research.stillFlask = 1;
-  assert.equal(search(), 1, 'and less again with the Still flask');
+  assert.equal(search(), 1, 'never below 1, with the Still flask too');
   delete game.progress.research.stillFlask;
   game.expedition.wakestorm = { left: 1, struck: false };
   const hp = game.player.health;

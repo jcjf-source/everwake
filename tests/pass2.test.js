@@ -144,7 +144,7 @@ test('Still Flask Workshop project uses stillwaterSample and reduces site openin
   assert.ok(site);
   game.player.position = { q: site.q, r: site.r };
   const cost = chargeOf(game, { type: 'interact', at: site });
-  assert.equal(cost.whole, 2, 'Still Flask lowers site opening Wake from 3 to 2');
+  assert.equal(cost.whole, 1, 'Still Flask lowers site opening Wake from 3 to 1');
 });
 
 test('stone probe lures a nearby roaming enemy and pings an unrevealed lead within 2 hexes', () => {

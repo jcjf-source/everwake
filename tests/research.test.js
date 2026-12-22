@@ -82,7 +82,7 @@ test('research takes its items, keeps lore, needs earlier research, and only hap
   assert.deepEqual(toolsOf(game), ['rope']);
   assert.deepEqual(checkResearch(game, 'rope'), { ok: false, reason: 'done' });
   assert.deepEqual(checkResearch(game, 'nope'), { ok: false, reason: 'unknownProject' });
-  // Climbing picks need the rope researched and 4 lore.
+  // Climbing picks need the rope researched and 2 lore.
   game.progress.research = {};
   addItems(game.player.inventory, { stone: 8 });
   game.progress.lore = ['wrenJournal', 'companyLedger', 'orderVow', 'tornPage'];
@@ -264,7 +264,7 @@ test('Workshop text', () => {
   const ward = projectRow(view.projects.find((p) => p.id === 'wardCharm'));
   assert.match(ward.name, /level 1 of 2/);
   assert.match(ward.detail, /15% less/);
-  assert.match(describeResearchEvent({ type: 'researched', project: 'raft', level: 1, levels: 1, spent: { wood: 10, driftSample: 1 }, tool: 'raft' }), /You make the raft from 10 wood, 1 drift sample/);
+  assert.match(describeResearchEvent({ type: 'researched', project: 'raft', level: 1, levels: 1, spent: { wood: 6, driftSample: 1 }, tool: 'raft' }), /You make the raft from 6 wood, 1 drift sample/);
   assert.match(describeResearchRefused({ reason: 'onExpedition' }), /sanctuary/);
   assert.match(studyRow({ target: { sample: 'mirefogSample' } }).about, /mirefog works/);
   assert.equal(describeTools([]), 'No tools yet');

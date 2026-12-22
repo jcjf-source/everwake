@@ -157,7 +157,7 @@ const inWard = (game) => inSanctuaryWard(game.world, game.player.position);
 export const gatherWakeOf = (game) => (levelOf(game?.progress?.upgrades, 'scavenger') > 0 ? 0 : WAKE.gather);
 
 /** What opening a site adds: WAKE.site, less the Still flask and the Unrippled, never below 1. */
-export const siteWakeOf = (game) => Math.max(1, WAKE.site - researchEffect(game, 'stillSite') - (heartRank(game, 'stillwater') > 0 ? HEART_SITE_HUSH : 0));
+export const siteWakeOf = (game) => Math.max(1, WAKE.site - RESEARCH.stillPerLevel * researchEffect(game, 'stillSite') - (heartRank(game, 'stillwater') > 0 ? HEART_SITE_HUSH : 0));
 
 /**
  * The Wake `action` will add, worked out before it applies (so a step is
@@ -174,7 +174,7 @@ export function chargeOf(game, action) {
     }
     case 'gather': return { units: 0, hurtCost: 0, whole: inWard(game) ? 0 : gatherWakeOf(game) };
     // W09: touching a waystone (attuning it) or activating it adds no Wake of its own (a hold's battle does).
-    // W10: the Still Hourglass (`siteNoWake`): opening a site adds no Wake; Still Flask (`stillSite`) reduces it by 1.
+    // W10: the Still Hourglass (`siteNoWake`): opening a site adds no Wake; Still Flask (`stillSite`) takes RESEARCH.stillPerLevel off it.
     case 'interact': return {
       units: 0, hurtCost: 0,
       // (Using a held site only starts the fight with its guard: the fight's own Wake is all it adds.)

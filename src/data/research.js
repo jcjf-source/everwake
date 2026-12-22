@@ -60,6 +60,8 @@ export const TOOL_TERRAIN = Object.freeze({
 export const RESEARCH = Object.freeze({
   /** Ward Charm: the Wake from travel goes down by this many percent per level. */
   wardPerLevel: 15,
+  /** Still flask: opening a site adds this much less Wake per level. */
+  stillPerLevel: 2,
   /** Filter mask: enemies notice you from this many hexes closer. */
   maskHush: 1,
 });
@@ -104,12 +106,12 @@ const defs = [
   {
     id: 'raft', name: 'Raft', tool: 'raft',
     about: 'Lashed logs, and a drift sample in the keel to find the current.',
-    levels: [level({ items: { wood: 10, driftSample: 1 } })],
+    levels: [level({ items: { wood: 6, driftSample: 1 } })],
   },
   {
     id: 'picks', name: 'Climbing picks', tool: 'picks',
     about: 'Stone-headed picks and the rope to go with them.',
-    levels: [level({ items: { stone: 8 }, research: ['rope'], lore: 4 })],
+    levels: [level({ items: { stone: 8 }, research: ['rope'], lore: 2 })],
   },
   {
     id: 'wardCharm', name: 'Ward charm', effect: 'ward',
