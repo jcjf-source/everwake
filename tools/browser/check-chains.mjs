@@ -94,6 +94,24 @@ try {
     assert.deepEqual(await saved(),after);
     console.log('Chain '+chain+' awarded once. Log replay and dock return passed.');
   }
+  // A replay can also begin while the player is standing at an enemy fortress.
+  const landing=serializeGame(shore(3,3));
+  await s.ev("sessionStorage.setItem('everwake.save',"+JSON.stringify(JSON.stringify(landing))+")");
+  await s.send('Page.navigate',{url:'about:blank'});
+  await s.send('Page.navigate',{url});
+  await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')");
+  await s.settleDialog('#start-dialog');
+  const ashore=await saved();
+  await tap('.hud-button--sail');
+  await wait("!!document.querySelector('#voyage[open] nav [data-tab=log]')");
+  await s.settleDialog('#voyage');
+  await tap('#voyage nav [data-tab=log]');
+  await tap('[data-tab=sever]');
+  await wait("!!document.querySelector('.reach-dawn [data-close]')");
+  await tap('.reach-dawn [data-close]');
+  await wait("!document.querySelector('dialog[open]')");
+  assert.deepEqual(await saved(),ashore);
+  console.log('Away from a dock the replay returns to the island without advancing play.');
   assert.deepEqual(s.logs.filter(l=>/^(EXC|error|LOG error)/.test(l)),[]);
 } finally {
   console.log(s.logs.slice(-4));

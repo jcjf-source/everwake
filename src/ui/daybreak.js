@@ -3,6 +3,7 @@ import { hullOf } from '../data/shipyard.js';
 import { createAbyssView } from '../render/abyssView.js';
 import { ANCHOR_NAMES } from '../data/anchors.js';
 import { SEAS } from '../data/archipelago.js';
+import { atYard } from '../systems/fleet.js';
 
 const echoes=[
   'The harbour bell rings once. It has been lying on the seabed for a hundred years.',
@@ -39,7 +40,7 @@ export function daybreak(dialog,{game,quality,motion,exportSave},chain=0) {
         <span aria-live="polite"></span>
         <button data-save-tide>Export campaign</button>
         <button data-tab="log">Captain’s log</button>
-        ${cut && s.shore?'<button data-tab="deck">Back to dock</button>':'<button data-close>'+(s.shore?'Return ashore':'Keep sailing')+'</button>'}
+        ${cut && atYard(game)?'<button data-tab="deck">Back to dock</button>':'<button data-close>'+(s.shore?'Return ashore':'Keep sailing')+'</button>'}
       </div>
     </div>
     <button data-restore aria-label="Show controls" hidden></button>`;
