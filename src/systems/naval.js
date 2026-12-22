@@ -5,6 +5,7 @@ import { hullOf, PARTS, fitted, crewOf, chargeLimit } from '../data/shipyard.js'
 import { prepareIntent, intentOf, strikePower, boundary, submerged, heart } from './navalIntents.js';
 import { colours } from '../data/banners.js';
 import { prowRank, convoyDamage } from '../data/convoys.js';
+import { breakerForecast, breakerAt } from './breakers.js';
 
 export const FOES = {
   reef: { name: 'Reefstalker', hp: 18, attack: 'Fangs', weak: 'Eye', pattern: [1, 2, 3], power: 2 },
@@ -79,6 +80,7 @@ function forecast(b, ship) {
   b.startCrew=b.crew;
   b.boarded=0;
   prepareIntent(b,roll);
+  if (b.rank!=null) b.breaker=breakerForecast(ship,b,roll);
 }
 
 export function engage(kind, seed, rough = false) {
@@ -91,6 +93,7 @@ export function engageFleet(ship, kind, seed, rank, boss = false) {
   const b = engage(kind,seed,ship.storm);
   b.maxHp = b.hp = b.hp + rank*10 + (boss ? 20+rank*6 : 0);
   b.bonus = Math.floor(rank*.68) + Number(boss);
+  b.rank=rank;
   b.boss = boss;
   b.charges = Object.fromEntries(ship.slots.map(id=>[id,chargeLimit(ship,id)]));
   b.fire = 0;
@@ -190,12 +193,13 @@ export function orders(ship) {
 export function incoming(ship) {
   const b = ship.battle;
   const struck = lanes(b).map(lane => b.targets.includes(lane));
+  const wave=breakerAt(ship);
   let guard = b.guard;
-  const harm = struck.map(hit => {
-    if (!hit) return 0;
-    const absorbed = Math.min(guard,b.power);
+  const harm = struck.map((hit,station) => {
+    const force = (hit?b.power:0)+(wave?.station===station?wave.hit:0);
+    const absorbed = Math.min(guard,force);
     guard -= absorbed;
-    return b.power-absorbed;
+    return force-absorbed;
   });
   const flood = Number(ship.damage[1]);
   const intent=intentOf(b);
@@ -204,7 +208,7 @@ export function incoming(ship) {
   const save=loss>=ship.hull && fitted(ship,'ribs') && !b.saved;
   const exposed=b.escortLane!=null && !lanes(b).includes(b.escortLane) && !b.used.includes('signal');
   const escortLoss=exposed?Math.min(ship.convoy.hp,convoyDamage(ship.convoy)):0;
-  return { struck, harm, flood, danger, save, loss:save?ship.hull-1:loss, escortLoss };
+  return { struck, harm, flood, danger, wave, save, loss:save?ship.hull-1:loss, escortLoss };
 }
 
 // Mutates only a live ship, never on rejected input. Return the result for the voyage.
@@ -220,7 +224,7 @@ export function issue(ship, id) {
     if (b.breach) ship.wake = 45;
     report.outcome = 'escaped';
   } else if (id === 'end') {
-    const { harm, loss, flood, danger, save, escortLoss } = incoming(ship);
+    const { harm, loss, flood, danger, wave, save, escortLoss } = incoming(ship);
     ship.hull -= loss;
     const faults = [];
     if (escortLoss) {
@@ -228,6 +232,7 @@ export function issue(ship, id) {
       faults.push(ship.convoy.hp?'Tender −'+escortLoss:'Tender lost');
     }
     if (save) {b.saved=true;faults.push('Heartwood held');}
+    if (wave?.riding) faults.push('Rode the breaker');
     harm.forEach((hit, i) => {
       if (hit) {
         ship.damage[i] = true;

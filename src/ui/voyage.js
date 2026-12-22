@@ -1,4 +1,6 @@
-import { intentOf, intentText, phaseName, heart } from '../systems/navalIntents.js';
+import { deck } from './navalDeck.js';
+import { breakerText } from '../systems/breakers.js';
+import { intentText, phaseName, heart } from '../systems/navalIntents.js';
 import { capacity, crewOf } from '../data/shipyard.js';
 import { SEAS } from '../data/archipelago.js';
 import { tenderHull } from '../data/convoys.js';
@@ -6,7 +8,7 @@ import { legendFoe } from '../data/legends.js';
 import { fleetPanel } from './fleet.js';
 import { voyageView } from '../render/voyageView.js';
 import { launch, command, voyageOrders, island, approaches, hike, PORTS } from '../systems/voyage.js';
-import { STATIONS, DAMAGE, FOES, incoming, lanes, wakeWord, maxHull, orders, cardsUsed } from '../systems/naval.js';
+import { FOES, incoming, wakeWord, maxHull, orders, cardsUsed } from '../systems/naval.js';
 import { hexToPixel, hexCorners, hexesInRange, hexKey } from '../world/hex.js';
 
 const memory = new Map();
@@ -38,28 +40,6 @@ function heading(world, s) {
     case 'walk': return PORTS[s.port][1];
     case 'report': return s.crown ? 'Crown recovered' : 'Lantern Isle';
   }
-}
-
-function deck(s) {
-  const b = s.battle;
-  const { harm } = incoming(s);
-  const intent=intentOf(b);
-  return Array.from({ length: 7 }, (_, lane) => {
-    const i = lanes(b).indexOf(lane);
-    const danger = b.targets.includes(lane);
-    const tag = s.damage[i] ? 'button' : 'span';
-    const cost = s.damage[i] ? orders(s).find(o=>o.id==='fix'+i).cost : 0;
-    const fix = s.damage[i] ? 'data-order="fix'+i+'" aria-label="Mend '+STATIONS[i]+' for '+cost+' crew" '+(cost>b.crew ? 'disabled' : '') : '';
-    const marked=intent?.lane===lane;
-    const tender=b.escortLane===lane && !!s.convoy.hp;
-    const hit = (danger ? i < 0 ? b.power : harm[i] : 0) + (marked ? intent.hit??0 : 0);
-    return `<${tag} ${fix} class="${danger ? 'danger' : ''} ${i >= 0 ? 'aboard' : ''} ${marked?'marked':''} ${tender?'escort-lane':''}">
-      ${tender ? '<strong>Tender</strong>' : ''}
-      ${i < 0 ? '' : '<strong>'+STATIONS[i]+'</strong>'}
-      ${s.damage[i] ? '<em>'+DAMAGE[i]+'</em><u>Fix '+cost+'</u>' : ''}
-      ${marked || danger ? '<b>'+(marked?'! ':'')+(hit ? '↓ '+hit : marked ? lane+1 : 'Blocked')+'</b>' : i < 0 ? lane+1 : s.damage[i] ? '' : 'Safe'}
-    </${tag}>`;
-  }).join('');
 }
 
 function mapInset(world, s) {
@@ -119,9 +99,9 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     <section hidden><h2>${options?'Captain’s orders':'Skiff orders'}</h2>
       ${options ? '<p>Tap nearby water to move. Tap farther water, an island or the compass to see your course, then tap again to sail. Under way, tap water to steer or your ship to stop. Chart lets you pick a distant destination.</p><p>A patrol watches the water inside its red ring. Run quiet to shrink its reach. A red stop on your course warns of an interception.</p><p>Go ashore after a blockade. Walk to a sentry and fight with your deck. Defeat both sentries and the final guard to open a repair dock. Return to your boat to cast off.</p><p>Unload cargo for silver to buy hulls, upgrade systems and fit equipment. Secure four islands per sea, take the marked fortress and challenge its guardian from the dock. Use Log for export, rescue or the short skiff trial.</p>' : '<p>Bring the Sunken Crown back to Lantern Isle. Each landfall gives you a choice between treasure and repairs. Only cargo brought home scores.</p>'}
       <p>Spend your crew each round. Shift or turn to line up the bow with the gold diamond for a stronger hit. Broadside hits each overlapping lane. Each weapon fires once a round.</p>
-      <p>Red lanes strike when you end the round. Brace absorbs three damage, starting at the helm. A snared helm doubles shift costs. Flooding shuts down guns and costs one hull each round. A broken bow stops harpoons.</p>
-      <p>Tap a damaged station to mend it for one crew. Damage control clears all faults and restores two hull. Chain shot cancels the enemy salvo. Break off with four crew to escape empty-handed.</p>
-      ${options?'<p>Amber lanes carry a special attack through your guard. Slide clear, or hit the gold diamond with a harpoon to break the manoeuvre. Chain shot and fog stop only red fire. Guardians change formation at two thirds and one third health.</p><p>The Leviathan dives after each quarter of its health. Use the pause to repair before ending your round. In the last stage, aim for the heart. Orders marked ! can cost 10 hull against the Leviathan or trigger a breach in other battles.</p><p>Play up to two fitting cards each round. Scroll the gold row to see more. Charges refill each fight. Choose a first mate and hone or cut cards under Crew at a secure dock.</p>':''}
+      <p>Red lanes strike when you end the round. Brace absorbs at least three damage, starting at the helm. A snared helm doubles shift costs. Flooding shuts down guns and costs one hull each round. A broken bow stops harpoons.</p>
+      <p>Tap a damaged station to mend it for one crew. Damage control clears all faults and restores at least two hull. Chain shot cancels the enemy salvo. Break off with four crew to escape empty-handed.</p>
+      ${options?'<p>White water marks a breaker. Shift clear or meet it with an intact bow to ride over it. Brace absorbs waves and gunfire, starting at the helm. Upgrading the hull reduces breaker force. At high Wake the waves hit harder.</p><p>Amber lanes carry a special attack through your guard. Slide clear, or hit the gold diamond with a harpoon to break the manoeuvre. Chain shot and fog stop only red fire. Guardians change formation at two thirds and one third health.</p><p>The Leviathan dives after each quarter of its health. Use the pause to repair before ending your round. In the last stage, aim for the heart. Orders marked ! can cost 10 hull against the Leviathan or trigger a breach in other battles.</p><p>Play up to two fitting cards each round. Scroll the gold row to see more. Charges refill each fight. Choose a first mate and hone or cut cards under Crew at a secure dock.</p>':''}
       ${options?'<p>Visit Pilots after defeating a guardian to join convoys. Protect the blue lane with any station or spend one crew to signal the tender. Red fire and convoy attacks are independent. Bring the ship home for a figurehead.</p>':''}
       <p>Powder stirs the Wake. At Close, expect pursuit. Another blast may call the Leviathan, even on a killing blow. Storms and deep water carry sound farther.</p>
       <button data-help>Back aboard</button></section>`;
@@ -159,7 +139,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
       (['walk','passage','route'].includes(s.phase) ? mapInset(world,s) : '');
     get('.sea-deck').innerHTML = fighting ? deck(s) : '';
     const menu = (panel?orders(s):voyageOrders(world,s)).filter(o=>!o.id.startsWith('fix'));
-    const { loss, flood, save, escortLoss } = fighting ? incoming(s) : {};
+    const { loss, flood, save, wave, escortLoss } = fighting ? incoming(s) : {};
     get('.sea-context').innerHTML = fighting
       ? `<strong>Crew ${b.crew}/${b.startCrew??crewOf(s)}</strong><span class="${loss ? 'alert' : ''}">${loss ? '−'+loss+' hull' : 'Hull safe'}${save?' · Heartwood':loss >= s.hull ? ' · Sinking' : flood ? ' · 1 leak' : b.guard ? ' · '+b.guard+' guard' : ''}</span>
          <button data-order="end">End round</button>`
@@ -173,6 +153,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
         ? (s.hull<=10?'! May sink you · −10 hull':'! Shots risk −10 hull') : '! Shots risk a breach';
       if (warning) get('[role=status]').insertAdjacentHTML('beforeend','<b class="sea-warning">'+warning+'</b>');
       if (intentText(b)) get('[role=status]').insertAdjacentHTML('beforeend','<b class="sea-intent">'+intentText(b)+'</b>');
+      if (wave) get('[role=status]').insertAdjacentHTML('beforeend','<b class="sea-breaker">'+breakerText(wave)+'</b>');
       if (escort) {
         const status=!s.convoy.hp?'The tender has turned back':escortLoss
           ? 'Tender −'+escortLoss+' hull · Cover lane '+(b.escortLane+1)+' or signal':'Tender safe this round';
@@ -205,6 +186,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     const id = el.dataset.order;
     const lost = id === 'end' && incoming(s).loss;
     const attack = id === 'end' && s.battle.targets.length && s.battle.kind;
+    const crest = id === 'end' && incoming(s).wave;
     const stage = wakeWord(s.wake);
     view.order(id);
     let result;
@@ -222,7 +204,9 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     if (attack) {
       sfx.play(({eel:'lightning',kraken:'lash',ghost:'arcane',reef:'roar',siren:'arcane',hydra:'lash',leviathan:'roar'})[attack]??'heavy');
       sfx.play(lost ? 'heavyHurt' : 'guarded',270);
-    } else sfx.play(sounds[id] ?? 'choose');
+    } else if (crest) sfx.play(lost ? 'heavyHurt' : 'guarded',270);
+    else sfx.play(sounds[id] ?? 'choose');
+    if (crest) sfx.play('stepWet',160);
     if (id === 'guns') sfx.play('hammerFall',130);
     if (stage !== 'Close' && wakeWord(s.wake) === 'Close') sfx.play('dread',320);
     if (result.outcome === 'won') sfx.play('win',280);

@@ -74,6 +74,11 @@
 .sea-warning { color: var(--gold); margin-inline-start: .7em; }
 .sea-intent { display:block; color:#ffe098; }
 .sea-tender { display:block; color:#85dcff; }
+.sea-breaker { display:block; color:#8aebda; }
+#voyage .sea-deck .crest { border-top:3px solid #94f5e5; }
+#voyage .sea-deck .crest:not(.danger,.marked) { background:#103439ed; }
+#voyage .sea-deck .crest i { font-style:normal; padding-inline:3px; border-radius:2px; background:#b3f9ec; color:#112429; }
+#voyage .sea-deck .riding i { background:#cbeeb5; color:#102a1a; }
 #voyage .sea-deck .escort-lane { box-shadow:inset 0 0 0 2px #78d5ff; }
 #voyage .escort-lane strong:first-child { color:#9fe8ff; }
 #voyage .sea-cards [data-order=signal] { border-color:#91d6ed; background:linear-gradient(#165570,#183749); flex:0 0 144px; }

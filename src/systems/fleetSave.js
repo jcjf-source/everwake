@@ -20,6 +20,9 @@ const lane = n => isInt(n,0,6);
 function battleOK(b,s,w) {
   if (!b) return b===null && s.quarry===null;
   if (!isPlain(b) || !text(b.kind) || !Object.hasOwn(FOES,b.kind) || !text(s.quarry) || !intentOK(b)) return false;
+  if (b.rank!==undefined && (!isInt(b.rank,0,7+2*s.season) || !isInt(b.phase,0,3))) return false;
+  if (b.breaker!=null && (b.rank==null || !isPlain(b.breaker) || !lane(b.breaker.lane)
+    || !isInt(b.breaker.height,5+2*b.rank,14+2*b.rank+b.phase))) return false;
   if (!['guardian','pursuit','convoy'].includes(s.quarry)) {
     const m=w.chart.marks.find(m=>m.id===s.quarry);
     if (!m || s.taken.includes(m.id) || m.kind!==b.kind || m.sea>s.chains || ['spring','wreck'].includes(m.type)) return false;

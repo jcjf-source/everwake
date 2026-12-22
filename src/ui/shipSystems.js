@@ -46,6 +46,6 @@ export function shipSystems(s,menu) {
   return `<div class="systems-book"><h3>Permanent upgrades</h3>
     <p>${total} rank${total===1?'':'s'} across the fleet. Each broken chain raises the limit by one, up to rank ${MAX_RANK}.</p>
     <div class="fleet-grid">${rows.join('')}</div>
-    <p>Figures include your current fittings and mate. The battery estimate assumes all three lanes hit an unarmoured target. A higher baffles rank lowers Wake. Every second sail rank extends sight.</p>
+    <p>Figures include your current fittings and mate. The battery estimate assumes all three lanes hit an unarmoured target. Each hull rank takes one force off a breaker, down to two. Baffles lower Wake. Every second sail rank extends sight.</p>
   </div>`;
 }

@@ -13,7 +13,7 @@ export const HULLS = [
 ];
 
 export const SYSTEMS = {
-  keel: ['Hull', '+3 hull', 8],
+  keel: ['Hull', '+3 hull · −1 breaker force', 8],
   point: ['Harpoon', '+1 hit', 12],
   guns: ['Battery', '+1 broadside damage per lane', 16],
   struts: ['Bulkheads', '+1 brace', 12],
@@ -76,7 +76,7 @@ const parts = [
   ['mirror','Mirror sail',2,0,2,1,'Cancel red fire and return its force as quiet damage, up to 26.'],
   ['quench','Kiln valve',3,0,1,1,'Vent 25 Wake and gain 6 guard. Clear flooding.'],
   ['graft','Salt graft',4,0,0,0,'Weak-point harpoons mend 4 hull and drain 8 Wake.'],
-  ['pennant','Seventh standard',5,0,2,1,'Stop all attacks. Refill crew and reload guns and harpoon.'],
+  ['pennant','Seventh standard',5,0,2,1,'Stop enemy attacks. Refill crew and reload guns and harpoon.'],
 ];
 export const PARTS = Object.fromEntries(parts.map(([id,name,sea,price,cost,uses,text]) =>
   [id,{id,name,sea,price,cost,uses,text,legend:LEGENDS.find(l=>l.reward===id)?.title}]));

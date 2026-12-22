@@ -1,3 +1,5 @@
+import { whitecap, breakSpray } from './breakerArt.js';
+import { breakerAt } from '../systems/breakers.js';
 import { createSea, HORIZON, buoyancy } from './voyageSea.js';
 import { shipArt, monsterArt, wash, cliffs, wreckArt, smoke } from './voyageArt.js';
 import { drawSkiff } from './skiffStage.js';
@@ -272,11 +274,16 @@ export function voyageView(water, art, s, world) {
       c.fillRect(-4,-4,8,8);
       c.restore();
     } else if (b?.breach) vessel(w*.5,.535,Math.min(w*.87,h*1.56,1150),'leviathan',-1,0);
+    const crest=active && breakerAt(s);
+    const breaking=active && !reduce && fx?.crest && age<.79;
+    if (crest && (!breaking || age>.39)) whitecap(c,x(crest.lane),h,step,t,crest);
+    if (breaking && age<.34) whitecap(c,x(fx.crest.lane),h,step,t,fx.crest,age/.34);
     if (!inspected && s.convoy?.hp && !b?.breach) {
       if (active && b.escortLane!=null) vessel(x(b.escortLane),.608,step*.95,null,1,.1,true);
       else if (!active) vessel(w*.805,.49,span*.43,null,s.heading??1,pace,true);
     }
     if (s.hullId || !skiff(x(pos),waterline,span,pace)) vessel(x(pos),waterline,span,null,heading,pace);
+    if (breaking && age>.21) breakSpray(c,x(fx.crest.lane),h,step,(age-.21)/.58,fx.crest.riding);
     if (active) for (const lane of b.targets) {
       for (let j=0;j<2;j++) {
         const y = h*(.461+.026*j+.006*sin(t*4));
@@ -317,7 +324,8 @@ export function voyageView(water, art, s, world) {
       if (b) {
         const shots = id === 'end' ? b.targets : id === 'spear' ? [lanes(b)[2]]
           : id === 'guns' ? lanes(b) : ['chain','ram','mortar','relic','sun','spark'].includes(id) ? [b.enemy] : [];
-        if (shots.length) fx = { shots, at: performance.now(), returning: id === 'end', hp:b.hp,
+        const crest=id==='end' && breakerAt(s);
+        if (shots.length || crest) fx = { shots, crest, at: performance.now(), returning: id === 'end', hp:b.hp,
           kind: id === 'end' ? b.kind : null, hot: id !== 'spear' };
       }
       if (reduce) invalidate();
