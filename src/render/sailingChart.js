@@ -86,7 +86,7 @@ export function sailingChart(canvas, game, choose) {
       if (!tile || w.isRim(h)) continue;
       if (tile.sea) {
         const reef=tile.sea==='reef';
-        const storm=!reef && squallAt(w,h,s.miles);
+        const storm=!reef && squallAt(w,h,s.miles,s);
         const key=reef?'coastal':tile.sea;
         const known=!low && size>=6 && game.memory.isKnown(h);
         water.add(p,(storm && stormFills[key]) || (known && sounded[key]) || fills[key]);

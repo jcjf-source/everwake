@@ -30,7 +30,7 @@ export const STATIONS = STATION_NAMES;
 export const DAMAGE = ['Snared', 'Flooding', 'Broken'];
 export const MAX_CREW = 4;
 export const maxHull = ship => ship.ranks ? hullOf(ship).health + 3*ship.ranks.keel + (fitted(ship,'oak') ? 6 : 0) : ship.upgrade === 'oak' ? 24 : 18;
-export const wakeWord = n => n >= 100 ? 'Breached' : n >= 70 ? 'Close' : n >= 34 ? 'Stirred' : 'Calm';
+export const wakeWord = (n,finished=false) => n >= 100 ? 'Breached' : n >= 70 ? finished?'High':'Close' : n >= 34 ? 'Stirred' : 'Calm';
 export const lanes = b => [b.pos - b.facing, b.pos, b.pos + b.facing];
 const inside = n => n >= 0 && n < LANES;
 const clamp = n => Math.max(1, Math.min(LANES - 2, n));
@@ -40,7 +40,9 @@ function noiseOf(s,id,roll) {
   const [low,spread]=['chain','echo','relic','station.grape','maul'].includes(id) ? [12,10] : [27,19];
   const base=low+(roll===undefined ? spread-1 : roll%spread);
   const hush=s.upgrade==='felt'?7:(s.ranks?.felt??0)*2;
-  return Math.max(3,base+((s.battle?.rough??s.storm)?6:0)-hush-(s.mate==='fenn'?8:0)-2*colours(s,0));
+  const noise=Math.max(3,base+((s.battle?.rough??s.storm)?6:0)-hush-(s.mate==='fenn'?8:0)-2*colours(s,0));
+  // The deep no longer answers. Marked patrols still follow the sound.
+  return s.finished?Math.min(Math.max(0,99-s.wake),noise):noise;
 }
 // Conservatively preview the loudest possible shot. Never expose the
 // deterministic roll until the captain has committed the order.
@@ -94,7 +96,7 @@ function forecast(b, ship, riding=false) {
   if (b.muffled) b.muffled=false;
   if (b.rank!=null) {
     b.breaker=breakerForecast(ship,b,roll);
-    if (b.boss) b.falling=chainForecast(b,roll);
+    if (b.boss) b.falling=ship.finished?null:chainForecast(b,roll);
   }
 }
 
@@ -218,7 +220,7 @@ export function orders(ship) {
   }
   if (ship.ranks) for (const o of menu) {
     if (!o.disabled && opensArmour(b,o.id)) o.shatters=true;
-    if (!o.disabled && maxNoise(ship,o.id)+ship.wake>=100) o.risk=true;
+    if (!ship.finished && !o.disabled && maxNoise(ship,o.id)+ship.wake>=100) o.risk=true;
   }
   return menu;
 }

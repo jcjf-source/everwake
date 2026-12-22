@@ -42,7 +42,7 @@ function instruments(s,escort,alert) {
       <b>${cargo}${room?'/'+room:''}${s.crown&&cargo?' ♛':''}</b></span>
       ${room?meter(cargo,room,'watch-cargo'):''}</span>
     <span class="watch-gauge noise ${s.wake>=70?'alert':''}">${glyph('wake')}
-      <span>Wake <b>${s.wake}<span>/100</span></b> <small>${wakeWord(s.wake)}</small></span>
+      <span>Wake <b>${s.wake}<span>/100</span></b> <small>${wakeWord(s.wake,s.finished)}</small></span>
       ${meter(s.wake,100,'watch-wake',3)}</span>`;
 }
 

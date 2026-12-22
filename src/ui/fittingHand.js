@@ -19,7 +19,7 @@ export function cardForecast(s,id) {
   const backlash=b.kind==='leviathan' && s.wake+high>=100;
   const certain=s.wake+low>=100;
   const danger=backlash || breach;
-  const wake=high?band(s.wake+low,s.wake+high):q.wake;
+  const wake=s.finished?band(q.wake,l.wake):high?band(s.wake+low,s.wake+high):q.wake;
   const loss=q.pending?.loss;
   const total=loss==null?'—':loss;
   const result=q.outcome==='won'?'Finishing blow':q.outcome==='sunk'?'Ship lost':

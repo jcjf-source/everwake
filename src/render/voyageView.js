@@ -1,3 +1,4 @@
+import { quietDeep } from '../world/seaWeather.js';
 import { whitecap, breakSpray } from './breakerArt.js';
 import { surfacing, trench, saltSpray } from './surfacing.js';
 import { firePlan } from './firing.js';
@@ -77,7 +78,7 @@ export function voyageView(water, art, s, world) {
       if (depth<17) coast=6;
     }
     const region=sight?.sea??(b?.kind==='leviathan' || b?.breach?6:coast);
-    const dark = b?.breach ? 1 : s.wake >= 70 ? .79 : s.wake >= 34 ? .36 : 0;
+    const dark = b?.breach ? 1 : quietDeep(s,s.at) ? 0 : s.wake >= 70 ? .79 : s.wake >= 34 ? .36 : 0;
     const storm = s.storm ? 1 : dark;
     if (inshore!=null) inshore+=(coastTarget-inshore)*(reduce?1:1-Math.exp(-dt*.0024));
     const power = .82+storm*.61+(inshore==null?0:(1-inshore)*.18);

@@ -208,6 +208,9 @@ function resolveSea(game,id) {
     refuelAfterBoss(game);
   } else if (key==='abyss') {
     s.finished=true;
+    s.wake=0;
+    s.storm=false;
+    s.crossing=0;
     s.victories++;
     s.bank+=250;
     s.taken.push(key);
@@ -232,7 +235,7 @@ function resolveSea(game,id) {
       s.contracts++;
       s.bounty=null;
     }
-    if (s.wake>=70) s.note+=' Hunters are closing.';
+    if (!s.finished && s.wake>=70) s.note+=' Hunters are closing.';
     if ((seaPrize(s)?.count??0)>prizes) s.note+=' Choose a fitting under Prizes.';
   }
 }

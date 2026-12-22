@@ -1,3 +1,4 @@
+import { stormy } from '../world/seaWeather.js';
 // A separate ocean layer feeds the same weather bus as the rest of
 // Everwake. Start it only on reaching the coast. The same sources are
 // faded between shelter, deep water, a squall and the inside of the bell.
@@ -7,7 +8,7 @@ export function reachWeather(s) {
   const b=s.battle;
   if (b?.breach || b?.kind==='leviathan') return 'abyss';
   if (!b && s.shore) return 'coast';
-  if (s.storm || s.wake>=70) return 'squall';
+  if (stormy(s)) return 'squall';
   if (s.at && !s.finished) {
     const {q,r}=s.at;
     if(Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))<=21) return 'abyss';

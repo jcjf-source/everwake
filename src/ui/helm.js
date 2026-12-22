@@ -208,7 +208,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     const {ship:s}=current();
     const underway=canSteer(s);
     watch(s);
-    const label=wakeWord(s.wake);
+    const label=wakeWord(s.wake,s.finished);
     bar.show({wake:Math.min(100,s.wake),band:s.wake>=70?'surging':s.wake>=34?'restless':'quiet',
       text:'Wake · '+label,label:'Wake · '+label,walk:true,
       home:underway?(s.quiet?'Full sail':'Run quiet'):'Resume',

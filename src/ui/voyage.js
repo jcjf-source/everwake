@@ -100,7 +100,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
       <p>Tap a damaged station to mend it for one crew. Damage control clears all faults and restores at least two hull. Chain shot cancels the enemy salvo. Break off with four crew to escape empty-handed.</p>
       ${options?'<p>Train station orders at any secure dock. Tap the underlined order on a working station for a preview. Each station can act once per fight. Make one station call per round, separate from your two fitting cards.</p><p>Armour reduces gun, chain, mortar and glancing harpoon damage. A harpoon on ◆ pierces it. A broadside hitting all three lanes smashes it after impact. Both open a gap for follow-up attacks until the end of the round. Look for Break on the weapon.</p><p>White water marks a breaker. Shift clear or meet it with an intact bow to ride over it. Brace absorbs waves and gunfire, starting at the helm. A guardian’s current drags the entire hull even outside the lane. Riding avoids all drag, masks 8 Wake and adds one crew next round. Spare guard absorbs drag after gunfire and waves. The pull grows every round after round ten. Upgrading the hull reduces breaker force. At high Wake the waves hit harder.</p><p>Amber lanes carry a special attack through your guard. Slide clear, or hit the gold diamond with a harpoon to break the manoeuvre. Chain shot and fog stop only red fire. Guardians change formation at two thirds and one third health.</p><p>A violet lane marks a falling chain. Move all three stations clear or brace. One loud shot adds six force to the chain for this round. A muffled broadside keeps it quiet. Fog and chain shot only stop red fire.</p><p>The Leviathan dives after each quarter of its health. Use the pause to repair before ending your round. In the last stage, aim for the heart. Orders marked ! can cost 10 hull against the Leviathan or trigger a breach in other battles.</p><p>Play up to two fitting cards each round. Use Hand to inspect all your fittings and preview how they change incoming damage. The gold row plays a card immediately. Charges refill each fight. Choose a first mate and hone or cut cards under Crew at a secure dock.</p>':''}
       ${options?'<p>Visit Pilots after defeating a guardian to join convoys. Protect the blue lane with any station or spend one crew to signal the tender. Red fire and convoy attacks are independent. Bring the ship home for a figurehead.</p>':''}
-      <p>Powder stirs the Wake. The orange + range on each gun shows how much. At Close, expect pursuit. Another blast may call the Leviathan, even on a killing blow. Storms and deep water carry sound farther.</p>
+      <p data-wake-guide></p>
       <button data-help>Back aboard</button></section>`;
   document.body.append(dialog);
   dialog.showModal();
@@ -118,7 +118,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     dialog.toggleAttribute('data-contact',!!fighting);
     dialog.dataset.phase = options ? b?'battle':s.shore?'dock':'sailing' : s.phase;
     ambience.set({weather:reachWeather(s),duck:!!b});
-    const stage = wakeWord(s.wake);
+    const stage = wakeWord(s.wake,s.finished);
     dialog.dataset.wake = stage;
     get('.sea-stats').innerHTML = `<span class="${s.hull <= 6 ? 'alert' : ''}">Hull <b>${s.hull}/${maxHull(s)}</b></span>
       <span>Cargo <b>${s.cargo}${options?'/'+capacity(s):''}${s.crown && s.cargo ? ' ♛' : ''}</b></span>
@@ -157,6 +157,9 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     if (el.hasAttribute('data-close')) return dialog.close();
     if (el.hasAttribute('data-help')) {
       const up = get('section').hidden;
+      if (up) get('[data-wake-guide]').textContent=s.finished?
+        'The Leviathan is dead. The abyss lowers Wake by three per mile. Gunfire can still alert marked patrols. It can no longer call a breach or a pursuit.':
+        'Powder stirs the Wake. The orange + range on each gun shows how much. At Close, expect pursuit. Another blast may call the Leviathan, even on a killing blow. Storms and deep water carry sound farther.';
       get('section').hidden = !up;
       for (const node of dialog.querySelectorAll('header,.sea-scene,footer,.fleet-menu,.sea-map,.bell-map')) node.inert = up;
       get(up ? 'section button' : 'header [data-help]').focus();

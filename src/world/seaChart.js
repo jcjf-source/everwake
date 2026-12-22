@@ -98,7 +98,7 @@ export function seaPath(w,s,dest) {
   }
   return findPath(s.at,dest,{costOf:h=>{
     if (!w.isSailable(h)) return Infinity;
-    return 1+(risk.has(hexKey(h))?80:0)+(squallAt(w,h,s.miles)?1:0);
+    return 1+(risk.has(hexKey(h))?80:0)+(squallAt(w,h,s.miles,s)?1:0);
   }}).path??null;
 }
 
@@ -116,7 +116,7 @@ export function nextLeg(w,s,path,limit=rangeOf(s)) {
     const contact=threats.find(m=>m.type==='guard' && hexDistance(at,m.at)===0)
       ?? threats.find(m=>m.type==='hunt' && hexDistance(at,m.at)<=patrolRange(s,wake));
     const stop=w.islands.find(p=>hexDistance(p.landing.water,at)===0);
-    const chase=!stop && wake>=70 && s.crossing+i>=18;
+    const chase=!s.finished && !stop && wake>=70 && s.crossing+i>=18;
     steps.push({at,...weather,contact,stop,chase});
     if(contact || stop || chase) break;
   }

@@ -1,3 +1,4 @@
+import { stormy } from '../world/seaWeather.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { landPath, seaPath, port, cleared } from '../world/seaChart.js';
 import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
@@ -253,7 +254,7 @@ export function fleetPanel(dialog,options,show) {
     pages.scrollTop=old;
     if (looking) paintHulls(pages,s);
     get('.sea-sky').innerHTML=guard?islandSight(guard):foe?lookoutView(foe,look,options.view.threeD):
-      looking ? yardView(s,hull,turn,options.view.threeD) : `<small>${s.shore ? 'In port' : s.storm || s.wake>=70?'Squall':'Fair wind'} · Tide ${s.season+1}</small>
+      looking ? yardView(s,hull,turn,options.view.threeD) : `<small>${s.shore ? 'In port' : stormy(s)?'Squall':'Fair wind'} · Tide ${s.season+1}</small>
       <h2>${s.shore?portName(s.shore):hullOf(s).name}</h2>`;
     const context=looking||foe ? 'In command · '+hullOf(s).name : objective(s);
     get('.sea-context').innerHTML='<strong>'+s.bank+' silver</strong><span>'+context+'</span>';
