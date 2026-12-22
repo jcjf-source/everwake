@@ -2,6 +2,7 @@
  * ship, deck, health or map edits. Run `npm run sim:fleet -- everwake all`
  * to include every outpost, patrol, wreck and spring. Add --overworld
  * to sail the continuous routes used by the map, one mile at a time.
+ * --tune=1 or --tune=2 upgrades that hull card after securing a dock.
  * --stations trains and uses the crew. --harpoons also bans powder,
  * including gun upgrades and muffled shots. --fleet=1,3,6 picks one
  * hull ID in each tier. --salvage attempts to lift
@@ -41,6 +42,8 @@ const choices=process.argv.find(arg=>arg.startsWith('--fleet='))?.slice(8).split
 if(choices.length!==TIERS.length || TIERS.some((t,i)=>!tierHulls(t.tier).some(h=>h.id===choices[i]))) {
   throw Error('Choose one ship per tier, for example --fleet=0,2,4');
 }
+const tuning=Number(process.argv.find(arg=>arg.startsWith('--tune='))?.slice(7)??0);
+if(![0,1,2].includes(tuning)) throw Error('Choose --tune=1 or --tune=2');
 const party=process.argv.find(arg=>arg.startsWith('--party='))?.slice(8)??'shields';
 const stations=harpoons || process.argv.includes('--stations');
 const game=startAtHarbour(seed);
@@ -130,7 +133,7 @@ function yard(recovering=false) {
     if (s.chains>=4 && s.bank>200) tryOrder('train.surf');
     if (s.chains>=5 && s.bank>300 && !harpoons) tryOrder('train.grape');
   }
-  if(s.bells) equipCrew(s,act,harpoons);
+  if(s.bells) equipCrew(s,act,harpoons,tuning);
   for(const key of ['point','struts','hold','guns','felt','silks','keel','pump']) {
     if (harpoons && (key==='guns' || key==='felt')) continue;
     if (s.chains===6 && s.bank<160 && !s.parts.includes('sun')) break;
@@ -273,6 +276,7 @@ function secure(id) {
   }
   if (!moored(game)) walk(port(w,id).landing.land);
   checkpoint();
+  if(s.sites.filter(key=>key.endsWith('.3')).length===1) sample('first-dock');
   yard();
   console.log(id,'·',s.kills,'sea',stats.fights,'shore',s.bank,'silver',hullOf(s).name,s.losses-before,'rescues');
 }

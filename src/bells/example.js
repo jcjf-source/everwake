@@ -62,7 +62,17 @@ export function example(state,rig,planned=initial(),allowed=null) {
     lineUp(base);
     for(const [i,slot] of base.slots.entries()) {
       if(slot) continue;
-      for(const move of moves) lineUp(put(base,i,move));
+      for(const move of moves) {
+        const pass=put(base,i,move);
+        lineUp(pass);
+        // A free tuned turn can bend a Tack into a better firing angle.
+        // Never suggest a second copy of either manoeuvre.
+        if(kit[move.id].tuned && !kit[move.id].cost) {
+          for(const other of moves) if(other!==move && !kit[other.id].cost) {
+            for(const [j,next] of pass.slots.entries()) if(!next) lineUp(put(pass,j,other));
+          }
+        }
+      }
     }
   }
   if(!best) return planned;

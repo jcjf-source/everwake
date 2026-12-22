@@ -3,6 +3,7 @@ import { SEAS } from '../data/archipelago.js';
 import { isInt, isPlain } from '../systems/saveValues.js';
 import { equipment, WEAPONS, FITTINGS } from './equipment.js';
 import { isPrize, legendary, signatureFor, validBase } from './catalogue.js';
+import { tuneFits } from './tuning.js';
 import { REFITS } from './cards.js';
 import { CAPTAIN, copies, pickHull } from './loadouts.js';
 import { known } from './rewards.js';
@@ -62,7 +63,7 @@ export function buy(s,item) {
   s.note=item.name+' · '+item.price+' silver spent. '+(item.step?'Both cards improved.':'Available across the fleet.');
 }
 export function validBuild(s,build,hullId=s.hullId) {
-  if(!isPlain(build) || !validBase(build.cards) || !['ship','orders'].includes(build.lead)) return false;
+  if(!isPlain(build) || !tuneFits(s,build.tuned,hullId) || !validBase(build.cards) || !['ship','orders'].includes(build.lead)) return false;
   for(const [type,items] of [['weapon',WEAPONS],['fitting',FITTINGS]]) {
     const id=build[type];
     if(!items.some(item=>item.id===id) || grade(s,id,hullId)<0) return false;
@@ -75,9 +76,11 @@ export function validBuild(s,build,hullId=s.hullId) {
     new Set(build.mods).size===build.mods.length && build.mods.every(id=>s.bells.mods.includes(id));
 }
 export function setDeck(s,build) {
-  const {cards,weapon,fitting,lead,signature,legend,mods}=build;
-  s.bells.builds[s.hullId]={weapon,fitting,lead,signature,legend,cards:cards.slice(),mods:mods.slice()};
-  s.note=HULLS[s.hullId].name+' ready. Six orders and '+mods.length+'/'+sockets(s)+' upgrades fitted.';
+  const {cards,weapon,fitting,lead,signature,legend,mods,tuned}=build;
+  s.bells.builds[s.hullId]={weapon,fitting,lead,signature,legend,cards:cards.slice(),mods:mods.slice(),
+    ...(tuned?{tuned}:{})};
+  const active=equipment({hullId:s.hullId})[0].cards.find(card=>card.id===tuned);
+  s.note=HULLS[s.hullId].name+' ready. '+(active?active.name+' tuned. ':'')+'Six orders and '+mods.length+'/'+sockets(s)+' sockets filled.';
 }
 export function rigOf(build) {
   return Object.fromEntries(REFITS.map(r=>[r.id,build.mods.includes(r.id)]));
@@ -89,6 +92,7 @@ export function setupFor(s,sea,seed,build=fittedDeck(s)) {
   const cards=copies(ids);
   return {hullId:s.hullId,sea,approach:s.storm?'storm':s.quiet?'quiet':'full',seed,
     voyage:true,campaign:true,weapon,fitting,lead,signature,legend,cards,
+    ...(build.tuned?{tuned:build.tuned}:{}),
     ...(s.bells.bonus?{opening:[cards.at(-1)]}:{})};
 }
 

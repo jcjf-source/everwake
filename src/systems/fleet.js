@@ -326,6 +326,8 @@ function finishSite(game,t) {
     const officer=OFFICERS[officerAt(s.shore)];
     s.note=portName(s.shore)+' secured. +'+pay+' silver and cargo banked. New repair dock and crew drill.'
       +(officer?' '+officer.name+' joins the crew.':'');
+    if(s.bells && !s.season && s.sites.filter(id=>id.endsWith('.3')).length===1)
+      s.note+=' Tune a hull card for free at the dock.';
     if (promised) {
       s.sworn=s.sworn.filter(id=>id!==s.shore);
       s.honours??=[];

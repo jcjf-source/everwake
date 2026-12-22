@@ -1,4 +1,6 @@
 import { grade, QUALITY, sockets, MODS } from '../../../../src/bells/armoury.js';
+import { canTune, tuningNote } from '../../../../src/bells/tuning.js';
+import { draftKit } from './workshop.js';
 import { shipFit } from '../../../../src/bells/shipFit.js';
 import { HULLS } from '../../../../src/data/hulls.js';
 import { HULL_TRAITS, crewFor } from '../../../../src/bells/crossing.js';
@@ -46,7 +48,7 @@ function column(part,kit,draft,berth) {
   return `<section id="mount-${type}" class="mount from-${type}" aria-label="${RARITY[type]}">
     <div class="sourceHeading">
       <small>${RARITY[type]}</small>
-      ${fixed || berth || draft[type]==null?`<span>${label}</span>`:
+      ${fixed && berth?`<button id="tuneHull">${draft.tuned?'Change tuning':'Tune a hull card'} ›</button>`:fixed || berth || draft[type]==null?`<span>${label}</span>`:
         `<button data-stock="${type}" aria-label="Use each ship’s default ${type}">Use default</button>`}
     </div>
     <h3>${name}</h3>
@@ -90,11 +92,34 @@ export function outfitPanel(draft,kit,berth) {
         if(berth && i>=deck.opening.length) return `<button disabled class="randomDraw">
           ${art('stars')}<span><em>At sea</em>Draw a card</span></button>`;
         const card=kit[kind(key)],origin=sourceFor(card);
-        const tag=origin?.name??(card.rarity==='signature'?'Signature':card.rarity==='legendary'?'Legend':
+        const tag=card.tuned?'Tuned hull':origin?.name??(card.rarity==='signature'?'Signature':card.rarity==='legendary'?'Legend':
           draft.opening?.includes(key)?'Prize':'Order');
         return `<button data-inspect="${card.id}" class="from-${origin?.type??card.rarity}">
           ${art(card.icon)}<span><em>${tag}</em>${card.name}</span><strong>${card.cost}</strong></button>`;
       }).join('')}</div>
     </div>
     <button id="chooseOrders"><b>Six orders</b><span>${summary}</span><strong>Edit orders ›</strong></button>`;
+}
+
+export function tuningPanel(ship,draft) {
+  const [hull]=equipment(draft);
+  const ready=canTune(ship);
+  const lead=draft.lead==='orders'?'Orders first keeps your captain’s orders ahead of the hull cards.':'Ship first deals the tuned card, then the other hull card if there’s room after gear.';
+  const options=hull.cards.map(({id})=>{
+    const active=draft.tuned===id;
+    const kit=draftKit(ship,{...draft,tuned:id});
+    const action=!ready?'Secure a dock':active?'Selected · Undo':draft.tuned?'Switch to this card':'Choose this card';
+    return `<button data-tune="${id}" aria-pressed="${active}" ${ready?'':'disabled'}>
+      <span class="tune-card">${face(id,kit,false,!active)}</span>
+      <span class="tune-copy"><span>${tuningNote(id)}</span><strong>${action}</strong></span></button>`;
+  }).join('');
+  return `<div class="tune-panel">
+    <div class="tune-mast">${portrait(hull.id)}<div><small>${hull.name} · Hull cards</small>
+    <h3>${ready?'Tune one card':'Open your first dock'}</h3></div></div>
+    <p>${ready?'Keep both cards. Save your deck to improve one. Swap for free at any secure dock.':
+      'Defeat both sentries and the final guard on any island to unlock a free upgrade on each hull.'}</p>
+    <div class="tune-options">${options}</div>
+    <p>${lead} Your six order slots stay free for other cards.</p>
+    <button id="backToShip">‹ Ship &amp; gear</button>
+  </div>`;
 }

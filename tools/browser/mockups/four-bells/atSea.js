@@ -98,7 +98,7 @@ export function atSea(port,{open,close}) {
     });
     const skills=Object.keys(p.state.fit.skills);
     open(HULLS[p.state.hullId].name,`<p>${HULL_TRAITS[p.state.hullId]}</p>
-      ${parts.map(item=>`<p><b>${item.name}</b> · ${item.cards.map(c=>c.name).join(' + ')}</p>`).join('')}
+      ${parts.map(item=>`<p><b>${item.name}</b> · ${item.cards.map(c=>c.name+(p.kit[c.id].tuned?' · Tuned':'')).join(' + ')}</p>`).join('')}
       <h3>Upgrades · ${mods.length}/${sockets(ship)}</h3>
       ${mods.map(m=>`<p><b>${m.name}</b> · ${m.short??m.effect}</p>`).join('')||'<p>Fit an upgrade at a secure dock.</p>'}
       ${calls.length?`<h3>This plan will use</h3><p>${calls.join(' · ')}</p>`:''}

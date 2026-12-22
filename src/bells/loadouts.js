@@ -130,7 +130,14 @@ export function pack(s) {
   const open=[...(s.opening??[])];
   if(s.signature) open.push(s.signature);
   if(s.legend && !s.voyage) open.push(s.legend);
-  const lead=s.lead==='orders'?core.slice(0,CORE):[...parts.map(part=>part.cards[0].id),...core.slice(0,CORE)];
+  // Ship first keeps the weapon and fitting. The other hull card
+  // follows them when the opening has room, ahead of captain orders.
+  const leaders=parts.map(part=>part.cards[0].id);
+  if(s.campaign && s.tuned && parts[0].cards.some(c=>c.id===s.tuned)) {
+    leaders[0]=s.tuned;
+    leaders.push(parts[0].cards.find(c=>c.id!==s.tuned).id);
+  }
+  const lead=s.lead==='orders'?core.slice(0,CORE):[...leaders,...core.slice(0,CORE)];
   // A fresh shuffle keeps just the special cards. On later legs a prize
   // leads the hand, followed by one lead card and a shuffled draw.
   if(s.opening===undefined) open.push(...lead);

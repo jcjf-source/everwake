@@ -60,7 +60,7 @@ export function shipFit(s,build=fittedDeck(s)) {
   const mods=Object.fromEntries(build.mods.map(id=>[id,true]));
   const skills=Object.fromEntries(watchOf(s).filter(Boolean).map(id=>[id,true]));
   const ranks=s.ranks,mate=s.mate??'bryn';
-  return {gear,mods,skills,still:s.finished,levels:{...s.bells.levels},
+  return {gear,mods,skills,tuned:build.tuned??null,still:s.finished,levels:{...s.bells.levels},
     bow:ranks.point+Number(!!gear.barb),guns:ranks.guns+2*Number(mate==='asha'),
     pump:ranks.pump+4*Number(mate==='tamsin')+colours(s,1),brace:ranks.struts,
     quiet:2*ranks.felt+8*Number(mate==='fenn')+2*colours(s,0),

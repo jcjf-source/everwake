@@ -5,7 +5,7 @@ import { ALL, ABOARD, INDEX, legendary, regular, signatureFor } from '../../../.
 import { commands } from '../../../../src/bells/cards.js';
 import { RARITY, SCHOOL } from '../../../../src/bells/patterns.js';
 import { known, requirement, saveLog } from '../../../../src/bells/rewards.js';
-import { outfitPanel, sourceList } from './outfit.js';
+import { outfitPanel, sourceList, tuningPanel } from './outfit.js';
 import { sourceFor, equipment, changeGear } from '../../../../src/bells/equipment.js';
 import { fitRig } from './voyage.js';
 import { cycleHull, pickHull, kitCards, savedOrders, PRESETS, baseCards, canUse, equip, favourite, missingFor, useBuild, sizeOf, trophies } from '../../../../src/bells/loadouts.js';
@@ -24,6 +24,7 @@ const numbered=i=>String(i+1).padStart(2,'0');
 export function library(setup,rig,log,save,tab='ready',port=null) {
   let berth=port?.read();
   const startGear=tab==='gear';
+  let tuning=false;
   if(startGear) tab='orders';
   let hull=HULLS[setup.hullId],kit;
   const signatures=new Map();
@@ -240,14 +241,18 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     get('query').value='';
     gallery(true);
   }
+  function outfit() {
+    get('outfit').innerHTML=tuning?tuningPanel(berth,draft):outfitPanel(draft,kit,berth);
+  }
   function render() {
     manifest();
     previewBuild();
     gallery(true);
-    if(!get('outfit').hidden) get('outfit').innerHTML=outfitPanel(draft,kit,berth);
+    if(!get('outfit').hidden) outfit();
     if(berth && !get('armoury').hidden) get('armoury').innerHTML=shop(berth,draft,kit);
   }
   function togglePanel(gear,scrollTo) {
+    tuning=false;
     if(berth) {
       const market=gear==='market';
       get('armoury').hidden=!market;
@@ -264,7 +269,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     get('shipTab').setAttribute('aria-pressed',String(gear===true));
     get('ordersTab').setAttribute('aria-pressed',String(!gear));
     if(gear===true) {
-      get('outfit').innerHTML=outfitPanel(draft,kit,berth);
+      outfit();
       if(scrollTo) get('mount-'+scrollTo).scrollIntoView({block:'nearest'});
     }
   }
@@ -298,10 +303,26 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     const mount=e.target.closest('[data-mount]')?.dataset.mount;
     if(mount) togglePanel(true,mount);
   };
+  function compare(on) {
+    tuning=on;
+    outfit();
+    message(on?'Hull tuning uses no silver or upgrade sockets.':'Choose gear and the cards you draw first.');
+    get('outfit').scrollTop=0;
+    (on?get('outfit').querySelector('[data-tune][aria-pressed=true]')??get('backToShip'):get('tuneHull')).focus({preventScroll:true});
+  }
   get('outfit').onclick=e=>{
     const b=e.target.closest('button');
     if(!b) return;
-    const {weapon,fitting,lead,inspect,step,stock}=b.dataset;
+    const {weapon,fitting,lead,inspect,step,stock,tune}=b.dataset;
+    if(b.id==='tuneHull' || b.id==='backToShip') {compare(!tuning);return;}
+    if(tuning && tune && !b.disabled) {
+      draft={...draft,tuned:draft.tuned===tune?null:tune};
+      refreshKit();
+      render();
+      message(draft.tuned?kit[tune].name+' tuned. Save deck to fit it.':'Both cards back to standard.');
+      get('outfit').querySelector('[data-tune="'+tune+'"]').focus({preventScroll:true});
+      return;
+    }
     if(b.dataset.shop) {togglePanel('market',b.dataset.shop);return;}
     if(step) {
       selectHull(cycleHull(draft,Number(step)));
@@ -424,7 +445,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     pick=setup.signature??baseCards(draft)[0];
     manifest();
     filter(tab);
-    if(!get('outfit').hidden) togglePanel(true);
+    if(!get('outfit').hidden) outfit();
     if(berth && !get('armoury').hidden) render();
     message(berth?'Deck restored. Purchases stay in the armoury.':'Restored your deck.');
   };
@@ -475,5 +496,6 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
   togglePanel(startGear);
   document.body.append(box);
   box.showModal();
+  if(berth && port.tune) compare(true);
   if(!startGear && get('useBuild').disabled && !get('buildRule').offsetHeight) message(get('buildRule').textContent);
 }

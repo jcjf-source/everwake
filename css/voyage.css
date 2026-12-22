@@ -256,3 +256,6 @@
 }
 #orders-shell iframe { display: block; border: 0; width: 100%; height: 100%; }
 #orders-shell > button { position: absolute; top: 2rem; right: 2rem; }
+#voyage .fleet-grid .tune-reward {
+  color: #fff4c8; background: linear-gradient(115deg,#612e24,#302238); border-color: #e5a85f;
+}

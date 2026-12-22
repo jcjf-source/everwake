@@ -14,7 +14,7 @@ export function openWorkshop(port,library) {
   const setup={...setupFor(ship,Math.min(5,ship.chains),undefined,deck),mods:deck.mods};
   function save(draft) {
     const {signature,legend,mods,lead}=draft;
-    return port.run('outfit',{...gearOf(draft),signature,legend,mods,lead,cards:baseCards(draft)});
+    return port.run('outfit',{...gearOf(draft),signature,legend,mods,lead,cards:baseCards(draft),tuned:draft.tuned??null});
   }
   library(setup,rigOf(deck),shipBook(ship),save,'gear',port);
   port.ready();

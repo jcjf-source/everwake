@@ -127,3 +127,40 @@
 #cardGrid [data-design]{container-type:inline-size}
 #cardGrid [data-design] em{font-size:min(.67rem,7cqw);letter-spacing:.045em}
 @media(max-width:690px){#cardGrid [data-design] em{font-size:min(.6rem,7cqw)}}
+
+/* Compare the actual two supplied cards. Nothing is spent in this panel. */
+#library #tuneHull { color:var(--gilt); padding:.36rem .62rem; background:#44271e; border-color:#966346; font-size:.84rem; }
+.tune-panel { max-width:980px; margin:1rem auto; color:var(--pale); line-height:1.4; }
+.tune-panel p { margin:.72rem 0; }
+.tune-mast { display:flex; align-items:center; gap:1.1rem; }
+.tune-mast svg { width:105px; height:68px; }
+#library .tune-mast h3 { color:var(--paper); font:400 1.7rem var(--serif); margin-top:.25rem; }
+.tune-mast small { color:var(--gilt); }
+.tune-options { display:grid; gap:1rem; grid-template-columns:repeat(2,minmax(0,1fr)); margin:1.3rem 0; }
+#library .tune-options button {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); text-align:left; gap:1rem;
+  border:1px solid #815e54; background:linear-gradient(145deg,#54273369,#171320);
+  padding:1rem; border-radius:9px;
+}
+#library .tune-options button:enabled:hover { border-color:var(--gilt); }
+#library .tune-options button[aria-pressed=true] {
+  border-color:var(--sea); background:radial-gradient(ellipse at top,#185660,#10121b);
+}
+#library .tune-options button:disabled { opacity:1; }
+.tune-card { display:block; min-width:0; width:100%; max-width:190px; margin:auto; }
+.tune-copy { display:grid; gap:.75rem; color:var(--pale); font-size:1.05rem; font-weight:500; line-height:1.38; }
+
+.tune-copy strong { color:var(--gilt); font-size:.98rem; }
+[aria-pressed=true] .tune-copy strong { color:var(--sea); }
+#library #backToShip { color:var(--gilt); border-color:var(--edge); }
+@media (max-width:800px) {
+  .tune-panel { margin:.25rem auto; font-size:.94rem; }
+  .tune-options { gap:.55rem; margin:.68rem 0; }
+  #library .tune-options button { grid-template-columns:minmax(0,1fr); grid-template-rows:auto 1fr; align-items:start; gap:.7rem; padding:.5rem; }
+  .tune-copy { gap:.37rem; font-size:.91rem; height:100%; grid-template-rows:1fr auto; }
+
+  .tune-copy strong { font-size:.93rem; }
+  .tune-mast { gap:.62rem; }
+  .tune-mast svg { width:75px; height:55px; }
+  #library .tune-mast h3 { font-size:1.35rem; }
+}
