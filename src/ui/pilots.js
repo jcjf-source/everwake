@@ -1,4 +1,5 @@
 import { SEAS, portName } from '../data/archipelago.js';
+import { BEACON_HUSH, BEACON_RANGE } from '../world/seaWeather.js';
 import { FIGUREHEADS, CONVOYS, nextConvoy, convoyStart, destination, routeOf, tenderHull } from '../data/convoys.js';
 
 export function convoyLead(s,menu,buttons) {
@@ -14,7 +15,8 @@ export function convoyLead(s,menu,buttons) {
 export function pilots(s,menu,buttons,tab) {
   const matches=type=>menu.filter(o=>o.id.startsWith(type+'.'));
   return `<h3>Pilots</h3><div class="fleet-grid">${tab('escorts','Convoy routes')}${tab('prows','Figureheads')}</div>
-    <p>Each fallen guardian opens three convoys. Protect the tender at each port for stronger figureheads.</p>
+    <p>Each fallen guardian opens three convoys. Deliver the tender for a stronger figurehead and a beacon at the final mooring.
+    Within ${BEACON_RANGE} nm, the light keeps squalls and pursuit away and lowers Wake by ${BEACON_HUSH} per mile.</p>
     <div class="sea-title">Pilot passage</div>
     <p>${s.convoy?'Finish the escort or release the convoy in the Log to use pilot passage.':
       'Unload before taking a free passage between secured outposts.'}</p>
@@ -33,7 +35,8 @@ export function escorts(s,menu,buttons,tab) {
       return `<div class="legend"><div class="sea-title">${sea.name} · ${n}/3</div>
         ${run?`<p><b>${run[0]}</b> · ${run[1]}</p>
         <p>${[convoyStart(i),...run[2]].map(portName).join(' → ')}</p>
-        <p>${FIGUREHEADS[i][0]} · Rank ${n+1} · ${n?'Unlock carving':'Free figurehead'}</p>
+        <p>${FIGUREHEADS[i][0]} · Rank ${n+1} · ${n?'Unlock carving':'Free figurehead'}<br>
+        Light the beacon at ${portName(run[2].at(-1))}.</p>
         ${buttons(menu.filter(o=>o.id==='escort.'+i))}`:'All three routes secured.'}</div>`;
     }).join('')}`;
 }

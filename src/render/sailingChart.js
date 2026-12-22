@@ -2,7 +2,8 @@ import { hexToPixel, pixelToHex, hexCorners, hexDistance, hexEquals } from '../w
 import { availableMarks, cleared, unlocked, nextLeg } from '../world/seaChart.js';
 import { SEAS, regionOf, flagship } from '../data/archipelago.js';
 import { destination } from '../data/convoys.js';
-import { squallAt } from '../world/seaWeather.js';
+import { squallAt, beacons } from '../world/seaWeather.js';
+import { chartLight } from './beaconArt.js';
 import { depthWash } from './coastArt.js';
 import { drawEye } from './seaSkyline.js';
 import { drawCourse } from './seaCourse.js';
@@ -109,6 +110,8 @@ export function sailingChart(canvas, game, choose) {
     for (const p of rain) for(const dx of [-2,2])
       line({x:p.x+dx,y:p.y-3},{x:p.x+dx-2,y:p.y+3},'#b3c0ee75',1);
     points=[];
+    const lights=beacons(w,s);
+    for(const lamp of lights) chartLight(c,xy(lamp.at),size);
     const centreEye=xy({q:0,r:0});
     if (visible(centreEye,20*size)) {
       drawEye(c,(x,z)=>({x:centreEye.x+x*size,y:centreEye.y+z*size}),s,true);
@@ -148,12 +151,13 @@ export function sailingChart(canvas, game, choose) {
         circle(dock,17,'#46bfed41','#96ecff');
         label('Tender',dock.x,dock.y+24,'#96ecff',12);
       }
-      const name=(flagship(i.id)?'◆ ':'')+i.name;
-      if (low && i.id!=='harbour' && !flagship(i.id) && !hexEquals(path.at(-1)??s.at,i.landing.water)) continue;
+      const lit=lights.some(b=>b.id===i.id);
+      const name=(lit?'✧ ':flagship(i.id)?'◆ ':'')+i.name;
+      if (low && !lit && i.id!=='harbour' && !flagship(i.id) && !hexEquals(path.at(-1)??s.at,i.landing.water)) continue;
       const y=p.y-(low ? 13 : 4);
       if (used.some(z=>Math.abs(z.y-y)<19 && Math.abs(z.x-p.x)<106)) continue;
       used.push({x:p.x,y});
-      label(name,p.x,y,colour,small()?11:13);
+      label(name,p.x,y,lit?'#ffdc85':colour,small()?11:13);
       points.push({x:p.x,y,at:i.landing.water,range:18,label:true});
     }
     if (path.length>1) circle(xy(path.at(-1)),12,'#f6c27533',gold);

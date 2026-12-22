@@ -1,7 +1,7 @@
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { shipHere, moored } from '../systems/fleet.js';
 import { wakeWord } from '../systems/naval.js';
-import { actions, bearing, canSteer, nameAt, plan, tap } from './sailing.js';
+import { actions, bearing, canSteer, nameAt, plan, tap, shelterName } from './sailing.js';
 import { createAbyssWatch } from './abyss.js';
 import { createPassage } from './passage.js';
 
@@ -191,7 +191,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     const {ship:s,world:w}=current();
     if (e.type==='step') {
       const {warning,stopIn,stormIn}=ui.passage;
-      const weather=s.storm?'Squall':stormIn>e.done?'Squall in '+(stormIn-e.done)+' nm':w.terrainAt(s.at).name;
+      const weather=shelterName(w,s)??(s.storm?'Squall':stormIn>e.done?'Squall in '+(stormIn-e.done)+' nm':w.terrainAt(s.at).name);
       const alert=warning ? warning+' in '+(stopIn-e.done)+' nm' : 'Tap water to steer';
       say(alert+' · '+weather);
     } else if (e.type==='blocked') {

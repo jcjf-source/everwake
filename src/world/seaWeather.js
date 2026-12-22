@@ -1,16 +1,44 @@
-import { hexDistance } from './hex.js';
+import { hexDistance, hexesInRange, hexKey } from './hex.js';
+
+// The light belongs to a finished convoy route. Only the footprint is
+// static. Whether a lamp is burning comes from the saved delivery count.
+export const BEACON_RANGE=7;
+export const BEACON_HUSH=2;
+export function indexBeacons(islands,routes) {
+  const lights=[],water=new Map();
+  for(const [sea,lists] of routes.entries()) for(const [rank,[,,ports]] of lists.entries()) {
+    const id=ports.at(-1);
+    const {landing,name}=islands.find(p=>p.id===id);
+    const light={id,sea,rank,name,at:landing.water,land:landing.land};
+    lights.push(light);
+    for(const h of hexesInRange(light.at,BEACON_RANGE)) {
+      const key=hexKey(h);
+      if(!water.has(key)) water.set(key,[]);
+      water.get(key).push(light);
+    }
+  }
+  return {lights,water};
+}
+export const burning=(s,b)=>(s?.delivered?.[b.sea]??0)>b.rank;
+export const beacons=(w,s)=>w?.chart?.beacons?.lights.filter(b=>burning(s,b))??[];
+export function beaconAt(w,s,h) {
+  if(!s?.delivered || !h) return null;
+  const nearby=w?.chart?.beacons?.water.get(hexKey(h));
+  return nearby?.find(b=>burning(s,b))??null;
+}
 
 // After the hunt the water between the pillars becalms a vessel.
 // Marked enemies still hear sound elsewhere in the archipelago.
 export const quietDeep=(s,h)=>!!s?.finished && !!h && hexDistance(h,{q:0,r:0})<=18;
 
-export const stormy=s=>!quietDeep(s,s.at) && (s.storm || s.wake>=70);
+export const sheltered=(w,s,h)=>quietDeep(s,h) || !!beaconAt(w,s,h);
+export const stormy=(s,w)=>!sheltered(w,s,s.at) && (s.storm || s.wake>=70);
 
 /** The sea moves only as the ship covers distance. Each front is
  * continuous over adjacent hexes. Preview and execution sample the
  * same field at the mile on which the ship will reach a given hex. */
 export function squallAt(w,h,mile,s) {
-  if (quietDeep(s,h)) return false;
+  if (s && sheltered(w,s,h)) return false;
   const beat=mile/60;
   const x=h.q+h.r*.5, y=h.r*.866;
   const a=(w.seedNumber&255)/41;
@@ -20,6 +48,8 @@ export function squallAt(w,h,mile,s) {
 }
 export function weatherStep(w,s,at,mile,wake) {
   if (quietDeep(s,at)) return {wake:Math.max(0,wake-3),storm:false};
+  const light=beaconAt(w,s,at);
+  if(light) return {wake:Math.max(0,wake-BEACON_HUSH),storm:false,beacon:light.name};
   const squall=squallAt(w,at,mile);
   const change=s.quiet ? -(mile%2) : Number(mile%6===0);
   const next=Math.max(0,Math.min(99,wake+change));

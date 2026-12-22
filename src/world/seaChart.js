@@ -7,7 +7,8 @@ import { findPath } from './pathfinding.js';
 import { LEGENDS, revealed, legendId } from '../data/legends.js';
 import { STORIES } from '../data/islandStories.js';
 import { COMPANIES } from '../data/enemies/shoreTypes.js';
-import { squallAt, weatherStep, patrolRange } from './seaWeather.js';
+import { squallAt, weatherStep, patrolRange, indexBeacons } from './seaWeather.js';
+import { CONVOYS } from '../data/convoys.js';
 import { rangeOf } from '../data/shipyard.js';
 
 export const port = (world,id) => world.islands.find(i=>i.id===id);
@@ -86,7 +87,7 @@ export function chartWorld(seed,radius) {
     const at=choices[hashInts(w.seedNumber,p.centre.q,p.centre.r,731)%choices.length];
     add({id:'dive-'+p.id,at,port:p.id,sea:regionOf(p.id),type:'dive'});
   }
-  return { ...w, chart:{ sites, marks } };
+  return { ...w, chart:{ sites, marks, beacons:indexBeacons(w.islands,CONVOYS) } };
 }
 
 export function seaPath(w,s,dest) {
@@ -116,7 +117,7 @@ export function nextLeg(w,s,path,limit=rangeOf(s)) {
     const contact=threats.find(m=>m.type==='guard' && hexDistance(at,m.at)===0)
       ?? threats.find(m=>m.type==='hunt' && hexDistance(at,m.at)<=patrolRange(s,wake));
     const stop=w.islands.find(p=>hexDistance(p.landing.water,at)===0);
-    const chase=!s.finished && !stop && wake>=70 && s.crossing+i>=18;
+    const chase=!s.finished && !weather.beacon && !stop && wake>=70 && s.crossing+i>=18;
     steps.push({at,...weather,contact,stop,chase});
     if(contact || stop || chase) break;
   }

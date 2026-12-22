@@ -117,7 +117,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     contact(b);
     dialog.toggleAttribute('data-contact',!!fighting);
     dialog.dataset.phase = options ? b?'battle':s.shore?'dock':'sailing' : s.phase;
-    ambience.set({weather:reachWeather(s),duck:!!b});
+    ambience.set({weather:reachWeather(s,world),duck:!!b});
     const stage = wakeWord(s.wake,s.finished);
     dialog.dataset.wake = stage;
     get('.sea-stats').innerHTML = `<span class="${s.hull <= 6 ? 'alert' : ''}">Hull <b>${s.hull}/${maxHull(s)}</b></span>

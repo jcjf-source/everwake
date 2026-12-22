@@ -1,4 +1,4 @@
-import { canSteer, status } from './sailing.js';
+import { canSteer, status, shelterName } from './sailing.js';
 import { shipHere, canDock } from '../systems/fleet.js';
 import { passageView } from '../render/passageView.js';
 
@@ -10,8 +10,8 @@ export function passageText(game,course,left) {
   const danger=course?.warning;
   const near=danger && course.stopIn>done;
   const squall=course?.stormIn>done;
-  const alert=near?danger+' in '+(course.stopIn-done)+' nm':s.storm?'Squall':
-    squall?'Squall in '+(course.stormIn-done)+' nm':game.world.terrainAt(s.at).name;
+  const alert=near?danger+' in '+(course.stopIn-done)+' nm':shelterName(game.world,s)??(s.storm?'Squall':
+    squall?'Squall in '+(course.stormIn-done)+' nm':game.world.terrainAt(s.at).name);
   const reports=[near && s.storm?'Squall':null,alert,course?.lookout?.over?'Outmatched':null];
   return {title:destination??'Open water',report:reports.filter(Boolean).join(' · '),
     stats:rig+' · Hull '+s.hull+'/'+hull+' · Wake '+s.wake,

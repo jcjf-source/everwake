@@ -6,6 +6,8 @@ import { BASE_HEX_SIZE as B } from './camera.js';
 import { brass, sculpture, ember } from './seaSculpture.js';
 import { LIVERIES } from './shoreRegalia.js';
 import { shoreTower } from './shoreTowers.js';
+import { lightTower } from './beaconArt.js';
+import { burning } from '../world/seaWeather.js';
 import { strand } from './shoreLooks.js';
 import { shoreStyle } from './coastStyle.js';
 import { encounterArt } from './enemyArt.js';
@@ -57,6 +59,7 @@ supplyModel('pier:empty',()=>cache(true));
 supplyModel('pier:cloth',()=>standard(false));
 supplyModel('pier:flag',()=>standard(true));
 supplyModel('pier:boards',jetty);
+supplyModel('pier:beacon',lightTower);
 for(const i of [1,2,3,5]) supplyModel('pier:shore'+i,()=>strand(i));
 for (let i=0;i<LIVERIES.length;i++) for(const secure of [0,1]) {
   supplyModel('pier:tower'+i+secure,()=>shoreTower(i,!!secure));
@@ -65,6 +68,7 @@ for (let i=0;i<LIVERIES.length;i++) for(const secure of [0,1]) {
 const number=h=>h.q*65536+h.r;
 function survey(chart) {
   const positions=new Map();
+  for(const light of chart.beacons?.lights??[]) positions.set(number(light.land),{light});
   for (const [id,sites] of Object.entries(chart.sites)) {
     for(const site of sites) positions.set(number(site.at),{site,sea:regionOf(id),major:flagship(id)});
   }
@@ -92,6 +96,11 @@ export function createOutposts() {
         return player && hexEquals(player,h)?[]:[{key,...hexWorld(h),y:view.heightAt(h)/B,turn:h.q*2.75,lit:1,bright:1,ghost:false,veil}];
       }
       if(!entry) return null;
+      if(entry.light) {
+        if(!burning(s,entry.light) || player && !boat.aboard && hexEquals(player,h)) return null;
+        return [{key:'pier:beacon',...hexWorld(h),y:view.heightAt(h)/B,turn:-.48,lit:1,bright:1.26,ghost:false,veil,
+          light:{color:0xffd381,power:3.4,reach:4,y:2.19,pulse:'breathe',byDay:.76}}];
+      }
       const {sea,major,site}=entry;
       const {x,z}=hexWorld(h);
       const y=view.heightAt(h)/B;

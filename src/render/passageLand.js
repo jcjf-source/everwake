@@ -7,6 +7,8 @@ import { shoreTower } from './shoreTowers.js';
 import { buildModel } from './figureModels.js';
 import { sightings } from './seaSights.js';
 import { MILE } from './keelMotion.js';
+import { beacons } from '../world/seaWeather.js';
+import { signalOnCoast } from './beaconArt.js';
 
 const far=31;
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -61,6 +63,7 @@ export function passageLand(scene,glow,current,swell) {
   function findCoast() {
     const game=current();
     const s=game.ship;
+    const lights=beacons(game.world,s);
     here=s.at;
     for(const p of game.world.islands) {
       if(islands.has(p.id)) continue;
@@ -68,8 +71,10 @@ export function passageLand(scene,glow,current,swell) {
       const {q,r}=p.centre;
       if(Math.abs(r-s.at.r)>far*1.3 || Math.abs(q-s.at.q)>far*1.3) continue;
       const land=coast(p,s,rock,glow);
+      const lamp=lights.find(b=>b.id===p.id);
+      const sweep=lamp?signalOnCoast(land,lamp,p.major?35:26,p.major?119:77,glow):null;
       scene.add(land);
-      islands.set(p.id,{land,u:q+r/2,v:r*Math.sqrt(3)/2});
+      islands.set(p.id,{land,u:q+r/2,v:r*Math.sqrt(3)/2,sweep});
     }
     for(const mark of marks.values()) mark.active=false;
     for(const m of sightings(game)) {
@@ -95,6 +100,7 @@ export function passageLand(scene,glow,current,swell) {
       const land=isle.land;
       land.visible=seen>0;
       if(land.visible) {
+        isle.sweep?.(time);
         const span=MILE+118/Math.max(1,distance);
         land.position.set(x+a*span,SEA-185*(1-seen),z+b*span);
       }

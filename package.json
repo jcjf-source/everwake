@@ -21,6 +21,7 @@
     "check:sailing": "node tools/browser/check-sailing.mjs",
     "check:abyss": "node tools/browser/check-abyss.mjs",
     "check:daybreak": "node tools/browser/check-daybreak.mjs",
+    "check:beacons": "node tools/browser/check-beacons.mjs",
     "check:passage": "node tools/browser/check-passage.mjs",
     "check:hand": "node tools/browser/check-hand.mjs",
     "check:diving": "node tools/browser/check-diving.mjs",

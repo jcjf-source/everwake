@@ -10,6 +10,13 @@ import { FOES, maxHull } from '../systems/naval.js';
 export { maxHull };
 import { seaPrize } from '../systems/seaPrizes.js';
 import { readiness } from '../systems/seaReadiness.js';
+import { beaconAt, BEACON_HUSH, quietDeep } from '../world/seaWeather.js';
+
+export function shelterName(w,s) {
+  if (quietDeep(s,s.at)) return 'Quiet deep · −3 Wake/nm';
+  const b=beaconAt(w,s,s.at);
+  return b && b.name+' light · −'+BEACON_HUSH+' Wake/nm';
+}
 
 const same=(a,b)=>!!a && !!b && hexEquals(a,b);
 const mooredAt=(w,h)=>w.islands.find(p=>same(p.landing.water,h));
@@ -46,9 +53,11 @@ export function plan(game,to,route=null) {
   const lookout=subject?readiness(s,subject):null;
   const warning=danger || (stop && !same(at,destination)?stop.name:null);
   const name=nameAt(w,s,destination);
+  const light=forecast.find(step=>step.beacon);
   const detail=[name,(path.length-1)+' nm',
     warning && warning!==name ? warning+' in '+forecast.length+' nm' : null,
     lookout?.issues.length?lookout.label+' · '+lookout.issues[0]:null,
+    light && (light.beacon===name?'Beacon shelter':light.beacon+' light'),
     forecast.some(step=>step.storm)?'Squall':null].filter(Boolean).join(' · ');
   return {destination,path:path.slice(1),name,detail,intercept:danger?at:null,
     warning,lookout,stopIn:forecast.length,stormIn:forecast.findIndex(step=>step.storm)+1};

@@ -250,7 +250,7 @@ function sail(game,to,step=null) {
   const {world:w,ship:s}=game;
   s.course={q:to.q,r:to.r};
   const leg=nextLeg(w,s,step?[s.at,step]:seaPath(w,s,to));
-  for (const {at,storm,wake,contact,chase,stop:p} of leg) {
+  for (const {at,storm,wake,contact,chase,stop:p,beacon} of leg) {
     const dx=at.q-s.at.q+(at.r-s.at.r)/2;
     s.heading=dx<0 ? -1 : 1;
     s.bow=DIRECTIONS.findIndex(d=>s.at.q+d.q===at.q && s.at.r+d.r===at.r);
@@ -278,7 +278,7 @@ function sail(game,to,step=null) {
       break;
     }
     if (p) { s.note='Moored at '+p.name+'. Go ashore to explore.'; break; }
-    s.note=w.terrainAt(at).name+' · '+(s.storm ? 'Squall' : 'Fair wind')+' · '+s.miles+' nm sailed.';
+    s.note=(beacon?beacon+' light':w.terrainAt(at).name)+' · '+(s.storm ? 'Squall' : 'Fair wind')+' · '+s.miles+' nm sailed.';
   }
   if (hexEquals(s.at,to)) s.course=null;
 }

@@ -1,4 +1,4 @@
-import { stormy } from '../world/seaWeather.js';
+import { beacons, BEACON_RANGE, BEACON_HUSH, stormy } from '../world/seaWeather.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { landPath, seaPath, port, cleared } from '../world/seaChart.js';
 import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
@@ -7,7 +7,7 @@ import { diveList, showDive } from './dive.js';
 import { OFFICERS, officerAt, drills, mate, renown, landingRules, landingRank } from '../data/company.js';
 import { launchPage, launchButton } from './launch.js';
 import { deckSize } from '../systems/deck.js';
-import { fleetOrders, siteOrders, objective, atYard, progressIn, contacts as nearby } from '../systems/fleet.js';
+import { fleetOrders, siteOrders, objective, atYard, moored, progressIn, contacts as nearby } from '../systems/fleet.js';
 import { FOES } from '../systems/naval.js';
 import { sailingChart } from '../render/sailingChart.js';
 import { shipwright, paintHulls, yardView } from './shipwright.js';
@@ -23,7 +23,7 @@ import { destination, FIGUREHEADS } from '../data/convoys.js';
 import { pilots, escorts, prows, convoyLead } from './pilots.js';
 import { seaLog, timeLog } from './seaLog.js';
 import { locker } from './locker.js';
-import { plan } from './sailing.js';
+import { plan, shelterName } from './sailing.js';
 import { contactsBook, lookoutPage, lookoutView, lookoutButton, lookoutTurn, studyTarget } from './lookout.js';
 import { stationsButton, stationsPage } from './stations.js';
 import { lastWatchPanel } from './lastWatch.js';
@@ -102,11 +102,28 @@ export function fleetPanel(dialog,options,show) {
       ${s.finished?tab('dawn','Replay the first morning'):''}
       ${s.shore==='harbour'?'<button data-trial>Skiff trial</button>':''}${buttons(menu.filter(o=>['tow','season','abandon'].includes(o.id)))}</div>
       ${timeLog(s)}${lastWatchPanel(s)}
-      <p>${(s.delivered??[]).reduce((a,b)=>a+b,0)}/18 convoys delivered. Visit Pilots at any secure dock to escort a tender.</p>
+      <p>${beacons(w,s).length}/18 beacons lit. Visit Pilots at any secure dock to escort a tender.</p>
+      ${lightList()}
       <p>Each sea awards a prize for breaking its first blockade and another for defeating seven marked patrols.</p>
       ${s.flotsam?'<p>Salvage · '+s.flotsam.cargo+' cargo is still afloat. Cast off and plot for your wreck. The next cargo wreck will replace it.</p>':''}
       <p>Progress stays in this tab. Export a save for another session. Import it through the game menu in a Reach preview.</p>
       ${s.reports.map(note=>'<p class="log-line">'+text(note)+'</p>').join('')}`;
+  }
+  function lightList() {
+    const lights=beacons(w,s);
+    if (!lights.length) return '';
+    const distance=b=>hexDistance(b.at,s.at);
+    const dock=s.shore && !moored(game);
+    const lead=b=>{
+      const here=s.shore===b.id || !s.shore && !distance(b);
+      const action=here?'Here':dock?'Walk to the ship':s.shore?'Cast off & plot':'Plot course';
+      return `<button data-lead="${b.id}.light" ${here || dock?'disabled':''}><strong>${b.name}</strong>
+        <small>${distance(b)} nm · ${action}</small></button>`;
+    };
+    return `<details class="legend coast-lights"><summary>Beacon routes</summary>
+      <p>Within ${BEACON_RANGE} nm of a lit mooring, lose ${BEACON_HUSH} Wake per mile. No squalls or pursuit.
+      Patrols and blockades still fight. Powder can still call a breach while the Leviathan lives.</p>
+      <div class="fleet-grid">${lights.sort((a,b)=>distance(a)-distance(b)).map(lead).join('')}</div></details>`;
   }
   function courseButton() {
     const way=route && plan(game,dest,route);
@@ -127,6 +144,7 @@ export function fleetPanel(dialog,options,show) {
         <button data-tab="view">Look to sea</button>
         ${buttons(menu.filter(o=>o.id==='kit'||o.id==='rig'))}</div>
       ${study?lookoutButton(s,sighting()):''}
+      ${lightList()}
       <p>${prompt || (steer ? 'Gold shows your course to the first stop. Dark patches are squalls.' : 'Choose an island or tap the water for a longer passage. Drag to pan.')}</p>
       ${s.bounty ? '<button data-mark="'+s.bounty+'">Track bounty</button>' : ''}
       ${s.flotsam && !contact.some(o=>o.id==='recover')?'<button data-wreck>Plot for your wreck · '+s.flotsam.cargo+' cargo</button>':''}
@@ -265,9 +283,12 @@ export function fleetPanel(dialog,options,show) {
       ask==='tow'?'Return home and forfeit all unbanked cargo?':'Begin a stronger tide? All island sites, contracts, unclaimed prizes and encounters reset. Your ship and silver carry over.'}</p>
       <button data-confirm>Proceed</button> <button data-cancel>Cancel</button>` : content(menu);
     pages.scrollTop=old;
+    pages.querySelector('.coast-lights')?.addEventListener('toggle',e=>{
+      if(e.target.open) e.target.scrollIntoView({block:'nearest'});
+    });
     if (looking) paintHulls(pages,s);
     get('.sea-sky').innerHTML=guard?islandSight(guard):foe?lookoutView(foe,look,options.view.threeD):
-      looking ? yardView(s,hull,turn,options.view.threeD) : `<small>${s.shore ? 'In port' : stormy(s)?'Squall':'Fair wind'} · Tide ${s.season+1}</small>
+      looking ? yardView(s,hull,turn,options.view.threeD) : `<small>${s.shore?'In port':shelterName(w,s)??(stormy(s,w)?'Squall':'Fair wind')} · Tide ${s.season+1}</small>
       <h2>${s.shore?portName(s.shore):hullOf(s).name}</h2>`;
     const context=looking||foe ? 'In command · '+hullOf(s).name : objective(s);
     get('.sea-context').innerHTML='<strong>'+s.bank+' silver</strong><span>'+context+'</span>';

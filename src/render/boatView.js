@@ -2,7 +2,8 @@
  * each contact is picked at the same projected point where it is drawn. */
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { cleared, unlocked } from '../world/seaChart.js';
-import { patrolRange } from '../world/seaWeather.js';
+import { patrolRange, beacons } from '../world/seaWeather.js';
+import { lightAtSea } from './beaconArt.js';
 import { createNoise2D, fbm } from '../world/noise.js';
 import { BASE_HEX_SIZE } from './camera.js';
 import { project } from './tiltView.js';
@@ -65,10 +66,14 @@ function seaMist() {
 export function createBoatView() {
   let hits=[];
   let marks=[];
+  let lights=[];
   let haze;
   const horizon=()=>haze??=seaMist();
   const wake=createBoatWake();
-  function scan(game) { marks=sightings(game); }
+  function scan(game) {
+    marks=sightings(game);
+    lights=beacons(game.world,game.ship).filter(b=>game.memory.isKnown(b.land));
+  }
   function models(frame) { frame.lifts=placeSightings(frame,marks,seaProjection(frame.view)); }
   function pick(point) {
     return hits.find(h=>Math.abs(point.x-h.x)<h.w && Math.abs(point.y-h.y)<h.h)?.at;
@@ -120,6 +125,7 @@ export function createBoatView() {
         label({x:p.x,y:p.y-21*scale},text,colour,h);
     }
     if (boat.aboard) {
+      for(const light of lights) lightAtSea(ctx,light,at,view,motion?now/1000:0,gl);
       const selected=ui.preview ?? ui.passage;
       const path=route?.path ?? [];
       // Outline a nearby patrol's current reach while inspecting or
