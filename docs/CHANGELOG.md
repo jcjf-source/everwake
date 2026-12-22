@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Crafting shows the cards
+
+- At the workbench, **Craft for the pouch** now shows each card’s picture, laid out like the Mastery list. Hover over it, or tap **View**, to see the whole card.
+
 ### Four Bells at sea
 
 - In the [private Drowned Reach campaign](expansion1/PLAYTEST.md), deal five manoeuvres and spend crew to turn, fire and repair. Watch the enemy’s course, try a pass for free and commit four bells. The camera can follow the fight down to the waterline.

@@ -1211,7 +1211,7 @@
 #mastery-list .gear-preview { padding: .4rem .5rem; background: var(--frost-tint); }
 /* Keep the thumbnail beside its description and the price beside its action.
    On the narrower stone, the actions share a line below the card. */
-#mastery-list .upgrade-row {
+:is(#mastery-list, #craft-list) .upgrade-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: .9rem;
@@ -1224,8 +1224,8 @@
   justify-content: flex-end;
   gap: .5rem;
 }
-#mastery-list .pack-button { margin: 0; }
-#mastery-list .pack-row__note { flex: 1 0 100%; max-width: none; }
+:is(#mastery-list, #craft-list) .pack-button { margin: 0; }
+:is(#mastery-list, #craft-list) .pack-row__note { flex: 1 0 100%; max-width: none; }
 .mastery-copies {
   display: flex;
   flex-wrap: wrap;
@@ -1255,9 +1255,9 @@
 .mastery-copies label:has(:checked) { border-color: var(--frost-100); background: var(--frost-100); color: var(--ink); }
 .mastery-copies label:has(:focus-visible) { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 @container (min-width: 32rem) {
-  #mastery-list .upgrade-row { grid-template-columns: auto minmax(0, 1fr) 10rem; }
+  :is(#mastery-list, #craft-list) .upgrade-row { grid-template-columns: auto minmax(0, 1fr) 10rem; }
   .mastery-actions { grid-column: 3; flex-direction: column; align-items: stretch; }
-  #mastery-list .pack-row__note { text-align: center; flex: none; }
+  :is(#mastery-list, #craft-list) .pack-row__note { text-align: center; flex: none; }
 }
 
 /* Keep the picture, gem and frame. The rules are already beside the picture. */
