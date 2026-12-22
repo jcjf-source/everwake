@@ -3,6 +3,7 @@ import { shipHere, moored } from '../systems/fleet.js';
 import { wakeWord } from '../systems/naval.js';
 import { actions, bearing, canSteer, nameAt, plan, tap } from './sailing.js';
 import { createAbyssWatch } from './abyss.js';
+import { createPassage } from './passage.js';
 
 // Keep the overworld's camera, menus, action row, wake bar and input.
 // The three walking shortcuts give way to the ship, log and optional atlas.
@@ -12,7 +13,7 @@ const tools=[
   ['deck','Chart','Choose a distant destination','M4 10L14 6L26 10L36 6V30L26 34L14 30L4 34Z M14 6V30 M26 10V34 M18 16L23 21 M23 16L18 21'],
 ];
 
-export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,sound,resume,quality,motion,showAmbience}) {
+export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,sound,resume,quality,motion,showAmbience,vessel,coverMap}) {
   const app=document.getElementById('app');
   const nav=app.querySelector('.hud-pack');
   const previous=nav.getAttribute('aria-label');
@@ -21,6 +22,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   style.rel='stylesheet';
   document.head.append(style);
   const watch=createAbyssWatch({app,current,travel,quality,motion,sound,showAmbience});
+  const passage=createPassage({current,ui,travel,quality,motion,sound,vessel,choose,coverMap});
   for(const [page,label,title,path] of tools) {
     const button=document.createElement('button');
     button.className='hud-button hud-button--pack helm-button';
@@ -115,6 +117,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     } else travel.start(preview.path);
   }
   function choose(id) {
+    if (id==='waterline') { passage.open();return; }
     if (id==='stop') { travel.stop();return; }
     if (id==='orders' || id==='prizes') { showFleet(id==='prizes'?id:undefined);return; }
     if (id==='go') { go(ui.preview);return; }
@@ -198,6 +201,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
       restore(s.course);
       say(e.type==='stopped'?'Stopped · '+target+' · '+(e.total-e.done)+' nm left':s.note);
     }
+    passage.refresh();
     if (e.at && hexEquals(e.at,s.at) && !s.battle && (e.done===1 || e.done%4===0)) sound('stepWet');
   }
   function status(hud,bar) {

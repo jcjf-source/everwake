@@ -1,0 +1,61 @@
+/* Leave room between the controls for the horizon and the keel. */
+#app[data-at-sea] .hud-button--waterline { color:#cbeee6; border-color:#579997; }
+#reach-passage :is(header,section) {
+  display:flex;
+  gap:.55rem;
+  align-items:center;
+  padding:1.2rem max(1.6rem,env(safe-area-inset-right)) 1.2rem max(1.6rem,env(safe-area-inset-left));
+  text-shadow:0 1px 4px #060610,0 0 5px #080611;
+}
+#reach-passage header {
+  background:linear-gradient(#070510cf 0%,#0b091871 53%,transparent);
+  padding-top:max(.9rem,env(safe-area-inset-top));
+  padding-bottom:2.3rem;
+}
+#reach-passage header div { flex:1; }
+#reach-passage h2 { font:400 clamp(1.45rem,2vw,2.9rem)/1.28 var(--font-display); margin:0; }
+#reach-passage header p { margin:0; color:#f1d2b4; }
+#reach-passage section {
+  justify-content:space-between;
+  padding-top:2.3rem;
+  padding-bottom:max(1.28rem,env(safe-area-inset-bottom));
+  background:linear-gradient(transparent,#070512d9 50%,#080813fa);
+}
+#reach-passage :is(nav,.passage-orders) { display:flex; gap:.36rem; }
+#reach-passage .passage-report {
+  display:grid;
+  justify-items:center;
+  text-align:center;
+  font-variant-numeric:tabular-nums;
+}
+#reach-passage [data-left] { font-size:1.22em; }
+#reach-passage[data-danger] [data-outlook] { color:#ffb078; font-weight:600; }
+#reach-passage button[data-go] { min-width:8.5em; background:#164642eb; color:#feedd1; border-color:#8dbcb1; }
+#reach-passage[data-moving] button[data-go] { background:#612537ed; border-color:#ed9571; }
+@media (max-width:1000px) {
+  #reach-passage :is(header,section) {
+    padding-inline:max(.68rem,env(safe-area-inset-left)) max(.68rem,env(safe-area-inset-right));
+  }
+  #reach-passage button[type] { padding:.42rem .68rem; }
+  #reach-passage[open] { font-size:.875rem; }
+}
+@media (max-width:790px) and (min-height:501px) {
+  #reach-passage section { flex-direction:column; gap:.53rem; padding-top:1.6rem; }
+  #reach-passage header { flex-wrap:wrap; justify-content:space-between; }
+  #reach-passage header div { order:1; flex-basis:100%; text-align:center; }
+  #reach-passage .passage-orders { width:min(100%,22rem); }
+  #reach-passage .passage-orders button { flex:1; }
+}
+@media (max-height:500px) {
+  #reach-passage :is(header,section) { padding-block:.54rem; gap:.35rem; }
+  #reach-passage h2 { font-size:1.17rem; }
+  #reach-passage button[type] { padding:.3rem .5rem; }
+  #reach-passage section { background:linear-gradient(transparent,#090511f0 68%); }
+  #reach-passage .passage-report { line-height:1.22; }
+}
+@media (max-height:500px) and (max-width:679px) {
+  #reach-passage section { flex-wrap:wrap; }
+  #reach-passage .passage-report { order:-1; display:flex; justify-content:center; gap:.63em; flex-basis:100%; }
+  #reach-passage button[type] { padding-inline:.31rem; }
+  #reach-passage nav { gap:.25rem; }
+}

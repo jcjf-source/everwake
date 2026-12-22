@@ -1,4 +1,6 @@
 import * as THREE from '../vendor/three.module.min.js';
+import { windWaves } from './windSwell.js';
+import { keelWash } from './keelWash.js';
 import { createRng } from '../core/rng.js';
 import { ANCHORS, LIGHTHOUSE, MAELSTROM, SEA, STRIKES, horizon } from './reachSky.js';
 
@@ -9,13 +11,14 @@ const GRID = [[176, 128], [288, 208], [448, 304]];
 const SPAN = Math.PI;
 const OUTER = 14000;
 
-function surfaceGrid(tier) {
+function surfaceGrid(tier, onPassage) {
+  const inner = onPassage ? 3 : 80;
   const [across, along] = GRID[tier];
   const geometry = new THREE.PlaneGeometry(1, 1, across, along);
   const p = geometry.attributes.position;
   for (let i = 0; i < p.count; ++i) {
     const angle = SPAN * p.getX(i);
-    const distance = 80 * Math.pow(OUTER / 80, p.getY(i) + .5);
+    const distance = inner * Math.pow(OUTER / inner, p.getY(i) + .5);
     p.setXYZ(i, Math.sin(angle) * distance, 0, -Math.cos(angle) * distance);
   }
   geometry.deleteAttribute('normal');
@@ -85,6 +88,9 @@ float breakerPhase(vec2 local, float index, float time) {
 
 const common = `
 uniform float clock;
+#ifdef ON_PASSAGE
+  uniform vec2 waveOrigin;
+#endif
 uniform float level;
 uniform float released, redSea;
 uniform vec2 maelstrom;
@@ -128,31 +134,21 @@ void main() {
   float radius = max(.001, length(q));
   float pull = (1.-smoothstep(.49, 1.35, radius))*(1.-released);
 
+  vec2 swellAt=p;
+  #ifdef ON_PASSAGE
+    swellAt+=waveOrigin;
+  #endif
   vec3 offset = vec3(0.);
   vec2 gradient = vec2(0.);
   float pressure = 0.;
   // Slightly different groups of waves arrive at each part of the coast.
-  vec2 warp = vec2(sin(dot(p, vec2(.0071,.0027)) - clock*.17),
-                   cos(dot(p, vec2(.005,.009)) + clock*.13));
-  vec2 at = p + warp * 27.;
-  float group = textureLod(grain, (p-vec2(3.,11.)*clock)/65536., 0.).r;
-  float gust = textureLod(grain, (p-vec2(-6.,7.)*clock)/34400., 0.).r;
-  wave(at, vec2(.292,.956), 242., 2.9+3.4*group, .35, offset, gradient, pressure);
-  wave(at, vec2(-.543,.840), 173., 4.7-3.4*group, 2.9, offset, gradient, pressure);
-  wave(at, vec2(.076,.997), 113., 1.2+2.*gust, .88, offset, gradient, pressure);
-  wave(at, vec2(.826,.564), 91., 2.1-1.5*gust, 4.1, offset, gradient, pressure);
-  // Cross-swell with a different phase and direction breaks up the regular
-  // lines of whitecaps that would otherwise run all the way to the horizon.
-  vec2 crossSea = p - 19.*warp.yx;
-  wave(crossSea, vec2(-.118,.993), 331., 3.35, 1.9, offset, gradient, pressure);
-  wave(crossSea, vec2(.638,.77), 152., 1.84, 5.7, offset, gradient, pressure);
-  #if WATER_QUALITY > 0
-    float detail = 1.-smoothstep(900., 2550., distanceOut);
-    wave(crossSea, vec2(-.895,.446), 208., 2.2*gust, 3.6, offset, gradient, pressure);
-    wave(crossSea, vec2(-.34,.940), 81., 1.37*detail, .91, offset, gradient, pressure);
-    wave(at, vec2(-.37,.929), 62., 1.2*detail, 1.6, offset, gradient, pressure);
-    wave(at, vec2(.46,.888), 44., .74*detail, 5.3, offset, gradient, pressure);
-  #endif
+  vec2 warp = vec2(sin(dot(swellAt, vec2(.0071,.0027)) - clock*.17),
+                   cos(dot(swellAt, vec2(.005,.009)) + clock*.13));
+  vec2 at = swellAt + warp * 27.;
+  float group = textureLod(grain, (swellAt-vec2(3.,11.)*clock)/65536., 0.).r;
+  float gust = textureLod(grain, (swellAt-vec2(-6.,7.)*clock)/34400., 0.).r;
+  vec2 crossSea = swellAt - 19.*warp.yx;
+  ${windWaves}
 
   // A rotating current draws the outer swell into long spiral ridges.
   // The inner wall drops below the near lip and hides the bottoms of the chains.
@@ -203,7 +199,7 @@ void main() {
 }
 `;
 
-const fragmentShader = common + horizon + `
+const fragmentShader = common + horizon + keelWash + `
 uniform float daylight;
 uniform float flash;
 uniform vec3 sun;
@@ -269,7 +265,11 @@ void main() {
   vec3 r = normalize(surface - cameraPosition);
   float distanceOut = length(surface - cameraPosition);
   float d = eye.x, pull = eye.y;
-  vec4 chop = ripples(p);
+  vec2 rippleAt = p;
+  #ifdef ON_PASSAGE
+    rippleAt += waveOrigin;
+  #endif
+  vec4 chop = ripples(rippleAt);
   float broad = turbulence(p*.012 + clock*.04);
   float fine = turbulence((p - clock*vec2(1.,4.2))*.14);
   float froth = turbulence((p + 18.*chop.xy)*.055);
@@ -336,6 +336,10 @@ void main() {
   #endif
   float shore = surf(churn + .25*(broad-.5));
   foam = max(foam,shore);
+  #ifdef ON_PASSAGE
+    colour = underHull(rippleAt,colour,froth);
+    foam = max(foam,trailingFoam(rippleAt,churn,froth));
+  #endif
   vec3 white = mix(vec3(.88,.64,.58),vec3(.68,.83,.92),east);
   white += vec3(.23,.12,.08)*warm + vec3(.19,.23,.3)*cold*flash;
   colour = mix(colour,white,clamp(foam*(.69+.46*fine),0.,1.));
@@ -363,7 +367,7 @@ void main() {
 }
 `;
 
-export function createReachWater(sky, quality, { released=false, redSea=false }={}) {
+export function createReachWater(sky, quality, { released=false, redSea=false, wash=null }={}) {
   const tier = quality.waterQuality ?? 2;
   const { grain, clock, flash, daylight, sun, stormLight, power } = sky.material.uniforms;
   const wind = windTexture();
@@ -373,9 +377,10 @@ export function createReachWater(sky, quality, { released=false, redSea=false }=
     generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter,
   }) : null;
   const material = new THREE.ShaderMaterial({
-    defines: { WATER_QUALITY: tier },
+    defines: { WATER_QUALITY: tier, ...(wash ? {ON_PASSAGE:1} : {}) },
     uniforms: {
       grain, clock, daylight, flash, sun, stormLight, power,
+      ...(wash ? {track:{value:wash.points},waveOrigin:{value:new THREE.Vector2()}} : {}),
       strikes: { value: STRIKES.map(({ x, y, z }) => new THREE.Vector3(x, y, z).normalize()) },
       wind: { value: wind },
       reflection: { value: target?.texture },
@@ -388,7 +393,7 @@ export function createReachWater(sky, quality, { released=false, redSea=false }=
     vertexShader,
     fragmentShader,
   });
-  const mesh = new THREE.Mesh(surfaceGrid(tier), material);
+  const mesh = new THREE.Mesh(surfaceGrid(tier, !!wash), material);
   mesh.frustumCulled = false;
   const forward = new THREE.Vector3();
   const step = SPAN / GRID[tier][0];

@@ -1,3 +1,5 @@
+@import url('./passage.css');
+
 /* The Reach reuses the overworld controls and their touch layouts. */
 #battle-wake:has(+ .landing-title) { display:none; }
 .battle-top .landing-title {
@@ -78,7 +80,7 @@
 #app[data-at-sea] #reach-watch { display:flex; }
 #reach-watch:hover:enabled { border-color:#ffcf96; background:#512336; }
 #reach-watch:disabled { opacity:.52; }
-#reach-glass {
+:is(#reach-glass,#reach-passage) {
   width:100%;
   height:100dvh;
   max-width:none;
@@ -92,9 +94,9 @@
   overscroll-behavior:contain;
   isolation:isolate;
 }
-#reach-glass[open] { display:flex; flex-direction:column; justify-content:space-between; }
-#reach-glass::backdrop { background:#110e18; }
-#reach-glass canvas { position:absolute; inset:0; width:100%; height:100%; z-index:-1; }
+:is(#reach-glass,#reach-passage)[open] { display:flex; flex-direction:column; justify-content:space-between; }
+:is(#reach-glass,#reach-passage)::backdrop { background:#110e18; }
+:is(#reach-glass,#reach-passage) canvas { position:absolute; inset:0; width:100%; height:100%; z-index:-1; }
 #reach-glass header,#reach-glass section {
   padding:clamp(1rem,3vw,3.4rem);
   text-shadow:0 2px 4px #0d0a14,0 0 9px #04050d;
@@ -120,7 +122,7 @@
 #reach-glass .glass-story { min-height:3.4em; margin:.4em auto; color:#ffdebf; }
 #reach-glass p { margin:0; }
 #reach-glass nav { display:flex; justify-content:center; gap:clamp(4px,1vw,12px); }
-#reach-glass button {
+:is(#reach-glass,#reach-passage) button {
   cursor:pointer;
   display:inline-flex;
   align-items:center;
@@ -139,15 +141,15 @@
 #reach-glass nav button { width:min(22vw,9.1rem); }
 #reach-glass button svg { width:1.2rem; height:1.2rem; color:#ff8947; }
 #reach-glass [data-free] svg { color:#9ab9eb; }
-#reach-glass button:is(:hover,:focus-visible,[aria-pressed="true"]) {
+:is(#reach-glass,#reach-passage) button:is(:hover,:focus-visible,[aria-pressed="true"]) {
   border-color:#f7c78c; background:#49232bec; color:#fff7d6;
 }
-#reach-glass[data-scenery] :is(header,section) { visibility:hidden; }
-#reach-glass button[data-restore] {
+:is(#reach-glass,#reach-passage)[data-scenery] :is(header,section) { visibility:hidden; }
+:is(#reach-glass,#reach-passage) button[data-restore] {
   position:absolute; inset:0; width:100%; height:100%;
   background:transparent; border:0; opacity:0;
 }
-#reach-glass button[hidden] { display:none; }
+:is(#reach-glass,#reach-passage) button[hidden] { display:none; }
 @media (max-width:590px) {
   #reach-glass header span { display:none; }
 }

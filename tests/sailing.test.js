@@ -75,7 +75,8 @@ test('tap a nearby water hex, preview a longer passage, confirm by tapping the i
   assert.equal(s.miles,0);
   assert.equal(s.course,null);
   assert.ok(actions(g,preview,false).some(o=>o.id==='go'));
-  assert.deepEqual(actions(g,null,true).map(o=>o.id),['stop']);
+  assert.equal(actions(g,preview,false).filter(o=>o.id==='waterline').length,1);
+  assert.deepEqual(actions(g,null,true).map(o=>o.id),['stop','waterline']);
 });
 
 test('sea compass guides a campaign without the chart and honours an accepted contract',()=>{

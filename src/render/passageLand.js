@@ -1,0 +1,116 @@
+import * as T from '../vendor/three.module.min.js';
+import { createRng } from '../core/rng.js';
+import { regionOf } from '../data/archipelago.js';
+import { cleared } from '../world/seaChart.js';
+import { SEA } from './reachSky.js';
+import { shoreTower } from './shoreTowers.js';
+import { buildModel } from './figureModels.js';
+import { sightings } from './seaSights.js';
+import { MILE } from './keelMotion.js';
+
+const far=31;
+const clamp=x=>Math.min(1,Math.max(0,x));
+const mist=t=>t*t*(3-2*t);
+
+function coast(p,s,rock,glow) {
+  const land=new T.Group();
+  land.rotation.y=.52*Math.sin(p.centre.q+3*p.centre.r);
+  const random=createRng(p.centre.q*1737+p.centre.r*5911).next;
+  const sea=Math.max(0,regionOf(p.id));
+  const secure=cleared(s,p.id) || p.id==='harbour';
+  const radius=p.major?119:77;
+  const stone=new T.MeshLambertMaterial({color:0x2b2130,flatShading:true});
+  const rocks=new T.InstancedMesh(rock,stone,35);
+  const matrix=new T.Object3D();
+  for(let i=0;i<rocks.count;i++) {
+    const f=i/rocks.count,angle=i*2.4;
+    const extent=i?radius*(.25+.71*f):0;
+    const half=radius*(i?.22+.28*random():.62);
+    const height=radius*(i?.23+(.83-f)*.7*random():.52);
+    matrix.position.set(Math.cos(angle)*extent,-.1*height,Math.sin(angle)*extent*.65);
+    matrix.scale.set(half,height,half*.73);
+    matrix.rotation.set(random()*.24,random()*3,random()*.36);
+    matrix.updateMatrix();
+    rocks.setMatrixAt(i,matrix.matrix);
+  }
+  land.add(rocks);
+  const shape=p.id==='harbour' ? buildModel('coast:lighthouse') : shoreTower(sea,secure);
+  const tower=new T.Mesh(shape,new T.MeshLambertMaterial({vertexColors:true}));
+  const size=radius*.39;
+  tower.position.y=radius*.293;
+  tower.scale.setScalar(size);
+  tower.rotation.y=-.41+sea*.37;
+  land.add(tower);
+  const mat=new T.SpriteMaterial({map:glow,color:secure?0x77fadc:0xff6426,blending:T.AdditiveBlending,
+    transparent:true,depthWrite:false});
+  const signal=new T.Sprite(mat);
+  signal.scale.setScalar(radius*.83);
+  signal.position.set(0,tower.position.y+size*1.48,size*.26);
+  land.add(signal);
+  return land;
+}
+
+/** Silhouettes sit on their real bearings. Lower the skyline into the fog
+ * behind the chase camera before a headland can hide the player's ship. */
+export function passageLand(scene,glow,current,swell) {
+  const islands=new Map(),marks=new Map();
+  const rock=new T.DodecahedronGeometry(1,0);
+  const visitor=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  let here;
+
+  function findCoast() {
+    const game=current();
+    const s=game.ship;
+    here=s.at;
+    for(const p of game.world.islands) {
+      if(islands.has(p.id)) continue;
+      if(!game.memory.isKnown(p.landing.water) && !game.memory.isKnown(p.centre)) continue;
+      const {q,r}=p.centre;
+      if(Math.abs(r-s.at.r)>far*1.3 || Math.abs(q-s.at.q)>far*1.3) continue;
+      const land=coast(p,s,rock,glow);
+      scene.add(land);
+      islands.set(p.id,{land,u:q+r/2,v:r*Math.sqrt(3)/2});
+    }
+    for(const mark of marks.values()) mark.active=false;
+    for(const m of sightings(game)) {
+      if(!m.visible) continue;
+      if(!marks.has(m.id)) {
+        const model=new T.Mesh(buildModel('coast:'+m.model),visitor);
+        scene.add(model);
+        marks.set(m.id,{model});
+      }
+      const mark=marks.get(m.id);
+      mark.active=true;
+      mark.data=m;
+    }
+  }
+
+  function draw(at,camera,time) {
+    if(here!==current().ship.at) findCoast();
+    const {u,v,x,z}=at;
+    const dx=Math.sin(camera.angle),dz=-Math.cos(camera.angle);
+    for(const isle of islands.values()) {
+      const a=isle.u-u,b=isle.v-v,distance=Math.hypot(a,b);
+      const seen=mist(clamp((a*dx+b*dz+.97)/2.1))*mist(clamp((far-distance)/12));
+      const land=isle.land;
+      land.visible=seen>0;
+      if(land.visible) {
+        const span=MILE+118/Math.max(1,distance);
+        land.position.set(x+a*span,SEA-185*(1-seen),z+b*span);
+      }
+    }
+    for(const {model,data:m,active} of marks.values()) {
+      const a=m.x/Math.sqrt(3)-u,b=m.z/Math.sqrt(3)-v;
+      const distance=Math.hypot(a,b);
+      model.visible=active && distance>.3 && a*dx+b*dz>-.53;
+      if(!model.visible) continue;
+      const span=MILE+89/Math.max(.26,distance);
+      const lift=swell.height(at.X+a*span,at.Z+b*span,time);
+      model.position.set(x+a*span,SEA+lift-.49,z+b*span);
+      model.rotation.set(.052*Math.cos(time*.6),m.turn,.125*Math.sin(time*.7+a),'YXZ');
+      model.scale.setScalar((m.kind?24:12)*m.scale);
+    }
+  }
+  draw.dispose=()=>{rock.dispose();visitor.dispose();};
+  return draw;
+}

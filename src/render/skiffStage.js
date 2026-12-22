@@ -132,6 +132,90 @@ function carving(path) {
   return new THREE.ExtrudeGeometry(shape, { depth: 5, bevelEnabled: true, bevelSize: 1.3, bevelThickness: 1.6, bevelSegments: 2, curveSegments: 6 }).translate(0, 0, -2.5);
 }
 
+/** The battle stage keeps her for the whole page. A crossing has a shorter
+ * life and owns copies it can release when the captain closes the view. */
+export function rigSkiff(swing, uniforms, waterline = null, depth = undefined) {
+  const mat = surface(uniforms);
+  if (waterline) mat.clippingPlanes = [waterline];
+  const meshOf = key => depth ? SKIFF.get(key) : SKIFF.get(key).clone();
+  const parts = {};
+  function add(name, of = mat) {
+    const mesh = new THREE.Mesh(meshOf(name), of);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.customDepthMaterial = depth;
+    mesh.frustumCulled = false;
+    swing.add(mesh);
+    return mesh;
+  }
+  add('skiff');
+  for (const id of ['Guns', 'Harpoon', 'Plates', 'Silks']) parts[id] = add('skiff' + id);
+  // Banner, shields and prow are white in the file or cut here, and take a colour.
+  const dyed = () => { const m = surface(uniforms); m.color = new THREE.Color(1, 1, 1); return m; };
+  // (Only the cloth takes the dye: the staff keeps its own wood.)
+  const bannerMat = dyed();
+  const compile = bannerMat.onBeforeCompile;
+  bannerMat.onBeforeCompile = (s) => { compile(s); s.fragmentShader = s.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( vKind > 1.5 && vKind < 2.5 ? diffuse : vec3(1.), opacity );'); };
+  parts.Banner = add('skiffBanner', bannerMat);
+  const shieldMats = [0x196166, 0xae482d].map((hex) => {
+    const m = dyed();
+    m.color.setHex(hex).convertSRGBToLinear();
+    const first = m.onBeforeCompile;
+    m.onBeforeCompile = (s) => { first(s); s.fragmentShader = s.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( vKind < 1.5 ? diffuse : vec3(1.), opacity );'); };
+    return m;
+  });
+  const shields = Array.from({ length: 6 }, (_, i) => {
+    const pair = new THREE.Group();
+    for (const side of [-1, 1]) {
+      const mesh = new THREE.Mesh(meshOf('skiffShield'), shieldMats[i % 2]);
+      // Along the painted strake, following the sheer.
+      const x = -0.50 + i * 0.125;
+      mesh.position.set(x, 0.262 + 0.23 * (x + 0.02) ** 2, side * (0.392 - 0.20 * (x + 0.02) ** 2));
+      mesh.rotation.y = side < 0 ? Math.PI : 0;
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.customDepthMaterial = depth;
+      pair.add(mesh);
+    }
+    swing.add(pair);
+    return pair;
+  });
+  const prow = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.15 }));
+  prow.position.set(1.10, 0.47, 0);
+  prow.scale.setScalar(0.0062);
+  prow.castShadow = prow.receiveShadow = true;
+  swing.add(prow);
+  const stud = new THREE.SphereGeometry(0.013, 10, 8);
+  const gilt = new THREE.MeshStandardMaterial({ color: 0xffc068, roughness: 0.3, metalness: 0.8 });
+  const studs = Array.from({ length: 8 }, (_, i) => {
+    const pair = new THREE.Group();
+    for (const side of [-1, 1]) { const m = new THREE.Mesh(stud, gilt); m.position.set(0.93 - i * 0.045, 0.475 - i * 0.016, side * (0.085 + i * 0.027)); pair.add(m); }
+    swing.add(pair);
+    return pair;
+  });
+  let carved = null;
+
+  /** Everything the shipyard has done to her. */
+  function dress(s) {
+    const ranks = s?.ranks ?? {};
+    parts.Guns.visible = !!ranks.guns;
+    parts.Harpoon.visible = !!ranks.point;
+    parts.Plates.visible = !!ranks.keel;
+    parts.Silks.visible = ranks.silks >= 2;
+    parts.Banner.visible = s?.banner != null;
+    if (parts.Banner.visible) bannerMat.color.set(BANNERS[s.banner].colour).convertSRGBToLinear();
+    shields.forEach((m, i) => { m.visible = i < (s?.refits?.[0] ?? 0); });
+    const figure = s?.prow ?? null;
+    prow.visible = figure !== null;
+    studs.forEach((m, i) => { m.visible = figure !== null && i < (s.carvings?.[figure] ?? 0); });
+    if (figure !== null && figure !== carved) {
+      prow.geometry.dispose();
+      prow.geometry = carving(PROW_SHAPES[figure]);
+      prow.material.color.set(BANNERS[figure].colour).convertSRGBToLinear();
+      carved = figure;
+    }
+  }
+  return { mat, bannerMat, dress };
+}
+
 /** The sky and the sea she reflects, as a room round her. */
 function surroundings(renderer) {
   const scene = new THREE.Scene();
@@ -174,8 +258,6 @@ function build() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(20, FRAME.width / FRAME.height, 1, 40);
   const uniforms = { uTime: { value: 0 }, uGust: { value: 1 }, uSun: { value: new THREE.Vector3() }, uSunColour: { value: new THREE.Color() }, uLamps: { value: 1 } };
-  const mat = surface(uniforms);
-  mat.clippingPlanes = [waterline];
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
@@ -188,60 +270,7 @@ function build() {
   const swing = new THREE.Group();
   ship.add(swing);
   scene.add(ship);
-  const parts = {};
-  function add(name, of = mat) {
-    const mesh = new THREE.Mesh(SKIFF.get(name), of);
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.customDepthMaterial = depth;
-    mesh.frustumCulled = false;
-    swing.add(mesh);
-    return mesh;
-  }
-  add('skiff');
-  for (const id of ['Guns', 'Harpoon', 'Plates', 'Silks']) parts[id] = add('skiff' + id);
-  // Banner, shields and prow are white in the file or cut here, and take a colour.
-  const dyed = () => { const m = surface(uniforms); m.color = new THREE.Color(1, 1, 1); return m; };
-  // (Only the cloth takes the dye: the staff keeps its own wood.)
-  const bannerMat = dyed();
-  const compile = bannerMat.onBeforeCompile;
-  bannerMat.onBeforeCompile = (s) => { compile(s); s.fragmentShader = s.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( vKind > 1.5 && vKind < 2.5 ? diffuse : vec3(1.), opacity );'); };
-  parts.Banner = add('skiffBanner', bannerMat);
-  const shieldMats = [0x196166, 0xae482d].map((hex) => {
-    const m = dyed();
-    m.color.setHex(hex).convertSRGBToLinear();
-    const first = m.onBeforeCompile;
-    m.onBeforeCompile = (s) => { first(s); s.fragmentShader = s.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( vKind < 1.5 ? diffuse : vec3(1.), opacity );'); };
-    return m;
-  });
-  const shields = Array.from({ length: 6 }, (_, i) => {
-    const pair = new THREE.Group();
-    for (const side of [-1, 1]) {
-      const mesh = new THREE.Mesh(SKIFF.get('skiffShield'), shieldMats[i % 2]);
-      // Along the painted strake, following the sheer.
-      const x = -0.50 + i * 0.125;
-      mesh.position.set(x, 0.262 + 0.23 * (x + 0.02) ** 2, side * (0.392 - 0.20 * (x + 0.02) ** 2));
-      mesh.rotation.y = side < 0 ? Math.PI : 0;
-      mesh.castShadow = mesh.receiveShadow = true;
-      mesh.customDepthMaterial = depth;
-      pair.add(mesh);
-    }
-    swing.add(pair);
-    return pair;
-  });
-  const prow = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.15 }));
-  prow.position.set(1.10, 0.47, 0);
-  prow.scale.setScalar(0.0062);
-  prow.castShadow = prow.receiveShadow = true;
-  swing.add(prow);
-  const stud = new THREE.SphereGeometry(0.013, 10, 8);
-  const gilt = new THREE.MeshStandardMaterial({ color: 0xffc068, roughness: 0.3, metalness: 0.8 });
-  const studs = Array.from({ length: 8 }, (_, i) => {
-    const pair = new THREE.Group();
-    for (const side of [-1, 1]) { const m = new THREE.Mesh(stud, gilt); m.position.set(0.93 - i * 0.045, 0.475 - i * 0.016, side * (0.085 + i * 0.027)); pair.add(m); }
-    swing.add(pair);
-    return pair;
-  });
-  let carved = null;
+  const { mat, bannerMat, dress } = rigSkiff(swing, uniforms, waterline, depth);
 
   // Water breaking along her side.
   const foamUniforms = { uTime: uniforms.uTime, uPace: { value: 0 }, uTint: { value: new THREE.Color() } };
@@ -322,27 +351,6 @@ function build() {
     sky.intensity = 0.42;
     uniforms.uSunColour.value.copy(sunlight).multiplyScalar(2.6 * day);
     foamUniforms.uTint.value.setRGB(0.80, 0.90, 0.88).multiplyScalar(1 - 0.35 * Math.max(storm, dark));
-  }
-
-  /** Everything the shipyard has done to her. */
-  function dress(s) {
-    const ranks = s?.ranks ?? {};
-    parts.Guns.visible = !!ranks.guns;
-    parts.Harpoon.visible = !!ranks.point;
-    parts.Plates.visible = !!ranks.keel;
-    parts.Silks.visible = ranks.silks >= 2;
-    parts.Banner.visible = s?.banner != null;
-    if (parts.Banner.visible) bannerMat.color.set(BANNERS[s.banner].colour).convertSRGBToLinear();
-    shields.forEach((m, i) => { m.visible = i < (s?.refits?.[0] ?? 0); });
-    const figure = s?.prow ?? null;
-    prow.visible = figure !== null;
-    studs.forEach((m, i) => { m.visible = figure !== null && i < (s.carvings?.[figure] ?? 0); });
-    if (figure !== null && figure !== carved) {
-      prow.geometry.dispose();
-      prow.geometry = carving(PROW_SHAPES[figure]);
-      prow.material.color.set(BANNERS[figure].colour).convertSRGBToLinear();
-      carved = figure;
-    }
   }
 
   const look = new THREE.Vector3(0.14, FRAME.height / 2 - FRAME.below, 0);

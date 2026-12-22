@@ -106,6 +106,7 @@ export function actions(game,preview,travelling) {
   }
   if (travelling) {
     add('stop','Stop sailing','','stop-sail');
+    add('waterline','Waterline','','waterline');
     return list;
   }
   if (!canSteer(s)) {
@@ -117,6 +118,7 @@ export function actions(game,preview,travelling) {
     const foe=preview.lookout;
     add('lookout','Scout',foe.over?'Outmatched':foe.health+' HP','contact');
   }
+  if (preview) add('waterline','Waterline','','waterline');
   const menu=fleetOrders(game).filter(o=>!o.disabled);
   const nearby=menu.filter(o=>o.id==='defend' || o.id==='recover' || o.id.startsWith('mark.') || o.id==='land');
   for (const o of nearby.slice(0,2)) {

@@ -1157,9 +1157,13 @@ async function boot() {
 
   const { createHorizon } = await import('./render/horizon.js');
   const horizon = createHorizon(() => surface.requestRepaint());
+  let passageCoversMap=false;
   const surface = attachCanvasSurface(
     canvas,
     (ctx, width, height) => {
+      // The waterline camera follows this same glide. Keep the position
+      // up to date without drawing a second moving ocean behind the lens.
+      if (passageCoversMap) { playerMotion(); return; }
       const view = mainView(width, height);
       // Inside a cave (systems/interior.js) the frame is the cave's: its rock and floor, what has been seen of it, and nothing of the land.
       const sp = spaceOf();
@@ -2663,6 +2667,8 @@ async function boot() {
 
   const helm=reachAccess()?.shore?.createHelm?.({
     current:()=>game,ui,act,travel,showFleet,refresh,centre:centreNewMap,showAmbience,
+    vessel:()=>boatMotion.vessel(game.ship,glideAt(performance.now()),sailing.maxHull(game.ship)),
+    coverMap:on=>{passageCoversMap=on;if(!on) surface.requestRepaint();},
     quality:()=>quality.profile,motion,
     say:message=>{readoutText=message;},sound:id=>sfx?.play(id),
     resume:()=>{followHeld=false;guidedWalk=false;},

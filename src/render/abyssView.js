@@ -72,13 +72,13 @@ function scaleMarkers(scene) {
   });
 }
 
-function seaGlass(canvas,gl,quality,ship) {
+function seaGlass(canvas,gl,quality,ship,passage) {
   const renderer=new T.WebGLRenderer({canvas,context:gl});
   renderer.outputEncoding=T.sRGBEncoding;
   const scene=new T.Scene();
   const camera=new T.PerspectiveCamera(58,1,.8,16384);
   const sky=createReachSky(createRng(1037).next);
-  const water=createReachWater(sky,quality,{released:ship.finished,redSea:true});
+  const water=createReachWater(sky,quality,{released:ship.finished,redSea:true,wash:passage?.wash});
   const random=createRng(9282).next;
   const glow=sparks();
   const uniforms=sky.material.uniforms;
@@ -92,11 +92,12 @@ function seaGlass(canvas,gl,quality,ship) {
   cold.position.set(7,5,-4);
   scene.add(sky,water.mesh,light,sun,cold);
   uniforms.daylight.value=1;
+  const tracking=passage?.populate({scene,water,uniforms,glow,low:quality.waterQuality===0});
   const released=!!ship.finished;
   uniforms.cleared.value=Number(released);
   let width=0,height=0;
   return {
-    draw(w,h,time,pose) {
+    draw(w,h,time,pose,shot) {
       if(width!==w || height!==h) {
         width=w;
         height=h;
@@ -104,10 +105,10 @@ function seaGlass(canvas,gl,quality,ship) {
         renderer.setSize(w,h,false);
         camera.aspect=w/h;
       }
-      const {x,y,z,yaw,pitch,fov}=pose;
-      const heave=Math.sin(time*.39)*1.72;
+      const {x,y,z,yaw,pitch,fov,angle}=tracking?.follow(time,shot,camera.aspect)??pose;
+      const heave=tracking?0:Math.sin(time*.39)*1.72;
       camera.position.set(x,SEA+y+heave,z);
-      camera.lookAt(x+yaw*1500,SEA+y+pitch*1500,z-1500);
+      camera.lookAt(x+(tracking?Math.sin(angle):yaw)*1500,SEA+y+pitch*1500,z-(tracking?Math.cos(angle):1)*1500);
       camera.fov=fov;
       camera.updateProjectionMatrix();
       // Move the dense inner rings with the glass. The shader evaluates
@@ -117,10 +118,15 @@ function seaGlass(canvas,gl,quality,ship) {
       uniforms.flash.value=storm(time,released ? .12 : 1);
       cold.intensity=.21+uniforms.flash.value*.51;
       flotsam(time);
+      if(tracking) {
+        camera.updateMatrixWorld();
+        tracking.light(camera);
+      }
       water.prepare(renderer,scene,camera);
       renderer.render(scene,camera);
     },
     dispose() {
+      tracking?.dispose();
       const resources=new Set([glow]);
       scene.traverse(obj=>{
         if(obj.geometry) resources.add(obj.geometry);
@@ -135,16 +141,17 @@ function seaGlass(canvas,gl,quality,ship) {
 }
 
 // Keep a moving, fully illustrated view on Canvas-only clients.
-function paintedGlass(canvas,ship) {
+function paintedGlass(canvas,ship,passage) {
   const c=canvas.getContext('2d');
   return {
-    draw(w,h,t,{yaw,fov}) {
+    draw(w,h,t,{yaw,fov},shot) {
       const scale=Math.min(devicePixelRatio,1.5);
       if(canvas.width!==Math.round(w*scale) || canvas.height!==Math.round(h*scale)) {
         canvas.width=Math.round(w*scale);
         canvas.height=Math.round(h*scale);
         c.setTransform(scale,0,0,scale,0,0);
       }
+      if(passage) return passage.paint(c,w,h,t,shot);
       paintedSea(c,w,h,.445,t,false,ship.finished);
       stormFront(c,w,h*.445,t,lightningAt(t,.7));
       const k=Math.min(w/34,h/46)*Math.min(1.6,Math.max(1,65/fov));
@@ -154,11 +161,11 @@ function paintedGlass(canvas,ship) {
   };
 }
 
-export function createAbyssView(canvas,quality,ship,motion) {
+export function createAbyssView(canvas,quality,ship,motion,passage=null) {
   const gl=canvas.getContext('webgl2',{antialias:quality.antialias,alpha:false});
   let view;
   if(gl && !gl.isContextLost()) {
-    try { view=seaGlass(canvas,gl,quality,ship); }
+    try { view=seaGlass(canvas,gl,quality,ship,passage); }
     catch { /* The painted view does not need the 3D renderer. */ }
   }
   if(!view) {
@@ -168,7 +175,7 @@ export function createAbyssView(canvas,quality,ship,motion) {
       canvas.replaceWith(fresh);
       canvas=fresh;
     }
-    view=paintedGlass(canvas,ship);
+    view=paintedGlass(canvas,ship,passage);
   }
   const born=performance.now();
   let frame,start=born,last=0,bearing=0,previous=views[0],nowAt=views[0];
@@ -181,7 +188,7 @@ export function createAbyssView(canvas,quality,ship,motion) {
     const u=motion ? Math.min(1,(now-start)/1670) : 1;
     const pose=lens(previous,bearing,u,w/h);
     nowAt=previous.map((v,i)=>v+(views[bearing][i]-v)*ease(u));
-    view.draw(w,h,motion?(now-born)*.001:0,pose);
+    view.draw(w,h,motion?(now-born)*.001:0,pose,bearing);
   }
   const refresh=()=>{
     cancelAnimationFrame(frame);
@@ -191,6 +198,7 @@ export function createAbyssView(canvas,quality,ship,motion) {
   const resize=new ResizeObserver(refresh);
   resize.observe(canvas);
   return {
+    update() { if(!motion) refresh(); },
     point(index) {
       previous=nowAt;
       start=performance.now();
