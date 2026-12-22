@@ -1,6 +1,6 @@
 /**
- * The landmarks of the land: each country's lair (data/countries.js `lair`)
- * and the lookouts. What each looks like as a whole, as data: how tall it
+ * The landmarks of the land: each country's lair (data/countries.js `lair`),
+ * the lookouts and the waystones. What each looks like as a whole, as data: how tall it
  * stands, its light, and what moves in the air about it. Their geometry is
  * landmarkModels.js, the air landmarkAir.js; figurePlace.js places them.
  *
@@ -122,24 +122,63 @@ const BEACON = Object.freeze({
   ),
 });
 
+/**
+ * The shape of a waystone's one great stone, which its model is carved to (landmarkModels.js) and the fog is kept off
+ * (figurePlace.js `landmarkBody`). `corners`: from its left front round by the right, across and to the front: two broad
+ * faces, the rest narrow. `rows`: how high, how wide of its corners, how far it has leaned: it swells a little, then draws
+ * in to its head, broken off aslant to its `peak`.
+ */
+export const WAYSTONE_SHAPE = Object.freeze({
+  corners: list([-0.33, 0.37], [0.35, 0.38], [0.58, 0.13], [0.54, -0.2], [0.27, -0.4], [-0.29, -0.39], [-0.56, -0.16], [-0.57, 0.14]),
+  rows: list([-0.45, 1.12, 0], [0, 1.08, 0], [0.55, 1.02, 0.005], [1.25, 1, 0.01], [2.05, 0.96, 0.02], [2.85, 0.87, 0.03], [3.5, 0.76, 0.04], [4, 0.6, 0.05]),
+  peak: list(-0.06, 4.36, HEART.z - 0.03),
+});
+/** −1…1 from two whole numbers, the same every time. */
+const uneven = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7 + 4.3) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; };
+/** Where corner `i` of its row `row` is: [x, y, z] from the middle of the hex, a little rough. */
+export function waystoneCorner(row, i) {
+  const { corners, rows } = WAYSTONE_SHAPE;
+  const [y, k, lean] = rows[row];
+  const n = i % corners.length;
+  const [x, z] = corners[n];
+  const last = row === rows.length - 1;
+  const rough = row > 0 && !last ? 1 + 0.035 * uneven(n, row) : 1;
+  const slant = last ? -x * 0.55 + 0.1 * uneven(n, 77) : row > 1 ? 0.05 * uneven(n, row + 20) : 0;
+  return [x * k * rough + lean, y + slant, z * k * rough + HEART.z];
+}
+
+/** A waystone's own light and the sparks that climb it: only once it is attuned (its `lit` is 0 till then). */
+const WAYSTONE = Object.freeze({
+  top: 4.4,
+  light: { color: 0x86bcff, power: 4.2, reach: 3.2, y: 1.5, z: 0.4, pulse: 'breathe', byDay: 0.5 },
+  air: list(
+    emit('halo', { n: 1, at: [0, 3.35, -0.36], size: 1.3, colour: [84, 150, 255], alpha: 0.42, night: 0.7 }),
+    emit('halo', { n: 1, at: [0, 1.7, -0.32], size: 1.6, colour: [84, 150, 255], alpha: 0.32, night: 0.65 }),
+    emit('spark', { n: 18, at: [0, 0.5, -0.36], over: [0.7, 0.4, 0.25], go: [0, 3.8, 0], life: 7, size: 0.05, sway: 0.06, colour: [170, 212, 255] }),
+  ),
+});
+
 const freeze = (l) => Object.freeze({ ...l, light: Object.freeze({ byDay: 0.35, ...l.light }) });
 
-/** Every landmark, by model key: `lair_<country>` and `lookout_<country>`. */
+/** Every landmark, by model key: `lair_<country>`, `lookout_<country>` and `waystone`. */
 export const LANDMARKS = Object.freeze({
   ...Object.fromEntries(Object.entries(LAIRS).map(([id, l]) => [`lair_${id}`, freeze(l)])),
   ...Object.fromEntries(COUNTRIES.filter((c) => c.tier !== 'inner').map((c) => [`lookout_${c.id}`, freeze(BEACON)])),
+  waystone: freeze(WAYSTONE),
 });
 export const LANDMARK_KEYS = Object.freeze(Object.keys(LANDMARKS));
 
 /** Trees and rocks keep this far from the middle of a landmark's hex (hex sizes), over the hexes round it. */
-export const LANDMARK_CLEARING = Object.freeze({ lair: 2.75, lookout: 1.75 });
+export const LANDMARK_CLEARING = Object.freeze({ lair: 2.75, lookout: 1.75, waystone: 1.75 });
 
 /**
  * A lair or a lookout's model, by its state (as figurePlace.js siteModel): its country's. Once it has been searched or
- * climbed it is still there to steer by, its light lower.
+ * climbed it is still there to steer by, its light lower. A waystone is the same stone everywhere, dressed by its country
+ * (`dressed`, siteDressing.js), and dark until it is attuned.
  */
 export function landmarkModel(p) {
   const { type } = p.poi;
+  if (type === 'waystone') return { key: type, lit: p.attuned ? 1 : 0, dim: false, centred: true, landmark: type, dressed: true };
   const id = p.poi.country;
   const key = `${type}_${id}`;
   const known = key in LANDMARKS ? key : type === 'lair' ? `lair_${COUNTRY_IDS[0]}` : `lookout_${COUNTRY_IDS[1]}`;

@@ -686,7 +686,7 @@ async function boot() {
   const [{ warmLandmarks }, { landmarkModel }] = gl ? await Promise.all([import('./render/landmarkStore.js'), import('./render/landmarkSites.js')]) : [{}, {}];
   const LANDMARK_AHEAD = 22; // hexes: they are sighted from up to 15 (data/sighting.js)
   const aheadOf = () => {
-    if (gl && !game.interior) warmLandmarks(world.pois.filter((p) => (p.type === 'lair' || p.type === 'lookout') && (hexDistance(p, player.position) <= LANDMARK_AHEAD || memory.isKnown(p)))
+    if (gl && !game.interior) warmLandmarks(world.pois.filter((p) => (p.type === 'lair' || p.type === 'lookout' || p.type === 'waystone') && (hexDistance(p, player.position) <= LANDMARK_AHEAD || memory.isKnown(p)))
       .map((poi) => landmarkModel({ poi, left: 1 }).key));
   };
   useGame(slot.status === 'ok' ? slot.game : newGame(urlSeed ?? randomSeed()));

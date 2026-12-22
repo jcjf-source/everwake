@@ -5,7 +5,7 @@ import { WORLD } from '../src/data/expeditionTuning.js';
 import { BASE_HEX_SIZE } from '../src/render/camera.js';
 import { TILT_SQUASH, createTiltView } from '../src/render/tiltView.js';
 import { buildModel, MODEL_KEYS } from '../src/render/figureModels.js';
-import { hexWorld, landmarkTop, mapFigures, siteModel } from '../src/render/figurePlace.js';
+import { hexWorld, landmarkBody, landmarkTop, mapFigures, siteModel } from '../src/render/figurePlace.js';
 import { HEART, LANDMARKS, LANDMARK_CLEARING, LANDMARK_KEYS, landmarkModel } from '../src/render/landmarkSites.js';
 import { MAX_MOTES, moteAttributes } from '../src/render/landmarkAir.js';
 import { dressAt, LAYERS } from '../src/render/siteDressing.js';
@@ -126,6 +126,36 @@ test('a landmark\'s marks are over its top, not over whoever stands by it', () =
   assert.ok(Math.abs(top.x - 450 - HEART.x * 47) < 60);
   assert.equal(landmarkTop(view, { q: 0, r: 0 }, at('camp', 'emberwood')), null);
   assert.equal(landmarkTop(view, { q: 0, r: 0 }, null), null);
+});
+
+test('a waystone is a landmark that wears its country, dark until it is attuned', () => {
+  const stone = { ...at('waystone'), attuned: false };
+  const draw = (p) => mapFigures({ view: viewAt(47), cells: [p.at], fog: { stateAt: () => FOG.VISIBLE }, poiAt: () => p, tileAt: () => ({ country: 'palereach', terrain: 'hills' }) });
+  const { figures, clearings } = draw(stone);
+  const dark = figures.find((f) => f.key === 'waystone');
+  assert.equal(dark.lit, 0);
+  assert.equal(dark.light, LANDMARKS.waystone.light);
+  assert.ok(dark.dress > 0 && dark.tint);
+  assert.equal(draw({ ...stone, attuned: true }).figures.find((f) => f.key === 'waystone').lit, 1);
+  assert.equal(clearings.filter((c) => c.radius === LANDMARK_CLEARING.waystone).length, 18);
+});
+
+test('the outline the fog is kept off is that of the stone', () => {
+  const view = viewAt(47);
+  const h = { q: 0, r: 0 };
+  const body = landmarkBody(view, h, at('waystone'));
+  const ys = body.map((p) => p.y); const xs = body.map((p) => p.x);
+  const top = landmarkTop(view, h, at('waystone'));
+  assert.ok(Math.min(...ys) > top.y && Math.min(...ys) < top.y + 47 * 0.6, 'up to its head');
+  assert.ok(Math.max(...ys) - Math.min(...ys) > 47 * 3, 'down to its foot');
+  const wide = Math.max(...xs) - Math.min(...xs);
+  assert.ok(wide > 47 && wide < 47 * 1.5, `${wide.toFixed(0)} wide`);
+  for (let i = 0; i < body.length; i++) {
+    const [a, b, c] = [body[i], body[(i + 1) % body.length], body[(i + 2) % body.length]];
+    assert.ok((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) > 0, 'convex, in order');
+  }
+  assert.equal(landmarkBody(view, h, at('lookout', 'ashlands')), null);
+  assert.equal(landmarkBody(view, h, null), null);
 });
 
 test('every country dresses its sites, each place a little differently, and never what is bare', () => {

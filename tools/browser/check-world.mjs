@@ -612,7 +612,7 @@ async function verifyBattle(cfg) {
   check(!!g0 && g0.pips === 5 && g0.now !== null && g0.lit === g0.now && g0.coming === 0 && g0.going === 0, `the Glow is five pips, lit for what you hold${g0 ? ` ("${g0.label}", ${g0.lit} lit)` : ''}`);
   check(!!g0 && g0.reach, 'the Glow pips take a tap over the full 44px');
   await clickEl('#battle-glow');
-  check(/^Glow [0-5] of 5, your lantern’s light\. Attack or Guard gives 1; so does ending a turn with energy left\./.test(await toastNow()), `a tap on them says the rule ("${await toastNow()}")`);
+  check(/^Glow [0-5] of 5\. Attack, Guard or ending a turn with energy left gives 1\./.test(await toastNow()), `a tap on them says the rule ("${await toastNow()}")`);
   const before = (await playerState()).turn;
   const e0 = await energyNow();
   if (mobile) await s.touch('touchStart', [{ x: attack.x, y: attack.y }]);

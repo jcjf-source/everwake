@@ -29,7 +29,7 @@ import { caveBackdrop, caveFigures } from './interiorCaves.js';
 import { eyeOf } from './caveRock.js';
 import { mechanismFigures } from './interiorMechanisms.js';
 import { STAND_INS } from './modelStandIns.js';
-import { HEART, LANDMARKS, LANDMARK_CLEARING, landmarkModel } from './landmarkSites.js';
+import { HEART, LANDMARKS, LANDMARK_CLEARING, landmarkModel, WAYSTONE_SHAPE, waystoneCorner } from './landmarkSites.js';
 import { dressAt } from './siteDressing.js';
 import { COUNTRY_BATTLE_STANCES, COUNTRY_BLOWS, COUNTRY_TOP } from './countryModels.js';
 import { wonderFigure } from './wonderView.js';
@@ -247,7 +247,6 @@ export function siteModel(p) {
   const live = p.left > 0;
   switch (p.poi.type) {
     case 'chest': return { key: live ? 'chest' : 'chestOpen', lit: 0, dim: !live };
-    case 'waystone': return { key: 'waystone', lit: p.attuned ? 1 : 0, dim: false, centred: true };
     // The doors part at the required count. Which sockets are dark depends on the actual keepers defeated.
     case 'pass': {
       const state = !live ? 'open' : p.seals && p.seals.won >= p.seals.needed ? 'ajar' : 'sealed';
@@ -265,6 +264,7 @@ export function siteModel(p) {
     // A lord's lair or a lookout: its country's own (landmarkSites.js).
     case 'lair':
     case 'lookout':
+    case 'waystone':
       return landmarkModel(p);
     case 'camp':
     case 'shrine':
@@ -320,11 +320,35 @@ export function landmarkTop(view, h, p) {
     const lift = (p.hall ? 3 : 3.3) * w.scale;
     return project(view, w.x * BASE_HEX_SIZE, w.z * BASE_HEX_SIZE, (w.y + lift) * BASE_HEX_SIZE);
   }
-  if (p?.poi?.type !== 'lair' && p?.poi?.type !== 'lookout') return null;
+  if (!(p?.poi?.type in LANDMARK_CLEARING)) return null;
   const c = hexWorld(h);
   const y = view.heightAt(h) / BASE_HEX_SIZE + LANDMARKS[landmarkModel(p).key].top + 0.2;
   const at = project(view, (c.x + HEART.x) * BASE_HEX_SIZE, (c.z + HEART.z) * BASE_HEX_SIZE, y * BASE_HEX_SIZE);
   return { x: at.x, y: at.y };
+}
+
+/** Every point of a waystone's stone that can be on its outline, from the middle of its hex. */
+const WAYSTONE_POINTS = Object.freeze([...WAYSTONE_SHAPE.rows.flatMap((_, row) => (row ? WAYSTONE_SHAPE.corners.map((_c, i) => waystoneCorner(row, i)) : [])), WAYSTONE_SHAPE.peak]);
+
+/**
+ * The outline on screen (points, in order round it) of the giant stone in hex `h` (`p`: the site there), or null where there is
+ * none. The banks of fog are drawn over the whole scene, but one stands far above them (tiltRenderer.js).
+ */
+export function landmarkBody(view, h, p) {
+  if (p?.poi?.type !== 'waystone') return null;
+  const c = hexWorld(h);
+  const ground = view.heightAt(h) / BASE_HEX_SIZE;
+  const pts = WAYSTONE_POINTS.map(([x, y, z]) => project(view, (c.x + x) * BASE_HEX_SIZE, (c.z + z) * BASE_HEX_SIZE, (ground + y) * BASE_HEX_SIZE)).sort((a, b) => a.x - b.x || a.y - b.y);
+  // (Its hull: along one side of the points and back along the other.)
+  const side = (list) => {
+    const out = [];
+    for (const q of list) {
+      while (out.length > 1 && (out.at(-1).x - out.at(-2).x) * (q.y - out.at(-2).y) - (out.at(-1).y - out.at(-2).y) * (q.x - out.at(-2).x) <= 0) out.pop();
+      out.push(q);
+    }
+    return out.slice(0, -1);
+  };
+  return [...side(pts), ...side(pts.reverse())].map(({ x, y }) => ({ x, y }));
 }
 
 /** The scene point of the player's feet (hex sizes): its hex's centre, or along its glide and hop while `frame.playerMotion` is set. */
@@ -587,8 +611,8 @@ export function mapFigures(frame, candidates = frame.cells) {
     const m = siteModel(p);
     const w = sitePlacement(view, h, m);
     const { turn, gate, scale: size } = w;
-    // What its country lays on it (siteDressing.js). A landmark has its own light instead (landmarkSites.js).
-    const worn = m.landmark ? landmarkLight(m) : dressAt(frame.tileAt?.(h)?.country, h, p.poi.type);
+    // What its country lays on it (siteDressing.js). A landmark has its own light instead (landmarkSites.js); a waystone, both.
+    const worn = { ...(m.landmark ? landmarkLight(m) : null), ...(!m.landmark || m.dressed ? dressAt(frame.tileAt?.(h)?.country, h, p.poi.type) : null) };
     if (gate) {
       for (const side of [-1, 1]) {
         const x = size * side * 1.065, z = size * 0.79;
