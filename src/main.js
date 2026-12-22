@@ -2699,7 +2699,7 @@ async function boot() {
     const planned=ui.preview?.destination;
     try {
       await reachAccess().voyage(world,qualityStorage,sfx,ambience,{
-        game,run,sfx,exportSave,page,planned,
+        game,run,sfx,exportSave,page,planned,quality:quality.profile,motion,
         walk(path) { ashore=path; },
         plot(to) { plotted=to; },
         sail(to) { course=to; },

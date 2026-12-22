@@ -220,9 +220,9 @@ function spray(scene, random, low, grain) {
 export function createStorm(scene, random, map, low, { power, grain }) {
   const bolts = lightning(scene,random,map,power);
   const foam = spray(scene,random,low,grain);
-  return (time,open) => {
+  return (time,open,day=0) => {
     const flash = bolts(time,open);
-    foam(time,flash,open);
+    foam(time,flash,open+day);
     return flash;
   };
 }

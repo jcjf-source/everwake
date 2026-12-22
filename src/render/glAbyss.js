@@ -4,6 +4,7 @@ import * as T from '../vendor/three.module.min.js';
 import { windTexture } from './reachWater.js';
 import { ANCHORS } from './reachSky.js';
 import { obelisk } from './reachAnchors.js';
+import { deepGate } from './deepGate.js';
 import { PILLARS, chainsHeld } from '../data/anchors.js';
 import { BASE_HEX_SIZE } from './camera.js';
 import { createRng } from '../core/rng.js';
@@ -50,7 +51,7 @@ void main(){
   fog+=.058*(a.b-.5)+.04*wobble;
   col=mix(col,fog,.27+.53*gust);
   col*=1.-.19*uStorm;
-  col+=vec3(.005,.06,.064)*uTide.z;
+  col=mix(col,col*vec3(.78,1.22,1.21)+vec3(.0,.072,.076)+vec3(.065,.126,.04)*fire,uTide.z);
   gl_FragColor=vec4(col,1.);
 }`;
 
@@ -217,7 +218,7 @@ export function createGlAbyss(scene,U) {
   const fog=surface(uniforms,unseen,1100,-.41);
   fog.frustumCulled=false;
   scene.add(fog);
-  let stones,vortex;
+  let stones,vortex,gate;
   return (frame)=>{
     const {view,boat}=frame;
     fog.visible=!!boat;
@@ -236,5 +237,11 @@ export function createGlAbyss(scene,U) {
     }
     stones.group.visible=vortex.visible=true;
     stones.release(boat.chains);
+    if (boat.released && !gate) {
+      gate=deepGate(U.uWaterTime);
+      gate.scale.setScalar(.014);
+      stones.group.add(gate);
+    }
+    if (gate) gate.visible=boat.released;
   };
 }

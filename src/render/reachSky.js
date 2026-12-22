@@ -19,10 +19,12 @@ export const STRIKES = [
 ];
 
 export const horizon = `
-vec3 seaMist(vec3 ray, vec3 sun, vec3 storm) {
+vec3 seaMist(vec3 ray, vec3 sun, vec3 storm, float dawn) {
   float warm = exp(-3.1*length(ray-sun));
   float cold = exp(-3.8*length(ray-storm));
-  return vec3(.31,.20,.225) + vec3(.62,.155,.04)*warm + vec3(.31,.42,.59)*cold;
+  vec3 night = vec3(.31,.20,.225) + vec3(.62,.155,.04)*warm + vec3(.31,.42,.59)*cold;
+  vec3 morning = vec3(.62,.55,.54) + vec3(.68,.49,.21)*warm + vec3(.065,.24,.32)*cold;
+  return mix(night,morning,dawn);
 }
 `;
 
@@ -46,7 +48,7 @@ float facets(vec2 p) {
   return face(p).x;
 }
 
-vec3 sky(vec3 r, vec3 sun, float warm, float cold) {
+vec3 sky(vec3 r, vec3 sun, float warm, float cold, float dawn) {
   vec2 p = vec2(atan(r.x,-r.z),r.y);
   vec2 drift = vec2(.007*clock,0.);
   float roll = facets(p*vec2(5.,12.) + drift);
@@ -80,7 +82,27 @@ vec3 sky(vec3 r, vec3 sun, float warm, float cold) {
   colour += vec3(.62,.213,.081)*fire*fire + vec3(1.,.59,.21)*corona;
   colour += vec3(.62,.19,.039)*smoothstep(.71,.87,rays+.1*ripple)*exp(-abs(rim)*42.);
   vec3 disc = vec3(.156,.077,.079) + vec3(.136,.04,.015)*smoothstep(.033,.058,dist);
-  return mix(disc, colour, smoothstep(-.001,.0007,rim));
+  if (dawn<=0.) return mix(disc, colour, smoothstep(-.001,.0007,rim));
+
+  // The moon slips off the left-hand sun. Keep the same cloud faces
+  // throughout the reveal so an illuminated shelf never jumps sideways.
+  float dawnLight = smoothstep(.04,.97,dawn);
+  float height = smoothstep(.0,.58,r.y);
+  vec3 clear = mix(vec3(.77,.59,.52),vec3(.16,.32,.46),height);
+  clear += vec3(.18,.37,.4)*cold + vec3(.64,.43,.145)*fire;
+  float overcast = clouds-.23*dawnLight;
+  vec3 shade = mix(vec3(.47,.33,.375),vec3(.083,.106,.21),smoothstep(.35,.79,overcast));
+  shade += vec3(.01,.21,.27)*cold + .094*(shelf-.5) + .12*ridge.y;
+  float gold = exp(-abs(overcast-.447)*32.);
+  shade += vec3(1.,.59,.21)*warm*(.41+1.5*gold) + vec3(.27,.33,.44)*cold*gold;
+  vec3 day = mix(clear,shade,smoothstep(.26,.68,overcast)*.53+.47*smoothstep(.42,.464,overcast));
+  float shafts = facets(swirl*1.6+.057*clock) + .28*ripple;
+  day += vec3(1.,.82,.42)*fire*(fire*.98+.43*smoothstep(.41,1.15,shafts));
+  day += vec3(1.,.9,.62)*(1.-smoothstep(.055,.057,dist)) + vec3(.7,.51,.2)*corona;
+  colour = mix(colour,day,dawnLight);
+  float moon = length(radial-vec2(.181,.045)*dawn);
+  float shadow = (1.-smoothstep(.054,.056,moon))*(1.-smoothstep(.38,.94,dawn));
+  return mix(colour,disc,shadow);
 }
 `;
 
@@ -100,9 +122,8 @@ void main() {
   vec3 r = normalize(ray);
   float warm = exp(-3.1*length(r-sun));
   float cold = exp(-3.8*length(r-stormLight));
-  vec3 haze = seaMist(r,sun,stormLight);
-  vec3 col = r.y > 0. ? mix(sky(r,sun,warm,cold),haze,exp(-r.y*34.)) : haze;
-  col += cleared*vec3(1.,.71,.38)*(.72*warm*warm + .93*(1.-smoothstep(.044,.056,length(r-sun))));
+  vec3 haze = seaMist(r,sun,stormLight,cleared);
+  vec3 col = r.y > 0. ? mix(sky(r,sun,warm,cold,cleared),haze,exp(-r.y*34.)) : haze;
   gl_FragColor = vec4(mix(vec3(.045,.065,.09),col,daylight),1.);
 }`;
 

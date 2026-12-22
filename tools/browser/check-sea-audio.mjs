@@ -46,6 +46,7 @@ try {
     const fight=[['seaRise',0],['seaBell',320],['seaGuns',560],['shatter',840],['seaCrest',950],['seaIron',900,1],
       ['seaWood',1110],['seaBolt',1600],['seaChainBreak',1940],['win',2920]];
     table.combat=await render('squall',true,true,fight);
+    table.dawn=await render('ocean',true,false,[['seaBolt',0],['seaDawn',380]]);
     table.off=await render('squall',false,true,fight);
     return table;
   })().catch(e=>String(e.stack))`);

@@ -27,6 +27,7 @@ import { plan } from './sailing.js';
 import { contactsBook, lookoutPage, lookoutView, lookoutButton, lookoutTurn, studyTarget } from './lookout.js';
 import { stationsButton, stationsPage } from './stations.js';
 import { lastWatchPanel } from './lastWatch.js';
+import { daybreak } from './daybreak.js';
 
 const buttons = (rows) => rows.map(o=>`<button data-order="${o.id}" ${o.disabled?'disabled':''}><strong>${o.label}</strong>
   <small>${o.hint}</small></button>`).join('');
@@ -41,7 +42,7 @@ export function fleetPanel(dialog,options,show) {
   let mode=options.page ?? (s.shore?'deck':'view'), dest=s.shore?null:options.planned??s.course;
   let route=dest&&seaPath(w,s,dest), prompt='', ask='', zoomAfter=!!dest;
   let pick=null, hull=s.hullId, turn=0;
-  let chosen,sites,guard;
+  let chosen,sites,guard,closeDawn;
   let book,look=0,back='deck',tale;
   const sighting=()=>studyTarget(s,route && plan(game,dest,route),s.shore?[]:nearby(w,s));
   function consult() {
@@ -98,6 +99,7 @@ export function fleetPanel(dialog,options,show) {
       <div class="fleet-summary">Tide ${s.season+1} · ${s.miles} nm · ${count(s.kills,'naval win')} · ${count(s.contracts,'contract')} · ${count(s.losses,'rescue')}</div>
       <p>${s.visits.length-1}/42 islands visited · ${s.sites.length}/168 sites cleared · ${s.chains}/6 chains broken · ${count(s.victories,'Leviathan')} slain</p>
       <div class="fleet-grid">${tab('progress','Regional charts')}<button data-export>Export campaign</button>
+      ${s.finished?tab('dawn','Replay the first morning'):''}
       ${s.shore==='harbour'?'<button data-trial>Skiff trial</button>':''}${buttons(menu.filter(o=>['tow','season','abandon'].includes(o.id)))}</div>
       ${timeLog(s)}${lastWatchPanel(s)}
       <p>${(s.delivered??[]).reduce((a,b)=>a+b,0)}/18 convoys delivered. Visit Pilots at any secure dock to escort a tender.</p>
@@ -210,6 +212,17 @@ export function fleetPanel(dialog,options,show) {
     }
   }
   function render() {
+    if (mode==='dawn' && s.finished && !s.battle && !s.dive) {
+      dialog.dataset.page='dawn';
+      dialog.dataset.phase='dawn';
+      nav.replaceChildren();
+      pages.replaceChildren();
+      get('.sea-orders').replaceChildren();
+      closeDawn??=daybreak(dialog,options);
+      return;
+    }
+    closeDawn?.();
+    closeDawn=null;
     const yard=atYard(game);
     const landOnly=s.shore && !yard;
     const tabs = !s.shore ? {deck:'Chart',ports:'Islands',log:'Log'}
@@ -272,6 +285,7 @@ export function fleetPanel(dialog,options,show) {
   }
   function click(el) {
     const d=el.dataset;
+    if (closeDawn && d.tab!=='log') return true;
     if (d.guard!==undefined) {
       chosen=d.guard;
       pages.scrollTop=0;
@@ -414,9 +428,9 @@ export function fleetPanel(dialog,options,show) {
     if (id==='launch' || id.startsWith('party.')) get('.launch-heading button, .shore-tactics summary')?.focus();
     return true;
   }
-  return {render,click,close:map.close,reset(){
+  return {render,click,close(){closeDawn?.();map.close();},reset(firstLight=false){
     pages.scrollTop=0;
-    mode=s.shore?'deck':'view';
+    mode=firstLight?'dawn':s.shore?'deck':'view';
     if(s.shore) {dest=route=null;map.centre();}
     else if (dest) route=seaPath(w,s,dest);
   }};

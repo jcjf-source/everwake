@@ -62,7 +62,7 @@ export function deckSound(s,id) {
     if (!split && b?.shattered) sfx.play('shatter',280);
     if (!s.finished && stage!=='Close' && wakeWord(s.wake)==='Close') sfx.play('dread',320);
     if (s.chains>chain) sfx.play('seaChainBreak',330);
-    if (outcome==='won') sfx.play('win',s.chains>chain?1320:380);
+    if (outcome==='won') sfx.play(b?.kind==='leviathan' && s.finished?'seaDawn':'win',s.chains>chain?1320:380);
     if (outcome==='sunk') sfx.play('seaBelow',310);
   };
 }

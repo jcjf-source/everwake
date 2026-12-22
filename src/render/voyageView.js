@@ -107,7 +107,7 @@ export function voyageView(water, art, s, world) {
     const span = active ? step*2.91 : b?.breach ? Math.min(w*.23,h*.22) : Math.min(w*.55,h*.91);
     const waterline = active ? .816 : b?.breach ? .815 : inspected ? .732 : .76;
     if (!reduce && sailing) travel += Math.min(.08,dt*.001)*5*pace*(s.heading??1);
-    const flash=lightningAt(t,storm)+(rise?.crest??0)*.44;
+    const flash=lightningAt(t,storm)*(s.finished?storm*.43:1)+(rise?.crest??0)*.44;
     const layout=skylineLayout(w,h*HORIZON,region===6?1:approach);
     const reach=b?.breach?Math.min(w*.87,h*1.56,1150):step*(b?.kind==='leviathan'?4:b?.boss?3.02:2.84);
     const surface=rise && {...rise,x:b.breach?w*.5:x(enemy),v:b.breach?.535:.398,span:reach};

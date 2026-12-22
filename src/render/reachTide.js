@@ -34,6 +34,9 @@ export const reachLift = `
     float longWave=sin(dot(p,vec2(.47,.34))-t*.85)*.102;
     float crossing=sin(dot(p,vec2(-.185,.79))-t*1.05+.7)*.077;
     float rise=(longWave+crossing)*smoothstep(.32,2.26,aShoreD);
+    // Meet the swirling eye under its edge. An ocean crest should never
+    // poke through that surface as more abyss cells are charted.
+    rise*=smoothstep(20.,24.,length(p));
     transformed.y+=rise*smoothstep(.8,2.6,distance(p,uKeel.xy))*(1.+uStorm*.48);
   }`;
 
@@ -87,7 +90,7 @@ export const reachSheen = `
     float eastern = exp(-abs(east-.8)*8.);
     float spread = .13 + .87*pixel.y;
     float glitter = (.053+spark*spark*1.92+.53*tideBreak)*spread;
-    vec3 copper = vec3(1.,.259,.069)*western*(1.-uStorm*.65);
+    vec3 copper = mix(vec3(1.,.259,.069),vec3(1.,.64,.28),uTide.z)*western*(1.-uStorm*.65);
     vec3 lightning = vec3(.39,.615,1.)*eastern*(.82+.54*uTide.w+.35*uStorm);
     float rim = .016+.062*max(0.,wv.z+sw.z*.42);
     vec3 red = mix(vec3(.28,.029,.055),vec3(.056,.17,.25),uTide.z);

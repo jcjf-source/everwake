@@ -168,13 +168,13 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     if (panel?.click(el)) return;
     const id = el.dataset.order;
     const sound=deckSound(s,id);
-    const {kills,losses}=s;
+    const {kills,losses,finished}=s;
     view.order(id);
     let result;
     if (panel) {
       if (!options.run(id)) return;
       result={outcome:s.kills>kills?'won':s.losses>losses && !['cut','flee','dive'].includes(id)?'sunk':null};
-      if (!s.battle) panel.reset();
+      if (!s.battle) panel.reset(!finished && s.finished);
     } else {
       result=command(world,s,id);
       if (!result) return;

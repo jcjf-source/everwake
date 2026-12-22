@@ -229,6 +229,7 @@ vec4 ripples(vec2 p) {
 
 vec3 reflectedSky(vec3 ray, float rough, float warm, float cold) {
   vec3 sky = vec3(.235,.18,.24) + vec3(.59,.17,.06)*warm + vec3(.27,.38,.52)*cold;
+  sky += released*(vec3(.051,.177,.19) + vec3(.07,.28,.135)*warm);
   #if WATER_QUALITY > 0
     // Below the tangent, the neighbouring waves occlude the reflection.
     vec4 clip = mirrorMatrix * vec4(ray, 0.);
@@ -316,9 +317,9 @@ void main() {
     float facing = max(0.,dot(normal,normalize(strikes[i]-r)));
     silver += (.37*pow(facing,21.)+.82*pow(facing,152.))*bright;
   }
-  colour += vec3(1.,.462,.194)*gold*(.83+.21*broad);
+  colour += mix(vec3(1.,.462,.194),vec3(1.37,.94,.46),released)*gold*(.83+.21*broad);
   colour += vec3(.62,.78,1.)*silver;
-  colour += vec3(.405,.12,.041)*warm*(.15+crest);
+  colour += mix(vec3(.405,.12,.041),vec3(.46,.272,.087),released)*warm*(.15+crest);
   colour += vec3(.123,.167,.246)*cold*flash*crest;
   colour *= 1.-body*.52*(1.-.62*fresnel);
   // Roll off intense highlights while preserving their colour.
@@ -362,7 +363,7 @@ void main() {
   colour = mix(colour,vortex,pull);
 
   float haze = smoothstep(2450.,11800.,distanceOut);
-  vec3 mist = seaMist(r,sun,stormLight);
+  vec3 mist = seaMist(r,sun,stormLight,released);
   gl_FragColor = vec4(mix(vec3(.045,.065,.09),mix(colour,mist,haze),daylight),1.);
 }
 `;

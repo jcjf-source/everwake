@@ -96,6 +96,23 @@ export function seaSounds({tone,hiss,swell}={}) {
       if(rang) for(const k of [184,259,493,699]) tone('sine',k,k*.984,t+.31,1.36,.044);
       hiss('lowpass',1470,224,t+.335,.29,.19);
     },
+    seaDawn(t) {
+      // Resolve the stair's low open fifth as the three knocks recede.
+      swell('sine',52,36.71,t,3.6,.162,.63);
+      surf(t+.46);
+      for (const [i,f] of [110,122,132].entries()) {
+        const at=t+1.36+i*.558;
+        drum(at,f,.23-i*.035);
+        tone('triangle',f*2.28,f*2,at,.32,.051);
+        hiss('lowpass',1130,350,at,.108,.093);
+      }
+      for (const [i,f] of [73.42,110,146.83,220,329.63,440].entries()) {
+        const at=t+2.62+i*.43;
+        swell('sine',f*.992,f,at,5.4-i*.32,.106-i*.014,1.26);
+        tone('sine',f*2.008,f*2,at,3.07,.04-i*.005);
+      }
+      surf(t+4.3);
+    },
     seaChainBreak(t) {
       drum(t,84,.36);
       for(let i=0;i<6;i++) {

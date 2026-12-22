@@ -15,6 +15,7 @@
  */
 import { drawSoftDisc, softGradient } from './softDisc.js';
 import { DIRECTIONS, inHexGrid } from '../world/hex.js';
+import { SHATTERED_COAST } from '../data/reach.js';
 import { hashCoords } from '../core/hash.js';
 import { COUNTRY_LOOKS } from './countryLook.js';
 import { hexToScreen } from './gridView.js';
@@ -284,6 +285,9 @@ export function drawFogEdge(ctx, view, cells, stateAt, air = {}) {
     const squash = view.kind === 'tilt' ? view.squash : 1;
     const fringe = [];
     for (const { hex: h } of edge) {
+      // The Reach eye is a permanent landmark rising through the fog.
+      // Do not draw the moving boundary across those stones.
+      if (air.atSea && inHexGrid(h,SHATTERED_COAST.abyssRadius)) continue;
       const { x, y } = hexToScreen(view, h);
       // Allow for the wider, offset clouds in the second pass.
       const pad = 5 * s;

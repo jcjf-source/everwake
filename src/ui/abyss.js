@@ -11,7 +11,7 @@ export function watchText(s,bearing) {
   if(!bearing) {
     return {
       title:s.finished?'The quiet deep':'The Black Abyss',
-      detail:s.finished?'Daylight strikes the bottom for the first time. The chains hang slack.':
+      detail:s.finished?'The chains hang slack. A stair has risen in the eye. Beyond the last step, a lantern burns under the sea.':
         s.chains===6?'All six chains are broken. Find the red eye at the rim and hunt the Leviathan.':
         s.chains===5?'One chain still holds. The Drowned Admiral waits at Port of Silence.':
         s.chains?'The Leviathan stirs. '+(6-s.chains)+' chains still bind it to the seabed.':

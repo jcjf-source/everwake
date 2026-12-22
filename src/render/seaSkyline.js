@@ -202,6 +202,49 @@ function spray(c,x,y,r,t) {
   c.restore();
 }
 
+// The same six seals read as a small gold compass on the paper chart.
+function arch(c,x,y,r) {
+  c.save();
+  c.translate(x,y);
+  c.scale(r,r);
+  const g=c.createRadialGradient(0,.14,0,0,0,1);
+  g.addColorStop(0,'#ecfafa');
+  g.addColorStop(.2,'#399396');
+  g.addColorStop(.72,'#0d1b33');
+  g.addColorStop(1,'#a6ffff');
+  c.beginPath();
+  c.arc(0,0,1,0,2*PI);
+  c.fillStyle=g;
+  c.fill();
+  for (const [width,ink] of [[.32,'#161323'],[.19,'#896044'],[.13,'#221e30'],[.025,'#eece83']]) {
+    c.lineWidth=width;
+    c.strokeStyle=ink;
+    c.stroke();
+  }
+  for (const side of [-1,1]) {
+    for (let i=0;i<3;i++) {
+      const x=side*(1.18+i*.18);
+      line(c,[x,.93],[x,-.55+i*.24],'#19182b',.19);
+      line(c,[x,.69],[x,-.55+i*.24],'#81604e',.047);
+      c.fillStyle='#ffa967';
+      c.fillRect(x-.042,-.417+i*.24,.084,.062);
+    }
+  }
+  for (let i=0;i<6;i++) {
+    const a=(i-2.5)*PI/5.75;
+    const x=sin(a), y=-cos(a);
+    line(c,[x*.89,y*.89],[x*1.36,y*1.36],'#19182b',.11);
+    c.fillStyle='#ffde95';
+    c.fillRect(x-.06,y-.06,.12,.12);
+  }
+  for (let i=0;i<9;i++) {
+    const d=.07+.066*i;
+    line(c,[-d,.23+.11*i],[d,.23+.11*i],i%2?'#19182b':'#5b4741',.125);
+  }
+  glow(c,0,.09,.45,'#b6e9ff');
+  c.restore();
+}
+
 // Distant and through spray from the quay. Break the skyline as the
 // player crosses the deep. The eye below the chains keeps its bearings.
 export function skylineLayout(w,y,approach) {
@@ -250,6 +293,7 @@ export function seaSkyline(c,w,y,t,flash,layout,chains=0,finished=false) {
     }
   } else glow(c,0,0,1.4,'#95eaff');
   c.restore();
+  if(finished) arch(c,centre-span*.074,lip-span*.117,span*.122);
   for(const {i,collar,r,held} of outlets) {
     for(let j=0;j<2;j++) {
       const offset=(j-.5)*r*.91;
@@ -264,9 +308,9 @@ export function seaSkyline(c,w,y,t,flash,layout,chains=0,finished=false) {
 export function paintedSea(c,w,h,horizon,t,storm,finished) {
   const y=h*horizon;
   const sky=c.createLinearGradient(0,0,0,y);
-  sky.addColorStop(0,'#171421');
-  sky.addColorStop(.73,storm?'#362c48':'#6b3740');
-  sky.addColorStop(1,'#ab5451');
+  sky.addColorStop(0,finished?'#152137':'#171421');
+  sky.addColorStop(.73,storm?'#362c48':finished?'#7a8195':'#6b3740');
+  sky.addColorStop(1,finished?'#ffce8c':'#ab5451');
   c.fillStyle=sky;
   c.fillRect(0,0,w,y);
   // Several sloping shelves of storm cloud, shaded at their folds.
@@ -287,7 +331,7 @@ export function paintedSea(c,w,h,horizon,t,storm,finished) {
   }
   const sx=.197*w,sy=y-.119*h;
   glow(c,w*.755,sy,.32*h,'#939be9');
-  glow(c,sx,sy,.29*h,'#f36024');
+  glow(c,sx,sy,.29*h,finished?'#ffdf96':'#f36024');
   glow(c,sx,sy,.13*h,'#ffc45f');
   c.save();
   c.translate(sx,sy);
@@ -305,7 +349,7 @@ export function paintedSea(c,w,h,horizon,t,storm,finished) {
   c.stroke();
   c.restore();
   const g=c.createLinearGradient(0,y,0,h);
-  g.addColorStop(0,storm?'#5c455e':'#873839');
+  g.addColorStop(0,storm?'#5c455e':finished?'#cb987a':'#873839');
   g.addColorStop(.33,finished?'#23536a':'#51192a');
   g.addColorStop(1,'#0a0c20');
   c.fillStyle=g;
@@ -382,4 +426,5 @@ export function drawEye(c,project,ship,chart=false,t=0) {
       cable(c,[from[0]+dx,from[1]],end,size*2.08,j>=held,.97);
     }
   }
+  if(finished) arch(c,centre.x,centre.y-size*1.99,size*(chart?3.8:3.3));
 }

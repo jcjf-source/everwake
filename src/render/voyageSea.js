@@ -58,6 +58,7 @@ vec3 mist(float x) {
   float warm = exp(-3.1*abs(x+.303)*aspect);
   float cold = exp(-3.8*abs(x-.255)*aspect);
   vec3 c = haze*.63 + vec3(.409,.063,.027)*warm + vec3(.265,.36,.54)*cold*(1.+.52*flash);
+  c = mix(c,vec3(.54,.53,.54)+vec3(.55,.3,.08)*warm+vec3(.05,.24,.34)*cold,released);
   return mix(c,vec3(.22,.216,.312)+vec3(.19,.27,.48)*cold,storm*.62);
 }
 `;
@@ -72,13 +73,10 @@ void main(){
   vec3 r = normalize(vec3(p,-1.));
   float warm = exp(-3.1*length(r-sun));
   float cold = exp(-3.8*length(r-lee()));
-  vec3 c = sky(r,sun,warm,cold);
+  vec3 c = sky(r,sun,warm,cold,released);
   vec3 bank = mix(upperSky,haze*.68,smoothstep(.26,.9,cold));
   c = mix(c,bank,.11+storm*.29);
   c += vec3(.29,.36,.54)*flash*cold*cold;
-  // The eclipse breaks after the last hunt.
-  c += released*keyLight*(.95*exp(-length(p-vec2(-.303*aspect,.119))*8.)+
-    .74*(1.-smoothstep(.051,.056,length(p-vec2(-.303*aspect,.119)))));
   gl_FragColor = vec4(mix(mist(uvSea.x-.5),c,smoothstep(0.,.044,p.y)),1.);
 }`;
 
@@ -160,7 +158,7 @@ void main(){
   vec2 body = vec2(uvSea.x-.5-.34*sin(time*.33), uvSea.y-.63+.052*sin(p.x*.48-time));
   sea *= 1.-shadow*.92*(1.-smoothstep(.66,1.,length(body*vec2(2.1,10.))));
   vec3 colour = mix(sea,sky,.09+.78*fresnel);
-  colour += keyLight*(.207*pow(sun,32.)+.76*pow(sun,178.)+2.1*pow(sun,820.))*(1.-storm*.65);
+  colour += mix(keyLight,vec3(1.21,.83,.41),released)*(.207*pow(sun,32.)+.76*pow(sun,178.)+2.1*pow(sun,820.))*(1.-storm*.65);
   colour += silver*(.185*pow(bolt,46.)+.52*pow(bolt,210.)+1.7*pow(bolt,800.));
   float froth = peak+.29*(a.b-.5)+.15*(b.a-.5)+.17*(c.b-.5);
   float foam = smoothstep(.32,.55,froth)*smoothstep(.29,.72,b.b+.25*c.a);

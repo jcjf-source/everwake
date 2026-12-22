@@ -6,6 +6,7 @@ import { createReachSky, SEA, LIGHTHOUSE } from './reachSky.js';
 import { buildAnchors } from './reachAnchors.js';
 import { createReachWater } from './reachWater.js';
 import { createStorm } from './reachStorm.js';
+import { gateRise } from './gateRise.js';
 import { buildModel } from './figureModels.js';
 import { drawEye, paintedSea, stormFront, lightningAt } from './seaSkyline.js';
 
@@ -94,7 +95,9 @@ function seaGlass(canvas,gl,quality,ship,passage) {
   uniforms.daylight.value=1;
   const tracking=passage?.populate({scene,water,uniforms,glow,low:quality.waterQuality===0});
   const released=!!ship.finished;
-  uniforms.cleared.value=Number(released);
+  const gate=released && gateRise(scene,random,uniforms.clock,!!passage?.release,quality.tier==='low');
+  const sunrise=new T.Color(0xffdb96);
+  const eclipse=sun.color.clone();
   let width=0,height=0;
   return {
     draw(w,h,time,pose,shot) {
@@ -115,8 +118,13 @@ function seaGlass(canvas,gl,quality,ship,passage) {
       // every crest in metre coordinates so the sea stays in place.
       water.mesh.position.set(x,0,z);
       uniforms.clock.value=time;
-      uniforms.flash.value=storm(time,released ? .12 : 1);
-      cold.intensity=.21+uniforms.flash.value*.51;
+      const day=passage?.release?.(time)??Number(released);
+      uniforms.cleared.value=water.mesh.material.uniforms.released.value=day;
+      if (gate) gate(day);
+      uniforms.flash.value=storm(time,1-day,day);
+      sun.color.copy(eclipse).lerp(sunrise,day);
+      light.intensity=.68+.41*day;
+      cold.intensity=.21+uniforms.flash.value*.51+.23*day;
       flotsam(time);
       if(tracking) {
         camera.updateMatrixWorld();
@@ -153,7 +161,7 @@ function paintedGlass(canvas,ship,passage) {
       }
       if(passage) return passage.paint(c,w,h,t,shot);
       paintedSea(c,w,h,.445,t,false,ship.finished);
-      stormFront(c,w,h*.445,t,lightningAt(t,.7));
+      if (!ship.finished) stormFront(c,w,h*.445,t,lightningAt(t,.7));
       const k=Math.min(w/34,h/46)*Math.min(1.6,Math.max(1,65/fov));
       drawEye(c,(x,z,y=0)=>({x:w*.5+(x-yaw*13)*k,y:h*.618+(z*.283-y)*k}),ship,false,t);
     },
