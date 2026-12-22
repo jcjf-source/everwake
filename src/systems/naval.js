@@ -40,6 +40,7 @@ function noiseOf(s,id,roll) {
 // Conservatively preview the loudest possible shot. Never expose the
 // deterministic roll until the captain has committed the order.
 export const maxNoise=(s,id)=>powderOrders.includes(id)?noiseOf(s,id):0;
+export const minNoise=(s,id)=>powderOrders.includes(id)?noiseOf(s,id,0):0;
 
 function forecast(b, ship) {
   const foe = FOES[b.kind];
@@ -209,6 +210,18 @@ export function incoming(ship) {
   const exposed=b.escortLane!=null && !lanes(b).includes(b.escortLane) && !b.used.includes('signal');
   const escortLoss=exposed?Math.min(ship.convoy.hp,convoyDamage(ship.convoy)):0;
   return { struck, harm, flood, danger, wave, save, loss:save?ship.hull-1:loss, escortLoss };
+}
+
+// Forecast a steering order without playing it. Use the real order for
+// hull perks, guard and the first free turn. Never sample a powder roll.
+export function helmPreview(s,id) {
+  if (!s.battle || !['left','right','turn'].includes(id)) return null;
+  const b=s.battle;
+  const copy={...s,damage:[...s.damage],battle:{...b,used:[...b.used]}};
+  if (!issue(copy,id)) return null;
+  const {loss,wave,escortLoss}=incoming(copy);
+  const direct=lanes(copy.battle)[2]===b.weak && !s.damage[2] && !submerged(b);
+  return {loss,direct,riding:!!wave?.riding,escortLoss,sinks:loss>=copy.hull};
 }
 
 // Mutates only a live ship, never on rejected input. Return the result for the voyage.

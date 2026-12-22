@@ -65,6 +65,19 @@ async function read() {
   assert.ok(status.includes(loss?'−'+loss+' hull':'Hull safe'),status);
   return ship;
 }
+
+async function layout() {
+  const result=await s.ev(`(()=>{
+    const covers=[...document.querySelectorAll('#voyage header button,.watch-commit button,.sea-orders > button,.sea-cards button,.sea-deck button')];
+    return covers.filter(button=>{
+      const r=button.getBoundingClientRect();
+      const p=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+      return r.x<0 || r.y<0 || r.right>innerWidth+.5 || r.bottom>innerHeight+.5 || !button.contains(p);
+    }).map(e=>e.outerHTML.slice(0,130));
+  })()`);
+  assert.deepEqual(result,[]);
+  assert.ok(await s.ev("document.querySelector('#voyage').scrollWidth<=innerWidth+1"));
+}
 try {
   await s.setViewport(VIEWPORTS[0]);
   await s.send('Page.navigate',{url});
@@ -73,6 +86,7 @@ try {
   await enter(false);
   const start=await read();
   await shot('squall');
+  await layout();
   await tap('[data-order=mist]');
   const mist=await read();
   assert.equal(mist.battle.targets.length,0);
@@ -86,6 +100,7 @@ try {
   await enter(true);
   assert.deepEqual((await read()).battle,turned.battle);
   await shot('phone');
+  await layout();
   await tap('[data-order=fix2]',true);
   const repaired=await read();
   assert.equal(incoming(repaired).wave.riding,true);
@@ -93,7 +108,7 @@ try {
   for(const [i,v] of [VIEWPORTS[3],{...VIEWPORTS[2],w:320,h:640},VIEWPORTS[4]].entries()) {
     await s.setViewport({...v,dpr:1});
     await shot('touch-'+i);
-    assert.ok(await s.ev("document.querySelector('#voyage').scrollWidth<=innerWidth+1"));
+    await layout();
   }
   await tap('[data-order=end]',true);
   const next=await state();
