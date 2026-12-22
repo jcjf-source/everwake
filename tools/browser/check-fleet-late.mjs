@@ -30,7 +30,7 @@ async function resume(name) {
   await reopen();
   assert.deepEqual(await state(),JSON.parse(raw).zones.drownedReach.ship);
 }
-async function importCampaign(name) {
+async function importCampaign(name,enemy) {
   const file=resolve('shots/crew/'+name+'.json');
   await s.settleDialog('#start-dialog');
   await click('#seed-button');
@@ -45,8 +45,12 @@ async function importCampaign(name) {
   await wait("document.querySelector('#confirm-dialog').open");
   await s.settleDialog('#confirm-dialog');
   await click('#confirm-ok');
-  await wait("!document.querySelector('dialog[open]')");
+  if (enemy) {
+    await wait(`!!document.querySelector('#battle-dialog[open] [data-enemy="${enemy}"]')`);
+    await s.settleDialog('#battle-dialog');
+  } else await wait("!document.querySelector('dialog[open]')");
   assert.deepEqual(await state(),JSON.parse(readFileSync(file,'utf8')).zones.drownedReach.ship);
+  if (enemy) return;
   await click('.hud-button--sail');
   await wait("!!document.querySelector('#voyage[open].fleet [data-order]')");
 }
@@ -71,6 +75,10 @@ try {
   await s.setViewport(VIEWPORTS[0]);
   await click('[data-tab=dives]');
   await shot('pearls');
+  await click('#voyage header [data-close]');
+  await wait("!document.querySelector('dialog[open]')");
+  await importCampaign('captain-6','pallbearer');
+  await shot('captain');
   await resume('escort');
   await shot('escort');
   await s.setViewport({...VIEWPORTS[2],dpr:1});
@@ -153,7 +161,7 @@ try {
   assert.ok(next.slots.length>=6);
   await shot('return');
   assert.deepEqual(s.logs.filter(l=>/^(EXC|error|LOG error)/.test(l)),[]);
-  console.log('Late docks, saved guardian, final encounter, tow and next tide passed.');
+  console.log('Late docks, captain import, saved guardian, final encounter, tow and next tide passed.');
 } catch(e) {
   await shot('error');
   console.log(await s.ev("document.body.innerText.slice(-950)"));

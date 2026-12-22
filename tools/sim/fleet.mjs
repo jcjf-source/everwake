@@ -5,7 +5,8 @@
  * --stations trains and uses the crew. --harpoons also bans powder,
  * including gun upgrades and muffled shots. --salvage attempts to lift
  * and fit a deep strongbox reward from each sea. --rush skips seeking
- * legends and pearls after a late defeat. */
+ * legends and pearls after a late defeat. --samples writes importable
+ * saves at key stops, including the opening hand of each captain fight. */
 import { startAtHarbour } from '../previewReach.js';
 import { createTurnSystem } from '../../src/core/game.js';
 import { serializeGame, restoreGame } from '../../src/systems/persistence.js';
@@ -192,7 +193,11 @@ function raid(index) {
   if (process.argv.includes('trace') && game.battle) {
     console.log(t.id,'hp',game.player.health,game.battle.enemies().map(e=>e.type+' '+e.health+' / '+e.attack).join(', '),'hand',game.battle.hand().length,'launch',s.launch,s.party??'shields','drills',drills(s));
   }
-  if (game.battle) stats.fights++;
+  if (game.battle) {
+    if (!stats.fights) sample('first-landing');
+    if (index===3 && s.shore===REGIONS[s.chains]?.at(-1)) sample('captain-'+(s.chains+1));
+    stats.fights++;
+  }
   for(let i=0;game.battle;i++) {
     if (i>245) throw Error('Stuck in battle '+t.id);
     const action=battleChoice(game,{spend:'free'});

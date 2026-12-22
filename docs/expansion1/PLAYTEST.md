@@ -126,6 +126,8 @@ The simulation writes importable files to the ignored `shots/crew/` directory. U
 
 | File | Starting point |
 |---|---|
+| `first-landing.json` | The opening hand in the first sentry fight |
+| `captain-1.json` through `captain-6.json` | Ashore against each fortress captain, with the deck and party that reached them |
 | `diving.json` | Inside the first wreck |
 | `escort.json` | First convoy battle |
 | `dock-2.json`, `dock-5.json` | Before the second or fifth guardian |
