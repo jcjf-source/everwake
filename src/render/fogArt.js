@@ -259,7 +259,7 @@ export function drawFogOverSites(ctx, view, sites, foot, air = null) {
  * @param {import('./gridView.js').GridView} view
  * @param {Array<{q:number,r:number}>} cells
  * @param {(h: {q:number,r:number}) => number} stateAt
- * @param {{ has?: ((h: {q:number,r:number}) => boolean) | null, country?: string | null, night?: number, known?: number, knownCells?: Array<{q:number,r:number}>, radius?: number, atSea?: boolean }} [air] what is on the
+ * @param {{ has?: ((h: {q:number,r:number}) => boolean) | null, country?: string | null, night?: number, known?: number, knownCells?: Array<{q:number,r:number}>, radius?: number, atSea?: boolean, showAbyss?: boolean }} [air] what is on the
  *   map (fogFrontier), whose fog it is (the country the wanderer stands in), and how far into the night
  */
 export function drawFogEdge(ctx, view, cells, stateAt, air = {}) {
@@ -287,7 +287,7 @@ export function drawFogEdge(ctx, view, cells, stateAt, air = {}) {
     for (const { hex: h } of edge) {
       // The Reach eye is a permanent landmark rising through the fog.
       // Do not draw the moving boundary across those stones.
-      if (air.atSea && inHexGrid(h,SHATTERED_COAST.abyssRadius)) continue;
+      if (air.showAbyss && inHexGrid(h, SHATTERED_COAST.abyssRadius)) continue;
       const { x, y } = hexToScreen(view, h);
       // Allow for the wider, offset clouds in the second pass.
       const pad = 5 * s;

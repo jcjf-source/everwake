@@ -200,7 +200,8 @@ export function drawGrid(ctx, frame, known = null) {
       ctx.fill();
     }
     // (Under ground, `frame.inside`, the unknown is the dark itself: no banks of cloud lie along it.)
-    if (!frame.inside && known.length < cells.length) drawFogEdge(ctx, view, cells, fog.stateAt, { knownCells: known, atSea: !!frame.boat });
+    if (!frame.inside && known.length < cells.length) drawFogEdge(ctx, view, cells, fog.stateAt,
+      { knownCells: known, atSea: !!frame.boat, showAbyss: !!frame.harbour && !!frame.boat });
   }
 
   // W05: sites sighted from afar, pinned in the fog over unknown ground.
