@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Everwake — UI Craft &amp; Ornament Kit</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/hud-craft.css">
+  <link rel="stylesheet" href="../css/log.css">
+  <link rel="stylesheet" href="../css/ui-kit.css">
+  <style>
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% 0%, rgba(157, 180, 192, 0.08), transparent 65%),
+        var(--fjord-abyss);
+      color: var(--fjord-bone);
+      font-family: var(--font-ui);
+      overflow-y: auto;
+    }
+    .kit-page {
+      max-width: 72rem;
+      margin: 0 auto;
+      padding: 2rem 1.5rem 3.5rem;
+      display: grid;
+      gap: 1.75rem;
+    }
+    .kit-head {
+      text-align: center;
+      display: grid;
+      gap: 0.45rem;
+    }
+    .kit-head h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.6rem, 3.2vw, 2.35rem);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--fjord-bone);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
+    }
+    .kit-head p {
+      margin: 0;
+      color: var(--fjord-ash);
+      font-size: var(--fs-s);
+    }
+    .kit-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(21rem, 1fr));
+      gap: 1.25rem;
+    }
+    .kit-section {
+      padding: 1.15rem 1.25rem 1.35rem;
+      display: grid;
+      gap: 1rem;
+    }
+    .kit-section h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: var(--fs-l);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--frost-100);
+    }
+    .kit-frames {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+      gap: 1rem;
+    }
+    .kit-frame-demo {
+      min-height: 7.5rem;
+      padding: 1rem;
+      display: grid;
+      place-items: center;
+      text-align: center;
+    }
+    .kit-frame-demo strong {
+      font-family: var(--font-display);
+      font-size: var(--fs-m);
+      letter-spacing: 0.05em;
+    }
+    .kit-frame-demo small {
+      display: block;
+      margin-top: 0.25rem;
+      color: var(--fjord-ash);
+      font-size: var(--fs-xs);
+    }
+    .kit-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.85rem 1rem;
+    }
+    .kit-gauges {
+      display: grid;
+      gap: 1.15rem;
+    }
+    .kit-gauge-item {
+      display: grid;
+      gap: 0.45rem;
+    }
+    .kit-gauge-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: var(--fs-xs);
+      color: var(--fjord-ash);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .kit-gauge-meta input[type="range"] {
+      width: 9rem;
+      accent-color: var(--frost-300);
+    }
+    .kit-flourishes {
+      display: grid;
+      gap: 0.9rem;
+    }
+    .kit-icons {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1.5rem;
+      justify-content: center;
+    }
+    .kit-icons figure {
+      margin: 0;
+      display: grid;
+      justify-items: center;
+      gap: 0.35rem;
+      font-size: var(--fs-xs);
+      color: var(--fjord-ash);
+    }
+    .kit-medallions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.85rem;
+      align-items: center;
+    }
+    .kit-medallion {
+      display: grid;
+      justify-items: center;
+      gap: 0.35rem;
+      font-size: var(--fs-xs);
+      color: var(--frost-100);
+    }
+    .kit-medallion__ring {
+      display: grid;
+      place-items: center;
+      width: 3.35rem;
+      height: 3.35rem;
+      background: url("../assets/ui/medallion-stone.webp") center / contain no-repeat;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.68));
+      color: var(--frost-100);
+      font-size: 1.15rem;
+    }
+    .kit-medallion--active .kit-medallion__ring {
+      background-image: url("../assets/ui/medallion-ember.webp");
+      color: var(--cream-50);
+      filter: drop-shadow(0 0 12px rgba(217, 93, 57, 0.5)) drop-shadow(0 4px 8px rgba(0, 0, 0, 0.72));
+    }
+    .kit-fonts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+      gap: 0.9rem;
+    }
+    .kit-font-card {
+      padding: 0.95rem 1.05rem;
+      display: grid;
+      gap: 0.35rem;
+      background: var(--stone-bg-basalt-deep);
+      border: 6px solid transparent;
+      border-image: url("../assets/ui/frame-basalt.webp") 78 / 6px round;
+      background-clip: padding-box;
+    }
+    .kit-font-card__meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+      font-size: var(--fs-xs);
+      color: var(--frost-300);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .kit-font-card__sample {
+      font-size: 1.55rem;
+      line-height: 1.2;
+      color: var(--fjord-bone);
+    }
+    .kit-font-card__body {
+      font-size: 0.96rem;
+      line-height: 1.45;
+      color: var(--parchment);
+    }
+    .kit-font-card__nums {
+      font-size: 0.9rem;
+      color: var(--fjord-ash);
+      letter-spacing: 0.04em;
+    }
+  </style>
+</head>
+<body>
+  <main class="kit-page">
+    <header class="kit-head">
+      <h1>Everwake — UI Craft &amp; Ornament Kit</h1>
+      <p>Live hand-painted matte Nordic WebP 9-slice frames, forged buttons, gauges, medallions, and ornament dividers from <code>css/ui-kit.css</code> &amp; <code>assets/ui/*.webp</code>.</p>
+      <hr class="ui-divider-lantern">
+    </header>
+
+    <div class="kit-grid-2">
+      <!-- 1. Panel Frames -->
+      <section class="kit-section ui-frame-basalt">
+        <h2>1. Panel Frames (9-Slice)</h2>
+        <div class="kit-frames">
+          <div class="kit-frame-demo ui-frame-basalt">
+            <div>
+              <strong>Cleaved Basalt &amp; Iron</strong>
+              <small>.ui-frame-basalt</small>
+            </div>
+          </div>
+          <div class="kit-frame-demo ui-frame-waystone">
+            <div>
+              <strong>Waystone Frost-Ash</strong>
+              <small>.ui-frame-waystone</small>
+            </div>
+          </div>
+          <div class="kit-frame-demo ui-frame-ember">
+            <div>
+              <strong>Hearth-Ember Alert</strong>
+              <small>.ui-frame-ember</small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Buttons & Tabs -->
+      <section class="kit-section ui-frame-basalt">
+        <h2>2. Buttons, Medallions &amp; Tabs</h2>
+        <div class="kit-row">
+          <button type="button" class="hud-button hud-button--primary">Set out</button>
+          <button type="button" class="hud-button ui-btn-slate">Temper</button>
+          <button type="button" class="hud-button hud-button--menu">Menu</button>
+        </div>
+        <div class="kit-row">
+          <div class="kit-medallions">
+            <div class="kit-medallion">
+              <span class="kit-medallion__ring" aria-hidden="true">✦</span>
+              <span>Insight</span>
+            </div>
+            <div class="kit-medallion kit-medallion--active">
+              <span class="kit-medallion__ring" aria-hidden="true">⚔</span>
+              <span>Armoury</span>
+            </div>
+            <div class="kit-medallion">
+              <span class="kit-medallion__ring" aria-hidden="true">🜂</span>
+              <span>Hearth</span>
+            </div>
+            <div class="kit-medallion">
+              <span class="kit-medallion__ring" aria-hidden="true">⛩</span>
+              <span>Gate</span>
+            </div>
+          </div>
+          <div class="kit-row" style="margin-left: auto;">
+            <button type="button" class="log-tab" aria-selected="true" style="min-height: 3.4rem;">
+              <span class="log-tab__label">Journal</span>
+            </button>
+            <button type="button" class="log-tab" aria-selected="false" style="min-height: 3.4rem;">
+              <span class="log-tab__label">Quests</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 3. Gauges & Meters -->
+    <section class="kit-section ui-frame-basalt">
+      <h2>3. Gauges &amp; Meters</h2>
+      <div class="kit-gauges">
+        <div class="kit-gauge-item">
+          <div class="kit-gauge-meta">
+            <span>Lantern Health Bar (<code>.hud-status--health</code>)</span>
+            <label>HP <input id="hp-slider" type="range" min="0" max="28" value="24"></label>
+          </div>
+          <p id="demo-hp" class="hud-status hud-status--health" style="--hp: 0.857;">Health 24/28</p>
+        </div>
+
+        <div class="kit-gauge-item">
+          <div class="kit-gauge-meta">
+            <span>Carved Standing-Stone Wake Meter (<code>.wake-bar__meter</code>)</span>
+            <label>Wake <input id="wake-slider" type="range" min="0" max="100" value="38"></label>
+          </div>
+          <div id="demo-wake" class="wake-bar__meter" data-band="stirring" style="--wake: 0.38;">
+            <span class="wake-bar__marks" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span id="demo-wake-text" class="wake-bar__text">Stirring · 38%</span>
+          </div>
+        </div>
+
+        <div class="kit-gauge-item">
+          <div class="kit-gauge-meta">
+            <span>Lantern Glow / Energy Pips (<code>.ui-pips</code>)</span>
+            <span>Frost · Ember · Spent</span>
+          </div>
+          <div class="ui-pips">
+            <span class="ui-pip ui-pip--frost" title="Frost Glow"></span>
+            <span class="ui-pip ui-pip--ember" title="Ember Glow"></span>
+            <span class="ui-pip" title="Spent"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Dividers & Flourishes -->
+    <section class="kit-section ui-frame-basalt">
+      <h2>4. Dividers &amp; Flourishes</h2>
+      <div class="kit-flourishes">
+        <hr class="ui-divider-lantern">
+        <hr class="ui-divider-sunwheel">
+        <div class="kit-icons">
+          <figure>
+            <img src="../assets/ui/lantern-finial.webp" alt="Lantern finial" width="52" height="92">
+            <figcaption>lantern-finial.webp</figcaption>
+          </figure>
+          <figure>
+            <img src="../assets/ui/medallion-stone.webp" alt="Carved stone medallion" width="68" height="68">
+            <figcaption>medallion-stone.webp</figcaption>
+          </figure>
+          <figure>
+            <img src="../assets/ui/medallion-ember.webp" alt="Ember active medallion" width="68" height="68">
+            <figcaption>medallion-ember.webp</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Typography & Bundled Fonts -->
+    <section class="kit-section ui-frame-basalt">
+      <h2>5. Typography &amp; Bundled Fonts</h2>
+      <div class="kit-row" style="font-size: var(--fs-xs); color: var(--fjord-ash);">
+        <span>Preview display font on this page:</span>
+        <button type="button" class="hud-button hud-button--small" data-set-display='"Marcellus", Georgia, serif' aria-pressed="true">Marcellus</button>
+        <button type="button" class="hud-button hud-button--small" data-set-display='"Crimson Text", Georgia, serif' aria-pressed="false">Crimson Text</button>
+        <span style="margin-left: 0.5rem;">Preview UI body font:</span>
+        <button type="button" class="hud-button hud-button--small" data-set-ui='"Alegreya Sans", sans-serif' aria-pressed="true">Alegreya Sans</button>
+        <button type="button" class="hud-button hud-button--small" data-set-ui='"Plus Jakarta Sans", sans-serif' aria-pressed="false">Plus Jakarta Sans</button>
+        <button type="button" class="hud-button hud-button--small" data-set-ui='"Crimson Text", Georgia, serif' aria-pressed="false">Crimson Text</button>
+        <button type="button" class="hud-button hud-button--small" data-set-ui='"Instrument Sans", sans-serif' aria-pressed="false">Instrument Sans</button>
+      </div>
+      <div class="kit-fonts">
+        <article class="kit-font-card" style="font-family: 'Alegreya Sans', sans-serif;">
+          <div class="kit-font-card__meta"><span>Alegreya Sans</span><span>--font-ui (active)</span></div>
+          <div class="kit-font-card__sample">Settings · Hunting knife</div>
+          <div class="kit-font-card__body">Raised on the high fells. <strong>4 more maximum health</strong>, and recover 1 health after every fight.</div>
+          <div class="kit-font-card__nums">0123456789 · HP 28/28 · +40 insight</div>
+        </article>
+        <article class="kit-font-card" style="font-family: 'Marcellus', Georgia, serif;">
+          <div class="kit-font-card__meta"><span>Marcellus</span><span>--font-display (active)</span></div>
+          <div class="kit-font-card__sample">The Cairn · Everwake</div>
+          <div class="kit-font-card__body">The Company’s ledger lies open at a blank line. Beat a site guard to prove a technique.</div>
+          <div class="kit-font-card__nums">0123456789 · HP 28/28 · Turn 14</div>
+        </article>
+        <article class="kit-font-card" style="font-family: 'Crimson Text', Georgia, serif;">
+          <div class="kit-font-card__meta"><span>Crimson Text</span><span>serif / cards / fallback</span></div>
+          <div class="kit-font-card__sample">The Cairn · <em>Everwake</em></div>
+          <div class="kit-font-card__body">The Company’s ledger lies open at a blank line. <strong>Deal 6.</strong> <em>Loud.</em> Beat a site guard to prove a technique.</div>
+          <div class="kit-font-card__nums">0123456789 · HP 28/28 · Turn 14</div>
+        </article>
+        <article class="kit-font-card" style="font-family: 'Plus Jakarta Sans', system-ui, sans-serif;">
+          <div class="kit-font-card__meta"><span>Plus Jakarta Sans</span><span>legacy / reference</span></div>
+          <div class="kit-font-card__sample">Settings · Hunting knife</div>
+          <div class="kit-font-card__body">Raised on the high fells. 4 more maximum health, and recover 1 health after every fight.</div>
+          <div class="kit-font-card__nums">0123456789 · HP 28/28 · +40 insight</div>
+        </article>
+        <article class="kit-font-card" style="font-family: 'Instrument Sans', system-ui, sans-serif;">
+          <div class="kit-font-card__meta"><span>Instrument Sans</span><span>--font-ui fallback</span></div>
+          <div class="kit-font-card__sample">Settings · Hunting knife</div>
+          <div class="kit-font-card__body">Raised on the high fells. 4 more maximum health, and recover 1 health after every fight.</div>
+          <div class="kit-font-card__nums">0123456789 · HP 28/28 · +40 insight</div>
+        </article>
+        <article class="kit-font-card" style="font-family: 'JetBrains Mono', monospace;">
+          <div class="kit-font-card__meta"><span>JetBrains Mono</span><span>--font-mono (active)</span></div>
+          <div class="kit-font-card__sample">quiet-cairn-944</div>
+          <div class="kit-font-card__body">Turn 38 · Seed · 60 FPS · (q: -4, r: 7)</div>
+          <div class="kit-font-card__nums">0123456789 · 24/28 · 38%</div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const hpSlider = document.getElementById('hp-slider');
+    const hpEl = document.getElementById('demo-hp');
+    hpSlider.addEventListener('input', () => {
+      const v = Number(hpSlider.value);
+      const ratio = v / 28;
+      hpEl.style.setProperty('--hp', ratio.toFixed(3));
+      hpEl.textContent = `Health ${v}/28`;
+      if (ratio <= 0.3) hpEl.setAttribute('data-low', '');
+      else hpEl.removeAttribute('data-low');
+    });
+
+    const wakeSlider = document.getElementById('wake-slider');
+    const wakeEl = document.getElementById('demo-wake');
+    const wakeText = document.getElementById('demo-wake-text');
+    wakeSlider.addEventListener('input', () => {
+      const v = Number(wakeSlider.value);
+      const band = v < 25 ? 'quiet' : v < 50 ? 'stirring' : v < 75 ? 'restless' : v < 90 ? 'surging' : 'breaking';
+      const label = band[0].toUpperCase() + band.slice(1);
+      wakeEl.dataset.band = band;
+      wakeEl.style.setProperty('--wake', (v / 100).toFixed(2));
+      wakeText.textContent = `${label} · ${v}%`;
+    });
+
+    document.querySelectorAll('[data-set-display]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.documentElement.style.setProperty('--font-display', btn.dataset.setDisplay);
+        document.querySelectorAll('[data-set-display]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      });
+    });
+    document.querySelectorAll('[data-set-ui]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.documentElement.style.setProperty('--font-ui', btn.dataset.setUi);
+        document.querySelectorAll('[data-set-ui]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,939 @@
+/*
+ * Everwake — Comprehensive UI Craft & Ornament Kit (Painted WebP Edition)
+ *
+ * Layered over css/tokens.css, css/main.css, css/hud-craft.css, css/sanctuary.css,
+ * css/cairn.css, css/pack.css, css/log.css, css/wanderer.css, and css/battle.css.
+ * Replaces flat 1px web-panel boxes across dialogs, HUD, sanctuary, pack, log,
+ * wanderer creation, and battle chrome with hand-painted matte Nordic 9-slice
+ * frames, forged buttons, octagonal medallions, carved stone plates, lantern-capped
+ * gauges, custom sliders, and sun-wheel / lantern ornament dividers (assets/ui/*.webp).
+ *
+ * Reusable utility classes (.ui-frame-*, .ui-btn-*, .ui-divider-*, .ui-pip*)
+ * are showcased live in tools/ui-kit.html.
+ */
+
+:root {
+  --stone-bg-basalt: linear-gradient(180deg, rgba(15, 18, 22, 0.24) 0%, rgba(10, 12, 15, 0.48) 100%), url("../assets/ui/stone-bg-basalt.webp") 0 0 / 320px 320px repeat;
+  --stone-bg-basalt-deep: linear-gradient(180deg, rgba(11, 13, 17, 0.56) 0%, rgba(8, 10, 13, 0.72) 100%), url("../assets/ui/stone-bg-basalt.webp") 0 0 / 280px 280px repeat;
+  --stone-bg-waystone: linear-gradient(180deg, rgba(14, 21, 27, 0.24) 0%, rgba(10, 15, 20, 0.48) 100%), url("../assets/ui/stone-bg-waystone.webp") 0 0 / 320px 320px repeat;
+  --stone-bg-ember: linear-gradient(180deg, rgba(24, 14, 12, 0.28) 0%, rgba(14, 9, 8, 0.52) 100%), url("../assets/ui/stone-bg-ember.webp") 0 0 / 320px 320px repeat;
+}
+
+/* ================================================================ 1. Panel Frames (9-Slice) */
+.ui-frame-basalt {
+  background: var(--stone-bg-basalt);
+  border: 18px solid transparent;
+  border-image: url("../assets/ui/frame-basalt.webp") 78 / 18px round;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.68);
+}
+
+.ui-frame-waystone {
+  background: var(--stone-bg-waystone);
+  border: 18px solid transparent;
+  border-image: url("../assets/ui/frame-waystone.webp") 78 / 18px round;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.68), 0 0 24px rgba(157, 180, 192, 0.14);
+}
+
+.ui-frame-ember {
+  background: var(--stone-bg-ember);
+  border: 18px solid transparent;
+  border-image: url("../assets/ui/frame-ember.webp") 78 / 18px round;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.72), 0 0 26px rgba(217, 93, 57, 0.18);
+}
+
+/* Modal dialogs (excluding full-bleed battle/sanctuary/title screens) */
+.world-dialog:not(.battle-dialog):not(.sanctuary-dialog):not(.start-dialog) {
+  background: var(--stone-bg-basalt);
+  border: 16px solid transparent;
+  border-radius: 0;
+  border-image: url("../assets/ui/frame-basalt.webp") 78 / 16px round;
+  background-clip: padding-box;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.78);
+}
+
+/* Waystone Frost-Ash accent tier for Atlas & Wildsongs dialogs */
+.world-dialog.atlas-dialog,
+.world-dialog.wildsongs-dialog {
+  background: var(--stone-bg-waystone);
+  border-image-source: url("../assets/ui/frame-waystone.webp");
+  box-shadow:
+    0 24px 56px rgba(0, 0, 0, 0.78),
+    0 0 28px rgba(157, 180, 192, 0.14);
+}
+
+/* Hearth-Ember accent tier for Recovery & Hound alerts */
+.world-dialog.recovery-dialog,
+.hound-beat {
+  background: var(--stone-bg-ember);
+  border: 16px solid transparent;
+  border-image: url("../assets/ui/frame-ember.webp") 78 / 16px round;
+  box-shadow:
+    0 22px 54px rgba(0, 0, 0, 0.80),
+    0 0 30px rgba(217, 93, 57, 0.20);
+}
+
+/* Overworld HUD plaques & popovers */
+.hud-info,
+.wake-bar,
+.place-card,
+.wonder,
+.field-note,
+.trail {
+  background: var(--stone-bg-basalt);
+  border: 11px solid transparent;
+  border-radius: 0;
+  border-image: url("../assets/ui/frame-basalt.webp") 78 / 11px round;
+  background-clip: padding-box;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.66);
+}
+.field-note,
+.trail {
+  border-width: 8px;
+  border-image-width: 8px;
+}
+.place-card {
+  box-shadow:
+    inset 3px 0 0 var(--poi, var(--frost-300)),
+    0 14px 30px rgba(0, 0, 0, 0.66);
+}
+
+/* Sanctuary (The Cairn) right-hand stele panel, arrival slab & tooltip */
+#sanctuary-dialog[data-cairn] .station-panel,
+#sanctuary-dialog[data-cairn] .sanctuary__layout .arrival {
+  background: var(--stone-bg-basalt);
+  border: 16px solid transparent;
+  border-radius: 0;
+  border-image: url("../assets/ui/frame-basalt.webp") 78 / 16px round;
+  background-clip: padding-box;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.74);
+}
+#cairn-tip,
+.hint {
+  border: 8px solid transparent;
+  border-radius: 0;
+  border-image: url("../assets/ui/frame-waystone.webp") 78 / 8px round;
+  background: var(--stone-bg-waystone);
+  background-clip: padding-box;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.62);
+}
+
+/* Wanderer 3D portrait stage & Journal agenda well */
+.wanderer .wanderer__stage .wanderer__portrait,
+.journal-agenda {
+  border: 10px solid transparent;
+  border-radius: 0;
+  border-image: url("../assets/ui/frame-basalt.webp") 78 / 10px round;
+  background-clip: padding-box;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.62);
+}
+
+/* ================================================================ 2. Buttons & Tactile Controls */
+/* All standard buttons become painted chiseled slate plaques */
+.ui-btn-slate,
+.hud-button:not(.hud-button--icon):not(.hud-button--pack):not(.hud-button--heal):not(.pack-table__close):not(.station):not(.hud-button--primary):not(.hud-button--danger),
+.log-quest__go {
+  border: 7px solid transparent;
+  border-width: 7px 14px;
+  border-radius: 0;
+  border-image: url("../assets/ui/btn-slate.webp") 28 54 fill / 9px 18px stretch;
+  background: transparent;
+  color: var(--fjord-bone);
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.88);
+  box-shadow: none;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.60));
+  transition: filter 130ms var(--ease-out), transform 90ms ease-out;
+}
+.ui-btn-slate:hover:not(:disabled),
+.hud-button:not(.hud-button--icon):not(.hud-button--pack):not(.hud-button--heal):not(.pack-table__close):not(.station):not(.hud-button--primary):not(.hud-button--danger):hover:not(:disabled),
+.log-quest__go:hover:not(:disabled) {
+  background: transparent;
+  color: var(--cream-50);
+  filter: brightness(1.15) drop-shadow(0 0 10px rgba(157, 180, 192, 0.28)) drop-shadow(0 5px 10px rgba(0, 0, 0, 0.68));
+  box-shadow: none;
+}
+.ui-btn-slate:active:not(:disabled),
+.hud-button:not(.hud-button--icon):not(.hud-button--pack):not(.hud-button--heal):not(.pack-table__close):not(.station):not(.hud-button--primary):not(.hud-button--danger):active:not(:disabled),
+.log-quest__go:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.92);
+  box-shadow: none;
+}
+/* Active / toggled state on painted slate buttons */
+.hud-button:not(.hud-button--icon):not(.hud-button--pack):not(.hud-button--heal):not(.pack-table__close)[aria-pressed="true"] {
+  border-image: url("../assets/ui/btn-primary.webp") 28 54 fill / 9px 18px stretch;
+  background: transparent;
+  color: var(--cream-50);
+  filter: drop-shadow(0 0 10px rgba(217, 93, 57, 0.34)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.62));
+  box-shadow: none;
+}
+.hud-button:not(.hud-button--icon):not(.hud-button--pack):not(.hud-button--heal):not(.pack-table__close):disabled {
+  filter: saturate(0.35) brightness(0.68);
+  opacity: 0.72;
+  background: transparent;
+  box-shadow: none;
+}
+/* Compact sizing for small inline buttons (Wait, Songs, Teaching) */
+.hud-button--small:not(.hud-button--icon) {
+  border-width: 5px 11px;
+  border-image-width: 6px 14px;
+  padding: 0 0.5rem;
+  font-size: var(--fs-s);
+}
+#world-dialog .setting-row__choices:not(#quality-control) .hud-button--small {
+  min-height: 2.3rem;
+  border-width: 4px 10px;
+  border-image-width: 6px 12px;
+  padding: 0 0.4rem;
+  font-size: var(--fs-xs);
+}
+/* Graphics quality segmented stone rail */
+#quality-control.setting-row__choices {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  overflow: visible;
+  border: 6px solid transparent;
+  border-radius: 0;
+  border-image: url("../assets/ui/frame-basalt.webp") 78 / 6px round;
+  background: #101215;
+  background-clip: padding-box;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8), 0 4px 10px rgba(0, 0, 0, 0.55);
+}
+#quality-control .hud-button {
+  min-height: 2.15rem;
+  padding: 0 0.65rem;
+  border: 1px solid rgba(157, 180, 192, 0.14);
+  border-image: none;
+  border-radius: 1px;
+  background: linear-gradient(180deg, #23282e 0%, #16191d 100%);
+  color: var(--fjord-ash);
+  font-family: var(--font-display);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.04em;
+  filter: none;
+  box-shadow: inset 0 1px 0 rgba(230, 233, 236, 0.08);
+}
+#quality-control .hud-button + .hud-button {
+  border-left: 1px solid rgba(157, 180, 192, 0.14);
+}
+#quality-control .hud-button:hover:not(:disabled) {
+  color: var(--fjord-bone);
+  background: linear-gradient(180deg, #2e343c 0%, #1d2127 100%);
+  filter: none;
+}
+#quality-control .hud-button[aria-pressed="true"] {
+  border-color: var(--ember-rim);
+  border-image: none;
+  background: linear-gradient(180deg, #572e22 0%, #2f1913 100%);
+  color: var(--cream-50);
+  box-shadow:
+    inset 0 1px 0 rgba(245, 177, 153, 0.32),
+    0 0 10px rgba(217, 93, 57, 0.28);
+  filter: none;
+}
+
+/* Primary CTA & Danger buttons: hammered hearth-ember forged plaque */
+.ui-btn-primary,
+.hud-button--primary,
+.world-dialog .hud-button--primary,
+#newworld-go,
+.hud-button--danger,
+#sanctuary-dialog[data-cairn] #set-out {
+  border: 8px solid transparent;
+  border-width: 8px 18px;
+  border-radius: 0;
+  border-image: url("../assets/ui/btn-primary.webp") 28 54 fill / 10px 22px stretch !important;
+  background: transparent;
+  color: var(--cream-50);
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+  box-shadow: none;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.66));
+  transition: filter 140ms var(--ease-out), transform 90ms ease-out;
+}
+.ui-btn-primary:hover:not(:disabled),
+.hud-button--primary:hover:not(:disabled),
+.world-dialog .hud-button--primary:hover:not(:disabled),
+.hud-button--danger:hover:not(:disabled),
+#sanctuary-dialog[data-cairn] #set-out:hover:not(:disabled) {
+  background: transparent;
+  color: #fff8ef;
+  filter: brightness(1.16) drop-shadow(0 0 14px rgba(217, 93, 57, 0.45)) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.72));
+  box-shadow: none;
+}
+.ui-btn-primary:active:not(:disabled),
+.hud-button--primary:active:not(:disabled),
+.world-dialog .hud-button--primary:active:not(:disabled),
+.hud-button--danger:active:not(:disabled),
+#sanctuary-dialog[data-cairn] #set-out:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.92);
+  box-shadow: none;
+}
+
+/* Sculpted octagonal stone medallion close button (×) on all dialogs */
+.pack-table__close {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  font-size: 0;
+  color: transparent;
+  border: 0;
+  border-radius: 0;
+  background: url("../assets/ui/medallion-stone.webp") center / contain no-repeat;
+  box-shadow: none;
+  width: 2.55rem;
+  min-width: 2.55rem;
+  height: 2.55rem;
+  min-height: 2.55rem;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.68));
+  transition: filter 130ms var(--ease-out), transform 90ms ease-out;
+}
+.pack-table__close::before,
+.pack-table__close::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.9rem;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--frost-100);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+.pack-table__close::before { transform: translate(-50%, -50%) rotate(45deg); }
+.pack-table__close::after  { transform: translate(-50%, -50%) rotate(-45deg); }
+.pack-table__close:hover:not(:disabled) {
+  background: url("../assets/ui/medallion-ember.webp") center / contain no-repeat;
+  filter: brightness(1.12) drop-shadow(0 0 10px rgba(217, 93, 57, 0.42));
+  box-shadow: none;
+}
+.pack-table__close:hover:not(:disabled)::before,
+.pack-table__close:hover:not(:disabled)::after {
+  background: var(--cream-50);
+}
+.pack-table__close:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+/* Tactile left-edge Pack / Log / Map & Heal travel plaques (icon-only, visually hidden text for a11y) */
+.hud-button--pack,
+.hud-button--heal {
+  background: var(--stone-bg-basalt);
+  border: 8px solid transparent;
+  border-radius: 0;
+  border-image: url("../assets/ui/frame-basalt.webp") 78 / 8px round;
+  background-clip: padding-box;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.68);
+  transition: transform 140ms var(--ease-out), filter 160ms var(--ease-out);
+}
+.hud-button--pack,
+.hud-button--pack:is(.hud-button--log, .hud-button--map) {
+  width: 4.9rem;
+  height: 4.9rem;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  gap: 0;
+}
+.hud-button--pack .hud-button__icon,
+.hud-button--pack:is(.hud-button--log, .hud-button--map) .hud-button__icon {
+  width: 3.3rem;
+  height: 3.3rem;
+  margin: 0;
+}
+.hud-button--pack__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.hud-button--pack:hover:not(:disabled),
+.hud-button--heal:hover:not(:disabled) {
+  transform: translateX(3px);
+  filter: brightness(1.12) drop-shadow(0 0 10px rgba(157, 180, 192, 0.24));
+}
+.hud-button--pack:active:not(:disabled),
+.hud-button--heal:active:not(:disabled) {
+  transform: translateX(1px) translateY(1px);
+}
+
+/* Right-edge zoom strip framed in painted cleaved basalt */
+.hud-zoom {
+  border: 7px solid transparent;
+  border-radius: 0;
+  border-image: url("../assets/ui/frame-basalt.webp") 78 / 7px round;
+  background-clip: padding-box;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.62);
+}
+
+/* ================================================================ 3. Tabs, Cards & Recessed Stone Wells */
+/* Horizontal tab bars (Sanctuary Armoury Gear/Hearts/Pouch, etc.) */
+.tabs {
+  gap: 0.35rem;
+  padding: 0.35rem;
+  background: rgba(10, 12, 15, 0.65);
+  border: 1px solid rgba(157, 180, 192, 0.16);
+  border-radius: 2px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.72);
+}
+.tabs__tab {
+  border: 6px solid transparent;
+  border-width: 5px 10px;
+  border-radius: 0;
+  border-image: url("../assets/ui/btn-slate.webp") 28 54 fill / 7px 12px stretch;
+  background: transparent;
+  color: var(--fjord-ash);
+  filter: brightness(0.84);
+  transition: filter 130ms, color 130ms;
+}
+.tabs__tab:hover {
+  color: var(--fjord-bone);
+  filter: brightness(1.04);
+}
+.tabs__tab[aria-selected="true"] {
+  border-image: url("../assets/ui/btn-primary.webp") 28 54 fill / 7px 12px stretch;
+  background: transparent;
+  color: var(--cream-50);
+  filter: brightness(1.06) drop-shadow(0 0 10px rgba(217, 93, 57, 0.30));
+}
+
+/* Log / Journal left-spine carved bookmark tabs */
+.log-tab {
+  border: 6px solid transparent;
+  border-radius: 0;
+  border-image: url("../assets/ui/frame-basalt.webp") 78 / 6px round;
+  background: var(--craft-grain), linear-gradient(180deg, #1b1f24 0%, #13161a 100%);
+  background-clip: padding-box;
+  box-shadow: -3px 4px 12px rgba(0, 0, 0, 0.55);
+}
+.log-tab[aria-selected="true"] {
+  border-image-source: url("../assets/ui/frame-waystone.webp");
+  background:
+    radial-gradient(circle at 26% 50%, rgba(157, 180, 192, 0.20), transparent 74%),
+    var(--craft-grain),
+    var(--craft-plate);
+  box-shadow: 0 0 18px rgba(157, 180, 192, 0.20);
+}
+.log-tab[aria-selected="true"]::before {
+  background: linear-gradient(180deg, var(--ember-300), var(--ember-500));
+  box-shadow: 0 0 8px rgba(217, 93, 57, 0.65);
+}
+
+/* Sanctuary (The Cairn) bottom dock — carved stone bar & painted octagonal medallions */
+#sanctuary-dialog[data-cairn] :is(.sanctuary__stations, .station-nav) {
+  border-top: 2px solid rgba(157, 180, 192, 0.30);
+  border-bottom: 1px solid rgba(10, 12, 15, 0.94);
+  background:
+    var(--craft-grain),
+    linear-gradient(180deg, rgba(29, 33, 38, 0.93) 0%, rgba(15, 17, 21, 0.98) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(230, 233, 236, 0.08),
+    0 -10px 26px rgba(0, 0, 0, 0.58);
+}
+#sanctuary-dialog[data-cairn] .station__icon {
+  width: 2.85rem;
+  height: 2.85rem;
+  padding: 0.62rem;
+  border: 0;
+  border-radius: 0;
+  background: url("../assets/ui/medallion-stone.webp") center / contain no-repeat;
+  box-shadow: none;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.68));
+  transition: filter var(--dur-fast), transform var(--dur-fast);
+}
+#sanctuary-dialog[data-cairn] :is(.station, .station-nav button):not([hidden]):is(.is-pointed, .is-next, :hover, :focus-visible) .station__icon {
+  transform: translateY(-2px);
+  filter: brightness(1.16) drop-shadow(0 0 10px rgba(157, 180, 192, 0.36)) drop-shadow(0 4px 8px rgba(0, 0, 0, 0.7));
+}
+#sanctuary-dialog[data-cairn] :is(.station, .station-nav button):not([hidden])[aria-current="true"] .station__icon {
+  background-image: url("../assets/ui/medallion-ember.webp");
+  color: var(--cream-50);
+  filter: brightness(1.08) drop-shadow(0 0 14px rgba(217, 93, 57, 0.52)) drop-shadow(0 4px 8px rgba(0, 0, 0, 0.72));
+}
+#sanctuary-dialog[data-cairn] :is(.station, .station-nav button):not([hidden])[aria-current="true"] {
+  border-bottom-color: var(--ember-400);
+  background: linear-gradient(transparent, rgba(217, 93, 57, 0.14));
+}
+
+/* Sanctuary (The Cairn) top resource plaques */
+#sanctuary-dialog[data-cairn] .sanctuary__top .sanctuary-chip,
+#sanctuary-dialog[data-cairn] .sanctuary__top .sanctuary__stores .chip {
+  padding: 0.28rem 0.68rem;
+  border: 4px solid transparent;
+  border-radius: 0;
+  border-image: url("../assets/ui/frame-basalt.webp") 78 / 4px round;
+  background: var(--craft-grain), linear-gradient(180deg, rgba(34, 39, 46, 0.95), rgba(18, 21, 25, 0.98));
+  background-clip: padding-box;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.56);
+}
+
+/* Recessed carved stone cards: Pack/Armoury rows, Worn slots, Supplies, Deck box, Quests, Backgrounds, Report tiles, Cairn sites */
+.pack-row,
+.pack-slot,
+.pack-supply,
+.pack-deck,
+.log-quest,
+.report-tile,
+.cairn-projects button,
+.wanderer .wanderer__bg {
+  border: 6px solid transparent;
+  border-radius: 0;
+  border-image: url("../assets/ui/frame-basalt.webp") 78 / 6px round;
+  background: var(--stone-bg-basalt-deep);
+  background-clip: padding-box;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.62),
+    0 5px 12px rgba(0, 0, 0, 0.48);
+}
+/* First-time Log callout: dark carved waystone tag instead of bright white web tooltip */
+.hud-log__callout {
+  border: 5px solid transparent;
+  border-radius: 0;
+  border-image: url("../assets/ui/frame-waystone.webp") 78 / 5px round;
+  background: var(--stone-bg-waystone);
+  background-clip: padding-box;
+  color: var(--frost-100);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.68), 0 0 14px rgba(157, 180, 192, 0.22);
+}
+.hud-log__callout::before {
+  background: #212a32;
+  border-color: var(--frost-300);
+}
+.wanderer .wanderer__bg.is-chosen,
+.cairn-projects button[aria-pressed="true"],
+.cairn-projects button[data-state="ready"] {
+  border-image-source: url("../assets/ui/frame-waystone.webp");
+  background: var(--craft-grain), linear-gradient(180deg, #212a32 0%, #151b21 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(205, 220, 228, 0.14),
+    0 0 16px rgba(157, 180, 192, 0.16);
+}
+.log-quest::before {
+  left: 0;
+  width: 3px;
+  border-radius: 0;
+}
+
+/* Stamped metal/stone chips & stat badges */
+.pack-stat,
+.world-dialog .chip {
+  border: 1px solid rgba(157, 180, 192, 0.28);
+  border-radius: 2px;
+  background: linear-gradient(180deg, #242930 0%, #15181c 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(230, 233, 236, 0.12),
+    0 2px 4px rgba(0, 0, 0, 0.52);
+}
+
+/* ================================================================ 4. Custom Inputs, Sliders & Battle Chrome */
+/* Carved recessed text inputs (Seed input, etc.) */
+.world-dialog input[type="text"] {
+  background: #101215;
+  border: 1px solid #48525d;
+  border-radius: 2px;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.82),
+    inset 0 -1px 0 rgba(205, 220, 228, 0.10);
+  color: var(--fjord-bone);
+}
+
+/* Carved iron trough & faceted pewter thumb for volume sliders */
+.setting-row__range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.setting-row__range::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #0e1013 0%, #1d2228 100%);
+  border: 1px solid #46505b;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.85);
+}
+.setting-row__range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border-radius: 3px;
+  transform: rotate(45deg);
+  background: radial-gradient(circle at 35% 30%, #e4edf2 0%, #8fa6b3 55%, #3c4b55 100%);
+  border: 1.5px solid #0d1013;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+}
+.setting-row__range::-moz-range-track {
+  height: 8px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #0e1013 0%, #1d2228 100%);
+  border: 1px solid #46505b;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.85);
+}
+.setting-row__range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  transform: rotate(45deg);
+  background: radial-gradient(circle at 35% 30%, #e4edf2 0%, #8fa6b3 55%, #3c4b55 100%);
+  border: 1.5px solid #0d1013;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+}
+
+/* Battle HP bars & deck piles framed with carved iron bevels */
+.battle-bar {
+  border: 1.5px solid #525d68;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.82),
+    0 3px 8px rgba(0, 0, 0, 0.65);
+}
+.battle-pile {
+  border: 5px solid transparent;
+  border-image: url("../assets/ui/frame-basalt.webp") 78 / 5px round;
+  background-clip: padding-box;
+}
+
+/* ================================================================ 5. Custom Gauges & Meters */
+/* Painted Lantern-Capped Health Bar */
+.hud-status--health {
+  overflow: visible;
+  margin-left: 0.85rem;
+  padding: 0.34rem 0.85rem 0.34rem 2.05rem;
+  border: 2px solid #4e5964;
+  border-radius: 2px;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.78),
+    inset 0 -1px 0 rgba(230, 233, 236, 0.12),
+    0 3px 8px rgba(0, 0, 0, 0.58);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(25% - 1px),
+      rgba(10, 12, 14, 0.42) calc(25% - 1px) 25%
+    ),
+    linear-gradient(to right, transparent calc(var(--hp, 1) * 100%), #0e1012 0) no-repeat,
+    linear-gradient(180deg, #c45338 0%, #923724 65%, #692317 100%);
+}
+.hud-status--health::before {
+  content: "";
+  position: absolute;
+  left: -1.15rem;
+  top: 50%;
+  width: 2.35rem;
+  height: 4.1rem;
+  transform: translateY(-52%);
+  background: url("../assets/ui/lantern-finial.webp") center / contain no-repeat;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.82));
+}
+.hud-status--health[data-low]::before {
+  filter: drop-shadow(0 0 10px rgba(238, 140, 111, 0.78)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
+}
+
+/* Painted Carved Standing-Stone Wake Meter */
+.wake-bar__meter {
+  padding: 0.26rem 0.9rem;
+  border: 13px solid transparent;
+  border-width: 13px 22px;
+  border-image: url("../assets/ui/wake-frame.webp") 50 76 52 76 / 13px 22px stretch;
+  background-clip: padding-box;
+  box-shadow:
+    inset 0 3px 7px rgba(0, 0, 0, 0.80),
+    0 4px 12px rgba(0, 0, 0, 0.58);
+}
+.wake-bar__marks i {
+  height: 42%;
+  width: 2px;
+  background: linear-gradient(90deg, rgba(10, 12, 14, 0.88) 50%, rgba(205, 220, 228, 0.36) 50%);
+}
+
+/* Painted Faceted Lantern Glow / Energy Pips */
+.ui-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.ui-pip {
+  width: 2.35rem;
+  height: 2.35rem;
+  border: 0;
+  border-radius: 50%;
+  background: url("../assets/ui/pip-spent.webp") center / contain no-repeat;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.65));
+}
+.ui-pip--frost {
+  background-image: url("../assets/ui/pip-frost.webp");
+  filter: drop-shadow(0 0 10px rgba(157, 180, 192, 0.52)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.65));
+}
+.ui-pip--ember {
+  background-image: url("../assets/ui/pip-ember.webp");
+  filter: drop-shadow(0 0 12px rgba(217, 93, 57, 0.58)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.65));
+}
+
+/* ================================================================ 6. Dividers & In-Flow Headings */
+.ui-divider-lantern,
+.ui-divider-sunwheel {
+  display: block;
+  width: 100%;
+  border: 0;
+  margin: 0.35rem 0;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.65));
+}
+.ui-divider-lantern {
+  height: 3.4rem;
+  background-image: url("../assets/ui/divider-lantern.webp");
+}
+.ui-divider-sunwheel {
+  height: 2.6rem;
+  background-image: url("../assets/ui/divider-sunwheel.webp");
+}
+
+/* Full-bleed sticky dialog header + full-width centered in-flow sun-wheel divider */
+.pack-table__head {
+  background: var(--stone-bg-basalt);
+}
+.world-dialog__head {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.9rem;
+  margin: -1.5rem -1.6rem 0.5rem;
+  padding: 1.25rem 1.6rem 0.35rem;
+  background: var(--stone-bg-basalt);
+  border-bottom: 1px solid rgba(10, 12, 15, 0.55);
+}
+.world-dialog__head h2 {
+  margin-bottom: 0;
+}
+.world-dialog__head h2::after {
+  display: none;
+}
+.world-dialog__head::after {
+  content: "";
+  display: block;
+  flex: 0 0 100%;
+  width: 100%;
+  height: 40px;
+  margin-top: 0.15rem;
+  background: url("../assets/ui/divider-sunwheel.webp") center / contain no-repeat;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65));
+}
+
+/* Dialogs without .world-dialog__head (e.g. New World) keep an in-flow centered sun-wheel under h2 */
+.world-dialog:not(.pack-dialog):not(.event-dialog) > .world-dialog__form > h2::after {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin-top: 0.35rem;
+  background: url("../assets/ui/divider-sunwheel.webp") center / contain no-repeat;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65));
+}
+
+/* Subtle diamond ornament on section subheadings (SETTINGS, WORLD, BACKGROUND, etc.) */
+.pack-heading::before {
+  content: "◆";
+  margin-right: 0.45em;
+  color: var(--frost-300);
+  font-size: 0.7em;
+  vertical-align: 0.1em;
+}
+
+/* ================================================================ 7. Battle Screen UI Kit */
+/* Weapon card: cleaved basalt & iron slab with stone interior */
+.battle-dialog .battle-weapon {
+  border: 9px solid transparent;
+  border-radius: 0;
+  border-image: url("../assets/ui/frame-basalt.webp") 78 / 9px round;
+  background: var(--stone-bg-basalt);
+  background-clip: padding-box;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.72);
+}
+.battle-dialog .battle-weapon .battle-act {
+  background: var(--stone-bg-basalt-deep);
+  border: 1px solid rgba(157, 180, 192, 0.20);
+  box-shadow:
+    inset 0 1px 0 rgba(230, 233, 236, 0.10),
+    inset 0 -2px 0 rgba(8, 10, 12, 0.72),
+    0 2px 5px rgba(0, 0, 0, 0.55);
+}
+.battle-dialog .battle-weapon .battle-act:hover:not([data-used]) {
+  border-color: var(--frost-rim);
+  background: var(--stone-bg-basalt);
+  box-shadow:
+    inset 0 1px 0 rgba(205, 220, 228, 0.22),
+    0 4px 10px rgba(0, 0, 0, 0.65);
+}
+/* Weapon Glow cage & painted faceted ember pips */
+.battle-dialog .battle-weapon .battle-glow {
+  background: var(--stone-bg-basalt-deep);
+  border-color: rgba(157, 180, 192, 0.22);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.72);
+}
+.battle-dialog .battle-weapon .battle-glow__pip {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  transform: none;
+  background: url("../assets/ui/pip-spent.webp") center / contain no-repeat;
+  box-shadow: none;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8));
+}
+.battle-dialog .battle-weapon .battle-glow__pip.is-lit {
+  background: url("../assets/ui/pip-ember.webp") center / contain no-repeat;
+  box-shadow: none;
+  filter: drop-shadow(0 0 6px rgba(217, 93, 57, 0.65)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8));
+}
+.battle-dialog .battle-weapon .battle-glow__pip.is-coming {
+  background: url("../assets/ui/pip-ember.webp") center / contain no-repeat;
+  opacity: 0.48;
+  box-shadow: none;
+}
+
+/* Energy & Plays dock plaque + painted Frost-Ash energy pips */
+.battle-dialog .battle-dock {
+  border: 8px solid transparent;
+  border-radius: 0;
+  border-image: url("../assets/ui/frame-basalt.webp") 78 / 8px round;
+  background: var(--stone-bg-basalt);
+  background-clip: padding-box;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.68);
+}
+.battle-dialog .battle-orb__pip {
+  width: 20px;
+  height: 20px;
+  clip-path: none;
+  border-radius: 50%;
+  background: url("../assets/ui/pip-spent.webp") center / contain no-repeat;
+  box-shadow: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.75));
+}
+.battle-dialog .battle-orb__pip.is-lit {
+  background: url("../assets/ui/pip-frost.webp") center / contain no-repeat;
+  filter: drop-shadow(0 0 7px rgba(157, 180, 192, 0.6)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.75));
+}
+.battle-dialog .battle-plays {
+  border-color: rgba(157, 180, 192, 0.22);
+  background: var(--stone-bg-basalt-deep);
+}
+
+/* Battle action buttons (Flee, Keep, End turn, Kindle) */
+.battle-dialog .battle-basics .battle-basic {
+  border: 6px solid transparent;
+  border-width: 6px 14px;
+  border-radius: 0;
+  border-image: url("../assets/ui/btn-slate.webp") 28 54 fill / 8px 16px stretch;
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.68));
+}
+.battle-dialog .battle-basics .battle-basic:hover:not([data-disabled]) {
+  background: transparent;
+  box-shadow: none;
+  filter: brightness(1.15) drop-shadow(0 0 10px rgba(157, 180, 192, 0.28)) drop-shadow(0 5px 10px rgba(0, 0, 0, 0.72));
+}
+.battle-dialog .battle-basics .battle-basic--end.is-due,
+.battle-dialog .battle-basics .battle-basic--keep[aria-pressed="true"] {
+  border-image: url("../assets/ui/btn-primary.webp") 28 54 fill / 8px 16px stretch;
+  background: transparent;
+  color: var(--cream-50);
+  box-shadow: none;
+  filter: drop-shadow(0 0 12px rgba(217, 93, 57, 0.42)) drop-shadow(0 4px 8px rgba(0, 0, 0, 0.72));
+}
+.battle-dialog .battle-basics .battle-basic--end.is-due .battle-basic__more {
+  color: var(--ember-300);
+}
+
+/* Draw / Discard piles & Pile viewer modal */
+.battle-dialog .battle-pile {
+  background: var(--stone-bg-basalt-deep);
+  border: 6px solid transparent;
+  border-radius: 0;
+  border-image: url("../assets/ui/frame-basalt.webp") 78 / 6px round;
+  background-clip: padding-box;
+}
+.battle-dialog .battle-pile-view__card {
+  border: 14px solid transparent;
+  border-radius: 0;
+  border-image: url("../assets/ui/frame-basalt.webp") 78 / 14px round;
+  background: var(--stone-bg-basalt);
+  background-clip: padding-box;
+}
+
+/* Enemy intent badges: compact carved ember/waystone plaques */
+.battle-dialog .battle-enemy[data-intent="attack"] .battle-enemy__intent:not(:empty) {
+  padding: 2px 8px;
+  border: 5px solid transparent;
+  border-radius: 0;
+  border-image: url("../assets/ui/frame-ember.webp") 78 / 5px round;
+  background: var(--stone-bg-ember);
+  background-clip: padding-box;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.72);
+}
+.battle-dialog .battle-enemy:is([data-intent="guard"], [data-intent="ward"], [data-intent="counter"]) .battle-enemy__intent:not(:empty) {
+  padding: 2px 8px;
+  border: 5px solid transparent;
+  border-radius: 0;
+  border-image: url("../assets/ui/frame-waystone.webp") 78 / 5px round;
+  background: var(--stone-bg-waystone);
+  background-clip: padding-box;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.72);
+}
+
+/* ================================================================ 8. Responsive / Compact Safety */
+@media (max-width: 640px) {
+  .world-dialog:not(.battle-dialog):not(.sanctuary-dialog):not(.start-dialog),
+  #sanctuary-dialog[data-cairn] .station-panel,
+  #sanctuary-dialog[data-cairn] .sanctuary__layout .arrival,
+  .ui-frame-basalt,
+  .ui-frame-waystone,
+  .ui-frame-ember {
+    border-width: 11px;
+    border-image-width: 11px;
+  }
+  .hud-info,
+  .wake-bar,
+  .place-card,
+  .wonder {
+    border-width: 8px;
+    border-image-width: 8px;
+  }
+  .hud-status--health {
+    margin-left: 0.65rem;
+    padding-left: 1.7rem;
+  }
+  .hud-status--health::before {
+    left: -0.95rem;
+    width: 1.95rem;
+    height: 3.4rem;
+  }
+  .wake-bar__meter {
+    border-width: 9px 15px;
+    border-image-width: 9px 15px;
+    padding: 0.22rem 0.65rem;
+  }
+}
+
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
+  #sanctuary-dialog[data-cairn] .station__icon {
+    width: 2.2rem;
+    height: 2.2rem;
+    padding: 0.45rem;
+  }
+}
