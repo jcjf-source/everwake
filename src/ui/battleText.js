@@ -247,7 +247,7 @@ export function describeBattleEvent(e) {
     case 'battleThorns': return `${The(e.enemy)} catches on your thorns: ${e.damage} · ${e.health}/${e.maxHealth}`;
     case 'battleEnemyAttack': {
       const what = `${The(e.enemy)} ${ATTACK_VERB[e.name] ?? 'attacks'}`;
-      const notes = [e.hits > 1 ? `${e.hits} hits` : '', e.past ? 'past your block' : '', e.blocked ? `${e.blocked} blocked` : ''].filter(Boolean);
+      const notes = [e.hits > 1 ? `${e.hits} hits` : '', e.pastWard ? 'past your block and Ward' : e.past ? 'past your block' : '', e.blocked ? `${e.blocked} blocked` : ''].filter(Boolean);
       return `${what}: ${e.damage} damage${notes.length ? ` (${notes.join(', ')})` : ''}${e.bleed ? ` · you are bleeding (${e.bleed})` : ''} · health ${e.health}/${e.maxHealth}`;
     }
     case 'battleEnemyMissed': return e.charge ? `${The(e.enemy)} charges past you` : `${The(e.enemy)} misses`;
@@ -529,8 +529,8 @@ function watchText(battle, e) {
   const a = battle.previewAnswers(e.id);
   const lines = {
     strike: `Strike last: ${a.strike.total} damage − your block`,
-    guard: a.now === 'guard' ? `Guard last: ${a.guard.total} damage, unblockable`
-      : `Guard last: ${turnedBase(battle, e, a.guard)} damage + your block, unblockable`,
+    guard: a.now === 'guard' ? `Guard last: ${a.guard.total} damage, past block and Ward`
+      : `Guard last: ${turnedBase(battle, e, a.guard)} + your block, past block and Ward`,
     still: `Neither: no damage now, then ${a.still.next?.total ?? 0} next turn`,
   };
   return [

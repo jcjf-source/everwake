@@ -225,7 +225,7 @@ export function battleFx(events) {
           if (blow) shake(blow.shake * 0.6, t);
         }
         if (blow?.sound) sound(blow.sound);
-        if (e.past && e.damage > 0) float('player', 'Past your block', 'status', t + 120);
+        if (e.past && e.damage > 0) float('player', e.pastWard ? 'Past block and Ward' : 'Past your block', 'status', t + 120);
         if (e.bleed) float('player', `Bleed ${e.bleed}`, 'status', t + 120);
         break;
       }

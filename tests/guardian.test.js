@@ -437,7 +437,7 @@ test('the last watch answers the last thing you do, and what it shows changes as
   assert.deepEqual(battleText.describeIntent(b, foe(b)).split('\n'), [
     'answers your last move each turn',
     `Strike last: ${a.strike.total} damage − your block`,
-    `Guard last: ${a.guard.total} damage + your block, unblockable`,
+    `Guard last: ${a.guard.total} + your block, past block and Ward`,
     `▸ Neither: no damage now, then ${a.still.next.total} next turn`,
     'Guard first and strike last, and your block counts.',
   ]);
@@ -454,7 +454,7 @@ test('the last watch answers the last thing you do, and what it shows changes as
   assert.ok(block > 0);
   assert.deepEqual(b.previewTurn(), { raw: a.guard.total + block, taken: a.guard.total + block, lethal: false });
   assert.match(battleText.briefIntent(b, foe(b)), new RegExp(`▸ Guard last: ${a.guard.total + block} past block`));
-  assert.match(battleText.describeIntent(b, foe(b)), new RegExp(`\\n▸ Guard last: ${a.guard.total + block} damage, unblockable\\n`));
+  assert.match(battleText.describeIntent(b, foe(b)), new RegExp(`\\n▸ Guard last: ${a.guard.total + block} damage, past block and Ward\\n`));
   assert.doesNotMatch(battleText.describeIntent(b, foe(b)), /Neither/, 'too late for that');
   // A second guard changes nothing but the number; a strike turns it back, and the block counts.
   const shown = b.preview(cardOf(b, 'slash'));
@@ -467,6 +467,30 @@ test('the last watch answers the last thing you do, and what it shows changes as
   r = end(back);
   assert.equal(of(r, 'battleEnemyAttack')[0].damage, a.strike.total - block);
   assert.deepEqual([foe(back).intent.answer, foe(back).turns], ['still', 0], 'and it watches again');
+});
+
+test('the guard it turns on you goes past Ward as well as block, and leaves both standing; a dodge still meets it', () => {
+  const b = stage(TOP[1], 0, { player: { cards: { stoneSign: 4 } } });
+  play(b, 'stoneSign');
+  const { ward } = b.player();
+  assert.ok(ward > 0);
+  const a = b.previewAnswers(1);
+  assert.equal(a.now, 'guard');
+  assert.equal(b.previewTurn().taken, a.guard.total, 'shown whole');
+  const hit = of(end(b), 'battleEnemyAttack')[0];
+  assert.deepEqual([hit.damage, hit.blocked, hit.past, hit.pastWard], [a.guard.total, 0, true, true], 'and dealt whole');
+  assert.match(describeEvent(hit), /past your block and Ward/);
+  assert.equal(b.player().ward, ward);
+  // Ward still meets the hammer.
+  const c = stage(TOP[1], 0, { player: { cards: { stoneSign: 4 } } });
+  play(c, 'stoneSign');
+  strike(c);
+  assert.equal(c.previewTurn().taken, c.previewAnswers(1).strike.total - c.player().ward);
+  const d = stage(TOP[1], 0, { player: { cards: { dodge: 4 } } });
+  play(d, 'dodge');
+  assert.equal(d.previewAnswers(1).now, 'guard');
+  assert.equal(d.previewTurn().taken, 0);
+  assert.ok(of(end(d), 'battleEnemyMissed')[0]);
 });
 
 test('a spell, a status or a splash is a strike; block, Ward and a dodge are a guard; drinking or drawing is neither', () => {

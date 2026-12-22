@@ -56,7 +56,8 @@
  *      keeper's seal is cracked (an enemy's `cracked` list, systems/battle.js).
  *      A pattern of nothing but marks opens with the whole ones (`patternOf`);
  *    - `past: true` (an `attack`): it goes past your block; Ward and a dodge
- *      still meet it. With `on: 'block'` it turns your own guard on you;
+ *      still meet it. With `on: 'block'` it turns your own guard on you.
+ *      `pastWard: true` beside it: it goes past Ward too, and only a dodge meets it;
  *    - `watch` (a kind of its own): `answers: { strike, guard, still }`,
  *      three steps, of which it carries out the one your turn chose: the last
  *      thing you did that struck it (`strike`) or put up a guard (`guard`),
@@ -284,7 +285,7 @@ const posInt = (v) => Number.isInteger(v) && v >= 1;
 export function stepProblem(step) {
   if (!step || typeof step !== 'object' || Array.isArray(step) || !STEP_KINDS.includes(step.kind)) return 'unknown step';
   if (step.kind === 'watch') return watchProblem(step);
-  const allowed = { attack: ['hits', 'bleed', 'charge', 'more', 'behind', 'chill', 'spores', 'grip', 'on', 'by', 'drain', 'breaks', 'vent', 'past', 'less'], wait: ['open', 'block', 'rage', 'chill', 'spores', 'grip', 'balk', 'shroud'], counter: ['less', 'bleed', 'rage', 'chill', 'drain'], guard: ['block', 'staunch', 'rage', 'balk', 'shroud'], ward: ['block', 'shroud'], roar: ['rage', 'balk'] }[step.kind];
+  const allowed = { attack: ['hits', 'bleed', 'charge', 'more', 'behind', 'chill', 'spores', 'grip', 'on', 'by', 'drain', 'breaks', 'vent', 'past', 'pastWard', 'less'], wait: ['open', 'block', 'rage', 'chill', 'spores', 'grip', 'balk', 'shroud'], counter: ['less', 'bleed', 'rage', 'chill', 'drain'], guard: ['block', 'staunch', 'rage', 'balk', 'shroud'], ward: ['block', 'shroud'], roar: ['rage', 'balk'] }[step.kind];
   for (const [k, v] of Object.entries(step)) {
     if (k === 'kind') continue;
     if (k === 'name') { if (typeof v !== 'string' || !v) return 'a step name must be text'; continue; }
@@ -299,11 +300,12 @@ export function stepProblem(step) {
     }
     if (!allowed.includes(k)) return `a ${step.kind} step can't have ${k}`;
     if (k === 'on') { if (!Object.hasOwn(PREY, v)) return 'on must name a state of yours'; continue; }
-    if (k === 'charge' || k === 'behind' || k === 'vent' || k === 'past' || k === 'shroud') { if (v !== true) return `${k} must be true`; continue; }
+    if (k === 'charge' || k === 'behind' || k === 'vent' || k === 'past' || k === 'pastWard' || k === 'shroud') { if (v !== true) return `${k} must be true`; continue; }
     if (!posInt(v) || v > STEP_LIMITS[k]) return `${k} is out of range`;
   }
   if ((step.kind === 'guard' || step.kind === 'ward') && !step.block) return `a ${step.kind} step needs block`;
   if ((step.on === undefined) !== (step.by === undefined)) return 'on and by go together';
+  if (step.pastWard && !step.past) return 'pastWard needs past';
   if (step.kind === 'roar' && !step.rage) return 'a roar step needs rage';
   return null;
 }

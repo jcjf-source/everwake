@@ -149,7 +149,7 @@ export const ENEMY_DEFS = [
     //     thorn grows back unless it bleeds, iron answers strikes and not spells. Each is weaker once its keeper has
     //     fallen (`crack`), and one still whole comes first (`patternOf`). Each round adds attack (`rage`), so a slow fight that only outlasts it is lost.
     //  3. The last watch: it answers the last thing you do (`watch`). Struck, it brings the hammer down, and block
-    //     meets it; guarded against, it turns the guard on you; left alone, it draws breath for the long blow.
+    //     meets it; guarded against, it turns the guard on you, past block and Ward; left alone, it draws breath for the long blow.
     id: 'stairWarden', name: 'Stair-warden', guardian: true,
     health: 320, attack: 23, defense: 2,
     // Unbowed: it loses at most this much health a round, and no block is kept against it, so a finished deck that hits
@@ -170,7 +170,7 @@ export const ENEMY_DEFS = [
         kind: 'watch', name: 'watch',
         answers: {
           strike: attack({ name: 'hammer', more: 14, stays: true }),
-          guard: attack({ name: 'breakGuard', less: 4, past: true, on: 'block', by: 1, stays: true }),
+          guard: attack({ name: 'breakGuard', less: 4, past: true, pastWard: true, on: 'block', by: 1, stays: true }),
           still: { kind: 'wait', name: 'drawBreath', rage: 2 },
         },
       }, attack({ name: 'longBlow', more: 20 })],
