@@ -7,6 +7,7 @@ const actions={
   mortar:'mortar',spark:'ember',ram:'ram',relic:'toll',sun:'sun',mirror:'mirror',
   guard:'brace',ward:'brace',mist:'mist',ink:'ink',repair:'mend',patch:'mend',quench:'mend',
   'station.felt':'muffle',hook:'hook','station.lines':'cut',
+  leadline:'cut',ballast:'brace',needle:'mirror',maul:'mortar',bloodcoral:'mend',knell:'toll',
 };
 export function firePlan(s,id,at) {
   const b=s.battle;

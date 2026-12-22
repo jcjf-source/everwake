@@ -23,7 +23,7 @@ export function seaPrize(s) {
   if (!pending.length) return null;
   const key=pending[0], sea=Math.floor(key/2);
   // Offer local gear first. Older unclaimed patterns fill empty places.
-  const eligible=Object.values(PARTS).filter(p=>!p.legend && p.sea<=sea && !s.parts.includes(p.id));
+  const eligible=Object.values(PARTS).filter(p=>!p.legend && !p.sunken && p.sea<=sea && !s.parts.includes(p.id));
   const cards=eligible.sort((a,b)=>b.sea-a.sea).slice(0,3);
   return {key,sea,cards,count:pending.length,price:8+sea*6};
 }

@@ -4,6 +4,8 @@ import { mooring } from '../world/seaChart.js';
 import { BANNERS, bannerRank } from '../data/banners.js';
 import { stationOrders, trainStation } from './stations.js';
 import { watchOf } from '../data/stations.js';
+import { REBUILD_PEARLS, wrecksRecovered } from '../data/sunkenGear.js';
+import { REGIONS, SEAS } from '../data/archipelago.js';
 
 export function commission(w) {
   const s = {
@@ -75,8 +77,16 @@ export function yardOrders(s) {
     const full = s.slots.length>=hullOf(s).slots;
     const locked = s.chains<p.sea;
     const hint = owned ? (inUse ? 'Remove' : full ? 'Slots full' : 'Fit')
+      : p.sunken ? 'Dive · '+SEAS[p.sea].name
       : p.legend ? 'Legend · '+p.legend : locked ? 'Needs '+p.sea+' chains' : 'Buy · '+p.price+' silver';
-    order('part.'+p.id,p.name,hint,owned ? full && !inUse : !!p.legend || locked || s.bank<p.price);
+    order('part.'+p.id,p.name,hint,owned ? full && !inUse : !!(p.legend || p.sunken || locked || s.bank<p.price));
+    // An older save, or a captain who opted for quiet returns, can run
+    // out of wrecks. The yard can assemble a replica from all seven hauls.
+    if (p.sunken && !owned && wrecksRecovered(s,p.sea)===REGIONS[p.sea].length) {
+      const ready=(s.bell??0)>=p.bell;
+      order('rebuild.'+p.id,'Rebuild '+p.name,ready?REBUILD_PEARLS+' pearls':'Needs bell '+p.bell,
+        !ready || (s.pearls??0)<REBUILD_PEARLS);
+    }
     if (owned && !inUse) for (const slot of s.slots) {
       order('swap.'+slot+'.'+p.id,p.name,'Replace '+PARTS[slot].name);
     }
@@ -109,6 +119,11 @@ export function refit(s,id) {
     s.bank-=bellCost(s);
     s.bell=(s.bell??0)+1;
     s.note='Air reservoir increased by two.';
+  }
+  if (op==='rebuild') {
+    s.pearls-=REBUILD_PEARLS;
+    s.parts.push(key);
+    s.note=PARTS[key].name+' rebuilt from the wrecks. Fit it in the locker.';
   }
   if (op==='etch') {
     s.bank-=etchCost(key);

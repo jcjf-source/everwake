@@ -6,9 +6,9 @@ import { prepareIntent, intentOf, strikePower, boundary, submerged, heart } from
 import { colours } from '../data/banners.js';
 import { prowRank, convoyDamage } from '../data/convoys.js';
 import { breakerForecast, breakerAt } from './breakers.js';
-import { enemyHull, enemyGunnery, afterArmour, opensArmour } from './seaThreat.js';
+import { enemyHull, enemyGunnery, afterArmour, armour, opensArmour } from './seaThreat.js';
 import { STATION_NAMES } from '../data/stations.js';
-import { stationCalls, callStation } from './stations.js';
+import { stationCalls, callStation, lineUp } from './stations.js';
 
 export const FOES = {
   reef: { name: 'Reefstalker', hp: 18, attack: 'Fangs', weak: 'Eye', pattern: [1, 2, 3], power: 2 },
@@ -33,10 +33,10 @@ export const wakeWord = n => n >= 100 ? 'Breached' : n >= 70 ? 'Close' : n >= 34
 export const lanes = b => [b.pos - b.facing, b.pos, b.pos + b.facing];
 const inside = n => n >= 0 && n < LANES;
 const clamp = n => Math.max(1, Math.min(LANES - 2, n));
-const powderOrders=['chain','guns','mortar','relic','echo','station.grape'];
+const powderOrders=['chain','guns','mortar','relic','echo','station.grape','maul','knell'];
 function noiseOf(s,id,roll) {
   if (id==='guns' && s.battle?.muffled) return 0;
-  const [low,spread]=['chain','echo','relic','station.grape'].includes(id) ? [12,10] : [27,19];
+  const [low,spread]=['chain','echo','relic','station.grape','maul'].includes(id) ? [12,10] : [27,19];
   const base=low+(roll===undefined ? spread-1 : roll%spread);
   const hush=s.upgrade==='felt'?7:(s.ranks?.felt??0)*2;
   return Math.max(3,base+((s.battle?.rough??s.storm)?6:0)-hush-(s.mate==='fenn'?8:0)-2*colours(s,0));
@@ -114,6 +114,7 @@ export function engageFleet(ship, kind, seed, rank, boss = false) {
 }
 
 export const cardsUsed = b => b.used.filter(k=>PARTS[k]?.uses).length;
+const ballast=s=>3+4*s.damage.filter(Boolean).length;
 function equipment(ship) {
   const b = ship.battle;
   const locked = {
@@ -121,12 +122,22 @@ function equipment(ship) {
     double: !b.used.includes('spear'), ram: b.enemy !== b.pos || ship.hull <= 2,
     reload: !b.used.includes('guns') && !b.used.includes('chain'),
     mist: !b.targets.length, mirror: !b.targets.length, still: !ship.wake, relic:b.hp>b.maxHp/2,
+    leadline:submerged(b) || (!ship.damage[0] && b.pos+b.facing===b.weak),
+    bloodcoral:ship.wake<12,
   };
   return (ship.slots ?? []).filter(id=>PARTS[id].uses).map(id=>{
     const { name, cost, text } = PARTS[id];
-    const hit = {ram:9,mortar:strikePower(b,18),relic:30,sun:24,mirror:Math.min(26,b.targets.length*b.power)}[id];
+    const hit = {ram:9,mortar:strikePower(b,18),relic:30,sun:24,mirror:Math.min(26,b.targets.length*b.power),
+      needle:armour(b)?16:9,maul:12,knell:12+Math.min(18,b.guard)}[id];
+    const hint={
+      mortar:hit+' hit · Thunderous',mirror:hit+' hit · Stop fire',
+      leadline:submerged(b)?'Submerged':locked.leadline?'Aligned':'Free helm · Aim bow',
+      ballast:ballast(ship)+' guard · Keep faults',needle:hit+' hit · Quiet',
+      bloodcoral:locked.bloodcoral?'Need 12 Wake':'−12 Wake · +9 hull · Refund crew',
+      knell:hit+' hit · Spend '+b.guard+' guard · Loud',maul:'12 hit · Loud',
+    }[id]??text;
     const spent=cardsUsed(b)>=2;
-    return { id,label:name,cost,hit,hint:spent?'Two cards played':id==='mortar'?hit+' hit · Thunderous':id==='mirror'?hit+' hit · Stop fire':text,charges:b.charges[id],
+    return { id,label:name,cost,hit,hint:spent?'Two cards played':hint,charges:b.charges[id],
       disabled:spent || !b.charges[id] || b.crew<cost || !!locked[id] };
   });
 }
@@ -228,9 +239,9 @@ export function incoming(ship) {
 // Forecast a steering order without playing it. Use the real order for
 // hull perks, guard and the first free turn. Never sample a powder roll.
 export function helmPreview(s,id) {
-  if (!s.battle || !['left','right','turn','station.wheel','station.surf'].includes(id)) return null;
+  if (!s.battle || !['left','right','turn','station.wheel','station.surf','leadline'].includes(id)) return null;
   const b=s.battle;
-  const copy={...s,damage:[...s.damage],battle:{...b,used:[...b.used]}};
+  const copy={...s,damage:[...s.damage],battle:{...b,used:[...b.used],charges:{...b.charges}}};
   if (!issue(copy,id)) return null;
   const {loss,wave,escortLoss}=incoming(copy);
   const direct=lanes(copy.battle)[2]===b.weak && !s.damage[2] && !submerged(b);
@@ -331,6 +342,19 @@ export function issue(ship, id) {
       if (id === 'spark') b.fire = 3;
       if (id === 'reload') { b.used = b.used.filter(k=>k!=='guns' && k!=='chain'); b.crew += 2; }
       if (id === 'echo') b.crew += 3;
+      if (id==='leadline') {
+        const {pos,facing}=lineUp(b,b.weak);
+        b.pos=pos;
+        b.facing=facing;
+        ship.damage[0]=false;
+      }
+      if (id==='ballast') b.guard+=ballast(ship);
+      if (id==='bloodcoral') {
+        ship.wake-=12;
+        ship.hull=Math.min(maxHull(ship),ship.hull+9);
+        b.crew++;
+      }
+      if (id==='knell') b.guard=0;
       if (id === 'hook') { b.enemy=b.pos; b.weak=lanes(b)[2]; }
       if (id === 'mirror') b.targets=[];
       if (id === 'quench') {ship.wake=Math.max(0,ship.wake-25);b.guard+=6;ship.damage[1]=false;}

@@ -8,6 +8,7 @@ const sounds={
   'station.wheel':'dodge','station.surf':'stepWet','station.grape':'seaChain','station.felt':'craft',
   'station.lines':'shatter','station.lance':'seaBolt',mortar:'seaGuns',sun:'seaBell',hook:'seaBolt',
   spark:'fire',mirror:'seaSiren',relic:'seaBell',double:'gear',reload:'gear',patch:'craft',ward:'block',
+  leadline:'seaChain',ballast:'block',needle:'shatter',maul:'seaGuns',bloodcoral:'craft',knell:'seaBell',
 };
 const attacks={
   eel:'lightning',kraken:'lash',ghost:'arcane',reef:'roar',siren:'seaSiren',

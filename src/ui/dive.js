@@ -1,67 +1,123 @@
-import { bellStatus, airSupply } from '../systems/diving.js';
+import { bellStatus, airSupply, liftStatus, wreckSeals, symbols, deeper } from '../systems/diving.js';
+import { LIFT_AIR, LIFT_WAKE, SUNKEN, wrecksRecovered } from '../data/sunkenGear.js';
 import { availableMarks } from '../world/seaChart.js';
-import { portName } from '../data/archipelago.js';
+import { SEAS, portName } from '../data/archipelago.js';
 import { hexDistance } from '../world/hex.js';
+import { bellLines, iconOf } from '../render/bellLines.js';
+
+const icon=key=>`<svg aria-hidden="true" viewBox="-19 -19 38 38" style="color:${symbols[key].colour}">${iconOf(key)}</svg>`;
+const lanes=['Left','Middle','Right'];
 
 export function diveList(game,menu,buttons) {
   const {world:w,ship:s}=game;
-  const sites=availableMarks(w,s).filter(m=>m.type==='dive').sort((a,b)=>hexDistance(s.at,a.at)-hexDistance(s.at,b.at));
+  const dist=m=>hexDistance(s.at,m.at);
+  const sites=availableMarks(w,s).filter(m=>m.type==='dive').sort((a,b)=>dist(a)-dist(b));
   const bell=menu.find(o=>o.id==='bell');
-  return `<h3>Diving bell · ${airSupply(s)} air</h3>
-    <p>Search supply sites ashore to chart submerged wrecks. Follow a blue triangle, then lower the bell. Inlay active fittings at a dock to add one charge per fight.</p>
-    ${bell?buttons([bell]):''}
-    <div class="sea-title">${sites.length} soundings · ${s.taken.filter(k=>k.startsWith('dive-')).length}/42 recovered</div>
-    <div class="fleet-grid">${sites.map(m=>`<button data-lead="${m.id}"><strong>${portName(m.port)}</strong><small>${s.shore?'Cast off':'Plot course'} · ${hexDistance(s.at,m.at)} nm</small></button>`).join('')}</div>
-    <div class="sea-title">${s.pearls??0} pearls in reserve</div>
-    ${bell?'<div class="fleet-grid">'+buttons(menu.filter(o=>o.id.startsWith('etch.')))+'</div>':'<p>Return to a secure dock for upgrades.</p>'}`;
+  const active=menu.filter(o=>o.id.startsWith('etch.'));
+  const recover=s.taken.filter(k=>k.startsWith('dive-')).length;
+  const finds=SUNKEN.filter(p=>s.parts.includes(p.id)).length;
+  return `<h3>Soundings · ${recover}/42 wrecks</h3>
+    <div class="bell-yard"><b>${airSupply(s)} air · ${s.pearls??0} pearls</b>${bell?buttons([bell]):''}</div>
+    <p>Search supply sites ashore. Lower the bell at a blue triangle. Open both gold seals and reach the bottom to lift a fitting. Each sea has one to find.</p>
+    <div class="bell-ledger">${SUNKEN.map(p=>{
+      const marks=sites.filter(m=>m.sea===p.sea);
+      const have=s.parts.includes(p.id);
+      const rebuild=menu.filter(o=>o.id==='rebuild.'+p.id);
+      const nearest=sites[0]?.sea===p.sea;
+      const tally=wrecksRecovered(s,p.sea);
+      const ready=(s.bell??0)>=p.bell;
+      if(s.chains<p.sea && !have) return `<div class="bell-sealed">${SEAS[p.sea].name} · Sealed</div>`;
+      return `<details ${nearest||rebuild.length?'open':''} style="--sea:${SEAS[p.sea].colour}">
+        <summary>${SEAS[p.sea].name} · ${tally}/7
+          <small>${p.name} · ${have?'In locker':!ready?'Needs bell '+p.bell:marks.length+' charted'}</small>
+        </summary>
+        <p>${p.text}</p>
+        ${rebuild.length?buttons(rebuild):''}
+        <div class="fleet-grid">${marks.map(m=>{
+          const kit=wreckSeals(w,m).reserve[0][1]-airSupply(s);
+          const air=have||!ready?'':kit>5?' · Upgrade bell':kit>0?' · Kit needed':' · No kit needed';
+          return `<button data-lead="${m.id}"><strong>${portName(m.port)}</strong>
+            <small>${s.shore?'Cast off':'Plot'} · ${dist(m)} nm</small><small>${deeper(m)*10} fathoms${air}</small></button>`;
+        }).join('')}</div>
+      </details>`;
+    }).join('')}</div>
+    <div class="sea-title">${finds}/6 fittings recovered · ${sites.length} wrecks charted</div>
+    <p>After seven hauls in a sea, the shipyard can rebuild a missed fitting. Inlay your active fittings with pearl for one extra charge per fight.</p>
+    ${bell?'<div class="fleet-grid">'+buttons(active)+'</div>':'<p>Return to a secure dock for upgrades.</p>'}`;
 }
 
-const X=lane=>150+lane*150;
-const Y=d=>45+d*68;
-function diagram({rows,lane,level,path,air,paths}) {
-  const height=Y(rows.length)+52;
-  const route=[1,...path].map((l,d)=>X(l)+','+Y(d)).join(' ');
-  const currents=Array.from({length:24},(_,i)=>{
-    const x=(i*153)%595,y=height*((i*81)%157)/157;
-    return `<circle cx="${x}" cy="${y}" r="${i%4+1}" stroke="#9ce4e6" stroke-opacity=".28" fill="none"/>`;
-  }).join('');
-  const bottom=height-5;
-  return `<svg viewBox="0 0 600 ${height}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Dive route. Bright nodes are within reach.">
-    <path d="M16 0L101 0L408 ${height}H220Z M134 0H171L564 ${height}H480Z" fill="#a2ebf3" opacity=".065"/>
-    <path d="M0 0L60 110L31 173L78 321L49 ${bottom-110}L94 ${bottom}L0 ${height}Z M600 0L558 80L575 190L513 270L548 ${bottom-120}L514 ${height}H600Z" fill="#01111c" opacity=".65"/>
-    <g transform="translate(300 ${bottom+20}) rotate(-11)" fill="#000e17" stroke="#193846" stroke-width="2">
-      <path d="M-180 -50Q-98 -26 166 -63L120 14H-140Z M-113 -47L-118 -101L-75 -101L-68 -39Z M47 -44L38 -165L51 -166L57 -45Z"/>
-      <path d="M-38 -128L133 -148M-140 -33L45 -151L176 -64" stroke="#06121e" stroke-width="6" fill="none"/>
-    </g>
-    ${currents}
-    ${rows.map((row,d)=>row.map(t=>[0,1,2].filter(l=>Math.abs(l-t.lane)<=1 && (d>0||l===1)).map(l=>
-      `<line x1="${X(l)}" y1="${Y(d)}" x2="${X(t.lane)}" y2="${Y(d+1)}" stroke="#87d7e0" stroke-opacity=".26" stroke-width="1.8"/>`).join('')).join('')).join('')}
-    <polyline points="${route}" stroke="#ffdc81" fill="none" stroke-width="4"/>
-    ${rows.map((row,d)=>row.map(t=>{
-      const lit=d===level && paths.some(p=>p.lane===t.lane && p.cost<=air);
-      return `<g transform="translate(${X(t.lane)},${Y(d+1)})" opacity="${lit?1:d>=level?.68:.23}">
-        <circle r="23" fill="#061d2d" stroke="${t.colour}" stroke-width="${lit?4:1.6}"/>
-        <text y="9" font-size="27" font-weight="bold" text-anchor="middle" fill="${t.colour}">${t.sign}</text>
-        ${lit?'<circle class="dive-hit" r="32" data-order="dive.'+t.lane+'" fill="transparent"/>':''}
-      </g>`;
-    }).join('')).join('')}
-    <g transform="translate(${X(lane)},${Y(level)})" stroke="#ffda8e" stroke-width="3">
-      <path d="M-19 15L-16 -5C-13 -25 13 -25 16 -5L19 15Z" fill="#895329"/>
-      <circle cy="-1" r="7" fill="#8ae0de"/><path d="M-25 16H25M0 -17V-25"/>
-    </g>
-  </svg>`;
+export function recoveryPlan(stats,status) {
+  const {part,owned,ready,keys,missed,short,kit,rated}=status;
+  if(owned) return 'In locker · Strongbox at '+stats.rows.length*10+' fathoms';
+  if(!rated) return 'Needs bell '+part.bell+' · You can still take the haul';
+  if(ready) return 'Seals open · Lift for '+LIFT_AIR+' extra air and +'+LIFT_WAKE+' Wake';
+  if(missed || !Number.isFinite(short)) return 'Seal out of reach · Surface for loot or cut free to retry';
+  if(short>0) return kit && short<=5?keys+'/2 gold seals · Pump needed for lift':'Short '+short+' air for the lift · Ordinary haul only';
+  return keys===2?'Both seals open · Reach the bottom':'Pass through both gold diamonds · '+keys+'/2 seals';
 }
 
-export function showDive(game,dialog,menu,buttons) {
+function routeOrder(t,stats,status) {
+  const active=t.cost<=stats.air;
+  const gain=t.cost<0?'+'+(-t.cost)+' air':'−'+t.cost+' air';
+  const prize=[t.pearls&&'+'+t.pearls+' pearls',t.noise&&'+'+t.noise+' Wake',t.silver&&'+'+t.silver+' silver'].filter(Boolean);
+  const mark=status.owned?'':t.seal?'Seal':status.missed||!status.rated?'':!Number.isFinite(t.lift)?'Miss seal':'';
+  const cost=active?t.margin<0?(-t.margin)+' short to rise':t.margin? t.margin+' spare':'Just enough':'Need air';
+  return `<button class="bell-choice" style="grid-column:${t.lane+1}" data-order="dive.${t.lane}"
+      ${active?'':'disabled'} ${t.seal&&!status.owned?'data-lock':''} ${t.margin<0?'data-risk':''}>
+    <b>${lanes[t.lane]}${mark?' · '+mark:''}</b>
+    ${icon(t.key)}<strong>${t.title}</strong>
+    <span>${gain}${prize.length?' · '+prize.join(' · '):''}</span>
+    <small>${cost}</small>
+  </button>`;
+}
+
+function instrument(stats,s) {
+  const air=stats.air;
+  const limit=Math.max(airSupply(s)+(s.dive.pumped?5:0),air);
+  return `<div class="bell-air ${air<stats.level?'alert':''}">
+    <strong>Air ${air}</strong><span>Rise ${stats.level}</span>
+    <i role="meter" aria-label="Air" aria-valuemin="0" aria-valuemax="${limit}" aria-valuenow="${air}">
+      ${Array.from({length:limit},(_,i)=>`<b class="${i>=air?'empty':i<stats.level?'return':'free'}"></b>`).join('')}
+    </i></div>`;
+}
+
+export function showDive(game,dialog,menu,buttons,ask) {
   const {world:w,ship:s}=game;
   const stats=bellStatus(w,s);
-  const {air,level,rows,pearls,silver,noise,mark}=stats;
-  dialog.querySelector('.bell-map').innerHTML=diagram({...stats,path:s.dive.path});
-  dialog.querySelector('.fleet-pages').innerHTML=`<h3>${portName(mark.port)} · ${level*10} fathoms</h3>
-    <p class="fleet-summary">${pearls} pearls · ${silver} silver · +${noise} Wake</p>
-    <div class="fleet-grid">${buttons(menu)}</div>
-    <p>Move down one row. Moving sideways costs one more air, included above. Surface once to bank the haul and close this site. Reach the bottom for a strongbox.</p>
-    <p>◆ Pearls · O Air · + Silver · # Nets · ≈ Current · ! Noisy vault</p>`;
-  dialog.querySelector('.sea-context').innerHTML=`<strong class="${air<level?'alert':''}">${air} air · Need ${level} to rise</strong><span>Row ${level}/${rows.length}</span>`;
-  dialog.querySelector('.sea-orders').innerHTML='';
+  const status=liftStatus(s,stats);
+  const {part,owned,ready}=status;
+  const {level,rows,pearls,silver,noise,mark,paths}=stats;
+  const wake=Math.min(99,s.wake+noise);
+  const get=sel=>dialog.querySelector(sel);
+  const moves=menu.filter(o=>['dive.rise','dive.pump','dive.lift','dive.cut'].includes(o.id));
+  const bottom=level===rows.length;
+  const cash=`<strong>${pearls} pearls · ${silver} silver</strong><span class="${wake>=70?'alert':''}">Wake ${s.wake}${wake!==s.wake?' → '+wake:''}</span>`;
+  get('.bell-map').innerHTML=bellLines(stats,status,s);
+  get('.bell-map').toggleAttribute('data-paused',ask==='dive.cut');
+  get('.sea-stats').innerHTML=instrument(stats,s);
+  const action=ask==='dive.cut'?`<div class="bell-abandon">
+      <strong>Leave the haul behind?</strong><p>The wreck stays open. You lose this dive’s pearls and silver.${s.dive.pumped?' The repair kit stays spent.':''}</p>
+      <button data-cancel>Stay below</button> <button data-confirm>Cut free</button></div>`:
+    `<div class="bell-options">${paths.map(t=>routeOrder(t,stats,status)).join('')}</div>
+    <div class="bell-tools">${buttons(moves)}</div>`;
+  get('.fleet-pages').innerHTML=`<div class="bell-panel" style="--sea:${SEAS[mark.sea].colour}">
+    <div class="bell-port"><h3>${portName(mark.port)}</h3><b>${level*10} fathoms</b></div>
+    <div class="bell-take">${cash}</div>
+    ${action}
+    <div class="bell-prize" ${ready?'data-ready':''}>
+      <small>${part.place} · ${part.cost} crew</small>
+      <h4>${part.name}${owned?' · Recovered':''}</h4>
+      <p>${part.text}</p>
+      <i>${part.story}</i>
+    </div>
+    <p class="bell-guide">Follow the gold diamonds to free the fitting, then reach the strongbox. Reserve ${LIFT_AIR} extra air for the lift and expect ${LIFT_WAKE} Wake.</p>
+    <p class="bell-guide">Each row costs one air to rise. The move cost includes the sideways pull. A pump uses one repair kit. Surface to bank the haul and close this wreck. The strongbox at the bottom adds 4 pearls and ${12+3*mark.sea} silver.</p>
+    <details><summary>Read the soundings</summary><div class="bell-key">
+      ${Object.entries(symbols).map(([key,item])=>`<span>${icon(key)}${item.title}</span>`).join('')}</div></details>
+  </div>`;
+  get('.sea-context').innerHTML=`<strong>${bottom?'Strongbox recovered':'Row '+level+'/'+rows.length}</strong><span>${recoveryPlan(stats,status)}</span>`;
+  get('.sea-orders').innerHTML='';
+  if(ask==='dive.cut') {
+    get('.bell-abandon [data-cancel]').focus();
+  }
 }

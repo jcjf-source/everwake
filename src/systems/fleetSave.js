@@ -3,6 +3,7 @@ import { hexEquals } from '../world/hex.js';
 import { port, mooring } from '../world/seaChart.js';
 import { HULLS, PARTS, SYSTEMS, MAX_RANK, capacity, chargeLimit, hullOf, REFIT_WINS } from '../data/shipyard.js';
 import { diveFits } from './diving.js';
+import { SUNKEN, wrecksRecovered } from '../data/sunkenGear.js';
 import { FOES, maxHull } from './naval.js';
 import { intentOK } from './navalIntents.js';
 import { OFFICERS, mate, recruited, drills } from '../data/company.js';
@@ -76,6 +77,7 @@ export function fleetFits(s,w,pos) {
   const sites = new Set(Object.values(w.chart.sites).flat().map(t=>t.id));
   if (!list(s.sites,k=>sites.has(k)) || !list(s.visits,id=>!!port(w,id))
       || !list(s.taken,id=>w.chart.marks.some(m=>m.id===id))) return false;
+  if (SUNKEN.some(p=>s.parts.includes(p.id) && ((s.bell??0)<p.bell || (!s.season && !wrecksRecovered(s,p.sea))))) return false;
   if (s.finished!==s.taken.includes('abyss') || s.wake>(s.battle?.breach?150:99)) return false;
   const earned=earnedPrizes(s);
   if (!list(s.claimed??[],k=>earned.includes(k),12)) return false;

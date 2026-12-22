@@ -3,7 +3,8 @@
  * to include every outpost, patrol, wreck and spring. Add --overworld
  * to sail the continuous routes used by the map, one mile at a time.
  * --stations trains and uses the crew. --harpoons also bans powder,
- * including gun upgrades and muffled shots. */
+ * including gun upgrades and muffled shots. --salvage attempts to lift
+ * and fit a deep strongbox reward from each sea. */
 import { startAtHarbour } from '../previewReach.js';
 import { createTurnSystem } from '../../src/core/game.js';
 import { serializeGame, restoreGame } from '../../src/systems/persistence.js';
@@ -19,7 +20,7 @@ import { battleChoice, sceneChoice } from './policy.mjs';
 import { drills } from '../../src/data/company.js';
 import { LEGENDS, legendId, hasClue } from '../../src/data/legends.js';
 import { bellStatus } from '../../src/systems/diving.js';
-import { watch, unnecessaryRepair } from './fleetPilot.mjs';
+import { watch, unnecessaryRepair, liftOrder } from './fleetPilot.mjs';
 import { seaPrize } from '../../src/systems/seaPrizes.js';
 import { destination, convoyStart } from '../../src/data/convoys.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -27,6 +28,7 @@ import { exportText } from '../../src/systems/saveSlot.js';
 
 const seed=process.argv[2]??'everwake';
 const full=process.argv.includes('all');
+const salvage=process.argv.includes('--salvage');
 const overworld=process.argv.includes('--overworld');
 const harpoons=process.argv.includes('--harpoons');
 const party=process.argv.find(arg=>arg.startsWith('--party='))?.slice(8)??'shields';
@@ -34,7 +36,7 @@ const stations=harpoons || process.argv.includes('--stations');
 const game=startAtHarbour(seed);
 const w=game.world;
 const turns=createTurnSystem();
-const stats={sails:0,watches:0,orders:0,calls:0,cards:0,rounds:0,fights:0,choices:0,steps:0,escapes:0,dives:0,descents:0};
+const stats={sails:0,watches:0,orders:0,calls:0,cards:0,rounds:0,fights:0,choices:0,steps:0,escapes:0,dives:0,descents:0,lifts:0,sunkenUses:{}};
 const act=a=>{
   const r=turns.perform(game,a);
   if (!r.ok) throw Error(JSON.stringify([a,r.reason,r.error,game.ship.note]));
@@ -69,6 +71,9 @@ function yard() {
   if (!process.argv.includes('skiff') && s.hullId<6) tryOrder('hull.'+(s.hullId+1));
   if (process.argv.includes('skiff') || s.bank>280) tryOrder('refit');
   if (s.bank>100 && full && s.chains<6) tryOrder('bell');
+  if (salvage && full) {
+    while((s.bell??0)<Math.min(4,s.chains) && can('bell')) command('bell');
+  }
   if (s.pearls>=8 && s.bank>40) {
     const priority=harpoons?['mirror','sun','hook','ink','mist','double']:s.slots;
     for(const id of priority) if(s.slots.includes(id)) tryOrder('etch.'+id);
@@ -78,7 +83,12 @@ function yard() {
     s.chains===6 ?
     ['mist','ink','sun','lens',s.parts.includes('hook')?'hook':'flare','graft','siphon','star','coral','barb'] :
     ['mist','hook','lens','ink','graft','patch','star','barb','salt','coral','net'])
-    .filter(id=>s.parts.includes(id) || (!PARTS[id].legend && PARTS[id].sea<=s.chains));
+    .filter(id=>s.parts.includes(id) || (!PARTS[id].legend && !PARTS[id].sunken && PARTS[id].sea<=s.chains));
+  if (salvage) {
+    const gear=['knell','bloodcoral','maul','needle','leadline','ballast']
+      .filter(id=>s.parts.includes(id) && (!harpoons || !['knell','maul'].includes(id)));
+    desired.splice(1,0,...gear.slice(0,3));
+  }
   for (const id of desired.slice(0,hullOf(s).slots)) {
     if (!s.parts.includes(id)) tryOrder('part.'+id);
     if (!s.parts.includes(id) || s.slots.includes(id)) continue;
@@ -121,7 +131,8 @@ function battle() {
     for(const id of planned) {
       if (unnecessaryRepair(s,id)) continue;
       if (id.startsWith('station.')) stats.calls++;
-      if (harpoons && ['guns','chain','mortar','relic','echo','station.grape'].includes(id)) throw Error('Powder used');
+      if (salvage && PARTS[id]?.sunken) stats.sunkenUses[id]=(stats.sunkenUses[id]??0)+1;
+      if (harpoons && ['guns','chain','mortar','relic','echo','station.grape','maul','knell'].includes(id)) throw Error('Powder used');
       stats.orders++;
       command(id);
       if (!s.battle) break;
@@ -268,7 +279,18 @@ function patrol(sea,id,divesOnly=false) {
       if (s.dive) {
         stats.dives++;
         while(s.dive) {
-          const {paths,air,level}=bellStatus(w,s);
+          const bell=bellStatus(w,s);
+          const {paths,air,level}=bell;
+          const lift=salvage && liftOrder(s,bell);
+          if (lift) {
+            command(lift);
+            if (lift==='dive.lift') {stats.lifts++;checkpoint();}
+            else if (lift!=='dive.pump') {
+              if (level===1 && stats.dives===1) {checkpoint();sample('diving');}
+              stats.descents++;
+            }
+            continue;
+          }
           const safe=paths.filter(p=>air-p.cost>level);
           const value=p=>(p.pearls??0)*2+(p.silver??0)*.22-p.cost;
           safe.sort((a,b)=>value(b)-value(a));

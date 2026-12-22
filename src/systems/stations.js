@@ -50,7 +50,7 @@ export function stationsFit(s) {
 
 // Both helm techniques use a visible, fixed lane. Prefer the shortest
 // legal shift, then a full enemy overlap, then the current heading.
-function lineUp(b,lane) {
+export function lineUp(b,lane) {
   return [b.facing,-b.facing].map(facing=>{
     const pos=lane-facing;
     return {pos,facing,cost:Math.abs(b.pos-pos)*4+Math.abs(b.enemy-pos)};

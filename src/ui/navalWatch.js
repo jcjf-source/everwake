@@ -73,7 +73,7 @@ function weapon(s,o) {
 }
 
 function orderButton(s,o) {
-  const helm=['left','right','turn'].includes(o.id);
+  const helm=['left','right','turn','leadline'].includes(o.id);
   const power=maxNoise(s,o.id);
   const card=o.charges!==undefined;
   const hint=helm?compass(s,o):power && !card?weapon(s,o):o.hint;

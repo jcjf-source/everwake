@@ -1,11 +1,24 @@
 /** A one-round lookahead for campaign testing. Only compare displayed
  * damage and the worst noise a cannon can make. Never read the powder roll
  * or next turn's lanes. Keep the search small enough for whole voyages. */
-import { orders, issue, incoming, maxNoise, maxHull } from '../../src/systems/naval.js';
+import { orders, issue, incoming, maxNoise } from '../../src/systems/naval.js';
+import { liftStatus } from '../../src/systems/diving.js';
 
-// A plan reserves crew for the worst outcome. Only after an actual shot
-// can we see whether Undertow struck and the repair is still needed.
-export const unnecessaryRepair=(s,id)=>id==='repair' && s.hull===maxHull(s) && !s.damage.some(Boolean);
+// Only attempt a recovery the current bell can make. The chart shows
+// all lanes and both seals, so the pilot can trace the cheapest route.
+export function liftOrder(ship,stats) {
+  const {owned,rated,ready,short,kit,missed}=liftStatus(ship,stats);
+  if (owned || !rated || missed) return null;
+  if (ready) return 'dive.lift';
+  if (short) return short<=5 && kit?'dive.pump':null;
+  const step=stats.paths.reduce((a,b)=>a.lift<=b.lift?a:b);
+  return 'dive.'+step.lane;
+}
+
+// A plan reserves crew for the worst outcome. A quieter powder roll
+// can leave us undamaged or below the Wake cost for blood coral.
+export const unnecessaryRepair=(s,id)=>['repair','bloodcoral','still'].includes(id)
+  && !orders(s).some(o=>o.id===id && !o.disabled);
 function branch(s,id,noise) {
   const b=s.battle;
   const copy={...s,damage:[...s.damage],battle:{...b,used:[...b.used],charges:{...b.charges}}};

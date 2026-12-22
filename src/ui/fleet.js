@@ -240,7 +240,7 @@ export function fleetPanel(dialog,options,show) {
     }
     if (s.dive) {
       get('header [data-close]').textContent='Pause';
-      return showDive(game,dialog,menu,buttons);
+      return showDive(game,dialog,menu,buttons,ask);
     }
     nav.innerHTML=Object.entries(tabs).map(([id,label])=>tab(id,label)).join('');
     nav.querySelector('[data-tab="'+(parent||mode)+'"]')?.setAttribute('aria-current','page');
@@ -358,6 +358,13 @@ export function fleetPanel(dialog,options,show) {
       return true;
     }
     if ('cancel' in d) { ask='';show();return true; }
+    if (ask==='dive.cut' && !('confirm' in d)) return true;
+    if (d.order==='dive.cut' && (s.dive?.path.length || s.dive?.pumped)) {
+      pages.scrollTop=0;
+      ask=d.order;
+      show();
+      return true;
+    }
     if (['season','tow','withdraw','abandon'].includes(d.order) || d.order?.startsWith('cut.')) {ask=d.order;show();return true;}
     if (s.battle) return false;
     if ('sail' in d) {
@@ -380,7 +387,7 @@ export function fleetPanel(dialog,options,show) {
       if (!s.shore && !seaPrize(s)) mode='view';
     }
     if (id==='rig' && dest) route=seaPath(w,s,dest);
-    if (id==='dive.cut' || id==='dive.rise' || id.startsWith('mark.dive-')) {
+    if (id==='dive.cut' || id==='dive.rise' || id==='dive.lift' || id.startsWith('mark.dive-')) {
       mode='view';
       pages.scrollTop=0;
     }
@@ -393,8 +400,16 @@ export function fleetPanel(dialog,options,show) {
       map.centre();
     }
     if (game.battle || id==='land') { dialog.close();return true; }
-    options.sfx.play(id.startsWith('raise.') || id==='launch'?'upgrade':'choose');
+    const sound=id==='dive.lift'?'relic':id==='dive.pump'?'gear':id==='dive.rise'?'arrive':
+      id==='dive.cut'?'flee':id.startsWith('mark.dive-')?'seaBelow':
+      id.startsWith('dive.')?'stepWet':id.startsWith('raise.')||id==='launch'||id.startsWith('rebuild.')?'upgrade':'choose';
+    options.sfx.play(sound);
     show();
+    if (s.dive && !ask) {
+      pages.scrollTop=0;
+      const lane=get('.bell-choice[data-order="'+id+'"]:enabled');
+      (lane??get('.bell-choice:enabled,.bell-tools button:enabled'))?.focus({preventScroll:true});
+    }
     if (id==='launch' || id.startsWith('party.')) get('.launch-heading button, .shore-tactics summary')?.focus();
     return true;
   }

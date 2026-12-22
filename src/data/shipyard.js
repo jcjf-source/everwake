@@ -1,4 +1,5 @@
 import { LEGENDS } from './legends.js';
+import { SUNKEN } from './sunkenGear.js';
 
 /** Hulls are permanent purchases. Fittings can move between owned hulls.
  * Slots are shared by passive parts and active orders. */
@@ -79,7 +80,8 @@ const parts = [
   ['pennant','Seventh standard',5,0,2,1,'Stop enemy attacks. Refill crew and reload guns and harpoon.'],
 ];
 export const PARTS = Object.fromEntries(parts.map(([id,name,sea,price,cost,uses,text]) =>
-  [id,{id,name,sea,price,cost,uses,text,legend:LEGENDS.find(l=>l.reward===id)?.title}]));
+  [id,{id,name,sea,price,cost,uses,text,legend:LEGENDS.find(l=>l.reward===id)?.title}])
+  .concat(SUNKEN.map(p=>[p.id,p])));
 export const fitted = (s,id) => !!s.slots?.includes(id);
 export const crewOf = s => 4 + Number(s.hullId >= 5 || (s.hullId === 3 && s.storm));
 export const dockPrice = (s,id) => PARTS[id].price;

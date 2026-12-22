@@ -21,5 +21,6 @@ export const armour=b=>b.shattered?0:armourRating(b);
 export const afterArmour=(b,hit)=>hit?Math.max(1,hit-armour(b)):hit;
 export function opensArmour(b,id) {
   if (!armour(b)) return false;
+  if (id==='maul') return true;
   return id==='spear'?b.pos+b.facing===b.weak:id==='guns' && b.pos===b.enemy;
 }
