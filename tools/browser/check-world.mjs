@@ -986,6 +986,18 @@ async function verifyReturn(name) {
   await clickEl('#station-workbench');
   check(await ev(`document.getElementById('sanctuary-dialog').dataset.stage === 'home'`), 'opening a station settles the arrival at once: nothing is waited for');
   check(await ev(`!document.getElementById('panel-workshop').hidden && document.getElementById('panel-report').hidden && !document.getElementById('sanctuary-station').hidden`), 'the workbench opens the workshop at the side');
+  // A project short of a sample says where it is found, and a bearing on it is a circle on the map.
+  const raftRow = `document.querySelector('#research-list button[data-key="research:raft"]').closest('li')`;
+  check((await ev(`${raftRow}.textContent`)).includes('Drift sample: found where the air runs like a river'), 'the Raft says where its sample is found');
+  if (await ev(`!!document.querySelector('#research-list button[data-key="bearing:drift"]:enabled')`)) {
+    await ev(`${raftRow}.scrollIntoView({ block: 'center' })`);
+    await shot(`${name}-bearing-offer`);
+    check(await ev(`(() => { const r = ${raftRow}.getBoundingClientRect(); return [...${raftRow}.querySelectorAll('button')].every((b) => { const x = b.getBoundingClientRect(); return x.left >= r.left - 1 && x.right <= r.right + 1 && b.scrollWidth <= b.clientWidth + 1; }); })()`), 'both buttons fit in the Raft’s row');
+    await clickEl('#research-list button[data-key="bearing:drift"]');
+    check(await until(() => ev(`${raftRow}.textContent.includes('look inside the circle on your map') && !document.querySelector('[data-key="bearing:drift"]')`)), 'taking the bearing puts a circle on the map');
+    check(await ev(`(() => { const r = ${raftRow}.getBoundingClientRect(); const p = document.getElementById('research-list').closest('.station-panel__part').getBoundingClientRect(); return document.activeElement === ${raftRow} && r.bottom > p.top && r.top < innerHeight; })()`), 'and the Raft’s row stays in view');
+    await shot(`${name}-bearing-taken`);
+  } else fail('no bearing to take at the Workbench');
   await clickEl('#research-list button[data-key="research:rope"]');
   check(await until(async () => (await text('workshop-tools')) === 'Tools: Climbing rope'), `researching the rope makes it a tool: "${await text('workshop-tools')}"`);
   await ev(`document.getElementById('workshop-heading').scrollIntoView()`);

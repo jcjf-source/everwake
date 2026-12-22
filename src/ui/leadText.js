@@ -4,11 +4,13 @@
  * entries and the sanctuary's list of open leads.
  */
 import { leadDef } from '../data/leads.js';
+import { ANOMALIES } from '../data/anomalies.js';
 import { loreDef, LORE } from '../data/lore.js';
 import { relicDef } from '../data/relics.js';
 import { describeBundle } from './itemText.js';
 import { bearing } from './poiText.js';
 import { bearingOf } from './bearings.js';
+import { hexDistance } from '../world/hex.js';
 
 const leadName = (id) => leadDef(id)?.name ?? 'a place';
 
@@ -24,6 +26,7 @@ export function describeLeadEvent(e) {
       if (e.distance <= 4) return `Signs of the trail lead ${dir}`;
       return `Faint traces point ${dir}`;
     }
+    case 'bearingFound': return `Your bearing was good: ${ANOMALIES[e.kind].name} ground, ${hexDistance(e.from, e.at)} hexes ${bearingOf(e.from, e.at)}`;
     case 'leadSearched': return `You search ${leadName(e.lead).toLowerCase()}`;
     case 'remainsRecovered': {
       const what = [describeBundle(e.items), ...e.relics.map((id) => relicDef(id)?.name ?? id)].filter(Boolean).join(', ');

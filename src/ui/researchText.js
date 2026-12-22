@@ -8,6 +8,8 @@ import { ANOMALIES } from '../data/anomalies.js';
 import { relicDef, RELIC_SLOTS } from '../data/relics.js';
 import { itemNoun } from './itemText.js';
 import { costChip } from './glyphs.js';
+import { hexDistance } from '../world/hex.js';
+import { bearingOf } from './bearings.js';
 
 const plural = (n, one, many) => (n === 1 ? one : many);
 
@@ -87,6 +89,49 @@ export function needChips(needs) {
   });
 }
 
+/** "19 hexes north", by the atlas's compass, so the two agree. */
+function bearing(from, to) {
+  const n = hexDistance(from, to);
+  return `${n} ${plural(n, 'hex', 'hexes')} ${bearingOf(from, to)}`;
+}
+
+/** What a project's missing sample needs said (researchView `sample`): where it is found, or where its bearing points. */
+export function sampleHint(s) {
+  const name = itemNoun(s.item, 1);
+  const Name = name[0].toUpperCase() + name.slice(1);
+  if (s.bearing) return s.bearing.found ? `${Name}: you have found the place, ${bearing(s.from, s.bearing.heart)} of here` : `${Name}: look inside the circle on your map, ${bearing(s.from, s.bearing.centre)} of here`;
+  if (s.check.reason === 'known') return `${Name}: you know of a place, ${bearing(s.from, s.check.at)} of here`;
+  // (A few worlds have no field of a kind on ground that can be walked to.)
+  if (s.check.reason === 'none') return `${Name}: no place for it is within your reach, but sites you search sometimes hold one`;
+  return `${Name}: found ${ANOMALIES[s.kind].where}`;
+}
+
+/** The button that takes a bearing on a missing sample's field: `{ text, price, short, label, disabled }`, or null when there is none to take. */
+export function bearingButton(s) {
+  const short = s.check.reason === 'tooCostly';
+  if (!s.check.ok && !short) return null;
+  return {
+    text: 'Take a bearing', price: s.cost, short, disabled: !s.check.ok,
+    label: `Take a bearing on a ${itemNoun(s.item, 1)} (${s.cost} insight): marks a search circle on your map${short ? ' — not enough insight' : ''}`,
+  };
+}
+
+/** What taking a bearing did (systems/fieldBearings.js), or why it was refused. */
+export function describeBearing(r, from) {
+  if (r.ok) {
+    return r.event.found ? `The bearing points to a place you have already seen, ${bearing(from, r.event.at)} of here (${r.event.cost} insight)`
+      : `A search circle is on your map, ${bearing(from, r.event.at)} of here (${r.event.cost} insight)`;
+  }
+  if (r.reason === 'tooCostly') return `Needs ${r.cost} insight`;
+  return r.reason === 'held' ? 'Your last bearing is still on the map' : 'There is no bearing to take now';
+}
+
+/** The sanctuary's lines for open bearings, beside its open leads. */
+export const bearingLines = (open, sanctuary) => open.map((b) => ({
+  title: `${ANOMALIES[b.kind].name} field`,
+  text: b.found ? `You have found it, ${bearing(sanctuary, b.heart)}.` : `Found ${ANOMALIES[b.kind].where}. The search circle is ${bearing(sanctuary, b.centre)}.`,
+}));
+
 /**
  * One row of the Workshop (systems/research.js researchView projects):
  * `{ name, about, headline, chips, detail, note, button, label, done }`
@@ -111,6 +156,8 @@ export function projectRow(p) {
     // What a building already standing gives now, beside what the next level will.
     gain: p.def.building && p.level && !done ? `Now ${yieldText(p.def, p.level)}` : '',
     headline: projectHeadline(p.def, done ? p.level : p.level + 1),
+    // Where to look for a sample it lacks, and the bearing to be had on one.
+    hint: p.sample ? sampleHint(p.sample) : '', bearing: p.sample ? bearingButton(p.sample) : null,
     chips: done ? [] : needChips(p.needs),
     button: done ? (p.def.building ? 'Built' : 'Done') : verb,
     label: done ? `${p.def.name}: ${p.def.building ? 'built' : 'researched'}` : `${verb} ${p.def.name}${multi ? ` level ${p.level + 1}` : ''}${note ? `: ${note}` : ''}`,

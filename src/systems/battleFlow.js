@@ -86,6 +86,7 @@ import { disciplineRule } from './deck.js';
 import { createAnomalyReaction } from './anomalies.js';
 import { createHeartfallReaction, heartfallAfterBattle } from './heartfall.js';
 import { createLeadReaction } from './leads.js';
+import { createBearingReaction } from './fieldBearings.js';
 import { createWeatherReaction } from './weather.js';
 import { createWakestormReaction } from './wakestorm.js';
 import { hexDistance, hexEquals, hexNeighbors, hexKey } from '../world/hex.js';
@@ -308,6 +309,7 @@ export const createCombatReactions = () => [
   createEnemyReaction({ startBattle }), createAnomalyReaction(), createHeartfallReaction(), runsInside(createWakestormReaction()), // before the condition: waking ground and a strike can kill
   runsInside(createConditionReaction()), createLegReaction(), createHoundReaction(),
   createLeadReaction(), // W12: lead sites near the player are revealed
+  createBearingReaction(), // a field a bearing points at is in sight
   runsInside(createWeatherReaction()), // a change of weather is told
   runsInside(createStrengthReaction()), // last: whatever the turn did to the Wake
 ];

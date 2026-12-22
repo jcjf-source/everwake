@@ -1525,6 +1525,9 @@
 .sanctuary-dialog .station-panel .upgrade-row:has(.pack-button:disabled):not(.is-chosen) { opacity: 1; }
 .station-panel .upgrade-row .pack-button:disabled { color: var(--frost-300); }
 .station-panel .upgrade-row .pack-row__detail { color: var(--parchment); }
+/* A bearing beside Research: in line with it where the two wrap, and plainly to be had. */
+#research-list .upgrade-row { justify-content: flex-end; }
+#research-list [data-key^="bearing:"]:enabled { color: var(--frost-100); }
 .station-panel .upgrade-row .pack-row__headline { font-size: var(--fs-m); }
 .station-panel .upgrade-row .pack-row__name--small { color: var(--frost-300); }
 .station-panel .upgrade-row .pack-row__glyph { color: var(--frost-100); background: var(--frost-tint); }

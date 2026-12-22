@@ -25,6 +25,7 @@
  *     (battle, format 15: a waystone's hold; format 20: no arena; format 21: energy and statuses, battle.js save version 7)
  *     (progress.glyphs, .inscriptions, .shut, .familiar; scene.delve; expedition.camped: format 22)
  *     (progress.quests: the quests done, systems/quests.js, format 37)
+ *     (progress.bearings: bearings on anomaly fields, systems/fieldBearings.js; absent before the first)
  *     log:        the capped game log
  *     interior:   systems/interior.js serializeInterior (inside a cave or a ruin: where, what has been seen and
  *                 walked there, the chambers opened and a ruin's optional room plan), or null on the map (format 45)
@@ -90,6 +91,7 @@ import { blueprintsProblem } from './blueprints.js';
 import { deckProblem, techniquesProblem, masteredProblem, masteryCopiesProblem, honedMasteryProblem, secondNatureProblem, provenProblem, deckChoiceKind, isProven, heldProofs, canRankUp, masteryTier, rankTier } from './deck.js';
 import { attunedProblem } from './waystones.js';
 import { leadsProblem } from './leads.js';
+import { bearingsProblem } from './fieldBearings.js';
 import { scriptProblem } from './script.js';
 import { POI_TYPE_IDS } from '../data/pois.js';
 import { houndProblem } from './hound.js';
@@ -373,6 +375,7 @@ function restoreFitted(data, radius, makeWorld) {
     ?? attunedProblem(progress.attuned, world)
     ?? anomalyKnowledgeProblem(progress, world)
     ?? leadsProblem(progress, world)
+    ?? bearingsProblem(progress.bearings, world)
     ?? scriptProblem(progress, world)
     ?? familiarProblem(progress.familiar)
     ?? playerProblem(data.player, groundOf({ world, progress, player: data.player }), POUCH.capacity + effectsOf({ progress }).pouch, relicSlotsOf({ progress }))

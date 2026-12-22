@@ -66,6 +66,9 @@ export const RESEARCH = Object.freeze({
   maskHush: 1,
 });
 
+/** A bearing on the nearest anomaly field of a kind (systems/fieldBearings.js): its price in insight, and the search circle's radius. */
+export const BEARING = Object.freeze({ cost: 10, radius: 5 });
+
 /**
  * Gated sites (design §6.4, §10.2; world/poiPlacement.js placeGated): places
  * set out in deep water or among mountains, at least `fromHome` hexes from

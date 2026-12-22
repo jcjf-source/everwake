@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Bearings on strange ground
+
+- The Workbench now says **where a missing sample is found**, on the Raft, the Lantern, the Filter mask and the Still flask.
+- **Take a bearing** there for 10 insight: it marks a search circle on your map round the nearest field of that kind you can walk to. The atlas can point the way, and a walk stops when the field comes into sight. A bearing lasts through a defeat until its field is spent.
+
 ### The tools for the far keeps come sooner
 
 - The **Raft** takes 6 wood instead of 10, and the **Climbing picks** 2 lore instead of 4. You need one of them to reach a second keep and open the stair.

@@ -7,6 +7,8 @@ import { WILDSONGS } from '../data/wildsongs.js';
 import { answered } from '../systems/wildsongs.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { leadDef } from '../data/leads.js';
+import { ANOMALIES } from '../data/anomalies.js';
+import { openBearings } from '../systems/fieldBearings.js';
 import { hexDistance, hexKey } from '../world/hex.js';
 import { keepersOf, sealsOf, sealsRemaining } from '../systems/keepers.js';
 import { openLeads, remainsOf, REMAINS_NAME } from '../systems/leads.js';
@@ -73,6 +75,7 @@ export function atlasPlaces(game) {
     // A bearing follows its lead when the search circle becomes an exact site.
     add(l.revealed ? l.at : l.centre, 'lead', leadDef(l.id).name, 'journey', l.revealed ? 'Revealed' : SEARCH, l.id);
   }
+  for (const b of openBearings(game)) add(b.heart ?? b.centre, 'lead', `${ANOMALIES[b.kind].name} field`, 'journey', b.found ? 'Revealed' : SEARCH, `bearing-${b.kind}`);
   for (const at of attunedOf(game)) add(at, 'waystone', world.poiAt(at)?.name ?? TYPES.waystone, 'journey', 'Attuned');
   for (const d of doorsToTry(game)) add(d, 'door', d.shut ? 'Shut until next expedition' : 'Unopened door');
   for (const p of world.pois) {

@@ -6,7 +6,8 @@
  * ui/anomalyText.js.
  *
  * Each kind has a `name`, a `rule` (one line, as the journal shows it once
- * studied), `about` (the shimmer, before), a `tint` for the map, and
+ * studied), `about` (the shimmer, before), `where` (where its sample is
+ * found, for the Workbench: "Found …"), a `tint` for the map, and
  * `weights` by distance tier (how often it is chosen there).
  *
  *  - drift: stepping in pushes you 1–2 hexes along its current.
@@ -22,6 +23,7 @@ const defs = [
     id: 'drift',
     name: 'Drift',
     about: 'The air over the ground runs like a river.',
+    where: 'where the air runs like a river',
     rule: 'Stepping in pushes you one or two hexes along its current.',
     tint: 'rgb(132,170,214)',
     weights: { inner: 3, mid: 2, deep: 2 },
@@ -30,6 +32,7 @@ const defs = [
     id: 'stillwater',
     name: 'Stillwater',
     about: 'A patch of ground where nothing moves, not even the grass.',
+    where: 'where nothing moves, not even the grass',
     rule: 'No enemy will enter it, but every step inside wakes the land (+3 Wake).',
     tint: 'rgb(120,196,186)',
     weights: { inner: 3, mid: 2, deep: 1 },
@@ -38,6 +41,7 @@ const defs = [
     id: 'hollowLight',
     name: 'Hollow Light',
     about: 'Light that comes from nowhere, pooled on the ground.',
+    where: 'where light from nowhere pools on the ground',
     rule: 'Standing in it shows the land for 6 hexes around, and draws every enemy within 8.',
     tint: 'rgb(226,206,132)',
     weights: { inner: 1, mid: 2, deep: 2 },
@@ -46,6 +50,7 @@ const defs = [
     id: 'mirefog',
     name: 'Mirefog',
     about: 'A low fog that clings to the ground and doesn’t drift.',
+    where: 'where a low fog clings to the ground, far from home',
     rule: 'Enemies can’t see you inside, but every 2 steps in it cost 1 health.',
     tint: 'rgb(150,164,128)',
     weights: { inner: 0, mid: 1, deep: 3 },

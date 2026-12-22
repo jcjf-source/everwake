@@ -213,6 +213,7 @@ function makeRow({ key, name, details, note, button, headline = null, glyph = nu
     b2.className = 'hud-button hud-button--small pack-button pack-button--ghost';
     b2.dataset.key = second.key;
     b2.textContent = second.text;
+    if (second.price !== undefined) b2.append(priceOf(second.price, second.short));
     b2.setAttribute('aria-label', second.label);
     b2.title = second.label;
     b2.disabled = !!second.disabled;
@@ -259,6 +260,7 @@ function headlineOf(text, glyph) {
  *   onBuy: (id: string) => string,
  *   onResearch: (id: string) => string,
  *   onStudy: (target: object) => string,
+ *   onBearing: (kind: string) => string,
  *   onRequisition: (id: string, technique?: string) => string,
  *   onArmory: (kind: string, args: string[]) => string,
  *   onForget: (id: string) => string,
@@ -581,7 +583,7 @@ export function createSanctuaryPanel(el, handlers) {
     // possible in a full pack and should never draw attention as upgrades.
     const available = (page) => (open === 'armoury' || page.dataset.section === 'Mastery'
       ? page.querySelectorAll('button[data-key^="temper:"]:enabled, button[data-key^="hone:"]:enabled, button[data-key^="master:"]:enabled').length
-      : page.querySelectorAll('li:has(button:enabled)').length);
+      : page.querySelectorAll('li:has(button:enabled:not([data-key^="bearing:"]))').length);
     sections.replaceChildren(...pages.map((page) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -1168,15 +1170,27 @@ export function createSanctuaryPanel(el, handlers) {
       if (!btn || btn.disabled) return;
       const key = btn.dataset.key;
       const [kind, id] = key.split(':');
+      const row = btn.closest('li').querySelector('button[data-key^="research:"]')?.dataset.key;
       if (list === el.buildings) selectedPlot = id;
       else selectedTool = projectDef(id)?.tool ?? null;
       el.message.textContent = kind === 'research' ? handlers.onResearch(id)
+        : kind === 'bearing' ? handlers.onBearing(id)
         : handlers.onStudy(kind === 'relic' ? { relic: id } : { sample: id });
       render();
       flashRow(list, `button[data-key="${key}"]`);
       if (list === el.buildings && el.dialog.hasAttribute('data-cairn')) {
         el.sites.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
         return;
+      }
+      // A bearing taken leaves its project's row where it is: that row now says where to look.
+      if (kind === 'bearing' && row) {
+        const now = list.querySelector(`button[data-key="${row}"]`)?.closest('li');
+        if (now) {
+          now.tabIndex = -1;
+          now.focus({ preventScroll: true });
+          now.scrollIntoView({ block: 'nearest' });
+          return;
+        }
       }
       const same = list.querySelector(`button[data-key="${key}"]`);
       (same && !same.disabled ? same : list.querySelector('button[data-key]:enabled') ?? fallback()).focus();
@@ -1247,9 +1261,10 @@ export function createSanctuaryPanel(el, handlers) {
         const img = art ? null : iconImage(p.id);
         return makeRow({
           // The price and any shortfall are visible. The button names the missing materials too.
-          key: `research:${p.id}`, name: t.name, details: [], note: '',
+          key: `research:${p.id}`, name: t.name, details: [t.hint].filter(Boolean), note: '',
           headline: t.headline, glyph: (p.def.tool || img) ? null : 'tool', art, img,
           chips: t.chips, flavour: t.about, rank: p.max > 1 ? p : null,
+          second: t.bearing && { key: `bearing:${p.sample.kind}`, ...t.bearing },
           button: { text: t.button, label: t.label, disabled: !p.check.ok },
         });
       }),
