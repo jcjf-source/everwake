@@ -1,12 +1,15 @@
 /** Play a campaign through the same commands as the browser. No direct
  * ship, deck, health or map edits. Run `npm run sim:fleet -- everwake all`
  * to include every outpost, patrol, wreck and spring. Add --overworld
- * to sail the continuous routes used by the map, one mile at a time. */
+ * to sail the continuous routes used by the map, one mile at a time.
+ * --stations trains and uses the crew. --harpoons also bans powder,
+ * including gun upgrades and muffled shots. */
 import { startAtHarbour } from '../previewReach.js';
 import { createTurnSystem } from '../../src/core/game.js';
 import { serializeGame, restoreGame } from '../../src/systems/persistence.js';
 import { REGIONS } from '../../src/data/archipelago.js';
 import { hullOf, PARTS } from '../../src/data/shipyard.js';
+import { watchOf } from '../../src/data/stations.js';
 import { landPath, mooring, port, cleared } from '../../src/world/seaChart.js';
 import { hexDistance, hexEquals } from '../../src/world/hex.js';
 import { siteOrders, fleetOrders, moored, shipHere } from '../../src/systems/fleet.js';
@@ -14,7 +17,7 @@ import { plan } from '../../src/ui/sailing.js';
 import { maxHull } from '../../src/systems/naval.js';
 import { battleChoice, sceneChoice } from './policy.mjs';
 import { drills } from '../../src/data/company.js';
-import { LEGENDS, legendId } from '../../src/data/legends.js';
+import { LEGENDS, legendId, hasClue } from '../../src/data/legends.js';
 import { bellStatus } from '../../src/systems/diving.js';
 import { watch, unnecessaryRepair } from './fleetPilot.mjs';
 import { seaPrize } from '../../src/systems/seaPrizes.js';
@@ -26,10 +29,11 @@ const seed=process.argv[2]??'everwake';
 const full=process.argv.includes('all');
 const overworld=process.argv.includes('--overworld');
 const harpoons=process.argv.includes('--harpoons');
+const stations=harpoons || process.argv.includes('--stations');
 const game=startAtHarbour(seed);
 const w=game.world;
 const turns=createTurnSystem();
-const stats={sails:0,watches:0,orders:0,cards:0,rounds:0,fights:0,choices:0,steps:0,escapes:0,dives:0,descents:0};
+const stats={sails:0,watches:0,orders:0,calls:0,cards:0,rounds:0,fights:0,choices:0,steps:0,escapes:0,dives:0,descents:0};
 const act=a=>{
   const r=turns.perform(game,a);
   if (!r.ok) throw Error(JSON.stringify([a,r.reason,r.error,game.ship.note]));
@@ -60,9 +64,12 @@ function yard() {
   if (!process.argv.includes('skiff') && s.hullId<6) tryOrder('hull.'+(s.hullId+1));
   if (process.argv.includes('skiff') || s.bank>280) tryOrder('refit');
   if (s.bank>100 && full && s.chains<6) tryOrder('bell');
-  if (s.pearls>=8 && s.bank>40) for(const id of s.slots) tryOrder('etch.'+id);
+  if (s.pearls>=8 && s.bank>40) {
+    const priority=harpoons?['mirror','sun','hook','ink','mist','double']:s.slots;
+    for(const id of priority) if(s.slots.includes(id)) tryOrder('etch.'+id);
+  }
   const desired=(harpoons?
-    ['mist','lens',s.parts.includes('hook')?'hook':'flare','graft','sun','ink','double','star','barb','patch']:
+    ['mist','lens',s.parts.includes('hook')?'hook':'flare','graft','sun','ink','mirror','double','star','barb','patch']:
     s.chains===6 ?
     ['mist','ink','sun','lens',s.parts.includes('hook')?'hook':'flare','graft','siphon','star','coral','barb'] :
     ['mist','hook','lens','ink','graft','patch','star','barb','salt','coral','net'])
@@ -75,6 +82,15 @@ function yard() {
       if (old) command('part.'+old);
     }
     tryOrder('part.'+id);
+  }
+  if (stations && s.chains>=1) {
+    const [helm,guns,bow]=watchOf(s);
+    if (!helm) tryOrder('train.wheel');
+    if (!bow) tryOrder('train.lines');
+    if (!guns && !harpoons) tryOrder('train.felt');
+    if (s.chains>=4 && s.bank>225) tryOrder('train.lance');
+    if (s.chains>=4 && s.bank>200) tryOrder('train.surf');
+    if (s.chains>=5 && s.bank>300 && !harpoons) tryOrder('train.grape');
   }
   for(const key of ['point','struts','hold','guns','felt','silks','keel','pump']) {
     if (harpoons && (key==='guns' || key==='felt')) continue;
@@ -99,6 +115,8 @@ function battle() {
     }
     for(const id of planned) {
       if (unnecessaryRepair(s,id)) continue;
+      if (id.startsWith('station.')) stats.calls++;
+      if (harpoons && ['guns','chain','mortar','relic','echo','station.grape'].includes(id)) throw Error('Powder used');
       stats.orders++;
       command(id);
       if (!s.battle) break;
@@ -224,8 +242,9 @@ function escort(sea) {
   }
   if (can('mate.bryn')) command('mate.bryn');
 }
-function patrol(sea,id) {
+function patrol(sea,id,divesOnly=false) {
   for (const m of w.chart.marks.filter(m=>m.sea===sea && m.port===id && m.type!=='guard')) {
+    if(divesOnly && m.type!=='dive') continue;
     if (s.taken.includes(m.id)) continue;
     if (m.type==='hunt' && can('bounty.'+m.id)) command('bounty.'+m.id);
     if (sail(m.at) && !s.taken.includes(m.id)) {
@@ -274,6 +293,45 @@ function reinforce(count) {
   }
 }
 
+// The direct route leaves legend clues behind. A quiet captain who has
+// failed at the abyss can go back for the harpoon relics by following
+// the same clues in the log as the player, even on an unsecured island.
+function legend(i,home) {
+  const tale=LEGENDS[i];
+  for(const [id] of tale.steps) {
+    for(let attempt=0;!hasClue(s,id);attempt++) {
+      if (attempt>3) throw Error('Missing clue '+id);
+      if (id.includes('.')) {
+        const [island,site]=id.split('.');
+        if(!cleared(s,island)) secure(island);
+        arrive(island);
+        if(s.shore!==island) continue;
+        raid(Number(site));
+        if (!moored(game)) walk(port(w,island).landing.land);
+      } else {
+        const m=w.chart.marks.find(m=>m.id===id);
+        if(m.type==='hunt' && can('bounty.'+id)) command('bounty.'+id);
+        if (!sail(m.at)) continue;
+        if (can('mark.'+id)) {
+          command('mark.'+id);
+          battle();
+        }
+        arrive(home);
+      }
+    }
+  }
+  const target=w.chart.marks.find(m=>m.id===legendId(i));
+  for(let attempt=0;!s.taken.includes(target.id);attempt++) {
+    if (attempt>3) throw Error('Lost the trail of '+tale.title);
+    if (!sail(target.at)) continue;
+    if (!attempt) sample('legend-'+(i+1));
+    command('mark.'+target.id);
+    battle();
+  }
+  arrive(home);
+  if (!s.parts.includes(tale.reward)) throw Error('Missing relic');
+}
+
 function campaign() {
   yard();
   for(const [i,row] of REGIONS.entries()) {
@@ -289,18 +347,7 @@ function campaign() {
     secure(last);
     if (i===1 || i===4) sample('dock-'+(i+1));
     if(full) patrol(i,last);
-    if(full) {
-      const legend=w.chart.marks.find(m=>m.id===legendId(i));
-      for(let attempt=0;!s.taken.includes(legend.id);attempt++) {
-        if (attempt>3) throw Error('Lost the trail of '+LEGENDS[i].title);
-        if (!sail(legend.at)) continue;
-        if (!attempt) sample('legend-'+(i+1));
-        command('mark.'+legend.id);
-        battle();
-      }
-      arrive(last);
-      if (!s.parts.includes(LEGENDS[i].reward)) throw Error('Missing relic');
-    }
+    if(full) legend(i,last);
     for(let attempt=0;s.chains===i;attempt++) {
       if (attempt>3) throw Error('Could not defeat guardian '+i);
       if (attempt) reinforce(4);
@@ -321,6 +368,18 @@ function campaign() {
   for(let i=0;!s.finished;i++) {
     if (i>3) throw Error('The Leviathan survived');
     if (i) {
+      if (harpoons && !full) {
+        for (const index of i===1?[0,4]:[2]) {
+          if(!s.parts.includes(LEGENDS[index].reward)) legend(index,'harbour');
+        }
+        const charts=w.chart.marks.filter(m=>m.type==='dive' && !s.taken.includes(m.id)
+          && cleared(s,m.port) && s.sites.includes(m.port+'.0'));
+        for(const m of charts.slice(0,3)) {
+          arrive(m.port);
+          if(s.shore===m.port) patrol(m.sea,m.port,true);
+        }
+        yard();
+      }
       // Learn from a loss. Run real contracts to buy a refit before
       // challenging the same beast again with a stronger loadout.
       reinforce(6);
@@ -348,5 +407,5 @@ try {
 } finally {
   console.log(JSON.stringify({seed,full,overworld,victories:s.victories,...stats,miles:s.miles,wins:s.kills,sites:s.sites.length,losses:s.losses,
     contracts:s.contracts,chains:s.chains,bank:s.bank,oaths:s.honours.length,hull:s.hullId,refits:s.refits,
-    escorts:s.delivered,carvings:s.carvings,ranks:s.ranks,slots:s.slots,marks:s.taken.length}));
+    escorts:s.delivered,carvings:s.carvings,ranks:s.ranks,slots:s.slots,stations:watchOf(s),marks:s.taken.length}));
 }
