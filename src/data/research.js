@@ -7,7 +7,7 @@
  * kept through death). Each opens terrain or event options:
  *  - rope:    "climb" options in events;
  *  - lantern: "in the dark" options (deep cave rooms);
- *  - mask:    Mirefog no longer hurts (systems/anomalies.js);
+ *  - mask:    Mirefog no longer hurts (systems/anomalies.js), and enemies notice you from RESEARCH.maskHush closer (systems/bands.js);
  *  - raft:    deep water can be crossed (TOOL_TERRAIN);
  *  - picks:   mountains can be crossed, slowly (TOOL_TERRAIN).
  * Events name a tool with `requires: { tool: id }` (data/events.js checks
@@ -37,7 +37,7 @@
 export const TOOLS = Object.freeze({
   rope: Object.freeze({ id: 'rope', name: 'Climbing rope', short: 'Rope', about: 'Climb down, climb up: cliffs, shafts and towers.' }),
   lantern: Object.freeze({ id: 'lantern', name: 'Lantern', short: 'Lantern', about: 'A shuttered flame for places the daylight never reaches.' }),
-  mask: Object.freeze({ id: 'mask', name: 'Filter mask', short: 'Filter mask', about: 'Mirefog no longer eats at you.' }),
+  mask: Object.freeze({ id: 'mask', name: 'Filter mask', short: 'Filter mask', about: 'Mirefog no longer eats at you, and enemies notice you from 1 hex closer.' }),
   raft: Object.freeze({ id: 'raft', name: 'Raft', short: 'Raft', about: 'Cross deep water.' }),
   picks: Object.freeze({ id: 'picks', name: 'Climbing picks', short: 'Picks', about: 'Cross mountains, slowly.' }),
 });
@@ -60,6 +60,8 @@ export const TOOL_TERRAIN = Object.freeze({
 export const RESEARCH = Object.freeze({
   /** Ward Charm: the Wake from travel goes down by this many percent per level. */
   wardPerLevel: 15,
+  /** Filter mask: enemies notice you from this many hexes closer. */
+  maskHush: 1,
 });
 
 /**

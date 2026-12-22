@@ -7,17 +7,21 @@
  * order (so its maximum level is `costs.length`) and `perLevel`: what one
  * level adds to the effect named by `effect`:
  *  - survivor     `maxHealth`: added to the starting maximum health;
- *  - cartographer `sight`: added to the sight radius (fog of war);
+ *  - cartographer `sight`: added to the sight radius (fog of war) and to how
+ *                 far off sites are sighted (systems/sighting.js);
  *  - pathfinder   `stealth`: taken off every enemy's detection range
  *                 (never below 1, so a creature beside you always notices);
  *  - scavenger    `gather`: added to every gather's yield; owning any
  *                 level also means a Gather raises no Wake (W06,
- *                 systems/wake.js gatherWakeOf);
+ *                 systems/wake.js gatherWakeOf), and from GATHER_MEND.level
+ *                 each gather heals GATHER_MEND.health (gatherMend);
  *  - bandolier    `pouch`: added to the pouch's capacity in cards (G14;
  *                 systems/pouch.js pouchCapacityOf);
- *  - wayfarer     `stride`: the percent taken off the Wake of every step
- *                 onto ground never walked (reach the pass; systems/wake.js
- *                 stepWake), so the next leg out costs less.
+ *  - wayfarer     `pace`: the percent taken off the Wake of every step, new
+ *                 ground or walked, after every other discount has been taken
+ *                 (systems/wake.js stepWake), so travel is never free of it.
+ * (`stride`, the percent off steps onto ground never walked, comes only from
+ * a trophy: data/trophies.js.)
  *
  * W06 cut Endurance with stamina (docs/EXPLORATION_REWORK.md §5.7); a save
  * that owned it is refunded its insight (systems/persistence.js).
@@ -38,8 +42,8 @@ export const UPGRADES = Object.freeze({
     costs: Object.freeze([25, 50, 90]),
   }),
   cartographer: Object.freeze({
-    id: 'cartographer', name: 'Cartographer', effect: 'sight', perLevel: 1,
-    about: 'A trained eye for the land: you see and map farther.',
+    id: 'cartographer', name: 'Cartographer', effect: 'sight', perLevel: 3,
+    about: 'A trained eye for the land: you map more with every step and pick out distant sites sooner.',
     costs: Object.freeze([40, 80]),
   }),
   pathfinder: Object.freeze({
@@ -49,7 +53,7 @@ export const UPGRADES = Object.freeze({
   }),
   scavenger: Object.freeze({
     id: 'scavenger', name: 'Scavenger', effect: 'gather', perLevel: 1,
-    about: 'You know where to look: more from every gather, and gathering no longer stirs the land.',
+    about: 'You know where to look: more from every gather, and gathering no longer stirs the land. A master finds something to mend a wound each time.',
     costs: Object.freeze([30, 60]),
   }),
   bandolier: Object.freeze({
@@ -58,8 +62,8 @@ export const UPGRADES = Object.freeze({
     costs: Object.freeze([35, 70]),
   }),
   wayfarer: Object.freeze({
-    id: 'wayfarer', name: 'Wayfarer', effect: 'stride', perLevel: 10,
-    about: 'You read new country at a glance: every step onto ground you have never walked stirs the land a tenth less.',
+    id: 'wayfarer', name: 'Wayfarer', effect: 'pace', perLevel: 25,
+    about: 'You walk as if you belong here: every step you take, out or home, stirs the land less.',
     costs: Object.freeze([40, 80]),
   }),
 });
@@ -67,7 +71,13 @@ export const UPGRADES = Object.freeze({
 export const UPGRADE_IDS = Object.freeze(Object.keys(UPGRADES));
 
 /** The effect names, each 0 with no upgrades. */
-export const NO_EFFECTS = Object.freeze({ maxHealth: 0, sight: 0, stealth: 0, gather: 0, pouch: 0, stride: 0 });
+export const NO_EFFECTS = Object.freeze({ maxHealth: 0, sight: 0, stealth: 0, gather: 0, pouch: 0, stride: 0, pace: 0 });
+
+/** Scavenger from this level: each gather also heals this much health. */
+export const GATHER_MEND = Object.freeze({ level: 2, health: 3 });
+
+/** The health a gather heals with `level` levels of Scavenger. */
+export const gatherMend = (level) => (level >= GATHER_MEND.level ? GATHER_MEND.health : 0);
 
 /** Problems with an upgrade definition (an empty list when valid). */
 export function validateUpgrade(d) {
@@ -99,7 +109,7 @@ export function nextCost(levels, id) {
 /** The effect of `level` levels of `id` (e.g. survivor 2 → 8). */
 export const effectAt = (id, level) => UPGRADES[id].perLevel * level;
 
-/** Every effect from the levels owned: `{ maxHealth, sight, stealth, gather, pouch, stride }`. */
+/** Every effect from the levels owned: `{ maxHealth, sight, stealth, gather, pouch, stride, pace }`. */
 export function upgradeEffects(levels) {
   const out = { ...NO_EFFECTS };
   for (const id of UPGRADE_IDS) out[UPGRADES[id].effect] += effectAt(id, levelOf(levels, id));

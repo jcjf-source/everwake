@@ -8,7 +8,7 @@ import { HOLD } from '../data/expeditionTuning.js';
 import { HEARTS } from '../data/anomalies.js';
 import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../data/enemies.js';
 import { SLOTS } from '../data/items.js';
-import { UPGRADES } from '../data/upgrades.js';
+import { UPGRADES, gatherMend } from '../data/upgrades.js';
 import { TROPHIES } from '../data/trophies.js';
 import { WILDSONGS } from '../data/wildsongs.js';
 import { bandAt } from '../systems/wake.js';
@@ -421,15 +421,15 @@ export function describeInsight(i, desk = 0) {
 /** "Insight 52" (the sanctuary's balance line). */
 export const describeBalance = (insight) => `Insight ${insight}`;
 
-/** An upgrade's effect at `amount`: "+4 maximum health", "+1 sight radius", "+4 stamina a day", … */
+/** An upgrade's effect at `amount`: "+4 maximum health", "see land and sites 2 hexes farther", … */
 export function effectText(id, amount) {
   switch (UPGRADES[id].effect) {
     case 'maxHealth': return `+${amount} maximum health`;
-    case 'sight': return `+${amount} sight radius`;
+    case 'sight': return `see land and sites ${plural(amount, 'hex', 'hexes')} farther`;
     case 'stealth': return `enemies notice you ${plural(amount, 'hex', 'hexes')} closer`;
-    case 'gather': return `+${amount} per gather, Gather raises no Wake`;
+    case 'gather': return `+${amount} per gather, Gather raises no Wake${gatherMend(amount) ? ` and heals ${gatherMend(amount)} health` : ''}`;
     case 'pouch': return `+${plural(amount, 'card', 'cards')} in the pouch`;
-    case 'stride': return `${amount}% less Wake onto new ground`;
+    case 'pace': return `${amount}% less Wake from every step`;
     default: return `+${amount}`;
   }
 }
@@ -439,12 +439,12 @@ const HEADLINE = Object.freeze({
   maxHealth: (n) => `+${n} max health`,
   sight: (n) => `+${n} sight`,
   stealth: (n) => `−${n} enemy notice range`,
-  gather: (n) => `+${n} per gather, no Wake`,
+  gather: (n) => (gatherMend(n) ? `+${n} per gather, heals ${gatherMend(n)}` : `+${n} per gather, no Wake`),
   pouch: (n) => `+${plural(n, 'card', 'cards')} in the pouch`,
-  stride: (n) => `${n}% less Wake on new ground`,
+  pace: (n) => `${n}% less Wake from travel`,
 });
 /** The glyph an upgrade's headline wears (ui/glyphs.js). */
-const UPGRADE_GLYPH = Object.freeze({ maxHealth: 'health', sight: 'wakeful', stealth: 'leave', gather: 'find', pouch: 'card', stride: 'settle' });
+const UPGRADE_GLYPH = Object.freeze({ maxHealth: 'health', sight: 'wakeful', stealth: 'leave', gather: 'find', pouch: 'card', pace: 'settle' });
 
 /**
  * An upgrade's headline: what it gives now and what the next level makes it,

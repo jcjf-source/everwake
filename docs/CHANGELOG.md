@@ -5,6 +5,27 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Distance wakes the land
+
+- Travel raises the **Wake** twice as fast, on new ground and walked. A walk to the Mid Wilds and back now nears Restless before any site or fight, so early expeditions stay closer to home. **Wayfarer**, fully learned, halves it again and opens the far country.
+
+### The sanctuary's quieter rewards
+
+- The **Company's Ledger** opens each step about a fifth sooner. A campaign already past a step gets its blueprint at the end of the next expedition.
+- **Wind-knot** takes 40% off walked ground, 75% at rank II (before: 50% and all of it). No mix of discounts makes travel free any more.
+- The **Unrippled** also takes 1 off the Wake of opening a site.
+- The **Filter mask** also makes enemies notice you from 1 hex closer, anywhere.
+- **Wayfinder** sees 2 hexes farther instead of 1.
+
+### Wayfarer and Scavenger are worth more
+
+- **Wayfarer** now takes 25% a level off the Wake of every step, out and home (before: 10%, on new ground only). It applies after the Ward Charm and other discounts, so travel gets cheaper but never free.
+- **Scavenger** level 2 also heals 3 health with each gather.
+
+### Cartographer sees much farther
+
+- Each level of **Cartographer** now adds 3 hexes of sight instead of 1. Sites are also spotted 3 hexes farther a level, so fully learned you see land from 10 hexes and ruins from 14 (before: 6 and 8). It no longer lets wolves notice you from farther once the land is Stirring. The cost is unchanged and levels already learned count at the new strength from your next look around.
+
 ### Choose how card numbers are shown
 
 - **Live card numbers**, a new switch at the sanctuary under Wanderer. On (as before), cards and the weapon's buttons show what they would do right now, counting buffs and the enemy's armour and block, so a card can read 0. Off, they show their own damage and block with your gear counted, and stay the same whatever you are fighting.

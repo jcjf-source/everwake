@@ -7,7 +7,7 @@
  *
  *  - `name`, `about`: the trophy, and what it does in words;
  *  - `effects`: added to the upgrades' own effects (data/upgrades.js
- *    NO_EFFECTS: maxHealth, sight, stealth, gather, pouch, stride);
+ *    NO_EFFECTS: maxHealth, sight, stealth, gather, pouch, stride, pace);
  *  - `stats`: added to the wanderer's attack, defense or focus
  *    (systems/combat.js playerStats).
  *

@@ -22,6 +22,7 @@ import { serializeGame, restoreGame } from '../src/systems/persistence.js';
 import { projectRow, studyRow, describeResearchEvent, describeResearchRefused, describeTools } from '../src/ui/researchText.js';
 import { describeSelection } from '../src/ui/hud.js';
 import { describeNeed } from '../src/ui/eventText.js';
+import { detectRangeOf } from '../src/systems/bands.js';
 import { tierOf } from '../src/world/tiers.js';
 
 const MAP = [
@@ -128,21 +129,24 @@ test('the Ward Charm takes 15% a level off the Wake of travel, rounded per step'
   const { game } = setup();
   const ctx = stepContext(game);
   assert.equal(stepWake(ctx, hex(1, 0)), 0, 'sanctuary ground');
-  assert.equal(stepWake(ctx, hex(2, 1)), WAKE_UNITS / 4, 'new grass: 10 units');
+  assert.equal(stepWake(ctx, hex(2, 1)), WAKE_UNITS / 2, 'new grass: 20 units');
   game.progress.research.wardCharm = 1;
-  assert.equal(stepWake(stepContext(game), hex(2, 1)), 9);
+  assert.equal(stepWake(stepContext(game), hex(2, 1)), 17);
   game.progress.research.wardCharm = 2;
-  assert.equal(stepWake(stepContext(game), hex(2, 1)), 7);
+  assert.equal(stepWake(stepContext(game), hex(2, 1)), 14);
 });
 
-test('Wayfarer takes 10% a level off the Wake of a step onto new ground only, with the Ward Charm on top', () => {
+test('Wayfarer takes 25% a level off the Wake of every step, after the other discounts, so none is ever free', () => {
   const { game } = setup();
   game.progress.upgrades = { wayfarer: 2 };
-  assert.equal(stepWake(stepContext(game), hex(2, 1)), 8, 'new grass: 10 units less 20%');
+  assert.equal(stepWake(stepContext(game), hex(2, 1)), 10, 'new grass: 20 units less 50%');
   game.memory.markWalked(hex(2, 1));
-  assert.equal(stepWake(stepContext(game), hex(2, 1)), WAKE_UNITS / 8, 'walked grass: as ever');
+  assert.equal(stepWake(stepContext(game), hex(2, 1)), 5, 'walked grass: 10 units less 50%');
   game.progress.research.wardCharm = 1;
-  assert.equal(stepWake(stepContext(game), hex(2, 0)), 7, 'new grass: 10 units less 15% and 20% (6.5), rounded');
+  assert.equal(stepWake(stepContext(game), hex(2, 0)), 9, 'new grass: 20 units less 15%, then half (8.5), rounded');
+  const all = { ...stepContext(game), ward: 2, stride: 20, knot: 75, calm: () => 25 };
+  assert.ok(stepWake(all, hex(2, 0)) > 0, 'new ground with the full charm and the Burning Tine');
+  assert.ok(stepWake(all, hex(2, 1)) > 0, 'walked ground with the full charm and the Wind-knot');
 });
 
 test('the Relic case adds a relic slot a level, from relics known', () => {
@@ -188,6 +192,14 @@ test('the Filter Mask: Mirefog still hides you but no longer hurts', () => {
     for (const to of [hex(1, 1), hex(2, 1), hex(2, 2)]) assert.ok(turns.perform(game, { type: 'move', to }).ok);
     assert.equal(game.player.health, masked ? hp : hp - 1, masked ? 'masked' : 'unmasked');
   }
+});
+
+test('the Filter Mask: enemies notice you from 1 hex closer, anywhere', () => {
+  const { game } = setup();
+  const wolf = game.enemies.add('wolf', hex(3, 1));
+  const before = detectRangeOf(game, wolf);
+  give(game, 'mask');
+  assert.equal(detectRangeOf(game, wolf), before - 1);
 });
 
 test('gated sites: in deep water or mountains, reached only with a tool, beyond the Inner Wilds, with richer picks', () => {

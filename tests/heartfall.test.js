@@ -16,7 +16,7 @@ import { sceneEvent } from '../src/systems/sites.js';
 import { optionsOf, eventContextOf } from '../src/systems/events.js';
 import { poiState, sightWithin } from '../src/systems/pois.js';
 import { shelterAt } from '../src/systems/wakestorm.js';
-import { stepWake, stepContext } from '../src/systems/wake.js';
+import { stepWake, stepContext, chargeOf } from '../src/systems/wake.js';
 import { detectRangeOf, enemyAttackOf } from '../src/systems/bands.js';
 import { beginExpedition, lastReport } from '../src/systems/expedition.js';
 import { remainsOf, recoverRemains } from '../src/systems/leads.js';
@@ -305,19 +305,25 @@ test('the socket: one Heart at a time, changed only at home, and only its power 
   assert.equal(detectRangeOf(game, wolf), Math.max(1, base - HEART_POWER.mirefog[2]));
   assert.equal(heartPower(game, 'drift'), 0, 'a Heart owned but not set does nothing');
 
-  // Wind-knot: walked ground wakes the land half as much (rank I).
+  // Wind-knot: walked ground wakes the land 40% less (rank I).
   const to = hex(12, 5);
   game.memory.markWalked?.(to);
   const walked = { ...stepContext(game), isWalked: () => true };
   const plain = stepWake(walked, to);
   game.progress.hearts.set = 'drift';
-  assert.equal(stepContext(game).knot, 50);
-  assert.equal(stepWake({ ...stepContext(game), isWalked: () => true }, to), Math.round(plain / 2));
+  assert.equal(stepContext(game).knot, 40);
+  assert.equal(stepWake({ ...stepContext(game), isWalked: () => true }, to), Math.round(plain * 0.6));
   assert.equal(stepWake({ ...stepContext(game), isWalked: () => false }, to), stepWake({ ...walked, isWalked: () => false }, to), 'new ground costs what it did');
 
   // Unrippled (rank II): the Wakestorm passes over you.
-  game.progress.hearts.set = 'stillwater';
+  const search = () => chargeOf(game, { type: 'searchLead', at: hex(18, 10) }).whole;
   game.player.position = hex(18, 10);
+  assert.equal(search(), WAKE.site);
+  game.progress.hearts.set = 'stillwater';
+  assert.equal(search(), WAKE.site - 1, 'opening a site adds 1 less');
+  game.progress.research.stillFlask = 1;
+  assert.equal(search(), 1, 'and less again with the Still flask');
+  delete game.progress.research.stillFlask;
   game.expedition.wakestorm = { left: 1, struck: false };
   const hp = game.player.health;
   const turns = createTurnSystem({ reactions: createCombatReactions() });

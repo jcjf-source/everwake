@@ -45,6 +45,26 @@ test('sighting ranges: ruins 8 (10 from hills), camps and shrines 6, caves 5, ch
   assert.equal(SIGHTING.chest, undefined);
 });
 
+test('Cartographer: sites are sighted 3 hexes further a level, past the usual furthest; blocked lines and chests stay hidden', () => {
+  assert.equal(sightingRange('chest', null, 4), null);
+  for (const [level, range] of [[0, 8], [1, 11], [2, 14]]) {
+    for (const q of [range, range + 1]) {
+      const { game, world } = asciiGame(['S' + ' .'.repeat(20)]);
+      game.progress.upgrades = { cartographer: level };
+      world.setPoi(hex(q, 0), 'ruins', 2, 'Broken chapel');
+      assert.equal(siteInSight(game).length, q === range ? 1 : 0, `level ${level}, ${q} hexes`);
+    }
+  }
+  const far = asciiGame(['S' + ' .'.repeat(24)]);
+  far.game.progress.upgrades = { cartographer: 2 };
+  far.world.setPoi(hex(17, 0), 'lair', 1, 'Lair');
+  assert.equal(siteInSight(far.game).length, 1, 'a lair at 11 + 6');
+  const hidden = asciiGame(['S . . . . . . M . . . . .']);
+  hidden.game.progress.upgrades = { cartographer: 2 };
+  hidden.world.setPoi(hex(11, 0), 'ruins', 2, 'Broken chapel');
+  assert.equal(siteInSight(hidden.game).length, 0, 'mountains still hide it');
+});
+
 test('line of sight: dense forest and mountains between hide a site; forest, water and hills do not', () => {
   const { world } = asciiWorld([
     '. . . . . . . . . .',

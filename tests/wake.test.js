@@ -74,10 +74,10 @@ test('travel: ward steps are free, new ground costs twice walked ground, the res
   const { game, turns } = setup();
   turns.perform(game, { type: 'move', to: hex(1, 0) });
   assert.deepEqual([game.expedition.wake, game.expedition.wakeCarry], [0, 0], 'sanctuary ground');
-  for (let q = 2; q <= 5; q++) turns.perform(game, { type: 'move', to: hex(q, 0) }); // 4 new grass hexes: 40 units
-  assert.deepEqual([game.expedition.wake, game.expedition.wakeCarry], [1, 0]);
-  for (let q = 4; q >= 2; q--) turns.perform(game, { type: 'move', to: hex(q, 0) }); // 3 walked: 15 units
-  assert.deepEqual([game.expedition.wake, game.expedition.wakeCarry], [1, 15]);
+  for (let q = 2; q <= 5; q++) turns.perform(game, { type: 'move', to: hex(q, 0) }); // 4 new grass hexes: 80 units
+  assert.deepEqual([game.expedition.wake, game.expedition.wakeCarry], [2, 0]);
+  for (let q = 4; q >= 2; q--) turns.perform(game, { type: 'move', to: hex(q, 0) }); // 3 walked: 30 units
+  assert.deepEqual([game.expedition.wake, game.expedition.wakeCarry], [2, 30]);
   assert.equal(WAKE.newGroundCost * 2, WAKE.walkedCost);
   assert.equal(WAKE_UNITS, 40);
 });
@@ -203,7 +203,7 @@ test('past Breaking the land hurts: travel costs health, and at 0 the Wake bring
   assert.equal(fell.wake, true);
   assert.equal(last.interrupt.reason, 'defeat');
   const report = lastReport(game);
-  assert.deepEqual([report.outcome, report.cause, report.peakWake], ['defeated', 'wake', 130]);
+  assert.deepEqual([report.outcome, report.cause, report.peakWake], ['defeated', 'wake', 131], 'the two steps added 1');
   assert.deepEqual(report.pack.items, pack, 'the report records what was lost');
   assert.equal(game.expedition.wake, 0, 'the ending settles the Wake');
   assert.match(describeEvents(last.events), /The Wake takes the last of your strength/);

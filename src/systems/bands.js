@@ -10,7 +10,7 @@
  *
  * | Band      | Effect                                                          |
  * |-----------|-----------------------------------------------------------------|
- * | Stirring  | enemies notice you from BAND_EFFECTS.detectBonus hex further, capped at your sight radius |
+ * | Stirring  | enemies notice you from BAND_EFFECTS.detectBonus hex further, capped at your sight radius without Cartographer |
  * | Restless  | a line-up of two beyond sight after each site (`bandSpawns`, data/encounters.js; three from Surging), never the same twice running; boars charge from BAND_EFFECTS.boarChargeBonus further; skeletons leave their ruins: each keeps watch at a *post* beside any ruin within BAND_EFFECTS.skeletonRoamRange of its home (`postOf`); enemies deal BAND_EFFECTS.damage.restless more |
  * | Surging   | enemies deal BAND_EFFECTS.damage.surging more instead           |
  * | Breaking  | `items` from sites are doubled (systems/sites.js, systems/pois.js); travel costs health (systems/wake.js) |
@@ -30,6 +30,8 @@ import { BAND_EFFECTS, GUARDIAN, SEALED } from '../data/expeditionTuning.js';
 import { sealedFoe } from './keepers.js';
 import { GUARD } from '../data/guards.js';
 import { effectsOf } from '../data/upgrades.js';
+import { RESEARCH } from '../data/research.js';
+import { hasTool } from './tools.js';
 import { sightRadiusOf } from './expedition.js';
 import { DIRECTIONS, hexDistance, hexesInRange, hexKey, hexNeighbor } from '../world/hex.js';
 import { hashInts } from '../core/rng.js';
@@ -47,14 +49,16 @@ const SPAWN_SALT = 0x0d0a5e11;
 /**
  * How close the player must be for `enemy` to notice them: its type's
  * range, +BAND_EFFECTS.detectBonus from Stirring, never beyond the player's
- * sight (so anything that notices you is in sight), less the Pathfinder
+ * sight without Cartographer (so anything that notices you is in sight, and
+ * learning to see farther never makes you easier to notice), less the Pathfinder
  * upgrade (Task 12) and the weather's hush (rain and wind cover your steps:
  * systems/weather.js), never below 1.
  */
 export function detectRangeOf(game, enemy) {
   const base = ENEMY_TYPES[enemy.type].detectRange + (atBand(game, 'stirring') ? BAND_EFFECTS.detectBonus : 0);
-  // (…and the Mire-breath, a Heart in the socket: systems/hearts.js.)
-  return Math.max(1, Math.min(sightRadiusOf(game), base) - effectsOf(game).stealth - weatherHush(game) - heartPower(game, 'mirefog'));
+  const { sight, stealth } = effectsOf(game);
+  // (…and the Mire-breath, a Heart in the socket: systems/hearts.js; and the Filter mask.)
+  return Math.max(1, Math.min(sightRadiusOf(game) - sight, base) - stealth - weatherHush(game) - heartPower(game, 'mirefog') - (hasTool(game, 'mask') ? RESEARCH.maskHush : 0));
 }
 
 /** How far `enemy` charges from (hexes in a straight line), or 0 for a type that does not charge. */

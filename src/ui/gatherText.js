@@ -38,7 +38,7 @@ export const describeNodeBlocked = (label, s) =>
 export function describeGathered(e, def) {
   const what = `${e.amount} ${lower(RESOURCES[e.resource].name)}`;
   const rest = e.left > 0 ? `${plural(e.left, 'gather', 'gathers')} left` : `${lower(def.name)} is spent`;
-  return `Gathered ${what} from ${lower(def.name)} · ${rest}`;
+  return `Gathered ${what} from ${lower(def.name)}${e.healed ? ` · +${e.healed} health` : ''} · ${rest}`;
 }
 
 /** Why a gather was refused (no turn passes). */

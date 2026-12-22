@@ -102,7 +102,7 @@ test('Stirring: enemies notice you from 1 hex further, never beyond your sight',
   assert.equal(detectRangeOf(game, boar), ENEMY_TYPES.boar.detectRange + BAND_EFFECTS.detectBonus);
   assert.equal(detectRangeOf(game, wolf), SIGHT_RADIUS, 'a wolf already sees as far as you: capped');
   game.progress.upgrades.cartographer = 1;
-  assert.equal(detectRangeOf(game, wolf), ENEMY_TYPES.wolf.detectRange + 1, 'wider sight lifts the cap');
+  assert.equal(detectRangeOf(game, wolf), SIGHT_RADIUS, 'Cartographer does not make you easier to notice');
   delete game.progress.upgrades.cartographer;
   game.progress.upgrades.pathfinder = 1;
   assert.equal(detectRangeOf(game, boar), ENEMY_TYPES.boar.detectRange + BAND_EFFECTS.detectBonus - 1, 'stealth still counts');

@@ -59,7 +59,7 @@ export function projectGives(def, level = 1) {
 const TOOL_PLAY = Object.freeze({
   rope: 'Climb cliffs, shafts and towers: new options at sites.',
   lantern: 'Fight in the dark with your full hand, and light dark places.',
-  mask: 'Walk through Mirefog unharmed.',
+  mask: 'Enemies notice you from 1 hex closer, and Mirefog does you no harm.',
   raft: 'Cross deep water.',
   picks: 'Cross mountains.',
 });
