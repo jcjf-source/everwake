@@ -1,3 +1,4 @@
+import { phaseOf } from '../../../../src/bells/rivals.js';
 import { bankText } from '../../../../src/bells/combos.js';
 import { HULLS, tierOf } from '../../../../src/data/hulls.js';
 import { SEAS } from '../../../../src/data/archipelago.js';
@@ -124,14 +125,14 @@ function headers(p,current=null) {
   const hull=HULLS[s.hullId],region=SEAS[s.sea];
   get('duel').hidden=!!region || s.level===1;
   text(get('commandName'),hull?.name??'Storm Brig');
-  text(get('rivalName'),RIVALS[s.sea]?.name??'Red Corsair');
+  text(get('rivalName'),s.rival?.name??RIVALS[s.sea]?.name??'Red Corsair');
   const rule=get('waterRule');
   rule.hidden=!region;
   if(region) {
     const short=region.name.replace(/^The /,'').split(' ')[0];
     rule.style.setProperty('--tint',region.colour);
     rule.title=tierOf(s.hullId).label+' · '+hull.name+' · '+SEA_RULES[s.sea].name+' · '+crossingAdvice(s.sea,s.approach);
-    get('seaName').innerHTML=(s.voyage?s.level+'/'+SEAS.length:'Trial')+' · '+short+'<span>'+region.name.slice(region.name.indexOf(short)+short.length)+'</span>';
+    get('seaName').innerHTML=(s.campaign?s.rival.stages>1?'Phase '+(phaseOf(s)+1)+'/'+s.rival.stages:'Sea '+s.level:s.voyage?s.level+'/'+SEAS.length:'Trial')+' · '+short+'<span>'+region.name.slice(region.name.indexOf(short)+short.length)+'</span>';
     text(get('ruleText'),liveRule(p));
     rule.classList.toggle('danger',!!(p.toll || p.growth));
   }
@@ -144,6 +145,12 @@ function headers(p,current=null) {
   get('wake').innerHTML=art('wave')+' Wake '+wake+(!current && p.breach?' · Breach!':'');
   get('wake').classList.toggle('danger',(!current&&p.breach)||projected.wake>=70);
   const a=p.incoming;
+  const status=get('enemyOrder');
+  if(s.rival) {
+    status.innerHTML=(!now.foe?'Defeated':`${s.rival.attack} ${a.power} · ${STATIONS[a.station]}`)+art('target');
+    status.title=s.rival.style+' Strikes after bell IV. Armour '+s.rival.armour+'.';
+    return;
+  }
   get('enemyOrder').innerHTML=(!now.foe?'Sinking':`Salvo ${a.power} after IV · ${STATIONS[a.station]}`)+art('target');
 }
 
@@ -186,6 +193,9 @@ export function tip(p) {
   if(p.breach) return (p.breaches>1?p.breaches+' breaches':'Breach at 100 Wake')+' · '+(9*p.breaches)+' damage from below';
   if(p.next.outcome==='won') return 'Sinking shot · their return fire will fall silent.';
   if(p.next.outcome==='lost') return 'This course will sink your ship.';
+  if(p.transition) return 'Phase broken · their attack is cancelled. Save your remaining shots.';
+  if(p.next.tender && p.next.tender.hp<p.state.tender.hp) return 'Tender −'+(p.state.tender.hp-p.next.tender.hp)+' hull. Keep one crew free or raise 3 guard.';
+  if(p.drag) return 'The deep pulls you under · '+p.drag+' hull lost after IV. Finish the fight.';
   if(p.toll) return 'The bell takes '+p.toll+' hull through guard. Leave one hand free.';
   if(p.growth) return 'Vines restore '+p.growth+' enemy hull after IV. Repair a station first.';
   const miss=p.shots.find(e=>!e.shot.hits);
@@ -239,10 +249,10 @@ export function renderPlan(p,history,over=false,mode='') {
     const won=p.next.outcome==='won';
     const last=finalSea(p.state),trial=p.state.sea!=null && !p.state.voyage;
     get('claim').hidden=!won;
-    text(get('claim'),last?'Claim spoils':trial?'Sea trials':'Take a card');
+    text(get('claim'),p.state.campaign?'Choose spoils':last?'Claim spoils':trial?'Sea trials':'Take a card');
     get('again').classList.toggle('primary',!won);
     text(get('resultLine'),'Turn '+p.state.round+' · '+(won?'Victory':'Defeat'));
-    const title=last?'Six seas cleared':p.state.sea!=null?RIVALS[p.state.sea].name+' sinks':'The corsair sinks';
+    const title=p.state.rival?p.state.rival.name+' defeated':last?'Six seas cleared':p.state.sea!=null?RIVALS[p.state.sea].name+' sinks':'The corsair sinks';
     text(get('result'),won?title:'Lost to the Reach');
     text(get('report'),(won?p.next.hp+' hull left':p.next.foe+' enemy hull left')+' · '+p.next.wake+' Wake · '+history.reduce((n,p)=>n+p.dealt,0)+' damage dealt');
     return;
@@ -375,11 +385,11 @@ export function movieState(p,seq,frame,replay,paused) {
   let msg=e?BELLS[b.index]+' · '+(e.cmd?.name??'Coast'):'Under way';
   if(e?.cmd && !e.shot) msg+=' · '+effect(e);
   if(e?.shot && b.landed) msg=volley.sunk?'Sinking shot':effect(e);
-  const rival=RIVALS[p.state.sea]?.name??'Corsair';
+  const rival=p.state.rival?.name??RIVALS[p.state.sea]?.name??'Corsair';
   if(e?.combo && (!e.shot || b.landed)) msg+=' · '+e.combo;
   if(e?.flood && b.landed) msg+=' · Guns flooded';
   if(!p.sunk && b.salvo>=0) msg=p.chase?'Bow gun fires':rival+' fires';
-  if(b.struck) msg=p.sunk?rival+' sunk':p.hurt?'Hit · −'+p.hurt+' hull':p.blast?'Volley blocked':'Clear of the salvo';
+  if(b.struck) msg=p.transition?'Next phase · attack cancelled':p.sunk?rival+' sunk':p.hurt?'Hit · −'+p.hurt+' hull':p.blast?'Volley blocked':'Clear of the salvo';
   if(b.struck && p.toll) msg+=' · Bell −'+p.toll;
   if(b.struck && p.growth) msg+=' · Vines +'+p.growth;
   if(b.breached) msg='Breach · −'+(9*p.breaches)+' hull';

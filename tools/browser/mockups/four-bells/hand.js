@@ -13,7 +13,7 @@ const subjects={Guns:'rust',Sail:'azure',Powder:'amber',Repair:'sea',Guard:'viol
 export function face(key,kit,spent=false) {
   const id=kind(key),c=kit[id];
   const tag=c.station==='guns'?'Loud':c.station==='bow'?'Quiet':c.suit;
-  const stamp=spent?'Spent':c.rarity==='legendary'?'1 use':c.rarity==='signature'?'Signature':
+  const stamp=spent?'Spent':c.grade===2?'Rare gear':c.grade===1?'Fine gear':c.rarity==='legendary'?'1 use':c.rarity==='signature'?'Signature':
     ['rare','uncommon','hull','weapon','fitting'].includes(c.rarity)?RARITY[c.rarity]:'';
   const noise=c.noise && c.power?(c.noise>0?'+':'−')+Math.abs(c.noise)+' Wake':'';
   const note=noise||tag;

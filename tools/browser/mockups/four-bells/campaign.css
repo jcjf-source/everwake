@@ -1,0 +1,73 @@
+/* Private campaign host. The workshop uses the same card faces as a duel. */
+.campaign .vitals,.campaign .shipname h2{min-width:0}
+.campaign .shipname h2{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.campaign .status{white-space:nowrap}
+.campaign .foe .status{font-size:clamp(.75rem,1.06vw,.91rem)}
+.campaign #feet{flex-wrap:wrap}
+#tender{font-size:.9rem;color:var(--gilt);font-weight:620}
+#tender.danger{color:var(--red)}
+.salvage{display:flex;justify-content:center;gap:.8rem;margin:1rem auto .3rem;max-width:700px}
+.salvage button{flex:auto;border-color:var(--edge);color:var(--gilt);background:#251923;line-height:1.4}
+.salvage button:hover{border-color:var(--gilt)}
+.salvage small{display:block;text-transform:none;letter-spacing:.02em;color:var(--pale);font-size:.92em}
+.docked{min-height:100dvh;background:radial-gradient(ellipse at 45% 70%,#713431,#211119 67%,#0f0e14)}
+.docked #library::backdrop{backdrop-filter:none;background:linear-gradient(150deg,#461d2630,#060c17a6)}
+.docked .loadBuild{grid-template-columns:minmax(0,1fr) auto}
+.docked .vesselArt{padding:0 1em}
+.docked .unowned{border-style:dashed;color:var(--mist)}
+#editSockets{display:flex;width:100%;margin-top:.63rem;justify-content:space-between;gap:.6rem;border-color:#70504e;background:#160f19;color:var(--mist);font-weight:500}
+#editSockets strong,#editSockets b{color:var(--gilt);white-space:nowrap}
+#editSockets:hover{border-color:var(--gilt);background:#38252a}
+.docked .opening{margin-top:.66rem}
+#armoury{flex:1;min-height:0;overflow:auto;padding:0 1.2rem 1.4rem;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;scroll-padding-top:4.4rem}
+.supplyHead{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:1rem;padding:.68rem 0;background:#211620fa;box-shadow:0 3px 8px -4px #01040e;border-bottom:1px solid var(--rule)}
+.supplyHead strong{color:var(--gilt);font:1.3rem var(--serif);white-space:nowrap}
+.supplyHead span{color:var(--mist)}
+.supplyHead button{margin-left:auto;padding:.32rem .65rem;border-color:var(--edge);white-space:nowrap}
+#armoury h4{margin:1.25rem 0 .68rem;color:var(--gilt);font:1.37rem var(--serif)}
+#armoury h4 span{color:var(--mist);font:1rem var(--label);margin-left:.72rem}
+.supplies{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}
+.supplies.upgrades{grid-template-columns:repeat(4,minmax(0,1fr))}
+.supplies article{display:flex;flex-direction:column;padding:1rem;border:1px solid color-mix(in srgb,var(--source) 31%,transparent);border-radius:7px;background:linear-gradient(140deg,var(--wash,#65352f62),#100d16b3)}
+.supplies article:has([aria-pressed=true]){border-color:var(--source)}
+#library .supplies h3{gap:.5rem;color:var(--source);font-size:1.33rem}
+#library .supplies h3:has(svg){justify-content:flex-start;font-size:1.17rem}
+.supplies h3 small{color:var(--pale);font:620 .74rem var(--label);letter-spacing:.1em}
+.supplies h3 .rank1{color:var(--sea)}
+.supplies h3 .rank2{color:#d1acff}
+.supplies h3 .rank-1{color:var(--mist)}
+.supplies p{color:var(--pale);font-size:.95rem;margin:.62rem 0 .75rem}
+.gearCard{display:flex;align-items:center;gap:.65rem;border-top:1px solid #96777e40;padding:.4rem 0}
+.gearCard svg{color:var(--source)}
+.gearCard div{flex:1}
+.gearCard strong{font-weight:620}
+.gearCard small{float:right;margin-top:.14rem;letter-spacing:.04em}
+.gearCard span{display:block;font-size:.9rem;color:var(--mist)}
+.gearCard b{color:var(--sea)}
+.supplies footer{margin-top:auto;padding-top:.63rem;display:flex;align-items:center;gap:.4rem}
+.supplies footer button{flex:1;padding:.5rem .35rem;font-size:.92rem;white-space:nowrap;border-color:var(--edge);color:var(--gilt)}
+.supplies footer button[aria-pressed=true]{border-color:var(--source);color:var(--source);background:#050f1880}
+.supplies footer [data-buy]{background:#60402d47;flex:1.4}
+.supplies em{color:var(--mist);font-size:.9rem}
+#library .supplies footer button[aria-pressed=true]:disabled{opacity:1}
+@media(max-width:1010px){
+  .supplies article{padding:.75rem}
+  .supplies,.supplies.upgrades{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .docked .benchTabs button{font-size:.9rem;padding:.44rem .5rem}
+  .docked .benchTabs svg{display:none}
+}
+@media(max-width:760px){
+  .docked .benchTabs button{white-space:nowrap;padding:.44rem .2rem}
+  #armoury{padding-inline:.65rem}
+  .supplyHead span{display:none}
+  #armoury h4 span{display:block;margin:.26rem 0 0;font-size:.9rem}
+  #editSockets{font-size:.85rem;flex-wrap:wrap}
+}
+@media(max-width:600px){
+  .supplies,.supplies.upgrades{grid-template-columns:minmax(0,1fr)}
+  .salvage{flex-direction:column}
+  .campaign #feet button{font-size:.86rem;padding:.43rem .52rem}
+  .campaign .foe .status{font-size:.72rem}
+  .campaign #feet{gap:.4rem}
+  #tender{font-size:.76rem}
+}

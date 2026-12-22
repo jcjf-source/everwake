@@ -2692,7 +2692,7 @@ async function boot() {
   async function showFleet(page) {
     if (atSea()) travel.stop();
     if (!canSail() || document.querySelector('dialog[open]')) return;
-    const run = (id,to) => act({type:'fleet',id,to}).ok;
+    const run = (id,to,detail) => act({type:'fleet',id,to,detail}).ok;
     if (!game.ship && !run('commission')) return;
     let ashore,course,plotted;
     const was=game.ship.shore;
@@ -4119,6 +4119,7 @@ async function boot() {
       // While the title covered the map, refresh deferred any pending
       // battle and spoils dialogs. A preview skips the usual Continue.
       if (game.battle || sceneWaits()) refresh();
+      else if (game.ship?.battle?.bells) showFleet();
     } : undefined);
     // Keep the optional model off the critical path. Let the wake screen and
     // map present first, then prepare for a return without moving the controls.

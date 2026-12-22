@@ -1,0 +1,145 @@
+import { HULLS } from '../../../../src/data/hulls.js';
+import { SEAS } from '../../../../src/data/archipelago.js';
+import { PARTS, chargeLimit } from '../../../../src/data/shipyard.js';
+import { crossingAdvice, HULL_TRAITS } from '../../../../src/bells/crossing.js';
+import { MOUNTS, MODS, QUALITY, fittedDeck, shipBook, sockets } from '../../../../src/bells/armoury.js';
+import { equipment } from '../../../../src/bells/equipment.js';
+import { fittingText, TECHNIQUES } from '../../../../src/bells/shipFit.js';
+import { phaseOf, threshold } from '../../../../src/bells/rivals.js';
+import { DEEDS, known } from '../../../../src/bells/rewards.js';
+import { RARITY } from '../../../../src/bells/patterns.js';
+import { BELLS } from '../../../../src/bells/cards.js';
+import { get } from './hud.js';
+import { art } from './art.js';
+import { face } from './hand.js';
+
+function label(id,name,icon) {
+  const b=get(id);
+  b.setAttribute('aria-label',name);
+  b.title=name;
+  b.querySelector('span').innerHTML=art(icon);
+  b.querySelector('span+span').textContent=name;
+}
+
+export function atSea(port,{open,close}) {
+  const ship=port.read(),log=shipBook(ship);
+  const fitted=fittedDeck(ship);
+  const mods=MODS.filter(m=>fitted.mods.includes(m.id));
+  const tender=document.createElement('div');
+  tender.id='tender';
+  get('wake').after(tender);
+  document.body.classList.add('campaign');
+  label('fleet','Pause','pause');
+  label('dock','Ship','anvil');
+  label('example','Hint','stars');
+  for(const id of ['reset','back','endBack']) get(id).hidden=true;
+  get('again').textContent='Return to harbour';
+  function back() { get('done').onclick=close; }
+  const returnButton='<button id="done" class="primary">Back aboard</button>';
+  function status(p,over) {
+    get('again').hidden=p.next.outcome!=='lost';
+    get('dock').classList.remove('vacant');
+    get('upgrades').hidden=!mods.length;
+    get('upgrades').textContent=String(mods.length);
+    tender.hidden=!p.state.tender;
+    if(p.state.tender) {
+      tender.textContent='Tender '+p.state.tender.hp+' → '+p.next.tender.hp;
+      tender.classList.toggle('danger',p.next.tender.hp<p.state.tender.hp);
+    }
+    if(over && p.next.outcome==='lost') get('report').textContent=port.read().note;
+  }
+  function pause(p,over) {
+    const left=p.next.outcome==='lost';
+    if(over && left) return port.close();
+    open('Captain’s orders',`<p>${p.state.rival.name} · ${SEAS[p.state.sea].name}</p>
+      <p>Committed turns, trades and unclaimed spoils are saved in this tab. You can return to the map and resume through ship orders. Unplayed plans will be cleared.</p>
+      ${over?'':`<h3>Withdraw</h3><p>Give up this fight and lose ${ship.cargo?ship.cargo+' cargo':'any cargo'}${ship.convoy?' and your convoy':''}. The pilots return your fleet to Lantern Isle.</p>`}`,
+      (over?'':'<button id="withdraw">Withdraw</button>')+'<button id="toMap">Pause on map</button>'+returnButton);
+    back();
+    get('toMap').onclick=port.close;
+    if(!over) get('withdraw').onclick=()=>{
+      const b=get('withdraw');
+      b.textContent='Confirm withdrawal';
+      b.onclick=()=>{if(port.run('flee')) port.close();};
+    };
+  }
+  function gear(p) {
+    const parts=equipment(p.state);
+    const calls=p.calls.map(id=>PARTS[id].name);
+    const skills=Object.keys(p.state.fit.skills);
+    open(HULLS[p.state.hullId].name,`<p>${HULL_TRAITS[p.state.hullId]}</p>
+      ${parts.map(item=>`<p><b>${item.name}</b> · ${item.cards.map(c=>c.name).join(' + ')}</p>`).join('')}
+      <h3>Upgrades · ${mods.length}/${sockets(ship)}</h3>
+      ${mods.map(m=>`<p><b>${m.name}</b> · ${m.short??m.effect}</p>`).join('')||'<p>Fit an upgrade at a secure dock.</p>'}
+      ${calls.length?`<h3>This plan will use</h3><p>${calls.join(' · ')}</p>`:''}
+      <h3>Automatic fittings</h3>
+      ${ship.slots.map(id=>{
+        const cap=chargeLimit(ship,id);
+        return `<p><b>${PARTS[id].name}${cap?' · '+(cap-(p.state.used?.[id]??0))+'/'+cap:''}</b> · ${fittingText(ship,id)}</p>`;
+      }).join('')||'<p>None installed.</p>'}
+      ${skills.length?'<h3>Station training</h3>'+skills.map(id=>'<p>'+TECHNIQUES[id]+'</p>').join(''):''}
+      <p>Change your orders and gear at a secure dock under <b>Captain’s deck</b>.</p>`,returnButton);
+    back();
+  }
+  function guide(p) {
+    const s=p.state,r=s.rival;
+    const goals=DEEDS.filter(d=>d.sea===s.sea && !known(log,d.id));
+    open('Four Bells',`<p><b>The ship sails itself.</b> Play up to four cards to shape its course. Empty bells sail straight ahead. Hover or hold a card to see its effect.</p>
+      <h3>${r.name} · ${r.attack}</h3><p>${r.style} Your opponent is aiming at the stripes. Only your finish after IV matters.
+      Outside the stripes, expect ${s.bow} damage within ${s.reach} m. Guard absorbs damage. If a striped attack gets through, the targeted station breaks.</p>
+      ${r.armour?`<p>Armour blocks ${r.armour} per hit. A shot from behind bypasses it.</p>`:''}
+      ${r.stages>1?`<p><b>Phase ${phaseOf(s)+1}/${r.stages}.</b> ${threshold(s)?'At '+threshold(s)+' hull the enemy breaks off. Both sides stop firing until the next hand.':'Sink this foe to win.'} Each phase adds 2 attack.</p>`:''}
+      ${s.tender?`<p>Keep one crew free or gain 3 guard to protect your tender. Otherwise it loses ${s.tender.harm} hull each turn the foe can attack.</p>`:''}
+      <h3>${SEAS[s.sea].name}</h3><p>${crossingAdvice(s.sea,s.approach)}</p>
+      ${goals.map(d=>`<p><b>Learn ${p.kit[d.id].name}</b> · ${d.goal} Win the fight.</p>`).join('')}
+      <h3>Plotting a turn</h3>
+      <p>Follow the gold line. Tap a card to play it or drag it to a bell. Weapons prefer a bell where they can hit. Tap a played card to return it. Use Preview to check the course for free. Sail four bells commits the whole turn.</p>
+      <p>You have ${p.hands.length} crew. Each card costs the gold number shown. An assist saves one crew on the next paid card. Ship cards return each turn. Your hand changes. Keep one card or trade one for a fresh draw. You can do both on different cards.</p>
+      <h3>Repairs and Wake</h3>
+      <p>Patch a disabled station before using it. Repairs fix the helm, guns and bow in that order. Powder adds Wake. At 100 you lose 9 hull and Wake drops to 28. After turn 12 the deep takes an extra 1 hull, then 2, then 3 and so on.</p>
+      <p>Q and E turn. H fires a harpoon. R patches damage. 1–5 play cards. T trades, K keeps. P previews the route, V changes camera. Space pauses and Esc skips playback.</p>`,returnButton);
+    back();
+  }
+  function prize(p) {
+    const award=port.spoils();
+    if(!award) return;
+    const {gear,relic}=award;
+    const mount=gear && MOUNTS.find(m=>m.id===gear.id);
+    const gifts=award.gifts.map(id=>p.kit[id].name);
+    if(relic && !award.repeat) gifts.push(relic.name+' · '+relic.effect);
+    open('Choose one prize',`
+      ${gifts.length?`<p class="gifts">Also earned · ${gifts.join(' · ')}</p>`:''}
+      <div class="prizeMode" role="group" aria-label="How to take a card"><button id="bringPrize" aria-pressed="true">Bring aboard</button><button id="learnPrize" aria-pressed="false">Learn only</button></div>
+      <p id="prizePrompt"></p>
+      <div class="prizes">${award.options.map(id=>`<button data-prize="${id}">${face(id,p.kit)}
+        <strong>${p.kit[id].name}<small>${RARITY[p.kit[id].rarity]} · ${known(log,id)?'Known':'New'}</small></strong></button>`).join('')}</div>
+      <div class="salvage">${mount?`<button id="salvage">${art('anvil')}<span>Salvage ${QUALITY[gear.step]} ${mount.name}<small>${mount.cards.map(c=>c.name).join(' + ')} · ${gear.step?'Both cards improve':'Fit at a dock'}</small></span></button>`:''}
+      <button id="silver">Take ${award.coins} silver</button></div>`,
+      '<button id="done">Review battle</button>');
+    get('dialog').classList.add('gallery');
+    back();
+    let mode;
+    function choose(bring) {
+      mode=bring?'bring':'learn';
+      get('bringPrize').setAttribute('aria-pressed',String(bring));
+      get('learnPrize').setAttribute('aria-pressed',String(!bring));
+      get('prizePrompt').textContent=bring?'Learn a card and add a bonus copy to your next opening hand.':'Learn a card for the shipyard. Your current deck stays the same size.';
+    }
+    function take(mode,id) {
+      if(port.run('claim',{mode,id})) port.close();
+    }
+    choose(true);
+    get('bringPrize').onclick=()=>choose(true);
+    get('learnPrize').onclick=()=>choose(false);
+    for(const b of get('page').querySelectorAll('[data-prize]')) b.onclick=()=>take(mode,b.dataset.prize);
+    if(gear) get('salvage').onclick=()=>take('gear',gear.id);
+    get('silver').onclick=()=>take('silver');
+  }
+  function hint(order,p) {
+    const i=order.slots.findIndex(Boolean);
+    if(i===-1) return 'Sail forward to close the gap, or trade for a different card.';
+    const c=p.kit[order.slots[i].id];
+    return 'Try '+c.name+' at '+BELLS[i]+' · '+c.effect;
+  }
+  return {status,guide,pause,gear,prize,hint};
+}

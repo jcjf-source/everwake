@@ -4,13 +4,13 @@ import { startSession, VIEWPORTS } from './cdp.mjs';
 import { plan } from '../sim/naval.mjs';
 import '../previewReach.js';
 import { parseSave } from '../../src/systems/persistence.js';
-import { battleChoice } from '../sim/policy.mjs';
+import { winShore } from './shoreFight.mjs';
 import { createCamera, centerOnHex, MIN_ZOOM } from '../../src/render/camera.js';
 import { panByTilt,createTiltView } from '../../src/render/tiltView.js';
 import { hexToScreen } from '../../src/render/gridView.js';
 
 const s = await startSession();
-const { server, url } = await startReachPreview();
+const { server, url } = await startReachPreview({ stations: true });
 const shot = async name => {
   await s.wait(510);
   if (process.argv[2]) await s.screenshot(process.argv[2]+'/fleet-'+name+'.png');
@@ -72,38 +72,7 @@ async function sailHome() {
   await shot('returned');
 }
 
-// The normal land UI owns its cooldowns, targeting and card animation.
-// Drive it with the same choices as the campaign simulation and check
-// the real save changes after each press. The first sentry fights alone.
-async function winShore() {
-  let played=0,opts;
-  // Focus an order with a real key to resume audio after the reload.
-  await s.send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'a',code:'KeyA',windowsVirtualKeyCode:65});
-  await s.send('Input.dispatchKeyEvent',{type:'keyUp',key:'a',code:'KeyA',windowsVirtualKeyCode:65});
-  for (let i=0;i<60;i++) {
-    const loaded=parseSave(await s.ev("sessionStorage.getItem('everwake.save')"),opts);
-    assert.ok(loaded.ok,loaded.error);
-    const g=loaded.game;
-    if (!g.battle) break;
-    opts??={makeWorld:()=>g.world,inactiveZone:g.inactiveZone};
-    const a=battleChoice(g,{spend:'free'});
-    const sel=a.type==='battlePlay'?'#battle-hand [data-key=card'+a.card+']':
-      a.kind==='endTurn'?'#battle-dialog [data-kind=endTurn]':'#battle-bar .battle-act--'+a.kind;
-    if (a.type==='battlePlay') played++;
-    const pressed=await s.until(()=>s.ev(`(() => {
-      const el=document.querySelector(${JSON.stringify(sel)});
-      const before=sessionStorage.getItem('everwake.save');
-      el?.click();
-      return sessionStorage.getItem('everwake.save')!==before;
-    })()`),4500);
-    assert.ok(pressed,JSON.stringify(a));
-  }
-  assert.ok(played>0 && (await data()).ship.sites.includes('gulls.1'));
-  await wait("!!document.querySelector('#event-dialog[open] #event-options button')");
-  await shot('spoils');
-  await click('#event-options button[data-option="0"]');
-  await wait("!document.querySelector('dialog[open]')");
-}
+
 try {
   await s.setViewport(VIEWPORTS[0]);
   await reload();
@@ -229,7 +198,7 @@ try {
   await s.settleDialog('#start-dialog');
   await shot('restored');
   assert.equal((await data()).ship.raid,'gulls.1');
-  await winShore();
+  await winShore(s,{data,wait,shot,click});
   await open();
   await shot('sentry');
   await click('[data-walk="dock"]');

@@ -1,3 +1,4 @@
+import { crewOrders } from './crewOrders.js';
 import { createGuide } from './seaGuide.js';
 import { contactSound, deckSound } from './navalAudio.js';
 import { reachWeather } from '../audio/seaBed.js';
@@ -104,8 +105,20 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     walk(path){dialog.close();options.walk(path);},
     trial(){dialog.close();setTimeout(()=>openVoyage(world,storage,sfx,ambience),0);},
   },show);
+  function deck() {
+    crewOrders(dialog,options,(dawn,sever)=>{
+      if(dawn || sever || !s.shore) panel.reset(dawn,sever);
+      show();
+      get('[data-crew-deck]')?.focus({preventScroll:true});
+    });
+  }
   function show() {
     const b = s.battle;
+    if(b?.bells) {
+      dialog.dataset.phase='battle';
+      ambience.set({weather:reachWeather(s,world),duck:true});
+      return deck();
+    }
     const fighting = b && !b.breach;
     contact(b);
     dialog.toggleAttribute('data-contact',!!fighting);
@@ -140,6 +153,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
   dialog.addEventListener('click',e => {
     const el = e.target.closest('button,.dive-hit');
     if (!el) return;
+    if (el.hasAttribute('data-crew-deck')) return deck();
     if (el.dataset.post) return showStation(dialog,s,el.dataset.post);
     if (el.hasAttribute('data-hand')) return showHand(dialog,s);
     const brief=el.closest('.station-brief,.fitting-hand');

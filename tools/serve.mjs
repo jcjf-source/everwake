@@ -55,7 +55,7 @@ export function parseRange(header, size) {
   return start <= end && start < size ? { start, end } : null;
 }
 
-async function handle(req, res, mode = 'normal') {
+async function handle(req, res, mode = 'normal', orders = false) {
   let filePath;
   try {
     filePath = resolveRequestPath(ROOT, req.url || '/');
@@ -68,6 +68,21 @@ async function handle(req, res, mode = 'normal') {
   }
 
   if (mode === 'preview') {
+    // Only this bundled view can be framed by the playtest. Do not expose
+    // the tool directory, the standalone files or a directory listing.
+    if (filePath === join(ROOT, 'tools', 'crew-orders.html')) {
+      if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(405).end();
+      try {
+        const { documentHtml } = await import('./browser/mockups/four-bells/standalone.mjs');
+        const body = Buffer.from(documentHtml(true));
+        res.writeHead(200, { 'X-Frame-Options': 'SAMEORIGIN', 'Content-Type': MIME_TYPES['.html'],
+          'Content-Length': body.length, 'Cache-Control': 'no-store' }).end(body);
+      } catch (error) {
+        console.error(error);
+        res.writeHead(500).end('Could not load the deck.');
+      }
+      return;
+    }
     // Serve only the game and its local entry point, never the rest of the
     // working tree. Check the resolved path, including encoded separators.
     if (![ROOT, join(ROOT, 'index.html'), join(ROOT, 'favicon.svg'), PREVIEW].includes(filePath)
@@ -103,7 +118,7 @@ async function handle(req, res, mode = 'normal') {
       const entry = mode === 'preview' ? 'previewReach' : 'enableReach';
       body = Buffer.from(body.toString('utf8').replace(
         '<script type="module" src="src/main.js"></script>',
-        `<script type="module">import './tools/${entry}.js'; import './src/main.js';</script>`,
+        `<script type="module">import './tools/${entry}.js${orders ? '?orders' : ''}'; import './src/main.js';</script>`,
       ));
     }
     const headers = {
@@ -132,7 +147,7 @@ async function handle(req, res, mode = 'normal') {
 
 /** A different origin and unlisted path on every launch. No shared password
  * or URL flag in the game. Stop this process to retire the link. */
-export function startReachPreview() {
+export function startReachPreview({ stations = false } = {}) {
   const prefix = '/' + randomBytes(16).toString('hex') + '/';
   const server = createServer((req, res) => {
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -142,7 +157,7 @@ export function startReachPreview() {
       return;
     }
     req.url = '/' + req.url.slice(prefix.length);
-    return handle(req, res, 'preview');
+    return handle(req, res, 'preview', !stations);
   });
   return new Promise((resolve, reject) => {
     server.once('error', reject);

@@ -45,7 +45,7 @@ test('a public import cannot open or silently discard a private map on either si
 test('the private server binds to loopback and only serves the game under its per-launch link', async t => {
   const first = await startReachPreview();
   t.after(() => first.server.close());
-  const second = await startReachPreview();
+  const second = await startReachPreview({ stations: true });
   t.after(() => second.server.close());
   assert.equal(first.server.address().address, '127.0.0.1');
   const link = new URL(first.url);
@@ -53,14 +53,20 @@ test('the private server binds to loopback and only serves the game under its pe
   const page = await fetch(link);
   assert.equal(page.status, 200);
   assert.equal(page.headers.get('referrer-policy'), 'no-referrer');
-  assert.match(await page.text(), /tools\/previewReach.js/);
+  assert.equal(page.headers.get('x-frame-options'), 'DENY');
+  assert.match(await page.text(), /tools\/previewReach.js\?orders/);
+  assert.doesNotMatch(await (await fetch(second.url)).text(), /previewReach.js\?orders/);
+  const crew = await fetch(new URL('tools/crew-orders.html', link));
+  assert.equal(crew.status, 200);
+  assert.equal(crew.headers.get('x-frame-options'), 'SAMEORIGIN');
+  assert.match(await crew.text(), /<script type="importmap">/);
   for (const path of ['src/main.js', 'tools/previewReach.js', 'src/world/reach.js', 'css/main.css']) {
     const file = await fetch(new URL(path, link));
     assert.equal(file.status, 200, path);
     await file.body.cancel();
   }
   for (const path of ['/', '/?debug=reach', '/tools/previewReach.js', 'docs/ROADMAP.md', 'package.json',
-    'tools/coast.html', 'src/%2e%2e%2fpackage.json', new URL(second.url).pathname]) {
+    'tools/coast.html', '/tools/crew-orders.html', 'tools/browser/mockups/four-bells/lab.js', 'src/%2e%2e%2fpackage.json', new URL(second.url).pathname]) {
     assert.equal((await fetch(new URL(path, link))).status, 404, path);
   }
 });

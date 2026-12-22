@@ -24,7 +24,9 @@ export function startAtHarbour(seed) {
   return game;
 }
 
-registerReach(coast, startAtHarbour, async (...args) => {
+// Old station scenarios keep their own entry for regression tests.
+const orders = new URL(import.meta.url).searchParams.has('orders');
+registerReach({ ...coast, createReachWorld: (seed, radius) => coast.createReachWorld(seed, radius, orders) }, startAtHarbour, async (...args) => {
   const { openVoyage } = await import('../src/ui/voyage.js');
   openVoyage(...args);
 }, shore);

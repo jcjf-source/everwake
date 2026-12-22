@@ -199,5 +199,5 @@ export function sheets(actions) {
     get('retry').onclick=()=>{close();actions.reset();};
     get('fresh').onclick=()=>{close();actions.fresh();};
   }
-  return {guide,refit,reset,piles,prize,homecoming,fleet:options=>shipyard(open,close,options)};
+  return {open,close,guide,refit,reset,piles,prize,homecoming,fleet:options=>shipyard(open,close,options)};
 }

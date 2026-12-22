@@ -50,7 +50,7 @@ export function addDesigns(kit,hull,restore,fit) {
     if(c.fix) card.heal+=restore;
     if(fit) improve(card,fit);
     for(const key of ['text','effect']) {
-      card[key]=c[key].replaceAll('{power}',card.power).replaceAll('{heal}',card.heal);
+      card[key]=card[key].replaceAll('{power}',card.power).replaceAll('{heal}',card.heal);
     }
     if(c.rarity==='rare') card.prize=true;
   }

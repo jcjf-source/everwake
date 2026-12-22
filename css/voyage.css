@@ -241,3 +241,17 @@
   #voyage .fleet-menu nav { padding:4px; }
   #voyage .fleet-menu nav button { min-height:30px; }
 }
+
+#voyage [data-crew-deck], #voyage [data-order="bells.join"] {
+  grid-column: 1 / -1; border-color: #b3824d; background: linear-gradient(115deg,#442937,#142335);
+}
+#voyage [data-crew-deck] strong { color: #ffdc9b; }
+#voyage [data-crew-deck] span { display: inline; font-weight: 400; }
+#voyage [data-crew-deck]:hover { border-color: #ffcf79; background: #482e39; }
+#orders-shell {
+  margin: 0; padding: 0; border: 0; border-radius: 0; inset: 0;
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  overflow: hidden; background: #10141e; animation: none;
+}
+#orders-shell iframe { display: block; border: 0; width: 100%; height: 100%; }
+#orders-shell > button { position: absolute; top: 2rem; right: 2rem; }

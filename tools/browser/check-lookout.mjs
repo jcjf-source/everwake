@@ -4,7 +4,7 @@ import { startSession, VIEWPORTS } from './cdp.mjs';
 import { FOES } from '../../src/systems/naval.js';
 
 const s=await startSession();
-const {server,url}=await startReachPreview();
+const {server,url}=await startReachPreview({ stations: true });
 const wait=async expr=>assert.ok(await s.until(()=>s.ev(expr),24000),expr);
 const view=sel=>'document.querySelector('+JSON.stringify(sel)+')';
 const shot=async label=>{

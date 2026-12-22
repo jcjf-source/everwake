@@ -6,7 +6,7 @@ import { createCamera, initialZoom, centerOnHex, cameraToView } from '../../src/
 import { hexToScreen } from '../../src/render/gridView.js';
 
 const s=await startSession();
-const {server,url}=await startReachPreview();
+const {server,url}=await startReachPreview({ stations: true });
 const host='#reach-passage';
 const wait=expr=>s.until(()=>s.ev(expr),28000).then(value=>assert.ok(value,expr));
 const state=()=>s.ev(`(()=>{

@@ -49,7 +49,7 @@ export function voyageView(water, art, s, world) {
     const sight=inspected?.foe;
     frame = requestAnimationFrame(draw);
     const dt = now-last;
-    if (dt < 30 || document.hidden) return;
+    if (dt < 30 || document.hidden || stage.closest('[data-orders-open]')) return;
     if (dt > 65 && last && dt < 500) scale = Math.max(.65,scale*.95);
     last = now;
     if (!reduce) t += Math.min(.08,dt*.001);
@@ -61,7 +61,7 @@ export function voyageView(water, art, s, world) {
       art.height = Math.round(h*ratio);
       c.setTransform(ratio,0,0,ratio,0,0);
     }
-    const b = s.battle;
+    const b = s.battle?.bells ? null : s.battle;
     const rise=contact(b,now,reduce);
     if (s.at && here!==s.at && world?.chart) {
       here=s.at;

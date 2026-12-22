@@ -1,3 +1,5 @@
+import { phaseOf } from '../../../../src/bells/rivals.js';
+import { SEA_BEASTS } from '../../../../src/render/seaBeasts.js';
 import { shipPlan } from '../../../../src/render/shipPlans.js';
 import { coastLight } from '../../../../src/render/voyageSea.js';
 import { SEAS } from '../../../../src/data/archipelago.js';
@@ -168,3 +170,23 @@ function design(state,foe) {
 
 const waterTint=state=>SEAS[state.sea]?.colour;
 export const sceneOptions={bounds,paintCourse,fit,outfit,plotLighting,design,waterTint};
+
+// The campaign's silhouettes, banner, fittings and carvings follow the
+// selected ship from the map. No campaign modules are fetched by the trial.
+export function campaignScene(ship,passageHull) {
+  const build=ship.bells.builds[ship.hullId]??{};
+  const ranks={...ship.ranks};
+  if(build.weapon==='cannon'||build.weapon==='swivels') ranks.guns=Math.max(1,ranks.guns);
+  if(build.weapon==='ballista') ranks.point=Math.max(1,ranks.point);
+  if(build.fitting==='sails') ranks.silks=Math.max(2,ranks.silks);
+  const hero={...flagship(ship.hullId),
+    mount:(glow,clock,sun)=>passageHull({...ship,ranks},glow,clock,sun)};
+  return {...sceneOptions,design(state,foe) {
+    if(!foe) return hero;
+    const {kind,stages}=state.rival;
+    if(!SEA_BEASTS.includes(kind)) return shipPlan(kind);
+    const phase=phaseOf(state);
+    return {beast:kind,phase,key:kind+phase,length:kind==='leviathan'?144:stages>1?117:95,
+      beam:kind==='leviathan'?78:stages>1?60:34,lantern:0xff781a};
+  }};
+}

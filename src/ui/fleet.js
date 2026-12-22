@@ -1,3 +1,4 @@
+import { deckButton } from './crewOrders.js';
 import { waterAt } from '../world/seaRegions.js';
 import { seaBrief } from './seaRules.js';
 import { beacons, BEACON_RANGE, BEACON_HUSH, stormy } from '../world/seaWeather.js';
@@ -222,6 +223,7 @@ export function fleetPanel(dialog,options,show) {
       default: if (!s.shore) return sea(menu);
         return `${dockHulls(s,menu)}
           <div class="fleet-grid">${buttons(menu.filter(o=>['boss','cast','rest'].includes(o.id) || o.id==='refit'&&!o.disabled))}
+          ${deckButton(s,w.shipping.bells)}
           ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Upgrade ship')}</div>
           ${lastWatchPanel(s,true)}
           ${seaBrief(s.convoy?.sea??s.chains)}

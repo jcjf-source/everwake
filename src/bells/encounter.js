@@ -40,7 +40,7 @@ export function opening(s) {
   const setup=setupFor(s,sea,b.seed,build);
   const state={...start(setup),campaign:true,fit,rival,hp:log.hull,maxHull:maxHull(s),wake:log.wake,
     faults:faults(log.damage),maxFoe:rival.hp,foe:rival.hp,firepower:rival.power-Number(s.mate==='venn'),
-    bow:rival.bow,reach:rival.reach,carry:{assist:Number(!!fit.mods.eye)}};
+    bow:rival.bow,reach:rival.reach,...(fit.mods.eye?{carry:{assist:1}}:{})};
   // The first blockade at Gull Rock is a consistent teaching angle.
   // Subsequent approaches change the side, intercept and gap, all from
   // the campaign contact seed so reloading cannot reroll a bad angle.

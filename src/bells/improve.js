@@ -7,7 +7,10 @@ export function improve(c,fit) {
   }
   if(c.power) c.power+=(c.school==='iron'?fit.bow:fit.guns)+(c.rarity==='weapon'?2*rank:0);
   if(!rank || c.rarity!=='fitting') return;
-  if(c.fix) c.heal+=2*rank;
+  if(c.fix) {
+    c.heal+=2*rank;
+    c.effect=c.id==='valves'?'Fix two · +{heal} · −13 Wake':'Fix one · +{heal} · 3 guard';
+  }
   if(c.id==='backwind') {
     c.guard+=rank*3;
     c.effect='Right · '+c.guard+' guard';

@@ -11,13 +11,26 @@ import { aboard, fittings, initial, pick, played, put, swap, blank } from '../..
 import { inHand, kind, trade, recruit, OPENING } from '../../../../src/bells/deck.js';
 import { lift, collect, showBadges } from './hand.js';
 import { build, compare, get, impacts, movePins, movieState, renderPlan, setCamera } from './hud.js';
-import { sceneOptions } from './water.js';
+import { sceneOptions, campaignScene } from './water.js';
 import { frameAt, sequence, sounds } from './playback.js';
 import { sheets } from './panels.js';
 import { example } from '../../../../src/bells/example.js';
 import { rehearsal } from './rehearsal.js';
 import { gestures } from './pointer.js';
 
+import { atSea } from './atSea.js';
+import { openWorkshop } from './workshop.js';
+import { library } from './library.js';
+
+const port=window.frameElement?.orders;
+if(port?.mode==='deck') openWorkshop(port,library);
+else if(port) {
+  // Use the campaign's actual rig and skiff asset in the hosted view.
+  const {passageHull}=await import(new URL('../src/render/passageHull.js',document.baseURI));
+  duel(port,campaignScene(port.read(),passageHull));
+} else duel(null,sceneOptions);
+
+function duel(port,scene) {
 build();
 const trace=rehearsal(get,redraw);
 const audio=soundSwitch(get('sound'),sounds);
@@ -25,11 +38,12 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const sea=get('sea');
 let canvas=get('water'),view;
 let setup=location.hash==='#chain'?chainTrial():{},mode='';
-let state=start(setup),order=initial(),rig=fittings(),focus=0;
+const contact=port?.resume();
+let state=contact?.state??start(setup),order=initial(),rig=contact?.rig??fittings(),focus=0;
 let p,movie=null,instant=null;
 let previewPlan=null,previewTimer;
-const history=[];
-let stop=loadVoyage(),log=loadLog();
+const history=contact?.history??[];
+let stop=port?null:loadVoyage(),log=port?null:loadLog();
 let last=performance.now(),clock=0,frame=0,notice=0;
 let waterline=false,follow=true;
 let lens={from:0,to:0,start:0};
@@ -53,7 +67,7 @@ function overhead() {
   const backup=canvas.cloneNode();
   canvas.replaceWith(backup);
   canvas=backup;
-  view=chart(canvas,sceneOptions);
+  view=chart(canvas,scene);
   waterline=false;
   lens={from:0,to:0,start:0};
   setCamera(false,true);
@@ -61,7 +75,7 @@ function overhead() {
 }
 const gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
 if(gl) {
-  view=ocean(canvas,gl,sceneOptions);
+  view=ocean(canvas,gl,scene);
   canvas.addEventListener('webglcontextlost',overhead,{once:true});
 } else overhead();
 
@@ -79,6 +93,7 @@ function plan() {
   p.focus=focus;
   get('movie').hidden=true;
   renderPlan(p,history,!!state.outcome,mode);
+  campaign?.status(p,!!state.outcome);
   redraw();
 }
 
@@ -127,6 +142,7 @@ function face(card,drop,action=mode) {
       toast(state.deck.traded?'Already traded this turn.':'Release the kept card to trade it.');
       return;
     }
+    if(port && !port.run('trade',{card})) return toast('Trade unavailable. Resume through ship orders.');
     const shuffled=deck.cycles>state.deck.cycles;
     state={...state,deck};
     mode='';
@@ -180,6 +196,7 @@ function demo() {
   if(!available()) return;
   mode='';
   const next=example(state,rig);
+  if(campaign) {plan();toast(campaign.hint(next,p));return;}
   const empty=next.slots.indexOf(null);
   assign(next,empty<0?2:empty);
   if(waterline) camera(false);
@@ -253,7 +270,7 @@ function advance(card,bring=true) {
   toast('Duel '+state.level+' · '+state.maxFoe+' enemy hull'+(card?' · '+p.kit[card].name+' drawn':''));
 }
 function rewind() {
-  if(movie || !history.length) return;
+  if(port || movie || !history.length) return;
   const back=history.pop();
   ({state,order,rig}=back);
   saveStop();
@@ -296,6 +313,13 @@ function play(replay=false) {
   const pass=replay?history.at(-1):p;
   if(!pass || pass.reason || !replay && state.outcome) return;
   mode='';
+  if(port && !replay) {
+    const {slots,keep}=pass.order;
+    if(!port.run('play',{slots:slots.map(item=>item?.card??item?.ship??null),keep})) {
+      toast('These orders are no longer available. Resume through ship orders.');
+      return;
+    }
+  }
   if(!replay) collect(pass);
   p=pass;
   movie={seq:sequence(p),replay,paused:false,priorView:waterline};
@@ -346,11 +370,13 @@ const menus=sheets({example:demo,reset,fresh,advance,tutorial,fleet,preview,refi
   plan();
   if(p.used===p.hands.length-1 && rig.drill && !order.slots[3]) toast('One crew free. Add a fourth order.');
 }});
-get('fleet').onclick=get('waterRule').onclick=()=>fleet();
-get('dock').onclick=()=>menus.refit(p);
-get('guide').onclick=()=>menus.guide(p);
-get('reset').onclick=()=>menus.reset(p);
-get('again').onclick=reset;
+const campaign=port && atSea(port,menus);
+get('fleet').onclick=()=>campaign?campaign.pause(p,!!state.outcome):fleet();
+get('waterRule').onclick=()=>campaign?campaign.guide(p):fleet();
+get('dock').onclick=()=>campaign?campaign.gear(p):menus.refit(p);
+get('guide').onclick=()=>campaign?campaign.guide(p):menus.guide(p);
+get('reset').onclick=()=>campaign?campaign.pause(p,!!state.outcome):menus.reset(p);
+get('again').onclick=port?port.close:reset;
 get('high').onclick=()=>camera(false,true);
 get('low').onclick=()=>camera(true,true);
 get('back').onclick=get('endBack').onclick=rewind;
@@ -377,6 +403,7 @@ get('drawPile').onclick=()=>menus.piles(p,'draw');
 get('discardPile').onclick=()=>menus.piles(p,'discard');
 get('deckList').onclick=()=>menus.piles(p,'cards');
 get('claim').onclick=()=>{
+  if(campaign) return campaign.prize(p);
   if(state.sea!=null && !state.voyage) fleet();
   else menus.prize(p,victory(log,state,history),log);
 };
@@ -423,11 +450,12 @@ document.addEventListener('keydown',e=>{
     if(e.key===' ') {e.preventDefault();pause();}
     return;
   }
-  if(e.key==='?') {e.preventDefault();trace.stop();menus.guide(p);return;}
+  if(e.key==='?') {e.preventDefault();trace.stop();get('guide').click();return;}
   if(!available()) return;
   if(e.key==='Escape') {
     trace.stop();
     if(mode) tool(mode);
+    else if(campaign) campaign.pause(p,false);
   }
   if(e.key.toLowerCase()==='p' && !e.repeat) get('trace').click();
   if(e.key.toLowerCase()==='k') tool('keep');
@@ -447,5 +475,14 @@ reduced.addEventListener('change',redraw);
 new ResizeObserver(redraw).observe(sea);
 plan();
 get('loading').hidden=true;
-if(['#voyage','#trials','#cards','#gear'].includes(location.hash))
+if(port) {
+  port.ready();
+  window.addEventListener('pagehide',()=>{
+    cancelAnimationFrame(frame);
+    canvas.removeEventListener('webglcontextlost',overhead);
+    view.dispose?.();
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  },{once:true});
+} else if(['#voyage','#trials','#cards','#gear'].includes(location.hash))
   fleet({trial:location.hash!=='#voyage',browse:location.hash==='#cards',outfit:location.hash==='#gear'});
+}

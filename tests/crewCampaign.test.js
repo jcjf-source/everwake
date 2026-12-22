@@ -214,3 +214,23 @@ test('A rescue keeps earned gear, loses the hold and leaves a recoverable wreck 
     assert.deepEqual(reload(g).ship.bells,s.bells);
   }
 });
+
+test('Improved pairs advertise the same power, guard, assists and healing as their forecast',()=>{
+  const s=enter().ship;
+  const setup=setupFor(s,0,17);
+  for(const level of [1,2]) {
+    for(const id of ['sails','locker','winches','ballista','swivels','cannon']) s.bells.levels[id]=level;
+    const kit=commands(rigOf(fittedDeck(s)),{...setup,fit:shipFit(s)});
+    for(const [id,value] of Object.entries({
+      backwind:6+3*level,redTack:3+2*level,haul:3+2*level,freshWatch:5+3*level,
+      bail:3+2*level,valves:1+2*level,steelBolt:9+2*level,grape:6+2*level,roundShot:15+2*level,
+    })) {
+      assert.ok(kit[id].text.includes(String(value)),id+' text · '+kit[id].text);
+      assert.ok(kit[id].effect.includes(String(value)),id+' effect · '+kit[id].effect);
+      assert.equal(kit[id].grade,level);
+    }
+    assert.equal(kit.haul.guard,3+2*level);
+    assert.equal(kit.freshWatch.next.guard,5+3*level);
+    assert.equal(kit.valves.heal,1+2*level);
+  }
+});

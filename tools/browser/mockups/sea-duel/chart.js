@@ -32,7 +32,36 @@ function parchment(c,w,h) {
   }
 }
 
+function creature(c,p,sink,hit,plan) {
+  c.save();
+  c.translate(p.x,p.z);
+  c.rotate(p.h);
+  const scale=plan.length/100;
+  c.scale(scale,scale);
+  c.globalAlpha=1-sink;
+  c.lineWidth=1.6;
+  c.strokeStyle='#ffb584';
+  c.fillStyle=hit?'#fff4d4':'#701f36';
+  for(const side of [-1,1]) {
+    c.beginPath();
+    c.moveTo(3,0);
+    c.bezierCurveTo(-3,side*20,-17,side*13,-22,side*18);
+    c.lineTo(-12,0);c.fill();c.stroke();
+  }
+  c.beginPath();
+  c.moveTo(-28,0);
+  c.bezierCurveTo(8,-17,21,-11,27,0);
+  c.bezierCurveTo(21,11,8,17,-28,0);
+  c.fill();c.stroke();
+  c.fillStyle='#fff1a4';
+  for(const y of [-5,5]) {
+    c.beginPath();c.arc(14,y,2.4,0,TAU);c.fill();
+  }
+  c.restore();
+}
+
 function ship(c,p,foe,sink,hit,plan) {
+  if(plan?.beast) return creature(c,p,sink,hit,plan);
   const cloth=plan?'#'+plan.canvas.toString(16).padStart(6,'0'):foe?'#d94245':'#ffe7ae';
   const hem=foe?'#ffbf7e':'#5bf7de';
   c.save();

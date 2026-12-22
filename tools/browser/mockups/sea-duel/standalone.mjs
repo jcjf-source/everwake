@@ -15,7 +15,7 @@ export const output=join(root,'shots','Drowned-Reach-Duels.html');
 const read=path=>readFileSync(path,'utf8');
 const embed=(type,data)=>'data:'+type+';base64,'+Buffer.from(data).toString('base64');
 
-export function standalone(source=dir,stylesheet='helm.css') {
+export function standalone(source=dir,stylesheet='helm.css',hosted=false) {
   const imports={};
   // This mockup and its rendering dependencies use static relative imports.
   function visit(path) {
@@ -24,6 +24,12 @@ export function standalone(source=dir,stylesheet='helm.css') {
     }
     const key='everwake/'+relative(root,path).split(sep).join('/');
     if(Object.hasOwn(imports,key)) return key;
+    // Locally hosted sessions share the game's real asset URLs. Keep
+    // standalone exports self-contained, including Three and the shaders.
+    if(hosted && path.startsWith(src+sep)) {
+      imports[key]='../'+relative(root,path).split(sep).join('/');
+      return key;
+    }
     imports[key]=null;
     const code=read(path).replace(/^\/\/# sourceMappingURL=.*$/gm,'')
       .replace(/(^import\b[^;]*?\bfrom\s+)(['"])(\.[^'"]+)\2/gm,
