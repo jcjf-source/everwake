@@ -82,7 +82,7 @@ function resetWash(wash) {
   };
 }
 
-export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey}={}) {
+export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey,outfit}={}) {
   const renderer=new T.WebGLRenderer({canvas,context:gl});
   renderer.outputEncoding=T.sRGBEncoding;
   const scene=new T.Scene();
@@ -108,6 +108,7 @@ export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey}=
   uniforms.daylight.value=1;
   const swell=sampleSwell(uniforms.grain.value.image.data);
   const boats=[false,true].map(foe=>buildBoat(scene,foe,uniforms,spark,swell,low));
+  const attachments=outfit?.(boats[0],spark);
   const fire=battery(scene,spark,swell);
   const lights=beacons(scene,spark,swell);
   let w=0,h=0,previous=null,wasRunning=false,box,look,settle=null,astern=null;
@@ -193,6 +194,7 @@ export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey}=
       const bank=clamp(dh,-.18,.18)*intensity+recoil;
       boats[i].follow({point,time,pose,offset,thrust,bank,hit,sink:sunk?1:sink,wash:washes[i]});
     }
+    attachments?.(frame);
     fire(frame.exchange?{...frame,p:frame.exchange}:frame,offset);
     lights(frame,offset,camera);
     water.prepare(renderer,scene,camera);

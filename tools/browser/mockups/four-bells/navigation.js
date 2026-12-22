@@ -3,7 +3,7 @@ import { angle, bearing, clamp, DEG, distance, helm, step } from '../sea-duel/co
 export const STRIDE=41.25;
 export const RAILS=42;
 export const STEER=rig=>rig.tiller?65:42;
-const initialYaw=48*DEG;
+const initialYaw=-11*DEG;
 function launch(x,z,h) {
   const c=Math.cos(initialYaw),s=Math.sin(initialYaw);
   return {x:x*c-z*s,z:x*s+z*c,h:h*DEG+initialYaw};
@@ -92,7 +92,8 @@ export function steerTo(plan,point) {
   const start=plan.state.player;
   const dir=bearing(start,point);
   let error=Infinity,choice=plan.order.course;
-  for(let n=-plan.limit;n<=plan.limit;n++) {
+  const limit=Math.max(...plan.events.map(e=>e.limit));
+  for(let n=-limit;n<=limit;n++) {
     const legs=plan.events.map(e=>({run:e.run,bend:e.turn+clamp(n,-e.limit,e.limit)/4}));
     const end=passage(start,legs)(1);
     const delta=Math.abs(angle(bearing(start,end)-dir));

@@ -26,6 +26,7 @@
 <section id="sea" aria-label="Sailing duel">
   <canvas id="water" aria-label="Your golden course and the corsair’s red course. Steer with the wheel or rudder below."></canvas>
   <div id="pins"></div>
+  <button id="repair" hidden></button>
   <div class="ship ally">
     <span class="crest" data-art="brig"></span>
     <div class="vitals"><div class="shipname"><h2>Storm Brig</h2><b id="hull"></b></div>
@@ -49,7 +50,7 @@
       <input type="range" id="steer" min="-42" max="42" value="-24" aria-label="Rudder, port to starboard">
       <span id="length"></span>
     </div>
-    <div class="advice"><p id="hint"></p><p id="announce" role="status" aria-live="polite" hidden></p></div>
+    <div class="advice"><p id="hint"></p><p id="announce" role="status" aria-live="polite" hidden></p><p id="inspect" hidden></p></div>
     <div class="history">
       <button id="example" title="Load an example pass" aria-label="Load example"><span data-art="stars"></span><span>Example</span></button>
       <button id="clear" title="Clear the four orders" aria-label="Clear orders" data-art="sweep"></button>

@@ -4,8 +4,8 @@ import { chart } from '../sea-duel/chart.js';
 import { soundSwitch } from '../sea-duel/sound.js';
 import { start, plot } from './battle.js';
 import { STEER, steerTo } from './navigation.js';
-import { fittings, initial, hand, patch, pick, put, swap, blank } from './cards.js';
-import { build, get, impacts, movePins, movieState, renderPlan, setCamera } from './hud.js';
+import { fittings, initial, hand, patch, choose, put, swap, blank } from './cards.js';
+import { build, compare, get, impacts, movePins, movieState, renderPlan, setCamera } from './hud.js';
 import { sceneOptions } from './water.js';
 import { frameAt, sequence, sounds } from './playback.js';
 import { sheets } from './panels.js';
@@ -19,6 +19,7 @@ const sea=get('sea');
 let canvas=get('water'),view;
 let state=start(),order=initial(),rig=fittings(),focus=0;
 let p,movie=null,instant=null;
+let previewPlan=null,previewTimer;
 const history=[];
 let last=performance.now(),clock=0,frame=0,notice=0;
 let waterline=false,follow=true;
@@ -63,6 +64,7 @@ function toast(message) {
 }
 const available=()=>!movie && !state.outcome && !get('dialog').open;
 function plan() {
+  clearPeek();
   p=state.outcome?history.at(-1):plot(state,order,rig);
   p.focus=focus;
   get('movie').hidden=true;
@@ -79,16 +81,32 @@ function assign(next,index) {
 }
 function face(id,half,drop) {
   if(!available()) return;
-  const item=pick(id,half);
-  const before=order.slots.findIndex(x=>x?.card===id);
-  if(drop===undefined && before>=0 && order.slots[before].id===item.id) {
-    assign(put(order,before,null),before);
-    return;
+  const change=choose(order,focus,id,half,drop);
+  assign(change.order,change.focus);
+}
+function clearPeek() {
+  clearTimeout(previewTimer);
+  if(previewPlan) {
+    previewPlan=null;
+    compare(null);
+    redraw();
   }
-  const index=drop??(before>=0?before:focus);
-  const next=put(order,index,item);
-  const empty=[1,2,3].map(n=>(index+n)%4).find(i=>!next.slots[i]);
-  assign(next,empty??index);
+}
+function peek(button,delay,drop) {
+  clearPeek();
+  if(!button || !available()) return;
+  const show=()=>{
+    if(!available()) return;
+    const change=choose(order,focus,button.dataset.card,+button.dataset.face,drop);
+    if(change.remove) return;
+    const trial=plot(state,change.order,rig);
+    trial.focus=change.index;
+    previewPlan={...p,trial};
+    compare(trial);
+    redraw();
+  };
+  if(delay) previewTimer=setTimeout(show,delay);
+  else show();
 }
 function repair(id) {
   if(!available() || !p.events[3].faults.includes(id)) return;
@@ -152,6 +170,7 @@ function finish() {
 }
 function play(replay=false) {
   if(movie) return;
+  clearPeek();
   const pass=replay?history.at(-1):p;
   if(!pass || pass.reason || !replay && state.outcome) return;
   p=pass;
@@ -188,7 +207,7 @@ function draw(now) {
   const phase=movie?'sailing':state.outcome?'over':'plot';
   const deck=depth(now);
   const t=instant?.beat.t??(state.outcome?1:0);
-  view.draw({time:reduced.matches?0:clock,p,phase,t,deck,beat:instant?.beat,exchange:instant?.exchange,reduced:reduced.matches});
+  view.draw({time:reduced.matches?0:clock,p:previewPlan??p,phase,t,deck,beat:instant?.beat,exchange:instant?.exchange,reduced:reduced.matches});
   movePins(view,p,phase!=='plot'||deck>.2);
   impacts(view,p,instant);
   if(!view.flat && !reduced.matches || movie && !movie.paused || !get('announce').hidden) redraw();
@@ -222,10 +241,21 @@ get('stations').onclick=e=>{
   const el=e.target.closest('[data-station]');
   if(el) repair(el.dataset.station);
 };
+get('repair').onclick=()=>repair(get('repair').dataset.fault);
 get('hand').onclick=e=>{
   const el=e.target.closest('[data-card]');
   if(el) face(el.dataset.card,+el.dataset.face);
 };
+get('hand').onpointerover=e=>{
+  const el=e.target.closest('[data-card]');
+  if(el && e.pointerType==='mouse' && !e.buttons && !el.contains(e.relatedTarget)) peek(el,110);
+};
+get('hand').onpointerout=e=>{
+  const el=e.target.closest('[data-card]');
+  if(el && !e.buttons && !el.contains(e.relatedTarget)) clearPeek();
+};
+get('hand').onfocusin=e=>{if(e.target.matches(':focus-visible')) peek(e.target,90);};
+get('hand').onfocusout=clearPeek;
 get('bells').onclick=e=>{
   const del=e.target.closest('[data-remove]'),b=e.target.closest('[data-slot]');
   if(del) assign(put(order,+del.dataset.remove,null),+del.dataset.remove);
@@ -236,6 +266,7 @@ get('pins').onclick=e=>{
   if(el) assign(order,+el.dataset.bell);
 };
 gestures({
+  peek,clearPeek,
   available,charted:()=>!waterline && depth(performance.now())<.1,
   steer(x,y){
     const rect=canvas.getBoundingClientRect();

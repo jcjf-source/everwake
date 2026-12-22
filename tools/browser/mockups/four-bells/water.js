@@ -1,13 +1,8 @@
 import { clamp, DEG, distance, helm, samples, step } from '../sea-duel/courses.js';
 import { arrow, circle, line, route, silhouette, swath } from '../sea-duel/ink.js';
-import { aim } from './navigation.js';
+import { outfit } from './stations.js';
 
 const GOLD='#ffda80',SKY='#8cfce9',RED='#ff795f',PAPER='#fff6da';
-
-export function gunTest(p,i,weapon) {
-  const e=p.events[i];
-  return aim(e.at,e.target,weapon,p.kit[weapon],e.before);
-}
 
 function bearingLine(c,shot,fan) {
   const {arc,target,hits,range}=shot;
@@ -36,11 +31,16 @@ export function paintCourse(c,p,running) {
     arrow(c,p.sail((i+.57)/4),PAPER,5.8);
   }
   if(!running) {
-    const focus=p.focus??0;
-    const e=p.events[focus];
-    const last=p.shots.at(-1);
-    const active=p.preview?gunTest(p,focus,p.preview):e.shot||last?.shot;
-    for(const ev of p.events) {
+    const preview=p.trial??p;
+    const e=preview.events[preview.focus];
+    const active=e.shot||preview.shots.at(-1)?.shot;
+    const changed=distance(p.end,preview.end)>1;
+    if(changed) {
+      route(c,preview.sail,SKY,2.16,[4,3],.94);
+      arrow(c,preview.end,SKY,9);
+      silhouette(c,preview.end,SKY);
+    }
+    for(const ev of preview.events) {
       circle(c,ev.at,6.5,GOLD,1.35);
       circle(c,ev.target,3.1,RED,1.2);
       if(ev.shot && ev.shot!==active) bearingLine(c,ev.shot,false);
@@ -55,7 +55,7 @@ export function paintCourse(c,p,running) {
       circle(c,e.target,15,RED,1.32,[3,3]);
       circle(c,e.at,14,GOLD,1.15,[3,3]);
     }
-    if(p.collision!==null) circle(c,p.sail(p.collision),26,RED,3,[4,3]);
+    if(preview.collision!==null) circle(c,preview.sail(preview.collision),26,RED,3,[4,3]);
   }
   c.restore();
 }
@@ -100,4 +100,4 @@ export function fit(box,w,h) {
   return {x:box.x,z,far,fov,tilt};
 }
 
-export const sceneOptions={bounds,paintCourse,fit};
+export const sceneOptions={bounds,paintCourse,fit,outfit};

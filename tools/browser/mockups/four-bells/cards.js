@@ -107,3 +107,15 @@ export function swap(o,a,b) {
   [slots[a],slots[b]]=[slots[b],slots[a]];
   return {...o,slots};
 }
+
+// A tap on the opposite half switches the existing bell in place.
+// An explicit drop can move the card to another bell instead.
+export function choose(order,focus,card,face,drop) {
+  const item=pick(card,face);
+  const old=order.slots.findIndex(e=>e?.card===card);
+  const remove=drop===undefined && old>=0 && order.slots[old].id===item.id;
+  const index=drop??(old>=0?old:focus);
+  const next=put(order,index,remove?null:item);
+  const empty=[1,2,3].map(n=>(index+n)%4).find(i=>!next.slots[i]);
+  return {order:next,index,focus:remove?index:empty??index,remove};
+}

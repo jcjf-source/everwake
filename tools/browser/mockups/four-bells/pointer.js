@@ -5,6 +5,7 @@ export function gestures(actions) {
   const host=document.getElementById('game');
   let drag=null,block=false;
   function cleanup() {
+    actions.clearPeek();
     drag?.ghost?.remove();
     drag?.target?.classList.remove('drop');
     host.classList.remove('dragging');
@@ -17,6 +18,7 @@ export function gestures(actions) {
     const steer=actions.charted() && (e.target.id==='water' || e.target.closest('[data-bell="3"]'));
     const source=e.target.closest('.filled [data-slot],[data-card]');
     if(!steer && !source) return;
+    if(source?.dataset.card && e.pointerType==='touch') actions.peek(source,240);
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,steer,source,started:false};
   });
   host.addEventListener('pointermove',e=>{
@@ -25,6 +27,7 @@ export function gestures(actions) {
     if(!drag.started) {
       if(Math.hypot(x-drag.x,y-drag.y)<6) return;
       host.setPointerCapture(drag.id);
+      actions.clearPeek();
       drag.started=block=true;
       if(!drag.steer) {
         const ghost=document.createElement('div');
@@ -37,9 +40,14 @@ export function gestures(actions) {
     }
     if(drag.steer) {actions.steer(x,y);return;}
     drag.ghost.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-125%)';
-    drag.target?.classList.remove('drop');
-    drag.target=document.elementFromPoint(x,y)?.closest('[data-index],[data-bell]');
-    drag.target?.classList.add('drop');
+    const dest=document.elementFromPoint(x,y)?.closest('[data-index],[data-bell]');
+    if(dest!==drag.target) {
+      drag.target?.classList.remove('drop');
+      drag.target=dest;
+      dest?.classList.add('drop');
+      if(dest && drag.source.dataset.card) actions.peek(drag.source,0,+(dest.dataset.index??dest.dataset.bell));
+      else actions.clearPeek();
+    }
   });
   host.addEventListener('pointerup',e=>{
     if(!drag || drag.id!==e.pointerId) return;
@@ -53,7 +61,11 @@ export function gestures(actions) {
     cleanup();
   });
   host.addEventListener('pointercancel',cleanup);
-  host.addEventListener('lostpointercapture',cleanup);
+  host.addEventListener('lostpointercapture',e=>{
+    // A finger implicitly captures the child it touched. Moving capture
+    // up to the board bubbles a loss from that child during the drag.
+    if(e.target===host && e.pointerId===drag?.id) cleanup();
+  });
   host.addEventListener('click',e=>{
     if(block && e.detail) {block=false;e.stopPropagation();e.preventDefault();}
   },true);

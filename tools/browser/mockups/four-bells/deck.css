@@ -504,3 +504,32 @@ dialog::backdrop{background:#0a0611b9;backdrop-filter:blur(4px)}
   #commit{min-height:33px;padding-block:.22rem}
   .advice{font-size:.72rem}
 }
+
+.advice:has(#inspect:not([hidden])) :is(#hint,#announce){display:none}
+#inspect{color:#e0fff6}
+#inspect b,.card-title i{font:680 .68rem var(--label);letter-spacing:.07em;color:var(--sea);text-transform:uppercase}
+#inspect b{margin-right:.38rem}
+.slot.peek .bell{border:1px solid var(--sea);box-shadow:0 0 10px #87ebd42e,inset 0 0 0 2px #1d1a20}
+.card-title i{font-style:normal;color:var(--tone);margin-left:auto}
+.card-title i+small{margin-left:.21rem}
+@media(max-width:1150px){
+  .card-title i{display:none}
+  .card-title i+small{margin-left:auto}
+}
+@media(min-width:761px) and (max-height:430px){
+  #game{grid-template-rows:auto minmax(179px,1fr) auto}
+}
+
+#repair{position:absolute;top:0;left:0;background:#2e171af2;color:#ffb699;gap:.42em;padding:.44em .62em;font-size:.88rem;border:1px solid #d57c52;z-index:1;box-shadow:0 2px 9px #100b12c7;white-space:nowrap}
+#repair b{display:flex;gap:.13em;align-items:center;color:var(--gilt);font-weight:640}
+#repair b svg{width:1em;height:1em}
+#repair::after{position:absolute;content:"";width:42px;height:1px;left:100%;background:linear-gradient(90deg,#f39a6b,#ffba7c7a);pointer-events:none}
+#repair.right::after{left:auto;right:100%;transform:rotate(180deg)}
+#pins[hidden]+#repair,[data-phase=movie] #repair{display:none}
+@media(max-width:760px){
+  #repair{font-size:.76rem;padding:.43em .49em;gap:.29em}
+  #repair::after{width:17px}
+}
+@media(max-height:400px){
+  #repair{display:none}
+}

@@ -1,4 +1,4 @@
-import { clamp } from '../sea-duel/courses.js';
+import { clamp, step } from '../sea-duel/courses.js';
 
 const LEG=1.15, LINGER=.58, FLIGHT=.41, SALVO=.45;
 const ease=f=>{const t=clamp(f,0,1);return t*t*(3-2*t);};
@@ -38,11 +38,13 @@ export function frameAt(p,seq,elapsed) {
   const impact=shot-FLIGHT,salvo=elapsed-seq.salvo,strike=elapsed-seq.strike,breach=elapsed-seq.breach;
   const breached=p.breach && breach>=0;
   const landed=!!volley && impact>=0;
-  const exchange={...p,shot:volley?.shot??{arc:{label:''}},
+  const offset=p.damage==='helm'?-21:p.damage==='bow'?22:0;
+  const exchange={...p,end:offset?step(p.end,p.end.h,offset):p.end,shot:volley?.shot??{arc:{label:''}},
     order:{weapon:volley?.id||'brace'},dealt:volley?.dealt||0};
   const sink=volley?.sunk?ease(impact/1.32):0;
   const founder=p.next.hp===0?ease((p.hurt>=p.state.hp+p.heal?strike:breach)/1.04):0;
-  const beat={t:clamp(t/4,0,1),index,elapsed,shot,impact,salvo,strike,breach,sink,founder,
+  const age=index===-1?-1:elapsed-seq.bells[index];
+  const beat={t:clamp(t/4,0,1),index,age,elapsed,shot,impact,salvo,strike,breach,sink,founder,
     done:elapsed>=seq.duration,landed,struck:strike>=0,breached};
   return {beat,exchange,volley};
 }

@@ -18,6 +18,7 @@ export function sheets(actions) {
       <p>Sink the Red Corsair. Both ships sail together once you give the order. Take as long as you need to plan.</p>
       <h3>One card, two uses</h3>
       <p>Choose a bell, then tap the first half of a card for a job or the second half to manoeuvre. It goes to the selected bell. Only one half can be played. Drag orders to swap bells, or press the same card again to return it.</p>
+      <p>Hover a card or hold it under your finger to preview a choice. A dashed turquoise course shows where that manoeuvre would take you. Drag away from the bells to cancel.</p>
       <p>The number beside ${art('sailor')} is the crew cost. A, B, C and D can each work once per turn. Empty bells coast for free. After each pass you keep the two weapon cards and draw three new cards.</p>
       <h3>Steer the gold course</h3>
       <p>Drag the wheel on the water or set your rudder. A manoeuvre bends the course during its bell. Sail changes last to the end of the pass. The red dashes show the enemy’s committed route. Both ships keep their final headings.</p>

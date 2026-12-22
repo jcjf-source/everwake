@@ -8,7 +8,7 @@ Run `npm start` and open [Four Bells](http://localhost:8080/tools/browser/mockup
 
 Click **Example** for a plotted opening, then **Sail four bells** to watch it unfold. You can switch between High and Waterline during playback, replay an exchange, or rewind to change orders.
 
-Each card can pay for one of two actions. Pick either half for the selected bell or drag it onto a bell on the water. Swap two orders by dragging. Select an assigned half again to return it to your hand. Empty bells coast. The player and the corsair both carry their headings into the next pass.
+Each card gives you a choice of two actions. Hover a half or hold it under your finger to compare the outcome. A dashed turquoise line shows a proposed change of course. Pick either half for the selected bell or drag it onto a bell on the water. Swap two orders by dragging. Select an assigned half again to return it to your hand. Empty bells coast. Both ships carry their headings into the next pass.
 
 | Starting plan | Rudder | Orders in bell order | Deal | Take | Final Wake |
 | --- | --- | --- | ---: | ---: | ---: |
@@ -27,4 +27,4 @@ Each card can pay for one of two actions. Pick either half for the selected bell
 - At 100 Wake the sea strikes for 9 and Wake resets to 28. A harpoon sheds 9 Wake.
 - Each pass refreshes four sailors and deals three support cards alongside your two fitted weapons. **Guide** shows the next draw and keyboard controls.
 
-Run `node --test tests/fourBells.test.js tests/seaDuel.test.js` for the battle, geometry and playback checks.
+Run `node --test tests/fourBells.test.js tests/seaDuel.test.js` for the battle, geometry and playback checks. Run `node tools/browser/check-four-bells.mjs` for a browser playthrough, including a touch drag and a rewind from the outcome. Add `--offline` to build and test the standalone file with the network disabled, or `--flat` for the fallback on machines without WebGL 2.
