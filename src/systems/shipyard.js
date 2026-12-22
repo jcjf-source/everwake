@@ -9,7 +9,7 @@ export function commission(w) {
   const s = {
     version:1, at:mooring(w,'harbour'), shore:'harbour', hullId:0, fleet:[0], parts:['oak','barb','mist'],
     slots:['oak','mist'], ranks:Object.fromEntries(Object.keys(SYSTEMS).map(id=>[id,0])),
-    mate:'bryn', trained:0, priorPorts:0, recruits:[],
+    mate:'bryn', trained:0, priorPorts:0, recruits:[], launch:0,
     bell:0, dive:null, pearls:0, etched:[],
     banner:null, honours:[], sworn:[],
     refits:HULLS.map(()=>0), hullWins:HULLS.map(()=>0),

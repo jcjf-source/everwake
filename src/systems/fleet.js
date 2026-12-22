@@ -305,7 +305,7 @@ function finishSite(game,t) {
     }
   } else {
     s.note=t.name+' taken. '+prize(s,4+sea)+'.';
-    heal(game.player,6+(fitted(s,'doctor') ? 8 : 0));
+    heal(game.player,6+(fitted(s,'doctor') ? 8 : 0)+(s.launch>=4?5:0));
   }
 }
 
@@ -325,6 +325,7 @@ function challenge(game,t) {
   if (!t.foes.length) { finishSite(game,t); return []; }
   s.raid=t.id;
   s.mate??='bryn';
+  s.launch??=0;
   const hosts=hexesInRange(game.player.position,3).filter(h=>!hexEquals(h,game.player.position)
     && game.world.tileAt(h)?.island===s.shore && game.world.isWalkable(h))
     .sort((a,b)=>hexDistance(a,t.at)-hexDistance(b,t.at));
@@ -387,7 +388,8 @@ export function fleetApply(game,a) {
     const carry={
       recruits:Object.keys(OFFICERS).filter(k=>recruited(s,k)),
       priorPorts:(s.priorPorts??0)+s.sites.filter(k=>k.endsWith('.3')).length,
-      mate:s.mate??'bryn', trained:s.trained??0,
+      mate:s.mate??'bryn', trained:s.trained??0, launch:s.launch??0,
+      ...(s.party?{party:s.party}:{}),
       bell:s.bell??0, etched:s.etched??[], pearls:s.pearls??0,
       banner:s.banner??null, honours:s.honours??[],
       refits:s.refits??HULLS.map(()=>0), hullWins:s.hullWins??HULLS.map(()=>0),
@@ -431,7 +433,7 @@ export function fleetApply(game,a) {
         s.note='Fresh water and a quiet anchorage. Recover up to 12 hull.';
       }
     } else engageAt(game,m);
-  } else if (/^(mate|hone|cut)\./.test(id)) crewCommand(game,id);
+  } else if (id==='launch' || /^(mate|hone|cut|party)\./.test(id)) crewCommand(game,id);
   else if (id!=='commission') refit(s,id);
   if (!s.battle && !s.raid && !s.dive && !['sail','sailStep','course'].includes(id)) record(s);
   return {events};

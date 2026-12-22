@@ -1,5 +1,6 @@
 import { sworn } from './banners.js';
 import { oathAt } from './islandStories.js';
+import { launchDrills, launchRules } from './launch.js';
 
 /** A first mate goes ashore with the landing party. Every mate brings a
  * naval specialty and modifies ordinary Everwake battle rules. */
@@ -19,19 +20,21 @@ export const recruited = (s,id) => !OFFICERS[id].port || s.season>0 && s.recruit
   || s.sites.includes(OFFICERS[id].port+'.3');
 const outposts = s => (s.priorPorts??0)+s.sites.filter(k=>k.endsWith('.3')).length;
 export const renown = s => Math.min(6,Math.floor((s.kills+outposts(s)*2)/15));
-export const drills = s => outposts(s) + Math.floor(s.kills/4) - (s.trained??0);
+export const drills = s => outposts(s) + Math.floor(s.kills/4) - (s.trained??0) - launchDrills(s);
+// A save made mid-battle before launches existed finishes with its original rules.
+export const landingRank = s => s.raid && s.launch==null ? renown(s) : Math.min(renown(s),1+(s.launch??0));
 
 /** The long voyage starts at the pass with an ordinary traveller's deck.
  * Experienced landing parties bring supplies even far from home. */
 export function landingRules(s) {
-  const level=renown(s);
+  const level=landingRank(s);
   const rules={
     startWard:3+level, guardPlus:Math.min(4,level), blockPlus:Math.floor((level+1)/2),
     glowStart:Math.min(2,level), attackBurn:level, firstQuick:Number(level>=2),
     startFocus:Math.floor(level/2), draw:Number(level>=3), attackExpose:Number(level>=4),
   };
-  for(const [key,n] of Object.entries(OFFICERS[mate(s)].rules)) {
-    rules[key]=n===true ? true : (rules[key]??0)+n;
+  for(const perks of [OFFICERS[mate(s)].rules,launchRules(s)]) {
+    for(const [key,n] of Object.entries(perks)) rules[key]=n===true ? true : (rules[key]??0)+n;
   }
   if (sworn(s)) Object.assign(rules,oathAt(s.shore).rules);
   return rules;

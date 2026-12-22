@@ -3,7 +3,8 @@ import { landPath, seaPath, port, cleared } from '../world/seaChart.js';
 import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
 import { PARTS, hullOf, knots } from '../data/shipyard.js';
 import { diveList, showDive } from './dive.js';
-import { OFFICERS, officerAt, drills, mate, renown, landingRules } from '../data/company.js';
+import { OFFICERS, officerAt, drills, mate, renown, landingRules, landingRank } from '../data/company.js';
+import { launchPage, launchButton } from './launch.js';
 import { deckSize } from '../systems/deck.js';
 import { fleetOrders, siteOrders, objective, atYard, progressIn, moored, contacts as nearby } from '../systems/fleet.js';
 import { FOES } from '../systems/naval.js';
@@ -171,10 +172,12 @@ export function fleetPanel(dialog,options,show) {
       case 'ports': return targets();
       case 'legends': return legendBook(game,tale);
       case 'dives': return diveList(game,menu,buttons);
+      case 'launch': return launchPage(s,menu);
       case 'crew': {
         const rank=renown(s), perks=landingRules(s);
         return `<h3>Company · Rank ${rank}/6</h3>
-          <p>Every port secured and battle won at sea builds experience. Rank benefits all landing parties.</p>
+          <p>Every port and naval win builds experience. The launch can bring rank ${landingRank(s)} ashore.</p>
+          ${launchButton(s)}
           <p>Start with ${perks.startWard} Ward · Guard +${perks.guardPlus} · Block +${perks.blockPlus} · Glow +${perks.glowStart} · Basic attack Burn ${perks.attackBurn}</p>
           <div class="fleet-grid">${tab('hone','Hone cards · '+drills(s))}${tab('cut','Cut cards')}</div>
           <div class="sea-title">Ship banners · ${s.honours?.length??0} oaths kept</div>
@@ -215,7 +218,7 @@ export function fleetPanel(dialog,options,show) {
           <div class="fleet-grid">${buttons(menu.filter(o=>['boss','cast','rest'].includes(o.id) || o.id==='refit'&&!o.disabled))}
           ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Upgrade ship')}</div>
           ${lastWatchPanel(s,true)}
-          ${stationsButton(s)}${lookoutButton(s,sighting())}
+          ${launchButton(s)}${stationsButton(s)}${lookoutButton(s,sighting())}
           ${s.chains?'<p>'+tab('escorts',s.convoy?'Next · '+portName(destination(s.convoy)):'Escort a convoy')+' '+tab('prows','Figureheads')+'</p>':''}
           ${s.prow!=null?'<p><b>'+FIGUREHEADS[s.prow][0]+'</b> · '+FIGUREHEADS[s.prow][1](s.carvings[s.prow])+'</p>':''}
           <div class="sea-title">First mate · ${OFFICERS[mate(s)].name}${s.banner!=null?' · '+BANNERS[s.banner].name:''}</div>
@@ -233,7 +236,7 @@ export function fleetPanel(dialog,options,show) {
       : landOnly ? {island:'Island',log:'Log'} :
       {deck:'Dock',...(s.shore==='harbour'?{}:{island:'Island'}),ships:'Hulls',systems:'Systems',locker:'Fittings',crew:'Crew',pilots:'Pilots',bounties:'Bounties',log:'Log'};
     const parent=mode==='progress'||mode==='lookout'?'log':yard && (mode==='stations'?'systems':
-      ['hone','cut','banners'].includes(mode)?'crew':['prows','escorts'].includes(mode)?'pilots':null);
+      ['hone','cut','banners','launch'].includes(mode)?'crew':['prows','escorts'].includes(mode)?'pilots':null);
     const prize=seaPrize(s);
     if (prize) tabs.prizes='Prizes · '+prize.count;
     tabs.legends='Legends';
@@ -400,8 +403,9 @@ export function fleetPanel(dialog,options,show) {
       map.centre();
     }
     if (game.battle || id==='land') { dialog.close();return true; }
-    options.sfx.play(id.startsWith('raise.')?'upgrade':'choose');
+    options.sfx.play(id.startsWith('raise.') || id==='launch'?'upgrade':'choose');
     show();
+    if (id==='launch' || id.startsWith('party.')) get('.launch-heading button')?.focus();
     return true;
   }
   return {render,click,close:map.close,reset(){

@@ -29,6 +29,7 @@ const seed=process.argv[2]??'everwake';
 const full=process.argv.includes('all');
 const overworld=process.argv.includes('--overworld');
 const harpoons=process.argv.includes('--harpoons');
+const party=process.argv.find(arg=>arg.startsWith('--party='))?.slice(8)??'shields';
 const stations=harpoons || process.argv.includes('--stations');
 const game=startAtHarbour(seed);
 const w=game.world;
@@ -55,6 +56,10 @@ function sample(name) {
 function yard() {
   const tryOrder=id=>{if(can(id)) command(id);};
   if (!process.argv.includes('untrained')) {
+    if (!process.argv.includes('--no-launch')) {
+      while(can('launch')) command('launch');
+      tryOrder('party.'+party);
+    }
     for (const key of ['slash','brace','lunge','guard','flurry','cinder','feint','overhead','warCry','momentum']) {
       if (!drills(s)) break;
       tryOrder('hone.'+key);
@@ -173,7 +178,7 @@ function raid(index) {
   if (!t.nearby) walk(t.at);
   command('site.'+index);
   if (process.argv.includes('trace') && game.battle) {
-    console.log(t.id,'hp',game.player.health,game.battle.enemies().map(e=>e.type+' '+e.health+' / '+e.attack).join(', '),'deck',game.battle.hand().length);
+    console.log(t.id,'hp',game.player.health,game.battle.enemies().map(e=>e.type+' '+e.health+' / '+e.attack).join(', '),'hand',game.battle.hand().length,'launch',s.launch,s.party??'shields','drills',drills(s));
   }
   if (game.battle) stats.fights++;
   for(let i=0;game.battle;i++) {
@@ -200,6 +205,17 @@ function secure(id) {
   const before=s.losses;
   for(let attempt=0;!cleared(s,id);attempt++) {
     if(attempt>=5) throw Error('Could not secure '+id+' with '+s.sites.filter(k=>k.startsWith(id+'.'))+' at '+game.player.health+' health');
+    // Don't retry an unchanged losing hand forever. A player can earn
+    // drills, reinforce the launch, or change party at a safe dock.
+    if(attempt && !process.argv.includes('untrained') && !process.argv.includes('--no-launch')) {
+      if(!s.shore) command('tow');
+      if(s.launch<=s.chains && s.launch<6 && !can('launch')) reinforce(2);
+      yard();
+      if(attempt>=2) {
+        const swap=['shields','lamps','hooks'].filter(k=>k!==party)[(attempt-2)%2];
+        if(can('party.'+swap)) command('party.'+swap);
+      }
+    }
     arrive(id);
     if (s.shore!==id) continue;
     if (process.argv.includes('oaths') && !attempt) swear();
@@ -407,5 +423,5 @@ try {
 } finally {
   console.log(JSON.stringify({seed,full,overworld,victories:s.victories,...stats,miles:s.miles,wins:s.kills,sites:s.sites.length,losses:s.losses,
     contracts:s.contracts,chains:s.chains,bank:s.bank,oaths:s.honours.length,hull:s.hullId,refits:s.refits,
-    escorts:s.delivered,carvings:s.carvings,ranks:s.ranks,slots:s.slots,stations:watchOf(s),marks:s.taken.length}));
+    launch:s.launch,party:s.party??'shields',drills:drills(s),escorts:s.delivered,carvings:s.carvings,ranks:s.ranks,slots:s.slots,stations:watchOf(s),marks:s.taken.length}));
 }

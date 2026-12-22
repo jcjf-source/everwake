@@ -14,6 +14,7 @@ import { convoyFits } from './convoys.js';
 import { playtimeFits } from './voyageTime.js';
 import { stationsFit } from './stations.js';
 import { lastWatchFits } from './lastWatch.js';
+import { PARTIES, launchLimit } from '../data/launch.js';
 
 const list = (a,ok,max=1000) => Array.isArray(a) && a.length<=max && a.every(ok) && new Set(a).size===a.length;
 const text = x => typeof x==='string' && x.length<800;
@@ -99,6 +100,8 @@ export function fleetFits(s,w,pos) {
       || s.parts.some(id=>PARTS[id].sea>s.chains)
       || Object.keys(SYSTEMS).some(k=>s.ranks[k]>s.chains+2))) return false;
   const officer=id=>text(id) && Object.hasOwn(OFFICERS,id);
+  if (s.launch!==undefined && !isInt(s.launch,0,launchLimit(s))) return false;
+  if (s.party!==undefined && (!s.launch || !text(s.party) || !Object.hasOwn(PARTIES,s.party))) return false;
   if (!isInt(s.priorPorts??0,0,s.season*42) || !isInt(s.trained??0) || drills(s)<0
     || !list(s.recruits??[],officer) || !officer(mate(s)) || !recruited(s,mate(s))) return false;
   if (s.bounty!==null && !w.chart.marks.some(m=>m.id===s.bounty && m.type==='hunt' && !s.taken.includes(m.id))) return false;
