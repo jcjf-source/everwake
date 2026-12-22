@@ -5,6 +5,15 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The blood sea
+
+- In the [Drowned Reach playtest](expansion1/PLAYTEST.md), open **Waterline** to follow the hull through the swell. Choose **Steer** to tap a wave, a tower or the compass. Try **Astern** in a squall. **Abyss** gives a closer look at the three pillars under the eclipse.
+- The seven ships and their opponents now have distinct silhouettes, rigging and lighting. Surf, guns and rigging respond to sea conditions. A wounded creature dives through the waves and the largest rises in four stages.
+- Scout a blockade before committing. Ride a breaker with the bow, interrupt a manoeuvre with a harpoon, smash armour with a broadside or muffle the guns before a falling chain rings. **Guide → Sea fight** lets you rehearse steering and bracing against the current threat.
+- Inspect the next upgrade on the ship you own. Train station techniques, fit an active hand alongside passive equipment and lift one unique fitting from each sea. Each convoy delivery lights a beacon that shelters future crossings.
+- Prepare a launch, first mate and landing party for tougher island battles. Twelve new sentries and six captains fight with distinct patterns. After a defeat, the last watch shows what broke and how to get back to the lost cargo.
+- Each guardian victory snaps a chain at the pillar it bound. Find the last chain scene and the first morning in **Log**. After the final victory the eye quiets for the rest of the tide.
+
 ### The Wake hits harder
 
 - Enemies deal 1 more damage once the Wake is Restless, and 3 more from Surging (before: 1 more from Surging, nothing at Restless), so staying out late costs more. The lines told as each band begins say so. A fight saved before the change goes on at the new strength. The Stair-warden's own rise is unchanged.

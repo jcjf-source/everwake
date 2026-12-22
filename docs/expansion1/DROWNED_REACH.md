@@ -2,7 +2,13 @@
 
 **Expansion design and implementation plan · Draft 1**
 
-**Current branch build** · The [campaign playtest guide](PLAYTEST.md) covers the rules and controls on `expansion-1`. Sail directly on the overworld. The grid stays hidden at sea and reappears when you walk ashore. The local campaign uses six regional chains, a fitting locker and seven hull classes. The public game still stops at the overlook. The design below retains the original targets for comparison.
+**Current branch build · 22 December 2026**
+
+The [campaign playtest guide](PLAYTEST.md) covers the playable rules, benchmark results and save samples on `expansion-1`. The public game still stops at the overlook. The numbered design below retains the original targets for comparison.
+
+The local campaign has 42 destinations beyond Lantern Isle. The blood sea extends from the cliff to the final hunt. Two chains tether each pillar. The first two regional guardians hold Salt, the next two hold Storm and the last two hold Bone. Each victory breaks the corresponding cable. The final encounter changes the weather in the eye and reveals the stair.
+
+Both sailing cameras use the same hidden grid. Hexes are visible on foot. Ship growth comes from seven hulls, refits, eight shared systems, six station techniques, 40 fittings, eight first mates, banners and figureheads. A six-tier boarding launch carries the expedition deck and one of three parties to shore. The [upgrade trials](PLAYTEST.md#testing-upgrade-pressure) cover the six regional captains as well as naval opponents.
 
 The Stair-warden kneels. Beyond the stair, the wanderer follows a tunnel to a cliff overlooking a vast ocean. A ruined lighthouse stands above the harbour. Far below, something larger than a ship moves beneath the waves.
 
@@ -36,7 +42,7 @@ Explore the abandoned cottages, gather timber near the quay and wade out along t
 
 ### Campaign playtest
 
-Choose **Set sail** near the quay. Tap nearby water to move or tap **Gull Rock** on the compass and choose **Sail**. Tap a new heading while under way, switch to **Run quiet** to slip past patrols, or tap the boat to stop. **Ship** opens the waterline view. **Chart** lets you plan a longer passage. Win a blockade, go ashore and walk to sites on the same map. Return to your vessel and **Cast off**.
+Choose **Set sail** near the quay. Tap nearby water to move or tap **Gull Rock** on the compass and choose **Sail**. Tap a new heading while under way, switch to **Run quiet** to slip past patrols, or tap the boat to stop. **Waterline → Steer** plots a course from the waves or the dial. **Ship** opens deck orders. **Chart** lets you plan a longer passage. Win a blockade, go ashore and walk to sites on the same map. Return to your vessel and **Cast off**.
 
 Secure four outposts and the fortress in each sea. Defeat its guardian at the fortress dock to open the next sea. See the [campaign guide](PLAYTEST.md) for refitting, convoys and mid-campaign saves.
 
