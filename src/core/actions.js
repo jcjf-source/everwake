@@ -51,6 +51,7 @@ import { bandSpawns } from '../systems/bands.js';
 import { checkDropCard, dropCard, checkSwapCard, swapCard } from '../systems/pouch.js';
 import { checkChoose, chooseOption, checkPick, pickReward, sceneEvent } from '../systems/sites.js';
 import { STAIR_LANDINGS } from '../data/events/pass.js';
+import { checkHarbour, checkPass, crossStair } from '../systems/zoneTravel.js';
 import { checkSlotRelic, slotRelic } from '../systems/relics.js';
 import { checkProbe, probe } from '../systems/anomalies.js';
 import { checkSearch, searchLead, checkRecover, recoverRemains } from '../systems/leads.js';
@@ -66,6 +67,12 @@ import { checkWinch, turnWinch } from '../systems/mechanisms.js';
 const isHex = (h) => !!h && Number.isInteger(h.q) && Number.isInteger(h.r);
 
 export const ACTIONS = Object.freeze({
+  fleet: Object.freeze({
+    cost: 0,
+    keepsSpare: true,
+    validate: (game,a) => game.world.shipping?.fleetCheck(game,a) ? {ok:true} : {ok:false,reason:'noOption'},
+    apply: (game,a) => game.world.shipping.fleetApply(game,a),
+  }),
   /** Listen at the centre of a wonder, haul a chain, or sound a bell. */
   wonder: Object.freeze({
     cost: 1,
@@ -382,6 +389,9 @@ export const ACTIONS = Object.freeze({
       game.scene.landing = (game.scene.landing ?? 0) + 1;
     },
   }),
+  /** Only the overlook leads out. Anywhere on the sheltered island leads back. */
+  enterHarbour: Object.freeze({ cost: 0, scene: true, validate: checkHarbour, apply: crossStair }),
+  backToPass: Object.freeze({ cost: 0, keepsSpare: true, validate: checkPass, apply: crossStair }),
   /**
    * Take choice `choice` of the reward pick in front of the player (W04,
    * systems/sites.js), or nothing (`choice: null`):
@@ -444,6 +454,7 @@ export function validateAction(game, action) {
   // Between expeditions (after a return or a defeat) nothing happens in the
   // world until the player sets out again (core/game.js setOut).
   if (game.expedition && game.expedition.status !== 'active') return { ok: false, reason: 'noExpedition' };
+  if (game.ship && (!game.ship.shore || game.ship.battle) && action.type!=='fleet') return { ok:false,reason:'atSea' };
   // While a battle is running (G08) only battle actions are taken.
   if (game.battle && !def.battle) return { ok: false, reason: 'inBattle' };
   // While a site's scene is up (W03) only its options are taken.

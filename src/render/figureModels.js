@@ -28,6 +28,7 @@ import { carvedNodes } from './carvedNodes.js';
 import { carvedRuinStone } from './carvedRuinStone.js';
 import { carvedDressings } from './carvedDressings.js';
 import { carvedWonders } from './carvedWonders.js';
+import { carvedCoast } from './carvedCoast.js';
 
 /**
  * Blender-authored glTF 2.0 figure models (tools/blender/build_models.py ->
@@ -1845,13 +1846,14 @@ const BUILDERS = Object.freeze({
 const CARVE_KIT = Object.freeze({ part, C, ico, box, cyl, cone, octa, torus });
 const ROOM_MODELS = carvedRooms(CARVE_KIT);
 const WONDER_MODELS = carvedWonders(CARVE_KIT);
-const CARVED = Object.freeze({ ...carvedSites(CARVE_KIT), ...WONDER_MODELS, ...ROOM_MODELS, ...carvedNodes(CARVE_KIT), ...carvedRuinStone(CARVE_KIT), ...carvedDressings(CARVE_KIT) });
+const COAST_MODELS = carvedCoast(CARVE_KIT);
+const CARVED = Object.freeze({ ...carvedSites(CARVE_KIT), ...WONDER_MODELS, ...COAST_MODELS, ...ROOM_MODELS, ...carvedNodes(CARVE_KIT), ...carvedRuinStone(CARVE_KIT), ...carvedDressings(CARVE_KIT) });
 export const CARVED_KEYS = Object.freeze(Object.keys(CARVED));
 
 /** The keys of what is drawn inside a cave or a ruin: the old builders', and the new pieces carved for a ruin's inside. */
 export const INTERIOR_MODEL_KEYS = Object.freeze([...new Set([...INTERIOR_BUILT, ...Object.keys(ROOM_MODELS), ...Object.keys(carvedRuinStone(CARVE_KIT)), ...Object.keys(carvedDressings(CARVE_KIT))])]);
 
-export const MODEL_KEYS = Object.freeze([...Object.keys(BUILDERS), ...Object.keys(WONDER_MODELS), 'remains', ...Object.keys(STAND_INS), ...LANDMARK_KEYS]);
+export const MODEL_KEYS = Object.freeze([...Object.keys(BUILDERS), ...Object.keys(WONDER_MODELS), ...Object.keys(COAST_MODELS), 'remains', ...Object.keys(STAND_INS), ...LANDMARK_KEYS]);
 /** A table by model key, with each stand-in (modelStandIns.js) given what the model drawn for it has. */
 const withStandIns = (table) => Object.freeze({ ...Object.fromEntries(Object.entries(STAND_INS).filter(([, as]) => as in table).map(([key, as]) => [key, table[as]])), ...table });
 
@@ -1888,6 +1890,7 @@ export const MODEL_SCALE = withStandIns({
  * its middle (rad/s) while `hover` dips each side through the water in turn.
  */
 export const MODEL_IDLE = withStandIns({
+  'coast:skiff': { breath: 0, hover: 0.018 },
   player: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`, and the figure shader's life at rest)
   wolf: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`)
   hound: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`)
@@ -1914,12 +1917,17 @@ export const MODEL_IDLE = withStandIns({
   fishShoalC: { breath: 0, hover: 0.013, spin: 0.65 },
 });
 
+/** Models with a file of their own, loaded only where they are needed (the Reach's: render/skiffModel.js). They stand in place of the built ones. */
+const SUPPLIED = new Map();
+export function supplyModel(key, build) { SUPPLIED.set(key, build); }
+
 /**
  * Builds the geometry of model `key`: one of MODEL_KEYS, or the player in a
  * look of its own, `player:<cloak>:<lantern>` (render/wandererLook.js wandererColours),
  * or the stonework of a particular keeper (`gate:` and `hall:`, keeperModels.js).
  */
 export function buildModel(asked) {
+  if (SUPPLIED.has(asked)) return SUPPLIED.get(asked)();
   if (asked.startsWith('gate:') || asked.startsWith('hall:')) return keeperArchitecture(asked);
   const key = standIn(asked);
   if (key.startsWith('player:')) {

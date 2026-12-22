@@ -20,6 +20,7 @@ import { hexCorners, hexEquals } from '../world/hex.js';
 import { hexToScreen } from './gridView.js';
 import { tileFill } from './terrainStyle.js';
 import { drawTerrainDetails, drawSanctuary } from './terrainArt.js';
+import { drawCoastFeatures, depthWash } from './coastArt.js';
 import { drawStepRim, drawRoute, drawNoWayMarker, drawPlayer } from './entityArt.js';
 import { tokenPoint } from './motion.js';
 import { FOG, canSee } from '../world/mapMemory.js';
@@ -131,11 +132,17 @@ export function drawGrid(ctx, frame, known = null) {
   known ??= fog ? cells.filter((h) => fog.stateAt(h) !== FOG.UNKNOWN) : cells;
   const tiles = known.map(tileAt);
   const buckets = new Map();
+  const water=frame.boat ? depthWash(ctx,width,height,size) : null;
   for (const t of tiles) {
     const fill = tileFill(t);
+    if (water && t.sea) {
+      water.add(hexToScreen(view,t),fill);
+      continue;
+    }
     const same = buckets.get(fill);
     if (same) same.push(t); else buckets.set(fill, [t]);
   }
+  water?.draw();
   ctx.lineWidth = 1;
   ctx.strokeStyle = 'rgba(10,14,12,0.16)';
   for (const [fill, same] of buckets) {
@@ -152,7 +159,8 @@ export function drawGrid(ctx, frame, known = null) {
   drawTerrainDetails(ctx, view, tiles);
 
   const showSanctuary = sanctuary && (!fog || canSee(fog, { at: sanctuary, kind: 'landmark' }));
-  if (showSanctuary && isOnScreen(view, sanctuary, width, height)) drawSanctuary(ctx, view, sanctuary);
+  if (frame.harbour) drawCoastFeatures(ctx, view, tiles, frame.boat);
+  else if (showSanctuary && isOnScreen(view, sanctuary, width, height)) drawSanctuary(ctx, view, sanctuary);
 
   // Resource nodes are landmarks: drawn once their hex is mapped (under the
   // remembered veil when out of sight).
@@ -179,11 +187,12 @@ export function drawGrid(ctx, frame, known = null) {
   // Remembered terrain: one batched veil over every remembered hex.
   if (fog) {
     ctx.beginPath();
+    const seaOff=water ? cornerOffsets(size+.5) : null;
     let any = false;
     for (const h of known) {
       if (fog.stateAt(h) !== FOG.REMEMBERED) continue;
       const c = hexToScreen(view, h);
-      addHexPathFast(ctx, c.x, c.y, off, false);
+      addHexPathFast(ctx, c.x, c.y, water && tileAt(h).sea ? seaOff : off, false);
       any = true;
     }
     if (any) {
@@ -191,7 +200,8 @@ export function drawGrid(ctx, frame, known = null) {
       ctx.fill();
     }
     // (Under ground, `frame.inside`, the unknown is the dark itself: no banks of cloud lie along it.)
-    if (!frame.inside && known.length < cells.length) drawFogEdge(ctx, view, cells, fog.stateAt, { knownCells: known });
+    if (!frame.inside && known.length < cells.length) drawFogEdge(ctx, view, cells, fog.stateAt,
+      { knownCells: known, atSea: !!frame.boat, showAbyss: !!frame.harbour && !!frame.boat });
   }
 
   // W05: sites sighted from afar, pinned in the fog over unknown ground.

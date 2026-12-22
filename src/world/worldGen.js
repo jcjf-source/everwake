@@ -20,6 +20,7 @@
  *      with no water neighbour (a clipped stub) reverts to its ground.
  */
 import { createRng } from '../core/rng.js';
+import { FIRST_LAND } from '../data/zones.js';
 import { createNoise2D, fbm } from './noise.js';
 import { DIRECTIONS } from './hex.js';
 
@@ -32,7 +33,7 @@ export const GENERATOR_VERSION = 6; // 6: two of the keeps lie behind a lake and
  * and river courses are about this much wider and a region takes a while to
  * cross. The fine detail that softens band edges is left as it was.
  */
-export const REGION_SCALE = 1.5;
+export const REGION_SCALE = FIRST_LAND.regionScale;
 const S = REGION_SCALE;
 
 // Thresholds (elevation is roughly 0..1).

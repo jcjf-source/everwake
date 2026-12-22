@@ -1,5 +1,6 @@
 /** Two of the three keeps lie behind a lake and mountains (world/keepMoats.js), and older saves fit the change (systems/saveMoats.js). */
 import { test } from 'node:test';
+import { singleWorldSave } from './helpers/saves.js';
 import assert from 'node:assert/strict';
 import { createWorld, floodWalkable } from '../src/world/world.js';
 import { keeperSites } from '../src/world/enemyPlacement.js';
@@ -30,7 +31,7 @@ const reaches = (w, keep, open) => {
 };
 const withTool = (w, ...terrains) => (h) => w.isWalkable(h) || (!w.isRim(h) && terrains.includes(w.tileAt(h)?.terrain));
 /** A save of `game` as terrain 5 made it. */
-const before = (game) => { const d = copy(serializeGame(game, { savedAt: 'x' })); d.world.versions.terrain = 5; return d; };
+const before = (game) => { const d = singleWorldSave(copy(serializeGame(game, { savedAt: 'x' }))); d.world.versions.terrain = 5; return d; };
 const moatOf = (w, tool) => w.moats.find((m) => m.tool === tool);
 
 test('the first keep is open; one of the others takes the Raft and one the Picks, and neither takes both', () => {
@@ -111,10 +112,10 @@ test('a save from before loads in place: the map, the expedition and everything 
   assert.equal(g.memory.knownCount >= game.memory.knownCount, true);
   assert.deepEqual(g.player.position, inside);
   assert.equal(g.enemies.list.find((e) => e.id === fallen.id).health, 0);
-  for (const h of [g.enemies.list.find((e) => e.id === beast[0]).position, g.progress.leads[0].at, g.progress.remains[0].at]) {
+  for (const h of [g.enemies.list.find((e) => e.id === beast[0]).position, g.zoneProgress.leads[0].at, g.zoneProgress.remains[0].at]) {
     assert.ok(w.isWalkable(h) && !w.moatAt(h));
   }
-  assert.ok(hexDistance(g.progress.leads[0].at, g.progress.leads[0].centre) < LEAD.radius);
+  assert.ok(hexDistance(g.zoneProgress.leads[0].at, g.zoneProgress.leads[0].centre) < LEAD.radius);
   assert.equal(g.changes.gatheredCount, 0);
   const again = restoreGame(copy(serializeGame(g)), opts);
   assert.ok(again.ok, again.error);
@@ -129,7 +130,7 @@ test('a lead with no open ground in its circle moves with its circle, done or no
     const r = restoreGame(data, opts);
     assert.ok(r.ok, r.error);
     assert.equal(r.carried, undefined);
-    const [lead] = r.game.progress.leads;
+    const [lead] = r.game.zoneProgress.leads;
     assert.ok(reaches(w, lead.at, w.isWalkable) && !w.moatAt(lead.at));
     assert.ok(hexDistance(lead.at, lead.centre) < LEAD.radius);
   }

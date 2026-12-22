@@ -1,0 +1,148 @@
+/** Static features for the long campaign. Only the preview registers this map. */
+import { hashInts } from '../core/rng.js';
+import { ARCHIPELAGO, REGIONS, SEAS, regionOf, flagship } from '../data/archipelago.js';
+import { createReachWorld } from './reach.js';
+import { hexDistance, hexKey, hexesInRange, hexRing, hexEquals } from './hex.js';
+import { findPath } from './pathfinding.js';
+import { LEGENDS, revealed, legendId } from '../data/legends.js';
+import { STORIES } from '../data/islandStories.js';
+import { COMPANIES } from '../data/enemies/shoreTypes.js';
+import { squallAt, weatherStep, patrolRange, indexBeacons } from './seaWeather.js';
+import { CONVOYS } from '../data/convoys.js';
+import { rangeOf } from '../data/shipyard.js';
+
+export const port = (world,id) => world.islands.find(i=>i.id===id);
+export const mooring = (world,id) => port(world,id).landing.water;
+export const cleared = (s,id) => id==='harbour' || s.sites.includes(id+'.3');
+export const unlocked = (s,id) => regionOf(id)<=s.chains;
+export const near = (a,b) => hexDistance(a,b)<=1;
+
+/** Sentinels teach one half of a captain's pattern at a time. At the
+ * stronghold, a mixed watch can combine those moves in the same turn. */
+export function shoreWatch(id,index,roll) {
+  if (!index) return [];
+  const sea=regionOf(id), port=REGIONS[sea].indexOf(id);
+  const [one,two,chief]=COMPANIES[sea];
+  const lead=port%2?two.id:one.id;
+  const back=port%2?one.id:two.id;
+  const wild=SEAS[sea].land;
+  const beast=wild[roll%wild.length];
+  if (index===1) return [port%3===2 || flagship(id)?back:beast];
+  if (index===2) return [lead];
+  if (flagship(id)) return [chief.id];
+  if (sea===0 || sea===1 && port<3) return [back];
+  return port%3===2?[lead,back]:[back,beast];
+}
+
+function shoreSites(w,p) {
+  const beach = p.landing.land;
+  const cells = hexesInRange(p.centre,14).filter(h=>w.tileAt(h)?.island===p.id && w.isWalkable(h));
+  const chosen = [beach];
+  // Separate discoveries even on the little islands. Leave the beach free.
+  return STORIES[p.id].names.map((name,index)=>{
+    const score = h => Math.min(...chosen.map(t=>hexDistance(h,t)))*16
+      + hashInts(w.seedNumber,h.q,h.r,index)%15;
+    const at = cells.reduce((a,b)=>score(a)>=score(b) ? a : b);
+    chosen.push(at);
+    const roll = hashInts(w.seedNumber,at.q,at.r,index);
+    const foes=shoreWatch(p.id,index,roll);
+    return { id:p.id+'.'+index, index, name, at, foes };
+  });
+}
+
+export function chartWorld(seed,radius) {
+  const w = createReachWorld(seed,radius,ARCHIPELAGO);
+  const sites = {}, marks = [], occupied = new Set();
+  const add = m => { marks.push(m); occupied.add(hexKey(m.at)); };
+  for (const p of w.islands) {
+    if (p.id==='harbour') continue;
+    const sea = regionOf(p.id);
+    const zone = SEAS[sea];
+    const berth = p.landing.water;
+    sites[p.id] = shoreSites(w,p);
+    const species = i => zone.foes[hashInts(w.seedNumber,p.centre.q,p.centre.r,i)%zone.foes.length];
+    add({ id:p.id, port:p.id, at:berth, type:'guard', sea, kind:species(0) });
+    for (let i=1;i<=4;i++) {
+      const choices = hexRing(p.centre,10+i).filter(h=>w.isSailable(h)
+        && !occupied.has(hexKey(h)) && w.islands.every(other=>hexDistance(other.landing.water,h)>3));
+      if (!choices.length) continue;
+      const at = choices[hashInts(w.seedNumber,berth.q,berth.r,i)%choices.length];
+      add({id:p.id+'-'+i,at,port:p.id,sea,type:i<=2 ? 'hunt' : i===3 ? 'wreck':'spring',kind:species(i)});
+    }
+  }
+  const eye = hexRing({q:0,r:0},14).find(h=>w.isSailable(h) && !occupied.has(hexKey(h)));
+  add({id:'abyss',at:eye,sea:6,type:'abyss',kind:'leviathan'});
+  LEGENDS.forEach(({kind},sea)=>{
+    const end=port(w,REGIONS[sea].at(-1));
+    const choices=hexRing(end.centre,17).filter(h=>w.isSailable(h) && !occupied.has(hexKey(h))
+      && w.islands.every(p=>hexDistance(p.landing.water,h)>2));
+    const at=choices[hashInts(w.seedNumber,sea,37)%choices.length];
+    add({id:legendId(sea),sea,at,type:'legend',kind});
+  });
+  // Soundings come last so adding a dive cannot displace an old patrol.
+  for (const p of w.islands.filter(p=>p.id!=='harbour')) {
+    const radius=ARCHIPELAGO.find(t=>t.id===p.id).extent+5;
+    const choices=hexRing(p.centre,radius).filter(h=>w.isSailable(h) && !occupied.has(hexKey(h))
+      && w.islands.every(other=>hexDistance(other.landing.water,h)>2));
+    const at=choices[hashInts(w.seedNumber,p.centre.q,p.centre.r,731)%choices.length];
+    add({id:'dive-'+p.id,at,port:p.id,sea:regionOf(p.id),type:'dive'});
+  }
+  return { ...w, chart:{ sites, marks, beacons:indexBeacons(w.islands,CONVOYS) } };
+}
+
+export function seaPath(w,s,dest) {
+  if (!dest || !Number.isInteger(dest.q) || !Number.isInteger(dest.r) || !w.isSailable(dest)) return null;
+  if (!s.quiet) return findPath(s.at,dest,{costOf:h=>w.isSailable(h) ? 1 : Infinity}).path ?? null;
+  const risk=new Set();
+  for (const m of availableMarks(w,s)) if (m.type==='hunt' || m.type==='guard') {
+    for (const at of hexesInRange(m.at,m.type==='hunt'?patrolRange(s,s.wake):0)) risk.add(hexKey(at));
+  }
+  return findPath(s.at,dest,{costOf:h=>{
+    if (!w.isSailable(h)) return Infinity;
+    return 1+(risk.has(hexKey(h))?80:0)+(squallAt(w,h,s.miles,s)?1:0);
+  }}).path??null;
+}
+
+/** The actual portion of the course that an order can cover. Never
+ * sail past a mooring or contact that the chart says will interrupt. */
+export function nextLeg(w,s,path,limit=rangeOf(s)) {
+  if (!path?.length) return [];
+  const threats=availableMarks(w,s).filter(m=>m.type==='guard'||m.type==='hunt');
+  const steps=[];
+  let wake=s.wake;
+  for(const at of path.slice(1,1+limit)) {
+    const i=steps.length+1;
+    const weather=weatherStep(w,s,at,s.miles+i,wake);
+    wake=weather.wake;
+    const contact=threats.find(m=>m.type==='guard' && hexDistance(at,m.at)===0)
+      ?? threats.find(m=>m.type==='hunt' && hexDistance(at,m.at)<=patrolRange(s,wake));
+    const stop=w.islands.find(p=>hexDistance(p.landing.water,at)===0);
+    const chase=!s.finished && !weather.beacon && !stop && wake>=70 && s.crossing+i>=18;
+    steps.push({at,...weather,contact,stop,chase});
+    if(contact || stop || chase) break;
+  }
+  return steps;
+}
+
+/** Match the inspection and the encounter. Until the player gets there,
+ * use the site itself as the approach, as the Walk button does. */
+export function shoreLineup(game,site) {
+  const at=near(game.player.position,site.at)?game.player.position:site.at;
+  const hosts=hexesInRange(at,3).filter(h=>!hexEquals(h,at)
+    && game.world.tileAt(h)?.island===game.ship.shore && game.world.isWalkable(h))
+    .sort((a,b)=>hexDistance(a,site.at)-hexDistance(b,site.at));
+  return site.foes.map((type,i)=>({type,home:hosts[i],transient:true}));
+}
+
+export function landPath(game,dest) {
+  const id = game.ship.shore;
+  return findPath(game.player.position,dest,{costOf:h=>game.world.tileAt(h)?.island===id
+    && game.world.isWalkable(h) ? 1 : Infinity}).path ?? null;
+}
+
+export function availableMarks(w,s) {
+  return w.chart.marks.filter(m=>m.sea<=s.chains && !s.taken.includes(m.id)
+    && (m.type!=='legend' || revealed(s,m.sea))
+    && (m.type!=='dive' || s.sites.includes(m.port+'.0'))
+    && !(m.type==='guard' && flagship(m.id) && REGIONS[m.sea].filter(id=>cleared(s,id)).length<4));
+}

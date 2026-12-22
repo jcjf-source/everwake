@@ -330,7 +330,7 @@ test('set aside: allowed at camp, attuned waystone, sanctuary or keep; capped at
   // Move to unattuned waystone: still locked; once attuned: unlocked.
   game.player.position = hex(6, 0);
   assert.equal(asidePlace(game), null);
-  game.progress.attuned = [hex(6, 0)];
+  game.zoneProgress.attuned = [hex(6, 0)];
   assert.equal(asidePlace(game)?.kind, 'waystone');
 
   // Move to camp: unlocked. Add a technique so offer-lean vs in-play builds can be checked.

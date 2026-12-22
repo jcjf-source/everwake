@@ -33,12 +33,12 @@ test('the expedition bot walks to a wonder it has heard, plays it by its answer,
 
 test('songs: a road song only with a voice to spare beyond one kept for a fight; never indoors or without a voice', () => {
   const g = createGame(world);
-  g.progress.wonders = [at('emberwood').id];
+  g.zoneProgress.wonders = [at('emberwood').id];
   assert.deepEqual(songChoice(g, { type: 'move' }, { mode: 'home', pathLength: 12 }), { type: 'sing', country: 'emberwood', recall: false });
   assert.equal(songChoice(g, { type: 'move' }, { mode: 'home', pathLength: 4 }), null, 'a short way home needs no song');
   assert.equal(songChoice(g, { type: 'move' }, { mode: 'explore', pathLength: 12 }), null);
   // With a fight song known and one voice, the voice is kept for a fight.
-  g.progress.wonders = [at('emberwood').id, at('ashlands').id];
+  g.zoneProgress.wonders = [at('emberwood').id, at('ashlands').id];
   const two = songChoice(g, { type: 'move' }, { mode: 'home', pathLength: 12 });
   assert.deepEqual(two, { type: 'sing', country: 'emberwood', recall: false }, 'a deep song gives a second voice: one to spare');
   g.expedition.songs = { spent: 1 };

@@ -1,0 +1,79 @@
+import { landPath, port } from '../world/seaChart.js';
+import { SEAS, regionOf, portName } from '../data/archipelago.js';
+import { BANNERS, sworn } from '../data/banners.js';
+import { PARTIES, skillCount } from '../data/launch.js';
+import { OFFICERS, mate, landingRules } from '../data/company.js';
+import { STORIES, oathAt } from '../data/islandStories.js';
+import { moored } from '../systems/fleet.js';
+import { prepareParty } from '../systems/landing.js';
+
+export function islandSight(foe) {
+  const {site,d,captain,guard,count,next,prev}=foe;
+  const cycle=(target,move)=>`<button data-guard="${target}" data-step="${move}"
+    aria-label="${move===1?'Next':'Previous'} defender">${move===1?'›':'‹'}</button>`;
+  return `<div class="shore-guard">
+    <small>${captain?'Captain':site.name} · ${guard} / ${count}</small>
+    <h2 aria-live="polite">${d.name}</h2>
+    ${count===1?'':cycle(prev,-1)+cycle(next,1)}
+    <div class="shore-summary">
+      <b>${foe.health} health　·　${foe.attack} attack　·　${d.defense} armour</b>
+      <p>${d.behaviour}</p>
+    </div></div>`;
+}
+
+function partySheet(s,foe,dock,menu,open) {
+  const {d}=foe;
+  const p=prepareParty(s,foe),officer=OFFICERS[mate(s)];
+  const roles=Object.entries(PARTIES).map(([key,role])=>{
+    const order=menu.find(o=>o.id==='party.'+key);
+    const isCurrent=role.name===p.party;
+    const change=order && !isCurrent?`<button data-order="${order.id}">Send ${role.name.toLowerCase()}</button>`:'';
+    return `<article><b>${role.name}${isCurrent?' · Ashore':''}</b>
+      <ul>${role.skills.slice(0,skillCount(s)).map(([text])=>'<li>'+text+'</li>').join('')}</ul>${change}</article>`;
+  }).join('');
+  const perks=landingRules(s);
+  return `<div class="shore-company">
+    <div><strong>${p.party}</strong><small>Launch ${p.tier} · Rank ${p.rank}</small></div>
+    ${p.advice?`<p class="${p.low?'unready':''}">${p.advice}</p>`:''}
+    <details class="shore-tactics" ${open?'open':''}>
+      <summary>${p.tier && dock?'Tactics & change party':'Tactics & landing party'}</summary>
+      <h4>${foe.site.name} · ${d.name}</h4>
+      <p class="compact-tip">${d.behaviour}</p>
+      ${d.staged?'<p>'+d.staged.join(' → ')+'</p>':''}
+      ${d.trait?.about?`<p><b>${d.trait.name}</b> · ${d.trait.about}</p>`:''}
+      ${d.unbowed?`<p>Unbowed · At most ${d.unbowed} damage per round.${d.unbowedRage?' Hitting the limit gives it +'+d.unbowedRage+' Rage.':''} Block cannot carry over.</p>`:''}
+      <h4>${officer.name} · ${officer.trade}</h4>
+      <p>${officer.rules.keepBlock && d.unbowed?'The captain prevents her crew keeping Block.':officer.land} Open with ${perks.startWard} Ward. Guard +${perks.guardPlus} · Block +${perks.blockPlus} · Glow +${perks.glowStart}.</p>
+      ${p.tier?`<p>${dock?'Change hands here. Your first mate stays.':'Walk back to the ship to change parties.'}</p>${roles}`:
+        '<p>Fit the launch at a secure dock for 12 silver and one drill. Choose a shield crew, boarding hooks or lamp divers.</p>'}
+    </details>
+  </div>`;
+}
+
+export function islandPage(game,mission,foe,menu,buttons,open) {
+  const {ship:s,world:w,player}=game;
+  const dock=moored(game),story=STORIES[s.shore];
+  const offered=menu.find(o=>o.id==='swear');
+  const untested=!mission.some(t=>t.done);
+  const region=regionOf(s.shore);
+  const oath=story?`<p><b>Oath · ${story.oath}.</b> ${oathAt(s.shore).text}. Secure this island for ${25+region*5} bonus silver and an honour for ${BANNERS[region].name}.</p>`:'';
+  const spots=mission.map(t=>{
+    if (t.index===0 && offered) return '';
+    const steps=t.nearby || t.needs || t.done ? 0 : landPath(game,t.at)?.length-1;
+    const label=t.done?'Secured':t.needs?'Locked':t.nearby?t.index?'Fight':'Search':'Walk · '+steps;
+    const action=t.nearby?'data-order="site.'+t.index+'"':'data-walk="'+t.index+'"';
+    return `<button ${action} ${t.done||t.needs?'disabled':''} ${foe?.site===t?'class="shore-subject"':''}>
+      <small>${label}</small><strong>${t.index?t.index+' · ':''}${t.name}</strong><small>${t.hint}</small></button>`;
+  }).join('');
+  return `<div class="shore-plans">
+    <small>${SEAS[region].name} · ${dock?'At the ship':'Inland'} · ${player.health}/${player.maxHealth} health</small>
+    <h3>${portName(s.shore)}</h3>
+    ${foe?partySheet(s,foe,dock,menu,open):''}
+    ${sworn(s)?oath+buttons(menu.filter(o=>o.id==='withdraw')):untested&&story?
+      (offered?oath+'<div class="fleet-grid">'+buttons([{id:'site.0',label:'Take supplies',hint:'Kit, health and dive chart'},{...offered,label:'Swear oath',hint:'Harder battles and dive chart'}])+'</div>':
+      '<p>Visit '+story.names[0]+' before either sentry for supplies or a harder oath.</p>'):''}
+    <div class="fleet-grid">${spots}</div>
+    <div class="fleet-grid">${dock ? buttons(menu.filter(o=>['cast','boss','rest'].includes(o.id))) : '<button data-walk="dock">Walk back to ship</button>'}
+    <button data-close>Explore on foot</button></div>
+    <blockquote>${story?.line??port(w,s.shore).line}</blockquote></div>`;
+}

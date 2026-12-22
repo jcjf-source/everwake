@@ -1,0 +1,79 @@
+import { aboard, commands, initial, pick, put, shipCards } from './cards.js';
+import { OPENING } from './deck.js';
+import { plot } from './battle.js';
+import { angle, bearing, distance } from './geometry.js';
+
+// Show one pass using only cards on the table. Search a manoeuvre
+// and a shot, follow up on hits that start a chain, then add support.
+export function example(state,rig,planned=initial(),allowed=null) {
+  const {hand}=state.deck;
+  if(!allowed && !planned.keep && !planned.slots.some(Boolean) && state.sea==null && state.round===1 && OPENING.every(k=>hand.includes(k))) {
+    return {slots:[pick('pump'),pick('port'),pick('guns'),rig.drill?pick('brace'):null],keep:null};
+  }
+  const kit=commands(rig,state);
+  const here=slot=>slot?.card??slot?.ship;
+  const used=new Set([planned.keep,...planned.slots.map(here)]);
+  const cards=[...hand.map(pick),...shipCards(state).map(aboard)]
+    .filter(c=>!used.has(here(c)) && (!allowed || allowed(kit[c.id])));
+  const moves=cards.filter(c=>kit[c.id].station==='helm');
+  const shots=cards.filter(c=>kit[c.id].power);
+  const follow=new Map(shots.map(first=>{
+    const a=kit[first.id];
+    const next=shots.filter(second=>{
+      if(first===second) return false;
+      const b=kit[second.id];
+      return a.hit?.bonus || a.hit?.assist || a.silence && b.noise>0 || b.when==='struck' ||
+        b.when==='bowHit' && a.station==='bow' || b.when==='fired' && a.station==='guns';
+    });
+    return [first,next];
+  }));
+  const repairs=cards.filter(c=>kit[c.id].fix).sort((a,b)=>kit[b.id].heal-kit[a.id].heal);
+  const fix=state.faults.length?repairs[0]:null;
+  let best=null,score=-Infinity;
+  function tryPlan(order) {
+    const p=plot(state,order,rig);
+    if(!p || p.reason || p.shots.some(e=>!e.shot.hits)) return;
+    const enemy=p.next.enemy;
+    const gap=Math.abs(distance(p.end,enemy)-165);
+    const off=Math.abs(angle(bearing(p.end,enemy)-p.end.h));
+    const value=(p.sunk?80:0)+(p.dealt-p.growth)*2-p.taken*1.2+p.heal*.6-p.used*.4-
+      (p.next.outcome==='lost'?120:0)-(p.damage?3:0)-gap/28-off*2-p.next.faults.length*2;
+    if(value>score) {score=value;best=p;}
+    return p;
+  }
+  function lineUp(order) {
+    tryPlan(order);
+    for(const [i,slot] of order.slots.entries()) {
+      if(slot) continue;
+      for(const shot of shots) {
+        const pass=put(order,i,shot);
+        const first=tryPlan(pass);
+        if(!first || first.sunk) continue;
+        for(const next of follow.get(shot)) {
+          for(let j=i+1;j<pass.slots.length;j++) if(!pass.slots[j]) tryPlan(put(pass,j,next));
+        }
+      }
+    }
+  }
+  const free=planned.slots.indexOf(null);
+  const bases=[planned];
+  if(fix && free>=0) bases.push(put(planned,free,fix));
+  for(const base of bases) {
+    lineUp(base);
+    for(const [i,slot] of base.slots.entries()) {
+      if(slot) continue;
+      for(const move of moves) lineUp(put(base,i,move));
+    }
+  }
+  if(!best) return planned;
+  for(const card of cards) {
+    const cmd=kit[card.id];
+    if(cmd.station && !cmd.extra || best.used+cmd.cost>best.hands.length || best.order.slots.includes(card)) continue;
+    const base=best.order;
+    for(const [i,slot] of base.slots.entries()) {
+      if(!slot) tryPlan(put(base,i,card));
+    }
+  }
+  const bank=shots.find(item=>item.card)??cards.find(item=>kit[item.id].bonus);
+  return !planned.keep && !best.dealt && bank?.card && !best.order.slots.includes(bank)?{...best.order,keep:bank.card}:best.order;
+}

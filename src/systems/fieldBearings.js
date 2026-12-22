@@ -1,7 +1,7 @@
 /**
  * Bearings on anomaly fields: a way to look for the sample a project needs.
  *
- *   game.progress.bearings = [{ kind, field, centre, found }]   (kept through death; absent until the first)
+ *   game.zoneProgress.bearings = [{ kind, field, centre, found }]   (kept through death; absent until the first)
  *
  * At the Workbench, between expeditions, BEARING.cost insight marks a
  * search circle of BEARING.radius on the map round the nearest field of a
@@ -32,7 +32,7 @@ const isSeen = (game, f) => game.memory.isKnown(f.heart) || game.memory.isSighte
 
 /** The bearings still to be followed: `[{ kind, field, centre, radius, found, heart }]` (`heart` null until found). */
 export function openBearings(game) {
-  return (game.progress?.bearings ?? []).flatMap((b) => {
+  return (game.zoneProgress?.bearings ?? []).flatMap((b) => {
     const f = fieldOf(game.world, b.field);
     if (!f || isSpent(game, f)) return [];
     return [{ kind: b.kind, field: b.field, centre: b.centre, radius: BEARING.radius, found: b.found, heart: b.found ? copy(f.heart) : null }];
@@ -80,16 +80,16 @@ export function takeBearing(game, kind) {
   const centre = copy(round[hashInts(((w.seedNumber ?? 0) ^ SALT) >>> 0, f.id, f.heart.q, f.heart.r) % round.length]);
   const found = isSeen(game, f);
   game.progress.insight -= BEARING.cost;
-  game.progress.bearings = [...(game.progress.bearings ?? []).filter((b) => b.kind !== kind), { kind, field: f.id, centre, found }];
+  game.zoneProgress.bearings = [...(game.zoneProgress.bearings ?? []).filter((b) => b.kind !== kind), { kind, field: f.id, centre, found }];
   return { ok: true, event: { type: 'bearingTaken', kind, at: found ? copy(f.heart) : copy(centre), found, cost: BEARING.cost } };
 }
 
 /** The turn's reaction (systems/battleFlow.js): a field a bearing points at has come into sight, and a walk stops there. */
 export function createBearingReaction() {
   return function bearings(game) {
-    if (game.expedition?.status !== 'active' || game.battle || !game.progress.bearings?.length) return undefined;
+    if (game.expedition?.status !== 'active' || game.battle || !game.zoneProgress.bearings?.length) return undefined;
     const events = [];
-    for (const b of game.progress.bearings) {
+    for (const b of game.zoneProgress.bearings) {
       const f = b.found ? null : fieldOf(game.world, b.field);
       if (!f || isSpent(game, f) || !isSeen(game, f)) continue;
       b.found = true;

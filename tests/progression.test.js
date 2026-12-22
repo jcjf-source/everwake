@@ -7,6 +7,7 @@
  * throws or lets an impossible game through.
  */
 import { test } from 'node:test';
+import { singleWorldSave } from './helpers/saves.js';
 import assert from 'node:assert/strict';
 import { giftOf } from '../src/data/wanderer.js';
 import { hexDistance, hexEquals, hexNeighbors, hexesInRange } from '../src/world/hex.js';
@@ -295,8 +296,19 @@ test('saves from every stage round-trip: under way, Restless, mid-battle, betwee
     assert.deepEqual(clone(serializeGame(r.game, { savedAt: 'x' })), data, `${name} saves again the same`);
   }
   assert.equal(STAGES.underWay.player.pouch.length, POUCH.capacity + 2, 'a pouch above POUCH.capacity is allowed with Bandolier');
-  assert.ok(STAGES.restless.enemies.transient.length >= 1);
+  assert.ok(STAGES.restless.zones.firstLand.enemies.transient.length >= 1);
   assert.ok(STAGES.midBattle.battle);
+});
+
+test('format 52 keeps the whole expedition at every stage, including an active fight', () => {
+  for (const [name, data] of Object.entries(STAGES)) {
+    const old = singleWorldSave(clone(data));
+    const r = restoreGame(old, opts);
+    assert.ok(r.ok, `${name}: ${r.error}`);
+    assert.equal(r.carried, undefined);
+    assert.deepEqual(serializeGame(r.game, { savedAt: r.savedAt }), data, name);
+    assert.deepEqual(old, singleWorldSave(data), 'input unchanged');
+  }
 });
 
 /** Restore `data` changed by `mutate`; it must be refused with an error matching `re`. */

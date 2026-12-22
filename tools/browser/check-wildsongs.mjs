@@ -70,7 +70,7 @@ async function shot(name) {
 async function save() {
   return s.ev(`(() => {
     const x = JSON.parse(localStorage.getItem(${JSON.stringify(SAVE_KEY)}));
-    return { turn: x.clock.turn, at: x.player.position, state: x.expedition.wonder, songs: x.expedition.songs, won: x.progress.wonders };
+    return { turn: x.clock.turn, at: x.zones[x.activeZone].position, state: x.expedition.wonder, songs: x.expedition.songs, won: x.zones[x.activeZone].progress.wonders };
   })()`);
 }
 async function advanced(turn) {
@@ -134,7 +134,7 @@ async function powers() {
   for (const to of path.slice(0, 8)) assert.ok(turns.perform(g, { type: 'move', to }).ok);
   for (const e of g.enemies.list) if (!e.site && hexDistance(e.position, g.player.position) < 12) g.enemies.kill(e);
   const known = SONG_COUNTRIES.map((c) => world.wonders.find((w) => w.country === c));
-  g.progress.wonders = known.map((w) => w.id);
+  g.zoneProgress.wonders = known.map((w) => w.id);
   for (const w of known) g.memory.reveal(w.at, 1);
   await s.openSave(SAVE_KEY, serializeGame(g), { url });
   await s.wait(motion ? 1300 : 450);
@@ -180,7 +180,7 @@ async function battle() {
   const turns = createTurnSystem();
   const pair = ['barrowdowns', 'ashlands'];
   const known = pair.flatMap((country) => world.wonders.filter((w) => w.country === country).slice(0, 2));
-  g.progress.wonders = known.map((w) => w.id);
+  g.zoneProgress.wonders = known.map((w) => w.id);
   for (const w of known) g.memory.reveal(w.at, 1);
   for (const country of pair) assert.ok(turns.perform(g, { type: 'sing', country }).ok);
   const foe = g.enemies.list.find((e) => !e.site && !e.pack && !e.elite && e.type === 'wolf');
@@ -204,7 +204,7 @@ async function battle() {
 function learnOthers(g, country) {
   for (const id of SONG_COUNTRIES.filter((c) => c !== country)) {
     const known = world.wonders.find((p) => p.country === id);
-    (g.progress.wonders ??= []).push(known.id);
+    (g.zoneProgress.wonders ??= []).push(known.id);
     g.memory.reveal(known.at, 1);
   }
 }
@@ -251,7 +251,7 @@ async function play(country) {
     addItem(g.player.inventory, 'food', 4);
   }
   if (second) {
-    g.progress.wonders = [group[0].id];
+    g.zoneProgress.wonders = [group[0].id];
     g.memory.reveal(group[0].at, 2);
     g.memory.markSighted(group[0].at);
   }
@@ -312,7 +312,7 @@ async function play(country) {
       }
     }
   }
-  assert.deepEqual(state.won, [...(g.progress.wonders ?? []), site.id]);
+  assert.deepEqual(state.won, [...(g.zoneProgress.wonders ?? []), site.id]);
   if (args.includes('--choir') && !second) {
     assert.ok(await s.ev("document.querySelector('#wonder').textContent.includes('3 voices per expedition')"));
   }

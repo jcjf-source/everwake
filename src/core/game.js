@@ -32,17 +32,14 @@
  * Simulation only (no DOM).
  */
 import { checkStartAt } from '../systems/waystones.js';
+import { createZoneState } from '../systems/zoneState.js';
 import { createPlayer } from '../entities/player.js';
-import { createMapMemory } from '../world/mapMemory.js';
 import { createClock, advanceClock } from './clock.js';
 import { validateAction } from './actions.js';
-import { createWorldChanges } from '../world/worldChanges.js';
-import { createJournal } from '../systems/journal.js';
 import { discoverIn, sightIn, knowPass, knowKeeps, sightLair } from '../systems/pois.js';
 import { enterCountry } from '../systems/lords.js';
 import { hearWonders, walkWonder, wonderAt } from '../systems/wonders.js';
 import { answered, spendSongStep } from '../systems/wildsongs.js';
-import { createEnemies } from '../systems/enemies.js';
 import { createProgress, insightFor } from '../systems/progression.js';
 import { questsIn } from '../systems/quests.js';
 import { collapseAfter } from '../systems/interior.js';
@@ -50,6 +47,8 @@ import { leaveSpare } from '../systems/pouch.js';
 import {
   createExpedition, recordTurn, beginExpedition, checkSetOut, sightRadiusOf, maxHealthOf,
 } from '../systems/expedition.js';
+
+export { createZoneState };
 
 /** The insight the expedition under way has earned so far (`{ total, wake, … }`), or null between expeditions. */
 const insightOf = (game) => (game.expedition?.status === 'active' ? insightFor(game.expedition.tally) : null);
@@ -65,15 +64,14 @@ export const LOG_LIMIT = 100;
  * active, at Wake 0.
  */
 export function createGame(world) {
-  const memory = createMapMemory(world.radius);
   const game = {
-    world, player: null, memory, changes: createWorldChanges(), journal: createJournal(), clock: createClock(), log: [],
-    enemies: createEnemies(world.enemySpawns ?? [], world), progress: createProgress(), expedition: null,
+    ...createZoneState(world),
+    seed: world.seed, player: null, clock: createClock(), log: [], progress: createProgress(), expedition: null,
     battle: null, scene: null,
     interior: null, // inside a cave or a ruin (systems/interior.js)
   };
   game.player = createPlayer(world.sanctuary, { maxHealth: maxHealthOf(game), background: game.progress.wanderer.background });
-  const newly = memory.observe(game.player.position, sightRadiusOf(game)).newly;
+  const newly = game.memory.observe(game.player.position, sightRadiusOf(game)).newly;
   markStanding(game);
   game.expedition = createExpedition(game, 1);
   enterCountry(game); // (the country it begins in is not news)
@@ -159,6 +157,7 @@ export function createTurnSystem({ reactions = [], onSave = null, sightRadius = 
       // (A found card waiting for room in the pouch is walked away from, unless the scene, the fight or the pack is what goes on.)
       if (!v.def.scene && !v.def.battle && !v.def.keepsSpare) leaveSpare(game);
       const applied = v.def.apply(game, action);
+      if (applied?.ok === false) return { action, ...applied };
       const events = applied?.events ? [...applied.events] : [];
       // A place coming down (systems/interior.js collapseAfter): it begins once a heart's scene is done, and a
       // turn spent inside while it falls is a step of it. Being caught by it stops a walk. (One who was defeated
@@ -172,7 +171,7 @@ export function createTurnSystem({ reactions = [], onSave = null, sightRadius = 
       if (v.def.cost > 0) turn = advanceClock(game.clock, v.def.cost).to;
 
       // 4. enemies and environment react (battle turns handle their own enemies)
-      if (v.def.cost > 0 && !v.def.battle) {
+      if (v.def.cost > 0 && !v.def.battle && !game.world.harbour) {
         for (const react of reactions) {
           if (inside && !react.inside) continue;
           const out = react(game, { action, turn, from, events });

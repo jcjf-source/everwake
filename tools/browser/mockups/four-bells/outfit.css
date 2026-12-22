@@ -1,0 +1,129 @@
+/* Match the edge colours used by the actual cards in the hand. */
+.from-hull{--source:#a1d5ff;--wash:#1e405866}
+.from-weapon{--source:#ffac7e;--wash:#73312252}
+.from-fitting{--source:#8be6d4;--wash:#17524f69}
+.from-signature{--source:#d8bcff}
+.from-legendary{--source:#ffbd72}
+#chooseGear{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:.36rem .96rem;
+  padding:.28rem 0;margin-top:.15rem;text-align:left}
+#chooseGear span{display:flex;gap:.4em;align-items:center}
+#chooseGear .hullPair{color:#b6dcfc}
+#chooseGear .gearNames{color:var(--gilt)}
+#chooseGear:hover{border-color:transparent;background:transparent;text-decoration:underline}
+#chooseGear svg{width:1.1rem;height:1.1rem}
+#library .dialog-top{position:relative}
+.benchTabs,#leadChoice{display:flex;gap:.33rem}
+.benchTabs{position:absolute;left:50%;transform:translateX(-50%)}
+.benchTabs button,#leadChoice button{border-color:#785341;background:#1c131b;color:var(--pale)}
+.benchTabs button[aria-pressed=true],#leadChoice button[aria-pressed=true]{
+  background:#553122;color:#ffe4bc;border-color:var(--gilt)}
+#sourceList{display:grid;gap:.23rem}
+#sourceList button{background:var(--wash);border-color:color-mix(in srgb,var(--source) 36%,transparent);
+  justify-content:space-between;color:var(--source);font-size:.81rem;padding:.33rem .45rem}
+#sourceList span,#orderLabel,.sourceHeading span,#openingList em{
+  font:640 .68rem var(--label);letter-spacing:.065em;text-transform:uppercase}
+#sourceList button:hover{border-color:var(--source)}
+#orderLabel{color:var(--gilt);margin:.74rem .3rem .2rem}
+#outfit{flex:1;min-height:0;overflow:auto;padding:1rem 1.24rem;scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
+#mounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.mount{min-width:0;padding:.88rem .93rem;background:linear-gradient(150deg,var(--wash),#100e16af 64%);
+  border:1px solid color-mix(in srgb,var(--source) 32%,transparent);border-radius:7px;position:relative}
+.sourceHeading,.openingTitle{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.sourceHeading small{font-size:.79rem;color:var(--source)}
+.sourceHeading span{color:var(--pale)}
+.sourceHeading{min-height:1.5rem}
+.sourceHeading [data-stock]{font-size:.82rem;line-height:1;color:var(--source);
+  text-decoration:underline;text-underline-offset:.15em;padding:.25rem .28rem}
+.sourceHeading [data-stock]:hover{border-color:var(--source);background:var(--wash)}
+#mounts h3{margin:.54rem 0 .69rem;font-size:1.44rem}
+.mountOptions,.vesselArt{height:clamp(52px,7.6dvh,68px);margin-bottom:.86rem}
+.vesselArt{display:flex;justify-content:space-between;align-items:center;gap:.44rem;background:radial-gradient(ellipse at bottom,#3665795c,transparent 78%);border-bottom:1px solid #a5d6ff52}
+.vesselArt span{font-size:.82rem;color:var(--source);white-space:nowrap}
+.vesselArt button{font:1.6rem/1 var(--serif);min-width:38px;min-height:38px;border-color:#58748c;color:var(--source);padding:.35rem .73rem}
+.vesselArt svg{height:100%;width:auto;flex:1 1 0;min-width:0;filter:drop-shadow(0 4px 4px #0504099c)}
+.mountOptions{display:grid;grid-template-columns:repeat(3,1fr);gap:.35rem}
+.mountOptions button{padding:.16rem;color:var(--pale);background:#140f18ad;flex-direction:column;
+  font-size:.86rem;line-height:1.06;border-color:#67484c;gap:.2rem}
+.mountOptions svg{width:1.55rem;height:1.55rem}
+.mountOptions button[aria-pressed=true],.mountOptions button:hover{
+  color:var(--source);background:var(--wash);border-color:var(--source)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.62rem;max-width:42dvh;margin:auto}
+.pair button{display:block;width:100%;border-radius:7px;padding:1px}
+.pair button:hover{border-color:var(--source);background:transparent}
+.mount p{margin-top:.72rem;font-size:.94rem;line-height:1.36;color:var(--pale)}
+.opening{margin:1rem 0 .69rem}
+#leadChoice button{padding:.32rem .75rem;font-size:.87rem}
+#openingList{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.54rem;margin-top:.54rem}
+#openingList button{display:grid;grid-template-columns:auto 1fr auto;background:#100b15aa;
+  padding:.57rem .7rem;text-align:left;gap:.56rem;line-height:1.15;
+  font-size:.96rem;border-color:#554044;border-left:2px solid var(--source,var(--edge))}
+#openingList svg{color:var(--source,var(--gilt));width:1.52rem;height:1.52rem}
+#openingList em{display:block;color:var(--source,var(--mist));margin-bottom:.26rem;font-size:.63rem}
+#openingList strong{color:var(--gilt)}
+#chooseOrders{display:flex;justify-content:space-between;width:100%;padding:.53rem .74rem;
+  border-color:#80593c;background:#3e29258a;text-align:left;font-size:.93rem}
+#chooseOrders b,#chooseOrders strong{font-weight:620;color:var(--gilt);white-space:nowrap}
+#chooseOrders span{font-weight:510;color:var(--pale)}
+#openingList button:hover,#chooseOrders:hover{border-color:var(--gilt);background:#4c302b}
+
+@media(max-width:1070px),(max-height:790px){
+  #outfit{padding:.73rem}
+  #mounts{gap:.54rem}
+  .mount{padding:.68rem}
+  #mounts h3{font-size:1.28rem;margin:.38rem 0 .54rem}
+  .mountOptions,.vesselArt{margin-bottom:.5rem}
+  .mountOptions button{font-size:.78rem}
+  .mount p{font-size:.85rem;margin-top:.41rem}
+  .opening{margin:.62rem 0}
+  .pair{max-width:39dvh;gap:.4rem}
+  #openingList{gap:.38rem;margin-top:.4rem}
+  #openingList button{padding:.45rem;gap:.35rem;font-size:.88rem}
+  #chooseOrders{font-size:.84rem}
+}
+@media(max-width:900px){
+  .benchTabs button{font-size:.87rem;padding-inline:.62rem}
+  .vesselArt button{padding-inline:.61rem}
+  .mountOptions svg{width:1.22rem;height:1.22rem}
+  #openingList svg{display:none}
+  #openingList button{grid-template-columns:minmax(0,1fr) auto}
+}
+@media(max-width:760px){
+  #library .dialog-top{flex-wrap:wrap;padding-bottom:.45rem}
+  .benchTabs{position:static;transform:none;order:4;width:100%}
+  .benchTabs button{flex:1;padding-block:.34rem}
+  #mounts{grid-template-columns:1fr}
+  .vesselArt button{min-width:44px;min-height:44px}
+  #library #outfit{padding:.56rem .67rem}
+  .pair{max-width:345px;gap:.57rem}
+  .mountOptions button{font-size:.85rem}
+  #openingList{grid-template-columns:1fr 1fr}
+  #chooseOrders{flex-wrap:wrap}
+  #chooseOrders span{order:3;width:100%}
+}
+@media(max-width:690px),(max-height:460px){
+  #sourceList,#orderLabel{display:none}
+}
+@media(max-height:460px) and (min-width:565px){
+  #library .dialog-top{flex-wrap:nowrap;gap:.2rem;padding-block:.22rem}
+  .benchTabs{order:0;width:auto;margin:auto}
+  #library .collection{margin-left:0}
+  #library .benchTabs button{flex:auto;font-size:.77rem}
+  #mounts{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #mounts h3{font-size:1.1rem}
+  .mountOptions button{font-size:.74rem}
+  .pair{max-width:none}
+  #openingList{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+
+.prizeMode{display:flex;gap:.55rem;margin-bottom:.66rem}
+.prizeMode button{border-color:var(--edge);padding:.56rem 1rem;font-size:.93rem}
+.prizeMode button[aria-pressed=true]{border-color:var(--gilt)}
+
+.dealtCard{min-width:0}
+.dealtCard small{display:block;text-align:center;font-size:.74rem;margin:.55rem 0 .1rem;color:var(--source,var(--pale))}
+
+#logbook .suppliedCount{text-align:center;font-size:.86rem;color:var(--pale);margin:.56rem auto 0}
+
+#cardGrid [data-design]{container-type:inline-size}
+#cardGrid [data-design] em{font-size:min(.67rem,7cqw);letter-spacing:.045em}
+@media(max-width:690px){#cardGrid [data-design] em{font-size:min(.6rem,7cqw)}}

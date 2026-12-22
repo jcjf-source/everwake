@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Everwake: the Lantern Skiff</title>
+<style>
+  html, body { margin: 0; background: #14313d; color: #e6ecee; font: 13px system-ui, sans-serif; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<!--
+  The Lantern Skiff as the game draws her close to (render/skiffStage.js), at rest or turning. Photograph it with
+  tools/browser/skiff-shot.mjs.
+    skiff.html?w=1200&turn=0&pitch=0.2&storm=0&region=0&fitted=1&t=1.4     (spin=1: turning, to look at by hand)
+-->
+<script type="module">
+import { skiffStage } from '../../src/render/skiffStage.js';
+const q = new URLSearchParams(location.search);
+const n = (k, or) => Number(q.get(k) ?? or);
+const ship = n('fitted', 0) ? { ranks: { guns: 2, point: 1, keel: 3, silks: 2 }, refits: { 0: 4 }, banner: 1, prow: 0, carvings: [3, 0, 0, 0, 0, 0] } : null;
+const page = document.createElement('canvas');
+const w = page.width = n('w', 1200);
+const stage = skiffStage();
+document.body.append(page);
+function shot(t, turn) {
+  const image = stage.draw({ width: w, t, ship, turn, pace: n('pace', .6), storm: n('storm', 0), dark: n('dark', 0), region: n('region', 0), pitch: n('pitch', .2), listing: n('listing', 0) });
+  if (page.height !== image.height) page.height = image.height;
+  const c = page.getContext('2d');
+  const g = c.createLinearGradient(0, 0, 0, page.height);
+  g.addColorStop(0, '#2b5468'); g.addColorStop(.62, '#d8a878'); g.addColorStop(.66, '#2d6069'); g.addColorStop(1, '#0b2a38');
+  c.fillStyle = g; c.fillRect(0, 0, w, page.height);
+  // `zoom` with `zx`, `zy` (0 to 1): a part of her, close to.
+  const z = n('zoom', 1);
+  c.drawImage(image, -n('zx', 0) * w * z, -n('zy', 0) * page.height * z, w * z, page.height * z);
+}
+if (n('spin', 0)) (function run(now) { shot(now / 1000, (1 - Math.cos(now / 3000)) / 2); requestAnimationFrame(run); })(0);
+else shot(n('t', 1.4), n('turn', 0));
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

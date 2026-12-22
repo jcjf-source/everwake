@@ -28,6 +28,9 @@
  * Nothing here reads the game: main.js says what the weather is.
  */
 
+import { SEA_BEDS, seaBed } from './seaBed.js';
+export { reachWeather } from './seaBed.js';
+
 /** Seconds for a bed to move most of the way to a new level. */
 const FADE = 1.4;
 /** Overall loudness, under the music and the battle sounds. */
@@ -64,7 +67,7 @@ const BED_KEYS = Object.freeze(['wash', 'patter', 'wind', 'drone', 'breath']);
 /** Each weather's beds: gains (0 to 1) and the cut-offs of the wash and the wind. */
 const WEATHER_BEDS = Object.freeze({
   clear: ZERO,
-  coast: Object.freeze({ ...ZERO, wash: .125, washCut: 1350, wind: .18, windCut: 565, whistle: .16 }),
+  ...Object.fromEntries(Object.entries(SEA_BEDS).map(([key,levels])=>[key,Object.freeze({...ZERO,...levels})])),
   fog: Object.freeze({ ...ZERO, wind: 0.07, windCut: 240 }),
   drizzle: Object.freeze({ ...ZERO, wash: 0.06, patter: 0.32, wind: 0.05, washCut: 2600 }),
   rain: Object.freeze({ ...ZERO, wash: 0.12, patter: 0.23, wind: 0.1, washCut: 3800 }),
@@ -93,6 +96,7 @@ export function ambienceLevels(weather, storm = null, { inside = false, country 
   if (!inside) return storm ? out : withCountry(out, COUNTRY_BEDS[country], terrain, weather);
   const place = inside === 'ruin' ? INSIDE_RUIN : INSIDE;
   for (const k of BED_KEYS) out[k] *= place.share;
+  if (out.surf) out.surf *= place.share;
   return { ...out, drip: place.drip, air: place.air, muffle: place.muffle };
 }
 
@@ -133,6 +137,7 @@ export function createAmbience({ isOn = () => true, level = () => 1, musicLevel 
   let unlocked = !!context;
   let master = null;
   let nodes = null;
+  let ocean = null;
   const fields = new Map();
   let burstBuf = null; // shared with washBuf so one-shots never stall the main thread
   let target = { weather: 'clear', storm: null, duck: false, inside: false };
@@ -373,6 +378,8 @@ export function createAmbience({ isOn = () => true, level = () => 1, musicLevel 
     nodes.breath.gain.setTargetAtTime(l.breath * bed, now, FADE);
     nodes.drip.gain.setTargetAtTime(l.drip * bed, now, FADE);
     nodes.air.gain.setTargetAtTime(l.air * bed, now, FADE);
+    if (l.surf && !ocean) ocean=seaBed({ctx,buffer:burstBuf,filter,gain,loop,surface});
+    ocean?.(l,bed,FADE);
     // (The rock closes over the surface's sound faster than a bed fades: going in is a step, not a walk.)
     surface.frequency.setTargetAtTime(l.muffle, now, 0.35);
     if (silent) scheduleSleep();

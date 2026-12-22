@@ -11,9 +11,6 @@ const report = installErrorReporter({
   dismiss: document.getElementById('error-dismiss'),
 });
 
-// Bounded prototype map (radius in data/expeditionTuning.js WORLD; set at boot); see world.js for chunking.
-let WORLD_RADIUS = 0;
-
 /** The loading screen (index.html): moved on at each stage of starting, put away once the map and art are ready. */
 const loading = window.everwakeLoading ?? { to() {}, done() {}, art() {}, audio() {}, fail() {} };
 /** Starting went wrong: code that never came is asked for again (index.html `lost`); anything else is shown. */
@@ -92,14 +89,13 @@ async function boot() {
   const { atFrameEnd, onFrame } = await import('./core/frameTurn.js');
   const { inKeep, keepersOf, sealedFoe, sealsOf, wardenHealth } = await import('./systems/keepers.js');
   const { createQualityController, createFrameGovernor, QUALITY_MODES } = await import('./core/quality.js');
-  WORLD_RADIUS = tuning.WORLD.radius;
   const WAKESTORM_WARN = tuning.WAKESTORM.warn;
   const [
     { attachCanvasSurface },
     camera,
     { hexToScreen, screenToHex, visibleHexes },
     { drawGrid },
-    { createWorld },
+    { createZoneWorld, reachAccess },
     { normalizeSeed, randomSeed, seedToNumber },
     { TERRAIN },
     { hexEquals, hexNeighbors, hexDistance },
@@ -177,7 +173,7 @@ async function boot() {
     { countryDef },
     questText,
     gearNews,
-    { createAmbience, thunderDelayMs },
+    { createAmbience, thunderDelayMs, reachWeather },
     { quake, quakeFor, quakeOfFall, rumble, rumbleOf, stormFlash },
     fallArt,
     { weaponVerb, equippedIn, countOf },
@@ -193,7 +189,7 @@ async function boot() {
     import('./render/camera.js'),
     import('./render/gridView.js'),
     import('./render/gridRenderer.js'),
-    import('./world/world.js'),
+    import('./world/zones.js'),
     import('./world/seed.js'),
     import('./data/terrain.js'),
     import('./world/hex.js'),
@@ -300,6 +296,7 @@ async function boot() {
   /** The weather drawn now: out in the wilds, the real weather, or the red sky of a Wakestorm coming (systems/wakestorm.js); at the sanctuary, clear. */
   const weatherNow = () => {
     if (weatherParam) return weatherParam;
+    if (game?.ship?.shore===null) return game.ship.storm?'storm':'clear';
     if (game?.interior) return 'clear'; // (no weather under ground, and none drawn in a ruin: it is heard there)
     return skyNow();
   };
@@ -308,12 +305,22 @@ async function boot() {
     if (game?.expedition?.status !== 'active') return 'clear';
     return game.expedition.wakestorm && !game.expedition.wakestorm.struck ? 'wakestorm' : weatherOf(game).kind;
   };
+  const preview = reachAccess()?.preview;
+  const sailing = reachAccess()?.shore?.sailing;
+  const boatMotion = reachAccess()?.shore?.boatMotion;
+  const boatView = reachAccess()?.shore?.createBoatView?.();
+  const shoreMap = reachAccess()?.shore?.createShoreMap?.();
+  const voyageClock = reachAccess()?.shore?.createVoyageClock?.();
+  if (preview) document.title = 'Everwake · Local playtest';
+  // Keep playtest progress and preferences in this tab. Never fall back to
+  // the player's normal slot, even if the browser blocks session storage.
+  const gameStorage = () => preview ? window.sessionStorage : window.localStorage;
   let qualityStorage = null;
-  try { qualityStorage = window.localStorage; } catch { qualityStorage = null; }
+  try { qualityStorage = gameStorage(); } catch { qualityStorage = null; }
   // What this player has been shown already (ui/firstTime.js): hints once, scenes folded once met.
   // `?teach=1` starts as a newcomer (the browser checks), whatever this browser has seen.
   const { createSeen } = await import('./ui/firstTime.js');
-  const seen = createSeen(params.get('teach') === '1' ? null : qualityStorage, { all: params.get('all') === '1' });
+  const seen = createSeen(params.get('teach') === '1' ? null : qualityStorage, { all: !!preview || params.get('all') === '1' });
   // Live or plain numbers on cards (ui/cardNumbers.js): the switch is on the sanctuary's Wanderer station.
   const { createCardNumbers } = await import('./ui/cardNumbers.js');
   const cardNumbers = createCardNumbers(qualityStorage);
@@ -536,7 +543,7 @@ async function boot() {
   function newGame(seed) {
     // A new game is out in the Outer Wilds on its first expedition at once: the wanderer is chosen before it
     // (ui/newWorldPanel.js). (A save from before still waiting at the sanctuary, core/game.js isWaiting, opens there.)
-    const g = createGame(createWorld(seed, WORLD_RADIUS));
+    const g = createGame(createZoneWorld(seed));
     if (debugPouch) fillDebugPouch(g);
     if (debugGear) fillDebugGear(g);
     return g;
@@ -571,10 +578,11 @@ async function boot() {
   const { caveArenaTile, ruinArenaTile } = await import('./world/interiorGen.js');
   function useGame(next) {
     game = next;
+    voyageClock?.begin(document.hidden ? null : game.ship, performance.now());
     ({ world, player, memory } = next);
     setWandererLook(next.progress.wanderer);
     calmWake();
-    if (debugHound) houndSys.primeHound(next);
+    if (debugHound && !world.harbour) houndSys.primeHound(next);
   }
   // Inside a cave or a ruin (systems/interior.js; `cave` below is either) the map shows the place's own small map in place of the land:
   // `spaceOf()` is what is drawn and tapped, `standing()` where the wanderer is in it.
@@ -670,9 +678,9 @@ async function boot() {
   loading.to(0.72, 'Finding your way back…');
   await breathe();
   const urlSeed = seedFromUrl();
-  const opened = saveSlot.openStorage();
+  const opened = saveSlot.openStorage(gameStorage);
   const storage = opened.ok ? opened.storage : null;
-  const slot = storage ? saveSlot.readSave(storage, { radius: WORLD_RADIUS }) : { status: 'unavailable', error: opened.error };
+  const slot = storage ? saveSlot.readSave(storage) : { status: 'unavailable', error: opened.error };
   /** @type {{ raw: string, error: string } | null} */
   let damaged = slot.status === 'damaged' ? { raw: slot.raw, error: slot.error } : null;
   /** A save from an older version, carried over (systems/saveCarry.js): told once, as the game is continued. */
@@ -689,12 +697,16 @@ async function boot() {
     if (gl && !game.interior) warmLandmarks(world.pois.filter((p) => (p.type === 'lair' || p.type === 'lookout' || p.type === 'waystone') && (hexDistance(p, player.position) <= LANDMARK_AHEAD || memory.isKnown(p)))
       .map((poi) => landmarkModel({ poi, left: 1 }).key));
   };
-  useGame(slot.status === 'ok' ? slot.game : newGame(urlSeed ?? randomSeed()));
+  const startPreview = preview && !damaged && slot.status !== 'ok';
+  if (slot.status === 'ok') useGame(slot.game);
+  else if (startPreview) useGame(preview(urlSeed ?? 'everwake'));
+  else useGame(newGame(urlSeed ?? randomSeed()));
   aheadOf();
-  writeSeedToUrl(world.seed);
+  writeSeedToUrl(game.seed);
 
   /** Deferred save flag: while auto-walking a route, save once the walk pauses or ends (and on page hide). */
   let savePending = false;
+  if (startPreview) autosave();
   /** Save the game now (after every turn, setting out, an upgrade, a new world or an import). */
   function autosave({ verify = true } = {}) {
     savePending = false;
@@ -710,7 +722,10 @@ async function boot() {
     if (savePending) autosave({ verify: true });
   }
   window.addEventListener('pagehide', flushSave);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
+  document.addEventListener('visibilitychange', () => {
+    voyageClock?.begin(document.hidden ? null : game.ship, performance.now());
+    if (document.hidden) flushSave();
+  });
 
   /** Is something waiting for the player's answer in the event panel: a scene, a pick, or a card found with the pouch full? */
   const sceneWaits = () => !!(sceneEvent(game) || scenePick(game) || spareOffer(game));
@@ -725,6 +740,7 @@ async function boot() {
   const turns = createTurnSystem({
     reactions: battleFlow.createCombatReactions(),
     onSave: (_g, res) => {
+      voyageClock?.turn(document.hidden ? null : game.ship, performance.now());
       calmWake();
       if (travel.active && !res.ended && !res.interrupt && !game.battle && !sceneWaits()) {
         savePending = true;
@@ -742,7 +758,7 @@ async function boot() {
   const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null, towards: null, hunt: null };
   const chart = await import('./render/atlasChart.js');
   let destination = null;
-  let readoutText = text.MOVE_HINT;
+  let readoutText = preview ? 'Local playtest · Progress stays in this tab.' : text.MOVE_HINT;
   /** Gear gained since the Pack was last looked at (ui/gearNews.js): item ids. Not saved: a reload forgets it. */
   const newGear = new Set();
   /** How many things the expedition has kept for good, as last shown, and the readout line that told of the latest. */
@@ -754,8 +770,10 @@ async function boot() {
   const terrainOf = (h) => terrainOn(groundOf(game), h);
   // (Coordinates only with the Menu’s "Hex coordinates" setting on: otherwise a player reads where things lie from the sanctuary.)
   const songText = await import('./ui/wildsongText.js');
-  const labelOf = (h) => songText.wonderName(game, h) ?? text.placeLabel(h, terrainOf(h), world.sanctuary, { coords: ui.showCoords });
-  const describeHex = (h) => describeSelection(h, terrainOf(h), world.sanctuary, { coords: ui.showCoords });
+  const locationOptions = () => ({ coords: ui.showCoords, home: world.harbour ? 'Harbour' : 'Sanctuary' });
+  const coastSight = h => h && world.landmarkAt && memory.isKnown(h) ? world.landmarkAt(h) : null;
+  const labelOf = (h) => coastSight(h)?.name ?? songText.wonderName(game, h) ?? text.placeLabel(h, terrainOf(h), world.sanctuary, locationOptions());
+  const describeHex = (h) => describeSelection(h, terrainOf(h), world.sanctuary, locationOptions());
 
   // Resource nodes as the player knows them: only on mapped hexes.
   const nodeInfo = (h) => (h && memory.isKnown(h) ? nodeState(game, h) : null);
@@ -818,7 +836,11 @@ async function boot() {
   const { createFieldNote, fieldNote, terrainNote } = await import('./ui/fieldNote.js');
   const terrainNoteFor = (h) => (h && memory.isKnown(h)
     ? terrainNote(battleFlow.terrainBattleRules(world, h), terrainSightOf(game, h)) : '');
-  const noteFor = (h) => terrainNoteFor(h) + gatherText.nodeNote(nodeInfo(h)) + poiText.poiNote(poiInfo(h)) + songText.wonderNote(game, h) + enemyNoteFor(h);
+  const noteFor = (h) => {
+    const sight = coastSight(h);
+    if (sight) return ` · ${sight.line}`;
+    return terrainNoteFor(h) + gatherText.nodeNote(nodeInfo(h)) + poiText.poiNote(poiInfo(h)) + songText.wonderNote(game, h) + enemyNoteFor(h);
+  };
   const notes = createFieldNote(document.getElementById('field-note'), (h) => {
     if (falling || crossingCave || travel.active) return null;
     if (game.interior) {
@@ -1006,6 +1028,7 @@ async function boot() {
   function act(action) {
     const was = { kept: keptCount(), inBattle: !!game.battle, active: game.expedition?.status === 'active', gear: gearNews.gearCounts(game.player.inventory) };
     const result = turns.perform(game, action);
+    if (world !== game.world) ({ world, player, memory } = game);
     clearMapLookups();
     lastEvents = result.ok ? result.events : [];
     if (lastEvents.some((e) => e.type === 'wakeBand')) bandCrossed = true;
@@ -1028,14 +1051,14 @@ async function boot() {
   });
   const travel = createTravel({
     // (Inside a cave a walk is along its floor: systems/interior.js.)
-    step: (to) => act({ type: game.interior ? 'interiorMove' : 'move', to }),
+    step: (to) => atSea() ? helm.step(to) : act({ type: game.interior ? 'interiorMove' : 'move', to }),
     onEvent: onTravelEvent,
     // Costly ground is slower to cross, and long walks speed up into a run (the glide keeps the same pace: playerMotion).
-    delay: (at, steps) => paceOf(game.interior ? INSIDE_MOVE_COST : terrainOf(at)?.moveCost, steps),
+    delay: (at, steps) => atSea() ? sailing.pace(game.ship,steps) : paceOf(game.interior ? INSIDE_MOVE_COST : terrainOf(at)?.moveCost, steps),
     // W07: the walk never takes the step that would spend the last of your health past Breaking (§5.4).
-    guard: (to) => (!game.interior && routeEstimate(game, [to]).deadly ? 'deadly' : null),
+    guard: (to) => (!atSea() && !game.interior && routeEstimate(game, [to]).deadly ? 'deadly' : null),
     // W07: a walk towards a sighted site goes on in legs, as the fog lifts, until the site is in reach.
-    next: () => (game.interior ? null : ui.towards ? nextLegTowards(groundOf(game), legState(ui.towards), ui.towards)?.path ?? null : guardLeg()),
+    next: () => (atSea() || game.interior ? null : ui.towards ? nextLegTowards(groundOf(game), legState(ui.towards), ui.towards)?.path ?? null : guardLeg()),
   });
 
   /** The main map's view of the camera: flat, or tilted with `?view=tilt`. */
@@ -1043,7 +1066,8 @@ async function boot() {
     if (!tilted) return camera.cameraToView(cam, width, height);
     const sp = spaceOf();
     // (Under ground the unknown is rock: it stands as high as the walls.)
-    return tilt.createTiltView(cam, width, height, tilt.makeHeightAt(sp.has, sp.tileAt, sp.memory, game.interior ? tilt.INSIDE_UNKNOWN_HEIGHT : undefined), sp.has);
+    const unknownHeight=game.interior ? tilt.INSIDE_UNKNOWN_HEIGHT : game.ship ? 0 : undefined;
+    return tilt.createTiltView(cam, width, height, tilt.makeHeightAt(sp.has, sp.tileAt, sp.memory,unknownHeight), sp.has);
   }
 
   // Larger-world pass: the token glides one hex at a time (render/motion.js). A move of one hex
@@ -1056,8 +1080,10 @@ async function boot() {
   function glideAt(now) {
     if (!walkGlide) return null;
     const t = glide.progress(walkGlide.start, walkGlide.duration, now);
-    if (t >= 1) return null;
-    return { from: walkGlide.from, to: walkGlide.to, t, k: glide.chain(glide.glideEase(walkGlide.kind, t), walkGlide.lead), hop: glide.hopOf(walkGlide.kind) };
+    const crossing=walkGlide.crossing;
+    if (t >= 1 && !(crossing?.through && (travel.active || !hexEquals(shownAt,standing())))) return null;
+    return { from: walkGlide.from, to: walkGlide.to, t, k: glide.chain(glide.glideEase(walkGlide.kind, t), walkGlide.lead), hop: glide.hopOf(walkGlide.kind),
+      ...(crossing?boatMotion.crossingAt(crossing,t):{}) };
   }
   /** The carriage at `now` (render/gait.js): repaints while its springs settle, and puts dust where a piece lands. */
   function poseNow(now, m, facing) {
@@ -1070,6 +1096,7 @@ async function boot() {
     }
     return pose;
   }
+  let lastBow;
   function playerMotion() {
     const now = performance.now();
     const at = standing();
@@ -1081,15 +1108,17 @@ async function boot() {
         // is, at a steady pace until the walk's last hex (render/motion.js).
         const before = glideAt(now);
         const more = travel.active;
+        const crossing=atSea()?boatMotion.makeCrossing(shownAt,at,travel.remaining[0],before,lastBow):null;
         walkGlide = {
-          from: shownAt, to: { ...at }, start: now,
+          from: shownAt, to: { ...at }, start: now,crossing,
           kind: glide.glideKind(!!before, more),
           lead: before ? 1 - before.k : 0,
-          duration: glide.glideMs(paceOf(game.interior ? INSIDE_MOVE_COST : terrainOf(at)?.moveCost, travel.active ? travel.walked : 0), !!before || more),
+          duration: glide.glideMs(atSea() ? sailing.pace(game.ship,travel.walked) : paceOf(game.interior ? INSIDE_MOVE_COST : terrainOf(at)?.moveCost, travel.active ? travel.walked : 0), !!before || more),
         };
       } else { walkGlide = null; if (!step) gait.reset(); }
       shownAt = { ...at };
     }
+    lastBow=atSea()?boatMotion.restTurn(game.ship):undefined;
     const m = glideAt(now);
     if (!m) { walkGlide = null; return null; }
     surface.requestRepaint();
@@ -1145,9 +1174,13 @@ async function boot() {
 
   const { createHorizon } = await import('./render/horizon.js');
   const horizon = createHorizon(() => surface.requestRepaint());
+  let passageCoversMap=false;
   const surface = attachCanvasSurface(
     canvas,
     (ctx, width, height) => {
+      // The waterline camera follows this same glide. Keep the position
+      // up to date without drawing a second moving ocean behind the lens.
+      if (passageCoversMap) { playerMotion(); return; }
       const view = mainView(width, height);
       // Inside a cave (systems/interior.js) the frame is the cave's: its rock and floor, what has been seen of it, and nothing of the land.
       const sp = spaceOf();
@@ -1173,6 +1206,7 @@ async function boot() {
         has: sp.has,
         tileAt: sp.tileAt,
         sanctuary: cave ? null : world.sanctuary,
+        harbour: !!world.harbour,
         ui,
         // While the fall is shown (render/fall.js) the player is drawn where they fell, going down.
         player: falling ? falling.at : at,
@@ -1180,7 +1214,7 @@ async function boot() {
         playerCameFrom: cameFrom,
         playerPose: motion && !falling && gait.style !== 'off' ? (m, facing) => poseNow(now, m, facing) : null,
         playerFall: falling ? fallArt.fallPose(now - falling.start, falling.timing) : null,
-        stepRim: travel.active || falling ? [] : drawnRim ??= cave ? hexNeighbors(at).filter(cave.isWalkable)
+        stepRim: travel.active || falling || atSea() ? [] : drawnRim ??= cave ? hexNeighbors(at).filter(cave.isWalkable)
           : hexNeighbors(at).filter((h) => groundOf(game).isWalkable(h) && !enemyInfo(h)),
         route,
         noWay: ui.noWay,
@@ -1202,8 +1236,23 @@ async function boot() {
         // Under ground: the day's light mostly shut out, the unknown as rock, the lantern the light to see by, and 3D props inside.
         ...(cave ? { inside: insideLight(), unknownHeight: tilt?.INSIDE_UNKNOWN_HEIGHT, lamp: insideLamp(), interiorScene: interiorScene(cave) } : {}),
       };
+      if (game.ship && boatMotion) {
+        frame.horizon=boatView.horizon();
+        if (gl) frame.ocean=boatView.ocean;
+        frame.boat=boatMotion.vessel(game.ship,frame.playerMotion,sailing.maxHull(game.ship));
+        if (gl) frame.outpost=shoreMap.prepare(game,frame);
+        frame.wakeBand=frame.boat.wake/25;
+        if (frame.boat.storm) frame.weather='storm';
+        frame.boatWake=boatView.wake(frame.boat,now,motion);
+        if (frame.boat.aboard) {
+          frame.player=null;
+          frame.ui={hovered:null,selected:null,showCoords:false};
+          frame.route=frame.noWay=null;
+        }
+      }
       if (gl) {
         Object.assign(frame, figureArt.mapFigures(frame, mapped));
+        if (frame.boat?.aboard) boatView.models(frame);
         // The terrain is filled a little past the screen's edge, so most repaints can keep its meshes (render/glTerrain.js).
         if (!cave) frame.wider = () => {
           const wide = visibleHexes(view, width, height, world.has, glArt.terrainPadding(view.size));
@@ -1213,10 +1262,12 @@ async function boot() {
         tiltArt.drawTiltOverlays(ctx, frame, mapped);
       } else if (tilted) tiltScene = tiltArt.drawTiltGrid(ctx, frame, tiltLayers, now / 1000, motion, { sway: quality.profile.sway2d });
       else drawGrid(ctx, frame, cave ? null : mapped);
+      if (frame.boat && boatView.draw(ctx,frame,game,route,ui,now,motion,!!gl)) surface.requestRepaint();
+      if (game.ship?.shore) shoreMap?.draw(ctx,view,game,hexToScreen,!!gl);
       if (destination && !cave && !falling) {
         const way = wayOnScreen(view, at, destination.at);
         if (way) needle.style.transform = `rotate(${Math.atan2(way.x, -way.y)}rad)`;
-        chart.drawBeacon(ctx, view, destination);
+        if (!atSea()) chart.drawBeacon(ctx, view, destination);
       }
       // Inside: the way out, unopened chambers, and unclaimed nooks where they have been seen (render/interiorMarks.js).
       // With motion they live on the sky canvas, which the ambient loop repaints; with reduced motion they stand still here.
@@ -1240,10 +1291,11 @@ async function boot() {
   cam = camera.centerOnHex(
     camera.createCamera({
       zoom: camera.initialZoom(size0.width, size0.height),
-      bounds: camera.gridWorldBounds(WORLD_RADIUS),
+      bounds: camera.gridWorldBounds(world.radius),
     }),
     player.position,
   );
+  if (shoreMap) cam=shoreMap.centre(cam,game,size0,tilted);
 
   // The 2D sky canvas over the map: used for map effects always, and for 2D weather whenever WebGL
   // weather (glWeather.js) is not active (?view=tilt, ?view=flat, or no WebGL). Painted
@@ -1351,6 +1403,13 @@ async function boot() {
 
   /** The world hex under a canvas point, or null if outside the map. */
   function hexAt(point) {
+    if (atSea()) {
+      const picked=boatView.pick(point);
+      if (picked) return picked;
+    } else if (game.ship?.shore) {
+      const site=shoreMap?.pick(point,game.ship.shore);
+      if (site) return site;
+    }
     const { width, height } = surface.getSize();
     const view = mainView(width, height);
     const active = wonders?.grounds.find((w) => w.active);
@@ -1404,11 +1463,14 @@ async function boot() {
     const tick = () => {
       if (camFollow !== mine) return;
       const now = performance.now();
-      const share = glide.followShare(Math.min(64, now - mine.last));
+      // Keep even the fastest ship within about half a mile of centre
+      // so a small screen leaves water to steer into ahead of the bow.
+      const lag=atSea()?Math.min(155,sailing.pace(game.ship,travel.walked)*.55):undefined;
+      const share = glide.followShare(Math.min(64, now - mine.last),lag);
       mine.last = now;
       const m = glideAt(now);
-      const to = centredOn(cam, standing());
-      const from = m ? centredOn(cam, m.from) : to;
+      const to = centredOn(cam, m?.point ?? standing());
+      const from = m && !m.point ? centredOn(cam, m.from) : to;
       const k = m ? m.k : 1;
       const target = camera.clampCamera({ ...cam, x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k });
       const dx = target.x - cam.x;
@@ -1487,7 +1549,7 @@ async function boot() {
   function followPlayer() {
     if (camFollow || falling) return; // (a fall moves the camera itself)
     if (game.interior) { followInside(); return; }
-    if (motion && travel.active && !followHeld) { followWalk(); return; }
+    if (motion && (travel.active || atSea()) && !followHeld) { followWalk(); return; }
     const { width, height } = surface.getSize();
     const view = mainView(width, height);
     const c = hexToScreen(view, standing());
@@ -1729,12 +1791,10 @@ async function boot() {
   const musicButton = document.getElementById('music-toggle');
   const trackUrl = (name) => new URL(`./audio/assets/${encodeURIComponent(name)}.mp3`, import.meta.url).href;
   let musicPanel = null;
-  let musicStorage = null;
-  try { musicStorage = window.localStorage; } catch { musicStorage = null; }
   const output = createGameOutput();
   const music = createMusic({
     output,
-    storage: musicStorage,
+    storage: qualityStorage,
     prefersReducedMotion: !motion,
     seed: () => (world?.seedNumber ?? 0) >>> 0, // each world has its own melodies
     onChange: (on) => { showMusicButton(on); sfx?.refresh(); ambience?.refresh(); musicPanel?.show(); },
@@ -1770,9 +1830,10 @@ async function boot() {
   function showAmbience() {
     if (!ambience) return;
     const menuUp = !!document.getElementById('start-dialog')?.open;
-    if (!menuUp && game.scene?.id === 'stairDescent') {
-      const below = (game.scene.landing ?? 0) < 3;
-      ambience.set({ weather: 'coast', inside: below });
+    if (!menuUp && (game.scene?.id === 'stairDescent' || world.harbour)) {
+      const below = !world.harbour && (game.scene.landing ?? 0) < 3;
+      const watching = document.getElementById('reach-glass')?.open && !game.ship?.finished;
+      ambience.set({ weather: watching?'abyss':reachWeather(game.ship,world), inside:below, duck:!!(game.battle || game.ship?.battle) });
       // The cliff muffles the surf, while the theme plays through the reveal.
       music.setInside(false);
       return;
@@ -1859,7 +1920,7 @@ async function boot() {
     music.setMood(moodOf({ status: x.status, band, battle: !!game.battle, ward }));
     music.setMap({
       band, country: active && !ward ? world.countryAt(player.position) : null,
-      descent: game.scene?.id === 'stairDescent',
+      descent: game.scene?.id === 'stairDescent' || !!world.harbour,
       wakestorm: active && !!x.wakestorm && !x.wakestorm.struck,
       hunting: active && !!x.hound && !x.hound.slain, sanctuary: x.status === 'ended',
     });
@@ -1943,7 +2004,7 @@ async function boot() {
   }
 
   function hasNewPreparation(log) {
-    return log.quests.some((q) => q.optional && !q.done) && !seen.has(`shown:preparation:${world.seed}`);
+    return log.quests.some((q) => q.optional && !q.done) && !seen.has(`shown:preparation:${game.seed}`);
   }
 
   function refresh() {
@@ -1951,6 +2012,8 @@ async function boot() {
     clearMapLookups();
     aheadOf();
     syncSpace();
+    helm?.sync();
+    boatView?.scan(game);
     markInside();
     // The spoils of a fight just won, now that its scene has closed: nothing else opens until they are taken.
     spoilsPanel.flush();
@@ -1985,13 +2048,20 @@ async function boot() {
     hud.showSaveWarning(saveText.hudSaveWarning(saveStatus));
     worldPanel.showSaveStatus(saveText.describeSaveStatus(saveStatus));
     hud.showStatus(game.interior ? [interiorText.describeInsideStatus(caveName(), interior.chambersOf(game), insideKind()), collapseText.collapseStatus(interior.collapseOf(game))].filter(Boolean).join(' · ') : text.describePlayer(player));
-    hud.showHealth(combatText.describeHealth(player.health, player.maxHealth), player.health, player.maxHealth);
-    hud.showClock(clockText.describeClock(game.expedition, game.clock.turn, countryDef(world.countryAt(player.position))?.name ?? null));
+    const shipStatus=atSea()?sailing.status(game):null;
+    const landing=!shipStatus && game.ship?.shore && game.ship.shore!=='harbour'
+      ? reachAccess().shore.islandStatus(game.ship) : null;
+    if (shipStatus) hud.showHealth('Hull '+game.ship.hull+'/'+shipStatus.hull,game.ship.hull,shipStatus.hull);
+    else hud.showHealth(combatText.describeHealth(player.health, player.maxHealth), player.health, player.maxHealth);
+    const region = world.harbour
+      ? (hexDistance(world.harbour, player.position) <= 1 ? 'Harbour' : world.islandAt(player.position)?.name)
+      : countryDef(world.countryAt(player.position))?.name;
+    hud.showClock(shipStatus?.name ?? landing?.name ?? clockText.describeClock(game.expedition, game.clock.turn, region));
     // What the expedition has earned, what a find is worth while the land is this awake, and how much a fall would cost.
-    hud.showInsight(game.expedition.status === 'active' && !isWaiting(game)
+    hud.showInsight(shipStatus?{text:shipStatus.cargo}:landing?landing.party:game.expedition.status === 'active' && !isWaiting(game)
       ? expeditionText.insightLine(insightNow(game), tuning.INSIGHT_RULES.boostByBand[bandIndexOf(game)] ?? 0, bandAt(game.expedition.wake).name)
       : null);
-    hud.showTurn(game.expedition.status === 'active' ? game.clock.turn : null);
+    hud.showTurn(game.expedition.status === 'active' ? game.clock.turn : null,shipStatus?.rig ?? landing?.crew);
     // The turn in the middle of the screen whenever it moves on over the map: it counts a walk from its
     // first step ("+6 turns"), and a step by hand on its own. Not under a dialog; not on a load.
     const turnNow = game.clock.turn;
@@ -2002,12 +2072,12 @@ async function boot() {
     }
     turnMark = turnNow;
     if (!travel.active) walkFrom = -1;
-    hud.setWaitEnabled(!travel.active && game.expedition.status === 'active');
+    hud.setWaitEnabled(!travel.active && game.expedition.status === 'active' && !atSea());
     // Wait is held back on the first expedition, until an enemy has hunted you (when standing still is a choice).
     if (lastEvents.some((e) => e.type === 'enemyDetected')) seen.mark('shown:wait');
-    hud.showWait(!!game.expedition.wonder || game.expedition.number > 1 || seen.has('shown:wait'));
+    hud.showWait(!shipStatus && !landing && (!!game.expedition.wonder || game.expedition.number > 1 || seen.has('shown:wait')));
     // A resource shows once you carry some: no row of noughts before the first gather.
-    hud.showInventory(itemText.inventoryEntries(player.inventory).filter((e) => e.count > 0));
+    hud.showInventory(shipStatus ? [] : itemText.inventoryEntries(player.inventory).filter((e) => e.count > 0));
     // Quiet badge on Pack when carrying an unslotted relic with a free slot, or gear for an empty slot.
     const packBtn = document.getElementById('pack-button');
     if (packBtn) {
@@ -2026,7 +2096,7 @@ async function boot() {
     const newPreparation = hasNewPreparation(questList);
     document.getElementById('log-button')?.toggleAttribute('data-badge', (!seen.has('shown:log') && questsLeft) || newPreparation);
     // Call attention to the Log again when the second seal unlocks optional quests.
-    const callLog = newPreparation || (questsLeft && !seen.has(`shown:log:${world.seed}`));
+    const callLog = newPreparation || (questsLeft && !seen.has(`shown:log:${game.seed}`));
     document.getElementById('log-button')?.toggleAttribute('data-call', callLog);
     const logCallout = document.getElementById('log-callout');
     if (logCallout) {
@@ -2034,18 +2104,29 @@ async function boot() {
       if (logCallout.textContent !== message) logCallout.textContent = message;
       logCallout.hidden = !callLog;
     }
-    const actions = contextOptions();
+    const actions = atSea() ? [] : contextOptions();
     // The map highlights the same places as the buttons. Moving the camera
     // doesn't need another search for available actions on every frame.
     gatherable = actions.filter((x) => x.kind === 'gather').map((x) => x.o.at);
     usable = actions.filter((x) => x.kind === 'interact').map((x) => x.o.at);
-    hud.showActions(actions.map((a) => buttonFor(a, { foeInfo })));
+    const buttons = actions.map((a) => buttonFor(a, { foeInfo }));
+    if (atSea()) {
+      buttons.push(...helm.actions());
+    } else if (canSail()) {
+      buttons.unshift(...helm.dockActions(),...shoreActions());
+    }
+    hud.showActions(buttons);
     songs.refresh({ travelling: travel.active });
     const scene = wonderView(game);
     leap = motion ? hindLeap(wonders, scene, leap, performance.now()) : null;
     wonders = scene;
     if (actions.some((o) => o.kind === 'camp') && game.clock.turn - game.expedition.startTurn >= 15) hints.once('camp', hintText.HINTS.camp);
-    showWakeBar();
+    if (atSea()) helm.status(hud,wakeBar);
+    else if (landing) {
+      hud.showCarried(null);
+      wakeBar.show(landing.meter);
+    }
+    else showWakeBar();
     // A place just come into is composed now that the HUD stands as it will (and again when the window changes).
     if (insideFresh && game.interior) { insideFresh = false; insideSafe = null; cam = insideFitted(cam); hud.showZoom(cam); }
     // The last turns before a Wakestorm: the ground shakes without a stop (not under a battle, where the count waits).
@@ -2116,7 +2197,7 @@ async function boot() {
       world.seed, p.position.q, p.position.r, p.health, memory.revision, memory.walkedCount(),
       x.status, x.wake, x.wakeCarry, x.hurtCarry, x.songs?.stride ?? 0,
       JSON.stringify(game.progress.research), JSON.stringify(game.progress.upgrades),
-      JSON.stringify(game.progress.studied), JSON.stringify(game.progress.probed),
+      JSON.stringify(game.progress.studied), JSON.stringify(game.zoneProgress.probed),
     ].join('|');
     if (cachedHome.key === key) return cachedHome.value;
     const value = homeEstimate(game);
@@ -2140,8 +2221,9 @@ async function boot() {
   /** The Wake bar (W06): the Wake with its band, and the Home estimate; a band crossed flashes it. */
   function showWakeBar() {
     const wake = game.expedition.status === 'active' ? game.expedition.wake : 0;
-    const home = homeEstimateCached();
-    const wayOut = wayOutNow();
+    const away = game.ship && (game.ship.shore!=='harbour' || game.ship.battle);
+    const wayOut = world.harbour ? { text: away ? 'Ship & chart' : 'Back to the pass', here: false } : wayOutNow();
+    const home = wayOut ? null : homeEstimateCached();
     const wNow = weatherOf(game);
     const wForecast = game.expedition.status === 'active' ? weatherForecast(game, 8) : null;
     const wakingNow = anomalies.wakingOf(game);
@@ -2162,7 +2244,7 @@ async function boot() {
       planningHome: !!ui.preview?.destination && hexEquals(ui.preview.destination, world.sanctuary),
       danger: !wayOut && home.status === 'ok' && home.health > 0,
       walk: wayOut ? !wayOut.here && game.expedition.status === 'active' : home.status === 'ok' && game.expedition.status === 'active',
-      walkHint: wayOut ? interiorText.WAY_OUT_PRESS : undefined,
+      walkHint: away ? 'Open ship orders' : world.harbour ? 'Climb the stair and continue this expedition' : wayOut ? interiorText.WAY_OUT_PRESS : undefined,
       // A Wakestorm coming (systems/wakestorm.js), else the weather (or incoming forecast) out in the wilds.
       // The weather is said only once it has first taken something away (rain, fog, a storm): until
       // then a forecast of drizzle is one more thing to read that changes nothing (ui/firstTime.js).
@@ -2223,6 +2305,24 @@ async function boot() {
   }
 
   function onTravelEvent(e) {
+    if (atSea()) {
+      if (e.type==='stopped' && walkGlide?.crossing?.through) {
+        const now=performance.now();
+        const t=glide.progress(walkGlide.start,walkGlide.duration,now);
+        walkGlide.crossing=boatMotion.dropSail(walkGlide.crossing,t);
+        walkGlide.duration=Math.max(165,walkGlide.duration*(1-t));
+        walkGlide.start=now;
+      }
+      helm.event(e);
+      if (e.type!=='step') flushSave();
+      if (e.type!=='stopped') followPlayer();
+      refresh();
+      if (game.ship.battle) {
+        const battle=game.ship.battle;
+        setTimeout(()=>{if (game.ship?.battle===battle) showFleet();},Math.max(0,landsAt()-performance.now()));
+      }
+      return;
+    }
     if (game.interior) { onInsideTravel(e); return; }
     // W07: a walk towards a site is named by the site, whichever leg it is on.
     const label = ui.towards ? targetLabel(ui.towards) : labelOf(e.destination);
@@ -2288,6 +2388,10 @@ async function boot() {
     if (e.type !== 'step' && e.type !== 'leg') flushSave();
     if (e.type !== 'stopped') followPlayer();
     refresh();
+    if (guidedWalk && !['step','leg'].includes(e.type)) {
+      guidedWalk=false;
+      if (e.type==='arrived') showFleet();
+    }
   }
 
   function applyTapAction(action) {
@@ -2467,6 +2571,12 @@ async function boot() {
 
   function handleTap(h) {
     if (crossingCave) return;
+    if (atSea()) { helm.tap(h); return; }
+    if (canSail() && game.ship) {
+      const step=reachAccess().shore?.tap(game,h);
+      if (step?.open) { showFleet(); return; }
+      if (step?.path) { walkToShore(step.path); return; }
+    }
     if (game.interior) { handleInsideTap(h); return; }
     const { stop, action } = decideTap(
       groundOf(game),
@@ -2528,7 +2638,9 @@ async function boot() {
       onRecenter() {
         insideHeld = false;
         if (focus) focus.held = false;
+        if (atSea()) followHeld=false;
         updateCamera(centredOn(cam, standing()));
+        if (atSea() && travel.active && motion) followWalk();
         // (What the picture was composed from, for tools/browser/cave-walk.mjs to work out where each hex is shown.)
         if (game.interior) canvas.dataset.inside = JSON.stringify({ free: safeInside().free, foot: safeInside().foot, zoom: cam.zoom, squash: cam.squash, angle: cam.angle ?? 0 });
       },
@@ -2544,6 +2656,20 @@ async function boot() {
       onAction(index) {
         // Buttons are rebuilt on every refresh, so `index` names a current
         // option; the action is still validated by the turn pipeline.
+        if (atSea()) { helm.choose(helm.actions()[index]?.id); return; }
+        if (canSail()) {
+          const dock=helm.dockActions();
+          if (index<dock.length) { helm.choose(dock[index].id); return; }
+          index-=dock.length;
+          const sites=shoreActions();
+          if (index<sites.length) {
+            if (sites[index].id==='site.0') { showFleet(); return; }
+            if (act({type:'fleet',id:sites[index].id}).ok) readoutText=game.ship.note;
+            refresh();
+            return;
+          }
+          index-=sites.length;
+        }
         const option = contextOptions()[index];
         if (!option || crossingCave) return;
         // Move to and attack: walk the way shown, and set on it on arrival (onTravelEvent); a guard in reach of its site: its fight.
@@ -2555,6 +2681,63 @@ async function boot() {
       },
     },
   );
+
+  const helm=reachAccess()?.shore?.createHelm?.({
+    current:()=>game,ui,act,travel,showFleet,refresh,centre:centreNewMap,showAmbience,
+    vessel:()=>boatMotion.vessel(game.ship,glideAt(performance.now()),sailing.maxHull(game.ship)),
+    coverMap:on=>{passageCoversMap=on;if(!on) surface.requestRepaint();},
+    quality:()=>quality.profile,motion,
+    say:message=>{readoutText=message;},sound:id=>sfx?.play(id),
+    resume:()=>{followHeld=false;guidedWalk=false;},
+  });
+  function atSea() { return !!game.ship && (!game.ship.shore || !!game.ship.battle); }
+  function shoreActions() { return game.ship && !atSea() ? reachAccess().shore?.actions(game) ?? [] : []; }
+  let guidedWalk=false;
+  function walkToShore(path) {
+    guidedWalk=true;
+    followHeld=false;
+    walkFound=[];
+    Object.assign(ui,{preview:null,travelTarget:null,towards:null,hunt:null});
+    travel.start(path);
+    refresh();
+  }
+  function canSail() {
+    return world.harbour && reachAccess()?.voyage && !travel.active && !game.scene && !game.battle && !crossingCave
+      && ((game.ship && game.ship.shore!=='harbour') || hexDistance(world.harbour, player.position) <= 2);
+  }
+
+  async function showFleet(page) {
+    if (atSea()) travel.stop();
+    if (!canSail() || document.querySelector('dialog[open]')) return;
+    const run = (id,to,detail) => act({type:'fleet',id,to,detail}).ok;
+    if (!game.ship && !run('commission')) return;
+    let ashore,course,plotted;
+    const was=game.ship.shore;
+    const planned=ui.preview?.destination;
+    try {
+      await reachAccess().voyage(world,qualityStorage,sfx,ambience,{
+        game,run,sfx,exportSave,page,planned,quality:quality.profile,motion,
+        walk(path) { ashore=path; },
+        plot(to) { plotted=to; },
+        sail(to) { course=to; },
+        closed() {
+          centreNewMap();
+          readoutText=game.ship.note;
+          helm.sync();
+          if (atSea()) {
+            const preview=helm.restore(course ?? plotted ?? (was?null:planned) ?? game.ship.course);
+            if (preview && plotted && !course) readoutText=preview.detail;
+          }
+          refresh();
+          if (ashore) walkToShore(ashore);
+          else if (course) helm.choose('go');
+        },
+      });
+    } catch (error) {
+      report(error,'Ship orders could not open');
+      refresh();
+    }
+  }
 
   /** Do what a context option's button does (onAction): a keeper's hall, a cave's crossing, or the turn pipeline. */
   function runOption(option) {
@@ -2687,6 +2870,13 @@ async function boot() {
   // (a route shown, its cost told, and a second press or a tap on it walks it).
   document.getElementById('home-estimate').addEventListener('click', () => {
     if (game.expedition.status !== 'active') return;
+    if (atSea()) { helm.choose(sailing.canSteer(game.ship)?'rig':'orders'); return; }
+    if (game.ship && (game.ship.shore!=='harbour' || game.ship.battle)) {
+      travel.stop();
+      showFleet('island');
+      return;
+    }
+    if (world.harbour) { crossZone('backToPass'); return; }
     // (From inside a cave there is no walk home to plan: the line is the way out, and pressing it walks there.)
     if (game.interior) { if (!crossingCave) handleInsideTap(caveNow().mouth); return; }
     handleTap(world.sanctuary);
@@ -2812,6 +3002,7 @@ async function boot() {
       return result.ok;
     },
     leave: (option) => !sceneChoose(option).refused,
+    enterHarbour: reachAccess() ? () => crossZone('enterHarbour') : null,
     refresh,
   });
   const eventDialog = document.getElementById('event-dialog');
@@ -2897,6 +3088,8 @@ async function boot() {
     {
       scene: () => (game.battle ? {
         battle: game.battle,
+        arena: game.ship?.raid ? reachAccess()?.shore?.islandArena(game.ship) : null,
+        landingTitle: game.ship?.raid ? dialog=>reachAccess().shore.showLandingTitle(dialog,game.ship,game.battle) : null,
         // A fight inside a cave (systems/interior.js) is drawn in a chamber of it: floor round the lines, rock
         // beyond, the cave's light, and nothing of the land (world/interiorGen.js caveArenaTile).
         ...(game.interior ? {
@@ -3035,6 +3228,45 @@ async function boot() {
     return true;
   }
 
+  /** Clear the previous map's route, selection and camera motion together. */
+  function centreNewMap() {
+    Object.assign(ui, { selected: null, hovered: null, preview: null, noWay: null, travelTarget: null, towards: null, hunt: null });
+    lastPointer = null;
+    shownAt = { ...standing() };
+    walkGlide = cameFrom = null;
+    gait.reset();
+    const centred=camera.centerOnHex({ ...cam, bounds: camera.gridWorldBounds(world.radius) }, player.position);
+    updateCamera(shoreMap?shoreMap.centre(centred,game,surface.getSize(),tilted):centred);
+  }
+
+  /** Switch the map under the same veil used for setting out. */
+  async function crossZone(type) {
+    if (crossing.isOpen) return;
+    const outward = type === 'enterHarbour';
+    travel.stop({ silent: true });
+    flushSave();
+    await crossing.cover(outward ? 'The Drowned Reach' : 'The cliff stair', {
+      kicker: outward ? 'The harbour' : 'Back at the pass',
+    });
+    const result = act({ type });
+    if (!result.ok) {
+      crossing.cancel();
+      report(new Error(result.error ?? result.reason), 'Could not cross the stair');
+      return;
+    }
+    if (outward) descent.close();
+    resetTurnMark();
+    hints.clear();
+    momentCard.clear();
+    pickups.clear();
+    houndBeat.clear();
+    centreNewMap();
+    readoutText = clockText.describeEvent(result.events[0]);
+    refresh();
+    await crossing.reveal();
+    refresh();
+  }
+
   /** Put `next` in play (a new world or an imported save), save it, and show it. */
   function adopt(next, readout) {
     trail.set(game, null);
@@ -3044,9 +3276,8 @@ async function boot() {
     useGame(next);
     clearMapLookups();
     freshWorld = false; // (saved below: from now on a new world replaces it)
-    writeSeedToUrl(world.seed);
-    worldPanel.showSeed(world.seed);
-    Object.assign(ui, { selected: null, hovered: null, preview: null, noWay: null, travelTarget: null, towards: null, hunt: null });
+    writeSeedToUrl(game.seed);
+    worldPanel.showSeed(game.seed);
     pendingEnd = null;
     pendingAnswer = null;
     lastEvents = [];
@@ -3059,7 +3290,7 @@ async function boot() {
     startPanel.close();
     autosave();
     readoutText = readout;
-    updateCamera(camera.centerOnHex(cam, player.position));
+    centreNewMap();
     refresh(); // between expeditions this opens the sanctuary screen
   }
 
@@ -3079,7 +3310,7 @@ async function boot() {
     }
     // A fresh page has already built this unplayed seed. On a phone rebuilding
     // all 21,931 hexes here stalls the first tap on Set out.
-    const next = freshWorld && seed === world.seed ? game : newGame(seed);
+    const next = freshWorld && seed === game.seed ? game : newGame(seed);
     wanderer.chooseWanderer(next, choice); // its first moment: the background is taken on at once
     // The first world a player begins opens with a few lines over the sanctuary at night (ui/prologue.js); the
     // fade to black then comes down over its last picture.
@@ -3122,7 +3353,7 @@ async function boot() {
         show(saveText.describeImportError(`the file could not be read (${err?.message ?? err})`));
         return;
       }
-      const r = parseSave(content, { radius: WORLD_RADIUS });
+      const r = parseSave(content);
       if (!r.ok) { show(saveText.describeImportError(r.error)); return; }
       const incoming = gameSummary(r.game);
       const ok = await confirmPanel.ask(
@@ -3171,7 +3402,7 @@ async function boot() {
         carried = null;
         refresh(); // between expeditions this opens the sanctuary screen
       },
-      onNewWorld: () => newWorldPanel.open(freshWorld ? world.seed : urlSeed !== world.seed ? urlSeed : null),
+      onNewWorld: () => newWorldPanel.open(freshWorld ? game.seed : urlSeed !== game.seed ? urlSeed : null),
       onImport: (show) => pickImport(show),
     },
   );
@@ -3214,11 +3445,15 @@ async function boot() {
   const trailBox = document.getElementById('trail');
   const needle = trailBox.querySelector('.trail__needle');
   function showTrail() {
-    destination = game.interior || falling ? null : trail.resolve(game);
+    destination = game.interior || falling ? null : atSea() ? helm.compass() : trail.resolve(game);
     trailBox.hidden = !destination;
     if (!destination) return;
     trailBox.dataset.kind = destination.kind;
     trailBox.querySelector('strong').textContent = destination.label;
+    if (atSea()) {
+      trailBox.querySelector('small').textContent=destination.detail;
+      return;
+    }
     const way = bearings.wayTo(player.position, destination.at);
     trailBox.querySelector('small').textContent = destination.kind === 'wonder' ? way.replace(' to the ', ' ') : way;
   }
@@ -3286,6 +3521,7 @@ async function boot() {
           has: world.has,
           tileAt: world.tileAt,
           sanctuary: world.sanctuary,
+          harbour: !!world.harbour,
           ui: { hovered: null, selected: null, showCoords: false },
           overview: true, chart: true,
           fog: memory,
@@ -3294,7 +3530,7 @@ async function boot() {
           sighted: sightedSites(),
           walked: debugWalked ? memory.isWalked : null,
           // G10: where the Mid Wilds and the Deep Frontier begin, along mapped ground.
-          tierRings: tierBoundaries(world).map((r) => r.edges.filter(([a, b]) => memory.isKnown(a) || memory.isKnown(b))),
+          tierRings: world.harbour ? null : tierBoundaries(world).map((r) => r.edges.filter(([a, b]) => memory.isKnown(a) || memory.isKnown(b))),
         }, cells);
         const lookouts = world.pois.filter((p) => p.type === 'lookout' && poiInfo(p)).map((p) => ({ ...hexToScreen(view, p), inside: true, label: '' }));
         // The countries walked into, named across the ground mapped in them.
@@ -3309,14 +3545,15 @@ async function boot() {
         const places = atlas.atlasPlaces(game);
         const lands = atlas.atlasLands(game);
         return {
-          current: countryDef(world.countryAt(player.position)), known: memory.knownCount, total: memory.totalCount,
+          harbour: !!world.harbour, current: world.harbour ? atlas.coastRegion : countryDef(world.countryAt(player.position)),
+          known: memory.knownCount, total: memory.totalCount,
           places, lands, brief: atlas.atlasBrief(game), guide: atlas.sealGuide(game, places, lands),
           position: player.position, seals: sealsOf(game), inside: !!game.interior, target: trail.resolve(game),
         };
       },
       target: () => trail.resolve(game),
       onTrack: track,
-      summary: () => bearings.mapSummary({
+      summary: () => world.harbour ? `You are ${bearings.whereFrom(player.position, world.harbour, 'the harbour')}.` : bearings.mapSummary({
         known: memory.knownCount, total: memory.totalCount, position: player.position, sanctuary: world.sanctuary,
         tier: tierDefOf(world, player.position).name, country: countryDef(world.countryAt(player.position))?.name ?? null, pass: world.pass?.at ?? null, passOpen: isPassOpen(game),
       }),
@@ -3338,8 +3575,8 @@ async function boot() {
     report,
   );
 
-  trailBox.querySelector('.trail__target').addEventListener('click', mapPanel.open);
-  trailBox.querySelector('.trail__clear').addEventListener('click', () => track(null));
+  trailBox.querySelector('.trail__target').addEventListener('click', () => atSea()?helm.choose('bearing'):mapPanel.open());
+  trailBox.querySelector('.trail__clear').addEventListener('click', () => atSea()?helm.choose('dismiss'):track(null));
 
   // Sanctuary screen: the report of the expedition that just ended, insight
   // and upgrades, crafting from blueprints (G13), and Set out (the only way back to the map).
@@ -3525,7 +3762,7 @@ async function boot() {
       onSound: (name) => sfx?.play(name),
       view: () => ({
         // The stones of the ring (systems/saga.js), the keeps still held and the way to the stair, for the gate's road ahead.
-        world: world.seed,
+        world: game.seed,
         ...homeScene(),
         keeps: keepersOf(game).filter((k) => k.health > 0).map((k) => ({ name: ENEMY_TYPES[k.type].name, where: bearings.wayTo(world.sanctuary, k.site) })),
         pass: world.pass ? bearings.wayTo(world.sanctuary, world.pass.at) : null,
@@ -3717,8 +3954,8 @@ async function boot() {
         travel.stop();
         const reveal = hasNewPreparation(questList);
         seen.mark('shown:log');
-        seen.mark(`shown:log:${world.seed}`);
-        if (reveal) seen.mark(`shown:preparation:${world.seed}`);
+        seen.mark(`shown:log:${game.seed}`);
+        if (reveal) seen.mark(`shown:preparation:${game.seed}`);
         document.getElementById('log-button')?.removeAttribute('data-badge');
         document.getElementById('log-button')?.removeAttribute('data-call');
         const logCallout = document.getElementById('log-callout');
@@ -3790,7 +4027,7 @@ async function boot() {
 
   document.getElementById('sanctuary-world').addEventListener('click', () => worldPanel.open());
 
-  worldPanel.showSeed(world.seed);
+  worldPanel.showSeed(game.seed);
   // What the page opens on: the main menu, up since the page opened (as the loading screen, then the wake
   // screen: its track starts with the tap or key that wakes it). Then Continue for a saved world (the sanctuary, or the
   // map mid-expedition), New world for the new-world screen (nothing is saved until it sets out); or, for a damaged save, no choices and the recovery screen over it.
@@ -3799,9 +4036,9 @@ async function boot() {
     startPanel.hold();
     startPanel.whenWoken(() => recoveryPanel.show(saveText.recoveryReason(damaged.error)));
   } else {
-    freshWorld = slot.status !== 'ok';
+    freshWorld = !preview && slot.status !== 'ok';
     startPanel.show({
-      link: !freshWorld && urlSeed && urlSeed !== world.seed ? saveText.linkNote(urlSeed) : '',
+      link: !freshWorld && urlSeed && urlSeed !== game.seed ? saveText.linkNote(urlSeed) : '',
       fresh: freshWorld,
       world: freshWorld ? '' : saveText.describeWorldLine(gameSummary(game)),
       scene: freshWorld ? undefined : homeScene(),
@@ -3862,6 +4099,7 @@ async function boot() {
     onPress: notes.clear,
     onInspect(point) {
       if (travel.active) { travel.stop(); return; }
+      if (atSea()) { helm.tap(hexAt(point),true);return; }
       notes.show(hexAt(point), point, true);
     },
     onHover(point) {
@@ -3869,7 +4107,7 @@ async function boot() {
       const changed = setHovered(point ? hexAt(point) : null);
       canvas.style.cursor = ui.hovered ? 'pointer' : 'grab';
       if (changed) {
-        notes.show(ui.hovered, point);
+        if (!atSea()) notes.show(ui.hovered, point);
         surface.requestRepaint();
       } else if (!point) notes.clear();
     },
@@ -3903,7 +4141,13 @@ async function boot() {
   // Started: once the map's first frame is up, the loading screen fills and fades.
   loading.to(0.92, 'Lighting the lanterns…');
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    loading.done();
+    loading.done(preview && !damaged ? () => {
+      startPanel.close();
+      // While the title covered the map, refresh deferred any pending
+      // battle and spoils dialogs. A preview skips the usual Continue.
+      if (game.battle || sceneWaits()) refresh();
+      else if (game.ship?.battle?.bells) showFleet();
+    } : undefined);
     // Keep the optional model off the critical path. Let the wake screen and
     // map present first, then prepare for a return without moving the controls.
     if (gl && !navigator.connection?.saveData) {

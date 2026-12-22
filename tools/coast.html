@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Everwake — The Shattered Coast</title>
+  <meta name="description" content="Preview a seed’s seven islands and trace the water routes from Lantern Isle without changing your save.">
+  <link rel="icon" href="../favicon.svg">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--ink); color: var(--fjord-bone); font: 15px/1.45 var(--font-ui); }
+    main { max-width: 1100px; margin: auto; padding: clamp(14px, 3vw, 32px); }
+    header, form, .key, .row, .island { display: flex; align-items: center; gap: 10px; }
+    header, .row { justify-content: space-between; flex-wrap: wrap; }
+    header { margin-bottom: 18px; }
+    h1, h2, p { margin: 0; }
+    h1, h2 { font: 400 clamp(28px, 4vw, 42px)/1.25 var(--font-display); }
+    h2 { font-size: 26px; margin: 3px 0 6px; }
+    label, .eyebrow { color: #93d5c6; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+    input, button { color: inherit; font: inherit; border: 1px solid var(--fjord-seam); background: var(--fjord-wet); padding: 10px 12px; }
+    input { width: 11em; min-width: 0; flex: auto; font-size: 16px; }
+    button { cursor: pointer; }
+    button:hover { background: var(--fjord-basalt); }
+    :focus-visible { outline: 2px solid #ffd992; outline-offset: 1px; }
+    #generate { background: #aadaca; color: #102120; font-weight: 700; }
+    #generate:hover { background: #c8f6e9; }
+    section { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 26px; }
+    figure { margin: 0; }
+    #chart { position: relative; aspect-ratio: 1.08; background: #0e2e51; overflow: hidden; border: 1px solid var(--fjord-seam); }
+    canvas { width: 100%; height: 100%; position: absolute; inset: 0; }
+    .pin, .island b { border-radius: 50%; background: #10243a; color: #fff4d6; border: 1px solid; display: grid; place-items: center; }
+    .pin { position: absolute; transform: translate(-50%, -50%); font-weight: 700; padding: 0; width: 31px; height: 31px; box-shadow: 0 1px 5px #0009; }
+    .pin[aria-pressed=true], .island[aria-pressed=true] b { background: #ffdb8a; color: #18262b; border-color: #fff4d6; }
+    .key { font-size: 12px; flex-wrap: wrap; color: var(--frost-100); margin: 10px 0 0; }
+    .key span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 5px; background: var(--colour); outline: 1px solid #fff3; }
+    .island { width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--fjord-seam); background: transparent; }
+    .island b { width: 24px; height: 24px; font-size: 13px; }
+    .island small { margin-left: auto; }
+    .island[aria-pressed=true] { background: #ffdb8a12; color: #ffdb8a; }
+    #islands { margin: 18px 0; border-top: 1px solid var(--fjord-seam); }
+    small, p { color: var(--frost-100); }
+    #route { font-weight: 600; color: #ffdb8a; margin-top: 8px; }
+    @media (max-width: 765px) {
+      section { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+      form { width: 100%; gap: 6px; }
+      input { width: 0; }
+      button { padding-inline: 9px; }
+      .pin { width: 27px; height: 27px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <div class="eyebrow">The Drowned Reach · Chart preview</div>
+        <h1>The Shattered Coast</h1>
+      </div>
+      <form>
+        <label for="seed">Seed</label>
+        <input id="seed" required autocomplete="off" spellcheck="false">
+        <button id="generate">Chart</button>
+        <button type="button" id="random">Random</button>
+      </form>
+    </header>
+    <section>
+      <figure>
+        <div id="chart">
+          <canvas aria-label="Chart of the islands with a dotted course from Lantern Isle to the selected beach"></canvas>
+          <div id="pins"></div>
+        </div>
+        <figcaption class="key"></figcaption>
+      </figure>
+      <aside>
+        <div aria-live="polite">
+          <div class="row"><span class="eyebrow" id="kind"></span><small id="area"></small></div>
+          <h2></h2>
+          <p id="line"></p>
+          <p id="route"></p>
+        </div>
+        <div id="islands"></div>
+        <small>Pick an island to trace a clear water route from the harbour. Sailing is still in development. This preview leaves your save untouched.</small>
+      </aside>
+    </section>
+  </main>
+  <script type="module" src="./coast.js"></script>
+</body>
+</html>

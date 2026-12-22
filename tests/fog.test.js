@@ -622,3 +622,43 @@ test('the map edge and distant sites draw round fog directly, including after a 
   assert.equal(ctx.globalAlpha, 0.8);
   assert.equal(stack.length, 0);
 });
+
+test('sea mist covers the frontier in a continuous layer and restores the walking fog after landing', async () => {
+  const { drawFogEdge } = await import('../src/render/fogArt.js');
+  const cells = hexesInRange(ORIGIN, 2);
+  const stateAt = (h) => h.q || h.r ? FOG.UNKNOWN : FOG.VISIBLE;
+  const view = { originX: 160, originY: 140, size: 30, kind: 'tilt', ca: 1, sa: 0, squash: 0.62 };
+  const fills = [], stack = [];
+  const ctx = {
+    globalAlpha: 1,
+    save() { stack.push(this.globalAlpha); },
+    restore() { this.globalAlpha = stack.pop(); },
+    translate() {}, beginPath() {}, arc() {},
+    scale(x, y) { this.ratio = y / x; },
+    createRadialGradient() {
+      return { stops: [], addColorStop(t, colour) { this.stops.push([t, colour]); } };
+    },
+    fill() { fills.push({ brush: this.fillStyle.stops, ratio: this.ratio, alpha: this.globalAlpha }); },
+  };
+  const paint = (atSea, camera = view, showAbyss = false) => {
+    drawFogEdge(ctx, camera, cells, stateAt, { atSea, showAbyss });
+    assert.equal(ctx.globalAlpha, 1);
+    assert.equal(stack.length, 0);
+    return fills.splice(0);
+  };
+  const shore = paint(false);
+  const sea = paint(true);
+  const sheet = sea.filter((f) => f.alpha === 1);
+  assert.equal(sheet.length, 6, 'all six neighbouring edges are covered');
+  assert.ok(sheet.every((f) => f.brush === sheet[0].brush && Math.abs(f.ratio - view.squash) < 1e-6));
+  assert.ok(sea.slice(6).some((f) => f.alpha < 1), 'lighter cloud above the bank');
+  assert.deepEqual(paint(true), sea, 'the mist stays anchored between frames');
+  assert.deepEqual(paint(true, view, true), [], 'only the chart with the permanent abyss clears the central stones');
+  const coast = hex(25, 0);
+  drawFogEdge(ctx, view, hexesInRange(coast, 2),
+    h => h.q === coast.q && h.r === coast.r ? FOG.VISIBLE : FOG.UNKNOWN,
+    { atSea:true, showAbyss:true });
+  assert.equal(fills.splice(0).filter(f=>f.alpha===1).length, 6, 'the same chart keeps the mist beyond the eye');
+  assert.deepEqual(paint(true, { ...view, width: 360, height: 300, originX: -1000 }), []);
+  assert.deepEqual(paint(false), shore, 'the sea brush does not leak into the walking view');
+});

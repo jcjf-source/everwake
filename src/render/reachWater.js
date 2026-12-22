@@ -1,4 +1,6 @@
 import * as THREE from '../vendor/three.module.min.js';
+import { windWaves } from './windSwell.js';
+import { keelWash } from './keelWash.js';
 import { createRng } from '../core/rng.js';
 import { ANCHORS, LIGHTHOUSE, MAELSTROM, SEA, STRIKES, horizon } from './reachSky.js';
 
@@ -9,13 +11,14 @@ const GRID = [[176, 128], [288, 208], [448, 304]];
 const SPAN = Math.PI;
 const OUTER = 14000;
 
-function surfaceGrid(tier) {
+function surfaceGrid(tier, onPassage) {
+  const inner = onPassage ? 3 : 80;
   const [across, along] = GRID[tier];
   const geometry = new THREE.PlaneGeometry(1, 1, across, along);
   const p = geometry.attributes.position;
   for (let i = 0; i < p.count; ++i) {
     const angle = SPAN * p.getX(i);
-    const distance = 80 * Math.pow(OUTER / 80, p.getY(i) + .5);
+    const distance = inner * Math.pow(OUTER / inner, p.getY(i) + .5);
     p.setXYZ(i, Math.sin(angle) * distance, 0, -Math.cos(angle) * distance);
   }
   geometry.deleteAttribute('normal');
@@ -26,7 +29,7 @@ function surfaceGrid(tier) {
 // A seamless field of wind waves. Integer frequencies wrap at both edges
 // of the tile. Pack the two slopes, elevation and curvature together so the
 // smaller ripples can be filtered out where they become sub-pixel.
-function windTexture() {
+export function windTexture() {
   const n = 256;
   const random = createRng(5029).next;
   const sine = Float32Array.from({ length: n }, (_, i) => Math.sin(i * Math.PI * 2 / n));
@@ -85,7 +88,11 @@ float breakerPhase(vec2 local, float index, float time) {
 
 const common = `
 uniform float clock;
+#ifdef ON_PASSAGE
+  uniform vec2 waveOrigin;
+#endif
 uniform float level;
+uniform float released, redSea;
 uniform vec2 maelstrom;
 uniform sampler2D grain;
 
@@ -125,33 +132,23 @@ void main() {
   vec2 q = (p - maelstrom) / vec2(650., 978.);
   q.x -= .085*q.y;
   float radius = max(.001, length(q));
-  float pull = 1.-smoothstep(.49, 1.35, radius);
+  float pull = (1.-smoothstep(.49, 1.35, radius))*(1.-released);
 
+  vec2 swellAt=p;
+  #ifdef ON_PASSAGE
+    swellAt+=waveOrigin;
+  #endif
   vec3 offset = vec3(0.);
   vec2 gradient = vec2(0.);
   float pressure = 0.;
   // Slightly different groups of waves arrive at each part of the coast.
-  vec2 warp = vec2(sin(dot(p, vec2(.0071,.0027)) - clock*.17),
-                   cos(dot(p, vec2(.005,.009)) + clock*.13));
-  vec2 at = p + warp * 27.;
-  float group = textureLod(grain, (p-vec2(3.,11.)*clock)/65536., 0.).r;
-  float gust = textureLod(grain, (p-vec2(-6.,7.)*clock)/34400., 0.).r;
-  wave(at, vec2(.292,.956), 242., 2.9+3.4*group, .35, offset, gradient, pressure);
-  wave(at, vec2(-.543,.840), 173., 4.7-3.4*group, 2.9, offset, gradient, pressure);
-  wave(at, vec2(.076,.997), 113., 1.2+2.*gust, .88, offset, gradient, pressure);
-  wave(at, vec2(.826,.564), 91., 2.1-1.5*gust, 4.1, offset, gradient, pressure);
-  // Cross-swell with a different phase and direction breaks up the regular
-  // lines of whitecaps that would otherwise run all the way to the horizon.
-  vec2 crossSea = p - 19.*warp.yx;
-  wave(crossSea, vec2(-.118,.993), 331., 3.35, 1.9, offset, gradient, pressure);
-  wave(crossSea, vec2(.638,.77), 152., 1.84, 5.7, offset, gradient, pressure);
-  #if WATER_QUALITY > 0
-    float detail = 1.-smoothstep(900., 2550., distanceOut);
-    wave(crossSea, vec2(-.895,.446), 208., 2.2*gust, 3.6, offset, gradient, pressure);
-    wave(crossSea, vec2(-.34,.940), 81., 1.37*detail, .91, offset, gradient, pressure);
-    wave(at, vec2(-.37,.929), 62., 1.2*detail, 1.6, offset, gradient, pressure);
-    wave(at, vec2(.46,.888), 44., .74*detail, 5.3, offset, gradient, pressure);
-  #endif
+  vec2 warp = vec2(sin(dot(swellAt, vec2(.0071,.0027)) - clock*.17),
+                   cos(dot(swellAt, vec2(.005,.009)) + clock*.13));
+  vec2 at = swellAt + warp * 27.;
+  float group = textureLod(grain, (swellAt-vec2(3.,11.)*clock)/65536., 0.).r;
+  float gust = textureLod(grain, (swellAt-vec2(-6.,7.)*clock)/34400., 0.).r;
+  vec2 crossSea = swellAt - 19.*warp.yx;
+  ${windWaves}
 
   // A rotating current draws the outer swell into long spiral ridges.
   // The inner wall drops below the near lip and hides the bottoms of the chains.
@@ -167,7 +164,7 @@ void main() {
   float lip = smoothstep(.31,.7,d) * (1.-smoothstep(.69,1.13,d));
   float sink = 68.*(1.-smoothstep(.18,.55,d)) + 224.*(1.-smoothstep(.05,.33,d));
   float amplitude = (8.+4.*eddy)*pull;
-  float vortex = (6.+9.*draw)*lip + amplitude*curl - sink;
+  float vortex = ((6.+9.*draw)*lip + amplitude*curl - sink)*(1.-released);
   // Smooth the long spiral ridges analytically. Preserve the small facets
   // with the triangle normal on the breaking face.
   vec2 radial = q/radius;
@@ -176,7 +173,7 @@ void main() {
   vec2 ridge = cos(phase)*amplitude
              * ((21.+5.76*invRadius)*radial + 3.*invRadius*tangent);
   gradient *= (1.-.86*pull);
-  gradient += (ridge*.62 + (1.-smoothstep(.34,.58,d))*185.*radial) / vec2(650.,978.);
+  gradient += (ridge*.62 + (1.-smoothstep(.34,.58,d))*185.*radial) * (1.-released) / vec2(650.,978.);
 
   // Incoming waves steepen and rebound where they meet stone.
   coast = vec2(1000.,0.);
@@ -202,12 +199,13 @@ void main() {
 }
 `;
 
-const fragmentShader = common + horizon + `
+const fragmentShader = common + horizon + keelWash + `
 uniform float daylight;
 uniform float flash;
 uniform vec3 sun;
 uniform vec3 stormLight;
 uniform vec3 strikes[3];
+uniform vec3 crestLight;
 uniform vec3 power;
 uniform sampler2D wind;
 #if WATER_QUALITY > 0
@@ -232,6 +230,7 @@ vec4 ripples(vec2 p) {
 
 vec3 reflectedSky(vec3 ray, float rough, float warm, float cold) {
   vec3 sky = vec3(.235,.18,.24) + vec3(.59,.17,.06)*warm + vec3(.27,.38,.52)*cold;
+  sky += released*(vec3(.051,.177,.19) + vec3(.07,.28,.135)*warm);
   #if WATER_QUALITY > 0
     // Below the tangent, the neighbouring waves occlude the reflection.
     vec4 clip = mirrorMatrix * vec4(ray, 0.);
@@ -268,7 +267,11 @@ void main() {
   vec3 r = normalize(surface - cameraPosition);
   float distanceOut = length(surface - cameraPosition);
   float d = eye.x, pull = eye.y;
-  vec4 chop = ripples(p);
+  vec2 rippleAt = p;
+  #ifdef ON_PASSAGE
+    rippleAt += waveOrigin;
+  #endif
+  vec4 chop = ripples(rippleAt);
   float broad = turbulence(p*.012 + clock*.04);
   float fine = turbulence((p - clock*vec2(1.,4.2))*.14);
   float froth = turbulence((p + 18.*chop.xy)*.055);
@@ -296,10 +299,12 @@ void main() {
   vec3 scatter = mix(vec3(.29,.15,.14),vec3(.055,.246,.272),east);
   scatter += vec3(.08,.19,.16)*swell.z;
   vec3 water = mix(deep,scatter,.14+.55*crest+.28*swell.z);
+  water = mix(water,vec3(.086,.013,.048)+crestLight*crest*crest,redSea*(1.-released));
+  water = mix(water,vec3(.021,.097,.154)+vec3(.044,.19,.19)*crest,released);
   water *= .69 + .38*trough;
   vec2 beast = p - vec2(430.*sin(2.03-.018*clock), -846.);
   beast.y += 83.*sin(.015*beast.x-clock*.16) + .14*beast.x + normal.z*25.;
-  float body = 1.-smoothstep(.65,1.04,length(beast/vec2(344.,69.)));
+  float body = (1.-smoothstep(.65,1.04,length(beast/vec2(344.,69.))))*(1.-released);
   water = mix(water, vec3(.009,.018,.041),body*.91);
 
   vec3 colour = mix(water, reflected, (.15+.62*fresnel)*(1.-.34*body));
@@ -313,9 +318,9 @@ void main() {
     float facing = max(0.,dot(normal,normalize(strikes[i]-r)));
     silver += (.37*pow(facing,21.)+.82*pow(facing,152.))*bright;
   }
-  colour += vec3(1.,.462,.194)*gold*(.83+.21*broad);
+  colour += mix(vec3(1.,.462,.194),vec3(1.37,.94,.46),released)*gold*(.83+.21*broad);
   colour += vec3(.62,.78,1.)*silver;
-  colour += vec3(.405,.12,.041)*warm*(.15+crest);
+  colour += mix(vec3(.405,.12,.041),vec3(.46,.272,.087),released)*warm*(.15+crest);
   colour += vec3(.123,.167,.246)*cold*flash*crest;
   colour *= 1.-body*.52*(1.-.62*fresnel);
   // Roll off intense highlights while preserving their colour.
@@ -333,6 +338,10 @@ void main() {
   #endif
   float shore = surf(churn + .25*(broad-.5));
   foam = max(foam,shore);
+  #ifdef ON_PASSAGE
+    colour = underHull(rippleAt,colour,froth);
+    foam = max(foam,trailingFoam(rippleAt,churn,froth));
+  #endif
   vec3 white = mix(vec3(.88,.64,.58),vec3(.68,.83,.92),east);
   white += vec3(.23,.12,.08)*warm + vec3(.19,.23,.3)*cold*flash;
   colour = mix(colour,white,clamp(foam*(.69+.46*fine),0.,1.));
@@ -355,12 +364,12 @@ void main() {
   colour = mix(colour,vortex,pull);
 
   float haze = smoothstep(2450.,11800.,distanceOut);
-  vec3 mist = seaMist(r,sun,stormLight);
+  vec3 mist = seaMist(r,sun,stormLight,released);
   gl_FragColor = vec4(mix(vec3(.045,.065,.09),mix(colour,mist,haze),daylight),1.);
 }
 `;
 
-export function createReachWater(sky, quality) {
+export function createReachWater(sky, quality, { released=false, redSea=false, wash=null }={}) {
   const tier = quality.waterQuality ?? 2;
   const { grain, clock, flash, daylight, sun, stormLight, power } = sky.material.uniforms;
   const wind = windTexture();
@@ -370,21 +379,24 @@ export function createReachWater(sky, quality) {
     generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter,
   }) : null;
   const material = new THREE.ShaderMaterial({
-    defines: { WATER_QUALITY: tier },
+    defines: { WATER_QUALITY: tier, ...(wash ? {ON_PASSAGE:1} : {}) },
     uniforms: {
       grain, clock, daylight, flash, sun, stormLight, power,
+      ...(wash ? {track:{value:wash.points},waveOrigin:{value:new THREE.Vector2()}} : {}),
       strikes: { value: STRIKES.map(({ x, y, z }) => new THREE.Vector3(x, y, z).normalize()) },
       wind: { value: wind },
       reflection: { value: target?.texture },
       mirrorMatrix: { value: mirrorMatrix },
       level: { value: SEA },
+      crestLight: { value: new THREE.Vector3(.36,.031,.049) },
+      released: { value: Number(released) }, redSea: { value: Number(redSea) },
       maelstrom: { value: new THREE.Vector2(...MAELSTROM) },
       breakers: { value: BREAKERS },
     },
     vertexShader,
     fragmentShader,
   });
-  const mesh = new THREE.Mesh(surfaceGrid(tier), material);
+  const mesh = new THREE.Mesh(surfaceGrid(tier, !!wash), material);
   mesh.frustumCulled = false;
   const forward = new THREE.Vector3();
   const step = SPAN / GRID[tier][0];

@@ -78,8 +78,10 @@ export function groundOf(game) {
   if (!byTools) groundCache.set(world, (byTools = new Map()));
   let ground = byTools.get(key);
   if (!ground) {
-    // The world's rim wall stays shut whatever the tools (larger-world pass, world.js isRim).
+    // The Reach defines its own water rules. The raft only opens inland
+    // waters on the first land, and never its outer wall.
     const terrainAt = (h) => {
+      if (world.terrainAt) return world.terrainAt(h);
       const t = world.tileAt(h);
       if (!t) return null;
       if (world.isRim?.(h)) return TERRAIN[t.terrain];

@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { singleWorldSave } from './helpers/saves.js';
 import assert from 'node:assert/strict';
 import { createWorld } from '../src/world/world.js';
 import { WORLD } from '../src/data/expeditionTuning.js';
@@ -51,9 +52,9 @@ test('a bearing is refused on an expedition, when one is held, when nothing is l
   assert.equal(checkBearing(out, 'drift').reason, 'onExpedition');
   const game = atHome(BEARING.cost - 1);
   const refuse = (reason, kind = 'drift') => {
-    const before = JSON.stringify(game.progress);
+    const before = JSON.stringify([game.progress, game.zoneProgress]);
     assert.equal(takeBearing(game, kind).reason, reason);
-    assert.equal(JSON.stringify(game.progress), before);
+    assert.equal(JSON.stringify([game.progress, game.zoneProgress]), before);
   };
   refuse('badTarget', 'nope');
   refuse('tooCostly');
@@ -66,7 +67,7 @@ test('a bearing is refused on an expedition, when one is held, when nothing is l
   assert.deepEqual(openBearings(game), []);
   assert.ok(takeBearing(game, 'drift').ok);
   assert.notEqual(openBearings(game)[0].field, first.id);
-  assert.equal(game.progress.bearings.length, 1, 'the old one is replaced');
+  assert.equal(game.zoneProgress.bearings.length, 1, 'the old one is replaced');
   for (const f of world.anomalies) if (f.kind === 'drift' && !game.changes.poiUsesTaken(f.heart)) game.changes.recordPoiUse(f.heart);
   refuse('none');
 });
@@ -140,16 +141,18 @@ test('bearings are saved, saves without any still load, and malformed ones are r
   const back = restoreGame(save(game), opts);
   assert.ok(back.ok, back.error);
   assert.deepEqual(openBearings(back.game), openBearings(game));
-  const bad = (f) => { const d = save(game); f(d.progress); return restoreGame(d, opts); };
+  const bad = (f) => { const d = save(game); f(d.zones.firstLand.progress); return restoreGame(d, opts); };
   assert.match(bad((p) => { p.bearings[0].kind = 'mirefog'; }).error, /not on a field of its kind/);
   assert.match(bad((p) => { p.bearings[0].centre = { ...world.sanctuary, q: world.sanctuary.q + 1 }; }).error, /circle is malformed/);
   assert.match(bad((p) => { p.bearings.push({ ...p.bearings[0] }); }).error, /two bearings/);
   assert.match(bad((p) => { p.bearings[0].found = 1; }).error, /state is malformed/);
   // Carried over from an older version, one whose field is gone is let go, not refused.
-  const old = save(game);
-  old.version -= 1;
+  const imported = restoreGame(singleWorldSave(save(game)), opts);
+  assert.ok(imported.ok, imported.error);
+  assert.deepEqual(openBearings(imported.game), openBearings(game));
+  const old = singleWorldSave(save(game), 51);
   old.progress.bearings.push({ kind: 'mirefog', field: 999, centre: { q: 0, r: 0 }, found: false });
   const carried = restoreGame(old, opts);
   assert.ok(carried.ok, carried.error);
-  assert.equal(carried.game.progress.bearings.length, 1);
+  assert.equal(carried.game.zoneProgress.bearings.length, 1);
 });

@@ -94,7 +94,8 @@ test('a new game saves and restores exactly', () => {
   const data = save(game);
   assert.equal(data.format, SAVE_FORMAT);
   assert.equal(data.version, SAVE_VERSION);
-  assert.equal(data.world.seed, SEED);
+  assert.equal(data.seed, SEED);
+  assert.equal(data.zones.firstLand.world.seed, SEED);
   assert.equal(text(roundTrip(game)), text(game));
 });
 
@@ -221,7 +222,7 @@ test('a defeat persists: pack lost, at the sanctuary, report filed', () => {
 /** Restore a mutated copy of `game`'s save; returns the error (asserting it failed). */
 function rejects(game, mutate, pattern) {
   const data = JSON.parse(text(game));
-  mutate(data);
+  mutate(data, data.zones.firstLand);
   const r = restoreGame(data, opts);
   assert.equal(r.ok, false, 'should be refused');
   assert.equal(typeof r.error, 'string');
@@ -242,30 +243,30 @@ test('not a save, a newer save, or a version too old to carry over is refused wi
 
 test('a save for another world baseline is refused', () => {
   const game = newGame();
-  rejects(game, (d) => { d.world.seed = '<bad>'; }, /seed/);
-  rejects(game, (d) => { d.world.radius = 20; }, /map size/);
-  rejects(game, (d) => { d.world.versions.terrain += 1; }, /different world generator/);
-  rejects(game, (d) => { delete d.world.versions; }, /different world generator/);
-  rejects(game, (d) => { d.world.sanctuary.q += 1; }, /sanctuary/);
+  rejects(game, (_, z) => { z.world.seed = '<bad>'; }, /seed/);
+  rejects(game, (_, z) => { z.world.radius = 20; }, /map size/);
+  rejects(game, (_, z) => { z.world.versions.terrain += 1; }, /different world generator/);
+  rejects(game, (_, z) => { delete z.world.versions; }, /different world generator/);
+  rejects(game, (_, z) => { z.world.sanctuary.q += 1; }, /sanctuary/);
 });
 
 test('malformed parts are refused', () => {
   const { game, node } = busyGame();
   const cases = [
     [(d) => { d.clock.turn = -1; }, /clock/],
-    [(d) => { d.memory.known = d.memory.known.slice(4); }, /map memory/],
-    [(d) => { d.memory.known = '%%%'; }, /map memory/],
-    [(d) => { d.changes.gathered = [[node.q, node.r, 99]]; }, /do not fit/],
-    [(d) => { const h = d.world.sanctuary; d.changes.gathered = [[h.q, h.r, 1]]; }, /do not fit/],
-    [(d) => { d.changes.pois = [[0, 0, 0]]; }, /pois/],
-    [(d) => { d.enemies.list.pop(); }, /enemies/],
-    [(d) => { d.enemies.list.push([...d.enemies.list[0]]); }, /twice/],
-    [(d) => { d.enemies.list[0][0] = 99999; }, /not in this world/],
-    [(d) => { d.enemies.list[0][4] = 'dancing'; }, /mode/],
-    [(d) => { d.enemies.list[0][3] = 999; }, /health/],
-    [(d) => { d.enemies.list[0][1] = d.world.sanctuary.q; d.enemies.list[0][2] = d.world.sanctuary.r; }, /cannot/],
-    [(d) => { d.enemies.list[1][1] = d.enemies.list[0][1]; d.enemies.list[1][2] = d.enemies.list[0][2]; d.enemies.list[1][3] = 1; d.enemies.list[0][3] = 1; }, /share|cannot/],
-    [(d) => { d.player.position = { q: 999, r: 0 }; }, /player stands/],
+    [(_, z) => { z.memory.known = z.memory.known.slice(4); }, /map memory/],
+    [(_, z) => { z.memory.known = '%%%'; }, /map memory/],
+    [(_, z) => { z.changes.gathered = [[node.q, node.r, 99]]; }, /do not fit/],
+    [(_, z) => { const h = z.world.sanctuary; z.changes.gathered = [[h.q, h.r, 1]]; }, /do not fit/],
+    [(_, z) => { z.changes.pois = [[0, 0, 0]]; }, /pois/],
+    [(_, z) => { z.enemies.list.pop(); }, /enemies/],
+    [(_, z) => { z.enemies.list.push([...z.enemies.list[0]]); }, /twice/],
+    [(_, z) => { z.enemies.list[0][0] = 99999; }, /not in this world/],
+    [(_, z) => { z.enemies.list[0][4] = 'dancing'; }, /mode/],
+    [(_, z) => { z.enemies.list[0][3] = 999; }, /health/],
+    [(_, z) => { z.enemies.list[0][1] = z.world.sanctuary.q; z.enemies.list[0][2] = z.world.sanctuary.r; }, /cannot/],
+    [(_, z) => { z.enemies.list[1][1] = z.enemies.list[0][1]; z.enemies.list[1][2] = z.enemies.list[0][2]; z.enemies.list[1][3] = 1; z.enemies.list[0][3] = 1; }, /share|cannot/],
+    [(_, z) => { z.position = { q: 999, r: 0 }; }, /player stands/],
     [(d) => { d.player.health = 0; }, /health/],
     [(d) => { d.player.health = d.player.maxHealth + 1; }, /health/],
     [(d) => { d.player.inventory.items.gold = 3; }, /unknown gold/],
@@ -280,7 +281,7 @@ test('malformed parts are refused', () => {
     [(d) => { d.expedition.status = 'paused'; }, /status/],
     [(d) => { d.log = Array.from({ length: LOG_LIMIT + 1 }, () => ({ type: 'x' })); }, /log/],
     [(d) => { d.log = [5]; }, /log/],
-    [(d) => { d.sight = -1; }, /sight/],
+    [(_, z) => { z.sight = -1; }, /sight/],
     [(d) => { d.expedition = null; }, /expedition/],
     [(d) => { d.player = 'me'; }, /player/],
   ];
@@ -302,19 +303,20 @@ test('restoreGame never throws and never changes its input, whatever it is given
       const frozen = JSON.stringify(d);
       const r = restoreGame(d, opts);
       assert.equal(typeof r.ok, 'boolean');
-      // any savedAt; an empty log; sight 7 (within Cartographer plus Scout, G03)
-      const valid = key === 'savedAt' || (key === 'version' && (v === SAVE_VERSION || v === 7)) || (key === 'log' && Array.isArray(v)) || (key === 'sight' && (v === 7 || v === 6)) || (key === 'battle' && v === null) || (key === 'scene' && v === null) || (key === 'interior' && v === null);
+      // Any savedAt, an empty log or no scene, battle or interior.
+      const valid = key === 'savedAt' || (key === 'log' && Array.isArray(v)) || (key === 'battle' && v === null) || (key === 'scene' && v === null) || (key === 'interior' && v === null);
       if (!valid) assert.equal(r.ok, false, `${key} = ${JSON.stringify(v)}`);
       assert.equal(JSON.stringify(d), frozen, 'input unchanged');
     }
   }
-  for (const part of ['player', 'expedition', 'progress', 'world', 'memory']) {
-    for (const key of Object.keys(data[part])) {
+  for (const path of ['player', 'expedition', 'progress', 'zones.firstLand', 'zones.firstLand.world', 'zones.firstLand.memory', 'zones.firstLand.progress']) {
+    const part = (save) => path.split('.').reduce((o, key) => o[key], save);
+    for (const key of Object.keys(part(data))) {
       for (const v of values) {
         const d = JSON.parse(base);
-        d[part][key] = v;
+        part(d)[key] = v;
         const r = restoreGame(d, opts);
-        assert.equal(typeof r.ok, 'boolean', `${part}.${key}`);
+        assert.equal(typeof r.ok, 'boolean', `${path}.${key}`);
       }
     }
   }
@@ -377,16 +379,16 @@ test('walked ground persists across a battle fled, a defeat, setting out, a retu
 
 test('a save holding map memory version 1 (before walked ground) is refused (G14)', () => {
   const { game } = busyGame();
-  rejects(game, (d) => { d.memory = { version: 1, radius: d.memory.radius, known: d.memory.known }; }, /unsupported map memory version 1/);
+  rejects(game, (_, z) => { z.memory = { version: 1, radius: z.memory.radius, known: z.memory.known }; }, /unsupported map memory version 1/);
 });
 
 test('malformed walked ground is refused', () => {
   const { game } = busyGame();
-  rejects(game, (d) => { d.memory.walked = d.memory.walked.slice(4); }, /walked ground/);
-  rejects(game, (d) => { d.memory.walked = '%%%'; }, /walked ground/);
-  rejects(game, (d) => { delete d.memory.walked; }, /walked ground/);
+  rejects(game, (_, z) => { z.memory.walked = z.memory.walked.slice(4); }, /walked ground/);
+  rejects(game, (_, z) => { z.memory.walked = '%%%'; }, /walked ground/);
+  rejects(game, (_, z) => { delete z.memory.walked; }, /walked ground/);
   // A walked hex that is not known: walk every hex.
-  rejects(game, (d) => { d.memory.walked = btoa(String.fromCharCode(...atob(d.memory.walked).split('').map(() => 255))); }, /not on the map/);
+  rejects(game, (_, z) => { z.memory.walked = btoa(String.fromCharCode(...atob(z.memory.walked).split('').map(() => 255))); }, /not on the map/);
 });
 
 // ---------------------------------------------------------------- Wake saves (W06)
@@ -537,7 +539,7 @@ test('export: the file is the save, and it imports back', () => {
   assert.equal(text(r.game), text(game));
   assert.equal(exportFileName(game, 3), 'everwake-everwake-expedition-3.json');
   assert.equal(exportFileName(game), `everwake-everwake-expedition-${game.expedition.number}.json`, 'the expedition under way by default');
-  assert.equal(exportFileName({ world: { seed: 'Mossy fen 12' } }, 1), 'everwake-mossy-fen-12-expedition-1.json');
+  assert.equal(exportFileName({ seed: 'Mossy fen 12' }, 1), 'everwake-mossy-fen-12-expedition-1.json');
 });
 
 // ---------------------------------------------------------------- text

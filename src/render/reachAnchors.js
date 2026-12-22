@@ -1,12 +1,14 @@
 import * as THREE from '../vendor/three.module.min.js';
+import { ANCHOR_RUNES, chainsHeld } from '../data/anchors.js';
 import { ANCHORS, MAELSTROM, SEA } from './reachSky.js';
+import { fallingCable } from './anchorFall.js';
 
 const V = THREE.Vector3;
 const TAU = Math.PI*2;
 
 // Flat faces with narrow bevels. The two long edges catch the copper
 // eclipse on the left and the cold storm light on the right.
-function obelisk(anchor, index, random) {
+export function obelisk(anchor, index, random) {
   const { height, radius, collar, lean, x, z } = anchor;
   const group = new THREE.Group();
   group.position.set(x, SEA, z);
@@ -71,11 +73,6 @@ function obelisk(anchor, index, random) {
   group.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,fog:false})));
 
   // Each seal is scored into the sloping front face.
-  const marks = [
-    [[0,-.39,0,.4],[0,.4,.17,.26],[0,.13,-.13,.24]],
-    [[-.1,-.43,-.1,.4],[-.1,.4,.15,.28],[-.1,.14,.09,.05]],
-    [[-.11,-.38,.06,.16],[.06,.16,-.14,.38],[.06,.16,.16,.28]],
-  ];
   const mark = new THREE.Group();
   mark.position.y = (collar+height)*.5 - radius*.14;
   mark.position.z = width(mark.position.y)+5;
@@ -84,7 +81,7 @@ function obelisk(anchor, index, random) {
   const strokes = new THREE.BoxGeometry(1,1,1);
   const cut = new THREE.MeshBasicMaterial({color:0x050204,fog:false});
   const ember = new THREE.MeshBasicMaterial({color:0xff2306,fog:false});
-  for(const [x0,y0,x1,y1] of marks[index]) {
+  for(const [x0,y0,x1,y1] of ANCHOR_RUNES[index]) {
     for (const mat of [cut,ember]) {
       const stroke = new THREE.Mesh(strokes,mat);
       stroke.scale.set(radius*(mat === cut ? .103 : .049), radius*(Math.hypot(x1-x0,y1-y0)+.024), 1);
@@ -95,38 +92,33 @@ function obelisk(anchor, index, random) {
   }
   group.updateMatrixWorld();
   const hook = group.localToWorld(new V([.62,-.2,-.65][index]*rim,collar,rim));
-  return { group, hook, mark };
+  return { group, hook, mark, ember };
 }
 
 // The chains descend below the near rim. The moving water itself hides
 // the last links, including when seen obliquely from the lookout.
-export function buildAnchors(scene, random, glowMap) {
+export function buildAnchors(scene, random, glowMap, broken=null, release=false) {
   const [mx,mz] = MAELSTROM;
+  let cut;
   const links = [];
   const shackle = new THREE.TorusGeometry(1, .29, 6, 12);
   const iron = new THREE.MeshPhongMaterial({
     color: 0x100a0e, specular: 0x2a1616, shininess: 14, flatShading: true, fog: false,
   });
   const halo = new THREE.SpriteMaterial({map:glowMap,color:0xff541c,opacity:.48,blending:THREE.AdditiveBlending,depthWrite:false,fog:false});
-  ANCHORS.forEach((anchor,i)=>{
-    const { group, hook, mark } = obelisk(anchor,i,random);
-    scene.add(group);
+  function cable(anchor, hook, end, sever=false) {
     const ring = new THREE.Mesh(shackle, iron);
     ring.position.copy(hook);
     ring.scale.setScalar(anchor.radius*.15);
     ring.lookAt(0, hook.y, 0);
     scene.add(ring);
-    const glow = new THREE.Sprite(halo);
-    glow.position.z = 13;
-    glow.scale.set(anchor.radius*1.12,anchor.radius*1.51,1);
-    mark.add(glow);
-    const end = new V(mx+[-97,0,115][i],SEA-135,mz+[95,35,85][i]);
     const distance = hook.distanceTo(end);
     const arc = new THREE.QuadraticBezierCurve3(hook,hook.clone().lerp(end,.52),end);
     arc.v1.y -= Math.min(distance*.19,(hook.y-SEA)*.34);
     const count = Math.round(arc.getLength()/(anchor.radius*.28));
     for(let j=0;j<count;j++) {
       const p = arc.getPointAt(j/count), q = arc.getPointAt((j+1)/count);
+      if(sever) cut.points.push(q.clone());
       const y = q.clone().sub(p).normalize();
       const x = new V().crossVectors(y,p.clone().negate().normalize()).normalize();
       const z = new V().crossVectors(x,y);
@@ -138,6 +130,36 @@ export function buildAnchors(scene, random, glowMap) {
       // The lower links fall into the shadow inside the lip.
       links.push({ matrix: m, light: THREE.MathUtils.smoothstep(p.y - SEA, -102, 90) });
     }
+  }
+  ANCHORS.forEach((anchor,i)=>{
+    const { group, hook, mark, ember } = obelisk(anchor,i,random);
+    scene.add(group);
+    const held = chainsHeld(broken??0,i);
+    const light = held===2 ? halo : halo.clone();
+    if (held!==2) {
+      light.color.setHex(held ? 0xff3918 : 0x697bbc);
+      light.opacity = held ? .35 : .18;
+      ember.color.setHex(held ? 0xff6923 : 0x6387ac);
+    }
+    const glow = new THREE.Sprite(light);
+    glow.position.z = 13;
+    glow.scale.set(anchor.radius*1.12,anchor.radius*1.51,1);
+    mark.add(glow);
+    const end = new V(mx+[-97,0,115][i],SEA-135,mz+[95,35,85][i]);
+    // Preserve the distant silhouette at the stair. At water level each
+    // fastening resolves into its two regional cables.
+    if (broken===null) cable(anchor,hook,end);
+    else for (let j=0;j<2;j++) {
+      const offset=(j-.5)*.57*anchor.radius;
+      const start=hook.clone();
+      start.x+=offset;
+      const sever=release && broken===2*i+2-j;
+      const last=j<held || sever?end.clone():start.clone().lerp(end,.036);
+      if(j<held || sever) last.x+=offset;
+      else last.y=start.y-anchor.radius*(1.12+j*.64);
+      if(sever) cut={index:i,first:links.length,points:[start],split:Math.round((1.12+j*.64)/.28)};
+      cable(anchor,start,last,sever);
+    }
   });
   const geometry = new THREE.TorusGeometry(1,.31,6,14);
   const chains = new THREE.InstancedMesh(geometry, iron, links.length);
@@ -146,4 +168,5 @@ export function buildAnchors(scene, random, glowMap) {
     chains.setColorAt(i, new THREE.Color().setScalar(light));
   });
   scene.add(chains);
+  if(cut) return fallingCable(scene,chains,cut,links,glowMap,random);
 }

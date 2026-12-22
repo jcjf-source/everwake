@@ -15,8 +15,8 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
  * @param {{ name: string } | null} terrain
  * @param {{q:number,r:number} | null} sanctuary
  */
-export function placeLabel(h, terrain, sanctuary, { coords = false } = {}) {
-  const name = sanctuary && hexDistance(h, sanctuary) === 0 ? 'Sanctuary' : terrain ? terrain.name : 'Hex';
+export function placeLabel(h, terrain, sanctuary, { coords = false, home = 'Sanctuary' } = {}) {
+  const name = sanctuary && hexDistance(h, sanctuary) === 0 ? home : terrain ? terrain.name : 'Hex';
   return coords ? `${name} · ${coordText(h)}` : name;
 }
 

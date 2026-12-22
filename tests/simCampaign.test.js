@@ -46,7 +46,7 @@ test('a waystone it set out from and lost a fight is left until it is stronger',
   const g = game();
   const s = g.world.sanctuary;
   const stones = g.world.pois.filter((w) => w.type === 'waystone').sort((a, b) => hexDistance(b, s) - hexDistance(a, s)).slice(0, 2);
-  g.progress.attuned = stones.map((w) => ({ q: w.q, r: w.r }));
+  g.zoneProgress.attuned = stones.map((w) => ({ q: w.q, r: w.r }));
   const far = setOutFrom(g);
   assert.deepEqual(far, { q: stones[0].q, r: stones[0].r });
   const fell = { [hexKey(far)]: strengthOf(g) };

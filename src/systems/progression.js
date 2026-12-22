@@ -2,12 +2,9 @@
  * Permanent progression (Task 12): insight, the currency earned by
  * exploring, and the upgrades it buys at the sanctuary.
  *
- *   game.progress = { insight, upgrades: { id: level }, history: [report…], blueprints: [id], prepared: { card: n },
- *                     knownRelics: [id], attuned: [hex] }
- * (`attuned`: the waystones attuned in this world, W09, systems/waystones.js;
- * `studied`, `probed`: anomaly kinds studied and hexes probed, W11, systems/anomalies.js;
- * `lore`, `leads`, `remains`: lore fragments read, leads held and the remains of every defeat not yet taken back,
- * W12, systems/leads.js.)
+ * `game.progress` travels with the wanderer. Knowledge of a kind of anomaly,
+ * a glyph or a recipe belongs here. The places they have visited belong
+ * to `game.zoneProgress` alongside the active map and its changes.
  *
  * *Player persistent state* (see "State model" in docs/TECHNICAL.md): it
  * survives death and every expedition, and is saved with the game
@@ -62,8 +59,20 @@ export const INSIGHT = Object.freeze({
 });
 
 export function createProgress() {
-  return { insight: 0, upgrades: {}, history: [], wanderer: { ...DEFAULT_WANDERER }, blueprints: startingBlueprints(), techniques: [...TECHNIQUES_START], mastered: [], honedMastery: [], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: [], research: {}, glyphs: [], inscriptions: [], shut: [], familiar: {}, quests: [], countries: [], trophies: [], hearts: { owned: {}, set: null } };
+  return {
+    insight: 0, upgrades: {}, history: [], wanderer: { ...DEFAULT_WANDERER },
+    blueprints: startingBlueprints(), techniques: [...TECHNIQUES_START], mastered: [], honedMastery: [],
+    prepared: {}, knownRelics: [], studied: [], lore: [], research: {}, glyphs: [], familiar: {},
+    quests: [], trophies: [], hearts: { owned: {}, set: null },
+  };
 }
+
+/** All of these refer to locations on one particular map. Wildsong grounds and field bearings are added on first use. */
+export function createZoneProgress() {
+  return { attuned: [], probed: [], leads: [], remains: [], inscriptions: [], shut: [], countries: [] };
+}
+
+export const ZONE_PROGRESS_KEYS = Object.freeze([...Object.keys(createZoneProgress()), 'wonders', 'bearings']);
 
 /**
  * The insight an expedition's tally earns:

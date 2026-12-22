@@ -47,7 +47,7 @@ export function openStorage(get = () => globalThis.localStorage) {
 /**
  * Read the saved world.
  * @param {{ getItem: (k: string) => string | null }} storage
- * @param {{ radius: number }} opts as for persistence.restoreGame
+ * @param {{ radius?: number, makeWorld?: Function }} [opts] as for persistence.restoreGame
  * A save from an older version that is carried over (systems/saveCarry.js) is `ok` with `carried`; its text as
  * it was is first kept under CARRIED_KEY (if storage takes it), as the next save will replace it.
  * @returns {{ status: 'empty' }
@@ -88,7 +88,7 @@ export function writeSave(storage, game, { now = () => new Date().toISOString(),
     return { ok: false, error: `the game could not be saved (${message(err)})` };
   }
   if (verify) {
-    const check = parseSave(text, { radius: game.world.radius, makeWorld: () => game.world });
+    const check = parseSave(text, { radius: game.world.radius, makeWorld: () => game.world, inactiveZone: game.inactiveZone });
     if (!check.ok) return { ok: false, unloadable: true, error: `this turn's save would not load, so the last one was kept (${check.error})` };
   }
   try {
@@ -119,6 +119,6 @@ export const exportText = (game, { now = () => new Date().toISOString() } = {}) 
 
 /** A file name for an exported save: "everwake-misty-tarn-417-expedition-3.json" (W06: days are gone). */
 export function exportFileName(game, number = game.expedition?.number ?? 1) {
-  const slug = game.world.seed.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '') || 'world';
+  const slug = game.seed.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '') || 'world';
   return `everwake-${slug}-expedition-${number}.json`;
 }

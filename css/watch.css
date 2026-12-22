@@ -1,0 +1,258 @@
+/* The waterline encounter. The captain can always read the three
+   stations and the projected loss before committing the round. */
+#voyage[data-contact] {
+  --brass:#dfb27b;
+  --foam:#ace8d7;
+  --coal:#15121c;
+  --fire:#ff9675;
+  --watch-width:1140px;
+  --watch-pad:max(12px, (100% - var(--watch-width))/2);
+}
+#voyage[data-contact] :is(header,footer) {
+  padding-inline:var(--watch-pad);
+  background:radial-gradient(ellipse at 16% -50%,#44232b91,transparent 68%),
+    linear-gradient(105deg,#211720,#110f18 57%,#1b151f);
+}
+#voyage[data-contact] header { padding-block:max(6px, env(safe-area-inset-top)) 7px; }
+#voyage[data-contact] .sea-stats { min-width:0; gap:clamp(14px,4vw,72px); }
+.watch-gauge {
+  display:grid; flex:.8 1 0; max-width:205px; align-items:center; grid-template-columns:auto 1fr;
+  gap:4px 10px; color:#e4d7cf; font-size:1em; line-height:1.25;
+}
+.watch-gauge > span { display:flex; align-items:baseline; gap:10px; white-space:nowrap; }
+#voyage .watch-gauge b { margin:0; color:#fff1d3; font-size:1.12em; }
+.watch-gauge.noise { flex:1.5; max-width:305px; }
+.watch-gauge small { margin-left:auto; text-transform:uppercase; letter-spacing:.12em; color:var(--brass); }
+.watch-gauge .watch-glyph { grid-row:1/3; width:25px; height:25px; color:var(--brass); }
+.watch-glyph {
+  width:1.64em; height:1.64em; flex-shrink:0; fill:none; stroke:currentColor;
+  stroke-width:1.65; stroke-linejoin:round; stroke-linecap:round;
+}
+.watch-meter {
+  display:block; position:relative; overflow:hidden; height:5px; border-radius:1px;
+  background:#08090f; outline:1px solid #c5937130;
+}
+.watch-meter i { display:block; height:100%; background:linear-gradient(90deg,#4d9e9f,#a6e7d5); }
+.watch-meter em { position:absolute; top:0; bottom:0; width:2px; background:#0f0b13; }
+.watch-cargo i { background:linear-gradient(90deg,#ac7846,#f7d694); }
+.watch-wake,.watch-enemy { background:#2e1e24; }
+.watch-wake em { width:1px; background:#f7c89b92; }
+.watch-wake i { background:linear-gradient(90deg,#ac4c47,#ffae77); }
+.alert .watch-meter i { background:linear-gradient(90deg,#ab3135,#ff674f); }
+#voyage[data-contact] .sea-sky {
+  padding-top:clamp(5px,1.3dvh,16px);
+  background:linear-gradient(#090712d9,transparent 25%,transparent 75%,#120c1699);
+}
+.foe-pennant { display:inline-block; min-width:25%; max-width:99%; }
+#voyage[data-contact] .foe-pennant h2 {
+  font-size:clamp(20px,3.3dvh,37px); margin:.06em 0 .2em;
+  text-shadow:0 2px 3px #070411,0 2px 8px #070411;
+}
+.foe-pennant h2 span { font:600 .58em var(--font-ui); margin-left:6px; color:#ffd2b9; white-space:nowrap; }
+.foe-pennant .watch-armour { font-size:.53em; color:#c2e7ed; }
+.watch-armour .watch-glyph { width:1.2em; height:1.2em; vertical-align:-.23em; margin-right:2px; }
+.foe-pennant .watch-armour.split { color:#94ecd3; }
+.watch-action strong em {
+  color:#b0ebff; font-size:.76em; letter-spacing:.045em; font-style:normal; text-transform:uppercase;
+  border-left:1px solid #87afbc85; margin-left:.55em; padding-left:.55em;
+}
+.foe-pennant .watch-enemy {
+  height:6px; border:1px solid #e1ae758c; border-radius:0;
+  outline:none; box-shadow:0 1px 4px #120b1c;
+}
+.watch-enemy i { background:linear-gradient(90deg,#93344a,#e66252 65%,#ffb975); }
+.watch-enemy em { background:#311119; box-shadow:1px 0 #ffca9e; }
+#voyage .last-watch {
+  margin:12px 0; border:1px solid #9d6546; border-radius:4px;
+  background:linear-gradient(125deg,#471c24a1,#191621 76%); color:#ede2d2;
+}
+.last-watch summary {
+  padding:11px; font-weight:600; cursor:pointer; color:#ffce97; line-height:1.5;
+}
+.last-watch > div { border-top:1px solid #9d654684; padding:10px; }
+.last-watch :is(strong,small) { display:block; }
+.last-watch > div > small { color:#d9c3be; font-size:.96em; margin-bottom:4px; }
+.last-watch > div > strong { margin:6px 0; color:#ffe4c1; font-size:1.15em; }
+.last-watch .loss-bar { display:flex; height:7px; gap:2px; overflow:hidden; border-radius:5px; }
+.last-watch .loss-key { display:flex; gap:2px 12px; margin-top:5px; flex-wrap:wrap; font-size:.93em; }
+.last-watch .loss-key span { display:flex; gap:5px; align-items:center; }
+.last-watch .loss-key span::before { content:''; width:8px; height:8px; background:var(--ink); flex:none; }
+.last-watch .fleet-grid { margin-top:12px; }
+#voyage .last-watch .fleet-grid button { text-align:left; color:#ffddad; }
+.last-watch button small { margin-top:4px; }
+#voyage .last-watch [data-wreck] { display:block; width:100%; margin-top:9px; border-color:#c09053; color:#ffdda1; }
+@media (max-width:370px) { .last-watch .fleet-grid { grid-template-columns:1fr; } }
+
+#voyage[data-contact] .sea-deck { background:#100d16b8; }
+#voyage[data-contact] .sea-deck > * {
+  position:relative; padding:5px 1px; min-height:46px; align-content:center; column-gap:4px;
+  background:#16131dc9; border-color:#e4b89138; color:#c5bac1; font-size:.93em; line-height:1.27;
+}
+#voyage[data-contact] .sea-deck .aboard { background:#1a2f34f5; color:#b6e8da; border-top-color:#ccac84; }
+#voyage[data-contact] .sea-deck strong { font-size:1.06em; }
+#voyage[data-contact] .sea-deck button:where(:not(.on-duty)) { background:#3e2829f0; }
+#voyage[data-contact] .sea-deck .danger { color:#ffccb6; background:#69252af2; border-top-color:#ff735b; }
+#voyage[data-contact] .sea-deck .marked { background:#583617f2; color:#ffe4a7; border:2px solid #f5b958; }
+#voyage[data-contact] .sea-deck button:enabled u { color:white; text-decoration-color:var(--gold); }
+#voyage[data-contact] .sea-deck button:hover:enabled { background:#674038; }
+#voyage[data-contact] .sea-deck .crest { border-top:2px solid #b5f5e6; }
+#voyage[data-contact] .sea-deck .crest i, #voyage[data-contact] .sea-deck .escort-lane strong:first-child {
+  position:absolute; bottom:100%; left:50%; transform:translateX(-50%); width:max-content;
+  font-size:.91em; font-weight:bold; line-height:1.4; border-radius:3px 3px 0 0; padding:1px 6px;
+}
+#voyage[data-contact] .sea-deck .escort-lane strong:first-child { color:#101a2a; background:#aaddff; }
+#voyage[data-contact] .sea-deck .escort-lane.crest strong:first-child { bottom:calc(100% + 1.5em); }
+#voyage[data-contact] footer {
+  display:grid; grid-template-columns:clamp(285px,31%,370px) minmax(0,1fr);
+  grid-template-rows:auto 1fr auto; gap:5px 24px; align-items:center;
+  padding-block:12px max(12px,env(safe-area-inset-bottom)); border-top:1px solid #8b5e4f;
+  box-shadow:0 -2px 15px #11081266;
+}
+#voyage[data-contact] .sea-context { display:contents; }
+.watch-crew,.watch-commit { display:flex; align-items:center; gap:12px; justify-content:space-between; white-space:nowrap; }
+.watch-crew { grid-area:1/1; }
+.watch-crew small { font-size:.92em; color:var(--foam); }
+.watch-pips { display:flex; gap:5px; flex-wrap:wrap; justify-content:center; }
+.watch-pips i { display:block; width:9px; height:13px; transform:skewX(-14deg); border:1px solid #ab7861ad; background:#0f0c18; }
+.watch-pips i.ready { background:linear-gradient(#fae2a9,#ce8b44); border-color:#f4bf83; }
+.watch-commit { grid-area:3/1; }
+.watch-commit > span { font-size:1.1em; font-weight:bold; }
+.watch-commit small { display:block; color:#e9d4bb; font-size:.8em; line-height:1.2; }
+#voyage[data-contact] [data-order=end] {
+  background:linear-gradient(#f7d49b,#dba563); color:#241529; min-width:46%; min-height:45px; font-weight:700;
+  box-shadow:0 1px 1px #fff0ba6e inset,0 2px 8px #120d18aa;
+}
+#voyage[data-contact] [data-order=end]:is(:hover,:focus-visible) { background:linear-gradient(#ffe1a8,#f7c776); color:#261522; }
+#voyage[data-contact] [role=status] {
+  grid-area:2/1; font-size:.95em; line-height:1.38; color:#ded1cd; margin:0; min-height:0;
+  align-self:center; display:flex; flex-direction:column; gap:.38em;
+}
+#voyage[data-contact] [role=status] b { display:block; padding-left:8px; border-left:2px solid currentColor; }
+.sea-iron { color:#edb5ff; }
+#voyage[data-contact] .sea-deck .falling {
+  box-shadow:inset 0 -4px #d090ff, inset 0 -8px 17px #9d48dc61;
+}
+.watch-note { color:#e0d2d2; }
+#voyage[data-contact] .sea-warning { margin:0; color:#ffa588; }
+#voyage[data-contact] .sea-orders { grid-template-columns:repeat(3,minmax(0,1fr)); grid-area:1/2/4/3; gap:5px; min-width:0; }
+#voyage[data-contact] .sea-orders button {
+  --ink:#f2c68c;
+  min-height:52px; min-width:0; display:flex; gap:10px; align-items:center; padding:6px 12px;
+  background:linear-gradient(127deg,#30222d,#221c27); color:#fff1e3;
+  border-color:#8456669c; border-radius:4px; text-align:left; line-height:1.27;
+}
+#voyage[data-contact] .sea-orders button:enabled:is(:focus-visible,:hover) {
+  background:linear-gradient(127deg,#503339,#382632); border-color:var(--ink);
+}
+#voyage[data-contact] .sea-orders .watch-glyph { color:var(--ink); }
+#voyage[data-contact] .sea-orders .steer { --ink:#c6d3de; background:linear-gradient(120deg,#282333,#211d2b); }
+#voyage[data-contact] .sea-orders .powder { --ink:#ffae81; border-color:#8f5249; background:linear-gradient(120deg,#44272b,#2d1d27); }
+#voyage[data-contact] .sea-orders .quiet { --ink:#a0e6d3; border-color:#54837b; background:linear-gradient(120deg,#213437,#16282d); }
+#voyage[data-contact] .sea-orders .at-risk { border-color:#f78b5a; background:linear-gradient(120deg,#6a2b22,#391e20); }
+#voyage[data-contact] .sea-orders button:disabled { opacity:.57; background:#14111b; border-color:#6c505e75; }
+.watch-action { flex:1; min-width:0; }
+.watch-action strong { display:block; color:inherit; }
+.watch-action .short { display:none; }
+.watch-action small { margin-top:2px; display:block; color:#d1c4c7; font-size:.89em; }
+:is(.quiet,.powder) .watch-action small { color:var(--ink); }
+#voyage[data-contact] .watch-cost {
+  flex-shrink:0; width:20px; height:20px; margin:0; font-size:.9em;
+  color:#ffdfa4; background:#140e1b; border:1px solid #c48e62;
+}
+#voyage[data-contact] .watch-cost.free { color:#b7e8df; border-color:#6c9691; }
+#voyage[data-contact] .sea-cards { gap:5px; padding:0 0 2px; scrollbar-color:#957156 #17131c; scrollbar-width:thin; }
+#voyage[data-contact] .sea-cards button { flex:1 0 184px; border-color:#ab7851; background:linear-gradient(120deg,#3b2b28,#2d2327); }
+#voyage[data-contact] .sea-cards [data-order=signal] { flex-basis:150px; background:#183449; border-color:#7eb4ca; }
+#voyage[data-contact] .sea-cards .watch-action { color:#ffe0a8; text-align:left; }
+@media (min-width:951px) and (max-width:1150px) {
+  #voyage[data-contact] footer { gap:3px 12px; }
+  #voyage[data-contact] .sea-orders button { gap:6px; padding-inline:8px; font-size:.95em; }
+  #voyage[data-contact] .sea-orders .watch-glyph { width:20px; }
+}
+@media (max-width:950px), (max-height:510px) {
+  #voyage[data-contact] footer {
+    grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto auto auto; gap:5px 14px;
+    padding-block:6px max(6px,env(safe-area-inset-bottom)); align-content:center;
+  }
+  .watch-crew,.watch-commit { gap:9px; }
+  .watch-commit { grid-area:1/2; justify-content:flex-end; }
+  .watch-commit > span { font-size:1em; }
+  .watch-commit small { display:inline; margin-left:.38em; }
+  #voyage[data-contact] [data-order=end] { min-height:40px; min-width:0; }
+  #voyage[data-contact] [role=status] { grid-area:2/1/3/3; display:block; line-height:1.28; }
+  #voyage[data-contact] [role=status] b { display:inline-block; margin:1px 6px 1px 0; padding-left:4px; }
+  #voyage[data-contact] [role=status] .watch-note { margin-right:.55em; }
+  #voyage[data-contact] .sea-orders { grid-area:3/1/4/3; gap:4px; }
+  #voyage[data-contact] .sea-orders button { gap:6px; padding:4px 8px; }
+}
+@media (max-width:680px), (max-height:510px) {
+  #voyage[data-contact] { --watch-pad:6px; }
+  #voyage[data-contact] header { padding-block:4px; gap:5px; }
+  #voyage[data-contact] header button { min-height:38px; padding:4px 7px; }
+  #voyage[data-contact] .sea-stats { gap:6px; justify-content:space-around; }
+  #voyage[data-contact] .watch-gauge { display:block; flex:0 1 auto; text-align:center; font-size:.95em; color:#ddc5bd; }
+  #voyage[data-contact] .watch-gauge > span { display:block; }
+  #voyage[data-contact] .watch-gauge b { display:block; font-size:1em; margin-bottom:3px; }
+  #voyage[data-contact] .watch-gauge small, .watch-gauge .watch-glyph { display:none; }
+  #voyage[data-contact] .watch-meter { height:3px; }
+  #voyage[data-contact] .watch-gauge .watch-meter { min-width:47px; }
+  #voyage[data-contact] .foe-pennant { min-width:56%; }
+  #voyage[data-contact] .foe-pennant h2 { font-size:clamp(17px,5.2vw,23px); margin-block:.04em .14em; }
+  #voyage[data-contact] .foe-pennant .watch-meter { height:5px; }
+  #voyage[data-contact] .sea-deck > * { font-size:10px; padding:3px 1px; flex-direction:column; min-height:40px; }
+  #voyage[data-contact] .sea-deck :is(.crest i,.escort-lane strong:first-child) { padding-inline:3px; font-size:10px; }
+  #voyage[data-contact] .sea-context { font-size:1em; }
+  .watch-crew,.watch-commit { gap:7px; }
+  .watch-crew small { font-size:.9em; }
+  .watch-pips { display:none; }
+  .watch-commit small { display:block; margin:0; }
+  #voyage[data-contact] [role=status] { font-size:12px; }
+  #voyage[data-contact] .sea-orders { gap:4px; }
+  #voyage[data-contact] .sea-orders .watch-glyph { display:none; }
+  #voyage[data-contact] .sea-orders button { min-height:50px; padding:3px; display:grid; place-items:center; position:relative; gap:0; }
+  #voyage[data-contact] .sea-orders .watch-action { display:block; width:100%; text-align:center; }
+  #voyage[data-contact] .watch-action strong { padding-inline:1px 17px; line-height:1.35; }
+  #voyage[data-contact] .watch-action small { margin-top:4px; font-size:11px; }
+  #voyage[data-contact] .watch-cost { position:absolute; right:4px; top:6px; width:16px; height:16px; font-size:11px; }
+  #voyage[data-contact] .watch-action .short { display:inline; }
+  #voyage[data-contact] .watch-action .long { display:none; }
+  #voyage[data-contact] .watch-action strong em { font-size:.72em; letter-spacing:0; margin-left:3px; padding-left:3px; }
+  #voyage[data-contact] .sea-cards { gap:4px; }
+  #voyage[data-contact] .sea-cards button { flex-basis:151px; }
+}
+@media (max-width:410px) {
+  #voyage[data-contact] .watch-action strong em {
+    display:block; border:0; margin:0; padding:0; line-height:1.05;
+  }
+}
+@media (max-width:365px), (max-height:710px) and (max-width:680px) {
+  #voyage[data-contact] { --watch-pad:4px; font-size:12px; }
+  #voyage[data-contact] header button { padding-inline:5px; }
+  #voyage[data-contact] .sea-stats { gap:3px; }
+  #voyage[data-contact] footer { gap:4px; }
+  #voyage[data-contact] .sea-deck > * { min-height:36px; }
+  .watch-crew { flex-direction:column; gap:0; line-height:1.26; }
+  #voyage[data-contact] .watch-commit { gap:9px; }
+  #voyage[data-contact] [role=status] { font-size:11px; }
+  #voyage[data-contact] .sea-orders button { min-height:43px; }
+  #voyage[data-contact] .sea-orders .watch-cost { right:3px; top:4px; width:15px; height:15px; font-size:10px; }
+  #voyage[data-contact] .watch-action small { margin-top:2px; font-size:10px; }
+}
+@media (max-height:510px) and (min-width:571px) {
+  #voyage[open][data-contact] {
+    grid-template-columns:minmax(0,1fr) clamp(312px,43%,460px); grid-template-rows:auto minmax(0,1fr);
+    font-size:12px;
+  }
+  #voyage[data-contact] header { grid-column:1/-1; padding-block:3px; }
+  #voyage[data-contact] .watch-gauge b { display:inline; margin-left:.2em; }
+  #voyage[data-contact] .watch-gauge .watch-meter { margin-top:4px; }
+  #voyage[data-contact] .sea-scene { grid-area:2/1; }
+  #voyage[data-contact] .sea-sky { padding-top:5px; }
+  #voyage[data-contact] .foe-pennant h2 { font-size:18px; }
+  #voyage[data-contact] footer { grid-area:2/2; align-content:safe center; overflow-y:auto; gap:4px; }
+  #voyage[data-contact] [data-order=end] { min-height:36px; }
+  #voyage[data-contact] .sea-orders button { min-height:44px; }
+  #voyage[data-contact] .watch-cost { top:4px; }
+  #voyage[data-contact] .watch-action small { margin-top:3px; }
+  #voyage[data-contact] [role=status] { font-size:11px; }
+}

@@ -71,6 +71,7 @@ import { giantView, onGiant, sidePlates } from '../render/giantBattle.js';
 import { createFrameGate } from '../core/frameGate.js';
 import { onFrame } from '../core/frameTurn.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
+import { encounterArt } from '../render/enemyArt.js';
 import { glyphNode } from './glyphs.js';
 import { BATTLE_ICONS, tagIconId, tagNumber, tagTone } from './battleIcons.js';
 import { iconMarkup, itemIcon } from './iconArt.js';
@@ -276,7 +277,7 @@ export function createBattlePanel(el, handlers, report) {
 
   /** How far down the arena the Wake's bar reaches where it hangs over the picture (CSS px): the fight at the stair is fitted under it. */
   function topRoom() {
-    const bar = el.dialog.querySelector('#battle-wake');
+    const bar = el.dialog.querySelector('.landing-title') ?? el.dialog.querySelector('#battle-wake');
     if (!bar) return 0;
     return Math.max(0, (boss.foot() ?? bar.getBoundingClientRect().bottom) - el.canvas.getBoundingClientRect().top);
   }
@@ -422,6 +423,7 @@ export function createBattlePanel(el, handlers, report) {
       sanctuary: sc.sanctuary ?? null,
       weather: sc.weather ?? 'clear',
       weatherStateFn: sc.weatherState ?? null,
+      arena: sc.arena ?? null,
       wakeBand: sc.wakeBand ?? 0,
       turn: sc.turn,
       // A fight under ground (main.js): how far the day's light is shut out, and the lantern as the light to see by.
@@ -520,7 +522,8 @@ export function createBattlePanel(el, handlers, report) {
     } else tiles = stage ? [] : lineupTiltGround(lastView, base.line);
     intentBadges = drawBattle(ctx, {
       width, height, view: lastView, tops, raises, ...data, tiles, backdrop, slots, hovered, aim: rim,
-      horizon: data.inside || lastView.giant?.hall ? null : horizon(data.ground.country, width, height),
+      horizon: data.inside || lastView.giant?.hall ? null :
+        data.arena?.horizon(width,height,lastView.giant) ?? horizon(data.ground.country, width, height),
       marks: sc && fx ? marksAt(fx.timeline, fxNow) : 1,
       gl: g, t: now() / 1000, motion, stage,
       weatherState: g?.hasWeather ? (data.weatherStateFn?.() ?? null) : null,
@@ -832,7 +835,7 @@ export function createBattlePanel(el, handlers, report) {
   }
   function showTermIntro(pills) {
     clearTermIntro();
-    if (!pills.length || !el.terms || !el.dialog.open || el.dialog.classList.contains('is-boss')) return;
+    if (!pills.length || !el.terms || !el.dialog.open || el.dialog.classList.contains('is-boss') || encounterArt(guardian?.type)?.captain) return;
     const card = document.createElement('div');
     card.className = 'battle-term-intro';
     card.setAttribute('aria-hidden', 'true');
@@ -1094,6 +1097,7 @@ export function createBattlePanel(el, handlers, report) {
     const b = sc.battle;
     const table = battleTable(b);
     const plays = battlePlays(b);
+    sc.landingTitle?.(el.dialog);
     setText(el.turn, table.turn);
     renderTerms([...battleTermPills(sc.terms, sc.ground, plays.free), ...(sc.songPills ?? [])]);
     setText(el.status, describeBattleStatus(b));
@@ -1725,7 +1729,7 @@ export function createBattlePanel(el, handlers, report) {
         el.dialog.showModal();
         hand.start();
         const openBattle = handlers.scene().battle;
-        guardian = openBattle.enemies().find(e => ENEMY_TYPES[e.type]?.guardian || ENEMY_TYPES[e.type]?.keeper) ?? null;
+        guardian = openBattle.enemies().find(e => ENEMY_TYPES[e.type]?.guardian || ENEMY_TYPES[e.type]?.keeper || encounterArt(e.type)?.captain) ?? null;
         el.dialog.classList.toggle('has-guardian-company', !!guardian && openBattle.enemies().length > 1);
         boss.open(openBattle, !!terrain3d());
         const intro = openingSounds(openBattle);
@@ -1752,6 +1756,7 @@ export function createBattlePanel(el, handlers, report) {
       if (arenaEl) arenaEl.style.transform = '';
       hand.stop();
       arena = layout = picture = null;
+      el.dialog.querySelector('.landing-title')?.remove();
       boss.close();
       if (endTimer) { clearTimeout(endTimer); endTimer = null; }
       ending = false;

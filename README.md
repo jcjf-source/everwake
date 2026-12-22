@@ -11,7 +11,7 @@ A turn-based, hex-grid exploration roguelite for the browser. You set out from a
 - **At a site**, a short scene offers a few options with different costs and risks, and often a pick of one reward from three. Later expeditions meet scenes the first ones never did.
 - **The Wake** is the expedition's clock. Travel, sites and fights stir the land, and past Breaking even walking costs health. A song can buy you a few more steps.
 - **Fights** are card battles: 3 energy, a hand of 5, enemies that show what they will do next. Beating a site's guard lets you master a technique for good.
-- **The Drowned Reach** lies beyond the Stair-warden. Defeat it to descend the cliff stair to the ocean overlook. On later expeditions, track the open stair in **Map → Journey**.
+- **The Drowned Reach** lies beyond the Stair-warden. Descend to the overlook and choose **Back to the pass** or **Return to the sanctuary**. On later expeditions, track the stair in **Map → Journey**. The harbour is still in local playtesting.
 - **Return or fall.** Return and you keep your pack; fall and you lose it. Either way the report shows your heaviest blow, your toughest foe and any new bests. You keep the map and what you have learned, spend insight, craft, research, and set out again.
 
 The game saves after every turn. The Menu shows the world seed, makes a new world, and exports or imports a save.
@@ -33,6 +33,12 @@ npm start            # serves on http://localhost:8080/
 node tools/serve.mjs 3000   # or choose a port
 # http://localhost:8080/tools/ lists every dev page and mockup under tools/
 ```
+
+**[The Drowned Reach campaign](docs/expansion1/PLAYTEST.md)** is playable locally on `expansion-1`. Run `npm run preview:reach` and open the link on this computer. At the quay, choose **Set sail**. Tap nearby water to move, or tap **Gull Rock** on the compass and choose **Sail**. Tap another patch of water to steer under way. Defeat the blockade, claim a fitting from **Prizes**, go ashore and use **Island** to walk to your first card battle.
+
+**Before closing the tab, choose Export campaign** at a dock or in the ship’s **Log**. Refresh resumes in the same tab. Use **Menu → Import save** in a fresh preview to continue later. Ctrl+C stops the server. Each launch prints a new loopback link. The regular save stays separate. GitHub Pages and `npm start` keep the harbour closed.
+
+**Short skiff trial.** On Lantern Isle choose **Shipyard → Log → Skiff trial → Oak ribs → Gull Rock → Run downwind → Slip past**. This [standalone encounter](docs/expansion1/DROWNED_REACH.md#skiff-playtest) uses its own score and replay. The [Shattered Coast chart](http://localhost:8080/tools/coast.html) served by `npm start` still shows the original seven islands.
 
 **Any other static server works too**, for example:
 
@@ -58,7 +64,15 @@ npm run check:browser        # smoke check on six desktop, phone and foldable vi
 node tools/browser/check-world.mjs shots
 npm run check:loading        # files that fail with a 503 while the game loads
 npm run check:events         # the event panel and a ruins scene
-npm run check:descent        # finish the Warden fight, take the stair and return from the overlook
+npm run check:descent        # finish the Warden fight, cross to the harbour, reload and return
+npm run check:preview        # verify the public lock and the tab-only playtest
+npm run check:voyage         # play a crossing, reload during combat and bank cargo in Chrome
+npm run check:sailing        # steer, pause and resume on the overworld in WebGL, tilt and flat views
+npm run check:fleet          # blockade, prize, land deck, reboarding and sailing home to bank cargo
+npm run sim:fleet -- everwake all oaths --overworld --samples  # map routes and late saves in shots/crew
+npm run check:fleet-late     # after generating samples, import a save and play through the finale
+npm run sim:naval -- 100     # compare three combat policies over 100 seeds per enemy
+npm run check:coast          # inspect the atlas and walk to the lighthouse on desktop, phone and the flat map
 npm run check:wildsongs -- --journey          # follow a call through fog, play all six wonders and sing
 npm run check:wildsongs -- --second --reload  # the six harder versions, saving and reopening each
 npm run perf                 # start-up, mouse and touch drag costs at three zooms, a walked route
@@ -81,6 +95,7 @@ Set `VIEWPORT=phone-390` (any viewport-name fragment) to run a check on one view
 
 ```sh
 npm run sim                  # whole expeditions
+npm run sim:coast -- 1000    # check each island and its water approach over 1,000 seeds
 npm run sim:wildsongs        # walk from home to learn and strengthen every song on the everwake seed
 npm run sim:battles          # the battle lab
 npm run sim:cards            # what each card is worth in a fight

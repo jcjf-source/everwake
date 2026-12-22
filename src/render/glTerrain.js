@@ -54,6 +54,8 @@ import { COUNTRY_IDS } from '../data/countries.js';
 import { hashCoords } from '../core/hash.js';
 import { BASE_HEX_SIZE } from './camera.js';
 import { terrainHeight, UNKNOWN_HEIGHT, isWaterTerrain, TILT_SQUASH } from './tiltView.js';
+import { COAST_WATER, shoreStyle } from './coastStyle.js';
+import { lightTide, reachDepth, reachSheen, reachLift, reachRipple } from './reachTide.js';
 import {
   tileColour, EDGE_NEIGHBOURS, SOIL_MIX, UNKNOWN_TOP, UNKNOWN_FADE_RINGS, unknownVeil,
   WATER_CALM, WATER_STORM, REMEMBERED_MIX, REMEMBERED_LAND, RIDGE_WAYS,
@@ -62,6 +64,7 @@ import { glClipMatrix } from './glCamera.js';
 import { createSight } from './inSight.js';
 import { colour, extend, lin, merge, Pool, shadowsOf } from './glKit.js';
 import { createFigures } from './glFigures.js';
+import { createGlBoatWake } from './glBoatWake.js';
 import { createGlWarden, WARDEN_SKIN } from './glWarden.js';
 import { createGlWeather } from './glWeather.js';
 import { createInteriorAir } from './interiorAir.js';
@@ -195,6 +198,7 @@ export function waterTone(a, b = a, mid = 0) {
 }
 const TONES = 12;
 const PLAIN_WATER = waterTone(LOOKS[0].water);
+const COAST_TONES = Object.fromEntries(Object.entries(COAST_WATER).map(([id, style]) => [id, waterTone(style)]));
 
 const WATER_ATTRS = { position: 3, aVeil: 1, aShoreD: 1, aDepth: 1, aShoreDir: 2, aSea: 1, aNear: 3, aFar: 3, aStill: 3, aLights: 3 };
 
@@ -795,6 +799,10 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   const U = {
     uTime: { value: 0 },
     uWaterTime: { value: 0 },
+    uKeel: { value: new THREE.Vector4() },
+    uHull: { value: new THREE.Vector2() },
+    uTide: { value: new THREE.Vector4(0,0,0,0) },
+    uTideWind: { value: null },
     uStorm: { value: 0 },
     uWake: { value: 0 },
     // The day (dayLight.js): how far into night, the warmth of dawn and dusk, and how much of the sun's sparkle is on the water.
@@ -1012,10 +1020,13 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
    */
   const waterMat = extend(new THREE.MeshStandardMaterial({ roughness: 0.2, metalness: 0.05 }), U, {
     glint: [0.07, 0.4],
-    vDecl: `attribute float aShoreD; attribute float aDepth; attribute vec2 aShoreDir; attribute float aSea; varying float vShoreD; varying float vDepth; varying vec2 vShoreDir; varying float vSea;
+    vDecl: `uniform vec4 uKeel; uniform vec4 uTide; uniform float uStorm; uniform float uWaterTime;
+  attribute float aShoreD; attribute float aDepth; attribute vec2 aShoreDir; attribute float aSea; varying float vShoreD; varying float vDepth; varying vec2 vShoreDir; varying float vSea;
   attribute vec3 aNear; attribute vec3 aFar; attribute vec3 aStill; attribute vec3 aLights; varying vec3 vNear; varying vec3 vFar; varying vec3 vStill; varying vec3 vLights;\n${PLACE_DECL}`,
-    vBegin: `vNear = aNear; vFar = aFar; vStill = aStill; vLights = aLights; vShoreD = aShoreD; vDepth = aDepth; vShoreDir = aShoreDir; vSea = aSea;\n${PLACE}`,
+    vBegin: `vNear = aNear; vFar = aFar; vStill = aStill; vLights = aLights; vShoreD = aShoreD; vDepth = aDepth; vShoreDir = aShoreDir; vSea = aSea;\n${PLACE}\n${reachLift}`,
     fDecl: `uniform float uWaterTime; uniform float uStorm; uniform float uWaterQ; uniform vec3 uSunDir; uniform float uDay; uniform float uNight; uniform vec3 uAbsorb; uniform vec3 uSkyCol; uniform vec3 uSunCol;
+  uniform vec4 uKeel; uniform vec2 uHull; uniform vec4 uTide; uniform vec2 uPx;
+  uniform sampler2D uTideWind; uniform float uWake;
   uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uShallowStorm; uniform vec3 uDeepStorm; uniform vec3 uAbyss; uniform vec3 uAbyssStorm;
   varying float vShoreD; varying float vDepth; varying vec2 vShoreDir; varying float vSea;
   varying vec3 vNear; varying vec3 vFar; varying vec3 vStill; varying vec3 vLights;\n${PLACE_DECL}\n${NOISE}\n${STREWN}
@@ -1125,6 +1136,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       float open = smoothstep(1.5, 3.5, vDepth);
       c = mix(c, mix(uAbyss, uAbyssStorm, uStorm) * mix(vec3(1.0), vFar / uDeep, 0.7), open * 0.85);
       float broad = max(open, wSea);
+      ${reachDepth}
       if (uWaterQ > 0.5 && broad > 0.0) c *= 1.0 + (0.3 * vn(ROT * wP * 0.085 + t * vec2(0.012, 0.005)) - 0.15) * broad;
       // The swell shows in the colour too: its crests thin and light, its troughs dark.
       c *= 1.0 + 0.3 * sw.z;
@@ -1174,6 +1186,21 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         vec3 lc = l.y < 0.4 ? vec3(0.5, 0.11, 0.02) : l.y < 0.75 ? vec3(0.64, 0.27, 0.03) : vec3(0.7, 0.45, 0.08);
         c = mix(c, lc * 0.8, l.x * 0.9); wMatte = max(wMatte, l.x);
       }
+      // The passing hull darkens the water and parts a bow wave. Use the
+      // rendered keel so the reflection turns and glides with the vessel.
+      if (uHull.x>0.0 && distance(wP,uKeel.xy)<3.8) {
+        vec2 delta=(wP-uKeel.xy)/uHull.x;
+        float stern=-dot(delta,uKeel.zw);
+        float beam=abs(dot(delta,vec2(-uKeel.w,uKeel.z)));
+        float grain=vn(wP*13.0-uKeel.zw*uWaterTime*1.7);
+        float keel=length(vec2(stern*.92,beam*1.92));
+        c*=.49+.51*smoothstep(.42,1.32,keel+.075*grain);
+        float ridge=abs(beam-(.36+.275*stern)+.104*(grain-.5));
+        float bow=(1.-smoothstep(.014,.14,ridge))*smoothstep(-1.,-.56,stern)*(1.-smoothstep(.6,2.7,stern));
+        float wash=(1.-smoothstep(.0,.30+.12*stern,beam))*smoothstep(.49,.94,stern)*(1.-smoothstep(.85,2.55,stern));
+        float lap=(1.-smoothstep(.02,.15,abs(keel-.72+.10*grain)))*.28;
+        wFoam=max(wFoam,(lap+uHull.y*(bow+.68*wash))*(.21+.67*grain));
+      }
       c = mix(c, vec3(0.72, 0.78, 0.75), wFoam);
       if (vStill.x > 0.01) {
         // Ice: whole by the land, in floes out at sea.
@@ -1203,6 +1230,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     fRoughness: 'roughnessFactor = mix(mix(0.17, 0.3, wRough), 0.55, wFoam) + 0.06 * uStorm; roughnessFactor = mix(roughnessFactor, 0.85, wMatte);',
     // The waves' slope as a world normal, turned into view space; calmer right at the shore.
     fNormal: `vec3 wN;
+    float tideBreak=0.;
     {
       float wind = max(wRough, uStorm);
       vec2 micro = uWaterQ > 1.5
@@ -1212,6 +1240,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
           : vec2(0.0);
       vec2 grad = wv.xy * 0.11 * mix(0.55, 1.15, wind) + micro * (0.08 + 0.4 * wind + 0.2 * uStorm);
       grad += sw.xy * 0.26;
+      ${reachRipple}
       grad *= mix(0.35, 1.0, smoothstep(0.0, 0.3, vShoreD));
       if (uWaterQ > 0.5 && vShoreD < 0.9) {
         grad += vShoreDir * cos(vShoreD * 9.0 + uWaterTime * 1.6 + wAlong) * 0.18 * smoothstep(0.9, 0.1, vShoreD) * (1.0 + uStorm);
@@ -1268,6 +1297,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       float mirror = fres * (1.0 - wFoam) * (1.0 - wMatte) * SKY_GAIN;
       reflectedLight.directDiffuse *= 1.0 - 0.5 * mirror;
       reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * (1.0 - 0.5 * mirror) + sky * mirror;
+      ${reachSheen}
     }`,
   });
   // The water's hexes under the surface: only their sides show, where the water meets fog or the map's edge.
@@ -1279,6 +1309,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     fLast: FOOT('vOpen'),
   });
   const waterSurface = new THREE.Mesh(new THREE.BufferGeometry(), waterMat);
+  let fillBoatWake, fillOcean;
   waterSurface.receiveShadow = true;
   waterSurface.frustumCulled = false; // built from the cells in view
   scene.add(waterSurface);
@@ -1352,7 +1383,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   const plants = Object.fromEntries(Object.entries(PROPS).map(([name, spec]) => [name, new Pool(scene, spec.make(), matOf(spec), { cast: !!spec.cast, order: STANDING, ...LAND_POOL, sway: spec.sway ? MOST_SWAY : 0 })]));
   const all = [pools.land, pools.sector, pools.ear, pools.water, ...pools.rocks, ...Object.values(plants)];
   // The player, enemies, sites and sanctuary (glFigures.js), placed by the frame's `figures` (figurePlace.js).
-  const figures = createFigures(scene, U, WARDEN_SKIN);
+  const figures = createFigures(scene, U, WARDEN_SKIN, { cpuPoses: !renderer.capabilities.isWebGL2 });
   shadowsOf(renderer, all, figures.casters);
   // The air inside (interiorAir.js): drawn only while a frame is inside a cave or a ruin.
   const air = createInteriorAir(scene, U, { motion });
@@ -1537,15 +1568,18 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         } else {
           level = AROUND.some(([dq, dr]) => isLand({ q: h.q + dq, r: h.r + dr })) ? 0 : 1;
         }
+        if (tile.sea) level = COAST_WATER[tile.sea].level;
         const toneKey = `${border.a}|${border.b}|${border.mid.toFixed(2)}`;
-        let tone = tones.get(toneKey);
+        let tone = tile.sea ? COAST_TONES[tile.sea] : tones.get(toneKey);
         if (!tone) { tone = waterTone(LOOKS[border.a].water, LOOKS[border.b].water, border.mid); tones.set(toneKey, tone); }
         const c = [0, 1, 2].map((i) => tone[i] + (tone[i + 3] - tone[i]) * (level / 3));
         const wet = remembered ? outWaterVeil : 0;
         // The surface over it is built after the loop (buildWater); the hex itself, a hair lower, gives its sides.
         const wi = waters.length;
         waters.push({ h, x, z, level, open, veil: wet, sea: 0, tone });
-        const pi = pools.water.add(x, -0.42, z, 1, 0.4, 1, 0, c[0], c[1], c[2], wet);
+        // The Reach has vertical swell. Even the lowest storm trough
+        // must clear the flat tops of the supporting water slabs.
+        const pi = pools.water.add(x, frame.boat ? -0.78 : -0.42, z, 1, 0.4, 1, 0, c[0], c[1], c[2], wet);
         pools.water.x.aOpen[pi] = openSides(h);
         veilMap.push({ h, st, isWater: true, waterIdx: wi, refs: [[pools.water, pi]] });
         continue;
@@ -1577,7 +1611,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       // Whether something standing at (px, pz), `foot` across, would cover a clearing in this hex.
       const blocked = clear ? (px, pz, foot) => clear.some((c) => Math.hypot(px - c.x, pz - c.z) < c.radius + foot) : () => false;
 
-      grow(frame, { h, terrain, x, z, top, veil, border, refs, full, blocked, clear: !!clear, known, terrainAt, sameGround, isLand });
+      grow(frame, { h, terrain, x, z, top, veil, border, refs, full, blocked, clear: !!clear, known, terrainAt, sameGround, isLand, coast:shoreStyle(tile) });
     }
     for (const pool of all) pool.end();
     sight.forget();
@@ -1609,7 +1643,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const { h, terrain, x, z, top, veil, border, refs, full, blocked, known, terrainAt, sameGround, isLand } = on;
     const j = (salt) => hashCoords(h.q, h.r, salt);
     /** The look of the country one thing here is of (`roll`, 0…1: its own chance). */
-    const lookOf = (roll) => LOOKS[roll < border.mid ? border.b : border.a];
+    const lookOf = (roll) => on.coast?.props ?? LOOKS[roll < border.mid ? border.b : border.a];
     const mine = lookOf(0.5);
     const put = (name, px, pz, sx, sy, sz, turn, c, tint) => {
       refs.push([plants[name], plants[name].add(px, top - 0.01, pz, sx, sy, sz, turn, lin(c[0] * tint), lin(c[1] * tint), lin(c[2] * tint), veil)]);
@@ -2001,15 +2035,27 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   }
 
   /** Set the light and the shaders' storm (`k`) and Wake mood (`wake`, 0..1). */
-  function mood(k, wake) {
+  function mood(k, wake, time) {
     // (The fight at the cliff stair has a light of its own: glWarden.js. The land's is found again after it.)
     if (stair?.lights({ sun, hemi, fillLight, from: U.uSunDir.value })) {
       if (dayShown !== 'stair') { dayShown = 'stair'; shade(stair.box); if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true; }
       U.uNight.value = 0; U.uGlow.value = 0; U.uDay.value = 0; U.uStorm.value = 0; U.uWake.value = 0;
       return dayLightAt(dayK);
     }
-    if (dayShown === 'stair') { fillLight.color.setHex(0x8fa6c0); fillLight.position.set(14, 9, -8); }
+    if (dayShown === 'stair' || (dayShown === 'reach' && !U.uTide.value.x)) {
+      fillLight.color.setHex(0x8fa6c0);
+      fillLight.position.set(14, 9, -8);
+    }
     const day = dayLightAt(dayK);
+    if (U.uTide.value.x) {
+      if (dayShown !== 'reach') {
+        dayShown='reach';
+        U.uSunDir.value.set(-17,12,-7).normalize();
+        if (shadeBox) shade(shadeBox);
+        if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate=true;
+      }
+      return lightTide({sun,hemi,fillLight,U},k,wake,day,time);
+    }
     // The Wake and a storm colour the day's light and scale its strength, so a night stays a night under them.
     // (The country's light colours the day's first; by night less of it, for the dark has its own.)
     const land = landNow;
@@ -2087,7 +2133,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     }
     stormAt = t;
     stair?.tick(time);
-    const day = mood(stormK, wakeK);
+    const day = mood(stormK, wakeK, time);
     waterClock += motion && waterAt !== null ? Math.min(0.25, Math.max(0, t - waterAt)) * (1 + 1.4 * stormK) : 0;
     waterAt = t;
     U.uTime.value = time;
@@ -2151,7 +2197,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
    */
   function standsIn(frame) {
     if (inside) { landTo = null; landNow = null; landKey = ''; return null; }
-    const at = frame.player ?? HERE;
+    const at = frame.player ?? frame.boat?.at ?? HERE;
     const key = `${at.q},${at.r},${frame.fog?.knownCount ?? frame.tileAt(at)?.country}`;
     if (key === landKey) return standing;
     landKey = key;
@@ -2171,6 +2217,17 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
    */
   function draw(frame, t, weatherNowState = weatherState) {
     const { width, height, view } = frame;
+    const boat=frame.boat;
+    if (frame.ocean) fillOcean ??= frame.ocean(scene,U);
+    fillOcean?.(frame);
+    const tide=boat ?? frame.tide;
+    U.uTide.value.set(Number(!!tide),tide?.chains??0,Number(!!tide?.released),0);
+    if (frame.boatWake) fillBoatWake ??= createGlBoatWake(scene,U);
+    fillBoatWake?.(frame.boatWake,view.size);
+    if (boat) {
+      U.uKeel.value.set(boat.x,boat.z,Math.cos(boat.turn),-Math.sin(boat.turn));
+      U.uHull.value.set(boat.scale,boat.thrust);
+    } else U.uHull.value.set(0,0);
     if (frame.horizon && frame.horizon !== landscape?.image) {
       landscapeWas?.dispose();
       // Into another country: the land beyond the fog changes by degrees, as the light does (not when the screen only changed its size).
@@ -2208,7 +2265,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     part(frame.figures ?? [], !!frame.bare);
     if (frame.stage) stair ??= createGlWarden(scene, skies, { motion });
     stair?.fill(frame.stage ?? null, { view, width, height, ground: frame.stageY ?? 0, ratio: renderer.getPixelRatio() });
-    landAir.fill(frame.stage ? null : standsIn(frame), frame, renderer.getPixelRatio());
+    landAir.fill(frame.stage || tide ? null : standsIn(frame), frame, renderer.getPixelRatio());
     const previousTerrain = kept;
     terrain(frame);
     if (frame.stage) shade(stair.box);

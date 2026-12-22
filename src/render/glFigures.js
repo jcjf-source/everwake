@@ -97,18 +97,50 @@ const HOLD_EASE = 13;
 /** Draw order: the figures after the land; the outlines of hidden ones just before them (Pool draws a ghost at order − 1). */
 const FIGURE_ORDER = 2;
 
+// WebGL 1 binds up to eight pose attributes alongside the instance matrix,
+// colours and cloth. That exceeds 16 vertex slots and can hide the wanderer
+// entirely. Blend only the active deltas into one private position buffer.
+// The base positions are shared with other appearances and must stay intact.
+function poseBuffer(geo) {
+  const base = geo.attributes.position;
+  const deltas = geo.morphAttributes.position;
+  const names = geo.userData.morphs;
+  const position = base.clone().setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('position', position);
+  delete geo.morphAttributes.position;
+  const last = new Float64Array(deltas.length);
+  return (weights) => {
+    let changed = false;
+    for (let i = 0; i < names.length; i++) {
+      const weight = weights[names[i]] ?? 0;
+      if (last[i] !== weight) changed = true;
+      last[i] = weight;
+    }
+    if (!changed) return;
+    const out = position.array;
+    out.set(base.array);
+    for (let i = 0; i < last.length; i++) {
+      if (!last[i]) continue;
+      const delta = deltas[i].array;
+      for (let v = 0; v < out.length; v++) out[v] += delta[v] * last[i];
+    }
+    position.needsUpdate = true;
+  };
+}
+
 /**
  * @param {THREE.Scene} scene
  * @param {object} uniforms glTerrain.js's shared uniforms (uTime, uWind, uBg …)
  * @param {{ uniforms: object, vDecl: string, vBegin: string, fDecl: string, fEmissive: string, fColor: string } | null} [warden]
  *   what the Stair-warden's own material adds in the fight at the stair (glWarden.js WARDEN_SKIN); null: it is drawn as the rest are
+ * @param {{ cpuPoses?: boolean }} [options] Blend relative poses on the CPU for WebGL 1.
  */
-export function createFigures(scene, uniforms, warden = null) {
+export function createFigures(scene, uniforms, warden = null, { cpuPoses = false } = {}) {
   // `transparent` only puts the figures in the pass after the outlines; they are fully opaque.
   const skin = () => new THREE.MeshStandardMaterial({ roughness: 0.82, flatShading: true, vertexColors: true, transparent: true });
   const parts = {
     moon: 0.1,
-    vDecl: `uniform float uTime; uniform float uWind; attribute float aGlow; attribute vec2 aMat; attribute vec2 aLit; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; varying float vGlow; varying vec2 vMat; varying float vEdge; varying vec3 vForm; ${DRESSING_VARYING} ${TURN_GLSL}`,
+    vDecl: `uniform float uTime; uniform float uWaterTime; uniform float uWind; attribute float aGlow; attribute vec2 aMat; attribute vec2 aLit; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; varying float vGlow; varying vec2 vMat; varying float vEdge; varying vec3 vForm; ${DRESSING_VARYING} ${TURN_GLSL}`,
     vBegin: `vec3 aIdle = aVeil.yzw;
       vGlow = aGlow * aLit.x; vMat = aMat;
       vEdge = aLit.y > 3.5 ? 0.18 : aLit.y > 1.5 ? 1.0 : aLit.y > 0.5 ? 0.45 : 0.0;
@@ -163,8 +195,23 @@ export function createFigures(scene, uniforms, warden = null) {
           transformed.z += still * ${LIFE.shift} * sin(uTime * 0.47 + ph * 0.7) * transformed.y;
           transformed.x += still * ${LIFE.shift} * 0.45 * sin(uTime * 0.31 + ph) * transformed.y;
         }
-        transformed.y *= 1.0 + aIdle.x * sin(uTime * 2.4 + ph) * uWind;
-        if (aIdle.z != 0.0) {
+        if (aIdle.x < 0.0) {
+          // Match the long wave directions and clock on the terrain. Pitch
+          // along the keel and roll across it, even while turning the view.
+          vec2 p=instanceMatrix[3].xz;
+          vec2 forward=normalize(instanceMatrix[0].xz);
+          vec2 side=vec2(-forward.y,forward.x);
+          vec2 d0=vec2(.9553,-.2955), d1=vec2(.8253,.5646);
+          float a=dot(p,d0)*.8-uWaterTime*.671;
+          float b=dot(p,d1)*1.3-uWaterTime*.855;
+          float wave=uWind*(1.+uStorm*.75);
+          vec2 slope=(d0*.051*cos(a)+d1*.043*cos(b))*wave;
+          float roll=dot(slope,side)*1.33+.035*sin(uTime*1.8)*wave+aIdle.y;
+          transformed.yz=legTurn(transformed.yz,-roll);
+          transformed.xy=legTurn(transformed.xy,dot(slope,forward));
+          transformed.y+=(.037*sin(a)+.024*sin(b))*wave;
+          transformed.z+=smoothstep(.65,2.,position.y)*.039*sin(5.*uTime+position.x*6.)*wave;
+        } else if (aIdle.z != 0.0) {
           // A shoal circles its spot, each side cresting above the water and dipping back under in turn.
           float th = atan(transformed.z, transformed.x);
           float ang = uTime * aIdle.z * uWind;
@@ -172,6 +219,7 @@ export function createFigures(scene, uniforms, warden = null) {
           transformed.xz = vec2(transformed.x * ca - transformed.z * sa, transformed.x * sa + transformed.z * ca);
           transformed.y += aIdle.y * sin(uTime * 1.9 + ph + th) * uWind;
         } else {
+          transformed.y *= 1.0 + aIdle.x * sin(uTime * 2.4 + ph) * uWind;
           transformed.y += aIdle.y * sin(uTime * 1.7 + ph) * uWind;
         }
       #endif`,
@@ -250,6 +298,7 @@ export function createFigures(scene, uniforms, warden = null) {
       // (`falls`: it has a fall of its own; `fall`: how far through it the figure drawn is, or null.)
       if (spec && geo.userData.morphs) {
         const names = geo.userData.morphs;
+        if (cpuPoses && geo.morphTargetsRelative && geo.morphAttributes.position) pool.blendPose = poseBuffer(geo);
         pool.stance = { spec, names, at: 0, to: 0, speed: 0, w: {}, hold: {}, holdTo: null, pace: 1, snap: false, lantern: geo.userData.lanternMoves ?? null, falls: !!spec.fall && spec.fall.poses.every((p) => names.includes(p)), fall: null };
       }
       pools.set(id, pool);
@@ -293,8 +342,9 @@ export function createFigures(scene, uniforms, warden = null) {
       pool.x.aLit[i * 2 + 1] = f.key === 'player' ? (f.ghost ? 2 : 4) + (f.rest ?? 1) : f.ghost ? 1 : -(f.dress ?? 0); // (2 and up: the wanderer, and how still, with 4 and up close by in a fight, where it needs less edge; 1: a beast; below 0: what a site wears, siteDressing.js)
       const idle = MODEL_IDLE[f.key] ?? NO_IDLE;
       // Share the veil's slot so Firefox has room for gl_VertexID on models with morph targets.
-      pool.x.aVeil[i * 4 + 1] = idle.breath;
-      pool.x.aVeil[i * 4 + 2] = idle.hover;
+      // A negative breath marks a vessel. Reuse the hover channel for list.
+      pool.x.aVeil[i * 4 + 1] = f.boat ? -1 : idle.breath;
+      pool.x.aVeil[i * 4 + 2] = f.boat ? (f.damaged ? .19 : 0) : idle.hover;
       pool.x.aVeil[i * 4 + 3] = idle.spin ?? 0;
       pool.x.aSwing[i * 4] = f.swing?.fwd ?? 0;
       pool.x.aSwing[i * 4 + 1] = f.swing?.side ?? 0;
@@ -328,7 +378,7 @@ export function createFigures(scene, uniforms, warden = null) {
       const f = litProps[j];
       const slot = locals[j];
       if (f) {
-        slot.light.position.set(f.x, f.y + (f.light.y ?? 0.45), f.z + (f.light.z ?? 0));
+        slot.light.position.set(f.x + (f.light.x ?? 0), f.y + (f.light.y ?? 0.45), f.z + (f.light.z ?? 0));
         slot.light.color.setHex(f.light.color ?? 0xffb86c);
         slot.light.distance = (f.light.reach ?? 2.2) * HEX_STEP;
         slot.power = (f.light.power ?? 1.8) * Math.min(1, f.lit);
@@ -388,7 +438,7 @@ export function createFigures(scene, uniforms, warden = null) {
     tickAt = t || null;
     for (const pool of pools.values()) {
       const st = pool.stance;
-      if (!st || !pool.mesh?.morphTargetInfluences) continue;
+      if (!st || (!pool.blendPose && !pool.mesh?.morphTargetInfluences)) continue;
       const { wrap } = st.spec;
       const still = !t || pool.n === 0 || st.snap;
       if (still) { st.at = wrap && st.to >= wrap ? 0 : st.to; st.speed = 0; }
@@ -412,6 +462,10 @@ export function createFigures(scene, uniforms, warden = null) {
       }
       st.snap = false;
       st.w = w;
+      if (pool.blendPose) {
+        if (pool.n) pool.blendPose(w);
+        continue;
+      }
       for (const mesh of [pool.mesh, pool.ghost]) {
         if (mesh?.morphTargetInfluences) st.names.forEach((name, i) => { mesh.morphTargetInfluences[i] = w[name] ?? 0; });
       }

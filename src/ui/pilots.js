@@ -1,0 +1,56 @@
+import { prowText } from '../bells/shipText.js';
+import { SEAS, portName } from '../data/archipelago.js';
+import { BEACON_HUSH, BEACON_RANGE } from '../world/seaWeather.js';
+import { FIGUREHEADS, CONVOYS, nextConvoy, convoyStart, destination, routeOf, tenderHull } from '../data/convoys.js';
+
+export function convoyLead(s,menu,buttons) {
+  if (!s.convoy) return '';
+  const c=s.convoy;
+  const defend=menu.filter(o=>o.id==='defend');
+  return `<div class="convoy-lead">
+    <strong>${CONVOYS[c.sea][c.rank][0]} · ${c.stage+1}/${routeOf(c).length}</strong>
+    <span>Tender ${c.hp}/${tenderHull(c)}</span>
+    ${defend.length?buttons(defend):'<button data-dest="'+destination(c)+'">Plot for '+portName(destination(c))+'</button>'}</div>`;
+}
+
+export function pilots(s,menu,buttons,tab) {
+  const matches=type=>menu.filter(o=>o.id.startsWith(type+'.'));
+  return `<h3>Pilots</h3><div class="fleet-grid">${tab('escorts','Convoy routes')}${tab('prows','Figureheads')}</div>
+    <p>Each fallen guardian opens three convoys. Deliver the tender for a stronger figurehead and a beacon at the final mooring.
+    Within ${BEACON_RANGE} nm, the light keeps squalls and pursuit away and lowers Wake by ${BEACON_HUSH} per mile.</p>
+    <div class="sea-title">Pilot passage</div>
+    <p>${s.convoy?'Finish the escort or release the convoy in the Log to use pilot passage.':
+      'Unload before taking a free passage between secured outposts.'}</p>
+    <div class="fleet-grid">${buttons(matches('passage')) || (s.convoy?'':'<p>Secure another island first.</p>')}</div>`;
+}
+
+export function escorts(s,menu,buttons,tab) {
+  return `<h3>Convoy routes</h3>${tab('prows','View figureheads')}
+    <p>Joining takes you to the start port. Cast off and defend the tender near each landing.
+    ${s.bells?'Leave one crew free or build 3 guard each turn to shield it.':'Cover its blue lane or spend one crew to signal it.'} You can repair your own ship at friendly docks between fights.
+    If the tender falls, the route starts over.</p>
+    ${s.convoy?'<p>Current escort · '+CONVOYS[s.convoy.sea][s.convoy.rank][0]+' · next stop '+portName(destination(s.convoy))+'</p>'+buttons(menu.filter(o=>o.id==='abandon')):''}
+    ${SEAS.map((sea,i)=>{
+      const run=nextConvoy(s,i);
+      const n=s.delivered?.[i]??0;
+      return `<div class="legend"><div class="sea-title">${sea.name} · ${n}/3</div>
+        ${run?`<p><b>${run[0]}</b> · ${run[1]}</p>
+        <p>${[convoyStart(i),...run[2]].map(portName).join(' → ')}</p>
+        <p>${FIGUREHEADS[i][0]} · Rank ${n+1} · ${n?'Unlock carving':'Free figurehead'}<br>
+        Light the beacon at ${portName(run[2].at(-1))}.</p>
+        ${buttons(menu.filter(o=>o.id==='escort.'+i))}`:'All three routes secured.'}</div>`;
+    }).join('')}`;
+}
+
+export function prows(s,menu,buttons,tab) {
+  return `<h3>Figureheads</h3>${tab('escorts','View convoys')}
+    <p>Mount one carving at a time. It travels with you between hulls and leaves every fitting slot free.</p>
+    ${FIGUREHEADS.map(([name],i)=>{
+      const desc=n=>prowText(s,i,n);
+      const rank=s.carvings?.[i]??0;
+      return `<div class="legend"><div class="sea-title">${name} · ${rank}/3</div>
+        <p>${SEAS[i].name} · ${desc(rank||1)}</p>
+        ${rank && rank<3?'<p>Next · '+desc(rank+1)+'</p>':''}
+        <div class="fleet-grid">${buttons(menu.filter(o=>o.id==='prow.'+i||o.id==='carve.'+i))}</div></div>`;
+    }).join('')}`;
+}

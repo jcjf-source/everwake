@@ -40,7 +40,7 @@ function trip() {
   const game = createGame(world);
   game.clock.turn = 12;
   game.progress.insight = 50;
-  game.progress.attuned = [at];
+  game.zoneProgress.attuned = [at];
   game.progress.mastered = ['findGap'];
   game.progress.proven = ['rend'];
   game.player.deck = startingDeck(game);
@@ -204,7 +204,7 @@ test('an older returning deck with multiple copies still offers each technique o
 
 test('stacked remains restore only surplus supplies, even after using the new starting kit', () => {
   const game = createGame(world);
-  game.progress.attuned = [at];
+  game.zoneProgress.attuned = [at];
   game.memory.observe(at, 4);
   for (let i = 0; i < 2; i++) {
     game.player.position = { ...at };
@@ -360,7 +360,7 @@ test('the guard offers one explicit insight alternative alongside three cards an
   g.player.position = { ...at };
   g.memory.observe(at, 4);
   assert.equal(finishExpedition(g, defeat(g)).insight.left, earned + 10);
-  assert.equal(reload(g).progress.remains[0].insight, earned + 10);
+  assert.equal(reload(g).zoneProgress.remains[0].insight, earned + 10);
 });
 
 test('invalid saved copy counts and unearned proof rewards are refused', () => {

@@ -15,6 +15,7 @@
 import { hashCoords } from '../core/hash.js';
 import { FOG } from '../world/mapMemory.js';
 import { BASE_HEX_SIZE } from './camera.js';
+import { coastFeature } from './coastStyle.js';
 import { project } from './tiltView.js';
 import { easeInOut, HOP } from './motion.js';
 import { GRAVE_OFFSET } from './leadArt.js';
@@ -354,15 +355,25 @@ export function landmarkBody(view, h, p) {
 /** The scene point of the player's feet (hex sizes): its hex's centre, or along its glide and hop while `frame.playerMotion` is set. */
 function playerWorld(frame) {
   const { view, player } = frame;
-  const groundY = (h) => view.heightAt(h) / BASE_HEX_SIZE;
+  function foot(h) {
+    const p = hexWorld(h);
+    p.y = view.heightAt(h) / BASE_HEX_SIZE;
+    if (frame.harbour) {
+      const feature = frame.tileAt(h)?.feature;
+      if (feature === 'quay') p.y += 0.06;
+      if (feature === 'pier') p.y += 0.275;
+      if (feature === 'lighthouse' || feature === 'cottages') p.z += 0.48;
+    }
+    return p;
+  }
   const m = frame.playerMotion;
-  if (!m) return { ...hexWorld(player), y: groundY(player) };
-  const a = hexWorld(m.from);
-  const b = hexWorld(m.to);
+  if (!m) return foot(player);
+  const a = foot(m.from);
+  const b = foot(m.to);
   const k = m.k ?? easeInOut(m.t);
   return {
     x: a.x + (b.x - a.x) * k,
-    y: groundY(m.from) + (groundY(m.to) - groundY(m.from)) * k + Math.sin(Math.PI * Math.min(1, Math.max(0, m.t))) * (m.hop ?? HOP),
+    y: a.y + (b.y - a.y) * k + Math.sin(Math.PI * Math.min(1, Math.max(0, m.t))) * (m.hop ?? HOP),
     z: a.z + (b.z - a.z) * k,
   };
 }
@@ -583,6 +594,23 @@ export function mapFigures(frame, candidates = frame.cells) {
       figures.push({ key: 'remains', ...w, turn: 0, veil, lit: 1, bright: 1.08, ghost: true });
       clearings.push({ at: h, x: w.x, z: w.z, radius: 0.36 });
     }
+    const coast=frame.harbour && at.sanctuary && frame.tileAt(h);
+    const outpost=coast && frame.outpost?.(h,veil,coast);
+    if (outpost) {
+      figures.push(...outpost);
+      clearings.push({at:h,...hexWorld(h),radius:.96});
+      continue;
+    }
+    const feature = coast && coastFeature(coast,frame.boat);
+    if (feature) {
+      const c = hexWorld(h);
+      const scatter = feature === 'palms' || feature === 'coral' || feature === 'kelp';
+      if (feature === 'lighthouse') c.z -= 0.32;
+      const turn = scatter ? hashCoords(h.q, h.r, 501) * Math.PI * 2 : feature === 'skiff' ? -0.38 : 0;
+      figures.push({ key: `coast:${feature}`, x: c.x, y: groundY(h), z: c.z, turn, veil, lit: 1, bright: 1, ghost: false });
+      clearings.push({ at: h, x: c.x, z: c.z, radius: 0.85 });
+      continue;
+    }
     if (at.sanctuary && frame.sanctuary && h.q === frame.sanctuary.q && h.r === frame.sanctuary.r) {
       const c = hexWorld(h);
       figures.push({ key: 'sanctuary', x: c.x, y: groundY(h), z: c.z, turn: 0, veil, lit: 1, bright: 1, ghost: false });
@@ -729,6 +757,12 @@ export function mapFigures(frame, candidates = frame.cells) {
     }
   }
 
+  if (frame.boat) {
+    const {key,x,z,turn,scale,damaged,aboard}=frame.boat;
+    // The bow lantern lights the water ahead of the helm after dark.
+    const lamp=key.startsWith('coast:boat') && {light:{x:1.41*scale*Math.cos(turn),y:.6*scale,z:-1.41*scale*Math.sin(turn),color:0xffa848,reach:1.7,power:2,byDay:.15}};
+    figures.push({key,x,y:0,z,turn,scale,boat:true,damaged,veil:0,lit:1,bright:1.14,ghost:aboard,...lamp});
+  }
   if (at.player && player) {
     const m = frame.playerMotion;
     const { x, y, z } = playerWorld(frame);

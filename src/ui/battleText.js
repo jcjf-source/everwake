@@ -527,6 +527,16 @@ const turnedBase = (battle, e, g) => g.total - (e.intent.answers.guard.on === 'b
  */
 function watchText(battle, e) {
   const a = battle.previewAnswers(e.id);
+  if (e.intent.answers.guard.kind==='wait') {
+    const {strike,guard,still}=e.intent.answers;
+    const lines={
+      strike:'Strike last: '+a.strike.total+' damage − your block'+(strike.bleed?', Bleed '+strike.bleed+' if it gets through':''),
+      guard:'Guard last: no hit, and it is open to +'+guard.open+' damage',
+      still:'Neither: +'+still.rage+' Rage unless hit for '+still.balk,
+    };
+    return ['answers your last move this turn',
+      ...Object.keys(lines).filter(k=>k!=='still' || a.now==='still').map(k=>(k===a.now?'▸ ':'')+lines[k])].join('\n');
+  }
   const lines = {
     strike: `Strike last: ${a.strike.total} damage − your block`,
     guard: a.now === 'guard' ? `Guard last: ${a.guard.total} damage, past block and Ward`
@@ -546,7 +556,11 @@ function watchText(battle, e) {
 function watchBrief(battle, e, narrow) {
   const a = battle.previewAnswers(e.id);
   const last = narrow ? '' : ' last';
-  const lines = {
+  const lines = e.intent.answers.guard.kind==='wait' ? {
+    strike:'Strike'+last+' · '+a.strike.total,
+    guard:'Guard'+last+' · no hit',
+    still:'Wait · +'+e.intent.answers.still.rage+' Rage',
+  } : {
     strike: `Strike${last}: ${a.strike.total}${narrow ? '' : ' − block'}`,
     guard: a.now === 'guard' ? `Guard${last}: ${a.guard.total}${narrow ? '' : ' past block'}` : `Guard${last}: ${turnedBase(battle, e, a.guard)}${narrow ? '+' : ' + '}block`,
     still: `${narrow ? 'Wait' : 'Neither'}: ${a.still.next?.total ?? 0} next${narrow ? '' : ' turn'}`,
@@ -829,8 +843,9 @@ export const intentLines = (text) => text.split(/ · |\n/).map((s, i) => (i ? s.
 
 /**
  * What a tap on enemy `e` (a row of `battleEnemies`) says: what it means to do, a line to each point, then how it
- * fights. Its health and statuses are on its plate, and each chip there says what it is. The keepers,
- * lords, Hound and Stair-warden leave the last line out: theirs tells the whole fight, not the turn.
+ * fights. Its health and statuses are on its plate, and each chip there says what it is. The first land's keepers,
+ * lords, Hound and Stair-warden leave the last line out: theirs tells the whole fight, not the turn. The island
+ * captains keep it (data/enemies/shoreTypes.js): it is how to meet each of their steps.
  */
 export function inspectEnemy(e) {
   const d = ENEMY_TYPES[e.type];

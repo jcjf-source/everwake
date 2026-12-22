@@ -34,6 +34,7 @@ import { BASE_HEX_SIZE } from './camera.js';
 import { eyeOf } from './caveRock.js';
 import { createTiltView, hexPolygon, project, terrainHeight, tiltVisibleHexes } from './tiltView.js';
 import { battleBackdropFigures, battleFigures, BATTLE_SCALE, ENEMY_MODEL_TOP } from './figurePlace.js';
+import { encounterArt } from './enemyArt.js';
 import { LOOKS, riseAt, dressWarden, toStage } from './wardenStage.js';
 import { chamberTiles, chamberFloor, chamberBackdrop, dressGiants, shadeChamber } from './giantBattle.js';
 
@@ -133,7 +134,7 @@ export function lineupGround(view, width, height, tiles) {
 /** How tall a figure that gets up on its hind legs to strike stands then (hex sizes, as ENEMY_MODEL_TOP). */
 const REARED_TOP = Object.freeze({ bear: 1.5 });
 /** How tall an enemy of `type` stands as it carries itself now (`pose`: figurePlace.js BATTLE_POSES). */
-export const topOf = (type, pose) => ((pose === 'attack' || pose === 'heavy') && REARED_TOP[type]) || (ENEMY_MODEL_TOP[type] ?? 0.9);
+export const topOf = (type, pose) => ((pose === 'attack' || pose === 'heavy') && REARED_TOP[type]) || (ENEMY_MODEL_TOP[type] ?? encounterArt(type)?.top ?? 0.9);
 /** How far over its hex's centre (CSS px) the top of a figure `top` tall is. */
 export const crownOf = (s, top, tilt, scale = 1) => (tilt ? s * scale * top * BATTLE_SCALE : s * 0.62);
 
@@ -856,7 +857,9 @@ export function drawBattle(ctx, frame) {
     if (view.giant) dressGiants(figures3d, view.giant);
     if (stage) dressWarden(figures3d, stage, frame.fxExtra?.lunges);
     const chamber = !!view.giant?.hall;
-    const backdrop = chamber ? chamberBackdrop(view, groundY(lineupHex(0))) : stage ? { figures: [], clearings: [] } : frame.backdrop ?? lineupBackdrop(view, tiles, frame, tileAt);
+    const causeway = view.giant && frame.arena;
+    const backdrop = causeway ? causeway.backdrop(view,groundY(lineupHex(0))) :
+      chamber ? chamberBackdrop(view, groundY(lineupHex(0))) : stage ? { figures: [], clearings: [] } : frame.backdrop ?? lineupBackdrop(view, tiles, frame, tileAt);
     frame.gl.draw({
       width,
       height,
@@ -865,9 +868,10 @@ export function drawBattle(ctx, frame) {
       cells: stage ? [] : tiles,
       stage,
       stageY: stageBase(ground) / BASE_HEX_SIZE,
-      tileAt: chamber ? chamberFloor : tileAt,
+      tileAt: chamber || causeway ? chamberFloor : tileAt,
       has: EVERYWHERE,
-      bare: chamber ? EVERYWHERE : lineupBare,
+      bare: chamber || causeway ? EVERYWHERE : lineupBare,
+      tide: frame.arena,
       clearings: backdrop.clearings,
       figures: [...backdrop.figures, ...figures3d],
       horizon: chamber ? null : frame.horizon,

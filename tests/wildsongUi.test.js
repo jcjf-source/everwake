@@ -128,7 +128,7 @@ test('the songbook explains capacity and active verses, including a snowprint ov
   const w = first('palereach');
   g.player.position = { ...w.at };
   g.memory.observe(w.at, 2);
-  g.progress.wonders = SONG_COUNTRIES.map((id) => first(id).id);
+  g.zoneProgress.wonders = SONG_COUNTRIES.map((id) => first(id).id);
   assert.equal(songbook(g).left, 3);
   assert.equal(songbook(g).unheard, '');
   const page = (id) => songbook(g).entries.find((e) => e.country === id);
@@ -176,7 +176,7 @@ test('the first call points to the singer, the tune can be read on mute, and a v
 test('the last missing song brings the other five back once, in either travel order', () => {
   for (const order of [SONG_COUNTRIES, SONG_COUNTRIES.toReversed()]) {
     const g = createGame(world);
-    g.progress.wonders = order.slice(0, 5).map((id) => first(id).id);
+    g.zoneProgress.wonders = order.slice(0, 5).map((id) => first(id).id);
     const w = first(order.at(-1));
     g.player.position = { ...w.at };
     let win;
@@ -236,7 +236,7 @@ test('each second verse shows its new rule on the same hexes the turn system rea
     const w = world.wonders.filter((p) => p.country === country)[1];
     const g = createGame(world);
     g.player.position = { ...w.at };
-    g.progress.wonders = [first(country).id];
+    g.zoneProgress.wonders = [first(country).id];
     const advance = () => play(g, nextWonderAction(w, g.expedition.wonder, g.player.position));
     const board = () => wonderView(g).grounds.find((p) => p.active);
     advance();

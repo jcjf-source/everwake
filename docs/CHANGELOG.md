@@ -5,6 +5,27 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Four Bells at sea
+
+- In the [private Drowned Reach campaign](expansion1/PLAYTEST.md), deal five manoeuvres and spend crew to turn, fire and repair. Watch the enemy’s course, try a pass for free and commit four bells. The camera can follow the fight down to the waterline.
+- Each of seven ships remembers its own deck. Hull, weapon and deck fitting supply a pair each. Choose six orders, a signature and a legendary manoeuvre. Improve equipment, learn cards and make space for guardian relics.
+- Blockades, patrols, pursuits, escorts, guardians and the Leviathan use the voyage’s actual ship. Bring damage, Wake and spoils back to the chart. Disembark to play the expedition deck on land. Trade, pause and resume in the same tab or export the campaign.
+- Fixed missing figures at the harbour and ashore on WebGL 1 hardware with limited vertex attributes.
+- Older fleets keep station combat until you choose **Switch to Four Bells** at a secure dock. The public game still ends at the overlook.
+
+### Sailing duel mockups
+
+- Plot a ring change, steer a free arc or thread a tide gate in the [three playable studies](../tools/browser/mockups/sea-duel/README.md). Time a shot while both ships move and replay the pass from the waterline.
+
+### The blood sea
+
+- In the [Drowned Reach playtest](expansion1/PLAYTEST.md), open **Waterline** to follow the hull through the swell. Choose **Steer** to tap a wave, a tower or the compass. Try **Astern** in a squall. **Abyss** gives a closer look at the three pillars under the eclipse.
+- The seven ships and their opponents now have distinct silhouettes, rigging and lighting. Surf, guns and rigging respond to sea conditions. A wounded creature dives through the waves and the largest rises in four stages.
+- Scout a blockade before committing. Ride a breaker with the bow, interrupt a manoeuvre with a harpoon, smash armour with a broadside or muffle the guns before a falling chain rings. **Guide → Sea fight** lets you rehearse steering and bracing against the current threat.
+- Inspect the next upgrade on the ship you own. Train station techniques, fit an active hand alongside passive equipment and lift one unique fitting from each sea. Each convoy delivery lights a beacon that shelters future crossings.
+- Prepare a launch, first mate and landing party for tougher island battles. Twelve new sentries and six captains fight with distinct patterns. After a defeat, the last watch shows what broke and how to get back to the lost cargo.
+- Each guardian victory snaps a chain at the pillar it bound. Find the last chain scene and the first morning in **Log**. After the final victory the eye quiets for the rest of the tide.
+
 ### Waystones are giant stones
 
 - A **waystone** is now one giant carved stone, several times as tall as before, bound with two bands and cut with great marks, as in its picture. It stands clear of the fog and rises on the skyline from afar.
@@ -90,9 +111,20 @@ This file records notable project changes, newest first. There are no releases y
 
 ### The Drowned Reach
 
+- In the [local campaign](expansion1/PLAYTEST.md), choose **Set sail** at the quay. Plot your own course across six seas, run quiet past patrols or fight them for prizes. Go ashore on 42 islands, take on their sentries with your expedition deck and open repair docks.
+- Steer on the overworld. Tap nearby water to move or tap an island to plot a course. The ship turns into the swell and leaves a wake. Watch for patrols, wrecks and a red ring where trouble will find you. Tap a new heading to steer or the moving boat to stop. The compass suggests a destination and the chart is optional.
+- Choose from seven hulls or keep refitting the skiff. Switch between saved loadouts, fit active and passive cards, train your landing party, recover wreck cargo and spend pearls to improve equipment.
+- The Lantern Skiff has a new model, on the map, on deck, in sea battles and on her shipyard card. A lantern hangs from her crooked prow and lights the water after dark. Guns, harpoon, plating, silks, refits, your banner and your figurehead all show on her.
+- Protect tenders over 18 convoy routes, carve figureheads, keep island oaths and follow six legends. Break the regional chains to face the Leviathan in four stages. **Export campaign** before closing the preview tab.
+- Open **Log → Active time** to compare time spent fighting, sailing, diving and exploring ashore. The local save keeps your times for the first secure dock, each guardian and the final battle.
+- The short skiff trial is still under **Log** on Lantern Isle. Fit out the skiff, choose a direct or flanking route and decide whether to salvage a wreck. Fight on rolling water, land for repairs or treasure and get the cargo back to Lantern Isle.
+- Shift or turn across seven lanes. Four crew can work the helm, fire weapons, brace and mend damaged stations. Powder carries across the water. The Leviathan can take your quarry before you collect the spoils.
+
 - Once the Stair-warden falls, take the winding stair through the cliff. From the ledge you can watch waves break against the lighthouse and follow three chains into the whirlpool.
 - The main menu theme, *Awakening of the Deep*, returns as you descend and continues while you look out over the sea.
 - The walk saves at each landing. You can return to the pass or go home safely from the overlook. To visit again, track **The Drowned Reach** in **Map → Journey**. This also works in worlds where you already defeated the Warden.
+- The public game stops at the overlook. The local harbour playtest starts on Lantern Isle with a separate, tab-only save. Gather supplies, find the damaged skiff and climb to the ruined lighthouse for a wider view of the Shattered Coast.
+- In the playtest, **Back to the pass** on the Wake bar works anywhere on the island. Both maps remember where you stood, what you gathered and where you walked. Existing harbour saves open on the expanded coast.
 
 ### Keepers recover when you leave
 

@@ -129,6 +129,27 @@ test('travel: the pause after a step can depend on the hex just entered', () => 
   assert.equal(travel.active, false);
 });
 
+test('steering replaces the pending route without taking a free step or resetting the pace', () => {
+  const {world,marks,travel,clock,positions,events}=setup();
+  const route=planRoute(world,marks.S,marks.G).path;
+  assert.equal(travel.redirect(route),false);
+  travel.start(route);
+  assert.equal(travel.redirect([]),false);
+  assert.deepEqual(travel.destination,marks.G);
+  for (let i=0;i<10;i++) assert.ok(travel.redirect([route[1],route[0],marks.S]));
+  assert.equal(clock.pending(),1);
+  assert.equal(travel.walked,1);
+  assert.deepEqual(positions,[route[0]]);
+  assert.deepEqual(travel.destination,marks.S);
+  clock.tick();
+  assert.equal(travel.walked,2);
+  clock.tick();
+  clock.tick();
+  assert.deepEqual(positions,[route[0],route[1],route[0],marks.S]);
+  assert.equal(events.at(-1).type,'arrived');
+  assert.equal(clock.pending(),0);
+});
+
 test('travel: stop interrupts between steps; restart retargets', () => {
   const { game, world, marks, player, clock, events, travel } = setup();
   travel.start(planRoute(world, marks.S, marks.G).path);

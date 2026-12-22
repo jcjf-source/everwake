@@ -1,0 +1,48 @@
+#voyage[data-page=island] .sea-sky { container: sentry / size; }
+#voyage[data-page=island] .sea-orders:empty { display:none; }
+.shore-summary {
+  position:absolute; inset:auto 0 0; padding:2% 7% 3%;
+  background:linear-gradient(transparent,rgba(11,7,19,.87) 41%);
+  color:#ffda9d; font-variant-numeric:tabular-nums;
+}
+.shore-summary p { max-width:33em; margin:.5em auto 0; line-height:1.36; color:#fff0dc; }
+#voyage .shore-guard [data-guard] {
+  position:absolute; top:45%; width:48px; height:58px;
+  padding:0; display:grid; place-content:center; font:38px/1 var(--font-display);
+  color:#ffda9d; border-color:#b97855; background:#261422be;
+}
+#voyage .shore-guard [data-guard]:hover { background:#663630; }
+.shore-guard [data-step="-1"] { left:4%; }
+.shore-guard [data-step="1"] { right:4%; }
+.shore-plans > small { color:#c8bec3; }
+.shore-plans > h3 { margin-top:4px; }
+.shore-plans blockquote {
+  margin:1em 0 .5em; padding:.25em 0 .25em 1em; border-left:2px solid #b86343;
+  font:400 1.02em/1.54 var(--font-display); color:#ffd09d;
+}
+.shore-company {
+  background:linear-gradient(100deg,#33202d,#181724); padding:10px 12px 0;
+  border:1px solid #895345; margin-bottom:12px;
+}
+.shore-company > div { display:flex; align-items:baseline; justify-content:space-between; gap:4px; flex-wrap:wrap; }
+.shore-company small { color:#aee1d9; }
+#voyage .shore-company p { font-size:.96em; margin:.35em 0 .4em; line-height:1.35; }
+#voyage .shore-company .unready { color:#ffb487; }
+.shore-tactics summary { min-height:42px; cursor:pointer; padding-block:10px; color:#efc8a4; }
+.shore-tactics h4 { font-size:1em; margin:.6em 0; color:#aee1d9; }
+.shore-tactics article { border-top:1px solid #693844; padding:12px 0; }
+.shore-tactics ul { padding-left:1em; font-size:.95em; margin:.5em 0; color:#dac7c1; }
+.shore-tactics li { margin-bottom:.3em; }
+#voyage .shore-plans .shore-subject { outline:1px solid #e5a15b; outline-offset:1px; }
+@container sentry (max-height:570px) or (max-width:470px) {
+  .shore-summary { padding:5px 0 12px; font-size:.92em; }
+  .shore-summary p { display:none; }
+}
+@container sentry (max-height:310px) {
+  #voyage .shore-guard h2 { font-size:19px; }
+  .shore-guard small { display:none; }
+  #voyage .shore-guard [data-guard] { width:44px; height:44px; top:36%; }
+}
+@media (min-height:780px) and (min-width:1050px) {
+  .shore-tactics .compact-tip { display:none; }
+}

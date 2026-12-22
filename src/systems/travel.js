@@ -135,6 +135,13 @@ export function createTravel({ step, onEvent, guard = null, next = null, delay =
       route = { path: path.slice(), index: 0 };
       runStep();
     },
+    /** Replace only the remaining course. Keep the pending timer and
+     * momentum, so steering repeatedly cannot buy extra steps. */
+    redirect(path) {
+      if (!route || !path?.length) return false;
+      route = { path: path.slice(), index: 0 };
+      return true;
+    },
     /** Stop after the current step. Returns true if travel was active. */
     stop({ silent = false } = {}) {
       if (!route) return false;

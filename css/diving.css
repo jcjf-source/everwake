@@ -1,0 +1,117 @@
+/* The bell reads from the same three lanes on the chart and the controls. */
+.bell-map { display:none; }
+#voyage.fleet[data-page=dive] :is(.sea-scene,nav) { display:none; }
+#voyage.fleet[data-page=dive] .bell-map {
+  display:block; position:relative; grid-area:2/1; isolation:isolate;
+  min-width:0; min-height:0; overflow:hidden; background:#100f20;
+}
+.bell-map svg { position:absolute; inset:0; width:100%; height:100%; display:block; }
+.bell-map .bell-lines { padding:clamp(0px,1.5vh,16px) 0; box-sizing:border-box; }
+.bell-lines text { paint-order:stroke; stroke:#11101c; stroke-width:4; }
+.bell-lines .dive-web { stroke:#b3bfd9; stroke-opacity:.33; stroke-width:2; }
+.bell-lines .dive-next { stroke:#fff1b7; stroke-width:3.4; }
+.bell-lines .dive-hit { cursor:pointer; pointer-events:all; touch-action:manipulation; }
+.bell-map[data-paused] .dive-hit { pointer-events:none; }
+.bell-lines .dive-hit:hover { fill:#ffd77014; }
+@media (prefers-reduced-motion:no-preference) {
+  .depth-light { animation:dive-ray 11s ease-in-out alternate infinite; }
+  .bell-school { animation:dive-fish 20s linear alternate infinite; }
+  .bell-silt { animation:dive-silt 16s linear alternate infinite; }
+  .bell-lantern { animation:dive-heave 2.3s ease-in-out alternate infinite; }
+}
+@keyframes dive-ray { to { transform:translateX(-24px) skewX(6deg); opacity:.45; } }
+@keyframes dive-silt { to { transform:translate(64px,-98px); } }
+@keyframes dive-fish { to { transform:translate(317px,-67px); } }
+@keyframes dive-heave { from { transform:translateY(-2px) rotate(-4deg); } to { transform:translateY(3px) rotate(4deg); } }
+
+#voyage[data-page=dive] .sea-stats { display:block; min-width:0; }
+.bell-air {
+  display:grid; grid-template-columns:auto auto; justify-content:space-between;
+  gap:.26rem .6rem; max-width:690px; color:#d8f4ec;
+}
+.bell-air span { color:#ffcb89; }
+#voyage .bell-air i { display:flex; grid-column:1/-1; gap:3px; }
+#voyage .bell-air i b { display:block; margin:0; flex:1; height:.72rem; border-radius:1px; }
+.bell-air .empty { background:#3f313f; }
+.bell-air .free { background:linear-gradient(#a6eeee,#367784); }
+.bell-air .return { background:linear-gradient(#ffe199,#be6a36); }
+#voyage.fleet[data-page=dive] .fleet-pages { padding:clamp(.86rem,1.56vw,1.75rem); }
+.bell-port,.bell-take { display:flex; gap:.7em; align-items:baseline; justify-content:space-between; }
+#voyage.fleet[data-page=dive] .bell-port h3 { margin:0; font-size:clamp(1.34rem,2vw,2.1rem); }
+.bell-port b { color:var(--sea); flex:none; }
+.bell-take { margin:.53rem 0 .95rem; color:#efdbbc; }
+.bell-take span { color:#c7dce7; }
+.bell-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.42rem; }
+#voyage .bell-options button {
+  display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
+  gap:.32rem; padding:.7rem .24rem .6rem; min-width:0; line-height:1.26;
+  background:linear-gradient(170deg,#263445,#181827); border-color:#5c6479;
+  color:#ffe6bd; font-size:.96em;
+}
+#voyage .bell-options button[data-lock] { background:linear-gradient(#533326,#241921); border-color:#ffba6a; }
+.bell-options .bell-choice b { color:#edd6b8; font-size:.845em; }
+.bell-options svg { width:2.32em; height:2.32em; }
+.bell-options span { font-size:.93em; color:#f2e8d5; }
+.bell-options small { color:#9ae9ce; font-size:.91em; margin-top:auto; font-weight:700; }
+#voyage .bell-options button[data-risk] { border-color:#bc6364; }
+.bell-options [data-risk] small { color:#ff9788; }
+#voyage .bell-options button:hover:enabled { background:#4c2c34; border-color:#ffe4a3; }
+.bell-tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.42rem; margin-top:.65rem; }
+#voyage .bell-tools button { min-height:48px; padding:.46rem .3rem; }
+.bell-tools small { display:block; color:#cddce0; font-size:.9em; line-height:1.34; }
+#voyage .bell-tools [data-order="dive.rise"]:enabled { background:#1c4542; border-color:#75bda9; }
+#voyage .bell-tools [data-order="dive.lift"] { grid-column:1/-1; grid-row:1; }
+#voyage .bell-tools [data-order="dive.lift"]:enabled { background:linear-gradient(#74222a,#3c1e26); border-color:#fdb872; }
+#voyage .bell-tools [data-order="dive.cut"] { font-size:.92em; background:#140f18; color:#ffb590; }
+#voyage .bell-tools button:is(:hover,:focus-visible):enabled { border-color:#ffda9c; filter:brightness(1.28); }
+.bell-abandon { background:#311721; border:1px solid #995354; padding:.8em; }
+.bell-prize {
+  padding:.73rem .92rem; margin-top:1rem; border-left:2px solid var(--sea);
+  background:linear-gradient(120deg,#38334469,#06091492);
+}
+.bell-prize[data-ready] { border-color:#f7be76; background:linear-gradient(120deg,#5a2e27a1,#140a17); }
+.bell-prize small { color:var(--sea); }
+.bell-prize h4 { font:400 1.47em/1.28 var(--font-display); margin:.13em 0; color:#fff0d2; }
+#voyage .bell-prize p { margin:.25em 0; color:#f4dfd5; }
+.bell-prize i { opacity:.79; }
+.bell-panel summary { color:#ffdda4; padding:8px 0; cursor:pointer; }
+.bell-key { display:grid; grid-template-columns:1fr 1fr; }
+.bell-key span { display:flex; gap:.5rem; align-items:center; padding:.35em; }
+.bell-key svg { width:1.5rem; height:1.5rem; }
+#voyage.fleet[data-page=dive] .sea-context { gap:.55em; color:#ffcf98; font-size:1.06em; }
+#voyage.fleet[data-page=dive] .sea-context span { color:#d1f0e9; }
+#voyage.fleet[data-page=dive] [role=status] { min-height:0; }
+#voyage.fleet[data-page=dive] .sea-orders { display:none; }
+
+.bell-yard { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+.bell-yard small,.bell-ledger small { display:block; color:#b7d9df; }
+.bell-ledger details,.bell-sealed { margin:.6em 0; padding:.57rem .72rem; border:1px solid #3e303e; }
+.bell-ledger details { border-left:3px solid var(--sea); background:#0f101b82; }
+.bell-ledger summary { color:var(--sea); font-weight:600; cursor:pointer; }
+.bell-ledger summary small { font-weight:500; color:#ffe1bc; }
+.bell-sealed { color:#aea3b6; }
+
+@media (max-width:820px) and (orientation:portrait),(max-height:540px) {
+  .bell-options,.bell-tools { gap:.27rem; }
+  #voyage.fleet[data-page=dive] .fleet-pages { padding:9px; }
+  #voyage.fleet[data-page=dive] .bell-port h3 { font-size:1.19rem; }
+  #voyage .bell-options button { gap:.14rem; font-size:.94em; padding:.39rem .1rem; }
+  .bell-options svg { width:1.78em; height:1.78em; }
+  .bell-take { margin:.23rem 0 .42rem; }
+  .bell-tools { margin-top:.42rem; }
+  #voyage .bell-tools button { padding:.21rem .23rem; min-height:44px; }
+  .bell-prize { margin-top:.52rem; padding:.53rem .65rem; }
+  #voyage.fleet[data-page=dive] .sea-context { font-size:.94em; }
+  #voyage .bell-air i { gap:1.5px; }
+  #voyage .bell-air i b { height:.58rem; }
+  #voyage .bell-map .bell-lines { padding:0; }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  #voyage.fleet[data-phase=sailing][data-page=dive] footer { padding:5px 12px; }
+  #voyage.fleet[data-page=dive] [role=status] { line-height:1.15; }
+}
+@media (max-width:360px) {
+  .bell-port,.bell-take { font-size:.9em; }
+  #voyage .bell-tools button { font-size:.88em; }
+  .bell-air { gap:.19em .25em; font-size:.9em; }
+}

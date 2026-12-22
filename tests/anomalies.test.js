@@ -191,15 +191,15 @@ test('saves keep what has been studied and probed, and refuse nonsense', () => {
   const game = createGame(w);
   const f = w.anomalies[0];
   game.progress.studied = ['drift'];
-  game.progress.probed = [{ q: f.hexes[0].q, r: f.hexes[0].r }];
+  game.zoneProgress.probed = [{ q: f.hexes[0].q, r: f.hexes[0].r }];
   const data = JSON.parse(JSON.stringify(serializeGame(game)));
   const back = restoreGame(data, { radius: WORLD.radius });
   assert.equal(back.ok, true, back.error);
   assert.deepEqual(back.game.progress.studied, ['drift']);
-  assert.deepEqual(back.game.progress.probed, game.progress.probed);
-  assert.equal(anomalyKnowledgeProblem({ studied: ['nope'] }, w), 'studied anomalies must be distinct kinds');
+  assert.deepEqual(back.game.zoneProgress.probed, game.zoneProgress.probed);
+  assert.equal(anomalyKnowledgeProblem({ studied: ['nope'] }, {}, w), 'studied anomalies must be distinct kinds');
   const bad = JSON.parse(JSON.stringify(data));
-  bad.progress.probed = [{ q: 999, r: 0 }];
+  bad.zones.firstLand.progress.probed = [{ q: 999, r: 0 }];
   assert.match(restoreGame(bad, { radius: WORLD.radius }).error, /probed/);
   assert.ok(Object.keys(ANOMALIES).every((k) => ANOMALIES[k].rule && ANOMALIES[k].about));
 });
@@ -215,7 +215,7 @@ test('a lethal Wake step leaves the pack where the player fell, before Drift or 
     const r = turns.perform(game, { type: 'move', to });
     assert.equal(r.interrupt.reason, 'defeat');
     assert.equal(game.progress.history.at(-1).cause, 'wake');
-    assert.deepEqual(game.progress.remains[0].at, to);
+    assert.deepEqual(game.zoneProgress.remains[0].at, to);
     assert.ok(!r.events.some((e) => e.type.startsWith('anomaly')));
   }
 });

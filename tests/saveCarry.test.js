@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { singleWorldSave } from './helpers/saves.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createWorld } from '../src/world/world.js';
@@ -30,8 +31,7 @@ function oldSave(mutate = () => {}) {
   mutate(game);
   finishExpedition(game, { type: 'returned' });
   const data = JSON.parse(JSON.stringify(serializeGame(game, { savedAt: 'x' })));
-  data.version = CARRY_FROM;
-  return { game, data };
+  return { game, data: singleWorldSave(data, CARRY_FROM) };
 }
 
 test('a save from version 50 made in play carries over: its progress, pack and fallen keepers, between expeditions', () => {
@@ -43,7 +43,7 @@ test('a save from version 50 made in play carries over: its progress, pack and f
   assert.ok(r.ok, r.error);
   assert.deepEqual(r.carried, { from: 50, dropped: true, keepers: ['stoneKeeper', 'thornKeeper'] });
   const g = r.game;
-  assert.deepEqual(g.progress, {
+  assert.deepEqual({ ...g.progress, ...g.zoneProgress }, {
     ...old.progress,
     quests: [...old.progress.quests, 'keeper', 'frontier'],
     insight: old.progress.insight + QUESTS.keeper.insight + QUESTS.frontier.insight,
@@ -67,6 +67,7 @@ test('a save from version 50 made in play carries over: its progress, pack and f
   assert.ok(again.ok, again.error);
   assert.equal(again.carried, undefined);
   assert.deepEqual(again.game.progress, g.progress, 'quest rewards are not paid again');
+  assert.deepEqual(again.game.zoneProgress, g.zoneProgress);
   assert.ok(setOut(again.game).ok);
   assert.equal(again.game.expedition.number, old.progress.history.length + 1);
 });
@@ -88,6 +89,21 @@ test('a carried save keeps the stair open, holds the lords it has the trophies o
   assert.deepEqual(r.game.player.trophies, ['greymane']);
   assert.equal(r.game.expedition.number, 1);
   assert.equal(r.game.expedition.status, 'ended');
+});
+
+test('format 51 still carries over, preserving the open pass and map-specific progress', () => {
+  const { data } = oldSave(g => {
+    const { q, r } = g.world.pois.find(p => p.type === 'waystone');
+    g.zoneProgress.attuned.push({ q, r });
+    g.changes.recordPoiUse(g.world.pass.at, 1);
+  });
+  data.version = 51;
+  const result = restoreGame(data, opts);
+  assert.ok(result.ok, result.error);
+  assert.equal(result.carried.from, 51);
+  assert.ok(isPassOpen(result.game));
+  assert.deepEqual(result.game.zoneProgress.attuned, data.progress.attuned);
+  assert.ok(!('attuned' in result.game.progress));
 });
 
 test('a keeper is told fallen by its old keep: the journal says where each keep was, the old roster whether its keeper fell', () => {

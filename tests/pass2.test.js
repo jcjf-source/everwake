@@ -155,7 +155,7 @@ test('stone probe lures a nearby roaming enemy and pings an unrevealed lead with
   game.player.position = hex(2, 0);
   addItem(game.player.inventory, 'stone', 2);
   const wolf = game.enemies.add('wolf', hex(6, 0));
-  game.progress.leads = [{ id: 'companyCache', at: hex(5, 1), centre: hex(4, 1), radius: 3, found: 1, revealed: false, done: false }];
+  game.zoneProgress.leads = [{ id: 'companyCache', at: hex(5, 1), centre: hex(4, 1), radius: 3, found: 1, revealed: false, done: false }];
 
   const events = probe(game, hex(4, 0));
   assert.equal(events[0].type, 'probed');
@@ -220,7 +220,7 @@ test('turnLand tracks stirred sites and trackNearLeads emits hot/cold directiona
   }
 
   // Hot/cold lead tracking inside the search circle.
-  game.progress.leads = [{ id: 'companyCache', at: hex(10, 0), centre: hex(9, 0), radius: 3, found: 1, revealed: false, done: false }];
+  game.zoneProgress.leads = [{ id: 'companyCache', at: hex(10, 0), centre: hex(9, 0), radius: 3, found: 1, revealed: false, done: false }];
   game.player.position = hex(8, 0); // distance 2 from lead, inside radius 3
   const trails = trackNearLeads(game);
   assert.equal(trails.length, 1);

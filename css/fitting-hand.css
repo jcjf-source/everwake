@@ -1,0 +1,149 @@
+/* The pinned button stays in reach while the captain scrolls
+ * through quick orders. The dialog is an optional expanded view. */
+#voyage[data-contact] .card-rail {
+  grid-column:1/-1; min-width:0; display:flex; gap:5px;
+}
+#voyage[data-contact] .card-rail .sea-cards { flex:1; min-width:0; }
+#voyage[data-contact] .sea-orders button[data-hand] {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  flex:none; width:72px; gap:4px; padding:3px;
+  background:linear-gradient(160deg,#5e4033,#261923); border-color:#c19362;
+  text-align:center; color:#ffe2ae; font-weight:650; font-size:.94em;
+}
+#voyage[data-contact] [data-hand] svg {
+  width:30px; height:24px; fill:none; stroke:currentColor; stroke-linejoin:round; stroke-width:1.4px;
+}
+#voyage .fitting-hand {
+  width:min(1080px,96vw); max-width:100vw; max-height:94dvh; margin:auto; padding:0;
+  background:radial-gradient(ellipse at 18% 0,#4f2636,transparent 62%),#100e19;
+  box-shadow:0 14px 64px #09030abf; border:1px solid #ab8161; border-radius:8px;
+  font:500 clamp(14px,1.1vw,18px)/1.4 var(--font-ui); color:#f8e9d6; overscroll-behavior:contain;
+  --pad:clamp(12px,1.65vw,24px);
+}
+#voyage .fitting-hand::backdrop { background:#080410bc; }
+.fitting-hand .hand-top {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  background:#17111cd9; border-bottom:1px solid #826049ba; padding:15px var(--pad);
+}
+.fitting-hand .hand-top h2 { display:inline; font:400 1.65em/1.22 var(--font-display); color:#ffe3bc; }
+.hand-top span { margin-left:1em; color:#f3cf9d; }
+#voyage .hand-top button { align-self:center; min-height:43px; flex:none; }
+.hand-layout {
+  display:grid; grid-template-columns:1.75fr minmax(275px,1fr); gap:var(--pad); padding:var(--pad);
+}
+.hand-faces {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-content:start;
+  grid-auto-rows:minmax(145px,1fr); gap:clamp(6px,.84vw,12px); min-width:0;
+}
+#voyage .fitting-face {
+  position:relative; min-width:0; padding:14px 4px 13px; border-radius:6px;
+  background:linear-gradient(150deg,#34303d,#181722 90%); border:1px solid #834d51;
+  color:#fbe9ce; display:flex; flex-direction:column; align-items:center; gap:5px;
+  font-size:1em; line-height:1.29; overflow:hidden;
+}
+#voyage .fitting-face::before {
+  content:""; position:absolute; inset:4px; border:1px solid #ffffff18; border-radius:4px; pointer-events:none;
+}
+#voyage .fitting-face.unavailable { background:#171622; color:#bdb1b2; border-color:#44404c; }
+#voyage .fitting-face.unavailable .plate { opacity:.56; }
+#voyage .fitting-face.passive { border-color:#4a4952; }
+#voyage .fitting-face[aria-pressed=true] {
+  border-color:var(--ink); color:#fff1d8; box-shadow:0 0 0 1px var(--ink);
+  background:linear-gradient(165deg,color-mix(in srgb,var(--ink) 26%,#151423),#16131e);
+}
+#voyage .fitting-face:hover { border-color:var(--ink); }
+#voyage .fitting-face:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.fitting-face .plate {
+  display:grid; place-items:center; width:100%; min-height:69px; flex:1;
+  color:var(--ink); position:relative; isolation:isolate;
+  background:radial-gradient(ellipse at 50% 60%,#100e1c,transparent 66%);
+}
+.fitting-face .plate::before,.fitting-face .plate::after {
+  content:""; position:absolute; width:62px; height:62px;
+  border:1px solid var(--ink); border-radius:50%; opacity:.45; z-index:-1;
+}
+.fitting-face .plate::after {
+  width:53px; height:53px; transform:rotate(45deg); border-radius:3px;
+  opacity:.25; box-shadow:0 0 27px #ffffff50;
+}
+.fitting-face .fitting-mark { width:49px; height:49px; filter:drop-shadow(0 2px 1px #080611aa); }
+.fitting-face .card-title { font:400 clamp(15px,1.18vw,19px)/1.2 var(--font-display); }
+.fitting-face .card-count { color:var(--ink); font-size:.85em; }
+.fitting-face.unavailable .card-count { color:#b7adba; }
+.hand-detail { min-width:0; display:grid; }
+.hand-detail > [data-details] { grid-area:1/1; min-width:0; }
+.hand-detail > [inert] { visibility:hidden; pointer-events:none; }
+.fitting-read {
+  padding:clamp(14px,1.45vw,23px); min-height:100%; box-sizing:border-box;
+  display:flex; flex-direction:column; background:#100f1bc4; border-top:2px solid var(--ink);
+}
+.fitting-read h3 { font:400 1.88em/1.22 var(--font-display); color:#ffe8c2; margin:.23em 0; }
+.fitting-read p { margin:0; color:#f4e0d2; }
+.fitting-read .card-origin { color:var(--ink); font-size:.94em; }
+.fitting-read .card-effect { color:var(--ink); font-weight:bold; margin:.43em 0; }
+.fitting-read .card-reason { color:#f5c995; margin:.94em 0; }
+.fitting-read .card-result { color:#ffe2aa; margin:.69em 0 .93em; }
+.fitting-read .card-projection { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:auto; }
+.fitting-read .card-stat { background:#2a2330; padding:.51em .71em; }
+.fitting-read .card-stat small { display:block; color:#d2bdba; }
+.fitting-read .card-stat span { font-size:1.11em; color:#fff0da; }
+.fitting-read .card-stat .good { color:#97edd6; }
+#voyage .fitting-read .bad { color:#ff9f8d; }
+#voyage .play-fitting {
+  min-height:46px; width:100%; margin-top:auto; color:#241925;
+  font-weight:700; background:linear-gradient(#ffe6b7,#dba16f); border:1px solid #ffd19a;
+}
+#voyage .play-fitting.risky { background:#692129; color:#ffc398; border-color:#ffa07b; }
+#voyage .play-fitting:disabled { background:#231c29; color:#eadbd3; border-color:#997564; }
+#voyage .play-fitting:hover:enabled { filter:brightness(1.14); }
+
+@media (max-width:920px), (max-height:590px) {
+  #voyage .fitting-hand { --pad:10px; font-size:14px; }
+  .hand-layout { grid-template-columns:1.3fr minmax(270px,1fr); }
+  .hand-faces { grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:minmax(59px,1fr); gap:6px; }
+  #voyage .fitting-face {
+    display:grid; grid-template-columns:40px minmax(0,1fr); grid-template-rows:1fr 1fr;
+    text-align:left; gap:2px 4px; padding:6px 5px;
+  }
+  .fitting-face .plate { grid-area:1/1/3; min-height:0; }
+  .fitting-face .plate::before { width:35px; height:35px; }
+  .fitting-face .plate::after { display:none; }
+  .fitting-face .fitting-mark { width:27px; height:27px; }
+  .fitting-face .card-title { align-self:end; font:600 1em/1.22 var(--font-ui); }
+  .fitting-face .card-count { align-self:start; font-size:.88em; }
+  .hand-top span { display:block; font-size:.95em; margin-left:0; }
+  .fitting-hand .hand-top { padding-block:8px; }
+  .fitting-hand .hand-top h2 { font-size:1.34em; }
+  .fitting-read { padding:12px; }
+  .fitting-read .card-stat { padding:.25em .5em; }
+}
+@media (max-width:680px), (max-height:510px) {
+  #voyage[data-contact] .sea-orders button[data-hand] { width:49px; font-size:11px; gap:1px; }
+  #voyage[data-contact] [data-hand] svg { width:18px; height:16px; }
+  #voyage .fitting-hand { --pad:8px; font-size:13px; }
+  .hand-layout { gap:7px; }
+  .fitting-read { padding:9px; }
+  .fitting-read h3 { font-size:1.5em; margin:.15em 0; }
+  .fitting-read .card-result { margin:.34em 0 .42em; }
+  .fitting-read .card-stat { display:flex; justify-content:space-between; align-items:center; }
+  .fitting-read .card-stat span { font-size:1em; }
+}
+@media (max-width:680px) and (orientation:portrait), (max-width:560px) {
+  #voyage .fitting-hand { width:min(100vw,490px); max-height:99dvh; }
+  .hand-layout { grid-template-columns:1fr; }
+  .hand-faces { grid-auto-rows:minmax(58px,1fr); }
+  .hand-top span { font-size:12px; }
+  #voyage .hand-top button { font-size:13px; padding:6px; }
+  .fitting-read .card-reason { margin:.54em 0; }
+}
+@media (max-width:365px), (max-height:490px) {
+  #voyage .fitting-hand { --pad:6px; font-size:12px; max-height:100dvh; }
+  .hand-faces { grid-auto-rows:minmax(50px,1fr); }
+  #voyage .fitting-face { grid-template-columns:30px minmax(0,1fr); gap:1px 3px; }
+  .fitting-face .plate::before { width:27px; height:27px; }
+  .fitting-face .fitting-mark { width:22px; height:22px; }
+  .fitting-face .card-count { font-size:11px; }
+  .fitting-hand .hand-top { padding-block:5px; }
+  .fitting-read .card-projection { gap:3px; }
+  #voyage .play-fitting { min-height:43px; }
+}

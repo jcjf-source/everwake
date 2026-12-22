@@ -1,7 +1,8 @@
 /**
  * Leads, lore and remains (W12; design: docs/EXPLORATION_REWORK.md §9.1,
  * §9.3, §11). What the player learns and leaves behind that outlasts an
- * expedition, all kept in `game.progress` (through death):
+ * expedition. Lore travels with the wanderer in `game.progress`. Leads and
+ * remains stay on their map in `game.zoneProgress`.
  *
  *   lore:    [id]   lore fragments read (data/lore.js), in the order found
  *   leads:   [{ id, at, centre, radius, found, revealed, done }]
@@ -88,7 +89,7 @@ export function learnLore(game, id, place) {
 // ---------------------------------------------------------------- leads
 
 /** The leads held, as saved (treat as read-only). */
-export const leadsOf = (game) => game.progress?.leads ?? [];
+export const leadsOf = (game) => game.zoneProgress?.leads ?? [];
 
 /** Leads not yet searched, in the order found. */
 export const openLeads = (game) => leadsOf(game).filter((l) => !l.done);
@@ -159,7 +160,7 @@ export function giveLead(game, id, place) {
   if (leadsOf(game).some((l) => l.id === id)) return { placed: false, already: true, events: [] };
   const spot = placeLead(game, id, place.at);
   if (!spot) return { placed: false, already: false, events: [] };
-  (game.progress.leads ??= []).push({
+  (game.zoneProgress.leads ??= []).push({
     id, at: spot.at, centre: spot.centre, radius: LEAD.radius, found: game.expedition?.number ?? 1, revealed: false, done: false,
   });
   return {
@@ -253,7 +254,7 @@ export function searchOptions(game) {
 // ---------------------------------------------------------------- remains
 
 /** Every set of remains left and not yet taken back, oldest first (as saved). */
-export const remainsOf = (game) => game.progress?.remains ?? [];
+export const remainsOf = (game) => game.zoneProgress?.remains ?? [];
 
 /** The sets of remains lying at `h` (none, or more than one after falls on the same hex). */
 export const remainsAt = (game, h) => remainsOf(game).filter((r) => hexEquals(r.at, h));
@@ -275,8 +276,8 @@ export function leaveRemains(game, at, insight = 0, heart = null) {
   if (empty || !isHex(at) || !w.has(at) || (w.sanctuary && inSanctuaryWard(w, at))) return null;
   // Heartfall: a Heart carried lies with them (`heart: { kind, rank }`).
   const left = { at: copy(at), items, equipped, relics, insight, expedition: game.expedition?.number ?? 1, ...(heart ? { heart: { kind: heart.kind, rank: heart.rank } } : {}) };
-  if (!Array.isArray(game.progress.remains)) game.progress.remains = [];
-  game.progress.remains.push(left);
+  if (!Array.isArray(game.zoneProgress.remains)) game.zoneProgress.remains = [];
+  game.zoneProgress.remains.push(left);
   return left;
 }
 
@@ -344,7 +345,7 @@ export function recoverRemains(game, at) {
     const full = packFullEvent(left, r.at);
     out.push({ type: 'remainsRecovered', ...where, items, equipped: worn, relics: found.map((e) => e.relic), insight: r.insight, ...(heart ? { heart: heart.kind } : {}) }, ...(full ? [full] : []), ...found);
   }
-  game.progress.remains = remainsOf(game).filter((r) => !sets.includes(r));
+  game.zoneProgress.remains = remainsOf(game).filter((r) => !sets.includes(r));
   return out;
 }
 
@@ -364,13 +365,12 @@ export function recoverOptions(game) {
 // ---------------------------------------------------------------- saves
 
 /**
- * Problem with saved lore, leads and remains (`progress.lore`, `leads`,
- * `remains`) for `world`, or null.
+ * Problem with saved lore, leads and remains for `world`, or null.
  */
-export function leadsProblem(progress, world) {
+export function leadsProblem(progress, zoneProgress, world) {
   const lore = progress.lore;
   if (!Array.isArray(lore) || new Set(lore).size !== lore.length || lore.some((id) => !loreDef(id) || loreDef(id).setPiece)) return 'lore must be distinct fragments';
-  const leads = progress.leads;
+  const leads = zoneProgress.leads;
   if (!Array.isArray(leads)) return 'leads must be a list';
   const seen = new Set();
   const sites = new Set();
@@ -385,8 +385,8 @@ export function leadsProblem(progress, world) {
     if (!Number.isSafeInteger(l.found) || l.found < 1) return 'a lead’s expedition is malformed';
     if (typeof l.revealed !== 'boolean' || typeof l.done !== 'boolean' || (l.done && !l.revealed)) return 'a lead’s state is malformed';
   }
-  if (!Array.isArray(progress.remains)) return 'the remains must be a list';
-  for (const r of progress.remains) {
+  if (!Array.isArray(zoneProgress.remains)) return 'the remains must be a list';
+  for (const r of zoneProgress.remains) {
     if (!isPlain(r) || !isHex(r.at) || !world.has(r.at)) return 'the remains are not on the map';
     if (!Number.isSafeInteger(r.expedition) || r.expedition < 1) return 'the remains’ expedition is malformed';
     if (!isPlain(r.items) || Object.entries(r.items).some(([id, n]) => !itemDef(id) || !Number.isSafeInteger(n) || n < 1)) return 'the remains hold impossible items';

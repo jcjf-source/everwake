@@ -1,0 +1,412 @@
+// node tools/browser/check-crew-campaign.mjs [--flat] [--webgl1] [--shots] [--late] [--convoy]
+// The browser performs each action. The simulation only chooses cards and
+// independently predicts what the normal campaign save should contain.
+import assert from 'node:assert/strict';
+import { readFileSync, mkdirSync } from 'node:fs';
+import { startSession, VIEWPORTS } from './cdp.mjs';
+import { startReachPreview } from '../serve.mjs';
+import '../previewReach.js?orders';
+import { example } from '../../src/bells/example.js';
+import { plot } from '../../src/bells/battle.js';
+import { resume, spoils } from '../../src/bells/encounter.js';
+import { parseSave } from '../../src/systems/persistence.js';
+import { winShore } from './shoreFight.mjs';
+
+const webgl1=process.argv.includes('--webgl1');
+const flat=webgl1 || process.argv.includes('--flat');
+const shots=process.argv.includes('--shots');
+const late=process.argv.includes('--late');
+const s=await startSession();
+const {server,url}=await startReachPreview();
+const {ev,send,frame}=s;
+const ship=()=>ev("JSON.parse(sessionStorage.getItem('everwake.save'))?.zones.drownedReach.ship");
+const wait=async expr=>assert.ok(await s.until(()=>ev(expr),35000),expr);
+const click=async sel=>assert.ok(await s.click(sel),sel);
+const doc="document.querySelector('#crew-orders')?.contentDocument";
+const at=sel=>doc+'.querySelector('+JSON.stringify(sel)+')';
+const ready=sel=>wait('!!'+at(sel));
+const clear=()=>wait("!document.querySelector('dialog[open]')");
+const shot=async name=>{
+  if(!shots) return;
+  await s.wait(330);
+  mkdirSync('shots/bells',{recursive:true});
+  await s.screenshot('shots/bells/'+name+'.png');
+};
+let touch=false;
+async function screen(i) {
+  touch=VIEWPORTS[i].mobile;
+  await s.setViewport({...VIEWPORTS[i],dpr:1});
+  await frame();
+}
+async function reload() {
+  await send('Page.navigate',{url:'about:blank'});
+  await send('Page.navigate',{url});
+}
+async function open() {
+  await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')");
+  await s.settleDialog('#start-dialog');
+  await click('.hud-button--sail');
+  await wait("!!document.querySelector('#voyage[open] [data-order]')");
+}
+async function point(sel) {
+  const p=await ev(`(()=>{
+    const b=${at(sel)};
+    if(!b || b.disabled) return null;
+    b.scrollIntoView({block:'nearest'});
+    const rect=b.getBoundingClientRect(),x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+    const parent=document.querySelector('#crew-orders').getBoundingClientRect();
+    return {x:x+parent.left,y:y+parent.top,visible:b.contains(b.ownerDocument.elementFromPoint(x,y))};
+  })()`);
+  assert.ok(p?.visible,sel+' '+JSON.stringify(p));
+  return {x:p.x,y:p.y};
+}
+async function tap(sel) {
+  const {x,y}=await point(sel);
+  await s.tap(x,y,touch);
+  if(touch) await s.wait(80);
+}
+async function drag(from,to) {
+  const a=await point(from),b=await point(to);
+  if(touch) await s.touch('touchStart',[a]);
+  else await s.mouse('mousePressed',a.x,a.y,{clickCount:1});
+  for(let i=1;i<=4;i++) {
+    const x=a.x+(b.x-a.x)*i/4,y=a.y+(b.y-a.y)*i/4;
+    if(touch) {await s.wait(55);await s.touch('touchMove',[{x,y}]);}
+    else await s.mouse('mouseMoved',x,y,{buttons:1});
+  }
+  if(touch) {await s.wait(65);await s.touch('touchEnd',[]);await s.wait(135);}
+  else await s.mouse('mouseReleased',b.x,b.y,{clickCount:1});
+  await frame();
+}
+async function play() {
+  const before=await ship();
+  const {state,rig}=resume(before);
+  const order=example(state,rig),p=plot(state,order,rig);
+  assert.equal(p.reason,'');
+  for(const [i,item] of order.slots.entries()) {
+    if(!item) continue;
+    const source=item.ship?'[data-ship="'+item.ship+'"]':'[data-card="'+item.card+'"]';
+    await drag(source,'[data-index="'+i+'"]');
+  }
+  if(order.keep) {await tap('#keep');await tap('[data-card="'+order.keep+'"]');}
+  assert.equal(await ev(at('#commit')+'.disabled'),false);
+  assert.equal(await ev(at('#numbers')+'.textContent'),'Deal '+p.dealt+'Take '+p.taken);
+  assert.deepEqual((await ship()).battle,before.battle);
+  await tap('#commit');
+  await ready('#game:not([data-phase=movie])');
+  const after=await ship();
+  assert.equal(after.battle?.hp,p.next.foe);
+  assert.equal(after.hull,p.next.hp);
+  assert.equal(after.wake,p.next.wake);
+  assert.deepEqual(after.battle.bells.turns.at(-1).slots,order.slots.map(c=>c?.card??c?.ship??null));
+  return p;
+}
+async function win() {
+  for(let i=0;i<24 && (await ship()).battle.hp;i++) await play();
+  assert.equal((await ship()).battle.hp,0);
+  await ready('#end:not([hidden])');
+  await tap('#claim');
+  await ready('[data-prize]');
+  return spoils(await ship());
+}
+async function yard() {
+  await open();
+  if(webgl1) {
+    const version=await ev("document.querySelector('.world-canvas.gl-layer')?.getContext('webgl')?.getParameter(WebGLRenderingContext.VERSION)");
+    assert.match(version,/^WebGL 1/);
+  }
+  await shot('berth');
+  const fresh=await ship();
+  assert.ok(fresh.bells);
+  assert.equal(fresh.bank,12);
+  await click('[data-crew-deck]');
+  await ready('#library[open]');
+  await shot('pairs');
+  await tap('#openLog');
+  await ready('#logbook[open]');
+  assert.equal(await ev(at('#readLog')),null);
+  assert.match(await ev(at('#cardProgress')+'.textContent'),/7 \/ 21 signatures/);
+  await shot('deeds');
+  await tap('[data-deed]');
+  assert.equal(await ev(at('#rarity')+'.value'),'legendary');
+  await tap('#openLog');
+  await tap('#toLearn');
+  assert.equal(await ev(at('#rarity')+'.value'),'missing');
+  await tap('#shopTab');
+  await shot('armoury');
+  await tap('[data-buy=cannon]');
+  await tap('[data-wear=cannon]');
+  await tap('#exitLibrary');
+  await wait("!document.querySelector('#crew-orders')");
+  const bought=await ship();
+  assert.equal(bought.bank,0);
+  assert.equal(bought.bells.levels.cannon,0);
+  assert.equal(bought.bells.builds[0],null);
+  await click('[data-crew-deck]');
+  await ready('#library[open]');
+  await tap('[data-weapon=cannon]');
+  await tap('#ordersTab');
+  await tap('[data-base="5"]');
+  await tap('[data-design="star"]');
+  await tap('#equipCard');
+  await shot('orders');
+  await tap('#useDeck');
+  await wait("!document.querySelector('#crew-orders')");
+  const saved=(await ship()).bells.builds[0];
+  assert.equal(saved.weapon,'cannon');
+  assert.equal(saved.cards[5],'star');
+  await click('[data-order="hull.1"]');
+  assert.equal((await ship()).hullId,1);
+  await click('[data-order="hull.0"]');
+  assert.deepEqual((await ship()).bells.builds[0],saved);
+  console.log('Bought a pair, cancelled a draft, changed an order and switched ships.');
+}
+async function intercept() {
+  await click('[data-order=cast]');
+  await clear();
+  await click('[data-helm=deck]');
+  await wait("!!document.querySelector('#voyage[open] [data-dest=gulls]')");
+  await click('[data-dest=gulls]');
+  await click('[data-sail]');
+  await ready('#loading[hidden]');
+  const start=await ship();
+  assert.equal(start.quarry,'gulls');
+  assert.ok(start.miles>0);
+  assert.equal(await ev(at('#enemyMove')+'.textContent'),'Stalk');
+  assert.ok(await ev('!!'+at('[data-card=roundShot]')));
+  assert.equal(await ev(at('#flat')+'.hidden'),!flat);
+  await shot('intercept');
+  assert.match(await ev(at('#hint')+'.textContent'),/Mist flask/);
+  assert.match(await ev(at('#usage')+'.textContent'),/Mist flask → 0/);
+  await tap('#example');
+  assert.ok(await ev(at('#announce')+'.textContent.length>0'));
+  assert.deepEqual((await ship()).battle,start.battle);
+  await tap('#dock');
+  await tap('#done');
+  await tap('#guide');
+  await tap('#done');
+  await tap('#trade');
+  await tap('[data-card=port]');
+  const traded=await ship();
+  assert.equal(traded.battle.bells.trade,'port');
+  await play();
+  const saved=await ship();
+  await tap('#replay');
+  await ready('#game[data-phase=movie]');
+  await s.wait(1200);
+  await tap('#pause');
+  assert.equal(await ev(at('#pause')+'.textContent'),'Resume');
+  await shot('waterline');
+  await tap('#skip');
+  await ready('#game[data-phase=plot]');
+  assert.deepEqual((await ship()).battle,saved.battle);
+  await reload();
+  await ready('#loading[hidden]');
+  assert.deepEqual((await ship()).battle,saved.battle);
+  assert.equal(Number(await ev(at('#round')+'.textContent')),2);
+  await tap('#fleet');
+  await tap('#toMap');
+  await clear();
+  await openBattle();
+  assert.deepEqual((await ship()).battle,saved.battle);
+  console.log('Traded and committed with real pointer input. Reload and pause both restored turn two.');
+  const award=await win();
+  const id=award.options[0];
+  await shot('sea-spoils');
+  await reload();
+  await ready('#loading[hidden]');
+  await tap('#claim');
+  assert.deepEqual(spoils(await ship()),award);
+  await tap('[data-prize="'+id+'"]');
+  await clear();
+  const won=await ship();
+  assert.equal(won.kills,1);
+  assert.equal(won.bells.bonus,id);
+  assert.ok(won.cargo>0);
+  assert.ok(!won.battle);
+  await wait("!!document.querySelector('.hud-button--land')");
+  await shot('moored');
+  console.log('First blockade won, spoils persisted and the island opened.');
+}
+async function openBattle() {
+  await wait("!!document.querySelector('.hud-button--sail')");
+  await click('.hud-button--sail');
+  await ready('#loading[hidden]');
+}
+async function land() {
+  await click('.hud-button--land');
+  await open();
+  await click('[data-walk="1"]');
+  await wait("!!document.querySelector('#voyage[open] [data-order=\"site.1\"]')");
+  await click('[data-order="site.1"]');
+  await wait("!!document.querySelector('#battle-dialog[open] [data-kind=endTurn]')");
+  const saved=await ship();
+  assert.equal(saved.raid,'gulls.1');
+  await shot('shore');
+  await winShore(s,{data:async()=>({ship:await ship()}),wait,shot,click});
+  await open();
+  await click('[data-walk="dock"]');
+  await wait("!!document.querySelector('#voyage[open] [data-order=cast]')");
+  await click('[data-order=cast]');
+  await clear();
+  const earned=await ship();
+  assert.ok(earned.cargo>0);
+  assert.ok(earned.playtime.naval>0 && earned.playtime.land>0);
+  await click('[data-helm=deck]');
+  await wait("!!document.querySelector('#voyage [data-tab=ports]')");
+  await click('#voyage [data-tab=ports]');
+  await click('[data-dest=harbour]');
+  await click('[data-sail]');
+  await wait("!!document.querySelector('.hud-button--land') && !document.querySelector('dialog[open]')");
+  await click('.hud-button--land');
+  await wait("!!document.querySelector('.hud-button--cast')");
+  const home=await ship();
+  assert.equal(home.bank,earned.bank+earned.cargo);
+  assert.equal(home.shore,'harbour');
+  assert.deepEqual(home.bells,saved.bells);
+  const parsed=parseSave(await ev("sessionStorage.getItem('everwake.save')"));
+  assert.ok(parsed.ok,parsed.error);
+  assert.deepEqual(parsed.game.ship.bells,home.bells);
+  await open();
+  await click('[data-crew-deck]');
+  await ready('#library[open]');
+  assert.ok(await ev(doc+".querySelectorAll('#openingList .randomDraw').length>0"));
+  await shot('bonus');
+  await tap('#exitLibrary');
+  console.log('Walked to the sentry, played the land deck, sailed home and banked cargo.');
+}
+
+async function sample(name) {
+  const save=readFileSync('shots/bells/'+name+'.json','utf8');
+  await ev("sessionStorage.setItem('everwake.save',"+JSON.stringify(save)+")");
+  await reload();
+  await ready('#loading[hidden]');
+  await s.settleDialog('#start-dialog');
+  await frame();
+}
+// Use saves made by the full campaign simulation (--bells --samples).
+async function checkLate() {
+  await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')");
+  await screen(2);
+  await sample('guardian-1');
+  const initial=await ship();
+  await tap('#fleet');
+  await tap('#withdraw');
+  assert.ok((await ship()).battle);
+  await tap('#withdraw');
+  await wait("!!document.querySelector('#voyage .last-watch')");
+  const saved=await ship();
+  assert.equal(saved.shore,'harbour');
+  assert.equal(saved.losses,initial.losses+1);
+  assert.equal(saved.lastWatch.cause,'withdraw');
+  assert.equal(saved.battle,null);
+  assert.deepEqual(saved.bells.builds,initial.bells.builds);
+  await shot('rescue-touch');
+  console.log('Withdrawal required confirmation, preserved the ship and delivered the rescue report.');
+  await sample('guardian-1');
+  assert.equal((await ship()).quarry,'guardian');
+  if(initial.battle.bells.tactics) assert.match(await ev(at('#enemyMove')+'.textContent'),/Sweep · Break at /);
+  await shot('guardian-touch');
+  await tap('#waterRule');
+  await shot('guardian-guide');
+  await tap('#done');
+  await play();
+  await screen(0);
+  const prize=await win();
+  assert.ok(prize.relic && !prize.repeat);
+  await shot('guardian-prize');
+  if(prize.gear) await tap('#salvage');
+  else {
+    assert.ok(!await ev('!!'+at('#salvage')));
+    await tap('#silver');
+  }
+  await wait("!!document.querySelector('#voyage[data-page=sever] .reach-dawn canvas')");
+  const cleared=await ship();
+  assert.equal(cleared.chains,1);
+  assert.ok(cleared.bells.mods.includes(prize.relic.id));
+  if(prize.gear) assert.equal(cleared.bells.levels[prize.gear.id],prize.gear.step);
+  else assert.equal(cleared.bank,initial.bank+35+prize.coins);
+  await shot('severed');
+  await click('.reach-dawn [data-tab=deck]');
+  await wait("!!document.querySelector('#voyage[data-page=deck]')");
+  await click('[data-crew-deck]');
+  await ready('#library[open]');
+  await screen(2);
+  await tap('#shopTab');
+  const rare=Object.keys(cleared.bells.levels).find(id=>cleared.bells.levels[id]===1);
+  if(rare && cleared.bank>=48) {
+    const buy='[data-buy="'+rare+'"]';
+    assert.match(await ev(at(buy)+'.textContent'),/Rare/);
+    await tap(buy);
+    const paid=await ship();
+    assert.equal(paid.bank,cleared.bank-48);
+    assert.equal(paid.bells.levels[rare],2);
+    assert.equal(await ev(at(buy)),null);
+    console.log('Rare equipment became available after the first chain and charged once.');
+  }
+  await tap('[data-scroll=upgrades]');
+  await shot('relics-touch');
+  if(await ev(at('[data-socket=eye]')+'.disabled')) {
+    const equipped=cleared.bells.builds[cleared.hullId].mods[0];
+    await tap('[data-socket="'+equipped+'"]');
+  }
+  await tap('[data-socket=eye]');
+  await tap('#useDeck');
+  await wait("!document.querySelector('#crew-orders')");
+  assert.ok((await ship()).bells.builds[cleared.hullId].mods.includes('eye'));
+  console.log('A touch turn, first chain cinematic, '+(prize.gear?'salvage':'full armoury payout')+', guaranteed relic and socket swap passed.');
+  await screen(0);
+  if(process.argv.includes('--convoy')) {
+    await sample('escort');
+    const escort=await ship();
+    assert.equal(escort.quarry,'convoy');
+    assert.match(await ev(at('#tender')+'.textContent'),/^Tender/);
+    const turn=await play();
+    assert.equal((await ship()).convoy.hp,turn.next.tender.hp);
+    await shot('convoy');
+    await win();
+    await tap('#silver');
+    await wait("!document.querySelector('#crew-orders')");
+    const after=await ship();
+    assert.ok(after.convoy?.stage>escort.convoy.stage ||
+      after.delivered[escort.convoy.sea]>escort.delivered[escort.convoy.sea]);
+    console.log('Protected the tender and advanced its actual contract.');
+  }
+  await sample('leviathan');
+  assert.equal((await ship()).quarry,'abyss');
+  await shot('abyss');
+  await win();
+  await tap('#silver');
+  await wait("!!document.querySelector('#voyage[data-page=dawn] .reach-dawn canvas')");
+  assert.ok((await ship()).finished);
+  await shot('daybreak');
+  console.log('Four Leviathan phases, payout and daybreak passed.');
+}
+
+try {
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  if(flat) await send('Page.addScriptToEvaluateOnNewDocument',{source:`
+    const context=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(type,...args){
+      if(${webgl1} && type==='webgl2' || window!==parent && type.includes('webgl')) return null;
+      return context.call(this,type,...args);
+    };
+  `});
+  await screen(0);
+  await reload();
+  if(late) await checkLate();
+  else {
+    await yard();
+    await intercept();
+    await land();
+  }
+  assert.deepEqual(s.logs.filter(l=>/^(EXC|error|LOG error)/.test(l)),[]);
+} catch(e) {
+  console.log((await ev(doc+'?.body?.innerText || document.body.innerText'))?.slice(-680));
+  console.log(s.logs.slice(-6).map(line=>line.slice(0,300)));
+  await shot('error');
+  throw e;
+} finally {
+  await s.close();
+  server.close();
+}

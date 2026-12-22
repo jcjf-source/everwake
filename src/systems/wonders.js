@@ -162,7 +162,7 @@ export function checkWonder(game, { id, act, note }) {
  * the answered grounds alone, so nothing more is saved.
  */
 export function wonderGift(game, country) {
-  const before = (game.progress?.wonders ?? []).filter((id) => wonderById(game, id)?.country === country).length;
+  const before = (game.zoneProgress?.wonders ?? []).filter((id) => wonderById(game, id)?.country === country).length;
   return LANDMADE_IDS[country]?.[before - 2] ?? null;
 }
 
@@ -170,7 +170,7 @@ function answer(game, w) {
   const before = songRanks(game);
   const rank = before[w.country] ?? 0;
   const gift = wonderGift(game, w.country);
-  (game.progress.wonders ??= []).push(w.id);
+  (game.zoneProgress.wonders ??= []).push(w.id);
   if (gift) addItem(game.player.inventory, gift, 1);
   delete game.expedition.wonder;
   const songs = game.expedition.songs;

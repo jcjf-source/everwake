@@ -32,7 +32,7 @@ const mainView = (cam, w, h, memory = null) => (VIEW === 'flat'
   ? C.cameraToView(cam, w, h)
   : T.createTiltView(cam, w, h, T.makeHeightAt(world.has, world.tileAt, memory), world.has));
 const { hexToScreen } = await imp('src/render/gridView.js');
-const { createWorld } = await imp('src/world/world.js');
+const { createZoneWorld } = await imp('src/world/zones.js');
 const { hexDistance, hexEquals, hexNeighbors } = await imp('src/world/hex.js');
 const { createGame, createTurnSystem } = await imp('src/core/game.js');
 const { createCombatReactions } = await imp('src/systems/battleFlow.js');
@@ -47,12 +47,11 @@ const { sightIn } = await imp('src/systems/pois.js');
 const { keepersOf } = await imp('src/systems/keepers.js');
 const SLOT = await imp('src/systems/saveSlot.js');
 
-const { WORLD, HOLD } = await imp('src/data/expeditionTuning.js');
+const { HOLD } = await imp('src/data/expeditionTuning.js');
 /** What a bar button says once the bar is used: the move done, or the others resting (ui/battlePanel.js usedWord). */
 const usedWhy = (why) => why === 'done' || why === 'rests';
-const R = WORLD.radius; // as WORLD_RADIUS in src/main.js
 const SEED = 'everwake';
-const world = createWorld(SEED, R);
+const world = createZoneWorld(SEED);
 
 const s = await startSession();
 const { ev, frame, mouse, tap, logs } = s;
@@ -114,7 +113,7 @@ async function setOutAndCross() {
 }
 
 /** The camera the page starts with, centred on `h`. */
-const cameraOn = (h, w, hh) => C.centerOnHex(C.createCamera({ zoom: C.initialZoom(w, hh), bounds: C.gridWorldBounds(R) }), h);
+const cameraOn = (h, w, hh) => C.centerOnHex(C.createCamera({ zoom: C.initialZoom(w, hh), bounds: C.gridWorldBounds(world.radius) }), h);
 /** HUD boxes (padded, with room for a row of action buttons above the bottom stack) a tap must avoid. */
 const hudBoxes = () => ev(`[...document.querySelectorAll('button, #selection-readout, #player-status, #clock-status, #inventory-status, .hud-bottom')].map(b => { const r = b.getBoundingClientRect(); return r.width ? [r.left - 24, r.top - 80, r.right + 24, r.bottom + 24] : null; }).filter(Boolean)`);
 

@@ -788,7 +788,7 @@ export function createExplorer(strategy, { goal = null, fellIn = {} } = {}) {
     const rushNotDeep = strategy.rush && (game.expedition.tally.deepest ?? 0) < 2;
     const band = bandIndexOf(game);
     const studiedLen = game.progress?.studied?.length ?? 0;
-    const probedLen = game.progress?.probed?.length ?? 0;
+    const probedLen = game.zoneProgress?.probed?.length ?? 0;
     // Upper-bound fast path: extend the last known anomaly-free path home by 1 step and evaluate in O(path).
     // If even that path stays below `turnAt` with zero harm, neither the optimal route nor any waystone can turn us.
     if (lastHomePath && band === lastHomeBand && studiedLen === lastHomeStudied && probedLen === lastHomeProbed && !wakingOf(game)) {

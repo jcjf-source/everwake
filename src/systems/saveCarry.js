@@ -24,7 +24,8 @@
  * loads that with every check, so a carried save that would not fit is
  * refused as any other.
  *
- * **Which versions:** from CARRY_FROM to SAVE_VERSION − 1. A new version
+ * **Which versions:** 50 and 51. Version 52 already fits the current map
+ * and is migrated in place by persistence.js. A new version
  * that changes the form of `progress` or of the pack, pouch, relics or deck
  * must either convert the old form here or raise CARRY_FROM to itself.
  *
@@ -42,12 +43,25 @@ import { bearingsThatFit } from './fieldBearings.js';
 import { relicDef } from '../data/relics.js';
 import { hexEquals } from '../world/hex.js';
 import { KEEPERS } from '../data/expeditionTuning.js';
+import { ZONE_PROGRESS_KEYS } from './progression.js';
 
 /** The oldest save version that can be carried over (50: the countries' creatures and packs). */
 export const CARRY_FROM = 50;
 
 const isPlain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const clone = (x) => JSON.parse(JSON.stringify(x));
+
+/** Formats 50–52 kept both kinds of progress in one object. Leave the source untouched. */
+export function splitLegacyProgress(old) {
+  const progress = { ...old };
+  const zoneProgress = {};
+  for (const key of ZONE_PROGRESS_KEYS) {
+    if (!Object.hasOwn(progress, key)) continue;
+    zoneProgress[key] = progress[key];
+    delete progress[key];
+  }
+  return { progress, zoneProgress };
+}
 
 /**
  * The keeper types that had fallen in an old save, for `world` (the new layout): `[type…]`.
@@ -91,9 +105,9 @@ export function carryGame(data, world) {
   if (!isPlain(expedition) || !isPlain(was) || !isPlain(was.inventory)) return { ok: false, error: 'its wanderer can’t be read' };
 
   const game = createGame(world);
-  game.progress = clone(progress);
+  Object.assign(game, splitLegacyProgress(clone(progress)));
   // A bearing on a field that is not there any more is let go.
-  if (game.progress.bearings) game.progress.bearings = bearingsThatFit(game.progress.bearings, world);
+  if (game.zoneProgress.bearings) game.zoneProgress.bearings = bearingsThatFit(game.zoneProgress.bearings, world);
 
   // Between expeditions: the last one ended. An expedition under way is let go (it is not reported); on the first
   // there is nothing to be between, so the wanderer is at the sanctuary at the start of it, as on a new world.

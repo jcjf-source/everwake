@@ -16,6 +16,7 @@
  *
  * Simulation only (no DOM).
  */
+import { FIRST_LAND } from '../data/zones.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { PROJECTS, PROJECT_IDS } from '../data/research.js';
 import { LEAD } from '../data/leads.js';
@@ -23,7 +24,7 @@ import { GENERATOR_VERSION } from '../world/worldGen.js';
 import { hexDistance, hexEquals, hexKey } from '../world/hex.js';
 import { nearestFit } from '../world/keepMoats.js';
 import { reachable } from './leads.js';
-import { normalizeSeed } from '../world/seed.js';
+import { clone, isPlain, isHex } from './saveValues.js';
 import { enemyMaxHealth } from './bands.js';
 
 /** The terrain version before them. */
@@ -31,25 +32,27 @@ const UNRINGED = 5;
 /** How far a lead's site or remains may be moved to open ground. */
 const FAR = 40;
 
-const isPlain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const list = (x) => (Array.isArray(x) ? x : []);
-const isHex = (h) => isPlain(h) && Number.isSafeInteger(h.q) && Number.isSafeInteger(h.r);
 
 /**
- * `{ data, world }`: a copy of `save` that fits the world as it is now, and that
- * world; null for a save that is not from just before them (or can't be
- * read as one: restoring it says why). `save` is not changed.
+ * Return the adjusted campaign, the regenerated world and whether a fight
+ * touches the new barriers. Leave the original save untouched. Return null
+ * when the ordinary restore checks should handle the save as supplied.
  */
 export function fitToMoats(save, makeWorld, radius) {
-  const w = save?.world;
+  const land = save.zones[FIRST_LAND.id];
+  const w = land.world;
   if (GENERATOR_VERSION !== UNRINGED + 1 || w?.versions?.terrain !== UNRINGED || w.radius !== radius) return null;
-  if (![save.changes, save.enemies, save.progress, save.expedition, save.player].every(isPlain) || !isHex(save.player.position)) return null;
-  const seed = normalizeSeed(w.seed);
-  if (!seed.ok || seed.seed !== w.seed) return null;
-  const world = makeWorld(seed.seed);
-  const data = JSON.parse(JSON.stringify(save));
-  data.world.versions.terrain = GENERATOR_VERSION;
-  const { changes, enemies, progress, expedition, player } = data;
+  const active = save.activeZone === FIRST_LAND.id;
+  if (w.seed !== save.seed || !isHex(land.position) ||
+      ![land.changes, land.enemies, land.progress, active ? save.expedition : land.paused].every(isPlain)) return null;
+  const world = makeWorld(w.seed);
+  // While sailing, only the first land's paused effects belong to this migration.
+  const zone = clone(land);
+  const expedition = active ? clone(save.expedition) : zone.paused;
+  const data = { ...save, zones: { ...save.zones, [FIRST_LAND.id]: zone }, expedition: active ? expedition : save.expedition };
+  zone.world.versions.terrain = GENERATOR_VERSION;
+  const { changes, enemies, progress, position } = zone;
 
   const shut = (h) => isHex(h) && !!world.moatAt(h);
   const open = (h) => world.has(h) && world.isWalkable(h) && !shut(h) && !world.poiAt(h);
@@ -61,7 +64,7 @@ export function fitToMoats(save, makeWorld, radius) {
 
   // Beasts, each to a hex of its own.
   const spawns = new Map(world.enemySpawns.map((s) => [s.id, s]));
-  const taken = new Set([hexKey(player.position)]);
+  const taken = new Set([hexKey(position)]);
   const roster = list(enemies.list).filter(Array.isArray);
   const extra = list(enemies.transient).filter(Array.isArray);
   for (const [, q, r, health] of roster) if (health > 0) taken.add(hexKey({ q, r }));
@@ -99,7 +102,7 @@ export function fitToMoats(save, makeWorld, radius) {
     l.at = to;
     if (!inside) l.centre = { ...to };
   }
-  const owned = new Set(PROJECT_IDS.filter((id) => progress.research?.[id] > 0).map((id) => PROJECTS[id].tool));
+  const owned = new Set(PROJECT_IDS.filter((id) => save.progress.research?.[id] > 0).map((id) => PROJECTS[id].tool));
   for (const r of list(progress.remains)) {
     if (!shut(r?.at) || owned.has(world.moatAt(r.at).tool)) continue;
     r.at = nearestFit(r.at, home, FAR) ?? r.at;
@@ -108,5 +111,8 @@ export function fitToMoats(save, makeWorld, radius) {
   const wonder = expedition.wonder && world.wonders.find((x) => x.id === expedition.wonder.id);
   if (wonder && wonder.id !== hexKey(wonder.at)) delete expedition.wonder;
   if (shut(expedition.songs?.print?.at)) delete expedition.songs.print;
-  return { data, world };
+  const battle = active && save.battle;
+  const battleDisplaced = !!battle && (shut(position) || list(battle.enemies).some(e => shut(e?.home))
+    || list(battle.hold?.reserve).some(e => shut(e?.home)));
+  return { data, world, battleDisplaced };
 }

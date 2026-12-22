@@ -13,6 +13,8 @@
  *   envelopes, kept quiet and dry so they sit under the score.
  */
 
+import { seaSounds, SEA_SOUNDS } from './seaSounds.js';
+
 /** Every sound this module can play. */
 export const SOUND_NAMES = Object.freeze([
   'strike', 'heavy', 'guarded', 'parry', 'shatter', 'status', 'bleed', 'block', 'dodge', 'heal', 'energy', 'draw', 'spent',
@@ -40,6 +42,7 @@ export const SOUND_NAMES = Object.freeze([
   // The fight at the cliff stair (ui/bossStage.js, ui/battleFx.js): a seal taken up, a cracked one, the warden getting
   // up, its blows, a phase falling in, it turning to what you did, its shield let go, its fall, and the stair opening.
   'sealLit', 'sealCracked', 'wardenRise', 'hammerFall', 'lash', 'wardenReels', 'wardenTurns', 'shieldDown', 'wardenFall', 'stairOpens',
+  ...SEA_SOUNDS,
 ]);
 
 /** Studio-grade sampled MP3 sound effects (`src/audio/sfx/<id>.mp3`), decoded into Web Audio buffers with synth fallback. */
@@ -287,6 +290,7 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
 
   /** Each sound, scheduled at time `t`. */
   const SOUNDS = {
+    ...seaSounds({tone,hiss,swell}),
     // A blade: a bright cut of noise over a short falling tone.
     strike(t) { hiss('highpass', 2400, 900, t, 0.09, 0.5); tone('sawtooth', 340, 150, t, 0.07, 0.16); },
     heavy(t) { hiss('highpass', 1800, 500, t, 0.14, 0.6); tone('sawtooth', 260, 70, t, 0.16, 0.26); tone('sine', 90, 45, t, 0.2, 0.4); },

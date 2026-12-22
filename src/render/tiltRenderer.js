@@ -33,9 +33,11 @@ import { hexToScreen } from './gridView.js';
 import { BASE_HEX_SIZE } from './camera.js';
 import { TERRAIN_COLORS, SHADES, tilePaletteIndex, tileTint } from './terrainStyle.js';
 import { drawSanctuary } from './terrainArt.js';
+import { drawCoastFeatures } from './coastArt.js';
 import { groundWashes, WASH_COLOURS, WASH_MIN_SIZE } from './groundWash.js';
 import { drawRoute, drawNoWayMarker, drawPlayer, drawPlayerMark } from './entityArt.js';
 import { countryLook, groundColour } from './countryLook.js';
+import { shoreColour, COAST_WATER } from './coastStyle.js';
 import { tokenPoint } from './motion.js';
 import { FOG, canSee } from '../world/mapMemory.js';
 import { drawFogEdge, drawFogOverSites, fogRings, fogKey } from './fogArt.js';
@@ -91,7 +93,7 @@ const scale = (a, k) => [Math.min(255, a[0] * k), Math.min(255, a[1] * k), Math.
  */
 export function tileColour(tile, country = tile.country) {
   const shade = SHADES[tilePaletteIndex(tile) % SHADES.length] * 1.06;
-  const [r, g, b] = groundColour(tile.terrain, country) ?? TERRAIN_COLORS[tile.terrain];
+  const [r, g, b] = tile.island ? shoreColour(tile) : groundColour(tile.terrain, country) ?? TERRAIN_COLORS[tile.terrain];
   const drift = countryLook(country)?.tint ?? 1;
   const [tr, tg, tb] = tileTint(tile).map((v) => 1 + (v - 1) * drift);
   return [Math.min(255, r * shade * tr), Math.min(255, g * shade * tg), Math.min(255, b * shade * tb)];
@@ -241,7 +243,9 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
   const fog = frame.fog ?? null;
   ctx.clearRect(0, 0, width, height);
   const showSanctuary = sanctuary && (!fog || canSee(fog, { at: sanctuary, kind: 'landmark' }));
-  if (showSanctuary && isOnScreen(view, sanctuary, width, height)) drawSanctuary(ctx, view, sanctuary, { glowOnly: models.sanctuary });
+  if (frame.harbour) {
+    if (!models.sanctuary) drawCoastFeatures(ctx, view, known.map(frame.tileAt),frame.boat);
+  } else if (showSanctuary && isOnScreen(view, sanctuary, width, height)) drawSanctuary(ctx, view, sanctuary, { glowOnly: models.sanctuary });
   if (frame.nodeAt && size >= NODE_MIN_SIZE) {
     drawResourceNodes(ctx, view, known.map(frame.nodeAt).filter(Boolean), { modelled: models.nodes ? (n) => !!nodeModel(n) : null });
   }
@@ -257,7 +261,9 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
   // (Under ground, `frame.inside`, the unknown is the dark itself: no banks of cloud lie along it.)
   // (Deeper by night, over the WebGL terrain: dayLight.js. The 2D view has no day.)
   const night = models !== NO_MODELS && Number.isFinite(frame.turn) ? dayLightAt(frame.turn).night : 0;
-  const air = { has: frame.has ?? null, country: frame.player && !frame.inside ? frame.tileAt(frame.player)?.country ?? null : null, night, known: known.length, knownCells: known, radius: fog?.radius };
+  const air = { has: frame.has ?? null, country: frame.player && !frame.inside ? frame.tileAt(frame.player)?.country ?? null : null,
+    night, known: known.length, knownCells: known, radius: fog?.radius, atSea: !!frame.boat,
+    showAbyss: !!frame.harbour && !!frame.boat };
   if (fog && !frame.inside) {
     ctx.save();
     if (models.sites && frame.poiAt && size >= POI_MIN_SIZE) {
@@ -421,7 +427,7 @@ function prepareWater(frame, layers, { water, known, isKnownWater, stateAt, stor
   const region = new Path2D();
   const byColour = new Batch();
   const colourOf = (h, level) => {
-    const c = palette[level];
+    const c = COAST_WATER[tileAt(h).sea]?.colour ?? palette[level];
     return rgb(stateAt(h) === FOG.REMEMBERED ? mix(c, BG, 0.45) : c);
   };
   const levels = [];

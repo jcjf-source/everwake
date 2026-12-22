@@ -86,13 +86,14 @@ import { ledgerTotal, ledgerStores, passLedgerSteps } from './ledger.js';
 
 /** Sight bonus or penalty at the player's position, or at a hex being inspected. */
 export function terrainSightOf(game, at = game?.player?.position) {
-  const t = at ? game?.world?.tileAt?.(at)?.terrain : null;
-  const mod = (t && TERRAIN[t]?.sightModifier) || 0;
+  const tile = at ? game?.world?.tileAt?.(at) : null;
+  const t = tile?.terrain;
+  const mod = tile?.sight ?? TERRAIN[t]?.sightModifier ?? 0;
   return mod < 0 ? (t === 'denseForest' ? -1 : 0) : mod;
 }
 
 /** The player's sight radius: base plus Cartographer, Wayfinder, and terrain vantage/cover, then weather. */
-export const sightRadiusOf = (game) => weatheredSight(
+export const sightRadiusOf = (game) => game.world?.shipping?.mastSight?.(game.ship) ?? weatheredSight(
   game,
   Math.max(MIN_SIGHT, SIGHT_RADIUS + effectsOf(game).sight + (giftOf(game.player?.background).sight ?? 0) + terrainSightOf(game)),
 );
@@ -149,10 +150,13 @@ export function keptOf(e) {
   }
 }
 
+// The report counts newly charted ground on both sides of the stair.
+const mappedTotal = game => game.memory.knownCount + (game.inactiveZone?.knownCount ?? 0);
+
 /** A new active expedition starting now (after the start's sight has been observed). */
 export function createExpedition(game, number) {
   return {
-    number, status: 'active', startTurn: game.clock.turn, knownAtStart: game.memory.knownCount,
+    number, status: 'active', startTurn: game.clock.turn, knownAtStart: mappedTotal(game),
     tally: { ...emptyTally(), passNearest: passDistanceOf(game, game.player.position) },
     hound: null, // W10: systems/hound.js
     wakestorm: null, // systems/wakestorm.js
@@ -181,7 +185,7 @@ function foeWeight(f) {
 export function summarize(game) {
   const x = game.expedition;
   const t = x.tally;
-  const mapped = game.memory.knownCount - x.knownAtStart;
+  const mapped = mappedTotal(game) - x.knownAtStart;
   const summary = {
     number: x.number, startTurn: x.startTurn, endTurn: game.clock.turn, turns: game.clock.turn - x.startTurn,
     steps: t.steps, farthest: t.farthest, mapped, passNearest: t.passNearest ?? null,
@@ -206,7 +210,7 @@ export function summarize(game) {
 /** Can the player end the expedition here by returning? (changes nothing) */
 export function checkReturn(game) {
   if (!isActive(game)) return { ok: false, reason: 'noExpedition' };
-  if (!inSanctuaryWard(game.world, game.player.position)) return { ok: false, reason: 'notAtSanctuary' };
+  if (game.world.harbour || !inSanctuaryWard(game.world, game.player.position)) return { ok: false, reason: 'notAtSanctuary' };
   if (game.clock.turn === game.expedition.startTurn) return { ok: false, reason: 'notStarted' };
   return { ok: true };
 }

@@ -5,6 +5,7 @@
  */
 import { describeHuntEvent } from './huntText.js';
 import { NODE_KINDS } from '../data/resources.js';
+import { DROWNED_REACH } from '../data/zones.js';
 import { describeGathered } from './gatherText.js';
 import { describeDiscovered, describeInteracted, describePassOpened, describeSealBroken, describeGuardianFailing } from './poiText.js';
 import { describeEnemyEvent } from './enemyText.js';
@@ -47,6 +48,9 @@ export function turnBannerText(turn, passed) {
 
 /** One game event (see game.js) as a short sentence. */
 export function describeEvent(e) {
+  if (e.type === 'zoneEntered') return e.zone === DROWNED_REACH.id
+    ? 'The Shattered Coast · Lantern Isle is safe to explore.'
+    : 'Back at the pass. The cliff stair stays open.';
   const song = describeSongEvent(e);
   if (song !== null) return song;
   const wake = describeWakeEvent(e);

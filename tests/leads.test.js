@@ -99,7 +99,7 @@ test('reading Wren Hale’s journal gives lore 1 and a lead whose site lies hidd
   const found = events.find((e) => e.type === 'leadFound');
   assert.equal(found.lead, 'tornPage');
   assert.deepEqual(game.progress.lore, ['wrenJournal']);
-  const [lead] = game.progress.leads;
+  const [lead] = game.zoneProgress.leads;
   assert.equal(lead.id, 'tornPage');
   assert.equal(tierOf(world, lead.at), 'mid');
   assert.ok(world.isWalkable(lead.at) && !world.poiAt(lead.at) && !world.resourceAt(lead.at) && !world.anomalyFieldAt(lead.at));
@@ -131,12 +131,12 @@ test('a lead is placed by seed, the same every time, and never twice', () => {
   openAt(game, innerCamp(world), 'campWrenHale');
   choose(turns, game, 0);
   // Reading it again elsewhere (a save-scummed copy, say) gives nothing new.
-  const before = JSON.stringify(game.progress.leads);
+  const before = JSON.stringify(game.zoneProgress.leads);
   const other = world.pois.find((p) => p.type === 'camp' && !hexEquals(p, innerCamp(world)));
   openAt(game, other, 'campWrenHale');
   const again = choose(turns, game, 0);
   assert.ok(!again.some((e) => e.type === 'leadFound' || e.type === 'loreFound'));
-  assert.equal(JSON.stringify(game.progress.leads), before);
+  assert.equal(JSON.stringify(game.zoneProgress.leads), before);
   assert.deepEqual(again[0].applied.filter((a) => a.kind === 'lead' || a.kind === 'lore'), [
     { kind: 'lore', lore: 'wrenJournal', already: true }, { kind: 'lead', lead: 'tornPage', placed: false, already: true },
   ]);
@@ -146,7 +146,7 @@ test('coming within a hex of a lead’s site reveals it and stops the walk; sear
   const { game, world, turns } = setup();
   openAt(game, innerCamp(world), 'campWrenHale');
   choose(turns, game, 0);
-  const lead = game.progress.leads[0];
+  const lead = game.zoneProgress.leads[0];
   assert.equal(contextOptions(game).some((o) => o.kind === 'searchLead'), false, 'not before it is revealed');
   const r = standBeside(turns, game, lead.at);
   const shown = r.events.find((e) => e.type === 'leadRevealed');
@@ -183,7 +183,7 @@ test('a chain of leads: the cache gives the next lead, deep in', () => {
   openAt(game, ruins, 'ruinsCompanyLedger');
   choose(turns, game, 0);
   leaveRooms(turns, game); // the ruins go on; the lead is elsewhere
-  const cache = leadAt(game, game.progress.leads[0].at);
+  const cache = leadAt(game, game.zoneProgress.leads[0].at);
   assert.equal(cache.id, 'companyCache');
   assert.equal(tierOf(world, cache.at), 'deep');
   standBeside(turns, game, cache.at);
@@ -240,7 +240,7 @@ test('a defeat leaves the pack and relics as remains; the next expedition can ta
   // Kept in the save between expeditions.
   const saved = restoreGame(serializeGame(game), { radius: RADIUS });
   assert.equal(saved.ok, true, saved.error);
-  assert.deepEqual(saved.game.progress.remains, [r]);
+  assert.deepEqual(saved.game.zoneProgress.remains, [r]);
 
   assert.equal(setOut(game).ok, true);
   assert.equal(game.player.relics.length, 0);
@@ -358,7 +358,7 @@ test('every set of remains is kept: a newer fall, a fall in the ward and a fall 
   // Kept in the save.
   const saved = restoreGame(serializeGame(game), { radius: RADIUS });
   assert.equal(saved.ok, true, saved.error);
-  assert.deepEqual(saved.game.progress.remains, remainsOf(game));
+  assert.deepEqual(saved.game.zoneProgress.remains, remainsOf(game));
 
   assert.equal(setOut(game).ok, true);
   game.clock.turn += 1;
@@ -454,7 +454,7 @@ test('leads and lore are kept through death', () => {
   setOut(game);
   assert.deepEqual(game.progress.lore, ['wrenJournal']);
   assert.deepEqual(openLeads(game).map((l) => l.id), ['tornPage']);
-  const lines = openLeadLines(game.progress.leads, [], world.sanctuary);
+  const lines = openLeadLines(game.zoneProgress.leads, [], world.sanctuary);
   assert.equal(lines[0].title, 'The torn page');
   assert.match(lines[0].text, /The search circle is \d+ hexes /);
 });
@@ -467,14 +467,14 @@ test('damaged lore, leads and remains are refused by the save checks', () => {
   assert.equal(restoreGame(good, { radius: RADIUS }).ok, true);
   const bad = (change, why) => {
     const data = JSON.parse(JSON.stringify(good));
-    change(data.progress);
+    change(data.zones.firstLand.progress, data.progress);
     const r = restoreGame(data, { radius: RADIUS });
     assert.equal(r.ok, false, why);
     return r.error;
   };
-  bad((p) => { p.lore.push('wrenJournal'); }, 'lore twice');
-  bad((p) => { p.lore.push('theHeart'); }, 'the set piece');
-  bad((p) => { p.lore = null; }, 'no lore list');
+  bad((_, p) => { p.lore.push('wrenJournal'); }, 'lore twice');
+  bad((_, p) => { p.lore.push('theHeart'); }, 'the set piece');
+  bad((_, p) => { p.lore = null; }, 'no lore list');
   bad((p) => { p.leads[0].id = 'nowhere'; }, 'unknown lead');
   bad((p) => { p.leads.push({ ...p.leads[0] }); }, 'lead twice');
   bad((p) => { p.leads[0].at = { q: 999, r: 0 }; }, 'site off the map');
@@ -488,17 +488,17 @@ test('damaged lore, leads and remains are refused by the save checks', () => {
   bad((p) => { p.remains = null; }, 'no remains list');
   bad((p) => { p.remains = { at: { q: 0, r: 0 }, items: {}, equipped: {}, relics: [], insight: 0, expedition: 1 }; }, 'a set that is not in a list');
   const ok = { at: { q: 0, r: 0 }, items: {}, equipped: {}, relics: [], insight: 3, expedition: 1 };
-  assert.equal(leadsProblem({ lore: [], leads: [], remains: [] }, world), null);
-  assert.equal(leadsProblem({ lore: [], leads: [], remains: [ok, { ...ok, expedition: 2 }] }, world), null, 'two sets, on one hex');
+  assert.equal(leadsProblem({ lore: [] }, { leads: [], remains: [] }, world), null);
+  assert.equal(leadsProblem({ lore: [] }, { leads: [], remains: [ok, { ...ok, expedition: 2 }] }, world), null, 'two sets, on one hex');
   // A scene saved at a lead that is not done is refused.
-  const lead = game.progress.leads[0];
+  const lead = game.zoneProgress.leads[0];
   lead.revealed = true;
   lead.done = true;
   game.player.position = [0, 1, 2, 3, 4, 5].map((d) => hexNeighbor(lead.at, d)).find((h) => world.isWalkable(h));
   game.scene = { at: { ...lead.at }, lead: 'tornPage', id: 'leadTornPage', step: 0, stage: 'choose', after: null, pick: null };
   const scene = serializeGame(game);
   assert.equal(restoreGame(scene, { radius: RADIUS }).ok, true);
-  scene.progress.leads[0].done = false;
+  scene.zones.firstLand.progress.leads[0].done = false;
   assert.equal(restoreGame(scene, { radius: RADIUS }).ok, false);
   const wrong = serializeGame(game);
   wrong.scene.id = 'leadCompanyCache';
