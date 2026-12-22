@@ -7,6 +7,7 @@
 @import url('./diving.css');
 @import url('./fitting-hand.css');
 @import url('./daybreak.css');
+@import url('./sea-guide.css');
 
 #voyage {
   --gold: #f6c590;
@@ -106,7 +107,6 @@
   border-radius: 50%; width: 1.48em; height: 1.48em; font-size: .9em;
 }
 .sea-orders :is([data-order=guns],[data-order=chain],[data-order=wreck]) small { color: #ffb296; }
-#voyage section { position: absolute; inset: 0; background: #0e0e18fb; padding: 6vh max(24px,(100% - 620px)/2); overflow-y: auto; font-size: 1.12em; }
 @media (max-width: 650px) {
   #voyage { font-size: 13px; }
   #voyage :is(header,footer) { padding-inline: 6px; padding-block: 6px; }
@@ -143,7 +143,6 @@
 #voyage.fleet :is(header,footer) { grid-column:1/-1; }
 #voyage.fleet:not([data-page=fight],[data-page=view]) :is(.sea-scene,.sea-map) { grid-area:2/1; }
 #voyage.fleet .fleet-menu { grid-area:2/2; }
-#voyage.fleet section { z-index:10; }
 .fleet-menu, .sea-map { display:none; }
 #voyage.fleet:not([data-page=fight],[data-page=view]) .fleet-menu {
   display:flex; flex-direction:column; min-height:0; min-width:0; border-left:1px solid #865b45;
@@ -214,6 +213,12 @@
   #voyage .fleet-pages p { line-height:1.38; margin:.5em 0; }
   #voyage .chart-key { font-size:11px; }
   #voyage .chart-tools button { min-height:34px; }
+}
+@media (max-width:440px) and (max-height:748px) and (orientation:portrait) {
+  #voyage.fleet[open][data-phase=dock][data-page=deck] {
+    grid-template-rows:auto minmax(112px,20dvh) minmax(180px,1fr) auto;
+  }
+  #voyage.fleet[data-phase=dock][data-page=deck] .sea-sky small { display:none; }
 }
 @media (max-height:500px) and (orientation:landscape) {
   #voyage.fleet.chart-open .sea-scene { display:none; }

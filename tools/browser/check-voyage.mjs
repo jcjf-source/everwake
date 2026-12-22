@@ -44,6 +44,10 @@ try {
   await shot('passage');
   await click('quiet');
   await shot('fight');
+  assert.ok(await s.click('#voyage header [data-help]'));
+  assert.equal(await s.ev("document.querySelectorAll('#voyage [data-topic]').length"),3);
+  assert.ok(await s.click('#voyage [data-practice=turn]'));
+  assert.ok(await s.click('#voyage section [data-help]'));
   await click('end');
   await shot('leak');
   await s.setViewport({...VIEWPORTS[2],dpr:1});

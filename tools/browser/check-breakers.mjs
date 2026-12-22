@@ -84,6 +84,33 @@ async function layout() {
   assert.deepEqual(result,[]);
   assert.ok(await s.ev("document.querySelector('#voyage').scrollWidth<=innerWidth+1"));
 }
+async function practice(label,touch=false) {
+  const before=await state();
+  await tap('#voyage header [data-help]',touch);
+  const guide='#voyage .captains-guide';
+  assert.ok(await s.ev("!!document.querySelector('[data-topic=fight][aria-pressed=true]')"));
+  assert.ok(await s.ev("document.querySelector('#voyage footer').inert"));
+  const board=()=>s.ev("document.querySelector('.practice-sea').innerText");
+  const lanes=await board();
+  await tap('[data-practice=left]',touch);
+  assert.notEqual(await board(),lanes);
+  await tap('[data-practice=undo]',touch);
+  assert.equal(await board(),lanes);
+  await tap('[data-practice=guard]',touch);
+  await shot('practice-'+label);
+  for(const id of ['danger','helm','yard','fight']) {
+    await tap(guide+' [data-topic='+id+']',touch);
+    const bad=await s.ev(`Array.from(document.querySelectorAll('.captains-guide,.captains-guide article,.practice-keys,.practice-sea,.captains-guide nav')).filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.tagName+e.className)`);
+    assert.deepEqual(bad,[]);
+  }
+  assert.equal(await board(),lanes);
+  if(!touch) {
+    for(const type of ['keyDown','keyUp']) await s.send('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+    await s.frame();
+  } else await tap(guide+' [data-help]',true);
+  assert.ok(await s.ev("document.querySelector('#voyage').open && !document.querySelector('#voyage footer').inert"));
+  assert.deepEqual((await state()).battle,before.battle);
+}
 try {
   await s.setViewport(VIEWPORTS[0]);
   await s.send('Page.navigate',{url});
@@ -92,6 +119,7 @@ try {
   await enter(false);
   const start=await read();
   await shot('squall');
+  await practice('wide');
   await layout();
   await tap('[data-order=mist]');
   const mist=await read();
@@ -114,6 +142,7 @@ try {
   for(const [i,v] of [VIEWPORTS[3],{...VIEWPORTS[2],w:320,h:640},VIEWPORTS[4]].entries()) {
     await s.setViewport({...v,dpr:1});
     await shot('touch-'+i);
+    await practice('touch-'+i,true);
     await layout();
   }
   await tap('[data-order=end]',true);

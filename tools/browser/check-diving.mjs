@@ -108,6 +108,7 @@ try {
   await tap(button('dive.cut'));
   await shot('abandon');
   await tap('#voyage header [data-help]');
+  assert.ok(await s.ev("!!document.querySelector('[data-topic=wrecks][aria-pressed=true]')"));
   await tap('#voyage section [data-help]');
   assert.ok(await s.ev("!!document.querySelector('.bell-map[data-paused]')"));
   await tap('#voyage [data-cancel]');

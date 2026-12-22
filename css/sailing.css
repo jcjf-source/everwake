@@ -1,4 +1,6 @@
 @import url('./passage.css');
+/* Have the dock geometry ready before the first modal opens. */
+@import url('./voyage.css');
 
 /* The Reach reuses the overworld controls and their touch layouts. */
 #battle-wake:has(+ .landing-title) { display:none; }
