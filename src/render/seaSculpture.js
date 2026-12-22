@@ -22,7 +22,7 @@ export function sculpture(fine=true) {
   const positions=[],colours=[],glows=[],surface=[],motion=[],indices=[];
   const depth=new V(0,0,1),up=new V(0,1,0);
 
-  function part({at=[0,0,0],scale=1,mirror=1,yaw=0,roll=0,flex}={}) {
+  function part({at=[0,0,0],scale=1,mirror=1,yaw=0,roll=0,flex,spin}={}) {
     const rotation=new T.Euler(0,yaw,roll,'YXZ');
     const shift=new V(...at);
     const turn=v=>v.set(v.x*mirror,v.y,v.z).applyEuler(rotation);
@@ -31,7 +31,10 @@ export function sculpture(fine=true) {
       const {rgb=paint,glow=0,rough=.44,metal=.04}=paint;
       const i=positions.length/3;
       if (fine) {
-        if (flex) {
+        // A paddle wheel turns about its axle in the XY plane. Reserve
+        // a phase below all wave offsets for the axle and angular speed.
+        if (spin) motion.push(...spin,-100);
+        else if (flex) {
           const [x,y,z,t]=flex(p.x,p.y,p.z);
           const delta=turn(new V(x,y,z)).multiplyScalar(scale);
           motion.push(delta.x,delta.y,delta.z,t);
@@ -101,7 +104,27 @@ export function sculpture(fine=true) {
       points.forEach((p,i)=>vertex(new V(...p),typeof paint==='function'?paint(i):paint));
       for(let i=1;i<points.length-1;i++) triangle(start,start+i,start+i+1);
     }
-    return {tube,oval,spike,panel};
+    // The map culls back faces. Paper-thin pennants and sails must
+    // still be visible from the far shore.
+    function sheet(points,paint) {
+      panel(points,paint);
+      if (!fine) panel(points.slice().reverse(),paint);
+    }
+    function beam(a,b,r,paint,end=r,n=6) {
+      tube([[...a,r],[...b,end]],paint,n,1);
+    }
+    function box([x,y,z],[a,b,d],paint) {
+      const x0=x-a*.5,x1=x+a*.5,y0=y-b*.5,y1=y+b*.5,z0=z-d*.5,z1=z+d*.5;
+      const end=value=>[[x0,y0,value],[x1,y0,value],[x1,y1,value],[x0,y1,value]];
+      const front=end(z1),back=end(z0);
+      panel(front,paint);
+      for(let i=0;i<4;i++) {
+        const j=(i+1)%4;
+        panel([front[i],back[i],back[j],front[j]],paint);
+      }
+      panel(back.reverse(),paint);
+    }
+    return {tube,oval,spike,panel,beam,box,sheet};
   }
 
   function finish() {

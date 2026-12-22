@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { engageFleet, issue, maxHull, orders, incoming, lanes, FOES, maxNoise } from '../src/systems/naval.js';
 import { intentOf, submerged, boundary } from '../src/systems/navalIntents.js';
 import { SYSTEMS, PARTS, HULLS } from '../src/data/shipyard.js';
+import { shipAtBerth, refit } from '../src/systems/shipyard.js';
 import { REGIONS } from '../src/data/archipelago.js';
 import { chartWorld } from '../src/world/seaChart.js';
 import { floodWalkable } from '../src/world/world.js';
@@ -29,6 +30,26 @@ function ready(hullId,slots) {
   engageFleet(s,'reef',17,0);
   return s;
 }
+test('shipwright previews copy the same fittings as first commissions and returning hulls',()=>{
+  const s={...ready(1,['oak','mist','double']),battle:null,bank:130,fleet:[1,2],
+    berths:[null,null,['barb','double']]};
+  const before=structuredClone(s);
+  const preview=shipAtBerth(s,0);
+  assert.deepEqual(preview.slots,['oak','mist']);
+  assert.equal(preview.hull,HULLS[0].health+6);
+  const whaler=shipAtBerth(s,2);
+  assert.deepEqual(whaler.slots,['barb','double']);
+  whaler.slots.pop();
+  assert.deepEqual(before,s);
+  refit(s,'hull.0');
+  assert.deepEqual(s.slots,preview.slots);
+  assert.equal(s.hull,preview.hull);
+  refit(s,'hull.2');
+  assert.deepEqual(s.slots,['barb','double']);
+  assert.equal(s.hull,whaler.hull);
+  refit(s,'hull.1');
+  assert.deepEqual(s.slots,before.slots);
+});
 test('hull, crew and limited use cards change the round and resume cleanly',()=>{
   const s = ready(1,['oak','mist','double']);
   assert.equal(s.hull,HULLS[1].health+6);

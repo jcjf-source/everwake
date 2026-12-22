@@ -25,6 +25,17 @@ export function commission(w) {
 
 export const berthOrder = (id,label,hint,disabled=false) => ({id,label,hint,disabled:!!disabled});
 
+/** Look over a hull without changing command. First commissions take
+ * the current fittings in slot order. Returning ships recall their berth. */
+export function shipAtBerth(s,hullId) {
+  if(hullId===s.hullId) return s;
+  const saved=s.berths?.[hullId];
+  const slots=saved?.slice()??s.slots.slice(0,hullOf(s,hullId).slots);
+  const ship={...s,hullId,slots};
+  ship.hull=maxHull(ship);
+  return ship;
+}
+
 export function yardOrders(s) {
   const menu = [];
   const order = (id,label,hint,disabled) => menu.push(berthOrder(id,label,hint,disabled));
@@ -99,12 +110,11 @@ export function refit(s,id) {
   if (op==='hull') {
     const n = Number(key);
     if (!s.fleet.includes(n)) { s.bank-=HULLS[n].price; s.fleet.push(n); }
-    // Only berthed vessels need saved layouts. A new ship inherits as
-    // many of the current fittings as it can carry on the first outing.
+    const {slots}=shipAtBerth(s,n);
     const berths=s.berths??=HULLS.map(()=>null);
     berths[s.hullId]=s.slots;
     s.hullId=n;
-    s.slots=berths[n]??s.slots.slice(0,hullOf(s).slots);
+    s.slots=slots;
     berths[n]=null;
     s.note='Now commanding '+hullOf(s).name+'. Check your fittings before casting off.';
   }

@@ -2,7 +2,7 @@ import { createSea, HORIZON, buoyancy } from './voyageSea.js';
 import { shipArt, monsterArt, wash, cliffs, wreckArt, smoke } from './voyageArt.js';
 import { drawSkiff } from './skiffStage.js';
 import { drawVisitor } from './navalStage.js';
-import { LANES, lanes } from '../systems/naval.js';
+import { LANES, lanes, maxHull } from '../systems/naval.js';
 import { intentOf, submerged } from '../systems/navalIntents.js';
 import { lightningAt, seaSkyline, skylineLayout, paintedSea } from './seaSkyline.js';
 import { hexDistance } from '../world/hex.js';
@@ -160,7 +160,7 @@ export function voyageView(water, art, s, world) {
     /** The skiff herself is a model. False if she has to be painted. */
     function skiff(px,v,span,pace) {
       const { y, roll } = keel(px,v);
-      const hurt = s.hull < 9 || s.damage.some(Boolean);
+      const hurt = s.hull*3 < maxHull(s) || s.damage.some(Boolean);
       const unit = Math.min(span*.43,h*(active ? .163 : .285));
       if (!drawSkiff(c,px,y,unit,{ t, ship:s, turn:bow, roll, pace, region, storm, dark, listing:Number(hurt),
         ...(active && { angle:.14 }) })) return false;
@@ -177,8 +177,13 @@ export function voyageView(water, art, s, world) {
       const { y, roll } = keel(px,v);
       const hit = !reduce && age>.22 && age<.59 && !fx.returning && b?.hp<fx.hp
         ? sin((age-.22)*PI/.37)**2 : 0;
-      if (kind && sea && drawVisitor(c,px,y,span,h*(b.breach ? .34 : .219),
-        {kind,t,phase:b.breach?0:b.phase??0,roll,flip,flash,hit,resolution:b.breach?span:step*(b.kind==='leviathan'?4:3)})) return;
+      const model=tender ? {hullId:1,banner:2} : kind ? null : s;
+      const hurt=tender ? s.convoy.hp<6 : kind ? b.hp*3<b.maxHp : s.hull*3<maxHull(s)||s.damage.some(Boolean);
+      const height=kind ? (b.breach ? .34 : .219) : tender ? .14 : active ? .345 : .55;
+      const resolution=active ? step*(b.kind==='leviathan'?4:3) : b?.breach ? w*.87 : Math.min(w*.55,h*.91);
+      if (sea && drawVisitor(c,px,y,span,h*height,
+        {kind,t,phase:b?.breach?0:b?.phase??0,roll,flip,flash,hit,resolution,ship:model,pace,
+          turn:kind?1:tender?Number(flip<0):bow,angle:active?.18:.35,listing:Number(hurt),wind:.74+storm*.48+pace*.28})) return;
       c.save();
       c.translate(px,y);
       c.rotate(roll);
@@ -191,8 +196,7 @@ export function voyageView(water, art, s, world) {
       c.fill();
       c.restore();
       if (kind && !['corsair','ghost','ironclad','raider','queen','admiral'].includes(kind)) monsterArt(c,t,kind,b?.phase);
-      else if (tender) shipArt(c,t,null,s.convoy.hp<6,{hullId:1,banner:2});
-      else shipArt(c,t,kind,!kind && (s.hull < 9 || s.damage.some(Boolean)),kind?null:s);
+      else shipArt(c,t,kind,hurt,model);
       wash(c,t,pace);
       c.restore();
     }

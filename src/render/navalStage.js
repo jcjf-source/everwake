@@ -5,9 +5,11 @@
  */
 import * as T from '../vendor/three.module.min.js';
 import { SEA_BEASTS, seaBeast } from './seaBeasts.js';
+import { RAIDERS, shipPlan } from './shipPlans.js';
+import { tallShip } from './tallShips.js';
 
 const {sin,cos,PI}=Math;
-const WIDTH=344, ABOVE=144, HEIGHT=184;
+const WIDTH=350, ABOVE=220, HEIGHT=260;
 // Position in the sculpture, reach of the light and its colour.
 const organs={
   reef:[-120,72,10,34,0xff641e],
@@ -22,13 +24,22 @@ attribute vec4 aFlex;
 attribute vec3 color;
 attribute float aGlow;
 attribute vec2 aMat;
-uniform float uTime;
+uniform float uTime, uWind;
 varying vec3 vNormal, vView, vPoint, vColour, vMat;
 void main() {
-  vec3 p = position + sin(uTime*1.58+aFlex.w)*aFlex.xyz;
+  vec3 p = position;
+  vec3 n = normal;
+  if(aFlex.w < -80.) {
+    float a = uTime*aFlex.z;
+    mat2 turn = mat2(cos(a),sin(a),-sin(a),cos(a));
+    p.xy = aFlex.xy + turn*(p.xy-aFlex.xy);
+    n.xy = turn*n.xy;
+  } else {
+    p += uWind*sin(uTime*1.58+aFlex.w)*aFlex.xyz;
+  }
   vPoint = p;
   vColour = color;
-  vNormal = normalMatrix * normal;
+  vNormal = normalMatrix * n;
   vMat = vec3(aMat, aGlow);
   vView = (modelViewMatrix*vec4(p,1.)).xyz;
   gl_Position = projectionMatrix*vec4(vView,1.);
@@ -72,12 +83,19 @@ void main() {
   float left = max(0.,dot(n,sun)), right = max(0.,dot(n,cold));
   float key = max(0.,dot(n,normalize(vec3(-.38,.89,.45))));
   vec3 paint = vColour*(.94+.33*grain+.15*fleck);
+  if(rough>.82) {
+    // The sail is translucent along its ridges. The weave gives way to
+    // broader folds as the camera moves back.
+    float cloth = sin(p.x*.39+p.z*.14+p.y*.09);
+    paint = vColour*(.99+.05*cloth+.11*grain+.03*fleck);
+  }
   vec3 c = paint*(vec3(.37,.37,.41)+key*.72+copper*left*.58+sky*right*.68);
   c += (.41*sky*right*right+.72*copper*left*left)*edge;
   vec3 r = reflect(vec3(0.,0.,-1.),n);
   float focus = mix(76.,9.,rough);
   vec3 shine = copper*pow(max(0.,dot(r,sun)),focus) + sky*pow(max(0.,dot(r,cold)),focus);
-  c += shine*(.71+.41*fleck)*(1.+metal);
+  c += shine*(.71+.41*fleck)*(1.+metal)*(1.-.91*smoothstep(.56,.89,rough));
+  if(rough>.82) c = c*.91 + paint*(.28*abs(dot(n,sun))+.16);
   c += metal*(paint*(.8*key+edge)-vec3(.07));
   c += (1.-smoothstep(0.,30.,p.y-water))*vec3(.16,.039,.027);
   c = mix(c,vec3(.93,.79,.68),1.-smoothstep(.04,1.9,p.y-water));
@@ -98,34 +116,48 @@ function build() {
   const camera=new T.OrthographicCamera(-WIDTH/2,WIDTH/2,ABOVE,ABOVE-HEIGHT,1,900);
   camera.position.z=450;
   const target=new T.Vector4(), tint=new T.Color(), centre=new T.Vector3();
-  const uniforms={uTime:{value:0},uFlash:{value:0},uHurt:{value:0},uLight:{value:target},uTint:{value:tint}};
+  const uniforms={uTime:{value:0},uFlash:{value:0},uHurt:{value:0},uWind:{value:1},uLight:{value:target},uTint:{value:tint}};
   const material=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide});
   const meshes=new Map();
-  function draw(width,{kind,t,phase,flash,hit}) {
+  function draw(width,{kind,t,phase,flash=0,hit=0,plan,turn=1,angle=.29,listing=0,wind=1}) {
     const w=Math.max(384,Math.min(1424,Math.ceil(width/32)*32));
     if (w!==canvas.width) renderer.setSize(w,Math.ceil(w*HEIGHT/WIDTH),false);
-    const key=kind==='leviathan'?kind+phase:kind;
+    const key=plan?.key??(kind==='leviathan'?kind+phase:kind);
     let mesh=meshes.get(key);
     if(!mesh) {
-      mesh=new T.Mesh(seaBeast(kind,phase),material);
-      meshes.set(key,mesh);
-    }
+      mesh=new T.Mesh(plan?tallShip(plan):seaBeast(kind,phase),material);
+      // A new loadout has a different silhouette. Release old fittings
+      // after browsing two yards rather than keeping every combination.
+      if(meshes.size>=16) {
+        const oldest=meshes.keys().next().value;
+        meshes.get(oldest).geometry.dispose();
+        meshes.delete(oldest);
+      }
+    } else meshes.delete(key);
+    meshes.set(key,mesh);
     uniforms.uTime.value=t;
     uniforms.uFlash.value=flash;
     uniforms.uHurt.value=hit;
-    const source=kind==='leviathan' && phase!==3 ? null : organs[kind];
+    uniforms.uWind.value=plan?wind:1;
+    const source=plan ? mesh.geometry.userData.lights[0] : kind==='leviathan' && phase!==3 ? null : organs[kind];
     if (source) {
       target.fromArray(source);
       tint.setHex(source[4]);
     } else target.set(0,-400,0,0);
-    const broadside=kind==='reef'||kind==='eel';
-    mesh.rotation.set(.11+.025*sin(t*1.42),(broadside?.19:0)+.075*sin(t*.81),-.055*hit,'XYZ');
-    mesh.position.y=1.5*sin(t*1.24)+4*hit;
+    if (plan) {
+      const tack=turn<.5?1:-1;
+      mesh.scale.z=tack;
+      mesh.rotation.set(.147+.013*sin(t*1.32),-angle-(PI-2*angle)*turn,.021*sin(t)-listing*.055-.034*hit,'XYZ');
+      mesh.position.y=.83*sin(t*1.26)-listing*2;
+    } else {
+      const broadside=kind==='reef'||kind==='eel';
+      mesh.rotation.set(.11+.025*sin(t*1.42),(broadside ? .19 : 0)+.075*sin(t*.81),-.055*hit,'XYZ');
+      mesh.position.y=1.5*sin(t*1.24)+4*hit;
+    }
     scene.add(mesh);
     renderer.render(scene,camera);
     scene.remove(mesh);
-    if(source) centre.copy(target).applyMatrix4(mesh.matrixWorld);
-    return {canvas,centre,source};
+    return {canvas,centre,source,mesh};
   }
   return {draw, lost:()=>context.isContextLost()};
 }
@@ -165,17 +197,70 @@ function froth(c,t,kind,energy) {
   c.restore();
 }
 
+function smokeTrail(c,t,x,y,r,fire) {
+  c.save();
+  for(let i=20;i>=0;i--) {
+    const u=((t*.41+i*.34)%1+1)%1;
+    const span=r*(.5+1.15*u);
+    const px=x-u*u*r*5+sin(i*2.73+2*t)*span*.54;
+    const py=y-u*r*6;
+    const colour=u<.18&&fire?'#ef6226':'#271e2b';
+    const cloud=c.createRadialGradient(px,py,0,px,py,span);
+    cloud.addColorStop(0,colour+'bc');
+    cloud.addColorStop(1,colour+'00');
+    c.fillStyle=cloud;
+    c.globalAlpha=.78*(1-u);
+    c.fillRect(px-span,py-span,span*2,span*2);
+  }
+  c.restore();
+}
+
+function spray(c,t,mesh,plan,pace,hit) {
+  const post=new T.Vector3();
+  c.save();
+  c.lineCap='round';
+  for(let i=0;i<68;i++) {
+    const u=(t*.58+i*.618)%1;
+    const bow=i%3===0, side=i%2?1:-1;
+    const f=bow?.92-u*.21:.9-1.8*u;
+    const x=f*plan.length;
+    const z=side*(plan.beam*(1.04-.8*Math.pow(Math.abs(f),3.7))+2*sin(i*3.72+t*3)+2);
+    post.set(x,0,z).applyMatrix4(mesh.matrixWorld);
+    if(post.z<0) continue;
+    const y=-post.y+sin(i*1.7+t*2)*3-(bow?4*u*(1-u)*(3+pace*15+hit*9):0);
+    c.strokeStyle=i%4?'#f9e6cc82':'#bae5e685';
+    c.lineWidth=bow?1.2:1.8;
+    c.beginPath();
+    c.moveTo(post.x,y);
+    c.lineTo(post.x+(bow?1:6*mesh.matrixWorld.elements[0]),y+sin(i*2.51));
+    c.stroke();
+  }
+  c.restore();
+}
+
 /** The ridge and the bows are on the same plane as the opposing lanes. */
 export function drawVisitor(c,x,y,span,tall,options) {
-  const {kind,t,roll,flip,hit}=options;
-  if(!SEA_BEASTS.includes(kind)) return false;
+  const {kind,t=0,roll=0,flip=-1,hit=0,ship,pace=0,listing=0}=options;
+  const isCraft=kind?RAIDERS.includes(kind):!!ship?.hullId;
+  if(!isCraft&&!SEA_BEASTS.includes(kind)) return false;
+  const plan=isCraft?shipPlan(kind,ship):null;
   const stage=visitorStage();
   if(!stage) return false;
-  const {canvas:image,centre,source}=stage.draw(options.resolution*c.getTransform().a*1.35,options);
+  const pixelRatio=Math.hypot(c.getTransform().a,c.getTransform().b);
+  const {canvas:image,centre,source,mesh}=stage.draw((options.resolution??span)*pixelRatio*1.36,{...options,t,plan});
   c.save();
   c.translate(x,y);
-  c.rotate(roll*.36);
-  c.scale(-flip*span/300,Math.min(span/300,tall/112));
+  c.rotate(roll*(plan ? .83 : .36));
+  if (plan) {
+    const vertical=Math.min(span/300,tall/mesh.geometry.boundingBox.max.y);
+    c.scale(Math.min(span/300,vertical*1.35),vertical);
+    if(kind==='ironclad') {
+      for(const [x,y,r] of [[-72,128,12],[-37,153,14],[-5,125,11]]) {
+        centre.set(x,y,0).applyMatrix4(mesh.matrixWorld);
+        smokeTrail(c,t+x,centre.x,-centre.y,r,true);
+      }
+    }
+  } else c.scale(-flip*span/300,Math.min(span/300,tall/112));
   c.save();
   c.scale(1,.12);
   const shade=c.createRadialGradient(0,0,8,0,0,161);
@@ -193,9 +278,11 @@ export function drawVisitor(c,x,y,span,tall,options) {
   }
   c.globalAlpha=alpha;
   c.drawImage(image,-WIDTH/2,-ABOVE,WIDTH,HEIGHT);
-  if(source) {
-    const r=source[3]*(.76+.13*sin(t*3.4));
-    const colour='#'+source[4].toString(16).padStart(6,'0');
+  const lights=plan?mesh.geometry.userData.lights:source?[source]:[];
+  for(const lamp of lights) {
+    centre.fromArray(lamp).applyMatrix4(mesh.matrixWorld);
+    const r=lamp[3]*(.76+.13*sin(t*3.4));
+    const colour='#'+lamp[4].toString(16).padStart(6,'0');
     const glow=c.createRadialGradient(centre.x,-centre.y,1,centre.x,-centre.y,r);
     glow.addColorStop(0,colour+(kind==='leviathan'?'28':'8a'));
     glow.addColorStop(.23,colour+'53');
@@ -206,7 +293,13 @@ export function drawVisitor(c,x,y,span,tall,options) {
     c.fillRect(centre.x-r,-centre.y-r,r*2,r*2);
     c.restore();
   }
-  froth(c,t,kind,hit);
+  if (plan) {
+    if(listing>0) {
+      centre.set(-27,plan.deck,22).applyMatrix4(mesh.matrixWorld);
+      smokeTrail(c,t,centre.x,-centre.y,12,true);
+    }
+    spray(c,t,mesh,plan,pace,hit);
+  } else froth(c,t,kind,hit);
   c.restore();
   return true;
 }
