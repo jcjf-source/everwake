@@ -169,3 +169,56 @@ test('Legendary deeds recognise actual plays, with no reward on a failed or prac
     assert.ok(known(collectVictory(collectVictory(next,award,null),award,null),'shutter'));
   }
 });
+
+test('Chain fire demonstrates a multi-shot combo with the cards actually drawn',()=>{
+  const cutter=pickHull(testBoat,1);
+  const build=setBase(cutter,blankLog(),PRESETS[4].cards);
+  const state=start(build),rig=fittings();
+  const pass=plot(state,example(state,rig),rig);
+  assert.equal(pass.reason,'');
+  assert.deepEqual(pass.shots.map(e=>e.id),['scatter','splinter']);
+  assert.equal(pass.shots[1].before,3);
+  assert.equal(pass.shots[1].combo,'After a hit');
+  assert.equal(pass.next.outcome,'won');
+});
+
+test('Six playable voyages can complete the collection without trials or edited saves',()=>{
+  // Rotate each tier and face the Admiral under all three approaches.
+  // Use the gun line for the two deeds that need two shots on one turn.
+  let log=blankLog();
+  for(let run=0;run<6;run++) {
+    const starter=run%2,flagship=[6,4,5][run%3];
+    const ships=[starter,starter,starter+2,starter+2,flagship,flagship];
+    const approaches=['full','full','full','storm','full',['quiet','storm','full'][run%3]];
+    let setup=firstLeg();
+    for(const [sea,hullId] of ships.entries()) {
+      assert.equal(setup.sea,sea);
+      setup=pickHull({...setup,approach:approaches[sea]},hullId);
+      if(sea===1 || sea===2) setup=setBase(setup,log,PRESETS[2].cards);
+      if(sea===4) setup=setBase(setup,log,PRESETS[0].cards);
+      const rig=fitRig(setup,fittings(true));
+      const resume=restore(JSON.stringify({setup,rig}));
+      let state=start(resume.setup);
+      const passes=[];
+      while(!state.outcome && passes.length<24) {
+        let order;
+        if(!run && sea===0 && state.round<=2) {
+          order={slots:[aboard(state.round===1?'left':'right'),null,null,null],keep:null};
+        } else if(!run && (sea===1 || sea===2) && state.round===1) {
+          order={slots:[aboard('left'),aboard('iron'),aboard('patch'),pick('flare')],keep:null};
+        } else order=example(state,resume.rig);
+        const pass=plot(state,order,resume.rig);
+        assert.equal(pass?.reason,'');
+        passes.push(pass);
+        state=pass.next;
+      }
+      assert.equal(state.outcome,'won',`Voyage ${run+1}, sea ${sea+1}`);
+      const award=victory(log,state,passes);
+      const prize=award.options.find(id=>!known(log,id))??null;
+      log=readLog(JSON.stringify(collectVictory(log,award,prize)));
+      setup=nextLeg(state,prize);
+    }
+    assert.equal(setup,null);
+  }
+  assert.deepEqual(ALL.filter(c=>!known(log,c.id)).map(c=>c.id),[]);
+});

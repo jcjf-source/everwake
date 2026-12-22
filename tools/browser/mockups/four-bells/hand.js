@@ -9,15 +9,15 @@ import { BELLS, FAULT, SHIP, STATIONS, aboard, nextOpen, pick, played } from './
 const el=id=>document.getElementById(id);
 const motion=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
 const subjects={Guns:'rust',Sail:'azure',Powder:'amber',Repair:'sea',Guard:'violet',Bow:'sea',Crew:'copper'};
-export function face(key,kit) {
+export function face(key,kit,spent=false) {
   const id=kind(key),c=kit[id];
   const tag=c.station==='guns'?'Loud':c.station==='bow'?'Quiet':c.suit;
-  const stamp=c.rarity==='legendary'?'1 use':c.rarity==='signature'?'Ship':
+  const stamp=spent?'Spent':c.rarity==='legendary'?'1 use':c.rarity==='signature'?'Ship':
     ['rare','uncommon'].includes(c.rarity)?RARITY[c.rarity]:'';
   const noise=c.noise && c.power?(c.noise>0?'+':'−')+Math.abs(c.noise)+' Wake':'';
   const note=noise||tag;
   const density=c.text.length>63?' dense':c.text.length>47?' long':'';
-  return `<span class="portrait ${subjects[c.suit]} ${c.rarity==='ship'?'aboard-card':c.rarity}${density}">
+  return `<span class="portrait${spent?' spent':''} ${subjects[c.suit]} ${c.rarity==='ship'?'aboard-card':c.rarity}${density}">
     <span class="scene">${vignette(id)}</span>
     <span class="denom"><span>${c.cost}</span>${art('sailor')}</span>
     ${stamp?'<span class="badge">'+stamp+'</span>':''}

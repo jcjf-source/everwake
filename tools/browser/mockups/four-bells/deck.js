@@ -21,7 +21,7 @@ export function deal({cards=STARTER,seed=179,opening=OPENING}={}) {
   if(!Array.isArray(cards) || cards.some(k=>typeof k!=='string' ||
       !Object.hasOwn(INDEX,kind(k)) || INDEX[kind(k)].rarity==='ship') ||
      new Set(cards).size!==cards.length || cards.length<SIZE ||
-     opening.length>SIZE || new Set(opening).size!==opening.length || opening.some(k=>!cards.includes(k))) {
+     !Array.isArray(opening) || opening.length>SIZE || new Set(opening).size!==opening.length || opening.some(k=>!cards.includes(k))) {
     throw new Error('Invalid starting deck');
   }
   const shuffled=shuffle(cards.filter(k=>!opening.includes(k)),seed);

@@ -42,11 +42,15 @@ export function sheets(actions) {
       <h3>Play your cards</h3>
       <p>You have ${p.hands.length} crew this turn. The gold number on each card is its cost. Your five drawn cards change each turn. Your <b>ship cards</b> return every turn and can each be played once. Tack left and Tack right swing the bow a quarter turn. A Hook turns less and boosts your next hit this turn.</p>
       <p>Tap to play on the next open bell. Weapons look for the first open bell where they can hit. Drag any card to a bell to choose exact timing. Tap a played card to take it back or drag between bells to swap.</p>
+      <h3>Chain your orders</h3>
+      <p>Read the bells from left to right. A crew assist saves 1 crew on the next order that costs crew. Free cards leave the assist in place. A silent shot adds no Wake. Most bonuses last for this turn. Cards that mention next turn let you carry guard, damage or assistance across.</p>
       <h3>Build your deck</h3>
+      <p>Open <b>Fleet → Build deck</b> to change twelve cards or try a preset. Choose a signature for the current ship and one legendary manoeuvre. Your signature starts in hand. A legend leaves the draw pile for the rest of the duel when played. In Sea trials both start in hand.</p>
+      <p>Each voyage victory offers a choice of three local cards. Win one and three duels aboard the same ship to learn its other signatures. Complete a sea’s challenge and win to learn its legend. Check <b>To learn</b> in the catalogue for the exact goals.</p>
       <p>Once a turn, drag a card to the discard pile to draw a replacement. Drag one to <b>Keep</b> to carry it over. You can also tap <b>Trade</b> or <b>Keep</b> and then tap a card. The rest of the hand is discarded after sailing. Draw back to five, shuffling the discard pile only when the draw pile runs out.</p>
       <p>${!fleet || p.state.voyage?'Choose <b>Take a card</b> after winning. A prize joins your deck and appears in your next hand.':''} ${p.state.voyage?'Tier II opens after two victories and Tier III after four. Use Refit to equip your earned upgrades.':fleet?'Trials are single duels. Start a voyage to earn prizes.':'Each new corsair has 6 more hull.'} The reset menu also offers a fresh shuffle.</p>
       <h3>Fire and repair</h3>
-      <p>The broadside fires to either side within 322 m. The harpoon fires ahead. A stern hit adds 5 damage. Inside 142 m either weapon adds 2 more. Select a bell to check that instant. Misses still affect Wake.</p>
+      <p>Broadside fires to either side within 322 m. Harpoon fires ahead. Other weapons have their own angles and ranges. A stern hit adds 5 damage. Inside 142 m shots add 2 more. Select a bell to check that instant. Misses still affect Wake.</p>
       <p>At 100 Wake a breach costs 9 hull and resets Wake to 28. Firing quietly helps. Flooded guns or a snared bow cannot fire. A jammed helm blocks manoeuvres. Play <b>Patch</b> or a repair card first. Repairs fix the helm, guns and bow in that order.</p>
       <h3>Shortcuts</h3>
       <p>1–5 play cards from left to right. Q and E play Tack left and Tack right. H plays Harpoon and R plays Patch. K keeps a card and T trades. Left and right select bells. Hold Shift with an arrow to swap orders. P previews the route. V changes camera. Space pauses and Esc skips playback.</p>`,
@@ -94,6 +98,7 @@ export function sheets(actions) {
   }
   function piles(p,tab) {
     const {deck}=p.state;
+    const spent=deck.burnt??[];
     const piles={cards:deck.cards,hand:inHand(deck,p.order),draw:deck.draw,discard:deck.discard};
     const labels={cards:'Deck',hand:'Hand',draw:'Draw',discard:'Discard'};
     open('Ship’s deck',`<div class="pile-tabs">${Object.keys(labels).map(k=>
@@ -106,13 +111,14 @@ export function sheets(actions) {
       const items=piles[key].slice();
       if(key==='draw') items.sort();
       get('note').textContent={
-        cards:'Duel '+p.state.level+' · Your full deck. Ship cards return separately each turn.',
+        cards:(p.state.sea==null?'Duel '+p.state.level:SEAS[p.state.sea].name)+' · '+(spent.length?
+          'Spent legends return next duel.':'Your full deck. Ship cards return separately each turn.'),
         hand:'Unplayed cards. Keep one for next turn or trade one for a fresh draw.',
         draw:'These cards remain in the draw pile. Their order is hidden.',
         discard:'These cards return when the draw pile runs out. Latest discard first.',
       }[key];
       if(key==='discard') items.reverse();
-      get('catalogue').innerHTML=items.length?items.map(k=>face(k,p.kit)).join(''):'<p>This pile is empty.</p>';
+      get('catalogue').innerHTML=items.length?items.map(k=>face(k,p.kit,spent.includes(k))).join(''):'<p>This pile is empty.</p>';
     }
     for(const b of page.querySelectorAll('[data-pile]')) b.onclick=()=>show(b.dataset.pile);
     get('done').onclick=close;

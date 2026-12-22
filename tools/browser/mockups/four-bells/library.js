@@ -8,6 +8,7 @@ import { face } from './hand.js';
 import { art } from './art.js';
 
 const options=values=>Object.entries(values).map(([key,label])=>`<option value="${key}">${label}</option>`).join('');
+const filters={ready:'Can equip',any:'All cards',aboard:'In deck',missing:'To learn'};
 const slotTypes={signature:'Signature',legend:'Legendary'};
 const PAGE=6;
 const numbered=i=>String(i+1).padStart(2,'0');
@@ -48,7 +49,7 @@ export function library(setup,rig,log,save,tab='ready') {
         <div class="libraryFilters">
           <input id="query" type="search" aria-label="Search the card catalogue" placeholder="Find a card" maxlength="48">
           <select id="school" aria-label="Filter by playstyle">${options({any:'All styles',...SCHOOL})}</select>
-          <select id="rarity" aria-label="Filter by rarity or availability">${options({ready:'Can equip',any:'All cards',aboard:'In deck',...RARITY})}</select>
+          <select id="rarity" aria-label="Filter by rarity or availability">${options({...filters,...RARITY})}</select>
         </div>
         <div id="cardGrid" aria-label="Card catalogue"></div>
         <div class="pages">
@@ -97,6 +98,10 @@ export function library(setup,rig,log,save,tab='ready') {
   }
 
   function readCard() {
+    const empty=!get('cardGrid').querySelector('[data-design]');
+    box.querySelector('.reading').hidden=empty;
+    get('equipCard').disabled=empty;
+    if(empty) return;
     const card=kit[pick],ids=baseCards(draft);
     const special=card.rarity==='signature'?'signature':legendary(pick)?'legend':null;
     const target=ids[slot],aboard=ABOARD.includes(pick);
@@ -110,11 +115,13 @@ export function library(setup,rig,log,save,tab='ready') {
     get('designTitle').textContent=card.name;
     get('properties').textContent=props.join(' · ');
     const lock=setup.voyage && !known(log,pick);
-    const rule=!ready?requirement(log,pick):special==='signature'?
+    const other=special==='signature' && setup.hullId!==card.hullId;
+    const rule=other && !setup.voyage?'Choose '+HULLS[card.hullId].name+' to equip this card.':!ready?requirement(log,pick):special==='signature'?
       'Choose one signature for this ship. It starts in hand.':special==='legend'?
       'One legendary slot. Play it once per duel.':full?'Two copies already fitted.':
       'Choose a slot to replace. You can carry two copies of each design.';
-    get('useRule').textContent=rule;
+    const learn=!setup.voyage && !other && !known(log,pick)?' Voyage · '+requirement(log,pick):'';
+    get('useRule').textContent=rule+learn;
     get('replaceSlot').hidden=!!special || aboard || !ready;
     const button=get('equipCard');
     button.disabled=!ready || !special && (full || active);
@@ -134,12 +141,16 @@ export function library(setup,rig,log,save,tab='ready') {
     const choices=ALL.filter(({id})=>{
       const c=kit[id];
       if(school!=='any' && school!==c.school) return false;
-      if(rarity==='ready'?!fit(id):rarity==='aboard'?!slots.includes(id):rarity!=='any' && rarity!==c.rarity) return false;
-      return [c.name,c.text,c.effect,c.suit,rarity==='signature'?HULLS[c.hullId].name:''].join(' ').toLowerCase().includes(query);
+      if(rarity==='ready' && !fit(id) || rarity==='aboard' && !slots.includes(id) ||
+         rarity==='missing' && known(log,id) || RARITY[rarity] && rarity!==c.rarity) return false;
+      const ship=c.rarity==='signature'?HULLS[c.hullId].name:'';
+      return [c.name,c.text,c.effect,c.suit,ship,RARITY[c.rarity],SCHOOL[c.school]].join(' ').toLowerCase().includes(query);
     });
-    // Always put this ship’s signature cards first in the signature tab.
-    if(rarity==='signature' || rarity==='ready') choices.sort((a,b)=>
-      Number(signatureFor(b.id,setup.hullId))-Number(signatureFor(a.id,setup.hullId)));
+    // Lead with this ship's signatures and the single-use cards so a new
+    // captain can try a build on page one. Keep other ships together.
+    const priority=c=>signatureFor(c.id,setup.hullId)?0:legendary(c.id)?1:
+      c.rarity==='signature'?3:c.rarity==='ship'?4:2;
+    choices.sort((a,b)=>priority(a)-priority(b));
     const found=choices.findIndex(c=>c.id===pick);
     if(reveal && found!==-1) view=Math.floor(found/PAGE);
     view=Math.max(0,Math.min(view,Math.ceil(choices.length/PAGE)-1));
@@ -148,10 +159,10 @@ export function library(setup,rig,log,save,tab='ready') {
     get('cardGrid').innerHTML=shown.length?shown.map(({id})=>{
       const count=slots.filter(k=>k===id).length;
       const tag=count?'Fitted ×'+count:setup.voyage && !known(log,id)?'Locked':
-        INDEX[id].rarity==='signature' && !fit(id)?'Other ship':'';
+        INDEX[id].rarity==='signature' && !fit(id)?HULLS[INDEX[id].hullId].name:'';
       return `<button data-design="${id}" aria-label="${kit[id].name} · ${RARITY[kit[id].rarity]} ${tag}">
         ${face(id,kit)}${tag?'<em>'+tag+'</em>':''}</button>`;
-    }).join(''):'<p>No matches. <button id="resetFilter">Show all 96 cards</button></p>';
+    }).join(''):`<p>No matches. <button id="resetFilter">Show all ${ALL.length} cards</button></p>`;
     get('range').textContent=shown.length?(start+1)+'–'+(start+shown.length)+' of '+choices.length:'No cards';
     get('nextPage').disabled=start+PAGE>=choices.length;
     get('previousPage').disabled=!view;
@@ -187,7 +198,7 @@ export function library(setup,rig,log,save,tab='ready') {
     if(!b) return;
     slot=+b.dataset.base;
     get('replaceSlot').selectedIndex=slot;
-    if(!regular(pick)) {
+    if(!regular(pick) || box.querySelector('.reading').hidden) {
       pick=baseCards(draft)[slot];
       filter('ready');
     } else readCard();
@@ -198,7 +209,10 @@ export function library(setup,rig,log,save,tab='ready') {
     if(draft[field]) pick=draft[field];
     filter(field==='legend'?'legendary':'signature');
   };
-  get('preset').onchange=previewBuild;
+  get('preset').onchange=()=>{
+    previewBuild();
+    if(!get('buildRule').offsetHeight) message(get('buildRule').textContent);
+  };
   get('useBuild').onclick=()=>{
     const preset=PRESETS[get('preset').selectedIndex];
     const next=setBase(draft,log,preset.cards);

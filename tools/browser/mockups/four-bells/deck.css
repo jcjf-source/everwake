@@ -884,6 +884,7 @@ dialog::backdrop{background:#0a0611b9;backdrop-filter:blur(4px)}
 .portrait .badge{position:absolute;right:6%;top:6%;color:var(--crest);border:1px solid var(--foil);border-radius:3px;line-height:1;
   background:#160d19e8;font:690 6.34cqw var(--label);padding:1.4% 3%;letter-spacing:.025em}
 .stowed .badge{display:none}
+.portrait.spent{filter:saturate(.32);opacity:.72}
 .legendary .badge{background:#732733;color:#ffedab}
 .portrait .denom.discount{color:#a5ffe0;background:#173d39;box-shadow:inset 0 0 0 1px #82f7cf,0 0 6px #8bf8d060}
 
