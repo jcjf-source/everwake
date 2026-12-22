@@ -1,3 +1,4 @@
+import { makeBook } from '../bells/armoury.js';
 import { hullOf, HULLS, PARTS, SYSTEMS, MAX_RANK, rankLimit, upgradeCost, etchCost, bellCost, gradeOf, REFIT_WINS, refitCost, capacity } from '../data/shipyard.js';
 import { chainsForHull, tierOf } from '../data/hulls.js';
 import { maxHull } from './naval.js';
@@ -10,6 +11,7 @@ import { REGIONS, SEAS } from '../data/archipelago.js';
 
 export function commission(w) {
   const s = {
+    ...(w.shipping?.bells?{bells:makeBook()}:{}),
     version:2, at:mooring(w,'harbour'), shore:'harbour', hullId:0, fleet:[0], parts:['oak','barb','mist'],
     slots:['oak','mist'], ranks:Object.fromEntries(Object.keys(SYSTEMS).map(id=>[id,0])),
     mate:'bryn', trained:0, priorPorts:0, recruits:[], launch:0,

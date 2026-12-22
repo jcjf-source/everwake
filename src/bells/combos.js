@@ -11,7 +11,7 @@ export const TRIGGERS={
 export function comboTracker(state) {
   const flags={storm:storm(state)};
   const carry={};
-  let assist=state.carry?.assist??0,silence=0;
+  let assist=state.carry?.assist??0,silence=Number(!!state.fit?.mods.choir);
 
   function before(card,index,wake,guard) {
     if(!card) return;

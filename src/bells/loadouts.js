@@ -71,7 +71,7 @@ export function canUse(s,log,id) {
 export function setBase(s,log,ids) {
   if(!validBase(ids) || ids.some(id=>!canUse(s,log,id))) return null;
   const cards=copies([...ids,...trophies(s)]);
-  if(!validPack(cards,s.voyage?s.sea:0)) return null;
+  if(!validPack(cards,s.campaign?1:s.voyage?s.sea:0)) return null;
   const next={...s,cards};
   if(s.opening?.length) next.opening=[cards.at(-1)];
   return next;
@@ -123,7 +123,7 @@ export function useBuild(s,log,build) {
 // the player's orders, crosses to another hull or becomes a prize.
 export function pack(s) {
   const core=s.cards??CAPTAIN;
-  if(!validGear(s) || !validPack(core,s.voyage?s.sea:0)) throw Error('Incompatible ship cards');
+  if(!validGear(s) || !validPack(core,s.campaign?1:s.voyage?s.sea:0)) throw Error('Incompatible ship cards');
   const parts=equipment(s);
   const bound=parts.flatMap(part=>part.cards.map(c=>c.id));
   const cards=[...bound,...core,...[s.signature,s.legend].filter(Boolean)];

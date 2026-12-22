@@ -1,3 +1,4 @@
+import { rivalFor } from '../bells/rivals.js';
 /** Intelligence available to the lookout. Nothing here reads an encounter
  * seed, reveals the weak lane, or changes the path the player selected. */
 import { SEAS } from '../data/archipelago.js';
@@ -44,6 +45,11 @@ export function readiness(s,m) {
   if(s.slots.length<need.slots) issues.push(hullOf(s).slots<need.slots?'Refit for '+need.slots+' slots':'Fill spare slots');
   if(fault) issues.push('Mend stations');
   const label=over?'Outmatched':issues.length?'Risky':'In reach';
+  if(s.bells) {
+    const r=rivalFor(m,rank,boss,callSign(m),foe.hp);
+    return {rank,boss,need,issues,over,label,gun,mark:m,name:r.name,kind:m.kind,
+      health:r.hp,armour:r.armour,targets:[],power:9+r.power-Number(s.mate==='venn'),rival:r};
+  }
   const opening=foe.pattern[0];
   const power=foe.power+Number(opening===1)+enemyGunnery(rank,boss)-Number(s.mate==='venn');
   return {

@@ -38,7 +38,8 @@ export function stationsFit(s) {
     if(!team.berths.every((row,i)=>row===null || s.fleet.includes(i) && Array.isArray(row) && row.length===3
       && row.every((id,j)=>id===null || trained(s,id) && STATION_SKILLS[id].station===j))) return false;
   }
-  if (!b) return true;
+  if (!b || b.bells) return true;
+  if (!Array.isArray(b.used) || !b.used.every(id=>typeof id==='string')) return false;
   const used=b.called===undefined?[]:b.called;
   const calls=b.used.filter(key=>key.startsWith('station.'));
   const aboard=watchOf(s);

@@ -1,0 +1,216 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { startAtHarbour } from '../tools/previewReach.js';
+import { createTurnSystem } from '../src/core/game.js';
+import { serializeGame, restoreGame } from '../src/systems/persistence.js';
+import { fleetFits } from '../src/systems/fleetSave.js';
+import { mooring, landPath } from '../src/world/seaChart.js';
+import { siteOrders } from '../src/systems/fleet.js';
+import { maxHull } from '../src/systems/naval.js';
+import { battleChoice } from '../tools/sim/policy.mjs';
+import { fittedDeck, shipBook, sockets, setupFor, rigOf, stockOrder, RELICS } from '../src/bells/armoury.js';
+import { resume, spoils } from '../src/bells/encounter.js';
+import { example } from '../src/bells/example.js';
+import { commands, initial } from '../src/bells/cards.js';
+import { shipFit } from '../src/bells/shipFit.js';
+import { known } from '../src/bells/rewards.js';
+import { plot } from '../src/bells/battle.js';
+
+const harbour=startAtHarbour('everwake'),snapshot=serializeGame(harbour);
+const turns=createTurnSystem();
+function recover(data) {
+  const r=restoreGame(data,{makeWorld:()=>harbour.world,inactiveZone:harbour.inactiveZone});
+  assert.ok(r.ok,r.error);
+  return r.game;
+}
+const reload=game=>recover(serializeGame(game));
+function check(game,a,ok=true) {
+  const before=!ok && structuredClone(game.ship);
+  const r=turns.perform(game,a);
+  assert.equal(r.ok,ok,JSON.stringify([a,r.error,r.reason]));
+  if(!ok) assert.deepEqual(game.ship,before);
+}
+const run=(g,id,detail,ok)=>check(g,{type:'fleet',id,detail},ok);
+function duel(g,id,extra,ok) {
+  const {round,seed}=g.ship.battle;
+  run(g,'bells.'+id,{round,seed,...extra},ok);
+}
+function enter() {
+  const g=recover(snapshot);
+  run(g,'commission');
+  run(g,'bells.join');
+  return g;
+}
+function cast(g) {
+  run(g,'cast');
+  const to=mooring(g.world,'gulls');
+  for(let i=0;i<20 && !g.ship.battle;i++) check(g,{type:'fleet',id:'sail',to});
+  assert.equal(g.ship.quarry,'gulls');
+}
+function play(g) {
+  const {state,rig}=resume(g.ship);
+  const o=example(state,rig);
+  const p=plot(state,o,rig);
+  assert.equal(p.reason,'');
+  duel(g,'play',{slots:o.slots.map(item=>item?.card??item?.ship??null),keep:o.keep});
+  assert.equal(g.ship.hull,p.next.hp);
+  assert.equal(g.ship.wake,p.next.wake);
+}
+function victory() {
+  const g=enter();
+  cast(g);
+  for(let i=0;i<16 && g.ship.battle.hp;i++) play(g);
+  assert.equal(g.ship.battle.hp,0);
+  assert.equal(g.ship.kills,0);
+  return reload(g);
+}
+test('The first blockade uses the campaign ship, resumes a trade and checks each plotted turn',()=>{
+  let g=enter();
+  g.ship.hull-=5;
+  g.ship.damage[1]=true;
+  g.ship.wake=28;
+  cast(g);
+  const {state}=resume(g.ship);
+  assert.equal(state.hp,maxHull(g.ship)-5);
+  assert.equal(state.wake,g.ship.wake);
+  assert.deepEqual(state.faults,['guns']);
+  assert.equal(state.rival.kind,g.ship.battle.kind);
+  assert.equal(state.deck.hand.length,5);
+  const id=state.deck.hand.at(-1);
+  duel(g,'trade',{card:'unknown'},false);
+  duel(g,'trade',{card:id});
+  duel(g,'trade',{card:state.deck.hand[0]},false);
+  g=reload(g);
+  assert.ok(resume(g.ship).state.deck.traded);
+  assert.ok(!resume(g.ship).state.deck.hand.includes(id));
+  for(const bad of [['guns','guns',null,null],['left','left',null,null],['none',null,null,null],
+    ['port',null],['wick','veilTurn','steelBolt','haul','port']]) {
+    duel(g,'play',{slots:bad,keep:null},false);
+  }
+  run(g,'end',null,false);
+  run(g,'bells.outfit',fittedDeck(g.ship),false);
+  run(g,'bells.buy',{id:'sails',price:8},false);
+  duel(g,'claim',{mode:'silver'},false);
+  duel(g,'play',{round:0,slots:initial().slots,keep:null},false);
+  play(g);
+  assert.deepEqual(resume(reload(g).ship).state,resume(g.ship).state);
+  for(const change of [
+    s=>s.battle.bells.turns[0].slots.push('iron'),
+    s=>s.battle.bells.turns[0].trade='graft',
+    s=>s.battle.hp++,
+    s=>s.battle.round++,
+    s=>s.battle.seed++,
+    s=>s.wake++,
+    s=>s.battle.boss=true,
+    s=>s.battle.bells.type='convoy',
+    s=>s.battle.bells=null,
+    s=>s.bells.builds[0]={},
+  ]) {
+    const s=structuredClone(g.ship);
+    change(s);
+    assert.equal(fleetFits(s,g.world,g.player.position),false);
+  }
+});
+
+test('Plunder is awarded once, the ship stays on its mooring and the original land deck fights ashore',()=>{
+  let g=victory();
+  const deck=structuredClone(g.player.deck);
+  const {at,hull,damage,wake}=g.ship;
+  const award=spoils(g.ship),id=award.options[0];
+  assert.equal(known(shipBook(g.ship),id),false);
+  duel(g,'claim',{mode:'bring',id:'ironTeeth'},false);
+  duel(g,'flee',{},false);
+  const claim={mode:'bring',id,round:g.ship.battle.round,seed:g.ship.battle.seed};
+  run(g,'bells.claim',claim);
+  run(g,'bells.claim',claim,false);
+  assert.equal(g.ship.kills,1);
+  assert.equal(g.ship.bells.bonus,id);
+  assert.ok(g.ship.cargo>0 && g.ship.taken.includes('gulls'));
+  assert.ok(known(shipBook(g.ship),id));
+  assert.ok(known(shipBook(g.ship),'wisp'));
+  assert.deepEqual([g.ship.at,g.ship.hull,g.ship.damage,g.ship.wake],[at,hull,damage,wake]);
+  run(g,'land');
+  run(g,'bells.outfit',fittedDeck(g.ship),false);
+  const t=siteOrders(g)[1];
+  for(const to of landPath(g,t.at).slice(1)) check(g,{type:'move',to});
+  run(g,'site.1');
+  assert.ok(g.battle?.hand().length);
+  g=reload(g);
+  for(let i=0;i<120 && g.battle;i++) check(g,battleChoice(g));
+  assert.ok(g.ship.sites.includes('gulls.1'));
+  assert.deepEqual(g.player.deck,deck);
+  assert.equal(reload(g).ship.bells.bonus,id);
+});
+
+test('Learn only, salvage and silver have separate consequences',()=>{
+  const saved=serializeGame(victory());
+  for(const mode of ['gear','silver','learn']) {
+    const g=recover(saved),s=g.ship;
+    const award=spoils(s),card=award.options[0],id=award.gear.id,bank=s.bank;
+    duel(g,'claim',{mode:'gear',id:'free'},false);
+    duel(g,'claim',{mode,id:mode==='gear'?id:card});
+    assert.equal(known(shipBook(s),card),mode==='learn');
+    assert.equal(s.bells.levels[id],mode==='gear'?award.gear.step:undefined);
+    assert.equal(s.bank,bank+(mode==='silver'?award.coins:0));
+    assert.equal(s.bells.bonus,null);
+    assert.deepEqual(reload(g).ship.bells,s.bells);
+  }
+});
+
+test('Deck purchases are atomic, limited by available silver and never erase another berth',()=>{
+  const g=enter(),s=g.ship;
+  const build=fittedDeck(s);
+  run(g,'bells.outfit',{...build,weapon:'cannon'},false);
+  run(g,'bells.buy',{id:'cannon',price:0},false);
+  run(g,'bells.buy',{id:'cannon',price:12});
+  assert.equal(s.bank,0);
+  run(g,'bells.buy',{id:'cannon',price:12},false);
+  run(g,'bells.buy',{id:'cannon',price:18},false);
+  run(g,'bells.buy',{id:RELICS[0].id},false);
+  const mine={...build,weapon:'cannon',lead:'orders'};
+  run(g,'bells.outfit',mine);
+  run(g,'hull.1');
+  assert.equal(fittedDeck(s).weapon,'swivels');
+  run(g,'hull.0');
+  assert.deepEqual(fittedDeck(s),mine);
+  s.bank=200;
+  run(g,'bells.buy',{id:'drill',price:22});
+  run(g,'bells.buy',{id:'winch',price:16});
+  assert.equal(sockets(s),1);
+  for(const mods of [['eye'],['drill','winch'],['drill','drill'],['bad']]) run(g,'bells.outfit',{...mine,mods},false);
+  run(g,'bells.outfit',{...mine,mods:['drill']});
+  const kit=()=>commands(rigOf(fittedDeck(s)),{...setupFor(s,0,17),fit:shipFit(s)});
+  assert.equal(kit().guns.cost,1);
+  assert.equal(kit().roundShot.power,15);
+  run(g,'bells.buy',stockOrder(s,'cannon'));
+  assert.equal(kit().roundShot.power,17);
+  assert.match(kit().roundShot.text,/17/);
+  run(g,'bells.buy',stockOrder(s,'cannon'),false);
+  assert.deepEqual(reload(g).ship.bells,s.bells);
+  s.chains=1;
+  run(g,'bells.buy',stockOrder(s,'cannon'));
+  assert.equal(kit().roundShot.power,19);
+  assert.equal(kit().roundShot.cost,1);
+  assert.equal(stockOrder(s,'cannon'),null);
+});
+
+test('A rescue keeps earned gear, loses the hold and leaves a recoverable wreck on sinking',()=>{
+  for(const retreat of [false,true]) {
+    const g=enter(),s=g.ship;
+    s.hull=1;
+    s.slots=['barb'];
+    s.cargo=9;
+    cast(g);
+    const at=s.at;
+    if(retreat) duel(g,'flee',{});
+    else for(let i=0;i<18 && s.battle;i++) duel(g,'play',initial());
+    assert.equal(s.shore,'harbour');
+    assert.equal(s.losses,1);
+    assert.equal(s.kills,0);
+    assert.equal(s.cargo,0);
+    assert.equal(s.hull,maxHull(s));
+    assert.equal(s.lastWatch.sank,!retreat);
+    if(!retreat) assert.deepEqual(s.flotsam,{at,cargo:5});
+    assert.deepEqual(reload(g).ship.bells,s.bells);
+  }
+});

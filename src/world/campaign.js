@@ -10,6 +10,6 @@ export { originalHarbour } from './reach.js';
 // its beach. Squalls close the horizon. A landing restores walking sight.
 export const mastSight=s=>s?.shore===null ? (s.storm?8:12)+Math.floor(s.ranks.silks/2) : null;
 
-export function createReachWorld(seed,radius) {
-  return Object.freeze({ ...chartWorld(seed,radius), shipping:{fleetCheck,fleetApply,settleShore,fleetFits,landingRules,mastSight} });
+export function createReachWorld(seed,radius,bells=false) {
+  return Object.freeze({ ...chartWorld(seed,radius), shipping:{bells,fleetCheck,fleetApply,settleShore,fleetFits,landingRules,mastSight} });
 }

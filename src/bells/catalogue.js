@@ -1,3 +1,4 @@
+import { improve } from './improve.js';
 import { SUPPLIED } from './equipment.js';
 import { SEA_CARDS } from './seaCards.js';
 import { SIGNATURES, LEGENDS } from './specialCards.js';
@@ -41,12 +42,13 @@ export const isPrize=id=>Object.hasOwn(INDEX,id) && ['rare','uncommon'].includes
 export const signatureFor=(id,hullId)=>typeof id==='string' && INDEX[id]?.rarity==='signature' && INDEX[id].hullId===hullId;
 export const legendary=id=>typeof id==='string' && INDEX[id]?.rarity==='legendary';
 
-export function addDesigns(kit,hull,restore) {
+export function addDesigns(kit,hull,restore,fit) {
   for(const {id,school,rarity} of old) Object.assign(kit[id],{id,school,rarity});
   for(const c of newOrders) {
     const card=kit[c.id]={...c};
     if(c.school==='iron') card.power+=hull?.bolt??0;
     if(c.fix) card.heal+=restore;
+    if(fit) improve(card,fit);
     for(const key of ['text','effect']) {
       card[key]=c[key].replaceAll('{power}',card.power).replaceAll('{heal}',card.heal);
     }

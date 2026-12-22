@@ -37,36 +37,46 @@ export const played=(order,id)=>order.slots.findIndex(item=>item?.ship===id);
 
 // Planning tries many bell arrangements against the same kit. Build
 // one immutable set per relevant combination, independent of the hand.
-const cache=new Map();
+const cache=new Map(),perShip=new WeakMap();
 export function commands(rig,state={}) {
   const key=[state.hullId,state.sea===CINDER,storm(state),...REFITS.map(r=>!!rig[r.id])].join('/');
-  if(cache.has(key)) return cache.get(key);
+  // A fitted ship's stats stay fixed from first contact until settlement.
+  if(state.fit) {
+    const held=perShip.get(state.fit);
+    if(held?.key===key) return held.kit;
+  } else if(cache.has(key)) return cache.get(key);
   const kit=prepare(rig,state);
   for(const card of Object.values(kit)) Object.freeze(card);
-  cache.set(key,Object.freeze(kit));
+  Object.freeze(kit);
+  if(state.fit) perShip.set(state.fit,{key,kit});
+  else cache.set(key,kit);
   return kit;
 }
 
 function prepare(rig,state) {
   const hull=HULLS[state.hullId];
   const heat=state.sea===CINDER?HEAT:0;
-  const restore=rig.pumps?3:0;
-  const shot=(rig.drill?12:9)+3*(hull?.salvo??0)+heat,bolt=(rig.winch?8:5)+(hull?.bolt??0);
+  const fit=state.fit;
+  const restore=(rig.pumps?3:0)+(fit?.pump??0);
+  const shot=(rig.drill?12:9)+3*(hull?.salvo??0)+heat+2*(fit?.guns??0);
+  const bolt=(rig.winch?8:5)+(hull?.bolt??0)+(fit?.bow??0);
   const guard=rig.tiller?3:0;
+  const block=10+(fit?.brace??0);
+  const snap=5+Number(!!fit?.gear.salt)*5;
   const kit={
     left:turn('Tack left',-90,{guard}),right:turn('Tack right',90,{guard}),
     guns:job('Broadside','Guns','cannon',shot+' damage','Fire to either side for '+shot+' damage.'+(heat && !storm(state)?' Floods guns.':''),
       {cost:rig.drill?1:2,power:shot,range:322,half:31,station:'guns',noise:27}),
-    snap:job('Chain shot','Guns','chain','5 hit · 3 guard','Deal 5 from the side. Block 3 damage.',
-      {power:5,range:286,half:42,station:'guns',noise:11,guard:3}),
+    snap:job('Chain shot','Guns','chain',snap+' hit · 3 guard','Deal '+snap+' from the side. Block 3 damage.',
+      {power:snap,range:286,half:42,station:'guns',noise:11,guard:3}),
     iron:job('Harpoon','Bow','harpoon',bolt+' hit · −9 Wake','Fire ahead for '+bolt+'. Shed 9 Wake.',
       {power:bolt,range:rig.winch?302:252,half:51,station:'bow',noise:-9}),
     charge:job('Double charge','Powder','barrel','+4 next hit','Add 4 damage to your next hit this turn.',{bonus:4}),
-    brace:job('Brace','Guard','brace','10 guard','Block 10 damage this turn.',{guard:10}),
+    brace:job('Brace','Guard','brace',block+' guard','Block '+block+' damage this turn.',{guard:block}),
     screen:job('Take cover','Guard','brace','6 guard','Block 6 damage. Shed 12 Wake.',{guard:6,noise:-12}),
     pump:job('Pump out','Repair','pump','Fix one · +'+(2+restore)+' hull','Fix one station. Restore '+(2+restore)+' hull.',{heal:2+restore,fix:1}),
     mend:job('Mend hull','Repair','repair','Fix one · +'+(4+restore)+' hull','Restore '+(4+restore)+' hull. Fix one station.',{heal:4+restore,fix:1}),
-    patch:job('Patch','Repair','repair','Fix one','Fix one station.'+(restore?' Restore 3 hull.':''),{heal:restore,fix:1}),
+    patch:job('Patch','Repair','repair','Fix one','Fix one station.'+(restore?' Restore '+restore+' hull.':''),{heal:restore,fix:1}),
     port:turn('Hook left',-54,{bonus:3}),star:turn('Hook right',54,{bonus:3}),
     slip:job('Reef sails','Sail','sail','Slow · −15 Wake','Slow down for the rest of this turn. Shed 15 Wake.',{extra:-18,station:'helm',noise:-15}),
     run:job('Full sail','Sail','sail','Fast · 2 guard per bell','Sail faster. Block 2 per bell from now on.',{extra:14,shield:2,station:'helm'}),
@@ -74,7 +84,7 @@ function prepare(rig,state) {
     salvage:job('Dry dock','Repair','repair','Fix all · +'+(6+restore)+' hull','Repair all stations and restore '+(6+restore)+' hull.',{heal:6+restore,fix:3,prize:true}),
     thunder:job('Storm volley','Guns','cannon','16 damage','Fire to either side for 16 damage.',{power:16,range:354,half:37,station:'guns',noise:32,prize:true}),
   };
-  addDesigns(kit,hull,restore);
+  addDesigns(kit,hull,restore,fit);
   if (hull) {
     if(hull.turn) kit.left.cost=kit.right.cost=0;
     if(hull.precision) kit.iron.text+=' Stern hit +'+hull.precision+'.';
@@ -82,7 +92,7 @@ function prepare(rig,state) {
     if(heat && !storm(state)) kit.guns.effect=shot+' hit · Flood guns';
     for(const c of Object.values(kit)) {
       if(hull.shift && c.school==='helm' && c.rarity!=='ship') c.cost=0;
-      if(c.noise>0) c.noise=Math.max(3,c.noise+(storm(state)?6:0)-(hull.hush??0));
+      if(c.noise>0) c.noise=Math.max(3,c.noise+(storm(state)?6:0)-(hull.hush??0)-(fit?.quiet??0));
     }
   }
   return kit;

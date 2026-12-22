@@ -1,3 +1,5 @@
+import { bookFits } from '../bells/armoury.js';
+import { contactFits } from '../bells/encounter.js';
 import { isHex, isInt, isPlain } from './saveValues.js';
 import { GLASS, DRIFTWOOD, ECHO } from '../data/seaRules.js';
 import { waterAt } from '../world/seaRegions.js';
@@ -27,7 +29,7 @@ const lane = n => isInt(n,0,6);
 
 function battleOK(b,s,w) {
   if (!b) return b===null && s.quarry===null;
-  if (!isPlain(b) || !text(b.kind) || !Object.hasOwn(FOES,b.kind) || !text(s.quarry) || !intentOK(b)) return false;
+  if (!isPlain(b) || !text(b.kind) || !Object.hasOwn(FOES,b.kind) || !text(s.quarry) || (!b.bells && !intentOK(b))) return false;
   if (b.rank!==undefined && (!isInt(b.rank,0,7+2*s.season) || !isInt(b.phase,0,3))) return false;
   if (b.sea!==undefined) {
     const convoy=s.quarry==='convoy';
@@ -51,6 +53,7 @@ function battleOK(b,s,w) {
   if ((s.quarry==='guardian')!==!!s.shore) return false;
   if (s.quarry==='guardian' && (s.chains>=6 || s.shore!==REGIONS[s.chains].at(-1)
       || b.kind!==SEAS[s.chains].guardian || !s.sites.includes(s.shore+'.3'))) return false;
+  if(s.bells || b.bells) return !!s.bells && !!b.bells && contactFits(s,w);
   return isInt(b.seed) && isInt(b.hp,0,b.maxHp) && isInt(b.maxHp,1) && isInt(b.round,1)
     && isInt(b.pos,1,5) && isInt(b.enemy,1,5) && lane(b.weak) && Math.abs(b.weak-b.enemy)<=1
     && [1,-1].includes(b.facing) && isInt(b.crew,0,20) && isInt(b.guard) && isInt(b.power,1)
@@ -128,6 +131,6 @@ export function fleetFits(s,w,pos) {
     if (!hexEquals(s.at,pos)) return false;
   } else if (!port(w,s.shore) || !hexEquals(s.at,mooring(w,s.shore)) || w.islandAt(pos)?.id!==s.shore) return false;
   if (s.raid!==null && (s.battle || s.sites.includes(s.raid) || !w.chart.sites[s.shore]?.some(t=>t.id===s.raid && t.foes.length>0))) return false;
-  return battleOK(s.battle,s,w) && stationsFit(s) && lastWatchFits(s)
-    && diveFits(w,s) && convoyFits(s,w) && playtimeFits(s);
+  return stationsFit(s) && lastWatchFits(s) && diveFits(w,s) && convoyFits(s,w) &&
+    playtimeFits(s) && bookFits(s) && battleOK(s.battle,s,w);
 }

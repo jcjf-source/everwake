@@ -92,6 +92,6 @@ export function convoyFits(s,w) {
       || c.rank!==deliveries[c.sea] || !isInt(c.stage,0,routeOf(c).length-1)
       || !isInt(c.hp,s.quarry==='convoy'?0:1,tenderHull(c)))) return false;
   if (s.quarry!=='convoy') return s.battle?.escortLane==null;
-  return !!c && !s.shore && !!s.battle && isInt(s.battle.escortLane,0,6)
+  return !!c && !s.shore && !!s.battle && (s.battle.bells || isInt(s.battle.escortLane,0,6))
     && s.battle.kind===convoyFoe(c) && hexDistance(s.at,mooring(w,destination(c)))<=1;
 }

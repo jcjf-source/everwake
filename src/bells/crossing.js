@@ -37,13 +37,15 @@ export const quiet=s=>s.approach==='quiet';
 export const crewFor=s=>{
   const h=HULLS[s.hullId];
   const total=h.crew+Number(!!h.stormHand && storm(s))-Number(quiet(s) && s.round===1);
-  return 'ABCDE'.slice(0,total);
+  const extra=s.fit?Number(!!s.fit.mods.flag)+Number(s.round<=s.fit.watch)+
+    (s.round===1?s.fit.crew:0)+(s.hp*2<s.maxHull?s.fit.moth:0):0;
+  return 'ABCDEFGHIJKL'.slice(0,total+extra);
 };
 
-export function deployment({hullId,sea,approach='full',voyage=false}) {
+export function deployment({hullId,sea,approach='full',voyage=false,campaign=false}) {
   const h=HULLS[hullId],r=RIVALS[sea],course=APPROACHES.find(a=>a.id===approach);
   if(!Number.isInteger(hullId) || !Number.isInteger(sea) || !h || !r || !course ||
-    (voyage && tierOf(hullId).chains>sea)) throw Error('Unavailable ship or sea');
+    (voyage && !campaign && tierOf(hullId).chains>sea)) throw Error('Unavailable ship or sea');
   return {hullId,sea,approach,voyage,level:sea+1,maxHull:h.health,hp:h.health,
     maxFoe:r.hp,foe:r.hp,wake:course.wake,firepower:r.power,bow:r.bow,reach:r.reach};
 }

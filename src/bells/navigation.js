@@ -1,3 +1,4 @@
+import { phaseOf } from './rivals.js';
 import { RIVALS } from './crossing.js';
 import { angle, bearing, clamp, DEG, distance, helm, step } from './geometry.js';
 
@@ -44,8 +45,9 @@ export function collision(a,b) {
 export function pursuit(state) {
   const {player,enemy,round}=state;
   if(round===1) {
-    const opening=RIVALS[state.sea];
-    return helm(enemy,opening?.turn??-33,opening?.run??149);
+    const opening=state.rival??RIVALS[state.sea];
+    const route=helm(enemy,opening?.turn??-33,opening?.run??149);
+    if(!state.campaign || collision(helm(player,0,STRIDE*4),route)===null) return route;
   }
   const d=distance(enemy,player);
   const aim=step(player,player.h,clamp(d*.52,48,131));
@@ -66,13 +68,15 @@ export function pursuit(state) {
 
 export function threat(state,enemy) {
   const {round,player}=state;
-  const i=(round-1)%4;
+  const phase=phaseOf(state);
+  const i=(round-1+phase)%4;
+  const extra=phase*2+(state.rival?.echo && state.wake>=60?4:0);
   const at=enemy(1);
   const aim=helm(player,[-24,-8,12,-32][i],STRIDE*4)(1);
   const d=distance(at,aim);
   const far=Math.min(428,d+[44,82,61,84][i]);
   return {at,h:bearing(at,aim),near:Math.min(far-8,Math.max(0,d-[52,72,65,94][i])),far,
-    half:[16,21,23,18][i]*DEG,power:[9,11,12,10][i]+(state.firepower??0),station:['helm','bow','guns','helm'][i]};
+    half:([16,21,23,18][i]+(state.rival?.wide?7:0))*DEG,power:[9,11,12,10][i]+(state.firepower??0)+extra,station:['helm','bow','guns','helm'][i]};
 }
 
 export function inside({at,h,near,far,half},target) {

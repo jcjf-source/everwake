@@ -1,5 +1,7 @@
 /** The long campaign. The overworld takes one checked step at a time.
  * A whole leg in simulation uses the same checks for each crossed hex. */
+import { checkDuel, makeContact, sailBells } from '../bells/encounter.js';
+import { buy, makeBook, setDeck, stockOrder, validBuild } from '../bells/armoury.js';
 import { hashInts } from '../core/rng.js';
 import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
 import { capacity, fitted, PARTS, HULLS } from '../data/shipyard.js';
@@ -69,7 +71,7 @@ export function siteOrders(game) {
 export function fleetOrders(game) {
   const {world:w,ship:s,player:p}=game;
   if (!s) return hexDistance(p.position,w.harbour)<=2 ? [choice('commission','Take command','Lantern Skiff')] : [];
-  if (s.battle) return orders(s);
+  if (s.battle) return s.battle.bells ? [] : orders(s);
   if (s.dive) return diveOrders(w,s);
   const list = [];
   if (s.shore) {
@@ -119,7 +121,20 @@ export function fleetOrders(game) {
 }
 
 export function fleetCheck(game,a) {
-  if (!game.world.chart || game.battle || game.scene) return false;
+  if (!game.world.chart || game.battle || game.scene || typeof a.id!=='string') return false;
+  const ship=game.ship;
+  if (ship?.battle?.bells) return checkDuel(ship,a);
+  if (a.id.startsWith('bells.')) {
+    if(!ship || ship.battle || ship.dive || !atYard(game)) return false;
+    if(a.id==='bells.join') return !ship.bells;
+    if(!ship.bells) return false;
+    if(a.id==='bells.outfit') return validBuild(ship,a.detail);
+    if(a.id==='bells.buy') {
+      const item=stockOrder(ship,a.detail?.id);
+      return !!item && !item.locked && ship.bank>=item.price && item.price===a.detail.price;
+    }
+    return false;
+  }
   if (a.id==='sail' || a.id==='sailStep' || a.id==='course') {
     const s=game.ship;
     if (!s || s.shore || s.battle || s.dive) return false;
@@ -174,19 +189,27 @@ function engageAt(game,m) {
   const {rank,boss}=engagement(s,m);
   const roll=hashInts(w.seedNumber,m.at.q,m.at.r,s.trip+s.kills);
   s.quarry=m.id;
+  if(s.bells) {
+    s.battle=makeContact(s,m,roll);
+    s.note='Four bells to move and fire. The striped salvo lands after IV.';
+    return;
+  }
   engageFleet(s,m.kind,roll,rank,boss,m.sea);
   s.note=(m.type==='boss' ? SEAS[m.sea].boss : legendFoe(s)??FOES[m.kind].name)+' closes in. Red lanes strike at round end.';
 }
 
-function resolveSea(game,id) {
+function resolveSea(game,a) {
+  const {id}=a;
   const {world:w,ship:s}=game;
   const key=s.quarry;
   const b=s.battle;
   const cargo=s.cargo;
-  const watch=lastWatch(w,s,id);
-  const report=issue(s,id);
-  s.note=report.text;
+  const watch=lastWatch(w,s,id==='bells.flee'?'flee':id);
+  const report=b.bells?sailBells(s,a):issue(s,id);
+  if (!b.bells) s.note=report.text;
   if (!report.outcome) return;
+  if(report.hits) Object.assign(watch,{bells:true,cause:'salvo',hits:report.hits,hull:report.hull});
+  s.battle=null;
   s.quarry=null;
   if (report.outcome!=='won') {
     s.lastWatch={...watch,hp:b.hp,sank:report.outcome==='sunk'};
@@ -239,6 +262,7 @@ function resolveSea(game,id) {
     if (!s.finished && s.wake>=70) s.note+=' Hunters are closing.';
     if ((seaPrize(s)?.count??0)>prizes) s.note+=' Choose a fitting under Prizes.';
   }
+  if(report.loot) s.note+=' '+report.loot;
 }
 
 function refuelAfterBoss(game) {
@@ -340,7 +364,13 @@ export function fleetApply(game,a) {
   if (id==='commission') game.ship=commission(w);
   const s=game.ship;
   let events=[];
-  if (s.battle) resolveSea(game,id);
+  if (s.battle) resolveSea(game,a);
+  else if (id==='bells.join') {
+    s.bells=makeBook();
+    s.note='Four Bells enabled. Build your deck before casting off.';
+  }
+  else if (id==='bells.outfit') setDeck(s,a.detail);
+  else if (id==='bells.buy') buy(s,stockOrder(s,a.detail.id));
   else if (s.dive) diveAction(w,s,id);
   else if (id.startsWith('claim.')) claimPrize(s,id);
   else if (id==='defend') engageAt(game,{id:'convoy',type:'convoy',at:s.at,sea:s.convoy.sea,kind:convoyFoe(s.convoy)});
@@ -396,6 +426,7 @@ export function fleetApply(game,a) {
       refits:s.refits??HULLS.map(()=>0), hullWins:s.hullWins??HULLS.map(()=>0),
       berths:s.berths??HULLS.map(()=>null),
       ...(s.stations?{stations:s.stations}:{}),
+      ...(s.bells?{bells:s.bells}:{}),
       delivered:s.delivered,carvings:s.carvings,prow:s.prow,convoy:null,
     };
     for (const k of ['fleet','hullId','slots','parts','ranks','bank','miles','kills','contracts','victories','losses']) carry[k]=s[k];

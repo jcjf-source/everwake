@@ -46,6 +46,6 @@ export function lastWatchFits(s) {
   const hits=log.hits;
   const keys=['fire','crest','special','drag','flood'];
   return isPlain(hits) && keys.every(k=>isInt(hits[k])) && hits.flood<=1 && isInt(hits.chain??0)
-    && ((hits.toll??0)===0 || sea===MOURNING && hits.toll===TOLL)
+    && ((hits.toll??0)===0 || (sea===MOURNING || log.bells && sea===6) && hits.toll===TOLL)
     && keys.reduce((sum,k)=>sum+hits[k],(hits.chain??0)+(hits.toll??0))>=log.hull;
 }

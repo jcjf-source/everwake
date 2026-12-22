@@ -8,6 +8,7 @@
  * and fit a deep strongbox reward from each sea. --rush skips seeking
  * legends and pearls after a late defeat. --samples writes importable
  * saves at key stops, including the opening hand of each captain fight. */
+import { equipCrew, playCrew } from './crewOrders.mjs';
 import { startAtHarbour } from '../previewReach.js';
 import { createTurnSystem } from '../../src/core/game.js';
 import { serializeGame, restoreGame } from '../../src/systems/persistence.js';
@@ -52,6 +53,7 @@ const act=a=>{
 };
 const command=(id,to)=>act({type:'fleet',id,to});
 command('commission');
+if(process.argv.includes('--bells')) command('bells.join');
 const s=game.ship;
 const can=id=>fleetOrders(game).some(o=>o.id===id && !o.disabled);
 function checkpoint() {
@@ -61,8 +63,9 @@ function checkpoint() {
 }
 function sample(name) {
   if (!process.argv.includes('--samples') || s.season>0) return;
-  mkdirSync('shots/crew',{recursive:true});
-  writeFileSync('shots/crew/'+name+'.json',exportText(game));
+  const folder=s.bells?'shots/bells':'shots/crew';
+  mkdirSync(folder,{recursive:true});
+  writeFileSync(folder+'/'+name+'.json',exportText(game));
 }
 function yard(recovering=false) {
   const tryOrder=id=>{if(can(id)) command(id);};
@@ -127,6 +130,7 @@ function yard(recovering=false) {
     if (s.chains>=4 && s.bank>200) tryOrder('train.surf');
     if (s.chains>=5 && s.bank>300 && !harpoons) tryOrder('train.grape');
   }
+  if(s.bells) equipCrew(s,act);
   for(const key of ['point','struts','hold','guns','felt','silks','keel','pump']) {
     if (harpoons && (key==='guns' || key==='felt')) continue;
     if (s.chains===6 && s.bank<160 && !s.parts.includes('sun')) break;
@@ -138,6 +142,10 @@ function battle() {
   let i=0;
   while (s.battle) {
     if (++i>45) throw Error('Stalled against '+s.quarry);
+    if(s.battle.bells) {
+      playCrew(s,act,stats,checkpoint);
+      continue;
+    }
     stats.watches++;
     const planned=watch(s,harpoons?'quiet':'mixed');
     if (process.argv.includes('sea-trace') && s.battle.boss) {
@@ -449,6 +457,7 @@ function campaign() {
     if (full && !process.argv.includes('skip-escorts')) escort(i);
     if (can('mate.bryn')) command('mate.bryn');
     console.log('Chain',s.chains,'broken',JSON.stringify(stats));
+    if(process.argv.includes('--first-chain')) return;
   }
   const boss=w.chart.marks.find(m=>m.type==='abyss');
   sample('final-dock');

@@ -1,3 +1,5 @@
+import { watchEffects } from './support.js';
+import { phaseCeiling, threshold } from './rivals.js';
 import { gearFields, sourceFor } from './equipment.js';
 import { pack } from './loadouts.js';
 import { comboTracker } from './combos.js';
@@ -60,7 +62,7 @@ function watch(state,hands) {
       used+=cmd.cost;
       if(used>hands.length) e.error='Need '+(used-hands.length)+' more crew';
       else if(cmd.bend && faults.has('helm')) e.error='Jammed helm · repair first';
-      else if(faults.has(cmd.station)) e.error=FAULT[cmd.station]+' '+STATIONS[cmd.station].toLowerCase()+' · repair first';
+      else if(faults.has(cmd.station) && !(cmd.station==='guns' && state.fit?.gear.chainmail)) e.error=FAULT[cmd.station]+' '+STATIONS[cmd.station].toLowerCase()+' · repair first';
       else if(id==='patch' && !faults.size) e.error='All stations repaired';
       else if(cmd.fix) {
         e.fixed=Object.keys(STATIONS).filter(id=>faults.has(id)).slice(0,cmd.fix);
@@ -79,7 +81,7 @@ function watch(state,hands) {
 // A single deterministic forecast feeds the cards, map, playback and
 // committed state. Plotting never spends a card or advances the enemy.
 export function plot(state,order,rig) {
-  if(!validate(state,order) || state.voyage && Object.values(rig).filter(Boolean).length>limitFor(state)) return null;
+  if(!validate(state,order) || state.voyage && !state.campaign && Object.values(rig).filter(Boolean).length>limitFor(state)) return null;
   const {sea,round}=state,hull=HULLS[state.hullId];
   const kit=commands(rig,state);
   const hands=hull?crewFor(state):CREW;
@@ -88,7 +90,10 @@ export function plot(state,order,rig) {
   if(!enemy) return null;
   const incoming=threat(state,enemy);
   const combos=comboTracker(state);
+  const watchKit=state.fit && watchEffects(state,combos.carry);
+  const floor=threshold(state);
   let bonus=state.carry?.bonus??0,guard=(hull?.guard??0)+(state.carry?.guard??0);
+  if(round===1 && state.fit) guard+=state.fit.guard;
   let wind=0,wake=state.wake,foe=state.foe,breaches=0,echo=0;
   let stilled=false,absorbed=null,cover=0,turned=false;
   const shots=[],events=[];
@@ -105,13 +110,14 @@ export function plot(state,order,rig) {
           guard+=cover;
         }
       }
-      if(c.power && foe>0) {
+      if(c.power && foe>floor) {
         const shot=aim(e.at,e.target,c,bonus);
         if(shot.hits && c.station==='bow') {
           if(shot.rake) shot.damage+=(hull?.precision??0)+(c.stern??0);
           wake=Math.max(0,wake-(hull?.drain??0));
           if(sea===GLASS) stilled=true;
         }
+        if(shot.hits && watchKit) ({guard,wake}=watchKit.firing(e,shot,wake,guard,foe,faults));
         if(shot.hits && sea===DRIFTWOOD && absorbed==null && raftUp(round,quiet(state))) {
           absorbed=timberLoss(shot.damage);
           shot.damage-=absorbed;
@@ -121,9 +127,10 @@ export function plot(state,order,rig) {
           faults.add('guns');
         }
         e.shot=shot;
-        e.dealt=Math.min(foe,shot.damage);
+        e.dealt=Math.min(foe-floor,shot.damage);
         foe-=e.dealt;
         e.sunk=foe===0;
+        if(floor && foe===floor) e.phaseBreak=true;
         shots.push(e);
         if(shot.hits) {
           bonus=c.hit?.bonus??0;
@@ -140,7 +147,11 @@ export function plot(state,order,rig) {
         wake=Math.max(0,wake+(c.noise||0)+e.echo);
         echo+=e.echo;
       }
-      if(wake>=100) {breaches++;wake=28;e.breach=true;}
+      if(watchKit) ({guard,wake,bonus}=watchKit.bell(e,guard,wake,bonus,faults));
+      if(wake>=100) {
+        if(state.fit?.still) wake=99;
+        else {breaches++;wake=28;e.breach=true;}
+      }
     }
     combos.after(e);
     guard+=wind;
@@ -151,21 +162,34 @@ export function plot(state,order,rig) {
   const contact=collision(sail,enemy);
   const last=events[3];
   const dealt=state.foe-foe;
-  const growth=foe && sea===VERDIGRIS?regrowth(last.faults.length,state.maxFoe-foe):0;
+  const transition=!!floor && foe===floor;
+  const growth=foe && !transition && sea===VERDIGRIS?
+    regrowth(last.faults.length,phaseCeiling(state)-foe):0;
   foe+=growth;
   const ringing=!!foe && sea===MOURNING && tollDue(round,wake);
   const toll=ringing && last.used>=hands.length?TOLL:0;
   const danger=inside(incoming,end);
   const chase=!danger && distance(end,incoming.at)<=(state.reach??CHASE);
-  const blast=!foe?0:danger?incoming.power:chase?state.bow??BOW_HIT:0;
-  const hurt=Math.max(0,blast-guard),taken=hurt+toll+9*breaches;
-  const hp=Math.max(0,last.hp-taken);
+  const blast=!foe || transition?0:danger?incoming.power:chase?state.bow??BOW_HIT:0;
+  if(watchKit) guard=watchKit.protect(blast,danger,guard,last.faults);
+  const drag=state.campaign && foe?Math.max(0,round-12):0;
+  const hurt=Math.max(0,blast-guard),loss=hurt+toll+9*breaches+drag;
   const faults=last.faults.slice();
   const damage=hurt && danger?incoming.station:null;
   if(damage && !faults.includes(damage)) faults.push(damage);
+  const {heal:extra,taken}=watchKit?.finish(last.hp,loss,faults)??{heal:0,taken:loss};
+  const hp=Math.max(0,last.hp+extra-taken);
   const outcome=hp===0?'lost':!foe?'won':null;
   const next={...state,round:state.round+1,player:end,enemy:incoming.at,hp,foe,wake,faults,outcome,
     deck:outcome?state.deck:endTurn(state.deck,order)};
+  if(watchKit) {
+    next.used=watchKit.used;
+    if(taken<loss) next.saved=true;
+    if(state.tender) {
+      const danger=foe && !transition && guard<3 && last.used>=hands.length;
+      next.tender={...state.tender,hp:Math.max(0,state.tender.hp-(danger?state.tender.harm:0))};
+    }
+  }
   if(Object.keys(combos.carry).length) next.carry=combos.carry;
   else delete next.carry;
   const invalid=events.find(e=>e.error);
@@ -174,8 +198,8 @@ export function plot(state,order,rig) {
     trapped?'No room for the next pass · change a card':'';
   return {state,order,rig,sail,enemy,events,end,shots,incoming,next,kit,
     collision:contact,trapped,reason,danger,chase,damage,blast,hurt,taken,guard,breach:breaches>0,breaches,echo,
-    hands,toll,ringing,growth,stilled,absorbed,cover,
-    sunk:!foe,dealt,heal:last.hp-state.hp,used:last.used,
+    hands,toll,drag,ringing,growth,stilled,absorbed,cover,
+    sunk:!foe,dealt,heal:last.hp+extra-state.hp,used:last.used,transition,calls:watchKit?.calls??[],
     length:events.reduce((n,e)=>n+e.run,0),turn:Math.round(angle(end.h-state.player.h)/DEG)};
 }
 
