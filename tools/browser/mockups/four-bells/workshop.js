@@ -32,6 +32,15 @@ function purchase(s,id) {
   return `<button data-buy="${id}" data-price="${price}" ${price>s.bank?'disabled':''}>${verb} · ${price}</button>`;
 }
 
+function improvement(card,next) {
+  const stats=[
+    ['damage',card.power,next.power],['hull',card.heal,next.heal],['guard',card.guard,next.guard],
+    ['next hit',card.bonus,next.bonus],['guard next turn',card.next?.guard,next.next?.guard],
+  ];
+  return stats.filter(([,before,after])=>after>before)
+    .map(([name,before,after])=>`<b>+${after-before} ${name}</b>`).join(' · ');
+}
+
 export function shop(s,draft,kit) {
   const mounts=equipment(draft);
   const slots=sockets(s),used=draft.mods.length;
@@ -44,9 +53,10 @@ export function shop(s,draft,kit) {
       <p>${m.style}</p>
       ${m.cards.map(({id})=>{
         const card=kit[id],next=better[id];
+        const delta=improvement(card,next);
         return `<div class="gearCard">${art(card.icon)}<div><strong>${card.name}</strong>
           <small>${card.cost}${card.cost!==next.cost?' → '+next.cost:''} crew</small>
-          <span>${card.effect}${card.effect!==next.effect?' → <b>'+next.effect+'</b>':''}</span></div></div>`;
+          <span>${card.effect}${delta?' · '+delta:''}</span></div></div>`;
       }).join('')}
       <footer>${level>=0?`<button data-wear="${m.id}" aria-pressed="${fitted}" ${fitted?'disabled':''}>${fitted?'Fitted':'Fit pair'}</button>`:''}${purchase(s,m.id)}</footer>
     </article>`;
@@ -60,7 +70,7 @@ export function shop(s,draft,kit) {
         m.price?purchase(s,m.id):`<em>Defeat ${SEAS[m.sea].boss}</em>`}</footer>
     </article>`;
   };
-  return `<div class="supplyHead"><strong>${s.bank} silver</strong><span>Purchases stay with your fleet. Save the deck to keep equipment changes.</span>
+  return `<div class="supplyHead"><strong>${s.bank} silver</strong><span>Purchases are immediate. Save your deck to equip gear.</span>
     <button data-scroll="upgrades">Upgrades · ${used}/${slots} ↓</button></div>
     <h4>Weapons &amp; fittings <span>One of each · Each supplies two cards</span></h4>
     <div class="supplies">${MOUNTS.map(m=>quality(m,grade(s,m.id))).join('')}</div>

@@ -6,7 +6,7 @@ import { MOUNTS, MODS, QUALITY, fittedDeck, shipBook, sockets } from '../../../.
 import { equipment } from '../../../../src/bells/equipment.js';
 import { fittingText, TECHNIQUES } from '../../../../src/bells/shipFit.js';
 import { phaseOf, threshold } from '../../../../src/bells/rivals.js';
-import { DEEDS, known } from '../../../../src/bells/rewards.js';
+import { availableDeed, DEEDS, known } from '../../../../src/bells/rewards.js';
 import { RARITY } from '../../../../src/bells/patterns.js';
 import { BELLS } from '../../../../src/bells/cards.js';
 import { get } from './hud.js';
@@ -27,7 +27,9 @@ export function atSea(port,{open,close}) {
   const mods=MODS.filter(m=>fitted.mods.includes(m.id));
   const tender=document.createElement('div');
   tender.id='tender';
-  get('wake').after(tender);
+  const usage=document.createElement('div');
+  usage.id='usage';
+  get('wake').after(tender,usage);
   document.body.classList.add('campaign');
   label('fleet','Pause','pause');
   label('dock','Ship','anvil');
@@ -41,6 +43,17 @@ export function atSea(port,{open,close}) {
     get('dock').classList.remove('vacant');
     get('upgrades').hidden=!mods.length;
     get('upgrades').textContent=String(mods.length);
+    const calls=[...new Set(p.calls)];
+    const name=id=>PARTS[id].name;
+    const first=calls[0];
+    usage.hidden=!first || over || !!p.reason;
+    if(first) {
+      const left=chargeLimit(ship,first)-(p.next.used[first]??0);
+      usage.textContent=name(first)+' → '+left+(calls.length>1?' · +'+(calls.length-1):'');
+    }
+    const gear=usage.hidden?'Ship and fittings':'Charges in this plan · '+calls.map(name).join(', ');
+    get('dock').title=gear;
+    get('dock').setAttribute('aria-label','Ship · '+gear);
     tender.hidden=!p.state.tender;
     if(p.state.tender) {
       tender.textContent='Tender '+p.state.tender.hp+' → '+p.next.tender.hp;
@@ -65,7 +78,10 @@ export function atSea(port,{open,close}) {
   }
   function gear(p) {
     const parts=equipment(p.state);
-    const calls=p.calls.map(id=>PARTS[id].name);
+    const calls=[...new Set(p.calls)].map(id=>{
+      const before=chargeLimit(ship,id)-(p.state.used?.[id]??0);
+      return PARTS[id].name+' · '+before+' → '+(before-p.calls.filter(call=>call===id).length);
+    });
     const skills=Object.keys(p.state.fit.skills);
     open(HULLS[p.state.hullId].name,`<p>${HULL_TRAITS[p.state.hullId]}</p>
       ${parts.map(item=>`<p><b>${item.name}</b> · ${item.cards.map(c=>c.name).join(' + ')}</p>`).join('')}
@@ -83,11 +99,11 @@ export function atSea(port,{open,close}) {
   }
   function guide(p) {
     const s=p.state,r=s.rival;
-    const goals=DEEDS.filter(d=>d.sea===s.sea && !known(log,d.id));
+    const goals=DEEDS.filter(d=>d.sea===s.sea && availableDeed(d,s) && !known(log,d.id));
     open('Four Bells',`<p><b>The ship sails itself.</b> Play up to four cards to shape its course. Empty bells sail straight ahead. Hover or hold a card to see its effect.</p>
       <h3>${r.name} · ${r.attack}</h3><p>${r.style} Your opponent is aiming at the stripes. Only your finish after IV matters.
       Outside the stripes, expect ${s.bow} damage within ${s.reach} m. Guard absorbs damage. If a striped attack gets through, the targeted station breaks.</p>
-      ${r.armour?`<p>Armour blocks ${r.armour} per hit. A shot from behind bypasses it.</p>`:''}
+      ${r.armour?`<p>Armour blocks up to ${r.armour} on the first hit each turn. A shot from behind bypasses it.</p>`:''}
       ${r.stages>1?`<p><b>Phase ${phaseOf(s)+1}/${r.stages}.</b> ${threshold(s)?'At '+threshold(s)+' hull the enemy breaks off. Both sides stop firing until the next hand.':'Sink this foe to win.'} Each phase adds 2 attack.</p>`:''}
       ${s.tender?`<p>Keep one crew free or gain 3 guard to protect your tender. Otherwise it loses ${s.tender.harm} hull each turn the foe can attack.</p>`:''}
       <h3>${SEAS[s.sea].name}</h3><p>${crossingAdvice(s.sea,s.approach)}</p>
@@ -136,8 +152,16 @@ export function atSea(port,{open,close}) {
     get('silver').onclick=()=>take('silver');
   }
   function hint(order,p) {
-    const i=order.slots.findIndex(Boolean);
-    if(i===-1) return 'Sail forward to close the gap, or trade for a different card.';
+    if(p.next.outcome==='won' && !p.reason) return 'Your orders will sink the enemy. Sail four bells to finish.';
+    const i=order.slots.findIndex((item,n)=>item && !p.order.slots[n]);
+    if(i===-1) {
+      if(p.reason) return p.reason;
+      if(p.next.outcome==='lost') return 'You will sink. Clear your orders and try a different course.';
+      const miss=p.shots.find(e=>!e.shot.hits);
+      if(miss) return miss.cmd.name+' will miss at '+BELLS[miss.index]+'. Try moving it, or take it back.';
+      if(p.dealt) return 'This pass deals '+p.dealt+' and costs '+p.taken+' hull. Sail when ready.';
+      return 'Sail forward to close the gap'+(p.state.deck.traded?'.':', or trade for a different card.');
+    }
     const c=p.kit[order.slots[i].id];
     return 'Try '+c.name+' at '+BELLS[i]+' · '+c.effect;
   }

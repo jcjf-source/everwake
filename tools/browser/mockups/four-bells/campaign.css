@@ -4,6 +4,9 @@
 .campaign .status{white-space:nowrap}
 .campaign .foe .status{font-size:clamp(.75rem,1.06vw,.91rem)}
 .campaign #feet{flex-wrap:wrap}
+#stations>span.threat{border-style:dashed;border-color:var(--red);background:#572525bc;color:#ffbba5;font-weight:700}
+#usage{color:#ffde99;font-size:.86rem;font-weight:615;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+[data-phase=movie] #usage{display:none}
 #tender{font-size:.9rem;color:var(--gilt);font-weight:620}
 #tender.danger{color:var(--red)}
 .salvage{display:flex;justify-content:center;gap:.8rem;margin:1rem auto .3rem;max-width:700px}
@@ -18,6 +21,7 @@
 #editSockets{display:flex;width:100%;margin-top:.63rem;justify-content:space-between;gap:.6rem;border-color:#70504e;background:#160f19;color:var(--mist);font-weight:500}
 #editSockets strong,#editSockets b{color:var(--gilt);white-space:nowrap}
 #editSockets:hover{border-color:var(--gilt);background:#38252a}
+.docked #openingList .randomDraw{border-style:dashed;opacity:.8;cursor:default;color:var(--mist)}
 .docked .opening{margin-top:.66rem}
 #armoury{flex:1;min-height:0;overflow:auto;padding:0 1.2rem 1.4rem;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;scroll-padding-top:4.4rem}
 .supplyHead{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:1rem;padding:.68rem 0;background:#211620fa;box-shadow:0 3px 8px -4px #01040e;border-bottom:1px solid var(--rule)}
@@ -59,7 +63,8 @@
 @media(max-width:760px){
   .docked .benchTabs button{white-space:nowrap;padding:.44rem .2rem}
   #armoury{padding-inline:.65rem}
-  .supplyHead span{display:none}
+  .supplyHead{flex-wrap:wrap;gap:.3rem .6rem}
+  .supplyHead span{order:1;width:100%;font-size:.87rem}
   #armoury h4 span{display:block;margin:.26rem 0 0;font-size:.9rem}
   #editSockets{font-size:.85rem;flex-wrap:wrap}
 }
@@ -69,5 +74,5 @@
   .campaign #feet button{font-size:.86rem;padding:.43rem .52rem}
   .campaign .foe .status{font-size:.72rem}
   .campaign #feet{gap:.4rem}
-  #tender{font-size:.76rem}
+  #tender,#usage{font-size:.76rem}
 }

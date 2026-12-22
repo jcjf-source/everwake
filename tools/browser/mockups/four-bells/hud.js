@@ -1,3 +1,4 @@
+import { PARTS } from '../../../../src/data/shipyard.js';
 import { phaseOf } from '../../../../src/bells/rivals.js';
 import { bankText } from '../../../../src/bells/combos.js';
 import { HULLS, tierOf } from '../../../../src/data/hulls.js';
@@ -165,10 +166,13 @@ function crew(p,progress=null) {
   }).join('');
   for(const [id,el] of Object.entries(station)) {
     const fault=now.faults.includes(id);
-    const repaired=!fault && p.state.faults.includes(id);
+    const risk=!progress && p.damage===id && p.next.faults.includes(id);
+    const auto=!progress && (p.damage===id || fault) && !p.next.faults.includes(id);
+    const repaired=auto || !fault && p.state.faults.includes(id) && !risk;
+    el.classList.toggle('threat',risk);
     el.classList.toggle('fix',repaired);
-    el.classList.toggle('broken',fault);
-    el.title=fault?FAULT[id]+' · Play Patch or a repair card':repaired?'Repair planned':STATIONS[id]+' ready';
+    el.classList.toggle('broken',fault && !auto);
+    el.title=risk?'Hit after IV · '+FAULT[id]+' next turn':auto?'Automatic repair after IV':fault?FAULT[id]+' · Play Patch or a repair card':repaired?'Repair planned':STATIONS[id]+' ready';
     el.setAttribute('aria-label',STATIONS[id]+' · '+el.title);
   }
 }
@@ -190,9 +194,10 @@ function chainHint({state,order}) {
 
 export function tip(p) {
   if(p.reason) return p.reason;
+  if(p.next.outcome==='lost') return p.breach?'Wake breach · this course will sink your ship.':'This course will sink your ship.';
+  if(p.next.saved && !p.state.saved) return 'Heartwood will save you on 1 hull. It only works once per battle.';
   if(p.breach) return (p.breaches>1?p.breaches+' breaches':'Breach at 100 Wake')+' · '+(9*p.breaches)+' damage from below';
   if(p.next.outcome==='won') return 'Sinking shot · their return fire will fall silent.';
-  if(p.next.outcome==='lost') return 'This course will sink your ship.';
   if(p.transition) return 'Phase broken · their attack is cancelled. Save your remaining shots.';
   if(p.next.tender && p.next.tender.hp<p.state.tender.hp) return 'Tender −'+(p.state.tender.hp-p.next.tender.hp)+' hull. Keep one crew free or raise 3 guard.';
   if(p.drag) return 'The deep pulls you under · '+p.drag+' hull lost after IV. Finish the fight.';
@@ -202,6 +207,10 @@ export function tip(p) {
   if(miss) {
     if(p.events.some(e=>e.index>miss.index && e.turn)) return 'You fire before you turn. Try moving the turn card ahead of the shot.';
     return miss.shot.miss==='Out of range'?'Too far away. Try firing at a closer bell.':'Your shot points away from the target. Turn or move the shot.';
+  }
+  if(p.state.campaign && p.blast && !p.hurt) {
+    const id=p.calls.find(id=>['mist','ink','mirror','pennant','ward','ballast'].includes(id));
+    if(id) return PARTS[id].name+' blocks this hit. '+(p.danger?'Turn clear or add guard to save the charge.':'Add guard to save the charge.');
   }
   const hint=chainHint(p);
   if(hint) return hint;
@@ -220,6 +229,7 @@ export function tip(p) {
     if(!p.events[3].faults.includes('guns') && second?.id==='left' && !third) return 'A sharp turn lines up your bow. Play Harpoon at III.';
     if(first?.id==='pump' && !second) return 'Hook left sets up Broadside. Tack left sets up Harpoon.';
   }
+  if(p.damage && !p.next.faults.includes(p.damage)) return STATIONS[p.damage]+' will be hit and automatically repaired after IV.';
   if(p.damage) return 'Salvo will hit the '+STATIONS[p.damage].toLowerCase()+'. Turn out of the stripes or block the shot.';
   if(p.chase && p.hurt) return 'Their bow gun hits for '+p.blast+' within '+(p.state.reach??270)+' m. Add guard or sail farther.';
   if(p.next.carry) return 'Next turn · '+bankText(p.next.carry);
@@ -263,7 +273,7 @@ export function renderPlan(p,history,over=false,mode='') {
   get('trace').disabled=!!p.reason;
   get('numbers').innerHTML=`<span>Deal <b>${p.dealt}</b></span><span>Take <b>${p.taken}</b></span>`;
   get('commit').disabled=!!p.reason;
-  const label=p.reason?'Revise orders':p.breach?'Risk breach':'Sail four bells';
+  const label=p.reason?'Revise orders':p.next.outcome==='lost'?'Risk sinking':p.breach?'Risk breach':'Sail four bells';
   text(get('sailText'),label);
   text(get('hint'),tip(p));
   get('hint').classList.toggle('danger',!!(p.reason || p.breach || p.next.outcome==='lost'));
@@ -377,8 +387,12 @@ export function movieState(p,seq,frame,replay,paused) {
   const e=p.events[b.index];
   const now={...p.state,...e,index:b.index,used:e?.used??0};
   if(volley && !b.landed) now.foe+=volley.dealt;
-  if(b.struck) {now.hp=Math.max(0,now.hp-p.hurt-p.toll);now.foe=p.next.foe;now.faults=p.next.faults;}
-  if(b.breached) now.hp=p.next.hp;
+  if(b.struck) {
+    const beforeBreach=p.state.hp+p.heal-p.hurt-p.toll-p.drag;
+    now.hp=p.breach && !b.breached?Math.max(p.next.hp,beforeBreach):p.next.hp;
+    now.foe=p.next.foe;
+    now.faults=p.next.faults;
+  }
   headers(p,now);
   crew(p,now);
   renderTrack(p,b.index,true);
@@ -388,11 +402,14 @@ export function movieState(p,seq,frame,replay,paused) {
   const rival=p.state.rival?.name??RIVALS[p.state.sea]?.name??'Corsair';
   if(e?.combo && (!e.shot || b.landed)) msg+=' · '+e.combo;
   if(e?.flood && b.landed) msg+=' · Guns flooded';
-  if(!p.sunk && b.salvo>=0) msg=p.chase?'Bow gun fires':rival+' fires';
+  if(!p.sunk && !p.transition && b.salvo>=0) msg=p.chase?'Bow gun fires':rival+' fires';
   if(b.struck) msg=p.transition?'Next phase · attack cancelled':p.sunk?rival+' sunk':p.hurt?'Hit · −'+p.hurt+' hull':p.blast?'Volley blocked':'Clear of the salvo';
   if(b.struck && p.toll) msg+=' · Bell −'+p.toll;
+  if(b.struck && p.drag) msg+=' · Deep −'+p.drag;
+  if(b.struck && p.damage) msg+=' · '+STATIONS[p.damage]+(p.next.faults.includes(p.damage)?' damaged':' repaired');
   if(b.struck && p.growth) msg+=' · Vines +'+p.growth;
   if(b.breached) msg='Breach · −'+(9*p.breaches)+' hull';
+  if(b.struck && (!p.breach || b.breached) && p.next.saved && !p.state.saved) msg='Heartwood · survived on 1 hull';
   text(get('narration'),(replay?'Replay · ':'')+msg);
 }
 
@@ -401,13 +418,15 @@ export function impacts(view,p,frame) {
   if(!frame) {if(host.firstChild) host.replaceChildren();return;}
   const {beat:b,volley}=frame;
   const fresh=volley && b.impact>=0 && b.impact<1.05;
-  const enemy=b.strike>=0 && b.strike<1.03 && !p.sunk;
+  const enemy=b.strike>=0 && b.strike<1.03 && !p.sunk && !p.transition;
   const hit=b.breached?b.breach:enemy?b.strike:fresh?b.impact:-1;
   if(hit<0 || hit>1.05) {if(host.firstChild) host.replaceChildren();return;}
   const at=b.breached||enemy?p.end:volley.target;
   const q=view.project(at,19);
   const foe=!b.breached && !enemy;
-  const label=b.breached?'−'+(9*p.breaches):enemy?p.hurt+p.toll?'−'+(p.hurt+p.toll):p.blast?'Guard':'Clear':volley.dealt?'−'+volley.dealt:'Miss';
+  const loss=p.hurt+p.toll+p.drag;
+  const saved=p.next.saved && !p.state.saved && (b.breached || enemy && !p.breach);
+  const label=saved?'1 hull':b.breached?'−'+(9*p.breaches):enemy?loss?'−'+loss:p.blast?'Guard':'Clear':volley.dealt?'−'+volley.dealt:'Miss';
   if(!host.firstChild) host.append(document.createElement('strong'));
   const el=host.firstElementChild;
   text(el,label);

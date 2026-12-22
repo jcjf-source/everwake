@@ -115,7 +115,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     const before=select.selectedIndex;
     select.innerHTML=options(presets().map(p=>p.name));
     select.selectedIndex=before<0 || before>=select.options.length?(saved()?PRESETS.length:0):before;
-    get('learned').textContent=countKnown(log)+' / '+ALL.length;
+    get('learned').textContent=berth?log.ships[draft.hullId]+(log.ships[draft.hullId]===1?' win':' wins'):countKnown(log)+' / '+ALL.length;
   }
   function previewBuild() {
     const preset=presets()[get('preset').selectedIndex];
@@ -363,7 +363,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
   };
   get('openLog').onclick=()=>logbook(log,kit,(rarity,query)=>{
     refreshPresets();
-    if(query) {
+    if(rarity) {
       togglePanel(false);
       get('query').value=query;
       get('school').value='any';
@@ -371,7 +371,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
       view=0;
     }
     render();
-  });
+  },!!berth);
   get('saveBuild').onclick=()=>{
     log.favourites[draft.hullId]=favourite(draft);
     const stored=saveLog(log);
@@ -435,9 +435,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
   };
   box.addEventListener('close',()=>{box.remove();port?.close();},{once:true});
   if(berth) {
-    get('openLog').title='View unlearned designs and their requirements';
-    get('openLog').innerHTML='<b id="learned"></b> · To learn ›';
-    get('openLog').onclick=()=>{togglePanel(false);filter('missing');};
+    get('openLog').title='Victories aboard '+hull.name+' · Signatures, prizes and legendary deeds';
     get('saveBuild').hidden=true;
     get('saveBuild').onclick=null;
     get('shopTab').onclick=()=>togglePanel('market');

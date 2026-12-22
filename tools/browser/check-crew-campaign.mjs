@@ -92,7 +92,7 @@ async function play() {
   assert.equal(await ev(at('#numbers')+'.textContent'),'Deal '+p.dealt+'Take '+p.taken);
   assert.deepEqual((await ship()).battle,before.battle);
   await tap('#commit');
-  await ready('#game:not([data-phase=sailing])');
+  await ready('#game:not([data-phase=movie])');
   const after=await ship();
   assert.equal(after.battle?.hp,p.next.foe);
   assert.equal(after.hull,p.next.hp);
@@ -117,6 +117,16 @@ async function yard() {
   await click('[data-crew-deck]');
   await ready('#library[open]');
   await shot('pairs');
+  await tap('#openLog');
+  await ready('#logbook[open]');
+  assert.equal(await ev(at('#readLog')),null);
+  assert.match(await ev(at('#cardProgress')+'.textContent'),/7 \/ 21 signatures/);
+  await shot('deeds');
+  await tap('[data-deed]');
+  assert.equal(await ev(at('#rarity')+'.value'),'legendary');
+  await tap('#openLog');
+  await tap('#toLearn');
+  assert.equal(await ev(at('#rarity')+'.value'),'missing');
   await tap('#shopTab');
   await shot('armoury');
   await tap('[data-buy=cannon]');
@@ -160,6 +170,11 @@ async function intercept() {
   assert.ok(await ev('!!'+at('[data-card=roundShot]')));
   assert.equal(await ev(at('#flat')+'.hidden'),!flat);
   await shot('intercept');
+  assert.match(await ev(at('#hint')+'.textContent'),/Mist flask/);
+  assert.match(await ev(at('#usage')+'.textContent'),/Mist flask → 0/);
+  await tap('#example');
+  assert.ok(await ev(at('#announce')+'.textContent.length>0'));
+  assert.deepEqual((await ship()).battle,start.battle);
   await tap('#dock');
   await tap('#done');
   await tap('#guide');
@@ -170,6 +185,15 @@ async function intercept() {
   assert.equal(traded.battle.bells.trade,'port');
   await play();
   const saved=await ship();
+  await tap('#replay');
+  await ready('#game[data-phase=movie]');
+  await s.wait(1200);
+  await tap('#pause');
+  assert.equal(await ev(at('#pause')+'.textContent'),'Resume');
+  await shot('waterline');
+  await tap('#skip');
+  await ready('#game[data-phase=plot]');
+  assert.deepEqual((await ship()).battle,saved.battle);
   await reload();
   await ready('#loading[hidden]');
   assert.deepEqual((await ship()).battle,saved.battle);
@@ -237,6 +261,12 @@ async function land() {
   const parsed=parseSave(await ev("sessionStorage.getItem('everwake.save')"));
   assert.ok(parsed.ok,parsed.error);
   assert.deepEqual(parsed.game.ship.bells,home.bells);
+  await open();
+  await click('[data-crew-deck]');
+  await ready('#library[open]');
+  assert.ok(await ev(doc+".querySelectorAll('#openingList .randomDraw').length>0"));
+  await shot('bonus');
+  await tap('#exitLibrary');
   console.log('Walked to the sentry, played the land deck, sailed home and banked cargo.');
 }
 
@@ -252,6 +282,21 @@ async function sample(name) {
 async function checkLate() {
   await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')");
   await screen(2);
+  await sample('guardian-1');
+  const initial=await ship();
+  await tap('#fleet');
+  await tap('#withdraw');
+  assert.ok((await ship()).battle);
+  await tap('#withdraw');
+  await wait("!!document.querySelector('#voyage .last-watch')");
+  const saved=await ship();
+  assert.equal(saved.shore,'harbour');
+  assert.equal(saved.losses,initial.losses+1);
+  assert.equal(saved.lastWatch.cause,'withdraw');
+  assert.equal(saved.battle,null);
+  assert.deepEqual(saved.bells.builds,initial.bells.builds);
+  await shot('rescue-touch');
+  console.log('Withdrawal required confirmation, preserved the ship and delivered the rescue report.');
   await sample('guardian-1');
   assert.equal((await ship()).quarry,'guardian');
   await shot('guardian-touch');

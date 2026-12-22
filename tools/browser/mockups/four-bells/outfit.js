@@ -69,7 +69,9 @@ function column(part,kit,draft,berth) {
 // choices never advances the voyage's seed or touches the battle in progress.
 export function outfitPanel(draft,kit,berth) {
   const parts=equipment(draft);
-  const {hand}=deal(pack(draft));
+  const deck=pack(draft);
+  const {hand}=deal(deck);
+  const draws=berth?hand.length-deck.opening.length:0;
   const lead=draft.lead??'ship';
   const shuffle=draft.opening?.length===0;
   const summary=baseCards(draft).map(id=>kit[id].name).join(' · ');
@@ -78,13 +80,15 @@ export function outfitPanel(draft,kit,berth) {
       ${draft.mods.map(id=>MODS.find(m=>m.id===id).name).join(' · ')||'No upgrades fitted'}<strong>Armoury ›</strong></button>`:''}
     <div class="opening">
       <div class="openingTitle">
-        <h3>${berth && draft.opening?.length?'Opening hand · last two drawn':'Opening hand'}</h3>
+        <h3>${draws?'Opening hand · '+draws+' drawn at sea':'Opening hand'}</h3>
         ${shuffle?'<small>Shuffled</small>':`<div id="leadChoice" role="group" aria-label="Opening priority">
           <button data-lead="ship" aria-pressed="${lead==='ship'}">Ship first</button>
           <button data-lead="orders" aria-pressed="${lead==='orders'}">Orders first</button>
         </div>`}
       </div>
-      <div id="openingList" role="group" aria-label="Your first five cards">${hand.map(key=>{
+      <div id="openingList" role="group" aria-label="Your first five cards">${hand.map((key,i)=>{
+        if(berth && i>=deck.opening.length) return `<button disabled class="randomDraw">
+          ${art('stars')}<span><em>At sea</em>Draw a card</span></button>`;
         const card=kit[kind(key)],origin=sourceFor(card);
         const tag=origin?.name??(card.rarity==='signature'?'Signature':card.rarity==='legendary'?'Legend':
           draft.opening?.includes(key)?'Prize':'Order');

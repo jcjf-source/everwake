@@ -22,8 +22,12 @@ const feats=[
 export const DEEDS=LEGENDS.map(({id},i)=>{
   const course=APPROACHES[i-feats.length],sea=Math.min(i,SEAS.length-1);
   const [goal,done]=feats[i]??['Defeat the Admiral with '+course?.name+'.',(_,s)=>s.approach===course.id];
-  return {id,sea,goal,done};
+  return {id,sea,goal,done,...(course?{rival:'admiral'}:{})};
 });
+
+// In the standalone voyage the Admiral is the only Mourning Sea rival.
+// In the campaign the same waters contain ordinary patrols as well.
+export const availableDeed=(deed,state)=>!deed.rival || !state.campaign || state.rival?.kind===deed.rival;
 
 export const MASTERY=[0,1,3];
 const venue=c=>c.sea??({ghost:0,salvage:4,thunder:3})[c.id];
@@ -68,7 +72,7 @@ export function offers(log,sea) {
 export function victory(log,state,passes) {
   if(!state.voyage || state.outcome!=='won' || !passes?.length) return null;
   const {sea,hullId}=state;
-  const gifts=DEEDS.filter(d=>d.sea===sea && !known(log,d.id) && d.done(passes,state)).map(d=>d.id);
+  const gifts=DEEDS.filter(d=>d.sea===sea && !known(log,d.id) && availableDeed(d,state) && d.done(passes,state)).map(d=>d.id);
   const signature=ALL.find(c=>c.hullId===hullId && MASTERY[c.rank]===log.ships[hullId]+1);
   if(signature) gifts.push(signature.id);
   return {sea,hullId,gifts,options:offers(log,sea)};

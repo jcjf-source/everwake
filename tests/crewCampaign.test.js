@@ -8,12 +8,14 @@ import { mooring, landPath } from '../src/world/seaChart.js';
 import { fleetOrders, siteOrders } from '../src/systems/fleet.js';
 import { maxHull } from '../src/systems/naval.js';
 import { battleChoice } from '../tools/sim/policy.mjs';
+import { pack } from '../src/bells/loadouts.js';
+import { deal } from '../src/bells/deck.js';
 import { fittedDeck, shipBook, sockets, setupFor, rigOf, stockOrder, RELICS } from '../src/bells/armoury.js';
 import { resume, spoils } from '../src/bells/encounter.js';
 import { example } from '../src/bells/example.js';
-import { commands, initial } from '../src/bells/cards.js';
+import { commands, initial, aboard, put } from '../src/bells/cards.js';
 import { shipFit } from '../src/bells/shipFit.js';
-import { known } from '../src/bells/rewards.js';
+import { known, DEEDS, victory as cardVictory, blankLog } from '../src/bells/rewards.js';
 import { lookoutPage, contactsBook } from '../src/ui/lookout.js';
 import { guidePages } from '../src/ui/seaGuide.js';
 import { locker } from '../src/ui/locker.js';
@@ -22,6 +24,8 @@ import { nextRank } from '../src/ui/shipSystems.js';
 import { shipwright, dockHulls } from '../src/ui/shipwright.js';
 import { readiness } from '../src/systems/seaReadiness.js';
 import { causeOf, recoveryPlan } from '../src/ui/lastWatch.js';
+import { sequence, frameAt, sounds } from '../tools/browser/mockups/four-bells/playback.js';
+import { landing } from '../tools/browser/mockups/four-bells/courseGuide.js';
 import { plot } from '../src/bells/battle.js';
 
 const harbour=startAtHarbour('everwake'),snapshot=serializeGame(harbour);
@@ -136,6 +140,10 @@ test('Plunder is awarded once, the ship stays on its mooring and the original la
   assert.ok(g.ship.cargo>0 && g.ship.taken.includes('gulls'));
   assert.ok(known(shipBook(g.ship),id));
   assert.ok(known(shipBook(g.ship),'wisp'));
+  const seaDeck=pack(setupFor(g.ship,0,9482));
+  assert.equal(seaDeck.opening[0],id);
+  assert.ok(seaDeck.opening.length<5);
+  assert.deepEqual(deal(seaDeck).hand.slice(0,seaDeck.opening.length),seaDeck.opening);
   assert.deepEqual([g.ship.at,g.ship.hull,g.ship.damage,g.ship.wake],[at,hull,damage,wake]);
   run(g,'land');
   run(g,'bells.outfit',fittedDeck(g.ship),false);
@@ -275,4 +283,58 @@ test('Four Bells dock, lookout, system quotes and legacy help reflect the active
   const old=recover(snapshot);
   run(old,'commission');
   assert.match(guidePages(old.ship,true).fight.body,/lanes/);
+});
+
+test('The three Admiral deeds require both the named foe and the stated approach',()=>{
+  const deeds=DEEDS.filter(d=>d.rival==='admiral');
+  assert.equal(deeds.length,3);
+  for(const [i,approach] of ['full','quiet','storm'].entries()) {
+    const state={sea:5,hullId:0,voyage:true,outcome:'won',approach};
+    const awards=extra=>cardVictory(blankLog(),{...state,...extra},[{toll:1}]).gifts
+      .filter(id=>deeds.some(d=>d.id===id));
+    assert.deepEqual(awards({}),[deeds[i].id]);
+    assert.deepEqual(awards({campaign:true,rival:{kind:'eel'}}),[]);
+    assert.deepEqual(awards({campaign:true,rival:{kind:'admiral'}}),[deeds[i].id]);
+  }
+});
+
+test('Hints respect a reserved bell and a held card without consuming any fitting',()=>{
+  const g=enter();
+  cast(g);
+  const {state,rig}=resume(g.ship);
+  const planned=put(initial(),0,aboard('left'));
+  planned.keep=state.deck.hand[0];
+  const before=structuredClone({planned,state});
+  const suggestion=example(state,rig,planned);
+  assert.deepEqual(suggestion.slots[0],planned.slots[0]);
+  assert.equal(suggestion.keep,planned.keep);
+  assert.ok(suggestion.slots.slice(1).some(Boolean));
+  const pass=plot(state,suggestion,rig);
+  assert.equal(pass.reason,'');
+  assert.ok(!pass.calls.includes('mist'));
+  const straight=plot(state,initial(),rig);
+  assert.ok(straight.calls.includes('mist'));
+  assert.equal(straight.taken,0);
+  assert.deepEqual({planned,state},before);
+});
+
+test('Breaking a phase cancels the counterattack in the rules, finish marker, sound and playback',()=>{
+  const g=enter();
+  cast(g);
+  const {state,rig}=resume(g.ship);
+  const boss={...state,rival:{...state.rival,stages:2},foe:Math.floor(state.maxFoe/2)+1};
+  const p=plot(boss,put(put(initial(),0,aboard('left')),1,aboard('iron')),rig);
+  assert.equal(p.reason,'');
+  assert.ok(p.transition);
+  assert.equal(p.blast,0);
+  assert.equal(landing(p).label,'Phase ends');
+  const seq=sequence(p);
+  const end=frameAt(p,seq,seq.strike+.1);
+  assert.ok(end.beat.salvo<0);
+  assert.deepEqual(sounds(p,{elapsed:seq.salvo-.01},end.beat),[]);
+  const fatal=plot({...state,hp:1,round:14},initial(),rig);
+  assert.ok(fatal.drag && !fatal.hurt);
+  assert.equal(fatal.next.hp,0);
+  const run=sequence(fatal);
+  assert.ok(frameAt(fatal,run,run.strike+.35).beat.founder>0);
 });

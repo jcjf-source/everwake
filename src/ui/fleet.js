@@ -51,8 +51,7 @@ export function fleetPanel(dialog,options,show) {
   let book,look=0,back='deck',tale;
   const way=()=>route && plan(game,dest,route);
   const sighting=()=>studyTarget(s,way(),s.shore?[]:nearby(w,s));
-  function consult() {
-    const subject=sighting();
+  function consult(subject=sighting()) {
     book=contactsBook(s,subject);
     look=lookoutTurn(subject);
   }
@@ -356,7 +355,10 @@ export function fleetPanel(dialog,options,show) {
     }
     if (d.tab) {
       tale=d.tale==null?undefined:Number(d.tale);
-      if (d.tab==='lookout') {back=mode;consult();}
+      if (d.tab==='lookout') {
+        back=mode;
+        consult(el.closest('.last-watch')?s.lastWatch?.enemy:undefined);
+      }
       if (d.tab==='ships') {hull=Number(d.berth??s.hullId);turn=0;}
       mode=d.tab;pick=null;ask='';
       layout.selected=null;

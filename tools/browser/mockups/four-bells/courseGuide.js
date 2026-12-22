@@ -8,9 +8,13 @@ export function landing(p) {
   if(p.trapped) return {tone:'stop',label:'Trapped'};
   if(p.reason) return {tone:'stop',label:'Revise'};
   if(p.next.outcome==='lost') return {tone:'stop',label:'Sinks'};
+  if(p.next.saved && !p.state.saved) return {tone:'stop',label:'1 hull'};
   if(p.toll) return {tone:'stop',label:'Bell · −'+p.taken};
-  if(p.breach) return {tone:'stop',label:'−'+p.taken+' hull'};
+  if(p.breach || p.drag) return {tone:'stop',label:'−'+p.taken+' hull'};
   if(p.sunk) return {tone:'clear',label:'Victory'};
+  if(p.transition) return {tone:'clear',label:'Phase ends'};
+  if(p.next.tender && p.state.tender.hp>p.next.tender.hp)
+    return {tone:'stop',label:'Tender −'+(p.state.tender.hp-p.next.tender.hp)};
   if(p.hurt) return {tone:p.chase?'close':'stop',label:(p.chase?'Bow −':'Salvo −')+p.hurt};
   if(p.blast) return {tone:'guard',label:'Blocked'};
   return {tone:'clear',label:'Clear'};

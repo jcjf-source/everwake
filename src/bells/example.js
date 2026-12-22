@@ -5,13 +5,15 @@ import { angle, bearing, distance } from './geometry.js';
 
 // Show one pass using only cards on the table. Search a manoeuvre
 // and a shot, follow up on hits that start a chain, then add support.
-export function example(state,rig) {
+export function example(state,rig,planned=initial()) {
   const {hand}=state.deck;
-  if(state.sea==null && state.round===1 && OPENING.every(k=>hand.includes(k))) {
+  if(!planned.keep && !planned.slots.some(Boolean) && state.sea==null && state.round===1 && OPENING.every(k=>hand.includes(k))) {
     return {slots:[pick('pump'),pick('port'),pick('guns'),rig.drill?pick('brace'):null],keep:null};
   }
   const kit=commands(rig,state);
-  const cards=[...hand.map(pick),...shipCards(state).map(aboard)];
+  const here=slot=>slot?.card??slot?.ship;
+  const used=new Set([planned.keep,...planned.slots.map(here)]);
+  const cards=[...hand.map(pick),...shipCards(state).map(aboard)].filter(c=>!used.has(here(c)));
   const moves=cards.filter(c=>kit[c.id].station==='helm');
   const shots=cards.filter(c=>kit[c.id].power);
   const follow=new Map(shots.map(first=>{
@@ -52,14 +54,17 @@ export function example(state,rig) {
       }
     }
   }
-  for(const base of fix?[initial(),put(initial(),0,fix)]:[initial()]) {
+  const free=planned.slots.indexOf(null);
+  const bases=[planned];
+  if(fix && free>=0) bases.push(put(planned,free,fix));
+  for(const base of bases) {
     lineUp(base);
     for(const [i,slot] of base.slots.entries()) {
       if(slot) continue;
       for(const move of moves) lineUp(put(base,i,move));
     }
   }
-  if(!best) return initial();
+  if(!best) return planned;
   for(const card of cards) {
     const cmd=kit[card.id];
     if(cmd.station && !cmd.extra || best.used+cmd.cost>best.hands.length || best.order.slots.includes(card)) continue;
@@ -69,5 +74,5 @@ export function example(state,rig) {
     }
   }
   const bank=shots.find(item=>item.card)??cards.find(item=>kit[item.id].bonus);
-  return !best.dealt && bank && !best.order.slots.includes(bank)?{...best.order,keep:bank.card}:best.order;
+  return !planned.keep && !best.dealt && bank?.card && !best.order.slots.includes(bank)?{...best.order,keep:bank.card}:best.order;
 }
