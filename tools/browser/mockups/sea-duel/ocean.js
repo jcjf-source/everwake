@@ -82,7 +82,7 @@ function resetWash(wash) {
   };
 }
 
-export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey,outfit,plotLighting}={}) {
+export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey,outfit,plotLighting,design}={}) {
   const renderer=new T.WebGLRenderer({canvas,context:gl});
   renderer.outputEncoding=T.sRGBEncoding;
   const scene=new T.Scene();
@@ -108,8 +108,23 @@ export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey,o
   scene.add(sky,water.mesh,light,sun,cold);
   uniforms.daylight.value=1;
   const swell=sampleSwell(uniforms.grain.value.image.data);
-  const boats=[false,true].map(foe=>buildBoat(scene,foe,uniforms,spark,swell,low));
-  const attachments=outfit?.(boats[0],spark);
+  // Group each hull with its spray, lights and damage effects. A swap
+  // hides the whole group and reuses its geometry on the next visit.
+  const berths=[new Map(),new Map()],boats=[];
+  function launch(state,i) {
+    const foe=i===1,plan=design?.(state,foe);
+    const key=plan?.key??'lesson';
+    if(boats[i]?.key===key) return;
+    if(boats[i]) boats[i].group.visible=false;
+    if(!berths[i].has(key)) {
+      const group=new T.Group();
+      scene.add(group);
+      const model=buildBoat(group,foe,uniforms,spark,swell,low,plan);
+      berths[i].set(key,{key,group,model,attachments:foe?null:outfit?.(model,spark)});
+    }
+    boats[i]=berths[i].get(key);
+    boats[i].group.visible=true;
+  }
   const fire=battery(scene,spark,swell);
   const lights=beacons(scene,spark,swell);
   let w=0,h=0,previous=null,wasRunning=false,box,look,settle=null,astern=null;
@@ -147,6 +162,8 @@ export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey,o
       if(!previous || previous.state.mode!==p.state.mode || previous.state.round>p.state.round ||
         (p.state.round===1 && previous.state!==p.state)) washes.forEach(resetWash);
       if(previous?.state!==p.state) {
+        launch(p.state,0);
+        launch(p.state,1);
         // Ease out to the next turn's available water without relocating
         // the hulls or abruptly shifting the pillars behind the brig.
         settle=look && previous?.next===p.state && !frame.reduced?
@@ -180,7 +197,7 @@ export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey,o
     const pose=lens(camera.aspect,high,sail,enemy,deck,intensity,astern);
     astern=deck>0 && deck<1?pose.astern:null;
     pose.x-=offset.x;pose.z-=offset.z;
-    lightPlot?.(pose.angle,deck);
+    lightPlot?.(pose.angle,deck,p.state);
     camera.position.set(pose.x,SEA+pose.y,pose.z);
     camera.rotation.set(-pose.tilt,-pose.angle,0,'YXZ');
     camera.fov=pose.fov;
@@ -195,9 +212,9 @@ export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey,o
       const {hit,sink,recoil}=roll(frame.exchange??p,beat,i===1);
       const sunk=phase==='over' && (i?p.next.foe:p.next.hp)===0;
       const bank=clamp(dh,-.18,.18)*intensity+recoil;
-      boats[i].follow({point,time,pose,offset,thrust,bank,hit,sink:sunk?1:sink,wash:washes[i]});
+      boats[i].model.follow({point,time,pose,offset,thrust,bank,hit,sink:sunk?1:sink,wash:washes[i]});
     }
-    attachments?.(frame);
+    boats[0].attachments?.(frame);
     fire(frame.exchange?{...frame,p:frame.exchange}:frame,offset);
     lights(frame,offset,camera);
     water.prepare(renderer,scene,camera);

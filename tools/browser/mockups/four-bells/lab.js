@@ -1,3 +1,5 @@
+import { loadVoyage, saveVoyage, nextLeg } from './voyage.js';
+import { finalSea, limitFor } from './crossing.js';
 import { clamp, lerp } from '../sea-duel/courses.js';
 import { ocean } from '../sea-duel/ocean.js';
 import { chart } from '../sea-duel/chart.js';
@@ -25,6 +27,7 @@ let state=start(setup),order=initial(),rig=fittings(),focus=0;
 let p,movie=null,instant=null;
 let previewPlan=null,previewTimer;
 const history=[];
+let stop=loadVoyage();
 let last=performance.now(),clock=0,frame=0,notice=0;
 let waterline=false,follow=true;
 let lens={from:0,to:0,start:0};
@@ -178,7 +181,7 @@ function demo() {
   const empty=next.slots.indexOf(null);
   assign(next,empty<0?2:empty);
   if(waterline) camera(false);
-  if(state.round===1 && !rig.drill && OPENING.every(k=>state.deck.hand.includes(k))) toast('Try Refit → Veteran gunners to free a sailor for Brace.');
+  if(state.sea==null && state.round===1 && !rig.drill && OPENING.every(k=>state.deck.hand.includes(k))) toast('Try Refit → Veteran gunners to free a sailor for Brace.');
   else if(next.keep) toast('Keeping '+p.kit[kind(next.keep)].name+' for a better angle next turn.');
   else if(!p.dealt) toast('Closing for a shot. Try Trade for a new card.');
   else toast('Try swapping two cards to see how the timing changes.');
@@ -194,12 +197,42 @@ function reset() {
   camera(false);
   plan();
 }
+function saveStop() {
+  if(!setup.voyage) return;
+  stop={setup,rig};
+  saveVoyage(stop);
+}
 function fresh() {
-  setup={cards:state.deck.cards,opening:[],level:state.level,seed:Math.floor(Math.random()*4294967296)};
+  setup={...setup,cards:state.deck.cards,opening:[],level:state.level,seed:Math.floor(Math.random()*4294967296)};
+  saveStop();
+  reset();
+}
+function fleet(options={}) {
+  if(movie) return;
+  menus.fleet({setup,rig,stop,trial:!options.restart && !setup.voyage && setup.sea!=null,depart,...options});
+}
+function depart(choice,parts) {
+  setup=choice;
+  rig=parts;
+  saveStop();
+  reset();
+  if(state.voyage && limitFor(state)>Object.values(rig).filter(Boolean).length)
+    toast('Refit has an empty slot. Choose an upgrade before you sail.');
+}
+function tutorial() {
+  if(setup.sea!=null) rig=fittings();
+  setup={};
   reset();
 }
 function advance(card) {
   if(state.outcome!=='won') return;
+  if(state.voyage) {
+    const next=nextLeg(state,card);
+    if(!next) return;
+    depart(next,rig);
+    fleet({arriving:true});
+    return;
+  }
   const deck=card?recruit(state.deck.cards,card):{cards:state.deck.cards,opening:[]};
   setup={...deck,seed:state.deck.seed,level:state.level+1};
   reset();
@@ -209,6 +242,7 @@ function rewind() {
   if(movie || !history.length) return;
   const back=history.pop();
   ({state,order,rig}=back);
+  saveStop();
   focus=back.focus;
   mode='';
   get('announce').hidden=true;
@@ -235,6 +269,8 @@ function finish() {
   if(!state.outcome) camera(priorView);
   if(!replay && !state.outcome) {
     toast('Dealt '+result.dealt+' · Took '+result.taken+(result.heal?' · Repaired '+result.heal:'')+
+      (result.growth?' · Foe healed '+result.growth:'')+
+      (result.toll?' · Bell −'+result.toll:'')+
       (result.damage?' · '+result.damage+' damaged':'')+
       (state.deck.cycles>result.state.deck.cycles?' · Deck reshuffled':''));
   }
@@ -290,14 +326,16 @@ function draw(now) {
 }
 
 const preview=given=>plot(state,order,given);
-const menus=sheets({example:demo,reset,fresh,advance,tutorial:()=>{setup={};reset();},preview,refit:next=>{
+const menus=sheets({example:demo,reset,fresh,advance,tutorial,fleet,preview,refit:next=>{
   rig=next;
+  saveStop();
   plan();
-  if(p.used===3 && rig.drill && !order.slots[3]) toast('One crew free. Add a fourth order.');
+  if(p.used===p.hands.length-1 && rig.drill && !order.slots[3]) toast('One crew free. Add a fourth order.');
 }});
+get('fleet').onclick=get('waterRule').onclick=()=>fleet();
 get('dock').onclick=()=>menus.refit(p);
 get('guide').onclick=()=>menus.guide(p);
-get('reset').onclick=()=>menus.reset();
+get('reset').onclick=()=>menus.reset(p);
 get('again').onclick=reset;
 get('high').onclick=()=>camera(false,true);
 get('low').onclick=()=>camera(true,true);
@@ -324,7 +362,11 @@ get('trade').onclick=()=>tool('trade');
 get('drawPile').onclick=()=>menus.piles(p,'draw');
 get('discardPile').onclick=()=>menus.piles(p,'discard');
 get('deckList').onclick=()=>menus.piles(p,'cards');
-get('claim').onclick=()=>menus.prize(p);
+get('claim').onclick=()=>{
+  if(finalSea(state)) fleet({restart:true});
+  else if(state.sea!=null && !state.voyage) fleet();
+  else menus.prize(p);
+};
 for(const root of [get('hand'),get('shipCards')]) {
   root.onclick=e=>{
     const el=e.target.closest('[data-command]');
@@ -378,7 +420,7 @@ document.addEventListener('keydown',e=>{
   if(e.key.toLowerCase()==='k') tool('keep');
   if(e.key.toLowerCase()==='t' && !get('trade').disabled) tool('trade');
   const shipKey={q:'left',e:'right',h:'iron',r:'patch'}[e.key.toLowerCase()];
-  if(shipKey && !e.repeat) get('shipCards').querySelector('[data-ship="'+shipKey+'"]').click();
+  if(shipKey && !e.repeat) get('shipCards').querySelector('[data-ship="'+shipKey+'"]')?.click();
   if(/^[1-5]$/.test(e.key) && !e.repeat) face(inHand(state.deck,order)[+e.key-1]);
   if(e.key==='Delete') recall(focus);
   if(['ArrowLeft','ArrowRight'].includes(e.key)) {
@@ -392,3 +434,4 @@ reduced.addEventListener('change',redraw);
 new ResizeObserver(redraw).observe(sea);
 plan();
 get('loading').hidden=true;
+if(location.hash==='#voyage' || location.hash==='#trials') fleet({trial:location.hash==='#trials'});

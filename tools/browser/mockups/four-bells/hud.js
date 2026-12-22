@@ -1,5 +1,9 @@
+import { HULLS, tierOf } from '../../../../src/data/hulls.js';
+import { SEAS } from '../../../../src/data/archipelago.js';
+import { SEA_RULES } from '../../../../src/data/seaRules.js';
+import { RIVALS, finalSea, liveRule, crossingAdvice, limitFor } from './crossing.js';
 import { art, engrave } from './art.js';
-import { BELLS, CREW, STATIONS, FAULT } from './cards.js';
+import { BELLS, STATIONS, FAULT } from './cards.js';
 import { clamp } from '../sea-duel/courses.js';
 import { HULL } from './battle.js';
 import { renderFan, layout } from './hand.js';
@@ -74,7 +78,7 @@ export function effect(e) {
 function renderTrack(p,at=-1,playing=false) {
   for(const e of p.events) {
     const i=e.index,el=slot[i],active=i===(playing?at:p.focus);
-    const resting=playing || p.used>=CREW.length;
+    const resting=playing || p.used>=p.hands.length;
     const name=e.cmd?.name??(resting?'Sail':'Open');
     const info=e.cmd?effect(e):resting?'Forward':active?'Pick a card':'Sail on';
     const bad=!!(e.error || e.breach || (e.shot && !e.shot.hits));
@@ -112,11 +116,25 @@ function meter(id,hp,next,max) {
 function headers(p,current=null) {
   const s=p.state,now=current??s,projected=current??p.next;
   text(get('round'),String(s.round).padStart(2,'0'));
-  get('duel').hidden=s.level===1;
+  const maximum=s.maxHull??HULL;
+  const hull=HULLS[s.hullId],region=SEAS[s.sea];
+  get('duel').hidden=!!region || s.level===1;
+  text(get('commandName'),hull?.name??'Storm Brig');
+  text(get('rivalName'),RIVALS[s.sea]?.name??'Red Corsair');
+  const rule=get('waterRule');
+  rule.hidden=!region;
+  if(region) {
+    const short=region.name.replace(/^The /,'').split(' ')[0];
+    rule.style.setProperty('--tint',region.colour);
+    rule.title=tierOf(s.hullId).label+' · '+hull.name+' · '+SEA_RULES[s.sea].name+' · '+crossingAdvice(s.sea,s.approach);
+    get('seaName').innerHTML=(s.voyage?s.level+'/'+SEAS.length:'Trial')+' · '+short+'<span>'+region.name.slice(region.name.indexOf(short)+short.length)+'</span>';
+    text(get('ruleText'),liveRule(p));
+    rule.classList.toggle('danger',!!(p.toll || p.growth));
+  }
   text(get('duel'),'Duel '+s.level);
-  get('hull').innerHTML=now.hp+' <span>/ '+HULL+'</span>';
+  get('hull').innerHTML=now.hp+' <span>/ '+maximum+'</span>';
   get('foe').innerHTML=now.foe+' <span>/ '+s.maxFoe+'</span>';
-  meter('playerBar',now.hp,projected.hp,HULL);
+  meter('playerBar',now.hp,projected.hp,maximum);
   meter('enemyBar',now.foe,projected.foe,s.maxFoe);
   const wake=now.wake+(projected.wake!==now.wake?' → '+projected.wake:'');
   get('wake').innerHTML=art('wave')+' Wake '+wake+(!current && p.breach?' · Breach!':'');
@@ -127,9 +145,9 @@ function headers(p,current=null) {
 
 function crew(p,progress=null) {
   const now=progress??p.events[3];
-  const free=CREW.length-now.used;
-  get('crew').innerHTML='Crew <b>'+Math.max(0,free)+'/4</b> <span>free</span>';
-  get('sailors').innerHTML=CREW.split('').map(c=>{
+  const free=p.hands.length-now.used;
+  get('crew').innerHTML='Crew <b>'+Math.max(0,free)+'/'+p.hands.length+'</b> <span>free</span>';
+  get('sailors').innerHTML=p.hands.split('').map(c=>{
     const e=p.events.find(e=>e.crew.includes(c));
     const busy=e && (!progress || e.index<=progress.index);
     return `<b class="${busy?'busy':''}" title="${busy?BELLS[e.index]+' · '+e.cmd.name:'Ready'}">${c}</b>`;
@@ -146,15 +164,17 @@ function crew(p,progress=null) {
 
 export function tip(p) {
   if(p.reason) return p.reason;
-  if(p.breach) return 'Breach at 100 Wake · 9 damage from below';
+  if(p.breach) return (p.breaches>1?p.breaches+' breaches':'Breach at 100 Wake')+' · '+(9*p.breaches)+' damage from below';
   if(p.next.outcome==='won') return 'Sinking shot · their return fire will fall silent.';
-  if(p.next.outcome==='lost') return 'This course will sink the brig.';
+  if(p.next.outcome==='lost') return 'This course will sink your ship.';
+  if(p.toll) return 'The bell takes '+p.toll+' hull through guard. Leave one hand free.';
+  if(p.growth) return 'Vines restore '+p.growth+' enemy hull after IV. Repair a station first.';
   const miss=p.shots.find(e=>!e.shot.hits);
   if(miss) {
     if(p.events.some(e=>e.index>miss.index && e.turn)) return 'You fire before you turn. Try moving the turn card ahead of the shot.';
     return miss.shot.miss==='Out of range'?'Too far away. Try firing at a closer bell.':'Your shot points away from the target. Turn or move the shot.';
   }
-  const lesson=p.state.round===1 && OPENING.every(key=>p.state.deck.hand.includes(key));
+  const lesson=p.state.sea==null && p.state.round===1 && OPENING.every(key=>p.state.deck.hand.includes(key));
   const [first,second,third]=p.order.slots;
   if(!p.order.slots.some(Boolean)) {
     if(lesson) return 'You sail forward. Play Pump out, then Hook left to dodge and set up your guns.';
@@ -162,14 +182,14 @@ export function tip(p) {
     return p.danger?'Finish outside the stripes. Try a Tack card or block the salvo.':
       p.chase?'Clear of the stripes. Their bow gun can still reach you.':'You finish clear. Play a card to line up a shot.';
   }
-  if(!p.dealt && p.used<4 && lesson) {
+  if(!p.dealt && p.used<p.hands.length && lesson) {
     if(first?.id==='left' && (!second || second.id==='charge')) return 'Your bow is in line. Try Harpoon and Brace for a quiet pass.';
     if(!p.events[3].faults.includes('guns') && second?.id==='port' && !third) return 'Hook left adds 3 damage. Play Broadside at III.';
     if(!p.events[3].faults.includes('guns') && second?.id==='left' && !third) return 'A sharp turn lines up your bow. Play Harpoon at III.';
     if(first?.id==='pump' && !second) return 'Hook left sets up Broadside. Tack left sets up Harpoon.';
   }
   if(p.damage) return 'Salvo will hit the '+STATIONS[p.damage].toLowerCase()+'. Turn out of the stripes or block the shot.';
-  if(p.chase && p.hurt) return 'Outside the stripes, but close enough for their bow gun to hit.';
+  if(p.chase && p.hurt) return 'Their bow gun hits for '+p.blast+' within '+(p.state.reach??270)+' m. Add guard or sail farther.';
   if(p.blast && !p.hurt) return 'Guard absorbs all '+p.blast+' incoming damage.';
   return 'You finish clear and keep this heading next turn.';
 }
@@ -181,16 +201,21 @@ export function renderPlan(p,history,over=false,mode='') {
   headers(p,over?p.next:null);
   get('back').disabled=get('replay').disabled=!history.length;
   get('clear').disabled=!p.order.slots.some(Boolean);
+  get('fleet').disabled=get('waterRule').disabled=false;
   get('dock').disabled=over;
+  get('dock').classList.toggle('vacant',!!p.state.voyage && Object.values(p.rig).filter(Boolean).length<limitFor(p.state));
   const count=Object.values(p.rig).filter(Boolean).length;
   get('upgrades').hidden=!count;
   text(get('upgrades'),String(count));
   if(over) {
     const won=p.next.outcome==='won';
+    const last=finalSea(p.state),trial=p.state.sea!=null && !p.state.voyage;
     get('claim').hidden=!won;
+    text(get('claim'),last?'New voyage':trial?'Sea trials':'Take a card');
     get('again').classList.toggle('primary',!won);
     text(get('resultLine'),'Turn '+p.state.round+' · '+(won?'Victory':'Defeat'));
-    text(get('result'),won?'The corsair sinks':'Lost to the Reach');
+    const title=last?'Six seas cleared':p.state.sea!=null?RIVALS[p.state.sea].name+' sinks':'The corsair sinks';
+    text(get('result'),won?title:'Lost to the Reach');
     text(get('report'),(won?p.next.hp+' hull left':p.next.foe+' enemy hull left')+' · '+p.next.wake+' Wake · '+history.reduce((n,p)=>n+p.dealt,0)+' damage dealt');
     return;
   }
@@ -307,14 +332,14 @@ export function movieState(p,seq,frame,replay,paused) {
   if(key===lastFrame) return;
   get('game').dataset.phase='movie';
   get('end').hidden=true;
-  get('dock').disabled=true;
+  get('dock').disabled=get('fleet').disabled=get('waterRule').disabled=true;
   get('movie').hidden=false;
   lastFrame=key;
   text(get('pause'),paused?'Resume':'Pause');
   const e=p.events[b.index];
   const now={...p.state,...e,index:b.index,used:e?.used??0};
   if(volley && !b.landed) now.foe+=volley.dealt;
-  if(b.struck) {now.hp=Math.max(0,now.hp-p.hurt);now.faults=p.next.faults;}
+  if(b.struck) {now.hp=Math.max(0,now.hp-p.hurt-p.toll);now.foe=p.next.foe;now.faults=p.next.faults;}
   if(b.breached) now.hp=p.next.hp;
   headers(p,now);
   crew(p,now);
@@ -322,9 +347,13 @@ export function movieState(p,seq,frame,replay,paused) {
   let msg=e?BELLS[b.index]+' · '+(e.cmd?.name??'Coast'):'Under way';
   if(e?.cmd && !e.shot) msg+=' · '+effect(e);
   if(e?.shot && b.landed) msg=volley.sunk?'Sinking shot':effect(e);
-  if(!p.sunk && b.salvo>=0) msg=p.chase?'Bow gun fires':'Corsair fires';
-  if(b.struck) msg=p.sunk?'Corsair sunk':p.hurt?'Hit · −'+p.hurt+' hull':p.blast?'Volley blocked':'Clear of the salvo';
-  if(b.breached) msg='Breach · −9 hull';
+  const rival=RIVALS[p.state.sea]?.name??'Corsair';
+  if(e?.flood && b.landed) msg+=' · Guns flooded';
+  if(!p.sunk && b.salvo>=0) msg=p.chase?'Bow gun fires':rival+' fires';
+  if(b.struck) msg=p.sunk?rival+' sunk':p.hurt?'Hit · −'+p.hurt+' hull':p.blast?'Volley blocked':'Clear of the salvo';
+  if(b.struck && p.toll) msg+=' · Bell −'+p.toll;
+  if(b.struck && p.growth) msg+=' · Vines +'+p.growth;
+  if(b.breached) msg='Breach · −'+(9*p.breaches)+' hull';
   text(get('narration'),(replay?'Replay · ':'')+msg);
 }
 
@@ -339,7 +368,7 @@ export function impacts(view,p,frame) {
   const at=b.breached||enemy?p.end:volley.target;
   const q=view.project(at,19);
   const foe=!b.breached && !enemy;
-  const label=b.breached?'−9':enemy?p.hurt?'−'+p.hurt:p.blast?'Guard':'Clear':volley.dealt?'−'+volley.dealt:'Miss';
+  const label=b.breached?'−'+(9*p.breaches):enemy?p.hurt+p.toll?'−'+(p.hurt+p.toll):p.blast?'Guard':'Clear':volley.dealt?'−'+volley.dealt:'Miss';
   if(!host.firstChild) host.append(document.createElement('strong'));
   const el=host.firstElementChild;
   text(el,label);

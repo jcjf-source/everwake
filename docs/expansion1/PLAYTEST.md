@@ -2,6 +2,10 @@
 
 This guide covers the local campaign on `expansion-1`. The public game still stops at the overlook. The [design draft](DROWNED_REACH.md) describes other ideas and the original short skiff trial.
 
+## Card-only combat preview
+
+For the separate [Four Bells mockup](../../tools/browser/mockups/four-bells/README.md), run `node tools/browser/mockups/four-bells/standalone.mjs --serve` and open its printed link. Choose **Fleet → Six-sea voyage** to unlock the same seven hulls over six duels. Use **Sea trials** to compare any ship and sea immediately. Movement comes entirely from cards. This short run keeps its own prizes and refits. The campaign below uses the sailing map, land deck, crew stations and silver economy.
+
 ## Start here
 
 Run `npm run preview:reach` and open the printed link on this computer. A fresh preview starts you at the quay with the stair cleared. It uses your expedition’s real deck, equipment, health and rewards on land. You can also import a first-land save and take that character down the stair.

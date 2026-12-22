@@ -205,6 +205,7 @@ uniform float flash;
 uniform vec3 sun;
 uniform vec3 stormLight;
 uniform vec3 strikes[3];
+uniform vec3 crestLight;
 uniform vec3 power;
 uniform sampler2D wind;
 #if WATER_QUALITY > 0
@@ -298,7 +299,7 @@ void main() {
   vec3 scatter = mix(vec3(.29,.15,.14),vec3(.055,.246,.272),east);
   scatter += vec3(.08,.19,.16)*swell.z;
   vec3 water = mix(deep,scatter,.14+.55*crest+.28*swell.z);
-  water = mix(water,vec3(.086,.013,.048)+vec3(.36,.031,.049)*crest*crest,redSea*(1.-released));
+  water = mix(water,vec3(.086,.013,.048)+crestLight*crest*crest,redSea*(1.-released));
   water = mix(water,vec3(.021,.097,.154)+vec3(.044,.19,.19)*crest,released);
   water *= .69 + .38*trough;
   vec2 beast = p - vec2(430.*sin(2.03-.018*clock), -846.);
@@ -387,6 +388,7 @@ export function createReachWater(sky, quality, { released=false, redSea=false, w
       reflection: { value: target?.texture },
       mirrorMatrix: { value: mirrorMatrix },
       level: { value: SEA },
+      crestLight: { value: new THREE.Vector3(.36,.031,.049) },
       released: { value: Number(released) }, redSea: { value: Number(redSea) },
       maelstrom: { value: new THREE.Vector2(...MAELSTROM) },
       breakers: { value: BREAKERS },

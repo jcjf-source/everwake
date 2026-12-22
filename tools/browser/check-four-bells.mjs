@@ -408,9 +408,104 @@ try {
   await locate(face('left'));
   await locate(face('guns'));
   await locate('#commit');
+  await checkFleet();
   const errors=s.logs.filter(msg=>/^(EXC |error |LOG error)/.test(msg));
   assert.deepEqual(errors.map(x=>x.slice(0,340)),[]);
   console.log('Keyboard, defeat, restart, touch, ship cards and compact through desktop layouts passed.',offline?'Offline.':'Dev server.',flat?'Chart.':'WebGL.');
 } finally {
   await s.close();
+}
+
+
+// Real taps exercise the same shipyard, rewards and card-only example
+// that a player sees. Stop motion makes long duels deterministic.
+async function checkFleet() {
+  await screen(1366,810);
+  await motion(false);
+  await enter();
+  const ships=['Lantern Skiff','Reef Cutter','Whaler','Storm Brig','Iron Galleon','The Far Lantern','Ancient Ark'];
+  const part=name=>'#fittings input[value="'+name+'"]';
+  const hull=i=>'[data-hull="'+i+'"]';
+  const sea=i=>'[data-sea="'+i+'"]';
+  const approach=name=>'[data-approach="'+name+'"]';
+  const ready=()=>ev('document.querySelectorAll("[data-hull]:enabled").length');
+  const chosen=()=>ev('document.querySelector("[data-hull][aria-pressed=true]").dataset.hull');
+  const prizes=['thunder','salvage','thunder','ghost','salvage'];
+  await tap('#fleet');
+  assert.equal(await ready(),2);
+  await tap(hull(1));
+  assert.equal(await text('chosenShip'),ships[1]);
+  await tap('#cancel');
+  assert.equal(await text('commandName'),'Storm Brig');
+  await tap('#fleet');
+  for(const [i,id] of [0,0,2,2,6,6].entries()) {
+    assert.equal(await ready(),i<2?2:i<4?4:7);
+    assert.equal(await ev('document.querySelector("[data-sea][aria-pressed=true]").dataset.sea'),String(i));
+    await tap(hull(id));
+    await tap(approach(['full','quiet','quiet','storm','full','quiet'][i]));
+    await tap('#depart');
+    assert.equal(await text('commandName'),ships[id]);
+    assert.ok((await text('seaName')).includes((i+1)+'/6'));
+    if(i) assert.ok((await hand())[0].startsWith(prizes[i-1]));
+    await tap('#dock');
+    const capacity=[0,1,2,2,4,4][i];
+    for(const name of ['drill','winch','pumps','tiller'].slice(0,capacity))
+      if(!await ev(`document.querySelector('${part(name)}').checked`)) await tap(part(name));
+    assert.equal(await text('capacity'),capacity+'/'+capacity+' fitted');
+    assert.equal(await ev('document.querySelectorAll("#fittings input:disabled").length'),4-capacity);
+    await tap('#apply');
+    if(i===2) {
+      const before=await snap();
+      await tap('#waterRule');
+      await tap('#trials');
+      assert.equal(await ready(),7);
+      await tap(hull(3));
+      await tap(sea(3));
+      await tap(approach('storm'));
+      await tap('#depart');
+      assert.equal(await text('crew'),'Crew 5/5 free');
+      assert.match(await text('ruleText'),/cooled/);
+      await tap('#fleet');
+      await tap('#voyage');
+      assert.equal(await chosen(),'2');
+      await tap('#depart');
+      assert.deepEqual(await snap(),before);
+      await enter();
+      await tap('#fleet');
+      assert.equal(await chosen(),'2');
+      await tap('#depart');
+      assert.deepEqual(await snap(),before);
+    }
+    for(let turn=0;turn<22 && await phase()!=='over';turn++) {
+      await tap('#example');
+      await tap('#commit');
+    }
+    assert.equal(await phase(),'over');
+    assert.match(await text('resultLine'),/Victory/);
+    if(i===5) assert.equal(await text('result'),'Six seas cleared');
+    await tap('#claim');
+    if(i<5) await tap('[data-prize="'+prizes[i]+'"]');
+  }
+  assert.equal(await ready(),2);
+  await tap('#trials');
+  for(const [i,id] of [0,1,2,3,4,5,6].entries()) {
+    const [w,h]=[[320,568],[375,667],[390,844],[844,390],[768,1024],[1060,768],[1366,768]][i];
+    await screen(w,h,w<768);
+    assert.ok(await ev('document.querySelector("#page").scrollWidth<=document.querySelector("#page").clientWidth'));
+    await tap(hull(id));
+    await tap(sea(Math.min(5,i)));
+    await tap(approach('storm'));
+    await tap('#depart');
+    await frame();
+    assert.equal(await text('commandName'),ships[i]);
+    assert.deepEqual(await ev('[...["scrollWidth","scrollHeight"].map(k=>document.querySelector("#game")[k])]'),[w,h]);
+    for(const selector of ['#commit','#fleet','#waterRule','#dock',face('left'),face('iron')]) await locate(selector);
+    assert.ok(await ev('document.querySelector("#waterRule").scrollWidth<=document.querySelector("#waterRule").clientWidth'));
+    if(i<6) await tap('#fleet');
+  }
+  await tap('#reset');
+  await tap('#lesson');
+  assert.equal(await text('hull'),'31 / 36');
+  assert.ok(await ev(id('waterRule')+'.hidden'));
+  console.log('Six-sea voyage, prize deck, refit limits, trial detour, checkpoint reload and seven hulls passed.');
 }

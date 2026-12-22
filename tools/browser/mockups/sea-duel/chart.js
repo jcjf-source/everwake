@@ -32,12 +32,13 @@ function parchment(c,w,h) {
   }
 }
 
-function ship(c,p,foe,sink,hit) {
-  const cloth=foe?'#d94245':'#ffe7ae';
+function ship(c,p,foe,sink,hit,plan) {
+  const cloth=plan?'#'+plan.canvas.toString(16).padStart(6,'0'):foe?'#d94245':'#ffe7ae';
   const hem=foe?'#ffbf7e':'#5bf7de';
   c.save();
   c.translate(p.x,p.z);
   c.rotate(p.h);
+  if(plan) c.scale(plan.length/112,.75+plan.beam/128);
   c.globalAlpha=1-sink;
   c.lineJoin='round';
   c.fillStyle='#331018';
@@ -49,7 +50,12 @@ function ship(c,p,foe,sink,hit) {
   c.quadraticCurveTo(11,12,-20,7);
   c.closePath();
   c.fill();c.stroke();
-  for(const [x,r] of [[-11,9],[1,13],[12,8]]) {
+  const rigs=plan?plan.rig.map(([x,,size])=>[x*.15,Math.max(7,size*.24)]):[[-11,9],[1,13],[12,8]];
+  if(!rigs.length) {
+    c.fillStyle='#d06342';
+    c.fillRect(-11,-4,17,8);
+  }
+  for(const [x,r] of rigs) {
     c.beginPath();
     c.moveTo(x-4,-r);
     c.quadraticCurveTo(x+1,-r*.93,x+4,-r);
@@ -98,8 +104,9 @@ function fire(c,p,enemy,age) {
   }
 }
 
-export function chart(canvas,{paintCourse=drawInk,bounds=framing}={}) {
+export function chart(canvas,{paintCourse=drawInk,bounds=framing,design,waterTint}={}) {
   const c=canvas.getContext('2d');
+  let plans;
   let w,h,scale,x,y,state,background,yaw,cos,sin;
   const project=(p,rise=0)=>({
     x:x+(p.x*cos+p.z*sin)*scale,
@@ -128,6 +135,12 @@ export function chart(canvas,{paintCourse=drawInk,bounds=framing}={}) {
       const bg=background.getContext('2d');
       bg.scale(dpr,dpr);
       parchment(bg,w,h);
+      plans=[design?.(state,false),design?.(state,true)];
+      const tint=waterTint?.(state);
+      if(tint) {
+        bg.fillStyle=tint+'22';
+        bg.fillRect(0,0,w,h);
+      }
     }
     c.drawImage(background,0,0,w,h);
     c.save();
@@ -138,7 +151,7 @@ export function chart(canvas,{paintCourse=drawInk,bounds=framing}={}) {
     for(const foe of [false,true]) {
       if(phase==='over' && (foe?p.next.foe:p.next.hp)===0) continue;
       const {hit,sink}=roll(exchange,beat,foe);
-      ship(c,(foe?p.enemy:p.sail)(t),foe,sink,hit);
+      ship(c,(foe?p.enemy:p.sail)(t),foe,sink,hit,plans[Number(foe)]);
     }
     if(beat) {
       if(exchange.order.weapon!=='brace') fire(c,exchange,false,beat.shot);

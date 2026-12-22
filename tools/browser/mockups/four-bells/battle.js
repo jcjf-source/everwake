@@ -1,4 +1,8 @@
-import { angle, DEG, distance } from '../sea-duel/courses.js';
+import { HULLS } from '../../../../src/data/hulls.js';
+import { COAST, DRIFTWOOD, GLASS, CINDER, VERDIGRIS, MOURNING, ECHO, TOLL,
+  reefCover, shelterSide, raftUp, timberLoss, regrowth, tollDue } from '../../../../src/data/seaRules.js';
+import { deployment, crewFor, limitFor, storm, quiet } from './crossing.js';
+import { angle, DEG, distance, helm } from '../sea-duel/courses.js';
 import { BELLS, CREW, FAULT, STATIONS, commands, shipCards, nextOpen, place } from './cards.js';
 import { deal, endTurn, kind } from './deck.js';
 import { leg, aim, brig, collision, corsair, inside, passage, pursuit, threat } from './navigation.js';
@@ -8,6 +12,7 @@ export const start=({level=1,...setup}={})=>({
   mode:'bells',round:1,player:brig(),enemy:corsair(),hp:31,foe:ENEMY+6*(level-1),
   deck:deal(setup),level,maxFoe:ENEMY+6*(level-1),
   wake:42,faults:['guns'],outcome:null,
+  ...(setup.sea==null?{}:deployment(setup)),
 });
 
 function validate(state,order) {
@@ -25,56 +30,76 @@ function validate(state,order) {
   return true;
 }
 
-function assignments(state,order,kit) {
-  // Repair the helm first so a jam never locks us out of turning.
-  const faults=new Set(Object.keys(STATIONS).filter(id=>state.faults.includes(id)));
-  let used=0,hp=state.hp,trim=0;
-  return order.slots.map((item,index)=>{
-    const id=item?.id,cmd=kit[id];
-    const event={index,t:(index+1)/4,id,item,cmd,error:'',crew:'',fixed:[],heal:0};
+// Assign crew and resolve repairs in bell order. A furnace blast may
+// disable a gun before the next card needs it.
+function watch(state,hands) {
+  const faults=new Set(state.faults);
+  let used=0,hp=state.hp,trim=0,at=state.player;
+  return (item,index,cmd,target)=>{
+    const id=item?.id;
+    const e={index,t:(index+1)/4,id,item,cmd,error:'',crew:'',fixed:[],heal:0,target};
     if(cmd) {
-      event.crew=CREW.slice(used,used+cmd.cost).padEnd(cmd.cost,'?');
+      e.crew=hands.slice(used,used+cmd.cost).padEnd(cmd.cost,'?');
       used+=cmd.cost;
-      const station=cmd.station;
-      if(used>CREW.length) event.error='Need '+(used-CREW.length)+' more crew';
-      else if(faults.has(station)) event.error=FAULT[station]+' '+STATIONS[station].toLowerCase()+' · repair first';
-      else if(id==='patch' && !faults.size) event.error='All stations repaired';
-      else {
-        if(cmd.fix) {
-          event.fixed=[...faults].slice(0,cmd.fix);
-          event.fixed.forEach(s=>faults.delete(s));
-          event.heal=Math.min(HULL-hp,cmd.heal);
-          hp+=event.heal;
-        }
+      if(used>hands.length) e.error='Need '+(used-hands.length)+' more crew';
+      else if(faults.has(cmd.station)) e.error=FAULT[cmd.station]+' '+STATIONS[cmd.station].toLowerCase()+' · repair first';
+      else if(id==='patch' && !faults.size) e.error='All stations repaired';
+      else if(cmd.fix) {
+        e.fixed=Object.keys(STATIONS).filter(id=>faults.has(id)).slice(0,cmd.fix);
+        e.fixed.forEach(s=>faults.delete(s));
+        e.heal=Math.min((state.maxHull??HULL)-hp,cmd.heal);
+        hp+=e.heal;
       }
     }
-    const move=leg(event.error?null:cmd,trim);
+    const move=leg(e.error?null:cmd,trim);
     trim=move.trim;
-    return {...event,bend:move.bend,turn:move.bend,run:move.run,hp,faults:[...faults],used};
-  });
+    at=helm(at,move.bend,move.run)(1);
+    return {e:{...e,at,bend:move.bend,turn:move.bend,run:move.run,hp,used},faults};
+  };
 }
 
 // A single deterministic forecast feeds the cards, map, playback and
 // committed state. Plotting never spends a card or advances the enemy.
 export function plot(state,order,rig) {
-  if(!validate(state,order)) return null;
-  const kit=commands(rig);
-  const events=assignments(state,order,kit);
-  const sail=passage(state.player,events),enemy=pursuit(state);
+  if(!validate(state,order) || state.voyage && Object.values(rig).filter(Boolean).length>limitFor(state)) return null;
+  const {sea,round}=state,hull=HULLS[state.hullId];
+  const kit=commands(rig,state);
+  const hands=hull?crewFor(state):CREW;
+  const assign=watch(state,hands);
+  const enemy=pursuit(state);
   if(!enemy) return null;
   const incoming=threat(state,enemy);
-  const end=sail(1);
-  const contact=collision(sail,enemy);
-  let bonus=0,guard=0,wind=0,wake=state.wake,foe=state.foe,breach=false;
-  const shots=[];
-  for(const e of events) {
-    e.at=sail(e.t);
-    e.target=enemy(e.t);
+  let bonus=0,guard=hull?.guard??0,wind=0,wake=state.wake,foe=state.foe,breaches=0,echo=0;
+  let stilled=false,absorbed=null,cover=0,turned=false;
+  const shots=[],events=[];
+  for(const [index,item] of order.slots.entries()) {
+    const c=kit[item?.id];
+    const {e,faults}=assign(item,index,c,enemy((index+1)/4));
+    events.push(e);
     e.before=bonus;
-    const c=e.cmd;
     if(!e.error && c) {
+      if(sea===COAST && c.bend && !turned) {
+        turned=true;
+        if((c.bend<0?'left':'right')===shelterSide(round)) {
+          cover=reefCover(quiet(state));
+          guard+=cover;
+        }
+      }
       if(c.power && foe>0) {
         const shot=aim(e.at,e.target,c,bonus);
+        if(shot.hits && e.id==='iron') {
+          if(shot.rake) shot.damage+=hull?.precision??0;
+          wake=Math.max(0,wake-(hull?.drain??0));
+          if(sea===GLASS) stilled=true;
+        }
+        if(shot.hits && sea===DRIFTWOOD && absorbed==null && raftUp(round,quiet(state))) {
+          absorbed=timberLoss(shot.damage);
+          shot.damage-=absorbed;
+        }
+        if(e.id==='guns' && sea===CINDER && !storm(state)) {
+          e.flood=true;
+          faults.add('guns');
+        }
         e.shot=shot;
         e.dealt=Math.min(foe,shot.damage);
         foe-=e.dealt;
@@ -87,17 +112,29 @@ export function plot(state,order,rig) {
       bonus+=c.bonus||0;
       wind+=c.shield||0;
       guard+=c.guard||0;
-      if(!e.cancelled) wake=Math.max(0,wake+(c.noise||0));
-      if(wake>=100) {breach=true;wake=28;e.breach=true;}
+      e.echo=sea===GLASS && !stilled && c.noise>0?ECHO:0;
+      if(!e.cancelled) {
+        wake=Math.max(0,wake+(c.noise||0)+e.echo);
+        echo+=e.echo;
+      }
+      if(wake>=100) {breaches++;wake=28;e.breach=true;}
     }
     guard+=wind;
-    Object.assign(e,{wake,foe,guard});
+    Object.assign(e,{wake,foe,guard,faults:Object.keys(STATIONS).filter(id=>faults.has(id))});
   }
+  const sail=passage(state.player,events);
+  const end=sail(1);
+  const contact=collision(sail,enemy);
   const last=events[3];
+  const dealt=state.foe-foe;
+  const growth=foe && sea===VERDIGRIS?regrowth(last.faults.length,state.maxFoe-foe):0;
+  foe+=growth;
+  const ringing=!!foe && sea===MOURNING && tollDue(round,wake);
+  const toll=ringing && last.used>=hands.length?TOLL:0;
   const danger=inside(incoming,end);
-  const chase=!danger && distance(end,incoming.at)<=CHASE;
-  const blast=!foe?0:danger?incoming.power:chase?BOW_HIT:0;
-  const hurt=Math.max(0,blast-guard),taken=hurt+(breach?9:0);
+  const chase=!danger && distance(end,incoming.at)<=(state.reach??CHASE);
+  const blast=!foe?0:danger?incoming.power:chase?state.bow??BOW_HIT:0;
+  const hurt=Math.max(0,blast-guard),taken=hurt+toll+9*breaches;
   const hp=Math.max(0,last.hp-taken);
   const faults=last.faults.slice();
   const damage=hurt && danger?incoming.station:null;
@@ -110,8 +147,9 @@ export function plot(state,order,rig) {
   const reason=invalid?BELLS[invalid.index]+' · '+invalid.error:contact!==null?'Hull collision · move a turn card':
     trapped?'No room for the next pass · change a card':'';
   return {state,order,rig,sail,enemy,events,end,shots,incoming,next,kit,
-    collision:contact,trapped,reason,danger,chase,damage,blast,hurt,taken,guard,breach,
-    sunk:!foe,dealt:state.foe-foe,heal:last.hp-state.hp,used:last.used,
+    collision:contact,trapped,reason,danger,chase,damage,blast,hurt,taken,guard,breach:breaches>0,breaches,echo,
+    hands,toll,ringing,growth,stilled,absorbed,cover,
+    sunk:!foe,dealt,heal:last.hp-state.hp,used:last.used,
     length:events.reduce((n,e)=>n+e.run,0),turn:Math.round(angle(end.h-state.player.h)/DEG)};
 }
 

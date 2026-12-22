@@ -1,3 +1,4 @@
+import { RIVALS } from './crossing.js';
 import { angle, bearing, clamp, DEG, distance, helm, step } from '../sea-duel/courses.js';
 
 export const STRIDE=41.25;
@@ -42,7 +43,10 @@ export function collision(a,b) {
 // even for a damaged brig with no helm cards.
 export function pursuit(state) {
   const {player,enemy,round}=state;
-  if(round===1) return helm(enemy,-33,149);
+  if(round===1) {
+    const opening=RIVALS[state.sea];
+    return helm(enemy,opening?.turn??-33,opening?.run??149);
+  }
   const d=distance(enemy,player);
   const aim=step(player,player.h,clamp(d*.52,48,131));
   const bearingTo=bearing(enemy,aim);
@@ -68,7 +72,7 @@ export function threat(state,enemy) {
   const d=distance(at,aim);
   const far=Math.min(428,d+[44,82,61,84][i]);
   return {at,h:bearing(at,aim),near:Math.min(far-8,Math.max(0,d-[52,72,65,94][i])),far,
-    half:[16,21,23,18][i]*DEG,power:[9,11,12,10][i],station:['helm','bow','guns','helm'][i]};
+    half:[16,21,23,18][i]*DEG,power:[9,11,12,10][i]+(state.firepower??0),station:['helm','bow','guns','helm'][i]};
 }
 
 export function inside({at,h,near,far,half},target) {

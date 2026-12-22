@@ -1,10 +1,31 @@
 # Four Bells
 
-A playable Drowned Reach encounter. In this 3D duel, every order comes from a card. You have four sailors, four bells and a five-card draw. The mockup shares the land battle's hand layout, the Reach ocean, ships and audio. Your deck and duels live in this tab. Reloading starts over and your campaign save stays untouched.
+A playable Drowned Reach encounter. In this 3D duel, every order comes from a card. Each turn gives you four bells, a five-card draw and three to five available sailors. The mockup shares the land battle's hand layout, the Reach ocean, ships and audio. It runs in a separate tab and leaves the campaign save untouched.
 
 Run `npm start` and open [Four Bells](http://localhost:8080/tools/browser/mockups/four-bells/). For a single offline HTML file, run `node tools/browser/mockups/four-bells/standalone.mjs` and open `shots/Drowned-Reach-Four-Bells.html` in a browser. Add `--serve` for a private loopback link to the generated file.
 
-## Compare two openings
+## Choose your run
+
+- **Lesson** opens on the Storm Brig against the Red Corsair. The reset menu can return you here from either fleet mode.
+- **Fleet → Six-sea voyage** starts with a free Lantern Skiff or Reef Cutter. Beat the second rival to open the Whaler and Storm Brig. Beat the fourth to open the Iron Galleon, The Far Lantern and Ancient Ark. Change ship or approach between duels. Your prize deck travels with you. The sixth victory ends the voyage.
+- **Fleet → Sea trials** lets you try any of the 126 combinations of ship, sea and approach. All four refits are available. The lesson and trials both have their own decks.
+- Add `#voyage` or `#trials` to open the corresponding picker directly. In the voyage, each win opens one refit, up to one per pair of the ship’s campaign slots. The Skiff and Cutter can fit one, the Whaler and Brig two, the Galleon and Far Lantern three, and the Ark four. **Refit** glows when there’s space. You can swap upgrades without losing a turn.
+- Confirming a ship starts that duel from the beginning. Cancel leaves your plan alone. The voyage keeps the start of its current duel, opening hand, prizes and refits while you test other ships. Where session storage is available, reload in the same tab and open **Fleet** to resume from that checkpoint. Closing the tab ends the run.
+
+### Read the forecast
+
+**Full sail** starts at 42 Wake. **Run quiet** starts at 18 and commits one sailor for the first turn. **Squall** starts at 64 and adds 6 Wake per loud shot. The Storm Brig gains a fifth hand in a squall. Tap the sea name during planning to inspect the rules. Confirming from that panel restarts the duel.
+
+| Sea | How to adapt |
+| --- | --- |
+| Shattered Coast | Turn left first on odd turns, right on even ones. Take 3 guard, or 5 with a quiet approach. |
+| Driftwood Sea | Break a raft with a light hit before using a heavy shot. The first hit loses up to 4 damage each turn. Run quiet to slip past the first raft. |
+| Glass Sound | Land a Harpoon before firing powder. Each loud shot before that hit adds 18 extra Wake. |
+| Cinder Strait | Broadside gets 5 extra damage. Follow it with a repair to clear flooded guns, or enter in a cooling squall. |
+| Verdigris Deep | Patch faults by bell IV. Each unfixed station restores 4 rival hull before the salvo. |
+| Mourning Sea | Keep one hand free on even turns or take 6 damage through guard. At 70 Wake the bell rings on every turn. |
+
+## Compare two lesson openings
 
 The ship sails forward even on an empty bell. Each card takes one bell and the number of crew marked in gold. Try both plans with the starting ship, using **Clear orders** in between.
 
@@ -26,11 +47,11 @@ Press **Preview** to watch both ships for free. Select I, II, III or IV to pause
 - The small **ship cards** are available every turn, once each, outside the draw and discard piles. **Tack left** and **Tack right** turn through a quarter circle. **Harpoon** fires ahead. **Patch** becomes available on damage. It fixes one station, prioritising the helm, then guns, then bow.
 - Drawn cards give extra options. Hook cards turn less and boost your next hit this turn. **Full sail** increases speed and grants 2 guard each bell from the moment you play it. **Reef sails** slows you down and sheds 15 Wake. Speed resets each turn. Both ships keep their final heading.
 - After the loud opening, try **Tack left** and **Harpoon** on turn two. The harpoon finds a shot at IV. Add **Full sail** at II for 6 guard, enough to block the bow gun.
-- **Refit** compares the current plan with new equipment. Fit **Veteran gunners** to the loud opening to boost it to 20 damage with a spare sailor. **Braced rigging** gives 3 guard per Tack. Refits are free in the prototype.
+- **Refit** compares the current plan with new equipment. Fit **Veteran gunners** to the loud opening to boost it to 20 damage with a spare sailor. **Braced rigging** gives 3 guard per Tack. All refits are free in the lesson and sea trials.
 
 ## Read the water
 
-- Gold marks your course. Red dashes show the enemy's committed route. The salvo lands in the stripes after IV. Crossing them earlier is safe. Outside the stripes within 270 m, the bow gun deals 6. Damage through guard in the stripes breaks the targeted station.
+- Gold marks your course. Red dashes show the enemy's committed route. The salvo lands in the stripes after IV. Crossing them earlier is safe. In the lesson the bow gun deals 6 outside the stripes within 270 m. Voyage rivals have different opening turns, ranges and bow guns. The finish marker includes their damage. Damage through guard in the stripes breaks the targeted station.
 - A jammed helm blocks manoeuvres. Flooded guns and a snared bow block the corresponding weapons. Play a repair before using the station.
 - A broadside fires to either side. The harpoon fires ahead. Stern hits add 5 damage and shots inside 142 m add 2. At 100 Wake the sea strikes for 9 and Wake resets to 28. A harpoon sheds 9 Wake.
 
@@ -38,8 +59,8 @@ Press **Preview** to watch both ships for free. Select I, II, III or IV to pause
 
 - **Trade** lets you discard one unplayed card and draw a replacement once per turn. Drag to the discard pile for the same trade. **Keep** carries one card into the next turn. You can also drag a card onto **Keep**. Play the kept card or select **Release** to cancel.
 - After sailing, discard everything else and draw back to five. The discard pile shuffles back in only when needed. Inspect either pile to see its cards and the entire deck. Draw order is hidden.
-- Win a duel to choose a prize or skip it. The prize joins your deck and appears in your next opening hand. Each new corsair has 6 more hull.
+- Win a duel to choose a prize or skip it. The prize joins your deck and appears in your next opening hand. Each new corsair in the lesson has 6 more hull.
 - The first deal is fixed so you can compare opening plans. The reset arrow offers **Retry** for the same deal, **Shuffle** for a random hand with your current deck and **New run** for the original twelve cards. Ship refits stay fitted.
 - Press **1–5** to play from the left, **Q** or **E** for Tack left or Tack right, **H** for Harpoon, **R** for Patch, **K** to keep or **T** to trade. Select bells with the arrow keys and hold **Shift** to swap orders. **P** previews the route, **V** changes camera, **Space** pauses and **Esc** skips the sailing sequence.
 
-Run `node --test tests/fourBells.test.js tests/seaDuel.test.js` for the battle, geometry and playback checks. Run `node tools/browser/check-four-bells.mjs` for a browser playthrough, including draw and discard piles, a touch drag, a rewind and a prize selection. Add `--offline` to build and test the standalone file with the network disabled, or `--flat` for the fallback on machines without WebGL 2.
+Run `node --test tests/fourBells.test.js tests/fourBellsFleet.test.js tests/seaDuel.test.js` for the battle, geometry and playback checks. Run `node tools/browser/check-four-bells.mjs` for a browser playthrough, including a six-sea voyage, switching hulls, a trial detour, a reload, the deck, a touch drag and a rewind. Add `--offline` to build and test the standalone file with the network disabled, or `--flat` for the fallback on machines without WebGL 2.

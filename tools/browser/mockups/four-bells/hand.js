@@ -3,7 +3,7 @@ import { suggest } from './battle.js';
 import { art } from './art.js';
 import { vignette } from './illustrations.js';
 import { kind, inHand, unplayed } from './deck.js';
-import { BELLS, CREW, FAULT, SHIP, STATIONS, aboard, nextOpen, pick, played } from './cards.js';
+import { BELLS, FAULT, SHIP, STATIONS, aboard, nextOpen, pick, played } from './cards.js';
 
 const el=id=>document.getElementById(id);
 const motion=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -119,13 +119,13 @@ function readiness(p,item,at,free) {
     if(e?.cancelled) return {issue:'Held'};
   }
   if(faults.includes(c.station)) return {issue:FAULT[c.station],miss:true};
-  if(item.id==='patch') return {label:'Fix '+STATIONS[faults[0]]};
+  if(item.id==='patch') return faults.length?{label:'Fix '+STATIONS[faults[0]]}:{issue:'Intact'};
   return {};
 }
 
 export function showBadges(p,preview=false) {
   const at=nextOpen(p.order,p.focus);
-  const free=CREW.length-p.used;
+  const free=p.hands.length-p.used;
   let follow=null;
   for(const b of el('rack').querySelectorAll('[data-command]')) {
     const {command:id,card,ship}=b.dataset;
@@ -193,7 +193,7 @@ export function renderFan(p,mode) {
   const old=mapButtons();
   const newTurn=!previous || previous.state.round!==p.state.round || previous.state.level!==p.state.level ||
     previous.state.outcome!==p.state.outcome || previous.state.deck.cards!==deck.cards;
-  const fit=JSON.stringify(p.rig);
+  const fit=JSON.stringify([p.rig,p.state.hullId,p.state.sea,p.state.approach]);
   const refresh=lastDeal!==fit;
   const tabs=[...el('bells').children];
   for(const [key,b] of old) {

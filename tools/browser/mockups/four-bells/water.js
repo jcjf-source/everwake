@@ -1,3 +1,8 @@
+import { shipPlan } from '../../../../src/render/shipPlans.js';
+import { coastLight } from '../../../../src/render/voyageSea.js';
+import { SEAS } from '../../../../src/data/archipelago.js';
+import { RIVALS } from './crossing.js';
+import { flagship } from './profiles.js';
 import { angle, clamp, DEG, distance, helm, samples, step } from '../sea-duel/courses.js';
 import { arrow, circle, line, route, silhouette, swath } from '../sea-duel/ink.js';
 import { leg } from './navigation.js';
@@ -140,7 +145,14 @@ function plotLighting(uniforms) {
     const {value}=uniforms[key];
     uniforms[key]={value:Array.isArray(value)?value.map(copy):copy(value)};
   }
-  return (yaw,waterline)=>{
+  let region;
+  return (yaw,waterline,state)=>{
+    if(region!==state.sea) {
+      region=state.sea;
+      const light=region==null?[.36,.031,.049]:coastLight(region)[3];
+      uniforms.crestLight.value.set(...light);
+      uniforms.redSea.value=region==null?.68:.92;
+    }
     const turn=yaw*(1-waterline),c=Math.cos(turn),s=Math.sin(turn);
     for(const {source,dest} of sources) {
       const {x,y,z}=source;
@@ -149,4 +161,10 @@ function plotLighting(uniforms) {
   };
 }
 
-export const sceneOptions={bounds,paintCourse,fit,outfit,plotLighting};
+function design(state,foe) {
+  if(state.sea==null) return;
+  return foe?shipPlan(RIVALS[state.sea].kind):flagship(state.hullId);
+}
+
+const waterTint=state=>SEAS[state.sea]?.colour;
+export const sceneOptions={bounds,paintCourse,fit,outfit,plotLighting,design,waterTint};

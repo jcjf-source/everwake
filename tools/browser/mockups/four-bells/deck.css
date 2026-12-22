@@ -692,3 +692,165 @@ dialog::backdrop{background:#0a0611b9;backdrop-filter:blur(4px)}
 @media(max-width:760px) {
   #inspect b{display:none}
 }
+
+/* Fleet and local water */
+#bridge{position:relative;z-index:3}
+#fleet{color:#92e9d5;background:#193332;border-color:#458f80}
+#fleet:hover{background:#24524b}
+#dock.vacant{border-color:var(--sea);box-shadow:inset 0 0 7px #61dbcf44}
+#waterRule{width:100%;padding:.29rem .4rem;border:0;border-radius:0;border-bottom:1px solid #765044;
+  background:linear-gradient(90deg,#1b111a,#29202a,#1b111a);color:#f5eada;gap:1rem;font-size:.91rem}
+#waterRule:hover{background:#3a2831}
+#waterRule b{color:var(--tint);white-space:nowrap}
+#waterRule b:after{content:"";border-right:1px solid var(--edge);margin-left:1rem}
+#waterRule:focus-visible{outline-offset:-3px}
+#capacity{color:var(--sea);font-size:.9rem;white-space:nowrap}
+.part:has(:disabled){opacity:.64;cursor:default}
+#dialog.yard{max-width:min(96vw,1010px);background:radial-gradient(ellipse at 28% 15%,#40252a,#20151e 55%,#13111a)}
+.yard .dialog-top,.yard #feet{padding-block:.86rem;background:#100d1755}
+#dialog.yard #page{padding:1rem 1.5rem 1.3rem}
+.modes,.brief>div{display:flex;align-items:center;gap:.5rem}
+.modes button,.yard button[data-approach],.yard button[data-sea],.yard button[data-hull]{border-color:#77504b;background-color:#170f19b8}
+.modes button{padding:.49rem .87rem}
+.yard button[aria-pressed=true]{border-color:var(--gilt);background-color:#563122;color:#ffdead;box-shadow:0 0 10px #fca75b18}
+.yard button[aria-pressed=false]:enabled:hover{border-color:#daa974;background-color:#41252a}
+#leaving,#modeNote{font-size:.93rem;color:var(--pale)}
+#leaving{margin-right:auto}
+#modeNote{margin-left:auto}
+.fleetLayout{display:grid;grid-template-columns:1.16fr 1fr;gap:1.6rem;margin-top:1rem}
+.berths,.waters{min-width:0}
+.yard #page h3{display:flex;align-items:baseline;gap:.63rem;font-size:1.11rem;margin:.87rem 0 .46rem}
+.yard #page .tier:first-child h3,.yard #page #nextWater{margin-top:0}
+.tier h3 span,.waters h3 span{font:.85rem var(--label);color:var(--pale)}
+.tier small{color:var(--sea);margin-left:auto;font:650 .69rem var(--label)}
+.tier small.locked{color:#d3bab3}
+.boats,.seaList{display:grid;grid-auto-columns:1fr;grid-auto-flow:column;gap:.48rem}
+.boats button{display:grid;grid-template-rows:1fr auto auto;justify-items:center;gap:.14rem;min-width:0;
+  background-image:linear-gradient(170deg,transparent 40%,#110f1b64 41%,#110f1ba6);padding:.28rem .23rem .55rem;position:relative}
+.boats button strong{font:1.08rem var(--serif);white-space:nowrap}
+.boats button span{font-size:.81rem;color:var(--pale);font-weight:540}
+.boats svg{height:clamp(40px,7dvh,69px);width:100%}
+.boats button:disabled{filter:grayscale(.85);opacity:.52}
+.boats [aria-pressed=true]::after{content:"✓";position:absolute;right:.48rem;top:.23rem;color:var(--gilt);font-size:1.02rem}
+.brief{--tint:var(--gilt);border-left:2px solid var(--tint);background:#140f19ad;margin-top:.8rem;padding:.66rem .8rem}
+.brief>div{justify-content:space-between;flex-wrap:wrap;gap:.15rem .43rem}
+.brief b{font-weight:640;color:var(--tint)}
+.brief span{font-size:.85rem;color:var(--pale)}
+#page .brief p{font-size:.95rem;line-height:1.37;margin-top:.25rem;color:var(--paper)}
+.shipBrief{--tint:var(--sea)}
+.seaList{grid-template-columns:1fr 1fr;grid-auto-flow:row}
+.yard button[data-sea]{font-size:.91rem;color:var(--tint);padding:.48rem .21rem}
+.yard button[data-sea][aria-pressed=true]{background-color:#25232a;border-color:var(--tint)}
+.seaList :disabled[aria-pressed=false]{opacity:.54}
+.seaList .cleared::before{content:"✓"}
+#seaBrief{min-height:6.9rem}
+.approaches{display:grid;gap:.37rem}
+.approaches button{padding:.57rem;display:grid;grid-template-columns:auto auto 1fr auto;gap:.57rem;text-align:left}
+.approaches span{font-size:.84rem;font-weight:510;color:#ddcdcc}
+.approaches em{color:var(--gilt);font-weight:700;font-style:normal}
+.approaches b{font-weight:645;font-size:.94rem}
+#fitNote{font-size:.91rem;color:var(--pale)}
+@media(min-width:761px) and (max-width:1160px){
+  #view{position:static;transform:none;margin-inline:auto}
+  nav{margin-left:0}
+  #guide span+span{display:none}
+}
+@media(min-width:761px) and (max-width:890px){
+  .identity small,#view svg,#fleet span:first-child,#dock span:first-child{display:none}
+  .ship{width:221px}
+}
+@media(max-width:933px){
+  .fleetLayout{gap:1rem;grid-template-columns:1.06fr 1fr}
+  .boats button strong{font-size:.92rem}
+  .boats button span{font-size:.73rem}
+  .boats,.seaList{gap:.31rem}
+  .approaches button{gap:.45rem;padding:.5rem .37rem}
+  #modeNote{font-size:.85rem}
+}
+@media(max-width:760px){
+  #dialog.yard #page{padding:.81rem}
+  .yard .dialog-top,.yard #feet{padding:.7rem .88rem}
+  .yard .dialog-top small{display:none}
+  .yard .dialog-top h2{margin:0}
+  .fleetLayout{grid-template-columns:auto}
+  .modes{flex-wrap:wrap}
+  .modes button{font-size:.92rem;padding:.51rem .24rem;flex:1}
+  #modeNote{flex-basis:100%;text-align:center}
+  .boats button strong{font-size:1rem}
+  .boats svg{height:46px}
+  #seaBrief{min-height:0}
+  #leaving{font-size:.78rem}
+  #waterRule{font-size:.8rem;gap:.56rem;padding-block:.34rem}
+  #waterRule b:after{margin-left:.56rem}
+  .yard #feet{gap:.48rem}
+  .yard #feet button{min-width:0!important;font-size:.9rem;white-space:nowrap;padding-inline:.56rem}
+  .part{gap:.6rem}
+  #game:has(#waterRule:not([hidden])) .shipname h2{font-size:clamp(.8rem,3.2vw,1rem)}
+}
+@media(max-width:560px){
+  #seaName span{display:none}
+  #waterRule{font-size:clamp(.65rem,2.82vw,.83rem);gap:.38rem;white-space:nowrap}
+  #waterRule b:after{margin-left:.38rem}
+  .identity svg{display:none}
+  header,nav{gap:.15rem}
+  .yard #feet{flex-wrap:wrap}
+  .yard #leaving{flex-basis:100%;text-align:center}
+  .yard #feet button{flex:1}
+  .boats button{padding:.12rem .1rem .36rem}
+  .boats button strong{font-size:clamp(.74rem,3.24vw,.98rem)}
+  .boats button span{font-size:clamp(.61rem,2.65vw,.78rem)}
+  .tier h3 span{font-size:.76rem}
+  .boats svg{height:39px}
+  .boats [aria-pressed=true]::after{right:.25rem;top:.12rem;font-size:.8rem}
+  .modes button{font-size:.82rem}
+  .modes svg{display:none}
+  .ending>div{flex-wrap:wrap}
+  .options{flex-wrap:wrap}
+  #feet:has(#lesson){display:grid;grid-template-columns:1fr 1fr}
+  #feet:has(#lesson) button{font-size:.9rem}
+}
+@media(max-width:413px){
+  #view button{min-width:25px;padding-inline:2px}
+  nav button,#dock{min-width:26px;padding-inline:.19rem}
+  .turn{padding-left:.35rem}
+  .shipname b span{display:none}
+}
+@media(max-width:366px){
+  #game h1{font-size:.82rem}
+  #game header{padding-inline:5px}
+  .turn{font-size:.63rem;gap:.22rem}
+  .tier small{font-size:.63rem;letter-spacing:.06em}
+  .boats button strong{white-space:normal}
+}
+@media(max-height:675px){
+  .yard .dialog-top,.yard #feet{padding-block:.55rem}
+  .yard .dialog-top small{display:none}
+  .yard .dialog-top h2{margin:0;font-size:1.3rem}
+}
+
+@media(min-width:761px) and (max-width:1280px){
+  .people:has(#sailors b:nth-child(5)) #crew span{display:none}
+  #sailors:has(b:nth-child(5)){gap:2px}
+  #sailors:has(b:nth-child(5)) b{width:clamp(14px,1.75vw,21px);height:clamp(14px,1.75vw,21px)}
+}
+@media(max-width:760px) and (max-height:590px){
+  #game{grid-template-rows:auto minmax(175px,1fr) auto}
+  #waterRule{padding-block:3px}
+}
+@media(min-width:761px) and (max-height:461px){
+  #game{grid-template-rows:auto minmax(131px,1fr) auto}
+  #waterRule{padding-block:3px;font-size:.82rem}
+  #bridge header{padding-block:1px}
+  #bridge header button{min-height:29px;padding-block:2px}
+  .identity svg{height:29px}
+  #console{padding-block:3px}
+  #deckTools button{min-height:26px;font-size:.8rem}
+  #rack{margin-top:3px}
+  .slot{height:46px}
+  #hand{height:clamp(88px,25dvh,105px)}
+  .aboard{height:clamp(37px,11dvh,51px)}
+  .ship{top:4px}
+  .status{font-size:.8rem}
+  .meter{margin-block:3px;height:6px}
+  .rail{padding-block:4px 3px}
+}

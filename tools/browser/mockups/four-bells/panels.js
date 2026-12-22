@@ -1,3 +1,8 @@
+import { HULLS } from '../../../../src/data/hulls.js';
+import { SEAS } from '../../../../src/data/archipelago.js';
+import { SEA_RULES } from '../../../../src/data/seaRules.js';
+import { HULL_TRAITS, RIVALS, limitFor, crossingAdvice } from './crossing.js';
+import { shipyard } from './shipyard.js';
 import { REFITS, fittings } from './cards.js';
 import { SPOILS, inHand } from './deck.js';
 import { face } from './hand.js';
@@ -9,7 +14,7 @@ export function sheets(actions) {
   const close=()=>modal.close();
   get('close').onclick=close;
   function open(title,content,footer) {
-    modal.classList.remove('gallery');
+    modal.classList.remove('gallery','yard');
     get('title').textContent=title;
     page.innerHTML=content;
     feet.innerHTML=footer;
@@ -17,21 +22,26 @@ export function sheets(actions) {
     modal.showModal();
   }
   function guide(p) {
+    const {sea,hullId,approach}=p.state;
+    const fleet=sea!=null;
     open('How to play',`
-      <p>Sink the Red Corsair. <b>The ship sails itself.</b> You choose the cards and when to play them. It sails forward through every empty bell and keeps its heading into the next turn.</p>
-      <h3>Try these opening hands</h3>
+      <p>Sink ${RIVALS[sea]?.name??'the Red Corsair'}. <b>The ship sails itself.</b> You choose the cards and when to play them. It sails forward through every empty bell and keeps its heading into the next turn.</p>
+      ${fleet?`<h3>${HULLS[hullId].name} · ${SEAS[sea].name}</h3>
+      <p>${HULL_TRAITS[hullId]} <b>${SEA_RULES[sea].name}.</b> ${crossingAdvice(sea,approach)}</p>`:
+      `<p>Choose <b>Fleet</b> for a six-sea voyage. Start with a Skiff or Cutter, earn refits and unlock new ships. Select <b>Sea trials</b> to sail any ship against any rival.</p>`}
+      <h3>Two possible hands</h3>
       <p><b>Pump out → Hook left → Broadside</b> repairs the guns, turns to show your side and adds 3 to the hit. This shot is loud.</p>
       <p><b>Tack left → Double charge → Harpoon → Brace</b> swings the bow around for a quiet shot, then blocks the counterattack. Your guns stay flooded.</p>
       <h3>Read the water</h3>
       <p>The gold line runs from I to IV. The red dashes show the enemy's route. Hover or hold a card to see the new route. Weapons that can hit light up with a bell and damage. The earlier you turn, the more of the route bends. Both ships keep their headings and the high camera lines up with your bow each turn.</p>
-      <p>The enemy fires at the stripes <b>after IV</b>. You can cross them safely on the way. Outside the stripes their bow gun still deals 6 within 270 m. Check the finish marker. Guard blocks damage. A salvo that breaks through disables the targeted station.</p>
+      <p>The enemy fires at the stripes <b>after IV</b>. You can cross them safely on the way. Outside the stripes their bow gun still deals ${p.state.bow??6} within ${p.state.reach??270} m. Check the finish marker. Guard blocks damage. A salvo that breaks through disables the targeted station.</p>
       <p><b>Preview</b> shows both ships for free. Select I, II, III or IV to pause there. Only <b>Sail four bells</b> commits the turn.</p>
       <h3>Play your cards</h3>
-      <p>You have four crew. The gold number on each card is its cost. Your five drawn cards change each turn. Your <b>ship cards</b> return every turn and can each be played once. Tack left and Tack right swing the bow a quarter turn. A Hook turns less and boosts your next hit this turn.</p>
+      <p>You have ${p.hands.length} crew this turn. The gold number on each card is its cost. Your five drawn cards change each turn. Your <b>ship cards</b> return every turn and can each be played once. Tack left and Tack right swing the bow a quarter turn. A Hook turns less and boosts your next hit this turn.</p>
       <p>Tap to play on the next open bell. Weapons look for the first open bell where they can hit. Drag any card to a bell to choose exact timing. Tap a played card to take it back or drag between bells to swap.</p>
       <h3>Build your deck</h3>
       <p>Once a turn, drag a card to the discard pile to draw a replacement. Drag one to <b>Keep</b> to carry it over. You can also tap <b>Trade</b> or <b>Keep</b> and then tap a card. The rest of the hand is discarded after sailing. Draw back to five, shuffling the discard pile only when the draw pile runs out.</p>
-      <p>Choose <b>Take a card</b> after winning. A prize joins your deck and appears in your next hand. Each new opponent has 6 more hull. The reset menu also offers a fresh shuffle.</p>
+      <p>${!fleet || p.state.voyage?'Choose <b>Take a card</b> after winning. A prize joins your deck and appears in your next hand.':''} ${p.state.voyage?'Tier II opens after two victories and Tier III after four. Use Refit to equip your earned upgrades.':fleet?'Trials are single duels. Start a voyage to earn prizes.':'Each new corsair has 6 more hull.'} The reset menu also offers a fresh shuffle.</p>
       <h3>Fire and repair</h3>
       <p>The broadside fires to either side within 322 m. The harpoon fires ahead. A stern hit adds 5 damage. Inside 142 m either weapon adds 2 more. Select a bell to check that instant. Misses still affect Wake.</p>
       <p>At 100 Wake a breach costs 9 hull and resets Wake to 28. Firing quietly helps. Flooded guns or a snared bow cannot fire. A jammed helm blocks manoeuvres. Play <b>Patch</b> or a repair card first. Repairs fix the helm, guns and bow in that order.</p>
@@ -44,21 +54,33 @@ export function sheets(actions) {
   }
   function refit(p) {
     const trial={...p.rig};
-    open('Refit the brig',`
-      <p>Try the same pass with a different ship. These changes are free for this duel. Your cards and positions stay in place.</p>
-      <div class="options"><button id="basic">Starting ship</button><button id="trained">All refits</button></div>
-      <div id="fittings">${REFITS.map(r=>`<label class="part">${art(r.icon)}<span><b>${r.name}</b>${r.effect}</span><input type="checkbox" value="${r.id}"></label>`).join('')}</div>
+    const limit=limitFor(p.state);
+    const {guns,iron}=p.kit;
+    const basic=guns.power-(trial.drill?3:0);
+    const bolt=iron.power-(trial.winch?3:0);
+    const effects={
+      drill:`Broadside costs 1 crew and deals ${basic+3} damage instead of ${basic}.`,
+      winch:`Harpoon deals ${bolt+3} instead of ${bolt}. Reach increases from 252 to 302 m.`,
+    };
+    open('Refit '+(HULLS[p.state.hullId]?.name??'the brig'),`
+      <p>${p.state.voyage?limit?'Choose your refits. Deselect one to free a slot.':'Win the first duel to earn a refit slot.':'Try different refits on the same pass for free.'} Your cards and positions stay in place.</p>
+      <div class="options"><button id="basic">Clear refits</button><button id="trained">All refits</button><strong id="capacity"></strong></div>
+      <div id="fittings">${REFITS.map(r=>`<label class="part">${art(r.icon)}<span><b>${r.name}</b>${effects[r.id]??r.effect}</span><input type="checkbox" value="${r.id}"></label>`).join('')}</div>
       <div id="compare"></div>`,
       '<button id="cancel">Cancel</button><button id="apply" class="primary">Fit ship</button>');
     function update() {
       const inputs=page.querySelectorAll('input');
       for(const input of inputs) input.checked=trial[input.value];
       const count=Object.values(trial).filter(Boolean).length;
+      for(const input of inputs) input.disabled=count>=limit && !input.checked;
+      get('trained').hidden=limit<inputs.length;
+      get('capacity').textContent=count+'/'+limit+' fitted';
       get('basic').setAttribute('aria-pressed',String(!count));
       get('trained').setAttribute('aria-pressed',String(count===inputs.length));
       const result=actions.preview(trial);
-      const before=p.used>4?'Over crew':p.used+'/4';
-      get('compare').innerHTML=`<div>Current pass</div><b>${before} → ${result.used}/4 crew</b><b>${p.dealt} → ${result.dealt} damage</b>`;
+      const max=p.hands.length;
+      const before=p.used>max?'Over crew':p.used+'/'+max;
+      get('compare').innerHTML=`<div>Current pass</div><b>${before} → ${result.used}/${max} crew</b><b>${p.dealt} → ${result.dealt} damage</b>`;
     }
     get('basic').onclick=()=>{Object.assign(trial,fittings());update();};
     get('trained').onclick=()=>{Object.assign(trial,fittings(true));update();};
@@ -94,19 +116,28 @@ export function sheets(actions) {
     show(tab);
   }
   function prize(p) {
-    open('Choose a prize',`<p>Take one card into your deck. It will be in your next hand. Your next opponent has ${p.state.maxFoe+6} hull.</p>
+    open('Choose a prize',`<p>Take one card into your deck. It will be in your next hand. ${p.state.voyage?'Next up · '+SEAS[p.state.sea+1].name+' · '+RIVALS[p.state.sea+1].hp+' enemy hull.':'Your next opponent has '+(p.state.maxFoe+6)+' hull.'}</p>
       <div class="prizes">${SPOILS.map(id=>`<button data-prize="${id}">${face(id,p.kit)}<strong>Take ${p.kit[id].name}</strong></button>`).join('')}</div>`,
       '<button id="decline">Skip and sail on</button>');
     modal.classList.add('gallery');
     for(const b of page.querySelectorAll('[data-prize]')) b.onclick=()=>{close();actions.advance(b.dataset.prize);};
     get('decline').onclick=()=>{close();actions.advance(null);};
   }
-  function reset() {
+  function reset(p) {
+    if(p.state.sea!=null) {
+      open('Set sail again?',`<p>Retry the current duel with the same draw or shuffle for a new opening. ${p.state.voyage?'Your voyage deck and refits stay fitted. Starting a new voyage replaces this one when you set sail.':'Sea trials leave your voyage untouched.'}</p>`,
+        '<button id="restart">New voyage</button><button id="retry">Retry</button><button id="fresh" class="primary">Shuffle</button><button id="lesson">Lesson</button>');
+      get('restart').onclick=()=>{close();actions.fleet({restart:true});};
+      get('lesson').onclick=()=>{close();actions.tutorial();};
+      get('retry').onclick=()=>{close();actions.reset();};
+      get('fresh').onclick=()=>{close();actions.fresh();};
+      return;
+    }
     open('Deal again?', '<p>Retry this fight with the same draw or shuffle the deck for a fresh opening. A new run returns to the original twelve cards and clears your prizes. Your ship refits stay fitted.</p>',
       '<button id="restart">New run</button><button id="retry">Retry</button><button id="fresh" class="primary">Shuffle</button>');
     get('restart').onclick=()=>{close();actions.tutorial();};
     get('retry').onclick=()=>{close();actions.reset();};
     get('fresh').onclick=()=>{close();actions.fresh();};
   }
-  return {guide,refit,reset,piles,prize};
+  return {guide,refit,reset,piles,prize,fleet:options=>shipyard(open,close,options)};
 }

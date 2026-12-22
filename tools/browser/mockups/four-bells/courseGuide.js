@@ -8,6 +8,7 @@ export function landing(p) {
   if(p.trapped) return {tone:'stop',label:'Trapped'};
   if(p.reason) return {tone:'stop',label:'Revise'};
   if(p.next.outcome==='lost') return {tone:'stop',label:'Sinks'};
+  if(p.toll) return {tone:'stop',label:'Bell · −'+p.taken};
   if(p.breach) return {tone:'stop',label:'−'+p.taken+' hull'};
   if(p.sunk) return {tone:'clear',label:'Victory'};
   if(p.hurt) return {tone:p.chase?'close':'stop',label:(p.chase?'Bow −':'Salvo −')+p.hurt};

@@ -40,11 +40,15 @@ function varnish(time,flash) {
   return mat;
 }
 
-export function buildBoat(scene,foe,uniforms,spark,swell,low) {
+function lessonPlan(foe) {
   // Two different sets of canvas are visible even from directly above.
   const plan=foe?shipPlan('raider'):shipPlan(null,{hullId:3,ranks:{point:3,guns:3,keel:2},slots:['ram']});
   Object.assign(plan,foe?{canvas:0xb22630,hem:0xe69053,lantern:0xff5016}:
     {paint:0x12494e,canvas:0xffefbe,hem:0x138786,lantern:0xffb737});
+  return plan;
+}
+
+export function buildBoat(scene,foe,uniforms,spark,swell,low,plan=lessonPlan(foe)) {
   const scale=foe?.252:.238;
   const length=scale*plan.length,beam=scale*plan.beam;
   const geometry=tallShip(plan);

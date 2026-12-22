@@ -7,10 +7,10 @@ import { angle, bearing, distance } from '../sea-duel/courses.js';
 // one shot at different bells, then use spare hands for support.
 export function example(state,rig) {
   const {hand}=state.deck;
-  if(state.round===1 && OPENING.every(k=>hand.includes(k))) {
+  if(state.sea==null && state.round===1 && OPENING.every(k=>hand.includes(k))) {
     return {slots:[pick('pump'),pick('port'),pick('guns'),rig.drill?pick('brace'):null],keep:null};
   }
-  const kit=commands(rig);
+  const kit=commands(rig,state);
   const cards=[...hand.map(pick),...shipCards(state).map(aboard)];
   const moves=cards.filter(c=>kit[c.id].station==='helm');
   const shots=cards.filter(c=>kit[c.id].power);
@@ -23,7 +23,7 @@ export function example(state,rig) {
     const enemy=p.next.enemy;
     const gap=Math.abs(distance(p.end,enemy)-165);
     const off=Math.abs(angle(bearing(p.end,enemy)-p.end.h));
-    const value=(p.sunk?80:0)+p.dealt*2-p.taken*1.2+p.heal*.6-p.used*.4-
+    const value=(p.sunk?80:0)+(p.dealt-p.growth)*2-p.taken*1.2+p.heal*.6-p.used*.4-
       (p.next.outcome==='lost'?120:0)-(p.damage?3:0)-gap/28-off*2-p.next.faults.length*2;
     if(value>score) {score=value;best=p;}
   }
@@ -44,7 +44,7 @@ export function example(state,rig) {
   if(!best) return initial();
   for(const card of cards) {
     const cmd=kit[card.id];
-    if(cmd.station && !cmd.extra || best.used+cmd.cost>4 || best.order.slots.includes(card)) continue;
+    if(cmd.station && !cmd.extra || best.used+cmd.cost>best.hands.length || best.order.slots.includes(card)) continue;
     const base=best.order;
     for(const [i,slot] of base.slots.entries()) {
       if(!slot) tryPlan(put(base,i,card));

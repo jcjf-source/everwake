@@ -9,6 +9,7 @@
 </head>
 <body>
 <main id="game" data-phase="plot">
+<div id="bridge">
 <header>
   <div class="identity"><span data-art="seal"></span><div><small>The Drowned Reach</small><h1>Four Bells</h1></div></div>
   <div class="turn"><span id="duel" hidden></span><span data-art="bell"></span>Turn <b id="round">01</b></div>
@@ -17,25 +18,28 @@
     <button id="low" aria-pressed="false" title="View from the water (V)"><span data-art="wave"></span>Waterline</button>
   </div>
   <nav aria-label="Encounter controls">
-    <button id="dock" title="Refit the brig" aria-label="Refit ship"><span data-art="anvil"></span><span>Refit</span><i id="upgrades" hidden></i></button>
+    <button id="fleet" title="Fleet · Voyage and sea trials" aria-label="Fleet and sea trials"><span data-art="brig"></span><span>Fleet</span></button>
+    <button id="dock" title="Refit ship" aria-label="Refit ship"><span data-art="anvil"></span><span>Refit</span><i id="upgrades" hidden></i></button>
     <button id="guide" title="How to play  (?)" aria-label="How to play"><span data-art="book"></span><span>Guide</span></button>
     <button id="sound" aria-label="Sea sounds"></button>
     <button id="reset" title="Start over" aria-label="Restart encounter" data-art="reset"></button>
   </nav>
 </header>
+<button id="waterRule" hidden title="Open fleet and sea conditions"><b id="seaName"></b><span id="ruleText"></span></button>
+</div>
 <section id="sea" aria-label="Sailing duel">
-  <canvas id="water" aria-label="Your golden course and the corsair’s red course. The ship sails forward automatically. Only cards change your heading and speed."></canvas>
+  <canvas id="water" aria-label="Your golden course and your opponent’s red course. The ship sails forward automatically. Only cards change your heading and speed."></canvas>
   <div id="pins"><div id="arrival" aria-hidden="true"><span>IV · Finish</span><b></b></div></div>
   <div class="ship ally">
     <span class="crest" data-art="brig"></span>
-    <div class="vitals"><div class="shipname"><h2>Storm Brig</h2><b id="hull"></b></div>
+    <div class="vitals"><div class="shipname"><h2 id="commandName">Storm Brig</h2><b id="hull"></b></div>
       <div class="meter" id="playerBar"><i></i><b></b></div>
       <div class="status" id="wake" title="Loud shots raise Wake. At 100, a breach costs 9 hull."></div>
     </div>
   </div>
   <div class="ship foe">
     <span class="crest" data-art="raider"></span>
-    <div class="vitals"><div class="shipname"><h2>Red Corsair</h2><b id="foe"></b></div>
+    <div class="vitals"><div class="shipname"><h2 id="rivalName">Red Corsair</h2><b id="foe"></b></div>
       <div class="meter" id="enemyBar"><i></i><b></b></div>
       <div class="status" id="enemyOrder"></div>
     </div>

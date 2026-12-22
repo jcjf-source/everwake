@@ -1,3 +1,6 @@
+import { HULLS } from '../../../../src/data/hulls.js';
+import { CINDER, HEAT } from '../../../../src/data/seaRules.js';
+import { storm } from './crossing.js';
 import { kind } from './deck.js';
 
 export const CREW='ABCD';
@@ -27,17 +30,19 @@ const turn=(name,bend,properties={})=>{
 // These cards are supplied by the ship, independently of the draw pile.
 // Each has a single copy per pass. Patch wakes up when a station is damaged.
 export const SHIP=['left','right','iron'];
-export const shipCards=state=>state.faults.length?[...SHIP,'patch']:SHIP;
+export const shipCards=state=>(state.faults.length || state.sea===CINDER && !storm(state))?[...SHIP,'patch']:SHIP;
 export const aboard=id=>({ship:id,id});
 export const played=(order,id)=>order.slots.findIndex(item=>item?.ship===id);
 
-export function commands(rig) {
+export function commands(rig,state={}) {
+  const hull=HULLS[state.hullId];
+  const heat=state.sea===CINDER?HEAT:0;
   const restore=rig.pumps?3:0;
-  const shot=rig.drill?12:9,bolt=rig.winch?8:5;
+  const shot=(rig.drill?12:9)+3*(hull?.salvo??0)+heat,bolt=(rig.winch?8:5)+(hull?.bolt??0);
   const guard=rig.tiller?3:0;
-  return {
+  const kit={
     left:turn('Tack left',-90,{guard}),right:turn('Tack right',90,{guard}),
-    guns:job('Broadside','Guns','cannon',shot+' damage','Fire to either side for '+shot+' damage.',
+    guns:job('Broadside','Guns','cannon',shot+' damage','Fire to either side for '+shot+' damage.'+(heat && !storm(state)?' Floods guns.':''),
       {cost:rig.drill?1:2,power:shot,range:322,half:31,station:'guns',noise:27}),
     snap:job('Chain shot','Guns','chain','5 hit · 3 guard','Deal 5 from the side. Block 3 damage.',
       {power:5,range:286,half:42,station:'guns',noise:11,guard:3}),
@@ -56,6 +61,17 @@ export function commands(rig) {
     salvage:job('Dry dock','Repair','repair','Fix all · +6 hull','Repair all stations and restore 6 hull.',{heal:6,fix:3,prize:true}),
     thunder:job('Storm volley','Guns','cannon','16 damage','Fire to either side for 16 damage.',{power:16,range:354,half:37,station:'guns',noise:32,prize:true}),
   };
+  if (hull) {
+    if(hull.turn) kit.left.cost=kit.right.cost=0;
+    if(hull.shift) kit.port.cost=kit.star.cost=kit.slip.cost=kit.run.cost=0;
+    if(hull.precision) kit.iron.text+=' Stern hit +'+hull.precision+'.';
+    if(hull.drain) kit.iron.text+=' Hits shed '+hull.drain+' more Wake.';
+    if(heat && !storm(state)) kit.guns.effect=shot+' hit · Flood guns';
+    for(const c of Object.values(kit)) {
+      if(c.noise>0) c.noise=Math.max(3,c.noise+(storm(state)?6:0)-(hull.hush??0));
+    }
+  }
+  return kit;
 }
 
 export const blank=()=>[null,null,null,null];
