@@ -65,7 +65,9 @@ void main() {
   vec3 p=vPoint;
   float water = 1.55*sin(p.x*.089+p.z*.066+uTime*2.3)
     + .67*cos(p.x*.17-uTime*3.6+p.z*.1) + .41*sin(p.x*.37+uTime*3.3);
-  if (p.y<water) discard;
+  // Water cuts the actual turning, pitching mesh in camera space.
+  // Lowering the beast reveals the tips of its spines last.
+  if (vView.y<water) discard;
   vec3 n=normalize(vNormal);
   vec3 plane=normalize(cross(dFdx(vView),dFdy(vView)));
   n=normalize(mix(n.z<0. ? -n : n,plane,.27));
@@ -97,8 +99,8 @@ void main() {
   c += shine*(.71+.41*fleck)*(1.+metal)*(1.-.91*smoothstep(.56,.89,rough));
   if(rough>.82) c = c*.91 + paint*(.28*abs(dot(n,sun))+.16);
   c += metal*(paint*(.8*key+edge)-vec3(.07));
-  c += (1.-smoothstep(0.,30.,p.y-water))*vec3(.16,.039,.027);
-  c = mix(c,vec3(.93,.79,.68),1.-smoothstep(.04,1.9,p.y-water));
+  c += (1.-smoothstep(0.,30.,vView.y-water))*vec3(.16,.039,.027);
+  c = mix(c,vec3(.93,.79,.68),1.-smoothstep(.04,1.9,vView.y-water));
   float pulse = .5+.5*sin(uTime*2.5-p.x*.061+p.y*.024);
   c = mix(c, vColour*(1.04+.3*pulse)+vec3(.12,.08,.06)*n.z, vMat.z);
   float light=max(0.,1.-distance(uLight.xyz,p)/max(1.,uLight.w));
@@ -119,7 +121,7 @@ function build() {
   const uniforms={uTime:{value:0},uFlash:{value:0},uHurt:{value:0},uWind:{value:1},uLight:{value:target},uTint:{value:tint}};
   const material=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide});
   const meshes=new Map();
-  function draw(width,{kind,t,phase,flash=0,hit=0,plan,turn=1,angle=.29,listing=0,wind=1,bearing=0}) {
+  function draw(width,{kind,t,phase,flash=0,hit=0,plan,turn=1,angle=.29,listing=0,wind=1,bearing=0,depth=0,crest=0}) {
     const w=Math.max(384,Math.min(1424,Math.ceil(width/32)*32));
     if (w!==canvas.width) renderer.setSize(w,Math.ceil(w*HEIGHT/WIDTH),false);
     const key=plan?.key??(kind==='leviathan'?kind+phase:kind);
@@ -154,6 +156,8 @@ function build() {
       mesh.rotation.set(.11+.025*sin(t*1.42),(broadside ? .19 : 0)+bearing+.075*sin(t*.81),-.055*hit,'XYZ');
       mesh.position.y=1.5*sin(t*1.24)+4*hit;
     }
+    mesh.position.y-=depth*(mesh.geometry.boundingBox.max.y+18);
+    mesh.rotation.x-=crest*(plan?.075:.165);
     scene.add(mesh);
     renderer.render(scene,camera);
     scene.remove(mesh);
@@ -257,6 +261,7 @@ export function drawVisitor(c,x,y,span,tall,options) {
     if(kind==='ironclad') {
       for(const [x,y,r] of [[-72,128,12],[-37,153,14],[-5,125,11]]) {
         centre.set(x,y,0).applyMatrix4(mesh.matrixWorld);
+        if(centre.y<0) continue;
         smokeTrail(c,t+x,centre.x,-centre.y,r,true);
       }
     }
@@ -281,6 +286,7 @@ export function drawVisitor(c,x,y,span,tall,options) {
   const lights=plan?mesh.geometry.userData.lights:source?[source]:[];
   for(const lamp of lights) {
     centre.fromArray(lamp).applyMatrix4(mesh.matrixWorld);
+    if(centre.y<0) continue;
     const r=lamp[3]*(.76+.13*sin(t*3.4));
     const colour='#'+lamp[4].toString(16).padStart(6,'0');
     const glow=c.createRadialGradient(centre.x,-centre.y,1,centre.x,-centre.y,r);

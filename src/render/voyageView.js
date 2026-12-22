@@ -1,10 +1,11 @@
 import { whitecap, breakSpray } from './breakerArt.js';
+import { surfacing, trench, saltSpray } from './surfacing.js';
 import { breakerAt } from '../systems/breakers.js';
 import { createSea, HORIZON, buoyancy } from './voyageSea.js';
 import { shipArt, monsterArt, wash, cliffs, wreckArt, smoke } from './voyageArt.js';
 import { drawSkiff } from './skiffStage.js';
 import { drawVisitor } from './navalStage.js';
-import { LANES, lanes, maxHull } from '../systems/naval.js';
+import { LANES, lanes, maxHull, incoming } from '../systems/naval.js';
 import { intentOf, submerged } from '../systems/navalIntents.js';
 import { lightningAt, seaSkyline, skylineLayout, paintedSea } from './seaSkyline.js';
 import { hexDistance } from '../world/hex.js';
@@ -90,6 +91,7 @@ export function voyageView(water, art, s, world) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sea = createSea(water);
   const stage = art.parentNode;
+  const contact=surfacing();
   let last = 0, t = 0, frame, fx, scale = 1.35, travel = 0;
   let pos = s.battle?.pos ?? 3;
   let enemy = s.battle?.enemy ?? 3;
@@ -113,6 +115,7 @@ export function voyageView(water, art, s, world) {
       c.setTransform(ratio,0,0,ratio,0,0);
     }
     const b = s.battle;
+    const rise=contact(b,now,reduce);
     if (s.at && here!==s.at && world?.chart) {
       here=s.at;
       const distance=world.distanceFromShore(here);
@@ -152,11 +155,13 @@ export function voyageView(water, art, s, world) {
     const span = active ? step*2.91 : b?.breach ? Math.min(w*.23,h*.22) : Math.min(w*.55,h*.91);
     const waterline = active ? .816 : b?.breach ? .815 : inspected ? .732 : .76;
     if (!reduce && sailing) travel += Math.min(.08,dt*.001)*5*pace*(s.heading??1);
-    const flash=lightningAt(t,storm);
+    const flash=lightningAt(t,storm)+(rise?.crest??0)*.44;
     const layout=skylineLayout(w,h*HORIZON,region===6?1:approach);
+    const reach=b?.breach?Math.min(w*.87,h*1.56,1150):step*(b?.kind==='leviathan'?4:b?.boss?3.02:2.84);
+    const surface=rise && {...rise,x:b.breach?w*.5:x(enemy),v:b.breach?.535:.398,span:reach};
     if (sea) {
       const wake = [x(pos)/w,keel(x(pos),waterline).y/h,span/h,drift < 0 || (sailing && s.heading<0) ? -pace : pace];
-      sea.draw(w,h,t,storm,power,dark,scale,travel,wake,region,(inshore??0)**2,flash,s.finished,layout);
+      sea.draw(w,h,t,storm,power,dark,scale,travel,wake,region,(inshore??0)**2,flash,s.finished,layout,surface);
       c.clearRect(0,0,w,h);
     } else paintedSea(c,w,h,HORIZON,t,storm>.6,s.finished);
     cliffs(c,w,h*HORIZON,t,storm>.6,!!b || sailing,region,inshore);
@@ -179,9 +184,10 @@ export function voyageView(water, art, s, world) {
       }
       return true;
     }
-    function vessel(px,v,span,kind,flip,pace,tender=false) {
+    function vessel(px,v,span,kind,flip,pace,tender=false,surge=null) {
       const { y, roll } = keel(px,v);
-      const hit = !reduce && age>.22 && age<.59 && !fx.returning && b?.hp<fx.hp
+      const struck=!!kind?!fx?.returning && b?.hp<fx?.hp:!tender && fx?.returning && fx.lost;
+      const hit = !reduce && age>.22 && age<.59 && struck
         ? sin((age-.22)*PI/.37)**2 : 0;
       const model=tender ? {hullId:1,banner:2} : kind ? null : s;
       const hurt=tender ? s.convoy.hp<6 : kind ? b?.hp*3<b?.maxHp : s.hull*3<maxHull(s)||s.damage.some(Boolean);
@@ -189,10 +195,17 @@ export function voyageView(water, art, s, world) {
       const resolution=sight ? span : active ? step*(b.kind==='leviathan'?4:3) : b?.breach ? w*.87 : Math.min(w*.55,h*.91);
       if (sea && drawVisitor(c,px,y,span,h*height,
         {kind,t,phase:b?.breach?0:b?.phase??0,roll,flip,flash,hit,resolution,ship:model,pace,
+          depth:surge?.depth,crest:surge?.crest,
           turn:sight?bow:kind?1:tender?Number(flip<0):bow,bearing:sight?(bow-.5)*1.44:0,
           angle:active?.18:.35,listing:Number(hurt),wind:.74+storm*.48+pace*.28})) return;
       c.save();
       c.translate(px,y);
+      if(surge?.depth) {
+        c.beginPath();
+        c.rect(-span,-h,span*2,h+2);
+        c.clip();
+        c.translate(0,h*height*surge.depth);
+      }
       c.rotate(roll);
       c.scale(flip*span/300,Math.min(span/300,h*(kind ? .00145 : active ? .00164 : .00235)));
       c.save();
@@ -206,6 +219,12 @@ export function voyageView(water, art, s, world) {
       else shipArt(c,t,kind,hurt,model);
       wash(c,t,pace);
       c.restore();
+    }
+    function challenger(px,v,span,kind) {
+      const {y}=keel(px,v);
+      if (rise && !sea) trench(c,px,y,span*.5,t,rise);
+      if (!rise || rise.depth<1) vessel(px,v,span,kind,-1,0,false,rise);
+      if (rise) saltSpray(c,px,y,span*.5,rise);
     }
     if (s.phase==='passage') {
       c.save();
@@ -247,22 +266,19 @@ export function voyageView(water, art, s, world) {
         line(c,l,h*.35,l,h,'#cae6e761',1);
       }
       line(c,x(6)+step*.5,h*.35,x(6)+step*.5,h,'#cae6e761',1);
-      const tip = lanes(b)[2];
-      c.setLineDash([6,6]);
-      line(c,x(tip),h*.78,x(tip),h*.39,'#fff5be',2);
-      c.setLineDash([]);
-      const reach=b.kind==='leviathan'?step*4:b.boss?step*3.02:step*2.84;
-      if (submerged(b)) {
-        c.save();
-        c.globalAlpha=.32;
-        vessel(x(enemy),.415,reach,b.kind,-1,0);
-        c.restore();
-      } else vessel(x(enemy),.398,reach,b.kind,-1,0);
+      if (!submerged(b)) {
+        const tip = lanes(b)[2];
+        c.setLineDash([6,6]);
+        line(c,x(tip),h*.78,x(tip),h*.39,'#fff5be',2);
+        c.setLineDash([]);
+      }
+      challenger(x(enemy),.398,reach,b.kind);
       if (b.intent==='swarm' && !b.interrupted) {
         for (const side of [-1,1]) vessel(x(b.mark)+side*.31*step,.56,step*.66,'reef',-side,.1);
       }
       const px = x(b.weak), py = h*.37;
       c.save();
+      if(submerged(b)) c.globalAlpha=0;
       c.translate(px,py);
       const marker = Math.min(1,Math.max(.72,step*.009));
       c.scale(marker,marker);
@@ -275,7 +291,7 @@ export function voyageView(water, art, s, world) {
       c.fillStyle = b.kind==='leviathan' && b.phase===3?'#ee5641':'#ffcc64';
       c.fillRect(-4,-4,8,8);
       c.restore();
-    } else if (b?.breach) vessel(w*.5,.535,Math.min(w*.87,h*1.56,1150),'leviathan',-1,0);
+    } else if (b?.breach) challenger(w*.5,.535,reach,'leviathan');
     const crest=active && breakerAt(s);
     const breaking=active && !reduce && fx?.crest && age<.79;
     if (crest && (!breaking || age>.39)) whitecap(c,x(crest.lane),h,step,t,crest);
@@ -332,7 +348,7 @@ export function voyageView(water, art, s, world) {
           : id === 'guns' ? lanes(b) : ['station.grape','chain','ram','mortar','relic','sun','spark'].includes(id) ? [b.enemy] : [];
         const crest=id==='end' && breakerAt(s);
         if (shots.length || crest) fx = { shots, crest, at: performance.now(), returning: id === 'end', hp:b.hp,
-          kind: id === 'end' ? b.kind : null, hot: !thrust };
+          kind: id === 'end' ? b.kind : null, hot: !thrust, lost:id==='end' && incoming(s).loss>0 };
       }
       if (reduce) invalidate();
     },

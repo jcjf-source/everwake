@@ -24,6 +24,7 @@
     "check:breakers": "node tools/browser/check-breakers.mjs",
     "check:lookout": "node tools/browser/check-lookout.mjs",
     "check:stations": "node tools/browser/check-stations.mjs",
+    "check:contact": "node tools/browser/check-contact.mjs",
     "check:fleet": "node tools/browser/check-fleet.mjs",
     "check:fleet-late": "node tools/browser/check-fleet-late.mjs",
     "sim:naval": "node tools/sim/naval.mjs",

@@ -83,13 +83,16 @@ void main(){
 }`;
 
 const water = common + `
+// Contact in metres, then depth of the creature below the surface.
+uniform vec4 beast;
+uniform vec4 surge;
 varying vec3 point;
 varying vec2 slope;
 varying float peak;
 `;
 const vertex = water + `
 void main(){
-  float f = .006 + 1.19*uv.y;
+  float f = .006 + 1.19*mix(uv.y*uv.y,uv.y,.28);
   float depth = eye/f;
   vec2 p = vec2((uv.x-.5)*aspect*depth,-depth);
   float y = 0.;
@@ -103,6 +106,21 @@ void main(){
     peak += h*length(k);
     slope += cos(phase)*${w.size}*strength*k;
   }`).join('\n')}
+  // Displace the same mesh as the surrounding swell. A falling trough
+  // turns into an expanding ring, with a curling lip behind it.
+  if(beast.z>0.) {
+    vec2 offset=p-beast.xy;
+    float r=length(offset)/beast.z;
+    vec2 d=offset/max(.01,length(offset));
+    float front=r-(.29+surge.y*1.52);
+    float face=exp(-16.*front*front);
+    float k=front*9.;
+    float wave=surge.x*face*1.86;
+    float pool=beast.w*exp(-3.5*r*r);
+    y+=wave*cos(k)-pool*3.2;
+    slope+=d*(wave*(-9.*sin(k)-32.*front*cos(k))+22.4*pool*r)/beast.z;
+    peak+=.45*wave*max(0.,cos(k));
+  }
   point = vec3(p.x,y,p.y);
   uvSea = vec2(uv.x,horizon + (eye-y)/depth);
   gl_Position = vec4(uv.x*2.-1.,1.-uvSea.y*2.,1.-16./depth,1.);
@@ -156,6 +174,21 @@ void main(){
   float churn = (1.-smoothstep(.01,.18+spread*.37,dist))*smoothstep(.33,.92,a.b+c.a*.39);
   float trail = smoothstep(-.02,.15,aft.x)*(1.-smoothstep(.25,2.2,aft.x));
   foam = max(foam,trail*abs(keel.w)*(.57*arm+.79*churn));
+  if(beast.z>0.) {
+    vec2 offset=(point.xz-beast.xy)/beast.z;
+    float r=length(offset);
+    float torn=r+(a.b-.5)*.19+(b.a-.5)*.113;
+    float angle=atan(offset.y,offset.x+.00001);
+    float whirl=sin(torn*17.+3.*angle-time*2.5);
+    float curl=smoothstep(.37,.98,whirl+.52*(c.a-.5));
+    float eddy=(1.-smoothstep(.35,1.18,torn))*beast.w;
+    vec3 deep=mix(vec3(.013,.27,.35),vec3(.89,.074,.026),surge.z);
+    colour=mix(colour,vec3(.015,.01,.058)+deep*(.17+.62*curl)*r,eddy*.85);
+    float bank=abs(torn-(.29+surge.y*1.52));
+    float sheet=surge.x*(1.-smoothstep(.015,.23,bank));
+    float froth=(sheet+.61*eddy*curl*r)*smoothstep(.17,.85,a.b*.46+b.b*.51+c.b*.37);
+    foam=max(foam,froth);
+  }
   colour = mix(colour,vec3(.82,.80,.88)-storm*.12,foam);
   colour = mix(colour,vapour,1.-exp(-.0038*max(0.,-point.z-12.)));
   // Wind separates the pillars' long reflections into broken strokes.
@@ -190,6 +223,8 @@ export function createSea(canvas) {
   const uniforms = { grain: { value: grain }, wind: { value: wind }, keel: { value: new T.Vector4() } };
   uniforms.towers = { value: Array.from({length:3},()=>new T.Vector4(0,0,.001,0)) };
   uniforms.throat = { value: new T.Vector3(.01,0,0) };
+  uniforms.beast = { value: new T.Vector4(0,0,0,0) };
+  uniforms.surge = { value: new T.Vector4() };
   const colours=['haze','upperSky','keyLight','crestColour'];
   for (const name of colours) uniforms[name]={value:new T.Vector3()};
   for (const name of ['aspect','time','storm','strength','shadow','travel','shallows','flash','released']) uniforms[name] = { value: 0 };
@@ -204,7 +239,7 @@ export function createSea(canvas) {
   add(new T.PlaneGeometry(2,2), common + 'void main(){uvSea=vec2(uv.x,(1.-uv.y)*(horizon+.024));gl_Position=vec4(position.x,1.-uvSea.y*2.,0.,1.);}', sky, false);
   add(new T.PlaneGeometry(1,1,256,160), vertex, fragment, true);
   return {
-    draw(width, h, time, storm, strength, shadow, scale, travel, keel, region=0,shallows=0,flash=0,released=false,layout) {
+    draw(width, h, time, storm, strength, shadow, scale, travel, keel, region=0,shallows=0,flash=0,released=false,layout,contact) {
       const ratio = Math.min(scale, Math.sqrt(1350000 / (width*h)));
       const x = Math.ceil(width*ratio), y = Math.ceil(h*ratio);
       if (canvas.width !== x || canvas.height !== y) renderer.setSize(x,y,false);
@@ -213,6 +248,12 @@ export function createSea(canvas) {
         uniforms.throat.value.set(.31*layout.span/h, layout.lip/h, .64+layout.approach);
       }
       uniforms.time.value = time;
+      if(contact) {
+        const {x,v,span,depth,crest,progress,phase}=contact;
+        const d=height/(v-HORIZON);
+        uniforms.beast.value.set((x-width*.5)*d/h,-d,span*.5*d/h,depth);
+        uniforms.surge.value.set(crest,progress,Number(phase>=2),0);
+      } else uniforms.beast.value.set(0,0,0,0);
       uniforms.travel.value = travel;
       uniforms.keel.value.set(...keel);
       colours.forEach((key,i)=>uniforms[key].value.set(...light[region][i]));
