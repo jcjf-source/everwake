@@ -116,6 +116,7 @@ try {
     }
     for(const id of watch(ship)) {
       if (unnecessaryRepair(await state(),id)) continue;
+      if (id.startsWith('station.')) await click('#voyage [data-post="'+id+'"]:enabled');
       await click('#voyage [data-order="'+id+'"]:enabled');
       const current=await state();
       if (!current.battle) break;

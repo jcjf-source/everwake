@@ -21,6 +21,7 @@ import { seaLog, timeLog } from './seaLog.js';
 import { locker } from './locker.js';
 import { plan } from './sailing.js';
 import { contactsBook, lookoutPage, lookoutView, lookoutButton, lookoutTurn, studyTarget } from './lookout.js';
+import { stationsButton, stationsPage } from './stations.js';
 
 const buttons = (rows) => rows.map(o=>`<button data-order="${o.id}" ${o.disabled?'disabled':''}><strong>${o.label}</strong>
   <small>${o.hint}</small></button>`).join('');
@@ -177,6 +178,7 @@ export function fleetPanel(dialog,options,show) {
           <div class="fleet-grid">${tab('hone','Hone cards · '+drills(s))}${tab('cut','Cut cards')}</div>
           <div class="sea-title">Ship banners · ${s.honours?.length??0} oaths kept</div>
           ${tab('banners','Choose a banner')}
+          ${stationsButton(s)}
           <div class="sea-title">Choose a first mate</div>
           <div class="fleet-grid">${matching('mate').map(o=>{
             const key=o.id.slice(5), person=OFFICERS[key];
@@ -198,6 +200,7 @@ export function fleetPanel(dialog,options,show) {
           <div class="fleet-grid">${buttons(matching(mode)) || '<p>No eligible cards.</p>'}</div>`;
       case 'ships': return shipwright(s,menu,hull);
       case 'systems': return shipSystems(s,menu);
+      case 'stations': return stationsPage(s,menu);
       case 'locker': return locker(s,menu,layout);
       case 'pilots': return pilots(s,menu,buttons,tab);
       case 'escorts': return escorts(s,menu,buttons,tab);
@@ -210,7 +213,7 @@ export function fleetPanel(dialog,options,show) {
         return `<h3>${hullOf(s).name}</h3><p>${hullOf(s).perk} · ${knots(s)} knots</p>
           <div class="fleet-grid">${buttons(menu.filter(o=>['boss','cast','rest'].includes(o.id) || o.id==='refit'&&!o.disabled))}
           ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Upgrade ship')}</div>
-          ${lookoutButton(s,sighting())}
+          ${stationsButton(s)}${lookoutButton(s,sighting())}
           ${s.chains?'<p>'+tab('escorts',s.convoy?'Next · '+portName(destination(s.convoy)):'Escort a convoy')+' '+tab('prows','Figureheads')+'</p>':''}
           ${s.prow!=null?'<p><b>'+FIGUREHEADS[s.prow][0]+'</b> · '+FIGUREHEADS[s.prow][1](s.carvings[s.prow])+'</p>':''}
           <div class="sea-title">First mate · ${OFFICERS[mate(s)].name}${s.banner!=null?' · '+BANNERS[s.banner].name:''}</div>
@@ -227,7 +230,8 @@ export function fleetPanel(dialog,options,show) {
     const tabs = !s.shore ? {deck:'Chart',ports:'Islands',log:'Log'}
       : landOnly ? {island:'Island',log:'Log'} :
       {deck:'Dock',...(s.shore==='harbour'?{}:{island:'Island'}),ships:'Hulls',systems:'Systems',locker:'Fittings',crew:'Crew',pilots:'Pilots',bounties:'Bounties',log:'Log'};
-    const parent=mode==='progress'||mode==='lookout'?'log':yard && (['hone','cut','banners'].includes(mode)?'crew':['prows','escorts'].includes(mode)?'pilots':null);
+    const parent=mode==='progress'||mode==='lookout'?'log':yard && (mode==='stations'?'systems':
+      ['hone','cut','banners'].includes(mode)?'crew':['prows','escorts'].includes(mode)?'pilots':null);
     const prize=seaPrize(s);
     if (prize) tabs.prizes='Prizes · '+prize.count;
     tabs.legends='Legends';

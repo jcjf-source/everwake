@@ -78,7 +78,7 @@ function orderButton(s,o) {
   const card=o.charges!==undefined;
   const hint=helm?compass(s,o):power && !card?weapon(s,o):o.hint;
   const brief={repair:'Repair',turn:'Turn',right:'Starboard',left:'Port',guns:'Guns'};
-  const classes=[o.risk?'at-risk':'',power?'powder':o.id==='spear'?'quiet':'',helm?'steer':''].join(' ');
+  const classes=[o.risk?'at-risk':'',power?'powder':['spear','guns'].includes(o.id)?'quiet':'',helm?'steer':''].join(' ');
   const caption=o.label.replace('← ','').replace(' →','');
   const text=brief[o.id]?'<span class="long">'+caption+'</span><span class="short">'+brief[o.id]+'</span>':o.label;
   const description=o.label+' · '+o.cost+' crew · '+o.hint+(power?' · Up to '+power+' Wake':'')+
@@ -138,7 +138,7 @@ export function showWatch(get,s,name) {
   const signal=menu.find(o=>o.escort);
   const row=cards.length?'<span>Cards<br>'+cardsUsed(b)+'/2</span>'+cards.map(o=>orderButton(s,o)).join(''):'';
   const scroll=get('.sea-cards')?.scrollLeft??0;
-  get('.sea-orders').innerHTML=menu.filter(o=>o.charges===undefined && !o.escort).map(o=>orderButton(s,o)).join('')+
+  get('.sea-orders').innerHTML=menu.filter(o=>o.charges===undefined && o.station==null && !o.escort).map(o=>orderButton(s,o)).join('')+
     (cards.length || signal?'<div class="sea-cards">'+(signal?orderButton(s,signal):'')+row+'</div>':'');
   if (cards.length || signal) get('.sea-cards').scrollLeft=scroll;
   get('.sea-orders').style.setProperty('--cols',3);

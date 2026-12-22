@@ -12,6 +12,7 @@ import { bannerRank } from '../data/banners.js';
 import { earnedPrizes } from './seaPrizes.js';
 import { convoyFits } from './convoys.js';
 import { playtimeFits } from './voyageTime.js';
+import { stationsFit } from './stations.js';
 
 const list = (a,ok,max=1000) => Array.isArray(a) && a.length<=max && a.every(ok) && new Set(a).size===a.length;
 const text = x => typeof x==='string' && x.length<800;
@@ -104,5 +105,5 @@ export function fleetFits(s,w,pos) {
     if (!hexEquals(s.at,pos)) return false;
   } else if (!port(w,s.shore) || !hexEquals(s.at,mooring(w,s.shore)) || w.islandAt(pos)?.id!==s.shore) return false;
   if (s.raid!==null && (s.battle || s.sites.includes(s.raid) || !w.chart.sites[s.shore]?.some(t=>t.id===s.raid && t.foes.length>0))) return false;
-  return battleOK(s.battle,s,w) && diveFits(w,s) && convoyFits(s,w) && playtimeFits(s);
+  return battleOK(s.battle,s,w) && stationsFit(s) && diveFits(w,s) && convoyFits(s,w) && playtimeFits(s);
 }

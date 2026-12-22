@@ -7,6 +7,8 @@ import { colours } from '../data/banners.js';
 import { prowRank, convoyDamage } from '../data/convoys.js';
 import { breakerForecast, breakerAt } from './breakers.js';
 import { enemyHull, enemyGunnery, afterArmour, opensArmour } from './seaThreat.js';
+import { STATION_NAMES } from '../data/stations.js';
+import { stationCalls, callStation } from './stations.js';
 
 export const FOES = {
   reef: { name: 'Reefstalker', hp: 18, attack: 'Fangs', weak: 'Eye', pattern: [1, 2, 3], power: 2 },
@@ -23,7 +25,7 @@ export const FOES = {
   leviathan: { name:'The Leviathan', hp:84, attack:'Undertow', weak:'Eye', pattern:[3,4,1,4,2], power:5 },
 };
 export const LANES = 7;
-export const STATIONS = ['Helm', 'Guns', 'Bow'];
+export const STATIONS = STATION_NAMES;
 export const DAMAGE = ['Snared', 'Flooding', 'Broken'];
 export const MAX_CREW = 4;
 export const maxHull = ship => ship.ranks ? hullOf(ship).health + 3*ship.ranks.keel + (fitted(ship,'oak') ? 6 : 0) : ship.upgrade === 'oak' ? 24 : 18;
@@ -31,9 +33,10 @@ export const wakeWord = n => n >= 100 ? 'Breached' : n >= 70 ? 'Close' : n >= 34
 export const lanes = b => [b.pos - b.facing, b.pos, b.pos + b.facing];
 const inside = n => n >= 0 && n < LANES;
 const clamp = n => Math.max(1, Math.min(LANES - 2, n));
-const powderOrders=['chain','guns','mortar','relic','echo'];
+const powderOrders=['chain','guns','mortar','relic','echo','station.grape'];
 function noiseOf(s,id,roll) {
-  const [low,spread]=['chain','echo','relic'].includes(id) ? [12,10] : [27,19];
+  if (id==='guns' && s.battle?.muffled) return 0;
+  const [low,spread]=['chain','echo','relic','station.grape'].includes(id) ? [12,10] : [27,19];
   const base=low+(roll===undefined ? spread-1 : roll%spread);
   const hush=s.upgrade==='felt'?7:(s.ranks?.felt??0)*2;
   return Math.max(3,base+((s.battle?.rough??s.storm)?6:0)-hush-(s.mate==='fenn'?8:0)-2*colours(s,0));
@@ -87,6 +90,7 @@ function forecast(b, ship, riding=false) {
   b.boarded=0;
   prepareIntent(b,roll);
   b.shattered=false;
+  if (b.muffled) b.muffled=false;
   if (b.rank!=null) b.breaker=breakerForecast(ship,b,roll);
 }
 
@@ -164,7 +168,7 @@ export function orders(ship) {
     ['turn', 'Come about', turn, 'Swap bow & helm'],
     ['right', 'Starboard →', move, 'Shift right', b.pos === LANES - 2],
     ['spear', 'Harpoon', 2, bow ? 'Mend bow' : !aligned ? 'Align bow' : spear + ' hit · Quiet', bow || !aligned, spear],
-    ['guns', 'Broadside', 2, guns ? 'Pump first' : !salvo ? 'Align hull' : salvo + ' hit · Thunderous', guns || !salvo, salvo],
+    ['guns', 'Broadside', 2, guns ? 'Pump first' : !salvo ? 'Align hull' : salvo+(b.muffled?' hit · Quiet':' hit · Thunderous'), guns || !salvo, salvo],
     ['chain', 'Chain shot', 2, guns ? 'Pump first' : chain+' + stop fire · Loud', guns || !b.targets.length, chain],
     ['guard', 'Brace', 1, 'Block '+brace+' this round'],
     ['repair', 'Damage control', 2, (ship.damage.some(Boolean) ? 'Clear all · +' : '+')+pump+' hull',
@@ -177,7 +181,7 @@ export function orders(ship) {
     const spent = once(id);
     return { id, label, cost, hit, hint: spent ? 'Used' : hint,
       disabled: !!blocked || spent || cost > b.crew };
-  }).concat(equipment(ship));
+  }).concat(equipment(ship),stationCalls(ship));
   if (b.escortLane!=null && ship.convoy.hp) {
     const signalled=once('signal');
     menu.push({id:'signal',label:'Signal tender',cost:1,escort:true,disabled:signalled || b.crew<1,
@@ -189,7 +193,7 @@ export function orders(ship) {
       o.hint='Submerged';
     } else if (!o.disabled && o.hit>b.hp-boundary(b)) {
       o.hit=b.hp-boundary(b);
-      o.hint=o.hit+' · End stage'+(['guns','chain','relic','mortar'].includes(o.id)?' · Loud':'');
+      o.hint=o.hit+' · End stage'+(maxNoise(ship,o.id)?' · Loud':'');
     }
   }
   if (ship.ranks) for (const o of menu) {
@@ -224,7 +228,7 @@ export function incoming(ship) {
 // Forecast a steering order without playing it. Use the real order for
 // hull perks, guard and the first free turn. Never sample a powder roll.
 export function helmPreview(s,id) {
-  if (!s.battle || !['left','right','turn'].includes(id)) return null;
+  if (!s.battle || !['left','right','turn','station.wheel','station.surf'].includes(id)) return null;
   const b=s.battle;
   const copy={...s,damage:[...s.damage],battle:{...b,used:[...b.used]}};
   if (!issue(copy,id)) return null;
@@ -312,6 +316,7 @@ export function issue(ship, id) {
       ship.hull=Math.min(maxHull(ship),ship.hull+4);
       ship.wake=Math.max(0,ship.wake-8);
     }
+    if (order.station!=null) callStation(b,order);
     if (order.charges) {
       b.charges[id]--;
       if (id === 'flare') b.weak = lanes(b)[2];
@@ -344,6 +349,7 @@ export function issue(ship, id) {
     if (powderOrders.includes(id)) {
       const roll = hashInts(b.seed, b.round, ++b.shots);
       ship.wake += noiseOf(ship,id,roll);
+      if (id==='guns' && b.muffled) b.muffled=false;
       if (id === 'chain') b.targets = [];
     }
     if (order.hit || id === 'echo') {

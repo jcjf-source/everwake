@@ -1,4 +1,5 @@
 import { showWatch } from './navalWatch.js';
+import { showStation } from './stations.js';
 import { capacity } from '../data/shipyard.js';
 import { SEAS } from '../data/archipelago.js';
 import { legendFoe } from '../data/legends.js';
@@ -13,6 +14,8 @@ const sounds = {
   guns: 'heavy', spear: 'strike', guard: 'block', chain: 'shatter', repair: 'craft',
   left: 'stepWet', right: 'stepWet', turn: 'dodge', take: 'relic', walk: 'stepSoft',
   wreck: 'gather', land: 'arrive', dive: 'roar', cut: 'flee', harbour: 'home', direct: 'setOut', flank: 'setOut',
+  'station.wheel':'dodge','station.surf':'stepWet','station.grape':'heavy','station.felt':'craft',
+  'station.lines':'shatter','station.lance':'strike',
 };
 
 // Replay validated choices instead of trusting saved combat stats or markup.
@@ -98,7 +101,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
       <p>Spend your crew each round. Shift or turn to line up the bow with the gold diamond for a stronger hit. Broadside hits each overlapping lane. Each weapon fires once a round. On a steering order, Take shows the hull damage you would face at round end. ◆ means your bow would be on the weak point.</p>
       <p>Red lanes strike when you end the round. Brace absorbs at least three damage, starting at the helm. A snared helm doubles shift costs. Flooding shuts down guns and costs one hull each round. A broken bow stops harpoons.</p>
       <p>Tap a damaged station to mend it for one crew. Damage control clears all faults and restores at least two hull. Chain shot cancels the enemy salvo. Break off with four crew to escape empty-handed.</p>
-      ${options?'<p>Armour reduces gun, chain, mortar and glancing harpoon damage. A harpoon on ◆ pierces it. A broadside hitting all three lanes smashes it after impact. Both open a gap for follow-up attacks until the end of the round. Look for Break on the weapon.</p><p>White water marks a breaker. Shift clear or meet it with an intact bow to ride over it. Brace absorbs waves and gunfire, starting at the helm. A guardian’s current drags the entire hull even outside the lane. Riding avoids all drag, masks 8 Wake and adds one crew next round. Spare guard absorbs drag after gunfire and waves. The pull grows every round after round ten. Upgrading the hull reduces breaker force. At high Wake the waves hit harder.</p><p>Amber lanes carry a special attack through your guard. Slide clear, or hit the gold diamond with a harpoon to break the manoeuvre. Chain shot and fog stop only red fire. Guardians change formation at two thirds and one third health.</p><p>The Leviathan dives after each quarter of its health. Use the pause to repair before ending your round. In the last stage, aim for the heart. Orders marked ! can cost 10 hull against the Leviathan or trigger a breach in other battles.</p><p>Play up to two fitting cards each round. Scroll the gold row to see more. Charges refill each fight. Choose a first mate and hone or cut cards under Crew at a secure dock.</p>':''}
+      ${options?'<p>Train station orders at any secure dock. Tap the underlined order on a working station for a preview. Each station can act once per fight. Make one station call per round, separate from your two fitting cards.</p><p>Armour reduces gun, chain, mortar and glancing harpoon damage. A harpoon on ◆ pierces it. A broadside hitting all three lanes smashes it after impact. Both open a gap for follow-up attacks until the end of the round. Look for Break on the weapon.</p><p>White water marks a breaker. Shift clear or meet it with an intact bow to ride over it. Brace absorbs waves and gunfire, starting at the helm. A guardian’s current drags the entire hull even outside the lane. Riding avoids all drag, masks 8 Wake and adds one crew next round. Spare guard absorbs drag after gunfire and waves. The pull grows every round after round ten. Upgrading the hull reduces breaker force. At high Wake the waves hit harder.</p><p>Amber lanes carry a special attack through your guard. Slide clear, or hit the gold diamond with a harpoon to break the manoeuvre. Chain shot and fog stop only red fire. Guardians change formation at two thirds and one third health.</p><p>The Leviathan dives after each quarter of its health. Use the pause to repair before ending your round. In the last stage, aim for the heart. Orders marked ! can cost 10 hull against the Leviathan or trigger a breach in other battles.</p><p>Play up to two fitting cards each round. Scroll the gold row to see more. Charges refill each fight. Choose a first mate and hone or cut cards under Crew at a secure dock.</p>':''}
       ${options?'<p>Visit Pilots after defeating a guardian to join convoys. Protect the blue lane with any station or spend one crew to signal the tender. Red fire and convoy attacks are independent. Bring the ship home for a figurehead.</p>':''}
       <p>Powder stirs the Wake. The orange + range on each gun shows how much. At Close, expect pursuit. Another blast may call the Leviathan, even on a killing blow. Storms and deep water carry sound farther.</p>
       <button data-help>Back aboard</button></section>`;
@@ -145,6 +148,12 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
   dialog.addEventListener('click',e => {
     const el = e.target.closest('button,.dive-hit');
     if (!el) return;
+    if (el.dataset.post) return showStation(dialog,s,el.dataset.post);
+    const brief=el.closest('.station-brief');
+    if (brief) {
+      brief.close();
+      if (el.hasAttribute('data-dismiss-post')) return;
+    }
     if (el.hasAttribute('data-close')) return dialog.close();
     if (el.hasAttribute('data-help')) {
       const up = get('section').hidden;
@@ -158,6 +167,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     const lost = id === 'end' && incoming(s).loss;
     const attack = id === 'end' && s.battle.targets.length && s.battle.kind;
     const crest = id === 'end' && incoming(s).wave;
+    const quietGuns=id==='guns' && s.battle?.muffled;
     const stage = wakeWord(s.wake);
     view.order(id);
     let result;
@@ -176,9 +186,9 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
       sfx.play(({eel:'lightning',kraken:'lash',ghost:'arcane',reef:'roar',siren:'arcane',hydra:'lash',leviathan:'roar'})[attack]??'heavy');
       sfx.play(lost ? 'heavyHurt' : 'guarded',270);
     } else if (crest) sfx.play(lost ? 'heavyHurt' : 'guarded',270);
-    else sfx.play(sounds[id] ?? 'choose');
+    else sfx.play(quietGuns?'strike':sounds[id] ?? 'choose');
     if (crest) sfx.play('stepWet',160);
-    if (id === 'guns') sfx.play('hammerFall',130);
+    if (id === 'guns' && !quietGuns) sfx.play('hammerFall',130);
     if (stage !== 'Close' && wakeWord(s.wake) === 'Close') sfx.play('dread',320);
     if (result.outcome === 'won') sfx.play('win',280);
     if (s.battle?.breach) sfx.play('roar',220);

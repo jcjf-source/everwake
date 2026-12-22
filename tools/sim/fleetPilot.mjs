@@ -31,7 +31,7 @@ function rank(s,initial,steps) {
 function signature(s) {
   const b=s.battle;
   return b ? [s.hull,s.wake,s.damage.join(''),b.crew,b.hp,b.weak,b.pos,b.facing,b.targets.length,
-    b.guard,b.shifted,b.turned,b.fire,b.interrupted,b.shattered,[...b.used].sort().join(':'),Object.values(b.charges).join('')].join('|') : 'win';
+    b.guard,b.shifted,b.turned,b.fire,b.interrupted,b.shattered,b.muffled,[...b.used].sort().join(':'),Object.values(b.charges).join('')].join('|') : 'win';
 }
 export function watch(ship,style='mixed') {
   let best={s:ship,steps:[],score:-Infinity};

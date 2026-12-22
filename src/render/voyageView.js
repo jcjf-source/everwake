@@ -327,11 +327,12 @@ export function voyageView(water, art, s, world) {
     order(id) {
       const b = s.battle;
       if (b) {
-        const shots = id === 'end' ? b.targets : id === 'spear' ? [lanes(b)[2]]
-          : id === 'guns' ? lanes(b) : ['chain','ram','mortar','relic','sun','spark'].includes(id) ? [b.enemy] : [];
+        const thrust=id==='spear' || id==='station.lance';
+        const shots = id === 'end' ? b.targets : thrust ? [lanes(b)[2]]
+          : id === 'guns' ? lanes(b) : ['station.grape','chain','ram','mortar','relic','sun','spark'].includes(id) ? [b.enemy] : [];
         const crest=id==='end' && breakerAt(s);
         if (shots.length || crest) fx = { shots, crest, at: performance.now(), returning: id === 'end', hp:b.hp,
-          kind: id === 'end' ? b.kind : null, hot: id !== 'spear' };
+          kind: id === 'end' ? b.kind : null, hot: !thrust };
       }
       if (reduce) invalidate();
     },

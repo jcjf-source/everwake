@@ -389,6 +389,7 @@ export function fleetApply(game,a) {
       banner:s.banner??null, honours:s.honours??[],
       refits:s.refits??HULLS.map(()=>0), hullWins:s.hullWins??HULLS.map(()=>0),
       berths:s.berths??HULLS.map(()=>null),
+      ...(s.stations?{stations:s.stations}:{}),
       delivered:s.delivered,carvings:s.carvings,prow:s.prow,convoy:null,
     };
     for (const k of ['fleet','hullId','slots','parts','ranks','bank','miles','kills','contracts','victories','losses']) carry[k]=s[k];

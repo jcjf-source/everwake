@@ -2,6 +2,8 @@ import { hullOf, HULLS, PARTS, SYSTEMS, MAX_RANK, rankLimit, upgradeCost, etchCo
 import { maxHull } from './naval.js';
 import { mooring } from '../world/seaChart.js';
 import { BANNERS, bannerRank } from '../data/banners.js';
+import { stationOrders, trainStation } from './stations.js';
+import { watchOf } from '../data/stations.js';
 
 export function commission(w) {
   const s = {
@@ -87,12 +89,13 @@ export function yardOrders(s) {
     const rank=bannerRank(s,i);
     order('banner.'+i,b.name,s.banner===i?'Flying':rank?'Hoist':'Complete a local oath',!rank||s.banner===i);
   });
-  return menu;
+  return menu.concat(stationOrders(s));
 }
 
 // Called only for a checked order at a secure dock.
 export function refit(s,id) {
   const [op,key,replacement] = id.split('.');
+  if (op==='train') return trainStation(s,key);
   if (op==='refit') {
     s.bank-=refitCost(s);
     (s.refits??=HULLS.map(()=>0))[s.hullId]++;
@@ -115,7 +118,11 @@ export function refit(s,id) {
   }
   if (op==='hull') {
     const n = Number(key);
-    if (!s.fleet.includes(n)) { s.bank-=HULLS[n].price; s.fleet.push(n); }
+    if (!s.fleet.includes(n)) {
+      s.bank-=HULLS[n].price;
+      s.fleet.push(n);
+      if (s.stations) s.stations.berths[n]=watchOf(s).slice();
+    }
     const {slots}=shipAtBerth(s,n);
     const berths=s.berths??=HULLS.map(()=>null);
     berths[s.hullId]=s.slots;

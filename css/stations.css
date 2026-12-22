@@ -1,0 +1,59 @@
+#voyage button.stations-link {
+  display:flex; align-items:center; gap:12px; width:100%; margin-block:10px; padding:10px 14px;
+  text-align:left; color:#ffe0a8; border-color:#966849;
+  background:radial-gradient(ellipse at top left,#78403470,transparent),#211924;
+}
+.stations-link svg,.station-roll svg {
+  width:28px; height:28px; fill:none; stroke:#e7b883; stroke-linecap:round;
+  stroke-linejoin:round; stroke-width:1.55;
+}
+.stations-link small { display:block; color:#e6d6d0; font-size:.9em; }
+.stations-link::after { content:'›'; margin-left:auto; font-size:1.5em; }
+.fleet-grid .system-part .system-training { color:#a6d5c9; margin-top:5px; line-height:1.3; }
+.station-roll {
+  display:grid; grid-template-columns:repeat(3,1fr); padding:10px 0;
+  border-block:1px solid var(--seam); background:#14111b;
+}
+.station-roll span { display:grid; justify-items:center; align-content:start; text-align:center; gap:4px; }
+.station-roll span+span { border-left:1px solid var(--seam); }
+.station-roll b { color:#91decd; font-size:.93em; }
+.station-yard h4 { margin:16px 0 7px; color:#ecd09a; font-size:.94em; }
+#voyage .station-yard button.station-training {
+  display:flex; gap:5px; flex-direction:column; align-items:stretch; text-align:left;
+  line-height:1.34; overflow-wrap:anywhere; opacity:1; background:#211e29;
+}
+#voyage .station-yard .station-training:disabled { background:#16141d; border-color:#39313b; color:#cdc1c2; }
+#voyage .station-yard .station-training[aria-pressed=true] {
+  background:linear-gradient(130deg,#1e3738,#161a23); color:#f8ebd8; border-color:#68b9a8;
+}
+#voyage .station-yard .station-training:is(:hover,:focus-visible):enabled { border-color:#ffe7ad; background:#4b2c2c; }
+.station-training b { color:#e4bc92; font-size:.92em; }
+.station-training span { margin-bottom:4px; color:inherit; font-size:.93em; }
+.station-training small { margin-top:auto; border-top:1px solid #84694b60; padding-top:6px; }
+.station-training:enabled small { color:#ffdc8e; font-weight:bold; }
+.station-training[aria-pressed=true] small { color:#9cf4dc; }
+#voyage[data-contact] .sea-deck button.on-duty:enabled {
+  box-shadow:inset 0 -3px #efc37b; cursor:pointer;
+}
+#voyage[data-contact] .sea-deck button.on-duty.escort-lane { box-shadow:inset 0 0 0 2px #78d5ff; }
+#voyage[data-contact] .sea-deck button.on-duty u { text-underline-offset:2px; font-weight:600; }
+#voyage[data-contact] .sea-deck button.on-duty:disabled u { text-decoration:none; font-weight:400; }
+#voyage .station-brief {
+  position:fixed; inset:0; margin:auto; width:min(365px,94vw); max-height:90dvh; padding:20px;
+  background:radial-gradient(ellipse at 20% -30%,#79362c70,transparent 74%),#18131e;
+  border:1px solid #cb925a; border-radius:6px; box-shadow:0 20px 60px #05030ccc;
+  color:#fff3df; font:inherit; overflow:auto; overscroll-behavior:contain;
+}
+#voyage .station-brief::backdrop { background:#09061087; }
+.station-brief small { color:#ffcf97; font-size:.95em; }
+.station-brief h3 { font:normal 1.7em/1.3 var(--font-display,serif); margin:5px 0; }
+.station-brief strong { color:#98ebd8; }
+.station-brief p { color:#eee1d6; margin:10px 0 0; }
+.station-brief .direction { color:#ffcf97; }
+.station-answer { display:grid; grid-template-columns:2fr 3fr; gap:8px; margin-top:18px; }
+#voyage .station-answer button[data-order] { background:#4a3425; color:#ffe3b8; border-color:#f1bf81; }
+#voyage .station-answer button[data-order]:is(:hover,:focus-visible) { background:#73452d; }
+@media (max-width:360px) {
+  .station-yard .fleet-grid { grid-template-columns:1fr; }
+  .station-roll span { font-size:.9em; }
+}

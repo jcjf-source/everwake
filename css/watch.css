@@ -69,7 +69,7 @@
 }
 #voyage[data-contact] .sea-deck .aboard { background:#1a2f34f5; color:#b6e8da; border-top-color:#ccac84; }
 #voyage[data-contact] .sea-deck strong { font-size:1.06em; }
-#voyage[data-contact] .sea-deck button { background:#3e2829f0; }
+#voyage[data-contact] .sea-deck button:where(:not(.on-duty)) { background:#3e2829f0; }
 #voyage[data-contact] .sea-deck .danger { color:#ffccb6; background:#69252af2; border-top-color:#ff735b; }
 #voyage[data-contact] .sea-deck .marked { background:#583617f2; color:#ffe4a7; border:2px solid #f5b958; }
 #voyage[data-contact] .sea-deck button:enabled u { color:white; text-decoration-color:var(--gold); }
