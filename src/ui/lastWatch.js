@@ -7,6 +7,7 @@ import { STATION_NAMES, watchOf } from '../data/stations.js';
 const elements={
   fire:['Red fire','#f28160','Leave the red lanes or cancel fire with a chain shot. Mist works quietly.'],
   crest:['Breaker','#70d7cf','Turn the intact bow into white water. Riding costs no hull and earns one crew.'],
+  chain:['Falling chain','#e7a2fc','Leave the violet lane or brace. One loud shot makes the chain hit harder. A muffled broadside keeps it quiet.'],
   drag:['Drag','#818eea','A guardian pulls even in clear lanes. Ride over the crest to escape all drag.'],
   special:['Manoeuvre','#edbc60','An amber attack bypasses guard. Harpoon the diamond or move clear.'],
   flood:['Flooding','#b9a2d4','Pump the gun deck before ending the round. A leak costs one hull even in clear water.'],
@@ -43,6 +44,12 @@ export function recoveryPlan(s,log) {
     else recommend('felt',2,'Baffles lower the noise of every gun and unlock Muffled Salvo at rank two.');
   }
   if (s.hull<info.need.hull) recommend('keel',6,'A hull rank adds three hull and takes one force off each breaker.');
+  if (log.hits?.chain) {
+    recommend('struts',6,'Bulkheads raise guard against a falling chain. Brace after clearing the red lanes.');
+    const rank=s.carvings?.[0];
+    if (!rank && s.chains) next('escorts','Escort Lamp oil','The first convoy earns Kingfisher. A direct harpoon adds 2 guard with it mounted.');
+    else if (rank && s.prow!==0) next('prows','Mount Kingfisher','A direct harpoon adds '+(2*rank)+' guard against fire, breakers and falling chains.');
+  }
   if (log.hits?.crest || log.hits?.drag) {
     if (helm!=='surf' && raised.keel>=3) next('stations','Ride the crest','Train your helm to meet a breaker for zero crew once per fight.');
   }

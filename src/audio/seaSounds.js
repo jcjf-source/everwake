@@ -84,6 +84,18 @@ export function seaSounds({tone,hiss,swell}={}) {
       }
       hiss('bandpass',926,2400,t,.41,.138,3.4);
     },
+    seaIron(t,rang) {
+      // The links pass at shorter intervals as they pick up speed.
+      for(let i=0;i<5;i++) {
+        const at=t+i*.078-i*i*.004;
+        const k=990-i*71;
+        hiss('bandpass',k*2,k,at,.08,.098);
+        tone('triangle',k,.97*k,at,.17,.039);
+      }
+      drum(t+.307,74,.23);
+      if(rang) for(const k of [184,259,493,699]) tone('sine',k,k*.984,t+.31,1.36,.044);
+      hiss('lowpass',1470,224,t+.335,.29,.19);
+    },
     seaChainBreak(t) {
       drum(t,84,.36);
       for(let i=0;i<6;i++) {

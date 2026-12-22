@@ -8,6 +8,7 @@ import { prowRank, convoyDamage } from '../data/convoys.js';
 import { breakerForecast, breakerAt } from './breakers.js';
 import { enemyHull, enemyGunnery, afterArmour, armour, opensArmour } from './seaThreat.js';
 import { STATION_NAMES } from '../data/stations.js';
+import { chainForecast, chainAt } from './fallingChain.js';
 import { stationCalls, callStation, lineUp } from './stations.js';
 
 export const FOES = {
@@ -91,7 +92,10 @@ function forecast(b, ship, riding=false) {
   prepareIntent(b,roll);
   b.shattered=false;
   if (b.muffled) b.muffled=false;
-  if (b.rank!=null) b.breaker=breakerForecast(ship,b,roll);
+  if (b.rank!=null) {
+    b.breaker=breakerForecast(ship,b,roll);
+    if (b.boss) b.falling=chainForecast(b,roll);
+  }
 }
 
 export function engage(kind, seed, rough = false) {
@@ -218,9 +222,10 @@ export function incoming(ship) {
   const b = ship.battle;
   const struck = lanes(b).map(lane => b.targets.includes(lane));
   const wave=breakerAt(ship);
+  const chain=chainAt(b);
   let guard = b.guard;
   const harm = struck.map((hit,station) => {
-    const force = (hit?b.power:0)+(wave?.station===station?wave.hit:0);
+    const force = (hit?b.power:0)+(wave?.station===station?wave.hit:0)+(chain?.station===station?chain.hit:0);
     const absorbed = Math.min(guard,force);
     guard -= absorbed;
     return force-absorbed;
@@ -233,7 +238,7 @@ export function incoming(ship) {
   const save=loss>=ship.hull && fitted(ship,'ribs') && !b.saved;
   const exposed=b.escortLane!=null && !lanes(b).includes(b.escortLane) && !b.used.includes('signal');
   const escortLoss=exposed?Math.min(ship.convoy.hp,convoyDamage(ship.convoy)):0;
-  return { struck, harm, flood, danger, wave, drag, save, loss:save?ship.hull-1:loss, escortLoss };
+  return { struck, harm, flood, danger, wave, chain, drag, save, loss:save?ship.hull-1:loss, escortLoss };
 }
 
 // Forecast a steering order without playing it. Use the real order for
@@ -261,7 +266,7 @@ export function issue(ship, id) {
     if (b.breach) ship.wake = 45;
     report.outcome = 'escaped';
   } else if (id === 'end') {
-    const { harm, loss, flood, danger, wave, drag, save, escortLoss } = incoming(ship);
+    const { harm, loss, flood, danger, wave, chain, drag, save, escortLoss } = incoming(ship);
     ship.hull -= loss;
     const faults = [];
     if (escortLoss) {
@@ -273,6 +278,7 @@ export function issue(ship, id) {
       ship.wake=Math.max(0,ship.wake-8);
       faults.push('Rode the breaker · +1 crew');
     }
+    if(chain?.hit && harm[chain.station]) faults.push('Chain −'+Math.min(chain.hit,harm[chain.station]));
     if (drag) faults.push('Drag −'+drag);
     harm.forEach((hit, i) => {
       if (hit) {
@@ -372,7 +378,9 @@ export function issue(ship, id) {
     }
     if (powderOrders.includes(id)) {
       const roll = hashInts(b.seed, b.round, ++b.shots);
-      ship.wake += noiseOf(ship,id,roll);
+      const noise=noiseOf(ship,id,roll);
+      if(noise && b.falling && !b.falling.rang) b.falling={...b.falling,rang:true};
+      ship.wake += noise;
       if (id==='guns' && b.muffled) b.muffled=false;
       if (id === 'chain') b.targets = [];
     }

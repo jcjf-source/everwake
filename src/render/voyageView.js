@@ -3,6 +3,8 @@ import { surfacing, trench, saltSpray } from './surfacing.js';
 import { firePlan } from './firing.js';
 import { volley } from './shotArt.js';
 import { signalFire, deckEffect } from './deckEffects.js';
+import { fallingChain } from './pillarChain.js';
+import { chainAt } from '../systems/fallingChain.js';
 import { breakerAt } from '../systems/breakers.js';
 import { createSea, HORIZON, buoyancy } from './voyageSea.js';
 import { shipArt, monsterArt, wash, cliffs, wreckArt, smoke } from './voyageArt.js';
@@ -246,6 +248,9 @@ export function voyageView(water, art, s, world) {
     const breaking=active && !reduce && fx?.crest && age<.79;
     if (crest && (!breaking || age>.39)) whitecap(c,x(crest.lane),h,step,t,crest);
     if (breaking && age<.34) whitecap(c,x(fx.crest.lane),h,step,t,fx.crest,age/.34);
+    const chain=active && chainAt(b);
+    const striking=active && !reduce && fx?.falling && age<.82;
+    if(chain && (!striking || age>.41)) fallingChain(c,x(chain.lane),h,step,t,chain);
     if (!inspected && s.convoy?.hp && !b?.breach) {
       if (active && b.escortLane!=null) vessel(x(b.escortLane),.608,step*.95,null,1,.1,true);
       else if (!active) vessel(w*.805,.49,span*.43,null,s.heading??1,pace,true);
@@ -260,6 +265,7 @@ export function voyageView(water, art, s, world) {
     } else if (sight) {
       vessel(w*.5,.696,Math.min(w*.81,h*1.25),sight.kind,heading,0);
     } else if (s.hullId || !skiff(x(pos),waterline,span,pace)) vessel(x(pos),waterline,span,null,heading,pace);
+    if(striking) fallingChain(c,x(fx.falling.lane),h,step,t,fx.falling,age);
     if (breaking && age>.21) breakSpray(c,x(fx.crest.lane),h,step,(age-.21)/.58,fx.crest.riding);
     if (active) for (const lane of b.targets) {
       for (let j=0;j<2;j++) {

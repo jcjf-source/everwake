@@ -15,12 +15,14 @@ export function lastWatch(w,s,id) {
     wake:s.wake,hull:s.hull,hp:b.hp,maxHp:b.maxHp,cargo:s.cargo,damage:s.damage.slice(),
     cause:b.breach?'breach':id==='flee'?'withdraw':id==='end'?'salvo':'undertow'};
   if(id==='end') {
-    const {wave,harm,danger,flood,drag}=incoming(s);
-    // Guard is consumed from helm to bow and within a station red fire
-    // comes first. Only the excess of the two forces reaches the hull.
+    const {wave,harm,chain,danger,flood,drag}=incoming(s);
+    // Within a station guard absorbs red fire, then the crest, then
+    // the chain. Attribute unabsorbed damage in reverse order.
+    const impact=chain?.hit?Math.min(harm[chain.station],chain.hit):0;
+    if(impact) harm[chain.station]-=impact;
     const crest=wave?.station>=0?Math.min(harm[wave.station],wave.hit):0;
     const fire=harm.reduce((sum,n)=>sum+n,0)-crest;
-    log.hits={fire,crest,special:danger?.hit??0,drag,flood};
+    log.hits={fire,crest,special:danger?.hit??0,drag,flood,chain:impact};
   }
   return log;
 }
@@ -42,6 +44,6 @@ export function lastWatchFits(s) {
   if(log.cause!=='salvo') return ['breach','withdraw','undertow'].includes(log.cause) && log.hits===undefined;
   const hits=log.hits;
   const keys=['fire','crest','special','drag','flood'];
-  return isPlain(hits) && keys.every(k=>isInt(hits[k])) && hits.flood<=1
-    && keys.reduce((sum,k)=>sum+hits[k],0)>=log.hull;
+  return isPlain(hits) && keys.every(k=>isInt(hits[k])) && hits.flood<=1 && isInt(hits.chain??0)
+    && keys.reduce((sum,k)=>sum+hits[k],hits.chain??0)>=log.hull;
 }

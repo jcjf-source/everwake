@@ -56,6 +56,7 @@ export function deckSound(s,id) {
     if (attack) sfx.play(attacks[attack]??'seaGuns');
     else if (!end) sfx.play(action);
     if (end?.wave) sfx.play('seaCrest',65);
+    if (end?.chain) sfx.play('seaIron',0,Number(end.chain.rang));
     if (end?.loss) sfx.play('seaWood',265);
     else if (attack || end?.wave && !end.wave.riding) sfx.play('guarded',275);
     if (!split && b?.shattered) sfx.play('shatter',280);

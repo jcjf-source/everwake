@@ -36,7 +36,7 @@ export function firePlan(s,id,at) {
   } else if (style==='harpoon' || style==='pike') send(b.pos+.82*b.facing,home[2]);
   else if (order.hit || id==='spark' || id==='hook') send(b.pos,b.enemy);
   const loss=forecast?.loss??0;
-  return {at,id,style,returning,projectiles,crest,loss,target,lost:loss>0,
+  return {at,id,style,returning,projectiles,crest,falling:forecast?.chain,loss,target,lost:loss>0,
     hp:b.hp,hit:Math.min(b.hp,order.hit??0),enemy:b.enemy,shatters:!!order.shatters,
     direct:style==='harpoon' && home[2]===b.weak};
 }

@@ -3,8 +3,9 @@
 import { crewOf, capacity } from '../data/shipyard.js';
 import { tenderHull } from '../data/convoys.js';
 import { FOES, maxHull, wakeWord, orders, incoming, cardsUsed, minNoise, maxNoise, helmPreview } from '../systems/naval.js';
-import { intentText, phaseName, heart } from '../systems/navalIntents.js';
+import { intentText, phaseName, heart, submerged } from '../systems/navalIntents.js';
 import { breakerText } from '../systems/breakers.js';
+import { chainText, RESONANCE } from '../systems/fallingChain.js';
 import { armourRating } from '../systems/seaThreat.js';
 import { deck } from './navalDeck.js';
 
@@ -81,8 +82,9 @@ function orderButton(s,o) {
   const classes=[o.risk?'at-risk':'',power?'powder':['spear','guns'].includes(o.id)?'quiet':'',helm?'steer':''].join(' ');
   const caption=o.label.replace('← ','').replace(' →','');
   const text=brief[o.id]?'<span class="long">'+caption+'</span><span class="short">'+brief[o.id]+'</span>':o.label;
+  const rings=power && !o.disabled && s.battle.falling && !s.battle.falling.rang && !submerged(s.battle);
   const description=o.label+' · '+o.cost+' crew · '+o.hint+(power?' · Up to '+power+' Wake':'')+
-    (helm?' · '+hint:'')+(o.shatters?' · Break armour this round':'');
+    (rings?' · Falling chain +'+RESONANCE+' force':'')+(helm?' · '+hint:'')+(o.shatters?' · Break armour this round':'');
   return `<button data-order="${o.id}" ${o.disabled?'disabled':''} class="${classes}" title="${description}" aria-label="${description}">
     ${glyph(o.id)}<span class="watch-action"><strong>${o.risk?'! ':''}${text}${card?' ×'+o.charges:''}${o.shatters?'<em>Break</em>':''}</strong>
       <small>${hint}</small></span>
@@ -108,7 +110,7 @@ function commandPanel(s,forecast) {
 
 function signals(s,menu,forecast,escort) {
   const b=s.battle;
-  const {wave,escortLoss}=forecast;
+  const {wave,chain,escortLoss}=forecast;
   const attack=intentText(b);
   let warning='';
   if(!s.ranks && s.wake>=70) warning='Powder risks a breach';
@@ -119,6 +121,7 @@ function signals(s,menu,forecast,escort) {
   return (warning?'<b class="sea-warning">'+warning+'</b>':'')
     +(attack?'<b class="sea-intent">'+attack+'</b>':'')
     +(wave?'<b class="sea-breaker">'+breakerText(wave)+'</b>':'')
+    +(chain?'<b class="sea-iron">'+chainText(chain)+'</b>':'')
     +(tender?'<b class="sea-tender">'+tender+'</b>':'');
 }
 

@@ -47,6 +47,6 @@ export const SEA_REPORTS={
   ],
   leviathan:[
     'The three pillars lean inwards when it sleeps. When they stand straight, run.',
-    'Each quarter of its life ends in a dive. Repair then. Watch the current, break its shell with a precise harpoon and strike the exposed heart in the last stage.',
+    'Violet marks a falling chain. Steer clear or brace. A loud shot adds six force. Repair when it dives at each quarter. A precise harpoon breaks the shell and punishes the exposed heart.',
   ],
 };

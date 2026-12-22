@@ -19,7 +19,7 @@ try {
       if(cues.length) {
         const sfx=createSfx(options);
         await sfx.ready();
-        for(const [name,at] of cues) sfx.play(name,6200+at);
+        for(const [name,at,variant] of cues) sfx.play(name,6200+at,variant);
       }
       const buffer=await context.startRendering();
       const left=buffer.getChannelData(0), right=buffer.getChannelData(1);
@@ -43,7 +43,7 @@ try {
     const table={};
     for(const k of ['coast','lee','ocean','squall','abyss','bell']) table[k]=await render(k);
     table.duck=await render('ocean',true,true);
-    const fight=[['seaRise',0],['seaBell',320],['seaGuns',560],['shatter',840],['seaCrest',950],
+    const fight=[['seaRise',0],['seaBell',320],['seaGuns',560],['shatter',840],['seaCrest',950],['seaIron',900,1],
       ['seaWood',1110],['seaBolt',1600],['seaChainBreak',1940],['win',2920]];
     table.combat=await render('squall',true,true,fight);
     table.off=await render('squall',false,true,fight);

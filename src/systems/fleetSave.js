@@ -5,6 +5,7 @@ import { HULLS, PARTS, SYSTEMS, MAX_RANK, capacity, chargeLimit, hullOf, REFIT_W
 import { diveFits } from './diving.js';
 import { SUNKEN, wrecksRecovered } from '../data/sunkenGear.js';
 import { FOES, maxHull } from './naval.js';
+import { hasChain } from './fallingChain.js';
 import { intentOK } from './navalIntents.js';
 import { OFFICERS, mate, recruited, drills } from '../data/company.js';
 import { LEGENDS, legendId, revealed } from '../data/legends.js';
@@ -26,6 +27,8 @@ function battleOK(b,s,w) {
   if (!isPlain(b) || !text(b.kind) || !Object.hasOwn(FOES,b.kind) || !text(s.quarry) || !intentOK(b)) return false;
   if (b.rank!==undefined && (!isInt(b.rank,0,7+2*s.season) || !isInt(b.phase,0,3))) return false;
   if (b.shattered!==undefined && typeof b.shattered!=='boolean') return false;
+  if (b.falling!=null && (b.rank==null || !hasChain(b) || !isPlain(b.falling)
+      || !lane(b.falling.lane) || typeof b.falling.rang!=='boolean' || b.falling.rang && !b.shots)) return false;
   if (b.breaker!=null && (b.rank==null || !isPlain(b.breaker) || !lane(b.breaker.lane)
     || !isInt(b.breaker.drag??0,0,b.boss?Math.max(20,b.rank+2)+Math.max(0,b.round-10):0)
     || !isInt(b.breaker.height,5+2*b.rank,14+2*b.rank+b.phase))) return false;

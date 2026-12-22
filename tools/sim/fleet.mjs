@@ -4,7 +4,8 @@
  * to sail the continuous routes used by the map, one mile at a time.
  * --stations trains and uses the crew. --harpoons also bans powder,
  * including gun upgrades and muffled shots. --salvage attempts to lift
- * and fit a deep strongbox reward from each sea. */
+ * and fit a deep strongbox reward from each sea. --rush skips seeking
+ * legends and pearls after a late defeat. */
 import { startAtHarbour } from '../previewReach.js';
 import { createTurnSystem } from '../../src/core/game.js';
 import { serializeGame, restoreGame } from '../../src/systems/persistence.js';
@@ -331,9 +332,8 @@ function reinforce(count) {
   }
 }
 
-// The direct route leaves legend clues behind. A quiet captain who has
-// failed at the abyss can go back for the harpoon relics by following
-// the same clues in the log as the player, even on an unsecured island.
+// A direct route leaves clues behind, sometimes on an unsecured island.
+// Follow the same leads in the log as a player when returning for gear.
 function legend(i,home) {
   const tale=LEGENDS[i];
   for(const [id] of tale.steps) {
@@ -370,6 +370,29 @@ function legend(i,home) {
   if (!s.parts.includes(tale.reward)) throw Error('Missing relic');
 }
 
+function regroup(attempt) {
+  if (full || process.argv.includes('--rush')) return;
+  if (attempt===2 && !s.delivered[0] && !process.argv.includes('skip-escorts')) {
+    // Kingfisher turns a direct harpoon into guard against a chain.
+    for(const id of REGIONS[0]) if(!cleared(s,id)) secure(id);
+    escort(0);
+  }
+  const rewards=[0,4,2].filter(i=>i<=s.chains && !s.parts.includes(LEGENDS[i].reward));
+  for(const index of rewards.slice(0,attempt===1?2:1)) legend(index,'harbour');
+  // Return for charts skipped at full health. Pearl inlays let the
+  // recovered fittings answer two phases of the Leviathan.
+  const charts=w.chart.marks.filter(m=>m.type==='dive' && !s.taken.includes(m.id) && cleared(s,m.port));
+  for(const m of charts.slice(0,3)) {
+    arrive(m.port);
+    if(s.shore!==m.port) continue;
+    raid(0);
+    if (!moored(game)) walk(port(w,m.port).landing.land);
+    patrol(m.sea,m.port,true);
+  }
+  yard();
+  console.log('Regrouped with',s.slots.join(','),'· Pearl inlays',s.etched?.length??0);
+}
+
 function campaign() {
   yard();
   for(const [i,row] of REGIONS.entries()) {
@@ -388,7 +411,10 @@ function campaign() {
     if(full) legend(i,last);
     for(let attempt=0;s.chains===i;attempt++) {
       if (attempt>3) throw Error('Could not defeat guardian '+i);
-      if (attempt) reinforce(4);
+      if (attempt) {
+        if (i>=4) regroup(attempt);
+        reinforce(4);
+      }
       arrive(last);
       if (can('mate.edda')) command('mate.edda');
       command('boss');
@@ -404,20 +430,9 @@ function campaign() {
   const boss=w.chart.marks.find(m=>m.type==='abyss');
   sample('final-dock');
   for(let i=0;!s.finished;i++) {
-    if (i>3) throw Error('The Leviathan survived');
+    if (i>4) throw Error('The Leviathan survived');
     if (i) {
-      if (harpoons && !full) {
-        for (const index of i===1?[0,4]:[2]) {
-          if(!s.parts.includes(LEGENDS[index].reward)) legend(index,'harbour');
-        }
-        const charts=w.chart.marks.filter(m=>m.type==='dive' && !s.taken.includes(m.id)
-          && cleared(s,m.port) && s.sites.includes(m.port+'.0'));
-        for(const m of charts.slice(0,3)) {
-          arrive(m.port);
-          if(s.shore===m.port) patrol(m.sea,m.port,true);
-        }
-        yard();
-      }
+      regroup(i);
       // Learn from a loss. Run real contracts to buy a refit before
       // challenging the same beast again with a stronger loadout.
       reinforce(6);
