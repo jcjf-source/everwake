@@ -15,12 +15,14 @@ export function previewTime(seconds,reduced=false) {
 export function describeBell(p,i) {
   const e=p.events[i];
   let action=e.cmd?.name??'Sail forward';
-  if(e.turn) action+=' · '+(e.turn<0?'turn left':'turn right')+(e.cmd.bonus?' · +'+e.cmd.bonus+' next hit':'');
+  if(e.shot) action+=' · '+(e.dealt?e.dealt+' damage':e.shot.miss);
+  else if(e.turn) action+=' · '+(e.turn<0?'turn left':'turn right')+(e.cmd.bonus?' · +'+e.cmd.bonus+' next hit':'');
   else if(e.cmd?.extra) action+=e.cmd.extra>0?' · faster · '+e.guard+' guard':' · slow down';
-  else if(e.shot) action+=' · '+(e.dealt?e.dealt+' damage':e.shot.miss);
   else if(e.cancelled) action+=' · held fire';
   else if(e.fixed.length) action+=' · repaired';
   else if(e.cmd?.guard) action+=' · '+e.cmd.guard+' guard';
+  if(e.cmd?.aided) action+=' · Crew −1';
+  if(e.cmd?.silent) action+=' · Silenced';
   if(i===3) action+=' · '+landing(p).label;
   return 'Preview '+BELLS[i]+' · '+action;
 }

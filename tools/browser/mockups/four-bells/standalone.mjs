@@ -1,5 +1,5 @@
 // node tools/browser/mockups/four-bells/standalone.mjs [--serve]
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { standalone, serve } from '../sea-duel/standalone.mjs';
@@ -8,7 +8,8 @@ const dir=dirname(fileURLToPath(import.meta.url));
 export const output=resolve(dir,'../../../../shots/Drowned-Reach-Four-Bells.html');
 
 export function build() {
-  const html=standalone(dir,'deck.css');
+  const css=readFileSync(resolve(dir,'library.css'),'utf8');
+  const html=standalone(dir,'deck.css').replace('<link rel="stylesheet" href="library.css">',()=>'<style>'+css+'</style>');
   mkdirSync(dirname(output),{recursive:true});
   writeFileSync(output,html);
   return output;

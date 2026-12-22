@@ -1,3 +1,4 @@
+import { RARITY } from './patterns.js';
 import { handSlots, peekScale, CARD_RATIO } from '../../../../src/ui/handLayout.js';
 import { suggest } from './battle.js';
 import { art } from './art.js';
@@ -7,15 +8,19 @@ import { BELLS, FAULT, SHIP, STATIONS, aboard, nextOpen, pick, played } from './
 
 const el=id=>document.getElementById(id);
 const motion=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
-const subjects={Guns:'rust',Sail:'azure',Powder:'amber',Repair:'sea',Guard:'violet',Bow:'sea'};
+const subjects={Guns:'rust',Sail:'azure',Powder:'amber',Repair:'sea',Guard:'violet',Bow:'sea',Crew:'copper'};
 export function face(key,kit) {
   const id=kind(key),c=kit[id];
-  const tag=c.prize?'Prize':c.station==='guns'?'Loud':id==='iron'?'Quiet':c.suit;
+  const tag=c.station==='guns'?'Loud':c.station==='bow'?'Quiet':c.suit;
+  const stamp=c.rarity==='legendary'?'1 use':c.rarity==='signature'?'Ship':
+    ['rare','uncommon'].includes(c.rarity)?RARITY[c.rarity]:'';
   const noise=c.noise && c.power?(c.noise>0?'+':'−')+Math.abs(c.noise)+' Wake':'';
   const note=noise||tag;
-  return `<span class="portrait ${subjects[c.suit]} ${c.prize?'rare':''}">
+  const density=c.text.length>63?' dense':c.text.length>47?' long':'';
+  return `<span class="portrait ${subjects[c.suit]} ${c.rarity==='ship'?'aboard-card':c.rarity}${density}">
     <span class="scene">${vignette(id)}</span>
-    <span class="denom">${c.cost}${art('sailor')}</span>
+    <span class="denom"><span>${c.cost}</span>${art('sailor')}</span>
+    ${stamp?'<span class="badge">'+stamp+'</span>':''}
     <span class="caption">${c.name}</span>
     <span class="rule-text">${c.text}</span>
     <span class="abridged">${c.effect}</span>
@@ -103,29 +108,28 @@ function dealFrom(button,source,delay) {
 
 // Called for both the queued plan and a tentative manoeuvre. A tap
 // and its damage badge must refer to the exact same open bell.
-function readiness(p,item,at,free) {
-  const c=p.kit[item.id];
-  const faults=p.events[at-1]?.faults??p.state.faults;
+function readiness(p,item,at) {
   if(at<0) return {issue:'Full'};
-  if(free<c.cost) return {issue:'No crew'};
-  if(c.power) {
-    const choice=suggest(p,item);
-    const e=choice?.trial.events[choice.index];
-    if(e?.shot && !choice.trial.reason) {
-      const {index,dealt}=e;
-      if(dealt) return {hit:true,label:BELLS[index]+' · '+dealt+' hit',index,dealt};
-      return {miss:true,label:e.shot.miss==='Out of range'?'Too far':'Miss'};
-    }
-    if(e?.cancelled) return {issue:'Held'};
+  const choice=suggest(p,item);
+  if(!choice) return {issue:'Unavailable'};
+  const e=choice.trial.events[choice.index];
+  const cmd=e.cmd;
+  if(e.error) {
+    const fault=Object.values(FAULT).find(label=>e.error.startsWith(label));
+    return {cmd,issue:fault??(e.error.includes('crew')?'No crew':'Intact'),miss:!!fault};
   }
-  if(faults.includes(c.station)) return {issue:FAULT[c.station],miss:true};
-  if(item.id==='patch') return faults.length?{label:'Fix '+STATIONS[faults[0]]}:{issue:'Intact'};
-  return {};
+  if(e.cancelled) return {issue:'Held',cmd};
+  if(e.shot && !choice.trial.reason) {
+    const {index,dealt}=e;
+    if(dealt) return {hit:true,label:BELLS[index]+' · '+dealt+' hit',index,dealt,cmd};
+    return {miss:true,label:e.shot.miss==='Out of range'?'Too far':'Miss',cmd};
+  }
+  if(item.id==='patch' && e.fixed.length) return {label:'Fix '+STATIONS[e.fixed[0]],cmd};
+  return {cmd};
 }
 
 export function showBadges(p,preview=false) {
   const at=nextOpen(p.order,p.focus);
-  const free=p.hands.length-p.used;
   let follow=null;
   for(const b of el('rack').querySelectorAll('[data-command]')) {
     const {command:id,card,ship}=b.dataset;
@@ -134,8 +138,18 @@ export function showBadges(p,preview=false) {
     if(preview && (!c.power || used>=0)) continue;
     const dormant=id==='patch' && used<0 && !p.events[3].faults.length;
     const info=used>=0?{label:'Bell '+BELLS[used]}:dormant?{issue:'Intact'}:
-      readiness(p,ship?aboard(ship):pick(card),at,free);
+      readiness(p,ship?aboard(ship):pick(card),at);
     const {label,issue,hit,miss}=info;
+    const shown=info.cmd??c;
+    const coin=b.querySelector('.denom');
+    coin.firstElementChild.textContent=shown.cost;
+    coin.classList.toggle('discount',shown.cost<c.cost);
+    b.classList.toggle('synergy',!!(shown.triggered || shown.silent));
+    if(c.power) {
+      const note=b.querySelector('.suit');
+      const noise=shown.silent?'Silent':(c.noise>0?'+':'−')+Math.abs(c.noise)+' Wake';
+      if(note.lastChild.textContent!==noise) note.lastChild.textContent=noise;
+    }
     const badge=b.lastElementChild;
     badge.className='card-state'+(hit?' ready':miss?' miss':'');
     badge.textContent=label || ((ship || miss) && issue) || '';
@@ -144,7 +158,7 @@ export function showBadges(p,preview=false) {
     if(preview && hit && (!follow || info.dealt>follow.dealt)) follow={...info,name:c.name};
     if(!preview) {
       b.disabled=dormant;
-      const description=c.name+' · '+c.cost+' crew · '+c.text;
+      const description=c.name+' · '+shown.cost+' crew · '+c.text+(shown.silent?' Silenced.':'');
       const note=label||issue;
       b.setAttribute('aria-label',used>=0?'Recall '+c.name+' from '+label:
         description+(note?' '+note:'')+(ship?' Returns every turn.':''));

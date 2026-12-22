@@ -1,3 +1,7 @@
+import { engraving } from './engravings.js';
+import { INDEX } from './catalogue.js';
+import { SEAS } from '../../../../src/data/archipelago.js';
+
 // Small illustrated scenes for the fan, deck browser and bell markers.
 // Use the same faceted silhouettes as the inland battle cards.
 const path=(d,fill,extra='')=>`<path d="${d}" fill="${fill}" ${extra}/>`;
@@ -129,16 +133,78 @@ function tack(left) {
 const art={
   guns:cannon,port:()=>seaTurn(1,amber),star:()=>seaTurn(-1,amber),pump:pail,brace:()=>shield('#c7b3ff'),
   screen:()=>eclipse(125,18,'#b6a5fb')+shield(ice),mend:hammer,charge:barrels,
-  left:()=>tack(true),right:()=>tack(false),patch:hammer,
+  left:()=>tack(true),right:()=>tack(false),patch:()=>deck+move(85,48,.88,40,engraving('spanner',ice)),
   iron:()=>harpoon,snap:shot,
   slip:()=>eclipse(126,22,ice)+move(20,28,.75,-1,schooner(1,ice))+line('M40 29 136 13M46 39 145 21',ice,3),ghost:()=>seaTurn(1,mint),
   run:()=>schooner(-1,amber)+repeat(4,i=>line(`M${18+i*7} ${26+i*10}l-34 14`,salt,1.65)),
   salvage:()=>eclipse(114,22,mint)+hammer(),thunder:()=>cannon()+line('M81 0 75 20 90 15 75 45 103 9 87 12 94 0',ice,3),
 };
+// The centrepiece identifies the order. Behind it, each region has a
+// different light and the signature cards show a ship passing astern.
+const scenes={
+  lee:['anchor',-19,'turn'],weather:['rose',24,'turn'],grapnel:['anchor',38,'rope'],
+  traverse:['rose',36,'guns'],coils:['coil',13,'deck'],reefWall:['wall',-5,'reef'],
+  keelTurn:['anchor',-48,'storm'],sally:['wall',9,'guns'],
+  dart:['bolt',29,'bow'],sling:['coil',-24,'chain'],planks:['spanner',37,'deck'],
+  scatter:['mask',7,'chain'],barb:['trident',37,'bow'],salvors:['anchor',12,'deck'],
+  splinter:['bolt',24,'guns'],flotsam:['mask',-17,'deck'],
+  fog:['eye',1,'turn'],needle:['trident',62,'bow'],felt:['coil',-8,'moon'],
+  shade:['eye',-12,'bow'],haze:['pillar',0,'mist'],choir:['bell',-18,'guns'],
+  sable:['mask',-12,'moon'],tuning:['trident',-7,'resonance'],
+  bucket:['anchor',-29,'mist'],flare:['bolt',-20,'storm'],boiler:['wall',-7,'storm'],
+  redShot:['eye',-20,'guns'],coolant:['lantern',-9,'mist'],blast:['bolt',12,'turn'],
+  quench:['spanner',-38,'storm'],furnace:['pillar',6,'guns'],
+  tar:['coil',13,'grove'],timbers:['wall',-7,'grove'],thorn:['sprout',34,'bow'],
+  graft:['sprout',-28,'moon'],stitch:['spanner',47,'grove'],roots:['sprout',-4,'guns'],
+  rebirth:['sprout',0,'reef'],bark:['wall',18,'deck'],
+  relief:['bell',13,'deck'],firstLight:['lantern',14,'moon'],lastLight:['lantern',-21,'turn'],
+  bosun:['bell',-23,'resonance'],toll:['bell',27,'bow'],watchGun:['lunette',22,'guns'],
+  shadows:['lunette',-4,'moon'],requiem:['mask',7,'guns'],
+  wick:['lantern',18,'bow'],wisp:['lantern',-10,'mist'],shutter:['eye',13,'moon'],
+  reefRun:['rose',-30,'reef'],flyby:['bolt',-36,'guns'],jibe:['rose',-28,'turn'],
+  narwhal:['whale',22,'bow'],sound:['whale',-20,'resonance'],tow:['whale',7,'rope'],
+  squall:['bolt',0,'guns'],dryPowder:['spanner',13,'mist'],relay:['coil',-20,'guns'],
+  casemate:['wall',-5,'guns'],citadel:['crown',27,'reef'],anvil:['spanner',44,'chain'],
+  hollow:['eye',-6,'guns'],smuggler:['mask',7,'turn'],lantern:['lantern',-24,'bow'],
+  conclave:['bell',18,'moon'],arkWheel:['rose',12,'resonance'],rites:['pillar',0,'grove'],
+  reefCrown:['crown',-13,'reef'],wreck:['anchor',33,'chain'],glass:['trident',21,'resonance'],
+  sunfall:['eye',-7,'storm'],garden:['sprout',0,'grove'],still:['bell',4,'mist'],
+  keelhaul:['mask',-20,'guns'],blackMoon:['whale',0,'moon'],tempest:['bolt',26,'storm'],
+};
+
+function cut(id) {
+  const [type,tilt,back]=scenes[id];
+  const {rarity,sea,hullId,index}=INDEX[id];
+  const gilded=rarity==='legendary',unique=rarity==='signature';
+  const hue=SEAS[sea??index]?.colour??[amber,ice,'#a7deff','#ff8551','#cb99fa',mint,'#ffec94'][hullId??index%7];
+  const moon=eclipse(131,25,hue);
+  const bolt=line('M39-5 62 21 49 29 70 50 51 44 73 82M54 29 36 30 25 45',ice,2.6);
+  const stone=move(83,55,.97,0,engraving('pillar','#6b475d'));
+  const rear={
+    deck:()=>moon+deck,
+    reef:()=>stone+wash(hue),
+    bow:()=>moon+move(4,12,.86,10,harpoon),
+    turn:()=>move(-15,24,.83,tilt/4,schooner(tilt<0?1:-1,hue)),
+    storm:()=>bolt+burst(126,51,1.28,fire),
+    moon:()=>move(-122,1,2.2,0,eclipse(96,20,hue)),
+    mist:()=>moon+repeat(6,i=>path(`M0 ${24+i*11}l168 -12v9L0 ${24+i*11}Z`,hue+'78')),
+    guns:()=>move(0,12,.85,0,cannon()),
+    chain:()=>move(10,8,.88,-4,shot()),
+    rope:()=>repeat(3,i=>line(`M-8 ${30+i*6}Q70 ${114+i*3} 181 ${21+i*7}`,goldTone,2)),
+    grove:()=>repeat(4,i=>move(21+i*44,61+i%2*13,.47+i*.04,i*12-23,engraving('sprout','#53ad88'))),
+    resonance:()=>repeat(4,i=>`<circle cx="84" cy="48" r="${19+i*13}" stroke="${hue}" stroke-width="2" fill="none"/>`),
+  };
+  const goldTone='#ffba64';
+  const x=back==='guns'?106:back==='bow'?68:back==='turn'?104:84;
+  const cameo=unique?move(2,25,.56,-7,schooner(1,hue)):'';
+  const rays=gilded?burst(84,48,1.93,hue)+disc(84,47,38,ink+'c9'):'';
+  return rear[back]()+cameo+rays+move(x,48,gilded?1.04:unique?.93:.84,tilt,engraving(type,gilded?goldTone:hue));
+}
+
 const pictures=new Map();
 export function vignette(id) {
   if(!pictures.has(id)) {
-    const scene=art[id]();
+    const scene=art[id]?art[id]():cut(id);
     pictures.set(id,`<svg viewBox="0 0 168 96" aria-hidden="true" preserveAspectRatio="xMidYMid slice">${sky('#dcbda3')}${scene}</svg>`);
   }
   return pictures.get(id);

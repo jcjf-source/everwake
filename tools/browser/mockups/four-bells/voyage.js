@@ -1,16 +1,22 @@
+import { legendary, isPrize, signatureFor } from './catalogue.js';
+import { ordinary, validPack } from './loadouts.js';
 import { fittings, REFITS } from './cards.js';
 import { deployment, finalSea, limitFor } from './crossing.js';
-import { recruit, STARTER, SPOILS, kind } from './deck.js';
+import { recruit, kind } from './deck.js';
 
 // A stop keeps earned cards and the exact opening. Trials and the lesson
 // have their own decks and never change the voyage checkpoint.
 export const firstLeg=()=>({voyage:true,sea:0,hullId:0,approach:'full'});
 export function nextLeg(state,prize) {
   if(!state.voyage || state.outcome!=='won' || finalSea(state)) return null;
-  const deck=prize?recruit(state.deck.cards,prize):{cards:state.deck.cards,opening:[]};
+  const cards=ordinary(state.deck.cards);
+  const deck=prize?recruit(cards,prize):{cards,opening:[]};
   if(!deck) return null;
   const {sea,hullId,approach}=state;
-  return {voyage:true,sea:sea+1,hullId,approach,...deck,seed:state.deck.seed};
+  const next={voyage:true,sea:sea+1,hullId,approach,...deck,seed:state.deck.seed};
+  if(state.signature!==undefined) next.signature=state.signature;
+  if(state.legend) next.legend=state.legend;
+  return next;
 }
 
 export function fitRig(setup,rig) {
@@ -28,7 +34,7 @@ export function fitRig(setup,rig) {
 export function restore(value) {
   try {
     const {setup,rig}=JSON.parse(value);
-    const {hullId,sea,approach,seed,cards,opening}=setup;
+    const {hullId,sea,approach,seed,cards,opening,signature,legend}=setup;
     const leg={voyage:true,sea,hullId,approach};
     deployment(leg);
     if(seed!=null) {
@@ -36,19 +42,20 @@ export function restore(value) {
       leg.seed=seed;
     }
     if(cards!=null) {
-      if(!Array.isArray(cards) || cards.length>STARTER.length+sea ||
-        !STARTER.every((k,i)=>cards[i]===k)) return null;
-      let restored=STARTER;
-      for(const key of cards.slice(STARTER.length)) {
-        if(!SPOILS.includes(kind(key))) return null;
-        restored=recruit(restored,kind(key)).cards;
-        if(restored.at(-1)!==key) return null;
-      }
-      leg.cards=restored;
+      if(!validPack(cards,sea)) return null;
+      leg.cards=cards;
+    }
+    if(signature!==undefined) {
+      if(signature!==null && !signatureFor(signature,hullId)) return null;
+      leg.signature=signature;
+    }
+    if(legend!=null) {
+      if(!legendary(legend)) return null;
+      leg.legend=legend;
     }
     if(opening!=null) {
       if(!Array.isArray(opening) || opening.length>1 || opening.length && (!cards ||
-        !SPOILS.includes(kind(opening[0])) || cards.at(-1)!==opening[0])) return null;
+        !isPrize(kind(opening[0])) || cards.at(-1)!==opening[0])) return null;
       leg.opening=opening;
     }
     return {setup:leg,rig:fitRig(leg,rig)};

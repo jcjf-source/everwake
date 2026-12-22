@@ -1,7 +1,10 @@
+import { ALL } from './catalogue.js';
+import { DEEDS, known } from './rewards.js';
+import { RARITY } from './patterns.js';
 import { HULLS } from '../../../../src/data/hulls.js';
 import { SEAS } from '../../../../src/data/archipelago.js';
 import { SEA_RULES } from '../../../../src/data/seaRules.js';
-import { HULL_TRAITS, RIVALS, limitFor, crossingAdvice } from './crossing.js';
+import { HULL_TRAITS, RIVALS, finalSea, limitFor, crossingAdvice } from './crossing.js';
 import { shipyard } from './shipyard.js';
 import { REFITS, fittings } from './cards.js';
 import { SPOILS, inHand } from './deck.js';
@@ -115,13 +118,38 @@ export function sheets(actions) {
     get('done').onclick=close;
     show(tab);
   }
-  function prize(p) {
-    open('Choose a prize',`<p>Take one card into your deck. It will be in your next hand. ${p.state.voyage?'Next up · '+SEAS[p.state.sea+1].name+' · '+RIVALS[p.state.sea+1].hp+' enemy hull.':'Your next opponent has '+(p.state.maxFoe+6)+' hull.'}</p>
-      <div class="prizes">${SPOILS.map(id=>`<button data-prize="${id}">${face(id,p.kit)}<strong>Take ${p.kit[id].name}</strong></button>`).join('')}</div>`,
-      '<button id="decline">Skip and sail on</button>');
+  function prize(p,award,log) {
+    const last=finalSea(p.state),sea=p.state.sea;
+    const choices=award?.options??SPOILS;
+    const prompt=last?'Pick one design for future voyages.':
+      'Pick one card for your deck and your next opening hand.';
+    const next=award?last?'':SEAS[sea+1].name+' · '+RIVALS[sea+1].hp+' enemy hull.':
+      'Your next opponent has '+(p.state.maxFoe+6)+' hull.';
+    const gifts=award?.gifts.map(id=>p.kit[id].name).join(' · ');
+    open(last?'The Admiral’s spoils':'Choose a prize',`
+      <p>${prompt} ${next}</p>
+      ${gifts?`<p class="gifts">Also earned · ${gifts}</p>`:''}
+      <div class="prizes">${choices.map(id=>`<button data-prize="${id}">
+        ${face(id,p.kit)}
+        <strong>Take ${p.kit[id].name}${award?`<small>${RARITY[p.kit[id].rarity]} · ${known(log,id)?'Known':'New'}</small>`:''}</strong>
+        </button>`).join('')}</div>
+      ${award?'<p class="rewardHint">Learn your pick for future voyages. You keep earned signatures and legends even if you skip.</p>':''}`,
+      '<button id="decline">'+(last?'Skip and finish':'Skip and sail on')+'</button>');
     modal.classList.add('gallery');
     for(const b of page.querySelectorAll('[data-prize]')) b.onclick=()=>{close();actions.advance(b.dataset.prize);};
     get('decline').onclick=()=>{close();actions.advance(null);};
+  }
+  function homecoming({award,card,log,notice,pass}) {
+    const names=[card,...award.gifts].filter(Boolean);
+    const total=ALL.filter(c=>known(log,c.id)).length;
+    open('Six seas cleared',`
+      <p>${HULLS[award.hullId].name} returned with ${pass.next.hp} hull. The Admiral’s chain lies on the seabed.</p>
+      <p class="gifts">${total} / ${ALL.length} learned · ${DEEDS.filter(d=>known(log,d.id)).length} / ${DEEDS.length} legends</p>
+      ${names.length?'<div class="gallery-cards">'+names.map(id=>face(id,pass.kit)).join('')+'</div>':''}
+      <p>${notice || 'Your collection stays with you. Try a different ship, change your approach or hunt for another legend.'}</p>`,
+      '<button id="collection">Sea trials</button><button id="newVoyage" class="primary">New voyage</button>');
+    get('collection').onclick=()=>{close();actions.fleet({trial:true});};
+    get('newVoyage').onclick=()=>{close();actions.fleet({restart:true});};
   }
   function reset(p) {
     if(p.state.sea!=null) {
@@ -139,5 +167,5 @@ export function sheets(actions) {
     get('retry').onclick=()=>{close();actions.reset();};
     get('fresh').onclick=()=>{close();actions.fresh();};
   }
-  return {guide,refit,reset,piles,prize,fleet:options=>shipyard(open,close,options)};
+  return {guide,refit,reset,piles,prize,homecoming,fleet:options=>shipyard(open,close,options)};
 }

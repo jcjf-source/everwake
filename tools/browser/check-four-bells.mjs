@@ -430,7 +430,7 @@ async function checkFleet() {
   const approach=name=>'[data-approach="'+name+'"]';
   const ready=()=>ev('document.querySelectorAll("[data-hull]:enabled").length');
   const chosen=()=>ev('document.querySelector("[data-hull][aria-pressed=true]").dataset.hull');
-  const prizes=['thunder','salvage','thunder','ghost','salvage'];
+  const prizes=[];
   await tap('#fleet');
   assert.equal(await ready(),2);
   await tap(hull(1));
@@ -462,6 +462,7 @@ async function checkFleet() {
     assert.equal(await text('commandName'),ships[id]);
     assert.ok((await text('seaName')).includes((i+1)+'/6'));
     if(i) assert.ok((await hand())[0].startsWith(prizes[i-1]));
+    assert.ok((await hand()).includes(['wick','wick','narwhal','narwhal','conclave','conclave'][i]));
     await tap('#dock');
     const capacity=[0,1,2,2,4,4][i];
     if(i===1 || i===4) assert.equal(await text('capacity'),capacity+'/'+capacity+' fitted');
@@ -500,8 +501,15 @@ async function checkFleet() {
     assert.match(await text('resultLine'),/Victory/);
     if(i===5) assert.equal(await text('result'),'Six seas cleared');
     await tap('#claim');
-    if(i<5) await tap('[data-prize="'+prizes[i]+'"]');
+    const options=await ev('[...document.querySelectorAll("[data-prize]")].map(el=>el.dataset.prize)');
+    assert.equal(new Set(options).size,3);
+    assert.match(await text('page'),/Rare/);
+    prizes.push(options[0]);
+    await tap('[data-prize="'+options[0]+'"]');
   }
+  assert.equal(await text('title'),'Six seas cleared');
+  assert.match(await text('page'),/learned/);
+  await tap('#newVoyage');
   assert.equal(await ready(),2);
   await tap('#trials');
   for(let i=0;i<ships.length;i++) {

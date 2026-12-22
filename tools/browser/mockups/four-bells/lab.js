@@ -1,3 +1,5 @@
+import { loadLog, saveLog, victory, collectVictory } from './rewards.js';
+import { ordinary } from './loadouts.js';
 import { loadVoyage, saveVoyage, nextLeg } from './voyage.js';
 import { finalSea, limitFor } from './crossing.js';
 import { clamp, lerp } from '../sea-duel/courses.js';
@@ -27,7 +29,7 @@ let state=start(setup),order=initial(),rig=fittings(),focus=0;
 let p,movie=null,instant=null;
 let previewPlan=null,previewTimer;
 const history=[];
-let stop=loadVoyage();
+let stop=loadVoyage(),log=loadLog();
 let last=performance.now(),clock=0,frame=0,notice=0;
 let waterline=false,follow=true;
 let lens={from:0,to:0,start:0};
@@ -203,13 +205,13 @@ function saveStop() {
   saveVoyage(stop);
 }
 function fresh() {
-  setup={...setup,cards:state.deck.cards,opening:[],level:state.level,seed:Math.floor(Math.random()*4294967296)};
+  setup={...setup,cards:ordinary(state.deck.cards),opening:[],level:state.level,seed:Math.floor(Math.random()*4294967296)};
   saveStop();
   reset();
 }
 function fleet(options={}) {
   if(movie) return;
-  menus.fleet({setup,rig,stop,trial:!options.restart && !setup.voyage && setup.sea!=null,depart,...options});
+  menus.fleet({setup,rig,stop,log,trial:!options.restart && !setup.voyage && setup.sea!=null,depart,...options});
 }
 function depart(choice,parts) {
   setup=choice;
@@ -227,10 +229,21 @@ function tutorial() {
 function advance(card) {
   if(state.outcome!=='won') return;
   if(state.voyage) {
-    const next=nextLeg(state,card);
-    if(!next) return;
-    depart(next,rig);
-    fleet({arriving:true});
+    const award=victory(log,state,history);
+    const earned=collectVictory(log,award,card);
+    if(!earned) return;
+    log=earned;
+    const notice=saveLog(log)?'':'Browser storage is off. Your collection lasts until reload.';
+    if(finalSea(state)) {
+      const summary={award,card,log,notice,pass:p};
+      stop=null;
+      saveVoyage(null);
+      tutorial();
+      menus.homecoming(summary);
+    } else {
+      depart(nextLeg(state,card),rig);
+      fleet({arriving:true,notice});
+    }
     return;
   }
   const deck=card?recruit(state.deck.cards,card):{cards:state.deck.cards,opening:[]};
@@ -363,9 +376,8 @@ get('drawPile').onclick=()=>menus.piles(p,'draw');
 get('discardPile').onclick=()=>menus.piles(p,'discard');
 get('deckList').onclick=()=>menus.piles(p,'cards');
 get('claim').onclick=()=>{
-  if(finalSea(state)) fleet({restart:true});
-  else if(state.sea!=null && !state.voyage) fleet();
-  else menus.prize(p);
+  if(state.sea!=null && !state.voyage) fleet();
+  else menus.prize(p,victory(log,state,history),log);
 };
 for(const root of [get('hand'),get('shipCards')]) {
   root.onclick=e=>{
@@ -434,4 +446,5 @@ reduced.addEventListener('change',redraw);
 new ResizeObserver(redraw).observe(sea);
 plan();
 get('loading').hidden=true;
-if(location.hash==='#voyage' || location.hash==='#trials') fleet({trial:location.hash==='#trials'});
+if(['#voyage','#trials','#cards'].includes(location.hash))
+  fleet({trial:location.hash!=='#voyage',browse:location.hash==='#cards'});

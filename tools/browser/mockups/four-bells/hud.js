@@ -1,3 +1,4 @@
+import { bankText } from './combos.js';
 import { HULLS, tierOf } from '../../../../src/data/hulls.js';
 import { SEAS } from '../../../../src/data/archipelago.js';
 import { SEA_RULES } from '../../../../src/data/seaRules.js';
@@ -61,7 +62,8 @@ export function compare(trial,follow) {
     (trial.sunk?'Sinking shot':landing(trial).label):
     (trial.breach?'Breach · ':'')+trial.dealt+' dealt · '+trial.taken+' taken · '+trial.next.wake+' Wake');
   const combo=follow && moving?follow.name+' hits for '+follow.dealt+' at '+BELLS[follow.index]:'';
-  tip.innerHTML='<b>If played</b> '+[intent,result,combo].filter(Boolean).join(' · ');
+  const trigger=e.cmd?.aided?'Crew −1':e.cmd?.silent?'Silenced':e.combo;
+  tip.innerHTML='<b>If played</b> '+[trigger,intent,result,combo].filter(Boolean).join(' · ');
   tip.classList.toggle('danger',!!trial.reason || trial.breach);
 }
 
@@ -84,9 +86,10 @@ function renderTrack(p,at=-1,playing=false) {
     const bad=!!(e.error || e.breach || (e.shot && !e.shot.hits));
     const button=el.firstElementChild;
     const reward=e.dealt?e.dealt+' hit':e.cmd?.bonus?'+'+e.cmd.bonus+' next hit':
-      e.cmd?.shield?e.cmd.shield*(4-i)+' guard':'';
+      e.cmd?.shield?e.cmd.shield*(4-i)+' guard':e.cmd?.guard?e.cmd.guard+' guard':e.cmd?.next?'Banked':'';
     const crew=e.crew.split('').map(c=>`<i>${c}</i>`).join('');
     el.classList.toggle('filled',!!e.cmd);
+    el.classList.toggle('combo',!!(e.combo || e.cmd?.aided || e.cmd?.silent) && !e.error);
     el.classList.toggle('active',active);
     el.classList.toggle('bad',bad);
     el.classList.toggle('passed',playing && i<at);
@@ -95,7 +98,8 @@ function renderTrack(p,at=-1,playing=false) {
     button.disabled=playing;
     el.querySelector('.assigned').innerHTML=`<strong>${name}</strong><span>${crew||info}${reward && crew?'<em>'+reward+'</em>':''}</span>`;
     el.querySelector('.remove').hidden=!e.cmd||playing;
-    button.title='Bell '+BELLS[i]+' · '+name+' · '+info+(e.cmd?' · Tap to return':'');
+    button.title=['Bell '+BELLS[i],name,info,e.combo,e.cmd?.aided?'Crew −1':'',e.cmd?.silent?'Silenced':'',
+      e.cmd?'Tap to return':''].filter(Boolean).join(' · ');
     const node=pin[i].el;
     on(node,active);
     node.classList.toggle('set',!!e.cmd);
@@ -177,6 +181,7 @@ export function tip(p) {
   const lesson=p.state.sea==null && p.state.round===1 && OPENING.every(key=>p.state.deck.hand.includes(key));
   const [first,second,third]=p.order.slots;
   if(!p.order.slots.some(Boolean)) {
+    if(p.state.carry) return 'Carried over · '+bankText(p.state.carry);
     if(lesson) return 'You sail forward. Play Pump out, then Hook left to dodge and set up your guns.';
     if(p.state.faults.includes('helm')) return 'Jammed helm. Play Patch or a repair card before a turn.';
     return p.danger?'Finish outside the stripes. Try a Tack card or block the salvo.':
@@ -190,6 +195,12 @@ export function tip(p) {
   }
   if(p.damage) return 'Salvo will hit the '+STATIONS[p.damage].toLowerCase()+'. Turn out of the stripes or block the shot.';
   if(p.chase && p.hurt) return 'Their bow gun hits for '+p.blast+' within '+(p.state.reach??270)+' m. Add guard or sail farther.';
+  if(p.next.carry) return 'Next turn · '+bankText(p.next.carry);
+  const last=p.events[3];
+  if(p.order.slots.includes(null)) {
+    if(last.silence) return 'The next powder shot adds no Wake.';
+    if(last.assist) return 'The next paid card costs 1 less crew.';
+  }
   if(p.blast && !p.hurt) return 'Guard absorbs all '+p.blast+' incoming damage.';
   return 'You finish clear and keep this heading next turn.';
 }
@@ -211,7 +222,7 @@ export function renderPlan(p,history,over=false,mode='') {
     const won=p.next.outcome==='won';
     const last=finalSea(p.state),trial=p.state.sea!=null && !p.state.voyage;
     get('claim').hidden=!won;
-    text(get('claim'),last?'New voyage':trial?'Sea trials':'Take a card');
+    text(get('claim'),last?'Claim spoils':trial?'Sea trials':'Take a card');
     get('again').classList.toggle('primary',!won);
     text(get('resultLine'),'Turn '+p.state.round+' · '+(won?'Victory':'Defeat'));
     const title=last?'Six seas cleared':p.state.sea!=null?RIVALS[p.state.sea].name+' sinks':'The corsair sinks';
@@ -348,6 +359,7 @@ export function movieState(p,seq,frame,replay,paused) {
   if(e?.cmd && !e.shot) msg+=' · '+effect(e);
   if(e?.shot && b.landed) msg=volley.sunk?'Sinking shot':effect(e);
   const rival=RIVALS[p.state.sea]?.name??'Corsair';
+  if(e?.combo && (!e.shot || b.landed)) msg+=' · '+e.combo;
   if(e?.flood && b.landed) msg+=' · Guns flooded';
   if(!p.sunk && b.salvo>=0) msg=p.chase?'Bow gun fires':rival+' fires';
   if(b.struck) msg=p.sunk?rival+' sunk':p.hurt?'Hit · −'+p.hurt+' hull':p.blast?'Volley blocked':'Clear of the salvo';
