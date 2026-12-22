@@ -1,5 +1,6 @@
 @import url('./shipwright.css');
 @import url('./watch.css');
+@import url('./lookout.css');
 
 #voyage {
   --gold: #f6c590;

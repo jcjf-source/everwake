@@ -119,7 +119,7 @@ function build() {
   const uniforms={uTime:{value:0},uFlash:{value:0},uHurt:{value:0},uWind:{value:1},uLight:{value:target},uTint:{value:tint}};
   const material=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide});
   const meshes=new Map();
-  function draw(width,{kind,t,phase,flash=0,hit=0,plan,turn=1,angle=.29,listing=0,wind=1}) {
+  function draw(width,{kind,t,phase,flash=0,hit=0,plan,turn=1,angle=.29,listing=0,wind=1,bearing=0}) {
     const w=Math.max(384,Math.min(1424,Math.ceil(width/32)*32));
     if (w!==canvas.width) renderer.setSize(w,Math.ceil(w*HEIGHT/WIDTH),false);
     const key=plan?.key??(kind==='leviathan'?kind+phase:kind);
@@ -151,7 +151,7 @@ function build() {
       mesh.position.y=.83*sin(t*1.26)-listing*2;
     } else {
       const broadside=kind==='reef'||kind==='eel';
-      mesh.rotation.set(.11+.025*sin(t*1.42),(broadside ? .19 : 0)+.075*sin(t*.81),-.055*hit,'XYZ');
+      mesh.rotation.set(.11+.025*sin(t*1.42),(broadside ? .19 : 0)+bearing+.075*sin(t*.81),-.055*hit,'XYZ');
       mesh.position.y=1.5*sin(t*1.24)+4*hit;
     }
     scene.add(mesh);

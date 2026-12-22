@@ -2,13 +2,14 @@
  * A whole leg in simulation uses the same checks for each crossed hex. */
 import { hashInts } from '../core/rng.js';
 import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
-import { capacity, fitted, PARTS, HULLS, hullOf } from '../data/shipyard.js';
+import { capacity, fitted, PARTS, HULLS } from '../data/shipyard.js';
 import { LEGENDS, legendFoe } from '../data/legends.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { DIRECTIONS, hexEquals, hexDistance, hexesInRange } from '../world/hex.js';
 import { availableMarks, cleared, near, mooring, port, seaPath, nextLeg, unlocked } from '../world/seaChart.js';
 import { commission, yardOrders, refit, berthOrder as choice } from './shipyard.js';
 import { engageFleet, FOES, issue, orders, maxHull } from './naval.js';
+import { engagement, readiness } from './seaReadiness.js';
 import { startBattle } from './battleFlow.js';
 import { companyOrders, crewCommand } from './company.js';
 import { OFFICERS, officerAt, recruited } from '../data/company.js';
@@ -32,7 +33,6 @@ export function markName(m) {
 export const atYard = game => secure(game.ship) && moored(game);
 const heal = (player,n) => { player.health=Math.min(player.maxHealth,player.health+n); };
 const markById = (w,id) => w.chart.marks.find(m=>m.id===id);
-const seaLevel = (s,sea) => sea+s.season*2;
 const prize = (s,n) => {
   const add=Math.min(n,capacity(s)-s.cargo);
   s.cargo+=add;
@@ -106,8 +106,8 @@ export function fleetOrders(game) {
     if (s.repairs && (s.hull<maxHull(s) || s.damage.some(Boolean))) list.push(choice('kit','Field repair','+10 hull · '+s.repairs+' left'));
     for (const m of contacts(w,s)) {
       const label = {wreck:'Salvage',spring:'Take shelter',abyss:'Face the Leviathan',hunt:'Hunt',guard:'Break blockade',legend:'Pursue legend',dive:'Lower bell'}[m.type];
-      const warning=m.type==='abyss' && (s.hull<60 || hullOf(s).slots<6);
-      list.push(choice('mark.'+m.id,label,warning?'Severe risk · Refit for 6 slots and 60 hull':m.type==='wreck' ? 'Cargo · Loud' : m.type==='spring' ? 'Hull & quiet'
+      const check=['abyss','legend','hunt','guard'].includes(m.type)?readiness(s,m):null;
+      list.push(choice('mark.'+m.id,label,check?.over?check.name+' · Outmatched · '+check.issues[0]:m.type==='wreck' ? 'Cargo · Loud' : m.type==='spring' ? 'Hull & quiet'
         : m.type==='legend'?LEGENDS[m.sea].target:m.type==='dive'?'Dive · '+portName(m.port):FOES[m.kind].name));
     }
   }
@@ -169,10 +169,9 @@ function rescue(game,reason,keep=false) {
 
 function engageAt(game,m) {
   const {world:w,ship:s}=game;
-  const boss=['boss','abyss','legend'].includes(m.type) || (m.type==='convoy' && s.convoy.rank===2 && s.convoy.stage===3);
+  const {rank,boss}=engagement(s,m);
   const roll=hashInts(w.seedNumber,m.at.q,m.at.r,s.trip+s.kills);
   s.quarry=m.id;
-  const rank=seaLevel(s,m.sea)+(m.type==='convoy'?s.convoy.rank:0);
   engageFleet(s,m.kind,roll,rank,boss);
   s.note=(m.type==='boss' ? SEAS[m.sea].boss : legendFoe(s)??FOES[m.kind].name)+' closes in. Red lanes strike at round end.';
 }

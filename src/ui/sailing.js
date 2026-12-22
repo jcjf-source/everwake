@@ -9,6 +9,7 @@ import { canDock, fleetOrders, markName, progressIn } from '../systems/fleet.js'
 import { FOES, maxHull } from '../systems/naval.js';
 export { maxHull };
 import { seaPrize } from '../systems/seaPrizes.js';
+import { readiness } from '../systems/seaReadiness.js';
 
 const same=(a,b)=>!!a && !!b && hexEquals(a,b);
 const mooredAt=(w,h)=>w.islands.find(p=>same(p.landing.water,h));
@@ -40,13 +41,17 @@ export function plan(game,to,route=null) {
   const {contact,chase,stop,at}=forecast.at(-1);
   const destination=path.at(-1);
   const danger=contact?FOES[contact.kind].name:chase?'Pursuit':null;
+  const subject=contact ?? (!chase && same(at,destination) && availableMarks(w,s)
+    .find(m=>same(m.at,at) && ['abyss','legend'].includes(m.type)));
+  const lookout=subject?readiness(s,subject):null;
   const warning=danger || (stop && !same(at,destination)?stop.name:null);
   const name=nameAt(w,s,destination);
   const detail=[name,(path.length-1)+' nm',
     warning && warning!==name ? warning+' in '+forecast.length+' nm' : null,
+    lookout?.issues.length?lookout.label+' · '+lookout.issues[0]:null,
     forecast.some(step=>step.storm)?'Squall':null].filter(Boolean).join(' · ');
   return {destination,path:path.slice(1),name,detail,intercept:danger?at:null,
-    warning,stopIn:forecast.length,stormIn:forecast.findIndex(step=>step.storm)+1};
+    warning,lookout,stopIn:forecast.length,stormIn:forecast.findIndex(step=>step.storm)+1};
 }
 
 export function tap(game,h,preview,travelling,inspect=false) {
@@ -108,6 +113,10 @@ export function actions(game,preview,travelling) {
     return list;
   }
   if (preview) add('go','Sail',preview.name,'sail-route');
+  if (preview?.lookout) {
+    const foe=preview.lookout;
+    add('lookout','Scout',foe.over?'Outmatched':foe.health+' HP','contact');
+  }
   const menu=fleetOrders(game).filter(o=>!o.disabled);
   const nearby=menu.filter(o=>o.id==='defend' || o.id==='recover' || o.id.startsWith('mark.') || o.id==='land');
   for (const o of nearby.slice(0,2)) {

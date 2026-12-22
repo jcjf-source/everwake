@@ -116,6 +116,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     if (id==='stop') { travel.stop();return; }
     if (id==='orders' || id==='prizes') { showFleet(id==='prizes'?id:undefined);return; }
     if (id==='go') { go(ui.preview);return; }
+    if (id==='lookout') { showFleet('lookout');return; }
     const g=current();
     if (id==='bearing') {
       if (travel.active) app.querySelector('#recenter').click();

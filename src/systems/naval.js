@@ -43,6 +43,11 @@ function noiseOf(s,id,roll) {
 export const maxNoise=(s,id)=>powderOrders.includes(id)?noiseOf(s,id):0;
 export const minNoise=(s,id)=>powderOrders.includes(id)?noiseOf(s,id,0):0;
 
+export function targetLanes(centre,width) {
+  const spread=width===2?[-1,1]:width===4?[-2,-1,1,2]:width===3?[-1,0,1]:[0];
+  return spread.map(d=>centre+d).filter(inside);
+}
+
 function forecast(b, ship, riding=false) {
   const foe = FOES[b.kind];
   const roll = hashInts(b.seed, b.round);
@@ -50,8 +55,7 @@ function forecast(b, ship, riding=false) {
   b.enemy = clamp(b.pos + (roll % 3) - 1);
   b.weak = b.enemy + (roll >>> 6) % 3 - 1;
   // Lock the salvo before the helm moves. Split shots leave a gap in the middle.
-  const spread = width === 2 ? [-1, 1] : width === 4 ? [-2, -1, 1, 2] : width === 3 ? [-1, 0, 1] : [0];
-  b.targets = spread.map(d => b.pos + d).filter(inside);
+  b.targets=targetLanes(b.pos,width);
   b.power = foe.power + Number(width === 1) + Math.floor((b.round-1)/6);
   if (b.kind === 'kraken' && b.hp <= (b.maxHp??foe.hp)/2) b.power++;
   b.power += b.bonus ?? 0;

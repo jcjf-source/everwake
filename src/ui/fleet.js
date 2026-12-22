@@ -5,7 +5,7 @@ import { PARTS, hullOf, knots } from '../data/shipyard.js';
 import { diveList, showDive } from './dive.js';
 import { OFFICERS, officerAt, drills, mate, renown, landingRules } from '../data/company.js';
 import { deckSize } from '../systems/deck.js';
-import { fleetOrders, siteOrders, objective, atYard, progressIn, moored } from '../systems/fleet.js';
+import { fleetOrders, siteOrders, objective, atYard, progressIn, moored, contacts as nearby } from '../systems/fleet.js';
 import { FOES } from '../systems/naval.js';
 import { sailingChart } from '../render/sailingChart.js';
 import { shipwright, paintHulls, yardView } from './shipwright.js';
@@ -20,6 +20,7 @@ import { pilots, escorts, prows, convoyLead } from './pilots.js';
 import { seaLog, timeLog } from './seaLog.js';
 import { locker } from './locker.js';
 import { plan } from './sailing.js';
+import { contactsBook, lookoutPage, lookoutView, lookoutButton, lookoutTurn, studyTarget } from './lookout.js';
 
 const buttons = (rows) => rows.map(o=>`<button data-order="${o.id}" ${o.disabled?'disabled':''}><strong>${o.label}</strong>
   <small>${o.hint}</small></button>`).join('');
@@ -34,6 +35,14 @@ export function fleetPanel(dialog,options,show) {
   let mode=options.page ?? (s.shore?'deck':'view'), dest=s.shore?null:options.planned??s.course;
   let route=dest&&seaPath(w,s,dest), prompt='', ask='', zoomAfter=!!dest;
   let pick=null, hull=s.hullId, turn=0;
+  let book,look=0,back='deck';
+  const sighting=()=>studyTarget(s,route && plan(game,dest,route),s.shore?[]:nearby(w,s));
+  function consult() {
+    const subject=sighting();
+    book=contactsBook(s,subject);
+    look=lookoutTurn(subject);
+  }
+  if (mode==='lookout') consult();
   const layout={selected:null,group:'all'};
   const get=selector=>dialog.querySelector(selector);
   dialog.classList.add('fleet');
@@ -102,6 +111,7 @@ export function fleetPanel(dialog,options,show) {
   function journal(menu) {
     const count=(n,label)=>n+' '+label+(n===1?'':'s');
     return `<h3>Captain’s log</h3><p>${objective(s)}</p>
+      ${lookoutButton(s,sighting())}
       <div class="fleet-summary">Tide ${s.season+1} · ${s.miles} nm · ${count(s.kills,'naval win')} · ${count(s.contracts,'contract')} · ${count(s.losses,'rescue')}</div>
       <p>${s.visits.length-1}/42 islands visited · ${s.sites.length}/168 sites cleared · ${s.chains}/6 chains broken · ${count(s.victories,'Leviathan')} slain</p>
       <div class="fleet-grid">${tab('progress','Regional charts')}<button data-export>Export campaign</button>
@@ -124,12 +134,14 @@ export function fleetPanel(dialog,options,show) {
     const here=w.islands.find(i=>hexEquals(i.landing.water,s.at));
     const contact=contacts(menu);
     const steer=courseButton();
+    const study=route && plan(game,dest,route)?.lookout || contact.some(o=>o.id.startsWith('mark.'));
     return `<h3>${here?.name ?? 'At sea'}</h3>
       ${convoyLead(s,menu,buttons)}
       <div class="fleet-grid">${buttons(contact)}${steer}
         ${!steer && !contact.length ? '<button data-tab="ports">Choose destination</button>':''}
         <button data-tab="view">Look to sea</button>
         ${buttons(menu.filter(o=>o.id==='kit'||o.id==='rig'))}</div>
+      ${study?lookoutButton(s,sighting()):''}
       <p>${prompt || (steer ? 'Gold shows your course to the first stop. Dark patches are squalls.' : 'Choose an island or tap the water for a longer passage. Drag to pan.')}</p>
       ${s.bounty ? '<button data-mark="'+s.bounty+'">Track bounty</button>' : ''}
       ${s.flotsam && !contact.some(o=>o.id==='recover')?'<button data-wreck>Plot for your wreck · '+s.flotsam.cargo+' cargo</button>':''}
@@ -153,6 +165,7 @@ export function fleetPanel(dialog,options,show) {
             ${buttons(matching('claim').filter(o=>o.id.endsWith('.silver')))}</div>`;
       }
       case 'island': return land(menu);
+      case 'lookout': return lookoutPage(s,book,atYard(game),back);
       case 'ports': return targets();
       case 'legends': return legendBook(game);
       case 'dives': return diveList(game,menu,buttons);
@@ -197,6 +210,7 @@ export function fleetPanel(dialog,options,show) {
         return `<h3>${hullOf(s).name}</h3><p>${hullOf(s).perk} · ${knots(s)} knots</p>
           <div class="fleet-grid">${buttons(menu.filter(o=>['boss','cast','rest'].includes(o.id) || o.id==='refit'&&!o.disabled))}
           ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Upgrade ship')}</div>
+          ${lookoutButton(s,sighting())}
           ${s.chains?'<p>'+tab('escorts',s.convoy?'Next · '+portName(destination(s.convoy)):'Escort a convoy')+' '+tab('prows','Figureheads')+'</p>':''}
           ${s.prow!=null?'<p><b>'+FIGUREHEADS[s.prow][0]+'</b> · '+FIGUREHEADS[s.prow][1](s.carvings[s.prow])+'</p>':''}
           <div class="sea-title">First mate · ${OFFICERS[mate(s)].name}${s.banner!=null?' · '+BANNERS[s.banner].name:''}</div>
@@ -213,7 +227,7 @@ export function fleetPanel(dialog,options,show) {
     const tabs = !s.shore ? {deck:'Chart',ports:'Islands',log:'Log'}
       : landOnly ? {island:'Island',log:'Log'} :
       {deck:'Dock',...(s.shore==='harbour'?{}:{island:'Island'}),ships:'Hulls',systems:'Systems',locker:'Fittings',crew:'Crew',pilots:'Pilots',bounties:'Bounties',log:'Log'};
-    const parent=mode==='progress'?'log':yard && (['hone','cut','banners'].includes(mode)?'crew':['prows','escorts'].includes(mode)?'pilots':null);
+    const parent=mode==='progress'||mode==='lookout'?'log':yard && (['hone','cut','banners'].includes(mode)?'crew':['prows','escorts'].includes(mode)?'pilots':null);
     const prize=seaPrize(s);
     if (prize) tabs.prizes='Prizes · '+prize.count;
     tabs.legends='Legends';
@@ -221,7 +235,9 @@ export function fleetPanel(dialog,options,show) {
     if (!Object.hasOwn(tabs,mode) && !parent && !(mode==='view'&&!s.shore)) mode=landOnly?'island':'deck';
     dialog.dataset.page=s.battle ? 'fight' : s.dive?'dive':mode;
     const looking=dialog.dataset.page==='ships';
-    options.view.inspect(looking?shipAtBerth(s,hull):null,turn);
+    const foe=dialog.dataset.page==='lookout'?book.entries[book.index]:null;
+    if (foe) options.view.scout(foe,look);
+    else options.view.inspect(looking?shipAtBerth(s,hull):null,turn);
     const mapUp=!s.shore && !s.battle && !s.dive && mode==='deck';
     if (mapUp && scene.parentNode!==side) side.append(scene);
     if (!mapUp && scene.parentNode!==dialog) dialog.insertBefore(scene,get('footer'));
@@ -245,11 +261,12 @@ export function fleetPanel(dialog,options,show) {
       <button data-confirm>Proceed</button> <button data-cancel>Cancel</button>` : content(menu);
     pages.scrollTop=old;
     if (looking) paintHulls(pages,s);
-    get('.sea-sky').innerHTML=looking ? yardView(s,hull,turn,options.view.threeD) : `<small>${s.shore ? 'In port' : s.storm || s.wake>=70?'Squall':'Fair wind'} · Tide ${s.season+1}</small>
+    get('.sea-sky').innerHTML=foe?lookoutView(foe,look,options.view.threeD):
+      looking ? yardView(s,hull,turn,options.view.threeD) : `<small>${s.shore ? 'In port' : s.storm || s.wake>=70?'Squall':'Fair wind'} · Tide ${s.season+1}</small>
       <h2>${s.shore?portName(s.shore):hullOf(s).name}</h2>`;
-    const context=looking ? 'In command · '+hullOf(s).name : objective(s);
+    const context=looking||foe ? 'In command · '+hullOf(s).name : objective(s);
     get('.sea-context').innerHTML='<strong>'+s.bank+' silver</strong><span>'+context+'</span>';
-    if (looking) get('[role=status]').textContent='';
+    if (looking||foe) get('[role=status]').textContent='';
     const actions=get('.sea-orders');
     actions.innerHTML=mode==='view' ? '<button data-close>Back to map</button>'+buttons(contacts(menu))+
       (prize?tab('prizes','Prizes · '+prize.count):'')+courseButton()+buttons(menu.filter(o=>['rig','defend','kit'].includes(o.id)))+
@@ -263,6 +280,20 @@ export function fleetPanel(dialog,options,show) {
   }
   function click(el) {
     const d=el.dataset;
+    if (d.contactIndex!==undefined && book) {
+      book.index=Number(d.contactIndex);
+      look=lookoutTurn(book.entries[book.index]);
+      pages.scrollTop=0;
+      show();
+      get('.lookout [data-cycle="'+(d.cycle??1)+'"]').focus({preventScroll:true});
+      return true;
+    }
+    if (d.look!==undefined && book) {
+      look=Number(d.look);
+      options.view.scout(book.entries[book.index],look);
+      for (const button of scene.querySelectorAll('[data-look]')) button.setAttribute('aria-pressed',button===el);
+      return true;
+    }
     if (d.inspect!==undefined) {
       hull=Number(d.inspect);
       pages.scrollTop=0;
@@ -278,6 +309,7 @@ export function fleetPanel(dialog,options,show) {
       return true;
     }
     if (d.tab) {
+      if (d.tab==='lookout') {back=mode;consult();}
       if (d.tab==='ships') {hull=s.hullId;turn=0;}
       mode=d.tab;pick=null;ask='';
       layout.selected=null;

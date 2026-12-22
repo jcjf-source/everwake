@@ -97,6 +97,7 @@ export function voyageView(water, art, s, world) {
   let here,coast=0,inshore,coastTarget,approach=0;
   function draw(now) {
     const s=inspected?.ship??command;
+    const sight=inspected?.foe;
     frame = requestAnimationFrame(draw);
     const dt = now-last;
     if (dt < 30 || document.hidden) return;
@@ -126,7 +127,7 @@ export function voyageView(water, art, s, world) {
       approach=cap((66-depth)/52);
       if (depth<17) coast=6;
     }
-    const region=b?.kind==='leviathan' || b?.breach?6:coast;
+    const region=sight?.sea??(b?.kind==='leviathan' || b?.breach?6:coast);
     const dark = b?.breach ? 1 : s.wake >= 70 ? .79 : s.wake >= 34 ? .36 : 0;
     const storm = s.storm ? 1 : dark;
     if (inshore!=null) inshore+=(coastTarget-inshore)*(reduce?1:1-Math.exp(-dt*.0024));
@@ -138,7 +139,7 @@ export function voyageView(water, art, s, world) {
     const age = fx ? (now-fx.at)/1000 : 10;
     const active = b && !b.breach;
     const move = reduce ? 1 : 1-Math.exp(-dt*.014);
-    const sailing = s.phase === 'passage' || (s.shore===null && !b);
+    const sailing = !inspected && (s.phase === 'passage' || (s.shore===null && !b));
     const offset = sailing || s.phase === 'walk' ? -.55 : 0;
     pos += ((active ? b.pos : 3+offset)-pos)*move;
     enemy += ((active ? b.enemy : 3)-enemy)*move;
@@ -183,12 +184,13 @@ export function voyageView(water, art, s, world) {
       const hit = !reduce && age>.22 && age<.59 && !fx.returning && b?.hp<fx.hp
         ? sin((age-.22)*PI/.37)**2 : 0;
       const model=tender ? {hullId:1,banner:2} : kind ? null : s;
-      const hurt=tender ? s.convoy.hp<6 : kind ? b.hp*3<b.maxHp : s.hull*3<maxHull(s)||s.damage.some(Boolean);
-      const height=kind ? (b.breach ? .34 : .219) : tender ? .14 : active ? .345 : inspected ? .48 : .55;
-      const resolution=active ? step*(b.kind==='leviathan'?4:3) : b?.breach ? w*.87 : Math.min(w*.55,h*.91);
+      const hurt=tender ? s.convoy.hp<6 : kind ? b?.hp*3<b?.maxHp : s.hull*3<maxHull(s)||s.damage.some(Boolean);
+      const height=sight?.kind ? .43 : kind ? (b.breach ? .34 : .219) : tender ? .14 : active ? .345 : inspected ? .48 : .55;
+      const resolution=sight ? span : active ? step*(b.kind==='leviathan'?4:3) : b?.breach ? w*.87 : Math.min(w*.55,h*.91);
       if (sea && drawVisitor(c,px,y,span,h*height,
         {kind,t,phase:b?.breach?0:b?.phase??0,roll,flip,flash,hit,resolution,ship:model,pace,
-          turn:kind?1:tender?Number(flip<0):bow,angle:active?.18:.35,listing:Number(hurt),wind:.74+storm*.48+pace*.28})) return;
+          turn:sight?bow:kind?1:tender?Number(flip<0):bow,bearing:sight?(bow-.5)*1.44:0,
+          angle:active?.18:.35,listing:Number(hurt),wind:.74+storm*.48+pace*.28})) return;
       c.save();
       c.translate(px,y);
       c.rotate(roll);
@@ -282,7 +284,9 @@ export function voyageView(water, art, s, world) {
       if (active && b.escortLane!=null) vessel(x(b.escortLane),.608,step*.95,null,1,.1,true);
       else if (!active) vessel(w*.805,.49,span*.43,null,s.heading??1,pace,true);
     }
-    if (s.hullId || !skiff(x(pos),waterline,span,pace)) vessel(x(pos),waterline,span,null,heading,pace);
+    if (sight) {
+      vessel(w*.5,.696,Math.min(w*.81,h*1.25),sight.kind,heading,0);
+    } else if (s.hullId || !skiff(x(pos),waterline,span,pace)) vessel(x(pos),waterline,span,null,heading,pace);
     if (breaking && age>.21) breakSpray(c,x(fx.crest.lane),h,step,(age-.21)/.58,fx.crest.riding);
     if (active) for (const lane of b.targets) {
       for (let j=0;j<2;j++) {
@@ -318,6 +322,7 @@ export function voyageView(water, art, s, world) {
   return {
     threeD:!!sea,
     inspect(ship,turn=0) { inspected=ship?{ship,turn}:null; if (reduce) invalidate(); },
+    scout(foe,turn=.5) { inspected={foe,turn}; if (reduce) invalidate(); },
     invalidate(){if (reduce) invalidate();},
     order(id) {
       const b = s.battle;
