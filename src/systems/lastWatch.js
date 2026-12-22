@@ -1,6 +1,7 @@
 import { FOES, incoming } from './naval.js';
 import { SEAS } from '../data/archipelago.js';
 import { LEGENDS } from '../data/legends.js';
+import { GLASS, MOURNING, ECHO, TOLL } from '../data/seaRules.js';
 import { isInt, isPlain } from './saveValues.js';
 
 // The fleet returns with a full hull. Keep only the last watch that
@@ -9,20 +10,20 @@ export function lastWatch(w,s,id) {
   const b=s.battle;
   const mark=w.chart.marks.find(m=>m.id===s.quarry);
   const type=mark?.type??({guardian:'boss',convoy:'convoy',pursuit:'hunt'})[s.quarry];
-  const sea=mark?.sea??(type==='boss'?s.chains:type==='convoy'?s.convoy.sea:
+  const sea=b.sea??mark?.sea??(type==='boss'?s.chains:type==='convoy'?s.convoy.sea:
     Math.max(0,Math.min(5,(b.rank??s.chains)-2*s.season)));
   const log={trip:s.trip,rescue:s.losses+1,hullId:s.hullId,enemy:{type,kind:b.kind,sea},round:b.round,phase:b.phase??0,
     wake:s.wake,hull:s.hull,hp:b.hp,maxHp:b.maxHp,cargo:s.cargo,damage:s.damage.slice(),
     cause:b.breach?'breach':id==='flee'?'withdraw':id==='end'?'salvo':'undertow'};
   if(id==='end') {
-    const {wave,harm,chain,danger,flood,drag}=incoming(s);
+    const {wave,harm,chain,danger,flood,drag,toll}=incoming(s);
     // Within a station guard absorbs red fire, then the crest, then
     // the chain. Attribute unabsorbed damage in reverse order.
     const impact=chain?.hit?Math.min(harm[chain.station],chain.hit):0;
     if(impact) harm[chain.station]-=impact;
     const crest=wave?.station>=0?Math.min(harm[wave.station],wave.hit):0;
     const fire=harm.reduce((sum,n)=>sum+n,0)-crest;
-    log.hits={fire,crest,special:danger?.hit??0,drag,flood,chain:impact};
+    log.hits={fire,crest,special:danger?.hit??0,drag,flood,chain:impact,toll};
   }
   return log;
 }
@@ -32,7 +33,7 @@ export function lastWatchFits(s) {
   if (log==null) return true;
   if (!isPlain(log) || !isPlain(log.enemy) || !isInt(log.rescue,1,s.losses) || !isInt(log.trip,1,s.trip)
     || typeof log.sank!=='boolean' || !s.fleet.includes(log.hullId) || !isInt(log.round,1) || !isInt(log.phase,0,3)
-    || !isInt(log.wake,0,150) || !isInt(log.hull,1) || !isInt(log.cargo)
+    || !isInt(log.wake,0,150+(log.enemy.sea===GLASS?ECHO:0)) || !isInt(log.hull,1) || !isInt(log.cargo)
     || !isInt(log.maxHp,1) || !isInt(log.hp,0,log.maxHp)
     || !Array.isArray(log.damage) || log.damage.length!==3 || !log.damage.every(d=>typeof d==='boolean')) return false;
   const {type,sea,kind}=log.enemy;
@@ -45,5 +46,6 @@ export function lastWatchFits(s) {
   const hits=log.hits;
   const keys=['fire','crest','special','drag','flood'];
   return isPlain(hits) && keys.every(k=>isInt(hits[k])) && hits.flood<=1 && isInt(hits.chain??0)
-    && keys.reduce((sum,k)=>sum+hits[k],hits.chain??0)>=log.hull;
+    && ((hits.toll??0)===0 || sea===MOURNING && hits.toll===TOLL)
+    && keys.reduce((sum,k)=>sum+hits[k],(hits.chain??0)+(hits.toll??0))>=log.hull;
 }

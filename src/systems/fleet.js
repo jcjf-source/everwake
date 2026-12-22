@@ -6,6 +6,7 @@ import { capacity, fitted, PARTS, HULLS } from '../data/shipyard.js';
 import { LEGENDS, legendFoe } from '../data/legends.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { DIRECTIONS, hexEquals, hexDistance } from '../world/hex.js';
+import { waterAt } from '../world/seaRegions.js';
 import { availableMarks, cleared, near, mooring, port, seaPath, nextLeg, unlocked, shoreLineup } from '../world/seaChart.js';
 import { commission, yardOrders, refit, berthOrder as choice } from './shipyard.js';
 import { engageFleet, FOES, issue, orders, maxHull } from './naval.js';
@@ -173,7 +174,7 @@ function engageAt(game,m) {
   const {rank,boss}=engagement(s,m);
   const roll=hashInts(w.seedNumber,m.at.q,m.at.r,s.trip+s.kills);
   s.quarry=m.id;
-  engageFleet(s,m.kind,roll,rank,boss);
+  engageFleet(s,m.kind,roll,rank,boss,m.sea);
   s.note=(m.type==='boss' ? SEAS[m.sea].boss : legendFoe(s)??FOES[m.kind].name)+' closes in. Red lanes strike at round end.';
 }
 
@@ -223,7 +224,7 @@ function resolveSea(game,id) {
     s.note=story.end+' '+PARTS[story.reward].name+' in the locker.';
   } else {
     const m=markById(w,key);
-    const reward=prize(s,5+(m?.sea ?? s.chains)*2);
+    const reward=prize(s,5+(m?.sea ?? b.sea ?? s.chains)*2);
     const prizes=seaPrize(s)?.count??0;
     if (m) s.taken.push(key);
     s.note=FOES[b.kind].name+' defeated. '+reward+'.';
@@ -265,7 +266,7 @@ function sail(game,to,step=null) {
     if (chase) {
       const roll=hashInts(w.seedNumber,Math.floor(s.miles/14),s.trip);
       s.crossing=0;
-      const sea=Math.min(5,s.chains);
+      const sea=waterAt(w,s,at);
       engageAt(game,{id:'pursuit',type:'hunt',at,sea,kind:SEAS[sea].foes[roll%3]});
       break;
     }
@@ -278,7 +279,7 @@ function sail(game,to,step=null) {
       break;
     }
     if (p) { s.note='Moored at '+p.name+'. Go ashore to explore.'; break; }
-    s.note=(beacon?beacon+' light':w.terrainAt(at).name)+' · '+(s.storm ? 'Squall' : 'Fair wind')+' · '+s.miles+' nm sailed.';
+    s.note=SEAS[waterAt(w,s,at)].name+' · '+(beacon?beacon+' light':w.terrainAt(at).name)+' · '+(s.storm ? 'Squall' : 'Fair wind')+' · '+s.miles+' nm sailed.';
   }
   if (hexEquals(s.at,to)) s.course=null;
 }

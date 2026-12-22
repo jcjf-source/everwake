@@ -1,3 +1,5 @@
+import { waterAt } from './seaRegions.js';
+import { GLASS, VERDIGRIS } from '../data/seaRules.js';
 import { hexDistance, hexesInRange, hexKey } from './hex.js';
 
 // The light belongs to a finished convoy route. Only the footprint is
@@ -51,7 +53,9 @@ export function weatherStep(w,s,at,mile,wake) {
   const light=beaconAt(w,s,at);
   if(light) return {wake:Math.max(0,wake-BEACON_HUSH),storm:false,beacon:light.name};
   const squall=squallAt(w,at,mile);
-  const change=s.quiet ? -(mile%2) : Number(mile%6===0);
+  const sea=waterAt(w,s,at);
+  const vines=sea===VERDIGRIS && w.tileAt(at)?.sea==='kelp' && s.damage.some(Boolean);
+  const change=s.quiet ? -(mile%2) : Number(mile%(sea===GLASS?3:6)===0)+(vines?2:0);
   const next=Math.max(0,Math.min(99,wake+change));
   return {wake:next,storm:squall||next>=70};
 }

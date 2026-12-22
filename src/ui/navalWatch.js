@@ -1,3 +1,4 @@
+import { regionalSignal } from './seaRules.js';
 /** The watch reads the same forecast as End round. Keep the display
  * separate from the order rules and from the dock's scrolling pages. */
 import { crewOf, capacity } from '../data/shipyard.js';
@@ -97,7 +98,7 @@ function commandPanel(s,forecast) {
   const {loss,flood,save}=forecast;
   const crew=b.startCrew??crewOf(s);
   const pips=Array.from({length:Math.max(crew,b.crew)},(_,i)=>'<i class="'+(i<b.crew?'ready':'')+'"></i>').join('');
-  const state=save?'Heartwood':loss>=s.hull?'Sinking':flood?'1 leak':'';
+  const state=save?'Heartwood':loss>=s.hull?'Sinking':forecast.toll?'Bell −'+forecast.toll:flood?'1 leak':'';
   return `<div class="watch-crew">
       <strong>Crew ${b.crew}/${crew}</strong><span class="watch-pips" aria-hidden="true">${pips}</span>
       <small>${b.guard} guard</small>
@@ -119,6 +120,7 @@ function signals(s,menu,forecast,escort) {
   const tender=!escort?'':!s.convoy.hp?'The tender has turned back':escortLoss
     ? 'Tender −'+escortLoss+' · Cover lane '+(b.escortLane+1)+' or signal':'Tender safe this round';
   return (warning?'<b class="sea-warning">'+warning+'</b>':'')
+    +regionalSignal(s,forecast)
     +(attack?'<b class="sea-intent">'+attack+'</b>':'')
     +(wave?'<b class="sea-breaker">'+breakerText(wave)+'</b>':'')
     +(chain?'<b class="sea-iron">'+chainText(chain)+'</b>':'')

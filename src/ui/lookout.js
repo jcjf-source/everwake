@@ -1,3 +1,4 @@
+import { seaBrief } from './seaRules.js';
 import { SEAS } from '../data/archipelago.js';
 import { SEA_REPORTS } from '../data/seaReports.js';
 import { LEGENDS, revealed } from '../data/legends.js';
@@ -70,7 +71,7 @@ function needs(s,a,yard) {
   </div>`;
 }
 
-export function lookoutPage(s,book,yard,back) {
+export function lookoutPage(s,book,yard,back,arrival) {
   const {index,entries}=book;
   const m=entries[index];
   const a=readiness(s,m);
@@ -82,7 +83,8 @@ export function lookoutPage(s,book,yard,back) {
       <h3>${a.name}</h3></div>${cycle(1,'Next')}</div>
     <div class="foe-signals"><span><small>Health</small>${a.health}</span>
       <span><small>Armour</small>${a.armour}</span><span><small>Weak point</small>${FOES[m.kind].weak}</span></div>
-    <p class="lookout-tip">${advice}</p>
+    <p class="lookout-tip">${advice}${m.type==='boss' && m.sea===0?' Ride the breaker with an intact bow to avoid 4–6 drag.':''}</p>
+    ${seaBrief(m.sea,arrival)}
     ${needs(s,a,yard)}
     <h4>${FOES[m.kind].attack} · ${a.power} per red lane on opening fire</h4>
     <div class="lookout-fire">${lines(m)}</div>

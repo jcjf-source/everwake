@@ -1,3 +1,5 @@
+import { SEAS } from '../data/archipelago.js';
+import { waterAt } from '../world/seaRegions.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { shipHere, moored } from '../systems/fleet.js';
 import { wakeWord } from '../systems/naval.js';
@@ -192,7 +194,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     if (e.type==='step') {
       const {warning,stopIn,stormIn}=ui.passage;
       const weather=shelterName(w,s)??(s.storm?'Squall':stormIn>e.done?'Squall in '+(stormIn-e.done)+' nm':w.terrainAt(s.at).name);
-      const alert=warning ? warning+' in '+(stopIn-e.done)+' nm' : 'Tap water to steer';
+      const alert=warning ? warning+' in '+(stopIn-e.done)+' nm' : SEAS[waterAt(w,s)].name;
       say(alert+' · '+weather);
     } else if (e.type==='blocked') {
       clear();

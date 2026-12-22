@@ -1,3 +1,5 @@
+import { SEAS } from '../data/archipelago.js';
+import { waterAt } from '../world/seaRegions.js';
 import { canSteer, status, shelterName } from './sailing.js';
 import { hexEquals } from '../world/hex.js';
 import { shipHere, canDock, fleetOrders, contacts } from '../systems/fleet.js';
@@ -15,7 +17,7 @@ export function passageText(game,course,left) {
   const alert=near?danger+' in '+(course.stopIn-done)+' nm':shelterName(game.world,s)??(s.storm?'Squall':
     squall?'Squall in '+(course.stormIn-done)+' nm':game.world.terrainAt(s.at).name);
   const reports=[near && s.storm?'Squall':null,alert,course?.lookout?.over?'Outmatched':null];
-  return {title:destination??'Open water',report:reports.filter(Boolean).join(' · '),
+  return {title:destination??SEAS[waterAt(game.world,s)].name,report:reports.filter(Boolean).join(' · '),
     stats:rig+' · Hull '+s.hull+'/'+hull+' · Wake '+s.wake,
     danger:!!(near || s.storm || course?.lookout?.over)};
 }

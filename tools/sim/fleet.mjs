@@ -64,7 +64,7 @@ function sample(name) {
   mkdirSync('shots/crew',{recursive:true});
   writeFileSync('shots/crew/'+name+'.json',exportText(game));
 }
-function yard() {
+function yard(recovering=false) {
   const tryOrder=id=>{if(can(id)) command(id);};
   if (!process.argv.includes('untrained')) {
     if (!process.argv.includes('--no-launch')) {
@@ -97,6 +97,13 @@ function yard() {
     ['mist','ink','sun','lens',s.parts.includes('hook')?'hook':'flare','graft','siphon','star','coral','barb'] :
     ['mist','hook','lens','ink','graft','patch','star','barb','salt','coral','net'])
     .filter(id=>s.parts.includes(id) || (!PARTS[id].legend && !PARTS[id].sunken && PARTS[id].sea<=s.chains));
+  // After a failed escort take a carpenter to keep damaged stations
+  // clear of the vines. Prioritise a second way to cancel heavy fire.
+  if (recovering) {
+    const recovery=['saw','mirror','coral'].filter(id=>s.parts.includes(id) || !PARTS[id].legend && PARTS[id].sea<=s.chains);
+    for (const id of recovery) if (desired.includes(id)) desired.splice(desired.indexOf(id),1);
+    desired.splice(1,0,...recovery);
+  }
   if (salvage) {
     const gear=['knell','bloodcoral','maul','needle','leadline','ballast']
       .filter(id=>s.parts.includes(id) && (!harpoons || !['knell','maul'].includes(id)));
@@ -266,7 +273,7 @@ function escort(sea) {
     if (attempts>=8) throw Error('Convoy losses in sea '+sea+' · '+s.note);
     arrive(convoyStart(sea));
     if (!s.shore) continue;
-    yard();
+    yard(attempts>s.delivered[sea]);
     if (can('mate.edda')) command('mate.edda');
     command('escort.'+sea);
     while (s.convoy) {

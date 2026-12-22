@@ -1,6 +1,7 @@
 /** A breaker comes from the sea, independently of the enemy salvo. The
  * crest is committed before the captain moves. No clocks, no fresh roll
  * after firing, and no knowledge of the captain's next position. */
+import { COAST } from '../data/seaRules.js';
 import { submerged } from './navalIntents.js';
 
 export function breakerForecast(ship,b,roll) {
@@ -22,7 +23,10 @@ export function breakerForecast(ship,b,roll) {
   // The pull around a guardian runs the whole width of the channel.
   // Riding over the crest clears it. Away from the crest, only leftover
   // guard can absorb the drag. The force locks in before powder is fired.
-  const pull=b.kind==='leviathan'?10+2*b.phase+tide:
+  // The Keeper pulls a reef channel dry. A captain can ride the
+  // crest or use the sheltered side to offset part of the drag.
+  const keeper=b.sea===COAST && b.kind==='kraken';
+  const pull=b.kind==='leviathan'?10+2*b.phase+tide:keeper?4+b.phase:
     Math.max(0,Math.ceil((b.rank-1)/2))+(b.rank>=3?b.phase:0);
   const drag=b.boss?pull+Math.max(0,b.round-10):0;
   return {lane,height,drag};

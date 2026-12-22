@@ -80,6 +80,17 @@
 #voyage [data-order=end] { color: #22180d; background: #e1b574; font-weight: 700; border-color: #ffdc9e; }
 #voyage [data-order=end]:hover { color: white; }
 #voyage [role=status] { margin: .5em 0 .78em; color: #e0e9e9; }
+.water-brief {
+  margin:10px 0; border-left:2px solid var(--water); padding:9px 12px;
+  background:linear-gradient(95deg,color-mix(in srgb,var(--water) 11%,transparent),transparent);
+}
+#voyage .water-brief > div {
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; justify-content:space-between;
+}
+#voyage .water-brief b { color:var(--water); font:400 1.12em var(--font-display); }
+#voyage .water-brief span { font-size:.85em; color:#f0dfce; }
+#voyage .water-brief p { font-size:.94em; margin:4px 0 0; line-height:1.38; color:#e4dce1; }
+#voyage .water-brief strong { display:block; font-size:.9em; margin-top:6px; color:var(--water); }
 .sea-warning { color: var(--gold); margin-inline-start: .7em; }
 .sea-intent { display:block; color:#ffe098; }
 .sea-tender { display:block; color:#85dcff; }

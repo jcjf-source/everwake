@@ -76,6 +76,7 @@ export const PARTS = Object.fromEntries(parts.map(([id,name,sea,price,cost,uses,
 export const fitted = (s,id) => !!s.slots?.includes(id);
 export const crewOf = s => {
   const hull=HULLS[s.hullId];
+  if (!hull) return 4; // The short skiff trial has no campaign hull ID.
   return hull.crew+Number(!!(hull.stormHand && s.storm));
 };
 export const dockPrice = (s,id) => PARTS[id].price;

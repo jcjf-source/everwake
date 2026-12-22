@@ -1,4 +1,6 @@
 import { isHex, isInt, isPlain } from './saveValues.js';
+import { GLASS, DRIFTWOOD, ECHO } from '../data/seaRules.js';
+import { waterAt } from '../world/seaRegions.js';
 import { hexEquals } from '../world/hex.js';
 import { port, mooring } from '../world/seaChart.js';
 import { HULLS, PARTS, SYSTEMS, MAX_RANK, capacity, chargeLimit, hullOf, REFIT_WINS } from '../data/shipyard.js';
@@ -27,6 +29,14 @@ function battleOK(b,s,w) {
   if (!b) return b===null && s.quarry===null;
   if (!isPlain(b) || !text(b.kind) || !Object.hasOwn(FOES,b.kind) || !text(s.quarry) || !intentOK(b)) return false;
   if (b.rank!==undefined && (!isInt(b.rank,0,7+2*s.season) || !isInt(b.phase,0,3))) return false;
+  if (b.sea!==undefined) {
+    const convoy=s.quarry==='convoy';
+    const sea=convoy?s.convoy?.sea:s.quarry==='guardian'?s.chains:
+      s.quarry==='pursuit'?waterAt(w,s):w.chart.marks.find(m=>m.id===s.quarry)?.sea;
+    if (!isInt(b.sea,0,6) || sea!==b.sea || b.rank!==sea+2*s.season+(convoy?s.convoy.rank:0)) return false;
+  }
+  if (b.echoStilled!==undefined && (b.sea!==GLASS || typeof b.echoStilled!=='boolean')) return false;
+  if (b.raftBroken!==undefined && (b.sea!==DRIFTWOOD || typeof b.raftBroken!=='boolean')) return false;
   if (b.shattered!==undefined && typeof b.shattered!=='boolean') return false;
   if (b.falling!=null && (b.rank==null || !hasChain(b) || !isPlain(b.falling)
       || !lane(b.falling.lane) || typeof b.falling.rang!=='boolean' || b.falling.rang && !b.shots)) return false;
@@ -82,7 +92,7 @@ export function fleetFits(s,w,pos) {
   if (!list(s.sites,k=>sites.has(k)) || !list(s.visits,id=>!!port(w,id))
       || !list(s.taken,id=>w.chart.marks.some(m=>m.id===id))) return false;
   if (SUNKEN.some(p=>s.parts.includes(p.id) && ((s.bell??0)<p.bell || (!s.season && !wrecksRecovered(s,p.sea))))) return false;
-  if (s.finished!==s.taken.includes('abyss') || s.wake>(s.battle?.breach?150:99)) return false;
+  if (s.finished!==s.taken.includes('abyss') || s.wake>(s.battle?.breach?150+(s.battle.sea===GLASS?ECHO:0):99)) return false;
   const earned=earnedPrizes(s);
   if (!list(s.claimed??[],k=>earned.includes(k),12)) return false;
   if (!s.visits.includes('harbour') || s.visits.some(id=>id!=='harbour' && !s.taken.includes(id))) return false;

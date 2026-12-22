@@ -21,7 +21,8 @@ export function cardForecast(s,id) {
   const danger=backlash || breach;
   const wake=s.finished?band(q.wake,l.wake):high?band(s.wake+low,s.wake+high):q.wake;
   const loss=q.pending?.loss;
-  const total=loss==null?'—':loss;
+  const highLoss=l.pending?.loss;
+  const total=loss==null?'—':highLoss==null?loss:band(loss,highLoss);
   const result=q.outcome==='won'?'Finishing blow':q.outcome==='sunk'?'Ship lost':
     q.under?'Driven under':q.breach?'Breach':q.pending?.save?'Heartwood holds':
     loss>=q.hull?'Sinking at round end':loss===0?'Safe at round end':'At round end';
@@ -34,10 +35,13 @@ export function cardForecast(s,id) {
   if(mended) changes.push(mended+' station'+(mended>1?'s':'')+' mended');
   if(q.pending?.chain?.rang && !before.chain?.rang) changes.push('Chain rings');
   if(q.pending?.wave?.riding && !before.wave?.riding) changes.push('Ride the breaker');
+  if(q.pending?.growth) changes.push('Vines heal foe '+q.pending.growth);
+  if(l.pending?.toll) changes.push((q.pending?.toll?'Bell':'Possible bell')+' −'+l.pending.toll+' hull');
   if(q.pending?.escortLoss) changes.push('Tender −'+q.pending.escortLoss);
   const modal=certain?'will':'may';
   const warning=breach?'The Leviathan '+modal+' breach at 100 Wake.':
     backlash?'Undertow '+modal+' take 10 hull at 100 Wake.'+(l.hull<=0?' Lethal even on a kill.':''):'';
+  const tollRisk=highLoss>loss && l.pending?.toll;
   const tone=(a,b)=>a===b?'':a<b?'good':'bad';
   const hull=q.hull===l.hull?q.hull:band(l.hull,q.hull);
   return `<div class="card-effect">${changes.join(' · ')}</div>
@@ -45,9 +49,9 @@ export function cardForecast(s,id) {
       ${stat('Crew',b.crew,q.crew)}
       ${stat('Wake',s.wake,wake,danger?'bad':!high && s.wake>wake?'good':'')}
       ${stat('Hull',s.hull,hull,tone(s.hull,l.hull))}
-      ${stat('Incoming',before.loss,total,loss==null?'':tone(loss,before.loss))}
+      ${stat('Incoming',before.loss,total,loss==null?'':tone(highLoss??loss,before.loss))}
     </div>
-    <div class="card-result ${danger || loss>=q.hull?'bad':''}">${warning || (result==='At round end'?'Ending after this costs '+loss+' hull.':result)}</div>`;
+    <div class="card-result ${danger || loss>=q.hull || highLoss>=l.hull?'bad':''}">${warning || (tollRisk?'At 70 Wake the bell can raise incoming damage to '+highLoss+'.':result==='At round end'?'Ending after this costs '+loss+' hull.':result)}</div>`;
 }
 
 function face(s,p,order) {

@@ -10,6 +10,7 @@ const elements={
   chain:['Falling chain','#e7a2fc','Leave the violet lane or brace. One loud shot makes the chain hit harder. A muffled broadside keeps it quiet.'],
   drag:['Drag','#818eea','A guardian pulls even in clear lanes. Ride over the crest to escape all drag.'],
   special:['Manoeuvre','#edbc60','An amber attack bypasses guard. Harpoon the diamond or move clear.'],
+  toll:['Last bell','#ceabf8','Leave one crew free on even rounds. At 70 Wake the bell rings every round.'],
   flood:['Flooding','#b9a2d4','Pump the gun deck before ending the round. A leak costs one hull even in clear water.'],
 };
 

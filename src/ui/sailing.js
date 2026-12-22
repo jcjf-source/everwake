@@ -1,3 +1,5 @@
+import { waterAt } from '../world/seaRegions.js';
+import { arrivalAdvice } from './seaRules.js';
 /** The overworld owns the camera, input and travel timer. These decisions
  * only describe the boat's route, what to show and which order to issue. */
 import { hexDistance, hexEquals } from '../world/hex.js';
@@ -45,22 +47,25 @@ export function plan(game,to,route=null) {
   const path=route ?? seaPath(w,s,to);
   if (!path || path.length<2) return null;
   const forecast=nextLeg(w,s,path,path.length-1);
-  const {contact,chase,stop,at}=forecast.at(-1);
+  const {contact,chase,stop,at,storm,wake}=forecast.at(-1);
   const destination=path.at(-1);
   const danger=contact?FOES[contact.kind].name:chase?'Pursuit':null;
   const subject=contact ?? (!chase && same(at,destination) && availableMarks(w,s)
     .find(m=>same(m.at,at) && ['abyss','legend'].includes(m.type)));
   const lookout=subject?readiness(s,subject):null;
+  const sea=subject?.sea??waterAt(w,s,at);
+  const arrival={sea,storm,wake,quiet:s.quiet};
   const warning=danger || (stop && !same(at,destination)?stop.name:null);
   const name=nameAt(w,s,destination);
   const light=forecast.find(step=>step.beacon);
   const detail=[name,(path.length-1)+' nm',
     warning && warning!==name ? warning+' in '+forecast.length+' nm' : null,
+    subject || chase?arrivalAdvice(sea,arrival):null,
     lookout?.issues.length?lookout.label+' · '+lookout.issues[0]:null,
     light && (light.beacon===name?'Beacon shelter':light.beacon+' light'),
     forecast.some(step=>step.storm)?'Squall':null].filter(Boolean).join(' · ');
   return {destination,path:path.slice(1),name,detail,intercept:danger?at:null,
-    warning,lookout,stopIn:forecast.length,stormIn:forecast.findIndex(step=>step.storm)+1};
+    warning,lookout,arrival,stopIn:forecast.length,stormIn:forecast.findIndex(step=>step.storm)+1};
 }
 
 export function tap(game,h,preview,travelling,inspect=false) {

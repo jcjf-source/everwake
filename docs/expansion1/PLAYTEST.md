@@ -51,6 +51,19 @@ To open the next sea, secure any four outlying islands, take the fortress marked
 | Verdigris Deep | Maw Island | Root Saint | Green Maw | Green serpent |
 | Mourning Sea | Port of Silence | Last Pallbearer | Drowned Admiral | Pale moth |
 
+### Local rules
+
+Scout the approach to see the expected Wake, weather and combat rule at the first interception. **Guide → Sailing** lists every condition. The coloured line during a battle shows its current effect. A patrol, escort, legend or guardian keeps its own sea on later tides. In open water the closest unlocked anchorage determines the weather rule and any pursuit.
+
+| Waters | How to adapt |
+|---|---|
+| Shattered Coast | **Reef cover** gives 3 guard if your first shift is to port in an odd round or starboard in an even round. Arrive under quiet sail for 5 instead. Turn an intact bow into the Keeper’s breaker to escape its drag. |
+| Driftwood Sea | A **timber wall** cuts the first hit each round by up to 4, leaving at least 1 damage. Break it with a small hit first or slip past the opening wall under quiet sail. |
+| Glass Sound | A **glass echo** adds 18 Wake per loud shot until a harpoon hits that round. Full sail adds 1 Wake every 3 miles. Try baffles, a muffled salvo or a quiet approach. |
+| Cinder Strait | **Furnace wind** adds 5 damage to a broadside, then floods the guns. Leave crew to repair or intercept in a squall to keep the bonus without flooding. |
+| Verdigris Deep | **Blood vines** heal the foe by 4 per damaged station just before they fire. Fit a Shipwright and mend faults first. Sailing through kelp at full speed with damage adds 2 Wake per mile. |
+| Mourning Sea | **The last bell** takes 6 hull through guard if you end an even round with no crew left. At 70 Wake it rings every round. A fifth hand can keep the bell quiet. |
+
 ## What to try in combat
 
 - **Position.** Red fire stays locked on the announced lanes. Move clear or brace. Chain shot and the Mist flask cancel red fire. Amber manoeuvres can still hit. Evade their marked lane or interrupt them with a precise harpoon.
@@ -90,7 +103,8 @@ Use `npm run sim:sea -- 12` for 780 isolated encounters with full hulls and zero
 
 | Opponent | Starting equipment | Intermediate equipment | Advanced equipment |
 |---|---|---|---|
-| Keeper of the Shoals | Skiff 7/12 | Whaler 12/12 | Fleet 12/12 |
+| Keeper of the Shoals | Skiff 11/12 | Whaler 12/12 | Fleet 12/12 |
+| Timber Queen | Skiff 4/12 | Whaler 12/12 | Fleet 12/12 |
 | Choir of Glass | Skiff 0/12 | Whaler 12/12 | Fleet 12/12 |
 | Drowned Admiral | Skiff 0/12 | Whaler 0/12 | Fleet 12/12 |
 | Leviathan | Skiff 0/12 | Whaler 0/12 | Fleet 12/12 |
@@ -107,13 +121,15 @@ The goal applies to an exploration-heavy playthrough. The main route can be much
 
 | Seed and route | Naval wins | Land battles started | Courses | Dives | Convoys | Rescues |
 |---|---:|---:|---:|---:|---:|---:|
-| `everwake`, main route | 122 | 106 | 190 | 9 | 3 | 4 |
-| `rimward quiet` | 78 | 105 | 147 | 12 | 3 | 4 |
-| `everwake --harpoons` | 100 | 106 | 184 | 12 | 3 | 7 |
-| `everwake all oaths --stations --salvage` | 196 | 127 | 614 | 42 | 18 | 1 |
-| `everwake all skiff` | 220 | 127 | 642 | 42 | 18 | 7 |
+| `everwake` | 51 | 91 | 47 | 0 | 0 | 1 |
+| `rimward quiet` | 37 | 90 | 33 | 0 | 0 | 0 |
+| `everwake --harpoons` | 87 | 106 | 137 | 6 | 3 | 3 |
+| `everwake all oaths --stations --salvage` | 206 | 127 | 626 | 42 | 18 | 3 |
+| `everwake all skiff` | 211 | 127 | 632 | 42 | 18 | 4 |
+| `everwake --fleet=0,2,4 --stations` | 128 | 106 | 217 | 12 | 3 | 5 |
+| `everwake --fleet=1,3,5 --stations` | 93 | 106 | 143 | 6 | 3 | 3 |
 
-All runs use `--overworld`. The full oath run covered 9,763 nautical miles, 590 naval rounds, 2,333 naval orders, 2,276 land battle actions and 272 dive moves. Counting 196 naval wins and 127 land battles gives 323 encounters. Those would need to average about **2 minutes 14 seconds each**, including time spent travelling, reading, diving and refitting, to reach 12 hours. This is a pacing benchmark. Actual human playtime and the point where fights start to feel repetitive still need measurement.
+All runs use `--overworld`. The full oath run covered 10,023 nautical miles, 640 naval rounds, 2,567 naval orders, 2,276 land battle actions and 272 dive moves. Counting 206 naval wins and 127 land battles gives 333 encounters. Those would need to average about **2 minutes 10 seconds each**, including time spent travelling, reading, diving and refitting, to reach 12 hours. This is a pacing benchmark. Actual human playtime and the point where fights start to feel repetitive still need measurement.
 
 For a timed playtest, open **Log → Active time**. You can compare naval fights, land battles, sailing, dives and time ashore. The log marks the first dock you secured, each broken chain and the end of the final fight. Time is estimated between successful actions. Hidden tabs and gaps longer than two minutes are skipped. Times travel with the exported save and reset at the next tide. Older campaigns and simulator saves start measuring partway through a tide, so their totals are labelled **Partial tide**.
 

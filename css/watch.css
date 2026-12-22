@@ -220,6 +220,11 @@
   #voyage[data-contact] .sea-cards { gap:4px; }
   #voyage[data-contact] .sea-cards button { flex-basis:151px; }
 }
+@media (max-width:410px) {
+  #voyage[data-contact] .watch-action strong em {
+    display:block; border:0; margin:0; padding:0; line-height:1.05;
+  }
+}
 @media (max-width:365px), (max-height:710px) and (max-width:680px) {
   #voyage[data-contact] { --watch-pad:4px; font-size:12px; }
   #voyage[data-contact] header button { padding-inline:5px; }

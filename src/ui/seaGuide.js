@@ -1,3 +1,5 @@
+import { SEA_RULES } from '../data/seaRules.js';
+import { SEAS } from '../data/archipelago.js';
 import { practiceBoard, tryHeading } from './helmPractice.js';
 import { objective } from '../systems/fleet.js';
 import { BEACON_HUSH, BEACON_RANGE } from '../world/seaWeather.js';
@@ -19,7 +21,8 @@ export function guidePages(s,fleet) {
       part('Set a course','Tap nearby water to move. Tap farther water, an island or the compass to plot, then tap again to sail. Under way, tap water to steer or the ship to stop. Chart reaches distant ports.')+
       part('At the waterline','Open Waterline and select Steer. Tap the sea, a visible tower or the dial to plot. Choose Sail. Once moving, each new heading takes effect straight away. Stop sailing keeps the course.')+
       part('Read the dial','North is up. The rim spans 12 miles from the ship. Red triangles mark threats, pale diamonds mark supplies or dives, and green dots mark berths. Tap the centre to stop. Tap it again to clear.')+
-      part('Slip the nets','Red rings show patrol reach. Run quiet to shrink them and shed Wake. Red stops on the course warn of interceptions. A blockade still guards its berth.'));
+      part('Slip the nets','Red rings show patrol reach. Run quiet to shrink them and shed Wake. Red stops on the course warn of interceptions. A blockade still guards its berth.')+
+      SEA_RULES.map((r,i)=>part(SEAS[i].name+' · '+r.name,r.tactic+' '+r.approach)).join(''));
   } else {
     page('voyage','Voyage','The Sunken Crown',
       part('Bring it home','Bring the Crown back to Lantern Isle. Each landfall offers treasure or repairs. Only cargo brought home scores.')+

@@ -1,6 +1,7 @@
 /** One watch at a time. Only issuing an order advances the fight. */
 import { hashInts } from '../core/rng.js';
 
+import { extraNoise, regionalOrders, regionalHit, regionalEnd, shiftCover } from './regionalCombat.js';
 import { HULLS, hullOf, PARTS, fitted, crewOf, chargeLimit } from '../data/shipyard.js';
 import { prepareIntent, intentOf, strikePower, boundary, submerged, heart } from './navalIntents.js';
 import { colours } from '../data/banners.js';
@@ -40,7 +41,7 @@ function noiseOf(s,id,roll) {
   const [low,spread]=['chain','echo','relic','station.grape','maul'].includes(id) ? [12,10] : [27,19];
   const base=low+(roll===undefined ? spread-1 : roll%spread);
   const hush=s.upgrade==='felt'?7:(s.ranks?.felt??0)*2+(HULLS[s.hullId]?.hush??0);
-  const noise=Math.max(3,base+((s.battle?.rough??s.storm)?6:0)-hush-(s.mate==='fenn'?8:0)-2*colours(s,0));
+  const noise=Math.max(3,base+((s.battle?.rough??s.storm)?6:0)-hush-(s.mate==='fenn'?8:0)-2*colours(s,0))+extraNoise(s.battle);
   // The deep no longer answers. Marked patrols still follow the sound.
   return s.finished?Math.min(Math.max(0,99-s.wake),noise):noise;
 }
@@ -93,6 +94,8 @@ function forecast(b, ship, riding=false) {
   b.boarded=0;
   prepareIntent(b,roll);
   b.shattered=false;
+  if (b.echoStilled) b.echoStilled=false;
+  if (b.raftBroken) b.raftBroken=false;
   if (b.muffled) b.muffled=false;
   if (b.rank!=null) {
     b.breaker=breakerForecast(ship,b,roll);
@@ -106,11 +109,12 @@ export function engage(kind, seed, rough = false) {
   return b;
 }
 
-export function engageFleet(ship, kind, seed, rank, boss = false) {
+export function engageFleet(ship, kind, seed, rank, boss = false, sea) {
   const b = engage(kind,seed,ship.storm);
   b.maxHp = b.hp = enemyHull(b.hp,rank,boss);
   b.bonus = enemyGunnery(rank,boss);
   b.rank=rank;
+  if (sea!=null) b.sea=sea;
   b.boss = boss;
   b.charges = Object.fromEntries(ship.slots.map(id=>[id,chargeLimit(ship,id)]));
   b.fire = 0;
@@ -209,6 +213,7 @@ export function orders(ship) {
     menu.push({id:'signal',label:'Signal tender',cost:1,escort:true,disabled:signalled || b.crew<1,
       hint:signalled?'Covered':'Keep safe this round'});
   }
+  regionalOrders(ship,menu);
   if (boundary(b)) for(const o of menu) {
     if (submerged(b) && (o.hit || ['spark','flare','hook'].includes(o.id))) {
       o.disabled=true;
@@ -241,11 +246,12 @@ export function incoming(ship) {
   const intent=intentOf(b);
   const danger=intent?.station>=0 ? intent : null;
   const drag=Math.max(0,(wave?.drag??0)-guard);
-  const loss=harm.reduce((a,b)=>a+b,flood+drag)+(danger?.hit??0);
+  const {growth,toll}=regionalEnd(ship);
+  const loss=harm.reduce((a,b)=>a+b,flood+drag+toll)+(danger?.hit??0);
   const save=loss>=ship.hull && fitted(ship,'ribs') && !b.saved;
   const exposed=b.escortLane!=null && !lanes(b).includes(b.escortLane) && !b.used.includes('signal');
   const escortLoss=exposed?Math.min(ship.convoy.hp,convoyDamage(ship.convoy)):0;
-  return { struck, harm, flood, danger, wave, chain, drag, save, loss:save?ship.hull-1:loss, escortLoss };
+  return { struck, harm, flood, danger, wave, chain, drag, growth, toll, save, loss:save?ship.hull-1:loss, escortLoss };
 }
 
 function copyForOrder(s) {
@@ -302,9 +308,11 @@ function resolveOrder(ship,order,noisePreview) {
     if (b.breach) ship.wake = 45;
     report.outcome = 'escaped';
   } else if (id === 'end') {
-    const { harm, loss, flood, danger, wave, chain, drag, save, escortLoss } = incoming(ship);
+    const { harm, loss, flood, danger, wave, chain, drag, growth, toll, save, escortLoss } = incoming(ship);
     ship.hull -= loss;
     const faults = [];
+    if (toll) faults.push('Bell −'+toll);
+    if (growth) {b.hp+=growth;faults.push('Vines heal foe +'+growth);}
     if (escortLoss) {
       ship.convoy.hp-=escortLoss;
       faults.push(ship.convoy.hp?'Tender −'+escortLoss:'Tender lost');
@@ -355,6 +363,8 @@ function resolveOrder(ship,order,noisePreview) {
       b.fire=Math.max(b.fire,colours(ship,3));
     }
     if (id === 'left' || id === 'right') {
+      const cover=shiftCover(ship,id);
+      if (cover) {b.guard+=cover;report.text+=' · Reef cover +'+cover;}
       if (fitted(ship,'spring') && !b.shifted) b.guard++;
       if (!b.shifted && prowRank(ship,4)) ship.hull=Math.min(maxHull(ship),ship.hull+prowRank(ship,4));
       b.shifted = true;
@@ -426,6 +436,7 @@ function resolveOrder(ship,order,noisePreview) {
       if (order.hit) {
         b.hp = Math.max(0, b.hp - order.hit);
         report.text += ' · ' + order.hit + ' damage';
+        regionalHit(ship,order,report);
         if (order.shatters) {
           b.shattered=true;
           report.text+=' · Armour broken';

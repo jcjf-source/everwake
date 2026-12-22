@@ -47,7 +47,7 @@ function fight(profile,sea,boss,i) {
   const start=s.hull;
   const row=SEAS[sea];
   const kind=sea===6?'leviathan':boss?row.guardian:row.foes[i%row.foes.length];
-  engageFleet(s,kind,1011+i*3131,sea,boss);
+  engageFleet(s,kind,1011+i*3131,sea,boss,sea);
   let win=false,rounds=0,damage=0;
   for(;s.battle && rounds<30;rounds++) {
     for(const id of watch(s,style)) {

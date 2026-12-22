@@ -16,7 +16,7 @@ import { LANES, lanes, maxHull } from '../systems/naval.js';
 import { intentOf, submerged } from '../systems/navalIntents.js';
 import { lightningAt, seaSkyline, skylineLayout, paintedSea } from './seaSkyline.js';
 import { hexDistance } from '../world/hex.js';
-import { regionOf } from '../data/archipelago.js';
+import { waterAt } from '../world/seaRegions.js';
 
 const { sin, cos, PI } = Math;
 const cap = x => Math.max(0,Math.min(1,x));
@@ -68,16 +68,12 @@ export function voyageView(water, art, s, world) {
       const distance=world.distanceFromShore(here);
       coastTarget=1-Math.sqrt(cap((distance-1)/16));
       inshore??=coastTarget;
-      let closest=Infinity;
-      for (const island of world.islands) {
-        const distance=hexDistance(here,island.centre);
-        if (distance<closest) {coast=regionOf(island.id);closest=distance;}
-      }
+      coast=waterAt(world,s,here);
       const depth=hexDistance(here,{q:0,r:0});
       approach=cap((66-depth)/52);
       if (depth<17) coast=6;
     }
-    const region=sight?.sea??(b?.kind==='leviathan' || b?.breach?6:coast);
+    const region=sight?.sea??(b?.kind==='leviathan' || b?.breach?6:b?.sea??coast);
     const dark = b?.breach ? 1 : sheltered(world,s,s.at) ? 0 : s.wake >= 70 ? .79 : s.wake >= 34 ? .36 : 0;
     const storm = s.storm ? 1 : dark;
     if (inshore!=null) inshore+=(coastTarget-inshore)*(reduce?1:1-Math.exp(-dt*.0024));

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { startReachPreview } from '../serve.mjs';
 import { startSession, VIEWPORTS } from './cdp.mjs';
 import { launchFixture, issueOrder } from '../sim/shoreFixtures.mjs';
+import { SEA_RULES } from '../../src/data/seaRules.js';
+import { TIERS } from '../../src/data/hulls.js';
 import { serializeGame } from '../../src/systems/persistence.js';
 
 
@@ -52,8 +54,8 @@ try {
   await s.setViewport(VIEWPORTS[0]);
   await s.send('Page.navigate',{url});
   await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')");
-  for(const chain of [1,4,6,2]) {
-    const phone=chain===6,flat=chain===2;
+  for(const chain of [1,4,6,3,5,2]) {
+    const phone=[3,5,6].includes(chain),flat=chain===2;
     const view=phone?{...VIEWPORTS[2],w:320,h:640,dpr:1}:VIEWPORTS[0];
     if(flat) await s.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
     await s.setViewport(view);
@@ -69,10 +71,22 @@ try {
       };
     })()`);
     const before=await saved();
+    assert.equal(before.battle.sea,chain-1);
+    const rule=SEA_RULES[chain-1];
+    assert.ok((await s.ev("document.querySelector('.sea-law').textContent")).includes(rule.name));
+    assert.ok(await s.ev(`(()=>{
+      const dialog=document.querySelector('#voyage'), status=dialog.querySelector('.sea-law');
+      const box=status.getBoundingClientRect();
+      return dialog.scrollWidth<=dialog.clientWidth+1 && box.left>=0 && box.right<=innerWidth+1 &&
+        box.height>0 && box.top>=0 && box.bottom<=innerHeight+1;
+    })()`),'Unreadable sea condition for '+rule.name);
+    await shot(chain+'-battle');
     await tap('#voyage [data-order=spear]',phone);
     await wait("!!document.querySelector('#voyage[data-page=sever] .reach-dawn canvas')?.clientWidth");
     const after=await saved();
     assert.equal(after.chains,chain);
+    const tier=TIERS.find(t=>t.chains===chain);
+    if(tier) assert.ok((await s.ev("document.querySelector('.dawn-story').textContent")).includes(tier.label));
     assert.ok(!after.battle && !after.finished);
     assert.equal(after.bank,before.bank+35+(chain-1)*20);
     assert.equal(await s.ev("!!document.querySelector('.reach-dawn canvas').getContext('2d')"),flat);
