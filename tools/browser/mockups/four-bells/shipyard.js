@@ -1,3 +1,4 @@
+import { gearSummary } from './outfit.js';
 import { library } from './library.js';
 import { pickHull, sizeOf } from './loadouts.js';
 import { DEEDS, known } from './rewards.js';
@@ -17,7 +18,7 @@ const berth=h=>`<button data-hull="${h.id}" title="${HULL_TRAITS[h.id]}">
   ${portrait(h.id)}<strong>${h.name}</strong><span>${h.role}</span></button>`;
 const selected=(button,active)=>button.setAttribute('aria-pressed',String(active));
 
-export function shipyard(open,close,{setup,rig,stop,depart,log,trial=false,restart=false,arriving=false,browse=false,notice=''}) {
+export function shipyard(open,close,{setup,rig,stop,depart,log,trial=false,restart=false,arriving=false,browse=false,outfit=false,notice=''}) {
   const route=!restart && stop?{...stop.setup}:firstLeg();
   const {sea,hullId,approach}=route;
   const test=setup.sea!=null && !setup.voyage?{...setup}:{sea,hullId,approach,voyage:false};
@@ -44,6 +45,7 @@ export function shipyard(open,close,{setup,rig,stop,depart,log,trial=false,resta
         <div class="brief shipBrief" aria-live="polite">
           <div><b id="chosenShip"></b><span id="shipFigures"></span></div>
           <p id="trait"></p>
+          <button id="chooseGear" title="Inspect hull, change equipment and preview the opening hand"></button>
           <button id="aboardSpecial"></button>
         </div>
       </div>
@@ -97,6 +99,7 @@ export function shipyard(open,close,{setup,rig,stop,depart,log,trial=false,resta
     const hands=crewFor({...pick,round:1}).length;
     get('shipFigures').textContent=ship.health+' hull · '+hands+' crew'+(approach==='quiet'?' on turn 1':'');
     get('trait').textContent=HULL_TRAITS[hullId];
+    get('chooseGear').innerHTML=gearSummary(pick,kit);
     const special=[pick.signature,pick.legend].filter(Boolean).map(id=>kit[id].name);
     get('aboardSpecial').textContent=special.length?'Specials · '+special.join(' + ')+' ›':'Choose a signature ›';
     get('challenge').hidden=!voyage;
@@ -146,11 +149,12 @@ export function shipyard(open,close,{setup,rig,stop,depart,log,trial=false,resta
     Object.assign(draft(),fit,{[id]:!fit[id]});
     show();
   };
-  const edit=tab=>library(pick,rigFor(),log,draft=>{Object.assign(pick,draft);show();},tab);
-  get('extras').onclick=()=>edit('ready');
+  const edit=tab=>library(pick,draft(),log,draft=>{Object.assign(pick,draft);show();},tab);
+  get('chooseGear').onclick=()=>edit('gear');
+  get('extras').onclick=()=>edit('gear');
   get('aboardSpecial').onclick=()=>edit('signature');
   get('cancel').onclick=close;
   get('depart').onclick=()=>{close();depart(pick,rigFor());};
   show();
-  if(browse) edit('any');
+  if(browse || outfit) edit(outfit?'gear':'any');
 }

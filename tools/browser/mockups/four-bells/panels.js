@@ -127,22 +127,37 @@ export function sheets(actions) {
   function prize(p,award,log) {
     const last=finalSea(p.state),sea=p.state.sea;
     const choices=award?.options??SPOILS;
+    const choose=award && !last;
     const prompt=last?'Pick one design for future voyages.':
       'Pick one card for your deck and your next opening hand.';
     const next=award?last?'':SEAS[sea+1].name+' · '+RIVALS[sea+1].hp+' enemy hull.':
       'Your next opponent has '+(p.state.maxFoe+6)+' hull.';
     const gifts=award?.gifts.map(id=>p.kit[id].name).join(' · ');
     open(last?'The Admiral’s spoils':'Choose a prize',`
-      <p>${prompt} ${next}</p>
+      ${choose?'<div class="prizeMode" role="group" aria-label="How to take a prize"><button id="bringPrize" aria-pressed="true">Bring aboard</button><button id="learnPrize" aria-pressed="false">Learn only</button></div>':''}
+      <p><span id="prizePrompt">${prompt}</span> ${next}</p>
       ${gifts?`<p class="gifts">Also earned · ${gifts}</p>`:''}
       <div class="prizes">${choices.map(id=>`<button data-prize="${id}">
         ${face(id,p.kit)}
-        <strong>Take ${p.kit[id].name}${award?`<small>${RARITY[p.kit[id].rarity]} · ${known(log,id)?'Known':'New'}</small>`:''}</strong>
+        <strong><span>${last?'Learn':'Take'}</span> ${p.kit[id].name}${award?`<small>${RARITY[p.kit[id].rarity]} · ${known(log,id)?'Known':'New'}</small>`:''}</strong>
         </button>`).join('')}</div>
       ${award?'<p class="rewardHint">Learn your pick for future voyages. You keep earned signatures and legends even if you skip.</p>':''}`,
       '<button id="decline">'+(last?'Skip and finish':'Skip and sail on')+'</button>');
     modal.classList.add('gallery');
-    for(const b of page.querySelectorAll('[data-prize]')) b.onclick=()=>{close();actions.advance(b.dataset.prize);};
+    const prizes=page.querySelectorAll('[data-prize]');
+    let bring=true;
+    if(choose) {
+      function setMode(take) {
+        bring=take;
+        get('bringPrize').setAttribute('aria-pressed',String(take));
+        get('learnPrize').setAttribute('aria-pressed',String(!take));
+        get('prizePrompt').textContent=take?prompt:'Learn one design and leave your current deck unchanged.';
+        for(const b of prizes) b.querySelector('strong span').textContent=take?'Take':'Learn';
+      }
+      get('bringPrize').onclick=()=>setMode(true);
+      get('learnPrize').onclick=()=>setMode(false);
+    }
+    for(const b of prizes) b.onclick=()=>{close();actions.advance(b.dataset.prize,bring);};
     get('decline').onclick=()=>{close();actions.advance(null);};
   }
   function homecoming({award,card,log,notice,pass}) {

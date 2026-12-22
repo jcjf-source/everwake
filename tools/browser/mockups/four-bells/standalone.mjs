@@ -8,8 +8,11 @@ const dir=dirname(fileURLToPath(import.meta.url));
 export const output=resolve(dir,'../../../../shots/Drowned-Reach-Four-Bells.html');
 
 export function build() {
-  const css=readFileSync(resolve(dir,'library.css'),'utf8');
-  const html=standalone(dir,'deck.css').replace('<link rel="stylesheet" href="library.css">',()=>'<style>'+css+'</style>');
+  let html=standalone(dir,'deck.css');
+  for(const file of ['library.css','outfit.css']) {
+    const css=readFileSync(resolve(dir,file),'utf8');
+    html=html.replace('<link rel="stylesheet" href="'+file+'">',()=>'<style>'+css+'</style>');
+  }
   mkdirSync(dirname(output),{recursive:true});
   writeFileSync(output,html);
   return output;

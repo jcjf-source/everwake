@@ -3,14 +3,16 @@ import { ALL, ABOARD, INDEX, legendary, regular, signatureFor } from './catalogu
 import { commands } from './cards.js';
 import { RARITY, SCHOOL } from './patterns.js';
 import { known, requirement, saveLog } from './rewards.js';
-import { sourceFor } from './equipment.js';
-import { kitCards, savedOrders, PRESETS, baseCards, canUse, equip, favourite, missingFor, useBuild, sizeOf, trophies } from './loadouts.js';
+import { outfitPanel, sourceList } from './outfit.js';
+import { sourceFor, choices, equipment, changeGear } from './equipment.js';
+import { fitRig } from './voyage.js';
+import { cycleHull, kitCards, savedOrders, PRESETS, baseCards, canUse, equip, favourite, missingFor, useBuild, sizeOf, trophies } from './loadouts.js';
 import { countKnown, logbook } from './logbook.js';
 import { face } from './hand.js';
 import { art } from './art.js';
 
 const options=values=>Object.entries(values).map(([key,label])=>`<option value="${key}">${label}</option>`).join('');
-const filters={ready:'Can equip',any:'All cards',aboard:'In deck',missing:'To learn'};
+const filters={ready:'Can equip',orders:'Orders',any:'All cards',aboard:'In deck',missing:'To learn'};
 const slotTypes={signature:'Signature',legend:'Legendary'};
 const PAGE=6;
 const numbered=i=>String(i+1).padStart(2,'0');
@@ -18,12 +20,14 @@ const numbered=i=>String(i+1).padStart(2,'0');
 // Edits live in a draft until the player returns to the shipyard. The
 // harbour itself remains a second draft until Set sail is pressed.
 export function library(setup,rig,log,save,tab='ready') {
-  const kit=commands(rig,setup);
-  const hull=HULLS[setup.hullId];
+  const startGear=tab==='gear';
+  if(startGear) tab='orders';
+  let hull=HULLS[setup.hullId],kit=commands(fitRig(setup,rig),setup);
+  const signatures=new Map();
   const box=document.createElement('dialog');
   box.id='library';
   box.setAttribute('aria-labelledby','libraryTitle');
-  const saved=()=>log.favourites[setup.hullId];
+  const saved=()=>log.favourites[draft.hullId];
   const presets=()=>[...PRESETS,...savedOrders(saved()).map(build=>({...build,
     text:'Your saved '+hull.name+' gear, orders and special cards.'}))];
   const extra=trophies(setup);
@@ -32,11 +36,16 @@ export function library(setup,rig,log,save,tab='ready') {
   const fit=id=>canUse(draft,log,id);
   box.innerHTML=`
     <div class="dialog-top">
-      <div><small>${hull.name} · ${setup.voyage?'Voyage':'Sea trials'}</small>
+      <div><small id="fitShip"></small>
         <h2 id="libraryTitle">Captain’s deck</h2></div>
+      <div class="benchTabs" role="group" aria-label="Edit deck">
+        <button id="shipTab">${art('sail')} Ship &amp; gear</button>
+        <button id="ordersTab">${art('sailor')} Orders</button>
+      </div>
       <button id="openLog" class="collection" title="Captain’s log, challenges and collection backup"><b id="learned"></b> · Log ›</button>
       <button id="exitLibrary" aria-label="Discard deck changes">${art('close')}</button>
     </div>
+    <div id="outfit" hidden></div>
     <div class="workbench">
       <section class="manifest">
         <h3>Your deck <span id="deckSize"></span></h3>
@@ -46,6 +55,8 @@ export function library(setup,rig,log,save,tab='ready') {
           <button id="saveBuild" title="Save one favourite deck for ${hull.name}">Save</button>
         </div>
         <p id="buildRule"></p>
+        <div id="sourceList"></div>
+        <h4 id="orderLabel">Your six orders</h4>
         <div id="baseList" aria-label="Choose a slot to change"></div>
         <div id="specials"></div>
         ${extra.length?`<p id="trophies"><b>Prizes</b> ${extra.map(id=>kit[id].name).join(' · ')}</p>`:''}
@@ -82,11 +93,19 @@ export function library(setup,rig,log,save,tab='ready') {
     </div>`;
 
   const message=text=>{get('deckFeedback').textContent=text;};
+  function refreshShip() {
+    hull=HULLS[draft.hullId];
+    kit=commands(fitRig(draft,rig),draft);
+    get('fitShip').textContent=hull.name+' · '+(setup.voyage?'Voyage':'Sea trials');
+    get('saveBuild').title='Save one favourite deck for '+hull.name;
+    get('preset').selectedIndex=-1;
+    refreshPresets();
+  }
   function refreshPresets() {
     const select=get('preset');
     const before=select.selectedIndex;
     select.innerHTML=options(presets().map(p=>p.name));
-    select.selectedIndex=before<0?(saved()?PRESETS.length:0):before;
+    select.selectedIndex=before<0 || before>=select.options.length?(saved()?PRESETS.length:0):before;
     get('learned').textContent=countKnown(log)+' / '+ALL.length;
   }
   function previewBuild() {
@@ -100,6 +119,7 @@ export function library(setup,rig,log,save,tab='ready') {
     const ids=baseCards(draft);
     get('deckSize').textContent=sizeOf(draft)+' cards';
     get('useDeck').textContent='Use deck · '+sizeOf(draft);
+    get('sourceList').innerHTML=sourceList(draft);
     get('baseList').innerHTML=ids.map((id,i)=>`<button data-base="${i}" aria-pressed="${slot===i && regular(pick)}">
       <span>${numbered(i)}</span>${art(kit[id].icon)}<b>${kit[id].name}</b><em>${kit[id].cost}</em></button>`).join('');
     get('replaceSlot').innerHTML=options(ids.map((id,i)=>numbered(i)+' · '+kit[id].name));
@@ -130,7 +150,7 @@ export function library(setup,rig,log,save,tab='ready') {
     get('designTitle').textContent=card.name;
     get('properties').textContent=props.join(' · ');
     const lock=setup.voyage && !known(log,pick);
-    const other=special==='signature' && setup.hullId!==card.hullId;
+    const other=special==='signature' && draft.hullId!==card.hullId;
     const rule=other && !setup.voyage?'Choose '+HULLS[card.hullId].name+' to equip this card.':!ready?requirement(log,pick):special==='signature'?
       'Choose one signature for this ship. It starts in hand.':special==='legend'?
       'One legendary slot. Play it once per duel.':full?'Two copies already fitted.':
@@ -144,7 +164,15 @@ export function library(setup,rig,log,save,tab='ready') {
       active?'Remove '+slotTypes[special].toLowerCase():'Equip '+slotTypes[special].toLowerCase():
       active?'In slot '+(slot+1):full?'Both fitted':'Replace '+kit[target].name;
     const part=sourceFor(card);
-    if(part) button.textContent=kitCards(draft).includes(pick)?'Supplied':part.name+' only';
+    if(part) {
+      const on=equipment(draft).includes(part);
+      const mate=part.cards.find(c=>c.id!==pick);
+      button.disabled=!on && part.type==='hull';
+      button.textContent=on?'View ship & gear':part.type==='hull'?'Other ship':'Fit '+part.name;
+      get('useRule').textContent=(part.type==='hull'?part.name+' only. ':part.name+'. ')+
+        'Paired with '+mate.name+'. '+(on?'These two cards come with your '+part.type+'.':
+        part.type==='hull'?'Select this hull in Fleet.':'Fitting this pair replaces both '+part.type+' cards.');
+    }
     button.classList.toggle('equipped',!!special && active);
     for(const b of box.querySelectorAll('[data-design]')) b.setAttribute('aria-pressed',String(b.dataset.design===pick));
     for(const b of box.querySelectorAll('[data-base]')) b.setAttribute('aria-pressed',String(regular(pick) && +b.dataset.base===slot));
@@ -158,14 +186,15 @@ export function library(setup,rig,log,save,tab='ready') {
     const choices=ALL.filter(({id})=>{
       const c=kit[id];
       if(school!=='any' && school!==c.school) return false;
-      if(rarity==='ready' && !fit(id) || rarity==='aboard' && !slots.includes(id) ||
+      if(rarity==='orders' && (!regular(id) || !fit(id)) ||
+         rarity==='ready' && !fit(id) || rarity==='aboard' && !slots.includes(id) ||
          rarity==='missing' && known(log,id) || RARITY[rarity] && rarity!==c.rarity) return false;
       const ship=c.rarity==='signature'?HULLS[c.hullId].name:sourceFor(c)?.name??'';
       return [c.name,c.text,c.effect,c.suit,ship,RARITY[c.rarity],SCHOOL[c.school]].join(' ').toLowerCase().includes(query);
     });
     // Lead with this ship's signatures and the single-use cards so a new
     // captain can try a build on page one. Keep other ships together.
-    const priority=c=>signatureFor(c.id,setup.hullId)?0:legendary(c.id)?1:
+    const priority=c=>signatureFor(c.id,draft.hullId)?0:legendary(c.id)?1:
       c.rarity==='signature'?3:c.rarity==='ship'?4:2;
     choices.sort((a,b)=>priority(a)-priority(b));
     const found=choices.findIndex(c=>c.id===pick);
@@ -198,7 +227,74 @@ export function library(setup,rig,log,save,tab='ready') {
     manifest();
     previewBuild();
     gallery(true);
+    if(!get('outfit').hidden) get('outfit').innerHTML=outfitPanel(draft,kit);
   }
+  function togglePanel(gear,scrollTo) {
+    get('outfit').hidden=!gear;
+    box.querySelector('.workbench').hidden=gear;
+    get('shipTab').setAttribute('aria-pressed',String(gear));
+    get('ordersTab').setAttribute('aria-pressed',String(!gear));
+    if(gear) {
+      get('outfit').innerHTML=outfitPanel(draft,kit);
+      if(scrollTo) get('mount-'+scrollTo).scrollIntoView({block:'nearest'});
+    }
+  }
+  function setPart(part) {
+    const old=equipment(draft).find(p=>p.type===part.type);
+    const next=changeGear(draft,part.type,part.id);
+    if(!next || old===part) return;
+    draft=next;
+    render();
+    message('Fitted '+part.name+' in place of '+old.name+'. Both cards changed.');
+  }
+  get('shipTab').onclick=()=>togglePanel(true);
+  get('ordersTab').onclick=()=>togglePanel(false);
+  get('sourceList').onclick=e=>{
+    const mount=e.target.closest('[data-mount]')?.dataset.mount;
+    if(mount) togglePanel(true,mount);
+  };
+  get('outfit').onclick=e=>{
+    const b=e.target.closest('button');
+    if(!b) return;
+    const {weapon,fitting,lead,inspect,step}=b.dataset;
+    if(step) {
+      signatures.set(draft.hullId,draft.signature);
+      draft=cycleHull(draft,Number(step));
+      if(signatures.has(draft.hullId)) draft.signature=signatures.get(draft.hullId);
+      refreshShip();
+      pick=draft.signature??baseCards(draft)[0];
+      get('query').value='';
+      get('school').value='any';
+      get('rarity').value='ready';
+      view=0;
+      render();
+      message(hull.name+' · '+equipment(draft)[0].style);
+      get('outfit').querySelector('[data-step="'+step+'"]').focus({preventScroll:true});
+      return;
+    }
+    if(inspect || b.id==='chooseOrders') {
+      pick=inspect??baseCards(draft)[0];
+      if(!inspect) slot=0;
+      togglePanel(false);
+      get('replaceSlot').selectedIndex=slot;
+      filter(inspect?'aboard':'orders');
+      get('cardGrid').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+      return;
+    }
+    if(weapon || fitting) {
+      const type=weapon?'weapon':'fitting';
+      setPart(choices(type).find(p=>p.id===b.dataset[type]));
+    } else if(lead) {
+      draft={...draft,lead};
+      render();
+      message(lead==='orders'?'Your chosen orders lead after any prizes and special cards.':
+        'Your ship leads after any prizes and special cards.');
+    }
+    // Keep keyboard focus on the control after refreshing both cards.
+    get('outfit').querySelector(weapon?'[data-weapon="'+weapon+'"]':
+      fitting?'[data-fitting="'+fitting+'"]':'[data-lead="'+lead+'"]')?.focus({preventScroll:true});
+  };
+
   get('cardGrid').onclick=e=>{
     if(e.target.closest('#resetFilter')) {filter('any');return;}
     const b=e.target.closest('[data-design]');
@@ -233,6 +329,7 @@ export function library(setup,rig,log,save,tab='ready') {
   get('openLog').onclick=()=>logbook(log,kit,(rarity,query)=>{
     refreshPresets();
     if(query) {
+      togglePanel(false);
       get('query').value=query;
       get('school').value='any';
       get('rarity').value=rarity;
@@ -241,7 +338,7 @@ export function library(setup,rig,log,save,tab='ready') {
     render();
   });
   get('saveBuild').onclick=()=>{
-    log.favourites[setup.hullId]=favourite(draft);
+    log.favourites[draft.hullId]=favourite(draft);
     const stored=saveLog(log);
     refreshPresets();
     get('preset').selectedIndex=PRESETS.length;
@@ -261,6 +358,12 @@ export function library(setup,rig,log,save,tab='ready') {
       'Saved deck fitted. Your voyage prizes stay aboard.');
   };
   get('equipCard').onclick=()=>{
+    const part=sourceFor(kit[pick]);
+    if(part) {
+      if(!equipment(draft).includes(part)) setPart(part);
+      togglePanel(true,part.type);
+      return;
+    }
     const next=equip(draft,log,pick,slot);
     if(!next) return;
     const removed=pick===draft.signature || pick===draft.legend;
@@ -272,20 +375,24 @@ export function library(setup,rig,log,save,tab='ready') {
   };
   get('undoDeck').onclick=()=>{
     draft=setup;
+    signatures.clear();
+    refreshShip();
     slot=0;
     pick=setup.signature??baseCards(draft)[0];
     manifest();
     filter(tab);
+    if(!get('outfit').hidden) togglePanel(true);
     message('Restored your deck.');
   };
   get('exitLibrary').onclick=()=>box.close();
   get('useDeck').onclick=()=>{save(draft);box.close();};
   box.addEventListener('close',()=>box.remove(),{once:true});
-  refreshPresets();
+  refreshShip();
   get('rarity').value=tab;
   message(setup.voyage?'Win duels to learn new designs.':'All cards unlocked for testing. Signature cards require their ship.');
   render();
+  togglePanel(startGear);
   document.body.append(box);
   box.showModal();
-  if(get('useBuild').disabled && !get('buildRule').offsetHeight) message(get('buildRule').textContent);
+  if(!startGear && get('useBuild').disabled && !get('buildRule').offsetHeight) message(get('buildRule').textContent);
 }

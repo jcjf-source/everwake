@@ -1,3 +1,4 @@
+import { HULLS, tierOf } from '../../../../src/data/hulls.js';
 import { INDEX, legendary, regular, isPrize, signatureFor, validBase, ORDER_SLOTS } from './catalogue.js';
 import { SIGNATURES } from './specialCards.js';
 import { SIZE, kind } from './deck.js';
@@ -46,6 +47,13 @@ export const trophies=s=>(s.cards??CAPTAIN).slice(CORE).map(kind);
 export const ordinary=cards=>cards.filter(k=>regular(kind(k)));
 export const kitCards=s=>equipment(s).flatMap(part=>part.cards.map(c=>c.id));
 export const sizeOf=s=>(s.cards??CAPTAIN).length+kitCards(s).length+Number(!!s.signature)+Number(!!s.legend);
+
+export const eligibleHulls=s=>HULLS.filter(h=>!s.voyage || tierOf(h.id).chains<=s.sea);
+export function cycleHull(s,step) {
+  const berths=eligibleHulls(s);
+  const i=berths.findIndex(h=>h.id===s.hullId);
+  return pickHull(s,berths[(i+step+berths.length)%berths.length].id);
+}
 
 export function pickHull(s,hullId) {
   const signature=signatureFor(s.signature,hullId)?s.signature:

@@ -415,6 +415,8 @@ try {
   await checkLibrary();
   await checkBackup();
   await checkLinks();
+  await checkGear();
+  await checkLearnOnly();
   const errors=s.logs.filter(msg=>/^(EXC |error |LOG error)/.test(msg));
   assert.deepEqual(errors.map(x=>x.slice(0,340)),[]);
   console.log('Keyboard, defeat, restart, touch, ship cards and compact through desktop layouts passed.',offline?'Offline.':'Dev server.',flat?'Chart.':'WebGL.');
@@ -555,10 +557,11 @@ async function checkLibrary() {
   const disabled=name=>ev(id(name)+'.disabled');
   await tap('#fleet');
   await tap('#extras');
+  await tap('#ordersTab');
   await field('rarity','any');
-  assert.equal(await text('range'),'1–6 of 96');
+  assert.equal(await text('range'),'1–6 of 122');
   await tap('#nextPage');
-  assert.equal(await text('range'),'7–12 of 96');
+  assert.equal(await text('range'),'7–12 of 122');
   await tap('#previousPage');
   await find('Black moon');
   assert.equal(await disabled('equipCard'),false);
@@ -581,10 +584,14 @@ async function checkLibrary() {
   assert.match(await text('extras'),/13/);
   await tap('#trials');
   await tap('#extras');
+  await tap('#ordersTab');
   await field('preset','4','change');
   await tap('#useBuild');
   assert.match(await text('deckFeedback'),/Chain fire/);
   await tap('#undoDeck');
+  await tap('#shipTab');
+  await tap('[data-lead="orders"]');
+  await tap('#ordersTab');
   await field('rarity','legendary');
   await screen(390,844,true);
   await tap('#nextPage');
@@ -596,7 +603,7 @@ async function checkLibrary() {
   await tap('#equipCard');
   await field('rarity','ready');
   await find('Relief watch');
-  await field('replaceSlot','1','change');
+  await field('replaceSlot','0','change');
   await tap('#equipCard');
   assert.match(await text('deckFeedback'),/replaces Hook left/);
   await tap('#saveBuild');
@@ -605,7 +612,7 @@ async function checkLibrary() {
   await closed();
   assert.match(await text('extras'),/14/);
   await tap('#depart');
-  const draw=['wisp','keelhaul','pump','relief','guns'];
+  const draw=['wisp','keelhaul','relief','pump','guns'];
   assert.deepEqual(await hand(),draw);
   await screen(1366,810);
   await tap(face('relief'));
@@ -640,6 +647,7 @@ async function checkBackup() {
     await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:folder});
     await tap('#fleet');
     await tap('#extras');
+    await tap('#ordersTab');
     assert.equal(await ev(id('preset')+'.selectedOptions[0].textContent'),'Saved deck');
     await tap('#openLog');
     const before=await text('cardProgress');
@@ -653,13 +661,14 @@ async function checkBackup() {
     await tap('#useBuild');
     await tap('#useDeck');
     await tap('#depart');
-    assert.deepEqual(await hand(),['wisp','keelhaul','pump','relief','guns']);
+    assert.deepEqual(await hand(),['wisp','keelhaul','relief','pump','guns']);
 
     await ev("localStorage.removeItem('everwake.fourBells.collection.1')");
     await enter();
     await tap('#fleet');
     await tap('#extras');
-    assert.equal(await text('learned'),'40 / 96');
+    await tap('#ordersTab');
+    assert.equal(await text('learned'),'66 / 122');
     await tap('#openLog');
     await send('Page.setInterceptFileChooserDialog',{enabled:true});
     await tap('#readLog');
@@ -673,6 +682,7 @@ async function checkBackup() {
     await tap('#exitLibrary');
     await wait('!document.getElementById("library")');
     await tap('#extras');
+    await tap('#ordersTab');
     assert.equal(await ev(id('preset')+'.selectedOptions[0].textContent'),'Saved deck');
     assert.ok(await ev(id('useBuild')+'.disabled'));
     assert.match(await text('buildRule'),/Keelhaul/);
@@ -685,7 +695,7 @@ async function checkBackup() {
 
 async function checkLinks() {
   await enter('#cards');
-  assert.equal(await text('range'),'1–6 of 96');
+  assert.equal(await text('range'),'1–6 of 122');
   assert.ok(await ev('document.getElementById("library").open'));
   await enter('#chain');
   assert.equal(await text('commandName'),'Reef Cutter');
@@ -697,4 +707,83 @@ async function checkLinks() {
   await tap('#commit');
   assert.match(await text('resultLine'),/Victory/);
   console.log('Direct links to the collection and guided Chain fire duel passed.');
+}
+
+// Toggle sources using the actual buttons. The five cards shown in the
+// shipyard must be the same physical cards dealt after confirmation.
+async function checkGear() {
+  const next='[data-step="1"]',previous='[data-step="-1"]';
+  const aboard=()=>ev('[...document.querySelectorAll("#mounts [data-inspect]")].map(b=>b.dataset.inspect)');
+  const preview=()=>ev('[...document.querySelectorAll("#openingList [data-inspect]")].map(b=>b.dataset.inspect)');
+  await screen(1366,810);
+  await enter('#gear');
+  const seen=new Set();
+  for(let i=0;i<7;i++) {
+    assert.equal((await aboard()).length,6);
+    seen.add((await preview()).join('/'));
+    await tap(next);
+  }
+  assert.equal(seen.size,7);
+  const skiff=await aboard();
+  assert.deepEqual(skiff,['veilTurn','bullseye','steelBolt','netBolt','haul','freshWatch']);
+  await tap('[data-weapon="cannon"]');
+  await tap('[data-fitting="sails"]');
+  assert.deepEqual(await aboard(),['veilTurn','bullseye','roundShot','heatedShot','backwind','redTack']);
+  await tap('#undoDeck');
+  assert.deepEqual(await aboard(),skiff);
+  await screen(320,568,true);
+  await tap(next);
+  await tap(previous);
+  assert.deepEqual(await aboard(),skiff);
+  assert.ok(await ev('document.getElementById("outfit").scrollWidth<=document.getElementById("outfit").clientWidth'));
+  await tap('[data-weapon="swivels"]');
+  await tap('[data-fitting="locker"]');
+  await tap('#chooseOrders');
+  await ev('document.getElementById("rarity").value="hull";document.getElementById("rarity").dispatchEvent(new Event("input"))');
+  await tap('[data-design="veilTurn"]');
+  assert.match(await text('useRule'),/Deadeye/);
+  assert.ok(await ev(id('replaceSlot')+'.hidden'));
+  await tap('#equipCard');
+  const five=await preview();
+  assert.deepEqual(five,['wick','veilTurn','grape','bail','port']);
+  await tap('#useDeck');
+  await tap('#depart');
+  assert.deepEqual(await hand(),five);
+  await screen(1366,810);
+  await tap('#deckList');
+  assert.match(await text('catalogue'),/Grapeshot/);
+  assert.doesNotMatch(await text('catalogue'),/Steel bolt/);
+  await tap('#done');
+  await tap('#fleet');
+  await tap('#voyage');
+  await tap('#chooseGear');
+  await tap(next);
+  assert.match(await text('fitShip'),/Reef Cutter/);
+  await tap(next);
+  assert.match(await text('fitShip'),/Lantern Skiff/);
+  await tap('#exitLibrary');
+  await tap('#cancel');
+  assert.deepEqual(await hand(),five);
+  console.log('Seven ship kits, weapon and fitting swaps, locked slots, opening preview and touch controls passed.');
+}
+
+async function checkLearnOnly() {
+  await enter('#voyage');
+  await tap('#depart');
+  for(let i=0;i<18 && await phase()!=='over';i++) {
+    await tap('#example');
+    await tap('#commit');
+  }
+  await tap('#claim');
+  await tap('#learnPrize');
+  assert.match(await text('prizePrompt'),/unchanged/);
+  const prize=await ev('document.querySelector("[data-prize]").dataset.prize');
+  await tap('[data-prize="'+prize+'"]');
+  assert.match(await text('modeNote'),/Deck unchanged/);
+  assert.match(await text('extras'),/13/);
+  assert.ok(await ev(`JSON.parse(localStorage.getItem('everwake.fourBells.collection.1')).learned.includes('${prize}')`));
+  await tap('#depart');
+  assert.ok(!(await hand()).includes(prize));
+  assert.equal(await text('drawCount'),'8');
+  console.log('Learning a local prize without growing the deck passed.');
 }

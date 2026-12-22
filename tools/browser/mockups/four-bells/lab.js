@@ -226,7 +226,7 @@ function tutorial() {
   setup={};
   reset();
 }
-function advance(card) {
+function advance(card,bring=true) {
   if(state.outcome!=='won') return;
   if(state.voyage) {
     const award=victory(log,state,history);
@@ -241,8 +241,9 @@ function advance(card) {
       tutorial();
       menus.homecoming(summary);
     } else {
-      depart(nextLeg(state,card),rig);
-      fleet({arriving:true,notice});
+      const kept=!bring && card?p.kit[card].name+' learned. Deck unchanged. ':'';
+      depart(nextLeg(state,bring?card:null),rig);
+      fleet({arriving:true,notice:kept+notice});
     }
     return;
   }
@@ -446,5 +447,5 @@ reduced.addEventListener('change',redraw);
 new ResizeObserver(redraw).observe(sea);
 plan();
 get('loading').hidden=true;
-if(['#voyage','#trials','#cards'].includes(location.hash))
-  fleet({trial:location.hash!=='#voyage',browse:location.hash==='#cards'});
+if(['#voyage','#trials','#cards','#gear'].includes(location.hash))
+  fleet({trial:location.hash!=='#voyage',browse:location.hash==='#cards',outfit:location.hash==='#gear'});
