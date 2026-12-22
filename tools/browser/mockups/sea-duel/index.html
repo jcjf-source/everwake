@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Take the same ships through three playable Drowned Reach duels. Compare concentric rings, free steering and tide gates by plotting a turn and choosing the instant of fire.">
+  <title>Everwake — Drowned Reach · Sailing duels</title>
+  <link rel="icon" href="../../../../favicon.svg">
+  <link rel="stylesheet" href="helm.css">
+</head>
+<body>
+<main id="lab">
+  <header>
+    <div class="brand"><i data-icon="seal"></i><div><span>Drowned Reach</span><small>Naval mockups</small></div></div>
+    <nav aria-label="Combat mockup">
+      <button data-mode="rings"><b>I</b> Rings</button>
+      <button data-mode="helm"><b>II</b> Free helm</button>
+      <button data-mode="gates"><b>III</b> Tide gates</button>
+    </nav>
+    <div class="tools">
+      <button id="help" aria-label="How to play" title="How to play"><i data-icon="book"></i><span>Guide</span></button>
+      <button id="reset" aria-label="Reset this duel" title="Reset this duel"><i data-icon="reset"></i></button>
+    </div>
+  </header>
+  <section id="field" aria-label="Plot the next course">
+    <canvas id="water" aria-label="Duel at sea. Use the helm below to choose a route."></canvas>
+    <div id="marks"></div>
+    <div id="ships">
+      <div class="stats ours">
+        <div class="portrait"><i data-icon="brig"></i></div>
+        <div class="details">
+          <div class="ship"><h2>Storm Brig</h2><b id="hp"></b></div>
+          <div class="gauge"><span id="hpGauge"></span></div>
+          <div class="sub"><i data-icon="wave"></i><span id="wake"></span></div>
+        </div>
+      </div>
+      <div class="clock"><i data-icon="north"></i><span id="round">Turn 01</span></div>
+      <div class="stats theirs">
+        <div class="portrait"><i data-icon="raider"></i></div>
+        <div class="details">
+          <div class="ship"><h2>Red Corsair</h2><b id="foe"></b></div>
+          <div class="gauge"><span id="foeGauge"></span></div>
+          <div class="sub"><i data-icon="target"></i><span id="threat"></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="vantage" role="group" aria-label="Camera">
+      <button id="above" aria-pressed="true"><i data-icon="over"></i>High view</button>
+      <button id="deck" aria-pressed="false"><i data-icon="wave"></i>Waterline</button>
+    </div>
+    <div class="history">
+      <button id="undo" title="Undo the last turn" aria-label="Undo the last turn" disabled><i data-icon="undo"></i><span>Undo</span></button>
+      <button id="replay" title="Replay the last turn" aria-label="Replay the last turn" disabled><i data-icon="replay"></i><span>Replay</span></button>
+    </div>
+    <div id="hint"></div>
+    <div id="flashes"></div>
+    <div id="finish" hidden>
+      <small id="lastTurn"></small><h2 id="result"></h2><p id="summary"></p>
+      <button id="again">Duel again</button>
+    </div>
+    <div id="loading">Making sail…</div>
+  </section>
+  <section id="orders" aria-label="Orders">
+    <fieldset id="line">
+      <div class="heading"><h3 id="moveTitle">Helm</h3><span id="handling"></span></div>
+      <div id="paths" class="three"><button data-path="0"></button><button data-path="1"></button><button data-path="2"></button></div>
+      <div id="rudder" hidden>
+        <div class="rudder-line"><span>P</span><input id="arc" type="range" min="-117" max="117" step="1" aria-label="Rudder angle"><span>S</span></div>
+        <div class="three"><button data-sail="0">Reef</button><button data-sail="1">Half</button><button data-sail="2">Full</button></div>
+      </div>
+    </fieldset>
+    <fieldset id="battery">
+      <div class="heading"><h3>Orders</h3><span id="orientation"></span></div>
+      <div class="three">
+        <button data-weapon="guns"><i data-icon="cannon"></i><span>Broadside</span></button>
+        <button data-weapon="iron"><i data-icon="harpoon"></i><span>Harpoon</span></button>
+        <button data-weapon="brace"><i data-icon="brace"></i><span>Brace</span></button>
+      </div>
+    </fieldset>
+    <fieldset id="trigger">
+      <div class="heading"><h3><label for="fire">Fire at</label> <b id="percent"></b></h3><button id="align">Line up</button></div>
+      <div id="track"><div id="windows"></div><input id="fire" type="range" min="15" max="95" step="1" aria-label="When to fire along your course" aria-describedby="advice"></div>
+      <div id="advice"></div>
+    </fieldset>
+    <div id="confirm">
+      <div class="summary"><span>Deal <b id="deal"></b></span><span>Take <b id="take"></b></span></div>
+      <button id="go"><i data-icon="wheel"></i><span>Sail &amp; fire</span></button>
+    </div>
+  </section>
+  <section id="progress" hidden aria-live="polite">
+    <div class="heading"><span id="action"></span> <b id="event"></b></div>
+    <div class="gauge"><span id="elapsed"></span></div>
+    <button id="skip">Skip</button>
+  </section>
+  <div id="live" class="sr" role="status"></div>
+</main>
+<dialog id="guide" aria-labelledby="guideTitle">
+  <div class="guide-head"><small>Combat study &nbsp; · &nbsp; Drowned Reach</small>
+    <form method="dialog"><button aria-label="Close guide" autofocus><i data-icon="close"></i></button></form>
+  </div>
+  <h1 id="guideTitle">Take the helm</h1>
+  <p>Both crews move together when you commit. You can take as long as you like to plot. Each mockup keeps its own duel until you reload. Your campaign stays untouched.</p>
+  <div id="lesson"></div>
+  <h3>Read the sea</h3>
+  <p><strong class="gold">Gold</strong> shows your course. The dashed red line shows the corsair’s. The <strong class="red">striped water</strong> is hit at the end of the turn. You can pass through it safely if you finish clear.</p>
+  <p>Drag <b>Fire at</b> to move both outlines to the instant of your shot. <strong class="teal">Turquoise</strong> marks a clear shot. <b>Line up</b> finds the nearest opening. A hit into the stern adds five damage. A shot inside 142 m adds two.</p>
+  <h3>Give one order</h3>
+  <ul>
+    <li><b>Broadside</b> fires from the side for 9 damage within 322 m. Adds 27 Wake even if it misses.</li>
+    <li><b>Harpoon</b> fires ahead for 8 damage within 241 m. Sheds 9 Wake.</li>
+    <li><b>Brace</b> absorbs 9 incoming damage, mends 3 hull and sheds 19 Wake.</li>
+  </ul>
+  <p>At 100 Wake something strikes from below for 9 damage. The sea then settles to 28. Sink the corsair before she returns fire.</p>
+  <form method="dialog"><button class="return">Back to the helm</button></form>
+</dialog>
+<script type="module" src="lab.js"></script>
+</body>
+</html>
