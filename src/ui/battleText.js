@@ -527,6 +527,16 @@ const turnedBase = (battle, e, g) => g.total - (e.intent.answers.guard.on === 'b
  */
 function watchText(battle, e) {
   const a = battle.previewAnswers(e.id);
+  if (e.intent.answers.guard.kind==='wait') {
+    const {strike,guard,still}=e.intent.answers;
+    const answers={
+      strike:a.strike.total+' damage with '+strike.bleed+' Bleed if it gets through',
+      guard:'no hit, open to +'+guard.open+' damage',
+      still:'+'+still.rage+' Rage unless hit for '+still.balk,
+    };
+    return 'answers your last move. A strike draws '+answers.strike+'. Guard last to leave it circling and open to +'+
+      guard.open+' damage. Without either move, it gains '+answers.still+'. Current response · '+answers[a.now];
+  }
   const now = { strike: `now: the hammer, ${a.strike.total} damage`, guard: `now: it turns your guard on you, ${a.guard.total} damage past your block`, still: 'now: it draws breath' }[a.now];
   return [
     'is watching you, and answers the last thing you do this turn',
@@ -543,7 +553,11 @@ function watchText(battle, e) {
 function watchBrief(battle, e, narrow) {
   const a = battle.previewAnswers(e.id);
   const last = narrow ? '' : ' last';
-  const lines = {
+  const lines = e.intent.answers.guard.kind==='wait' ? {
+    strike:'Strike'+last+' · '+a.strike.total,
+    guard:'Guard'+last+' · no hit',
+    still:'Wait · +'+e.intent.answers.still.rage+' Rage',
+  } : {
     strike: `Strike${last}: ${a.strike.total}`,
     guard: a.now === 'guard' ? `Guard${last}: ${a.guard.total}${narrow ? '' : ' past block'}` : `Guard${last}: ${turnedBase(battle, e, a.guard)}${narrow ? '+' : ' + '}block`,
     still: `${narrow ? 'Wait' : 'Neither'}: ${a.still.next?.total ?? 0} next${narrow ? '' : ' turn'}`,

@@ -6,6 +6,7 @@ import { hexDistance, hexKey, hexesInRange, hexRing } from './hex.js';
 import { findPath } from './pathfinding.js';
 import { LEGENDS, revealed, legendId } from '../data/legends.js';
 import { STORIES } from '../data/islandStories.js';
+import { COMPANIES } from '../data/enemies/shoreTypes.js';
 import { squallAt, weatherStep, patrolRange } from './seaWeather.js';
 import { rangeOf } from '../data/shipyard.js';
 
@@ -15,8 +16,24 @@ export const cleared = (s,id) => id==='harbour' || s.sites.includes(id+'.3');
 export const unlocked = (s,id) => regionOf(id)<=s.chains;
 export const near = (a,b) => hexDistance(a,b)<=1;
 
+/** Sentinels teach one half of a captain's pattern at a time. At the
+ * stronghold, a mixed watch can combine those moves in the same turn. */
+export function shoreWatch(id,index,roll) {
+  if (!index) return [];
+  const sea=regionOf(id), port=REGIONS[sea].indexOf(id);
+  const [one,two,chief]=COMPANIES[sea];
+  const lead=port%2?two.id:one.id;
+  const back=port%2?one.id:two.id;
+  const wild=SEAS[sea].land;
+  const beast=wild[roll%wild.length];
+  if (index===1) return [port%3===2 || flagship(id)?back:beast];
+  if (index===2) return [lead];
+  if (flagship(id)) return [chief.id];
+  if (sea===0 || sea===1 && port<3) return [back];
+  return port%3===2?[lead,back]:[back,beast];
+}
+
 function shoreSites(w,p) {
-  const zone = SEAS[regionOf(p.id)];
   const beach = p.landing.land;
   const cells = hexesInRange(p.centre,14).filter(h=>w.tileAt(h)?.island===p.id && w.isWalkable(h));
   const chosen = [beach];
@@ -27,8 +44,7 @@ function shoreSites(w,p) {
     const at = cells.reduce((a,b)=>score(a)>=score(b) ? a : b);
     chosen.push(at);
     const roll = hashInts(w.seedNumber,at.q,at.r,index);
-    const foes = index ? [zone.land[roll%zone.land.length]] : [];
-    if (index===3 && (regionOf(p.id)>=2 || flagship(p.id))) foes.push(zone.land[(roll+2)%zone.land.length]);
+    const foes=shoreWatch(p.id,index,roll);
     return { id:p.id+'.'+index, index, name, at, foes };
   });
 }

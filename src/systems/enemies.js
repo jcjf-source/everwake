@@ -309,7 +309,7 @@ export function restoreEnemies(data, spawns, world) {
     }
     const [id, type, hq, hr, q, r, health, mode] = e;
     if (id < 0 || byId.has(id) || states.has(id) || transient.some((t) => t[0] === id)) return { ok: false, error: `transient enemy ${id} has an id already used` };
-    if (!Object.hasOwn(ENEMY_TYPES, type)) return { ok: false, error: `transient enemy ${id} has unknown type ${type}` };
+    if (typeof type!=='string' || !Object.hasOwn(ENEMY_TYPES, type) || (ENEMY_TYPES[type].shore && !world.shipping)) return { ok: false, error: `transient enemy ${id} has unknown type ${type}` };
     if (!ENEMY_MODES.includes(mode)) return { ok: false, error: `enemy ${id} has unknown mode ${mode}` };
     const home = { q: hq, r: hr };
     if (!world.has(home) || !world.isWalkable(home) || protectedGround(world, home)) return { ok: false, error: `transient enemy ${id} has an impossible home` };

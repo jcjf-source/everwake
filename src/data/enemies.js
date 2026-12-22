@@ -173,31 +173,43 @@ import { COUNTRY_ENEMY_DEFS } from './enemies/countryTypes.js';
 // The definitions (data/enemies/types.js, and the countries' own: data/enemies/countryTypes.js). Their order is the order of ENEMY_TYPE_IDS.
 const defs = [...ENEMY_DEFS, ...COUNTRY_ENEMY_DEFS];
 
-for (const d of defs) {
+function freezeType(d) {
   Object.freeze(d.habitat);
-  for (const step of d.pattern) Object.freeze(step);
-  Object.freeze(d.pattern);
-  for (const ph of d.phases ?? []) {
-    for (const step of ph.pattern) {
+  for (const pattern of [d.pattern,...(d.phases ?? []).map(ph=>ph.pattern)]) {
+    for (const step of pattern) {
       if (step.crack) Object.freeze(step.crack);
       if (step.answers) { Object.values(step.answers).forEach(Object.freeze); Object.freeze(step.answers); }
       Object.freeze(step);
     }
-    Object.freeze(ph.pattern);
-    Object.freeze(ph);
+    Object.freeze(pattern);
   }
+  d.phases?.forEach(Object.freeze);
   if (d.phases) Object.freeze(d.phases);
   if (d.staged) Object.freeze(d.staged);
   if (d.guards) Object.freeze(d.guards);
   if (d.trait) Object.freeze(d.trait);
   freezeLootTable(d.loot);
-  Object.freeze(d);
+  return Object.freeze(d);
 }
 
 /** Enemy archetypes keyed by id. */
-export const ENEMY_TYPES = Object.freeze(Object.fromEntries(defs.map((d) => [d.id, d])));
+export let ENEMY_TYPES = Object.freeze(Object.fromEntries(defs.map((d) => [d.id, freezeType(d)])));
 
-/** Archetype ids in a stable order. */
+/** The campaign module can supply its own encounter-only foes. The first
+ * land keeps its placement list and ordering, even after a round trip. */
+export function supplyShoreEnemies(types) {
+  const catalogue={...ENEMY_TYPES};
+  for (const d of types) {
+    const problems=validateEnemyType(d);
+    if (!d.shore || Object.keys(d.habitat).length || Object.hasOwn(catalogue,d.id) || problems.length) {
+      throw new Error('Invalid island enemy '+d.id+' '+problems.join(', '));
+    }
+    catalogue[d.id]=freezeType(d);
+  }
+  ENEMY_TYPES=Object.freeze(catalogue);
+}
+
+/** First-land archetype ids in placement order. */
 export const ENEMY_TYPE_IDS = Object.freeze(defs.map((d) => d.id));
 
 /** The keepers of the stair's seals (data note `keeper`), in the order they are placed: the nearest keep to the sanctuary first. */

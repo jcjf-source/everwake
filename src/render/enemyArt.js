@@ -20,6 +20,12 @@ import { hexPolygon } from './tiltView.js';
 /** Smallest on-screen hex size at which enemies are drawn at all. */
 export const ENEMY_MIN_SIZE = 4;
 
+// Opt-in encounter art. These come and go with the campaign module,
+// leaving the first land independent of the shoreline models.
+const guests=new Map();
+export const supplyEnemyArt=(key,art)=>guests.set(key,art);
+export const encounterArt=key=>guests.get(key);
+
 /** Body colour per archetype (also the zoomed-out token colour). */
 export const ENEMY_COLOURS = Object.freeze({
   wolf: 'rgb(132,140,146)',
@@ -95,6 +101,7 @@ export function drawEnemies(ctx, view, enemies, { bodies = true, bars = true, ba
     drawIntentRing(ctx, c, s, e.intent, flat);
     if (s < ENEMY_FIGURE_SIZE) drawToken(ctx, c, s, e.type);
     else if (!bodies) { /* the 3D figure stands here */ }
+    else if (guests.has(e.type)) guests.get(e.type).draw(ctx,c,s);
     else if (e.type === 'wolf') drawWolf(ctx, c, s);
     else if (e.type === 'hound') drawHound(ctx, c, s);
     else if (e.type === 'boar') drawBoar(ctx, c, s);
@@ -214,7 +221,7 @@ function drawToken(ctx, c, s, type) {
     ctx.lineTo(c.x - r * 0.8, c.y);
     ctx.closePath();
   }
-  ctx.fillStyle = ENEMY_COLOURS[type];
+  ctx.fillStyle = ENEMY_COLOURS[type] ?? guests.get(type)?.colour ?? '#dcc19c';
   ctx.fill();
   ctx.lineWidth = Math.max(1, s * 0.1);
   ctx.strokeStyle = OUTLINE;

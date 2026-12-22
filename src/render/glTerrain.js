@@ -2220,7 +2220,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const boat=frame.boat;
     if (frame.ocean) fillOcean ??= frame.ocean(scene,U);
     fillOcean?.(frame);
-    U.uTide.value.set(Number(!!boat),boat?.chains??0,Number(!!boat?.released),0);
+    const tide=boat ?? frame.tide;
+    U.uTide.value.set(Number(!!tide),tide?.chains??0,Number(!!tide?.released),0);
     if (frame.boatWake) fillBoatWake ??= createGlBoatWake(scene,U);
     fillBoatWake?.(frame.boatWake,view.size);
     if (boat) {
@@ -2264,7 +2265,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     part(frame.figures ?? [], !!frame.bare);
     if (frame.stage) stair ??= createGlWarden(scene, skies, { motion });
     stair?.fill(frame.stage ?? null, { view, width, height, ground: frame.stageY ?? 0, ratio: renderer.getPixelRatio() });
-    landAir.fill(frame.stage || boat ? null : standsIn(frame), frame, renderer.getPixelRatio());
+    landAir.fill(frame.stage || tide ? null : standsIn(frame), frame, renderer.getPixelRatio());
     const previousTerrain = kept;
     terrain(frame);
     if (frame.stage) shade(stair.box);

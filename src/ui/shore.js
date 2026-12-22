@@ -7,6 +7,9 @@ export { createVoyageClock } from '../systems/voyageTime.js';
 export * as sailing from './sailing.js';
 export { createHelm } from './helm.js';
 import '../render/skiffModel.js'; // (the map's skiff, in place of the carved one)
+import '../render/shoreFigures.js';
+export { islandArena } from '../render/islandArena.js';
+export { showLandingTitle } from './landingTitle.js';
 export * as boatMotion from '../render/boatMotion.js';
 export { createBoatView } from '../render/boatView.js';
 

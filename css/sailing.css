@@ -1,4 +1,22 @@
 /* The Reach reuses the overworld controls and their touch layouts. */
+#battle-wake:has(+ .landing-title) { display:none; }
+.battle-top .landing-title {
+  background:linear-gradient(90deg,#a24d33 0 var(--stage),#201221 var(--stage)) bottom/100% 2px no-repeat,#1b0f1ae8;
+  color:#ffdaac; border:1px solid #885643; font-variant-numeric:tabular-nums;
+  letter-spacing:.02em; white-space:nowrap; padding-block:2px;
+}
+.landing-title span { display:none; }
+@media (orientation:landscape) and (max-height:499px) {
+  .battle-top:has(.landing-title) { padding-right:calc(80px + env(safe-area-inset-right,0px)); }
+  .battle-top .landing-title { margin:0; }
+}
+@media (max-width:500px), (max-height:499px) {
+  .landing-title b { display:none; }
+  .landing-title span { display:block; font-weight:600; }
+}
+@media (max-width:360px) {
+  .battle-top .landing-title { padding-inline:2px; font-size:13px; }
+}
 #app:not([data-at-sea]) .helm-button,
 #app[data-at-sea] .hud-pack > :not(.helm-button) { display: none; }
 #app[data-at-sea] .helm-button .hud-button__icon { color: #edcb86; }

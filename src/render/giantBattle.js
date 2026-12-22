@@ -8,6 +8,7 @@ import { hexToPixel, hexesInRange } from '../world/hex.js';
 import { BASE_HEX_SIZE as B } from './camera.js';
 import { createTiltView, project, terrainHeight } from './tiltView.js';
 import { ENEMY_MODEL_TOP } from './figurePlace.js';
+import { encounterArt } from './enemyArt.js';
 import { WARDEN } from './wardenStage.js';
 import { keeperMark } from '../systems/keepers.js';
 
@@ -26,7 +27,8 @@ export function giantView(base, player, foe, enemy, top, foot, drop = 1, company
   const { type, pose } = enemy;
   const warden = type === WARDEN;
   const hall = keeperMark(type);
-  if (!warden && !hall) return base;
+  const captain=encounterArt(type)?.captain;
+  if (!warden && !hall && !captain) return base;
   const { width, height } = base;
   const group = company.length > 0;
   const sides = !group && sidePlates(width, height);
@@ -65,9 +67,9 @@ export function giantView(base, player, foe, enemy, top, foot, drop = 1, company
   const maxHeight = group ? 1.02 / Math.min(3, company.length + 1) : hall === 'thorn' ? 0.566 : 0.672;
   const figH = Math.min(room * fit, width * maxHeight);
   const playerH = Math.max(17, figH / (warden ? 6.15 : 5.36));
-  const rise = warden ? 0 : phone ? 0.083 : 0.176;
+  const rise = warden || captain ? 0 : phone ? 0.083 : 0.176;
   const hero = playerH / (1.12 * low.size * you.s);
-  const scale = figH / (ENEMY_MODEL_TOP[type] * low.size * it.s * (1 - rise));
+  const scale = figH / ((ENEMY_MODEL_TOP[type] ?? encounterArt(type).top) * low.size * it.s * (1 - rise));
 
   // A raised slab or hammer needs headroom. Pull the camera back, leaving
   // the characters the same size relative to each other and to the hall.
@@ -82,7 +84,7 @@ export function giantView(base, player, foe, enemy, top, foot, drop = 1, company
     ...cam, zoom: zoom * mix(warden ? 0.611 : 0.495, pull, push) * (1 + 0.24 * near),
     angle: angle + (1 - pitch) * turn, squash: mix(warden ? 0.441 : 0.412, cam.squash, pitch),
   }, line);
-  if (!warden) view.lens = { foot: line, convergence: rise * pitch / figH };
+  if (hall) view.lens = { foot: line, convergence: rise * pitch / figH };
   view.giant = {
     type, hall, warden, hero, scale, top, foot: line, angle, drop, sides, group,
     figH: figH * pull, playerH: playerH * pull, at: hexToPixel(foe, 1),

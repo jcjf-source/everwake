@@ -14,6 +14,7 @@
  */
 import { MOMENTS, SEALS, stageOf, WARDEN, wardenIn, wardenNow } from '../render/wardenStage.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
+import { encounterArt } from '../render/enemyArt.js';
 import { woundedHealth } from '../systems/keepers.js';
 import { onFrame } from '../core/frameTurn.js';
 
@@ -153,7 +154,7 @@ export function createBossStage({ dialog, top, repaint, now, motion = true, soun
       const enemies = battle.enemies();
       const e = wardenIn(enemies);
       on = !!e;
-      const guard = enemies.find(enemy => ENEMY_TYPES[enemy.type]?.keeper);
+      const guard = enemies.find(enemy => ENEMY_TYPES[enemy.type]?.keeper || encounterArt(enemy.type)?.captain);
       keeper = three && !!guard;
       spent = -Infinity;
       dialog.classList.toggle('is-keeper', keeper);
@@ -168,7 +169,7 @@ export function createBossStage({ dialog, top, repaint, now, motion = true, soun
       if (keeper && motion && battle.turn() <= 1) {
         dialog.classList.add('is-boss-intro');
         begin('intro', 2350);
-        title('intro', 'Keeper of the seal', ENEMY_TYPES[guard.type].name);
+        title('intro', encounterArt(guard.type)?.captain ?? 'Keeper of the seal', ENEMY_TYPES[guard.type].name);
         return;
       }
       if (!on || !isOpening(battle.turn(), e)) return;

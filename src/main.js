@@ -3053,6 +3053,8 @@ async function boot() {
     {
       scene: () => (game.battle ? {
         battle: game.battle,
+        arena: game.ship?.raid ? reachAccess()?.shore?.islandArena(game.ship) : null,
+        landingTitle: game.ship?.raid ? dialog=>reachAccess().shore.showLandingTitle(dialog,game.ship,game.battle) : null,
         // A fight inside a cave (systems/interior.js) is drawn in a chamber of it: floor round the lines, rock
         // beyond, the cave's light, and nothing of the land (world/interiorGen.js caveArenaTile).
         ...(game.interior ? {
