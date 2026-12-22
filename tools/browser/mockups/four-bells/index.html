@@ -24,9 +24,8 @@
   </nav>
 </header>
 <section id="sea" aria-label="Sailing duel">
-  <canvas id="water" aria-label="Your golden course and the corsair’s red course. The ship sails forward automatically. Play a turn card or use Steer to change direction."></canvas>
+  <canvas id="water" aria-label="Your golden course and the corsair’s red course. The ship sails forward automatically. Only cards change your heading and speed."></canvas>
   <div id="pins"><div id="arrival" aria-hidden="true"><span>IV · Finish</span><b></b></div></div>
-  <button id="repair" hidden></button>
   <div class="ship ally">
     <span class="crest" data-art="brig"></span>
     <div class="vitals"><div class="shipname"><h2>Storm Brig</h2><b id="hull"></b></div>
@@ -45,23 +44,11 @@
   <div id="splashes" aria-hidden="true"></div>
   <div id="loading">Raising sail…</div>
   <div class="rail" id="rail">
-    <div class="helm">
+    <div class="preview">
       <button id="trace" aria-pressed="false" title="Watch both ships sail without spending a turn (P)"><span data-art="play"></span><span id="traceLabel">Preview</span></button>
-      <button id="openHelm" aria-expanded="false" aria-controls="helmPanel" title="Adjust your course"><span data-art="wheel"></span><span id="rudder">Steer</span></button>
       <div id="steps" role="group" aria-label="Pause on a bell" hidden>
         <button data-beat="0">I</button><button data-beat="1">II</button><button data-beat="2">III</button><button data-beat="3">IV</button>
       </div>
-      <section id="helmPanel" aria-label="Steering" hidden>
-        <div class="directions">
-          <button data-course="-1">Left</button><button data-course="0">Centre</button><button data-course="1">Right</button>
-        </div>
-        <div class="fine">
-          <label for="steer">Rudder <output id="angle"></output></label>
-          <input type="range" id="steer" min="-42" max="42" value="0" aria-label="Rudder from left to right">
-          <span id="length"></span>
-        </div>
-        <p>Steering is free for all four bells. Turn cards add a bend at their bell.</p>
-      </section>
     </div>
     <div class="advice"><p id="routeLine" role="status" hidden></p><p id="hint"></p><p id="announce" role="status" aria-live="polite" hidden></p><p id="inspect" hidden></p><p id="toolHint" hidden></p></div>
     <div class="history">
@@ -91,11 +78,10 @@
     </div>
   </div>
   <div id="rack" data-mode="">
-    <button id="weapon" data-command="iron" aria-label="Fire the harpoon, once a turn for one crew">
-      <span class="weapon-art"></span>
-      <small>Bow weapon</small>
-      <strong>Harpoon</strong><span id="bolt"></span><span class="weapon-cost">1 <span data-art="sailor"></span></span>
-    </button>
+    <section id="shipRack" aria-labelledby="shipLabel">
+      <h3 id="shipLabel">Ship cards <span>Every turn</span></h3>
+      <div id="shipCards"></div>
+    </section>
     <button id="drawPile" class="pile" title="View draw pile and deck"><span class="back"><span data-art="seal"></span><b id="drawCount"></b></span><span>Draw</span></button>
     <div id="hand" role="group" aria-label="Hand of manoeuvre cards"></div>
     <button id="discardPile" data-action="trade" class="pile" title="View discard pile or drag a card here to trade"><span class="back"><span id="lastDiscard"></span><b id="discardCount"></b></span><span>Discard</span></button>

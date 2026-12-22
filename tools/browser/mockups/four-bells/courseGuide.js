@@ -18,13 +18,13 @@ export function landing(p) {
 export function changeHint(trial) {
   if(trial.reason) return trial.reason;
   const e=trial.events[trial.focus];
-  if(e.turn) return 'Turn '+(e.turn<0?'left':'right')+' at '+BELLS[e.index];
-  if(e.cmd?.extra) return 'Sail farther from '+BELLS[e.index];
+  if(e.turn) return 'Turn '+(e.turn<0?'left':'right')+' at '+BELLS[e.index]+(e.cmd.bonus?' · +'+e.cmd.bonus+' next hit':'');
+  if(e.cmd?.extra) return (e.cmd.extra>0?'Sail farther':'Slow down')+' from '+BELLS[e.index];
   if(e.shot) return e.shot.hits?BELLS[e.index]+' · '+e.cmd.name:e.shot.miss+' at '+BELLS[e.index];
   return BELLS[e.index]+' · '+e.cmd.name;
 }
 
-// Keep the forecast beside the wheel without covering the route, a
+// Keep the forecast beside the finish without covering the route, a
 // ship or a control. Directions are in screen space, so narrow screens
 // can also use the pockets above and below the end of a sharp turn.
 export function labelSpot(pins,ships,w,h,width,height,zone) {

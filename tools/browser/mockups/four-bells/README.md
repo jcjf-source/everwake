@@ -1,40 +1,38 @@
 # Four Bells
 
-A playable Drowned Reach encounter. You steer in 3D, play manoeuvres from a five-card hand and assign four sailors over four bells. The mockup shares the land battle's hand layout, the Reach ocean, ships and audio. Your deck and duels live in this tab. Reloading starts over and your campaign save stays untouched.
+A playable Drowned Reach encounter. In this 3D duel, every order comes from a card. You have four sailors, four bells and a five-card draw. The mockup shares the land battle's hand layout, the Reach ocean, ships and audio. Your deck and duels live in this tab. Reloading starts over and your campaign save stays untouched.
 
 Run `npm start` and open [Four Bells](http://localhost:8080/tools/browser/mockups/four-bells/). For a single offline HTML file, run `node tools/browser/mockups/four-bells/standalone.mjs` and open `shots/Drowned-Reach-Four-Bells.html` in a browser. Add `--serve` for a private loopback link to the generated file.
 
-## Take the first pass
+## Compare two openings
 
-1. Leave the rudder centred. Your ship sails forward on its own. Follow the gold line from the bow to the wheel at IV. A finish in the stripes means the enemy salvo will hit.
-2. Play **Pump out**, **Hard port** and **Broadside**. This repairs the guns, turns left during bell II and fires from the side at III. The finish now reads **Clear**.
-3. Press **Preview** to watch both ships without using a turn. Select any of I–IV to hold that position. Press **Stop** to return. Drag Broadside ahead of Hard port and preview again. You fire before turning, miss the shot and finish in the stripes.
-4. Swap them back and choose **Sail four bells** when ready.
+The ship sails forward even on an empty bell. Each card takes one bell and the number of crew marked in gold. Try both plans with the starting ship, using **Clear orders** in between.
 
-**Example** can also line up a pass using your current hand. When no shot connects, it can hold a card and steer towards the corsair.
+| Plan | I | II | III | IV | Deal | Take | Wake | Guns |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | --- |
+| Loud | Pump out | Hook left | Broadside | Empty | 17 | 0 | 69 | Ready |
+| Quiet | Tack left | Double charge | Harpoon | Brace | 14 | 0 | 33 | Flooded |
+| Fire too soon | Pump out | Broadside | Hook left | Empty | 0 | 9 | 69 | Ready |
+| Repair under fire | Tack left | Double charge | Harpoon | Pump out | 14 | 6 | 33 | Ready |
 
-Each card has one action. The gold number is the crew cost. Hover or hold a card to see the full rules and a preview. A turquoise line shows the proposed course. Click a card for the next open bell or drag it onto a bell in the water or on the rail. Tap an order or drag it back to your hand to recall it. Drag between bells to swap. Empty bells still move the ship. The harpoon, rudder and emergency repairs stay on board regardless of your draw.
+**Pump out** fixes the guns and heals 2 hull. **Hook left** sets up a side shot and adds 3 damage. The sharper **Tack left** puts the bow in line instead. **Double charge** adds 4 to the next hit, making the quiet harpoon competitive. Swapping **Brace** for **Pump out** in the quiet opening trades protection for working guns.
 
-You can switch between High and Waterline during playback, replay an exchange or rewind to change orders. Both ships carry their headings into the next pass.
+Press **Preview** to watch both ships for free. Select I, II, III or IV to pause there. Press **Stop** to return. Choose **Sail four bells** to commit. The high view lines up with your bow at the start of each turn. The waterline camera follows the action. You can replay or rewind an exchange.
 
-| Starting plan | Rudder | Orders in bell order | Deal | Take | Final Wake |
-| --- | --- | --- | ---: | ---: | ---: |
-| Turn before firing | Centre | Pump out, Hard port, Broadside, Sail | 14 | 0 | 69 |
-| Turn after firing | Centre | Pump out, Broadside, Hard port, Sail | 0 | 9 and a jammed helm | 69 |
-| Finish too close | 24° left | Pump out, Hard port, Broadside, Sail | 14 | 3 | 69 |
-| Trade hull for damage | 24° left | Pump out, Double charge, Broadside, Sail | 18 | 9 and a jammed helm | 69 |
-| Run quiet | 42° left | Hard port, Harpoon, Pump out, Brace | 12 | 0 | 33 |
-| Fit veteran gunners | Centre | Pump out, Hard port, Broadside, Brace | 17 | 0 | 69 |
+## Play a card
 
-**Refit** compares the same queued orders with new equipment. Try the first plan, fit only **Veteran gunners**, then assign sailor D to **Brace**. Refits are free for this experiment and can be removed. Use **Rewind** to compare a previous pass with different fittings.
+- Hover or hold to inspect a card. A turquoise route previews a manoeuvre. Tap to assign the next empty bell. When a weapon can hit, the card shows the first open bell with a shot and the damage at that instant. Tapping places it there. A miss still uses the bell and changes Wake.
+- Drag a card to any bell on the water or on the rail for precise timing. Tap an order or drag it back to take it back. Drag between bells to swap. **Example** suggests a pass with the cards you have.
+- The small **ship cards** are available every turn, once each, outside the draw and discard piles. **Tack left** and **Tack right** turn through a quarter circle. **Harpoon** fires ahead. **Patch** becomes available on damage. It fixes one station, prioritising the helm, then guns, then bow.
+- Drawn cards give extra options. Hook cards turn less and boost your next hit this turn. **Full sail** increases speed and grants 2 guard each bell from the moment you play it. **Reef sails** slows you down and sheds 15 Wake. Speed resets each turn. Both ships keep their final heading.
+- After the loud opening, try **Tack left** and **Harpoon** on turn two. The harpoon finds a shot at IV. Add **Full sail** at II for 6 guard, enough to block the bow gun.
+- **Refit** compares the current plan with new equipment. Fit **Veteran gunners** to the loud opening to boost it to 20 damage with a spare sailor. **Braced rigging** gives 3 guard per Tack. Refits are free in the prototype.
 
 ## Read the water
 
-- The planning camera points along the bow at the start of each turn and stays put as you plan. The rudder resets to centre and the ship keeps its heading.
-- **Steer** applies free left or right rudder across all four bells. Use its slider or drag the wheel for fine control. Blue turn cards add their turn at the assigned bell. Sail changes last through the rest of the pass.
-- Gold marks your course. Red dashes show the committed enemy course. The selected bell previews the moving target. A broadside fires abeam and a harpoon fires ahead. Stern hits add 5 and close hits add 2.
-- The salvo lands after IV. Crossing the stripes earlier is safe. Outside the stripes but within 270 m the bow gun deals 3. Damage through guard in the striped area disables the targeted station. Tap a damaged station to spend one crew and one bell on emergency repairs.
-- At 100 Wake the sea strikes for 9 and Wake resets to 28. A harpoon sheds 9 Wake.
+- Gold marks your course. Red dashes show the enemy's committed route. The salvo lands in the stripes after IV. Crossing them earlier is safe. Outside the stripes within 270 m, the bow gun deals 6. Damage through guard in the stripes breaks the targeted station.
+- A jammed helm blocks manoeuvres. Flooded guns and a snared bow block the corresponding weapons. Play a repair before using the station.
+- A broadside fires to either side. The harpoon fires ahead. Stern hits add 5 damage and shots inside 142 m add 2. At 100 Wake the sea strikes for 9 and Wake resets to 28. A harpoon sheds 9 Wake.
 
 ## Manage the deck
 
@@ -42,6 +40,6 @@ You can switch between High and Waterline during playback, replay an exchange or
 - After sailing, discard everything else and draw back to five. The discard pile shuffles back in only when needed. Inspect either pile to see its cards and the entire deck. Draw order is hidden.
 - Win a duel to choose a prize or skip it. The prize joins your deck and appears in your next opening hand. Each new corsair has 6 more hull.
 - The first deal is fixed so you can compare opening plans. The reset arrow offers **Retry** for the same deal, **Shuffle** for a random hand with your current deck and **New run** for the original twelve cards. Ship refits stay fitted.
-- Press **1–5** to play from the left, **H** for the harpoon, **K** to keep or **T** to trade. Select bells with the arrow keys and hold **Shift** to swap orders. **P** previews the route, **V** changes camera, **Space** pauses and **Esc** skips the sailing sequence.
+- Press **1–5** to play from the left, **Q** or **E** for Tack left or Tack right, **H** for Harpoon, **R** for Patch, **K** to keep or **T** to trade. Select bells with the arrow keys and hold **Shift** to swap orders. **P** previews the route, **V** changes camera, **Space** pauses and **Esc** skips the sailing sequence.
 
 Run `node --test tests/fourBells.test.js tests/seaDuel.test.js` for the battle, geometry and playback checks. Run `node tools/browser/check-four-bells.mjs` for a browser playthrough, including draw and discard piles, a touch drag, a rewind and a prize selection. Add `--offline` to build and test the standalone file with the network disabled, or `--flat` for the fallback on machines without WebGL 2.

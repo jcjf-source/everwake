@@ -6,41 +6,52 @@ export const STATIONS={helm:'Helm',guns:'Guns',bow:'Bow'};
 export const FAULT={helm:'Jammed',guns:'Flooded',bow:'Snared'};
 export const REFITS=[
   {id:'drill',name:'Veteran gunners',icon:'cannon',effect:'Broadside costs 1 crew and deals 12 damage instead of 9.'},
-  {id:'winch',name:'Barbed iron',icon:'harpoon',effect:'Harpoon deals 10 instead of 7. Reach increases from 252 to 302 m.'},
+  {id:'winch',name:'Barbed iron',icon:'harpoon',effect:'Harpoon deals 8 instead of 5. Reach increases from 252 to 302 m.'},
   {id:'pumps',name:'Chain pumps',icon:'pump',effect:'Each repair restores 3 extra hull. Emergency repairs still use a bell.'},
-  {id:'tiller',name:'Long tiller',icon:'wheel',effect:'Steer up to 65° either way instead of 42°. Turn cards still add their full bend.'},
+  {id:'tiller',name:'Braced rigging',icon:'sail',effect:'Tack left and Tack right each block 3 damage as you turn.'},
 ];
 export function fittings(upgraded=false) {
   return Object.fromEntries(REFITS.map(({id})=>[id,upgraded]));
 }
 
 const job=(name,suit,icon,effect,text,properties)=>({name,suit,icon,effect,text,cost:1,...properties});
-const turn=(name,bend,bonus={})=>{
-  const dir=bend<0?'port':'starboard';
-  const move=(Math.abs(bend)<30?'Veer ':'Turn ')+(dir==='port'?'left':'right');
-  return job(name,'Sail',bend<0?'left':'right',move,move+' at this bell.'+(bonus.noise?' Shed '+(-bonus.noise)+' Wake.':''),
-    {bend,station:'helm',...bonus});
+const turn=(name,bend,properties={})=>{
+  const left=bend<0;
+  const move=(Math.abs(bend)===90?'Turn sharply ':'Turn ')+(left?'left':'right');
+  const extra=properties.bonus?' +'+properties.bonus+' to your next hit this turn.':
+    properties.guard?' Block '+properties.guard+' damage.':properties.noise?' Shed '+(-properties.noise)+' Wake.':'';
+  const short=properties.bonus?'Turn · +'+properties.bonus+' hit':properties.guard?'Turn · '+properties.guard+' guard':move;
+  return job(name,'Sail',left?'left':'right',short,move+'.'+extra,{bend,station:'helm',...properties});
 };
+
+// These cards are supplied by the ship, independently of the draw pile.
+// Each has a single copy per pass. Patch wakes up when a station is damaged.
+export const SHIP=['left','right','iron'];
+export const shipCards=state=>state.faults.length?[...SHIP,'patch']:SHIP;
+export const aboard=id=>({ship:id,id});
+export const played=(order,id)=>order.slots.findIndex(item=>item?.ship===id);
 
 export function commands(rig) {
   const restore=rig.pumps?3:0;
-  const shot=rig.drill?12:9,bolt=rig.winch?10:7;
+  const shot=rig.drill?12:9,bolt=rig.winch?8:5;
+  const guard=rig.tiller?3:0;
   return {
+    left:turn('Tack left',-90,{guard}),right:turn('Tack right',90,{guard}),
     guns:job('Broadside','Guns','cannon',shot+' damage','Fire to either side for '+shot+' damage.',
       {cost:rig.drill?1:2,power:shot,range:322,half:31,station:'guns',noise:27}),
     snap:job('Chain shot','Guns','chain','5 hit · 3 guard','Deal 5 from the side. Block 3 damage.',
       {power:5,range:286,half:42,station:'guns',noise:11,guard:3}),
-    iron:job('Harpoon','Bow','harpoon',bolt+' damage','Fire ahead for '+bolt+' damage.',
+    iron:job('Harpoon','Bow','harpoon',bolt+' hit · −9 Wake','Fire ahead for '+bolt+'. Shed 9 Wake.',
       {power:bolt,range:rig.winch?302:252,half:51,station:'bow',noise:-9}),
     charge:job('Double charge','Powder','barrel','+4 next hit','Add 4 damage to your next hit this turn.',{bonus:4}),
     brace:job('Brace','Guard','brace','10 guard','Block 10 damage this turn.',{guard:10}),
     screen:job('Take cover','Guard','brace','6 guard','Block 6 damage. Shed 12 Wake.',{guard:6,noise:-12}),
     pump:job('Pump out','Repair','pump','Fix one · +'+(2+restore)+' hull','Fix one station. Restore '+(2+restore)+' hull.',{heal:2+restore,fix:1}),
     mend:job('Mend hull','Repair','repair','Fix one · +'+(4+restore)+' hull','Restore '+(4+restore)+' hull. Fix one station.',{heal:4+restore,fix:1}),
-    patch:job('Patch','Repair','repair','Repair station','Repair a damaged station.',{heal:restore,fix:1}),
-    port:turn('Hard port',-54),star:turn('Hard starboard',54),
-    slip:turn('Slip away',-26,{noise:-15}),
-    run:job('Full sail','Sail','sail','+14 m per bell','Sail 14 m further each bell from now on.',{extra:14,station:'helm'}),
+    patch:job('Patch','Repair','repair','Fix one','Fix one station.'+(restore?' Restore 3 hull.':''),{heal:restore,fix:1}),
+    port:turn('Hook left',-54,{bonus:3}),star:turn('Hook right',54,{bonus:3}),
+    slip:job('Reef sails','Sail','sail','Slow · −15 Wake','Slow down for the rest of this turn. Shed 15 Wake.',{extra:-18,station:'helm',noise:-15}),
+    run:job('Full sail','Sail','sail','Fast · 2 guard per bell','Sail faster. Block 2 per bell from now on.',{extra:14,shield:2,station:'helm'}),
     ghost:turn('Ghost tack',-42,{noise:-18,cost:0,prize:true}),
     salvage:job('Dry dock','Repair','repair','Fix all · +6 hull','Repair all stations and restore 6 hull.',{heal:6,fix:3,prize:true}),
     thunder:job('Storm volley','Guns','cannon','16 damage','Fire to either side for 16 damage.',{power:16,range:354,half:37,station:'guns',noise:32,prize:true}),
@@ -48,10 +59,8 @@ export function commands(rig) {
 }
 
 export const blank=()=>[null,null,null,null];
-export const initial=()=>({course:0,slots:blank(),keep:null});
+export const initial=()=>({slots:blank(),keep:null});
 export const pick=key=>({card:key,id:kind(key)});
-export const weapon=()=>({id:'iron'});
-export const patch=station=>({id:'patch',station});
 export function put(o,index,item) {
   const slots=o.slots.slice();
   slots[index]=item;
@@ -62,7 +71,7 @@ export function swap(o,a,b) {
   [slots[a],slots[b]]=[slots[b],slots[a]];
   return {...o,slots};
 }
-// The wheel can be inspecting an occupied bell. A click then plays on
+// The player can be inspecting an occupied bell. A click then plays on
 // the next open bell, wrapping around. Only a deliberate drop replaces.
 export function nextOpen(order,focus) {
   for(let step=0;step<BELLS.length;step++) {

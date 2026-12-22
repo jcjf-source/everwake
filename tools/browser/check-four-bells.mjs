@@ -1,4 +1,4 @@
-/** Play from the hand and wheel with real browser pointer events.
+/** Play drawn and ship cards with real browser pointer events.
  * node tools/browser/check-four-bells.mjs [--offline] [--flat]
  */
 import assert from 'node:assert/strict';
@@ -15,11 +15,11 @@ const wait=async expression=>assert.ok(await s.until(()=>ev(expression),25000),e
 const text=name=>ev(id(name)+'.textContent');
 const face=cmd=>'[data-command="'+cmd+'"]';
 const at=i=>'[data-slot="'+i+'"]';
-const steering=i=>'[data-course="'+i+'"]';
+const badge=cmd=>ev(`document.querySelector('${face(cmd)} .card-state')?.textContent`);
 const beat=i=>'[data-beat="'+i+'"]';
 const pin=i=>'[data-bell="'+i+'"]';
 const phase=()=>ev(id('game')+'.dataset.phase');
-const snap=()=>ev(`['round','crew','numbers','foe','hull','wake','angle'].map(k=>document.getElementById(k).textContent)`);
+const snap=()=>ev(`['round','crew','numbers','foe','hull','wake','bells','stations'].map(k=>document.getElementById(k).textContent)`);
 const hand=()=>ev('[...document.querySelectorAll("#hand .held")].map(el=>el.dataset.card)');
 const piles=async(draw,discard)=>assert.deepEqual([await text('drawCount'),await text('discardCount')],[String(draw),String(discard)]);
 const settle=async()=>wait('!document.querySelector("#hand").getAnimations({subtree:true}).some(a=>a.playState==="running")');
@@ -94,21 +94,20 @@ try {
   await motion(true);
   await enter();
   await forecast(0,9);
-  assert.equal(await text('angle'),'Centre');
+  assert.equal(await ev('document.querySelectorAll("#steer,#openHelm,[data-course],#repair,#weapon").length'),0);
+  assert.equal(await ev('document.querySelectorAll("#shipCards .aboard").length'),4);
   assert.match(await text('arrival'),/Salvo .9/);
-  assert.equal(await ev(id('helmPanel')+'.hidden'),true);
+  assert.equal(await badge('guns'),'Flooded');
   const beforeSailing=await snap();
   await tap('#trace');
   await wait('document.getElementById("routeLine").textContent.includes("Preview IV")');
   await wait('!document.getElementById("game").classList.contains("tracing")');
   assert.deepEqual(await snap(),beforeSailing);
   await piles(7,0);
-  await tap('#openHelm');
-  await tap(steering(1));
+  await tap(face('right'));
   await forecast(0,0);
   assert.match(await text('arrival'),/Clear/);
-  await tap('#openHelm');
-  await tap(steering(0));
+  await tap(face('right'));
   await forecast(0,9);
   const starter=['pump','port','guns','charge','brace'];
   assert.deepEqual(await hand(),starter);
@@ -120,10 +119,10 @@ try {
   await tap('[data-pile="discard"]');
   assert.match(await text('catalogue'),/empty/);
   await tap('#done');
-  await tap('#weapon');
+  await tap(face('iron'));
   assert.match(await text('bells'),/Harpoon/);
   assert.deepEqual(await hand(),starter);
-  await tap('#weapon');
+  await tap(face('iron'));
   await drag(face('brace'),'#keep');
   assert.equal(await text('keepLabel'),'Release');
   await tap('#keep');
@@ -159,7 +158,7 @@ try {
   await tap('#retry');
   await tap('#guide');
   await tap('#got');
-  await tap('#repair');
+  await drag(face('patch'),at(0));
   assert.match(await text('bells'),/Patch/);
   await tap('#clear');
   await tap(face('guns'));
@@ -173,6 +172,7 @@ try {
   assert.ok((await locate(pin(3))).x<straight.x-30);
   await forecast(0,9);
   await tap(face('port'));
+  assert.match(await badge('guns'),/III . 17 hit/);
   await drag(at(1),at(0));
   await tap(face('guns'));
   assert.deepEqual(await hand(),['charge','brace']);
@@ -180,14 +180,14 @@ try {
   await drag(at(2),'#hand');
   assert.deepEqual(await hand(),['guns','charge','brace']);
   await tap(face('guns'));
-  await forecast(14,0);
+  await forecast(17,0);
   const opening=await snap();
   await tap('#trace');
   await wait('document.querySelector(".visiting") != null');
   await tap(beat(1));
   await wait('document.getElementById("routeLine").textContent.includes("turn left")');
   await tap(beat(2));
-  await wait('document.getElementById("routeLine").textContent.includes("14 damage")');
+  await wait('document.getElementById("routeLine").textContent.includes("17 damage")');
   await tap(beat(3));
   await wait('document.getElementById("routeLine").textContent.includes("Clear")');
   await tap('#trace');
@@ -199,22 +199,28 @@ try {
   await forecast(0,9);
   assert.match(await text("hint"),/fire before you turn/);
   await drag(at(2),at(1));
-  await forecast(14,0);
-  // Recheck the same pass under a custom rudder, including the close bow shot.
-  await tap('#openHelm');
-  await ev('document.getElementById("steer").value=-24; document.getElementById("steer").dispatchEvent(new Event("input"))');
-  await tap('#openHelm');
-  await forecast(14,3);
-  assert.match(await text('arrival'),/Bow .3/);
+  await forecast(17,0);
+  // A ship card and a drawn card can both be moved to a different bell.
   await tap(at(1));
   assert.deepEqual(await hand(),['port','charge','brace']);
-  const prior=await snap();
-  const other=await locate(face('charge'));
-  await s.mouse('mouseMoved',other.x,other.y,{button:'none'});
-  await wait('document.getElementById("inspect").innerText.includes("18 dealt")');
-  assert.deepEqual(await snap(),prior);
-  await tap(face('charge'));
-  await forecast(18,9);
+  await drag(face('left'),at(1));
+  await forecast(0,6);
+  assert.match(await text('arrival'),/Bow .6/);
+  await drag(at(2),at(3));
+  await forecast(14,6);
+  await drag(at(1),'#shipCards');
+  assert.match(await text('bells'),/Open/);
+  await tap('#clear');
+  for(const k of ['left','charge','iron','brace']) await tap(face(k));
+  await forecast(14,0);
+  assert.match(await text('arrival'),/Blocked/);
+  assert.match(await text('wake'),/33/);
+  assert.equal(await text('crew'),'Crew 0/4 free');
+  assert.deepEqual(await hand(),['pump','port','guns']);
+  await piles(7,0);
+  await tap('#clear');
+  for(const k of ['pump','guns','port']) await tap(face(k));
+  await forecast(0,9);
   await tap('#commit');
   await tap('#pause');
   const paused=await ev('document.querySelector("#progress").style.width');
@@ -223,20 +229,15 @@ try {
   await tap('#skip');
   assert.equal(await text('round'),'02');
   assert.equal(await text('hull'),'24 / 36');
-  assert.equal(await text('angle'),'Centre');
-  await tap('#openHelm');
-  await tap(steering(-1));
-  assert.equal(await text('angle'),'15° left');
-  await tap('[data-station="helm"]');
-  assert.match(await text('bells'),/Patch/);
-  await tap('#openHelm');
-  await tap(steering(-1));
-  assert.equal(await text('angle'),'42° left');
+  await tap(face('left'));
+  assert.match(await text('announce'),/Jammed/);
+  await tap(face('patch'));
+  await tap(face('left'));
+  assert.deepEqual(await ev('[...document.querySelectorAll(".filled .assigned strong")].map(x=>x.textContent)'),['Patch','Tack left']);
   await tap('#back');
-  await forecast(18,9);
-  await tap(at(1));
-  await tap(face('port'));
-  await forecast(14,3);
+  await forecast(0,9);
+  await drag(at(1),at(2));
+  await forecast(17,0);
   await tap(face('brace'));
   assert.match(await text('announce'),/crew/);
   assert.deepEqual(await hand(),['charge','brace']);
@@ -244,12 +245,12 @@ try {
   await tap('input[value="drill"]');
   await tap('#apply');
   await tap(face('brace'));
-  await forecast(17,0);
+  await forecast(20,0);
   assert.equal(await text('crew'),'Crew 0/4 free');
   await tap('#sound');
   await tap('#commit');
   await wait('document.getElementById("round").textContent==="02"');
-  assert.equal(await text('foe'),'29 / 46');
+  assert.equal(await text('foe'),'26 / 46');
   assert.equal(await text('hull'),'33 / 36');
   await tap('#sound');
   const original=await snap();
@@ -292,12 +293,17 @@ try {
 
   await screen(390,844,true);
   await enter();
-  // Number keys follow the hand as it closes up. H recalls the bow
-  // weapon without returning a card or advancing either pile.
+  // Ship cards leave the fan intact. A tap skips to the next open hit.
+  await key('q');
+  await key('q');
+  await key('e');
+  await key('e');
+  await key('r');
+  await key('r');
   await key('h');
   await key('h');
   for(let i=0;i<3;i++) await key('1');
-  await forecast(14,0);
+  await forecast(17,0);
   await key('p');
   assert.equal(await text('traceLabel'),'Stop');
   await key('Escape');
@@ -331,15 +337,34 @@ try {
   await drag(face('pump'),pin(0));
   await tap(face('port'));
   await drag(face('guns'),at(2));
-  await forecast(14,0);
+  await forecast(17,0);
   const plotted=await snap();
   await tap('#trace');
   await tap(beat(2));
-  assert.match(await text('routeLine'),/14 damage/);
+  assert.match(await text('routeLine'),/17 damage/);
   await tap('#trace');
   assert.deepEqual(await snap(),plotted);
   await drag(pin(3),a=>({x:a.x+118,y:a.y-50}));
-  assert.notEqual(await text('angle'),'Centre');
+  assert.deepEqual(await snap(),plotted);
+  // Reload the opening five. Clear keeps earlier trades in effect.
+  await tap('#reset');
+  await tap('#restart');
+  await drag(face('left'),at(0));
+  await drag(face('charge'),at(1));
+  await tap(face('iron'));
+  await tap(face('brace'));
+  await forecast(14,0);
+  await tap('#clear');
+  await tap('#example');
+  await forecast(17,0);
+  await tap('#commit');
+  await tap(face('left'));
+  assert.match(await badge('iron'),/IV . 5 hit/);
+  await tap(face('iron'));
+  assert.match(await text('bells'),/IVHarpoon/);
+  await forecast(5,6);
+  await tap(face('run'));
+  await forecast(5,0);
   await tap('#reset');
   await tap('#restart');
   for(const [w,h] of [[320,568],[375,667],[390,844],[600,826],[768,1024],[844,390],[880,975],[1024,768],[1280,720],[1440,900]]) {
@@ -354,11 +379,11 @@ try {
       });
     })()`);
     assert.equal(overlap,false,'Finish marker has space at '+w+' × '+h);
-    for(const key of ['#commit','#trace','#openHelm','#example',face('guns'),at(1),...Array.from({length:4},(_,i)=>pin(i))]) await locate(key);
+    for(const key of ['#commit','#trace',face('left'),face('right'),face('iron'),face('patch'),'#example',face('guns'),at(1),...Array.from({length:4},(_,i)=>pin(i))]) await locate(key);
   }
   const errors=s.logs.filter(msg=>/^(EXC |error |LOG error)/.test(msg));
   assert.deepEqual(errors.map(x=>x.slice(0,340)),[]);
-  console.log('Keyboard, defeat, restart, touch, wheel and compact through desktop layouts passed.',offline?'Offline.':'Dev server.',flat?'Chart.':'WebGL.');
+  console.log('Keyboard, defeat, restart, touch, ship cards and compact through desktop layouts passed.',offline?'Offline.':'Dev server.',flat?'Chart.':'WebGL.');
 } finally {
   await s.close();
 }

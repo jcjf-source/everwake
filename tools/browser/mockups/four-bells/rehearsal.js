@@ -15,8 +15,8 @@ export function previewTime(seconds,reduced=false) {
 export function describeBell(p,i) {
   const e=p.events[i];
   let action=e.cmd?.name??'Sail forward';
-  if(e.turn) action+=' · '+(e.turn<0?'turn left':'turn right');
-  else if(e.cmd?.extra) action+=' · sail farther';
+  if(e.turn) action+=' · '+(e.turn<0?'turn left':'turn right')+(e.cmd.bonus?' · +'+e.cmd.bonus+' next hit':'');
+  else if(e.cmd?.extra) action+=e.cmd.extra>0?' · faster · '+e.guard+' guard':' · slow down';
   else if(e.shot) action+=' · '+(e.dealt?e.dealt+' damage':e.shot.miss);
   else if(e.cancelled) action+=' · held fire';
   else if(e.fixed.length) action+=' · repaired';
@@ -36,7 +36,6 @@ export function rehearsal(get,redraw) {
     button.firstElementChild.innerHTML=art(playing?'stop':'play');
     button.setAttribute('aria-pressed',String(playing));
     button.title=playing?'End preview (Esc)':'Watch both ships sail without spending a turn (P)';
-    get('openHelm').hidden=playing;
     steps.hidden=caption.hidden=!playing;
     redraw();
   }

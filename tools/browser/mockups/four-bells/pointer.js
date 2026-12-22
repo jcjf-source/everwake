@@ -18,11 +18,11 @@ export function gestures(actions) {
     if(!actions.available() || !e.isPrimary || e.button!==0) return;
     cleanup();
     block=false;
-    const steer=actions.charted() && (e.target.id==='water' || e.target.closest('[data-bell="3"]'));
-    const source=e.target.closest('.filled [data-slot],[data-card]');
-    if(!steer && !source) return;
-    if(source?.dataset.card && e.pointerType==='touch') actions.peek(source,0);
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,steer,source,started:false,down:e.timeStamp};
+    const source=e.target.closest('.filled [data-slot],[data-card],[data-ship]');
+    if(!source || source.disabled) return;
+    const card=!!source.dataset.command;
+    if(card && e.pointerType==='touch') actions.peek(source,0);
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,card,source,started:false,down:e.timeStamp};
   });
   host.addEventListener('pointermove',e=>{
     if(!drag || drag.id!==e.pointerId || !actions.available()) return;
@@ -32,42 +32,39 @@ export function gestures(actions) {
       host.setPointerCapture(drag.id);
       actions.clearPeek();
       drag.started=block=true;
-      if(!drag.steer) {
-        const ghost=document.createElement('div');
-        ghost.className='ghost';
-        if(drag.source.dataset.card) {
-          host.classList.add('card-lifted');
-          ghost.classList.add('card-drag');
-          ghost.append(drag.source.firstElementChild.cloneNode(true));
-          drag.source.classList.add('in-flight');
-        } else ghost.textContent=drag.source.querySelector('strong').textContent;
-        host.append(ghost);
-        drag.ghost=ghost;
-        host.classList.add('dragging');
-      }
+      const ghost=document.createElement('div');
+      ghost.className='ghost';
+      if(drag.card) {
+        if(drag.source.dataset.card) host.classList.add('card-lifted');
+        ghost.classList.add('card-drag');
+        ghost.append(drag.source.firstElementChild.cloneNode(true));
+        drag.source.classList.add('in-flight');
+      } else ghost.textContent=drag.source.querySelector('strong').textContent;
+      host.append(ghost);
+      drag.ghost=ghost;
+      host.classList.add('dragging');
     }
-    if(drag.steer) {actions.steer(x,y);return;}
     drag.ghost.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-125%)';
-    const isCard=!!drag.source.dataset.card;
-    const selector=isCard?'[data-index],[data-bell],[data-action]':'[data-index],[data-bell],#hand';
+    const selector='[data-index],[data-bell]'+(drag.source.dataset.card?',[data-action]':drag.card?'':',#hand,#shipCards');
     const dest=document.elementFromPoint(x,y)?.closest(selector);
     if(dest!==drag.target) {
       drag.target?.classList.remove('drop');
       drag.target=dest;
       dest?.classList.add('drop');
-      if(dest && isCard && !dest.dataset.action) actions.peek(drag.source,0,+(dest.dataset.index??dest.dataset.bell));
+      if(dest && drag.card && !dest.dataset.action) actions.peek(drag.source,0,+(dest.dataset.index??dest.dataset.bell));
       else actions.clearPeek();
     }
   });
   host.addEventListener('pointerup',e=>{
     if(!drag || drag.id!==e.pointerId) return;
-    if(!drag.started && drag.source?.dataset.card && e.pointerType==='touch' && e.timeStamp-drag.down>=LOOK_MS) block=true;
+    if(!drag.started && drag.card && e.pointerType==='touch' && e.timeStamp-drag.down>=LOOK_MS) block=true;
     if(actions.available() && drag.target) {
       const t=drag.target.dataset;
       const i=Number(t.index??t.bell);
       const src=drag.source.dataset;
       if(src.card) actions.face(src.card,i,t.action??'');
-      else if(drag.target.id==='hand') actions.recall(+src.slot);
+      else if(src.ship) actions.ship(src.ship,i);
+      else if(['shipCards','hand'].includes(drag.target.id)) actions.recall(+src.slot);
       else actions.swap(+src.slot,i);
     }
     cleanup();

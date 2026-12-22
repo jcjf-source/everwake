@@ -1,68 +1,55 @@
-import { commands, initial, patch, pick, weapon } from './cards.js';
+import { aboard, commands, initial, pick, put, shipCards } from './cards.js';
 import { OPENING } from './deck.js';
 import { plot } from './battle.js';
 import { angle, bearing, distance } from '../sea-duel/courses.js';
-import { STEER } from './navigation.js';
 
-// Only the first, teaching hand has a prepared pass. A fresh shuffle
-// always uses cards that are actually in hand.
+// Show one pass using only the cards on the table. Search one turn and
+// one shot at different bells, then use spare hands for support.
 export function example(state,rig) {
   const {hand}=state.deck;
   if(state.round===1 && OPENING.every(k=>hand.includes(k))) {
-    return {course:0,slots:[pick('pump'),pick('port'),pick('guns'),rig.drill?pick('brace'):null],keep:null};
+    return {slots:[pick('pump'),pick('port'),pick('guns'),rig.drill?pick('brace'):null],keep:null};
   }
-  let best=initial(),score=-Infinity;
-  const max=STEER(rig);
   const kit=commands(rig);
-  const cards=hand.map(pick);
-  const courses=[0,-max,max,-Math.floor(max/2),Math.floor(max/2)];
-  const moves=[null,...cards.filter(c=>kit[c.id].station==='helm')];
-  const attacks=[...cards.filter(c=>kit[c.id].power),weapon()];
-  // Demonstrate a change of heading or damage control while out of
-  // range. Never burn a card firing into empty water to pass the turn.
-  const repairCard=cards.find(c=>kit[c.id].fix);
-  const guard=cards.find(c=>kit[c.id].guard && !kit[c.id].power);
-  function repair(station) {
-    const fault=state.faults.indexOf(station);
-    if(fault<0) return null;
-    return repairCard && kit[repairCard.id].fix>fault?repairCard:patch(station);
+  const cards=[...hand.map(pick),...shipCards(state).map(aboard)];
+  const moves=cards.filter(c=>kit[c.id].station==='helm');
+  const shots=cards.filter(c=>kit[c.id].power);
+  const repairs=cards.filter(c=>kit[c.id].fix).sort((a,b)=>kit[b.id].heal-kit[a.id].heal);
+  const fix=state.faults.length?repairs[0]:null;
+  let best=null,score=-Infinity;
+  function tryPlan(order) {
+    const p=plot(state,order,rig);
+    if(!p || p.reason || p.shots.some(e=>!e.shot.hits)) return;
+    const enemy=p.next.enemy;
+    const gap=Math.abs(distance(p.end,enemy)-165);
+    const off=Math.abs(angle(bearing(p.end,enemy)-p.end.h));
+    const value=(p.sunk?80:0)+p.dealt*2-p.taken*1.2+p.heal*.6-p.used*.4-
+      (p.next.outcome==='lost'?120:0)-(p.damage?3:0)-gap/28-off*2-p.next.faults.length*2;
+    if(value>score) {score=value;best=p;}
   }
-  const helm=repair('helm');
-  const support=helm??repairCard??(state.faults.length?patch(state.faults[0]):guard);
-  const bank=cards.find(c=>kit[c.id].power)??cards.find(c=>kit[c.id].bonus);
-  for(const move of moves) {
-    const useful=(move?[helm,move]:[support]).filter(Boolean);
-    for(const course of courses) {
-      const order=initial();
-      order.course=course;
-      order.slots.splice(0,useful.length,...useful);
-      order.keep=bank?.card??null;
-      const p=plot(state,order,rig);
-      if(p.reason) continue;
-      const gap=Math.abs(distance(p.end,p.next.enemy)-175);
-      const angleOff=Math.abs(angle(bearing(p.end,p.next.enemy)-p.end.h));
-      // Close to broadside range with the bow towards the corsair.
-      const value=-3-gap/20-angleOff*3-p.taken-.01*Math.abs(course);
-      if(value>score) {score=value;best=order;}
+  function lineUp(order) {
+    tryPlan(order);
+    for(const [i,slot] of order.slots.entries()) {
+      if(slot) continue;
+      for(const shot of shots) tryPlan(put(order,i,shot));
     }
   }
-  for(const attack of attacks) {
-    const fix=repair(kit[attack.id].station);
-    for(const move of moves) {
-      const opening=[fix,move].filter(Boolean);
-      for(const course of courses) {
-        for(let i=opening.length;i<4;i++) {
-          const order=initial();
-          order.course=course;
-          order.slots.splice(0,opening.length,...opening);
-          order.slots[i]=attack;
-          const p=plot(state,order,rig);
-          if(p.reason || !p.dealt) continue;
-          const value=(p.sunk?40:0)+p.dealt*2-p.taken*1.25-(p.breach?10:0)-p.used-.01*Math.abs(course);
-          if(value>score) {score=value;best=order;}
-        }
-      }
+  for(const base of fix?[initial(),put(initial(),0,fix)]:[initial()]) {
+    lineUp(base);
+    for(const [i,slot] of base.slots.entries()) {
+      if(slot) continue;
+      for(const move of moves) lineUp(put(base,i,move));
     }
   }
-  return best;
+  if(!best) return initial();
+  for(const card of cards) {
+    const cmd=kit[card.id];
+    if(cmd.station && !cmd.extra || best.used+cmd.cost>4 || best.order.slots.includes(card)) continue;
+    const base=best.order;
+    for(const [i,slot] of base.slots.entries()) {
+      if(!slot) tryPlan(put(base,i,card));
+    }
+  }
+  const bank=shots.find(item=>item.card)??cards.find(item=>kit[item.id].bonus);
+  return !best.dealt && bank && !best.order.slots.includes(bank)?{...best.order,keep:bank.card}:best.order;
 }

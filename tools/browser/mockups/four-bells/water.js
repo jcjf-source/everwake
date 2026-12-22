@@ -63,7 +63,7 @@ export function paintCourse(c,p,running) {
 }
 
 // Bound the available water once at the beginning of each pass. The
-// camera stays still as the captain edits an order or drags the wheel.
+// camera stays still as the captain edits and reorders cards.
 function rotate({x,z},a) {
   return {x:x*Math.cos(a)-z*Math.sin(a),z:z*Math.cos(a)+x*Math.sin(a)};
 }

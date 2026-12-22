@@ -2,7 +2,6 @@ import { angle, bearing, clamp, DEG, distance, helm, step } from '../sea-duel/co
 
 export const STRIDE=41.25;
 export const RAILS=42;
-export const STEER=rig=>rig.tiller?65:42;
 const initialYaw=-11*DEG;
 function launch(x,z,h) {
   const c=Math.cos(initialYaw),s=Math.sin(initialYaw);
@@ -11,9 +10,8 @@ function launch(x,z,h) {
 export const brig=()=>launch(-107,69,57);
 export const corsair=()=>launch(32,-4,-84);
 
-// One rudder setting over the whole pass. A card can change the curvature
-// for a bell, or change the amount of sail from that bell onwards. The
-// tangent at the join is the heading from the previous leg.
+// A manoeuvre changes the heading during its bell. Each leg starts
+// on the previous tangent, including on a bell without a card.
 export function passage(start,legs) {
   const segments=[];
   let p=start;
@@ -84,20 +82,4 @@ export function aim(at,target,weapon,bonus=0) {
   const damage=hits?weapon.power+bonus+(rake?5:0)+(range<142?2:0):0;
   const miss=hits?'':range>weapon.range?'Out of range':'Off bearing';
   return {arc,at,target,range,hits,rake,damage,miss};
-}
-
-// Find the reachable rudder angle closest to the pointer. Comparing
-// bearings also works for short drags across the inside of the curve.
-export function steerTo(plan,point) {
-  const start=plan.state.player;
-  const dir=bearing(start,point);
-  let error=Infinity,choice=plan.order.course;
-  const limit=Math.max(...plan.events.map(e=>e.limit));
-  for(let n=-limit;n<=limit;n++) {
-    const legs=plan.events.map(e=>({run:e.run,bend:e.turn+clamp(n,-e.limit,e.limit)/4}));
-    const end=passage(start,legs)(1);
-    const delta=Math.abs(angle(bearing(start,end)-dir));
-    if(delta<error) {error=delta;choice=n;}
-  }
-  return choice;
 }

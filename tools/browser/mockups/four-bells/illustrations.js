@@ -119,11 +119,19 @@ const harpoon=line('M-8 96 117 26',ink,13)+line('M-8 92 117 22',amber,4)+
   path('M63 34 157 4 100 69 101 40Z',salt)+path('M77 34 157 4 101 40 100 69 110 28Z','#5fadb2')+
   path('M103 35 153 7 98 49Z',mint)+line('M55 47 63 60M59 45 67 58M63 43 71 56',salt,2)+
   line('M59 53Q89 92 26 85T3 58','#ffd07c',3);
+function tack(left) {
+  const curl='M124 88C132 32 100 31 59 33';
+  const arrow=line(curl,ink,18)+line(curl,ice,10)+
+    path('M27 34 69 7 63 33 70 59Z',ink)+path('M34 34 64 14 58 33 65 54Z',salt)+
+    line('M112 88C117 60 110 50 93 46M136 78Q136 51 128 42',salt,1.8);
+  return eclipse(left?139:34,17,ice)+(left?arrow:'<g transform="translate(168 0) scale(-1 1)">'+arrow+'</g>');
+}
 const art={
   guns:cannon,port:()=>seaTurn(1,amber),star:()=>seaTurn(-1,amber),pump:pail,brace:()=>shield('#c7b3ff'),
   screen:()=>eclipse(125,18,'#b6a5fb')+shield(ice),mend:hammer,charge:barrels,
+  left:()=>tack(true),right:()=>tack(false),patch:hammer,
   iron:()=>harpoon,snap:shot,
-  slip:()=>seaTurn(1,ice),ghost:()=>seaTurn(1,mint),
+  slip:()=>eclipse(126,22,ice)+move(20,28,.75,-1,schooner(1,ice))+line('M40 29 136 13M46 39 145 21',ice,3),ghost:()=>seaTurn(1,mint),
   run:()=>schooner(-1,amber)+repeat(4,i=>line(`M${18+i*7} ${26+i*10}l-34 14`,salt,1.65)),
   salvage:()=>eclipse(114,22,mint)+hammer(),thunder:()=>cannon()+line('M81 0 75 20 90 15 75 45 103 9 87 12 94 0',ice,3),
 };
