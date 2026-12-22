@@ -152,6 +152,7 @@ try {
   await tap('#reset');
   for(let i=0;i<4;i++) await tap('#go');
   assert.equal(await text('result'),'Lost to the Reach');
+  assert.equal(await visible('orders'),false);
   await tap('#again');
   await hp(36,43);
   for(const [course,fire] of [[2,50],[2,50],[0,25],[0,50],[0,50]]) {
@@ -160,6 +161,7 @@ try {
     await tap('#go');
   }
   assert.equal(await text('result'),'The corsair sinks');
+  assert.ok(await ev('document.getElementById("finish").getBoundingClientRect().top>=document.getElementById("water").getBoundingClientRect().bottom-1'));
   await hp(27,0);
   await tap('#undo');
   await hp(27,7);

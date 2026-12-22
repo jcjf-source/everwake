@@ -6,7 +6,7 @@ import { REGIONS } from '../src/data/archipelago.js';
 import { createTurnSystem } from '../src/core/game.js';
 import { serializeGame } from '../src/systems/persistence.js';
 import { launchFixture, issueOrder } from '../tools/sim/shoreFixtures.mjs';
-import { briefIntent, describeIntent } from '../src/ui/battleText.js';
+import { battleEnemies, briefIntent, describeIntent, inspectEnemy } from '../src/ui/battleText.js';
 import { landingTitle } from '../src/ui/landingTitle.js';
 import { battleChoice } from '../tools/sim/policy.mjs';
 
@@ -84,4 +84,18 @@ test('Mourning watch reads the last action and describes the actual reply throug
     assert.ok(describeIntent(copy,watched).includes('open to +'+guard.open));
     assert.match(briefIntent(copy,watched,true),/▸ Guard · no hit/);
   }
+});
+
+test('a tapped captain keeps its tactics; a first-land boss leaves its story out',()=>{
+  for(const index of [2,3]) {
+    const g=shore(5,index);
+    issueOrder(g,'site.'+index);
+    for(const row of battleEnemies(g.battle)) {
+      const said=inspectEnemy(row);
+      assert.ok(said.startsWith(row.name+' '));
+      assert.ok(said.endsWith('\n'+ENEMY_TYPES[row.type].behaviour));
+    }
+  }
+  const row={type:'ironKeeper',name:'Iron-keeper',intentText:'will strike · your block meets it'};
+  assert.equal(inspectEnemy(row),'Iron-keeper will strike\nYour block meets it');
 });

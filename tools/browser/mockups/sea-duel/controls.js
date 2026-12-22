@@ -104,7 +104,7 @@ export function showPlan(p,canUndo,completed,hint) {
   const {order,state,shot}=p;
   get('lab').dataset.mode=state.mode;
   get('lab').dataset.phase=completed?'over':'plot';
-  shown('orders',true);
+  shown('orders',!completed);
   shown('progress',false);
   shown('finish',completed);
   get('undo').disabled=get('replay').disabled=!canUndo;
@@ -120,11 +120,13 @@ export function showPlan(p,canUndo,completed,hint) {
   get('go').disabled=blocked;
   const action=p.trapped?'Too close':blocked?'Collision':order.weapon==='brace'?'Sail & brace':!shot.hits?'Fire wide':'Sail & fire';
   get('go').querySelector('span').textContent=action;
-  get('orders').inert=completed;
   if(completed) {
     text('lastTurn',turn(state.round)+' · '+lessons[state.mode][0]);
     text('result',p.next.outcome==='lost'?'Lost to the Reach':'The corsair sinks');
     text('summary','Storm Brig · '+p.next.hp+' hull remaining · '+p.next.wake+' Wake');
+    text('live',get('result').textContent+'. '+get('summary').textContent+'.');
+    showHint('');
+    return;
   }
   showHint(blocked?describe(p):hint??describe(p));
   text('live',turn(state.round)+'. '+describe(p)+'. Deal '+p.dealt+', take '+p.taken+'.');

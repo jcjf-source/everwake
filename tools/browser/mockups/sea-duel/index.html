@@ -55,10 +55,6 @@
     </div>
     <div id="hint"></div>
     <div id="flashes"></div>
-    <div id="finish" hidden>
-      <small id="lastTurn"></small><h2 id="result"></h2><p id="summary"></p>
-      <button id="again">Duel again</button>
-    </div>
     <div id="loading">Making sail…</div>
   </section>
   <section id="orders" aria-label="Orders">
@@ -92,6 +88,14 @@
     <div class="heading"><span id="action"></span> <b id="event"></b></div>
     <div class="gauge"><span id="elapsed"></span></div>
     <button id="skip">Skip</button>
+  </section>
+  <section id="finish" hidden aria-labelledby="result">
+    <div>
+      <small id="lastTurn"></small>
+      <h2 id="result"></h2>
+      <p id="summary"></p>
+    </div>
+    <button id="again"><i data-icon="reset"></i>Duel again</button>
   </section>
   <div id="live" class="sr" role="status"></div>
 </main>

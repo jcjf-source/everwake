@@ -529,13 +529,13 @@ function watchText(battle, e) {
   const a = battle.previewAnswers(e.id);
   if (e.intent.answers.guard.kind==='wait') {
     const {strike,guard,still}=e.intent.answers;
-    const answers={
-      strike:a.strike.total+' damage with '+strike.bleed+' Bleed if it gets through',
-      guard:'no hit, open to +'+guard.open+' damage',
-      still:'+'+still.rage+' Rage unless hit for '+still.balk,
+    const lines={
+      strike:'Strike last: '+a.strike.total+' damage − your block'+(strike.bleed?', Bleed '+strike.bleed+' if it gets through':''),
+      guard:'Guard last: no hit, and it is open to +'+guard.open+' damage',
+      still:'Neither: +'+still.rage+' Rage unless hit for '+still.balk,
     };
-    return 'answers your last move. A strike draws '+answers.strike+'. Guard last to leave it circling and open to +'+
-      guard.open+' damage. Without either move, it gains '+answers.still+'. Current response · '+answers[a.now];
+    return ['answers your last move this turn',
+      ...Object.keys(lines).filter(k=>k!=='still' || a.now==='still').map(k=>(k===a.now?'▸ ':'')+lines[k])].join('\n');
   }
   const lines = {
     strike: `Strike last: ${a.strike.total} damage − your block`,
@@ -843,8 +843,9 @@ export const intentLines = (text) => text.split(/ · |\n/).map((s, i) => (i ? s.
 
 /**
  * What a tap on enemy `e` (a row of `battleEnemies`) says: what it means to do, a line to each point, then how it
- * fights. Its health and statuses are on its plate, and each chip there says what it is. The keepers,
- * lords, Hound and Stair-warden leave the last line out: theirs tells the whole fight, not the turn.
+ * fights. Its health and statuses are on its plate, and each chip there says what it is. The first land's keepers,
+ * lords, Hound and Stair-warden leave the last line out: theirs tells the whole fight, not the turn. The island
+ * captains keep it (data/enemies/shoreTypes.js): it is how to meet each of their steps.
  */
 export function inspectEnemy(e) {
   const d = ENEMY_TYPES[e.type];
