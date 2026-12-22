@@ -50,7 +50,7 @@
       <input type="range" id="steer" min="-42" max="42" value="-24" aria-label="Rudder, port to starboard">
       <span id="length"></span>
     </div>
-    <div class="advice"><p id="hint"></p><p id="announce" role="status" aria-live="polite" hidden></p><p id="inspect" hidden></p></div>
+    <div class="advice"><p id="hint"></p><p id="announce" role="status" aria-live="polite" hidden></p><p id="inspect" hidden></p><p id="toolHint" hidden></p></div>
     <div class="history">
       <button id="example" title="Load an example pass" aria-label="Load example"><span data-art="stars"></span><span>Example</span></button>
       <button id="clear" title="Clear the four orders" aria-label="Clear orders" data-art="sweep"></button>
@@ -61,7 +61,7 @@
   <div class="end" id="end" hidden>
     <div class="ending">
       <small id="resultLine"></small><h2 id="result"></h2><p id="report"></p>
-      <div><button id="again" class="primary">Sail again</button><button id="endBack">Rewind</button><button id="endReplay">Replay</button></div>
+      <div><button id="claim" class="primary">Take a card</button><button id="again">Retry</button><button id="endBack">Rewind</button><button id="endReplay">Replay</button></div>
     </div>
   </div>
 </section>
@@ -77,7 +77,21 @@
       <button class="primary" id="commit"><span data-art="wheel"></span><span id="sailText">Sail four bells</span></button>
     </div>
   </div>
-  <div id="hand" aria-label="Five cards. Choose one half of each card."></div>
+  <div id="rack" data-mode="">
+    <button id="weapon" data-command="iron" aria-label="Fire the harpoon, once a turn for one crew">
+      <span class="weapon-art"></span>
+      <small>Bow weapon</small>
+      <strong>Harpoon</strong><span id="bolt"></span><span class="weapon-cost">1 <span data-art="sailor"></span></span>
+    </button>
+    <button id="drawPile" class="pile" title="View draw pile and deck"><span class="back"><span data-art="seal"></span><b id="drawCount"></b></span><span>Draw</span></button>
+    <div id="hand" role="group" aria-label="Hand of manoeuvre cards"></div>
+    <button id="discardPile" class="pile" title="View discard pile"><span class="back"><span id="lastDiscard"></span><b id="discardCount"></b></span><span>Discard</span></button>
+    <div id="deckTools">
+      <button id="keep" title="Choose a card to keep for the next turn"><span data-art="anchor"></span><span id="keepLabel">Keep</span></button>
+      <button id="trade" title="Discard a card and draw one, once a turn"><span data-art="swap"></span><span id="tradeLabel">Trade</span></button>
+      <button id="deckList" title="Inspect your deck"><span data-art="book"></span>Deck</button>
+    </div>
+  </div>
   <div id="movie" hidden>
     <div class="movie-row">
       <button id="pause">Pause</button><div id="narration" role="status"></div><button id="skip">Skip</button>

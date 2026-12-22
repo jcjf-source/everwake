@@ -1,17 +1,22 @@
-import { art, insignia, engrave } from './art.js';
-import { BELLS, CARDS, CREW, STATIONS, FAULT, hand, choose } from './cards.js';
+import { art, engrave } from './art.js';
+import { BELLS, CREW, STATIONS, FAULT } from './cards.js';
 import { clamp, step } from '../sea-duel/courses.js';
-import { HULL, ENEMY, plot } from './battle.js';
+import { HULL } from './battle.js';
+import { renderFan, layout } from './hand.js';
+import { vignette } from './illustrations.js';
+import { OPENING } from './deck.js';
 
 export const get=id=>document.getElementById(id);
-const signed=n=>n>0?'+'+n:String(n).replace('-','−');
+
 const on=(el,v)=>el.setAttribute('aria-pressed',String(!!v));
 const text=(el,v)=>{if(el.textContent!==v) el.textContent=v;};
 const pin=[],slot=[],station={};
-let built='',lastFrame='';
+let lastFrame='';
 
 export function build() {
   engrave();
+  document.querySelector('.weapon-art').innerHTML=vignette('iron');
+  new ResizeObserver(layout).observe(get('hand'));
   for(const [i,bell] of BELLS.entries()) {
     const name='Bell '+bell;
     const a=document.createElement('div');
@@ -38,60 +43,6 @@ export function build() {
     button.innerHTML=art({guns:'cannon',helm:'wheel',bow:'harpoon'}[id])+name;
     get('stations').append(button);
     station[id]=button;
-  }
-}
-
-const suits={pump:'blue',barrel:'amber',cannon:'red',harpoon:'mint',brace:'purple',
-  lamp:'mint',wave:'blue',moon:'purple',storm:'red',repair:'blue',chain:'amber',sail:'mint'};
-function drawHand(p) {
-  const cards=hand(p.state.round);
-  const hash=cards.join()+JSON.stringify(p.rig);
-  if(built===hash) return;
-  built=hash;
-  get('hand').innerHTML=cards.map((id,j)=>{
-    const card=CARDS[id];
-    const buttons=card.pair.map((key,face)=>{
-      const c=p.kit[key];
-      return `<button class="face" data-card="${id}" data-face="${face}" data-command="${key}" aria-label="${c.name}, ${c.effect}, ${c.cost} crew">
-        <span class="face-symbol">${art(c.icon)}</span><span class="face-label"><b>${c.name}</b><span>${c.effect}</span></span>
-        <span class="cost" title="${c.cost} crew">${c.cost}${art('sailor')}</span></button>`;
-    }).join('');
-    const noise=id==='broad'?'Loud':id==='whaler'?'Quiet':'';
-    return `<article class="card ${suits[card.art]}" data-suit="${id}" aria-label="${card.name}">
-      <div class="card-title">${insignia(card.art)}<span>${card.name}</span>${noise?'<i>'+noise+'</i>':''}<small>${j+1}</small></div>
-      ${buttons}</article>`;
-  }).join('');
-}
-
-function refreshCards(p) {
-  for(const [index,el] of Array.from(get('hand').children).entries()) {
-    const id=el.dataset.suit;
-    const e=p.events.find(e=>e.item?.card===id);
-    el.classList.toggle('used',!!e);
-    text(el.querySelector('small'),e?BELLS[e.index]:String(index+1));
-    for(const b of el.querySelectorAll('.face')) {
-      const key=b.dataset.command;
-      const c=p.kit[key];
-      const chosen=e?.id===key;
-      on(b,chosen);
-      const pos=e?.index??p.focus;
-      const before=p.events[pos-1]?.faults??p.state.faults;
-      const replaced=p.events[pos].cmd?.cost??0;
-      const short=p.used-replaced+c.cost-CREW.length;
-      let shot;
-      if(c.power && !chosen && short<=0) {
-        const trial=choose(p.order,p.focus,id,+b.dataset.face);
-        shot=plot(p.state,trial.order,p.rig).events[pos].shot;
-      }
-      const status=before.includes(c.station)?FAULT[c.station]:short>0?'Need '+short+' more crew':shot?
-        shot.hits?shot.damage+(shot.rake?' stern':' hit')+' · '+signed(c.noise)+' Wake':shot.miss:'';
-      const alert=!chosen && (short>0 || before.includes(c.station) || (shot && !shot.hits));
-      b.classList.toggle('warn',alert||!!(chosen && e.error));
-      b.classList.toggle('hit',!!shot?.hits && !alert);
-      const info=chosen?'Bell '+BELLS[e.index]+' · '+(e.error?'Blocked':effect(e)):status||c.effect;
-      text(b.querySelector('.face-label span'),info);
-      b.title=c.name+' · '+c.effect+' · '+c.cost+' crew'+(chosen?' · Select again to return':status?' · '+status+' on '+BELLS[pos]:'');
-    }
   }
 }
 
@@ -135,7 +86,7 @@ function renderTrack(p,at=-1,playing=false) {
     button.disabled=playing;
     el.querySelector('.assigned').innerHTML=`<strong>${name}</strong><span>${crew||info}</span>`;
     el.querySelector('.remove').hidden=!e.cmd||playing;
-    button.title='Bell '+BELLS[i]+' · '+name+' · '+info;
+    button.title='Bell '+BELLS[i]+' · '+name+' · '+info+(e.cmd?' · Tap to return':'');
     const node=pin[i].el;
     on(node,active);
     node.classList.toggle('set',!!e.cmd);
@@ -157,9 +108,9 @@ function headers(p,current=null) {
   const s=p.state,now=current??s,projected=current??p.next;
   text(get('round'),String(s.round).padStart(2,'0'));
   get('hull').innerHTML=now.hp+' <span>/ '+HULL+'</span>';
-  get('foe').innerHTML=now.foe+' <span>/ '+ENEMY+'</span>';
+  get('foe').innerHTML=now.foe+' <span>/ '+s.maxFoe+'</span>';
   meter('playerBar',now.hp,projected.hp,HULL);
-  meter('enemyBar',now.foe,projected.foe,ENEMY);
+  meter('enemyBar',now.foe,projected.foe,s.maxFoe);
   const wake=now.wake+(projected.wake!==now.wake?' → '+projected.wake:'');
   get('wake').innerHTML=art('wave')+' Wake '+wake+(!current && p.breach?' · Breach!':'');
   get('wake').classList.toggle('danger',(!current&&p.breach)||projected.wake>=70);
@@ -194,18 +145,19 @@ export function tip(p) {
   if(p.next.outcome==='lost') return 'This course will sink the brig.';
   const miss=p.shots.find(e=>!e.shot.hits);
   if(miss) return BELLS[miss.index]+' · '+miss.shot.miss+'. Turn the wheel or move the shot.';
-  if(!p.used && p.state.round===1) return 'Try Pump out → Hard port → Broadside, or load Example.';
-  if(!p.used && p.state.faults.includes('helm')) return 'Jammed helm · limited to 15°. Repair it to unlock manoeuvres.';
-  if(!p.used) return 'Choose orders for each bell. Drag the gold wheel to steer.';
-  if(!p.dealt && p.used<4 && p.state.round===1) return p.events[3].faults.includes('guns')?'Gun deck flooded. Use Pump out before firing.':
-    p.events.some(e=>e.turn)?'Check the bearing on Broadside or Harpoon.':'Try Hard port before you fire, or boost the shot with Double charge.';
+  const lesson=p.state.round===1 && OPENING.every(key=>p.state.deck.hand.includes(key));
+  if(!p.order.slots.some(Boolean) && lesson) return 'Play Pump out, Hard port and Broadside, or try Example.';
+  if(!p.order.slots.some(Boolean) && p.state.faults.includes('helm')) return 'Jammed helm · limited to 15°. Repair it to unlock manoeuvres.';
+  if(!p.order.slots.some(Boolean)) return 'Play a card or drag it onto a bell. Steer with the gold wheel.';
+  if(!p.dealt && p.used<4 && lesson) return p.events[3].faults.includes('guns')?'Gun deck flooded. Use Pump out before firing.':
+    p.events.some(e=>e.turn)?'Check the bearing on Broadside or Harpoon.':'Play Hard port to turn, or Double charge to boost the shot.';
   if(p.damage) return 'Salvo will hit the '+STATIONS[p.damage].toLowerCase()+'. Steer out of the stripes or brace.';
   if(p.chase && p.hurt) return 'Clear of the salvo. A close shot will still deal 3 at the exit.';
   if(p.blast && !p.hurt) return 'Guard absorbs all '+p.blast+' incoming damage.';
   return 'Clear of return fire. Your final heading carries into the next turn.';
 }
 
-export function renderPlan(p,history,over=false) {
+export function renderPlan(p,history,over=false,mode='') {
   get('game').dataset.phase=over?'over':'plot';
   get('end').hidden=!over;
   const fix=get('repair'),fault=p.events[3].faults[0];
@@ -218,21 +170,22 @@ export function renderPlan(p,history,over=false) {
   lastFrame='';
   headers(p,over?p.next:null);
   get('back').disabled=get('replay').disabled=!history.length;
-  get('clear').disabled=!p.used;
+  get('clear').disabled=!p.order.slots.some(Boolean);
   get('dock').disabled=over;
   const count=Object.values(p.rig).filter(Boolean).length;
   get('upgrades').hidden=!count;
   text(get('upgrades'),String(count));
   if(over) {
     const won=p.next.outcome==='won';
+    get('claim').hidden=!won;
+    get('again').classList.toggle('primary',!won);
     text(get('resultLine'),'Turn '+p.state.round+' · '+(won?'Victory':'Defeat'));
     text(get('result'),won?'The corsair sinks':'Lost to the Reach');
     text(get('report'),(won?p.next.hp+' hull left':p.next.foe+' enemy hull left')+' · '+p.next.wake+' Wake · '+history.reduce((n,p)=>n+p.dealt,0)+' damage dealt');
     return;
   }
-  drawHand(p);
-  refreshCards(p);
   renderTrack(p);
+  renderFan(p,mode);
   crew(p);
   const helm=get('steer');
   const limit=Math.max(...p.events.map(e=>e.limit));
@@ -247,7 +200,7 @@ export function renderPlan(p,history,over=false) {
   text(get('length'),Math.round(p.length)+' m');
   get('numbers').innerHTML=`<span>Deal <b>${p.dealt}</b></span><span>Take <b>${p.taken}</b></span>`;
   get('commit').disabled=!!p.reason;
-  const label=p.reason?'Revise orders':p.breach?'Risk breach':!p.used?'Coast four bells':'Sail four bells';
+  const label=p.reason?'Revise orders':p.breach?'Risk breach':!p.order.slots.some(Boolean)?'Coast four bells':'Sail four bells';
   text(get('sailText'),label);
   text(get('hint'),tip(p));
   get('hint').classList.toggle('danger',!!(p.reason || p.breach || p.next.outcome==='lost'));

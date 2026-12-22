@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { plot, resolve, start } from '../tools/browser/mockups/four-bells/battle.js';
-import { blank, fittings, hand, initial, patch, pick, put, swap } from '../tools/browser/mockups/four-bells/cards.js';
+import { blank, fittings, initial, patch, pick, put, swap, weapon } from '../tools/browser/mockups/four-bells/cards.js';
+import { OPENING, STARTER, SPOILS, deal, endTurn, inHand, recruit, trade, unplayed } from '../tools/browser/mockups/four-bells/deck.js';
 import { example } from '../tools/browser/mockups/four-bells/example.js';
 import { frameAt, sequence, sounds } from '../tools/browser/mockups/four-bells/playback.js';
 import { locateBells } from '../tools/browser/mockups/four-bells/hud.js';
@@ -9,29 +10,104 @@ import { steerTo } from '../tools/browser/mockups/four-bells/navigation.js';
 import { angle, distance } from '../tools/browser/mockups/sea-duel/courses.js';
 
 const standard=fittings(),advanced=fittings(true);
-const pump=pick('bilge',0),port=pick('powder',1),charge=pick('powder',0);
-const guns=pick('broad',0),iron=pick('whaler',0),brace=pick('bulwark',0);
-const order=(items,course=-24)=>({course,slots:blank().map((_,i)=>items[i]??null)});
+const pump=pick('pump'),port=pick('port'),charge=pick('charge');
+const guns=pick('guns'),iron=weapon(),brace=pick('brace');
+const order=(items,course=-24)=>({course,keep:null,slots:blank().map((_,i)=>items[i]??null)});
 const opening=(items,course,rig=standard)=>plot(start(),order(items,course),rig);
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' differs from '+b);
 
-test('one use per card, one deal per turn, no lost orders when two packs share a hand',()=>{
-  const support=[];
-  for(let i=1;i<=100;i++) {
-    const cards=hand(i);
-    assert.equal(new Set(cards).size,5);
-    assert.deepEqual(cards.slice(2,4),['broad','whaler']);
-    support.push(cards[0],cards[1],cards[4]);
-  }
-  for(let i=0;i<support.length;i+=10) assert.equal(new Set(support.slice(i,i+10)).size,10);
-  assert.equal(opening([port,charge]),null);
-  assert.equal(opening([pick('watch',0)]),null);
+test('one physical copy per order and one harpoon per turn',()=>{
+  const s=start(),deck=s.deck;
+  assert.deepEqual(deck.hand,OPENING);
+  assert.equal(deck.draw.length,7);
+  assert.deepEqual(deck.discard,[]);
+  assert.ok(opening([port,charge]));
+  assert.equal(opening([port,port]),null);
+  assert.equal(opening([iron,iron]),null);
+  assert.equal(opening([pick('guns:2')]),null);
   assert.equal(opening([],43),null);
-  assert.equal(opening([{card:'broad',id:'iron'}]),null);
+  assert.equal(opening([{card:'guns',id:'iron'}]),null);
   const a=order([pump,port,guns]);
-  assert.deepEqual(put(a,3,charge).slots,[pump,null,guns,charge]);
+  assert.deepEqual(put(a,3,charge).slots,[pump,port,guns,charge]);
   assert.deepEqual(swap(a,0,1).slots,[port,pump,guns,null]);
+  assert.deepEqual(inHand(deck,a),['charge','brace']);
   assert.deepEqual(a.slots,[pump,port,guns,null]);
+  const twin=start({opening:['pump','guns','guns:2']});
+  const two=plot(twin,order([pump,guns,pick('guns:2')]),advanced);
+  assert.equal(two.reason,'');
+  assert.equal(two.shots.length,2);
+  assert.deepEqual(two.next.deck.discard.slice(0,3),['pump','guns','guns:2']);
+});
+
+test('keep, trade and preview obey the same draw and discard rules',()=>{
+  const s=start(),deck=s.deck,copy=structuredClone(deck);
+  const plan={...order([pump,port,guns]),keep:'brace'};
+  assert.equal(plot(s,{...plan,keep:'pump'},standard),null);
+  assert.equal(plot(s,{...plan,keep:'run'},standard),null);
+  assert.equal(put(plan,3,brace).keep,null);
+  assert.deepEqual(unplayed(deck,plan),['charge']);
+  for(const key of ['pump','brace','run']) assert.equal(trade(deck,plan,key),null);
+  const fresh=trade(deck,plan,'charge');
+  assert.deepEqual(inHand(fresh,plan),['brace',deck.draw[0]]);
+  assert.deepEqual(fresh.discard,['charge']);
+  assert.equal(trade(fresh,plan,deck.draw[0]),null);
+  const before=structuredClone(fresh);
+  const prior={...s,deck:fresh};
+  const next=plot(prior,plan,standard).next;
+  assert.deepEqual(next,resolve(prior,plan,standard));
+  assert.deepEqual(next.deck.hand,['brace',...deck.draw.slice(1,5)]);
+  assert.deepEqual(next.deck.discard,['charge','pump','port','guns',deck.draw[0]]);
+  assert.equal(next.deck.traded,false);
+  assert.deepEqual(fresh,before);
+  assert.deepEqual(deck,copy);
+});
+
+test('discard reshuffles only on demand, keeping each copy exactly once across many hands',()=>{
+  const pack=STARTER.slice(0,10);
+  const second=endTurn(deal({cards:pack}),initial());
+  assert.equal(second.draw.length,0);
+  assert.equal(second.cycles,0);
+  const swapOut=trade(second,initial(),second.hand[4]);
+  assert.equal(swapOut.cycles,1);
+  assert.deepEqual(swapOut.discard,[second.hand[4]]);
+  assert.ok(OPENING.includes(swapOut.hand.at(-1)));
+  const hands=new Set();
+  for(let seed=1;seed<=24;seed++) {
+    const opts={opening:[],seed};
+    let deck=deal(opts);
+    hands.add(deck.hand.join(','));
+    assert.deepEqual(deck,deal(opts));
+    for(let turn=0;turn<30;turn++) {
+      const plan={...order([pick(deck.hand[0]),pick(deck.hand[2])]),keep:turn%2?deck.hand[1]:null};
+      const before=deck;
+      if(turn%3) deck=trade(deck,plan,deck.hand[4]);
+      deck=endTurn(deck,plan);
+      assert.equal(deck.hand.length,5);
+      if(plan.keep) assert.equal(deck.hand[0],before.hand[1]);
+      assert.deepEqual([...deck.hand,...deck.draw,...deck.discard].sort(),STARTER.slice().sort());
+    }
+    assert.ok(deck.cycles>7);
+  }
+  assert.ok(hands.size>20);
+});
+
+test('prizes enter the next opening hand even on repeat picks',()=>{
+  assert.equal(recruit(STARTER,'iron'),null);
+  assert.throws(()=>deal({cards:[...STARTER,'pump']}),/Invalid/);
+  assert.throws(()=>deal({opening:['ghost']}),/Invalid/);
+  for(const prize of SPOILS) {
+    const acquired=recruit(STARTER,prize);
+    const again=recruit(acquired.cards,prize);
+    const s=start({...again,level:3});
+    assert.equal(s.deck.cards.length,14);
+    assert.equal(s.deck.hand[0],prize+':2');
+    assert.equal(s.foe,start().foe+12);
+    const p=plot(s,order([patch('guns'),pick(s.deck.hand[0])]),standard);
+    assert.equal(p.reason,'');
+    assert.equal(p.events[1].id,prize);
+    assert.equal(p.used,prize==='ghost'?1:2);
+  }
+  assert.equal(STARTER.length,12);
 });
 
 test('same enemy, different costs for turning, charging and a quiet shot',()=>{
@@ -70,10 +146,10 @@ test('the firing instant, earlier repairs and the four-sailor limit are binding'
   assert.deepEqual(resolve(s,tooMany,p.rig),p.next);
   assert.deepEqual(s,copy);
   const hit=opening([pump,charge,guns]).next;
-  const later=pick('lantern',1);
+  const later=pick('star');
   assert.match(plot(hit,order([later,patch('helm')]),standard).reason,/Jammed/);
   assert.equal(plot(hit,order([],-42),standard).turn,-15);
-  assert.equal(plot(hit,order([patch('helm'),later],-32),standard).turn,-86);
+  assert.equal(plot(hit,order([patch('helm'),later],-32),standard).turn,22);
 });
 
 test('a continuous rudder carries both headings into the next pass',()=>{
@@ -90,7 +166,8 @@ test('a continuous rudder carries both headings into the next pass',()=>{
     close(distance(p[name](1),next[name](0)),0);
     close(p[name](1).h,next[name](0).h);
   }
-  assert.ok(opening([pick('bilge',1)]).length>opening([null,null,pick('bilge',1)]).length);
+  const faster=items=>plot(start({opening:['run']}),order(items),standard).length;
+  assert.ok(faster([pick('run')])>faster([null,null,pick('run')]));
 });
 
 test('a breach happens once, bypasses guard and can sink the brig',()=>{

@@ -1,22 +1,27 @@
 import { angle, clamp, DEG, distance } from '../sea-duel/courses.js';
-import { BELLS, CARDS, CREW, FAULT, STATIONS, commands, hand } from './cards.js';
+import { BELLS, CREW, FAULT, STATIONS, commands } from './cards.js';
+import { deal, endTurn, kind } from './deck.js';
 import { STEER, STRIDE, aim, brig, collision, corsair, inside, passage, pursuit, threat } from './navigation.js';
 
 export const HULL=36, ENEMY=46, CHASE=270;
-export const start=()=>({
-  mode:'bells',round:1,player:brig(),enemy:corsair(),hp:31,foe:ENEMY,
+export const start=({level=1,...setup}={})=>({
+  mode:'bells',round:1,player:brig(),enemy:corsair(),hp:31,foe:ENEMY+6*(level-1),
+  deck:deal(setup),level,maxFoe:ENEMY+6*(level-1),
   wake:42,faults:['guns'],outcome:null,
 });
 
 function validate(state,order,limit) {
   if(!state || state.outcome || !order || !Number.isInteger(order.course) ||
      Math.abs(order.course)>limit || !Array.isArray(order.slots) || order.slots.length!==4) return false;
-  const available=new Set(hand(state.round));
+  const available=new Set(state.deck.hand);
+  if(order.keep!=null && !available.delete(order.keep)) return false;
+  let fired=false;
   for(const slot of order.slots) {
     if(slot===null) continue;
     if(!slot || typeof slot!=='object') return false;
     if(slot.id==='patch' && !slot.card && Object.hasOwn(STATIONS,slot.station)) continue;
-    if(!available.delete(slot.card) || !CARDS[slot.card].pair.includes(slot.id)) return false;
+    if(slot.id==='iron' && !slot.card && !fired) {fired=true;continue;}
+    if(!available.delete(slot.card) || kind(slot.card)!==slot.id) return false;
   }
   return true;
 }
@@ -99,7 +104,8 @@ export function plot(state,order,rig) {
   const damage=hurt && danger?incoming.station:null;
   if(damage && !faults.includes(damage)) faults.push(damage);
   const outcome=hp===0?'lost':!foe?'won':null;
-  const next={...state,round:state.round+1,player:end,enemy:incoming.at,hp,foe,wake,faults,outcome};
+  const next={...state,round:state.round+1,player:end,enemy:incoming.at,hp,foe,wake,faults,outcome,
+    deck:outcome?state.deck:endTurn(state.deck,order)};
   const invalid=events.find(e=>e.error);
   const trapped=!outcome && !invalid && contact===null && distance(end,incoming.at)<400 && !pursuit(next);
   const reason=invalid?BELLS[invalid.index]+' · '+invalid.error:contact!==null?'Hull collision · steer clear':

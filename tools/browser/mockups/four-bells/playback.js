@@ -40,7 +40,7 @@ export function frameAt(p,seq,elapsed) {
   const landed=!!volley && impact>=0;
   const offset=p.damage==='helm'?-21:p.damage==='bow'?22:0;
   const exchange={...p,end:offset?step(p.end,p.end.h,offset):p.end,shot:volley?.shot??{arc:{label:''}},
-    order:{weapon:volley?.id||'brace'},dealt:volley?.dealt||0};
+    order:{weapon:volley?(volley.id==='iron'?'iron':'guns'):'brace'},dealt:volley?.dealt||0};
   const sink=volley?.sunk?ease(impact/1.32):0;
   const founder=p.next.hp===0?ease((p.hurt>=p.state.hp+p.heal?strike:breach)/1.04):0;
   const age=index===-1?-1:elapsed-seq.bells[index];

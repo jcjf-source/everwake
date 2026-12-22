@@ -73,7 +73,7 @@ export function inside({at,h,near,far,half},target) {
 }
 
 export function aim(at,target,id,weapon,bonus=0) {
-  const guns=id==='guns';
+  const guns=weapon.station==='guns';
   const starboard=angle(bearing(at,target)-at.h)>0;
   const h=guns?at.h+(starboard?1:-1)*Math.PI/2:at.h;
   const label=guns?(starboard?'Starboard':'Port'):'Bow';

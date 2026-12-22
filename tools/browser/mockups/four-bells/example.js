@@ -1,21 +1,24 @@
-import { hand, initial, pick, patch } from './cards.js';
+import { initial, patch, pick, weapon } from './cards.js';
+import { OPENING } from './deck.js';
 import { plot } from './battle.js';
 import { STEER } from './navigation.js';
 
-// The first puzzle is deliberately hand-authored. On later deals show
-// just a bearing for one shot, leaving the rest up to the captain.
+// Only the first, teaching hand has a prepared pass. A fresh shuffle
+// always uses cards that are actually in hand.
 export function example(state,rig) {
-  if(state.round===1) {
-    return {course:-24,slots:[pick('bilge',0),pick('powder',1),pick('broad',0),rig.drill?pick('bulwark',0):null]};
+  const {hand}=state.deck;
+  if(state.round===1 && OPENING.every(k=>hand.includes(k))) {
+    return {course:-24,slots:[pick('pump'),pick('port'),pick('guns'),rig.drill?pick('brace'):null],keep:null};
   }
   let best=initial(state.round),score=-Infinity;
   const max=STEER(rig);
-  const moves=[null,...hand(state.round).map(c=>pick(c,1))];
-  for(const attack of [pick('broad',0),pick('whaler',0)]) {
-    const station=attack.id==='guns'?'guns':'bow';
+  const cards=hand.map(pick);
+  const moves=[null,...cards.filter(c=>['port','star','slip','run','ghost'].includes(c.id))];
+  const attacks=[...cards.filter(c=>['guns','snap','thunder'].includes(c.id)),weapon()];
+  for(const attack of attacks) {
+    const station=attack.id==='iron'?'bow':'guns';
     const repair=state.faults.includes(station)?[patch(station)]:[];
     for(const move of moves) {
-      if(move?.card===attack.card) continue;
       const opening=move?[...repair,move]:repair;
       for(const course of [0,-max,max,-Math.floor(max/2),Math.floor(max/2)]) {
         for(let i=opening.length;i<4;i++) {

@@ -1,4 +1,6 @@
-// Click to assign, or drag a card half / existing order to a bell on
+import { LOOK_MS } from '../../../../src/ui/handLayout.js';
+
+// Click to assign, or drag a card or existing order to a bell on
 // the rail or on the ocean. Capture once the drag threshold is crossed
 // so an ordinary tap keeps its normal keyboard-equivalent click.
 export function gestures(actions) {
@@ -7,6 +9,7 @@ export function gestures(actions) {
   function cleanup() {
     actions.clearPeek();
     drag?.ghost?.remove();
+    drag?.source?.classList.remove('in-flight');
     drag?.target?.classList.remove('drop');
     host.classList.remove('dragging');
     drag=null;
@@ -18,8 +21,8 @@ export function gestures(actions) {
     const steer=actions.charted() && (e.target.id==='water' || e.target.closest('[data-bell="3"]'));
     const source=e.target.closest('.filled [data-slot],[data-card]');
     if(!steer && !source) return;
-    if(source?.dataset.card && e.pointerType==='touch') actions.peek(source,240);
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,steer,source,started:false};
+    if(source?.dataset.card && e.pointerType==='touch') actions.peek(source,0);
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,steer,source,started:false,down:e.timeStamp};
   });
   host.addEventListener('pointermove',e=>{
     if(!drag || drag.id!==e.pointerId || !actions.available()) return;
@@ -32,7 +35,11 @@ export function gestures(actions) {
       if(!drag.steer) {
         const ghost=document.createElement('div');
         ghost.className='ghost';
-        ghost.textContent=drag.source.querySelector('strong,b').textContent;
+        if(drag.source.dataset.card) {
+          ghost.classList.add('card-drag');
+          ghost.append(drag.source.firstElementChild.cloneNode(true));
+          drag.source.classList.add('in-flight');
+        } else ghost.textContent=drag.source.querySelector('strong').textContent;
         host.append(ghost);
         drag.ghost=ghost;
         host.classList.add('dragging');
@@ -51,11 +58,12 @@ export function gestures(actions) {
   });
   host.addEventListener('pointerup',e=>{
     if(!drag || drag.id!==e.pointerId) return;
+    if(!drag.started && drag.source?.dataset.card && e.pointerType==='touch' && e.timeStamp-drag.down>=LOOK_MS) block=true;
     if(actions.available() && drag.target) {
       const t=drag.target.dataset;
       const i=Number(t.index??t.bell);
       const src=drag.source.dataset;
-      if(src.card) actions.face(src.card,+src.face,i);
+      if(src.card) actions.face(src.card,i);
       else actions.swap(+src.slot,i);
     }
     cleanup();

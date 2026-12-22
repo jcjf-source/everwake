@@ -26,14 +26,3 @@ export const art=name=>stamps[name]?
 export function engrave() {
   for(const el of document.querySelectorAll('[data-art]')) el.innerHTML=art(el.dataset.art);
 }
-
-// Engraved fan behind each suit. Each stroke fades towards the rim.
-const rays=Array.from({length:38},(_,i)=>{
-  const a=i*Math.PI/19;
-  const r=14+(i%4)*.6;
-  const n=17+((i*13)%7);
-  return `<path opacity="${.22+(i%3)*.11}" d="M${(32+r*Math.cos(a)).toFixed(1)} ${(24+r*Math.sin(a)).toFixed(1)}L${(32+n*Math.cos(a)).toFixed(1)} ${(24+n*Math.sin(a)).toFixed(1)}"/>`;
-}).join('');
-export const insignia=name=>`<span class="seal"><svg viewBox="0 0 64 48" fill="none" stroke-width=".82" stroke="currentColor" aria-hidden="true">
- <path d="M4 24 14 22 14 26ZM60 24 50 22 50 26Z" fill="currentColor"/>
- ${rays}<circle cx="32" cy="24" r="14" stroke-width=".8" opacity=".55"/><circle cx="32" cy="24" r="16" opacity=".46" stroke-dasharray="1 3"/></svg>${art(name)}</span>`;

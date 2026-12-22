@@ -4,7 +4,9 @@ import { chart } from '../sea-duel/chart.js';
 import { soundSwitch } from '../sea-duel/sound.js';
 import { start, plot } from './battle.js';
 import { STEER, steerTo } from './navigation.js';
-import { fittings, initial, hand, patch, choose, put, swap, blank } from './cards.js';
+import { fittings, initial, patch, place, pick, weapon, put, swap, blank } from './cards.js';
+import { inHand, kind, trade, recruit, OPENING } from './deck.js';
+import { lift, collect } from './hand.js';
 import { build, compare, get, impacts, movePins, movieState, renderPlan, setCamera } from './hud.js';
 import { sceneOptions } from './water.js';
 import { frameAt, sequence, sounds } from './playback.js';
@@ -17,7 +19,8 @@ const audio=soundSwitch(get('sound'),sounds);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const sea=get('sea');
 let canvas=get('water'),view;
-let state=start(),order=initial(),rig=fittings(),focus=0;
+let setup={},mode='';
+let state=start(setup),order=initial(),rig=fittings(),focus=0;
 let p,movie=null,instant=null;
 let previewPlan=null,previewTimer;
 const history=[];
@@ -68,7 +71,7 @@ function plan() {
   p=state.outcome?history.at(-1):plot(state,order,rig);
   p.focus=focus;
   get('movie').hidden=true;
-  renderPlan(p,history,!!state.outcome);
+  renderPlan(p,history,!!state.outcome,mode);
   redraw();
 }
 
@@ -79,13 +82,51 @@ function assign(next,index) {
   get('announce').hidden=true;
   plan();
 }
-function face(id,half,drop) {
+function tool(name) {
   if(!available()) return;
-  const change=choose(order,focus,id,half,drop);
-  assign(change.order,change.focus);
+  if(name==='keep' && order.keep) {
+    mode='';
+    assign({...order,keep:null},focus);
+    return;
+  }
+  mode=mode===name?'':name;
+  plan();
+}
+function queue(item,dest) {
+  if(!available()) return;
+  const index=dest??focus;
+  if(order.slots[index] && dest===undefined) {
+    toast('Four bells full. Return one order or drop the new card on it.');
+    return;
+  }
+  const next=place(order,index,item);
+  const trial=plot(state,next.order,rig);
+  if(!trial) return;
+  const error=trial.events[index].error;
+  if(error && dest===undefined) {
+    toast(error);
+    return;
+  }
+  mode='';
+  assign(next.order,next.focus);
+}
+function face(card,drop) {
+  if(!available() || !inHand(state.deck,order).includes(card)) return;
+  if(mode==='keep') {
+    mode='';
+    assign({...order,keep:card},focus);
+  } else if(mode==='trade') {
+    const deck=trade(state.deck,order,card);
+    if(!deck) {toast('Release the kept card to trade it.');return;}
+    state={...state,deck};
+    mode='';
+    plan();
+    toast('Drew '+p.kit[kind(deck.hand.at(-1))].name+'. Trade refreshes next turn.');
+  } else queue(pick(card),drop);
 }
 function clearPeek() {
   clearTimeout(previewTimer);
+  lift(null);
   if(previewPlan) {
     previewPlan=null;
     compare(null);
@@ -96,11 +137,17 @@ function peek(button,delay,drop) {
   clearPeek();
   if(!button || !available()) return;
   const show=()=>{
-    if(!available()) return;
-    const change=choose(order,focus,button.dataset.card,+button.dataset.face,drop);
-    if(change.remove) return;
-    const trial=plot(state,change.order,rig);
-    trial.focus=change.index;
+    if(!available() || !button.isConnected) return;
+    const card=button.dataset.card;
+    if(card && !inHand(state.deck,order).includes(card)) return;
+    if(card && drop===undefined) lift(button);
+    if(mode || !card && order.slots.some(o=>o?.id==='iron')) return;
+    const index=drop??focus;
+    if(order.slots[index] && drop===undefined) return;
+    const next=place(order,index,card?pick(card):weapon());
+    const trial=plot(state,next.order,rig);
+    if(!trial) return;
+    trial.focus=index;
     previewPlan={...p,trial};
     compare(trial);
     redraw();
@@ -110,37 +157,49 @@ function peek(button,delay,drop) {
 }
 function repair(id) {
   if(!available() || !p.events[3].faults.includes(id)) return;
-  const next=put(order,focus,patch(id));
-  const free=next.slots.indexOf(null);
-  assign(next,free===-1?focus:free);
+  queue(patch(id));
 }
 function steer(course) {
   if(available() && order.course!==course) assign({...order,course},focus);
 }
 function demo() {
   if(!available()) return;
+  mode='';
   const next=example(state,rig);
   const empty=next.slots.indexOf(null);
   assign(next,empty<0?2:empty);
   if(waterline) camera(false);
-  if(state.round===1 && !rig.drill) toast('Try Refit → Veteran gunners to free a sailor for Brace.');
+  if(state.round===1 && !rig.drill && OPENING.every(k=>state.deck.hand.includes(k))) toast('Try Refit → Veteran gunners to free a sailor for Brace.');
   else if(state.round>1) toast('A firing angle to start from. Add orders or change the course.');
 }
 
 function reset() {
   history.length=0;
-  state=start();
+  state=start(setup);
+  mode='';
   order=initial();
   focus=0;
   closeMovie();
   camera(false);
   plan();
 }
+function fresh() {
+  setup={cards:state.deck.cards,opening:[],level:state.level,seed:Math.floor(Math.random()*4294967296)};
+  reset();
+}
+function advance(card) {
+  if(state.outcome!=='won') return;
+  const deck=card?recruit(state.deck.cards,card):{cards:state.deck.cards,opening:[]};
+  setup={...deck,seed:state.deck.seed,level:state.level+1};
+  reset();
+  toast('Duel '+state.level+' · '+state.maxFoe+' enemy hull'+(card?' · '+p.kit[card].name+' drawn':''));
+}
 function rewind() {
   if(movie || !history.length) return;
   const back=history.pop();
   ({state,order,rig}=back);
   focus=back.focus;
+  mode='';
   get('announce').hidden=true;
   camera(false);
   plan();
@@ -173,6 +232,8 @@ function play(replay=false) {
   clearPeek();
   const pass=replay?history.at(-1):p;
   if(!pass || pass.reason || !replay && state.outcome) return;
+  mode='';
+  if(!replay) collect(pass);
   p=pass;
   movie={seq:sequence(p),replay,paused:false,priorView:waterline};
   instant=frameAt(p,movie.seq,0);
@@ -217,7 +278,7 @@ const preview=given=>{
   const limit=STEER(given);
   return plot(state,{...order,course:clamp(order.course,-limit,limit)},given);
 };
-const menus=sheets({example:demo,reset,preview,refit:next=>{
+const menus=sheets({example:demo,reset,fresh,advance,tutorial:()=>{setup={};reset();},preview,refit:next=>{
   order=preview(next).order;
   rig=next;
   plan();
@@ -225,7 +286,7 @@ const menus=sheets({example:demo,reset,preview,refit:next=>{
 }});
 get('dock').onclick=()=>menus.refit(p);
 get('guide').onclick=()=>menus.guide(p);
-get('reset').onclick=()=>p.used||history.length?menus.reset():reset();
+get('reset').onclick=()=>menus.reset();
 get('again').onclick=reset;
 get('high').onclick=()=>camera(false,true);
 get('low').onclick=()=>camera(true,true);
@@ -242,24 +303,40 @@ get('stations').onclick=e=>{
   if(el) repair(el.dataset.station);
 };
 get('repair').onclick=()=>repair(get('repair').dataset.fault);
+get('weapon').onclick=()=>{
+  const i=order.slots.findIndex(x=>x?.id==='iron');
+  if(i>=0) assign(put(order,i,null),i);
+  else queue(weapon());
+};
+get('weapon').onpointerenter=e=>{if(e.pointerType==='mouse') peek(get('weapon'),110);};
+get('weapon').onpointerleave=clearPeek;
+get('keep').onclick=()=>tool('keep');
+get('trade').onclick=()=>tool('trade');
+get('drawPile').onclick=()=>menus.piles(p,'draw');
+get('discardPile').onclick=()=>menus.piles(p,'discard');
+get('deckList').onclick=()=>menus.piles(p,'cards');
+get('claim').onclick=()=>menus.prize(p);
 get('hand').onclick=e=>{
   const el=e.target.closest('[data-card]');
-  if(el) face(el.dataset.card,+el.dataset.face);
+  if(el) face(el.dataset.card);
 };
 get('hand').onpointerover=e=>{
   const el=e.target.closest('[data-card]');
-  if(el && e.pointerType==='mouse' && !e.buttons && !el.contains(e.relatedTarget)) peek(el,110);
+  if(el && e.pointerType==='mouse' && !e.buttons && !el.contains(e.relatedTarget)) peek(el,48);
 };
 get('hand').onpointerout=e=>{
   const el=e.target.closest('[data-card]');
   if(el && !e.buttons && !el.contains(e.relatedTarget)) clearPeek();
 };
-get('hand').onfocusin=e=>{if(e.target.matches(':focus-visible')) peek(e.target,90);};
-get('hand').onfocusout=clearPeek;
+get('hand').addEventListener('focusin',e=>{if(e.target.matches(':focus-visible')) peek(e.target,90);});
+get('hand').addEventListener('focusout',clearPeek);
 get('bells').onclick=e=>{
   const del=e.target.closest('[data-remove]'),b=e.target.closest('[data-slot]');
   if(del) assign(put(order,+del.dataset.remove,null),+del.dataset.remove);
-  else if(b) assign(order,+b.dataset.slot);
+  else if(b) {
+    const i=+b.dataset.slot;
+    assign(order.slots[i]?put(order,i,null):order,i);
+  }
 };
 get('pins').onclick=e=>{
   const el=e.target.closest('[data-bell]');
@@ -285,10 +362,11 @@ document.addEventListener('keydown',e=>{
   }
   if(e.key==='?') {e.preventDefault();menus.guide(p);return;}
   if(!available()) return;
-  if(e.key>='1' && e.key<='5' && e.key.length===1 || e.shiftKey && /^Digit[1-5]$/.test(e.code)) {
-    const index=+(e.code.startsWith('Digit')?e.code.slice(5):e.key)-1;
-    face(hand(state.round)[index],Number(e.shiftKey));
-  }
+  if(e.key==='Escape' && mode) tool(mode);
+  if(e.key.toLowerCase()==='k') tool('keep');
+  if(e.key.toLowerCase()==='t' && !get('trade').disabled) tool('trade');
+  if(e.key.toLowerCase()==='h') get('weapon').click();
+  if(/^[1-5]$/.test(e.key) && !e.repeat) face(inHand(state.deck,order)[+e.key-1]);
   if(e.key==='Delete') assign(put(order,focus,null),focus);
   if(e.target!==get('steer') && ['ArrowLeft','ArrowRight'].includes(e.key)) {
     e.preventDefault();
