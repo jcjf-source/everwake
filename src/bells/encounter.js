@@ -27,14 +27,14 @@ export function makeContact(s,mark,seed) {
   const {sea,kind,type}=mark;
   const rival=rivalFor(mark,rank,boss,callSign(mark),FOES[kind].hp);
   return {kind,sea,rank,boss,seed,round:1,phase:0,hp:rival.hp,maxHp:rival.hp,
-    bells:{type,hull:s.hull,wake:s.wake,damage:s.damage.slice(),
+    bells:{type,tactics:1,hull:s.hull,wake:s.wake,damage:s.damage.slice(),
       tender:type==='convoy'?s.convoy.hp:null,turns:[],trade:null}};
 }
 
 export function opening(s) {
   const b=s.battle,log=b.bells;
   const mark={type:log.type,kind:b.kind,sea:b.sea};
-  const rival=rivalFor(mark,b.rank,b.boss,callSign(mark),FOES[b.kind].hp);
+  const rival=rivalFor(mark,b.rank,b.boss,callSign(mark),FOES[b.kind].hp,log.tactics===1);
   const sea=Math.min(b.sea,SEAS.length-1);
   const build=fittedDeck(s),fit=shipFit(s,build);
   const setup=setupFor(s,sea,b.seed,build);
@@ -88,7 +88,9 @@ export function resume(s) {
 
 export function contactFits(s,w) {
   const b=s.battle,log=b.bells;
-  if(!isPlain(log) || !isInt(log.hull,1,maxHull(s)) || !isInt(log.wake,0,99) ||
+  // Contacts already under way before rival tactics keep the original
+  // pursuit when replaying their committed bells, including after reload.
+  if(!isPlain(log) || log.tactics!==undefined && log.tactics!==1 || !isInt(log.hull,1,maxHull(s)) || !isInt(log.wake,0,99) ||
     !Array.isArray(log.damage) || log.damage.length!==3 || !log.damage.every(d=>typeof d==='boolean') ||
     !Array.isArray(log.turns) || log.turns.length>256 || b.round!==log.turns.length+1) return false;
   const mark=w.chart.marks.find(m=>m.id===s.quarry);

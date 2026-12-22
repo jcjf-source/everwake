@@ -79,8 +79,9 @@ function bellsReport(s,a,arrival) {
   const striped=Array.from({length:4},(_,i)=>salvoAt({round:i+1,wake,rival:r,firepower:r.power-Number(s.mate==='venn')}));
   const breakAt=threshold({rival:r,foe:r.hp,maxFoe:r.hp});
   return `<h4>${r.attack} · First four turns</h4>
-    <div class="lookout-pattern">${striped.map(({power,station},i)=>
-      `<span><small>Turn ${i+1}</small>${STATIONS[station]}<b>${power}</b></span>`).join('')}</div>
+    <div class="lookout-pattern">${striped.map(({power,station,move},i)=>
+      `<span><small>Turn ${i+1}</small>${STATIONS[station]}<b>${power}</b><small>${move.name}</small></span>`).join('')}</div>
+    <p><b>${striped[0].move.name}.</b> ${striped[0].move.advice}</p>
     <p>Only your position after IV matters. Finish clear of the stripes or block the hit to protect that station. Even outside the stripes, take ${r.bow} damage within ${r.reach} m.</p>
     ${breakAt?`<p>${r.stages} phases. At ${breakAt} hull the enemy breaks away. Both sides stop firing. Each new phase raises attack by 2 and changes the target order.</p>`:''}
     ${r.armour?'<p>Armour absorbs up to '+r.armour+' on the first hit each turn. Strike from behind to bypass it, or lead with a light shot.</p>':''}

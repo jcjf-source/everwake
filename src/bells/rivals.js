@@ -14,7 +14,37 @@ const styles={
   admiral:[-43,174,4,2,'Volley','Long reach through the mist.'],
   leviathan:[-18,126,4,3,'Undertow','Four phases. The eye opens in the fourth phase.'],
 };
-export function rivalFor(m,rank,boss,name,base) {
+// Each ship declares its intent before the hand. Lead is the fraction of
+// the gap it aims ahead of us. Bearing offsets and arc widths are degrees.
+// The safe-route search can soften a turn to leave a way past a jammed helm.
+const stalk={name:'Stalk',lead:.52,skew:0,speed:0,aim:null,width:0,power:0,
+  advice:'Tracks your current heading. Tack to put your bow on target.'};
+const rush={name:'Rush',lead:.64,skew:-38,speed:39,aim:0,width:-3,power:3,
+  advice:'Closes the gap and aims straight ahead. Turn early to escape the narrow strike.'};
+const sweep={name:'Sweep',lead:.77,skew:-6,speed:27,aim:36,width:10,power:0,
+  advice:'Cuts across your course with a wide strike. Turn away from the stripes or put up guard.'};
+const circle={name:'Circle',lead:.45,skew:25,speed:-17,aim:8,width:0,power:4,
+  advice:'Circles out for a heavy hit. Fire from the side, then turn clear.'};
+const breakOff={name:'Veer off',lead:.34,skew:42,speed:20,aim:45,width:-2,power:1,
+  advice:'Pulls away and covers a turn. Shoot early or close with a sail card.'};
+const crush={name:'Crush',lead:.68,skew:-29,speed:10,aim:16,width:12,power:5,
+  advice:'Closes in with a heavy sweeping strike. Find cover or break the phase before IV.'};
+const patterns={
+  reef:[stalk,rush,breakOff,rush],
+  corsair:[circle,sweep,circle,breakOff],
+  eel:[sweep,breakOff,rush,sweep],
+  ghost:[breakOff,circle,stalk,sweep],
+  kraken:[sweep,circle,rush,crush],
+  raider:[rush,stalk,sweep,rush],
+  queen:[circle,breakOff,crush,circle],
+  siren:[breakOff,sweep,circle,crush],
+  ironclad:[circle,rush,circle,crush],
+  hydra:[sweep,rush,crush,sweep],
+  admiral:[circle,sweep,crush,breakOff],
+  leviathan:[rush,crush,circle,crush],
+};
+
+export function rivalFor(m,rank,boss,name,base,tactics=true) {
   const kind=m.kind;
   const [turn,run,chase,force,attack,style]=styles[kind];
   const depth=Math.min(rank,6);
@@ -24,15 +54,16 @@ export function rivalFor(m,rank,boss,name,base) {
   const armour=Math.min(7,Math.floor(rank*.6)+Number(boss)+Number(kind==='queen'));
   const power=force+Math.floor(rank*1.7)+4*Number(boss);
   const bow=5+Math.round(rank*1.6)+force+3*Number(boss);
-  return {name,kind,turn,run,attack,style,hp,power,bow,reach:184+chase*32+depth*6,
+  return {name,kind,turn,run,attack,style,hp,power,bow,...(tactics?{pattern:patterns[kind]}:{}),reach:184+chase*32+depth*6,
     stages,armour,wide:['kraken','hydra','leviathan'].includes(kind),echo:['eel','siren'].includes(kind)};
 }
 // The scout sees the same salvo, station and width the next hand sees.
 export function salvoAt({round,rival,firepower=0,wake},phase=0) {
   const i=(round-1+phase)%4;
-  const extra=phase*2+(rival?.echo && wake>=60?4:0);
-  return {i,power:[9,11,12,10][i]+firepower+extra,station:['helm','bow','guns','helm'][i],
-    half:[16,21,23,18][i]+(rival?.wide?7:0)};
+  const move=rival?.pattern?.[i];
+  const extra=phase*2+(move?.power??0)+(rival?.echo && wake>=60?4:0);
+  return {i,move,power:[9,11,12,10][i]+firepower+extra,station:['helm','bow','guns','helm'][i],
+    half:[16,21,23,18][i]+(rival?.wide?7:0)+(move?.width??0)};
 }
 export function phaseOf(s) {
   const n=s.rival?.stages??1;

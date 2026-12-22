@@ -30,6 +30,9 @@ export function atSea(port,{open,close}) {
   const usage=document.createElement('div');
   usage.id='usage';
   get('wake').after(tender,usage);
+  const intent=document.createElement('div');
+  intent.id='enemyMove';
+  get('enemyOrder').after(intent);
   document.body.classList.add('campaign');
   label('fleet','Pause','pause');
   label('dock','Ship','anvil');
@@ -43,6 +46,17 @@ export function atSea(port,{open,close}) {
     get('dock').classList.remove('vacant');
     get('upgrades').hidden=!mods.length;
     get('upgrades').textContent=String(mods.length);
+    const move=p.incoming.move,bar=get('enemyBar');
+    const floor=threshold(p.state);
+    intent.hidden=over || !move && !floor;
+    const course=move?.name??'';
+    intent.textContent=[course,floor?'Break at '+floor:''].filter(Boolean).join(' · ');
+    bar.classList.toggle('phases',!!floor && !over);
+    bar.style.setProperty('--break',100*floor/p.state.maxFoe+'%');
+    if(move && !over) {
+      const reader=get('reader');
+      reader.textContent+=' Enemy move. '+move.name+'. '+move.advice;
+    }
     const calls=[...new Set(p.calls)];
     const name=id=>PARTS[id].name;
     const first=calls[0];
@@ -99,10 +113,12 @@ export function atSea(port,{open,close}) {
   }
   function guide(p) {
     const s=p.state,r=s.rival;
+    const move=p.incoming.move;
     const goals=DEEDS.filter(d=>d.sea===s.sea && availableDeed(d,s) && !known(log,d.id));
     open('Four Bells',`<p><b>The ship sails itself.</b> Play up to four cards to shape its course. Empty bells sail straight ahead. Hover or hold a card to see its effect.</p>
       <h3>${r.name} · ${r.attack}</h3><p>${r.style} Your opponent is aiming at the stripes. Only your finish after IV matters.
       Outside the stripes, expect ${s.bow} damage within ${s.reach} m. Guard absorbs damage. If a striped attack gets through, the targeted station breaks.</p>
+      ${move?`<p><b>${move.name}.</b> ${move.advice} The red course is set before you play any cards.</p>`:''}
       ${r.armour?`<p>Armour blocks up to ${r.armour} on the first hit each turn. A shot from behind bypasses it.</p>`:''}
       ${r.stages>1?`<p><b>Phase ${phaseOf(s)+1}/${r.stages}.</b> ${threshold(s)?'At '+threshold(s)+' hull the enemy breaks off. Both sides stop firing until the next hand.':'Sink this foe to win.'} Each phase adds 2 attack.</p>`:''}
       ${s.tender?`<p>Keep one crew free or gain 3 guard to protect your tender. Otherwise it loses ${s.tender.harm} hull each turn the foe can attack.</p>`:''}

@@ -5,7 +5,9 @@
 .campaign .foe .status{font-size:clamp(.75rem,1.06vw,.91rem)}
 .campaign #feet{flex-wrap:wrap}
 #stations>span.threat{border-style:dashed;border-color:var(--red);background:#572525bc;color:#ffbba5;font-weight:700}
-#usage{color:#ffde99;font-size:.86rem;font-weight:615;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#enemyMove{text-align:right}
+#enemyBar.phases::after{content:"";position:absolute;left:var(--break);inset-block:-3px;width:2px;box-shadow:0 0 0 1px #2b100f;background:var(--gilt)}
+#usage,#enemyMove{color:#ffde99;font-size:.86rem;font-weight:615;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 [data-phase=movie] #usage{display:none}
 #tender{font-size:.9rem;color:var(--gilt);font-weight:620}
 #tender.danger{color:var(--red)}
@@ -74,5 +76,5 @@
   .campaign #feet button{font-size:.86rem;padding:.43rem .52rem}
   .campaign .foe .status{font-size:.72rem}
   .campaign #feet{gap:.4rem}
-  #tender,#usage{font-size:.76rem}
+  #tender,#usage,#enemyMove{font-size:.76rem}
 }

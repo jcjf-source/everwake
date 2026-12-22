@@ -6,7 +6,7 @@ import { serializeGame, restoreGame } from '../src/systems/persistence.js';
 import { fleetFits } from '../src/systems/fleetSave.js';
 import { mooring, landPath } from '../src/world/seaChart.js';
 import { fleetOrders, siteOrders } from '../src/systems/fleet.js';
-import { maxHull } from '../src/systems/naval.js';
+import { FOES, maxHull } from '../src/systems/naval.js';
 import { battleChoice } from '../tools/sim/policy.mjs';
 import { pack } from '../src/bells/loadouts.js';
 import { deal } from '../src/bells/deck.js';
@@ -22,8 +22,10 @@ import { locker } from '../src/ui/locker.js';
 import { stationsPage } from '../src/ui/stations.js';
 import { nextRank } from '../src/ui/shipSystems.js';
 import { shipwright, dockHulls } from '../src/ui/shipwright.js';
-import { readiness } from '../src/systems/seaReadiness.js';
+import { guardian, readiness } from '../src/systems/seaReadiness.js';
 import { causeOf, recoveryPlan } from '../src/ui/lastWatch.js';
+import { rivalFor, salvoAt } from '../src/bells/rivals.js';
+import { pursuit, threat } from '../src/bells/navigation.js';
 import { sequence, frameAt, sounds } from '../tools/browser/mockups/four-bells/playback.js';
 import { landing } from '../tools/browser/mockups/four-bells/courseGuide.js';
 import { plot } from '../src/bells/battle.js';
@@ -107,6 +109,7 @@ test('The first blockade uses the campaign ship, resumes a trade and checks each
   play(g);
   assert.deepEqual(resume(reload(g).ship).state,resume(g.ship).state);
   for(const change of [
+    s=>s.battle.bells.tactics=-1,
     s=>s.battle.bells.turns[0].slots.push('iron'),
     s=>s.battle.bells.turns[0].trade='graft',
     s=>s.battle.hp++,
@@ -337,4 +340,53 @@ test('Breaking a phase cancels the counterattack in the rules, finish marker, so
   assert.equal(fatal.next.hp,0);
   const run=sequence(fatal);
   assert.ok(frameAt(fatal,run,run.strike+.35).beat.founder>0);
+});
+
+test('Telegraphed rivals change their courses without reading the player’s orders',()=>{
+  const g=enter();
+  cast(g);
+  const {state,rig}=resume(g.ship);
+  const strip=new Set(),tracks=new Set();
+  for(const kind of Object.keys(FOES)) {
+    const rival=rivalFor({kind,type:'guard'},0,false,kind,FOES[kind].hp);
+    const moves=[];
+    for(let round=1;round<=4;round++) {
+      const turn={...state,round,rival,firepower:rival.power};
+      const forecast=salvoAt(turn);
+      const straight=plot(turn,initial(),rig);
+      const veer=plot(turn,put(initial(),0,aboard('right')),rig);
+      assert.equal(straight.incoming.power,forecast.power);
+      assert.equal(straight.incoming.station,forecast.station);
+      assert.equal(straight.incoming.move.name,forecast.move.name);
+      assert.deepEqual(veer.incoming,straight.incoming);
+      assert.deepEqual(veer.enemy(.75),straight.enemy(.75));
+      if(round===2) tracks.add(JSON.stringify(straight.enemy(.75)));
+      moves.push(forecast.move.name);
+    }
+    strip.add(moves.join());
+    assert.ok(new Set(moves).size>=3);
+  }
+  assert.equal(strip.size,Object.keys(FOES).length);
+  assert.ok(tracks.size>=4);
+  for(let i=0;i<=6;i++) {
+    const boss=guardian(i);
+    const scout=readiness(g.ship,boss);
+    const turn={...state,rival:scout.rival,firepower:scout.rival.power};
+    const danger=threat(turn,pursuit(turn));
+    assert.equal(danger.power,scout.power);
+    assert.match(lookoutPage(g.ship,contactsBook(g.ship,boss),true,'deck'),new RegExp(danger.move.name));
+  }
+});
+
+test('In-progress saves from before rival tactics still replay their exact original courses',()=>{
+  const g=enter();
+  cast(g);
+  assert.equal(g.ship.battle.bells.tactics,1);
+  delete g.ship.battle.bells.tactics;
+  for(let i=0;i<2;i++) play(g);
+  const old=resume(g.ship);
+  assert.ok(old.history.every(p=>!p.incoming.move));
+  const loaded=resume(reload(g).ship);
+  assert.deepEqual(loaded.state,old.state);
+  assert.deepEqual(loaded.history.map(p=>p.enemy(.82)),old.history.map(p=>p.enemy(.82)));
 });

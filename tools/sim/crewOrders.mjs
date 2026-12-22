@@ -1,8 +1,9 @@
 /** Play only legal cards through the campaign turn pipeline. Uses the same
  * one-turn planner as the standalone hint, with no look ahead into the draw. */
-import { resume, spoils } from '../../src/bells/encounter.js';
+import { makeContact, opening, resume, spoils } from '../../src/bells/encounter.js';
 import { example } from '../../src/bells/example.js';
-import { sockets, fittedDeck, stockOrder } from '../../src/bells/armoury.js';
+import { plot } from '../../src/bells/battle.js';
+import { makeBook, sockets, fittedDeck, stockOrder } from '../../src/bells/armoury.js';
 
 export function equipCrew(s,act) {
   const build=fittedDeck(s);
@@ -33,4 +34,32 @@ export function playCrew(s,act,stats,checkpoint) {
   if(process.argv.includes('sea-trace') && b.boss) console.log(s.quarry,b.kind,b.round,b.hp,'vs',s.hull,s.wake,slots);
   cmd('play',{slots,keep:plan.keep});
   if(b.boss && b.round===3 && s.battle) checkpoint();
+}
+
+// Fight one isolated contact using the visible hand. The campaign simulator
+// above checks payments and unlocks. Here we compare fixed loadouts at full hull.
+export function trial(s,mark,seed,profile) {
+  s.bells=makeBook();
+  s.season=0;
+  const build=fittedDeck(s);
+  const rank=profile==='Fleet'?1+Number(mark.sea>0):['Whaler','Powder'].includes(profile)?1:0;
+  if(rank) {
+    s.bells.levels={[build.weapon]:rank,[build.fitting]:rank};
+    build.mods=(profile==='Powder'?['drill','tiller']:['winch','drill','tiller','pumps']).slice(0,sockets(s));
+    s.bells.mods=build.mods.slice();
+    s.bells.builds[s.hullId]=build;
+  }
+  s.battle=makeContact(s,mark,seed);
+  let {state,rig}=opening(s);
+  let rounds=0,damage=0;
+  while(!state.outcome && rounds<30) {
+    const order=example(state,rig);
+    const pass=plot(state,order,rig);
+    if(!pass || pass.reason) throw Error('No valid pass against '+mark.kind+' · '+pass?.reason);
+    damage+=pass.taken;
+    state=pass.next;
+    rounds++;
+  }
+  const win=state.outcome==='won';
+  return {win,full:win && state.hp===s.hull,damage,rounds,stalled:!state.outcome};
 }

@@ -1,4 +1,4 @@
-// node tools/browser/check-crew-campaign.mjs [--flat] [--shots] [--late]
+// node tools/browser/check-crew-campaign.mjs [--flat] [--shots] [--late] [--convoy]
 // The browser performs each action. The simulation only chooses cards and
 // independently predicts what the normal campaign save should contain.
 import assert from 'node:assert/strict';
@@ -167,6 +167,7 @@ async function intercept() {
   const start=await ship();
   assert.equal(start.quarry,'gulls');
   assert.ok(start.miles>0);
+  assert.equal(await ev(at('#enemyMove')+'.textContent'),'Stalk');
   assert.ok(await ev('!!'+at('[data-card=roundShot]')));
   assert.equal(await ev(at('#flat')+'.hidden'),!flat);
   await shot('intercept');
@@ -299,6 +300,7 @@ async function checkLate() {
   console.log('Withdrawal required confirmation, preserved the ship and delivered the rescue report.');
   await sample('guardian-1');
   assert.equal((await ship()).quarry,'guardian');
+  if(initial.battle.bells.tactics) assert.match(await ev(at('#enemyMove')+'.textContent'),/Sweep · Break at /);
   await shot('guardian-touch');
   await tap('#waterRule');
   await shot('guardian-guide');
@@ -308,12 +310,17 @@ async function checkLate() {
   const prize=await win();
   assert.ok(prize.relic && !prize.repeat);
   await shot('guardian-prize');
-  await tap('#salvage');
+  if(prize.gear) await tap('#salvage');
+  else {
+    assert.ok(!await ev('!!'+at('#salvage')));
+    await tap('#silver');
+  }
   await wait("!!document.querySelector('#voyage[data-page=sever] .reach-dawn canvas')");
   const cleared=await ship();
   assert.equal(cleared.chains,1);
   assert.ok(cleared.bells.mods.includes(prize.relic.id));
-  assert.equal(cleared.bells.levels[prize.gear.id],prize.gear.step);
+  if(prize.gear) assert.equal(cleared.bells.levels[prize.gear.id],prize.gear.step);
+  else assert.equal(cleared.bank,initial.bank+35+prize.coins);
   await shot('severed');
   await click('.reach-dawn [data-tab=deck]');
   await wait("!!document.querySelector('#voyage[data-page=deck]')");
@@ -321,6 +328,17 @@ async function checkLate() {
   await ready('#library[open]');
   await screen(2);
   await tap('#shopTab');
+  const rare=Object.keys(cleared.bells.levels).find(id=>cleared.bells.levels[id]===1);
+  if(rare && cleared.bank>=48) {
+    const buy='[data-buy="'+rare+'"]';
+    assert.match(await ev(at(buy)+'.textContent'),/Rare/);
+    await tap(buy);
+    const paid=await ship();
+    assert.equal(paid.bank,cleared.bank-48);
+    assert.equal(paid.bells.levels[rare],2);
+    assert.equal(await ev(at(buy)),null);
+    console.log('Rare equipment became available after the first chain and charged once.');
+  }
   await tap('[data-scroll=upgrades]');
   await shot('relics-touch');
   if(await ev(at('[data-socket=eye]')+'.disabled')) {
@@ -331,8 +349,24 @@ async function checkLate() {
   await tap('#useDeck');
   await wait("!document.querySelector('#crew-orders')");
   assert.ok((await ship()).bells.builds[cleared.hullId].mods.includes('eye'));
-  console.log('A touch turn, first chain cinematic, salvage, guaranteed relic and socket swap passed.');
+  console.log('A touch turn, first chain cinematic, '+(prize.gear?'salvage':'full armoury payout')+', guaranteed relic and socket swap passed.');
   await screen(0);
+  if(process.argv.includes('--convoy')) {
+    await sample('escort');
+    const escort=await ship();
+    assert.equal(escort.quarry,'convoy');
+    assert.match(await ev(at('#tender')+'.textContent'),/^Tender/);
+    const turn=await play();
+    assert.equal((await ship()).convoy.hp,turn.next.tender.hp);
+    await shot('convoy');
+    await win();
+    await tap('#silver');
+    await wait("!document.querySelector('#crew-orders')");
+    const after=await ship();
+    assert.ok(after.convoy?.stage>escort.convoy.stage ||
+      after.delivered[escort.convoy.sea]>escort.delivered[escort.convoy.sea]);
+    console.log('Protected the tender and advanced its actual contract.');
+  }
   await sample('leviathan');
   assert.equal((await ship()).quarry,'abyss');
   await shot('abyss');

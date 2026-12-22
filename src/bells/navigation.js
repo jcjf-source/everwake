@@ -50,12 +50,13 @@ export function pursuit(state) {
     if(!state.campaign || collision(helm(player,0,STRIDE*4),route)===null) return route;
   }
   const d=distance(enemy,player);
-  const aim=step(player,player.h,clamp(d*.52,48,131));
+  const move=salvoAt(state,phaseOf(state)).move;
+  const aim=step(player,player.h,clamp(d*(move?.lead??.52),48,131));
   const bearingTo=bearing(enemy,aim);
   const side=angle(bearingTo-enemy.h)<0?-1:1;
-  const skew=clamp(73+(205-d)*.43,0,127);
+  const skew=clamp(73+(205-d)*.43+(move?.skew??0),0,127);
   const turn=clamp(angle(bearingTo-side*skew*DEG-enemy.h)/DEG*1.65,-155,155);
-  const run=clamp(153+(d-206)*.52,103,284);
+  const run=clamp(153+(d-206)*.52+(move?.speed??0),103,284);
   const safe=helm(player,0,STRIDE*4);
   for(const [steer,length] of [[turn,run],[turn+42*side,run],[turn-54*side,run],
     [-120*side,113],[120*side,113],[0,212]]) {
@@ -68,13 +69,15 @@ export function pursuit(state) {
 
 export function threat(state,enemy) {
   const {player}=state;
-  const {i,half,power,station}=salvoAt(state,phaseOf(state));
+  const {i,move,half,power,station}=salvoAt(state,phaseOf(state));
   const at=enemy(1);
-  const aim=helm(player,[-24,-8,12,-32][i],STRIDE*4)(1);
+  const side=angle(bearing(player,at)-player.h)<0?-1:1;
+  const yaw=move?.aim==null?[-24,-8,12,-32][i]:side*move.aim;
+  const aim=helm(player,yaw,STRIDE*4)(1);
   const d=distance(at,aim);
   const far=Math.min(428,d+[44,82,61,84][i]);
   return {at,h:bearing(at,aim),near:Math.min(far-8,Math.max(0,d-[52,72,65,94][i])),far,
-    half:half*DEG,power,station};
+    half:half*DEG,power,station,move};
 }
 
 export function inside({at,h,near,far,half},target) {
