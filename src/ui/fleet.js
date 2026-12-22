@@ -32,6 +32,8 @@ import { plan, shelterName } from './sailing.js';
 import { contactsBook, lookoutPage, lookoutView, lookoutButton, lookoutTurn, studyTarget } from './lookout.js';
 import { stationsButton, stationsPage } from './stations.js';
 import { lastWatchPanel } from './lastWatch.js';
+import { signalButton, signalPage } from './signals.js';
+import { charted, hails } from '../systems/seaSignals.js';
 import { coastBook, departure } from './firstChain.js';
 import { coastRoutes } from '../systems/firstChain.js';
 import { daybreak } from './daybreak.js';
@@ -49,7 +51,7 @@ export function fleetPanel(dialog,options,show) {
   let mode=options.page ?? (s.shore?'deck':'view'), dest=s.shore?null:options.planned??s.course;
   let route=dest&&seaPath(w,s,dest), prompt='', ask='', zoomAfter=!!dest;
   let pick=null, hull=s.hullId, turn=0;
-  let chosen,sites,guard,closeDawn;
+  let chosen,sites,guard,closeDawn,answer;
   let book,look=0,back='deck',tale;
   const way=()=>route && plan(game,dest,route);
   function sighting() {
@@ -71,7 +73,7 @@ export function fleetPanel(dialog,options,show) {
     <aside class="fleet-menu"><nav></nav><div class="fleet-pages"></div></aside>
     <div class="bell-map"></div>
     <div class="sea-map"><canvas aria-label="Sailing chart"></canvas>
-    <div class="chart-key">! Blockade　× Hunt　+ Wreck　≈ Shelter　▽ Dive</div>
+    <div class="chart-key">! Blockade　× Hunt　+ Wreck　≈ Shelter　▽ Dive${s.bells?'　✧ Signal':''}</div>
     <div class="chart-tools"><button data-zoom="1.4" aria-label="Zoom in">+</button>
     <button data-zoom="0" aria-label="Centre on ship">Ship</button>
     <button data-zoom=".7" aria-label="Zoom out">−</button></div></div>`);
@@ -108,6 +110,7 @@ export function fleetPanel(dialog,options,show) {
   function journal(menu) {
     const count=(n,label)=>n+' '+label+(n===1?'':'s');
     return `<h3>Captain’s log</h3><p>${objective(s)}</p>
+      ${signalButton(game)}
       ${coastBook(game,true)}
       ${lookoutButton(s,sighting())}
       <div class="fleet-summary">Tide ${s.season+1} · ${s.miles} nm · ${count(s.kills,'naval win')} · ${count(s.contracts,'contract')} · ${count(s.losses,'rescue')}</div>
@@ -159,6 +162,7 @@ export function fleetPanel(dialog,options,show) {
         ${!steer && !contact.length ? '<button data-tab="ports">Choose destination</button>':''}
         <button data-tab="view">Look to sea</button>
         ${buttons(menu.filter(o=>o.id==='kit'||o.id==='rig'))}</div>
+      ${signalButton(game)}
       ${study?lookoutButton(s,sighting()):''}
       ${seaBrief(arrival?.sea??waterAt(w,s),arrival,s)}
       ${lightList()}
@@ -184,6 +188,7 @@ export function fleetPanel(dialog,options,show) {
             <strong>${p.name}</strong><span>${fittingText(s,p.id)}</span><b>Choose fitting</b></button>`).join('')}
             ${buttons(matching('claim').filter(o=>o.id.endsWith('.silver')))}</div>`;
       }
+      case 'signals': return signalPage(game,menu,buttons,answer,courseButton());
       case 'island': return islandPage(game,sites,guard,menu,buttons,!!get('.shore-tactics[open]'));
       case 'lookout': return lookoutPage(s,book,atYard(game),back,way()?.arrival);
       case 'ports': return targets();
@@ -238,7 +243,7 @@ export function fleetPanel(dialog,options,show) {
           ${deckButton(s,w.shipping.bells)}
           ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Upgrade ship')}</div>
           ${lastWatchPanel(s,true)}
-          ${s.miles?coastBook(game):''}
+          ${s.miles?coastBook(game)+signalButton(game):''}
           ${plot?'<div class="fleet-grid">'+buttons(menu.filter(o=>o.id==='rest'))+'</div>':''}
           ${seaBrief(s.convoy?.sea??s.chains,null,s)}
           ${launchButton(s)}${stationsButton(s)}${lookoutButton(s,sighting())}
@@ -270,7 +275,7 @@ export function fleetPanel(dialog,options,show) {
     const tabs = !s.shore ? {deck:'Chart',ports:'Islands',log:'Log'}
       : landOnly ? {island:'Island',log:'Log'} :
       {deck:'Dock',...(s.shore==='harbour'?{}:{island:'Island'}),ships:'Hulls',systems:'Systems',locker:'Fittings',crew:'Crew',pilots:'Pilots',bounties:'Bounties',log:'Log'};
-    const parent=mode==='progress'||mode==='lookout'?'log':yard && (mode==='stations'?'systems':
+    const parent=mode==='progress'||mode==='lookout'||mode==='signals' && s.bells?'log':yard && (mode==='stations'?'systems':
       ['hone','cut','banners','launch'].includes(mode)?'crew':['prows','escorts'].includes(mode)?'pilots':null);
     const prize=seaPrize(s);
     if (prize) tabs.prizes='Prizes · '+prize.count;
@@ -280,9 +285,11 @@ export function fleetPanel(dialog,options,show) {
     dialog.dataset.page=s.battle ? 'fight' : s.dive?'dive':mode;
     const looking=dialog.dataset.page==='ships';
     const foe=dialog.dataset.page==='lookout'?book.entries[book.index]:null;
+    const signal=dialog.dataset.page==='signals' && (answer?w.chart.marks.find(m=>m.id===answer):hails(w,s)[0]);
     sites=dialog.dataset.page==='island'?siteOrders(game):null;
     guard=sites?islandGuard(game,sites,chosen):null;
-    if (guard) options.view.scout(guard);
+    if (signal) options.view.scout({signal,sea:signal.sea});
+    else if (guard) options.view.scout(guard);
     else if (foe) options.view.scout(foe,look);
     else options.view.inspect(looking?shipAtBerth(s,hull):null,turn);
     const mapUp=!s.shore && !s.battle && !s.dive && mode==='deck';
@@ -311,7 +318,7 @@ export function fleetPanel(dialog,options,show) {
       if(e.target.open) e.target.scrollIntoView({block:'nearest'});
     });
     if (looking || mode==='deck' && yard) paintHulls(pages,s);
-    get('.sea-sky').innerHTML=guard?islandSight(guard):foe?lookoutView(foe,look,options.view.threeD):
+    get('.sea-sky').innerHTML=signal?`<small>${SEAS[signal.sea].name}</small><h2>${signal.name}</h2>`:guard?islandSight(guard):foe?lookoutView(foe,look,options.view.threeD):
       looking ? yardView(s,hull,turn,options.view.threeD) : `<small>${s.shore?'In port':shelterName(w,s)??(stormy(s,w)?'Squall':'Fair wind')} · Tide ${s.season+1}</small>
       <h2>${s.shore?portName(s.shore):hullOf(s).name}</h2>`;
     const context=looking||foe ? 'In command · '+hullOf(s).name : objective(s);
@@ -374,7 +381,7 @@ export function fleetPanel(dialog,options,show) {
         consult(el.closest('.last-watch')?s.lastWatch?.enemy:undefined);
       }
       if (d.tab==='ships') {hull=Number(d.berth??s.hullId);turn=0;}
-      mode=d.tab;pick=null;ask='';
+      mode=d.tab;pick=null;ask='';answer=null;
       layout.selected=null;
       layout.group='all';
       pages.scrollTop=0;
@@ -391,8 +398,10 @@ export function fleetPanel(dialog,options,show) {
     }
     if (d.pick) { pick=d.pick;pages.scrollTop=0;show();return true; }
     if (d.zoom) { if (+d.zoom) map.zoom(+d.zoom);else map.centre();return true; }
-    if (d.landfall) {
-      const target=coastRoutes(game).find(r=>r.id===d.landfall)?.at;
+    if (d.landfall || d.signalCourse) {
+      const beacon=d.signalCourse && w.chart.marks.find(m=>m.id===d.signalCourse && m.type==='signal');
+      const target=beacon && s.bells && charted(game,beacon) && !s.signals?.[beacon.id]?beacon.at:
+        coastRoutes(game).find(r=>r.id===d.landfall)?.at;
       if (!target || !seaPath(w,s,target) || (s.shore && !run('cast'))) return true;
       if (!run('course',target)) return true;
       options.plot(target);
@@ -447,6 +456,12 @@ export function fleetPanel(dialog,options,show) {
     const id=d.order??ask;
     ask='';
     if (!run(id,dest)) return true;
+    if(id.startsWith('answer.')) {
+      answer=id.split('.')[1];
+      if(dest) route=seaPath(w,s,dest);
+      pages.scrollTop=0;
+    }
+    if(id.startsWith('guide.')) { chosen=undefined;pages.scrollTop=0; }
     if (id.startsWith('hull.')) {
       hull=s.hullId;
       pages.scrollTop=0;
@@ -477,7 +492,7 @@ export function fleetPanel(dialog,options,show) {
       map.centre();
     }
     if (game.battle || id==='land') { dialog.close();return true; }
-    const sound=id==='dive.lift'?'relic':id==='dive.pump'?'gear':id==='dive.rise'?'arrive':
+    const sound=id.startsWith('answer.')?'seaBell':id==='dive.lift'?'relic':id==='dive.pump'?'gear':id==='dive.rise'?'arrive':
       id==='dive.cut'?'flee':id.startsWith('mark.dive-')?'seaBelow':
       id.startsWith('dive.')?'stepWet':id.startsWith('raise.')||id==='launch'||id.startsWith('rebuild.')?'upgrade':'choose';
     options.sfx.play(sound);

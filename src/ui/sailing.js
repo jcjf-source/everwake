@@ -8,6 +8,7 @@ import { capacity, hullOf, knots } from '../data/shipyard.js';
 import { destination as convoyPort } from '../data/convoys.js';
 import { flagship, regionOf, REGIONS } from '../data/archipelago.js';
 import { canDock, fleetOrders, markName, progressIn } from '../systems/fleet.js';
+import { hails } from '../systems/seaSignals.js';
 import { coastRoutes } from '../systems/firstChain.js';
 import { FOES, maxHull } from '../systems/naval.js';
 export { maxHull };
@@ -121,9 +122,12 @@ export function actions(game,preview,travelling) {
   function add(id,text,where='',kind='helm') {
     list.push({id,kind,text,where,label:[text,where].filter(Boolean).join(' · ')});
   }
+  const signal=hails(game.world,s)[0];
+  const hail=()=>{if(signal) add('signals','Hail',signal.name,'signal');};
   if (travelling) {
     add('stop','Stop sailing','','stop-sail');
     add('waterline','Waterline','','waterline');
+    hail();
     return list;
   }
   if (!canSteer(s)) {
@@ -142,6 +146,7 @@ export function actions(game,preview,travelling) {
     const label=o.id==='defend'?'Tender':['land','recover'].includes(o.id) || o.label==='Hunt'?o.hint:'';
     add(o.id,o.label,label,o.id==='land'?'land':'contact');
   }
+  hail();
   if (seaPrize(s)) add('prizes','Prizes','','prizes');
   if (list.length<3 && menu.some(o=>o.id==='kit')) add('kit','Repair',String(s.repairs),'kit');
   if (!preview && list.length<3) add('waterline','Waterline','','waterline');

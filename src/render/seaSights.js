@@ -4,9 +4,12 @@ import { SEA_BEASTS, seaBeast } from './seaBeasts.js';
 import { supplyModel } from './figureModels.js';
 import { RAIDERS, shipPlan } from './shipPlans.js';
 import { tallShip } from './tallShips.js';
+import { SIGNAL_LIST } from '../data/seaSignals.js';
+import { lampPoint, signalModel } from './signalModels.js';
 import { HULLS } from '../data/shipyard.js';
 
 const landmarks={spring:'cask',wreck:'wreck',dive:'bell'};
+for(const m of SIGNAL_LIST) supplyModel('coast:'+m.id,()=>signalModel(m.model,m.sea));
 const large=new Set(['kraken','hydra','leviathan']);
 
 // The full-sized creatures would span all seven lanes. Lift the crests
@@ -32,12 +35,13 @@ export function sightings({ship:s,world:w,memory}) {
   if (s.flotsam) marks.push({id:'lost',type:'wreck',at:s.flotsam.at});
   return marks.map(m=>{
     const {q,r}=m.at;
-    const prop=landmarks[m.type];
+    const signal=m.type==='signal';
+    const prop=signal?m.id:landmarks[m.type];
     const beast=!prop && SEA_BEASTS.includes(m.kind);
     const vessel=!prop && RAIDERS.includes(m.kind);
     const model=prop ?? (beast || vessel ? m.kind : 'stalker');
     const scale=prop ? .75 : vessel ? .61 : large.has(m.kind) ? 1.15 : .98;
-    return {...m,model,scale,visible:memory.isVisible(m.at),
+    return {...m,model,scale,lamp:signal?lampPoint[m.model]:null,visible:memory.isVisible(m.at),
       label:m.id==='lost'?'Lost cargo':markName(m),
       x:Math.sqrt(3)*(q+r/2),z:1.5*r,turn:(beast ? .13 : Math.PI)+.4*Math.sin(q+2*r)};
   });
@@ -53,7 +57,7 @@ export function placeSightings(frame,marks,project) {
     const p=project(m.x,m.z);
     const pad=frame.view.size*2;
     if (p.x<-pad || p.x>frame.width+pad || p.y<-pad || p.y>frame.height+pad) continue;
-    const top=RAIDERS.includes(m.model)?2.19:m.model==='stalker'?.8:1.15;
+    const top=m.lamp?m.lamp[1]+.2:RAIDERS.includes(m.model)?2.19:m.model==='stalker'?.8:1.15;
     const crest=project(m.x,m.z,top*m.scale);
     shown.set(m.id,p.y-crest.y+12);
     frame.figures.push({key:'coast:'+m.model,x:m.x,y:0,z:m.z,turn:m.turn,scale:m.scale,

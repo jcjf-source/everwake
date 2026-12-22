@@ -1,3 +1,4 @@
+import { hails } from '../systems/seaSignals.js';
 import { SEAS } from '../data/archipelago.js';
 import { waterAt } from '../world/seaRegions.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
@@ -121,6 +122,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   function choose(id) {
     if (id==='waterline') { passage.open();return; }
     if (id==='stop') { travel.stop();return; }
+    if (id==='signals') { showFleet('signals');return; }
     if (id==='orders' || id==='prizes') { showFleet(id==='prizes'?id:undefined);return; }
     if (id==='go') { go(ui.preview);return; }
     if (id==='lookout') { showFleet('lookout');return; }
@@ -189,13 +191,17 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     const reason=s.battle?'intercept':shipHere(w,s)?'mooring':null;
     return reason?{...result,interrupt:{reason}}:result;
   }
+  let lastHail;
   function event(e) {
     const {ship:s,world:w}=current();
     if (e.type==='step') {
       const {warning,stopIn,stormIn}=ui.passage;
       const weather=shelterName(w,s)??(s.storm?'Squall':stormIn>e.done?'Squall in '+(stormIn-e.done)+' nm':w.terrainAt(s.at).name);
       const alert=warning ? warning+' in '+(stopIn-e.done)+' nm' : SEAS[waterAt(w,s)].name;
-      say(alert+' · '+weather);
+      const hail=hails(w,s)[0];
+      if(hail && lastHail!==hail.id) sound('seaBell');
+      lastHail=hail?.id;
+      say(hail && !warning?'Signal · '+hail.name:alert+' · '+weather);
     } else if (e.type==='blocked') {
       clear();
       say('No passage. Choose a different heading.');

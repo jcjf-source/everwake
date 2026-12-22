@@ -1,3 +1,4 @@
+import { charted } from '../systems/seaSignals.js';
 import { hexToPixel, pixelToHex, hexCorners, hexDistance, hexEquals } from '../world/hex.js';
 import { availableMarks, cleared, unlocked, nextLeg } from '../world/seaChart.js';
 import { SEAS, regionOf, flagship } from '../data/archipelago.js';
@@ -10,8 +11,8 @@ import { drawCourse } from './seaCourse.js';
 
 const fills = { tidal:'#935054',coastal:'#713141',kelp:'#295055',reef:'#f38c69',open:'#481f32',deep:'#29182d',abyss:'#140e20',
   sand:'#daa278',forest:'#3b6358',grassland:'#7d8663',hills:'#876954',rocky:'#715f68' };
-const signs = {hunt:'×',guard:'!',wreck:'+',spring:'≈',abyss:'☉',legend:'✦',dive:'▽'};
-const tints = {hunt:'#ff956f',guard:'#ffac79',wreck:'#ffd78a',spring:'#9bf1dc',abyss:'#ff6f59',legend:'#eab6ff',dive:'#86cfff'};
+const signs = {signal:'✧',hunt:'×',guard:'!',wreck:'+',spring:'≈',abyss:'☉',legend:'✦',dive:'▽'};
+const tints = {signal:'#ffce60',hunt:'#ff956f',guard:'#ffac79',wreck:'#ffd78a',spring:'#9bf1dc',abyss:'#ff6f59',legend:'#eab6ff',dive:'#86cfff'};
 const gold='#ffda96';
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const stormFills={tidal:'#284c5b',coastal:'#183d51',kelp:'#1a3844',open:'#13283f',deep:'#121d35'};
@@ -126,7 +127,8 @@ export function sailingChart(canvas, game, choose) {
     }
     for (const m of availableMarks(w,s)) {
       const p=xy(m.at);
-      if (!visible(p) || (low && m.id!==s.bounty && !['abyss','legend'].includes(m.type))) continue;
+      if (m.type==='signal' && !charted(game,m)) continue;
+      if (!visible(p) || (low && m.id!==s.bounty && !['abyss','legend','signal'].includes(m.type))) continue;
       if (m.id===s.bounty) circle(p,16,'#ebc77638',gold);
       const tint=tints[m.type];
       circle(p,9,'#10202b',tint);

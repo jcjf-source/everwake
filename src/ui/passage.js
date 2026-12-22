@@ -1,3 +1,4 @@
+import { hails } from '../systems/seaSignals.js';
 import { SEAS } from '../data/archipelago.js';
 import { waterAt } from '../world/seaRegions.js';
 import { canSteer, status, shelterName } from './sailing.js';
@@ -48,6 +49,7 @@ export function createPassage(options) {
         title="Tap the sea or the compass to steer">Steer</button>
       <button type="button" data-hide aria-label="Hide controls" title="Tap anywhere to restore controls">Hide controls</button>
       <button type="button" data-map title="Return to the sailing map">Map</button>
+      <button type="button" data-hail hidden></button>
     </header>
     <div id="passage-dial" hidden>
       <button type="button" data-rose aria-label="12 mile compass. Tap to aim or use the arrow keys. Press Enter to stop or clear.">
@@ -104,6 +106,9 @@ export function createPassage(options) {
     const course=travel.active?ui.passage:ui.preview;
     const left=travel.active?travel.remaining.length:course?.path.length??0;
     const info=passageText(g,course,left);
+    const signal=hails(g.world,s)[0];
+    get('hail').hidden=!signal;
+    if(signal) get('hail').textContent='Hail · '+signal.name;
     const harbour=shipHere(g.world,s);
     const local=!course && !travel.active && localOrder(g);
     const atMark=local && local.id!=='land';
@@ -169,6 +174,7 @@ export function createPassage(options) {
     if(!e.repeat) setCourse(rose.aim(...d));
   });
   get('map').addEventListener('click',close);
+  get('hail').addEventListener('click',()=>{close();choose('signals');});
   hide.addEventListener('click',()=>scenery(true));
   restore.addEventListener('click',()=>scenery(false));
   go.addEventListener('click',()=>{

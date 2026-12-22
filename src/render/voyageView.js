@@ -252,7 +252,18 @@ export function voyageView(water, art, s, world) {
       if (active && b.escortLane!=null) vessel(x(b.escortLane),.608,step*.95,null,1,.1,true);
       else if (!active) vessel(w*.805,.49,span*.43,null,s.heading??1,pace,true);
     }
-    if (sight?.portrait) {
+    if (sight?.signal) {
+      const {y,roll}=keel(w*.5,.738);
+      if(!sea || !drawVisitor(c,w*.5,y,w*.85,h*.506,{signal:sight.signal,t,roll,flash})) {
+        c.save();
+        c.translate(w*.5,y);
+        c.rotate(roll);
+        const size=Math.min(w/420,h/326);
+        c.scale(size,size);
+        wreckArt(c,t);
+        c.restore();
+      }
+    } else if (sight?.portrait) {
       const px=w*.5,py=h*.737;
       const width=Math.min(w*.84,h*.94);
       if (!sea || !drawVisitor(c,px,py,width,h*.551,

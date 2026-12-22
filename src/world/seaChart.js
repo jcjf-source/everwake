@@ -3,6 +3,7 @@ import { hashInts } from '../core/rng.js';
 import { ARCHIPELAGO, REGIONS, SEAS, regionOf, flagship } from '../data/archipelago.js';
 import { createReachWorld } from './reach.js';
 import { hexDistance, hexKey, hexesInRange, hexRing, hexEquals } from './hex.js';
+import { placeSignals } from './signalLanes.js';
 import { findPath } from './pathfinding.js';
 import { LEGENDS, revealed, legendId } from '../data/legends.js';
 import { STORIES } from '../data/islandStories.js';
@@ -87,6 +88,7 @@ export function chartWorld(seed,radius) {
     const at=choices[hashInts(w.seedNumber,p.centre.q,p.centre.r,731)%choices.length];
     add({id:'dive-'+p.id,at,port:p.id,sea:regionOf(p.id),type:'dive'});
   }
+  placeSignals(w,marks,occupied,add);
   return { ...w, chart:{ sites, marks, beacons:indexBeacons(w.islands,CONVOYS) } };
 }
 
@@ -142,6 +144,7 @@ export function landPath(game,dest) {
 
 export function availableMarks(w,s) {
   return w.chart.marks.filter(m=>m.sea<=s.chains && !s.taken.includes(m.id)
+    && (m.type!=='signal' || (s.bells && !s.signals?.[m.id]))
     && (m.type!=='legend' || revealed(s,m.sea))
     && (m.type!=='dive' || s.sites.includes(m.port+'.0'))
     && !(m.type==='guard' && flagship(m.id) && REGIONS[m.sea].filter(id=>cleared(s,id)).length<4));

@@ -1,3 +1,4 @@
+import { pendingHand } from '../data/seaSignals.js';
 import { chargeLimit, PARTS } from '../data/shipyard.js';
 import { colours } from '../data/banners.js';
 import { prowRank } from '../data/convoys.js';
@@ -60,13 +61,14 @@ export function shipFit(s,build=fittedDeck(s)) {
   const mods=Object.fromEntries(build.mods.map(id=>[id,true]));
   const skills=Object.fromEntries(watchOf(s).filter(Boolean).map(id=>[id,true]));
   const ranks=s.ranks,mate=s.mate??'bryn';
+  const hand=Number(!!pendingHand(s));
   return {gear,mods,skills,tuned:build.tuned??null,still:s.finished,levels:{...s.bells.levels},
     bow:ranks.point+Number(!!gear.barb),guns:ranks.guns+2*Number(mate==='asha'),
     pump:ranks.pump+4*Number(mate==='tamsin')+colours(s,1),brace:ranks.struts,
     quiet:2*ranks.felt+8*Number(mate==='fenn')+2*colours(s,0),
-    guard:3*Number(mate==='bryn')+6*Number(!!gear.brace)+5*Number(!!mods.eye),
+    guard:4*hand+3*Number(mate==='bryn')+6*Number(!!gear.brace)+5*Number(!!mods.eye),
     stern:3*Number(mate==='edda')+4*Number(!!gear.lens),mend:2*Number(mate==='holt'),
-    crew:2*Number(mate==='orra')+2*Number(!!gear.star),watch:colours(s,5),
+    crew:hand+2*Number(mate==='orra')+2*Number(!!gear.star),watch:colours(s,5),
     ward:2*colours(s,2),burn:colours(s,3),braceHeal:colours(s,4),
     king:2*prowRank(s,0),oak:2*prowRank(s,1),petrel:5*prowRank(s,2),
     hound:3*prowRank(s,3),serpent:prowRank(s,4),moth:prowRank(s,5)};

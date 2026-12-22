@@ -1,3 +1,4 @@
+import { guidePage } from './signals.js';
 import { shoreHint } from './firstChain.js';
 import { nextSite, onCoast } from '../systems/firstChain.js';
 import { landPath, port } from '../world/seaChart.js';
@@ -72,6 +73,7 @@ export function islandPage(game,mission,foe,menu,buttons,open) {
     <small>${SEAS[region].name} · ${dock?'At the ship':'Inland'} · ${player.health}/${player.maxHealth} health</small>
     <h3>${portName(s.shore)}</h3>
     ${shoreHint(game,mission,dock)}
+    ${guidePage(game,menu,mission)}
     ${foe?partySheet(s,foe,dock,menu,open):''}
     ${sworn(s)?oath+buttons(menu.filter(o=>o.id==='withdraw')):untested&&story?
       (offered?oath+'<div class="fleet-grid">'+buttons([{id:'site.0',label:'Take supplies',hint:'Kit, health and dive chart'},{...offered,label:'Swear oath',hint:'Harder battles and dive chart'}])+'</div>':

@@ -1,9 +1,11 @@
+import { signalsFit } from './seaSignals.js';
+import { HAIL_RANGE } from '../data/seaSignals.js';
 import { bookFits } from '../bells/armoury.js';
 import { contactFits } from '../bells/encounter.js';
 import { isHex, isInt, isPlain } from './saveValues.js';
 import { GLASS, DRIFTWOOD, ECHO } from '../data/seaRules.js';
 import { waterAt } from '../world/seaRegions.js';
-import { hexEquals } from '../world/hex.js';
+import { hexDistance, hexEquals } from '../world/hex.js';
 import { port, mooring } from '../world/seaChart.js';
 import { HULLS, PARTS, SYSTEMS, MAX_RANK, capacity, chargeLimit, hullOf, REFIT_WINS } from '../data/shipyard.js';
 import { chainsForHull } from '../data/hulls.js';
@@ -48,6 +50,7 @@ function battleOK(b,s,w) {
   if (!['guardian','pursuit','convoy'].includes(s.quarry)) {
     const m=w.chart.marks.find(m=>m.id===s.quarry);
     if (!m || s.taken.includes(m.id) || m.kind!==b.kind || m.sea>s.chains || ['spring','wreck'].includes(m.type)) return false;
+    if (m.type==='signal' && (!b.bells || m.model!=='gate' || s.signals?.[m.id] || hexDistance(s.at,m.at)>HAIL_RANGE)) return false;
     if (m.type==='legend' && !revealed(s,m.sea)) return false;
   }
   if ((s.quarry==='guardian')!==!!s.shore) return false;
@@ -93,7 +96,7 @@ export function fleetFits(s,w,pos) {
   if (!Array.isArray(s.reports) || s.reports.length>12 || !s.reports.every(text)) return false;
   const sites = new Set(Object.values(w.chart.sites).flat().map(t=>t.id));
   if (!list(s.sites,k=>sites.has(k)) || !list(s.visits,id=>!!port(w,id))
-      || !list(s.taken,id=>w.chart.marks.some(m=>m.id===id))) return false;
+      || !list(s.taken,id=>w.chart.marks.some(m=>m.id===id && m.type!=='signal'))) return false;
   if (SUNKEN.some(p=>s.parts.includes(p.id) && ((s.bell??0)<p.bell || (!s.season && !wrecksRecovered(s,p.sea))))) return false;
   if (s.finished!==s.taken.includes('abyss') || s.wake>(s.battle?.breach?150+(s.battle.sea===GLASS?ECHO:0):99)) return false;
   const earned=earnedPrizes(s);
@@ -132,5 +135,5 @@ export function fleetFits(s,w,pos) {
   } else if (!port(w,s.shore) || !hexEquals(s.at,mooring(w,s.shore)) || w.islandAt(pos)?.id!==s.shore) return false;
   if (s.raid!==null && (s.battle || s.sites.includes(s.raid) || !w.chart.sites[s.shore]?.some(t=>t.id===s.raid && t.foes.length>0))) return false;
   return stationsFit(s) && lastWatchFits(s) && diveFits(w,s) && convoyFits(s,w) &&
-    playtimeFits(s) && bookFits(s) && battleOK(s.battle,s,w);
+    playtimeFits(s) && bookFits(s) && signalsFit(s) && battleOK(s.battle,s,w);
 }

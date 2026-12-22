@@ -115,3 +115,13 @@
   #reach-passage header div { min-width:0; }
   #reach-passage h2 { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 }
+
+#app[data-at-sea] .hud-button--signal, #reach-passage [data-hail] {
+  color:#fff0bf; border-color:#ffc473; background:linear-gradient(#68371e,#35232a);
+}
+#reach-passage [data-hail] {
+  position:absolute; left:50%; transform:translateX(-50%); top:max(6rem,calc(5rem + env(safe-area-inset-top)));
+  width:max-content; max-width:95%; box-shadow:0 0 28px #ee7c3233;
+}
+@media(max-width:790px) and (min-height:501px) { #reach-passage [data-hail] { top:max(8.6rem,calc(8rem + env(safe-area-inset-top))); } }
+@media(max-height:500px) { #reach-passage [data-hail] { top:4.5rem; } }
