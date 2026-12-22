@@ -296,7 +296,7 @@ async function verifyMoment(name, w, h, isTouch) {
   const planned = await text('selection-readout');
   check(/^Route to Sanctuary · \d+ steps?/.test(planned) && (await playerState()).turn === before, `the first press plans the way home: "${planned}"`);
   check(await ev(`document.getElementById('home-bonus').getBoundingClientRect().height > 0`)
-    && (await text('home-bonus')).includes('+2 herbs'), 'planning the way home reveals the pending garden reward');
+    && (await text('home-bonus')).includes('+3 herbs'), 'planning the way home reveals the pending garden reward');
   await shot(`${name}-home-preview`);
   await clickEl('#home-estimate');
   check(await until(async () => (await playerState())?.turn > before, 4000), 'the second press walks it');
@@ -611,7 +611,7 @@ async function verifyBattle(cfg) {
   check(!!g0 && g0.pips === 5 && g0.now !== null && g0.lit === g0.now && g0.coming === 0 && g0.going === 0, `the Glow is five pips, lit for what you hold${g0 ? ` ("${g0.label}", ${g0.lit} lit)` : ''}`);
   check(!!g0 && g0.reach, 'the Glow pips take a tap over the full 44px');
   await clickEl('#battle-glow');
-  check(/^Glow [0-5] of 5, your lantern’s light\. Attack or Guard gives 1; so does ending a turn with energy left\./.test(await toastNow()), `a tap on them says the rule ("${await toastNow()}")`);
+  check(/^Glow [0-5] of 5\. Attack, Guard or ending a turn with energy left gives 1\./.test(await toastNow()), `a tap on them says the rule ("${await toastNow()}")`);
   const before = (await playerState()).turn;
   const e0 = await energyNow();
   if (mobile) await s.touch('touchStart', [{ x: attack.x, y: attack.y }]);
@@ -985,6 +985,18 @@ async function verifyReturn(name) {
   await clickEl('#station-workbench');
   check(await ev(`document.getElementById('sanctuary-dialog').dataset.stage === 'home'`), 'opening a station settles the arrival at once: nothing is waited for');
   check(await ev(`!document.getElementById('panel-workshop').hidden && document.getElementById('panel-report').hidden && !document.getElementById('sanctuary-station').hidden`), 'the workbench opens the workshop at the side');
+  // A project short of a sample says where it is found, and a bearing on it is a circle on the map.
+  const raftRow = `document.querySelector('#research-list button[data-key="research:raft"]').closest('li')`;
+  check((await ev(`${raftRow}.textContent`)).includes('Drift sample: found where the air runs like a river'), 'the Raft says where its sample is found');
+  if (await ev(`!!document.querySelector('#research-list button[data-key="bearing:drift"]:enabled')`)) {
+    await ev(`${raftRow}.scrollIntoView({ block: 'center' })`);
+    await shot(`${name}-bearing-offer`);
+    check(await ev(`(() => { const r = ${raftRow}.getBoundingClientRect(); return [...${raftRow}.querySelectorAll('button')].every((b) => { const x = b.getBoundingClientRect(); return x.left >= r.left - 1 && x.right <= r.right + 1 && b.scrollWidth <= b.clientWidth + 1; }); })()`), 'both buttons fit in the Raft’s row');
+    await clickEl('#research-list button[data-key="bearing:drift"]');
+    check(await until(() => ev(`${raftRow}.textContent.includes('look inside the circle on your map') && !document.querySelector('[data-key="bearing:drift"]')`)), 'taking the bearing puts a circle on the map');
+    check(await ev(`(() => { const r = ${raftRow}.getBoundingClientRect(); const p = document.getElementById('research-list').closest('.station-panel__part').getBoundingClientRect(); return document.activeElement === ${raftRow} && r.bottom > p.top && r.top < innerHeight; })()`), 'and the Raft’s row stays in view');
+    await shot(`${name}-bearing-taken`);
+  } else fail('no bearing to take at the Workbench');
   await clickEl('#research-list button[data-key="research:rope"]');
   check(await until(async () => (await text('workshop-tools')) === 'Tools: Climbing rope'), `researching the rope makes it a tool: "${await text('workshop-tools')}"`);
   await ev(`document.getElementById('workshop-heading').scrollIntoView()`);
@@ -1077,7 +1089,7 @@ async function verifyBuiltHome(name) {
   await shot(`${name}-continue`);
   await clickEl('#start-continue');
   await until(() => ev(`!document.getElementById('start-dialog').getBoundingClientRect().width`));
-  const bonus = '+2 herbs · +1 stone · +1 wood · +5 insight';
+  const bonus = '+3 herbs · +2 stone · +1 wood · +8 insight';
   const selector = '#context-actions .hud-button--return';
   const before = await ev(`document.querySelector('${selector}')?.getAttribute('aria-label')`);
   check(before?.includes(bonus) && await ev(`document.querySelectorAll('.return-yield .chip').length === 4`), 'the Return button previews all four rewards');
@@ -1090,7 +1102,7 @@ async function verifyBuiltHome(name) {
   await shot(`${name}-return-bonus`);
   await clickEl('#station-hearth');
   check((await text('report-rows')).includes(bonus), 'the full report records the same payout');
-  check((await text('report-insight')).includes('5 from the scribe’s desk'), 'the scribe’s contribution is explained');
+  check((await text('report-insight')).includes('8 from the scribe’s desk'), 'the scribe’s contribution is explained');
   await clickEl('[data-shortcut="stone"]');
   // (The stone opens on Mastery only when a proven technique can be mastered; here there are hones, counted on its tab.)
   check(await ev(`document.querySelector('[aria-controls="prepare-mastery"] span')?.textContent === '2'`), 'the stone counts both hones on its Mastery tab');
@@ -1144,7 +1156,7 @@ async function verifyEarlyBench(name) {
   check(await ev(`document.getElementById('sanctuary-dialog').dataset.open === 'workbench'
     && !document.getElementById('workshop-build').hidden`), 'the guide opens Build directly');
   await clickEl('#build-list button[data-key="research:herbGarden"]');
-  check(await ev(`!!document.querySelector('#build-list [data-state="built"]')
+  check(await ev(`!!document.querySelector('#build-list [data-level="1"]')
     && !!document.querySelector('#sanctuary-scene [data-building="herbGarden"]')`), 'the garden is built on the very first visit');
   await s.wait(600);
   await shot(`${name}-first-built`);

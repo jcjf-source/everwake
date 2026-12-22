@@ -8,6 +8,8 @@ import { WILDSONGS } from '../data/wildsongs.js';
 import { answered } from '../systems/wildsongs.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { leadDef } from '../data/leads.js';
+import { ANOMALIES } from '../data/anomalies.js';
+import { openBearings } from '../systems/fieldBearings.js';
 import { hexDistance, hexKey } from '../world/hex.js';
 import { keepersOf, sealsOf, sealsRemaining } from '../systems/keepers.js';
 import { openLeads, remainsOf, REMAINS_NAME } from '../systems/leads.js';
@@ -15,6 +17,8 @@ import { isCalm, countriesKnown } from '../systems/lords.js';
 import { isPassOpen } from '../systems/relics.js';
 import { doorsToTry } from '../systems/script.js';
 import { attunedOf } from '../systems/waystones.js';
+import { needsOf } from '../systems/pois.js';
+import { TOOLS } from '../data/research.js';
 import { bearingOf } from './bearings.js';
 
 export const coastRegion = Object.freeze({
@@ -53,7 +57,10 @@ export function atlasPlaces(game) {
   };
   for (const r of remainsOf(game)) add(r.at, 'remains', REMAINS_NAME, 'journey', `Expedition ${r.expedition}`);
   // The optional final seal can still be tracked after opening the pass.
-  for (const k of keepersOf(game)) if (k.health > 0) add(k.site, 'keep', ENEMY_TYPES[k.type].name);
+  for (const k of keepersOf(game)) if (k.health > 0) {
+    const { needs } = needsOf(game, k.site);
+    add(k.site, 'keep', ENEMY_TYPES[k.type].name, 'journey', needs ? `${TYPES.keep} · needs ${TOOLS[needs].short}` : TYPES.keep);
+  }
   // Keep the same bearing when the Warden falls. Its destination is a
   // discovery, so only name it once the player can take the stair.
   if (world.pass) add(world.pass.at, 'pass', isPassOpen(game) ? 'The Drowned Reach' : 'The pass');
@@ -79,6 +86,7 @@ export function atlasPlaces(game) {
     // A bearing follows its lead when the search circle becomes an exact site.
     add(l.revealed ? l.at : l.centre, 'lead', leadDef(l.id).name, 'journey', l.revealed ? 'Revealed' : SEARCH, l.id);
   }
+  for (const b of openBearings(game)) add(b.heart ?? b.centre, 'lead', `${ANOMALIES[b.kind].name} field`, 'journey', b.found ? 'Revealed' : SEARCH, `bearing-${b.kind}`);
   for (const at of attunedOf(game)) add(at, 'waystone', world.poiAt(at)?.name ?? TYPES.waystone, 'journey', 'Attuned');
   for (const d of doorsToTry(game)) add(d, 'door', d.shut ? 'Shut until next expedition' : 'Unopened door');
   for (const p of world.pois) {
@@ -118,13 +126,15 @@ export function atlasLands(game) {
     : null);
 }
 
-/** The directory is distance sorted. Prefer a keep on open ground, even if another is closer. */
+/** The directory is distance sorted. Prefer a keep on open ground, then one the player has the tool for, even if another is closer. */
 export function sealGuide(game, places, lands) {
   const remaining = lands.find((c) => c?.here)?.remaining;
   if (!remaining) return null;
   const sealed = sealsRemaining(game);
   const keeps = places.filter((p) => p.kind === 'keep');
-  const next = keeps.find((p) => !sealed.get(game.world.countryAt(p.at))) ?? keeps[0];
+  const open = (p) => !sealed.get(game.world.countryAt(p.at));
+  const reachable = (p) => !needsOf(game, p.at).needs;
+  const next = keeps.find((p) => open(p) && reachable(p)) ?? keeps.find(reachable) ?? keeps.find(open) ?? keeps[0];
   if (!next) return null;
   const count = remaining === 1 ? '1 keeper' : `${remaining} keepers`;
   return { next, text: `Defeat ${count} to lift the seal here. Any keeper counts.` };

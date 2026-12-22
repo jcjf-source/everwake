@@ -99,7 +99,7 @@ export const leadAt = (game, h) => leadsOf(game).find((l) => hexEquals(l.at, h))
 
 /** Ground the sanctuary can walk to (cached per world); null for a world with no sanctuary (tests). */
 const reachCache = new WeakMap();
-function reachable(world) {
+export function reachable(world) {
   if (!world.sanctuary) return null;
   if (!reachCache.has(world)) {
     const walk = (h) => world.has(h) && world.isWalkable(h);

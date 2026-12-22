@@ -22,6 +22,7 @@ import { detectRangeOf } from '../src/systems/enemies.js';
 import { rollFind } from '../src/world/poiPlacement.js';
 import { rollLoot } from '../src/world/enemyPlacement.js';
 import { contextOptions, buttonFor, actionFor } from '../src/ui/contextActions.js';
+import { gatherFrom } from '../src/systems/gathering.js';
 import { describeEvent } from '../src/ui/clockText.js';
 import * as X from '../src/ui/expeditionText.js';
 import { asciiGame } from './helpers/asciiMap.js';
@@ -72,9 +73,9 @@ test('upgrade data is valid; at least three upgrades exist, each with rising cos
   for (const id of UPGRADE_IDS) assert.deepEqual(validateUpgrade(UPGRADES[id]), [], id);
   assert.notDeepEqual(validateUpgrade({ ...UPGRADES.survivor, costs: [50, 20] }), []);
   assert.notDeepEqual(validateUpgrade({ ...UPGRADES.survivor, effect: 'flight' }), []);
-  assert.deepEqual(upgradeEffects({}), { maxHealth: 0, sight: 0, stealth: 0, gather: 0, pouch: 0, stride: 0 });
+  assert.deepEqual(upgradeEffects({}), { maxHealth: 0, sight: 0, stealth: 0, gather: 0, pouch: 0, stride: 0, pace: 0 });
   assert.deepEqual(upgradeEffects({ survivor: 2, cartographer: 1, pathfinder: 1, scavenger: 2, bandolier: 1, wayfarer: 2 }),
-    { maxHealth: 8, sight: 1, stealth: 1, gather: 2, pouch: 1, stride: 20 });
+    { maxHealth: 8, sight: 3, stealth: 1, gather: 2, pouch: 1, stride: 0, pace: 50 });
   assert.equal(UPGRADES.endurance, undefined, 'W06 cut Endurance with stamina');
   assert.equal(nextCost({}, 'survivor'), UPGRADES.survivor.costs[0]);
   assert.equal(nextCost({ survivor: maxLevel('survivor') }, 'survivor'), null);
@@ -332,8 +333,8 @@ test('Survivor: more maximum health from the next expedition', () => {
 test('Cartographer: a wider sight radius maps more on every step', () => {
   const base = setup();
   const { game, turns } = withUpgrades({ cartographer: 1 });
-  assert.equal(sightRadiusOf(game), SIGHT_RADIUS + 1);
-  assert.ok(game.memory.isKnown(hex(SIGHT_RADIUS + 1, 2)), 'the start is seen farther');
+  assert.equal(sightRadiusOf(game), SIGHT_RADIUS + 3);
+  assert.ok(game.memory.isKnown(hex(SIGHT_RADIUS + 3, 2)), 'the start is seen farther');
   assert.ok(!base.game.memory.isKnown(hex(SIGHT_RADIUS + 1, 2)));
   const r = act(turns, game, { type: 'move', to: hex(1, 2) });
   const b = act(base.turns, base.game, { type: 'move', to: hex(1, 2) });
@@ -364,6 +365,18 @@ test('Scavenger: every gather yields more', () => {
   assert.equal(r.events[0].amount, 3, 'deadfall: 2 + 1');
   const h = act(turns, game, { type: 'gather', at: hex(0, 1) });
   assert.equal(h.events[0].amount, 2, 'herbs: 1 + 1');
+});
+
+test('Scavenger level 2: each gather heals 3, never past the maximum; level 1 heals nothing', () => {
+  for (const [level, missing, healed] of [[1, 10, undefined], [2, 10, 3], [2, 2, 2], [2, 0, undefined]]) {
+    const { game, world } = withUpgrades({ scavenger: level });
+    world.setNode(hex(1, 2), 'deadfall', 2);
+    game.player.health = game.player.maxHealth - missing;
+    const e = gatherFrom(game, hex(1, 2)); // on its own: a turn on sanctuary ground heals too
+    assert.equal(e.healed, healed, `level ${level}, ${missing} missing`);
+    assert.equal(game.player.health, game.player.maxHealth - missing + (healed ?? 0));
+    assert.equal(describeEvent(e).includes('+3 health'), healed === 3);
+  }
 });
 
 // ---------------------------------------------------------------- context row and text

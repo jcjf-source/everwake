@@ -1074,10 +1074,10 @@ function buildBattle(state) {
     const met = !!it.breaks && player.block + player.ward >= it.breaks;
     let damage = 0; let blocked = 0;
     for (let i = 0; i < hits && player.health > 0; i++) {
-      // (`past`: it goes past your block, and leaves it standing.)
+      // (`past`: it goes past your block, and leaves it standing; `pastWard`: your Ward too.)
       const soaked = it.past ? 0 : Math.min(player.block, each);
       player.block -= soaked;
-      const warded = Math.min(player.ward, each - soaked);
+      const warded = it.pastWard ? 0 : Math.min(player.ward, each - soaked);
       player.ward -= warded;
       blocked += soaked + warded;
       const through = Math.min(player.health, each - soaked - warded);
@@ -1086,7 +1086,7 @@ function buildBattle(state) {
     }
     const bleed = it.bleed && damage > 0 && player.health > 0 ? it.bleed : 0;
     if (bleed) player.bleed = cap(player.bleed + bleed);
-    const events = [{ type: 'battleEnemyAttack', ...head, hits, damage, blocked, ...(it.past ? { past: true } : {}), ...(bleed ? { bleed } : {}), health: player.health, maxHealth: player.maxHealth }];
+    const events = [{ type: 'battleEnemyAttack', ...head, hits, damage, blocked, ...(it.past ? { past: true } : {}), ...(it.pastWard ? { pastWard: true } : {}), ...(bleed ? { bleed } : {}), health: player.health, maxHealth: player.maxHealth }];
     if (it.vent) e.rage = 0;
     if (damage > 0 && player.health > 0) events.push(...lay(e, it));
     if (it.drain && damage > 0) events.push(...drainFor(e, damage * it.drain));
@@ -1936,6 +1936,33 @@ function buildBattle(state) {
       return { ok: true, foes, you, coming, outcome: done.outcome, ...price };
     },
     /**
+     * What `action` (a card, a pouch card, or the bar's Attack, Guard or Skill) is worth by itself, for a player who
+     * wants steady numbers (ui/cardNumbers.js): as written, with your own stats and the rules of the fight (your gear,
+     * mostly). Left out: Might and Focus gained in the fight, the block you hold, a link, Follow-up or kindling, and
+     * everything about the enemy. `focus`: your Focus before the fight (systems/combat.js playerStats).
+     * `{ damage?, hits?, spell?, block?, ward?, status? }` (`damage` each hit), or null.
+     */
+    plain(action, focus = 0) {
+      if (action.type === 'guard') return { block: Math.max(1, BAR.guard.block + rules.guardPlus + rules.blockPlus - rules.blockLess) };
+      const c = playedBy({ ...action, kindle: false });
+      if (!c) return null;
+      const out = {};
+      if (c.attack) {
+        const { bonus = 0, spell = false } = c.attack;
+        out.damage = spell ? Math.max(1, bonus + focus + rules.startFocus) : damageOf(player.attack + bonus, 0);
+        out.hits = c.attack.hits ?? 1;
+        if (spell) out.spell = true;
+      }
+      if (c.block) out.block = Math.max(1, c.block + rules.blockPlus - rules.blockLess);
+      if (c.ward) out.ward = c.ward;
+      const status = {
+        ...(c.bleed ? { bleed: c.bleed + rules.bleedPlus } : {}), ...(c.burn ? { burn: c.burn + rules.burnPlus } : {}),
+        ...(c.expose ? { exposed: c.expose } : {}), ...(c.stagger ? { staggered: c.stagger } : {}), ...(c.lull ? { lulled: c.lull } : {}),
+      };
+      if (Object.keys(status).length) out.status = status;
+      return Object.keys(out).length ? out : null;
+    },
+    /**
      * What the enemies' shown attacks would do to you if you ended the turn
      * now: `{ raw, taken, lethal }` (`raw`: with no block or dodge; `taken`:
      * past the block and dodge you hold; `lethal`: it would be your last).
@@ -1951,7 +1978,7 @@ function buildBattle(state) {
         for (let i = 0; i < hits; i++) {
           const soaked = e.intent.past ? 0 : Math.min(block, each);
           block -= soaked;
-          const warded = Math.min(ward, each - soaked);
+          const warded = e.intent.pastWard ? 0 : Math.min(ward, each - soaked);
           ward -= warded;
           taken += each - soaked - warded;
         }

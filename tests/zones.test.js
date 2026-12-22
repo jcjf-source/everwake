@@ -12,6 +12,7 @@ import { CARRIED_KEY, exportText, readSave, SAVE_KEY, writeSave } from '../src/s
 import { isPassOpen } from '../src/systems/relics.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { summarize } from '../src/systems/expedition.js';
+import { openBearings } from '../src/systems/fieldBearings.js';
 import { groundOf } from '../src/systems/tools.js';
 import { WILDSONGS } from '../src/data/wildsongs.js';
 import { hexNeighbors } from '../src/world/hex.js';
@@ -38,7 +39,7 @@ function overlook() {
   return game;
 }
 
-test('the first land reproduces the pre-zone map and uses the original seed', () => {
+test('the first land matches the terrain 6 layout and uses the original seed', () => {
   assert.equal(world.zoneId, FIRST_LAND.id);
   assert.equal(world.seed, old.world.seed);
   assert.equal(world.radius, 85);
@@ -47,7 +48,7 @@ test('the first land reproduces the pre-zone map and uses the original seed', ()
   assert.deepEqual(world.pass.foot, old.player.position);
   const layout = [world.cells.map(h => world.tileAt(h)), world.sanctuary, world.pass, world.resourceNodes,
     world.pois, world.enemySpawns, world.anomalies, world.wonders];
-  assert.equal(hashString(JSON.stringify(layout)), 837984119, 'layout of everwake at 4d0ccfa');
+  assert.equal(hashString(JSON.stringify(layout)), 2447652362, 'terrain 6 layout of everwake on main');
 });
 
 test('the Reach has a distinct deterministic seed and its own generation baseline', () => {
@@ -106,7 +107,9 @@ test('an actual 52 save resumes halfway down the open stair, migrates on write a
   assert.equal(gameSummary(game).seed, old.world.seed);
   assert.equal(game.scene.landing, 2);
   assert.ok(isPassOpen(game));
-  assert.deepEqual(singleWorldSave(serializeGame(game, { savedAt })), old);
+  const expected = structuredClone(old);
+  expected.world.versions.terrain = 6;
+  assert.deepEqual(singleWorldSave(serializeGame(game, { savedAt })), expected);
   assert.ok(createTurnSystem().perform(game, { type: 'stairStep' }).ok);
   assert.ok(writeSave(storage, game).ok);
   assert.equal(JSON.parse(items.get(SAVE_KEY)).version, SAVE_VERSION);
@@ -124,6 +127,7 @@ test('a damaged format 52 save never falls back to starting over on a fresh map'
     d => { d.memory.walked = 'broken'; },
     d => { d.progress.attuned = [world.sanctuary]; },
     d => { d.scene.landing = 99; },
+    d => { d.battle = { version: -1 }; },
   ]) {
     const data = structuredClone(old);
     mutate(data);
@@ -268,6 +272,34 @@ test('even past Breaking the island is safe and land effects resume intact after
   assert.ok(loaded.ok, loaded.error);
   act(loaded.game, 'backToPass');
   for (const [k, v] of Object.entries(effects)) assert.deepEqual(loaded.game.expedition[k], v);
+});
+
+test('field bearings stay with the first land while the Reach is active, even through terrain migration', () => {
+  const game = overlook();
+  const field = world.anomalies.find(f => !game.changes.poiUsesTaken(f.heart));
+  game.zoneProgress.bearings = [{ field: field.id, kind: field.kind, centre: { ...field.heart }, found: false }];
+  const onLand = openBearings(game);
+  assert.equal(onLand.length, 1);
+  act(game, 'enterHarbour');
+  assert.deepEqual(openBearings(game), []);
+  const data = save(game);
+  data.zones.firstLand.world.versions.terrain = 5;
+  const oldLand = data.zones.firstLand;
+  const water = world.moats[0].hexes[0];
+  oldLand.changes.gathered.push([water.q, water.r, 1]);
+  const original = structuredClone(data);
+  const r = restoreGame(data);
+  assert.ok(r.ok, r.error);
+  assert.deepEqual(data, original);
+  const back = save(r.game);
+  assert.deepEqual(back.zones.drownedReach, data.zones.drownedReach);
+  assert.equal(back.zones.firstLand.world.versions.terrain, 6);
+  assert.equal(back.zones.firstLand.changes.gathered.length, oldLand.changes.gathered.length - 1);
+  assert.deepEqual(openBearings(r.game), []);
+  act(r.game, 'backToPass');
+  assert.deepEqual(openBearings(r.game), onLand);
+  oldLand.progress.bearings[0].field = -1;
+  assert.match(restoreGame(data).error, /bearing is not on a field/);
 });
 
 test('invalid return routes and damaged inactive maps fail closed without overwriting a good slot', () => {

@@ -82,7 +82,7 @@ export function mapFxFromEvents(events, now, { playerAt = null } = {}) {
             at: { q: e.at.q, r: e.at.r },
             start: now,
             duration: 1050,
-            text: `+${e.amount}${name ? ` ${name}` : ''}`,
+            text: `+${e.amount}${name ? ` ${name}` : ''}${e.healed ? ` · +${e.healed} health` : ''}`,
             colour: COLOURS[e.resource] ? e.resource : 'gold',
           });
         }

@@ -14,7 +14,7 @@
  *  - travel: +1 per WAKE.newGroundCost move-cost onto ground never walked,
  *    +1 per WAKE.walkedCost onto walked ground, counted in units (WAKE_UNITS to a Wake;
  *    `stepWake`), so short hops add up; W13: the Ward Charm takes a share off,
- *    and Wayfarer (data/upgrades.js) a share off steps onto new ground;
+ *    and Wayfarer (data/upgrades.js) a share off whatever is left;
  *  - searching, opening or reading a site (the interact that opens its
  *    scene or gives its finds): WAKE.site; an event option may add more or
  *    take some away (its `wake` effect, systems/sites.js);
@@ -49,7 +49,8 @@
  */
 import { anomalyAvoidCostFn } from './anomalies.js';
 import { relicRule } from './relics.js';
-import { heartPower } from './hearts.js';
+import { HEART_SITE_HUSH } from '../data/anomalies.js';
+import { heartPower, heartRank } from './hearts.js';
 import { groundOf, researchEffect, terrainOn } from './tools.js';
 import { RESEARCH } from '../data/research.js';
 import { WAKE, WAKE_BANDS } from '../data/expeditionTuning.js';
@@ -65,7 +66,7 @@ import { planRoute } from './movement.js';
 /**
  * Travel Wake is counted in fortieths of a Wake (W13; eighths before), so
  * the Ward Charm's 15% off a step can be counted: a step onto new grass is
- * 10 units, 8.5 → 9 with one level of the charm.
+ * 20 units, 17 with one level of the charm.
  */
 export const WAKE_UNITS = 40;
 
@@ -104,20 +105,22 @@ export const hurtRate = (wake) => (wake < BREAKING ? 0 : 1 + Math.floor((wake - 
  * is off the map or impassable, 0 onto sanctuary ground. `world` is the
  * player's ground (systems/tools.js groundOf: the Raft and the Picks open
  * terrain); `ward` the Ward Charm's level (each takes RESEARCH.wardPerLevel %
- * off, rounded per step); `stride` Wayfarer's percent off a step onto
- * ground never walked (data/upgrades.js).
- * `knot`: the Wind-knot's percent off a step onto walked ground (a Heart in the socket: systems/hearts.js).
+ * off, rounded per step); `stride` the Burning Tine's percent off a
+ * step onto ground never walked (data/trophies.js).
+ * `pace`: Wayfarer's percent off what the other discounts leave (data/upgrades.js), so with it a step is
+ * cheaper but never free.
+ * `knot`: the Wind-knot's percent off a step onto walked ground, likewise off what is left (a Heart in the socket: systems/hearts.js).
  * `calm`: the percent off a step in a country whose lord has fallen (systems/lords.js calmOf).
- * @param {{ world: object, isWalked: (h: Hex) => boolean, ward?: number, stride?: number, knot?: number, calm?: ((h: Hex) => number) | null }} ctx
+ * @param {{ world: object, isWalked: (h: Hex) => boolean, ward?: number, stride?: number, pace?: number, knot?: number, calm?: ((h: Hex) => number) | null }} ctx
  */
-export function stepWake({ world, isWalked, ward = 0, stride = 0, knot = 0, calm = null }, to) {
+export function stepWake({ world, isWalked, ward = 0, stride = 0, pace = 0, knot = 0, calm = null }, to) {
   const terrain = terrainOn(world, to);
   if (!terrain || !terrain.walkable) return Infinity;
   if (inSanctuaryWard(world, to)) return 0;
   const walked = isWalked(to);
   const per = walked ? WAKE.walkedCost : WAKE.newGroundCost;
-  const share = Math.max(0, 100 - RESEARCH.wardPerLevel * ward - (walked ? knot : stride) - (calm?.(to) ?? 0));
-  return Math.round((terrain.moveCost * WAKE_UNITS * share) / (per * 100));
+  const share = Math.max(0, 100 - RESEARCH.wardPerLevel * ward - (walked ? 0 : stride) - (calm?.(to) ?? 0)) * (100 - (walked ? knot : 0));
+  return Math.round((terrain.moveCost * WAKE_UNITS * share * (100 - pace)) / (per * 1000000));
 }
 
 /** The move-cost a step onto `to` counts towards the health cost past Breaking (0 onto sanctuary ground). */
@@ -135,8 +138,8 @@ export function planningCostOf(ctx) {
   };
 }
 
-/** W13: a step's context: the player's ground (tools), the Ward Charm's level and Wayfarer's share off new ground. */
-export const stepContext = (game) => ({ world: groundOf(game), isWalked: game.memory.isWalked, ward: researchEffect(game, 'ward'), stride: effectsOf(game).stride, knot: heartPower(game, 'drift'), calm: calmOf(game) });
+/** W13: a step's context: the player's ground (tools), the Ward Charm's level, the share off new ground and Wayfarer's off every step. */
+export const stepContext = (game) => ({ world: groundOf(game), isWalked: game.memory.isWalked, ward: researchEffect(game, 'ward'), stride: effectsOf(game).stride, pace: effectsOf(game).pace, knot: heartPower(game, 'drift'), calm: calmOf(game) });
 
 /**
  * How `game` plans routes: the least Wake (walked ground costs half). W11:
@@ -153,6 +156,9 @@ const inWard = (game) => inSanctuaryWard(game.world, game.player.position);
 /** What a Gather adds away from the ward: WAKE.gather, none with any level of Scavenger. */
 export const gatherWakeOf = (game) => (levelOf(game?.progress?.upgrades, 'scavenger') > 0 ? 0 : WAKE.gather);
 
+/** What opening a site adds: WAKE.site, less the Still flask and the Unrippled, never below 1. */
+export const siteWakeOf = (game) => Math.max(1, WAKE.site - RESEARCH.stillPerLevel * researchEffect(game, 'stillSite') - (heartRank(game, 'stillwater') > 0 ? HEART_SITE_HUSH : 0));
+
 /**
  * The Wake `action` will add, worked out before it applies (so a step is
  * charged by the ground as it was): `{ units, hurtCost, whole }`.
@@ -168,17 +174,17 @@ export function chargeOf(game, action) {
     }
     case 'gather': return { units: 0, hurtCost: 0, whole: inWard(game) ? 0 : gatherWakeOf(game) };
     // W09: touching a waystone (attuning it) or activating it adds no Wake of its own (a hold's battle does).
-    // W10: the Still Hourglass (`siteNoWake`): opening a site adds no Wake; Still Flask (`stillSite`) reduces it by 1.
+    // W10: the Still Hourglass (`siteNoWake`): opening a site adds no Wake; Still Flask (`stillSite`) takes RESEARCH.stillPerLevel off it.
     case 'interact': return {
       units: 0, hurtCost: 0,
       // (Using a held site only starts the fight with its guard: the fight's own Wake is all it adds.)
       whole: inWard(game) || game.world.poiAt?.(action.at)?.type === 'waystone' || relicRule(game, 'siteNoWake') || siteGuards(game, action.at).length
-        ? 0 : Math.max(1, WAKE.site - researchEffect(game, 'stillSite')),
+        ? 0 : siteWakeOf(game),
     };
     // W12: searching a lead's site is opening a site.
     case 'searchLead': return {
       units: 0, hurtCost: 0,
-      whole: inWard(game) || relicRule(game, 'siteNoWake') ? 0 : Math.max(1, WAKE.site - researchEffect(game, 'stillSite')),
+      whole: inWard(game) || relicRule(game, 'siteNoWake') ? 0 : siteWakeOf(game),
     };
     default: return { units: 0, hurtCost: 0, whole: 0 };
   }

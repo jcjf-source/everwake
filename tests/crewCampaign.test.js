@@ -78,6 +78,21 @@ function victory() {
   assert.equal(g.ship.kills,0);
   return reload(g);
 }
+test('A voyage from before the keep barriers keeps the exact ship, traded hand and next turn',()=>{
+  const game=enter();
+  cast(game);
+  duel(game,'trade',{card:resume(game.ship).state.deck.hand[0]});
+  const before=serializeGame(game);
+  const legacy=structuredClone(before);
+  legacy.zones.firstLand.world.versions.terrain=5;
+  const back=recover(legacy);
+  assert.equal(legacy.zones.firstLand.world.versions.terrain,5);
+  assert.deepEqual(serializeGame(back,{savedAt:before.savedAt}),before);
+  play(game);
+  play(back);
+  assert.deepEqual(back.ship,game.ship);
+});
+
 test('The first blockade uses the campaign ship, resumes a trade and checks each plotted turn',()=>{
   let g=enter();
   g.ship.hull-=5;

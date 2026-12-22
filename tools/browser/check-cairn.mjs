@@ -142,7 +142,7 @@ try {
   assert.equal(await ev('document.getElementById("station-stores").textContent'), stores);
   await shot('preview');
   await click('#build-list button[data-key="research:herbGarden"]');
-  await see('#build-list [data-preview][data-state="built"]');
+  await see('#build-list [data-preview][data-level="1"]');
   assert.match(await ev(`${canvas}.getAttribute('aria-label')`), /rain sweeps.*herb garden/i);
   assert.equal(await ev('document.activeElement.dataset.site'), 'herbGarden');
   await shot('planted');
@@ -161,9 +161,9 @@ try {
   await ev('window.cairnLoss.restoreContext()');
   await render(lostDraws);
   assert.equal(await ev(`${horizon}.dataset.sky`), 'rain', 'the return keeps its weather after context restoration');
-  await see('#cairn-sites [data-site="scribeDesk"][aria-pressed="true"][data-state="built"]');
+  await see('#cairn-sites [data-site="scribeDesk"][aria-pressed="true"][data-level="1"]');
   await click('#station-back');
-  await see('#cairn-projects [data-building="herbGarden"][data-state="built"]');
+  await see('#cairn-projects [data-building="herbGarden"][data-level="1"]');
   console.log('ok  painted fallback, live purchase and context restoration');
 
   for (const [w, h] of [[320, 568], [390, 844], [844, 390], [768, 1024], [1280, 720]]) {

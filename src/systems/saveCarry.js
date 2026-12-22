@@ -39,6 +39,7 @@ import { startingDeck } from './deck.js';
 import { wandererOf } from './wanderer.js';
 import { trophiesOf } from './lords.js';
 import { keepersOf } from './keepers.js';
+import { bearingsThatFit } from './fieldBearings.js';
 import { relicDef } from '../data/relics.js';
 import { hexEquals } from '../world/hex.js';
 import { KEEPERS } from '../data/expeditionTuning.js';
@@ -105,6 +106,8 @@ export function carryGame(data, world) {
 
   const game = createGame(world);
   Object.assign(game, splitLegacyProgress(clone(progress)));
+  // A bearing on a field that is not there any more is let go.
+  if (game.zoneProgress.bearings) game.zoneProgress.bearings = bearingsThatFit(game.zoneProgress.bearings, world);
 
   // Between expeditions: the last one ended. An expedition under way is let go (it is not reported); on the first
   // there is nothing to be between, so the wanderer is at the sanctuary at the start of it, as on a new world.

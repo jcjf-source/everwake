@@ -79,7 +79,7 @@ test('a Wayfinder can save at full lighthouse sight without raising the Wake', (
   for (const to of walk.path) act(game, 'move', { to });
   assert.ok(memory.knownCount > known);
   assert.equal(memory.sight, sight + 2);
-  assert.equal(memory.sight, 11);
+  assert.equal(memory.sight, 16);
   assert.equal(game.expedition.wake, wake);
   const save = serializeGame(game);
   assert.deepEqual(serializeGame(load(save)).zones.drownedReach, save.zones.drownedReach);

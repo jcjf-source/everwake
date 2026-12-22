@@ -5,9 +5,11 @@
  * Each zone owns its world baseline, position, map memory and sight, changes,
  * journal, enemies and location-specific progress. See zoneState.js.
  *
- * Format 52 has the same map and rules. Repackage it without ending a run
- * or losing a discovery. Formats 50 and 51 used older layouts and still
- * follow the carry-over path in saveCarry.js.
+ * Format 52 kept the first land and the character together. Separate them
+ * before checking the map. Formats 50 and 51 use saveCarry.js instead.
+ *
+ * One change of the land is fitted in place: the lake and the mountains round
+ * two of the keeps (terrain 6; systems/saveMoats.js).
  *
  * **Checks** are there so a damaged save can't crash the game, not to
  * prove it is a game that could have happened: every part rebuilds through
@@ -66,6 +68,7 @@ import { wandererProblem } from './wanderer.js';
 import { BACKGROUND_BY_ID } from '../data/wanderer.js';
 import { QUEST_IDS, restoreQuestProgress } from './quests.js';
 import { CARRY_FROM, carryGame, splitLegacyProgress } from './saveCarry.js';
+import { fitToMoats } from './saveMoats.js';
 import { ZONE_PROGRESS_KEYS } from './progression.js';
 import { clone, isInt, isPlain, isHex, fail } from './saveValues.js';
 import { serializeZone, restoreZone } from './zoneState.js';
@@ -283,7 +286,7 @@ function restore(data, opts) {
     return carry(data, opts, refused);
   }
 
-  const { seed, activeZone, progress, expedition } = data;
+  const { seed, activeZone, progress } = data;
   if (!reachAccess() && isPlain(data.zones) && Object.hasOwn(data.zones, DROWNED_REACH.id)) {
     return fail('this save includes the Drowned Reach, which is only available in the local preview');
   }
@@ -296,16 +299,44 @@ function restore(data, opts) {
       !Object.hasOwn(zones, activeZone) || zones[activeZone].paused !== undefined) return fail('missing or invalid active zone');
   const sharedProblem = progressProblem(progress);
   if (sharedProblem) return fail(sharedProblem);
+  // The first land changed in both format 52 and early format 53 saves.
+  // A supplied generator only describes the active map.
+  const landOpts = activeZone === land ? opts : {};
+  data = { ...data, zones };
+  const fitted = fitToMoats(data, seed => createZoneWorld(seed, land, landOpts), landOpts.radius ?? FIRST_LAND.radius);
+  if (!fitted) return restoreFitted(data, opts, landOpts);
+  const made = { ...landOpts, makeWorld: () => fitted.world };
+  const result = restoreFitted(fitted.data, opts, made);
+  if (result.ok || activeZone !== land) return result;
+
+  // A battle on changed ground can lose its terms or an enemy's old home.
+  if (fitted.battleDisplaced) {
+    const calm = restoreFitted({ ...fitted.data, battle: null, scene: null }, opts, made);
+    if (calm.ok) return calm;
+  }
+  // Only carry over a scene displaced by the new terrain. A malformed
+  // snapshot elsewhere must never silently reset a player's expedition.
+  const at = data.interior?.at ?? data.scene?.at;
+  if (!isHex(at) || !fitted.world.moatAt(at)) return result;
+  const map = fitted.data.zones[land];
+  const previous = { ...fitted.data, ...map, progress: { ...progress, ...map.progress } };
+  const carried = carry(previous, made, 'the save is from before two of the keeps lay behind water and mountains', zones[reach]);
+  return carried.ok ? carried : result;
+}
+
+function restoreFitted(data, opts, landOpts) {
+  const { seed, activeZone, progress, expedition, zones } = data;
+  const land = FIRST_LAND.id, reach = DROWNED_REACH.id;
   // Check the other map first and release it before building the live one.
   const other = activeZone === land ? reach : land;
   let inactiveZone;
   if (Object.hasOwn(zones, other)) {
-    const result = restoreInactive(zones[other], seed, other, progress, { cached: opts.inactiveZone });
+    const result = restoreInactive(zones[other], seed, other, progress, { ...(other === land ? landOpts : {}), cached: opts.inactiveZone });
     if (!result.ok) return result;
     inactiveZone = result.inactive;
   }
   const zone = zones[activeZone];
-  const restoredZone = restoreZone(zone, seed, activeZone, progress, opts);
+  const restoredZone = restoreZone(zone, seed, activeZone, progress, activeZone === land ? landOpts : opts);
   if (!restoredZone.ok) return restoredZone;
   if (activeZone === land && inactiveZone && !isPassOpen(restoredZone.state)) return fail('the stair to the harbour is closed');
   if (activeZone === reach) {
@@ -416,7 +447,7 @@ function restore(data, opts) {
  * An older save carried over (systems/saveCarry.js): its world laid out anew, the game built there saved in this
  * version's form and restored with every check. Refused, with why, where that can't be done.
  */
-function carry(data, opts, refused) {
+function carry(data, opts, refused, reach) {
   const fail = (why) => ({ ok: false, error: `${refused} (it could not be carried over: ${why})` });
   const radius = opts.radius ?? FIRST_LAND.radius;
   const w = data.world;
@@ -427,7 +458,9 @@ function carry(data, opts, refused) {
   if (!isHex(w.sanctuary) || !hexEquals(w.sanctuary, world.sanctuary)) return fail('its sanctuary has moved');
   const built = carryGame(data, world);
   if (!built.ok) return fail(built.error);
-  const r = restore(serializeGame(built.game, { savedAt: typeof data.savedAt === 'string' ? data.savedAt : undefined }), { radius, makeWorld: () => world });
+  const next = serializeGame(built.game, { savedAt: typeof data.savedAt === 'string' ? data.savedAt : undefined });
+  if (reach) next.zones[DROWNED_REACH.id] = reach;
+  const r = restore(next, { radius, makeWorld: () => world });
   return r.ok ? { ...r, carried: built.carried } : fail(r.error);
 }
 

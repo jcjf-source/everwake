@@ -15,7 +15,7 @@ test('arrival locates the Heart and shows its current rank power and socket stat
   const game = { progress: { hearts: { owned: { drift: 2 }, set: 'drift' } } };
   const hearts = heartSocketText(heartView(game));
   const heart = { kind: 'drift', gained: true, set: false };
-  assert.match(arrivalRewards({ heart }, hearts), /Armoury › Hearts · Wind-knot II \(active\)\nGround you have walked before no longer wakes the land/);
+  assert.match(arrivalRewards({ heart }, hearts), /Armoury › Hearts · Wind-knot II \(active\)\nGround you have walked before wakes the land 75% less/);
   assert.match(stationStatus('armoury', { hearts }), /^1 Heart ·/);
   game.progress.hearts.set = null;
   assert.match(arrivalRewards({ heart }, heartSocketText(heartView(game))), /stored/);

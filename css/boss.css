@@ -32,6 +32,8 @@
 /* Its plate keeps what it will do and what is on it; its name and its health are in the bar. */
 .is-boss .battle-enemy.is-warden > .battle-plate__name, .is-boss .battle-enemy.is-warden > .battle-bar { display: none; }
 .is-boss .battle-top h2, .is-boss .battle-terms { display: none; }
+/* Its answers in the last watch: a line each, never folded, wider than its plate on a phone. */
+.is-boss .battle-enemy.is-warden .battle-enemy__intent { justify-self: center; max-width: none; white-space: pre; }
 /* A hunter or a second guardian can occupy the outer column on a narrow screen. */
 .battle-dialog.has-guardian-company .battle-arena { width: 100%; margin-left: 0; }
 

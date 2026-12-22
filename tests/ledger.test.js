@@ -48,9 +48,9 @@ test('the ledger counts every expedition’s insight, never spent', () => {
   game.progress.insight = 0; // spent
   assert.equal(ledgerTotal(game), 110, 'what was banked, not what was earned');
   const l = ledgerOf(game);
-  assert.deepEqual(l.passed.map((s) => s.at), [40, 100]);
-  assert.equal(l.next.at, 170);
-  assert.equal(l.from, 100);
+  assert.deepEqual(l.passed.map((s) => s.at), [30, 80]);
+  assert.equal(l.next.at, 135);
+  assert.equal(l.from, 80);
 });
 
 test('held backgrounds and relics open with their steps; a background already chosen is kept', () => {
@@ -73,16 +73,25 @@ test('held backgrounds and relics open with their steps; a background already ch
 
 test('an expedition that passes a step learns its blueprint, and the report says so', () => {
   const game = fresh();
-  game.progress.history = [{ insight: { total: 95, banked: 95 } }];
+  game.progress.history = [{ insight: { total: 75, banked: 75 } }];
   assert.ok(!knowsBlueprint(game, 'bandage'));
   // The finish works the ledger out from the report's own insight: give the report enough by tally.
   game.expedition.tally.places = 2; // 2 places: 10 insight (systems/progression.js INSIGHT.place)
   const r = finish(game);
   assert.ok(r.insight.total >= 5, `insight ${r.insight.total}`);
-  assert.equal(r.ledger.before, 95);
+  assert.equal(r.ledger.before, 75);
   assert.deepEqual(r.ledger.steps.map((e) => e.name), ['The surgeon’s notes']);
   assert.ok(knowsBlueprint(game, 'bandage'));
-  assert.equal(lastReport(game).ledger.after, 95 + r.insight.banked);
+  assert.equal(lastReport(game).ledger.after, 75 + r.insight.banked);
+});
+
+test('a step moved behind an older campaign’s total still teaches its blueprint, once', () => {
+  const game = fresh();
+  game.progress.history = [{ insight: { total: 95, banked: 95 } }]; // past 80 now, short of the 100 it was
+  assert.deepEqual(finish(game).ledger.steps.map((e) => e.unlock.blueprint), ['bandage']);
+  assert.ok(knowsBlueprint(game, 'bandage'));
+  assert.ok(setOut(game).ok);
+  assert.deepEqual(finish(game).ledger.steps, []);
 });
 
 test('stores go into the pack at every setting out', () => {
@@ -116,12 +125,12 @@ test('kept for good: what lasts is listed in order, and a tier only the first ti
 
 test('the ledger view: a bar between the last step and the next, and the steps this run passed', () => {
   const game = fresh();
-  game.progress.history = [{ insight: { total: 120, banked: 120 }, ledger: { before: 90, after: 120, steps: [{ type: 'ledgerStep', step: 1, name: 'The surgeon’s notes', unlock: { blueprint: 'bandage' }, at: 100 }] } }];
+  game.progress.history = [{ insight: { total: 97, banked: 97 }, ledger: { before: 70, after: 97, steps: [{ type: 'ledgerStep', step: 1, name: 'The surgeon’s notes', unlock: { blueprint: 'bandage' }, at: 80 }] } }];
   const v = ledgerView(game, game.progress.history[0]);
-  assert.equal(v.total, 120);
-  assert.equal(v.next.at, 170);
-  assert.ok(v.share > 0.25 && v.share < 0.35, String(v.share)); // 20 of the 70 from 100 to 170
+  assert.equal(v.total, 97);
+  assert.equal(v.next.at, 135);
+  assert.ok(v.share > 0.25 && v.share < 0.35, String(v.share)); // 17 of the 55 from 80 to 135
   assert.equal(v.passed.length, 1);
   assert.match(v.passed[0].text, /Bandage/);
-  assert.match(v.nextText, /50 more/);
+  assert.match(v.nextText, /38 more/);
 });

@@ -101,17 +101,20 @@ export function glyphNode(name, cls = 'glyph') {
  * A chip: a glyph (or a drawn item picture) and a few words, in a tone:
  * 'gain', 'loss', 'wake', 'settle', 'fight' or 'plain'. `maybe` chips (an
  * outcome that may or may not happen) are drawn dashed. `chip` is
- * `{ glyph?, icon?, text, tone, maybe? }` (`icon`: SVG markup in a 100 × 100 box).
+ * `{ glyph?, icon?, image?, text, tone, maybe? }` (`icon`: SVG markup in a 100 × 100 box;
+ * `image`: the address of its painted icon, shown in place of the drawn one).
  */
 export function chipNode(chip) {
   const span = document.createElement('span');
   span.className = 'chip';
   span.dataset.tone = chip.tone ?? 'plain';
   if (chip.maybe) span.dataset.maybe = '';
-  if (chip.icon) {
+  if (chip.image || chip.icon) {
     const art = document.createElement('span');
     art.className = 'chip__art';
-    art.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${chip.icon}</svg>`;
+    art.innerHTML = chip.image
+      ? `<img src="${chip.image}" alt="" decoding="async" draggable="false">`
+      : `<svg viewBox="0 0 100 100" aria-hidden="true">${chip.icon}</svg>`;
     span.append(art);
   } else if (chip.glyph) span.append(glyphNode(chip.glyph, 'glyph chip__glyph'));
   const words = document.createElement('span');

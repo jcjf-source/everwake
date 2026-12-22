@@ -212,17 +212,21 @@ test('generation is independent of order and map size (chunk-ready)', () => {
   const again = createTerrainGenerator(seedNumber);
   for (const h of inner) {
     const t = again.tileAt(h.q, h.r);
-    for (const w of [small, large]) assert.deepEqual({ elevation: w.tileAt(h).elevation, moisture: w.tileAt(h).moisture }, { elevation: t.elevation, moisture: t.moisture });
+    // (Two keeps' lake and mountains are laid over the land, with their own heights: world/keepMoats.js.)
+    for (const w of [small, large].filter((x) => !nearMoat(x, h))) assert.deepEqual({ elevation: w.tileAt(h).elevation, moisture: w.tileAt(h).moisture }, { elevation: t.elevation, moisture: t.moisture });
   }
   const far = createTerrainGenerator(seedNumber).tileAt(1000, -2500);
   assert.deepEqual(far, createTerrainGenerator(seedNumber).tileAt(1000, -2500));
   assert.ok(TERRAIN[far.terrain]);
 });
 
+/** Is `h` in or beside the lake or the mountains round a keep (world/keepMoats.js; tests/keepMoats.test.js holds them to their own rules)? */
+function nearMoat(w, h) { return !!w.moatAt(h) || hexNeighbors(h).some((n) => w.moatAt(n)); }
+
 test('golden fingerprint (bump GENERATOR_VERSION if this changes on purpose)', () => {
   const w = createWorld('everwake', R);
   const sig = hashString(w.cells.map((h) => w.tileAt(h).terrain[0] + w.tileAt(h).terrain.length).join(''));
-  assert.equal(GENERATOR_VERSION, 5);
+  assert.equal(GENERATOR_VERSION, 6);
   assert.equal(sig, 3603909092);
   assert.deepEqual(w.sanctuary, hex(-31, 16));
 });
@@ -236,7 +240,7 @@ test('the world ends in a natural rim of sea or mountains, never open ground', (
       // (The stair to the pass is the one way through the rim.)
       const stair = w.pass.stair.some((s) => s.q === h.q && s.r === h.r);
       if (inward < WORLD.rimMin) assert.ok(stair ? t === 'rocky' : t === 'deepWater' || t === 'mountains', `${seed} ${h.q},${h.r}: ${t} in the rim`);
-      if (t === 'deepWater') {
+      if (t === 'deepWater' && !w.moatAt(h)) {
         for (const n of hexNeighbors(h)) {
           const u = w.tileAt(n);
           if (u && inward <= WORLD.rimMax) assert.ok(u.terrain === 'deepWater' || u.terrain === 'shallowWater' || u.terrain === 'mountains', `${seed}: the rim sea has a shallow margin`);
@@ -275,7 +279,7 @@ test('terrain is coherent: no speckles, sensible mix, plausible transitions', ()
     let peakLowland = 0;
     const counts = {};
     for (const h of w.cells) {
-      if (!inland(h, R)) continue; // the rim is the edge's own rule (its own test below)
+      if (!inland(h, R) || nearMoat(w, h)) continue; // the rim is the edge's own rule (its own test below)
       const t = w.tileAt(h).terrain;
       counts[t] = (counts[t] ?? 0) + 1;
       totals[t]++;
@@ -298,7 +302,8 @@ test('terrain is coherent: no speckles, sensible mix, plausible transitions', ()
     assert.ok(peakPairs === 0 || peakLowland / peakPairs < 0.1, `${seed}: mountains rise straight out of lowland`);
     const water = (counts.deepWater ?? 0) + (counts.shallowWater ?? 0);
     assert.ok(water / w.cells.length > 0.03 && water / w.cells.length < 0.4, `${seed}: water share`);
-    const walkable = w.cells.filter(w.isWalkable).length;
+    // (Ground under a keep's lake or mountains opens with its tool.)
+    const walkable = w.cells.filter((h) => w.isWalkable(h) || w.moatAt(h)).length;
     assert.ok(walkable / w.cells.length > 0.6, `${seed}: mostly explorable`);
   }
   // Across seeds every terrain occurs and none dominates.
@@ -362,7 +367,8 @@ test('sanctuary is safe, accessible, by the south-west wall across the map from 
     assert.ok(hexDistance(s, w.pass.at) >= 2 * R - 2 * SANCTUARY_INSET - 6, `${seed}: ${hexDistance(s, w.pass.at)} from the pass`);
     const reachable = floodWalkable(s, w.isWalkable).length;
     assert.equal(reachable, w.reachableFromSanctuary);
-    const walkable = w.cells.filter(w.isWalkable).length;
+    // (Ground under a keep's lake or mountains opens with its tool.)
+    const walkable = w.cells.filter((h) => w.isWalkable(h) || w.moatAt(h)).length;
     assert.ok(reachable / walkable > 0.8, `${seed}: sanctuary reaches ${reachable}/${walkable} walkable hexes`);
     assert.deepEqual(createWorld(seed, R).sanctuary, s);
   }

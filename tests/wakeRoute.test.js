@@ -32,11 +32,11 @@ const BOARD = [
 ];
 
 test('route Wake on new ground, known ground and a mixed route matches what walking it adds', () => {
-  // Units per step: 10 per move-cost on new ground, 5 on walked ground, none in the ward (q 1).
+  // Units per step: 20 per move-cost on new ground, 10 on walked ground, none in the ward (q 1).
   for (const [name, walkedQs, units] of [
-    ['new ground', [], 0 + 10 + 20 + 30 + 20 + 20 + 10],
-    ['known ground', [2, 3, 4, 5, 6, 7], 0 + 5 + 10 + 15 + 10 + 10 + 5],
-    ['mixed', [3, 5], 0 + 10 + 10 + 30 + 10 + 20 + 10],
+    ['new ground', [], 0 + 20 + 40 + 60 + 40 + 40 + 20],
+    ['known ground', [2, 3, 4, 5, 6, 7], 0 + 10 + 20 + 30 + 20 + 20 + 10],
+    ['mixed', [3, 5], 0 + 20 + 20 + 60 + 20 + 40 + 20],
   ]) {
     const { game, turns } = setup(BOARD);
     for (const q of walkedQs) walk(game, hex(q, 1));

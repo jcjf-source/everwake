@@ -15,7 +15,7 @@ import { NODE_KINDS } from '../data/resources.js';
 import { hexDistance, hexNeighbor, DIRECTIONS } from '../world/hex.js';
 import { planRoute } from './movement.js';
 import { addItem, roomFor } from './inventory.js';
-import { effectsOf } from '../data/upgrades.js';
+import { effectsOf, gatherMend, levelOf } from '../data/upgrades.js';
 import { weatherOf } from './weather.js';
 import { inSanctuaryWard } from './enemies.js';
 
@@ -61,7 +61,8 @@ export function checkGather(game, at) {
  * Take one gather from the node at `at` (already validated): record it in
  * the world changes and add the yield to the player's inventory, as much of it as fits
  * (the gather is spent all the same: what doesn't fit drops back into the bushes).
- * @returns {{ type: 'gathered', at: Hex, kind: string, resource: string, amount: number, left: number, total: number }}
+ * @returns {{ type: 'gathered', at: Hex, kind: string, resource: string, amount: number, left: number, total: number, healed?: number }}
+ *   `healed`: the health a master Scavenger got back, when any was missing
  */
 export function gatherFrom(game, at) {
   const { node, def } = nodeState(game, at);
@@ -73,7 +74,10 @@ export function gatherFrom(game, at) {
   game.changes.recordGather(at, 1);
   const total = addItem(game.player.inventory, node.resource, amount);
   const left = nodeState(game, at).left;
-  return { type: 'gathered', at: { q: at.q, r: at.r }, kind: node.kind, resource: node.resource, amount, left, total };
+  const p = game.player;
+  const healed = Math.max(0, Math.min(gatherMend(levelOf(game.progress?.upgrades, 'scavenger')), p.maxHealth - p.health));
+  if (healed > 0) p.health += healed;
+  return { type: 'gathered', at: { q: at.q, r: at.r }, kind: node.kind, resource: node.resource, amount, left, total, ...(healed > 0 ? { healed } : {}) };
 }
 
 /**

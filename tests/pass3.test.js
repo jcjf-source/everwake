@@ -226,7 +226,7 @@ test('Sanctuary Armory, Forge (salvage/temper), and repeatable Insight requisiti
   // Views & save round-trip pass cleanly.
   assert.ok(armoryView(game).worn.length === 4);
   // The pouch's better cards are sold for insight too (2026-12-18).
-  assert.deepEqual(requisitionView(game).map((r) => [r.id, r.cost]), [['materials', 15], ['smokeBomb', 15], ['herbalSurge', 15], ['wardStone', 25], ['keenOil', 30], ['sleepDust', 30], ['honeMastery', 35]]);
+  assert.deepEqual(requisitionView(game).map((r) => [r.id, r.cost]), [['materials', 15], ['smokeBomb', 10], ['herbalSurge', 15], ['wardStone', 25], ['keenOil', 30], ['sleepDust', 30], ['honeMastery', 35]]);
   const saved = serializeGame(game, { savedAt: 'test' });
   const restored = restoreGame(JSON.parse(JSON.stringify(saved)), { radius: 40, makeWorld: () => world });
   assert.ok(restored.ok, restored.error);

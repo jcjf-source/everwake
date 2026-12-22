@@ -41,7 +41,7 @@ export const REQUISITIONS = Object.freeze([
     id: 'smokeBomb',
     name: 'Pack a Smoke Bomb',
     about: 'Put a fresh Smoke Bomb (1 use) onto your combat belt.',
-    cost: 15,
+    cost: 10,
     card: 'smokeBomb',
   }),
   Object.freeze({

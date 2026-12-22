@@ -22,7 +22,7 @@
  *
  * Simulation only (no DOM).
  */
-import { PROJECTS, PROJECT_IDS, projectDef, SAMPLES, sampleKindOf } from '../data/research.js';
+import { PROJECTS, PROJECT_IDS, projectDef, SAMPLES, sampleKindOf, BEARING } from '../data/research.js';
 import { ITEM_IDS } from '../data/items.js';
 import { relicDef } from '../data/relics.js';
 import { ANOMALIES } from '../data/anomalies.js';
@@ -30,6 +30,7 @@ import { countOf, removeItem } from './inventory.js';
 import { researchLevelOf } from './tools.js';
 import { revealRelic, isRelicKnown } from './relics.js';
 import { isStudied, studyAnomaly } from './anomalies.js';
+import { checkBearing, openBearings } from './fieldBearings.js';
 
 const between = (game) => game.expedition?.status !== 'active';
 
@@ -147,17 +148,31 @@ export function study(game, target) {
   return { ok: true, events: [{ type: 'studied', sample: target.sample, kind }, ...studiedEvents] };
 }
 
+/** The anomaly sample the next level lacks and how to look for it: `{ kind, item, cost, from, bearing, check }`, or null. */
+function sampleSought(game, needs) {
+  const lack = needs?.find((n) => n.kind === 'item' && n.have < n.need && sampleKindOf(n.id));
+  if (!lack) return null;
+  const kind = sampleKindOf(lack.id);
+  return {
+    kind, item: lack.id, cost: BEARING.cost, from: game.world.sanctuary ?? null,
+    bearing: openBearings(game).find((b) => b.kind === kind) ?? null, check: checkBearing(game, kind),
+  };
+}
+
 /**
  * The Workshop list: `{ projects, studies }`. `projects`: `[{ id, def,
- * level, max, needs, check }]` in PROJECT_IDS order (`needs` null when
- * done); `studies`: `[{ target, check }]`.
+ * level, max, needs, check, sample }]` in PROJECT_IDS order (`needs` null when
+ * done; `sample`: `sampleSought`); `studies`: `[{ target, check }]`.
  */
 export function researchView(game) {
   return {
-    projects: PROJECT_IDS.map((id) => ({
-      id, def: PROJECTS[id], level: researchLevelOf(game, id), max: PROJECTS[id].levels.length,
-      needs: needsOf(game, id), check: checkResearch(game, id),
-    })),
+    projects: PROJECT_IDS.map((id) => {
+      const needs = needsOf(game, id);
+      return {
+        id, def: PROJECTS[id], level: researchLevelOf(game, id), max: PROJECTS[id].levels.length,
+        needs, check: checkResearch(game, id), sample: sampleSought(game, needs),
+      };
+    }),
     studies: studiesOf(game).map((target) => ({ target, check: checkStudy(game, target) })),
   };
 }

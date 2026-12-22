@@ -6,7 +6,8 @@
  * ui/anomalyText.js.
  *
  * Each kind has a `name`, a `rule` (one line, as the journal shows it once
- * studied), `about` (the shimmer, before), a `tint` for the map, and
+ * studied), `about` (the shimmer, before), `where` (where its sample is
+ * found, for the Workbench: "Found …"), a `tint` for the map, and
  * `weights` by distance tier (how often it is chosen there).
  *
  *  - drift: stepping in pushes you 1–2 hexes along its current.
@@ -22,6 +23,7 @@ const defs = [
     id: 'drift',
     name: 'Drift',
     about: 'The air over the ground runs like a river.',
+    where: 'where the air runs like a river',
     rule: 'Stepping in pushes you one or two hexes along its current.',
     tint: 'rgb(132,170,214)',
     weights: { inner: 3, mid: 2, deep: 2 },
@@ -30,6 +32,7 @@ const defs = [
     id: 'stillwater',
     name: 'Stillwater',
     about: 'A patch of ground where nothing moves, not even the grass.',
+    where: 'where nothing moves, not even the grass',
     rule: 'No enemy will enter it, but every step inside wakes the land (+3 Wake).',
     tint: 'rgb(120,196,186)',
     weights: { inner: 3, mid: 2, deep: 1 },
@@ -38,6 +41,7 @@ const defs = [
     id: 'hollowLight',
     name: 'Hollow Light',
     about: 'Light that comes from nowhere, pooled on the ground.',
+    where: 'where light from nowhere pools on the ground',
     rule: 'Standing in it shows the land for 6 hexes around, and draws every enemy within 8.',
     tint: 'rgb(226,206,132)',
     weights: { inner: 1, mid: 2, deep: 2 },
@@ -46,6 +50,7 @@ const defs = [
     id: 'mirefog',
     name: 'Mirefog',
     about: 'A low fog that clings to the ground and doesn’t drift.',
+    where: 'where a low fog clings to the ground, far from home',
     rule: 'Enemies can’t see you inside, but every 2 steps in it cost 1 health.',
     tint: 'rgb(150,164,128)',
     weights: { inner: 0, mid: 1, deep: 3 },
@@ -109,15 +114,15 @@ const heartDefs = {
   drift: {
     name: 'Wind-knot',
     look: 'A knot of air, turning in on itself.',
-    power: 'Ground you have walked before wakes the land half as much.',
-    power2: 'Ground you have walked before no longer wakes the land.',
+    power: 'Ground you have walked before wakes the land 40% less.',
+    power2: 'Ground you have walked before wakes the land 75% less.',
     caught: 'The waking ground hurls you back towards its heart.',
   },
   stillwater: {
     name: 'Unrippled',
     look: 'A bead of water that nothing can stir.',
-    power: 'The Wakestorm does you half its harm in the open.',
-    power2: 'The Wakestorm passes over you wherever you stand.',
+    power: 'Opening a site wakes the land 1 less, and the Wakestorm does you half its harm in the open.',
+    power2: 'Opening a site wakes the land 1 less, and the Wakestorm passes over you wherever you stand.',
     caught: 'The waking ground rings like a struck bell, and the whole land hears it.',
   },
   hollowLight: {
@@ -148,17 +153,20 @@ export const HEART_MAX_RANK = 2;
 
 /**
  * What the Heart in the socket does, by rank (index 0: not set):
- *  - drift: percent off the Wake of a step onto walked ground;
- *  - stillwater: percent off the Wakestorm's harm in the open;
+ *  - drift: percent off what other discounts leave of the Wake of a step onto walked ground;
+ *  - stillwater: percent off the Wakestorm's harm in the open (and HEART_SITE_HUSH);
  *  - hollowLight: hexes within which every site is sighted at setting out;
  *  - mirefog: hexes off the range beasts notice you from.
  */
 export const HEART_POWER = Object.freeze({
-  drift: Object.freeze([0, 50, 100]),
+  drift: Object.freeze([0, 40, 75]),
   stillwater: Object.freeze([0, 50, 100]),
   hollowLight: Object.freeze([0, 10, 16]),
   mirefog: Object.freeze([0, 1, 2]),
 });
+
+/** The Unrippled in the socket, at either rank: opening a site adds this much less Wake (systems/wake.js siteWakeOf). */
+export const HEART_SITE_HUSH = 1;
 
 /**
  * Heartfall's tuning:

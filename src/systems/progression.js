@@ -67,12 +67,12 @@ export function createProgress() {
   };
 }
 
-/** All of these refer to locations on one particular map. Wildsong grounds are added on first use. */
+/** All of these refer to locations on one particular map. Wildsong grounds and field bearings are added on first use. */
 export function createZoneProgress() {
   return { attuned: [], probed: [], leads: [], remains: [], inscriptions: [], shut: [], countries: [] };
 }
 
-export const ZONE_PROGRESS_KEYS = Object.freeze([...Object.keys(createZoneProgress()), 'wonders']);
+export const ZONE_PROGRESS_KEYS = Object.freeze([...Object.keys(createZoneProgress()), 'wonders', 'bearings']);
 
 /**
  * The insight an expedition's tally earns:

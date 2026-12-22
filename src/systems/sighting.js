@@ -3,7 +3,7 @@
  *
  * A site (data/sighting.js SIGHTING: ruins, camps, shrines, caves) can be
  * seen from further away than the land around it: within its type's range
- * of the player (more from hills), with a clear line of sight. The line runs
+ * of the player (more from hills and with Cartographer), with a clear line of sight. The line runs
  * hex to hex (world/hex.js hexLine); any hex strictly between the player
  * and the site whose terrain `blocksSight` (dense forest, mountains) hides
  * it, so hills and clearings matter. Line of sight reads the generated
@@ -22,6 +22,7 @@
  */
 import { SIGHTING, MAX_SIGHTING, HILL_TERRAIN } from '../data/sighting.js';
 import { TERRAIN } from '../data/terrain.js';
+import { effectsOf } from '../data/upgrades.js';
 import { hexDistance, hexesInRange, hexLine } from '../world/hex.js';
 import { weatheredSighting } from './weather.js';
 
@@ -37,12 +38,13 @@ export function lineOfSight(world, from, to) {
 
 /**
  * How far a site of `type` is sighted from by a player standing on
- * `standing` (a tile), or null if the type is never sighted from afar.
+ * `standing` (a tile), `bonus` hexes further (Cartographer), or null if the
+ * type is never sighted from afar.
  */
-export function sightingRange(type, standing) {
+export function sightingRange(type, standing, bonus = 0) {
   const s = Object.hasOwn(SIGHTING, type) ? SIGHTING[type] : null;
   if (!s) return null;
-  return s.range + (standing && HILL_TERRAIN.includes(standing.terrain) ? s.hills : 0);
+  return s.range + (standing && HILL_TERRAIN.includes(standing.terrain) ? s.hills : 0) + bonus;
 }
 
 /**
@@ -56,27 +58,29 @@ export function siteInSight(game) {
   if (!world.poiAt) return [];
   const from = game.player.position;
   const standing = world.tileAt(from);
+  const bonus = effectsOf(game).sight;
+  const reach = MAX_SIGHTING + bonus;
   const out = [];
   if (world.pois) {
     const fq = from.q;
     const fr = from.r;
     for (let i = 0; i < world.pois.length; i++) {
       const poi = world.pois[i];
-      if (Math.abs(poi.q - fq) > MAX_SIGHTING || Math.abs(poi.r - fr) > MAX_SIGHTING) continue;
+      if (Math.abs(poi.q - fq) > reach || Math.abs(poi.r - fr) > reach) continue;
       const dist = hexDistance(from, poi);
-      if (dist > MAX_SIGHTING) continue;
+      if (dist > reach) continue;
       if (game.memory.isKnown(poi) || game.memory.isSighted(poi)) continue;
-      const range = sightingRange(poi.type, standing);
+      const range = sightingRange(poi.type, standing, bonus);
       // Rain, fog and storm hide far sites (systems/weather.js).
       if (range === null || dist > weatheredSighting(game, range)) continue;
       if (lineOfSight(world, from, poi)) out.push(poi);
     }
   } else {
-    for (const h of hexesInRange(from, MAX_SIGHTING)) {
+    for (const h of hexesInRange(from, reach)) {
       if (!world.has(h)) continue;
       const poi = world.poiAt(h);
       if (!poi || game.memory.isKnown(h) || game.memory.isSighted(h)) continue;
-      const range = sightingRange(poi.type, standing);
+      const range = sightingRange(poi.type, standing, bonus);
       // Rain, fog and storm hide far sites (systems/weather.js).
       if (range === null || hexDistance(from, h) > weatheredSighting(game, range)) continue;
       if (lineOfSight(world, from, h)) out.push(poi);

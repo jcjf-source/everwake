@@ -855,47 +855,6 @@ function cave() {
   ];
 }
 
-function waystone() {
-  const base = C(76, 82, 94);
-  const stone = C(134, 142, 160);
-  const hi = C(166, 174, 190);
-  const trim = C(178, 154, 104);
-  const shine = C(148, 194, 252);
-  const core = C(222, 240, 255);
-  const mz = -0.46;
-  const out = [
-    // Wide ceremonial hex dais + inner floor disc + glowing rune ring
-    part(cyl(0.75, 0.78, 0.018, 0, 0.009, 0, { seg: 6, spin: PI / 6 }), base),
-    part(cyl(0.45, 0.47, 0.014, 0, 0.025, 0, { seg: 12 }), hi),
-    part(torus(0.405, 0.012, 0, 0.032, 0), shine, 1),
-    part(box(0.036, 0.009, 0.24, 0, 0.033, -0.22), shine, 1),
-    // Central monolith plinth & shaft at the back of the hex
-    part(cyl(0.225, 0.25, 0.064, 0, 0.048, mz, { seg: 6 }), base),
-    part(cyl(0.175, 0.195, 0.052, 0, 0.106, mz, { seg: 6 }), stone),
-    part(cyl(0.098, 0.14, 0.83, 0, 0.55, mz, { seg: 8, spin: PI / 8 }), stone),
-    ...[0.34, 0.55, 0.76].map((y, idx) => part(cyl(0.135 - idx * 0.011, 0.135 - idx * 0.011, 0.034, 0, y, mz, { seg: 8, spin: PI / 8 }), shine, 1)),
-    ...[0.32, 0.53, 0.74].map((y, idx) => part(cyl(0.139 - idx * 0.011, 0.139 - idx * 0.011, 0.012, 0, y, mz, { seg: 8, spin: PI / 8 }), trim)),
-    // Split-fork crown + suspended glowing core + floating capstone shard
-    part(box(0.06, 0.42, 0.08, -0.09, 1.18, mz), hi),
-    part(box(0.06, 0.42, 0.08, 0.09, 1.18, mz), hi),
-    part(octa(0.054, 0.12, 0.054, 0, 1.18, mz), core, 1),
-    part(octa(0.034, 0.07, 0.034, 0, 1.48, mz), shine, 1),
-  ];
-  // 6 ascending perimeter pylons around the hex rim
-  for (const [ang, rad, h, w] of [
-    [-2.38, 0.70, 0.72, 0.088], [2.38, 0.70, 0.72, 0.088],
-    [-1.60, 0.75, 0.56, 0.080], [1.60, 0.75, 0.56, 0.080],
-    [-0.84, 0.72, 0.38, 0.072], [0.84, 0.72, 0.38, 0.072],
-  ]) {
-    const a = PI / 2 + ang;
-    const px = Math.cos(a) * rad;
-    const pz = Math.sin(a) * rad;
-    out.push(part(cyl(w * 0.34, w * 0.58, h, px, h / 2, pz, { seg: 6 }), stone));
-    out.push(part(cyl(w * 0.50, w * 0.50, 0.026, px, h * 0.62, pz, { seg: 6 }), shine, 1));
-  }
-  return out;
-}
-
 /** A field's heart with its Heart gone: a cracked crater and the dull stubs of what stood round it. */
 function anomaly() {
   const stub = C(92, 88, 108);
@@ -1844,7 +1803,6 @@ const BUILDERS = Object.freeze({
   chestOpen: () => chest(true),
   shrine,
   cave,
-  waystone,
   anomaly,
   anomalyDrift,
   anomalyStillwater,
@@ -1983,7 +1941,7 @@ export function buildModel(asked) {
     }
     return markSoft(markLantern(finishProcedural(merge(player({ cloak: look.cloak, lantern: look.lantern })), 'player')));
   }
-  // The lairs and the lookouts are carved in code, at their own size (landmarkModels.js).
+  // The lairs, the lookouts and the waystones are carved in code, at their own size (landmarkModels.js).
   if (LANDMARK_KEYS.includes(key)) return landmarkGeometry(key);
   // Carved in code (carvedSites.js, carvedRooms.js, carvedNodes.js): these stand in place of the older model.
   if (CARVED[key]) return finishProcedural(merge(CARVED[key]()), key);

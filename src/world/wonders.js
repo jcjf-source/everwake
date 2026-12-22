@@ -3,19 +3,22 @@
  * them changes no site, spawn, field, or roll on an existing journey.
  * The six neighbouring hexes are the playing space. In the Waste the
  * glass runs out one ring farther. Even a growing field must miss it.
+ * One laid on `closed` ground (round a keep, keepMoats.js) moves to the
+ * nearest fit ground in its country. It keeps the id of its first place, so
+ * what a save says of it still holds.
  */
 import { hashInts } from '../core/rng.js';
 import { countryDef } from '../data/countries.js';
 import { TIERS } from '../data/expeditionTuning.js';
 import { SONG_COUNTRIES, WONDERS } from '../data/wildsongs.js';
-import { hexDistance, hexKey, hexesInRange, hexNeighbors } from './hex.js';
+import { hexDistance, hexEquals, hexKey, hexesInRange, hexNeighbors } from './hex.js';
 import { tierIndexAt } from './tiers.js';
 
 const SALT = 0x74756e65;
 const offsets = [null, hexNeighbors({ q: 0, r: 0 }), hexesInRange({ q: 0, r: 0 }, 2)];
 
 /** Each country has a voice near the way in, then others spread over its land. */
-export function placeWonders(seed, { reachable, steps, sanctuary, tileAt, indexOf, onStair, resourceAt, pois, enemies, fields }) {
+export function placeWonders(seed, { reachable, steps, sanctuary, tileAt, indexOf, onStair, resourceAt, pois, enemies, fields, closed = () => false }) {
   if (!reachable.length) return Object.freeze([]);
   const occupied = new Set([...enemies, ...pois].map(indexOf));
   for (const p of pois) for (const h of p.ring ?? []) occupied.add(indexOf(h));
@@ -63,5 +66,13 @@ export function placeWonders(seed, { reachable, steps, sanctuary, tileAt, indexO
       wonders.push(Object.freeze({ id: hexKey(at), country, at, seed: pick.roll }));
     }
   }
+  const free = (country, at) => hexesInRange(at, country === 'ashlands' ? 2 : 1).every((h) => !closed(h));
+  wonders.forEach((w, i) => {
+    if (free(w.country, w.at)) return;
+    const near = byCountry.get(w.country).filter((c) => free(w.country, c.at) && wonders.every((o) => o === w || hexDistance(o.at, c.at) >= 7))
+      .sort((a, b) => hexDistance(a.at, w.at) - hexDistance(b.at, w.at) || a.roll - b.roll);
+    const to = near.find((c) => !hexEquals(c.at, w.at));
+    if (to) wonders[i] = Object.freeze({ ...w, at: Object.freeze({ q: to.at.q, r: to.at.r }) });
+  });
   return Object.freeze(wonders);
 }

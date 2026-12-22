@@ -15,7 +15,7 @@ test('the expedition bot follows a lead\'s trail signs to its hidden site and se
   const given = giveLead(g, 'tornPage', { at: world.sanctuary, poi: 'test', name: 'test' });
   assert.ok(given.placed);
   const lead = leadsOf(g)[0];
-  for (const e of g.enemies.list) if (hexDistance(e.position, lead.at) <= 20) e.health = 0;
+  for (const e of g.enemies.list) if (hexDistance(e.position, lead.at) <= 20) g.enemies.kill(e);
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   const explorer = createExplorer(STRATEGIES.greedy);
   let searched = false;

@@ -7,7 +7,7 @@
  * kept through death). Each opens terrain or event options:
  *  - rope:    "climb" options in events;
  *  - lantern: "in the dark" options (deep cave rooms);
- *  - mask:    Mirefog no longer hurts (systems/anomalies.js);
+ *  - mask:    Mirefog no longer hurts (systems/anomalies.js), and enemies notice you from RESEARCH.maskHush closer (systems/bands.js);
  *  - raft:    deep water can be crossed (TOOL_TERRAIN);
  *  - picks:   mountains can be crossed, slowly (TOOL_TERRAIN).
  * Events name a tool with `requires: { tool: id }` (data/events.js checks
@@ -21,8 +21,9 @@
  * What a project gives: its `tool`, or an `effect` per level:
  *  - `ward`:       Wake from travel −RESEARCH.wardPerLevel % per level (systems/wake.js);
  *  - `relicSlots`: one more relic slot per level (systems/relics.js).
- * A project marked `building` gives its `yield` once on a qualifying
- * return to the sanctuary (systems/expedition.js).
+ * A project marked `building` gives the `yields` of its level (not of
+ * those below it too) once on each qualifying return to the sanctuary
+ * (systems/expedition.js).
  *
  * **Studies** are not listed here: any relic carried whose catch isn't known
  * can be studied (it becomes known, and stays carried), and any anomaly
@@ -36,7 +37,7 @@
 export const TOOLS = Object.freeze({
   rope: Object.freeze({ id: 'rope', name: 'Climbing rope', short: 'Rope', about: 'Climb down, climb up: cliffs, shafts and towers.' }),
   lantern: Object.freeze({ id: 'lantern', name: 'Lantern', short: 'Lantern', about: 'A shuttered flame for places the daylight never reaches.' }),
-  mask: Object.freeze({ id: 'mask', name: 'Filter mask', short: 'Filter mask', about: 'Mirefog no longer eats at you.' }),
+  mask: Object.freeze({ id: 'mask', name: 'Filter mask', short: 'Filter mask', about: 'Mirefog no longer eats at you, and enemies notice you from 1 hex closer.' }),
   raft: Object.freeze({ id: 'raft', name: 'Raft', short: 'Raft', about: 'Cross deep water.' }),
   picks: Object.freeze({ id: 'picks', name: 'Climbing picks', short: 'Picks', about: 'Cross mountains, slowly.' }),
 });
@@ -59,7 +60,14 @@ export const TOOL_TERRAIN = Object.freeze({
 export const RESEARCH = Object.freeze({
   /** Ward Charm: the Wake from travel goes down by this many percent per level. */
   wardPerLevel: 15,
+  /** Still flask: opening a site adds this much less Wake per level. */
+  stillPerLevel: 2,
+  /** Filter mask: enemies notice you from this many hexes closer. */
+  maskHush: 1,
 });
+
+/** A bearing on the nearest anomaly field of a kind (systems/fieldBearings.js): its price in insight, and the search circle's radius. */
+export const BEARING = Object.freeze({ cost: 10, radius: 5 });
 
 /**
  * Gated sites (design §6.4, §10.2; world/poiPlacement.js placeGated): places
@@ -101,12 +109,12 @@ const defs = [
   {
     id: 'raft', name: 'Raft', tool: 'raft',
     about: 'Lashed logs, and a drift sample in the keel to find the current.',
-    levels: [level({ items: { wood: 10, driftSample: 1 } })],
+    levels: [level({ items: { wood: 6, driftSample: 1 } })],
   },
   {
     id: 'picks', name: 'Climbing picks', tool: 'picks',
     about: 'Stone-headed picks and the rope to go with them.',
-    levels: [level({ items: { stone: 8 }, research: ['rope'], lore: 4 })],
+    levels: [level({ items: { stone: 8 }, research: ['rope'], lore: 2 })],
   },
   {
     id: 'wardCharm', name: 'Ward charm', effect: 'ward',
@@ -126,24 +134,25 @@ const defs = [
   {
     id: 'herbGarden', name: 'Herb garden', effect: 'herbGarden', building: true,
     about: 'The roots you bring back take hold in the shelter of the stones.',
-    levels: [level({ items: { wood: 4, herbs: 2 } })],
-    yield: Object.freeze({ herbs: 2 }),
+    levels: [level({ items: { wood: 4, herbs: 2 } }), level({ items: { wood: 8, herbs: 6 } })],
+    yields: [{ herbs: 3 }, { herbs: 5, healingPotion: 1 }],
   },
   {
     id: 'stoneYard', name: 'Stone yard', effect: 'stoneYard', building: true,
     about: 'The masons sort the spoils of a hard fight into timber and stone.',
-    levels: [level({ items: { stone: 5, wood: 3 } })],
-    yield: Object.freeze({ stone: 1, wood: 1 }),
+    levels: [level({ items: { stone: 5, wood: 3 } }), level({ items: { stone: 10, wood: 8 } })],
+    yields: [{ stone: 2, wood: 1 }, { stone: 4, wood: 3 }],
   },
   {
     id: 'scribeDesk', name: 'Scribe’s desk', effect: 'scribeDesk', building: true,
     about: 'By the hearth, a scribe pieces your field notes into a record of the land.',
-    levels: [level({ items: { wood: 6, stone: 3 }, lore: 2 })],
-    yield: Object.freeze({ insight: 5 }),
+    levels: [level({ items: { wood: 6, stone: 3 }, lore: 2 }), level({ items: { wood: 10, stone: 6 }, lore: 4 })],
+    yields: [{ insight: 8 }, { insight: 14 }],
   },
 ];
 for (const d of defs) {
   Object.freeze(d.levels);
+  if (d.yields) for (const y of [...d.yields, d.yields]) Object.freeze(y);
   Object.freeze(d);
 }
 

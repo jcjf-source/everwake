@@ -471,7 +471,7 @@ test('the Glow pips: what you hold, what a shown action would give, and the rule
   assert.deepEqual(g.pips, ['lit', 'lit', '', '', '']);
   // End turn shown: its preview has taken the ember already, so none is marked at risk.
   assert.equal(battleGlow(b, shownOf(b, { kind: 'endTurn' }, 1), { ending: true }).risk, -1);
-  assert.match(g.note, /^Glow 2 of 5, your lantern’s light\. Attack or Guard gives 1; so does ending a turn with energy left\. The first blow each round that hurts you takes 1\. Your skill, Double Cut, costs 2\.$/);
+  assert.match(g.note, /^Glow 2 of 5\. Attack, Guard or ending a turn with energy left gives 1\. The first blow each round that hurts you takes 1\. Your skill, Double Cut, costs 2\.$/);
   assert.match(battleGlow(battle(['slash'])).note, /bare-handed you have none\.$/);
   const shown = battleGlow(b, shownOf(b, { kind: 'attack' }, 1));
   assert.deepEqual([shown.pips, shown.risk, shown.label], [['lit', 'lit', 'coming', '', ''], 2, 'Glow 2 of 5, 3 after this, 1 at risk if you are hurt']);

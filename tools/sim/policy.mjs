@@ -932,6 +932,8 @@ export function createExplorer(strategy, { goal = null, fellIn = {} } = {}) {
     // Inside a cave (systems/interior.js): its chambers, then out.
     if (game.interior) return interiorChoice(game);
     // At a camp, attuned waystone, keep, lair, pass, or sanctuary: thin starter gear cards for free.
+    // A step that began a fight isn't noted (`note` waits for the fight to end): it was taken, so plan again.
+    if (path.length && hexEquals(path[0], game.player.position)) path = [];
     const aside = setAsideChoice(game);
     if (aside) return aside;
     // Heartfall: once a Heart is lifted, sprint straight home out of the waking rings.

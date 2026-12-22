@@ -26,6 +26,81 @@ This file records notable project changes, newest first. There are no releases y
 - Prepare a launch, first mate and landing party for tougher island battles. Twelve new sentries and six captains fight with distinct patterns. After a defeat, the last watch shows what broke and how to get back to the lost cargo.
 - Each guardian victory snaps a chain at the pillar it bound. Find the last chain scene and the first morning in **Log**. After the final victory the eye quiets for the rest of the tide.
 
+### Waystones are giant stones
+
+- A **waystone** is now one giant carved stone, several times as tall as before, bound with two bands and cut with great marks, as in its picture. It stands clear of the fog and rises on the skyline from afar.
+- Its marks are dark blue until you attune it. Then they burn, and light the ground about it.
+
+### The Stair-warden breaks through Ward
+
+- In its last phase, the blow the **Stair-warden** answers a guard with now goes past **Ward** as well as block. Dodge it, or strike last instead. Ward still soaks its other blows, and works as before everywhere else.
+
+### The Stair-warden's last watch, in plain words
+
+- Tapping the **Stair-warden** in its last phase now gives each of its answers a line of its own, marks the one coming now, and says how to meet it: guard first, then strike last. Its long description is left out there. The plate under it shows that block counts against its answer to a strike.
+
+### Shorter words when you tap an enemy
+
+- Tapping any enemy in a fight now says what it is about to do, a line to each point, then how it fights. Its health and statuses, already on screen, are not repeated. The keepers, the lords, the Hound and the Stair-warden leave out their long descriptions.
+- The notes on **Unbowed** and **Glow** are about half as long.
+
+### Keyword notes keep clear of the card
+
+- In the sanctuary’s **Mastery** list, the notes explaining a card’s keywords now open beside the enlarged card instead of on top of it.
+
+### Bearings on strange ground
+
+- The Workbench now says **where a missing sample is found**, on the Raft, the Lantern, the Filter mask and the Still flask.
+- **Take a bearing** there for 10 insight: it marks a search circle on your map round the nearest field of that kind you can walk to. The atlas can point the way, and a walk stops when the field comes into sight. A bearing lasts through a defeat until its field is spent.
+
+### The tools for the far keeps come sooner
+
+- The **Raft** takes 6 wood instead of 10, and the **Climbing picks** 2 lore instead of 4. You need one of them to reach a second keep and open the stair.
+- The **Still flask** takes 2 off the Wake of opening a site instead of 1. A site still adds at least 1.
+- Packing a **Smoke Bomb** costs 10 insight instead of 15.
+
+### Distance wakes the land
+
+- Travel raises the **Wake** twice as fast, on new ground and walked. A walk to the Mid Wilds and back now nears Restless before any site or fight, so early expeditions stay closer to home. **Wayfarer**, fully learned, halves it again and opens the far country.
+
+### The sanctuary's quieter rewards
+
+- The **Company's Ledger** opens each step about a fifth sooner. A campaign already past a step gets its blueprint at the end of the next expedition.
+- **Wind-knot** takes 40% off walked ground, 75% at rank II (before: 50% and all of it). No mix of discounts makes travel free any more.
+- The **Unrippled** also takes 1 off the Wake of opening a site.
+- The **Filter mask** also makes enemies notice you from 1 hex closer, anywhere.
+- **Wayfinder** sees 2 hexes farther instead of 1.
+
+### Wayfarer and Scavenger are worth more
+
+- **Wayfarer** now takes 25% a level off the Wake of every step, out and home (before: 10%, on new ground only). It applies after the Ward Charm and other discounts, so travel gets cheaper but never free.
+- **Scavenger** level 2 also heals 3 health with each gather.
+
+### Cartographer sees much farther
+
+- Each level of **Cartographer** now adds 3 hexes of sight instead of 1. Sites are also spotted 3 hexes farther a level, so fully learned you see land from 10 hexes and ruins from 14 (before: 6 and 8). It no longer lets wolves notice you from farther once the land is Stirring. The cost is unchanged and levels already learned count at the new strength from your next look around.
+
+### Choose how card numbers are shown
+
+- **Live card numbers**, a new switch at the sanctuary under Wanderer. On (as before), cards and the weapon's buttons show what they would do right now, counting buffs and the enemy's armour and block, so a card can read 0. Off, they show their own damage and block with your gear counted, and stay the same whatever you are fighting.
+- Either way, the enemy you aim at still shows what would get through. The choice is kept on this device.
+
+### Two of the keeps take a tool to reach
+
+- **One keep stands on an island in a lake, and one in a valley among mountains.** The Raft crosses the first and the Climbing Picks the second. The first keep is still on open ground. The stair asks for two seals, so you need one of the tools to open it, and both to break all three. The land decides which of the two keeps has the lake.
+- The lake and the mountains grow out of the water and high ground already near by, with shallows and foothills at their edges.
+- A keep you can't reach yet says what it needs, on the map, in the atlas and in the journal.
+- **Your save carries on.** The map, your expedition and everything you hold stay as they were. Beasts, leads and remains where the water or mountains now stand move to open ground close by. If you are inside one without its tool you can cross out, and a fight under way there may be let go.
+
+### The pack's icons when tempering
+
+- The Armoury's gear and relic list shows the same pictures as the pack, for each piece and for the wood and stone it costs or gives, not the old drawn icons.
+
+### Sanctuary buildings are worth more, and can be improved
+
+- **Each building has a second level.** The herb garden gives 3 herbs (was 2), then 5 and a healing potion. The stone yard gives 2 stone and 1 wood (was 1 and 1), then 4 and 3. The scribe's desk gives 8 insight (was 5), then 14. Buildings you already have pay the new amounts.
+- In the clearing, each building's button says what it gives and when you can build or improve it. The Workbench shows what the next level gives beside what you have now.
+
 ### The Wake hits harder
 
 - Enemies deal 1 more damage once the Wake is Restless, and 3 more from Surging (before: 1 more from Surging, nothing at Restless), so staying out late costs more. The lines told as each band begins say so. A fight saved before the change goes on at the new strength. The Stair-warden's own rise is unchanged.

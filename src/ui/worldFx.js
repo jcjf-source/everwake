@@ -91,7 +91,7 @@ export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0
         break;
       case 'songSung': out.push(...songSounds(e.country)); break;
       case 'gathered': add('gather'); break;
-      case 'discovered': case 'leadRevealed': add('sight', 140); break;
+      case 'discovered': case 'leadRevealed': case 'bearingFound': add('sight', 140); break;
       case 'interacted': add('open'); break;
       case 'eventResolved': add('choose'); break;
       case 'rewardPicked': if (e.choice !== null && e.choice !== undefined) add('reward'); break;

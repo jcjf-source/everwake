@@ -58,15 +58,18 @@ export function ledgerStores(game) {
 
 /**
  * The steps passed between lifetime totals `before` and `after` (an
- * expedition's insight just added): each one's blueprint is learned now.
+ * expedition's insight just added): each one's blueprint is learned now. A
+ * step already behind the total whose blueprint was never learned (its `at`
+ * was lowered since) is passed now too, so an older campaign misses nothing.
  * Returns the `ledgerStep { step, name, unlock, at }` events, in order.
  */
 export function passLedgerSteps(game, before, after) {
   const events = [];
   for (const s of LEDGER_STEPS) {
-    if (s.at <= before || s.at > after) continue;
     const id = s.unlock.blueprint;
-    if (id && !knownBlueprints(game).includes(id)) game.progress.blueprints = [...knownBlueprints(game), id];
+    const owed = !!id && !knownBlueprints(game).includes(id);
+    if (s.at > after || (s.at <= before && !owed)) continue;
+    if (owed) game.progress.blueprints = [...knownBlueprints(game), id];
     events.push({ type: 'ledgerStep', step: LEDGER_STEPS.indexOf(s), name: s.name, unlock: s.unlock, at: s.at });
   }
   return events;

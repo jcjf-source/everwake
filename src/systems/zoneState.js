@@ -1,6 +1,7 @@
 /** The same map snapshot is used for changing zones and for saving a campaign. */
 import { createZoneWorld, playableZone, zoneSeed } from '../world/zones.js';
 import { hexEquals } from '../world/hex.js';
+import { giftOf } from '../data/wanderer.js';
 import { effectAt, maxLevel } from '../data/upgrades.js';
 import { createMapMemory, restoreMapMemory, SIGHT_RADIUS } from '../world/mapMemory.js';
 import { createWorldChanges, restoreWorldChanges } from '../world/worldChanges.js';
@@ -10,6 +11,7 @@ import { createZoneProgress, ZONE_PROGRESS_KEYS } from './progression.js';
 import { groundOf } from './tools.js';
 import { sightRadiusOf } from './expedition.js';
 import { attunedProblem } from './waystones.js';
+import { bearingsProblem } from './fieldBearings.js';
 import { leadsProblem } from './leads.js';
 import { scriptProblem } from './script.js';
 import { lordsProblem } from './lords.js';
@@ -25,7 +27,7 @@ export function createZoneState(world) {
 }
 
 /** Base, full Cartographer and Wayfinder, before the best vantage in each world. */
-const MAX_FLAT_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer')) + 1;
+const MAX_FLAT_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer')) + giftOf('wayfinder').sight;
 
 const copyHex = (h) => ({ q: h.q, r: h.r });
 /** Generator versions that together make a world's baseline. */
@@ -95,14 +97,15 @@ export function restoreZone(data, seed, id, progress, opts = {}) {
     ?? lordsProblem(progress, zoneProgress)
     ?? anomalyKnowledgeProblem(progress, zoneProgress, world)
     ?? leadsProblem(progress, zoneProgress, world)
+    ?? bearingsProblem(zoneProgress.bearings, world)
     ?? scriptProblem(progress, zoneProgress, world);
   if (problem) return fail(problem);
   const position = data.position;
-  const ground = groundOf({ world, progress });
-  if (!isHex(position) || !ground.has(position)) return fail('player stands where they cannot');
+  if (!isHex(position) || !world.has(position)) return fail('player stands where they cannot');
   if (data.ship !== undefined && !world.shipping?.fleetFits(data.ship,world,position)) return fail('invalid ship or mooring');
   const maxSight=Math.max(MAX_FLAT_SIGHT + (world.maxVantage ?? 2), world.shipping?.mastSight?.(data.ship) ?? 0);
   if (!isInt(data.sight, 0, maxSight)) return fail('sight radius is impossible');
+  const ground = groundOf({ world, progress, player: { position } });
   if (!ground.isWalkable(position) && data.ship?.shore !== null) return fail('player stands where they cannot');
   if (enemies.enemies.at(position)) return fail('an enemy stands on the player');
   const state = {
