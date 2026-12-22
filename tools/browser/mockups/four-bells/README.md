@@ -14,7 +14,7 @@ Run `npm start` and open [Four Bells](http://localhost:8080/tools/browser/mockup
 
 ## Build a deck
 
-Open **Fleet → Build deck**, or add `#cards` to the preview URL for an unlocked trial. To try a chain immediately, choose **Chain fire → Load → Use deck**, select the **Reef Cutter** on the **Shattered Coast** with **Full sail**, then **Start trial**. Play **Pump out → Reef run → Scattershot → Splinter storm**. The turn lines up both guns. Scattershot adds 3 to the next hit, and Splinter storm adds 11 because a shot already landed. **Example** can find this sequence.
+Open **Fleet → Build deck**, or add `#cards` to the preview URL for an unlocked trial. Add `#chain` to jump directly into a guided combo. To build it yourself, choose **Chain fire → Load → Use deck**, select the **Reef Cutter** on the **Shattered Coast** with **Full sail**, then **Start trial**. Play **Pump out → Reef run → Scattershot → Splinter storm**. The turn lines up both guns. Scattershot adds 3 to the next hit, and Splinter storm adds 11 because a shot already landed. **Example** can find this sequence.
 
 There are **96 different designs**. The 92 drawn designs include 11 starters, 18 commons, 18 uncommons, 15 rares, 21 signatures and 9 legends. Four permanent ship orders sit outside the draw pile. Extra copies and refits do not add to the count.
 

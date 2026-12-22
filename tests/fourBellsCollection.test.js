@@ -7,7 +7,7 @@ import { example } from '../tools/browser/mockups/four-bells/example.js';
 import { STARTER, kind } from '../tools/browser/mockups/four-bells/deck.js';
 import { firstLeg, nextLeg, fitRig, restore } from '../tools/browser/mockups/four-bells/voyage.js';
 import { blankLog, collectVictory, known, readLog, importLog, exportLog, offers, requirement, victory, DEEDS } from '../tools/browser/mockups/four-bells/rewards.js';
-import { favourite, useBuild, missingFor, pickHull, validPack, canUse, setBase, equip, baseCards, sizeOf, PRESETS } from '../tools/browser/mockups/four-bells/loadouts.js';
+import { chainTrial, favourite, useBuild, missingFor, pickHull, validPack, canUse, setBase, equip, baseCards, sizeOf, PRESETS } from '../tools/browser/mockups/four-bells/loadouts.js';
 import { face } from '../tools/browser/mockups/four-bells/hand.js';
 import { vignette } from '../tools/browser/mockups/four-bells/illustrations.js';
 
@@ -173,6 +173,7 @@ test('Legendary deeds recognise actual plays, with no reward on a failed or prac
 test('Chain fire demonstrates a multi-shot combo with the cards actually drawn',()=>{
   const cutter=pickHull(testBoat,1);
   const build=setBase(cutter,blankLog(),PRESETS[4].cards);
+  assert.deepEqual(chainTrial(),build);
   const state=start(build),rig=fittings();
   const pass=plot(state,example(state,rig),rig);
   assert.equal(pass.reason,'');

@@ -12,11 +12,18 @@ export const PRESETS=[
     cards:['pump','port','guns','flare','boiler','star','guns','bucket','snap','felt','relief','charge']},
   {name:'Oak & iron',text:'Fix the ship before firing. Carry guard between turns.',
     cards:['tar','lee','thorn','timbers','guns','grapnel','planks','lastLight','mend','thorn','port','firstLight']},
-  {name:'Chain fire',text:'Land small hits, then finish with a heavy volley.',
+  {id:'chain',name:'Chain fire',text:'Land small hits, then finish with a heavy volley.',
     cards:['pump','dart','scatter','splinter','relief','port','barb','star','choir','salvors','barb','screen']},
   {name:'Night watch',text:'Bank assistance and damage for a fourth-bell strike.',
     cards:['quench','shadows','lastLight','requiem','firstLight','relief','watchGun','mend','port','toll','bosun','tuning']},
 ];
+
+// A direct link to a reproducible deckbuilding lesson. This is an
+// ordinary trial, so the player can change cards or start a new duel.
+export function chainTrial() {
+  const build=PRESETS.find(p=>p.id==='chain');
+  return pickHull({sea:0,approach:'full',voyage:false,cards:copies(build.cards)},1);
+}
 
 export function copies(ids) {
   const counts=new Map();

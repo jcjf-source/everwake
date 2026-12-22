@@ -1,5 +1,5 @@
 import { loadLog, saveLog, victory, collectVictory } from './rewards.js';
-import { ordinary } from './loadouts.js';
+import { chainTrial, ordinary } from './loadouts.js';
 import { loadVoyage, saveVoyage, nextLeg } from './voyage.js';
 import { finalSea, limitFor } from './crossing.js';
 import { clamp, lerp } from '../sea-duel/courses.js';
@@ -24,7 +24,7 @@ const audio=soundSwitch(get('sound'),sounds);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const sea=get('sea');
 let canvas=get('water'),view;
-let setup={},mode='';
+let setup=location.hash==='#chain'?chainTrial():{},mode='';
 let state=start(setup),order=initial(),rig=fittings(),focus=0;
 let p,movie=null,instant=null;
 let previewPlan=null,previewTimer;

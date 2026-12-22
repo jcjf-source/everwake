@@ -166,6 +166,21 @@ function crew(p,progress=null) {
   }
 }
 
+const chain=['pump','reefRun','scatter','splinter'];
+const lessons=[
+  'Chain fire · Play Pump out to clear your flooded guns.',
+  'Play Reef run to turn left and line up both guns.',
+  'Play Scattershot. Its hit adds 3 to your next hit.',
+  'Finish with Splinter storm. The first hit unlocks 11 extra damage.',
+];
+function chainHint({state,order}) {
+  if(state.voyage || state.round!==1 || state.sea!==0 || state.approach!=='full' ||
+    state.deck.traded || order.keep || !chain.every(id=>state.deck.hand.includes(id))) return '';
+  const step=order.slots.findIndex(item=>!item);
+  if(step<0 || order.slots.some((item,i)=>i<step?item?.id!==chain[i]:!!item)) return '';
+  return lessons[step];
+}
+
 export function tip(p) {
   if(p.reason) return p.reason;
   if(p.breach) return (p.breaches>1?p.breaches+' breaches':'Breach at 100 Wake')+' · '+(9*p.breaches)+' damage from below';
@@ -178,6 +193,8 @@ export function tip(p) {
     if(p.events.some(e=>e.index>miss.index && e.turn)) return 'You fire before you turn. Try moving the turn card ahead of the shot.';
     return miss.shot.miss==='Out of range'?'Too far away. Try firing at a closer bell.':'Your shot points away from the target. Turn or move the shot.';
   }
+  const hint=chainHint(p);
+  if(hint) return hint;
   const lesson=p.state.sea==null && p.state.round===1 && OPENING.every(key=>p.state.deck.hand.includes(key));
   const [first,second,third]=p.order.slots;
   if(!p.order.slots.some(Boolean)) {

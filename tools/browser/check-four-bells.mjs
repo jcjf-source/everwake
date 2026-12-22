@@ -36,9 +36,9 @@ async function screen(w,h,mobile=false) {
 async function motion(allowed) {
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:allowed?'no-preference':'reduce'}]});
 }
-async function enter() {
+async function enter(hash='') {
   await send('Page.navigate',{url:'about:blank'});
-  await send('Page.navigate',{url:file??s.appUrl+'tools/browser/mockups/four-bells/'});
+  await send('Page.navigate',{url:(file??s.appUrl+'tools/browser/mockups/four-bells/')+hash});
   await wait('document.querySelector("#loading")?.hidden && document.querySelectorAll("#hand .held").length===5');
   await ev('document.fonts.ready.then(()=>1)');
   await frame();
@@ -414,6 +414,7 @@ try {
   await checkFleet();
   await checkLibrary();
   await checkBackup();
+  await checkLinks();
   const errors=s.logs.filter(msg=>/^(EXC |error |LOG error)/.test(msg));
   assert.deepEqual(errors.map(x=>x.slice(0,340)),[]);
   console.log('Keyboard, defeat, restart, touch, ship cards and compact through desktop layouts passed.',offline?'Offline.':'Dev server.',flat?'Chart.':'WebGL.');
@@ -680,4 +681,20 @@ async function checkBackup() {
     if(existsSync(file)) unlinkSync(file);
     rmdirSync(folder);
   }
+}
+
+async function checkLinks() {
+  await enter('#cards');
+  assert.equal(await text('range'),'1–6 of 96');
+  assert.ok(await ev('document.getElementById("library").open'));
+  await enter('#chain');
+  assert.equal(await text('commandName'),'Reef Cutter');
+  for(const [key,title] of [['pump','Pump out'],['reefRun','Reef run'],['scatter','Scattershot'],['splinter','Splinter storm']]) {
+    assert.ok((await text('hint')).includes(title),title);
+    await tap(face(key));
+  }
+  assert.match(await text('numbers'),/Deal 36/);
+  await tap('#commit');
+  assert.match(await text('resultLine'),/Victory/);
+  console.log('Direct links to the collection and guided Chain fire duel passed.');
 }
