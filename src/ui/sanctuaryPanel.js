@@ -1047,10 +1047,12 @@ export function createSanctuaryPanel(el, handlers) {
   // else the first enabled one in the section, else Set out.
   const refocus = (same) => {
     const list = open === 'armoury' ? el.pouch : el.crafts;
-    const next = same && !same.disabled ? same : list.querySelector('button:not(:disabled)');
+    const next = same && !same.disabled ? same : list.querySelector('button[data-key]:not(:disabled)');
     (next ?? fallback()).focus();
   };
   el.crafts.addEventListener('click', (e) => {
+    const thumb = e.target.closest('button[data-card-preview]');
+    if (thumb) { masteryPreview.inspect(thumb); return; }
     const btn = e.target.closest('button[data-key]');
     if (!btn || btn.disabled) return;
     const key = btn.dataset.key;
@@ -1153,13 +1155,8 @@ export function createSanctuaryPanel(el, handlers) {
         preview: r.hone?.preview, note: offer?.note, button: offer ?? r.forget,
         second: offer ? { key: `forget:${r.id}`, ...r.forget } : null,
       });
-      const actions = document.createElement('div');
-      actions.className = 'mastery-actions';
-      actions.append(...row.querySelectorAll('.pack-row__note, .pack-button'));
-      row.prepend(masteryPreview.thumbnail(r));
       if (!r.proven) row.querySelector('.pack-row__text').append(copyPicker(r));
-      row.append(actions);
-      return row;
+      return cardRow(row, { id: r.id, honed: r.honed });
     }));
   }
 
@@ -1379,14 +1376,25 @@ export function createSanctuaryPanel(el, handlers) {
     return [head, ...owned];
   }
 
+  /** A row of a card laid out as the Mastery list: the card beside its words, and what is done with it in a column of its own. */
+  function cardRow(row, face) {
+    const actions = document.createElement('div');
+    actions.className = 'mastery-actions';
+    actions.append(...row.querySelectorAll('.pack-row__note, .pack-button'));
+    if (masteryPreview) row.prepend(masteryPreview.thumbnail(face));
+    row.append(actions);
+    return row;
+  }
+
   function renderPrepare(v) {
+    masteryPreview?.hide();
     el.crafts.replaceChildren(...v.crafts.map((c) => {
       const t = craftRow(c);
-      return makeRow({
-        // The same grammar as every row: what it does first (the card's words), its name small, its costs as chips.
-        key: `craft:${c.id}`, name: t.name, details: [], headline: t.about, glyph: 'card', chips: t.chips, note: c.check.reason === 'noMaterials' ? '' : t.note, // (its chips say what is short)
+      return cardRow(makeRow({
+        // The card is its picture; beside it its name, what it does, and its costs as chips.
+        key: `craft:${c.id}`, name: t.name, details: [t.about], chips: t.chips, note: c.check.reason === 'noMaterials' ? '' : t.note, // (its chips say what is short)
         button: { text: t.button, label: t.label, disabled: !c.check.ok },
-      });
+      }), { id: c.id, kind: 'charged', charges: c.charges });
     }));
     el.pouchHeading.textContent = describePouchHeading(v.pouch.length, v.capacity);
     if (v.pouch.length === 0) {

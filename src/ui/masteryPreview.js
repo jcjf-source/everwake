@@ -1,4 +1,4 @@
-/** A small copy of the technique in each row, with one full-size face shared by the list. */
+/** A small copy of the card in each row (Mastery, and Craft for the pouch), with one full-size face shared by them all. */
 import { createCardFace } from './cardFace.js';
 import { cardFaceOf } from './eventText.js';
 
@@ -64,8 +64,8 @@ export function createMasteryPreview(sanctuary, scroller) {
     viewer.showModal();
   }
 
-  function thumbnail({ id, honed }) {
-    const face = cardFaceOf(id, { honed });
+  function thumbnail({ id, honed, kind, charges }) {
+    const face = cardFaceOf(id, { honed, kind, charges });
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'mastery-thumb';
