@@ -1,4 +1,5 @@
-import { GATES, SAILS, clamp } from './courses.js';
+import { shotPath } from './pass.js';
+import { GATES, SAILS, CROSS, clamp } from './courses.js';
 import { HULL, FOE, SHOT_MIN, SHOT_MAX, WEAPONS, windows } from './duel.js';
 import { alternatives } from './layout.js';
 import { icon } from './icons.js';
@@ -87,7 +88,7 @@ function courses(p) {
     const i=+button.dataset.path;
     if(button.dataset.design===mode) continue;
     button.dataset.design=mode;
-    button.innerHTML=gates?'<span>'+GATES[i].name+'</span><em>'+GATES[i].effect+'</em>':
+    button.innerHTML=gates?'<span>'+(i+1)+' · '+GATES[i].name+'</span><em>'+GATES[i].effect+'</em>':
       '<b>'+(i+1)+'</b><span>'+ringNames[i]+'</span>';
   }
   for(const [selector,key] of [['mode',mode],['path',order.course],['sail',order.sail],['weapon',order.weapon]]) {
@@ -151,11 +152,51 @@ export function playback(p,playing,ticking) {
   text('event',ticking);
   gauge('elapsed',0,1);
 }
-export function playStatus(p,t,fired,struck,note) {
-  const current={hp:struck?p.next.hp:p.state.hp,foe:fired?p.next.foe:p.state.foe,wake:fired?p.next.wake:p.state.wake};
-  scores(p,current);
+export function playStatus(p,beat,note) {
+  const {state:s,next}=p;
+  const hp=Math.max(0,s.hp+p.heal-(beat.struck?p.hurt:0)-(beat.breached?9:0));
+  const foe=beat.landed?next.foe:s.foe;
+  const foamed=p.gate===GATES[0] && beat.t>=CROSS;
+  const wake=Math.max(0,s.wake+(beat.fired?WEAPONS[p.order.weapon].noise:0)-(foamed?20:0));
+  scores(p,{hp,foe,wake:beat.breached?next.wake:wake});
   text('event',note);
-  gauge('elapsed',t,1);
+  gauge('elapsed',beat.elapsed,beat.length);
+}
+
+// Project each impact at its actual position on the sea in either view.
+export function impacts(view,p,b) {
+  const el=get('flashes');
+  if(!b) {
+    if(el.childElementCount) el.replaceChildren();
+    return;
+  }
+  const pop=(key,at,age,s,colour)=>{
+    let node=get(key);
+    if(age<0 || age>1.17) {node?.remove();return;}
+    if(!node) {
+      node=document.createElement('span');
+      node.id=key;
+      node.className=colour;
+      node.textContent=s;
+      el.append(node);
+    }
+    const rise=s==='Miss'?5:43;
+    const {x,y}=view.project(at,rise+age*16);
+    node.style.left=clamp(x,57,el.clientWidth-57)+'px';
+    node.style.top=clamp(y,88,el.clientHeight-32)+'px';
+    node.style.opacity=clamp((1.17-age)/.55,0,1);
+  };
+  if(p.order.weapon!=='brace') {
+    pop('volley',shotPath(p,false).target,b.impact,p.dealt?'−'+p.dealt:'Miss',p.dealt?'teal':'');
+  }
+  if(!p.sunk) pop('answer',shotPath(p,true).target,b.strike,
+    p.hurt?'−'+p.hurt:p.blast?'Blocked':'Miss',p.hurt?'red':'');
+  if(p.breach) pop('breach',p.end,b.breach,'−9','red');
+  if(p.gate) {
+    const age=(b.t-CROSS)*6;
+    if(age>0 && b.landed && b.impact<=1.17) get('current')?.remove();
+    else pop('current',p.sail(CROSS),age,p.gate.effect,'gold');
+  }
 }
 
 // Pins track the same projected points as the gold line. Keep their hit
@@ -171,6 +212,7 @@ export function markers(p,select) {
     b.type='button';
     b.dataset.pin=String(i);
     const gates=mode==='gates';
+    if(gates) b.style.setProperty('--gate',GATES[i].colour);
     const label=drag?'Drag the wheel on the sea':gates?GATES[i].name+' gate':ringNames[i]+' ring';
     if(drag) {b.tabIndex=-1;b.setAttribute('aria-hidden','true');}
     b.setAttribute('aria-label',label);

@@ -1,0 +1,141 @@
+import { clamp, lerp, TAU, step } from './courses.js';
+import { shotPath, roll } from './pass.js';
+import { drawInk } from './ink.js';
+import { framing } from './layout.js';
+
+// An engraved overhead alternative for machines without WebGL 2. The
+// contours are decorative. Use exactly the same plots and hit tests.
+function parchment(c,w,h) {
+  const sea=c.createLinearGradient(0,0,w,h*.8);
+  for(const [stop,tone] of [[0,'#311222'],[.19,'#5d242d'],[.46,'#281623'],[.8,'#192232'],[1,'#160d1b']]) {
+    sea.addColorStop(stop,tone);
+  }
+  c.fillStyle=sea;
+  c.fillRect(0,0,w,h);
+  const wave=(x,y)=>Math.sin(x*.016+y*.008)*11+Math.sin(x*.064-y*.04)*2;
+  for(let j=0;j<h+20;j+=8) {
+    const y=j-10;
+    c.beginPath();
+    for(let x=0;x<=w+8;x+=8) c.lineTo(x,wave(x,y)+y);
+    c.lineWidth=j%48===0?1.2:.73;
+    c.strokeStyle=j%48===0?'#ffd7ad1d':'#d1dffc11';
+    c.stroke();
+  }
+  for(let i=0;i<230;i++) {
+    const x=(i*.618034%1)*w,y=(i*.334658%1)*h;
+    const l=i%13+5;
+    c.strokeStyle=i%7===0?'#ffb88777':'#fee8d33b';
+    c.beginPath();
+    c.moveTo(x,y+wave(x,y));
+    c.lineTo(x+l,y+wave(x+l,y));
+    c.stroke();
+  }
+}
+
+function ship(c,p,foe,sink,hit) {
+  const cloth=foe?'#d94245':'#ffe7ae';
+  const hem=foe?'#ffbf7e':'#5bf7de';
+  c.save();
+  c.translate(p.x,p.z);
+  c.rotate(p.h);
+  c.globalAlpha=1-sink;
+  c.lineJoin='round';
+  c.fillStyle='#331018';
+  c.strokeStyle=hem;
+  c.lineWidth=1.45;
+  c.beginPath();
+  c.moveTo(-20,-7);
+  c.quadraticCurveTo(11,-12,28,0);
+  c.quadraticCurveTo(11,12,-20,7);
+  c.closePath();
+  c.fill();c.stroke();
+  for(const [x,r] of [[-11,9],[1,13],[12,8]]) {
+    c.beginPath();
+    c.moveTo(x-4,-r);
+    c.quadraticCurveTo(x+1,-r*.93,x+4,-r);
+    c.quadraticCurveTo(x+11,0,x+4,r);
+    c.lineTo(x-4,r);
+    c.quadraticCurveTo(x+1,0,x-4,-r);
+    c.fillStyle=hit?'#ffffff':cloth;
+    c.fill();
+    c.strokeStyle='#261522';c.lineWidth=1;c.stroke();
+    c.beginPath();
+    c.moveTo(x-2,-r);
+    c.quadraticCurveTo(x+4,0,x-2,r);
+    c.strokeStyle=hem;c.lineWidth=1.49;c.stroke();
+    c.fillStyle='#421827';
+    c.beginPath();c.arc(x,0,1.5,0,TAU);c.fill();
+  }
+  c.restore();
+}
+
+function fire(c,p,enemy,age) {
+  if(age<0 || age>1.15) return;
+  const {origin,target,travel,iron,hit}=shotPath(p,enemy);
+  const u=age/travel;
+  c.strokeStyle=enemy?'#ff6546':iron?'#77ffdb':'#ffdf84';
+  c.fillStyle='#fff5cd';
+  c.lineWidth=2;
+  if(u<1) {
+    const tail=Math.max(0,u-.23);
+    const x=lerp(origin.x,target.x,u),z=lerp(origin.z,target.z,u);
+    c.beginPath();
+    c.moveTo(lerp(origin.x,target.x,tail),lerp(origin.z,target.z,tail));
+    c.lineTo(x,z);c.stroke();
+    c.beginPath();c.arc(x,z,3.2,0,TAU);c.fill();
+  } else {
+    const f=(age-travel)*1.3;
+    c.globalAlpha=1-f;
+    for(let i=0;i<12;i++) {
+      const a=step(target,i*TAU/12,5+f*28);
+      const b=step(target,i*TAU/12,12+f*30+i%4);
+      c.beginPath();
+      c.moveTo(a.x,a.z);c.lineTo(b.x,b.z);c.stroke();
+    }
+    if(!hit) c.strokeStyle='#b9f2ff';
+    c.beginPath();c.arc(target.x,target.z,3+22*f,0,TAU);c.stroke();
+    c.globalAlpha=1;
+  }
+}
+
+export function chart(canvas) {
+  const c=canvas.getContext('2d');
+  let w,h,scale,x,y,state,background;
+  const project=(p,rise=0)=>({x:x+p.x*scale,y:y+p.z*scale-rise*scale*.83});
+  const unproject=(px,py)=>({x:(px-x)/scale,z:(py-y)/scale});
+  function draw({p,t,beat,phase}) {
+    if(canvas.clientWidth!==w || canvas.clientHeight!==h || p.state!==state) {
+      w=canvas.clientWidth;h=canvas.clientHeight;
+      const dpr=Math.min(2,devicePixelRatio);
+      canvas.width=w*dpr;canvas.height=h*dpr;
+      c.setTransform(dpr,0,0,dpr,0,0);
+      const box=framing(p);
+      const top=clamp(h*.16,44,86),bottom=clamp(h*.2,53,w<600?108:80);
+      scale=Math.max(.1,Math.min(w/(box.width-15),(h-top-bottom)/(box.depth-15)));
+      x=w/2-box.x*scale;
+      y=top+(h-top-bottom)/2-box.z*scale;
+      state=p.state;
+      background=document.createElement('canvas');
+      background.width=canvas.width;background.height=canvas.height;
+      const bg=background.getContext('2d');
+      bg.scale(dpr,dpr);
+      parchment(bg,w,h);
+    }
+    c.drawImage(background,0,0,w,h);
+    c.save();
+    c.translate(x,y);
+    c.scale(scale,scale);
+    if(phase!=='over') drawInk(c,p,!!beat);
+    for(const foe of [false,true]) {
+      if(phase==='over' && (foe?p.next.foe:p.next.hp)===0) continue;
+      const {hit,sink}=roll(p,beat,foe);
+      ship(c,(foe?p.enemy:p.sail)(t),foe,sink,hit);
+    }
+    if(beat) {
+      if(p.order.weapon!=='brace') fire(c,p,false,beat.shot);
+      if(!p.sunk) fire(c,p,true,beat.salvo);
+    }
+    c.restore();
+  }
+  return {draw,project,unproject,flat:true};
+}

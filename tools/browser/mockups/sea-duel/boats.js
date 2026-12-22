@@ -74,7 +74,10 @@ export function buildBoat(scene,foe,uniforms,spark,swell,low) {
     const at={x:x-offset.x,z:z-offset.z,level,crest:fore-level};
     ship.position.set(at.x,SEA+level-.52-sink*48,at.z);
     ship.rotation.set(roll+bank+sink*.86,-h,pitch-.74*sink,'YZX');
+    thrust*=1-sink;
     wash.sample(time,x,z,-h,thrust,length,beam);
+    if(sink>.99) for(const point of wash.points) point.w=0;
+    ship.visible=sink<.99;
     fire.opacity=.85+Math.sin(time*6.7)*.15;
     flash.value=hit;
     spray({turn:-h,thrust,storm:false},at,pose,time);

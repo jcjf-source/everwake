@@ -7,6 +7,9 @@ import { sampleSwell } from '../../../../src/render/windSwell.js';
 import { createKeelWash, keelWash } from '../../../../src/render/keelWash.js';
 import { buildAnchors } from '../../../../src/render/reachAnchors.js';
 import { buildBoat, halo } from './boats.js';
+import { battery } from './volley.js';
+import { beacons } from './beacons.js';
+import { roll } from './pass.js';
 import { drawInk } from './ink.js';
 import { lens, framing, survey } from './layout.js';
 import { angle, clamp } from './courses.js';
@@ -40,8 +43,9 @@ function markings(water,enemyWash,small) {
         vec2 uv=(p-rect.xy)/rect.z+.5;
         vec4 pigment=texture2D(sheet,uv);
         if(any(greaterThan(abs(uv-.5),vec2(.5)))) pigment.a=0.;
-        float chop=sin(dot(p,vec2(.57,.32))+clock*3.1)*.24;
-        float froth=.5+.5*sin(dot(p,vec2(.63,-.89))+clock*1.9);
+        float chop=sin(dot(p,vec2(.57,.32))+clock*3.1)*.27;
+        float froth=.56+.27*sin(p.x*.75+chop*4.+clock*1.9)
+          +.19*cos(p.y*1.6-p.x*.13+clock*.73+chop*3.);
         float foam=clamp(trailingFoam(p,chop,froth),.0,.81);
         vec3 shadow=underHull(p,vec3(1.),froth);
         float shade=1.-shadow.b;
@@ -55,14 +59,14 @@ function markings(water,enemyWash,small) {
   film.frustumCulled=false;
   film.renderOrder=2;
   water.mesh.add(film);
-  function paint(p,view) {
+  function paint(p,view,running) {
     const span=Math.max(540,view.width,view.depth)*1.26;
     rect.set(view.x,view.z,span);
     const s=size/span;
     c.resetTransform();
     c.clearRect(0,0,size,size);
     c.setTransform(s,0,0,s,size/2-s*view.x,size/2-s*view.z);
-    drawInk(c,p);
+    drawInk(c,p,running);
     ink.needsUpdate=true;
   }
   return {paint,alpha,ink};
@@ -104,7 +108,9 @@ export function ocean(canvas,gl) {
   uniforms.daylight.value=1;
   const swell=sampleSwell(uniforms.grain.value.image.data);
   const boats=[false,true].map(foe=>buildBoat(scene,foe,uniforms,spark,swell,low));
-  let w=0,h=0,previous=null,box,look,offset={x:0,z:0};
+  const fire=battery(scene,spark,swell);
+  const lights=beacons(scene,spark,swell);
+  let w=0,h=0,previous=null,wasRunning=false,box,look,offset={x:0,z:0};
   const projected=new T.Vector3();
   const cast=new T.Raycaster();
   const plane=new T.Plane(new T.Vector3(0,1,0),-SEA);
@@ -124,7 +130,7 @@ export function ocean(canvas,gl) {
   }
 
   function draw(frame) {
-    const {time,p,phase,t,deck}=frame;
+    const {time,p,phase,t,deck,beat}=frame;
     if(w!==canvas.clientWidth || h!==canvas.clientHeight) {
       w=canvas.clientWidth;h=canvas.clientHeight;
       if(!w || !h) return;
@@ -133,11 +139,13 @@ export function ocean(canvas,gl) {
       camera.aspect=w/h;
       look=null;
     }
-    if(p!==previous) {
+    const running=phase==='sailing';
+    if(p!==previous || running!==wasRunning) {
       if(!previous || previous.state.mode!==p.state.mode || previous.state.round>p.state.round ||
         (p.state.round===1 && previous.state!==p.state)) washes.forEach(resetWash);
       if(previous?.state!==p.state) {box=framing(p);look=null;}
-      ink.paint(p,box);
+      ink.paint(p,box,running);
+      wasRunning=running;
       previous=p;
     }
     const sail=p.sail(t),enemy=p.enemy(t);
@@ -148,7 +156,6 @@ export function ocean(canvas,gl) {
     uniforms.clock.value=time;
     uniforms.flash.value=storm(time,1);
     cold.intensity=.74+uniforms.flash.value*.49;
-    const running=phase==='sailing';
     const intensity=running?Math.sin(Math.PI*t):0;
     const pose=lens(camera.aspect,look,sail,enemy,deck,intensity);
     pose.x-=offset.x;pose.z-=offset.z;
@@ -159,12 +166,17 @@ export function ocean(canvas,gl) {
     camera.updateMatrixWorld();
     water.mesh.position.set(pose.x,0,pose.z);
     const thrust=running?Math.min(1,4*intensity+.18):.08;
-    ink.alpha.value=phase==='over'?0:running?.18+.55*(1-intensity):1-deck*.96;
+    ink.alpha.value=(phase==='over'?0:running?.17+.43*(1-intensity):1)*(1-deck);
     for(const [i,point] of [sail,enemy].entries()) {
       const course=i?p.enemy:p.sail;
       const dh=angle(course(Math.min(1,t+.035)).h-course(Math.max(0,t-.035)).h);
-      boats[i].follow({point,time,pose,offset,thrust,bank:clamp(dh,-.18,.18)*intensity,hit:0,sink:0,wash:washes[i]});
+      const {hit,sink,recoil}=roll(p,beat,i===1);
+      const sunk=phase==='over' && (i?p.next.foe:p.next.hp)===0;
+      const bank=clamp(dh,-.18,.18)*intensity+recoil;
+      boats[i].follow({point,time,pose,offset,thrust,bank,hit,sink:sunk?1:sink,wash:washes[i]});
     }
+    fire(frame,offset);
+    lights(frame,offset,camera);
     water.prepare(renderer,scene,camera);
     renderer.render(scene,camera);
   }

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { begin, closestWindow, orders, plot, resolve, windows } from '../tools/browser/mockups/sea-duel/duel.js';
 import { angle, CROSS, DEG, distance, helm, makeCourse, MODES, RADII, SAILS, turnTowards } from '../tools/browser/mockups/sea-duel/courses.js';
 import { alternatives, framing, survey } from '../tools/browser/mockups/sea-duel/layout.js';
+import { message, pass, roll, shotPath } from '../tools/browser/mockups/sea-duel/pass.js';
 
 const near=(a,b,tolerance=1e-6)=>assert.ok(Math.abs(a-b)<tolerance,a+' differs from '+b);
 const round=(mode,patch={})=>plot(begin(mode),{...orders(mode),...patch});
@@ -127,4 +128,63 @@ test('the whole opening plot fits above the helm at desktop, portrait and landsc
       }
     }
   }
+});
+
+test('both ships share the selected firing instant even for a very early or late shot',()=>{
+  for(const mode of MODES) {
+    for(const fire of [15,50,95]) {
+      const p=round(mode,{fire});
+      const b=pass(p,0);
+      let t=0;
+      for(let j=0;j<=160;j++) {
+        const step=pass(p,b.length*j/160);
+        assert.ok(step.t>=t && step.t<=1);
+        if(step.salvo>=0) assert.equal(step.t,1);
+        t=step.t;
+      }
+      const trigger=pass(p,-b.shot);
+      near(trigger.t,fire/100);
+      assert.equal(trigger.fired,true);
+      assert.equal(trigger.landed,false);
+      near(distance(p.shot.at,p.sail(trigger.t)),0);
+      near(distance(p.shot.target,p.enemy(trigger.t)),0);
+      near(p.shot.at.h,p.sail(trigger.t).h);
+      near(p.shot.target.h,p.enemy(trigger.t).h);
+      const impact=pass(p,-b.impact+.01);
+      assert.ok(impact.landed && !impact.struck);
+      assert.equal(pass(p,b.length).done,true);
+      assert.equal(pass(p,b.length).struck,true);
+    }
+  }
+});
+
+test('ordnance travels to the predicted impact or splashes into the abandoned band',()=>{
+  const p=round('rings');
+  assert.deepEqual(shotPath(p,false).target,p.shot.target);
+  assert.deepEqual(shotPath(p,true).target,p.end);
+  const safe=round('rings',{course:0,weapon:'iron',fire:60});
+  const hit=shotPath(safe,false);
+  assert.ok(hit.iron && hit.hit);
+  const miss=shotPath(safe,true);
+  const {at,near:inner,far:outer}=safe.incoming;
+  assert.ok(!miss.hit && distance(miss.target,safe.end)>20);
+  near(distance(miss.target,at),(inner+outer)/2);
+  const end=pass(safe,pass(safe,0).length);
+  assert.equal(message(safe,end),'Clear of the salvo');
+  assert.equal(roll(safe,end,false).hit,0);
+  assert.equal(shotPath(round('rings',{weapon:'brace'}),true).guarded,true);
+});
+
+test('a fatal late broadside or breach only sinks its victim after the impact',()=>{
+  const start=begin('rings');
+  const p=plot({...start,foe:2},{...orders('rings'),fire:95});
+  assert.equal(pass(p,0).sink,0);
+  const impact=pass(p,-pass(p,0).impact+.05);
+  assert.ok(roll(p,impact,true).hit>0);
+  assert.equal(pass(p,pass(p,0).length).sink,1);
+  const loud=plot({...start,wake:95,hp:8},{...orders('rings'),course:2});
+  assert.ok(loud.breach && !loud.blast);
+  const first=pass(loud,0);
+  assert.equal(pass(loud,-first.strike).founder,0);
+  assert.equal(pass(loud,first.length).founder,1);
 });

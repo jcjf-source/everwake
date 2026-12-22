@@ -72,9 +72,9 @@
     <fieldset id="battery">
       <div class="heading"><h3>Orders</h3><span id="orientation"></span></div>
       <div class="three">
-        <button data-weapon="guns"><i data-icon="cannon"></i><span>Broadside</span></button>
-        <button data-weapon="iron"><i data-icon="harpoon"></i><span>Harpoon</span></button>
-        <button data-weapon="brace"><i data-icon="brace"></i><span>Brace</span></button>
+        <button data-weapon="guns" aria-label="Broadside" title="Broadside"><i data-icon="cannon"></i><span>Broadside</span></button>
+        <button data-weapon="iron" aria-label="Harpoon" title="Harpoon"><i data-icon="harpoon"></i><span>Harpoon</span></button>
+        <button data-weapon="brace" aria-label="Brace" title="Brace"><i data-icon="brace"></i><span>Brace</span></button>
       </div>
     </fieldset>
     <fieldset id="trigger">
@@ -99,6 +99,7 @@
     <form method="dialog"><button aria-label="Close guide" autofocus><i data-icon="close"></i></button></form>
   </div>
   <h1 id="guideTitle">Take the helm</h1>
+  <p id="flat" hidden>This browser is using the overhead chart. WebGL 2 enables the waterline camera and animated sea.</p>
   <p>Both crews move together when you commit. You can take as long as you like to plot. Each mockup keeps its own duel until you reload. Your campaign stays untouched.</p>
   <div id="lesson"></div>
   <h3>Read the sea</h3>

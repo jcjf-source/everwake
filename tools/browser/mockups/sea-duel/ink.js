@@ -220,9 +220,16 @@ function opening(c,p) {
 
 // Draw in metres. The GPU samples this sheet using the displaced ocean
 // surface. The same strokes work on the illustrated Canvas fallback.
-export function drawInk(c,p) {
+export function drawInk(c,p,running=false) {
   c.save();
   c.lineJoin='round';c.lineCap='round';
+  if(running) {
+    if(!p.sunk) swath(c,p.incoming,true);
+    route(c,p.enemy,RED+'be',1.45,[5,3]);
+    route(c,p.sail,GOLD,1.76,[],.6);
+    c.restore();
+    return;
+  }
   const {mode}=p.state;
   const options=alternatives(p);
   if(mode==='rings') rings(c,p.order);

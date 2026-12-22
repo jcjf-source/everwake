@@ -74,6 +74,8 @@ nav button[aria-pressed=true] b{color:var(--gold)}
 }
 .pin[aria-pressed=true] span{color:#241413;background:#ffda92;border:1px solid #fff3b9;box-shadow:0 0 0 3px #503020,0 0 0 4px #ffdb8c,0 2px 12px #110613}
 .pin[aria-pressed=true] span svg{width:23px;height:23px}
+#lab[data-mode=gates] .pin[aria-pressed=false] span{color:var(--gate)}
+#lab[data-mode=gates] .pin[aria-pressed=true] span{background:var(--gate)}
 .pin:hover span{color:#1d1120;background:var(--pearl)}
 .pin.drag{cursor:grab}.pin.drag:active{cursor:grabbing}
 #ships{height:auto;display:flex;align-items:flex-start;justify-content:space-between;padding:clamp(12px,1.6vw,31px) clamp(16px,2.1vw,40px)}
