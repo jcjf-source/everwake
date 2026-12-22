@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Waystones are giant stones
+
+- A **waystone** is now one giant carved stone, several times as tall as before, bound with two bands and cut with great marks, as in its picture. It stands clear of the fog and rises on the skyline from afar.
+- Its marks are dark blue until you attune it. Then they burn, and light the ground about it.
+
 ### The Stair-warden breaks through Ward
 
 - In its last phase, the blow the **Stair-warden** answers a guard with now goes past **Ward** as well as block. Dodge it, or strike last instead. Ward still soaks its other blows, and works as before everywhere else.

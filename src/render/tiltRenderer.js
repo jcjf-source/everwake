@@ -46,7 +46,7 @@ import { hashCoords } from '../core/hash.js';
 import { dayLightAt } from './dayLight.js';
 import { drawHorizon } from './horizon.js';
 import { project, hexPolygon, worldCorner, isWaterTerrain } from './tiltView.js';
-import { modelsAt, siteAnchor, remainsAnchor, nodeModel, playerShape, landmarkTop, ENEMY_MODEL_TOP } from './figurePlace.js';
+import { modelsAt, siteAnchor, remainsAnchor, nodeModel, playerShape, landmarkBody, landmarkTop, ENEMY_MODEL_TOP } from './figurePlace.js';
 
 /** Neighbour offsets in the order of the edge normals 0°, 60°, … 300° (edge i joins corners i and i+1). */
 export const EDGE_NEIGHBOURS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
@@ -258,7 +258,23 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
   // (Deeper by night, over the WebGL terrain: dayLight.js. The 2D view has no day.)
   const night = models !== NO_MODELS && Number.isFinite(frame.turn) ? dayLightAt(frame.turn).night : 0;
   const air = { has: frame.has ?? null, country: frame.player && !frame.inside ? frame.tileAt(frame.player)?.country ?? null : null, night, known: known.length, knownCells: known, radius: fog?.radius };
-  if (fog && !frame.inside) drawFogEdge(ctx, view, cells, fog.stateAt, air);
+  if (fog && !frame.inside) {
+    ctx.save();
+    if (models.sites && frame.poiAt && size >= POI_MIN_SIZE) {
+      // A waystone in sight stands clear of the banks, its head over them.
+      for (const h of known) {
+        const body = fog.stateAt(h) === FOG.VISIBLE ? landmarkBody(view, h, frame.poiAt(h)) : null;
+        if (!body) continue;
+        const clear = new Path2D();
+        clear.rect(0, 0, width, height);
+        body.forEach((p, i) => (i ? clear.lineTo(p.x, p.y) : clear.moveTo(p.x, p.y)));
+        clear.closePath();
+        ctx.clip(clear, 'evenodd');
+      }
+    }
+    drawFogEdge(ctx, view, cells, fog.stateAt, air);
+    ctx.restore();
+  }
   // Where sites are models, a sighted one is its model standing in the fog (figurePlace.js SIGHTED), under banks of it.
   if (frame.sighted?.length && size >= POI_MIN_SIZE) {
     const seen = frame.sighted.filter((p) => isOnScreen(view, p.at, width, height));
