@@ -1,6 +1,7 @@
+import { gearFields, validGear, sourceFor } from './equipment.js';
 import { HULLS } from '../../../../src/data/hulls.js';
 import { SEAS } from '../../../../src/data/archipelago.js';
-import { ALL, INDEX, isPrize, legendary, signatureFor, validBase } from './catalogue.js';
+import { ALL, INDEX, isPrize, legendary, signatureFor, validBase, ORIGINAL } from './catalogue.js';
 import { LEGENDS } from './specialCards.js';
 import { APPROACHES } from './crossing.js';
 
@@ -38,6 +39,8 @@ export function known(log,id) {
 
 export function requirement(log,id) {
   const c=INDEX[id];
+  const source=sourceFor(c);
+  if(source) return 'Supplied by '+source.name+'. '+source.style;
   if(c.rarity==='signature') {
     const name=HULLS[c.hullId].name;
     return known(log,id)?name+' only':name+' · '+log.ships[c.hullId]+'/'+MASTERY[c.rank]+' victories';
@@ -93,10 +96,12 @@ export function readLog(raw) {
     log.ships=log.ships.map((_,i)=>count(data?.ships?.[i]));
     log.clears=log.clears.map((_,i)=>count(data?.clears?.[i]));
     log.favourites=log.favourites.map((_,i)=>{
-      const {cards,signature=null,legend=null}=data?.favourites?.[i]??{};
-      if(!validBase(cards) || signature!==null && !signatureFor(signature,i) ||
+      const build=data?.favourites?.[i]??{};
+      const {cards,signature=null,legend=null}=build;
+      if((!validBase(cards) && !validBase(cards,ORIGINAL.length)) || !validGear(build) ||
+         signature!==null && !signatureFor(signature,i) ||
          legend!==null && !legendary(legend)) return null;
-      return {cards,signature,legend};
+      return {cards,signature,legend,...gearFields(build)};
     });
   } catch { /* Discard damaged data without touching campaign saves. */ }
   return log;

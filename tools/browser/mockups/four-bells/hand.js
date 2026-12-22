@@ -13,7 +13,7 @@ export function face(key,kit,spent=false) {
   const id=kind(key),c=kit[id];
   const tag=c.station==='guns'?'Loud':c.station==='bow'?'Quiet':c.suit;
   const stamp=spent?'Spent':c.rarity==='legendary'?'1 use':c.rarity==='signature'?'Ship':
-    ['rare','uncommon'].includes(c.rarity)?RARITY[c.rarity]:'';
+    ['rare','uncommon','hull','weapon','fitting'].includes(c.rarity)?RARITY[c.rarity]:'';
   const noise=c.noise && c.power?(c.noise>0?'+':'−')+Math.abs(c.noise)+' Wake':'';
   const note=noise||tag;
   const density=c.text.length>63?' dense':c.text.length>47?' long':'';

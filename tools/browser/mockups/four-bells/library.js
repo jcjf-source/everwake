@@ -3,7 +3,8 @@ import { ALL, ABOARD, INDEX, legendary, regular, signatureFor } from './catalogu
 import { commands } from './cards.js';
 import { RARITY, SCHOOL } from './patterns.js';
 import { known, requirement, saveLog } from './rewards.js';
-import { PRESETS, baseCards, canUse, equip, favourite, missingFor, useBuild, sizeOf, trophies } from './loadouts.js';
+import { sourceFor } from './equipment.js';
+import { kitCards, savedOrders, PRESETS, baseCards, canUse, equip, favourite, missingFor, useBuild, sizeOf, trophies } from './loadouts.js';
 import { countKnown, logbook } from './logbook.js';
 import { face } from './hand.js';
 import { art } from './art.js';
@@ -23,7 +24,8 @@ export function library(setup,rig,log,save,tab='ready') {
   box.id='library';
   box.setAttribute('aria-labelledby','libraryTitle');
   const saved=()=>log.favourites[setup.hullId];
-  const presets=()=>saved()?[...PRESETS,{...saved(),name:'Saved deck',text:'Your saved '+hull.name+' deck, signature and legend.'}]:PRESETS;
+  const presets=()=>[...PRESETS,...savedOrders(saved()).map(build=>({...build,
+    text:'Your saved '+hull.name+' gear, orders and special cards.'}))];
   const extra=trophies(setup);
   let draft=setup,slot=0,view=0,pick=setup.signature??baseCards(setup)[slot];
   const get=k=>box.querySelector('#'+k);
@@ -141,6 +143,8 @@ export function library(setup,rig,log,save,tab='ready') {
     button.textContent=aboard?'On board':lock?'Locked':!ready?'Other ship':special?
       active?'Remove '+slotTypes[special].toLowerCase():'Equip '+slotTypes[special].toLowerCase():
       active?'In slot '+(slot+1):full?'Both fitted':'Replace '+kit[target].name;
+    const part=sourceFor(card);
+    if(part) button.textContent=kitCards(draft).includes(pick)?'Supplied':part.name+' only';
     button.classList.toggle('equipped',!!special && active);
     for(const b of box.querySelectorAll('[data-design]')) b.setAttribute('aria-pressed',String(b.dataset.design===pick));
     for(const b of box.querySelectorAll('[data-base]')) b.setAttribute('aria-pressed',String(regular(pick) && +b.dataset.base===slot));
@@ -148,7 +152,7 @@ export function library(setup,rig,log,save,tab='ready') {
 
   function gallery(reveal=false) {
     const ids=baseCards(draft);
-    const slots=[...ids,...extra,draft.signature,draft.legend];
+    const slots=[...kitCards(draft),...ids,...extra,draft.signature,draft.legend];
     const query=get('query').value.trim().toLowerCase();
     const school=get('school').value,rarity=get('rarity').value;
     const choices=ALL.filter(({id})=>{
@@ -156,7 +160,7 @@ export function library(setup,rig,log,save,tab='ready') {
       if(school!=='any' && school!==c.school) return false;
       if(rarity==='ready' && !fit(id) || rarity==='aboard' && !slots.includes(id) ||
          rarity==='missing' && known(log,id) || RARITY[rarity] && rarity!==c.rarity) return false;
-      const ship=c.rarity==='signature'?HULLS[c.hullId].name:'';
+      const ship=c.rarity==='signature'?HULLS[c.hullId].name:sourceFor(c)?.name??'';
       return [c.name,c.text,c.effect,c.suit,ship,RARITY[c.rarity],SCHOOL[c.school]].join(' ').toLowerCase().includes(query);
     });
     // Lead with this ship's signatures and the single-use cards so a new
@@ -172,7 +176,7 @@ export function library(setup,rig,log,save,tab='ready') {
     get('cardGrid').innerHTML=shown.length?shown.map(({id})=>{
       const count=slots.filter(k=>k===id).length;
       const tag=count?'Fitted ×'+count:setup.voyage && !known(log,id)?'Locked':
-        INDEX[id].rarity==='signature' && !fit(id)?HULLS[INDEX[id].hullId].name:'';
+        INDEX[id].rarity==='signature' && !fit(id)?HULLS[INDEX[id].hullId].name:sourceFor(kit[id])?.name??'';
       return `<button data-design="${id}" aria-label="${kit[id].name} · ${RARITY[kit[id].rarity]} ${tag}">
         ${face(id,kit)}${tag?'<em>'+tag+'</em>':''}</button>`;
     }).join(''):`<p>No matches. <button id="resetFilter">Show all ${ALL.length} cards</button></p>`;

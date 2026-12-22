@@ -1,3 +1,4 @@
+import { SUPPLIED } from './equipment.js';
 import { SEA_CARDS } from './seaCards.js';
 import { SIGNATURES, LEGENDS } from './specialCards.js';
 
@@ -16,6 +17,7 @@ const original={
 const old=Object.entries(original).flatMap(([school,ids])=>ids.map(id=>({id,school,
   rarity:ABOARD.includes(id)?'ship':LESSON_REWARDS.includes(id)?'rare':'starter'})));
 const newOrders=[
+  ...SUPPLIED,
   ...SEA_CARDS.flatMap((cards,sea)=>cards.map((c,i)=>({...c,sea,
     rarity:i<3?'common':i<6?'uncommon':'rare'}))),
   ...SIGNATURES.flatMap((cards,hullId)=>cards.map((c,rank)=>({...c,rarity:'signature',hullId,rank}))),
@@ -25,8 +27,9 @@ export const ALL=[...old,...newOrders];
 export const INDEX=Object.fromEntries(ALL.map(c=>[c.id,c]));
 export const designs=rarity=>ALL.filter(c=>c.rarity===rarity).map(c=>c.id);
 export const regular=id=>Object.hasOwn(INDEX,id) && ['starter','common','uncommon','rare'].includes(INDEX[id].rarity);
-export function validBase(ids) {
-  if(!Array.isArray(ids) || ids.length!==ORIGINAL.length) return false;
+export const ORDER_SLOTS=6;
+export function validBase(ids,slots=ORDER_SLOTS) {
+  if(!Array.isArray(ids) || ids.length!==slots) return false;
   const count=new Map();
   for(const id of ids) {
     if(typeof id!=='string' || !regular(id) || count.get(id)===2) return false;

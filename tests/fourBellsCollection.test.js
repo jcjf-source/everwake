@@ -7,7 +7,8 @@ import { example } from '../tools/browser/mockups/four-bells/example.js';
 import { STARTER, kind } from '../tools/browser/mockups/four-bells/deck.js';
 import { firstLeg, nextLeg, fitRig, restore } from '../tools/browser/mockups/four-bells/voyage.js';
 import { blankLog, collectVictory, known, readLog, importLog, exportLog, offers, requirement, victory, DEEDS } from '../tools/browser/mockups/four-bells/rewards.js';
-import { chainTrial, favourite, useBuild, missingFor, pickHull, validPack, canUse, setBase, equip, baseCards, sizeOf, PRESETS } from '../tools/browser/mockups/four-bells/loadouts.js';
+import { CAPTAIN, chainTrial, favourite, useBuild, missingFor, pickHull, validPack, canUse, setBase, equip, baseCards, sizeOf, PRESETS } from '../tools/browser/mockups/four-bells/loadouts.js';
+import { sourceFor, changeGear } from '../tools/browser/mockups/four-bells/equipment.js';
 import { face } from '../tools/browser/mockups/four-bells/hand.js';
 import { vignette } from '../tools/browser/mockups/four-bells/illustrations.js';
 
@@ -24,16 +25,23 @@ test('Every illustration resolves locally and every face has cost, name and rule
     assert.match(html,/class="denom"/);
     art.add(pic);
   }
-  assert.equal(art.size,96);
+  assert.equal(art.size,122);
 });
 
 test('Every card is equippable or visible aboard the correct trial hull',()=>{
   const log=blankLog();
   const kit=commands(fittings());
   for(const c of ALL) {
-    const ship={...pickHull(testBoat,c.hullId??0),signature:null};
+    const part=sourceFor(c);
+    const ship={...pickHull(testBoat,part?.type==='hull'?part.id:c.hullId??0),signature:null};
     const chosen=equip(ship,log,c.id,3);
     if(c.rarity==='ship') {assert.equal(chosen,null);continue;}
+    if(part) {
+      assert.equal(chosen,null);
+      const equipped=part.type==='hull'?ship:changeGear(ship,part.type,part.id);
+      assert.ok(start(equipped).deck.cards.includes(c.id));
+      continue;
+    }
     if(!chosen) {
       assert.ok(baseCards(ship).includes(c.id));
       continue;
@@ -48,7 +56,7 @@ test('Every card is equippable or visible aboard the correct trial hull',()=>{
 
 test('Trial builds, locks, editing and two-copy limit apply to the right slots',()=>{
   const log=blankLog(),s=firstLeg();
-  assert.equal(ALL.filter(c=>known(log,c.id)).length,40);
+  assert.equal(ALL.filter(c=>known(log,c.id)).length,66);
   assert.equal(canUse(s,log,'wick'),true);
   assert.equal(canUse(s,log,'wisp'),false);
   assert.equal(canUse(s,log,'narwhal'),false);
@@ -58,7 +66,7 @@ test('Trial builds, locks, editing and two-copy limit apply to the right slots',
   assert.equal(equip(s,log,'wet',0),null);
   assert.equal(equip(s,log,'guns',4),null);
   assert.equal(equip(s,log,'pump',12),null);
-  const two=equip(s,log,'pump',1);
+  const two=equip(s,log,'pump',0);
   assert.deepEqual(two.cards.slice(0,2),['pump','pump:2']);
   assert.deepEqual(roundTrip(two),two);
   assert.equal(equip(two,log,'pump',2),null);
@@ -68,7 +76,7 @@ test('Trial builds, locks, editing and two-copy limit apply to the right slots',
     const load=setBase(testBoat,log,build.cards);
     assert.ok(load,build.name);
     assert.ok(validPack(load.cards,0));
-    assert.deepEqual(start(load).deck.hand,load.cards.slice(0,5));
+    assert.deepEqual(start({...load,lead:'orders'}).deck.hand,load.cards.slice(0,5));
     assert.equal(!!setBase(s,log,build.cards),build.cards.every(id=>known(log,id)));
   }
 });
@@ -136,7 +144,7 @@ test('Damaged checkpoints and collection data cannot add foreign or invented ord
 test('Legendary deeds recognise actual plays, with no reward on a failed or practice run',()=>{
   const crew=fittings();
   function turn(sea,items,setup={}) {
-    const boat=start({sea,hullId:0,voyage:true,cards:[...STARTER,'flare'],opening:['flare','pump','port','guns','brace'],...setup});
+    const boat=start({sea,hullId:0,voyage:true,cards:['flare',...CAPTAIN.slice(0,5)],opening:['flare','pump','port','guns','brace'],...setup});
     const p=plot(boat,{slots:items,keep:null},crew);
     assert.equal(p.reason,'');
     return p;
@@ -172,7 +180,7 @@ test('Legendary deeds recognise actual plays, with no reward on a failed or prac
 
 test('Chain fire demonstrates a multi-shot combo with the cards actually drawn',()=>{
   const cutter=pickHull(testBoat,1);
-  const build=setBase(cutter,blankLog(),PRESETS[4].cards);
+  const build=useBuild(cutter,blankLog(),PRESETS[4]);
   assert.deepEqual(chainTrial(),build);
   const state=start(build),rig=fittings();
   const pass=plot(state,example(state,rig),rig);
@@ -195,8 +203,8 @@ test('Six playable voyages can complete the collection without trials or edited 
     for(const [sea,hullId] of ships.entries()) {
       assert.equal(setup.sea,sea);
       setup=pickHull({...setup,approach:approaches[sea]},hullId);
-      if(sea===1 || sea===2) setup=setBase(setup,log,PRESETS[2].cards);
-      if(sea===4) setup=setBase(setup,log,PRESETS[0].cards);
+      if(sea===1 || sea===2) setup=useBuild(setup,log,PRESETS[2]);
+      if(sea===4) setup=useBuild(setup,log,PRESETS[0]);
       const rig=fitRig(setup,fittings(true));
       const resume=restore(JSON.stringify({setup,rig}));
       let state=start(resume.setup);
@@ -236,7 +244,7 @@ test('Saved decks remember a ship, never prizes, and cannot smuggle trial cards 
   const earned=collectVictory(log,{hullId:0,sea:0,options:['ghost'],gifts:['wisp','keelhaul']},'ghost');
   const fit=useBuild(leg,earned,saved);
   assert.deepEqual(favourite(fit),saved);
-  assert.equal(fit.cards.length,13);
+  assert.equal(fit.cards.length,7);
   assert.equal(start(fit).deck.hand[0],'ghost');
   assert.equal(start(fit).deck.hand[1],'wisp');
   assert.equal(sizeOf(fit),15);

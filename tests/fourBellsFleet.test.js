@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HULLS, tierOf } from '../src/data/hulls.js';
 import { COAST, DRIFTWOOD, GLASS, CINDER, VERDIGRIS, MOURNING } from '../src/data/seaRules.js';
-import { STARTER, recruit } from '../tools/browser/mockups/four-bells/deck.js';
+import { OPENING, STARTER, recruit } from '../tools/browser/mockups/four-bells/deck.js';
 import { flagship } from '../tools/browser/mockups/four-bells/profiles.js';
 import { start,plot,resolve } from '../tools/browser/mockups/four-bells/battle.js';
 import { fittings,initial,commands,aboard,pick,shipCards } from '../tools/browser/mockups/four-bells/cards.js';
@@ -13,7 +13,7 @@ import { frameAt,sequence } from '../tools/browser/mockups/four-bells/playback.j
 import { landing } from '../tools/browser/mockups/four-bells/courseGuide.js';
 const orders=(...ids)=>({slots:Array.from({length:4},(_,i)=>!ids[i]?null:['left','right','iron','patch'].includes(ids[i])?aboard(ids[i]):pick(ids[i])),keep:null});
 
-const trial=(sea,hullId=0,approach='full')=>start({hullId,sea,approach});
+const trial=(sea,hullId=0,approach='full')=>start({hullId,sea,approach,opening:OPENING});
 const fire=(s,...sequence)=>plot(s,orders(...sequence),fittings(true));
 
 test('Seven hulls can face all six rivals under all three approaches',()=>{

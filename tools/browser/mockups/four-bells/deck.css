@@ -876,6 +876,9 @@ dialog::backdrop{background:#0a0611b9;backdrop-filter:blur(4px)}
 /* Metallic edging identifies a card even when its banner is hidden by Keep. */
 .portrait.copper{--foil:#d69c6b;--crest:#ffe3ad;--cover:#382034;--sun:#d36f52}
 .portrait.uncommon{--foil:#6dd5c7;--crest:#a1f3ea}
+.portrait.hull{--foil:#8ac4ee;--crest:#bceaff}
+.portrait.weapon{--foil:#fa8059;--crest:#ffc99f}
+.portrait.fitting{--foil:#7ac7bc;--crest:#96eada}
 .portrait.signature{--foil:#b7a5ff;--crest:#e2cdff}
 .portrait.legendary{--foil:#ffa54f;--crest:#ffde7e;--cover:#48112b;--sun:#fc7535}
 .portrait.legendary:before{border-color:var(--foil);border-style:double;border-width:3px}

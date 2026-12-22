@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { commands, fittings, initial, pick, aboard } from '../tools/browser/mockups/four-bells/cards.js';
-import { ALL, ABOARD, INDEX, designs, signatureFor } from '../tools/browser/mockups/four-bells/catalogue.js';
+import { ALL, ABOARD, INDEX, designs, regular, signatureFor } from '../tools/browser/mockups/four-bells/catalogue.js';
+import { CORE, CAPTAIN } from '../tools/browser/mockups/four-bells/loadouts.js';
+import { sourceFor } from '../tools/browser/mockups/four-bells/equipment.js';
 import { TRIGGERS } from '../tools/browser/mockups/four-bells/combos.js';
 import { deal, STARTER, endTurn, trade } from '../tools/browser/mockups/four-bells/deck.js';
 import { start, plot, resolve } from '../tools/browser/mockups/four-bells/battle.js';
@@ -12,24 +14,31 @@ import { GLASS, CINDER } from '../src/data/seaRules.js';
 const base=fittings();
 function plan(list,extra={},rig=base) {
   const drawn=list.filter(id=>id && !ABOARD.includes(id));
-  const cards=[...new Set([...drawn,...STARTER])];
-  const hullId=drawn.map(i=>INDEX[i]).find(c=>c.rarity==='signature')?.hullId??0;
-  const state={...start({sea:0,hullId,cards,opening:drawn}),faults:[],...extra};
+  const cards=[...new Set([...drawn.filter(regular),...CAPTAIN.map(k=>k.split(':')[0]),'star'])].slice(0,CORE);
+  const load={sea:0,hullId:0,cards};
+  for(const id of drawn) {
+    const card=INDEX[id],part=sourceFor(card);
+    if(part) load[part.type==='hull'?'hullId':part.type]=part.id;
+    if(card.rarity==='signature') Object.assign(load,{hullId:card.hullId,signature:id});
+    if(card.rarity==='legendary') load.legend=id;
+  }
+  const state={...start(load),faults:[],...extra};
+  state.deck=deal({cards:state.deck.cards,opening:drawn});
   const slots=Array.from({length:4},(_,i)=>!list[i]?null:ABOARD.includes(list[i])?aboard(list[i]):pick(list[i]));
   return plot(state,{slots,keep:null},rig);
 }
 
-test('96 different designs, one per name and rule, with three signatures per ship',()=>{
-  assert.equal(ALL.length,96);
-  assert.equal(Object.keys(INDEX).length,96);
+test('122 different designs, one per name and rule, with three signatures per ship',()=>{
+  assert.equal(ALL.length,122);
+  assert.equal(Object.keys(INDEX).length,122);
   const kit=commands(base);
   assert.deepEqual(Object.keys(kit).sort(),Object.keys(INDEX).sort());
-  assert.equal(new Set(ALL.map(c=>kit[c.id].name)).size,96);
-  assert.deepEqual(['starter','common','uncommon','rare','signature','legendary','ship'].map(k=>designs(k).length),[11,18,18,15,21,9,4]);
+  assert.equal(new Set(ALL.map(c=>kit[c.id].name)).size,122);
+  assert.deepEqual(['starter','common','uncommon','rare','signature','legendary','ship','hull','weapon','fitting'].map(k=>designs(k).length),[11,18,18,15,21,9,4,14,6,6]);
   for(const h of HULLS) assert.equal(ALL.filter(c=>signatureFor(c.id,h.id)).length,3);
   const rules=new Set();
   for(const {id} of ALL) {
-    const {name,school,icon,suit,text,effect,rarity,sea,hullId,rank,index,prize,id:key,...fields}=kit[id];
+    const {name,school,icon,suit,text,effect,rarity,sea,hullId,rank,index,prize,owner,id:key,...fields}=kit[id];
     assert.equal(key,id);
     assert.ok(name && text && effect && icon && suit && school && rarity,id);
     assert.doesNotMatch(text+effect,/[{}]|undefined|NaN/);

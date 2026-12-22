@@ -160,6 +160,19 @@ const scenes={
   relief:['bell',13,'deck'],firstLight:['lantern',14,'moon'],lastLight:['lantern',-21,'turn'],
   bosun:['bell',-23,'resonance'],toll:['bell',27,'bow'],watchGun:['lunette',22,'guns'],
   shadows:['lunette',-4,'moon'],requiem:['mask',7,'guns'],
+  veilTurn:['lantern',-32,'turn'],bullseye:['eye',-1,'resonance'],
+  crossfire:['rose',16,'guns'],reefSkip:['anchor',26,'reef'],
+  towline:['whale',-35,'rope'],dive:['whale',39,'turn'],
+  stormPump:['spanner',24,'storm'],aftershock:['bolt',-22,'chain'],
+  ironWall:['wall',11,'deck'],ironTeeth:['crown',-27,'guns'],
+  smokeVeil:['mask',-11,'mist'],lanternRaid:['lunette',-19,'guns'],
+  fleetSignal:['bell',-18,'deck'],countermarch:['pillar',-12,'turn'],
+  steelBolt:['trident',40,'resonance'],netBolt:['trident',-8,'rope'],
+  roundShot:['eye',15,'chain'],heatedShot:['bolt',31,'guns'],
+  grape:['coil',-36,'chain'],pursuitGun:['anchor',-21,'guns'],
+  backwind:['bolt',-13,'turn'],redTack:['lantern',20,'turn'],
+  bail:['spanner',-19,'deck'],valves:['coil',18,'mist'],
+  haul:['bell',38,'rope'],freshWatch:['rose',-14,'moon'],
   wick:['lantern',18,'bow'],wisp:['lantern',-10,'mist'],shutter:['eye',13,'moon'],
   reefRun:['rose',-30,'reef'],flyby:['bolt',-36,'guns'],jibe:['rose',-28,'turn'],
   narwhal:['whale',22,'bow'],sound:['whale',-20,'resonance'],tow:['whale',7,'rope'],
@@ -174,9 +187,11 @@ const scenes={
 
 function cut(id) {
   const [type,tilt,back]=scenes[id];
-  const {rarity,sea,hullId,index}=INDEX[id];
-  const gilded=rarity==='legendary',unique=rarity==='signature';
-  const hue=SEAS[sea??index]?.colour??[amber,ice,'#a7deff','#ff8551','#cb99fa',mint,'#ffec94'][hullId??index%7];
+  const {rarity,sea,hullId,index,owner}=INDEX[id];
+  const gilded=rarity==='legendary',unique=rarity==='signature' || rarity==='hull';
+  const colour=[amber,ice,'#a7deff','#ff8551','#cb99fa',mint,'#ffec94'];
+  const hue=rarity==='weapon'?'#ff976f':rarity==='fitting'?mint:
+    SEAS[sea??index]?.colour??colour[hullId??owner??index%7];
   const moon=eclipse(131,25,hue);
   const bolt=line('M39-5 62 21 49 29 70 50 51 44 73 82M54 29 36 30 25 45',ice,2.6);
   const stone=move(83,55,.97,0,engraving('pillar','#6b475d'));

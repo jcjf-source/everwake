@@ -7,6 +7,7 @@ export const SCHOOL={
 export const RARITY={
   starter:'Starter',common:'Common',uncommon:'Uncommon',rare:'Rare',
   signature:'Signature',legendary:'Legendary',ship:'Ship',
+  hull:'Hull',weapon:'Weapon',fitting:'Fitting',
 };
 
 const TYPES={

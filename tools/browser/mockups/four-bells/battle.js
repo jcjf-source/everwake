@@ -1,3 +1,4 @@
+import { gearFields, sourceFor } from './equipment.js';
 import { pack } from './loadouts.js';
 import { comboTracker } from './combos.js';
 import { INDEX, signatureFor, legendary } from './catalogue.js';
@@ -14,15 +15,18 @@ export const HULL=36, ENEMY=46, CHASE=270, BOW_HIT=6;
 export function start({level=1,...setup}={}) {
   if(setup.signature && !signatureFor(setup.signature,setup.hullId) || setup.legend && !legendary(setup.legend))
     throw Error('Incompatible ship cards');
-  const deck=deal(setup.sea==null?setup:pack(setup));
-  if(deck.cards.some(k=>INDEX[kind(k)].rarity==='signature' && !signatureFor(kind(k),setup.hullId)) ||
+  const fleet=setup.sea!=null;
+  const ship=fleet?deployment(setup):{};
+  const deck=deal(fleet?pack(setup):setup);
+  if(!fleet && deck.cards.some(k=>sourceFor(INDEX[kind(k)])) ||
+    deck.cards.some(k=>INDEX[kind(k)].rarity==='signature' && !signatureFor(kind(k),setup.hullId)) ||
     deck.cards.filter(k=>legendary(kind(k))).length>1 ||
     deck.cards.filter(k=>signatureFor(kind(k),setup.hullId)).length>1) throw Error('Incompatible ship cards');
   return {
     mode:'bells',round:1,player:brig(),enemy:corsair(),hp:31,foe:ENEMY+6*(level-1),
     deck,level,maxFoe:ENEMY+6*(level-1),
     wake:42,faults:['guns'],outcome:null,
-    ...(setup.sea==null?{}:deployment(setup)),
+    ...ship,...gearFields(setup),
     ...(setup.signature===undefined?{}:{signature:setup.signature}),
     ...(setup.legend?{legend:setup.legend}:{}),
   };
