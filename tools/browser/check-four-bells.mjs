@@ -441,7 +441,22 @@ async function checkFleet() {
   for(const [i,id] of [0,0,2,2,6,6].entries()) {
     assert.equal(await ready(),i<2?2:i<4?4:7);
     assert.equal(await ev('document.querySelector("[data-sea][aria-pressed=true]").dataset.sea'),String(i));
+    if(i===2 || i===4) assert.match(await text('title'),/ships unlocked/);
+    if(i) assert.match(await text('modeNote'),/next hand/);
     await tap(hull(id));
+    if(i===0) assert.ok(await ev('document.getElementById("fitChoices").hidden'));
+    if(i===1) {
+      await tap('[data-refit="drill"]');
+      assert.equal(await ev('document.querySelectorAll("[data-refit]:disabled").length'),3);
+    }
+    if(i===4) {
+      await tap('[data-refit="pumps"]');
+      await tap('[data-refit="tiller"]');
+      await tap(hull(0));
+      assert.match(await text('fitNote'),/1\/1/);
+      await tap(hull(id));
+      assert.match(await text('fitNote'),/4\/4/);
+    }
     await tap(approach(['full','quiet','quiet','storm','full','quiet'][i]));
     await tap('#depart');
     assert.equal(await text('commandName'),ships[id]);
@@ -449,6 +464,7 @@ async function checkFleet() {
     if(i) assert.ok((await hand())[0].startsWith(prizes[i-1]));
     await tap('#dock');
     const capacity=[0,1,2,2,4,4][i];
+    if(i===1 || i===4) assert.equal(await text('capacity'),capacity+'/'+capacity+' fitted');
     for(const name of ['drill','winch','pumps','tiller'].slice(0,capacity))
       if(!await ev(`document.querySelector('${part(name)}').checked`)) await tap(part(name));
     assert.equal(await text('capacity'),capacity+'/'+capacity+' fitted');
@@ -488,11 +504,11 @@ async function checkFleet() {
   }
   assert.equal(await ready(),2);
   await tap('#trials');
-  for(const [i,id] of [0,1,2,3,4,5,6].entries()) {
+  for(let i=0;i<ships.length;i++) {
     const [w,h]=[[320,568],[375,667],[390,844],[844,390],[768,1024],[1060,768],[1366,768]][i];
     await screen(w,h,w<768);
     assert.ok(await ev('document.querySelector("#page").scrollWidth<=document.querySelector("#page").clientWidth'));
-    await tap(hull(id));
+    await tap(hull(i));
     await tap(sea(Math.min(5,i)));
     await tap(approach('storm'));
     await tap('#depart');

@@ -3,7 +3,8 @@ import { SEAS } from '../../../../src/data/archipelago.js';
 import { SEA_RULES } from '../../../../src/data/seaRules.js';
 import { APPROACHES, RIVALS, HULL_TRAITS, crossingAdvice, crewFor, limitFor } from './crossing.js';
 import { firstLeg, fitRig } from './voyage.js';
-import { fittings, REFITS } from './cards.js';
+import { commands, fittings, REFITS } from './cards.js';
+import { kind } from './deck.js';
 import { portrait } from './profiles.js';
 import { get } from './hud.js';
 import { art } from './art.js';
@@ -17,10 +18,11 @@ export function shipyard(open,close,{setup,rig,stop,depart,trial=false,restart=f
   const route=!restart && stop?{...stop.setup}:firstLeg();
   const {sea,hullId,approach}=route;
   const test=setup.sea!=null && !setup.voyage?{...setup}:{sea,hullId,approach,voyage:false};
-  const testRig=setup.sea!=null && !setup.voyage?rig:fittings();
-  const earned=!restart && stop?stop.rig:fittings();
+  const testRig=setup.sea!=null && !setup.voyage?{...rig}:fittings();
+  const earned=!restart && stop?{...stop.rig}:fittings();
   let pick=trial?test:route;
-  open('Choose your ship',`
+  const unlock=arriving && TIERS.find(t=>t.chains===route.sea);
+  open(unlock?unlock.label+' ships unlocked':arriving?'Choose a ship for '+seas[route.sea]:'Choose your ship',`
     <div class="modes" role="group" aria-label="Sailing mode">
       <button id="voyage">${art('seal')}${stop && !restart?'Voyage · '+(route.sea+1)+'/6':'Six-sea voyage'}</button>
       <button id="trials">${art('target')}Sea trials</button>
@@ -49,21 +51,29 @@ export function shipyard(open,close,{setup,rig,stop,depart,trial=false,restart=f
           ${art({full:'sail',quiet:'anchor',storm:'storm'}[a.id])}<b>${a.name}</b>
           <span>${a.text}</span><em>${a.wake}</em>
         </button>`).join('')}</div>
-        <div class="brief" id="fitNote"></div>
+        <div id="fitNote" aria-live="polite"></div>
+        <div id="fitChoices" role="group" aria-label="Fit upgrades before departure">
+          ${REFITS.map(r=>`<button data-refit="${r.id}" title="${r.name}" aria-label="${r.name} · ${r.short}">
+            ${art(r.icon)}<span>${r.short}</span></button>`).join('')}
+        </div>
       </div>
     </div>`,
     '<span id="leaving"></span><button id="cancel">Cancel</button><button id="depart" class="primary">Set sail</button>');
   get('dialog').classList.add('gallery','yard');
   const page=get('page');
   const all=selector=>page.querySelectorAll(selector);
-  const rigFor=()=>fitRig(pick,pick.voyage?earned:testRig);
+  const draft=()=>pick.voyage?earned:testRig;
+  const rigFor=()=>fitRig(pick,draft());
 
   function show() {
     const {sea,hullId,approach,voyage}=pick;
     const ship=HULLS[hullId],rival=RIVALS[sea];
     selected(get('voyage'),voyage);
     selected(get('trials'),!voyage);
-    get('modeNote').textContent=voyage?'Win duels to earn cards, ships and refits.':'Any ship, any sea. Your voyage stays safe.';
+    const prize=arriving && route.opening?.[0];
+    get('modeNote').textContent=voyage?prize?
+      commands(earned,pick)[kind(prize)].name+' is in your next hand.':'Win duels to earn cards, ships and refits.':
+      'Any ship, any sea. Your voyage stays safe.';
     for(const b of all('[data-hull]')) {
       const id=+b.dataset.hull;
       selected(b,id===hullId);
@@ -93,10 +103,17 @@ export function shipyard(open,close,{setup,rig,stop,depart,trial=false,restart=f
     get('seaHelp').textContent=crossingAdvice(sea,approach);
     for(const b of all('[data-approach]')) selected(b,b.dataset.approach===approach);
     const fit=rigFor(),count=limitFor(pick);
-    const names=REFITS.filter(r=>fit[r.id]).map(r=>r.name);
+    const used=REFITS.filter(r=>fit[r.id]).length;
+    get('fitChoices').hidden=!count;
+    const help=used===count?'Remove a refit to swap':used?'Choose '+(count-used)+' more':'Choose up to '+count;
     get('fitNote').innerHTML=count?
-      `<b>${names.length}/${count} refits</b> · ${names.length?names.join(', '):'Choose Refit before playing a hand.'}`:
+      `<b>${used}/${count} refits</b> · ${help}`:
       '<b>First refit</b> · Defeat the Reef Hound to open a slot.';
+    for(const b of all('[data-refit]')) {
+      const on=fit[b.dataset.refit];
+      selected(b,on);
+      b.disabled=!on && used>=count;
+    }
     get('leaving').textContent=voyage && stop && !restart?(arriving?'New sea':setup.voyage?'Restart this sea':'Resume voyage')+' · '+(pick.cards?.length??12)+' cards':
       voyage && stop?'Replaces your voyage':'New duel · '+(pick.cards?.length??12)+' cards';
     get('depart').textContent=voyage?'Set sail':'Start trial';
@@ -107,6 +124,13 @@ export function shipyard(open,close,{setup,rig,stop,depart,trial=false,restart=f
   for(const b of all('[data-hull]')) b.onclick=()=>{pick.hullId=+b.dataset.hull;show();};
   for(const b of all('[data-sea]')) b.onclick=()=>{pick.sea=+b.dataset.sea;show();};
   for(const b of all('[data-approach]')) b.onclick=()=>{pick.approach=b.dataset.approach;show();};
+  for(const b of all('[data-refit]')) b.onclick=()=>{
+    const fit=rigFor(),id=b.dataset.refit;
+    // Changing berth is reversible. Only editing a refit or sailing
+    // commits the lower capacity of a smaller ship.
+    Object.assign(draft(),fit,{[id]:!fit[id]});
+    show();
+  };
   get('cancel').onclick=close;
   get('depart').onclick=()=>{close();depart(pick,rigFor());};
   show();

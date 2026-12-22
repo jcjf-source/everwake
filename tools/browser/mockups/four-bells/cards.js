@@ -8,10 +8,10 @@ export const BELLS=['I','II','III','IV'];
 export const STATIONS={helm:'Helm',guns:'Guns',bow:'Bow'};
 export const FAULT={helm:'Jammed',guns:'Flooded',bow:'Snared'};
 export const REFITS=[
-  {id:'drill',name:'Veteran gunners',icon:'cannon',effect:'Broadside costs 1 crew and deals 12 damage instead of 9.'},
-  {id:'winch',name:'Barbed iron',icon:'harpoon',effect:'Harpoon deals 8 instead of 5. Reach increases from 252 to 302 m.'},
-  {id:'pumps',name:'Chain pumps',icon:'pump',effect:'Each repair restores 3 extra hull. Emergency repairs still use a bell.'},
-  {id:'tiller',name:'Braced rigging',icon:'sail',effect:'Tack left and Tack right each block 3 damage as you turn.'},
+  {id:'drill',name:'Veteran gunners',icon:'cannon',short:'Guns +3 · 1 crew',effect:'Broadside costs 1 crew and deals 12 damage instead of 9.'},
+  {id:'winch',name:'Barbed iron',icon:'harpoon',short:'Iron +3 · +50 m',effect:'Harpoon deals 8 instead of 5. Reach increases from 252 to 302 m.'},
+  {id:'pumps',name:'Chain pumps',icon:'pump',short:'Repairs +3 hull',effect:'Each repair restores 3 extra hull. Emergency repairs still use a bell.'},
+  {id:'tiller',name:'Braced rigging',icon:'sail',short:'Tacks +3 guard',effect:'Tack left and Tack right each block 3 damage as you turn.'},
 ];
 export function fittings(upgraded=false) {
   return Object.fromEntries(REFITS.map(({id})=>[id,upgraded]));

@@ -749,7 +749,25 @@ dialog::backdrop{background:#0a0611b9;backdrop-filter:blur(4px)}
 .approaches span{font-size:.84rem;font-weight:510;color:#ddcdcc}
 .approaches em{color:var(--gilt);font-weight:700;font-style:normal}
 .approaches b{font-weight:645;font-size:.94rem}
-#fitNote{font-size:.91rem;color:var(--pale)}
+#fitNote{margin:.81rem 0 .45rem;font-size:.91rem;color:var(--pale)}
+#fitNote b{color:var(--gilt)}
+#fitChoices{display:grid;grid-template-columns:1fr 1fr;gap:.39rem}
+#fitChoices button{border-color:var(--rule);font-size:.85rem;padding:.42rem .1rem;min-height:34px}
+#fitChoices button:disabled{opacity:.52}
+#fitChoices button[aria-pressed=true]{border-color:var(--sea);color:#a2fae1;background:#1b3534}
+#fitChoices button[aria-pressed=true]:after{content:"✓"}
+@media(min-width:761px) and (max-height:860px){
+  .yard .dialog-top,.yard #feet{padding-block:.6rem}
+  .yard .dialog-top h2{margin:0}
+  .yard .dialog-top small{display:none}
+  .fleetLayout{margin-top:.76rem}
+  #seaBrief{min-height:6.1rem}
+  .yard #page h3{margin-top:.67rem}
+  .approaches button{padding-block:.45rem}
+}
+@media(max-width:389px){
+  #fitChoices button{font-size:.73rem;gap:.27rem}
+}
 @media(min-width:761px) and (max-width:1160px){
   #view{position:static;transform:none;margin-inline:auto}
   nav{margin-left:0}
