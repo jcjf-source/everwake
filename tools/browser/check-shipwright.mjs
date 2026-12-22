@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import { startReachPreview } from '../serve.mjs';
+import { startSession, VIEWPORTS } from './cdp.mjs';
+import { HULLS } from '../../src/data/shipyard.js';
+
+const s=await startSession();
+const {server,url}=await startReachPreview();
+const wait=async expr=>assert.ok(await s.until(()=>s.ev(expr),24000),expr);
+const view=sel=>'document.querySelector('+JSON.stringify(sel)+')';
+const shot=async label=>{
+  await s.wait(480);
+  if(process.argv[2]) await s.screenshot(process.argv[2]+'/yard-'+label+'.png');
+};
+const command=()=>s.ev(`(()=>{
+  const {playtime,...ship}=JSON.parse(sessionStorage.getItem('everwake.save')).zones.drownedReach.ship;
+  return ship;
+})()`);
+async function tap(sel,touch=false) {
+  const p=await s.ev(`(()=>{
+    const el=${view(sel)};
+    if(!el) return null;
+    el.scrollIntoView({block:'nearest'});
+    const r=el.getBoundingClientRect(), x=r.left+r.width/2, y=r.top+r.height/2;
+    return [x,y,el.contains(document.elementFromPoint(x,y)),r.width,r.height];
+  })()`);
+  assert.ok(p?.[2]&&p[3]>=36&&p[4]>=36,sel+': '+JSON.stringify(p));
+  await s.tap(p[0],p[1],touch);
+  await s.frame();
+}
+async function enter(touch) {
+  await s.send('Page.navigate',{url});
+  await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')");
+  await s.settleDialog('#start-dialog');
+  await tap('.hud-button--sail',touch);
+  await wait("!!document.querySelector('#voyage[open].fleet [data-order]')");
+  await s.settleDialog('#voyage');
+  await tap('#voyage nav [data-tab="ships"]',touch);
+  await wait("!!document.querySelector('#voyage .yard-list')");
+}
+async function inspect(i) {
+  const title=JSON.stringify(HULLS[i].name);
+  await wait(view('.yard-heading h3')+'?.textContent==='+title);
+  assert.equal(await s.ev(view('.sea-sky h2')+'.textContent'),HULLS[i].name);
+  assert.ok(await s.ev("document.querySelectorAll('.yard-list canvas').length===7"));
+  assert.ok(await s.ev("document.querySelector('.fleet-pages').scrollWidth<=document.querySelector('.fleet-pages').clientWidth+1"));
+}
+try {
+  await s.setViewport(VIEWPORTS[0]);
+  await enter(false);
+  const before=await command();
+  await shot('command');
+  await tap('[data-cycle="1"]');
+  await inspect(1);
+  await shot('cutter');
+  // Activating a cycle button from the keyboard must retain focus.
+  assert.equal(await s.ev('document.activeElement.dataset.cycle'),'1');
+  await s.send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r'});
+  await s.send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+  await inspect(2);
+  await tap('.yard-list [data-inspect="6"]');
+  await inspect(6);
+  assert.ok(await s.ev("document.querySelector('[data-order=\"hull.6\"]').disabled"));
+  await shot('ark');
+  await tap('[data-aspect="0.5"]');
+  await s.wait(520);
+  await shot('bow');
+  await tap('[data-aspect="1"]');
+  await s.wait(520);
+  await shot('port');
+  await tap('#voyage nav [data-tab="deck"]');
+  assert.equal(await s.ev(view('.yard-turn')+'===null'),true);
+  assert.deepEqual(await command(),before);
+  await tap('#voyage nav [data-tab="systems"]');
+  await shot('upgrades');
+  assert.match(await s.ev(view('[data-order="raise.guns"] .system-value')+'.textContent'),/10 → 13/);
+  assert.ok(await s.ev(view('[data-order="raise.guns"]')+'.disabled'));
+  await tap('[data-order="raise.point"]');
+  const upgraded=await command();
+  assert.equal(upgraded.ranks.point,1);
+  assert.equal(upgraded.bank,before.bank-12);
+  await shot('installed');
+  await s.send('Page.navigate',{url:'about:blank'});
+  await s.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await s.setViewport({...VIEWPORTS[2],dpr:1});
+  await enter(true);
+  for(const [i,screen] of [VIEWPORTS[2],VIEWPORTS[3],{...VIEWPORTS[2],w:320,h:640},VIEWPORTS[4]].entries()) {
+    await s.setViewport({...screen,dpr:1});
+    await s.wait(430);
+    await tap('.yard-list [data-inspect="'+(i+3)+'"]',true);
+    await inspect(i+3);
+    await tap('[data-aspect="1"]',true);
+    await shot('phone-'+i);
+    await tap('[data-cycle="-1"]',true);
+    await inspect(i+2);
+    await tap('[data-aspect="0"]',true);
+  }
+  assert.deepEqual(await command(),upgraded);
+  assert.deepEqual(s.logs.filter(l=>/^(EXC|error|LOG error)/.test(l)),[]);
+  console.log('Ship inspection, changing aspect, keyboard, four touch layouts and command preservation passed.');
+} catch(e) {
+  await shot('error');
+  throw e;
+} finally {
+  console.log(s.logs.slice(-5));
+  await s.close();
+  server.close();
+}

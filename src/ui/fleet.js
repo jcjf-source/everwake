@@ -1,16 +1,15 @@
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { landPath, seaPath, port, cleared } from '../world/seaChart.js';
 import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
-import { PARTS, hullOf, knots, gradeOf } from '../data/shipyard.js';
+import { PARTS, hullOf, knots } from '../data/shipyard.js';
 import { diveList, showDive } from './dive.js';
 import { OFFICERS, officerAt, drills, mate, renown, landingRules } from '../data/company.js';
 import { deckSize } from '../systems/deck.js';
 import { fleetOrders, siteOrders, objective, atYard, progressIn, moored } from '../systems/fleet.js';
 import { FOES } from '../systems/naval.js';
 import { sailingChart } from '../render/sailingChart.js';
-import { shipArt } from '../render/voyageArt.js';
-import { drawSkiff } from '../render/skiffStage.js';
-import { drawVisitor } from '../render/navalStage.js';
+import { shipwright, paintHulls, yardView } from './shipwright.js';
+import { shipSystems } from './shipSystems.js';
 import { shipAtBerth } from '../systems/shipyard.js';
 import { legendBook } from './legendBook.js';
 import { BANNERS, bannerRank, honours, sworn } from '../data/banners.js';
@@ -26,7 +25,6 @@ const buttons = (rows) => rows.map(o=>`<button data-order="${o.id}" ${o.disabled
   <small>${o.hint}</small></button>`).join('');
 const tab = (id,name)=>`<button data-tab="${id}">${name}</button>`;
 const text = str => String(str).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-const shipClass = (s,i)=> s.hullId===i ? 'installed' : '';
 const face = (o,sub,desc,cls='')=>`<button data-order="${o.id}" class="fitting ${cls}" ${o.disabled?'disabled':''}>
   <small>${sub}</small><strong>${o.label}</strong><span>${desc}</span><b>${o.hint}</b></button>`;
 
@@ -35,7 +33,7 @@ export function fleetPanel(dialog,options,show) {
   const {ship:s,world:w}=game;
   let mode=options.page ?? (s.shore?'deck':'view'), dest=s.shore?null:options.planned??s.course;
   let route=dest&&seaPath(w,s,dest), prompt='', ask='', zoomAfter=!!dest;
-  let pick=null;
+  let pick=null, hull=s.hullId, turn=0;
   const layout={selected:null,group:'all'};
   const get=selector=>dialog.querySelector(selector);
   dialog.classList.add('fleet');
@@ -185,16 +183,8 @@ export function fleetPanel(dialog,options,show) {
           <div class="fleet-grid">${tab('crew','Back to crew')}${mode==='hone'?tab('cut','Cut cards'):tab('hone','Hone cards')}</div>
           <div class="sea-title">${mode==='hone'?'Hone a card':'Cut a card'}</div>
           <div class="fleet-grid">${buttons(matching(mode)) || '<p>No eligible cards.</p>'}</div>`;
-      case 'ships': return '<h3>Shipwright</h3><p>Wins with your current hull unlock refits. Each adds 1 fitting slot, 7 hull, 4 hold and 1 knot, up to 8 slots.</p>'+
-        buttons(menu.filter(o=>o.id==='refit'))+'<p>Systems are shared. Each hull remembers its own fittings.</p><div class="fleet-grid">'+
-        matching('hull').map((o,i)=>{
-          const h=hullOf(s,i);
-          const parts=s.hullId===i?s.slots:s.berths?.[i];
-          return face(o,h.health+' base hull · '+h.slots+' slots','<canvas width="330" height="202" aria-hidden="true"></canvas>'+h.perk+
-            (s.fleet.includes(i)?'<br>'+(s.hullWins?.[i]??0)+' wins · '+gradeOf(s,i)+' refits':'')+
-            (parts?'<br>'+(parts.map(k=>PARTS[k].name).join(' · ')||'No fittings'):''),shipClass(s,i));
-        }).join('')+'</div>';
-      case 'systems': return '<h3>Permanent upgrades</h3><p>Each new rank improves every ship. Breaking chains unlocks higher ranks.</p><div class="fleet-grid">'+buttons(matching('raise'))+'</div>';
+      case 'ships': return shipwright(s,menu,hull);
+      case 'systems': return shipSystems(s,menu);
       case 'locker': return locker(s,menu,layout);
       case 'pilots': return pilots(s,menu,buttons,tab);
       case 'escorts': return escorts(s,menu,buttons,tab);
@@ -230,6 +220,8 @@ export function fleetPanel(dialog,options,show) {
     if (!s.shore || yard) tabs.dives='Dives';
     if (!Object.hasOwn(tabs,mode) && !parent && !(mode==='view'&&!s.shore)) mode=landOnly?'island':'deck';
     dialog.dataset.page=s.battle ? 'fight' : s.dive?'dive':mode;
+    const looking=dialog.dataset.page==='ships';
+    options.view.inspect(looking?shipAtBerth(s,hull):null,turn);
     const mapUp=!s.shore && !s.battle && !s.dive && mode==='deck';
     if (mapUp && scene.parentNode!==side) side.append(scene);
     if (!mapUp && scene.parentNode!==dialog) dialog.insertBefore(scene,get('footer'));
@@ -252,16 +244,12 @@ export function fleetPanel(dialog,options,show) {
       ask==='tow'?'Return home and forfeit all unbanked cargo?':'Begin a stronger tide? All island sites, contracts, unclaimed prizes and encounters reset. Your ship and silver carry over.'}</p>
       <button data-confirm>Proceed</button> <button data-cancel>Cancel</button>` : content(menu);
     pages.scrollTop=old;
-    if (mode==='ships') pages.querySelectorAll('canvas').forEach((canvas,hullId)=>{
-      const c=canvas.getContext('2d');
-      c.translate(165,187);
-      const ship=shipAtBerth(s,hullId);
-      const painted=hullId ? drawVisitor(c,0,0,308,177,{ship,turn:0,flash:.3}) : drawSkiff(c,0,0,73,{ship,pace:.3});
-      if (!painted) shipArt(c,0,null,false,ship);
-    });
-    get('.sea-sky').innerHTML=`<small>${s.shore ? 'In port' : s.storm || s.wake>=70?'Squall':'Fair wind'} · Tide ${s.season+1}</small>
+    if (looking) paintHulls(pages,s);
+    get('.sea-sky').innerHTML=looking ? yardView(s,hull,turn,options.view.threeD) : `<small>${s.shore ? 'In port' : s.storm || s.wake>=70?'Squall':'Fair wind'} · Tide ${s.season+1}</small>
       <h2>${s.shore?portName(s.shore):hullOf(s).name}</h2>`;
-    get('.sea-context').innerHTML='<strong>'+s.bank+' silver</strong><span>'+objective(s)+'</span>';
+    const context=looking ? 'In command · '+hullOf(s).name : objective(s);
+    get('.sea-context').innerHTML='<strong>'+s.bank+' silver</strong><span>'+context+'</span>';
+    if (looking) get('[role=status]').textContent='';
     const actions=get('.sea-orders');
     actions.innerHTML=mode==='view' ? '<button data-close>Back to map</button>'+buttons(contacts(menu))+
       (prize?tab('prizes','Prizes · '+prize.count):'')+courseButton()+buttons(menu.filter(o=>['rig','defend','kit'].includes(o.id)))+
@@ -275,7 +263,22 @@ export function fleetPanel(dialog,options,show) {
   }
   function click(el) {
     const d=el.dataset;
+    if (d.inspect!==undefined) {
+      hull=Number(d.inspect);
+      pages.scrollTop=0;
+      show();
+      if (d.cycle) get('[data-cycle="'+d.cycle+'"]').focus({preventScroll:true});
+      else get('.yard-heading [data-cycle="1"]').focus({preventScroll:true});
+      return true;
+    }
+    if (d.aspect!==undefined) {
+      turn=Number(d.aspect);
+      options.view.inspect(shipAtBerth(s,hull),turn);
+      for (const button of scene.querySelectorAll('[data-aspect]')) button.setAttribute('aria-pressed',button===el);
+      return true;
+    }
     if (d.tab) {
+      if (d.tab==='ships') {hull=s.hullId;turn=0;}
       mode=d.tab;pick=null;ask='';
       layout.selected=null;
       layout.group='all';

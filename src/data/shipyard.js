@@ -23,6 +23,7 @@ export const SYSTEMS = {
   felt: ['Baffles', 'Less powder noise', 11],
 };
 export const MAX_RANK = 6;
+export const rankLimit=s=>Math.min(MAX_RANK,s.chains+2);
 export const upgradeCost = (s,id) => SYSTEMS[id][2]*(s.ranks[id]+1);
 // Refits belong to one hull, unlike the shipyard's shared systems.
 export const REFIT_WINS=[2,5,9,14,20,27];

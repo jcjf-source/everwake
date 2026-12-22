@@ -1,4 +1,4 @@
-import { hullOf, HULLS, PARTS, SYSTEMS, MAX_RANK, upgradeCost, etchCost, bellCost, gradeOf, REFIT_WINS, refitCost, capacity } from '../data/shipyard.js';
+import { hullOf, HULLS, PARTS, SYSTEMS, MAX_RANK, rankLimit, upgradeCost, etchCost, bellCost, gradeOf, REFIT_WINS, refitCost, capacity } from '../data/shipyard.js';
 import { maxHull } from './naval.js';
 import { mooring } from '../world/seaChart.js';
 import { BANNERS, bannerRank } from '../data/banners.js';
@@ -25,6 +25,14 @@ export function commission(w) {
 
 export const berthOrder = (id,label,hint,disabled=false) => ({id,label,hint,disabled:!!disabled});
 
+export const chainsForHull=hullId=>hullId===6 ? 6 : Math.max(0,hullId-1);
+
+export function refitProgress(s) {
+  const grade=gradeOf(s);
+  const wins=s.hullWins?.[s.hullId]??0;
+  return {grade,wins,price:refitCost(s),goal:hullOf(s).slots>=8?null:REFIT_WINS[grade]};
+}
+
 /** Look over a hull without changing command. First commissions take
  * the current fittings in slot order. Returning ships recall their berth. */
 export function shipAtBerth(s,hullId) {
@@ -39,17 +47,15 @@ export function shipAtBerth(s,hullId) {
 export function yardOrders(s) {
   const menu = [];
   const order = (id,label,hint,disabled) => menu.push(berthOrder(id,label,hint,disabled));
-  const grade=gradeOf(s), victories=s.hullWins?.[s.hullId]??0;
-  const capped=hullOf(s).slots>=8;
-  if (!capped) {
-    const price=refitCost(s);
-    const ready=victories>=REFIT_WINS[grade] && s.chains>=grade;
-    const hint=ready?'Refit · '+price+' silver':s.chains<grade?'Break '+grade+' chains':victories+'/'+REFIT_WINS[grade]+' wins on this hull';
+  const {grade,wins,price,goal}=refitProgress(s);
+  if (goal!==null) {
+    const ready=wins>=goal && s.chains>=grade;
+    const hint=ready?'Refit · '+price+' silver':s.chains<grade?'Break '+grade+' chains':wins+'/'+goal+' wins on this hull';
     order('refit','Expand '+hullOf(s).name,hint,!ready||price>s.bank);
   }
   HULLS.forEach((h,i)=>{
     const owned = s.fleet.includes(i);
-    const locked = i>s.chains+1 || (i===6 && s.chains<6);
+    const locked = s.chains<chainsForHull(i);
     const tooSmall=s.cargo>capacity(s,i);
     const status = s.hullId===i ? 'In command' : tooSmall ? 'Unload cargo first' : owned ? 'Switch hull' : locked ? 'Break more chains' : h.price+' silver';
     order('hull.'+i,h.name,status, s.hullId===i || tooSmall || (!owned && (locked || h.price>s.bank)));
@@ -57,7 +63,7 @@ export function yardOrders(s) {
   for (const [id,[name,hint]] of Object.entries(SYSTEMS)) {
     const cost = upgradeCost(s,id);
     const rank = s.ranks[id];
-    const locked = rank>=s.chains+2;
+    const locked = rank>=rankLimit(s);
     order('raise.'+id,name+' · '+rank+'/'+MAX_RANK,hint+' · '+(rank===MAX_RANK ? 'Max' : locked ? 'Chain locked' : cost+' silver'),
       rank>=MAX_RANK || locked || cost>s.bank);
   }

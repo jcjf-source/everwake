@@ -20,6 +20,7 @@
     "check:voyage": "node tools/browser/check-voyage.mjs",
     "check:sailing": "node tools/browser/check-sailing.mjs",
     "check:abyss": "node tools/browser/check-abyss.mjs",
+    "check:shipwright": "node tools/browser/check-shipwright.mjs",
     "check:fleet": "node tools/browser/check-fleet.mjs",
     "check:fleet-late": "node tools/browser/check-fleet-late.mjs",
     "sim:naval": "node tools/sim/naval.mjs",

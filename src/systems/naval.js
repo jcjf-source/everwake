@@ -34,7 +34,7 @@ function noiseOf(s,id,roll) {
   const [low,spread]=['chain','echo','relic'].includes(id) ? [12,10] : [27,19];
   const base=low+(roll===undefined ? spread-1 : roll%spread);
   const hush=s.upgrade==='felt'?7:(s.ranks?.felt??0)*2;
-  return Math.max(3,base+(s.battle.rough?6:0)-hush-(s.mate==='fenn'?8:0)-2*colours(s,0));
+  return Math.max(3,base+((s.battle?.rough??s.storm)?6:0)-hush-(s.mate==='fenn'?8:0)-2*colours(s,0));
 }
 // Conservatively preview the loudest possible shot. Never expose the
 // deterministic roll until the captain has committed the order.
@@ -117,6 +117,14 @@ function equipment(ship) {
   });
 }
 
+// The yard quotes these same values before enemy defences or a
+// follow-up volley. Damage from the exposed heart is encounter-specific.
+export const braceValue=s=>3+(s.ranks?.struts??0);
+export const repairValue=s=>2+(s.ranks?.pump??0)+(s.mate==='tamsin'?4:0)+colours(s,1);
+export const harpoonDamage=(s,direct)=>(direct?6:3)+Number(s.upgrade==='barb'||fitted(s,'barb'))
+  +(s.ranks?.point??0)+(s.hullId===2?3:0)+(direct&&fitted(s,'lens')?4:0)+(direct&&s.mate==='edda'?3:0);
+export const salvoDamage=(s,overlap,weak)=>(3+(s.ranks?.guns??0)+(s.mate==='asha'?2:0))*overlap+Number(weak);
+
 // Each order supplies its own live preview to both UI and simulator.
 export function orders(ship) {
   const b = ship.battle;
@@ -127,19 +135,16 @@ export function orders(ship) {
   ];
   const [helm, flood, bow] = ship.damage;
   const guns = flood && !fitted(ship,'chainmail');
-  const ranks = ship.ranks ?? {};
   const chain = strikePower(b,fitted(ship,'salt') ? 7 : 2);
-  const brace = 3+(ranks.struts ?? 0);
+  const brace = braceValue(ship);
   const pump = repairValue(ship);
   const tip = lanes(b)[2];
   const aligned = Math.abs(tip - b.enemy) <= 1;
   const direct = tip === b.weak;
-  const spear = (direct ? 6 : 3) + Number(ship.upgrade === 'barb' || fitted(ship,'barb'))
-    + (ranks.point ?? 0) + (ship.hullId === 2 ? 3 : 0) + (direct && fitted(ship,'lens') ? 4 : 0)
-    + (direct && ship.mate==='edda' ? 3 : 0) + (direct && heart(b)?12:0);
+  const spear = harpoonDamage(ship,direct)+(direct && heart(b)?12:0);
   const overlap=Math.max(0,3-Math.abs(b.pos-b.enemy));
   const followUp=overlap && b.used.includes('spear') ? 3*prowRank(ship,3) : 0;
-  const salvo = strikePower(b,(3+(ranks.guns ?? 0)+(ship.mate==='asha'?2:0))*overlap + Number(Math.abs(b.weak-b.pos)<=1)+followUp);
+  const salvo = strikePower(b,salvoDamage(ship,overlap,Math.abs(b.weak-b.pos)<=1)+followUp);
   const once = id => b.used.includes(id);
   const move = ship.hullId === 1 && !b.shifted ? 0 : helm ? 2 : 1;
   const turn = [0,6].includes(ship.hullId) && !b.turned ? 0 : 1;
@@ -180,10 +185,6 @@ export function orders(ship) {
     if (!o.disabled && maxNoise(ship,o.id)+ship.wake>=100) o.risk=true;
   }
   return menu;
-}
-
-function repairValue(s) {
-  return 2+(s.ranks?.pump??0)+(s.mate==='tamsin'?4:0)+colours(s,1);
 }
 
 export function incoming(ship) {
@@ -257,7 +258,7 @@ export function issue(ship, id) {
     if (id === 'left') b.pos--;
     if (id === 'right') b.pos++;
     if (id === 'turn') b.facing *= -1;
-    if (id === 'guard') b.guard += 3+(ship.ranks?.struts ?? 0);
+    if (id === 'guard') b.guard += braceValue(ship);
     if (id==='guard' && colours(ship,4)) ship.hull=Math.min(maxHull(ship),ship.hull+colours(ship,4));
     if (id==='guard') ship.wake=Math.max(0,ship.wake-5*prowRank(ship,2));
     if (id==='spear' && lanes(b)[2]===b.weak) b.guard+=(colours(ship,2)+prowRank(ship,0))*2;

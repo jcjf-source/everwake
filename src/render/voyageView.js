@@ -82,6 +82,8 @@ function volley(c,fx,px,h,step,age) {
 }
 
 export function voyageView(water, art, s, world) {
+  const command=s;
+  let inspected=null;
   const c = art.getContext('2d');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sea = createSea(water);
@@ -92,6 +94,7 @@ export function voyageView(water, art, s, world) {
   let bow = (s.battle ? s.battle.facing : s.heading ?? 1) < 0 ? 1 : 0;
   let here,coast=0,inshore,coastTarget,approach=0;
   function draw(now) {
+    const s=inspected?.ship??command;
     frame = requestAnimationFrame(draw);
     const dt = now-last;
     if (dt < 30 || document.hidden) return;
@@ -144,7 +147,7 @@ export function voyageView(water, art, s, world) {
     const drift = active ? b.pos-pos : 0;
     const pace = active ? cap(Math.abs(drift)*3) : sailing ? (s.quiet ? .56 : 1) : .075;
     const span = active ? step*2.91 : b?.breach ? Math.min(w*.23,h*.22) : Math.min(w*.55,h*.91);
-    const waterline = active ? .816 : b?.breach ? .815 : .76;
+    const waterline = active ? .816 : b?.breach ? .815 : inspected ? .732 : .76;
     if (!reduce && sailing) travel += Math.min(.08,dt*.001)*5*pace*(s.heading??1);
     const flash=lightningAt(t,storm);
     const layout=skylineLayout(w,h*HORIZON,region===6?1:approach);
@@ -155,13 +158,13 @@ export function voyageView(water, art, s, world) {
     } else paintedSea(c,w,h,HORIZON,t,storm>.6,s.finished);
     cliffs(c,w,h*HORIZON,t,storm>.6,!!b || sailing,region,inshore);
     seaSkyline(c,w,h*HORIZON,t,flash,layout,s.chains,s.finished);
-    const heading = active ? b.facing : s.heading ?? 1;
-    bow += ((heading < 0 ? 1 : 0)-bow)*(reduce ? 1 : 1-Math.exp(-dt*.0055));
+    const heading = inspected ? (inspected.turn>.5?-1:1) : active ? b.facing : s.heading ?? 1;
+    bow += ((inspected?.turn??(heading < 0 ? 1 : 0))-bow)*(reduce ? 1 : 1-Math.exp(-dt*.0055));
     /** The skiff herself is a model. False if she has to be painted. */
     function skiff(px,v,span,pace) {
       const { y, roll } = keel(px,v);
       const hurt = s.hull*3 < maxHull(s) || s.damage.some(Boolean);
-      const unit = Math.min(span*.43,h*(active ? .163 : .285));
+      const unit = Math.min(span*.43,h*(active ? .163 : inspected ? .236 : .285));
       if (!drawSkiff(c,px,y,unit,{ t, ship:s, turn:bow, roll, pace, region, storm, dark, listing:Number(hurt),
         ...(active && { angle:.14 }) })) return false;
       if (hurt) {
@@ -179,7 +182,7 @@ export function voyageView(water, art, s, world) {
         ? sin((age-.22)*PI/.37)**2 : 0;
       const model=tender ? {hullId:1,banner:2} : kind ? null : s;
       const hurt=tender ? s.convoy.hp<6 : kind ? b.hp*3<b.maxHp : s.hull*3<maxHull(s)||s.damage.some(Boolean);
-      const height=kind ? (b.breach ? .34 : .219) : tender ? .14 : active ? .345 : .55;
+      const height=kind ? (b.breach ? .34 : .219) : tender ? .14 : active ? .345 : inspected ? .48 : .55;
       const resolution=active ? step*(b.kind==='leviathan'?4:3) : b?.breach ? w*.87 : Math.min(w*.55,h*.91);
       if (sea && drawVisitor(c,px,y,span,h*height,
         {kind,t,phase:b?.breach?0:b?.phase??0,roll,flip,flash,hit,resolution,ship:model,pace,
@@ -269,7 +272,7 @@ export function voyageView(water, art, s, world) {
       c.fillRect(-4,-4,8,8);
       c.restore();
     } else if (b?.breach) vessel(w*.5,.535,Math.min(w*.87,h*1.56,1150),'leviathan',-1,0);
-    if (s.convoy?.hp && !b?.breach) {
+    if (!inspected && s.convoy?.hp && !b?.breach) {
       if (active && b.escortLane!=null) vessel(x(b.escortLane),.608,step*.95,null,1,.1,true);
       else if (!active) vessel(w*.805,.49,span*.43,null,s.heading??1,pace,true);
     }
@@ -306,6 +309,8 @@ export function voyageView(water, art, s, world) {
   const resize = new ResizeObserver(invalidate);
   resize.observe(stage);
   return {
+    threeD:!!sea,
+    inspect(ship,turn=0) { inspected=ship?{ship,turn}:null; if (reduce) invalidate(); },
     invalidate(){if (reduce) invalidate();},
     order(id) {
       const b = s.battle;
