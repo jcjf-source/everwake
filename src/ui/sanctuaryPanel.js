@@ -1271,7 +1271,7 @@ export function createSanctuaryPanel(el, handlers) {
     if (!el.armory || !v.armory) return;
     const rows = [];
     const have = { insight: v.insight ?? 0, stone: v.stores?.stone ?? 0, wood: v.stores?.wood ?? 0 };
-    const cost = (k, n) => costChip(k === 'insight' ? { glyph: 'insight' } : { item: k }, k, n, have[k]);
+    const cost = (k, n) => costChip(k === 'insight' ? { glyph: 'insight' } : { item: k, image: iconImage(k) }, k, n, have[k]);
     const temperChips = [cost('insight', TEMPER_COST.insight), cost('stone', TEMPER_COST.stone), cost('wood', TEMPER_COST.wood)];
     const temperSaid = `${TEMPER_COST.insight} insight, ${TEMPER_COST.stone} stone, ${TEMPER_COST.wood} wood`;
     const what = (item) => [[rarityWord(item), bonusText(item)].filter(Boolean).join(' · ') || 'Plain gear', ...(weaponBar(item) ? [weaponBar(item).text] : [])];
@@ -1282,7 +1282,7 @@ export function createSanctuaryPanel(el, handlers) {
         key: `temper:${w.slot}`,
         name: `${SLOT_NAMES[w.slot]}: ${w.def.name}`,
         rarity: rarityOf(w.item),
-        art: itemIcon(w.item),
+        art: itemIcon(w.item), img: iconImage(w.item),
         preview: w.preview ? `After tempering · ${bonusText(w.preview)}` : '',
         details: what(w.item),
         chips: maxed ? null : temperChips, chipsLabel: 'Temper',
@@ -1298,10 +1298,10 @@ export function createSanctuaryPanel(el, handlers) {
         key: `equip:${c.item}`,
         name: `${c.def.name}${c.count > 1 ? ` ×${c.count}` : ''}`,
         rarity: rarityOf(c.item),
-        art: itemIcon(c.item),
+        art: itemIcon(c.item), img: iconImage(c.item),
         preview: worn?.item ? `Replaces ${worn.def.name} · ${bonusText(worn.item)}` : 'Empty slot',
         details: what(c.item),
-        chips: y ? [{ item: 'wood', text: `+${y.wood} wood`, tone: 'gain' }, { item: 'stone', text: `+${y.stone} stone`, tone: 'gain' }, { glyph: 'insight', text: `+${y.insight} insight`, tone: 'gain' }].filter((ch) => !/^\+0 /.test(ch.text)) : null,
+        chips: y ? [{ item: 'wood', image: iconImage('wood'), text: `+${y.wood} wood`, tone: 'gain' }, { item: 'stone', image: iconImage('stone'), text: `+${y.stone} stone`, tone: 'gain' }, { glyph: 'insight', text: `+${y.insight} insight`, tone: 'gain' }].filter((ch) => !/^\+0 /.test(ch.text)) : null,
         chipsLabel: 'Salvage gives',
         note: '',
         button: { text: 'Equip', label: `Equip ${c.def.name}`, disabled: !c.equip.ok },
@@ -1315,7 +1315,7 @@ export function createSanctuaryPanel(el, handlers) {
         key: `relic:${r.index}:${r.id}:${r.slotted ? '0' : '1'}`,
         name: `${RELIC_LABEL} · ${def.name}`,
         rarity: RELIC_RARITY,
-        art: relicIcon(r.id),
+        art: relicIcon(r.id), img: iconImage(r.id),
         details: [`${def.upside} Catch: ${catchText(r.id, r.known)}`],
         note: r.slotted ? 'slotted' : '',
         button: {

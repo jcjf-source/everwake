@@ -12,6 +12,10 @@ This file records notable project changes, newest first. There are no releases y
 - A keep you can't reach yet says what it needs, on the map, in the atlas and in the journal.
 - **Your save carries on.** The map, your expedition and everything you hold stay as they were. Beasts, leads and remains where the water or mountains now stand move to open ground close by. If you are inside one without its tool you can cross out, and a fight under way there may be let go.
 
+### The pack's icons when tempering
+
+- The Armoury's gear and relic list shows the same pictures as the pack, for each piece and for the wood and stone it costs or gives, not the old drawn icons.
+
 ### The Wake hits harder
 
 - Enemies deal 1 more damage once the Wake is Restless, and 3 more from Surging (before: 1 more from Surging, nothing at Restless), so staying out late costs more. The lines told as each band begins say so. A fight saved before the change goes on at the new strength. The Stair-warden's own rise is unchanged.
