@@ -40,7 +40,7 @@ export function frameAt(p,seq,elapsed) {
   const landed=!!volley && impact>=0;
   const offset=p.damage==='helm'?-21:p.damage==='bow'?22:0;
   const exchange={...p,end:offset?step(p.end,p.end.h,offset):p.end,shot:volley?.shot??{arc:{label:''}},
-    order:{weapon:volley?(volley.id==='iron'?'iron':'guns'):'brace'},dealt:volley?.dealt||0};
+    order:{weapon:volley?(volley.cmd.station==='bow'?'iron':'guns'):'brace'},dealt:volley?.dealt||0};
   const sink=volley?.sunk?ease(impact/1.32):0;
   const founder=p.next.hp===0?ease((p.hurt+p.toll>=p.state.hp+p.heal?strike:breach)/1.04):0;
   const age=index===-1?-1:elapsed-seq.bells[index];
@@ -57,7 +57,7 @@ export function sounds(p,before,after) {
     const at=seq.bells[e.index];
     if(crossed(at)) {
       cues.push(['seaBell',.21]);
-      if(e.shot) cues.push(e.id==='iron'?['seaBolt',.87]:['seaGuns',.93]);
+      if(e.shot) cues.push(e.cmd.station==='bow'?['seaBolt',.87]:['seaGuns',.93]);
       else if(e.cmd?.fix) cues.push(['seaWood',.31]);
       else if(e.cmd?.guard) cues.push(['seaChain',.44]);
     }

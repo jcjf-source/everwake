@@ -21,9 +21,9 @@ export const APPROACHES=[
 ];
 
 export const HULL_TRAITS=[
-  'Both Tacks cost 0 crew. Harpoon deals +2 on stern hits.',
+  'Both Tacks cost 0 crew. Bow weapons deal +2 on stern hits.',
   'All sailing cards drawn from your deck cost 0 crew.',
-  'Harpoon hits for 3 more and sheds 6 extra Wake on hit.',
+  'Bow weapons deal +3 and shed 6 extra Wake on hit.',
   'Broadside deals +3 damage. Five crew in a squall.',
   'Start each turn with 4 guard. The fleet’s strongest hull.',
   'Five crew. Each loud shot makes 10 less Wake, down to 3.',
@@ -52,7 +52,7 @@ export function crossingAdvice(sea,approach) {
   switch(sea) {
     case COAST: return 'Turn left first on odd turns and right first on even turns for '+reefCover(approach==='quiet')+' guard.';
     case DRIFTWOOD: return 'The first hit each turn loses up to '+TIMBER+' damage. '+(approach==='quiet'?'Your quiet approach skips the first raft.':'Lead with a light shot or approach quietly.');
-    case GLASS: return 'Loud shots add '+ECHO+' extra Wake until you land a Harpoon this turn.';
+    case GLASS: return 'Loud shots add '+ECHO+' extra Wake until you land a bow shot this turn.';
     case CINDER: return 'Broadside hits for '+HEAT+' more. '+(approach==='storm'?'Rain cools the guns.':'It floods the guns after firing. Play a repair next or sail into a squall.');
     case VERDIGRIS: return 'Each fault left after bell IV restores '+VINE+' enemy hull. Repair before the salvo.';
     case MOURNING: return 'Leave one crew free on even turns or lose '+TOLL+' hull through guard. At 70 Wake the bell rings every turn.';
@@ -69,7 +69,7 @@ export function liveRule(p) {
     }
     case DRIFTWOOD: return !raftUp(s.round,quiet(s))?'Slipped past the first raft':p.absorbed!=null?
       'Raft broken · −'+p.absorbed+' on first hit':'First hit −4 · Minimum 1';
-    case GLASS: return p.echo?'Echo +'+p.echo+' Wake'+(p.stilled?' · Now silent':' · Harpoon first'):p.stilled?'Echo silenced by Harpoon':'Loud +18 Wake · Harpoon first';
+    case GLASS: return p.echo?'Echo +'+p.echo+' Wake'+(p.stilled?' · Now silent':' · Bow first'):p.stilled?'Echo silenced by bow hit':'Loud +18 Wake · Bow first';
     case CINDER: return storm(s)?'Broadside +5 · Rain cooled':p.events.some(e=>e.flood)?
       'Broadside +5 · Guns '+(p.events[3].faults.includes('guns')?'flooded':'repaired'):'Broadside +5 · Floods guns';
     case VERDIGRIS: return p.growth?'Vines heal foe +'+p.growth+' · Repair':'Each fault heals foe 4';

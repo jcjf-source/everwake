@@ -1,3 +1,4 @@
+import { ABOARD, addDesigns } from './catalogue.js';
 import { HULLS } from '../../../../src/data/hulls.js';
 import { CINDER, HEAT } from '../../../../src/data/seaRules.js';
 import { storm } from './crossing.js';
@@ -29,12 +30,24 @@ const turn=(name,bend,properties={})=>{
 
 // These cards are supplied by the ship, independently of the draw pile.
 // Each has a single copy per pass. Patch wakes up when a station is damaged.
-export const SHIP=['left','right','iron'];
+export const SHIP=ABOARD.slice(0,3);
 export const shipCards=state=>(state.faults.length || state.sea===CINDER && !storm(state))?[...SHIP,'patch']:SHIP;
 export const aboard=id=>({ship:id,id});
 export const played=(order,id)=>order.slots.findIndex(item=>item?.ship===id);
 
+// Planning tries many bell arrangements against the same kit. Build
+// one immutable set per relevant combination, independent of the hand.
+const cache=new Map();
 export function commands(rig,state={}) {
+  const key=[state.hullId,state.sea===CINDER,storm(state),...REFITS.map(r=>!!rig[r.id])].join('/');
+  if(cache.has(key)) return cache.get(key);
+  const kit=prepare(rig,state);
+  for(const card of Object.values(kit)) Object.freeze(card);
+  cache.set(key,Object.freeze(kit));
+  return kit;
+}
+
+function prepare(rig,state) {
   const hull=HULLS[state.hullId];
   const heat=state.sea===CINDER?HEAT:0;
   const restore=rig.pumps?3:0;
@@ -58,16 +71,17 @@ export function commands(rig,state={}) {
     slip:job('Reef sails','Sail','sail','Slow · −15 Wake','Slow down for the rest of this turn. Shed 15 Wake.',{extra:-18,station:'helm',noise:-15}),
     run:job('Full sail','Sail','sail','Fast · 2 guard per bell','Sail faster. Block 2 per bell from now on.',{extra:14,shield:2,station:'helm'}),
     ghost:turn('Ghost tack',-42,{noise:-18,cost:0,prize:true}),
-    salvage:job('Dry dock','Repair','repair','Fix all · +6 hull','Repair all stations and restore 6 hull.',{heal:6,fix:3,prize:true}),
+    salvage:job('Dry dock','Repair','repair','Fix all · +'+(6+restore)+' hull','Repair all stations and restore '+(6+restore)+' hull.',{heal:6+restore,fix:3,prize:true}),
     thunder:job('Storm volley','Guns','cannon','16 damage','Fire to either side for 16 damage.',{power:16,range:354,half:37,station:'guns',noise:32,prize:true}),
   };
+  addDesigns(kit,hull,restore);
   if (hull) {
     if(hull.turn) kit.left.cost=kit.right.cost=0;
-    if(hull.shift) kit.port.cost=kit.star.cost=kit.slip.cost=kit.run.cost=0;
     if(hull.precision) kit.iron.text+=' Stern hit +'+hull.precision+'.';
     if(hull.drain) kit.iron.text+=' Hits shed '+hull.drain+' more Wake.';
     if(heat && !storm(state)) kit.guns.effect=shot+' hit · Flood guns';
     for(const c of Object.values(kit)) {
+      if(hull.shift && c.school==='helm' && c.rarity!=='ship') c.cost=0;
       if(c.noise>0) c.noise=Math.max(3,c.noise+(storm(state)?6:0)-(hull.hush??0));
     }
   }

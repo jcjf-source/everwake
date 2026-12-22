@@ -1,9 +1,10 @@
+import { INDEX, ORIGINAL, OPENERS, LESSON_REWARDS, isPrize, legendary } from './catalogue.js';
 // A card's key is the identity of this particular copy. Two broadsides
 // can coexist in a hand, be kept separately and fire on different bells.
 export const SIZE=5;
-export const OPENING=['pump','port','guns','charge','brace'];
-export const STARTER=[...OPENING,'star','guns:2','mend','screen','run','slip','snap'];
-export const SPOILS=['ghost','salvage','thunder'];
+export const OPENING=OPENERS;
+export const STARTER=ORIGINAL;
+export const SPOILS=LESSON_REWARDS;
 export const kind=key=>key.split(':')[0];
 
 function shuffle(cards,seed) {
@@ -17,7 +18,9 @@ function shuffle(cards,seed) {
 }
 
 export function deal({cards=STARTER,seed=179,opening=OPENING}={}) {
-  if(new Set(cards).size!==cards.length || cards.length<SIZE ||
+  if(!Array.isArray(cards) || cards.some(k=>typeof k!=='string' ||
+      !Object.hasOwn(INDEX,kind(k)) || INDEX[kind(k)].rarity==='ship') ||
+     new Set(cards).size!==cards.length || cards.length<SIZE ||
      opening.length>SIZE || new Set(opening).size!==opening.length || opening.some(k=>!cards.includes(k))) {
     throw new Error('Invalid starting deck');
   }
@@ -60,13 +63,15 @@ export function trade(deck,order,card) {
 
 export function endTurn(deck,order) {
   const spent=order.slots.flatMap(o=>o?.card?[o.card]:[]);
-  const discard=[...deck.discard,...spent,...unplayed(deck,order)];
+  const burnt=spent.filter(k=>legendary(kind(k)));
+  const discard=[...deck.discard,...spent.filter(k=>!burnt.includes(k)),...unplayed(deck,order)];
   const next=fill(deck,order.keep?[order.keep]:[],discard);
+  if(burnt.length) next.burnt=[...(deck.burnt??[]),...burnt];
   return {...next,traded:false};
 }
 
 export function recruit(cards,id) {
-  if(!SPOILS.includes(id)) return null;
+  if(!isPrize(id)) return null;
   const amount=cards.filter(key=>kind(key)===id).length;
   const card=amount?id+':'+(amount+1):id;
   return {cards:[...cards,card],opening:[card]};

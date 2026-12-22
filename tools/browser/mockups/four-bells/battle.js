@@ -1,3 +1,5 @@
+import { comboTracker } from './combos.js';
+import { INDEX, signatureFor, legendary } from './catalogue.js';
 import { HULLS } from '../../../../src/data/hulls.js';
 import { COAST, DRIFTWOOD, GLASS, CINDER, VERDIGRIS, MOURNING, ECHO, TOLL,
   reefCover, shelterSide, raftUp, timberLoss, regrowth, tollDue } from '../../../../src/data/seaRules.js';
@@ -8,12 +10,18 @@ import { deal, endTurn, kind } from './deck.js';
 import { leg, aim, brig, collision, corsair, inside, passage, pursuit, threat } from './navigation.js';
 
 export const HULL=36, ENEMY=46, CHASE=270, BOW_HIT=6;
-export const start=({level=1,...setup}={})=>({
-  mode:'bells',round:1,player:brig(),enemy:corsair(),hp:31,foe:ENEMY+6*(level-1),
-  deck:deal(setup),level,maxFoe:ENEMY+6*(level-1),
-  wake:42,faults:['guns'],outcome:null,
-  ...(setup.sea==null?{}:deployment(setup)),
-});
+export function start({level=1,...setup}={}) {
+  const deck=deal(setup);
+  if(deck.cards.some(k=>INDEX[kind(k)].rarity==='signature' && !signatureFor(kind(k),setup.hullId)) ||
+    deck.cards.filter(k=>legendary(kind(k))).length>1 ||
+    deck.cards.filter(k=>signatureFor(kind(k),setup.hullId)).length>1) throw Error('Incompatible ship cards');
+  return {
+    mode:'bells',round:1,player:brig(),enemy:corsair(),hp:31,foe:ENEMY+6*(level-1),
+    deck,level,maxFoe:ENEMY+6*(level-1),
+    wake:42,faults:['guns'],outcome:null,
+    ...(setup.sea==null?{}:deployment(setup)),
+  };
+}
 
 function validate(state,order) {
   if(!state || state.outcome || !order || typeof order!=='object' || 'course' in order ||
@@ -42,6 +50,7 @@ function watch(state,hands) {
       e.crew=hands.slice(used,used+cmd.cost).padEnd(cmd.cost,'?');
       used+=cmd.cost;
       if(used>hands.length) e.error='Need '+(used-hands.length)+' more crew';
+      else if(cmd.bend && faults.has('helm')) e.error='Jammed helm · repair first';
       else if(faults.has(cmd.station)) e.error=FAULT[cmd.station]+' '+STATIONS[cmd.station].toLowerCase()+' · repair first';
       else if(id==='patch' && !faults.size) e.error='All stations repaired';
       else if(cmd.fix) {
@@ -69,11 +78,13 @@ export function plot(state,order,rig) {
   const enemy=pursuit(state);
   if(!enemy) return null;
   const incoming=threat(state,enemy);
-  let bonus=0,guard=hull?.guard??0,wind=0,wake=state.wake,foe=state.foe,breaches=0,echo=0;
+  const combos=comboTracker(state);
+  let bonus=state.carry?.bonus??0,guard=(hull?.guard??0)+(state.carry?.guard??0);
+  let wind=0,wake=state.wake,foe=state.foe,breaches=0,echo=0;
   let stilled=false,absorbed=null,cover=0,turned=false;
   const shots=[],events=[];
   for(const [index,item] of order.slots.entries()) {
-    const c=kit[item?.id];
+    const c=combos.before(kit[item?.id],index,wake,guard);
     const {e,faults}=assign(item,index,c,enemy((index+1)/4));
     events.push(e);
     e.before=bonus;
@@ -87,8 +98,8 @@ export function plot(state,order,rig) {
       }
       if(c.power && foe>0) {
         const shot=aim(e.at,e.target,c,bonus);
-        if(shot.hits && e.id==='iron') {
-          if(shot.rake) shot.damage+=hull?.precision??0;
+        if(shot.hits && c.station==='bow') {
+          if(shot.rake) shot.damage+=(hull?.precision??0)+(c.stern??0);
           wake=Math.max(0,wake-(hull?.drain??0));
           if(sea===GLASS) stilled=true;
         }
@@ -105,7 +116,10 @@ export function plot(state,order,rig) {
         foe-=e.dealt;
         e.sunk=foe===0;
         shots.push(e);
-        if(shot.hits) bonus=0;
+        if(shot.hits) {
+          bonus=c.hit?.bonus??0;
+          guard+=c.hit?.guard??0;
+        }
       } else if(c.power) {
         e.cancelled=true;
       }
@@ -119,8 +133,9 @@ export function plot(state,order,rig) {
       }
       if(wake>=100) {breaches++;wake=28;e.breach=true;}
     }
+    combos.after(e);
     guard+=wind;
-    Object.assign(e,{wake,foe,guard,faults:Object.keys(STATIONS).filter(id=>faults.has(id))});
+    Object.assign(e,{wake,foe,guard,bonus,faults:Object.keys(STATIONS).filter(id=>faults.has(id))});
   }
   const sail=passage(state.player,events);
   const end=sail(1);
@@ -142,6 +157,8 @@ export function plot(state,order,rig) {
   const outcome=hp===0?'lost':!foe?'won':null;
   const next={...state,round:state.round+1,player:end,enemy:incoming.at,hp,foe,wake,faults,outcome,
     deck:outcome?state.deck:endTurn(state.deck,order)};
+  if(Object.keys(combos.carry).length) next.carry=combos.carry;
+  else delete next.carry;
   const invalid=events.find(e=>e.error);
   const trapped=!outcome && !invalid && contact===null && distance(end,incoming.at)<400 && !pursuit(next);
   const reason=invalid?BELLS[invalid.index]+' · '+invalid.error:contact!==null?'Hull collision · move a turn card':
