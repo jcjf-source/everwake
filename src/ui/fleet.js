@@ -32,6 +32,8 @@ import { plan, shelterName } from './sailing.js';
 import { contactsBook, lookoutPage, lookoutView, lookoutButton, lookoutTurn, studyTarget } from './lookout.js';
 import { stationsButton, stationsPage } from './stations.js';
 import { lastWatchPanel } from './lastWatch.js';
+import { coastBook, departure } from './firstChain.js';
+import { coastRoutes } from '../systems/firstChain.js';
 import { daybreak } from './daybreak.js';
 
 const buttons = (rows) => rows.map(o=>`<button data-order="${o.id}" ${o.disabled?'disabled':''}><strong>${o.label}</strong>
@@ -50,7 +52,13 @@ export function fleetPanel(dialog,options,show) {
   let chosen,sites,guard,closeDawn;
   let book,look=0,back='deck',tale;
   const way=()=>route && plan(game,dest,route);
-  const sighting=()=>studyTarget(s,way(),s.shore?[]:nearby(w,s));
+  function sighting() {
+    const next=coastRoutes(game)[0];
+    const guard=next && !next.open && w.chart.marks.find(m=>m.id===next.id);
+    const quarry=s.bounty && w.chart.marks.find(m=>m.id===s.bounty);
+    const close=s.shore?[]:nearby(w,s);
+    return studyTarget(s,way(),[...close,quarry,guard].filter(Boolean));
+  }
   function consult(subject=sighting()) {
     book=contactsBook(s,subject);
     look=lookoutTurn(subject);
@@ -100,6 +108,7 @@ export function fleetPanel(dialog,options,show) {
   function journal(menu) {
     const count=(n,label)=>n+' '+label+(n===1?'':'s');
     return `<h3>Captain’s log</h3><p>${objective(s)}</p>
+      ${coastBook(game,true)}
       ${lookoutButton(s,sighting())}
       <div class="fleet-summary">Tide ${s.season+1} · ${s.miles} nm · ${count(s.kills,'naval win')} · ${count(s.contracts,'contract')} · ${count(s.losses,'rescue')}</div>
       <p>${s.visits.length-1}/42 islands visited · ${s.sites.length}/168 sites cleared · ${s.chains}/6 chains broken · ${count(s.victories,'Leviathan')} slain</p>
@@ -221,12 +230,16 @@ export function fleetPanel(dialog,options,show) {
         buttons(matching('bounty'))+'</div>';
       case 'log': return journal(menu);
       case 'progress': return tab('log','Back to log')+seaLog(game);
-      default: if (!s.shore) return sea(menu);
+      default: {
+        if (!s.shore) return sea(menu);
+        const plot=departure(game);
         return `${dockHulls(s,menu)}
-          <div class="fleet-grid">${buttons(menu.filter(o=>['boss','cast','rest'].includes(o.id) || o.id==='refit'&&!o.disabled))}
+          <div class="fleet-grid">${plot}${buttons(menu.filter(o=>['boss','cast'].includes(o.id) || o.id==='rest' && !plot || o.id==='refit'&&!o.disabled))}
           ${deckButton(s,w.shipping.bells)}
           ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Upgrade ship')}</div>
           ${lastWatchPanel(s,true)}
+          ${s.miles?coastBook(game):''}
+          ${plot?'<div class="fleet-grid">'+buttons(menu.filter(o=>o.id==='rest'))+'</div>':''}
           ${seaBrief(s.convoy?.sea??s.chains,null,s)}
           ${launchButton(s)}${stationsButton(s)}${lookoutButton(s,sighting())}
           ${s.chains?'<p>'+tab('escorts',s.convoy?'Next · '+portName(destination(s.convoy)):'Escort a convoy')+' '+tab('prows','Figureheads')+'</p>':''}
@@ -237,6 +250,7 @@ export function fleetPanel(dialog,options,show) {
           <p>${SEAS[Math.min(5,s.chains)].lore}</p>
           <div class="fleet-grid">${tab('progress','Regional charts')}<button data-export>Export campaign</button></div>
           <p>This playtest saves in this tab. Export a file before closing it.</p>`;
+      }
     }
   }
   function render() {
@@ -377,6 +391,15 @@ export function fleetPanel(dialog,options,show) {
     }
     if (d.pick) { pick=d.pick;pages.scrollTop=0;show();return true; }
     if (d.zoom) { if (+d.zoom) map.zoom(+d.zoom);else map.centre();return true; }
+    if (d.landfall) {
+      const target=coastRoutes(game).find(r=>r.id===d.landfall)?.at;
+      if (!target || !seaPath(w,s,target) || (s.shore && !run('cast'))) return true;
+      if (!run('course',target)) return true;
+      options.plot(target);
+      options.sfx.play('setOut');
+      dialog.close();
+      return true;
+    }
     if (d.lead) {
       const lead=d.lead, island=lead.includes('.')?lead.split('.')[0]:null;
       if (island && island===s.shore) {mode='island';pages.scrollTop=0;show();return true;}

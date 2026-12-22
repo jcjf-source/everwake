@@ -6,6 +6,7 @@ import { hexEquals, hexToPixel } from '../world/hex.js';
 import { BASE_HEX_SIZE as B } from '../render/camera.js';
 import { project } from '../render/tiltView.js';
 import { port, landPath } from '../world/seaChart.js';
+import { nextSite, onCoast } from '../systems/firstChain.js';
 import { siteOrders } from '../systems/fleet.js';
 import { flagship, portName } from '../data/archipelago.js';
 import { partyOf } from '../data/launch.js';
@@ -35,7 +36,8 @@ export function islandStatus(s) {
   const has=i=>s.sites.includes(s.shore+'.'+i);
   const done=has(3),count=Number(has(1))+Number(has(2));
   const strong=flagship(s.shore)?'Face captain':'Keep open';
-  const text=done?'Dock secure':count===2?strong:'Sentries '+count+'/2';
+  const supply=onCoast(s) && nextSite(s)===0;
+  const text=done?'Dock secure':supply?'Supplies or oath':count===2?strong:'Sentries '+count+'/2';
   const role=s.launch?partyOf(s).name:'Deckhands';
   const crew='Rank '+landingRank(s);
   const name=portName(s.shore);

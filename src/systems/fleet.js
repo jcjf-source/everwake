@@ -2,6 +2,7 @@
  * A whole leg in simulation uses the same checks for each crossed hex. */
 import { checkDuel, makeContact, sailBells } from '../bells/encounter.js';
 import { buy, makeBook, setDeck, stockOrder, validBuild } from '../bells/armoury.js';
+import { onCoast, coastObjective } from './firstChain.js';
 import { hashInts } from '../core/rng.js';
 import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
 import { capacity, fitted, PARTS, HULLS } from '../data/shipyard.js';
@@ -45,6 +46,7 @@ const prize = (s,n) => {
 const record = s => { s.reports.unshift(s.note); s.reports.length=Math.min(12,s.reports.length); };
 
 export function objective(s) {
+  if (onCoast(s)) return coastObjective(s);
   if (s.finished) return 'The deep is quiet. Finish the charts or begin a stronger tide at Lantern Isle.';
   if (s.chains===SEAS.length) return 'Find the red eye at the edge of the Black Abyss. Slay the Leviathan.';
   const n=progressIn(s,s.chains), end=REGIONS[s.chains].at(-1);
@@ -393,7 +395,7 @@ export function fleetApply(game,a) {
     s.heading=1;
     s.trip++;
     s.crossing=0;
-    s.note='Tap nearby water once. Tap farther water or land twice.';
+    s.note=onCoast(s) && !s.miles?'Tap the compass to plot for Gull Rock, or choose open water.':'Tap nearby water once. Tap farther water or land twice.';
   } else if (id==='land') {
     const place=shipHere(w,s);
     relocate(game,place.id);

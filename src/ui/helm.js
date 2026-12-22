@@ -1,7 +1,7 @@
 import { SEAS } from '../data/archipelago.js';
 import { waterAt } from '../world/seaRegions.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
-import { shipHere, moored } from '../systems/fleet.js';
+import { shipHere, moored, atYard } from '../systems/fleet.js';
 import { wakeWord } from '../systems/naval.js';
 import { actions, bearing, canSteer, nameAt, plan, tap, shelterName } from './sailing.js';
 import { createAbyssWatch } from './abyss.js';
@@ -101,7 +101,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
       const text=s?'Cast off':'Set sail';
       buttons.push({id:'cast',kind:'cast',text,where:s?'':'Lantern Skiff',label:text+' · '+(s?'Explore by boat':'Lantern Skiff')});
     }
-    const text=!s || s.shore==='harbour'?'Shipyard':'Island';
+    const text=!s || s.shore==='harbour'?'Shipyard':s.bells && atYard(g)?'Dock':'Island';
     buttons.push({id:'orders',kind:'sail',text,where:s?s.bank+' silver':'2 free ships',label:text+' · '+(s?'Drowned Reach':'Choose a free ship')});
     return buttons;
   }

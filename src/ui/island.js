@@ -1,3 +1,5 @@
+import { shoreHint } from './firstChain.js';
+import { nextSite, onCoast } from '../systems/firstChain.js';
 import { landPath, port } from '../world/seaChart.js';
 import { SEAS, regionOf, portName } from '../data/archipelago.js';
 import { BANNERS, sworn } from '../data/banners.js';
@@ -57,23 +59,25 @@ export function islandPage(game,mission,foe,menu,buttons,open) {
   const untested=!mission.some(t=>t.done);
   const region=regionOf(s.shore);
   const oath=story?`<p><b>Oath · ${story.oath}.</b> ${oathAt(s.shore).text}. Secure this island for ${25+region*5} bonus silver and an honour for ${BANNERS[region].name}.</p>`:'';
+  const focus=nextSite(s);
   const spots=mission.map(t=>{
     if (t.index===0 && offered) return '';
     const steps=t.nearby || t.needs || t.done ? 0 : landPath(game,t.at)?.length-1;
     const label=t.done?'Secured':t.needs?'Locked':t.nearby?t.index?'Fight':'Search':'Walk · '+steps;
     const action=t.nearby?'data-order="site.'+t.index+'"':'data-walk="'+t.index+'"';
-    return `<button ${action} ${t.done||t.needs?'disabled':''} ${foe?.site===t?'class="shore-subject"':''}>
+    return `<button ${action} ${t.done||t.needs?'disabled':''} class="${foe?.site===t?'shore-subject':''} ${t.index===focus?'coast-course':''}">
       <small>${label}</small><strong>${t.index?t.index+' · ':''}${t.name}</strong><small>${t.hint}</small></button>`;
   }).join('');
   return `<div class="shore-plans">
     <small>${SEAS[region].name} · ${dock?'At the ship':'Inland'} · ${player.health}/${player.maxHealth} health</small>
     <h3>${portName(s.shore)}</h3>
+    ${shoreHint(game,mission,dock)}
     ${foe?partySheet(s,foe,dock,menu,open):''}
     ${sworn(s)?oath+buttons(menu.filter(o=>o.id==='withdraw')):untested&&story?
       (offered?oath+'<div class="fleet-grid">'+buttons([{id:'site.0',label:'Take supplies',hint:'Kit, health and dive chart'},{...offered,label:'Swear oath',hint:'Harder battles and dive chart'}])+'</div>':
-      '<p>Visit '+story.names[0]+' before either sentry for supplies or a harder oath.</p>'):''}
+      onCoast(s)?'':'<p>Visit '+story.names[0]+' before either sentry for supplies or a harder oath.</p>'):''}
     <div class="fleet-grid">${spots}</div>
-    <div class="fleet-grid">${dock ? buttons(menu.filter(o=>['cast','boss','rest'].includes(o.id))) : '<button data-walk="dock">Walk back to ship</button>'}
+    <div class="fleet-grid">${dock ? buttons(menu.filter(o=>['cast','boss','rest'].includes(o.id))) : onCoast(s) && mission[3].done?'':'<button data-walk="dock">Walk back to ship</button>'}
     <button data-close>Explore on foot</button></div>
     <blockquote>${story?.line??port(w,s.shore).line}</blockquote></div>`;
 }

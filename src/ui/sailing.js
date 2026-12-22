@@ -8,6 +8,7 @@ import { capacity, hullOf, knots } from '../data/shipyard.js';
 import { destination as convoyPort } from '../data/convoys.js';
 import { flagship, regionOf, REGIONS } from '../data/archipelago.js';
 import { canDock, fleetOrders, markName, progressIn } from '../systems/fleet.js';
+import { coastRoutes } from '../systems/firstChain.js';
 import { FOES, maxHull } from '../systems/naval.js';
 export { maxHull };
 import { seaPrize } from '../systems/seaPrizes.js';
@@ -99,6 +100,8 @@ export function bearing(game) {
   if (s.bounty) return w.chart.marks.find(m=>m.id===s.bounty)?.at;
   if (s.finished) return mooring(w,'harbour');
   if (s.chains===REGIONS.length) return w.chart.marks.find(m=>m.id==='abyss').at;
+  const coast=coastRoutes(game)[0];
+  if (coast) return coast.at;
   if (!cleared(s,'gulls') && !s.chains) return mooring(w,'gulls');
   const ports=REGIONS[s.chains];
   if (progressIn(s,s.chains)>=4) return mooring(w,ports.at(-1));

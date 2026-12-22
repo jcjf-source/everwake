@@ -1,0 +1,32 @@
+.coast-book {
+  margin: 12px 0;
+  padding: 13px;
+  border: 1px solid #664844;
+  border-top-color: #b77b58;
+  border-radius: 4px;
+  background:
+    radial-gradient(ellipse at 80% 0, #9f3d2b45, transparent 65%),
+    linear-gradient(165deg, #291b24, #12121e 65%);
+}
+.coast-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; color: #fbd99e; }
+.coast-head strong { margin-right: auto; font: 400 1.3em var(--font-display); }
+.coast-book summary { cursor: pointer; color: var(--gold); }
+.coast-lamps { display: flex; gap: 10px; align-items: center; }
+.coast-lamps i {
+  box-sizing: border-box; display: block; width: 10px; height: 13px;
+  border: 1px solid #a7755c; border-radius: 80% 0 65% 45%; transform: rotate(30deg);
+}
+.coast-lamps .lit { background: #fff4c0; border-color: #ffbf73; box-shadow: 0 0 8px 2px #fa6b26; }
+.coast-book > b { display: block; margin-bottom: 6px; color: #9fe6dc; }
+#voyage .coast-course {
+  background: linear-gradient(#204349, #122932);
+  border-color: #608d91; color: #d5f8e8;
+}
+#voyage .coast-course:hover { background: #25505a; border-color: #a9ebe2; }
+#voyage .coast-log { margin-top: 6px; background: none; border: none; padding-inline: 0; color: var(--gold); text-decoration: underline; }
+.coast-entry, .coast-next {
+  margin: .65em 0; padding: .6em .9em;
+  border-left: 2px solid #c89264; background: linear-gradient(100deg,#6d3b2844,transparent);
+}
+.coast-entry b, .coast-next b { color: var(--gold); }
+#voyage .coast-entry p { margin: .3em 0 0; }
