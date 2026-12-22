@@ -27,13 +27,23 @@ async function tap(sel,touch=false) {
   await s.tap(p[0],p[1],touch);
   await s.frame();
 }
-async function enter(touch) {
+async function enter(touch,previous) {
   await s.send('Page.navigate',{url});
   await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')");
   await s.settleDialog('#start-dialog');
   await tap('.hud-button--sail',touch);
   await wait("!!document.querySelector('#voyage[open].fleet [data-order]')");
   await s.settleDialog('#voyage');
+  assert.equal(await s.ev("document.querySelectorAll('.yard-pick button').length"),2);
+  const initial=await command();
+  if (previous) assert.deepEqual(initial,previous);
+  await shot(touch?'starter-touch':'starter');
+  await tap('.yard-pick [data-order="hull.1"]',touch);
+  assert.equal((await command()).hullId,1);
+  assert.equal((await command()).bank,initial.bank);
+  await shot(touch?'cutter-touch':'starter-cutter');
+  await tap('.yard-pick [data-order="hull.0"]',touch);
+  assert.equal((await command()).hullId,0);
   await tap('#voyage nav [data-tab="ships"]',touch);
   await wait("!!document.querySelector('#voyage .yard-list')");
 }
@@ -49,6 +59,13 @@ try {
   await enter(false);
   const before=await command();
   await shot('command');
+  await tap('.yard-tiers [data-tier="2"]');
+  await inspect(2);
+  await tap('.yard-tiers [data-tier="3"]');
+  await inspect(4);
+  await tap('.yard-tiers [data-tier="1"]');
+  await inspect(0);
+  assert.deepEqual(await command(),before);
   await tap('[data-cycle="1"]');
   await inspect(1);
   await shot('cutter');
@@ -82,7 +99,8 @@ try {
   await s.send('Page.navigate',{url:'about:blank'});
   await s.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await s.setViewport({...VIEWPORTS[2],dpr:1});
-  await enter(true);
+  await enter(true,upgraded);
+  const returned=await command();
   for(const [i,screen] of [VIEWPORTS[2],VIEWPORTS[3],{...VIEWPORTS[2],w:320,h:640},VIEWPORTS[4]].entries()) {
     await s.setViewport({...screen,dpr:1});
     await s.wait(430);
@@ -94,7 +112,7 @@ try {
     await inspect(i+2);
     await tap('[data-aspect="0"]',true);
   }
-  assert.deepEqual(await command(),upgraded);
+  assert.deepEqual(await command(),returned);
   assert.deepEqual(s.logs.filter(l=>/^(EXC|error|LOG error)/.test(l)),[]);
   console.log('Ship inspection, changing aspect, keyboard, four touch layouts and command preservation passed.');
 } catch(e) {

@@ -8,7 +8,7 @@ Run `npm run preview:reach` and open the printed link on this computer. A fresh 
 
 **Keep your progress.** Refresh to resume in the same tab. Before closing it, choose **Export campaign** at a dock or under the ship’s **Log**. Use **Menu → Import save** in any new Reach preview and confirm the file. Importing replaces that tab’s game. The regular game keeps its own save. The standalone skiff trial has a separate score and replay.
 
-1. At the quay, choose **Set sail**. Your skiff takes the wanderer’s place on the map. Tap **Gull Rock** on the compass to see the route. Choose **Scout** to inspect the blockade. Return to the map, open **Waterline** and choose **Sail**. The blockade will intercept you. To look over the fleet before leaving, open **Shipyard** at the quay.
+1. At the quay, open **Shipyard** and choose a free Lantern Skiff or Reef Cutter. **Cast off** to take your ship onto the map. The **Set sail** shortcut uses the Skiff by default. Tap **Gull Rock** on the compass to see the route. Choose **Scout** to inspect the blockade. Return to the map, open **Waterline** and choose **Sail**. The blockade will intercept you.
 2. Open **Guide → Sea fight**. Rehearse a shift, a turn and a brace, then choose **Back aboard**. The trial moves cost no crew. Use **Come about** or shift to line up the bow with the gold diamond. Fire the harpoon. Check incoming damage before **End round**. A broadside is powerful when you overlap the enemy, and loud enough to attract trouble.
 3. Win and open **Prizes**. Try Twin bolt in place of Oak ribs. The ship gives up six maximum hull for another harpoon shot. The ribs stay in your locker.
 4. **Go ashore**. Tap the supply marker on the map or use **Island** to walk to it. Take supplies, or swear a harder oath before touching either sentry. Both options chart a dive.
@@ -65,7 +65,19 @@ To open the next sea, secure any four outlying islands, take the fortress marked
 
 ## Building a fleet
 
-- **Keep the skiff or trade up.** Seven hulls have different handling and perks. Wins on the same hull unlock refits at 2, 5, 9, 14, 20 and 27 victories, subject to chain progress and an eight-slot cap. Each refit adds one slot, seven hull, four hold and one knot of speed at full sail. The eight shared systems each have six ranks.
+Inspect the seven ships under **Hulls** at any secure dock. The second chain opens Tier II and the fourth opens Tier III. Pick any ship in an open tier. Switching back is free. Unload first if your cargo exceeds the new hold. A new ship copies the fittings that fit and your station assignments. Each berth then remembers its own equipment, station orders and refits. Early purchases from older campaigns stay yours.
+
+| Tier | Silver | Command | Hull | Slots | Hold | Knots | Why take it |
+|---|---:|---|---:|---:|---:|---:|---|
+| I | Free | Lantern Skiff | 20 | 2 | 12 | 9 | Turn free once a round. Weak-point harpoons hit for 2 more. |
+| I | Free | Reef Cutter | 25 | 3 | 17 | 12 | Shift free once a round, even through a snare. |
+| II | 110 | Whaler | 42 | 4 | 30 | 13 | Harpoons hit for 3 more and shed 6 Wake. |
+| II | 110 | Storm Brig | 38 | 5 | 27 | 15 | Add 1 per broadside lane and a fifth crew member in squalls. |
+| III | 260 | Iron Galleon | 74 | 6 | 40 | 10 | Start with 4 guard each round. |
+| III | 260 | The Far Lantern | 55 | 7 | 48 | 18 | Five crew. Powder makes 10 less Wake, down to 3. |
+| III | 260 | Ancient Ark | 65 | 8 | 42 | 12 | Five crew, a free turn each round and eight fittings from day one. |
+
+- **Refit your favourite.** The table gives base stats. The yard compares your fitted ships. Wins on the same hull unlock refits at 2, 5, 9, 14, 20 and 27 victories, subject to chain progress and an eight-slot cap. Each refit adds one slot, seven hull, four hold and one knot of speed at full sail. The eight shared systems each have six ranks.
 - **Earn equipment.** Each sea offers a prize after the first blockade and another after seven marked patrols. Track bounties for silver and follow three clues in **Legends** to win a unique fitting in each sea. The locker has 40 fittings, including 24 active cards.
 - **Train the landing party.** Your first mate gives one benefit at sea and another on land. Recruit six more to join Bryn and Edda. Each new secure dock and every fourth naval win gives a drill. Split drills between the launch and honing or cutting cards. Keeping one, three and six oaths in a sea raises its banner through three ranks. Choose one banner under **Crew**.
 - **Upgrade the launch.** Company rank comes from outposts and naval victories. The rank carried ashore is limited to one above the launch tier. All six upgrades cost 228 silver and 15 drills together. Party skills unlock at tiers one, three and five. Tier six lets you play and keep an extra hand card. Shield crew reward Guard, Boarding hooks punish parries, and Lamp divers build Glow for weapon skills. Inspect enemies under **Island** and change party at an unsecured beach.
@@ -136,4 +148,4 @@ The simulation writes importable files to the ignored `shots/crew/` directory. U
 | `final-dock.json` | The fully progressed fleet before the trip to the Abyss |
 | `leviathan.json`, `epilogue.json` | The final battle and its aftermath |
 
-Use `npm run sim:fleet -- everwake --overworld` for the shorter route. The `--overworld` option follows map courses one mile at a time and checks the predicted stops. Omit it to compare with the original sailing legs. Add `quiet` to use quiet sailing, `skiff` to keep the original hull, or `all` to include the optional routes. Quiet sailing still allows the crew to use powder in a fight. `--harpoons` forbids powder and enables station training. Use `--stations` to train the watch with mixed ordnance. `--salvage` seeks the six deep fittings. `--party=hooks` or `--party=lamps` changes the preferred landing party. Add `--next-tide` to carry the fleet through a second campaign. The browser checks require Chrome. Pass `-- shots` to a browser check to save screenshots in an existing directory.
+Use `npm run sim:fleet -- everwake --overworld` for the shorter route. The `--overworld` option follows map courses one mile at a time and checks the predicted stops. Omit it to compare with the original sailing legs. Use `--fleet=0,2,4` to try the Skiff, Whaler and Galleon. Each number is the ship’s position in the table, counting from zero. Add `quiet` to use quiet sailing, `skiff` to keep the original hull, or `all` to include the optional routes. Quiet sailing still allows the crew to use powder in a fight. `--harpoons` forbids powder and enables station training. Use `--stations` to train the watch with mixed ordnance. `--salvage` seeks the six deep fittings. `--party=hooks` or `--party=lamps` changes the preferred landing party. Add `--next-tide` to carry the fleet through a second campaign. The browser checks require Chrome. Pass `-- shots` to a browser check to save screenshots in an existing directory.

@@ -2,6 +2,7 @@ import { isHex, isInt, isPlain } from './saveValues.js';
 import { hexEquals } from '../world/hex.js';
 import { port, mooring } from '../world/seaChart.js';
 import { HULLS, PARTS, SYSTEMS, MAX_RANK, capacity, chargeLimit, hullOf, REFIT_WINS } from '../data/shipyard.js';
+import { chainsForHull } from '../data/hulls.js';
 import { diveFits } from './diving.js';
 import { SUNKEN, wrecksRecovered } from '../data/sunkenGear.js';
 import { FOES, maxHull } from './naval.js';
@@ -52,7 +53,7 @@ function battleOK(b,s,w) {
 }
 
 export function fleetFits(s,w,pos) {
-  if (!isPlain(s) || s.version!==1 || !isHex(s.at) || !w.isSailable(s.at)
+  if (!isPlain(s) || ![1,2].includes(s.version) || !isHex(s.at) || !w.isSailable(s.at)
       || typeof s.storm!=='boolean' || typeof s.finished!=='boolean' || typeof (s.quiet??false)!=='boolean') return false;
   if (s.course!=null && (s.shore || !isHex(s.course) || !w.isSailable(s.course))) return false;
   if (s.bow!==undefined && !isInt(s.bow,0,5)) return false;
@@ -101,7 +102,10 @@ export function fleetFits(s,w,pos) {
       if (s.sites.includes(id+'.3') && (!s.sites.includes(id+'.1') || !s.sites.includes(id+'.2'))) return false;
     }
   }
-  if (!s.season && (s.fleet.some(i=>i>s.chains+1 || i===6 && s.chains<6)
+  // A pre-tier captain could already own a Whaler or Galleon one
+  // chain early. Keep the ship and berth, never open its peers early.
+  const early=i=>s.version===1 && (i===2 || i===4) && s.chains===chainsForHull(i)-1;
+  if (!s.season && (s.fleet.some(i=>s.chains<chainsForHull(i) && !early(i))
       || s.parts.some(id=>PARTS[id].sea>s.chains)
       || Object.keys(SYSTEMS).some(k=>s.ranks[k]>s.chains+2))) return false;
   const officer=id=>text(id) && Object.hasOwn(OFFICERS,id);

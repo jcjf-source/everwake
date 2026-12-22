@@ -10,7 +10,7 @@ import { deckSize } from '../systems/deck.js';
 import { fleetOrders, siteOrders, objective, atYard, moored, progressIn, contacts as nearby } from '../systems/fleet.js';
 import { FOES } from '../systems/naval.js';
 import { sailingChart } from '../render/sailingChart.js';
-import { shipwright, paintHulls, yardView } from './shipwright.js';
+import { dockHulls, shipwright, paintHulls, yardView } from './shipwright.js';
 import { shipSystems } from './shipSystems.js';
 import { shipAtBerth } from '../systems/shipyard.js';
 import { legendBook } from './legendBook.js';
@@ -215,7 +215,7 @@ export function fleetPanel(dialog,options,show) {
       case 'log': return journal(menu);
       case 'progress': return tab('log','Back to log')+seaLog(game);
       default: if (!s.shore) return sea(menu);
-        return `<h3>${hullOf(s).name}</h3><p>${hullOf(s).perk} · ${knots(s)} knots</p>
+        return `${dockHulls(s,menu)}
           <div class="fleet-grid">${buttons(menu.filter(o=>['boss','cast','rest'].includes(o.id) || o.id==='refit'&&!o.disabled))}
           ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Upgrade ship')}</div>
           ${lastWatchPanel(s,true)}
@@ -287,7 +287,7 @@ export function fleetPanel(dialog,options,show) {
     pages.querySelector('.coast-lights')?.addEventListener('toggle',e=>{
       if(e.target.open) e.target.scrollIntoView({block:'nearest'});
     });
-    if (looking) paintHulls(pages,s);
+    if (looking || mode==='deck' && yard) paintHulls(pages,s);
     get('.sea-sky').innerHTML=guard?islandSight(guard):foe?lookoutView(foe,look,options.view.threeD):
       looking ? yardView(s,hull,turn,options.view.threeD) : `<small>${s.shore?'In port':shelterName(w,s)??(stormy(s,w)?'Squall':'Fair wind')} · Tide ${s.season+1}</small>
       <h2>${s.shore?portName(s.shore):hullOf(s).name}</h2>`;
@@ -333,7 +333,8 @@ export function fleetPanel(dialog,options,show) {
       hull=Number(d.inspect);
       pages.scrollTop=0;
       show();
-      if (d.cycle) get('[data-cycle="'+d.cycle+'"]').focus({preventScroll:true});
+      if (d.tier) get('[data-tier="'+d.tier+'"]').focus({preventScroll:true});
+      else if (d.cycle) get('[data-cycle="'+d.cycle+'"]').focus({preventScroll:true});
       else get('.yard-heading [data-cycle="1"]').focus({preventScroll:true});
       return true;
     }
@@ -346,7 +347,7 @@ export function fleetPanel(dialog,options,show) {
     if (d.tab) {
       tale=d.tale==null?undefined:Number(d.tale);
       if (d.tab==='lookout') {back=mode;consult();}
-      if (d.tab==='ships') {hull=s.hullId;turn=0;}
+      if (d.tab==='ships') {hull=Number(d.berth??s.hullId);turn=0;}
       mode=d.tab;pick=null;ask='';
       layout.selected=null;
       layout.group='all';
@@ -411,6 +412,10 @@ export function fleetPanel(dialog,options,show) {
     const id=d.order??ask;
     ask='';
     if (!run(id,dest)) return true;
+    if (id.startsWith('hull.')) {
+      hull=s.hullId;
+      pages.scrollTop=0;
+    }
     if (id.startsWith('swap.') || id.startsWith('part.')) {
       layout.selected=null;
       if (id.startsWith('swap.') || layout.group==='market') {

@@ -97,10 +97,10 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     const buttons=[];
     if (!s || moored(g)) {
       const text=s?'Cast off':'Set sail';
-      buttons.push({id:'cast',kind:'cast',text,where:'',label:text+' · Explore by boat'});
+      buttons.push({id:'cast',kind:'cast',text,where:s?'':'Lantern Skiff',label:text+' · '+(s?'Explore by boat':'Lantern Skiff')});
     }
     const text=!s || s.shore==='harbour'?'Shipyard':'Island';
-    buttons.push({id:'orders',kind:'sail',text,where:s?s.bank+' silver':'',label:text+' · Drowned Reach'});
+    buttons.push({id:'orders',kind:'sail',text,where:s?s.bank+' silver':'2 free ships',label:text+' · '+(s?'Drowned Reach':'Choose a free ship')});
     return buttons;
   }
   function go(preview) {

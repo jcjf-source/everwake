@@ -3,7 +3,8 @@
  * to include every outpost, patrol, wreck and spring. Add --overworld
  * to sail the continuous routes used by the map, one mile at a time.
  * --stations trains and uses the crew. --harpoons also bans powder,
- * including gun upgrades and muffled shots. --salvage attempts to lift
+ * including gun upgrades and muffled shots. --fleet=1,3,6 picks one
+ * hull ID in each tier. --salvage attempts to lift
  * and fit a deep strongbox reward from each sea. --rush skips seeking
  * legends and pearls after a late defeat. --samples writes importable
  * saves at key stops, including the opening hand of each captain fight. */
@@ -12,6 +13,7 @@ import { createTurnSystem } from '../../src/core/game.js';
 import { serializeGame, restoreGame } from '../../src/systems/persistence.js';
 import { REGIONS } from '../../src/data/archipelago.js';
 import { hullOf, PARTS } from '../../src/data/shipyard.js';
+import { TIERS, tierOf, tierHulls } from '../../src/data/hulls.js';
 import { watchOf } from '../../src/data/stations.js';
 import { landPath, mooring, port, cleared } from '../../src/world/seaChart.js';
 import { hexDistance, hexEquals } from '../../src/world/hex.js';
@@ -33,6 +35,11 @@ const full=process.argv.includes('all');
 const salvage=process.argv.includes('--salvage');
 const overworld=process.argv.includes('--overworld');
 const harpoons=process.argv.includes('--harpoons');
+const choices=process.argv.find(arg=>arg.startsWith('--fleet='))?.slice(8).split(',').map(Number)
+  ?? (harpoons?[0,2,6]:[1,3,6]);
+if(choices.length!==TIERS.length || TIERS.some((t,i)=>!tierHulls(t.tier).some(h=>h.id===choices[i]))) {
+  throw Error('Choose one ship per tier, for example --fleet=0,2,4');
+}
 const party=process.argv.find(arg=>arg.startsWith('--party='))?.slice(8)??'shields';
 const stations=harpoons || process.argv.includes('--stations');
 const game=startAtHarbour(seed);
@@ -69,9 +76,13 @@ function yard() {
       tryOrder('hone.'+key);
     }
   }
-  // Choose the next affordable hull. Invest in quiet fire first.
-  if (!process.argv.includes('skiff') && s.hullId<6) tryOrder('hull.'+(s.hullId+1));
-  if (process.argv.includes('skiff') || s.bank>280) tryOrder('refit');
+  // Buy one preferred command per tier. Save for the next commission
+  // instead of spending the purse on every alternative at this dock.
+  const tier=TIERS.findLast(t=>t.chains<=s.chains);
+  const starter=process.argv.includes('skiff');
+  if (!starter && tierOf(s.hullId).tier<=tier.tier) tryOrder('hull.'+choices[tier.tier-1]);
+  if (!starter && tierOf(s.hullId).tier<tier.tier) return;
+  if (starter || s.bank>280 || s.chains<=1 && !s.refits[s.hullId] && s.bank>50) tryOrder('refit');
   if (s.bank>100 && full && s.chains<6) tryOrder('bell');
   if (salvage && full) {
     while((s.bell??0)<Math.min(4,s.chains) && can('bell')) command('bell');
@@ -464,6 +475,6 @@ try {
   }
 } finally {
   console.log(JSON.stringify({seed,full,overworld,victories:s.victories,...stats,miles:s.miles,wins:s.kills,sites:s.sites.length,losses:s.losses,
-    contracts:s.contracts,chains:s.chains,bank:s.bank,oaths:s.honours.length,hull:s.hullId,refits:s.refits,
+    contracts:s.contracts,chains:s.chains,bank:s.bank,oaths:s.honours.length,fleet:s.fleet,hull:s.hullId,refits:s.refits,
     launch:s.launch,party:s.party??'shields',drills:drills(s),escorts:s.delivered,carvings:s.carvings,ranks:s.ranks,slots:s.slots,stations:watchOf(s),marks:s.taken.length}));
 }

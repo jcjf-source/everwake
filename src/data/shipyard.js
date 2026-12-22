@@ -1,17 +1,8 @@
 import { LEGENDS } from './legends.js';
 import { SUNKEN } from './sunkenGear.js';
+import { HULLS } from './hulls.js';
 
-/** Hulls are permanent purchases. Fittings can move between owned hulls.
- * Slots are shared by passive parts and active orders. */
-export const HULLS = [
-  { name:'Lantern Skiff', health:20, slots:2, price:0, perk:'A free turn each round' },
-  { name:'Reef Cutter', health:25, slots:3, price:34, perk:'First shift each round is free' },
-  { name:'Whaler', health:31, slots:4, price:76, perk:'Harpoons deal 3 more damage' },
-  { name:'Storm Brig', health:38, slots:5, price:135, perk:'One more crew in a squall' },
-  { name:'Iron Galleon', health:48, slots:6, price:215, perk:'Start each round with 2 guard' },
-  { name:'The Far Lantern', health:55, slots:7, price:320, perk:'A fifth crew member every round' },
-  { name:'Ancient Ark', health:65, slots:8, price:440, perk:'Five crew and a free turn each round' },
-];
+export { HULLS };
 
 export const SYSTEMS = {
   keel: ['Hull', '+3 hull · −1 breaker force', 8],
@@ -33,10 +24,10 @@ export function hullOf(s,i=s.hullId) {
   const h=HULLS[i], grade=gradeOf(s,i);
   return grade?{...h,health:h.health+7*grade,slots:h.slots+grade}:h;
 }
-export const refitCost=s=>25*(1+gradeOf(s))**2+10*s.hullId;
-export const capacity = (s,i=s.hullId) => 12 + 5*i + 4*gradeOf(s,i) + 6*s.ranks.hold;
+export const refitCost=s=>25*(1+gradeOf(s))**2+20*(HULLS[s.hullId].tier-1);
+export const capacity = (s,i=s.hullId) => HULLS[i].hold + 4*gradeOf(s,i) + 6*s.ranks.hold;
 export function knots(s) {
-  const full=9+s.hullId+gradeOf(s)+2*s.ranks.silks;
+  const full=HULLS[s.hullId].knots+gradeOf(s)+2*s.ranks.silks;
   return s.quiet?full*6/10:full;
 }
 // Whole-mile legs for the simulator. Map movement uses the exact speed.
@@ -83,7 +74,10 @@ export const PARTS = Object.fromEntries(parts.map(([id,name,sea,price,cost,uses,
   [id,{id,name,sea,price,cost,uses,text,legend:LEGENDS.find(l=>l.reward===id)?.title}])
   .concat(SUNKEN.map(p=>[p.id,p])));
 export const fitted = (s,id) => !!s.slots?.includes(id);
-export const crewOf = s => 4 + Number(s.hullId >= 5 || (s.hullId === 3 && s.storm));
+export const crewOf = s => {
+  const hull=HULLS[s.hullId];
+  return hull.crew+Number(!!(hull.stormHand && s.storm));
+};
 export const dockPrice = (s,id) => PARTS[id].price;
 export const chargeLimit = (s,id) => PARTS[id].uses+Number(s.etched?.includes(id)??false);
 export const etchCost = id => 12+PARTS[id].sea*8;

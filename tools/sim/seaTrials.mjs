@@ -19,7 +19,7 @@ const ranks=n=>Object.fromEntries(Object.keys(SYSTEMS).map(k=>[k,n]));
 // The changing fleet represents a completed circuit of the available
 // islands. The other crews carry exactly the same equipment to every sea.
 function outfitted(sea) {
-  const hullId=Math.min(5,sea+1)+(sea===6?1:0);
+  const hullId=sea;  // Exercise both starters, both hunters and each flagship.
   const slots=['mist','barb','patch'];
   if (sea>=2) slots.push('lens','salt');
   if (sea>=4) slots.push('ink');

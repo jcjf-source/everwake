@@ -21,8 +21,8 @@ test('comparing a fitted ship uses the actual hold, hull, weather and speed',()=
   const ship=shipAtBerth(s,3);
   const before=structuredClone(s);
   const stats=comparison(s,ship);
-  assert.deepEqual(stats.map(r=>r.value),[50,5,5,27,7.2]);
-  assert.deepEqual(stats.map(r=>r.change),[11,1,2,11,1.2]);
+  assert.deepEqual(stats.map(r=>r.value),[50,5,5,27,9]);
+  assert.deepEqual(stats.map(r=>r.change),[11,1,2,11,3]);
   const panel=shipwright(s,yardOrders(s),3);
   assert.match(panel,/Inherited · 2\/5/);
   assert.match(panel,/Break 2 chains/);
@@ -41,7 +41,7 @@ test('shipwright shows only checked purchases and honours the Ark lock',()=>{
       if(i>0) assert.equal(shipwright(s,menu,i).includes('data-order="hull.'+i+'" disabled'),action.disabled);
     });
   }
-  assert.equal(chainsForHull(6),6);
+  assert.deepEqual(HULLS.map((_,i)=>chainsForHull(i)),[0,0,2,2,4,4,4]);
   s.refits[0]=6;
   assert.equal(refitProgress(s).goal,null);
   assert.ok(!yardOrders(s).some(o=>o.id==='refit'));

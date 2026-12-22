@@ -1,18 +1,18 @@
 import { HULLS, PARTS, hullOf, knots, crewOf, capacity } from '../data/shipyard.js';
+import { TIERS, tierOf, tierHulls } from '../data/hulls.js';
 import { maxHull } from '../systems/naval.js';
 import { shipAtBerth, chainsForHull, refitProgress } from '../systems/shipyard.js';
 import { drawSkiff } from '../render/skiffStage.js';
 import { shipArt } from '../render/voyageArt.js';
 import { drawVisitor } from '../render/navalStage.js';
 
-const names=['First command','Shoal runner','Monster hunter','Squall runner','Line of battle','Long passage','Abyssal flagship'];
 const stories=[
   'Her lantern burned through the night the coast went under. Turn her bow into the marked lane before you fire.',
   'She can cross a reef on a handspan of water. Slip a station clear of red fire and keep your crew at the guns.',
   'Her first catch dragged a mile of chain out of the sound. Bring a second bolt and hunt in silence.',
-  'The rigging sings before the storm arrives. Take the extra hand at the guns or send them below to patch a leak.',
+  'The rigging sings before the storm arrives. Carry the squall into battle to crew both guns and still have a hand to brace.',
   'Old furnace doors line her keel. Let the armour take the first blow while the crew prepares a broadside.',
-  'The watch bill still carries names from before the flood. The extra hand can brace after two volleys.',
+  'The watch bill still carries names from before the flood. The guns speak through silk while the hold fills with plunder.',
   'The wheel turns in time with the eclipse. Her eight sockets were cut to carry the spoils of all six seas.',
 ];
 
@@ -30,6 +30,7 @@ function priceText(s,i,o) {
   if(s.hullId===i) return 'In command';
   if(s.cargo>capacity(s,i)) return 'Unload cargo first';
   if(s.fleet.includes(i)) return 'Take command';
+  if(!HULLS[i].price) return 'Take command · Free starter';
   const need=chainsForHull(i);
   if(s.chains<need) return 'Break '+chainCount(need)+' · '+HULLS[i].price+' silver';
   return o.disabled ? HULLS[i].price+' silver · '+(HULLS[i].price-s.bank)+' short' : 'Buy and command · '+HULLS[i].price+' silver';
@@ -47,21 +48,68 @@ function progress(ship,menu) {
     ${refit?`<button data-order="refit" ${refit.disabled?'disabled':''}>Expand for ${price} silver</button>`:''}</div>`;
 }
 
+const tierPrice=(s,t)=>s.chains<t.chains?'Break '+chainCount(t.chains):t.price?t.price+' silver':'Free';
+const berthLabel=(s,h)=>h.id===s.hullId?'In command':s.fleet.includes(h.id)?'Berthed':h.price?h.price+' silver':'Free starter';
+
+// The first dock is also the starter picker. Cast off always uses the
+// selected boat. Returning captains get a shortcut to newly opened hulls.
+export function dockHulls(s,menu) {
+  const current=tierOf(s.hullId);
+  const open=TIERS.findLast(t=>t.chains<=s.chains);
+  if(!s.miles && !s.season && current.tier===1) {
+    return `<div class="yard-pick">
+      <div class="yard-band"><strong>Choose a starter</strong><span>Tier I · Both free</span></div>
+      <div class="yard-list">${tierHulls(1).map(h=>{
+        const o=menu.find(o=>o.id==='hull.'+h.id);
+        return `<button data-order="${o.id}" aria-pressed="${h.id===s.hullId}" ${o.disabled?'disabled':''}>
+          <canvas width="330" height="202" aria-hidden="true" data-portrait="${h.id}"></canvas>
+          <strong>${h.name}</strong><span>${h.role} · ${h.slots} slots</span>
+          <small>${h.id===s.hullId?'In command':o.disabled?o.hint:'Take command'}</small></button>`;
+      }).join('')}</div>
+      <p aria-live="polite">${hullOf(s).perk}</p>
+    </div>`;
+  }
+  const available=open.tier>current.tier;
+  const id=available?tierHulls(open.tier)[0].id:s.hullId;
+  return `<h3>${hullOf(s).name}</h3><p>${current.label} · ${knots(s)} knots · ${hullOf(s).perk}</p>
+    <button class="yard-shortcut" data-tab="ships" data-berth="${id}">${available?'Inspect '+open.label+' · '+open.price+' silver':'Compare hulls · '+hullOf(s).role}</button>`;
+}
+
+function showTiers(s,i) {
+  return `<div class="yard-tiers" role="group" aria-label="Inspect a tier">${TIERS.map(t=>{
+    const hulls=tierHulls(t.tier);
+    const target=hulls.find(h=>h.id===s.hullId)??hulls[0];
+    return `<button data-inspect="${target.id}" data-tier="${t.tier}" aria-pressed="${HULLS[i].tier===t.tier}">
+      <b>${t.label}</b><small>${tierPrice(s,t)}</small></button>`;
+  }).join('')}</div>`;
+}
+
+function portraits(s,i) {
+  return TIERS.map(t=>`<section class="yard-group">
+    <div class="yard-band"><strong>${t.label} · ${t.name}</strong><span>${tierPrice(s,t)}</span></div>
+    <div class="yard-list">${tierHulls(t.tier).map(h=>`
+      <button data-inspect="${h.id}" aria-pressed="${h.id===i}">
+        <canvas width="330" height="202" aria-hidden="true" data-portrait="${h.id}"></canvas>
+        <strong>${h.name}</strong><span>${h.role}</span><small>${berthLabel(s,h)}</small>
+      </button>`).join('')}</div>
+  </section>`).join('');
+}
+
 /** Clicking a portrait is inspection only. The separate order below the
  * comparison is the only place where a hull can be bought or changed. */
 export function shipwright(s,menu,i) {
   const ship=shipAtBerth(s,i),h=hullOf(ship),active=s.hullId===i,owned=s.fleet.includes(i);
-  const hullOrders=menu.filter(o=>o.id.startsWith('hull.'));
-  const action=hullOrders[i];
+  const action=menu.find(o=>o.id==='hull.'+i);
   const price=priceText(s,i,action);
   const stats=comparison(s,ship).map(({name,value,change})=>
     `<div><dt>${name}</dt><dd>${value}${change?`<small class="${change>0?'gain':'expense'}">${change>0?'+':''}${change}</small>`:''}</dd></div>`).join('');
   const layout=ship.slots.map(id=>PARTS[id].name).join(' · ')||'No fittings';
   const slide=by=>(i+by+HULLS.length)%HULLS.length;
   return `<div class="drydock">
+    ${showTiers(s,i)}
     <div class="yard-heading">
       <button data-inspect="${slide(-1)}" data-cycle="-1" aria-label="Previous ship">‹</button>
-      <div aria-live="polite"><small>${i+1} / ${HULLS.length} · ${names[i]}</small><h3>${h.name}</h3></div>
+      <div aria-live="polite"><small>${tierOf(i).label} · ${h.role}</small><h3>${h.name}</h3></div>
       <button data-inspect="${slide(1)}" data-cycle="1" aria-label="Next ship">›</button>
     </div>
     <div class="hull-perk">${h.perk}</div>
@@ -71,18 +119,14 @@ export function shipwright(s,menu,i) {
       <button class="commission" data-order="${action.id}" ${action.disabled?'disabled':''}>${price}</button>`}
     <p class="yard-fittings"><b>${active?'Aboard':owned?'In this berth':'Inherited'} · ${ship.slots.length}/${h.slots}</b> ${layout}</p>
     <p class="hull-lore">${stories[i]}</p>
-    <div class="sea-title">Inspect a hull</div>
-    <div class="yard-list">${hullOrders.map((o,j)=>`
-      <button data-inspect="${j}" aria-pressed="${j===i}">
-        <canvas width="330" height="202" aria-hidden="true"></canvas>
-        <strong>${o.label}</strong><small>${j===s.hullId?'In command':s.fleet.includes(j)?'Berthed':HULLS[j].price+' silver'}</small>
-      </button>`).join('')}</div>
-    <p>Systems carry over. Each ship keeps its own fittings and refits. A new hull takes your current fittings in slot order.</p>
+    ${portraits(s,i)}
+    <p>Systems carry over. Each ship keeps its fittings, station orders and refits. A new hull takes your current fittings in slot order.</p>
   </div>`;
 }
 
 export function paintHulls(pages,s) {
-  pages.querySelectorAll('.yard-list canvas').forEach((canvas,hullId)=>{
+  pages.querySelectorAll('.yard-list canvas').forEach(canvas=>{
+    const hullId=Number(canvas.dataset.portrait);
     const c=canvas.getContext('2d');
     c.translate(165,180);
     const ship=shipAtBerth(s,hullId);
@@ -97,7 +141,7 @@ export function paintHulls(pages,s) {
 export function yardView(s,i,turn,threeD) {
   const label=i===s.hullId?'In command':s.fleet.includes(i)?'At berth':'Inspection';
   const angles=threeD?[[0,'Starboard'],[.5,'Bow'],[1,'Port']]:[[0,'Starboard'],[1,'Port']];
-  return `<small>${label} · Shipwright</small><h2>${HULLS[i].name}</h2>
+  return `<small>${label} · ${tierOf(i).label}</small><h2>${HULLS[i].name}</h2>
     <div class="yard-turn" role="group" aria-label="Inspect ship">
     ${angles.map(([angle,name])=>`<button data-aspect="${angle}" aria-pressed="${turn===angle}">${name}</button>`).join('')}</div>`;
 }

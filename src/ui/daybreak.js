@@ -2,6 +2,7 @@ import { passageView } from '../render/passageView.js';
 import { hullOf } from '../data/shipyard.js';
 import { createAbyssView } from '../render/abyssView.js';
 import { ANCHOR_NAMES } from '../data/anchors.js';
+import { TIERS } from '../data/hulls.js';
 import { SEAS } from '../data/archipelago.js';
 import { atYard } from '../systems/fleet.js';
 
@@ -23,6 +24,7 @@ export function severed(n) {
 export function daybreak(dialog,{game,quality,motion,exportSave},chain=0) {
   const s=game.ship;
   const cut=chain?severed(chain):null;
+  const tier=cut && TIERS.find(t=>t.chains===chain);
   const set=document.createElement('div');
   set.className='reach-dawn';
   set.innerHTML=`<canvas aria-hidden="true"></canvas>
@@ -34,7 +36,7 @@ export function daybreak(dialog,{game,quality,motion,exportSave},chain=0) {
     <div class="dawn-foot">
       <div class="dawn-story">
         <p>${cut?cut.story:'Three knocks sound beneath the keel.<br>On the drowned stair, a lantern starts to climb.'}</p>
-        <div>${cut?cut.next:hullOf(s).name+' · <span class="dawn-route">'+s.miles.toLocaleString('en-GB')+' nm · '+s.kills+' naval victories · </span>250 silver earned'}</div>
+        <div>${cut?cut.next+(tier?' · '+tier.label+' hulls unlocked':''):hullOf(s).name+' · <span class="dawn-route">'+s.miles.toLocaleString('en-GB')+' nm · '+s.kills+' naval victories · </span>250 silver earned'}</div>
       </div>
       <div class="dawn-actions">
         <span aria-live="polite"></span>

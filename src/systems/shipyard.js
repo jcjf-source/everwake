@@ -1,4 +1,5 @@
 import { hullOf, HULLS, PARTS, SYSTEMS, MAX_RANK, rankLimit, upgradeCost, etchCost, bellCost, gradeOf, REFIT_WINS, refitCost, capacity } from '../data/shipyard.js';
+import { chainsForHull, tierOf } from '../data/hulls.js';
 import { maxHull } from './naval.js';
 import { mooring } from '../world/seaChart.js';
 import { BANNERS, bannerRank } from '../data/banners.js';
@@ -9,7 +10,7 @@ import { REGIONS, SEAS } from '../data/archipelago.js';
 
 export function commission(w) {
   const s = {
-    version:1, at:mooring(w,'harbour'), shore:'harbour', hullId:0, fleet:[0], parts:['oak','barb','mist'],
+    version:2, at:mooring(w,'harbour'), shore:'harbour', hullId:0, fleet:[0], parts:['oak','barb','mist'],
     slots:['oak','mist'], ranks:Object.fromEntries(Object.keys(SYSTEMS).map(id=>[id,0])),
     mate:'bryn', trained:0, priorPorts:0, recruits:[], launch:0,
     bell:0, dive:null, pearls:0, etched:[],
@@ -21,7 +22,7 @@ export function commission(w) {
     miles:0, trip:1, chains:0, taken:[], sites:[], visits:['harbour'], kills:0, victories:0,
     losses:0, raid:null, battle:null, quarry:null, bounty:null, contracts:0, lastWatch:null,
     crossing:0, season:0, finished:false, heading:1, repairs:2, reports:[], course:null, quiet:false,
-    note:'Your first command. Take the skiff east to Gull Rock and break the blockade.',
+    note:'Choose a free ship, then sail east to Gull Rock and break the blockade.',
   };
   s.hull = maxHull(s);
   return s;
@@ -29,7 +30,7 @@ export function commission(w) {
 
 export const berthOrder = (id,label,hint,disabled=false) => ({id,label,hint,disabled:!!disabled});
 
-export const chainsForHull=hullId=>hullId===6 ? 6 : Math.max(0,hullId-1);
+export { chainsForHull };
 
 export function refitProgress(s) {
   const grade=gradeOf(s);
@@ -61,7 +62,7 @@ export function yardOrders(s) {
     const owned = s.fleet.includes(i);
     const locked = s.chains<chainsForHull(i);
     const tooSmall=s.cargo>capacity(s,i);
-    const status = s.hullId===i ? 'In command' : tooSmall ? 'Unload cargo first' : owned ? 'Switch hull' : locked ? 'Break more chains' : h.price+' silver';
+    const status = s.hullId===i ? 'In command' : tooSmall ? 'Unload cargo first' : owned ? 'Switch hull' : locked ? 'Break '+chainsForHull(i)+' chains' : h.price ? h.price+' silver' : 'Free starter';
     order('hull.'+i,h.name,status, s.hullId===i || tooSmall || (!owned && (locked || h.price>s.bank)));
   });
   for (const [id,[name,hint]] of Object.entries(SYSTEMS)) {
@@ -144,7 +145,7 @@ export function refit(s,id) {
     s.hullId=n;
     s.slots=slots;
     berths[n]=null;
-    s.note='Now commanding '+hullOf(s).name+'. Check your fittings before casting off.';
+    s.note=tierOf(n).label+' · Now commanding '+hullOf(s).name+'. Check your fittings before casting off.';
   }
   if (op==='raise') {
     s.bank-=upgradeCost(s,key);

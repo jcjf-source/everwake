@@ -85,7 +85,7 @@ test('refits cost silver, invalid orders do nothing and passage back preserves t
   order(g,'raise.point');
   assert.equal(g.ship.bank,0);
   const copy=structuredClone(g.ship);
-  assert.equal(turns.perform(g,{type:'fleet',id:'hull.1'}).ok,false);
+  assert.equal(turns.perform(g,{type:'fleet',id:'hull.2'}).ok,false);
   assert.deepEqual(g.ship,copy);
   perform(g,{type:'backToPass'});
   assert.equal(g.ship,undefined);

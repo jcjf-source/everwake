@@ -42,6 +42,7 @@ export function guidePages(s,fleet) {
     part('Violet · Falling chain',`Move all three stations clear or brace. The first loud shot adds ${RESONANCE} force to the chain this round. Fog and chain shot only stop red fire.`)+
     part('Under the pillars','The Leviathan dives each time it loses a quarter of its health. Use that pause to repair before ending the round. Aim for the heart in its final stage.'));
   page('yard','Shipyard','Spend the haul',
+    part('Three tiers','Choose a free Lantern Skiff or Reef Cutter at the dock. Break two chains for the Whaler and Storm Brig, four for the three flagships. Buy any unlocked ship under Hulls. Switch for free at a secure dock. Each berth remembers its fittings and station orders.')+
     part('Unload & repair','Bank cargo for silver at a secure dock. Hulls each have a perk. Refit one to gain seven hull and a fitting slot. Systems improve every ship. Hull ranks soften breakers and Bulkheads improve Brace.')+
     part('Fittings','Active cards and passive parts share slots. Hand previews your cards and their effects. The gold row plays a card immediately. Play up to two per round. Charges refill each fight.')+
     part('Station orders','Train a technique under Systems or Crew and assign it to a hull. Tap the underlined order on a working station to preview it. Make one call per round, once per station per fight. This leaves both card plays free.')+

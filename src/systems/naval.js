@@ -1,7 +1,7 @@
 /** One watch at a time. Only issuing an order advances the fight. */
 import { hashInts } from '../core/rng.js';
 
-import { hullOf, PARTS, fitted, crewOf, chargeLimit } from '../data/shipyard.js';
+import { HULLS, hullOf, PARTS, fitted, crewOf, chargeLimit } from '../data/shipyard.js';
 import { prepareIntent, intentOf, strikePower, boundary, submerged, heart } from './navalIntents.js';
 import { colours } from '../data/banners.js';
 import { prowRank, convoyDamage } from '../data/convoys.js';
@@ -39,7 +39,7 @@ function noiseOf(s,id,roll) {
   if (id==='guns' && s.battle?.muffled) return 0;
   const [low,spread]=['chain','echo','relic','station.grape','maul'].includes(id) ? [12,10] : [27,19];
   const base=low+(roll===undefined ? spread-1 : roll%spread);
-  const hush=s.upgrade==='felt'?7:(s.ranks?.felt??0)*2;
+  const hush=s.upgrade==='felt'?7:(s.ranks?.felt??0)*2+(HULLS[s.hullId]?.hush??0);
   const noise=Math.max(3,base+((s.battle?.rough??s.storm)?6:0)-hush-(s.mate==='fenn'?8:0)-2*colours(s,0));
   // The deep no longer answers. Marked patrols still follow the sound.
   return s.finished?Math.min(Math.max(0,99-s.wake),noise):noise;
@@ -75,7 +75,7 @@ function forecast(b, ship, riding=false) {
   if (ship.mate==='venn') b.power=Math.max(1,b.power-1);
   if (fitted(ship,'net')) ship.damage[0] = false;
   b.crew = crewOf(ship)+Number(riding);
-  b.guard = ship.hullId === 4 ? 2 : 0;
+  b.guard = HULLS[ship.hullId].guard??0;
   if (b.round === 1) {
     if (ship.mate==='bryn') b.guard+=3;
     if (ship.mate==='orra') b.crew+=2;
@@ -158,8 +158,8 @@ function equipment(ship) {
 export const braceValue=s=>3+(s.ranks?.struts??0);
 export const repairValue=s=>2+(s.ranks?.pump??0)+(s.mate==='tamsin'?4:0)+colours(s,1);
 export const harpoonDamage=(s,direct)=>(direct?6:3)+Number(s.upgrade==='barb'||fitted(s,'barb'))
-  +(s.ranks?.point??0)+(s.hullId===2?3:0)+(direct&&fitted(s,'lens')?4:0)+(direct&&s.mate==='edda'?3:0);
-export const salvoDamage=(s,overlap,weak)=>(3+(s.ranks?.guns??0)+(s.mate==='asha'?2:0))*overlap+Number(weak);
+  +(s.ranks?.point??0)+(HULLS[s.hullId]?.bolt??0)+(direct?HULLS[s.hullId]?.precision??0:0)+(direct&&fitted(s,'lens')?4:0)+(direct&&s.mate==='edda'?3:0);
+export const salvoDamage=(s,overlap,weak)=>(3+(s.ranks?.guns??0)+(s.mate==='asha'?2:0)+(HULLS[s.hullId]?.salvo??0))*overlap+Number(weak);
 
 // Each order supplies its own live preview to both UI and simulator.
 export function orders(ship) {
@@ -183,8 +183,8 @@ export function orders(ship) {
   const followUp=overlap && b.used.includes('spear') ? 3*prowRank(ship,3) : 0;
   const salvo = strikePower(b,salvoDamage(ship,overlap,Math.abs(b.weak-b.pos)<=1)+followUp);
   const once = id => b.used.includes(id);
-  const move = ship.hullId === 1 && !b.shifted ? 0 : helm ? 2 : 1;
-  const turn = [0,6].includes(ship.hullId) && !b.turned ? 0 : 1;
+  const move = HULLS[ship.hullId]?.shift && !b.shifted ? 0 : helm ? 2 : 1;
+  const turn = HULLS[ship.hullId]?.turn && !b.turned ? 0 : 1;
   const list = [
     ['left', '← Port', move, 'Shift left', b.pos === 1],
     ['turn', 'Come about', turn, 'Swap bow & helm'],
@@ -361,7 +361,10 @@ function resolveOrder(ship,order,noisePreview) {
     }
     if (id === 'turn') b.turned = true;
     if (id.startsWith('fix')) { b.mended = true; b.guard+=2*prowRank(ship,1); }
-    if (id === 'spear' && fitted(ship,'siphon')) ship.wake = Math.max(0,ship.wake-7);
+    if (id === 'spear') {
+      const drain=(HULLS[ship.hullId]?.drain??0)+(fitted(ship,'siphon')?7:0);
+      if (drain) ship.wake=Math.max(0,ship.wake-drain);
+    }
     if (id === 'spear' && ship.mate==='holt') ship.hull=Math.min(maxHull(ship),ship.hull+2);
     if (id === 'spear' && b.intent && lanes(b)[2]===b.weak) b.interrupted=true;
     if (id==='spear' && b.kind==='leviathan' && b.phase===1 && lanes(b)[2]===b.weak) b.pierced=true;
