@@ -312,6 +312,17 @@ async function boot() {
   // `?teach=1` starts as a newcomer (the browser checks), whatever this browser has seen.
   const { createSeen } = await import('./ui/firstTime.js');
   const seen = createSeen(params.get('teach') === '1' ? null : qualityStorage, { all: params.get('all') === '1' });
+  // Live or plain numbers on cards (ui/cardNumbers.js): the switch is on the sanctuary's Wanderer station.
+  const { createCardNumbers } = await import('./ui/cardNumbers.js');
+  const cardNumbers = createCardNumbers(qualityStorage);
+  const numbersButton = document.getElementById('numbers-toggle');
+  const syncNumbers = () => {
+    if (!numbersButton) return;
+    numbersButton.setAttribute('aria-pressed', String(cardNumbers.live));
+    numbersButton.textContent = cardNumbers.live ? 'On' : 'Off';
+  };
+  syncNumbers();
+  numbersButton?.addEventListener('click', () => { cardNumbers.set(!cardNumbers.live); syncNumbers(); });
   // First-time hints (ui/hints.js, ui/hintText.js): one note the first time each thing happens.
   const [{ createHints }, hintText] = await Promise.all([import('./ui/hints.js'), import('./ui/hintText.js')]);
   const hints = createHints({ seen });
@@ -2899,6 +2910,8 @@ async function boot() {
         songPills: songText.battleSongPills(game),
         // What the Attack button is called: the plain attack of the weapon in hand (data/items.js `verb`).
         verb: weaponVerb(player.inventory),
+        // Plain numbers on the cards: your Focus before the fight; null for live ones.
+        plain: cardNumbers.live ? null : battleFlow.focusBefore(game),
         // The weapon in hand, drawn as the card the bar stands on (its picture and name; null bare-handed).
         weapon: equippedIn(player.inventory, 'weapon'),
       } : null),

@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Choose how card numbers are shown
+
+- **Live card numbers**, a new switch at the sanctuary under Wanderer. On (as before), cards and the weapon's buttons show what they would do right now, counting buffs and the enemy's armour and block, so a card can read 0. Off, they show their own damage and block with your gear counted, and stay the same whatever you are fighting.
+- Either way, the enemy you aim at still shows what would get through. The choice is kept on this device.
+
 ### Two of the keeps take a tool to reach
 
 - **One keep stands on an island in a lake, and one in a valley among mountains.** The Raft crosses the first and the Climbing Picks the second. The first keep is still on open ground. The stair asks for two seals, so you need one of the tools to open it, and both to break all three. The land decides which of the two keeps has the lake.
