@@ -1,6 +1,8 @@
 /** Named attacks resolve separately from red gun lanes. A harpoon in
  * the marked weak point breaks the manoeuvre for the rest of this watch.
  * Its position is committed before the helm or enemy moves. */
+import { afterArmour } from './seaThreat.js';
+
 const tactics={
   shell:{name:'Iron facing',desc:'Half powder damage',armour:true},
   dive:{name:'Dive',desc:'Surface guns deal a third',dive:true},
@@ -73,6 +75,7 @@ export function intentOK(b) {
 }
 export function strikePower(b,hit) {
   if (!hit) return hit;
+  hit=afterArmour(b,hit);
   const t=intentOf(b);
   return t?.armour?Math.ceil(hit/2):t?.dive?Math.ceil(hit/3):hit;
 }

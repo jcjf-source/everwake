@@ -19,7 +19,13 @@ export function breakerForecast(ship,b,roll) {
   const lane=b.pos+offset;
   const tide=close?4:ship.wake>=34?2:0;
   const height=5+2*b.rank+tide+Number(storm)*2+(b.boss?3+b.phase:0);
-  return {lane,height};
+  // The pull around a guardian runs the whole width of the channel.
+  // Riding over the crest clears it. Away from the crest, only leftover
+  // guard can absorb the drag. The force locks in before powder is fired.
+  const pull=b.kind==='leviathan'?10+2*b.phase+tide:
+    Math.max(0,Math.ceil((b.rank-1)/2))+(b.rank>=3?b.phase:0);
+  const drag=b.boss?pull+Math.max(0,b.round-10):0;
+  return {lane,height,drag};
 }
 
 export function breakerAt(ship) {
@@ -29,11 +35,14 @@ export function breakerAt(ship) {
   const station=[b.pos-b.facing,b.pos,b.pos+b.facing].indexOf(lane);
   const riding=station===2 && !ship.damage[2];
   const power=Math.max(2,height-(ship.ranks?.keel??0));
-  return {lane,station,riding,power,hit:station<0||riding?0:power};
+  const drag=riding?0:b.breaker.drag??0;
+  return {lane,station,riding,power,hit:station<0||riding?0:power,drag};
 }
 
 export function breakerText(wave) {
   if(!wave) return '';
-  const status=wave.station<0?'Clear':wave.riding?'Bow riding':wave.station===2?'Mend bow or brace':'Meet with bow or brace';
-  return 'Breaker · '+(wave.lane+1)+' · '+wave.power+' force · '+status;
+  const status=wave.station<0?(wave.drag?'Brace for drag':'Clear'):wave.riding?'Ride · +1 crew next · −8 Wake':
+    wave.station===2?'Mend bow or brace':'Meet with bow or brace';
+  const force=wave.power+(wave.drag?' + '+wave.drag+' drag':' force');
+  return 'Breaker '+(wave.lane+1)+' · '+force+' · '+status;
 }

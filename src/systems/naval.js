@@ -6,6 +6,7 @@ import { prepareIntent, intentOf, strikePower, boundary, submerged, heart } from
 import { colours } from '../data/banners.js';
 import { prowRank, convoyDamage } from '../data/convoys.js';
 import { breakerForecast, breakerAt } from './breakers.js';
+import { enemyHull, enemyGunnery, afterArmour, opensArmour } from './seaThreat.js';
 
 export const FOES = {
   reef: { name: 'Reefstalker', hp: 18, attack: 'Fangs', weak: 'Eye', pattern: [1, 2, 3], power: 2 },
@@ -42,7 +43,7 @@ function noiseOf(s,id,roll) {
 export const maxNoise=(s,id)=>powderOrders.includes(id)?noiseOf(s,id):0;
 export const minNoise=(s,id)=>powderOrders.includes(id)?noiseOf(s,id,0):0;
 
-function forecast(b, ship) {
+function forecast(b, ship, riding=false) {
   const foe = FOES[b.kind];
   const roll = hashInts(b.seed, b.round);
   const width = foe.pattern[(b.round - 1) % foe.pattern.length];
@@ -63,7 +64,7 @@ function forecast(b, ship) {
   if (!ship?.ranks) return;
   if (ship.mate==='venn') b.power=Math.max(1,b.power-1);
   if (fitted(ship,'net')) ship.damage[0] = false;
-  b.crew = crewOf(ship);
+  b.crew = crewOf(ship)+Number(riding);
   b.guard = ship.hullId === 4 ? 2 : 0;
   if (b.round === 1) {
     if (ship.mate==='bryn') b.guard+=3;
@@ -81,6 +82,7 @@ function forecast(b, ship) {
   b.startCrew=b.crew;
   b.boarded=0;
   prepareIntent(b,roll);
+  b.shattered=false;
   if (b.rank!=null) b.breaker=breakerForecast(ship,b,roll);
 }
 
@@ -92,8 +94,8 @@ export function engage(kind, seed, rough = false) {
 
 export function engageFleet(ship, kind, seed, rank, boss = false) {
   const b = engage(kind,seed,ship.storm);
-  b.maxHp = b.hp = b.hp + rank*10 + (boss ? 20+rank*6 : 0);
-  b.bonus = Math.floor(rank*.68) + Number(boss);
+  b.maxHp = b.hp = enemyHull(b.hp,rank,boss);
+  b.bonus = enemyGunnery(rank,boss);
   b.rank=rank;
   b.boss = boss;
   b.charges = Object.fromEntries(ship.slots.map(id=>[id,chargeLimit(ship,id)]));
@@ -145,7 +147,8 @@ export function orders(ship) {
   const tip = lanes(b)[2];
   const aligned = Math.abs(tip - b.enemy) <= 1;
   const direct = tip === b.weak;
-  const spear = harpoonDamage(ship,direct)+(direct && heart(b)?12:0);
+  const tipHit=harpoonDamage(ship,direct);
+  const spear=direct?tipHit+(heart(b)?12:0):afterArmour(b,tipHit);
   const overlap=Math.max(0,3-Math.abs(b.pos-b.enemy));
   const followUp=overlap && b.used.includes('spear') ? 3*prowRank(ship,3) : 0;
   const salvo = strikePower(b,salvoDamage(ship,overlap,Math.abs(b.weak-b.pos)<=1)+followUp);
@@ -186,6 +189,7 @@ export function orders(ship) {
     }
   }
   if (ship.ranks) for (const o of menu) {
+    if (!o.disabled && opensArmour(b,o.id)) o.shatters=true;
     if (!o.disabled && maxNoise(ship,o.id)+ship.wake>=100) o.risk=true;
   }
   return menu;
@@ -205,11 +209,12 @@ export function incoming(ship) {
   const flood = Number(ship.damage[1]);
   const intent=intentOf(b);
   const danger=intent?.station>=0 ? intent : null;
-  const loss=harm.reduce((a,b)=>a+b,flood)+(danger?.hit??0);
+  const drag=Math.max(0,(wave?.drag??0)-guard);
+  const loss=harm.reduce((a,b)=>a+b,flood+drag)+(danger?.hit??0);
   const save=loss>=ship.hull && fitted(ship,'ribs') && !b.saved;
   const exposed=b.escortLane!=null && !lanes(b).includes(b.escortLane) && !b.used.includes('signal');
   const escortLoss=exposed?Math.min(ship.convoy.hp,convoyDamage(ship.convoy)):0;
-  return { struck, harm, flood, danger, wave, save, loss:save?ship.hull-1:loss, escortLoss };
+  return { struck, harm, flood, danger, wave, drag, save, loss:save?ship.hull-1:loss, escortLoss };
 }
 
 // Forecast a steering order without playing it. Use the real order for
@@ -237,7 +242,7 @@ export function issue(ship, id) {
     if (b.breach) ship.wake = 45;
     report.outcome = 'escaped';
   } else if (id === 'end') {
-    const { harm, loss, flood, danger, wave, save, escortLoss } = incoming(ship);
+    const { harm, loss, flood, danger, wave, drag, save, escortLoss } = incoming(ship);
     ship.hull -= loss;
     const faults = [];
     if (escortLoss) {
@@ -245,7 +250,11 @@ export function issue(ship, id) {
       faults.push(ship.convoy.hp?'Tender −'+escortLoss:'Tender lost');
     }
     if (save) {b.saved=true;faults.push('Heartwood held');}
-    if (wave?.riding) faults.push('Rode the breaker');
+    if (wave?.riding) {
+      ship.wake=Math.max(0,ship.wake-8);
+      faults.push('Rode the breaker · +1 crew');
+    }
+    if (drag) faults.push('Drag −'+drag);
     harm.forEach((hit, i) => {
       if (hit) {
         ship.damage[i] = true;
@@ -270,7 +279,7 @@ export function issue(ship, id) {
     }
     if (ship.hull > 0 && fitted(ship,'coral')) ship.hull = Math.min(maxHull(ship),ship.hull+2);
     b.round++;
-    forecast(b,ship);
+    forecast(b,ship,wave?.riding);
   } else {
     if (!['left', 'right', 'turn'].includes(id)) b.used.push(id);
     if (id === 'left') b.pos--;
@@ -337,6 +346,10 @@ export function issue(ship, id) {
       if (order.hit) {
         b.hp = Math.max(0, b.hp - order.hit);
         report.text += ' · ' + order.hit + ' damage';
+        if (order.shatters) {
+          b.shattered=true;
+          report.text+=' · Armour broken';
+        }
         if (submerged(b)) {
           b.targets=[];
           b.interrupted=true;

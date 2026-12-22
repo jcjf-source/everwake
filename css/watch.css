@@ -49,6 +49,13 @@
   text-shadow:0 2px 3px #070411,0 2px 8px #070411;
 }
 .foe-pennant h2 span { font:600 .58em var(--font-ui); margin-left:6px; color:#ffd2b9; white-space:nowrap; }
+.foe-pennant .watch-armour { font-size:.53em; color:#c2e7ed; }
+.watch-armour .watch-glyph { width:1.2em; height:1.2em; vertical-align:-.23em; margin-right:2px; }
+.foe-pennant .watch-armour.split { color:#94ecd3; }
+.watch-action strong em {
+  color:#b0ebff; font-size:.76em; letter-spacing:.045em; font-style:normal; text-transform:uppercase;
+  border-left:1px solid #87afbc85; margin-left:.55em; padding-left:.55em;
+}
 .foe-pennant .watch-enemy {
   height:6px; border:1px solid #e1ae758c; border-radius:0;
   outline:none; box-shadow:0 1px 4px #120b1c;
@@ -185,6 +192,7 @@
   #voyage[data-contact] .watch-cost { position:absolute; right:4px; top:6px; width:16px; height:16px; font-size:11px; }
   #voyage[data-contact] .watch-action .short { display:inline; }
   #voyage[data-contact] .watch-action .long { display:none; }
+  #voyage[data-contact] .watch-action strong em { font-size:.72em; letter-spacing:0; margin-left:3px; padding-left:3px; }
   #voyage[data-contact] .sea-cards { gap:4px; }
   #voyage[data-contact] .sea-cards > span { flex-basis:34px; font-size:11px; }
   #voyage[data-contact] .sea-cards button { flex-basis:151px; }

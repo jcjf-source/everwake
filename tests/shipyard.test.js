@@ -120,16 +120,22 @@ test('armour, the two-card limit and guardian transitions all update previews',(
 });
 
 test('every fleet hazard shows the same total loss as end of watch',()=>{
-  for(const kind of Object.keys(FOES)) for(let seed=0;seed<4;seed++) {
-    const s=ready(5,[]);
+  // A heavy crest can sink an unreinforced hull in a single round.
+  // Check lethal forecasts too, then run the full sequence in an Ark.
+  for(const kind of Object.keys(FOES)) for(let seed=0;seed<4;seed++) for(const hullId of [5,6]) {
+    const s=ready(hullId,[]);
+    if (hullId===6) s.ranks.keel=6;
     engageFleet(s,kind,seed,3,true);
     for(let i=0;i<8;i++) {
       s.hull=maxHull(s);
       if (i%2) issue(s,'guard');
       const {loss}=incoming(s);
       const before=s.hull;
-      issue(s,'end');
+      const result=issue(s,'end');
       assert.equal(s.hull,Math.max(0,before-loss),kind+' round '+i);
+      assert.equal(result.outcome==='sunk',loss>=before);
+      if (hullId===6) assert.ok(s.battle);
+      if (!s.battle) break;
     }
   }
 });

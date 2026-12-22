@@ -5,6 +5,7 @@ import { tenderHull } from '../data/convoys.js';
 import { FOES, maxHull, wakeWord, orders, incoming, cardsUsed, minNoise, maxNoise, helmPreview } from '../systems/naval.js';
 import { intentText, phaseName, heart } from '../systems/navalIntents.js';
 import { breakerText } from '../systems/breakers.js';
+import { armourRating } from '../systems/seaThreat.js';
 import { deck } from './navalDeck.js';
 
 const paths={
@@ -48,9 +49,12 @@ function pennant(b,name) {
   const foe=FOES[b.kind];
   const phases=b.boss?(b.kind==='leviathan'?4:3):1;
   const limit=b.maxHp??foe.hp;
+  const rating=armourRating(b);
+  const defence=rating?'<span class="watch-armour '+(b.shattered?'split':'')+'">'+glyph('guard')+
+    (b.shattered?'Broken':'Armour '+rating)+'</span>':'';
   return `<div class="foe-pennant">
     <small>Round ${b.round} · ${b.boss?phaseName(b):foe.attack} · ◆ ${heart(b)?'Heart':foe.weak}</small>
-    <h2>${name} <span>${b.hp} / ${limit}</span></h2>
+    <h2>${name} <span>${b.hp} / ${limit}</span>${defence}</h2>
     ${meter(b.hp,limit,'watch-enemy',phases)}
   </div>`;
 }
@@ -77,9 +81,10 @@ function orderButton(s,o) {
   const classes=[o.risk?'at-risk':'',power?'powder':o.id==='spear'?'quiet':'',helm?'steer':''].join(' ');
   const caption=o.label.replace('← ','').replace(' →','');
   const text=brief[o.id]?'<span class="long">'+caption+'</span><span class="short">'+brief[o.id]+'</span>':o.label;
-  const description=o.label+' · '+o.cost+' crew · '+o.hint+(power?' · Up to '+power+' Wake':'')+(helm?' · '+hint:'');
+  const description=o.label+' · '+o.cost+' crew · '+o.hint+(power?' · Up to '+power+' Wake':'')+
+    (helm?' · '+hint:'')+(o.shatters?' · Break armour this round':'');
   return `<button data-order="${o.id}" ${o.disabled?'disabled':''} class="${classes}" title="${description}" aria-label="${description}">
-    ${glyph(o.id)}<span class="watch-action"><strong>${o.risk?'! ':''}${text}${card?' ×'+o.charges:''}</strong>
+    ${glyph(o.id)}<span class="watch-action"><strong>${o.risk?'! ':''}${text}${card?' ×'+o.charges:''}${o.shatters?'<em>Break</em>':''}</strong>
       <small>${hint}</small></span>
     <b class="watch-cost ${o.cost?'':'free'}">${o.cost||'0'}</b>
   </button>`;

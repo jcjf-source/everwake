@@ -6,7 +6,7 @@ import { startAtHarbour } from '../previewReach.js';
 import { createTurnSystem } from '../../src/core/game.js';
 import { serializeGame, restoreGame } from '../../src/systems/persistence.js';
 import { REGIONS } from '../../src/data/archipelago.js';
-import { hullOf } from '../../src/data/shipyard.js';
+import { hullOf, PARTS } from '../../src/data/shipyard.js';
 import { landPath, mooring, port, cleared } from '../../src/world/seaChart.js';
 import { hexDistance, hexEquals } from '../../src/world/hex.js';
 import { siteOrders, fleetOrders, moored, shipHere } from '../../src/systems/fleet.js';
@@ -25,6 +25,7 @@ import { exportText } from '../../src/systems/saveSlot.js';
 const seed=process.argv[2]??'everwake';
 const full=process.argv.includes('all');
 const overworld=process.argv.includes('--overworld');
+const harpoons=process.argv.includes('--harpoons');
 const game=startAtHarbour(seed);
 const w=game.world;
 const turns=createTurnSystem();
@@ -60,9 +61,12 @@ function yard() {
   if (process.argv.includes('skiff') || s.bank>280) tryOrder('refit');
   if (s.bank>100 && full && s.chains<6) tryOrder('bell');
   if (s.pearls>=8 && s.bank>40) for(const id of s.slots) tryOrder('etch.'+id);
-  const desired=s.chains===6 ?
-    ['mist','ink','sun','lens','siphon','star','salt','coral','barb'] :
-    ['mist','barb','patch','lens','ink','star','sun','salt','coral','net'];
+  const desired=(harpoons?
+    ['mist','lens',s.parts.includes('hook')?'hook':'flare','graft','sun','ink','double','star','barb','patch']:
+    s.chains===6 ?
+    ['mist','ink','sun','lens',s.parts.includes('hook')?'hook':'flare','graft','siphon','star','coral','barb'] :
+    ['mist','hook','lens','ink','graft','patch','star','barb','salt','coral','net'])
+    .filter(id=>s.parts.includes(id) || (!PARTS[id].legend && PARTS[id].sea<=s.chains));
   for (const id of desired.slice(0,hullOf(s).slots)) {
     if (!s.parts.includes(id)) tryOrder('part.'+id);
     if (!s.parts.includes(id) || s.slots.includes(id)) continue;
@@ -73,6 +77,7 @@ function yard() {
     tryOrder('part.'+id);
   }
   for(const key of ['point','struts','hold','guns','felt','silks','keel','pump']) {
+    if (harpoons && (key==='guns' || key==='felt')) continue;
     if (s.chains===6 && s.bank<160 && !s.parts.includes('sun')) break;
     const cap=(key==='point' || key==='struts' ? 2 : 0)+s.chains;
     if (s.ranks[key]<cap && (s.bank>=60 || key==='point' || key==='struts')) tryOrder('raise.'+key);
@@ -83,7 +88,11 @@ function battle() {
   while (s.battle) {
     if (++i>45) throw Error('Stalled against '+s.quarry);
     stats.watches++;
-    const planned=watch(s);
+    const planned=watch(s,harpoons?'quiet':'mixed');
+    if (process.argv.includes('sea-trace') && s.battle.boss) {
+      console.log(s.quarry,s.battle.kind,s.battle.rank,i,s.battle.hp,'vs',s.hull,s.wake,
+        s.slots.join(','),s.mate,planned.join(' '));
+    }
     if (process.argv.includes('boss-trace') && s.quarry==='abyss') {
       console.log('Watch',i,'foe',s.battle.hp,'hull',s.hull,'wake',s.wake,
         'crew',s.battle.crew,s.battle.intent,planned.join(' '));
@@ -195,6 +204,8 @@ function escort(sea) {
     if (attempts>=8) throw Error('Convoy losses in sea '+sea+' · '+s.note);
     arrive(convoyStart(sea));
     if (!s.shore) continue;
+    yard();
+    if (can('mate.edda')) command('mate.edda');
     command('escort.'+sea);
     while (s.convoy) {
       const dest=destination(s.convoy);
@@ -205,11 +216,13 @@ function escort(sea) {
       battle();
       if (s.shore) break;
       command('land');
+      if (can('refit')) command('refit');
     }
     while (can('carve.'+sea)) command('carve.'+sea);
     if (can('prow.'+sea)) command('prow.'+sea);
     checkpoint();
   }
+  if (can('mate.bryn')) command('mate.bryn');
 }
 function patrol(sea,id) {
   for (const m of w.chart.marks.filter(m=>m.sea===sea && m.port===id && m.type!=='guard')) {
@@ -238,6 +251,29 @@ function patrol(sea,id) {
     if (s.shore===id) yard();
   }
 }
+
+// A captain taking the direct route may need to return to the bounties
+// left on the chart. Pay for refits with those contracts after a defeat.
+function reinforce(count) {
+  if (s.shore && can('refit')) command('refit');
+  for(let n=0;n<count;n++) {
+    const hunt=w.chart.marks.filter(m=>m.type==='hunt' && !s.taken.includes(m.id) && m.sea<s.chains);
+    hunt.sort((a,b)=>b.sea-a.sea || hexDistance(s.at,a.at)-hexDistance(s.at,b.at));
+    const mark=hunt[0];
+    if (!mark) break;
+    if (can('bounty.'+mark.id)) command('bounty.'+mark.id);
+    if (sail(mark.at)) {
+      if (can('mark.'+mark.id)) {
+        command('mark.'+mark.id);
+        battle();
+      }
+      arrive('harbour');
+    }
+    if (can('refit')) command('refit');
+    yard();
+  }
+}
+
 function campaign() {
   yard();
   for(const [i,row] of REGIONS.entries()) {
@@ -267,7 +303,9 @@ function campaign() {
     }
     for(let attempt=0;s.chains===i;attempt++) {
       if (attempt>3) throw Error('Could not defeat guardian '+i);
+      if (attempt) reinforce(4);
       arrive(last);
+      if (can('mate.edda')) command('mate.edda');
       command('boss');
       checkpoint();
       if (!attempt) sample('guardian-'+(i+1));
@@ -275,6 +313,7 @@ function campaign() {
     }
     yard();
     if (full && !process.argv.includes('skip-escorts')) escort(i);
+    if (can('mate.bryn')) command('mate.bryn');
     console.log('Chain',s.chains,'broken',JSON.stringify(stats));
   }
   const boss=w.chart.marks.find(m=>m.type==='abyss');
@@ -284,16 +323,10 @@ function campaign() {
     if (i) {
       // Learn from a loss. Run real contracts to buy a refit before
       // challenging the same beast again with a stronger loadout.
-      for(let n=0;n<6;n++) {
-        const mark=w.chart.marks.find(m=>m.type==='hunt' && !s.taken.includes(m.id) && m.sea>=3);
-        if (!mark) break;
-        if(can('bounty.'+mark.id)) command('bounty.'+mark.id);
-        if (sail(mark.at)) arrive('harbour');
-        if (can('refit')) command('refit');
-        yard();
-      }
+      reinforce(6);
       console.log('Return to the abyss after contracts',s.contracts,hullOf(s).name,s.slots.length,'slots');
     }
+    if (harpoons && can('mate.edda')) command('mate.edda');
     if (!sail(boss.at)) continue;
     command('mark.abyss');
     if (i===0) sample('leviathan');
