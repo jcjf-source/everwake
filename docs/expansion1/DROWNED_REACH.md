@@ -4,11 +4,13 @@
 
 **Current branch build · 22 December 2026**
 
-The [campaign playtest guide](PLAYTEST.md) covers the playable rules, benchmark results and save samples on `expansion-1`. The public game still stops at the overlook. The numbered design below retains the original targets for comparison.
+The [campaign playtest guide](PLAYTEST.md) covers the playable rules, benchmark results and save samples for the private build. The public game still stops at the overlook. The numbered design below retains the original targets for comparison.
 
 The local campaign has 42 destinations beyond Lantern Isle. The blood sea extends from the cliff to the final hunt. Two chains tether each pillar. The first two regional guardians hold Salt, the next two hold Storm and the last two hold Bone. Each victory breaks the corresponding cable. The final encounter changes the weather in the eye and reveals the stair.
 
 Fresh private campaigns now use [Four Bells](PLAYTEST.md#what-to-try-in-combat). Your ship’s hull, weapon and deck fitting contribute cards. Choose six more orders at a secure dock, then earn signatures, regional prizes, legendary manoeuvres and guardian relics. Each contact carries its result into the same trip. The expedition deck fights ashore.
+
+The first trip follows six missing keepers. Choose any four outposts on the Shattered Coast to reveal the Sunken Crown. Securing one repair dock lets you [tune one card on each hull](PLAYTEST.md#which-card-to-tune). Three [gold lights](PLAYTEST.md#signals-at-sea) per sea offer optional encounters on the way to the next island.
 
 Both sailing cameras use the same hidden grid. Hexes are visible on foot. Ship growth comes from seven hulls, refits, eight shared systems, six station techniques, 40 fittings, eight first mates, banners and figureheads. A six-tier boarding launch carries the expedition deck and one of three parties to shore. The [upgrade trials](PLAYTEST.md#testing-upgrade-pressure) cover the six regional captains as well as naval opponents.
 

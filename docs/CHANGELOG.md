@@ -5,6 +5,13 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### First voyage on the Shattered Coast
+
+- Follow six missing keepers through the [private campaign](expansion1/PLAYTEST.md#first-playtest). Choose any four outposts to reach the Crown. The first pass at Gull Rock highlights a turn and a possible shot from your own cards.
+- Secure a repair dock to tune one of each ship’s two hull cards. Change your choice for free at a dock. Each hull remembers its tune.
+- Hail 18 lights across the six seas. Hire a guide, add a sailor to the next fight, salvage a workshop or challenge a hidden rival. Answer a region’s three signals to earn a rare card or silver. **Sail & hail** pauses the voyage and keeps your destination.
+- The regular game still ends at the overlook. Use `npm run preview:reach` to play the campaign locally.
+
 ### Four Bells at sea
 
 - In the [private Drowned Reach campaign](expansion1/PLAYTEST.md), deal five manoeuvres and spend crew to turn, fire and repair. Watch the enemy’s course, try a pass for free and commit four bells. The camera can follow the fight down to the waterline.

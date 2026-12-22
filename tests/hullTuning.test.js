@@ -5,7 +5,7 @@ import { createTurnSystem } from '../src/core/game.js';
 import { serializeGame, restoreGame } from '../src/systems/persistence.js';
 import { fleetFits } from '../src/systems/fleetSave.js';
 import { mooring } from '../src/world/seaChart.js';
-import { commands, pick, initial, put } from '../src/bells/cards.js';
+import { commands, pick, initial, put, SHIP, aboard } from '../src/bells/cards.js';
 import { fittedDeck, setupFor, rigOf, validBuild } from '../src/bells/armoury.js';
 import { shipFit } from '../src/bells/shipFit.js';
 import { pack } from '../src/bells/loadouts.js';
@@ -13,7 +13,7 @@ import { HULL_CARDS } from '../src/bells/equipment.js';
 import { canTune, tuningNote } from '../src/bells/tuning.js';
 import { deal } from '../src/bells/deck.js';
 import { example } from '../src/bells/example.js';
-import { resume } from '../src/bells/encounter.js';
+import { makeContact, resume } from '../src/bells/encounter.js';
 import { plot } from '../src/bells/battle.js';
 import { comboTracker } from '../src/bells/combos.js';
 import { deckButton } from '../src/ui/crewOrders.js';
@@ -151,4 +151,57 @@ test('the Cutter chooses between a crew assist on hit and a silenced volley',()=
     assert.equal(gun.cost,id==='crossfire'?1:2);
     assert.equal(gun.noise,id==='reefSkip'?0:27);
   }
+});
+
+test('every tuned card delivers its advertised effect during a real opening pass',()=>{
+  const g=make();
+  secure(g);
+  const mark=g.world.chart.marks.find(m=>m.id==='gulls');
+  const checked=new Set();
+  function run(id,...keys) {
+    checked.add(id);
+    const hullId=HULL_CARDS.find(h=>h.cards.some(c=>c.id===id)).id;
+    const ship={...g.ship,hullId,bells:structuredClone(g.ship.bells),quarry:mark.id};
+    ship.bells.builds[hullId]={...fittedDeck(ship),tuned:id};
+    if(id==='stormPump') ship.damage=[false,true,true];
+    ship.battle=makeContact(ship,mark,123);
+    const {state,rig}=resume(ship);
+    const turn=(keys.length?keys:[id]).reduce((o,key,i)=>put(o,i,SHIP.includes(key)?aboard(key):pick(key)),initial());
+    const tuned=plot(state,turn,rig);
+    const base=plot({...state,fit:{...state.fit,tuned:null}},turn,rig);
+    assert.equal(tuned?.reason,'',id);
+    assert.equal(base?.reason,'',id);
+    const {events,used,next}=tuned;
+    return {events,used,carry:next.carry,extra:tuned.dealt-base.dealt,guard:tuned.guard-base.guard,saved:base.used-used};
+  }
+
+  const tack=run('veilTurn');
+  assert.deepEqual([tack.used,tack.guard],[0,4]);
+  const deadeye=run('bullseye','left','bullseye');
+  assert.deepEqual([deadeye.extra,deadeye.events[1].cmd.half],[3,50]);
+  const cross=run('crossfire','crossfire','iron');
+  assert.deepEqual([cross.extra,cross.saved],[3,1]);
+  const skip=run('reefSkip','reefSkip','grape');
+  assert.deepEqual([skip.guard,skip.events[1].cmd.silent],[4,true]);
+  const tow=run('towline','left','towline','iron');
+  assert.deepEqual([tow.extra,tow.events[2].before],[7,10]);
+  const dive=run('dive');
+  assert.deepEqual([dive.used,dive.guard,dive.events[0].bonus],[0,5,7]);
+  const pump=run('stormPump');
+  assert.deepEqual([pump.used,pump.events[0].fixed],[0,['guns','bow']]);
+  const volley=run('aftershock','roundShot','aftershock');
+  assert.deepEqual([volley.extra,volley.carry.assist],[5,1]);
+  const wall=run('ironWall');
+  assert.deepEqual([wall.used,wall.carry.guard],[0,6]);
+  const teeth=run('ironTeeth');
+  assert.deepEqual([teeth.used,teeth.extra],[1,3]);
+  const veil=run('smokeVeil','smokeVeil','grape','lanternRaid');
+  assert.deepEqual(veil.events.slice(1,3).map(e=>[e.cmd.silent,e.wake]),[[true,0],[true,0]]);
+  const raid=run('lanternRaid');
+  assert.deepEqual([raid.extra,raid.events[0].cmd.range],[4,330]);
+  const signal=run('fleetSignal');
+  assert.deepEqual([signal.events[0].bonus,signal.carry.assist],[6,2]);
+  const march=run('countermarch');
+  assert.deepEqual([march.used,march.carry.guard],[0,10]);
+  assert.deepEqual(checked,new Set(HULL_CARDS.flatMap(h=>h.cards.map(c=>c.id))));
 });
