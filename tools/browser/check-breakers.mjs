@@ -9,12 +9,18 @@ import { serializeGame, parseSave } from '../../src/systems/persistence.js';
 import { mastSight } from '../../src/world/campaign.js';
 import { engageFleet, incoming, lanes } from '../../src/systems/naval.js';
 
-function squall() {
+function squall(lethal=false) {
   const g=startAtHarbour('whitewater');
   const turns=createTurnSystem();
   for(const id of ['commission','cast']) assert.ok(turns.perform(g,{type:'fleet',id}).ok);
   const s=g.ship;
   Object.assign(s,{quarry:'pursuit',wake:78,storm:true,damage:[false,false,true]});
+  if(lethal) {
+    const m=g.world.chart.marks.find(m=>m.type==='hunt' && !m.sea);
+    s.at=g.player.position=m.at;
+    s.hull=3;
+    s.cargo=9;
+  }
   g.memory.observe(g.player.position,mastSight(s));
   for(let i=1;i<100;i++) {
     const b=engageFleet(s,'eel',i,0);
@@ -48,13 +54,13 @@ async function tap(sel,touch=false) {
   await s.tap(p[0],p[1],touch);
   await s.frame();
 }
-async function enter(touch) {
+async function enter(touch,section='.sea-breaker') {
   await s.send('Page.navigate',{url:'about:blank'});
   await s.send('Page.navigate',{url});
   await wait("!!document.querySelector('.hud-button--sail,#app[data-at-sea] [data-helm=deck]') && !document.querySelector('dialog[open]')");
   await s.settleDialog('#start-dialog');
   await tap(await s.ev("!!document.querySelector('.hud-button--sail')")?'.hud-button--sail':'[data-helm=deck]',touch);
-  await wait("!!document.querySelector('#voyage[open].fleet .sea-breaker')");
+  await wait("!!document.querySelector('#voyage[open].fleet "+section+"')");
   await s.settleDialog('#voyage');
 }
 async function read() {
@@ -114,8 +120,35 @@ try {
   const next=await state();
   assert.equal(next.hull,repaired.hull-incoming(repaired).loss);
   assert.equal(next.battle.round,2);
+  const lethal=squall(true);
+  assert.ok(parseSave(JSON.stringify(lethal)).ok);
+  await s.setViewport({...VIEWPORTS[2],w:320,h:640,dpr:1});
+  await s.ev("sessionStorage.setItem('everwake.save',"+JSON.stringify(JSON.stringify(lethal))+")");
+  await enter(true);
+  const wounded=await read();
+  const fatal=incoming(wounded);
+  assert.ok(fatal.loss>=wounded.hull);
+  await tap('[data-order=end]',true);
+  await wait("!!document.querySelector('#voyage .last-watch[open]')");
+  const docked=await state();
+  assert.equal(docked.lastWatch.hull,3);
+  assert.ok(docked.hull>wounded.hull);
+  assert.equal(docked.flotsam.cargo,5);
+  await enter(true,'.last-watch');
+  assert.deepEqual((await state()).lastWatch,docked.lastWatch);
+  assert.ok(await s.ev("document.querySelector('.last-watch').innerText.includes('"+fatal.loss+" damage against 3 hull')"));
+  await s.ev("document.querySelector('.last-watch').scrollIntoView({block:'start'})");
+  assert.ok(await s.ev("document.querySelector('.last-watch').innerText.includes('Mend the broken bow')"));
+  await shot('report');
+  assert.ok(await s.ev("document.querySelector('.fleet-pages').scrollWidth<=innerWidth+1"));
+  await tap('#voyage .last-watch [data-wreck]',true);
+  const cast=await state();
+  assert.equal(cast.shore,null);
+  assert.deepEqual(cast.at,docked.at);
+  assert.ok(await s.ev("document.querySelector('#voyage .sail-leg').getBoundingClientRect().top<innerHeight"));
+  await shot('wreck');
   assert.deepEqual(s.logs.filter(l=>/^(EXC|error|LOG error)/.test(l)),[]);
-  console.log('Squall, forecast, mist, turn, reload, mend, surf and hull loss passed.');
+  console.log('Squall, forecast, mist, turn, reload, mend, surf, hull loss, rescue and wreck route passed.');
 } catch(e) {
   await shot('error');
   throw e;

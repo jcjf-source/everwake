@@ -331,6 +331,12 @@ test('sinking leaves a marked half load to retrieve, with no duplication on part
   assert.equal(g.ship.hullId,hull);
   assert.equal(g.ship.cargo,0);
   assert.equal(g.ship.flotsam.cargo,5);
+  assert.equal(g.ship.lastWatch.cause,'salvo');
+  assert.equal(g.ship.lastWatch.enemy.kind,target.kind);
+  assert.equal(g.ship.lastWatch.cargo,9);
+  const damaged=serializeGame(g);
+  damaged.zones.drownedReach.ship.lastWatch.hits.fire=-1;
+  assert.equal(restoreGame(damaged,{makeWorld:()=>initial.world,inactiveZone:initial.inactiveZone}).ok,false);
   assert.deepEqual(g.ship.flotsam.at,target.at);
   order(g,'cast');
   assert.equal(turns.perform(g,{type:'fleet',id:'recover'}).ok,false);

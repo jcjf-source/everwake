@@ -10,6 +10,7 @@ import { availableMarks, cleared, near, mooring, port, seaPath, nextLeg, unlocke
 import { commission, yardOrders, refit, berthOrder as choice } from './shipyard.js';
 import { engageFleet, FOES, issue, orders, maxHull } from './naval.js';
 import { engagement, readiness } from './seaReadiness.js';
+import { lastWatch } from './lastWatch.js';
 import { startBattle } from './battleFlow.js';
 import { companyOrders, crewCommand } from './company.js';
 import { OFFICERS, officerAt, recruited } from '../data/company.js';
@@ -181,11 +182,13 @@ function resolveSea(game,id) {
   const key=s.quarry;
   const b=s.battle;
   const cargo=s.cargo;
+  const watch=lastWatch(w,s,id);
   const report=issue(s,id);
   s.note=report.text;
   if (!report.outcome) return;
   s.quarry=null;
   if (report.outcome!=='won') {
+    s.lastWatch={...watch,hp:b.hp,sank:report.outcome==='sunk'};
     const wreck=report.outcome==='sunk' && cargo>0;
     if (wreck) s.flotsam={at:{...s.at},cargo:Math.ceil(cargo/2)};
     rescue(game,report.outcome==='sunk' ? 'Your ship foundered.' : 'The pilots carried you home.',id==='dive' && s.hull>0);

@@ -22,6 +22,7 @@ import { locker } from './locker.js';
 import { plan } from './sailing.js';
 import { contactsBook, lookoutPage, lookoutView, lookoutButton, lookoutTurn, studyTarget } from './lookout.js';
 import { stationsButton, stationsPage } from './stations.js';
+import { lastWatchPanel } from './lastWatch.js';
 
 const buttons = (rows) => rows.map(o=>`<button data-order="${o.id}" ${o.disabled?'disabled':''}><strong>${o.label}</strong>
   <small>${o.hint}</small></button>`).join('');
@@ -36,7 +37,7 @@ export function fleetPanel(dialog,options,show) {
   let mode=options.page ?? (s.shore?'deck':'view'), dest=s.shore?null:options.planned??s.course;
   let route=dest&&seaPath(w,s,dest), prompt='', ask='', zoomAfter=!!dest;
   let pick=null, hull=s.hullId, turn=0;
-  let book,look=0,back='deck';
+  let book,look=0,back='deck',tale;
   const sighting=()=>studyTarget(s,route && plan(game,dest,route),s.shore?[]:nearby(w,s));
   function consult() {
     const subject=sighting();
@@ -117,7 +118,7 @@ export function fleetPanel(dialog,options,show) {
       <p>${s.visits.length-1}/42 islands visited · ${s.sites.length}/168 sites cleared · ${s.chains}/6 chains broken · ${count(s.victories,'Leviathan')} slain</p>
       <div class="fleet-grid">${tab('progress','Regional charts')}<button data-export>Export campaign</button>
       ${s.shore==='harbour'?'<button data-trial>Skiff trial</button>':''}${buttons(menu.filter(o=>['tow','season','abandon'].includes(o.id)))}</div>
-      ${timeLog(s)}
+      ${timeLog(s)}${lastWatchPanel(s)}
       <p>${(s.delivered??[]).reduce((a,b)=>a+b,0)}/18 convoys delivered. Visit Pilots at any secure dock to escort a tender.</p>
       <p>Each sea awards a prize for breaking its first blockade and another for defeating seven marked patrols.</p>
       ${s.flotsam?'<p>Salvage · '+s.flotsam.cargo+' cargo is still afloat. Cast off and plot for your wreck. The next cargo wreck will replace it.</p>':''}
@@ -168,7 +169,7 @@ export function fleetPanel(dialog,options,show) {
       case 'island': return land(menu);
       case 'lookout': return lookoutPage(s,book,atYard(game),back);
       case 'ports': return targets();
-      case 'legends': return legendBook(game);
+      case 'legends': return legendBook(game,tale);
       case 'dives': return diveList(game,menu,buttons);
       case 'crew': {
         const rank=renown(s), perks=landingRules(s);
@@ -213,6 +214,7 @@ export function fleetPanel(dialog,options,show) {
         return `<h3>${hullOf(s).name}</h3><p>${hullOf(s).perk} · ${knots(s)} knots</p>
           <div class="fleet-grid">${buttons(menu.filter(o=>['boss','cast','rest'].includes(o.id) || o.id==='refit'&&!o.disabled))}
           ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Upgrade ship')}</div>
+          ${lastWatchPanel(s,true)}
           ${stationsButton(s)}${lookoutButton(s,sighting())}
           ${s.chains?'<p>'+tab('escorts',s.convoy?'Next · '+portName(destination(s.convoy)):'Escort a convoy')+' '+tab('prows','Figureheads')+'</p>':''}
           ${s.prow!=null?'<p><b>'+FIGUREHEADS[s.prow][0]+'</b> · '+FIGUREHEADS[s.prow][1](s.carvings[s.prow])+'</p>':''}
@@ -313,6 +315,7 @@ export function fleetPanel(dialog,options,show) {
       return true;
     }
     if (d.tab) {
+      tale=d.tale==null?undefined:Number(d.tale);
       if (d.tab==='lookout') {back=mode;consult();}
       if (d.tab==='ships') {hull=s.hullId;turn=0;}
       mode=d.tab;pick=null;ask='';
@@ -320,6 +323,7 @@ export function fleetPanel(dialog,options,show) {
       layout.group='all';
       pages.scrollTop=0;
       show();
+      if(tale!=null) pages.querySelector('.legend[open] summary')?.focus();
       return true;
     }
     if (d.slot || d.group || 'clearSlot' in d) {
@@ -341,7 +345,13 @@ export function fleetPanel(dialog,options,show) {
       select(target,true);
       return true;
     }
-    if ('wreck' in d) { select(s.flotsam.at,true);return true; }
+    if ('wreck' in d) {
+      if(s.shore && !run('cast')) return true;
+      map.centre();
+      pages.scrollTop=0;
+      select(s.flotsam.at,true);
+      return true;
+    }
     if (d.dest || d.mark) {
       const target=d.dest ? port(w,d.dest).landing.water : w.chart.marks.find(m=>m.id===d.mark).at;
       select(target,true);
@@ -395,6 +405,7 @@ export function fleetPanel(dialog,options,show) {
     return true;
   }
   return {render,click,close:map.close,reset(){
+    pages.scrollTop=0;
     mode=s.shore?'deck':'view';
     if(s.shore) {dest=route=null;map.centre();}
     else if (dest) route=seaPath(w,s,dest);

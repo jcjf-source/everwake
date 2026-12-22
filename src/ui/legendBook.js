@@ -3,7 +3,7 @@ import { SEAS, portName } from '../data/archipelago.js';
 import { PARTS } from '../data/shipyard.js';
 import { moored } from '../systems/fleet.js';
 
-export function legendBook(game) {
+export function legendBook(game,tale) {
   const {ship:s}=game;
   function lead(id,label) {
     const local=s.shore===id.split('.')[0];
@@ -23,7 +23,7 @@ export function legendBook(game) {
         const what=id.includes('.') ? (kind==='0'?'Search supplies':'Secure dock') : (kind==='3'?'Salvage wreck':'Hunt patrol');
         return lead(id,what+' · '+portName(port));
       }).join('');
-      return `<details class="legend" ${i===Math.min(s.chains,5)&&!done?'open':''}>
+      return `<details class="legend" ${i===(tale??Math.min(s.chains,5))&&!done?'open':''}>
         <summary>${legend.title} · ${done?'Recovered':progress+'/3'}</summary>
         <p>${legend.start}</p><div class="leads">${steps}</div>
         ${done?'<p>'+legend.end+'</p>':revealed(s,i)?lead(mark,'✦ '+legend.target):''}
