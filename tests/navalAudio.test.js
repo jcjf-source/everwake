@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { contactSound, deckSound } from '../src/ui/navalAudio.js';
 import { SOUND_NAMES } from '../src/audio/sfx.js';
+import { reachWeather, ambienceLevels } from '../src/audio/ambience.js';
 
 function record() {
   const cues=[];
@@ -10,6 +11,32 @@ function record() {
     cues.push([name,at,variant]);
   }};
 }
+
+test('weather follows the boat, bell and unchained abyss and leaves the rest of the world alone',()=>{
+  const s={shore:'harbour',wake:0,at:{q:-40,r:20}};
+  assert.equal(reachWeather(s),'coast');
+  s.shore=null;
+  assert.equal(reachWeather(s),'ocean');
+  s.quiet=true;
+  assert.equal(reachWeather(s),'lee');
+  s.wake=70;
+  assert.equal(reachWeather(s),'squall');
+  s.battle={kind:'leviathan'};
+  assert.equal(reachWeather(s),'abyss');
+  s.battle=null;
+  s.dive={};
+  assert.equal(reachWeather(s),'bell');
+  s.dive=null;
+  s.wake=0;
+  s.at={q:12,r:5};
+  assert.equal(reachWeather(s),'abyss');
+  s.finished=true;
+  assert.equal(reachWeather(s),'lee');
+  assert.ok(ambienceLevels('coast',null,{inside:true}).surf<ambienceLevels('coast').surf);
+  assert.ok(ambienceLevels('squall').surf>ambienceLevels('ocean').surf);
+  assert.ok(ambienceLevels('bell').muffle<ambienceLevels('ocean').muffle);
+  assert.equal(ambienceLevels('clear').surf,undefined);
+});
 
 test('the dive and next surface are heard once, even through repeated repaints',()=>{
   const audio=record();

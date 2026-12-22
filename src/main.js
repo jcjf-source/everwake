@@ -172,7 +172,7 @@ async function boot() {
     { countryDef },
     questText,
     gearNews,
-    { createAmbience, thunderDelayMs },
+    { createAmbience, thunderDelayMs, reachWeather },
     { quake, quakeFor, quakeOfFall, rumble, rumbleOf, stormFlash },
     fallArt,
     { weaponVerb, equippedIn, countOf },
@@ -1805,7 +1805,8 @@ async function boot() {
     const menuUp = !!document.getElementById('start-dialog')?.open;
     if (!menuUp && (game.scene?.id === 'stairDescent' || world.harbour)) {
       const below = !world.harbour && (game.scene.landing ?? 0) < 3;
-      ambience.set({ weather: game.ship?.storm && !game.ship.shore?'storm':'coast', inside: below });
+      const watching = document.getElementById('reach-glass')?.open && !game.ship?.finished;
+      ambience.set({ weather: watching?'abyss':reachWeather(game.ship), inside:below, duck:!!(game.battle || game.ship?.battle) });
       // The cliff muffles the surf, while the theme plays through the reveal.
       music.setInside(false);
       return;
@@ -2649,7 +2650,7 @@ async function boot() {
   );
 
   const helm=reachAccess()?.shore?.createHelm?.({
-    current:()=>game,ui,act,travel,showFleet,refresh,centre:centreNewMap,
+    current:()=>game,ui,act,travel,showFleet,refresh,centre:centreNewMap,showAmbience,
     quality:()=>quality.profile,motion,
     say:message=>{readoutText=message;},sound:id=>sfx?.play(id),
     resume:()=>{followHeld=false;guidedWalk=false;},

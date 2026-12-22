@@ -28,7 +28,7 @@ export function watchText(s,bearing) {
 }
 
 /** A view only. Leave a plotted course, cargo and the clock alone. */
-export function createAbyssWatch({app,current,travel,quality,motion,sound}) {
+export function createAbyssWatch({app,current,travel,quality,motion,sound,showAmbience}) {
   const watch=document.createElement('button');
   watch.type='button';
   watch.id='reach-watch';
@@ -76,7 +76,8 @@ export function createAbyssWatch({app,current,travel,quality,motion,sound}) {
     const s=current().ship;
     if (!s || travel.active || s.battle || s.dive || s.shore || dialog.open) return;
     dialog.showModal();
-    sound('arrive');
+    showAmbience?.();
+    sound('seaBell');
     view=createAbyssView(dialog.querySelector('canvas'),quality(),s,motion);
     point(0);
   });
@@ -96,6 +97,7 @@ export function createAbyssWatch({app,current,travel,quality,motion,sound}) {
   });
   dialog.querySelector('[data-return]').addEventListener('click',()=>dialog.close());
   dialog.addEventListener('close',()=>{
+    showAmbience?.();
     view?.dispose();
     view=null;
     restore.hidden=true;

@@ -1,4 +1,5 @@
 import { contactSound, deckSound } from './navalAudio.js';
+import { reachWeather } from '../audio/seaBed.js';
 import { showWatch } from './navalWatch.js';
 import { showStation } from './stations.js';
 import { capacity } from '../data/shipyard.js';
@@ -114,7 +115,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     contact(b);
     dialog.toggleAttribute('data-contact',!!fighting);
     dialog.dataset.phase = options ? b?'battle':s.shore?'dock':'sailing' : s.phase;
-    ambience.set({ weather: s.storm || s.wake >= 70 ? 'storm' : 'coast' });
+    ambience.set({weather:reachWeather(s),duck:!!b});
     const stage = wakeWord(s.wake);
     dialog.dataset.wake = stage;
     get('.sea-stats').innerHTML = `<span class="${s.hull <= 6 ? 'alert' : ''}">Hull <b>${s.hull}/${maxHull(s)}</b></span>
