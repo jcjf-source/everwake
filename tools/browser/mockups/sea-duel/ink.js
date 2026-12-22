@@ -2,6 +2,7 @@ import { bearing, DEG, GATES, makeCourse, RADII, samples, step, TAU } from './co
 import { alternatives, gateEnds } from './layout.js';
 
 const SEA='#73f9e4', GOLD='#ffd987', RED='#ff8067', SALT='#fff6cf', BLACK='#0f0814';
+export { arrow, line, circle, route, silhouette, swath };
 const follow=(c,points)=>{
   c.moveTo(points[0].x,points[0].z);
   for(const {x,z} of points.slice(1)) c.lineTo(x,z);

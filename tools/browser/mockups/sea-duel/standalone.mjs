@@ -15,11 +15,11 @@ export const output=join(root,'shots','Drowned-Reach-Duels.html');
 const read=path=>readFileSync(path,'utf8');
 const embed=(type,data)=>'data:'+type+';base64,'+Buffer.from(data).toString('base64');
 
-export function standalone() {
+export function standalone(source=dir,stylesheet='helm.css') {
   const imports={};
   // This mockup and its rendering dependencies use static relative imports.
   function visit(path) {
-    if(!path.endsWith('.js') || !(path.startsWith(dir+sep) || path.startsWith(src+sep))) {
+    if(!path.endsWith('.js') || !(path.startsWith(dir+sep) || path.startsWith(source+sep) || path.startsWith(src+sep))) {
       throw Error('Unexpected module '+path);
     }
     const key='everwake/'+relative(root,path).split(sep).join('/');
@@ -31,14 +31,14 @@ export function standalone() {
     imports[key]=embed('text/javascript',code);
     return key;
   }
-  const entry=visit(join(dir,'lab.js'));
+  const entry=visit(join(source,'lab.js'));
   const icon=embed('image/svg+xml',readFileSync(join(root,'favicon.svg')));
-  const css=read(join(dir,'helm.css')).replace(/url\(\.\.\/\.\.\/\.\.\/\.\.\/assets\/fonts\/([\w-]+\.woff2)\)/g,
+  const css=read(join(source,stylesheet)).replace(/url\(\.\.\/\.\.\/\.\.\/\.\.\/assets\/fonts\/([\w-]+\.woff2)\)/g,
     (_,font)=>'url('+embed('font/woff2',readFileSync(join(fonts,font)))+')');
   const licences=['OFL-InstrumentSans.txt','OFL-Marcellus.txt'].map(file=>read(join(fonts,file))).join('\n');
-  return read(join(dir,'index.html'))
+  return read(join(source,'index.html'))
     .replace('../../../../favicon.svg',()=>icon)
-    .replace('<link rel="stylesheet" href="helm.css">',()=>'<style>\n'+css+'\n</style>')
+    .replace('<link rel="stylesheet" href="'+stylesheet+'">',()=>'<style>\n'+css+'\n</style>')
     .replace('<script type="module" src="lab.js"></script>',()=>[
       '<script type="text/plain" id="font-licences">'+licences+'</script>',
       '<script type="importmap">'+JSON.stringify({imports})+'</script>',
@@ -47,13 +47,13 @@ export function standalone() {
 }
 
 // One random address on loopback serving just the generated file.
-export function serve() {
+export function serve(file=output) {
   const address='/'+randomBytes(16).toString('hex')+'/';
   const server=createServer((req,res)=>{
     if(req.headers.host!=='127.0.0.1:'+req.socket.localPort || req.url!==address ||
        !['GET','HEAD'].includes(req.method)) return res.writeHead(404).end();
     try {
-      const html=readFileSync(output);
+      const html=readFileSync(file);
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Length':html.length,
         'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'});
       res.end(req.method==='HEAD'?undefined:html);

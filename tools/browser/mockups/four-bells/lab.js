@@ -1,0 +1,272 @@
+import { clamp, lerp } from '../sea-duel/courses.js';
+import { ocean } from '../sea-duel/ocean.js';
+import { chart } from '../sea-duel/chart.js';
+import { soundSwitch } from '../sea-duel/sound.js';
+import { start, plot } from './battle.js';
+import { STEER, steerTo } from './navigation.js';
+import { fittings, initial, hand, patch, pick, put, swap, blank } from './cards.js';
+import { build, get, impacts, movePins, movieState, renderPlan, setCamera } from './hud.js';
+import { sceneOptions } from './water.js';
+import { frameAt, sequence, sounds } from './playback.js';
+import { sheets } from './panels.js';
+import { example } from './example.js';
+import { gestures } from './pointer.js';
+
+build();
+const audio=soundSwitch(get('sound'),sounds);
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const sea=get('sea');
+let canvas=get('water'),view;
+let state=start(),order=initial(),rig=fittings(),focus=0;
+let p,movie=null,instant=null;
+const history=[];
+let last=performance.now(),clock=0,frame=0,notice=0;
+let waterline=false,follow=true;
+let lens={from:0,to:0,start:0};
+function depth(now) {
+  const u=clamp((now-lens.start)/950,0,1);
+  return lerp(lens.from,lens.to,reduced.matches?1:u*u*(3-2*u));
+}
+function redraw() {
+  if(!frame && !document.hidden) frame=requestAnimationFrame(draw);
+}
+function camera(to,manual=false) {
+  if(view.flat) return;
+  if(manual && movie) follow=to;
+  const now=performance.now();
+  waterline=to;
+  lens={from:depth(now),to:Number(to),start:now};
+  setCamera(to,false);
+  redraw();
+}
+function overhead() {
+  const backup=canvas.cloneNode();
+  canvas.replaceWith(backup);
+  canvas=backup;
+  view=chart(canvas,sceneOptions);
+  waterline=false;
+  lens={from:0,to:0,start:0};
+  setCamera(false,true);
+  redraw();
+}
+const gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
+if(gl) {
+  view=ocean(canvas,gl,sceneOptions);
+  canvas.addEventListener('webglcontextlost',overhead,{once:true});
+} else overhead();
+
+function toast(message) {
+  notice=clock+3.3;
+  const a=get('announce');
+  a.textContent=message;
+  a.hidden=false;
+}
+const available=()=>!movie && !state.outcome && !get('dialog').open;
+function plan() {
+  p=state.outcome?history.at(-1):plot(state,order,rig);
+  p.focus=focus;
+  get('movie').hidden=true;
+  renderPlan(p,history,!!state.outcome);
+  redraw();
+}
+
+function assign(next,index) {
+  if(!available()) return;
+  order=next;
+  focus=index;
+  get('announce').hidden=true;
+  plan();
+}
+function face(id,half,drop) {
+  if(!available()) return;
+  const item=pick(id,half);
+  const before=order.slots.findIndex(x=>x?.card===id);
+  if(drop===undefined && before>=0 && order.slots[before].id===item.id) {
+    assign(put(order,before,null),before);
+    return;
+  }
+  const index=drop??(before>=0?before:focus);
+  const next=put(order,index,item);
+  const empty=[1,2,3].map(n=>(index+n)%4).find(i=>!next.slots[i]);
+  assign(next,empty??index);
+}
+function repair(id) {
+  if(!available() || !p.events[3].faults.includes(id)) return;
+  const next=put(order,focus,patch(id));
+  const free=next.slots.indexOf(null);
+  assign(next,free===-1?focus:free);
+}
+function steer(course) {
+  if(available() && order.course!==course) assign({...order,course},focus);
+}
+function demo() {
+  if(!available()) return;
+  const next=example(state,rig);
+  const empty=next.slots.indexOf(null);
+  assign(next,empty<0?2:empty);
+  if(waterline) camera(false);
+  if(state.round===1 && !rig.drill) toast('Try Refit → Veteran gunners to free a sailor for Brace.');
+  else if(state.round>1) toast('A firing angle to start from. Add orders or change the course.');
+}
+
+function reset() {
+  history.length=0;
+  state=start();
+  order=initial();
+  focus=0;
+  closeMovie();
+  camera(false);
+  plan();
+}
+function rewind() {
+  if(movie || !history.length) return;
+  const back=history.pop();
+  ({state,order,rig}=back);
+  focus=back.focus;
+  get('announce').hidden=true;
+  camera(false);
+  plan();
+}
+function closeMovie() {
+  movie=instant=null;
+  get('announce').hidden=true;
+  get('movie').hidden=true;
+  get('reset').disabled=get('guide').disabled=false;
+}
+function finish() {
+  if(!movie) return;
+  const {replay,priorView}=movie;
+  if(!replay) {
+    history.push(p);
+    state=p.next;
+    if(!state.outcome) {order=initial(state.round);focus=0;}
+  }
+  closeMovie();
+  const result=p;
+  plan();
+  if(!state.outcome) camera(priorView);
+  if(!replay && !state.outcome) {
+    toast('Dealt '+result.dealt+' · Took '+result.taken+(result.heal?' · Repaired '+result.heal:'')+
+      (result.damage?' · '+result.damage+' damaged':''));
+  }
+}
+function play(replay=false) {
+  if(movie) return;
+  const pass=replay?history.at(-1):p;
+  if(!pass || pass.reason || !replay && state.outcome) return;
+  p=pass;
+  movie={seq:sequence(p),replay,paused:false,priorView:waterline};
+  instant=frameAt(p,movie.seq,0);
+  get('announce').hidden=true;
+  get('reset').disabled=get('guide').disabled=true;
+  last=performance.now();
+  movieState(p,movie.seq,instant,replay,false);
+  if(reduced.matches && !replay) finish();
+  else if(!waterline && follow) camera(true);
+  redraw();
+}
+function pause() {
+  if(!movie) return;
+  movie.paused=!movie.paused;
+  movieState(p,movie.seq,instant,movie.replay,movie.paused);
+  redraw();
+}
+function draw(now) {
+  frame=0;
+  if(document.hidden) return;
+  const dt=clamp((now-last)/1000,0,.15);
+  last=now;
+  clock+=dt;
+  if(clock>notice) get('announce').hidden=true;
+  if(movie && !movie.paused) {
+    const prev=instant.beat;
+    instant=frameAt(p,movie.seq,prev.elapsed+dt);
+    audio(p,prev,instant.beat);
+    movieState(p,movie.seq,instant,movie.replay,false);
+    if(instant.beat.done) finish();
+  }
+  const phase=movie?'sailing':state.outcome?'over':'plot';
+  const deck=depth(now);
+  const t=instant?.beat.t??(state.outcome?1:0);
+  view.draw({time:reduced.matches?0:clock,p,phase,t,deck,beat:instant?.beat,exchange:instant?.exchange,reduced:reduced.matches});
+  movePins(view,p,phase!=='plot'||deck>.2);
+  impacts(view,p,instant);
+  if(!view.flat && !reduced.matches || movie && !movie.paused || !get('announce').hidden) redraw();
+}
+
+const preview=given=>{
+  const limit=STEER(given);
+  return plot(state,{...order,course:clamp(order.course,-limit,limit)},given);
+};
+const menus=sheets({example:demo,reset,preview,refit:next=>{
+  order=preview(next).order;
+  rig=next;
+  plan();
+  if(p.used===3 && rig.drill && !order.slots[3]) toast('One crew free. Add a fourth order.');
+}});
+get('dock').onclick=()=>menus.refit(p);
+get('guide').onclick=()=>menus.guide(p);
+get('reset').onclick=()=>p.used||history.length?menus.reset():reset();
+get('again').onclick=reset;
+get('high').onclick=()=>camera(false,true);
+get('low').onclick=()=>camera(true,true);
+get('back').onclick=get('endBack').onclick=rewind;
+get('commit').onclick=()=>play();
+get('replay').onclick=get('endReplay').onclick=()=>play(true);
+get('pause').onclick=pause;
+get('skip').onclick=finish;
+get('example').onclick=demo;
+get('clear').onclick=()=>assign({...order,slots:blank()},0);
+get('steer').oninput=e=>steer(+e.target.value);
+get('stations').onclick=e=>{
+  const el=e.target.closest('[data-station]');
+  if(el) repair(el.dataset.station);
+};
+get('hand').onclick=e=>{
+  const el=e.target.closest('[data-card]');
+  if(el) face(el.dataset.card,+el.dataset.face);
+};
+get('bells').onclick=e=>{
+  const del=e.target.closest('[data-remove]'),b=e.target.closest('[data-slot]');
+  if(del) assign(put(order,+del.dataset.remove,null),+del.dataset.remove);
+  else if(b) assign(order,+b.dataset.slot);
+};
+get('pins').onclick=e=>{
+  const el=e.target.closest('[data-bell]');
+  if(el) assign(order,+el.dataset.bell);
+};
+gestures({
+  available,charted:()=>!waterline && depth(performance.now())<.1,
+  steer(x,y){
+    const rect=canvas.getBoundingClientRect();
+    const world=view.unproject(x-rect.left,y-rect.top);
+    if(world) steer(steerTo(p,world));
+  },
+  face,swap:(a,b)=>assign(swap(order,a,b),b),
+});
+document.addEventListener('keydown',e=>{
+  if(get('dialog').open || e.altKey || e.metaKey || e.ctrlKey) return;
+  if(e.key.toLowerCase()==='v') camera(!waterline,true);
+  if(movie) {
+    if(e.key==='Escape') finish();
+    if(e.key===' ') {e.preventDefault();pause();}
+    return;
+  }
+  if(e.key==='?') {e.preventDefault();menus.guide(p);return;}
+  if(!available()) return;
+  if(e.key>='1' && e.key<='5' && e.key.length===1 || e.shiftKey && /^Digit[1-5]$/.test(e.code)) {
+    const index=+(e.code.startsWith('Digit')?e.code.slice(5):e.key)-1;
+    face(hand(state.round)[index],Number(e.shiftKey));
+  }
+  if(e.key==='Delete') assign(put(order,focus,null),focus);
+  if(e.target!==get('steer') && ['ArrowLeft','ArrowRight'].includes(e.key)) {
+    e.preventDefault();
+    const next=(focus+(e.key==='ArrowLeft'?3:1))%4;
+    assign(e.shiftKey?swap(order,focus,next):order,next);
+  }
+});
+document.addEventListener('visibilitychange',()=>{last=performance.now();redraw();});
+reduced.addEventListener('change',redraw);
+new ResizeObserver(redraw).observe(sea);
+plan();
+get('loading').hidden=true;

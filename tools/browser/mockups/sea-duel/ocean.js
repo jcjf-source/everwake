@@ -16,7 +16,7 @@ import { angle, clamp, lerp } from './courses.js';
 
 // A transparent pass over exactly the same moving mesh lets the hulls
 // obscure the lines. Use the corsair's own stern history for its wash.
-function markings(water,enemyWash,small) {
+function markings(water,enemyWash,small,paintCourse) {
   const sheet=document.createElement('canvas');
   const size=sheet.width=sheet.height=small?1152:2048;
   const c=sheet.getContext('2d');
@@ -66,7 +66,7 @@ function markings(water,enemyWash,small) {
     c.resetTransform();
     c.clearRect(0,0,size,size);
     c.setTransform(s,0,0,s,size/2-s*view.x,size/2-s*view.z);
-    drawInk(c,p,running);
+    paintCourse(c,p,running);
     ink.needsUpdate=true;
   }
   return {paint,alpha,ink};
@@ -82,7 +82,7 @@ function resetWash(wash) {
   };
 }
 
-export function ocean(canvas,gl) {
+export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey}={}) {
   const renderer=new T.WebGLRenderer({canvas,context:gl});
   renderer.outputEncoding=T.sRGBEncoding;
   const scene=new T.Scene();
@@ -96,7 +96,7 @@ export function ocean(canvas,gl) {
   const water=createReachWater(sky,{waterQuality:1},{redSea:true,wash:washes[0]});
   // Darker intervening water gives the plans enough contrast.
   water.mesh.material.uniforms.redSea.value=.68;
-  const ink=markings(water,washes[1],low);
+  const ink=markings(water,washes[1],low,paintCourse);
   const storm=createStorm(scene,random,spark,low,uniforms);
   buildAnchors(scene,random,spark,0);
   const light=new T.HemisphereLight(0xffdeb9,0x765a78,.86);
@@ -149,7 +149,7 @@ export function ocean(canvas,gl) {
         // the hulls or abruptly shifting the pillars behind the brig.
         settle=look && previous?.next===p.state && !frame.reduced?
           {look,from:{...offset},time}:null;
-        box=framing(p);
+        box=bounds(p);
         look=null;
       }
       ink.paint(p,box,running);
@@ -157,7 +157,7 @@ export function ocean(canvas,gl) {
       previous=p;
     }
     const sail=p.sail(t),enemy=p.enemy(t);
-    look??=survey(box,w,h);
+    look??=fit(box,w,h);
     offset.x=box.x;
     offset.z=box.z-205;
     let high=look;
@@ -188,12 +188,12 @@ export function ocean(canvas,gl) {
     for(const [i,point] of [sail,enemy].entries()) {
       const course=i?p.enemy:p.sail;
       const dh=angle(course(Math.min(1,t+.035)).h-course(Math.max(0,t-.035)).h);
-      const {hit,sink,recoil}=roll(p,beat,i===1);
+      const {hit,sink,recoil}=roll(frame.exchange??p,beat,i===1);
       const sunk=phase==='over' && (i?p.next.foe:p.next.hp)===0;
       const bank=clamp(dh,-.18,.18)*intensity+recoil;
       boats[i].follow({point,time,pose,offset,thrust,bank,hit,sink:sunk?1:sink,wash:washes[i]});
     }
-    fire(frame,offset);
+    fire(frame.exchange?{...frame,p:frame.exchange}:frame,offset);
     lights(frame,offset,camera);
     water.prepare(renderer,scene,camera);
     renderer.render(scene,camera);

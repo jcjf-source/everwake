@@ -85,7 +85,7 @@ export function mix(ctx) {
   return {play};
 }
 
-export function soundSwitch(button) {
+export function soundSwitch(button,events=cues) {
   const Audio=globalThis.AudioContext??globalThis.webkitAudioContext;
   let ctx,voices;
   button.hidden=!Audio;
@@ -118,6 +118,6 @@ export function soundSwitch(button) {
     else ctx.resume();
   });
   return (p,before,after)=>{
-    if(voices) for(const [name,level] of cues(p,before,after)) voices.play(name,level);
+    if(voices) for(const [name,level] of events(p,before,after)) voices.play(name,level);
   };
 }

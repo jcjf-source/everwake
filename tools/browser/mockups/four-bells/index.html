@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Four Bells · The Drowned Reach</title>
+<link rel="icon" href="../../../../favicon.svg">
+<link rel="stylesheet" href="deck.css">
+</head>
+<body>
+<main id="game" data-phase="plot">
+<header>
+  <div class="identity"><span data-art="seal"></span><div><small>The Drowned Reach</small><h1>Four Bells</h1></div></div>
+  <div class="turn"><span data-art="bell"></span>Turn <b id="round">01</b></div>
+  <div id="view" role="group" aria-label="Camera">
+    <button id="high" aria-pressed="true" title="View from above (V)"><span data-art="over"></span>High</button>
+    <button id="low" aria-pressed="false" title="View from the water (V)"><span data-art="wave"></span>Waterline</button>
+  </div>
+  <nav aria-label="Encounter controls">
+    <button id="dock" title="Refit the brig" aria-label="Refit ship"><span data-art="anvil"></span><span>Refit</span><i id="upgrades" hidden></i></button>
+    <button id="guide" title="How to play  (?)" aria-label="How to play"><span data-art="book"></span><span>Guide</span></button>
+    <button id="sound" aria-label="Sea sounds"></button>
+    <button id="reset" title="Start over" aria-label="Restart encounter" data-art="reset"></button>
+  </nav>
+</header>
+<section id="sea" aria-label="Sailing duel">
+  <canvas id="water" aria-label="Your golden course and the corsair’s red course. Steer with the wheel or rudder below."></canvas>
+  <div id="pins"></div>
+  <div class="ship ally">
+    <span class="crest" data-art="brig"></span>
+    <div class="vitals"><div class="shipname"><h2>Storm Brig</h2><b id="hull"></b></div>
+      <div class="meter" id="playerBar"><i></i><b></b></div>
+      <div class="status" id="wake" title="Loud shots raise Wake. At 100, a breach costs 9 hull."></div>
+    </div>
+  </div>
+  <div class="ship foe">
+    <span class="crest" data-art="raider"></span>
+    <div class="vitals"><div class="shipname"><h2>Red Corsair</h2><b id="foe"></b></div>
+      <div class="meter" id="enemyBar"><i></i><b></b></div>
+      <div class="status" id="enemyOrder"></div>
+    </div>
+  </div>
+  <span id="flat" hidden>Overhead view · WebGL unavailable</span>
+  <div id="splashes" aria-hidden="true"></div>
+  <div id="loading">Raising sail…</div>
+  <div class="rail" id="rail">
+    <div class="helm">
+      <span data-art="wheel"></span><label for="steer"><span>Rudder</span> <output id="angle"></output></label>
+      <input type="range" id="steer" min="-42" max="42" value="-24" aria-label="Rudder, port to starboard">
+      <span id="length"></span>
+    </div>
+    <div class="advice"><p id="hint"></p><p id="announce" role="status" aria-live="polite" hidden></p></div>
+    <div class="history">
+      <button id="example" title="Load an example pass" aria-label="Load example"><span data-art="stars"></span><span>Example</span></button>
+      <button id="clear" title="Clear the four orders" aria-label="Clear orders" data-art="sweep"></button>
+      <button id="back" title="Rewind one pass" aria-label="Rewind one pass" data-art="undo"></button>
+      <button id="replay" title="Replay the last pass" aria-label="Replay last pass" data-art="replay"></button>
+    </div>
+  </div>
+  <div class="end" id="end" hidden>
+    <div class="ending">
+      <small id="resultLine"></small><h2 id="result"></h2><p id="report"></p>
+      <div><button id="again" class="primary">Sail again</button><button id="endBack">Rewind</button><button id="endReplay">Replay</button></div>
+    </div>
+  </div>
+</section>
+<section id="console" aria-label="Captain’s orders">
+  <div class="orders">
+    <div class="crewbox">
+      <div class="people"><strong id="crew"></strong><div id="sailors"></div></div>
+      <div id="stations" aria-label="Station condition"></div>
+    </div>
+    <div id="bells" role="group" aria-label="Four orders"></div>
+    <div class="forecast">
+      <div id="numbers"></div>
+      <button class="primary" id="commit"><span data-art="wheel"></span><span id="sailText">Sail four bells</span></button>
+    </div>
+  </div>
+  <div id="hand" aria-label="Five cards. Choose one half of each card."></div>
+  <div id="movie" hidden>
+    <div class="movie-row">
+      <button id="pause">Pause</button><div id="narration" role="status"></div><button id="skip">Skip</button>
+    </div>
+    <div class="time"><div id="progress"></div></div>
+  </div>
+</section>
+<div id="reader" class="sr" aria-live="polite"></div>
+</main>
+<dialog id="dialog" aria-labelledby="title">
+  <div class="dialog-top"><div><small>The Drowned Reach</small><h2 id="title"></h2></div><button id="close" aria-label="Close" data-art="close"></button></div>
+  <div id="page"></div>
+  <div id="feet"></div>
+</dialog>
+<script type="module" src="lab.js"></script>
+</body>
+</html>

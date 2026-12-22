@@ -98,18 +98,18 @@ function fire(c,p,enemy,age) {
   }
 }
 
-export function chart(canvas) {
+export function chart(canvas,{paintCourse=drawInk,bounds=framing}={}) {
   const c=canvas.getContext('2d');
   let w,h,scale,x,y,state,background;
   const project=(p,rise=0)=>({x:x+p.x*scale,y:y+p.z*scale-rise*scale*.83});
   const unproject=(px,py)=>({x:(px-x)/scale,z:(py-y)/scale});
-  function draw({p,t,beat,phase}) {
+  function draw({p,t,beat,phase,exchange=p}) {
     if(canvas.clientWidth!==w || canvas.clientHeight!==h || p.state!==state) {
       w=canvas.clientWidth;h=canvas.clientHeight;
       const dpr=Math.min(2,devicePixelRatio);
       canvas.width=w*dpr;canvas.height=h*dpr;
       c.setTransform(dpr,0,0,dpr,0,0);
-      const box=framing(p);
+      const box=bounds(p);
       const top=clamp(h*.16,44,86),bottom=clamp(h*.2,53,w<600?108:80);
       scale=Math.max(.1,Math.min(w/(box.width-15),(h-top-bottom)/(box.depth-15)));
       x=w/2-box.x*scale;
@@ -125,15 +125,15 @@ export function chart(canvas) {
     c.save();
     c.translate(x,y);
     c.scale(scale,scale);
-    if(phase!=='over') drawInk(c,p,!!beat);
+    if(phase!=='over') paintCourse(c,p,!!beat);
     for(const foe of [false,true]) {
       if(phase==='over' && (foe?p.next.foe:p.next.hp)===0) continue;
-      const {hit,sink}=roll(p,beat,foe);
+      const {hit,sink}=roll(exchange,beat,foe);
       ship(c,(foe?p.enemy:p.sail)(t),foe,sink,hit);
     }
     if(beat) {
-      if(p.order.weapon!=='brace') fire(c,p,false,beat.shot);
-      if(!p.sunk) fire(c,p,true,beat.salvo);
+      if(exchange.order.weapon!=='brace') fire(c,exchange,false,beat.shot);
+      if(!p.sunk) fire(c,exchange,true,beat.salvo);
     }
     c.restore();
   }
