@@ -9,9 +9,9 @@ import { STEER } from './navigation.js';
 export function example(state,rig) {
   const {hand}=state.deck;
   if(state.round===1 && OPENING.every(k=>hand.includes(k))) {
-    return {course:-24,slots:[pick('pump'),pick('port'),pick('guns'),rig.drill?pick('brace'):null],keep:null};
+    return {course:0,slots:[pick('pump'),pick('port'),pick('guns'),rig.drill?pick('brace'):null],keep:null};
   }
-  let best={...initial(state.round),course:0},score=-Infinity;
+  let best=initial(),score=-Infinity;
   const max=STEER(rig);
   const kit=commands(rig);
   const cards=hand.map(pick);

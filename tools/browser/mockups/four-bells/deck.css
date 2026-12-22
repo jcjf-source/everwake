@@ -47,7 +47,6 @@ nav button{position:relative}
 .pin.bad{color:#ffd2c1;background:#78332e;border-color:#ff8f6d}
 .pin[data-bell="3"]{cursor:grab;width:39px;height:39px;color:#28151a;background:#ffd780;border:2px solid #29141b;box-shadow:0 0 0 1px #ffdc97,0 0 12px #451315}
 .pin[data-bell="3"] svg{width:92%;height:92%}
-.pin[data-bell="3"] span{position:absolute;left:calc(100% + 5px);border:1px solid var(--edge);border-radius:3px;line-height:1.28;background:#26161ccf;color:var(--gilt);padding:1px 3px;font-size:.82rem}
 .pin[data-bell="3"]:active{cursor:grabbing}
 .pin:hover,.pin.drop{filter:brightness(1.21)}
 #splashes strong{position:absolute;display:block;left:0;top:0;font:700 clamp(22px,2.6vw,44px) var(--label);text-shadow:0 0 8px #0e0714,0 3px 3px #220b12}
@@ -82,9 +81,7 @@ nav button{position:relative}
 .advice{color:#ffefd7;font-weight:560;font-size:clamp(.9rem,1.04vw,1.15rem);text-align:center;text-shadow:0 1px 4px #100712,0 1px 10px #100712;max-width:48rem;text-wrap:balance}
 .helm,.history{gap:.42rem;padding:3px 6px;flex:none;min-height:41px;border-radius:5px;border:1px solid var(--rule);background:#130e17de;font-size:.89rem}
 .helm{padding-inline:.76em;gap:.55em;color:#d7c5bd}
-.helm>span svg{color:var(--gilt);width:1.53em;height:1.53em}
 .helm label{width:4rem;line-height:1.13}
-.helm label span{display:block;text-transform:uppercase;letter-spacing:.12em;font-size:.72em;color:#d7b39b}
 #angle{white-space:nowrap;color:var(--gilt);font-weight:640}
 #length{min-width:3.3em;text-align:right}
 #steer{appearance:none;width:clamp(85px,10vw,173px);margin:0 5px;height:26px;background:linear-gradient(to right,#eea360 49.6%,#f9d8a9 49.6% 50.4%,#78d9cb 50.4%) center/100% 3px no-repeat;touch-action:none}
@@ -208,7 +205,6 @@ dialog::backdrop{background:#0a0611b9;backdrop-filter:blur(4px)}
   .remove{height:19px;width:19px}
   .rail{gap:.7rem}
   .history button{padding-inline:.34rem}
-  .helm>span:first-child{display:none}
   .helm{padding-inline:.48rem}
 }
 @media(min-width:761px) and (max-width:945px){
@@ -231,7 +227,6 @@ dialog::backdrop{background:#0a0611b9;backdrop-filter:blur(4px)}
   #commit{font-size:.91rem;padding-inline:.3rem}
   .advice{font-size:.83rem}
   #example>span+span{display:none}
-  #length{display:none}
 }
 @media(min-width:761px) and (max-height:740px){
   header{padding-block:.25rem}
@@ -271,13 +266,11 @@ dialog::backdrop{background:#0a0611b9;backdrop-filter:blur(4px)}
   .crest svg{width:1.48rem;height:1.48rem}
   .pin{height:27px;width:27px;font-size:.75rem}
   .pin[data-bell="3"]{width:32px;height:32px}
-  .pin[data-bell="3"] span{font-size:.66rem}
   .rail{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;gap:.35em .48em;padding:.9em var(--gutter) 6px;background:linear-gradient(transparent,#140e19de 44%,#130f18ef)}
   .advice{grid-column:1/-1;grid-row:1;width:100%;max-width:none;font-size:.84rem;line-height:1.23}
   .helm,.history{gap:.24em;padding:1px 4px;min-height:33px}
   .helm{font-size:.79rem;justify-content:space-between}
   .helm label{width:auto;min-width:3.65em}
-  .helm label span{font-size:.72em}
   #steer{flex:1;width:50px;min-width:44px;height:28px}
   #length{min-width:3em}
   .history button{padding:.28em .44em;font-size:.82rem;min-height:29px}
@@ -333,7 +326,6 @@ dialog::backdrop{background:#0a0611b9;backdrop-filter:blur(4px)}
   .ship{width:45%}
   .shipname h2{font-size:.94rem}
   .crest{display:none}
-  #length{display:none}
   #stations button{font-size:.75rem;min-height:29px;padding:.27em .36em}
   #stations{gap:.24rem}
   .people{gap:.42rem}
@@ -586,4 +578,76 @@ dialog::backdrop{background:#0a0611b9;backdrop-filter:blur(4px)}
 }
 @media(prefers-reduced-motion:reduce){
   .held,.held>.portrait{transition:none}
+}
+
+/* Smaller markers leave the gold course and the ship's bow visible. */
+#pins .pin:not([data-bell="3"]){width:26px;height:26px;font-size:.81rem}
+#pins .pin:not([data-bell="3"]):before{content:"";position:absolute;inset:-4px;border-radius:50%}
+#pins>i{height:1px;background:#ffe5a5e6;box-shadow:0 1px 2px #160d1b}
+@media(max-width:760px),(max-height:560px){
+  #pins .pin:not([data-bell="3"]){width:22px;height:22px;font-size:.73rem}
+}
+
+#arrival{--end:var(--sea);position:absolute;top:0;left:0;display:grid;place-items:center;line-height:1.18;letter-spacing:0;min-width:82px;padding:5px 9px;color:var(--end);background:#101b20ed;border:1px solid var(--end);border-radius:5px;box-shadow:0 0 0 2px #110d14a3,0 3px 12px #0c0618b0;pointer-events:none;will-change:transform}
+#arrival[data-tone=stop]{--end:#ff9b78;background:#30151bec}
+#arrival[data-tone=close]{--end:var(--gilt);background:#321f18f5}
+#arrival[data-tone=guard]{--end:#ddbdff;background:#281a37f2}
+#arrival span{font-size:.66rem;letter-spacing:.1em;font-weight:640;text-transform:uppercase;color:#ffedd4}
+#arrival b{font-size:.98rem}
+@media(max-width:760px),(max-height:560px){
+  #arrival{min-width:68px;padding:4px 6px}
+  #arrival span{font-size:.56rem}
+  #arrival b{font-size:.8rem}
+}
+
+.helm{position:relative;padding-inline:4px;gap:3px}
+.helm button{color:var(--gilt);min-height:32px;font-size:.92rem;padding:.4em .75em}
+#trace{color:var(--sea);border-color:#456f6b;background-color:#11262ae6}
+#trace:hover,#trace[aria-pressed=true]{background:#235052;border-color:var(--sea)}
+#openHelm.turned,#openHelm[aria-expanded=true]{border-color:var(--gilt);background:#462a1d}
+#helmPanel{position:absolute;bottom:calc(100% + 7px);left:0;width:min(305px,92vw);background:linear-gradient(130deg,#2a1c23f7,#161521fa);border:1px solid #a07450;border-radius:6px;box-shadow:0 4px 14px #130910b8;padding:.85em .9em .72em}
+.directions,.fine,#steps{display:flex;align-items:center;gap:.35rem}
+.directions button{flex:1;border:1px solid var(--edge)}
+.directions button[aria-pressed=true]{background:#69402d;border-color:var(--gilt);color:#ffeed3}
+.fine{margin-block:.62em}
+.fine label{color:#e7c9aa}
+.fine #steer{flex:1;min-width:48px}
+.fine #length{display:inline}
+#helmPanel p{font-size:.9em;line-height:1.35;color:#e8dccc}
+.fine label output{display:block}
+#steps{gap:3px}
+#steps button{font-family:var(--serif);color:#dac5af;padding:.4em;min-width:30px}
+#steps button[aria-pressed=true]{background:#ffdb90;color:#25141a}
+.tracing #pins :is(.pin,i){visibility:hidden}
+.tracing #repair,.tracing .advice>:not(#routeLine){display:none}
+.tracing .slot.active .bell{outline:0;box-shadow:none;border-color:#866246}
+.tracing .slot.visiting .bell{border:1px solid var(--sea);box-shadow:0 0 15px #87ebd45e,inset 0 0 0 2px #131619;background:#1c3539;color:#adffea}
+.tracing #routeLine{display:block;color:#befff2}
+#trace:disabled{opacity:.52}
+@media(max-width:945px){
+  .helm button{font-size:.82rem;padding:.42em .59em}
+  #steps button{min-width:24px;padding:.32em}
+}
+@media(max-width:760px){
+  .helm{justify-content:start}
+  .helm button{min-height:29px;padding:.32em .36em;font-size:.82rem}
+  .helm>button{flex:1}
+  #steps button{min-width:23px;padding:.22em}
+  .tracing #trace [data-art]{display:none}
+  .tracing .history #example>span+span{display:none}
+  .tracing .history #example>span:first-child{display:block}
+}
+@media(max-width:389px){
+  .helm button{font-size:.76rem}
+  .helm>button [data-art]{display:none}
+  #steps button{min-width:20px}
+}
+@media(max-height:560px){
+  #helmPanel{padding:.5rem}
+  .fine{margin-block:.2rem}
+  #helmPanel p{display:none}
+}
+
+@media(max-width:760px){
+  .rail:has(#helmPanel:not([hidden])) .advice{visibility:hidden}
 }

@@ -101,12 +101,14 @@ export function lens(aspect,look,p,e,mix,close=0,previous=null) {
   // Across the west bearing, +179° to -179° is a two-degree turn.
   // Unwrap the bearing before blending cameras during a moving pass.
   const raw=yaw-(1.54-.99*narrow);
-  const astern=previous===null?angle(raw):previous+angle(raw-previous);
+  const from=look.yaw??0;
+  const reference=previous??from;
+  const astern=reference+angle(raw-reference);
   const eye=step(p,astern+Math.PI*.5,length);
   const target=bearing(eye,e)+Math.PI*.5;
   const pan=angle(target-astern)*.53;
   const far=look.far*(1-.075*close);
-  const yawAt=mix*astern;
+  const yawAt=lerp(from,astern,mix);
   const d=lerp(far*Math.cos(look.tilt),length,mix);
   return {
     x:lerp(look.x,p.x,mix)-d*Math.sin(yawAt),

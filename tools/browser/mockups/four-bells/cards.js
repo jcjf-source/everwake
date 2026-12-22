@@ -17,8 +17,8 @@ export function fittings(upgraded=false) {
 const job=(name,suit,icon,effect,text,properties)=>({name,suit,icon,effect,text,cost:1,...properties});
 const turn=(name,bend,bonus={})=>{
   const dir=bend<0?'port':'starboard';
-  const move=Math.abs(bend)+'° '+dir;
-  return job(name,'Sail',bend<0?'left':'right',move,'Turn '+move+'.'+(bonus.noise?' Shed '+(-bonus.noise)+' Wake.':''),
+  const move=(Math.abs(bend)<30?'Veer ':'Turn ')+(dir==='port'?'left':'right');
+  return job(name,'Sail',bend<0?'left':'right',move,move+' at this bell.'+(bonus.noise?' Shed '+(-bonus.noise)+' Wake.':''),
     {bend,station:'helm',...bonus});
 };
 
@@ -48,7 +48,7 @@ export function commands(rig) {
 }
 
 export const blank=()=>[null,null,null,null];
-export const initial=(round=1)=>({course:round===1?-24:-20,slots:blank(),keep:null});
+export const initial=()=>({course:0,slots:blank(),keep:null});
 export const pick=key=>({card:key,id:kind(key)});
 export const weapon=()=>({id:'iron'});
 export const patch=station=>({id:'patch',station});

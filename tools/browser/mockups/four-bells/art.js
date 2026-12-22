@@ -19,6 +19,7 @@ const stamps={
   swap:'M3 7h17l-4-4M21 17H4l4 4',
   pause:'M8 4v16M16 4v16',
   play:'M6 3v18L21 12Z',
+  stop:'M5 5h14v14H5z',
 };
 export const art=name=>stamps[name]?
   `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="${stamps[name]}"/></svg>`:icon(name);

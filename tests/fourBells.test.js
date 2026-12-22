@@ -5,6 +5,9 @@ import { blank, fittings, initial, nextOpen, patch, pick, place, put, swap, weap
 import { OPENING, STARTER, SPOILS, deal, endTurn, inHand, recruit, trade, unplayed } from '../tools/browser/mockups/four-bells/deck.js';
 import { example } from '../tools/browser/mockups/four-bells/example.js';
 import { frameAt, sequence, sounds } from '../tools/browser/mockups/four-bells/playback.js';
+import { landing } from '../tools/browser/mockups/four-bells/courseGuide.js';
+import { describeBell, previewTime } from '../tools/browser/mockups/four-bells/rehearsal.js';
+import { bounds, fit } from '../tools/browser/mockups/four-bells/water.js';
 import { locateBells } from '../tools/browser/mockups/four-bells/hud.js';
 import { steerTo } from '../tools/browser/mockups/four-bells/navigation.js';
 import { angle, distance } from '../tools/browser/mockups/sea-duel/courses.js';
@@ -172,13 +175,84 @@ test('a continuous rudder carries both headings into the next pass',()=>{
     }
   }
   assert.equal(steerTo(p,p.sail(1)),-24);
-  const next=plot(p.next,initial(2),standard);
+  const next=plot(p.next,initial(),standard);
   for(const name of ['sail','enemy']) {
     close(distance(p[name](1),next[name](0)),0);
     close(p[name](1).h,next[name](0).h);
   }
   const faster=items=>plot(start({opening:['run']}),order(items),standard).length;
   assert.ok(faster([pick('run')])>faster([null,null,pick('run')]));
+});
+
+test('a new course holds the previous heading until the actual manoeuvre',()=>{
+  const s=start();
+  const drift=plot(s,initial(),standard);
+  const timely=opening([pump,port,guns],0);
+  const late=opening([pump,guns,port],0);
+  assert.equal(drift.turn,0);
+  assert.equal(drift.taken,9);
+  close(distance(drift.sail(.25),timely.sail(.25)),0);
+  close(distance(drift.sail(.5),late.sail(.5)),0);
+  assert.equal(timely.turn,-54);
+  assert.equal(late.turn,-54);
+  assert.deepEqual([timely.dealt,timely.taken],[14,0]);
+  assert.deepEqual([late.dealt,late.taken],[0,9]);
+  assert.deepEqual(example(s,standard),timely.order);
+  const next=plot(timely.next,initial(),standard);
+  close(next.end.h,timely.end.h);
+  close(next.sail(0).h,timely.end.h);
+});
+
+test('the finish badge distinguishes dodging, guard, bow fire, breaches and impossible orders',()=>{
+  assert.deepEqual(landing(opening([pump,port,guns],0)),{tone:'clear',label:'Clear'});
+  assert.equal(landing(opening([pump,port,guns],-24)).label,'Bow −3');
+  assert.equal(landing(opening([pump,guns,port],0)).label,'Salvo −9');
+  assert.equal(landing(opening([brace],0)).label,'Blocked');
+  const breach=plot({...start(),wake:90},order([pump,port,guns],0),standard);
+  assert.equal(landing(breach).label,'−9 hull');
+  assert.equal(landing(opening([guns],0)).label,'Revise');
+});
+
+test('preview reaches the actual four positions, holds the finish and leaves the battle untouched',()=>{
+  const p=opening([pump,port,guns],0);
+  const before=structuredClone({state:p.state,order:p.order,next:p.next});
+  for(const reduced of [true,false]) {
+    let last=0;
+    const stops=new Set();
+    for(let n=0;n<630;n++) {
+      const {t,index}=previewTime(n/100,reduced);
+      assert.ok(t>=last && t<=1);
+      const bell=p.events[index];
+      if(t===bell.t) {
+        stops.add(index);
+        close(distance(p.sail(t),bell.at),0);
+        close(distance(p.enemy(t),bell.target),0);
+      } else assert.ok(!reduced);
+      last=t;
+    }
+    assert.deepEqual([...stops],[0,1,2,3]);
+    assert.ok(previewTime(7,reduced).done);
+  }
+  assert.match(describeBell(p,1),/turn left/);
+  assert.match(describeBell(p,2),/14 damage/);
+  assert.match(describeBell(p,3),/Clear/);
+  assert.deepEqual({state:p.state,order:p.order,next:p.next},before);
+});
+
+test('the bow faces up, helm directions stay on screen and cards never move the camera',()=>{
+  const s=start();
+  const choices=[-42,0,42].map(n=>opening([],n));
+  for(const [w,h] of [[390,421],[1366,380],[844,181]]) {
+    const base=fit(bounds(choices[1]),w,h);
+    for(const p of [...choices,opening([pump,port,guns],0)]) assert.deepEqual(fit(bounds(p),w,h),base);
+    const x=p=>Math.cos(base.yaw)*p.x+Math.sin(base.yaw)*p.z;
+    close(x(s.player),x(choices[1].end));
+    assert.ok(x(choices[0].end)<x(s.player));
+    assert.ok(x(choices[2].end)>x(s.player));
+    const later=opening([pump,port,guns],0).next;
+    const nextView=fit(bounds(plot(later,initial(),standard)),w,h);
+    close(angle(nextView.yaw-later.player.h),Math.PI/2);
+  }
 });
 
 test('a breach happens once, bypasses guard and can sink the brig',()=>{

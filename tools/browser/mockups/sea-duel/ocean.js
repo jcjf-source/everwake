@@ -82,7 +82,7 @@ function resetWash(wash) {
   };
 }
 
-export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey,outfit}={}) {
+export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey,outfit,plotLighting}={}) {
   const renderer=new T.WebGLRenderer({canvas,context:gl});
   renderer.outputEncoding=T.sRGBEncoding;
   const scene=new T.Scene();
@@ -94,6 +94,7 @@ export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey,o
   const spark=halo();
   const washes=[createKeelWash(),createKeelWash()];
   const water=createReachWater(sky,{waterQuality:1},{redSea:true,wash:washes[0]});
+  const lightPlot=plotLighting?.(water.mesh.material.uniforms);
   // Darker intervening water gives the plans enough contrast.
   water.mesh.material.uniforms.redSea.value=.68;
   const ink=markings(water,washes[1],low,paintCourse);
@@ -166,6 +167,7 @@ export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey,o
       const u=frame.reduced?1:clamp((time-settle.time)/.8,0,1);
       const f=u*u*(3-2*u);
       high={...look};
+      if(look.yaw!=null) high.yaw=settle.look.yaw+angle(look.yaw-settle.look.yaw)*f;
       for(const k of ['x','z','far']) high[k]=lerp(settle.look[k],look[k],f);
       for(const k of ['x','z']) offset[k]=lerp(settle.from[k],offset[k],f);
       if(u===1) settle=null;
@@ -178,6 +180,7 @@ export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey,o
     const pose=lens(camera.aspect,high,sail,enemy,deck,intensity,astern);
     astern=deck>0 && deck<1?pose.astern:null;
     pose.x-=offset.x;pose.z-=offset.z;
+    lightPlot?.(pose.angle,deck);
     camera.position.set(pose.x,SEA+pose.y,pose.z);
     camera.rotation.set(-pose.tilt,-pose.angle,0,'YXZ');
     camera.fov=pose.fov;

@@ -1,4 +1,4 @@
-import { clamp, DEG, distance, helm, samples, step } from '../sea-duel/courses.js';
+import { angle, clamp, DEG, distance, helm, samples, step } from '../sea-duel/courses.js';
 import { arrow, circle, line, route, silhouette, swath } from '../sea-duel/ink.js';
 import { outfit } from './stations.js';
 
@@ -24,36 +24,35 @@ export function paintCourse(c,p,running) {
   c.lineJoin=c.lineCap='round';
   if(!running || !p.sunk) swath(c,p.incoming,true);
   route(c,p.enemy,RED,1.9,[5.2,3.2],.93);
-  route(c,p.sail,'#ffa63570',7);
-  route(c,p.sail,GOLD,2.65,[],.85);
+  const preview=p.trial??p;
+  const changed=distance(p.end,preview.end)>1;
+  const tone=changed?SKY:GOLD;
+  route(c,preview.sail,changed?'#3de2c750':'#ffa63570',7);
+  route(c,preview.sail,tone,3.15,[],1.1);
   for(let i=0;i<4;i++) {
     arrow(c,p.enemy((i+.61)/4),RED,5.7);
-    arrow(c,p.sail((i+.57)/4),PAPER,5.8);
+    arrow(c,preview.sail((i+.57)/4),PAPER,6.7);
   }
   if(!running) {
-    const preview=p.trial??p;
     const e=preview.events[preview.focus];
-    const active=e.shot||preview.shots.at(-1)?.shot;
-    const changed=distance(p.end,preview.end)>1;
-    if(changed) {
-      route(c,preview.sail,SKY,2.16,[4,3],.94);
-      arrow(c,preview.end,SKY,9);
-      silhouette(c,preview.end,SKY);
-    }
+    const active=e.shot||(p.tracing?null:preview.shots.at(-1)?.shot);
     for(const ev of preview.events) {
-      circle(c,ev.at,6.5,GOLD,1.35);
+      circle(c,ev.at,5.5,tone,1.65);
       circle(c,ev.target,3.1,RED,1.2);
-      if(ev.shot && ev.shot!==active) bearingLine(c,ev.shot,false);
+      if(!p.tracing && ev.shot && ev.shot!==active) bearingLine(c,ev.shot,false);
     }
-    const tip={...step(p.end,p.end.h,31),h:p.end.h};
-    line(c,p.end,tip,GOLD,1.95);
-    arrow(c,tip,GOLD,7.3);
-    silhouette(c,p.incoming.at,RED);
+    const tip={...step(preview.end,preview.end.h,39),h:preview.end.h};
+    line(c,preview.end,tip,tone,1.95);
+    arrow(c,tip,tone,8);
+    if(p.tracing) {
+      circle(c,e.at,27,SKY,1.75,[4,3]);
+      circle(c,e.target,24,RED,1.2,[4,3]);
+    } else silhouette(c,p.incoming.at,RED);
     if(active) bearingLine(c,active,true);
-    if(!active || distance(e.at,active.at)>12) {
+    if(!p.tracing && (!active || distance(e.at,active.at)>12)) {
       silhouette(c,e.target,RED);
       circle(c,e.target,15,RED,1.32,[3,3]);
-      circle(c,e.at,14,GOLD,1.15,[3,3]);
+      circle(c,e.at,13,tone,1.25,[3,3]);
     }
     if(preview.collision!==null) circle(c,preview.sail(preview.collision),26,RED,3,[4,3]);
   }
@@ -62,34 +61,43 @@ export function paintCourse(c,p,running) {
 
 // Bound the available water once at the beginning of each pass. The
 // camera stays still as the captain edits an order or drags the wheel.
+function rotate({x,z},a) {
+  return {x:x*Math.cos(a)-z*Math.sin(a),z:z*Math.cos(a)+x*Math.sin(a)};
+}
+
 export function bounds(p) {
-  const points=samples(p.enemy,1,12);
+  // Plot in the ship's frame, with the bow pointing up. Keep this
+  // bearing through every edit, even when a card reverses our course.
+  const yaw=angle(p.state.player.h+Math.PI/2);
+  const local=q=>rotate(q,-yaw);
+  const points=samples(p.enemy,1,12).map(local);
   const mast=(list,rise)=>({z:Math.min(...list.map(q=>q.z))-6,rise});
   const masts=[mast(points,44)];
   const own=[];
-  for(let i=-150;i<=150;i+=15) own.push(...samples(helm(p.state.player,i,191),1,4));
-  masts.push(mast(own,49));
+  for(let i=-150;i<=150;i+=15) own.push(...samples(helm(p.state.player,i,191),1,4).map(local));
+  masts.push(mast([local(p.state.player)],49));
   points.push(...own);
   const x=points.map(q=>q.x),z=points.map(q=>q.z);
   const l=Math.min(...x),r=Math.max(...x),t=Math.min(...z),b=Math.max(...z);
-  return {x:(l+r)/2,z:(t+b)/2,width:r-l+81,depth:b-t+71,points,masts};
+  const centre={x:(l+r)/2,z:(t+b)/2};
+  return {...rotate(centre,yaw),yaw,centre,width:r-l+81,depth:b-t+71,points,masts};
 }
 
 // Solve the distance needed to keep the upper mast and the nearest
 // navigable water inside the camera. A low angle gives waves real depth.
 export function fit(box,w,h) {
   const aspect=w/h;
-  const fov=31;
-  const tilt=clamp(1.16/aspect,.46,1.06);
+  const fov=25;
+  const tilt=clamp(.96/aspect,.66,1.09);
   const c=Math.cos(tilt),s=Math.sin(tilt),k=Math.tan(fov*DEG/2);
-  const high=1-2*clamp(56/h,.09,.19);
-  const low=1-2*clamp(54/h,.1,.21);
+  const high=1-2*clamp((w<760?57:27)/h,.055,.195);
+  const low=1-2*clamp((w<760?78:42)/h,.076,.26);
   const edge=k*aspect*(w<600?.88:.93);
   const a=c+s/(k*low),b=s/(k*high)-c;
   const half=(box.depth-71)/2;
-  let z=box.z+(a-b)*half/(a+b);
-  let far=a*(half+box.z-z);
-  for(const point of box.points) far=Math.max(far,(point.z-z)*c+(Math.abs(point.x-box.x)+19)/edge);
+  let z=box.centre.z+(a-b)*half/(a+b);
+  let far=a*(half+box.centre.z-z);
+  for(const point of box.points) far=Math.max(far,(point.z-z)*c+(Math.abs(point.x-box.centre.x)+19)/edge);
   for(const {z:back,rise} of box.masts) {
     const rear=s/(k*.94)-c;
     const short=(z-back)*rear+rise*(s+c/(k*.94))-far;
@@ -97,7 +105,29 @@ export function fit(box,w,h) {
     z-=shift;
     far+=a*shift;
   }
-  return {x:box.x,z,far,fov,tilt};
+  return {...rotate({x:box.centre.x,z},box.yaw),yaw:box.yaw,far,fov,tilt};
 }
 
-export const sceneOptions={bounds,paintCourse,fit,outfit};
+// Keep the two sides of the plotting surface legible through a full
+// turn. Leave the sky and the actual waterline reflections untouched.
+function plotLighting(uniforms) {
+  const sources=[];
+  for(const key of ['sun','stormLight','strikes']) {
+    const copy=source=>{
+      const dest=source.clone();
+      sources.push({source,dest});
+      return dest;
+    };
+    const {value}=uniforms[key];
+    uniforms[key]={value:Array.isArray(value)?value.map(copy):copy(value)};
+  }
+  return (yaw,waterline)=>{
+    const turn=yaw*(1-waterline),c=Math.cos(turn),s=Math.sin(turn);
+    for(const {source,dest} of sources) {
+      const {x,y,z}=source;
+      dest.set(x*c-z*s,y+.16*(1-waterline),z*c+x*s).normalize();
+    }
+  };
+}
+
+export const sceneOptions={bounds,paintCourse,fit,outfit,plotLighting};

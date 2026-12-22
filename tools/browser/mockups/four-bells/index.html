@@ -24,8 +24,8 @@
   </nav>
 </header>
 <section id="sea" aria-label="Sailing duel">
-  <canvas id="water" aria-label="Your golden course and the corsair’s red course. Steer with the wheel or rudder below."></canvas>
-  <div id="pins"></div>
+  <canvas id="water" aria-label="Your golden course and the corsair’s red course. The ship sails forward automatically. Play a turn card or use Steer to change direction."></canvas>
+  <div id="pins"><div id="arrival" aria-hidden="true"><span>IV · Finish</span><b></b></div></div>
   <button id="repair" hidden></button>
   <div class="ship ally">
     <span class="crest" data-art="brig"></span>
@@ -46,11 +46,24 @@
   <div id="loading">Raising sail…</div>
   <div class="rail" id="rail">
     <div class="helm">
-      <span data-art="wheel"></span><label for="steer"><span>Rudder</span> <output id="angle"></output></label>
-      <input type="range" id="steer" min="-42" max="42" value="-24" aria-label="Rudder, port to starboard">
-      <span id="length"></span>
+      <button id="trace" aria-pressed="false" title="Watch both ships sail without spending a turn (P)"><span data-art="play"></span><span id="traceLabel">Preview</span></button>
+      <button id="openHelm" aria-expanded="false" aria-controls="helmPanel" title="Adjust your course"><span data-art="wheel"></span><span id="rudder">Steer</span></button>
+      <div id="steps" role="group" aria-label="Pause on a bell" hidden>
+        <button data-beat="0">I</button><button data-beat="1">II</button><button data-beat="2">III</button><button data-beat="3">IV</button>
+      </div>
+      <section id="helmPanel" aria-label="Steering" hidden>
+        <div class="directions">
+          <button data-course="-1">Left</button><button data-course="0">Centre</button><button data-course="1">Right</button>
+        </div>
+        <div class="fine">
+          <label for="steer">Rudder <output id="angle"></output></label>
+          <input type="range" id="steer" min="-42" max="42" value="0" aria-label="Rudder from left to right">
+          <span id="length"></span>
+        </div>
+        <p>Steering is free for all four bells. Turn cards add a bend at their bell.</p>
+      </section>
     </div>
-    <div class="advice"><p id="hint"></p><p id="announce" role="status" aria-live="polite" hidden></p><p id="inspect" hidden></p><p id="toolHint" hidden></p></div>
+    <div class="advice"><p id="routeLine" role="status" hidden></p><p id="hint"></p><p id="announce" role="status" aria-live="polite" hidden></p><p id="inspect" hidden></p><p id="toolHint" hidden></p></div>
     <div class="history">
       <button id="example" title="Load an example pass" aria-label="Load example"><span data-art="stars"></span><span>Example</span></button>
       <button id="clear" title="Clear the four orders" aria-label="Clear orders" data-art="sweep"></button>

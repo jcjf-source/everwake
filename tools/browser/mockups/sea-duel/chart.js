@@ -100,9 +100,15 @@ function fire(c,p,enemy,age) {
 
 export function chart(canvas,{paintCourse=drawInk,bounds=framing}={}) {
   const c=canvas.getContext('2d');
-  let w,h,scale,x,y,state,background;
-  const project=(p,rise=0)=>({x:x+p.x*scale,y:y+p.z*scale-rise*scale*.83});
-  const unproject=(px,py)=>({x:(px-x)/scale,z:(py-y)/scale});
+  let w,h,scale,x,y,state,background,yaw,cos,sin;
+  const project=(p,rise=0)=>({
+    x:x+(p.x*cos+p.z*sin)*scale,
+    y:y+(p.z*cos-p.x*sin-rise*.83)*scale,
+  });
+  const unproject=(px,py)=>({
+    x:((px-x)*cos-(py-y)*sin)/scale,
+    z:((py-y)*cos+(px-x)*sin)/scale,
+  });
   function draw({p,t,beat,phase,exchange=p}) {
     if(canvas.clientWidth!==w || canvas.clientHeight!==h || p.state!==state) {
       w=canvas.clientWidth;h=canvas.clientHeight;
@@ -112,8 +118,10 @@ export function chart(canvas,{paintCourse=drawInk,bounds=framing}={}) {
       const box=bounds(p);
       const top=clamp(h*.16,44,86),bottom=clamp(h*.2,53,w<600?108:80);
       scale=Math.max(.1,Math.min(w/(box.width-15),(h-top-bottom)/(box.depth-15)));
-      x=w/2-box.x*scale;
-      y=top+(h-top-bottom)/2-box.z*scale;
+      yaw=box.yaw??0;
+      cos=Math.cos(yaw);sin=Math.sin(yaw);
+      x=w/2-(box.x*cos+box.z*sin)*scale;
+      y=top+(h-top-bottom)/2-(box.z*cos-box.x*sin)*scale;
       state=p.state;
       background=document.createElement('canvas');
       background.width=canvas.width;background.height=canvas.height;
@@ -125,6 +133,7 @@ export function chart(canvas,{paintCourse=drawInk,bounds=framing}={}) {
     c.save();
     c.translate(x,y);
     c.scale(scale,scale);
+    c.rotate(-yaw);
     if(phase!=='over') paintCourse(c,p,!!beat);
     for(const foe of [false,true]) {
       if(phase==='over' && (foe?p.next.foe:p.next.hp)===0) continue;

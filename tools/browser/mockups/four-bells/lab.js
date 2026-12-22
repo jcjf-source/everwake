@@ -12,9 +12,11 @@ import { sceneOptions } from './water.js';
 import { frameAt, sequence, sounds } from './playback.js';
 import { sheets } from './panels.js';
 import { example } from './example.js';
+import { rehearsal } from './rehearsal.js';
 import { gestures } from './pointer.js';
 
 build();
+const trace=rehearsal(get,redraw);
 const audio=soundSwitch(get('sound'),sounds);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const sea=get('sea');
@@ -67,6 +69,7 @@ function toast(message) {
 }
 const available=()=>!movie && !state.outcome && !get('dialog').open;
 function plan() {
+  trace.stop();
   clearPeek();
   p=state.outcome?history.at(-1):plot(state,order,rig);
   p.focus=focus;
@@ -144,6 +147,7 @@ function peek(button,delay,drop) {
   if(!button || !available()) return;
   const show=()=>{
     if(!available() || !button.isConnected) return;
+    trace.stop();
     const card=button.dataset.card;
     if(card && !inHand(state.deck,order).includes(card)) return;
     if(card && drop===undefined) lift(button);
@@ -154,7 +158,8 @@ function peek(button,delay,drop) {
     const trial=plot(state,next.order,rig);
     if(!trial) return;
     trial.focus=index;
-    previewPlan={...p,trial};
+    // Drag targets must stay under the pointer until a card is dropped.
+    previewPlan=drop===undefined?{...p,trial}:p;
     compare(trial);
     redraw();
   };
@@ -224,7 +229,7 @@ function finish() {
   if(!replay) {
     history.push(p);
     state=p.next;
-    if(!state.outcome) {order=initial(state.round);focus=0;}
+    if(!state.outcome) {order=initial();focus=0;}
   }
   closeMovie();
   const result=p;
@@ -239,6 +244,8 @@ function finish() {
 function play(replay=false) {
   if(movie) return;
   clearPeek();
+  trace.stop();
+  helmMenu(false);
   const pass=replay?history.at(-1):p;
   if(!pass || pass.reason || !replay && state.outcome) return;
   mode='';
@@ -276,11 +283,13 @@ function draw(now) {
   }
   const phase=movie?'sailing':state.outcome?'over':'plot';
   const deck=depth(now);
-  const t=instant?.beat.t??(state.outcome?1:0);
-  view.draw({time:reduced.matches?0:clock,p:previewPlan??p,phase,t,deck,beat:instant?.beat,exchange:instant?.exchange,reduced:reduced.matches});
-  movePins(view,p,phase!=='plot'||deck>.2);
+  const path=trace.advance(dt,reduced.matches);
+  const t=instant?.beat.t??path?.t??(state.outcome?1:0);
+  const shown=path?.p??previewPlan??p;
+  view.draw({time:reduced.matches?0:clock,p:shown,phase,t,deck,beat:instant?.beat,exchange:instant?.exchange,reduced:reduced.matches});
+  movePins(view,shown.trial??shown,phase!=='plot'||deck>.2);
   impacts(view,p,instant);
-  if(!view.flat && !reduced.matches || movie && !movie.paused || !get('announce').hidden) redraw();
+  if(path?.playing || !view.flat && !reduced.matches || movie && !movie.paused || !get('announce').hidden) redraw();
 }
 
 const preview=given=>{
@@ -306,6 +315,31 @@ get('pause').onclick=pause;
 get('skip').onclick=finish;
 get('example').onclick=demo;
 get('clear').onclick=()=>assign({...order,slots:blank()},0);
+function helmMenu(open) {
+  get('helmPanel').hidden=!open;
+  get('openHelm').setAttribute('aria-expanded',String(open));
+}
+get('trace').onclick=()=>{
+  if(trace.active) {trace.stop();return;}
+  if(!available() || p.reason) return;
+  if(mode) tool(mode);
+  clearPeek();
+  helmMenu(false);
+  get('announce').hidden=true;
+  trace.start(p);
+};
+get('openHelm').onclick=()=>helmMenu(get('helmPanel').hidden);
+get('helmPanel').onclick=e=>{
+  const b=e.target.closest('[data-course]');
+  if(!b) return;
+  steer(+b.dataset.course*Number(get('steer').max));
+  helmMenu(false);
+  get('openHelm').focus({preventScroll:true});
+};
+document.addEventListener('pointerdown',e=>{
+  if(!e.target.closest('#openHelm,#helmPanel')) helmMenu(false);
+  if(!e.target.closest('#trace,#steps,#view')) trace.stop();
+},true);
 get('steer').oninput=e=>steer(+e.target.value);
 get('stations').onclick=e=>{
   const el=e.target.closest('[data-station]');
@@ -350,7 +384,8 @@ get('bells').onclick=e=>{
 };
 get('pins').onclick=e=>{
   const el=e.target.closest('[data-bell]');
-  if(el) assign(order,+el.dataset.bell);
+  if(!el) return;
+  assign(order,+el.dataset.bell);
 };
 gestures({
   peek,clearPeek,
@@ -370,9 +405,14 @@ document.addEventListener('keydown',e=>{
     if(e.key===' ') {e.preventDefault();pause();}
     return;
   }
-  if(e.key==='?') {e.preventDefault();menus.guide(p);return;}
+  if(e.key==='?') {e.preventDefault();trace.stop();helmMenu(false);menus.guide(p);return;}
   if(!available()) return;
-  if(e.key==='Escape' && mode) tool(mode);
+  if(e.key==='Escape') {
+    trace.stop();
+    if(!get('helmPanel').hidden) {helmMenu(false);get('openHelm').focus();}
+    if(mode) tool(mode);
+  }
+  if(e.key.toLowerCase()==='p' && !e.repeat) get('trace').click();
   if(e.key.toLowerCase()==='k') tool('keep');
   if(e.key.toLowerCase()==='t' && !get('trade').disabled) tool('trade');
   if(e.key.toLowerCase()==='h') get('weapon').click();
