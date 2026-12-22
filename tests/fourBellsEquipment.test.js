@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HULLS } from '../src/data/hulls.js';
-import { start, plot } from '../tools/browser/mockups/four-bells/battle.js';
-import { INDEX, ALL, isPrize } from '../tools/browser/mockups/four-bells/catalogue.js';
-import { aboard, fittings, initial, pick } from '../tools/browser/mockups/four-bells/cards.js';
-import { STARTER, kind, endTurn } from '../tools/browser/mockups/four-bells/deck.js';
-import { WEAPONS, FITTINGS, SOURCES, SUPPLIED, changeGear, equipment, gearOf, sourceFor } from '../tools/browser/mockups/four-bells/equipment.js';
-import { CORE, CAPTAIN, PRESETS, pickHull, useBuild, baseCards, kitCards, equip, favourite, canUse, savedOrders, sizeOf } from '../tools/browser/mockups/four-bells/loadouts.js';
-import { blankLog, known, exportLog, importLog, readLog } from '../tools/browser/mockups/four-bells/rewards.js';
+import { start, plot } from '../src/bells/battle.js';
+import { INDEX, ALL, isPrize } from '../src/bells/catalogue.js';
+import { aboard, fittings, initial, pick } from '../src/bells/cards.js';
+import { STARTER, kind, endTurn } from '../src/bells/deck.js';
+import { WEAPONS, FITTINGS, SOURCES, SUPPLIED, changeGear, equipment, gearOf, sourceFor } from '../src/bells/equipment.js';
+import { CORE, CAPTAIN, PRESETS, pickHull, useBuild, baseCards, kitCards, equip, favourite, canUse, savedOrders, sizeOf } from '../src/bells/loadouts.js';
+import { blankLog, known, exportLog, importLog, readLog } from '../src/bells/rewards.js';
 import { firstLeg, nextLeg, restore } from '../tools/browser/mockups/four-bells/voyage.js';
 
 const skiff=pickHull(firstLeg(),0);

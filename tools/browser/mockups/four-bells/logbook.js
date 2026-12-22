@@ -1,8 +1,8 @@
-import { SUPPLIED } from './equipment.js';
+import { SUPPLIED } from '../../../../src/bells/equipment.js';
 import { HULLS } from '../../../../src/data/hulls.js';
 import { SEAS } from '../../../../src/data/archipelago.js';
-import { ALL, isPrize } from './catalogue.js';
-import { DEEDS, known, exportLog, importLog, saveLog } from './rewards.js';
+import { ALL, isPrize } from '../../../../src/bells/catalogue.js';
+import { DEEDS, known, exportLog, importLog, saveLog } from '../../../../src/bells/rewards.js';
 import { art } from './art.js';
 
 export const countKnown=log=>ALL.filter(c=>known(log,c.id)).length;

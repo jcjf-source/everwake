@@ -1,4 +1,4 @@
-import { BELLS } from './cards.js';
+import { BELLS } from '../../../../src/bells/cards.js';
 import { clamp } from '../sea-duel/courses.js';
 
 // All descriptions use the real forecast. Crossing the red band early

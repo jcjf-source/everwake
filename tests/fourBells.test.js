@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { plot, resolve, start, suggest } from '../tools/browser/mockups/four-bells/battle.js';
-import { aboard, blank, fittings, initial, nextOpen, pick, place, put, swap } from '../tools/browser/mockups/four-bells/cards.js';
-import { OPENING, STARTER, SPOILS, deal, endTurn, inHand, recruit, trade, unplayed } from '../tools/browser/mockups/four-bells/deck.js';
-import { example } from '../tools/browser/mockups/four-bells/example.js';
+import { plot, resolve, start, suggest } from '../src/bells/battle.js';
+import { aboard, blank, fittings, initial, nextOpen, pick, place, put, swap } from '../src/bells/cards.js';
+import { OPENING, STARTER, SPOILS, deal, endTurn, inHand, recruit, trade, unplayed } from '../src/bells/deck.js';
+import { example } from '../src/bells/example.js';
 import { frameAt, sequence, sounds } from '../tools/browser/mockups/four-bells/playback.js';
 import { labelSpot, landing } from '../tools/browser/mockups/four-bells/courseGuide.js';
 import { describeBell, previewTime } from '../tools/browser/mockups/four-bells/rehearsal.js';

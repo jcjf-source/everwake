@@ -1,5 +1,5 @@
 import { RIVALS } from './crossing.js';
-import { angle, bearing, clamp, DEG, distance, helm, step } from '../sea-duel/courses.js';
+import { angle, bearing, clamp, DEG, distance, helm, step } from './geometry.js';
 
 export const STRIDE=41.25;
 export const RAILS=42;

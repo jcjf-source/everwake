@@ -1,9 +1,9 @@
-import { gearFields, validGear } from './equipment.js';
-import { legendary, isPrize, signatureFor } from './catalogue.js';
-import { ordinary, validPack, CORE, copies } from './loadouts.js';
-import { fittings, REFITS } from './cards.js';
-import { deployment, finalSea, limitFor } from './crossing.js';
-import { recruit, kind, STARTER } from './deck.js';
+import { gearFields, validGear } from '../../../../src/bells/equipment.js';
+import { legendary, isPrize, signatureFor } from '../../../../src/bells/catalogue.js';
+import { ordinary, validPack, CORE, copies } from '../../../../src/bells/loadouts.js';
+import { fittings, REFITS } from '../../../../src/bells/cards.js';
+import { deployment, finalSea, limitFor } from '../../../../src/bells/crossing.js';
+import { recruit, kind, STARTER } from '../../../../src/bells/deck.js';
 
 // A stop keeps earned cards and the exact opening. Trials and the lesson
 // have their own decks and never change the voyage checkpoint.

@@ -1,6 +1,6 @@
 import { gearFields, validGear, sourceFor } from './equipment.js';
-import { HULLS } from '../../../../src/data/hulls.js';
-import { SEAS } from '../../../../src/data/archipelago.js';
+import { HULLS } from '../data/hulls.js';
+import { SEAS } from '../data/archipelago.js';
 import { ALL, INDEX, isPrize, legendary, signatureFor, validBase, ORIGINAL } from './catalogue.js';
 import { LEGENDS } from './specialCards.js';
 import { APPROACHES } from './crossing.js';

@@ -2,11 +2,11 @@ import { gearFields, sourceFor } from './equipment.js';
 import { pack } from './loadouts.js';
 import { comboTracker } from './combos.js';
 import { INDEX, signatureFor, legendary } from './catalogue.js';
-import { HULLS } from '../../../../src/data/hulls.js';
+import { HULLS } from '../data/hulls.js';
 import { COAST, DRIFTWOOD, GLASS, CINDER, VERDIGRIS, MOURNING, ECHO, TOLL,
-  reefCover, shelterSide, raftUp, timberLoss, regrowth, tollDue } from '../../../../src/data/seaRules.js';
+  reefCover, shelterSide, raftUp, timberLoss, regrowth, tollDue } from '../data/seaRules.js';
 import { deployment, crewFor, limitFor, storm, quiet } from './crossing.js';
-import { angle, DEG, distance, helm } from '../sea-duel/courses.js';
+import { angle, DEG, distance, helm } from './geometry.js';
 import { BELLS, CREW, FAULT, STATIONS, commands, shipCards, nextOpen, place } from './cards.js';
 import { deal, endTurn, kind } from './deck.js';
 import { leg, aim, brig, collision, corsair, inside, passage, pursuit, threat } from './navigation.js';

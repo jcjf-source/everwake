@@ -1,4 +1,4 @@
-import { HULLS } from '../../../../src/data/hulls.js';
+import { HULLS } from '../data/hulls.js';
 import { sail, iron, gun, ward, crew, repair, charge } from './patterns.js';
 
 // These cards come from what is equipped. They never enter prize pools

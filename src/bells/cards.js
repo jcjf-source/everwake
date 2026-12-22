@@ -1,6 +1,6 @@
 import { ABOARD, addDesigns } from './catalogue.js';
-import { HULLS } from '../../../../src/data/hulls.js';
-import { CINDER, HEAT } from '../../../../src/data/seaRules.js';
+import { HULLS } from '../data/hulls.js';
+import { CINDER, HEAT } from '../data/seaRules.js';
 import { storm } from './crossing.js';
 import { kind } from './deck.js';
 

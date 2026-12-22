@@ -1,13 +1,13 @@
 import { shipPlan } from '../../../../src/render/shipPlans.js';
 import { coastLight } from '../../../../src/render/voyageSea.js';
 import { SEAS } from '../../../../src/data/archipelago.js';
-import { RIVALS } from './crossing.js';
+import { RIVALS } from '../../../../src/bells/crossing.js';
 import { flagship } from './profiles.js';
 import { angle, clamp, DEG, distance, helm, samples, step } from '../sea-duel/courses.js';
 import { arrow, circle, line, route, silhouette, swath } from '../sea-duel/ink.js';
-import { leg } from './navigation.js';
-import { BELLS, SHIP } from './cards.js';
-import { kind } from './deck.js';
+import { leg } from '../../../../src/bells/navigation.js';
+import { BELLS, SHIP } from '../../../../src/bells/cards.js';
+import { kind } from '../../../../src/bells/deck.js';
 import { outfit } from './stations.js';
 
 const GOLD='#ffda80',SKY='#8cfce9',RED='#ff795f',PAPER='#fff6da';

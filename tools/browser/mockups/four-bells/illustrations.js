@@ -1,5 +1,5 @@
 import { engraving } from './engravings.js';
-import { INDEX } from './catalogue.js';
+import { INDEX } from '../../../../src/bells/catalogue.js';
 import { SEAS } from '../../../../src/data/archipelago.js';
 
 // Small illustrated scenes for the fan, deck browser and bell markers.

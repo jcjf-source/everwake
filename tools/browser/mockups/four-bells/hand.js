@@ -1,11 +1,11 @@
-import { sourceFor } from './equipment.js';
-import { RARITY } from './patterns.js';
+import { sourceFor } from '../../../../src/bells/equipment.js';
+import { RARITY } from '../../../../src/bells/patterns.js';
 import { handSlots, peekScale, CARD_RATIO } from '../../../../src/ui/handLayout.js';
-import { suggest } from './battle.js';
+import { suggest } from '../../../../src/bells/battle.js';
 import { art } from './art.js';
 import { vignette } from './illustrations.js';
-import { kind, inHand, unplayed } from './deck.js';
-import { BELLS, FAULT, SHIP, STATIONS, aboard, nextOpen, pick, played } from './cards.js';
+import { kind, inHand, unplayed } from '../../../../src/bells/deck.js';
+import { BELLS, FAULT, SHIP, STATIONS, aboard, nextOpen, pick, played } from '../../../../src/bells/cards.js';
 
 const el=id=>document.getElementById(id);
 const motion=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;

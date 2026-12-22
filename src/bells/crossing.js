@@ -1,7 +1,7 @@
-import { HULLS, tierOf } from '../../../../src/data/hulls.js';
-import { SEAS } from '../../../../src/data/archipelago.js';
+import { HULLS, tierOf } from '../data/hulls.js';
+import { SEAS } from '../data/archipelago.js';
 import { COAST, DRIFTWOOD, GLASS, CINDER, VERDIGRIS, MOURNING,
-  ECHO, HEAT, TOLL, VINE, TIMBER, shelterSide, reefCover, raftUp } from '../../../../src/data/seaRules.js';
+  ECHO, HEAT, TOLL, VINE, TIMBER, shelterSide, reefCover, raftUp } from '../data/seaRules.js';
 
 // The original lesson remains a fixed, repeatable duel. The six-sea
 // voyage uses campaign hulls, with one card refit per pair of slots.

@@ -1,15 +1,15 @@
-import { bankText } from './combos.js';
+import { bankText } from '../../../../src/bells/combos.js';
 import { HULLS, tierOf } from '../../../../src/data/hulls.js';
 import { SEAS } from '../../../../src/data/archipelago.js';
 import { SEA_RULES } from '../../../../src/data/seaRules.js';
-import { RIVALS, finalSea, liveRule, crossingAdvice, limitFor } from './crossing.js';
+import { RIVALS, finalSea, liveRule, crossingAdvice, limitFor } from '../../../../src/bells/crossing.js';
 import { art, engrave } from './art.js';
-import { BELLS, STATIONS, FAULT } from './cards.js';
+import { BELLS, STATIONS, FAULT } from '../../../../src/bells/cards.js';
 import { clamp } from '../sea-duel/courses.js';
-import { HULL } from './battle.js';
+import { HULL } from '../../../../src/bells/battle.js';
 import { renderFan, layout } from './hand.js';
 import { changeHint, labelSpot, landing } from './courseGuide.js';
-import { OPENING } from './deck.js';
+import { OPENING } from '../../../../src/bells/deck.js';
 
 export const get=id=>document.getElementById(id);
 

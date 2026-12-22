@@ -1,4 +1,4 @@
-import { HULLS, tierOf } from '../../../../src/data/hulls.js';
+import { HULLS, tierOf } from '../data/hulls.js';
 import { INDEX, legendary, regular, isPrize, signatureFor, validBase, ORDER_SLOTS } from './catalogue.js';
 import { SIGNATURES } from './specialCards.js';
 import { SIZE, kind } from './deck.js';

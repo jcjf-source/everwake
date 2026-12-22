@@ -1,12 +1,12 @@
 import { HULLS } from '../../../../src/data/hulls.js';
-import { HULL_TRAITS, crewFor } from './crossing.js';
+import { HULL_TRAITS, crewFor } from '../../../../src/bells/crossing.js';
 import { art } from './art.js';
 import { portrait } from './profiles.js';
 import { face } from './hand.js';
-import { RARITY } from './patterns.js';
-import { choices, equipment, sourceFor } from './equipment.js';
-import { cycleHull, baseCards, pack } from './loadouts.js';
-import { deal, kind } from './deck.js';
+import { RARITY } from '../../../../src/bells/patterns.js';
+import { choices, equipment, sourceFor } from '../../../../src/bells/equipment.js';
+import { cycleHull, baseCards, pack } from '../../../../src/bells/loadouts.js';
+import { deal, kind } from '../../../../src/bells/deck.js';
 
 const icons={ballista:'harpoon',cannon:'cannon',swivels:'chain',sails:'sail',locker:'repair',winches:'anchor'};
 const names=(cards,kit)=>cards.map(c=>kit[c.id].name).join(' + ');

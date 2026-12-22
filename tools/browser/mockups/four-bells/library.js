@@ -1,12 +1,12 @@
 import { HULLS, tierOf } from '../../../../src/data/hulls.js';
-import { ALL, ABOARD, INDEX, legendary, regular, signatureFor } from './catalogue.js';
-import { commands } from './cards.js';
-import { RARITY, SCHOOL } from './patterns.js';
-import { known, requirement, saveLog } from './rewards.js';
+import { ALL, ABOARD, INDEX, legendary, regular, signatureFor } from '../../../../src/bells/catalogue.js';
+import { commands } from '../../../../src/bells/cards.js';
+import { RARITY, SCHOOL } from '../../../../src/bells/patterns.js';
+import { known, requirement, saveLog } from '../../../../src/bells/rewards.js';
 import { outfitPanel, sourceList } from './outfit.js';
-import { sourceFor, equipment, changeGear } from './equipment.js';
+import { sourceFor, equipment, changeGear } from '../../../../src/bells/equipment.js';
 import { fitRig } from './voyage.js';
-import { cycleHull, pickHull, kitCards, savedOrders, PRESETS, baseCards, canUse, equip, favourite, missingFor, useBuild, sizeOf, trophies } from './loadouts.js';
+import { cycleHull, pickHull, kitCards, savedOrders, PRESETS, baseCards, canUse, equip, favourite, missingFor, useBuild, sizeOf, trophies } from '../../../../src/bells/loadouts.js';
 import { countKnown, logbook } from './logbook.js';
 import { face } from './hand.js';
 import { art } from './art.js';

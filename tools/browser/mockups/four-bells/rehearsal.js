@@ -1,4 +1,4 @@
-import { BELLS } from './cards.js';
+import { BELLS } from '../../../../src/bells/cards.js';
 import { landing } from './courseGuide.js';
 import { art } from './art.js';
 

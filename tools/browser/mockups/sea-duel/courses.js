@@ -1,17 +1,8 @@
-/** The tabletop is local to this mock encounter. A metre east is +x, south
- * is +z, with bearings measured clockwise from east. Sample the same curve
- * for the water markings, gun tests, animation and final position. */
-export const DEG=Math.PI/180;
-export const TAU=2*Math.PI;
+import { DEG, TAU, clamp, lerp, angle, distance, bearing, step, helm } from '../../../../src/bells/geometry.js';
+export { DEG, TAU, clamp, lerp, angle, distance, bearing, step, helm };
 export const RADII=[76,128,180];
 export const MODES=['rings','helm','gates'];
-export const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
-export const lerp=(a,b,f)=>a+(b-a)*f;
-export const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
-export const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-export const bearing=(a,b)=>Math.atan2(b.z-a.z,b.x-a.x);
 export const origin={x:0,z:0};
-export const step=(p,h,d)=>({x:p.x+d*Math.cos(h),z:p.z+d*Math.sin(h)});
 export const polar=(r,h)=>({...step(origin,h,r),h:h-Math.PI/2});
 const ease=f=>f*f*f*(10-15*f+6*f*f);
 
@@ -31,17 +22,6 @@ function orbit(start,radius,length) {
     const radial=(radius-from)*30*t*t*(1-t)*(1-t);
     p.h+=Math.atan2(radial,r*sweep);
     return p;
-  };
-}
-
-// A rudder held over on a fixed length of sail describes a circular arc.
-// Use the chord at the middle bearing to avoid dividing by a small radius.
-export function helm(start,turn,run) {
-  const arc=turn*DEG;
-  return t=>{
-    const half=t*arc/2;
-    const chord=run*t*(Math.abs(half)<1e-7?1:Math.sin(half)/half);
-    return {...step(start,start.h+half,chord),h:start.h+2*half};
   };
 }
 

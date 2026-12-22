@@ -1,7 +1,7 @@
 import { aboard, commands, initial, pick, put, shipCards } from './cards.js';
 import { OPENING } from './deck.js';
 import { plot } from './battle.js';
-import { angle, bearing, distance } from '../sea-duel/courses.js';
+import { angle, bearing, distance } from './geometry.js';
 
 // Show one pass using only cards on the table. Search a manoeuvre
 // and a shot, follow up on hits that start a chain, then add support.

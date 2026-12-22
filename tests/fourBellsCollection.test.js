@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ALL, designs, INDEX, isPrize } from '../tools/browser/mockups/four-bells/catalogue.js';
-import { pick, aboard, fittings, commands } from '../tools/browser/mockups/four-bells/cards.js';
-import { start, plot } from '../tools/browser/mockups/four-bells/battle.js';
-import { example } from '../tools/browser/mockups/four-bells/example.js';
-import { STARTER, kind } from '../tools/browser/mockups/four-bells/deck.js';
+import { ALL, designs, INDEX, isPrize } from '../src/bells/catalogue.js';
+import { pick, aboard, fittings, commands } from '../src/bells/cards.js';
+import { start, plot } from '../src/bells/battle.js';
+import { example } from '../src/bells/example.js';
+import { STARTER, kind } from '../src/bells/deck.js';
 import { firstLeg, nextLeg, fitRig, restore } from '../tools/browser/mockups/four-bells/voyage.js';
-import { blankLog, collectVictory, known, readLog, importLog, exportLog, offers, requirement, victory, DEEDS } from '../tools/browser/mockups/four-bells/rewards.js';
-import { CAPTAIN, chainTrial, favourite, useBuild, missingFor, pickHull, validPack, canUse, setBase, equip, baseCards, sizeOf, PRESETS } from '../tools/browser/mockups/four-bells/loadouts.js';
-import { sourceFor, changeGear } from '../tools/browser/mockups/four-bells/equipment.js';
+import { blankLog, collectVictory, known, readLog, importLog, exportLog, offers, requirement, victory, DEEDS } from '../src/bells/rewards.js';
+import { CAPTAIN, chainTrial, favourite, useBuild, missingFor, pickHull, validPack, canUse, setBase, equip, baseCards, sizeOf, PRESETS } from '../src/bells/loadouts.js';
+import { sourceFor, changeGear } from '../src/bells/equipment.js';
 import { face } from '../tools/browser/mockups/four-bells/hand.js';
 import { vignette } from '../tools/browser/mockups/four-bells/illustrations.js';
 

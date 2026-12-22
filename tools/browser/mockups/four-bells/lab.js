@@ -1,20 +1,20 @@
-import { loadLog, saveLog, victory, collectVictory } from './rewards.js';
-import { chainTrial, ordinary } from './loadouts.js';
+import { loadLog, saveLog, victory, collectVictory } from '../../../../src/bells/rewards.js';
+import { chainTrial, ordinary } from '../../../../src/bells/loadouts.js';
 import { loadVoyage, saveVoyage, nextLeg } from './voyage.js';
-import { finalSea, limitFor } from './crossing.js';
+import { finalSea, limitFor } from '../../../../src/bells/crossing.js';
 import { clamp, lerp } from '../sea-duel/courses.js';
 import { ocean } from '../sea-duel/ocean.js';
 import { chart } from '../sea-duel/chart.js';
 import { soundSwitch } from '../sea-duel/sound.js';
-import { start, plot, suggest } from './battle.js';
-import { aboard, fittings, initial, pick, played, put, swap, blank } from './cards.js';
-import { inHand, kind, trade, recruit, OPENING } from './deck.js';
+import { start, plot, suggest } from '../../../../src/bells/battle.js';
+import { aboard, fittings, initial, pick, played, put, swap, blank } from '../../../../src/bells/cards.js';
+import { inHand, kind, trade, recruit, OPENING } from '../../../../src/bells/deck.js';
 import { lift, collect, showBadges } from './hand.js';
 import { build, compare, get, impacts, movePins, movieState, renderPlan, setCamera } from './hud.js';
 import { sceneOptions } from './water.js';
 import { frameAt, sequence, sounds } from './playback.js';
 import { sheets } from './panels.js';
-import { example } from './example.js';
+import { example } from '../../../../src/bells/example.js';
 import { rehearsal } from './rehearsal.js';
 import { gestures } from './pointer.js';
 
