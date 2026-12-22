@@ -139,10 +139,13 @@ export function showWatch(get,s,name) {
   status.firstChild.textContent=s.note;
   const cards=menu.filter(o=>o.charges!==undefined);
   const signal=menu.find(o=>o.escort);
-  const row=cards.length?'<span>Cards<br>'+cardsUsed(b)+'/2</span>'+cards.map(o=>orderButton(s,o)).join(''):'';
+  const row=cards.map(o=>orderButton(s,o)).join('');
+  const hand=s.slots?.length?`<button data-hand aria-haspopup="dialog" aria-label="Inspect all fittings · ${cardsUsed(b)} of 2 cards played">
+      <svg viewBox="0 0 30 24" aria-hidden="true"><path d="M9 20L5 21L1 6L7 4M21 20L25 21L29 6L23 4M9 2H21V22H9ZM15 7L18 12L15 17L12 12Z"/></svg>
+      Hand ${cardsUsed(b)}/2</button>`:'';
   const scroll=get('.sea-cards')?.scrollLeft??0;
   get('.sea-orders').innerHTML=menu.filter(o=>o.charges===undefined && o.station==null && !o.escort).map(o=>orderButton(s,o)).join('')+
-    (cards.length || signal?'<div class="sea-cards">'+(signal?orderButton(s,signal):'')+row+'</div>':'');
+    (hand || signal?'<div class="card-rail">'+hand+'<div class="sea-cards">'+(signal?orderButton(s,signal):'')+row+'</div></div>':'');
   if (cards.length || signal) get('.sea-cards').scrollLeft=scroll;
   get('.sea-orders').style.setProperty('--cols',3);
   get('[data-close]').textContent='Pause';

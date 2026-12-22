@@ -161,7 +161,6 @@
 }
 #voyage[data-contact] .watch-cost.free { color:#b7e8df; border-color:#6c9691; }
 #voyage[data-contact] .sea-cards { gap:5px; padding:0 0 2px; scrollbar-color:#957156 #17131c; scrollbar-width:thin; }
-#voyage[data-contact] .sea-cards > span { color:#eac18f; flex:0 0 44px; }
 #voyage[data-contact] .sea-cards button { flex:1 0 184px; border-color:#ab7851; background:linear-gradient(120deg,#3b2b28,#2d2327); }
 #voyage[data-contact] .sea-cards [data-order=signal] { flex-basis:150px; background:#183449; border-color:#7eb4ca; }
 #voyage[data-contact] .sea-cards .watch-action { color:#ffe0a8; text-align:left; }
@@ -219,7 +218,6 @@
   #voyage[data-contact] .watch-action .long { display:none; }
   #voyage[data-contact] .watch-action strong em { font-size:.72em; letter-spacing:0; margin-left:3px; padding-left:3px; }
   #voyage[data-contact] .sea-cards { gap:4px; }
-  #voyage[data-contact] .sea-cards > span { flex-basis:34px; font-size:11px; }
   #voyage[data-contact] .sea-cards button { flex-basis:151px; }
 }
 @media (max-width:365px), (max-height:710px) and (max-width:680px) {

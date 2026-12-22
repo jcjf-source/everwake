@@ -5,6 +5,7 @@
 @import url('./launch.css');
 @import url('./island.css');
 @import url('./diving.css');
+@import url('./fitting-hand.css');
 
 #voyage {
   --gold: #f6c590;

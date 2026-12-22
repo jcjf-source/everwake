@@ -1,17 +1,9 @@
 import { PARTS, hullOf, chargeLimit } from '../data/shipyard.js';
-
-const categories=[
-  ['Diving bell','#91f2da','M2 20H22M4 20L6 9Q12 0 18 9L20 20M12 3V1M9 13A3 3 0 1 0 15 13A3 3 0 1 0 9 13',Object.values(PARTS).filter(p=>p.sunken).map(p=>p.id)],
-  ['Harpoon','#9ad9cd','M3 21L19 5M12 5L21 3L19 12L15 9L12 5M3 14L10 21',['barb','double','lens','flare','hook','graft','siphon']],
-  ['Ordnance','#ffad84','M5 16L2 11L17 3L20 9L12 13M5 19H22M8 14A3 3 0 1 0 8 20A3 3 0 1 0 8 14Z',['mortar','spark','relic','salt','reload','ram','sun']],
-  ['Defence','#9dd6ff','M12 2L21 6V11Q21 17 12 22Q3 17 3 11V6ZM12 6V18M7 11H17',['oak','ward','brace','anchor','ribs','net','mirror','chainmail']],
-  ['Repairs','#c2dd95','M4 4L10 10L7 13L2 8ZM17 3L21 7L7 21L3 17ZM14 14L21 21',['patch','saw','coral','quench','doctor']],
-  ['Seamanship','#eac3ff','M12 2V16H3L12 3M15 6L21 16H15ZM2 19H22L18 22H6Z',[]],
-];
+import { fittingMark, fittingFamily } from '../render/fittingArt.js';
 
 function insignia(p) {
-  const [name,tone,path]=categories.find(row=>row[3].includes(p.id))??categories.at(-1);
-  return `<div class="part-type" style="color:${tone}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>${name}</div>`;
+  const [name,tone]=fittingFamily(p);
+  return `<div class="part-type" style="color:${tone}">${fittingMark(p.id)}${name}</div>`;
 }
 
 export function locker(s,menu,{selected,group}) {
