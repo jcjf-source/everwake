@@ -15,6 +15,7 @@ export function lastWatch(w,s,id) {
   const log={trip:s.trip,rescue:s.losses+1,hullId:s.hullId,enemy:{type,kind:b.kind,sea},round:b.round,phase:b.phase??0,
     wake:s.wake,hull:s.hull,hp:b.hp,maxHp:b.maxHp,cargo:s.cargo,damage:s.damage.slice(),
     cause:b.breach?'breach':id==='flee'?'withdraw':id==='end'?'salvo':'undertow'};
+  if(b.bells) log.bells=true;
   if(id==='end') {
     const {wave,harm,chain,danger,flood,drag,toll}=incoming(s);
     // Within a station guard absorbs red fire, then the crest, then
@@ -42,9 +43,11 @@ export function lastWatchFits(s) {
     if (kind!=='leviathan' || sea!==6) return false;
   } else if (!SEAS[sea] || !['boss','guard','hunt','legend','convoy'].includes(type)
     || type==='boss' && SEAS[sea].guardian!==kind || type==='legend' && LEGENDS[sea].kind!==kind) return false;
+  if(log.bells!==undefined && (log.bells!==true || !s.bells || !['withdraw','salvo'].includes(log.cause))) return false;
   if(log.cause!=='salvo') return ['breach','withdraw','undertow'].includes(log.cause) && log.hits===undefined;
   const hits=log.hits;
   const keys=['fire','crest','special','drag','flood'];
+  if(log.bells && (!isPlain(hits) || hits.crest || hits.flood || hits.chain || hits.special%9)) return false;
   return isPlain(hits) && keys.every(k=>isInt(hits[k])) && hits.flood<=1 && isInt(hits.chain??0)
     && ((hits.toll??0)===0 || (sea===MOURNING || log.bells && sea===6) && hits.toll===TOLL)
     && keys.reduce((sum,k)=>sum+hits[k],(hits.chain??0)+(hits.toll??0))>=log.hull;

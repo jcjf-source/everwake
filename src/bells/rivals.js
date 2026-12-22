@@ -12,7 +12,7 @@ const styles={
   ironclad:[-64,119,1,2,'Hot shot','Heavy powder broadside.'],
   hydra:[-25,131,2,1,'Venom','Keeps a wide firing arc.'],
   admiral:[-43,174,4,2,'Volley','Long reach through the mist.'],
-  leviathan:[-18,126,4,3,'Undertow','Four phases. The eye opens after every turn.'],
+  leviathan:[-18,126,4,3,'Undertow','Four phases. The eye opens in the fourth phase.'],
 };
 export function rivalFor(m,rank,boss,name,base) {
   const kind=m.kind;
@@ -26,6 +26,13 @@ export function rivalFor(m,rank,boss,name,base) {
   const bow=5+Math.round(rank*1.6)+force+3*Number(boss);
   return {name,kind,turn,run,attack,style,hp,power,bow,reach:184+chase*32+depth*6,
     stages,armour,wide:['kraken','hydra','leviathan'].includes(kind),echo:['eel','siren'].includes(kind)};
+}
+// The scout sees the same salvo, station and width the next hand sees.
+export function salvoAt({round,rival,firepower=0,wake},phase=0) {
+  const i=(round-1+phase)%4;
+  const extra=phase*2+(rival?.echo && wake>=60?4:0);
+  return {i,power:[9,11,12,10][i]+firepower+extra,station:['helm','bow','guns','helm'][i],
+    half:[16,21,23,18][i]+(rival?.wide?7:0)};
 }
 export function phaseOf(s) {
   const n=s.rival?.stages??1;

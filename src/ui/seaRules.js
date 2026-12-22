@@ -1,13 +1,14 @@
+import { crossingAdvice } from '../bells/crossing.js';
 import { SEAS } from '../data/archipelago.js';
 import { SEA_RULES, COAST, DRIFTWOOD, GLASS, CINDER, VERDIGRIS, MOURNING, shelterSide, reefCover } from '../data/seaRules.js';
 import { hasRaft, bellRings } from '../systems/regionalCombat.js';
 
 // Scout and the chart can discuss the approach without disclosing enemy RNG.
-export function arrivalAdvice(sea,{quiet,storm,wake}) {
+export function arrivalAdvice(sea,{quiet,storm,wake},orders=false) {
   switch (sea) {
-    case COAST: return 'Port first +'+reefCover(quiet)+' guard';
-    case DRIFTWOOD: return quiet?'First raft bypassed':'First hit −4';
-    case GLASS: return 'Harpoon before powder';
+    case COAST: return (orders?'Turn left first +':'Port first +')+reefCover(quiet && !(orders && storm))+' guard';
+    case DRIFTWOOD: return quiet && !(orders && storm)?'First raft bypassed':'First hit −4';
+    case GLASS: return orders?'Bow hit before powder':'Harpoon before powder';
     case CINDER: return storm?'Rain cools guns':'Broadside floods guns';
     case VERDIGRIS: return 'Mend before ending';
     case MOURNING: return wake>=70?'Bell every round':'Bell on even rounds';
@@ -15,13 +16,14 @@ export function arrivalAdvice(sea,{quiet,storm,wake}) {
   }
 }
 
-export function seaBrief(sea,arrival=null) {
+export function seaBrief(sea,arrival=null,s=null) {
   const rule=SEA_RULES[sea];
   if (!rule) return '';
-  const forecast=arrival?.sea===sea?'<strong>Arrival · '+arrival.wake+' Wake · '+arrivalAdvice(sea,arrival)+'</strong>':'';
+  const course=arrival?.sea===sea?arrival:s;
+  const forecast=arrival?.sea===sea?'<strong>Arrival · '+arrival.wake+' Wake · '+arrivalAdvice(sea,arrival,!!s?.bells)+'</strong>':'';
   return `<div class="water-brief" style="--water:${SEAS[sea].colour}">
     <div><b>${rule.name}</b><span>${SEAS[sea].name}</span></div>
-    <p>${rule.tactic} ${rule.approach}</p>${forecast}</div>`;
+    <p>${s?.bells?crossingAdvice(sea,course.storm?'storm':course.quiet?'quiet':'full'):rule.tactic+' '+rule.approach}</p>${forecast}</div>`;
 }
 
 export function regionalSignal(s,{growth,toll}) {

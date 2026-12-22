@@ -25,7 +25,7 @@ export function trainStation(s,id) {
   const duties=team.berths[s.hullId]??=[null,null,null];
   duties[skill.station]=id;
   s.note=skill.name+' assigned to the '+STATION_NAMES[skill.station].toLowerCase()+
-    '. Tap the intact station during a battle.';
+    (s.bells?'. This technique now applies automatically.':'. Tap the intact station during a battle.');
 }
 
 export function stationsFit(s) {

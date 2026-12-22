@@ -1,3 +1,5 @@
+import { fittingText } from '../bells/shipFit.js';
+import { fittingUsage } from '../bells/shipText.js';
 import { bellStatus, airSupply, liftStatus, wreckSeals, symbols, deeper } from '../systems/diving.js';
 import { LIFT_AIR, LIFT_WAKE, SUNKEN, wrecksRecovered } from '../data/sunkenGear.js';
 import { availableMarks } from '../world/seaChart.js';
@@ -31,7 +33,7 @@ export function diveList(game,menu,buttons) {
         <summary>${SEAS[p.sea].name} · ${tally}/7
           <small>${p.name} · ${have?'In locker':!ready?'Needs bell '+p.bell:marks.length+' charted'}</small>
         </summary>
-        <p>${p.text}</p>
+        <p>${fittingText(s,p.id)}</p>
         ${rebuild.length?buttons(rebuild):''}
         <div class="fleet-grid">${marks.map(m=>{
           const kit=wreckSeals(w,m).reserve[0][1]-airSupply(s);
@@ -105,9 +107,9 @@ export function showDive(game,dialog,menu,buttons,ask) {
     <div class="bell-take">${cash}</div>
     ${action}
     <div class="bell-prize" ${ready?'data-ready':''}>
-      <small>${part.place} · ${part.cost} crew</small>
+      <small>${part.place} · ${fittingUsage(s,part.id)}</small>
       <h4>${part.name}${owned?' · Recovered':''}</h4>
-      <p>${part.text}</p>
+      <p>${fittingText(s,part.id)}</p>
       <i>${part.story}</i>
     </div>
     <p class="bell-guide">Follow the gold diamonds to free the fitting, then reach the strongbox. Reserve ${LIFT_AIR} extra air for the lift and expect ${LIFT_WAKE} Wake.</p>

@@ -55,3 +55,9 @@
   .foe-signals { margin-top:7px; padding:6px 0; }
   .lookout-fit { padding:9px; }
 }
+
+.lookout-pattern { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
+.lookout-pattern span { display:grid; gap:.32em; text-align:center; padding:.68em 0;
+  background:linear-gradient(#431e2d6b,#1d121c); color:#ffe7da; border:1px solid #744749; border-radius:5px; }
+.lookout-pattern small { color:#e8c0a5; }
+.lookout-pattern b { color:#ff9f88; font:1.35em var(--font-display); }

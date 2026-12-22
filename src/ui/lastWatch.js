@@ -14,16 +14,23 @@ const elements={
   flood:['Flooding','#b9a2d4','Pump the gun deck before ending the round. A leak costs one hull even in clear water.'],
 };
 
+const cardHits={
+  fire:['Hit','#f28160','Play a turn card early to finish outside the stripes. Their bow attack can still reach you. Use guard to close the gap.'],
+  drag:['Deep water','#818eea','The deep takes more hull each turn after the twelfth. Look for a stronger shot or a second hit on the same turn.'],
+  special:['Breach','#edbc60','Each breach at 100 Wake costs 9 hull. Try a quiet bow hit before firing powder.'],
+  toll:elements.toll,
+};
 export function causeOf(log) {
   if(log.cause==='withdraw') return ['Broke contact','The crew rowed back empty. The ship and its fittings are safe.'];
   if(log.cause==='undertow') return ['Undertow · 10 hull','A shot called the deep at 100 Wake. Even a killing blow can take your ship with it.'];
   if(log.cause==='breach') return ['Breach · '+log.wake+' Wake','The Leviathan heard the guns. Watch the high end of the Wake range before firing.'];
-  const hits=Object.keys(elements).filter(k=>log.hits[k]).sort((a,b)=>log.hits[b]-log.hits[a]);
+  const labels=log.bells?cardHits:elements;
+  const hits=Object.keys(labels).filter(k=>log.hits[k]).sort((a,b)=>log.hits[b]-log.hits[a]);
   const lost=hits.reduce((total,key)=>total+log.hits[key],0);
-  const hit=k=>'<span style="--ink:'+elements[k][1]+'">'+elements[k][0]+' '+log.hits[k]+'</span>';
-  const bar=k=>'<i style="flex:'+log.hits[k]+';background:'+elements[k][1]+'"></i>';
-  const tip=log.damage[2] && ['crest','drag'].includes(hits[0])?
-    'Mend the broken bow before turning into white water. Only a sound bow can ride a breaker.':elements[hits[0]][2];
+  const hit=k=>'<span style="--ink:'+labels[k][1]+'">'+labels[k][0]+' '+log.hits[k]+'</span>';
+  const bar=k=>'<i style="flex:'+log.hits[k]+';background:'+labels[k][1]+'"></i>';
+  const tip=!log.bells && log.damage[2] && ['crest','drag'].includes(hits[0])?
+    'Mend the broken bow before turning into white water. Only a sound bow can ride a breaker.':labels[hits[0]][2];
   return [lost+' damage against '+log.hull+' hull',tip,
     '<div class="loss-bar" aria-hidden="true">'+hits.map(bar).join('')+'</div><div class="loss-key">'+hits.map(hit).join('')+'</div>'];
 }
@@ -40,6 +47,18 @@ export function recoveryPlan(s,log) {
     const cost=upgradeCost(s,key);
     if(cost<=s.bank) next('systems',SYSTEMS[key][0]+' '+(raised[key]+1)+' · '+cost+' silver',why);
   };
+  if(s.bells) {
+    if(log.hits?.special) recommend('felt',2,'Make powder shots quieter. Bow hits also lower Wake.');
+    if(s.hull<info.need.hull) recommend('keel',info.need.weapons+1,'Each hull rank adds three maximum hull.');
+    if(info.gun<info.need.weapons || log.hits?.drag) {
+      recommend('point',info.need.weapons+1,'Raise the damage of every bow card.');
+      recommend('guns',info.need.weapons+1,'Increase Broadside and side weapon damage.');
+    }
+    if(s.slots.length<info.need.slots) next('locker','Review fittings','Use a mist flask to stop an unguarded striped attack.');
+    next('lookout','Scout '+info.name,'Check the enemy’s opening attacks, armour and suggested refits.');
+    next('ships','Compare hulls','Try the other starter or change your signature and weapon under Captain’s deck.');
+    return steps.slice(0,2);
+  }
   if (quiet && guns!=='felt') {
     if (raised.felt>=2) next('stations','Muffled salvo','Train the gun crew to fire a broadside with zero Wake.');
     else recommend('felt',2,'Baffles lower the noise of every gun and unlock Muffled Salvo at rank two.');

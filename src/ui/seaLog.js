@@ -61,7 +61,7 @@ export function seaLog(game) {
       const boss=i<s.chains?'Chain broken':sea.boss;
       return `<details class="legend" ${i===Math.min(5,s.chains)?'open':''}>
         <summary>${sea.name} · ${ports}/7 docks</summary>
-        ${seaBrief(i)}
+        ${seaBrief(i,null,s)}
         <p>${boss} · ${done.length}/${all.length} at sea · ${sites}/28 ashore · ${s.delivered?.[i]??0}/3 convoys</p>
         <div class="fleet-grid">
           ${beacon?lead(beacon+'.3','Fortress · '+portName(beacon),mooring(w,beacon)):''}

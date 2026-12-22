@@ -7,6 +7,7 @@ import { fittedDeck } from './armoury.js';
 // Existing campaign fittings use their charges automatically on the first
 // eligible card or incoming strike. Keep all gear effects on the forecast.
 export const PART_RULES={
+  barb:'Bow weapons deal 1 more damage.',
   mist:'Cancel an incoming striped salvo that would get through guard.',
   flare:'Your first hit of the round deals 3 more damage.',
   patch:'On a repair, clear every fault and recover 5 more hull.',
@@ -18,7 +19,7 @@ export const PART_RULES={
   lens:'Stern hits deal 4 extra damage.',
   still:'At 60+ Wake after a bell, shed 34 Wake.',
   spark:'A powder hit deals 8 additional damage.',
-  reload:'Gain two crew assists on a turn after landing a side shot.',
+  reload:'A side hit banks two crew assists for the next turn.',
   brace:'Begin with 6 additional guard.',
   mortar:'The first side hit deals 15 extra damage and adds 10 Wake.',
   spring:'The first turn card each round gives 1 guard.',
@@ -29,7 +30,7 @@ export const PART_RULES={
   relic:'The first hit below half enemy health deals 24 extra damage. Adds 12 Wake.',
   star:'Begin the fight with 2 extra crew.',
   chainmail:'Guns work while flooded.',
-  anchor:'A repair clears all stations, adds 9 guard and banks a crew assist.',
+  anchor:'The first repair clears all stations, adds 9 guard and banks a crew assist.',
   sun:'A hit adds 16 damage and clears all faults.',
   hook:'Bow hits deal 6 more damage.',
   ribs:'Survive a lethal blow on 1 hull once per duel.',

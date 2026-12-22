@@ -1,3 +1,4 @@
+import { bannerText, systemText } from '../bells/shipText.js';
 import { makeBook } from '../bells/armoury.js';
 import { hullOf, HULLS, PARTS, SYSTEMS, MAX_RANK, rankLimit, upgradeCost, etchCost, bellCost, gradeOf, REFIT_WINS, refitCost, capacity } from '../data/shipyard.js';
 import { chainsForHull, tierOf } from '../data/hulls.js';
@@ -67,11 +68,11 @@ export function yardOrders(s) {
     const status = s.hullId===i ? 'In command' : tooSmall ? 'Unload cargo first' : owned ? 'Switch hull' : locked ? 'Break '+chainsForHull(i)+' chains' : h.price ? h.price+' silver' : 'Free starter';
     order('hull.'+i,h.name,status, s.hullId===i || tooSmall || (!owned && (locked || h.price>s.bank)));
   });
-  for (const [id,[name,hint]] of Object.entries(SYSTEMS)) {
+  for (const [id,[name]] of Object.entries(SYSTEMS)) {
     const cost = upgradeCost(s,id);
     const rank = s.ranks[id];
     const locked = rank>=rankLimit(s);
-    order('raise.'+id,name+' · '+rank+'/'+MAX_RANK,hint+' · '+(rank===MAX_RANK ? 'Max' : locked ? 'Chain locked' : cost+' silver'),
+    order('raise.'+id,name+' · '+rank+'/'+MAX_RANK,systemText(s,id)+' · '+(rank===MAX_RANK ? 'Max' : locked ? 'Chain locked' : cost+' silver'),
       rank>=MAX_RANK || locked || cost>s.bank);
   }
   for (const p of Object.values(PARTS)) {
@@ -116,7 +117,7 @@ export function refit(s,id) {
   }
   if (op==='banner') {
     s.banner=+key;
-    s.note=BANNERS[s.banner].name+' is flying. '+BANNERS[s.banner].perk(bannerRank(s,s.banner));
+    s.note=BANNERS[s.banner].name+' is flying. '+bannerText(s,s.banner,bannerRank(s,s.banner));
   }
   if (op==='bell') {
     s.bank-=bellCost(s);
@@ -152,7 +153,7 @@ export function refit(s,id) {
   if (op==='raise') {
     s.bank-=upgradeCost(s,key);
     s.ranks[key]++;
-    s.note=SYSTEMS[key][0]+' improved. '+SYSTEMS[key][1]+'.';
+    s.note=SYSTEMS[key][0]+' improved. '+systemText(s,key)+'.';
   }
   if (op==='swap') {
     s.slots[s.slots.indexOf(key)]=replacement;

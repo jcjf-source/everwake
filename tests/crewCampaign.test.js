@@ -5,7 +5,7 @@ import { createTurnSystem } from '../src/core/game.js';
 import { serializeGame, restoreGame } from '../src/systems/persistence.js';
 import { fleetFits } from '../src/systems/fleetSave.js';
 import { mooring, landPath } from '../src/world/seaChart.js';
-import { siteOrders } from '../src/systems/fleet.js';
+import { fleetOrders, siteOrders } from '../src/systems/fleet.js';
 import { maxHull } from '../src/systems/naval.js';
 import { battleChoice } from '../tools/sim/policy.mjs';
 import { fittedDeck, shipBook, sockets, setupFor, rigOf, stockOrder, RELICS } from '../src/bells/armoury.js';
@@ -14,6 +14,14 @@ import { example } from '../src/bells/example.js';
 import { commands, initial } from '../src/bells/cards.js';
 import { shipFit } from '../src/bells/shipFit.js';
 import { known } from '../src/bells/rewards.js';
+import { lookoutPage, contactsBook } from '../src/ui/lookout.js';
+import { guidePages } from '../src/ui/seaGuide.js';
+import { locker } from '../src/ui/locker.js';
+import { stationsPage } from '../src/ui/stations.js';
+import { nextRank } from '../src/ui/shipSystems.js';
+import { shipwright, dockHulls } from '../src/ui/shipwright.js';
+import { readiness } from '../src/systems/seaReadiness.js';
+import { causeOf, recoveryPlan } from '../src/ui/lastWatch.js';
 import { plot } from '../src/bells/battle.js';
 
 const harbour=startAtHarbour('everwake'),snapshot=serializeGame(harbour);
@@ -210,6 +218,9 @@ test('A rescue keeps earned gear, loses the hold and leaves a recoverable wreck 
     assert.equal(s.cargo,0);
     assert.equal(s.hull,maxHull(s));
     assert.equal(s.lastWatch.sank,!retreat);
+    assert.ok(s.lastWatch.bells);
+    assert.doesNotMatch(JSON.stringify([causeOf(s.lastWatch),recoveryPlan(s,s.lastWatch)]),/lane|breaker/i);
+    assert.deepEqual(reload(g).ship.lastWatch,s.lastWatch);
     if(!retreat) assert.deepEqual(s.flotsam,{at,cargo:5});
     assert.deepEqual(reload(g).ship.bells,s.bells);
   }
@@ -233,4 +244,35 @@ test('Improved pairs advertise the same power, guard, assists and healing as the
     assert.equal(kit.freshWatch.next.guard,5+3*level);
     assert.equal(kit.valves.heal,1+2*level);
   }
+});
+
+test('Four Bells dock, lookout, system quotes and legacy help reflect the active combat rules',()=>{
+  const g=enter(),s=g.ship;
+  const menu=fleetOrders(g);
+  assert.match(dockHulls(s,menu),/Veiled tack \+ Deadeye/);
+  assert.match(shipwright(s,menu,1),/Crossfire \+ Skip the reef/);
+  assert.equal(nextRank(s,'guns').next,11);
+  assert.equal(nextRank(s,'point').next,6);
+  assert.equal(nextRank(s,'felt').next,25);
+  const gear=locker(s,menu,{group:'all'});
+  assert.match(gear,/Automatic · 1 per fight/);
+  assert.doesNotMatch(gear,/red fire|marked lane|crew · /);
+  assert.match(stationsPage(s,menu),/automatically/);
+  const guide=guidePages(s,true);
+  assert.match(guide.fight.body,/bell/);
+  assert.doesNotMatch(guide.fight.body+guide.danger.body+guide.yard.body,/lane|breaker/i);
+  const mark=g.world.chart.marks.find(m=>m.id==='gulls');
+  const lookout=lookoutPage(s,contactsBook(s,mark),true,'deck');
+  assert.match(lookout,/First four turns/);
+  assert.doesNotMatch(lookout,/red lane/);
+  const report=readiness(s,mark);
+  cast(g);
+  const {state,rig}=resume(s);
+  const {incoming}=plot(state,initial(),rig);
+  assert.equal(report.power,incoming.power);
+  assert.equal(report.health,state.foe);
+  assert.equal(report.rival.name,state.rival.name);
+  const old=recover(snapshot);
+  run(old,'commission');
+  assert.match(guidePages(old.ship,true).fight.body,/lanes/);
 });

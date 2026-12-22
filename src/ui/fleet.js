@@ -1,3 +1,5 @@
+import { fittingText } from '../bells/shipFit.js';
+import { bannerText, fittingUsage, mateText, prowText } from '../bells/shipText.js';
 import { deckButton } from './crewOrders.js';
 import { waterAt } from '../world/seaRegions.js';
 import { seaBrief } from './seaRules.js';
@@ -84,7 +86,7 @@ export function fleetPanel(dialog,options,show) {
       const places=picks.filter(p=>regionOf(p.id)===i);
       const open=i<=s.chains;
       return `<div class="sea-title" style="color:${sea.colour}">${i+1} · ${sea.name} · ${progressIn(s,i)}/7</div>
-        <p>${text(sea.lore)}</p>${seaBrief(i)}<div class="fleet-grid">${places.map(p=>{
+        <p>${text(sea.lore)}</p>${seaBrief(i,null,s)}<div class="fleet-grid">${places.map(p=>{
           const need=flagship(p.id) && progressIn(s,i)<4;
           const guard=w.chart.marks.find(m=>m.id===p.id);
           const label=cleared(s,p.id) ? 'Repair dock' : !open ? 'Sealed' : need ? 'Four outposts needed'
@@ -150,7 +152,7 @@ export function fleetPanel(dialog,options,show) {
         <button data-tab="view">Look to sea</button>
         ${buttons(menu.filter(o=>o.id==='kit'||o.id==='rig'))}</div>
       ${study?lookoutButton(s,sighting()):''}
-      ${seaBrief(arrival?.sea??waterAt(w,s),arrival)}
+      ${seaBrief(arrival?.sea??waterAt(w,s),arrival,s)}
       ${lightList()}
       <p>${prompt || (steer ? 'Gold shows your course to the first stop. Dark patches are squalls.' : 'Choose an island or tap the water for a longer passage. Drag to pan.')}</p>
       ${s.bounty ? '<button data-mark="'+s.bounty+'">Track bounty</button>' : ''}
@@ -163,15 +165,15 @@ export function fleetPanel(dialog,options,show) {
       case 'prizes': {
         const {key,cards,sea}=seaPrize(s);
         const chosen=cards.find(p=>p.id===pick);
-        if (chosen) return `<h3>${chosen.name}</h3><p>${chosen.text}</p>
+        if (chosen) return `<h3>${chosen.name}</h3><p>${fittingText(s,chosen.id)}</p>
           <div class="fleet-grid">${buttons(matching('claim.'+key+'.'+chosen.id))}</div>
           <p>Your other fittings stay in the locker. You can swap them at any secure dock.</p>
           ${tab('prizes','Back to prizes')}`;
         return `<h3>Prize from ${SEAS[sea].name}</h3><p>${key%2?'Seven patrols defeated':'First blockade broken'}.
           ${cards.length?'Choose one fitting for your fleet or sell the prize.':'You own every fitting in this sea. Sell the prize for silver.'}</p>
           <div class="fleet-grid">${cards.map(p=>`<button class="fitting" data-pick="${p.id}">
-            <small>${p.uses?p.cost+' crew · '+p.uses+' per fight':'Passive'}</small>
-            <strong>${p.name}</strong><span>${p.text}</span><b>Choose fitting</b></button>`).join('')}
+            <small>${fittingUsage(s,p.id)}</small>
+            <strong>${p.name}</strong><span>${fittingText(s,p.id)}</span><b>Choose fitting</b></button>`).join('')}
             ${buttons(matching('claim').filter(o=>o.id.endsWith('.silver')))}</div>`;
       }
       case 'island': return islandPage(game,sites,guard,menu,buttons,!!get('.shore-tactics[open]'));
@@ -193,14 +195,14 @@ export function fleetPanel(dialog,options,show) {
           <div class="sea-title">Choose a first mate</div>
           <div class="fleet-grid">${matching('mate').map(o=>{
             const key=o.id.slice(5), person=OFFICERS[key];
-            return face(o,person.trade,person.sea+'<br>Ashore · '+person.land,key===mate(s)?'installed':'');
+            return face(o,person.trade,mateText(s,key)+'<br>Ashore · '+person.land,key===mate(s)?'installed':'');
           }).join('')}</div>`;
       }
       case 'banners':
         return '<h3>Ship banners</h3><p>Search an island before engaging its sentries to swear an oath. Keep one, three and six oaths in the same sea to raise a banner’s rank. Only one can fly.</p>'+
           tab('crew','Back to crew')+'<div class="fleet-grid">'+matching('banner').map((o,i)=>{
-            const b=BANNERS[i], rank=bannerRank(s,i);
-            return face(o,SEAS[i].name+' · '+honours(s,i)+'/7',b.perk(rank||1),s.banner===i?'installed':'');
+            const rank=bannerRank(s,i);
+            return face(o,SEAS[i].name+' · '+honours(s,i)+'/7',bannerText(s,i,rank||1),s.banner===i?'installed':'');
           }).join('')+'</div>';
       case 'hone': case 'cut':
         return `<h3>${deckSize(game)} cards · ${drills(s)} drills</h3>
@@ -226,13 +228,13 @@ export function fleetPanel(dialog,options,show) {
           ${deckButton(s,w.shipping.bells)}
           ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Upgrade ship')}</div>
           ${lastWatchPanel(s,true)}
-          ${seaBrief(s.convoy?.sea??s.chains)}
+          ${seaBrief(s.convoy?.sea??s.chains,null,s)}
           ${launchButton(s)}${stationsButton(s)}${lookoutButton(s,sighting())}
           ${s.chains?'<p>'+tab('escorts',s.convoy?'Next · '+portName(destination(s.convoy)):'Escort a convoy')+' '+tab('prows','Figureheads')+'</p>':''}
-          ${s.prow!=null?'<p><b>'+FIGUREHEADS[s.prow][0]+'</b> · '+FIGUREHEADS[s.prow][1](s.carvings[s.prow])+'</p>':''}
+          ${s.prow!=null?'<p><b>'+FIGUREHEADS[s.prow][0]+'</b> · '+prowText(s,s.prow,s.carvings[s.prow])+'</p>':''}
           <div class="sea-title">First mate · ${OFFICERS[mate(s)].name}${s.banner!=null?' · '+BANNERS[s.banner].name:''}</div>
-          <p>${OFFICERS[mate(s)].sea} ${drills(s)>0 ? 'You have '+drills(s)+' crew drills.':''}</p>
-          <div class="sea-title">On board</div>${s.slots.map(id=>'<p class="log-line"><b>'+PARTS[id].name+'</b> · '+PARTS[id].text+'</p>').join('')}
+          <p>${mateText(s,mate(s))} ${drills(s)>0 ? 'You have '+drills(s)+' crew drills.':''}</p>
+          <div class="sea-title">On board</div>${s.slots.map(id=>'<p class="log-line"><b>'+PARTS[id].name+'</b> · '+fittingText(s,id)+'</p>').join('')}
           <p>${SEAS[Math.min(5,s.chains)].lore}</p>
           <div class="fleet-grid">${tab('progress','Regional charts')}<button data-export>Export campaign</button></div>
           <p>This playtest saves in this tab. Export a file before closing it.</p>`;

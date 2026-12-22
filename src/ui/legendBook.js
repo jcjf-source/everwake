@@ -1,3 +1,4 @@
+import { fittingText } from '../bells/shipFit.js';
 import { LEGENDS, hasClue, legendId, revealed } from '../data/legends.js';
 import { SEAS, portName } from '../data/archipelago.js';
 import { PARTS } from '../data/shipyard.js';
@@ -27,6 +28,6 @@ export function legendBook(game,tale) {
         <summary>${legend.title} · ${done?'Recovered':progress+'/3'}</summary>
         <p>${legend.start}</p><div class="leads">${steps}</div>
         ${done?'<p>'+legend.end+'</p>':revealed(s,i)?lead(mark,'✦ '+legend.target):''}
-        <p><b>${part.name}</b> · ${part.text}</p></details>`;
+        <p><b>${part.name}</b> · ${fittingText(s,part.id)}</p></details>`;
     }).join('');
 }

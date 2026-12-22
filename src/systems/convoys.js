@@ -1,3 +1,4 @@
+import { prowText } from '../bells/shipText.js';
 import { CONVOYS, FIGUREHEADS, routeOf, destination, convoyFoe, nextConvoy, convoyPay, tenderHull, carvingCost } from '../data/convoys.js';
 import { portName, SEAS } from '../data/archipelago.js';
 import { berthOrder } from './shipyard.js';
@@ -50,10 +51,10 @@ export function pilotCommand(s,id) {
   } else if (op==='carve') {
     s.bank-=carvingCost(s,i);
     s.carvings[i]++;
-    s.note=FIGUREHEADS[i][0]+' improved. '+FIGUREHEADS[i][1](s.carvings[i]);
+    s.note=FIGUREHEADS[i][0]+' improved. '+prowText(s,i,s.carvings[i]);
   } else {
     s.prow=i;
-    s.note=FIGUREHEADS[i][0]+' mounted. '+FIGUREHEADS[i][1](s.carvings[i]);
+    s.note=FIGUREHEADS[i][0]+' mounted. '+prowText(s,i,s.carvings[i]);
   }
 }
 

@@ -1,4 +1,4 @@
-import { phaseOf } from './rivals.js';
+import { phaseOf, salvoAt } from './rivals.js';
 import { RIVALS } from './crossing.js';
 import { angle, bearing, clamp, DEG, distance, helm, step } from './geometry.js';
 
@@ -67,16 +67,14 @@ export function pursuit(state) {
 }
 
 export function threat(state,enemy) {
-  const {round,player}=state;
-  const phase=phaseOf(state);
-  const i=(round-1+phase)%4;
-  const extra=phase*2+(state.rival?.echo && state.wake>=60?4:0);
+  const {player}=state;
+  const {i,half,power,station}=salvoAt(state,phaseOf(state));
   const at=enemy(1);
   const aim=helm(player,[-24,-8,12,-32][i],STRIDE*4)(1);
   const d=distance(at,aim);
   const far=Math.min(428,d+[44,82,61,84][i]);
   return {at,h:bearing(at,aim),near:Math.min(far-8,Math.max(0,d-[52,72,65,94][i])),far,
-    half:([16,21,23,18][i]+(state.rival?.wide?7:0))*DEG,power:[9,11,12,10][i]+(state.firepower??0)+extra,station:['helm','bow','guns','helm'][i]};
+    half:half*DEG,power,station};
 }
 
 export function inside({at,h,near,far,half},target) {

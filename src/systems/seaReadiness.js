@@ -1,4 +1,4 @@
-import { rivalFor } from '../bells/rivals.js';
+import { rivalFor, salvoAt } from '../bells/rivals.js';
 /** Intelligence available to the lookout. Nothing here reads an encounter
  * seed, reveals the weak lane, or changes the path the player selected. */
 import { SEAS } from '../data/archipelago.js';
@@ -47,8 +47,10 @@ export function readiness(s,m) {
   const label=over?'Outmatched':issues.length?'Risky':'In reach';
   if(s.bells) {
     const r=rivalFor(m,rank,boss,callSign(m),foe.hp);
+    const firepower=r.power-Number(s.mate==='venn');
+    const {power}=salvoAt({round:1,rival:r,firepower,wake:s.wake});
     return {rank,boss,need,issues,over,label,gun,mark:m,name:r.name,kind:m.kind,
-      health:r.hp,armour:r.armour,targets:[],power:9+r.power-Number(s.mate==='venn'),rival:r};
+      health:r.hp,armour:r.armour,targets:[],power,rival:r};
   }
   const opening=foe.pattern[0];
   const power=foe.power+Number(opening===1)+enemyGunnery(rank,boss)-Number(s.mate==='venn');

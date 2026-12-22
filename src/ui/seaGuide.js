@@ -1,3 +1,4 @@
+import { crossingAdvice } from '../bells/crossing.js';
 import { SEA_RULES } from '../data/seaRules.js';
 import { SEAS } from '../data/archipelago.js';
 import { practiceBoard, tryHeading } from './helmPractice.js';
@@ -14,7 +15,7 @@ export function guidePages(s,fleet) {
   if(fleet) {
     page('voyage','Voyage','The six chains',
       part('Your orders',objective(s))+
-      part('First crossing','Set sail at Lantern Isle. Tap the compass to plot Gull Rock. Scout its blockade before committing. The skiff can come about once for free each round.')+
+      part('First crossing',s.bells?'At the dock choose a free hull and open Captain’s deck. Cast off, plot Gull Rock and scout its blockade before sailing. The skiff turns for free. The cutter has a bigger hold.':'Set sail at Lantern Isle. Tap the compass to plot Gull Rock. Scout its blockade before committing. The skiff can come about once for free each round.')+
       part('Hold a stretch of coast','Take four islands in one sea. That opens its fortress. Beat the captain ashore, then challenge the guardian from the dock to break a chain.')+
       part('Keep the voyage','This playtest saves in the current tab. Export campaign at a dock or in Log before closing it. Open a new preview and use Menu → Import save to continue.'));
     page('helm','Sailing','Read the water',
@@ -22,34 +23,37 @@ export function guidePages(s,fleet) {
       part('At the waterline','Open Waterline and select Steer. Tap the sea, a visible tower or the dial to plot. Choose Sail. Once moving, each new heading takes effect straight away. Stop sailing keeps the course.')+
       part('Read the dial','North is up. The rim spans 12 miles from the ship. Red triangles mark threats, pale diamonds mark supplies or dives, and green dots mark berths. Tap the centre to stop. Tap it again to clear.')+
       part('Slip the nets','Red rings show patrol reach. Run quiet to shrink them and shed Wake. Red stops on the course warn of interceptions. A blockade still guards its berth.')+
-      SEA_RULES.map((r,i)=>part(SEAS[i].name+' · '+r.name,r.tactic+' '+r.approach)).join(''));
+      SEA_RULES.map((r,i)=>part(SEAS[i].name+' · '+r.name,s.bells?crossingAdvice(i,s.quiet?'quiet':'full'):r.tactic+' '+r.approach)).join(''));
   } else {
     page('voyage','Voyage','The Sunken Crown',
       part('Bring it home','Bring the Crown back to Lantern Isle. Each landfall offers treasure or repairs. Only cargo brought home scores.')+
       part('The skiff','Spend crew on movement, attacks or defence. Shift and turn to bring the bow onto the gold diamond. End the round when you are ready to take fire.'));
   }
-  page('fight','Sea fight','Hold the line',
-    part('Aim the bow','The enemy spans three lanes. Put your bow on ◆ for a direct harpoon. A broadside hits each lane where your ships overlap. Each weapon normally fires once per round.')+
-    part('Read the forecast','Port and starboard slide the whole ship. Turn swaps helm and bow. Take shows hull loss if you move and end the round. Red fire hits when you end the round. Brace absorbs it from the helm forward.')+
-    part('Keep her afloat','A snared helm makes shifts expensive. Flooding costs one hull each round and can silence guns. A broken bow stops the harpoon. Tap a fault to mend it, or use Damage control to fix all three and recover hull. Break off costs four crew and your cargo.')+
-    (fleet?part('Crack the armour','A direct harpoon pierces plating. A full three-lane broadside breaks it after the hit. Look for Break and follow up before the round ends.'):''));
-  page('wake','Wake','Quiet iron or powder',
-    part('Read the orange range','Harpoons are quiet. Powder raises Wake by the range on the gun. Rough water carries the report farther. Chain shot cancels red fire.'+(fleet?' Baffles lower gun noise. A muffled salvo keeps the next broadside quiet this round.':''))+
-    (s.finished?part('The first morning','The abyss now lowers Wake by three per mile. Gunfire still alerts marked patrols. Pursuit, breaches and falling chains are over for this tide.'):
-      part('At 70 Wake',fleet?'Patrols hear you farther away and a long crossing can draw a pursuit. Run quiet or find shelter.':'You are close to a breach. Think twice before firing powder.')+
-      part('At 100 Wake','The Leviathan can swallow your prize even on a killing blow. Cut loose your cargo or take six hull damage to escape.'+(fleet?' Against the Leviathan itself, a breach costs ten hull. Watch for ! on risky weapons.':''))));
-  if(!fleet) return pages;
-  page('danger','Threats','What breaks through',
-    part('White · Breaker','Shift clear, brace or meet the crest with an intact bow. A ride avoids drag, hides 8 Wake and adds one crew next round. Guardian currents pull even outside the lane. Spare guard absorbs drag, which grows after round ten.')+
-    part('Amber · Manoeuvre','A marked special attack can pass through guard. Slide clear or drive a harpoon into ◆ to interrupt. Guardians change formation twice.')+
-    part('Violet · Falling chain',`Move all three stations clear or brace. The first loud shot adds ${RESONANCE} force to the chain this round. Fog and chain shot only stop red fire.`)+
-    part('Under the pillars','The Leviathan dives each time it loses a quarter of its health. Use that pause to repair before ending the round. Aim for the heart in its final stage.'));
-  page('yard','Shipyard','Spend the haul',
-    part('Three tiers','Choose a free Lantern Skiff or Reef Cutter at the dock. Break two chains for the Whaler and Storm Brig, four for the three flagships. Buy any unlocked ship under Hulls. Switch for free at a secure dock. Each berth remembers its fittings and station orders.')+
-    part('Unload & repair','Bank cargo for silver at a secure dock. Hulls each have a perk. Refit one to gain seven hull and a fitting slot. Systems improve every ship. Hull ranks soften breakers and Bulkheads improve Brace.')+
-    part('Fittings','Active cards and passive parts share slots. Hand previews your cards and their effects. The gold row plays a card immediately. Play up to two per round. Charges refill each fight.')+
-    part('Station orders','Train a technique under Systems or Crew and assign it to a hull. Tap the underlined order on a working station to preview it. Make one call per round, once per station per fight. This leaves both card plays free.')+
-    part('After a loss','Look in Log for the last watch and a route back to your cargo. Check Scout before trying that fight again.'));
+  if(s.bells) crewPages(page,s);
+  else {
+    page('fight','Sea fight','Hold the line',
+      part('Aim the bow','The enemy spans three lanes. Put your bow on ◆ for a direct harpoon. A broadside hits each lane where your ships overlap. Each weapon normally fires once per round.')+
+      part('Read the forecast','Port and starboard slide the whole ship. Turn swaps helm and bow. Take shows hull loss if you move and end the round. Red fire hits when you end the round. Brace absorbs it from the helm forward.')+
+      part('Keep her afloat','A snared helm makes shifts expensive. Flooding costs one hull each round and can silence guns. A broken bow stops the harpoon. Tap a fault to mend it, or use Damage control to fix all three and recover hull. Break off costs four crew and your cargo.')+
+      (fleet?part('Crack the armour','A direct harpoon pierces plating. A full three-lane broadside breaks it after the hit. Look for Break and follow up before the round ends.'):''));
+    page('wake','Wake','Quiet iron or powder',
+      part('Read the orange range','Harpoons are quiet. Powder raises Wake by the range on the gun. Rough water carries the report farther. Chain shot cancels red fire.'+(fleet?' Baffles lower gun noise. A muffled salvo keeps the next broadside quiet this round.':''))+
+      (s.finished?part('The first morning','The abyss now lowers Wake by three per mile. Gunfire still alerts marked patrols. Pursuit, breaches and falling chains are over for this tide.'):
+        part('At 70 Wake',fleet?'Patrols hear you farther away and a long crossing can draw a pursuit. Run quiet or find shelter.':'You are close to a breach. Think twice before firing powder.')+
+        part('At 100 Wake','The Leviathan can swallow your prize even on a killing blow. Cut loose your cargo or take six hull damage to escape.'+(fleet?' Against the Leviathan itself, a breach costs ten hull. Watch for ! on risky weapons.':''))));
+    if(!fleet) return pages;
+    page('danger','Threats','What breaks through',
+      part('White · Breaker','Shift clear, brace or meet the crest with an intact bow. A ride avoids drag, hides 8 Wake and adds one crew next round. Guardian currents pull even outside the lane. Spare guard absorbs drag, which grows after round ten.')+
+      part('Amber · Manoeuvre','A marked special attack can pass through guard. Slide clear or drive a harpoon into ◆ to interrupt. Guardians change formation twice.')+
+      part('Violet · Falling chain',`Move all three stations clear or brace. The first loud shot adds ${RESONANCE} force to the chain this round. Fog and chain shot only stop red fire.`)+
+      part('Under the pillars','The Leviathan dives each time it loses a quarter of its health. Use that pause to repair before ending the round. Aim for the heart in its final stage.'));
+    page('yard','Shipyard','Spend the haul',
+      part('Three tiers','Choose a free Lantern Skiff or Reef Cutter at the dock. Break two chains for the Whaler and Storm Brig, four for the three flagships. Buy any unlocked ship under Hulls. Switch for free at a secure dock. Each berth remembers its fittings and station orders.')+
+      part('Unload & repair','Bank cargo for silver at a secure dock. Hulls each have a perk. Refit one to gain seven hull and a fitting slot. Systems improve every ship. Hull ranks soften breakers and Bulkheads improve Brace.')+
+      part('Fittings','Active cards and passive parts share slots. Hand previews your cards and their effects. The gold row plays a card immediately. Play up to two per round. Charges refill each fight.')+
+      part('Station orders','Train a technique under Systems or Crew and assign it to a hull. Tap the underlined order on a working station to preview it. Make one call per round, once per station per fight. This leaves both card plays free.')+
+      part('After a loss','Look in Log for the last watch and a route back to your cargo. Check Scout before trying that fight again.'));
+  }
   page('shore','Ashore','Take the island',
     part('Make landfall','Go ashore after the blockade. Search the supply site for a repair kit, health and a dive chart. Inspect the sentries and final guard under Island. Walk to them to fight with your deck.')+
     part('Pick a party','Build the launch under Crew. Shields turn Guard into protection, Hooks reward basic attacks and Lamp divers feed weapon skills. Change parties on the beach. Choose a first mate at a secure dock for bonuses at sea and ashore.')+
@@ -61,9 +65,35 @@ export function guidePages(s,fleet) {
     part('Spend the pearls','Inlay active fittings for one extra charge each fight. The yard can rebuild a missed fitting once you have cleared every wreck in its sea.'));
   page('pilots','Convoys','Keep the tender safe',
     part('Join an escort','Visit Pilots after a guardian falls. Follow the tender’s course. The first delivery in a sea earns a figurehead and every delivery lights a beacon.')+
-    part('Blue · Tender','Cover the blue lane with any station or spend one crew to signal the tender. Stopping the enemy salvo still leaves the tender exposed.')+
+    part('Tender',s.bells?'Leave a crew member free at IV or raise 3 guard. If the enemy fires and you do neither, the tender takes damage. Losing it ends the route.':'Cover the blue lane with any station or spend one crew to signal the tender. Stopping the enemy salvo still leaves the tender exposed.')+
     part('Beacon roads',`Within ${BEACON_RANGE} miles of a lit berth, each mile sheds ${BEACON_HUSH} Wake. Squalls and pursuit stop there. Marked patrols and the cost of firing powder remain. Log shows the lit routes.`));
   return pages;
+}
+
+function crewPages(page,s) {
+  page('fight','Sea fight','Four Bells',
+    part('The ship sails itself','Play up to four cards. Each goes on one bell, I to IV. Empty bells sail straight ahead. Your heading carries into the next turn. Spend the crew shown in gold. The crew returns each turn.')+
+    part('Try a course','Follow the gold line to IV. Hover or hold a card to see how it changes the route. Tap a card to play it, or drag to a bell for exact timing. A weapon looks for a bell where it can hit. Tap a played card to take it back.')+
+    part('Dodge or block','Stripes show where the enemy will strike after IV. Crossing on the way is safe. Guard absorbs damage. A striped hit that gets through breaks a station. Outside the stripes a close foe can still strike with a weaker attack.')+
+    part('Play the hand','Ship cards return every turn. Trade one drawn card for a new one and keep one for the next turn. An assist saves a sailor on the next paid card. Patch damaged stations before using them.')+
+    part('Commit','Preview is free. Sail four bells commits the turn. Trades also commit immediately. Pause on the map to return later. Withdrawing forfeits cargo.'));
+  page('wake','Wake','Quiet iron or powder',
+    part('Read the forecast','Powder raises Wake. Bow shots are usually quiet. The ship’s Wake carries between fights. Run quiet to lose Wake on passage and reduce patrol range. A quiet approach starts with one fewer sailor on the first turn.')+
+    (s.finished?part('First morning','The deep is quiet for this tide. Gunfire can still alert marked patrols.'):
+      part('At 70 Wake','Hunters can pick up your trail during a crossing. Seek shelter or a beacon.')+
+      part('At 100 Wake','A breach costs 9 hull through guard, even on a killing shot. Wake falls back to 28. Check your forecast before committing.')));
+  page('danger','Threats','Know the enemy',
+    part('Scout before sailing','See the opening attacks, armour and suggested systems. The warning is advice. You can take the risk.')+
+    part('Find the stern','The first hit each turn breaks armour for follow-up shots. Attack from behind to bypass armour and deal 5 more. Hits within 142 m add 2 damage.')+
+    part('Guardians','When you break a phase, both sides stop firing until the next turn. Use spare bells to repair or improve your heading. Each phase adds 2 attack. The Leviathan has four phases.')+
+    part('Deep water','After turn twelve, the current takes one hull, then two, then three and so on. Bring a stronger weapon if you cannot finish the fight.'));
+  page('yard','Shipyard','Build your deck',
+    part('Your ship','The Skiff and Cutter are free. Break two chains for the Whaler and Storm Brig, four for the three flagships. Switch at a secure dock. Each hull remembers its deck, fittings and assigned techniques.')+
+    part('Captain’s deck','Your hull, weapon and fitting each supply two cards. Pick six orders, up to two copies each. Choose whether ship cards or your orders lead the hand. You may add one signature and one single-use legendary card.')+
+    part('Armoury','Spend banked silver on weapons, fittings, better grades and upgrades. A purchase belongs to the fleet immediately. Save deck to keep the equipment on this ship. Rare gear opens after the first chain.')+
+    part('Victory','Choose one local card, salvage or silver. Bring aboard also puts a bonus copy in the next hand. Learn only leaves your current deck alone. Win one and three fights on the same hull to learn more signatures. Each guardian also drops a relic.')+
+    part('Fittings and training','Dock fittings trigger automatically, separate from the pairs in your deck. Charges refill every fight. Train one technique per station. Systems improve every ship. A hull refit adds 7 hull and a fitting slot. Every two fitting slots support one upgrade, up to four.')+
+    part('After a loss','Check Log for the last watch and a route back to your cargo. A wreck can hold half the lost cargo.'));
 }
 
 export function guideStart(s,page) {
@@ -85,7 +115,7 @@ export function createGuide(dialog,s,fleet) {
     steps=[];
     const {title,body}=pages[id];
     for(const item of index.children) item.setAttribute('aria-pressed',String(id===item.dataset.topic));
-    const drill=id==='fight' && s.battle && !s.battle.breach;
+    const drill=id==='fight' && !s.bells && s.battle && !s.battle.breach;
     sheet.innerHTML=`<h3>${title}</h3>${drill?'<div data-board>'+practiceBoard(s)+'</div>':''}${body}`;
     sheet.scrollTop=0;
   }

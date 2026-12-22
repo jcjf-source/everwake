@@ -119,3 +119,8 @@
   #voyage .drydock .compared { margin:.42em 0; }
   #voyage .yard-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+#voyage .yard-list .hull-cards { color:#93d5d3; font-size:.82em; }
+.drydock .hull-deck { text-align:center; line-height:1.46; color:#c6d9de; font-size:.94em;
+  margin:.65em 0; padding:.62em; border:1px solid #5c4651; border-radius:6px; background:#100f19ab; }
+.drydock .hull-deck b { color:#ffc889; padding-right:.34em; }

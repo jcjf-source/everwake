@@ -1,3 +1,6 @@
+import { commands } from '../bells/cards.js';
+import { fittedDeck, rigOf, setupFor } from '../bells/armoury.js';
+import { shipFit } from '../bells/shipFit.js';
 import { MAX_RANK, SYSTEMS, rankLimit, upgradeCost, knots, capacity } from '../data/shipyard.js';
 import { maxHull, maxNoise, harpoonDamage, salvoDamage, braceValue, repairValue } from '../systems/naval.js';
 import { stationsButton } from './stations.js';
@@ -16,8 +19,20 @@ const specifications={
   felt:['Max broadside Wake',s=>maxNoise(s,'guns'),'M3 9H7L12 4V20L7 15H3ZM16 9Q19 12 16 15M21 5L15 19'],
 };
 
+function readCards(s) {
+  const ship=fittedDeck(s);
+  return commands(rigOf(ship),{...setupFor(s,Math.min(5,s.chains),0),fit:shipFit(s,ship)});
+}
+const cards={
+  point:['Harpoon damage',s=>readCards(s).iron.power],
+  guns:['Broadside damage',s=>readCards(s).guns.power],
+  struts:['Guard from Brace',s=>readCards(s).brace.guard],
+  pump:['Pump out healing',s=>readCards(s).pump.heal],
+  felt:['Wake per Broadside',s=>readCards(s).guns.noise],
+};
+const spec=(s,id)=>s.bells && cards[id] || specifications[id];
 export function nextRank(s,id) {
-  const rank=s.ranks[id],read=specifications[id][1];
+  const rank=s.ranks[id],read=spec(s,id)[1];
   const current=read(s);
   if(rank>=MAX_RANK) return {rank,current,next:null,cost:null,need:0};
   const next=read({...s,ranks:{...s.ranks,[id]:rank+1}});
@@ -29,7 +44,7 @@ export function shipSystems(s,menu) {
   const rows=menu.filter(o=>o.id.startsWith('raise.')).map(o=>{
     const id=o.id.slice(6);
     const [name]=SYSTEMS[id];
-    const [label,,line]=specifications[id];
+    const [label]=spec(s,id),line=specifications[id][2];
     const {rank,current,next,cost,need}=nextRank(s,id);
     const limit=rankLimit(s);
     const skill=Object.values(STATION_SKILLS).find(k=>k.system===id && !trained(s,k.id));
@@ -51,6 +66,6 @@ export function shipSystems(s,menu) {
     <p>${total} rank${total===1?'':'s'} across the fleet. Each broken chain raises the limit by one, up to rank ${MAX_RANK}.</p>
     ${stationsButton(s)}
     <div class="fleet-grid">${rows.join('')}</div>
-    <p>Figures include your current fittings and mate. The battery estimate assumes all three lanes hit an unarmoured target. Each hull rank takes one force off a breaker, down to two. Baffles lower Wake. Every second sail rank extends sight.</p>
+    <p>Figures include your current fittings and mate. ${s.bells?'Card values assume the current sea and approach, before bonuses and enemy armour.':'The battery estimate assumes all three lanes hit an unarmoured target. Each hull rank takes one force off a breaker, down to two.'} Baffles lower Wake. Every second sail rank extends sight.</p>
   </div>`;
 }

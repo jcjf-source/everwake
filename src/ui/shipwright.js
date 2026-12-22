@@ -1,3 +1,7 @@
+import { HULL_TRAITS } from '../bells/crossing.js';
+import { equipment } from '../bells/equipment.js';
+import { fittedDeck, sockets } from '../bells/armoury.js';
+import { INDEX } from '../bells/catalogue.js';
 import { HULLS, PARTS, hullOf, knots, crewOf, capacity } from '../data/shipyard.js';
 import { TIERS, tierOf, tierHulls } from '../data/hulls.js';
 import { maxHull } from '../systems/naval.js';
@@ -53,6 +57,19 @@ const berthLabel=(s,h)=>h.id===s.hullId?'In command':s.fleet.includes(h.id)?'Ber
 
 // The first dock is also the starter picker. Cast off always uses the
 // selected boat. Returning captains get a shortcut to newly opened hulls.
+function trait(s) {
+  return s.bells?HULL_TRAITS[s.hullId]:hullOf(s).perk;
+}
+function blueprint(ship) {
+  const build=fittedDeck(ship);
+  const [hull,weapon,fitting]=equipment({...build,hullId:ship.hullId});
+  return `<div class="hull-deck">
+    <b>Hull cards</b> ${hull.cards.map(c=>c.name).join(' + ')}
+    <div>${weapon.name} · ${fitting.name}</div>
+    <div>${build.signature?INDEX[build.signature].name:'No signature'} · ${build.mods.length}/${sockets(ship)} upgrades</div>
+  </div>`;
+}
+
 export function dockHulls(s,menu) {
   const current=tierOf(s.hullId);
   const open=TIERS.findLast(t=>t.chains<=s.chains);
@@ -64,14 +81,15 @@ export function dockHulls(s,menu) {
         return `<button data-order="${o.id}" aria-pressed="${h.id===s.hullId}" ${o.disabled?'disabled':''}>
           <canvas width="330" height="202" aria-hidden="true" data-portrait="${h.id}"></canvas>
           <strong>${h.name}</strong><span>${h.role} · ${h.slots} slots</span>
+          ${s.bells?'<span class="hull-cards">'+equipment({hullId:h.id})[0].cards.map(c=>c.name).join(' + ')+'</span>':''}
           <small>${h.id===s.hullId?'In command':o.disabled?o.hint:'Take command'}</small></button>`;
       }).join('')}</div>
-      <p aria-live="polite">${hullOf(s).perk}</p>
+      <p aria-live="polite">${trait(s)}</p>
     </div>`;
   }
   const available=open.tier>current.tier;
   const id=available?tierHulls(open.tier)[0].id:s.hullId;
-  return `<h3>${hullOf(s).name}</h3><p>${current.label} · ${knots(s)} knots · ${hullOf(s).perk}</p>
+  return `<h3>${hullOf(s).name}</h3><p>${current.label} · ${knots(s)} knots · ${trait(s)}</p>
     <button class="yard-shortcut" data-tab="ships" data-berth="${id}">${available?'Inspect '+open.label+' · '+open.price+' silver':'Compare hulls · '+hullOf(s).role}</button>`;
 }
 
@@ -112,15 +130,16 @@ export function shipwright(s,menu,i) {
       <div aria-live="polite"><small>${tierOf(i).label} · ${h.role}</small><h3>${h.name}</h3></div>
       <button data-inspect="${slide(1)}" data-cycle="1" aria-label="Next ship">›</button>
     </div>
-    <div class="hull-perk">${h.perk}</div>
+    <div class="hull-perk">${trait(ship)}</div>
+    ${s.bells?blueprint(ship):''}
     <dl class="yard-stats">${stats}</dl>
     ${active ? progress(ship,menu) :
       `<p class="compared">Compared with ${hullOf(s).name}${s.quiet?' under quiet sail':''}</p>
       <button class="commission" data-order="${action.id}" ${action.disabled?'disabled':''}>${price}</button>`}
     <p class="yard-fittings"><b>${active?'Aboard':owned?'In this berth':'Inherited'} · ${ship.slots.length}/${h.slots}</b> ${layout}</p>
-    <p class="hull-lore">${stories[i]}</p>
+    <p class="hull-lore">${s.bells && i<2?stories[i].split('. ')[0]+'. '+equipment({hullId:i})[0].style:stories[i]}</p>
     ${portraits(s,i)}
-    <p>Systems carry over. Each ship keeps its fittings, station orders and refits. A new hull takes your current fittings in slot order.</p>
+    <p>Systems carry over. Each ship keeps its ${s.bells?'deck, upgrades, ':''}fittings, station orders and refits. A new hull takes your current fittings in slot order.</p>
   </div>`;
 }
 

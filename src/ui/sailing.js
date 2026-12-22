@@ -60,7 +60,7 @@ export function plan(game,to,route=null) {
   const light=forecast.find(step=>step.beacon);
   const detail=[name,(path.length-1)+' nm',
     warning && warning!==name ? warning+' in '+forecast.length+' nm' : null,
-    subject || chase?arrivalAdvice(sea,arrival):null,
+    subject || chase?arrivalAdvice(sea,arrival,!!s.bells):null,
     lookout?.issues.length?lookout.label+' · '+lookout.issues[0]:null,
     light && (light.beacon===name?'Beacon shelter':light.beacon+' light'),
     forecast.some(step=>step.storm)?'Squall':null].filter(Boolean).join(' · ');

@@ -1,3 +1,5 @@
+import { salvoAt, threshold } from '../bells/rivals.js';
+import { STATIONS } from '../bells/cards.js';
 import { seaBrief } from './seaRules.js';
 import { SEAS } from '../data/archipelago.js';
 import { SEA_REPORTS } from '../data/seaReports.js';
@@ -71,6 +73,20 @@ function needs(s,a,yard) {
   </div>`;
 }
 
+function bellsReport(s,a,arrival) {
+  const r=a.rival;
+  const wake=arrival?.sea===a.mark.sea?arrival.wake:s.wake;
+  const striped=Array.from({length:4},(_,i)=>salvoAt({round:i+1,wake,rival:r,firepower:r.power-Number(s.mate==='venn')}));
+  const breakAt=threshold({rival:r,foe:r.hp,maxFoe:r.hp});
+  return `<h4>${r.attack} · First four turns</h4>
+    <div class="lookout-pattern">${striped.map(({power,station},i)=>
+      `<span><small>Turn ${i+1}</small>${STATIONS[station]}<b>${power}</b></span>`).join('')}</div>
+    <p>Only your position after IV matters. Finish clear of the stripes or block the hit to protect that station. Even outside the stripes, take ${r.bow} damage within ${r.reach} m.</p>
+    ${breakAt?`<p>${r.stages} phases. At ${breakAt} hull the enemy breaks away. Both sides stop firing. Each new phase raises attack by 2 and changes the target order.</p>`:''}
+    ${r.armour?'<p>Armour absorbs up to '+r.armour+' on the first hit each turn. Strike from behind to bypass it, or lead with a light shot.</p>':''}
+    ${r.echo?'<p>At 60 Wake and above add 4 to the striped attack. The figures above assume '+wake+' Wake.</p>':''}`;
+}
+
 export function lookoutPage(s,book,yard,back,arrival) {
   const {index,entries}=book;
   const m=entries[index];
@@ -82,14 +98,14 @@ export function lookoutPage(s,book,yard,back,arrival) {
     <div class="yard-heading">${cycle(-1,'Previous')}<div><small>${role} · ${index+1} / ${entries.length}</small>
       <h3>${a.name}</h3></div>${cycle(1,'Next')}</div>
     <div class="foe-signals"><span><small>Health</small>${a.health}</span>
-      <span><small>Armour</small>${a.armour}</span><span><small>Weak point</small>${FOES[m.kind].weak}</span></div>
-    <p class="lookout-tip">${advice}${m.type==='boss' && m.sea===0?' Ride the breaker with an intact bow to avoid 4–6 drag.':''}</p>
-    ${seaBrief(m.sea,arrival)}
+      <span><small>Armour</small>${a.armour}</span>${a.rival?'<span><small>Phases</small>'+a.rival.stages+'</span>':'<span><small>Weak point</small>'+FOES[m.kind].weak+'</span>'}</div>
+    <p class="lookout-tip">${a.rival?a.rival.style:advice}${!a.rival && m.type==='boss' && m.sea===0?' Ride the breaker with an intact bow to avoid 4–6 drag.':''}</p>
+    ${seaBrief(a.rival?Math.min(5,m.sea):m.sea,arrival,s)}
     ${needs(s,a,yard)}
-    <h4>${FOES[m.kind].attack} · ${a.power} per red lane on opening fire</h4>
+    ${a.rival?bellsReport(s,a,arrival):`<h4>${FOES[m.kind].attack} · ${a.power} per red lane on opening fire</h4>
     <div class="lookout-fire">${lines(m)}</div>
     <p>Pattern from the centre lane. Red fire locks in before you steer. ${a.boss?'A new phase changes the formation.':''}
-      ${a.armour?'Pierce armour with a weak-point harpoon or smash it with a full broadside.':''}</p>
+      ${a.armour?'Pierce armour with a weak-point harpoon or smash it with a full broadside.':''}</p>`}
     <blockquote>${lore}</blockquote>
     <button class="lookout-back" data-tab="${back}">Return to ${({deck:s.shore?'dock':'chart',view:'ship',log:'log',island:'island'})[back]??'log'}</button>
     <h4>Known waters</h4>
