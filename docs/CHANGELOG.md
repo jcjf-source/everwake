@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The Stair-warden breaks through Ward
+
+- In its last phase, the blow the **Stair-warden** answers a guard with now goes past **Ward** as well as block. Dodge it, or strike last instead. Ward still soaks its other blows, and works as before everywhere else.
+
 ### The Stair-warden's last watch, in plain words
 
 - Tapping the **Stair-warden** in its last phase now gives each of its answers a line of its own, marks the one coming now, and says how to meet it: guard first, then strike last. Its long description is left out there. The plate under it shows that block counts against its answer to a strike.

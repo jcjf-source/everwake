@@ -1074,10 +1074,10 @@ function buildBattle(state) {
     const met = !!it.breaks && player.block + player.ward >= it.breaks;
     let damage = 0; let blocked = 0;
     for (let i = 0; i < hits && player.health > 0; i++) {
-      // (`past`: it goes past your block, and leaves it standing.)
+      // (`past`: it goes past your block, and leaves it standing; `pastWard`: your Ward too.)
       const soaked = it.past ? 0 : Math.min(player.block, each);
       player.block -= soaked;
-      const warded = Math.min(player.ward, each - soaked);
+      const warded = it.pastWard ? 0 : Math.min(player.ward, each - soaked);
       player.ward -= warded;
       blocked += soaked + warded;
       const through = Math.min(player.health, each - soaked - warded);
@@ -1086,7 +1086,7 @@ function buildBattle(state) {
     }
     const bleed = it.bleed && damage > 0 && player.health > 0 ? it.bleed : 0;
     if (bleed) player.bleed = cap(player.bleed + bleed);
-    const events = [{ type: 'battleEnemyAttack', ...head, hits, damage, blocked, ...(it.past ? { past: true } : {}), ...(bleed ? { bleed } : {}), health: player.health, maxHealth: player.maxHealth }];
+    const events = [{ type: 'battleEnemyAttack', ...head, hits, damage, blocked, ...(it.past ? { past: true } : {}), ...(it.pastWard ? { pastWard: true } : {}), ...(bleed ? { bleed } : {}), health: player.health, maxHealth: player.maxHealth }];
     if (it.vent) e.rage = 0;
     if (damage > 0 && player.health > 0) events.push(...lay(e, it));
     if (it.drain && damage > 0) events.push(...drainFor(e, damage * it.drain));
@@ -1978,7 +1978,7 @@ function buildBattle(state) {
         for (let i = 0; i < hits; i++) {
           const soaked = e.intent.past ? 0 : Math.min(block, each);
           block -= soaked;
-          const warded = Math.min(ward, each - soaked);
+          const warded = e.intent.pastWard ? 0 : Math.min(ward, each - soaked);
           ward -= warded;
           taken += each - soaked - warded;
         }
