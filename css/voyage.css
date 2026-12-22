@@ -3,6 +3,7 @@
 @import url('./lookout.css');
 @import url('./stations.css');
 @import url('./launch.css');
+@import url('./island.css');
 
 #voyage {
   --gold: #f6c590;

@@ -28,6 +28,7 @@
     "check:sea-audio": "node tools/browser/check-sea-audio.mjs",
     "check:launch": "node tools/browser/check-launch.mjs",
     "check:shore": "node tools/browser/check-shore.mjs",
+    "check:island": "node tools/browser/check-island.mjs",
     "check:fleet": "node tools/browser/check-fleet.mjs",
     "check:fleet-late": "node tools/browser/check-fleet-late.mjs",
     "sim:naval": "node tools/sim/naval.mjs",

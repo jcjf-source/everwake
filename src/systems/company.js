@@ -5,6 +5,16 @@ import { honeable, cuttable, cardNameIn, takeDeckChoice, isHoned } from './deck.
 import { berthOrder } from './shipyard.js';
 import { PARTIES, LAUNCH, launchLimit, partyOf } from '../data/launch.js';
 
+// Exchange hands with the ship at its landing. Resupply and refits still
+// require a secure yard. Starting a fight locks in the party on the beach.
+export function partyOrders(s) {
+  if (!s.launch) return [];
+  return Object.entries(PARTIES).map(([id,party])=>{
+    const active=party===partyOf(s);
+    return berthOrder('party.'+id,party.name,active?'Ashore':'Embark',active);
+  });
+}
+
 export function companyOrders(game) {
   const s=game.ship;
   const orders=Object.entries(OFFICERS).map(([id,t])=>{
@@ -19,10 +29,7 @@ export function companyOrders(game) {
     const cost=next.silver+' silver · '+next.drills+(next.drills===1?' drill':' drills');
     orders.push(berthOrder('launch','Fit '+next.name,locked?'Break chain '+tier:cost,locked || s.bank<next.silver || drills(s)<next.drills));
   }
-  if(tier) for (const [id,party] of Object.entries(PARTIES)) {
-    const active=party===partyOf(s);
-    orders.push(berthOrder('party.'+id,party.name,active?'Aboard':'Embark',active));
-  }
+  orders.push(...partyOrders(s));
   for (const [op,keys] of [['hone',honeable(game)],['cut',cuttable(game)]]) {
     for (const id of keys) {
       const card=cardAs(id,op==='hone' || isHoned(game,id));
@@ -44,7 +51,7 @@ export function crewCommand(game,id) {
   }
   if (op==='party') {
     s.party=key;
-    s.note=partyOf(s).name+' will lead the next landing.';
+    s.note=partyOf(s).name+' will lead the next fight ashore.';
     return;
   }
   if (op==='mate') {

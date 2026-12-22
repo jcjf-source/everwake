@@ -5,14 +5,14 @@ import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago
 import { capacity, fitted, PARTS, HULLS } from '../data/shipyard.js';
 import { LEGENDS, legendFoe } from '../data/legends.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
-import { DIRECTIONS, hexEquals, hexDistance, hexesInRange } from '../world/hex.js';
-import { availableMarks, cleared, near, mooring, port, seaPath, nextLeg, unlocked } from '../world/seaChart.js';
+import { DIRECTIONS, hexEquals, hexDistance } from '../world/hex.js';
+import { availableMarks, cleared, near, mooring, port, seaPath, nextLeg, unlocked, shoreLineup } from '../world/seaChart.js';
 import { commission, yardOrders, refit, berthOrder as choice } from './shipyard.js';
 import { engageFleet, FOES, issue, orders, maxHull } from './naval.js';
 import { engagement, readiness } from './seaReadiness.js';
 import { lastWatch } from './lastWatch.js';
 import { startBattle } from './battleFlow.js';
-import { companyOrders, crewCommand } from './company.js';
+import { companyOrders, crewCommand, partyOrders } from './company.js';
 import { OFFICERS, officerAt, recruited } from '../data/company.js';
 import { diveOrders, diveAction } from './diving.js';
 import { STORIES, oathAt } from '../data/islandStories.js';
@@ -87,7 +87,7 @@ export function fleetOrders(game) {
         if (home && s.finished && !s.convoy) list.push(choice('season','Next tide','Reset encounters · Keep your fleet'));
         const hunts=availableMarks(w,s).filter(m=>m.type==='hunt');
         for (const m of hunts) if (s.bounty!==m.id) list.push(choice('bounty.'+m.id,FOES[m.kind].name,portName(m.port)+' · '+(9+m.sea*4)+' silver'));
-      }
+      } else list.push(...partyOrders(s));
     }
     for (const t of siteOrders(game)) {
       if (!t.done && !t.needs && t.nearby) list.push(choice('site.'+t.index,t.name,t.hint));
@@ -326,10 +326,7 @@ function challenge(game,t) {
   s.raid=t.id;
   s.mate??='bryn';
   s.launch??=0;
-  const hosts=hexesInRange(game.player.position,3).filter(h=>!hexEquals(h,game.player.position)
-    && game.world.tileAt(h)?.island===s.shore && game.world.isWalkable(h))
-    .sort((a,b)=>hexDistance(a,t.at)-hexDistance(b,t.at));
-  const foes=t.foes.map((id,i)=>game.enemies.add(id,hosts[i],undefined,{transient:true}));
+  const foes=shoreLineup(game,t).map(e=>game.enemies.add(e.type,e.home,undefined,{transient:true}));
   return startBattle(game,foes);
 }
 

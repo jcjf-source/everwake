@@ -8,6 +8,7 @@ import { createSea, HORIZON, buoyancy } from './voyageSea.js';
 import { shipArt, monsterArt, wash, cliffs, wreckArt, smoke } from './voyageArt.js';
 import { drawSkiff } from './skiffStage.js';
 import { drawVisitor } from './navalStage.js';
+import { paintPortrait } from './shoreSight.js';
 import { LANES, lanes, maxHull } from '../systems/naval.js';
 import { intentOf, submerged } from '../systems/navalIntents.js';
 import { lightningAt, seaSkyline, skylineLayout, paintedSea } from './seaSkyline.js';
@@ -249,7 +250,14 @@ export function voyageView(water, art, s, world) {
       if (active && b.escortLane!=null) vessel(x(b.escortLane),.608,step*.95,null,1,.1,true);
       else if (!active) vessel(w*.805,.49,span*.43,null,s.heading??1,pace,true);
     }
-    if (sight) {
+    if (sight?.portrait) {
+      const px=w*.5,py=h*.737;
+      const width=Math.min(w*.84,h*.94);
+      if (!sea || !drawVisitor(c,px,py,width,h*.551,
+        {portrait:sight.portrait,t,flash,bearing:(bow-.5)*1.87})) {
+        paintPortrait(c,sight.portrait,px,py,Math.min(width*.52,h*.36));
+      }
+    } else if (sight) {
       vessel(w*.5,.696,Math.min(w*.81,h*1.25),sight.kind,heading,0);
     } else if (s.hullId || !skiff(x(pos),waterline,span,pace)) vessel(x(pos),waterline,span,null,heading,pace);
     if (breaking && age>.21) breakSpray(c,x(fx.crest.lane),h,step,(age-.21)/.58,fx.crest.riding);

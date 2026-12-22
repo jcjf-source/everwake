@@ -7,6 +7,7 @@ import * as T from '../vendor/three.module.min.js';
 import { SEA_BEASTS, seaBeast } from './seaBeasts.js';
 import { RAIDERS, shipPlan } from './shipPlans.js';
 import { tallShip } from './tallShips.js';
+import { shorePortrait } from './shoreSight.js';
 
 const {sin,cos,PI}=Math;
 const WIDTH=350, ABOVE=220, HEIGHT=260;
@@ -120,14 +121,16 @@ function build() {
   const target=new T.Vector4(), tint=new T.Color(), centre=new T.Vector3();
   const uniforms={uTime:{value:0},uFlash:{value:0},uHurt:{value:0},uWind:{value:1},uLight:{value:target},uTint:{value:tint}};
   const material=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide});
+  material.defaultAttributeValues.aFlex=[0,0,0,0];
   const meshes=new Map();
-  function draw(width,{kind,t,phase,flash=0,hit=0,plan,turn=1,angle=.29,listing=0,wind=1,bearing=0,depth=0,crest=0}) {
+  function draw(width,{kind,portrait,t,phase,flash=0,hit=0,plan,turn=1,angle=.29,listing=0,wind=1,bearing=0,depth=0,crest=0}) {
     const w=Math.max(384,Math.min(1424,Math.ceil(width/32)*32));
     if (w!==canvas.width) renderer.setSize(w,Math.ceil(w*HEIGHT/WIDTH),false);
-    const key=plan?.key??(kind==='leviathan'?kind+phase:kind);
+    const key=portrait?'shore:'+portrait:plan?.key??(kind==='leviathan'?kind+phase:kind);
     let mesh=meshes.get(key);
     if(!mesh) {
-      mesh=new T.Mesh(plan?tallShip(plan):seaBeast(kind,phase),material);
+      const geometry=portrait?shorePortrait(portrait):plan?tallShip(plan):seaBeast(kind,phase);
+      mesh=new T.Mesh(geometry,material);
       // A new loadout has a different silhouette. Release old fittings
       // after browsing two yards rather than keeping every combination.
       if(meshes.size>=16) {
@@ -146,7 +149,10 @@ function build() {
       target.fromArray(source);
       tint.setHex(source[4]);
     } else target.set(0,-400,0,0);
-    if (plan) {
+    if (portrait) {
+      mesh.rotation.set(.036,-1.05+bearing+.09*sin(t*.59),0,'XYZ');
+      mesh.position.y=-1;
+    } else if (plan) {
       const tack=turn<.5?1:-1;
       mesh.scale.z=tack;
       mesh.rotation.set(.147+.013*sin(t*1.32),-angle-(PI-2*angle)*turn,.021*sin(t)-listing*.055-.034*hit,'XYZ');
@@ -246,7 +252,7 @@ function spray(c,t,mesh,plan,pace,hit) {
 export function drawVisitor(c,x,y,span,tall,options) {
   const {kind,t=0,roll=0,flip=-1,hit=0,ship,pace=0,listing=0}=options;
   const isCraft=kind?RAIDERS.includes(kind):!!ship?.hullId;
-  if(!isCraft&&!SEA_BEASTS.includes(kind)) return false;
+  if(!options.portrait&&!isCraft&&!SEA_BEASTS.includes(kind)) return false;
   const plan=isCraft?shipPlan(kind,ship):null;
   const stage=visitorStage();
   if(!stage) return false;
@@ -255,7 +261,10 @@ export function drawVisitor(c,x,y,span,tall,options) {
   c.save();
   c.translate(x,y);
   c.rotate(roll*(plan ? .83 : .36));
-  if (plan) {
+  if (options.portrait) {
+    const scale=Math.min(span/316,tall/195);
+    c.scale(scale,scale);
+  } else if (plan) {
     const vertical=Math.min(span/300,tall/mesh.geometry.boundingBox.max.y);
     c.scale(Math.min(span/300,vertical*1.35),vertical);
     if(kind==='ironclad') {
@@ -305,7 +314,7 @@ export function drawVisitor(c,x,y,span,tall,options) {
       smokeTrail(c,t,centre.x,-centre.y,12,true);
     }
     spray(c,t,mesh,plan,pace,hit);
-  } else froth(c,t,kind,hit);
+  } else if(!options.portrait) froth(c,t,kind,hit);
   c.restore();
   return true;
 }

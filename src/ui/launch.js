@@ -60,7 +60,7 @@ export function launchPage(s,menu) {
     <p>Each refit carries another rank of the company ashore, up to 6. Earn a drill from each secure island and every four wins at sea.</p>
     <details><summary>All six refits</summary><ol>${LAUNCH.map((p,i)=>`<li><b>${p.name}</b> · ${i<tier?'Fitted':p.silver+' silver · '+p.drills+(p.drills===1?' drill':' drills')}<br>${p.benefit}</li>`).join('')}</ol></details>
     <h3>Landing party</h3>
-    <p>Change parties for free at any secure dock. Skills unlock at launch levels 1, 3 and 5. The first mate comes too.</p>
+    <p>Change parties for free beside your ship, even on hostile shores. Skills unlock at launch levels 1, 3 and 5. The first mate comes too.</p>
     ${roster}
   </div>`;
 }

@@ -2,7 +2,7 @@
 import { hashInts } from '../core/rng.js';
 import { ARCHIPELAGO, REGIONS, SEAS, regionOf, flagship } from '../data/archipelago.js';
 import { createReachWorld } from './reach.js';
-import { hexDistance, hexKey, hexesInRange, hexRing } from './hex.js';
+import { hexDistance, hexKey, hexesInRange, hexRing, hexEquals } from './hex.js';
 import { findPath } from './pathfinding.js';
 import { LEGENDS, revealed, legendId } from '../data/legends.js';
 import { STORIES } from '../data/islandStories.js';
@@ -121,6 +121,16 @@ export function nextLeg(w,s,path,limit=rangeOf(s)) {
     if(contact || stop || chase) break;
   }
   return steps;
+}
+
+/** Match the inspection and the encounter. Until the player gets there,
+ * use the site itself as the approach, as the Walk button does. */
+export function shoreLineup(game,site) {
+  const at=near(game.player.position,site.at)?game.player.position:site.at;
+  const hosts=hexesInRange(at,3).filter(h=>!hexEquals(h,at)
+    && game.world.tileAt(h)?.island===game.ship.shore && game.world.isWalkable(h))
+    .sort((a,b)=>hexDistance(a,site.at)-hexDistance(b,site.at));
+  return site.foes.map((type,i)=>({type,home:hosts[i],transient:true}));
 }
 
 export function landPath(game,dest) {
