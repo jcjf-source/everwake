@@ -38,10 +38,12 @@ function shipPicker(s) {
 function column(part,kit,draft) {
   const {type,name,style,cards}=part;
   const fixed=type==='hull';
+  const label=fixed?'Fixed pair':'Ship default';
   return `<section id="mount-${type}" class="mount from-${type}" aria-label="${RARITY[type]}">
     <div class="sourceHeading">
       <small>${RARITY[type]}</small>
-      <span>${fixed?'Fixed pair':'Choose one'}</span>
+      ${fixed || draft[type]==null?`<span>${label}</span>`:
+        `<button data-stock="${type}" aria-label="Use each ship’s default ${type}">Use default</button>`}
     </div>
     <h3>${name}</h3>
     ${fixed?shipPicker(draft):
@@ -74,7 +76,7 @@ export function outfitPanel(draft,kit) {
           <button data-lead="orders" aria-pressed="${lead==='orders'}">Orders first</button>
         </div>`}
       </div>
-      <div id="openingList">${hand.map(key=>{
+      <div id="openingList" role="group" aria-label="Your first five cards">${hand.map(key=>{
         const card=kit[kind(key)],origin=sourceFor(card);
         const tag=origin?.name??(card.rarity==='signature'?'Signature':card.rarity==='legendary'?'Legend':
           draft.opening?.includes(key)?'Prize':'Order');

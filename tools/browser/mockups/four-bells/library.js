@@ -1,12 +1,12 @@
-import { HULLS } from '../../../../src/data/hulls.js';
+import { HULLS, tierOf } from '../../../../src/data/hulls.js';
 import { ALL, ABOARD, INDEX, legendary, regular, signatureFor } from './catalogue.js';
 import { commands } from './cards.js';
 import { RARITY, SCHOOL } from './patterns.js';
 import { known, requirement, saveLog } from './rewards.js';
 import { outfitPanel, sourceList } from './outfit.js';
-import { sourceFor, choices, equipment, changeGear } from './equipment.js';
+import { sourceFor, equipment, changeGear } from './equipment.js';
 import { fitRig } from './voyage.js';
-import { cycleHull, kitCards, savedOrders, PRESETS, baseCards, canUse, equip, favourite, missingFor, useBuild, sizeOf, trophies } from './loadouts.js';
+import { cycleHull, pickHull, kitCards, savedOrders, PRESETS, baseCards, canUse, equip, favourite, missingFor, useBuild, sizeOf, trophies } from './loadouts.js';
 import { countKnown, logbook } from './logbook.js';
 import { face } from './hand.js';
 import { art } from './art.js';
@@ -34,6 +34,7 @@ export function library(setup,rig,log,save,tab='ready') {
   let draft=setup,slot=0,view=0,pick=setup.signature??baseCards(setup)[slot];
   const get=k=>box.querySelector('#'+k);
   const fit=id=>canUse(draft,log,id);
+  const canBoard=id=>!draft.voyage || tierOf(id).chains<=draft.sea;
   box.innerHTML=`
     <div class="dialog-top">
       <div><small id="fitShip"></small>
@@ -112,7 +113,9 @@ export function library(setup,rig,log,save,tab='ready') {
     const preset=presets()[get('preset').selectedIndex];
     const missing=missingFor(draft,log,preset);
     get('useBuild').disabled=missing.length>0;
-    get('useBuild').title=get('buildRule').textContent=missing.length?'Learn '+missing.map(id=>kit[id].name).join(', ')+'.':preset.text;
+    const parts=equipment({...preset,hullId:draft.hullId}).slice(1).map(part=>part.name).join(' + ');
+    get('useBuild').title=get('buildRule').textContent=missing.length?
+      'Learn '+missing.map(id=>kit[id].name).join(', ')+'.':parts+'. '+preset.text;
   }
 
   function manifest() {
@@ -165,13 +168,15 @@ export function library(setup,rig,log,save,tab='ready') {
       active?'In slot '+(slot+1):full?'Both fitted':'Replace '+kit[target].name;
     const part=sourceFor(card);
     if(part) {
-      const on=equipment(draft).includes(part);
+      const current=equipment(draft).find(p=>p.type===part.type);
+      const on=current===part,ship=part.type==='hull';
       const mate=part.cards.find(c=>c.id!==pick);
-      button.disabled=!on && part.type==='hull';
-      button.textContent=on?'View ship & gear':part.type==='hull'?'Other ship':'Fit '+part.name;
-      get('useRule').textContent=(part.type==='hull'?part.name+' only. ':part.name+'. ')+
-        'Paired with '+mate.name+'. '+(on?'These two cards come with your '+part.type+'.':
-        part.type==='hull'?'Select this hull in Fleet.':'Fitting this pair replaces both '+part.type+' cards.');
+      button.disabled=ship && !canBoard(part.id);
+      button.textContent=on?'View ship & gear':button.disabled?'Locked':(ship?'Choose ':'Fit ')+part.name;
+      const rule=on?'Both come with your '+part.type+'.':button.disabled?
+        'Win '+tierOf(part.id).chains+' duels in this voyage to unlock this hull.':
+        'Replaces '+current.cards.map(c=>c.name).join(' and ')+'.';
+      get('useRule').textContent=part.name+' · Paired with '+mate.name+'. '+rule;
     }
     button.classList.toggle('equipped',!!special && active);
     for(const b of box.querySelectorAll('[data-design]')) b.setAttribute('aria-pressed',String(b.dataset.design===pick));
@@ -204,9 +209,10 @@ export function library(setup,rig,log,save,tab='ready') {
     if(shown.length && !shown.some(c=>c.id===pick)) pick=shown[0].id;
     get('cardGrid').innerHTML=shown.length?shown.map(({id})=>{
       const count=slots.filter(k=>k===id).length;
-      const tag=count?'Fitted ×'+count:setup.voyage && !known(log,id)?'Locked':
-        INDEX[id].rarity==='signature' && !fit(id)?HULLS[INDEX[id].hullId].name:sourceFor(kit[id])?.name??'';
-      return `<button data-design="${id}" aria-label="${kit[id].name} · ${RARITY[kit[id].rarity]} ${tag}">
+      const part=sourceFor(kit[id]);
+      const tag=part?(count?'✓ ':'')+part.name:count?'Fitted ×'+count:setup.voyage && !known(log,id)?'Locked':
+        INDEX[id].rarity==='signature' && !fit(id)?HULLS[INDEX[id].hullId].name:'';
+      return `<button data-design="${id}" aria-label="${kit[id].name} · ${RARITY[kit[id].rarity]} ${part && count?'Fitted ':''}${tag}">
         ${face(id,kit)}${tag?'<em>'+tag+'</em>':''}</button>`;
     }).join(''):`<p>No matches. <button id="resetFilter">Show all ${ALL.length} cards</button></p>`;
     get('range').textContent=shown.length?(start+1)+'–'+(start+shown.length)+' of '+choices.length:'No cards';
@@ -239,13 +245,27 @@ export function library(setup,rig,log,save,tab='ready') {
       if(scrollTo) get('mount-'+scrollTo).scrollIntoView({block:'nearest'});
     }
   }
-  function setPart(part) {
-    const old=equipment(draft).find(p=>p.type===part.type);
-    const next=changeGear(draft,part.type,part.id);
-    if(!next || old===part) return;
+  function setPart(type,id) {
+    const next=changeGear(draft,type,id);
+    if(!next || draft[type]===id) return;
     draft=next;
     render();
-    message('Fitted '+part.name+' in place of '+old.name+'. Both cards changed.');
+    const part=equipment(draft).find(p=>p.type===type);
+    message(part.name+(id===null?' · This slot follows the ship again.':' · Stays fitted when you change ships.'));
+  }
+  function selectHull(next) {
+    if(!canBoard(next.hullId)) return;
+    signatures.set(draft.hullId,draft.signature);
+    draft=next;
+    if(signatures.has(draft.hullId)) draft.signature=signatures.get(draft.hullId);
+    refreshShip();
+    pick=draft.signature??baseCards(draft)[0];
+    get('query').value='';
+    get('school').value='any';
+    get('rarity').value='ready';
+    view=0;
+    render();
+    message(hull.name+' · '+equipment(draft)[0].style);
   }
   get('shipTab').onclick=()=>togglePanel(true);
   get('ordersTab').onclick=()=>togglePanel(false);
@@ -256,19 +276,9 @@ export function library(setup,rig,log,save,tab='ready') {
   get('outfit').onclick=e=>{
     const b=e.target.closest('button');
     if(!b) return;
-    const {weapon,fitting,lead,inspect,step}=b.dataset;
+    const {weapon,fitting,lead,inspect,step,stock}=b.dataset;
     if(step) {
-      signatures.set(draft.hullId,draft.signature);
-      draft=cycleHull(draft,Number(step));
-      if(signatures.has(draft.hullId)) draft.signature=signatures.get(draft.hullId);
-      refreshShip();
-      pick=draft.signature??baseCards(draft)[0];
-      get('query').value='';
-      get('school').value='any';
-      get('rarity').value='ready';
-      view=0;
-      render();
-      message(hull.name+' · '+equipment(draft)[0].style);
+      selectHull(cycleHull(draft,Number(step)));
       get('outfit').querySelector('[data-step="'+step+'"]').focus({preventScroll:true});
       return;
     }
@@ -281,18 +291,17 @@ export function library(setup,rig,log,save,tab='ready') {
       get('cardGrid').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
       return;
     }
-    if(weapon || fitting) {
-      const type=weapon?'weapon':'fitting';
-      setPart(choices(type).find(p=>p.id===b.dataset[type]));
+    if(weapon || fitting || stock) {
+      const type=stock??(weapon?'weapon':'fitting');
+      setPart(type,b.dataset[type]??null);
+      get('mount-'+type).querySelector('[aria-pressed=true]').focus({preventScroll:true});
     } else if(lead) {
       draft={...draft,lead};
       render();
       message(lead==='orders'?'Your chosen orders lead after any prizes and special cards.':
         'Your ship leads after any prizes and special cards.');
+      get('leadChoice').querySelector('[aria-pressed=true]').focus({preventScroll:true});
     }
-    // Keep keyboard focus on the control after refreshing both cards.
-    get('outfit').querySelector(weapon?'[data-weapon="'+weapon+'"]':
-      fitting?'[data-fitting="'+fitting+'"]':'[data-lead="'+lead+'"]')?.focus({preventScroll:true});
   };
 
   get('cardGrid').onclick=e=>{
@@ -311,9 +320,9 @@ export function library(setup,rig,log,save,tab='ready') {
     if(!b) return;
     slot=+b.dataset.base;
     get('replaceSlot').selectedIndex=slot;
-    if(!regular(pick) || box.querySelector('.reading').hidden) {
+    if(!regular(pick) || box.querySelector('.reading').hidden || get('rarity').value==='aboard') {
       pick=baseCards(draft)[slot];
-      filter('ready');
+      filter('orders');
     } else readCard();
   };
   get('specials').onclick=e=>{
@@ -360,7 +369,10 @@ export function library(setup,rig,log,save,tab='ready') {
   get('equipCard').onclick=()=>{
     const part=sourceFor(kit[pick]);
     if(part) {
-      if(!equipment(draft).includes(part)) setPart(part);
+      if(!equipment(draft).includes(part)) {
+        if(part.type==='hull') selectHull(pickHull(draft,part.id));
+        else setPart(part.type,part.id);
+      }
       togglePanel(true,part.type);
       return;
     }

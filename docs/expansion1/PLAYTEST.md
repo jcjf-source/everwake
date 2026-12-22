@@ -6,9 +6,13 @@ This guide covers the local campaign on `expansion-1`. The public game still sto
 
 For the separate [Four Bells mockup](../../tools/browser/mockups/four-bells/README.md), run `node tools/browser/mockups/four-bells/standalone.mjs --serve` and open its printed link. Choose **Fleet → Six-sea voyage** to unlock the same seven hulls over six duels. Use **Sea trials** to compare any ship and sea immediately. Movement comes entirely from cards. The campaign below uses the sailing map, land deck, crew stations and silver economy.
 
-Append `#cards` to the preview link to explore all 96 naval designs. Use `#chain` to jump into a guided combo or try **Chain fire → Load → Use deck** with **Reef Cutter** on the **Shattered Coast**. Play **Pump out → Reef run → Scattershot → Splinter storm** to see how two hits chain together.
+Append `#gear` to compare hulls. Each hull supplies two specific cards. Choose a weapon and a fitting for two more pairs. Pick your own six orders, then compare **Ship first** and **Orders first** to see your opening hand. Confirm with **Use deck** to return to Fleet.
 
-Use **Fleet → Build deck** between voyage fights. Pick a local reward after each victory. Earn signatures through ship wins and legendary manoeuvres through challenges. The deck’s **Log** tracks both. Use **Log → Export** to take your collection and saved decks to a different preview address. The current voyage stays in its tab.
+To feel the difference, try the [Whaler and Storm Brig openings](../../tools/browser/mockups/four-bells/README.md#compare-two-ships) against the same opponent. The Whaler chains quiet hits. The Brig repairs its guns and builds Wake for its next volley.
+
+Append `#cards` to explore all 122 naval designs. Use `#chain` to jump into a guided combo or try **Orders → Chain fire → Load → Use deck** with **Reef Cutter** on the **Shattered Coast**. Play **Pump out → Reef run → Scattershot → Splinter storm** to see how two hits chain together.
+
+Use **Fleet → Build deck** between voyage fights. Pick a local reward after each victory. **Bring aboard** adds an extra copy to this voyage. **Learn only** keeps the deck lean. Earn signatures through ship wins and legendary manoeuvres through challenges. The deck’s **Log** tracks both. Use **Log → Export** to take your collection and saved decks to a different preview address. The current voyage stays in its tab.
 
 ## Start here
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { HULLS } from '../src/data/hulls.js';
 import { start, plot } from '../tools/browser/mockups/four-bells/battle.js';
 import { INDEX, ALL, isPrize } from '../tools/browser/mockups/four-bells/catalogue.js';
-import { fittings, initial } from '../tools/browser/mockups/four-bells/cards.js';
+import { aboard, fittings, initial, pick } from '../tools/browser/mockups/four-bells/cards.js';
 import { STARTER, kind, endTurn } from '../tools/browser/mockups/four-bells/deck.js';
 import { WEAPONS, FITTINGS, SOURCES, SUPPLIED, changeGear, equipment, gearOf, sourceFor } from '../tools/browser/mockups/four-bells/equipment.js';
 import { CORE, CAPTAIN, PRESETS, pickHull, useBuild, baseCards, kitCards, equip, favourite, canUse, savedOrders, sizeOf } from '../tools/browser/mockups/four-bells/loadouts.js';
@@ -56,6 +56,19 @@ test('All 63 combinations deal their own kit and keep it through a reshuffle',()
   assert.equal(openings.size,63);
 });
 
+test('The Whaler and Storm Brig can play the two guide openings from their stock hands',()=>{
+  const pass=(hull,slots)=>plot(start(pickHull(trial,hull)),{slots,keep:null},fittings());
+  const quiet=pass(2,[aboard('left'),pick('towline'),aboard('iron'),pick('haul')]);
+  const loud=pass(3,[pick('stormPump'),pick('port'),pick('roundShot'),null]);
+  for(const p of [quiet,loud]) {
+    assert.equal(p.reason,'');
+    assert.equal(p.taken,0);
+    assert.deepEqual(p.state.faults,['guns']);
+  }
+  assert.deepEqual([quiet.dealt,quiet.next.wake,quiet.next.faults],[27,8,['guns']]);
+  assert.deepEqual([loud.dealt,loud.next.wake,loud.next.faults],[23,71,[]]);
+});
+
 test('Changing hull or gear affects only its own cards and never loses the captain’s choices',()=>{
   const log=blankLog();
   const mine=equip(equip(skiff,log,'needle',2),log,'fog',4);
@@ -72,6 +85,19 @@ test('Changing hull or gear affects only its own cards and never loses the capta
   assert.deepEqual(start({...other,lead:'orders'}).deck.hand,[other.signature,...other.cards.slice(0,4)]);
   assert.deepEqual(start(mine).deck.cards.filter(k=>!deck.cards.includes(k)).sort(),
     [...kitCards(skiff),skiff.signature].sort());
+});
+
+test('Restoring one slot follows each hull again and preserves the rest of the build',()=>{
+  const custom={...equip(skiff,blankLog(),'needle',2),weapon:'cannon',fitting:'sails',lead:'orders'};
+  const reset=changeGear(custom,'weapon',null);
+  assert.deepEqual(gearOf(reset),{weapon:'ballista',fitting:'sails'});
+  const cutter=pickHull(checkpoint(reset),1);
+  assert.deepEqual(gearOf(cutter),{weapon:'swivels',fitting:'sails'});
+  assert.deepEqual(baseCards(cutter),baseCards(custom));
+  assert.equal(cutter.lead,'orders');
+  assert.equal(favourite(cutter).weapon,undefined);
+  assert.deepEqual(gearOf(changeGear(cutter,'fitting',null)),gearOf(pickHull(skiff,1)));
+  assert.equal(changeGear(custom,'hull',null),null);
 });
 
 test('Loaned cards never follow a prize into the next hold, retry, favourite or backup',()=>{

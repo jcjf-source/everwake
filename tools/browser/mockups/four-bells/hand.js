@@ -1,3 +1,4 @@
+import { sourceFor } from './equipment.js';
 import { RARITY } from './patterns.js';
 import { handSlots, peekScale, CARD_RATIO } from '../../../../src/ui/handLayout.js';
 import { suggest } from './battle.js';
@@ -12,7 +13,7 @@ const subjects={Guns:'rust',Sail:'azure',Powder:'amber',Repair:'sea',Guard:'viol
 export function face(key,kit,spent=false) {
   const id=kind(key),c=kit[id];
   const tag=c.station==='guns'?'Loud':c.station==='bow'?'Quiet':c.suit;
-  const stamp=spent?'Spent':c.rarity==='legendary'?'1 use':c.rarity==='signature'?'Ship':
+  const stamp=spent?'Spent':c.rarity==='legendary'?'1 use':c.rarity==='signature'?'Signature':
     ['rare','uncommon','hull','weapon','fitting'].includes(c.rarity)?RARITY[c.rarity]:'';
   const noise=c.noise && c.power?(c.noise>0?'+':'−')+Math.abs(c.noise)+' Wake':'';
   const note=noise||tag;
@@ -158,7 +159,8 @@ export function showBadges(p,preview=false) {
     if(preview && hit && (!follow || info.dealt>follow.dealt)) follow={...info,name:c.name};
     if(!preview) {
       b.disabled=dormant;
-      const description=c.name+' · '+shown.cost+' crew · '+c.text+(shown.silent?' Silenced.':'');
+      const origin=sourceFor(c);
+      const description=c.name+' · '+(origin?origin.name+' · ':'')+shown.cost+' crew · '+c.text+(shown.silent?' Silenced.':'');
       const note=label||issue;
       b.setAttribute('aria-label',used>=0?'Recall '+c.name+' from '+label:
         description+(note?' '+note:'')+(ship?' Returns every turn.':''));

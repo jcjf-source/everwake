@@ -82,6 +82,7 @@ export function equipment(s) {
 }
 
 export function changeGear(s,type,id) {
-  if(!choices(type).some(part=>part.id===id)) return null;
+  const parts=choices(type);
+  if(!parts.length || id!==null && !parts.some(part=>part.id===id)) return null;
   return {...s,[type]:id};
 }

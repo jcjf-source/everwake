@@ -717,6 +717,11 @@ async function checkGear() {
   const preview=()=>ev('[...document.querySelectorAll("#openingList [data-inspect]")].map(b=>b.dataset.inspect)');
   await screen(1366,810);
   await enter('#gear');
+  async function inspectWhaler() {
+    await tap('#ordersTab');
+    await ev('for(const [id,value] of [["rarity","hull"],["query","Towing iron"]]) {const b=document.getElementById(id);b.value=value;b.dispatchEvent(new Event("input"));}');
+    await tap('[data-design="towline"]');
+  }
   const seen=new Set();
   for(let i=0;i<7;i++) {
     assert.equal((await aboard()).length,6);
@@ -729,6 +734,17 @@ async function checkGear() {
   await tap('[data-weapon="cannon"]');
   await tap('[data-fitting="sails"]');
   assert.deepEqual(await aboard(),['veilTurn','bullseye','roundShot','heatedShot','backwind','redTack']);
+  const orders=await text('chooseOrders');
+  await tap('[data-stock="weapon"]');
+  await tap(next);
+  assert.deepEqual(await aboard(),['crossfire','reefSkip','grape','pursuitGun','backwind','redTack']);
+  await inspectWhaler();
+  assert.match(await text('useRule'),/Crossfire and Skip the reef/);
+  await tap('#equipCard');
+  assert.deepEqual(await aboard(),['towline','dive','steelBolt','netBolt','backwind','redTack']);
+  await tap('[data-stock="fitting"]');
+  assert.deepEqual(await aboard(),['towline','dive',...skiff.slice(2)]);
+  assert.equal(await text('chooseOrders'),orders);
   await tap('#undoDeck');
   assert.deepEqual(await aboard(),skiff);
   await screen(320,568,true);
@@ -753,6 +769,8 @@ async function checkGear() {
   await tap('#deckList');
   assert.match(await text('catalogue'),/Grapeshot/);
   assert.doesNotMatch(await text('catalogue'),/Steel bolt/);
+  assert.deepEqual(await ev('[...document.querySelectorAll("#catalogue .dealtCard small")].slice(0,6).map(b=>b.textContent)'),
+    ['Lantern Skiff','Lantern Skiff','Swivel guns','Swivel guns','Repair locker','Repair locker']);
   await tap('#done');
   await tap('#fleet');
   await tap('#voyage');
@@ -761,6 +779,9 @@ async function checkGear() {
   assert.match(await text('fitShip'),/Reef Cutter/);
   await tap(next);
   assert.match(await text('fitShip'),/Lantern Skiff/);
+  await inspectWhaler();
+  assert.ok(await ev(id('equipCard')+'.disabled'));
+  assert.match(await text('useRule'),/Win 2 duels/);
   await tap('#exitLibrary');
   await tap('#cancel');
   assert.deepEqual(await hand(),five);

@@ -1,3 +1,5 @@
+import { CORE, ordinary } from './loadouts.js';
+import { sourceFor } from './equipment.js';
 import { ALL } from './catalogue.js';
 import { DEEDS, known } from './rewards.js';
 import { RARITY } from './patterns.js';
@@ -7,7 +9,7 @@ import { SEA_RULES } from '../../../../src/data/seaRules.js';
 import { HULL_TRAITS, RIVALS, finalSea, limitFor, crossingAdvice } from './crossing.js';
 import { shipyard } from './shipyard.js';
 import { REFITS, fittings } from './cards.js';
-import { SPOILS, inHand } from './deck.js';
+import { SPOILS, inHand, kind } from './deck.js';
 import { face } from './hand.js';
 import { art } from './art.js';
 import { get } from './hud.js';
@@ -45,10 +47,12 @@ export function sheets(actions) {
       <h3>Chain your orders</h3>
       <p>Read the bells from left to right. A crew assist saves 1 crew on the next order that costs crew. Free cards leave the assist in place. A silent shot adds no Wake. Most bonuses last for this turn. Cards that mention next turn let you carry guard, damage or assistance across.</p>
       <h3>Build your deck</h3>
-      <p>Open <b>Fleet → Build deck</b> to change twelve cards or try a preset. Choose a signature for the current ship and one legendary manoeuvre. Your signature starts in hand. A legend leaves the draw pile for the rest of the duel when played. In Sea trials both start in hand.</p>
-      <p>Each voyage victory offers a choice of three local cards. Win one and three duels aboard the same ship to learn its other signatures. Complete a sea’s challenge and win to learn its legend. Check <b>To learn</b> in the catalogue for the exact goals.</p>
+      <p>Open <b>Fleet → Build deck</b>. The hull gives you two fixed cards. Choose one weapon and one fitting for two more cards each. Swapping equipment exchanges the pair. Refits improve your existing cards.</p>
+      <p>Use <b>Orders</b> to fill your six remaining slots. You can take two copies of a design. Return to <b>Ship &amp; gear</b> to compare your opening hand with the ship or your own orders first.</p>
+      <p>Add a signature and a legend if you want them. The signature starts in hand. A legend can be played once per duel. In Sea trials both start in hand.</p>
+      <p>Each voyage victory offers three local designs. <b>Bring aboard</b> adds your pick to the next hand. <b>Learn only</b> keeps the deck the same size. Both teach the design for future voyages. Your first and third wins aboard the same ship teach its other signatures. Complete a sea’s challenge and win to learn its legend. Check <b>To learn</b> in the catalogue for the exact goals.</p>
       <p>Once a turn, drag a card to the discard pile to draw a replacement. Drag one to <b>Keep</b> to carry it over. You can also tap <b>Trade</b> or <b>Keep</b> and then tap a card. The rest of the hand is discarded after sailing. Draw back to five, shuffling the discard pile only when the draw pile runs out.</p>
-      <p>${!fleet || p.state.voyage?'Choose <b>Take a card</b> after winning. A prize joins your deck and appears in your next hand.':''} ${p.state.voyage?'Tier II opens after two victories and Tier III after four. Use Refit to equip your earned upgrades.':fleet?'Trials are single duels. Start a voyage to earn prizes.':'Each new corsair has 6 more hull.'} The reset menu also offers a fresh shuffle.</p>
+      <p>${p.state.voyage?'Tier II opens after two victories and Tier III after four. Use Refit to equip your earned upgrades.':fleet?'Trials are single duels. Start a voyage to earn prizes.':'Each new corsair has 6 more hull.'} The reset menu also offers a fresh shuffle.</p>
       <h3>Fire and repair</h3>
       <p>Broadside fires to either side within 322 m. Harpoon fires ahead. Other weapons have their own angles and ranges. A stern hit adds 5 damage. Inside 142 m shots add 2 more. Select a bell to check that instant. Misses still affect Wake.</p>
       <p>At 100 Wake a breach costs 9 hull and resets Wake to 28. Firing quietly helps. Flooded guns or a snared bow cannot fire. A jammed helm blocks manoeuvres. Play <b>Patch</b> or a repair card first. Repairs fix the helm, guns and bow in that order.</p>
@@ -99,6 +103,7 @@ export function sheets(actions) {
   function piles(p,tab) {
     const {deck}=p.state;
     const spent=deck.burnt??[];
+    const prizes=new Set(ordinary(deck.cards).slice(CORE));
     const piles={cards:deck.cards,hand:inHand(deck,p.order),draw:deck.draw,discard:deck.discard};
     const labels={cards:'Deck',hand:'Hand',draw:'Draw',discard:'Discard'};
     open('Ship’s deck',`<div class="pile-tabs">${Object.keys(labels).map(k=>
@@ -118,7 +123,13 @@ export function sheets(actions) {
         discard:'These cards return when the draw pile runs out. Latest discard first.',
       }[key];
       if(key==='discard') items.reverse();
-      get('catalogue').innerHTML=items.length?items.map(k=>face(k,p.kit,spent.includes(k))).join(''):'<p>This pile is empty.</p>';
+      get('catalogue').innerHTML=items.length?items.map(k=>{
+        const card=p.kit[kind(k)],source=sourceFor(card);
+        const html=face(k,p.kit,spent.includes(k));
+        if(p.state.sea==null) return html;
+        const label=source?.name??(card.rarity==='signature'?'Signature':card.rarity==='legendary'?'Legendary':prizes.has(k)?'Prize':'Order');
+        return `<div class="dealtCard from-${card.rarity}">${html}<small>${label}</small></div>`;
+      }).join(''):'<p>This pile is empty.</p>';
     }
     for(const b of page.querySelectorAll('[data-pile]')) b.onclick=()=>show(b.dataset.pile);
     get('done').onclick=close;

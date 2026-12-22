@@ -31,6 +31,10 @@
 .sourceHeading,.openingTitle{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 .sourceHeading small{font-size:.79rem;color:var(--source)}
 .sourceHeading span{color:var(--pale)}
+.sourceHeading{min-height:1.5rem}
+.sourceHeading [data-stock]{font-size:.82rem;line-height:1;color:var(--source);
+  text-decoration:underline;text-underline-offset:.15em;padding:.25rem .28rem}
+.sourceHeading [data-stock]:hover{border-color:var(--source);background:var(--wash)}
 #mounts h3{margin:.54rem 0 .69rem;font-size:1.44rem}
 .mountOptions,.vesselArt{height:clamp(52px,7.6dvh,68px);margin-bottom:.86rem}
 .vesselArt{display:flex;justify-content:space-between;align-items:center;gap:.44rem;background:radial-gradient(ellipse at bottom,#3665795c,transparent 78%);border-bottom:1px solid #a5d6ff52}
@@ -114,3 +118,12 @@
 .prizeMode{display:flex;gap:.55rem;margin-bottom:.66rem}
 .prizeMode button{border-color:var(--edge);padding:.56rem 1rem;font-size:.93rem}
 .prizeMode button[aria-pressed=true]{border-color:var(--gilt)}
+
+.dealtCard{min-width:0}
+.dealtCard small{display:block;text-align:center;font-size:.74rem;margin:.55rem 0 .1rem;color:var(--source,var(--pale))}
+
+#logbook .suppliedCount{text-align:center;font-size:.86rem;color:var(--pale);margin:.56rem auto 0}
+
+#cardGrid [data-design]{container-type:inline-size}
+#cardGrid [data-design] em{font-size:min(.67rem,7cqw);letter-spacing:.045em}
+@media(max-width:690px){#cardGrid [data-design] em{font-size:min(.6rem,7cqw)}}

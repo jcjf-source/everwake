@@ -1,3 +1,4 @@
+import { SUPPLIED } from './equipment.js';
 import { HULLS } from '../../../../src/data/hulls.js';
 import { SEAS } from '../../../../src/data/archipelago.js';
 import { ALL, isPrize } from './catalogue.js';
@@ -15,6 +16,7 @@ export function logbook(log,kit,refresh) {
       <button id="closeLog" aria-label="Back to the deck">${art('close')}</button></div>
     <div class="logBody">
       <div id="cardProgress"></div>
+      <p class="suppliedCount">Includes ${SUPPLIED.length} designs supplied by hulls, weapons and fittings.</p>
       <div class="logColumns">
         <section><h3>Ship signatures</h3>
           <p>Earn another at one and three wins aboard each ship.</p><div id="mastery"></div>
