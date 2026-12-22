@@ -68,8 +68,28 @@ try {
   await pose(130,null,'enter.ironclad');
   await pose(700,'dreadnought');
   await pose(800,'furnace');
+  await pose(65,null,'guns');
+  await pose(116,'salvo');
+  await pose(264,'broken');
+  await pose(650,null);
+  await pose(36,null,'spear');
+  await pose(156,'harpoon');
+  await pose(136,'pierced');
+  for(const [name,order] of [
+    ['grapplers','chain'],['eclipse','sun'],['mortar','mortar'],['brace','guard'],
+    ['smoke','mist'],['grave','mirror'],['embers','spark'],
+  ]) {
+    await pose(1500,null,'enter.corsair');
+    await pose(56,null,order);
+    await pose(order==='spark'?581:185,name);
+  }
+  for(const kind of ['hydra','eel','kraken','ghost','siren','leviathan']) {
+    await pose(1460,null,'enter.'+kind);
+    await pose(75,null,'end');
+    await pose(225,'incoming-'+kind);
+  }
   await s.send('Emulation.setDeviceMetricsOverride',{width:340,height:284,deviceScaleFactor:1,mobile:true});
-  await pose(150,null,'enter.kraken');
+  await pose(1350,null,'enter.kraken');
   await pose(620,'tentacles');
   await pose(1090,'phone');
   assert.deepEqual(s.logs.filter(l=>/^(EXC|error|LOG error)/.test(l)),[]);

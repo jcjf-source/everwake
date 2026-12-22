@@ -1,3 +1,4 @@
+import { contactSound, deckSound } from './navalAudio.js';
 import { showWatch } from './navalWatch.js';
 import { showStation } from './stations.js';
 import { capacity } from '../data/shipyard.js';
@@ -6,17 +7,10 @@ import { legendFoe } from '../data/legends.js';
 import { fleetPanel } from './fleet.js';
 import { voyageView } from '../render/voyageView.js';
 import { launch, command, voyageOrders, island, approaches, hike, PORTS } from '../systems/voyage.js';
-import { FOES, incoming, wakeWord, maxHull, orders } from '../systems/naval.js';
+import { FOES, wakeWord, maxHull, orders } from '../systems/naval.js';
 import { hexToPixel, hexCorners, hexesInRange, hexKey } from '../world/hex.js';
 
 const memory = new Map();
-const sounds = {
-  guns: 'heavy', spear: 'strike', guard: 'block', chain: 'shatter', repair: 'craft',
-  left: 'stepWet', right: 'stepWet', turn: 'dodge', take: 'relic', walk: 'stepSoft',
-  wreck: 'gather', land: 'arrive', dive: 'roar', cut: 'flee', harbour: 'home', direct: 'setOut', flank: 'setOut',
-  'station.wheel':'dodge','station.surf':'stepWet','station.grape':'heavy','station.felt':'craft',
-  'station.lines':'shatter','station.lance':'strike',
-};
 
 // Replay validated choices instead of trusting saved combat stats or markup.
 function restore(world, storage, key) {
@@ -108,6 +102,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
   document.body.append(dialog);
   dialog.showModal();
   const get = selector => dialog.querySelector(selector);
+  const contact=contactSound(sfx);
   const view = voyageView(...dialog.querySelectorAll('canvas'),s,world);
   const panel=options && fleetPanel(dialog,{...options,view,
     walk(path){dialog.close();options.walk(path);},
@@ -116,6 +111,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
   function show() {
     const b = s.battle;
     const fighting = b && !b.breach;
+    contact(b);
     dialog.toggleAttribute('data-contact',!!fighting);
     dialog.dataset.phase = options ? b?'battle':s.shore?'dock':'sailing' : s.phase;
     ambience.set({ weather: s.storm || s.wake >= 70 ? 'storm' : 'coast' });
@@ -164,16 +160,13 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     }
     if (panel?.click(el)) return;
     const id = el.dataset.order;
-    const lost = id === 'end' && incoming(s).loss;
-    const attack = id === 'end' && s.battle.targets.length && s.battle.kind;
-    const crest = id === 'end' && incoming(s).wave;
-    const quietGuns=id==='guns' && s.battle?.muffled;
-    const stage = wakeWord(s.wake);
+    const sound=deckSound(s,id);
+    const {kills,losses}=s;
     view.order(id);
     let result;
     if (panel) {
       if (!options.run(id)) return;
-      result={outcome:!s.battle && !s.shore?'won':null};
+      result={outcome:s.kills>kills?'won':s.losses>losses && !['cut','flee','dive'].includes(id)?'sunk':null};
       if (!s.battle) panel.reset();
     } else {
       result=command(world,s,id);
@@ -182,16 +175,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
       memory.set(key,log);
       try { storage?.setItem(key,JSON.stringify(log)); } catch { /* still resumable until reload */ }
     }
-    if (attack) {
-      sfx.play(({eel:'lightning',kraken:'lash',ghost:'arcane',reef:'roar',siren:'arcane',hydra:'lash',leviathan:'roar'})[attack]??'heavy');
-      sfx.play(lost ? 'heavyHurt' : 'guarded',270);
-    } else if (crest) sfx.play(lost ? 'heavyHurt' : 'guarded',270);
-    else sfx.play(quietGuns?'strike':sounds[id] ?? 'choose');
-    if (crest) sfx.play('stepWet',160);
-    if (id === 'guns' && !quietGuns) sfx.play('hammerFall',130);
-    if (stage !== 'Close' && wakeWord(s.wake) === 'Close') sfx.play('dread',320);
-    if (result.outcome === 'won') sfx.play('win',280);
-    if (s.battle?.breach) sfx.play('roar',220);
+    sound(sfx,result.outcome);
     show();
     if (e.detail === 0) (get('button[data-order="'+id+'"]:enabled') ?? get('.sea-orders button:enabled') ?? get('[data-order=end]'))?.focus();
   });

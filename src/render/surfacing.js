@@ -7,7 +7,7 @@ const smooth=x=>{const p=clamp(x);return p*p*(3-2*p);};
 // Keep the reveal local to the renderer. Never delay a turn for an
 // entrance, restart it on a menu repaint or put an animation in a save.
 export function surfacing() {
-  let contact,phase,deep,jaws,start;
+  let contact,phase,deep,jaws,start,round;
   return (b,now,reduce=false)=>{
     if (!b || (!b.boss && !b.breach)) {
       contact=null;
@@ -22,13 +22,14 @@ export function surfacing() {
       deep=under;
       jaws=next;
       contact=b;
+      round=b.round;
     }
     const leviathan=next || b.kind==='leviathan';
     const rising=leviathan || phase===0;
     const elapsed=(now-start)/1000;
     const p=reduce?1:clamp((elapsed-(under?.19:0))/(under?.98:leviathan?1.47:1.12));
     // A player who issues an order during the reveal needs a clear shot.
-    const ready=!next && !under && (b.used.length || b.turned || b.shifted);
+    const ready=!next && !under && (b.used.length || b.turned || b.shifted || b.round!==round);
     if(ready) start=-Infinity;
     const progress=ready?1:p;
     const depth=under?smooth(progress/.83):rising?1-smooth((progress+.065)/.78):0;

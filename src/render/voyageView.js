@@ -1,11 +1,14 @@
 import { whitecap, breakSpray } from './breakerArt.js';
 import { surfacing, trench, saltSpray } from './surfacing.js';
+import { firePlan } from './firing.js';
+import { volley } from './shotArt.js';
+import { signalFire, deckEffect } from './deckEffects.js';
 import { breakerAt } from '../systems/breakers.js';
 import { createSea, HORIZON, buoyancy } from './voyageSea.js';
 import { shipArt, monsterArt, wash, cliffs, wreckArt, smoke } from './voyageArt.js';
 import { drawSkiff } from './skiffStage.js';
 import { drawVisitor } from './navalStage.js';
-import { LANES, lanes, maxHull, incoming } from '../systems/naval.js';
+import { LANES, lanes, maxHull } from '../systems/naval.js';
 import { intentOf, submerged } from '../systems/navalIntents.js';
 import { lightningAt, seaSkyline, skylineLayout, paintedSea } from './seaSkyline.js';
 import { hexDistance } from '../world/hex.js';
@@ -23,76 +26,16 @@ function line(c,x,y,x2,y2,colour,size) {
   c.stroke();
 }
 
-function impact(c,x,y,r,p,hot) {
-  c.save();
-  c.globalAlpha = 1-p;
-  for (let i=0;i<34;i++) {
-    const a = i*2.4;
-    const s = r*(.22+.65*(i%7)/7);
-    const dx = cos(a)*s, dy = -Math.abs(sin(a))*s*1.6;
-    line(c,x+dx*p,y+dy*p+p*p*r*.6,x+dx*p*.8,y+dy*p*.8+p*p*r*.6,
-      hot && i%2 ? '#ff9025' : '#fff3d7',r*.06);
-  }
-  c.restore();
-}
-
-function volley(c,fx,px,h,step,age) {
-  const p = cap(age*3.6);
-  const y = h*(fx.returning ? .4+.4*p : .8-.4*p);
-  const fade = cap((age-.278)*2.2);
-  const r = Math.min(step,h*.23);
-  c.save();
-  c.globalAlpha = 1-fade;
-  if (fx.kind === 'kraken') {
-    c.beginPath();
-    c.moveTo(px,.37*h);
-    c.bezierCurveTo(px+r*.7,h*.53,px-r*.54,y-.14*h,px,y);
-    c.lineCap = 'round';
-    for (const [colour,width] of [['#281528',.25],['#963c5f',.21],['#ffb786',.044]]) {
-      c.strokeStyle = colour;
-      c.lineWidth = width*r;
-      c.stroke();
-    }
-  } else if (fx.kind === 'eel') {
-    c.beginPath();
-    c.moveTo(px,0);
-    for (let i=1;i<24;i++) c.lineTo(px+r*.11*sin(i*5.2+age*22),y*i/24);
-    c.lineTo(px,y);
-    c.shadowBlur = 14;
-    c.shadowColor = '#33cdff';
-    c.strokeStyle = '#dcffff';
-    c.lineWidth = 4;
-    c.stroke();
-  } else if (fx.kind === 'reef') {
-    for (const side of [-1,1]) {
-      c.beginPath();
-      c.moveTo(px+side*.26*r,y-r*.55);
-      c.lineTo(px+side*.05*r,y);
-      c.lineTo(px+side*.09*r,y-r*.55);
-      c.fillStyle = '#fff1c7';
-      c.fill();
-    }
-  } else if (!fx.hot) {
-    line(c,px,h*.8,px,y,'#ece0b1',1.4);
-    line(c,px,y+21,px,y,'#f8fcff',4);
-    for (const dx of [-7,7]) line(c,px,y,px+dx,y+10,'#fff0c2',3);
-  } else if (p < 1) {
-    line(c,px,y+(fx.returning ? -22 : 22),px,y,fx.kind === 'ghost' ? '#86fff2' : '#ffda83',5);
-    impact(c,px,h*(fx.returning ? .4 : .8),r*.5,p,true);
-  }
-  c.restore();
-  if (p === 1) impact(c,px,y,r,fade,fx.hot);
-}
-
 export function voyageView(water, art, s, world) {
   const command=s;
   let inspected=null;
+  const effects=[];
   const c = art.getContext('2d');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sea = createSea(water);
   const stage = art.parentNode;
   const contact=surfacing();
-  let last = 0, t = 0, frame, fx, scale = 1.35, travel = 0;
+  let last = 0, t = 0, frame, scale = 1.35, travel = 0;
   let pos = s.battle?.pos ?? 3;
   let enemy = s.battle?.enemy ?? 3;
   let bow = (s.battle ? s.battle.facing : s.heading ?? 1) < 0 ? 1 : 0;
@@ -139,13 +82,18 @@ export function voyageView(water, art, s, world) {
     const deck = stage.querySelector('.sea-deck');
     if (deck.style.width !== (step*LANES)+'px') deck.style.width = (step*LANES)+'px';
     const x = i => w*.5+(i-3)*step;
+    while (effects.length && now-effects[0].at>1200) effects.shift();
+    const fx=effects.findLast(effect=>effect.returning || effect.projectiles.length);
     const age = fx ? (now-fx.at)/1000 : 10;
     const active = b && !b.breach;
     const move = reduce ? 1 : 1-Math.exp(-dt*.014);
     const sailing = !inspected && (s.phase === 'passage' || (s.shore===null && !b));
     const offset = sailing || s.phase === 'walk' ? -.55 : 0;
     pos += ((active ? b.pos : 3+offset)-pos)*move;
-    enemy += ((active ? b.enemy : 3)-enemy)*move;
+    // Let the salvo leave the old position before the attacker changes lanes.
+    const source=active && fx?.returning && age<.29 ? fx.enemy : active?b.enemy:3;
+    enemy += (source-enemy)*move;
+    const recoil=fx && age>.22 && age<.59 ? sin((age-.22)*PI/.37)**2 : 0;
     const keel = (px,v) => {
       const float = buoyancy(px/w,v,w/h,t,power,travel);
       return { y: h*(v+float.dy), roll: float.roll };
@@ -170,7 +118,8 @@ export function voyageView(water, art, s, world) {
     bow += ((inspected?.turn??(heading < 0 ? 1 : 0))-bow)*(reduce ? 1 : 1-Math.exp(-dt*.0055));
     /** The skiff herself is a model. False if she has to be painted. */
     function skiff(px,v,span,pace) {
-      const { y, roll } = keel(px,v);
+      const {y,roll:balance}=keel(px,v);
+      const roll=balance+(fx?.lost?recoil*.046:0);
       const hurt = s.hull*3 < maxHull(s) || s.damage.some(Boolean);
       const unit = Math.min(span*.43,h*(active ? .163 : inspected ? .236 : .285));
       if (!drawSkiff(c,px,y,unit,{ t, ship:s, turn:bow, roll, pace, region, storm, dark, listing:Number(hurt),
@@ -187,8 +136,7 @@ export function voyageView(water, art, s, world) {
     function vessel(px,v,span,kind,flip,pace,tender=false,surge=null) {
       const { y, roll } = keel(px,v);
       const struck=!!kind?!fx?.returning && b?.hp<fx?.hp:!tender && fx?.returning && fx.lost;
-      const hit = !reduce && age>.22 && age<.59 && struck
-        ? sin((age-.22)*PI/.37)**2 : 0;
+      const hit = struck?recoil:0;
       const model=tender ? {hullId:1,banner:2} : kind ? null : s;
       const hurt=tender ? s.convoy.hp<6 : kind ? b?.hp*3<b?.maxHp : s.hull*3<maxHull(s)||s.damage.some(Boolean);
       const height=sight?.kind ? .43 : kind ? (b.breach ? .34 : .219) : tender ? .14 : active ? .345 : inspected ? .48 : .55;
@@ -273,6 +221,7 @@ export function voyageView(water, art, s, world) {
         c.setLineDash([]);
       }
       challenger(x(enemy),.398,reach,b.kind);
+      if (!submerged(b)) signalFire(c,b,x,h,step,t);
       if (b.intent==='swarm' && !b.interrupted) {
         for (const side of [-1,1]) vessel(x(b.mark)+side*.31*step,.56,step*.66,'reef',-side,.1);
       }
@@ -314,7 +263,11 @@ export function voyageView(water, art, s, world) {
         }
       }
     }
-    if (age < .75 && !reduce) for (const shot of fx.shots) volley(c,fx,x(shot),h,step,age);
+    if (!inspected) for (const effect of effects) {
+      const elapsed=Math.max(0,now-effect.at)*.001;
+      if (elapsed<1) volley(c,effect,x,h,step,elapsed);
+      if(active && effect===effects.at(-1)) deckEffect(c,effect,x,h,step,elapsed);
+    }
     if (region===2 || region===3) {
       const snow=region===2;
       for(let i=0;i<w*(snow ? .15 : .06);i++) {
@@ -341,16 +294,12 @@ export function voyageView(water, art, s, world) {
     scout(foe,turn=.5) { inspected={foe,turn}; if (reduce) invalidate(); },
     invalidate(){if (reduce) invalidate();},
     order(id) {
-      const b = s.battle;
-      if (b) {
-        const thrust=id==='spear' || id==='station.lance';
-        const shots = id === 'end' ? b.targets : thrust ? [lanes(b)[2]]
-          : id === 'guns' ? lanes(b) : ['station.grape','chain','ram','mortar','relic','sun','spark'].includes(id) ? [b.enemy] : [];
-        const crest=id==='end' && breakerAt(s);
-        if (shots.length || crest) fx = { shots, crest, at: performance.now(), returning: id === 'end', hp:b.hp,
-          kind: id === 'end' ? b.kind : null, hot: !thrust, lost:id==='end' && incoming(s).loss>0 };
+      if (reduce) return invalidate();
+      const salvo=firePlan(s,id,performance.now());
+      if (salvo) {
+        effects.push(salvo);
+        if (effects.length>5) effects.shift();
       }
-      if (reduce) invalidate();
     },
     close() { resize.disconnect(); cancelAnimationFrame(frame); sea?.dispose(); },
   };
