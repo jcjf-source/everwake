@@ -136,5 +136,6 @@ export function actions(game,preview,travelling) {
   }
   if (seaPrize(s)) add('prizes','Prizes','','prizes');
   if (list.length<3 && menu.some(o=>o.id==='kit')) add('kit','Repair',String(s.repairs),'kit');
+  if (!preview && list.length<3) add('waterline','Waterline','','waterline');
   return list;
 }

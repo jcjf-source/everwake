@@ -1,5 +1,7 @@
 import { canSteer, status, shelterName } from './sailing.js';
-import { shipHere, canDock } from '../systems/fleet.js';
+import { hexEquals } from '../world/hex.js';
+import { shipHere, canDock, fleetOrders, contacts } from '../systems/fleet.js';
+import { helmRose } from '../render/helmRose.js';
 import { passageView } from '../render/passageView.js';
 
 export function passageText(game,course,left) {
@@ -18,24 +20,44 @@ export function passageText(game,course,left) {
     danger:!!(near || s.storm || course?.lookout?.over)};
 }
 
+// Prefer what is under the keel over a second contact just in range.
+// The ordinary map still offers every nearby order.
+export function localOrder(g) {
+  const {world:w,ship:s}=g;
+  const harbour=shipHere(w,s);
+  if(harbour && canDock(s,harbour.id)) return {id:'land',label:'Go ashore',hint:harbour.name};
+  const here=contacts(w,s).find(m=>hexEquals(m.at,s.at));
+  const choices=fleetOrders(g).filter(o=>!o.disabled &&
+    (o.id==='recover' || o.id==='defend' || o.id.startsWith('mark.')));
+  return choices.find(o=>o.id==='mark.'+here?.id)??choices[0];
+}
+
 /** A second view of the same trip. Opening or changing the camera costs
  * no time. Only a sail order can begin travel. A fight takes precedence. */
 export function createPassage(options) {
-  const {current,ui,travel,choose,sound,coverMap}=options;
+  const {current,ui,travel,choose,steer,sound,coverMap}=options;
   const dialog=document.createElement('dialog');
   dialog.id='reach-passage';
   dialog.setAttribute('aria-labelledby','passage-title');
-  dialog.innerHTML=`<canvas aria-hidden="true"></canvas>
+  dialog.innerHTML=`<canvas data-lens aria-hidden="true"></canvas>
     <header>
       <div><h2 id="passage-title"></h2><p data-stats></p></div>
+      <button type="button" data-steer aria-pressed="false" aria-controls="passage-dial"
+        title="Tap the sea or the compass to steer">Steer</button>
       <button type="button" data-hide aria-label="Hide controls" title="Tap anywhere to restore controls">Hide controls</button>
       <button type="button" data-map title="Return to the sailing map">Map</button>
     </header>
+    <div id="passage-dial" hidden>
+      <button type="button" data-rose aria-label="12 mile compass. Tap to aim or use the arrow keys. Press Enter to stop or clear.">
+        <canvas width="512" height="512" aria-hidden="true"></canvas>
+      </button>
+      <span data-hint></span>
+    </div>
     <button type="button" data-restore aria-label="Show controls" hidden></button>
     <section>
       <nav aria-label="Camera">${['Horizon','Astern','Broadside'].map((label,i)=>
         '<button type="button" data-angle="'+i+'">'+label+'</button>').join('')}</nav>
-      <div class="passage-report"><strong data-left></strong><span data-outlook></span></div>
+      <div class="passage-report"><strong data-left></strong><span data-outlook role="status"></span></div>
       <div class="passage-orders">
         <button type="button" data-rig></button>
         <button type="button" data-go></button>
@@ -43,11 +65,19 @@ export function createPassage(options) {
     </section>`;
   document.body.append(dialog);
   const get=part=>dialog.querySelector('[data-'+part+']');
+  const toggle=get('steer'),dial=dialog.querySelector('#passage-dial');
+  const rose=helmRose(get('rose').querySelector('canvas'));
   const shots=Array.from(dialog.querySelectorAll('[data-angle]'));
   const hide=get('hide'),restore=get('restore'),go=get('go'),rig=get('rig');
   const viewName=dialog.querySelector('h2');
   let view,angle=0,order=null;
+  function steering(on) {
+    dialog.toggleAttribute('data-steering',on);
+    toggle.setAttribute('aria-pressed',String(on));
+    dial.hidden=!on;
+  }
   function close() {
+    steering(false);
     if(dialog.open) dialog.close();
     coverMap(false);
     view?.dispose();
@@ -73,22 +103,27 @@ export function createPassage(options) {
     const left=travel.active?travel.remaining.length:course?.path.length??0;
     const info=passageText(g,course,left);
     const harbour=shipHere(g.world,s);
-    const landing=harbour && canDock(s,harbour.id);
+    const local=!course && !travel.active && localOrder(g);
+    const atMark=local && local.id!=='land';
     viewName.textContent=info.title;
     get('stats').textContent=info.stats;
-    get('outlook').textContent=info.report;
-    dialog.toggleAttribute('data-danger',info.danger);
+    get('outlook').textContent=atMark?local.hint:info.report;
+    dialog.toggleAttribute('data-danger',info.danger || !!(atMark && local.hint.includes('Outmatched')));
     dialog.toggleAttribute('data-moving',travel.active);
     get('left').textContent=left?left+' nm'+(travel.active?' left':' plotted'):harbour?'Moored':'At rest';
     rig.textContent=s.quiet?'Full sail':'Run quiet';
-    order=travel.active?'stop':course?'go':landing?'land':null;
-    go.textContent=travel.active?'Stop sailing':course?'Sail':landing?'Go ashore':'Plot course';
+    order=travel.active?'stop':course?'go':local?.id??'bearing';
+    go.textContent=travel.active?'Stop sailing':course?'Sail':local?.label??'Plot next';
+    if(!dial.hidden) {
+      rose.draw(g,travel.active?travel.remaining:course?.path);
+      get('hint').textContent=travel.active?'Tap centre to stop':course?'Tap centre to clear':'Tap sea or dial · 12 nm';
+    }
     view?.update();
   }
   function open() {
-    if(dialog.open || !canSteer(current().ship) || (!ui.preview && !travel.active)) return;
+    if(dialog.open || !canSteer(current().ship)) return;
     dialog.showModal();
-    view=passageView(dialog.querySelector('canvas'),options);
+    view=passageView(get('lens'),options);
     coverMap(true);
     point(angle);
     refresh();
@@ -98,12 +133,46 @@ export function createPassage(options) {
   shots.forEach((button,i)=>button.addEventListener('click',()=>{
     if(view) {point(i);sound('choose');}
   }));
+  function setCourse(at) {
+    if(!view || dial.hidden || !restore.hidden || at===undefined) return;
+    const problem=steer(at,!travel.active);
+    refresh();
+    if(problem) {
+      get('outlook').textContent=problem;
+      dialog.toggleAttribute('data-danger',true);
+    }
+  }
+  toggle.addEventListener('click',()=>{
+    steering(dial.hidden);
+    refresh();
+    sound('choose');
+  });
+  // The glass may exchange its canvas for a painted one on context
+  // failure, so take position from the actual target on every tap.
+  dialog.addEventListener('click',e=>{
+    if(dial.hidden || !view || !restore.hidden) return;
+    const compass=e.target.closest('[data-rose]');
+    if(!compass && !e.target.matches('[data-lens]')) return;
+    if(compass && e.detail===0) {setCourse(null);return;}
+    const r=(compass??e.target).getBoundingClientRect();
+    const x=2*(e.clientX-r.left)/r.width-1;
+    const y=2*(e.clientY-r.top)/r.height-1;
+    setCourse(compass?rose.aim(x,y):view.aim(x,-y));
+  });
+  const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+  get('rose').addEventListener('keydown',e=>{
+    const d=directions[e.key];
+    if(!d || e.altKey || e.metaKey || e.ctrlKey) return;
+    e.preventDefault();
+    if(!e.repeat) setCourse(rose.aim(...d));
+  });
   get('map').addEventListener('click',close);
   hide.addEventListener('click',()=>scenery(true));
   restore.addEventListener('click',()=>scenery(false));
   go.addEventListener('click',()=>{
-    if(!order || order==='land') close();
-    if(order) choose(order);
+    if(!order) return;
+    if(!['go','stop','bearing'].includes(order)) close();
+    choose(order);
     refresh();
   });
   rig.addEventListener('click',()=>{choose('rig');refresh();});

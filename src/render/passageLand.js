@@ -74,7 +74,7 @@ export function passageLand(scene,glow,current,swell) {
       const lamp=lights.find(b=>b.id===p.id);
       const sweep=lamp?signalOnCoast(land,lamp,p.major?35:26,p.major?119:77,glow):null;
       scene.add(land);
-      islands.set(p.id,{land,u:q+r/2,v:r*Math.sqrt(3)/2,sweep});
+      islands.set(p.id,{land,at:p.centre,u:q+r/2,v:r*Math.sqrt(3)/2,sweep});
     }
     for(const mark of marks.values()) mark.active=false;
     for(const m of sightings(game)) {
@@ -117,6 +117,20 @@ export function passageLand(scene,glow,current,swell) {
       model.scale.setScalar((m.kind?24:12)*m.scale);
     }
   }
+  // Islands sit on a padded radius. A hit on the rock or tower orders its
+  // real berth, never the empty water several miles beyond. Omit glow
+  // sprites and the parts of a headland still submerged under the sea.
+  draw.pick=ray=>{
+    let best=Infinity,at;
+    function match(model,target) {
+      if(!model.visible) return;
+      const hit=ray.intersectObject(model,true).find(h=>h.object.isMesh && h.point.y>SEA-2);
+      if(hit && hit.distance<best) {best=hit.distance;at=target;}
+    }
+    for(const {land,at} of islands.values()) match(land,at);
+    for(const {model,data} of marks.values()) match(model,data.at);
+    return at;
+  };
   draw.dispose=()=>{rock.dispose();visitor.dispose();};
   return draw;
 }

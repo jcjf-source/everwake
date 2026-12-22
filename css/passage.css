@@ -59,3 +59,59 @@
   #reach-passage button[type] { padding-inline:.31rem; }
   #reach-passage nav { gap:.25rem; }
 }
+
+/* The working compass stays below the horizon and folds away with the HUD. */
+#reach-passage[data-steering] [data-lens] { cursor:crosshair; touch-action:manipulation; }
+#reach-passage[data-steering] :is(header,section) { pointer-events:none; }
+#reach-passage[data-steering] :is(header,section) button { pointer-events:auto; }
+#passage-dial {
+  --diameter:clamp(136px,min(22vw,26dvh),220px);
+  position:absolute;
+  bottom:calc(max(1.28rem,env(safe-area-inset-bottom)) + 4.75rem);
+  right:max(1.6rem,env(safe-area-inset-right));
+  width:var(--diameter);
+  text-align:center;
+}
+#reach-passage[data-scenery] #passage-dial { visibility:hidden; }
+#reach-passage #passage-dial button {
+  width:var(--diameter);
+  height:var(--diameter);
+  position:relative;
+  cursor:crosshair;
+  padding:0;
+  background:none;
+  border:none;
+  border-radius:50%;
+  box-shadow:0 3px 15px #050413b0;
+}
+#passage-dial button canvas { z-index:0; border-radius:50%; }
+#passage-dial span {
+  display:block;
+  color:#ffe2b7;
+  background:#0a0717df;
+  margin:4px -5px 0;
+  border-radius:2px;
+  font-size:clamp(.77rem,1.14vw,.94rem);
+  padding:2px;
+}
+@media (max-width:790px) and (min-height:501px) {
+  #passage-dial {
+    right:max(.65rem,env(safe-area-inset-right));
+    top:calc(max(.9rem,env(safe-area-inset-top)) + 7.8rem);
+    bottom:auto;
+    --diameter:clamp(128px,min(40vw,21dvh),175px);
+  }
+  #passage-dial span { font-size:.74rem; }
+}
+@media (max-height:500px) {
+  #passage-dial {
+    top:50%;
+    right:max(.78rem,env(safe-area-inset-right));
+    bottom:auto;
+    transform:translateY(-52%);
+    --diameter:clamp(112px,39dvh,156px);
+  }
+  #passage-dial span { font-size:.72rem; }
+  #reach-passage header div { min-width:0; }
+  #reach-passage h2 { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+}

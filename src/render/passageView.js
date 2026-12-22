@@ -1,3 +1,5 @@
+import * as T from '../vendor/three.module.min.js';
+import { waterAim, paintedAim } from './steering.js';
 import { SEA } from './reachSky.js';
 import { passageHull } from './passageHull.js';
 import { bowSpray } from './bowSpray.js';
@@ -29,6 +31,7 @@ function pullBack(pose,at,time,aspect,motion) {
 export function passageView(canvas,{current,quality,motion,vessel,dawn=false}) {
   const ship=current().ship;
   const wash=createKeelWash();
+  let aim;
   const release=dawn ? t=>motion?Math.min(1,Math.max(0,(t-1.1)/9.2)):1 : undefined;
 
   function populate({scene,water,glow,uniforms,low}) {
@@ -40,11 +43,11 @@ export function passageView(canvas,{current,quality,motion,vessel,dawn=false}) {
     const chase=createChase();
     const size=Math.pow(hull.length/18,.61);
     const origin=water.mesh.material.uniforms.waveOrigin.value;
-    let boat;
+    let boat,at;
     function follow(time,shot,aspect) {
       boat=vessel();
       const {length,beam}=hull;
-      const at=underKeel(boat,time,length,beam,swell);
+      at=underKeel(boat,time,length,beam,swell);
       const {x,z,X,Z,level,pitch,roll}=at;
       origin.set(X-x,Z-z);
       hull.vessel.position.set(x,SEA+level-.76-(boat.damaged?.68:0),z);
@@ -56,11 +59,21 @@ export function passageView(canvas,{current,quality,motion,vessel,dawn=false}) {
       spray(boat,at,pose,time);
       return pose;
     }
-    return {follow,light:camera=>hull.light(camera,boat),dispose(){land?.dispose();}};
+    function light(camera) {
+      hull.light(camera,boat);
+      if(!dawn && !aim) aim=(x,y)=>{
+        const ray=new T.Raycaster();
+        ray.setFromCamera({x,y},camera);
+        if(ray.intersectObject(hull.vessel,true).some(h=>h.object.isMesh)) return null;
+        return land.pick(ray)??waterAim(ray.ray,at);
+      };
+    }
+    return {follow,light,dispose(){land?.dispose();}};
   }
 
   function paint(c,w,h,t,shot) {
     const boat=vessel();
+    aim=(x,y)=>paintedAim(boat.point,boat.turn,shot,x,y);
     const horizon=shot===2?.51:.415;
     const finished=dawn?release(t)>.5:ship.finished;
     paintedSea(c,w,h,horizon,t,boat.storm,finished);
@@ -76,5 +89,6 @@ export function passageView(canvas,{current,quality,motion,vessel,dawn=false}) {
     paintedWash(c,t,boat.thrust);
     c.restore();
   }
-  return createAbyssView(canvas,quality(),ship,motion,{populate,paint,wash,release});
+  const view=createAbyssView(canvas,quality(),ship,motion,{populate,paint,wash,release});
+  return {...view,aim:(x,y)=>aim?.(x,y)};
 }

@@ -42,7 +42,7 @@ const escape=async()=>{
     await s.send('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
   }
 };
-const course="!!document.querySelector('.hud-button--waterline')";
+const course="!!document.querySelector('.hud-button--sail-route')";
 const idle="!document.querySelector('dialog[open]')";
 const stopped="!!document.querySelector('#reach-passage[open]:not([data-moving])')";
 const sailing="!!document.querySelector('#reach-passage[open][data-moving]')";

@@ -22,7 +22,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   style.rel='stylesheet';
   document.head.append(style);
   const watch=createAbyssWatch({app,current,travel,quality,motion,sound,showAmbience});
-  const passage=createPassage({current,ui,travel,quality,motion,sound,vessel,choose,coverMap});
+  const passage=createPassage({current,ui,travel,quality,motion,sound,vessel,choose,steer,coverMap});
   for(const [page,label,title,path] of tools) {
     const button=document.createElement('button');
     button.className='hud-button hud-button--pack helm-button';
@@ -168,7 +168,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
       ui.noWay=action.at;
       say(action.message);
       refresh();
-      return;
+      return action.message;
     }
     if (g.ship.course && (action.kind==='clear' || action.kind==='here'))
       act({type:'fleet',id:'course',to:null});
