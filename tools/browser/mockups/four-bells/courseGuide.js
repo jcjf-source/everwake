@@ -52,6 +52,7 @@ export function labelSpot(pins,ships,w,h,width,height,zone) {
     [end.x-width/2,end.y+gap+19],
     [end.x-width,end.y+gap+19],
     [end.x-2*gap-width,end.y+gap+12],
+    [5,top],[w-width-5,top],[5,h-bottom-height],[w-width-5,h-bottom-height],
   ];
   let best,cost=Infinity;
   for(const [i,[left,y0]] of rooms.entries()) {
@@ -60,7 +61,9 @@ export function labelSpot(pins,ships,w,h,width,height,zone) {
     const y=clamp(y0,min,Math.max(min,h-bottom-height));
     const gapTo=q=>Math.hypot(q.x-clamp(q.x,x,x+width),q.y-clamp(q.y,y,y+height));
     const penalty=near.reduce((n,q,j)=>n+(j<3?5:1)*Math.max(0,(j<3?17:28)-gapTo(q)),0);
-    const value=penalty+9*Math.max(0,gap-1-gapTo(end))+.5*(Math.abs(x-left)+Math.abs(y-y0))+i*1.5;
+    const clipped=gapTo(end)<gap-1 || pins.slice(0,3).some(q=>gapTo(q)<15);
+    const value=(clipped?1000:0)+penalty+9*Math.max(0,gap-1-gapTo(end))+
+      .5*(Math.abs(x-left)+Math.abs(y-y0))+i*1.5;
     if(value<cost) {best={x,y};cost=value;}
   }
   return best;

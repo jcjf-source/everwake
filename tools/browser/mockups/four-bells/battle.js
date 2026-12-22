@@ -1,7 +1,7 @@
-import { angle, clamp, DEG, distance } from '../sea-duel/courses.js';
+import { angle, DEG, distance } from '../sea-duel/courses.js';
 import { BELLS, CREW, FAULT, STATIONS, commands, shipCards, nextOpen, place } from './cards.js';
 import { deal, endTurn, kind } from './deck.js';
-import { STRIDE, aim, brig, collision, corsair, inside, passage, pursuit, threat } from './navigation.js';
+import { leg, aim, brig, collision, corsair, inside, passage, pursuit, threat } from './navigation.js';
 
 export const HULL=36, ENEMY=46, CHASE=270, BOW_HIT=6;
 export const start=({level=1,...setup}={})=>({
@@ -46,11 +46,11 @@ function assignments(state,order,kit) {
           event.heal=Math.min(HULL-hp,cmd.heal);
           hp+=event.heal;
         }
-        trim+=cmd.extra||0;
       }
     }
-    const turn=event.error?0:cmd?.bend||0;
-    return {...event,bend:turn,turn,run:clamp(STRIDE+trim,18,72),hp,faults:[...faults],used};
+    const move=leg(event.error?null:cmd,trim);
+    trim=move.trim;
+    return {...event,bend:move.bend,turn:move.bend,run:move.run,hp,faults:[...faults],used};
   });
 }
 

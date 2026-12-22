@@ -1,6 +1,7 @@
 import { angle, clamp, DEG, distance, helm, samples, step } from '../sea-duel/courses.js';
 import { arrow, circle, line, route, silhouette, swath } from '../sea-duel/ink.js';
-import { STRIDE } from './navigation.js';
+import { leg } from './navigation.js';
+import { BELLS, SHIP } from './cards.js';
 import { kind } from './deck.js';
 import { outfit } from './stations.js';
 
@@ -76,13 +77,23 @@ export function bounds(p) {
   const points=samples(p.enemy,1,12).map(local);
   const mast=(list,rise)=>({z:Math.min(...list.map(q=>q.z))-6,rise});
   const masts=[mast(points,44)];
-  const own=[];
-  // Leave room for a Full sail at I and the stern of the starting
-  // ship. Playing or taking back a card won't move the camera.
-  const extra=Math.max(0,...p.state.deck.hand.map(card=>p.kit[kind(card)].extra??0));
-  const reach=Math.max(191,4*(STRIDE+extra));
-  own.push(local(step(p.state.player,p.state.player.h,-29)));
-  for(let i=-150;i<=150;i+=15) own.push(...samples(helm(p.state.player,i,reach),1,4).map(local));
+  // A Tack followed by a Hook can finish well astern. Walk the four
+  // bells once per hand, treating any non-sailing card as a straight leg.
+  // Include even unplayable combinations so repair and refit never pan
+  // the view while a player is inspecting a card.
+  const moves=[...SHIP,...p.state.deck.hand.map(kind)].map(id=>p.kit[id]).filter(c=>c.bend || c.extra);
+  const own=[local(step(p.state.player,p.state.player.h,-29))];
+  function visit(from,bell,trim,used) {
+    for(let i=-1;i<moves.length;i++) {
+      const flag=i<0?0:1<<i;
+      if(used & flag) continue;
+      const move=leg(moves[i],trim);
+      const end=helm(from,move.bend,move.run)(1);
+      own.push(end);
+      if(bell+1<BELLS.length) visit(end,bell+1,move.trim,used|flag);
+    }
+  }
+  visit({...local(p.state.player),h:-Math.PI/2},0,0,0);
   masts.push(mast(own,27));
   points.push(...own);
   const x=points.map(q=>q.x),z=points.map(q=>q.z);

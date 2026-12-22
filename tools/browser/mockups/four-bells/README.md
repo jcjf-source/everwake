@@ -21,7 +21,7 @@ Press **Preview** to watch both ships for free. Select I, II, III or IV to pause
 
 ## Play a card
 
-- Hover or hold to inspect a card. A turquoise route previews a manoeuvre. Tap to assign the next empty bell. When a weapon can hit, the card shows the first open bell with a shot and the damage at that instant. Tapping places it there. A miss still uses the bell and changes Wake.
+- Hover or hold to inspect a card. A turquoise route previews a manoeuvre. Weapons light up with the shots it would open up. Tap to assign the next empty bell. When a weapon can hit, the card shows the first open bell with a shot and the damage at that instant. Tapping places it there. A miss still uses the bell and changes Wake.
 - Drag a card to any bell on the water or on the rail for precise timing. Tap an order or drag it back to take it back. Drag between bells to swap. **Example** suggests a pass with the cards you have.
 - The small **ship cards** are available every turn, once each, outside the draw and discard piles. **Tack left** and **Tack right** turn through a quarter circle. **Harpoon** fires ahead. **Patch** becomes available on damage. It fixes one station, prioritising the helm, then guns, then bow.
 - Drawn cards give extra options. Hook cards turn less and boost your next hit this turn. **Full sail** increases speed and grants 2 guard each bell from the moment you play it. **Reef sails** slows you down and sheds 15 Wake. Speed resets each turn. Both ships keep their final heading.

@@ -22,7 +22,9 @@ button:focus-visible,input:focus-visible{outline:2px solid #a6ffed;outline-offse
 button:active:not(:disabled){filter:brightness(1.17)}
 button[aria-pressed=true]{color:#ffda9a;background-color:#513326;border-color:#cc955f}
 small,.turn{text-transform:uppercase;letter-spacing:.14em;font-weight:680;color:var(--gilt);font-size:.72rem}
-#game{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(280px,1fr) auto;user-select:none;-webkit-user-select:none}
+/* A resize can leave a card at its old position for one frame.
+   Keep that overflow out of the mobile browser's zoom calculation. */
+#game{height:100vh;height:100dvh;overflow-x:clip;display:grid;grid-template-rows:auto minmax(280px,1fr) auto;user-select:none;-webkit-user-select:none}
 header,.identity,.turn,nav,.rail,.history,.ship,.shipname,.status,.preview,.people,.orders,.movie-row,.dialog-top,#feet,#numbers,#compare,.options{display:flex;align-items:center}
 header{padding:.47rem var(--gutter);gap:1rem;justify-content:space-between;position:relative;z-index:2;background:linear-gradient(90deg,#1b171e,#15121b 40%,#19141c);border-bottom:1px solid var(--edge);box-shadow:0 5px 24px #09041058}
 .identity{gap:.78em}
@@ -414,6 +416,7 @@ dialog::backdrop{background:#0a0611b9;backdrop-filter:blur(4px)}
 /* The sailing hand shares the land battle's fan geometry. Resting
    buttons stay still for hit testing as the illustrated faces lift. */
 #rack{position:relative;display:grid;grid-template-columns:clamp(187px,16.5vw,304px) auto minmax(0,1fr) auto clamp(120px,9.7vw,178px);align-items:center;gap:clamp(12px,1.45vw,27px);max-width:var(--wide);width:100%;margin:clamp(8px,1.4vh,18px) auto 0}
+#hand:has(.held:is(.inspect,:focus-visible)){z-index:5}
 #hand{height:clamp(190px,29.8dvh,355px);position:relative;min-width:0;isolation:isolate;z-index:3}
 .held{position:absolute;top:0;left:0;width:var(--cw);height:calc(var(--cw)*1.4);padding:0;display:block;border:none;background:none;touch-action:none;transform-origin:center;transform:translate(var(--x),var(--y)) translate(-50%,-50%) rotate(var(--r));transition:transform .24s cubic-bezier(.2,.77,.25,1.14);cursor:grab}
 .held[aria-pressed],.held[aria-pressed]:hover:not(:disabled){background:none;border:none;color:inherit}
@@ -651,6 +654,7 @@ dialog::backdrop{background:#0a0611b9;backdrop-filter:blur(4px)}
   .aboard .caption{font-size:clamp(.72rem,3vw,.9rem);padding-block:.27em}
   .aboard .scene{margin:3px 3px 0}
   .aboard .denom{top:4px;left:4px}
+  .aboard:is(.inspect,:focus-visible)>.portrait{width:clamp(118px,19.5dvh,150px)}
   .aboard:is(.inspect,:focus-visible):nth-child(n+3)>.portrait{left:auto;right:0}
   .card-state{bottom:37%}
   .assigned em{font-size:.68rem}
@@ -669,8 +673,7 @@ dialog::backdrop{background:#0a0611b9;backdrop-filter:blur(4px)}
   .aboard:not(:is(.inspect,:focus-visible)) .denom{position:static;flex:none;width:15px;height:15px;font-size:.65rem}
   .aboard:not(:is(.inspect,:focus-visible)) .denom svg{display:none}
   .aboard:not(:is(.inspect,:focus-visible)) .caption{font-size:.67rem;white-space:normal;padding-block:0}
-  .aboard:is([aria-pressed=true],.unready):not(.inspect) .portrait:has(+.card-state:not(:empty)){padding-bottom:11px}
-  .aboard[data-ship=patch]:not(.inspect) .portrait:has(+.card-state:not(:empty)){padding-bottom:11px}
+  .aboard:not(:is(.inspect,:focus-visible)) .portrait:has(+.card-state:not(:empty)){padding-bottom:11px}
   .card-state{bottom:2px;font-size:.56rem;padding:0 .16em}
 }
 
@@ -684,6 +687,8 @@ dialog::backdrop{background:#0a0611b9;backdrop-filter:blur(4px)}
 @media(max-width:760px){
   .held .card-state{font-size:clamp(.59rem,2.3vw,.81rem);left:44%}
 }
-@media(max-width:760px) and (max-height:653px){
-  .aboard:not(.inspect) .portrait:has(+.card-state:not(:empty)){padding-bottom:11px}
+
+.linked>.portrait{outline:2px solid var(--sea);box-shadow:0 0 18px #4affca5e}
+@media(max-width:760px) {
+  #inspect b{display:none}
 }

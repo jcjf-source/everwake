@@ -451,3 +451,43 @@ test('a tight turn on a short screen leaves touch targets and the forecast separ
     for(const b of pins.slice(i+1)) assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>=29);
   }
 });
+
+test('the view includes a Tack, Hook and Full sail that double back past the stern',()=>{
+  const s=start({opening:['run','port','star']});
+  const wide=plot(s,order([left,port,pick('run')]),standard);
+  const box=bounds(wide);
+  const astern=(wide.end.x-s.player.x)*Math.cos(s.player.h)+(wide.end.z-s.player.z)*Math.sin(s.player.h);
+  assert.ok(astern < -80);
+  assert.deepEqual(box,bounds(plot(s,initial(),standard)));
+  for(const [w,h] of [[320,210],[844,179],[1366,378]]) {
+    const view=fit(box,w,h);
+    const z=(wide.end.z-view.z)*Math.cos(view.yaw)-(wide.end.x-view.x)*Math.sin(view.yaw);
+    const scale=h/(2*Math.tan(view.fov*Math.PI/360)*(view.far-z*Math.cos(view.tilt)));
+    const y=h/2+z*Math.sin(view.tilt)*scale;
+    assert.ok(y<h-45,'clear of the order rail at '+w+' × '+h);
+  }
+});
+
+test('simple taps can win with either opening, without setting a bearing or choosing a bell',()=>{
+  const lines=[
+    [[pump,port,guns],[left,iron,pick('run')],[pick('screen'),guns,right],[iron,pick('slip'),pump]],
+    [[left,charge,iron,brace],[patch,pick('guns:2'),left],[pick('screen'),pick('snap'),right,pick('mend')],[pick('slip'),iron]],
+  ];
+  for(const passes of lines) {
+    let s=start();
+    for(const cards of passes) {
+      let p=plot(s,initial(),standard);
+      for(const item of cards) {
+        const choice=suggest(p,item);
+        assert.ok(choice);
+        assert.equal(choice.trial.reason,'');
+        p={...choice.trial,focus:choice.focus};
+      }
+      assert.ok(p.dealt>0);
+      assert.ok(p.shots.every(e=>e.shot.hits));
+      s=resolve(s,p.order,standard);
+      assert.deepEqual(s,p.next);
+    }
+    assert.equal(s.outcome,'won');
+  }
+});

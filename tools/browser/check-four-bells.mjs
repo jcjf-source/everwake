@@ -170,6 +170,12 @@ try {
   await s.mouse('mouseMoved',bend.x,bend.y,{button:'none'});
   await wait('document.getElementById("arrival").innerText.includes("Clear")');
   assert.ok((await locate(pin(3))).x<straight.x-30);
+  assert.equal(await badge('guns'),'III · 17 hit');
+  assert.match(await text('inspect'),/Broadside hits for 17 at III/);
+  await s.mouse('mouseMoved',6,6,{button:'none'});
+  await frame();
+  assert.equal(await badge('guns'),'Miss');
+  assert.equal(await ev('document.querySelectorAll(".linked").length'),0);
   await forecast(0,9);
   await tap(face('port'));
   assert.match(await badge('guns'),/III . 17 hit/);
@@ -327,6 +333,7 @@ try {
   await s.touch('touchStart',[held]);
   await s.wait(550);
   assert.equal(await ev('document.querySelector(".held.inspect")?.dataset.card'),'port');
+  assert.equal(await ev('Number(getComputedStyle(document.querySelector("#hand")).zIndex)>Number(getComputedStyle(document.querySelector("#shipRack")).zIndex)'),true);
   await s.touch('touchEnd',[]);
   await s.wait(125);
   assert.deepEqual(await hand(),starter);
@@ -355,7 +362,8 @@ try {
   await tap(face('brace'));
   await forecast(14,0);
   await tap('#clear');
-  await tap('#example');
+  // Win from the opening hand by tapping only cards and Sail.
+  for(const id of ['pump','port','guns']) await tap(face(id));
   await forecast(17,0);
   await tap('#commit');
   await tap(face('left'));
@@ -365,6 +373,15 @@ try {
   await forecast(5,6);
   await tap(face('run'));
   await forecast(5,0);
+  await tap('#commit');
+  for(const id of ['screen','guns','right']) await tap(face(id));
+  await forecast(16,6);
+  await tap('#commit');
+  for(const id of ['iron','slip','pump']) await tap(face(id));
+  await forecast(8,0);
+  await tap('#commit');
+  assert.equal(await phase(),'over');
+  assert.equal(await text('result'),'The corsair sinks');
   await tap('#reset');
   await tap('#restart');
   for(const [w,h] of [[320,568],[375,667],[390,844],[600,826],[768,1024],[844,390],[880,975],[1024,768],[1280,720],[1440,900]]) {
@@ -381,6 +398,16 @@ try {
     assert.equal(overlap,false,'Finish marker has space at '+w+' × '+h);
     for(const key of ['#commit','#trace',face('left'),face('right'),face('iron'),face('patch'),'#example',face('guns'),at(1),...Array.from({length:4},(_,i)=>pin(i))]) await locate(key);
   }
+  // Resizing with the fan animated must keep the mobile page at 1:1.
+  await motion(true);
+  await screen(1536,900,true);
+  await settle();
+  await screen(390,844,true);
+  await settle();
+  assert.deepEqual(await ev('[innerWidth,innerHeight,visualViewport.scale]'),[390,844,1]);
+  await locate(face('left'));
+  await locate(face('guns'));
+  await locate('#commit');
   const errors=s.logs.filter(msg=>/^(EXC |error |LOG error)/.test(msg));
   assert.deepEqual(errors.map(x=>x.slice(0,340)),[]);
   console.log('Keyboard, defeat, restart, touch, ship cards and compact through desktop layouts passed.',offline?'Offline.':'Dev server.',flat?'Chart.':'WebGL.');

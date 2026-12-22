@@ -5,7 +5,7 @@ import { soundSwitch } from '../sea-duel/sound.js';
 import { start, plot, suggest } from './battle.js';
 import { aboard, fittings, initial, pick, played, put, swap, blank } from './cards.js';
 import { inHand, kind, trade, recruit, OPENING } from './deck.js';
-import { lift, collect } from './hand.js';
+import { lift, collect, showBadges } from './hand.js';
 import { build, compare, get, impacts, movePins, movieState, renderPlan, setCamera } from './hud.js';
 import { sceneOptions } from './water.js';
 import { frameAt, sequence, sounds } from './playback.js';
@@ -145,6 +145,7 @@ function clearPeek() {
   if(previewPlan) {
     previewPlan=null;
     compare(null);
+    showBadges(p);
     redraw();
   }
 }
@@ -163,7 +164,8 @@ function peek(button,delay,drop) {
     const {trial}=next;
     // Drag targets must stay under the pointer until a card is dropped.
     previewPlan=drop===undefined?{...p,trial}:p;
-    compare(trial);
+    const follow=trial.reason || trial.sunk?null:showBadges({...trial,focus:next.focus},true);
+    compare(trial,follow);
     redraw();
   };
   if(delay) previewTimer=setTimeout(show,delay);

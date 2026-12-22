@@ -101,16 +101,56 @@ function dealFrom(button,source,delay) {
   ],{duration:320,delay,fill:'backwards',easing:'cubic-bezier(.18,.78,.37,1)'});
 }
 
-// The tiny badge is the actual shot at the bell a tap would choose.
-// It includes range, angle, stern and the next-hit bonuses in the queue.
-function shotBadge(p,item,at) {
-  if(at<0 || !p.kit[item.id].power) return null;
-  const choice=suggest(p,item);
-  if(!choice) return null;
-  const {trial,index}=choice;
-  const e=trial.events[index];
-  if(e.error || e.cancelled) return null;
-  return {hit:!!e.dealt,label:e.dealt?BELLS[index]+' · '+e.dealt+' hit':e.shot.miss==='Out of range'?'Too far':'Miss'};
+// Called for both the queued plan and a tentative manoeuvre. A tap
+// and its damage badge must refer to the exact same open bell.
+function readiness(p,item,at,free) {
+  const c=p.kit[item.id];
+  const faults=p.events[at-1]?.faults??p.state.faults;
+  if(at<0) return {issue:'Full'};
+  if(free<c.cost) return {issue:'No crew'};
+  if(c.power) {
+    const choice=suggest(p,item);
+    const e=choice?.trial.events[choice.index];
+    if(e?.shot && !choice.trial.reason) {
+      const {index,dealt}=e;
+      if(dealt) return {hit:true,label:BELLS[index]+' · '+dealt+' hit',index,dealt};
+      return {miss:true,label:e.shot.miss==='Out of range'?'Too far':'Miss'};
+    }
+    if(e?.cancelled) return {issue:'Held'};
+  }
+  if(faults.includes(c.station)) return {issue:FAULT[c.station],miss:true};
+  if(item.id==='patch') return {label:'Fix '+STATIONS[faults[0]]};
+  return {};
+}
+
+export function showBadges(p,preview=false) {
+  const at=nextOpen(p.order,p.focus);
+  const free=CREW.length-p.used;
+  let follow=null;
+  for(const b of el('rack').querySelectorAll('[data-command]')) {
+    const {command:id,card,ship}=b.dataset;
+    const c=p.kit[id];
+    const used=ship?played(p.order,id):p.order.slots.findIndex(item=>item?.card===card);
+    if(preview && (!c.power || used>=0)) continue;
+    const dormant=id==='patch' && used<0 && !p.events[3].faults.length;
+    const info=used>=0?{label:'Bell '+BELLS[used]}:dormant?{issue:'Intact'}:
+      readiness(p,ship?aboard(ship):pick(card),at,free);
+    const {label,issue,hit,miss}=info;
+    const badge=b.lastElementChild;
+    badge.className='card-state'+(hit?' ready':miss?' miss':'');
+    badge.textContent=label || ((ship || miss) && issue) || '';
+    b.classList.toggle('linked',!!hit && preview);
+    b.classList.toggle('unready',!!issue && (ship || !el('rack').dataset.mode));
+    if(preview && hit && (!follow || info.dealt>follow.dealt)) follow={...info,name:c.name};
+    if(!preview) {
+      b.disabled=dormant;
+      const description=c.name+' · '+c.cost+' crew · '+c.text;
+      const note=label||issue;
+      b.setAttribute('aria-label',used>=0?'Recall '+c.name+' from '+label:
+        description+(note?' '+note:'')+(ship?' Returns every turn.':''));
+    }
+  }
+  return follow;
 }
 
 function create(key,p) {
@@ -118,17 +158,15 @@ function create(key,p) {
   button.className='held';
   button.dataset.card=key;
   button.dataset.command=kind(key);
-  button.innerHTML=face(key,p.kit);
+  button.innerHTML=face(key,p.kit)+'<span class="card-state"></span>';
   return button;
 }
 
 // A small, stable rack next to the fan. These use the same illustrated
 // faces and drag targets, but stay out of the draw and discard piles.
-function renderShip(p,refresh,newTurn,at,free) {
+function renderShip(p,refresh,newTurn) {
   const root=el('shipCards');
-  const next=p.events[at-1]?.faults??p.state.faults;
   for(const [i,id] of [...SHIP,'patch'].entries()) {
-    const c=p.kit[id];
     let b=root.children[i];
     if(!b) {
       b=document.createElement('button');
@@ -145,19 +183,7 @@ function renderShip(p,refresh,newTurn,at,free) {
       const box=b.getBoundingClientRect(),slot=tab.getBoundingClientRect();
       fly(b.firstElementChild,used<0?slot:box,used<0?box:slot);
     }
-    const dormant=id==='patch' && used<0 && !p.events[3].faults.length;
-    const shot=used<0?shotBadge(p,aboard(id),at):null;
-    const broken=next.includes(c.station) && !shot;
-    const issue=dormant?'Sound':at<0?'Full':broken?FAULT[c.station]:free<c.cost?'No crew':'';
-    const note=used>=0?'Bell '+BELLS[used]:issue||shot?.label||(id==='patch'?'Fix '+STATIONS[p.events[3].faults[0]]:'');
-    b.lastElementChild.classList.toggle('ready',!!shot?.hit);
-    b.lastElementChild.classList.toggle('miss',!!shot && !shot.hit);
-    b.lastElementChild.textContent=note;
-    b.disabled=dormant;
-    b.classList.toggle('unready',!!issue && used<0);
     b.setAttribute('aria-pressed',String(used>=0));
-    b.setAttribute('aria-label',used>=0?'Recall '+c.name+' from '+note:
-      c.name+' · '+c.cost+' crew · '+c.text+(note?' '+note:'')+' Returns every turn.');
   }
 }
 
@@ -180,27 +206,10 @@ export function renderFan(p,mode) {
     b.remove();
     old.delete(key);
   }
-  const at=nextOpen(p.order,p.focus);
-  const before=p.events[at-1]?.faults??p.state.faults;
-  const free=CREW.length-p.used;
   const enter=[];
   for(const [i,key] of held.entries()) {
     const b=old.get(key)??create(key,p);
-    const c=p.kit[kind(key)];
-    if(refresh && old.has(key)) {
-      b.innerHTML=face(key,p.kit);
-    }
-    const shot=shotBadge(p,pick(key),at);
-    const broken=before.includes(c.station) && !shot;
-    const issue=at<0?'All bells full':broken?FAULT[c.station]:c.cost>free?'Short crew':'';
-    const badge=shot?.label??(broken?issue:'');
-    if(badge) {
-      if(!b.querySelector('.card-state')) b.insertAdjacentHTML('beforeend','<span class="card-state"></span>');
-      b.lastElementChild.className='card-state '+(shot?.hit?'ready':'miss');
-      b.lastElementChild.textContent=badge;
-    } else b.querySelector('.card-state')?.remove();
-    b.setAttribute('aria-label',c.name+' · '+c.cost+' crew · '+c.text+(badge?' '+badge:''));
-    b.classList.toggle('unready',!!issue && !mode);
+    if(refresh && old.has(key)) b.innerHTML=face(key,p.kit)+'<span class="card-state"></span>';
     b.classList.toggle('stowed',p.order.keep===key);
     b.setAttribute('aria-pressed',String(p.order.keep===key));
     b.setAttribute('aria-keyshortcuts',String(i+1));
@@ -228,9 +237,10 @@ export function renderFan(p,mode) {
   el('trade').setAttribute('aria-pressed',String(mode==='trade'));
   el('tradeLabel').textContent=deck.traded?'Traded':mode==='trade'?'Cancel':'Trade';
   el('trade').disabled=deck.traded || !unplayed(deck,p.order).length;
-  renderShip(p,refresh,newTurn,at,free);
+  renderShip(p,refresh,newTurn);
+  showBadges(p);
   el('toolHint').hidden=!mode;
-  el('toolHint').textContent=mode==='keep'?'Choose one card to carry into the next hand.':'Choose one unkept card to discard and draw again.';
+  el('toolHint').textContent=mode==='keep'?'Keep a drawn card for the next turn.':'Trade a drawn card for a new one.';
   if(newTurn || enter.length || held.length!==previous?.count) {
     layout();
     if(deck.cycles>(previous?.cycles??0) && motion()) {

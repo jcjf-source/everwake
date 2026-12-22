@@ -23,7 +23,7 @@ export function sheets(actions) {
       <p><b>Pump out → Hook left → Broadside</b> repairs the guns, turns to show your side and adds 3 to the hit. This shot is loud.</p>
       <p><b>Tack left → Double charge → Harpoon → Brace</b> swings the bow around for a quiet shot, then blocks the counterattack. Your guns stay flooded.</p>
       <h3>Read the water</h3>
-      <p>The gold line runs from I to IV. The red dashes show the enemy's route. Hover or hold a card to see how it changes the pass. The earlier you turn, the more of the route bends. Both ships keep their headings and the high camera lines up with your bow each turn.</p>
+      <p>The gold line runs from I to IV. The red dashes show the enemy's route. Hover or hold a card to see the new route. Weapons that can hit light up with a bell and damage. The earlier you turn, the more of the route bends. Both ships keep their headings and the high camera lines up with your bow each turn.</p>
       <p>The enemy fires at the stripes <b>after IV</b>. You can cross them safely on the way. Outside the stripes their bow gun still deals 6 within 270 m. Check the finish marker. Guard blocks damage. A salvo that breaks through disables the targeted station.</p>
       <p><b>Preview</b> shows both ships for free. Select I, II, III or IV to pause there. Only <b>Sail four bells</b> commits the turn.</p>
       <h3>Play your cards</h3>

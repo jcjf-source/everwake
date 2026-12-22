@@ -10,6 +10,12 @@ function launch(x,z,h) {
 export const brig=()=>launch(-107,69,57);
 export const corsair=()=>launch(32,-4,-84);
 
+// Both the movement preview and camera use these card effects.
+export function leg(cmd,trim=0) {
+  trim+=cmd?.extra||0;
+  return {bend:cmd?.bend||0,run:clamp(STRIDE+trim,18,72),trim};
+}
+
 // A manoeuvre changes the heading during its bell. Each leg starts
 // on the previous tangent, including on a bell without a card.
 export function passage(start,legs) {

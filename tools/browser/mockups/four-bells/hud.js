@@ -45,7 +45,7 @@ export function build() {
   }
 }
 
-export function compare(trial) {
+export function compare(trial,follow) {
   const tip=get('inspect');
   tip.hidden=!trial;
   for(const [i,el] of slot.entries()) el.classList.toggle('peek',trial?.focus===i);
@@ -56,7 +56,8 @@ export function compare(trial) {
   const result=trial.reason || (moving && !trial.breach?
     (trial.sunk?'Sinking shot':landing(trial).label):
     (trial.breach?'Breach · ':'')+trial.dealt+' dealt · '+trial.taken+' taken · '+trial.next.wake+' Wake');
-  tip.innerHTML='<b>If played</b> '+(intent?intent+' &nbsp; ':'')+result;
+  const combo=follow && moving?follow.name+' hits for '+follow.dealt+' at '+BELLS[follow.index]:'';
+  tip.innerHTML='<b>If played</b> '+[intent,result,combo].filter(Boolean).join(' · ');
   tip.classList.toggle('danger',!!trial.reason || trial.breach);
 }
 
@@ -216,7 +217,7 @@ export function setCamera(deck,flat) {
 
 // Keep bells in sailing order when a sharp bend projects two positions
 // less than a button width apart. A hairline joins any offset button
-// to its true position, and IV stays on the end of the course.
+// to its true position, including IV on a return past the starting ship.
 export function locateBells(points,w,h,{edge=0,header=0,start=null}={}) {
   const compact=w<760 || h<425;
   const gap=compact?30:32;
@@ -241,14 +242,15 @@ export function locateBells(points,w,h,{edge=0,header=0,start=null}={}) {
   }
   // At the lower edge a vertical push can run into the controls.
   // In that case use the nearest clear slot to either side.
-  for(let i=2;i>=0;i--) {
+  for(let i=3;i>=0;i--) {
     const a=coords[i],fixed=coords.slice(i+1);
     const clear=x=>(a.y>=header+16 || x>=edge+16 && x<=w-edge-16) &&
       (!start || Math.hypot(x-start.x,a.y-start.y)>=23) &&
       fixed.every(q=>Math.hypot(q.x-x,q.y-a.y)>=gap-1);
     if(clear(a.x)) continue;
-    for(let j=1;j<=4;j++) {
-      const x=[a.x+j*gap,a.x-j*gap].find(x=>x>=20 && x<=w-20 && clear(x));
+    for(let j=1;j<=5;j++) {
+      const r=i===3?j*23:j*gap;
+      const x=[a.x+r,a.x-r].find(x=>x>=20 && x<=w-20 && clear(x));
       if(x!==undefined) {a.x=x;break;}
     }
   }
