@@ -8,6 +8,8 @@ The [campaign playtest guide](PLAYTEST.md) covers the playable rules, benchmark 
 
 The local campaign has 42 destinations beyond Lantern Isle. The blood sea extends from the cliff to the final hunt. Two chains tether each pillar. The first two regional guardians hold Salt, the next two hold Storm and the last two hold Bone. Each victory breaks the corresponding cable. The final encounter changes the weather in the eye and reveals the stair.
 
+Fresh private campaigns now use [Four Bells](PLAYTEST.md#what-to-try-in-combat). Your ship’s hull, weapon and deck fitting contribute cards. Choose six more orders at a secure dock, then earn signatures, regional prizes, legendary manoeuvres and guardian relics. Each contact carries its result into the same trip. The expedition deck fights ashore.
+
 Both sailing cameras use the same hidden grid. Hexes are visible on foot. Ship growth comes from seven hulls, refits, eight shared systems, six station techniques, 40 fittings, eight first mates, banners and figureheads. A six-tier boarding launch carries the expedition deck and one of three parties to shore. The [upgrade trials](PLAYTEST.md#testing-upgrade-pressure) cover the six regional captains as well as naval opponents.
 
 The Stair-warden kneels. Beyond the stair, the wanderer follows a tunnel to a cliff overlooking a vast ocean. A ruined lighthouse stands above the harbour. Far below, something larger than a ship moves beneath the waves.
@@ -205,7 +207,9 @@ Vary detection and movement. Creatures may circle, follow silently below the sur
 
 See [Naval combat ideas](combat_ideas.md) for alternative designs to try during playtesting.
 
-**Current trial.** Spend four crew each round across three physical stations on a seven-lane track. The enemy locks its lanes before you move. A snare doubles helm costs, flooding disables both powder weapons and leaks one hull per round, and a broken bow prevents harpooning. A station costs one crew to mend. Two crew clear all faults and restore two hull. Brace absorbs three damage from the helm towards the bow. Chain shot interrupts a salvo. A broadside hits each overlapping lane. Both powder weapons roll noise and can provoke a breach immediately, even on a finishing shot. The voyage carries damage and Wake between fights.
+**Current campaign.** Choose cards to shape up to four bells of sailing. Preview the pass against the rival’s declared course. Guard, station damage, Wake, firing angles and the final position all come from that same forecast. See the [playtest guide](PLAYTEST.md) for the live rules and the first-chain route.
+
+**Earlier station trial.** Spend four crew each round across three physical stations on a seven-lane track. The enemy locks its lanes before you move. A snare doubles helm costs, flooding disables both powder weapons and leaks one hull per round, and a broken bow prevents harpooning. A station costs one crew to mend. Two crew clear all faults and restore two hull. Brace absorbs three damage from the helm towards the bow. Chain shot interrupts a salvo. A broadside hits each overlapping lane. Both powder weapons roll noise and can provoke a breach immediately, even on a finishing shot. The voyage carries damage and Wake between fights.
 
 **Original card proposal for comparison**
 

@@ -130,7 +130,7 @@ function yard(recovering=false) {
     if (s.chains>=4 && s.bank>200) tryOrder('train.surf');
     if (s.chains>=5 && s.bank>300 && !harpoons) tryOrder('train.grape');
   }
-  if(s.bells) equipCrew(s,act);
+  if(s.bells) equipCrew(s,act,harpoons);
   for(const key of ['point','struts','hold','guns','felt','silks','keel','pump']) {
     if (harpoons && (key==='guns' || key==='felt')) continue;
     if (s.chains===6 && s.bank<160 && !s.parts.includes('sun')) break;
@@ -143,7 +143,7 @@ function battle() {
   while (s.battle) {
     if (++i>45) throw Error('Stalled against '+s.quarry);
     if(s.battle.bells) {
-      playCrew(s,act,stats,checkpoint);
+      playCrew(s,act,stats,checkpoint,harpoons);
       continue;
     }
     stats.watches++;

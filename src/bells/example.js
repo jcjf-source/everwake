@@ -5,15 +5,16 @@ import { angle, bearing, distance } from './geometry.js';
 
 // Show one pass using only cards on the table. Search a manoeuvre
 // and a shot, follow up on hits that start a chain, then add support.
-export function example(state,rig,planned=initial()) {
+export function example(state,rig,planned=initial(),allowed=null) {
   const {hand}=state.deck;
-  if(!planned.keep && !planned.slots.some(Boolean) && state.sea==null && state.round===1 && OPENING.every(k=>hand.includes(k))) {
+  if(!allowed && !planned.keep && !planned.slots.some(Boolean) && state.sea==null && state.round===1 && OPENING.every(k=>hand.includes(k))) {
     return {slots:[pick('pump'),pick('port'),pick('guns'),rig.drill?pick('brace'):null],keep:null};
   }
   const kit=commands(rig,state);
   const here=slot=>slot?.card??slot?.ship;
   const used=new Set([planned.keep,...planned.slots.map(here)]);
-  const cards=[...hand.map(pick),...shipCards(state).map(aboard)].filter(c=>!used.has(here(c)));
+  const cards=[...hand.map(pick),...shipCards(state).map(aboard)]
+    .filter(c=>!used.has(here(c)) && (!allowed || allowed(kit[c.id])));
   const moves=cards.filter(c=>kit[c.id].station==='helm');
   const shots=cards.filter(c=>kit[c.id].power);
   const follow=new Map(shots.map(first=>{

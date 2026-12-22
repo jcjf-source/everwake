@@ -3,31 +3,49 @@
 import { makeContact, opening, resume, spoils } from '../../src/bells/encounter.js';
 import { example } from '../../src/bells/example.js';
 import { plot } from '../../src/bells/battle.js';
-import { makeBook, sockets, fittedDeck, stockOrder } from '../../src/bells/armoury.js';
+import { INDEX } from '../../src/bells/catalogue.js';
+import { known } from '../../src/bells/rewards.js';
+import { makeBook, sockets, fittedDeck, stockOrder, shipBook, grade } from '../../src/bells/armoury.js';
 
-export function equipCrew(s,act) {
+const silent=cmd=>cmd.station!=='guns' && !(cmd.noise>0);
+export function equipCrew(s,act,harpoons=false) {
   const build=fittedDeck(s);
   const buy=id=>{
     const item=stockOrder(s,id);
     if(item && !item.locked && s.bank>=item.price) act({type:'fleet',id:'bells.buy',detail:{id,price:item.price}});
   };
-  for(const id of ['winch',build.weapon,build.fitting,'drill','tiller']) if(s.bank>=16+s.chains*20) buy(id);
-  const mods=['flag','eye','winch','drill','root','tiller'].filter(id=>s.bells.mods.includes(id)).slice(0,sockets(s));
-  if(mods.join()!==build.mods.join()) act({type:'fleet',id:'bells.outfit',detail:{...build,mods}});
+  const gear=harpoons?['winch','ballista',build.fitting,'tiller','pumps']:['winch',build.weapon,build.fitting,'drill','tiller'];
+  for(const id of gear) if(s.bank>=16+s.chains*20) buy(id);
+  const priority=harpoons?['winch','eye','root','tiller','pumps']:['flag','eye','winch','drill','root','tiller'];
+  const mods=priority.filter(id=>s.bells.mods.includes(id)).slice(0,sockets(s));
+  const next={...build,mods};
+  if(harpoons) {
+    const log=shipBook(s);
+    const best=ids=>ids.find(id=>known(log,id));
+    if(grade(s,'ballista')>=0) next.weapon='ballista';
+    next.cards=['lee',best(['salvage','mend']),best(['shade','needle']),'grapnel',best(['barb','thorn']),'brace'];
+    next.legend=best(['blackMoon','glass','reefCrown'])??null;
+    if(s.hullId===2 && known(log,'sound')) next.signature='sound';
+  }
+  if(JSON.stringify(next)!==JSON.stringify(build)) act({type:'fleet',id:'bells.outfit',detail:next});
 }
 
-export function playCrew(s,act,stats,checkpoint) {
+export function playCrew(s,act,stats,checkpoint,harpoons=false) {
   const b=s.battle;
   const cmd=(id,data)=>act({type:'fleet',id:'bells.'+id,detail:{seed:b.seed,round:b.round,...data}});
   const ctx=resume(s);
   if(ctx.state.outcome) {
     const prize=spoils(s,ctx);
-    if(prize.gear && s.kills%3===0) cmd('claim',{mode:'gear',id:prize.gear.id});
+    const bow=harpoons && prize.options.find(id=>INDEX[id].school==='iron' && !s.bells.learned.includes(id));
+    if(bow) cmd('claim',{mode:'bring',id:bow});
+    else if(prize.gear && s.kills%3===0) cmd('claim',{mode:'gear',id:prize.gear.id});
     else if(s.kills%4===1) cmd('claim',{mode:'silver'});
     else cmd('claim',{mode:s.kills%2?'bring':'learn',id:prize.options[0]});
     return;
   }
-  const plan=example(ctx.state,ctx.rig);
+  const plan=example(ctx.state,ctx.rig,undefined,harpoons?silent:null);
+  if(harpoons && plot(ctx.state,plan,ctx.rig).events.some(e=>e.cmd && !silent(e.cmd)))
+    throw Error('Powder played during a quiet trial');
   const slots=plan.slots.map(item=>item?.ship??item?.card??null);
   stats.orders+=slots.filter(Boolean).length;
   stats.watches++;

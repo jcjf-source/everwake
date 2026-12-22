@@ -1,5 +1,7 @@
 # Four Bells
 
+For the [full campaign](../../../../docs/expansion1/PLAYTEST.md), run `npm run preview:reach` and open **Captain’s deck** at Lantern Isle. The campaign uses the shared `src/bells/` rules with your ship, chart, silver, officers, equipment and island progress. It saves committed turns. The controls and collection described below apply to the standalone study.
+
 A playable Drowned Reach encounter. In this 3D duel, every order comes from a card. Each turn gives you four bells, a five-card draw and three to five available sailors. The mockup shares the land battle's hand layout, the Reach ocean, ships and audio. It runs in a separate tab and leaves the campaign save untouched.
 
 Run `npm start` and open [Four Bells](http://localhost:8080/tools/browser/mockups/four-bells/). For a single offline HTML file, run `node tools/browser/mockups/four-bells/standalone.mjs` and open `shots/Drowned-Reach-Four-Bells.html` in a browser. Add `--serve` for a private loopback link to the generated file.
