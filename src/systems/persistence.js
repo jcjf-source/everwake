@@ -40,6 +40,9 @@
  * form of `progress` or the pack must convert it in saveCarry.js or raise
  * CARRY_FROM.
  *
+ * One change of the land is fitted in place: the lake and the mountains round
+ * two of the keeps (terrain 6; systems/saveMoats.js).
+ *
  * **Checks** are there so a damaged save can't crash the game, not to
  * prove it is a game that could have happened: every part rebuilds through
  * its own restore (which checks its own shape), the world must be the one
@@ -106,6 +109,7 @@ import { wandererProblem } from './wanderer.js';
 import { BACKGROUND_BY_ID } from '../data/wanderer.js';
 import { QUEST_IDS, restoreQuestProgress } from './quests.js';
 import { CARRY_FROM, carryGame } from './saveCarry.js';
+import { fitToMoats } from './saveMoats.js';
 
 export const SAVE_FORMAT = 'everwake-save';
 export const SAVE_VERSION = 52; // 52: the armour's and the charm's new affixes, the dead riders and the vigil retuned (what an unopened chest or an elite leaves changed; a saved fight's player may have `wick`, `parry` and `spare`). 51: sealed ground (enemy layout 13: one keep in each Mid Wilds country, its keeper by seed; a saved fight: battle save 18, an enemy's `sealed`). 50: the countries' creatures and packs (enemy layout 12; a saved fight: battle save 16). 49: the countries (progress.countries, .trophies, expedition.lands; worlds are laid out anew). 48: a ruin's gates and winch, a cave's sleeper (interior.raised, .woken; their scenes carry `nook`; interior layouts 2). 47: a cave or ruin can come down behind the wanderer (interior.collapse: [fallen, wait, ended], or null). 46: ruins are walked as caves are (a ruin's scene opens in its first room; the journal's `caveWalked` is `interiorWalked`). 45: caves are walked (interior: where the wanderer is inside one, or null; a cave's scene opens in its first chamber, not at its mouth). 44: the keepers of the stair's seals (enemy layout 8: three great ruins are held by a keeper; their keeps are pinned from the first day; a saved roster would not match). 43: every set of remains is kept (progress.remains is a list), the Wake boost and insight made safe at waystones (tally.boost, .secured, .securedOf; a report's insight.wake and .secured). 42: Heartfall (progress.hearts, expedition.heart, a Heart with the remains; a field's heart is spent by lifting its Heart, not by opening its scene, and its scenes changed). 41: Sidestep is Dodge, for 2 energy (a saved fight: battle save 15; the card's id changed). 40: loot that changes what you do (a saved fight: battle save 14; gear rolls riders and links, rarity by what a piece carries, legendaries, Kindled techniques: what an unopened chest or an elite leaves changed). 39: Glow and weapon skills (a saved fight: battle save 13; the sword's Cleave, the hatchet's Chop and the spear's Set the Spear leave their decks). 38: the bar and two cards (a saved fight: battle save 12; decks of 3 staples; firstEnergy is firstQuick). 37: a new wanderer's first quests (progress.quests). 36: the December review (lone beasts retuned and given traits, the terms of a fight, spoils by fight, the trade, hearts): a saved fight, roster or scene would not match. 35: enemies retuned (longer fights) and champions kept from some pairs: a saved fight or roster would not match. 34: waystones attune on first touch, Wayfarer, the nearest to the pass in the tally and reports. 33: a defeat banks half its insight and leaves the rest with the remains (progress.remains.insight; a report's insight.banked, which the Company's Ledger counts; tally.recovered). 32: the wanderer (progress.wanderer, player.background). 31: off-hand pieces and charms in the gear rolls. 30: gear rolled with affixes in chests, ruins and enemies' loot (what an unopened one holds changed). 29: the sanctuary by the south-west wall, and the tiers and waystones that follow from it
@@ -314,6 +318,23 @@ function changesProblem(saved, world) {
 // ---------------------------------------------------------------- restore
 
 function restore(data, radius, makeWorld) {
+  const fitted = data?.version === SAVE_VERSION ? fitToMoats(data, (seed) => makeWorld(seed, radius), radius) : null;
+  if (!fitted) return restoreFitted(data, radius, makeWorld);
+  // From before two keeps lay behind water and mountains: the same world but for those. A fight on ground that changed no
+  // longer fits and is let go, with its scene; where something else doesn't, what the wanderer has earned is carried over.
+  const made = () => fitted.world;
+  const r = restoreFitted(fitted.data, radius, made);
+  if (r.ok) return r;
+  if (fitted.data.battle) {
+    const calm = restoreFitted({ ...fitted.data, battle: null, scene: null }, radius, made);
+    if (calm.ok) return calm;
+  }
+  const carried = carry(fitted.data, radius, made, 'the save is from before two of the keeps lay behind water and mountains');
+  return carried.ok ? carried : r;
+}
+
+/** Restore a save made on this version's land (or carry an older one over). */
+function restoreFitted(data, radius, makeWorld) {
   const fail = (error) => ({ ok: false, error });
   if (!isPlain(data) || data.format !== SAVE_FORMAT) return fail('this is not an Everwake save');
   if (data.version !== SAVE_VERSION) {
@@ -354,7 +375,7 @@ function restore(data, radius, makeWorld) {
     ?? leadsProblem(progress, world)
     ?? scriptProblem(progress, world)
     ?? familiarProblem(progress.familiar)
-    ?? playerProblem(data.player, groundOf({ world, progress }), POUCH.capacity + effectsOf({ progress }).pouch, relicSlotsOf({ progress }))
+    ?? playerProblem(data.player, groundOf({ world, progress, player: data.player }), POUCH.capacity + effectsOf({ progress }).pouch, relicSlotsOf({ progress }))
     ?? expeditionProblem(expedition, progress.history, world)
     ?? logProblem(data.log);
   if (problem) return fail(problem);

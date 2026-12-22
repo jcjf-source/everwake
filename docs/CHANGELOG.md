@@ -5,6 +5,13 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Two of the keeps take a tool to reach
+
+- **One keep stands on an island in a lake, and one in a valley among mountains.** The Raft crosses the first and the Climbing Picks the second. The first keep is still on open ground. The stair asks for two seals, so you need one of the tools to open it, and both to break all three. The land decides which of the two keeps has the lake.
+- The lake and the mountains grow out of the water and high ground already near by, with shallows and foothills at their edges.
+- A keep you can't reach yet says what it needs, on the map, in the atlas and in the journal.
+- **Your save carries on.** The map, your expedition and everything you hold stay as they were. Beasts, leads and remains where the water or mountains now stand move to open ground close by. If you are inside one without its tool you can cross out, and a fight under way there may be let go.
+
 ### The Wake hits harder
 
 - Enemies deal 1 more damage once the Wake is Restless, and 3 more from Surging (before: 1 more from Surging, nothing at Restless), so staying out late costs more. The lines told as each band begins say so. A fight saved before the change goes on at the new strength. The Stair-warden's own rise is unchanged.

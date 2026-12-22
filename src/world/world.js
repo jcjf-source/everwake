@@ -23,7 +23,8 @@ import { WORLD } from '../data/expeditionTuning.js';
 import { seedToNumber } from './seed.js';
 import { placeResourceNodes, RESOURCE_LAYOUT_VERSION } from './resourceNodes.js';
 import { placePois, POI_LAYOUT_VERSION } from './poiPlacement.js';
-import { placeEnemies, ENEMY_LAYOUT_VERSION } from './enemyPlacement.js';
+import { placeEnemies, keeperSites, ENEMY_LAYOUT_VERSION } from './enemyPlacement.js';
+import { planMoats, growMoats, countReach, moatLookup, nearestFit, withPockets } from './keepMoats.js';
 import { placeAnomalies, ANOMALY_LAYOUT_VERSION } from './anomalyPlacement.js';
 import { layCountries } from './countries.js';
 import { placeWonders } from './wonders.js';
@@ -100,12 +101,11 @@ export function createWorld(seed, radius) {
     radius, has: grid.has, isRim, tileAt, isWalkable, resourceAt: resources.nodeAt, indexOf, sanctuary: sanctuary.hex,
     pass: pass?.at ?? null, stair: pass?.stair ?? [], onStair,
   });
-  const enemySpawns = placeEnemies(seedNumber, {
-    radius, has: grid.has, tileAt, isWalkable, poiAt: pois.poiAt, pois: pois.pois, sanctuary: sanctuary.hex, pass: pass?.at ?? null,
-  });
+  const placing = { radius, has: grid.has, tileAt, isWalkable, poiAt: pois.poiAt, pois: pois.pois, sanctuary: sanctuary.hex, pass: pass?.at ?? null };
+  const placedSpawns = placeEnemies(seedNumber, placing);
   // W11: anomaly fields, placed last and clear of everything else; their hearts are places too.
   const anomalies = placeAnomalies(seedNumber, {
-    radius, has: grid.has, tileAt, isWalkable, sanctuary: sanctuary.hex, pois: pois.pois, resourceAt: resources.nodeAt, enemySpawns,
+    radius, has: grid.has, tileAt, isWalkable, sanctuary: sanctuary.hex, pois: pois.pois, resourceAt: resources.nodeAt, enemySpawns: placedSpawns,
   });
   // (Numeric keys: these are read for every hex on screen on every repaint.)
   const numKey = (h) => h.q * 65536 + h.r;
@@ -119,10 +119,33 @@ export function createWorld(seed, radius) {
   }
   const allPois = Object.freeze([...pois.pois, ...heartAt.values()].sort((a, b) => a.r - b.r || a.q - b.q));
   const poiAt = (h) => pois.poiAt(h) ?? heartAt.get(numKey(h)) ?? null;
+  // The lake and the mountains two of the keeps stand behind (keepMoats.js), laid once all else has its place.
+  const cores = planMoats(keeperSites(seedNumber, placing), { tileAt, isWalkable, isRim, onStair, indexOf, size: span * span, sanctuary: sanctuary.hex });
+  const inCore = moatLookup(cores);
   const wonders = placeWonders(seedNumber, {
     reachable, steps, sanctuary: sanctuary.hex, tileAt, indexOf, onStair, resourceAt: resources.nodeAt,
-    pois: allPois, enemies: enemySpawns, fields: anomalies.fields,
+    pois: allPois, enemies: placedSpawns, fields: anomalies.fields, closed: (h) => !!inCore(h),
   });
+  const resourceAt = (h) => (inCore(h) ? null : resources.nodeAt(h));
+  // A beast that lived where a core lies lives beside it instead. (Its id and its place in the list are kept.)
+  const homes = new Set(placedSpawns.map((e) => numKey(e)));
+  const enemySpawns = Object.freeze(placedSpawns.map((e) => {
+    if (!inCore(e) || e.site) return e;
+    const to = nearestFit(e, (h) => isWalkable(h) && !isWaterId(tileAt(h).terrain) && !inCore(h) && !poiAt(h) && !homes.has(numKey(h))
+      && !resourceAt(h) && !fieldAt.has(numKey(h)) && !wonders.some((w) => hexDistance(w.at, h) <= 2));
+    if (!to) return e;
+    homes.add(numKey(to));
+    return Object.freeze({ ...e, q: to.q, r: to.r });
+  }));
+  const grown = growMoats(seedNumber, cores, {
+    tileAt, isWalkable,
+    free: (h) => !isRim(h) && !beside.has(`${h.q},${h.r}`) && !poiAt(h) && !pois.ruinRingAt(h) && !hexNeighbors(h).some(poiAt) && !resourceAt(h)
+      && !homes.has(numKey(h)) && !fieldAt.has(numKey(h)) && !wonders.some((w) => hexDistance(w.at, h) <= 2),
+  });
+  for (const [h, change] of grown.tiles) tiles[indexOf(h)] = Object.freeze({ ...tiles[indexOf(h)], ...change, river: false });
+  const moats = grown.moats.length ? withPockets(grown.moats, reachable, { sanctuary: sanctuary.hex, isWalkable, indexOf, size: span * span }) : grown.moats;
+  const moatAt = moatLookup(moats);
+  if (moats.length) sanctuary.reachable = countReach(sanctuary.hex, isWalkable, indexOf, span * span);
 
   return Object.freeze({
     seed,
@@ -152,9 +175,9 @@ export function createWorld(seed, radius) {
     pass: pass && Object.freeze({ at: Object.freeze(pass.at), foot: Object.freeze(pass.stair[0]), stair: Object.freeze(pass.stair.map((h) => Object.freeze(h))) }),
     resourceLayoutVersion: RESOURCE_LAYOUT_VERSION,
     /** The generated resource node at a hex (baseline: never depleted), or null. */
-    resourceAt: resources.nodeAt,
+    resourceAt,
     /** Every generated resource node, in map row order. */
-    resourceNodes: resources.nodes,
+    resourceNodes: moats.length ? Object.freeze(resources.nodes.filter((n) => !inCore(n))) : resources.nodes,
     poiLayoutVersion: POI_LAYOUT_VERSION,
     /** The generated point of interest at a hex (baseline: never used), or null. W11: anomaly hearts too. */
     poiAt,
@@ -164,6 +187,10 @@ export function createWorld(seed, radius) {
     pois: allPois,
     /** Open-air Wildsong grounds, separate from the sites that draw scenes. */
     wonders,
+    /** The lake and the mountains round the keeps that take a tool to reach (keepMoats.js): `[{ keep, terrain, tool, hexes, pocket }]`. */
+    moats,
+    /** The one of them a hex is part of or shut in by, or null. */
+    moatAt,
     anomalyLayoutVersion: ANOMALY_LAYOUT_VERSION,
     /** W11: the anomaly fields `{ id, kind, heart, hexes, dir }`, by tier then placement order. */
     anomalies: Object.freeze(anomalies.fields),

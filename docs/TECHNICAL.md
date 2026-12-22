@@ -586,6 +586,7 @@ Asked for by the owner with sealed ground (`SAVE_VERSION` 51), which moves the k
   - the stair, if the pass had been used.
   Everything else is laid out anew: the map, the journal, the spent sites, the guards.
 - **On screen:** a `saveCarried` log event; the welcome back (or an import) adds `describeCarried` (`ui/saveText.js`). `saveSlot.readSave` keeps the old text under `everwake.save.carried` (`CARRIED_KEY`) before the next save replaces it.
+- **Terrain 5 to 6 is fitted in place** (`systems/saveMoats.js` `fitToMoats`, called by `persistence.js restore` before the checks): the only change was the lake and the mountains round two keeps, so a save of the current version made on terrain 5 keeps its map and its expedition. Beasts, leads and remains on changed ground move to open ground. A fight that no longer fits is let go with its scene; if the save still doesn't load, it is carried over. `SAVE_VERSION` did not change. A later save version that carries terrain 5 saves on in place must call it too.
 - **The rule for later versions:** one that changes the form of `progress` or of the pack, pouch, relics or deck must convert it in `saveCarry.js` or raise `CARRY_FROM` to itself. `tests/saveCarry.test.js` loads a real version 50 save made in play (`tests/fixtures/save-v50.json`, by the expedition sim); when `CARRY_FROM` passes 50 that test should expect it refused instead.
 
 ### Implementation (Task 13)
@@ -1157,6 +1158,11 @@ Three minibosses that stand between a wanderer and the Stair-warden. Asked for b
 ### Sealed ground (2026-12-19)
 The keepers become the way through the land, not a side quest. While they stand, their seals hold the land beyond the first keep: not shut, but harder. Asked for by the owner, after a balance pass found that most expeditions set out for nothing and that progression went flat by expedition 10.
 - **The keeps** (`world/enemyPlacement.js` `keeperSites`, `keeperTypes`; `ENEMY_LAYOUT_VERSION` 13): one keep in each Mid Wilds country, the countries in a seeded order. The first keep's country is open from the start. Within a country, the keep is the first of its great ruins (in a seeded order) that is `KEEPERS.spacing` from those already chosen, with the spacing halved until every Mid Wilds country that has one is covered. A country with no great ruin far enough out (about one world in four) is made up from any other ruin, the Mid Wilds' first. Which keeper holds which keep is the seed's too (`keeperTypes`), so the order of the three fights changes from world to world.
+- **Two keeps behind water and mountains** (`world/keepMoats.js`; `KEEPERS.gates`; `GENERATOR_VERSION` 6): the first keep is open, and of the other two one takes the Raft and one the Picks.
+  - `planMoats` puts a closed core two hexes out from each keep and picks which gets the lake by the land round them, then checks by a flood that each can be reached with its own tool. `growMoats` grows the cores by noise, up to seven hexes out, towards ground of their own kind, and never over something or across open ground. `withPockets` adds any open ground a core cut off (about one world in 200).
+  - They are laid over the finished map, so sites, keepers and fields are where they were. A core's resource nodes go; beasts and Wildsong grounds on it move, and keep their ids.
+  - `world.moats` is `[{ keep, terrain, tool, hexes, pocket }]`, and `world.moatAt(h)` the one `h` is part of or shut in by. `needsOf` (`systems/pois.js`) gives the tool still needed. `groundOf` lets a player who is inside without the tool cross out.
+  - Coverage in `tests/keepMoats.test.js`.
 - **What is sealed** (`systems/keepers.js` `sealedCountries`, `sealedWith`, `isSealedAt`; `SEALED` in `data/expeditionTuning.js`):
   - always open: the Greenwood and the first keep's country;
   - open after `SEALED.mid` (1) seal: the rest of the Mid Wilds, and any country that holds a keep, so the next keep is never behind a seal still to break;

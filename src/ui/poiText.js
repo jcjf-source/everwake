@@ -129,10 +129,14 @@ const hintOf = (s) => siteHint(s.poi.type, { event: s.event ?? null, used: s.lef
  * dark." (W05: with its hint, when it has one).
  * @param {{ poi: { type: string, name: string, uses: number }, def: object, left: number, event?: string | null }} s POI state (systems/pois.js)
  */
-export const describePoi = (s) => [`${poiName(s.poi.type, s.poi.name)}`, guardText(s) ?? sealText(s), masteryText(s), stateText(s), hintOf(s)].filter(Boolean).join(' · ');
+export const describePoi = (s) => [`${poiName(s.poi.type, s.poi.name)}`, guardText(s) ?? sealText(s), needsText(s), masteryText(s), stateText(s), hintOf(s)].filter(Boolean).join(' · ');
 
 /** A keep whose keeper still stands (systems/pois.js `keeper`): "the Iron Keeper holds one of the stair’s seals here"; null for any other site. */
 export const sealText = (s) => (s.keeper ? `the ${ENEMY_TYPES[s.keeper].name} holds one of the stair’s seals here` : null);
+
+/** What a keep behind water or mountains asks for while the player lacks it (systems/pois.js `needs`), or null. */
+const BARRED = { raft: 'on an island, needs the Raft', picks: 'shut in by mountains, needs the Climbing Picks' };
+export const needsText = (s) => (s.needs ? BARRED[s.needs] : null);
 
 /** What a keeper is, told wherever its keep is looked at. */
 export const KEEPER_NOTE = 'Two of the three keepers must fall before the cliff stair can be gone down; the third makes its warden weaker.';
@@ -196,7 +200,7 @@ export function describeDiscovered(e) {
   // The pass is known from the first day (systems/pois.js knowPass).
   // So are the keeps of the keepers of its seals (`knowKeeps`).
   const how = e.keep ? 'One of the stair’s seals is kept at' : e.lord ? 'A lord’s lair is marked on your map:' : e.known ? 'The old road ends at' : e.sighted ? 'Sighted' : 'Discovered';
-  return [`${how} ${poiName(e.poi, e.name)}`, bearing(e.from, e.at), e.keep ? `Held by the ${ENEMY_TYPES[e.keep].name}` : e.lord ? `Held by ${ENEMY_TYPES[e.lord].name.replace(/^The /, 'the ')}` : null, hint].filter(Boolean).join(' · ');
+  return [`${how} ${poiName(e.poi, e.name)}`, bearing(e.from, e.at), e.keep ? `Held by the ${ENEMY_TYPES[e.keep].name}` : e.lord ? `Held by ${ENEMY_TYPES[e.lord].name.replace(/^The /, 'the ')}` : null, needsText(e), hint].filter(Boolean).join(' · ');
 }
 
 /**
@@ -205,7 +209,7 @@ export function describeDiscovered(e) {
  * then the way towards it (or why there is none).
  */
 export function describeSightedSite(s, way) {
-  return [`Sighted ${poiName(s.poi.type, s.poi.name)}`, sealText(s), hintOf(s), way].filter(Boolean).join(' · ');
+  return [`Sighted ${poiName(s.poi.type, s.poi.name)}`, sealText(s), needsText(s), hintOf(s), way].filter(Boolean).join(' · ');
 }
 
 /** Readout for an `interacted` event. */

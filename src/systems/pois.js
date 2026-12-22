@@ -55,7 +55,7 @@
 import { POI_TYPES } from '../data/pois.js';
 import { rollFindEntry, shrineLesson, findBlueprintPick } from '../world/poiPlacement.js';
 import { lootItems, lootKind } from '../data/items.js';
-import { hexDistance, hexNeighbor, hexesInRange, DIRECTIONS } from '../world/hex.js';
+import { hexDistance, hexEquals, hexNeighbor, hexesInRange, DIRECTIONS } from '../world/hex.js';
 import { takeItems, packFullEvent } from './inventory.js';
 import { tierOf, tierIndexOf } from '../world/tiers.js';
 import { findCard } from './pouch.js';
@@ -71,7 +71,7 @@ import { canGrowMastery, masteryLeft, heldProofs } from './deck.js';
 import { threatOf } from './threat.js';
 import { startBattle } from './battleFlow.js';
 import { SITE_TERMS, termsInForce } from '../data/battleModifiers.js';
-import { toolsOf } from './tools.js';
+import { hasTool, toolsOf } from './tools.js';
 import { heartStateOf } from './heartfall.js';
 import { crackedSeals, inKeep, keeperMark, keeperRage, keepersOf, sealsOf } from './keepers.js';
 import { countryDef } from '../data/countries.js';
@@ -112,6 +112,7 @@ export function poiState(game, h) {
     ...guardOf(game, poi),
     // A fallen keep: the keeper of one of the stair's seals that holds it still (known from the first day: `knowKeeps`).
     ...keeperAt(game, poi),
+    ...needsOf(game, poi),
     // A pass is held by its guardian until it is opened.
     // (`foot`: where its stair comes up to it, so its model can face that way.)
     ...(POI_TYPES[poi.type].effect === 'pass' ? { held: poi.uses - used > 0, foot: game.world.pass?.foot ?? null, cracked: crackedSeals(game), seals: sealsOf(game) } : {}),
@@ -160,6 +161,12 @@ function keeperAt(game, poi) {
   return e ? { hall: keeperMark(e.type), ...(e.health > 0 ? { keeper: e.type, startingRage: keeperRage(game, e) } : {}) } : {};
 }
 
+/** `{ needs: tool }` for a keep behind water or mountains, or a site they cut off (world/keepMoats.js), whose tool the player has not made yet, else `{}`. */
+export function needsOf(game, h) {
+  const ring = game.world.moatAt?.(h);
+  return ring && [ring.keep, ...ring.pocket].some((x) => hexEquals(x, h)) && !hasTool(game, ring.tool) ? { needs: ring.tool } : {};
+}
+
 /** The `discovered` event for `poi`, drawing its site event first (W05). */
 function discovered(game, p, sighted) {
   const from = game.player.position;
@@ -202,7 +209,7 @@ export function knowKeeps(game) {
   keeps.sort((a, b) => hexDistance(a.poi, from) - hexDistance(b.poi, from) || a.poi.r - b.poi.r || a.poi.q - b.poi.q);
   return keeps.map(({ poi, keep }) => {
     game.memory.markSighted(poi);
-    return { ...discovered(game, poi, true), known: true, keep };
+    return { ...discovered(game, poi, true), known: true, keep, ...needsOf(game, poi) };
   });
 }
 
