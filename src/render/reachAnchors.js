@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { ANCHOR_RUNES, chainsHeld } from '../data/anchors.js';
 import { ANCHORS, MAELSTROM, SEA } from './reachSky.js';
+import { fallingCable } from './anchorFall.js';
 
 const V = THREE.Vector3;
 const TAU = Math.PI*2;
@@ -96,15 +97,16 @@ export function obelisk(anchor, index, random) {
 
 // The chains descend below the near rim. The moving water itself hides
 // the last links, including when seen obliquely from the lookout.
-export function buildAnchors(scene, random, glowMap, broken=null) {
+export function buildAnchors(scene, random, glowMap, broken=null, release=false) {
   const [mx,mz] = MAELSTROM;
+  let cut;
   const links = [];
   const shackle = new THREE.TorusGeometry(1, .29, 6, 12);
   const iron = new THREE.MeshPhongMaterial({
     color: 0x100a0e, specular: 0x2a1616, shininess: 14, flatShading: true, fog: false,
   });
   const halo = new THREE.SpriteMaterial({map:glowMap,color:0xff541c,opacity:.48,blending:THREE.AdditiveBlending,depthWrite:false,fog:false});
-  function cable(anchor, hook, end) {
+  function cable(anchor, hook, end, sever=false) {
     const ring = new THREE.Mesh(shackle, iron);
     ring.position.copy(hook);
     ring.scale.setScalar(anchor.radius*.15);
@@ -116,6 +118,7 @@ export function buildAnchors(scene, random, glowMap, broken=null) {
     const count = Math.round(arc.getLength()/(anchor.radius*.28));
     for(let j=0;j<count;j++) {
       const p = arc.getPointAt(j/count), q = arc.getPointAt((j+1)/count);
+      if(sever) cut.points.push(q.clone());
       const y = q.clone().sub(p).normalize();
       const x = new V().crossVectors(y,p.clone().negate().normalize()).normalize();
       const z = new V().crossVectors(x,y);
@@ -150,10 +153,12 @@ export function buildAnchors(scene, random, glowMap, broken=null) {
       const offset=(j-.5)*.57*anchor.radius;
       const start=hook.clone();
       start.x+=offset;
-      const last=j<held?end.clone():start.clone().lerp(end,.036);
-      if(j<held) last.x+=offset;
+      const sever=release && broken===2*i+2-j;
+      const last=j<held || sever?end.clone():start.clone().lerp(end,.036);
+      if(j<held || sever) last.x+=offset;
       else last.y=start.y-anchor.radius*(1.12+j*.64);
-      cable(anchor,start,last);
+      if(sever) cut={index:i,first:links.length,points:[start],split:Math.round((1.12+j*.64)/.28)};
+      cable(anchor,start,last,sever);
     }
   });
   const geometry = new THREE.TorusGeometry(1,.31,6,14);
@@ -163,4 +168,5 @@ export function buildAnchors(scene, random, glowMap, broken=null) {
     chains.setColorAt(i, new THREE.Color().setScalar(light));
   });
   scene.add(chains);
+  if(cut) return fallingCable(scene,chains,cut,links,glowMap,random);
 }

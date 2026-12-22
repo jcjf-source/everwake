@@ -1,5 +1,6 @@
-#voyage[open].fleet[data-page=dawn] { display:block; overflow:hidden; }
-#voyage[open].fleet[data-page=dawn] > :not(.reach-dawn) { display:none; }
+#voyage[open].fleet:is([data-page=dawn],[data-page=sever]) { display:block; overflow:hidden; }
+#voyage[open].fleet:is([data-page=dawn],[data-page=sever]) > :not(.reach-dawn) { display:none; }
+#voyage[data-page=sever] .dawn-story { max-width:34em; color:#ffca8d; }
 .reach-dawn {
   position:absolute; inset:0; isolation:isolate; display:flex; flex-direction:column;
   justify-content:space-between; text-shadow:0 2px 5px #080a11;
@@ -22,6 +23,7 @@
   color:#f6c782; font-size:clamp(11px,1vw,16px);
 }
 .dawn-heading i { background:currentColor; width:.45em; height:.45em; transform:rotate(45deg); }
+.dawn-heading small span { white-space:nowrap; }
 #voyage .dawn-heading h2 { margin-top:.24em; font-size:clamp(30px,min(5.2vw,6vh),76px); line-height:1; outline:0; }
 .dawn-foot {
   align-items:flex-end; padding:7vh var(--margin) max(4vh,16px,env(safe-area-inset-bottom));
@@ -37,7 +39,7 @@
   border-color:#c4a57194; border-radius:2px; color:#ffe8bc; min-height:44px;
   background:#0d0c16a8; padding-inline:clamp(12px,1.3vw,28px);
 }
-#voyage .reach-dawn button[data-close] { background:#f4cd8e; color:#160f17; border-color:#fff6cf; font-weight:700; }
+#voyage .reach-dawn button:is([data-close],[data-tab=deck]) { background:#f4cd8e; color:#160f17; border-color:#fff6cf; font-weight:700; }
 #voyage .reach-dawn button:not([data-restore]):is(:hover,:focus-visible) { background:#714233; color:white; }
 @media (max-width:880px) and (orientation:portrait) {
   .dawn-heading { flex-direction:column-reverse; align-items:center; text-align:center; gap:1.6vh; }
@@ -45,7 +47,7 @@
   #voyage .dawn-heading h2 { font-size:clamp(26px,7.8vw,50px); }
   .dawn-foot { flex-direction:column; text-align:center; align-items:center; gap:8px; }
   .dawn-actions { max-width:none; width:min(92%,420px); display:grid; grid-template-columns:1fr 1fr; }
-  .dawn-actions :is(span,[data-close]) { grid-column:1/-1; text-align:center; }
+  .dawn-actions :is(span,[data-close],[data-tab=deck]) { grid-column:1/-1; text-align:center; }
   .dawn-actions span:empty { display:none; }
   #voyage .reach-dawn button:not([data-restore]) { padding-inline:5px; font-size:13px; }
 }

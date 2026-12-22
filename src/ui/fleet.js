@@ -100,6 +100,7 @@ export function fleetPanel(dialog,options,show) {
       <p>${s.visits.length-1}/42 islands visited · ${s.sites.length}/168 sites cleared · ${s.chains}/6 chains broken · ${count(s.victories,'Leviathan')} slain</p>
       <div class="fleet-grid">${tab('progress','Regional charts')}<button data-export>Export campaign</button>
       ${s.finished?tab('dawn','Replay the first morning'):''}
+      ${s.chains?tab('sever','Replay chain '+s.chains):''}
       ${s.shore==='harbour'?'<button data-trial>Skiff trial</button>':''}${buttons(menu.filter(o=>['tow','season','abandon'].includes(o.id)))}</div>
       ${timeLog(s)}${lastWatchPanel(s)}
       <p>${beacons(w,s).length}/18 beacons lit. Visit Pilots at any secure dock to escort a tender.</p>
@@ -230,13 +231,13 @@ export function fleetPanel(dialog,options,show) {
     }
   }
   function render() {
-    if (mode==='dawn' && s.finished && !s.battle && !s.dive) {
-      dialog.dataset.page='dawn';
-      dialog.dataset.phase='dawn';
+    if ((mode==='dawn' && s.finished || mode==='sever' && s.chains) && !s.battle && !s.dive) {
+      dialog.dataset.page=mode;
+      dialog.dataset.phase=mode;
       nav.replaceChildren();
       pages.replaceChildren();
       get('.sea-orders').replaceChildren();
-      closeDawn??=daybreak(dialog,options);
+      closeDawn??=daybreak(dialog,options,mode==='sever'?s.chains:0);
       return;
     }
     closeDawn?.();
@@ -306,7 +307,7 @@ export function fleetPanel(dialog,options,show) {
   }
   function click(el) {
     const d=el.dataset;
-    if (closeDawn && d.tab!=='log') return true;
+    if (closeDawn && d.tab!=='log' && !(mode==='sever' && d.tab==='deck')) return true;
     if (d.guard!==undefined) {
       chosen=d.guard;
       pages.scrollTop=0;
@@ -449,9 +450,9 @@ export function fleetPanel(dialog,options,show) {
     if (id==='launch' || id.startsWith('party.')) get('.launch-heading button, .shore-tactics summary')?.focus();
     return true;
   }
-  return {render,click,close(){closeDawn?.();map.close();},reset(firstLight=false){
+  return {render,click,close(){closeDawn?.();map.close();},reset(firstLight=false,sever=false){
     pages.scrollTop=0;
-    mode=firstLight?'dawn':s.shore?'deck':'view';
+    mode=firstLight?'dawn':sever?'sever':s.shore?'deck':'view';
     if(s.shore) {dest=route=null;map.centre();}
     else if (dest) route=seaPath(w,s,dest);
   }};

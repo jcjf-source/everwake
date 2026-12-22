@@ -73,7 +73,7 @@ function scaleMarkers(scene) {
   });
 }
 
-function seaGlass(canvas,gl,quality,ship,passage) {
+function seaGlass(canvas,gl,quality,ship,passage,sever) {
   const renderer=new T.WebGLRenderer({canvas,context:gl});
   renderer.outputEncoding=T.sRGBEncoding;
   const scene=new T.Scene();
@@ -85,7 +85,7 @@ function seaGlass(canvas,gl,quality,ship,passage) {
   const uniforms=sky.material.uniforms;
   const storm=createStorm(scene,random,glow,quality.tier==='low',uniforms);
   const flotsam=scaleMarkers(scene);
-  buildAnchors(scene,random,glow,ship.chains);
+  const release=buildAnchors(scene,random,glow,ship.chains,sever);
   const light=new T.HemisphereLight(0x9a8594,0x482936,.68);
   const sun=new T.DirectionalLight(0xff7f50,1.37);
   const cold=new T.DirectionalLight(0x9fb8ff,.51);
@@ -108,10 +108,10 @@ function seaGlass(canvas,gl,quality,ship,passage) {
         renderer.setSize(w,h,false);
         camera.aspect=w/h;
       }
-      const {x,y,z,yaw,pitch,fov,angle}=tracking?.follow(time,shot,camera.aspect)??pose;
-      const heave=tracking?0:Math.sin(time*.39)*1.72;
+      const {x,y,z,yaw,pitch,fov,angle}=tracking?.follow(time,shot,camera.aspect)??release?.follow(time,camera.aspect)??pose;
+      const heave=tracking || release?0:Math.sin(time*.39)*1.72;
       camera.position.set(x,SEA+y+heave,z);
-      camera.lookAt(x+(tracking?Math.sin(angle):yaw)*1500,SEA+y+pitch*1500,z-(tracking?Math.cos(angle):1)*1500);
+      camera.lookAt(x+(angle==null?yaw:Math.sin(angle))*1500,SEA+y+pitch*1500,z-(angle==null?1:Math.cos(angle))*1500);
       camera.fov=fov;
       camera.updateProjectionMatrix();
       // Move the dense inner rings with the glass. The shader evaluates
@@ -121,7 +121,7 @@ function seaGlass(canvas,gl,quality,ship,passage) {
       const day=passage?.release?.(time)??Number(released);
       uniforms.cleared.value=water.mesh.material.uniforms.released.value=day;
       if (gate) gate(day);
-      uniforms.flash.value=storm(time,1-day,day);
+      uniforms.flash.value=Math.max(storm(time,1-day,day),release?.flash(time)??0);
       sun.color.copy(eclipse).lerp(sunrise,day);
       light.intensity=.68+.41*day;
       cold.intensity=.21+uniforms.flash.value*.51+.23*day;
@@ -169,11 +169,11 @@ function paintedGlass(canvas,ship,passage) {
   };
 }
 
-export function createAbyssView(canvas,quality,ship,motion,passage=null) {
+export function createAbyssView(canvas,quality,ship,motion,passage=null,sever=false) {
   const gl=canvas.getContext('webgl2',{antialias:quality.antialias,alpha:false});
   let view;
   if(gl && !gl.isContextLost()) {
-    try { view=seaGlass(canvas,gl,quality,ship,passage); }
+    try { view=seaGlass(canvas,gl,quality,ship,passage,motion && sever); }
     catch { /* The painted view does not need the 3D renderer. */ }
   }
   if(!view) {
