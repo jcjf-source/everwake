@@ -34,6 +34,7 @@ function cairnVisit(v, {
     mail: /ringMail|scaleCoat/i.test(armour),
     equipment: equipment.map(w => w.item ?? '').join('|'),
     ranks: new Map((v.upgrades ?? []).map(u => [u.id, u.level])),
+    levels: new Map((v.research?.projects ?? []).filter(p => p.def.building).map(p => [p.id, p.level])),
     marks: new Set((v.saga ?? []).filter(s => s.lit && !pendingStones.includes(s.id)).map(s => s.id)),
     candles: new Set((v.candles ?? []).filter(c => c.lit && !pendingCandles.includes(c.country)).map(c => c.country)),
   };
@@ -126,6 +127,8 @@ function celebration(previous, next) {
   if (next.open === 'workbench') {
     const plot = earned(next.built, previous.built);
     if (plots[plot]) return { at: plots[plot].at, size: 1, building: plot };
+    const improved = [...next.levels].find(([id, n]) => n > (previous.levels.get(id) ?? 0))?.[0];
+    if (plots[improved]) return { at: plots[improved].at, size: .8 };
     const tool = earned(next.tools, previous.tools);
     if (tools[tool]) return { at: tools[tool], size: .44 };
   }

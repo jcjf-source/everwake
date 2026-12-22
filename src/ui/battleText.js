@@ -924,6 +924,14 @@ export function sumLine(foe) {
   return /[−+×]|least/.test(line) ? line : '';
 }
 
+/** "5 damage", "3 damage twice"…: plain numbers (systems/battle.js `plain`) in words, for a label. */
+const plainSaid = (n) => (!n ? '' : [
+  n.damage !== undefined ? `${n.damage} damage${n.hits > 1 ? `, ${n.hits} times` : ''}, before armour and block` : '',
+  n.block !== undefined ? `${n.block} block` : '',
+].filter(Boolean).join(', '));
+/** Plain damage as a bar button shows it: "4", or "3×2" for more than one hit. */
+const plainDamage = (n) => (n?.damage === undefined ? null : n.hits > 1 ? `${n.damage}×${n.hits}` : n.damage);
+
 /** The rules of a rider or link that change each bar action (data/gearAffixes.js), in the order they are said. */
 const BAR_RULES = Object.freeze({
   attack: Object.freeze(['attackBleed', 'attackBurn', 'attackExpose', 'attackReach', 'attackStagger', 'attackSpend', 'attackEdge']),
@@ -953,20 +961,23 @@ export function barRiders(battle, kind) {
  * under it (`sumLine`), `why` why it is refused ('' when it isn't), `used`:
  * the bar is used this turn (the button then reads "used"); `glow`: the Glow
  * it would give ("+1 Glow"; 0 with the lantern full, or when it can't be done).
+ * `plain` (here and on the other buttons and cards): null for live numbers, or, for the plain ones
+ * (ui/cardNumbers.js), your Focus before the fight; `damage` is then the strike's own, and nothing is lethal.
  */
-export function battleAttackButton(battle, selected = firstFoe(battle), verb = 'Attack') {
+export function battleAttackButton(battle, selected = firstFoe(battle), verb = 'Attack', plain = null) {
   const p = shownOf(battle, { kind: 'attack' }, selected);
   const refused = refusalOf(p);
   const foe = p.ok && !p.bare ? p.foes[selected] ?? null : null;
-  const damage = foe ? foe.damage : p.ok ? p.numbers?.damage ?? null : null;
-  const sum = foe ? sumLine(foe) : '';
+  const own = plain === null ? null : battle.plain({ type: 'attack' }, plain);
+  const damage = own ? plainDamage(own) : foe ? foe.damage : p.ok ? p.numbers?.damage ?? null : null;
+  const sum = foe && !own ? sumLine(foe) : '';
   const why = refused ? whyNot(refused, 0) : '';
   const name = foe ? enemyNames(battle.enemies()).get(selected) : null;
-  const what = foe ? `${damage} damage to ${name}${foe.lethal ? ', which fells it' : ''}${sum ? ` (${sum})` : ''}` : 'a plain strike';
+  const what = own ? plainSaid(own) : foe ? `${damage} damage to ${name}${foe.lethal ? ', which fells it' : ''}${sum ? ` (${sum})` : ''}` : 'a plain strike';
   const glow = glowGain(battle, p, refused);
   const riders = barRiders(battle, 'attack');
   return {
-    verb, cost: 0, enabled: !refused, why, used: refused === 'barUsed', taken: !!battle.turnState().attacked, damage, lethal: !!foe?.lethal, sum, glow, rider: riders.short, riders: riders.lines,
+    verb, cost: 0, enabled: !refused, why, used: refused === 'barUsed', taken: !!battle.turnState().attacked, damage, lethal: !own && !!foe?.lethal, sum, glow, rider: riders.short, riders: riders.lines,
     label: `${verb}: ${what}, free${glow ? `, +${glow} Glow` : ''}${riders.lines ? `. ${riders.lines}` : ''}${why ? ` (${why})` : ''}`,
   };
 }
@@ -977,12 +988,12 @@ export function battleAttackButton(battle, selected = firstFoe(battle), verb = '
  * (gear and the place are in it), `glow` the Glow it would give, and the label
  * says what would then still get through of what is coming.
  */
-export function battleGuardButton(battle) {
+export function battleGuardButton(battle, plain = null) {
   const p = shownOf(battle, { kind: 'guard' });
   const refused = refusalOf(p);
-  const block = p?.ok ? p.you.gained.block : battle.turnState().guard;
+  const block = plain !== null ? battle.plain({ type: 'guard' }, plain).block : p?.ok ? p.you.gained.block : battle.turnState().guard;
   const why = refused ? whyNot(refused, 0) : '';
-  const coming = p?.ok && battle.previewTurn().raw > 0 ? `, ${p.coming.total} would then get through` : '';
+  const coming = plain === null && p?.ok && battle.previewTurn().raw > 0 ? `, ${p.coming.total} would then get through` : '';
   const glow = glowGain(battle, p, refused);
   const riders = barRiders(battle, 'guard');
   return {
@@ -1001,20 +1012,20 @@ const glowGain = (battle, p, refused) => (p?.ok && !refused ? Math.max(0, p.you.
  * takes; `short`: there is not Glow enough (it then reads "needs 2 Glow"); `numbers` what it comes to on
  * `selected` (as a card's face: `faceNumbers`), with `damage`, `lethal` and `block` from them for the button.
  */
-export function battleSkillButton(battle, selected = firstFoe(battle)) {
+export function battleSkillButton(battle, selected = firstFoe(battle), plain = null) {
   const sk = battle.turnState().skill;
   if (!sk) return null;
   const p = shownOf(battle, { kind: 'skill' }, selected);
   const refused = refusalOf(p);
-  const numbers = faceNumbers(p, selected);
+  const numbers = plain === null ? faceNumbers(p, selected) : battle.plain({ type: 'skill' }, plain);
   const foe = p?.ok && !p.bare ? p.foes[selected] ?? null : null;
-  const sum = foe ? sumLine(foe) : '';
+  const sum = foe && plain === null ? sumLine(foe) : '';
   const why = refused ? whyNot(refused, 0, sk.glow) : '';
   const riders = barRiders(battle, 'skill');
   return {
     card: sk.card, name: sk.name, about: sk.about, cost: sk.glow, enabled: !refused, why, used: refused === 'barUsed', taken: !!battle.turnState().skilled, short: refused === 'noGlow',
-    numbers, damage: numbers?.damage ?? null, lethal: !!numbers?.lethal, block: numbers?.block ?? null, sum, rider: riders.short, riders: riders.lines,
-    label: `${sk.name}, your weapon’s skill, ${sk.glow} Glow: ${sk.about}${landsSaid(battle, p, selected)}${riders.lines ? ` ${riders.lines}` : ''}${why ? ` (${why})` : ''}`,
+    numbers, damage: plain === null ? numbers?.damage ?? null : plainDamage(numbers), lethal: !!numbers?.lethal, block: numbers?.block ?? null, sum, rider: riders.short, riders: riders.lines,
+    label: `${sk.name}, your weapon’s skill, ${sk.glow} Glow: ${sk.about}${faceSaid(battle, p, selected, plain, numbers)}${riders.lines ? ` ${riders.lines}` : ''}${why ? ` (${why})` : ''}`,
   };
 }
 
@@ -1247,6 +1258,9 @@ function landsSaid(battle, p, selected) {
   return ` ${[hit || `${enemyNames(battle.enemies()).get(selected)}:`, ...given].join(hit ? ', ' : ' ')}.`;
 }
 
+/** What a card's label says of its numbers: where it would land (live), or what it is worth (plain). */
+const faceSaid = (battle, p, selected, plain, numbers) => (plain === null ? landsSaid(battle, p, selected) : plainSaid(numbers) ? ` ${plainSaid(numbers)}.` : '');
+
 /**
  * The few words a card that can't be played wears on its face, by why (`refused`): "needs 2" (energy),
  * "2 of 2 played" (the turn's cards), or '' for anything else (a tap still says it in full).
@@ -1265,7 +1279,7 @@ function briefWhy(battle, refused, cost) {
  * `counts`: it would count if played now; `kept`: it is marked to be kept at End turn (`kept`: those hand indexes);
  * `flag`: the word on its corner for that, "Kept", "Quick" or "Uncounted", or '').
  */
-export function battleHandButtons(battle, selected = firstFoe(battle), kept = [], { kindle = true } = {}) {
+export function battleHandButtons(battle, selected = firstFoe(battle), kept = [], { kindle = true, plain = null } = {}) {
   const p = battle.player();
   const sel = selected ?? firstFoe(battle);
   return battle.handCards().map((c, index) => {
@@ -1275,6 +1289,7 @@ export function battleHandButtons(battle, selected = firstFoe(battle), kept = []
     const why = refused ? whyNot(refused, c.cost) : '';
     const def = battleCardDef(c.id);
     const isKept = kept.includes(index);
+    const numbers = plain === null ? faceNumbers(shown, sel) : battle.plain({ type: 'card', index }, plain);
     // Kindled: it would spend that Glow (`lit`), unless kindling is off. A link it would use (`link`): its word.
     const lit = kindle !== false && c.kindle ? c.kindle : 0;
     const link = c.free ? `−${c.free} cost` : c.edge ? `+${c.edge}` : c.brace ? `+${c.brace} block` : '';
@@ -1284,13 +1299,13 @@ export function battleHandButtons(battle, selected = firstFoe(battle), kept = []
       lit, link, tag: lit ? `−${lit} Glow` : link,
       index, card: c.id, name, title: c.name, about: c.about, cost: c.cost, enabled: !refused, why, charges: c.charges, honed: c.honed,
       reason: refused || null, brief: briefWhy(battle, refused, c.cost),
-      numbers: faceNumbers(shown, sel),
+      numbers,
       art: cardArt(def), retain: !!def.retain, school: def.school ?? null, rarity: def.rarity,
       quick: !!c.quick, counts: c.counts !== false, kept: isKept, flag: isKept ? 'Kept' : c.quick ? 'Quick' : c.counts === false ? 'Uncounted' : '',
       // Follow-up: it gets its follow-up if played now (you have struck this turn).
       ready: !!def.followUp && (p.struck ?? 0) > 0,
       kind: c.charges !== null ? 'charged' : isTechnique(c.id) ? 'technique' : 'gear',
-      label: `${name}, ${def.rarity === 'common' ? '' : `${def.rarity}, `}${c.cost} energy: ${c.about}${landsSaid(battle, shown, sel)}${lit ? ` (kindled: spends ${lit} Glow)` : def.kindled ? ' (played as written)' : ''}${linkSaid}${def.followUp && (p.struck ?? 0) > 0 ? ' (follow-up ready)' : ''}${c.counts === false && !c.free ? ' (doesn’t count towards your cards this turn)' : ''}${isKept ? ' (kept for next turn)' : ''}${why ? ` (${why})` : ''}`,
+      label: `${name}, ${def.rarity === 'common' ? '' : `${def.rarity}, `}${c.cost} energy: ${c.about}${faceSaid(battle, shown, sel, plain, numbers)}${lit ? ` (kindled: spends ${lit} Glow)` : def.kindled ? ' (played as written)' : ''}${linkSaid}${def.followUp && (p.struck ?? 0) > 0 ? ' (follow-up ready)' : ''}${c.counts === false && !c.free ? ' (doesn’t count towards your cards this turn)' : ''}${isKept ? ' (kept for next turn)' : ''}${why ? ` (${why})` : ''}`,
     };
   });
 }
@@ -1339,7 +1354,7 @@ export function pouchAnswer(battle, id) {
   return '';
 }
 
-export function battlePouchButtons(battle, selected = firstFoe(battle), terms = []) {
+export function battlePouchButtons(battle, selected = firstFoe(battle), terms = [], plain = null) {
   const sel = selected ?? firstFoe(battle);
   return (battle.pouchCards?.() ?? []).map((c) => {
     const name = chargedName(c.id, c.charges);
@@ -1347,10 +1362,11 @@ export function battlePouchButtons(battle, selected = firstFoe(battle), terms = 
     const shown = shownOf(battle, { kind: 'pouch', index: c.index }, sel);
     const refused = refusalOf(shown);
     const why = refused ? whyNot(refused, c.cost, null, terms) : '';
+    const numbers = plain === null ? faceNumbers(shown, sel) : battle.plain({ type: 'pouch', index: c.index }, plain);
     return {
       index: c.index, card: c.id, name, title: c.name, about: answer ? `${c.about} Now: ${answer}.` : c.about, cost: c.cost,
-      charges: c.charges, maxCharges: c.maxCharges, enabled: !refused, why, numbers: faceNumbers(shown, sel), answer,
-      label: `Pouch: ${name}, ${c.cost} energy: ${c.about}${landsSaid(battle, shown, sel)}${answer ? ` Now: ${answer}.` : ''}${why ? ` (${why})` : ''}`,
+      charges: c.charges, maxCharges: c.maxCharges, enabled: !refused, why, numbers, answer,
+      label: `Pouch: ${name}, ${c.cost} energy: ${c.about}${faceSaid(battle, shown, sel, plain, numbers)}${answer ? ` Now: ${answer}.` : ''}${why ? ` (${why})` : ''}`,
     };
   });
 }

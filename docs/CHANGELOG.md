@@ -5,6 +5,27 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Choose how card numbers are shown
+
+- **Live card numbers**, a new switch at the sanctuary under Wanderer. On (as before), cards and the weapon's buttons show what they would do right now, counting buffs and the enemy's armour and block, so a card can read 0. Off, they show their own damage and block with your gear counted, and stay the same whatever you are fighting.
+- Either way, the enemy you aim at still shows what would get through. The choice is kept on this device.
+
+### Two of the keeps take a tool to reach
+
+- **One keep stands on an island in a lake, and one in a valley among mountains.** The Raft crosses the first and the Climbing Picks the second. The first keep is still on open ground. The stair asks for two seals, so you need one of the tools to open it, and both to break all three. The land decides which of the two keeps has the lake.
+- The lake and the mountains grow out of the water and high ground already near by, with shallows and foothills at their edges.
+- A keep you can't reach yet says what it needs, on the map, in the atlas and in the journal.
+- **Your save carries on.** The map, your expedition and everything you hold stay as they were. Beasts, leads and remains where the water or mountains now stand move to open ground close by. If you are inside one without its tool you can cross out, and a fight under way there may be let go.
+
+### The pack's icons when tempering
+
+- The Armoury's gear and relic list shows the same pictures as the pack, for each piece and for the wood and stone it costs or gives, not the old drawn icons.
+
+### Sanctuary buildings are worth more, and can be improved
+
+- **Each building has a second level.** The herb garden gives 3 herbs (was 2), then 5 and a healing potion. The stone yard gives 2 stone and 1 wood (was 1 and 1), then 4 and 3. The scribe's desk gives 8 insight (was 5), then 14. Buildings you already have pay the new amounts.
+- In the clearing, each building's button says what it gives and when you can build or improve it. The Workbench shows what the next level gives beside what you have now.
+
 ### The Wake hits harder
 
 - Enemies deal 1 more damage once the Wake is Restless, and 3 more from Surging (before: 1 more from Surging, nothing at Restless), so staying out late costs more. The lines told as each band begins say so. A fight saved before the change goes on at the new strength. The Stair-warden's own rise is unchanged.

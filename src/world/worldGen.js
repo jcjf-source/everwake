@@ -24,7 +24,7 @@ import { createNoise2D, fbm } from './noise.js';
 import { DIRECTIONS } from './hex.js';
 
 /** Bump when generation output changes, so saves can detect old worlds. */
-export const GENERATOR_VERSION = 5; // 3: the pass and its stair, cut through the north-east rim (world.js). 4: the sanctuary by the south-west wall. 5: the countries (countries.js)
+export const GENERATOR_VERSION = 6; // 6: two of the keeps lie behind a lake and mountains (keepMoats.js); a save from 5 is fitted to it (systems/saveMoats.js). 3: the pass and its stair, cut through the north-east rim (world.js). 4: the sanctuary by the south-west wall. 5: the countries (countries.js)
 
 /**
  * How broad the land's features are (larger-world pass, generator 2): every

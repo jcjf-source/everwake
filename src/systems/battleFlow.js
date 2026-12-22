@@ -233,6 +233,9 @@ export function battleRulesOf(game, foes = undefined) {
 /** The `relicRevealed` events for the catches a battle starting under `rules` shows at once. */
 export const startCatches = (game, rules) => START_CATCHES.filter((k) => rules[k]).flatMap((k) => noteRule(game, k));
 
+/** The player's Focus before a fight adds to it: what plain card numbers start from (ui/cardNumbers.js). */
+export const focusBefore = (game) => battlePlayerFrom(game.player).focus ?? 0;
+
 /** Is a battle starting now the first of this expedition? (none won or fled yet; a defeat ends the expedition) */
 const isFirstBattle = (game) => {
   const t = game.expedition?.tally;

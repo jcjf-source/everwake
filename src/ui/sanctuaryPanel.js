@@ -1189,8 +1189,9 @@ export function createSanctuaryPanel(el, handlers) {
     const button = document.createElement('button');
     button.type = 'button';
     const t = projectRow(p);
-    button.dataset.state = t.done ? 'built' : p.check.ok ? 'ready' : 'short';
-    button.title = `${p.def.name} · ${t.done ? 'Built' : p.check.ok ? 'Ready to build' : t.note}`;
+    button.dataset.state = p.check.ok ? 'ready' : p.level ? 'built' : 'short';
+    button.dataset.level = p.level;
+    button.title = `${p.def.name} · ${t.done ? 'Fully built' : p.check.ok ? (p.level ? 'Ready to improve' : 'Ready to build') : p.level ? 'Built' : t.note}`;
     button.setAttribute('aria-label', button.title);
     button.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${projectArt(p.id)}</svg>`;
     if (atBench) {
@@ -1206,6 +1207,15 @@ export function createSanctuaryPanel(el, handlers) {
       });
     } else {
       button.dataset.building = p.id;
+      const words = document.createElement('small');
+      words.textContent = t.caption.gives;
+      button.append(words);
+      if (t.caption.can) {
+        const can = document.createElement('b');
+        can.textContent = t.caption.can;
+        button.append(can);
+      }
+      button.setAttribute('aria-label', `${button.title} · ${t.headline}`);
       button.addEventListener('click', () => openProject(p.id));
     }
     return button;
@@ -1219,12 +1229,13 @@ export function createSanctuaryPanel(el, handlers) {
     el.buildings?.replaceChildren(...plans.map((p) => {
       const t = projectRow(p);
       const row = makeRow({
-        key: `research:${p.id}`, name: p.def.name, details: [t.headline],
+        key: `research:${p.id}`, name: p.def.name, details: [t.headline, t.gain].filter(Boolean), rank: p,
         art: projectArt(p.id), chips: t.chips, flavour: t.about,
-        preview: t.done ? 'Standing at the sanctuary' : '',
+        preview: t.done ? 'Fully built' : p.level ? 'Built · can be improved' : '',
         button: { text: t.button, label: t.label, disabled: !p.check.ok },
       });
       row.dataset.state = t.done ? 'built' : p.check.ok ? 'ready' : 'short';
+      row.dataset.level = p.level;
       row.dataset.plot = p.id;
       return row;
     }));
@@ -1271,7 +1282,7 @@ export function createSanctuaryPanel(el, handlers) {
     if (!el.armory || !v.armory) return;
     const rows = [];
     const have = { insight: v.insight ?? 0, stone: v.stores?.stone ?? 0, wood: v.stores?.wood ?? 0 };
-    const cost = (k, n) => costChip(k === 'insight' ? { glyph: 'insight' } : { item: k }, k, n, have[k]);
+    const cost = (k, n) => costChip(k === 'insight' ? { glyph: 'insight' } : { item: k, image: iconImage(k) }, k, n, have[k]);
     const temperChips = [cost('insight', TEMPER_COST.insight), cost('stone', TEMPER_COST.stone), cost('wood', TEMPER_COST.wood)];
     const temperSaid = `${TEMPER_COST.insight} insight, ${TEMPER_COST.stone} stone, ${TEMPER_COST.wood} wood`;
     const what = (item) => [[rarityWord(item), bonusText(item)].filter(Boolean).join(' · ') || 'Plain gear', ...(weaponBar(item) ? [weaponBar(item).text] : [])];
@@ -1282,7 +1293,7 @@ export function createSanctuaryPanel(el, handlers) {
         key: `temper:${w.slot}`,
         name: `${SLOT_NAMES[w.slot]}: ${w.def.name}`,
         rarity: rarityOf(w.item),
-        art: itemIcon(w.item),
+        art: itemIcon(w.item), img: iconImage(w.item),
         preview: w.preview ? `After tempering · ${bonusText(w.preview)}` : '',
         details: what(w.item),
         chips: maxed ? null : temperChips, chipsLabel: 'Temper',
@@ -1298,10 +1309,10 @@ export function createSanctuaryPanel(el, handlers) {
         key: `equip:${c.item}`,
         name: `${c.def.name}${c.count > 1 ? ` ×${c.count}` : ''}`,
         rarity: rarityOf(c.item),
-        art: itemIcon(c.item),
+        art: itemIcon(c.item), img: iconImage(c.item),
         preview: worn?.item ? `Replaces ${worn.def.name} · ${bonusText(worn.item)}` : 'Empty slot',
         details: what(c.item),
-        chips: y ? [{ item: 'wood', text: `+${y.wood} wood`, tone: 'gain' }, { item: 'stone', text: `+${y.stone} stone`, tone: 'gain' }, { glyph: 'insight', text: `+${y.insight} insight`, tone: 'gain' }].filter((ch) => !/^\+0 /.test(ch.text)) : null,
+        chips: y ? [{ item: 'wood', image: iconImage('wood'), text: `+${y.wood} wood`, tone: 'gain' }, { item: 'stone', image: iconImage('stone'), text: `+${y.stone} stone`, tone: 'gain' }, { glyph: 'insight', text: `+${y.insight} insight`, tone: 'gain' }].filter((ch) => !/^\+0 /.test(ch.text)) : null,
         chipsLabel: 'Salvage gives',
         note: '',
         button: { text: 'Equip', label: `Equip ${c.def.name}`, disabled: !c.equip.ok },
@@ -1315,7 +1326,7 @@ export function createSanctuaryPanel(el, handlers) {
         key: `relic:${r.index}:${r.id}:${r.slotted ? '0' : '1'}`,
         name: `${RELIC_LABEL} · ${def.name}`,
         rarity: RELIC_RARITY,
-        art: relicIcon(r.id),
+        art: relicIcon(r.id), img: iconImage(r.id),
         details: [`${def.upside} Catch: ${catchText(r.id, r.known)}`],
         note: r.slotted ? 'slotted' : '',
         button: {

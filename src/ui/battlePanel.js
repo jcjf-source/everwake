@@ -1128,14 +1128,15 @@ export function createBattlePanel(el, handlers, report) {
     // (A kept card that has left the hand, by whatever way, is kept no longer.)
     const held = b.handCards();
     kept = kept.filter((i) => held[i] && !held[i].retain);
-    const cards = battleHandButtons(b, look.sel, kept, { kindle: !kindleOff });
-    const belt = battlePouchButtons(b, look.sel, sc.terms);
+    const plain = sc.plain ?? null;
+    const cards = battleHandButtons(b, look.sel, kept, { kindle: !kindleOff, plain });
+    const belt = battlePouchButtons(b, look.sel, sc.terms, plain);
     const basics = battleBasicButtons(b, pending, kept, sc.terms);
     const keep = battleKeepButton(b, { on: keepAsked || keepDue(b), kept });
     const kindle = battleKindleButton(b, { off: kindleOff });
-    const attack = battleAttackButton(b, look.sel, sc.verb ?? 'Attack');
-    const guard = battleGuardButton(b);
-    const skill = battleSkillButton(b, look.sel);
+    const attack = battleAttackButton(b, look.sel, sc.verb ?? 'Attack', plain);
+    const guard = battleGuardButton(b, plain);
+    const skill = battleSkillButton(b, look.sel, plain);
     const choices = pending ? choiceButtons(b, pending) : [];
     // Nothing left but to end the turn: End turn is lit (the turn is never ended for you).
     const spent = turnIsSpent(b);
@@ -1659,7 +1660,7 @@ export function createBattlePanel(el, handlers, report) {
     beltPress = null;
     const index = Number(d.b.dataset.pouch);
     const sc = handlers.scene();
-    const c = sc && battlePouchButtons(sc.battle, selectedId(sc.battle), sc.terms).find((x) => x.index === index);
+    const c = sc && battlePouchButtons(sc.battle, selectedId(sc.battle), sc.terms, sc.plain ?? null).find((x) => x.index === index);
     if (!c || dragStart({ kind: 'pouch', index }) === false) return;
     show(null);
     const face = { ...cardFaceOf(c.card, { kind: 'charged', charges: c.charges }), numbers: c.numbers };

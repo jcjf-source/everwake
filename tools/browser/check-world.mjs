@@ -297,7 +297,7 @@ async function verifyMoment(name, w, h, isTouch) {
   const planned = await text('selection-readout');
   check(/^Route to Sanctuary · \d+ steps?/.test(planned) && (await playerState()).turn === before, `the first press plans the way home: "${planned}"`);
   check(await ev(`document.getElementById('home-bonus').getBoundingClientRect().height > 0`)
-    && (await text('home-bonus')).includes('+2 herbs'), 'planning the way home reveals the pending garden reward');
+    && (await text('home-bonus')).includes('+3 herbs'), 'planning the way home reveals the pending garden reward');
   await shot(`${name}-home-preview`);
   await clickEl('#home-estimate');
   check(await until(async () => (await playerState())?.turn > before, 4000), 'the second press walks it');
@@ -1078,7 +1078,7 @@ async function verifyBuiltHome(name) {
   await shot(`${name}-continue`);
   await clickEl('#start-continue');
   await until(() => ev(`!document.getElementById('start-dialog').getBoundingClientRect().width`));
-  const bonus = '+2 herbs · +1 stone · +1 wood · +5 insight';
+  const bonus = '+3 herbs · +2 stone · +1 wood · +8 insight';
   const selector = '#context-actions .hud-button--return';
   const before = await ev(`document.querySelector('${selector}')?.getAttribute('aria-label')`);
   check(before?.includes(bonus) && await ev(`document.querySelectorAll('.return-yield .chip').length === 4`), 'the Return button previews all four rewards');
@@ -1091,7 +1091,7 @@ async function verifyBuiltHome(name) {
   await shot(`${name}-return-bonus`);
   await clickEl('#station-hearth');
   check((await text('report-rows')).includes(bonus), 'the full report records the same payout');
-  check((await text('report-insight')).includes('5 from the scribe’s desk'), 'the scribe’s contribution is explained');
+  check((await text('report-insight')).includes('8 from the scribe’s desk'), 'the scribe’s contribution is explained');
   await clickEl('[data-shortcut="stone"]');
   // (The stone opens on Mastery only when a proven technique can be mastered; here there are hones, counted on its tab.)
   check(await ev(`document.querySelector('[aria-controls="prepare-mastery"] span')?.textContent === '2'`), 'the stone counts both hones on its Mastery tab');
@@ -1145,7 +1145,7 @@ async function verifyEarlyBench(name) {
   check(await ev(`document.getElementById('sanctuary-dialog').dataset.open === 'workbench'
     && !document.getElementById('workshop-build').hidden`), 'the guide opens Build directly');
   await clickEl('#build-list button[data-key="research:herbGarden"]');
-  check(await ev(`!!document.querySelector('#build-list [data-state="built"]')
+  check(await ev(`!!document.querySelector('#build-list [data-level="1"]')
     && !!document.querySelector('#sanctuary-scene [data-building="herbGarden"]')`), 'the garden is built on the very first visit');
   await s.wait(600);
   await shot(`${name}-first-built`);

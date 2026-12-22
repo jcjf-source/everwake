@@ -1936,6 +1936,33 @@ function buildBattle(state) {
       return { ok: true, foes, you, coming, outcome: done.outcome, ...price };
     },
     /**
+     * What `action` (a card, a pouch card, or the bar's Attack, Guard or Skill) is worth by itself, for a player who
+     * wants steady numbers (ui/cardNumbers.js): as written, with your own stats and the rules of the fight (your gear,
+     * mostly). Left out: Might and Focus gained in the fight, the block you hold, a link, Follow-up or kindling, and
+     * everything about the enemy. `focus`: your Focus before the fight (systems/combat.js playerStats).
+     * `{ damage?, hits?, spell?, block?, ward?, status? }` (`damage` each hit), or null.
+     */
+    plain(action, focus = 0) {
+      if (action.type === 'guard') return { block: Math.max(1, BAR.guard.block + rules.guardPlus + rules.blockPlus - rules.blockLess) };
+      const c = playedBy({ ...action, kindle: false });
+      if (!c) return null;
+      const out = {};
+      if (c.attack) {
+        const { bonus = 0, spell = false } = c.attack;
+        out.damage = spell ? Math.max(1, bonus + focus + rules.startFocus) : damageOf(player.attack + bonus, 0);
+        out.hits = c.attack.hits ?? 1;
+        if (spell) out.spell = true;
+      }
+      if (c.block) out.block = Math.max(1, c.block + rules.blockPlus - rules.blockLess);
+      if (c.ward) out.ward = c.ward;
+      const status = {
+        ...(c.bleed ? { bleed: c.bleed + rules.bleedPlus } : {}), ...(c.burn ? { burn: c.burn + rules.burnPlus } : {}),
+        ...(c.expose ? { exposed: c.expose } : {}), ...(c.stagger ? { staggered: c.stagger } : {}), ...(c.lull ? { lulled: c.lull } : {}),
+      };
+      if (Object.keys(status).length) out.status = status;
+      return Object.keys(out).length ? out : null;
+    },
+    /**
      * What the enemies' shown attacks would do to you if you ended the turn
      * now: `{ raw, taken, lethal }` (`raw`: with no block or dodge; `taken`:
      * past the block and dodge you hold; `lethal`: it would be your last).

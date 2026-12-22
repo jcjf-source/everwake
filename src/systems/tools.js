@@ -11,6 +11,8 @@
  * movement reads it: route planning, single steps, the Wake of a step, the
  * travel event count, the HUD and the save check of where the player stands.
  * The world's rim wall (world.js isRim) is never opened.
+ * A wanderer shut in with a keep (world/keepMoats.js) without its tool, as
+ * one from an older save may be, can still cross what shuts them in to get out.
  * Enemies, spawns and placement keep the generated world's
  * walkability (`world.isWalkable`), so tools never change the world.
  *
@@ -68,8 +70,10 @@ const groundCache = new WeakMap();
 export function groundOf(game) {
   const world = game.world;
   const tools = toolsOf(game).filter((t) => Object.values(TOOL_TERRAIN).some((g) => g.tool === t));
-  if (tools.length === 0) return world;
-  const key = tools.join(',');
+  const ring = world.moatAt?.(game.player?.position) ?? null;
+  const out = ring && !tools.includes(ring.tool) ? ring : null;
+  if (tools.length === 0 && !out) return world;
+  const key = `${tools.join(',')}${out ? `;${out.keep.q},${out.keep.r}` : ''}`;
   let byTools = groundCache.get(world);
   if (!byTools) groundCache.set(world, (byTools = new Map()));
   let ground = byTools.get(key);
@@ -78,7 +82,9 @@ export function groundOf(game) {
     const terrainAt = (h) => {
       const t = world.tileAt(h);
       if (!t) return null;
-      return world.isRim?.(h) ? TERRAIN[t.terrain] : terrainWith(tools, t.terrain);
+      if (world.isRim?.(h)) return TERRAIN[t.terrain];
+      if (out && t.terrain === out.terrain && world.moatAt(h) === out) return { ...TERRAIN[t.terrain], walkable: true, moveCost: TOOL_TERRAIN[out.terrain].moveCost };
+      return terrainWith(tools, t.terrain);
     };
     ground = Object.freeze(Object.create(world, {
       terrainAt: { value: terrainAt },

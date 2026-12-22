@@ -99,12 +99,15 @@ export const GUARDIAN = Object.freeze({ attackPerBand: 2, reward: 'epic', cleari
  *  - `reward`: the plainest rarity the technique offered for beating one can be;
  *  - `gear`: the piece one leaves, rolled as a champion's is (data/elites.js);
  *  - `ragePerSeal`: starting Rage for each seal already broken when a keeper is challenged;
+ *  - `gates`: what the two keeps after the first stand behind, one each, whichever suits the land
+ *    (world/keepMoats.js); only its tool crosses it (data/research.js TOOL_TERRAIN);
  *  - `wardenHurt`: with every keeper fallen the Stair-warden comes to its
  *    fight short of this share of its health: the third seal is not needed,
  *    and is worth having.
  */
 export const KEEPERS = Object.freeze({
   needed: 2, from: 35, spacing: 30, reward: 'epic', wardenHurt: 0.2, ragePerSeal: 1,
+  gates: Object.freeze(['deepWater', 'mountains']),
   gear: Object.freeze({ tier: 'deep', atLeast: 2, grade: 'link' }),
 });
 

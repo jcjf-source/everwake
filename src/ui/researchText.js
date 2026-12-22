@@ -35,11 +35,19 @@ function missingNote(missing) {
   }).join(', ')}`;
 }
 
+/** When a building pays, in words. */
+const BUILDING_DEEDS = Object.freeze({
+  herbGarden: 'each time you return after gathering herbs',
+  stoneYard: 'each time you return after winning a fight',
+  scribeDesk: 'each time you return after exploring a site',
+});
+
+/** "+4 stone and +3 wood": what a building gives at `level`. */
+export const yieldText = (def, level) => Object.entries(def.yields[level - 1]).map(([id, n]) => `+${n} ${id === 'insight' ? 'insight' : itemNoun(id, n)}`).join(' and ');
+
 /** What a project gives, in words: "Tool: Raft · Cross deep water." / "Travel stirs the land 15% less". */
 export function projectGives(def, level = 1) {
-  if (def.id === 'herbGarden') return `+${def.yield.herbs} herbs when you return after gathering herbs`;
-  if (def.id === 'stoneYard') return `+${def.yield.stone} stone and +${def.yield.wood} wood when you return after winning a fight`;
-  if (def.id === 'scribeDesk') return `+${def.yield.insight} insight when you return after exploring a site`;
+  if (def.building) return `${yieldText(def, level)} ${BUILDING_DEEDS[def.id]}`;
   if (def.tool) return `Tool: ${TOOLS[def.tool].name} · ${TOOLS[def.tool].about}`;
   if (def.effect === 'ward') return `Travel stirs the land ${RESEARCH.wardPerLevel * level}% less`;
   if (def.effect === 'relicSlots') return `${RELIC_SLOTS + level} relic slots`;
@@ -89,7 +97,7 @@ export function projectRow(p) {
   const done = p.level >= p.max;
   const name = multi ? `${p.def.name} · ${done ? 'done' : `level ${p.level + 1} of ${p.max}`}` : `${p.def.name}${done ? ' · done' : ''}`;
   const gives = projectGives(p.def, done ? p.level : p.level + 1);
-  const verb = p.def.building ? 'Build' : 'Research';
+  const verb = p.def.building ? (p.level ? 'Improve' : 'Build') : 'Research';
   const detail = done ? gives : `${gives} · ${p.needs.map(describeResearchNeed).join(' · ')}`;
   let note = '';
   if (!p.check.ok) {
@@ -98,6 +106,10 @@ export function projectRow(p) {
   }
   return {
     name, about: p.def.about, detail, note, done,
+    // A few words for its button in the clearing: what it gives now, or would give, and what can be done.
+    caption: p.def.building ? { gives: yieldText(p.def, Math.max(1, p.level)), can: p.check.ok ? verb : '' } : null,
+    // What a building already standing gives now, beside what the next level will.
+    gain: p.def.building && p.level && !done ? `Now ${yieldText(p.def, p.level)}` : '',
     headline: projectHeadline(p.def, done ? p.level : p.level + 1),
     chips: done ? [] : needChips(p.needs),
     button: done ? (p.def.building ? 'Built' : 'Done') : verb,
@@ -131,7 +143,7 @@ export function describeResearchEvent(e) {
     const def = PROJECTS[e.project];
     const spent = Object.entries(e.spent ?? {}).map(([id, n]) => `${n} ${itemNoun(id, n)}`).join(', ');
     const from = spent ? ` from ${spent}` : '';
-    if (def.building) return `${def.name} built${from}. ${projectGives(def)}.`;
+    if (def.building) return `${def.name} ${e.level > 1 ? 'improved' : 'built'}${from}. ${projectGives(def, e.level)}.`;
     if (def.tool) return `You make the ${TOOLS[def.tool].name.toLowerCase()}${from} · it is yours for good: ${TOOLS[def.tool].about.toLowerCase()}`;
     const lvl = e.levels > 1 ? ` (level ${e.level})` : '';
     return `You finish the ${def.name.toLowerCase()}${lvl}${from} · ${projectGives(def, e.level).toLowerCase()} from your next expedition`;

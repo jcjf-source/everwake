@@ -780,6 +780,7 @@ function roomBeside(game, h, salt) {
  * The tier a scene's reward picks draw from: its site's distance tier, or
  * W13, at a gated site (systems/tools.js isGated: reached only with the
  * Raft or the Picks), the next tier out (the Deep Frontier's own at most).
+ * A keep behind water or mountains (world/keepMoats.js) is no richer for it: its keeper pays.
  * Travel scenes and lead sites use their tier as it is.
  */
 export function rewardTierOf(game, s) {
@@ -787,7 +788,7 @@ export function rewardTierOf(game, s) {
   // A gated site, a deeper room, a site searched at Surging+, or an anomaly heart in a storm is a tier richer.
   const poi = !s.travel && !s.lead && !s.spoils ? game.world.poiAt?.(s.at) : null;
   const stormAnomaly = poi?.type === 'anomaly' && weatherOf(game).kind === 'storm' ? 1 : 0;
-  const richer = (poi && isGated(game.world, s.at) ? 1 : 0)
+  const richer = (poi && isGated(game.world, s.at) && !game.world.moatAt?.(s.at) ? 1 : 0)
     + (s.delve && s.delve.depth >= DELVE.richFrom ? 1 : 0)
     + (!s.travel && !s.spoils ? bandRewardBonus(game) : 0)
     + stormAnomaly;
