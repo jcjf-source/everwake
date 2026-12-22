@@ -54,7 +54,7 @@ import { COUNTRY_IDS } from '../data/countries.js';
 import { hashCoords } from '../core/hash.js';
 import { BASE_HEX_SIZE } from './camera.js';
 import { terrainHeight, UNKNOWN_HEIGHT, isWaterTerrain, TILT_SQUASH } from './tiltView.js';
-import { COAST_WATER } from './coastStyle.js';
+import { COAST_WATER, shoreStyle } from './coastStyle.js';
 import { lightTide, reachDepth, reachSheen, reachLift, reachRipple } from './reachTide.js';
 import {
   tileColour, EDGE_NEIGHBOURS, SOIL_MIX, UNKNOWN_TOP, UNKNOWN_FADE_RINGS, unknownVeil,
@@ -1611,7 +1611,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       // Whether something standing at (px, pz), `foot` across, would cover a clearing in this hex.
       const blocked = clear ? (px, pz, foot) => clear.some((c) => Math.hypot(px - c.x, pz - c.z) < c.radius + foot) : () => false;
 
-      grow(frame, { h, terrain, x, z, top, veil, border, refs, full, blocked, clear: !!clear, known, terrainAt, sameGround, isLand });
+      grow(frame, { h, terrain, x, z, top, veil, border, refs, full, blocked, clear: !!clear, known, terrainAt, sameGround, isLand, coast:shoreStyle(tile) });
     }
     for (const pool of all) pool.end();
     sight.forget();
@@ -1643,7 +1643,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const { h, terrain, x, z, top, veil, border, refs, full, blocked, known, terrainAt, sameGround, isLand } = on;
     const j = (salt) => hashCoords(h.q, h.r, salt);
     /** The look of the country one thing here is of (`roll`, 0…1: its own chance). */
-    const lookOf = (roll) => LOOKS[roll < border.mid ? border.b : border.a];
+    const lookOf = (roll) => on.coast?.props ?? LOOKS[roll < border.mid ? border.b : border.a];
     const mine = lookOf(0.5);
     const put = (name, px, pz, sx, sy, sz, turn, c, tint) => {
       refs.push([plants[name], plants[name].add(px, top - 0.01, pz, sx, sy, sz, turn, lin(c[0] * tint), lin(c[1] * tint), lin(c[2] * tint), veil)]);

@@ -570,7 +570,14 @@ export function mapFigures(frame, candidates = frame.cells) {
       figures.push({ key: 'remains', ...w, turn: 0, veil, lit: 1, bright: 1.08, ghost: true });
       clearings.push({ at: h, x: w.x, z: w.z, radius: 0.36 });
     }
-    const feature = frame.harbour && at.sanctuary && coastFeature(frame.tileAt(h),frame.boat);
+    const coast=frame.harbour && at.sanctuary && frame.tileAt(h);
+    const outpost=coast && frame.outpost?.(h,veil,coast);
+    if (outpost) {
+      figures.push(...outpost);
+      clearings.push({at:h,...hexWorld(h),radius:.96});
+      continue;
+    }
+    const feature = coast && coastFeature(coast,frame.boat);
     if (feature) {
       const c = hexWorld(h);
       const scatter = feature === 'palms' || feature === 'coral' || feature === 'kelp';

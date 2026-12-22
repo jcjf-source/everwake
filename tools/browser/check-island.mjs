@@ -95,7 +95,31 @@ try {
   await fit();
   await shot('side');
   await s.setViewport({...VIEWPORTS[2],dpr:1});
-  await tap('[data-walk="1"]',true);
+  // Read the centre of the actual number on the canvas after a
+  // rotation. A normal tap must walk to the hex at the sentry's feet.
+  await s.send('Page.addScriptToEvaluateOnNewDocument',{source:`
+    const draw=CanvasRenderingContext2D.prototype.strokeText;
+    CanvasRenderingContext2D.prototype.strokeText=function(label,x,y,...args){
+      if(String(label)==='1' && x===8 && y===12 && this.canvas.isConnected) {
+        const m=this.getTransform(), b=this.canvas.getBoundingClientRect();
+        window.sentry=[b.left+b.width*m.e/this.canvas.width,b.top+b.height*m.f/this.canvas.height];
+      }
+      return draw.call(this,label,x,y,...args);
+    };
+  `});
+  await s.send('Page.navigate',{url:'about:blank'});
+  await s.send('Page.navigate',{url});
+  await wait("!!window.sentry && !!document.querySelector('#app[data-landing]') && !document.querySelector('dialog[open]')");
+  await s.settleDialog('#start-dialog');
+  assert.match(await s.ev("document.querySelector('#wake-meter').textContent"),/Sentries 0\/2/);
+  await shot('coast');
+  const prior=await s.ev('window.sentry');
+  await tap('#turn-right',true);
+  await wait("!!window.sentry && Math.abs(window.sentry[0]-"+prior[0]+")>2");
+  await s.wait(730);
+  await shot('turned');
+  const [x,y]=await s.ev('window.sentry');
+  await s.tap(x,y,true);
   await wait(`!!document.querySelector('#voyage[open] [data-order="site.1"]')`);
   assert.equal(await name(),'Bone marine');
   assert.ok(await s.ev(`!document.querySelector('.shore-tactics [data-order^="party."]')`));

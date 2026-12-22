@@ -56,11 +56,13 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   function sync() {
     const {ship:s}=current();
     const present=s && (!s.shore || s.battle) ? s : null;
-    if (present===ready) return;
+    const ashore=!!s?.shore && s.shore!=='harbour';
+    if (present===ready && app.hasAttribute('data-landing')===ashore) return;
     ready=present;
+    app.toggleAttribute('data-landing',ashore);
     app.toggleAttribute('data-at-sea',!!present);
     app.querySelector('#health-status').setAttribute('aria-label',present?'Hull':'Health');
-    app.querySelector('#wake-bar').setAttribute('aria-label',present?'Wake and sail setting':'The Wake and the way home');
+    app.querySelector('#wake-bar').setAttribute('aria-label',present?'Wake and sail setting':ashore?'Outpost and landing party':'The Wake and the way home');
     if (present) dial.removeAttribute('aria-haspopup');
     else {
       dial.setAttribute('aria-haspopup','dialog');

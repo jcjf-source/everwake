@@ -3,6 +3,7 @@
 // abandoned skiff is gone for good once the player takes command.
 export function coastFeature(tile,boat) {
   const feature=tile?.feature;
+  if (feature==='palms' && shoreStyle(tile)?.barren) return null;
   if (boat && (feature==='skiff' || (feature==='pier' && tile.q===boat.at.q && tile.r===boat.at.r))) return null;
   return feature;
 }
@@ -11,6 +12,15 @@ export const COAST_GROUND = Object.freeze({
   sand: [189, 148, 115], grassland: [103, 117, 97], forest: [43, 71, 70],
   hills: [119, 112, 104], rocky: [92, 83, 91],
 });
+
+// Styles for additional campaign islands are supplied only with that
+// map. The colour of explored ground is shared by all three renderers.
+const styles=new Map();
+export function shoreColours(ids,style) {
+  for (const id of ids) styles.set(id,style);
+}
+export const shoreStyle=tile=>tile?.island?styles.get(tile.island):null;
+export const shoreColour=tile=>(shoreStyle(tile)?.ground??COAST_GROUND)[tile.terrain];
 
 // The live surface blends these colours at vertices. The chart uses the
 // colour in the middle of the hex, with the same steps down to the abyss.

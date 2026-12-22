@@ -37,7 +37,7 @@ import { drawCoastFeatures } from './coastArt.js';
 import { groundWashes, WASH_COLOURS, WASH_MIN_SIZE } from './groundWash.js';
 import { drawRoute, drawNoWayMarker, drawPlayer, drawPlayerMark } from './entityArt.js';
 import { countryLook, groundColour } from './countryLook.js';
-import { COAST_GROUND, COAST_WATER } from './coastStyle.js';
+import { shoreColour, COAST_WATER } from './coastStyle.js';
 import { tokenPoint } from './motion.js';
 import { FOG, canSee } from '../world/mapMemory.js';
 import { drawFogEdge, drawFogOverSites, fogRings, fogKey } from './fogArt.js';
@@ -93,7 +93,7 @@ const scale = (a, k) => [Math.min(255, a[0] * k), Math.min(255, a[1] * k), Math.
  */
 export function tileColour(tile, country = tile.country) {
   const shade = SHADES[tilePaletteIndex(tile) % SHADES.length] * 1.06;
-  const [r, g, b] = tile.island ? COAST_GROUND[tile.terrain] : groundColour(tile.terrain, country) ?? TERRAIN_COLORS[tile.terrain];
+  const [r, g, b] = tile.island ? shoreColour(tile) : groundColour(tile.terrain, country) ?? TERRAIN_COLORS[tile.terrain];
   const drift = countryLook(country)?.tint ?? 1;
   const [tr, tg, tb] = tileTint(tile).map((v) => 1 + (v - 1) * drift);
   return [Math.min(255, r * shade * tr), Math.min(255, g * shade * tg), Math.min(255, b * shade * tb)];

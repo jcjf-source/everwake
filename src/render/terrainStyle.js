@@ -6,7 +6,7 @@ import { TERRAIN_IDS, INTERIOR_TERRAIN_IDS } from '../data/terrain.js';
 import { hashCoords } from '../core/hash.js';
 import { createNoise2D } from '../world/noise.js';
 import { countryLook, groundColour } from './countryLook.js';
-import { COAST_GROUND, COAST_WATER } from './coastStyle.js';
+import { shoreColour, COAST_WATER } from './coastStyle.js';
 
 /** Base colour per terrain id: deep greens, warm earth and stone, dark water. */
 export const TERRAIN_COLORS = Object.freeze({
@@ -90,9 +90,9 @@ export function tilePaletteIndex(tile) {
 export function tileFill(tile) {
   if (tile.sea) return `rgb(${COAST_WATER[tile.sea].colour.join(',')})`;
   const index = tilePaletteIndex(tile);
-  const base = tile.island ? COAST_GROUND[tile.terrain] : groundColour(tile.terrain, tile.country);
+  const base = tile.island ? shoreColour(tile) : groundColour(tile.terrain, tile.country);
   if (!base) return TERRAIN_PALETTE[index];
-  const key = `${tile.island ? 'coast' : tile.country}|${index}`;
+  const key = `${tile.island ? 'coast:'+tile.island : tile.country}|${index}`;
   let fill = countryFills.get(key);
   if (!fill) {
     const shade = SHADES[index % SHADES.length];
