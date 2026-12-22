@@ -6,8 +6,8 @@ import { start, plot } from '../tools/browser/mockups/four-bells/battle.js';
 import { example } from '../tools/browser/mockups/four-bells/example.js';
 import { STARTER, kind } from '../tools/browser/mockups/four-bells/deck.js';
 import { firstLeg, nextLeg, fitRig, restore } from '../tools/browser/mockups/four-bells/voyage.js';
-import { blankLog, collectVictory, known, readLog, offers, requirement, victory, DEEDS } from '../tools/browser/mockups/four-bells/rewards.js';
-import { pickHull, validPack, canUse, setBase, equip, baseCards, sizeOf, PRESETS } from '../tools/browser/mockups/four-bells/loadouts.js';
+import { blankLog, collectVictory, known, readLog, importLog, exportLog, offers, requirement, victory, DEEDS } from '../tools/browser/mockups/four-bells/rewards.js';
+import { favourite, useBuild, missingFor, pickHull, validPack, canUse, setBase, equip, baseCards, sizeOf, PRESETS } from '../tools/browser/mockups/four-bells/loadouts.js';
 import { face } from '../tools/browser/mockups/four-bells/hand.js';
 import { vignette } from '../tools/browser/mockups/four-bells/illustrations.js';
 
@@ -221,4 +221,52 @@ test('Six playable voyages can complete the collection without trials or edited 
     assert.equal(setup,null);
   }
   assert.deepEqual(ALL.filter(c=>!known(log,c.id)).map(c=>c.id),[]);
+});
+
+test('Saved decks remember a ship, never prizes, and cannot smuggle trial cards into a voyage',()=>{
+  const log=blankLog(),s=pickHull(firstLeg(),0);
+  const test=equip(equip({...s,voyage:false},log,'wisp'),log,'keelhaul');
+  const saved=favourite(setBase(test,log,PRESETS[1].cards));
+  assert.deepEqual(missingFor(s,log,saved),['wisp','keelhaul']);
+  assert.equal(useBuild(s,log,saved),null);
+  assert.equal(useBuild(pickHull(test,1),log,saved),null);
+  assert.deepEqual(favourite(useBuild(test,log,saved)),saved);
+  const leg=nextLeg({...start(s),outcome:'won'},'ghost');
+  const earned=collectVictory(log,{hullId:0,sea:0,options:['ghost'],gifts:['wisp','keelhaul']},'ghost');
+  const fit=useBuild(leg,earned,saved);
+  assert.deepEqual(favourite(fit),saved);
+  assert.equal(fit.cards.length,13);
+  assert.equal(start(fit).deck.hand[0],'ghost');
+  assert.equal(start(fit).deck.hand[1],'wisp');
+  assert.equal(sizeOf(fit),15);
+});
+
+test('A collection backup merges once, keeps local favourites and rejects other kinds of save',()=>{
+  const log=blankLog();
+  log.learned=['glass'];
+  log.ships[1]=4;
+  log.clears[0]=2;
+  log.favourites[0]=favourite(pickHull(firstLeg(),0));
+  const other=blankLog();
+  other.learned=['glass','ghost','bogus','toll','right'];
+  other.ships[0]=3;
+  other.clears[0]=1;
+  other.clears[1]=1;
+  other.favourites[0]=favourite({...firstLeg(),signature:null});
+  other.favourites[2]=favourite(pickHull(testBoat,2));
+  other.favourites[3]=other.favourites[2];
+  other.favourites[4]={...other.favourites[0],cards:Array(12).fill('guns')};
+  other.favourites[5]={...other.favourites[0],legend:'pump'};
+  const file=exportLog(other);
+  const merged=importLog(log,file);
+  assert.deepEqual(merged.learned,['glass','ghost','toll']);
+  assert.deepEqual(merged.ships,[3,4,0,0,0,0,0]);
+  assert.deepEqual(merged.clears,[2,1,0,0,0,0]);
+  assert.deepEqual(merged.favourites,[log.favourites[0],null,other.favourites[2],null,null,null,null]);
+  assert.deepEqual(importLog(merged,file),merged);
+  assert.deepEqual(importLog(blankLog(),exportLog(merged)),merged);
+  assert.deepEqual(log.learned,['glass']);
+  assert.equal(importLog(log,'{'),null);
+  assert.equal(importLog(log,JSON.stringify({setup:firstLeg(),rig:fittings()})),null);
+  assert.equal(importLog(log,JSON.stringify(log)),null);
 });

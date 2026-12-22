@@ -2,8 +2,9 @@ import { HULLS } from '../../../../src/data/hulls.js';
 import { ALL, ABOARD, INDEX, legendary, regular, signatureFor } from './catalogue.js';
 import { commands } from './cards.js';
 import { RARITY, SCHOOL } from './patterns.js';
-import { known, requirement } from './rewards.js';
-import { PRESETS, baseCards, canUse, equip, setBase, sizeOf, trophies } from './loadouts.js';
+import { known, requirement, saveLog } from './rewards.js';
+import { PRESETS, baseCards, canUse, equip, favourite, missingFor, useBuild, sizeOf, trophies } from './loadouts.js';
+import { countKnown, logbook } from './logbook.js';
 import { face } from './hand.js';
 import { art } from './art.js';
 
@@ -21,7 +22,8 @@ export function library(setup,rig,log,save,tab='ready') {
   const box=document.createElement('dialog');
   box.id='library';
   box.setAttribute('aria-labelledby','libraryTitle');
-  const learned=ALL.filter(c=>known(log,c.id)).length;
+  const saved=()=>log.favourites[setup.hullId];
+  const presets=()=>saved()?[...PRESETS,{...saved(),name:'Saved deck',text:'Your saved '+hull.name+' deck, signature and legend.'}]:PRESETS;
   const extra=trophies(setup);
   let draft=setup,slot=0,view=0,pick=setup.signature??baseCards(setup)[slot];
   const get=k=>box.querySelector('#'+k);
@@ -30,15 +32,16 @@ export function library(setup,rig,log,save,tab='ready') {
     <div class="dialog-top">
       <div><small>${hull.name} · ${setup.voyage?'Voyage':'Sea trials'}</small>
         <h2 id="libraryTitle">Captain’s deck</h2></div>
-      <div class="collection"><b>${learned} / ${ALL.length}</b> learned</div>
+      <button id="openLog" class="collection" title="Captain’s log, challenges and collection backup"><b id="learned"></b> · Log ›</button>
       <button id="exitLibrary" aria-label="Discard deck changes">${art('close')}</button>
     </div>
     <div class="workbench">
       <section class="manifest">
         <h3>Your deck <span id="deckSize"></span></h3>
         <div class="loadBuild">
-          <select id="preset" aria-label="Choose a deck build">${options(PRESETS.map(p=>p.name))}</select>
-          <button id="useBuild">Use build</button>
+          <select id="preset" aria-label="Choose a deck build"></select>
+          <button id="useBuild">Load</button>
+          <button id="saveBuild" title="Save one favourite deck for ${hull.name}">Save</button>
         </div>
         <p id="buildRule"></p>
         <div id="baseList" aria-label="Choose a slot to change"></div>
@@ -77,11 +80,18 @@ export function library(setup,rig,log,save,tab='ready') {
     </div>`;
 
   const message=text=>{get('deckFeedback').textContent=text;};
+  function refreshPresets() {
+    const select=get('preset');
+    const before=select.selectedIndex;
+    select.innerHTML=options(presets().map(p=>p.name));
+    select.selectedIndex=before<0?(saved()?PRESETS.length:0):before;
+    get('learned').textContent=countKnown(log)+' / '+ALL.length;
+  }
   function previewBuild() {
-    const preset=PRESETS[get('preset').selectedIndex];
-    const missing=[...new Set(preset.cards.filter(id=>!fit(id)))];
+    const preset=presets()[get('preset').selectedIndex];
+    const missing=missingFor(draft,log,preset);
     get('useBuild').disabled=missing.length>0;
-    get('buildRule').textContent=missing.length?'Learn '+missing.map(id=>kit[id].name).join(', ')+'.':preset.text;
+    get('useBuild').title=get('buildRule').textContent=missing.length?'Learn '+missing.map(id=>kit[id].name).join(', ')+'.':preset.text;
   }
 
   function manifest() {
@@ -95,6 +105,9 @@ export function library(setup,rig,log,save,tab='ready') {
     get('specials').innerHTML=Object.entries(slotTypes).map(([field,label])=>
       `<button data-special="${field}"><span>${label}</span>${draft[field]?kit[draft[field]].name:'Choose'}</button>`).join('');
     get('undoDeck').disabled=draft===setup;
+    const same=JSON.stringify(favourite(draft))===JSON.stringify(saved());
+    get('saveBuild').disabled=same;
+    get('saveBuild').textContent=same?'Saved':'Save';
   }
 
   function readCard() {
@@ -213,16 +226,35 @@ export function library(setup,rig,log,save,tab='ready') {
     previewBuild();
     if(!get('buildRule').offsetHeight) message(get('buildRule').textContent);
   };
+  get('openLog').onclick=()=>logbook(log,kit,(rarity,query)=>{
+    refreshPresets();
+    if(query) {
+      get('query').value=query;
+      get('school').value='any';
+      get('rarity').value=rarity;
+      view=0;
+    }
+    render();
+  });
+  get('saveBuild').onclick=()=>{
+    log.favourites[setup.hullId]=favourite(draft);
+    const stored=saveLog(log);
+    refreshPresets();
+    get('preset').selectedIndex=PRESETS.length;
+    render();
+    message(stored?'Saved for '+hull.name+'. Voyage prizes stay separate.':'Saved in memory. Export your log before leaving.');
+  };
   get('useBuild').onclick=()=>{
-    const preset=PRESETS[get('preset').selectedIndex];
-    const next=setBase(draft,log,preset.cards);
+    const preset=presets()[get('preset').selectedIndex];
+    const next=useBuild(draft,log,preset);
     if(!next) return;
     draft=next;
     slot=0;
     pick=preset.cards[0];
     manifest();
     filter('aboard');
-    message(preset.name+' fitted. Your prizes and special cards stay aboard.');
+    message(preset.signature===undefined?preset.name+' fitted. Your prizes and special cards stay aboard.':
+      'Saved deck fitted. Your voyage prizes stay aboard.');
   };
   get('equipCard').onclick=()=>{
     const next=equip(draft,log,pick,slot);
@@ -245,9 +277,11 @@ export function library(setup,rig,log,save,tab='ready') {
   get('exitLibrary').onclick=()=>box.close();
   get('useDeck').onclick=()=>{save(draft);box.close();};
   box.addEventListener('close',()=>box.remove(),{once:true});
+  refreshPresets();
   get('rarity').value=tab;
   message(setup.voyage?'Win duels to learn new designs.':'All cards unlocked for testing. Signature cards require their ship.');
   render();
   document.body.append(box);
   box.showModal();
+  if(get('useBuild').disabled && !get('buildRule').offsetHeight) message(get('buildRule').textContent);
 }

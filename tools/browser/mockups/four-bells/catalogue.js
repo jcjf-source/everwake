@@ -25,6 +25,15 @@ export const ALL=[...old,...newOrders];
 export const INDEX=Object.fromEntries(ALL.map(c=>[c.id,c]));
 export const designs=rarity=>ALL.filter(c=>c.rarity===rarity).map(c=>c.id);
 export const regular=id=>Object.hasOwn(INDEX,id) && ['starter','common','uncommon','rare'].includes(INDEX[id].rarity);
+export function validBase(ids) {
+  if(!Array.isArray(ids) || ids.length!==ORIGINAL.length) return false;
+  const count=new Map();
+  for(const id of ids) {
+    if(typeof id!=='string' || !regular(id) || count.get(id)===2) return false;
+    count.set(id,(count.get(id)??0)+1);
+  }
+  return true;
+}
 export const isPrize=id=>Object.hasOwn(INDEX,id) && ['rare','uncommon'].includes(INDEX[id].rarity);
 export const signatureFor=(id,hullId)=>typeof id==='string' && INDEX[id]?.rarity==='signature' && INDEX[id].hullId===hullId;
 export const legendary=id=>typeof id==='string' && INDEX[id]?.rarity==='legendary';

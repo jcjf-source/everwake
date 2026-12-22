@@ -1,6 +1,6 @@
 import { HULLS } from '../../../../src/data/hulls.js';
 import { SEAS } from '../../../../src/data/archipelago.js';
-import { ALL, INDEX, isPrize, legendary } from './catalogue.js';
+import { ALL, INDEX, isPrize, legendary, signatureFor, validBase } from './catalogue.js';
 import { LEGENDS } from './specialCards.js';
 import { APPROACHES } from './crossing.js';
 
@@ -26,7 +26,7 @@ export const DEEDS=LEGENDS.map(({id},i)=>{
 
 export const MASTERY=[0,1,3];
 const venue=c=>c.sea??({ghost:0,salvage:4,thunder:3})[c.id];
-export const blankLog=()=>({ships:HULLS.map(()=>0),clears:SEAS.map(()=>0),learned:[]});
+export const blankLog=()=>({ships:HULLS.map(()=>0),clears:SEAS.map(()=>0),learned:[],favourites:HULLS.map(()=>null)});
 
 export function known(log,id) {
   const c=INDEX[id];
@@ -80,7 +80,7 @@ export function collectVictory(log,award,choice) {
   const ships=log.ships.slice(),clears=log.clears.slice();
   ships[hullId]++;
   clears[sea]++;
-  return {ships,clears,learned:[...learned]};
+  return {...log,ships,clears,learned:[...learned]};
 }
 
 export function readLog(raw) {
@@ -92,14 +92,46 @@ export function readLog(raw) {
     log.learned=[...new Set(earned.filter(id=>typeof id==='string' && (isPrize(id)||legendary(id))))];
     log.ships=log.ships.map((_,i)=>count(data?.ships?.[i]));
     log.clears=log.clears.map((_,i)=>count(data?.clears?.[i]));
+    log.favourites=log.favourites.map((_,i)=>{
+      const {cards,signature=null,legend=null}=data?.favourites?.[i]??{};
+      if(!validBase(cards) || signature!==null && !signatureFor(signature,i) ||
+         legend!==null && !legendary(legend)) return null;
+      return {cards,signature,legend};
+    });
   } catch { /* Discard damaged data without touching campaign saves. */ }
   return log;
 }
 
 const KEY='everwake.fourBells.collection.1';
+export const exportLog=log=>JSON.stringify({format:KEY,...log},null,2);
+
+// Never drop existing unlocks, add wins twice or overwrite a saved build
+// when a collection comes from a different preview or browser.
+function merge(current,incoming) {
+  const max=(list,other)=>list.map((v,i)=>Math.max(v,other[i]));
+  return {
+    ships:max(current.ships,incoming.ships),clears:max(current.clears,incoming.clears),
+    learned:[...new Set([...current.learned,...incoming.learned])],
+    favourites:current.favourites.map((build,i)=>build??incoming.favourites[i]),
+  };
+}
+export function importLog(log,raw) {
+  try {
+    const data=JSON.parse(raw);
+    if(data.format!==KEY || !Array.isArray(data.learned) ||
+      !Array.isArray(data.ships) || data.ships.length!==HULLS.length ||
+      !Array.isArray(data.clears) || data.clears.length!==SEAS.length) return null;
+    return merge(log,readLog(raw));
+  } catch {return null;}
+}
+
 export function loadLog() {
   try {return readLog(localStorage.getItem(KEY));} catch {return blankLog();}
 }
 export function saveLog(log) {
-  try {localStorage.setItem(KEY,JSON.stringify(log));return true;} catch {return false;}
+  try {
+    Object.assign(log,merge(log,loadLog()));
+    localStorage.setItem(KEY,JSON.stringify(log));
+    return true;
+  } catch {return false;}
 }

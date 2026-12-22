@@ -12,6 +12,26 @@ Run `npm start` and open [Four Bells](http://localhost:8080/tools/browser/mockup
 - Add `#voyage` or `#trials` to open the corresponding picker directly. In the voyage, each win opens one refit, up to one per pair of the ship’s campaign slots. The Skiff and Cutter can fit one, the Whaler and Brig two, the Galleon and Far Lantern three, and the Ark four. Fit upgrades in the shipyard before departure. **Refit** glows when there’s space. You can swap upgrades without losing a turn.
 - Confirming a ship starts that duel from the beginning. Cancel leaves your plan alone. The voyage keeps the start of its current duel, opening hand, prizes and refits while you test other ships. Where session storage is available, reload in the same tab and open **Fleet** to resume from that checkpoint. Closing the tab ends the run.
 
+## Build a deck
+
+Open **Fleet → Build deck**, or add `#cards` to the preview URL for an unlocked trial. To try a chain immediately, choose **Chain fire → Load → Use deck**, select the **Reef Cutter** on the **Shattered Coast** with **Full sail**, then **Start trial**. Play **Pump out → Reef run → Scattershot → Splinter storm**. The turn lines up both guns. Scattershot adds 3 to the next hit, and Splinter storm adds 11 because a shot already landed. **Example** can find this sequence.
+
+There are **96 different designs**. The 92 drawn designs include 11 starters, 18 commons, 18 uncommons, 15 rares, 21 signatures and 9 legends. Four permanent ship orders sit outside the draw pile. Extra copies and refits do not add to the count.
+
+- Pick a card and a numbered slot, then **Replace**. The twelve base slots allow two copies per design. Choose a signature and one legend separately. **Use deck** takes the draft back to the shipyard. Closing the editor discards pending changes.
+- **Save** records one favourite per ship, including both special slots. Pick **Saved deck → Load** to put it on that ship again. Loading a preset changes the twelve base cards. Loading a favourite also changes the special slots. Both leave voyage prizes in place. A build saved in trials needs its locked cards learned before it can sail in a voyage.
+- **Silent hunt** uses bow shots and low Wake. **Gun line** repairs and fires. **Oak & iron** keeps guard between turns. **Chain fire** rewards consecutive hits. **Night watch** banks bonuses and times attacks for bell IV. **Original** restores the familiar twelve.
+- A crew assist saves one sailor on the next paid order. A free card leaves the assist available. A silenced powder shot creates no Wake, including in the Glass Sound. Effects that refer to a previous hit, repair or turn look at earlier bells on this pass. Only effects marked for next turn carry over.
+- A signature starts in hand. Play a legendary card once per duel. Merely drawing, trading or discarding it does not spend it. Trials guarantee both special cards in the opening hand. In the voyage, the legend shuffles into the draw pile.
+
+### Learn cards across voyages
+
+You begin with 40 designs learned, including the four supplied orders and one signature per hull. Win one and three voyage duels on a hull to learn its second and third signatures. Wins count across voyages. Taking a card after a victory teaches it permanently and adds an extra copy for this voyage. It leads the next hand. The final pick goes into the collection for future voyages. Each sea has its own prizes and prefers unseen choices.
+
+Win a duel while completing its challenge to learn a legend. The Admiral has three additional legends, one for each approach. Skipping a prize still claims earned signatures and legends. Rewinding a pass also rewinds its challenge progress. The lesson and trials give no collection progress.
+
+Open **Log** in the deck editor to check wins and challenges. Select a ship or legend to find its cards. **To learn** shows missing designs. The collection and favourites live in the current browser at this address. Before changing browsers or preview ports, use **Log → Export**. **Import** merges unlocks, keeps the higher win counts and preserves any existing local favourites. These files are separate from the voyage checkpoint and the campaign save.
+
 ### Read the forecast
 
 **Full sail** starts at 42 Wake. **Run quiet** starts at 18 and commits one sailor for the first turn. **Squall** starts at 64 and adds 6 Wake per loud shot. The Storm Brig gains a fifth hand in a squall. Tap the sea name during planning to inspect the rules. Confirming from that panel restarts the duel.
@@ -59,8 +79,8 @@ Press **Preview** to watch both ships for free. Select I, II, III or IV to pause
 
 - **Trade** lets you discard one unplayed card and draw a replacement once per turn. Drag to the discard pile for the same trade. **Keep** carries one card into the next turn. You can also drag a card onto **Keep**. Play the kept card or select **Release** to cancel.
 - After sailing, discard everything else and draw back to five. The discard pile shuffles back in only when needed. Inspect either pile to see its cards and the entire deck. Draw order is hidden.
-- Win a duel to choose a prize or skip it. The prize joins your deck and appears in your next opening hand. Each new corsair in the lesson has 6 more hull.
+- In the lesson, choose a prize after a win or skip it. The next corsair has 6 more hull.
 - The first deal is fixed so you can compare opening plans. The reset arrow offers **Retry** for the same deal, **Shuffle** for a random hand with your current deck and **New run** for the original twelve cards. Ship refits stay fitted.
 - Press **1–5** to play from the left, **Q** or **E** for Tack left or Tack right, **H** for Harpoon, **R** for Patch, **K** to keep or **T** to trade. Select bells with the arrow keys and hold **Shift** to swap orders. **P** previews the route, **V** changes camera, **Space** pauses and **Esc** skips the sailing sequence.
 
-Run `node --test tests/fourBells.test.js tests/fourBellsFleet.test.js tests/seaDuel.test.js` for the battle, geometry and playback checks. Run `node tools/browser/check-four-bells.mjs` for a browser playthrough, including a six-sea voyage, switching hulls, a trial detour, a reload, the deck, a touch drag and a rewind. Add `--offline` to build and test the standalone file with the network disabled, or `--flat` for the fallback on machines without WebGL 2.
+Run `node --test tests/fourBells.test.js tests/fourBellsCards.test.js tests/fourBellsCollection.test.js tests/fourBellsFleet.test.js tests/seaDuel.test.js` to check combat, playback and a six-voyage route that earns the full collection. Run `node tools/browser/check-four-bells.mjs` for a browser playthrough, including a six-sea voyage, switching hulls, a trial detour, a reload, a touch edit, playing and rewinding a legend and exporting and importing a collection. Add `--offline` to build and test the standalone file with the network disabled, or `--flat` for the fallback on machines without WebGL 2.

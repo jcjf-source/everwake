@@ -2,6 +2,9 @@
  * node tools/browser/check-four-bells.mjs [--offline] [--flat]
  */
 import assert from 'node:assert/strict';
+import { mkdtempSync, existsSync, readFileSync, unlinkSync, rmdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { startSession } from './cdp.mjs';
 import { build } from './mockups/four-bells/standalone.mjs';
@@ -410,6 +413,7 @@ try {
   await locate('#commit');
   await checkFleet();
   await checkLibrary();
+  await checkBackup();
   const errors=s.logs.filter(msg=>/^(EXC |error |LOG error)/.test(msg));
   assert.deepEqual(errors.map(x=>x.slice(0,340)),[]);
   console.log('Keyboard, defeat, restart, touch, ship cards and compact through desktop layouts passed.',offline?'Offline.':'Dev server.',flat?'Chart.':'WebGL.');
@@ -594,6 +598,8 @@ async function checkLibrary() {
   await field('replaceSlot','1','change');
   await tap('#equipCard');
   assert.match(await text('deckFeedback'),/replaces Hook left/);
+  await tap('#saveBuild');
+  assert.match(await text('deckFeedback'),/Saved for Lantern Skiff/);
   await tap('#useDeck');
   await closed();
   assert.match(await text('extras'),/14/);
@@ -622,4 +628,56 @@ async function checkLibrary() {
   assert.doesNotMatch(await text('note'),/Spent/);
   await tap('#done');
   console.log('Collection reload, locks, deck editor, assisted shot, spent legend and rewind passed.');
+}
+
+// Exercise a real download + file input in the disposable browser profile.
+// The collection can move between previews without a campaign save.
+async function checkBackup() {
+  const folder=mkdtempSync(join(tmpdir(),'four-bells-'));
+  const file=join(folder,'Four-Bells-Collection.json');
+  try {
+    await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:folder});
+    await tap('#fleet');
+    await tap('#extras');
+    assert.equal(await ev(id('preset')+'.selectedOptions[0].textContent'),'Saved deck');
+    await tap('#openLog');
+    const before=await text('cardProgress');
+    await tap('#writeLog');
+    assert.ok(await s.until(()=>existsSync(file)),'collection download');
+    const backup=JSON.parse(readFileSync(file,'utf8'));
+    assert.equal(backup.favourites[0].legend,'keelhaul');
+    assert.ok(backup.learned.includes('blackMoon'));
+    await tap('[data-deed="blackMoon"]');
+    assert.equal(await text('designTitle'),'Black moon');
+    await tap('#useBuild');
+    await tap('#useDeck');
+    await tap('#depart');
+    assert.deepEqual(await hand(),['wisp','keelhaul','pump','relief','guns']);
+
+    await ev("localStorage.removeItem('everwake.fourBells.collection.1')");
+    await enter();
+    await tap('#fleet');
+    await tap('#extras');
+    assert.equal(await text('learned'),'40 / 96');
+    await tap('#openLog');
+    await send('Page.setInterceptFileChooserDialog',{enabled:true});
+    await tap('#readLog');
+    const {root}=(await send('DOM.getDocument')).result;
+    const {nodeId}=(await send('DOM.querySelector',{nodeId:root.nodeId,selector:'#logFile'})).result;
+    await send('DOM.setFileInputFiles',{nodeId,files:[file]});
+    await send('Page.setInterceptFileChooserDialog',{enabled:false});
+    await wait('document.getElementById("fileNote").textContent.includes("merged")');
+    assert.equal(await text('cardProgress'),before);
+    await tap('#closeLog');
+    await tap('#exitLibrary');
+    await wait('!document.getElementById("library")');
+    await tap('#extras');
+    assert.equal(await ev(id('preset')+'.selectedOptions[0].textContent'),'Saved deck');
+    assert.ok(await ev(id('useBuild')+'.disabled'));
+    assert.match(await text('buildRule'),/Keelhaul/);
+    console.log('Saved deck, logbook, download, import and voyage restrictions passed.');
+  } finally {
+    if(existsSync(file)) unlinkSync(file);
+    rmdirSync(folder);
+  }
 }

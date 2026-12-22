@@ -21,13 +21,15 @@
 .manifest{border-right:1px solid var(--rule);overflow:auto;scrollbar-width:thin}
 #library h3{display:flex;align-items:center;justify-content:space-between;font-size:1.17rem}
 .manifest h3 span{font:600 .85rem var(--label);color:var(--gilt)}
-.loadBuild{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.36rem;margin-top:.75rem}
+.loadBuild{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.36rem;margin-top:.75rem}
 #library .loadBuild select{padding-inline:.33rem;font-size:.86rem}
-#useBuild,.pages button,#undoDeck,#extras,.libraryFoot #inspectBuild{
+#saveBuild,#useBuild,.pages button,#undoDeck,#extras{
   color:var(--gilt);border-color:var(--edge);background:#241821;padding:.46rem .64rem;font-size:.91rem
 }
-#library #useBuild{font-size:.83rem}
-#library button:is(#useBuild,#undoDeck,#equipCard,.pages button):hover:enabled,#extras:hover{background:#503323;border-color:#dda46b}
+#library #useBuild,#library #saveBuild{font-size:.82rem;padding-inline:.4rem}
+#openLog{background:#172829;border-color:#47877a;padding:.45rem .68rem}
+#openLog:hover{border-color:var(--sea);color:var(--paper)}
+#library button:is(#saveBuild,#useBuild,#undoDeck,#equipCard,.pages button):hover:enabled,#extras:hover{background:#503323;border-color:#dda46b}
 #buildRule,#trophies{color:var(--pale);font-size:.84rem;margin:.61rem 0;line-height:1.32}
 #baseList,#specials,.reading,.choice{display:flex;flex-direction:column}
 #baseList button{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:.46rem;letter-spacing:0;
@@ -108,7 +110,7 @@
   #library .dialog-top,.libraryFoot{padding:.55rem .67rem;gap:.35rem}
   #library .dialog-top h2{font-size:1.15rem;margin-top:.12rem}
   #library .dialog-top small{font-size:.58rem;letter-spacing:.065em}
-  #library .collection{font-size:.72rem;white-space:nowrap}
+  #library .collection{font-size:.72rem;white-space:nowrap;padding:.36rem}
   #exitLibrary{padding:.4rem}
   .libraryFilters{gap:.27rem;grid-template-columns:1fr 1fr 1.15fr}
   #library input,#library select{font-size:.78rem;padding:.44rem .15rem}
@@ -169,4 +171,39 @@
 @media(min-width:951px) and (min-height:685px){
   #cardGrid{container-type:size;justify-items:center;align-content:center}
   #cardGrid button[data-design]{width:min(100%,calc((50cqh - 25px) / 1.4))}
+}
+
+/* The log shows the unlock route and can move collections between
+   different localhost ports without touching campaign saves. */
+#logbook{max-width:min(94vw,885px);max-height:94dvh}
+#logbook .dialog-top{padding-block:.65rem}
+#logbook .dialog-top small{color:var(--gilt)}
+.logBody{overflow:auto;padding:1.2rem 1.55rem;scrollbar-width:thin}
+#cardProgress{color:var(--sea);font-weight:600;text-align:center;border-bottom:1px solid var(--rule);padding-bottom:.68rem}
+.logColumns{display:grid;grid-template-columns:1fr 1fr;gap:1.3rem;margin-top:1.2rem}
+.logColumns h3{font-size:1.22rem}
+.logColumns p,#fileNote{font-size:.91rem;color:var(--pale);line-height:1.38}
+.logColumns p{margin:.38rem 0 .67rem}
+.logColumns button{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.34rem;
+  width:100%;border:1px solid #8554425c;padding:.55rem .76rem;text-align:left;background:#17121b80;font-size:.91rem;margin-top:.3rem}
+.logColumns em{font-style:normal;font-size:.81rem;color:var(--gilt)}
+.logColumns span{grid-column:1/-1;font-size:.82rem;color:var(--pale);font-weight:450}
+.logColumns button.learned{background:#15333480;border-color:#63eacc45}
+.logColumns .learned em{color:var(--sea)}
+.logColumns button:hover{border-color:var(--gilt);background:#412726}
+.logActions{display:flex;align-items:center;gap:.66rem;padding:.91rem 1.55rem;border-top:1px solid var(--rule)}
+#fileNote{flex:1}
+#readLog{color:var(--gilt);border-color:var(--edge)}
+@media(max-width:710px){
+  #logbook .dialog-top,.logBody,.logActions{padding:.7rem .88rem}
+  #cardProgress,.logColumns p{font-size:.85rem}
+  .logColumns{grid-template-columns:1fr}
+  .logActions{display:grid;grid-template-columns:1fr 1fr;gap:.38rem}
+  #fileNote{grid-column:1/-1;font-size:.8rem}
+}
+@media(max-height:480px){
+  #logbook .dialog-top,.logActions{padding:.31rem .66rem}
+  #logbook .dialog-top small{display:none}
+  .logActions{display:flex}
+  #fileNote{font-size:.71rem}
 }

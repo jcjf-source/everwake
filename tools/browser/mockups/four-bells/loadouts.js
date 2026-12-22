@@ -1,4 +1,4 @@
-import { INDEX, legendary, regular, isPrize, signatureFor } from './catalogue.js';
+import { INDEX, legendary, regular, isPrize, signatureFor, validBase } from './catalogue.js';
 import { SIGNATURES } from './specialCards.js';
 import { STARTER, SIZE, kind } from './deck.js';
 import { known } from './rewards.js';
@@ -31,8 +31,8 @@ export function validPack(cards,extra) {
   if(!Array.isArray(cards) || cards.length<CORE || cards.length>CORE+extra ||
      cards.some(k=>typeof k!=='string')) return false;
   const ids=cards.map(kind);
-  return copies(ids).every((key,i)=>key===cards[i] && (i<CORE?
-    regular(ids[i]) && !key.endsWith(':3'):isPrize(ids[i])));
+  return validBase(ids.slice(0,CORE)) &&
+    copies(ids).every((key,i)=>key===cards[i] && (i<CORE || isPrize(ids[i])));
 }
 export const baseCards=s=>(s.cards??STARTER).slice(0,CORE).map(kind);
 export const trophies=s=>(s.cards??STARTER).slice(CORE).map(kind);
@@ -69,6 +69,20 @@ export function equip(s,log,id,slot) {
   const ids=baseCards(s);
   ids[slot]=id;
   return setBase(s,log,ids);
+}
+
+// A favourite records only the player's choices. Earned extra copies,
+// the next hand, approach and refits belong to the current voyage.
+export const favourite=s=>({cards:baseCards(s),signature:s.signature??null,legend:s.legend??null});
+export function missingFor(s,log,build) {
+  const ids=[...build.cards,build.signature,build.legend].filter(Boolean);
+  return [...new Set(ids.filter(id=>!canUse(s,log,id)))];
+}
+export function useBuild(s,log,build) {
+  if(missingFor(s,log,build).length) return null;
+  const next=setBase(s,log,build.cards);
+  if(!next || build.signature===undefined) return next;
+  return {...next,signature:build.signature,legend:build.legend};
 }
 
 // The voyage owns the normal deck. A signature and a legend travel in
