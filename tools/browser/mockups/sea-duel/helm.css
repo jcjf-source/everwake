@@ -54,6 +54,8 @@ nav button[aria-pressed=true] b{color:var(--gold)}
 .tools{gap:12px;justify-content:flex-end}
 .tools button{min-width:40px;min-height:40px;padding:5px;color:var(--gold);font-size:14px}
 .tools i{width:20px;height:20px}
+#sound svg{width:20px;height:20px}
+#sound[aria-pressed=true]{color:var(--teal)}
 #field{min-height:0;position:relative;overflow:hidden;isolation:isolate;background:#180f1c}
 #field::after{
   content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
@@ -286,7 +288,8 @@ dialog ul{padding-left:1.21rem;margin:0}
   #finish h2{font-size:25px}
 }
 @media(max-width:395px){
-  nav button{padding-inline:8px;gap:5px}
+  nav button{padding-inline:6px;gap:5px}
+  .tools button{min-width:32px}
   .ship h2{font-size:13px}.sub,.ship b{font-size:10px}
   .three button{font-size:10px}
   .heading span,#handling,#orientation{font-size:10px}

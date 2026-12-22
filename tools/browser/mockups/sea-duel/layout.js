@@ -16,7 +16,8 @@ export function alternatives(plan) {
 export function framing(plan) {
   const {state}=plan;
   const ring=state.mode==='rings';
-  const points=[...samples(plan.enemy,1,12)];
+  const chase=samples(plan.enemy,1,12);
+  const points=[];
   if(ring) {
     for(let i=0;i<72;i++) points.push(step({x:0,z:0},i*5*DEG,RADII[2]+4));
   } else if(state.mode==='helm') {
@@ -28,9 +29,15 @@ export function framing(plan) {
   } else {
     for(const {path} of alternatives(plan)) points.push(...samples(path,1,10));
   }
+  // A high mast can disappear over the far edge even when its hull
+  // fits. Include both ships for the whole pass, across all choices.
+  const routes=ring?alternatives(plan).flatMap(o=>samples(o.path,1,12)):points;
+  const peak=(path,rise)=>({z:Math.min(...path.map(p=>p.z))-8,rise});
+  const masts=[peak(routes,49),peak(chase,43)];
+  points.push(...chase);
   const x=points.map(p=>p.x),z=points.map(p=>p.z);
   const l=Math.min(...x),r=Math.max(...x),t=Math.min(...z),b=Math.max(...z);
-  return {x:(l+r)/2,z:(t+b)/2,width:Math.max(330,r-l+86),depth:Math.max(282,b-t+75),points};
+  return {x:(l+r)/2,z:(t+b)/2,width:Math.max(330,r-l+86),depth:Math.max(282,b-t+75),points,masts};
 }
 
 export function gateEnds(p) {
@@ -65,23 +72,36 @@ export function survey(box,w,h) {
   const a=c+s/(tan*bottom),b=s/(tan*top)-c;
   const half=(box.depth-75)*.5;
   const correction=(a-b)*half/(a+b);
-  const z=box.z+correction;
+  let z=box.z+correction;
   // A circular plot needs its full width at the equator. Test the
   // projected sides too so the nearer, wider paths remain in frame.
   let reach=Math.max(a*(half-correction),b*(half+correction));
   for(const p of box.points) {
     reach=Math.max(reach,(p.z-z)*c+(Math.abs(p.x-box.x)+19)/(tan*aspect*.94));
   }
+  // Project the top of each rig onto the upper limiting ray. Moving
+  // back along the lower ray keeps the nearer routes above the helm.
+  const sky=1-2*clamp(h*.102,27,60)/h;
+  const rear=s/(tan*sky)-c;
+  for(const {z:back,rise} of box.masts) {
+    const required=(z-back)*rear+rise*(s+c/(tan*sky));
+    const shift=Math.max(0,(required-reach)/(a+rear));
+    z-=shift;
+    reach+=a*shift;
+  }
   return {x:box.x,z,far:reach,fov,tilt};
 }
 
 // Move to the quarter, looking across the deck towards the other ship.
 // The camera sits off the line of fire so the sails don't hide the target.
-export function lens(aspect,look,p,e,mix,close=0) {
+export function lens(aspect,look,p,e,mix,close=0,previous=null) {
   const narrow=clamp((1.8-aspect)/.97,0,1);
   const length=125+57*narrow;
   const yaw=bearing(p,e)+Math.PI/2;
-  const astern=angle(yaw-(1.54-.99*narrow));
+  // Across the west bearing, +179° to -179° is a two-degree turn.
+  // Unwrap the bearing before blending cameras during a moving pass.
+  const raw=yaw-(1.54-.99*narrow);
+  const astern=previous===null?angle(raw):previous+angle(raw-previous);
   const eye=step(p,astern+Math.PI*.5,length);
   const target=bearing(eye,e)+Math.PI*.5;
   const pan=angle(target-astern)*.53;
@@ -94,6 +114,7 @@ export function lens(aspect,look,p,e,mix,close=0) {
     y:lerp(far*Math.sin(look.tilt),36+10*narrow,mix),
     tilt:lerp(look.tilt,.03+narrow*.047,mix),
     angle:yawAt+pan*mix,
+    astern,
     fov:lerp(look.fov,58+12*narrow,mix),
   };
 }

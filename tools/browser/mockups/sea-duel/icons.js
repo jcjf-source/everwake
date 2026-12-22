@@ -3,6 +3,8 @@ const ship=(sails)=>`<path d="M1 17 Q12 19 23 15 L19 20 Q10 22 5 20 Z M18 16 L22
   <path fill="currentColor" fill-opacity=".39" d="${sails}"/>`;
 const spokes=Array.from({length:8},(_,i)=>`<path transform="rotate(${i*45} 12 12)" d="M12 10V1.3"/>`).join('');
 const icons={
+  mute:'<path d="M2 9H6L12 4V20L6 15H2ZM16 9L22 15M22 9L16 15"/>',
+  sound:'<path d="M2 9H6L12 4V20L6 15H2ZM16 8Q20 12 16 16M19 4.5Q26 12 19 19.5"/>',
   seal:`<path d="M12 0L13 4 12 7 11 4ZM12 24L13 20 12 17 11 20Z M0 12L4 11 7 12 4 13Z M24 12L20 11 17 12 20 13Z" fill="currentColor"/>
     <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="7.3" stroke-dasharray=".35 1.55"/>
     <path d="M8.5 15.5 12 6 15.5 15.5 12 13.5Z" fill="currentColor"/><path d="M12 6V13.5" stroke="#271726"/>`,

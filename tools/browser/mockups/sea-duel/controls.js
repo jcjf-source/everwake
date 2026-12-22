@@ -92,7 +92,7 @@ function courses(p) {
       '<b>'+(i+1)+'</b><span>'+ringNames[i]+'</span>';
   }
   for(const [selector,key] of [['mode',mode],['path',order.course],['sail',order.sail],['weapon',order.weapon]]) {
-    for(const b of document.querySelectorAll('[data-'+selector+']')) {
+    for(const b of document.querySelectorAll('button[data-'+selector+']')) {
       b.setAttribute('aria-pressed',b.dataset[selector]===String(key));
     }
   }
@@ -206,7 +206,18 @@ export function markers(p,select) {
   const mode=p.state.mode;
   const drag=mode==='helm';
   const opts=drag?[{course:p.order.course,end:p.end}]:alternatives(p);
+  // Keep a live touch's original element mounted as the course bends.
+  // Replacing it mid-drag loses the touchend event on some browsers.
+  if(el.dataset.view!==mode) {
+    el.replaceChildren();
+    el.dataset.view=mode;
+  }
   const tiles=opts.map(({course,end},i)=>{
+    const existing=el.children[i];
+    if(existing) {
+      existing.setAttribute('aria-pressed',String(course===p.order.course));
+      return {b:existing,at:end};
+    }
     const b=document.createElement('button');
     b.className='pin'+(drag?' drag':'');
     b.type='button';
@@ -220,12 +231,12 @@ export function markers(p,select) {
     b.title=label;
     b.innerHTML='<span>'+(drag?icon('wheel'):i+1)+'</span>';
     if(!drag) b.addEventListener('click',()=>select(course));
+    el.append(b);
     return {b,at:end};
   });
-  el.replaceChildren(...tiles.map(t=>t.b));
   const pos=[];
   return (view,off)=>{
-    el.hidden=off;
+    if(el.hidden!==off) el.hidden=off;
     if(off) return;
     const field=el.getBoundingClientRect();
     for(let i=0;i<tiles.length;i++) {

@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { begin, closestWindow, orders, plot, resolve, windows } from '../tools/browser/mockups/sea-duel/duel.js';
 import { angle, CROSS, DEG, distance, helm, makeCourse, MODES, RADII, SAILS, turnTowards } from '../tools/browser/mockups/sea-duel/courses.js';
-import { alternatives, framing, survey } from '../tools/browser/mockups/sea-duel/layout.js';
+import { alternatives, framing, lens, survey } from '../tools/browser/mockups/sea-duel/layout.js';
 import { message, pass, roll, shotPath } from '../tools/browser/mockups/sea-duel/pass.js';
+import { cues } from '../tools/browser/mockups/sea-duel/sound.js';
 
 const near=(a,b,tolerance=1e-6)=>assert.ok(Math.abs(a-b)<tolerance,a+' differs from '+b);
 const round=(mode,patch={})=>plot(begin(mode),{...orders(mode),...patch});
@@ -187,4 +188,66 @@ test('a fatal late broadside or breach only sinks its victim after the impact',(
   const first=pass(loud,0);
   assert.equal(pass(loud,-first.strike).founder,0);
   assert.equal(pass(loud,first.length).founder,1);
+});
+
+test('quiet shot, gate, dodged salvo and breach each sound once, independent of frame rate',()=>{
+  function sequence(p,dt) {
+    const result=[];
+    let b=pass(p,0);
+    while(!b.done) {
+      const n=pass(p,b.elapsed+dt);
+      for(const [name] of cues(p,b,n)) result.push(name);
+      b=n;
+    }
+    return result;
+  }
+  for(const dt of [1/60,.14]) {
+    const quiet=round('rings',{course:0,weapon:'iron',fire:60});
+    assert.deepEqual(sequence(quiet,dt),['seaBolt','seaWood','seaGuns','seaCrest']);
+    assert.deepEqual(sequence(round('gates'),dt),['seaBell','seaGuns','seaWood','seaGuns','seaWood']);
+    const kill=plot({...begin('rings'),foe:4,wake:81},orders('rings'));
+    assert.deepEqual(sequence(kill,dt),['seaGuns','seaWood','seaBelow']);
+    const brace=round('rings',{weapon:'brace'});
+    assert.deepEqual(sequence(brace,dt),['seaGuns','seaWood']);
+  }
+});
+
+test('a full circle carries the brig through a close stern rake and a quiet finish',()=>{
+  let state=begin('helm');
+  const start=state.player;
+  for(const [course,weapon,sail,fire,dealt] of [
+    [-91,'guns',1,50,9],[-117,'iron',2,85,10],[-90,'guns',2,70,16],[-117,'iron',1,50,8],
+  ]) {
+    const order={course,weapon,sail,fire};
+    const p=plot(state,order);
+    assert.deepEqual(p.sail(0),state.player);
+    for(const [w,h] of [[1440,662],[1100,482],[844,276],[320,407]]) {
+      const high=survey(framing(p),w,h);
+      let last;
+      for(let i=0;i<=50;i++) {
+        const t=i/50,ship=p.sail(t),foe=p.enemy(t),moving=Math.sin(Math.PI*t);
+        const top=lens(w/h,high,ship,foe,0,moving);
+        for(const [at,rise] of [[ship,49],[foe,43]]) {
+          const y=top.y-rise,z=top.z-at.z;
+          const altitude=Math.atan2(y,z)-top.tilt;
+          const pixel=h*.5*(1+Math.tan(altitude)/Math.tan(top.fov*DEG*.5));
+          assert.ok(pixel>20 && pixel<h-20,'mast outside the plot on turn '+state.round);
+        }
+        const half=lens(w/h,high,ship,foe,.5,moving,last?.astern);
+        if(last) assert.ok(Math.abs(half.angle-last.angle)<.2,'camera jumped at the west bearing');
+        last=half;
+      }
+    }
+    assert.equal(p.dealt,dealt);
+    assert.equal(p.taken,0);
+    if(state.round===3) {
+      assert.ok(p.shot.rake && p.shot.range<142);
+      assert.equal(plot(state,{...order,fire:67}).dealt,0);
+    }
+    state=resolve(state,order);
+  }
+  near((start.h-state.player.h)/DEG,415);
+  assert.ok(distance(start,state.player)<35);
+  assert.equal(state.outcome,'won');
+  assert.equal(state.wake,78);
 });

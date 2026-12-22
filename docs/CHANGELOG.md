@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Sailing duel mockups
+
+- Plot a ring change, steer a free arc or thread a tide gate in the [three playable studies](../tools/browser/mockups/sea-duel/README.md). Time a shot while both ships move and replay the pass from the waterline. The campaign keeps its existing naval combat.
+
 ### The blood sea
 
 - In the [Drowned Reach playtest](expansion1/PLAYTEST.md), open **Waterline** to follow the hull through the swell. Choose **Steer** to tap a wave, a tower or the compass. Try **Astern** in a squall. **Abyss** gives a closer look at the three pillars under the eclipse.

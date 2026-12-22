@@ -1,6 +1,7 @@
 # Everwake — Naval Combat Ideas (The Drowned Reach)
 
-**Status:** Research & multi-agent brainstorm (nothing built)  
+The original design notes below predate the [fleet campaign](PLAYTEST.md). The [sailing duel mockups](../../tools/browser/mockups/sea-duel/README.md) explore three ways for ships to circle each other in a separate encounter.
+
 **Branch:** `expansion-1`  
 **Context:** Land combat remains cards + weapon (the Lantern Bar; see [COMBAT_OVERHAUL.md](../COMBAT_OVERHAUL.md)). This document explores distinct designs for **naval combat** in Zone 2 ([DROWNED_REACH.md](DROWNED_REACH.md)).
 

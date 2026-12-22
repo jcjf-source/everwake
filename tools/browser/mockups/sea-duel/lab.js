@@ -2,12 +2,14 @@ import { MODES, clamp, lerp } from './courses.js';
 import { begin, closestWindow, orders, plot } from './duel.js';
 import { chooseCourse } from './layout.js';
 import { pass, message } from './pass.js';
-import { impacts, get, markers, playStatus, playback, prompts, showCamera, showPlan } from './controls.js';
+import { describe, impacts, get, markers, playStatus, playback, prompts, showCamera, showHint, showPlan } from './controls.js';
 import { engrave } from './icons.js';
 import { ocean } from './ocean.js';
 import { chart } from './chart.js';
+import { soundSwitch } from './sound.js';
 
 engrave();
+const sound=soundSwitch(get('sound'));
 const media=matchMedia('(prefers-reduced-motion: reduce)');
 const field=get('field');
 let canvas=get('water'),view;
@@ -44,7 +46,7 @@ function scene() {
   beat=null;
   const completed=!!duel.state.outcome;
   p=completed?duel.past.at(-1):plot(duel.state,duel.order);
-  showPlan(p,!!duel.past.length,completed,completed?'':duel.hint);
+  showPlan(p,!!duel.past.length,completed,completed?'':deck?null:duel.hint);
   movePins=markers(p,course=>change({course}));
   redraw();
 }
@@ -100,7 +102,9 @@ function go(replay=false) {
 
 function animate(dt) {
   movie.elapsed+=dt;
+  const before=beat;
   beat=pass(p,movie.elapsed);
+  sound(p,before,beat);
   playStatus(p,beat,message(p,beat));
   if(beat.done) finish();
 }
@@ -115,7 +119,7 @@ function draw(tick) {
   if(movie && !get('guide').open) animate(dt);
   const phase=movie?'sailing':duel.state.outcome?'over':'plot';
   const t=beat?.t??(phase==='over'?1:0);
-  view.draw({time:moment,p,phase,t,deck:close,beat});
+  view.draw({time:moment,p,phase,t,deck:close,beat,reduced:media.matches});
   impacts(view,p,beat);
   movePins(view,phase!=='plot'||close>.16);
   if((!media.matches && !view.flat) || movie) redraw();
@@ -127,6 +131,9 @@ function camera(to) {
   deck=to;
   lens={value:lensAt(t),to:Number(to),time:t};
   showCamera(to);
+  if(!movie && !duel.state.outcome) {
+    showHint(!to && p.collision===null && !p.trapped && duel.hint?duel.hint:describe(p));
+  }
   redraw();
 }
 get('above').onclick=()=>camera(false);
@@ -152,8 +159,7 @@ media.addEventListener('change',redraw);
 document.addEventListener('visibilitychange',()=>{last=performance.now();redraw();});
 new ResizeObserver(redraw).observe(field);
 
-// Capture on the field, since the rudder marker is recreated at the
-// new arc tip. Dragging works with a thumb, pen or mouse.
+// Capture on the field so a drag continues even off the tip of the arc.
 let pointer=null;
 function point(e) {
   const r=canvas.getBoundingClientRect();

@@ -53,6 +53,7 @@ The sections follow the order things were built (Tasks 00–13, then G01–G15, 
 - `.app` uses `touch-action: none`, and `html, body` use `overflow: hidden`, so the play area doesn't scroll or zoom the page.
 - Tooling: `npm start` runs `tools/serve.mjs`, a zero-dependency static server (ES modules can't load from `file://`). `npm test` runs `node --test`. `npm run sim` runs the expedition simulation (`tools/sim/`, G15; see "Expedition deck" → "Simulation and tuning pass"). There is no build step, and `package.json` has no dependencies.
 - [Five Sanctuary studies](../tools/sanctuary/README.md) run in a separate tool with an in-memory sample expedition. The game never imports these prototypes. The review copy, screenshots and checks use the existing local fonts, design tokens and browser harness.
+- [Sailing duels](../tools/browser/mockups/sea-duel/README.md) use the Reach renderer in an isolated page. The course functions drive the water markings, collision tests, firing windows and both camera views. Each mockup keeps its own turns in memory. Playback samples an already resolved turn, so skipping and replaying leave the outcome unchanged.
 - GitHub Pages: the repository root is served as-is. All asset paths are relative, and `.nojekyll` turns off Jekyll processing.
 
 ## Movement and pathfinding (Task 04)

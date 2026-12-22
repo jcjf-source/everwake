@@ -12,7 +12,7 @@ import { beacons } from './beacons.js';
 import { roll } from './pass.js';
 import { drawInk } from './ink.js';
 import { lens, framing, survey } from './layout.js';
-import { angle, clamp } from './courses.js';
+import { angle, clamp, lerp } from './courses.js';
 
 // A transparent pass over exactly the same moving mesh lets the hulls
 // obscure the lines. Use the corsair's own stern history for its wash.
@@ -110,7 +110,8 @@ export function ocean(canvas,gl) {
   const boats=[false,true].map(foe=>buildBoat(scene,foe,uniforms,spark,swell,low));
   const fire=battery(scene,spark,swell);
   const lights=beacons(scene,spark,swell);
-  let w=0,h=0,previous=null,wasRunning=false,box,look,offset={x:0,z:0};
+  let w=0,h=0,previous=null,wasRunning=false,box,look,settle=null,astern=null;
+  const offset={x:0,z:0};
   const projected=new T.Vector3();
   const cast=new T.Raycaster();
   const plane=new T.Plane(new T.Vector3(0,1,0),-SEA);
@@ -137,13 +138,20 @@ export function ocean(canvas,gl) {
       renderer.setPixelRatio(Math.min(devicePixelRatio,1.8,Math.sqrt(2080000/(w*h))));
       renderer.setSize(w,h,false);
       camera.aspect=w/h;
-      look=null;
+      look=null;settle=null;
     }
     const running=phase==='sailing';
     if(p!==previous || running!==wasRunning) {
       if(!previous || previous.state.mode!==p.state.mode || previous.state.round>p.state.round ||
         (p.state.round===1 && previous.state!==p.state)) washes.forEach(resetWash);
-      if(previous?.state!==p.state) {box=framing(p);look=null;}
+      if(previous?.state!==p.state) {
+        // Ease out to the next turn's available water without relocating
+        // the hulls or abruptly shifting the pillars behind the brig.
+        settle=look && previous?.next===p.state && !frame.reduced?
+          {look,from:{...offset},time}:null;
+        box=framing(p);
+        look=null;
+      }
       ink.paint(p,box,running);
       wasRunning=running;
       previous=p;
@@ -152,12 +160,22 @@ export function ocean(canvas,gl) {
     look??=survey(box,w,h);
     offset.x=box.x;
     offset.z=box.z-205;
+    let high=look;
+    if(settle) {
+      const u=frame.reduced?1:clamp((time-settle.time)/.8,0,1);
+      const f=u*u*(3-2*u);
+      high={...look};
+      for(const k of ['x','z','far']) high[k]=lerp(settle.look[k],look[k],f);
+      for(const k of ['x','z']) offset[k]=lerp(settle.from[k],offset[k],f);
+      if(u===1) settle=null;
+    }
     water.mesh.material.uniforms.waveOrigin.value.set(offset.x,offset.z);
     uniforms.clock.value=time;
     uniforms.flash.value=storm(time,1);
     cold.intensity=.74+uniforms.flash.value*.49;
     const intensity=running?Math.sin(Math.PI*t):0;
-    const pose=lens(camera.aspect,look,sail,enemy,deck,intensity);
+    const pose=lens(camera.aspect,high,sail,enemy,deck,intensity,astern);
+    astern=deck>0 && deck<1?pose.astern:null;
     pose.x-=offset.x;pose.z-=offset.z;
     camera.position.set(pose.x,SEA+pose.y,pose.z);
     camera.rotation.set(-pose.tilt,-pose.angle,0,'YXZ');
