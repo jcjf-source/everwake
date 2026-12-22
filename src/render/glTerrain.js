@@ -1383,7 +1383,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   const plants = Object.fromEntries(Object.entries(PROPS).map(([name, spec]) => [name, new Pool(scene, spec.make(), matOf(spec), { cast: !!spec.cast, order: STANDING, ...LAND_POOL, sway: spec.sway ? MOST_SWAY : 0 })]));
   const all = [pools.land, pools.sector, pools.ear, pools.water, ...pools.rocks, ...Object.values(plants)];
   // The player, enemies, sites and sanctuary (glFigures.js), placed by the frame's `figures` (figurePlace.js).
-  const figures = createFigures(scene, U, WARDEN_SKIN);
+  const figures = createFigures(scene, U, WARDEN_SKIN, { cpuPoses: !renderer.capabilities.isWebGL2 });
   shadowsOf(renderer, all, figures.casters);
   // The air inside (interiorAir.js): drawn only while a frame is inside a cave or a ruin.
   const air = createInteriorAir(scene, U, { motion });

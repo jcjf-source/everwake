@@ -8,9 +8,9 @@ Run `npm run preview:reach` and open the printed link on this computer. A fresh 
 
 **Keep your progress.** Refresh to resume in the same tab. Before closing it, choose **Export campaign** at a dock or under the ship’s **Log**. Use **Menu → Import save** in any new Reach preview and confirm the file. Importing replaces that tab’s game. The regular game keeps its own save. The standalone skiff trial has a separate score and replay.
 
-**Older fleets.** A campaign created with station combat still uses those rules. Finish the current encounter, export a copy and choose **Switch to Four Bells** at a secure dock to use cards for future sea encounters. You keep your ships, silver, fittings, landed party and chart progress. The switch is permanent for that save. The separate [standalone study](#standalone-card-preview) keeps its own collection.
+**Older fleets.** A campaign created with station combat still uses those rules. Finish the current encounter, export a copy and choose **Switch to Four Bells** at a secure dock to use cards for future sea encounters. You keep your ships, silver, fittings, landing party and chart progress. The switch is permanent for that save. The separate [standalone study](#standalone-card-preview) keeps its own collection.
 
-1. Open **Ship orders** at Lantern Isle. Try the free Lantern Skiff or Reef Cutter. Open **Captain’s deck** to see the three pairs and your first five cards. The default build works. For a louder Skiff, buy **Long guns** in the **Armoury** for 12 silver, fit the pair and choose **Save deck**.
+1. Choose **Shipyard** at Lantern Isle. Try the free Lantern Skiff or Reef Cutter. Open **Captain’s deck** to see the three pairs and your first five cards. The default build works. For a louder Skiff, buy **Long guns** in the **Armoury** for 12 silver, fit the pair and choose **Save deck**.
 2. **Cast off**. Tap **Gull Rock** on the compass, **Scout** the blockade and **Sail**. Switch between the tilted chart and **Waterline** as you cross. When the fight opens, try **Tack left** at I. Look at the gold finish marker, the Mist flask charge and the weapon badges. Try **Harpoon**, then change the order. **Preview** is free.
 3. **Sail four bells** to commit. After a win, choose **Bring aboard** and a card to try it in your next opening hand, or take gear or silver. This choice settles the battle and returns you to your actual position on the chart. The **Prizes** page also offers campaign fittings at milestones.
 4. **Go ashore**. Tap the supply marker on the map or use **Island** to walk to it. Take supplies, or swear a harder oath before touching either sentry. Both options chart a dive.
@@ -159,6 +159,7 @@ npm run sim:fleet -- everwake all oaths --bells --stations --salvage --overworld
 node tools/browser/check-crew-campaign.mjs --shots
 node tools/browser/check-crew-campaign.mjs --late --convoy --shots
 node tools/browser/check-crew-campaign.mjs --flat
+node tools/browser/check-crew-campaign.mjs --webgl1
 npm run check:sailing
 npm run check:preview
 ```
@@ -177,7 +178,7 @@ The simulation writes importable files to the ignored `shots/bells/` directory. 
 | `final-dock.json` | The fully progressed fleet before the trip to the Abyss |
 | `leviathan.json`, `epilogue.json` | The final battle and its aftermath |
 
-Use `npm run sim:fleet -- everwake --bells --overworld --stations` for the shorter route. The `--overworld` option follows map courses one mile at a time and checks the predicted stops. Omit it to compare with the original sailing legs. Use `--fleet=0,2,4` to try the Skiff, Whaler and Galleon. Each number is the ship’s position in the table, counting from zero. Add `quiet` to use quiet sailing, `skiff` to keep the original hull, or `all` to include the optional routes. Quiet sailing still allows the crew to use powder in a fight. `--harpoons` forbids powder and enables station training. Use `--stations` to train the watch with mixed ordnance. `--salvage` seeks the six deep fittings. `--party=hooks` or `--party=lamps` changes the preferred landing party. Add `--next-tide` to carry the fleet through a second campaign. The browser checks require Chrome. The crew campaign check takes `--shots`. Its `--late` option uses the guardian and Leviathan files. Add `--convoy` with samples from the full route.
+Use `npm run sim:fleet -- everwake --bells --overworld --stations` for the shorter route. The `--overworld` option follows map courses one mile at a time and checks the predicted stops. Omit it to compare with the original sailing legs. Use `--fleet=0,2,4` to try the Skiff, Whaler and Galleon. Each number is the ship’s position in the table, counting from zero. Add `quiet` to use quiet sailing, `skiff` to keep the original hull, or `all` to include the optional routes. Quiet sailing still allows the crew to use powder in a fight. `--harpoons` forbids powder and enables station training. Use `--stations` to train the watch with mixed ordnance. `--salvage` seeks the six deep fittings. `--party=hooks` or `--party=lamps` changes the preferred landing party. Add `--next-tide` to carry the fleet through a second campaign. The browser checks require Chrome. The crew campaign check takes `--shots`. Use `--flat` for the painted battle view or `--webgl1` to test older graphics on the voyage and land as well. Its `--late` option uses the guardian and Leviathan files. Add `--convoy` with samples from the full route.
 
 ## Standalone card preview
 

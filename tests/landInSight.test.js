@@ -181,3 +181,39 @@ test('all of a sifted pool throws its shadow, and only while the shadows are dra
   renderer.shadowMap.render([], scene, null);
   assert.equal(drawn, null, 'nothing is done when none is due');
 });
+
+test('the wanderer on a WebGL 1 shore keeps the same poses without using morph attributes or changing shared geometry', () => {
+  const view = createTiltView({ x: 0, y: 0, zoom: 1 }, 390, 844);
+  const make = (cpuPoses) => {
+    const scene = new THREE.Scene();
+    const figures = createFigures(scene, {}, null, { cpuPoses });
+    return (stance) => {
+      figures.fill([{ key: 'player', stance, snap: true, x: 0, y: 0, z: 0, turn: 0, bright: 1, lit: 1, veil: 0 }], null, .4, view);
+      figures.tick(0);
+      return scene.children.find(mesh => mesh.isInstancedMesh && mesh.geometry.userData.morphs);
+    };
+  };
+  const gpu = make(false), cpu = make(true);
+  const base = gpu(0).geometry.attributes.position.array.slice();
+  let moved = false;
+  for (const stance of [0, .52, 1, -1, 0]) {
+    const mesh = gpu(stance);
+    const poses = mesh.geometry.morphAttributes.position;
+    const geo = cpu(stance).geometry;
+    assert.equal(geo.morphAttributes.position, undefined);
+    const position = geo.attributes.position;
+    assert.deepEqual(mesh.geometry.attributes.position.array, base);
+    const expected = base.slice();
+    for (const [i, weight] of mesh.morphTargetInfluences.entries()) {
+      if (!weight) continue;
+      const delta = poses[i].array;
+      for (let j = 0; j < base.length; j++) expected[j] += weight * delta[j];
+    }
+    assert.deepEqual(position.array, expected);
+    moved ||= position.version > 0;
+    const version = position.version;
+    cpu(stance);
+    assert.equal(position.version, version);
+  }
+  assert.ok(moved);
+});

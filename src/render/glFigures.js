@@ -97,13 +97,45 @@ const HOLD_EASE = 13;
 /** Draw order: the figures after the land; the outlines of hidden ones just before them (Pool draws a ghost at order − 1). */
 const FIGURE_ORDER = 2;
 
+// WebGL 1 binds up to eight pose attributes alongside the instance matrix,
+// colours and cloth. That exceeds 16 vertex slots and can hide the wanderer
+// entirely. Blend only the active deltas into one private position buffer.
+// The base positions are shared with other appearances and must stay intact.
+function poseBuffer(geo) {
+  const base = geo.attributes.position;
+  const deltas = geo.morphAttributes.position;
+  const names = geo.userData.morphs;
+  const position = base.clone().setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('position', position);
+  delete geo.morphAttributes.position;
+  const last = new Float64Array(deltas.length);
+  return (weights) => {
+    let changed = false;
+    for (let i = 0; i < names.length; i++) {
+      const weight = weights[names[i]] ?? 0;
+      if (last[i] !== weight) changed = true;
+      last[i] = weight;
+    }
+    if (!changed) return;
+    const out = position.array;
+    out.set(base.array);
+    for (let i = 0; i < last.length; i++) {
+      if (!last[i]) continue;
+      const delta = deltas[i].array;
+      for (let v = 0; v < out.length; v++) out[v] += delta[v] * last[i];
+    }
+    position.needsUpdate = true;
+  };
+}
+
 /**
  * @param {THREE.Scene} scene
  * @param {object} uniforms glTerrain.js's shared uniforms (uTime, uWind, uBg …)
  * @param {{ uniforms: object, vDecl: string, vBegin: string, fDecl: string, fEmissive: string, fColor: string } | null} [warden]
  *   what the Stair-warden's own material adds in the fight at the stair (glWarden.js WARDEN_SKIN); null: it is drawn as the rest are
+ * @param {{ cpuPoses?: boolean }} [options] Blend relative poses on the CPU for WebGL 1.
  */
-export function createFigures(scene, uniforms, warden = null) {
+export function createFigures(scene, uniforms, warden = null, { cpuPoses = false } = {}) {
   // `transparent` only puts the figures in the pass after the outlines; they are fully opaque.
   const skin = () => new THREE.MeshStandardMaterial({ roughness: 0.82, flatShading: true, vertexColors: true, transparent: true });
   const parts = {
@@ -266,6 +298,7 @@ export function createFigures(scene, uniforms, warden = null) {
       // (`falls`: it has a fall of its own; `fall`: how far through it the figure drawn is, or null.)
       if (spec && geo.userData.morphs) {
         const names = geo.userData.morphs;
+        if (cpuPoses && geo.morphTargetsRelative && geo.morphAttributes.position) pool.blendPose = poseBuffer(geo);
         pool.stance = { spec, names, at: 0, to: 0, speed: 0, w: {}, hold: {}, holdTo: null, pace: 1, snap: false, lantern: geo.userData.lanternMoves ?? null, falls: !!spec.fall && spec.fall.poses.every((p) => names.includes(p)), fall: null };
       }
       pools.set(id, pool);
@@ -405,7 +438,7 @@ export function createFigures(scene, uniforms, warden = null) {
     tickAt = t || null;
     for (const pool of pools.values()) {
       const st = pool.stance;
-      if (!st || !pool.mesh?.morphTargetInfluences) continue;
+      if (!st || (!pool.blendPose && !pool.mesh?.morphTargetInfluences)) continue;
       const { wrap } = st.spec;
       const still = !t || pool.n === 0 || st.snap;
       if (still) { st.at = wrap && st.to >= wrap ? 0 : st.to; st.speed = 0; }
@@ -429,6 +462,10 @@ export function createFigures(scene, uniforms, warden = null) {
       }
       st.snap = false;
       st.w = w;
+      if (pool.blendPose) {
+        if (pool.n) pool.blendPose(w);
+        continue;
+      }
       for (const mesh of [pool.mesh, pool.ghost]) {
         if (mesh?.morphTargetInfluences) st.names.forEach((name, i) => { mesh.morphTargetInfluences[i] = w[name] ?? 0; });
       }

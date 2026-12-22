@@ -1,4 +1,4 @@
-// node tools/browser/check-crew-campaign.mjs [--flat] [--shots] [--late] [--convoy]
+// node tools/browser/check-crew-campaign.mjs [--flat] [--webgl1] [--shots] [--late] [--convoy]
 // The browser performs each action. The simulation only chooses cards and
 // independently predicts what the normal campaign save should contain.
 import assert from 'node:assert/strict';
@@ -12,7 +12,8 @@ import { resume, spoils } from '../../src/bells/encounter.js';
 import { parseSave } from '../../src/systems/persistence.js';
 import { winShore } from './shoreFight.mjs';
 
-const flat=process.argv.includes('--flat');
+const webgl1=process.argv.includes('--webgl1');
+const flat=webgl1 || process.argv.includes('--flat');
 const shots=process.argv.includes('--shots');
 const late=process.argv.includes('--late');
 const s=await startSession();
@@ -110,6 +111,10 @@ async function win() {
 }
 async function yard() {
   await open();
+  if(webgl1) {
+    const version=await ev("document.querySelector('.world-canvas.gl-layer')?.getContext('webgl')?.getParameter(WebGLRenderingContext.VERSION)");
+    assert.match(version,/^WebGL 1/);
+  }
   await shot('berth');
   const fresh=await ship();
   assert.ok(fresh.bells);
@@ -383,7 +388,8 @@ try {
   if(flat) await send('Page.addScriptToEvaluateOnNewDocument',{source:`
     const context=HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext=function(type,...args){
-      return window!==parent && type.startsWith('webgl')?null:context.call(this,type,...args);
+      if(${webgl1} && type==='webgl2' || window!==parent && type.includes('webgl')) return null;
+      return context.call(this,type,...args);
     };
   `});
   await screen(0);

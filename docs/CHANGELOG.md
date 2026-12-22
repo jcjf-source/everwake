@@ -10,6 +10,7 @@ This file records notable project changes, newest first. There are no releases y
 - In the [private Drowned Reach campaign](expansion1/PLAYTEST.md), deal five manoeuvres and spend crew to turn, fire and repair. Watch the enemy’s course, try a pass for free and commit four bells. The camera can follow the fight down to the waterline.
 - Each of seven ships remembers its own deck. Hull, weapon and deck fitting supply a pair each. Choose six orders, a signature and a legendary manoeuvre. Improve equipment, learn cards and make space for guardian relics.
 - Blockades, patrols, pursuits, escorts, guardians and the Leviathan use the voyage’s actual ship. Bring damage, Wake and spoils back to the chart. Disembark to play the expedition deck on land. Trade, pause and resume in the same tab or export the campaign.
+- Fixed missing figures at the harbour and ashore on WebGL 1 hardware with limited vertex attributes.
 - Older fleets keep station combat until you choose **Switch to Four Bells** at a secure dock. The public game still ends at the overlook.
 
 ### Sailing duel mockups
