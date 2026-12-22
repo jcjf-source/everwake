@@ -10,15 +10,20 @@ function close() {
 
 function position(anchor, panel) {
   if (current?.panel !== panel) return;
-  const r = anchor.getBoundingClientRect();
-  if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) return close();
+  const row = anchor.getBoundingClientRect();
+  if (!row.width || !row.height || row.bottom < 0 || row.top > innerHeight) return close();
+  // A mastery row shows its full card beside the list (ui/masteryPreview.js): keep clear of that card, on its far
+  // side from the list where there is room.
+  const card = anchor.querySelector('[data-previewing]') && document.querySelector('.mastery-preview:not([hidden])');
+  const r = card ? card.getBoundingClientRect() : row;
   const w = panel.offsetWidth;
   const h = panel.offsetHeight;
   const gap = 10;
   const right = r.right + gap;
   const left = r.left - gap - w;
-  const beside = right + w <= innerWidth - gap || left >= gap;
-  const x = beside ? (right + w <= innerWidth - gap ? right : left) : (r.left + r.right - w) / 2;
+  const fitsRight = right + w <= innerWidth - gap;
+  const beside = fitsRight || left >= gap;
+  const x = beside ? (fitsRight && !(card && left >= gap) ? right : left) : (r.left + r.right - w) / 2;
   const y = beside ? (r.top + r.bottom - h) / 2
     : r.top > innerHeight - r.bottom ? r.top - gap - h : r.bottom + gap;
   panel.style.left = Math.round(Math.max(gap, Math.min(x, innerWidth - w - gap))) + 'px';

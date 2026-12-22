@@ -5,6 +5,19 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The Stair-warden's last watch, in plain words
+
+- Tapping the **Stair-warden** in its last phase now gives each of its answers a line of its own, marks the one coming now, and says how to meet it: guard first, then strike last. Its long description is left out there. The plate under it shows that block counts against its answer to a strike.
+
+### Shorter words when you tap an enemy
+
+- Tapping any enemy in a fight now says what it is about to do, a line to each point, then how it fights. Its health and statuses, already on screen, are not repeated. The keepers, the lords, the Hound and the Stair-warden leave out their long descriptions.
+- The notes on **Unbowed** and **Glow** are about half as long.
+
+### Keyword notes keep clear of the card
+
+- In the sanctuary’s **Mastery** list, the notes explaining a card’s keywords now open beside the enlarged card instead of on top of it.
+
 ### Bearings on strange ground
 
 - The Workbench now says **where a missing sample is found**, on the Raft, the Lantern, the Filter mask and the Still flask.

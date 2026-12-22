@@ -75,7 +75,7 @@ const TAG_NOTES = Object.freeze({
   Parrying: 'Counter stance: each strike that leaves it standing takes that much damage back. Spells and Reach go unanswered.',
   Sealed: SEALED_NOTE,
   // A guardian's or a keeper's (data/enemies.js `unbowed`, `unbowedRage`): the chip says how much more it can lose this round.
-  Unbowed: 'Unbowed: it loses only so much health a round, however hard you hit (the number is what it can still lose this round), and no block outlasts a round against it, whatever you wear. A keeper held to it digs in and hits harder for the rest of the fight.',
+  Unbowed: 'Unbowed: the number is the most health it can still lose this round. Your block won’t carry over. Some hit harder once held to it.',
 });
 
 /** Every trait a plate may name: each type's own, and those the marks of the seals give (data/enemies.js ASPECTS). */
@@ -522,19 +522,22 @@ function nextMark(e) {
 const turnedBase = (battle, e, g) => g.total - (e.intent.answers.guard.on === 'block' ? e.intent.answers.guard.by * battle.player().block : 0);
 
 /**
- * What one that watches you (data/enemies.js `watch`) says: each answer with its number, and which it would give
- * now. All three are said before anything is played, and the one it has turned to first once something is.
+ * What one that watches you (data/enemies.js `watch`) says. The Stair-warden: a line for each answer still to be had,
+ * the one it would give now marked, then how to meet it (the message over the hand keeps the lines: css/battle.css).
  */
 function watchText(battle, e) {
   const a = battle.previewAnswers(e.id);
-  const now = { strike: `now: the hammer, ${a.strike.total} damage`, guard: `now: it turns your guard on you, ${a.guard.total} damage past your block`, still: 'now: it draws breath' }[a.now];
+  const lines = {
+    strike: `Strike last: ${a.strike.total} damage − your block`,
+    guard: a.now === 'guard' ? `Guard last: ${a.guard.total} damage, unblockable`
+      : `Guard last: ${turnedBase(battle, e, a.guard)} damage + your block, unblockable`,
+    still: `Neither: no damage now, then ${a.still.next?.total ?? 0} next turn`,
+  };
   return [
-    'is watching you, and answers the last thing you do this turn',
-    `strike it last: the hammer, ${a.strike.total}, which block meets`,
-    `guard last: ${turnedBase(battle, e, a.guard)} and 1 more for each block you hold, past your block`,
-    `neither: no blow this turn, and the long blow next turn, ${a.still.next?.total ?? 0}`,
-    now,
-  ].join(' · ');
+    'answers your last move each turn',
+    ...Object.keys(lines).filter((k) => k !== 'still' || a.now === 'still').map((k) => `${k === a.now ? '▸ ' : ''}${lines[k]}`),
+    'Guard first and strike last, and your block counts.',
+  ].join('\n');
 }
 /**
  * The same for a plate (`narrow`: one as narrow as a phone's in a crowd): a line for each answer still to be had
@@ -544,7 +547,7 @@ function watchBrief(battle, e, narrow) {
   const a = battle.previewAnswers(e.id);
   const last = narrow ? '' : ' last';
   const lines = {
-    strike: `Strike${last}: ${a.strike.total}`,
+    strike: `Strike${last}: ${a.strike.total}${narrow ? '' : ' − block'}`,
     guard: a.now === 'guard' ? `Guard${last}: ${a.guard.total}${narrow ? '' : ' past block'}` : `Guard${last}: ${turnedBase(battle, e, a.guard)}${narrow ? '+' : ' + '}block`,
     still: `${narrow ? 'Wait' : 'Neither'}: ${a.still.next?.total ?? 0} next${narrow ? '' : ' turn'}`,
   };
@@ -821,6 +824,20 @@ export function battleEnemies(battle) {
   });
 }
 
+/** An intent's clauses, a line each. */
+export const intentLines = (text) => text.split(/ · |\n/).map((s, i) => (i ? s.charAt(0).toUpperCase() + s.slice(1) : s)).join('\n');
+
+/**
+ * What a tap on enemy `e` (a row of `battleEnemies`) says: what it means to do, a line to each point, then how it
+ * fights. Its health and statuses are on its plate, and each chip there says what it is. The keepers,
+ * lords, Hound and Stair-warden leave the last line out: theirs tells the whole fight, not the turn.
+ */
+export function inspectEnemy(e) {
+  const d = ENEMY_TYPES[e.type];
+  const told = d.guardian || d.keeper || d.lord || d.hunter;
+  return [`${e.name} ${intentLines(e.intentText)}`, told ? '' : d.behaviour].filter(Boolean).join('\n');
+}
+
 // ---------------------------------------------------------------- showing and choosing
 
 /**
@@ -1059,7 +1076,7 @@ export function battleGlow(battle, shown = null, { ending = false } = {}) {
   const skill = t.skill ? `Your skill, ${t.skill.name}, costs ${t.skill.glow}.` : 'A weapon’s skill spends it; bare-handed you have none.';
   return {
     glow: t.glow, max: t.glowMax, after, pips, risk, label: `Glow ${t.glow} of ${t.glowMax}${change}${risk >= 0 ? ', 1 at risk if you are hurt' : ''}`,
-    note: `Glow ${t.glow} of ${t.glowMax}, your lantern’s light. ${t.both ? 'With the Twin-wick charm Attack and Guard give none' : 'Attack or Guard gives 1; so does'} ending a turn with energy left${t.both ? ' gives 1' : ''}. ${battle.rules?.().steadyGlow ? 'Your Storm lantern keeps it when you are hurt' : `The first blow each round that hurts you takes 1${t.dimmed ? ' (it has, this round)' : ''}`}. ${skill}`,
+    note: `Glow ${t.glow} of ${t.glowMax}. ${t.both ? 'Ending a turn with energy left gives 1; with the Twin-wick charm Attack and Guard give none' : 'Attack, Guard or ending a turn with energy left gives 1'}. ${steady ? 'Your Storm lantern keeps it when you are hurt' : `The first blow each round that hurts you takes 1${t.dimmed ? ' (it has, this round)' : ''}`}. ${skill}`,
   };
 }
 

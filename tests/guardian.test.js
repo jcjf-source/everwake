@@ -252,7 +252,7 @@ test('Unbowed: it loses at most so much a round, from every source, and no block
   assert.ok(Number.isSafeInteger(most) && most > 0);
   const b = fight({ player: { attack: 900, cards: { slash: 4 } }, rules: { ...NO_RULES, keepBlock: true } });
   assert.equal(battleText.enemyTags(foe(b)).find((t) => t.startsWith('Unbowed')), `Unbowed ${most}`);
-  assert.match(battleText.tagNote(`Unbowed ${most}`), /loses only so much health a round/);
+  assert.match(battleText.tagNote(`Unbowed ${most}`), /most health it can still lose this round/);
   const r = strike(b);
   assert.equal(foe(b).health, W.health - most, 'the rest is lost');
   assert.deepEqual([of(r, 'battleStrike')[0].damage, of(r, 'battleStrike')[0].unbowed], [most, true]);
@@ -432,7 +432,15 @@ test('the last watch answers the last thing you do, and what it shows changes as
   assert.equal(a.still.next.total, W.attack + WATCH.answers.still.rage + W.phases[1].pattern[1].more - 1);
   assert.equal(b.previewTurn().raw, 0, 'nothing is coming yet');
   // Every answer is on the plate before anything is played, with the one it would give now marked.
-  assert.deepEqual(battleText.briefIntent(b, foe(b)).split('\n'), [`Strike last: ${a.strike.total}`, `Guard last: ${a.guard.total} + block`, `▸ Neither: ${a.still.next.total} next turn`]);
+  assert.deepEqual(battleText.briefIntent(b, foe(b)).split('\n'), [`Strike last: ${a.strike.total} − block`, `Guard last: ${a.guard.total} + block`, `▸ Neither: ${a.still.next.total} next turn`]);
+  // Tapped, it says the same in full, a line to each, and how to meet it.
+  assert.deepEqual(battleText.describeIntent(b, foe(b)).split('\n'), [
+    'answers your last move each turn',
+    `Strike last: ${a.strike.total} damage − your block`,
+    `Guard last: ${a.guard.total} damage + your block, unblockable`,
+    `▸ Neither: no damage now, then ${a.still.next.total} next turn`,
+    'Guard first and strike last, and your block counts.',
+  ]);
   // Strike: the hammer.
   let r = strike(b);
   assert.deepEqual(of(r, 'battleEnemyAnswers')[0], { type: 'battleEnemyAnswers', id: 1, enemy: 'stairWarden', answer: 'strike', name: 'hammer' });
@@ -446,6 +454,8 @@ test('the last watch answers the last thing you do, and what it shows changes as
   assert.ok(block > 0);
   assert.deepEqual(b.previewTurn(), { raw: a.guard.total + block, taken: a.guard.total + block, lethal: false });
   assert.match(battleText.briefIntent(b, foe(b)), new RegExp(`▸ Guard last: ${a.guard.total + block} past block`));
+  assert.match(battleText.describeIntent(b, foe(b)), new RegExp(`\\n▸ Guard last: ${a.guard.total + block} damage, unblockable\\n`));
+  assert.doesNotMatch(battleText.describeIntent(b, foe(b)), /Neither/, 'too late for that');
   // A second guard changes nothing but the number; a strike turns it back, and the block counts.
   const shown = b.preview(cardOf(b, 'slash'));
   assert.equal(of(play(b, 'slash'), 'battleEnemyAnswers')[0].answer, 'strike');
@@ -780,4 +790,10 @@ test('the Warden’s Seal starts each fight with Ward 8, and picks can offer it 
   // Lost with the pack on a defeat, it can be found again.
   game.player.relics = [];
   assert.ok(relicsNotCarried(game).includes('wardensSeal'));
+});
+
+test('a tapped enemy says what it will do and how it fights; a keeper leaves its long story out', () => {
+  const row = (type) => ({ type, name: ENEMY_TYPES[type].name, intentText: 'will strike · your block meets it' });
+  assert.equal(battleText.inspectEnemy(row('wolf')), `Wolf will strike\nYour block meets it\n${ENEMY_TYPES.wolf.behaviour}`);
+  assert.equal(battleText.inspectEnemy(row('ironKeeper')), 'Iron-keeper will strike\nYour block meets it');
 });
