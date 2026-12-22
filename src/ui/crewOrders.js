@@ -22,7 +22,7 @@ export function crewOrders(host,options,done,tune=false) {
   if(host.hasAttribute('data-orders-open')) return;
   const {game,run,sfx}=options;
   const s=game.ship,battle=s.battle;
-  const {finished,chains}=s;
+  const {finished,chains,quarry}=s;
   const dialog=document.createElement('dialog');
   dialog.id='orders-shell';
   dialog.setAttribute('aria-label',battle?'Four Bells':'Captain’s deck');
@@ -40,7 +40,10 @@ export function crewOrders(host,options,done,tune=false) {
     dialog.close();
     dialog.remove();
     host.removeAttribute('data-orders-open');
-    if(battle && (s.battle || !s.shore && s.finished===finished && s.chains===chains)) host.close();
+    // A false light has its own resolution, including the three-light
+    // reward. Reopen the same parley even after a mid-duel reload.
+    if(battle && s.signals?.[quarry]) done(false,false,quarry);
+    else if(battle && (s.battle || !s.shore && s.finished===finished && s.chains===chains)) host.close();
     else done(!finished && s.finished,s.chains>chains);
   }
   frame.orders={

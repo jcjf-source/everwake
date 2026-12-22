@@ -1,7 +1,11 @@
 import { SEAS, portName, regionOf } from '../data/archipelago.js';
 import { SIGNAL_LIST, SIGNALS, HAIL_RANGE, pendingHand } from '../data/seaSignals.js';
+import { MOUNTS, QUALITY, fittedDeck, rigOf } from '../bells/armoury.js';
+import { commands } from '../bells/cards.js';
+import { shipFit } from '../bells/shipFit.js';
 import { INDEX } from '../bells/catalogue.js';
-import { completed, signalPrize, charted, hails } from '../systems/seaSignals.js';
+import { completed, signalPrize, signalPay, charted, hails } from '../systems/seaSignals.js';
+import { waterAt } from '../world/seaRegions.js';
 import { hexDistance } from '../world/hex.js';
 import { moored } from '../systems/fleet.js';
 
@@ -24,17 +28,42 @@ export function signalButton(game) {
     <span aria-hidden="true">›</span></button>`;
 }
 
+function benefit(s,m) {
+  const v=s.signals[m.id];
+  if(v.choice==='guide') return v.site?'Guide used · '+portName(v.site.split('.')[0]):'Guide aboard · Choose a sentry at a local beach';
+  if(v.choice==='watch') return v.used?'Watch served':'Next fight · +1 crew and +4 guard on turn one';
+  if(v.choice==='haul' && v.grade!==undefined) {
+    const item=MOUNTS.find(p=>p.id===m.gear);
+    return QUALITY[v.grade]+' '+item.name+' · '+item.cards.map(c=>c.name).join(' + ');
+  }
+  if(['haul','fight','ferry'].includes(v.choice)) return '+'+signalPay(m.sea)+' silver';
+}
+
+function receipt(s,m) {
+  const {choice,prize}=s.signals[m.id];
+  const effect=benefit(s,m);
+  const card=prize && prize!=='silver' && commands(rigOf(fittedDeck(s)),{
+    hullId:s.hullId,fit:shipFit(s),sea:m.sea,
+  })[prize];
+  return `<p>${m.ends[choice]}</p>${effect?'<b>'+effect+'</b>':''}
+    ${prize?`<div class="signal-prize">
+      <small>${SEAS[m.sea].name} · 3/3 signals</small>
+      ${card?`<strong>${card.name} learned · ${card.cost} crew</strong>
+        <p>${card.text}</p><small>Fit this rare card at a dock in Captain’s deck → Orders.</small>`:
+        '<strong>+20 silver · Both rare cards known</strong>'}
+    </div>`:''}`;
+}
+
 function reply(s,m) {
   const v=s.signals[m.id];
-  const use=v.choice==='guide'?(v.site?'Guide used · '+portName(v.site.split('.')[0]):'Guide aboard'):
-    v.choice==='watch'?(v.used?'Watch served':'Next fight · +1 crew and +4 guard'):null;
+  const use=benefit(s,m);
   const prize=v.prize==='silver'?'+20 silver':INDEX[v.prize]?.name;
   return `<div class="signal-record"><strong>${m.name}</strong>
     <p>${m.ends[v.choice]}</p>${use?'<small>'+use+'</small>':''}
     ${prize?'<small>Three signals · '+prize+'</small>':''}</div>`;
 }
 
-export function signalPage(game,menu,buttons,result,steer) {
+export function signalPage(game,menu,buttons,result,steer,region) {
   const {world:w,ship:s}=game;
   const close=hails(w,s);
   const done=result && s.signals?.[result] && SIGNAL_LIST.find(m=>m.id===result);
@@ -46,7 +75,7 @@ export function signalPage(game,menu,buttons,result,steer) {
   const away=!s.shore || moored(game);
   const dist=m=>hexDistance(s.at,m.at);
   const marks=w.chart.marks.filter(m=>m.type==='signal' && m.sea<=s.chains);
-  const hereSea=close[0]?.sea??(done?done.sea:s.shore?regionOf(s.shore):Math.min(5,s.chains));
+  const hereSea=region??close[0]?.sea??(done?done.sea:s.shore?regionOf(s.shore):waterAt(w,s));
   const coasts=SEAS.slice(0,s.chains+1).map((sea,i)=>{
     const count=completed(s,i);
     const rare=signalPrize(s,i);
@@ -65,10 +94,10 @@ export function signalPage(game,menu,buttons,result,steer) {
     </details>`;
   }).join('');
   return `${done?`<section class="signal-now"><small>Signal answered</small><h3>${done.name}</h3>
-      <p>${done.ends[s.signals[result].choice]}</p>
+      ${receipt(s,done)}
       <div class="fleet-grid">${steer}<button data-close>Back to map</button></div></section>`:here}
     <h3>Signals at sea</h3>
-    <p>Within ${HAIL_RANGE} nm, hail a gold light from the map or Waterline. A secure outpost reveals all three lights in its sea.</p>
+    <p>Choose Sail &amp; hail to pause by a passing light. Within ${HAIL_RANGE} nm, hail it directly from the map or Waterline. A secure outpost reveals all three lights in its sea.</p>
     ${coasts}`;
 }
 

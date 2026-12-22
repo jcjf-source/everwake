@@ -10,6 +10,7 @@ import { maxHull } from './naval.js';
 import { readiness } from './seaReadiness.js';
 
 const sentries=(s,id)=>[1,2].filter(n=>!s.sites.includes(id+'.'+n));
+const canGuide=(s,sea)=>REGIONS[sea].some(id=>!flagship(id) && sentries(s,id).length);
 const active=(s,m)=>s.bells && m.sea<=s.chains && !s.signals?.[m.id];
 export const completed=(s,sea)=>SIGNALS[sea].filter(m=>s.signals?.[m.id]).length;
 export const signalPrize=(s,sea)=>SEA_CARDS[sea].slice(6).find(card=>!s.bells.learned.includes(card.id));
@@ -26,32 +27,67 @@ export function hails(w,s) {
     .sort((a,b)=>distance(a)-distance(b));
 }
 
+// Only offer a stop on a through voyage. The regular Sail action never
+// takes it. Aim to lie two miles off the light where both hulls are clear,
+// or at the closest point if the course only brushes the outer hail range.
+export function signalStop(w,s,forecast) {
+  if(!s.bells || s.shore || !forecast.length) return null;
+  const lights=w.chart.marks.filter(m=>m.type==='signal' && active(s,m)
+    && hexDistance(s.at,m.at)>HAIL_RANGE && hexDistance(forecast.at(-1).at,m.at)>HAIL_RANGE);
+  for(const [i,step] of forecast.entries()) {
+    const m=lights.find(mark=>hexDistance(mark.at,step.at)<=HAIL_RANGE);
+    if(!m) continue;
+    let best=i;
+    for(let j=i+1;j<forecast.length && hexDistance(m.at,forecast[best].at)>2;j++) {
+      const distance=hexDistance(m.at,forecast[j].at);
+      if(distance>HAIL_RANGE) break;
+      if(distance<hexDistance(m.at,forecast[best].at)) best=j;
+    }
+    return {id:m.id,at:forecast[best].at,miles:best+1};
+  }
+  return null;
+}
+
+// Use the same capped amounts in both the offer and the transaction.
+// At a refuelled hull only the Wake reduction may still be useful.
+function salvage(s,m) {
+  const workshop=m.model==='stores';
+  const hull=workshop?Math.min(6,maxHull(s)-s.hull):0;
+  const kit=Number(workshop && s.repairs<4);
+  const cargo=workshop?0:Math.min(5+m.sea,capacity(s)-s.cargo);
+  const wake=Math.min(workshop?25:20,s.wake);
+  const hint=[hull && '+'+hull+' hull',kit && '+1 repair kit',cargo && '+'+cargo+' cargo',
+    wake && 'Wake '+s.wake+' → '+(s.wake-wake)].filter(Boolean).join(' · ');
+  return {hull,kit,cargo,wake,hint};
+}
+
 export function signalOptions(s,m) {
   const key='answer.'+m.id+'.';
   const option=(choice,label,hint,disabled=false)=>({id:key+choice,label,hint,disabled});
+  const pay=signalPay(m.sea);
   if(m.model==='skiff') {
-    const eligible=REGIONS[m.sea].some(id=>!flagship(id) && sentries(s,id).length);
+    // With no sentries left (and possibly no battles) a survivor can
+    // still be brought home. Never strand the last three-light prize.
     const waiting=!!pendingHand(s);
     return [
-      option('guide','Take a guide',eligible?'Bypass one sentry at a local beach · No oath or sentry loot':'All local sentries cleared',!eligible),
+      canGuide(s,m.sea)?option('guide','Take a guide','Bypass one sentry at a local beach · No oath or sentry loot'):
+        option('ferry','Signal the pilots','All sentries cleared · +'+pay+' silver'),
       option('watch','Staff the next watch',waiting?'A sailor already stands ready':'Next sea fight · +1 crew and +4 guard on turn one',waiting),
     ];
   }
-  const pay=signalPay(m.sea);
+  const {hint}=salvage(s,m);
   if(m.model==='stores') {
     const item=stockOrder(s,m.gear);
     const gear=item && !item.locked?item:null;
     const reward=gear?QUALITY[gear.step]+' '+gear.name:'+'+pay+' silver';
-    const full=s.hull===maxHull(s) && s.repairs===4 && !s.wake;
     return [
-      option('hush','Work quietly',full?'Hull and kits full · Already quiet':'+6 hull · +1 repair kit · −25 Wake',full),
+      option('hush','Work quietly',hint || 'Hull and kits full · Already quiet',!hint),
       option('haul','Break the seals',reward+' · Wake '+s.wake+' → '+Math.min(99,s.wake+30)),
     ];
   }
   const foe=readiness(s,{...m,type:'guard'});
-  const load=Math.min(5+m.sea,capacity(s)-s.cargo);
   return [
-    option('slip','Slip past','+'+load+' cargo · −20 Wake'+(load?'':' · Hold full'),!load && !s.wake),
+    option('slip','Slip past',hint || 'Hold full · Already quiet',!hint),
     option('fight','Fight for the passage',foe.name+' · '+foe.health+' HP · '+foe.label+' · Spoils and '+pay+' silver'),
   ];
 }
@@ -83,12 +119,14 @@ export function answerSignal(s,m,choice) {
   switch(choice) {
     case 'watch': paid='Extra hand ready for the next sea fight.';break;
     case 'guide': paid='Call the guide from an ordinary island beach in this sea.';break;
+    case 'slip':
     case 'hush': {
-      const hull=s.hull,repairs=s.repairs;
-      s.hull=Math.min(maxHull(s),s.hull+6);
-      s.repairs=Math.min(4,s.repairs+1);
-      s.wake=Math.max(0,s.wake-25);
-      paid='+'+(s.hull-hull)+' hull · +'+(s.repairs-repairs)+' kit · Wake '+s.wake+'.';
+      const {hull,kit,cargo,wake,hint}=salvage(s,m);
+      s.hull+=hull;
+      s.repairs+=kit;
+      s.cargo+=cargo;
+      s.wake-=wake;
+      paid=hint+'.';
       break;
     }
     case 'haul': {
@@ -105,13 +143,7 @@ export function answerSignal(s,m,choice) {
       paid+=' Wake '+s.wake+'.';
       break;
     }
-    case 'slip': {
-      const load=Math.min(5+m.sea,capacity(s)-s.cargo);
-      s.cargo+=load;
-      s.wake=Math.max(0,s.wake-20);
-      paid='+'+load+' cargo · Wake '+s.wake+'.';
-      break;
-    }
+    case 'ferry':
     case 'fight':
       s.bank+=signalPay(m.sea);
       paid='+'+signalPay(m.sea)+' silver.';
@@ -142,6 +174,7 @@ export function signalsFit(s) {
     if(!m || m.sea>s.chains || !isPlain(entry) || typeof entry.choice!=='string' ||
        !Object.hasOwn(m.ends,entry.choice)) return false;
     const {choice,used,site,grade,prize}=entry;
+    if(choice==='ferry' && canGuide(s,m.sea)) return false;
     if(used!==undefined && (choice!=='watch' || used!==true)) return false;
     if(choice==='watch' && !used && ++waiting>1) return false;
     if(site!==undefined) {

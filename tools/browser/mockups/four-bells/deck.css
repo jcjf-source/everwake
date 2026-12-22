@@ -897,3 +897,10 @@ dialog::backdrop{background:#0a0611b9;backdrop-filter:blur(4px)}
 .portrait.tuned.hull{--foil:#ffc070;--crest:#ffe3a9}
 .portrait.tuned .badge{background:#5c2c15;color:#ffe3a9}
 #hand.tight .held:not(:is(.inspect,:focus-visible)) .tuned .badge{right:auto;left:33%;font-size:7.5cqw}
+
+/* The ring follows the actual card in the first Gull Rock hand. */
+#game[data-phase=plot]:not(.tracing) #rack[data-mode=""] .suggested:not(.in-flight) > .portrait {
+  outline: 2px solid #a8fce6;
+  outline-offset: 1px;
+  box-shadow: 0 0 14px #33cfb78a;
+}

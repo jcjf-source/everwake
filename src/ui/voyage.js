@@ -106,8 +106,8 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     trial(){dialog.close();setTimeout(()=>openVoyage(world,storage,sfx,ambience),0);},
   },show);
   function deck(tune=false) {
-    crewOrders(dialog,options,(dawn,sever)=>{
-      if(dawn || sever || !s.shore) panel.reset(dawn,sever);
+    crewOrders(dialog,options,(dawn,sever,signal)=>{
+      if(dawn || sever || !s.shore) panel.reset(dawn,sever,signal);
       show();
       get('[data-crew-deck]')?.focus({preventScroll:true});
     },tune);

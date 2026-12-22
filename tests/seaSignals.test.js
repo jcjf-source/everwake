@@ -5,6 +5,7 @@ import { createTurnSystem } from '../src/core/game.js';
 import { serializeGame, restoreGame } from '../src/systems/persistence.js';
 import { fleetOrders, siteOrders } from '../src/systems/fleet.js';
 import { fleetFits } from '../src/systems/fleetSave.js';
+import { REGIONS } from '../src/data/archipelago.js';
 import { capacity } from '../src/data/shipyard.js';
 import { stockOrder } from '../src/bells/armoury.js';
 import { HAIL_RANGE, pendingHand } from '../src/data/seaSignals.js';
@@ -16,7 +17,7 @@ import { resume } from '../src/bells/encounter.js';
 import { crewFor } from '../src/bells/crossing.js';
 import { example } from '../src/bells/example.js';
 import { SEA_CARDS } from '../src/bells/seaCards.js';
-import { actions, plan } from '../src/ui/sailing.js';
+import { actions, plan, tap } from '../src/ui/sailing.js';
 import { guidePage, signalPage } from '../src/ui/signals.js';
 import { seaLog } from '../src/ui/seaLog.js';
 import { sightings } from '../src/render/seaSights.js';
@@ -91,11 +92,18 @@ test('a passing hail preserves a live course and only spends the extra hand afte
   const to=mooring(w,'gulls');
   const route=plan(g,to);
   assert.deepEqual(route.intercept,to);
+  assert.equal(route.signal.id,boat.id);
+  assert.deepEqual(route.path[route.signal.miles-1],route.signal.at);
+  assert.equal(hexDistance(boat.at,route.signal.at),2);
+  assert.ok(actions(g,route,false).some(a=>a.id==='sail-hail'));
+  assert.equal(plan(g,boat.at).signal,null);
+  assert.deepEqual(plan(g,to,[g.ship.at,...route.path]).signal.at,route.signal.at);
   answer(g,boat,'watch',false);
   let helped=false;
   for(const at of route.path) {
     act(g,'sailStep',{to:at,destination:to});
     if(!helped && hails(w,g.ship).includes(boat)) {
+      assert.equal(tap(g,boat.at,null,to).kind,'hail');
       assert.ok(actions(g,null,true).some(a=>a.id==='signals'));
       assert.ok(sightings(g).some(m=>m.id===boat.id && m.lamp && m.visible));
       answer(g,boat,'fight',false);
@@ -104,6 +112,7 @@ test('a passing hail preserves a live course and only spends the extra hand afte
       answer(g,boat,'guide',false);
       g=reload(g);
       assert.ok(pendingHand(g.ship));
+      assert.equal(plan(g,to).signal,null);
       assert.deepEqual(g.ship.course,to);
       assert.ok(!sightings(g).some(m=>m.id===boat.id));
       helped=true;
@@ -168,6 +177,30 @@ test('a guide bypasses one chosen sentry on one local beach, costing its loot an
   assert.ok(reload(g).ship.sites.includes('gulls.2'));
 });
 
+test('a last survivor still has a home after all local sentries and sea fights are gone',()=>{
+  const g=cast(),s=g.ship;
+  place(g,boat);
+  answer(g,boat,'ferry',false);
+  assert.equal(signalsFit({...s,signals:{[boat.id]:{choice:'ferry'}}}),false);
+  for(const id of REGIONS[0].slice(0,-1)) {
+    s.visits.push(id);
+    s.taken.push(id);
+    s.sites.push(id+'.1',id+'.2',id+'.3');
+  }
+  assert.ok(charted(g,gate));
+  place(g,gate);
+  answer(g,gate,'slip');
+  place(g,raft);
+  answer(g,raft,'haul');
+  place(g,boat);
+  answer(g,boat,'guide',false);
+  const before=s.bank;
+  answer(g,boat,'ferry');
+  assert.equal(s.bank,before+12);
+  assert.equal(reload(g).ship.signals[boat.id].prize,'keelTurn');
+  assert.match(signalPage(g,[],()=>'',boat.id,''),/Keel turn learned/);
+});
+
 test('a workshop either salvages a real mount within the quality cap or patches a ship quietly',()=>{
   for(const level of [undefined,0,1]) {
     const g=cast();
@@ -192,7 +225,10 @@ test('a workshop either salvages a real mount within the quality cap or patches 
   s.hull-=2;
   s.repairs=2;
   s.wake=19;
+  const offer=fleetOrders(g).find(o=>o.id.endsWith('.hush'));
+  assert.equal(offer.hint,'+2 hull · +1 repair kit · Wake 19 → 0');
   answer(g,raft,'hush');
+  assert.ok(s.note.includes(offer.hint));
   assert.deepEqual([s.hull,s.repairs,s.wake],[max,3,0]);
   assert.ok(!availableMarks(w,reload(g).ship).includes(raft));
 });
@@ -220,6 +256,7 @@ test('false lights support a real resumable duel, reward only on claim and survi
   answer(quit,gate,'slip',false);
   quit.ship.cargo--;
   quit.ship.wake=32;
+  assert.equal(fleetOrders(quit).find(o=>o.id.endsWith('.slip')).hint,'+1 cargo · Wake 32 → 12');
   answer(quit,gate,'slip');
   assert.equal(quit.ship.cargo,capacity(quit.ship));
   assert.equal(quit.ship.wake,12);
@@ -251,7 +288,11 @@ test('complete the three in any order to learn a missing local rare, then silver
     assert.deepEqual(reload(g).ship.bells.learned,rares.slice(0,count+1));
     assert.equal(s.bank,bank+(count===rares.length?20:0));
     assert.equal(availableMarks(w,s).filter(m=>m.type==='signal').length,0);
-    assert.match(signalPage(g,[],()=>'',boat.id,''),/Three signals/);
+    const result=signalPage(g,[],()=>'',boat.id,'');
+    assert.match(result,/Three signals/);
+    assert.match(result,/3\/3 signals/);
+    assert.match(result,count===2?/Both rare cards known/:/learned · [0-9] crew/);
+    assert.doesNotMatch(result,/undefined|\{power\}|\{heal\}/);
     delete s.signals[boat.id].prize;
     assert.equal(signalsFit(s),false);
   }

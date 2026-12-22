@@ -8,7 +8,7 @@ import { capacity, hullOf, knots } from '../data/shipyard.js';
 import { destination as convoyPort } from '../data/convoys.js';
 import { flagship, regionOf, REGIONS } from '../data/archipelago.js';
 import { canDock, fleetOrders, markName, progressIn } from '../systems/fleet.js';
-import { hails } from '../systems/seaSignals.js';
+import { hails, signalStop } from '../systems/seaSignals.js';
 import { coastRoutes } from '../systems/firstChain.js';
 import { FOES, maxHull } from '../systems/naval.js';
 export { maxHull };
@@ -67,13 +67,14 @@ export function plan(game,to,route=null) {
     light && (light.beacon===name?'Beacon shelter':light.beacon+' light'),
     forecast.some(step=>step.storm)?'Squall':null].filter(Boolean).join(' · ');
   return {destination,path:path.slice(1),name,detail,intercept:danger?at:null,
-    warning,lookout,arrival,stopIn:forecast.length,stormIn:forecast.findIndex(step=>step.storm)+1};
+    warning,lookout,arrival,signal:signalStop(w,s,forecast),stopIn:forecast.length,stormIn:forecast.findIndex(step=>step.storm)+1};
 }
 
 export function tap(game,h,preview,travelling,inspect=false) {
   const {ship:s,world:w}=game;
   if (!canSteer(s)) return {kind:'orders'};
   if (!h) return {kind:travelling?'stop':'clear'};
+  if(!inspect && hails(w,s).some(m=>same(m.at,h))) return {kind:'hail'};
   // The tidal fringe can be waded through on foot and sailed through by boat.
   const island=w.tileAt(h)?.island && w.islandAt(h);
   const to=island?.landing.water ?? h;
@@ -140,6 +141,7 @@ export function actions(game,preview,travelling) {
     add('lookout','Scout',foe.over?'Outmatched':foe.health+' HP','contact');
   }
   if (preview) add('waterline','Waterline','','waterline');
+  if (preview?.signal && !signal) add('sail-hail','Sail & hail',preview.signal.miles+' nm','sail-hail');
   const menu=fleetOrders(game).filter(o=>!o.disabled);
   const nearby=menu.filter(o=>o.id==='defend' || o.id==='recover' || o.id.startsWith('mark.') || o.id==='land');
   for (const o of nearby.slice(0,2)) {

@@ -116,6 +116,7 @@
   #reach-passage h2 { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 }
 
+#app[data-at-sea] .hud-button--sail-hail,
 #app[data-at-sea] .hud-button--signal, #reach-passage [data-hail] {
   color:#fff0bf; border-color:#ffc473; background:linear-gradient(#68371e,#35232a);
 }

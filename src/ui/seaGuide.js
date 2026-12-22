@@ -22,7 +22,7 @@ export function guidePages(s,fleet) {
       part('Set a course','Tap nearby water to move. Tap farther water, an island or the compass to plot, then tap again to sail. Under way, tap water to steer or the ship to stop. Chart reaches distant ports.')+
       part('At the waterline','Open Waterline and select Steer. Tap the sea, a visible tower or the dial to plot. Choose Sail. Once moving, each new heading takes effect straight away. Stop sailing keeps the course.')+
       part('Read the dial','North is up. The rim spans 12 miles from the ship. Red triangles mark threats, pale diamonds mark supplies or dives, and green dots mark berths. Tap the centre to stop. Tap it again to clear.')+
-      (s.bells?part('Gold lights','Hail within 4 nm to hear an offer. Pass without stopping and find it again under Log → Signals. A secure dock charts all lights in its sea. Answer three to learn a rare local card or receive silver. A guide can bypass one ordinary sentry at a beach in that sea before an oath. An extra hand is spent after one fight, even in retreat.'):'')+
+      (s.bells?part('Gold lights','On a plotted course choose Sail &amp; hail to pause by a light and keep your destination. Sail goes straight through. Hail within 4 nm or return later under Log → Signals. A secure dock charts all lights in its sea. Answer three to learn a rare local card or receive silver. A guide can bypass one ordinary sentry at a beach in that sea before an oath. An extra hand is spent after one fight, even in retreat.'):'')+
       part('Slip the nets','Red rings show patrol reach. Run quiet to shrink them and shed Wake. Red stops on the course warn of interceptions. A blockade still guards its berth.')+
       SEA_RULES.map((r,i)=>part(SEAS[i].name+' · '+r.name,s.bells?crossingAdvice(i,s.quiet?'quiet':'full'):r.tactic+' '+r.approach)).join(''));
   } else {
@@ -104,7 +104,7 @@ export function guideStart(s,page) {
   if(['island','launch','crew','banners','hone','cut'].includes(page)) return 'shore';
   if(['systems','stations','ships','locker','prizes'].includes(page)) return 'yard';
   if(['pilots','escorts','prows'].includes(page)) return 'pilots';
-  if(['deck','ports','view'].includes(page) && !s.shore) return 'helm';
+  if(page==='signals' || ['deck','ports','view'].includes(page) && !s.shore) return 'helm';
   return 'voyage';
 }
 

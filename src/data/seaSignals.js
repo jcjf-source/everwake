@@ -1,7 +1,8 @@
 // Three sightings along real passages in each sea. The skiff brings
 // a survivor, the pontoon holds cargo and the gate conceals a rival.
 // Story fragments can be found in any order, even after the chain falls.
-const skiff=(a,b,name,line,guide,watch)=>({a,b,name,line,model:'skiff',ends:{guide,watch}});
+const skiff=(a,b,name,line,guide,watch)=>({a,b,name,line,model:'skiff',
+  ends:{guide,watch,ferry:'A pilot boat comes out to take the survivor ashore. A purse lands on your deck.'}});
 const stores=(a,b,name,line,gear,hush,haul)=>({a,b,name,line,gear,model:'stores',ends:{hush,haul}});
 const gate=(a,b,name,line,kind,slip,fight)=>({a,b,name,line,kind,model:'gate',ends:{slip,fight}});
 

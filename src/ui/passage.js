@@ -107,8 +107,10 @@ export function createPassage(options) {
     const left=travel.active?travel.remaining.length:course?.path.length??0;
     const info=passageText(g,course,left);
     const signal=hails(g.world,s)[0];
-    get('hail').hidden=!signal;
+    const stop=!travel.active && course?.signal;
+    get('hail').hidden=!signal && !stop;
     if(signal) get('hail').textContent='Hail · '+signal.name;
+    else if(stop) get('hail').textContent='Sail & hail · Light in '+stop.miles+' nm';
     const harbour=shipHere(g.world,s);
     const local=!course && !travel.active && localOrder(g);
     const atMark=local && local.id!=='land';
@@ -174,7 +176,11 @@ export function createPassage(options) {
     if(!e.repeat) setCourse(rose.aim(...d));
   });
   get('map').addEventListener('click',close);
-  get('hail').addEventListener('click',()=>{close();choose('signals');});
+  get('hail').addEventListener('click',()=>{
+    const {world,ship}=current();
+    if(hails(world,ship).length) choose('signals');
+    else if(!travel.active && ui.preview?.signal) choose('sail-hail');
+  });
   hide.addEventListener('click',()=>scenery(true));
   restore.addEventListener('click',()=>scenery(false));
   go.addEventListener('click',()=>{
@@ -192,5 +198,5 @@ export function createPassage(options) {
   });
   dialog.addEventListener('close',()=>{if(!dialog.open && view) close();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden) refresh();});
-  return {open,refresh};
+  return {open,refresh,close(){if(dialog.open) close();}};
 }

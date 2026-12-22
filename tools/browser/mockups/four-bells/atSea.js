@@ -8,6 +8,7 @@ import { fittingText, TECHNIQUES } from '../../../../src/bells/shipFit.js';
 import { phaseOf, threshold } from '../../../../src/bells/rivals.js';
 import { availableDeed, DEEDS, known } from '../../../../src/bells/rewards.js';
 import { RARITY } from '../../../../src/bells/patterns.js';
+import { firstPass } from '../../../../src/bells/firstPass.js';
 import { BELLS } from '../../../../src/bells/cards.js';
 import { get } from './hud.js';
 import { art } from './art.js';
@@ -42,6 +43,16 @@ export function atSea(port,{open,close}) {
   function back() { get('done').onclick=close; }
   const returnButton='<button id="done" class="primary">Back aboard</button>';
   function status(p,over) {
+    const rack=get('rack');
+    rack.querySelector('.suggested')?.classList.remove('suggested');
+    const guide=!over && !rack.dataset.mode && firstPass(ship,p);
+    if(guide) {
+      const hint=get('hint');
+      hint.textContent=hint.title=guide.line;
+      get('reader').textContent=guide.line+' Deal '+p.dealt+', take '+p.taken+', Wake '+p.next.wake;
+      const key=guide.card?'card':'ship';
+      if(guide[key]) rack.querySelector('[data-'+key+'="'+guide[key]+'"]')?.classList.add('suggested');
+    }
     get('again').hidden=p.next.outcome!=='lost';
     get('dock').classList.remove('vacant');
     get('upgrades').hidden=!mods.length;

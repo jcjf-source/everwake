@@ -1,3 +1,4 @@
+import { SEAS } from '../data/archipelago.js';
 import { BANNERS } from '../data/banners.js';
 
 /** Painted silhouettes in local coordinates. Waterline is y=0, beam is 300. */
@@ -353,6 +354,76 @@ export function wreckArt(c,t) {
     c.fillRect(-59+i*12,-17,4,4);
   }
   wash(c,t,0);
+}
+
+// Painted parley for the canvas waterline. The beacon, the dark water
+// between the posts and the survivor's raised hand survive at phone size.
+export function signalArt(c,t,{model,sea}) {
+  const flag=SEAS[sea].colour;
+  const wood=fade(c,-39,4,'#a94628','#301326');
+  const steel=fade(c,-167,0,'#627884','#182336');
+  const x=model==='gate'?0:model==='stores'?69:-60;
+  const y=model==='gate'?-117:model==='stores'?-105:-136;
+  if(model==='gate') {
+    for(const side of [-1,1]) {
+      c.save();
+      c.scale(side,1);
+      paint(c,'M39 1L53 -140L60 -172L75 -2Z',steel,ink,4);
+      paint(c,'M47 -86L51 -128L69 -125L93 -77L78 -83L83 -60L62 -85Z','#902a36',ink,2);
+      paint(c,'M60 -171L69 -144H51Z',flag,brass);
+      paint(c,'M42 -17L75 -19M44 -31L74 -32M49 -130L66 -131',null,brass,5);
+      dot(c,54,-52,13,ink);dot(c,54,-52,10,brass);dot(c,54,-52,8,'#201b26');
+      paint(c,'M54 -70Q18 -28 -3 -33M58 -141L0 -139',null,ink,6);
+      paint(c,'M54 -69Q18 -27 -3 -32M58 -142L0 -140',null,brass,1.3);
+      c.restore();
+    }
+  } else {
+    c.save();
+    c.translate(x,y);
+    paint(c,'M0 0V130',null,ink,6);
+    paint(c,'M-2 0V105',null,brass,1.4);
+    c.scale(-Math.sign(x),1);
+    c.rotate(.05*sin(3*t));
+    paint(c,'M3 17Q24 10 58 25L43 32L52 43Q29 31 3 39Z',flag,ink,2);
+    c.restore();
+    if(model==='stores') {
+      paint(c,'M-108 -17L97 -20L91 -1L-97 1Z',wood,ink,4);
+      for(const [a,b] of [[-91,-69],[-36,-85],[14,-59]]) {
+        c.save();c.translate(a,b);
+        paint(c,'M0 0H57V51H0Z',wood,ink,3);
+        paint(c,'M4 5L52 46M4 45L52 5M1 2H56',null,brass,3);
+        paint(c,'M9 1V51M49 0V51',null,ink,5);
+        dot(c,28,24,5,bone);
+        c.restore();
+      }
+      paint(c,'M-116 -7H108',null,brass,4);
+    } else {
+      paint(c,'M-95 -26L-60 -109L80 -24',null,ink,2);
+      paint(c,'M-6 -12L3 -52L-9 -84L-4 -89L14 -62Q35 -73 44 -45L52 -14Z',flag,ink,3);
+      dot(c,-6,-88,6,brass);dot(c,23,-76,13,ink);dot(c,20,-74,9,'#c87945');
+      paint(c,'M5 -78Q16 -104 38 -86L40 -76Z','#953626',ink,2);
+      paint(c,'M8 -78L40 -77M48 -47L12 -42',null,brass,4);
+      paint(c,'M-109 -42Q0 -17 100 -47Q95 -9 58 1L-62 1Q-89 -9 -109 -42Z',wood,ink,3);
+      paint(c,'M-107 -42Q0 -16 98 -47M-85 -21Q-6 -3 84 -24M34 -42L-100 5',null,brass,4);
+      paint(c,'M-81 -1L-112 9',null,'#633832',9);
+    }
+  }
+  c.save();c.translate(x,y);
+  const r=58+5*sin(t*4);
+  const light=c.createRadialGradient(0,0,3,0,0,r);
+  light.addColorStop(0,'#ffeb7c');light.addColorStop(.32,'#ff8d2694');light.addColorStop(1,'#ff4a1800');
+  dot(c,0,0,r,light);
+  paint(c,'M-13 -11L0 -22L13 -11Z M-11 12H11L7 17H-7Z',brass,ink,2);
+  paint(c,'M-9 -11H9L8 11H-8Z',bone,'#f88428',2);
+  c.restore();
+  wash(c,t,0);
+  c.save();c.translate(x,4);
+  c.fillStyle='#ffcb62';
+  for(let j=0;j<11;j++) {
+    c.globalAlpha=.65-j*.055;
+    c.fillRect(-11+6*sin(j*2+t*2),j*3.1,18+8*cos(j+t),1.8);
+  }
+  c.restore();
 }
 
 export function cliffs(c,w,y,t,storm,offshore,region=0,inshore) {

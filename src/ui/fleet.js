@@ -188,7 +188,7 @@ export function fleetPanel(dialog,options,show) {
             <strong>${p.name}</strong><span>${fittingText(s,p.id)}</span><b>Choose fitting</b></button>`).join('')}
             ${buttons(matching('claim').filter(o=>o.id.endsWith('.silver')))}</div>`;
       }
-      case 'signals': return signalPage(game,menu,buttons,answer,courseButton());
+      case 'signals': return signalPage(game,menu,buttons,answer,courseButton(),tale);
       case 'island': return islandPage(game,sites,guard,menu,buttons,!!get('.shore-tactics[open]'));
       case 'lookout': return lookoutPage(s,book,atYard(game),back,way()?.arrival);
       case 'ports': return targets();
@@ -458,6 +458,7 @@ export function fleetPanel(dialog,options,show) {
     if (!run(id,dest)) return true;
     if(id.startsWith('answer.')) {
       answer=id.split('.')[1];
+      tale=undefined;
       if(dest) route=seaPath(w,s,dest);
       pages.scrollTop=0;
     }
@@ -505,9 +506,10 @@ export function fleetPanel(dialog,options,show) {
     if (id==='launch' || id.startsWith('party.')) get('.launch-heading button, .shore-tactics summary')?.focus();
     return true;
   }
-  return {render,click,close(){closeDawn?.();map.close();},reset(firstLight=false,sever=false){
+  return {render,click,close(){closeDawn?.();map.close();},reset(firstLight=false,sever=false,signal=null){
     pages.scrollTop=0;
-    mode=firstLight?'dawn':sever?'sever':s.shore?'deck':'view';
+    answer=signal;
+    mode=signal?'signals':firstLight?'dawn':sever?'sever':s.shore?'deck':'view';
     if(s.shore) {dest=route=null;map.centre();}
     else if (dest) route=seaPath(w,s,dest);
   }};

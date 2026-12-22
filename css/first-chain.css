@@ -59,3 +59,16 @@
 .signal-guide > strong { color: #a9e3de; }
 #voyage .signal-guide .fleet-grid [data-order] { background: #194144; border-color: #77b8b1; }
 @media (max-width:500px) { .signal-now { padding:.72em; } }
+
+.signal-now > b { display: block; margin: .65em 0; color: #b3eedc; }
+.signal-prize {
+  margin: .75em 0; padding: .7em 1em;
+  border-left: 2px solid #e5b972; background: linear-gradient(110deg,#45312d,#201621);
+}
+.signal-prize strong { display: block; margin-top: .2em; color: #ffeebb; font-size: 1.1em; }
+.signal-prize small { color: #f4c9a9; font-size: .94em; }
+#voyage .signal-prize p { margin-block: .4em; }
+@media (orientation: portrait), (max-height: 540px) {
+  #voyage[data-page=signals] .sea-sky small { display: none; }
+  #voyage[data-page=signals] h2 { font-size: clamp(16px, 2.6vh, 23px); }
+}

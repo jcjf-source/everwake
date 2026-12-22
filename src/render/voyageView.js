@@ -8,7 +8,7 @@ import { fallingChain } from './pillarChain.js';
 import { chainAt } from '../systems/fallingChain.js';
 import { breakerAt } from '../systems/breakers.js';
 import { createSea, HORIZON, buoyancy } from './voyageSea.js';
-import { shipArt, monsterArt, wash, cliffs, wreckArt, smoke } from './voyageArt.js';
+import { shipArt, monsterArt, wash, cliffs, wreckArt, signalArt, smoke } from './voyageArt.js';
 import { drawSkiff } from './skiffStage.js';
 import { drawVisitor } from './navalStage.js';
 import { paintPortrait } from './shoreSight.js';
@@ -260,7 +260,7 @@ export function voyageView(water, art, s, world) {
         c.rotate(roll);
         const size=Math.min(w/420,h/326);
         c.scale(size,size);
-        wreckArt(c,t);
+        signalArt(c,t,sight.signal);
         c.restore();
       }
     } else if (sight?.portrait) {

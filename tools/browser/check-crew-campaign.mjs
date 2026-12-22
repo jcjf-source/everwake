@@ -1,4 +1,4 @@
-// node tools/browser/check-crew-campaign.mjs [--flat] [--webgl1] [--shots] [--late] [--convoy]
+// node tools/browser/check-crew-campaign.mjs [--flat] [--webgl1] [--shots] [--late] [--convoy] [--first-voyage]
 // The browser performs each action. The simulation only chooses cards and
 // independently predicts what the normal campaign save should contain.
 import assert from 'node:assert/strict';
@@ -276,6 +276,136 @@ async function land() {
   console.log('Walked to the sentry, played the land deck, sailed home and banked cargo.');
 }
 
+// Exercise the public controls of the private preview. Never insert a
+// fixture, issue a fleet command directly or give the ship extra silver.
+async function firstVoyage() {
+  await open();
+  assert.equal((await ship()).hullId,0);
+  await shot('first-dock');
+  await click('[data-landfall=gulls]');
+  await clear();
+  const start=await ship();
+  assert.equal(start.miles,0);
+  assert.ok(start.course);
+  await click('.hud-button--sail-hail');
+  await wait("!!document.querySelector('.hud-button--stop-sail')");
+  await click('.hud-button--stop-sail');
+  assert.deepEqual((await ship()).course,start.course);
+  await click('.hud-button--waterline');
+  await wait("!!document.querySelector('#reach-passage[open] [data-hail]:not([hidden])')");
+  await click('#reach-passage [data-hail]');
+  await wait("!!document.querySelector('#voyage[open] [data-order^=answer]')");
+  const stopped=await ship();
+  assert.deepEqual(stopped.course,start.course);
+  assert.ok(stopped.miles>4 && stopped.miles<15);
+  await click('#voyage header [data-close]');
+  await clear();
+  await wait("!!document.querySelector('.hud-button--signal')");
+  await click('.hud-button--signal');
+  await wait("!!document.querySelector('#voyage[open] [data-order^=answer]')");
+  await shot('ferryman');
+  await screen(2);
+  await shot('ferryman-touch');
+  await click('[data-order="answer.flare-0-0.guide"]');
+  const hailed=await ship();
+  assert.equal(hailed.signals['flare-0-0'].choice,'guide');
+  assert.deepEqual(hailed.course,start.course);
+  await reload();
+  await wait("!!document.querySelector('.hud-button--sail-route') && !document.querySelector('dialog[open]')");
+  await s.settleDialog('#start-dialog');
+  await click('.hud-button--sail-route');
+  await ready('#loading[hidden]');
+  assert.equal((await ship()).quarry,'gulls');
+  const opening=await ship();
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:20,y:220});
+  await ready('[data-ship=left].suggested');
+  await shot('first-hand');
+  await tap('[data-ship=left]');
+  await ready('#hand .suggested');
+  await shot('first-angle');
+  await tap('#hand .suggested');
+  assert.match(await ev(at('#hint')+'.textContent'),/Preview/);
+  assert.deepEqual((await ship()).battle,opening.battle);
+  await tap('#clear');
+  const award=await win();
+  await tap('[data-prize="'+award.options[0]+'"]');
+  await clear();
+  await wait("!!document.querySelector('.hud-button--land')");
+  await click('.hud-button--land');
+  await open();
+  await shot('guide-offer');
+  await click('[data-order="guide.gulls.1"]');
+  assert.equal((await ship()).signals['flare-0-0'].site,'gulls.1');
+  console.log('Hailed under sail, resumed the course, broke the blockade and called the guide ashore.');
+
+  await screen(0);
+  for(const n of [2,3]) {
+    if(await ev('!!document.querySelector(\'[data-walk="'+n+'"]:enabled\')')) await click('[data-walk="'+n+'"]');
+    const site='[data-order="site.'+n+'"]:enabled';
+    await wait("!!document.querySelector('#voyage[open] "+site+"')");
+    await click(site);
+    await wait("!!document.querySelector('#battle-dialog[open] [data-kind=endTurn]')");
+    assert.equal((await ship()).raid,'gulls.'+n);
+    await shot('first-shore-'+n);
+    await winShore(s,{data:async()=>({ship:await ship()}),wait,shot,click,site:'gulls.'+n});
+    await open();
+  }
+  await shot('first-keeper');
+  await click('[data-walk="dock"]');
+  await wait("!!document.querySelector('#voyage[open] [data-crew-deck=tune]')");
+  await shot('first-reward');
+  await screen(2);
+  await click('[data-crew-deck=tune]');
+  await ready('.tune-panel');
+  await tap('[data-tune=bullseye]');
+  await shot('first-tune');
+  await tap('#backToShip');
+  assert.ok(await ev(at('#openingList')+'.textContent.includes("Deadeye")'));
+  await tap('#useDeck');
+  await wait("!document.querySelector('#crew-orders')");
+  const tuned=await ship();
+  assert.equal(tuned.bells.builds[0].tuned,'bullseye');
+  assert.equal(tuned.cargo,0);
+  await reload();
+  await open();
+  await click('[data-crew-deck]');
+  await ready('#tuneHull');
+  await tap('#tuneHull');
+  assert.equal(await ev(at('[data-tune=bullseye]')+'.getAttribute("aria-pressed")'),'true');
+  await tap('[data-tune=veilTurn]');
+  await tap('#exitLibrary');
+  await wait("!document.querySelector('#crew-orders')");
+  assert.deepEqual((await ship()).bells,tuned.bells);
+  await click('#voyage [data-tab=log]');
+  await shot('first-log');
+  await click('#voyage [data-tab=signals]');
+  await shot('first-charted');
+  await click('[data-signal-course="flare-0-1"]');
+  await clear();
+  assert.ok((await ship()).course);
+  await click('.hud-button--sail-route');
+  await wait("!!document.querySelector('.hud-button--signal') && !document.querySelector('.hud-button--stop-sail')");
+  await click('.hud-button--signal');
+  await wait("!!document.querySelector('#voyage[open] [data-order^=answer]')");
+  await shot('first-workshop');
+  await click('[data-order="answer.flare-0-1.haul"]');
+  assert.equal((await ship()).bells.levels.locker,0);
+  const save=parseSave(await ev("sessionStorage.getItem('everwake.save')"));
+  assert.ok(save.ok,save.error);
+  assert.equal(save.game.ship.bells.builds[0].tuned,'bullseye');
+  console.log('Cleared Gull Rock with the land deck, tuned Deadeye, cancelled a change and found a workshop.');
+  await click('#voyage [data-tab=ports]');
+  await click('[data-dest=tide]');
+  await click('#voyage [data-sail]');
+  await ready('#loading[hidden]');
+  await ready('[data-card=bullseye] .tuned');
+  assert.equal(resume(await ship()).state.fit.tuned,'bullseye');
+  assert.equal(await ev(at('.suggested')),null);
+  await shot('first-upgrade');
+  await play();
+  console.log('The next battle dealt the tuned card, and its first turn matched the forecast.');
+}
+
 async function sample(name) {
   const save=readFileSync('shots/bells/'+name+'.json','utf8');
   await ev("sessionStorage.setItem('everwake.save',"+JSON.stringify(save)+")");
@@ -395,6 +525,7 @@ try {
   await screen(0);
   await reload();
   if(late) await checkLate();
+  else if(process.argv.includes('--first-voyage')) await firstVoyage();
   else {
     await yard();
     await intercept();

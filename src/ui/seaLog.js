@@ -75,7 +75,7 @@ export function seaLog(game) {
             if (!target) return '<p class="log-line">'+name+' · '+count+'/'+total+'</p>';
             return lead(target.id,name+' '+count+'/'+total+' · '+(type==='hunt'?FOES[target.kind].name:portName(target.port)),target.at);
           }).join('')}
-          ${s.bells?'<button data-tab="signals">Signals · '+done.filter(m=>m.type==='signal').length+'/3</button>':''}
+          ${s.bells?'<button data-tab="signals" data-tale="'+i+'">Signals · '+done.filter(m=>m.type==='signal').length+'/3</button>':''}
           ${pending.filter(m=>m.type==='legend').map(m=>lead(m.id,LEGENDS[i].target,m.at)).join('')}
         </div></details>`;
     }).join('')}

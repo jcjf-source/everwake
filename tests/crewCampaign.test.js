@@ -28,7 +28,8 @@ import { rivalFor, salvoAt } from '../src/bells/rivals.js';
 import { pursuit, threat } from '../src/bells/navigation.js';
 import { sequence, frameAt, sounds } from '../tools/browser/mockups/four-bells/playback.js';
 import { landing } from '../tools/browser/mockups/four-bells/courseGuide.js';
-import { plot } from '../src/bells/battle.js';
+import { firstPass } from '../src/bells/firstPass.js';
+import { plot, suggest } from '../src/bells/battle.js';
 
 const harbour=startAtHarbour('everwake'),snapshot=serializeGame(harbour);
 const turns=createTurnSystem();
@@ -313,6 +314,38 @@ test('The three Admiral deeds require both the named foe and the stated approach
     assert.deepEqual(awards({}),[deeds[i].id]);
     assert.deepEqual(awards({campaign:true,rival:{kind:'eel'}}),[]);
     assert.deepEqual(awards({campaign:true,rival:{kind:'admiral'}}),[deeds[i].id]);
+  }
+});
+
+test('Gull Rock teaches the actual first turn with either starter, without spending a card or charge',()=>{
+  for(const hullId of [0,1]) {
+    const g=enter();
+    if(hullId) run(g,'hull.1');
+    cast(g);
+    const {state,rig}=resume(g.ship);
+    const p=plot(state,initial(),rig);
+    const before=structuredClone(g.ship);
+    const turn=firstPass(g.ship,p);
+    assert.equal(turn.ship,'left');
+    assert.match(turn.line,/Mist flask/);
+    const t=suggest(p,aboard(turn.ship));
+    t.trial.focus=t.focus;
+    assert.ok(!t.trial.danger);
+    const shot=firstPass(g.ship,t.trial);
+    assert.ok(state.deck.hand.includes(shot.card));
+    const next=suggest(t.trial,shot);
+    const hit=next.trial.events[next.index];
+    assert.equal(hit.cmd.station,hullId?'guns':'bow');
+    assert.ok(hit.dealt>0);
+    assert.ok(shot.line.includes(hit.cmd.cost+' crew · '+hit.dealt+' damage'));
+    assert.match(firstPass(g.ship,next.trial).line,/Preview/);
+    assert.equal(firstPass(g.ship,{...p,focus:1}),null);
+    assert.equal(firstPass(g.ship,{...p,reason:'No crew'}),null);
+    assert.equal(firstPass(g.ship,{...p,taken:2}),null);
+    assert.equal(firstPass({...g.ship,quarry:'tide'},p),null);
+    assert.equal(firstPass({...g.ship,season:1},p),null);
+    assert.equal(firstPass(g.ship,{...p,state:{...state,round:2}}),null);
+    assert.deepEqual(g.ship,before);
   }
 });
 
