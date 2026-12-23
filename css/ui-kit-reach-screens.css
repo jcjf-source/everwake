@@ -272,12 +272,24 @@
 /* The dialog's own shell, tabs, plaques and wells are css/ui-kit-reach-battle.css's, the same on every page.
    What only these pages have is here. */
 
+/* Nothing here is said smaller than twelve pixels. */
+#voyage[data-sailing] small { font-size: max(12px, 0.88em); }
+#voyage[data-sailing] .fleet-menu nav button { min-height: 44px; font-size: max(12.5px, 0.96em); }
+
+/* The order that sets her going is a plaque the width of the page, not a tall one the clasps are pulled along. */
+#voyage[data-sailing] .fleet-grid { grid-auto-flow: dense; }
+#voyage[data-sailing] .fleet-grid > .sail-leg { grid-column: 1 / -1; }
+@media (max-width: 900px) {
+  #voyage[data-sailing] .sea-orders { grid-auto-flow: dense; }
+  #voyage[data-sailing] .sea-orders > .sail-leg { grid-column: 1 / -1; }
+}
+
 /* The chart's tools lie on the chart. */
 #voyage[data-sailing] .chart-tools { gap: 0; border: 6px solid transparent; border-image: var(--sea-stone) / 6px round; background: var(--stone-bg-seastone); }
 #voyage[data-sailing] .chart-tools button { min-width: 44px; min-height: 44px; border: 0; border-image: none; font-family: var(--font-display); }
 #voyage[data-sailing] .chart-tools button + button { box-shadow: inset 1px 0 0 rgba(134, 185, 183, 0.24); }
 #voyage[data-sailing] .chart-tools button:is(:hover, :focus-visible):enabled { background: var(--reach-tide-tint); }
-#voyage[data-sailing] .chart-key { border: 1px solid var(--reach-tide-rim); border-radius: 2px; background: rgba(9, 20, 25, 0.92); color: var(--reach-tide-100); }
+#voyage[data-sailing] .chart-key { border: 1px solid var(--reach-tide-rim); border-radius: 2px; background: rgba(9, 20, 25, 0.92); color: var(--reach-tide-100); font-size: max(12px, 0.92em); max-width: calc(100% - 16px); }
 
 /* A sea's own name and standing, over its islands. */
 #voyage[data-sailing] .sea-title { padding-bottom: 0.2em; border-bottom: 1px solid color-mix(in srgb, currentColor 45%, transparent); font: 600 1.14em/1.3 var(--font-display); letter-spacing: 0.02em; }
@@ -292,10 +304,13 @@
 }
 #voyage .coast-head, #voyage .coast-book summary, #voyage .signal-now > small { color: var(--reach-beacon-300); }
 #voyage .coast-book > b, #voyage .signal-now > b { color: var(--reach-tide-300); }
+/* Any island may be next, so none of these is the lit one. */
+#voyage .coast-book .coast-course { padding: 0.45em 0.5em; border: 6px solid transparent; border-image: var(--sea-stone) / 6px round; background: var(--stone-bg-seastone-deep); font-weight: 500; }
+#voyage .coast-book .coast-course:is(:hover, :focus-visible):enabled { background: var(--stone-bg-seastone); }
+#voyage .coast-book .coast-course small { color: #b9d8d6; }
 #voyage .coast-book .coast-log { min-height: 44px; border: 0; border-image: none; color: var(--reach-beacon-300); }
 #voyage :is(.coast-entry, .coast-next, .signal-prize) { border-left: 3px solid var(--reach-beacon-400); background: linear-gradient(100deg, rgba(217, 93, 57, 0.15), transparent); }
 #voyage :is(.coast-entry b, .coast-next b, .signal-now h3, .signal-prize strong) { color: #f6ead2; }
-#voyage .signal-link { border-image: var(--sea-glass) / 6px round; background: var(--stone-bg-tideglass); }
 #voyage .signal-link svg { filter: none; }
 #voyage :is(.signal-link, .signal-record, .signal-prize) small { color: #b9d8d6; }
 #voyage .signal-record { border-left-color: var(--reach-tide-300); }
@@ -370,7 +385,7 @@
 /* A narrow phone: the second line of the strip starts clear of the lantern's foot, and an order is said over
    what it is for, so neither is broken in two. */
 @media (max-width: 600px) {
-  #app[data-reach] .hud-status--inventory:not(:empty) { padding-left: 1.75rem; }
+  #app[data-reach] :is(.hud-status--inventory:not(:empty), .hud-status--inventory:empty ~ .hud-status--insight) { padding-left: 1.75rem; }
   #app[data-reach] #context-actions .hud-button:is(.hud-button--cast, .hud-button--sail, [class*="hud-button--sail-"], .hud-button--land, .hud-button--waterline, .hud-button--stop-sail,
     .hud-button--contact, .hud-button--detour, .hud-button--signal, .hud-button--intercept, .hud-button--prizes, .hud-button--kit) {
     flex-direction: column;
@@ -381,8 +396,12 @@
   }
 }
 @media (max-width: 360px) {
-  #app[data-reach] #health-status { flex-basis: 7.4rem; }
-  #app[data-reach] #clock-status { font-size: 0.95rem; letter-spacing: 0; }
+  #app[data-reach] #health-status { flex-basis: 6.9rem; }
+  #app[data-reach] #clock-status { font-size: 0.875rem; letter-spacing: 0; }
+  #app[data-reach] #trail .trail__dial { width: 1.5rem; height: 1.5rem; }
+  #app[data-reach] #trail .trail__target { gap: 0.3rem; padding: 0 0.3rem 0 0.1rem; }
+  #app[data-reach] #trail .trail__clear { width: 38px; }
+  #app[data-reach] #trail strong { font-size: 0.95rem; letter-spacing: 0; }
   #app[data-at-sea] #turn-chip { font-family: var(--font-ui); letter-spacing: 0; }
   #app[data-at-sea] #wake-meter { border-width: 5px 8px; border-image-width: 7px 10px; padding-inline: 0.1rem; letter-spacing: 0; }
 }
