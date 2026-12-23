@@ -16,3 +16,17 @@ jobs:
           node-version: 20
       # No dependencies to install: the tests use node:test only.
       - run: npm test
+
+  # The site as it will be deployed (pages.yml builds and checks it the same way).
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      # The modules in one file and the stylesheets in another (tools/build-site.mjs), then opened in Chrome: a new world is begun.
+      - run: npm run build
+      - run: npm run check:site

@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Fewer files to load
+
+- GitHub Pages now serves a single game bundle, a separate map worker and one stylesheet. Each deployment starts a game in Chrome and checks the worker before publishing. Local development and unit tests still run directly from source.
+
 ### The way in, with an old save
 
 - On some tablets the new-world and recovery screens came up as an empty frame: the title moving behind them used up the graphics memory. The title now holds still while a screen is open over it.

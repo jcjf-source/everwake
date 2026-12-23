@@ -10,6 +10,8 @@
  *        npm run preview:ocean        (at sea, with a chase and a whirlpool ahead)
  *        npm run preview:islands      (at Lowtide, ready to visit The Broken Span)
  *
+ * EVERWAKE_SITE=folder serves that folder instead: a built site (build-site.mjs).
+ *
  * /tools/ lists every page under tools/ (benches, galleries, mockups): see pages.mjs.
  */
 import { createServer } from 'node:http';
@@ -20,7 +22,7 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findPages, pagesHtml } from './pages.mjs';
 
-const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const ROOT = resolve(process.env.EVERWAKE_SITE || fileURLToPath(new URL('..', import.meta.url)));
 const PREVIEW = join(ROOT, 'tools', 'previewReach.js');
 
 export const MIME_TYPES = {

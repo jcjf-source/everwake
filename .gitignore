@@ -1,4 +1,6 @@
 node_modules/
+# The built site (tools/build-site.mjs)
+/_site/
 .env
 # Screenshots from tools/browser/check-world.mjs
 shots/

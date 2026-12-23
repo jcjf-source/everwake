@@ -12,6 +12,8 @@
     "preview:ocean": "node tools/serve.mjs --reach --ocean",
     "preview:islands": "node tools/serve.mjs --reach --islands",
     "test": "node --test",
+    "build": "node tools/build-site.mjs",
+    "check:site": "node tools/browser/check-site.mjs",
     "check:browser": "node tools/browser/check-world.mjs",
     "check:loading": "node tools/browser/check-loading.mjs",
     "check:recovery": "node tools/browser/check-recovery.mjs",
@@ -68,5 +70,8 @@
   },
   "engines": {
     "node": ">=20.6"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }
