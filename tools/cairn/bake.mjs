@@ -1,4 +1,5 @@
 import { writeFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { points, shades, pieces, unit, cross, plus, cos, sin } from './clay.mjs';
 
 /**
@@ -140,7 +141,7 @@ function writeModel(path, shade) {
   header.write('JSON', 16);
   bin.writeUInt32LE(offset, 0);
   bin.write('BIN\0', 4);
-  writeFileSync(path, Buffer.concat([header, meta, bin, ...data]));
+  writeFileSync(path, gzipSync(Buffer.concat([header, meta, bin, ...data]), { level: 9 }));
   console.log(`${doc.nodes.length} parts, ${total} vertices, ${tris} triangles, ${(offset / 1e6).toFixed(2)} MB`);
 }
 

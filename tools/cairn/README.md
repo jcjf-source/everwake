@@ -1,6 +1,6 @@
 # The Cairn
 
-The game serves [the model](../../assets/sanctuary/cairn.glb) as a static asset. These scripts rebuild it with Node from the repository root.
+The game serves [the model](../../assets/sanctuary/cairn.glb.gz) as a static asset, gzipped by the builder and opened in the browser (`gunzipGlb`). To look at it in another viewer, `gunzip -k` it first. Before committing a rebuilt model, `gunzip` it and `gzip -9n` it again: the command packs it 0.4 MB smaller than Node does. These scripts rebuild it with Node from the repository root.
 
 ```sh
 node tools/cairn/build.mjs
