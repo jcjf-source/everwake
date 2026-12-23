@@ -54,7 +54,7 @@ button:focus-visible, input:focus-visible { outline-color: #b9fff4; }
 :is(#deckTools button, .movie-row button, #feet button:not(.primary), .end button:not(.primary), .options button,
   .salvage button, .prizeMode button, .pile-tabs button, .modes button, .libraryFoot button:not(.primary),
   .loadBuild button, .pages button, .roles-mast button, .compare-head button, .supplies footer button,
-  .supplyHead button, #leadChoice button, #library #replaceSlot, #equipCard, #crossings button) {
+  .supplyHead button, #leadChoice button, #equipCard, #crossings button) {
   border-style: solid;
   border-color: transparent;
   border-width: 5px 12px;
@@ -68,7 +68,7 @@ button:focus-visible, input:focus-visible { outline-color: #b9fff4; }
 :is(#deckTools button, .movie-row button, #feet button:not(.primary), .end button:not(.primary), .options button,
   .salvage button, .prizeMode button, .pile-tabs button, .modes button, .libraryFoot button:not(.primary),
   .loadBuild button, .pages button, .roles-mast button, .compare-head button, .supplies footer button,
-  .supplyHead button, #leadChoice button, #library #replaceSlot, #equipCard, #crossings button):is(:hover, :active):not(:disabled) {
+  .supplyHead button, #leadChoice button, #equipCard, #crossings button):is(:hover, :active):not(:disabled) {
   background: transparent;
   border-color: transparent;
   color: #fffaf0;
@@ -183,7 +183,7 @@ nav button:disabled { opacity: 0.5; }
   border-radius: 2px;
   color: #eaf6f4;
   background:
-    linear-gradient(90deg, transparent calc(34% - 1px), rgba(212, 236, 234, 0.5) calc(34% - 1px) 34%, transparent 34% calc(70% - 1px), rgba(212, 236, 234, 0.5) calc(70% - 1px) 70%, transparent 70%),
+    linear-gradient(90deg, transparent calc(34% - 1px), #d4ecea calc(34% - 1px) calc(34% + 1px), transparent 0 calc(70% - 1px), #d4ecea calc(70% - 1px) calc(70% + 1px), transparent 0) 0 100% / 100% 5px no-repeat,
     linear-gradient(90deg, transparent calc(var(--wake, 0) * 100%), rgba(10, 16, 19, 0.82) 0),
     linear-gradient(90deg, #22545a 0%, #3d7476 50%, #a35c37 78%, #cf5733 100%);
 }
@@ -267,6 +267,7 @@ nav button:disabled { opacity: 0.5; }
 .slot.filled .numeral { background-image: url("../assets/ui/reach/pip-beacon.webp"); color: #fff; text-shadow: 0 0 3px #4a1606, 0 0 3px #4a1606, 0 1px 2px #4a1606; }
 .slot.combo:not(.bad) .assigned strong { color: #c9f7ee; }
 .slot.active .assigned span { color: #f0dfc4; }
+.remove::after { content: ""; position: absolute; inset: -9px -4px -9px -12px; }
 .remove { background: #1b262b; border-color: #7d9396; color: var(--paper); }
 .slot.drop .bell, .pin.drop { border-color: transparent; box-shadow: 0 0 16px rgba(159, 220, 214, 0.6), inset 0 0 0 2px var(--sea); }
 .slot.peek .bell { border-style: solid; border-color: transparent; box-shadow: 0 0 12px rgba(159, 220, 214, 0.45), inset 0 0 0 1px var(--sea); }
@@ -302,7 +303,7 @@ nav button:disabled { opacity: 0.5; }
 .back > b { background: rgba(11, 17, 20, 0.94); border-color: #7d9396; color: var(--paper); }
 .empty .back { border: 5px solid transparent; background: var(--stone-bg-seastone-deep); box-shadow: var(--kr-sunk); }
 .card-lifted #rack:has(#trade:not(:disabled)) #discardPile .back > b { background: #142a2e; }
-#deckTools button { font-size: clamp(0.92rem, 1.09vw, 1.11rem); }
+#deckTools button { min-height: 38px; font-size: clamp(0.92rem, 1.09vw, 1.11rem); }
 #deckTools button [data-art] { color: var(--reach-tide-300); }
 
 /* ================================================================ 7. Panels over the battle */
@@ -410,13 +411,17 @@ dialog::backdrop { background: rgba(6, 11, 13, 0.8); backdrop-filter: none; }
   .card-orders .slot .assigned strong, .assigned strong { font-size: clamp(0.76rem, 3.1vw, 0.88rem); }
   .card-orders .slot .assigned span { font-size: 0.8rem; }
   .bell, .bell[aria-pressed="true"], .slot.filled .bell, .card-orders .filled:not(.bad) .bell { border-width: 5px; border-image-width: 5px; padding: 0; }
-  #bells { margin-top: 4px; }
+  #bells { margin-top: 3px; }
+  #console { gap: 0.28rem; padding-block: 4px calc(5px + env(safe-area-inset-bottom)); }
+  .prizes button { width: 100%; }
   .history button, .history #example:has(span + span) { width: 38px; height: 38px; min-height: 38px; padding: 0; border: 0; border-image: none; border-radius: 50%; background: var(--kr-wheel); }
 }
 @media (max-width: 379px) {
   /* The turn keeps its place; the name is still read out. */
   h1 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-  #view button, nav button, nav #dock, nav #fleet, nav #sound, .practice nav #fleet { width: 38px; }
+  #view button, nav button, nav #dock, nav #fleet, nav #sound, .practice nav #fleet { width: 38px; height: 38px; min-height: 38px; }
+  .card-orders .slot .assigned strong, .assigned strong { font-size: 0.72rem; letter-spacing: -0.02em; }
+  .bell, .bell[aria-pressed="true"], .slot.filled .bell, .card-orders .filled:not(.bad) .bell { border-width: 4px; border-image-width: 4px; }
 }
 @media (max-width: 760px) {
   .back, .empty .back { border: 0; border-image: none; background: none; box-shadow: none; }
@@ -500,4 +505,18 @@ dialog::backdrop { background: rgba(6, 11, 13, 0.8); backdrop-filter: none; }
 .compare-build:last-child { background: rgba(134, 185, 183, 0.12); border-top-color: #45585d; }
 @media (max-width: 760px) {
   .mount, .supplies article, #library .role-card { padding: 0.45rem; }
+}
+/* On its side a phone has no height to spare: the plaques go back to the older sheets' size. */
+@media (min-width: 540px) and (max-height: 535px) {
+  #deckTools button { min-height: 30px; border-width: 4px 10px; border-image-width: 5px 11px; padding: 0; }
+  #commit { min-height: 30px; border-width: 5px 13px; border-image-width: 6px 15px; }
+  #view button, nav button, nav #dock, nav #fleet { min-height: 36px; border-width: 4px 9px; border-image-width: 6px 10px; }
+  nav #sound { min-height: 38px; width: 38px; }
+  .bell, .bell[aria-pressed="true"], .slot.filled .bell, .card-orders .filled:not(.bad) .bell { border-width: 4px; border-image-width: 4px; padding-block: 0; }
+  .numeral, .slot .numeral, .slot.active .numeral, .filled .numeral { width: 1.7rem; height: 1.7rem; font-size: 0.8rem; }
+  .history button, .history #example:has(span + span) { width: 38px; height: 38px; min-height: 38px; padding: 0; border: 0; border-image: none; border-radius: 50%; background: var(--kr-wheel); }
+  .rail { padding-block: 0 1px; }
+  .ending { padding-block: 0.3rem 0.4rem; }
+  .ending::before { height: 1.7rem; margin: 0; }
+  .meter { height: 10px; margin: 2px 0; }
 }

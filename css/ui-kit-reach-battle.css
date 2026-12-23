@@ -475,3 +475,7 @@
   #voyage[data-contact] .watch-action small { margin-top: 1px; }
   #voyage[data-contact] .watch-cost { right: 1px; top: 1px; }
 }
+@media (max-width: 820px) and (orientation: portrait), (max-height: 540px) {
+  #voyage .bell-options button { border-width: 5px; border-image-width: 5px; padding: 0.3rem 0; }
+  #voyage .bell-tools button { border-width: 5px 8px; border-image-width: 6px 10px; padding: 0; }
+}
