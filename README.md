@@ -102,7 +102,7 @@ npm run perf:cairn -- --mobile  # Balanced phone viewport on the same GPU
 npm run tour -- shots        # a bot plays a few expeditions; every kind of screen it met is saved as a picture
 npm run sounds               # how loud each sound effect is (rendered off line, nothing is played)
 node tools/browser/battle-shot.mjs out.png skeleton,wolf   # a screenshot of a fight
-node tools/browser/gallery.mjs out.png                     # the 3D models
+node tools/browser/model-sheet.mjs out.png player,hound    # chosen 3D models (all of them: tools/browser/models.html)
 ```
 
 Turn on **Menu → Settings → Show map FPS** to see the map's renderer, graphics tier, submitted frames per second and 95th percentile frame interval. The browser remembers the switch. Opening the game with `?debug=fps` also enables the meter for that page. Compare the same area while dragging or walking. Idle animations intentionally run more slowly.
@@ -135,7 +135,7 @@ Every asset path is relative, so the game works under a project subpath such as 
 
 ```
 index.html            App entry point
-css/                  main.css (layout, palette, dialogs), battle.css (the battle scene), motion.css
+css/                  tokens.css (colours, sizes), main.css (layout, dialogs), then a sheet for each screen, in index.html's order
 src/main.js           Bootstrap: installs error reporting, loads modules, wires the game to the page
 src/core/             The game state and its one turn pipeline, actions, the clock, seeded randomness
 src/entities/         The player
