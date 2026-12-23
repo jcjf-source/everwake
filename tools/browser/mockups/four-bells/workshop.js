@@ -7,6 +7,12 @@ import { LOST_GEAR, gearLeads } from '../../../../src/bells/salvage.js';
 import { shipFit } from '../../../../src/bells/shipFit.js';
 import { art } from './art.js';
 
+export function deckChoice(draft) {
+  const {signature,legend,mods,lead,role,post}=draft;
+  return {...gearOf(draft),signature,legend,mods,lead,cards:baseCards(draft),tuned:draft.tuned??null,
+    ...(role?{role,post}:{})};
+}
+
 export function openWorkshop(port,library) {
   document.getElementById('game').hidden=true;
   document.body.classList.add('campaign','docked');
@@ -14,9 +20,7 @@ export function openWorkshop(port,library) {
   const deck=fittedDeck(ship);
   const setup={...setupFor(ship,Math.min(5,ship.chains),undefined,deck),mods:deck.mods};
   function save(draft,price) {
-    const {signature,legend,mods,lead,role,post}=draft;
-    return port.run('outfit',{...gearOf(draft),signature,legend,mods,lead,cards:baseCards(draft),tuned:draft.tuned??null,
-      ...(role?{role,post,price}:{})});
+    return port.run('outfit',{...deckChoice(draft),price});
   }
   library(setup,rigOf(deck),shipBook(ship),save,'gear',port);
   port.ready();

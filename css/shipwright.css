@@ -124,3 +124,10 @@
 .drydock .hull-deck { text-align:center; line-height:1.46; color:#c6d9de; font-size:.94em;
   margin:.65em 0; padding:.62em; border:1px solid #5c4651; border-radius:6px; background:#100f19ab; }
 .drydock .hull-deck b { color:#ffc889; padding-right:.34em; }
+.drydock .hull-roles { margin:.8em 0; padding:.15em .85em; border:1px solid #635058; border-radius:6px; background:#16131fa8; }
+.drydock .hull-roles summary { padding:.78em 0; color:#ffda9e; cursor:pointer; }
+.drydock .hull-roles div { display:grid; gap:.29em; border-top:1px solid #574543; padding:.68em 0; }
+.drydock .hull-roles strong { color:#ffcf88; }
+.drydock .hull-roles span { color:#f4e1cf; }
+.drydock .hull-roles small { font-size:.89em; color:#96ddda; }
+.drydock .hull-roles button { width:100%; margin-bottom:.72em; }

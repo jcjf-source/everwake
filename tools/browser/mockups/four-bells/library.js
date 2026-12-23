@@ -1,7 +1,8 @@
 import { grade, modOwned, MODS, MOUNTS, sockets, stockOrder } from '../../../../src/bells/armoury.js';
 import { roleCost } from '../../../../src/bells/progression.js';
-import { roleFor, ROLES_BY_ID } from '../../../../src/bells/roles.js';
-import { rolesPanel, withRole } from './rolesPanel.js';
+import { roleFor, ROLES_BY_ID, POSTS } from '../../../../src/bells/roles.js';
+import { rolesPanel, trialKey, withRole } from './rolesPanel.js';
+import { testDraft } from './practice.js';
 import { shop, missingGear, draftKit } from './workshop.js';
 import { HULLS, tierOf } from '../../../../src/data/hulls.js';
 import { ALL, ABOARD, INDEX, legendary, regular, signatureFor } from '../../../../src/bells/catalogue.js';
@@ -28,6 +29,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
   let berth=port?.read();
   const startGear=tab==='gear';
   let subpanel=null,pinned=null,quote=0;
+  const trials=new Map();
   if(startGear) tab='orders';
   let hull=HULLS[setup.hullId],kit;
   const signatures=new Map();
@@ -75,7 +77,9 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
         <div class="libraryFilters">
           <input id="query" type="search" aria-label="Search the card catalogue" placeholder="Find a card" maxlength="48">
           <select id="school" aria-label="Filter by playstyle">${options({any:'All styles',...SCHOOL})}</select>
-          <select id="rarity" aria-label="Filter by rarity or availability">${options({...filters,...RARITY})}</select>
+          <select id="rarity" aria-label="Filter by rarity or availability">
+            ${options(filters)}${berth?'<option id="postFilter" value="posted" hidden></option>':''}${options(RARITY)}
+          </select>
         </div>
         <div id="cardGrid" aria-label="Card catalogue"></div>
         <div class="pages">
@@ -133,6 +137,12 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
 
   function manifest() {
     const ids=baseCards(draft);
+    if(berth) {
+      const post=POSTS[draft.post];
+      get('postFilter').hidden=!post;
+      get('postFilter').textContent=post?post.name+' · −1 crew':'';
+      if(!post && get('rarity').value==='posted') get('rarity').value='orders';
+    }
     get('deckSize').textContent=sizeOf(draft)+' cards';
     quote=berth?roleCost(berth,draft):0;
     const short=berth && quote>berth.bank;
@@ -164,6 +174,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     const ready=fit(pick);
     const full=!special && ids.filter(id=>id===pick).length>=2;
     const props=[RARITY[card.rarity],SCHOOL[card.school],card.cost+' crew'];
+    if(card.staffed) props.push(POSTS[card.staffed].name+' saves 1');
     if(card.power) props.push(card.range+' m',card.half*2+'° arc');
     get('inspectCard').innerHTML=face(pick,kit);
     get('readText').textContent=card.text;
@@ -216,7 +227,8 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     const choices=pool.filter(({id})=>{
       const c=kit[id];
       if(school!=='any' && school!==c.school) return false;
-      if(rarity==='orders' && (!regular(id) || !fit(id)) ||
+      if(rarity==='posted' && (!c.staffed || !regular(id) || !fit(id)) ||
+         rarity==='orders' && (!regular(id) || !fit(id)) ||
          rarity==='ready' && !fit(id) || rarity==='aboard' && !slots.includes(id) ||
          rarity==='missing' && (known(log,id) || c.role) || RARITY[rarity] && rarity!==c.rarity) return false;
       const ship=c.rarity==='signature'?HULLS[c.hullId].name:sourceFor(c)?.name??'';
@@ -255,7 +267,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     gallery(true);
   }
   function outfit() {
-    get('outfit').innerHTML=subpanel==='roles'?rolesPanel(berth,draft,setup,pinned):
+    get('outfit').innerHTML=subpanel==='roles'?rolesPanel(berth,draft,setup,pinned,trials):
       subpanel==='tune'?tuningPanel(berth,draft):outfitPanel(draft,kit,berth);
   }
   function render() {
@@ -328,6 +340,23 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
   }
   function changeRole(b) {
     const {role,post}=b.dataset;
+    if(b.id==='postOrders') {
+      togglePanel(false);
+      filter('posted');
+      get('cardGrid').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+      message(POSTS[draft.post].name+' saves 1 crew on these orders. Choose a card and a slot to swap.');
+      return;
+    }
+    if(b.id==='trialBuild') {
+      const key=trialKey(berth,draft);
+      return testDraft(berth,draft,result=>{
+        if(result) trials.set(key,result);
+        outfit();
+        message(result?'Trial logged. Pin this build to compare it with another.':'Back in port. Your draft and silver are untouched.');
+        get('trialBuild').focus({preventScroll:true});
+        if(result) get('outfit').querySelector('.build-lines').scrollIntoView({block:'nearest'});
+      });
+    }
     if(b.id==='pinBuild') pinned=draft;
     else if(b.id==='clearPin') pinned=null;
     else if(post) draft={...draft,post};

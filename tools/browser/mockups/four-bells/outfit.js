@@ -2,6 +2,7 @@ import { grade, QUALITY, sockets, MODS } from '../../../../src/bells/armoury.js'
 import { canTune, tuningNote } from '../../../../src/bells/tuning.js';
 import { draftKit } from './workshop.js';
 import { shipFit } from '../../../../src/bells/shipFit.js';
+import { maxHull } from '../../../../src/systems/naval.js';
 import { HULLS } from '../../../../src/data/hulls.js';
 import { HULL_TRAITS, crewFor } from '../../../../src/bells/crossing.js';
 import { art } from './art.js';
@@ -35,7 +36,7 @@ function shipPicker(s,berth) {
     const other=HULLS[cycleHull(s,step).hullId].name;
     return `<button data-step="${step}" aria-label="${text} ship · ${other}" title="${other}">${glyph}</button>`;
   };
-  const state=berth?{...s,fit:shipFit(berth,s),hp:berth.hull,maxHull:berth.hull}:s;
+  const state=berth?{...s,fit:shipFit(berth,s),hp:berth.hull,maxHull:maxHull(berth)}:s;
   return `<div class="vesselArt">
     ${arrow(-1,'Previous','‹')}${portrait(ship.id)}
     <span>${berth?.hull??ship.health} hull<br>${crewFor({...state,round:1}).length} ${s.post?'free + 1 '+POSTS[s.post].name:'crew'}</span>

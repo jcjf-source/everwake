@@ -7,7 +7,7 @@ import { crewFor } from '../../../../src/bells/crossing.js';
 import { pack } from '../../../../src/bells/loadouts.js';
 import { deal, kind } from '../../../../src/bells/deck.js';
 import { shipFit } from '../../../../src/bells/shipFit.js';
-import { draftKit } from './workshop.js';
+import { draftKit, deckChoice } from './workshop.js';
 import { face } from './hand.js';
 import { art } from './art.js';
 
@@ -26,7 +26,17 @@ export function forecastBuild(ship,draft) {
   return {free,cards,saved,total:deck.cards.length};
 }
 
-function line(ship,build,label) {
+export const trialKey=(ship,build)=>JSON.stringify([deckChoice(build),ship.bells.levels]);
+
+function resultText(result) {
+  if(!result) return '';
+  const outcome=result.outcome==='won'?'Victory':result.outcome==='lost'?'Defeat':'Left early';
+  const turns=result.rounds+(result.rounds===1?' turn':' turns');
+  return `<div class="trial-result"><b>${outcome} · ${result.foe}</b> · ${turns} · Dealt ${result.dealt} · Took ${result.taken} ·
+    ${result.used} crew spent · ${result.saved} saved by post · ${result.hull} hull left · ${result.wake} Wake</div>`;
+}
+
+function line(ship,build,label,trials) {
   const {free,cards,saved,total}=forecastBuild(ship,build);
   const role=roleFor(build.hullId,build.role);
   const pair=equipment(build)[0].cards.map(c=>c.name).join(' + ');
@@ -37,6 +47,7 @@ function line(ship,build,label) {
     <div class="role-opening">${cards.map(c=>c?
       `<span class="${c.staffed?'reduced':''}" title="${c.name} · ${c.text}"><b>${c.cost}</b>${c.name}</span>`:
       '<span>At sea</span>').join('')}</div>
+    ${resultText(trials?.get(trialKey(ship,build)))}
   </div>`;
 }
 
@@ -49,7 +60,7 @@ function finances(ship,draft) {
   return `<b>${left} silver${cost?' left after saving':''}</b>${target}`;
 }
 
-export function rolesPanel(ship,draft,original,pinned) {
+export function rolesPanel(ship,draft,original,pinned,trials) {
   const h=HULLS[ship.hullId],roles=ROLES[h.id],role=roleFor(h.id,draft.role);
   const {wins,chains,veteran,available}=roleProgress(ship,roles[0]);
   const tuned=HULL_CARDS[h.id].cards.find(c=>c.id===draft.tuned);
@@ -94,9 +105,11 @@ export function rolesPanel(ship,draft,original,pinned) {
         '<p>Choose a role to see its two crew posts. Buy it once and swap back for free at any secure dock.</p>'}
     </div>
     <div class="compare-head"><h4>Opening hand <span>· Crew cost per card</span></h4>
-      <div>${pinned?'<button id="clearPin">Use saved</button>':''}<button id="pinBuild">${art('anchor')} ${pinned?'Replace pin':'Pin preview'}</button></div>
+      <div>${role?'<button id="postOrders">Cheaper orders ›</button>':''}
+      ${pinned?'<button id="clearPin">Use saved</button>':''}<button id="pinBuild">${art('anchor')} ${pinned?'Replace pin':'Pin preview'}</button>
+      <button id="trialBuild" title="Test the preview against the same enemy for free. No damage, loot or silver carries over.">${art('sail')} Free sea trial</button></div>
     </div>
-    <div class="build-lines" aria-live="polite">${line(ship,pinned??original,pinned?'Pinned':'Saved')}${line(ship,draft,'Preview')}</div>
+    <div class="build-lines" aria-live="polite">${line(ship,pinned??original,pinned?'Pinned':'Saved',trials)}${line(ship,draft,'Preview',trials)}</div>
     <p class="role-budget">${finances(ship,draft)} <span>Each role is a one-time purchase for this ship.</span></p>
   </section>`;
 }

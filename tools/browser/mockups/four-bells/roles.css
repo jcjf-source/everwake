@@ -52,6 +52,19 @@
 .compare-head h4 { margin:0; font:400 1.2rem var(--serif); }
 .compare-head h4 span { font:.87rem var(--label); color:var(--pale); }
 .compare-head button svg { width:1.08rem; height:1.08rem; }
+#library #trialBuild { border-color:var(--sea); background:#143d3a; color:var(--sea); }
+#library #trialBuild:hover { background:#21544e; }
+.trial-result { grid-column:1/-1; color:var(--pale); }
+.trial-result b { color:var(--sea); }
+#ship-trial { width:100vw; height:100dvh; max-width:none; max-height:none; border:0; padding:0; background:var(--night); }
+#ship-trial iframe { display:block; width:100%; height:100%; border:0; }
+#ship-trial>button { position:absolute; top:1rem; left:1rem; }
+.practice #fleet { color:var(--sea); border-color:#4d7976; }
+@media(max-width:580px) {
+  .compare-head>div { flex-wrap:wrap; gap:.25rem; }
+  #library .compare-head>div { display:grid; width:100%; grid-template-columns:1fr 1fr; }
+  #library .compare-head>div button:last-child:nth-child(odd) { grid-column:1 / -1; }
+}
 .build-lines { border-block:1px solid #504251; background:#0d0c165e; }
 .compare-build {
   display:grid; grid-template-columns:minmax(162px,1.55fr) minmax(140px,1.28fr) 5fr; align-items:center; gap:.55rem;

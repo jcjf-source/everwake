@@ -1,0 +1,37 @@
+import { opening } from '../../../../src/bells/encounter.js';
+import { trialShip, trialResult } from '../../../../src/bells/shipTrial.js';
+import { deckChoice } from './workshop.js';
+
+// A fresh, disposable instance of the same Four Bells renderer and rules.
+// Its port has no campaign command, prize, purchase or save methods.
+export function testDraft(berth,draft,done) {
+  const ship=trialShip(berth,deckChoice(draft));
+  if(!ship) return done(null);
+  const dialog=document.createElement('dialog');
+  const frame=document.createElement('iframe');
+  const back=document.createElement('button');
+  dialog.id='ship-trial';
+  dialog.setAttribute('aria-label','Free sea trial');
+  frame.title='Practice battle · No progress or silver at risk';
+  back.textContent='Preparing sea trial… · Back to yard';
+  dialog.append(frame,back);
+  document.body.append(dialog);
+  function close(history) {
+    if(!dialog.open) return;
+    const result=Array.isArray(history)?trialResult(history):null;
+    dialog.close();
+    dialog.remove();
+    done(result);
+  }
+  frame.orders={
+    mode:'trial',
+    read:()=>structuredClone(ship),
+    resume:()=>opening(ship),
+    ready(){back.remove();frame.focus();},
+    close,
+  };
+  frame.src=new URL('?trial',location.href);
+  back.onclick=close;
+  dialog.addEventListener('cancel',e=>{e.preventDefault();if(back.isConnected) close();});
+  dialog.showModal();
+}

@@ -31,6 +31,7 @@ else if(port) {
 } else duel(null,sceneOptions);
 
 function duel(port,scene) {
+  const trial=port?.mode==='trial';
   build();
   const trace=rehearsal(get,redraw);
   const audio=soundSwitch(get('sound'),sounds);
@@ -142,7 +143,7 @@ function duel(port,scene) {
         toast(state.deck.traded?'Already traded this turn.':'Release the kept card to trade it.');
         return;
       }
-      if(port && !port.run('trade',{card})) return toast('Trade unavailable. Resume through ship orders.');
+      if(port && !trial && !port.run('trade',{card})) return toast('Trade unavailable. Resume through ship orders.');
       const shuffled=deck.cycles>state.deck.cycles;
       state={...state,deck};
       mode='';
@@ -317,7 +318,7 @@ function duel(port,scene) {
     const pass=replay?history.at(-1):p;
     if(!pass || pass.reason || !replay && state.outcome) return;
     mode='';
-    if(port && !replay) {
+    if(port && !trial && !replay) {
       const {slots,keep}=pass.order;
       if(!port.run('play',{slots:slots.map(item=>item?.card??item?.ship??null),keep})) {
         toast('These orders are no longer available. Resume through ship orders.');
@@ -374,13 +375,13 @@ function duel(port,scene) {
     plan();
     if(p.used===p.hands.length-1 && rig.drill && !order.slots[3]) toast('One crew free. Add a fourth order.');
   }});
-  const campaign=port && atSea(port,menus,queue,recall);
+  const campaign=port && atSea(port,menus,queue,recall,history);
   get('fleet').onclick=()=>campaign?campaign.pause(p,!!state.outcome):fleet();
   get('waterRule').onclick=()=>campaign?campaign.guide(p):fleet();
   get('dock').onclick=()=>campaign?campaign.gear(p):menus.refit(p);
   get('guide').onclick=()=>campaign?campaign.guide(p):menus.guide(p);
   get('reset').onclick=()=>campaign?campaign.pause(p,!!state.outcome):menus.reset(p);
-  get('again').onclick=port?port.close:reset;
+  get('again').onclick=trial?()=>port.close(history):port?port.close:reset;
   get('high').onclick=()=>camera(false,true);
   get('low').onclick=()=>camera(true,true);
   get('back').onclick=get('endBack').onclick=rewind;
@@ -407,6 +408,7 @@ function duel(port,scene) {
   get('discardPile').onclick=()=>menus.piles(p,'discard');
   get('deckList').onclick=()=>menus.piles(p,'cards');
   get('claim').onclick=()=>{
+    if(trial) return port.close(history);
     if(campaign) return campaign.prize(p);
     if(state.sea!=null && !state.voyage) fleet();
     else menus.prize(p,victory(log,state,history),log);
@@ -455,6 +457,7 @@ function duel(port,scene) {
       return;
     }
     if(e.key==='?') {e.preventDefault();trace.stop();get('guide').click();return;}
+    if(e.key==='Escape' && trial && !mode) {e.preventDefault();port.close(history);return;}
     if(!available()) return;
     if(e.key==='Escape') {
       trace.stop();

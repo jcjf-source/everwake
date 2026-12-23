@@ -9,6 +9,7 @@ import '../previewReach.js?orders';
 import { example } from '../../src/bells/example.js';
 import { plot } from '../../src/bells/battle.js';
 import { resume, spoils } from '../../src/bells/encounter.js';
+import { trialShip } from '../../src/bells/shipTrial.js';
 import { parseSave } from '../../src/systems/persistence.js';
 import { winShore } from './shoreFight.mjs';
 
@@ -23,7 +24,7 @@ const {ev,send,frame}=s;
 const ship=()=>ev("JSON.parse(sessionStorage.getItem('everwake.save'))?.zones.drownedReach.ship");
 const wait=async expr=>assert.ok(await s.until(()=>ev(expr),35000),expr);
 const click=async sel=>assert.ok(await s.click(sel),sel);
-const doc="document.querySelector('#crew-orders')?.contentDocument";
+let doc="document.querySelector('#crew-orders')?.contentDocument";
 const at=sel=>doc+'.querySelector('+JSON.stringify(sel)+')';
 const ready=sel=>wait('!!'+at(sel));
 const clear=()=>wait("!document.querySelector('dialog[open]')");
@@ -55,8 +56,12 @@ async function point(sel) {
     if(!b || b.disabled) return null;
     b.scrollIntoView({block:'nearest'});
     const rect=b.getBoundingClientRect(),x=rect.left+rect.width/2,y=rect.top+rect.height/2;
-    const parent=document.querySelector('#crew-orders').getBoundingClientRect();
-    return {x:x+parent.left,y:y+parent.top,visible:b.contains(b.ownerDocument.elementFromPoint(x,y))};
+    const point={x,y,visible:b.contains(b.ownerDocument.elementFromPoint(x,y))};
+    for(let w=b.ownerDocument.defaultView;w!==window;w=w.parent) {
+      const parent=w.frameElement.getBoundingClientRect();
+      point.x+=parent.left;point.y+=parent.top;
+    }
+    return point;
   })()`);
   assert.ok(p?.visible,sel+' '+JSON.stringify(p));
   return {x:p.x,y:p.y};
@@ -79,10 +84,8 @@ async function drag(from,to) {
   else await s.mouse('mouseReleased',b.x,b.y,{clickCount:1});
   await frame();
 }
-async function play() {
-  const before=await ship();
-  const {state,rig}=resume(before);
-  const order=example(state,rig),p=plot(state,order,rig);
+async function arrange(p) {
+  const order=p.order;
   assert.equal(p.reason,'');
   for(const [i,item] of order.slots.entries()) {
     if(!item || p.kit[item.id].board) continue;
@@ -97,6 +100,12 @@ async function play() {
   if(order.keep) {await tap('#keep');await tap('[data-card="'+order.keep+'"]');}
   assert.equal(await ev(at('#commit')+'.disabled'),false);
   assert.equal(await ev(at('#numbers')+'.textContent'),'Deal '+p.dealt+'Take '+p.taken);
+}
+async function play() {
+  const before=await ship();
+  const {state,rig}=resume(before);
+  const order=example(state,rig),p=plot(state,order,rig);
+  await arrange(p);
   assert.deepEqual((await ship()).battle,before.battle);
   await tap('#commit');
   await ready('#game:not([data-phase=movie])');
@@ -431,6 +440,41 @@ async function firstVoyage() {
   console.log('The next battle dealt the tuned card, and its first turn matched the forecast.');
 }
 
+async function practice(fresh,role,post,finish) {
+  const built={...fresh.bells.builds[0],role,post};
+  const {state,rig}=resume(trialShip(fresh,built));
+  await tap('#trialBuild');
+  const outer=doc;
+  doc=at('#ship-trial iframe')+'?.contentDocument';
+  let current=state;
+  try {
+    await ready('body.practice #loading[hidden]');
+    assert.match(await ev(at('#fleet')+'.title'),/Back to yard/);
+    await shot('trial-'+role);
+    for(let round=1;!current.outcome && round<20;round++) {
+      const p=plot(current,example(current,rig),rig);
+      await arrange(p);
+      await tap('#commit');
+      await ready('#game:not([data-phase=movie])');
+      current=p.next;
+      if(!finish) break;
+    }
+    if(finish) {
+      assert.equal(current.outcome,'won');
+      assert.equal(await ev(at('#claim')+'.textContent'),'Back to yard');
+      await tap('#claim');
+    } else await tap('#fleet');
+  } finally {doc=outer;}
+  await ready('.compare-build:last-child .trial-result');
+  const result=await ev(at('.compare-build:last-child .trial-result')+'.innerText');
+  assert.ok(result.includes(current.hp+' hull left') && result.includes(current.wake+' Wake'),result);
+  const now=await ship();
+  assert.equal(now.bank,fresh.bank);
+  assert.equal(now.kills,fresh.kills);
+  assert.equal(now.hull,fresh.hull);
+  assert.deepEqual(now.bells,fresh.bells);
+}
+
 async function shipProgression() {
   await open();
   const fresh=await ship();
@@ -447,13 +491,28 @@ async function shipProgression() {
     assert.ok(width<=1,sel+' overflow by '+width);
   };
   await tap('[data-role=hunter]');
+  await practice(fresh,'hunter','bow',true);
   await tap('#pinBuild');
   await tap('[data-role=runner]');
+  await practice(fresh,'runner','guns',true);
+  assert.equal(await ev(doc+'.querySelectorAll(".trial-result").length'),2);
+  console.log('Played both drafts in the same sea trial. Neither spent silver nor awarded a victory.');
   assert.match(await text('.build-lines'),/Silent Hunter/);
   assert.match(await text('.build-lines'),/Powder Runner/);
   assert.match(await text('#useDeck'),/24 silver/);
   assert.equal((await ship()).bank,fresh.bank);
   await shot('ship-compare');
+  await tap('#postOrders');
+  assert.equal(await ev(at('#rarity')+'.value'),'posted');
+  assert.ok(await ev(doc+'.querySelectorAll("[data-design]").length>0'));
+  assert.equal(await ev(doc+'.querySelector("[data-design]:not(:has(.posted))")'),null);
+  await shot('ship-discounts');
+  await tap('[data-design=snap]');
+  await tap('#equipCard');
+  await tap('#shipTab');
+  await tap('#specialise');
+  assert.equal(await ev(doc+'.querySelectorAll(".trial-result").length'),1);
+  assert.match(await text('.build-lines'),/Silent Hunter/);
   for(const i of [0,2,3,4,5]) {
     await screen(i);
     for(const sel of ['#outfit','.role-options','.build-lines','.libraryFoot']) await fits(sel);
@@ -462,8 +521,15 @@ async function shipProgression() {
       await shot('ship-roles-touch');
       await tap('[data-post=bow]');
       await shot('ship-post-touch');
+      await fits('.compare-head');
     }
   }
+  await screen(0);
+  await tap('#undoDeck');
+  await tap('[data-role=corsair]');
+  await tap('[data-post=bow]');
+  await screen(2);
+  await practice(fresh,'corsair','bow',false);
   await screen(0);
   await tap('#roleTuning');
   await tap('[data-tune=veilTurn]');
@@ -498,7 +564,9 @@ async function shipProgression() {
   assert.equal(paid.bank,fresh.bank-24);
   assert.deepEqual(paid.bells.roles,['hunter']);
   assert.deepEqual(paid.bells.builds[0].mods,['grapple']);
-  await click('[data-crew-deck=roles]');
+  await click('#voyage [data-tab=ships]');
+  await click('.hull-roles summary');
+  await click('.hull-roles [data-crew-deck=roles]');
   await ready('.role-options');
   await tap('[data-post=deck]');
   assert.doesNotMatch(await text('#useDeck'),/silver/);

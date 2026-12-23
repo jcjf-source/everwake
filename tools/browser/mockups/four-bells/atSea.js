@@ -24,7 +24,8 @@ function label(id,name,icon) {
   b.querySelector('span+span').textContent=name;
 }
 
-export function atSea(port,{open,close},queue,recall) {
+export function atSea(port,{open,close},queue,recall,history) {
+  const trial=port.mode==='trial';
   const signals=battleSignals({open,close},queue,recall);
   const ship=port.read(),log=shipBook(ship);
   const fitted=fittedDeck(ship);
@@ -41,11 +42,16 @@ export function atSea(port,{open,close},queue,recall) {
   intent.id='enemyMove';
   get('enemyOrder').after(intent);
   document.body.classList.add('campaign');
-  label('fleet','Pause','pause');
+  label('fleet',trial?'Back to yard':'Pause',trial?'anchor':'pause');
   label('dock','Ship','anvil');
   label('example','Hint','stars');
   for(const id of ['reset','back','endBack']) get(id).hidden=true;
-  get('again').textContent='Return to harbour';
+  get('again').textContent=trial?'Back to yard':'Return to harbour';
+  if(trial) {
+    document.querySelector('.identity small').textContent=role?.name??'Standard';
+    document.querySelector('.identity h1').textContent='Sea trial';
+    document.body.classList.add('practice');
+  }
   function back() { get('done').onclick=close; }
   const returnButton='<button id="done" class="primary">Back aboard</button>';
   function status(p,over) {
@@ -90,10 +96,14 @@ export function atSea(port,{open,close},queue,recall) {
       tender.textContent='Tender '+p.state.tender.hp+' → '+p.next.tender.hp;
       tender.classList.toggle('danger',p.next.tender.hp<p.state.tender.hp);
     }
-    if(over && p.next.outcome==='lost') get('report').textContent=port.read().note;
+    if(trial && over) {
+      get('claim').textContent='Back to yard';
+      get('resultLine').textContent='Practice · '+get('resultLine').textContent;
+    } else if(over && p.next.outcome==='lost') get('report').textContent=port.read().note;
     signals(p,over);
   }
   function pause(p,over) {
+    if(trial) return port.close(history);
     const left=p.next.outcome==='lost';
     if(over && left) return port.close();
     open('Captain’s orders',`<p>${p.state.rival.name} · ${SEAS[p.state.sea].name}</p>
@@ -135,8 +145,9 @@ export function atSea(port,{open,close},queue,recall) {
   function guide(p) {
     const s=p.state,r=s.rival;
     const move=p.incoming.move;
-    const goals=DEEDS.filter(d=>d.sea===s.sea && availableDeed(d,s) && !known(log,d.id));
+    const goals=trial?[]:DEEDS.filter(d=>d.sea===s.sea && availableDeed(d,s) && !known(log,d.id));
     open('Four Bells',`<p><b>The ship sails itself.</b> Play up to four cards to shape its course. Empty bells sail straight ahead. Hover or hold a card to see its effect.</p>
+      ${trial?'<p><b>Sea trial.</b> Return to the yard at any time. The voyage, your silver and your rewards stay untouched.</p>':''}
       <h3>${r.name} · ${r.attack}</h3><p>${r.style} Your opponent is aiming at the stripes. Only your finish after IV matters.
       Outside the stripes, expect ${s.bow} damage within ${s.reach} m. Guard absorbs damage. If a striped attack gets through, the targeted station breaks.</p>
       ${move?`<p><b>${move.name}.</b> ${move.advice} The red course is set before you play any cards.</p>`:''}
