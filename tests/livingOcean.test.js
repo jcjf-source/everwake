@@ -274,6 +274,23 @@ test('a rescue bypass aims ahead through lightning, including after a pause and 
   assert.equal(seaMark(w,s,hunt).rescue,8);
 });
 
+test('a blockade of the same species is distinct from the rescue and can be bypassed',()=>{
+  const g=ship({q:-61,r:7});
+  g.ship.miles=146;
+  const p=plotIntercept(g,hunt);
+  assert.equal(p.name,'Reefstalker');
+  assert.deepEqual(p.intercept,mooring(w,'pines'));
+  assert.match(p.detail,/Blockade · Reefstalker in 3 nm/);
+  assert.equal(p.roaming,null);
+  assert.equal(p.water.harm,0);
+  const q=changeCourse(g,p);
+  assert.match(q.rescue,/Little Tern/);
+  assert.equal(q.roaming.id,hunt);
+  assert.equal(q.stopIn,9);
+  for(const at of q.path) order(g,'sailStep',at,q.destination);
+  assert.equal(reload(g).ship.quarry,hunt);
+});
+
 test('the bypass price warns when avoiding the storm costs the rescue',()=>{
   const g=ship({q:-48,r:28});
   g.ship.miles=480;

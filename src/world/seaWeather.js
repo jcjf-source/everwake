@@ -61,4 +61,5 @@ export function weatherStep(w,s,at,mile,wake,tide=0) {
   const next=Math.max(0,Math.min(99,wake+change+tide));
   return {wake:next,storm:squall||next>=70};
 }
-export const patrolRange=(s,wake)=>s.quiet ? Number(wake>=70) : wake>=70 ? 3:1;
+export const MAX_PATROL_RANGE=3;
+export const patrolRange=(s,wake)=>s.quiet ? Number(wake>=70) : wake>=70 ? MAX_PATROL_RANGE:1;

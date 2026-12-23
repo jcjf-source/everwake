@@ -8,7 +8,7 @@ import { findPath } from './pathfinding.js';
 import { LEGENDS, revealed, legendId } from '../data/legends.js';
 import { STORIES } from '../data/islandStories.js';
 import { COMPANIES } from '../data/enemies/shoreTypes.js';
-import { squallAt, patrolRange, indexBeacons } from './seaWeather.js';
+import { squallAt, patrolRange, indexBeacons, MAX_PATROL_RANGE } from './seaWeather.js';
 import { seaStep } from './seaHazards.js';
 import { activeTracks, roamer, roamingContact } from './seaLife.js';
 import { detour, interceptBypass, wayOut } from './seaDetour.js';
@@ -55,6 +55,26 @@ function shoreSites(w,p) {
   });
 }
 
+// A chase can consider thousands of alternatives. Index fixed geography
+// once, preserving chart order where patrols overlap. The current chain,
+// kills and Wake still decide whether each of those patrols can engage.
+function indexPassages(w,marks) {
+  const index=new Map();
+  function entry(h) {
+    const tile=w.tileAt(h);
+    if(!index.has(tile)) index.set(tile,{hunts:[]});
+    return index.get(tile);
+  }
+  for(const p of w.islands) entry(p.landing.water).port=p;
+  for(const m of marks) {
+    if(m.type==='guard') entry(m.at).guard=m;
+    if(m.type==='hunt') for(const h of hexesInRange(m.at,MAX_PATROL_RANGE)) {
+      if(w.isSailable(h)) entry(h).hunts.push(m);
+    }
+  }
+  return index;
+}
+
 export function chartWorld(seed,radius) {
   const w = createReachWorld(seed,radius,ARCHIPELAGO);
   const sites = {}, marks = [], occupied = new Set();
@@ -93,7 +113,8 @@ export function chartWorld(seed,radius) {
     add({id:'dive-'+p.id,at,port:p.id,sea:regionOf(p.id),type:'dive'});
   }
   placeSignals(w,marks,occupied,add);
-  return { ...w, chart:{ sites, marks, beacons:indexBeacons(w.islands,CONVOYS), lanes:chartLanes(w,marks) } };
+  return { ...w, chart:{sites,marks,beacons:indexBeacons(w.islands,CONVOYS),
+    lanes:chartLanes(w,marks),passages:indexPassages(w,marks)} };
 }
 
 export function seaPath(w,s,dest) {
@@ -135,16 +156,17 @@ export function escapeCourse(w,s,to) {
 // A detour to a moving target needs the same per-mile checks as an
 // ordinary voyage, including the Wake accumulated on that particular path.
 function forecastStep(w,s) {
-  const threats=availableMarks(w,s).filter(m=>m.type==='guard'||m.type==='hunt');
+  const active=new Set(availableMarks(w,s));
   const tracks=activeTracks(w,s);
   return (from,at,i)=>{
     const weather=seaStep(w,s,from.at,at,s.miles+i,from.wake);
     const wake=weather.wake,hull=Math.max(0,from.hull-(weather.danger?.harm??0));
     if(!hull) return {at,...weather,hull,foundered:true};
-    const contact=threats.find(m=>m.type==='guard' && hexDistance(at,m.at)===0)
-      ?? threats.find(m=>m.type==='hunt' && hexDistance(at,m.at)<=patrolRange(s,wake))
-      ?? roamingContact(w,s,tracks,at,s.miles+i,wake);
-    const stop=w.islands.find(p=>hexDistance(p.landing.water,at)===0);
+    const here=w.chart.passages.get(w.tileAt(at));
+    const contact=here?.guard && active.has(here.guard)?here.guard:
+      here?.hunts.find(m=>active.has(m) && hexDistance(at,m.at)<=patrolRange(s,wake))
+        ?? roamingContact(w,s,tracks,at,s.miles+i,wake);
+    const stop=here?.port;
     const chase=!s.finished && !weather.beacon && !stop && wake>=70 && s.crossing+i>=18;
     return {at,...weather,hull,contact,stop,chase};
   };

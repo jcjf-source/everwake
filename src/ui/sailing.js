@@ -63,7 +63,11 @@ export function plan(game,to,route=null) {
   const lookout=subject?readiness({...s,hull,wake},subject):null;
   const sea=subject?.sea??waterAt(w,s,at);
   const arrival={sea,storm,wake,quiet:s.quiet};
-  const warning=danger || (stop && !same(at,destination)?stop.name:null);
+  // A patrol can be the very same species as the beast chasing a cutter.
+  // Distinguish this earlier battle from reaching the rescue.
+  const intervening=to.track && contact && contact.id!==to.track;
+  const label=intervening && (contact.roaming?'Other hunter':contact.type==='guard'?'Blockade':'Patrol');
+  const warning=label?label+' · '+danger:danger || (stop && !same(at,destination)?stop.name:null);
   const target=roaming && (roaming.id===to.track || hexDistance(roaming.at,destination)<=1);
   const tracked=to.track && seaMark(w,s,to.track);
   const name=tracked?FOES[tracked.kind].name:target?FOES[roaming.kind].name:nameAt(w,s,destination);
