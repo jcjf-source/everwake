@@ -1,6 +1,7 @@
 import { tuneCard } from './tuning.js';
 import { improve } from './improve.js';
 import { SUPPLIED } from './equipment.js';
+import { roleFor } from './roles.js';
 import { SEA_CARDS } from './seaCards.js';
 import { SIGNATURES, LEGENDS } from './specialCards.js';
 
@@ -45,7 +46,8 @@ export const legendary=id=>typeof id==='string' && INDEX[id]?.rarity==='legendar
 
 export function addDesigns(kit,hull,restore,fit) {
   for(const {id,school,rarity} of old) Object.assign(kit[id],{id,school,rarity});
-  for(const c of newOrders) {
+  const role=fit?.role && roleFor(hull.id,fit.role);
+  for(const c of role?[...newOrders,role.card]:newOrders) {
     const card=kit[c.id]={...c};
     if(c.rarity==='hull' && fit?.tuned===c.id) tuneCard(card);
     if(c.school==='iron') card.power+=hull?.bolt??0;

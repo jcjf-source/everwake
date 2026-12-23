@@ -1,0 +1,127 @@
+/* Shipwright's table. The same faces and crew coins appear in battle. */
+#sailors .posted-hand { display:inline-flex; align-items:center; white-space:nowrap; font:640 .78rem var(--label); color:var(--sea); }
+@media(max-width:960px) {
+  #sailors .posted-hand { font-size:.69rem; }
+}
+#library #specialise {
+  width:100%; justify-content:space-between; gap:.65rem; margin-bottom:.7rem;
+  border:1px solid #629d9a; background:linear-gradient(103deg,#143436,#1d1c29); color:var(--pale);
+}
+#specialise b, #specialise strong, .role-card[aria-pressed=true] .role-copy em { color:var(--sea); }
+#library #tuneRole { margin-left:.5rem; color:var(--gilt); border-color:var(--edge); }
+.roles-panel { margin:auto; display:grid; gap:.72rem; line-height:1.36; }
+.roles-panel p, .roles-panel span, .roles-panel small { font-weight:470; }
+.roles-panel p { color:var(--pale); }
+.roles-panel p b, .roles-mast small { color:var(--gilt); }
+.roles-mast, .compare-head, .roles-mast>div:last-child, .compare-head>div {
+  display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; justify-content:space-between;
+}
+.roles-mast small, .pair-title small { font:640 .73rem var(--label); letter-spacing:.1em; text-transform:uppercase; }
+#library .roles-mast h3 { font:400 1.68rem var(--serif); margin-top:.12rem; }
+.roles-mast button,.compare-head button { padding:.46rem .7rem; font-size:.87rem; border-color:var(--edge); color:var(--gilt); }
+.roles-mast button:hover,.compare-head button:hover { background:#563727; }
+.role-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.75rem; }
+#library .role-card {
+  --cast:#40344b; display:grid; grid-template-columns:42% 1fr; align-items:center; gap:.88rem;
+  padding:.84rem; text-align:left; min-width:0; white-space:normal;
+  background:linear-gradient(118deg,var(--cast),#140f19 84%); border:1px solid #765551; border-radius:9px;
+}
+#library .role-card.post-bow { --cast:#1d4148; }
+#library .role-card.post-guns { --cast:#632e28; }
+#library .role-card.post-deck { --cast:#273a5e; }
+#library .role-card:disabled { opacity:.9; }
+#library .role-card:hover:enabled, .post-pick button:hover:enabled { border-color:var(--gilt); }
+#library .role-card[aria-pressed=true] {
+  border-color:var(--sea); background:linear-gradient(140deg,var(--cast),#102929 91%);
+  box-shadow:inset 0 0 0 1px #7de8d740,0 0 14px #37dacc14;
+}
+.role-face { display:block; width:100%; max-width:158px; margin:auto; }
+.role-copy { display:flex; flex-direction:column; height:100%; justify-content:center; min-width:0; font-size:.9rem; color:var(--pale); }
+.role-copy strong { font:400 1.26rem/1.14 var(--serif); color:var(--paper); margin-bottom:.44rem; }
+.role-copy b { color:var(--sea); margin-top:.56rem; }
+.role-copy em { font:670 .9rem var(--label); color:var(--gilt); margin-top:auto; padding-top:.6rem; }
+.post-pick { display:grid; gap:.57rem; grid-template-columns:.78fr 1fr 1fr; align-items:stretch; }
+.post-pick p { grid-column:span 2; align-self:center; padding-left:.3rem; }
+#library .post-pick button {
+  padding:.52rem .78rem; border:1px solid #745552; background:#100b1594; gap:.09rem;
+  display:grid; text-align:left; justify-content:start; white-space:normal;
+}
+.post-pick button span { font-size:.85rem; color:var(--pale); }
+#library .post-pick button[aria-pressed=true] { border-color:var(--sea); color:var(--sea); background:#133436; }
+#library .post-pick button:disabled { opacity:.8; }
+.compare-head h4 { margin:0; font:400 1.2rem var(--serif); }
+.compare-head h4 span { font:.87rem var(--label); color:var(--pale); }
+.compare-head button svg { width:1.08rem; height:1.08rem; }
+#library #trialBuild { border-color:var(--sea); background:#143d3a; color:var(--sea); }
+#library #trialBuild:hover { background:#21544e; }
+.trial-result { grid-column:1/-1; color:var(--pale); }
+.trial-result b { color:var(--sea); }
+#ship-trial { width:100vw; height:100dvh; max-width:none; max-height:none; border:0; padding:0; background:var(--night); }
+#ship-trial iframe { display:block; width:100%; height:100%; border:0; }
+#ship-trial>button { position:absolute; top:1rem; left:1rem; }
+.practice #fleet { color:var(--sea); border-color:#4d7976; }
+@media(max-width:580px) {
+  .compare-head>div { flex-wrap:wrap; gap:.25rem; }
+  #library .compare-head>div { display:grid; width:100%; grid-template-columns:1fr 1fr; }
+  #library .compare-head>div button:last-child:nth-child(odd) { grid-column:1 / -1; }
+}
+.build-lines { border-block:1px solid #504251; background:#0d0c165e; }
+.compare-build {
+  display:grid; grid-template-columns:minmax(162px,1.55fr) minmax(140px,1.28fr) 5fr; align-items:center; gap:.55rem;
+  padding:.53rem .64rem; color:var(--pale); font-size:.84rem;
+}
+.compare-build:last-child { background:#14534f3b; border-top:1px solid #41575d; }
+.pair-title small { padding-right:.48rem; font-size:.65rem; color:var(--gilt); }
+.compare-build:last-child .pair-title small { color:var(--sea); }
+.compare-build b { color:var(--paper); font-size:.92rem; }
+.pair-title span, .post-count span { display:block; }
+.role-opening { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.4rem; }
+.role-opening span { display:flex; align-items:center; gap:.38rem; font-size:.86rem; line-height:1.17; }
+.role-opening b { width:1.57rem; height:1.57rem; color:var(--gilt); flex:none; border:1px solid var(--edge); border-radius:50%; display:grid; place-items:center; }
+.role-opening .reduced b { color:var(--sea); border-color:var(--sea); background:#153839; }
+.role-budget { font-size:.91rem; }
+.role-budget span { float:right; color:var(--mist); }
+.roles-panel .shortfall { color:var(--red); }
+.lost-gear footer:has(.gear-lead) { display:grid; gap:.14rem; }
+.gear-lead { color:var(--gilt); font-size:.92rem; }
+.gear-lead.found { color:var(--sea); }
+@media(max-width:1010px) {
+  #library .role-card { padding:.62rem; gap:.6rem; }
+  .role-copy { font-size:.84rem; }
+  .role-copy strong { font-size:1.12rem; }
+  .compare-build { grid-template-columns:1fr 1fr; gap:.38rem; }
+  .role-opening { grid-column:1/-1; }
+  .role-budget span { display:block; float:none; }
+}
+@media(max-width:840px) {
+  .roles-panel { gap:.6rem; }
+  .role-options { gap:.54rem; }
+  #library .role-card { grid-template-columns:1fr; grid-template-rows:auto 1fr; }
+  .role-face { max-width:137px; }
+  .role-copy { justify-content:flex-start; }
+  .role-copy strong { font-size:1.16rem; }
+  .role-copy b { margin-top:.4rem; }
+  .post-pick { grid-template-columns:1fr 1fr; }
+  #library .post-pick #noRole { grid-column:span 2; display:flex; justify-content:space-between; }
+  .post-pick p { font-size:.89rem; }
+  .compare-head h4 span { display:block; }
+}
+@media(max-width:580px) {
+  .roles-mast>div:last-child { width:100%; }
+  .roles-mast button,.compare-head button { min-height:40px; font-size:.81rem; padding:.42rem; }
+  .roles-panel p { font-size:.87rem; }
+  .role-options { grid-template-columns:1fr; }
+  #library .role-card { grid-template-columns:minmax(90px,33%) 1fr; grid-template-rows:auto; gap:.78rem; }
+  .role-copy strong { font-size:1.23rem; }
+  .role-opening { display:flex; flex-wrap:wrap; gap:.38rem .65rem; }
+  .role-opening span { font-size:.82rem; }
+  .role-opening b { width:1.35rem; height:1.35rem; }
+  .compare-head h4 { font-size:1.02rem; }
+  #library #specialise { flex-wrap:wrap; font-size:.85rem; }
+  #specialise span { order:3; width:100%; text-align:left; }
+}
+@media(min-width:960px) and (max-height:790px) {
+  .roles-panel { gap:.46rem; }
+  #library .role-card { padding:.6rem; grid-template-columns:38% 1fr; }
+  .role-copy { font-size:.85rem; }
+}

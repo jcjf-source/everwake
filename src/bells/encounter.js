@@ -4,6 +4,7 @@ import { callSign, engagement } from '../systems/seaReadiness.js';
 import { convoyDamage } from '../data/convoys.js';
 import { SEAS } from '../data/archipelago.js';
 import { hashInts } from '../core/rng.js';
+import { seaMark } from '../world/seaLife.js';
 import { DEG } from './geometry.js';
 import { plot, start } from './battle.js';
 import { pick, aboard, initial } from './cards.js';
@@ -13,6 +14,8 @@ import { fittedDeck, MOUNTS, RELICS, rigOf, setupFor, shipBook, stockOrder } fro
 import { shipFit } from './shipFit.js';
 import { collectVictory, victory } from './rewards.js';
 import { phaseOf, rivalFor } from './rivals.js';
+import { TACTICS } from './tactics.js';
+import { PARTY_IDS } from './boarding.js';
 
 const stations=['helm','guns','bow'];
 const faults=damage=>stations.filter((id,i)=>damage[i]);
@@ -27,14 +30,14 @@ export function makeContact(s,mark,seed) {
   const {sea,kind,type}=mark;
   const rival=rivalFor(mark,rank,boss,callSign(mark),FOES[kind].hp);
   return {kind,sea,rank,boss,seed,round:1,phase:0,hp:rival.hp,maxHp:rival.hp,
-    bells:{type,tactics:1,hull:s.hull,wake:s.wake,damage:s.damage.slice(),
+    bells:{type,tactics:TACTICS,hull:s.hull,wake:s.wake,damage:s.damage.slice(),
       tender:type==='convoy'?s.convoy.hp:null,turns:[],trade:null}};
 }
 
 export function opening(s) {
   const b=s.battle,log=b.bells;
   const mark={type:log.type,kind:b.kind,sea:b.sea};
-  const rival=rivalFor(mark,b.rank,b.boss,callSign(mark),FOES[b.kind].hp,log.tactics===1);
+  const rival=rivalFor(mark,b.rank,b.boss,callSign(mark),FOES[b.kind].hp,log.tactics??0);
   const sea=Math.min(b.sea,SEAS.length-1);
   const build=fittedDeck(s),fit=shipFit(s,build);
   const setup=setupFor(s,sea,b.seed,build);
@@ -61,7 +64,8 @@ function resolveTurn(ctx,turn) {
   if(!isPlain(turn) || !Array.isArray(turn.slots) || turn.slots.length!==4 ||
     !turn.slots.every(id=>id===null || typeof id==='string') ||
     turn.keep!==null && typeof turn.keep!=='string') return null;
-  const slots=turn.slots.map(id=>id===null?null:ABOARD.includes(id)?aboard(id):pick(id));
+  const slots=turn.slots.map(id=>id===null?null:
+    ABOARD.includes(id)||PARTY_IDS.includes(id)?aboard(id):pick(id));
   const pass=plot(ctx.state,{slots,keep:turn.keep},ctx.rig);
   return pass && !pass.reason?pass:null;
 }
@@ -88,12 +92,11 @@ export function resume(s) {
 
 export function contactFits(s,w) {
   const b=s.battle,log=b.bells;
-  // Contacts already under way before rival tactics keep the original
-  // pursuit when replaying their committed bells, including after reload.
-  if(!isPlain(log) || log.tactics!==undefined && log.tactics!==1 || !isInt(log.hull,1,maxHull(s)) || !isInt(log.wake,0,99) ||
+  // Rebuild old contacts with the pursuit and hit rules they started on.
+  if(!isPlain(log) || ![undefined,1,TACTICS].includes(log.tactics) || !isInt(log.hull,1,maxHull(s)) || !isInt(log.wake,0,99) ||
     !Array.isArray(log.damage) || log.damage.length!==3 || !log.damage.every(d=>typeof d==='boolean') ||
     !Array.isArray(log.turns) || log.turns.length>256 || b.round!==log.turns.length+1) return false;
-  const mark=w.chart.marks.find(m=>m.id===s.quarry);
+  const mark=seaMark(w,s,s.quarry);
   const type=mark?.type==='signal'?'guard':mark?.type??({guardian:'boss',pursuit:'hunt',convoy:'convoy'})[s.quarry];
   if(!['guard','hunt','boss','legend','convoy','abyss'].includes(log.type) || type!==log.type || !isInt(b.sea,0,6) || !isInt(b.seed,0,0xffffffff)) return false;
   if(type==='convoy'?!s.convoy || !isInt(log.tender,1,17):log.tender!==null) return false;

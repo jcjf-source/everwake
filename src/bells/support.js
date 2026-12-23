@@ -5,7 +5,7 @@ export function watchEffects(state,carry) {
   const used={...state.used};
   const calls=[];
   let turned=false,hit=false,bowHit=false,loud=false,broken=false;
-  let recovery=0;
+  let recovery=0,fired=false,vented=false;
   function spend(id) {
     if(!gear[id] || (used[id]??0)>=gear[id]) return false;
     used[id]=(used[id]??0)+1;
@@ -56,6 +56,21 @@ export function watchEffects(state,carry) {
     return {guard,wake:Math.max(0,wake)};
   }
   function bell(e,guard,wake,bonus,faults) {
+    if(e.cmd.board && mods.grapple) (e.salvage??=[]).push('grapple');
+    if(mods.plating) {
+      const stopped=(e.shot?.absorbed??0)+(e.raft??0);
+      if(stopped) {
+        guard+=stopped*2;
+        (e.salvage??=[]).push('plating');
+      }
+    }
+    if(e.follow && mods.splice) {
+      const fault=['helm','guns','bow'].find(id=>faults.has(id));
+      if(fault) faults.delete(fault);
+      recovery+=4;
+      (e.salvage??=[]).push('splice');
+    }
+    if(e.cmd.power && e.cmd.station==='guns' && !e.cancelled) fired=true;
     if(e.bend && !turned) {
       turned=true;
       guard+=Number(!!gear.spring)+3*Number(!!mods.mantle)+3*Number(!!skills.surf);
@@ -64,6 +79,12 @@ export function watchEffects(state,carry) {
     }
     if(e.id==='brace') {recovery+=fit.braceHeal;wake-=fit.petrel;}
     if(e.cmd.fix) {
+      if(mods.vent && fired && !vented) {
+        wake-=12;
+        bonus+=10;
+        vented=true;
+        (e.salvage??=[]).push('vent');
+      }
       if(e.fixed.length) guard+=fit.oak;
       if(spend('patch')) {faults.clear();recovery+=5;}
       if(spend('anchor')) {faults.clear();guard+=9;bank();}

@@ -47,6 +47,8 @@ test('the private server binds to loopback and only serves the game under its pe
   t.after(() => first.server.close());
   const second = await startReachPreview({ stations: true });
   t.after(() => second.server.close());
+  const combat = await startReachPreview({ combat: true });
+  t.after(() => combat.server.close());
   assert.equal(first.server.address().address, '127.0.0.1');
   const link = new URL(first.url);
   assert.notEqual(link.pathname, new URL(second.url).pathname);
@@ -54,12 +56,16 @@ test('the private server binds to loopback and only serves the game under its pe
   assert.equal(page.status, 200);
   assert.equal(page.headers.get('referrer-policy'), 'no-referrer');
   assert.equal(page.headers.get('x-frame-options'), 'DENY');
-  assert.match(await page.text(), /tools\/previewReach.js\?orders/);
+  assert.match(await page.text(), /tools\/previewReach.js\?orders'/);
+  assert.match(await (await fetch(combat.url)).text(), /tools\/previewReach.js\?orders&combat'/);
   assert.doesNotMatch(await (await fetch(second.url)).text(), /previewReach.js\?orders/);
   const crew = await fetch(new URL('tools/crew-orders.html', link));
   assert.equal(crew.status, 200);
   assert.equal(crew.headers.get('x-frame-options'), 'SAMEORIGIN');
-  assert.match(await crew.text(), /<script type="importmap">/);
+  const bundle = await crew.text();
+  assert.match(bundle, /<script type="importmap">/);
+  assert.match(bundle, /#library \.role-card/);
+  assert.doesNotMatch(bundle, /<link rel="stylesheet"/);
   for (const path of ['src/main.js', 'tools/previewReach.js', 'src/world/reach.js', 'css/main.css']) {
     const file = await fetch(new URL(path, link));
     assert.equal(file.status, 200, path);

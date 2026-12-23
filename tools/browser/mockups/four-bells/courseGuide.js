@@ -15,6 +15,8 @@ export function landing(p) {
   if(p.transition) return {tone:'clear',label:'Phase ends'};
   if(p.next.tender && p.state.tender.hp>p.next.tender.hp)
     return {tone:'stop',label:'Tender −'+(p.state.tender.hp-p.next.tender.hp)};
+  if(p.stopped) return {tone:'clear',label:'Fire stopped'};
+  if(p.windup?.ready && !p.danger && !p.chase) return {tone:'clear',label:'Evaded'};
   if(p.hurt) return {tone:p.chase?'close':'stop',label:(p.chase?'Bow −':'Salvo −')+p.hurt};
   if(p.blast) return {tone:'guard',label:'Blocked'};
   return {tone:'clear',label:'Clear'};
@@ -25,6 +27,7 @@ export function changeHint(trial) {
   const e=trial.events[trial.focus];
   if(e.turn) return 'Turn '+(e.turn<0?'left':'right')+' at '+BELLS[e.index]+(e.cmd.bonus?' · +'+e.cmd.bonus+' next hit':'');
   if(e.cmd?.extra) return (e.cmd.extra>0?'Sail farther':'Slow down')+' from '+BELLS[e.index];
+  if(e.follow) return e.follow.name+' +'+e.follow.bonus+' at '+BELLS[e.index];
   if(e.shot) return e.shot.hits?BELLS[e.index]+' · '+e.cmd.name:e.shot.miss+' at '+BELLS[e.index];
   return BELLS[e.index]+' · '+e.cmd.name;
 }

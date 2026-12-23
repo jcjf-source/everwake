@@ -40,7 +40,13 @@ export function comboTracker(state) {
       if(c.station==='guns') flags.fired=true;
       if(e.shot?.hits) {
         flags.struck=true;
-        if(c.station==='bow') flags.bowHit=true;
+        if(c.station==='bow') {
+          flags.bowHit=true;
+          if(state.fit?.mods.hush) {
+            silence++;
+            (e.salvage??=[]).push('hush');
+          }
+        }
       }
       if(c.aided) assist--;
       if(c.silent) silence--;

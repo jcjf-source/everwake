@@ -1,4 +1,6 @@
 import { availableMarks } from '../world/seaChart.js';
+import { inSight } from '../world/seaLife.js';
+import { heading } from './oceanWeather.js';
 import { markName } from '../systems/fleet.js';
 import { SEA_BEASTS, seaBeast } from './seaBeasts.js';
 import { supplyModel } from './figureModels.js';
@@ -33,17 +35,22 @@ export function sightings({ship:s,world:w,memory}) {
   if (!s || s.shore) return [];
   const marks=availableMarks(w,s).filter(m=>memory.isKnown(m.at));
   if (s.flotsam) marks.push({id:'lost',type:'wreck',at:s.flotsam.at});
+  for(const m of inSight(w,s)) {
+    marks.push(m,{...m.cutter,id:'cutter-'+m.sea,type:'cutter',roaming:true,rescue:m.rescue,hunter:m.id});
+  }
   return marks.map(m=>{
     const {q,r}=m.at;
+    const cutter=m.type==='cutter';
     const signal=m.type==='signal';
     const prop=signal?m.id:landmarks[m.type];
     const beast=!prop && SEA_BEASTS.includes(m.kind);
     const vessel=!prop && RAIDERS.includes(m.kind);
-    const model=prop ?? (beast || vessel ? m.kind : 'stalker');
-    const scale=prop ? .75 : vessel ? .61 : large.has(m.kind) ? 1.15 : .98;
-    return {...m,model,scale,lamp:signal?lampPoint[m.model]:null,visible:memory.isVisible(m.at),
-      label:m.id==='lost'?'Lost cargo':markName(m),
-      x:Math.sqrt(3)*(q+r/2),z:1.5*r,turn:(beast ? .13 : Math.PI)+.4*Math.sin(q+2*r)};
+    const model=cutter?'boat1':prop ?? (beast || vessel ? m.kind : 'stalker');
+    const scale=cutter?.74:m.roaming?1.35:prop ? .75 : vessel ? .61 : large.has(m.kind) ? 1.15 : .98;
+    const turn=m.roaming?(beast?Math.PI/2:0)-heading(m):(beast ? .13 : Math.PI)+.4*Math.sin(q+2*r);
+    return {...m,model,scale,lamp:signal?lampPoint[m.model]:null,visible:!!m.roaming || memory.isVisible(m.at),
+      label:cutter?m.name:m.id==='lost'?'Lost cargo':markName(m),
+      x:Math.sqrt(3)*(q+r/2),z:1.5*r,turn};
   });
 }
 
@@ -57,7 +64,7 @@ export function placeSightings(frame,marks,project) {
     const p=project(m.x,m.z);
     const pad=frame.view.size*2;
     if (p.x<-pad || p.x>frame.width+pad || p.y<-pad || p.y>frame.height+pad) continue;
-    const top=m.lamp?m.lamp[1]+.2:RAIDERS.includes(m.model)?2.19:m.model==='stalker'?.8:1.15;
+    const top=m.lamp?m.lamp[1]+.2:m.type==='cutter'||RAIDERS.includes(m.model)?2.19:m.model==='stalker'?.8:1.15;
     const crest=project(m.x,m.z,top*m.scale);
     shown.set(m.id,p.y-crest.y+12);
     frame.figures.push({key:'coast:'+m.model,x:m.x,y:0,z:m.z,turn:m.turn,scale:m.scale,

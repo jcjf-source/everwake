@@ -10,7 +10,7 @@ export const LEGENDS=[
       ['bell-3','A ship’s bell is missing from the stern. The mounting still hums.'],
       ['pines-1','The raider carried a book of names. The last page lists the living.'],
     ],
-    end:'You ring for the missing. On Lantern Isle, the keepers’ families open their doors.',
+    end:'You ring for the missing. Six doors swing open on Lantern Isle. The floors are deep in dust.',
   },
   {
     title:'The cutting line', target:'Nine Fathoms', kind:'queen', reward:'ribs',
@@ -28,7 +28,7 @@ export const LEGENDS=[
     steps:[
       ['rink.0','The first bottle holds the reflection of a ship no one here has built.'],
       ['white-3','Under the ice, a bag of letters in your own hand.'],
-      ['floe.3','The keeper remembers your name. She begs you to sink the courier before the thaw.'],
+      ['floe.3','One last message in the ice. “Sink the courier before the thaw.”'],
     ],
     end:'The last letter is blank. You fold it around a splinter of the courier’s sail.',
   },
@@ -44,13 +44,13 @@ export const LEGENDS=[
   },
   {
     title:'The salt orchard', target:'Orchard Mother', kind:'hydra', reward:'graft',
-    start:'A woman in a skiff sells fruit from the bottom of the sea. She never takes the same route home.',
+    start:'An empty skiff drifts in with fruit from the bottom of the sea. Every apple has a single bite taken out of it.',
     steps:[
       ['mint-3','A green branch is putting down roots inside a sealed barrel.'],
       ['vine.3','The orchard wall carries a tide mark higher than the tallest tree.'],
       ['fern-1','There is no blood on your spear. The sap runs back to its source.'],
     ],
-    end:'The woman brings you a cutting in a salt jar. The roots curl around your wrist.',
+    end:'The skiff returns with one cutting in a salt jar. The roots curl around your wrist.',
   },
   {
     title:'The seventh standard', target:'The Uncounted', kind:'admiral', reward:'pennant',

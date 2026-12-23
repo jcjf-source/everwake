@@ -5,6 +5,28 @@ import { BANNERS } from '../data/banners.js';
 const ink = '#0c1a22', brass = '#e8b76b', bone = '#f8e8ae';
 const { sin, cos, PI } = Math;
 const paths = new Map();
+// A strand of wet shale under the wanderer. Keep a fixed screen bearing
+// as the glass turns so the soles always meet the ground in both views.
+export function strandArt(c,x,y,scale,t) {
+  c.save();
+  c.translate(x,y);
+  c.scale(scale,scale);
+  const glow=c.createRadialGradient(0,3,15,0,3,178);
+  glow.addColorStop(0,'#41313a');
+  glow.addColorStop(1,'#19132000');
+  paint(c,'M-167 8L-102-6 -67-21 -41-14 9-19 29-12 81-15 154 12 112 22 3 30 -89 24Z',glow);
+  paint(c,'M-140 3L-91-12 -69-26 -55-27 -34-10 38-13 58-21 85-18 111-5 139 4 89 12 73 22 -41 20 -93 14Z','#181523');
+  paint(c,'M-138 3L-87-8 -63-23 -41-12 21-14 54-18 92-11 130 3 71 8 11 16 -61 9Z','#352632');
+  paint(c,'M-92-9L-70-26 -55-27 -67-19ZM55-19L86-18 97-11 78-11Z','#8e5550');
+  paint(c,'M-100 4L-59-9 -20-6 -48 0ZM-72 8L-43 4 51 2 94 7 39 5 22 10Z','#5b3740');
+  paint(c,'M-68 2L6-6 64-1 33 4 -19 8Z','#100f1a');
+  for(let i=0;i<9;i++) {
+    const k=i-4,dx=k*31+sin(t*1.6+i)*6,dy=21-Math.abs(k)*3+sin(t*2+i*5)*1.9;
+    c.fillStyle=i%2?'#f9ac8e8a':'#cbc7eca1';
+    c.fillRect(dx-19,dy,24+sin(t*2+i)*10,.85);
+  }
+  c.restore();
+}
 function paint(c, d, fill, stroke, width = 1) {
   if (!paths.has(d)) paths.set(d, new Path2D(d));
   const p = paths.get(d);
@@ -356,8 +378,8 @@ export function wreckArt(c,t) {
   wash(c,t,0);
 }
 
-// Painted parley for the canvas waterline. The beacon, the dark water
-// between the posts and the survivor's raised hand survive at phone size.
+// Painted parley for the canvas waterline. Only the signal at the top
+// of the mast burns. The wanderer's raised lantern has gone dark.
 export function signalArt(c,t,{model,sea}) {
   const flag=SEAS[sea].colour;
   const wood=fade(c,-39,4,'#a94628','#301326');
@@ -399,10 +421,15 @@ export function signalArt(c,t,{model,sea}) {
       paint(c,'M-116 -7H108',null,brass,4);
     } else {
       paint(c,'M-95 -26L-60 -109L80 -24',null,ink,2);
-      paint(c,'M-6 -12L3 -52L-9 -84L-4 -89L14 -62Q35 -73 44 -45L52 -14Z',flag,ink,3);
-      dot(c,-6,-88,6,brass);dot(c,23,-76,13,ink);dot(c,20,-74,9,'#c87945');
-      paint(c,'M5 -78Q16 -104 38 -86L40 -76Z','#953626',ink,2);
-      paint(c,'M8 -78L40 -77M48 -47L12 -42',null,brass,4);
+      paint(c,'M-4 -12L5 -52L-13 -81L-5 -88L16 -65Q37 -73 45 -45L53 -14Z',flag,ink,3);
+      paint(c,'M3 -66Q7 -95 26 -95L38 -92Q32 -82 42 -61L26 -56Z',flag,ink,3);
+      paint(c,'M7 -68Q19 -95 28 -71L26 -62Z',ink);
+      paint(c,'M9 -64L29 -58M46 -47L12 -42',null,brass,3);
+      dot(c,-11,-87,6,'#8e5439');
+      paint(c,'M-23 -76Q-21 -96 -9 -85L-11 -75',null,brass,2);
+      paint(c,'M-29 -71L-17 -78L-6 -71L-8 -49H-26Z','#122133',ink,3);
+      paint(c,'M-29 -70H-6M-27 -49H-7',null,brass,3);
+      paint(c,'M-25 -67L-13 -67L-23 -58Z','#83a7b6');
       paint(c,'M-109 -42Q0 -17 100 -47Q95 -9 58 1L-62 1Q-89 -9 -109 -42Z',wood,ink,3);
       paint(c,'M-107 -42Q0 -16 98 -47M-85 -21Q-6 -3 84 -24M34 -42L-100 5',null,brass,4);
       paint(c,'M-81 -1L-112 9',null,'#633832',9);

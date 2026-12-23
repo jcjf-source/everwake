@@ -2,6 +2,8 @@ import * as T from '../../../../src/vendor/three.module.min.js';
 import { SEA } from '../../../../src/render/reachSky.js';
 import { bearing, clamp, step } from './courses.js';
 import { shotPath } from './pass.js';
+import { charged, strikeFront } from './charged.js';
+import { longboat } from './longboat.js';
 
 const UP=new T.Vector3(0,1,0);
 const unit=n=>clamp(n,0,1);
@@ -24,7 +26,7 @@ export function battery(scene,glow,swell) {
   const splinters=make(100,()=>new T.Mesh(bead,new T.MeshBasicMaterial()));
   const origin=new T.Vector3(),end=new T.Vector3();
   const a=new T.Vector3(),b=new T.Vector3(),axis=new T.Vector3();
-  let beams=0,lights=0,grains=0;
+  let beams=0,lights=0,grains=0,launch;
   function plume(at,shade,r,alpha,add=true) {
     const sprite=sparks[lights++];
     sprite.position.copy(at);
@@ -75,11 +77,24 @@ export function battery(scene,glow,swell) {
     }
   }
   function volley(p,enemy,age,time) {
-    const {origin:from,target:to,hit,guarded,iron,travel}=shotPath(p,enemy);
+    const path=shotPath(p,enemy);
+    const {origin:from,target:to,hit,guarded,iron,travel}=path;
     const h=bearing(from,to);
     const at=step(from,h,iron?22:9);
     const y=(pos,above)=>SEA+above+swell.height(pos.x,pos.z,time);
     const source=y(at,7),dest=y(to,hit?8:0);
+    const strike=enemy && charged(p);
+    if(strike) {
+      if(age<travel) strikeFront(strike,path,age/travel,(head,tail,tint,r)=>{
+        a.set(head.x,y(head,head.rise),head.z);
+        b.set(tail.x,y(tail,tail.rise),tail.z);
+        shaft(a,b,r<1?tint:0xfff9dc,r);
+        if(r>=1) plume(a,tint,22+r*6,.95);
+      });
+      end.set(to.x,dest,to.z);
+      burst(end,age-travel,hit,guarded,false);
+      return;
+    }
     const colour=iron?0x52fff9:enemy?0xff4921:0xff991d;
     const trajectory=(point,t)=>{
       point.lerpVectors(origin,end,t);
@@ -122,7 +137,13 @@ export function battery(scene,glow,swell) {
     if(!beat) return;
     group.position.set(-offset.x,0,-offset.z);
     beams=lights=grains=0;
-    if(p.order.weapon!=='brace' && beat.shot>=0 && beat.impact<1.14) volley(p,false,beat.shot,time);
+    if(beat.crossing!=null) launch??=longboat(group,swell);
+    launch?.(p,beat,time,plume);
+    if(p.order.weapon==='board') {
+      const to=p.boarding.target;
+      end.set(to.x,SEA+swell.height(to.x,to.z,time)+7,to.z);
+      burst(end,beat.impact,true,false,p.boarding.cmd.suppress);
+    } else if(p.order.weapon!=='brace' && beat.shot>=0 && beat.impact<1.14) volley(p,false,beat.shot,time);
     if(!p.sunk && beat.salvo>=0) volley(p,true,beat.salvo,time);
     if(beat.breached) {
       end.set(p.end.x,SEA+swell.height(p.end.x,p.end.z,time)+4,p.end.z);

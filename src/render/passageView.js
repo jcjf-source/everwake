@@ -4,6 +4,11 @@ import { SEA } from './reachSky.js';
 import { passageHull } from './passageHull.js';
 import { bowSpray } from './bowSpray.js';
 import { passageLand } from './passageLand.js';
+import { oceanWeather } from './oceanWeather.js';
+import { greatWake } from './passageChase.js';
+import { passageStorm } from './passageStorm.js';
+import { paintedOcean } from './paintedOcean.js';
+import { sounding } from './livingWater.js';
 import { sampleSwell } from './windSwell.js';
 import { underKeel, createChase } from './keelMotion.js';
 import { createKeelWash } from './keelWash.js';
@@ -31,20 +36,34 @@ function pullBack(pose,at,time,aspect,motion) {
 export function passageView(canvas,{current,quality,motion,vessel,dawn=false}) {
   const ship=current().ship;
   const wash=createKeelWash();
-  let aim;
+  let aim,focus;
+  function followSubject(subject) {
+    if(!subject) {focus=null;return;}
+    const r=subject.at.r-ship.at.r,q=subject.at.q-ship.at.q;
+    const yaw=q || r?Math.atan2(q+r*.5,-r*Math.sqrt(3)/2):focus?.yaw??0;
+    focus={yaw,high:subject.high,landfall:subject.landfall};
+  }
   const release=dawn ? t=>motion?Math.min(1,Math.max(0,(t-1.1)/9.2)):1 : undefined;
 
   function populate({scene,water,glow,uniforms,low}) {
     const hull=passageHull(ship,glow,uniforms.clock,uniforms.sun);
     scene.add(hull.vessel);
     const spray=bowSpray(scene,hull,low,uniforms);
-    const swell=sampleSwell(uniforms.grain.value.image.data,low);
-    const land=dawn?null:passageLand(scene,glow,current,swell);
+    const surface=water.mesh.material.uniforms;
+    const swell=sounding(sampleSwell(uniforms.grain.value.image.data,low),surface);
+    const land=dawn?null:passageLand(scene,glow,current,swell,uniforms);
+    const giant=dawn?null:greatWake(scene,glow,swell,surface.washFront.value);
+    const clouds=dawn?null:passageStorm(scene,uniforms);
     const chase=createChase();
     const size=Math.pow(hull.length/18,.61);
-    const origin=water.mesh.material.uniforms.waveOrigin.value;
-    let boat,at;
+    const origin=surface.waveOrigin.value;
+    let boat,at,field,here;
     function follow(time,shot,aspect) {
+      if(!dawn && here!==ship.at) {
+        here=ship.at;
+        field=oceanWeather(current());
+        swell.set(field,ship);
+      }
       boat=vessel();
       const {length,beam}=hull;
       at=underKeel(boat,time,length,beam,swell);
@@ -53,7 +72,7 @@ export function passageView(canvas,{current,quality,motion,vessel,dawn=false}) {
       hull.vessel.position.set(x,SEA+level-.76-(boat.damaged?.68:0),z);
       hull.vessel.rotation.set(roll,boat.turn,pitch,'YZX');
       wash.sample(time,X,Z,boat.turn,boat.thrust,length,beam);
-      const pose=chase(at,boat.turn,shot,aspect,time,size,motion);
+      const pose=chase(at,boat.turn,shot,aspect,time,size,motion,focus);
       // Ride over the seas between the lens and the ship. The glass never dips
       // under, and no crest stands in front of the deck for long.
       let clear=pose.y;
@@ -66,6 +85,8 @@ export function passageView(canvas,{current,quality,motion,vessel,dawn=false}) {
       pose.y=clear;
       if(dawn) return pullBack(pose,at,time,aspect,motion);
       land(at,pose,time);
+      giant(field?.shadow,ship,at,pose,time);
+      clouds(field,at,pose);
       spray(boat,at,pose,time);
       return pose;
     }
@@ -81,16 +102,20 @@ export function passageView(canvas,{current,quality,motion,vessel,dawn=false}) {
     return {follow,light,dispose(){land?.dispose();}};
   }
 
+  const nearby=paintedOcean(current);
   function paint(c,w,h,t,shot) {
     const boat=vessel();
-    aim=(x,y)=>paintedAim(boat.point,boat.turn,shot,x,y);
     const horizon=shot===2?.51:.415;
     const finished=dawn?release(t)>.5:ship.finished;
     paintedSea(c,w,h,horizon,t,boat.storm,finished);
     if (!finished || boat.storm) stormFront(c,w,h*horizon,t,lightningAt(t,boat.storm?1:.48));
     const k=Math.min(w/34,h/46)*(1+.29*shot);
-    drawEye(c,(x,z,y=0)=>({x:w*.5+(x-2.2*shot)*k,y:h*(horizon+.146)+(z*.283-y)*k}),{chains:ship.chains,finished},false,t);
-    const width=Math.min(w*.81,h*.69)*(shot===0?.64:shot===1?.83:1);
+    if(shot!==3 || !focus?.landfall) {
+      drawEye(c,(x,z,y=0)=>({x:w*.5+(x-2.2*shot)*k,y:h*(horizon+.146)+(z*.283-y)*k}),{chains:ship.chains,finished},false,t);
+    }
+    const pick=!dawn?nearby(c,w,h,t,shot,boat,horizon,focus):null;
+    aim=(x,y)=>pick?.(x,y)??paintedAim(boat.point,boat.turn,shot,x,y,focus);
+    const width=Math.min(w*.81,h*.69)*(shot===0?.64:shot===3?.51:shot===1?.83:1);
     c.save();
     c.translate(w*.5,h*.696+Math.sin(t*1.1)*h*.012);
     c.rotate(.064*Math.sin(t*.84));
@@ -100,5 +125,5 @@ export function passageView(canvas,{current,quality,motion,vessel,dawn=false}) {
     c.restore();
   }
   const view=createAbyssView(canvas,quality(),ship,motion,{populate,paint,wash,release});
-  return {...view,aim:(x,y)=>aim?.(x,y)};
+  return {...view,focus:followSubject,aim:(x,y)=>aim?.(x,y)};
 }

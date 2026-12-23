@@ -1,5 +1,6 @@
 import { engraving } from './engravings.js';
 import { INDEX } from '../../../../src/bells/catalogue.js';
+import { ROLE_CARDS } from '../../../../src/bells/roles.js';
 import { SEAS } from '../../../../src/data/archipelago.js';
 
 // Small illustrated scenes for the fan, deck browser and bell markers.
@@ -131,6 +132,10 @@ function tack(left) {
   return eclipse(left?139:34,17,ice)+(left?arrow:'<g transform="translate(168 0) scale(-1 1)">'+arrow+'</g>');
 }
 const art={
+  cutRig:()=>eclipse(37,25,mint)+move(15,5,.79,3,schooner(-1,fire))+
+    line('M2 89Q74 61 142 28M-3 80Q64 54 135 20',salt,2)+move(88,47,.98,35,engraving('anchor',mint)),
+  kegRaid:()=>move(37,5,.8,7,schooner(1,amber))+burst(105,43,1.47,fire)+
+    move(-11,17,.8,-9,barrels())+burst(72,53,.56,amber),
   guns:cannon,port:()=>seaTurn(1,amber),star:()=>seaTurn(-1,amber),pump:pail,brace:()=>shield('#c7b3ff'),
   screen:()=>eclipse(125,18,'#b6a5fb')+shield(ice),mend:hammer,charge:barrels,
   left:()=>tack(true),right:()=>tack(false),patch:()=>deck+move(85,48,.88,40,engraving('spanner',ice)),
@@ -167,6 +172,13 @@ const scenes={
   ironWall:['wall',11,'deck'],ironTeeth:['crown',-27,'guns'],
   smokeVeil:['mask',-11,'mist'],lanternRaid:['lunette',-19,'guns'],
   fleetSignal:['bell',-18,'deck'],countermarch:['pillar',-12,'turn'],
+  hushBolt:['trident',27,'mist'],boardingRun:['anchor',-45,'turn'],redFuse:['lantern',29,'guns'],
+  leeGuns:['rose',-12,'guns'],coralKnife:['bolt',48,'reef'],runningPatch:['spanner',21,'turn'],
+  ivoryLance:['whale',-41,'bow'],whaleLine:['coil',32,'turn'],flensing:['whale',18,'guns'],
+  firebreak:['spanner',-14,'storm'],furnaceShell:['pillar',-15,'chain'],squallWheel:['rose',-24,'storm'],
+  doubleHull:['wall',0,'resonance'],parapet:['crown',15,'guns'],beak:['wall',-35,'bow'],
+  moonWake:['lunette',-44,'turn'],nightGuns:['eye',-7,'moon'],shootingStar:['bolt',13,'bow'],
+  grandTurn:['crown',35,'turn'],mercy:['bell',9,'grove'],finalOrder:['bell',23,'chain'],
   steelBolt:['trident',40,'resonance'],netBolt:['trident',-8,'rope'],
   roundShot:['eye',15,'chain'],heatedShot:['bolt',31,'guns'],
   grape:['coil',-36,'chain'],pursuitGun:['anchor',-21,'guns'],
@@ -187,7 +199,7 @@ const scenes={
 
 function cut(id) {
   const [type,tilt,back]=scenes[id];
-  const {rarity,sea,hullId,index,owner}=INDEX[id];
+  const {rarity,sea,hullId,index,owner}=INDEX[id]??ROLE_CARDS.get(id);
   const gilded=rarity==='legendary',unique=rarity==='signature' || rarity==='hull';
   const colour=[amber,ice,'#a7deff','#ff8551','#cb99fa',mint,'#ffec94'];
   const hue=rarity==='weapon'?'#ff976f':rarity==='fitting'?mint:

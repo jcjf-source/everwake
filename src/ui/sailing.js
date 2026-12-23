@@ -4,7 +4,9 @@ import { arrivalAdvice } from './seaRules.js';
  * only describe the boat's route, what to show and which order to issue. */
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { availableMarks, cleared, mooring, nextLeg, seaPath, unlocked } from '../world/seaChart.js';
-import { capacity, hullOf, knots } from '../data/shipyard.js';
+import { inSight, roamers, seaMark } from '../world/seaLife.js';
+import { capacity, hullOf } from '../data/shipyard.js';
+import { courseLabel, courseWater, dangerText, flowText, sailingSpeed, seaWatch } from './seaOutlook.js';
 import { destination as convoyPort } from '../data/convoys.js';
 import { flagship, regionOf, REGIONS } from '../data/archipelago.js';
 import { canDock, fleetOrders, markName, progressIn } from '../systems/fleet.js';
@@ -28,8 +30,8 @@ export const canSteer=s=>s?.shore===null && !s.battle && !s.dive;
 
 /** A passage builds speed over the first few miles. Don't round a quiet
  * ship up to whole knots, or cap the last few refits on a fast hull. */
-export function pace(s,steps) {
-  const cruise=2700/knots(s);
+export function pace(s,steps,w) {
+  const cruise=2700/sailingSpeed(s,w).speed;
   return Math.round(cruise+130*Math.max(0,1-steps/5));
 }
 
@@ -49,25 +51,61 @@ export function plan(game,to,route=null) {
   const path=route ?? seaPath(w,s,to);
   if (!path || path.length<2) return null;
   const forecast=nextLeg(w,s,path,path.length-1);
-  const {contact,chase,stop,at,storm,wake}=forecast.at(-1);
-  const destination=path.at(-1);
+  const {contact,chase,stop,at,storm,wake,hull,foundered}=forecast.at(-1);
+  const water=courseWater(w,s,to,path,forecast);
+  const destination={...path.at(-1),...(to.track?{track:to.track}:{}),...(water.skirt?{skirt:true}:{})};
   const danger=contact?FOES[contact.kind].name:chase?'Pursuit':null;
-  const subject=contact ?? (!chase && same(at,destination) && availableMarks(w,s)
+  const alongside=!danger && !foundered && !stop && roamers(w,s,s.miles+forecast.length)
+    .find(m=>hexDistance(m.at,at)<=1);
+  const roaming=contact?.roaming?contact:alongside || null;
+  const subject=contact ?? roaming ?? (!foundered && !chase && same(at,destination) && availableMarks(w,s)
     .find(m=>same(m.at,at) && ['abyss','legend'].includes(m.type)));
-  const lookout=subject?readiness(s,subject):null;
+  const lookout=subject?readiness({...s,hull,wake},subject):null;
   const sea=subject?.sea??waterAt(w,s,at);
   const arrival={sea,storm,wake,quiet:s.quiet};
-  const warning=danger || (stop && !same(at,destination)?stop.name:null);
-  const name=nameAt(w,s,destination);
+  // A patrol can be the very same species as the beast chasing a cutter.
+  // Distinguish this earlier battle from reaching the rescue.
+  const intervening=to.track && contact && contact.id!==to.track;
+  const label=intervening && (contact.roaming?'Other hunter':contact.type==='guard'?'Blockade':'Patrol');
+  const warning=label?label+' · '+danger:danger || (stop && !same(at,destination)?stop.name:null);
+  const target=roaming && (roaming.id===to.track || hexDistance(roaming.at,destination)<=1);
+  const tracked=to.track && seaMark(w,s,to.track);
+  const name=tracked?FOES[tracked.kind].name:target?FOES[roaming.kind].name:nameAt(w,s,destination);
+  const flare=roaming && seaMark(w,s,roaming.id)?.left;
+  const nextFlare=flare && forecast.length>=flare;
+  const rescue=roaming?.rescue?(nextFlare?'Next flare · ':'Save ')+roaming.cutter.name+' · +'+roaming.rescue+' silver':
+    flare?'Flare expires before contact':'';
   const light=forecast.find(step=>step.beacon);
-  const detail=[name,(path.length-1)+' nm',
-    warning && warning!==name ? warning+' in '+forecast.length+' nm' : null,
+  const course={water,foundered,stopIn:forecast.length,roaming,rescue};
+  const detail=[dangerText(course),name,(path.length-1)+' nm',rescue,
+    alongside?'Engage when alongside':target?'Contact in '+forecast.length+' nm':
+    warning && warning!==name?warning+' in '+forecast.length+' nm':null,
     subject || chase?arrivalAdvice(sea,arrival,!!s.bells):null,
     lookout?.issues.length?lookout.label+' · '+lookout.issues[0]:null,
     light && (light.beacon===name?'Beacon shelter':light.beacon+' light'),
+    water.skirt?'Bypass':null,flowText(water),
     forecast.some(step=>step.storm)?'Squall':null].filter(Boolean).join(' · ');
-  return {destination,path:path.slice(1),name,detail,intercept:danger?at:null,
-    warning,lookout,arrival,signal:signalStop(w,s,forecast),stopIn:forecast.length,stormIn:forecast.findIndex(step=>step.storm)+1};
+  return {...course,destination,path:path.slice(1),name,detail,intercept:danger?at:null,
+    warning,lookout,arrival,signal:signalStop(w,s,forecast),stormIn:forecast.findIndex(step=>step.storm)+1};
+}
+
+export function changeCourse(game,preview) {
+  const next=preview?.water?.other;
+  if(!next) return null;
+  const course=plan(game,next.to,next.path);
+  if(next.returnTo && course) {
+    course.escape=next.returnTo;
+    course.water.other={label:'Return to route',to:next.returnTo};
+    course.detail='Break away · '+course.path.length+' nm · Then resume '+preview.name;
+  }
+  return course;
+}
+
+export function plotIntercept(game,id) {
+  const {world:w,ship:s}=game;
+  const mark=inSight(w,s).find(m=>m.id===id);
+  if(!mark || hexDistance(mark.at,s.at)<=1) return null;
+  return plan(game,{...mark.at,track:id});
 }
 
 export function tap(game,h,preview,travelling,inspect=false) {
@@ -75,6 +113,11 @@ export function tap(game,h,preview,travelling,inspect=false) {
   if (!canSteer(s)) return {kind:'orders'};
   if (!h) return {kind:travelling?'stop':'clear'};
   if(!inspect && hails(w,s).some(m=>same(m.at,h))) return {kind:'hail'};
+  const roving=inSight(w,s).find(m=>same(m.at,h) || same(m.cutter.at,h));
+  if(roving && !same(h,s.at) && !same(h,preview?.destination) && !same(h,travelling)) {
+    const next=plotIntercept(game,roving.id);
+    if(next) return {kind:'preview',preview:next};
+  }
   // The tidal fringe can be waded through on foot and sailed through by boat.
   const island=w.tileAt(h)?.island && w.islandAt(h);
   const to=island?.landing.water ?? h;
@@ -91,7 +134,7 @@ export function tap(game,h,preview,travelling,inspect=false) {
   if (!inspect && !travelling && same(preview?.destination,to)) return {kind:'travel',preview};
   const next=plan(game,to);
   if (!next) return {kind:'blocked',at:h,message:'No clear water route.'};
-  return {kind:!inspect && (travelling || hexDistance(s.at,to)===1)?'travel':'preview',preview:next};
+  return {kind:!inspect && (travelling || hexDistance(s.at,to)===1 && !next.water.harm)?'travel':'preview',preview:next};
 }
 
 /** A suggestion, never an automatic destination. Contracts take priority,
@@ -113,8 +156,9 @@ export function bearing(game) {
 
 export function status(game) {
   const {ship:s}=game;
+  const {speed,flow}=sailingSpeed(s,game.world);
   return {hull:maxHull(s),name:hullOf(s).name,cargo:'Cargo '+s.cargo+'/'+capacity(s)+' · '+s.bank+' silver',
-    rig:(s.quiet?'Quiet ':'Full ')+knots(s)+' kt'};
+    rig:(s.quiet?'Quiet ':'Full ')+Math.round(speed*10)/10+' kt'+(flow>0?' ↑':flow<0?' ↓':'')};
 }
 
 export function actions(game,preview,travelling) {
@@ -135,13 +179,18 @@ export function actions(game,preview,travelling) {
     add('orders',s.dive?'Resume dive':'Resume fight','','sail');
     return list;
   }
-  if (preview) add('go','Sail',preview.name,'sail-route');
+  if (preview) {
+    const hit=preview.water?.hazards[0],other=preview.water?.other;
+    add('go',courseLabel(preview),hit?hit.name+' · '+hit.in+' nm':preview.name,'sail-route');
+    if(other) add('detour',other.label,other.cost,'detour');
+  }
   if (preview?.lookout) {
     const foe=preview.lookout;
     add('lookout','Scout',foe.over?'Outmatched':foe.health+' HP','contact');
   }
   if (preview) add('waterline','Waterline','','waterline');
-  if (preview?.signal && !signal) add('sail-hail','Sail & hail',preview.signal.miles+' nm','sail-hail');
+  if (preview?.signal && !signal && preview.water?.hazards[0]?.in!==1)
+    add('sail-hail','Sail & hail',preview.signal.miles+' nm','sail-hail');
   const menu=fleetOrders(game).filter(o=>!o.disabled);
   const nearby=menu.filter(o=>o.id==='defend' || o.id==='recover' || o.id.startsWith('mark.') || o.id==='land');
   for (const o of nearby.slice(0,2)) {
@@ -150,7 +199,10 @@ export function actions(game,preview,travelling) {
   }
   hail();
   if (seaPrize(s)) add('prizes','Prizes','','prizes');
-  if (list.length<3 && menu.some(o=>o.id==='kit')) add('kit','Repair',String(s.repairs),'kit');
+  if ((list.length<3 || preview?.foundered) && menu.some(o=>o.id==='kit')) add('kit','Repair',String(s.repairs),'kit');
   if (!preview && list.length<3) add('waterline','Waterline','','waterline');
+  const {chase}=seaWatch(game.world,s);
+  if (chase && !chase.near && !preview?.roaming && list.length<5)
+    add('intercept',chase.target.rescue?'Save':'Intercept',chase.target.rescue?chase.target.cutter.name:chase.name,'intercept');
   return list;
 }

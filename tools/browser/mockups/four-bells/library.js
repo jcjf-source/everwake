@@ -1,4 +1,8 @@
-import { grade, MOUNTS, sockets, stockOrder } from '../../../../src/bells/armoury.js';
+import { grade, modOwned, MODS, MOUNTS, sockets, stockOrder } from '../../../../src/bells/armoury.js';
+import { roleCost } from '../../../../src/bells/progression.js';
+import { roleFor, ROLES_BY_ID, POSTS } from '../../../../src/bells/roles.js';
+import { rolesPanel, trialKey, withRole } from './rolesPanel.js';
+import { testDraft } from './practice.js';
 import { shop, missingGear, draftKit } from './workshop.js';
 import { HULLS, tierOf } from '../../../../src/data/hulls.js';
 import { ALL, ABOARD, INDEX, legendary, regular, signatureFor } from '../../../../src/bells/catalogue.js';
@@ -24,7 +28,8 @@ const numbered=i=>String(i+1).padStart(2,'0');
 export function library(setup,rig,log,save,tab='ready',port=null) {
   let berth=port?.read();
   const startGear=tab==='gear';
-  let tuning=false;
+  let subpanel=null,pinned=null,quote=0;
+  const trials=new Map();
   if(startGear) tab='orders';
   let hull=HULLS[setup.hullId],kit;
   const signatures=new Map();
@@ -72,7 +77,9 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
         <div class="libraryFilters">
           <input id="query" type="search" aria-label="Search the card catalogue" placeholder="Find a card" maxlength="48">
           <select id="school" aria-label="Filter by playstyle">${options({any:'All styles',...SCHOOL})}</select>
-          <select id="rarity" aria-label="Filter by rarity or availability">${options({...filters,...RARITY})}</select>
+          <select id="rarity" aria-label="Filter by rarity or availability">
+            ${options(filters)}${berth?'<option id="postFilter" value="posted" hidden></option>':''}${options(RARITY)}
+          </select>
         </div>
         <div id="cardGrid" aria-label="Card catalogue"></div>
         <div class="pages">
@@ -130,8 +137,18 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
 
   function manifest() {
     const ids=baseCards(draft);
+    if(berth) {
+      const post=POSTS[draft.post];
+      get('postFilter').hidden=!post;
+      get('postFilter').textContent=post?post.name+' · −1 crew':'';
+      if(!post && get('rarity').value==='posted') get('rarity').value='orders';
+    }
     get('deckSize').textContent=sizeOf(draft)+' cards';
-    get('useDeck').textContent=(berth?'Save deck · ':'Use deck · ')+sizeOf(draft);
+    quote=berth?roleCost(berth,draft):0;
+    const short=berth && quote>berth.bank;
+    get('useDeck').disabled=!!short;
+    get('useDeck').textContent=short?'Need '+(quote-berth.bank)+' silver':quote?'Save deck · '+quote+' silver':
+      (berth?'Save deck · ':'Use deck · ')+sizeOf(draft);
     get('sourceList').innerHTML=sourceList(draft);
     get('baseList').innerHTML=ids.map((id,i)=>`<button data-base="${i}" aria-pressed="${slot===i && regular(pick)}">
       <span>${numbered(i)}</span>${art(kit[id].icon)}<b>${kit[id].name}</b><em>${kit[id].cost}</em></button>`).join('');
@@ -157,6 +174,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     const ready=fit(pick);
     const full=!special && ids.filter(id=>id===pick).length>=2;
     const props=[RARITY[card.rarity],SCHOOL[card.school],card.cost+' crew'];
+    if(card.staffed) props.push(POSTS[card.staffed].name+' saves 1');
     if(card.power) props.push(card.range+' m',card.half*2+'° arc');
     get('inspectCard').innerHTML=face(pick,kit);
     get('readText').textContent=card.text;
@@ -179,8 +197,8 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     const part=sourceFor(card);
     if(part) {
       const current=equipment(draft).find(p=>p.type===part.type);
-      const on=current===part,ship=part.type==='hull';
-      const mate=part.cards.find(c=>c.id!==pick);
+      const on=current.cards.some(c=>c.id===pick),ship=part.type==='hull';
+      const mate=(on?current:part).cards.find(c=>c.id!==pick);
       const owned=ship?canBoard(part.id):!berth || grade(berth,part.id)>=0;
       button.disabled=!owned;
       button.textContent=on?'View ship & gear':button.disabled?'Locked':(ship?'Choose ':'Fit ')+part.name;
@@ -189,6 +207,10 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
         'Win '+tierOf(part.id).chains+' duels in this voyage to unlock this hull.':
         'Replaces '+current.cards.map(c=>c.name).join(' and ')+'.';
       get('useRule').textContent=part.name+' · Paired with '+mate.name+'. '+rule;
+      if(ship && part.id===draft.hullId && !on) {
+        button.textContent='Change tuning';
+        get('useRule').textContent='Tune this card to keep it with your ship role.';
+      }
     }
     button.classList.toggle('equipped',!!special && active);
     for(const b of box.querySelectorAll('[data-design]')) b.setAttribute('aria-pressed',String(b.dataset.design===pick));
@@ -200,12 +222,15 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     const slots=[...kitCards(draft),...ids,...extra,draft.signature,draft.legend];
     const query=get('query').value.trim().toLowerCase();
     const school=get('school').value,rarity=get('rarity').value;
-    const choices=ALL.filter(({id})=>{
+    const role=roleFor(draft.hullId,draft.role);
+    const pool=role?[...ALL,role.card]:ALL;
+    const choices=pool.filter(({id})=>{
       const c=kit[id];
       if(school!=='any' && school!==c.school) return false;
-      if(rarity==='orders' && (!regular(id) || !fit(id)) ||
+      if(rarity==='posted' && (!c.staffed || !regular(id) || !fit(id)) ||
+         rarity==='orders' && (!regular(id) || !fit(id)) ||
          rarity==='ready' && !fit(id) || rarity==='aboard' && !slots.includes(id) ||
-         rarity==='missing' && known(log,id) || RARITY[rarity] && rarity!==c.rarity) return false;
+         rarity==='missing' && (known(log,id) || c.role) || RARITY[rarity] && rarity!==c.rarity) return false;
       const ship=c.rarity==='signature'?HULLS[c.hullId].name:sourceFor(c)?.name??'';
       return [c.name,c.text,c.effect,c.suit,ship,RARITY[c.rarity],SCHOOL[c.school]].join(' ').toLowerCase().includes(query);
     });
@@ -226,7 +251,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
         INDEX[id].rarity==='signature' && !fit(id)?HULLS[INDEX[id].hullId].name:'';
       return `<button data-design="${id}" aria-label="${kit[id].name} · ${RARITY[kit[id].rarity]} ${part && count?'Fitted ':''}${tag}">
         ${face(id,kit)}${tag?'<em>'+tag+'</em>':''}</button>`;
-    }).join(''):`<p>No matches. <button id="resetFilter">Show all ${ALL.length} cards</button></p>`;
+    }).join(''):`<p>No matches. <button id="resetFilter">Show all ${pool.length} cards</button></p>`;
     get('range').textContent=shown.length?(start+1)+'–'+(start+shown.length)+' of '+choices.length:'No cards';
     get('nextPage').disabled=start+PAGE>=choices.length;
     get('previousPage').disabled=!view;
@@ -242,7 +267,8 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     gallery(true);
   }
   function outfit() {
-    get('outfit').innerHTML=tuning?tuningPanel(berth,draft):outfitPanel(draft,kit,berth);
+    get('outfit').innerHTML=subpanel==='roles'?rolesPanel(berth,draft,setup,pinned,trials):
+      subpanel==='tune'?tuningPanel(berth,draft):outfitPanel(draft,kit,berth);
   }
   function render() {
     manifest();
@@ -252,7 +278,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     if(berth && !get('armoury').hidden) get('armoury').innerHTML=shop(berth,draft,kit);
   }
   function togglePanel(gear,scrollTo) {
-    tuning=false;
+    subpanel=null;
     if(berth) {
       const market=gear==='market';
       get('armoury').hidden=!market;
@@ -303,20 +329,61 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     const mount=e.target.closest('[data-mount]')?.dataset.mount;
     if(mount) togglePanel(true,mount);
   };
-  function compare(on) {
-    tuning=on;
+  function compare(page) {
+    subpanel=page;
     outfit();
-    message(on?'Hull tuning uses no silver or upgrade sockets.':'Choose gear and the cards you draw first.');
+    message(page==='roles'?'Try a role, then save to fit it. You can switch back for free.':
+      page==='tune'?'Hull tuning uses no silver or upgrade sockets.':'Choose gear and the cards you draw first.');
     get('outfit').scrollTop=0;
-    (on?get('outfit').querySelector('[data-tune][aria-pressed=true]')??get('backToShip'):get('tuneHull')).focus({preventScroll:true});
+    const focus=page==='roles'?'[data-role][aria-pressed=true], #noRole[aria-pressed=true]':'[data-tune][aria-pressed=true]';
+    (get('outfit').querySelector(focus)??get('backToShip')??get('tuneHull')).focus({preventScroll:true});
+  }
+  function changeRole(b) {
+    const {role,post}=b.dataset;
+    if(b.id==='postOrders') {
+      togglePanel(false);
+      filter('posted');
+      get('cardGrid').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+      message(POSTS[draft.post].name+' saves 1 crew on these orders. Choose a card and a slot to swap.');
+      return;
+    }
+    if(b.id==='trialBuild') {
+      const key=trialKey(berth,draft);
+      return testDraft(berth,draft,result=>{
+        if(result) trials.set(key,result);
+        outfit();
+        message(!result?'Back in port. Your draft and silver are untouched.':
+          pinned?'Trial logged. Swap builds to use the pinned one.':'Trial logged. Pin this build to compare it with another.');
+        get('trialBuild').focus({preventScroll:true});
+        if(result) get('outfit').querySelector('.build-lines').scrollIntoView({block:'nearest'});
+      });
+    }
+    if(b.id==='pinBuild') pinned=draft;
+    else if(b.id==='swapBuilds' && pinned) [pinned,draft]=[draft,pinned];
+    else if(b.id==='clearPin') pinned=null;
+    else if(post) draft={...draft,post};
+    else if(role || b.id==='noRole') draft=withRole(draft,ROLES_BY_ID.get(role));
+    else return;
+    refreshKit();
+    render();
+    const focus=role?'[data-role="'+role+'"]':post?'[data-post="'+post+'"]':
+      b.id==='clearPin'?'#pinBuild':b.id==='pinBuild'?'#swapBuilds':'#'+b.id;
+    get('outfit').querySelector(focus)?.focus({preventScroll:true});
+    message(b.id==='pinBuild'?'Preview pinned. Try another build to compare.':
+      b.id==='swapBuilds'?'Pinned build moved to preview. Save to fit it or swap back.':
+      quote?'Save deck buys this role for '+quote+' silver.':'Save to fit this build for free.');
   }
   get('outfit').onclick=e=>{
     const b=e.target.closest('button');
-    if(!b) return;
+    if(!b || b.disabled) return;
     const {weapon,fitting,lead,inspect,step,stock,tune}=b.dataset;
-    if(b.id==='tuneHull' || b.id==='backToShip') {compare(!tuning);return;}
-    if(tuning && tune && !b.disabled) {
+    if(b.id==='backToShip') return compare(null);
+    if(b.id==='tuneHull' || b.id==='roleTuning') return compare('tune');
+    if(b.id==='specialise' || b.id==='tuneRole') return compare('roles');
+    if(subpanel==='roles') return changeRole(b);
+    if(subpanel==='tune' && tune) {
       draft={...draft,tuned:draft.tuned===tune?null:tune};
+      if(!draft.tuned) draft=withRole(draft,null);
       refreshKit();
       render();
       message(draft.tuned?kit[tune].name+' tuned. Save deck to fit it.':'Both cards back to standard.');
@@ -408,7 +475,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     if(!next) return;
     draft=next;
     if(berth && preset.mods) {
-      draft={...draft,mods:preset.mods};
+      draft={...draft,mods:preset.mods,tuned:preset.tuned,role:preset.role,post:preset.post};
       refreshKit();
     }
     slot=0;
@@ -421,7 +488,11 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
   get('equipCard').onclick=()=>{
     const part=sourceFor(kit[pick]);
     if(part) {
-      if(!equipment(draft).includes(part)) {
+      if(part.type==='hull' && part.id===draft.hullId) {
+        togglePanel(true,'hull');
+        if(!kitCards(draft).includes(pick)) compare('tune');
+        return;
+      } else if(!equipment(draft).includes(part)) {
         if(part.type==='hull') selectHull(pickHull(draft,part.id));
         else setPart(part.type,part.id);
       }
@@ -439,6 +510,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
   };
   get('undoDeck').onclick=()=>{
     draft=setup;
+    pinned=null;
     signatures.clear();
     refreshShip();
     slot=0;
@@ -451,7 +523,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
   };
   get('exitLibrary').onclick=()=>box.close();
   get('useDeck').onclick=()=>{
-    if(save(draft)===false) return message('Unable to fit this deck. Review your equipment.');
+    if(save(draft,quote)===false) return message('Unable to fit this deck. Review your equipment.');
     box.close();
   };
   box.addEventListener('close',()=>{box.remove();port?.close();},{once:true});
@@ -478,7 +550,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
         const mount=MOUNTS.find(m=>m.id===wear);
         setPart(mount.type,wear);
         return;
-      } else if(socket && berth.bells.mods.includes(socket)) {
+      } else if(socket && MODS.some(m=>m.id===socket && modOwned(berth,m))) {
         const active=draft.mods.includes(socket);
         if(!active && draft.mods.length>=sockets(berth)) return;
         const mods=active?draft.mods.filter(id=>id!==socket):draft.mods.concat(socket);
@@ -496,6 +568,6 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
   togglePanel(startGear);
   document.body.append(box);
   box.showModal();
-  if(berth && port.tune) compare(true);
+  if(berth && port.page) compare(port.page);
   if(!startGear && get('useBuild').disabled && !get('buildRule').offsetHeight) message(get('buildRule').textContent);
 }

@@ -36,6 +36,38 @@ This file records notable project changes, newest first. There are no releases y
 
 ### Four Bells at sea
 
+#### Private campaign merged into `main` (2026-12-23)
+
+- The [five local starts](expansion1/ROADMAP.md#which-build-has-what) now run from `main`. The full campaign includes combat tactics, ship roles, ocean hazards and island stories across all six seas.
+- The public game still ends at the overlook. Ordinary saves stay separate from the local campaign.
+
+#### The unlit lanterns on `feat/reach-island-diversity` (2026-12-23)
+
+- Run `npm run preview:islands` for [Lowtide](expansion1/PLAYTEST.md#the-broken-span). Look under the broken bridge from **Waterline → Coast**. Go ashore and follow the trail to the lantern. Both ways through the wreckage let you bring Nell aboard.
+- Search twelve larger islands across six seas. Pick one of two promises in each ruin, recover a relic from the paired dungeon and earn a benefit for the ship or the landing party. Choose a short way out or risk the last lamp oil for two hidden caches. Oaths still require all three shore fights.
+- Other wanderers lost their glow on the descent. Look for one at a supply site in each sea. A new first mate can help you ashore and at sea. Read **Log → By your light** as the chains fall. Your own crew repairs the ship at cleared anchorages.
+- A fresh private campaign has the larger coasts. Previous campaigns keep their islands and can follow the new trails. The public game still ends at the overlook.
+
+#### Living ocean on `feat/reach-living-ocean` (2026-12-23)
+
+- [Sail from Widow’s Knot](expansion1/PLAYTEST.md#try-the-living-ocean-at-widows-knot) with `npm run preview:ocean`. Choose **Waterline → Watch** to look toward danger or a fight on the horizon. The public game still ends at the overlook.
+- Once you secure an outpost, ride currents, skirt twelve whirlpools and dodge lightning. The helm shows the next hit and total hull at risk, then stops before damage. Plot a **Bypass**, **Break away** to clear water, lower the sail or spend a repair kit.
+- A hunter in each sea chases a cutter beyond the fixed patrols. Intercept it before the flare fades and win the fight for extra silver. A bypass aims ahead of the beast and warns when the rescue will be too late. Only sailing advances the chase. After the first chain breaks, watch for the Leviathan and run quiet to cross its wake.
+
+#### Ship progression on `feat/reach-ship-progression` (2026-12-23)
+
+- [Try the new Skiff builds](expansion1/PLAYTEST.md#try-two-builds-at-the-sunken-crown) with `npm run preview:ships`. Fight the same opponent in a free sea trial and pin the result to compare damage, crew and Wake before buying. The public game stays locked at the overlook.
+- After securing an outpost, tune one hull card and win twice on that hull. Pick from three roles on each of seven ships. Keep the tune, replace the other hull card and post a sailor to save crew on matching orders. Veterans can change posts. **Standard** restores the original pair.
+- Inspect roles on ships you have yet to buy under **Hulls**. Compare refit costs with the price of the next tier. In the captain’s deck, use **Cheaper orders** to build around a post.
+- **Log → Lost gear** plots courses to six optional socket upgrades. Combine a supply chart ashore with a wreck at sea. Previous finds count and recovered gear stays with your fleet across tides.
+
+#### Charged strikes and boarding on `feat/reach-combat-depth` (2026-12-23)
+
+- Use `npm run preview:combat` to [play the Ash Corsair fight](expansion1/PLAYTEST.md#try-the-corsair-at-salt-steps). The regular preview still opens at Lantern Isle and the public game still ends at the overlook.
+- Twelve rivals warn you a turn before their heavy attack. Break the wind-up, dodge the striped area, block the damage or risk a station. Later foes have thicker armour. The Leviathan changes its weakness each phase.
+- Close on another ship and choose one boarding party per battle. Cut the stays to stop enemy fire or risk a loud powder raid. The station you send stays empty for the rest of the turn.
+- A bow hit leaves the enemy Hooked next turn, extending boarding range and boosting the first gun hit. A gun hit leaves them Exposed to a stronger, quieter bow hit. Older battles keep their rules through settlement.
+
 #### First voyage on the Shattered Coast
 
 - Follow six missing keepers through the [private campaign](expansion1/PLAYTEST.md#first-playtest). Choose any four outposts to reach the Crown. The first pass at Gull Rock highlights a turn and a possible shot from your own cards.

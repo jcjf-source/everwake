@@ -1,6 +1,7 @@
 import { hexesInRange } from '../world/hex.js';
 import { restTurn } from './boatMotion.js';
 import { sightings } from './seaSights.js';
+import { oceanWeather } from './oceanWeather.js';
 import { relativeMiles, roseAim, ROSE_RANGE } from './steering.js';
 
 const rim=202,mile=rim/ROSE_RANGE;
@@ -19,7 +20,13 @@ export function nearbyPins(g) {
   }
   for(const m of sightings(g)) {
     const safe=['spring','dive','wreck'].includes(m.type);
-    add(m.at,m.type==='signal'?'signal':safe?'cache':'danger');
+    add(m.at,m.type==='signal' || m.type==='cutter'?'signal':safe?'cache':'danger');
+  }
+  const weather=oceanWeather(g);
+  if(weather) {
+    for(const e of weather.pools) add(e.at,'pool');
+    for(const p of weather.peaks) add(p.at,'storm');
+    if(weather.shadow) add(weather.shadow.at,'shadow');
   }
   return list;
 }
@@ -67,7 +74,13 @@ function pinAt(c,{kind,x,y}) {
   c.save();
   c.translate(x*mile,y*mile);
   c.beginPath();
-  if(kind==='danger') {
+  if(kind==='pool' || kind==='shadow') {
+    c.arc(0,0,kind==='pool'?19:38,0,tau);
+    c.fillStyle=kind==='pool'?'#208f84':'#6c345f';
+  } else if(kind==='storm') {
+    c.moveTo(8,-19);c.lineTo(-10,2);c.lineTo(-2,2);c.lineTo(-7,19);c.lineTo(11,-3);c.lineTo(3,-3);
+    c.fillStyle='#d7cbff';
+  } else if(kind==='danger') {
     c.moveTo(0,-15);
     c.lineTo(14,10);
     c.lineTo(-14,10);
@@ -93,6 +106,11 @@ function pinAt(c,{kind,x,y}) {
   c.lineWidth=7;
   c.stroke();
   c.fill();
+  if(kind==='pool' || kind==='shadow') {
+    c.lineWidth=4;c.strokeStyle=kind==='pool'?'#c0fff2':'#ff9679';
+    c.stroke();
+    ring(c,kind==='pool'?8:17,kind==='pool'?'#e7fff4':'#ffb096',5);
+  }
   c.restore();
 }
 

@@ -1,7 +1,9 @@
 /** Entry point for the loopback playtest. Never loaded by the ordinary game. */
 import { createGame, createTurnSystem } from '../src/core/game.js';
+import { parseSave } from '../src/systems/persistence.js';
 import { STAIR_LANDINGS } from '../src/data/events/pass.js';
 import { createZoneWorld, registerReach } from '../src/world/zones.js';
+import { mooring } from '../src/world/seaChart.js';
 import * as coast from '../src/world/campaign.js';
 import * as shore from '../src/ui/shore.js';
 
@@ -24,9 +26,41 @@ export function startAtHarbour(seed) {
   return game;
 }
 
+// This is a normal, resumable Skiff voyage. No fabricated hit, inventory
+// or combat state. Only the initial approach is played for the captain.
+function startAtSaltSteps() {
+  const game = startAtHarbour('everwake');
+  const turns = createTurnSystem();
+  function order(id, extra = {}) {
+    const r = turns.perform(game, { type: 'fleet', id, ...extra });
+    if (!r.ok) throw new Error('Salt Steps approach failed at ' + id);
+  }
+  order('commission');
+  order('cast');
+  const to = mooring(game.world, 'steps');
+  for (let i = 0; i < 15 && !game.ship.battle; i++) order('sail', { to });
+  if (game.ship.quarry !== 'steps' || game.ship.battle?.kind !== 'corsair')
+    throw new Error('Salt Steps needs a new course to the Corsair');
+  return game;
+}
+
+// Called only for an empty preview slot. Later visits resume the captain's
+// own progress through the usual save loader, even in the middle of a duel.
+function startAtShipyard() {
+  const result = parseSave(document.getElementById('shipyard-save').textContent);
+  if (!result.ok) throw new Error('Could not restore the shipyard voyage. ' + result.error);
+  return result.game;
+}
+
 // Old station scenarios keep their own entry for regression tests.
-const orders = new URL(import.meta.url).searchParams.has('orders');
-registerReach({ ...coast, createReachWorld: (seed, radius) => coast.createReachWorld(seed, radius, orders) }, startAtHarbour, async (...args) => {
+const options = new URL(import.meta.url).searchParams;
+const orders = options.has('orders');
+// The recorded Widow’s Knot crossing depends on the old shipping lanes.
+// A loaded captain always supplies the version of their own coastline.
+const coastline = options.has('oldCoast') ? 2 : 3;
+const start = orders && options.has('ships') ? startAtShipyard :
+  orders && options.has('combat') ? startAtSaltSteps : startAtHarbour;
+registerReach({ ...coast, createReachWorld: (seed, radius, terrain=coastline) => coast.createReachWorld(seed, radius, orders, terrain) }, start, async (...args) => {
   const { openVoyage } = await import('../src/ui/voyage.js');
   openVoyage(...args);
 }, shore);

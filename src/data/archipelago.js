@@ -13,7 +13,7 @@ export const SEAS = [
     lore:'The sea has frozen in the shape of a breaking wave. Voices ring inside it when the wind drops.',
     land:['rimewolf','skeleton','wight','wisp','crows'], foes:['eel','siren','ghost'] },
   { name:'Cinder Strait', colour:'#fd9768', boss:'Furnace of the East', guardian:'ironclad',
-    lore:'The drowned forges burn again. Their furnacemen feed a ship too heavy to float.',
+    lore:'The drowned forges burn again. Dead hands stoke the boilers of a ship too heavy to float.',
     land:['cinderling','husk','boar','skeleton','wisp'], foes:['ironclad','corsair','raider'] },
   { name:'The Verdigris Deep', colour:'#a6d988', boss:'The Green Maw', guardian:'hydra',
     lore:'Copper vines run between the islands. Wound one root and the whole forest tastes blood.',

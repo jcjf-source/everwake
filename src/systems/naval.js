@@ -3,6 +3,7 @@ import { hashInts } from '../core/rng.js';
 
 import { extraNoise, regionalOrders, regionalHit, regionalEnd, shiftCover } from './regionalCombat.js';
 import { HULLS, hullOf, PARTS, fitted, crewOf, chargeLimit } from '../data/shipyard.js';
+import { seaGift } from '../data/islandQuests.js';
 import { prepareIntent, intentOf, strikePower, boundary, submerged, heart } from './navalIntents.js';
 import { colours } from '../data/banners.js';
 import { prowRank, convoyDamage } from '../data/convoys.js';
@@ -30,7 +31,8 @@ export const LANES = 7;
 export const STATIONS = STATION_NAMES;
 export const DAMAGE = ['Snared', 'Flooding', 'Broken'];
 export const MAX_CREW = 4;
-export const maxHull = ship => ship.ranks ? hullOf(ship).health + 3*ship.ranks.keel + (fitted(ship,'oak') ? 6 : 0) : ship.upgrade === 'oak' ? 24 : 18;
+export const maxHull = ship => ship.ranks ? hullOf(ship).health + 3*ship.ranks.keel + (fitted(ship,'oak') ? 6 : 0)
+  + (seaGift(ship,'flint')?4:0) : ship.upgrade === 'oak' ? 24 : 18;
 export const wakeWord = (n,finished=false) => n >= 100 ? 'Breached' : n >= 70 ? finished?'High':'Close' : n >= 34 ? 'Stirred' : 'Calm';
 export const lanes = b => [b.pos - b.facing, b.pos, b.pos + b.facing];
 const inside = n => n >= 0 && n < LANES;
@@ -78,6 +80,7 @@ function forecast(b, ship, riding=false) {
   b.crew = crewOf(ship)+Number(riding);
   b.guard = HULLS[ship.hullId].guard??0;
   if (b.round === 1) {
+    if (seaGift(ship,'brass')) b.guard+=4;
     if (ship.mate==='bryn') b.guard+=3;
     if (ship.mate==='orra') b.crew+=2;
     if (fitted(ship,'star')) b.crew += 2;

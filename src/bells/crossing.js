@@ -39,7 +39,7 @@ export const crewFor=s=>{
   const total=h.crew+Number(!!h.stormHand && storm(s))-Number(quiet(s) && s.round===1);
   const extra=s.fit?Number(!!s.fit.mods.flag)+Number(s.round<=s.fit.watch)+
     (s.round===1?s.fit.crew:0)+(s.hp*2<s.maxHull?s.fit.moth:0):0;
-  return 'ABCDEFGHIJKL'.slice(0,total+extra);
+  return 'ABCDEFGHIJKL'.slice(0,Math.min(12,total+extra)-Number(!!s.fit?.post));
 };
 
 export function deployment({hullId,sea,approach='full',voyage=false,campaign=false}) {

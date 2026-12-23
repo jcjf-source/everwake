@@ -1,6 +1,7 @@
 import { LEGENDS } from './legends.js';
 import { SUNKEN } from './sunkenGear.js';
 import { HULLS } from './hulls.js';
+import { seaGift } from './islandQuests.js';
 
 export { HULLS };
 
@@ -25,7 +26,7 @@ export function hullOf(s,i=s.hullId) {
   return grade?{...h,health:h.health+7*grade,slots:h.slots+grade}:h;
 }
 export const refitCost=s=>25*(1+gradeOf(s))**2+20*(HULLS[s.hullId].tier-1);
-export const capacity = (s,i=s.hullId) => HULLS[i].hold + 4*gradeOf(s,i) + 6*s.ranks.hold;
+export const capacity = (s,i=s.hullId) => HULLS[i].hold + 4*gradeOf(s,i) + 6*s.ranks.hold + (seaGift(s,'rafts')?5:0);
 export function knots(s) {
   const full=HULLS[s.hullId].knots+gradeOf(s)+2*s.ranks.silks;
   return s.quiet?full*6/10:full;

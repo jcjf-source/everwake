@@ -1,4 +1,5 @@
 import { sourceFor } from '../../../../src/bells/equipment.js';
+import { POSTS } from '../../../../src/bells/roles.js';
 import { RARITY } from '../../../../src/bells/patterns.js';
 import { handSlots, peekScale, CARD_RATIO } from '../../../../src/ui/handLayout.js';
 import { suggest } from '../../../../src/bells/battle.js';
@@ -13,14 +14,14 @@ const subjects={Guns:'rust',Sail:'azure',Powder:'amber',Repair:'sea',Guard:'viol
 export function face(key,kit,spent=false,preview=false) {
   const id=kind(key),c=kit[id];
   const tag=c.station==='guns'?'Loud':c.station==='bow'?'Quiet':c.suit;
-  const stamp=spent?'Spent':preview?'Preview':c.tuned?'Tuned':c.grade===2?'Rare gear':c.grade===1?'Fine gear':c.rarity==='legendary'?'1 use':c.rarity==='signature'?'Signature':
+  const stamp=spent?'Spent':preview?'Preview':c.tuned?'Tuned':c.role?'Role':c.grade===2?'Rare gear':c.grade===1?'Fine gear':c.rarity==='legendary'?'1 use':c.rarity==='signature'?'Signature':
     ['rare','uncommon','hull','weapon','fitting'].includes(c.rarity)?RARITY[c.rarity]:'';
   const noise=c.noise && c.power?(c.noise>0?'+':'−')+Math.abs(c.noise)+' Wake':'';
   const note=noise||tag;
   const density=c.text.length>63?' dense':c.text.length>47?' long':'';
   return `<span class="portrait${spent?' spent':''} ${subjects[c.suit]} ${c.rarity==='ship'?'aboard-card':c.rarity}${density}${c.tuned?' tuned':''}">
     <span class="scene">${vignette(id)}</span>
-    <span class="denom"><span>${c.cost}</span>${art('sailor')}</span>
+    <span class="denom${c.staffed?' posted':''}"${c.staffed?' title="'+POSTS[c.staffed].name+' · 1 less crew"':''}><span>${c.cost}</span>${art('sailor')}</span>
     ${stamp?'<span class="badge">'+stamp+'</span>':''}
     <span class="caption">${c.name}</span>
     <span class="rule-text">${c.text}</span>
@@ -117,12 +118,13 @@ function readiness(p,item,at) {
   const cmd=e.cmd;
   if(e.error) {
     const fault=Object.values(FAULT).find(label=>e.error.startsWith(label));
-    return {cmd,issue:fault??(e.error.includes('crew')?'No crew':'Intact'),miss:!!fault};
+    const away=e.error.includes('crew away');
+    return {cmd,issue:fault??(away?'Crew away':e.error.includes('crew')?'No crew':'Intact'),miss:!!fault || away};
   }
   if(e.cancelled) return {issue:'Held',cmd};
   if(e.shot && !choice.trial.reason) {
     const {index,dealt}=e;
-    if(dealt) return {hit:true,label:BELLS[index]+' · '+dealt+' hit',index,dealt,cmd};
+    if(dealt) return {hit:true,label:BELLS[index]+' · '+dealt+(e.follow?' hit ✦':' hit'),index,dealt,cmd,follow:e.follow};
     return {miss:true,label:e.shot.miss==='Out of range'?'Too far':'Miss',cmd};
   }
   if(item.id==='patch' && e.fixed.length) return {label:'Fix '+STATIONS[e.fixed[0]],cmd};
@@ -145,7 +147,7 @@ export function showBadges(p,preview=false) {
     const coin=b.querySelector('.denom');
     coin.firstElementChild.textContent=shown.cost;
     coin.classList.toggle('discount',shown.cost<c.cost);
-    b.classList.toggle('synergy',!!(shown.triggered || shown.silent));
+    b.classList.toggle('synergy',!!(shown.triggered || shown.silent || info.follow));
     if(c.power) {
       const note=b.querySelector('.suit');
       const noise=shown.silent?'Silent':(c.noise>0?'+':'−')+Math.abs(c.noise)+' Wake';
@@ -160,8 +162,9 @@ export function showBadges(p,preview=false) {
     if(!preview) {
       b.disabled=dormant;
       const origin=sourceFor(c);
-      const description=c.name+(c.tuned?' · Tuned':'')+' · '+(origin?origin.name+' · ':'')+shown.cost+' crew · '+c.text+(shown.silent?' Silenced.':'');
-      const note=label||issue;
+      const description=c.name+(c.tuned?' · Tuned':'')+' · '+(origin?origin.name+' · ':'')+shown.cost+' crew · '+
+        (c.staffed?POSTS[c.staffed].name+' saves 1 crew. ':'')+c.text+(shown.silent?' Silenced.':'');
+      const note=info.follow?label+' · '+info.follow.name+' bonus included':label||issue;
       b.setAttribute('aria-label',used>=0?'Recall '+c.name+' from '+label:
         description+(note?' '+note:'')+(ship?' Returns every turn.':''));
     }

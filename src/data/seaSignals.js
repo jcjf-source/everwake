@@ -1,21 +1,21 @@
 // Three sightings along real passages in each sea. The skiff brings
-// a survivor, the pontoon holds cargo and the gate conceals a rival.
+// a stranded wanderer, the pontoon holds cargo and the gate conceals a rival.
 // Story fragments can be found in any order, even after the chain falls.
 const skiff=(a,b,name,line,guide,watch)=>({a,b,name,line,model:'skiff',
-  ends:{guide,watch,ferry:'A pilot boat comes out to take the survivor ashore. A purse lands on your deck.'}});
+  ends:{guide,watch,ferry:'You bring the wanderer aboard. They press a pouch of old silver into your hand and sit close to your light.'}});
 const stores=(a,b,name,line,gear,hush,haul)=>({a,b,name,line,gear,model:'stores',ends:{hush,haul}});
 const gate=(a,b,name,line,kind,slip,fight)=>({a,b,name,line,kind,model:'gate',ends:{slip,fight}});
 
 export const SIGNALS=[
   [
-    skiff('harbour','gulls','A light in a boot',
-      'A ferryman is bailing with one boot. A lamp burns in the other. He knows a way past the coast watch.',
+    skiff('harbour','gulls','A lantern in a boot',
+      'A wanderer bails with one boot. His lantern rides in the other. “Used to ferry people across rivers. Thought the glow would last all the way down.”',
       'He draws a path in salt on the deck. One set of sentries will never see you.',
-      'He sets his lamp under the mast. The crew make room for one more.'),
+      'He sets his cold lantern under the mast. The crew make room for one more.'),
     stores('gulls','tide','Knocking below',
-      'Three iron knocks from a floating dry dock. Shipwright’s code. The last locker is nailed shut from the inside.',
+      'The jaws of a broken dry dock knock together in the swell. The last locker is nailed shut from the inside.',
       'locker','The knocking stops. A roll of dry canvas comes up on a cord.',
-      'The hinges scream. A wet hand passes you the tools and shuts the door.'),
+      'The hinges scream. A set of tools spills out with a sleeve full of bones.'),
     gate('pines','crown','False harbour',
       'Two lights lift with the swell. A third stays level. A gunner is sighting down the gap.',
       'corsair','You ghost past the sights. A line of prize casks trails behind the guns.',
@@ -23,9 +23,9 @@ export const SIGNALS=[
   ],
   [
     skiff('rafts','oar','The cradle boat',
-      'One oar, one cradle, one old raft pilot trying to remember a name. She asks where she can help.',
-      'She knows the patrol gaps between the floating houses.',
-      'She ties the cradle beside the wheel. The rocking stills.'),
+      'A wanderer rocks a dark lantern in a cradle of rope. “Lost the glow at the first turn. Lost my name a little further down.”',
+      'She knows the patrol gaps between the broken rafts.',
+      'She ties the cradle beside the wheel. Someone on watch gives her a name.'),
     stores('tar','spar','The black raft',
       'A sheet of hot tar holds three ships together. Something brass shines through a crack.',
       'swivels','A quiet patch of pitch seals your seams.',
@@ -37,7 +37,7 @@ export const SIGNALS=[
   ],
   [
     skiff('rink','white','Borrowed breath',
-      'A glassblower in a paper boat blows tiny bubbles into the cold air. Each one holds a different voice.',
+      'A wanderer in a paper boat blows bubbles through the frame of his dead lantern. Each one carries a voice from the stairs.',
       'One voice knows a path through the sentries.',
       'A second voice calls the orders a heartbeat early.'),
     stores('gale','spire','Frozen rigging',
@@ -51,7 +51,7 @@ export const SIGNALS=[
   ],
   [
     skiff('slag','flint','The last shift',
-      'A stoker paddles out on a furnace door. She can read a foreman’s lamp from five miles off.',
+      'A wanderer paddles on a furnace door. “I held my lantern in the heart of the fire. The glass ran like honey. Still no glow.”',
       'She marks the hour the watch changes hands.',
       'She binds her burned palms and asks for a place on the ropes.'),
     stores('smoke','anvil','Guns in wax',
@@ -65,7 +65,7 @@ export const SIGNALS=[
   ],
   [
     skiff('fern','mint','The gardener',
-      'A woman in a green skiff prunes the tendrils reaching down from her sleeves. The roots point towards home.',
+      'A wanderer in a green skiff prunes her lantern. The first shoots broke through the glass the day its glow went out.',
       'She shows you where to walk without waking the roots.',
       'She knots the ends of her sleeves into the rigging.'),
     stores('copper','vine','A fruit of iron',
@@ -79,7 +79,7 @@ export const SIGNALS=[
   ],
   [
     skiff('keel','brass','The roll call',
-      'A boatswain reads names to an empty deck. Each name makes the little craft sit lower in the water.',
+      'A wanderer reads names to an empty deck. He marked the stair where each lantern went dark. His own name is last.',
       'He lends you a name that the sentries still salute.',
       'He calls one more name. Someone answers from the rigging.'),
     stores('vigil','lace','The burial barge',

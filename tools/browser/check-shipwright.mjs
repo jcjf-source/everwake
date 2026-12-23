@@ -65,6 +65,13 @@ try {
   await inspect(2);
   await tap('.yard-tiers [data-tier="3"]');
   await inspect(4);
+  if(!stations) {
+    await tap('.hull-roles summary');
+    assert.match(await s.ev(view('.hull-roles')+'.innerText'),/Iron Ram/);
+    assert.equal(await s.ev(view('.hull-roles [data-crew-deck]')),null);
+    await shot('roles');
+    await tap('.hull-roles summary');
+  }
   await tap('.yard-tiers [data-tier="1"]');
   await inspect(0);
   assert.deepEqual(await command(),before);

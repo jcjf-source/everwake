@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { windWaves } from './windSwell.js';
 import { keelWash } from './keelWash.js';
+import { localUniforms, localSurface, localLift, localFoam } from './livingWater.js';
 import { createRng } from '../core/rng.js';
 import { waveTile, foamTile, seaWaves } from './seaDetail.js';
 import { ANCHORS, LIGHTHOUSE, MAELSTROM, SEA, STRIKES, horizon } from './reachSky.js';
@@ -91,6 +92,7 @@ const common = `
 uniform float clock;
 #ifdef ON_PASSAGE
   uniform vec2 waveOrigin;
+  ${localSurface}
 #endif
 uniform float level;
 uniform float released, redSea;
@@ -193,6 +195,9 @@ void main() {
   float weight = (1.-.86*pull) * (1.-.63*shelf) * (1.-smoothstep(4200.,9400.,distanceOut));
   surface = vec3(p.x, level + vortex + rebound*min(scale*.106,11.), p.y) + offset*weight;
   slope = gradient * (1.-.65*shelf)/max(.4,1.-.79*pressure*weight);
+  #ifdef ON_PASSAGE
+    ${localLift}
+  #endif
   swell = vec3(offset.y,pressure,nearReef);
   eye = vec3(d,pull,curl);
   flow = current;
@@ -210,6 +215,9 @@ uniform vec3 crestLight;
 uniform vec3 power;
 uniform sampler2D waves;
 uniform sampler2D foamLace;
+#ifdef ON_PASSAGE
+  ${localFoam}
+#endif
 #if WATER_QUALITY > 0
   uniform sampler2D reflection;
   uniform mat4 mirrorMatrix;
@@ -386,6 +394,9 @@ void main() {
   // Air under the surface pales the water around the foam.
   colour = mix(colour, scatter*.9+white*.10, .55*smoothstep(.25,1.,cover));
   colour = mix(colour,white,foam*(.42+.50*cover));
+  #ifdef ON_PASSAGE
+    colour = seaLanes(colour,rippleAt,lace,chop.xy);
+  #endif
 
   // Roll off intense highlights while preserving their colour, then back to the screen's curve.
   colour = min(colour,.55) + .45*(1.-exp(-max(colour-.55,0.)/.45));
@@ -429,7 +440,7 @@ export function createReachWater(sky, quality, { released=false, redSea=false, w
     defines: { WATER_QUALITY: tier, ...(wash ? {ON_PASSAGE:1} : {}) },
     uniforms: {
       grain, clock, daylight, flash, sun, stormLight, power,
-      ...(wash ? {track:{value:wash.points},waveOrigin:{value:new THREE.Vector2()}} : {}),
+      ...(wash ? {track:{value:wash.points},waveOrigin:{value:new THREE.Vector2()},...localUniforms()} : {}),
       strikes: { value: STRIKES.map(({ x, y, z }) => new THREE.Vector3(x, y, z).normalize()) },
       waves: { value: waves }, foamLace: { value: foamLace },
       reflection: { value: target?.texture },

@@ -36,7 +36,15 @@ node tools/serve.mjs 3000   # or choose a port
 
 **[The Drowned Reach campaign](docs/expansion1/PLAYTEST.md)** is playable locally. Run `npm run preview:reach` and open the printed link on this computer. At Lantern Isle choose **Shipyard** to compare two free ships or **Set sail** to take the Skiff straight out. Plot a course to Gull Rock, play your first Four Bells battle, claim a prize and go ashore with your expedition deck.
 
-On `main` the private preview includes both the new ocean and the [first voyage](docs/expansion1/ROADMAP.md#which-build-has-what). Try **Shipyard → Cast off & plot → Sail & hail** to meet the ferryman on the crossing.
+The [full campaign and four shorter playtests](docs/expansion1/ROADMAP.md#which-build-has-what) are available on `main`. Try **Shipyard → Cast off & plot → Sail & hail** to meet the ferryman on the crossing.
+
+Use `npm run preview:combat` to [face the Ash Corsair at Salt Steps](docs/expansion1/PLAYTEST.md#try-the-corsair-at-salt-steps). Play **Tack left → Harpoon → Sail four bells**, then **Tack left → Board → II** to compare boarding parties. You can keep sailing after the fight.
+
+Use `npm run preview:ships` to [try two builds of the same boat](docs/expansion1/PLAYTEST.md#try-two-builds-at-the-sunken-crown). Open **Ship roles → Silent Hunter → Free sea trial**. Pin the result and try **Powder Runner** against the same brig. **Save deck** buys the role.
+
+Use `npm run preview:ocean` to [sail through Widow’s Knot](docs/expansion1/PLAYTEST.md#try-the-living-ocean-at-widows-knot). Choose **Waterline → Watch** to see the whirlpool. Compare **Bypass** with **Run quiet**, or choose **Save Little Tern** to intercept the Reefstalker.
+
+Run `npm run preview:islands` to [look for the unlit lantern at Lowtide](docs/expansion1/PLAYTEST.md#the-broken-span). Try **Waterline → Coast**, then **Go ashore → Island**. The six seas each have a ruin, a dungeon and a choice of rewards for the ship or the landing party. The full voyage includes these islands from the start.
 
 **Before closing the tab, choose Export campaign** at a dock or in the ship’s **Log**. Refresh resumes in the same tab. Use **Menu → Import save** in a fresh preview to continue later. Ctrl+C stops the server. Each launch prints a new loopback link. The regular save stays separate. GitHub Pages and `npm start` keep the harbour closed.
 
@@ -70,7 +78,9 @@ npm run check:descent        # finish the Warden fight, cross to the harbour, re
 npm run check:preview        # verify the public lock and the tab-only playtest
 npm run check:voyage         # standalone skiff trial
 npm run check:sailing        # steer, pause and resume on the overworld in WebGL, tilt and flat views
+npm run check:ocean          # compare routes, escape lightning, repair and intercept a roaming hunter
 node tools/browser/check-crew-campaign.mjs --first-voyage  # Four Bells, Gull Rock and the first hull upgrade
+node tools/browser/check-crew-campaign.mjs --tactics       # Salt Steps, boarding, a charged hit and recovery
 node tools/sim/seaTrials.mjs 12 --bells                   # compare Four Bells builds
 npm run check:fleet          # older station battles, landing and return to port
 node tools/sim/fleet.mjs everwake all oaths --overworld --samples  # station saves in shots/crew

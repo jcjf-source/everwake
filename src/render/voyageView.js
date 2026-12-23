@@ -8,9 +8,13 @@ import { fallingChain } from './pillarChain.js';
 import { chainAt } from '../systems/fallingChain.js';
 import { breakerAt } from '../systems/breakers.js';
 import { createSea, HORIZON, buoyancy } from './voyageSea.js';
-import { shipArt, monsterArt, wash, cliffs, wreckArt, signalArt, smoke } from './voyageArt.js';
+import { shipArt, monsterArt, wash, cliffs, wreckArt, signalArt, smoke, strandArt } from './voyageArt.js';
 import { drawSkiff } from './skiffStage.js';
 import { drawVisitor } from './navalStage.js';
+import { paintLandfall, paintGuest } from './paintedLandfall.js';
+import { guestKey } from './coldLantern.js';
+import { nellAboard } from '../data/wanderers.js';
+import { shoreKey } from './islandModels.js';
 import { paintPortrait } from './shoreSight.js';
 import { LANES, lanes, maxHull } from '../systems/naval.js';
 import { intentOf, submerged } from '../systems/navalIntents.js';
@@ -262,6 +266,20 @@ export function voyageView(water, art, s, world) {
         c.scale(size,size);
         signalArt(c,t,sight.signal);
         c.restore();
+      }
+    } else if (sight?.guest) {
+      const px=w*.5,py=h*.76,width=Math.min(w*.84,h*1.12);
+      strandArt(c,px,py,Math.min(width/316,h*.56/195),t);
+      if(!sea || !drawVisitor(c,px,py,width,h*.56,{portrait:guestKey(sight.sea),t,flash,bearing:.04})) {
+        paintGuest(c,px,py,Math.min(width,h*.73),sight.sea);
+      }
+    } else if (sight?.place) {
+      const px=w*.5,py=h*.782;
+      const width=Math.min(w*.85,h*1.14);
+      const {sea:region,place:{ruin}}=sight;
+      if (!sea || !drawVisitor(c,px,py,width,h*.569,
+        {portrait:shoreKey(region,ruin,nellAboard(s)),t,flash,bearing:.82})) {
+        paintLandfall(c,px,py,Math.min(width,h*.71),region,ruin,s);
       }
     } else if (sight?.portrait) {
       const px=w*.5,py=h*.737;

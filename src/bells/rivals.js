@@ -1,3 +1,5 @@
+import { STRIKES, TACTICS } from './tactics.js';
+
 // The lookout and the battle share these numbers. Neither scales to the
 // captain's purchases. Ships of the same kind share their turning pattern.
 const styles={
@@ -44,26 +46,32 @@ const patterns={
   leviathan:[rush,crush,circle,crush],
 };
 
-export function rivalFor(m,rank,boss,name,base,tactics=true) {
+export function rivalFor(m,rank,boss,name,base,tactics=TACTICS) {
   const kind=m.kind;
   const [turn,run,chase,force,attack,style]=styles[kind];
   const depth=Math.min(rank,6);
   const patrol=m.type==='hunt'||m.type==='pursuit';
   const stages=kind==='leviathan'?4:boss?2:1;
   const hp=base+36+rank*14+depth*depth+(boss?34+rank*7:0)-(patrol?9:0);
-  const armour=Math.min(7,Math.floor(rank*.6)+Number(boss)+Number(kind==='queen'));
+  // Later captains bring thicker plate. A stern hit or a second weapon
+  // still gets through, and existing battles keep their original armour.
+  const plate=tactics===TACTICS?rank+(boss && rank>0?2:0):Math.floor(rank*.6);
+  const armour=Math.min(7,plate+Number(boss)+Number(kind==='queen'));
   const power=force+Math.floor(rank*1.7)+4*Number(boss);
   const bow=5+Math.round(rank*1.6)+force+3*Number(boss);
   return {name,kind,turn,run,attack,style,hp,power,bow,...(tactics?{pattern:patterns[kind]}:{}),reach:184+chase*32+depth*6,
+    ...(tactics===TACTICS?{strike:STRIKES[kind]}:{}),
     stages,armour,wide:['kraken','hydra','leviathan'].includes(kind),echo:['eel','siren'].includes(kind)};
 }
 // The scout sees the same salvo, station and width the next hand sees.
-export function salvoAt({round,rival,firepower=0,wake},phase=0) {
+export function salvoAt({round,rival,firepower=0,wake,primed},phase=0) {
   const i=(round-1+phase)%4;
   const move=rival?.pattern?.[i];
   const extra=phase*2+(move?.power??0)+(rival?.echo && wake>=60?4:0);
-  return {i,move,power:[9,11,12,10][i]+firepower+extra,station:['helm','bow','guns','helm'][i],
-    half:[16,21,23,18][i]+(rival?.wide?7:0)+(move?.width??0)};
+  const strike=primed?rival?.strike:null;
+  return {i,move,power:[9,11,12,10][i]+firepower+extra+(strike?.extra??0),
+    station:strike?.station??['helm','bow','guns','helm'][i],
+    half:strike?.half??[16,21,23,18][i]+(rival?.wide?7:0)+(move?.width??0)};
 }
 export function phaseOf(s) {
   const n=s.rival?.stages??1;

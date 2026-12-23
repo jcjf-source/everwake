@@ -5,10 +5,15 @@
  *
  * Usage: node tools/serve.mjs [port]   (default 8080, or $PORT)
  *        npm run preview:reach        (private loopback link, random port)
+ *        npm run preview:combat       (open at the Salt Steps blockade)
+ *        npm run preview:ships        (after the first chain, ready to specialise)
+ *        npm run preview:ocean        (at sea, with a chase and a whirlpool ahead)
+ *        npm run preview:islands      (at Lowtide, ready to visit The Broken Span)
  *
  * /tools/ lists every page under tools/ (benches, galleries, mockups): see pages.mjs.
  */
 import { createServer } from 'node:http';
+import { fork } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
@@ -55,7 +60,7 @@ export function parseRange(header, size) {
   return start <= end && start < size ? { start, end } : null;
 }
 
-async function handle(req, res, mode = 'normal', orders = false) {
+async function handle(req, res, mode = 'normal', previewOptions = '', scenario = '') {
   let filePath;
   try {
     filePath = resolveRequestPath(ROOT, req.url || '/');
@@ -118,7 +123,7 @@ async function handle(req, res, mode = 'normal', orders = false) {
       const entry = mode === 'preview' ? 'previewReach' : 'enableReach';
       body = Buffer.from(body.toString('utf8').replace(
         '<script type="module" src="src/main.js"></script>',
-        `<script type="module">import './tools/${entry}.js${orders ? '?orders' : ''}'; import './src/main.js';</script>`,
+        () => scenario + `<script type="module">import './tools/${entry}.js${previewOptions}'; import './src/main.js';</script>`,
       ));
     }
     const headers = {
@@ -145,10 +150,33 @@ async function handle(req, res, mode = 'normal', orders = false) {
   }
 }
 
+// Run the normal campaign simulator once. IPC keeps this scenario in memory
+// and separate from both the player's saves and any old simulator exports.
+function voyageScenario(start) {
+  return new Promise((resolve, reject) => {
+    const args=['everwake','--overworld',start];
+    const child = fork(new URL('./sim/fleet.mjs', import.meta.url), args, {
+      execArgv: [], stdio: ['ignore', 'ignore', 'inherit', 'ipc'], windowsHide: true,
+    });
+    let save;
+    child.once('message', data => { save = data; });
+    child.once('error', reject);
+    child.once('close', code => {
+      if (code !== 0 || !save) return reject(new Error('Could not play the route for '+start+'.'));
+      const json = JSON.stringify(save).replaceAll('<', '\\u003c');
+      resolve(`<script id="shipyard-save" type="application/json">${json}</script>`);
+    });
+  });
+}
+
 /** A different origin and unlisted path on every launch. No shared password
  * or URL flag in the game. Stop this process to retire the link. */
-export function startReachPreview({ stations = false } = {}) {
+export async function startReachPreview({ stations = false, combat = false, ships = false, ocean = false, islands = false } = {}) {
   const prefix = '/' + randomBytes(16).toString('hex') + '/';
+  if ([stations,combat,ships,ocean,islands].filter(Boolean).length>1) throw Error('Choose one preview start.');
+  const start=islands?'--islands':ocean?'--ocean':ships?'--shipyard':null;
+  const options = stations ? '' : combat ? '?orders&combat' : start ? '?orders&ships' : '?orders';
+  const scenario = start ? await voyageScenario(start) : '';
   const server = createServer((req, res) => {
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Frame-Options', 'DENY');
@@ -157,7 +185,7 @@ export function startReachPreview({ stations = false } = {}) {
       return;
     }
     req.url = '/' + req.url.slice(prefix.length);
-    return handle(req, res, 'preview', !stations);
+    return handle(req, res, 'preview', options, scenario);
   });
   return new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -169,8 +197,14 @@ export function startReachPreview({ stations = false } = {}) {
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain && process.argv[2] === '--reach') {
-  const { url } = await startReachPreview();
-  console.log(`Lantern Isle · Open on this computer\n${url}\nProgress stays in this tab. Press Ctrl+C to stop the preview.`);
+  const combat = process.argv.includes('--combat');
+  const ships = process.argv.includes('--ships');
+  const ocean = process.argv.includes('--ocean');
+  const islands = process.argv.includes('--islands');
+  const { url } = await startReachPreview({ combat, ships, ocean, islands });
+  const start = islands ? 'Lowtide · Go ashore and follow the road to The Broken Span' : ocean ? 'Widow’s Knot · Choose Waterline to see the chase' :
+    ships ? 'Lantern Skiff · Open the dock and choose Ship roles' : combat ? 'Salt Steps · Ash Corsair' : 'Lantern Isle';
+  console.log(`${start} · Open on this computer\n${url}\nProgress stays in this tab. Press Ctrl+C to stop the preview.`);
 } else if (isMain) {
   const port = Number(process.argv[2] || process.env.PORT || 8080);
   const test = process.argv[3] === '--test-reach';

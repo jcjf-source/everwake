@@ -1,7 +1,11 @@
 /** The long campaign. The overworld takes one checked step at a time.
  * A whole leg in simulation uses the same checks for each crossed hex. */
 import { checkDuel, makeContact, sailBells } from '../bells/encounter.js';
-import { buy, makeBook, setDeck, stockOrder, validBuild } from '../bells/armoury.js';
+import { courseOptionsFit, roamers, seaMark } from '../world/seaLife.js';
+import { buy, canSetDeck, makeBook, setDeck, stockOrder } from '../bells/armoury.js';
+import { recoverGear } from '../bells/salvage.js';
+import { hullTraining, SPECIALISE_WINS, VETERAN_WINS } from '../bells/progression.js';
+import { canTune } from '../bells/tuning.js';
 import { answerSignal, guideOrders, hails, signalOptions, spendWatch, useGuide } from './seaSignals.js';
 import { onCoast, coastObjective } from './firstChain.js';
 import { hashInts } from '../core/rng.js';
@@ -19,12 +23,15 @@ import { lastWatch } from './lastWatch.js';
 import { startBattle } from './battleFlow.js';
 import { companyOrders, crewCommand, partyOrders } from './company.js';
 import { OFFICERS, officerAt, recruited } from '../data/company.js';
+import { islandLine } from '../data/wanderers.js';
 import { diveOrders, diveAction } from './diving.js';
 import { STORIES, oathAt } from '../data/islandStories.js';
 import { BANNERS, sworn } from '../data/banners.js';
 import { prizeOrders, claimPrize, seaPrize } from './seaPrizes.js';
 import { pilotOrders, convoyOrders, pilotCommand, escortVictory } from './convoys.js';
 import { convoyStart, convoyFoe } from '../data/convoys.js';
+import { seaGift } from '../data/islandQuests.js';
+import { belowOrders, journeyOrders, journeyAction } from './islandJourneys.js';
 
 export const progressIn = (s,sea) => REGIONS[sea].filter(id=>cleared(s,id)).length;
 export const canDock = (s,id) => id==='harbour' || s.taken.includes(id);
@@ -39,7 +46,6 @@ export function markName(m) {
 }
 export const atYard = game => secure(game.ship) && moored(game);
 const heal = (player,n) => { player.health=Math.min(player.maxHealth,player.health+n); };
-const markById = (w,id) => w.chart.marks.find(m=>m.id===id);
 const prize = (s,n) => {
   const add=Math.min(n,capacity(s)-s.cargo);
   s.cargo+=add;
@@ -57,7 +63,7 @@ export function objective(s) {
 }
 
 export function contacts(w,s) {
-  return availableMarks(w,s).filter(m=>m.type!=='signal' && hexDistance(m.at,s.at)<= (m.type==='guard' ? 0 : 1));
+  return [...availableMarks(w,s),...roamers(w,s)].filter(m=>m.type!=='signal' && hexDistance(m.at,s.at)<= (m.type==='guard' ? 0 : 1));
 }
 
 export function siteOrders(game) {
@@ -68,7 +74,7 @@ export function siteOrders(game) {
     const enemies=site.foes.map(id=>ENEMY_TYPES[id].name).join(' + ');
     const nearby=near(site.at,game.player.position);
     return { ...site, done, needs, nearby, enemies,
-      hint:done ? 'Cleared' : needs ? 'Defeat both sentries first' : site.index ? enemies : 'Supplies and dive chart' };
+      hint:done ? 'Cleared' : needs ? 'Get past both sentries first' : site.index ? enemies : 'Supplies and dive chart' };
   });
 }
 
@@ -77,6 +83,7 @@ export function fleetOrders(game) {
   if (!s) return hexDistance(p.position,w.harbour)<=2 ? [choice('commission','Take command','Lantern Skiff')] : [];
   if (s.battle) return s.battle.bells ? [] : orders(s);
   if (s.dive) return diveOrders(w,s);
+  if (s.below) return belowOrders(s);
   const list = [];
   if (s.shore) {
     const atDock=moored(game);
@@ -102,6 +109,7 @@ export function fleetOrders(game) {
         list.push(choice('swear',STORIES[s.shore].oath,oathAt(s.shore).text));
       }
     }
+    list.push(...journeyOrders(game));
     if (sworn(s)) list.push(choice('withdraw','Release oath','Forfeit the banner and bonus'));
   } else {
     const land=shipHere(w,s);
@@ -114,10 +122,10 @@ export function fleetOrders(game) {
     if (s.repairs && (s.hull<maxHull(s) || s.damage.some(Boolean))) list.push(choice('kit','Field repair','+10 hull · '+s.repairs+' left'));
     for (const signal of hails(w,s)) list.push(...signalOptions(s,signal));
     for (const m of contacts(w,s)) {
-      const label = {wreck:'Salvage',spring:'Take shelter',abyss:'Face the Leviathan',hunt:'Hunt',guard:'Break blockade',legend:'Pursue legend',dive:'Lower bell'}[m.type];
+      const label = m.rescue?'Save '+m.cutter.name:{wreck:'Salvage',spring:'Take shelter',abyss:'Face the Leviathan',hunt:'Hunt',guard:'Break blockade',legend:'Pursue legend',dive:'Lower bell'}[m.type];
       const check=['abyss','legend','hunt','guard'].includes(m.type)?readiness(s,m):null;
       list.push(choice('mark.'+m.id,label,check?.over?check.name+' · Outmatched · '+check.issues[0]:m.type==='wreck' ? 'Cargo · Loud' : m.type==='spring' ? 'Hull & quiet'
-        : m.type==='legend'?LEGENDS[m.sea].target:m.type==='dive'?'Dive · '+portName(m.port):FOES[m.kind].name));
+        : m.type==='legend'?LEGENDS[m.sea].target:m.type==='dive'?'Dive · '+portName(m.port):FOES[m.kind].name+(m.rescue?' · +'+m.rescue+' silver':'')));
     }
   }
   if (s.shore!=='harbour') list.push(choice('tow','Call for a tow','Lose cargo · Lantern Isle'));
@@ -128,12 +136,13 @@ export function fleetOrders(game) {
 export function fleetCheck(game,a) {
   if (!game.world.chart || game.battle || game.scene || typeof a.id!=='string') return false;
   const ship=game.ship;
+  if (ship?.below) return belowOrders(ship).some(o=>o.id===a.id && !o.disabled);
   if (ship?.battle?.bells) return checkDuel(ship,a);
   if (a.id.startsWith('bells.')) {
     if(!ship || ship.battle || ship.dive || !atYard(game)) return false;
     if(a.id==='bells.join') return !ship.bells;
     if(!ship.bells) return false;
-    if(a.id==='bells.outfit') return validBuild(ship,a.detail);
+    if(a.id==='bells.outfit') return canSetDeck(ship,a.detail);
     if(a.id==='bells.buy') {
       const item=stockOrder(ship,a.detail?.id);
       return !!item && !item.locked && ship.bank>=item.price && item.price===a.detail.price;
@@ -144,6 +153,7 @@ export function fleetCheck(game,a) {
     const s=game.ship;
     if (!s || s.shore || s.battle || s.dive) return false;
     if (a.id==='course' && a.to===null) return !!s.course;
+    if(!courseOptionsFit(game.world,s,a.to) || !courseOptionsFit(game.world,s,a.destination)) return false;
     if (a.id!=='sailStep') return (seaPath(game.world,s,a.to)?.length ?? 0)>1;
     const water=h=>Number.isInteger(h?.q) && Number.isInteger(h.r) && game.world.isSailable(h);
     return water(a.to) && hexDistance(s.at,a.to)===1 && (a.destination==null || water(a.destination));
@@ -170,7 +180,7 @@ function refuel(game) {
   s.hull=maxHull(s);
   s.damage.fill(false);
   s.wake=0;
-  s.repairs=2;
+  s.repairs=seaGift(s,'tide')?3:2;
   heal(game.player,game.player.maxHealth);
   s.note='Rested at '+portName(s.shore)+'. Banked '+earnings+' silver. Hull, crew and kits restored.';
 }
@@ -191,6 +201,7 @@ function rescue(game,reason,keep=false) {
 
 function engageAt(game,m) {
   const {world:w,ship:s}=game;
+  if(s.course?.track===m.id) s.course=null;
   const {rank,boss}=engagement(s,m);
   const roll=hashInts(w.seedNumber,m.at.q,m.at.r,s.trip+s.kills);
   s.quarry=m.id;
@@ -226,6 +237,8 @@ function resolveSea(game,a) {
     return;
   }
   s.kills++;
+  if(seaGift(s,'floe')) s.wake=Math.max(0,s.wake-6);
+  if(seaGift(s,'mint')) s.hull=Math.min(maxHull(s),s.hull+2);
   (s.hullWins??=HULLS.map(()=>0))[s.hullId]++;
   if (key==='convoy') {
     escortVictory(s);
@@ -246,18 +259,22 @@ function resolveSea(game,a) {
     s.taken.push(key);
     s.note='The Leviathan sinks. The chains are gone. +250 silver. Return to Lantern Isle to choose another tide.';
   } else if (key.startsWith('legend-')) {
-    const story=LEGENDS[markById(w,key).sea];
+    const story=LEGENDS[seaMark(w,s,key).sea];
     if (!s.parts.includes(story.reward)) s.parts.push(story.reward);
     else s.bank+=100;
     s.taken.push(key);
     s.note=story.end+' '+PARTS[story.reward].name+' in the locker.';
   } else {
-    const m=markById(w,key);
+    const m=seaMark(w,s,key);
     const reward=prize(s,5+(m?.sea ?? b.sea ?? s.chains)*2);
     const prizes=seaPrize(s)?.count??0;
     s.note=FOES[b.kind].name+' defeated. '+reward+'.';
     if(m?.type==='signal') s.note+=' '+answerSignal(s,m,'fight');
     else if(m) s.taken.push(key);
+    if(m?.rescue) {
+      s.bank+=m.rescue;
+      s.note+=' Saved '+m.cutter.name+' · +'+m.rescue+' silver. The crew raise their dark lanterns in thanks.';
+    }
     if (m?.type==='guard') s.note+=' '+portName(m.port)+' is open.';
     if (s.bounty===key) {
       const fee=9+m.sea*4;
@@ -270,6 +287,14 @@ function resolveSea(game,a) {
     if ((seaPrize(s)?.count??0)>prizes) s.note+=' Choose a fitting under Prizes.';
   }
   if(report.loot) s.note+=' '+report.loot;
+  if(s.bells) {
+    const {wins,chains,veteran}=hullTraining(s);
+    if(wins===SPECIALISE_WINS) s.note+=canTune(s)?' New ship roles at the dock.':' Secure a dock to choose a ship role.';
+    if(veteran && (wins===VETERAN_WINS || key==='guardian' && !s.season && s.chains===chains))
+      s.note+=' Veteran crew. Switch posts for free at the dock.';
+    else if(wins===VETERAN_WINS && !veteran)
+      s.note+=' Break chain '+chains+' to unlock veteran posts.';
+  }
 }
 
 function refuelAfterBoss(game) {
@@ -278,11 +303,13 @@ function refuelAfterBoss(game) {
   game.ship.note=text;
 }
 
+const bearingTo=to=>({q:to.q,r:to.r,...(to.skirt?{skirt:true}:{}),...(to.track?{track:to.track}:{})});
+
 function sail(game,to,step=null) {
   const {world:w,ship:s}=game;
-  s.course={q:to.q,r:to.r};
+  s.course=bearingTo(to);
   const leg=nextLeg(w,s,step?[s.at,step]:seaPath(w,s,to));
-  for (const {at,storm,wake,contact,chase,stop:p,beacon} of leg) {
+  for (const {at,storm,wake,contact,chase,stop:p,beacon,hull,danger,flow} of leg) {
     const dx=at.q-s.at.q+(at.r-s.at.r)/2;
     s.heading=dx<0 ? -1 : 1;
     s.bow=DIRECTIONS.findIndex(d=>s.at.q+d.q===at.q && s.at.r+d.r===at.r);
@@ -293,6 +320,19 @@ function sail(game,to,step=null) {
     s.crossing++;
     s.storm=storm;
     s.wake=wake;
+    s.hull=hull;
+    if (danger) {
+      if (!hull) {
+        if(s.cargo) s.flotsam={at:{...s.at},cargo:Math.ceil(s.cargo/2)};
+        const wreck=s.cargo>0;
+        rescue(game,danger.name+' sank your ship.');
+        if(wreck) s.note+=' Recover '+s.flotsam.cargo+' cargo at the marked wreck.';
+        record(s);
+        break;
+      }
+      s.note=danger.name+' · −'+danger.harm+' hull · '+hull+' left at mile '+s.miles+'.';
+      record(s);
+    }
     if (contact) { engageAt(game,contact); break; }
     if (chase) {
       const roll=hashInts(w.seedNumber,Math.floor(s.miles/14),s.trip);
@@ -310,7 +350,8 @@ function sail(game,to,step=null) {
       break;
     }
     if (p) { s.note='Moored at '+p.name+'. Go ashore to explore.'; break; }
-    s.note=SEAS[waterAt(w,s,at)].name+' · '+(beacon?beacon+' light':w.terrainAt(at).name)+' · '+(s.storm ? 'Squall' : 'Fair wind')+' · '+s.miles+' nm sailed.';
+    if(!danger) s.note=SEAS[waterAt(w,s,at)].name+' · '+(beacon?beacon+' light':w.terrainAt(at).name)+' · '+
+      (flow>0?'Following current':flow<0?'Against current':s.storm?'Squall':'Fair wind')+' · '+s.miles+' nm sailed.';
   }
   if (hexEquals(s.at,to)) s.course=null;
 }
@@ -323,14 +364,15 @@ function finishSite(game,t) {
     heal(game.player,20);
     s.repairs=Math.min(4,s.repairs+1);
     s.note=t.name+' · Found a repair kit, recovered up to 20 health and charted a dive.';
+    recoverGear(s,t.id);
   } else if (t.index===3) {
     const promised=sworn(s);
     const pay=12+sea*5+(promised?25+sea*5:0);
     s.bank+=pay;
     refuel(game);
-    const officer=OFFICERS[officerAt(s.shore)];
-    s.note=portName(s.shore)+' secured. +'+pay+' silver and cargo banked. New repair dock and crew drill.'
-      +(officer?' '+officer.name+' joins the crew.':'');
+    const key=officerAt(s.shore);
+    s.note=portName(s.shore)+' secured. +'+pay+' silver and cargo banked. Your crew can repair here. +1 drill.'
+      +(key && !s.recruits?.includes(key)?' '+OFFICERS[key].name+' comes aboard with an unlit lantern. See Log.':'');
     if(s.bells && !s.season && s.sites.filter(id=>id.endsWith('.3')).length===1)
       s.note+=' Tune a hull card for free at the dock.';
     if (promised) {
@@ -377,14 +419,16 @@ export function fleetApply(game,a) {
   else if (id==='bells.join') {
     s.bells=makeBook();
     s.note='Four Bells enabled. Build your deck before casting off.';
+    recoverGear(s);
   }
   else if (id==='bells.outfit') setDeck(s,a.detail);
   else if (id==='bells.buy') buy(s,stockOrder(s,a.detail.id));
   else if (s.dive) diveAction(w,s,id);
+  else if (s.below || id.startsWith('quest.')) journeyAction(game,id);
   else if (id.startsWith('claim.')) claimPrize(s,id);
   else if (id.startsWith('answer.')) {
     const [,key,choice]=id.split('.');
-    const mark=markById(w,key);
+    const mark=seaMark(w,s,key);
     if(choice==='fight') engageAt(game,{...mark,type:'guard'});
     else s.note=mark.name+' · '+answerSignal(s,mark,choice);
   }
@@ -397,7 +441,7 @@ export function fleetApply(game,a) {
   } else if (id==='abandon' || /^(prow|carve)\./.test(id)) pilotCommand(s,id);
   else if (id==='sail') sail(game,a.to);
   else if (id==='sailStep') sail(game,a.destination??a.to,a.to);
-  else if (id==='course') s.course=a.to && {q:a.to.q,r:a.to.r};
+  else if (id==='course') s.course=a.to && bearingTo(a.to);
   else if (id==='rig') {
     s.quiet=!s.quiet;
     s.note=s.quiet?'Running quiet. Slower passages lower Wake, skirt patrols and favour fair weather.':'Full sail. Direct course, full speed.';
@@ -414,7 +458,7 @@ export function fleetApply(game,a) {
     const place=shipHere(w,s);
     relocate(game,place.id);
     if (cleared(s,place.id)) refuel(game);
-    else s.note=STORIES[place.id].line+' Open Island to choose a site.';
+    else s.note=islandLine(s)+' Open Island to choose a site.';
   } else if (id==='rest') refuel(game);
   else if (id==='tow') rescue(game,'The pilots answered.');
   else if (id==='recover') {
@@ -432,6 +476,7 @@ export function fleetApply(game,a) {
   } else if (id==='boss') {
     engageAt(game,{id:'guardian',type:'boss',at:s.at,sea:s.chains,kind:SEAS[s.chains].guardian});
   } else if (id==='season') {
+    recoverGear(s);
     const carry={
       recruits:Object.keys(OFFICERS).filter(k=>recruited(s,k)),
       priorPorts:(s.priorPorts??0)+s.sites.filter(k=>k.endsWith('.3')).length,
@@ -449,6 +494,7 @@ export function fleetApply(game,a) {
     Object.assign(s,commission(w),carry,{season:s.season+1});
     delete s.playtime;
     delete s.signals;
+    delete s.isles;
     s.hull=maxHull(s);
     s.note='Tide '+(s.season+1)+'. The fleet returns to a stronger sea.';
   } else if (id.startsWith('passage.')) {
@@ -461,13 +507,14 @@ export function fleetApply(game,a) {
     (s.sworn??=[]).push(s.shore);
     s.sites.push(s.shore+'.0');
     s.note='Oath sworn. '+oathAt(s.shore).text+'. A new dive is marked.';
+    recoverGear(s,s.shore+'.0');
   } else if (id==='withdraw') {
     s.sworn=s.sworn.filter(k=>k!==s.shore);
     s.note='Oath released. The island’s defences return to normal.';
   } else if (id.startsWith('site.')) {
     events=challenge(game,w.chart.sites[s.shore][Number(id.slice(5))]);
   } else if (id.startsWith('mark.')) {
-    const m=markById(w,id.slice(5));
+    const m=seaMark(w,s,id.slice(5));
     if (m.type==='dive') {
       s.dive={id:m.id,path:[],pumped:false};
       s.note='Lowered the bell. Reserve one air per row to return to the surface.';
@@ -476,6 +523,7 @@ export function fleetApply(game,a) {
       if (m.type==='wreck') {
         s.wake=Math.min(99,s.wake+15);
         s.note='Shattered timbers. '+prize(s,6+2*m.sea)+'. The sea stirs.';
+        recoverGear(s,m.id);
       } else {
         s.hull=Math.min(maxHull(s),s.hull+12);
         s.wake=Math.max(0,s.wake-45);
@@ -484,6 +532,6 @@ export function fleetApply(game,a) {
     } else engageAt(game,m);
   } else if (id==='launch' || /^(mate|hone|cut|party)\./.test(id)) crewCommand(game,id);
   else if (id!=='commission') refit(s,id);
-  if (!s.battle && !s.raid && !s.dive && !['sail','sailStep','course'].includes(id)) record(s);
+  if (!s.battle && !s.raid && !s.dive && !s.below && !['sail','sailStep','course'].includes(id)) record(s);
   return {events};
 }

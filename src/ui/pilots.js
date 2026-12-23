@@ -20,14 +20,14 @@ export function pilots(s,menu,buttons,tab) {
     Within ${BEACON_RANGE} nm, the light keeps squalls and pursuit away and lowers Wake by ${BEACON_HUSH} per mile.</p>
     <div class="sea-title">Pilot passage</div>
     <p>${s.convoy?'Finish the escort or release the convoy in the Log to use pilot passage.':
-      'Unload before taking a free passage between secured outposts.'}</p>
+      'Unload before taking a free passage between secure anchorages.'}</p>
     <div class="fleet-grid">${buttons(matches('passage')) || (s.convoy?'':'<p>Secure another island first.</p>')}</div>`;
 }
 
 export function escorts(s,menu,buttons,tab) {
   return `<h3>Convoy routes</h3>${tab('prows','View figureheads')}
     <p>Joining takes you to the start port. Cast off and defend the tender near each landing.
-    ${s.bells?'Leave one crew free or build 3 guard each turn to shield it.':'Cover its blue lane or spend one crew to signal it.'} You can repair your own ship at friendly docks between fights.
+    ${s.bells?'Leave one crew free or build 3 guard each turn to shield it.':'Cover its blue lane or spend one crew to signal it.'} Your crew can repair your ship at cleared anchorages between fights.
     If the tender falls, the route starts over.</p>
     ${s.convoy?'<p>Current escort · '+CONVOYS[s.convoy.sea][s.convoy.rank][0]+' · next stop '+portName(destination(s.convoy))+'</p>'+buttons(menu.filter(o=>o.id==='abandon')):''}
     ${SEAS.map((sea,i)=>{

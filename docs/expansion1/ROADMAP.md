@@ -1,17 +1,21 @@
 # The Drowned Reach roadmap
 
-**Next up** — [Deepen naval combat](#2-combat-depth) and [expand ship progression](#3-ship-progression) alongside the [first-hour playtest](#first-hour-playtest). Keep the public game locked at the overlook.
+**Next up** — [Harbour restoration](#6-harbour-restoration) alongside the [first-hour playtest](#first-hour-playtest). Try [the Broken Span](PLAYTEST.md#the-broken-span) in the private preview on `main`. The public game stays locked at the overlook.
 
 This is the checklist for the expansion. Check a box when the feature works in the named build and has been tested. If only part works, give the remainder its own open box. Record measurements in the [playtest guide](PLAYTEST.md) and link them here.
 
 ## Which build has what?
 
-On 23 December 2026, [the first voyage joined the new ocean on `main`](https://github.com/jcjf-source/everwake/commit/3b3cadf3294dc6b9580b276d49801567740bfa7a). Both entry points use the same checkout.
+On 23 December 2026, `main` gained the [combat](#2-combat-depth), [ship progression](#3-ship-progression), [living ocean](#4-living-ocean) and [island](#5-island-diversity) updates. All five local starts below use the private launcher.
 
-| Build | Reach content |
+| Start on `main` | Reach content |
 |---|---|
 | Public game, including GitHub Pages and `npm start` | Walk down the cliff stair after the Stair-warden. Turn back or return to the sanctuary at the overlook. |
-| Private campaign, `npm run preview:reach` | Sail all six seas with the new water, follow the missing keepers, hail 18 signals, tune hull cards, fight with Four Bells, land with the expedition deck and hunt the Leviathan. |
+| `npm run preview:reach` | Start at Lantern Isle. Sail all six seas, follow the missing keepers, hail 18 signals, tune hull cards, fight with Four Bells, land with the expedition deck and hunt the Leviathan. |
+| `npm run preview:combat` | Start at Salt Steps. Interrupt a charged strike, send a boarding party and set up the next hand. |
+| `npm run preview:ships` | Compare two builds in free sea trials at the Sunken Crown. |
+| `npm run preview:ocean` | Try a dangerous crossing, a bypass and a rescue at Widow’s Knot. |
+| `npm run preview:islands` | Start at Lowtide. Find the unlit lantern under the Broken Span and explore the new island trails. |
 
 Open the printed local link for the [first voyage](PLAYTEST.md#start-here). Checkmarks below refer to that private campaign unless a different build is named.
 
@@ -27,9 +31,12 @@ Open the printed local link for the [first voyage](PLAYTEST.md#start-here). Chec
 - [x] Deal five cards in [Four Bells](PLAYTEST.md#what-to-try-in-combat). Spend crew to turn, fire or repair across four bells. The cards steer the ship. Preview the 3D pass, then resolve it with battle animation and sound.
 - [x] Give rivals declared courses, attack patterns, armour, station targets and phase changes. Let quiet shots, powder, damaged stations and crew assists change the next decision.
 - [x] Resolve victory, withdrawal, rescue and interrupted battles on the voyage. Keep [station combat](PLAYTEST.md#station-combat-in-existing-saves) available to older saves.
-- [ ] Give enemies distinct attacks that build over multiple turns. Let the player see the warning and find a way to interrupt or evade the attack.
-- [ ] Add ship-to-ship boarding with a choice about which crew to commit. The current boarding launch serves land battles.
-- [ ] Add status effects and card combinations that reward planning across turns. Check that previews and resumed fights agree.
+
+The following three items passed the [Salt Steps playtest](PLAYTEST.md#try-the-corsair-at-salt-steps) and [campaign runs](PLAYTEST.md#testing-the-12-hour-goal) on `feat/reach-combat-depth` on 23 December 2026.
+
+- [x] Give all twelve rivals a [charged attack](PLAYTEST.md#interrupting-a-strike). Show the warning, the condition to interrupt and the escape route on the strike turn. Change the Leviathan’s counter each phase.
+- [x] Board six kinds of ship once per fight. Send bow crew to cancel fire or gunners to raid the magazine. Compare range, crew, damage and Wake at each free bell. The landing party stays separate.
+- [x] Chain bow and gun hits across hands with Hooked and Exposed. Check the forecast, interrupted fights, replays, a damaged station and a single prize after boarding.
 
 ## 3. Ship progression
 
@@ -37,30 +44,41 @@ Open the printed local link for the [first voyage](PLAYTEST.md#start-here). Chec
 - [x] Supply card pairs from the hull, weapon and deck fitting. Let the player choose six more orders. Earn signatures, legendary manoeuvres, regional cards and guardian relics.
 - [x] Unlock [one of two card upgrades per hull](PLAYTEST.md#which-card-to-tune) at the first secure outpost. All 14 options are free to switch at a secure dock.
 - [x] Support eight shared systems, 40 fittings, charged parts, weapon grades, station training, officers, banners and figureheads. Recover deep wreck fittings and spend drills on the launch or land deck.
-- [ ] Extend the first tuning choice into branching ship upgrades. Compare two builds on the same hull that use different cards and crew allocations.
-- [ ] Give existing ship roles more specialised builds and rare gear worth changing course for. Test when players keep refitting a favourite, switch ships or save silver for the next tier.
+
+The following two items passed on `feat/reach-ship-progression` on 23 December 2026. The [first-hour playtest](#first-hour-playtest) still needs a new player.
+
+- [x] After tuning, choose [one of three roles](PLAYTEST.md#ship-roles) and unlock a second crew post for each. [Compare two builds](PLAYTEST.md#try-two-builds-at-the-sunken-crown) of the same hull against the same opponent before spending silver.
+- [x] Give all seven hulls distinct role cards, put [six rare upgrades](PLAYTEST.md#lost-gear) on optional routes and [compare refitting, switching and saving](PLAYTEST.md#refit-switch-or-save) across nine automated campaigns.
 
 ## 4. Living ocean
 
 - [x] Sail smoothly over a hidden grid. Plot, redirect and stop in either sailing view. Forecast contacts, steer around reefs and run quiet to reduce Wake.
 - [x] Move squalls as miles pass. Show mist, approaching threats and patrol ranges. High Wake risks pursuit and breaches. [Each sea](PLAYTEST.md#local-rules) changes how a captain fights.
 - [x] Let players spot and [hail 18 signals](PLAYTEST.md#signals-at-sea) along routes. Choose a guide or sailor, salvage a workshop or challenge a false light. Resume the original course.
-- [ ] Give moving storms damage, visible warnings and escape routes. Add currents and navigable whirlpools. The great vortex at the eye is scenery.
-- [ ] Let creatures roam beyond fixed patrol marks. Show distant encounters from the boat and foreshadow a roaming Leviathan. Advance threats with player actions.
+
+The following two items passed the [Widow’s Knot playtest](PLAYTEST.md#try-the-living-ocean-at-widows-knot) and [campaign checks](PLAYTEST.md#living-ocean-campaign-checks) on `feat/reach-living-ocean` on 23 December 2026.
+
+- [x] Forecast lightning and hull loss. Stop before a hit, bypass it or break away. Sail with currents and around [twelve whirlpools](PLAYTEST.md#reading-the-water). The great vortex at the eye remains scenery.
+- [x] Show six roaming hunters chasing cutters from the boat. Plot an interception, earn a rescue reward or slip past. Foreshadow the Leviathan with a moving silhouette and dangerous wake. Only sailed miles advance the threats.
 
 ## 5. Island diversity
 
 - [x] Generate 42 destinations beyond Lantern Isle. Land at a mooring, walk on visible hexes, use the expedition deck and return to the same ship.
 - [x] Follow six missing keepers on the Shattered Coast. Choose four outposts in any order, fight through the Sunken Crown and face the Keeper of the Shoals.
 - [x] Give islands stories, supplies and oaths. Field twelve sentry types and six captains. Add bounties, regional legends, wreck salvage, dives and escorts.
-- [ ] Build larger islands with distinct settlements, inland routes and dungeons. Vary the objectives beyond two sentries and a final guard.
-- [ ] Give each sea a regional quest with its own decisions and rewards. Make coastlines and settlements recognisable from the water.
+
+The [island playtest](PLAYTEST.md#the-broken-span) came to `main` from [`feat/reach-island-diversity`](https://github.com/jcjf-source/everwake/tree/feat/reach-island-diversity). Settlements are ruins. Beyond Lantern Isle the only shelter is what a crew can make for itself.
+
+- [x] Expand twelve coastlines, preserve their approaches and give them inland trails. Identify the six ruins and six dungeons from the water. Earlier saves keep their original coastlines.
+- [x] Offer [one choice per sea](PLAYTEST.md#six-island-stories) with two routes and two rewards. Completing objectives can bypass defenders. An oath still requires every fight.
+- [x] Walk each dungeon by lamp oil. Find a relic and two hidden caches. Restore an interrupted descent, retreat or try a different path.
+- [x] Meet occasional wanderers whose lanterns lost their glow on the descent. Rescue Nell, find a potential first mate in each sea and read their accounts in the Log. A cleared island gives your crew a safe anchorage.
 
 ## 6. Harbour restoration
 
 - [x] Explore Lantern Isle, visit the shipyard, repair a hull, bank cargo, buy gear and take a pilot between secure docks. Recover lost cargo after a sinking.
 - [x] Light 18 convoy beacons to shelter approaches. These persist across tides. The 18 optional sea signals reset each tide.
-- [ ] Restore Lantern Isle building by building. Give each repair a visible change and a useful service on the next voyage.
+- [ ] Restore Lantern Isle building by building. Give each repair a visible change and a useful service on the next voyage. Keep the outlying islands uninhabited apart from stranded wanderers or crews.
 - [ ] Give the ruined lighthouse a restoration path and a navigation benefit. The existing lookout and convoy beacons serve separate purposes.
 
 ## 7. Campaign balancing

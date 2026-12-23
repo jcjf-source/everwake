@@ -32,9 +32,21 @@ function bearingLine(c,shot,fan) {
 export function paintCourse(c,p,running) {
   c.save();
   c.lineJoin=c.lineCap='round';
-  if(!running || !p.sunk) swath(c,p.incoming,true);
-  route(c,p.enemy,RED,1.9,[5.2,3.2],.93);
   const preview=p.trial??p;
+  if(!preview.stopped && (!running || !p.sunk && !p.transition)) {
+    swath(c,p.incoming,true);
+    if(p.windup?.ready) {
+      const {at,h,half,near,far}=p.incoming;
+      c.strokeStyle='#ffcf81';
+      c.lineWidth=2.4;
+      for(const radius of [near,far]) {
+        c.beginPath();
+        c.arc(at.x,at.z,radius,h-half,h+half);
+        c.stroke();
+      }
+    }
+  }
+  route(c,p.enemy,RED,1.9,[5.2,3.2],.93);
   const changed=distance(p.end,preview.end)>1;
   const tone=changed?SKY:GOLD;
   route(c,preview.sail,changed?'#3de2c750':'#ffa63570',7);
@@ -60,6 +72,17 @@ export function paintCourse(c,p,running) {
       circle(c,e.target,24,RED,1.2,[4,3]);
     } else silhouette(c,p.incoming.at,RED);
     if(active) bearingLine(c,active,true);
+    const party=preview.boarding;
+    if(party) {
+      const {at,target}=party;
+      const hue=party.cmd.suppress?SKY:GOLD;
+      line(c,at,target,'#160816eb',5.4);
+      line(c,at,target,hue,2.7,[4,2]);
+      const h=Math.atan2(target.z-at.z,target.x-at.x);
+      for(const t of [.36,.62]) arrow(c,{...step(at,h,t*party.gap),h},hue,8);
+      circle(c,target,18,hue,2.5);
+      silhouette(c,target,hue);
+    }
     if(!p.tracing && (!active || distance(e.at,active.at)>12)) {
       silhouette(c,e.target,RED);
       circle(c,e.target,15,RED,1.32,[3,3]);

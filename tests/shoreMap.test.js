@@ -14,6 +14,13 @@ import { buildModel } from '../src/render/figureModels.js';
 import { mapFigures } from '../src/render/figurePlace.js';
 import { shoreColour, coastFeature } from '../src/render/coastStyle.js';
 import { tileFill } from '../src/render/terrainStyle.js';
+import { LANDFALLS } from '../src/data/landfalls.js';
+import { shoreKey } from '../src/render/islandModels.js';
+import { guestKey } from '../src/render/coldLantern.js';
+import { stranded } from '../src/data/wanderers.js';
+import { meetWanderer } from '../src/ui/island.js';
+import { watchPoint } from '../src/ui/seaOutlook.js';
+import { hexEquals } from '../src/world/hex.js';
 
 const {shore,world}=launchFixture();
 function disembark(g,id) {
@@ -26,7 +33,7 @@ function disembark(g,id) {
   return land;
 }
 
-test('each landing fits the hero and mooring, with separate markers over the roofs across six bearings',()=>{
+test('each landing fits the hero and mooring, with separate markers over the ruins across six bearings',()=>{
   const g=shore(5,1);
   const out=createOutposts();
   for(const [width,height] of [[320,640],[390,844],[844,390],[1280,800]]) {
@@ -37,7 +44,10 @@ test('each landing fits the hero and mooring, with separate markers over the roo
       const v=createTiltView(fit,width,height,makeHeightAt(world.has,world.tileAt,g.memory,0));
       const lookup=out.prepare(g,{view:v,boat:g.ship,player:at});
       for(const site of world.chart.sites[id]) if(g.memory.isKnown(site.at)) lookup(site.at,0);
+      const place=world.chart.inland[id];
+      if(place) lookup(place.at,0);
       const tags=shoreTags(v,g,hexToScreen,out.height);
+      if(place) assert.ok(tags.some(t=>t.index===(place.ruin?6:7) && hexEquals(t.at,place.at)));
       for(const tag of tags) {
         assert.ok(tag.x>=12 && tag.x<=width-12 && tag.y>=12 && tag.y<=height-12,id);
         assert.ok(tags.every(a=>a===tag || Math.hypot(tag.x-a.x,tag.y-a.y)>=24),id);
@@ -65,6 +75,75 @@ test('casting off restores the sea zoom and still respects a deliberate zoom in 
   const zoomed={...lens(outside,g,screen,true),zoom:1.8};
   g.ship.shore=null;
   assert.equal(lens(zoomed,g,screen,true).zoom,1.8);
+});
+
+test('a distinct landmark at each inland junction, in the glass and on the walking map',()=>{
+  const g=shore(5,1);
+  const out=createOutposts();
+  const signatures=new Set();
+  for(const [sea,{ruin,deep}] of LANDFALLS.entries()) {
+    for(const id of [ruin,deep]) {
+      const player=disembark(g,id);
+      const view=createTiltView(centerOnHex(createCamera(),player),1280,800);
+      const place=world.chart.inland[id];
+      const key=shoreKey(sea,id===ruin);
+      const model=buildModel(key);
+      assert.ok(model.index.count<10000);
+      assert.ok(model.attributes.position.array.every(Number.isFinite));
+      assert.ok(model.attributes.normal.array.every(Number.isFinite));
+      assert.equal(model.attributes.aGlow.array.some(n=>n>0),id!=='tide');
+      signatures.add(model.index.count+'-'+model.boundingBox.max.y);
+      const lookup=out.prepare(g,{view,boat:g.ship,player});
+      assert.equal(lookup(place.at,0)[0].key,key);
+      assert.ok(out.height(place)>1);
+      if(id==='tide') {
+        assert.equal(lookup(place.at,0)[0].light,undefined);
+        g.ship.isles={tide:{choice:'land',step:2,haul:0}};
+        const empty=lookup(place.at,0)[0].key;
+        assert.notEqual(empty,key);
+        assert.ok(buildModel(empty).index.count<model.index.count);
+        assert.ok(buildModel(empty).attributes.aGlow.array.every(n=>!n));
+        delete g.ship.isles;
+      }
+      const inside=out.prepare(g,{view,boat:g.ship,player:place.at});
+      assert.equal(inside(place.at,0)[0].key,'pier:boards');
+      if(id==='tide') assert.equal(inside(place.at,0)[0].light,undefined);
+      const watch=watchPoint(world,{...g.ship,shore:null},null,0,{});
+      assert.equal(watch.name,place.name);
+      assert.deepEqual(watch.at,port(world,id).centre);
+      const danger={destination:g.ship.at,water:{hazards:[{kind:'storm',in:2,at:g.ship.at}]}};
+      assert.equal(watchPoint(world,g.ship,danger,0,{}).name,'Lightning');
+    }
+  }
+  assert.equal(signatures.size,12);
+});
+
+test('six stranded wanderers carry the player’s lantern with dark panes and leave the shore when recruited',()=>{
+  const g=shore(5,1);
+  const playerGlow=()=>buildModel('player:moss:amber').attributes.aGlow.array;
+  const glow=playerGlow().slice();
+  assert.ok(glow.some(n=>n>0));
+  for(const [sea,row] of REGIONS.entries()) {
+    const id=row.find(id=>stranded({...g.ship,sites:[]},id));
+    const player=disembark(g,id);
+    const view=createTiltView(centerOnHex(createCamera(),player),1280,800);
+    const supply=world.chart.sites[id][0];
+    const out=createOutposts();
+    const draw=out.prepare(g,{view,boat:g.ship,player});
+    const key=guestKey(sea);
+    const artist=buildModel(key);
+    assert.equal(artist.attributes.aGlow.count,glow.length);
+    assert.ok(artist.attributes.aGlow.array.every(n=>!n));
+    assert.ok(draw(supply.at,0).some(f=>f.key===key && !f.light));
+    assert.match(meetWanderer(g.ship,{...supply,nearby:false}),/data-walk="0"/);
+    assert.ok(meetWanderer(g.ship,{...supply,nearby:true}).includes(stranded(g.ship).words));
+    g.ship.sites.push(id+'.0');
+    assert.ok(draw(supply.at,0).some(f=>f.key===key));
+    g.ship.sites.push(id+'.1',id+'.2',id+'.3');
+    assert.ok(!draw(supply.at,0).some(f=>f.key===key));
+    assert.equal(meetWanderer(g.ship,supply),'');
+  }
+  assert.deepEqual(playerGlow(),glow);
 });
 
 test('towers, flags and stores obey fog and cleared state. The traveller can stand inside a tower',()=>{

@@ -5,23 +5,36 @@ import { example } from '../../src/bells/example.js';
 import { plot } from '../../src/bells/battle.js';
 import { HULL_CARDS } from '../../src/bells/equipment.js';
 import { canTune } from '../../src/bells/tuning.js';
+import { ROLES } from '../../src/bells/roles.js';
+import { roleProgress } from '../../src/bells/progression.js';
+import { LOST_GEAR } from '../../src/bells/salvage.js';
 import { INDEX } from '../../src/bells/catalogue.js';
 import { known } from '../../src/bells/rewards.js';
 import { makeBook, sockets, fittedDeck, stockOrder, shipBook, grade } from '../../src/bells/armoury.js';
 
 const silent=cmd=>cmd.station!=='guns' && !(cmd.noise>0);
-export function equipCrew(s,act,harpoons=false,tuning=0) {
+export function equipCrew(s,act,harpoons=false,tuning=0,policy={}) {
   const build=fittedDeck(s);
+  const {branch,veteran,lostGear,reserve=0}=policy;
+  const role=ROLES[s.hullId][branch-1];
+  const training=role && roleProgress(s,role);
+  const price=training?.available && s.bank>=training.cost+reserve?training.cost:0;
   const buy=id=>{
     const item=stockOrder(s,id);
-    if(item && !item.locked && s.bank>=item.price) act({type:'fleet',id:'bells.buy',detail:{id,price:item.price}});
+    if(item && !item.locked && s.bank>=item.price+reserve+price) act({type:'fleet',id:'bells.buy',detail:{id,price:item.price}});
   };
   const gear=harpoons?['winch','ballista',build.fitting,'tiller','pumps']:['winch',build.weapon,build.fitting,'drill','tiller'];
   for(const id of gear) if(s.bank>=16+s.chains*20) buy(id);
   const priority=harpoons?['winch','eye','root','tiller','pumps']:['flag','eye','winch','drill','root','tiller'];
+  if(lostGear) priority.unshift(...LOST_GEAR.map(m=>m.id).reverse());
   const mods=priority.filter(id=>s.bells.mods.includes(id)).slice(0,sockets(s));
   const next={...build,mods};
   if(tuning && canTune(s)) next.tuned=HULL_CARDS[s.hullId].cards[tuning-1].id;
+  if(training?.available && (price || training.owned)) {
+    next.role=role.id;
+    next.post=veteran && training.veteran?role.veteran:role.post;
+    if(price) next.price=price;
+  }
   if(harpoons) {
     const log=shipBook(s);
     const best=ids=>ids.find(id=>known(log,id));
@@ -47,10 +60,33 @@ export function playCrew(s,act,stats,checkpoint,harpoons=false) {
     return;
   }
   const plan=example(ctx.state,ctx.rig,undefined,harpoons?silent:null);
-  if(harpoons && plot(ctx.state,plan,ctx.rig).events.some(e=>e.cmd && !silent(e.cmd)))
+  const pass=plot(ctx.state,plan,ctx.rig);
+  if(harpoons && pass.events.some(e=>e.cmd && !silent(e.cmd)))
     throw Error('Powder played during a quiet trial');
+  const tally=stats.tactics??={warnings:0,prevented:0,strikes:0,stopped:0,evaded:0,
+    blocked:0,hits:0,cutRig:0,kegRaid:0,hooked:0,exposed:0,breaches:0};
+  if(pass.windup && !pass.transition && !pass.sunk) {
+    if(pass.windup.ready) {
+      tally.strikes++;
+      tally[pass.stopped?'stopped':!pass.danger?'evaded':pass.hurt?'hits':'blocked']++;
+    } else {
+      tally.warnings++;
+      if(pass.interrupted) tally.prevented++;
+    }
+  }
+  if(pass.boarding) tally[pass.boarding.id]++;
+  if(pass.events.some(e=>e.follow)) tally[ctx.state.mark]++;
+  tally.breaches+=pass.breaches;
   const slots=plan.slots.map(item=>item?.ship??item?.card??null);
   const tuned=ctx.state.fit.tuned;
+  if(ctx.state.fit.role) {
+    stats.rolePlays=(stats.rolePlays??0)+pass.events.filter(e=>e.cmd?.role).length;
+    stats.postSavings=(stats.postSavings??0)+pass.events.filter(e=>e.cmd?.staffed).length;
+  }
+  for(const e of pass.events) for(const id of e.salvage??[]) {
+    const uses=stats.lostGearUses??={};
+    uses[id]=(uses[id]??0)+1;
+  }
   if(tuned && slots.includes(tuned)) stats.tuned=(stats.tuned??0)+1;
   stats.orders+=slots.filter(Boolean).length;
   stats.watches++;

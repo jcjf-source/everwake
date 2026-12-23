@@ -1,6 +1,8 @@
 import { HULL_TRAITS } from '../bells/crossing.js';
 import { equipment } from '../bells/equipment.js';
 import { fittedDeck, sockets } from '../bells/armoury.js';
+import { POSTS, ROLES, roleFor } from '../bells/roles.js';
+import { hullTraining, nextUnownedTier, roleProgress, SPECIALISE_WINS, VETERAN_WINS } from '../bells/progression.js';
 import { INDEX } from '../bells/catalogue.js';
 import { HULLS, PARTS, hullOf, knots, crewOf, capacity } from '../data/shipyard.js';
 import { TIERS, tierOf, tierHulls } from '../data/hulls.js';
@@ -45,10 +47,15 @@ function progress(ship,menu) {
   const refit=menu.find(o=>o.id==='refit');
   if(!goal) return '<p class="fully-built">All 8 fitting slots open · '+wins+' wins on this hull</p>';
   const need=ship.chains<grade?' · Break '+chainCount(grade):'';
+  const socket=ship.bells && hullOf(ship).slots%2===1?' · +1 upgrade socket':'';
+  const next=nextUnownedTier(ship);
+  const left=ship.bank-price;
+  const after=ship.bells && refit && left>=0 && next?
+    `<small>After refit · ${left} silver · ${next.label} costs ${next.price}${left<next.price?' ('+(next.price-left)+' short)':''}</small>`:'';
   return `<div class="keel-progress">
     <div><strong>Refit ${grade+1}</strong> <span>${wins}/${goal} wins${need}</span></div>
     <meter aria-label="Naval wins towards next refit" min="0" max="${goal}" value="${Math.min(wins,goal)}"></meter>
-    <small>+7 hull · +1 slot · +4 hold · +1 knot</small>
+    <small>+7 hull · +1 slot · +4 hold · +1 knot${socket}</small>${after}
     ${refit?`<button data-order="refit" ${refit.disabled?'disabled':''}>Expand for ${price} silver</button>`:''}</div>`;
 }
 
@@ -63,11 +70,37 @@ function trait(s) {
 function blueprint(ship) {
   const build=fittedDeck(ship);
   const [hull,weapon,fitting]=equipment({...build,hullId:ship.hullId});
+  const role=roleFor(ship.hullId,build.role);
   return `<div class="hull-deck">
     <b>Hull cards</b> ${hull.cards.map(c=>c.name+(build.tuned===c.id?' · Tuned':'')).join(' + ')}
+    ${role?`<div><b>${role.name}</b> · ${POSTS[build.post].name} posted</div>`:''}
     <div>${weapon.name} · ${fitting.name}</div>
     <div>${build.signature?INDEX[build.signature].name:'No signature'} · ${build.mods.length}/${sockets(ship)} upgrades</div>
   </div>`;
+}
+
+function branches(ship,active) {
+  const build=fittedDeck(ship);
+  const choices=ROLES[ship.hullId];
+  const {price,wins,chains,veteran}=hullTraining(ship);
+  const training=veteran?'Veteran posts unlocked':
+    'Veteran posts open at '+VETERAN_WINS+' wins'+(ship.season?'':' and '+chainCount(chains));
+  const count=choices.filter(r=>roleProgress(ship,r).owned).length;
+  const priceTag=count===choices.length?'All owned':price+' silver each';
+  return `<details class="hull-roles">
+    <summary>Ship roles · ${count}/3 owned · ${priceTag}</summary>
+    <p>Secure an outpost, tune a card and win ${SPECIALISE_WINS} battles on this hull. Your other hull card changes with the role.
+      Post one sailor to save 1 crew on each matching order.</p>
+    ${choices.map(role=>{
+      const {owned}=roleProgress(ship,role),post=POSTS[role.post];
+      const state=build.role===role.id?'Fitted':owned?'Owned':role.card.name;
+      return `<div><strong>${role.name} · ${state}</strong>
+        <span>${owned?role.card.name+' · ':''}${role.style}</span>
+        <small>${post.name} · ${post.work}　/　Veteran · ${POSTS[role.veteran].name}</small></div>`;
+    }).join('')}
+    <p>${wins} ${wins===1?'win':'wins'} here · ${training}.</p>
+    ${active?`<button data-crew-deck="${build.tuned?'roles':'tune'}">${build.tuned?'Compare roles and try at sea':'Inspect hull tuning'} ›</button>`:''}
+  </details>`;
 }
 
 export function dockHulls(s,menu) {
@@ -136,6 +169,7 @@ export function shipwright(s,menu,i) {
     ${active ? progress(ship,menu) :
       `<p class="compared">Compared with ${hullOf(s).name}${s.quiet?' under quiet sail':''}</p>
       <button class="commission" data-order="${action.id}" ${action.disabled?'disabled':''}>${price}</button>`}
+    ${s.bells?branches(ship,active):''}
     <p class="yard-fittings"><b>${active?'Aboard':owned?'In this berth':'Inherited'} · ${ship.slots.length}/${h.slots}</b> ${layout}</p>
     <p class="hull-lore">${s.bells && i<2?stories[i].split('. ')[0]+'. '+equipment({hullId:i})[0].style:stories[i]}</p>
     ${portraits(s,i)}

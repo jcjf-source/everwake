@@ -39,16 +39,18 @@ export const stormy=(s,w)=>!sheltered(w,s,s.at) && (s.storm || s.wake>=70);
 /** The sea moves only as the ship covers distance. Each front is
  * continuous over adjacent hexes. Preview and execution sample the
  * same field at the mile on which the ship will reach a given hex. */
-export function squallAt(w,h,mile,s) {
-  if (s && sheltered(w,s,h)) return false;
+export function squallStrength(w,h,mile) {
   const beat=mile/60;
   const x=h.q+h.r*.5, y=h.r*.866;
   const a=(w.seedNumber&255)/41;
   const b=((w.seedNumber>>>8)&255)/41;
   return Math.sin(x*.14+y*.07+a-beat)+Math.cos(y*.205-b+beat*.61)
-    +.46*Math.sin(x*.34-y*.28+b+beat*.29)>1.02;
+    +.46*Math.sin(x*.34-y*.28+b+beat*.29);
 }
-export function weatherStep(w,s,at,mile,wake) {
+export function squallAt(w,h,mile,s) {
+  return !(s && sheltered(w,s,h)) && squallStrength(w,h,mile)>1.02;
+}
+export function weatherStep(w,s,at,mile,wake,tide=0) {
   if (quietDeep(s,at)) return {wake:Math.max(0,wake-3),storm:false};
   const light=beaconAt(w,s,at);
   if(light) return {wake:Math.max(0,wake-BEACON_HUSH),storm:false,beacon:light.name};
@@ -56,7 +58,8 @@ export function weatherStep(w,s,at,mile,wake) {
   const sea=waterAt(w,s,at);
   const vines=sea===VERDIGRIS && w.tileAt(at)?.sea==='kelp' && s.damage.some(Boolean);
   const change=s.quiet ? -(mile%2) : Number(mile%(sea===GLASS?3:6)===0)+(vines?2:0);
-  const next=Math.max(0,Math.min(99,wake+change));
+  const next=Math.max(0,Math.min(99,wake+change+tide));
   return {wake:next,storm:squall||next>=70};
 }
-export const patrolRange=(s,wake)=>s.quiet ? Number(wake>=70) : wake>=70 ? 3:1;
+export const MAX_PATROL_RANGE=3;
+export const patrolRange=(s,wake)=>s.quiet ? Number(wake>=70) : wake>=70 ? MAX_PATROL_RANGE:1;

@@ -1,6 +1,9 @@
 import { PARTS } from '../../../../src/data/shipyard.js';
+import { POSTS } from '../../../../src/bells/roles.js';
+import { LOST_GEAR } from '../../../../src/bells/salvage.js';
 import { phaseOf } from '../../../../src/bells/rivals.js';
 import { bankText } from '../../../../src/bells/combos.js';
+import { MARKS } from '../../../../src/bells/tactics.js';
 import { HULLS, tierOf } from '../../../../src/data/hulls.js';
 import { SEAS } from '../../../../src/data/archipelago.js';
 import { SEA_RULES } from '../../../../src/data/seaRules.js';
@@ -64,7 +67,7 @@ export function compare(trial,follow) {
     (trial.sunk?'Sinking shot':landing(trial).label):
     (trial.breach?'Breach · ':'')+trial.dealt+' dealt · '+trial.taken+' taken · '+trial.next.wake+' Wake');
   const combo=follow && moving?follow.name+' hits for '+follow.dealt+' at '+BELLS[follow.index]:'';
-  const trigger=e.cmd?.aided?'Crew −1':e.cmd?.silent?'Silenced':e.combo;
+  const trigger=trial.interrupted?'Interrupt':e.cmd?.aided?'Crew −1':e.cmd?.silent?'Silenced':e.combo;
   tip.innerHTML='<b>If played</b> '+[trigger,intent,result,combo].filter(Boolean).join(' · ');
   tip.classList.toggle('danger',!!trial.reason || trial.breach);
 }
@@ -73,6 +76,7 @@ export function effect(e) {
   if(!e.cmd) return 'Coast';
   if(e.error) return e.error;
   if(e.cancelled) return 'Held fire';
+  if(e.cmd.board) return e.dealt+' hit · '+(e.cmd.suppress?'Fire stopped':'Boarded');
   if(e.shot) return e.dealt?e.dealt+(e.shot.rake?' stern':' hit'):e.shot.miss;
   if(e.fixed.length) return e.fixed.map(s=>STATIONS[s]).join(' + ')+' fixed';
   if(e.cmd.fix) return e.heal?'+'+e.heal+' hull':'Sound hull';
@@ -91,17 +95,19 @@ function renderTrack(p,at=-1,playing=false) {
       e.cmd?.shield?e.cmd.shield*(4-i)+' guard':e.cmd?.guard?e.cmd.guard+' guard':e.cmd?.next?'Banked':'';
     const crew=e.crew.split('').map(c=>`<i>${c}</i>`).join('');
     el.classList.toggle('filled',!!e.cmd);
-    el.classList.toggle('combo',!!(e.combo || e.cmd?.aided || e.cmd?.silent) && !e.error);
+    el.classList.toggle('combo',!!(e.combo || e.follow || e.salvage || e.cmd?.aided || e.cmd?.silent) && !e.error);
     el.classList.toggle('active',active);
     el.classList.toggle('bad',bad);
     el.classList.toggle('passed',playing && i<at);
     on(button,active);
-    button.setAttribute('aria-label','Bell '+BELLS[i]+' · '+name+' · '+info+(e.crew?' · Crew '+e.crew:''));
+    const post=e.cmd?.staffed?POSTS[e.cmd.staffed].name+' · −1 crew':'';
+    const salvage=e.salvage?.map(id=>LOST_GEAR.find(m=>m.id===id).name).join(' + ');
+    button.setAttribute('aria-label',['Bell '+BELLS[i],name,info,e.crew?'Crew '+e.crew:'',post,salvage].filter(Boolean).join(' · '));
     button.disabled=playing;
     el.querySelector('.assigned').innerHTML=`<strong>${name}</strong><span>${crew||info}${reward && crew?'<em>'+reward+'</em>':''}</span>`;
     el.querySelector('.remove').hidden=!e.cmd||playing;
-    button.title=['Bell '+BELLS[i],name,info,e.combo,e.cmd?.aided?'Crew −1':'',e.cmd?.silent?'Silenced':'',
-      e.cmd?'Tap to return':''].filter(Boolean).join(' · ');
+    button.title=['Bell '+BELLS[i],name,info,e.combo,e.follow?e.follow.name+' +'+e.follow.bonus:'',e.cmd?.aided?'Crew −1':'',e.cmd?.silent?'Silenced':'',
+      post,salvage,e.cmd?'Tap to return':''].filter(Boolean).join(' · ');
     const node=pin[i].el;
     on(node,active);
     node.classList.toggle('set',!!e.cmd);
@@ -148,8 +154,9 @@ function headers(p,current=null) {
   const a=p.incoming;
   const status=get('enemyOrder');
   if(s.rival) {
-    status.innerHTML=(!now.foe?'Defeated':`${s.rival.attack} ${a.power} · ${STATIONS[a.station]}`)+art('target');
-    status.title=s.rival.style+' Strikes after bell IV. Armour '+s.rival.armour+'.';
+    const attack=p.windup?.ready?'Strike':s.rival.attack;
+    status.innerHTML=(!now.foe?'Defeated':p.stopped && !p.reason?'Fire stopped':`${attack} ${a.power} · ${STATIONS[a.station]}`)+art('target');
+    status.title=(p.windup?.ready?p.windup.name:s.rival.style)+' Strikes after bell IV. Armour '+s.rival.armour+'.';
     return;
   }
   get('enemyOrder').innerHTML=(!now.foe?'Sinking':`Salvo ${a.power} after IV · ${STATIONS[a.station]}`)+art('target');
@@ -158,21 +165,26 @@ function headers(p,current=null) {
 function crew(p,progress=null) {
   const now=progress??p.events[3];
   const free=p.hands.length-now.used;
+  const post=POSTS[p.state.fit?.post];
+  const note=post?'One sailor at '+post.name+' saves 1 crew on '+post.work+'.':'';
   get('crew').innerHTML='Crew <b>'+Math.max(0,free)+'/'+p.hands.length+'</b> <span>free</span>';
+  get('crew').title=note;
   get('sailors').innerHTML=p.hands.split('').map(c=>{
     const e=p.events.find(e=>e.crew.includes(c));
     const busy=e && (!progress || e.index<=progress.index);
     return `<b class="${busy?'busy':''}" title="${busy?BELLS[e.index]+' · '+e.cmd.name:'Ready'}">${c}</b>`;
-  }).join('');
+  }).join('')+(post?`<span class="posted-hand" title="${note}">+1 ${post.name}</span>`:'');
   for(const [id,el] of Object.entries(station)) {
     const fault=now.faults.includes(id);
     const risk=!progress && p.damage===id && p.next.faults.includes(id);
     const auto=!progress && (p.damage===id || fault) && !p.next.faults.includes(id);
     const repaired=auto || !fault && p.state.faults.includes(id) && !risk;
+    const away=p.boarding?.cmd.station===id && (!progress || progress.index>=p.boarding.index);
+    el.classList.toggle('away',away);
     el.classList.toggle('threat',risk);
     el.classList.toggle('fix',repaired);
     el.classList.toggle('broken',fault && !auto);
-    el.title=risk?'Hit after IV · '+FAULT[id]+' next turn':auto?'Automatic repair after IV':fault?FAULT[id]+' · Play Patch or a repair card':repaired?'Repair planned':STATIONS[id]+' ready';
+    el.title=risk?'Hit after IV · '+FAULT[id]+' next turn':away?'Away boarding until next turn':auto?'Automatic repair after IV':fault?FAULT[id]+' · Play Patch or a repair card':repaired?'Repair planned':STATIONS[id]+' ready';
     el.setAttribute('aria-label',STATIONS[id]+' · '+el.title);
   }
 }
@@ -203,6 +215,9 @@ export function tip(p) {
   if(p.drag) return 'The deep pulls you under · '+p.drag+' hull lost after IV. Finish the fight.';
   if(p.toll) return 'The bell takes '+p.toll+' hull through guard. Leave one hand free.';
   if(p.growth) return 'Vines restore '+p.growth+' enemy hull after IV. Repair a station first.';
+  if(p.boarding) return p.boarding.cmd.name+' at '+BELLS[p.boarding.index]+' · '+STATIONS[p.boarding.cmd.station]+' crew away until next turn.'+(p.stopped?' Enemy fire stopped.':'');
+  if(p.stopped) return p.windup.name+' interrupted. No return fire this turn.';
+  if(p.windup?.ready && p.danger && p.hurt) return p.windup.name+' · '+p.windup.answer+' or turn clear of the stripes.';
   const miss=p.shots.find(e=>!e.shot.hits);
   if(miss) {
     if(p.events.some(e=>e.index>miss.index && e.turn)) return 'You fire before you turn. Try moving the turn card ahead of the shot.';
@@ -220,6 +235,7 @@ export function tip(p) {
     if(p.state.carry) return 'Carried over · '+bankText(p.state.carry);
     if(lesson) return 'You sail forward. Play Pump out, then Hook left to dodge and set up your guns.';
     if(p.state.faults.includes('helm')) return 'Jammed helm. Play Patch or a repair card before a turn.';
+    if(p.state.mark) return MARKS[p.state.mark].name+' · '+MARKS[p.state.mark].effect+' this turn.';
     return p.danger?'Finish outside the stripes. Try a Tack card or block the salvo.':
       p.chase?'Clear of the stripes. Their bow gun can still reach you.':'You finish clear. Play a card to line up a shot.';
   }
@@ -232,7 +248,9 @@ export function tip(p) {
   if(p.damage && !p.next.faults.includes(p.damage)) return STATIONS[p.damage]+' will be hit and automatically repaired after IV.';
   if(p.damage) return 'Salvo will hit the '+STATIONS[p.damage].toLowerCase()+'. Turn out of the stripes or block the shot.';
   if(p.chase && p.hurt) return 'Their bow gun hits for '+p.blast+' within '+(p.state.reach??270)+' m. Add guard or sail farther.';
+  if(p.interrupted) return p.windup.name+' prevented. This turn’s ordinary attack still fires.';
   if(p.next.carry) return 'Next turn · '+bankText(p.next.carry);
+  if(p.next.mark) return 'Next turn · '+MARKS[p.next.mark].name+' · '+MARKS[p.next.mark].effect+'.';
   const last=p.events[3];
   if(p.order.slots.includes(null)) {
     if(last.silence) return 'The next powder shot adds no Wake.';
@@ -397,13 +415,17 @@ export function movieState(p,seq,frame,replay,paused) {
   crew(p,now);
   renderTrack(p,b.index,true);
   let msg=e?BELLS[b.index]+' · '+(e.cmd?.name??'Coast'):'Under way';
-  if(e?.cmd && !e.shot) msg+=' · '+effect(e);
-  if(e?.shot && b.landed) msg=volley.sunk?'Sinking shot':effect(e);
+  if(e?.cmd && !e.shot && !e.cmd.board) msg+=' · '+effect(e);
+  if(e?.cmd?.board && !b.landed) msg=STATIONS[e.cmd.station]+' crew crossing · '+e.gap+' m';
+  if(e===volley && b.landed) msg=volley.sunk?(e.cmd.board?'Ship taken':'Sinking shot'):effect(e);
+  if(e?.follow && b.landed) msg+=' · '+e.follow.name+' +'+e.follow.bonus;
   const rival=p.state.rival?.name??RIVALS[p.state.sea]?.name??'Corsair';
   if(e?.combo && (!e.shot || b.landed)) msg+=' · '+e.combo;
   if(e?.flood && b.landed) msg+=' · Guns flooded';
-  if(!p.sunk && !p.transition && b.salvo>=0) msg=p.chase?'Bow gun fires':rival+' fires';
-  if(b.struck) msg=p.transition?'Next phase · attack cancelled':p.sunk?rival+' sunk':p.hurt?'Hit · −'+p.hurt+' hull':p.blast?'Volley blocked':'Clear of the salvo';
+  if(!p.sunk && b.salvo>=0) msg=p.chase?'Bow gun fires':p.windup?.ready?p.windup.name:rival+' fires';
+  if(b.struck) msg=p.transition?'Next phase · attack cancelled':p.sunk?rival+' sunk':p.stopped?'Enemy attack stopped':p.hurt?'Hit · −'+p.hurt+' hull':p.blast?'Volley blocked':'Clear of the salvo';
+  if(b.struck && p.next.primed) msg+=' · '+p.windup.name+' next turn';
+  if(b.struck && p.interrupted && !p.stopped) msg+=' · Wind-up broken';
   if(b.struck && p.toll) msg+=' · Bell −'+p.toll;
   if(b.struck && p.drag) msg+=' · Deep −'+p.drag;
   if(b.struck && p.damage) msg+=' · '+STATIONS[p.damage]+(p.next.faults.includes(p.damage)?' damaged':' repaired');
@@ -418,7 +440,7 @@ export function impacts(view,p,frame) {
   if(!frame) {if(host.firstChild) host.replaceChildren();return;}
   const {beat:b,volley}=frame;
   const fresh=volley && b.impact>=0 && b.impact<1.05;
-  const enemy=b.strike>=0 && b.strike<1.03 && !p.sunk && !p.transition;
+  const enemy=b.strike>=0 && b.strike<1.03 && !p.sunk && !p.transition && !p.stopped;
   const hit=b.breached?b.breach:enemy?b.strike:fresh?b.impact:-1;
   if(hit<0 || hit>1.05) {if(host.firstChild) host.replaceChildren();return;}
   const at=b.breached||enemy?p.end:volley.target;

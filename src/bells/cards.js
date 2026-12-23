@@ -3,6 +3,8 @@ import { HULLS } from '../data/hulls.js';
 import { CINDER, HEAT } from '../data/seaRules.js';
 import { storm } from './crossing.js';
 import { kind } from './deck.js';
+import { canBoard, PARTIES, PARTY_IDS } from './boarding.js';
+import { staff } from './roles.js';
 
 export const CREW='ABCD';
 export const BELLS=['I','II','III','IV'];
@@ -31,7 +33,10 @@ const turn=(name,bend,properties={})=>{
 // These cards are supplied by the ship, independently of the draw pile.
 // Each has a single copy per pass. Patch wakes up when a station is damaged.
 export const SHIP=ABOARD.slice(0,3);
-export const shipCards=state=>(state.faults.length || state.sea===CINDER && !storm(state))?[...SHIP,'patch']:SHIP;
+export function shipCards(state) {
+  const cards=state.faults.length || state.sea===CINDER && !storm(state)?[...SHIP,'patch']:SHIP;
+  return canBoard(state)?[...cards,...PARTY_IDS]:cards;
+}
 export const aboard=id=>({ship:id,id});
 export const played=(order,id)=>order.slots.findIndex(item=>item?.ship===id);
 
@@ -39,7 +44,7 @@ export const played=(order,id)=>order.slots.findIndex(item=>item?.ship===id);
 // one immutable set per relevant combination, independent of the hand.
 const cache=new Map(),perShip=new WeakMap();
 export function commands(rig,state={}) {
-  const key=[state.hullId,state.sea===CINDER,storm(state),...REFITS.map(r=>!!rig[r.id])].join('/');
+  const key=[state.hullId,state.sea===CINDER,storm(state),canBoard(state),...REFITS.map(r=>!!rig[r.id])].join('/');
   // A fitted ship's stats stay fixed from first contact until settlement.
   if(state.fit) {
     const held=perShip.get(state.fit);
@@ -85,6 +90,7 @@ function prepare(rig,state) {
     thunder:job('Storm volley','Guns','cannon','16 damage','Fire to either side for 16 damage.',{power:16,range:354,half:37,station:'guns',noise:32,prize:true}),
   };
   addDesigns(kit,hull,restore,fit);
+  if(canBoard(state)) for(const card of PARTIES) kit[card.id]={...card};
   if (hull) {
     if(hull.turn) kit.left.cost=kit.right.cost=0;
     if(hull.precision) kit.iron.text+=' Stern hit +'+hull.precision+'.';
@@ -93,6 +99,7 @@ function prepare(rig,state) {
     for(const c of Object.values(kit)) {
       if(hull.shift && c.school==='helm' && c.rarity!=='ship') c.cost=0;
       if(c.noise>0) c.noise=Math.max(3,c.noise+(storm(state)?6:0)-(hull.hush??0)-(fit?.quiet??0));
+      if(fit?.post) staff(c,fit.post);
     }
   }
   return kit;

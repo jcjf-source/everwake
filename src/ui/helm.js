@@ -4,7 +4,9 @@ import { waterAt } from '../world/seaRegions.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { shipHere, moored, atYard } from '../systems/fleet.js';
 import { wakeWord } from '../systems/naval.js';
-import { actions, bearing, canSteer, nameAt, plan, tap, shelterName } from './sailing.js';
+import { actions, bearing, canSteer, changeCourse, nameAt, plan, plotIntercept, tap, shelterName } from './sailing.js';
+import { courseLabel, dangerText, seaWatch } from './seaOutlook.js';
+import { dangerAt } from '../world/seaHazards.js';
 import { createAbyssWatch } from './abyss.js';
 import { createPassage } from './passage.js';
 
@@ -49,9 +51,9 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   function clear() {
     Object.assign(ui,{preview:null,passage:null,selected:null,noWay:null,travelTarget:null,towards:null,hunt:null});
   }
-  function restore(to) {
+  function restore(to,route) {
     clear();
-    const proposal=to && plan(current(),to);
+    const proposal=to && plan(current(),to,route);
     if (proposal) {
       ui.preview=proposal;
       ui.selected=proposal.destination;
@@ -88,9 +90,9 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     if (!at || hexEquals(at,s.at)) return null;
     const label=travel.active?target:ui.preview?.name ?? nameAt(g.world,s,at);
     const detail=travel.active ? travel.remaining.length+' nm left'
-      : ui.preview ? 'Sail · '+ui.preview.path.length+' nm'
+      : ui.preview ? courseLabel(ui.preview)+' · '+ui.preview.path.length+' nm'
       : 'Plot course · ~'+hexDistance(s.at,at)+' nm';
-    dial.title=travel.active?'Centre on ship':(ui.preview?'Sail to ':'Plot course to ')+label;
+    dial.title=travel.active?'Centre on ship':(ui.preview?courseLabel(ui.preview)+' to ':'Plot course to ')+label;
     dismiss.title=travel.active?'Stop sailing':ui.preview?'Clear course':'Hide suggestions until next departure';
     dismiss.setAttribute('aria-label',dismiss.title);
     return {kind:'sail',at,label,detail};
@@ -112,7 +114,10 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
       && !act({type:'fleet',id:'course',to:preview.destination}).ok) return;
     target=preview.name;
     clear();
-    ui.passage=hail?{...preview,meeting:preview.signal}:preview;
+    // A redirect or a long course never silently accepts a future hit.
+    // Confirm the exact next mile while stopped to push through.
+    const accepted=!travel.active && preview.water.hazards[0]?.in===1?current().ship.miles:null;
+    ui.passage={...preview,accepted,meeting:hail?preview.signal:null};
     resume();
     if (travel.redirect(preview.path)) {
       say(preview.detail);
@@ -122,6 +127,20 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   function choose(id) {
     if (id==='waterline') { passage.open();return; }
     if (id==='stop') { travel.stop();return; }
+    if (id==='detour' || id==='intercept') {
+      if(travel.active) travel.stop();
+      const g=current();
+      const course=id==='detour'?changeCourse(g,ui.preview):plotIntercept(g,seaWatch(g.world,g.ship).chase?.target.id);
+      if(course) {
+        ui.preview=course;
+        ui.selected=course.destination;
+        say(course.detail);
+        sound('choose');
+        refresh();
+        passage.refresh();
+      }
+      return;
+    }
     if (id==='signals') {
       passage.close();
       showFleet('signals');
@@ -147,11 +166,12 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     if (!id) return;
     if (travel.active && id!=='rig') travel.stop();
     if (id==='cast' && !g.ship && !act({type:'fleet',id:'commission'}).ok) return;
-    const before=ui.preview?.destination;
+    const before=ui.preview?.escape??ui.preview?.destination;
     if (!act({type:'fleet',id}).ok) return;
     const s=g.ship;
     if (id==='rig' && travel.active) {
-      const course=plan(g,travel.destination);
+      const course=plan(g,ui.passage?.escape??ui.passage?.destination??travel.destination);
+      if(!course) {travel.stop();return;}
       go(course,!!course?.signal && ui.passage?.meeting?.id===course.signal.id);
       return;
     }
@@ -191,18 +211,31 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     } else say(nameAt(g.world,g.ship,g.ship.at)+' · Tap nearby water or choose a course.');
     refresh();
   }
+  function guard(to) {
+    const {ship:s,world:w}=current();
+    if(ui.passage?.accepted===s.miles) return null;
+    return dangerAt(w,s,s.at,to,s.miles+1)?'danger':null;
+  }
   function step(to) {
-    const result=act({type:'fleet',id:'sailStep',to,destination:travel.destination});
+    const destination=ui.passage?.escape??ui.passage?.destination??travel.destination;
+    const result=act({type:'fleet',id:'sailStep',to,destination});
     if (!result.ok) return result;
     const {ship:s,world:w}=current();
     const meet=ui.passage?.meeting;
     const hail=meet && hexEquals(meet.at,s.at) && hails(w,s).some(m=>m.id===meet.id);
-    const reason=s.battle?'intercept':shipHere(w,s)?'mooring':hail?'signal':null;
+    const reason=s.shore?'foundered':s.battle?'intercept':shipHere(w,s)?'mooring':hail?'signal':null;
     return reason?{...result,interrupt:{reason}}:result;
   }
   let lastHail;
   function event(e) {
     const {ship:s,world:w}=current();
+    if(s.shore) {
+      clear();
+      passage.close();
+      say(s.note);
+      sound('seaBell');
+      return;
+    }
     if (e.type==='step') {
       const {warning,stopIn,stormIn}=ui.passage;
       const weather=shelterName(w,s)??(s.storm?'Squall':stormIn>e.done?'Squall in '+(stormIn-e.done)+' nm':w.terrainAt(s.at).name);
@@ -210,13 +243,23 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
       const hail=hails(w,s)[0];
       if(hail && lastHail!==hail.id) sound('seaBell');
       lastHail=hail?.id;
-      say(hail && !warning?'Signal · '+hail.name:alert+' · '+weather);
+      const hit=ui.passage.water.hazards.find(h=>h.in===e.done);
+      const warningText=dangerText(ui.passage,e.done);
+      const {wash,chase}=seaWatch(w,s);
+      const flare=chase?.target.rescue && !warning?'Distress flare · '+chase.target.cutter.name+' · '+chase.bearing:'';
+      say(hit?s.note:warningText || (hail && !warning?'Signal · '+hail.name:!warning && (wash || flare) || alert+' · '+weather));
+    } else if(e.type==='halted' && e.reason==='danger') {
+      const route=[s.at,...ui.passage.path.slice(e.done)];
+      const next=restore(s.course??e.destination,route);
+      say('Stopped · '+next.detail);
+      sound('seaBell');
     } else if (e.type==='blocked') {
       clear();
       say('No passage. Choose a different heading.');
     } else {
-      restore(s.course);
-      say(e.type==='stopped'?'Stopped · '+target+' · '+(e.total-e.done)+' nm left':s.note);
+      const escaped=ui.passage?.escape && e.type==='arrived';
+      const course=restore(s.course);
+      say(escaped && course?'Clear water · Resume '+course.name:e.type==='stopped'?'Stopped · '+target+' · '+(e.total-e.done)+' nm left':s.note);
     }
     if(e.type==='interrupted' && e.reason==='signal') choose('signals');
     else passage.refresh();
@@ -236,6 +279,6 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   document.addEventListener('visibilitychange',()=>{
     if (document.hidden && ready && travel.active) travel.stop();
   });
-  return {sync,restore,dockActions,compass,step,event,choose,tap:steer,status,
+  return {sync,restore,dockActions,compass,guard,step,event,choose,tap:steer,status,
     actions:()=>actions(current(),ui.preview,travel.active)};
 }

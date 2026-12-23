@@ -47,7 +47,7 @@ export function coastBook(game,log=false) {
   const notes=log && s.sites.filter(id=>id.endsWith('.3')).map(id=>keeperEntry(s,id.split('.')[0])).join('');
   const launch=s.shore?'Cast off &amp; plot':'Plot a course';
   const head=`<div class="coast-head"><strong>${title}</strong>${lamps(count)}<span>${count}/4</span></div>`;
-  const body=`<p>${text}</p>${!count?'<p>Choose any four outposts. Win the blockade at sea, then beat two sentries and their guard ashore.</p>':''}
+  const body=`<p>${text}</p>${!count?'<p>Choose any four islands. Break the blockade, get past the sentries and beat the final guard ashore.</p>':''}
     ${routes.length?`<b>${launch}</b><div class="fleet-grid">${routes.map(route=>course(game,route)).join('')}</div>`:''}
     ${log?notes:'<button class="coast-log" data-tab="log">Read the log</button>'}`;
   return s.chains?`<details class="coast-book"><summary>The missing keepers · ${ports}/6</summary>${body}</details>`:
@@ -58,10 +58,10 @@ export function shoreHint(game,mission,dock) {
   const {ship:s}=game;
   if(!onCoast(s)) return '';
   if(cleared(s,s.shore)) {
-    return keeperEntry(s,s.shore)+(dock?'':'<button class="coast-course" data-walk="dock">Walk back to the new dock</button>');
+    return keeperEntry(s,s.shore)+(dock?'':'<button class="coast-course" data-walk="dock">Walk back to your ship</button>');
   }
   const n=nextSite(s);
   const task=n===0?'Search for supplies or take the harder oath':
-    n===3?'Defeat the guard to open a repair dock':'Take the sentry with your land deck';
+    n===3?'Defeat the guard to secure the anchorage':'Take the sentry with your land deck';
   return `<div class="coast-next"><b>${mission[n].name}</b> · ${task}.</div>`;
 }

@@ -12,9 +12,13 @@ import { drawCourse } from './seaCourse.js';
 import { placeSightings, sightings } from './seaSights.js';
 import { drawEye } from './seaSkyline.js';
 import { createGlAbyss } from './glAbyss.js';
+import { oceanWeather } from './oceanWeather.js';
+import { drawWater, drawRisks } from './oceanMarks.js';
+import { distress } from './paintedOcean.js';
 
 const tau=2*Math.PI, gold='#ffdc8f',mint='#9ff5dd',red='#ff9278';
 const emblems={
+  cutter:['M-7 2L-3 6H4L7 2Z M0 2V-7L5 -1H0 M-3 -5L-6 -1H-3',gold],
   signal:['M-4 6H4L3 1L4 -3H-4L-3 1Z M0 -5V-8 M-6 -4L-8 -6 M6 -4L8 -6 M0 0V3','#ffcc61'],
   guard:['M-6 -6L6 6M-6 6L6 -6M-6 3L-3 6M3 6L6 3',red],
   hunt:['M-6 0Q-3 -7 0 -4Q4 -8 7 -2Q2 -3 0 4L-2 7L-3 1Z',red],
@@ -68,11 +72,13 @@ export function createBoatView() {
   let hits=[];
   let marks=[];
   let lights=[];
+  let weather;
   let haze;
   const horizon=()=>haze??=seaMist();
   const wake=createBoatWake();
   function scan(game) {
     marks=sightings(game);
+    weather=oceanWeather(game);
     lights=beacons(game.world,game.ship).filter(b=>game.memory.isKnown(b.land));
   }
   function models(frame) { frame.lifts=placeSightings(frame,marks,seaProjection(frame.view)); }
@@ -133,6 +139,19 @@ export function createBoatView() {
         label({x:p.x,y:p.y-21*scale},text,colour,h);
     }
     if (boat.aboard) {
+      if(weather) {
+        ctx.save();
+        // The 3D hull was already drawn on the layer below these marks.
+        if(gl) {
+          const clip=new Path2D();
+          clip.rect(0,0,width,height);
+          clip.ellipse(craft.x,craft.y-size*.52,size*.79,size*1.18,0,0,tau);
+          ctx.clip(clip,'evenodd');
+        }
+        drawWater(ctx,pos,weather,s,size,motion?now/1000:0,
+          (p,m)=>p.x>=-m && p.y>=-m && p.x<=width+m && p.y<=height+m);
+        ctx.restore();
+      }
       for(const light of lights) lightAtSea(ctx,light,at,view,motion?now/1000:0,gl);
       const selected=ui.preview ?? ui.passage;
       const path=route?.path ?? [];
@@ -141,7 +160,8 @@ export function createBoatView() {
       const reach=patrolRange(s,s.wake);
       if (reach) for(const m of marks) {
         if (m.type!=='hunt' || !m.visible || (!path.length && !same(m.at,ui.hovered))) continue;
-        const radius=Math.sqrt(3)*(reach+.36);
+        if(m.roaming && s.quiet && s.wake<70) continue;
+        const radius=Math.sqrt(3)*((m.roaming?Math.min(reach,2):reach)+.36);
         ctx.beginPath();
         for (let i=0;i<=40;i++) {
           const angle=tau*i/40;
@@ -167,6 +187,12 @@ export function createBoatView() {
         ctx.restore();
         if (split) ring(ctx,points[split],14,red,2,'#db62372b');
         if (!nearBoat(points.at(-1))) ring(ctx,points.at(-1),18,gold,2,'#f4c35729');
+        drawRisks(ctx,pos,selected?.water?.hazards,(selected?.path.length??path.length)-path.length);
+      }
+      for(const eye of weather?.pools??[]) {
+        const p=pos(eye.at);
+        if(onScreen(p) && !nearBoat(p) && (size>16 || same(eye.at,ui.hovered)))
+          label({x:p.x,y:p.y+size*.84},eye.name,mint,eye.at);
       }
       if (ui.noWay) ring(ctx,pos(ui.noWay),14,red,2);
       for(const island of w.islands) {
@@ -181,7 +207,10 @@ export function createBoatView() {
         if (open && (s.taken.includes(island.id) || island.id==='harbour')) mark(landing,'port',labelled?'':island.name);
       }
       for(const m of marks) {
-        const focus=m.id==='lost' || s.bounty===m.id || same(m.at,selected?.destination);
+        if(m.cutter && m.rescue && onScreen(pos(m.cutter.at)))
+          distress(ctx,pos(m.cutter.at),pos(m.at),motion?now/1000:0,scale*.79);
+        const focus=m.id==='lost' || s.bounty===m.id || same(m.at,selected?.destination)
+          || m.type==='cutter' && !!m.rescue || selected?.roaming?.id===m.id;
         mark(m.at,m.type,m.label,focus,frame.lifts?.get(m.id));
       }
       // Under way the hull can be behind its last committed position.

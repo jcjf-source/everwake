@@ -61,3 +61,5 @@
   background:linear-gradient(#431e2d6b,#1d121c); color:#ffe7da; border:1px solid #744749; border-radius:5px; }
 .lookout-pattern small { color:#e8c0a5; }
 .lookout-pattern b { color:#ff9f88; font:1.35em var(--font-display); }
+.lookout-pattern .charged { background:linear-gradient(#742d28,#401327); border-color:#ffbf77; }
+.lookout-pattern .charged b { color:#ffe391; }

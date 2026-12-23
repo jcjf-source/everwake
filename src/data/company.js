@@ -1,6 +1,7 @@
 import { sworn } from './banners.js';
 import { oathAt } from './islandStories.js';
 import { launchDrills, launchRules } from './launch.js';
+import { QUESTS, earned } from './islandQuests.js';
 
 /** A first mate goes ashore with the landing party. Every mate brings a
  * naval specialty and modifies ordinary Everwake battle rules. */
@@ -33,7 +34,8 @@ export function landingRules(s) {
     glowStart:Math.min(2,level), attackBurn:level, firstQuick:Number(level>=2),
     startFocus:Math.floor(level/2), draw:Number(level>=3), attackExpose:Number(level>=4),
   };
-  for(const perks of [OFFICERS[mate(s)].rules,launchRules(s)]) {
+  const favours=s.isles?QUESTS.filter(q=>earned(s,q)==='land').map(q=>q.land.rules):[];
+  for(const perks of [OFFICERS[mate(s)].rules,launchRules(s),...favours]) {
     for(const [key,n] of Object.entries(perks)) rules[key]=n===true ? true : (rules[key]??0)+n;
   }
   if (sworn(s)) Object.assign(rules,oathAt(s.shore).rules);

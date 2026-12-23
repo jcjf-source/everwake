@@ -2,9 +2,16 @@ import { SEAS } from '../../../../src/data/archipelago.js';
 import { commands } from '../../../../src/bells/cards.js';
 import { baseCards } from '../../../../src/bells/loadouts.js';
 import { equipment, gearOf } from '../../../../src/bells/equipment.js';
-import { grade, MODS, MOUNTS, QUALITY, sockets, stockOrder, rigOf, fittedDeck, setupFor, shipBook } from '../../../../src/bells/armoury.js';
+import { grade, modOwned, MODS, MOUNTS, QUALITY, sockets, stockOrder, rigOf, fittedDeck, setupFor, shipBook } from '../../../../src/bells/armoury.js';
+import { LOST_GEAR, gearLeads } from '../../../../src/bells/salvage.js';
 import { shipFit } from '../../../../src/bells/shipFit.js';
 import { art } from './art.js';
+
+export function deckChoice(draft) {
+  const {signature,legend,mods,lead,role,post}=draft;
+  return {...gearOf(draft),signature,legend,mods,lead,cards:baseCards(draft),tuned:draft.tuned??null,
+    ...(role?{role,post}:{})};
+}
 
 export function openWorkshop(port,library) {
   document.getElementById('game').hidden=true;
@@ -12,9 +19,8 @@ export function openWorkshop(port,library) {
   const ship=port.read();
   const deck=fittedDeck(ship);
   const setup={...setupFor(ship,Math.min(5,ship.chains),undefined,deck),mods:deck.mods};
-  function save(draft) {
-    const {signature,legend,mods,lead}=draft;
-    return port.run('outfit',{...gearOf(draft),signature,legend,mods,lead,cards:baseCards(draft),tuned:draft.tuned??null});
+  function save(draft,price) {
+    return port.run('outfit',{...deckChoice(draft),price});
   }
   library(setup,rigOf(deck),shipBook(ship),save,'gear',port);
   port.ready();
@@ -62,12 +68,14 @@ export function shop(s,draft,kit) {
     </article>`;
   };
   const upgrade=m=>{
-    const own=s.bells.mods.includes(m.id),active=draft.mods.includes(m.id);
+    const own=modOwned(s,m),active=draft.mods.includes(m.id);
     const full=used>=slots && !active;
+    const route=m.wreck && !own?gearLeads(s,m).map(t=>
+      `<span class="gear-lead${t.done?' found':''}">${t.done?'✓ ':''}${t.label}</span>`).join(''):'';
     return `<article class="${m.price?'from-fitting':'from-legendary'}">
       <h3>${art(m.icon)} ${m.name}</h3><p>${m.short??m.effect}</p>
       <footer>${own?`<button data-socket="${m.id}" aria-pressed="${active}" ${full?'disabled':''}>${active?'Remove':full?'Slots full':'Fit upgrade'}</button>`:
-        m.price?purchase(s,m.id):`<em>Defeat ${SEAS[m.sea].boss}</em>`}</footer>
+        m.price?purchase(s,m.id):route||`<em>Defeat ${SEAS[m.sea].boss}</em>`}</footer>
     </article>`;
   };
   return `<div class="supplyHead"><strong>${s.bank} silver</strong><span>Purchases are immediate. Save your deck to equip gear.</span>
@@ -76,6 +84,8 @@ export function shop(s,draft,kit) {
     <div class="supplies">${MOUNTS.map(m=>quality(m,grade(s,m.id))).join('')}</div>
     <h4 id="upgradesTitle">Upgrades · ${used}/${slots} <span>Choose what to carry on this ship</span></h4>
     <div class="supplies upgrades">${MODS.filter(m=>m.price).map(upgrade).join('')}</div>
+    <h4 id="lostGearTitle">Lost gear <span>Find both parts in any order · Follow routes in the voyage log under Lost gear</span></h4>
+    <div class="supplies relics lost-gear">${LOST_GEAR.map(upgrade).join('')}</div>
     <h4>Guardian relics <span>Use the same upgrade slots</span></h4>
-    <div class="supplies relics">${MODS.filter(m=>!m.price).map(upgrade).join('')}</div>`;
+    <div class="supplies relics">${MODS.filter(m=>!m.price && !m.wreck).map(upgrade).join('')}</div>`;
 }
