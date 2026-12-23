@@ -138,6 +138,8 @@ const art={
     move(-11,17,.8,-9,barrels())+burst(72,53,.56,amber),
   guns:cannon,port:()=>seaTurn(1,amber),star:()=>seaTurn(-1,amber),pump:pail,brace:()=>shield('#c7b3ff'),
   screen:()=>eclipse(125,18,'#b6a5fb')+shield(ice),mend:hammer,charge:barrels,
+  shelter:()=>eclipse(42,23,ice)+move(88,43,1,-8,engraving('wall',ice)),
+  rally:()=>burst(87,41,1.64,fire)+move(86,42,.96,18,engraving('bell',amber)),
   left:()=>tack(true),right:()=>tack(false),patch:()=>deck+move(85,48,.88,40,engraving('spanner',ice)),
   iron:()=>harpoon,snap:shot,
   slip:()=>eclipse(126,22,ice)+move(20,28,.75,-1,schooner(1,ice))+line('M40 29 136 13M46 39 145 21',ice,3),ghost:()=>seaTurn(1,mint),

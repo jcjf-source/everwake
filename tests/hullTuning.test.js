@@ -129,7 +129,10 @@ test('tuned Tack really costs zero and adds guard, including after a committed h
   assert.equal(tuned.reason,'');
   assert.equal(tuned.used,0);
   assert.equal(base.used,1);
-  assert.equal(tuned.guard,base.guard+4);
+  assert.equal(tuned.events[0].cmd.guard,4);
+  assert.equal(tuned.cover,3);
+  assert.equal(tuned.events[0].guard,base.events[0].guard+7);
+  assert.ok(!tuned.calls.includes('mist') && base.calls.includes('mist'));
   order(g,'bells.play',{round:s.battle.round,seed:s.battle.seed,slots:['veilTurn',null,null,null],keep:null});
   const after=resume(reload(g).ship);
   assert.deepEqual(after.state.deck,tuned.next.deck);
@@ -172,13 +175,14 @@ test('every tuned card delivers its advertised effect during a real opening pass
     assert.equal(tuned?.reason,'',id);
     assert.equal(base?.reason,'',id);
     const {events,used,next}=tuned;
-    return {events,used,carry:next.carry,extra:tuned.dealt-base.dealt,guard:tuned.guard-base.guard,saved:base.used-used};
+    const cardGuard=p=>p.events[3].guard-p.cover;
+    return {events,used,carry:next.carry,extra:tuned.dealt-base.dealt,guard:cardGuard(tuned)-cardGuard(base),saved:base.used-used};
   }
 
   const tack=run('veilTurn');
   assert.deepEqual([tack.used,tack.guard],[0,4]);
-  const deadeye=run('bullseye','left','bullseye');
-  assert.deepEqual([deadeye.extra,deadeye.events[1].cmd.half],[3,50]);
+  const deadeye=run('bullseye','right','bullseye');
+  assert.deepEqual([deadeye.extra,deadeye.events[1].shot.rake,deadeye.events[1].cmd.half],[3,true,undefined]);
   const cross=run('crossfire','crossfire','iron');
   assert.deepEqual([cross.extra,cross.saved],[3,1]);
   const skip=run('reefSkip','reefSkip','grape');
@@ -186,7 +190,7 @@ test('every tuned card delivers its advertised effect during a real opening pass
   const tow=run('towline','left','towline','iron');
   assert.deepEqual([tow.extra,tow.events[2].before],[7,10]);
   const dive=run('dive');
-  assert.deepEqual([dive.used,dive.guard,dive.events[0].bonus],[0,5,7]);
+  assert.deepEqual([dive.used,dive.guard,dive.events[0].cmd.guard,dive.events[0].bonus],[0,2,5,7]);
   const pump=run('stormPump');
   assert.deepEqual([pump.used,pump.events[0].fixed],[0,['guns','bow']]);
   const volley=run('aftershock','roundShot','aftershock');
@@ -198,7 +202,7 @@ test('every tuned card delivers its advertised effect during a real opening pass
   const veil=run('smokeVeil','smokeVeil','grape','lanternRaid');
   assert.deepEqual(veil.events.slice(1,3).map(e=>[e.cmd.silent,e.wake]),[[true,0],[true,0]]);
   const raid=run('lanternRaid');
-  assert.deepEqual([raid.extra,raid.events[0].cmd.range],[4,330]);
+  assert.deepEqual([raid.extra,raid.events[0].cmd.range,raid.events[0].shot.hits],[4,undefined,true]);
   const signal=run('fleetSignal');
   assert.deepEqual([signal.events[0].bonus,signal.carry.assist],[6,2]);
   const march=run('countermarch');

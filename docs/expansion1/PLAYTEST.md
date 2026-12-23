@@ -1,6 +1,6 @@
 # Sailing the Drowned Reach
 
-The private campaign on `main` includes [the new islands](#the-broken-span), [naval encounters](#try-the-corsair-at-salt-steps), [ship roles](#try-two-builds-at-the-sunken-crown) and [dangerous crossings](#try-the-living-ocean-at-widows-knot). The regular game still stops at the overlook. See the [expansion checklist](ROADMAP.md) for earlier builds and open work, or the [original design](DROWNED_REACH.md) for the short skiff trial.
+On `feat/reach-card-orders` the crew sails the ship during battles. Plan attacks, guard and boosts from your hand. The private campaign includes [the new islands](#the-broken-span), [naval encounters](#try-the-corsair-at-salt-steps), [ship roles](#try-two-builds-at-the-sunken-crown) and [dangerous crossings](#try-the-living-ocean-at-widows-knot). The regular game still stops at the overlook. See the [expansion checklist](ROADMAP.md) for earlier builds and open work, or the [original design](DROWNED_REACH.md) for the short skiff trial.
 
 ## Start here
 
@@ -8,12 +8,12 @@ Run `npm run preview:reach` and open the printed link on this computer. A fresh 
 
 **Keep your progress.** Refresh to resume in the same tab. Before closing it, choose **Export campaign** at a dock or under the ship’s **Log**. Use **Menu → Import save** in any new Reach preview and confirm the file. Importing replaces that tab’s game. The regular game keeps its own save. The standalone skiff trial has a separate score and replay.
 
-**Older fleets.** A campaign created with station combat still uses those rules. Finish the current encounter, export a copy and choose **Switch to Four Bells** at a secure dock to use cards for future sea encounters. You keep your ships, silver, fittings, landing party and chart progress. The switch is permanent for that save. The separate [standalone study](#standalone-card-preview) keeps its own collection.
+**Older fleets.** A campaign created with station combat still uses those rules. Finish the current encounter, export a copy and choose **Switch to Four Bells** at a secure dock to use cards for future sea encounters. You keep your ships, silver, fittings, landing party and chart progress. The switch is permanent for that save. The separate [standalone study](#standalone-card-preview) keeps its own collection. If a Four Bells fight is already underway, finish it with its original rules. Your next contact uses the new cards.
 
 1. Choose **Shipyard** at Lantern Isle. Try the free Lantern Skiff or Reef Cutter. Open **Captain’s deck** to see the three pairs and your first five cards. The default build works. For a louder Skiff, buy **Long guns** in the **Armoury** for 12 silver, fit the pair and choose **Save deck**.
 2. Choose **Cast off & plot** to inspect a route to Gull Rock. **Sail** takes you straight through. **Sail & hail** stops by a stranded ferryman on the way. Take a guide for the island or an extra hand for the fight. Keep the course and switch between the map and **Waterline** as you cross.
-3. At the blockade, try **Tack left** at I. Watch the gold course leave the stripes. A ring picks out a follow-up shot in your actual hand. Compare its crew cost and firing bell with **Harpoon**. **Preview** is free. You can ignore the suggestion and play a different pass.
-4. **Sail four bells** to commit. After a win, choose **Bring aboard** and a card to try it in your next opening hand, or take gear or silver. This choice settles the battle and returns you to your actual position on the chart. The **Prizes** page also offers campaign fittings at milestones.
+3. At the Gull Rock blockade, read the attack above the water. Try the highlighted cards. With the stock Skiff, **All hands → Veiled tack → Lantern wick** deals 18. With the stock Cutter, **Reef run → Double charge → Crossfire** deals 21. Both cover the first 9 damage. Hover or hold a card to preview it. You can stop early or choose a fourth card.
+4. Choose **Resolve turn** to commit. After a win, choose **Bring aboard** and a card to try it in your next opening hand, or take gear or silver. This choice settles the battle and returns you to your actual position on the chart. The **Prizes** page also offers campaign fittings at milestones.
 5. **Go ashore**. Use **Island** at the beach to spend a guide if you took one. Otherwise walk to the supply site to choose supplies or a harder oath before either sentry. You can still search for supplies after using a guide. Either supplies or an oath charts a dive.
 6. Walk to a sentry and choose **Fight**. Play your ordinary Everwake cards. Clear both sentries to open the final guard. Winning secures the anchorage, banks cargo and earns a crew drill. Read the keeper’s note and walk back to your ship. **Dock** is where your own crew repairs and refits the ship.
 7. Choose **Tune a hull card** for a free upgrade. Pick one of the two cards and **Save deck**. Try **Log → Signals at sea → Knocking below** to search the drifting stores between Gull Rock and Lowtide. Then plot a course to Lowtide and try the tuned card in the next battle.
@@ -26,7 +26,7 @@ For a shorter test, return to the skiff after the first land battle. Choose **Ca
 
 Allow 45–60 minutes for a first session. Stop the clock wherever the player gets to. If they continue after Gull Rock, try three other outposts, then defeat the Drowned Sexton at the Sunken Crown and challenge the Keeper at its dock. Fit the Keeper’s eye and take the same ship into the Driftwood Sea.
 
-Three automated `everwake` routes used `--bells --overworld --stations --first-chain`. The Cutter covered 173 miles, won eight sea battles in 22 hands and fought 15 land battles. Two runs visited all three lights, used a guide, covered 181 miles and fought 14 land battles. The Skiff with `--signals --fleet=0,2,4 --tune=1` won eight sea battles in 32 hands. The Cutter with `--signals --fleet=1,3,5 --tune=2` took 23 hands. These routes measure actions. A new player’s time is still unknown.
+Three automated `everwake` routes used `--bells --overworld --stations --first-chain` on `feat/reach-card-orders`. The Cutter covered 189 miles, won seven sea battles in 20 hands and fought 15 land battles. Two runs visited all three lights, used a guide, covered 216 miles and fought 14 land battles. The Skiff with `--signals --fleet=0,2,4 --tune=1` won nine sea battles in 21 hands. The Cutter with `--signals --fleet=1,3,5 --tune=2` took 26 hands for nine wins. A new player’s time is still unknown.
 
 ### Playtest record
 
@@ -36,7 +36,7 @@ Copy this table for each session. Include the build, seed and device so later re
 |---|---|
 | Starting point | Date, commit, seed, device, fresh or imported save, starting hull |
 | Progress | Minutes to the first secured dock, furthest port at 45–60 minutes, first chain if reached |
-| Readability | First time the player predicted the striped finish and threatened station before committing |
+| Readability | First time the player predicted hull loss and the station at risk. Could they explain what Rally would change before playing it? |
 | Decisions | First tune, purchase or hull change, what they passed up and why |
 | Ship roles | Which post they expected to save crew, whether the trial changed their mind and which upgrade they passed up to afford it |
 | Fleet | Hull wins, chains and silver at the first choice to refit, change ships or keep saving. Would they make the same choice a chain later? |
@@ -153,7 +153,7 @@ Scout the approach to see the expected Wake, weather and combat rule at the firs
 
 | Waters | How to adapt |
 |---|---|
-| Shattered Coast | **Reef cover** gives 3 guard if your first turn card goes left on odd turns or right on even turns. Arrive under quiet sail for 5 instead. |
+| Shattered Coast | **Reef cover** gives 3 extra guard on the first guard card each round. Arrive under quiet sail for 5 instead. |
 | Driftwood Sea | A **timber wall** cuts the first hit each round by up to 4, leaving at least 1 damage. Break it with a small hit first or slip past the opening wall under quiet sail. |
 | Glass Sound | A **glass echo** adds 18 Wake per loud shot until a bow shot hits that turn. Full sail adds 1 Wake every 3 miles. Try baffles, a trained gun crew or a quiet approach. |
 | Cinder Strait | **Furnace wind** adds 5 damage to a broadside, then floods the guns. Leave crew to repair or intercept in a squall to keep the bonus without flooding. |
@@ -162,38 +162,46 @@ Scout the approach to see the expected Wake, weather and combat rule at the firs
 
 ## What to try in combat
 
-Your ship sails on its own. Play up to four cards from your hand and permanent ship orders. Every turn starts with a five-card hand. Gold numbers cost crew. A free card still needs a bell.
+Look at **Attack** above the water. The number tells you how hard the enemy will hit after your cards resolve. The station beside it breaks if any of that attack gets through. Your crew sails the ship. You can watch the fight from either camera without aiming.
 
-- **Read the pass.** Gold shows your course. Red shows the opponent. Only the finish at IV counts for the striped attack. An enemy can still fire a weaker shot if you finish close. Check **Deal** and **Take**. Meter stripes show projected health. The enemy’s move, target and attack are set before you play.
-- **Change the angle.** Hover or hold to preview. Tap to play, or drag a card to a particular bell. Tap a queued card to take it back. Empty bells sail straight. A bow shot fires ahead. Guns fire from either side. A stern hit bypasses armour and adds 5 damage. Hits within 142 m add 2. A first hit opens the armour for follow-ups that turn.
-- **Manage the hand.** Keep one card for the next turn and trade a different one for a fresh draw. A trade commits immediately. An assist saves one crew on the next paid card. **Hint** suggests a card without placing it. **Pause → Pause on map** saves committed turns, trades and outstanding rewards. Unplayed plans clear. **Replay** spends nothing.
-- **Protect the crew.** Guard absorbs incoming damage. A striped hit that gets through damages the indicated station. Patch or play a repair card before asking that station to work. A fitting shown under Wake will spend a charge on this plan. Try a turn or extra guard to save a Mist flask. **Ship** lists automatic gear and training.
-- **Choose your noise.** Powder raises Wake. A breach at 100 costs 9 hull and resets Wake to 28, even on a killing shot. Quiet bow cards help you escape pursuit. Arriving under quiet sail costs one crew on the first hand. A squall adds 6 Wake to loud shots.
-- **Break a phase.** Reach the gold mark on a guardian’s health bar to cancel the incoming attack. Later shots that turn hold fire. Prepare a turn or repair instead. Each stage raises attack by 2 and shifts the rival’s pattern. After turn 12 the deep takes 1 hull, then 2, then 3 and so on.
-- **Failure.** A tow or defeat returns you to Lantern Isle with the fleet and bank intact. Sinking leaves half your cargo, rounded up, at the wreck. Sail to the lost cargo and recover it before another laden ship sinks. Choosing **Withdraw** gives up the cargo and ends an escort. See **Last watch** at the dock or in **Log** for the decisive damage, upgrade suggestions and directions back to the wreck.
+1. Check **Take**. Your ship may already have guard or a charged fitting ready. Hover or hold **Take shelter** and compare the result. It costs one crew and gives 6 guard before upgrades and local cover.
+2. Try a weapon. Every legal shot connects. Your first hit opens armour for later shots this turn. Most guns raise Wake. Quiet bow shots help you stay out of pursuit.
+3. Take the weapon back and play **Rally** first. It adds 4 damage to the next weapon and the boosted hit ignores armour. You can stack boosts, or spread them across two shots to interrupt the Flagship.
+4. Compare **Deal**, **Guard**, **Take** and Wake. Tap a card to queue it, drag to a particular bell or tap a queued card to take it back. Each card uses one of four bells, even if it costs zero crew. **Resolve turn** plays them left to right. **Pass turn** gives the enemy a turn with no cards played.
+
+**Managing the hand.** Draw five cards each turn. Keep one for the next turn or trade a different one for a fresh draw. A trade commits immediately. An assist saves one crew on the next paid card. **Hint** suggests a card without placing it. **Pause → Pause on map** saves committed turns, trades and outstanding rewards. Unplayed plans clear. **Replay** spends nothing.
+
+**Protecting the ship.** Patch a broken station before asking it to work. A damaged helm can stop both **Take shelter** and **Rally**. The forecast shows which equipment will spend a charge. A Mist flask can absorb up to 9 damage after guard, and Ink can absorb up to 14. Only one cloud triggers per turn. Try adding guard to save a charge for later. **Ship** lists equipment and training.
+
+**Choosing your noise.** A breach at 100 Wake costs 9 hull and resets Wake to 28, even on a killing shot. Arriving under quiet sail costs one crew on the first hand. A squall adds 6 Wake to loud shots.
+
+**Breaking a phase.** Reach the gold mark on a guardian’s health bar to cancel its attack. Later shots that turn hold fire. Use a repair or save a bonus for next turn. Each stage raises attack by 2 and shifts the rival’s pattern. After turn 12 the deep takes 1 hull, then 2, then 3 and so on.
+
+**Failure.** A tow or defeat returns you to Lantern Isle with the fleet and bank intact. Sinking leaves half your cargo, rounded up, at the wreck. Sail to the lost cargo and recover it before another laden ship sinks. Choosing **Withdraw** gives up the cargo and ends an escort. See **Last watch** at the dock or in **Log** for the decisive damage, upgrade suggestions and directions back to the wreck.
 
 ### Try the Corsair at Salt Steps
 
 Run `npm run preview:combat` and open the printed link. A fresh tab starts at the Salt Steps blockade with the Lantern Skiff on seed `everwake`. Refresh resumes the fight. Open the link in a fresh tab to try another approach. Win, claim your prize and continue the voyage as usual.
 
-1. **Watch the warning.** The Ash Corsair is preparing **Chain volley** for turn two. Play **Tack left → Harpoon**. One more hit will stop the wind-up. Try adding **Lantern wick** to see the warning change. Take it back so you can test the strike.
-2. **Sail four bells.** Harpoon leaves the Corsair **Hooked**. The next striped attack threatens your guns for 21. Try **Broadside** for a 19-damage hit, then take it back. **Tack right** gets you completely clear. Take that back too.
-3. **Tack left → Board → II.** The ships pass 131 m apart. The first number on **Board** is the closest free bell, the second is your reach. Select bell II to compare the two crews below. **Preview → II** rehearses the crossing. Tap **Board** again to recall a queued party before you sail.
+**Stop the wind-up.** The Ash Corsair threatens the helm for 12 and is preparing Chain volley. Try **Take shelter → Rally → Steel bolt → Harpoon**. Bryn starts you with 3 guard. Shelter adds 6 plus 3 reef cover, saving your Mist flask. Steel bolt hits for 17 and Harpoon for 5. The second hit stops next turn’s Chain volley. You take zero damage and leave the Corsair Hooked on 48 hull.
 
-| Party | Crew away until the next hand | Deal | Take | Final Wake |
+**Let the strike through to turn two.** In a new tab, play only **Take shelter → Harpoon**. Resolve the turn. Chain volley now threatens the guns for 18. Try **Broadside → Harpoon** to spend Hooked and stop all return fire. Take both cards back and open **Board** or press **B**. Compare these alternatives before committing.
+
+| Second turn | Crew away until the next hand | Deal | Take | Final Wake |
 |---|---|---:|---:|---:|
 | Cut the stays | 1 bow crew | 4 | 0 | 0 |
-| Powder raid | 2 gunners | 18 | 6 | 18 |
+| Powder raid | 2 gunners | 18 | 9 | 18 |
+| Take shelter → Powder raid | 2 gunners | 18 | 0 | 18 |
 
-You can board one time per fight against a ship. Press **B** or choose **Board**. Approach within 110 m at an open bell, or 155 m while Hooked. A repair or assist can help you send a party. Fire from that station first if you want to use its weapon too. Both parties bypass armour. Cutting the stays cancels return fire and any wind-up. A powder raid leaves the enemy free to fire and can cause a breach. Gear, weather and other cards can change the numbers above.
+Board once per ship fight. A weapon hit opens boarding for the rest of the turn. Hooked, a Deck hand or a Drowned grapnel let you open with a party. Fire from that station before sending its crew away. Both parties bypass armour. Cutting the stays cancels fire and any wind-up. A powder raid can cause a breach. The two raid examples above use the Mist flask.
 
-**Try recovering from a mistake.** In a fresh tab, drag **Tack left** to IV and leave I–III empty. Sail, then sail straight with all four bells empty. The ordinary shot spends the Mist flask. Chain volley floods the guns and leaves you on 5 hull. **Hook left → Patch → Broadside** dodges the next shot, restores the guns and deals 12. Refresh before repairing to check the damage persists.
+**Recover from a mistake.** In a fresh tab play only **Harpoon**, then **Pass turn** on turn two. The first attack spends the Mist flask. Chain volley floods the guns and leaves you on 8 hull. Refresh to check that the damage persists. **Patch → Brace → Rally → Deadeye** repairs the guns, deals 23 and protects you from the next attack.
 
-**Set up the next hand.** Your last weapon hit decides the mark. A bow hit leaves **Hooked** for +5 on the first gun hit and the longer boarding reach. A gun hit leaves **Exposed** for +5 on the first bow hit and 8 less Wake. Each bonus lasts one turn. A miss leaves it available for a later bell. Boarding cannot spend or create a mark. Breaking a phase clears it.
+**Set up the next hand.** Your last weapon hit decides the mark. A bow hit leaves **Hooked** for immediate boarding and +5 on the first gun hit. A gun hit leaves **Exposed** for +5 on the first bow hit and 8 less Wake. Each bonus lasts one turn. Boarding cannot spend or create a mark. Breaking a phase clears it.
 
 ### Interrupting a strike
 
-Open the warning above the water to see the answer. Meet it in a single pass, either on the warning turn or on the following turn when the strike is due. On the warning turn the ordinary attack still fires. On the strike turn an interrupt cancels all enemy fire. You can also finish outside the stripes, though a close opponent can still land a weaker hit. Guard can protect the targeted station.
+Open the warning above the water to see the counter. Meet it in a single turn, either when the warning appears or on the following turn when the strike is due. Stopping a wind-up still leaves the ordinary attack. Interrupting the strike cancels all enemy fire. If the counter is out of reach, guard the threatened station or break a phase.
 
 The first warning appears on turn one, except for the Reefstalker which starts on turn two. Warnings repeat every third turn. Damage below is **extra** damage on top of the usual attack. All hits in the last column require weapons.
 
@@ -203,20 +211,20 @@ The first warning appears on turn one, except for the Reefstalker which starts o
 | Ash Corsair | Chain volley | Guns | 9 | Land two hits |
 | Stormcaller | Forked bolt | Helm | 10 | Hit by II |
 | Ghost Galleon | Dead lights | Bow | 11 | End at 30 Wake or less without a breach |
-| Crown Kraken | Keel crush | Helm | 11 | Turn twice |
+| Crown Kraken | Keel crush | Helm | 11 | Play two guard cards |
 | Hook brig | Hook and drag | Helm | 10 | Land a bow hit by II |
-| Timber Queen | Thorn crown | Guns | 12 | Hit the stern |
+| Timber Queen | Thorn crown | Guns | 12 | Land a boosted hit |
 | Glass Siren | Death song | Helm | 12 | End at 30 Wake or less without a breach |
 | Furnace ship | Boiler blast | Guns | 14 | Deal 20 or more in one hit after armour |
-| Reef Hydra | Triple bite | Bow | 14 | Land a bow hit by II |
-| Flagship | Black flag | Guns | 16 | Hit the stern |
-| Leviathan | Black tide | Helm | 18 | In phase order, turn twice, land two hits, hit the stern, then finish at 30 Wake or less without a breach |
+| Reef Hydra | Triple bite | Bow | 14 | Land three hits |
+| Flagship | Black flag | Guns | 16 | Boost two separate hits |
+| Leviathan | Black tide | Helm | 18 | In phase order, play two guard cards, land two hits, land a boosted hit, then finish at 30 Wake or less without a breach |
 
 Existing fights keep the rules they started with. These changes begin with the next Four Bells encounter. The standalone study and the older station campaign have their own rules.
 
 ## Building a fleet
 
-Open **Captain’s deck** at a secure dock. The hull, weapon and deck fitting supply two cards each. Changing the source replaces both. Choose six orders, up to two copies of each. Add one ship signature and one single-use legendary manoeuvre. **Ship first** gives priority to a card from each pair, leading with the tuned hull card if you chose one. **Orders first** prioritises your chosen six. A prize brought aboard takes priority for the next fight. The dock marks cards that will be drawn at sea.
+Open **Captain’s deck** at a secure dock. The hull, weapon and deck fitting supply two cards each. Changing the source replaces both. Choose six orders, up to two copies of each. Add one ship signature and one single-use legendary manoeuvre. **Ship first** gives priority to a card from each pair, leading with the tuned hull card if you chose one. **Orders first** prioritises your chosen six. A prize brought aboard takes priority for the next fight. The dock marks cards that will be drawn at sea. Filter by **Attack**, **Defence** or **Buff** to find a missing effect. Cards with several effects can appear under more than one filter.
 
 The [base catalogue](../../src/bells/catalogue.js) has **122 designs**. Four are permanent orders and 118 can be drawn. Those include 26 cards supplied by the seven hulls, three weapons and three deck fittings. The private campaign adds [21 role cards](../../src/bells/roles.js) for a total of **143 designs**, excluding the two situational boarding orders. Tuning improves an existing card. A role replaces its partner. Neither increases deck size.
 
@@ -234,13 +242,13 @@ Inspect the seven ships under **Hulls** at any secure dock. The second chain ope
 
 | Tier | Silver | Command | Hull | Slots | Hold | Knots | Why take it |
 |---|---:|---|---:|---:|---:|---:|---|
-| I | Free | Lantern Skiff | 20 | 2 | 12 | 9 | Both Tacks are free. Bow shots gain 2 on stern hits. |
-| I | Free | Reef Cutter | 25 | 3 | 17 | 12 | Drawn sailing cards cost no crew. |
+| I | Free | Lantern Skiff | 20 | 2 | 12 | 9 | Rally costs zero crew. Boosted bow hits gain 2 damage. |
+| I | Free | Reef Cutter | 25 | 3 | 17 | 12 | Drawn helm cards cost no crew. |
 | II | 110 | Whaler | 42 | 4 | 30 | 13 | Bow shots deal 3 more and shed 6 Wake on hit. |
 | II | 110 | Storm Brig | 38 | 5 | 27 | 15 | Gain 3 Broadside damage and a fifth crew member in squalls. |
 | III | 260 | Iron Galleon | 74 | 6 | 40 | 10 | Start with 4 guard each round. |
 | III | 260 | The Far Lantern | 55 | 7 | 48 | 18 | Five crew. Powder makes 10 less Wake, down to 3. |
-| III | 260 | Ancient Ark | 65 | 8 | 42 | 12 | Five crew, two free Tacks and four upgrade sockets. |
+| III | 260 | Ancient Ark | 65 | 8 | 42 | 12 | Five crew, free Rally and four upgrade sockets. |
 
 ### Which card to tune
 
@@ -248,12 +256,12 @@ In **Captain’s deck → Ship & gear**, compare both previews and save the one 
 
 | Hull | First card | Second card |
 |---|---|---|
-| Lantern Skiff | **Veiled tack** costs zero crew and adds four guard. | **Deadeye** gains three base damage and its arc widens from 68° to 100°. |
+| Lantern Skiff | **Veiled tack** costs zero crew and adds four guard. | **Deadeye** goes from 7 to 10 base damage. Boost it for extra damage. |
 | Reef Cutter | **Crossfire** gains three damage and a hit saves one crew on the next paid card. | **Skip the reef** grants ten guard and silences the next powder shot. |
-| Whaler | **Towing iron** hits for three more and adds ten to the next hit. | **Dive turn** costs zero crew and adds five guard. |
+| Whaler | **Towing iron** hits for three more and adds ten to the next hit. | **Dive turn** costs zero crew and gives five guard instead of three. |
 | Storm Brig | **Flash boil** costs zero crew and fixes two faults. | **Aftershock** gains 15 follow-up damage after guns and a hit saves one crew next turn. |
 | Iron Galleon | **Iron wall** costs zero crew and banks six guard. | **Iron teeth** costs one crew and deals 14 base damage. |
-| The Far Lantern | **Smokescreen** silences two shots and gives ten guard. | **Night raid** reaches 330 m and deals 12 base damage. |
+| The Far Lantern | **Smokescreen** silences two shots and gives ten guard. | **Night raid** goes from 8 to 12 base damage. Keep Wake at 30 or less for 9 more. |
 | Ancient Ark | **Raise the flags** adds six to the next hit and banks two assists. | **Countermarch** costs zero crew and banks ten guard. |
 
 ### Try two builds at the Sunken Crown
@@ -264,15 +272,15 @@ Run `npm run preview:ships` and open the printed link in a fresh tab. The starti
 2. Choose **Back to yard → Pin preview**. Pick **Powder Runner** with **Guns** and play the trial again. Try to land **Red fuse** before the turn ends. The next turn starts with six extra damage.
 3. Compare the results beneath the two opening hands. The Hook brig, approach and draw seed stay the same. Look for breaches as well as final Wake. A breach drops Wake to 28 and damages the ship. **Swap builds** restores the entire pinned draft and pins the one you were editing. Only completed turns count. You keep no prizes, damage, wins or Wake from a trial. Closing the editor clears pins and results.
 4. Use **Cheaper orders** to see which of your six chosen orders you could change to take advantage of the post. **Save deck** buys a new role once. To leave your silver untouched, reset or close the draft. Armoury purchases are charged immediately.
-5. Try **Corsair** with a Deck hand. In **Armoury → Upgrades**, swap the Keeper’s eye for the Drowned grapnel. You give up opening guard and an assist for 50 m of boarding range. With a Deck hand you can board at 190 m, or 235 m with Hooked. Look for a ship to board on the next crossing.
+5. Try **Corsair** with a Deck hand. In **Armoury → Upgrades**, swap the Keeper’s eye for the Drowned grapnel. You lose opening guard and an assist. The Deck hand already allows immediate boarding, but the grapnel also gives 5 guard when you board. Try a different post and check that the grapnel still lets you board first.
 
-The browser check on 23 December 2026 played both builds against the same Hook brig with the Keeper’s eye fitted. Both dealt 65 damage, took none and saved three crew through the post. Silent Hunter spent five crew over four turns and finished at 38 Wake. Powder Runner spent three over three turns and finished at 81 Wake. Your orders can change both results. To repeat the check run `node tools/browser/check-crew-campaign.mjs --ships --shots`.
+To repeat the two trials, run `node tools/browser/check-crew-campaign.mjs --ships --shots`. The check plays both builds against the same Hook brig, verifies the pinned comparison and checks that only a confirmed role purchase costs silver.
 
 ### Ship roles
 
 Secure one outpost, tune a card and win **two naval fights on the same hull**. Earlier wins count. At any secure dock choose **Captain’s deck → Ship & gear → Compare roles**. Pay **24 / 38 / 54 silver** once per role at Tier I / II / III. Swap between owned roles for free. **Standard** restores the original pair and returns the sailor to the free crew. Inspect any ship’s options in **Hulls**, even before you can afford it.
 
-One sailor stays at a post for the whole duel. You have one fewer free crew each turn. Each matching paid order costs one less, before single-use assists. The post breaks even on one such order and saves crew on the second. An already free order stays free. Bow covers bow shots, Guns covers side shots, Carpenter covers repairs and guard cards, and Deck covers turns and boarding. A Deck hand also extends boarding range by 30 m. Use **Ship first** to draw both the tune and the role card in the opening hand.
+One sailor stays at a post for the whole duel. You have one fewer free crew each turn. Each matching paid order costs one less, before single-use assists. The post breaks even on one such order and saves crew on the second. An already free order stays free. Bow covers bow shots, Guns covers gun shots, Carpenter covers repairs and Guard orders, and Deck covers helm cards and boarding. A Deck hand also opens boarding before the first hit. Each role’s initial post covers its own card. Use **Ship first** to draw both the tune and the role card in the opening hand.
 
 After **five wins on that hull** and **one / three / five chains** at Tier I / II / III, switch freely between its two posts at a dock. Later tides keep the wins and waive the chain requirement. The arrow below leads from the initial post to the veteran option. The three columns also give the numbering for `--roles`.
 
@@ -292,7 +300,7 @@ In **Log → Lost gear** select an unfinished lead to plot a course. Find the su
 
 | Sea | Search ashore | Surface wreck | What you recover |
 |---|---|---|---|
-| Shattered Coast | Salt Steps | Mossback | **Drowned grapnel** extends boarding range by 50 m. |
+| Shattered Coast | Salt Steps | Mossback | **Drowned grapnel** lets you board immediately and grants 5 guard when you do. |
 | Driftwood Sea | Tarwater | Gallows Knot | **Raft scales** give two guard per point stopped by armour or a timber wall. |
 | Glass Sound | Snow Lantern | Gale House | **Frosted fuse** lets each bow hit silence a later loud order this turn. |
 | Cinder Strait | Red Anvil | Flint Harbour | **Boiler heart** sheds 12 Wake and adds ten damage to your next hit this turn when you repair after firing side guns. Once per turn. |
@@ -344,20 +352,26 @@ Use `node tools/sim/seaTrials.mjs 12 --bells` for 780 isolated Four Bells encoun
 | Opponent | Stock Skiff | Whaler | Storm Brig (Powder) | Equipped fleet |
 |---|---:|---:|---:|---:|
 | Keeper of the Shoals | 12 | 12 | 12 | 12 |
-| Timber Queen | 3 | 12 | 12 | 12 |
-| Choir of Glass | 4 | 12 | 12 | 12 |
+| Timber Queen | 4 | 12 | 12 | 12 |
+| Choir of Glass | 3 | 12 | 12 | 12 |
 | Furnace of the East | 0 | 12 | 12 | 12 |
-| Green Maw | 0 | 9 | 12 | 12 |
-| Drowned Admiral | 0 | 5 | 11 | 12 |
-| Leviathan | 0 | 0 | 1 | 12 |
+| Green Maw | 0 | 10 | 9 | 12 |
+| Drowned Admiral | 0 | 1 | 4 | 12 |
+| Leviathan | 0 | 0 | 0 | 12 |
 
-**Stock** carries Oak ribs and a Mist flask. **Whaler** and **Powder** carry Fine pairs, fixed systems and socket upgrades. **Fleet** changes hull, gear and ranks at each depth. These comparisons deliberately take some ships into seas where you could not buy them yet. The equipped fleet averaged 13.6 turns against the Leviathan, finishing at full hull six times. The 12 openings per matchup give a playtest starting point. A live campaign also carries damage, Wake and decisions about what to buy.
+**Stock** carries Oak ribs and a Mist flask. **Whaler** and **Powder** carry Fine pairs, fixed systems and socket upgrades. **Fleet** changes hull, gear and ranks at each depth. These comparisons deliberately take some ships into seas where you could not buy them yet. The equipped fleet averaged 9.7 turns and 54 damage taken against the Leviathan, finishing at full hull twice. The 12 openings per matchup give a playtest starting point. A live campaign also carries damage, Wake and decisions about what to buy.
 
-Use `node tools/sim/shoreTrials.mjs 8` for 480 land trials with full health, Bryn, one potion and no oath or terrain bonuses. A new deck beat the Drowned Sexton 8/8 times and the Last Pallbearer 0/8. A honed veteran deck with the fully upgraded shield crew beat the Last Pallbearer 8/8. The naval and land trials ran on 23 December 2026 on `feat/reach-combat-depth`.
+Use `node tools/sim/shoreTrials.mjs 8` for 480 land trials with full health, Bryn, one potion and no oath or terrain bonuses. A new deck beat the Drowned Sexton 8/8 times and the Last Pallbearer 0/8. A honed veteran deck with the fully upgraded shield crew beat the Last Pallbearer 8/8. The naval results are from `feat/reach-card-orders` and the land results from `feat/reach-combat-depth`, both on 23 December 2026.
 
 ## Testing the 12-hour goal
 
-The [12+ hour goal](ROADMAP.md#full-voyage) applies to an exploration-heavy playthrough. The main route can be much shorter. All six runs below used the combat rules on `feat/reach-combat-depth` on 23 December 2026. They exercise the turn system without simulating reading or thinking time.
+The [12+ hour goal](ROADMAP.md#full-voyage) applies to an exploration-heavy playthrough. The main route can be much shorter. Simulations count actions and outcomes. They cannot measure how long a player spends thinking, exploring or reading.
+
+**Card combat on `feat/reach-card-orders`, 23 December 2026.** Run `node tools/sim/fleet.mjs everwake all --bells --overworld --stations --signals --tune=2` for the exploration route. The planner reached daybreak after 11,183 nautical miles, 211 naval wins, one rescue, 581 hands, 1,950 orders, 124 land fights started, 42 dives and 18 escorts. It interrupted 174 of 208 wind-ups. Of 21 strikes that made it to their firing turn, nine were interrupted, five were fully blocked and seven got through. Other warnings ended with sinking or a phase change.
+
+For a shorter comparison use `node tools/sim/fleet.mjs everwake --bells --overworld --stations --signals` with either `--fleet=0,2,4 --tune=1 --roles=1,2,3 --veteran` or `--harpoons --tune=2 --roles=1,1,2`. Both cleared the Leviathan with 53 naval victories and one rescue. The first route needed 162 hands. The powder-free route needed 157.
+
+**Earlier campaign baseline.** The following six runs used the aimed combat on `feat/reach-combat-depth` on 23 December 2026.
 
 | Seed and route | Naval wins | Land battles started | Courses | Dives | Convoys | Rescues |
 |---|---:|---:|---:|---:|---:|---:|
@@ -366,15 +380,15 @@ The [12+ hour goal](ROADMAP.md#full-voyage) applies to an exploration-heavy play
 | `everwake --harpoons` | 49 | 91 | 45 | 0 | 0 | 1 |
 | `everwake all oaths --stations --salvage` | 197 | 127 | 614 | 42 | 18 | 1 |
 
-To reproduce a row, run `node tools/sim/fleet.mjs` followed by its seed and route, then `--bells --overworld`. The oath run covered 9,763 nautical miles, 643 naval turns, 1,625 naval orders, 2,276 land battle actions and 272 dive moves. Across 197 sea wins and 127 land fights, the player would need to spend about **2 minutes 13 seconds per encounter** on average, including exploration, reading and refitting, to reach 12 hours. Human playtime and the point where fights start to feel repetitive still need measurement.
+To reproduce a row on that branch, run `node tools/sim/fleet.mjs` followed by its seed and route, then `--bells --overworld`. The oath run covered 9,763 nautical miles, 643 naval turns, 1,625 naval orders, 2,276 land battle actions and 272 dive moves. Across 197 sea wins and 127 land fights, the player would need to spend about **2 minutes 13 seconds per encounter** on average, including exploration, reading and refitting, to reach 12 hours. Human playtime and the point where fights start to feel repetitive still need measurement.
 
 Two further runs on `everwake` answered all 18 signals and reached daybreak. The full route in the example below covered 10,465 nautical miles, won 196 naval battles in 608 hands and started 127 land battles. It completed all 42 oaths, 42 dives and 18 escorts. A powder-free run with `quiet --bells --overworld --harpoons --signals --tune=1` used three guides, cut the stays 14 times and finished with 40 naval wins, 88 land fights and no breaches. Each route needed one rescue.
 
-**What to watch in a human playtest.** On the full signal route, the planner sent 6 bow crews and 23 powder parties and spent 86 Hooked and 82 Exposed bonuses. Of 46 strikes that reached their firing turn without a sinking or phase break, it stopped 11, evaded 15 and blocked 20. No heavy hit penetrated guard. Ordinary attacks, close pursuit and breaches still cost hull. Watch when a player first spots the warning, whether they can predict the weaker shot after a dodge and which orders they give up to interrupt. Record whether the same answer works too often.
+**What to watch in a human playtest.** Before the first turn, ask the player which station is threatened and how much damage they expect to take. After the first attack, ask when they would play a boost and which card they would drop to block a hit. During a wind-up, check whether they understand that stopping the warning leaves this turn’s ordinary attack. Record the first time the same order of cards solves several turns in a row.
 
 For a timed playtest, open **Log → Active time**. You can compare naval fights, land battles, sailing, dives and time ashore. The log marks the first dock you secured, each broken chain and the end of the final fight. Time is estimated between successful actions. Hidden tabs and gaps longer than two minutes are skipped. Times travel with the exported save and reset at the next tide. Older campaigns and simulator saves start measuring partway through a tide, so their totals are labelled **Partial tide**.
 
-Use the [playtest record](#playtest-record) to note which optional activities drew you away from the next guardian, the last upgrade that changed your tactics and when you could win without reading the rival’s course.
+Use the [playtest record](#playtest-record) to note which optional activities drew you away from the next guardian, the last upgrade that changed your tactics and when you could win without checking the enemy’s attack.
 
 ### Living ocean campaign checks
 
@@ -435,9 +449,12 @@ On the same day `feat/reach-living-ocean` loaded, saved and reloaded those 31 sa
 
 `feat/reach-island-diversity` repeated the check on those 63 files, 31 from `feat/reach-living-ocean` and 39 from its own campaign. All 133 ship states matched after saving and reloading, including 36 active sea fights.
 
+On 23 December 2026, `feat/reach-card-orders` loaded, saved and reloaded those 133 samples, another 57 from the earlier sailing rules and 31 from the new campaign. All 221 ships matched across the round trip. The 53 earlier battles (17 version 1 and 36 version 2) also produced the same hull, enemy health, positions, deck, Wake, station damage and status effects after playing an identical next turn on `feat/reach-island-diversity` and this branch.
+
 ```sh
 node tools/browser/check-crew-campaign.mjs --first-voyage --shots
 node tools/browser/check-crew-campaign.mjs --tactics --shots
+node tools/browser/check-crew-campaign.mjs --legacy-tactics --flat
 node tools/browser/check-crew-campaign.mjs --ships --shots
 node tools/browser/check-crew-campaign.mjs --shots
 node tools/browser/check-crew-campaign.mjs --late --convoy --shots

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090f17">
+  <meta name="robots" content="noindex">
+  <title>Lantern Isle · Three harbour studies · Everwake</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="harbour.css">
+</head>
+<body>
+  <main id="study" aria-label="Lantern Isle harbour mockups">
+    <div id="ocean" aria-hidden="true">
+      <img id="distance" src="horizon.png" width="1672" height="941" alt="">
+      <canvas id="harbour"></canvas>
+    </div>
+    <div id="island" tabindex="0" role="group" aria-label="Turn the island with the arrow keys. Zoom with plus and minus. Pick a place on the island or from the list below.">
+      <img id="still" alt="" hidden>
+    </div>
+    <header>
+      <h1 id="brand"><span class="sigil"></span><span><small>The Drowned Reach</small>Lantern Isle</span></h1>
+      <nav id="designs" aria-label="Harbour design"></nav>
+      <div id="supply" role="group" aria-label="Materials ashore"></div>
+    </header>
+    <div id="view">
+      <div id="states" role="group" aria-label="Compare stages of the restoration">
+        <button data-time="ruins">Ruins</button><button data-time="now" aria-pressed="true">My harbour</button><button data-time="lit">Restored</button>
+      </div>
+      <span id="hint">Drag to turn · Select a building</span>
+      <div id="camera" role="group" aria-label="View controls"></div>
+    </div>
+    <nav id="places" aria-label="Harbour buildings and ship"></nav>
+    <div id="board"><aside id="detail" class="frame" aria-label="Harbour details"></aside></div>
+    <button id="sail" class="primary" data-do="sail">Set sail<small>The Shattered Coast</small></button>
+    <button id="return" class="plate" data-do="full" hidden>Show controls</button>
+    <div id="tip" role="tooltip" hidden></div>
+    <div id="change" role="status"></div>
+    <div id="veil"><span>Lantern Isle</span><small>Waiting for the tide…</small></div>
+  </main>
+  <dialog id="voyage" class="frame" aria-labelledby="route-title"></dialog>
+  <dialog id="comparison" class="frame" aria-labelledby="comparison-title">
+    <div class="row"><small>Lantern Isle · The Drowned Reach</small>
+      <button type="button" class="icon" data-do="dismiss" aria-label="Close comparison"></button>
+    </div>
+    <h2 id="comparison-title">Three harbours</h2>
+    <div id="picks"></div>
+    <div class="row"><span>Choose an island to explore it.</span>
+      <button class="plate" data-do="before">Show ruins</button>
+    </div>
+  </dialog>
+  <noscript>Enable JavaScript to see the interactive harbour studies.</noscript>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

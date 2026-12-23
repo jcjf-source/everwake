@@ -4,7 +4,8 @@ import { draftKit } from './workshop.js';
 import { shipFit } from '../../../../src/bells/shipFit.js';
 import { maxHull } from '../../../../src/systems/naval.js';
 import { HULLS } from '../../../../src/data/hulls.js';
-import { HULL_TRAITS, crewFor } from '../../../../src/bells/crossing.js';
+import { hullTraits, crewFor } from '../../../../src/bells/crossing.js';
+import { orderStyle, orderWork } from '../../../../src/bells/orderCards.js';
 import { art } from './art.js';
 import { portrait } from './profiles.js';
 import { face } from './hand.js';
@@ -66,7 +67,7 @@ function column(part,kit,draft,berth) {
     <div class="pair">
       ${cards.map(({id})=>`<button data-inspect="${id}" aria-label="Inspect ${kit[id].name}">${face(id,kit)}</button>`).join('')}
     </div>
-    <p>${fixed?HULL_TRAITS[part.id]:style}</p>
+    <p>${fixed?hullTraits(draft):draft.cardOrders?orderStyle(part):style}</p>
   </section>`;
 }
 
@@ -83,7 +84,7 @@ export function outfitPanel(draft,kit,berth) {
   const role=roleFor(draft.hullId,draft.role);
   const wins=berth?.hullWins?.[draft.hullId]??0;
   return `${berth && draft.tuned?`<button id="specialise"><b>${role?.name??'Ship roles'}</b>
-    <span>${role?POSTS[draft.post].name+' · −1 crew on '+POSTS[draft.post].work:wins<SPECIALISE_WINS?wins+'/'+SPECIALISE_WINS+' wins on this hull':'Choose a hull card and a crew post'}</span>
+    <span>${role?POSTS[draft.post].name+' · −1 crew on '+orderWork(draft.post):wins<SPECIALISE_WINS?wins+'/'+SPECIALISE_WINS+' wins on this hull':'Choose a hull card and a crew post'}</span>
     <strong>Compare roles ›</strong></button>`:''}
     <div id="mounts">${parts.map(p=>column(p,kit,draft,berth)).join('')}</div>
     ${berth?`<button id="editSockets" data-shop="upgrades"><b>Upgrades · ${draft.mods.length}/${sockets(berth)}</b>
@@ -121,7 +122,7 @@ export function tuningPanel(ship,draft) {
     const action=!ready?'Secure a dock':active?'Selected · Undo':draft.tuned?'Switch to this card':'Choose this card';
     return `<button data-tune="${id}" aria-pressed="${active}" ${ready?'':'disabled'}>
       <span class="tune-card">${face(id,kit,false,!active)}</span>
-      <span class="tune-copy"><span>${tuningNote(id)}</span><strong>${action}</strong></span></button>`;
+      <span class="tune-copy"><span>${tuningNote(id,draft.cardOrders)}</span><strong>${action}</strong></span></button>`;
   }).join('');
   return `<div class="tune-panel">
     <div class="tune-mast">${portrait(hull.id)}<div><small>${hull.name} · Hull cards</small>

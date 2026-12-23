@@ -30,6 +30,12 @@ export const HULL_TRAITS=[
   'Five crew. Both Tacks cost 0 crew. Space for four refits.',
 ];
 
+const cardTraits={
+  0:'Rally costs 0 crew. Boosted bow hits deal 2 extra damage.',
+  1:'Helm cards drawn from your deck cost 0 crew.',
+  6:'Five crew. Rally costs 0 crew. Space for four upgrades.',
+};
+export const hullTraits=state=>(state.cardOrders && cardTraits[state.hullId]) || HULL_TRAITS[state.hullId];
 export const finalSea=s=>s.voyage && s.sea===SEAS.length-1;
 export const limitFor=s=>s.voyage?Math.min(s.sea,Math.floor(HULLS[s.hullId].slots/2)):4;
 export const storm=s=>s.approach==='storm';
@@ -50,9 +56,10 @@ export function deployment({hullId,sea,approach='full',voyage=false,campaign=fal
     maxFoe:r.hp,foe:r.hp,wake:course.wake,firepower:r.power,bow:r.bow,reach:r.reach};
 }
 
-export function crossingAdvice(sea,approach) {
+export function crossingAdvice(sea,approach,cardOrders=false) {
   switch(sea) {
-    case COAST: return 'Turn left first on odd turns and right first on even turns for '+reefCover(approach==='quiet')+' guard.';
+    case COAST: return cardOrders?'Your first card that grants guard each turn adds '+reefCover(approach==='quiet')+' extra guard.':
+      'Turn left first on odd turns and right first on even turns for '+reefCover(approach==='quiet')+' guard.';
     case DRIFTWOOD: return 'The first hit each turn loses up to '+TIMBER+' damage. '+(approach==='quiet'?'Your quiet approach skips the first raft.':'Lead with a light shot or approach quietly.');
     case GLASS: return 'Loud shots add '+ECHO+' extra Wake until you land a bow shot this turn.';
     case CINDER: return 'Broadside hits for '+HEAT+' more. '+(approach==='storm'?'Rain cools the guns.':'It floods the guns after firing. Play a repair next or sail into a squall.');
@@ -65,6 +72,7 @@ export function liveRule(p) {
   const s=p.state;
   switch(s.sea) {
     case COAST: {
+      if(s.cardOrders) return p.cover?'Reef cover +'+p.cover+' guard':'First guard card +'+reefCover(quiet(s));
       const side=shelterSide(s.round);
       return p.cover?'Reef cover +'+p.cover+' guard':p.events.some(e=>e.bend)?'Turn '+side+' first for cover':
         'Turn '+side+' first · +'+reefCover(quiet(s))+' guard';

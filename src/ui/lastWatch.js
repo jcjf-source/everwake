@@ -15,7 +15,7 @@ const elements={
 };
 
 const cardHits={
-  fire:['Hit','#f28160','Play a turn card early to finish outside the stripes. Their bow attack can still reach you. Use guard to close the gap.'],
+  fire:['Hit','#f28160','Compare guard with the incoming attack. Take shelter is always aboard. Repair a damaged helm to use it.'],
   drag:['Deep water','#818eea','The deep takes more hull each turn after the twelfth. Look for a stronger shot or a second hit on the same turn.'],
   special:['Breach','#edbc60','Each breach at 100 Wake costs 9 hull. Try a quiet bow hit before firing powder.'],
   toll:elements.toll,
@@ -54,7 +54,7 @@ export function recoveryPlan(s,log) {
       recommend('point',info.need.weapons+1,'Raise the damage of every bow card.');
       recommend('guns',info.need.weapons+1,'Increase Broadside and side weapon damage.');
     }
-    if(s.slots.length<info.need.slots) next('locker','Review fittings','Use a mist flask to stop an unguarded striped attack.');
+    if(s.slots.length<info.need.slots) next('locker','Review fittings','Fit a Mist flask to help absorb damage that gets through guard.');
     next('lookout','Scout '+info.name,'Check the enemy’s opening attacks, armour and suggested refits.');
     next('ships','Compare hulls','Try the other starter or change your signature and weapon under Captain’s deck.');
     return steps.slice(0,2);

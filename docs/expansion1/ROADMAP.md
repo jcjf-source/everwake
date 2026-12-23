@@ -6,7 +6,7 @@ This is the checklist for the expansion. Check a box when the feature works in t
 
 ## Which build has what?
 
-On 23 December 2026, `main` gained the [combat](#2-combat-depth), [ship progression](#3-ship-progression), [living ocean](#4-living-ocean) and [island](#5-island-diversity) updates. All five local starts below use the private launcher.
+On 23 December 2026, `main` gained the [combat](#2-combat-depth), [ship progression](#3-ship-progression), [living ocean](#4-living-ocean) and [island](#5-island-diversity) updates. All five local starts below use the private launcher. On `feat/reach-card-orders`, these same starts use [card combat](PLAYTEST.md#what-to-try-in-combat) for new Four Bells encounters.
 
 | Start on `main` | Reach content |
 |---|---|
@@ -28,15 +28,18 @@ Open the printed local link for the [first voyage](PLAYTEST.md#start-here). Chec
 
 ## 2. Combat depth
 
-- [x] Deal five cards in [Four Bells](PLAYTEST.md#what-to-try-in-combat). Spend crew to turn, fire or repair across four bells. The cards steer the ship. Preview the 3D pass, then resolve it with battle animation and sound.
+In the first playtest, checking aiming circles crowded out decisions about attacking and defending. On `feat/reach-card-orders`, a weapon’s result depends on the cards, crew, gear and enemy intent. The crew sails a different path as the orders change. For the next test, watch whether players can predict a turn and explain when they would give up a hit to protect a station.
+
+- [x] Deal five cards in [Four Bells](PLAYTEST.md#what-to-try-in-combat). Spend crew to attack, defend, boost or repair across four bells. Preview the result and watch the ships sail the pass in 3D.
 - [x] Give rivals declared courses, attack patterns, armour, station targets and phase changes. Let quiet shots, powder, damaged stations and crew assists change the next decision.
 - [x] Resolve victory, withdrawal, rescue and interrupted battles on the voyage. Keep [station combat](PLAYTEST.md#station-combat-in-existing-saves) available to older saves.
 
-The following three items passed the [Salt Steps playtest](PLAYTEST.md#try-the-corsair-at-salt-steps) and [campaign runs](PLAYTEST.md#testing-the-12-hour-goal) on `feat/reach-combat-depth` on 23 December 2026.
+The original [Salt Steps playtest](PLAYTEST.md#try-the-corsair-at-salt-steps) and [campaign runs](PLAYTEST.md#testing-the-12-hour-goal) passed on `feat/reach-combat-depth` on 23 December 2026. The following changes passed again that day on `feat/reach-card-orders`.
 
-- [x] Give all twelve rivals a [charged attack](PLAYTEST.md#interrupting-a-strike). Show the warning, the condition to interrupt and the escape route on the strike turn. Change the Leviathan’s counter each phase.
-- [x] Board six kinds of ship once per fight. Send bow crew to cancel fire or gunners to raid the magazine. Compare range, crew, damage and Wake at each free bell. The landing party stays separate.
+- [x] Give all twelve rivals a [charged attack](PLAYTEST.md#interrupting-a-strike). Show the warning, the counter and damage after guard. Change the Leviathan’s counter each phase.
+- [x] Board six kinds of ship once per fight. Open boarding with a hit, Hooked, a Deck hand or a grapnel. Send bow crew to cancel fire or gunners to raid the magazine. The landing party stays separate.
 - [x] Chain bow and gun hits across hands with Hooked and Exposed. Check the forecast, interrupted fights, replays, a damaged station and a single prize after boarding.
+- [x] Replace aiming and distance checks with attack, defence and buff cards. Preview incoming damage, guard, station danger and Wake. Test the [updated opening](PLAYTEST.md#try-the-corsair-at-salt-steps), free sea trials, older saves and [guardian difficulty](PLAYTEST.md#ship-and-land-trials).
 
 ## 3. Ship progression
 
@@ -86,7 +89,7 @@ The [island playtest](PLAYTEST.md#the-broken-span) came to `main` from [`feat/re
 ### First-hour playtest
 
 - [x] Guide the first pass at Gull Rock with cards from the actual hand. Record active play and milestones in **Log → Active time**. Run [two automated first-chain routes](PLAYTEST.md#first-playtest).
-- [ ] Time a new player for 45–60 minutes. Use the [playtest record](PLAYTEST.md#playtest-record) to capture their furthest port, when they can predict the striped finish at bell IV and their first decision to tune, switch ships or save for gear.
+- [ ] Time a new player for 45–60 minutes. Use the [playtest record](PLAYTEST.md#playtest-record) to capture their furthest port, when they can predict hull loss and station damage before resolving and their first decision to tune, switch ships or save for gear.
 - [ ] Repeat on a physical phone. Check whether the player can spot a threatened station, choose between powder and a quiet shot, and recover from a bad hit. Compare frame times and controls with desktop.
 
 ### Full voyage

@@ -1,6 +1,7 @@
 import { HULLS } from '../../../../src/data/hulls.js';
 import { maxHull } from '../../../../src/systems/naval.js';
 import { POSTS, ROLES, roleFor } from '../../../../src/bells/roles.js';
+import { orderStyle, orderWork } from '../../../../src/bells/orderCards.js';
 import { hullTraining, nextUnownedTier, roleCost, roleProgress, SPECIALISE_WINS, VETERAN_WINS } from '../../../../src/bells/progression.js';
 import { HULL_CARDS, equipment } from '../../../../src/bells/equipment.js';
 import { crewFor } from '../../../../src/bells/crossing.js';
@@ -81,9 +82,9 @@ export function rolesPanel(ship,draft,original,pinned,trials) {
       <span class="role-face">${face(r.card.id,kit)}</span>
       <span class="role-copy">
         <strong>${r.name}</strong>
-        <span>${r.style}</span>
+        <span>${orderStyle(r)}</span>
         <b>${post.name} · −1 crew</b>
-        <span>${post.work}</span>
+        <span>${orderWork(preview.post)}</span>
         <em>${active?'Selected':ready?'Try':'Locked'} · ${priceText}</em>
       </span></button>`;
   }).join('');
@@ -92,7 +93,7 @@ export function rolesPanel(ship,draft,original,pinned,trials) {
   const postChoice=post=>{
     const alt=role.veteran===post,locked=alt && !veteran;
     return `<button data-post="${post}" aria-pressed="${post===draft.post}" ${locked?'disabled':''}>
-      <b>${POSTS[post].name}${alt?' · Veteran':''}</b><span>${locked?need:'−1 per order · '+POSTS[post].work+(post==='deck'?' · Board +30 m':'')}</span></button>`;
+      <b>${POSTS[post].name}${alt?' · Veteran':''}</b><span>${locked?need:'−1 per order · '+orderWork(post)+(post==='deck'?' · Board before firing':'')}</span></button>`;
   };
   return `<section class="roles-panel">
     <header class="roles-mast">

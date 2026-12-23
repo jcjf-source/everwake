@@ -36,6 +36,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ### Four Bells at sea
 
+#### Card combat on `feat/reach-card-orders` (2026-12-23)
+
+- Try [the Ash Corsair](expansion1/PLAYTEST.md#try-the-corsair-at-salt-steps) with `npm run preview:combat`. The crew sails while you play up to four cards. Read the enemy attack and station, then compare damage dealt, guard, hull loss and Wake as you plan.
+- Use **Take shelter** to protect a station or **Rally** to boost the next hit through armour. Weapon cards connect without aiming. A hit lets you board another ship. Hooked, a Deck hand or a Drowned grapnel let you board straight away.
+- Look for **Attack**, **Defence** and **Buff** in the deck builder. The first voyage, sea trials, enemy counters, equipment and all seven hulls use the new effects. Existing fights keep their rules until the next contact. The public overlook stays locked.
+
 #### Private campaign merged into `main` (2026-12-23)
 
 - The [five local starts](expansion1/ROADMAP.md#which-build-has-what) now run from `main`. The full campaign includes combat tactics, ship roles, ocean hazards and island stories across all six seas.

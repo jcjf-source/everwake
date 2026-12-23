@@ -8,6 +8,7 @@ import { ROLES_BY_ID, POSTS } from './roles.js';
 import { roleCost, roleFits, roleProgress } from './progression.js';
 import { gearFound, LOST_GEAR } from './salvage.js';
 import { REFITS } from './cards.js';
+import { orderRefit } from './orderCards.js';
 import { CAPTAIN, copies, pickHull } from './loadouts.js';
 import { known } from './rewards.js';
 import { kind } from './deck.js';
@@ -18,13 +19,13 @@ export const MOUNTS=[...WEAPONS,...FITTINGS];
 export const QUALITY=['Common','Fine','Rare'];
 export const RELICS=[
   {id:'eye',name:'Keeper’s eye',icon:'seal',effect:'Start each duel with 5 guard and a crew assist.'},
-  {id:'mantle',name:'Timber mantle',icon:'brace',effect:'Gain 3 guard with the first turn card each round.'},
+  {id:'mantle',name:'Timber mantle',icon:'brace',effect:'Gain 3 guard with the first helm card each round.'},
   {id:'choir',name:'Choir shell',icon:'wave',effect:'Silence the first powder shot of each round.'},
   {id:'kiln',name:'Heart of the kiln',icon:'barrel',effect:'At 60+ Wake, each hit deals 5 extra damage.'},
   {id:'root',name:'Maw root',icon:'repair',effect:'Repair 3 hull after each round in which you land a hit.'},
   {id:'flag',name:'Admiral’s pennant',icon:'sail',effect:'One extra sailor every round.'},
 ].map((item,sea)=>({...item,sea}));
-export const MODS=[...REFITS.map((item,i)=>({...item,price:[22,16,15,18][i]})),...RELICS,...LOST_GEAR];
+export const MODS=[...REFITS.map((item,i)=>({...orderRefit(item),price:[22,16,15,18][i]})),...RELICS,...LOST_GEAR];
 export const sockets=(s,id=s.hullId)=>Math.min(4,Math.floor(hullOf(s,id).slots/2));
 export const makeBook=()=>({
   levels:{}, mods:[], builds:HULLS.map(()=>null), learned:[], clears:SEAS.map(()=>0), bonus:null,
@@ -111,7 +112,7 @@ export function setupFor(s,sea,seed,build=fittedDeck(s)) {
   if(s.bells.bonus) ids.push(s.bells.bonus);
   const cards=copies(ids);
   return {hullId:s.hullId,sea,approach:s.storm?'storm':s.quiet?'quiet':'full',seed,
-    voyage:true,campaign:true,weapon,fitting,lead,signature,legend,cards,
+    voyage:true,campaign:true,cardOrders:true,weapon,fitting,lead,signature,legend,cards,
     ...(build.tuned?{tuned:build.tuned}:{}),
     ...(build.role?{role:build.role,post:build.post}:{}),
     ...(s.bells.bonus?{opening:[cards.at(-1)]}:{})};

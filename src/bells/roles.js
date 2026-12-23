@@ -8,8 +8,11 @@ export const POSTS={
   deck:{name:'Deck',work:'turns and boarding',match:c=>c.bend || c.board,reach:30},
   yard:{name:'Carpenter',work:'repairs and guard cards',match:c=>c.fix || c.school==='ward'},
 };
-export function staff(card,post) {
-  if(card.cost>0 && POSTS[post]?.match(card)) {
+export function staff(card,post,cardOrders=false) {
+  // A role's own post still covers its order when the attack no longer
+  // needs the helm. Squall wheel remains a gun fired with Deck help.
+  const ownRole=cardOrders && card.role && ROLES_BY_ID.get(card.role)?.post===post;
+  if(card.cost>0 && (ownRole || POSTS[post]?.match(card))) {
     card.cost--;
     card.staffed=post;
   }

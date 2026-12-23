@@ -1,4 +1,5 @@
-import { HULL_TRAITS } from '../bells/crossing.js';
+import { hullTraits } from '../bells/crossing.js';
+import { orderStyle, orderWork } from '../bells/orderCards.js';
 import { equipment } from '../bells/equipment.js';
 import { fittedDeck, sockets } from '../bells/armoury.js';
 import { POSTS, ROLES, roleFor } from '../bells/roles.js';
@@ -65,7 +66,7 @@ const berthLabel=(s,h)=>h.id===s.hullId?'In command':s.fleet.includes(h.id)?'Ber
 // The first dock is also the starter picker. Cast off always uses the
 // selected boat. Returning captains get a shortcut to newly opened hulls.
 function trait(s) {
-  return s.bells?HULL_TRAITS[s.hullId]:hullOf(s).perk;
+  return s.bells?hullTraits({cardOrders:true,hullId:s.hullId}):hullOf(s).perk;
 }
 function blueprint(ship) {
   const build=fittedDeck(ship);
@@ -95,8 +96,8 @@ function branches(ship,active) {
       const {owned}=roleProgress(ship,role),post=POSTS[role.post];
       const state=build.role===role.id?'Fitted':owned?'Owned':role.card.name;
       return `<div><strong>${role.name} · ${state}</strong>
-        <span>${owned?role.card.name+' · ':''}${role.style}</span>
-        <small>${post.name} · ${post.work}　/　Veteran · ${POSTS[role.veteran].name}</small></div>`;
+        <span>${owned?role.card.name+' · ':''}${orderStyle(role)}</span>
+        <small>${post.name} · ${orderWork(role.post)}　/　Veteran · ${POSTS[role.veteran].name}</small></div>`;
     }).join('')}
     <p>${wins} ${wins===1?'win':'wins'} here · ${training}.</p>
     ${active?`<button data-crew-deck="${build.tuned?'roles':'tune'}">${build.tuned?'Compare roles and try at sea':'Inspect hull tuning'} ›</button>`:''}

@@ -5,6 +5,7 @@ import { storm } from './crossing.js';
 import { kind } from './deck.js';
 import { canBoard, PARTIES, PARTY_IDS } from './boarding.js';
 import { staff } from './roles.js';
+import { prepareOrderCards } from './orderCards.js';
 
 export const CREW='ABCD';
 export const BELLS=['I','II','III','IV'];
@@ -42,8 +43,10 @@ export const played=(order,id)=>order.slots.findIndex(item=>item?.ship===id);
 
 // Planning tries many bell arrangements against the same kit. Build
 // one immutable set per relevant combination, independent of the hand.
-const cache=new Map(),perShip=new WeakMap();
+const kits=()=>({cache:new Map(),perShip:new WeakMap()});
+const sailingKits=kits(),orderKits=kits();
 export function commands(rig,state={}) {
+  const {cache,perShip}=state.cardOrders===true?orderKits:sailingKits;
   const key=[state.hullId,state.sea===CINDER,storm(state),canBoard(state),...REFITS.map(r=>!!rig[r.id])].join('/');
   // A fitted ship's stats stay fixed from first contact until settlement.
   if(state.fit) {
@@ -91,17 +94,22 @@ function prepare(rig,state) {
   };
   addDesigns(kit,hull,restore,fit);
   if(canBoard(state)) for(const card of PARTIES) kit[card.id]={...card};
+  const orders=state.cardOrders===true;
   if (hull) {
-    if(hull.turn) kit.left.cost=kit.right.cost=0;
-    if(hull.precision) kit.iron.text+=' Stern hit +'+hull.precision+'.';
-    if(hull.drain) kit.iron.text+=' Hits shed '+hull.drain+' more Wake.';
+    if(hull.turn) {
+      if(!orders) kit.left.cost=0;
+      kit.right.cost=0;
+    }
+    if(!orders && hull.precision) kit.iron.text+=' Stern hit +'+hull.precision+'.';
+    if(!orders && hull.drain) kit.iron.text+=' Hits shed '+hull.drain+' more Wake.';
     if(heat && !storm(state)) kit.guns.effect=shot+' hit · Flood guns';
     for(const c of Object.values(kit)) {
       if(hull.shift && c.school==='helm' && c.rarity!=='ship') c.cost=0;
       if(c.noise>0) c.noise=Math.max(3,c.noise+(storm(state)?6:0)-(hull.hush??0)-(fit?.quiet??0));
-      if(fit?.post) staff(c,fit.post);
     }
   }
+  if(orders) prepareOrderCards(kit,hull,fit,heat && !storm(state));
+  if(hull && fit?.post) for(const card of Object.values(kit)) staff(card,fit.post,orders);
   return kit;
 }
 

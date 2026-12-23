@@ -1,10 +1,10 @@
 import { watchEffects } from './support.js';
 import { phaseCeiling, phaseOf, threshold } from './rivals.js';
 import { warning, countered, followUp } from './tactics.js';
-import { boardReach, PARTY_IDS } from './boarding.js';
+import { boardReach, boardReady, PARTY_IDS } from './boarding.js';
 import { gearFields, sourceFor } from './equipment.js';
 import { pack } from './loadouts.js';
-import { comboTracker } from './combos.js';
+import { comboTracker, grantsGuard } from './combos.js';
 import { INDEX, signatureFor, legendary } from './catalogue.js';
 import { HULLS } from '../data/hulls.js';
 import { COAST, DRIFTWOOD, GLASS, CINDER, VERDIGRIS, MOURNING, ECHO, TOLL,
@@ -14,9 +14,11 @@ import { angle, DEG, distance, helm } from './geometry.js';
 import { BELLS, CREW, FAULT, STATIONS, commands, shipCards, nextOpen, place } from './cards.js';
 import { deal, endTurn, kind } from './deck.js';
 import { leg, aim, brig, collision, corsair, inside, passage, pursuit, threat } from './navigation.js';
+import { cardPass } from './cardPass.js';
+import { autoStart } from './autoSail.js';
 
 export const HULL=36, ENEMY=46, CHASE=270, BOW_HIT=6;
-export function start({level=1,...setup}={}) {
+export function start({level=1,...setup}={},poses={player:brig(),enemy:corsair()}) {
   if(setup.signature && !signatureFor(setup.signature,setup.hullId) || setup.legend && !legendary(setup.legend))
     throw Error('Incompatible ship cards');
   const fleet=setup.sea!=null;
@@ -27,10 +29,11 @@ export function start({level=1,...setup}={}) {
     deck.cards.filter(k=>legendary(kind(k))).length>1 ||
     deck.cards.filter(k=>signatureFor(kind(k),setup.hullId)).length>1) throw Error('Incompatible ship cards');
   return {
-    mode:'bells',round:1,player:brig(),enemy:corsair(),hp:31,foe:ENEMY+6*(level-1),
+    mode:'bells',round:1,...(setup.cardOrders?autoStart(poses):poses),hp:31,foe:ENEMY+6*(level-1),
     deck,level,maxFoe:ENEMY+6*(level-1),
     wake:42,faults:['guns'],outcome:null,
     ...ship,...gearFields(setup),
+    ...(setup.cardOrders?{cardOrders:true}:{}),
     ...(setup.signature===undefined?{}:{signature:setup.signature}),
     ...(setup.legend?{legend:setup.legend}:{}),
   };
@@ -58,7 +61,7 @@ function validate(state,order) {
 
 // Assign crew and resolve repairs in bell order. A furnace blast may
 // disable a gun before the next card needs it.
-function watch(state,hands) {
+function watch(state,hands,shots) {
   const faults=new Set(state.faults);
   let used=0,hp=state.hp,trim=0,at=state.player,away=null;
   return (item,index,cmd,target,holding)=>{
@@ -81,13 +84,17 @@ function watch(state,hands) {
     }
     const move=leg(e.error?null:cmd,trim);
     trim=move.trim;
-    at=helm(at,move.bend,move.run)(1);
+    if(!state.cardOrders) at=helm(at,move.bend,move.run)(1);
     if(cmd?.board && !e.error) {
-      const reach=boardReach(state);
-      e.gap=Math.ceil(distance(at,target));
       if(holding) e.error='Enemy broke off · recall boarders';
-      else if(e.gap>reach) e.error=e.gap+' m apart · board within '+reach+' m';
-      else away=cmd.station;
+      else if(state.cardOrders) {
+        if(!boardReady(state,shots)) e.error='Land a weapon hit before boarding';
+      } else {
+        const reach=boardReach(state);
+        e.gap=Math.ceil(distance(at,target));
+        if(e.gap>reach) e.error=e.gap+' m apart · board within '+reach+' m';
+      }
+      if(!e.error) away=cmd.station;
     }
     return {e:{...e,at,bend:move.bend,turn:move.bend,run:move.run,hp,used},faults};
   };
@@ -100,10 +107,10 @@ export function plot(state,order,rig) {
   const {sea,round}=state,hull=HULLS[state.hullId];
   const kit=commands(rig,state);
   const hands=hull?crewFor(state):CREW;
-  const assign=watch(state,hands);
-  const enemy=pursuit(state);
-  if(!enemy) return null;
-  const incoming=threat(state,enemy);
+  const shots=[],events=[];
+  const assign=watch(state,hands,shots);
+  const route=state.cardOrders?null:pursuit(state);
+  if(!state.cardOrders && !route) return null;
   const windup=warning(state,phaseOf(state));
   const marks=state.rival?.strike && followUp(state);
   const combos=comboTracker(state);
@@ -113,14 +120,14 @@ export function plot(state,order,rig) {
   if(round===1 && state.fit) guard+=state.fit.guard;
   let wind=0,wake=state.wake,foe=state.foe,breaches=0,echo=0;
   let stilled=false,absorbed=null,cover=0,turned=false,boarding=null;
-  const shots=[],events=[];
   for(const [index,item] of order.slots.entries()) {
+    const startingGuard=guard;
     const c=combos.before(kit[item?.id],index,wake,guard);
-    const {e,faults}=assign(item,index,c,enemy((index+1)/4),foe<=floor);
+    const {e,faults}=assign(item,index,c,route?.((index+1)/4),foe<=floor);
     events.push(e);
     e.before=bonus;
     if(!e.error && c) {
-      if(sea===COAST && c.bend && !turned) {
+      if(!state.cardOrders && sea===COAST && c.bend && !turned) {
         turned=true;
         if((c.bend<0?'left':'right')===shelterSide(round)) {
           cover=reefCover(quiet(state));
@@ -134,7 +141,7 @@ export function plot(state,order,rig) {
         e.sunk=foe===0;
         if(floor && foe===floor) e.phaseBreak=true;
       } else if(c.power && foe>floor) {
-        const shot=aim(e.at,e.target,c,bonus);
+        const shot=state.cardOrders?{hits:true,rake:bonus>0,damage:c.power+bonus,miss:''}:aim(e.at,e.target,c,bonus);
         if(shot.hits && c.station==='bow') {
           if(shot.rake) shot.damage+=(hull?.precision??0)+(c.stern??0);
           wake=Math.max(0,wake-(hull?.drain??0));
@@ -167,6 +174,11 @@ export function plot(state,order,rig) {
       bonus+=c.bonus||0;
       wind+=c.shield||0;
       guard+=c.guard||0;
+      if(state.cardOrders && sea===COAST && !cover && grantsGuard(e)) {
+        cover=reefCover(quiet(state));
+        guard+=cover;
+        e.cover=cover;
+      }
       e.echo=sea===GLASS && !stilled && c.noise>0?ECHO:0;
       if(!e.cancelled) {
         wake=Math.max(0,wake+(c.noise||0)+e.echo);
@@ -179,12 +191,16 @@ export function plot(state,order,rig) {
       }
     }
     combos.after(e);
+    if(state.cardOrders) e.guardGain=guard-startingGuard;
     guard+=wind;
     Object.assign(e,{wake,foe,guard,bonus,faults:Object.keys(STATIONS).filter(id=>faults.has(id))});
   }
-  const sail=passage(state.player,events);
+  // Card combat is settled before plotting either ship. The renderer
+  // gets a real voyage for every sequence, including a free preview.
+  const {sail,enemy,incoming}=route?
+    {sail:passage(state.player,events),enemy:route,incoming:threat(state,route)}:cardPass(state,events);
   const end=sail(1);
-  const contact=collision(sail,enemy);
+  const contact=route?collision(sail,enemy):null;
   const last=events[3];
   const dealt=state.foe-foe;
   const transition=!!floor && foe===floor;
@@ -193,7 +209,6 @@ export function plot(state,order,rig) {
   foe+=growth;
   const ringing=!!foe && sea===MOURNING && tollDue(round,wake);
   const toll=ringing && last.used>=hands.length?TOLL:0;
-  const danger=inside(incoming,end);
   const cut=!!boarding?.cmd.suppress;
   const interrupted=!!foe && !transition && !!windup && (cut || countered(windup,{events,shots,wake,breaches}));
   if(interrupted && state.fit?.mods.dirge) {
@@ -202,7 +217,8 @@ export function plot(state,order,rig) {
     (last.salvage??=[]).push('dirge');
   }
   const stopped=cut || !!windup?.ready && interrupted;
-  const chase=!stopped && !danger && distance(end,incoming.at)<=(state.reach??CHASE);
+  const danger=state.cardOrders?!!foe && !transition && !stopped:inside(incoming,end);
+  const chase=!state.cardOrders && !stopped && !danger && distance(end,incoming.at)<=(state.reach??CHASE);
   const blast=!foe || transition || stopped?0:danger?incoming.power:chase?state.bow??BOW_HIT:0;
   if(watchKit) guard=watchKit.protect(blast,danger,guard,last.faults);
   const drag=state.campaign && foe?Math.max(0,round-12):0;
@@ -231,12 +247,12 @@ export function plot(state,order,rig) {
   else delete next.mark;
   if(boarding) next.boarded=true;
   const invalid=events.find(e=>e.error);
-  const trapped=!outcome && !invalid && contact===null && distance(end,incoming.at)<400 && !pursuit(next);
+  const trapped=!state.cardOrders && !outcome && !invalid && contact===null && distance(end,incoming.at)<400 && !pursuit(next);
   const reason=invalid?BELLS[invalid.index]+' · '+invalid.error:contact!==null?'Hull collision · move a turn card':
     trapped?'No room for the next pass · change a card':'';
   return {state,order,rig,sail,enemy,events,end,shots,incoming,next,kit,
     collision:contact,trapped,reason,danger,chase,damage,blast,hurt,taken,guard,breach:breaches>0,breaches,echo,
-    hands,toll,drag,ringing,growth,stilled,absorbed,cover,windup,interrupted,stopped,boarding,
+    hands,toll,drag,ringing,growth,stilled,absorbed,cover,windup,interrupted,stopped,boarding,autoGuard:guard-last.guard,
     sunk:!foe,dealt,heal:last.hp+extra-state.hp,used:last.used,transition,calls:watchKit?.calls??[],
     length:events.reduce((n,e)=>n+e.run,0),turn:Math.round(angle(end.h-state.player.h)/DEG)};
 }
@@ -265,7 +281,7 @@ export function suggest(p,item,drop) {
     const option={...next,trial};
     if(!first) first=option;
     const card=p.kit[item.id];
-    if(drop!==undefined || !card.board && !card.power) return option;
+    if(state.cardOrders || drop!==undefined || !card.board && !card.power) return option;
     if(!trial.reason && (card.board || trial.events[i].shot?.hits)) return option;
   }
   return first;

@@ -5,7 +5,7 @@ import { portName } from '../data/archipelago.js';
 export const LOST_GEAR=[
   {id:'grapple',name:'Drowned grapnel',icon:'chain',chart:'steps.0',wreck:'moss-3',
     story:'A rope leads down the salt stair. The hook at the other end still holds a ship.',
-    effect:'Board from 50 m farther away. Stacks with Hooked and a Deck hand.'},
+    effect:'Board immediately, even before a weapon hit. Gain 5 guard when you board.'},
   {id:'plating',name:'Raft scales',icon:'brace',chart:'tar.0',wreck:'knot-3',
     story:'Hang a raft plank the wrong way round and the splinters fly outwards.',
     effect:'Gain 2 guard per point of damage lost to armour or a raft.'},

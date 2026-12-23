@@ -1,3 +1,7 @@
+// A flask covers a light attack. Against a heavy salvo, combine it with
+// guard from the hand. Only one cloud can be spent on the same salvo.
+export const CLOUD={mist:9,ink:14};
+
 // Per-pass scratch state. No counter on the actual ship changes while the
 // player tests cards, watches a replay or moves a card between bells.
 export function watchEffects(state,carry) {
@@ -23,7 +27,8 @@ export function watchEffects(state,carry) {
       armour=0;
     }
     if(wake>=60 && mods.kiln) shot.damage+=5;
-    if(shot.range<142) {
+    // Close-range hardware now rewards firing twice in a single hand.
+    if(state.cardOrders?hit:shot.range<142) {
       if(spend('ram')) shot.damage+=7;
       if(!bow && skills.grape) shot.damage+=4;
     }
@@ -56,7 +61,10 @@ export function watchEffects(state,carry) {
     return {guard,wake:Math.max(0,wake)};
   }
   function bell(e,guard,wake,bonus,faults) {
-    if(e.cmd.board && mods.grapple) (e.salvage??=[]).push('grapple');
+    if(e.cmd.board && mods.grapple) {
+      if(state.cardOrders) guard+=5;
+      (e.salvage??=[]).push('grapple');
+    }
     if(mods.plating) {
       const stopped=(e.shot?.absorbed??0)+(e.raft??0);
       if(stopped) {
@@ -71,7 +79,7 @@ export function watchEffects(state,carry) {
       (e.salvage??=[]).push('splice');
     }
     if(e.cmd.power && e.cmd.station==='guns' && !e.cancelled) fired=true;
-    if(e.bend && !turned) {
+    if((state.cardOrders?e.cmd.station==='helm':e.bend) && !turned) {
       turned=true;
       guard+=Number(!!gear.spring)+3*Number(!!mods.mantle)+3*Number(!!skills.surf);
       if(skills.wheel) bonus+=2;
@@ -102,7 +110,10 @@ export function watchEffects(state,carry) {
     if(blast>guard && spend('ballast')) guard+=3+4*faults.length;
     if(blast>guard && spend('ward')) guard+=8;
     if(danger && blast>guard && spend('mirror')) {carry.bonus=(carry.bonus??0)+Math.min(15,blast);guard=blast;}
-    if(blast>guard && (danger && spend('mist') || spend('ink'))) guard=blast;
+    if(blast>guard) {
+      const cloud=danger && spend('mist')?'mist':spend('ink')?'ink':null;
+      if(cloud) guard=state.cardOrders?Math.min(blast,guard+CLOUD[cloud]):blast;
+    }
     if(blast>guard && spend('pennant')) {guard=blast;bank(2);}
     return guard;
   }

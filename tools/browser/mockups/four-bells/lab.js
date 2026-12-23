@@ -32,17 +32,18 @@ else if(port) {
 
 function duel(port,scene) {
   const trial=port?.mode==='trial';
-  build();
+  const contact=port?.resume();
+  const cardOrders=contact?.state.cardOrders===true;
+  build(cardOrders);
   const trace=rehearsal(get,redraw);
   const audio=soundSwitch(get('sound'),sounds);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const sea=get('sea');
   let canvas=get('water'),view;
   let setup=location.hash==='#chain'?chainTrial():{},mode='';
-  const contact=port?.resume();
   let state=contact?.state??start(setup),order=initial(),rig=contact?.rig??fittings(),focus=0;
   let p,movie=null,instant=null;
-  let previewPlan=null,previewTimer;
+  let previewPlan=null,previewTimer,hovering=null;
   const history=contact?.history??[];
   let stop=port?null:loadVoyage(),log=port?null:loadLog();
   let last=performance.now(),clock=0,frame=0,notice=0;
@@ -164,16 +165,19 @@ function duel(port,scene) {
   function clearPeek() {
     clearTimeout(previewTimer);
     lift(null);
+    hovering=null;
     if(previewPlan) {
       previewPlan=null;
-      compare(null);
-      showBadges(p);
+      compare(null,null,p);
+      if(cardOrders) campaign.forecast(p);
+      else showBadges(p);
       redraw();
     }
   }
   function peek(button,delay,drop) {
     clearPeek();
     if(!button || !available()) return;
+    hovering=button;
     const show=()=>{
       if(!available() || !button.isConnected) return;
       trace.stop();
@@ -185,9 +189,10 @@ function duel(port,scene) {
       if(!next) return;
       const {trial}=next;
       // Drag targets must stay under the pointer until a card is dropped.
-      previewPlan=drop===undefined?{...p,trial}:p;
-      const follow=trial.reason || trial.sunk?null:showBadges({...trial,focus:next.focus},true);
-      compare(trial,follow);
+      previewPlan=cardOrders || drop!==undefined?p:{...p,trial};
+      const follow=cardOrders || trial.reason || trial.sunk?null:showBadges({...trial,focus:next.focus},true);
+      compare(trial,follow,p);
+      if(cardOrders && !trial.reason) campaign.forecast(trial);
       redraw();
     };
     if(delay) previewTimer=setTimeout(show,delay);
@@ -300,7 +305,8 @@ function duel(port,scene) {
     plan();
     if(!state.outcome) camera(priorView);
     if(!replay && !state.outcome) {
-      toast('Dealt '+result.dealt+' · Took '+result.taken+(result.heal?' · Repaired '+result.heal:'')+
+      const blocked=cardOrders?Math.min(result.blast,result.guard):0;
+      toast('Dealt '+result.dealt+(blocked?' · Blocked '+blocked:'')+' · Took '+result.taken+(result.heal?' · Repaired '+result.heal:'')+
         (result.stopped?' · Enemy attack stopped':result.interrupted?' · Wind-up broken':'')+
         (result.growth?' · Foe healed '+result.growth:'')+
         (result.toll?' · Bell −'+result.toll:'')+
@@ -375,7 +381,7 @@ function duel(port,scene) {
     plan();
     if(p.used===p.hands.length-1 && rig.drill && !order.slots[3]) toast('One crew free. Add a fourth order.');
   }});
-  const campaign=port && atSea(port,menus,queue,recall,history);
+  const campaign=port && atSea(port,menus,queue,recall,history,cardOrders);
   get('fleet').onclick=()=>campaign?campaign.pause(p,!!state.outcome):fleet();
   get('waterRule').onclick=()=>campaign?campaign.guide(p):fleet();
   get('dock').onclick=()=>campaign?campaign.gear(p):menus.refit(p);
@@ -392,6 +398,7 @@ function duel(port,scene) {
   get('example').onclick=demo;
   get('clear').onclick=()=>assign({...order,slots:blank()},0);
   get('trace').onclick=()=>{
+    if(cardOrders) return;
     if(trace.active) {trace.stop();return;}
     if(!available() || p.reason) return;
     if(mode) tool(mode);
@@ -419,9 +426,11 @@ function duel(port,scene) {
       if(el?.dataset.ship) ship(el.dataset.ship);
       else if(el) face(el.dataset.card);
     };
-    root.onpointerover=e=>{
+    // Re-fanning the hand can move a new card under a stationary mouse.
+    // Keep the committed totals until the player moves to inspect again.
+    root[cardOrders?'onpointermove':'onpointerover']=e=>{
       const el=e.target.closest('[data-command]');
-      if(el && !el.disabled && e.pointerType==='mouse' && !e.buttons && !el.contains(e.relatedTarget)) peek(el,48);
+      if(el && !el.disabled && e.pointerType==='mouse' && !e.buttons && el!==hovering && !el.contains(e.relatedTarget)) peek(el,48);
     };
     root.onpointerout=e=>{
       const el=e.target.closest('[data-command]');

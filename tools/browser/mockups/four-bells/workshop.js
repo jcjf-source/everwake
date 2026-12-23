@@ -1,5 +1,6 @@
 import { SEAS } from '../../../../src/data/archipelago.js';
 import { commands } from '../../../../src/bells/cards.js';
+import { orderStyle } from '../../../../src/bells/orderCards.js';
 import { baseCards } from '../../../../src/bells/loadouts.js';
 import { equipment, gearOf } from '../../../../src/bells/equipment.js';
 import { grade, modOwned, MODS, MOUNTS, QUALITY, sockets, stockOrder, rigOf, fittedDeck, setupFor, shipBook } from '../../../../src/bells/armoury.js';
@@ -56,7 +57,7 @@ export function shop(s,draft,kit) {
     const better=preview?draftKit({...s,bells:{...s.bells,levels:{...s.bells.levels,[m.id]:level+1}}},draft):kit;
     return `<article class="from-${m.type}">
       <h3>${m.name}<small class="rank${level}">${QUALITY[level]??'Unowned'}</small></h3>
-      <p>${m.style}</p>
+      <p>${orderStyle(m)}</p>
       ${m.cards.map(({id})=>{
         const card=kit[id],next=better[id];
         const delta=improvement(card,next);
