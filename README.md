@@ -42,6 +42,8 @@ On `feat/reach-combat-depth`, use `npm run preview:combat` to [face the Ash Cors
 
 On `feat/reach-ship-progression`, use `npm run preview:ships` to [try two builds of the same boat](docs/expansion1/PLAYTEST.md#try-two-builds-at-the-sunken-crown). Open **Ship roles → Silent Hunter → Free sea trial**. Pin the result and try **Powder Runner** against the same brig. **Save deck** buys the role. The private campaign includes the Salt Steps combat changes.
 
+On `feat/reach-living-ocean`, use `npm run preview:ocean` to [sail through Widow’s Knot](docs/expansion1/PLAYTEST.md#try-the-living-ocean-at-widows-knot). Choose **Waterline → Watch** to see the whirlpool. Compare **Bypass** with **Run quiet**, or choose **Save Little Tern** to intercept the Reefstalker. The same hazards, rescues, ship roles and combat are in the full private campaign.
+
 **Before closing the tab, choose Export campaign** at a dock or in the ship’s **Log**. Refresh resumes in the same tab. Use **Menu → Import save** in a fresh preview to continue later. Ctrl+C stops the server. Each launch prints a new loopback link. The regular save stays separate. GitHub Pages and `npm start` keep the harbour closed.
 
 **Short skiff trial.** On Lantern Isle choose **Shipyard → Log → Skiff trial → Oak ribs → Gull Rock → Run downwind → Slip past**. This [standalone encounter](docs/expansion1/DROWNED_REACH.md#skiff-playtest) uses its own score and replay. The [Shattered Coast chart](http://localhost:8080/tools/coast.html) served by `npm start` still shows the original seven islands.
@@ -74,6 +76,7 @@ npm run check:descent        # finish the Warden fight, cross to the harbour, re
 npm run check:preview        # verify the public lock and the tab-only playtest
 npm run check:voyage         # standalone skiff trial
 npm run check:sailing        # steer, pause and resume on the overworld in WebGL, tilt and flat views
+npm run check:ocean          # compare routes, escape lightning, repair and intercept a roaming hunter
 node tools/browser/check-crew-campaign.mjs --first-voyage  # Four Bells, Gull Rock and the first hull upgrade
 node tools/browser/check-crew-campaign.mjs --tactics       # Salt Steps, boarding, a charged hit and recovery
 node tools/sim/seaTrials.mjs 12 --bells                   # compare Four Bells builds

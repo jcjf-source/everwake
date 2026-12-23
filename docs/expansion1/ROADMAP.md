@@ -1,12 +1,12 @@
 # The Drowned Reach roadmap
 
-**Next up** — [Living ocean](#4-living-ocean) alongside the [first-hour playtest](#first-hour-playtest). Try [two builds of the same Skiff](PLAYTEST.md#try-two-builds-at-the-sunken-crown) on `feat/reach-ship-progression`. Keep the public game locked at the overlook.
+**Next up** — [Island diversity](#5-island-diversity) alongside the [first-hour playtest](#first-hour-playtest). Try the [crossing at Widow’s Knot](PLAYTEST.md#try-the-living-ocean-at-widows-knot) on `feat/reach-living-ocean`. Keep the public game locked at the overlook.
 
 This is the checklist for the expansion. Check a box when the feature works in the named build and has been tested. If only part works, give the remainder its own open box. Record measurements in the [playtest guide](PLAYTEST.md) and link them here.
 
 ## Which build has what?
 
-On 23 December 2026, [the first voyage joined the new ocean on `main`](https://github.com/jcjf-source/everwake/commit/3b3cadf3294dc6b9580b276d49801567740bfa7a). The [ship progression branch](https://github.com/jcjf-source/everwake/tree/feat/reach-ship-progression) includes the [combat changes](https://github.com/jcjf-source/everwake/tree/feat/reach-combat-depth).
+On 23 December 2026, [the first voyage joined the new ocean on `main`](https://github.com/jcjf-source/everwake/commit/3b3cadf3294dc6b9580b276d49801567740bfa7a). The [living ocean branch](https://github.com/jcjf-source/everwake/tree/feat/reach-living-ocean) includes the [ship progression](https://github.com/jcjf-source/everwake/tree/feat/reach-ship-progression) and [combat changes](https://github.com/jcjf-source/everwake/tree/feat/reach-combat-depth).
 
 | Build | Reach content |
 |---|---|
@@ -14,6 +14,7 @@ On 23 December 2026, [the first voyage joined the new ocean on `main`](https://g
 | Private campaign, `npm run preview:reach` | Sail all six seas with the new water, follow the missing keepers, hail 18 signals, tune hull cards, fight with Four Bells, land with the expedition deck and hunt the Leviathan. |
 | `feat/reach-combat-depth` | New campaign fights include charged attacks, boarding and marks. Use `npm run preview:combat` to open at Salt Steps or `npm run preview:reach` to start at Lantern Isle. |
 | `feat/reach-ship-progression` | Use `npm run preview:ships` for free sea trials at the Sunken Crown. The same roles, crew posts and lost gear are available through normal play in `npm run preview:reach`. |
+| `feat/reach-living-ocean` | Use `npm run preview:ocean` to try a dangerous crossing, a bypass and a rescue. In `npm run preview:reach` the first secure outpost opens the new sailing hazards. |
 
 Open the printed local link for the [first voyage](PLAYTEST.md#start-here). Checkmarks below refer to that private campaign unless a different build is named.
 
@@ -53,8 +54,11 @@ The following two items passed on `feat/reach-ship-progression` on 23 December 2
 - [x] Sail smoothly over a hidden grid. Plot, redirect and stop in either sailing view. Forecast contacts, steer around reefs and run quiet to reduce Wake.
 - [x] Move squalls as miles pass. Show mist, approaching threats and patrol ranges. High Wake risks pursuit and breaches. [Each sea](PLAYTEST.md#local-rules) changes how a captain fights.
 - [x] Let players spot and [hail 18 signals](PLAYTEST.md#signals-at-sea) along routes. Choose a guide or sailor, salvage a workshop or challenge a false light. Resume the original course.
-- [ ] Give moving storms damage, visible warnings and escape routes. Add currents and navigable whirlpools. The great vortex at the eye is scenery.
-- [ ] Let creatures roam beyond fixed patrol marks. Show distant encounters from the boat and foreshadow a roaming Leviathan. Advance threats with player actions.
+
+The following two items passed the [Widow’s Knot playtest](PLAYTEST.md#try-the-living-ocean-at-widows-knot) and [campaign checks](PLAYTEST.md#living-ocean-campaign-checks) on `feat/reach-living-ocean` on 23 December 2026.
+
+- [x] Forecast lightning and hull loss. Stop before a hit, bypass it or break away. Sail with currents and around [twelve whirlpools](PLAYTEST.md#reading-the-water). The great vortex at the eye remains scenery.
+- [x] Show six roaming hunters chasing cutters from the boat. Plot an interception, earn a rescue reward or slip past. Foreshadow the Leviathan with a moving silhouette and dangerous wake. Only sailed miles advance the threats.
 
 ## 5. Island diversity
 

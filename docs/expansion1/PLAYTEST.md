@@ -1,6 +1,6 @@
 # Sailing the Drowned Reach
 
-The private campaign is on `main`. `feat/reach-combat-depth` adds [new naval encounters](#try-the-corsair-at-salt-steps). `feat/reach-ship-progression` includes those fights and [ship roles](#try-two-builds-at-the-sunken-crown). The regular game still stops at the overlook. See the [expansion checklist](ROADMAP.md) for completed features and open work, or the [original design](DROWNED_REACH.md) for the short skiff trial and earlier proposals.
+The private campaign is on `main`. `feat/reach-combat-depth` adds [new naval encounters](#try-the-corsair-at-salt-steps). `feat/reach-ship-progression` includes those fights and [ship roles](#try-two-builds-at-the-sunken-crown). `feat/reach-living-ocean` adds [dangerous crossings and moving rescues](#try-the-living-ocean-at-widows-knot) to both. The regular game still stops at the overlook. See the [expansion checklist](ROADMAP.md) for completed features and open work, or the [original design](DROWNED_REACH.md) for the short skiff trial and earlier proposals.
 
 ## Start here
 
@@ -76,6 +76,31 @@ The dial faces north and reaches 12 nautical miles from the skiff. Green circles
 **Repeatable squall crossing.** In a fresh tab, append `?seed=dawn` to the printed preview link before opening it. Choose **Shipyard → Cast off & plot** for Gull Rock, keep full sail and open **Waterline → Sail & hail**. You meet the ferryman in a squall at mile 11. Staff the next watch, close the report and return to Waterline. Try all three camera angles. The course should still have 15 miles left. Choose **Sail** to enter the blockade at mile 26.
 
 **Abyss** on the map opens the lookout. Compare the three anchors before and after a guardian. Each has two chains. Salt binds the first two seas, Storm the next two, and Bone the final pair. The latest release can be replayed from **Log**. The reduced-motion and painted views show the broken shackle directly.
+
+### Try the living ocean at Widow’s Knot
+
+On `feat/reach-living-ocean` run `npm run preview:ocean`. Paste the printed link into a fresh tab for each attempt. Refreshing resumes that tab’s campaign. The Skiff has broken the first chain and starts at mile 287 with **18 of 26 hull**. Bell Shoal lies 17 nautical miles away. The red numbers on the course show two hits. Open **Waterline → Watch** to look into the whirlpool. You can take as long as you like to choose.
+
+| Try | What to look for |
+|---|---|
+| **Bypass → Sail bypass** | Two extra miles, five against the current, zero hits. Stop halfway, reload and resume. Reach Bell Shoal with all 18 hull. |
+| **Sail** | The ship stops after three miles, just short of Widow’s Knot. **Run quiet** changes the next hit from 6 hull to 3. You can still change course. |
+| **Sail → Risk −6 hull** | Enter the whirlpool at full sail. At the next warning **Run quiet → Sail** passes through the Leviathan’s wake with 12 hull left. Accepting both hits leaves just 4. |
+| **Save Little Tern → Watch → Sail** | Turn north. The flare has 17 miles left. The Reefstalker crosses your path in seven. Win the fight and claim the prize to earn 8 extra silver. |
+
+On a regular voyage the first secure outpost opens these hazards. They are active from the start of a later tide. Look under **Chart → Reading the water** or **Guide → Sailing** for a reminder. The **Watch** camera appears when there is a hazard or chase to see. **Horizon** brings the eclipse and pillars back into view.
+
+### Reading the water
+
+- **Lightning.** Only the darkest part of a squall deals damage. Entry costs 4 hull. At full sail, lightning strikes again whenever the ship’s total mileage reaches a multiple of six while you are still inside. Run quiet to halve the entry hit and prevent further strikes inside. Every three ranks of Hull absorb one point of sailing damage, down to a minimum of one per hit.
+- **Whirlpools.** Two in each sea spin in opposite directions. Ride the rim or enter the dark throat for 6 hull and 8 Wake. Running quiet halves the hull loss. The great vortex between the pillars is scenery.
+- **Currents.** Follow green arrows for 38% more speed and 2 less Wake per mile. Going against them cuts speed by 28% and adds 2 Wake, or 1 when quiet. These changes apply to the usual sailing rate and Wake change. You stay on the plotted route.
+- **Escape.** The helm stops before a damaging mile. **Bypass** previews a clear route to the same destination when available. **Break away → Sail clear** takes a short escape route and keeps the original bearing. A lethal crossing offers **Repair** if you have a kit and room to repair. A lit convoy beacon shelters you within seven miles.
+- **Flares.** Each sea has a roaming hunter and a fleeing cutter. A flare burns for 32 sailed miles out of every 64. Tap the chase or choose **Save** to aim ahead of the beast. A timely victory adds 8 silver in the first sea and 4 more per sea beyond it. Each hunter can be defeated once per tide. Run quiet below 70 Wake to slip past or choose to fight when alongside.
+- **Rescue routes.** A bypass to a hunter shows the distance to contact and warns if the flare will expire. You can still hunt after it fades. **Blockade** or **Patrol** warns of another fight on the way, even if both beasts look alike. Changing the rig or reloading a paused chase recalculates where to meet the beast. If a hunter interrupts a voyage to port, your course to port stays intact.
+- **The Leviathan.** After the first guardian, watch for a dark back crossing the sea. Entering its wake costs 8 hull at full sail. Run quiet to take no damage. You can fight it at the red eye after breaking all six chains.
+
+Only miles sailed advance the weather and chases. Checking a forecast, changing the rig, playing a hand and leaving the game open cost no miles. A flare that was burning when you made contact lasts through the fight.
 
 ### Crossing the six seas
 
@@ -321,6 +346,29 @@ For a timed playtest, open **Log → Active time**. You can compare naval fights
 
 Use the [playtest record](#playtest-record) to note which optional activities drew you away from the next guardian, the last upgrade that changed your tactics and when you could win without reading the rival’s course.
 
+### Living ocean campaign checks
+
+On 23 December 2026 each pair of captains started with the same map, build and objectives on `feat/reach-living-ocean`. One sailed the direct course. The second took every offered **Bypass**. All six finished the campaign and answered all 18 lights. Hits and hull lost count sailing hazards only.
+
+| Seed | Direct nm | Hits / hull lost | Bypasses | With bypasses, nm | Hits / hull lost |
+|---|---:|---:|---:|---:|---:|
+| `everwake` | 1,724 | 15 / 66 | 9 | 1,737 | 0 / 0 |
+| `rimward` | 1,698 | 16 / 70 | 5 | 1,702 | 5 / 20 |
+| `dawn` | 1,688 | 27 / 112 | 14 | 1,726 | 1 / 4 |
+
+To repeat a pair, run `node tools/sim/fleet.mjs everwake --bells --overworld --stations --signals --tune=1` with the chosen seed, then add `--skirt`. The route changes the timing of later storms and encounters. On `dawn` the detours added 38 miles and the captain won 55 naval fights against 59 on the direct route. In a human playtest, check whether saving a flare is worth pushing through lightning.
+
+Two other `everwake` runs tested a quiet build and a full exploration route through a second tide.
+
+```sh
+node tools/sim/fleet.mjs everwake quiet --bells --overworld --harpoons --signals --tune=1 --skirt
+node tools/sim/fleet.mjs everwake all oaths --bells --stations --salvage --overworld --signals --fleet=0,2,4 --tune=1 --roles=2,1,3 --veteran --lost-gear --next-tide --skirt
+```
+
+- The powder-free captain took six bypasses over 1,771 miles and suffered no sailing hits. The crew won 40 sea fights, started 88 land battles and needed one tow.
+- Across two victories the fleet sailed 18,841 miles, took 106 bypasses and lost 139 hull to 49 hits. It sailed 848 miles with currents and 1,008 against them. There were 348 naval wins, 254 land fights and three tows. The simulator checks forecast damage, sinkings and interception positions as it sails.
+- `node tools/sim/fleet.mjs everwake --overworld --stations --skirt` also reached daybreak with the original station rules. Both [starter routes with signals](#first-playtest) cleared the first chain without a tow. These runs measure decisions and encounters. The [timed first hour](ROADMAP.md#first-hour-playtest) remains open.
+
 ## Jump to a later save
 
 Run this from the repository root to generate the Four Bells samples. Use Node directly so PowerShell passes the flags through to the simulator. The command replaces matching files in the ignored `shots/bells/` directory.
@@ -333,6 +381,8 @@ Use **Menu → Import save** on the walking map. The 31 sample files come from a
 
 On 23 December 2026 all 31 samples from `feat/reach-combat-depth` loaded and saved again on `feat/reach-ship-progression`. Nine were at sea in combat. Their restored battle states, events and the result of playing the same next turn matched the original branch. In 24 saves, existing discoveries already qualified for at least one lost item.
 
+On the same day `feat/reach-living-ocean` loaded, saved and reloaded those 31 samples and 32 from `feat/reach-ship-progression`. All 63 ship states matched across the round trip, including 18 active battles.
+
 ```sh
 node tools/browser/check-crew-campaign.mjs --first-voyage --shots
 node tools/browser/check-crew-campaign.mjs --tactics --shots
@@ -342,6 +392,7 @@ node tools/browser/check-crew-campaign.mjs --late --convoy --shots
 node tools/browser/check-crew-campaign.mjs --flat
 node tools/browser/check-crew-campaign.mjs --webgl1
 npm run check:sailing
+npm run check:ocean -- --shots
 npm run check:preview
 node tools/browser/check-shipwright.mjs
 node tools/browser/check-shipwright.mjs --stations
@@ -381,6 +432,8 @@ For the shorter route across all six seas, use `node tools/sim/fleet.mjs everwak
 | `--bells` | Play Four Bells. `--signals` also selects this mode. |
 | `--stations` | Train station techniques with mixed ordnance. Works in either combat mode. |
 | `--overworld` | Follow map courses one mile at a time and check predicted stops. Omit it to use the original sailing legs. |
+| `--skirt` | With `--overworld`, choose **Bypass** when offered. The `water` totals track bypasses, hits, hull lost and miles with and against currents. |
+| `--ocean` | On `everwake` with `--overworld`, sail on from the first guardian to [Widow’s Knot](#try-the-living-ocean-at-widows-knot). Add `--samples` for `shots/bells/ocean.json`. |
 | `--first-chain` | Stop after the Keeper of the Shoals. |
 | `--fleet=0,2,4` or `skiff` | Pick the Skiff, Whaler and Galleon in tier order, or keep the starter. Hull numbers follow the [ship table](#building-a-fleet) from zero. |
 | `--signals` | Visit all three lights per sea and alternate choices. An oath run never uses a guide. |

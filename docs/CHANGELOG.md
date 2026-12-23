@@ -36,6 +36,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ### Four Bells at sea
 
+#### Living ocean on `feat/reach-living-ocean` (2026-12-23)
+
+- [Sail from Widow’s Knot](expansion1/PLAYTEST.md#try-the-living-ocean-at-widows-knot) with `npm run preview:ocean`. Choose **Waterline → Watch** to look toward danger or a fight on the horizon. The public game still ends at the overlook.
+- Once you secure an outpost, ride currents, skirt twelve whirlpools and dodge lightning. The helm shows the next hit and total hull at risk, then stops before damage. Plot a **Bypass**, **Break away** to clear water, lower the sail or spend a repair kit.
+- A hunter in each sea chases a cutter beyond the fixed patrols. Intercept it before the flare fades and win the fight for extra silver. A bypass aims ahead of the beast and warns when the rescue will be too late. Only sailing advances the chase. After the first chain breaks, watch for the Leviathan and run quiet to cross its wake.
+
 #### Ship progression on `feat/reach-ship-progression` (2026-12-23)
 
 - [Try the new Skiff builds](expansion1/PLAYTEST.md#try-two-builds-at-the-sunken-crown) with `npm run preview:ships`. Fight the same opponent in a free sea trial and pin the result to compare damage, crew and Wake before buying. The public game stays locked at the overlook.

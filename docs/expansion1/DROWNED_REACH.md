@@ -258,7 +258,9 @@ Restored lighthouses, sheltered coves, specialised equipment, rituals, favourabl
 
 ## 10. Dynamic ocean systems
 
-In the campaign, squalls move as the ship sails. Quiet routing, weather forecasts and convoy beacons already affect the crossing. The [living ocean checklist](ROADMAP.md#4-living-ocean) separates these from the proposed hazards below. Advance weather with player actions and warn of danger before the player commits.
+**Playable on `feat/reach-living-ocean`.** [Try Widow’s Knot](PLAYTEST.md#try-the-living-ocean-at-widows-knot). Sailed miles move the storm fronts, six hunter and cutter pairs and, after the first chain, the Leviathan. Once an outpost is secure, lightning, the throats of twelve whirlpools and the Leviathan’s wake can damage the ship. The helm forecasts the cost and stops before the hit. A captain can plot around danger, run quiet, repair or accept the loss. Currents change speed and Wake while the player keeps control of the route. Convoy beacons shelter the approach.
+
+The [living ocean checklist](ROADMAP.md#4-living-ocean) tracks implementation. The [sailing guide](PLAYTEST.md#reading-the-water) gives the current rules. The following table and ideas are from the original design.
 
 | Weather | Effect |
 |---|---|
@@ -271,7 +273,7 @@ In the campaign, squalls move as the ship sails. Quiet routing, weather forecast
 | Frozen mist | Reduced movement |
 | Blood tide | Increased monster activity |
 
-Directional currents reward sailing with the flow and increase costs against it. Strong currents can move the vessel, sometimes towards hidden locations. Better rudders reduce the penalty.
+One earlier proposal let strong currents carry the vessel towards hidden locations and gave better rudders a smaller penalty.
 
 Optional activities include fishing, treasure hunting, wreck salvage, pearl diving, underwater expeditions, monster contracts, merchant escorts and distress signals.
 
