@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Everwake: The Drowned Reach — UI Craft &amp; Ornament Kit</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/hud-craft.css">
+  <link rel="stylesheet" href="../css/log.css">
+  <link rel="stylesheet" href="../css/ui-kit.css">
+  <link rel="stylesheet" href="../css/ui-kit-reach.css">
+  <style>
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background:
+        radial-gradient(ellipse 85% 52% at 50% 0%, rgba(134, 185, 183, 0.10), transparent 65%),
+        radial-gradient(ellipse 60% 40% at 85% 95%, rgba(217, 93, 57, 0.06), transparent 60%),
+        var(--reach-abyss);
+      color: var(--fjord-bone);
+      font-family: var(--font-ui);
+      overflow-y: auto;
+    }
+    .kit-page {
+      max-width: 74rem;
+      margin: 0 auto;
+      padding: 2rem 1.5rem 3.75rem;
+      display: grid;
+      gap: 1.75rem;
+    }
+    .kit-head {
+      text-align: center;
+      display: grid;
+      gap: 0.45rem;
+    }
+    .kit-head__eyebrow {
+      font-family: var(--font-display);
+      font-size: var(--fs-xs);
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--reach-tide-300);
+    }
+    .kit-head h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.6rem, 3.2vw, 2.35rem);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--fjord-bone);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+    }
+    .kit-head p {
+      margin: 0 auto;
+      max-width: 48rem;
+      color: var(--fjord-ash);
+      font-size: var(--fs-s);
+    }
+    .kit-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+      gap: 1.25rem;
+    }
+    .kit-section {
+      padding: 1.15rem 1.25rem 1.35rem;
+      display: grid;
+      gap: 1rem;
+    }
+    .kit-section h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: var(--fs-l);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--reach-tide-100);
+    }
+    .kit-frames {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+      gap: 1rem;
+    }
+    .kit-frame-demo {
+      min-height: 7.75rem;
+      padding: 1rem;
+      display: grid;
+      place-items: center;
+      text-align: center;
+    }
+    .kit-frame-demo strong {
+      font-family: var(--font-display);
+      font-size: var(--fs-m);
+      letter-spacing: 0.05em;
+    }
+    .kit-frame-demo small {
+      display: block;
+      margin-top: 0.25rem;
+      color: var(--fjord-ash);
+      font-size: var(--fs-xs);
+    }
+    .kit-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.85rem 1rem;
+    }
+    .kit-gauges {
+      display: grid;
+      gap: 1.25rem;
+    }
+    .kit-gauge-item {
+      display: grid;
+      gap: 0.5rem;
+    }
+    .kit-gauge-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-size: var(--fs-xs);
+      color: var(--fjord-ash);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .kit-gauge-meta input[type="range"] {
+      width: 9.5rem;
+      accent-color: var(--reach-tide-300);
+    }
+    .kit-flourishes {
+      display: grid;
+      gap: 1rem;
+    }
+    .kit-icons {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 1.5rem 2rem;
+      justify-content: center;
+    }
+    .kit-icons figure {
+      margin: 0;
+      display: grid;
+      justify-items: center;
+      gap: 0.4rem;
+      font-size: var(--fs-xs);
+      color: var(--fjord-ash);
+    }
+    .kit-medallions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.9rem;
+      align-items: center;
+    }
+    .kit-swatches {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+      gap: 0.7rem;
+    }
+    .kit-swatch {
+      padding: 0.65rem 0.75rem;
+      display: grid;
+      gap: 0.28rem;
+      font-size: var(--fs-xs);
+    }
+    .kit-swatch__bar {
+      height: 1.65rem;
+      border-radius: 2px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .kit-compare {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+      gap: 1.15rem;
+    }
+    .kit-compare__col {
+      padding: 1rem 1.1rem;
+      display: grid;
+      gap: 0.85rem;
+      align-content: start;
+    }
+    .kit-compare__col h3 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: var(--fs-m);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--fjord-bone);
+    }
+    .kit-compare__col small {
+      color: var(--fjord-ash);
+      font-size: var(--fs-xs);
+    }
+  </style>
+</head>
+<body>
+  <main class="kit-page">
+    <header class="kit-head">
+      <span class="kit-head__eyebrow">Everwake · Expansion I</span>
+      <h1>The Drowned Reach — UI Craft &amp; Ornament Kit</h1>
+      <p>Hand-painted matte Nordic sea-weathered WebP 9-slice frames, forged bronze-and-iron plaques, storm-lantern gauges, compass-rose dividers, and tide-glass pips from <code>css/ui-kit-reach.css</code> &amp; <code>assets/ui/reach/*.webp</code> — built directly on Everwake’s stone-and-iron craft.</p>
+      <hr class="reach-divider-beacon">
+    </header>
+
+    <div class="kit-grid-2">
+      <!-- 1. Panel Frames -->
+      <section class="kit-section reach-frame-seastone">
+        <h2>1. Sea-Stone Panel Frames (9-Slice)</h2>
+        <div class="kit-frames">
+          <div class="kit-frame-demo reach-frame-seastone">
+            <div>
+              <strong>Sea-Weathered Basalt</strong>
+              <small>.reach-frame-seastone</small>
+            </div>
+          </div>
+          <div class="kit-frame-demo reach-frame-tideglass">
+            <div>
+              <strong>Tide-Glass &amp; Chart</strong>
+              <small>.reach-frame-tideglass</small>
+            </div>
+          </div>
+          <div class="kit-frame-demo reach-frame-abyssal">
+            <div>
+              <strong>Abyssal Beacon Alert</strong>
+              <small>.reach-frame-abyssal</small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Buttons, Medallions & Tabs -->
+      <section class="kit-section reach-frame-seastone">
+        <h2>2. Forged Plaques, Medallions &amp; Tabs</h2>
+        <div class="kit-row">
+          <button type="button" class="reach-btn-beacon">Cast off</button>
+          <button type="button" class="reach-btn-hull">Refit hull</button>
+          <button type="button" class="reach-btn-hull reach-btn-small">Run quiet</button>
+        </div>
+        <div class="kit-row">
+          <div class="kit-medallions">
+            <div class="reach-medallion">
+              <span class="reach-medallion__ring" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"/><path d="M12 7.2V20M8 11h8M5.5 14.5a6.5 6.5 0 0 0 13 0"/></svg>
+              </span>
+              <span>Shipyard</span>
+            </div>
+            <div class="reach-medallion reach-medallion--active">
+              <span class="reach-medallion__ring" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><polygon points="12,6.5 14,12 12,17.5 10,12" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="#181210" stroke="none"/></svg>
+              </span>
+              <span>Helm</span>
+            </div>
+            <div class="reach-medallion">
+              <span class="reach-medallion__ring" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v2M7.5 15.5V12a4.5 4.5 0 0 1 9 0v3.5l1.5 2H6l1.5-2Z"/><path d="M10 17.5a2 2 0 0 0 4 0"/></svg>
+              </span>
+              <span>Diving Bell</span>
+            </div>
+            <div class="reach-medallion">
+              <span class="reach-medallion__ring" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z"/></svg>
+              </span>
+              <span>Beacon</span>
+            </div>
+          </div>
+          <div class="kit-row" style="margin-left: auto;">
+            <button type="button" class="reach-log-tab" aria-selected="true">Chart</button>
+            <button type="button" class="reach-log-tab" aria-selected="false">Crew</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 3. Maritime Gauges & Meters -->
+    <section class="kit-section reach-frame-seastone">
+      <h2>3. Maritime Gauges, Four Bells &amp; Ocean Wake</h2>
+      <div class="kit-gauges">
+        <div class="kit-gauge-item">
+          <div class="kit-gauge-meta">
+            <span>Storm-Lantern Hull Integrity Bar (<code>.reach-hull-bar</code>)</span>
+            <label>Hull <input id="hull-slider" type="range" min="0" max="40" value="32"></label>
+          </div>
+          <p id="demo-hull" class="reach-hull-bar" style="--hull: 0.800;">Hull 32/40 · Lantern Skiff</p>
+        </div>
+
+        <div class="kit-gauge-item">
+          <div class="kit-gauge-meta">
+            <span>Carved Sea-Stone Ocean Wake Meter (<code>.reach-wake-meter</code>)</span>
+            <label>Wake <input id="sea-wake-slider" type="range" min="0" max="100" value="42"></label>
+          </div>
+          <div id="demo-sea-wake" class="reach-wake-meter" data-band="stirred" style="--wake: 0.42;">
+            <span class="reach-wake-meter__marks" aria-hidden="true"><i></i><i></i></span>
+            <span id="demo-sea-wake-text" class="reach-wake-meter__text">Stirred · 42%</span>
+          </div>
+        </div>
+
+        <div class="kit-gauge-item">
+          <div class="kit-gauge-meta">
+            <span>Tide-Glass Air / Four Bells / Drowned Pips (<code>.reach-pips</code>)</span>
+            <span>Tide · Beacon · Drowned</span>
+          </div>
+          <div class="kit-row">
+            <div class="reach-pips">
+              <span class="reach-pip reach-pip--tide" title="Tide / Air / Sails"></span>
+              <span class="reach-pip reach-pip--tide" title="Tide / Air / Sails"></span>
+              <span class="reach-pip reach-pip--beacon" title="Beacon Bell / Powder"></span>
+              <span class="reach-pip" title="Drowned / Spent"></span>
+            </div>
+            <span class="reach-chip">The Shattered Coast</span>
+            <span class="reach-chip">6 Chains Remaining</span>
+            <span class="reach-chip">Bell II · Wind Fair</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Naval Instruments & Maritime Flourishes -->
+    <section class="kit-section reach-frame-seastone reach-ornate-panel">
+      <h2>4. Naval Instruments, Dividers &amp; Ornaments</h2>
+      <div class="kit-flourishes">
+        <div class="kit-row" style="justify-content: space-between; gap: 1.25rem;">
+          <div class="kit-row" style="gap: 1.1rem;">
+            <div class="reach-compass-dial" title="Mariner's Compass Rose">
+              <img class="reach-compass-dial__rose" src="../assets/ui/reach/compass-rose.webp" alt="Mariner's compass rose">
+              <span id="demo-needle" class="reach-compass-dial__needle" style="--heading: 38deg;"></span>
+            </div>
+            <div style="display: grid; gap: 0.45rem;">
+              <strong style="font-family: var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--reach-tide-100);">Helm Heading Dial</strong>
+              <span id="demo-heading-text" style="font-size: var(--fs-s); color: var(--fjord-ash);">NE · 038° · Wind Fair</span>
+              <input id="heading-slider" type="range" min="0" max="359" value="38" style="width: 10.5rem; accent-color: var(--reach-tide-300);">
+            </div>
+          </div>
+
+          <div class="reach-bell-strip">
+            <img class="reach-bell-strip__bell" src="../assets/ui/reach/bell-finial.webp" alt="Ship's watch bell">
+            <div class="reach-bell-strip__body">
+              <span class="reach-bell-strip__label">Four Bells · Watch II</span>
+              <div class="reach-pips">
+                <span class="reach-pip reach-pip--beacon" title="Bell I — Rung"></span>
+                <span class="reach-pip reach-pip--beacon" title="Bell II — Active"></span>
+                <span class="reach-pip reach-pip--tide" title="Bell III — Ready"></span>
+                <span class="reach-pip" title="Bell IV — Spent"></span>
+              </div>
+            </div>
+          </div>
+
+          <div style="display: grid; justify-items: center; gap: 0.3rem;">
+            <img class="reach-harbour-seal" src="../assets/ui/reach/anchor-seal.webp" alt="Harbour anchor seal">
+            <span style="font-family: var(--font-display); font-size: var(--fs-xs); letter-spacing: 0.12em; text-transform: uppercase; color: var(--reach-tide-300);">Lantern Isle</span>
+          </div>
+        </div>
+
+        <hr class="reach-divider-beacon">
+        <hr class="reach-divider-compass">
+        <div class="kit-icons">
+          <figure>
+            <img src="../assets/ui/reach/lighthouse-finial.webp" alt="Storm lantern finial" width="56" height="94">
+            <figcaption>lighthouse-finial.webp</figcaption>
+          </figure>
+          <figure>
+            <img src="../assets/ui/reach/bell-finial.webp" alt="Ship's watch bell" width="68" height="92">
+            <figcaption>bell-finial.webp</figcaption>
+          </figure>
+          <figure>
+            <img src="../assets/ui/reach/anchor-seal.webp" alt="Harbour anchor seal" width="76" height="86">
+            <figcaption>anchor-seal.webp</figcaption>
+          </figure>
+          <figure>
+            <img src="../assets/ui/reach/corner-cleat.webp" alt="Naval corner cleat bracket" width="68" height="68">
+            <figcaption>corner-cleat.webp</figcaption>
+          </figure>
+          <figure>
+            <img src="../assets/ui/reach/medallion-seastone.webp" alt="Helm sea-stone medallion" width="72" height="72">
+            <figcaption>medallion-seastone.webp</figcaption>
+          </figure>
+          <figure>
+            <img src="../assets/ui/reach/medallion-beacon.webp" alt="Helm beacon medallion" width="72" height="72">
+            <figcaption>medallion-beacon.webp</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Cohesion Check: Base Everwake vs. Drowned Reach -->
+    <section class="kit-section reach-frame-tideglass">
+      <h2>5. Everwake Cohesion Check (Zone 1 vs. Zone 2)</h2>
+      <div class="kit-compare">
+        <div class="kit-compare__col ui-frame-basalt">
+          <h3>Zone 1 · The Cairn &amp; Wilds</h3>
+          <small>assets/ui/*.webp — dry basalt, iron, Frost-Ash, Hearth-Ember</small>
+          <div class="kit-row">
+            <button type="button" class="hud-button hud-button--primary">Set out</button>
+            <button type="button" class="hud-button ui-btn-slate">Temper</button>
+          </div>
+          <hr class="ui-divider-sunwheel">
+          <div class="ui-pips">
+            <span class="ui-pip ui-pip--frost"></span>
+            <span class="ui-pip ui-pip--ember"></span>
+            <span class="ui-pip"></span>
+          </div>
+        </div>
+
+        <div class="kit-compare__col reach-frame-seastone">
+          <h3>Zone 2 · The Drowned Reach</h3>
+          <small>assets/ui/reach/*.webp — wet sea-basalt, verdigris iron, Tide-Glass, Beacon-Ember</small>
+          <div class="kit-row">
+            <button type="button" class="reach-btn-beacon">Cast off</button>
+            <button type="button" class="reach-btn-hull">Refit hull</button>
+          </div>
+          <hr class="reach-divider-compass">
+          <div class="reach-pips">
+            <span class="reach-pip reach-pip--tide"></span>
+            <span class="reach-pip reach-pip--beacon"></span>
+            <span class="reach-pip"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const hullSlider = document.getElementById('hull-slider');
+    const hullEl = document.getElementById('demo-hull');
+    hullSlider.addEventListener('input', () => {
+      const v = Number(hullSlider.value);
+      const ratio = v / 40;
+      hullEl.style.setProperty('--hull', ratio.toFixed(3));
+      hullEl.textContent = `Hull ${v}/40 · Lantern Skiff`;
+      if (ratio <= 0.3) hullEl.setAttribute('data-low', '');
+      else hullEl.removeAttribute('data-low');
+    });
+
+    const seaWakeSlider = document.getElementById('sea-wake-slider');
+    const seaWakeEl = document.getElementById('demo-sea-wake');
+    const seaWakeText = document.getElementById('demo-sea-wake-text');
+    seaWakeSlider.addEventListener('input', () => {
+      const v = Number(seaWakeSlider.value);
+      const band = v < 34 ? 'calm' : v < 70 ? 'stirred' : v < 100 ? 'close' : 'breaching';
+      const label = band[0].toUpperCase() + band.slice(1);
+      seaWakeEl.dataset.band = band;
+      seaWakeEl.style.setProperty('--wake', (v / 100).toFixed(2));
+      seaWakeText.textContent = `${label} · ${v}%`;
+    });
+
+    const headingSlider = document.getElementById('heading-slider');
+    const needleEl = document.getElementById('demo-needle');
+    const headingText = document.getElementById('demo-heading-text');
+    const pts = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    headingSlider.addEventListener('input', () => {
+      const deg = Number(headingSlider.value);
+      const cardinal = pts[Math.round(deg / 45) % 8];
+      needleEl.style.setProperty('--heading', `${deg}deg`);
+      headingText.textContent = `${cardinal} · ${String(deg).padStart(3, '0')}° · Wind Fair`;
+    });
+  </script>
+</body>
+</html>

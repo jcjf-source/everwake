@@ -1,0 +1,550 @@
+/*
+ * Everwake — Drowned Reach UI Craft & Ornament Kit (Painted WebP Edition)
+ *
+ * Companion expansion kit to css/ui-kit.css, built in the same hand-painted
+ * matte Nordic carved-stone & forged-iron craft so every sea screen remains
+ * unmistakably Everwake, shifted subtly toward wet coastal basalt,
+ * verdigris-patinated iron, pale tide-glass (#88b8b6), and lighthouse
+ * beacon-ember (#d95d39 / #e8925a).
+ *
+ * Assets live in assets/ui/reach/*.webp (generated via tools/art/generate-ui-reach.mjs).
+ * Live showcase & base-kit cohesion check: tools/ui-kit-reach.html.
+ */
+
+:root {
+  /* ---- Drowned Reach Maritime Mineral Tokens ---- */
+  --reach-abyss: #0f1519;      /* Deepest ocean slate recess */
+  --reach-wet: #172026;        /* Wet harbour basalt slab */
+  --reach-basalt: #212c33;     /* Elevated coastal stone */
+  --reach-seam: #34454d;       /* Salt-crusted seam */
+  --reach-verdigris: #4b7472;  /* Aged sea-bronze patina */
+  --reach-tide-100: #d4ecea;   /* Pale sea-frost highlight */
+  --reach-tide-300: #86b9b7;   /* Tide-glass: calm sea, charts, air, bearings */
+  --reach-tide-500: #558989;   /* Deep tide teal */
+  --reach-tide-700: #2b4d52;   /* Submerged slate-teal */
+  --reach-tide-tint: rgba(134, 185, 183, 0.14);
+  --reach-tide-rim: rgba(134, 185, 183, 0.44);
+
+  --reach-beacon-300: #f2b174; /* Lighthouse lantern flame */
+  --reach-beacon-400: #e37e52; /* Beacon copper-ember */
+  --reach-beacon-500: #d95d39; /* Shared Everwake Hearth-Ember */
+  --reach-beacon-700: #8c3920;
+  --reach-beacon-rim: rgba(217, 93, 57, 0.56);
+
+  /* ---- Tileable Sea-Weathered Stone Interiors ---- */
+  --stone-bg-seastone:
+    linear-gradient(180deg, rgba(12, 18, 22, 0.24) 0%, rgba(8, 12, 16, 0.50) 100%) border-box,
+    url("../assets/ui/reach/stone-bg-seastone.webp") 0 0 / 320px 320px repeat border-box;
+  --stone-bg-seastone-deep:
+    linear-gradient(180deg, rgba(9, 14, 18, 0.56) 0%, rgba(6, 10, 14, 0.74) 100%) border-box,
+    url("../assets/ui/reach/stone-bg-seastone.webp") 0 0 / 280px 280px repeat border-box;
+  --stone-bg-tideglass:
+    linear-gradient(180deg, rgba(10, 20, 25, 0.24) 0%, rgba(7, 15, 20, 0.50) 100%) border-box,
+    url("../assets/ui/reach/stone-bg-tideglass.webp") 0 0 / 320px 320px repeat border-box;
+  --stone-bg-abyssal:
+    linear-gradient(180deg, rgba(24, 14, 12, 0.28) 0%, rgba(14, 9, 8, 0.54) 100%) border-box,
+    url("../assets/ui/reach/stone-bg-abyssal.webp") 0 0 / 320px 320px repeat border-box;
+
+  --reach-frame-seastone-img: url("../assets/ui/reach/frame-seastone.webp") 78;
+  --reach-frame-tideglass-img: url("../assets/ui/reach/frame-tideglass.webp") 78;
+  --reach-frame-abyssal-img: url("../assets/ui/reach/frame-abyssal.webp") 78;
+  --reach-btn-hull-img: url("../assets/ui/reach/btn-hull.webp") 28 72 fill;
+  --reach-btn-beacon-img: url("../assets/ui/reach/btn-beacon.webp") 28 54 fill;
+}
+
+/* ================================================================ 1. Panel Frames (9-Slice) */
+.reach-frame-seastone {
+  background: var(--stone-bg-seastone);
+  border: 18px solid transparent;
+  border-radius: 0;
+  border-image: var(--reach-frame-seastone-img) / 18px round;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.70);
+}
+
+.reach-frame-tideglass {
+  background: var(--stone-bg-tideglass);
+  border: 18px solid transparent;
+  border-radius: 0;
+  border-image: var(--reach-frame-tideglass-img) / 18px round;
+  box-shadow:
+    0 16px 36px rgba(0, 0, 0, 0.70),
+    0 0 24px rgba(134, 185, 183, 0.15);
+}
+
+.reach-frame-abyssal {
+  background: var(--stone-bg-abyssal);
+  border: 18px solid transparent;
+  border-radius: 0;
+  border-image: var(--reach-frame-abyssal-img) / 18px round;
+  box-shadow:
+    0 16px 36px rgba(0, 0, 0, 0.74),
+    0 0 26px rgba(217, 93, 57, 0.20);
+}
+
+/* Recessed sea-stone well (cards, hull stats, dive options, shipyard rows) */
+.reach-well {
+  border: 6px solid transparent;
+  border-radius: 0;
+  border-image: var(--reach-frame-seastone-img) / 6px round;
+  background: var(--stone-bg-seastone-deep);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.64),
+    0 5px 12px rgba(0, 0, 0, 0.48);
+}
+
+.reach-well--tide {
+  border-image: var(--reach-frame-tideglass-img) / 6px round;
+  background: var(--stone-bg-tideglass);
+  box-shadow:
+    inset 0 1px 0 rgba(212, 236, 234, 0.14),
+    0 0 16px rgba(134, 185, 183, 0.16);
+}
+
+.reach-well--abyssal {
+  border-image: var(--reach-frame-abyssal-img) / 6px round;
+  background: var(--stone-bg-abyssal);
+  box-shadow:
+    inset 0 1px 0 rgba(242, 177, 116, 0.14),
+    0 0 16px rgba(217, 93, 57, 0.20);
+}
+
+/* ================================================================ 2. Forged Maritime Buttons */
+.reach-btn-hull {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: var(--tap);
+  padding: 0 0.9rem;
+  cursor: pointer;
+  border: 7px solid transparent;
+  border-width: 7px 14px;
+  border-radius: 0;
+  border-image: var(--reach-btn-hull-img) / 9px 18px stretch;
+  background: transparent;
+  color: var(--fjord-bone);
+  font-family: var(--font-display);
+  font-size: var(--fs-m);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.90);
+  box-shadow: none;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.62));
+  transition: filter 130ms var(--ease-out), transform 90ms ease-out;
+}
+.reach-btn-hull:hover:not(:disabled) {
+  color: var(--cream-50);
+  filter: brightness(1.15) drop-shadow(0 0 10px rgba(134, 185, 183, 0.30)) drop-shadow(0 5px 10px rgba(0, 0, 0, 0.68));
+}
+.reach-btn-hull:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.92);
+}
+.reach-btn-hull[aria-pressed="true"] {
+  border-image: var(--reach-btn-beacon-img) / 9px 18px stretch;
+  color: var(--cream-50);
+  filter: drop-shadow(0 0 10px rgba(217, 93, 57, 0.34)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.62));
+}
+.reach-btn-hull:disabled {
+  cursor: default;
+  filter: saturate(0.35) brightness(0.68);
+  opacity: 0.72;
+}
+
+.reach-btn-beacon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: var(--tap);
+  padding: 0 0.9rem;
+  cursor: pointer;
+  border: 8px solid transparent;
+  border-width: 8px 18px;
+  border-radius: 0;
+  border-image: var(--reach-btn-beacon-img) / 10px 22px stretch;
+  background: transparent;
+  color: var(--cream-50);
+  font-family: var(--font-display);
+  font-size: var(--fs-m);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+  box-shadow: none;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.68));
+  transition: filter 140ms var(--ease-out), transform 90ms ease-out;
+}
+.reach-btn-beacon:hover:not(:disabled) {
+  color: #fff8ef;
+  filter: brightness(1.16) drop-shadow(0 0 14px rgba(217, 93, 57, 0.48)) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.72));
+}
+.reach-btn-beacon:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.92);
+}
+.reach-btn-beacon:disabled {
+  cursor: default;
+  filter: saturate(0.35) brightness(0.68);
+  opacity: 0.72;
+}
+
+.reach-btn-small {
+  min-height: 2.3rem;
+  border-width: 5px 12px;
+  border-image-width: 6px 14px;
+  padding: 0 0.65rem;
+  font-size: var(--fs-s);
+}
+
+/* ================================================================ 3. Medallions, Tabs & Chips */
+.reach-medallion {
+  display: inline-grid;
+  justify-items: center;
+  gap: 0.35rem;
+  font-size: var(--fs-xs);
+  color: var(--reach-tide-100);
+}
+.reach-medallion__ring {
+  display: grid;
+  place-items: center;
+  width: 3.35rem;
+  height: 3.35rem;
+  background: url("../assets/ui/reach/medallion-seastone.webp") center / contain no-repeat;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.70));
+  color: var(--reach-tide-100);
+  font-size: 1.15rem;
+  transition: filter 130ms var(--ease-out), transform 130ms var(--ease-out);
+}
+.reach-medallion:hover .reach-medallion__ring {
+  transform: translateY(-2px);
+  filter: brightness(1.14) drop-shadow(0 0 10px rgba(134, 185, 183, 0.34)) drop-shadow(0 4px 8px rgba(0, 0, 0, 0.72));
+}
+.reach-medallion--active .reach-medallion__ring {
+  background-image: url("../assets/ui/reach/medallion-beacon.webp");
+  color: var(--cream-50);
+  filter: drop-shadow(0 0 12px rgba(217, 93, 57, 0.52)) drop-shadow(0 4px 8px rgba(0, 0, 0, 0.74));
+}
+
+.reach-log-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.3rem;
+  padding: 0.45rem 0.95rem;
+  cursor: pointer;
+  border: 6px solid transparent;
+  border-radius: 0;
+  border-image: var(--reach-frame-seastone-img) / 6px round;
+  background: var(--stone-bg-seastone-deep);
+  color: var(--fjord-ash);
+  font-family: var(--font-display);
+  font-size: var(--fs-s);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow: -3px 4px 12px rgba(0, 0, 0, 0.55);
+  transition: filter 130ms var(--ease-out), color 130ms;
+}
+.reach-log-tab:hover {
+  color: var(--fjord-bone);
+  filter: brightness(1.1);
+}
+.reach-log-tab[aria-selected="true"] {
+  border-image: var(--reach-frame-tideglass-img) / 6px round;
+  background:
+    radial-gradient(circle at 26% 50%, rgba(134, 185, 183, 0.22), transparent 74%),
+    var(--stone-bg-tideglass);
+  color: var(--cream-50);
+  box-shadow: 0 0 18px rgba(134, 185, 183, 0.20);
+}
+.reach-log-tab[aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 18%;
+  bottom: 18%;
+  width: 3px;
+  background: linear-gradient(180deg, var(--reach-beacon-300), var(--reach-beacon-500));
+  box-shadow: 0 0 8px rgba(217, 93, 57, 0.65);
+}
+
+.reach-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.58rem;
+  border: 1px solid var(--reach-tide-rim);
+  border-radius: 2px;
+  background: linear-gradient(180deg, #1d2a30 0%, #11191d 100%);
+  color: var(--reach-tide-100);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.04em;
+  box-shadow:
+    inset 0 1px 0 rgba(212, 236, 234, 0.12),
+    0 2px 5px rgba(0, 0, 0, 0.55);
+}
+
+/* ================================================================ 4. Maritime Gauges & Meters */
+/* Ship Hull Integrity Bar with Caged Storm-Lantern / Lighthouse Finial */
+.reach-hull-bar {
+  position: relative;
+  margin: 0 0 0 0.95rem;
+  overflow: visible;
+  padding: 0.36rem 0.95rem 0.36rem 2.15rem;
+  border: 2px solid #41555c;
+  border-radius: 2px;
+  color: var(--cream-50);
+  font-family: var(--font-ui);
+  font-size: var(--fs-s);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.80),
+    inset 0 -1px 0 rgba(212, 236, 234, 0.14),
+    0 3px 8px rgba(0, 0, 0, 0.60);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(25% - 1px),
+      rgba(8, 12, 14, 0.45) calc(25% - 1px) 25%
+    ),
+    linear-gradient(to right, transparent calc(var(--hull, 1) * 100%), #0c1013 0) no-repeat,
+    linear-gradient(180deg, #3c8182 0%, #245b5f 65%, #163d42 100%);
+}
+.reach-hull-bar[data-low] {
+  border-color: var(--reach-beacon-700);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(25% - 1px),
+      rgba(10, 12, 14, 0.45) calc(25% - 1px) 25%
+    ),
+    linear-gradient(to right, transparent calc(var(--hull, 1) * 100%), #0e1012 0) no-repeat,
+    linear-gradient(180deg, #c9573a 0%, #923724 65%, #692317 100%);
+}
+.reach-hull-bar::before {
+  content: "";
+  position: absolute;
+  left: -1.15rem;
+  top: 50%;
+  width: 2.4rem;
+  height: 4.15rem;
+  transform: translateY(-52%);
+  background: url("../assets/ui/reach/lighthouse-finial.webp") center / contain no-repeat;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.84));
+}
+.reach-hull-bar[data-low]::before {
+  filter: drop-shadow(0 0 11px rgba(242, 177, 116, 0.82)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.86));
+}
+
+/* Carved Sea-Stone Ocean Wake Meter (Calm < 34, Stirred < 70, Close < 100, Breaching 100) */
+.reach-wake-meter {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.35rem;
+  padding: 0.26rem 0.9rem;
+  border: 13px solid transparent;
+  border-width: 13px 22px;
+  border-image: url("../assets/ui/reach/sea-wake-frame.webp") 50 76 52 76 / 13px 22px stretch;
+  background-clip: padding-box;
+  box-shadow:
+    inset 0 3px 7px rgba(0, 0, 0, 0.82),
+    0 4px 12px rgba(0, 0, 0, 0.60);
+  background-image:
+    linear-gradient(to right, transparent calc(var(--wake, 0) * 100%), #0d1216 0),
+    linear-gradient(90deg, #215158 0%, #3d7d80 55%, #b5653d 84%, #d95d39 100%);
+}
+.reach-wake-meter[data-band="calm"] {
+  background-image:
+    linear-gradient(to right, transparent calc(var(--wake, 0) * 100%), #0d1216 0),
+    linear-gradient(180deg, #357075 0%, #1d494f 100%);
+}
+.reach-wake-meter[data-band="stirred"] {
+  background-image:
+    linear-gradient(to right, transparent calc(var(--wake, 0) * 100%), #0d1216 0),
+    linear-gradient(90deg, #27585e 0%, #7d6d46 72%, #b87b48 100%);
+}
+.reach-wake-meter[data-band="close"],
+.reach-wake-meter[data-band="breaching"] {
+  background-image:
+    linear-gradient(to right, transparent calc(var(--wake, 0) * 100%), #0d1216 0),
+    linear-gradient(90deg, #4b312d 0%, #a6462b 62%, #e06b3f 100%);
+}
+.reach-wake-meter__marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.reach-wake-meter__marks i {
+  position: absolute;
+  top: 29%;
+  height: 42%;
+  width: 2px;
+  background: linear-gradient(90deg, rgba(10, 12, 14, 0.90) 50%, rgba(212, 236, 234, 0.40) 50%);
+}
+.reach-wake-meter__marks i:nth-child(1) { left: 34%; }
+.reach-wake-meter__marks i:nth-child(2) { left: 70%; }
+.reach-wake-meter__text {
+  position: relative;
+  z-index: 1;
+  color: var(--cream-50);
+  font-family: var(--font-display);
+  font-size: var(--fs-s);
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.94);
+}
+
+/* Faceted Maritime Pips (Tide / Air / Bells / Drowned) */
+.reach-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.reach-pip {
+  width: 2.35rem;
+  height: 2.35rem;
+  border: 0;
+  border-radius: 50%;
+  background: url("../assets/ui/reach/pip-drowned.webp") center / contain no-repeat;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.68));
+}
+.reach-pip--tide {
+  background-image: url("../assets/ui/reach/pip-tide.webp");
+  filter: drop-shadow(0 0 10px rgba(134, 185, 183, 0.56)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.66));
+}
+.reach-pip--beacon {
+  background-image: url("../assets/ui/reach/pip-beacon.webp");
+  filter: drop-shadow(0 0 12px rgba(217, 93, 57, 0.58)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.66));
+}
+
+/* ================================================================ 5. Dividers & Flourishes */
+.reach-divider-beacon,
+.reach-divider-compass {
+  display: block;
+  width: 100%;
+  border: 0;
+  margin: 0.35rem 0;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.68));
+}
+.reach-divider-beacon {
+  height: 3.5rem;
+  background-image: url("../assets/ui/reach/divider-beacon.webp");
+}
+.reach-divider-compass {
+  height: 3.1rem;
+  background-image: url("../assets/ui/reach/divider-compass.webp");
+}
+
+/* ================================================================ 6. Naval Instruments & Ornaments */
+/* Four Bells watch bar anchored by the cast sea-bronze ship's bell */
+.reach-bell-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.45rem 1.05rem 0.45rem 0.7rem;
+  border: 6px solid transparent;
+  border-radius: 0;
+  border-image: var(--reach-frame-seastone-img) / 6px round;
+  background: var(--stone-bg-seastone-deep);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.68), 0 6px 14px rgba(0, 0, 0, 0.56);
+}
+.reach-bell-strip__bell {
+  width: 2.85rem;
+  height: 3.6rem;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.82));
+  flex: none;
+}
+.reach-bell-strip__body {
+  display: grid;
+  gap: 0.35rem;
+}
+.reach-bell-strip__label {
+  font-family: var(--font-display);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--reach-beacon-300);
+}
+
+/* Mariner's Heading / Wind Compass Dial */
+.reach-compass-dial {
+  position: relative;
+  width: 10.5rem;
+  height: 10.5rem;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.reach-compass-dial__rose {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.78));
+  transition: transform 260ms var(--ease-out);
+}
+.reach-compass-dial__needle {
+  position: absolute;
+  width: 4px;
+  height: 62%;
+  pointer-events: none;
+  transform: rotate(var(--heading, 0deg));
+  transition: transform 260ms var(--ease-out);
+}
+.reach-compass-dial__needle::before,
+.reach-compass-dial__needle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+}
+.reach-compass-dial__needle::before {
+  top: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 44px solid var(--reach-beacon-300);
+  filter: drop-shadow(0 0 6px rgba(242, 177, 116, 0.65));
+}
+.reach-compass-dial__needle::after {
+  bottom: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 38px solid var(--reach-tide-300);
+}
+
+/* Harbour Anchor Seal & Optional Corner Cleat Brackets */
+.reach-harbour-seal {
+  width: 5.5rem;
+  height: 6.2rem;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.78));
+}
+
+.reach-ornate-panel {
+  position: relative;
+}
+.reach-ornate-panel::before,
+.reach-ornate-panel::after {
+  content: "";
+  position: absolute;
+  top: -10px;
+  width: 3.1rem;
+  height: 3.1rem;
+  background: url("../assets/ui/reach/corner-cleat.webp") center / contain no-repeat;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.78));
+}
+.reach-ornate-panel::before { left: -10px; }
+.reach-ornate-panel::after  { right: -10px; transform: scaleX(-1); }
+
