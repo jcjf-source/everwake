@@ -272,10 +272,12 @@ function resolveSea(game,a) {
     s.note='The Leviathan sinks. The chains are gone. +250 silver. Return to Lantern Isle to choose another tide.';
   } else if (key.startsWith('legend-')) {
     const story=LEGENDS[seaMark(w,s,key).sea];
-    if (!s.parts.includes(story.reward)) s.parts.push(story.reward);
-    else s.bank+=100;
+    // The fitting is already aboard when the legend returns next tide.
+    const repeat=s.parts.includes(story.reward);
+    if (repeat) s.bank+=100;
+    else s.parts.push(story.reward);
     s.taken.push(key);
-    s.note=story.end+' '+PARTS[story.reward].name+' in the locker.';
+    s.note=story.end+' '+(repeat?'+100 silver.':PARTS[story.reward].name+' in the locker.');
   } else {
     const m=seaMark(w,s,key);
     const reward=prize(s,5+(m?.sea ?? b.sea ?? s.chains)*2);

@@ -6,6 +6,7 @@ import { createTurnSystem } from '../src/core/game.js';
 import { serializeGame, restoreGame } from '../src/systems/persistence.js';
 import { fleetOrders } from '../src/systems/fleet.js';
 import { meetWanderer } from '../src/ui/island.js';
+import { LEGENDS, legendId } from '../src/data/legends.js';
 import { capacity } from '../src/data/shipyard.js';
 
 const harbour=startAtHarbour('everwake'),snapshot=serializeGame(harbour);
@@ -55,6 +56,25 @@ test('appointing a first mate explains the rules in play',()=>{
   // Tamsin waits on Mossback.
   for(const [bells,words] of [[true,/Repairs restore 4 more hull/],[false,/Damage control restores 4 more hull/]])
     assert.match(meetWanderer({...enter(bells).s,shore:'moss'},{nearby:true}),words);
+});
+
+test('a legend beaten again says that it paid silver',()=>{
+  for(const again of [false,true]) {
+    const {game,s,order}=enter(false),{reward,steps}=LEGENDS[0];
+    if(again) {s.parts.push(reward);s.season=1;}
+    for(const [id] of steps) (id.includes('.')?s.sites:s.taken).push(id);
+    order('cast');
+    const m=game.world.chart.marks.find(m=>m.id===legendId(0));
+    s.at=game.player.position={...m.at};
+    order('mark.'+m.id);
+    Object.assign(s.battle,{hp:1,phase:1,enemy:3,pos:3,weak:3+s.battle.facing});
+    const bank=s.bank;
+    order('spear');
+    assert.equal(s.battle,null);
+    assert.equal(s.bank-bank,again?100:0);
+    assert.match(s.note,again?/\+100 silver/:/in the locker/);
+    assert.equal(s.parts.filter(id=>id===reward).length,1);
+  }
 });
 
 test('a new tide leaves a captain on the station rules until they switch',()=>{
