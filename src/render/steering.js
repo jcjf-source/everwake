@@ -27,8 +27,11 @@ export function waterAim({origin,direction},at) {
 
 // Painted cameras have no depth buffer. Match the angle of the 3D lens
 // and stretch the foreground out to the same long bearing at the horizon.
-export function paintedAim(from,turn,shot,x,y) {
-  const heading=shot===0?0:shot===1?Math.PI*.5-turn+.265:-turn;
+export function lensAngle(turn,shot,focus) {
+  return shot===0?0:shot===3 && focus?focus.yaw:shot===1?Math.PI*.5-turn+.265:-turn;
+}
+export function paintedAim(from,turn,shot,x,y,focus) {
+  const heading=lensAngle(turn,shot,focus);
   const range=Math.min(1.5,Math.max(-.35,(y+.42)*2.55));
   const forward=range*ROSE_RANGE,side=x*(4+Math.max(0,forward)*.63);
   const s=Math.sin(heading),c=Math.cos(heading);

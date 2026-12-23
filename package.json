@@ -29,6 +29,7 @@
     "check:beacons": "node tools/browser/check-beacons.mjs",
     "check:helm": "node tools/browser/check-helm.mjs",
     "check:passage": "node tools/browser/check-passage.mjs",
+    "check:ocean": "node tools/browser/check-living-ocean.mjs",
     "check:hand": "node tools/browser/check-hand.mjs",
     "check:diving": "node tools/browser/check-diving.mjs",
     "check:shipwright": "node tools/browser/check-shipwright.mjs",

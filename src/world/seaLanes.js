@@ -50,13 +50,19 @@ function direction(a,b) {
 
 // One continuous migration around the pillars. The creature can cross
 // locked waters but never surfaces in a harbour or in the great vortex.
-function migration(w,centres,blocked) {
+function migration(w,centres,blocked,tracks) {
   const path=[];
+  // The long passage crosses local hunting grounds. Prefer a separate
+  // channel between crossings so a cutter is rarely under the shadow.
+  const shoals=new Set();
+  for(const t of tracks) for(const h of t.path) {
+    for(const n of hexesInRange(h,3)) shoals.add(hexKey(n));
+  }
   const marks=[[0,1],[1,1],[4,1],[5,1],[3,-1],[2,-1],[2,1]]
     .map(([sea,spin])=>centres.find(e=>e.sea===sea && e.spin===spin)?.at).filter(Boolean);
   if(marks.length<3) return [];
   for(const [i,start] of marks.entries()) {
-    const run=lane(w,start,marks[(i+1)%marks.length],blocked);
+    const run=lane(w,start,marks[(i+1)%marks.length],blocked,shoals);
     if(!run) return [];
     path.push(...run.slice(0,-1));
   }
@@ -119,7 +125,7 @@ export function chartLanes(w,marks) {
     const v=flow.get(hexKey(a.at));
     return a.eye || !v.eye && a.u*v.u+a.v*v.v>.85;
   });
-  return {centres,flow,tracks,arrows:visible,ports,migration:migration(w,centres,blocked)};
+  return {centres,flow,tracks,arrows:visible,ports,migration:migration(w,centres,blocked,tracks)};
 }
 
 // The first voyage teaches the helm before an outpost opens deep sailing.

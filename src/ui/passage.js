@@ -6,7 +6,7 @@ import { hexEquals } from '../world/hex.js';
 import { shipHere, canDock, fleetOrders, contacts } from '../systems/fleet.js';
 import { helmRose } from '../render/helmRose.js';
 import { passageView } from '../render/passageView.js';
-import { dangerText, courseLabel, flowText, seaWatch } from './seaOutlook.js';
+import { dangerText, courseLabel, flowText, seaWatch, watchPoint } from './seaOutlook.js';
 
 export function passageText(game,course,left) {
   const s=game.ship;
@@ -68,7 +68,7 @@ export function createPassage(options) {
     </div>
     <button type="button" data-restore aria-label="Show controls" hidden></button>
     <section>
-      <nav aria-label="Camera">${['Horizon','Astern','Broadside'].map((label,i)=>
+      <nav aria-label="Camera">${['Horizon','Astern','Broadside','Watch'].map((label,i)=>
         '<button type="button" data-angle="'+i+'">'+label+'</button>').join('')}</nav>
       <div class="passage-report"><strong data-left></strong><span data-outlook role="status"></span></div>
       <div class="passage-orders">
@@ -121,7 +121,13 @@ export function createPassage(options) {
     get('hail').hidden=!signal && !stop;
     if(signal) get('hail').textContent='Hail · '+signal.name;
     else if(stop) get('hail').textContent='Sail & hail · Light in '+stop.miles+' nm';
-    const {chase,wash}=seaWatch(g.world,s);
+    const watch=seaWatch(g.world,s);
+    const {chase,wash}=watch;
+    const subject=watchPoint(g.world,s,course,course?course.path.length-left:0,watch);
+    shots[3].hidden=!subject;
+    if(subject) shots[3].title=shots[3].ariaLabel='Watch '+subject.name;
+    view?.focus(subject);
+    if(!subject && angle===3) point(0);
     const hunt=get('intercept');
     hunt.hidden=!chase || chase.near || !!course?.roaming || !!signal || !!stop;
     if(!hunt.hidden) {

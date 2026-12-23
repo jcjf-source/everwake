@@ -67,7 +67,7 @@ export function inSight(w,s) {
 export function leviathan(w,s,mile=s.miles) {
   if(!s.chains || s.finished) return null;
   const path=w.chart.lanes.migration;
-  return path.length?pose(path,mile+Math.floor(path.length/4)+s.season*71):null;
+  return path.length?pose(path,mile+Math.floor(path.length*.3)+s.season*71):null;
 }
 
 export function inWash(w,s,h,mile) {

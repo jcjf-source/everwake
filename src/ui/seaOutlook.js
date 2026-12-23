@@ -1,6 +1,7 @@
 import { hexDistance, hexNeighbor } from '../world/hex.js';
 import { inSight, leviathan } from '../world/seaLife.js';
 import { FOES } from '../systems/naval.js';
+import { currentAt } from '../world/seaLanes.js';
 import { escapeCourse, saferCourse } from '../world/seaChart.js';
 import { routeSummary, ahead, speedFactor } from '../world/seaHazards.js';
 import { knots } from '../data/shipyard.js';
@@ -22,7 +23,7 @@ export function courseWater(w,s,to,path,forecast) {
     const bypass=to.skirt?null:saferCourse(w,s,direct);
     if(bypass) {
       const delta=bypass.length-path.length;
-      water.other={label:'Bypass',cost:(delta>0?'+':'')+delta+' nm',to:{...direct,skirt:true},path:bypass};
+      water.other={label:'Bypass',cost:delta?(delta>0?'+':'')+delta+' nm':'Same distance',to:{...direct,skirt:true},path:bypass};
     } else {
       const escape=escapeCourse(w,s,direct);
       if(escape) water.other={label:'Break away',cost:escape.length-1+' nm',to:escape.at(-1),path:escape,returnTo:direct};
@@ -36,7 +37,9 @@ export function dangerText(route,done=0) {
   if(!hit) return '';
   const n=hit.in-done;
   const loss=route.foundered && route.stopIn===hit.in?'Will sink':'−'+hit.harm+' hull';
-  return hit.name+' · '+loss+' '+(n===1?'next mile':'in '+n+' nm');
+  const total=route.water.hazards.reduce((v,h)=>v+(h.in>done?h.harm:0),0);
+  const later=total>hit.harm?(route.foundered?' · Lethal route':' · −'+total+' total'):'';
+  return hit.name+' · '+loss+' '+(n===1?'next mile':'in '+n+' nm')+later;
 }
 
 export function courseLabel(route) {
@@ -68,4 +71,22 @@ export function seaWatch(w,s) {
   const wash=shadow && range(shadow)<=36
     ?'Leviathan · '+bearing(shadow)+' · '+(s.quiet?'Wake avoided':'Run quiet to slip past'):'';
   return {chase,wash};
+}
+
+export function watchPoint(w,s,course,done,watch=seaWatch(w,s)) {
+  const hit=course?.water?.hazards.find(h=>h.in>done);
+  if(hit && hit.in-done<=12) {
+    const eye=currentAt(w,s,hit.at)?.eye;
+    if(hit.kind==='pool' && eye) return {at:eye.at,name:eye.name,high:true};
+    if(hit.kind==='wash') return {at:leviathan(w,s).at,name:'Leviathan'};
+    return {at:hit.at,name:'Lightning'};
+  }
+  if(watch.chase) {
+    const {at,cutter}=watch.chase.target;
+    const middle={q:(at.q+cutter.at.q)/2,r:(at.r+cutter.at.r)/2};
+    return {at:middle,name:watch.chase.name};
+  }
+  if(watch.wash) return {at:leviathan(w,s).at,name:'Leviathan'};
+  const eye=currentAt(w,s,s.at)?.eye;
+  return eye?{at:eye.at,name:eye.name,high:true}:null;
 }

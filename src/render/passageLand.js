@@ -9,6 +9,7 @@ import { sightings } from './seaSights.js';
 import { MILE } from './keelMotion.js';
 import { beacons } from '../world/seaWeather.js';
 import { signalOnCoast } from './beaconArt.js';
+import { approach, crossfire } from './passageChase.js';
 
 const far=31;
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -56,6 +57,7 @@ function coast(p,s,rock,glow) {
  * behind the chase camera before a headland can hide the player's ship. */
 export function passageLand(scene,glow,current,swell) {
   const islands=new Map(),marks=new Map();
+  const battle=crossfire(scene,glow);
   const rock=new T.DodecahedronGeometry(1,0);
   const visitor=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   const fire=new T.SpriteMaterial({map:glow,color:0xffa335,blending:T.AdditiveBlending,
@@ -94,6 +96,7 @@ export function passageLand(scene,glow,current,swell) {
       }
       const mark=marks.get(m.id);
       mark.active=true;
+      mark.last=mark.data;
       mark.data=m;
     }
   }
@@ -113,18 +116,24 @@ export function passageLand(scene,glow,current,swell) {
         land.position.set(x+a*span,SEA-185*(1-seen),z+b*span);
       }
     }
-    for(const {model,flame,data:m,active} of marks.values()) {
-      const a=m.x/Math.sqrt(3)-u,b=m.z/Math.sqrt(3)-v;
+    const slide=1-approach(current().ship,at);
+    for(const {model,flame,data:m,active,last} of marks.values()) {
+      const move=(m.roaming && last)?slide:0;
+      const a=(m.x+((last?.x??m.x)-m.x)*move)/Math.sqrt(3)-u;
+      const b=(m.z+((last?.z??m.z)-m.z)*move)/Math.sqrt(3)-v;
       const distance=Math.hypot(a,b);
       model.visible=active && distance>.3 && a*dx+b*dz>-.53;
       if(!model.visible) continue;
       const span=MILE+89/Math.max(.26,distance);
       const lift=swell.height(at.X+a*span,at.Z+b*span,time);
-      model.position.set(x+a*span,SEA+lift-.49,z+b*span);
+      const cutter=m.type==='cutter';
+      const breach=m.roaming && !cutter?6*Math.sin(time*1.3+a*.12)-3:0;
+      model.position.set(x+a*span,SEA+lift-.49+breach,z+b*span);
       model.rotation.set(.052*Math.cos(time*.6),m.turn,.125*Math.sin(time*.7+a),'YXZ');
-      model.scale.setScalar((flame?28:m.kind?24:12)*m.scale);
+      model.scale.setScalar((flame?28:cutter?36:m.roaming?32:m.kind?24:12)*m.scale);
       if(flame) flame.scale.setScalar(2.8+.32*Math.sin(time*3)+.16*Math.sin(time*7));
     }
+    battle(marks,time);
   }
   // Islands sit on a padded radius. A hit on the rock or tower orders its
   // real berth, never the empty water several miles beyond. Omit glow

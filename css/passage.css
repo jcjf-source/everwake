@@ -38,6 +38,14 @@
   background:linear-gradient(transparent,#070512d9 50%,#080813fa);
 }
 #reach-passage :is(nav,.passage-orders) { display:flex; gap:.36rem; }
+#reach-passage nav [hidden] { display:none; }
+#reach-passage nav [data-angle="3"] { color:#9de3d8; border-color:#689896; }
+@media(max-width:1050px) {
+  #reach-passage nav:has([data-angle="3"]:not([hidden])) button[type] { padding-inline:.47em; }
+}
+@media(max-width:380px) {
+  #reach-passage nav:has([data-angle="3"]:not([hidden])) { font-size:.92em; gap:.21rem; }
+}
 #reach-passage .passage-report {
   display:grid;
   justify-items:center;

@@ -8,6 +8,10 @@ import { chartLight } from './beaconArt.js';
 import { depthWash } from './coastArt.js';
 import { drawEye } from './seaSkyline.js';
 import { drawCourse } from './seaCourse.js';
+import { oceanWeather } from './oceanWeather.js';
+import { drawWater, drawRisks } from './oceanMarks.js';
+import { inSight } from '../world/seaLife.js';
+import { thunderAt, routeSummary } from '../world/seaHazards.js';
 
 const fills = { tidal:'#935054',coastal:'#713141',kelp:'#295055',reef:'#f38c69',open:'#481f32',deep:'#29182d',abyss:'#140e20',
   sand:'#daa278',forest:'#3b6358',grassland:'#7d8663',hills:'#876954',rocky:'#715f68' };
@@ -91,7 +95,8 @@ export function sailingChart(canvas, game, choose) {
         const storm=!reef && squallAt(w,h,s.miles,s);
         const key=reef?'coastal':tile.sea;
         const known=!low && size>=6 && game.memory.isKnown(h);
-        water.add(p,(storm && stormFills[key]) || (known && sounded[key]) || fills[key]);
+        water.add(p,storm && thunderAt(w,s,h,s.miles)?'#412951':
+          (storm && stormFills[key]) || (known && sounded[key]) || fills[key]);
         if (reef) reefs.push(p);
         if (storm && !low && (h.q+2*h.r)%6===0) rain.push(p);
         continue;
@@ -111,6 +116,18 @@ export function sailingChart(canvas, game, choose) {
     for (const p of rain) for(const dx of [-2,2])
       line({x:p.x+dx,y:p.y-3},{x:p.x+dx-2,y:p.y+3},'#b3c0ee75',1);
     points=[];
+    const weather=oceanWeather(game);
+    drawWater(c,xy,weather,s,size,0,visible,true);
+    for(const eye of weather?.pools??[]) {
+      const p=xy(eye.at);
+      if(!visible(p)) continue;
+      if(size>7) label(eye.name,p.x,p.y+size*2.8,'#9fe4cd',11);
+      points.push({...p,at:eye.at,range:Math.min(12,size)});
+    }
+    if(weather?.shadow && !low) {
+      const p=xy(weather.shadow.at);
+      if(visible(p)) label('Leviathan',p.x,p.y-size*3,'#ffac92',12);
+    }
     const lights=beacons(w,s);
     for(const lamp of lights) chartLight(c,xy(lamp.at),size);
     const centreEye=xy({q:0,r:0});
@@ -124,6 +141,16 @@ export function sailingChart(canvas, game, choose) {
       drawCourse(c,course.slice(0,leg.length+1),gold,2.75,[]);
       const last=leg.at(-1);
       circle(xy(last.at),7,last.contact||last.chase?'#b84228':'#12352e',gold);
+      drawRisks(c,xy,routeSummary(leg).hazards);
+    }
+    if(!s.shore) for(const m of inSight(w,s)) {
+      const p=xy(m.at),target=xy(m.cutter.at);
+      if(!visible(p) && !visible(target)) continue;
+      line(p,target,m.rescue?'#ff8768':'#cfac87',1.5);
+      circle(p,10,'#58182b','#ff8a79');label('×',p.x,p.y,'#ffe1b7',15);
+      circle(target,8,'#162d37',gold);label(m.rescue?'!':'·',target.x,target.y,gold);
+      if(!low) label(m.cutter.name,target.x,target.y-17,gold,12);
+      points.push({...p,at:m.at,range:14},{...target,at:m.cutter.at,range:14});
     }
     for (const m of availableMarks(w,s)) {
       const p=xy(m.at);

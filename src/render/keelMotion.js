@@ -29,7 +29,7 @@ export function underKeel(boat,time,length,beam,swell) {
  * that two short tacks do not throw the camera back and forth. */
 export function createChase() {
   let last=null,angle,rise,distance,pitch,base;
-  return function chase(at,turn,shot,aspect,time,size,motion) {
+  return function chase(at,turn,shot,aspect,time,size,motion,focus) {
     const {x,z,level}=at;
     const first=last===null || !motion;
     const step=first?0:limit(time-last,0,.33);
@@ -39,12 +39,14 @@ export function createChase() {
     // Keep the solar rim on the left and the third pillar on the right.
     // Move closer to the ship on narrow screens as the glass widens.
     const narrow=ease(limit((1.24-aspect)/.79,0,1));
-    const far=(horizon?153-50*narrow:astern?112:88)*size;
-    const tall=(horizon?33+4*narrow:astern?39:15)*size;
+    const watching=shot===3 && focus;
+    const high=watching && focus.high;
+    const far=(horizon?153-50*narrow:watching?132:astern?112:88)*size;
+    const tall=(horizon?33+4*narrow:watching?(high?118:64):astern?39:15)*size;
     const left=Math.min(-.56,Math.atan2(-1300-x,2370+z+far));
     const right=Math.atan2(1180-x,1500+z+far);
-    const yaw=horizon?(left+right)*.5:astern?Math.PI*.5-turn+.265:-turn;
-    const aim=horizon?.037:astern?-.147:.123;
+    const yaw=horizon?(left+right)*.5:watching?focus.yaw:astern?Math.PI*.5-turn+.265:-turn;
+    const aim=horizon?.037:watching?(high?-.5:-.24):astern?-.147:.123;
     if(first) {
       angle=yaw;
       distance=far;

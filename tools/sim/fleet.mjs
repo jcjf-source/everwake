@@ -267,7 +267,7 @@ function oceanStart() {
   const eye=w.chart.lanes.centres.find(e=>e.sea===0 && e.spin===1).at;
   const off=(q,r)=>({q:eye.q+q,r:eye.r+r});
   if(!sail(off(-5,0))) throw Error('The skiff did not reach the playtest crossing.');
-  const p=plan(game,off(12,-8)),hunt=plotIntercept(game,'roam-0');
+  const p=plan(game,mooring(w,'bell')),hunt=plotIntercept(game,'roam-0');
   if(p?.water.hazards[0]?.kind!=='pool' || !p.water.hazards.some(h=>h.kind==='wash') ||
      p.water.other?.label!=='Bypass' || !hunt?.roaming?.rescue || hunt.water.harm)
     throw Error('The playtest needs a bypass and a reachable rescue.');
