@@ -1,3 +1,4 @@
+import { restCanvas } from './freeCanvas.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { createStorm } from './reachStorm.js';
 import { buildAnchors } from './reachAnchors.js';
@@ -238,6 +239,7 @@ export function createStairView(canvas, quality) {
       if (obj.isInstancedMesh) obj.dispose();
     });
     renderer.dispose();
+    restCanvas(canvas);
   }
   return { draw, dispose };
 }

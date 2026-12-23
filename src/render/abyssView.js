@@ -1,5 +1,6 @@
 /** The four bearings in the captain's glass. Positions are metres above
  * sea level. Angles are horizontal offset and pitch on a unit plane. */
+import { dropCanvas } from './freeCanvas.js';
 import * as T from '../vendor/three.module.min.js';
 import { createRng } from '../core/rng.js';
 import { createReachSky, SEA, LIGHTHOUSE } from './reachSky.js';
@@ -179,6 +180,7 @@ export function createAbyssView(canvas,quality,ship,motion,passage=null,sever=fa
   if(!view) {
     // A canvas that has owned a WebGL context cannot also provide 2D.
     if(gl) {
+      dropCanvas(canvas);
       const fresh=canvas.cloneNode(false);
       canvas.replaceWith(fresh);
       canvas=fresh;
@@ -217,6 +219,9 @@ export function createAbyssView(canvas,quality,ship,motion,passage=null,sever=fa
       cancelAnimationFrame(frame);
       resize.disconnect();
       view.dispose();
+      // Leave a fresh canvas for the next look: two of these are kept on the page, and each would hold a context between.
+      dropCanvas(canvas);
+      canvas.replaceWith(canvas.cloneNode(false));
     },
   };
 }
