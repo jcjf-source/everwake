@@ -5,6 +5,7 @@ import { voyage } from '../tools/sim/seaFuzz.mjs';
 import { createTurnSystem } from '../src/core/game.js';
 import { serializeGame, restoreGame } from '../src/systems/persistence.js';
 import { fleetOrders } from '../src/systems/fleet.js';
+import { meetWanderer } from '../src/ui/island.js';
 import { capacity } from '../src/data/shipyard.js';
 
 const harbour=startAtHarbour('everwake'),snapshot=serializeGame(harbour);
@@ -51,6 +52,9 @@ test('appointing a first mate explains the rules in play',()=>{
     order('mate.edda');
     assert.match(s.note,words);
   }
+  // Tamsin waits on Mossback.
+  for(const [bells,words] of [[true,/Repairs restore 4 more hull/],[false,/Damage control restores 4 more hull/]])
+    assert.match(meetWanderer({...enter(bells).s,shore:'moss'},{nearby:true}),words);
 });
 
 test('a new tide leaves a captain on the station rules until they switch',()=>{
