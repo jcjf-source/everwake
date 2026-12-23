@@ -51,8 +51,8 @@ button:focus-visible, input:focus-visible { outline-color: #b9fff4; }
 .primary:not(:disabled):hover { filter: brightness(1.18); }
 .primary:disabled { opacity: 0.72; filter: saturate(0.4) brightness(0.72); color: #e6d3c4; }
 
-:is(#deckTools button, .movie-row button, #feet button:not(.primary), .end button:not(.primary), .options button,
-  .salvage button, .prizeMode button, .pile-tabs button, .modes button, .libraryFoot button:not(.primary),
+:is(#deckTools button, .movie-row button, #feet button:where(:not(.primary)), .end button:where(:not(.primary)), .options button,
+  .salvage button, .prizeMode button, .pile-tabs button, .modes button, .libraryFoot button:where(:not(.primary)),
   .loadBuild button, .pages button, .roles-mast button, .compare-head button, .supplies footer button,
   .supplyHead button, #leadChoice button, #equipCard, #crossings button) {
   border-style: solid;
@@ -62,11 +62,12 @@ button:focus-visible, input:focus-visible { outline-color: #b9fff4; }
   border-image: var(--kr-hull) / 7px 13px stretch;
   background: transparent;
   color: var(--paper);
+  min-height: 38px;
   padding: 0.2rem 0.3rem;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
-:is(#deckTools button, .movie-row button, #feet button:not(.primary), .end button:not(.primary), .options button,
-  .salvage button, .prizeMode button, .pile-tabs button, .modes button, .libraryFoot button:not(.primary),
+:is(#deckTools button, .movie-row button, #feet button:where(:not(.primary)), .end button:where(:not(.primary)), .options button,
+  .salvage button, .prizeMode button, .pile-tabs button, .modes button, .libraryFoot button:where(:not(.primary)),
   .loadBuild button, .pages button, .roles-mast button, .compare-head button, .supplies footer button,
   .supplyHead button, #leadChoice button, #equipCard, #crossings button):is(:hover, :active):not(:disabled) {
   background: transparent;
@@ -456,7 +457,30 @@ dialog::backdrop { background: rgba(6, 11, 13, 0.8); backdrop-filter: none; }
 #baseList span { color: var(--mist); }
 #cardGrid button[aria-pressed="true"] { background: rgba(134, 185, 183, 0.2); border-color: var(--reach-tide-300); }
 #cardGrid button:hover { border-color: var(--reach-tide-300); }
-#openLog, .yard #feet #extras, #library #trialBuild { color: var(--reach-tide-100); }
+#library :is(#openLog, #tuneHull, #tuneRole, #roleTuning, #backToShip, #pinBuild, #trialBuild) {
+  min-height: 38px;
+  border: 5px solid transparent;
+  border-width: 5px 11px;
+  border-radius: 0;
+  border-image: var(--kr-hull) / 7px 12px stretch;
+  background: transparent;
+  color: var(--paper);
+  padding: 0 0.3rem;
+}
+#library :is(#openLog, #tuneHull, #tuneRole, #roleTuning, #backToShip, #pinBuild, #trialBuild):hover { border-color: transparent; background: transparent; filter: brightness(1.2); }
+#library #tuneHull { color: #ffd9ae; }
+.logColumns button { border: 1px solid #40545a; border-radius: 2px; background: rgba(6, 11, 13, 0.5); }
+.logColumns button.learned { border-color: var(--reach-tide-rim); background: rgba(134, 185, 183, 0.14); }
+.logColumns button:hover { border-color: var(--reach-tide-300); background: rgba(134, 185, 183, 0.2); }
+#library .tune-options button {
+  border: 8px solid transparent;
+  border-radius: 0;
+  border-image: var(--kr-stone) / 8px round;
+  background: var(--stone-bg-seastone-deep);
+  padding: 0.6rem;
+}
+#library .tune-options button:enabled:hover { border-color: transparent; filter: brightness(1.14); }
+#library .tune-options button[aria-pressed="true"] { border-color: transparent; border-image: var(--kr-glass) / 8px round; background: var(--stone-bg-tideglass); }
 
 /* Tabs of the bench: tide-glass where you are, bare stone elsewhere. */
 .benchTabs button { min-height: 40px; border: 1px solid transparent; border-radius: 0; background: transparent; color: var(--pale); }
@@ -520,3 +544,10 @@ dialog::backdrop { background: rgba(6, 11, 13, 0.8); backdrop-filter: none; }
   .ending::before { height: 1.7rem; margin: 0; }
   .meter { height: 10px; margin: 2px 0; }
 }
+@media (max-height: 535px) {
+  dialog, dialog.gallery, dialog.yard, #dialog.yard, #library, #logbook { border-width: 8px; border-image-width: 8px; }
+  .dialog-top > button { width: 38px; height: 38px; }
+  .dialog-top, #feet { padding-block: 0.4rem; }
+}
+/* The bench's tabs were laid over its log link on a phone held sideways. */
+@media (max-height: 460px) and (min-width: 565px) { .benchTabs { position: static; transform: none; } }
