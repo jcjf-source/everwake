@@ -62,29 +62,33 @@ function losing(current) {
   return [`This erases ${current.seed}: ${describeProgress(current)}, and expedition ${current.expedition}.`];
 }
 
+const heldKind = (outdated) => (outdated ? 'old' : 'damaged');
+const keptLine = (outdated) => `The ${heldKind(outdated)} save is kept as a backup in this browser, not deleted.`;
+
 /**
  * The confirmation before a new world replaces the current one:
  * `{ title, lines, confirm, cancel }`. With `damaged`, the current save is
- * the damaged one (kept as a backup) rather than a playable world.
+ * the damaged one (kept as a backup) rather than a playable world; with
+ * `outdated` as well, one from too old a version, and called that.
  */
-export function confirmReplace({ current, damaged = false, seed }) {
+export function confirmReplace({ current, damaged = false, outdated = false, seed }) {
   return {
-    title: 'Replace this world?',
+    title: damaged ? 'Begin a new world?' : 'Replace this world?',
     lines: damaged
-      ? [`A new world, “${seed}”, will begin.`, 'The damaged save is kept as a backup in this browser, not deleted.']
+      ? [`A new world, “${seed}”, will begin.`, keptLine(outdated)]
       : [`A new world, “${seed}”, will begin.`, ...losing(current), 'This cannot be undone. Export your save first to keep a copy.'],
-    confirm: 'Replace world',
+    confirm: damaged ? 'Begin' : 'Replace world',
     cancel: damaged ? 'Cancel' : 'Keep my world',
   };
 }
 
 /** The confirmation before an imported save replaces the current world. */
-export function confirmImport({ current, damaged = false, incoming }) {
+export function confirmImport({ current, damaged = false, outdated = false, incoming }) {
   return {
     title: 'Load this save?',
     lines: [
       `The file holds ${describeSummary(incoming)}: ${describeProgress(incoming)}.`,
-      ...(damaged ? ['The damaged save is kept as a backup in this browser, not deleted.'] : [...losing(current), 'This cannot be undone. Export your save first to keep a copy.']),
+      ...(damaged ? [keptLine(outdated)] : [...losing(current), 'This cannot be undone. Export your save first to keep a copy.']),
     ],
     confirm: 'Load save',
     cancel: damaged ? 'Cancel' : 'Keep my world',
@@ -92,11 +96,11 @@ export function confirmImport({ current, damaged = false, incoming }) {
 }
 
 /** When keeping a backup of the damaged save failed: replace it anyway? */
-export function confirmNoBackup(error) {
+export function confirmNoBackup(error, outdated = false) {
   return {
     title: 'No room for a backup',
     lines: [
-      `The damaged save could not be kept as a backup (${error}).`,
+      `The ${heldKind(outdated)} save could not be kept as a backup (${error}).`,
       'Download it first if you want a copy. Replacing it now loses it for good.',
     ],
     confirm: 'Replace without a backup',
@@ -112,6 +116,34 @@ export const describeImportError = (error) => `That file could not be loaded: ${
 
 /** The damaged-save screen's reason line. */
 export const recoveryReason = (error) => `The save in this browser could not be loaded: ${error}.`;
+
+/**
+ * All the recovery screen says of the save it holds: `{ title, reason, note, download, retry }`. One from too old a
+ * version is not broken, and trying it again can't help, so it is not offered (`retry` false).
+ * @param {{ error: string, outdated?: boolean }} held
+ */
+export function recoveryText({ error, outdated = false }) {
+  if (outdated) {
+    return {
+      title: 'This save is from an older Everwake',
+      reason: 'The wilds have changed too much since it was made for it to be carried on.',
+      note: 'Nothing has been deleted. Start a new world to play: the old save is kept as a backup in this browser, and you can download a copy.',
+      download: 'Download old save',
+      retry: false,
+    };
+  }
+  return {
+    title: 'Your save could not be loaded',
+    reason: recoveryReason(error),
+    note: 'Nothing has been deleted. Start a new world to play: the damaged save is kept as a backup in this browser. You can also download it, try loading it again, or import another save.',
+    download: 'Download damaged save',
+    retry: true,
+  };
+}
+
+/** The held save as a file, and what is said once it is downloaded. */
+export const heldFileName = (outdated) => `everwake-${heldKind(outdated)}-save.json`;
+export const heldDownloaded = (outdated) => `${outdated ? 'Old' : 'Damaged'} save downloaded as ${heldFileName(outdated)}.`;
 
 /** After a new world or an import replaced the damaged save. */
 export const BACKUP_KEPT = 'The damaged save was kept as a backup in this browser.';

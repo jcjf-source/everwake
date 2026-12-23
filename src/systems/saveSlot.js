@@ -52,7 +52,7 @@ export function openStorage(get = () => globalThis.localStorage) {
  * it was is first kept under CARRIED_KEY (if storage takes it), as the next save will replace it.
  * @returns {{ status: 'empty' }
  *   | { status: 'ok', game: object, savedAt: string | null, bytes: number, carried?: object }
- *   | { status: 'damaged', error: string, raw: string }
+ *   | { status: 'damaged', error: string, raw: string, outdated?: true }
  *   | { status: 'unavailable', error: string }}
  */
 export function readSave(storage, opts) {
@@ -64,7 +64,7 @@ export function readSave(storage, opts) {
   }
   if (raw === null || raw === undefined) return { status: 'empty' };
   const r = parseSave(raw, opts);
-  if (!r.ok) return { status: 'damaged', error: r.error, raw };
+  if (!r.ok) return { status: 'damaged', error: r.error, raw, ...(r.outdated ? { outdated: true } : {}) };
   if (r.carried) {
     try { storage.setItem(CARRIED_KEY, raw); } catch { /* (the carried game still loads; only the old text is not kept) */ }
   }

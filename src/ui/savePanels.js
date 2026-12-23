@@ -78,7 +78,8 @@ export function createConfirmPanel(el, handlers) {
  * Escape close a dialog opened without a gesture even when `cancel` is prevented, so it is opened again.
  * @param {{ dialog: HTMLDialogElement, scene: SVGElement, link: HTMLElement, message: HTMLElement, cont: HTMLButtonElement,
  *   world: HTMLElement, newWorld: HTMLButtonElement, importSave: HTMLButtonElement }} el
- * @param {{ onContinue: () => void, onNewWorld: () => void, onImport: (show: (text: string) => void) => void }} handlers
+ * @param {{ onContinue: () => void, onNewWorld: () => void, onImport: (show: (text: string) => void) => void, onReopened?: () => void }} handlers
+ *   `onReopened`: it was closed from outside and is up again, over anything that was in front of it.
  */
 export function createStartPanel(el, handlers) {
   const show = (text) => { el.message.textContent = text; };
@@ -95,7 +96,11 @@ export function createStartPanel(el, handlers) {
     leave();
     handlers.onContinue();
   });
-  el.dialog.addEventListener('close', () => { if (up) el.dialog.showModal(); });
+  el.dialog.addEventListener('close', () => {
+    if (!up || el.dialog.open) return;
+    el.dialog.showModal();
+    handlers.onReopened?.();
+  });
   el.newWorld.addEventListener('click', () => handlers.onNewWorld());
   el.importSave.addEventListener('click', () => handlers.onImport(show));
   // Gone: the painting's lights stop once it has faded.
@@ -135,7 +140,7 @@ export function createStartPanel(el, handlers) {
 }
 
 /**
- * @param {{ dialog: HTMLDialogElement, reason: HTMLElement, message: HTMLElement,
+ * @param {{ dialog: HTMLDialogElement, title: HTMLElement, reason: HTMLElement, note: HTMLElement, message: HTMLElement,
  *   download: HTMLButtonElement, retry: HTMLButtonElement, importSave: HTMLButtonElement, newWorld: HTMLButtonElement }} el
  * @param {{ onDownload: () => string, onRetry: () => void, onImport: (show: (text: string) => void) => void, onNewWorld: () => void }} handlers
  */
@@ -145,21 +150,35 @@ export function createRecoveryPanel(el, handlers) {
   el.dialog.addEventListener('cancel', (e) => e.preventDefault());
   // Chrome lets Escape close a dialog opened without a user gesture (as this
   // one is, on page load) even though `cancel` is prevented: reopen it.
-  el.dialog.addEventListener('close', () => { if (holding) el.dialog.showModal(); });
+  el.dialog.addEventListener('close', () => { if (holding) openModal(el.dialog); });
   el.download.addEventListener('click', () => show(handlers.onDownload()));
   el.retry.addEventListener('click', () => handlers.onRetry());
   el.importSave.addEventListener('click', () => handlers.onImport(show));
   el.newWorld.addEventListener('click', () => handlers.onNewWorld());
   return {
-    /** @param {string} reason */
-    show(reason) {
-      el.reason.textContent = reason;
+    /** @param {{ title: string, reason: string, note: string, download: string, retry: boolean }} text ui/saveText.js recoveryText */
+    show(text) {
+      el.title.textContent = text.title;
+      el.reason.textContent = text.reason;
+      el.note.textContent = text.note;
+      el.download.textContent = text.download;
+      el.retry.hidden = !text.retry;
       el.message.textContent = '';
       holding = true;
       openModal(el.dialog);
       el.newWorld.focus(); // the way on: a new world (the damaged save is kept as a backup)
     },
     showMessage: show,
+    /**
+     * In front again, if it is up. Android's Back (as Escape) can close this and the menu under it in one press; each
+     * opens itself again, and the menu, last, would lie over this with nothing on it to press.
+     */
+    raise() {
+      if (!holding) return;
+      closeModal(el.dialog);
+      openModal(el.dialog);
+      el.newWorld.focus();
+    },
     close() { holding = false; closeModal(el.dialog); },
     get open() { return el.dialog.open; },
   };

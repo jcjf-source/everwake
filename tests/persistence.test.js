@@ -513,6 +513,23 @@ test('save slot: a damaged save is reported with its reason and left exactly as 
   assert.equal(readSave(st2, opts).status, 'damaged');
 });
 
+test('save slot: a save from too old a version is told from a broken one', () => {
+  const read = (save) => readSave(memoryStorage({ [SAVE_KEY]: JSON.stringify(save) }), opts);
+  const old = read({ format: SAVE_FORMAT, version: CARRY_FROM - 1 });
+  assert.equal(old.status, 'damaged');
+  assert.equal(old.outdated, true);
+  // One old enough to carry over that won't go is old too; a broken one of this version, or a newer one, is not.
+  assert.equal(read({ format: SAVE_FORMAT, version: CARRY_FROM }).outdated, true);
+  assert.equal(read({ format: SAVE_FORMAT, version: SAVE_VERSION }).outdated, undefined);
+  assert.equal(read({ format: SAVE_FORMAT, version: SAVE_VERSION + 1 }).outdated, undefined);
+
+  const text = S.recoveryText(old);
+  assert.equal(text.retry, false);
+  assert.doesNotMatch(Object.values(text).join(' '), /damaged|save format/);
+  assert.equal(S.recoveryText({ error: 'x' }).retry, true);
+  assert.match(S.confirmReplace({ current: null, damaged: true, outdated: true, seed: 'a' }).lines.join(' '), /old save is kept/);
+});
+
 test('save slot: storage that refuses is reported, never thrown', () => {
   const blocked = { getItem() { throw new Error('SecurityError'); }, setItem() { throw new Error('SecurityError'); } };
   assert.equal(readSave(blocked, opts).status, 'unavailable');
