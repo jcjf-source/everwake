@@ -1,9 +1,8 @@
 # Everwake — Naval Combat Ideas (The Drowned Reach)
 
-The original design notes below predate the [fleet campaign](PLAYTEST.md). The [sailing duel mockups](../../tools/browser/mockups/sea-duel/README.md) explore three ways for ships to circle each other in a separate encounter.
+These are the early proposals from `expansion-1`. The [sailing duels](../../tools/browser/mockups/sea-duel/README.md) tried three ways to circle an opponent. The [private campaign](PLAYTEST.md#what-to-try-in-combat) now uses Four Bells. Players spend crew on cards that steer, fire and repair during a 3D pass. On land they still use the expedition deck and [weapon](../COMBAT_OVERHAUL.md).
 
-**Branch:** `expansion-1`  
-**Context:** Land combat remains cards + weapon (the Lantern Bar; see [COMBAT_OVERHAUL.md](../COMBAT_OVERHAUL.md)). This document explores distinct designs for **naval combat** in Zone 2 ([DROWNED_REACH.md](DROWNED_REACH.md)).
+See the [combat checklist](ROADMAP.md#2-combat-depth) for what is built and what remains open. The votes and recommendations below describe the original design exercise.
 
 ---
 

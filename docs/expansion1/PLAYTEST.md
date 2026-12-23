@@ -1,6 +1,6 @@
 # Sailing the Drowned Reach
 
-This guide covers the private Drowned Reach campaign. The public game still stops at the overlook. The [design draft](DROWNED_REACH.md) describes other ideas and the original short skiff trial.
+Use this guide to play the private campaign and reproduce the checks on `feat/reach-first-voyage`. The public game still stops at the overlook. See the [expansion checklist](ROADMAP.md) for branch differences and open work, or the [original design](DROWNED_REACH.md) for the short skiff trial and earlier proposals.
 
 ## Start here
 
@@ -24,9 +24,22 @@ For a shorter test, return to the skiff after the first land battle. Choose **Ca
 
 **The missing keepers** follows the six lamps of the Shattered Coast. Secure any four outposts in any order. The compass favours a beach you have already opened, and the log keeps the notes you find even after you break the first chain. Bounties and convoy work take priority over suggested bearings.
 
-Allow 45–60 minutes and record where you get to. After Gull Rock, secure three other outposts of your choice. Visit the new docks to change a pair, improve a weapon or try a different hull. Defeat the Drowned Sexton at the Sunken Crown and challenge the Keeper at its dock. Fit the Keeper’s eye, then take the same ship into the Driftwood Sea.
+Allow 45–60 minutes for a first session. Stop the clock wherever the player gets to. If they continue after Gull Rock, try three other outposts, then defeat the Drowned Sexton at the Sunken Crown and challenge the Keeper at its dock. Fit the Keeper’s eye and take the same ship into the Driftwood Sea.
 
-Two automated `everwake` routes used `--bells --overworld --stations --first-chain`. The Cutter route covered 173 miles, won eight sea battles in 24 hands and fought 15 land battles. The Skiff with `--signals --fleet=0,2,4 --tune=1` visited all three lights, used a guide, covered 181 miles and won eight sea battles in 30 hands with 14 land fights. Use **Log → Active time** for your own pace. Note the first move you could predict, the first reward you passed up to keep a different build, and any stretch where repeating one sequence worked.
+Two automated `everwake` routes used `--bells --overworld --stations --first-chain`. The Cutter covered 173 miles, won eight sea battles in 24 hands and fought 15 land battles. The Skiff with `--signals --fleet=0,2,4 --tune=1` visited all three lights, used a guide, covered 181 miles and won eight sea battles in 30 hands with 14 land fights. Neither run measures a player’s time.
+
+### Playtest record
+
+Copy this table for each session. Include the build, seed and device so later results can be compared. Use [Log → Active time](#testing-the-12-hour-goal) alongside the actual session length. Record where a player needed help. The [first-hour](ROADMAP.md#first-hour-playtest) and [full-voyage](ROADMAP.md#full-voyage) checks stay open until there is human playtest evidence.
+
+| Observation | Record |
+|---|---|
+| Starting point | Date, commit, seed, device, fresh or imported save, starting hull |
+| Progress | Minutes to the first secured dock, furthest port at 45–60 minutes, first chain if reached |
+| Readability | First time the player predicted the striped finish and threatened station before committing |
+| Decisions | First tune, purchase or hull change, what they passed up and why |
+| Risk and recovery | First deliberate breach, quiet detour or recovery from a damaging salvo |
+| Longer runs | Active time by activity, first routine sequence, last upgrade that changed tactics and reason for stopping |
 
 ## The voyage
 
@@ -102,7 +115,9 @@ Your ship sails on its own. Play up to four cards from your hand and permanent s
 
 ## Building a fleet
 
-Open **Captain’s deck** at a secure dock. The hull, weapon and deck fitting supply two cards each. Changing the source replaces both. Choose six orders, up to two copies of each. Add one ship signature and one single-use legendary manoeuvre. **Ship first** leads with the three pairs’ first cards. **Orders first** prioritises your chosen six. A prize brought aboard takes priority for the next fight. The dock marks cards that will be drawn at sea.
+Open **Captain’s deck** at a secure dock. The hull, weapon and deck fitting supply two cards each. Changing the source replaces both. Choose six orders, up to two copies of each. Add one ship signature and one single-use legendary manoeuvre. **Ship first** gives priority to a card from each pair, leading with the tuned hull card if you chose one. **Orders first** prioritises your chosen six. A prize brought aboard takes priority for the next fight. The dock marks cards that will be drawn at sea.
+
+The [naval catalogue](../../src/bells/catalogue.js) has **122 designs**. Four are permanent orders and 118 can be drawn. Those include 26 cards supplied by the seven hulls, three weapons and three deck fittings. Tuning changes a card you already have. It leaves the deck size and catalogue count unchanged.
 
 | Choice | What changes |
 |---|---|
@@ -150,7 +165,7 @@ In **Captain’s deck → Ship & gear**, compare both previews and save the one 
 
 ## Testing upgrade pressure
 
-Use `npm run sim:sea -- 12 --bells` for 780 isolated Four Bells encounters. Each starts at full hull and zero Wake. The planner sees the current hand and forecast. It cannot see future draws. Use `--only=Stock` for a quick comparison or add `--squall`, `--wake` or `--quiet` to vary the approach. The following results count victories in 12 attempts per cell.
+Use `node tools/sim/seaTrials.mjs 12 --bells` for 780 isolated Four Bells encounters. Look for **Four Bells** in the first line. Each fight starts at full hull and zero Wake. The planner sees the current hand and forecast. It cannot see future draws. The following results count victories in 12 attempts per cell. Use `--only=Stock` for a quick comparison or add `--squall`, `--wake` or `--quiet` to vary the approach.
 
 | Opponent | Stock Skiff | Whaler | Storm Brig (Powder) | Equipped fleet |
 |---|---:|---:|---:|---:|
@@ -164,11 +179,11 @@ Use `npm run sim:sea -- 12 --bells` for 780 isolated Four Bells encounters. Each
 
 **Stock** carries Oak ribs and a Mist flask. **Whaler** and **Powder** carry Fine pairs, fixed systems and socket upgrades. **Fleet** changes hull, gear and ranks at each depth. These comparisons deliberately take some ships into seas where you could not buy them yet. The equipped fleet averaged 14.8 turns against the Leviathan, finishing at full hull five times. The 12 openings per matchup give a playtest starting point. A live campaign also carries damage, Wake and decisions about what to buy.
 
-The island benchmark uses `npm run sim:shore -- 8` for 480 land trials with full health, Bryn, one potion and no oath or terrain bonuses. In the earlier land trials the Drowned Sexton fell 8/8 times with a new deck. The Last Pallbearer fell 0/8 with that deck and 8/8 with a honed veteran deck and the fully upgraded shield crew.
+Use `node tools/sim/shoreTrials.mjs 8` for 480 land trials with full health, Bryn, one potion and no oath or terrain bonuses. A new deck beat the Drowned Sexton 8/8 times and the Last Pallbearer 0/8. A honed veteran deck with the fully upgraded shield crew beat the Last Pallbearer 8/8. These fixed builds and the naval table were checked again on 23 December 2026 at `cab9cfa`.
 
 ## Testing the 12-hour goal
 
-The goal applies to an exploration-heavy playthrough. The main route can be much shorter. These are automated runs of the turn system, with no simulated reading or thinking time.
+The [12+ hour goal](ROADMAP.md#full-voyage) applies to an exploration-heavy playthrough. The main route can be much shorter. All six runs below were reproduced at `cab9cfa` on 23 December 2026. They exercise the turn system without simulating reading or thinking time.
 
 | Seed and route | Naval wins | Land battles started | Courses | Dives | Convoys | Rescues |
 |---|---:|---:|---:|---:|---:|---:|
@@ -177,20 +192,25 @@ The goal applies to an exploration-heavy playthrough. The main route can be much
 | `everwake --harpoons` | 49 | 91 | 45 | 0 | 0 | 1 |
 | `everwake all oaths --stations --salvage` | 199 | 127 | 615 | 42 | 18 | 1 |
 
-All four runs used `--bells --overworld`. The oath run covered 9,763 nautical miles, 695 naval turns, 1,711 naval cards, 2,276 land battle actions and 272 dive moves. Across 199 sea wins and 127 land fights, the player would need to spend about **2 minutes 13 seconds per encounter** on average, including exploration, reading and refitting, to reach 12 hours. Human playtime and the point where fights start to feel repetitive still need measurement.
+To reproduce a row, run `node tools/sim/fleet.mjs` followed by its seed and route, then `--bells --overworld`. The oath run covered 9,763 nautical miles, 695 naval turns, 1,711 naval cards, 2,276 land battle actions and 272 dive moves. Across 199 sea wins and 127 land fights, the player would need to spend about **2 minutes 13 seconds per encounter** on average, including exploration, reading and refitting, to reach 12 hours. Human playtime and the point where fights start to feel repetitive still need measurement.
 
 Two further runs on `everwake` answered all 18 signals and reached daybreak. The full route in the example below covered 10,465 nautical miles, won 198 naval battles in 644 hands and started 127 land battles. It completed all 42 oaths, 42 dives and 18 escorts. A powder-free run with `quiet --bells --overworld --harpoons --signals --tune=1` used three guides and finished with 40 naval wins and 88 land battles. Each route needed one rescue.
 
 For a timed playtest, open **Log → Active time**. You can compare naval fights, land battles, sailing, dives and time ashore. The log marks the first dock you secured, each broken chain and the end of the final fight. Time is estimated between successful actions. Hidden tabs and gaps longer than two minutes are skipped. Times travel with the exported save and reset at the next tide. Older campaigns and simulator saves start measuring partway through a tide, so their totals are labelled **Partial tide**.
 
-Note which optional activities drew you away from the next guardian, the last upgrade that changed your tactics and the first point where you could win without reading the rival’s course.
+Use the [playtest record](#playtest-record) to note which optional activities drew you away from the next guardian, the last upgrade that changed your tactics and when you could win without reading the rival’s course.
 
 ## Jump to a later save
 
-Run the following from the repository root.
+Run this from the repository root to generate the Four Bells samples. Use Node directly so PowerShell passes the flags through to the simulator. The command replaces matching files in the ignored `shots/bells/` directory.
 
 ```sh
-npm run sim:fleet -- everwake all oaths --bells --stations --salvage --overworld --signals --fleet=0,2,4 --tune=1 --samples
+node tools/sim/fleet.mjs everwake all oaths --bells --stations --salvage --overworld --signals --fleet=0,2,4 --tune=1 --samples
+```
+
+Use **Menu → Import save** on the walking map. The 31 sample files come from a campaign played through the turn system. The browser checks below require Chrome. Only the late campaign check needs these files.
+
+```sh
 node tools/browser/check-crew-campaign.mjs --first-voyage --shots
 node tools/browser/check-crew-campaign.mjs --shots
 node tools/browser/check-crew-campaign.mjs --late --convoy --shots
@@ -202,7 +222,7 @@ node tools/browser/check-shipwright.mjs
 node tools/browser/check-shipwright.mjs --stations
 ```
 
-The shipyard checks cover Four Bells and the older station rules respectively. The simulation writes importable files to the ignored `shots/bells/` directory. Use **Menu → Import save** on the walking map. These are real campaign saves generated by playing the commands through the turn system.
+The shipyard checks cover Four Bells and the older station rules respectively. For station campaign saves, use the [separate command below](#station-combat-in-existing-saves).
 
 | File | Starting point |
 |---|---|
@@ -221,9 +241,31 @@ The shipyard checks cover Four Bells and the older station rules respectively. T
 
 The `--first-voyage` browser check starts fresh, plans a stop from Waterline, tests the first turn suggestions, uses a guide on Gull Rock, fights ashore, tunes Deadeye, cancels a switch after a reload and verifies the tuned opening hand after the workshop. It needs no sample files.
 
-For the first chain in a Skiff run `npm run sim:fleet -- everwake --bells --overworld --stations --first-chain --fleet=0,2,4 --signals --tune=1`. Omit `--first-chain` to run all six seas. `--tune=1` and `--tune=2` pick the first and second card on each hull once a shipwright is available. `--signals` visits all three lights per sea and alternates choices. An oath run never uses a guide.
+### Simulator options
 
-Use `npm run sim:fleet -- everwake --bells --overworld --stations` for the shorter route. The `--overworld` option follows map courses one mile at a time and checks the predicted stops. Omit it to compare with the original sailing legs. Use `--fleet=0,2,4` to try the Skiff, Whaler and Galleon. Each number is the ship’s position in the table, counting from zero. Add `quiet` to use quiet sailing, `skiff` to keep the original hull, or `all` to include the optional routes. Quiet sailing still allows the crew to use powder in a fight. `--harpoons` forbids powder and enables station training. Use `--stations` to train the watch with mixed ordnance. `--salvage` seeks the six deep fittings. `--party=hooks` or `--party=lamps` changes the preferred landing party. Add `--next-tide` to carry the fleet through a second campaign. The browser checks require Chrome. The crew campaign check takes `--shots`. Use `--flat` for the painted battle view or `--webgl1` to test older graphics on the voyage and land as well. Its `--late` option uses the guardian and Leviathan files. Add `--convoy` with samples from the full route.
+For the first chain with all three Shattered Coast lights, run the following.
+
+```sh
+node tools/sim/fleet.mjs everwake --bells --overworld --stations --first-chain --fleet=0,2,4 --signals --tune=1
+```
+
+For the shorter route across all six seas, use `node tools/sim/fleet.mjs everwake --bells --overworld --stations`.
+
+| Option | Effect in the fleet simulator |
+|---|---|
+| `--bells` | Play Four Bells. `--signals` also selects this mode. |
+| `--stations` | Train station techniques with mixed ordnance. Works in either combat mode. |
+| `--overworld` | Follow map courses one mile at a time and check predicted stops. Omit it to use the original sailing legs. |
+| `--first-chain` | Stop after the Keeper of the Shoals. |
+| `--fleet=0,2,4` or `skiff` | Pick the Skiff, Whaler and Galleon in tier order, or keep the starter. Hull numbers follow the [ship table](#building-a-fleet) from zero. |
+| `--signals` | Visit all three lights per sea and alternate choices. An oath run never uses a guide. |
+| `--tune=1` or `--tune=2` | Improve the first or second hull card on each ship once tuning opens in Four Bells. |
+| `quiet` or `--harpoons` | Sail quietly with powder still available, or train the watch and forbid powder in battle. These can be combined. |
+| `all`, `oaths`, `--salvage` | Include optional routes, take island oaths, or seek the six deep fittings. |
+| `--party=hooks` or `--party=lamps` | Change the preferred landing party. |
+| `--next-tide` | Carry the fleet through a second campaign. |
+
+The crew campaign browser check takes `--shots`. Use `--flat` for painted combat or `--webgl1` to test older graphics on the voyage and land as well. Its `--late` option uses the guardian and Leviathan files. Add `--convoy` with samples from the full route.
 
 ## Standalone card preview
 
@@ -239,7 +281,15 @@ Use **Fleet → Build deck** between voyage fights. Pick a local reward after ea
 
 ## Station combat in existing saves
 
-The checks `npm run check:fleet` and `npm run check:fleet-late` still exercise station combat. For their samples rerun the fleet simulation above without `--bells`. It writes to `shots/crew/`. The original lane benchmark is `npm run sim:sea -- 12`.
+To generate the 27 station campaign saves in `shots/crew/`, omit **both** `--bells` and `--signals`. Either flag enables card combat. The first command replaces matching sample files. The last two checks exercise the original station campaign.
+
+```sh
+node tools/sim/fleet.mjs everwake all oaths --overworld --samples
+npm run check:fleet
+npm run check:fleet-late
+```
+
+For the original lane benchmark run `node tools/sim/seaTrials.mjs 12`.
 
 <details>
 <summary>How to play a station fight before switching</summary>
