@@ -344,7 +344,7 @@ export function createFigures(scene, uniforms, warden = null, { cpuPoses = false
       // Share the veil's slot so Firefox has room for gl_VertexID on models with morph targets.
       // A negative breath marks a vessel. Reuse the hover channel for list.
       pool.x.aVeil[i * 4 + 1] = f.boat ? -1 : idle.breath;
-      pool.x.aVeil[i * 4 + 2] = f.boat ? (f.damaged ? .19 : 0) : idle.hover;
+      pool.x.aVeil[i * 4 + 2] = f.boat ? (f.damaged ? .19 : 0) : f.bob ? f.bob / k : idle.hover; // (`bob`: carried on something that hovers, in hex sizes)
       pool.x.aVeil[i * 4 + 3] = idle.spin ?? 0;
       pool.x.aSwing[i * 4] = f.swing?.fwd ?? 0;
       pool.x.aSwing[i * 4 + 1] = f.swing?.side ?? 0;

@@ -1090,7 +1090,7 @@ async function boot() {
     const pose = gait.sample(now, m, facing);
     if (!pose) return null;
     if (pose.settling && !m) surface.requestRepaint();
-    if (pose.landed) {
+    if (pose.landed && !tilt?.isWaterTerrain(spaceOf().tileAt(pose.landed)?.terrain)) {
       mapFx = [...mapFxArt.pruneMapFx(mapFx, now), { kind: 'dust', at: { ...pose.landed }, start: now, duration: 420, colour: 'plain', seed: (pose.landed.q * 7 + pose.landed.r * 13) & 7 }];
       try { sky.requestRepaint(); } catch { /* the sky layer is made later in start-up */ }
     }
@@ -1207,6 +1207,7 @@ async function boot() {
         tileAt: sp.tileAt,
         sanctuary: cave ? null : world.sanctuary,
         harbour: !!world.harbour,
+        raft: !atSea() && toolsOf(game).includes('raft'), // the shallows are crossed on it too (render/figurePlace.js raftUnder)
         ui,
         // While the fall is shown (render/fall.js) the player is drawn where they fell, going down.
         player: falling ? falling.at : at,

@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The Raft, seen
+
+- Once you have the Raft, water is crossed on it: it waits off the bank, you step aboard and stand while it carries you, and you walk off at the far side. Before, the wanderer ran across the water.
+
 ### The painted interface, all the way in
 
 - Scenes, rewards, the Pack, Log, Atlas, Menu, every sanctuary station, Wildsongs, the keepers' halls and battle now use the carved stone, forged plaques and medallions. The flat boxes inside them are gone.

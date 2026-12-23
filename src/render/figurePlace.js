@@ -35,6 +35,8 @@ import { dressAt } from './siteDressing.js';
 import { COUNTRY_BATTLE_STANCES, COUNTRY_BLOWS, COUNTRY_TOP } from './countryModels.js';
 import { wonderFigure } from './wonderView.js';
 import { hexEquals } from '../world/hex.js';
+import { RAFT_BOB, RAFT_DECK } from './carvedRaft.js';
+import { clamp01, mix, smooth } from './sculpt.js';
 
 /** How far the map's remembered ground is veiled (tiltRenderer.js REMEMBERED_MIX). */
 const REMEMBERED_VEIL = 0.58;
@@ -352,6 +354,44 @@ export function landmarkBody(view, h, p) {
   return [...side(pts), ...side(pts.reverse())].map(({ x, y }) => ({ x, y }));
 }
 
+/**
+ * Where on a step between land and water the Raft waits: its middle, as a share of the step from the bank, clear of
+ * the shore; and how much of the step's ends it takes to come into view or be hauled out of it, from `under` the water.
+ */
+export const RAFT_LANDING = Object.freeze({ wait: 0.76, step: 0.48, haul: 0.2, under: 0.3 });
+
+/** Whether the wanderer crosses hex `h` on the Raft: deep water always (nothing else opens it), and the shallows once they own it (`frame.raft`). */
+function afloat(frame, h) {
+  if (frame.harbour || frame.inside || !frame.tileAt) return false;
+  const terrain = frame.tileAt(h)?.terrain;
+  return terrain === 'deepWater' || (!!frame.raft && terrain === 'shallowWater');
+}
+
+/**
+ * The Raft under the wanderer: its place (hex sizes, at the waterline) and how far they are aboard, `ride` (0 on foot,
+ * 1 standing on it); null away from water. From water to water it carries them. Leaving the bank it waits just off it
+ * until they step on, and at the far bank it stops short and they walk ashore.
+ */
+export function raftUnder(frame) {
+  const { view, player } = frame;
+  const level = (h) => view.heightAt(h) / BASE_HEX_SIZE;
+  const m = frame.playerMotion;
+  if (!m) return afloat(frame, player) ? { ...hexWorld(player), y: level(player), ride: 1 } : null;
+  const out = afloat(frame, m.from);
+  const on = afloat(frame, m.to);
+  if (!out && !on) return null;
+  const k = clamp01(m.k ?? easeInOut(m.t));
+  const a = hexWorld(m.from);
+  const b = hexWorld(m.to);
+  const { wait, step, haul, under } = RAFT_LANDING;
+  let share = k;
+  let ride = 1;
+  let sunk = 0;
+  if (!out) { share = Math.max(k, wait); ride = smooth(step, wait, k); sunk = 1 - smooth(0, haul, k); }
+  if (!on) { share = Math.min(k, 1 - wait); ride = 1 - smooth(1 - wait, 1 - step, k); sunk = smooth(1 - haul, 1, k); }
+  return { x: mix(a.x, b.x, share), y: level(on ? m.to : m.from) - sunk * under, z: mix(a.z, b.z, share), ride };
+}
+
 /** The scene point of the player's feet (hex sizes): its hex's centre, or along its glide and hop while `frame.playerMotion` is set. */
 function playerWorld(frame) {
   const { view, player } = frame;
@@ -367,16 +407,23 @@ function playerWorld(frame) {
     return p;
   }
   const m = frame.playerMotion;
-  if (!m) return foot(player);
+  const raft = raftUnder(frame);
+  const ride = raft?.ride ?? 0;
+  if (!m) { const p = foot(player); return ride ? { ...p, y: raft.y + RAFT_DECK } : p; }
   const a = foot(m.from);
   const b = foot(m.to);
   const k = m.k ?? easeInOut(m.t);
+  // (Stepping on or off the Raft: level along the bank, then down to its deck or up from it.)
+  const bank = raft && ride < 1 ? (afloat(frame, m.to) ? a.y : b.y) : 0;
   return {
     x: a.x + (b.x - a.x) * k,
-    y: a.y + (b.y - a.y) * k + Math.sin(Math.PI * Math.min(1, Math.max(0, m.t))) * (m.hop ?? HOP),
+    y: (raft ? mix(bank, raft.y + RAFT_DECK, ride) : a.y + (b.y - a.y) * k) + playerHop(m) * (1 - ride),
     z: a.z + (b.z - a.z) * k,
   };
 }
+
+/** How high a plain step lifts the wanderer at this moment of its glide. */
+const playerHop = (m) => (m ? Math.sin(Math.PI * Math.min(1, Math.max(0, m.t))) * (m.hop ?? HOP) : 0);
 
 /** The wanderer's walk for its model (figureModels.js `STANCES.player`), from its carriage's stride (render/gait.js: the phase in radians). */
 export function playerWalk(stride) {
@@ -414,6 +461,7 @@ export function playerShape(frame) {
  *   still it stands (1: it sways and looks about, glFigures.js; 0: walking or fallen);
  *   `bright` multiplies the model's colours (dim sites below 1, a struck figure above);
  *   `scale` multiplies the model's own size (figureModels.js MODEL_SCALE; the battle's are larger);
+ *   `bob`: it rides on something that lifts and settles this far (hex sizes: the Raft);
  *   `ghost`: an outline shows where it is hidden behind trees or hills; `lamp`: the
  *   player's lantern light follows it.
  */
@@ -774,17 +822,23 @@ export function mapFigures(frame, candidates = frame.cells) {
       const b = hexWorld(to);
       turn = facingTurn(b.x - a.x, b.z - a.z);
     }
+    // On water it stands on the Raft: no step, lift or lean while it is carried, and the two lift and settle together.
+    const raft = raftUnder(frame);
+    const ride = raft?.ride ?? 0;
+    const foot = 1 - ride;
+    const aboard = ride === 1 ? { bob: RAFT_BOB } : null;
+    const carry = (facing) => { if (raft) figures.push({ key: 'raft', x: raft.x, y: raft.y, z: raft.z, turn: facing, veil: 0, lit: 0, bright: 1, ghost: false }); };
     // A fall (render/fall.js): going down the way it faced, dimming, the lantern going out. (`lean`, `sy`: the topple of a stand-in with no fall of its own.)
     const f = frame.playerFall;
     // (No outline through the trees: lying down, it would show as a pale lump over the figure.)
-    if (f) figures.push({ key: 'player', x, y, z, turn, veil: 0, lit: f.lamp ? 1 : 0, bright: f.bright, ghost: false, lamp: f.lamp, lean: f.lean, sy: f.sy, rest: 0, fall: f.t });
-    else {
+    if (f) { carry(turn); figures.push({ key: 'player', x, y, z, turn, veil: 0, lit: f.lamp ? 1 : 0, bright: f.bright, ghost: false, lamp: f.lamp, lean: f.lean, sy: f.sy, rest: 0, fall: f.t, ...aboard }); } else {
       // A carriage (render/gait.js, `?move=`): replaces the plain hop with its own lift, and adds a lean, a squash, an eased turn and the lantern's swing.
       const g = frame.playerPose?.(m, turn) ?? null;
       if (g) {
-        const plain = m ? Math.sin(Math.PI * Math.min(1, Math.max(0, m.t))) * (m.hop ?? HOP) : 0;
-        figures.push({ key: 'player', x, y: y - plain + g.lift, z, turn: g.turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true, lean: g.lean, sx: g.sx, sy: g.sy, swing: g.swing, trail: g.trail, rest: g.rest, walk: playerWalk(g.stride) });
-      } else figures.push({ key: 'player', x, y, z, turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true, rest: m ? 0 : 1 });
+        carry(g.turn);
+        const walk = playerWalk(g.stride);
+        figures.push({ key: 'player', x, y: y + (g.lift - playerHop(m)) * foot, z, turn: g.turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true, lean: g.lean * foot, sx: mix(g.sx, 1, ride), sy: mix(g.sy, 1, ride), swing: g.swing, trail: g.trail, rest: Math.max(g.rest, ride), walk: walk && foot > 0 ? { ...walk, amount: walk.amount * foot } : null, ...aboard });
+      } else { carry(turn); figures.push({ key: 'player', x, y, z, turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true, rest: m ? ride : 1, ...aboard }); }
     }
   }
   return { figures, clearings };

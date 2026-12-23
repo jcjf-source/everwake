@@ -1,7 +1,7 @@
 /**
  * Films real play at phone size, for looking at how a moment reads in motion.
  *
- *   node tools/browser/film.mjs                              all three scenarios, into /tmp/everwake-film
+ *   node tools/browser/film.mjs                              every scenario, into /tmp/everwake-film
  *   node tools/browser/film.mjs --only=greymane              one (or several: --only=hound-arrives,hound-chase)
  *   node tools/browser/film.mjs --out=/tmp/after --linger=2500
  *
@@ -15,6 +15,8 @@
  *                  that brings it, then a long hold on whatever is shown.
  *   hound-chase    the Hound come and hunting a few hexes off: single steps away from it, a short walk along a
  *                  route, and (turning to meet it if it has not caught up) the fight opening.
+ *   raft           on a lake's bank with the Raft: a step by hand onto the water and two more, then the rest of the
+ *                  way over along a route, and off at the far bank.
  *
  * Writes <out>/<name>.mp4 (H.264, yuv420p, faststart: plays on a phone), <out>/<name>-sheet.png (a contact
  * sheet), <out>/<name>.log (every tap, with its time in the film), and <out>/<name>-stills/ (the frame each tap
@@ -77,7 +79,7 @@ const opt = (name, d) => {
   if (!hit) return d;
   return hit.includes('=') ? hit.slice(hit.indexOf('=') + 1) : true;
 };
-const SCENARIO_NAMES = ['greymane', 'hound-arrives', 'hound-chase'];
+const SCENARIO_NAMES = ['greymane', 'hound-arrives', 'hound-chase', 'raft'];
 if (opt('help', false)) {
   console.log(readFileSync(new URL(import.meta.url), 'utf8').split('*/')[0].replace(/^\/\*\*\n?/, '').replace(/^ \* ?/gm, ''));
   process.exit(0);
@@ -1070,8 +1072,56 @@ const SCENARIOS = {
     film.log(`ends: ${JSON.stringify(await pageState(b))}`);
     return film;
   },
-};
 
+  /** A lake crossed on the Raft (render/figurePlace.js raftUnder). */
+  async raft(b) {
+    const game = createGame(world);
+    const terrain = (h) => (world.has(h) ? world.tileAt(h).terrain : null);
+    const water = (h) => T.isWaterTerrain(terrain(h));
+    const bank = (h) => openGround(game, h) && ['grassland', 'sand'].includes(terrain(h)) && homeLand(h);
+    // The straight way over with the most deep water in it, from one open bank to another, five to eight steps long.
+    let best = null;
+    for (const at of world.cells) {
+      if (!bank(at)) continue;
+      for (const dir of hexNeighbors({ q: 0, r: 0 })) {
+        const line = [at];
+        while (line.length < 9) { const h = { q: at.q + dir.q * line.length, r: at.r + dir.r * line.length }; line.push(h); if (!water(h)) break; }
+        const far = line.at(-1);
+        if (line.length < 6 || !bank(far) || line.some((h) => world.isRim?.(h) || world.poiAt(h))) continue;
+        const deep = line.filter((h) => terrain(h) === 'deepWater').length;
+        // (Across the screen or towards the top: the wanderer is seen from the side, clear of the bottom bar.)
+        const score = deep * 4 - line.length + (dir.r === 0 ? 3 : dir.r < 0 ? 1 : 0);
+        if (!best || score > best.score) best = { line, score };
+      }
+    }
+    if (!best) throw new Error('no lake to cross in this world (try another --seed)');
+    const [at, ...way] = best.line;
+    game.progress.research.raft = 1;
+    for (const h of world.cells) if (hexDistance(h, at) <= way.length + 3) game.memory.observe(h, 2);
+    standOn(game, at);
+    clearAround(game, at, way.length + 6);
+    if (!quietRoad(game)) say('  (no quiet stretch of road found: a scene may open on the way)');
+    say(`  over the water: ${best.line.map((h) => `${h.q},${h.r} ${terrain(h)}`).join(' > ')}`);
+    const film = await openOn(b, 'raft', game);
+    const walker = createWalker(b, film, copyOf(game));
+    await film.run(1000);
+    for (const h of way.slice(0, 3)) await walker.step(h, { after: 1100, what: terrain(h) });
+    await film.tapEl('#recenter', 'the rest of the way: ');
+    await film.run(900);
+    walker.centre();
+    const to = way.at(-1);
+    const p = await walker.peek(to);
+    if (p) {
+      await film.tap(p.x, p.y, 'the far bank: shows the way');
+      await film.run(700);
+      await film.tap(p.x, p.y, 'the far bank again: crosses');
+      await film.until(async () => { const st = await pageState(b); return st.pos && hexEquals(st.pos, to); }, 14000, 3);
+      await film.run(1500);
+    } else film.log('the far bank is not on the screen');
+    film.log(`ends: ${JSON.stringify(await pageState(b))}`);
+    return film;
+  },
+};
 // ---------------------------------------------------------------- run
 
 mkdirSync(OUT, { recursive: true });
