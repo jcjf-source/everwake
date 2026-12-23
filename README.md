@@ -48,7 +48,7 @@ Run `npm run preview:islands` to [look for the unlit lantern at Lowtide](docs/ex
 
 **Before closing the tab, choose Export campaign** at a dock or in the ship’s **Log**. Refresh resumes in the same tab. Use **Menu → Import save** in a fresh preview to continue later. Ctrl+C stops the server. Each launch prints a new loopback link. The regular save stays separate. GitHub Pages and `npm start` keep the harbour closed.
 
-**Private phone testing.** `npm run build:playtest` prepares a [separate phone build](docs/expansion1/PLAYTEST.md#start-here) in `_playtest/` with its own persistent save. GitHub Pages only publishes `_site/`. The three [harbour studies](tools/harbour/README.md) run separately from the campaign.
+**Private phone testing.** `npm run build:playtest` prepares a [separate phone build](docs/expansion1/PLAYTEST.md#start-here) in `_playtest/` with its own persistent save. The Pages workflow also publishes it at an [unlisted link](docs/expansion1/PLAYTEST.md#start-here) when the `REACH_PLAYTEST_PATH` secret is set. The three [harbour studies](tools/harbour/README.md) run separately from the campaign.
 
 **Short skiff trial.** On Lantern Isle choose **Shipyard → Log → Skiff trial → Oak ribs → Gull Rock → Run downwind → Slip past**. This [standalone encounter](docs/expansion1/DROWNED_REACH.md#skiff-playtest) uses its own score and replay. The [Shattered Coast chart](http://localhost:8080/tools/coast.html) served by `npm start` still shows the original seven islands.
 

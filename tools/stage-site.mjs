@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Private phone build only. GitHub Pages uses tools/build-site.mjs.
+ * Private phone build only. The public game is built by tools/build-site.mjs; the
+ * Pages workflow puts this one beside it, in a folder named by a repository secret.
  * The regular game and the playtest have separate entry points and saves.
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';

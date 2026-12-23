@@ -27,9 +27,21 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts
-      # Only publish the ordinary game. The private Reach tools stay out of this build.
+      # The ordinary game, checked to hold nothing of the Reach before the playtest is put beside it.
       - run: npm run build
       - run: npm run check:site
+      # The Drowned Reach playtest, in a folder nothing links to. Its name is the repository secret
+      # REACH_PLAYTEST_PATH: change the secret and deploy again to move it, delete it to take it down.
+      # Unlisted, not locked: anyone with the link can play.
+      - name: Add the unlisted Reach playtest
+        env:
+          REACH_PLAYTEST_PATH: ${{ secrets.REACH_PLAYTEST_PATH }}
+        run: |
+          if [ -z "$REACH_PLAYTEST_PATH" ]; then echo "No playtest path set: only the ordinary game."; exit 0; fi
+          if ! [[ "$REACH_PLAYTEST_PATH" =~ ^[a-z0-9-]{16,}$ ]]; then echo "REACH_PLAYTEST_PATH needs 16 or more of a-z, 0-9 and -"; exit 1; fi
+          npm run build:playtest -- "$RUNNER_TEMP/reach"
+          mv "$RUNNER_TEMP/reach/reach-playtest.html" "$RUNNER_TEMP/reach/index.html"
+          mv "$RUNNER_TEMP/reach" "_site/$REACH_PLAYTEST_PATH"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
