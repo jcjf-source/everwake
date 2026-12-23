@@ -1,6 +1,6 @@
 # Sailing the Drowned Reach
 
-Use this guide to play the private campaign on `main`. The regular game still stops at the overlook. See the [expansion checklist](ROADMAP.md) for completed features and open work, or the [original design](DROWNED_REACH.md) for the short skiff trial and earlier proposals.
+The private campaign is on `main`. The [new naval encounters](#try-the-corsair-at-salt-steps) and the measurements below are on `feat/reach-combat-depth`. The regular game still stops at the overlook. See the [expansion checklist](ROADMAP.md) for completed features and open work, or the [original design](DROWNED_REACH.md) for the short skiff trial and earlier proposals.
 
 ## Start here
 
@@ -26,7 +26,7 @@ For a shorter test, return to the skiff after the first land battle. Choose **Ca
 
 Allow 45–60 minutes for a first session. Stop the clock wherever the player gets to. If they continue after Gull Rock, try three other outposts, then defeat the Drowned Sexton at the Sunken Crown and challenge the Keeper at its dock. Fit the Keeper’s eye and take the same ship into the Driftwood Sea.
 
-Two automated `everwake` routes used `--bells --overworld --stations --first-chain`. The Cutter covered 173 miles, won eight sea battles in 24 hands and fought 15 land battles. The Skiff with `--signals --fleet=0,2,4 --tune=1` visited all three lights, used a guide, covered 181 miles and won eight sea battles in 30 hands with 14 land fights. Neither run measures a player’s time.
+Three automated `everwake` routes used `--bells --overworld --stations --first-chain`. The Cutter covered 173 miles, won eight sea battles in 22 hands and fought 15 land battles. Two runs visited all three lights, used a guide, covered 181 miles and fought 14 land battles. The Skiff with `--signals --fleet=0,2,4 --tune=1` won eight sea battles in 32 hands. The Cutter with `--signals --fleet=1,3,5 --tune=2` took 23 hands. These routes measure actions. A new player’s time is still unknown.
 
 ### Playtest record
 
@@ -115,6 +115,48 @@ Your ship sails on its own. Play up to four cards from your hand and permanent s
 - **Break a phase.** Reach the gold mark on a guardian’s health bar to cancel the incoming attack. Later shots that turn hold fire. Prepare a turn or repair instead. Each stage raises attack by 2 and shifts the rival’s pattern. After turn 12 the deep takes 1 hull, then 2, then 3 and so on.
 - **Failure.** A tow or defeat returns you to Lantern Isle with the fleet and bank intact. Sinking leaves half your cargo, rounded up, at the wreck. Sail to the lost cargo and recover it before another laden ship sinks. Choosing **Withdraw** gives up the cargo and ends an escort. See **Last watch** at the dock or in **Log** for the decisive damage, upgrade suggestions and directions back to the wreck.
 
+### Try the Corsair at Salt Steps
+
+On `feat/reach-combat-depth`, run `npm run preview:combat` and open the printed link. A fresh tab starts at the Salt Steps blockade with the Lantern Skiff on seed `everwake`. Refresh resumes the fight. Open the link in a fresh tab to try another approach. Win, claim your prize and continue the voyage as usual.
+
+1. **Watch the warning.** The Ash Corsair is preparing **Chain volley** for turn two. Play **Tack left → Harpoon**. One more hit will stop the wind-up. Try adding **Lantern wick** to see the warning change. Take it back so you can test the strike.
+2. **Sail four bells.** Harpoon leaves the Corsair **Hooked**. The next striped attack threatens your guns for 21. Try **Broadside** for a 19-damage hit, then take it back. **Tack right** gets you completely clear. Take that back too.
+3. **Tack left → Board → II.** The ships pass 131 m apart. The first number on **Board** is the closest free bell, the second is your reach. Select bell II to compare the two crews below. **Preview → II** rehearses the crossing. Tap **Board** again to recall a queued party before you sail.
+
+| Party | Crew away until the next hand | Deal | Take | Final Wake |
+|---|---|---:|---:|---:|
+| Cut the stays | 1 bow crew | 4 | 0 | 0 |
+| Powder raid | 2 gunners | 18 | 6 | 18 |
+
+You can board one time per fight against a ship. Press **B** or choose **Board**. Approach within 110 m at an open bell, or 155 m while Hooked. A repair or assist can help you send a party. Fire from that station first if you want to use its weapon too. Both parties bypass armour. Cutting the stays cancels return fire and any wind-up. A powder raid leaves the enemy free to fire and can cause a breach. Gear, weather and other cards can change the numbers above.
+
+**Try recovering from a mistake.** In a fresh tab, drag **Tack left** to IV and leave I–III empty. Sail, then sail straight with all four bells empty. The ordinary shot spends the Mist flask. Chain volley floods the guns and leaves you on 5 hull. **Hook left → Patch → Broadside** dodges the next shot, restores the guns and deals 12. Refresh before repairing to check the damage persists.
+
+**Set up the next hand.** Your last weapon hit decides the mark. A bow hit leaves **Hooked** for +5 on the first gun hit and the longer boarding reach. A gun hit leaves **Exposed** for +5 on the first bow hit and 8 less Wake. Each bonus lasts one turn. A miss leaves it available for a later bell. Boarding cannot spend or create a mark. Breaking a phase clears it.
+
+### Interrupting a strike
+
+Open the warning above the water to see the answer. Meet it in a single pass, either on the warning turn or on the following turn when the strike is due. On the warning turn the ordinary attack still fires. On the strike turn an interrupt cancels all enemy fire. You can also finish outside the stripes, though a close opponent can still land a weaker hit. Guard can protect the targeted station.
+
+The first warning appears on turn one, except for the Reefstalker which starts on turn two. Warnings repeat every third turn. Damage below is **extra** damage on top of the usual attack. All hits in the last column require weapons.
+
+| Rival | Strike | Target | Extra | How to interrupt |
+|---|---|---|---:|---|
+| Reefstalker | Bone bite | Bow | 7 | Land a bow hit |
+| Ash Corsair | Chain volley | Guns | 9 | Land two hits |
+| Stormcaller | Forked bolt | Helm | 10 | Hit by II |
+| Ghost Galleon | Dead lights | Bow | 11 | End at 30 Wake or less without a breach |
+| Crown Kraken | Keel crush | Helm | 11 | Turn twice |
+| Hook brig | Hook and drag | Helm | 10 | Land a bow hit by II |
+| Timber Queen | Thorn crown | Guns | 12 | Hit the stern |
+| Glass Siren | Death song | Helm | 12 | End at 30 Wake or less without a breach |
+| Furnace ship | Boiler blast | Guns | 14 | Deal 20 or more in one hit after armour |
+| Reef Hydra | Triple bite | Bow | 14 | Land a bow hit by II |
+| Flagship | Black flag | Guns | 16 | Hit the stern |
+| Leviathan | Black tide | Helm | 18 | In phase order, turn twice, land two hits, hit the stern, then finish at 30 Wake or less without a breach |
+
+Existing fights keep the rules they started with. These changes begin with the next Four Bells encounter. The standalone study and the older station campaign have their own rules.
+
 ## Building a fleet
 
 Open **Captain’s deck** at a secure dock. The hull, weapon and deck fitting supply two cards each. Changing the source replaces both. Choose six orders, up to two copies of each. Add one ship signature and one single-use legendary manoeuvre. **Ship first** gives priority to a card from each pair, leading with the tuned hull card if you chose one. **Orders first** prioritises your chosen six. A prize brought aboard takes priority for the next fight. The dock marks cards that will be drawn at sea.
@@ -171,32 +213,34 @@ Use `node tools/sim/seaTrials.mjs 12 --bells` for 780 isolated Four Bells encoun
 
 | Opponent | Stock Skiff | Whaler | Storm Brig (Powder) | Equipped fleet |
 |---|---:|---:|---:|---:|
-| Keeper of the Shoals | 11 | 12 | 12 | 12 |
-| Timber Queen | 0 | 12 | 12 | 12 |
-| Choir of Glass | 3 | 12 | 12 | 12 |
+| Keeper of the Shoals | 12 | 12 | 12 | 12 |
+| Timber Queen | 3 | 12 | 12 | 12 |
+| Choir of Glass | 4 | 12 | 12 | 12 |
 | Furnace of the East | 0 | 12 | 12 | 12 |
-| Green Maw | 0 | 8 | 12 | 12 |
-| Drowned Admiral | 0 | 3 | 9 | 12 |
-| Leviathan | 0 | 0 | 2 | 12 |
+| Green Maw | 0 | 9 | 12 | 12 |
+| Drowned Admiral | 0 | 5 | 11 | 12 |
+| Leviathan | 0 | 0 | 1 | 12 |
 
-**Stock** carries Oak ribs and a Mist flask. **Whaler** and **Powder** carry Fine pairs, fixed systems and socket upgrades. **Fleet** changes hull, gear and ranks at each depth. These comparisons deliberately take some ships into seas where you could not buy them yet. The equipped fleet averaged 14.8 turns against the Leviathan, finishing at full hull five times. The 12 openings per matchup give a playtest starting point. A live campaign also carries damage, Wake and decisions about what to buy.
+**Stock** carries Oak ribs and a Mist flask. **Whaler** and **Powder** carry Fine pairs, fixed systems and socket upgrades. **Fleet** changes hull, gear and ranks at each depth. These comparisons deliberately take some ships into seas where you could not buy them yet. The equipped fleet averaged 13.6 turns against the Leviathan, finishing at full hull six times. The 12 openings per matchup give a playtest starting point. A live campaign also carries damage, Wake and decisions about what to buy.
 
-Use `node tools/sim/shoreTrials.mjs 8` for 480 land trials with full health, Bryn, one potion and no oath or terrain bonuses. A new deck beat the Drowned Sexton 8/8 times and the Last Pallbearer 0/8. A honed veteran deck with the fully upgraded shield crew beat the Last Pallbearer 8/8. These fixed builds and the naval table were checked again on 23 December 2026 at `cab9cfa`.
+Use `node tools/sim/shoreTrials.mjs 8` for 480 land trials with full health, Bryn, one potion and no oath or terrain bonuses. A new deck beat the Drowned Sexton 8/8 times and the Last Pallbearer 0/8. A honed veteran deck with the fully upgraded shield crew beat the Last Pallbearer 8/8. The naval and land trials ran on 23 December 2026 on `feat/reach-combat-depth`.
 
 ## Testing the 12-hour goal
 
-The [12+ hour goal](ROADMAP.md#full-voyage) applies to an exploration-heavy playthrough. The main route can be much shorter. All six runs below were reproduced at `cab9cfa` on 23 December 2026. They exercise the turn system without simulating reading or thinking time.
+The [12+ hour goal](ROADMAP.md#full-voyage) applies to an exploration-heavy playthrough. The main route can be much shorter. All six runs below used the combat rules on `feat/reach-combat-depth` on 23 December 2026. They exercise the turn system without simulating reading or thinking time.
 
 | Seed and route | Naval wins | Land battles started | Courses | Dives | Convoys | Rescues |
 |---|---:|---:|---:|---:|---:|---:|
 | `everwake --stations` | 50 | 91 | 46 | 0 | 0 | 1 |
 | `rimward quiet --stations` | 37 | 90 | 33 | 0 | 0 | 0 |
 | `everwake --harpoons` | 49 | 91 | 45 | 0 | 0 | 1 |
-| `everwake all oaths --stations --salvage` | 199 | 127 | 615 | 42 | 18 | 1 |
+| `everwake all oaths --stations --salvage` | 197 | 127 | 614 | 42 | 18 | 1 |
 
-To reproduce a row, run `node tools/sim/fleet.mjs` followed by its seed and route, then `--bells --overworld`. The oath run covered 9,763 nautical miles, 695 naval turns, 1,711 naval cards, 2,276 land battle actions and 272 dive moves. Across 199 sea wins and 127 land fights, the player would need to spend about **2 minutes 13 seconds per encounter** on average, including exploration, reading and refitting, to reach 12 hours. Human playtime and the point where fights start to feel repetitive still need measurement.
+To reproduce a row, run `node tools/sim/fleet.mjs` followed by its seed and route, then `--bells --overworld`. The oath run covered 9,763 nautical miles, 643 naval turns, 1,625 naval orders, 2,276 land battle actions and 272 dive moves. Across 197 sea wins and 127 land fights, the player would need to spend about **2 minutes 13 seconds per encounter** on average, including exploration, reading and refitting, to reach 12 hours. Human playtime and the point where fights start to feel repetitive still need measurement.
 
-Two further runs on `everwake` answered all 18 signals and reached daybreak. The full route in the example below covered 10,465 nautical miles, won 198 naval battles in 644 hands and started 127 land battles. It completed all 42 oaths, 42 dives and 18 escorts. A powder-free run with `quiet --bells --overworld --harpoons --signals --tune=1` used three guides and finished with 40 naval wins and 88 land battles. Each route needed one rescue.
+Two further runs on `everwake` answered all 18 signals and reached daybreak. The full route in the example below covered 10,465 nautical miles, won 196 naval battles in 608 hands and started 127 land battles. It completed all 42 oaths, 42 dives and 18 escorts. A powder-free run with `quiet --bells --overworld --harpoons --signals --tune=1` used three guides, cut the stays 14 times and finished with 40 naval wins, 88 land fights and no breaches. Each route needed one rescue.
+
+**What to watch in a human playtest.** On the full signal route, the planner sent 6 bow crews and 23 powder parties and spent 86 Hooked and 82 Exposed bonuses. Of 46 strikes that reached their firing turn without a sinking or phase break, it stopped 11, evaded 15 and blocked 20. No heavy hit penetrated guard. Ordinary attacks, close pursuit and breaches still cost hull. Watch when a player first spots the warning, whether they can predict the weaker shot after a dodge and which orders they give up to interrupt. Record whether the same answer works too often.
 
 For a timed playtest, open **Log → Active time**. You can compare naval fights, land battles, sailing, dives and time ashore. The log marks the first dock you secured, each broken chain and the end of the final fight. Time is estimated between successful actions. Hidden tabs and gaps longer than two minutes are skipped. Times travel with the exported save and reset at the next tide. Older campaigns and simulator saves start measuring partway through a tide, so their totals are labelled **Partial tide**.
 
@@ -214,6 +258,7 @@ Use **Menu → Import save** on the walking map. The 31 sample files come from a
 
 ```sh
 node tools/browser/check-crew-campaign.mjs --first-voyage --shots
+node tools/browser/check-crew-campaign.mjs --tactics --shots
 node tools/browser/check-crew-campaign.mjs --shots
 node tools/browser/check-crew-campaign.mjs --late --convoy --shots
 node tools/browser/check-crew-campaign.mjs --flat

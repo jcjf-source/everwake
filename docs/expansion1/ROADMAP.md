@@ -1,17 +1,18 @@
 # The Drowned Reach roadmap
 
-**Next up** — [Deepen naval combat](#2-combat-depth) and [expand ship progression](#3-ship-progression) alongside the [first-hour playtest](#first-hour-playtest). Keep the public game locked at the overlook.
+**Next up** — [Expand ship progression](#3-ship-progression) alongside the [first-hour playtest](#first-hour-playtest). Try the [combat changes at Salt Steps](PLAYTEST.md#try-the-corsair-at-salt-steps) on `feat/reach-combat-depth`. Keep the public game locked at the overlook.
 
 This is the checklist for the expansion. Check a box when the feature works in the named build and has been tested. If only part works, give the remainder its own open box. Record measurements in the [playtest guide](PLAYTEST.md) and link them here.
 
 ## Which build has what?
 
-On 23 December 2026, [the first voyage joined the new ocean on `main`](https://github.com/jcjf-source/everwake/commit/3b3cadf3294dc6b9580b276d49801567740bfa7a). Both entry points use the same checkout.
+On 23 December 2026, [the first voyage joined the new ocean on `main`](https://github.com/jcjf-source/everwake/commit/3b3cadf3294dc6b9580b276d49801567740bfa7a). The combat changes are on [their own branch](https://github.com/jcjf-source/everwake/tree/feat/reach-combat-depth).
 
 | Build | Reach content |
 |---|---|
 | Public game, including GitHub Pages and `npm start` | Walk down the cliff stair after the Stair-warden. Turn back or return to the sanctuary at the overlook. |
 | Private campaign, `npm run preview:reach` | Sail all six seas with the new water, follow the missing keepers, hail 18 signals, tune hull cards, fight with Four Bells, land with the expedition deck and hunt the Leviathan. |
+| `feat/reach-combat-depth` | New campaign fights include charged attacks, boarding and marks. Use `npm run preview:combat` to open at Salt Steps or `npm run preview:reach` to start at Lantern Isle. |
 
 Open the printed local link for the [first voyage](PLAYTEST.md#start-here). Checkmarks below refer to that private campaign unless a different build is named.
 
@@ -27,9 +28,12 @@ Open the printed local link for the [first voyage](PLAYTEST.md#start-here). Chec
 - [x] Deal five cards in [Four Bells](PLAYTEST.md#what-to-try-in-combat). Spend crew to turn, fire or repair across four bells. The cards steer the ship. Preview the 3D pass, then resolve it with battle animation and sound.
 - [x] Give rivals declared courses, attack patterns, armour, station targets and phase changes. Let quiet shots, powder, damaged stations and crew assists change the next decision.
 - [x] Resolve victory, withdrawal, rescue and interrupted battles on the voyage. Keep [station combat](PLAYTEST.md#station-combat-in-existing-saves) available to older saves.
-- [ ] Give enemies distinct attacks that build over multiple turns. Let the player see the warning and find a way to interrupt or evade the attack.
-- [ ] Add ship-to-ship boarding with a choice about which crew to commit. The current boarding launch serves land battles.
-- [ ] Add status effects and card combinations that reward planning across turns. Check that previews and resumed fights agree.
+
+The following three items passed the [Salt Steps playtest](PLAYTEST.md#try-the-corsair-at-salt-steps) and [campaign runs](PLAYTEST.md#testing-the-12-hour-goal) on `feat/reach-combat-depth` on 23 December 2026.
+
+- [x] Give all twelve rivals a [charged attack](PLAYTEST.md#interrupting-a-strike). Show the warning, the condition to interrupt and the escape route on the strike turn. Change the Leviathan’s counter each phase.
+- [x] Board six kinds of ship once per fight. Send bow crew to cancel fire or gunners to raid the magazine. Compare range, crew, damage and Wake at each free bell. The landing party stays separate.
+- [x] Chain bow and gun hits across hands with Hooked and Exposed. Check the forecast, interrupted fights, replays, a damaged station and a single prize after boarding.
 
 ## 3. Ship progression
 

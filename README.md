@@ -38,6 +38,8 @@ node tools/serve.mjs 3000   # or choose a port
 
 On `main` the private preview includes both the new ocean and the [first voyage](docs/expansion1/ROADMAP.md#which-build-has-what). Try **Shipyard → Cast off & plot → Sail & hail** to meet the ferryman on the crossing.
 
+On `feat/reach-combat-depth`, use `npm run preview:combat` to [face the Ash Corsair at Salt Steps](docs/expansion1/PLAYTEST.md#try-the-corsair-at-salt-steps). Play **Tack left → Harpoon → Sail four bells**, then **Tack left → Board → II** to compare boarding parties. You can keep sailing after the fight.
+
 **Before closing the tab, choose Export campaign** at a dock or in the ship’s **Log**. Refresh resumes in the same tab. Use **Menu → Import save** in a fresh preview to continue later. Ctrl+C stops the server. Each launch prints a new loopback link. The regular save stays separate. GitHub Pages and `npm start` keep the harbour closed.
 
 **Short skiff trial.** On Lantern Isle choose **Shipyard → Log → Skiff trial → Oak ribs → Gull Rock → Run downwind → Slip past**. This [standalone encounter](docs/expansion1/DROWNED_REACH.md#skiff-playtest) uses its own score and replay. The [Shattered Coast chart](http://localhost:8080/tools/coast.html) served by `npm start` still shows the original seven islands.
@@ -71,6 +73,7 @@ npm run check:preview        # verify the public lock and the tab-only playtest
 npm run check:voyage         # standalone skiff trial
 npm run check:sailing        # steer, pause and resume on the overworld in WebGL, tilt and flat views
 node tools/browser/check-crew-campaign.mjs --first-voyage  # Four Bells, Gull Rock and the first hull upgrade
+node tools/browser/check-crew-campaign.mjs --tactics       # Salt Steps, boarding, a charged hit and recovery
 node tools/sim/seaTrials.mjs 12 --bells                   # compare Four Bells builds
 npm run check:fleet          # older station battles, landing and return to port
 node tools/sim/fleet.mjs everwake all oaths --overworld --samples  # station saves in shots/crew

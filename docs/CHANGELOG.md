@@ -36,6 +36,13 @@ This file records notable project changes, newest first. There are no releases y
 
 ### Four Bells at sea
 
+#### Charged strikes and boarding on `feat/reach-combat-depth` (2026-12-23)
+
+- Use `npm run preview:combat` to [play the Ash Corsair fight](expansion1/PLAYTEST.md#try-the-corsair-at-salt-steps). The regular preview still opens at Lantern Isle and the public game still ends at the overlook.
+- Twelve rivals warn you a turn before their heavy attack. Break the wind-up, dodge the striped area, block the damage or risk a station. Later foes have thicker armour. The Leviathan changes its weakness each phase.
+- Close on another ship and choose one boarding party per battle. Cut the stays to stop enemy fire or risk a loud powder raid. The station you send stays empty for the rest of the turn.
+- A bow hit leaves the enemy Hooked next turn, extending boarding range and boosting the first gun hit. A gun hit leaves them Exposed to a stronger, quieter bow hit. Older battles keep their rules through settlement.
+
 #### First voyage on the Shattered Coast
 
 - Follow six missing keepers through the [private campaign](expansion1/PLAYTEST.md#first-playtest). Choose any four outposts to reach the Crown. The first pass at Gull Rock highlights a turn and a possible shot from your own cards.
