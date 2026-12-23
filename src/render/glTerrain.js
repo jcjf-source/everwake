@@ -55,7 +55,8 @@ import { hashCoords } from '../core/hash.js';
 import { BASE_HEX_SIZE } from './camera.js';
 import { terrainHeight, UNKNOWN_HEIGHT, isWaterTerrain, TILT_SQUASH } from './tiltView.js';
 import { COAST_WATER, shoreStyle } from './coastStyle.js';
-import { lightTide, reachDepth, reachSheen, reachLift, reachRipple } from './reachTide.js';
+import { lightTide, reachDepth, reachSheen, reachLift, reachRipple, reachFoam } from './reachTide.js';
+import { seaWaves } from './seaDetail.js';
 import {
   tileColour, EDGE_NEIGHBOURS, SOIL_MIX, UNKNOWN_TOP, UNKNOWN_FADE_RINGS, unknownVeil,
   WATER_CALM, WATER_STORM, REMEMBERED_MIX, REMEMBERED_LAND, RIDGE_WAYS,
@@ -802,7 +803,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     uKeel: { value: new THREE.Vector4() },
     uHull: { value: new THREE.Vector2() },
     uTide: { value: new THREE.Vector4(0,0,0,0) },
-    uTideWind: { value: null },
+    uTideWaves: { value: null },
+    uTideFoam: { value: null },
     uStorm: { value: 0 },
     uWake: { value: 0 },
     // The day (dayLight.js): how far into night, the warmth of dawn and dusk, and how much of the sun's sparkle is on the water.
@@ -1026,10 +1028,10 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     vBegin: `vNear = aNear; vFar = aFar; vStill = aStill; vLights = aLights; vShoreD = aShoreD; vDepth = aDepth; vShoreDir = aShoreDir; vSea = aSea;\n${PLACE}\n${reachLift}`,
     fDecl: `uniform float uWaterTime; uniform float uStorm; uniform float uWaterQ; uniform vec3 uSunDir; uniform float uDay; uniform float uNight; uniform vec3 uAbsorb; uniform vec3 uSkyCol; uniform vec3 uSunCol;
   uniform vec4 uKeel; uniform vec2 uHull; uniform vec4 uTide; uniform vec2 uPx;
-  uniform sampler2D uTideWind; uniform float uWake;
+  uniform sampler2D uTideWaves; uniform sampler2D uTideFoam; uniform float uWake;
   uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uShallowStorm; uniform vec3 uDeepStorm; uniform vec3 uAbyss; uniform vec3 uAbyssStorm;
   varying float vShoreD; varying float vDepth; varying vec2 vShoreDir; varying float vSea;
-  varying vec3 vNear; varying vec3 vFar; varying vec3 vStill; varying vec3 vLights;\n${PLACE_DECL}\n${NOISE}\n${STREWN}
+  varying vec3 vNear; varying vec3 vFar; varying vec3 vStill; varying vec3 vLights;\n${PLACE_DECL}\n${NOISE}\n${STREWN}\n${seaWaves}
   // The gap between the nearest two of a field of drifting points: small along the cells' edges.
   float cellEdge(vec2 p, float t){
     vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
@@ -1121,6 +1123,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     vec4 wv = waves(wP, uWaterTime, uStorm);
     float wCrest = wv.w;
     float wFoam = 0.0;
+    vec4 tideWaves = vec4(0.0);
     float wIce = 0.0; float wMatte = 0.0;
     float wRough = uWaterQ > 0.5 ? gust(wP, uWaterTime) : 0.5;
     // The sea's swell, fading out where the water is not the sea's and right at a shore.
@@ -1178,6 +1181,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       if (uWaterQ > 0.5 && line + horses > 0.0) foamBreak = (0.5 + 0.6 * smoothstep(0.3, 0.7, vn(wP * 7.0 + t * vec2(0.4, -0.2))));
       line *= 1.0 - 0.85 * vStill.y;
       wFoam = clamp(line * foamBreak + caps * 0.6 + horses * foamBreak * 0.85, 0.0, 1.0);
+      ${reachFoam}
       c = mix(c, c * 1.3 + 0.04, wet * 0.5);
       if (vStill.z > 0.01 && uWaterQ > 0.5) {
         // Leaves, gathered by the shore.
@@ -1233,7 +1237,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     float tideBreak=0.;
     {
       float wind = max(wRough, uStorm);
-      vec2 micro = uWaterQ > 1.5
+      vec2 micro = uTide.x > 0.5 ? vec2(0.0) : uWaterQ > 1.5
         ? vec2(fbmR(wP * 7.0 + vec2(uWaterTime * 0.45, 0.0)), fbmR(ROT * wP * 7.0 + vec2(31.0, -uWaterTime * 0.4))) - 0.5
         : uWaterQ > 0.5
           ? vec2(vn(wP * 7.0 + vec2(uWaterTime * 0.45, 0.0)), vn(ROT * wP * 7.0 + vec2(31.0, -uWaterTime * 0.4))) - 0.5

@@ -2,6 +2,7 @@
  * coordinates. It never queries a tile, a patrol or the fog memory. */
 import * as T from '../vendor/three.module.min.js';
 import { windTexture } from './reachWater.js';
+import { waveTile, foamTile } from './seaDetail.js';
 import { ANCHORS } from './reachSky.js';
 import { obelisk } from './reachAnchors.js';
 import { deepGate } from './deepGate.js';
@@ -212,8 +213,9 @@ function surface(uniforms,source,width,y) {
 }
 
 export function createGlAbyss(scene,U) {
-  U.uTideWind.value=windTexture();
-  const uniforms={wind:U.uTideWind,uWaterTime:U.uWaterTime,
+  U.uTideWaves.value=waveTile();
+  U.uTideFoam.value=foamTile();
+  const uniforms={wind:{value:windTexture()},uWaterTime:U.uWaterTime,
     uTide:U.uTide,uPx:U.uPx,uStorm:U.uStorm};
   const fog=surface(uniforms,unseen,1100,-.41);
   fog.frustumCulled=false;

@@ -54,6 +54,16 @@ export function passageView(canvas,{current,quality,motion,vessel,dawn=false}) {
       hull.vessel.rotation.set(roll,boat.turn,pitch,'YZX');
       wash.sample(time,X,Z,boat.turn,boat.thrust,length,beam);
       const pose=chase(at,boat.turn,shot,aspect,time,size,motion);
+      // Ride over the seas between the lens and the ship. The glass never dips
+      // under, and no crest stands in front of the deck for long.
+      let clear=pose.y;
+      for(const f of [0,.14,.3,.46]) {
+        const px=pose.x+(x-pose.x)*f,pz=pose.z+(z-pose.z)*f;
+        const sea=swell.height(px+X-x,pz+Z-z,time)+(f?3.4:7.5);
+        const need=(sea-(level+2)*f)/(1-f);
+        clear=(clear+need+Math.hypot(clear-need,2.2))*.5;
+      }
+      pose.y=clear;
       if(dawn) return pullBack(pose,at,time,aspect,motion);
       land(at,pose,time);
       spray(boat,at,pose,time);

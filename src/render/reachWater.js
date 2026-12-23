@@ -2,6 +2,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { windWaves } from './windSwell.js';
 import { keelWash } from './keelWash.js';
 import { createRng } from '../core/rng.js';
+import { waveTile, foamTile, seaWaves } from './seaDetail.js';
 import { ANCHORS, LIGHTHOUSE, MAELSTROM, SEA, STRIKES, horizon } from './reachSky.js';
 
 // Keep the mesh fixed in world space. A logarithmic fan uses most of its
@@ -199,7 +200,7 @@ void main() {
 }
 `;
 
-const fragmentShader = common + horizon + keelWash + `
+const fragmentShader = common + horizon + keelWash + seaWaves + `
 uniform float daylight;
 uniform float flash;
 uniform vec3 sun;
@@ -207,26 +208,27 @@ uniform vec3 stormLight;
 uniform vec3 strikes[3];
 uniform vec3 crestLight;
 uniform vec3 power;
-uniform sampler2D wind;
+uniform sampler2D waves;
+uniform sampler2D foamLace;
 #if WATER_QUALITY > 0
   uniform sampler2D reflection;
   uniform mat4 mirrorMatrix;
 #endif
 
-// Ripples are carried by the wind offshore and by the current in the eye.
-vec4 ripples(vec2 p) {
-  vec4 a = texture2D(wind, (p - vec2(1.7,6.2)*clock)/352.);
-  vec4 b = texture2D(wind, (rotate2(.72)*p - vec2(-1.4,4.3)*clock)/154.);
-  b.xy = rotate2(-.72)*(b.xy-.5) + .5;
-  vec4 chop = (a-.5) + (b-.5)*.72;
-  #if WATER_QUALITY > 1
-    vec4 c = texture2D(wind, (rotate2(-.38)*p - vec2(.8,3.2)*clock)/67.);
-    c.xy = rotate2(.38)*(c.xy-.5) + .5;
-    chop += (c-.5)*.55;
+// The wind's waves, from seas as long as the ship down to ripples a hand
+// across. Slope, height, and the roughness of what is too small to see.
+vec4 ripples(vec2 p, float away) {
+  vec4 chop = seaWaves(waves, p, .31, 152., 7.6, .175, clock)*vec4(1.,1.,.62,1.);
+  chop += seaWaves(waves, p, -.52, 37., 3.9, .17, clock)*vec4(1.,1.,.38,1.);
+  #if WATER_QUALITY > 0
+    chop += seaWavesNear(waves, p, .87, 8.3, 1.8, .14, clock, away, 900.)*vec4(1.,1.,.14,1.);
+    chop += seaWavesNear(waves, p, -.17, 1.9, .8, .105, clock, away, 210.)*vec4(1.,1.,.0,1.);
   #endif
-  vec4 spiral = texture2D(wind, flow*eye.x*1.39) - .5;
-  return mix(chop, spiral, eye.y);
+  return chop;
 }
+
+// Everything is lit in linear light and turned back for the screen at the end.
+vec3 linear(vec3 c) { return c*c; }
 
 vec3 reflectedSky(vec3 ray, float rough, float warm, float cold) {
   vec3 sky = vec3(.235,.18,.24) + vec3(.59,.17,.06)*warm + vec3(.27,.38,.52)*cold;
@@ -245,7 +247,7 @@ vec3 reflectedSky(vec3 ray, float rough, float warm, float cold) {
   #else
     sky *= .65 + .45*smoothstep(.0,.26,ray.y);
   #endif
-  return sky;
+  return linear(sky);
 }
 
 float turbulence(vec2 p) {
@@ -271,97 +273,142 @@ void main() {
   #ifdef ON_PASSAGE
     rippleAt += waveOrigin;
   #endif
-  vec4 chop = ripples(rippleAt);
+  vec4 chop = ripples(rippleAt,distanceOut);
+  // The current in the eye drags out the wind's waves.
+  chop *= 1.-.72*pull;
   float broad = turbulence(p*.012 + clock*.04);
-  float fine = turbulence((p - clock*vec2(1.,4.2))*.14);
-  float froth = turbulence((p + 18.*chop.xy)*.055);
-  float churn = .3*chop.w + .38*chop.z + .55*fine + .45*froth - .5;
+  vec4 lace = texture2D(foamLace, (rippleAt + 2.6*chop.xy - vec2(.6,1.7)*clock)/19.);
+  #if WATER_QUALITY > 0
+    // Finer threads inside the holes of the wide ones, for the water under the lens.
+    if (distanceOut < 260.) {
+      vec4 threads = texture2D(foamLace, (rippleAt.yx + 1.1*chop.yx - vec2(1.3,.5)*clock)/5.3);
+      vec2 torn = mix(lace.rg, lace.rg*(.45+1.1*threads.rg), .62);
+      torn = mix(threads.rg, torn, .25+.75*smoothstep(12.,85.,distanceOut));
+      lace.rg = mix(torn, lace.rg, smoothstep(150.,260.,distanceOut));
+    }
+  #endif
+  float froth = lace.r;
+  float churn = .42*chop.z + .55*lace.g + .45*lace.b - .5;
   vec3 facet = normalize(cross(dFdx(surface),dFdy(surface)));
-  vec3 normal = normalize(vec3(-slope.x,1.,-slope.y));
-  normal = normalize(mix(normal,facet,.065 + .11*pull + .26*swell.z));
-  normal.xz -= chop.xy*(.25+.18*broad);
-  normal = normalize(normal);
+  // Slopes add. The long swell carries the wind's waves on its back, steepest near its crests.
+  float lift = smoothstep(-.22,.42,swell.y);
+  float gusts = (.62+.5*broad)*(.72+.5*lift);
+  vec2 tilt = slope + chop.xy*gusts;
+  vec3 normal = normalize(vec3(-tilt.x,1.,-tilt.y));
+  normal = normalize(mix(normal,facet,.12*pull + .2*swell.z));
+  // What lies between the pixels still scatters the light. A little of it is always there.
+  float variance = .0042 + chop.w*gusts*gusts;
 
   float warm = exp(-2.7*length(r-sun));
   float cold = exp(-3.2*length(r-stormLight));
   float east = smoothstep(-.46,.29,r.x);
-  float face = clamp(dot(normal,-r),.0,1.);
-  float fresnel = .04 + .96*pow(1.-face,4.);
+  // A face seen from behind is hidden by the wave in front of it.
+  float face = max(dot(normal,-r),.0);
+  float fresnel = seaFresnel(face, sqrt(variance));
   vec3 ray = reflect(r,normal);
-  float rough = .72 + 1.02*broad + .74*smoothstep(1200.,4000.,distanceOut);
-  vec3 reflected = reflectedSky(ray,rough,warm,cold);
+  ray.y = abs(ray.y)+.012;
+  float rough = 1.1 + 13.*sqrt(variance)*smoothstep(0.,1500.,distanceOut) + 3.2*sqrt(variance);
+  vec3 reflected = reflectedSky(ray,min(rough,5.),warm,cold);
 
-  // Light through the front of the swell, greener in the shallows and
-  // nearly black between waves. Keep the creature below the reflections.
-  float crest = smoothstep(-3.,11.,swell.x + 7.*chop.z);
-  float trough = smoothstep(-12.,5.,swell.x);
-  vec3 deep = mix(vec3(.081,.041,.081),vec3(.012,.049,.088),east);
-  vec3 scatter = mix(vec3(.29,.15,.14),vec3(.055,.246,.272),east);
-  scatter += vec3(.08,.19,.16)*swell.z;
-  vec3 water = mix(deep,scatter,.14+.55*crest+.28*swell.z);
-  water = mix(water,vec3(.086,.013,.048)+crestLight*crest*crest,redSea*(1.-released));
-  water = mix(water,vec3(.021,.097,.154)+vec3(.044,.19,.19)*crest,released);
-  water *= .69 + .38*trough;
+  // Light that has been down into the water. Nearly black looking
+  // into a trough, and lit through where a crest stands thin
+  // between the eye and the sun, or the storm.
+  float crest = smoothstep(-3.,11.,swell.x + 4.*chop.z);
+  vec3 deep = mix(vec3(.0050,.0022,.0050),vec3(.0008,.0030,.0072),east);
+  vec3 scatter = mix(vec3(.060,.021,.017),vec3(.006,.047,.056),east);
+  vec3 bloodDeep = vec3(.0098,.0012,.0030);
+  vec3 bloodLit = vec3(.115,.0085,.0125)+.18*crestLight*crestLight;
+  float red = redSea*(1.-released);
+  deep = mix(mix(deep,bloodDeep,red),vec3(.0012,.0095,.0200),released);
+  scatter = mix(mix(scatter,bloodLit,red),vec3(.0100,.0880,.0980),released);
+  scatter += vec3(.012,.036,.028)*swell.z;
+  float thin = clamp(.5 + .085*swell.x + .30*chop.z, 0., 1.4);
+  float through = pow(max(0.,dot(normalize(sun.xz),r.xz)),3.)*(.35+.65*warm);
+  float coldThrough = pow(max(0.,dot(normalize(stormLight.xz),r.xz)),3.)*(.3+.7*cold);
+  float leaning = pow(clamp(.5+.5*dot(normal,-r),0.,1.),2.);
+  vec3 water = deep + scatter*(.10+.30*crest)*(.35+.65*face*face)*leaning;
+  water += scatter*thin*thin*lift*(vec3(1.55,.95,.62)*through + vec3(.6,.86,1.15)*coldThrough*(.7+.5*flash));
+  // The slopes turned to a light take more of it in, which models each
+  // wave even where the water is looked straight down into.
+  vec2 warmWay = normalize(sun.xz), coldWay = normalize(stormLight.xz);
+  float lit = dot(normal.xz,warmWay), chill = dot(normal.xz,coldWay);
+  water *= .72 + .36*smoothstep(-12.,5.,swell.x);
+  water *= max(.12, 1. + 1.25*lit + .7*chill);
+  water += vec3(.0055,.0080,.0150)*max(0.,chill+.10)*2.2;
   vec2 beast = p - vec2(430.*sin(2.03-.018*clock), -846.);
   beast.y += 83.*sin(.015*beast.x-clock*.16) + .14*beast.x + normal.z*25.;
   float body = (1.-smoothstep(.65,1.04,length(beast/vec2(344.,69.))))*(1.-released);
-  water = mix(water, vec3(.009,.018,.041),body*.91);
+  water = mix(water, vec3(.0002,.0005,.0016),body*.91);
 
-  vec3 colour = mix(water, reflected, (.15+.62*fresnel)*(1.-.34*body));
-  float sunDot = max(0.,dot(normal,normalize(sun-r)));
+  vec3 colour = mix(water, reflected, min(1.,fresnel*1.12+.022)*(1.-.34*body));
 
-  float gold = .35*pow(sunDot,23.) + .98*pow(sunDot,123.) + 1.47*pow(sunDot,455.);
+  // Glitter: each light is thrown back by whichever facets happen to face it.
+  float gold = seaGlint(normal,normalize(sun-r),variance+.0016);
   // Each bolt paints its own trail of broken light across the swell.
   float silver = 0.;
   for (int i=0; i<3; ++i) {
     float bright = i==1 ? .33+.55*power[i] : .32*power[i]*power[i];
-    float facing = max(0.,dot(normal,normalize(strikes[i]-r)));
-    silver += (.37*pow(facing,21.)+.82*pow(facing,152.))*bright;
+    silver += seaGlint(normal,normalize(strikes[i]-r),variance+.0030)*bright;
   }
-  colour += mix(vec3(1.,.462,.194),vec3(1.37,.94,.46),released)*gold*(.83+.21*broad);
-  colour += vec3(.62,.78,1.)*silver;
-  colour += mix(vec3(.405,.12,.041),vec3(.46,.272,.087),released)*warm*(.15+crest);
-  colour += vec3(.123,.167,.246)*cold*flash*crest;
+  float mirror = .02+.98*pow(1.-max(0.,dot(normalize(sun-r),-r)),5.);
+  colour += mix(vec3(1.,.27,.055),vec3(1.5,.86,.27),released)*gold*(.0062+.020*mirror);
+  colour += vec3(.40,.58,1.)*silver*.0085;
   colour *= 1.-body*.52*(1.-.62*fresnel);
-  // Roll off intense highlights while preserving their colour.
-  colour = min(colour,.72) + .28*(1.-exp(-max(colour-.72,0.)/.28));
 
-  // Thin torn whitecaps on compressed crests and the wash against stone.
-  float cap = smoothstep(.23,.55,swell.y + .36*churn + .13*chop.w);
-  float foam = cap*(.19+.8*smoothstep(-.12,.26,churn));
-  #if WATER_QUALITY > 0
-    // Wind tears each crest into streaks of aerated water behind it.
-    vec2 wake = rotate2(-.44)*(p - vec2(2.9,7.2)*clock);
-    float wisps = turbulence(wake*vec2(.128,.31) + 1.42*chop.xy);
-    float broken = smoothstep(.42,.75,wisps+.48*churn+.18*chop.z);
-    foam += .38*broken*smoothstep(.17,.38,swell.y+.29*churn);
+  // Crests break where the sea is drawn together. Fresh foam is a solid
+  // sheet. It thins to lace and is left behind on the back of the wave.
+  float breaking = swell.y + .15*chop.z + .16*(broad-.5);
+  float fresh = smoothstep(.30,.66,breaking)*(.42+.58*lace.b);
+  float old = smoothstep(.02,.40,breaking + .30*(lace.b-.5))*(.30+.42*broad);
+  float cover = max(fresh, old*.74);
+  #if WATER_QUALITY > 1
+    // The wind draws what is left out into long streaks.
+    vec2 blown = rotate2(-.44)*(rippleAt - vec2(1.,3.2)*clock);
+    float streaks = texture2D(foamLace, blown/vec2(46.,310.)).b*turbulence(blown*vec2(.9,.11));
+    cover = max(cover, .40*smoothstep(.34,.72,streaks));
   #endif
+  cover *= 1.-pull;
   float shore = surf(churn + .25*(broad-.5));
-  foam = max(foam,shore);
+  cover = max(cover,min(1.,shore));
   #ifdef ON_PASSAGE
     colour = underHull(rippleAt,colour,froth);
-    foam = max(foam,trailingFoam(rippleAt,churn,froth));
+    cover = max(cover,min(1.,1.35*trailingFoam(rippleAt,churn*.6,.35+.4*lace.b)));
   #endif
-  vec3 white = mix(vec3(.88,.64,.58),vec3(.68,.83,.92),east);
-  white += vec3(.23,.12,.08)*warm + vec3(.19,.23,.3)*cold*flash;
-  colour = mix(colour,white,clamp(foam*(.69+.46*fine),0.,1.));
+  // Lace close by, which melts into an even tone where its threads are finer than the pixels.
+  float foam = seaFoam(lace,cover);
+  // Foam is matt. It takes the light of the sky and whichever side the wave turns to it.
+  float sunside = clamp(.42+1.5*lit,0.,1.);
+  float stormside = clamp(.42+1.5*chill,0.,1.);
+  vec3 white = mix(vec3(.215,.145,.155),vec3(.150,.185,.255),east);
+  white += mix(vec3(.42,.150,.070),vec3(.62,.46,.27),released)*sunside*(.25+.75*warm);
+  white += vec3(.20,.27,.42)*stormside*(.2+.8*cold)*(.65+.6*flash);
+  white *= .80+.5*lace.g;
+  // Air under the surface pales the water around the foam.
+  colour = mix(colour, scatter*.9+white*.10, .55*smoothstep(.25,1.,cover));
+  colour = mix(colour,white,foam*(.42+.50*cover));
+
+  // Roll off intense highlights while preserving their colour, then back to the screen's curve.
+  colour = min(colour,.55) + .45*(1.-exp(-max(colour-.55,0.)/.45));
+  colour = sqrt(max(colour,0.));
 
   // Stretch the froth along the current. Each octave moves inward at
   // the same rate and orbits with the displaced spiral ridges above.
-  float rim = d + .048*chop.z + .017*chop.w;
+  if (pull > 0.) {
+  float rim = d + .055*chop.z;
   float drift = rim + clock*.018;
   float stream = turbulence(flow*2.4 + vec2(13.*drift,.0));
   float ribbon = turbulence(flow*4.2 + vec2(61.*drift,1.) + stream);
-  float lace = turbulence(flow*8.7 + vec2(179.*drift,.0) + ribbon);
-  float streak = .42*stream + .36*ribbon + .22*lace;
+  float frill = turbulence(flow*8.7 + vec2(179.*drift,.0) + ribbon);
+  float streak = .42*stream + .36*ribbon + .22*frill;
   float turn = eye.z*.5+.5;
   float wash = smoothstep(.51,.79,streak+.18*turn+.11*churn-.092);
-  float red = exp(-abs(rim-.56)*7.4) * (.38+.67*turn+.43*stream);
+  float ember = exp(-abs(rim-.56)*7.4) * (.38+.67*turn+.43*stream);
   vec3 vortex = colour*(.23+.56*streak+.16*turn);
-  vortex += vec3(.59,.018,.042)*red;
-  vortex += vec3(.56,.46,.48)*wash*(.49+.56*lace);
+  vortex += vec3(.59,.018,.042)*ember;
+  vortex += vec3(.56,.46,.48)*wash*(.49+.56*frill);
   vortex *= smoothstep(.333,.589,rim+.06*(streak-.5));
   colour = mix(colour,vortex,pull);
+  }
 
   float haze = smoothstep(2450.,11800.,distanceOut);
   vec3 mist = seaMist(r,sun,stormLight,released);
@@ -372,7 +419,7 @@ void main() {
 export function createReachWater(sky, quality, { released=false, redSea=false, wash=null }={}) {
   const tier = quality.waterQuality ?? 2;
   const { grain, clock, flash, daylight, sun, stormLight, power } = sky.material.uniforms;
-  const wind = windTexture();
+  const waves = waveTile(tier === 2 ? 4 : 1), foamLace = foamTile(tier || 1);
   const mirror = new THREE.PerspectiveCamera();
   const mirrorMatrix = new THREE.Matrix4();
   const target = tier ? new THREE.WebGLRenderTarget(1, 1, {
@@ -384,7 +431,7 @@ export function createReachWater(sky, quality, { released=false, redSea=false, w
       grain, clock, daylight, flash, sun, stormLight, power,
       ...(wash ? {track:{value:wash.points},waveOrigin:{value:new THREE.Vector2()}} : {}),
       strikes: { value: STRIKES.map(({ x, y, z }) => new THREE.Vector3(x, y, z).normalize()) },
-      wind: { value: wind },
+      waves: { value: waves }, foamLace: { value: foamLace },
       reflection: { value: target?.texture },
       mirrorMatrix: { value: mirrorMatrix },
       level: { value: SEA },
@@ -440,7 +487,8 @@ export function createReachWater(sky, quality, { released=false, redSea=false, w
     }
   }
   material.addEventListener('dispose', () => {
-    wind.dispose();
+    waves.dispose();
+    foamLace.dispose();
     target?.dispose();
   });
   return { mesh, prepare };

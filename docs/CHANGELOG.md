@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### A real sea
+
+- The Drowned Reach's water has real waves: wind seas from long swell down to ripples, crests that break into torn foam, and the eclipse and the lightning scattered in broken glitter. The Waterline, the overlook, sea fights and the sailing map all share it.
+- The Waterline's camera rides over a tall wave and no longer dips under one.
+
 ### The Raft, seen
 
 - Once you have the Raft, water is crossed on it: it waits off the bank, you step aboard and stand while it carries you, and you walk off at the far side. Before, the wanderer ran across the water.

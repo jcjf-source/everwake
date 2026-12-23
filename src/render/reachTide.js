@@ -40,14 +40,31 @@ export const reachLift = `
     transformed.y+=rise*smoothstep(.8,2.6,distance(p,uKeel.xy))*(1.+uStorm*.48);
   }`;
 
-// Small ripples catch the light between the much larger wave fronts.
+// The wind's waves, from the shared tile (seaDetail.js), in place of the lakes' noise: three
+// sizes of sea running the same way as the swell, sharp at the crest.
 export const reachRipple = `
-  if (uTide.x>.5) {
-    vec4 a=texture2D(uTideWind,wP*.113-vec2(.026,.061)*uWaterTime);
-    vec4 b=texture2D(uTideWind,wP.yx*.247-vec2(.084,-.052)*uWaterTime);
-    grad=grad*1.18+(a.rg-.5)*.44+(b.gr-.5)*.28;
-    wCrest=mix(wCrest,clamp(.68*a.b+.32*b.b,0.,1.),.31);
-    tideBreak=smoothstep(.67,.91,a.b*.62+.26*b.a+.26*wv.z+.15*sw.z)*(.46+.54*b.b);
+  if (uTide.x > .5) {
+    float blow = (.62+.6*wRough)*(1.+.45*uStorm);
+    grad = (wv.xy*.030+sw.xy*.20) + tideWaves.xy*blow;
+    wCrest = clamp(.36+.30*tideWaves.z+.25*sw.z,0.,1.);
+    tideBreak = wFoam;
+  }`;
+
+// Foam lies in lace, thick on a breaking crest and torn on the back of the wave.
+export const reachFoam = `
+  if (uTide.x > .5) {
+    tideWaves = seaWaves(uTideWaves,wP,-1.27,13.,.50,.125,uWaterTime);
+    tideWaves += seaWaves(uTideWaves,wP,-2.03,3.7,.29,.110,uWaterTime)*vec4(1.,1.,.6,1.);
+    if (uWaterQ > .5) tideWaves += seaWaves(uTideWaves,wP,-.62,1.13,.15,.080,uWaterTime)*vec4(1.,1.,.2,1.);
+    // Seen from high up, the sea lies calmer: what is lost to the eye goes into the roughness.
+    float height = 1.-.5*smoothstep(.018,.055,length(fwidth(wP)));
+    tideWaves.w += dot(tideWaves.xy,tideWaves.xy)*(1.-height);
+    tideWaves.xy *= height;
+    vec4 lace = texture2D(uTideFoam,(wP+.12*tideWaves.xy-vec2(.05,.02)*uWaterTime)/2.3);
+    float breaking = .30*tideWaves.z+.42*sw.z+.8*(lace.b-.5);
+    float cover = (.62+.38*uStorm)*smoothstep(.62-.25*uStorm,1.25,breaking)*wSea;
+    cover = max(cover,.30*smoothstep(.30,1.0,breaking)*wSea);
+    wFoam = max(seaFoam(lace,cover)*.9,clamp(line,0.,1.)*(.35+.65*lace.r));
   }`;
 
 // The Reach keeps its own gradient at the drop-off. Ash-red over the
@@ -58,7 +75,7 @@ export const reachDepth = `
     vec3 body = mix(vFar,vNear,exp(-vDepth*.82));
     body *= mix(.45,1.55,steep);
     body += vec3(.043,.001,.006)*steep*steep*(.36+.64*open);
-    body *= 1.-uStorm*.39;
+    body *= .66-uStorm*.24;
     vec3 cold = vec3(.006,.037,.075)*(.92+steep);
     c = mix(body,cold+body*.36,uTide.z*.84);
     // Something too long to fit in the lantern's pool. A raised Wake
@@ -85,11 +102,15 @@ export const reachSheen = `
     vec2 pixel = gl_FragCoord.xy / uPx;
     float side = (viewMatrix * vec4(wN.x,0.,wN.z,0.)).x;
     float east = pixel.x + .37*side;
-    float spark = smoothstep(.46,.91,wRough*.19+.46*wCrest+.25*wv.z+.34*sw.z+.16+tideBreak*.41);
+    // Only the facets that tip a light at the eye flash. Those too small to see spread it.
+    vec3 toEye = normalize(cameraPosition-vWp);
+    vec3 away = normalize(vec3(-toEye.x,.16,-toEye.z));
+    float spread0 = .010+tideWaves.w;
+    float spark = min(1.6,seaGlint(wN,normalize(toEye+away),spread0)*.030);
     float western = exp(-abs(east-.235)*9.);
     float eastern = exp(-abs(east-.8)*8.);
     float spread = .13 + .87*pixel.y;
-    float glitter = (.053+spark*spark*1.92+.53*tideBreak)*spread;
+    float glitter = (.022+spark*.92)*spread;
     vec3 copper = mix(vec3(1.,.259,.069),vec3(1.,.64,.28),uTide.z)*western*(1.-uStorm*.65);
     vec3 lightning = vec3(.39,.615,1.)*eastern*(.82+.54*uTide.w+.35*uStorm);
     float rim = .016+.062*max(0.,wv.z+sw.z*.42);
@@ -97,6 +118,5 @@ export const reachSheen = `
     // On the shaded half, cold skylight also reaches the troughs.
     reflectedLight.directDiffuse*=vec3(1.-.34*eastern,1.,1.);
     reflectedLight.indirectDiffuse*=vec3(1.-.26*eastern,1.,1.);
-    float cap=tideBreak*(.12+.26*uStorm)*wSea;
-    totalEmissiveRadiance += ((copper+lightning)*glitter+red*rim+vec3(.81,.75,.9)*cap)*(1.-wFoam);
+    totalEmissiveRadiance += ((copper+lightning)*glitter+red*rim)*(1.-wFoam);
   }`;
