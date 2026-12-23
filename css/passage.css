@@ -13,6 +13,22 @@
   padding-bottom:2.3rem;
 }
 #reach-passage header div { flex:1; }
+#reach-passage .sea-watch {
+  position:absolute; top:calc(max(.9rem,env(safe-area-inset-top)) + 4.7rem);
+  left:max(1.6rem,env(safe-area-inset-left)); width:min(19rem,46vw);
+  display:grid; justify-items:start; gap:.38em; pointer-events:none;
+}
+#reach-passage .sea-watch button, #app[data-at-sea] .hud-button--intercept {
+  pointer-events:auto; color:#ffe0b5; border-color:#d7915c; background:linear-gradient(#411d21eb,#1d1119ed);
+}
+#reach-passage .sea-watch button:not([hidden]) { display:block; text-align:left; line-height:1.32; }
+#reach-passage .sea-watch button[data-flare] { box-shadow:0 0 22px #ea573139; }
+#reach-passage .sea-watch small { display:block; color:#ffb493; margin-top:.18em; }
+#reach-passage .sea-watch span {
+  color:#ffc0b2; border-left:2px solid #ea6b5c; padding:.38rem .6rem;
+  background:linear-gradient(90deg,#160e1fe8,#140916ba); font-size:.94em;
+}
+#reach-passage[data-scenery] .sea-watch { visibility:hidden; }
 #reach-passage h2 { font:400 clamp(1.45rem,2vw,2.9rem)/1.28 var(--font-display); margin:0; }
 #reach-passage header p { margin:0; color:#f1d2b4; }
 #reach-passage section {
@@ -48,6 +64,7 @@
   #reach-passage[open] { font-size:.875rem; }
 }
 @media (max-width:790px) and (min-height:501px) {
+  #reach-passage .sea-watch { left:.65rem; top:calc(max(.9rem,env(safe-area-inset-top)) + 7.8rem); font-size:.94em; }
   #reach-passage section { flex-direction:column; gap:.53rem; padding-top:1.6rem; }
   #reach-passage header { flex-wrap:wrap; justify-content:space-between; }
   #reach-passage header div { order:1; flex-basis:100%; text-align:center; }
@@ -55,6 +72,7 @@
   #reach-passage .passage-orders button { flex:1; }
 }
 @media (max-height:500px) {
+  #reach-passage .sea-watch { top:4.1rem; left:.65rem; width:min(17rem,45vw); font-size:.9em; }
   #reach-passage :is(header,section) { padding-block:.54rem; gap:.35rem; }
   #reach-passage h2 { font-size:1.17rem; }
   #reach-passage button[type] { padding:.3rem .5rem; }

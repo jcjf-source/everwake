@@ -10,6 +10,11 @@ import { dangerAt, seaStep, thunderAt } from '../src/world/seaHazards.js';
 import { weatherStep } from '../src/world/seaWeather.js';
 import { actions, changeCourse, pace, plan, tap } from '../src/ui/sailing.js';
 import { courseLabel, dangerText } from '../src/ui/seaOutlook.js';
+import { activeTracks, leviathan, roamingContact, roamer, roamers, seaMark, WASH } from '../src/world/seaLife.js';
+import { fleetOrders } from '../src/systems/fleet.js';
+import { plotIntercept } from '../src/ui/sailing.js';
+import { example } from '../src/bells/example.js';
+import { resume } from '../src/bells/encounter.js';
 
 const home=startAtHarbour('everwake'), w=home.world, turns=createTurnSystem();
 const {centres,tracks}=w.chart.lanes;
@@ -23,9 +28,10 @@ function reload(g) {
 }
 const tryOrder=(g,id,to,destination)=>turns.perform(g,{type:'fleet',id,to,destination});
 const order=(...args)=>assert.ok(tryOrder(...args).ok,args[1]);
-function ship(at=offset(-2),passed=true) {
+function ship(at=offset(-2),passed=true,bells=false) {
   const g=reload(home);
   order(g,'commission');
+  if(bells && !g.ship.bells) order(g,'bells.join');
   order(g,'cast');
   const s=g.ship;
   if(passed) {
@@ -181,4 +187,127 @@ test('invalid routing flags cost no turn and cannot enter a save',()=>{
   assert.deepEqual(snapshot(g),before);
   g.ship.course=bad;
   assert.equal(load(g).ok,false);
+});
+
+function chase(quiet=false,bells=true) {
+  const g=ship(offset(-5),true,bells);
+  g.ship.miles=274;
+  if(quiet) order(g,'rig');
+  return g;
+}
+const hunt=tracks[0].id;
+function closeIn(g) {
+  const p=plotIntercept(g,hunt);
+  for(const at of p.path) {
+    order(g,'sailStep',at,p.destination);
+    if(g.ship.battle) break;
+  }
+  return p;
+}
+
+test('only sailing moves a chase, with no jumps when cutter, creature or shadow round a bend',()=>{
+  const g=chase(),s=g.ship;
+  assert.equal(roamers(w,s).length,1);
+  assert.deepEqual(roamers(w,ship(offset(-2),false).ship),[]);
+  assert.equal(leviathan(w,s),null);
+  const m=roamers(w,s)[0];
+  const before=snapshot(g);
+  const next=plotIntercept(g,m.id);
+  assert.deepEqual(tap(g,m.cutter.at,null,null).preview.path,next.path);
+  assert.ok(actions(g,null,false).some(a=>a.id==='intercept'));
+  assert.ok(!hexEquals(next.destination,m.at));
+  assert.deepEqual(snapshot(g),before);
+  order(g,'rig');
+  assert.deepEqual(roamers(w,reload(g).ship)[0],m);
+  s.chains=6;
+  assert.equal(activeTracks(w,s).length,6);
+  for(const t of tracks) for(let i=0;i<t.path.length*2;i++) {
+    const a=roamer(t,s,i),b=roamer(t,s,i+1);
+    assert.ok(hexDistance(a.at,b.at)<=1);
+    assert.ok(hexDistance(a.cutter.at,b.cutter.at)<=1);
+    assert.ok(!hexEquals(a.cutter.at,a.at));
+    assert.ok(!a.rescue || a.left>0 && a.left<=32);
+  }
+  for(let i=0;i<w.chart.lanes.migration.length;i++) {
+    const a=leviathan(w,s,i);
+    assert.equal(hexDistance(a.at,leviathan(w,s,i+1).at),1);
+    assert.ok(w.isSailable(a.at));
+    assert.ok(w.islands.every(p=>hexDistance(a.at,p.landing.water)>2));
+  }
+});
+
+test('plot the actual interception, restore a Four Bells fight and pay for a rescue once on victory',()=>{
+  const g=chase(),p=closeIn(g);
+  assert.equal(g.ship.quarry,hunt);
+  assert.deepEqual(g.ship.at,p.intercept);
+  assert.equal(g.ship.miles,274+p.stopIn);
+  const award=seaMark(w,g.ship,hunt);
+  assert.equal(award.rescue,8);
+  const saved=reload(g),s=saved.ship;
+  function bell(id,props) {
+    const {seed,round}=s.battle;
+    assert.ok(turns.perform(saved,{type:'fleet',id:'bells.'+id,detail:{seed,round,...props}}).ok);
+  }
+  for(let n=0;s.battle.hp && n<20;n++) {
+    const {state,rig}=resume(s);
+    const o=example(state,rig);
+    bell('play',{slots:o.slots.map(card=>card?.card??card?.ship??null),keep:o.keep});
+  }
+  assert.equal(s.battle.hp,0);
+  assert.equal(s.bank,g.ship.bank);
+  assert.deepEqual(seaMark(w,s,hunt),award);
+  bell('claim',{mode:'silver'});
+  assert.ok(s.note.includes('Saved '+award.cutter.name));
+  assert.equal(s.bank,g.ship.bank+award.rescue+5);
+  assert.deepEqual(roamers(w,reload(saved).ship),[]);
+  assert.equal(tryOrder(saved,'mark.'+hunt).ok,false);
+  assert.equal(s.taken.filter(id=>id===hunt).length,1);
+  assert.equal(w.chart.marks.length,277);
+});
+
+test('a quiet approach gives the choice to slip by, attack or miss the flare',()=>{
+  const g=chase(true),s=g.ship;
+  const p=closeIn(g);
+  assert.equal(p.intercept,null);
+  assert.equal(s.battle,null);
+  const m=roamers(w,s)[0];
+  assert.ok(fleetOrders(g).find(o=>o.id==='mark.'+hunt).label.includes(m.cutter.name));
+  assert.equal(roamers(w,s,s.miles+m.left)[0].rescue,0);
+  assert.equal(roamingContact(w,s,tracks,s.at,s.miles,0),undefined);
+  assert.equal(roamingContact(w,s,tracks,s.at,s.miles,75).id,m.id);
+  order(g,'mark.'+hunt);
+  assert.equal(reload(g).ship.quarry,hunt);
+});
+
+test('old station captains can meet the same hunter, with no forged kills or distant battles',()=>{
+  const g=chase(false,false);
+  assert.equal(tryOrder(g,'mark.'+hunt).ok,false);
+  for(const id of ['roam-1','roam-6','roam-00','roam-0.0']) {
+    g.ship.taken.push(id);
+    assert.equal(load(g).ok,false);
+    g.ship.taken.pop();
+  }
+  closeIn(g);
+  assert.equal(reload(g).ship.quarry,hunt);
+  g.ship.miles+=12;
+  assert.equal(load(g).ok,false);
+});
+
+test('the Leviathan crosses the route, hits on entry and leaves a quiet passage to the finale',()=>{
+  const g=ship(),s=g.ship;
+  s.chains=1;
+  const mile=294,shadow=leviathan(w,s,mile);
+  const from=hexesInRange(shadow.at,WASH+1).find(h=>w.isSailable(h) && hexDistance(h,shadow.at)>WASH &&
+    hexDistance(h,leviathan(w,s,mile-1).at)>WASH && hexNeighbors(h).some(n=>hexDistance(n,shadow.at)===WASH && w.isSailable(n)));
+  const to=hexNeighbors(from).find(h=>w.isSailable(h) && hexDistance(h,shadow.at)===WASH);
+  s.at=from;
+  s.miles=mile-1;
+  const hit=plan(g,to).water.hazards[0];
+  assert.equal(hit.kind,'wash');
+  assert.equal(hit.harm,8);
+  assert.ok(!fleetOrders(g).some(o=>o.id==='mark.abyss'));
+  s.quiet=true;
+  assert.ok(!plan(g,to).water.hazards.some(h=>h.kind==='wash'));
+  s.finished=true;
+  assert.equal(leviathan(w,s),null);
 });

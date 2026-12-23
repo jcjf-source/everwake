@@ -1,6 +1,7 @@
 /** The long campaign. The overworld takes one checked step at a time.
  * A whole leg in simulation uses the same checks for each crossed hex. */
 import { checkDuel, makeContact, sailBells } from '../bells/encounter.js';
+import { roamers, seaMark } from '../world/seaLife.js';
 import { buy, canSetDeck, makeBook, setDeck, stockOrder } from '../bells/armoury.js';
 import { recoverGear } from '../bells/salvage.js';
 import { hullTraining, SPECIALISE_WINS, VETERAN_WINS } from '../bells/progression.js';
@@ -42,7 +43,6 @@ export function markName(m) {
 }
 export const atYard = game => secure(game.ship) && moored(game);
 const heal = (player,n) => { player.health=Math.min(player.maxHealth,player.health+n); };
-const markById = (w,id) => w.chart.marks.find(m=>m.id===id);
 const prize = (s,n) => {
   const add=Math.min(n,capacity(s)-s.cargo);
   s.cargo+=add;
@@ -60,7 +60,7 @@ export function objective(s) {
 }
 
 export function contacts(w,s) {
-  return availableMarks(w,s).filter(m=>m.type!=='signal' && hexDistance(m.at,s.at)<= (m.type==='guard' ? 0 : 1));
+  return [...availableMarks(w,s),...roamers(w,s)].filter(m=>m.type!=='signal' && hexDistance(m.at,s.at)<= (m.type==='guard' ? 0 : 1));
 }
 
 export function siteOrders(game) {
@@ -117,10 +117,10 @@ export function fleetOrders(game) {
     if (s.repairs && (s.hull<maxHull(s) || s.damage.some(Boolean))) list.push(choice('kit','Field repair','+10 hull · '+s.repairs+' left'));
     for (const signal of hails(w,s)) list.push(...signalOptions(s,signal));
     for (const m of contacts(w,s)) {
-      const label = {wreck:'Salvage',spring:'Take shelter',abyss:'Face the Leviathan',hunt:'Hunt',guard:'Break blockade',legend:'Pursue legend',dive:'Lower bell'}[m.type];
+      const label = m.rescue?'Save '+m.cutter.name:{wreck:'Salvage',spring:'Take shelter',abyss:'Face the Leviathan',hunt:'Hunt',guard:'Break blockade',legend:'Pursue legend',dive:'Lower bell'}[m.type];
       const check=['abyss','legend','hunt','guard'].includes(m.type)?readiness(s,m):null;
       list.push(choice('mark.'+m.id,label,check?.over?check.name+' · Outmatched · '+check.issues[0]:m.type==='wreck' ? 'Cargo · Loud' : m.type==='spring' ? 'Hull & quiet'
-        : m.type==='legend'?LEGENDS[m.sea].target:m.type==='dive'?'Dive · '+portName(m.port):FOES[m.kind].name));
+        : m.type==='legend'?LEGENDS[m.sea].target:m.type==='dive'?'Dive · '+portName(m.port):FOES[m.kind].name+(m.rescue?' · +'+m.rescue+' silver':'')));
     }
   }
   if (s.shore!=='harbour') list.push(choice('tow','Call for a tow','Lose cargo · Lantern Isle'));
@@ -250,18 +250,22 @@ function resolveSea(game,a) {
     s.taken.push(key);
     s.note='The Leviathan sinks. The chains are gone. +250 silver. Return to Lantern Isle to choose another tide.';
   } else if (key.startsWith('legend-')) {
-    const story=LEGENDS[markById(w,key).sea];
+    const story=LEGENDS[seaMark(w,s,key).sea];
     if (!s.parts.includes(story.reward)) s.parts.push(story.reward);
     else s.bank+=100;
     s.taken.push(key);
     s.note=story.end+' '+PARTS[story.reward].name+' in the locker.';
   } else {
-    const m=markById(w,key);
+    const m=seaMark(w,s,key);
     const reward=prize(s,5+(m?.sea ?? b.sea ?? s.chains)*2);
     const prizes=seaPrize(s)?.count??0;
     s.note=FOES[b.kind].name+' defeated. '+reward+'.';
     if(m?.type==='signal') s.note+=' '+answerSignal(s,m,'fight');
     else if(m) s.taken.push(key);
+    if(m?.rescue) {
+      s.bank+=m.rescue;
+      s.note+=' Saved '+m.cutter.name+' · +'+m.rescue+' silver.';
+    }
     if (m?.type==='guard') s.note+=' '+portName(m.port)+' is open.';
     if (s.bounty===key) {
       const fee=9+m.sea*4;
@@ -414,7 +418,7 @@ export function fleetApply(game,a) {
   else if (id.startsWith('claim.')) claimPrize(s,id);
   else if (id.startsWith('answer.')) {
     const [,key,choice]=id.split('.');
-    const mark=markById(w,key);
+    const mark=seaMark(w,s,key);
     if(choice==='fight') engageAt(game,{...mark,type:'guard'});
     else s.note=mark.name+' · '+answerSignal(s,mark,choice);
   }
@@ -499,7 +503,7 @@ export function fleetApply(game,a) {
   } else if (id.startsWith('site.')) {
     events=challenge(game,w.chart.sites[s.shore][Number(id.slice(5))]);
   } else if (id.startsWith('mark.')) {
-    const m=markById(w,id.slice(5));
+    const m=seaMark(w,s,id.slice(5));
     if (m.type==='dive') {
       s.dive={id:m.id,path:[],pumped:false};
       s.note='Lowered the bell. Reserve one air per row to return to the surface.';

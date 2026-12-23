@@ -30,8 +30,10 @@ import { destination, FIGUREHEADS } from '../data/convoys.js';
 import { pilots, escorts, prows, convoyLead } from './pilots.js';
 import { seaLog, timeLog } from './seaLog.js';
 import { locker } from './locker.js';
-import { plan, shelterName } from './sailing.js';
-import { courseLabel } from './seaOutlook.js';
+import { plan, plotIntercept, shelterName } from './sailing.js';
+import { courseLabel, seaWatch } from './seaOutlook.js';
+import { inSight } from '../world/seaLife.js';
+import { deepSailing } from '../world/seaLanes.js';
 import { contactsBook, lookoutPage, lookoutView, lookoutButton, lookoutTurn, studyTarget } from './lookout.js';
 import { stationsButton, stationsPage } from './stations.js';
 import { lastWatchPanel } from './lastWatch.js';
@@ -82,7 +84,11 @@ export function fleetPanel(dialog,options,show) {
     <button data-zoom=".7" aria-label="Zoom out">−</button></div></div>`);
   const pages=get('.fleet-pages'), nav=get('.fleet-menu nav');
   const scene=get('.sea-scene'),side=get('.fleet-menu');
-  const map=sailingChart(get('.sea-map canvas'),game,select);
+  const map=sailingChart(get('.sea-map canvas'),game,at=>{
+    const roaming=inSight(w,s).find(m=>hexEquals(m.at,at) || hexEquals(m.cutter.at,at));
+    const target=roaming && plotIntercept(game,roaming.id);
+    select(target?.destination??at);
+  });
   function select(at,frame=false) {
     ask='';
     dest=at;
@@ -157,6 +163,21 @@ export function fleetPanel(dialog,options,show) {
       (other?`<button data-bypass>${other.label}<small>${other.cost || 'Compare courses'}${other.returnTo?' · On the map':''}</small></button>`:'');
   }
   const contacts=menu=>menu.filter(o=>o.id==='land'||o.id==='recover'||o.id.startsWith('mark.'));
+  function watch() {
+    if(!deepSailing(s)) return '';
+    const {chase,wash}=seaWatch(w,s);
+    return `${wash?'<p class="alert">'+wash+'</p>':''}
+      ${chase && !chase.near?`<button data-intercept="${chase.target.id}">Intercept ${chase.name} · ${chase.bearing}
+        <small>${chase.payout?'Save '+chase.target.cutter.name+' · '+chase.payout:'Hunting beyond the patrols'}</small></button>`:''}
+      <details class="legend"><summary>Reading the water</summary>
+        <p>Follow the green arrows for speed and lower Wake. Against them you slow and stir the deep.
+        Ride the rim of a whirlpool or pay 6 hull and 8 Wake to enter its throat.</p>
+        <p>Lightning costs 4 hull on entry and every sixth mile inside at full sail. Run quiet to halve the first hit and stop further strikes.
+        Lower the rig to pass unharmed through the Leviathan’s wake. The helm stops before a hit.</p>
+        <p>A flare marks a cutter under attack. Intercept the creature while the flare burns to earn silver.
+        Running quiet keeps most roaming beasts away. Choose to fight once alongside.
+        Only miles sailed advance a chase.</p></details>`;
+  }
   function sea(menu) {
     const here=w.islands.find(i=>hexEquals(i.landing.water,s.at));
     const contact=contacts(menu);
@@ -171,6 +192,7 @@ export function fleetPanel(dialog,options,show) {
         <button data-tab="view">Look to sea</button>
         ${buttons(menu.filter(o=>o.id==='kit'||o.id==='rig'))}</div>
       ${signalButton(game)}
+      ${watch()}
       ${study?lookoutButton(s,sighting()):''}
       ${seaBrief(arrival?.sea??waterAt(w,s),arrival,s)}
       ${lightList()}
@@ -458,6 +480,11 @@ export function fleetPanel(dialog,options,show) {
     }
     if (['season','tow','withdraw','abandon'].includes(d.order) || d.order?.startsWith('cut.')) {ask=d.order;show();return true;}
     if (s.battle) return false;
+    if ('intercept' in d) {
+      const course=plotIntercept(game,d.intercept);
+      if(course) select(course.destination,true);
+      return true;
+    }
     if ('bypass' in d) {
       const other=way()?.water.other;
       if(other?.returnTo) {

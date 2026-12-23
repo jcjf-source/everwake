@@ -2,6 +2,8 @@
  * ship, deck, health or map edits. Run `npm run sim:fleet -- everwake all`
  * to include every outpost, patrol, wreck and spring. Add --overworld
  * to sail the continuous routes used by the map, one mile at a time.
+ * --skirt picks the forecast bypass where one is available.
+ * --ocean sails from the first guardian to the Widow’s Knot playtest.
  * --tune=1 or --tune=2 upgrades that hull card after securing a dock.
  * --roles=1,2,3 picks a role in each tier. --veteran uses second posts.
  * --strategy=refit|switch|save compares a favourite with a fleet.
@@ -26,7 +28,7 @@ import { watchOf } from '../../src/data/stations.js';
 import { landPath, mooring, port, cleared } from '../../src/world/seaChart.js';
 import { hexDistance, hexEquals } from '../../src/world/hex.js';
 import { siteOrders, fleetOrders, moored, shipHere } from '../../src/systems/fleet.js';
-import { changeCourse, plan } from '../../src/ui/sailing.js';
+import { changeCourse, plan, plotIntercept } from '../../src/ui/sailing.js';
 import { maxHull } from '../../src/systems/naval.js';
 import { battleChoice, sceneChoice } from './policy.mjs';
 import { drills } from '../../src/data/company.js';
@@ -44,7 +46,8 @@ const salvage=process.argv.includes('--salvage');
 const overworld=process.argv.includes('--overworld');
 const signals=process.argv.includes('--signals');
 const harpoons=process.argv.includes('--harpoons');
-const shipyard=process.argv.includes('--shipyard');
+const ocean=process.argv.includes('--ocean');
+const shipyard=ocean || process.argv.includes('--shipyard');
 const choices=process.argv.find(arg=>arg.startsWith('--fleet='))?.slice(8).split(',').map(Number)
   ?? (shipyard?[0,2,4]:harpoons?[0,2,6]:[1,3,6]);
 if(choices.length!==TIERS.length || TIERS.some((t,i)=>!tierHulls(t.tier).some(h=>h.id===choices[i]))) {
@@ -258,6 +261,19 @@ function walk(at) {
   const path=landPath(game,at);
   if (!path) throw Error('No path '+s.shore+' '+JSON.stringify(at));
   for(const to of path.slice(1)) {act({type:'move',to});stats.steps++;}
+}
+
+function oceanStart() {
+  const eye=w.chart.lanes.centres.find(e=>e.sea===0 && e.spin===1).at;
+  const off=(q,r)=>({q:eye.q+q,r:eye.r+r});
+  if(!sail(off(-5,0))) throw Error('The skiff did not reach the playtest crossing.');
+  const p=plan(game,off(12,-8)),hunt=plotIntercept(game,'roam-0');
+  if(p?.water.hazards[0]?.kind!=='pool' || !p.water.hazards.some(h=>h.kind==='wash') ||
+     p.water.other?.label!=='Bypass' || !hunt?.roaming?.rescue || hunt.water.harm)
+    throw Error('The playtest needs a bypass and a reachable rescue.');
+  command('course',p.destination);
+  checkpoint();
+  sample('ocean');
 }
 function arrive(id) {
   if (s.shore===id) return;
@@ -567,6 +583,7 @@ function campaign() {
         !fittedDeck(s).tuned || s.hullId!==0 || s.chains!==1) throw Error('The shipyard route needs attention.');
       checkpoint();
       sample('shipyard');
+      if(ocean) oceanStart();
       process.send?.(serializeGame(game));
       return;
     }

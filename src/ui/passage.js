@@ -6,7 +6,7 @@ import { hexEquals } from '../world/hex.js';
 import { shipHere, canDock, fleetOrders, contacts } from '../systems/fleet.js';
 import { helmRose } from '../render/helmRose.js';
 import { passageView } from '../render/passageView.js';
-import { dangerText, courseLabel, flowText } from './seaOutlook.js';
+import { dangerText, courseLabel, flowText, seaWatch } from './seaOutlook.js';
 
 export function passageText(game,course,left) {
   const s=game.ship;
@@ -20,7 +20,8 @@ export function passageText(game,course,left) {
     squall?'Squall in '+(course.stormIn-done)+' nm':game.world.terrainAt(s.at).name);
   const hit=dangerText(course,done);
   const tide=course?.water && !done && flowText(course.water);
-  const reports=hit?[hit,near?alert:null]:
+  const saved=course?.roaming?.rescue;
+  const reports=hit?[hit,near?alert:null]:saved?[near?alert:'Alongside', 'Save '+course.roaming.cutter.name+' · +'+saved+' silver']:
     [near && s.storm?'Squall':null,alert,course?.lookout?.over?'Outmatched':tide];
   return {title:destination??SEAS[waterAt(game.world,s)].name,report:reports.filter(Boolean).join(' · '),
     stats:rig+' · Hull '+s.hull+'/'+hull+' · Wake '+s.wake,
@@ -55,6 +56,10 @@ export function createPassage(options) {
       <button type="button" data-map title="Return to the sailing map">Map</button>
       <button type="button" data-hail hidden></button>
     </header>
+    <aside class="sea-watch">
+      <button type="button" data-intercept hidden></button>
+      <span data-shadow hidden></span>
+    </aside>
     <div id="passage-dial" hidden>
       <button type="button" data-rose aria-label="12 mile compass. Tap to aim or use the arrow keys. Press Enter to stop or clear.">
         <canvas width="512" height="512" aria-hidden="true"></canvas>
@@ -116,6 +121,16 @@ export function createPassage(options) {
     get('hail').hidden=!signal && !stop;
     if(signal) get('hail').textContent='Hail · '+signal.name;
     else if(stop) get('hail').textContent='Sail & hail · Light in '+stop.miles+' nm';
+    const {chase,wash}=seaWatch(g.world,s);
+    const hunt=get('intercept');
+    hunt.hidden=!chase || chase.near || !!course?.roaming || !!signal || !!stop;
+    if(!hunt.hidden) {
+      const flare=chase.target.rescue;
+      hunt.innerHTML=`${flare?'Save '+chase.target.cutter.name:'Intercept '+chase.name} · ${chase.bearing}${chase.payout?'<small>'+chase.name+' · '+chase.payout+'</small>':''}`;
+      hunt.toggleAttribute('data-flare',!!flare);
+    }
+    get('shadow').hidden=!wash || !!signal || !!stop;
+    get('shadow').textContent=wash;
     const harbour=shipHere(g.world,s);
     const local=!course && !travel.active && localOrder(g);
     const atMark=local && local.id!=='land';
@@ -200,6 +215,7 @@ export function createPassage(options) {
   });
   rig.addEventListener('click',()=>{choose('rig');refresh();});
   get('detour').addEventListener('click',()=>choose('detour'));
+  get('intercept').addEventListener('click',()=>choose('intercept'));
   dialog.addEventListener('cancel',e=>{
     e.preventDefault();
     if(!restore.hidden) {scenery(false);return;}

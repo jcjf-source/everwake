@@ -1,5 +1,6 @@
 import { hexDistance } from './hex.js';
 import { currentAt, drift, openSea } from './seaLanes.js';
+import { inWash } from './seaLife.js';
 import { sheltered, squallStrength, weatherStep } from './seaWeather.js';
 
 // A squall can hide a thunderhead. Lightning hits on entry, then on every
@@ -18,6 +19,8 @@ function hazard(s,kind,name,power) {
 
 export function dangerAt(w,s,from,at,mile,stream=currentAt(w,s,at)) {
   if(!openSea(w,s,at) || sheltered(w,s,at)) return null;
+  if(!s.quiet && inWash(w,s,at,mile) && !inWash(w,s,from,mile-1))
+    return hazard(s,'wash','Leviathan wake',8);
   if(stream?.radius<=1 && hexDistance(from,stream.eye.at)>1)
     return hazard(s,'pool',stream.eye.name,6);
   if(thunderAt(w,s,at,mile) && (!s.quiet && !(mile%6) || !thunderAt(w,s,from,mile-1)))
@@ -49,4 +52,5 @@ export function routeSummary(steps) {
   return {withFlow,against,harm,hazards};
 }
 
-export const churning=(w,s,h,mile)=>currentAt(w,s,h)?.radius<=1 || thunderAt(w,s,h,mile);
+export const churning=(w,s,h,mile)=>currentAt(w,s,h)?.radius<=1 || thunderAt(w,s,h,mile)
+  || !s.quiet && inWash(w,s,h,mile);

@@ -4,6 +4,7 @@ import { callSign, engagement } from '../systems/seaReadiness.js';
 import { convoyDamage } from '../data/convoys.js';
 import { SEAS } from '../data/archipelago.js';
 import { hashInts } from '../core/rng.js';
+import { seaMark } from '../world/seaLife.js';
 import { DEG } from './geometry.js';
 import { plot, start } from './battle.js';
 import { pick, aboard, initial } from './cards.js';
@@ -95,7 +96,7 @@ export function contactFits(s,w) {
   if(!isPlain(log) || ![undefined,1,TACTICS].includes(log.tactics) || !isInt(log.hull,1,maxHull(s)) || !isInt(log.wake,0,99) ||
     !Array.isArray(log.damage) || log.damage.length!==3 || !log.damage.every(d=>typeof d==='boolean') ||
     !Array.isArray(log.turns) || log.turns.length>256 || b.round!==log.turns.length+1) return false;
-  const mark=w.chart.marks.find(m=>m.id===s.quarry);
+  const mark=seaMark(w,s,s.quarry);
   const type=mark?.type==='signal'?'guard':mark?.type??({guardian:'boss',pursuit:'hunt',convoy:'convoy'})[s.quarry];
   if(!['guard','hunt','boss','legend','convoy','abyss'].includes(log.type) || type!==log.type || !isInt(b.sea,0,6) || !isInt(b.seed,0,0xffffffff)) return false;
   if(type==='convoy'?!s.convoy || !isInt(log.tender,1,17):log.tender!==null) return false;

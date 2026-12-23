@@ -1,4 +1,6 @@
-import { hexNeighbor } from '../world/hex.js';
+import { hexDistance, hexNeighbor } from '../world/hex.js';
+import { inSight, leviathan } from '../world/seaLife.js';
+import { FOES } from '../systems/naval.js';
 import { escapeCourse, saferCourse } from '../world/seaChart.js';
 import { routeSummary, ahead, speedFactor } from '../world/seaHazards.js';
 import { knots } from '../data/shipyard.js';
@@ -46,4 +48,24 @@ export function courseLabel(route) {
 export function flowText(water) {
   const {withFlow,against}=water;
   return [withFlow && withFlow+' nm with current',against && against+' nm against'].filter(Boolean).join(' · ');
+}
+
+export function compassPoint(from,to) {
+  const dz=to.r-from.r,dx=to.q-from.q+dz/2;
+  const octant=Math.round(Math.atan2(dx,-dz*Math.sqrt(3)/2)*4/Math.PI);
+  return ['N','NE','E','SE','S','SW','W','NW'][(octant+8)%8];
+}
+
+export function seaWatch(w,s) {
+  const target=inSight(w,s)[0];
+  const shadow=leviathan(w,s);
+  const range=m=>hexDistance(s.at,m.at);
+  const bearing=m=>range(m)?compassPoint(s.at,m.at)+' · '+range(m)+' nm':'Alongside';
+  const chase=target && {
+    target,near:range(target)<=1,bearing:bearing(target),name:FOES[target.kind].name,
+    payout:target.rescue?'+'+target.rescue+' silver · '+target.left+' nm left':'',
+  };
+  const wash=shadow && range(shadow)<=36
+    ?'Leviathan · '+bearing(shadow)+' · '+(s.quiet?'Wake avoided':'Run quiet to slip past'):'';
+  return {chase,wash};
 }

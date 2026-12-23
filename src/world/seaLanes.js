@@ -48,6 +48,21 @@ function direction(a,b) {
   return {u:u/d,v:v/d};
 }
 
+// One continuous migration around the pillars. The creature can cross
+// locked waters but never surfaces in a harbour or in the great vortex.
+function migration(w,centres,blocked) {
+  const path=[];
+  const marks=[[0,1],[1,1],[4,1],[5,1],[3,-1],[2,-1],[2,1]]
+    .map(([sea,spin])=>centres.find(e=>e.sea===sea && e.spin===spin)?.at).filter(Boolean);
+  if(marks.length<3) return [];
+  for(const [i,start] of marks.entries()) {
+    const run=lane(w,start,marks[(i+1)%marks.length],blocked);
+    if(!run) return [];
+    path.push(...run.slice(0,-1));
+  }
+  return path;
+}
+
 export function chartLanes(w,marks) {
   const centres=[],flow=new Map(),tracks=[],arrows=[],ports=new Set();
   const blocked=new Set(marks.map(m=>hexKey(m.at)));
@@ -85,7 +100,7 @@ export function chartLanes(w,marks) {
     current(run,sea,RIM+1);
     for(const at of run) for(const h of hexesInRange(at,2)) wide.add(hexKey(h));
     const back=lane(w,b,a,blocked,wide);
-    if(back) tracks.push({sea,path:[...run.slice(0,-1),...back.slice(0,-1)]});
+    if(back) tracks.push({id:'roam-'+sea,sea,path:[...run.slice(0,-1),...back.slice(0,-1)]});
   }
   for(const eye of centres) {
     const {at,spin,sea}=eye;
@@ -104,7 +119,7 @@ export function chartLanes(w,marks) {
     const v=flow.get(hexKey(a.at));
     return a.eye || !v.eye && a.u*v.u+a.v*v.v>.85;
   });
-  return {centres,flow,tracks,arrows:visible,ports};
+  return {centres,flow,tracks,arrows:visible,ports,migration:migration(w,centres,blocked)};
 }
 
 // The first voyage teaches the helm before an outpost opens deep sailing.

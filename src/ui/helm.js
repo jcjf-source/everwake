@@ -4,8 +4,8 @@ import { waterAt } from '../world/seaRegions.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { shipHere, moored, atYard } from '../systems/fleet.js';
 import { wakeWord } from '../systems/naval.js';
-import { actions, bearing, canSteer, changeCourse, nameAt, plan, tap, shelterName } from './sailing.js';
-import { dangerText } from './seaOutlook.js';
+import { actions, bearing, canSteer, changeCourse, nameAt, plan, plotIntercept, tap, shelterName } from './sailing.js';
+import { dangerText, seaWatch } from './seaOutlook.js';
 import { dangerAt } from '../world/seaHazards.js';
 import { createAbyssWatch } from './abyss.js';
 import { createPassage } from './passage.js';
@@ -127,8 +127,10 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   function choose(id) {
     if (id==='waterline') { passage.open();return; }
     if (id==='stop') { travel.stop();return; }
-    if (id==='detour') {
-      const course=changeCourse(current(),ui.preview);
+    if (id==='detour' || id==='intercept') {
+      if(travel.active) travel.stop();
+      const g=current();
+      const course=id==='detour'?changeCourse(g,ui.preview):plotIntercept(g,seaWatch(g.world,g.ship).chase?.target.id);
       if(course) {
         ui.preview=course;
         ui.selected=course.destination;
@@ -242,7 +244,9 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
       lastHail=hail?.id;
       const hit=ui.passage.water.hazards.find(h=>h.in===e.done);
       const warningText=dangerText(ui.passage,e.done);
-      say(hit?s.note:warningText || (hail && !warning?'Signal · '+hail.name:alert+' · '+weather));
+      const {wash,chase}=seaWatch(w,s);
+      const flare=chase?.target.rescue && !warning?'Distress flare · '+chase.target.cutter.name+' · '+chase.bearing:'';
+      say(hit?s.note:warningText || (hail && !warning?'Signal · '+hail.name:!warning && (wash || flare) || alert+' · '+weather));
     } else if(e.type==='halted' && e.reason==='danger') {
       const route=[s.at,...ui.passage.path.slice(e.done)];
       const next=restore(s.course??e.destination,route);

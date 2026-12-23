@@ -2,6 +2,7 @@ import { signalsFit } from './seaSignals.js';
 import { HAIL_RANGE } from '../data/seaSignals.js';
 import { bookFits } from '../bells/armoury.js';
 import { contactFits } from '../bells/encounter.js';
+import { seaMark } from '../world/seaLife.js';
 import { isHex, isInt, isPlain } from './saveValues.js';
 import { GLASS, DRIFTWOOD, ECHO } from '../data/seaRules.js';
 import { waterAt } from '../world/seaRegions.js';
@@ -36,7 +37,7 @@ function battleOK(b,s,w) {
   if (b.sea!==undefined) {
     const convoy=s.quarry==='convoy';
     const sea=convoy?s.convoy?.sea:s.quarry==='guardian'?s.chains:
-      s.quarry==='pursuit'?waterAt(w,s):w.chart.marks.find(m=>m.id===s.quarry)?.sea;
+      s.quarry==='pursuit'?waterAt(w,s):seaMark(w,s,s.quarry)?.sea;
     if (!isInt(b.sea,0,6) || sea!==b.sea || b.rank!==sea+2*s.season+(convoy?s.convoy.rank:0)) return false;
   }
   if (b.echoStilled!==undefined && (b.sea!==GLASS || typeof b.echoStilled!=='boolean')) return false;
@@ -48,8 +49,9 @@ function battleOK(b,s,w) {
     || !isInt(b.breaker.drag??0,0,b.boss?Math.max(20,b.rank+2)+Math.max(0,b.round-10):0)
     || !isInt(b.breaker.height,5+2*b.rank,14+2*b.rank+b.phase))) return false;
   if (!['guardian','pursuit','convoy'].includes(s.quarry)) {
-    const m=w.chart.marks.find(m=>m.id===s.quarry);
+    const m=seaMark(w,s,s.quarry);
     if (!m || s.taken.includes(m.id) || m.kind!==b.kind || m.sea>s.chains || ['spring','wreck'].includes(m.type)) return false;
+    if (m.roaming && (hexDistance(s.at,m.at)>2 || b.sea!==m.sea || b.boss)) return false;
     if (m.type==='signal' && (!b.bells || m.model!=='gate' || s.signals?.[m.id] || hexDistance(s.at,m.at)>HAIL_RANGE)) return false;
     if (m.type==='legend' && !revealed(s,m.sea)) return false;
   }
@@ -97,7 +99,10 @@ export function fleetFits(s,w,pos) {
   if (!Array.isArray(s.reports) || s.reports.length>12 || !s.reports.every(text)) return false;
   const sites = new Set(Object.values(w.chart.sites).flat().map(t=>t.id));
   if (!list(s.sites,k=>sites.has(k)) || !list(s.visits,id=>!!port(w,id))
-      || !list(s.taken,id=>w.chart.marks.some(m=>m.id===id && m.type!=='signal'))) return false;
+      || !list(s.taken,id=>{
+        const mark=seaMark(w,s,id);
+        return !!mark && mark.type!=='signal';
+      })) return false;
   if (SUNKEN.some(p=>s.parts.includes(p.id) && ((s.bell??0)<p.bell || (!s.season && !wrecksRecovered(s,p.sea))))) return false;
   if (s.finished!==s.taken.includes('abyss') || s.wake>(s.battle?.breach?150+(s.battle.sea===GLASS?ECHO:0):99)) return false;
   const earned=earnedPrizes(s);

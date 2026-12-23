@@ -1,4 +1,5 @@
 import { FOES, incoming } from './naval.js';
+import { seaMark } from '../world/seaLife.js';
 import { SEAS } from '../data/archipelago.js';
 import { LEGENDS } from '../data/legends.js';
 import { GLASS, MOURNING, ECHO, TOLL } from '../data/seaRules.js';
@@ -8,7 +9,7 @@ import { isInt, isPlain } from './saveValues.js';
 // brought it home, sampled before the rescue wipes the damage and Wake.
 export function lastWatch(w,s,id) {
   const b=s.battle;
-  const mark=w.chart.marks.find(m=>m.id===s.quarry);
+  const mark=seaMark(w,s,s.quarry);
   const type=b.bells?.type??mark?.type??({guardian:'boss',convoy:'convoy',pursuit:'hunt'})[s.quarry];
   const sea=b.sea??mark?.sea??(type==='boss'?s.chains:type==='convoy'?s.convoy.sea:
     Math.max(0,Math.min(5,(b.rank??s.chains)-2*s.season)));

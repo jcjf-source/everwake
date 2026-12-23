@@ -3,9 +3,10 @@ import { arrivalAdvice } from './seaRules.js';
 /** The overworld owns the camera, input and travel timer. These decisions
  * only describe the boat's route, what to show and which order to issue. */
 import { hexDistance, hexEquals } from '../world/hex.js';
-import { availableMarks, cleared, mooring, nextLeg, seaPath, unlocked } from '../world/seaChart.js';
+import { availableMarks, cleared, interceptCourse, mooring, nextLeg, seaPath, unlocked } from '../world/seaChart.js';
+import { inSight, roamers } from '../world/seaLife.js';
 import { capacity, hullOf } from '../data/shipyard.js';
-import { courseLabel, courseWater, dangerText, flowText, sailingSpeed } from './seaOutlook.js';
+import { courseLabel, courseWater, dangerText, flowText, sailingSpeed, seaWatch } from './seaOutlook.js';
 import { destination as convoyPort } from '../data/convoys.js';
 import { flagship, regionOf, REGIONS } from '../data/archipelago.js';
 import { canDock, fleetOrders, markName, progressIn } from '../systems/fleet.js';
@@ -60,11 +61,16 @@ export function plan(game,to,route=null) {
   const sea=subject?.sea??waterAt(w,s,at);
   const arrival={sea,storm,wake,quiet:s.quiet};
   const warning=danger || (stop && !same(at,destination)?stop.name:null);
-  const name=nameAt(w,s,destination);
+  const alongside=!danger && !foundered && !stop && roamers(w,s,s.miles+forecast.length)
+    .find(m=>hexDistance(m.at,at)<=1);
+  const roaming=contact?.roaming?contact:alongside;
+  const name=roaming?FOES[roaming.kind].name:nameAt(w,s,destination);
   const light=forecast.find(step=>step.beacon);
-  const course={water,foundered,stopIn:forecast.length};
+  const course={water,foundered,stopIn:forecast.length,roaming};
   const detail=[dangerText(course),name,(path.length-1)+' nm',
-    warning && warning!==name ? warning+' in '+forecast.length+' nm' : null,
+    roaming?.rescue?'Save '+roaming.cutter.name+' · +'+roaming.rescue+' silver':null,
+    alongside?'Engage when alongside':roaming?'Contact in '+forecast.length+' nm':
+    warning && warning!==name?warning+' in '+forecast.length+' nm':null,
     subject || chase?arrivalAdvice(sea,arrival,!!s.bells):null,
     lookout?.issues.length?lookout.label+' · '+lookout.issues[0]:null,
     light && (light.beacon===name?'Beacon shelter':light.beacon+' light'),
@@ -86,11 +92,24 @@ export function changeCourse(game,preview) {
   return course;
 }
 
+export function plotIntercept(game,id) {
+  const {world:w,ship:s}=game;
+  const mark=inSight(w,s).find(m=>m.id===id);
+  if(!mark || hexDistance(mark.at,s.at)<=1) return null;
+  const path=interceptCourse(w,s,id);
+  return path && plan(game,path.at(-1),path);
+}
+
 export function tap(game,h,preview,travelling,inspect=false) {
   const {ship:s,world:w}=game;
   if (!canSteer(s)) return {kind:'orders'};
   if (!h) return {kind:travelling?'stop':'clear'};
   if(!inspect && hails(w,s).some(m=>same(m.at,h))) return {kind:'hail'};
+  const roving=inSight(w,s).find(m=>same(m.at,h) || same(m.cutter.at,h));
+  if(roving && !same(h,s.at) && !same(h,preview?.destination) && !same(h,travelling)) {
+    const next=plotIntercept(game,roving.id);
+    if(next) return {kind:'preview',preview:next};
+  }
   // The tidal fringe can be waded through on foot and sailed through by boat.
   const island=w.tileAt(h)?.island && w.islandAt(h);
   const to=island?.landing.water ?? h;
@@ -173,5 +192,8 @@ export function actions(game,preview,travelling) {
   if (seaPrize(s)) add('prizes','Prizes','','prizes');
   if (list.length<3 && menu.some(o=>o.id==='kit')) add('kit','Repair',String(s.repairs),'kit');
   if (!preview && list.length<3) add('waterline','Waterline','','waterline');
+  const {chase}=seaWatch(game.world,s);
+  if (chase && !chase.near && !preview?.roaming && list.length<5)
+    add('intercept',chase.target.rescue?'Save':'Intercept',chase.target.rescue?chase.target.cutter.name:chase.name,'intercept');
   return list;
 }

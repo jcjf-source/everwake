@@ -7,6 +7,7 @@
  *        npm run preview:reach        (private loopback link, random port)
  *        npm run preview:combat       (open at the Salt Steps blockade)
  *        npm run preview:ships        (after the first chain, ready to specialise)
+ *        npm run preview:ocean        (at sea, with a chase and a whirlpool ahead)
  *
  * /tools/ lists every page under tools/ (benches, galleries, mockups): see pages.mjs.
  */
@@ -150,9 +151,10 @@ async function handle(req, res, mode = 'normal', previewOptions = '', scenario =
 
 // Run the normal campaign simulator once. IPC keeps this scenario in memory
 // and separate from both the player's saves and any old simulator exports.
-function shipyardScenario() {
+function shipyardScenario(ocean) {
   return new Promise((resolve, reject) => {
-    const child = fork(new URL('./sim/fleet.mjs', import.meta.url), ['everwake', '--overworld', '--shipyard'], {
+    const args=['everwake','--overworld',ocean?'--ocean':'--shipyard'];
+    const child = fork(new URL('./sim/fleet.mjs', import.meta.url), args, {
       execArgv: [], stdio: ['ignore', 'ignore', 'inherit', 'ipc'], windowsHide: true,
     });
     let save;
@@ -168,11 +170,11 @@ function shipyardScenario() {
 
 /** A different origin and unlisted path on every launch. No shared password
  * or URL flag in the game. Stop this process to retire the link. */
-export async function startReachPreview({ stations = false, combat = false, ships = false } = {}) {
+export async function startReachPreview({ stations = false, combat = false, ships = false, ocean = false } = {}) {
   const prefix = '/' + randomBytes(16).toString('hex') + '/';
-  if (ships && (stations || combat)) throw Error('Choose one preview start.');
-  const options = stations ? '' : combat ? '?orders&combat' : ships ? '?orders&ships' : '?orders';
-  const scenario = ships ? await shipyardScenario() : '';
+  if ((ships || ocean) && (stations || combat || ships && ocean)) throw Error('Choose one preview start.');
+  const options = stations ? '' : combat ? '?orders&combat' : ships || ocean ? '?orders&ships' : '?orders';
+  const scenario = ships || ocean ? await shipyardScenario(ocean) : '';
   const server = createServer((req, res) => {
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Frame-Options', 'DENY');
@@ -195,8 +197,10 @@ const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(imp
 if (isMain && process.argv[2] === '--reach') {
   const combat = process.argv.includes('--combat');
   const ships = process.argv.includes('--ships');
-  const { url } = await startReachPreview({ combat, ships });
-  const start = ships ? 'Lantern Skiff · Open the dock and choose Ship roles' : combat ? 'Salt Steps · Ash Corsair' : 'Lantern Isle';
+  const ocean = process.argv.includes('--ocean');
+  const { url } = await startReachPreview({ combat, ships, ocean });
+  const start = ocean ? 'Widow’s Knot · Choose Waterline to see the chase' :
+    ships ? 'Lantern Skiff · Open the dock and choose Ship roles' : combat ? 'Salt Steps · Ash Corsair' : 'Lantern Isle';
   console.log(`${start} · Open on this computer\n${url}\nProgress stays in this tab. Press Ctrl+C to stop the preview.`);
 } else if (isMain) {
   const port = Number(process.argv[2] || process.env.PORT || 8080);
