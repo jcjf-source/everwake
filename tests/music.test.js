@@ -804,3 +804,39 @@ test('ambience inherits the old sound level and keeps its own setting from then 
   const next = createMusic({ storage });
   assert.deepEqual([next.volume, next.soundVolume, next.ambienceVolume], [0, 0.3, 0.55]);
 });
+
+test('sound a phone has cut off (a call, Siri) comes back with the next tap, and its refusals are not errors', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const { Ctx, El, el } = fakeAudio();
+  const heard = {};
+  let latest = null;
+  class Phone extends Ctx { constructor() { super(); latest = this; } }
+  const before = { AudioContext: globalThis.AudioContext, Audio: globalThis.Audio, addEventListener: globalThis.addEventListener, document: globalThis.document };
+  Object.assign(globalThis, { AudioContext: Phone, Audio: El, addEventListener: (type, fn) => { (heard[type] ??= []).push(fn); },
+    document: { hidden: false, addEventListener: (type, fn) => { (heard[type] ??= []).push(fn); } } });
+  t.after(() => Object.assign(globalThis, before));
+  const refused = [];
+  const onRefusal = (err) => refused.push(err);
+  process.on('unhandledRejection', onRefusal);
+  t.after(() => process.off('unhandledRejection', onRefusal));
+  const m = createMusic({ tracks: { calm: ['calm'], high: ['high'] } });
+  const tap = () => { for (const fn of heard.pointerup ?? []) fn(); };
+  tap();
+  assert.equal(latest, null, 'nothing before it is unlocked');
+  m.unlock();
+  const own = latest ?? assert.fail('no context');
+  let asked = 0;
+  own.resume = () => { asked++; return Promise.reject(new Error('Failed to start the audio device')); };
+  tap();
+  assert.equal(asked, 0, 'while it runs a tap leaves it alone');
+  own.state = 'interrupted';
+  el('calm').pause();
+  for (const fn of heard.visibilitychange) fn();
+  await new Promise(setImmediate);
+  own.resume = () => { asked++; own.state = 'running'; return Promise.resolve(); };
+  el('calm').pause();
+  tap();
+  assert.deepEqual([own.state, el('calm').paused], ['running', false]);
+  assert.equal(asked, 2);
+  assert.deepEqual(refused, []);
+});

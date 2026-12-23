@@ -767,9 +767,11 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     while (nextBar < ctx.currentTime + SCHEDULE_AHEAD) nextBar += scheduleBar(nextBar);
   }
 
+  /** Set the context going. (Safari refuses while a call or Siri holds the sound: that is no error to show, `rouse` asks again.) */
+  const run = () => { ctx.resume?.()?.catch?.(() => {}); };
   function start() {
     if (!ctx && !build()) return;
-    ctx.resume?.();
+    run();
     settle(0.8);
     if (nextBar < ctx.currentTime) nextBar = ctx.currentTime + 0.1;
     if (!timer) timer = setInterval(tick, TICK_MS);
@@ -787,16 +789,25 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       // Held where it was, to go on from there when the music is turned back on.
       // (A decoded one stands still with the context.)
       current?.el?.pause();
-      ctx?.suspend?.();
+      ctx?.suspend?.()?.catch?.(() => {});
     }, 1200);
   }
 
   const visibility = () => {
     if (!ctx || !on) return;
-    if (globalThis.document?.hidden) { current?.el?.pause(); ctx.suspend?.(); }
-    else { ctx.resume?.(); nextBar = Math.max(nextBar, ctx.currentTime + 0.1); syncTracks(); }
+    if (globalThis.document?.hidden) { current?.el?.pause(); ctx.suspend?.()?.catch?.(() => {}); }
+    else { run(); nextBar = Math.max(nextBar, ctx.currentTime + 0.1); syncTracks(); }
   };
   globalThis.document?.addEventListener?.('visibilitychange', visibility);
+  // A phone stops the sound by itself for a call, an alarm or Siri ('interrupted'), often with the page still in view,
+  // and may only start it again from a touch. The next tap or key does, or the game would stay silent until reloaded.
+  const rouse = () => {
+    if (!ctx || !on || !unlocked || isHidden() || ctx.state === 'running' || ctx.state === 'closed') return;
+    run();
+    nextBar = Math.max(nextBar, ctx.currentTime + 0.1);
+    syncTracks();
+  };
+  for (const type of ['pointerup', 'keydown']) globalThis.addEventListener?.(type, rouse, true);
 
   return {
     /** Is the music on? */
