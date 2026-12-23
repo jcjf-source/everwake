@@ -1,5 +1,6 @@
 import { engraving } from './engravings.js';
 import { INDEX } from '../../../../src/bells/catalogue.js';
+import { ROLE_CARDS } from '../../../../src/bells/roles.js';
 import { SEAS } from '../../../../src/data/archipelago.js';
 
 // Small illustrated scenes for the fan, deck browser and bell markers.
@@ -171,6 +172,13 @@ const scenes={
   ironWall:['wall',11,'deck'],ironTeeth:['crown',-27,'guns'],
   smokeVeil:['mask',-11,'mist'],lanternRaid:['lunette',-19,'guns'],
   fleetSignal:['bell',-18,'deck'],countermarch:['pillar',-12,'turn'],
+  hushBolt:['trident',27,'mist'],boardingRun:['anchor',-45,'turn'],redFuse:['lantern',29,'guns'],
+  leeGuns:['rose',-12,'guns'],coralKnife:['bolt',48,'reef'],runningPatch:['spanner',21,'turn'],
+  ivoryLance:['whale',-41,'bow'],whaleLine:['coil',32,'turn'],flensing:['whale',18,'guns'],
+  firebreak:['spanner',-14,'storm'],furnaceShell:['pillar',-15,'chain'],squallWheel:['rose',-24,'storm'],
+  doubleHull:['wall',0,'resonance'],parapet:['crown',15,'guns'],beak:['wall',-35,'bow'],
+  moonWake:['lunette',-44,'turn'],nightGuns:['eye',-7,'moon'],shootingStar:['bolt',13,'bow'],
+  grandTurn:['crown',35,'turn'],mercy:['bell',9,'grove'],finalOrder:['bell',23,'chain'],
   steelBolt:['trident',40,'resonance'],netBolt:['trident',-8,'rope'],
   roundShot:['eye',15,'chain'],heatedShot:['bolt',31,'guns'],
   grape:['coil',-36,'chain'],pursuitGun:['anchor',-21,'guns'],
@@ -191,7 +199,7 @@ const scenes={
 
 function cut(id) {
   const [type,tilt,back]=scenes[id];
-  const {rarity,sea,hullId,index,owner}=INDEX[id];
+  const {rarity,sea,hullId,index,owner}=INDEX[id]??ROLE_CARDS.get(id);
   const gilded=rarity==='legendary',unique=rarity==='signature' || rarity==='hull';
   const colour=[amber,ice,'#a7deff','#ff8551','#cb99fa',mint,'#ffec94'];
   const hue=rarity==='weapon'?'#ff976f':rarity==='fitting'?mint:

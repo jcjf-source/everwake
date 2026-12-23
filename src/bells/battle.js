@@ -144,6 +144,7 @@ export function plot(state,order,rig) {
         if(shot.hits && watchKit) ({guard,wake}=watchKit.firing(e,shot,wake,guard,foe,faults));
         if(shot.hits && sea===DRIFTWOOD && absorbed==null && raftUp(round,quiet(state))) {
           absorbed=timberLoss(shot.damage);
+          e.raft=absorbed;
           shot.damage-=absorbed;
         }
         if(e.id==='guns' && sea===CINDER && !storm(state)) {
@@ -195,6 +196,11 @@ export function plot(state,order,rig) {
   const danger=inside(incoming,end);
   const cut=!!boarding?.cmd.suppress;
   const interrupted=!!foe && !transition && !!windup && (cut || countered(windup,{events,shots,wake,breaches}));
+  if(interrupted && state.fit?.mods.dirge) {
+    combos.carry.bonus=(combos.carry.bonus??0)+8;
+    combos.carry.assist=(combos.carry.assist??0)+1;
+    (last.salvage??=[]).push('dirge');
+  }
   const stopped=cut || !!windup?.ready && interrupted;
   const chase=!stopped && !danger && distance(end,incoming.at)<=(state.reach??CHASE);
   const blast=!foe || transition || stopped?0:danger?incoming.power:chase?state.bow??BOW_HIT:0;

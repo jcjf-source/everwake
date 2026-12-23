@@ -6,6 +6,7 @@ import { isPrize, legendary, signatureFor, validBase } from './catalogue.js';
 import { tuneFits } from './tuning.js';
 import { ROLES_BY_ID, POSTS } from './roles.js';
 import { roleCost, roleFits, roleProgress } from './progression.js';
+import { gearFound, LOST_GEAR } from './salvage.js';
 import { REFITS } from './cards.js';
 import { CAPTAIN, copies, pickHull } from './loadouts.js';
 import { known } from './rewards.js';
@@ -23,7 +24,7 @@ export const RELICS=[
   {id:'root',name:'Maw root',icon:'repair',effect:'Repair 3 hull after each round in which you land a hit.'},
   {id:'flag',name:'Admiral’s pennant',icon:'sail',effect:'One extra sailor every round.'},
 ].map((item,sea)=>({...item,sea}));
-export const MODS=[...REFITS.map((item,i)=>({...item,price:[22,16,15,18][i]})),...RELICS];
+export const MODS=[...REFITS.map((item,i)=>({...item,price:[22,16,15,18][i]})),...RELICS,...LOST_GEAR];
 export const sockets=(s,id=s.hullId)=>Math.min(4,Math.floor(hullOf(s,id).slots/2));
 export const makeBook=()=>({
   levels:{}, mods:[], builds:HULLS.map(()=>null), learned:[], clears:SEAS.map(()=>0), bonus:null,
@@ -40,7 +41,9 @@ export function fittedDeck(s,hullId=s.hullId) {
 }
 export const grade=(s,id,hullId=s.hullId)=>s.bells.levels[id]??(
   equipment({hullId}).slice(1).some(part=>part.id===id)?0:-1);
-export const modOwned=(s,item)=>s.bells.mods.includes(item.id);
+// A chart and wreck collected before this version already count. Record
+// them permanently before the next tide resets the discovery lists.
+export const modOwned=(s,item)=>s.bells.mods.includes(item.id) || !!item.wreck && gearFound(s,item);
 export const workshopPrice=(s,id)=>{
   const level=grade(s,id);
   return level<0?(WEAPONS.some(w=>w.id===id)?12:8):level===0?18:level===1?48:null;
@@ -76,7 +79,7 @@ export function validBuild(s,build,hullId=s.hullId,buying=false) {
      build.signature!==null && (!signatureFor(build.signature,hullId) || !known(book,build.signature)) ||
      build.legend!==null && (!legendary(build.legend) || !known(book,build.legend))) return false;
   return Array.isArray(build.mods) && build.mods.length<=sockets(s,hullId) &&
-    new Set(build.mods).size===build.mods.length && build.mods.every(id=>s.bells.mods.includes(id));
+    new Set(build.mods).size===build.mods.length && build.mods.every(id=>MODS.some(m=>m.id===id && modOwned(s,m)));
 }
 // Only saving a quoted draft buys a role. Reject a stale price (including
 // a second submit), a second hull's role, or an unearned alternate post.
@@ -122,7 +125,7 @@ export function bookFits(s) {
   if(!isPlain(b) || !isPlain(b.levels) || !Object.entries(b.levels).every(([id,n])=>
     MOUNTS.some(m=>m.id===id) && isInt(n,0,s.chains || s.season?2:1))) return false;
   if(!list(b.mods,MODS.length,id=>MODS.some(m=>m.id===id &&
-    (m.price || s.season || m.sea<s.chains)))) return false;
+    (m.price || s.season || (m.wreck?gearFound(s,m):m.sea<s.chains))))) return false;
   if(b.roles!==undefined && !list(b.roles,ROLES_BY_ID.size,id=>ROLES_BY_ID.has(id) &&
     roleProgress(s,ROLES_BY_ID.get(id)).available)) return false;
   if(!list(b.learned,64,id=>legendary(id) || isPrize(id)) ||

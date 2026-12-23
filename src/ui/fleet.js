@@ -18,7 +18,9 @@ import { sailingChart } from '../render/sailingChart.js';
 import { dockHulls, shipwright, paintHulls, yardView } from './shipwright.js';
 import { shipSystems } from './shipSystems.js';
 import { shipAtBerth } from '../systems/shipyard.js';
-import { legendBook } from './legendBook.js';
+import { legendBook, lostGearBook } from './legendBook.js';
+import { LOST_GEAR } from '../bells/salvage.js';
+import { modOwned } from '../bells/armoury.js';
 import { BANNERS, bannerRank, honours } from '../data/banners.js';
 import { islandPage, islandSight } from './island.js';
 import { islandGuard } from '../systems/landing.js';
@@ -115,7 +117,9 @@ export function fleetPanel(dialog,options,show) {
       ${lookoutButton(s,sighting())}
       <div class="fleet-summary">Tide ${s.season+1} · ${s.miles} nm · ${count(s.kills,'naval win')} · ${count(s.contracts,'contract')} · ${count(s.losses,'rescue')}</div>
       <p>${s.visits.length-1}/42 islands visited · ${s.sites.length}/168 sites cleared · ${s.chains}/6 chains broken · ${count(s.victories,'Leviathan')} slain</p>
-      <div class="fleet-grid">${tab('progress','Regional charts')}<button data-export>Export campaign</button>
+      <div class="fleet-grid">${tab('progress','Regional charts')}
+      ${s.bells?tab('salvage','Lost gear · '+LOST_GEAR.filter(m=>modOwned(s,m)).length+'/'+LOST_GEAR.length):''}
+      <button data-export>Export campaign</button>
       ${s.finished?tab('dawn','Replay the first morning'):''}
       ${s.chains?tab('sever','Replay chain '+s.chains):''}
       ${s.shore==='harbour'?'<button data-trial>Skiff trial</button>':''}${buttons(menu.filter(o=>['tow','season','abandon'].includes(o.id)))}</div>
@@ -193,6 +197,7 @@ export function fleetPanel(dialog,options,show) {
       case 'lookout': return lookoutPage(s,book,atYard(game),back,way()?.arrival);
       case 'ports': return targets();
       case 'legends': return legendBook(game,tale);
+      case 'salvage': return lostGearBook(game);
       case 'dives': return diveList(game,menu,buttons);
       case 'launch': return launchPage(s,menu);
       case 'crew': {
@@ -275,7 +280,7 @@ export function fleetPanel(dialog,options,show) {
     const tabs = !s.shore ? {deck:'Chart',ports:'Islands',log:'Log'}
       : landOnly ? {island:'Island',log:'Log'} :
       {deck:'Dock',...(s.shore==='harbour'?{}:{island:'Island'}),ships:'Hulls',systems:'Systems',locker:'Fittings',crew:'Crew',pilots:'Pilots',bounties:'Bounties',log:'Log'};
-    const parent=mode==='progress'||mode==='lookout'||mode==='signals' && s.bells?'log':yard && (mode==='stations'?'systems':
+    const parent=mode==='progress'||mode==='lookout'||['signals','salvage'].includes(mode) && s.bells?'log':yard && (mode==='stations'?'systems':
       ['hone','cut','banners','launch'].includes(mode)?'crew':['prows','escorts'].includes(mode)?'pilots':null);
     const prize=seaPrize(s);
     if (prize) tabs.prizes='Prizes · '+prize.count;

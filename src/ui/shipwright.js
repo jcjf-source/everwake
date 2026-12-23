@@ -1,6 +1,7 @@
 import { HULL_TRAITS } from '../bells/crossing.js';
 import { equipment } from '../bells/equipment.js';
 import { fittedDeck, sockets } from '../bells/armoury.js';
+import { POSTS, ROLES, roleFor } from '../bells/roles.js';
 import { INDEX } from '../bells/catalogue.js';
 import { HULLS, PARTS, hullOf, knots, crewOf, capacity } from '../data/shipyard.js';
 import { TIERS, tierOf, tierHulls } from '../data/hulls.js';
@@ -63,8 +64,10 @@ function trait(s) {
 function blueprint(ship) {
   const build=fittedDeck(ship);
   const [hull,weapon,fitting]=equipment({...build,hullId:ship.hullId});
+  const role=roleFor(ship.hullId,build.role);
   return `<div class="hull-deck">
     <b>Hull cards</b> ${hull.cards.map(c=>c.name+(build.tuned===c.id?' · Tuned':'')).join(' + ')}
+    <div>${role?'<b>'+role.name+'</b> · '+POSTS[build.post].name+' posted':'Roles · '+ROLES[ship.hullId].map(r=>r.name).join(' / ')}</div>
     <div>${weapon.name} · ${fitting.name}</div>
     <div>${build.signature?INDEX[build.signature].name:'No signature'} · ${build.mods.length}/${sockets(ship)} upgrades</div>
   </div>`;

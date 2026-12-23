@@ -1,5 +1,6 @@
 /** Entry point for the loopback playtest. Never loaded by the ordinary game. */
 import { createGame, createTurnSystem } from '../src/core/game.js';
+import { parseSave } from '../src/systems/persistence.js';
 import { STAIR_LANDINGS } from '../src/data/events/pass.js';
 import { createZoneWorld, registerReach } from '../src/world/zones.js';
 import { mooring } from '../src/world/seaChart.js';
@@ -43,10 +44,19 @@ function startAtSaltSteps() {
   return game;
 }
 
+// Called only for an empty preview slot. Later visits resume the captain's
+// own progress through the usual save loader, even in the middle of a duel.
+function startAtShipyard() {
+  const result = parseSave(document.getElementById('shipyard-save').textContent);
+  if (!result.ok) throw new Error('Could not restore the shipyard voyage. ' + result.error);
+  return result.game;
+}
+
 // Old station scenarios keep their own entry for regression tests.
 const options = new URL(import.meta.url).searchParams;
 const orders = options.has('orders');
-const start = orders && options.has('combat') ? startAtSaltSteps : startAtHarbour;
+const start = orders && options.has('ships') ? startAtShipyard :
+  orders && options.has('combat') ? startAtSaltSteps : startAtHarbour;
 registerReach({ ...coast, createReachWorld: (seed, radius) => coast.createReachWorld(seed, radius, orders) }, start, async (...args) => {
   const { openVoyage } = await import('../src/ui/voyage.js');
   openVoyage(...args);

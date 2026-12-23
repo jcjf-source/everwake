@@ -4,6 +4,7 @@ import { PARTS, chargeLimit } from '../../../../src/data/shipyard.js';
 import { crossingAdvice, HULL_TRAITS } from '../../../../src/bells/crossing.js';
 import { MOUNTS, MODS, QUALITY, fittedDeck, shipBook, sockets } from '../../../../src/bells/armoury.js';
 import { equipment } from '../../../../src/bells/equipment.js';
+import { POSTS, roleFor } from '../../../../src/bells/roles.js';
 import { fittingText, TECHNIQUES } from '../../../../src/bells/shipFit.js';
 import { phaseOf, threshold } from '../../../../src/bells/rivals.js';
 import { availableDeed, DEEDS, known } from '../../../../src/bells/rewards.js';
@@ -27,6 +28,9 @@ export function atSea(port,{open,close},queue,recall) {
   const signals=battleSignals({open,close},queue,recall);
   const ship=port.read(),log=shipBook(ship);
   const fitted=fittedDeck(ship);
+  const role=roleFor(ship.hullId,fitted.role);
+  const post=POSTS[fitted.post];
+  const posted=role?`<p><b>${role.name}</b> · One sailor at ${post.name} saves 1 crew on each of your ${post.work}. Green costs include the discount.${post.reach?' Board from '+post.reach+' m farther away.':''}</p>`:'';
   const mods=MODS.filter(m=>fitted.mods.includes(m.id));
   const tender=document.createElement('div');
   tender.id='tender';
@@ -70,15 +74,15 @@ export function atSea(port,{open,close},queue,recall) {
       const reader=get('reader');
       reader.textContent+=' Enemy move. '+move.name+'. '+move.advice;
     }
-    const calls=[...new Set(p.calls)];
-    const name=id=>PARTS[id].name;
+    const calls=[...new Set([...p.events.flatMap(e=>e.salvage??[]),...p.calls])];
+    const name=id=>PARTS[id]?.name??mods.find(m=>m.id===id).name;
     const first=calls[0];
     usage.hidden=!first || over || !!p.reason;
     if(first) {
-      const left=chargeLimit(ship,first)-(p.next.used[first]??0);
-      usage.textContent=name(first)+' → '+left+(calls.length>1?' · +'+(calls.length-1):'');
+      const left=PARTS[first]?' → '+(chargeLimit(ship,first)-(p.next.used[first]??0)):'';
+      usage.textContent=name(first)+left+(calls.length>1?' · +'+(calls.length-1):'');
     }
-    const gear=usage.hidden?'Ship and fittings':'Charges in this plan · '+calls.map(name).join(', ');
+    const gear=usage.hidden?'Ship and fittings':'Gear in this plan · '+calls.map(name).join(', ');
     get('dock').title=gear;
     get('dock').setAttribute('aria-label','Ship · '+gear);
     tender.hidden=!p.state.tender;
@@ -111,10 +115,13 @@ export function atSea(port,{open,close},queue,recall) {
       return PARTS[id].name+' · '+before+' → '+(before-p.calls.filter(call=>call===id).length);
     });
     const skills=Object.keys(p.state.fit.skills);
-    open(HULLS[p.state.hullId].name,`<p>${HULL_TRAITS[p.state.hullId]}</p>
+    open(HULLS[p.state.hullId].name,`<p>${HULL_TRAITS[p.state.hullId]}</p>${posted}
       ${parts.map(item=>`<p><b>${item.name}</b> · ${item.cards.map(c=>c.name+(p.kit[c.id].tuned?' · Tuned':'')).join(' + ')}</p>`).join('')}
       <h3>Upgrades · ${mods.length}/${sockets(ship)}</h3>
-      ${mods.map(m=>`<p><b>${m.name}</b> · ${m.short??m.effect}</p>`).join('')||'<p>Fit an upgrade at a secure dock.</p>'}
+      ${mods.map(m=>{
+        const bells=p.events.filter(e=>e.salvage?.includes(m.id)).map(e=>BELLS[e.index]);
+        return `<p><b>${m.name}</b> · ${m.short??m.effect}${bells.length && !p.reason?' <b>Active · '+bells.join(', ')+'</b>':''}</p>`;
+      }).join('')||'<p>Fit an upgrade at a secure dock.</p>'}
       ${calls.length?`<h3>This plan will use</h3><p>${calls.join(' · ')}</p>`:''}
       <h3>Automatic fittings</h3>
       ${ship.slots.map(id=>{
@@ -141,7 +148,7 @@ export function atSea(port,{open,close},queue,recall) {
       ${goals.map(d=>`<p><b>Learn ${p.kit[d.id].name}</b> · ${d.goal} Win the fight.</p>`).join('')}
       <h3>Plotting a turn</h3>
       <p>Follow the gold line. Tap a card to play it or drag it to a bell. Weapons prefer a bell where they can hit. Tap a played card to return it. Use Preview to check the course for free. Sail four bells commits the whole turn.</p>
-      <p>You have ${p.hands.length} crew. Each card costs the gold number shown. An assist saves one crew on the next paid card. Ship cards return each turn. Your hand changes. Keep one card or trade one for a fresh draw. You can do both on different cards.</p>
+      ${posted}<p>You have ${p.hands.length} free crew. Each card costs the number shown. An assist saves one crew on the next paid card. Ship cards return each turn. Your hand changes. Keep one card or trade one for a fresh draw. You can do both on different cards.</p>
       <h3>Repairs and Wake</h3>
       <p>Patch a disabled station before using it. Repairs fix the helm, guns and bow in that order. Powder adds Wake. At 100 you lose 9 hull and Wake drops to 28. After turn 12 the deep takes an extra 1 hull, then 2, then 3 and so on.</p>
       <p>Q and E turn. H fires a harpoon. R patches damage. 1–5 play cards. T trades, K keeps. P previews the route, V changes camera. Space pauses and Esc skips playback.</p>`,returnButton);

@@ -1,4 +1,4 @@
-// node tools/browser/check-crew-campaign.mjs [--flat] [--webgl1] [--shots] [--late] [--convoy] [--first-voyage] [--tactics]
+// node tools/browser/check-crew-campaign.mjs [--flat] [--webgl1] [--shots] [--late] [--convoy] [--first-voyage] [--tactics] [--ships]
 // The browser performs each action. The simulation only chooses cards and
 // independently predicts what the normal campaign save should contain.
 import assert from 'node:assert/strict';
@@ -17,7 +17,8 @@ const flat=webgl1 || process.argv.includes('--flat');
 const shots=process.argv.includes('--shots');
 const late=process.argv.includes('--late');
 const s=await startSession();
-const {server,url}=await startReachPreview({combat:process.argv.includes('--tactics')});
+const ships=process.argv.includes('--ships');
+const {server,url}=await startReachPreview({combat:process.argv.includes('--tactics'),ships});
 const {ev,send,frame}=s;
 const ship=()=>ev("JSON.parse(sessionStorage.getItem('everwake.save'))?.zones.drownedReach.ship");
 const wait=async expr=>assert.ok(await s.until(()=>ev(expr),35000),expr);
@@ -430,6 +431,119 @@ async function firstVoyage() {
   console.log('The next battle dealt the tuned card, and its first turn matched the forecast.');
 }
 
+async function shipProgression() {
+  await open();
+  const fresh=await ship();
+  assert.equal(fresh.chains,1);
+  assert.ok(fresh.bank>=72 && fresh.hullWins[0]>=5);
+  assert.ok(fresh.bells.mods.includes('grapple'));
+  assert.equal(fresh.bells.builds[0].tuned,'bullseye');
+  await shot('shipyard');
+  await click('[data-crew-deck=roles]');
+  await ready('.role-options');
+  const text=selector=>ev(at(selector)+'.innerText');
+  const fits=async sel=>{
+    const width=await ev(`(el=>el.scrollWidth-el.clientWidth)(${at(sel)})`);
+    assert.ok(width<=1,sel+' overflow by '+width);
+  };
+  await tap('[data-role=hunter]');
+  await tap('#pinBuild');
+  await tap('[data-role=runner]');
+  assert.match(await text('.build-lines'),/Silent Hunter/);
+  assert.match(await text('.build-lines'),/Powder Runner/);
+  assert.match(await text('#useDeck'),/24 silver/);
+  assert.equal((await ship()).bank,fresh.bank);
+  await shot('ship-compare');
+  for(const i of [0,2,3,4,5]) {
+    await screen(i);
+    for(const sel of ['#outfit','.role-options','.build-lines','.libraryFoot']) await fits(sel);
+    if(i===2) {
+      await tap('[data-role=corsair]');
+      await shot('ship-roles-touch');
+      await tap('[data-post=bow]');
+      await shot('ship-post-touch');
+    }
+  }
+  await screen(0);
+  await tap('#roleTuning');
+  await tap('[data-tune=veilTurn]');
+  await tap('#tuneRole');
+  assert.match(await text('.compare-build:last-child'),/Veiled tack/);
+  await tap('#undoDeck');
+  assert.equal(await ev(at('#noRole')+'.getAttribute("aria-pressed")'),'true');
+  await tap('[data-role=runner]');
+  await tap('#exitLibrary');
+  await wait("!document.querySelector('#crew-orders')");
+  assert.deepEqual((await ship()).bells,fresh.bells);
+  assert.equal((await ship()).bank,fresh.bank);
+  await click('[data-crew-deck=roles]');
+  await ready('.role-options');
+  await tap('[data-role=hunter]');
+  await tap('#backToShip');
+  await shot('ship-outfit');
+  await tap('[data-inspect=hushBolt]');
+  assert.match(await text('#useRule'),/Deadeye/);
+  await tap('#equipCard');
+  await tap('#editSockets');
+  await ready('[data-socket=grapple]');
+  assert.ok(await ev(at('[data-socket=grapple]')+'.disabled'));
+  await tap('[data-socket=eye]');
+  await tap('[data-socket=grapple]');
+  await shot('ship-upgrades');
+  await tap('#useDeck');
+  await wait("!document.querySelector('#crew-orders')");
+  await reload();
+  await open();
+  const paid=await ship();
+  assert.equal(paid.bank,fresh.bank-24);
+  assert.deepEqual(paid.bells.roles,['hunter']);
+  assert.deepEqual(paid.bells.builds[0].mods,['grapple']);
+  await click('[data-crew-deck=roles]');
+  await ready('.role-options');
+  await tap('[data-post=deck]');
+  assert.doesNotMatch(await text('#useDeck'),/silver/);
+  await tap('[data-post=bow]');
+  await tap('#useDeck');
+  await wait("!document.querySelector('#crew-orders')");
+  assert.equal((await ship()).bank,paid.bank);
+  console.log('Compared, pinned, cancelled, retuned and bought one role. Paid once across a reload.');
+  await click('#voyage [data-tab=log]');
+  await click('[data-tab=salvage]');
+  await wait("!!document.querySelector('[data-lead=\"tar.0\"]')");
+  await shot('ship-trail');
+  await click('[data-lead="tar.0"]');
+  await wait("!!document.querySelector('[data-sail]')");
+  await click('[data-sail]');
+  // A route can stop at intermediate moorings. Continue toward the
+  // same destination, exactly as the captain would from the chart.
+  for(let i=0;i<6;i++) {
+    await wait(`!!document.querySelector('#crew-orders') ||
+      (!document.querySelector('dialog[open], .hud-button--stop-sail') && !!document.querySelector('.hud-button--sail-route'))`);
+    if((await ship()).battle) break;
+    await click('.hud-button--sail-route');
+    await frame();
+  }
+  await ready('#loading[hidden]');
+  await ready('[data-card=hushBolt] .denom.posted');
+  assert.match(await text('#sailors'),/Bow/);
+  const {state}=resume(await ship());
+  assert.equal(state.fit.role,'hunter');
+  assert.equal(state.fit.post,'bow');
+  assert.ok(state.fit.mods.grapple);
+  await shot('ship-duel');
+  await tap('#dock');
+  assert.match(await text('body'),/Drowned grapnel/);
+  await tap('#done');
+  const p=await play();
+  assert.ok(p.events.some(e=>e.cmd?.staffed));
+  const before=await ship();
+  await reload();
+  await ready('#loading[hidden]');
+  assert.deepEqual((await ship()).battle,before.battle);
+  assert.deepEqual(resume(await ship()).state,p.next);
+  console.log('Followed a lost-gear lead. A posted sailor reduced the cost of a real order and the replay matched.');
+}
+
 async function load(save) {
   await ev("sessionStorage.setItem('everwake.save',"+JSON.stringify(save)+")");
   await reload();
@@ -678,7 +792,8 @@ try {
   `});
   await screen(0);
   await reload();
-  if(process.argv.includes('--tactics')) await tactics();
+  if(ships) await shipProgression();
+  else if(process.argv.includes('--tactics')) await tactics();
   else if(late) await checkLate();
   else if(process.argv.includes('--first-voyage')) await firstVoyage();
   else {

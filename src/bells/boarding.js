@@ -14,4 +14,5 @@ export const PARTIES=[
 export const PARTY_IDS=PARTIES.map(c=>c.id);
 export const shipTarget=kind=>['corsair','ghost','raider','queen','ironclad','admiral'].includes(kind);
 export const canBoard=state=>!!state.rival?.strike && shipTarget(state.rival.kind) && !state.boarded;
-export const boardReach=state=>(state.mark==='hooked'?155:110)+(POSTS[state.fit?.post]?.reach??0);
+export const boardReach=state=>(state.mark==='hooked'?155:110)+(POSTS[state.fit?.post]?.reach??0)+
+  (state.fit?.mods?.grapple?50:0);

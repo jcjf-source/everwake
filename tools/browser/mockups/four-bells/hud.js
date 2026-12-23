@@ -1,4 +1,6 @@
 import { PARTS } from '../../../../src/data/shipyard.js';
+import { POSTS } from '../../../../src/bells/roles.js';
+import { LOST_GEAR } from '../../../../src/bells/salvage.js';
 import { phaseOf } from '../../../../src/bells/rivals.js';
 import { bankText } from '../../../../src/bells/combos.js';
 import { MARKS } from '../../../../src/bells/tactics.js';
@@ -93,17 +95,19 @@ function renderTrack(p,at=-1,playing=false) {
       e.cmd?.shield?e.cmd.shield*(4-i)+' guard':e.cmd?.guard?e.cmd.guard+' guard':e.cmd?.next?'Banked':'';
     const crew=e.crew.split('').map(c=>`<i>${c}</i>`).join('');
     el.classList.toggle('filled',!!e.cmd);
-    el.classList.toggle('combo',!!(e.combo || e.follow || e.cmd?.aided || e.cmd?.silent) && !e.error);
+    el.classList.toggle('combo',!!(e.combo || e.follow || e.salvage || e.cmd?.aided || e.cmd?.silent) && !e.error);
     el.classList.toggle('active',active);
     el.classList.toggle('bad',bad);
     el.classList.toggle('passed',playing && i<at);
     on(button,active);
-    button.setAttribute('aria-label','Bell '+BELLS[i]+' · '+name+' · '+info+(e.crew?' · Crew '+e.crew:''));
+    const post=e.cmd?.staffed?POSTS[e.cmd.staffed].name+' · −1 crew':'';
+    const salvage=e.salvage?.map(id=>LOST_GEAR.find(m=>m.id===id).name).join(' + ');
+    button.setAttribute('aria-label',['Bell '+BELLS[i],name,info,e.crew?'Crew '+e.crew:'',post,salvage].filter(Boolean).join(' · '));
     button.disabled=playing;
     el.querySelector('.assigned').innerHTML=`<strong>${name}</strong><span>${crew||info}${reward && crew?'<em>'+reward+'</em>':''}</span>`;
     el.querySelector('.remove').hidden=!e.cmd||playing;
     button.title=['Bell '+BELLS[i],name,info,e.combo,e.follow?e.follow.name+' +'+e.follow.bonus:'',e.cmd?.aided?'Crew −1':'',e.cmd?.silent?'Silenced':'',
-      e.cmd?'Tap to return':''].filter(Boolean).join(' · ');
+      post,salvage,e.cmd?'Tap to return':''].filter(Boolean).join(' · ');
     const node=pin[i].el;
     on(node,active);
     node.classList.toggle('set',!!e.cmd);
@@ -161,12 +165,15 @@ function headers(p,current=null) {
 function crew(p,progress=null) {
   const now=progress??p.events[3];
   const free=p.hands.length-now.used;
+  const post=POSTS[p.state.fit?.post];
+  const note=post?'One sailor at '+post.name+' saves 1 crew on '+post.work+'.':'';
   get('crew').innerHTML='Crew <b>'+Math.max(0,free)+'/'+p.hands.length+'</b> <span>free</span>';
+  get('crew').title=note;
   get('sailors').innerHTML=p.hands.split('').map(c=>{
     const e=p.events.find(e=>e.crew.includes(c));
     const busy=e && (!progress || e.index<=progress.index);
     return `<b class="${busy?'busy':''}" title="${busy?BELLS[e.index]+' · '+e.cmd.name:'Ready'}">${c}</b>`;
-  }).join('');
+  }).join('')+(post?`<span class="posted-hand" title="${note}">+1 ${post.name}</span>`:'');
   for(const [id,el] of Object.entries(station)) {
     const fault=now.faults.includes(id);
     const risk=!progress && p.damage===id && p.next.faults.includes(id);

@@ -63,7 +63,7 @@ function markNotes(p) {
 export function tacticsGuide(p) {
   if(!p.state.rival.strike) return '';
   return signalNotes(p)+markNotes(p)+(shipTarget(p.state.rival.kind)?
-    '<h3>Boarding</h3><p>Use Board (B) to send one party per fight. Get within 110 m at a free bell, or 155 m if Hooked. You need a working station. It stays empty for the rest of the pass. Boarders ignore armour and leave no mark.</p>':'');
+    `<h3>Boarding</h3><p>Use Board (B) to send one party per fight. Get within ${boardReach({...p.state,mark:null})} m at a free bell, or ${boardReach({...p.state,mark:'hooked'})} m if Hooked. You need a working station. It stays empty for the rest of the pass. Boarders ignore armour and leave no mark.</p>`:'');
 }
 
 // Compare actual four-bell forecasts. Each button below queues precisely
@@ -97,7 +97,7 @@ function chooseParty(p,menus,queue) {
         'Deal '+t.dealt+' · Take '+t.taken+' · '+t.next.wake+' Wake'+(t.breach?' · Breach!':t.next.outcome==='won'?' · Victory':t.next.outcome==='lost'?' · Sink!':'');
       return `<button data-party="${id}" ${disabled?'disabled':''}>
         <span class="boardingArt">${vignette(id)}</span><span>
-        <small>${STATIONS[c.station]} · ${c.cost} crew${c.aided?' with assist':''} · ${c.noise?'+'+c.noise+' Wake':'Quiet'}</small>
+        <small>${STATIONS[c.station]} · ${c.cost} crew${c.staffed?' · Deck hand':''}${c.aided?' with assist':''} · ${c.noise?'+'+c.noise+' Wake':'Quiet'}</small>
         <strong>${c.name}</strong>${c.text}<b>${effect}</b></span></button>`;
     }).join('');
     for(const b of get('parties').children) b.onclick=()=>{menus.close();queue(aboard(b.dataset.party),i);};

@@ -62,7 +62,10 @@ test('the private server binds to loopback and only serves the game under its pe
   const crew = await fetch(new URL('tools/crew-orders.html', link));
   assert.equal(crew.status, 200);
   assert.equal(crew.headers.get('x-frame-options'), 'SAMEORIGIN');
-  assert.match(await crew.text(), /<script type="importmap">/);
+  const bundle = await crew.text();
+  assert.match(bundle, /<script type="importmap">/);
+  assert.match(bundle, /#library \.role-card/);
+  assert.doesNotMatch(bundle, /<link rel="stylesheet"/);
   for (const path of ['src/main.js', 'tools/previewReach.js', 'src/world/reach.js', 'css/main.css']) {
     const file = await fetch(new URL(path, link));
     assert.equal(file.status, 200, path);

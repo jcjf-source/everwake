@@ -2,6 +2,9 @@
  * A whole leg in simulation uses the same checks for each crossed hex. */
 import { checkDuel, makeContact, sailBells } from '../bells/encounter.js';
 import { buy, canSetDeck, makeBook, setDeck, stockOrder } from '../bells/armoury.js';
+import { recoverGear } from '../bells/salvage.js';
+import { SPECIALISE_WINS, VETERAN_WINS } from '../bells/progression.js';
+import { canTune } from '../bells/tuning.js';
 import { answerSignal, guideOrders, hails, signalOptions, spendWatch, useGuide } from './seaSignals.js';
 import { onCoast, coastObjective } from './firstChain.js';
 import { hashInts } from '../core/rng.js';
@@ -270,6 +273,11 @@ function resolveSea(game,a) {
     if ((seaPrize(s)?.count??0)>prizes) s.note+=' Choose a fitting under Prizes.';
   }
   if(report.loot) s.note+=' '+report.loot;
+  if(s.bells) {
+    const wins=s.hullWins[s.hullId];
+    if(wins===SPECIALISE_WINS) s.note+=canTune(s)?' New ship roles at the dock.':' Secure a dock to choose a ship role.';
+    if(wins===VETERAN_WINS) s.note+=' Veteran crew. Check alternate posts at the dock.';
+  }
 }
 
 function refuelAfterBoss(game) {
@@ -323,6 +331,7 @@ function finishSite(game,t) {
     heal(game.player,20);
     s.repairs=Math.min(4,s.repairs+1);
     s.note=t.name+' · Found a repair kit, recovered up to 20 health and charted a dive.';
+    recoverGear(s,t.id);
   } else if (t.index===3) {
     const promised=sworn(s);
     const pay=12+sea*5+(promised?25+sea*5:0);
@@ -377,6 +386,7 @@ export function fleetApply(game,a) {
   else if (id==='bells.join') {
     s.bells=makeBook();
     s.note='Four Bells enabled. Build your deck before casting off.';
+    recoverGear(s);
   }
   else if (id==='bells.outfit') setDeck(s,a.detail);
   else if (id==='bells.buy') buy(s,stockOrder(s,a.detail.id));
@@ -432,6 +442,7 @@ export function fleetApply(game,a) {
   } else if (id==='boss') {
     engageAt(game,{id:'guardian',type:'boss',at:s.at,sea:s.chains,kind:SEAS[s.chains].guardian});
   } else if (id==='season') {
+    recoverGear(s);
     const carry={
       recruits:Object.keys(OFFICERS).filter(k=>recruited(s,k)),
       priorPorts:(s.priorPorts??0)+s.sites.filter(k=>k.endsWith('.3')).length,
@@ -461,6 +472,7 @@ export function fleetApply(game,a) {
     (s.sworn??=[]).push(s.shore);
     s.sites.push(s.shore+'.0');
     s.note='Oath sworn. '+oathAt(s.shore).text+'. A new dive is marked.';
+    recoverGear(s,s.shore+'.0');
   } else if (id==='withdraw') {
     s.sworn=s.sworn.filter(k=>k!==s.shore);
     s.note='Oath released. The island’s defences return to normal.';
@@ -476,6 +488,7 @@ export function fleetApply(game,a) {
       if (m.type==='wreck') {
         s.wake=Math.min(99,s.wake+15);
         s.note='Shattered timbers. '+prize(s,6+2*m.sea)+'. The sea stirs.';
+        recoverGear(s,m.id);
       } else {
         s.hull=Math.min(maxHull(s),s.hull+12);
         s.wake=Math.max(0,s.wake-45);

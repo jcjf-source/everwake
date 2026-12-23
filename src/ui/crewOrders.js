@@ -2,6 +2,8 @@ import { resume, spoils } from '../bells/encounter.js';
 import { fittedDeck, sockets } from '../bells/armoury.js';
 import { canTune } from '../bells/tuning.js';
 import { equipment } from '../bells/equipment.js';
+import { roleFor, POSTS } from '../bells/roles.js';
+import { SPECIALISE_WINS } from '../bells/progression.js';
 
 export function deckButton(s,enabled) {
   if(!s.bells) return enabled?`<button data-order="bells.join"><strong>Switch to Four Bells</strong>
@@ -10,15 +12,19 @@ export function deckButton(s,enabled) {
   const [hull,weapon,fitting]=equipment({...build,hullId:s.hullId});
   const tune=canTune(s) && !build.tuned;
   const active=hull.cards.find(c=>c.id===build.tuned);
+  const role=roleFor(s.hullId,build.role),wins=s.hullWins?.[s.hullId]??0;
+  const hint=role?POSTS[build.post].name+' · −1 crew on '+POSTS[build.post].work:
+    wins<SPECIALISE_WINS?wins+'/'+SPECIALISE_WINS+' wins on '+hull.name:'Compare three roles and crew posts';
   return `<button data-crew-deck><strong>Captain’s deck <span>· ${build.mods.length}/${sockets(s)} sockets</span></strong>
     <small>${weapon.name} · ${fitting.name} · ${active?active.name+' tuned':'Edit cards &amp; buy gear'}</small></button>
-    ${tune?'<button class="tune-reward" data-crew-deck="tune"><strong>Tune a hull card</strong><small>First dock secured · Free upgrade</small></button>':''}`;
+    ${tune?'<button class="tune-reward" data-crew-deck="tune"><strong>Tune a hull card</strong><small>First dock secured · Free upgrade</small></button>':
+      active?`<button class="tune-reward" data-crew-deck="roles"><strong>${role?.name??'Ship roles'}</strong><small>${hint}</small></button>`:''}`;
 }
 
 // A private, same-origin view owns the deck layout, its own shortcuts and
 // the cinematic renderer. Only checked turn actions can change the campaign.
 // The view can always be discarded and recreated from the normal save.
-export function crewOrders(host,options,done,tune=false) {
+export function crewOrders(host,options,done,page='') {
   if(host.hasAttribute('data-orders-open')) return;
   const {game,run,sfx}=options;
   const s=game.ship,battle=s.battle;
@@ -47,7 +53,7 @@ export function crewOrders(host,options,done,tune=false) {
     else done(!finished && s.finished,s.chains>chains);
   }
   frame.orders={
-    mode:battle?'duel':'deck',tune,
+    mode:battle?'duel':'deck',page,
     read:()=>structuredClone(s),
     resume:()=>resume(s),
     spoils:()=>spoils(s),

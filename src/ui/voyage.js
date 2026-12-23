@@ -105,12 +105,12 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     walk(path){dialog.close();options.walk(path);},
     trial(){dialog.close();setTimeout(()=>openVoyage(world,storage,sfx,ambience),0);},
   },show);
-  function deck(tune=false) {
+  function deck(page='') {
     crewOrders(dialog,options,(dawn,sever,signal)=>{
       if(dawn || sever || !s.shore) panel.reset(dawn,sever,signal);
       show();
       get('[data-crew-deck]')?.focus({preventScroll:true});
-    },tune);
+    },page);
   }
   function show() {
     const b = s.battle;
@@ -153,7 +153,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
   dialog.addEventListener('click',e => {
     const el = e.target.closest('button,.dive-hit');
     if (!el) return;
-    if (el.hasAttribute('data-crew-deck')) return deck(el.dataset.crewDeck==='tune');
+    if (el.hasAttribute('data-crew-deck')) return deck(el.dataset.crewDeck);
     if (el.dataset.post) return showStation(dialog,s,el.dataset.post);
     if (el.hasAttribute('data-hand')) return showHand(dialog,s);
     const brief=el.closest('.station-brief,.fitting-hand');

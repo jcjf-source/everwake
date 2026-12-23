@@ -8,7 +8,9 @@ import { art } from './art.js';
 import { portrait } from './profiles.js';
 import { face } from './hand.js';
 import { RARITY } from '../../../../src/bells/patterns.js';
-import { choices, equipment, sourceFor } from '../../../../src/bells/equipment.js';
+import { choices, equipment, sourceFor, HULL_CARDS } from '../../../../src/bells/equipment.js';
+import { roleFor, POSTS } from '../../../../src/bells/roles.js';
+import { SPECIALISE_WINS } from '../../../../src/bells/progression.js';
 import { cycleHull, baseCards, pack } from '../../../../src/bells/loadouts.js';
 import { deal, kind } from '../../../../src/bells/deck.js';
 
@@ -36,7 +38,7 @@ function shipPicker(s,berth) {
   const state=berth?{...s,fit:shipFit(berth,s),hp:berth.hull,maxHull:berth.hull}:s;
   return `<div class="vesselArt">
     ${arrow(-1,'Previous','‹')}${portrait(ship.id)}
-    <span>${berth?.hull??ship.health} hull<br>${crewFor({...state,round:1}).length} crew</span>
+    <span>${berth?.hull??ship.health} hull<br>${crewFor({...state,round:1}).length} ${s.post?'free + 1 '+POSTS[s.post].name:'crew'}</span>
     ${arrow(1,'Next','›')}
   </div>`;
 }
@@ -77,7 +79,12 @@ export function outfitPanel(draft,kit,berth) {
   const lead=draft.lead??'ship';
   const shuffle=draft.opening?.length===0;
   const summary=baseCards(draft).map(id=>kit[id].name).join(' · ');
-  return `<div id="mounts">${parts.map(p=>column(p,kit,draft,berth)).join('')}</div>
+  const role=roleFor(draft.hullId,draft.role);
+  const wins=berth?.hullWins?.[draft.hullId]??0;
+  return `${berth && draft.tuned?`<button id="specialise"><b>${role?.name??'Ship roles'}</b>
+    <span>${role?POSTS[draft.post].name+' · −1 crew on '+POSTS[draft.post].work:wins<SPECIALISE_WINS?wins+'/'+SPECIALISE_WINS+' wins on this hull':'Choose a hull card and a crew post'}</span>
+    <strong>Compare roles ›</strong></button>`:''}
+    <div id="mounts">${parts.map(p=>column(p,kit,draft,berth)).join('')}</div>
     ${berth?`<button id="editSockets" data-shop="upgrades"><b>Upgrades · ${draft.mods.length}/${sockets(berth)}</b>
       ${draft.mods.map(id=>MODS.find(m=>m.id===id).name).join(' · ')||'No upgrades fitted'}<strong>Armoury ›</strong></button>`:''}
     <div class="opening">
@@ -92,7 +99,7 @@ export function outfitPanel(draft,kit,berth) {
         if(berth && i>=deck.opening.length) return `<button disabled class="randomDraw">
           ${art('stars')}<span><em>At sea</em>Draw a card</span></button>`;
         const card=kit[kind(key)],origin=sourceFor(card);
-        const tag=card.tuned?'Tuned hull':origin?.name??(card.rarity==='signature'?'Signature':card.rarity==='legendary'?'Legend':
+        const tag=card.tuned?'Tuned hull':card.role?role.name:origin?.name??(card.rarity==='signature'?'Signature':card.rarity==='legendary'?'Legend':
           draft.opening?.includes(key)?'Prize':'Order');
         return `<button data-inspect="${card.id}" class="from-${origin?.type??card.rarity}">
           ${art(card.icon)}<span><em>${tag}</em>${card.name}</span><strong>${card.cost}</strong></button>`;
@@ -102,9 +109,11 @@ export function outfitPanel(draft,kit,berth) {
 }
 
 export function tuningPanel(ship,draft) {
-  const [hull]=equipment(draft);
+  const hull=HULL_CARDS[draft.hullId];
+  const role=roleFor(hull.id,draft.role);
   const ready=canTune(ship);
-  const lead=draft.lead==='orders'?'Orders first keeps your captain’s orders ahead of the hull cards.':'Ship first deals the tuned card, then the other hull card if there’s room after gear.';
+  const lead=draft.lead==='orders'?'Orders first keeps your captain’s orders ahead of the hull cards.':role?
+    'Ship first deals the tuned card and role card together.':'Ship first deals the tuned card, then the other hull card if there’s room after gear.';
   const options=hull.cards.map(({id})=>{
     const active=draft.tuned===id;
     const kit=draftKit(ship,{...draft,tuned:id});
@@ -116,10 +125,11 @@ export function tuningPanel(ship,draft) {
   return `<div class="tune-panel">
     <div class="tune-mast">${portrait(hull.id)}<div><small>${hull.name} · Hull cards</small>
     <h3>${ready?'Tune one card':'Open your first dock'}</h3></div></div>
-    <p>${ready?'Keep both cards. Save your deck to improve one. Swap for free at any secure dock.':
+    <p>${role?role.name+' replaces the untuned card. Undo tuning to return to the original pair and release the posted sailor.':ready?'Keep both cards. Save your deck to improve one. Swap for free at any secure dock.':
       'Defeat both sentries and the final guard on any island to unlock a free upgrade on each hull.'}</p>
     <div class="tune-options">${options}</div>
     <p>${lead} Your six order slots stay free for other cards.</p>
     <button id="backToShip">‹ Ship &amp; gear</button>
+    ${ready?`<button id="tuneRole">Compare ship roles ›</button>`:''}
   </div>`;
 }

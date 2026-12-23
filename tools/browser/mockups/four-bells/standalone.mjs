@@ -9,7 +9,7 @@ export const output=resolve(dir,'../../../../shots/Drowned-Reach-Four-Bells.html
 
 export function documentHtml(hosted=false) {
   let html=standalone(dir,'deck.css',hosted);
-  for(const file of ['library.css','outfit.css','campaign.css']) {
+  for(const file of ['library.css','outfit.css','campaign.css','roles.css']) {
     const css=readFileSync(resolve(dir,file),'utf8');
     html=html.replace('<link rel="stylesheet" href="'+file+'">',()=>'<style>'+css+'</style>');
   }
