@@ -44,6 +44,8 @@ On `feat/reach-ship-progression`, use `npm run preview:ships` to [try two builds
 
 On `feat/reach-living-ocean`, use `npm run preview:ocean` to [sail through Widow’s Knot](docs/expansion1/PLAYTEST.md#try-the-living-ocean-at-widows-knot). Choose **Waterline → Watch** to see the whirlpool. Compare **Bypass** with **Run quiet**, or choose **Save Little Tern** to intercept the Reefstalker. The same hazards, rescues, ship roles and combat are in the full private campaign.
 
+On `feat/reach-island-diversity`, run `npm run preview:islands` to [look for the unlit lantern at Lowtide](docs/expansion1/PLAYTEST.md#the-broken-span). Try **Waterline → Coast**, then **Go ashore → Island**. The six seas each have a ruin, a dungeon and a choice of rewards for the ship or the landing party. The full voyage includes these islands from the start.
+
 **Before closing the tab, choose Export campaign** at a dock or in the ship’s **Log**. Refresh resumes in the same tab. Use **Menu → Import save** in a fresh preview to continue later. Ctrl+C stops the server. Each launch prints a new loopback link. The regular save stays separate. GitHub Pages and `npm start` keep the harbour closed.
 
 **Short skiff trial.** On Lantern Isle choose **Shipyard → Log → Skiff trial → Oak ribs → Gull Rock → Run downwind → Slip past**. This [standalone encounter](docs/expansion1/DROWNED_REACH.md#skiff-playtest) uses its own score and replay. The [Shattered Coast chart](http://localhost:8080/tools/coast.html) served by `npm start` still shows the original seven islands.

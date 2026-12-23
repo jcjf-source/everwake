@@ -1,6 +1,6 @@
 # The Drowned Reach roadmap
 
-**Next up** — [Island diversity](#5-island-diversity) alongside the [first-hour playtest](#first-hour-playtest). Try the [crossing at Widow’s Knot](PLAYTEST.md#try-the-living-ocean-at-widows-knot) on `feat/reach-living-ocean`. Keep the public game locked at the overlook.
+**Next up** — [Harbour restoration](#6-harbour-restoration) alongside the [first-hour playtest](#first-hour-playtest). Try [the Broken Span](PLAYTEST.md#the-broken-span) on `feat/reach-island-diversity`. Keep the public game locked at the overlook.
 
 This is the checklist for the expansion. Check a box when the feature works in the named build and has been tested. If only part works, give the remainder its own open box. Record measurements in the [playtest guide](PLAYTEST.md) and link them here.
 
@@ -15,6 +15,7 @@ On 23 December 2026, [the first voyage joined the new ocean on `main`](https://g
 | `feat/reach-combat-depth` | New campaign fights include charged attacks, boarding and marks. Use `npm run preview:combat` to open at Salt Steps or `npm run preview:reach` to start at Lantern Isle. |
 | `feat/reach-ship-progression` | Use `npm run preview:ships` for free sea trials at the Sunken Crown. The same roles, crew posts and lost gear are available through normal play in `npm run preview:reach`. |
 | `feat/reach-living-ocean` | Use `npm run preview:ocean` to try a dangerous crossing, a bypass and a rescue. In `npm run preview:reach` the first secure outpost opens the new sailing hazards. |
+| [`feat/reach-island-diversity`](https://github.com/jcjf-source/everwake/tree/feat/reach-island-diversity) | Includes the living ocean, ship progression and combat work. Use `npm run preview:islands` for Lowtide or `npm run preview:reach` to sail from Lantern Isle on the larger chart. |
 
 Open the printed local link for the [first voyage](PLAYTEST.md#start-here). Checkmarks below refer to that private campaign unless a different build is named.
 
@@ -65,14 +66,19 @@ The following two items passed the [Widow’s Knot playtest](PLAYTEST.md#try-the
 - [x] Generate 42 destinations beyond Lantern Isle. Land at a mooring, walk on visible hexes, use the expedition deck and return to the same ship.
 - [x] Follow six missing keepers on the Shattered Coast. Choose four outposts in any order, fight through the Sunken Crown and face the Keeper of the Shoals.
 - [x] Give islands stories, supplies and oaths. Field twelve sentry types and six captains. Add bounties, regional legends, wreck salvage, dives and escorts.
-- [ ] Build larger islands with distinct settlements, inland routes and dungeons. Vary the objectives beyond two sentries and a final guard.
-- [ ] Give each sea a regional quest with its own decisions and rewards. Make coastlines and settlements recognisable from the water.
+
+On `feat/reach-island-diversity`, the [island playtest](PLAYTEST.md#the-broken-span) follows the revised direction for the Reach. Settlements are ruins. Beyond Lantern Isle the only shelter is what a crew can make for itself.
+
+- [x] Expand twelve coastlines, preserve their approaches and give them inland trails. Identify the six ruins and six dungeons from the water. Earlier saves keep their original coastlines.
+- [x] Offer [one choice per sea](PLAYTEST.md#six-island-stories) with two routes and two rewards. Completing objectives can bypass defenders. An oath still requires every fight.
+- [x] Walk each dungeon by lamp oil. Find a relic and two hidden caches. Restore an interrupted descent, retreat or try a different path.
+- [x] Meet occasional wanderers whose lanterns lost their glow on the descent. Rescue Nell, find a potential first mate in each sea and read their accounts in the Log. A cleared island gives your crew a safe anchorage.
 
 ## 6. Harbour restoration
 
 - [x] Explore Lantern Isle, visit the shipyard, repair a hull, bank cargo, buy gear and take a pilot between secure docks. Recover lost cargo after a sinking.
 - [x] Light 18 convoy beacons to shelter approaches. These persist across tides. The 18 optional sea signals reset each tide.
-- [ ] Restore Lantern Isle building by building. Give each repair a visible change and a useful service on the next voyage.
+- [ ] Restore Lantern Isle building by building. Give each repair a visible change and a useful service on the next voyage. Keep the outlying islands uninhabited apart from stranded wanderers or crews.
 - [ ] Give the ruined lighthouse a restoration path and a navigation benefit. The existing lookout and convoy beacons serve separate purposes.
 
 ## 7. Campaign balancing

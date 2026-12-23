@@ -10,6 +10,14 @@ Lantern Isle is home to seven hulls across three tiers. Sail to 42 destinations 
 
 Sailing uses a hidden grid in both views. [Four Bells](PLAYTEST.md#what-to-try-in-combat) turns cards and crew into a 3D sailing pass. The expedition deck fights ashore. In the [private preview](ROADMAP.md#which-build-has-what), follow the missing keepers, tune a hull card after securing a dock and hail three lights per sea.
 
+### The ones who stopped
+
+Other wanderers left the sanctuary before you. Their lanterns lost their glow somewhere on the way down. They can still splice rope, shoot, dive and steer. What they lack is the light to go any further alone.
+
+In the [island build](PLAYTEST.md#the-broken-span), a lantern hangs under the broken bridge at Lowtide. When the tide goes out, somebody knocks from below. After you take Nell aboard the rope hangs empty. Her lantern stays dark. Look in **Log → By your light** after breaking the first chain.
+
+Lantern Isle is the crew’s one home. Leave the rest of the sea to the dead, the hunters and the occasional stranded wanderer or crew. A dock on the chart marks a safe anchorage. Your own crew handles repairs there. The [six island stories](PLAYTEST.md#six-island-stories) use ruins, wrecks and abandoned machinery to show how people once lived here.
+
 ## Original design
 
 The Stair-warden kneels. Beyond the stair, the wanderer follows a tunnel to a cliff overlooking a vast ocean. A ruined lighthouse stands above the harbour. Far below, something larger than a ship moves beneath the waves.
@@ -280,6 +288,8 @@ Optional activities include fishing, treasure hunting, wreck salvage, pearl divi
 ## 11. Island exploration
 
 Give each major island a local story, challenge and reward worth leaving the ship for.
+
+The locations below come from the original proposal. Follow [the current island direction](#the-ones-who-stopped) for settlement remains and survivors.
 
 | Island | Theme | Unique mechanic |
 |---|---|---|

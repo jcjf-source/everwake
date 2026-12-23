@@ -36,6 +36,13 @@ This file records notable project changes, newest first. There are no releases y
 
 ### Four Bells at sea
 
+#### The unlit lanterns on `feat/reach-island-diversity` (2026-12-23)
+
+- Run `npm run preview:islands` for [Lowtide](expansion1/PLAYTEST.md#the-broken-span). Look under the broken bridge from **Waterline → Coast**. Go ashore and follow the trail to the lantern. Both ways through the wreckage let you bring Nell aboard.
+- Search twelve larger islands across six seas. Pick one of two promises in each ruin, recover a relic from the paired dungeon and earn a benefit for the ship or the landing party. Choose a short way out or risk the last lamp oil for two hidden caches. Oaths still require all three shore fights.
+- Other wanderers lost their glow on the descent. Look for one at a supply site in each sea. A new first mate can help you ashore and at sea. Read **Log → By your light** as the chains fall. Your own crew repairs the ship at cleared anchorages.
+- A fresh private campaign has the larger coasts. Previous campaigns keep their islands and can follow the new trails. The public game still ends at the overlook.
+
 #### Living ocean on `feat/reach-living-ocean` (2026-12-23)
 
 - [Sail from Widow’s Knot](expansion1/PLAYTEST.md#try-the-living-ocean-at-widows-knot) with `npm run preview:ocean`. Choose **Waterline → Watch** to look toward danger or a fight on the horizon. The public game still ends at the overlook.
