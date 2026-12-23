@@ -113,6 +113,9 @@ export function attachPointerInput(canvas, handlers) {
   canvas.addEventListener('pointerdown', (e) => {
     const turn = !!handlers.onRotate && e.pointerType === 'mouse' && (e.button === 2 || (e.button === 0 && e.shiftKey));
     if (e.pointerType === 'mouse' && e.button !== 0 && !turn) return;
+    // The first finger down of a new touch: one still counted was lifted where the page never heard (a phone's own
+    // gesture, a notification), and with it counted every tap from here on would be the second finger of a pinch.
+    if (e.isPrimary && e.pointerType === 'touch' && pointers.size) { pointers.clear(); multiTouchUsed = false; setMode('idle'); }
     const p = local(e);
     handlers.onPress?.();
     pointers.set(e.pointerId, { x: p.x, y: p.y, startX: p.x, startY: p.y });

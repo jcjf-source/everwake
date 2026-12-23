@@ -15,6 +15,9 @@ import { wandererColours } from './wandererLook.js';
 
 let gl = null;          // { renderer, scene, camera, mesh, lamp } once made; false if WebGL failed
 const geometries = new Map();
+/** How long after the last portrait its picture is let go (ms): some 17 MB on a phone, out of sight. The next asks for its size again. */
+const REST_MS = 4000;
+let rest = null;
 
 function setUp() {
   if (gl !== null) return gl;
@@ -96,5 +99,7 @@ export function drawWandererPortrait(ctx, w, width, height, dpr = 1, angle = 0) 
   g.camera.updateProjectionMatrix();
   g.renderer.render(g.scene, g.camera);
   ctx.drawImage(g.renderer.domElement, 0, 0, width, height);
+  clearTimeout(rest);
+  rest = setTimeout(() => g.renderer.setSize(1, 1, false), REST_MS);
   return true;
 }

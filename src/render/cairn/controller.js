@@ -269,6 +269,9 @@ function makeCairn({ canvas, horizon, dialog, tip, reset, activate, label, highl
       clear();
       size.disconnect();
       delete dialog.dataset.cairn;
+      // Away from it the picture's own memory goes back (every sample of every pixel, some 50 MB on a big screen); the model stays.
+      if (stage && !unavailable) stage.setSize(1, 1);
+      width = height = density = 0;
     },
     update(next) {
       if (!visit || visit.open !== next.open || visit.project !== next.project || visit.stage !== next.stage || visit.portrait !== next.portrait) {

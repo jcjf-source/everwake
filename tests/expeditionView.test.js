@@ -70,3 +70,19 @@ test('touch inspection consumes the release, never a turn, and yields to panning
   }
   assert.deepEqual(seen, ['inspect', 'tap', 'pan']);
 });
+
+test('a finger the page never heard lift does not turn every later tap into a pinch', () => {
+  const handlers = {};
+  const seen = [];
+  attachPointerInput({
+    addEventListener: (name, fn) => { handlers[name] = fn; }, getBoundingClientRect: () => ({ left: 0, top: 0 }), setPointerCapture() {},
+  }, { onTap: () => seen.push('tap'), onHover() {}, onPan: () => seen.push('pan'), onZoom: () => seen.push('zoom') });
+  const send = (name, pointerId, isPrimary, clientX = 20) => handlers[name]({ pointerType: 'touch', isPrimary, clientX, clientY: 55, pointerId, preventDefault() {} });
+  send('pointerdown', 1, true); // (and no pointerup)
+  send('pointerdown', 2, true); send('pointerup', 2, true);
+  assert.deepEqual(seen, ['tap']);
+  // Two real fingers are still a pinch, and no tap.
+  send('pointerdown', 3, true); send('pointerdown', 4, false, 90); send('pointermove', 4, false, 120);
+  send('pointerup', 4, false); send('pointerup', 3, true);
+  assert.deepEqual(seen, ['tap', 'pan', 'zoom']);
+});
