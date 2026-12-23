@@ -26,6 +26,12 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   style.href=new URL('../../css/sailing.css',import.meta.url).href;
   style.rel='stylesheet';
   document.head.append(style);
+  for(const sheet of ['ui-kit-reach','ui-kit-reach-battle']) {
+    const kit=document.createElement('link');
+    kit.href=new URL('../../css/'+sheet+'.css',import.meta.url).href;
+    kit.rel='stylesheet';
+    document.head.append(kit);
+  }
   const watch=createAbyssWatch({app,current,travel,quality,motion,sound,showAmbience});
   const passage=createPassage({current,ui,travel,quality,motion,sound,vessel,choose,steer,coverMap});
   for(const [page,label,title,path] of tools) {
