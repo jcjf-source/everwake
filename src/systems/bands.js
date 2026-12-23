@@ -208,7 +208,7 @@ export function postOf(game, enemy) {
 
 // ---------------------------------------------------------------- spawns
 
-const spawnedEvent = (e, pair) => ({ type: 'enemySpawned', id: e.id, enemy: e.type, at: { q: e.position.q, r: e.position.r }, transient: true, pair });
+const spawnedEvent = (e, pair) => ({ type: 'enemySpawned', id: e.id, enemy: e.type, at: { q: e.position.q, r: e.position.r }, transient: true, pair, unseen: true });
 
 /**
  * The extra spawns after a site (Restless and above): `enemySpawned`
@@ -219,7 +219,7 @@ const spawnedEvent = (e, pair) => ({ type: 'enemySpawned', id: e.id, enemy: e.ty
  * world and the expedition). The first of them is sought on
  * BAND_EFFECTS.spawnTries seeded hexes 1..BAND_EFFECTS.spawnBeyondSight
  * beyond your sight, from (seed, expedition, sites visited, spawn, try);
- * the others stand beside it (`pair: true`), as many as find room.
+ * the others stand beside it (`pair: true`), as many as find room. `unseen`: how the readout knows them from a scene's.
  * None below Restless.
  */
 export function bandSpawns(game) {
