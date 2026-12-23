@@ -299,6 +299,11 @@ test('Four Bells dock, lookout, system quotes and legacy help reflect the active
   assert.equal(report.power,incoming.power);
   assert.equal(report.health,state.foe);
   assert.equal(report.rival.name,state.rival.name);
+  const strike=salvoAt({...state,round:3,primed:true});
+  const normal=salvoAt({...state,round:3,primed:false});
+  assert.ok(lookout.includes('class="charged"><small>Turn 3</small>Bow<b>'+strike.power+'</b>'));
+  assert.match(lookout,/Bone bite · Turn 3/);
+  assert.ok(lookout.includes('ordinary attack on turn 3 targets your guns for '+normal.power));
   const old=recover(snapshot);
   run(old,'commission');
   assert.match(guidePages(old.ship,true).fight.body,/lanes/);

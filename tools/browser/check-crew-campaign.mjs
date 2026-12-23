@@ -124,6 +124,25 @@ async function yard() {
   const fresh=await ship();
   assert.ok(fresh.bells);
   assert.equal(fresh.bank,12);
+  await click('#voyage .lookout-call');
+  await wait("!!document.querySelector('.lookout-pattern .charged')");
+  await click('.lookout [data-contact-index="1"]');
+  await wait("document.querySelector('.lookout h3').textContent==='Ash Corsair'");
+  for(const i of [0,2,0]) {
+    await screen(i);
+    await ev("document.querySelector('.lookout-pattern').scrollIntoView({block:'center'})");
+    const forecast=await ev(`(()=>{
+      const grid=document.querySelector('.lookout-pattern'),strike=grid.querySelector('.charged');
+      return [grid.children.length,grid.scrollWidth<=grid.clientWidth+1,strike.textContent,
+        document.querySelector('.lookout').textContent.includes('Chain volley')];
+    })()`);
+    assert.deepEqual(forecast,[4,true,'Turn 2Guns21Sweep',true]);
+    if(i===2) await shot('lookout-touch');
+  }
+  await shot('lookout-corsair');
+  await click('#voyage nav [data-tab=deck]');
+  await wait("!!document.querySelector('[data-crew-deck]')");
+  assert.deepEqual((await ship()).bells,fresh.bells);
   await click('[data-crew-deck]');
   await ready('#library[open]');
   await shot('pairs');

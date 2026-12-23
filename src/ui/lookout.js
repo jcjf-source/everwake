@@ -79,14 +79,19 @@ function bellsReport(s,a,arrival) {
   const r=a.rival;
   const wake=arrival?.sea===a.mark.sea?arrival.wake:s.wake;
   const w=warning({rival:r,round:r.strike.first},0);
-  const striped=Array.from({length:4},(_,i)=>salvoAt({round:i+1,wake,rival:r,firepower:r.power-Number(s.mate==='venn')}));
+  const due=w.first+1;
+  const salvo=(round,primed)=>salvoAt({round,primed,wake,rival:r,firepower:r.power-Number(s.mate==='venn')});
+  const striped=Array.from({length:4},(_,i)=>salvo(i+1,i+1===due));
+  const ordinary=salvo(due,false);
   const breakAt=threshold({rival:r,foe:r.hp,maxFoe:r.hp});
-  return `<h4>${r.attack} · First four turns before charged strikes</h4>
+  return `<h4>${r.attack} · First four turns if uninterrupted</h4>
     <div class="lookout-pattern">${striped.map(({power,station,move},i)=>
-      `<span><small>Turn ${i+1}</small>${STATIONS[station]}<b>${power}</b><small>${move.name}</small></span>`).join('')}</div>
+      `<span${i+1===due?' class="charged"':''}><small>Turn ${i+1}</small>${STATIONS[station]}<b>${power}</b><small>${move.name}</small></span>`).join('')}</div>
     <p><b>${striped[0].move.name}.</b> ${striped[0].move.advice}</p>
-    <p><b>${w.name} · Turn ${w.first+1}.</b> A warning on turn ${w.first} gives you two turns to interrupt.
-      ${w.answer} on either pass. Otherwise the strike adds ${w.extra} damage and targets your ${STATIONS[w.station].toLowerCase()}.
+    <p><b>${w.name} · Turn ${due}.</b> The highlighted strike includes ${w.extra} extra damage.
+      ${w.answer} in a single pass to interrupt.
+      Interrupt on turn ${w.first} and the ordinary attack on turn ${due} targets your ${STATIONS[ordinary.station].toLowerCase()} for ${ordinary.power}.
+      Interrupt on turn ${due} to stop all return fire that turn.
       Each new warning comes three turns later.${r.kind==='leviathan'?' The way to interrupt changes each phase.':''}</p>
     <p>Finish clear of the stripes at IV or block the hit to protect that station. Outside the stripes, a close pass still risks ${r.bow} damage within ${r.reach} m.</p>
     ${shipTarget(r.kind)?'<p><b>Boardable.</b> Close to 110 m at an empty bell. Land a bow hit to extend your reach to 155 m next turn.</p>':''}
