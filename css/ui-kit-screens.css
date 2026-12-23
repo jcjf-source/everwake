@@ -649,7 +649,7 @@
 @media (pointer: coarse) and (max-width: 733px), (max-width: 640px) {
   #app:not([data-at-sea], [data-landing]) .wake-bar__meter { border-width: 5px 11px; border-image-width: 7px 12px; padding-block: 0; line-height: 1.1; }
 }
-@media (max-height: 500px) { #battle-dialog .battle-terms { margin-right: 1.4rem; } }
+@media (max-height: 500px) { #battle-dialog .battle-terms { margin-right: 3.6rem; } }
 /* An upright phone with little height left: thin frames, so the health bars stay clear over the pouch. */
 @media (orientation: portrait) and (max-height: 550px) {
   #battle-dialog .battle-weapon { border-width: 3px; border-image-width: 4px; }
@@ -691,8 +691,9 @@
   #newworld-dialog .wanderer__backgrounds { padding-inline: 0; }
   #newworld-dialog .world-dialog__actions .hud-button { flex: 1 1 0; min-width: 0; }
 }
-/* The narrowest phones: the sheet runs nearly edge to edge and the portrait steps back, so no cloak or lantern is cut or too small to press. */
-@media (max-width: 359px) {
+/* (In ems, so a browser set to larger text is given the narrow layouts sooner.)
+   The narrowest phones: the sheet runs nearly edge to edge and the portrait steps back, so no cloak or lantern is cut or too small to press. */
+@media (max-width: 22.45em) {
   #newworld-dialog { width: calc(100vw - 0.5rem); max-width: none; }
   #newworld-dialog .world-dialog__form { padding: 0.7rem 0.5rem; }
   #newworld-dialog .newworld__body { padding-right: 0.15rem; }
@@ -747,7 +748,7 @@
   #battle-dialog .battle-controls:has(.battle-basics[data-count="4"]) { grid-template-columns: 44px 48px 44px minmax(0, 1fr); padding-inline: 6px; column-gap: 4px; }
   #battle-dialog .battle-controls:has(.battle-basics[data-count="4"]) :is(.battle-plays__name, .battle-orb .battle-orb__pips) { display: none; }
 }
-@media (orientation: portrait) and (max-width: 359px) {
+@media (orientation: portrait) and (max-width: 22.45em) {
   #battle-dialog .battle-basics .battle-basic:not(.battle-basic--use, [data-kind="flee"]) { border-width: 6px 5px; border-image-width: 7px 5px; }
   #battle-dialog .battle-basics .battle-basic--keep { font-size: 13px; }
   #battle-dialog .battle-basics .battle-basic--end { font-size: 14px; }
@@ -777,9 +778,8 @@
 @media (pointer: coarse) {
   #log-dialog .log-quest__go { min-height: var(--tap); }
 }
-@media (max-width: 359px) {
+@media (max-width: 22.45em) {
   #pack-dialog .pack-plate .hud-button { white-space: nowrap; padding-inline: 0; }
-  #map-dialog .tabs__tab { border-width: 5px 7px; border-image-width: 7px 8px; padding-inline: 0; font-size: var(--fs-s); letter-spacing: 0; }
   /* The Log's tabs go across the top: down the side they leave a quest's name one word to a line. */
   #log-dialog .log-table__main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   #log-dialog .log-tabs { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--craft-brass-hair); }
@@ -815,7 +815,7 @@
   #battle-dialog .battle-weapon__name { white-space: normal; font-size: var(--fs-s); line-height: 1.1; }
 }
 @media (pointer: coarse) { #sanctuary-dialog .saga-strip { min-height: var(--tap); } }
-@media (max-width: 359px) {
+@media (max-width: 22.45em) {
   #sanctuary-dialog .station-panel__title { font-size: 1.35rem; letter-spacing: 0.01em; }
   #sanctuary-dialog .mastery-copies > span { flex-wrap: nowrap; gap: 0.2rem; }
   #sanctuary-dialog .mastery-copies label { flex: 1 1 0; min-width: 0; }
@@ -830,3 +830,9 @@
 }
 /* The hall's words stop short of their scrollbar. */
 #keeper-hall .keeper-hall__copy { padding-right: 0.7rem; }
+/* Words that must fit one line of a phone are sized by its width as well: larger text ran them under the clasps or off the edge. */
+@media (max-width: 430px) {
+  #map-dialog .tabs__tab { border-width: 5px 8px; border-image-width: 7px 9px; padding-inline: 0; font-size: min(var(--fs-m), 4.1vw); letter-spacing: 0; }
+  #event-dialog .event-banner__kicker { font-size: min(var(--fs-xs), 3.3vw); max-width: calc(100% - 1.2rem); box-sizing: border-box; white-space: normal; }
+  #log-dialog .log-quest__reward { white-space: normal; }
+}
