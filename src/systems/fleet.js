@@ -147,6 +147,7 @@ export function fleetCheck(game,a) {
     const s=game.ship;
     if (!s || s.shore || s.battle || s.dive) return false;
     if (a.id==='course' && a.to===null) return !!s.course;
+    if([a.to,a.destination].some(h=>h?.skirt!==undefined && h.skirt!==true)) return false;
     if (a.id!=='sailStep') return (seaPath(game.world,s,a.to)?.length ?? 0)>1;
     const water=h=>Number.isInteger(h?.q) && Number.isInteger(h.r) && game.world.isSailable(h);
     return water(a.to) && hexDistance(s.at,a.to)===1 && (a.destination==null || water(a.destination));
@@ -289,11 +290,13 @@ function refuelAfterBoss(game) {
   game.ship.note=text;
 }
 
+const bearingTo=to=>({q:to.q,r:to.r,...(to.skirt?{skirt:true}:{})});
+
 function sail(game,to,step=null) {
   const {world:w,ship:s}=game;
-  s.course={q:to.q,r:to.r};
+  s.course=bearingTo(to);
   const leg=nextLeg(w,s,step?[s.at,step]:seaPath(w,s,to));
-  for (const {at,storm,wake,contact,chase,stop:p,beacon} of leg) {
+  for (const {at,storm,wake,contact,chase,stop:p,beacon,hull,danger,flow} of leg) {
     const dx=at.q-s.at.q+(at.r-s.at.r)/2;
     s.heading=dx<0 ? -1 : 1;
     s.bow=DIRECTIONS.findIndex(d=>s.at.q+d.q===at.q && s.at.r+d.r===at.r);
@@ -304,6 +307,19 @@ function sail(game,to,step=null) {
     s.crossing++;
     s.storm=storm;
     s.wake=wake;
+    s.hull=hull;
+    if (danger) {
+      if (!hull) {
+        if(s.cargo) s.flotsam={at:{...s.at},cargo:Math.ceil(s.cargo/2)};
+        const wreck=s.cargo>0;
+        rescue(game,danger.name+' sank your ship.');
+        if(wreck) s.note+=' Recover '+s.flotsam.cargo+' cargo at the marked wreck.';
+        record(s);
+        break;
+      }
+      s.note=danger.name+' · −'+danger.harm+' hull · '+hull+' left at mile '+s.miles+'.';
+      record(s);
+    }
     if (contact) { engageAt(game,contact); break; }
     if (chase) {
       const roll=hashInts(w.seedNumber,Math.floor(s.miles/14),s.trip);
@@ -321,7 +337,8 @@ function sail(game,to,step=null) {
       break;
     }
     if (p) { s.note='Moored at '+p.name+'. Go ashore to explore.'; break; }
-    s.note=SEAS[waterAt(w,s,at)].name+' · '+(beacon?beacon+' light':w.terrainAt(at).name)+' · '+(s.storm ? 'Squall' : 'Fair wind')+' · '+s.miles+' nm sailed.';
+    if(!danger) s.note=SEAS[waterAt(w,s,at)].name+' · '+(beacon?beacon+' light':w.terrainAt(at).name)+' · '+
+      (flow>0?'Following current':flow<0?'Against current':s.storm?'Squall':'Fair wind')+' · '+s.miles+' nm sailed.';
   }
   if (hexEquals(s.at,to)) s.course=null;
 }
@@ -410,7 +427,7 @@ export function fleetApply(game,a) {
   } else if (id==='abandon' || /^(prow|carve)\./.test(id)) pilotCommand(s,id);
   else if (id==='sail') sail(game,a.to);
   else if (id==='sailStep') sail(game,a.destination??a.to,a.to);
-  else if (id==='course') s.course=a.to && {q:a.to.q,r:a.to.r};
+  else if (id==='course') s.course=a.to && bearingTo(a.to);
   else if (id==='rig') {
     s.quiet=!s.quiet;
     s.note=s.quiet?'Running quiet. Slower passages lower Wake, skirt patrols and favour fair weather.':'Full sail. Direct course, full speed.';

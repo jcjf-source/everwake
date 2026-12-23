@@ -8,9 +8,12 @@ import { findPath } from './pathfinding.js';
 import { LEGENDS, revealed, legendId } from '../data/legends.js';
 import { STORIES } from '../data/islandStories.js';
 import { COMPANIES } from '../data/enemies/shoreTypes.js';
-import { squallAt, weatherStep, patrolRange, indexBeacons } from './seaWeather.js';
+import { squallAt, patrolRange, indexBeacons } from './seaWeather.js';
+import { seaStep } from './seaHazards.js';
+import { detour, wayOut } from './seaDetour.js';
 import { CONVOYS } from '../data/convoys.js';
 import { rangeOf } from '../data/shipyard.js';
+import { chartLanes } from './seaLanes.js';
 
 export const port = (world,id) => world.islands.find(i=>i.id===id);
 export const mooring = (world,id) => port(world,id).landing.water;
@@ -89,11 +92,15 @@ export function chartWorld(seed,radius) {
     add({id:'dive-'+p.id,at,port:p.id,sea:regionOf(p.id),type:'dive'});
   }
   placeSignals(w,marks,occupied,add);
-  return { ...w, chart:{ sites, marks, beacons:indexBeacons(w.islands,CONVOYS) } };
+  return { ...w, chart:{ sites, marks, beacons:indexBeacons(w.islands,CONVOYS), lanes:chartLanes(w,marks) } };
 }
 
 export function seaPath(w,s,dest) {
   if (!dest || !Number.isInteger(dest.q) || !Number.isInteger(dest.r) || !w.isSailable(dest)) return null;
+  if(dest.skirt && !hexEquals(dest,s.at)) {
+    const path=saferCourse(w,s,dest);
+    if(path) return path;
+  }
   if (!s.quiet) return findPath(s.at,dest,{costOf:h=>w.isSailable(h) ? 1 : Infinity}).path ?? null;
   const risk=new Set();
   for (const m of availableMarks(w,s)) if (m.type==='hunt' || m.type==='guard') {
@@ -105,22 +112,40 @@ export function seaPath(w,s,dest) {
   }}).path??null;
 }
 
+// Offer the captain a clear run, or a short bearing away from danger.
+// The helmsman never calls an unplanned battle a safe alternative.
+export function saferCourse(w,s,to) {
+  return detour(w,s,to,availableMarks(w,s),path=>{
+    const leg=nextLeg(w,s,path,path.length-1);
+    return leg.find(step=>step.danger || (step.contact || step.stop || step.chase) && !hexEquals(step.at,to))?.at;
+  });
+}
+export function escapeCourse(w,s,to) {
+  return wayOut(w,s,to,path=>nextLeg(w,s,path,path.length-1)
+    .some(step=>step.danger || step.contact || step.chase || step.stop));
+}
+
 /** The actual portion of the course that an order can cover. Never
  * sail past a mooring or contact that the chart says will interrupt. */
 export function nextLeg(w,s,path,limit=rangeOf(s)) {
   if (!path?.length) return [];
   const threats=availableMarks(w,s).filter(m=>m.type==='guard'||m.type==='hunt');
   const steps=[];
-  let wake=s.wake;
+  let wake=s.wake,hull=s.hull;
   for(const at of path.slice(1,1+limit)) {
     const i=steps.length+1;
-    const weather=weatherStep(w,s,at,s.miles+i,wake);
+    const weather=seaStep(w,s,path[i-1],at,s.miles+i,wake);
     wake=weather.wake;
+    hull=Math.max(0,hull-(weather.danger?.harm??0));
+    if(!hull) {
+      steps.push({at,...weather,hull,foundered:true});
+      break;
+    }
     const contact=threats.find(m=>m.type==='guard' && hexDistance(at,m.at)===0)
       ?? threats.find(m=>m.type==='hunt' && hexDistance(at,m.at)<=patrolRange(s,wake));
     const stop=w.islands.find(p=>hexDistance(p.landing.water,at)===0);
     const chase=!s.finished && !weather.beacon && !stop && wake>=70 && s.crossing+i>=18;
-    steps.push({at,...weather,contact,stop,chase});
+    steps.push({at,...weather,hull,contact,stop,chase});
     if(contact || stop || chase) break;
   }
   return steps;

@@ -31,6 +31,7 @@ import { pilots, escorts, prows, convoyLead } from './pilots.js';
 import { seaLog, timeLog } from './seaLog.js';
 import { locker } from './locker.js';
 import { plan, shelterName } from './sailing.js';
+import { courseLabel } from './seaOutlook.js';
 import { contactsBook, lookoutPage, lookoutView, lookoutButton, lookoutTurn, studyTarget } from './lookout.js';
 import { stationsButton, stationsPage } from './stations.js';
 import { lastWatchPanel } from './lastWatch.js';
@@ -149,8 +150,11 @@ export function fleetPanel(dialog,options,show) {
   }
   function courseButton(crossing=way()) {
     if (!crossing) return '';
-    return `<button class="sail-leg" data-sail>Sail on the map
-      <small class="${crossing.intercept?'alert':''}">${crossing.detail}</small></button>`;
+    const {other,harm}=crossing.water;
+    const label=courseLabel(crossing);
+    return `<button class="sail-leg" data-sail>${label==='Sail'?'Sail on the map':label}
+      <small class="${harm || crossing.intercept?'alert':''}">${crossing.detail}</small></button>`+
+      (other?`<button data-bypass>${other.label}<small>${other.cost || 'Compare courses'}${other.returnTo?' · On the map':''}</small></button>`:'');
   }
   const contacts=menu=>menu.filter(o=>o.id==='land'||o.id==='recover'||o.id.startsWith('mark.'));
   function sea(menu) {
@@ -454,6 +458,14 @@ export function fleetPanel(dialog,options,show) {
     }
     if (['season','tow','withdraw','abandon'].includes(d.order) || d.order?.startsWith('cut.')) {ask=d.order;show();return true;}
     if (s.battle) return false;
+    if ('bypass' in d) {
+      const other=way()?.water.other;
+      if(other?.returnTo) {
+        options.plot(dest,true);
+        dialog.close();
+      } else if(other) select(other.to,true);
+      return true;
+    }
     if ('sail' in d) {
       if (route?.length>1) { options.sail(dest);dialog.close(); }
       return true;

@@ -72,6 +72,7 @@ export function fleetFits(s,w,pos) {
   if (!isPlain(s) || ![1,2].includes(s.version) || !isHex(s.at) || !w.isSailable(s.at)
       || typeof s.storm!=='boolean' || typeof s.finished!=='boolean' || typeof (s.quiet??false)!=='boolean') return false;
   if (s.course!=null && (s.shore || !isHex(s.course) || !w.isSailable(s.course))) return false;
+  if (s.course?.skirt!==undefined && s.course.skirt!==true) return false;
   if (s.bow!==undefined && !isInt(s.bow,0,5)) return false;
   if (!list(s.fleet,i=>isInt(i,0,HULLS.length-1)) || !s.fleet.includes(s.hullId)) return false;
   if (s.hullWins!==undefined && (!Array.isArray(s.hullWins) || s.hullWins.length!==HULLS.length

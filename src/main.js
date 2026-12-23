@@ -1054,9 +1054,9 @@ async function boot() {
     step: (to) => atSea() ? helm.step(to) : act({ type: game.interior ? 'interiorMove' : 'move', to }),
     onEvent: onTravelEvent,
     // Costly ground is slower to cross, and long walks speed up into a run (the glide keeps the same pace: playerMotion).
-    delay: (at, steps) => atSea() ? sailing.pace(game.ship,steps) : paceOf(game.interior ? INSIDE_MOVE_COST : terrainOf(at)?.moveCost, steps),
+    delay: (at, steps) => atSea() ? sailing.pace(game.ship,steps,world) : paceOf(game.interior ? INSIDE_MOVE_COST : terrainOf(at)?.moveCost, steps),
     // W07: the walk never takes the step that would spend the last of your health past Breaking (§5.4).
-    guard: (to) => (!atSea() && !game.interior && routeEstimate(game, [to]).deadly ? 'deadly' : null),
+    guard: (to) => atSea()?helm.guard(to):!game.interior && routeEstimate(game, [to]).deadly ? 'deadly' : null,
     // W07: a walk towards a sighted site goes on in legs, as the fog lifts, until the site is in reach.
     next: () => (atSea() || game.interior ? null : ui.towards ? nextLegTowards(groundOf(game), legState(ui.towards), ui.towards)?.path ?? null : guardLeg()),
   });
@@ -1113,7 +1113,7 @@ async function boot() {
           from: shownAt, to: { ...at }, start: now,crossing,
           kind: glide.glideKind(!!before, more),
           lead: before ? 1 - before.k : 0,
-          duration: glide.glideMs(atSea() ? sailing.pace(game.ship,travel.walked) : paceOf(game.interior ? INSIDE_MOVE_COST : terrainOf(at)?.moveCost, travel.active ? travel.walked : 0), !!before || more),
+          duration: glide.glideMs(atSea() ? sailing.pace(game.ship,travel.walked,world) : paceOf(game.interior ? INSIDE_MOVE_COST : terrainOf(at)?.moveCost, travel.active ? travel.walked : 0), !!before || more),
         };
       } else { walkGlide = null; if (!step) gait.reset(); }
       shownAt = { ...at };
@@ -1466,7 +1466,7 @@ async function boot() {
       const now = performance.now();
       // Keep even the fastest ship within about half a mile of centre
       // so a small screen leaves water to steer into ahead of the bow.
-      const lag=atSea()?Math.min(155,sailing.pace(game.ship,travel.walked)*.55):undefined;
+      const lag=atSea()?Math.min(155,sailing.pace(game.ship,travel.walked,world)*.55):undefined;
       const share = glide.followShare(Math.min(64, now - mine.last),lag);
       mine.last = now;
       const m = glideAt(now);
@@ -2306,6 +2306,13 @@ async function boot() {
   }
 
   function onTravelEvent(e) {
+    if (ui.passage && game.ship?.shore) {
+      helm.event(e);
+      centreNewMap();
+      flushSave();
+      refresh();
+      return;
+    }
     if (atSea()) {
       if (e.type==='stopped' && walkGlide?.crossing?.through) {
         const now=performance.now();
@@ -2712,14 +2719,14 @@ async function boot() {
     if (!canSail() || document.querySelector('dialog[open]')) return;
     const run = (id,to,detail) => act({type:'fleet',id,to,detail}).ok;
     if (!game.ship && !run('commission')) return;
-    let ashore,course,plotted;
+    let ashore,course,plotted,escape;
     const was=game.ship.shore;
     const planned=ui.preview?.destination;
     try {
       await reachAccess().voyage(world,qualityStorage,sfx,ambience,{
         game,run,sfx,exportSave,page,planned,quality:quality.profile,motion,
         walk(path) { ashore=path; },
-        plot(to) { plotted=to; },
+        plot(to,breakAway=false) { plotted=to;escape=breakAway; },
         sail(to) { course=to; },
         closed() {
           centreNewMap();
@@ -2732,6 +2739,7 @@ async function boot() {
           refresh();
           if (ashore) walkToShore(ashore);
           else if (course) helm.choose('go');
+          else if (escape) helm.choose('detour');
         },
       });
     } catch (error) {

@@ -26,7 +26,7 @@ import { watchOf } from '../../src/data/stations.js';
 import { landPath, mooring, port, cleared } from '../../src/world/seaChart.js';
 import { hexDistance, hexEquals } from '../../src/world/hex.js';
 import { siteOrders, fleetOrders, moored, shipHere } from '../../src/systems/fleet.js';
-import { plan } from '../../src/ui/sailing.js';
+import { changeCourse, plan } from '../../src/ui/sailing.js';
 import { maxHull } from '../../src/systems/naval.js';
 import { battleChoice, sceneChoice } from './policy.mjs';
 import { drills } from '../../src/data/company.js';
@@ -65,6 +65,8 @@ const game=startAtHarbour(seed);
 const w=game.world;
 const turns=createTurnSystem();
 const stats={sails:0,watches:0,orders:0,calls:0,cards:0,rounds:0,fights:0,choices:0,steps:0,escapes:0,dives:0,descents:0,lifts:0,sunkenUses:{}};
+const skirt=process.argv.includes('--skirt');
+const water=stats.water={bypasses:0,hits:0,lost:0,withFlow:0,against:0};
 const act=a=>{
   const ship=game.ship;
   const bank=ship?.bank;
@@ -225,12 +227,23 @@ function sail(to) {
     if (s.hull<maxHull(s)-6 && can('kit')) command('kit');
     stats.sails++;
     if (overworld) {
-      const preview=plan(game,to);
+      let preview=plan(game,to);
       if (!preview) throw Error('No water course to '+JSON.stringify(to));
-      for (const at of preview.path) {
-        act({type:'fleet',id:'sailStep',to:at,destination:to});
-        if (s.battle || shipHere(w,s)) break;
+      if (skirt && preview.water.other?.label==='Bypass') {
+        preview=changeCourse(game,preview);
+        water.bypasses++;
       }
+      const hull=s.hull;
+      water.hits+=preview.water.hazards.length;
+      water.lost+=Math.min(hull,preview.water.harm);
+      water.withFlow+=preview.water.withFlow;
+      water.against+=preview.water.against;
+      for (const at of preview.path) {
+        act({type:'fleet',id:'sailStep',to:at,destination:preview.destination});
+        if (s.shore || s.battle || shipHere(w,s)) break;
+      }
+      if (!!s.shore!==!!preview.foundered || !s.shore && s.hull!==hull-preview.water.harm)
+        throw Error('The water cost did not match the course preview');
       if (preview.intercept && (!s.battle || !hexEquals(s.at,preview.intercept))) {
         throw Error('The intercept did not match the course preview');
       }
