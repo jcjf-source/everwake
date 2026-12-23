@@ -103,13 +103,18 @@ export function seaPath(w,s,dest) {
     if(path) return path;
   }
   if (!s.quiet) return findPath(s.at,dest,{costOf:h=>w.isSailable(h) ? 1 : Infinity}).path ?? null;
-  const risk=new Set();
+  const risk=new Set(),costs=new Map();
   for (const m of availableMarks(w,s)) if (m.type==='hunt' || m.type==='guard') {
-    for (const at of hexesInRange(m.at,m.type==='hunt'?patrolRange(s,s.wake):0)) risk.add(hexKey(at));
+    for (const at of hexesInRange(m.at,m.type==='hunt'?patrolRange(s,s.wake):0)) risk.add(w.tileAt(at));
   }
   return findPath(s.at,dest,{costOf:h=>{
-    if (!w.isSailable(h)) return Infinity;
-    return 1+(risk.has(hexKey(h))?80:0)+(squallAt(w,h,s.miles,s)?1:0);
+    const tile=w.tileAt(h);
+    if(!tile) return Infinity;
+    const known=costs.get(tile);
+    if(known!=null) return known;
+    const cost=w.isSailable(h)?1+(risk.has(tile)?80:0)+(squallAt(w,h,s.miles,s)?1:0):Infinity;
+    costs.set(tile,cost);
+    return cost;
   }}).path??null;
 }
 

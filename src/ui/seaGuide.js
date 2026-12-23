@@ -4,10 +4,19 @@ import { SEAS } from '../data/archipelago.js';
 import { practiceBoard, tryHeading } from './helmPractice.js';
 import { objective } from '../systems/fleet.js';
 import { BEACON_HUSH, BEACON_RANGE } from '../world/seaWeather.js';
+import { THROAT_DAMAGE, POOL_WAKE, WASH_DAMAGE, BOLT_DAMAGE } from '../world/seaHazards.js';
 import { LIFT_AIR, LIFT_WAKE } from '../data/sunkenGear.js';
 import { RESONANCE } from '../systems/fallingChain.js';
 
 const part=(name,words)=>'<h4>'+name+'</h4><p>'+words+'</p>';
+
+export function readingWater() {
+  return part('After the first outpost','The helm stops before a damaging mile. Red numbers show hull loss. Bypass plots around danger. Break away steers to clear water and keeps your destination. Watch turns the Waterline camera toward a hazard or a chase.')+
+    part('Green arrows',`Sail with the current for speed and lower Wake. Sailing against it slows the ship and raises Wake. Ride the rim of a whirlpool. Entering the dark throat costs ${THROAT_DAMAGE} hull and adds ${POOL_WAKE} Wake.`)+
+    part('Lightning',`Lightning costs ${BOLT_DAMAGE} hull on entering a thunderhead. At full sail it strikes again at each multiple of six miles sailed while inside. Run quiet to halve entry damage from storms and whirlpools and prevent repeat strikes. Every three Hull ranks absorb one more point of sailing damage. Lit beacons shelter the ship.`)+
+    part('Distress flares','Tap a cutter or select Save to plot an interception. Reach the beast before the flare dies and win to earn silver. Run quiet and keep Wake below 70 to choose whether to fight. Only miles sailed advance the chase.')+
+    part('A shadow under the waves',`After the first chain breaks, the Leviathan circles the pillars. Crossing its wake costs ${WASH_DAMAGE} hull. Run quiet to slip through unharmed. Fight it at the red eye after breaking all six chains.`);
+}
 
 export function guidePages(s,fleet) {
   const pages={};
@@ -24,6 +33,7 @@ export function guidePages(s,fleet) {
       part('Read the dial','North is up. The rim spans 12 miles from the ship. Red triangles mark threats, pale diamonds mark supplies or dives, and green dots mark berths. Tap the centre to stop. Tap it again to clear.')+
       (s.bells?part('Gold lights','On a plotted course choose Sail &amp; hail to pause by a light and keep your destination. Sail goes straight through. Hail within 4 nm or return later under Log → Signals. A secure dock charts all lights in its sea. Answer three to learn a rare local card or receive silver. A guide can bypass one ordinary sentry at a beach in that sea before an oath. An extra hand is spent after one fight, even in retreat.'):'')+
       part('Slip the nets','Red rings show patrol reach. Run quiet to shrink them and shed Wake. Red stops on the course warn of interceptions. A blockade still guards its berth.')+
+      readingWater()+
       SEA_RULES.map((r,i)=>part(SEAS[i].name+' · '+r.name,s.bells?crossingAdvice(i,s.quiet?'quiet':'full'):r.tactic+' '+r.approach)).join(''));
   } else {
     page('voyage','Voyage','The Sunken Crown',

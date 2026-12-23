@@ -12,23 +12,31 @@ export function detour(w,s,to,marks,verify) {
     if(m.type!=='hunt' && m.type!=='guard') continue;
     const reach=m.type==='guard'?0:patrolRange(s,s.wake);
     if(hexDistance(m.at,to)<=reach) continue;
-    for(const h of hexesInRange(m.at,reach)) avoid.add(hexKey(h));
+    for(const h of hexesInRange(m.at,reach)) avoid.add(w.tileAt(h));
   }
-  for(const island of w.islands) avoid.add(hexKey(island.landing.water));
-  const blocked=new Set();
+  for(const island of w.islands) avoid.add(w.tileAt(island.landing.water));
+  // A* probes the same tile from several neighbours and again on a
+  // wider pass. Cache its estimate for this plot only. The tile is
+  // immutable, whereas the pathfinder reuses the probe coordinates.
+  const costs=new Map();
+  function costOf(h) {
+    const tile=w.tileAt(h);
+    if(!tile) return Infinity;
+    const known=costs.get(tile);
+    if(known!=null) return known;
+    const cost=!w.isSailable(h)?Infinity:hexEquals(h,to)?1:avoid.has(tile)?85:
+      churning(w,s,h,s.miles+hexDistance(s.at,h))?32:1;
+    costs.set(tile,cost);
+    return cost;
+  }
   for(let attempt=0;attempt<4;attempt++) {
-    const {path}=findPath(s.at,to,{maxExpanded:8400,costOf:h=>{
-      if(!w.isSailable(h) || blocked.has(hexKey(h))) return Infinity;
-      if(hexEquals(h,to)) return 1;
-      if(avoid.has(hexKey(h))) return 85;
-      return churning(w,s,h,s.miles+hexDistance(s.at,h))?32:1;
-    }});
+    const {path}=findPath(s.at,to,{maxExpanded:8400,costOf});
     if(!path) break;
     const bad=verify(path);
     if(!bad) return path;
     if(hexEquals(bad,to)) break;
     for(const h of hexesInRange(bad,attempt?1:0)) {
-      if(!hexEquals(h,to)) blocked.add(hexKey(h));
+      if(!hexEquals(h,to)) costs.set(w.tileAt(h),Infinity);
     }
   }
   return null;

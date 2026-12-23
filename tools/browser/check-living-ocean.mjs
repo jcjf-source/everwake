@@ -178,6 +178,13 @@ async function storm(first) {
   const b=await settled();
   assert.deepEqual(a.course,b.course);
   assert.ok(b.miles>a.miles && a.hull===b.hull);
+  await press('repair');
+  await s.wait(440);
+  const fixed=await ship();
+  assert.equal(fixed.hull,b.hull+10);
+  assert.equal(fixed.miles,b.miles);
+  assert.equal(fixed.repairs,b.repairs-1);
+  assert.doesNotMatch(await shown(deck+' [data-outlook]'),/Will sink/);
   await navigate(stormSave);
   await enter();
   await halt();
@@ -188,7 +195,7 @@ async function storm(first) {
   assert.equal(wreck.losses,a.losses+1);
   assert.equal(wreck.course,null);
   assert.ok(await ev("!document.querySelector('dialog[open]')"));
-  console.log('Broke away from lightning without losing the original course. Confirmed a lethal crossing and returned to port.');
+  console.log('Broke away from lightning without losing the original course. Repaired in place. Confirmed a lethal crossing and returned to port.');
 }
 
 async function rescue(first) {

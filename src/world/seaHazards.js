@@ -6,6 +6,7 @@ import { sheltered, squallStrength, weatherStep } from './seaWeather.js';
 // A squall can hide a thunderhead. Lightning hits on entry, then on every
 // sixth sailed mile still inside under full sail. Lower the rig to escape.
 export const THUNDER=1.86;
+export const THROAT_DAMAGE=6, BOLT_DAMAGE=4, WASH_DAMAGE=8, POOL_WAKE=8;
 export const thunderAt=(w,s,h,mile)=>squallStrength(w,h,mile)>THUNDER &&
   openSea(w,s,h) && !sheltered(w,s,h);
 
@@ -20,11 +21,11 @@ function hazard(s,kind,name,power) {
 export function dangerAt(w,s,from,at,mile,stream=currentAt(w,s,at)) {
   if(!openSea(w,s,at) || sheltered(w,s,at)) return null;
   if(!s.quiet && inWash(w,s,at,mile) && !inWash(w,s,from,mile-1))
-    return hazard(s,'wash','Leviathan wake',8);
+    return hazard(s,'wash','Leviathan wake',WASH_DAMAGE);
   if(stream?.radius<=1 && hexDistance(from,stream.eye.at)>1)
-    return hazard(s,'pool',stream.eye.name,6);
+    return hazard(s,'pool',stream.eye.name,THROAT_DAMAGE);
   if(thunderAt(w,s,at,mile) && (!s.quiet && !(mile%6) || !thunderAt(w,s,from,mile-1)))
-    return hazard(s,'storm','Lightning',4);
+    return hazard(s,'storm','Lightning',BOLT_DAMAGE);
   return null;
 }
 
@@ -34,7 +35,7 @@ export function seaStep(w,s,from,at,mile,wake) {
   const stream=currentAt(w,s,at);
   const flow=drift(from,at,stream);
   const danger=dangerAt(w,s,from,at,mile,stream);
-  const tide=(flow>0?-2:flow<0?(s.quiet?1:2):0)+(danger?.kind==='pool'?8:0);
+  const tide=(flow>0?-2:flow<0?(s.quiet?1:2):0)+(danger?.kind==='pool'?POOL_WAKE:0);
   return {...weatherStep(w,s,at,mile,wake,tide),flow,danger};
 }
 

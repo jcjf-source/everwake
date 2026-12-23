@@ -8,11 +8,10 @@ import { mooring, nextLeg } from '../src/world/seaChart.js';
 import { currentAt, drift, openSea } from '../src/world/seaLanes.js';
 import { dangerAt, seaStep, thunderAt } from '../src/world/seaHazards.js';
 import { weatherStep } from '../src/world/seaWeather.js';
-import { actions, changeCourse, pace, plan, tap } from '../src/ui/sailing.js';
+import { actions, changeCourse, pace, plan, plotIntercept, tap } from '../src/ui/sailing.js';
 import { courseLabel, dangerText } from '../src/ui/seaOutlook.js';
 import { activeTracks, leviathan, roamingContact, roamer, roamers, seaMark, WASH } from '../src/world/seaLife.js';
 import { fleetOrders } from '../src/systems/fleet.js';
-import { plotIntercept } from '../src/ui/sailing.js';
 import { example } from '../src/bells/example.js';
 import { resume } from '../src/bells/encounter.js';
 
@@ -234,6 +233,33 @@ test('only sailing moves a chase, with no jumps when cutter, creature or shadow 
     assert.ok(w.isSailable(a.at));
     assert.ok(w.islands.every(p=>hexDistance(a.at,p.landing.water)>2));
   }
+});
+
+test('a late interception warns that the flare expires and starts a hunt without rescue pay',()=>{
+  const g=chase();
+  g.ship.miles=299;
+  const live=seaMark(w,g.ship,hunt);
+  assert.ok(live.rescue>0);
+  const p=closeIn(g);
+  assert.ok(p.stopIn>live.left);
+  assert.match(p.rescue,/expires/);
+  assert.equal(p.roaming.rescue,0);
+  assert.equal(g.ship.quarry,hunt);
+  assert.equal(seaMark(w,reload(g).ship,hunt).rescue,0);
+});
+
+test('an unexpected hunt shows the warning and keeps the intended destination after reload',()=>{
+  const g=chase(),dest={q:-15,r:6};
+  const p=plan(g,dest);
+  assert.equal(p.warning,'Reefstalker');
+  assert.notEqual(p.name,p.warning);
+  assert.match(p.detail,/Reefstalker in 5 nm/);
+  assert.match(p.rescue,/Little Tern/);
+  for(const at of p.path.slice(0,p.stopIn)) order(g,'sailStep',at,p.destination);
+  const s=reload(g).ship;
+  assert.equal(s.quarry,hunt);
+  assert.deepEqual(s.at,p.intercept);
+  assert.deepEqual(s.course,dest);
 });
 
 test('plot the actual interception, restore a Four Bells fight and pay for a rescue once on victory',()=>{

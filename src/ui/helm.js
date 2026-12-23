@@ -5,7 +5,7 @@ import { hexDistance, hexEquals } from '../world/hex.js';
 import { shipHere, moored, atYard } from '../systems/fleet.js';
 import { wakeWord } from '../systems/naval.js';
 import { actions, bearing, canSteer, changeCourse, nameAt, plan, plotIntercept, tap, shelterName } from './sailing.js';
-import { dangerText, seaWatch } from './seaOutlook.js';
+import { courseLabel, dangerText, seaWatch } from './seaOutlook.js';
 import { dangerAt } from '../world/seaHazards.js';
 import { createAbyssWatch } from './abyss.js';
 import { createPassage } from './passage.js';
@@ -90,9 +90,9 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     if (!at || hexEquals(at,s.at)) return null;
     const label=travel.active?target:ui.preview?.name ?? nameAt(g.world,s,at);
     const detail=travel.active ? travel.remaining.length+' nm left'
-      : ui.preview ? 'Sail · '+ui.preview.path.length+' nm'
+      : ui.preview ? courseLabel(ui.preview)+' · '+ui.preview.path.length+' nm'
       : 'Plot course · ~'+hexDistance(s.at,at)+' nm';
-    dial.title=travel.active?'Centre on ship':(ui.preview?'Sail to ':'Plot course to ')+label;
+    dial.title=travel.active?'Centre on ship':(ui.preview?courseLabel(ui.preview)+' to ':'Plot course to ')+label;
     dismiss.title=travel.active?'Stop sailing':ui.preview?'Clear course':'Hide suggestions until next departure';
     dismiss.setAttribute('aria-label',dismiss.title);
     return {kind:'sail',at,label,detail};

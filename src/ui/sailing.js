@@ -4,7 +4,7 @@ import { arrivalAdvice } from './seaRules.js';
  * only describe the boat's route, what to show and which order to issue. */
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { availableMarks, cleared, interceptCourse, mooring, nextLeg, seaPath, unlocked } from '../world/seaChart.js';
-import { inSight, roamers } from '../world/seaLife.js';
+import { inSight, roamers, seaMark } from '../world/seaLife.js';
 import { capacity, hullOf } from '../data/shipyard.js';
 import { courseLabel, courseWater, dangerText, flowText, sailingSpeed, seaWatch } from './seaOutlook.js';
 import { destination as convoyPort } from '../data/convoys.js';
@@ -55,21 +55,23 @@ export function plan(game,to,route=null) {
   const water=courseWater(w,s,to,path,forecast);
   const destination=water.skirt?{...path.at(-1),skirt:true}:path.at(-1);
   const danger=contact?FOES[contact.kind].name:chase?'Pursuit':null;
-  const subject=contact ?? (!foundered && !chase && same(at,destination) && availableMarks(w,s)
+  const alongside=!danger && !foundered && !stop && roamers(w,s,s.miles+forecast.length)
+    .find(m=>hexDistance(m.at,at)<=1);
+  const roaming=contact?.roaming?contact:alongside || null;
+  const subject=contact ?? roaming ?? (!foundered && !chase && same(at,destination) && availableMarks(w,s)
     .find(m=>same(m.at,at) && ['abyss','legend'].includes(m.type)));
   const lookout=subject?readiness({...s,hull,wake},subject):null;
   const sea=subject?.sea??waterAt(w,s,at);
   const arrival={sea,storm,wake,quiet:s.quiet};
   const warning=danger || (stop && !same(at,destination)?stop.name:null);
-  const alongside=!danger && !foundered && !stop && roamers(w,s,s.miles+forecast.length)
-    .find(m=>hexDistance(m.at,at)<=1);
-  const roaming=contact?.roaming?contact:alongside;
-  const name=roaming?FOES[roaming.kind].name:nameAt(w,s,destination);
+  const target=roaming && hexDistance(roaming.at,destination)<=1;
+  const name=target?FOES[roaming.kind].name:nameAt(w,s,destination);
+  const rescue=roaming?.rescue?'Save '+roaming.cutter.name+' · +'+roaming.rescue+' silver':
+    roaming && seaMark(w,s,roaming.id)?.rescue?'Flare expires before contact':'';
   const light=forecast.find(step=>step.beacon);
-  const course={water,foundered,stopIn:forecast.length,roaming};
-  const detail=[dangerText(course),name,(path.length-1)+' nm',
-    roaming?.rescue?'Save '+roaming.cutter.name+' · +'+roaming.rescue+' silver':null,
-    alongside?'Engage when alongside':roaming?'Contact in '+forecast.length+' nm':
+  const course={water,foundered,stopIn:forecast.length,roaming,rescue};
+  const detail=[dangerText(course),name,(path.length-1)+' nm',rescue,
+    alongside?'Engage when alongside':target?'Contact in '+forecast.length+' nm':
     warning && warning!==name?warning+' in '+forecast.length+' nm':null,
     subject || chase?arrivalAdvice(sea,arrival,!!s.bells):null,
     lookout?.issues.length?lookout.label+' · '+lookout.issues[0]:null,
@@ -181,7 +183,8 @@ export function actions(game,preview,travelling) {
     add('lookout','Scout',foe.over?'Outmatched':foe.health+' HP','contact');
   }
   if (preview) add('waterline','Waterline','','waterline');
-  if (preview?.signal && !signal) add('sail-hail','Sail & hail',preview.signal.miles+' nm','sail-hail');
+  if (preview?.signal && !signal && preview.water?.hazards[0]?.in!==1)
+    add('sail-hail','Sail & hail',preview.signal.miles+' nm','sail-hail');
   const menu=fleetOrders(game).filter(o=>!o.disabled);
   const nearby=menu.filter(o=>o.id==='defend' || o.id==='recover' || o.id.startsWith('mark.') || o.id==='land');
   for (const o of nearby.slice(0,2)) {
@@ -190,7 +193,7 @@ export function actions(game,preview,travelling) {
   }
   hail();
   if (seaPrize(s)) add('prizes','Prizes','','prizes');
-  if (list.length<3 && menu.some(o=>o.id==='kit')) add('kit','Repair',String(s.repairs),'kit');
+  if ((list.length<3 || preview?.foundered) && menu.some(o=>o.id==='kit')) add('kit','Repair',String(s.repairs),'kit');
   if (!preview && list.length<3) add('waterline','Waterline','','waterline');
   const {chase}=seaWatch(game.world,s);
   if (chase && !chase.near && !preview?.roaming && list.length<5)

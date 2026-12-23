@@ -1,7 +1,7 @@
 import { hails } from '../systems/seaSignals.js';
 import { SEAS } from '../data/archipelago.js';
 import { waterAt } from '../world/seaRegions.js';
-import { canSteer, status, shelterName } from './sailing.js';
+import { canSteer, maxHull, status, shelterName } from './sailing.js';
 import { hexEquals } from '../world/hex.js';
 import { shipHere, canDock, fleetOrders, contacts } from '../systems/fleet.js';
 import { helmRose } from '../render/helmRose.js';
@@ -20,8 +20,7 @@ export function passageText(game,course,left) {
     squall?'Squall in '+(course.stormIn-done)+' nm':game.world.terrainAt(s.at).name);
   const hit=dangerText(course,done);
   const tide=course?.water && !done && flowText(course.water);
-  const saved=course?.roaming?.rescue;
-  const reports=hit?[hit,near?alert:null]:saved?[near?alert:'Alongside', 'Save '+course.roaming.cutter.name+' · +'+saved+' silver']:
+  const reports=hit?[hit,near?alert:null]:course?.rescue?[near?alert:'Engage when alongside',course.rescue]:
     [near && s.storm?'Squall':null,alert,course?.lookout?.over?'Outmatched':tide];
   return {title:destination??SEAS[waterAt(game.world,s)].name,report:reports.filter(Boolean).join(' · '),
     stats:rig+' · Hull '+s.hull+'/'+hull+' · Wake '+s.wake,
@@ -58,6 +57,7 @@ export function createPassage(options) {
     </header>
     <aside class="sea-watch">
       <button type="button" data-intercept hidden></button>
+      <button type="button" data-repair hidden></button>
       <span data-shadow hidden></span>
     </aside>
     <div id="passage-dial" hidden>
@@ -117,7 +117,7 @@ export function createPassage(options) {
     const left=travel.active?travel.remaining.length:course?.path.length??0;
     const info=passageText(g,course,left);
     const signal=hails(g.world,s)[0];
-    const stop=!travel.active && course?.signal;
+    const stop=!travel.active && course?.water?.hazards[0]?.in!==1 && course?.signal;
     get('hail').hidden=!signal && !stop;
     if(signal) get('hail').textContent='Hail · '+signal.name;
     else if(stop) get('hail').textContent='Sail & hail · Light in '+stop.miles+' nm';
@@ -132,11 +132,15 @@ export function createPassage(options) {
     hunt.hidden=!chase || chase.near || !!course?.roaming || !!signal || !!stop;
     if(!hunt.hidden) {
       const flare=chase.target.rescue;
-      hunt.innerHTML=`${flare?'Save '+chase.target.cutter.name:'Intercept '+chase.name} · ${chase.bearing}${chase.payout?'<small>'+chase.name+' · '+chase.payout+'</small>':''}`;
+      hunt.innerHTML=`${flare?'Save '+chase.target.cutter.name:'Intercept '+chase.name} · <span>${chase.bearing}</span>${chase.payout?'<small>'+chase.name+' · '+chase.payout+'</small>':''}`;
       hunt.toggleAttribute('data-flare',!!flare);
     }
     get('shadow').hidden=!wash || !!signal || !!stop;
     get('shadow').textContent=wash;
+    const repair=get('repair');
+    const missing=maxHull(s)-s.hull;
+    repair.hidden=travel.active || !course?.foundered || !s.repairs || !missing;
+    if(!repair.hidden) repair.textContent='Repair +'+Math.min(10,missing)+' · '+s.repairs+(s.repairs===1?' kit':' kits');
     const harbour=shipHere(g.world,s);
     const local=!course && !travel.active && localOrder(g);
     const atMark=local && local.id!=='land';
@@ -222,6 +226,7 @@ export function createPassage(options) {
   rig.addEventListener('click',()=>{choose('rig');refresh();});
   get('detour').addEventListener('click',()=>choose('detour'));
   get('intercept').addEventListener('click',()=>choose('intercept'));
+  get('repair').addEventListener('click',()=>{choose('kit');refresh();});
   dialog.addEventListener('cancel',e=>{
     e.preventDefault();
     if(!restore.hidden) {scenery(false);return;}

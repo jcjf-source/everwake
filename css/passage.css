@@ -24,7 +24,8 @@
 #reach-passage .sea-watch button:not([hidden]) { display:block; text-align:left; line-height:1.32; }
 #reach-passage .sea-watch button[data-flare] { box-shadow:0 0 22px #ea573139; }
 #reach-passage .sea-watch small { display:block; color:#ffb493; margin-top:.18em; }
-#reach-passage .sea-watch span {
+#reach-passage .sea-watch button span { white-space:nowrap; }
+#reach-passage .sea-watch [data-shadow] {
   color:#ffc0b2; border-left:2px solid #ea6b5c; padding:.38rem .6rem;
   background:linear-gradient(90deg,#160e1fe8,#140916ba); font-size:.94em;
 }

@@ -34,6 +34,7 @@ import { plan, plotIntercept, shelterName } from './sailing.js';
 import { courseLabel, seaWatch } from './seaOutlook.js';
 import { inSight } from '../world/seaLife.js';
 import { deepSailing } from '../world/seaLanes.js';
+import { readingWater } from './seaGuide.js';
 import { contactsBook, lookoutPage, lookoutView, lookoutButton, lookoutTurn, studyTarget } from './lookout.js';
 import { stationsButton, stationsPage } from './stations.js';
 import { lastWatchPanel } from './lastWatch.js';
@@ -169,14 +170,7 @@ export function fleetPanel(dialog,options,show) {
     return `${wash?'<p class="alert">'+wash+'</p>':''}
       ${chase && !chase.near?`<button data-intercept="${chase.target.id}">Intercept ${chase.name} · ${chase.bearing}
         <small>${chase.payout?'Save '+chase.target.cutter.name+' · '+chase.payout:'Hunting beyond the patrols'}</small></button>`:''}
-      <details class="legend"><summary>Reading the water</summary>
-        <p>Follow the green arrows for speed and lower Wake. Against them you slow and stir the deep.
-        Ride the rim of a whirlpool or pay 6 hull and 8 Wake to enter its throat.</p>
-        <p>Lightning costs 4 hull on entry and every sixth mile inside at full sail. Run quiet to halve the first hit and stop further strikes.
-        Lower the rig to pass unharmed through the Leviathan’s wake. The helm stops before a hit.</p>
-        <p>A flare marks a cutter under attack. Intercept the creature while the flare burns to earn silver.
-        Running quiet keeps most roaming beasts away. Choose to fight once alongside.
-        Only miles sailed advance a chase.</p></details>`;
+      <details class="legend"><summary>Reading the water</summary>${readingWater()}</details>`;
   }
   function sea(menu) {
     const here=w.islands.find(i=>hexEquals(i.landing.water,s.at));
