@@ -1,7 +1,7 @@
 /** The long campaign. The overworld takes one checked step at a time.
  * A whole leg in simulation uses the same checks for each crossed hex. */
 import { checkDuel, makeContact, sailBells } from '../bells/encounter.js';
-import { roamers, seaMark } from '../world/seaLife.js';
+import { courseOptionsFit, roamers, seaMark } from '../world/seaLife.js';
 import { buy, canSetDeck, makeBook, setDeck, stockOrder } from '../bells/armoury.js';
 import { recoverGear } from '../bells/salvage.js';
 import { hullTraining, SPECIALISE_WINS, VETERAN_WINS } from '../bells/progression.js';
@@ -147,7 +147,7 @@ export function fleetCheck(game,a) {
     const s=game.ship;
     if (!s || s.shore || s.battle || s.dive) return false;
     if (a.id==='course' && a.to===null) return !!s.course;
-    if([a.to,a.destination].some(h=>h?.skirt!==undefined && h.skirt!==true)) return false;
+    if(!courseOptionsFit(game.world,s,a.to) || !courseOptionsFit(game.world,s,a.destination)) return false;
     if (a.id!=='sailStep') return (seaPath(game.world,s,a.to)?.length ?? 0)>1;
     const water=h=>Number.isInteger(h?.q) && Number.isInteger(h.r) && game.world.isSailable(h);
     return water(a.to) && hexDistance(s.at,a.to)===1 && (a.destination==null || water(a.destination));
@@ -195,6 +195,7 @@ function rescue(game,reason,keep=false) {
 
 function engageAt(game,m) {
   const {world:w,ship:s}=game;
+  if(s.course?.track===m.id) s.course=null;
   const {rank,boss}=engagement(s,m);
   const roll=hashInts(w.seedNumber,m.at.q,m.at.r,s.trip+s.kills);
   s.quarry=m.id;
@@ -294,7 +295,7 @@ function refuelAfterBoss(game) {
   game.ship.note=text;
 }
 
-const bearingTo=to=>({q:to.q,r:to.r,...(to.skirt?{skirt:true}:{})});
+const bearingTo=to=>({q:to.q,r:to.r,...(to.skirt?{skirt:true}:{}),...(to.track?{track:to.track}:{})});
 
 function sail(game,to,step=null) {
   const {world:w,ship:s}=game;

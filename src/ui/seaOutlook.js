@@ -1,8 +1,8 @@
 import { hexDistance, hexNeighbor } from '../world/hex.js';
-import { inSight, leviathan } from '../world/seaLife.js';
+import { inSight, leviathan, seaMark } from '../world/seaLife.js';
 import { FOES } from '../systems/naval.js';
 import { currentAt } from '../world/seaLanes.js';
-import { escapeCourse, saferCourse } from '../world/seaChart.js';
+import { escapeCourse, saferCourse, saferIntercept } from '../world/seaChart.js';
 import { routeSummary, ahead, speedFactor } from '../world/seaHazards.js';
 import { knots } from '../data/shipyard.js';
 
@@ -15,16 +15,24 @@ export function sailingSpeed(s,w) {
 export function courseWater(w,s,to,path,forecast) {
   const water=routeSummary(forecast);
   const first=water.hazards[0];
-  const direct={q:to.q,r:to.r};
-  if(to.skirt && !first) {
+  const last=forecast.at(-1);
+  const blocked=to.track && (last.stop || last.chase || last.contact && last.contact.id!==to.track);
+  const direct={...path.at(-1),...(to.track?{track:to.track}:{})};
+  if(to.skirt && !first && !blocked) {
     water.other={label:'Direct route',to:direct};
     water.skirt=true;
-  } else if(first) {
-    const bypass=to.skirt?null:saferCourse(w,s,direct);
+  } else if(first || blocked) {
+    const bypass=to.skirt?null:to.track?saferIntercept(w,s,to.track):saferCourse(w,s,direct);
     if(bypass) {
       const delta=bypass.length-path.length;
-      water.other={label:'Bypass',cost:delta?(delta>0?'+':'')+delta+' nm':'Same distance',to:{...direct,skirt:true},path:bypass};
-    } else {
+      let cost=delta?(delta>0?'+':'')+delta+' nm':'Same distance';
+      if(to.track) {
+        const {left}=seaMark(w,s,to.track);
+        const miles=bypass.length-1;
+        cost=miles+' nm'+(left && miles>=left?' · Flare expires':'');
+      }
+      water.other={label:'Bypass',cost,to:{...direct,...bypass.at(-1),skirt:true},path:bypass};
+    } else if(first) {
       const escape=escapeCourse(w,s,direct);
       if(escape) water.other={label:'Break away',cost:escape.length-1+' nm',to:escape.at(-1),path:escape,returnTo:direct};
     }
@@ -81,10 +89,12 @@ export function watchPoint(w,s,course,done,watch=seaWatch(w,s)) {
     if(hit.kind==='wash') return {at:leviathan(w,s).at,name:'Leviathan'};
     return {at:hit.at,name:'Lightning'};
   }
-  if(watch.chase) {
-    const {at,cutter}=watch.chase.target;
+  const track=course?.destination?.track;
+  const chase=track?inSight(w,s).find(m=>m.id===track):watch.chase?.target;
+  if(chase) {
+    const {at,cutter}=chase;
     const middle={q:(at.q+cutter.at.q)/2,r:(at.r+cutter.at.r)/2};
-    return {at:middle,name:watch.chase.name};
+    return {at:middle,name:FOES[chase.kind].name};
   }
   if(watch.wash) return {at:leviathan(w,s).at,name:'Leviathan'};
   const eye=currentAt(w,s,s.at)?.eye;

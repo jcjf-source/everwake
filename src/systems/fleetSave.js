@@ -2,7 +2,7 @@ import { signalsFit } from './seaSignals.js';
 import { HAIL_RANGE } from '../data/seaSignals.js';
 import { bookFits } from '../bells/armoury.js';
 import { contactFits } from '../bells/encounter.js';
-import { seaMark } from '../world/seaLife.js';
+import { courseOptionsFit, seaMark } from '../world/seaLife.js';
 import { isHex, isInt, isPlain } from './saveValues.js';
 import { GLASS, DRIFTWOOD, ECHO } from '../data/seaRules.js';
 import { waterAt } from '../world/seaRegions.js';
@@ -74,7 +74,6 @@ export function fleetFits(s,w,pos) {
   if (!isPlain(s) || ![1,2].includes(s.version) || !isHex(s.at) || !w.isSailable(s.at)
       || typeof s.storm!=='boolean' || typeof s.finished!=='boolean' || typeof (s.quiet??false)!=='boolean') return false;
   if (s.course!=null && (s.shore || !isHex(s.course) || !w.isSailable(s.course))) return false;
-  if (s.course?.skirt!==undefined && s.course.skirt!==true) return false;
   if (s.bow!==undefined && !isInt(s.bow,0,5)) return false;
   if (!list(s.fleet,i=>isInt(i,0,HULLS.length-1)) || !s.fleet.includes(s.hullId)) return false;
   if (s.hullWins!==undefined && (!Array.isArray(s.hullWins) || s.hullWins.length!==HULLS.length
@@ -103,6 +102,7 @@ export function fleetFits(s,w,pos) {
         const mark=seaMark(w,s,id);
         return !!mark && mark.type!=='signal';
       })) return false;
+  if (!courseOptionsFit(w,s,s.course)) return false;
   if (SUNKEN.some(p=>s.parts.includes(p.id) && ((s.bell??0)<p.bell || (!s.season && !wrecksRecovered(s,p.sea))))) return false;
   if (s.finished!==s.taken.includes('abyss') || s.wake>(s.battle?.breach?150+(s.battle.sea===GLASS?ECHO:0):99)) return false;
   const earned=earnedPrizes(s);

@@ -34,6 +34,11 @@ export function activeTracks(w,s) {
   return w.chart.lanes.tracks.filter(t=>t.sea<=s.chains && !s.taken.includes(t.id));
 }
 
+export function courseOptionsFit(w,s,to) {
+  return (to?.skirt===undefined || to.skirt===true) &&
+    (to?.track===undefined || activeTracks(w,s).some(t=>t.id===to.track));
+}
+
 export function roamers(w,s,mile=s.miles) {
   return activeTracks(w,s).map(t=>roamer(t,s,mile));
 }

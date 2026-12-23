@@ -171,6 +171,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     const s=g.ship;
     if (id==='rig' && travel.active) {
       const course=plan(g,ui.passage?.escape??ui.passage?.destination??travel.destination);
+      if(!course) {travel.stop();return;}
       go(course,!!course?.signal && ui.passage?.meeting?.id===course.signal.id);
       return;
     }

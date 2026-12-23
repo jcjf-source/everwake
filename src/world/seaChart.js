@@ -11,7 +11,7 @@ import { COMPANIES } from '../data/enemies/shoreTypes.js';
 import { squallAt, patrolRange, indexBeacons } from './seaWeather.js';
 import { seaStep } from './seaHazards.js';
 import { activeTracks, roamer, roamingContact } from './seaLife.js';
-import { detour, wayOut } from './seaDetour.js';
+import { detour, interceptBypass, wayOut } from './seaDetour.js';
 import { CONVOYS } from '../data/convoys.js';
 import { rangeOf } from '../data/shipyard.js';
 import { chartLanes } from './seaLanes.js';
@@ -98,6 +98,7 @@ export function chartWorld(seed,radius) {
 
 export function seaPath(w,s,dest) {
   if (!dest || !Number.isInteger(dest.q) || !Number.isInteger(dest.r) || !w.isSailable(dest)) return null;
+  if(dest.track) return interceptCourse(w,s,dest.track,!!dest.skirt);
   if(dest.skirt && !hexEquals(dest,s.at)) {
     const path=saferCourse(w,s,dest);
     if(path) return path;
@@ -131,30 +132,34 @@ export function escapeCourse(w,s,to) {
     .some(step=>step.danger || step.contact || step.chase || step.stop));
 }
 
-/** The actual portion of the course that an order can cover. Never
- * sail past a mooring or contact that the chart says will interrupt. */
-export function nextLeg(w,s,path,limit=rangeOf(s)) {
-  if (!path?.length) return [];
+// A detour to a moving target needs the same per-mile checks as an
+// ordinary voyage, including the Wake accumulated on that particular path.
+function forecastStep(w,s) {
   const threats=availableMarks(w,s).filter(m=>m.type==='guard'||m.type==='hunt');
   const tracks=activeTracks(w,s);
-  const steps=[];
-  let wake=s.wake,hull=s.hull;
-  for(const at of path.slice(1,1+limit)) {
-    const i=steps.length+1;
-    const weather=seaStep(w,s,path[i-1],at,s.miles+i,wake);
-    wake=weather.wake;
-    hull=Math.max(0,hull-(weather.danger?.harm??0));
-    if(!hull) {
-      steps.push({at,...weather,hull,foundered:true});
-      break;
-    }
+  return (from,at,i)=>{
+    const weather=seaStep(w,s,from.at,at,s.miles+i,from.wake);
+    const wake=weather.wake,hull=Math.max(0,from.hull-(weather.danger?.harm??0));
+    if(!hull) return {at,...weather,hull,foundered:true};
     const contact=threats.find(m=>m.type==='guard' && hexDistance(at,m.at)===0)
       ?? threats.find(m=>m.type==='hunt' && hexDistance(at,m.at)<=patrolRange(s,wake))
       ?? roamingContact(w,s,tracks,at,s.miles+i,wake);
     const stop=w.islands.find(p=>hexDistance(p.landing.water,at)===0);
     const chase=!s.finished && !weather.beacon && !stop && wake>=70 && s.crossing+i>=18;
-    steps.push({at,...weather,hull,contact,stop,chase});
-    if(contact || stop || chase) break;
+    return {at,...weather,hull,contact,stop,chase};
+  };
+}
+
+/** The actual portion of the course that an order can cover. Never
+ * sail past a mooring or contact that the chart says will interrupt. */
+export function nextLeg(w,s,path,limit=rangeOf(s)) {
+  if (!path?.length) return [];
+  const step=forecastStep(w,s),steps=[];
+  let previous={at:path[0],wake:s.wake,hull:s.hull};
+  for(const at of path.slice(1,1+limit)) {
+    previous=step(previous,at,steps.length+1);
+    steps.push(previous);
+    if(previous.foundered || previous.contact || previous.stop || previous.chase) break;
   }
   return steps;
 }
@@ -162,14 +167,21 @@ export function nextLeg(w,s,path,limit=rangeOf(s)) {
 // Aim for a future position, including the turns around land. A cutter
 // moves more slowly than the boat. Quiet captains can pull alongside
 // and choose to fight. Any earlier stop still appears in the forecast.
-export function interceptCourse(w,s,id) {
+export function interceptCourse(w,s,id,skirt=false) {
   const t=activeTracks(w,s).find(track=>track.id===id);
   if(!t) return null;
   const start=hexDistance(s.at,roamer(t,s).at);
+  if(start<=1) return null;
+  if(skirt) {
+    const safe=saferIntercept(w,s,id);
+    if(safe) return safe;
+  }
   let closest=null,best=Infinity;
+  const seen=new Set();
   for(let i=Math.max(1,Math.floor(start/2));i<=start*3+36;i++) {
     const m=roamer(t,s,s.miles+i);
-    if(hexDistance(s.at,m.at)>i+1) continue;
+    if(hexDistance(s.at,m.at)>i+1 || seen.has(m.at)) continue;
+    seen.add(m.at);
     const path=seaPath(w,s,m.at);
     if(!path || path.length<2) continue;
     const arrival=roamer(t,s,s.miles+path.length-1);
@@ -180,7 +192,15 @@ export function interceptCourse(w,s,id) {
       if(miss<=1) break;
     }
   }
-  return closest;
+  // In a narrow channel a quiet plot can change sides of an island
+  // between two forecasts. Aim alongside instead of leaving a gap.
+  if(best<=1 || skirt) return closest;
+  return saferIntercept(w,s,id)??closest;
+}
+
+export function saferIntercept(w,s,id) {
+  const track=activeTracks(w,s).find(t=>t.id===id);
+  return track && interceptBypass(w,s,track,forecastStep(w,s));
 }
 
 /** Match the inspection and the encounter. Until the player gets there,

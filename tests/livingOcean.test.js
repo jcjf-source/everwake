@@ -248,6 +248,68 @@ test('a late interception warns that the flare expires and starts a hunt without
   assert.equal(seaMark(w,reload(g).ship,hunt).rescue,0);
 });
 
+test('a rescue bypass aims ahead through lightning, including after a pause and reload',()=>{
+  const g=ship({q:-17,r:5},true,true);
+  g.ship.miles=80;
+  const p=plotIntercept(g,hunt),q=changeCourse(g,p);
+  assert.equal(p.water.hazards[0].kind,'storm');
+  assert.equal(p.water.harm,8);
+  assert.ok(!hexEquals(p.destination,q.destination));
+  assert.equal(q.destination.track,hunt);
+  assert.equal(q.water.harm,0);
+  assert.equal(q.roaming.rescue,8);
+  assert.deepEqual(changeCourse(g,q).path,p.path);
+  const hp=g.ship.hull;
+  for(const at of q.path.slice(0,5)) order(g,'sailStep',at,q.destination);
+  const resumed=reload(g);
+  assert.deepEqual(resumed.ship.course,q.destination);
+  const after=plan(resumed,resumed.ship.course);
+  assert.equal(after.roaming.id,hunt);
+  assert.equal(after.water.harm,0);
+  for(const at of after.path) order(resumed,'sailStep',at,after.destination);
+  const s=reload(resumed).ship;
+  assert.equal(s.quarry,hunt);
+  assert.equal(s.hull,hp);
+  assert.equal(s.course,null);
+  assert.equal(seaMark(w,s,hunt).rescue,8);
+});
+
+test('the bypass price warns when avoiding the storm costs the rescue',()=>{
+  const g=ship({q:-48,r:28});
+  g.ship.miles=480;
+  const p=plotIntercept(g,hunt);
+  assert.equal(p.roaming.rescue,8);
+  assert.match(p.water.other.cost,/Flare expires/);
+  const q=changeCourse(g,p);
+  assert.equal(q.water.harm,0);
+  assert.equal(q.roaming.id,hunt);
+  assert.match(q.rescue,/expires/);
+  assert.equal(q.roaming.rescue,0);
+});
+
+test('only a live regional hunter can be tracked on orders and saved courses',()=>{
+  const g=chase();
+  const to=plotIntercept(g,hunt).destination;
+  for(const track of ['abyss','roam-1','roam-00',null,42]) {
+    const invalid={...to,track},before=snapshot(g);
+    assert.equal(tryOrder(g,'course',invalid).ok,false);
+    assert.equal(tryOrder(g,'sailStep',offset(-4),invalid).ok,false);
+    assert.deepEqual(snapshot(g),before);
+    g.ship.course=invalid;
+    assert.equal(load(g).ok,false);
+    g.ship.course=null;
+  }
+  order(g,'course',to);
+  const changed=reload(g);
+  assert.equal(changed.ship.course.track,hunt);
+  order(changed,'rig');
+  const quiet=plan(changed,changed.ship.course);
+  assert.equal(quiet.roaming.id,hunt);
+  assert.equal(quiet.intercept,null);
+  changed.ship.taken.push(hunt);
+  assert.equal(load(changed).ok,false);
+});
+
 test('an unexpected hunt shows the warning and keeps the intended destination after reload',()=>{
   const g=chase(),dest={q:-15,r:6};
   const p=plan(g,dest);

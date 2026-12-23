@@ -3,7 +3,7 @@ import { arrivalAdvice } from './seaRules.js';
 /** The overworld owns the camera, input and travel timer. These decisions
  * only describe the boat's route, what to show and which order to issue. */
 import { hexDistance, hexEquals } from '../world/hex.js';
-import { availableMarks, cleared, interceptCourse, mooring, nextLeg, seaPath, unlocked } from '../world/seaChart.js';
+import { availableMarks, cleared, mooring, nextLeg, seaPath, unlocked } from '../world/seaChart.js';
 import { inSight, roamers, seaMark } from '../world/seaLife.js';
 import { capacity, hullOf } from '../data/shipyard.js';
 import { courseLabel, courseWater, dangerText, flowText, sailingSpeed, seaWatch } from './seaOutlook.js';
@@ -53,7 +53,7 @@ export function plan(game,to,route=null) {
   const forecast=nextLeg(w,s,path,path.length-1);
   const {contact,chase,stop,at,storm,wake,hull,foundered}=forecast.at(-1);
   const water=courseWater(w,s,to,path,forecast);
-  const destination=water.skirt?{...path.at(-1),skirt:true}:path.at(-1);
+  const destination={...path.at(-1),...(to.track?{track:to.track}:{}),...(water.skirt?{skirt:true}:{})};
   const danger=contact?FOES[contact.kind].name:chase?'Pursuit':null;
   const alongside=!danger && !foundered && !stop && roamers(w,s,s.miles+forecast.length)
     .find(m=>hexDistance(m.at,at)<=1);
@@ -64,10 +64,13 @@ export function plan(game,to,route=null) {
   const sea=subject?.sea??waterAt(w,s,at);
   const arrival={sea,storm,wake,quiet:s.quiet};
   const warning=danger || (stop && !same(at,destination)?stop.name:null);
-  const target=roaming && hexDistance(roaming.at,destination)<=1;
-  const name=target?FOES[roaming.kind].name:nameAt(w,s,destination);
-  const rescue=roaming?.rescue?'Save '+roaming.cutter.name+' · +'+roaming.rescue+' silver':
-    roaming && seaMark(w,s,roaming.id)?.rescue?'Flare expires before contact':'';
+  const target=roaming && (roaming.id===to.track || hexDistance(roaming.at,destination)<=1);
+  const tracked=to.track && seaMark(w,s,to.track);
+  const name=tracked?FOES[tracked.kind].name:target?FOES[roaming.kind].name:nameAt(w,s,destination);
+  const flare=roaming && seaMark(w,s,roaming.id)?.left;
+  const nextFlare=flare && forecast.length>=flare;
+  const rescue=roaming?.rescue?(nextFlare?'Next flare · ':'Save ')+roaming.cutter.name+' · +'+roaming.rescue+' silver':
+    flare?'Flare expires before contact':'';
   const light=forecast.find(step=>step.beacon);
   const course={water,foundered,stopIn:forecast.length,roaming,rescue};
   const detail=[dangerText(course),name,(path.length-1)+' nm',rescue,
@@ -98,8 +101,7 @@ export function plotIntercept(game,id) {
   const {world:w,ship:s}=game;
   const mark=inSight(w,s).find(m=>m.id===id);
   if(!mark || hexDistance(mark.at,s.at)<=1) return null;
-  const path=interceptCourse(w,s,id);
-  return path && plan(game,path.at(-1),path);
+  return plan(game,{...mark.at,track:id});
 }
 
 export function tap(game,h,preview,travelling,inspect=false) {

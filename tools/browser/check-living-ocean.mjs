@@ -230,10 +230,19 @@ async function rescue(first) {
   assert.match(await shown(deck+' [data-outlook]'),/Little Tern/);
   await shot('rescue');
   await press('go');
+  await has(deck+'[data-moving]');
+  await press('go');
+  const paused=await settled();
+  assert.equal(paused.course.track,'roam-0');
+  assert.ok(paused.miles>g.ship.miles && paused.miles<g.ship.miles+predicted.stopIn);
+  await navigate();
+  assert.deepEqual((await ship()).course,paused.course);
+  await tap('.hud-button--sail-route');
   const crew="!!document.querySelector('#crew-orders')?.contentDocument?.querySelector('#loading[hidden]')";
   await wait(crew);
   const found=await ship();
   assert.equal(found.quarry,'roam-0');
+  assert.equal(found.course,null);
   assert.deepEqual(found.at,predicted.intercept);
   assert.equal(found.miles,g.ship.miles+predicted.stopIn);
   assert.ok(!await ev("document.querySelector('#reach-passage').open"));
@@ -242,7 +251,7 @@ async function rescue(first) {
   await wait(crew);
   assert.deepEqual((await ship()).battle,found.battle);
   await shot('interception');
-  console.log('Touch and painted helm intercepted the moving hunter. Its exact Four Bells hand survived reload.');
+  console.log('Touch and painted helm resumed the chase after reload. Intercepted the hunter and restored its exact Four Bells hand.');
 }
 try {
   await size(VIEWPORTS[0]);
