@@ -656,3 +656,5 @@
   #battle-dialog .battle-basics .battle-basic--end { font-size: 14px; white-space: nowrap; line-height: 1; }
   #battle-dialog .battle-weapon .battle-act--skill .battle-act__name { font-size: 12px; white-space: nowrap; letter-spacing: 0; }
 }
+/* An enemy's card on the map is kept small (at most 110px tall: tools/browser/check-world.mjs). */
+#place-card[data-poi="enemy"] { border-width: 6px; border-image-width: 6px; }
