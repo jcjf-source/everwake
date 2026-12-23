@@ -76,6 +76,7 @@
   z-index: 1;
   pointer-events: none;
   opacity: 0;
+  visibility: hidden; /* (while it doesn't show: over the arena it is a screenful of graphics memory, seen or not) */
   background: radial-gradient(ellipse 72% 74% at 50% 46%, transparent 52%, rgba(150, 40, 28, 0.62) 100%);
 }
 /* The fight is over: what you did it with draws back, for the moment its last blow is seen. Fallen, the light goes too. */
