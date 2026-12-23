@@ -77,11 +77,13 @@ export async function startSession({ serverPort = Number(process.env.EVERWAKE_PO
   let id = 0;
   const pending = new Map();
   const logs = [];
+  let layerTree = null;
   ws.addEventListener('message', (e) => {
     const m = JSON.parse(e.data);
     if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
     if (m.method === 'Runtime.exceptionThrown') logs.push('EXC ' + m.params.exceptionDetails.exception?.description);
     if (m.method === 'Runtime.consoleAPICalled') logs.push(m.params.type + ' ' + JSON.stringify(m.params.args.map((a) => a.value)));
+    if (m.method === 'LayerTree.layerTreeDidChange' && m.params.layers) layerTree = m.params.layers;
     if (m.method === 'Log.entryAdded') logs.push('LOG ' + m.params.entry.level + ' ' + m.params.entry.text);
   });
   const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
@@ -146,6 +148,17 @@ export async function startSession({ serverPort = Number(process.env.EVERWAKE_PO
     const end = Date.now() + ms;
     while (Date.now() < end) { if (await fn()) return true; await wait(every); }
     return false;
+  }
+
+  /** The layers the page is drawn in now, each kept by the graphics card: `{ count, mb }` at `dpr`. */
+  async function drawnLayers(dpr = 1) {
+    layerTree = null;
+    await send('LayerTree.enable');
+    await until(() => layerTree, 8000);
+    await wait(400);
+    const drawn = (layerTree ?? []).filter((l) => l.drawsContent);
+    await send('LayerTree.disable');
+    return { count: drawn.length, mb: Math.round(drawn.reduce((n, l) => n + l.width * l.height * dpr * dpr * 4, 0) / 1048576) };
   }
 
   /** A sliding dialog's buttons move under the pointer until the transition ends. */
@@ -220,7 +233,7 @@ export async function startSession({ serverPort = Number(process.env.EVERWAKE_PO
     return boot;
   }
 
-  return { appUrl, send, ev, frame, mouse, touch, tap, measureDrag, setViewport, screenshot, logs, close, wait, until, click, openSave, passMenu, settleDialog };
+  return { appUrl, send, ev, frame, mouse, touch, tap, measureDrag, setViewport, screenshot, logs, close, wait, until, click, openSave, passMenu, settleDialog, drawnLayers };
 }
 
 /** Standard viewports used by the checks. */
