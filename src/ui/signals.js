@@ -9,7 +9,7 @@ import { waterAt } from '../world/seaRegions.js';
 import { hexDistance } from '../world/hex.js';
 import { moored } from '../systems/fleet.js';
 
-const names={skiff:'Survivor',stores:'Floating workshop',gate:'False lights'};
+const names={skiff:'Stranded wanderer',stores:'Drifting stores',gate:'False lights'};
 const lamp=`<svg viewBox="0 0 36 44" aria-hidden="true">
   <path d="M15 7V5a3 3 0 0 1 6 0V7L27 13H9L15 7M10 16L12 32L9 37H27L24 32L26 16Z" fill="#342335" stroke="#ffd680" stroke-width="2"/>
   <path d="M13 17L15 30H21L23 17Z" fill="#fba040"/><path d="M18 18Q11 28 18 29Q24 28 18 18" fill="#fff3b2"/>
@@ -24,7 +24,7 @@ export function signalButton(game) {
   const watch=pendingHand(s);
   return `<button class="signal-link" data-tab="signals">${lamp}<span>
     <strong>${nearby?'Hail · '+nearby.name:'Signals at sea · '+total+'/'+SIGNAL_LIST.length}</strong>
-    <small>${watch?'Next fight · +1 crew and +4 guard on turn one':'Survivors, floating workshops and false lights'}</small></span>
+    <small>${watch?'Next fight · +1 crew and +4 guard on turn one':'Lost wanderers, drifting stores and false lights'}</small></span>
     <span aria-hidden="true">›</span></button>`;
 }
 

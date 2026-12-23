@@ -1,4 +1,4 @@
-/** Quays, stores and fortified landings, visible both from water and on
+/** Stores, ruins and fortified landings, visible both from water and on
  * foot. Positions are in the same units as the overworld figures. */
 import { supplyModel } from './figureModels.js';
 import { ENEMY_MODEL_TOP, hexWorld } from './figurePlace.js';
@@ -6,12 +6,14 @@ import { BASE_HEX_SIZE as B } from './camera.js';
 import { brass, sculpture, ember } from './seaSculpture.js';
 import { LIVERIES } from './shoreRegalia.js';
 import { shoreTower } from './shoreTowers.js';
+import { shoreKey, entrance, ruinModel } from './islandModels.js';
 import { lightTower } from './beaconArt.js';
 import { burning } from '../world/seaWeather.js';
 import { strand } from './shoreLooks.js';
 import { shoreStyle } from './coastStyle.js';
 import { encounterArt } from './enemyArt.js';
 import { flagship, regionOf } from '../data/archipelago.js';
+import { nellAboard } from '../data/wanderers.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 
 const patina=brass(0x745045),rope=0xbf9866,oak=0x613c35,pitch=0x281823;
@@ -60,17 +62,27 @@ supplyModel('pier:cloth',()=>standard(false));
 supplyModel('pier:flag',()=>standard(true));
 supplyModel('pier:boards',jetty);
 supplyModel('pier:beacon',lightTower);
+supplyModel(shoreKey(0,true,true),()=>ruinModel(0,true));
 for(const i of [1,2,3,5]) supplyModel('pier:shore'+i,()=>strand(i));
 for (let i=0;i<LIVERIES.length;i++) for(const secure of [0,1]) {
   supplyModel('pier:tower'+i+secure,()=>shoreTower(i,!!secure));
 }
+for (let i=0;i<LIVERIES.length;i++) {
+  supplyModel(shoreKey(i,true),()=>ruinModel(i));
+  supplyModel(shoreKey(i,false),()=>entrance(i));
+}
 
 const number=h=>h.q*65536+h.r;
-function survey(chart) {
+function survey(world) {
+  const {chart}=world;
   const positions=new Map();
   for(const light of chart.beacons?.lights??[]) positions.set(number(light.land),{light});
   for (const [id,sites] of Object.entries(chart.sites)) {
     for(const site of sites) positions.set(number(site.at),{site,sea:regionOf(id),major:flagship(id)});
+  }
+  for(const [id,place] of Object.entries(chart.inland??{})) {
+    const sea=regionOf(id);
+    positions.set(number(place.at),{site:place,sea,place});
   }
   return positions;
 }
@@ -84,7 +96,7 @@ export function createOutposts() {
     if(!game.world.chart) return;
     if(chart!==game.world.chart) {
       chart=game.world.chart;
-      positions=survey(chart);
+      positions=survey(game.world);
     }
     peaks.clear();
     const hero=player && hexWorld(player);
@@ -116,6 +128,10 @@ export function createOutposts() {
         // Leave the floor and its lantern under a traveller entering
         // the structure. The whole occupied hex stays clickable.
         add('pier:boards',1,-.1,{light:{...beacon,power:.9}});
+      } else if(entry.place) {
+        const size=near?.61:1.14;
+        height=size*2.55;
+        add(shoreKey(sea,site.ruin,nellAboard(s)),size,-.38,{light:{...beacon,color:site.ruin?0x96c5cc:color,y:size,power:site.ruin?.9:2.7}});
       } else if(site.index===3) {
         const target=major?1.44:1;
         const size=near?.62:target;

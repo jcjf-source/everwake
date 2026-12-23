@@ -67,9 +67,11 @@ export function guidePages(s,fleet) {
   }
   page('shore','Ashore','Take the island',
     part('Make landfall','Go ashore after the blockade. Search the supply site for a repair kit, health and a dive chart. Inspect the sentries and final guard under Island. Walk to them to fight with your deck.')+
+    part('Ruins and dungeons','Look under Log → Island stories. Each sea pairs a ruin with a dungeon. Follow the trail from either beach. Complete one promise and recover the relic for a benefit that lasts this tide. A dungeon uses the ship’s lamp oil. Leave or restart to refill it at the cost of unbanked finds.')+
+    part('Wanderers','Others tried the descent before you. Some lost their lantern’s glow. Look for a cold lantern on shore or a distress flare at sea. Secure an officer’s island to bring them aboard. Read their words in the Log.')+
     part('Pick a party','Build the launch under Crew. Shields turn Guard into protection, Hooks reward basic attacks and Lamp divers feed weapon skills. Change parties on the beach. Choose a first mate at a secure dock for bonuses at sea and ashore.')+
     part('Spend your drills','Each outpost and every fourth sea victory earns a drill. Spend them on launch upgrades, honing or cutting cards. Your launch limits the company rank you can bring ashore.')+
-    part('Keep an oath','For an extra challenge, swear an oath before fighting sentries. Beat both sentries and the final guard to earn a banner and open a repair dock. Follow the ship marker back to your boat.'));
+    part('Keep an oath','Swear at the supply site before defeating or bypassing any sentry. An oath requires both fights and the final guard. The cleared anchorage gives your own crew a safe place to repair and refit. Follow the ship marker back to your boat.'));
   page('wrecks','Diving','Below the keel',
     part('Plan your ascent','Lower the bell at a marked wreck. Each row down costs air. Changing lane costs one extra. Leave one air per row for the ascent. Spend a repair kit to pump five air once per dive.')+
     part('A fitting for each sea',`Pass through both gold seals and reach bottom with a rated bell. Lifting the fitting costs ${LIFT_AIR} extra air and adds ${LIFT_WAKE} Wake. Surface alone takes the ordinary haul. Cut free leaves the wreck open to retry.`)+
@@ -104,7 +106,7 @@ function crewPages(page,s) {
   page('yard','Shipyard','Build your deck',
     part('Your ship','The Skiff and Cutter are free. Break two chains for the Whaler and Storm Brig, four for the three flagships. Switch at a secure dock. Each hull remembers its deck, fittings and assigned techniques.')+
     part('Captain’s deck','Your hull, weapon and fitting each supply two cards. Pick six orders, up to two copies each. Choose whether ship cards or your orders lead the hand. You may add one signature and one single-use legendary card.')+
-    part('Tune a hull card','Open a repair dock on any island. In Ship & gear, tune either of your hull cards for free. Save the deck. With Ship first, your tuned card opens each fight alongside any prize or signature. The second hull card follows your gear when there’s room. Each hull remembers its choice.')+
+    part('Tune a hull card','Secure an anchorage on any island. In Ship & gear, tune either of your hull cards for free. Save the deck. With Ship first, your tuned card opens each fight alongside any prize or signature. The second hull card follows your gear when there’s room. Each hull remembers its choice.')+
     part('Armoury','Spend banked silver on weapons, fittings, better grades and upgrades. A purchase belongs to the fleet immediately. Save deck to keep the equipment on this ship. Rare gear opens after the first chain.')+
     part('Victory','Choose one local card, salvage or silver. Bring aboard also puts a bonus copy in the next hand. Learn only leaves your current deck alone. Win one and three fights on the same hull to learn more signatures. Each guardian also drops a relic.')+
     part('Fittings and training','Dock fittings trigger automatically, separate from the pairs in your deck. Charges refill every fight. Train one technique per station. Systems improve every ship. A hull refit adds 7 hull and a fitting slot. Every two fitting slots support one upgrade, up to four.')+

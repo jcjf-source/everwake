@@ -151,7 +151,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
   }
   show();
   dialog.addEventListener('click',e => {
-    const el = e.target.closest('button,.dive-hit');
+    const el = e.target.closest('button,.dive-hit,.vault-hit');
     if (!el) return;
     if (el.hasAttribute('data-crew-deck')) return deck(el.dataset.crewDeck);
     if (el.dataset.post) return showStation(dialog,s,el.dataset.post);
@@ -186,6 +186,11 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     if (e.detail === 0) (get('button[data-order="'+id+'"]:enabled') ?? get('.sea-orders button:enabled') ?? get('[data-order=end]'))?.focus();
   });
   dialog.addEventListener('cancel',e => {
+    if (s.below) {
+      e.preventDefault();
+      get('.vault-screen [data-cancel],.vault-screen [data-order="below.leave"]')?.click();
+      return;
+    }
     if (!get('section').hidden) {
       e.preventDefault();
       guide();

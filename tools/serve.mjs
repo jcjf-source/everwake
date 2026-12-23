@@ -8,7 +8,7 @@
  *        npm run preview:combat       (open at the Salt Steps blockade)
  *        npm run preview:ships        (after the first chain, ready to specialise)
  *        npm run preview:ocean        (at sea, with a chase and a whirlpool ahead)
- *        npm run preview:islands      (at Lowtide, ready to visit Netwalk)
+ *        npm run preview:islands      (at Lowtide, ready to visit The Broken Span)
  *
  * /tools/ lists every page under tools/ (benches, galleries, mockups): see pages.mjs.
  */
@@ -202,7 +202,7 @@ if (isMain && process.argv[2] === '--reach') {
   const ocean = process.argv.includes('--ocean');
   const islands = process.argv.includes('--islands');
   const { url } = await startReachPreview({ combat, ships, ocean, islands });
-  const start = islands ? 'Lowtide · Go ashore and follow the road to Netwalk' : ocean ? 'Widow’s Knot · Choose Waterline to see the chase' :
+  const start = islands ? 'Lowtide · Go ashore and follow the road to The Broken Span' : ocean ? 'Widow’s Knot · Choose Waterline to see the chase' :
     ships ? 'Lantern Skiff · Open the dock and choose Ship roles' : combat ? 'Salt Steps · Ash Corsair' : 'Lantern Isle';
   console.log(`${start} · Open on this computer\n${url}\nProgress stays in this tab. Press Ctrl+C to stop the preview.`);
 } else if (isMain) {

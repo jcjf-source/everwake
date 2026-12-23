@@ -1,5 +1,5 @@
 /** Optional approaches to a defended coast. The final guard, oath and
- * dock still use the normal island battle and settlement rules. */
+ * dock still use the normal island battle and reward rules. */
 import { QUESTS, questAt, progressAt, earned, cacheSilver } from '../data/islandQuests.js';
 import { VAULTS } from '../data/islandVaults.js';
 import { portName } from '../data/archipelago.js';
@@ -10,7 +10,7 @@ import { walkVault, vaultMoves, vaultGoal } from './vaultWalk.js';
 
 export function nextIsland(s,q) {
   const {choice,step,haul}=progressAt(s,q);
-  if(!choice || step<q[choice].route.length) return q.town;
+  if(!choice || step<q[choice].route.length) return q.ruin;
   return haul?null:q.deep;
 }
 
@@ -18,11 +18,11 @@ export function islandTask(game) {
   const {world:w,player,ship:s}=game;
   const q=questAt(s.shore);
   if(!q) return null;
-  const place=w.chart.inland[s.shore],town=place.town;
+  const place=w.chart.inland[s.shore],ruin=place.ruin;
   const record=progressAt(s,q);
   const {choice,step}=record;
   const job=q[choice];
-  const stop=town && job?.route[step];
+  const stop=ruin && job?.route[step];
   const site=stop && Number.isInteger(stop.at)?w.chart.sites[s.shore][stop.at]:null;
   const ship=stop?.at==='boat';
   const at=ship?port(w,s.shore).landing.land:site?.at??place.at;
@@ -32,13 +32,13 @@ export function islandTask(game) {
   if(test==='guard') {cost='Defeat the sentry first';blocked=true;}
   if(test==='kit') {cost='Spend 1 repair kit or defeat the sentry';blocked=!s.repairs;}
   if(test==='health') {cost='Spend 6 health or defeat the sentry';blocked=player.health<=6;}
-  return {q,place,record,job,town,stop,site,at,name,test,cost,blocked,nearby:near(at,player.position)};
+  return {q,place,record,job,ruin,stop,site,at,name,test,cost,blocked,nearby:near(at,player.position)};
 }
 
 export function journeyOrders(game) {
   const s=game.ship,t=islandTask(game);
   if(!t?.nearby) return [];
-  if(!t.town) return [{id:'quest.enter',label:'Enter '+t.name,hint:'Explore on foot · Leave at any time'}];
+  if(!t.ruin) return [{id:'quest.enter',label:'Enter '+t.name,hint:'Explore on foot · Leave at any time'}];
   if(!t.job) return ['land','sea'].map(key=>({id:'quest.'+key,label:t.q[key].title,hint:t.q[key].perk}));
   return t.stop?[{id:'quest.step',label:t.stop.action,hint:t.cost || t.name,disabled:t.blocked}]:[];
 }
@@ -47,9 +47,9 @@ export function belowOrders(s) {
   const v=walkVault(s.shore,s.below);
   const list=vaultMoves(v).map(({room,why,cost,next})=>({
     id:'below.'+room.id,label:room.name,disabled:!!why,
-    hint:why || cost+' light · '+vaultGoal(next),
+    hint:why || cost+' oil · '+vaultGoal(next),
   }));
-  if(s.below.length) list.push({id:'below.restart',label:'Start over',hint:'Refill the lantern · Drop this haul'});
+  if(s.below.length) list.push({id:'below.restart',label:'Start over',hint:'Refill the lamp · Drop this haul'});
   list.push({id:'below.leave',label:'Back to shore',hint:'Leave this haul behind'});
   return list;
 }
@@ -104,7 +104,7 @@ export function journeyAction(game,id) {
     }
     loot=v.loot;
   }
-  const record=(s.isles??={})[q.town]??={...progressAt(s,q)};
+  const record=(s.isles??={})[q.ruin]??={...progressAt(s,q)};
   if(s.below) emerge(s,q,record,loot);
   else if(id==='quest.step') {
     const {job,stop,test}=islandTask(game);
@@ -126,22 +126,22 @@ export function journeyAction(game,id) {
 export function journeysFit(s,w,pos) {
   if(s.isles!==undefined) {
     if(!isPlain(s.isles)) return false;
-    for(const [town,r] of Object.entries(s.isles)) {
-      const q=QUESTS.find(q=>q.town===town);
+    for(const [ruin,r] of Object.entries(s.isles)) {
+      const q=QUESTS.find(q=>q.ruin===ruin);
       if(!q || !isPlain(r) || Object.keys(r).length!==3 || ![null,'land','sea'].includes(r.choice)
         || !isInt(r.step,0,q[r.choice]?.route.length??0) || !(r.haul===0 || isInt(r.haul,4,7))) return false;
       if(!r.choice && !r.haul || r.haul && !s.visits.includes(q.deep)) return false;
       if(r.choice) {
-        if(!s.visits.includes(town)) return false;
+        if(!s.visits.includes(ruin)) return false;
         for(const stop of q[r.choice].route.slice(0,r.step)) {
-          if(stop.test==='guard' && !s.sites.includes(town+'.'+stop.at)) return false;
+          if(stop.test==='guard' && !s.sites.includes(ruin+'.'+stop.at)) return false;
         }
       }
     }
   }
   if(s.below===undefined) return true;
   const place=w.chart.inland[s.shore];
-  if(!place || place.town || !near(pos,place.at) || s.raid || s.dive || s.battle || s.course) return false;
+  if(!place || place.ruin || !near(pos,place.at) || s.raid || s.dive || s.battle || s.course) return false;
   const v=walkVault(s.shore,s.below);
   return !!v && VAULTS[s.shore].rooms[v.at].mark!=='V';
 }

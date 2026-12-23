@@ -14,7 +14,7 @@ const w=home.world;
 const old=chartWorld(w.seed,w.radius,2);
 const snapshot=()=>serializeGame(home,{savedAt:'2026-12-23T00:00:00.000Z'});
 
-test('the twelve inhabited islands grow around the same landings, with paths on both generations',()=>{
+test('the twelve story islands grow around the same landings, with paths on both generations',()=>{
   assert.equal(w.generatorVersion,3);
   assert.deepEqual(w.islands.map(p=>p.landing),old.islands.map(p=>p.landing));
   assert.equal(Object.keys(w.chart.inland).length,12);
@@ -24,11 +24,11 @@ test('the twelve inhabited islands grow around the same landings, with paths on 
     else assert.deepEqual(p,before);
   }
   for(const world of [w,old,chartWorld('lazaretto')]) {
-    for(const {town,deep,settlement,dungeon} of LANDFALLS) for(const id of [town,deep]) {
+    for(const {ruin,deep,landmark,dungeon} of LANDFALLS) for(const id of [ruin,deep]) {
       const p=port(world,id),beach=p.landing.land;
       const place=world.chart.inland[id],sites=world.chart.sites[id];
-      assert.equal(place.town,id===town);
-      assert.equal(place.name,id===town?settlement:dungeon);
+      assert.equal(place.ruin,id===ruin);
+      assert.equal(place.name,id===ruin?landmark:dungeon);
       assert.ok(![beach,...sites.map(t=>t.at)].some(h=>hexEquals(h,place.at)));
       const land=floodWalkable(beach,h=>world.isWalkable(h)&&world.tileAt(h).island===id);
       assert.equal(land.length,p.size);

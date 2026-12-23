@@ -1,0 +1,109 @@
+/* The region's paint follows its shore marker, contract and floor plan. */
+#voyage .isle-job {
+  color:#e2d6cc; border:1px solid #684651; border-left:3px solid var(--tint);
+  background:linear-gradient(110deg,#362430,#191724 85%); padding:13px; margin:.7rem 0;
+}
+#voyage .isle-job h4 { margin:4px 0; font:600 1.3em/1.15 var(--font-display); color:#fff1d1; }
+#voyage .isle-job p { line-height:1.37; margin:.5em 0; }
+#voyage .isle-job small { color:var(--tint); display:block; font-size:.9em; }
+#voyage .isle-job > small:last-child { color:#dfc7b0; margin-top:9px; }
+#voyage .isle-job > button { width:100%; background:#203336; border-color:var(--tint); }
+#voyage .isle-job blockquote { margin:9px 0; padding-left:.8em; }
+#voyage .cold-lantern { width:46px; height:66px; float:right; margin:0 0 5px 9px; }
+#voyage .lantern-log summary { cursor:pointer; color:var(--tint); min-height:49px; }
+#voyage .lantern-log strong { font:600 1.22em var(--font-display); color:#f4e0be; }
+#voyage .lantern-log .cold-lantern { width:34px; height:47px; margin:0; }
+.isle-choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:8px; }
+#voyage .isle-choices button { min-height:44px; width:100%; border-color:#987961; }
+#voyage .isle-choices .isle-promise {
+  display:flex; flex-direction:column; text-align:left; padding:11px; gap:8px;
+  background:linear-gradient(160deg,#543033,#291e2a);
+}
+#voyage .isle-choices .isle-promise:last-child { background:linear-gradient(160deg,#20383b,#181926); }
+#voyage .isle-promise strong { font:600 1.15em/1.15 var(--font-display); color:#ffdda3; }
+#voyage .isle-promise small:last-child { margin-top:auto; color:#c9bbbb; }
+#voyage .isle-job button:enabled:is(:focus-visible,:hover) { background:#613638; border-color:var(--tint); }
+
+.vault-screen { display:none; }
+#voyage .shore-guard .shore-summary [data-guard] {
+  position:static; margin:0 auto; width:auto; height:auto; min-height:36px;
+  padding:5px 13px; font:500 14px/1.25 var(--font-ui); pointer-events:auto;
+}
+#voyage.fleet[open][data-phase=dock][data-page=below] { display:block; overflow:hidden; }
+#voyage.fleet[open][data-phase=dock][data-page=below] > :is(header,footer,.sea-scene,.fleet-menu) { display:none; }
+#voyage.fleet[data-page=below] > .vault-screen {
+  display:block; position:absolute; inset:0;
+  background:radial-gradient(ellipse at 18% 60%,#261624,transparent 67%),#0e0b14;
+}
+.vault-layout {
+  box-sizing:border-box; height:100%; max-width:1600px; margin:auto; padding:max(12px,env(safe-area-inset-top)) 3vw max(12px,env(safe-area-inset-bottom));
+  display:grid; grid-template-columns:minmax(0,1.6fr) minmax(335px,1fr);
+  grid-template-rows:auto minmax(0,1fr) auto; gap:12px 3vw;
+  grid-template-areas:'title title' 'floor moves' 'floor tools';
+}
+.vault-title {
+  grid-area:title; color:var(--tint); display:flex; align-items:center; justify-content:space-between;
+  gap:10px; border-bottom:1px solid #714b48; padding-bottom:10px;
+}
+.vault-title small { letter-spacing:.1em; text-transform:uppercase; }
+#voyage .vault-title h2 { margin:3px 0 0; font:500 clamp(21px,2.5vw,44px)/1.04 var(--font-display); color:#ffe7c7; }
+.vault-light { color:#ffd392; text-align:right; font-size:1.12em; white-space:nowrap; }
+.vault-light div { display:flex; gap:3px; margin-top:6px; }
+.vault-light i { width:clamp(5px,1vw,15px); height:7px; transform:skew(-15deg); background:#533432; }
+.vault-light i.burning { background:#ffca6e; box-shadow:0 0 8px #fe973f96; }
+.vault-floor {
+  min-width:0; min-height:0; position:relative; grid-area:floor; isolation:isolate;
+  display:grid; place-items:center; overflow:hidden;
+}
+.vault-floor::before {
+  content:''; position:absolute; width:100%; aspect-ratio:1; z-index:-1; border-radius:100%;
+  background:repeating-radial-gradient(transparent 0 35px,var(--tint) 36px,transparent 37px 39px,var(--tint) 40px,transparent 41px 85px),
+    radial-gradient(closest-side,var(--tint),transparent);
+  opacity:.12;
+}
+.vault-floor svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.vault-hit { cursor:help; touch-action:manipulation; }
+.vault-hit.lit { cursor:pointer; }
+.vault-hit.lit:hover path:nth-of-type(2) { fill:#5e4237; stroke:#ffe5ab; }
+.vault-hit text { pointer-events:none; font-weight:600; }
+.vault-layout:has([data-confirm]) .vault-floor { pointer-events:none; opacity:.46; }
+.vault-paths { grid-area:moves; padding-right:4px; min-width:0; overflow:auto; overscroll-behavior:contain; align-self:center; max-height:100%; }
+.vault-paths p { line-height:1.4; color:#e7d6c4; margin:.65rem 0; }
+.vault-paths .vault-readout {
+  margin:0; color:var(--tint); position:sticky; top:0; z-index:1; background:#13111b; padding:9px 0;
+  font:600 1.2em/1.2 var(--font-display); border-bottom:1px solid #58414b; outline:none;
+}
+.vault-actions, .vault-tools { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+#voyage .vault-actions button { min-height:56px; text-align:left; padding:9px 10px; border-color:#735261; }
+#voyage .vault-actions button:enabled { color:#ffdda3; border-color:var(--tint); }
+#voyage .vault-actions button:disabled { opacity:.8; color:#c6b4bd; }
+#voyage .vault-actions button:disabled small { color:#ffa892; }
+#voyage .vault-actions span { display:block; font-weight:600; }
+#voyage .vault-paths small { color:#d1bfc6; display:block; font-size:.91em; }
+.vault-tools { grid-area:tools; }
+.vault-tools:empty { display:none; }
+#voyage .vault-tools button { min-height:44px; }
+#voyage .vault-tools button:only-child { grid-column:1/-1; }
+.vault-paths .vault-money { color:#edbc82; }
+
+@media (max-width:760px) and (orientation:portrait) {
+  .vault-layout {
+    grid-template-columns:1fr; grid-template-rows:auto min(68vw,37dvh) minmax(0,1fr) auto;
+    grid-template-areas:'title' 'floor' 'moves' 'tools'; gap:5px;
+  }
+  .vault-title small { font-size:11px; letter-spacing:.03em; }
+  .vault-light { font-size:1em; }
+  .vault-light i { width:4px; }
+  #voyage .vault-actions button { min-height:46px; padding:6px; }
+  .vault-paths .vault-readout { font-size:1.04em; padding:6px 0; }
+  .vault-title { padding-bottom:6px; }
+}
+@media (orientation:landscape) and (max-height:580px) {
+  .vault-layout { grid-template-columns:minmax(0,1fr) minmax(285px,43%); padding:6px 2vw; gap:5px 2vw; }
+  .vault-title { padding:0 0 5px; }
+  .vault-title small { display:none; }
+  .vault-light { display:flex; gap:10px; font-size:1em; }
+  #voyage .vault-actions button { min-height:42px; padding:5px; }
+  .vault-paths .vault-readout { font-size:1.03em; padding:5px 0; }
+  .vault-paths p { margin:.4em 0; }
+}

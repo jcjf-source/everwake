@@ -71,7 +71,7 @@ export function signalOptions(s,m) {
     const waiting=!!pendingHand(s);
     return [
       canGuide(s,m.sea)?option('guide','Take a guide','Bypass one sentry at a local beach · No oath or sentry loot'):
-        option('ferry','Signal the pilots','All sentries cleared · +'+pay+' silver'),
+        option('ferry','Offer passage','All sentries cleared · +'+pay+' silver'),
       option('watch','Staff the next watch',waiting?'A sailor already stands ready':'Next sea fight · +1 crew and +4 guard on turn one',waiting),
     ];
   }

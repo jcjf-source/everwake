@@ -1,4 +1,5 @@
 import { guidePage } from './signals.js';
+import { islandJob } from './islandJobs.js';
 import { shoreHint } from './firstChain.js';
 import { nextSite, onCoast } from '../systems/firstChain.js';
 import { landPath, port } from '../world/seaChart.js';
@@ -7,10 +8,15 @@ import { BANNERS, sworn } from '../data/banners.js';
 import { PARTIES, skillCount } from '../data/launch.js';
 import { OFFICERS, mate, landingRules } from '../data/company.js';
 import { STORIES, oathAt } from '../data/islandStories.js';
+import { islandLine } from '../data/wanderers.js';
 import { moored } from '../systems/fleet.js';
 import { prepareParty } from '../systems/landing.js';
 
-export function islandSight(foe) {
+export function islandSight(foe,place) {
+  if(place) return `<div class="shore-guard">
+    <small>${place.ruin?'Ruin':'Dungeon'}</small><h2>${place.name}</h2>
+    ${foe?`<div class="shore-summary"><button data-guard="${foe.key}" data-step="1">Scout defenders</button></div>`:''}
+  </div>`;
   const {site,d,captain,guard,count,next,prev}=foe;
   const cycle=(target,move)=>`<button data-guard="${target}" data-step="${move}"
     aria-label="${move===1?'Next':'Previous'} defender">${move===1?'›':'‹'}</button>`;
@@ -72,6 +78,7 @@ export function islandPage(game,mission,foe,menu,buttons,open) {
   return `<div class="shore-plans">
     <small>${SEAS[region].name} · ${dock?'At the ship':'Inland'} · ${player.health}/${player.maxHealth} health</small>
     <h3>${portName(s.shore)}</h3>
+    ${islandJob(game)}
     ${shoreHint(game,mission,dock)}
     ${guidePage(game,menu,mission)}
     ${foe?partySheet(s,foe,dock,menu,open):''}
@@ -81,5 +88,5 @@ export function islandPage(game,mission,foe,menu,buttons,open) {
     <div class="fleet-grid">${spots}</div>
     <div class="fleet-grid">${dock ? buttons(menu.filter(o=>['cast','boss','rest'].includes(o.id))) : onCoast(s) && mission[3].done?'':'<button data-walk="dock">Walk back to ship</button>'}
     <button data-close>Explore on foot</button></div>
-    <blockquote>${story?.line??port(w,s.shore).line}</blockquote></div>`;
+    <blockquote>${islandLine(s)??port(w,s.shore).line}</blockquote></div>`;
 }

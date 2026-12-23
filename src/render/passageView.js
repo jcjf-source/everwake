@@ -41,7 +41,7 @@ export function passageView(canvas,{current,quality,motion,vessel,dawn=false}) {
     if(!subject) {focus=null;return;}
     const r=subject.at.r-ship.at.r,q=subject.at.q-ship.at.q;
     const yaw=q || r?Math.atan2(q+r*.5,-r*Math.sqrt(3)/2):focus?.yaw??0;
-    focus={yaw,high:subject.high};
+    focus={yaw,high:subject.high,landfall:subject.landfall};
   }
   const release=dawn ? t=>motion?Math.min(1,Math.max(0,(t-1.1)/9.2)):1 : undefined;
 
@@ -51,7 +51,7 @@ export function passageView(canvas,{current,quality,motion,vessel,dawn=false}) {
     const spray=bowSpray(scene,hull,low,uniforms);
     const surface=water.mesh.material.uniforms;
     const swell=sounding(sampleSwell(uniforms.grain.value.image.data,low),surface);
-    const land=dawn?null:passageLand(scene,glow,current,swell);
+    const land=dawn?null:passageLand(scene,glow,current,swell,uniforms);
     const giant=dawn?null:greatWake(scene,glow,swell,surface.washFront.value);
     const clouds=dawn?null:passageStorm(scene,uniforms);
     const chase=createChase();
@@ -110,7 +110,9 @@ export function passageView(canvas,{current,quality,motion,vessel,dawn=false}) {
     paintedSea(c,w,h,horizon,t,boat.storm,finished);
     if (!finished || boat.storm) stormFront(c,w,h*horizon,t,lightningAt(t,boat.storm?1:.48));
     const k=Math.min(w/34,h/46)*(1+.29*shot);
-    drawEye(c,(x,z,y=0)=>({x:w*.5+(x-2.2*shot)*k,y:h*(horizon+.146)+(z*.283-y)*k}),{chains:ship.chains,finished},false,t);
+    if(shot!==3 || !focus?.landfall) {
+      drawEye(c,(x,z,y=0)=>({x:w*.5+(x-2.2*shot)*k,y:h*(horizon+.146)+(z*.283-y)*k}),{chains:ship.chains,finished},false,t);
+    }
     const pick=!dawn?nearby(c,w,h,t,shot,boat,horizon,focus):null;
     aim=(x,y)=>pick?.(x,y)??paintedAim(boat.point,boat.turn,shot,x,y,focus);
     const width=Math.min(w*.81,h*.69)*(shot===0?.64:shot===3?.51:shot===1?.83:1);

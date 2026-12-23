@@ -15,18 +15,18 @@ function vault(light,rule,grid,names,loot) {
 }
 
 export const VAULTS={
-  pines:vault(10,'Shut both pipes before reaching the lung. A gas cloud burns 2 extra light until its pipe is shut.',[
+  pines:vault(10,'Shut both pipes before reaching the lung. A gas cloud burns 2 extra oil until its pipe is shut.',[
     '1a--V',
     '-x-y.',
     'S--b-',
     '.2--.',
   ],{a:'Bone pipe',b:'Brass pipe',x:'Bone gas',y:'Brass gas'},['Sawyer’s tin','Bird’s nest']),
-  log:vault(14,'Carry both children to the lift, one at a time. The saw cuts are too narrow with a passenger.',[
+  log:vault(14,'Carry both nameboards to the lift, one at a time. A board will not fit through a saw cut.',[
     '.1a-.',
     '-x--2',
     'S-cxV',
     '.--b-',
-  ],{a:'Pip',b:'Nim',c:'Cage lift',x:'Saw cut'},['School purse','Nursery boat']),
+  ],{a:'Bow board',b:'Stern board',c:'Cage lift',x:'Saw cut'},['Rigging chest','Pilot’s ring']),
   rink:vault(13,'Follow the three reflections in order. Each hex of ice breaks when you leave it.',[
     '1-b--',
     '-a.-V',

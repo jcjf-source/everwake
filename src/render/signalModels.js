@@ -37,20 +37,25 @@ export function signalModel(shape,sea,fine=false) {
     p.beam([0,.14,-.41],[0,1.55,-.41],.044,tar,.024);
     p.beam([0,1.08,-.41],[0,.28,.58],.014,oak);
     pennant(0,1.13,-.41,1);
-    p.oval([0,.46,.25],[.14,.23,.14],cloth);
-    p.oval([0,.71,.25],[.111,.12,.107],tar);
-    p.beam([0,.52,.25],[-.24,.79,.26],.048,cloth);
+    // A hooded wanderer holds up a cold lantern below the mast flare.
+    p.beam([0,.27,.23],[0,.65,.25],.212,cloth,.096,9);
+    p.oval([0,.722,.25],[.134,.161,.14],cloth);
+    p.oval([0,.71,.345],[.103,.124,.062],tar);
+    p.beam([0,.52,.25],[-.28,.81,.26],.068,cloth,.048);
+    p.beam([-.28,.82,.26],[-.28,.73,.26],.012,oak);
+    p.beam([-.28,.57,.26],[-.28,.72,.26],.077,0x192633,.093,5);
+    for(const y of [.56,.72]) p.beam([-.28,y,.26],[-.28,y+.022,.26],.094,gold,.079);
     if(fine) {
       for(const side of [-1,1]) {
         p.tube([[side*.03,.26,-.79,.026],[side*.26,.22,-.5,.024],[side*.335,.2,.13,.023],
           [side*.195,.27,.61,.026],[side*.018,.316,.794,.033]],gold);
         p.beam([side*.27,.26,.21],[0,1.04,-.41],.009,oak);
       }
-      p.oval([0,.72,.27],[.134,.052,.139],0x894935);
+      p.spike([0,.79,.215],[0,.89,.128],.11,cloth);
       p.beam([0,.53,.26],[.18,.36,.26],.049,cloth);
-      p.oval([-.24,.79,.26],[.052,.053,.051],oak);
+      p.oval([-.28,.81,.26],[.052,.053,.051],oak);
       p.oval([0,.633,.25],[.117,.034,.134],0xfec455);
-      p.oval([0,.69,.345],[.073,.07,.04],oak);
+      p.oval([0,.668,.385],[.057,.04,.026],0x603c37);
     }
   } else if(shape==='stores') {
     for(const x of [-.47,-.23,0,.23,.47]) p.beam([x,.04,-.56],[x,.04,.56],.13,wood,.13,8);
@@ -87,7 +92,11 @@ export function signalModel(shape,sea,fine=false) {
       p.beam([side*.64,.47,.48],[side*.64,.47,.491],.076,tar);
     }
   }
-  lamp(...lampPoint[shape]);
+  if(shape==='skiff') {
+    p.oval(lampPoint[shape],[.11,.1,.11],wick);
+    p.spike([0,1.39,-.41],[.09,1.72,-.48],.118,hot);
+    p.spike([0,1.39,-.41],[-.14,1.6,-.46],.08,wick);
+  } else lamp(...lampPoint[shape]);
   const geometry=finish();
   if(fine) {
     const size=shape==='gate'?81:112;

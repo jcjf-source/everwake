@@ -3,6 +3,8 @@ import { drawWater } from './oceanMarks.js';
 import { oceanWeather } from './oceanWeather.js';
 import { lensAngle, relativeMiles, ROSE_RANGE } from './steering.js';
 import { monsterArt, shipArt } from './voyageArt.js';
+import { regionOf } from '../data/archipelago.js';
+import { paintLandfall } from './paintedLandfall.js';
 
 function ember(c,x,y,r) {
   const flare=c.createRadialGradient(x,y,0,x,y,r);
@@ -34,15 +36,16 @@ export function distress(c,from,to,time,scale=1) {
 // The painted lens uses the inverse of paintedAim. Hits on the cutter
 // or monster take priority over the open water behind their silhouettes.
 export function paintedOcean(current) {
-  let here,field,hunters;
+  let here,field,hunters,coasts;
   return function draw(c,w,h,time,shot,boat,horizon,focus) {
     const game=current(),s=game.ship;
     if(here!==s.at) {
       here=s.at;
       field=oceanWeather(game);
       hunters=inSight(game.world,s);
+      coasts=game.world.islands.filter(p=>game.world.chart.inland?.[p.id] &&
+        (game.memory.isKnown(p.landing.water)||game.memory.isKnown(p.centre)));
     }
-    if(!field) return;
     const angle=lensAngle(boat.turn,shot,focus);
     const sin=Math.sin(angle),cos=Math.cos(angle);
     const xy=at=>{
@@ -52,12 +55,26 @@ export function paintedOcean(current) {
       return {x:w*(1+u)*.5,y:Math.max(horizon*h+3,h*(1-v)*.5),z};
     };
     const shown=(p,m)=>p.x>=-m && p.x<=w+m && p.z>=-2 && p.z<=18;
-    c.save();
-    c.beginPath();c.rect(0,h*horizon,w,h*(1-horizon));c.clip();
-    drawWater(c,xy,{...field,shadow:null},s,w/35,time,shown);
-    c.restore();
+    if(field) {
+      c.save();
+      c.beginPath();c.rect(0,h*horizon,w,h*(1-horizon));c.clip();
+      drawWater(c,xy,{...field,shadow:null},s,w/35,time,shown);
+      c.restore();
+    }
     const hits=[];
     const size=Math.min(w,h);
+    const land=[];
+    for(const p of coasts) {
+      const {x,z}=xy(p.centre);
+      if(z<1 || z>25 || x<-w*.32 || x>w*1.32) continue;
+      land.push({p,x,z});
+    }
+    for(const {p,x,z} of land.sort((a,b)=>b.z-a.z)) {
+      const span=Math.min(w*.62,h*.447)*Math.min(1,6/(z+1));
+      const y=h*horizon+span*.19;
+      paintLandfall(c,x,y,span,regionOf(p.id),game.world.chart.inland[p.id].ruin,s,true);
+      hits.unshift({x,y:y-span*.32,r:span*.54,at:p.centre});
+    }
     const paint=(point,kind,span,at)=>{
       if(!shown(point,55) || point.z<1) return;
       const scale=span*size/(point.z+5);
@@ -66,9 +83,9 @@ export function paintedOcean(current) {
       if(kind==='cutter') shipArt(c,time,'corsair');
       else monsterArt(c,time,kind);
       c.restore();
-      if(at) hits.push({x:point.x,y:point.y-scale*.21,r:Math.max(20,scale*.45),at});
+      if(at) hits.unshift({x:point.x,y:point.y-scale*.21,r:Math.max(20,scale*.45),at});
     };
-    if(field.shadow) paint(xy(field.shadow.at),'leviathan',3.9);
+    if(field?.shadow) paint(xy(field.shadow.at),'leviathan',3.9);
     for(const m of hunters) {
       const a=xy(m.at),b=xy(m.cutter.at);
       paint(a,m.kind,1.67,m.at);

@@ -6,7 +6,7 @@ export const KEEPER_NOTES={
   moss:['The adze','Tamsin splits a rib of the living boat. Six tally marks inside. The last one is still bleeding.'],
   tide:['The market','The stalls drain dry. A keeper has scratched a message into the planks from below. “Let the lamps go out.”'],
   steps:['The stair','The pilgrim who came back left a lamp on the last step. The flame strains down through the wick.'],
-  bell:['The toll','The last knots are warm. The keeper unties one. Far out under the water a light goes dark.'],
+  bell:['The toll','The last knots are warm. One works loose. Far out under the water a light goes dark.'],
   crown:['The empty chairs','You lift the lantern. Six wet handprints bloom on the backs of the chairs. The thing beneath the table begins to pull.'],
 };
 

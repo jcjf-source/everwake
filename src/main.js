@@ -2582,7 +2582,7 @@ async function boot() {
     if (atSea()) { helm.tap(h); return; }
     if (canSail() && game.ship) {
       const step=reachAccess().shore?.tap(game,h);
-      if (step?.open) { showFleet(); return; }
+      if (step?.open) { showFleet(step.page); return; }
       if (step?.path) { walkToShore(step.path); return; }
     }
     if (game.interior) { handleInsideTap(h); return; }
@@ -2671,7 +2671,7 @@ async function boot() {
           index-=dock.length;
           const sites=shoreActions();
           if (index<sites.length) {
-            if (sites[index].id==='site.0') { showFleet(); return; }
+            if (sites[index].page || sites[index].id==='site.0') { showFleet(sites[index].page); return; }
             if (act({type:'fleet',id:sites[index].id}).ok) readoutText=game.ship.note;
             refresh();
             return;
@@ -4158,7 +4158,7 @@ async function boot() {
       // While the title covered the map, refresh deferred any pending
       // battle and spoils dialogs. A preview skips the usual Continue.
       if (game.battle || sceneWaits()) refresh();
-      else if (game.ship?.battle?.bells) showFleet();
+      else if (game.ship?.battle?.bells || game.ship?.below) showFleet();
     } : undefined);
     // Keep the optional model off the critical path. Let the wake screen and
     // map present first, then prepare for a return without moving the controls.

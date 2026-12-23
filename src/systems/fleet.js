@@ -23,6 +23,7 @@ import { lastWatch } from './lastWatch.js';
 import { startBattle } from './battleFlow.js';
 import { companyOrders, crewCommand, partyOrders } from './company.js';
 import { OFFICERS, officerAt, recruited } from '../data/company.js';
+import { islandLine } from '../data/wanderers.js';
 import { diveOrders, diveAction } from './diving.js';
 import { STORIES, oathAt } from '../data/islandStories.js';
 import { BANNERS, sworn } from '../data/banners.js';
@@ -369,9 +370,9 @@ function finishSite(game,t) {
     const pay=12+sea*5+(promised?25+sea*5:0);
     s.bank+=pay;
     refuel(game);
-    const officer=OFFICERS[officerAt(s.shore)];
-    s.note=portName(s.shore)+' secured. +'+pay+' silver and cargo banked. New repair dock and crew drill.'
-      +(officer?' '+officer.name+' joins the crew.':'');
+    const key=officerAt(s.shore);
+    s.note=portName(s.shore)+' secured. +'+pay+' silver and cargo banked. Your crew can repair here. +1 drill.'
+      +(key && !s.recruits?.includes(key)?' '+OFFICERS[key].name+' comes aboard with an unlit lantern. See Log.':'');
     if(s.bells && !s.season && s.sites.filter(id=>id.endsWith('.3')).length===1)
       s.note+=' Tune a hull card for free at the dock.';
     if (promised) {
@@ -457,7 +458,7 @@ export function fleetApply(game,a) {
     const place=shipHere(w,s);
     relocate(game,place.id);
     if (cleared(s,place.id)) refuel(game);
-    else s.note=STORIES[place.id].line+' Open Island to choose a site.';
+    else s.note=islandLine(s)+' Open Island to choose a site.';
   } else if (id==='rest') refuel(game);
   else if (id==='tow') rescue(game,'The pilots answered.');
   else if (id==='recover') {

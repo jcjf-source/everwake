@@ -4,7 +4,7 @@
  * to sail the continuous routes used by the map, one mile at a time.
  * --skirt picks the forecast bypass where one is available.
  * --ocean sails from the first guardian to the Widow’s Knot playtest.
- * --islands sails to Netwalk. --quests follows all six regional stories,
+ * --islands sails to The Broken Span. --quests follows all six regional stories,
  * choosing the other outcomes when combined with --next-tide.
  * --tune=1 or --tune=2 upgrades that hull card after securing a dock.
  * --roles=1,2,3 picks a role in each tier. --veteran uses second posts.
@@ -329,7 +329,7 @@ function helpIsland(id) {
   if(!quests || !q) return;
   const record=progressAt(s,q);
   const here=w.chart.inland[id];
-  if(here.town) {
+  if(here.ruin) {
     if(!record.choice) {
       walk(here.at);
       command(s.season%2?'quest.land':'quest.sea');
@@ -588,7 +588,7 @@ function campaign() {
     secure('gulls');
     if(!sail(mooring(w,'tide')) || !can('land')) throw Error('Could not reach Lowtide.');
     checkpoint();
-    sample('netwalk');
+    sample('span');
     process.send?.(serializeGame(game));
     return;
   }
@@ -670,7 +670,7 @@ try {
     if (s.shore!=='harbour') command('tow');
     command('season');
     if(s.signals) throw Error('Lights must reset next tide');
-    if(s.isles) throw Error('Settlements must reset next tide');
+    if(s.isles) throw Error('Island stories must reset next tide');
     checkpoint();
     console.log('Resuming with the same ship in tide',s.season+1);
     campaign();

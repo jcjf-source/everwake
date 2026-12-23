@@ -41,12 +41,13 @@ export function createChase() {
     const narrow=ease(limit((1.24-aspect)/.79,0,1));
     const watching=shot===3 && focus;
     const high=watching && focus.high;
-    const far=(horizon?153-50*narrow:watching?132:astern?112:88)*size;
+    const landfall=watching && focus.landfall;
+    const far=(horizon?153-50*narrow:landfall?155+40*narrow:watching?132:astern?112:88)*size;
     const tall=(horizon?33+4*narrow:watching?(high?118:64):astern?39:15)*size;
     const left=Math.min(-.56,Math.atan2(-1300-x,2370+z+far));
     const right=Math.atan2(1180-x,1500+z+far);
     const yaw=horizon?(left+right)*.5:watching?focus.yaw:astern?Math.PI*.5-turn+.265:-turn;
-    const aim=horizon?.037:watching?(high?-.5:-.24):astern?-.147:.123;
+    const aim=horizon?.037:landfall?-.09:watching?(high?-.5:-.24):astern?-.147:.123;
     if(first) {
       angle=yaw;
       distance=far;

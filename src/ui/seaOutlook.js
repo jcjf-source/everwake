@@ -90,6 +90,13 @@ export function watchPoint(w,s,course,done,watch=seaWatch(w,s)) {
     return {at:hit.at,name:'Lightning'};
   }
   const track=course?.destination?.track;
+  // Look inland on the final approach. Imminent damage and a deliberate
+  // chase still take priority over the silhouette of the port.
+  if(!track && w.chart.inland) {
+    const p=w.islands.find(i=>w.chart.inland[i.id] && hexDistance(i.landing.water,s.at)<=10 &&
+      (course?hexDistance(i.landing.water,course.destination)===0:hexDistance(i.landing.water,s.at)<=4));
+    if(p) return {at:p.centre,name:w.chart.inland[p.id].name,landfall:true};
+  }
   const chase=track?inSight(w,s).find(m=>m.id===track):watch.chase?.target;
   if(chase) {
     const {at,cutter}=chase;

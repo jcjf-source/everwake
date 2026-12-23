@@ -13,13 +13,16 @@ export function beachCamera(cam,game,{width:w,height:h},tilted,fit=true) {
   const sites=world.chart?.sites[s?.shore];
   if(!sites || !hexEquals(player.position,port(world,s.shore).landing.land)) return cam;
   const heightAt=tilted && makeHeightAt(world.has,world.tileAt,game.memory,0);
+  const inland=world.chart.inland?.[s.shore];
+  const focus=[{at:s.at,index:4},{at:player.position,index:5},...sites];
+  if(inland) focus.push({at:inland.at,index:6});
   const angle=tilted?cam.angle??0:0;
   const ca=Math.cos(angle),sa=Math.sin(angle);
   const boxOf=c=>{
     const v=tilted?createTiltView(c,w,h,heightAt):cameraToView(c,w,h);
-    const points=[{at:s.at,index:4},{at:player.position,index:5},...sites].map(({at,index})=>{
+    const points=focus.map(({at,index})=>{
       const {x,y}=hexToScreen(v,at);
-      const rise=tilted?[.85,1.48,1.48,flagship(s.shore)?4.5:3.1,1.55,1.7][index]:.6;
+      const rise=tilted?[.85,1.48,1.48,flagship(s.shore)?4.5:3.1,1.55,1.7,2.9][index]:.6;
       return {x,y,top:y-v.size*rise};
     });
     return {left:Math.min(...points.map(p=>p.x)),right:Math.max(...points.map(p=>p.x)),

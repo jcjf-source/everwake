@@ -125,6 +125,7 @@ export function createPassage(options) {
     const {chase,wash}=watch;
     const subject=watchPoint(g.world,s,course,course?course.path.length-left:0,watch);
     shots[3].hidden=!subject;
+    shots[3].textContent=subject?.landfall?'Coast':'Watch';
     if(subject) shots[3].title=shots[3].ariaLabel='Watch '+subject.name;
     view?.focus(subject);
     if(!subject && angle===3) point(0);

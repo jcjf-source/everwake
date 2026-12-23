@@ -5,9 +5,11 @@ import { createBeachCamera } from '../render/beachCamera.js';
 import { hexEquals, hexToPixel } from '../world/hex.js';
 import { BASE_HEX_SIZE as B } from '../render/camera.js';
 import { project } from '../render/tiltView.js';
-import { port, landPath } from '../world/seaChart.js';
+import { port, landPath, near } from '../world/seaChart.js';
 import { nextSite, onCoast } from '../systems/firstChain.js';
 import { siteOrders } from '../systems/fleet.js';
+import { islandTask } from '../systems/islandJourneys.js';
+import { earned } from '../data/islandQuests.js';
 import { flagship, portName } from '../data/archipelago.js';
 import { partyOf } from '../data/launch.js';
 import { landingRank, mate, OFFICERS } from '../data/company.js';
@@ -30,6 +32,8 @@ const icon=[
   'M-5 6L-3 -3L3 -3L5 6Z M-6 6L6 6 M-4 -3L-4 -6L4 -6L4 -3Z M0 2L0 6',
   'M-8 3L8 3L4 7L-5 7Z M-2 -9L-2 1L6 1Z M-4 -6L-7 0L-4 0Z',
   'M-5 0L-1 4L6 -4',
+  'M-8 6H8M-6 5V-6L-3 -5V-2L0 -3V5M3 5V1L6 -1V5M3 -6L6 -5',
+  'M-8 6L-6 -4L0 -8L6 -4L8 6H3V0L0 -2L-3 0V6Z',
 ];
 const glyphs=[];
 export function islandStatus(s) {
@@ -74,6 +78,8 @@ export function shoreTags(view,game,screen,height,avoid=[]) {
     tags.push({at,index,ink,alpha,number,scale,base:x,roof,x:place[0],y:place[1]});
   }
   if (view.size<20) mark(s.at,4,'#ffebbc');
+  const place=game.world.chart.inland?.[s.shore];
+  if(place) mark(place.at,place.ruin?6:7,'#88f5ed',1,'',height?.(place)??0);
   for (const site of game.world.chart.sites[s.shore]??[]) {
     const lift=height?.(site)??0;
     if (s.sites.includes(site.id)) mark(site.at,5,'#9cebd2',.78,'',lift);
@@ -83,6 +89,31 @@ export function shoreTags(view,game,screen,height,avoid=[]) {
     }
   }
   return tags;
+}
+
+// These are charted trails. Show their bends even where the party has
+// not scouted the ground. Project the same hexes in both walking views.
+function trails(ctx,view,screen,place) {
+  ctx.save();
+  ctx.lineCap=ctx.lineJoin='round';
+  for(const [i,path] of place.roads.entries()) {
+    ctx.beginPath();
+    for(const [j,h] of path.entries()) {
+      const {x,y}=screen(view,h);
+      if(j) ctx.lineTo(x,y);
+      else ctx.moveTo(x,y);
+    }
+    const scale=Math.max(.8,Math.min(1.5,view.size/22));
+    ctx.setLineDash([]);
+    ctx.strokeStyle='#200e1c8c';
+    ctx.lineWidth=(i?3:5)*scale;
+    ctx.stroke();
+    ctx.setLineDash([scale,4*scale]);
+    ctx.lineWidth=(i?1.5:2.8)*scale;
+    ctx.strokeStyle=i?'#f7da98b8':'#a5ffef';
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function paintTag(ctx,{x,y,base,roof,index,scale,ink,number,alpha}) {
@@ -131,6 +162,8 @@ export function createShoreMap() {
       panels??=[...document.querySelectorAll('.hud-info,.hud-zoom,.hud-bottom,.hud-pack,#heal-actions,#trail,#seed-button')];
       const avoid=panels.map(el=>el.getBoundingClientRect()).filter(r=>r.width && r.height);
       tags=shoreTags(view,game,screen,gl?posts.height:null,avoid);
+      const place=game.world.chart.inland?.[shore];
+      if(place) trails(ctx,view,screen,place);
       for(const tag of tags) paintTag(ctx,tag);
     },
     pick({x,y},id) {
@@ -146,18 +179,27 @@ export function createShoreMap() {
 }
 
 export function actions(game) {
-  return siteOrders(game).filter(t=>t.nearby && !t.done && !t.needs).map(t=>({
+  const actions=siteOrders(game).filter(t=>t.nearby && !t.done && !t.needs).map(t=>({
     id:'site.'+t.index, kind:'shore', text:t.index?'Fight':'Search', where:t.name,
     label:t.name+' · '+t.hint,
   }));
+  const t=islandTask(game);
+  if(t?.nearby && (!t.ruin || !earned(game.ship,t.q))) {
+    const text=t.stop?.action??(t.ruin?'Visit':'Explore');
+    actions.unshift({id:'inland',kind:'shore',page:'island',text,where:t.name,label:text+' · '+t.name});
+  }
+  return actions;
 }
 
 export function tap(game,h) {
   if (!h || !game.ship.shore || game.ship.shore==='harbour') return null;
   const site=siteOrders(game).find(t=>hexEquals(h,t.at));
   const ship=hexEquals(h,game.ship.at);
-  if (!site && !ship) return null;
+  const t=islandTask(game);
+  const inland=t && hexEquals(h,t.place.at);
+  if (!site && !ship && !inland && !(t?.stop && hexEquals(h,t.at))) return null;
   const at=ship?port(game.world,game.ship.shore).landing.land:h;
+  if(inland && near(h,game.player.position) || t?.nearby && hexEquals(at,t.at)) return {open:true,page:'island'};
   if (site?.nearby || (ship && hexEquals(at,game.player.position))) return {open:true};
   const path=landPath(game,at);
   return path?.length>1 ? {path:path.slice(1)} : null;

@@ -1,4 +1,4 @@
-/** A descent is saved as footsteps. Costs, gates, passengers and treasure
+/** A descent is saved as footsteps. Costs, gates, burdens and treasure
  * are derived from those footsteps for both the preview and the next turn. */
 import { VAULTS } from '../data/islandVaults.js';
 
@@ -11,7 +11,7 @@ export function vaultGoal(v) {
   const {found,carrying,heat,rust,bowls}=v;
   switch(v.id) {
     case 'pines': return `${found.length}/2 pipes shut`;
-    case 'log': return `${found.length}/2 rescued`+(carrying?' · Carrying '+(carrying==='a'?'Pip':'Nim'):'');
+    case 'log': return `${found.length}/2 boards lifted`+(carrying?' · Carrying '+(carrying==='a'?'bow':'stern'):'');
     case 'rink': return `${found.length}/3 reflections`;
     case 'anvil': return (found==='q'?'Quenched':found?'Hot casting':'No casting')+` · Heat ${heat}/4`;
     case 'copper': return `${found.length}/2 seeds · ${rust?'Rust':'Leaf'} open`;
@@ -40,8 +40,8 @@ function enter(v,room) {
         next.found+=v.carrying;
         next.carrying='';
       }
-      if(m==='x' && v.carrying) why='Leave the child at the lift first';
-      if(exit && v.found.length<2) why='Rescue both children';
+      if(m==='x' && v.carrying) why='Leave the board at the lift first';
+      if(exit && v.found.length<2) why='Lift both nameboards';
       break;
     case 'rink':
       if(!fresh) why='Broken ice';
@@ -79,7 +79,7 @@ function enter(v,room) {
   }
   if(m==='1' || m==='2') next.loot|=Number(m);
   next.light-=cost;
-  if(!why && next.light<0) why='Not enough light';
+  if(!why && next.light<0) why='Not enough oil';
   return {room,cost,why,next:why?null:next};
 }
 

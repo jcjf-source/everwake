@@ -11,6 +11,9 @@ import { createSea, HORIZON, buoyancy } from './voyageSea.js';
 import { shipArt, monsterArt, wash, cliffs, wreckArt, signalArt, smoke } from './voyageArt.js';
 import { drawSkiff } from './skiffStage.js';
 import { drawVisitor } from './navalStage.js';
+import { paintLandfall } from './paintedLandfall.js';
+import { nellAboard } from '../data/wanderers.js';
+import { shoreKey } from './islandModels.js';
 import { paintPortrait } from './shoreSight.js';
 import { LANES, lanes, maxHull } from '../systems/naval.js';
 import { intentOf, submerged } from '../systems/navalIntents.js';
@@ -262,6 +265,14 @@ export function voyageView(water, art, s, world) {
         c.scale(size,size);
         signalArt(c,t,sight.signal);
         c.restore();
+      }
+    } else if (sight?.place) {
+      const px=w*.5,py=h*.782;
+      const width=Math.min(w*.85,h*1.14);
+      const {sea:region,place:{ruin}}=sight;
+      if (!sea || !drawVisitor(c,px,py,width,h*.569,
+        {portrait:shoreKey(region,ruin,nellAboard(s)),t,flash,bearing:.82})) {
+        paintLandfall(c,px,py,Math.min(width,h*.71),region,ruin,s);
       }
     } else if (sight?.portrait) {
       const px=w*.5,py=h*.737;
