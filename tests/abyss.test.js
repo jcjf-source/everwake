@@ -25,7 +25,7 @@ test('all three pillar footprints and the whirlpool stay inside the sealed sea',
 
 test('the uncharted sea reads no terrain and the six chains can be restored, broken and reset',()=>{
   const scene=new T.Scene();
-  const U=Object.fromEntries(['uTideWind','uTide','uWaterTime','uPx','uStorm'].map(k=>[k,{value:0}]));
+  const U=Object.fromEntries(['uTideWaves','uTideFoam','uTide','uWaterTime','uPx','uStorm'].map(k=>[k,{value:0}]));
   const show=createGlAbyss(scene,U);
   const view={cam:{x:0,y:0},size:26};
   const frame={boat:{chains:0},view,width:760,height:500,tileAt:()=>assert.fail('read uncharted terrain')};
@@ -51,5 +51,6 @@ test('the uncharted sea reads no terrain and the six chains can be restored, bro
     obj.material?.dispose();
     if (obj.isInstancedMesh) obj.dispose();
   });
-  U.uTideWind.value.dispose();
+  U.uTideWaves.value.dispose();
+  U.uTideFoam.value.dispose();
 });

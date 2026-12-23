@@ -12,14 +12,18 @@ const waves=[
   [-.34,.940,81,.91,0,1.37,'detail'],
   [-.37,.929,62,1.6,0,1.2,'detail'],
   [.46,.888,44,5.3,0,.74,'detail'],
+  // Short seas around the ship, too fine for the mesh further out.
+  [-.21,.978,29,2.2,0,.52,'near'],
+  [.62,.785,20,.4,0,.31,'near'],
 ];
 const scalar=n=>Number.isInteger(n)?n+'.':String(n);
+// (The ship is always within reach of the short seas, so the hull takes them whole.)
 const warpCross=i=>i>=4 && i<8;
 
 export const windWaves=waves.map(([dx,dz,len,phase,base,change,field],i)=>{
   const amp=scalar(base)+(change?(change>0?'+':'')+scalar(change)+'*'+field:'');
   const point=warpCross(i)?'crossSea':'at';
-  return (i===6?'#if WATER_QUALITY > 0\nfloat detail=1.-smoothstep(900.,2550.,distanceOut);\n':'')
+  return (i===6?'#if WATER_QUALITY > 0\nfloat detail=1.-smoothstep(900.,2550.,distanceOut);\nfloat near=1.-smoothstep(170.,460.,distance(p,cameraPosition.xz));\n':'')
     +`wave(${point},vec2(${dx},${dz}),${scalar(len)},${amp},${phase},offset,gradient,pressure);`;
 }).join('\n')+'\n#endif';
 
@@ -61,7 +65,7 @@ export function sampleSwell(bytes,low=false) {
   // on open water, outside the vortex and the coast's rebound.
   function height(x,z,t,detail=1) {
     let a=x,b=z;
-    for(let i=0;i<4;i++) {
+    for(let i=0;i<7;i++) {
       displace(a,b,t,detail,at);
       a+=x-at.x;
       b+=z-at.z;

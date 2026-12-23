@@ -1,6 +1,6 @@
 /** A low camera on the water. Metres in the horizontal plane, +z towards us. */
 import * as T from '../vendor/three.module.min.js';
-import { windTexture } from './reachWater.js';
+import { waveTile, foamTile, seaWaves } from './seaDetail.js';
 import { eclipseSky, stormGrain } from './reachSky.js';
 import { createRng } from '../core/rng.js';
 
@@ -45,7 +45,7 @@ const common = `
 uniform float time, storm, aspect, strength, shadow, travel, shallows;
 uniform vec3 haze, upperSky, keyLight, crestColour;
 uniform vec4 keel;
-uniform sampler2D wind;
+uniform sampler2D waves, foamLace;
 varying vec2 uvSea;
 const float horizon = ${HORIZON};
 const float eye = ${height.toFixed(1)};
@@ -123,24 +123,38 @@ void main(){
   uvSea = vec2(uv.x,horizon + (eye-y)/depth);
   gl_Position = vec4(uv.x*2.-1.,1.-uvSea.y*2.,1.-16./depth,1.);
 }`;
-const fragment = water + `
+const fragment = water + seaWaves + `
 uniform vec4 towers[3];
 uniform vec3 throat;
 void main(){
   vec2 p = point.xz+vec2(travel,0.);
-  vec4 a = texture2D(wind,(p-vec2(.7,2.1)*time)/48.);
-  vec4 b = texture2D(wind,(p.yx-vec2(1.1,-.27)*time)/17.);
-  vec4 c = texture2D(wind,(p-vec2(-.35,.85)*time)/8.);
-  vec2 chop = (a.rg-.5)*.46+(b.gr-.5)*.29+(c.rg-.5)*.19;
-  vec3 N = normalize(vec3(-slope.x,1.,-slope.y)+vec3(chop.x,0.,chop.y));
+  // Wind waves from two boat lengths down to ripples, all travelling down the wind towards us.
+  vec4 wa = seaWaves(waves,p,.29,47.,3.6,.150,time);
+  vec4 wb = seaWaves(waves,p,-.55,13.,2.0,.145,time);
+  vec4 wc = seaWavesNear(waves,p,.83,3.7,1.1,.120,time,-point.z,64.);
+  vec4 lace = texture2D(foamLace,(p+.8*wa.xy-vec2(.3,.8)*time)/6.1);
+  if(point.z>-52.) {
+    vec4 threads = texture2D(foamLace,(p.yx+.5*wb.yx-vec2(.6,.2)*time)/1.9);
+    vec2 torn = mix(threads.rg,lace.rg*(.45+1.1*threads.rg),.55+.3*smoothstep(12.,60.,-point.z));
+    lace.rg = mix(torn,lace.rg,smoothstep(30.,52.,-point.z));
+  }
+  // Heights and broad patches, as 0 … 1, for what is stirred by them below.
+  vec4 a = vec4(.5,.5,.5+.42*wa.z,.5+.42*wb.z);
+  vec4 b = vec4(.5,.5,lace.b,.5+.42*wc.z);
+  vec4 c = vec4(.5,.5,lace.g,lace.r);
+  float gusts = strength*(.70+.45*lace.b);
+  vec2 chop = (wa.xy+wb.xy+wc.xy)*gusts;
+  float variance = .0040+(wa.w+wb.w+wc.w)*gusts*gusts;
+  vec3 N = normalize(vec3(-slope.x-chop.x,1.,-slope.y-chop.y));
   vec3 V = normalize(vec3(0.,eye,0.)-point);
   vec3 L = sunward();
   vec3 K = lee();
   float facing = clamp(dot(N,V),0.,1.);
-  float fresnel = .034+.966*pow(1.-facing,4.);
-  float sun = max(0.,dot(N,normalize(V+L)));
-  float bolt = max(0.,dot(N,normalize(V+K)));
+  float fresnel = min(1.,1.1*seaFresnel(facing,sqrt(variance))+.012);
+  float sun = seaGlint(N,normalize(V+L),variance+.0022);
+  float bolt = seaGlint(N,normalize(V+K),variance+.0022);
   vec3 ray = reflect(-V,N);
+  ray.y = abs(ray.y)+.01;
   float light = max(0.,dot(ray,L));
   vec3 vapour = mist(uvSea.x-.5);
   vec3 sky = mix(vapour,upperSky*(1.-.47*storm),smoothstep(.0,.55,abs(ray.y)));
@@ -157,11 +171,20 @@ void main(){
   // A long shape crosses under the specular layer as the deep wakes.
   vec2 body = vec2(uvSea.x-.5-.34*sin(time*.33), uvSea.y-.63+.052*sin(p.x*.48-time));
   sea *= 1.-shadow*.92*(1.-smoothstep(.66,1.,length(body*vec2(2.1,10.))));
-  vec3 colour = mix(sea,sky,.09+.78*fresnel);
-  colour += mix(keyLight,vec3(1.21,.83,.41),released)*(.207*pow(sun,32.)+.76*pow(sun,178.)+2.1*pow(sun,820.))*(1.-storm*.65);
-  colour += silver*(.185*pow(bolt,46.)+.52*pow(bolt,210.)+1.7*pow(bolt,800.));
-  float froth = peak+.29*(a.b-.5)+.15*(b.a-.5)+.17*(c.b-.5);
-  float foam = smoothstep(.32,.55,froth)*smoothstep(.29,.72,b.b+.25*c.a);
+  // Lit in linear light. The slopes turned to the sun or the storm take in more of it.
+  float lit=dot(N.xz,normalize(L.xz)), chill=dot(N.xz,normalize(K.xz));
+  sea *= sea*.82;
+  sea *= max(.15,1.+1.2*lit+.6*chill);
+  float thin = clamp(.42+.24*point.y+.2*wb.z,0.,1.4);
+  sea += (crestColour*crestColour*.9+vec3(.010,.004,.004))*thin*thin*smoothstep(-.1,.45,peak)*(.4+.6*exp(-3.1*abs(uvSea.x-.197)*aspect));
+  vec3 colour = mix(sea,sky*sky,fresnel);
+  float edgeOn = .25+pow(1.-facing,3.);
+  vec3 warmLight = mix(keyLight*keyLight,vec3(1.35,.70,.18),released);
+  colour += warmLight*sun*.021*edgeOn*(1.-storm*.65);
+  colour += silver*silver*bolt*.021*edgeOn;
+  // Crests that break: a sheet of fresh foam, then lace on the wave's back.
+  float breaking = peak+.10*wa.z+.07*wb.z+.12*(lace.b-.5);
+  float foam = max(.86*smoothstep(.36,.80,breaking),.56*smoothstep(.10,.55,breaking+.22*(lace.b-.5))*(.25+.75*lace.b))*min(1.,strength*1.2);
   // Bow wave opens into two diverging arms. The churn between them
   // decays more slowly and breaks up under the wind.
   vec2 aft = (keel.xy-uvSea)*vec2(aspect,1.)/keel.z;
@@ -187,7 +210,14 @@ void main(){
     float froth=(sheet+.61*eddy*curl*r)*smoothstep(.17,.85,a.b*.46+b.b*.51+c.b*.37);
     foam=max(foam,froth);
   }
-  colour = mix(colour,vec3(.82,.80,.88)-storm*.12,foam);
+  float cover = clamp(foam,0.,1.);
+  vec3 white = vec3(.22,.20,.27)+warmLight*.55*clamp(.42+1.4*lit,0.,1.)*exp(-1.6*abs(uvSea.x-.197)*aspect)
+    +vec3(.15,.22,.36)*clamp(.42+1.4*chill,0.,1.)*(.6+.6*flash);
+  white *= (.75+.5*lace.g)*(1.-storm*.2);
+  colour = mix(colour,colour*.7+white*.10,.45*smoothstep(.3,1.,cover));
+  colour = mix(colour,white,.92*seaFoam(lace,cover));
+  colour = min(colour,.55)+.45*(1.-exp(-max(colour-.55,0.)/.45));
+  colour = sqrt(max(colour,0.));
   colour = mix(colour,vapour,1.-exp(-.0038*max(0.,-point.z-12.)));
   // Wind separates the pillars' long reflections into broken strokes.
   // Warp towards their leaning crowns as the reflected ray looks up.
@@ -216,9 +246,9 @@ export function createSea(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, context: gl });
   const scene = new T.Scene();
   const camera = new T.Camera();
-  const wind = windTexture();
+  const waves = waveTile(1), foamLace = foamTile(1);
   const grain = stormGrain(createRng(802).next);
-  const uniforms = { grain: { value: grain }, wind: { value: wind }, keel: { value: new T.Vector4() } };
+  const uniforms = { grain: { value: grain }, waves: { value: waves }, foamLace: { value: foamLace }, keel: { value: new T.Vector4() } };
   uniforms.towers = { value: Array.from({length:3},()=>new T.Vector4(0,0,.001,0)) };
   uniforms.throat = { value: new T.Vector3(.01,0,0) };
   uniforms.beast = { value: new T.Vector4(0,0,0,0) };
@@ -266,7 +296,8 @@ export function createSea(canvas) {
     },
     dispose() {
       grain.dispose();
-      wind.dispose();
+      waves.dispose();
+      foamLace.dispose();
       for (const obj of scene.children) { obj.geometry.dispose(); obj.material.dispose(); }
       renderer.dispose();
     },
