@@ -266,7 +266,7 @@ The combat overhaul, `docs/COMBAT_OVERHAUL.md`: four steps, each shipped alone.
 ## The lands and the centre
 [The Six Lands and the Centre](THE_CENTRE.md) is the original draft for six lands around a central one. Only the Stair-warden from that draft is built. The remaining guardians in that plan wait for combat playtesting. The Drowned Reach explores an alternative second land beyond the pass.
 
-**[The Drowned Reach roadmap](expansion1/ROADMAP.md)** tracks the seven priorities, completed features by build and remaining playtests. [Ship progression](expansion1/ROADMAP.md#3-ship-progression) and the [first-hour playtest](expansion1/ROADMAP.md#first-hour-playtest) are next. The public game stays locked at the overlook.
+**[The Drowned Reach roadmap](expansion1/ROADMAP.md)** tracks the seven priorities, completed features by build and remaining playtests. [Living ocean](expansion1/ROADMAP.md#4-living-ocean) and the [first-hour playtest](expansion1/ROADMAP.md#first-hour-playtest) are next. The public game stays locked at the overlook.
 
 The milestones below record when features first became playable. See the [campaign guide](expansion1/PLAYTEST.md) for the current rules and the [original design](expansion1/DROWNED_REACH.md) for earlier proposals.
 
@@ -288,6 +288,7 @@ The milestones below record when features first became playable. See the [campai
 - [x] [Reconcile the expansion plans](expansion1/ROADMAP.md) (2026-12-23). The [first-hour, physical phone and full campaign checks](expansion1/ROADMAP.md#7-campaign-balancing) stay open there.
 - [x] [Combine the first voyage and ocean on `main`](expansion1/ROADMAP.md#1-ocean-integration) (2026-12-23). Use the private preview for hails, hull tuning and Four Bells. The regular game still ends at the overlook.
 - [x] [Deepen Four Bells combat](expansion1/ROADMAP.md#2-combat-depth) on `feat/reach-combat-depth` (2026-12-23). Interrupt a charged strike, send a boarding party and set up the next hand with a bow or gun hit. Try [Salt Steps](expansion1/PLAYTEST.md#try-the-corsair-at-salt-steps) in a fresh local campaign.
+- [x] [Expand ship progression](expansion1/ROADMAP.md#3-ship-progression) on `feat/reach-ship-progression` (2026-12-23). Pick one of three roles per hull, post a sailor, hunt six lost upgrades and [play two builds side by side](expansion1/PLAYTEST.md#try-two-builds-at-the-sunken-crown). All three fleet strategies finished the campaign on three seeds.
 - [x] The goal told on a new world (2026-12-06): "You must defeat the Stair-warden", as a title over the map and in the readout, once per world
 - [x] The keepers of the stair's seals (2026-12-12): three minibosses, each in a fallen keep known from the first day, each with a very large pool of health and one kind of harm that goes through it quickly (plain blows, Bleed, spells and Burn). Two of the three must fall before the Stair-warden can be fought; the third leaves it a fifth short of its health. Numbers from the battle lab only (`npm run sim:battles -- --keepers`)
 - [ ] Play the keepers by hand on a phone: is each weakness read from its chip and its first turns? Is the wrong deck slow, and not shut out?

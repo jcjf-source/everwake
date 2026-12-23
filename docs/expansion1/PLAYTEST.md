@@ -1,6 +1,6 @@
 # Sailing the Drowned Reach
 
-The private campaign is on `main`. The [new naval encounters](#try-the-corsair-at-salt-steps) and the measurements below are on `feat/reach-combat-depth`. The regular game still stops at the overlook. See the [expansion checklist](ROADMAP.md) for completed features and open work, or the [original design](DROWNED_REACH.md) for the short skiff trial and earlier proposals.
+The private campaign is on `main`. `feat/reach-combat-depth` adds [new naval encounters](#try-the-corsair-at-salt-steps). `feat/reach-ship-progression` includes those fights and [ship roles](#try-two-builds-at-the-sunken-crown). The regular game still stops at the overlook. See the [expansion checklist](ROADMAP.md) for completed features and open work, or the [original design](DROWNED_REACH.md) for the short skiff trial and earlier proposals.
 
 ## Start here
 
@@ -38,6 +38,8 @@ Copy this table for each session. Include the build, seed and device so later re
 | Progress | Minutes to the first secured dock, furthest port at 45–60 minutes, first chain if reached |
 | Readability | First time the player predicted the striped finish and threatened station before committing |
 | Decisions | First tune, purchase or hull change, what they passed up and why |
+| Ship roles | Which post they expected to save crew, whether the trial changed their mind and which upgrade they passed up to afford it |
+| Fleet | Hull wins, chains and silver at the first choice to refit, change ships or keep saving. Would they make the same choice a chain later? |
 | Risk and recovery | First deliberate breach, quiet detour or recovery from a damaging salvo |
 | Longer runs | Active time by activity, first routine sequence, last upgrade that changed tactics and reason for stopping |
 
@@ -161,13 +163,14 @@ Existing fights keep the rules they started with. These changes begin with the n
 
 Open **Captain’s deck** at a secure dock. The hull, weapon and deck fitting supply two cards each. Changing the source replaces both. Choose six orders, up to two copies of each. Add one ship signature and one single-use legendary manoeuvre. **Ship first** gives priority to a card from each pair, leading with the tuned hull card if you chose one. **Orders first** prioritises your chosen six. A prize brought aboard takes priority for the next fight. The dock marks cards that will be drawn at sea.
 
-The [naval catalogue](../../src/bells/catalogue.js) has **122 designs**. Four are permanent orders and 118 can be drawn. Those include 26 cards supplied by the seven hulls, three weapons and three deck fittings. Tuning changes a card you already have. It leaves the deck size and catalogue count unchanged.
+The [base catalogue](../../src/bells/catalogue.js) has **122 designs**. Four are permanent orders and 118 can be drawn. Those include 26 cards supplied by the seven hulls, three weapons and three deck fittings. The private campaign on `feat/reach-ship-progression` adds [21 role cards](../../src/bells/roles.js) for a total of **143 designs**, excluding the two situational boarding orders. Tuning improves an existing card. A role replaces its partner. Neither increases deck size.
 
 | Choice | What changes |
 |---|---|
 | Tune a hull card | Secure your first outpost. Improve one hull card at a time, change the choice for free at any secure dock and keep all six order slots. Each hull remembers its own tune. **Ship first** deals the tuned card ahead of the other supplied cards, after any opening prize and signature. |
 | Armoury | Buy a weapon for 12 silver or a deck fitting for 8. Improve both supplied cards to Fine for 18, then Rare for 48 after the first chain. Some Rare cards also cost one fewer crew. Purchases are immediate across the fleet. Save the deck to keep equipment changes on this hull. |
-| Upgrades | Each pair of physical fitting slots opens one upgrade socket, up to four. Choose between four purchasable upgrades and the six guardian relics. A guardian’s relic comes in addition to your prize. |
+| Ship roles | Tune a card and earn two victories on this hull. Post one sailor to save crew on matching orders. Test a build in a [free sea trial](#try-two-builds-at-the-sunken-crown). |
+| Upgrades | Each pair of physical fitting slots opens one upgrade socket, up to four. Choose between four purchasable upgrades, six guardian relics and [six lost items](#lost-gear). A guardian’s relic comes in addition to your prize. |
 | Log in Captain’s deck | Each hull has three signatures. The first is available immediately. Win once and three times on that hull to unlock the others. See the challenges for all nine legends or select **To learn** to inspect remaining designs. |
 | Victory | Take one of three regional cards, a pair or improvement when available, or silver. Both card options teach the design permanently. **Bring aboard** adds a bonus copy to the next fight only. **Learn only** leaves the hand unchanged. |
 | Fittings at the dock | These are the existing physical parts, separate from the paired cards. Charged parts trigger automatically and refill at the next encounter. Pearl inlays increase their charges. Trained station techniques also work automatically. |
@@ -186,7 +189,7 @@ Inspect the seven ships under **Hulls** at any secure dock. The second chain ope
 
 ### Which card to tune
 
-In **Captain’s deck → Ship & gear**, compare both previews and save the one that fits your plan. Both cards stay in the deck. The choice changes their effects and opening priority.
+In **Captain’s deck → Ship & gear**, compare both previews and save the one that fits your plan. On a standard build both cards stay in the deck. The choice changes their effects and opening priority. On a specialised build you choose which of the two to keep alongside your role card.
 
 | Hull | First card | Second card |
 |---|---|---|
@@ -198,6 +201,49 @@ In **Captain’s deck → Ship & gear**, compare both previews and save the one 
 | The Far Lantern | **Smokescreen** silences two shots and gives ten guard. | **Night raid** reaches 330 m and deals 12 base damage. |
 | Ancient Ark | **Raise the flags** adds six to the next hit and banks two assists. | **Countermarch** costs zero crew and banks ten guard. |
 
+### Try two builds at the Sunken Crown
+
+On `feat/reach-ship-progression` run `npm run preview:ships` and open the printed link in a fresh tab. The starting campaign has beaten the first guardian with the Lantern Skiff. You have 10 wins, Deadeye tuned, 143 silver and a choice of either crew post for each role. You can sail on from here.
+
+1. Open **Ship roles** at the dock. Pick **Silent Hunter** and leave a sailor on **Bow**. Look at the green costs on your opening cards. Use **Free sea trial**. Keep Wake at 30 or less when you fire **Still water** for eight extra damage.
+2. Choose **Back to yard → Pin preview**. Pick **Powder Runner** with **Guns** and play the trial again. Try to land **Red fuse** before the turn ends. The next turn starts with six extra damage.
+3. Compare the results beneath the two opening hands. The Hook brig, approach and draw seed stay the same. Look for breaches as well as final Wake. A breach drops Wake to 28 and damages the ship. **Swap builds** restores the entire pinned draft and pins the one you were editing. Only completed turns count. You keep no prizes, damage, wins or Wake from a trial. Closing the editor clears pins and results.
+4. Use **Cheaper orders** to see which of your six chosen orders you could change to take advantage of the post. **Save deck** buys a new role once. To leave your silver untouched, reset or close the draft. Armoury purchases are charged immediately.
+5. Try **Corsair** with a Deck hand. In **Armoury → Upgrades**, swap the Keeper’s eye for the Drowned grapnel. You give up opening guard and an assist for 50 m of boarding range. With a Deck hand you can board at 190 m, or 235 m with Hooked. Look for a ship to board on the next crossing.
+
+The browser check on 23 December 2026 played both builds against the same Hook brig with the Keeper’s eye fitted. Both dealt 65 damage, took none and saved three crew through the post. Silent Hunter spent five crew over four turns and finished at 38 Wake. Powder Runner spent three over three turns and finished at 81 Wake. Your orders can change both results. To repeat the check run `node tools/browser/check-crew-campaign.mjs --ships --shots`.
+
+### Ship roles
+
+Secure one outpost, tune a card and win **two naval fights on the same hull**. Earlier wins count. At any secure dock choose **Captain’s deck → Ship & gear → Compare roles**. Pay **24 / 38 / 54 silver** once per role at Tier I / II / III. Swap between owned roles for free. **Standard** restores the original pair and returns the sailor to the free crew. Inspect any ship’s options in **Hulls**, even before you can afford it.
+
+One sailor stays at a post for the whole duel. You have one fewer free crew each turn. Each matching paid order costs one less, before single-use assists. The post breaks even on one such order and saves crew on the second. An already free order stays free. Bow covers bow shots, Guns covers side shots, Carpenter covers repairs and guard cards, and Deck covers turns and boarding. A Deck hand also extends boarding range by 30 m. Use **Ship first** to draw both the tune and the role card in the opening hand.
+
+After **five wins on that hull** and **one / three / five chains** at Tier I / II / III, switch freely between its two posts at a dock. Later tides keep the wins and waive the chain requirement. The arrow below leads from the initial post to the veteran option. The three columns also give the numbering for `--roles`.
+
+| Hull | 1 | 2 | 3 |
+|---|---|---|---|
+| Lantern Skiff | **Silent Hunter** · Still water · Bow → Deck | **Corsair** · Boarding run · Deck → Bow | **Powder Runner** · Red fuse · Guns → Carpenter |
+| Reef Cutter | **Outrider** · Lee guns · Guns → Bow | **Reef Knife** · Knife turn · Bow → Deck | **Lifeboat** · Running repair · Carpenter → Guns |
+| Whaler | **Long Lance** · Ivory lance · Bow → Guns | **Line Captain** · Pay out line · Deck → Bow | **Finisher** · Flensing shot · Guns → Bow |
+| Storm Brig | **Furnace Crew** · Firebreak · Carpenter → Guns | **Bombardier** · Furnace shell · Guns → Carpenter | **Squall Rider** · Squall wheel · Deck → Guns |
+| Iron Galleon | **Bastion** · Double hull · Carpenter → Guns | **Siege Battery** · Parapet guns · Guns → Carpenter | **Iron Ram** · Iron beak · Bow → Deck |
+| The Far Lantern | **Smuggler** · Moonwake · Deck → Guns | **Night Battery** · Midnight salvo · Guns → Deck | **Star Chaser** · Shooting star · Bow → Guns |
+| Ancient Ark | **Admiralty** · Grand turn · Deck → Carpenter | **Hospital Ship** · Mercy watch · Carpenter → Bow | **Fleet Marshal** · Final order · Guns → Deck |
+
+### Lost gear
+
+In **Log → Lost gear** select an unfinished lead to plot a course. Find the supplies ashore or take the oath. Salvage the floating wreck off the other island for 15 Wake. Do both in either order within a tide. No dive or silver is required. The second discovery unlocks the item across your fleet. Existing finds count. Recovered gear survives the next tide. Fit it in a socket under **Captain’s deck → Armoury → Upgrades** and save the deck.
+
+| Sea | Search ashore | Surface wreck | What you recover |
+|---|---|---|---|
+| Shattered Coast | Salt Steps | Mossback | **Drowned grapnel** extends boarding range by 50 m. |
+| Driftwood Sea | Tarwater | Gallows Knot | **Raft scales** give two guard per point stopped by armour or a timber wall. |
+| Glass Sound | Snow Lantern | Gale House | **Frosted fuse** lets each bow hit silence a later loud order this turn. |
+| Cinder Strait | Red Anvil | Flint Harbour | **Boiler heart** sheds 12 Wake and adds ten damage to your next hit this turn when you repair after firing side guns. Once per turn. |
+| Verdigris Deep | Fang Orchard | Copper Head | **Living splice** clears a fault when you spend Hooked or Exposed, then restores four hull at turn end. |
+| Mourning Sea | Last Vigil | Widow’s March | **Widow’s drum** banks eight damage and a crew assist for next turn when you interrupt a wind-up or strike. |
+
 ### Other upgrades
 
 - **Refit your favourite.** The table gives base stats. The yard compares your fitted ships. Wins on the same hull unlock refits at 2, 5, 9, 14, 20 and 27 victories, subject to chain progress and an eight-slot cap. Each refit adds one slot, seven hull, four hold and one knot of speed at full sail. The eight shared systems each have six ranks.
@@ -208,6 +254,35 @@ In **Captain’s deck → Ship & gear**, compare both previews and save the one 
 - **Escort a tender.** After a guardian falls, visit **Pilots → Convoy routes**. Each region has routes with two, three and four interceptions. Defend at the indicated moorings. Keep one crew free or raise 3 guard each turn to protect the tender when the enemy fires. Its damage persists across the voyage. A successful first delivery unlocks a figurehead. Complete harder routes to buy its next ranks. Mount one alongside your banner. Each delivery lights a beacon at its destination. Within seven miles of its berth, a crossing loses two Wake per mile and avoids squalls and pursuit. Marked patrols and powder still carry risk. Find the lit approaches under **Log → Beacon routes**.
 
 ## Testing upgrade pressure
+
+### Refit, switch or save
+
+Which purchase can wait? On `feat/reach-ship-progression` the fleet simulator sailed three seeds with the same tuned card, role number, crew training and six lost-gear routes. **Refit** kept the Lantern Skiff and expanded it. **Switch** bought upgrades along the way and moved to the Whaler and Iron Galleon when possible. **Save** reserved the next tier’s price before discretionary naval purchases. The crew could still improve the launch and pay for recovery. The final column gives the cumulative naval wins when the two larger hulls were commissioned.
+
+| Seed | Strategy | Miles | Naval wins | Rescues | Naval turns | Extra contracts | Whaler / Galleon |
+|---|---|---:|---:|---:|---:|---:|---|
+| everwake | Refit | 1,667 | 52 | 1 | 216 | 0 | Kept Skiff |
+| everwake | Switch | 1,667 | 55 | 1 | 237 | 0 | 19 / 37 |
+| everwake | Save | 1,667 | 54 | 1 | 252 | 0 | 17 / 33 |
+| rimward | Refit | 5,214 | 76 | 3 | 314 | 12 | Kept Skiff |
+| rimward | Switch | 1,563 | 48 | 0 | 233 | 0 | 18 / 34 |
+| rimward | Save | 1,563 | 50 | 0 | 253 | 0 | 15 / 31 |
+| dawn | Refit | 4,267 | 69 | 2 | 266 | 8 | Kept Skiff |
+| dawn | Switch | 1,747 | 55 | 1 | 234 | 0 | 23 / 38 |
+| dawn | Save | 1,747 | 55 | 1 | 267 | 0 | 19 / 33 |
+
+All nine runs beat the Leviathan on 23 December 2026. Saving brought the Whaler forward by 2–4 wins but delayed Silent Hunter from win 2–3 to win 9–12 and cost 15–33 extra naval turns compared with switching. The Skiff took the fewest turns on `everwake`. On the other two seeds it needed extra contracts to fund recovery. For a [new player](#playtest-record), record what tipped their first decision and whether they would change it after the next chain. These are automated routes. They do not measure player preference or playtime.
+
+To reproduce on Node 20, change the seed and `--strategy` in the first command. The second command follows all six seas twice, including land battles, oaths, signals, dives and escorts.
+
+```sh
+node tools/sim/fleet.mjs everwake --overworld --strategy=refit --fleet=0,2,4 --roles=1,1,1 --tune=2 --lost-gear --stations
+node tools/sim/fleet.mjs everwake all oaths --bells --stations --salvage --overworld --signals --fleet=0,2,4 --tune=1 --roles=2,1,3 --veteran --lost-gear --next-tide
+```
+
+The second run beat the Leviathan twice with 341 naval wins, 254 land fights, three rescues and 847 naval turns. All six finds triggered. The crew played 226 role cards and the posts reduced 720 order costs. Two further `everwake` runs used `--strategy=switch` and the first command’s other settings. The Reef Cutter, Storm Brig and Far Lantern (`--fleet=1,3,5 --roles=2,2,2 --veteran`) won in 195 turns. The Skiff, Whaler and Ancient Ark (`--fleet=0,2,6 --roles=2,1,2 --harpoons`) won without powder in 272 turns.
+
+### Ship and land trials
 
 Use `node tools/sim/seaTrials.mjs 12 --bells` for 780 isolated Four Bells encounters. Look for **Four Bells** in the first line. Each fight starts at full hull and zero Wake. The planner sees the current hand and forecast. It cannot see future draws. The following results count victories in 12 attempts per cell. Use `--only=Stock` for a quick comparison or add `--squall`, `--wake` or `--quiet` to vary the approach.
 
@@ -256,9 +331,12 @@ node tools/sim/fleet.mjs everwake all oaths --bells --stations --salvage --overw
 
 Use **Menu → Import save** on the walking map. The 31 sample files come from a campaign played through the turn system. The browser checks below require Chrome. Only the late campaign check needs these files.
 
+On 23 December 2026 all 31 samples from `feat/reach-combat-depth` loaded and saved again on `feat/reach-ship-progression`. Nine were at sea in combat. Their restored battle states, events and the result of playing the same next turn matched the original branch. In 24 saves, existing discoveries already qualified for at least one lost item.
+
 ```sh
 node tools/browser/check-crew-campaign.mjs --first-voyage --shots
 node tools/browser/check-crew-campaign.mjs --tactics --shots
+node tools/browser/check-crew-campaign.mjs --ships --shots
 node tools/browser/check-crew-campaign.mjs --shots
 node tools/browser/check-crew-campaign.mjs --late --convoy --shots
 node tools/browser/check-crew-campaign.mjs --flat
@@ -307,6 +385,10 @@ For the shorter route across all six seas, use `node tools/sim/fleet.mjs everwak
 | `--fleet=0,2,4` or `skiff` | Pick the Skiff, Whaler and Galleon in tier order, or keep the starter. Hull numbers follow the [ship table](#building-a-fleet) from zero. |
 | `--signals` | Visit all three lights per sea and alternate choices. An oath run never uses a guide. |
 | `--tune=1` or `--tune=2` | Improve the first or second hull card on each ship once tuning opens in Four Bells. |
+| `--roles=1,2,3` | Choose a [role](#ship-roles) by column for each tier, buying it once eligible and affordable. Defaults to the second tune. Add `--veteran` to switch to the alternate post when earned. |
+| `--strategy=refit`, `--strategy=switch` or `--strategy=save` | Keep the starter, change ships as funds allow, or reserve the next hull’s price. Record ports, purchases and crew changes under `yard`. |
+| `--lost-gear` | Visit both halves of each [lost upgrade](#lost-gear) and give new finds socket priority. |
+| `--shipyard` | On `everwake` with `--overworld`, generate the first-chain campaign used by `npm run preview:ships`. Add `--samples` for the importable save. |
 | `quiet` or `--harpoons` | Sail quietly with powder still available, or train the watch and forbid powder in battle. These can be combined. |
 | `all`, `oaths`, `--salvage` | Include optional routes, take island oaths, or seek the six deep fittings. |
 | `--party=hooks` or `--party=lamps` | Change the preferred landing party. |

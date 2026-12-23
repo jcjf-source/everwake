@@ -1,18 +1,19 @@
 # The Drowned Reach roadmap
 
-**Next up** — [Expand ship progression](#3-ship-progression) alongside the [first-hour playtest](#first-hour-playtest). Try the [combat changes at Salt Steps](PLAYTEST.md#try-the-corsair-at-salt-steps) on `feat/reach-combat-depth`. Keep the public game locked at the overlook.
+**Next up** — [Living ocean](#4-living-ocean) alongside the [first-hour playtest](#first-hour-playtest). Try [two builds of the same Skiff](PLAYTEST.md#try-two-builds-at-the-sunken-crown) on `feat/reach-ship-progression`. Keep the public game locked at the overlook.
 
 This is the checklist for the expansion. Check a box when the feature works in the named build and has been tested. If only part works, give the remainder its own open box. Record measurements in the [playtest guide](PLAYTEST.md) and link them here.
 
 ## Which build has what?
 
-On 23 December 2026, [the first voyage joined the new ocean on `main`](https://github.com/jcjf-source/everwake/commit/3b3cadf3294dc6b9580b276d49801567740bfa7a). The combat changes are on [their own branch](https://github.com/jcjf-source/everwake/tree/feat/reach-combat-depth).
+On 23 December 2026, [the first voyage joined the new ocean on `main`](https://github.com/jcjf-source/everwake/commit/3b3cadf3294dc6b9580b276d49801567740bfa7a). The [ship progression branch](https://github.com/jcjf-source/everwake/tree/feat/reach-ship-progression) includes the [combat changes](https://github.com/jcjf-source/everwake/tree/feat/reach-combat-depth).
 
 | Build | Reach content |
 |---|---|
 | Public game, including GitHub Pages and `npm start` | Walk down the cliff stair after the Stair-warden. Turn back or return to the sanctuary at the overlook. |
 | Private campaign, `npm run preview:reach` | Sail all six seas with the new water, follow the missing keepers, hail 18 signals, tune hull cards, fight with Four Bells, land with the expedition deck and hunt the Leviathan. |
 | `feat/reach-combat-depth` | New campaign fights include charged attacks, boarding and marks. Use `npm run preview:combat` to open at Salt Steps or `npm run preview:reach` to start at Lantern Isle. |
+| `feat/reach-ship-progression` | Use `npm run preview:ships` for free sea trials at the Sunken Crown. The same roles, crew posts and lost gear are available through normal play in `npm run preview:reach`. |
 
 Open the printed local link for the [first voyage](PLAYTEST.md#start-here). Checkmarks below refer to that private campaign unless a different build is named.
 
@@ -41,8 +42,11 @@ The following three items passed the [Salt Steps playtest](PLAYTEST.md#try-the-c
 - [x] Supply card pairs from the hull, weapon and deck fitting. Let the player choose six more orders. Earn signatures, legendary manoeuvres, regional cards and guardian relics.
 - [x] Unlock [one of two card upgrades per hull](PLAYTEST.md#which-card-to-tune) at the first secure outpost. All 14 options are free to switch at a secure dock.
 - [x] Support eight shared systems, 40 fittings, charged parts, weapon grades, station training, officers, banners and figureheads. Recover deep wreck fittings and spend drills on the launch or land deck.
-- [ ] Extend the first tuning choice into branching ship upgrades. Compare two builds on the same hull that use different cards and crew allocations.
-- [ ] Give existing ship roles more specialised builds and rare gear worth changing course for. Test when players keep refitting a favourite, switch ships or save silver for the next tier.
+
+The following two items passed on `feat/reach-ship-progression` on 23 December 2026. The [first-hour playtest](#first-hour-playtest) still needs a new player.
+
+- [x] After tuning, choose [one of three roles](PLAYTEST.md#ship-roles) and unlock a second crew post for each. [Compare two builds](PLAYTEST.md#try-two-builds-at-the-sunken-crown) of the same hull against the same opponent before spending silver.
+- [x] Give all seven hulls distinct role cards, put [six rare upgrades](PLAYTEST.md#lost-gear) on optional routes and [compare refitting, switching and saving](PLAYTEST.md#refit-switch-or-save) across nine automated campaigns.
 
 ## 4. Living ocean
 

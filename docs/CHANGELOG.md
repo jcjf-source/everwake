@@ -36,6 +36,13 @@ This file records notable project changes, newest first. There are no releases y
 
 ### Four Bells at sea
 
+#### Ship progression on `feat/reach-ship-progression` (2026-12-23)
+
+- [Try the new Skiff builds](expansion1/PLAYTEST.md#try-two-builds-at-the-sunken-crown) with `npm run preview:ships`. Fight the same opponent in a free sea trial and pin the result to compare damage, crew and Wake before buying. The public game stays locked at the overlook.
+- After securing an outpost, tune one hull card and win twice on that hull. Pick from three roles on each of seven ships. Keep the tune, replace the other hull card and post a sailor to save crew on matching orders. Veterans can change posts. **Standard** restores the original pair.
+- Inspect roles on ships you have yet to buy under **Hulls**. Compare refit costs with the price of the next tier. In the captain’s deck, use **Cheaper orders** to build around a post.
+- **Log → Lost gear** plots courses to six optional socket upgrades. Combine a supply chart ashore with a wreck at sea. Previous finds count and recovered gear stays with your fleet across tides.
+
 #### Charged strikes and boarding on `feat/reach-combat-depth` (2026-12-23)
 
 - Use `npm run preview:combat` to [play the Ash Corsair fight](expansion1/PLAYTEST.md#try-the-corsair-at-salt-steps). The regular preview still opens at Lantern Isle and the public game still ends at the overlook.

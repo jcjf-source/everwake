@@ -40,6 +40,8 @@ On `main` the private preview includes both the new ocean and the [first voyage]
 
 On `feat/reach-combat-depth`, use `npm run preview:combat` to [face the Ash Corsair at Salt Steps](docs/expansion1/PLAYTEST.md#try-the-corsair-at-salt-steps). Play **Tack left → Harpoon → Sail four bells**, then **Tack left → Board → II** to compare boarding parties. You can keep sailing after the fight.
 
+On `feat/reach-ship-progression`, use `npm run preview:ships` to [try two builds of the same boat](docs/expansion1/PLAYTEST.md#try-two-builds-at-the-sunken-crown). Open **Ship roles → Silent Hunter → Free sea trial**. Pin the result and try **Powder Runner** against the same brig. **Save deck** buys the role. The private campaign includes the Salt Steps combat changes.
+
 **Before closing the tab, choose Export campaign** at a dock or in the ship’s **Log**. Refresh resumes in the same tab. Use **Menu → Import save** in a fresh preview to continue later. Ctrl+C stops the server. Each launch prints a new loopback link. The regular save stays separate. GitHub Pages and `npm start` keep the harbour closed.
 
 **Short skiff trial.** On Lantern Isle choose **Shipyard → Log → Skiff trial → Oak ribs → Gull Rock → Run downwind → Slip past**. This [standalone encounter](docs/expansion1/DROWNED_REACH.md#skiff-playtest) uses its own score and replay. The [Shattered Coast chart](http://localhost:8080/tools/coast.html) served by `npm start` still shows the original seven islands.
