@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { startAtHarbour } from '../tools/previewReach.js';
+// The publicised crossing at mile 287 uses the original hunt path.
+import { startAtHarbour } from '../tools/previewReach.js?oldCoast';
 import { createTurnSystem } from '../src/core/game.js';
 import { MILE, createChase, underKeel } from '../src/render/keelMotion.js';
 import { localUniforms, poolLevel, sounding } from '../src/render/livingWater.js';

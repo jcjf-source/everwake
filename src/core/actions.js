@@ -455,6 +455,7 @@ export function validateAction(game, action) {
   // world until the player sets out again (core/game.js setOut).
   if (game.expedition && game.expedition.status !== 'active') return { ok: false, reason: 'noExpedition' };
   if (game.ship && (!game.ship.shore || game.ship.battle) && action.type!=='fleet') return { ok:false,reason:'atSea' };
+  if (game.ship?.below && action.type!=='fleet') return { ok:false,reason:'inside' };
   // While a battle is running (G08) only battle actions are taken.
   if (game.battle && !def.battle) return { ok: false, reason: 'inBattle' };
   // While a site's scene is up (W03) only its options are taken.

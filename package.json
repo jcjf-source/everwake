@@ -10,6 +10,7 @@
     "preview:combat": "node tools/serve.mjs --reach --combat",
     "preview:ships": "node tools/serve.mjs --reach --ships",
     "preview:ocean": "node tools/serve.mjs --reach --ocean",
+    "preview:islands": "node tools/serve.mjs --reach --islands",
     "test": "node --test",
     "check:browser": "node tools/browser/check-world.mjs",
     "check:loading": "node tools/browser/check-loading.mjs",

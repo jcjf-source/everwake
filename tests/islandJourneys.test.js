@@ -1,0 +1,220 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { launchFixture, issueOrder as order } from '../tools/sim/shoreFixtures.mjs';
+import { WALKS } from '../tools/sim/vaultRoutes.mjs';
+import { serializeGame } from '../src/systems/persistence.js';
+import { createTurnSystem } from '../src/core/game.js';
+import { port, landPath, mooring } from '../src/world/seaChart.js';
+import { QUESTS, earned, progressAt, cacheSilver } from '../src/data/islandQuests.js';
+import { VAULTS } from '../src/data/islandVaults.js';
+import { islandTask, nextIsland } from '../src/systems/islandJourneys.js';
+import { fleetOrders, siteOrders } from '../src/systems/fleet.js';
+import { walkVault, vaultMoves } from '../src/systems/vaultWalk.js';
+import { landingRules } from '../src/data/company.js';
+import { capacity } from '../src/data/shipyard.js';
+import { maxHull, engageFleet } from '../src/systems/naval.js';
+import { shipFit } from '../src/bells/shipFit.js';
+
+const {shipyard,resume,world:w}=launchFixture('headland');
+const turns=createTurnSystem();
+const can=(g,id)=>fleetOrders(g).some(o=>o.id===id && !o.disabled);
+const save=g=>serializeGame(g,{savedAt:'2026-12-23T00:00:00.000Z'});
+const load=g=>resume(save(g));
+const move=(g,to)=>turns.perform(g,{type:'move',to});
+function walk(g,at) {
+  for(const h of landPath(g,at).slice(1)) assert.ok(move(g,h).ok);
+}
+// These unit fixtures stand in for the crossing and blockade. The fleet
+// simulation plays the same jobs in an unedited run from Lantern Isle.
+function visit(g,id) {
+  const s=g.ship;
+  if(!s.taken.includes(id)) s.taken.push(id);
+  if(!s.visits.includes(id)) s.visits.push(id);
+  s.shore=id;s.at=mooring(w,id);
+  g.player.position={...port(w,id).landing.land};
+  g.memory.observe(g.player.position,g.memory.sight);
+  return g;
+}
+function enter(g,id) {
+  visit(g,id);
+  walk(g,w.chart.inland[id].at);
+  order(g,'quest.enter');
+  return g;
+}
+function descend(g,id,route='both') {
+  enter(g,id);
+  for(const i of WALKS[id][route]) order(g,'below.'+i);
+  assert.equal(g.ship.below,undefined);
+}
+function job(g,q,choice) {
+  visit(g,q.town);
+  walk(g,w.chart.inland[q.town].at);
+  order(g,'quest.'+choice);
+  assert.ok(!can(g,'quest.land') && !can(g,'quest.sea'));
+  for(const step of q[choice].route) {
+    const t=islandTask(g);
+    assert.equal(t.stop,step);
+    walk(g,t.at);
+    if(t.test==='guard') {
+      assert.ok(!can(g,'quest.step'));
+      g.ship.sites.push(t.site.id);
+    }
+    const kits=g.ship.repairs,hp=g.player.health;
+    order(g,'quest.step');
+    assert.equal(g.ship.repairs,kits-Number(t.test==='kit'));
+    assert.equal(g.player.health,hp-(t.test==='health'?6:0));
+  }
+  assert.ok(!can(g,'quest.step'));
+  assert.ok(g.ship.sites.includes(q.town+'.'+q[choice].pass));
+}
+
+test('each floor has a short route and a harder walk through two distinct caches',()=>{
+  for(const [id,map] of Object.entries(VAULTS)) {
+    const {direct,both}=WALKS[id];
+    assert.ok(direct.length<both.length);
+    for(const route of [direct,both]) {
+      const v=walkVault(id,route);
+      assert.equal(map.rooms[v.at].mark,'V');
+      assert.equal(v.loot,route===both?3:0);
+      assert.equal(walkVault(id,[...route,0]),null);
+      assert.deepEqual(vaultMoves(v),[]);
+      assert.ok(map.rooms.every(r=>r.name && r.next.length));
+    }
+    if(id==='anvil') assert.equal(walkVault(id,direct).found,'q');
+    if(id==='copper') assert.equal(walkVault(id,direct).rust,false);
+  }
+});
+
+test('gas, saw cuts, thin ice, overheating, shutters and empty bowls all change legal moves',()=>{
+  const at=(id,path,mark)=>vaultMoves(walkVault(id,path)).find(t=>t.room.mark===mark);
+  assert.equal(at('pines',[5],'x').cost,3);
+  assert.equal(at('pines',[5,1,5],'x').cost,1);
+  assert.match(at('log',[3,0,1],'x').why,/lift/);
+  assert.match(at('rink',[5],'S').why,/Broken/);
+  assert.ok(vaultMoves(walkVault('anvil',[10,9,10,9])).some(m=>m.why.includes('hot')));
+  assert.match(at('copper',[5,0,1,2,3],'b').why,/knot/);
+  assert.match(at('keel',[4,0,1],'b').why,/bowl/);
+});
+
+test('a lamp can run out without stranding a captain, storing free treasure or moving on the beach',()=>{
+  const q=QUESTS[0],g=enter(shipyard(0),q.deep);
+  for(const i of [5,0,5,0,5,0,5,0,5,0]) order(g,'below.'+i);
+  const s=g.ship,at=g.player.position,before=save(g);
+  assert.equal(walkVault('pines',s.below).light,0);
+  for(const id of ['quest.enter','tow','site.2','below.5','below.4','cast','bells.join']) {
+    assert.equal(turns.perform(g,{type:'fleet',id}).ok,false,id);
+  }
+  assert.ok(!move(g,landPath(g,port(w,q.deep).landing.land)[1]).ok);
+  assert.deepEqual(save(g),before);
+  assert.deepEqual(load(g).ship.below,s.below);
+  order(g,'below.restart');
+  assert.deepEqual(s.below,[]);
+  order(g,'below.leave');
+  assert.equal(s.isles,undefined);
+  assert.equal(s.bank,520);
+  assert.deepEqual(g.player.position,at);
+  assert.ok(can(g,'quest.enter'));
+});
+
+test('every descent can be reloaded mid-step and revisited for missing secrets, without duplicate payment',()=>{
+  for(const q of QUESTS) {
+    let g=shipyard(q.region);
+    descend(g,q.deep,'direct');
+    assert.equal(g.ship.bank,520);
+    assert.ok(siteOrders(g)[1].done && !siteOrders(g)[2].done);
+    assert.equal(nextIsland(g.ship,q),q.town);
+    enter(g,q.deep);
+    for(const i of WALKS[q.deep].both) {
+      const state=g.ship.below;
+      const back=load(g);
+      assert.deepEqual(back.ship.below,state);
+      g=back;
+      order(g,'below.'+i);
+    }
+    assert.equal(earned(g.ship,q),null);
+    assert.equal(progressAt(g.ship,q).haul,7);
+    assert.equal(siteOrders(g)[3].needs,false);
+    assert.equal(siteOrders(g)[3].done,false);
+    const sites=g.ship.sites.slice();
+    descend(g,q.deep);
+    assert.deepEqual(g.ship.sites,sites);
+    assert.equal(g.ship.pearls,2);
+    assert.equal(load(g).ship.bank,520+cacheSilver(q));
+  }
+});
+
+test('an oath still needs both sentries, while a job can finish after the dock opens',()=>{
+  const q=QUESTS[0],g=visit(shipyard(0),q.deep);
+  walk(g,siteOrders(g)[0].at);
+  order(g,'swear');
+  descend(g,q.deep);
+  assert.deepEqual(g.ship.sites,['pines.0']);
+  assert.ok(siteOrders(g)[3].needs);
+  assert.equal(progressAt(g.ship,q).haul,7);
+  visit(g,q.town);
+  g.ship.sites.push('tide.1','tide.2','tide.3');
+  job(g,q,'land');
+  assert.equal(earned(load(g).ship,q),'land');
+});
+
+test('all twelve promises work in either order, survive a reload and affect the chosen side alone',()=>{
+  for(const q of QUESTS) for(const choice of ['land','sea']) {
+    let g=shipyard(q.region);
+    order(g,'bells.join');
+    assert.equal(nextIsland(g.ship,q),q.town);
+    if(choice==='land') {
+      descend(g,q.deep);
+      assert.equal(earned(g.ship,q),null);
+      job(g,q,choice);
+    } else {
+      job(g,q,choice);
+      assert.equal(nextIsland(g.ship,q),q.deep);
+      assert.equal(earned(g.ship,q),null);
+      descend(g,q.deep);
+    }
+    g=load(g);
+    const s=g.ship;
+    assert.equal(nextIsland(s,q),null);
+    assert.equal(earned(s,q),choice);
+    assert.match(s.note,new RegExp(q[choice].favour));
+    const bare={...s,isles:undefined};
+    if(choice==='land') {
+      for(const [key,n] of Object.entries(q.land.rules)) {
+        assert.equal(landingRules(s)[key],(landingRules(bare)[key]??0)+n);
+      }
+    } else {
+      assert.deepEqual(landingRules(s),landingRules(bare));
+      if(q.town==='rafts') assert.equal(capacity(s),capacity(bare)+5);
+      if(q.town==='flint') assert.equal(maxHull(s),maxHull(bare)+4);
+      if(q.town==='brass') {
+        assert.equal(shipFit(s).guard,shipFit(bare).guard+4);
+        engageFleet(bare,'reef',0,0);engageFleet(s,'reef',0,0);
+        assert.equal(s.battle.guard,bare.battle.guard+4);
+      }
+      if(q.town==='tide') {
+        order(g,'tow');
+        assert.equal(s.repairs,3);
+      }
+    }
+  }
+});
+
+test('malformed journeys, extra gifts, non-neighbours and an impossible descent cannot be imported',()=>{
+  const g=enter(shipyard(0),'pines');
+  order(g,'below.5');
+  function reject(edit) {
+    const data=save(g),z=data.zones.drownedReach;
+    edit(z.ship,z);
+    assert.throws(()=>resume(data),/invalid ship/);
+  }
+  for(const path of [[99],[1],['5'],[5,5],WALKS.pines.direct,'a',null,new Array(20).fill(0)]) reject(s=>s.below=path);
+  reject((s,z)=>z.position={...port(w,'pines').landing.land});
+  for(const isles of [[],null,{fleet:{}},{tide:{choice:'sea',step:2,haul:7}},{tide:{choice:null,step:0,haul:3}}]) {
+    reject(s=>s.isles=isles);
+  }
+  order(g,'below.leave');
+  job(g,QUESTS[0],'land');
+  for(const r of [{choice:'profit'},{choice:'sea',step:42},{step:-2},{haul:8},{gift:1}]) {
+    reject(s=>Object.assign(s.isles.tide,r));
+  }
+});

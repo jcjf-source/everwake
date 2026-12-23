@@ -29,6 +29,8 @@ import { BANNERS, sworn } from '../data/banners.js';
 import { prizeOrders, claimPrize, seaPrize } from './seaPrizes.js';
 import { pilotOrders, convoyOrders, pilotCommand, escortVictory } from './convoys.js';
 import { convoyStart, convoyFoe } from '../data/convoys.js';
+import { seaGift } from '../data/islandQuests.js';
+import { belowOrders, journeyOrders, journeyAction } from './islandJourneys.js';
 
 export const progressIn = (s,sea) => REGIONS[sea].filter(id=>cleared(s,id)).length;
 export const canDock = (s,id) => id==='harbour' || s.taken.includes(id);
@@ -80,6 +82,7 @@ export function fleetOrders(game) {
   if (!s) return hexDistance(p.position,w.harbour)<=2 ? [choice('commission','Take command','Lantern Skiff')] : [];
   if (s.battle) return s.battle.bells ? [] : orders(s);
   if (s.dive) return diveOrders(w,s);
+  if (s.below) return belowOrders(s);
   const list = [];
   if (s.shore) {
     const atDock=moored(game);
@@ -105,6 +108,7 @@ export function fleetOrders(game) {
         list.push(choice('swear',STORIES[s.shore].oath,oathAt(s.shore).text));
       }
     }
+    list.push(...journeyOrders(game));
     if (sworn(s)) list.push(choice('withdraw','Release oath','Forfeit the banner and bonus'));
   } else {
     const land=shipHere(w,s);
@@ -131,6 +135,7 @@ export function fleetOrders(game) {
 export function fleetCheck(game,a) {
   if (!game.world.chart || game.battle || game.scene || typeof a.id!=='string') return false;
   const ship=game.ship;
+  if (ship?.below) return belowOrders(ship).some(o=>o.id===a.id && !o.disabled);
   if (ship?.battle?.bells) return checkDuel(ship,a);
   if (a.id.startsWith('bells.')) {
     if(!ship || ship.battle || ship.dive || !atYard(game)) return false;
@@ -174,7 +179,7 @@ function refuel(game) {
   s.hull=maxHull(s);
   s.damage.fill(false);
   s.wake=0;
-  s.repairs=2;
+  s.repairs=seaGift(s,'tide')?3:2;
   heal(game.player,game.player.maxHealth);
   s.note='Rested at '+portName(s.shore)+'. Banked '+earnings+' silver. Hull, crew and kits restored.';
 }
@@ -231,6 +236,8 @@ function resolveSea(game,a) {
     return;
   }
   s.kills++;
+  if(seaGift(s,'floe')) s.wake=Math.max(0,s.wake-6);
+  if(seaGift(s,'mint')) s.hull=Math.min(maxHull(s),s.hull+2);
   (s.hullWins??=HULLS.map(()=>0))[s.hullId]++;
   if (key==='convoy') {
     escortVictory(s);
@@ -416,6 +423,7 @@ export function fleetApply(game,a) {
   else if (id==='bells.outfit') setDeck(s,a.detail);
   else if (id==='bells.buy') buy(s,stockOrder(s,a.detail.id));
   else if (s.dive) diveAction(w,s,id);
+  else if (s.below || id.startsWith('quest.')) journeyAction(game,id);
   else if (id.startsWith('claim.')) claimPrize(s,id);
   else if (id.startsWith('answer.')) {
     const [,key,choice]=id.split('.');
@@ -485,6 +493,7 @@ export function fleetApply(game,a) {
     Object.assign(s,commission(w),carry,{season:s.season+1});
     delete s.playtime;
     delete s.signals;
+    delete s.isles;
     s.hull=maxHull(s);
     s.note='Tide '+(s.season+1)+'. The fleet returns to a stronger sea.';
   } else if (id.startsWith('passage.')) {
@@ -522,6 +531,6 @@ export function fleetApply(game,a) {
     } else engageAt(game,m);
   } else if (id==='launch' || /^(mate|hone|cut|party)\./.test(id)) crewCommand(game,id);
   else if (id!=='commission') refit(s,id);
-  if (!s.battle && !s.raid && !s.dive && !['sail','sailStep','course'].includes(id)) record(s);
+  if (!s.battle && !s.raid && !s.dive && !s.below && !['sail','sailStep','course'].includes(id)) record(s);
   return {events};
 }

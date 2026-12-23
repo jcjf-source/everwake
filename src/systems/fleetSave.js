@@ -1,4 +1,5 @@
 import { signalsFit } from './seaSignals.js';
+import { journeysFit } from './islandJourneys.js';
 import { HAIL_RANGE } from '../data/seaSignals.js';
 import { bookFits } from '../bells/armoury.js';
 import { contactFits } from '../bells/encounter.js';
@@ -140,6 +141,6 @@ export function fleetFits(s,w,pos) {
     if (!hexEquals(s.at,pos)) return false;
   } else if (!port(w,s.shore) || !hexEquals(s.at,mooring(w,s.shore)) || w.islandAt(pos)?.id!==s.shore) return false;
   if (s.raid!==null && (s.battle || s.sites.includes(s.raid) || !w.chart.sites[s.shore]?.some(t=>t.id===s.raid && t.foes.length>0))) return false;
-  return stationsFit(s) && lastWatchFits(s) && diveFits(w,s) && convoyFits(s,w) &&
+  return journeysFit(s,w,pos) && stationsFit(s) && lastWatchFits(s) && diveFits(w,s) && convoyFits(s,w) &&
     playtimeFits(s) && bookFits(s) && signalsFit(s) && battleOK(s.battle,s,w);
 }

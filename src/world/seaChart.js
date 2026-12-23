@@ -92,7 +92,14 @@ export function chartWorld(seed,radius,terrainVersion=3) {
       const choices = hexRing(p.centre,10+i).filter(h=>w.isSailable(h)
         && !occupied.has(hexKey(h)) && w.islands.every(other=>hexDistance(other.landing.water,h)>3));
       if (!choices.length) continue;
-      const at = choices[hashInts(w.seedNumber,berth.q,berth.r,i)%choices.length];
+      // Moor a water cask on the near side of the training crossing.
+      // Keep one patrol in sight, off the direct course to Gull Rock.
+      let at = choices[hashInts(w.seedNumber,berth.q,berth.r,i)%choices.length];
+      if (w.generatorVersion>=3 && p.id==='gulls' && (i===1 || i===4)) {
+        const start=w.islands[0].landing.water;
+        const target=i===1?{q:start.q+9,r:start.r-4}:{q:start.q+4,r:start.r};
+        for(const h of choices) if(hexDistance(target,h)<hexDistance(target,at)) at=h;
+      }
       add({id:p.id+'-'+i,at,port:p.id,sea,type:i<=2 ? 'hunt' : i===3 ? 'wreck':'spring',kind:species(i)});
     }
   }

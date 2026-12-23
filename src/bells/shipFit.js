@@ -5,6 +5,7 @@ import { prowRank } from '../data/convoys.js';
 import { watchOf } from '../data/stations.js';
 import { fittedDeck } from './armoury.js';
 import { roleFor } from './roles.js';
+import { seaGift } from '../data/islandQuests.js';
 
 // Existing campaign fittings use their charges automatically on the first
 // eligible card or incoming strike. Keep all gear effects on the forecast.
@@ -70,7 +71,7 @@ export function shipFit(s,build=fittedDeck(s)) {
     bow:ranks.point+Number(!!gear.barb),guns:ranks.guns+2*Number(mate==='asha'),
     pump:ranks.pump+4*Number(mate==='tamsin')+colours(s,1),brace:ranks.struts,
     quiet:2*ranks.felt+8*Number(mate==='fenn')+2*colours(s,0),
-    guard:4*hand+3*Number(mate==='bryn')+6*Number(!!gear.brace)+5*Number(!!mods.eye),
+    guard:4*hand+3*Number(mate==='bryn')+6*Number(!!gear.brace)+5*Number(!!mods.eye)+4*Number(seaGift(s,'brass')),
     stern:3*Number(mate==='edda')+4*Number(!!gear.lens),mend:2*Number(mate==='holt'),
     crew:hand+2*Number(mate==='orra')+2*Number(!!gear.star),watch:colours(s,5),
     ward:2*colours(s,2),burn:colours(s,3),braceHeal:colours(s,4),

@@ -4,6 +4,8 @@
  * to sail the continuous routes used by the map, one mile at a time.
  * --skirt picks the forecast bypass where one is available.
  * --ocean sails from the first guardian to the Widow’s Knot playtest.
+ * --islands sails to Netwalk. --quests follows all six regional stories,
+ * choosing the other outcomes when combined with --next-tide.
  * --tune=1 or --tune=2 upgrades that hull card after securing a dock.
  * --roles=1,2,3 picks a role in each tier. --veteran uses second posts.
  * --strategy=refit|switch|save compares a favourite with a fleet.
@@ -16,6 +18,9 @@
  * legends and pearls after a late defeat. --samples writes importable
  * saves at key stops, including the opening hand of each captain fight. */
 import { equipCrew, playCrew } from './crewOrders.mjs';
+import { WALKS } from './vaultRoutes.mjs';
+import { QUESTS, earned, questAt, progressAt } from '../../src/data/islandQuests.js';
+import { islandTask } from '../../src/systems/islandJourneys.js';
 import { createTurnSystem } from '../../src/core/game.js';
 import { serializeGame, restoreGame } from '../../src/systems/persistence.js';
 import { REGIONS } from '../../src/data/archipelago.js';
@@ -46,10 +51,12 @@ const overworld=process.argv.includes('--overworld');
 const signals=process.argv.includes('--signals');
 const harpoons=process.argv.includes('--harpoons');
 const ocean=process.argv.includes('--ocean');
+const islands=process.argv.includes('--islands');
+const quests=process.argv.includes('--quests');
 const { startAtHarbour }=await import(ocean?'../previewReach.js?oldCoast':'../previewReach.js');
 const shipyard=ocean || process.argv.includes('--shipyard');
 const choices=process.argv.find(arg=>arg.startsWith('--fleet='))?.slice(8).split(',').map(Number)
-  ?? (shipyard?[0,2,4]:harpoons?[0,2,6]:[1,3,6]);
+  ?? (shipyard || islands?[0,2,4]:harpoons?[0,2,6]:[1,3,6]);
 if(choices.length!==TIERS.length || TIERS.some((t,i)=>!tierHulls(t.tier).some(h=>h.id===choices[i]))) {
   throw Error('Choose one ship per tier, for example --fleet=0,2,4');
 }
@@ -84,7 +91,7 @@ const act=a=>{
 };
 const command=(id,to)=>act({type:'fleet',id,to});
 command('commission');
-if(signals || roles || strategy || lostGear || shipyard || process.argv.includes('--bells')) command('bells.join');
+if(signals || roles || strategy || lostGear || shipyard || islands || quests || process.argv.includes('--bells')) command('bells.join');
 const s=game.ship;
 const can=id=>fleetOrders(game).some(o=>o.id===id && !o.disabled);
 function checkpoint() {
@@ -317,6 +324,35 @@ function swear() {
   if (!t.nearby) walk(t.at);
   if (can('swear')) command('swear');
 }
+function helpIsland(id) {
+  const q=questAt(id);
+  if(!quests || !q) return;
+  const record=progressAt(s,q);
+  const here=w.chart.inland[id];
+  if(here.town) {
+    if(!record.choice) {
+      walk(here.at);
+      command(s.season%2?'quest.land':'quest.sea');
+    }
+    for(let t=islandTask(game);t.stop;t=islandTask(game)) {
+      walk(t.at);
+      if(!can('quest.step')) raid(t.site.index);
+      if(s.shore!==id) return;
+      command('quest.step');
+      checkpoint();
+    }
+  } else if(!record.haul) {
+    walk(here.at);
+    command('quest.enter');
+    for(const i of WALKS[id].both) {
+      command('below.'+i);
+      if(s.below?.length===3) { checkpoint();sample('below-'+id); }
+    }
+    if(progressAt(s,q).haul!==7) throw Error('Missed a cache in '+q.dungeon);
+    stats.vaults=(stats.vaults??0)+1;
+    checkpoint();
+  }
+}
 function secure(id) {
   const before=s.losses;
   for(let attempt=0;!cleared(s,id);attempt++) {
@@ -341,6 +377,7 @@ function secure(id) {
       checkpoint();
     }
     if (attempt>=2 && can('withdraw')) command('withdraw');
+    helpIsland(id);
     for(const i of [1,2,0,3]) {
       if (s.shore!==id) break;
       if (i===0 && !full && game.player.health===game.player.maxHealth) continue;
@@ -547,18 +584,32 @@ function recoverLostGear(sea) {
 
 function campaign() {
   yard();
+  if(islands) {
+    secure('gulls');
+    if(!sail(mooring(w,'tide')) || !can('land')) throw Error('Could not reach Lowtide.');
+    checkpoint();
+    sample('netwalk');
+    process.send?.(serializeGame(game));
+    return;
+  }
   for(const [i,row] of REGIONS.entries()) {
     const left=row.slice(0,-1);
     if(signals) answerLight(i,'skiff');
     for(let n=0;n<(full?6:4);n++) {
       const distance=id=>hexDistance(s.at,mooring(w,id));
-      left.sort((a,b)=>distance(a)-distance(b));
+      const priority=id=>quests && !full?(id==='gulls'?2:Number(!!questAt(id))):0;
+      left.sort((a,b)=>priority(b)-priority(a) || distance(a)-distance(b));
       const id=left.shift();
       secure(id);
       if(full) patrol(i,id);
       if(signals && n<2) answerLight(i,n?'gate':'stores');
     }
     const last=row.at(-1);
+    if(quests) {
+      const q=QUESTS[i],gift=earned(s,q);
+      if(!gift) throw Error('Unfinished quest '+q.title);
+      (stats.favours??=[]).push(q[gift].favour);
+    }
     if(lostGear || shipyard) recoverLostGear(i);
     secure(last);
     if (i===1 || i===4) sample('dock-'+(i+1));
@@ -619,6 +670,7 @@ try {
     if (s.shore!=='harbour') command('tow');
     command('season');
     if(s.signals) throw Error('Lights must reset next tide');
+    if(s.isles) throw Error('Settlements must reset next tide');
     checkpoint();
     console.log('Resuming with the same ship in tide',s.season+1);
     campaign();
