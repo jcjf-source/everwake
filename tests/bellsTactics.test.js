@@ -1,0 +1,202 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { startAtHarbour } from '../tools/previewReach.js';
+import { createTurnSystem } from '../src/core/game.js';
+import { serializeGame, restoreGame } from '../src/systems/persistence.js';
+import { fleetFits } from '../src/systems/fleetSave.js';
+import { FOES } from '../src/systems/naval.js';
+import { mooring } from '../src/world/seaChart.js';
+import { makeContact, opening, resume } from '../src/bells/encounter.js';
+import { phaseOf, threshold, salvoAt } from '../src/bells/rivals.js';
+import { warning, STRIKES } from '../src/bells/tactics.js';
+import { ABOARD } from '../src/bells/catalogue.js';
+import { PARTY_IDS, canBoard, boardReach } from '../src/bells/boarding.js';
+import { aboard, initial, pick } from '../src/bells/cards.js';
+import { plot, resolve, suggest } from '../src/bells/battle.js';
+
+const harbour=startAtHarbour('everwake'), snapshot=serializeGame(harbour);
+const turns=createTurnSystem();
+function restore(data) {
+  const result=restoreGame(data,{makeWorld:()=>harbour.world,inactiveZone:harbour.inactiveZone});
+  assert.ok(result.ok,result.error);
+  return result.game;
+}
+function run(g,id,args={}) {
+  const r=turns.perform(g,{type:'fleet',id,...args});
+  assert.ok(r.ok,r.reason??r.error);
+}
+function cast(id='steps') {
+  const g=restore(snapshot);
+  run(g,'commission');
+  if(!g.ship.bells) run(g,'bells.join');
+  run(g,'cast');
+  const to=mooring(g.world,id);
+  for(let i=0;i<15 && !g.ship.battle;i++) run(g,'sail',{to});
+  assert.equal(g.ship.quarry,id);
+  return g;
+}
+const order=(...ids)=>({slots:initial().slots.map((_,i)=>!ids[i]?null:
+  ABOARD.includes(ids[i])||PARTY_IDS.includes(ids[i])?aboard(ids[i]):pick(ids[i])),keep:null});
+const detail=(g,o)=>({round:g.ship.battle.round,seed:g.ship.battle.seed,keep:o.keep,
+  slots:o.slots.map(item=>item?.card??item?.ship??null)});
+function play(g,...ids) {
+  const {state,rig}=resume(g.ship),plan=order(...ids);
+  const p=plot(state,plan,rig);
+  assert.equal(p.reason,'');
+  run(g,'bells.play',{detail:detail(g,plan)});
+  const reloaded=restore(serializeGame(g));
+  assert.deepEqual(resume(reloaded.ship).state,p.next);
+  return p;
+}
+function reject(g,...ids) {
+  const before=structuredClone(g.ship),turn=g.clock.turn;
+  assert.equal(turns.perform(g,{type:'fleet',id:'bells.play',detail:detail(g,order(...ids))}).ok,false);
+  assert.deepEqual(g.ship,before);
+  assert.equal(g.clock.turn,turn);
+}
+
+test('The last pre-strike Gull Rock recording retains its firing angles, hands and damage',()=>{
+  const g=cast('gulls');
+  g.ship.battle.bells.tactics=1;
+  for(const [ids,foe,wake,x,hand] of [
+    [['left','wick'],32,0,-21.53147,['netBolt','brace','charge','freshWatch','guns']],
+    [['guns',null,null,'left'],18,27,64.47312,['guns:2','pump','bullseye','guns','steelBolt']],
+    [[null,'right','bullseye'],0,22,149.44762,['guns:2','pump','bullseye','guns','steelBolt']],
+  ]) {
+    const p=play(g,...ids);
+    assert.ok(p.incoming.move);
+    assert.ok(!p.windup && !p.next.mark && !p.next.primed && !canBoard(p.state));
+    assert.deepEqual([p.next.foe,p.next.wake,p.next.hp,p.next.deck.hand],[foe,wake,26,hand]);
+    assert.ok(Math.abs(p.next.enemy.x-x)<.00001);
+  }
+});
+
+test('The opening lesson stays clear, then every rival declares an attack with a fixed target',()=>{
+  const g=cast('gulls');
+  assert.equal(play(g,'left','wick').windup,null);
+  assert.equal(resume(g.ship).state.mark,'hooked');
+  assert.equal(play(g,'guns',null,null,'left').windup.name,'Bone bite');
+  assert.deepEqual(Object.keys(STRIKES).sort(),Object.keys(FOES).sort());
+  assert.equal(new Set(Object.values(STRIKES).map(s=>s.name)).size,12);
+  for(const kind of Object.keys(FOES)) {
+    const s={...g.ship,quarry:'steps',slots:[],wake:64};
+    s.battle=makeContact(s,{type:'guard',kind,sea:0},1);
+    const {state,rig}=opening(s);
+    const spec=STRIKES[kind];
+    const p=plot({...state,round:spec.first},initial(),rig);
+    assert.ok(!p.reason && p.next.primed && !p.windup.ready,kind);
+    const next={...p.next,faults:[]};
+    const fire=plot(next,initial(),rig);
+    const veer=plot(next,order('left'),rig);
+    assert.ok(fire.windup.ready);
+    assert.equal(fire.incoming.power,salvoAt({...next,primed:false}).power+spec.extra);
+    assert.equal(fire.incoming.station,spec.station);
+    assert.deepEqual(fire.incoming,veer.incoming);
+    assert.equal(fire.chase,false);
+    assert.equal(veer.chase,false);
+    assert.ok(!fire.next.primed && !veer.next.primed);
+  }
+});
+
+test('A warning can be broken now or left for an interrupt or clean dodge on the next pass',()=>{
+  const g=cast(),{state,rig}=resume(g.ship);
+  const broken=plot(state,order('left','steelBolt','iron'),rig);
+  assert.ok(broken.interrupted && !broken.stopped && !broken.next.primed);
+  assert.ok(broken.blast>0,'the usual shot still fires on the warning turn');
+  assert.equal(plot(broken.next,initial(),rig).windup,null);
+  const first=play(g,'left','iron');
+  assert.ok(first.next.primed);
+  const due=resume(g.ship).state;
+  const take=plot(due,initial(),rig),dodge=plot(due,order('left'),rig);
+  assert.ok(take.danger && take.blast===21);
+  assert.ok(!dodge.danger && !dodge.chase && !dodge.blast);
+  const counter=play(g,'left','netBolt','iron');
+  assert.ok(counter.interrupted && counter.stopped && !counter.blast);
+  assert.ok(!counter.next.primed);
+});
+
+test('Hooked and Exposed use the last hit, expire, and pay once even after a miss and a reload',()=>{
+  const g=cast();
+  const bow=play(g,'left','iron');
+  assert.equal(bow.next.mark,'hooked');
+  const {state,rig}=resume(g.ship);
+  const miss=plot(state,order('left','guns:2'),rig);
+  assert.ok(!miss.dealt && !miss.next.mark);
+  const mix=plot(state,order('guns:2','left','iron'),rig);
+  assert.equal(mix.next.mark,'hooked');
+  const guns=play(g,'guns:2','left');
+  assert.equal(guns.next.mark,'exposed');
+  assert.equal(guns.events[0].follow.name,'Hooked');
+  assert.equal(guns.dealt,plot({...state,mark:undefined},guns.order,rig).dealt+5);
+  const later=play(g,'iron','right','bullseye','left');
+  const plain=plot({...later.state,mark:undefined},later.order,rig);
+  assert.equal(later.events[0].follow,undefined);
+  assert.equal(later.events[2].follow.name,'Exposed');
+  assert.equal(later.dealt,plain.dealt+5);
+  assert.equal(later.next.wake,plain.next.wake-8);
+  const twice=plot({...later.state,mark:'exposed'},order('right','iron','left','bullseye'),rig);
+  assert.equal(twice.events.filter(e=>e.follow).length,1);
+});
+
+test('Boarding requires a ship, a free bell, a close approach and a working station',()=>{
+  const beast=cast('gulls');
+  reject(beast,'cutRig');
+  const old=cast();
+  old.ship.battle.bells.tactics=1;
+  reject(old,'left','kegRaid');
+  const g=cast();
+  reject(g,'left','cutRig');
+  play(g,'left','iron');
+  reject(g,'kegRaid');
+  reject(g,'left','cutRig','kegRaid');
+  reject(g,'left','cutRig','iron');
+  reject(g,'left','kegRaid','guns:2');
+  const {state,rig}=resume(g.ship);
+  assert.equal(boardReach(state),155);
+  assert.equal(boardReach({...state,mark:undefined}),110);
+  const dry=plot({...state,mark:undefined},order('left','cutRig'),rig);
+  assert.match(dry.reason,/131 m apart/);
+  const snared={...state,faults:['bow']};
+  assert.equal(resolve(snared,order('left','cutRig'),rig),null);
+  assert.ok(resolve(snared,order('left','patch','cutRig'),rig)?.boarded);
+  const choice=suggest(plot(state,order('guns:2','left'),rig),aboard('cutRig'));
+  assert.equal(choice.index,2);
+  assert.equal(choice.trial.boarding.gap,144);
+  assert.ok(!g.ship.battle.bells.boarded);
+});
+
+test('Choose a party once per fight. A raid has a different crew, Wake and return shot',()=>{
+  const g=cast();
+  play(g,'left','steelBolt','iron');
+  const other=restore(serializeGame(g));
+  const cut=play(g,'left','cutRig'),raid=play(other,'left','kegRaid');
+  assert.deepEqual([cut.used,cut.dealt,cut.next.wake,cut.blast],[1,4,0,0]);
+  assert.deepEqual([raid.used,raid.dealt,raid.next.wake,raid.blast],[2,18,18,6]);
+  assert.ok(cut.stopped && !raid.stopped);
+  assert.equal(cut.shots.length,0);
+  assert.ok(cut.next.boarded && raid.next.boarded && !canBoard(raid.next));
+  reject(g,'kegRaid');
+  reject(other,'cutRig');
+  const bad=structuredClone(g.ship);
+  bad.battle.bells.turns[1].slots[1]='kegRaid';
+  assert.equal(fleetFits(bad,g.world,g.player.position),false);
+  assert.equal(resolve(cut.next,order('iron'),cut.rig)?.boarded,true);
+});
+
+test('Boarders cannot spend a charge after a phase break or hide the cost of a powder breach',()=>{
+  const g=cast();
+  const {next:state,rig}=play(g,'left','iron');
+  const hot=plot({...state,wake:95},order('left','kegRaid'),rig);
+  assert.ok(hot.breach && hot.taken===9);
+  const phased={...state,rival:{...state.rival,stages:2},foe:30};
+  const cut=plot(phased,order('left','cutRig'),rig);
+  assert.ok(cut.transition && cut.dealt===1 && !cut.next.mark && !cut.next.primed && cut.next.boarded);
+  assert.equal(resolve(phased,order('left','iron','kegRaid'),rig),null);
+  const s=g.ship;
+  s.battle=makeContact(s,{type:'abyss',kind:'leviathan',sea:6},1);
+  let eye=opening(s).state;
+  for(const counter of ['turn','pair','stern','quiet']) {
+    assert.equal(warning(eye,phaseOf(eye)).counter,counter);
+    eye={...eye,foe:threshold(eye)};
+  }
+});

@@ -429,7 +429,7 @@ test('Telegraphed rivals change their courses without reading the player’s ord
 test('In-progress saves from before rival tactics still replay their exact original courses',()=>{
   const g=enter();
   cast(g);
-  assert.equal(g.ship.battle.bells.tactics,1);
+  assert.equal(g.ship.battle.bells.tactics,2);
   delete g.ship.battle.bells.tactics;
   for(let i=0;i<2;i++) play(g);
   const old=resume(g.ship);

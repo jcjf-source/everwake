@@ -1,5 +1,7 @@
 import { watchEffects } from './support.js';
-import { phaseCeiling, threshold } from './rivals.js';
+import { phaseCeiling, phaseOf, threshold } from './rivals.js';
+import { warning, countered, followUp } from './tactics.js';
+import { boardReach, PARTY_IDS } from './boarding.js';
 import { gearFields, sourceFor } from './equipment.js';
 import { pack } from './loadouts.js';
 import { comboTracker } from './combos.js';
@@ -38,12 +40,17 @@ function validate(state,order) {
   if(!state || state.outcome || !order || typeof order!=='object' || 'course' in order ||
      !Array.isArray(order.slots) || order.slots.length!==4) return false;
   const available=new Set(state.deck.hand),ship=new Set(shipCards(state));
+  let boarding=false;
   if(order.keep!=null && !available.delete(order.keep)) return false;
   for(const slot of order.slots) {
     if(slot===null) continue;
     if(!slot || typeof slot!=='object') return false;
     if(slot.ship!==undefined) {
       if(slot.card!==undefined || slot.id!==slot.ship || !ship.delete(slot.id)) return false;
+      if(PARTY_IDS.includes(slot.id)) {
+        if(boarding) return false;
+        boarding=true;
+      }
     } else if(!available.delete(slot.card) || kind(slot.card)!==slot.id) return false;
   }
   return true;
@@ -53,14 +60,15 @@ function validate(state,order) {
 // disable a gun before the next card needs it.
 function watch(state,hands) {
   const faults=new Set(state.faults);
-  let used=0,hp=state.hp,trim=0,at=state.player;
-  return (item,index,cmd,target)=>{
+  let used=0,hp=state.hp,trim=0,at=state.player,away=null;
+  return (item,index,cmd,target,holding)=>{
     const id=item?.id;
     const e={index,t:(index+1)/4,id,item,cmd,error:'',crew:'',fixed:[],heal:0,target};
     if(cmd) {
       e.crew=hands.slice(used,used+cmd.cost).padEnd(cmd.cost,'?');
       used+=cmd.cost;
       if(used>hands.length) e.error='Need '+(used-hands.length)+' more crew';
+      else if(away && cmd.station===away) e.error=STATIONS[away]+' crew away · fire before boarding';
       else if(cmd.bend && faults.has('helm')) e.error='Jammed helm · repair first';
       else if(faults.has(cmd.station) && !(cmd.station==='guns' && state.fit?.gear.chainmail)) e.error=FAULT[cmd.station]+' '+STATIONS[cmd.station].toLowerCase()+' · repair first';
       else if(id==='patch' && !faults.size) e.error='All stations repaired';
@@ -74,6 +82,13 @@ function watch(state,hands) {
     const move=leg(e.error?null:cmd,trim);
     trim=move.trim;
     at=helm(at,move.bend,move.run)(1);
+    if(cmd?.board && !e.error) {
+      const reach=boardReach(state);
+      e.gap=Math.ceil(distance(at,target));
+      if(holding) e.error='Enemy broke off · recall boarders';
+      else if(e.gap>reach) e.error=e.gap+' m apart · board within '+reach+' m';
+      else away=cmd.station;
+    }
     return {e:{...e,at,bend:move.bend,turn:move.bend,run:move.run,hp,used},faults};
   };
 }
@@ -89,17 +104,19 @@ export function plot(state,order,rig) {
   const enemy=pursuit(state);
   if(!enemy) return null;
   const incoming=threat(state,enemy);
+  const windup=warning(state,phaseOf(state));
+  const marks=state.rival?.strike && followUp(state);
   const combos=comboTracker(state);
   const watchKit=state.fit && watchEffects(state,combos.carry);
   const floor=threshold(state);
   let bonus=state.carry?.bonus??0,guard=(hull?.guard??0)+(state.carry?.guard??0);
   if(round===1 && state.fit) guard+=state.fit.guard;
   let wind=0,wake=state.wake,foe=state.foe,breaches=0,echo=0;
-  let stilled=false,absorbed=null,cover=0,turned=false;
+  let stilled=false,absorbed=null,cover=0,turned=false,boarding=null;
   const shots=[],events=[];
   for(const [index,item] of order.slots.entries()) {
     const c=combos.before(kit[item?.id],index,wake,guard);
-    const {e,faults}=assign(item,index,c,enemy((index+1)/4));
+    const {e,faults}=assign(item,index,c,enemy((index+1)/4),foe<=floor);
     events.push(e);
     e.before=bonus;
     if(!e.error && c) {
@@ -110,13 +127,20 @@ export function plot(state,order,rig) {
           guard+=cover;
         }
       }
-      if(c.power && foe>floor) {
+      if(c.board) {
+        boarding=e;
+        e.dealt=Math.min(foe-floor,c.harm);
+        foe-=e.dealt;
+        e.sunk=foe===0;
+        if(floor && foe===floor) e.phaseBreak=true;
+      } else if(c.power && foe>floor) {
         const shot=aim(e.at,e.target,c,bonus);
         if(shot.hits && c.station==='bow') {
           if(shot.rake) shot.damage+=(hull?.precision??0)+(c.stern??0);
           wake=Math.max(0,wake-(hull?.drain??0));
           if(sea===GLASS) stilled=true;
         }
+        if(shot.hits && marks) wake=marks.hit(e,shot,wake);
         if(shot.hits && watchKit) ({guard,wake}=watchKit.firing(e,shot,wake,guard,foe,faults));
         if(shot.hits && sea===DRIFTWOOD && absorbed==null && raftUp(round,quiet(state))) {
           absorbed=timberLoss(shot.damage);
@@ -169,8 +193,11 @@ export function plot(state,order,rig) {
   const ringing=!!foe && sea===MOURNING && tollDue(round,wake);
   const toll=ringing && last.used>=hands.length?TOLL:0;
   const danger=inside(incoming,end);
-  const chase=!danger && distance(end,incoming.at)<=(state.reach??CHASE);
-  const blast=!foe || transition?0:danger?incoming.power:chase?state.bow??BOW_HIT:0;
+  const cut=!!boarding?.cmd.suppress;
+  const interrupted=!!foe && !transition && !!windup && (cut || countered(windup,{events,shots,wake,breaches}));
+  const stopped=cut || !!windup?.ready && interrupted;
+  const chase=!windup?.ready && !danger && distance(end,incoming.at)<=(state.reach??CHASE);
+  const blast=!foe || transition || stopped?0:danger?incoming.power:chase?state.bow??BOW_HIT:0;
   if(watchKit) guard=watchKit.protect(blast,danger,guard,last.faults);
   const drag=state.campaign && foe?Math.max(0,round-12):0;
   const hurt=Math.max(0,blast-guard),loss=hurt+toll+9*breaches+drag;
@@ -186,19 +213,24 @@ export function plot(state,order,rig) {
     next.used=watchKit.used;
     if(taken<loss) next.saved=true;
     if(state.tender) {
-      const danger=foe && !transition && guard<3 && last.used>=hands.length;
+      const danger=foe && !transition && !stopped && guard<3 && last.used>=hands.length;
       next.tender={...state.tender,hp:Math.max(0,state.tender.hp-(danger?state.tender.harm:0))};
     }
   }
   if(Object.keys(combos.carry).length) next.carry=combos.carry;
   else delete next.carry;
+  if(windup && !windup.ready && !interrupted && !transition && !outcome) next.primed=true;
+  else delete next.primed;
+  if(marks?.next && !transition && !outcome) next.mark=marks.next;
+  else delete next.mark;
+  if(boarding) next.boarded=true;
   const invalid=events.find(e=>e.error);
   const trapped=!outcome && !invalid && contact===null && distance(end,incoming.at)<400 && !pursuit(next);
   const reason=invalid?BELLS[invalid.index]+' · '+invalid.error:contact!==null?'Hull collision · move a turn card':
     trapped?'No room for the next pass · change a card':'';
   return {state,order,rig,sail,enemy,events,end,shots,incoming,next,kit,
     collision:contact,trapped,reason,danger,chase,damage,blast,hurt,taken,guard,breach:breaches>0,breaches,echo,
-    hands,toll,drag,ringing,growth,stilled,absorbed,cover,
+    hands,toll,drag,ringing,growth,stilled,absorbed,cover,windup,interrupted,stopped,boarding,
     sunk:!foe,dealt,heal:last.hp+extra-state.hp,used:last.used,transition,calls:watchKit?.calls??[],
     length:events.reduce((n,e)=>n+e.run,0),turn:Math.round(angle(end.h-state.player.h)/DEG)};
 }
@@ -210,7 +242,8 @@ export function resolve(state,order,rig) {
 
 // A tap takes the next empty bell. For a weapon, prefer the first open
 // bell that actually connects. A deliberate drop always picks its own
-// bell. Inspection and play both use the same choice.
+// bell. A boarding party needs a clear crossing with its station free.
+// Inspection and play both use the same choice.
 export function suggest(p,item,drop) {
   const {state,order,rig,focus=0}=p;
   const start=drop??nextOpen(order,focus);
@@ -225,7 +258,9 @@ export function suggest(p,item,drop) {
     trial.focus=i;
     const option={...next,trial};
     if(!first) first=option;
-    if(drop!==undefined || !p.kit[item.id].power || !trial.reason && trial.events[i].shot?.hits) return option;
+    const card=p.kit[item.id];
+    if(drop!==undefined || !card.board && !card.power) return option;
+    if(!trial.reason && (card.board || trial.events[i].shot?.hits)) return option;
   }
   return first;
 }

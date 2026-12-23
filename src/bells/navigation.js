@@ -72,11 +72,12 @@ export function threat(state,enemy) {
   const {i,move,half,power,station}=salvoAt(state,phaseOf(state));
   const at=enemy(1);
   const side=angle(bearing(player,at)-player.h)<0?-1:1;
-  const yaw=move?.aim==null?[-24,-8,12,-32][i]:side*move.aim;
+  const strike=state.primed?state.rival.strike:null;
+  const yaw=strike?0:move?.aim==null?[-24,-8,12,-32][i]:side*move.aim;
   const aim=helm(player,yaw,STRIDE*4)(1);
   const d=distance(at,aim);
-  const far=Math.min(428,d+[44,82,61,84][i]);
-  return {at,h:bearing(at,aim),near:Math.min(far-8,Math.max(0,d-[52,72,65,94][i])),far,
+  const far=Math.min(428,d+(strike?.depth??[44,82,61,84][i]));
+  return {at,h:bearing(at,aim),near:Math.min(far-8,Math.max(0,d-(strike?.depth??[52,72,65,94][i]))),far,
     half:half*DEG,power,station,move};
 }
 
