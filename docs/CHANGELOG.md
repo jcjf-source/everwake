@@ -5,6 +5,14 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The painted interface, all the way in
+
+- Scenes, rewards, the Pack, Log, Atlas, Menu, every sanctuary station, Wildsongs, the keepers' halls and battle now use the carved stone, forged plaques and medallions. The flat boxes inside them are gone.
+- An enemy's intent stands on a cut stone plaque set in iron.
+- Buttons keep their words clear of the clasps, the lantern no longer covers "Health", and the sanctuary's dock shows its signs again.
+- On a phone on its side the last answer to a scene can be reached, and on a very short phone the health bars stay in view.
+- The Drowned Reach's own screens are unchanged.
+
 ### Crafting shows the cards
 
 - At the workbench, **Craft for the pouch** now shows each card’s picture, laid out like the Mastery list. Hover over it, or tap **View**, to see the whole card.

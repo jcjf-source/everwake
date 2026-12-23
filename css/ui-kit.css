@@ -13,10 +13,10 @@
  */
 
 :root {
-  --stone-bg-basalt: linear-gradient(180deg, rgba(15, 18, 22, 0.24) 0%, rgba(10, 12, 15, 0.48) 100%), url("../assets/ui/stone-bg-basalt.webp") 0 0 / 320px 320px repeat;
-  --stone-bg-basalt-deep: linear-gradient(180deg, rgba(11, 13, 17, 0.56) 0%, rgba(8, 10, 13, 0.72) 100%), url("../assets/ui/stone-bg-basalt.webp") 0 0 / 280px 280px repeat;
-  --stone-bg-waystone: linear-gradient(180deg, rgba(14, 21, 27, 0.24) 0%, rgba(10, 15, 20, 0.48) 100%), url("../assets/ui/stone-bg-waystone.webp") 0 0 / 320px 320px repeat;
-  --stone-bg-ember: linear-gradient(180deg, rgba(24, 14, 12, 0.28) 0%, rgba(14, 9, 8, 0.52) 100%), url("../assets/ui/stone-bg-ember.webp") 0 0 / 320px 320px repeat;
+  --stone-bg-basalt: linear-gradient(180deg, rgba(15, 18, 22, 0.24) 0%, rgba(10, 12, 15, 0.48) 100%) border-box, url("../assets/ui/stone-bg-basalt.webp") 0 0 / 320px 320px repeat border-box;
+  --stone-bg-basalt-deep: linear-gradient(180deg, rgba(11, 13, 17, 0.56) 0%, rgba(8, 10, 13, 0.72) 100%) border-box, url("../assets/ui/stone-bg-basalt.webp") 0 0 / 280px 280px repeat border-box;
+  --stone-bg-waystone: linear-gradient(180deg, rgba(14, 21, 27, 0.24) 0%, rgba(10, 15, 20, 0.48) 100%) border-box, url("../assets/ui/stone-bg-waystone.webp") 0 0 / 320px 320px repeat border-box;
+  --stone-bg-ember: linear-gradient(180deg, rgba(24, 14, 12, 0.28) 0%, rgba(14, 9, 8, 0.52) 100%) border-box, url("../assets/ui/stone-bg-ember.webp") 0 0 / 320px 320px repeat border-box;
 }
 
 /* ================================================================ 1. Panel Frames (9-Slice) */
@@ -47,13 +47,12 @@
   border: 16px solid transparent;
   border-radius: 0;
   border-image: url("../assets/ui/frame-basalt.webp") 78 / 16px round;
-  background-clip: padding-box;
   box-shadow: 0 24px 56px rgba(0, 0, 0, 0.78);
 }
 
 /* Waystone Frost-Ash accent tier for Atlas & Wildsongs dialogs */
-.world-dialog.atlas-dialog,
-.world-dialog.wildsongs-dialog {
+#map-dialog.world-dialog,
+#songs-dialog.world-dialog {
   background: var(--stone-bg-waystone);
   border-image-source: url("../assets/ui/frame-waystone.webp");
   box-shadow:
@@ -61,9 +60,8 @@
     0 0 28px rgba(157, 180, 192, 0.14);
 }
 
-/* Hearth-Ember accent tier for Recovery & Hound alerts */
-.world-dialog.recovery-dialog,
-.hound-beat {
+/* Hearth-Ember accent tier for Recovery alerts. (Not the Hound's coming: .hound-beat is the dark over the whole map.) */
+.world-dialog.recovery-dialog {
   background: var(--stone-bg-ember);
   border: 16px solid transparent;
   border-image: url("../assets/ui/frame-ember.webp") 78 / 16px round;
@@ -83,7 +81,6 @@
   border: 11px solid transparent;
   border-radius: 0;
   border-image: url("../assets/ui/frame-basalt.webp") 78 / 11px round;
-  background-clip: padding-box;
   box-shadow: 0 14px 30px rgba(0, 0, 0, 0.66);
 }
 .field-note,
@@ -104,7 +101,6 @@
   border: 16px solid transparent;
   border-radius: 0;
   border-image: url("../assets/ui/frame-basalt.webp") 78 / 16px round;
-  background-clip: padding-box;
   box-shadow: 0 22px 48px rgba(0, 0, 0, 0.74);
 }
 #cairn-tip,
@@ -113,7 +109,6 @@
   border-radius: 0;
   border-image: url("../assets/ui/frame-waystone.webp") 78 / 8px round;
   background: var(--stone-bg-waystone);
-  background-clip: padding-box;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.62);
 }
 
@@ -123,19 +118,18 @@
   border: 10px solid transparent;
   border-radius: 0;
   border-image: url("../assets/ui/frame-basalt.webp") 78 / 10px round;
-  background-clip: padding-box;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.62);
 }
 
 /* ================================================================ 2. Buttons & Tactile Controls */
 /* All standard buttons become painted chiseled slate plaques */
 .ui-btn-slate,
-.hud-button:not(.hud-button--icon):not(.hud-button--pack):not(.hud-button--heal):not(.pack-table__close):not(.station):not(.hud-button--primary):not(.hud-button--danger),
+.hud-button:not(.hud-button--icon):not(.hud-button--pack):not(.hud-button--heal):not(.pack-table__close):not(.station):not(.hud-button--primary):not(.hud-button--danger):not(.battle-basic),
 .log-quest__go {
   border: 7px solid transparent;
   border-width: 7px 14px;
   border-radius: 0;
-  border-image: url("../assets/ui/btn-slate.webp") 28 54 fill / 9px 18px stretch;
+  border-image: url("../assets/ui/btn-slate.webp") 28 72 fill / 9px 18px stretch;
   background: transparent;
   color: var(--fjord-bone);
   font-family: var(--font-display);
@@ -147,7 +141,7 @@
   transition: filter 130ms var(--ease-out), transform 90ms ease-out;
 }
 .ui-btn-slate:hover:not(:disabled),
-.hud-button:not(.hud-button--icon):not(.hud-button--pack):not(.hud-button--heal):not(.pack-table__close):not(.station):not(.hud-button--primary):not(.hud-button--danger):hover:not(:disabled),
+.hud-button:not(.hud-button--icon):not(.hud-button--pack):not(.hud-button--heal):not(.pack-table__close):not(.station):not(.hud-button--primary):not(.hud-button--danger):not(.battle-basic):hover:not(:disabled),
 .log-quest__go:hover:not(:disabled) {
   background: transparent;
   color: var(--cream-50);
@@ -155,21 +149,22 @@
   box-shadow: none;
 }
 .ui-btn-slate:active:not(:disabled),
-.hud-button:not(.hud-button--icon):not(.hud-button--pack):not(.hud-button--heal):not(.pack-table__close):not(.station):not(.hud-button--primary):not(.hud-button--danger):active:not(:disabled),
+.hud-button:not(.hud-button--icon):not(.hud-button--pack):not(.hud-button--heal):not(.pack-table__close):not(.station):not(.hud-button--primary):not(.hud-button--danger):not(.battle-basic):active:not(:disabled),
 .log-quest__go:active:not(:disabled) {
   transform: translateY(1px);
   filter: brightness(0.92);
   box-shadow: none;
 }
 /* Active / toggled state on painted slate buttons */
-.hud-button:not(.hud-button--icon):not(.hud-button--pack):not(.hud-button--heal):not(.pack-table__close)[aria-pressed="true"] {
+.hud-button:not(.hud-button--icon):not(.hud-button--pack):not(.hud-button--heal):not(.pack-table__close):not(.station):not(.hud-button--primary):not(.hud-button--danger):not(.battle-basic)[aria-pressed="true"] {
   border-image: url("../assets/ui/btn-primary.webp") 28 54 fill / 9px 18px stretch;
   background: transparent;
   color: var(--cream-50);
   filter: drop-shadow(0 0 10px rgba(217, 93, 57, 0.34)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.62));
   box-shadow: none;
 }
-.hud-button:not(.hud-button--icon):not(.hud-button--pack):not(.hud-button--heal):not(.pack-table__close):disabled {
+.hud-button:is(.hud-button--primary, .hud-button--danger):disabled,
+.hud-button:not(.hud-button--icon):not(.hud-button--pack):not(.hud-button--heal):not(.pack-table__close):not(.station):not(.hud-button--primary):not(.hud-button--danger):not(.battle-basic):disabled {
   filter: saturate(0.35) brightness(0.68);
   opacity: 0.72;
   background: transparent;
@@ -199,7 +194,6 @@
   border-radius: 0;
   border-image: url("../assets/ui/frame-basalt.webp") 78 / 6px round;
   background: #101215;
-  background-clip: padding-box;
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8), 0 4px 10px rgba(0, 0, 0, 0.55);
 }
 #quality-control .hud-button {
@@ -331,12 +325,10 @@
   border: 8px solid transparent;
   border-radius: 0;
   border-image: url("../assets/ui/frame-basalt.webp") 78 / 8px round;
-  background-clip: padding-box;
   box-shadow: 0 10px 22px rgba(0, 0, 0, 0.68);
   transition: transform 140ms var(--ease-out), filter 160ms var(--ease-out);
 }
-.hud-button--pack,
-.hud-button--pack:is(.hud-button--log, .hud-button--map) {
+.hud-button--pack {
   width: 4.9rem;
   height: 4.9rem;
   padding: 0;
@@ -344,8 +336,7 @@
   place-items: center;
   gap: 0;
 }
-.hud-button--pack .hud-button__icon,
-.hud-button--pack:is(.hud-button--log, .hud-button--map) .hud-button__icon {
+.hud-button--pack .hud-button__icon {
   width: 3.3rem;
   height: 3.3rem;
   margin: 0;
@@ -376,7 +367,6 @@
   border: 7px solid transparent;
   border-radius: 0;
   border-image: url("../assets/ui/frame-basalt.webp") 78 / 7px round;
-  background-clip: padding-box;
   box-shadow: 0 10px 22px rgba(0, 0, 0, 0.62);
 }
 
@@ -394,7 +384,7 @@
   border: 6px solid transparent;
   border-width: 5px 10px;
   border-radius: 0;
-  border-image: url("../assets/ui/btn-slate.webp") 28 54 fill / 7px 12px stretch;
+  border-image: url("../assets/ui/btn-slate.webp") 28 72 fill / 7px 12px stretch;
   background: transparent;
   color: var(--fjord-ash);
   filter: brightness(0.84);
@@ -417,7 +407,6 @@
   border-radius: 0;
   border-image: url("../assets/ui/frame-basalt.webp") 78 / 6px round;
   background: var(--craft-grain), linear-gradient(180deg, #1b1f24 0%, #13161a 100%);
-  background-clip: padding-box;
   box-shadow: -3px 4px 12px rgba(0, 0, 0, 0.55);
 }
 .log-tab[aria-selected="true"] {
@@ -477,7 +466,6 @@
   border-radius: 0;
   border-image: url("../assets/ui/frame-basalt.webp") 78 / 4px round;
   background: var(--craft-grain), linear-gradient(180deg, rgba(34, 39, 46, 0.95), rgba(18, 21, 25, 0.98));
-  background-clip: padding-box;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.56);
 }
 
@@ -494,7 +482,6 @@
   border-radius: 0;
   border-image: url("../assets/ui/frame-basalt.webp") 78 / 6px round;
   background: var(--stone-bg-basalt-deep);
-  background-clip: padding-box;
   box-shadow:
     inset 0 2px 6px rgba(0, 0, 0, 0.62),
     0 5px 12px rgba(0, 0, 0, 0.48);
@@ -505,13 +492,8 @@
   border-radius: 0;
   border-image: url("../assets/ui/frame-waystone.webp") 78 / 5px round;
   background: var(--stone-bg-waystone);
-  background-clip: padding-box;
   color: var(--frost-100);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.68), 0 0 14px rgba(157, 180, 192, 0.22);
-}
-.hud-log__callout::before {
-  background: #212a32;
-  border-color: var(--frost-300);
 }
 .wanderer .wanderer__bg.is-chosen,
 .cairn-projects button[aria-pressed="true"],
@@ -604,7 +586,6 @@
 .battle-pile {
   border: 5px solid transparent;
   border-image: url("../assets/ui/frame-basalt.webp") 78 / 5px round;
-  background-clip: padding-box;
 }
 
 /* ================================================================ 5. Custom Gauges & Meters */
@@ -749,7 +730,7 @@
 /* Subtle diamond ornament on section subheadings (SETTINGS, WORLD, BACKGROUND, etc.) */
 .pack-heading::before {
   content: "◆";
-  margin-right: 0.45em;
+  margin-right: 0;
   color: var(--frost-300);
   font-size: 0.7em;
   vertical-align: 0.1em;
@@ -762,7 +743,6 @@
   border-radius: 0;
   border-image: url("../assets/ui/frame-basalt.webp") 78 / 9px round;
   background: var(--stone-bg-basalt);
-  background-clip: padding-box;
   box-shadow: 0 14px 30px rgba(0, 0, 0, 0.72);
 }
 .battle-dialog .battle-weapon .battle-act {
@@ -773,7 +753,7 @@
     inset 0 -2px 0 rgba(8, 10, 12, 0.72),
     0 2px 5px rgba(0, 0, 0, 0.55);
 }
-.battle-dialog .battle-weapon .battle-act:hover:not([data-used]) {
+.battle-dialog .battle-weapon .battle-act:hover:not([data-used], [data-disabled]) {
   border-color: var(--frost-rim);
   background: var(--stone-bg-basalt);
   box-shadow:
@@ -812,7 +792,6 @@
   border-radius: 0;
   border-image: url("../assets/ui/frame-basalt.webp") 78 / 8px round;
   background: var(--stone-bg-basalt);
-  background-clip: padding-box;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.68);
 }
 .battle-dialog .battle-orb__pip {
@@ -838,7 +817,7 @@
   border: 6px solid transparent;
   border-width: 6px 14px;
   border-radius: 0;
-  border-image: url("../assets/ui/btn-slate.webp") 28 54 fill / 8px 16px stretch;
+  border-image: url("../assets/ui/btn-slate.webp") 28 72 fill / 8px 16px stretch;
   background: transparent;
   box-shadow: none;
   filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.68));
@@ -866,14 +845,12 @@
   border: 6px solid transparent;
   border-radius: 0;
   border-image: url("../assets/ui/frame-basalt.webp") 78 / 6px round;
-  background-clip: padding-box;
 }
 .battle-dialog .battle-pile-view__card {
   border: 14px solid transparent;
   border-radius: 0;
   border-image: url("../assets/ui/frame-basalt.webp") 78 / 14px round;
   background: var(--stone-bg-basalt);
-  background-clip: padding-box;
 }
 
 /* Enemy intent badges: compact carved ember/waystone plaques */
@@ -883,7 +860,6 @@
   border-radius: 0;
   border-image: url("../assets/ui/frame-ember.webp") 78 / 5px round;
   background: var(--stone-bg-ember);
-  background-clip: padding-box;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.72);
 }
 .battle-dialog .battle-enemy:is([data-intent="guard"], [data-intent="ward"], [data-intent="counter"]) .battle-enemy__intent:not(:empty) {
@@ -892,7 +868,6 @@
   border-radius: 0;
   border-image: url("../assets/ui/frame-waystone.webp") 78 / 5px round;
   background: var(--stone-bg-waystone);
-  background-clip: padding-box;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.72);
 }
 

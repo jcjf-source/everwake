@@ -577,19 +577,22 @@ const EMBLEM = Object.freeze({
   attack: 'rgb(178,56,44)', heavy: 'rgb(208,44,34)', steel: 'rgb(70,104,140)', open: 'rgb(62,132,80)', wait: 'rgb(168,114,48)', safe: 'rgb(70,104,140)',
 });
 
-/** Rounded rectangle path helper (compatible with all Canvas2D implementations). */
-function roundRectPath(ctx, x, y, w, h, rad) {
-  const r = Math.min(rad, w / 2, h / 2);
+/** A plate with its corners cut, as the painted kit's stone plaques (css/ui-kit.css). */
+function cutRectPath(ctx, x, y, w, h, cut) {
+  const c = Math.min(cut, w / 2, h / 2);
   ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
+  ctx.moveTo(x + c, y);
+  ctx.lineTo(x + w - c, y);
+  ctx.lineTo(x + w, y + c);
+  ctx.lineTo(x + w, y + h - c);
+  ctx.lineTo(x + w - c, y + h);
+  ctx.lineTo(x + c, y + h);
+  ctx.lineTo(x, y + h - c);
+  ctx.lineTo(x, y + c);
   ctx.closePath();
 }
 
-/** Semantic cleaved-basalt palette for an intent pill. */
+/** Semantic cleaved-basalt palette for an intent's plaque. */
 function emblemPalette(fill) {
   if (fill === EMBLEM.heavy) return { bgTop: '#351c19', bgBot: '#140c0b', rim: '#f06854', icon: '#ff9682', iconShade: '#b83c2e', glow: 'rgba(240,104,84,' };
   if (fill === EMBLEM.attack) return { bgTop: '#2b1e1d', bgBot: '#121012', rim: '#e2584e', icon: '#ee8c6f', iconShade: '#a64336', glow: 'rgba(226,88,78,' };
@@ -693,8 +696,8 @@ function drawIntentIcon(ctx, cx, cy, size, shape, pal, spin = 0, text = '') {
 }
 
 /**
- * An intent's cleaved-basalt pill centred at (x, y): compact dark slate tile
- * with a crisp semantic rim, mini faceted icon, and bold tabular numeral.
+ * An intent's cleaved-basalt plaque centred at (x, y): dark slate with its
+ * corners cut, set in an iron edge, a crisp semantic rim inside it, mini faceted icon, and bold tabular numeral.
  * `glow` (0…1) pulses an ember halo for heavy blows; `fillTo` (0…1) draws a
  * thin gold progress bar along the bottom edge for timed waits.
  */
@@ -716,7 +719,7 @@ function drawEmblem(ctx, x, y, r, shape, text, fill, { glow = 0, spin = 0, fillT
   const halfH = h / 2;
 
   if (glow > 0) {
-    roundRectPath(ctx, -halfW - 3, -halfH - 3, w + 6, h + 6, rad + 2);
+    cutRectPath(ctx, -halfW - 5, -halfH - 5, w + 10, h + 10, rad + 3);
     ctx.fillStyle = `${pal.glow}${(0.28 * glow).toFixed(3)})`;
     ctx.fill();
   }
@@ -726,7 +729,17 @@ function drawEmblem(ctx, x, y, r, shape, text, fill, { glow = 0, spin = 0, fillT
   ctx.shadowColor = 'rgba(0,0,0,0.82)';
   ctx.shadowBlur = 7;
   ctx.shadowOffsetY = 2;
-  roundRectPath(ctx, -halfW, -halfH, w, h, rad);
+  // (The iron it is set in: a dark band with a worn, lit outer edge.)
+  cutRectPath(ctx, -halfW - 2.5, -halfH - 2.5, w + 5, h + 5, rad + 1.5);
+  ctx.fillStyle = '#2b3036';
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  cutRectPath(ctx, -halfW - 2.5, -halfH - 2.5, w + 5, h + 5, rad + 1.5);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#6b7680';
+  ctx.stroke();
+  cutRectPath(ctx, -halfW, -halfH, w, h, rad);
   const grad = ctx.createLinearGradient(0, -halfH, 0, halfH);
   grad.addColorStop(0, pal.bgTop);
   grad.addColorStop(1, pal.bgBot);
@@ -750,7 +763,7 @@ function drawEmblem(ctx, x, y, r, shape, text, fill, { glow = 0, spin = 0, fillT
   }
 
   // Crisp semantic rim
-  roundRectPath(ctx, -halfW, -halfH, w, h, rad);
+  cutRectPath(ctx, -halfW, -halfH, w, h, rad);
   ctx.lineWidth = glow > 0 ? 1.8 : 1.5;
   ctx.strokeStyle = glow > 0 ? `rgba(255,214,192,${(0.7 + 0.3 * glow).toFixed(3)})` : pal.rim;
   ctx.stroke();
