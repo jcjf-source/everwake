@@ -54,7 +54,9 @@
 /* The beacon: at most one in sight. */
 #voyage :is([data-order="end"], .coast-course, .commission, .keel-progress button, .play-fitting, [data-confirm]),
 #voyage[data-contact] [data-order="end"],
-#voyage .fleet-grid:not(:has(.coast-course)) > [data-order="cast"]:first-child,
+#voyage .fleet-pages > .fleet-grid:not(:has(.coast-course)) > [data-order="cast"]:first-child,
+#voyage .drydock .commission,
+#voyage .keel-progress button,
 #voyage .bell-tools [data-order="dive.lift"]:enabled,
 #voyage .station-answer button[data-order] {
   border-width: 7px 16px;
@@ -67,7 +69,7 @@
 }
 #voyage :is([data-order="end"], .coast-course, .commission, .keel-progress button, .play-fitting, [data-confirm], .station-answer button[data-order]):is(:hover, :focus-visible):enabled,
 #voyage[data-contact] [data-order="end"]:is(:hover, :focus-visible):enabled { background: transparent; border-color: transparent; color: #fffaf0; }
-#voyage :is(.coast-course, [data-order="cast"]) small { color: #ffd9b4; }
+#voyage :is(.coast-course, .fleet-pages > .fleet-grid:not(:has(.coast-course)) > [data-order="cast"]) small { color: #ffd9b4; }
 #voyage .drydock .commission:disabled, #voyage .keel-progress button:disabled, #voyage .play-fitting:disabled {
   border-image: var(--kr-hull) / 8px 14px stretch;
   background: transparent;
@@ -172,8 +174,7 @@
 #voyage .fleet-slots [data-group] { opacity: 0.8; border-image: none; border: 1px dashed #6d8287; background: rgba(8, 14, 17, 0.5); }
 .fleet-slots small { color: #a9d4d1; }
 #voyage .locker-filter button { min-height: 40px; border-width: 5px 9px; border-image-width: 6px 10px; padding: 0; }
-#voyage :is(.locker-filter, .yard-tiers, .yard-turn, .lookout) button[aria-pressed="true"] { border-color: transparent; border-image: var(--kr-beacon) / 8px 14px stretch; background: transparent; color: #fff6e6; }
-#voyage .locker-filter button[aria-pressed="true"] { border-image-width: 6px 11px; }
+#voyage :is(.locker-filter, .yard-tiers, .yard-turn, .lookout) button[aria-pressed="true"] { border-color: transparent; border-image: var(--kr-glass) / 6px round; background: var(--stone-bg-tideglass); box-shadow: inset 0 -3px 0 var(--reach-beacon-500); color: #fff8ea; }
 .water-brief { background: linear-gradient(95deg, color-mix(in srgb, var(--water) 13%, transparent), transparent), rgba(7, 12, 15, 0.4); }
 #voyage .water-brief :is(p, span) { color: #dbe3e2; }
 
@@ -184,7 +185,6 @@
 #voyage .yard-turn { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; gap: 2px; }
 #voyage .yard-turn button { border-color: transparent; background: rgba(9, 15, 18, 0.5); background-clip: padding-box; color: #dfe6e4; }
 #voyage .yard-tiers button { padding: 3px 0; }
-#voyage .yard-tiers button[aria-pressed="true"] { box-shadow: none; }
 #voyage .yard-tiers small { color: #f0d0aa; }
 #voyage .yard-band strong { color: #f4c08a; }
 #voyage .yard-band span { color: #c9d4d3; }
@@ -244,6 +244,8 @@
 .lookout-call svg { fill: rgba(8, 14, 17, 0.6); stroke: #86b9b7; }
 #voyage .lookout-call.severe svg { stroke: #ffb594; }
 #voyage :is([data-crew-deck], [data-order="bells.join"]) { grid-column: 1 / -1; }
+/* The captain's deck is the dock's centrepiece: the only row in tide-glass. */
+#voyage [data-crew-deck]:not(.tune-reward) { border-image: var(--kr-glass) / 6px round; background: var(--stone-bg-tideglass); box-shadow: 0 0 14px rgba(134, 185, 183, 0.16); }
 #voyage [data-crew-deck] strong { color: #ffd9ae; }
 #voyage .fleet-grid .tune-reward { box-shadow: inset 0 3px 0 var(--reach-beacon-400), var(--kr-sunk); color: #fff0d6; }
 .station-roll { border: 6px solid transparent; border-image: var(--kr-glass) / 6px round; background: var(--stone-bg-tideglass); padding: 6px 0; }
@@ -455,7 +457,7 @@
   #voyage button { border-width: 6px 10px; border-image-width: 7px 12px; padding-inline: 3px; }
 }
 @media (max-width: 920px), (max-height: 590px) {
-  .fitting-face .plate { background-size: 42px auto; min-height: 0; }
+  .fitting-face .plate { background-size: contain; min-height: 0; }
   .fitting-face .fitting-mark { width: 19px; height: 19px; }
   #voyage .fitting-face, #voyage .fitting-face.unavailable { padding: 2px 3px; }
   #voyage .fitting-hand { border-width: 9px; border-image-width: 9px; }
@@ -468,6 +470,8 @@
 @media (max-width: 680px), (max-height: 510px) {
   #voyage[data-contact] .watch-gauge .watch-meter { height: 7px; }
   #voyage[data-contact] header button { min-height: 40px; border-width: 5px 9px; border-image-width: 6px 10px; padding: 0 2px; }
-  #voyage[data-contact] .sea-orders button { padding: 0; }
+  #voyage[data-contact] .sea-orders button, #voyage[data-contact] .sea-cards button { border-width: 4px; border-image-width: 4px; padding: 0; }
+  #voyage[data-contact] .watch-action strong { line-height: 1.24; }
+  #voyage[data-contact] .watch-action small { margin-top: 1px; }
   #voyage[data-contact] .watch-cost { right: 1px; top: 1px; }
 }

@@ -75,11 +75,12 @@ button:focus-visible, input:focus-visible { outline-color: #b9fff4; }
   filter: brightness(1.2);
 }
 :is(#deckTools button, .options button, .prizeMode button, .pile-tabs button, .modes button, .supplies footer button,
-  #leadChoice button, #equipCard, #crossings button)[aria-pressed="true"] {
-  background: transparent;
+  #leadChoice button, #equipCard, #crossings button, #view button)[aria-pressed="true"] {
   border-color: transparent;
-  border-image-source: url("../assets/ui/reach/btn-beacon.webp");
-  color: #fff6e6;
+  border-image: var(--kr-glass) / 6px round;
+  background: var(--stone-bg-tideglass);
+  box-shadow: inset 0 -3px 0 var(--reach-beacon-500);
+  color: #fff8ea;
 }
 #library button:disabled, #deckTools button:disabled, #feet button:disabled { opacity: 0.56; }
 
@@ -112,7 +113,7 @@ h1 { color: var(--paper); text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); }
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
 #view button:hover, nav button:not(:disabled):hover, nav #fleet:hover { background: transparent; border-color: transparent; filter: brightness(1.2); }
-#view button[aria-pressed="true"] { border-image: var(--kr-beacon) / 7px 14px stretch; color: #fff6e6; }
+#view button[aria-pressed="true"] { border-image: var(--kr-glass) / 6px round; background: var(--stone-bg-tideglass); box-shadow: inset 0 -3px 0 var(--reach-beacon-500); color: #fff8ea; }
 nav #sound, nav #reset { width: 42px; min-height: 42px; margin-block: -2px; padding: 0; border: 0; border-image: none; background: var(--kr-wheel); }
 nav button:disabled { opacity: 0.5; }
 #upgrades { background: var(--reach-beacon-300); color: #1d120c; }
@@ -317,7 +318,7 @@ dialog, dialog.gallery, dialog.yard, #dialog.yard {
 dialog::backdrop { background: rgba(6, 11, 13, 0.8); backdrop-filter: none; }
 .dialog-top { border-bottom-color: #45585d; background: linear-gradient(180deg, rgba(134, 185, 183, 0.08), transparent); }
 .dialog-top small { color: var(--reach-tide-300); }
-.dialog-top > button#close, #exitLibrary, #exitLog { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: var(--kr-wheel); color: var(--reach-tide-100); }
+.dialog-top > button#close, #exitLibrary, #closeLog { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: var(--kr-wheel); color: var(--reach-tide-100); }
 #feet { border-top-color: #45585d; background: linear-gradient(0deg, rgba(5, 9, 11, 0.36), transparent); }
 #page, .logBody, #outfit, #armoury, #cardGrid { scrollbar-color: #5c7276 #10171b; scrollbar-width: thin; }
 #page p { color: var(--pale); }
@@ -391,7 +392,7 @@ dialog::backdrop { background: rgba(6, 11, 13, 0.8); backdrop-filter: none; }
   }
   #view button { font-size: 0; }
   #view button svg, nav button svg { width: 17px; height: 17px; }
-  #view button[aria-pressed="true"] { border-image: none; background: var(--kr-wheel-lit); }
+  #view button[aria-pressed="true"] { border-image: none; background: var(--kr-wheel-lit); box-shadow: none; }
   #view button:hover, nav button:not(:disabled):hover, nav #fleet:hover { background: var(--kr-wheel); }
   #view button[aria-pressed="true"]:hover { background: var(--kr-wheel-lit); }
   #upgrades { top: 1px; right: 0; }
@@ -433,4 +434,70 @@ dialog::backdrop { background: rgba(6, 11, 13, 0.8); backdrop-filter: none; }
   :is(.pile-tabs button, .modes button, #crossings button, .supplies footer button, .loadBuild button, #leadChoice button) { border-width: 5px 8px; border-image-width: 6px 9px; padding: 0.2rem 0; }
   #page, .dialog-top, #feet, #dialog.gallery #page { padding: 0.7rem; }
   #feet button { min-height: 44px; }
+}
+
+/* ================================================================ 9. The captain's deck: bench, supplies, roles and log */
+.docked { background: radial-gradient(ellipse at 45% 70%, #22373d, #131c21 67%, #0d1215); }
+.docked #library::backdrop { background: linear-gradient(150deg, rgba(20, 40, 46, 0.3), rgba(5, 9, 11, 0.6)); }
+#library { background: var(--stone-bg-seastone); box-shadow: 0 14px 50px rgba(2, 5, 7, 0.8); }
+#library .dialog-top, .libraryFoot { background: rgba(5, 10, 12, 0.36); }
+#library :is(input, select) { background: #0f171b; border-color: #55696e; border-radius: 2px; color: var(--paper); }
+.manifest, .reading { border-color: var(--rule); }
+.browse, .reading { background: rgba(5, 10, 12, 0.3); }
+.manifest h3 span, #buildRule, #trophies { color: var(--pale); }
+#baseList button { border-bottom-color: #35474d; border-radius: 0; color: var(--paper); }
+#baseList button[aria-pressed="true"] { background: rgba(134, 185, 183, 0.18); border-color: transparent; border-bottom-color: var(--reach-beacon-500); }
+#baseList svg { color: var(--reach-tide-300); }
+#baseList span { color: var(--mist); }
+#cardGrid button[aria-pressed="true"] { background: rgba(134, 185, 183, 0.2); border-color: var(--reach-tide-300); }
+#cardGrid button:hover { border-color: var(--reach-tide-300); }
+#openLog, .yard #feet #extras, #library #trialBuild { color: var(--reach-tide-100); }
+
+/* Tabs of the bench: tide-glass where you are, bare stone elsewhere. */
+.benchTabs button { min-height: 40px; border: 1px solid transparent; border-radius: 0; background: transparent; color: var(--pale); }
+.benchTabs button[aria-pressed="true"] { border-color: var(--reach-tide-rim); background: var(--stone-bg-tideglass); box-shadow: inset 0 -3px 0 var(--reach-beacon-500); color: #fff8ea; }
+
+/* A source of cards, a supply, a role: stone, with its own colour along the top. */
+.mount, .supplies article, #library .role-card {
+  border: 7px solid transparent;
+  border-radius: 0;
+  border-image: var(--kr-stone) / 7px round;
+  background: linear-gradient(150deg, var(--wash, transparent), transparent 64%) border-box, var(--stone-bg-seastone-deep);
+  box-shadow: inset 0 3px 0 color-mix(in srgb, var(--source, var(--reach-tide-300)) 70%, transparent), var(--kr-sunk);
+  padding: 0.6rem;
+}
+.supplies article:has([aria-pressed="true"]), #library .role-card[aria-pressed="true"] {
+  border-color: transparent;
+  border-image: var(--kr-glass) / 7px round;
+  background: linear-gradient(150deg, var(--wash, transparent), transparent 64%) border-box, var(--stone-bg-tideglass);
+}
+.mount p, .supplies p, .role-copy, .gearCard span { color: var(--pale); }
+.vesselArt { background: radial-gradient(ellipse at bottom, rgba(134, 185, 183, 0.24), transparent 78%); border-bottom-color: var(--reach-tide-rim); }
+.vesselArt button { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: var(--kr-wheel); color: var(--reach-tide-100); }
+.vesselArt button:not(:disabled):hover { background: var(--kr-wheel); filter: brightness(1.2); }
+.mountOptions button { border-color: #45585d; border-radius: 2px; background: rgba(8, 14, 17, 0.6); }
+.mountOptions button[aria-pressed="true"], .mountOptions button:hover { border-color: var(--source); background: var(--wash, rgba(134, 185, 183, 0.18)); box-shadow: inset 0 -3px 0 var(--source); }
+.gearCard { border-top-color: #35474d; }
+.supplyHead { background: #141c21; border-bottom-color: var(--rule); }
+.supplies footer button { min-height: 40px; }
+.docked .unowned { color: var(--mist); }
+#openingList button, #chooseOrders, #editSockets, #sourceList button, #specials button, #library #specialise {
+  border: 5px solid transparent;
+  border-radius: 0;
+  border-image: var(--kr-stone) / 5px round;
+  background: var(--stone-bg-seastone-deep);
+  color: var(--paper);
+  padding: 0.35rem 0.5rem;
+}
+#openingList button { box-shadow: inset 3px 0 0 var(--source, var(--edge)); }
+#sourceList button { box-shadow: inset 3px 0 0 var(--source); color: var(--source); }
+#openingList button:hover, #chooseOrders:hover, #editSockets:hover, #sourceList button:hover, #specials button:hover, #library #specialise:hover { border-color: transparent; background: var(--stone-bg-tideglass); }
+#library #specialise { border-image: var(--kr-glass) / 5px round; background: var(--stone-bg-tideglass); }
+#library .role-card:hover:enabled, .post-pick button:hover:enabled { border-color: transparent; filter: brightness(1.14); }
+#library .post-pick button { border: 5px solid transparent; border-radius: 0; border-image: var(--kr-stone) / 5px round; background: var(--stone-bg-seastone-deep); padding: 0.35rem 0.55rem; }
+#library .post-pick button[aria-pressed="true"] { border-image: var(--kr-glass) / 5px round; background: var(--stone-bg-tideglass); }
+.build-lines { border-color: var(--rule); background: rgba(5, 10, 12, 0.36); }
+.compare-build:last-child { background: rgba(134, 185, 183, 0.12); border-top-color: #45585d; }
+@media (max-width: 760px) {
+  .mount, .supplies article, #library .role-card { padding: 0.45rem; }
 }
