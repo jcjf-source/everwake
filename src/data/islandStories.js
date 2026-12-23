@@ -3,7 +3,7 @@
 const tales = [
   ['gulls','Pearl beds','A rowboat tugs at its painter. A girl’s net full of bright shells hangs over the side. Seaweed has grown through the oarlocks.','Tow the boat under fire',0,'Salt chapel','Watch fire','Beacon court'],
   ['pines','Bellows grove','The trees here bend towards an old wind organ. The last pipe still holds a breath of poisoned air.','Carry the poisoned pipe',1,'Sawyer’s blind','Bentwood stair','Wind organ'],
-  ['tide','Ebb market','Stalls show through the water at low tide. Something knocks three times on the underside of the boards.','Fight knee-deep in the ebb',2,'Eel pens','Weigh house','Sunken arcade'],
+  ['tide','Drowned stalls','Empty stalls show through the water at low tide. Something knocks three times on the underside of the boards.','Fight knee-deep in the ebb',2,'Eel pens','Weigh house','Sunken arcade'],
   ['moss','Root cradle','A living boat has started to grow around an adze. A wanderer called Tamsin digs at the ribs with the handle of a cold lantern.','Haul the boat up the beach',3,'Adze stone','Green flue','Living dry dock'],
   ['steps','Pilgrim’s well','Salt has taken the shape of a barefoot procession. Only one pair of footprints comes back down the stairs.','Walk in the pilgrims’ tracks',4,'Offering stair','Salt door','Hundredth step'],
   ['bell','Toll house','The bell rope is knotted once for each wreck below. As you count, a new knot tightens by itself.','Silence the warning bell',5,'Clapper pit','Sounder’s walk','Belfry'],
@@ -26,7 +26,7 @@ const tales = [
   ['choir','Cantor’s chair','A choir stands trapped in clear ice. A crack runs through every open mouth and joins a frozen wave.','Cross the cracking wave',2,'Bass choir','Treble choir','Conductor’s rail'],
 
   ['slag','Warm shallows','A line of tiny shoes stands at the edge of a lake of molten glass. Smoke is rising from a hatch on the far bank.','Lift the burning hatch',1,'Ash ladders','Glass bank','Slag gates'],
-  ['flint','Spark shop','Two loose flints strike together in the surf. For an instant every wreck in the harbour has a crew.','Guard the last spark',2,'Cutting floor','Chisel stairs','Flint vault'],
+  ['flint','Cracked hearth','Two loose flints strike together in the surf. For an instant every wreck in the harbour has a crew.','Guard the last spark',2,'Cutting floor','Chisel stairs','Flint vault'],
   ['smoke','Chimney ward','Handprints climb the insides of the cold chimneys. Each trail ends in a neat circle of white ash.','Climb the soot trail',3,'Soot door','Air duct','Chimney pots'],
   ['anvil','Dented forge','Asha feeds the forge with the last of her powder. Even at white heat, the lantern she carried down stays dark.','Carry the spare powder dry',4,'Coal ramp','Tempering pool','Split anvil'],
   ['stove','Cold hearth','Someone drew a house in the ash around a cold stove. A spoon stirs an empty pot as the outlines fade.','Carry a coal through the ash',5,'Pantry','Red kitchen','Stone oven'],

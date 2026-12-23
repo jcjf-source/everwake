@@ -35,7 +35,7 @@ export function coastObjective(s) {
     const todo=guards(s,id),names=STORIES[id].names;
     if(!todo.length) return 'Take '+names[3]+' to open the dock.';
     if(todo.length===1) return 'Last sentry · '+names[todo[0]];
-    return 'Defeat both sentries on '+portName(id)+'.';
+    return 'Get past both sentries on '+portName(id)+'.';
   }
   if(cleared(s,crown)) return id===crown?'Challenge the Keeper at the dock.':'Return to the Crown to face the Keeper.';
   if(ports>=4) return s.taken.includes(crown)?'Take the Crown lantern.':'Break the blockade at the Crown.';

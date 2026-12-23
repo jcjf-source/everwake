@@ -16,6 +16,9 @@ import { shoreColour, coastFeature } from '../src/render/coastStyle.js';
 import { tileFill } from '../src/render/terrainStyle.js';
 import { LANDFALLS } from '../src/data/landfalls.js';
 import { shoreKey } from '../src/render/islandModels.js';
+import { guestKey } from '../src/render/coldLantern.js';
+import { stranded } from '../src/data/wanderers.js';
+import { meetWanderer } from '../src/ui/island.js';
 import { watchPoint } from '../src/ui/seaOutlook.js';
 import { hexEquals } from '../src/world/hex.js';
 
@@ -88,20 +91,23 @@ test('a distinct landmark at each inland junction, in the glass and on the walki
       assert.ok(model.index.count<10000);
       assert.ok(model.attributes.position.array.every(Number.isFinite));
       assert.ok(model.attributes.normal.array.every(Number.isFinite));
-      assert.ok(model.attributes.aGlow.array.some(n=>n>0));
+      assert.equal(model.attributes.aGlow.array.some(n=>n>0),id!=='tide');
       signatures.add(model.index.count+'-'+model.boundingBox.max.y);
       const lookup=out.prepare(g,{view,boat:g.ship,player});
       assert.equal(lookup(place.at,0)[0].key,key);
       assert.ok(out.height(place)>1);
       if(id==='tide') {
+        assert.equal(lookup(place.at,0)[0].light,undefined);
         g.ship.isles={tide:{choice:'land',step:2,haul:0}};
         const empty=lookup(place.at,0)[0].key;
         assert.notEqual(empty,key);
         assert.ok(buildModel(empty).index.count<model.index.count);
+        assert.ok(buildModel(empty).attributes.aGlow.array.every(n=>!n));
         delete g.ship.isles;
       }
       const inside=out.prepare(g,{view,boat:g.ship,player:place.at});
       assert.equal(inside(place.at,0)[0].key,'pier:boards');
+      if(id==='tide') assert.equal(inside(place.at,0)[0].light,undefined);
       const watch=watchPoint(world,{...g.ship,shore:null},null,0,{});
       assert.equal(watch.name,place.name);
       assert.deepEqual(watch.at,port(world,id).centre);
@@ -110,6 +116,34 @@ test('a distinct landmark at each inland junction, in the glass and on the walki
     }
   }
   assert.equal(signatures.size,12);
+});
+
+test('six stranded wanderers carry the player’s lantern with dark panes and leave the shore when recruited',()=>{
+  const g=shore(5,1);
+  const playerGlow=()=>buildModel('player:moss:amber').attributes.aGlow.array;
+  const glow=playerGlow().slice();
+  assert.ok(glow.some(n=>n>0));
+  for(const [sea,row] of REGIONS.entries()) {
+    const id=row.find(id=>stranded({...g.ship,sites:[]},id));
+    const player=disembark(g,id);
+    const view=createTiltView(centerOnHex(createCamera(),player),1280,800);
+    const supply=world.chart.sites[id][0];
+    const out=createOutposts();
+    const draw=out.prepare(g,{view,boat:g.ship,player});
+    const key=guestKey(sea);
+    const artist=buildModel(key);
+    assert.equal(artist.attributes.aGlow.count,glow.length);
+    assert.ok(artist.attributes.aGlow.array.every(n=>!n));
+    assert.ok(draw(supply.at,0).some(f=>f.key===key && !f.light));
+    assert.match(meetWanderer(g.ship,{...supply,nearby:false}),/data-walk="0"/);
+    assert.ok(meetWanderer(g.ship,{...supply,nearby:true}).includes(stranded(g.ship).words));
+    g.ship.sites.push(id+'.0');
+    assert.ok(draw(supply.at,0).some(f=>f.key===key));
+    g.ship.sites.push(id+'.1',id+'.2',id+'.3');
+    assert.ok(!draw(supply.at,0).some(f=>f.key===key));
+    assert.equal(meetWanderer(g.ship,supply),'');
+  }
+  assert.deepEqual(playerGlow(),glow);
 });
 
 test('towers, flags and stores obey fog and cleared state. The traveller can stand inside a tower',()=>{

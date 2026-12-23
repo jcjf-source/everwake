@@ -3,7 +3,21 @@
 import { OFFICERS, recruited, officerAt } from './company.js';
 import { regionOf } from './archipelago.js';
 import { STORIES } from './islandStories.js';
-import { QUESTS, progressAt } from './islandQuests.js';
+import { questAt, progressAt } from './islandQuests.js';
+
+const requests={
+  tamsin:'“I can put a boat back together in a storm. Just keep your lamp where I can see it.”',
+  fenn:'“I know every blind corner from here to the court. After that I’ll need your light.”',
+  orra:'“Lower your lantern to the ice. Can you hear it? Mine used to sing like that.”',
+  asha:'“I kept one charge dry for the gun. I was saving it for whoever came down after me.”',
+  holt:'“Your glow is casting a shadow through mine. I’d forgotten what that looked like.”',
+  venn:'“For a hundred watches I took the lights out there for ships. Yours is the first to come ashore.”',
+};
+
+export function stranded(s,id=s.shore) {
+  const key=officerAt(id);
+  return key && !recruited(s,key)?{...OFFICERS[key],key,words:requests[key]}:null;
+}
 
 const lost={
   tamsin:['It went out just above the sea. I built six boats to get round that last step.', 'She has fitted a little wooden keel to her lantern. It floats beside our ship.'],
@@ -14,9 +28,10 @@ const lost={
   venn:['I stood on the stair so long that my footprints filled up with salt.', 'He sleeps through the first bell. Nobody wakes him.'],
 };
 
+const lowtide=questAt('tide');
 export function nellAboard(s) {
-  const low=QUESTS[0],{choice,step}=progressAt(s,low);
-  return !!choice && step===low[choice].route.length;
+  const {choice,step}=progressAt(s,lowtide);
+  return !!choice && step===lowtide[choice].route.length;
 }
 
 export function islandLine(s) {

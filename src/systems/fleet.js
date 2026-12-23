@@ -74,7 +74,7 @@ export function siteOrders(game) {
     const enemies=site.foes.map(id=>ENEMY_TYPES[id].name).join(' + ');
     const nearby=near(site.at,game.player.position);
     return { ...site, done, needs, nearby, enemies,
-      hint:done ? 'Cleared' : needs ? 'Defeat both sentries first' : site.index ? enemies : 'Supplies and dive chart' };
+      hint:done ? 'Cleared' : needs ? 'Get past both sentries first' : site.index ? enemies : 'Supplies and dive chart' };
   });
 }
 
@@ -273,7 +273,7 @@ function resolveSea(game,a) {
     else if(m) s.taken.push(key);
     if(m?.rescue) {
       s.bank+=m.rescue;
-      s.note+=' Saved '+m.cutter.name+' · +'+m.rescue+' silver.';
+      s.note+=' Saved '+m.cutter.name+' · +'+m.rescue+' silver. The crew raise their dark lanterns in thanks.';
     }
     if (m?.type==='guard') s.note+=' '+portName(m.port)+' is open.';
     if (s.bounty===key) {

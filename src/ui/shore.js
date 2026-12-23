@@ -13,6 +13,7 @@ import { earned } from '../data/islandQuests.js';
 import { flagship, portName } from '../data/archipelago.js';
 import { partyOf } from '../data/launch.js';
 import { landingRank, mate, OFFICERS } from '../data/company.js';
+import { stranded } from '../data/wanderers.js';
 import { sworn } from '../data/banners.js';
 export { createVoyageClock } from '../systems/voyageTime.js';
 export * as sailing from './sailing.js';
@@ -34,6 +35,7 @@ const icon=[
   'M-5 0L-1 4L6 -4',
   'M-8 6H8M-6 5V-6L-3 -5V-2L0 -3V5M3 5V1L6 -1V5M3 -6L6 -5',
   'M-8 6L-6 -4L0 -8L6 -4L8 6H3V0L0 -2L-3 0V6Z',
+  'M-2 -6Q0 -10 2 -6L6 -3H-6L-2 -6M-4 -2L-3 4L-5 6H5L3 4L4 -2M-7 5L6 -6',
 ];
 const glyphs=[];
 export function islandStatus(s) {
@@ -82,7 +84,8 @@ export function shoreTags(view,game,screen,height,avoid=[]) {
   if(place) mark(place.at,place.ruin?6:7,'#88f5ed',1,'',height?.(place)??0);
   for (const site of game.world.chart.sites[s.shore]??[]) {
     const lift=height?.(site)??0;
-    if (s.sites.includes(site.id)) mark(site.at,5,'#9cebd2',.78,'',lift);
+    if (!site.index && stranded(s)) mark(site.at,8,'#a8dcec',1,'',lift);
+    else if (s.sites.includes(site.id)) mark(site.at,5,'#9cebd2',.78,'',lift);
     else {
       const locked=site.index===3 && ![1,2].every(i=>s.sites.includes(s.shore+'.'+i));
       mark(site.at,site.index,locked?'#dbbfbd':colour[site.index],locked?.9:1,site.index||'',lift);
@@ -179,10 +182,13 @@ export function createShoreMap() {
 }
 
 export function actions(game) {
-  const actions=siteOrders(game).filter(t=>t.nearby && !t.done && !t.needs).map(t=>({
+  const sites=siteOrders(game),guest=sites[0]?.nearby && stranded(game.ship);
+  const actions=sites.filter(t=>t.nearby && !t.done && !t.needs && (t.index || !guest)).map(t=>({
     id:'site.'+t.index, kind:'shore', text:t.index?'Fight':'Search', where:t.name,
     label:t.name+' · '+t.hint,
   }));
+  if(guest) actions.unshift({id:'wanderer',kind:'shore',page:'island',text:'Meet',where:guest.name,
+    label:'Meet '+guest.name+' · '+sites[0].name});
   const t=islandTask(game);
   if(t?.nearby && (!t.ruin || !earned(game.ship,t.q))) {
     const text=t.stop?.action??(t.ruin?'Visit':'Explore');

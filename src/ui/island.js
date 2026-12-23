@@ -8,13 +8,13 @@ import { BANNERS, sworn } from '../data/banners.js';
 import { PARTIES, skillCount } from '../data/launch.js';
 import { OFFICERS, mate, landingRules } from '../data/company.js';
 import { STORIES, oathAt } from '../data/islandStories.js';
-import { islandLine } from '../data/wanderers.js';
+import { islandLine, stranded } from '../data/wanderers.js';
 import { moored } from '../systems/fleet.js';
 import { prepareParty } from '../systems/landing.js';
 
-export function islandSight(foe,place) {
-  if(place) return `<div class="shore-guard">
-    <small>${place.ruin?'Ruin':'Dungeon'}</small><h2>${place.name}</h2>
+export function islandSight(foe,place,guest) {
+  if(guest || place) return `<div class="shore-guard">
+    <small>${guest?'Wanderer · '+guest.trade:place.ruin?'Ruin':'Dungeon'}</small><h2>${guest?.name??place.name}</h2>
     ${foe?`<div class="shore-summary"><button data-guard="${foe.key}" data-step="1">Scout defenders</button></div>`:''}
   </div>`;
   const {site,d,captain,guard,count,next,prev}=foe;
@@ -59,6 +59,19 @@ function partySheet(s,foe,dock,menu,open) {
   </div>`;
 }
 
+export function meetWanderer(s,site) {
+  const guest=stranded(s);
+  if(!guest) return '';
+  const found=site.nearby;
+  return `<aside class="isle-job" style="--tint:#a8dcec">
+    <small>Unlit lantern · ${site.name}</small><h4>${guest.name} · ${guest.trade}</h4>
+    ${found?`<blockquote>${guest.words}</blockquote>
+      <p>Secure the anchorage to bring ${guest.name} aboard. Appoint as first mate under Crew.</p>
+      <small>At sea · ${guest.sea}<br>Ashore · ${guest.land}</small>`:
+      `<p>${islandLine(s)}</p><button data-walk="0">Walk to ${guest.name}</button>`}
+  </aside>`;
+}
+
 export function islandPage(game,mission,foe,menu,buttons,open) {
   const {ship:s,world:w,player}=game;
   const dock=moored(game),story=STORIES[s.shore];
@@ -78,6 +91,7 @@ export function islandPage(game,mission,foe,menu,buttons,open) {
   return `<div class="shore-plans">
     <small>${SEAS[region].name} · ${dock?'At the ship':'Inland'} · ${player.health}/${player.maxHealth} health</small>
     <h3>${portName(s.shore)}</h3>
+    ${meetWanderer(s,mission[0])}
     ${islandJob(game)}
     ${shoreHint(game,mission,dock)}
     ${guidePage(game,menu,mission)}
@@ -88,5 +102,5 @@ export function islandPage(game,mission,foe,menu,buttons,open) {
     <div class="fleet-grid">${spots}</div>
     <div class="fleet-grid">${dock ? buttons(menu.filter(o=>['cast','boss','rest'].includes(o.id))) : onCoast(s) && mission[3].done?'':'<button data-walk="dock">Walk back to ship</button>'}
     <button data-close>Explore on foot</button></div>
-    <blockquote>${islandLine(s)??port(w,s.shore).line}</blockquote></div>`;
+    ${stranded(s) && !mission[0].nearby?'':`<blockquote>${islandLine(s)??port(w,s.shore).line}</blockquote>`}</div>`;
 }

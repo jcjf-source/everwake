@@ -173,6 +173,57 @@ test('an oath still needs both sentries, while a job can finish after the dock o
   assert.equal(earned(load(g).ship,q),'land');
 });
 
+test('the promise shows its full cost before committing and always leaves the option to fight',()=>{
+  for(const [ruin,choice,price,index] of [['tide','sea','1 repair kit',1],['flint','land','6 health',2]]) {
+    const q=QUESTS.find(q=>q.ruin===ruin),g=visit(shipyard(q.region),ruin);
+    g.ship.repairs=0;
+    g.player.health=6;
+    walk(g,w.chart.inland[ruin].at);
+    const sign=islandJob(g),cost='Spend '+price+' or defeat the sentry';
+    assert.ok(sign.includes(cost));
+    order(g,'quest.'+choice);
+    for(const step of q[choice].route) {
+      const t=islandTask(g);
+      walk(g,t.at);
+      if(step.at!==index) { order(g,'quest.step');continue; }
+      assert.equal(t.cost,cost);
+      assert.ok(can(g,'site.'+index));
+      assert.ok(!can(g,'quest.step'));
+      assert.ok(!islandJob(g).includes('data-order="quest.step"'));
+      const before=save(g);
+      assert.equal(turns.perform(g,{type:'fleet',id:'quest.step'}).ok,false);
+      assert.deepEqual(save(g),before);
+      g.ship.sites.push(t.site.id);
+      assert.equal(islandTask(g).cost,'');
+      order(g,'quest.step');
+      assert.equal(g.player.health,6);
+      assert.equal(g.ship.repairs,0);
+      break;
+    }
+  }
+});
+
+test('oath and previously cleared stops do not ask for a redundant sacrifice',()=>{
+  const g=visit(shipyard(0),'tide');
+  walk(g,siteOrders(g)[0].at);
+  order(g,'swear');
+  walk(g,w.chart.inland.tide.at);
+  const page=islandJob(g);
+  assert.match(page,/Oath active/);
+  assert.match(page,/Eel pens · Defeat the sentry/);
+  assert.doesNotMatch(page,/Spend 1 repair kit|Bypass Eel pens/);
+  order(g,'quest.sea');
+  walk(g,islandTask(g).at);
+  assert.ok(!can(g,'quest.step') && can(g,'site.1'));
+  order(g,'withdraw');
+  assert.ok(can(g,'quest.step'));
+  const cleared=visit(shipyard(0),'tide');
+  cleared.ship.sites.push('tide.1');
+  walk(cleared,w.chart.inland.tide.at);
+  assert.doesNotMatch(islandJob(cleared),/Spend 1 repair kit|Bypass Eel pens/);
+  assert.match(islandJob(cleared),/Bypass Weigh house/);
+});
+
 test('all twelve promises work in either order, survive a reload and affect the chosen side alone',()=>{
   for(const q of QUESTS) for(const choice of ['land','sea']) {
     let g=shipyard(q.region);

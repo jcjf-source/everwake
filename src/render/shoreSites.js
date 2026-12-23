@@ -13,7 +13,8 @@ import { strand } from './shoreLooks.js';
 import { shoreStyle } from './coastStyle.js';
 import { encounterArt } from './enemyArt.js';
 import { flagship, regionOf } from '../data/archipelago.js';
-import { nellAboard } from '../data/wanderers.js';
+import { nellAboard, stranded } from '../data/wanderers.js';
+import { guestKey, guestModel } from './coldLantern.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 
 const patina=brass(0x745045),rope=0xbf9866,oak=0x613c35,pitch=0x281823;
@@ -70,6 +71,7 @@ for (let i=0;i<LIVERIES.length;i++) for(const secure of [0,1]) {
 for (let i=0;i<LIVERIES.length;i++) {
   supplyModel(shoreKey(i,true),()=>ruinModel(i));
   supplyModel(shoreKey(i,false),()=>entrance(i));
+  supplyModel(guestKey(i),()=>guestModel(i));
 }
 
 const number=h=>h.q*65536+h.r;
@@ -78,7 +80,7 @@ function survey(world) {
   const positions=new Map();
   for(const light of chart.beacons?.lights??[]) positions.set(number(light.land),{light});
   for (const [id,sites] of Object.entries(chart.sites)) {
-    for(const site of sites) positions.set(number(site.at),{site,sea:regionOf(id),major:flagship(id)});
+    for(const site of sites) positions.set(number(site.at),{site,sea:regionOf(id),major:flagship(id),id});
   }
   for(const [id,place] of Object.entries(chart.inland??{})) {
     const sea=regionOf(id);
@@ -124,14 +126,20 @@ export function createOutposts() {
       const figures=[];
       const add=(key,scale,turn,extra)=>figures.push({key,x,y,z,turn,scale,lit:1,bright:1.13,ghost:false,veil,...extra});
       let height=0;
-      if(same) {
-        // Leave the floor and its lantern under a traveller entering
-        // the structure. The whole occupied hex stays clickable.
-        add('pier:boards',1,-.1,{light:{...beacon,power:.9}});
+      if(site.index===0 && stranded(s,entry.id)) {
+        // The lamp has gone out. Only the approaching player sheds light.
+        const turn=hero && !same?Math.atan2(z-hero.z,hero.x-x):-.95;
+        add(guestKey(sea),1.68,turn,{x:x-(same?.62:.29),z:z-.14});
+        if(!same) add(done?'pier:empty':'pier:stores',.59,-.42,{x:x+.31,z:z+.21});
+        height=1.23;
+      } else if(same) {
+        // Keep the occupied hex clickable. At a ruin the traveller's
+        // lantern is the only light on the boards.
+        add('pier:boards',1,-.1,site.ruin?{}:{light:{...beacon,power:.9}});
       } else if(entry.place) {
         const size=near?.61:1.14;
-        height=size*2.55;
-        add(shoreKey(sea,site.ruin,nellAboard(s)),size,-.38,{light:{...beacon,color:site.ruin?0x96c5cc:color,y:size,power:site.ruin?.9:2.7}});
+        height=size*(site.ruin && sea===3?2.95:2.6);
+        add(shoreKey(sea,site.ruin,nellAboard(s)),size,-.38,site.ruin?{}:{light:{...beacon,y:size,power:2.7}});
       } else if(site.index===3) {
         const target=major?1.44:1;
         const size=near?.62:target;

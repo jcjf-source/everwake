@@ -14,6 +14,19 @@ export function nextIsland(s,q) {
   return haul?null:q.deep;
 }
 
+// The promise cards and the orders at each stop must agree. A sentry
+// already dealt with (by battle or a guide) no longer costs anything.
+export function routeRequirement({world:w,ship:s,player},q,stop) {
+  const site=Number.isInteger(stop?.at)?w.chart.sites[q.ruin][stop.at]:null;
+  const guarded=site && stop.test && !s.sites.includes(site.id);
+  const test=guarded?(sworn(s)?'guard':stop.test):null;
+  let cost='',blocked=false;
+  if(test==='guard') {cost='Defeat the sentry first';blocked=true;}
+  if(test==='kit') {cost='Spend 1 repair kit or defeat the sentry';blocked=!s.repairs;}
+  if(test==='health') {cost='Spend 6 health or defeat the sentry';blocked=player.health<=6;}
+  return {site,test,cost,blocked};
+}
+
 export function islandTask(game) {
   const {world:w,player,ship:s}=game;
   const q=questAt(s.shore);
@@ -23,20 +36,15 @@ export function islandTask(game) {
   const {choice,step}=record;
   const job=q[choice];
   const stop=ruin && job?.route[step];
-  const site=stop && Number.isInteger(stop.at)?w.chart.sites[s.shore][stop.at]:null;
+  const requirement=routeRequirement(game,q,stop),{site}=requirement;
   const ship=stop?.at==='boat';
   const at=ship?port(w,s.shore).landing.land:site?.at??place.at;
   const name=ship?'Your ship':site?.name??place.name;
-  const test=site && !s.sites.includes(site.id)?stop.test:null;
-  let cost='',blocked=false;
-  if(test==='guard') {cost='Defeat the sentry first';blocked=true;}
-  if(test==='kit') {cost='Spend 1 repair kit or defeat the sentry';blocked=!s.repairs;}
-  if(test==='health') {cost='Spend 6 health or defeat the sentry';blocked=player.health<=6;}
-  return {q,place,record,job,ruin,stop,site,at,name,test,cost,blocked,nearby:near(at,player.position)};
+  return {q,place,record,job,ruin,stop,at,name,...requirement,nearby:near(at,player.position)};
 }
 
 export function journeyOrders(game) {
-  const s=game.ship,t=islandTask(game);
+  const t=islandTask(game);
   if(!t?.nearby) return [];
   if(!t.ruin) return [{id:'quest.enter',label:'Enter '+t.name,hint:'Explore on foot · Leave at any time'}];
   if(!t.job) return ['land','sea'].map(key=>({id:'quest.'+key,label:t.q[key].title,hint:t.q[key].perk}));

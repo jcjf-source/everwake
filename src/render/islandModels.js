@@ -66,7 +66,8 @@ function span(p,dark,tile,glint,empty) {
   p.beam([8,83,0],[8,59,0],12,ink,9);
   for(const a of both) p.beam([8+a*11,83,4],[8+a*8,58,4],1.4,gold);
   p.beam([8,59,0],[8,54,0],10,iron,15);
-  p.beam([3,78,7],[7,70,9],1,ember(0xa0bec4,.22));
+  // A crack catches the sky. The glass emits no light of its own.
+  p.beam([3,78,7],[7,70,9],1,0xa0bec4);
 }
 
 function keel(p,dark,tile,glint) {

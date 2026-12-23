@@ -56,8 +56,19 @@ const fit=async sel=>assert.ok(await ev(`(()=>{
 async function navigate(data,flat=false) {
   if(data) await ev("sessionStorage.setItem('everwake.save',"+JSON.stringify(JSON.stringify(data))+")");
   await send('Page.navigate',{url:'about:blank'});
+  const script=flat && await send('Page.addScriptToEvaluateOnNewDocument',{source:`(()=>{
+    const get=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(kind,...args) {
+      return kind.includes('webgl')?null:get.call(this,kind,...args);
+    };
+  })()`});
   await send('Page.navigate',{url:url+(flat?'?view=flat':'')});
   await has('#app .hud-button--sail,#app .hud-button--waterline');
+  if(script) {
+    assert.ok(await ev("!document.createElement('canvas').getContext('webgl2')"));
+    const removal=await send('Page.removeScriptToEvaluateOnNewDocument',{identifier:script.result.identifier});
+    assert.ifError(removal.error);
+  }
   await wait("!document.querySelector('#start-dialog[open]')");
   await s.settleDialog('#start-dialog');
   await s.wait(320);
@@ -68,12 +79,6 @@ async function panel(selector) {
   await fit(deck);
 }
 async function coast(q,where,flat=false) {
-  if(flat) await ev(`(()=>{
-    const get=HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext=function(kind,...args) {
-      return kind==='webgl2' && this.closest('#reach-passage')?null:get.call(this,kind,...args);
-    };
-  })()`);
   const miles=(await ship()).miles;
   await tap('.hud-button--waterline');
   await has(lens+' [data-angle="3"]:not([hidden])');
@@ -99,6 +104,8 @@ async function story() {
   await tap(deck+' [data-walk=task]');
   await panel('[data-order="quest.land"]');
   assert.ok(await ev(find(deck+' .isle-job')+'.textContent.includes("lantern lost its glow")'));
+  assert.ok(await ev(find(deck+' [data-order="quest.sea"]')+'.textContent.includes("Spend 1 repair kit or defeat the sentry")'));
+  assert.ok(await ev(find(deck+' [data-order="quest.land"]')+'.textContent.includes("Bypass Weigh house")'));
   await shot('tide-choice');
   const choice=await save();
   await action('quest.land');
@@ -127,6 +134,7 @@ async function story() {
   await navigate(choice);
   await tap('.hud-button--sail');
   await panel('[data-order="quest.sea"]');
+  await shot('tide-choice-touch');
   await action('quest.sea');
   const kits=(await ship()).repairs;
   await tap(deck+' [data-walk=task]');
@@ -137,23 +145,42 @@ async function story() {
   await panel('[data-order="quest.step"]');
   await action('quest.step');
   assert.ok((await ship()).sites.includes('tide.1'));
+  await panel('.isle-job');
+  assert.ok(await ev(find(deck+' .isle-job')+'.textContent.includes("Nell is aboard")'));
+  assert.ok(await ev(find(deck+' .shore-plans')+'.textContent.includes("no answering knock")'));
+  assert.equal(await ev('!!'+find(deck+' .isle-job .cold-lantern')),false);
+  await shot('tide-empty');
   await tap(deck+' [data-tab=log]');
   await has(deck+' .lantern-log');
   console.log('Both Lowtide promises, walking, reload, kit cost, alternate sentries and plot from the log passed.');
 }
-function shore(q,id,atSea=false) {
+function shore(q,id,atSea=false,at) {
   const g=fixture.shipyard(q.region),s=g.ship;
   issueOrder(g,'bells.join');
   s.at=mooring(g.world,id);
   s.taken.push(id);
   s.shore=atSea?null:id;
   if(!atSea) s.visits.push(id);
-  g.player.position={...(atSea?s.at:g.world.chart.inland[id].at)};
+  g.player.position={...(atSea?s.at:at??g.world.chart.inland[id].at)};
   g.memory.observe(g.player.position,g.memory.sight);
   const data=serializeGame(g);
   const r=restoreGame(data,{makeWorld:()=>g.world,inactiveZone:g.inactiveZone});
   assert.ok(r.ok,r.error);
   return data;
+}
+async function wanderer(flat=false) {
+  const spot=fixture.world.chart.sites.moss[0];
+  await navigate(shore(QUESTS[0],'moss',false,spot.at),flat);
+  await tap('.hud-button--sail');
+  await panel('aside.isle-job');
+  assert.ok(await ev(find(deck+' .shore-guard')+'.textContent.includes("Tamsin")'));
+  assert.ok(await ev(find(deck+' aside.isle-job')+'.textContent.includes("first mate")'));
+  await shot(flat?'wanderer-painted':'wanderer');
+  await tap(deck+' .shore-guard [data-guard]');
+  await has(deck+' .shore-summary b');
+  await action('site.0');
+  assert.ok((await ship()).sites.includes('moss.0'));
+  assert.ok(!(await ship()).sites.includes('moss.3'));
 }
 async function floor(q,first=false) {
   const path=WALKS[q.deep];
@@ -209,6 +236,15 @@ try {
   await size({...VIEWPORTS[2],w:320,h:640});
   await navigate(first,true);
   await coast(QUESTS[0],'tide',true);
+  await tap('.hud-button--land');
+  await tap('.hud-button--sail');
+  await panel('[data-walk=task]');
+  await shot('span-painted');
+  await wanderer(true);
+  await size(VIEWPORTS[0]);
+  await wanderer();
+  console.log('Stranded wanderer, scouting and supply site passed in both renderers.');
+  await size({...VIEWPORTS[2],w:320,h:640});
   await floor(QUESTS[0],true);
   if(gallery) for(const q of QUESTS) {
     await size(VIEWPORTS[0]);

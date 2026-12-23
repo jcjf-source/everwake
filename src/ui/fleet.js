@@ -9,8 +9,8 @@ import { landPath, seaPath, port, cleared } from '../world/seaChart.js';
 import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
 import { PARTS, hullOf, knots } from '../data/shipyard.js';
 import { diveList, showDive } from './dive.js';
-import { OFFICERS, officerAt, recruited, drills, mate, renown, landingRules, landingRank } from '../data/company.js';
-import { islandLine } from '../data/wanderers.js';
+import { OFFICERS, drills, mate, renown, landingRules, landingRank } from '../data/company.js';
+import { islandLine, stranded } from '../data/wanderers.js';
 import { launchPage, launchButton } from './launch.js';
 import { deckSize } from '../systems/deck.js';
 import { fleetOrders, siteOrders, objective, atYard, moored, progressIn, contacts as nearby } from '../systems/fleet.js';
@@ -115,11 +115,11 @@ export function fleetPanel(dialog,options,show) {
           const guard=w.chart.marks.find(m=>m.id===p.id);
           const label=cleared(s,p.id) ? 'Safe anchorage' : !open ? 'Sealed' : need ? 'Four outposts needed'
             : s.taken.includes(p.id) ? 'Open beach' : FOES[guard.kind].name;
-          const ally=officerAt(p.id);
+          const ally=stranded(s,p.id);
           return `<button data-dest="${p.id}" ${!open || need ? 'disabled':''}><strong>${flagship(p.id)?'◆ ':''}${p.name}</strong>
             <small>${label} · ${hexDistance(s.at,p.landing.water)} nm away</small>
             ${w.chart.inland[p.id]?'<small>'+w.chart.inland[p.id].name+'</small>':''}
-            ${ally && open && !recruited(s,ally) ? '<small>Unlit lantern'+(s.visits.includes(p.id)?' · '+OFFICERS[ally].name:'')+'</small>' : ''}</button>`;
+            ${ally && open ? '<small>Unlit lantern'+(s.visits.includes(p.id)?' · '+ally.name:'')+'</small>' : ''}</button>`;
         }).join('')}</div>`;
     }).join('')+(s.chains===6&&!s.finished ? '<button data-mark="abyss">The Black Abyss · Leviathan</button>' : '');
   }
@@ -321,8 +321,10 @@ export function fleetPanel(dialog,options,show) {
     const signal=dialog.dataset.page==='signals' && (answer?w.chart.marks.find(m=>m.id===answer):hails(w,s)[0]);
     sites=dialog.dataset.page==='island'?siteOrders(game):null;
     guard=sites?islandGuard(game,sites,chosen):null;
-    const place=sites && !chosen && !sites.some(t=>t.nearby && t.index && !t.done && !t.needs) && w.chart.inland[s.shore];
+    const guest=sites?.[0]?.nearby && !chosen && stranded(s);
+    const place=sites && !guest && !chosen && !sites.some(t=>t.nearby && t.index && !t.done && !t.needs) && w.chart.inland[s.shore];
     if (signal) options.view.scout({signal,sea:signal.sea});
+    else if (guest) options.view.scout({guest,sea:regionOf(s.shore)});
     else if (place) options.view.scout({place,sea:regionOf(s.shore)});
     else if (guard) options.view.scout(guard);
     else if (foe) options.view.scout(foe,look);
@@ -360,7 +362,7 @@ export function fleetPanel(dialog,options,show) {
       if(e.target.open) e.target.scrollIntoView({block:'nearest'});
     });
     if (looking || mode==='deck' && yard) paintHulls(pages,s);
-    get('.sea-sky').innerHTML=signal?`<small>${SEAS[signal.sea].name}</small><h2>${signal.name}</h2>`:guard||place?islandSight(guard,place):foe?lookoutView(foe,look,options.view.threeD):
+    get('.sea-sky').innerHTML=signal?`<small>${SEAS[signal.sea].name}</small><h2>${signal.name}</h2>`:guard||place||guest?islandSight(guard,place,guest):foe?lookoutView(foe,look,options.view.threeD):
       looking ? yardView(s,hull,turn,options.view.threeD) : `<small>${s.shore?'At anchor':shelterName(w,s)??(stormy(s,w)?'Squall':'Fair wind')} · Tide ${s.season+1}</small>
       <h2>${s.shore?portName(s.shore):hullOf(s).name}</h2>`;
     const task=mode==='island' && islandTask(game);

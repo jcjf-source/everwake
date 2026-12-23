@@ -3,7 +3,7 @@ import { QUESTS, progressAt, earned, cacheSilver } from '../data/islandQuests.js
 import { SEAS, portName } from '../data/archipelago.js';
 import { sworn } from '../data/banners.js';
 import { cleared, landPath } from '../world/seaChart.js';
-import { islandTask } from '../systems/islandJourneys.js';
+import { islandTask, routeRequirement } from '../systems/islandJourneys.js';
 import { moored } from '../systems/fleet.js';
 import { lanternNotes, nellAboard } from '../data/wanderers.js';
 
@@ -33,12 +33,16 @@ function stopName(w,q,at) {
   return at==='boat'?'Ship':at==='ruin'?q.landmark:w.chart.sites[q.ruin][at].name;
 }
 
-function offer(w,q,choice) {
+function offer(game,q,choice) {
+  const {world:w,ship:s}=game;
   const job=q[choice];
+  const costs=job.route.map(r=>routeRequirement(game,q,r)).filter(r=>r.cost);
+  const bypass=!sworn(s) && !s.sites.includes(q.ruin+'.'+job.pass);
   return `<button class="isle-promise" data-order="quest.${choice}">
     <small>${choice==='land'?'Landing party':'Ship'} · ${job.favour}</small>
     <strong>${job.title}</strong><span>${job.perk}.</span>
-    <small>${job.route.map(r=>stopName(w,q,r.at)).join(' → ')}</small>
+    ${costs.map(({site,cost})=>`<small>${site.name} · ${cost}.</small>`).join('')}
+    <small>${job.route.map(r=>stopName(w,q,r.at)).join(' → ')}${bypass?'<br>Bypass '+stopName(w,q,job.pass):''}</small>
   </button>`;
 }
 
@@ -64,7 +68,7 @@ export function islandJob(game) {
     if(!choice) {
       body=nearby
         ? `<blockquote>${q.trace}</blockquote><p>Choose one promise for this tide. ${haul?'You have the '+q.relic+'. Complete the route to earn your reward.':'Complete the route and recover the '+q.relic+' at '+portName(q.deep)+'.'}</p>
-           <div class="isle-choices">${offer(w,q,'land')}${offer(w,q,'sea')}</div>`
+           <div class="isle-choices">${offer(game,q,'land')}${offer(game,q,'sea')}</div>`
         : `<p>${q.clue}${haul?' Bring the '+q.relic+' here.':''}</p>${walk()}`;
     } else if(stop) {
       const duel=site && cost && nearby?`<button data-order="site.${site.index}">Fight at ${name}</button>`:'';
@@ -73,10 +77,10 @@ export function islandJob(game) {
         ${nearby?`<div class="isle-choices">${blocked?'':`<button data-order="quest.step">${stop.action}</button>`}${duel}</div>`:walk()}`;
     } else body=`<p>${job.title} · Done. Find the ${q.relic} to earn ${job.favour}.</p>${go(q.deep)}`;
     if(!cleared(s,q.ruin) && (!job || stop)) {
-      const help=job?'Bypass '+stopName(w,q,job.pass):'Bypass one sentry';
-      if(!job || !s.sites.includes(q.ruin+'.'+job.pass)) {
-        body+=`<small>${sworn(s)?'Oath active · Fight both sentries.':help+' by finishing this route.'}</small>`;
-      }
+      if(sworn(s)) body+='<small>Oath active · Fight both sentries.</small>';
+      else if(job && !s.sites.includes(q.ruin+'.'+job.pass)) {
+        body+=`<small>Bypass ${stopName(w,q,job.pass)} by finishing this route.</small>`;
+      } else if(!job && nearby) body+='<small>Bypassing a fight gives up its loot and healing.</small>';
     }
   } else if(!ruin) {
     if(!reward) body=haul?`<p>Recovered the ${q.relic}.</p>${go(q.ruin)}`:

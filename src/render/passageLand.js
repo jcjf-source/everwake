@@ -47,7 +47,8 @@ function coast(p,s,rock,glow,place,sky) {
     p.id==='harbour' ? buildModel('coast:lighthouse') : shoreTower(sea,secure);
   const surface=place?coastLight(sky):new T.MeshLambertMaterial({vertexColors:true});
   const tower=new T.Mesh(shape,surface);
-  const size=radius*(place?.54:.39);
+  // Frame the highest surviving stone, including the kiln's broken flue.
+  const size=radius*(place?Math.min(.52,1.1/shape.boundingBox.max.y):.39);
   tower.position.y=radius*(sea===1?.185:.293);
   tower.scale.setScalar(size);
   tower.rotation.y=place?1.36:-.41+sea*.37;
