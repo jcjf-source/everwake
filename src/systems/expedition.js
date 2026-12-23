@@ -69,7 +69,7 @@ import { bringHeartHome } from './heartfall.js';
 import { heartPower } from './hearts.js';
 import { insightFor, INSIGHT } from './progression.js';
 import { tierIndexOf, tierDef } from '../world/tiers.js';
-import { clearPouch, refillPouch } from './pouch.js';
+import { clearPouch, leaveSpare, refillPouch } from './pouch.js';
 import { startingDeck, deckLeftBehind, returnOffer } from './deck.js';
 import { clearRelics } from './relics.js';
 import { leaveRemains } from './leads.js';
@@ -397,6 +397,9 @@ export function finishExpedition(game, e) {
     clearPouch(game); // G11: the pouch is lost with the pack
     clearRelics(game); // W04: and so are the relics, slotted or not
   }
+  // A card found on the last turn with the pouch full (a hold's last beast) was left, as its find said. Kept waiting, it
+  // would spoil every save made at home from the moment the pouch had room for it (systems/pouch.js spareProblem).
+  leaveSpare(game);
   if (outcome === 'returned') collectHomeYield(game, report);
   // Home safe, the cards that came back in the pouch are made up to their full charges (systems/pouch.js).
   if (outcome === 'returned') refillPouch(game);

@@ -376,3 +376,21 @@ test('saves keep blueprints and the card tally', () => {
   assert.deepEqual(back.game.expedition.tally.blueprints, game.expedition.tally.blueprints);
   assert.deepEqual(back.game.journal.entries, game.journal.entries);
 });
+
+test('a card still waiting for room when the expedition ends is left behind: what is saved at home always loads', async () => {
+  const { finishExpedition } = await import('../src/systems/expedition.js');
+  const { dropAtSanctuary } = await import('../src/systems/crafting.js');
+  const load = (save, game) => restoreGame(JSON.parse(JSON.stringify(save)), { radius: game.world.radius, makeWorld: () => game.world });
+  const { game, id } = foundFull();
+  // (A hold's last beast can leave a card on the very turn that carries you home.)
+  finishExpedition(game, { type: 'returned' });
+  assert.equal(game.player.spare, undefined);
+  assert.equal(dropAtSanctuary(game, 0, 'smokeBomb').ok, true);
+  assert.equal(load(serializeGame(game), game).ok, true, 'room in the pouch again');
+  // One brought home by an older version loads all the same, without it.
+  const old = serializeGame(game);
+  old.player.spare = [{ id, charges: 1 }];
+  const back = load(old, game);
+  assert.equal(back.ok, true, back.error);
+  assert.equal(back.game.player.spare, undefined);
+});
