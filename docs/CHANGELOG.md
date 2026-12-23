@@ -5,7 +5,9 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
-### First voyage on the Shattered Coast
+### Four Bells at sea
+
+#### First voyage on the Shattered Coast
 
 - Follow six missing keepers through the [private campaign](expansion1/PLAYTEST.md#first-playtest). Choose any four outposts to reach the Crown. The first pass at Gull Rock highlights a turn and a possible shot from your own cards.
 - Secure a repair dock to tune one of each ship’s two hull cards. Change your choice for free at a dock. Each hull remembers its tune.
@@ -13,7 +15,7 @@ This file records notable project changes, newest first. There are no releases y
 - The regular game still ends at the overlook. Use `npm run preview:reach` to play the campaign locally.
 - The [expansion roadmap](expansion1/ROADMAP.md) now tracks the seven priorities and separates the new water on `main` from the first voyage on the feature branch. The [playtest guide](expansion1/PLAYTEST.md#jump-to-a-later-save) includes distinct commands for Four Bells and station saves.
 
-### Four Bells at sea
+#### Card battles in the private campaign
 
 - In the [private Drowned Reach campaign](expansion1/PLAYTEST.md), deal five manoeuvres and spend crew to turn, fire and repair. Watch the enemy’s course, try a pass for free and commit four bells. The camera can follow the fight down to the waterline.
 - Each of seven ships remembers its own deck. Hull, weapon and deck fitting supply a pair each. Choose six orders, a signature and a legendary manoeuvre. Improve equipment, learn cards and make space for guardian relics.
