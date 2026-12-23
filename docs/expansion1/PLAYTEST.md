@@ -1,10 +1,12 @@
 # Sailing the Drowned Reach
 
-This guide covers the local campaign on `expansion-1`. The public game still stops at the overlook. The [design draft](DROWNED_REACH.md) describes other ideas and the original short skiff trial.
+This guide covers the playtest campaign. The public game still stops at the overlook. The [design draft](DROWNED_REACH.md) describes other ideas and the original short skiff trial.
 
 ## Start here
 
-Run `npm run preview:reach` and open the printed link on this computer. A fresh preview starts you at the quay with the stair cleared. It uses your expedition’s real deck, equipment, health and rewards on land. You can also import a first-land save and take that character down the stair.
+**On a phone, or anywhere.** Open <https://jcjf-source.github.io/everwake/reach-playtest.html>. Nothing in the public game links to it and search engines are asked to leave it out, but anyone with the address can play. It follows `main`. Progress is saved on the device under keys of its own, so your main game is not touched, and it survives closing the tab. Clearing the browser's site data removes both. **Export campaign** makes a copy to keep or to move to another device. An update may make an old playtest save unreadable. `npm run check:playtest` plays the staged site on an emulated phone.
+
+**On this computer.** Run `npm run preview:reach` and open the printed link on this computer. A fresh preview starts you at the quay with the stair cleared. It uses your expedition’s real deck, equipment, health and rewards on land. You can also import a first-land save and take that character down the stair.
 
 **Keep your progress.** Refresh to resume in the same tab. Before closing it, choose **Export campaign** at a dock or under the ship’s **Log**. Use **Menu → Import save** in any new Reach preview and confirm the file. Importing replaces that tab’s game. The regular game keeps its own save. The standalone skiff trial has a separate score and replay.
 

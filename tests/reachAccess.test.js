@@ -37,7 +37,7 @@ test('a public import cannot open or silently discard a private map on either si
     const before = structuredClone(data);
     const result = restoreGame(data);
     assert.equal(result.ok, false);
-    assert.match(result.error, /local preview/);
+    assert.match(result.error, /its playtest/);
     assert.deepEqual(data, before);
   }
 });

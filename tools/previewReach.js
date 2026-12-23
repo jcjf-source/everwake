@@ -1,9 +1,11 @@
-/** Entry point for the loopback playtest. Never loaded by the ordinary game. */
+/** Entry point for the playtest: the loopback one, and the unlisted page on the site (stage-site.mjs).
+ * Never loaded by the ordinary game. */
 import { createGame, createTurnSystem } from '../src/core/game.js';
 import { STAIR_LANDINGS } from '../src/data/events/pass.js';
 import { createZoneWorld, registerReach } from '../src/world/zones.js';
 import * as coast from '../src/world/campaign.js';
 import * as shore from '../src/ui/shore.js';
+import { playtestStorage } from '../src/systems/playtestSlot.js';
 
 // Start a throwaway campaign at a cleared pass. Take the real stair so the
 // return journey, discoveries and saves work exactly as they do in play.
@@ -25,8 +27,10 @@ export function startAtHarbour(seed) {
 }
 
 // Old station scenarios keep their own entry for regression tests.
-const orders = new URL(import.meta.url).searchParams.has('orders');
+const options = new URL(import.meta.url).searchParams;
+const orders = options.has('orders');
+// `keep`: saved on the device, apart from the public game, rather than until the tab closes.
 registerReach({ ...coast, createReachWorld: (seed, radius) => coast.createReachWorld(seed, radius, orders) }, startAtHarbour, async (...args) => {
   const { openVoyage } = await import('../src/ui/voyage.js');
   openVoyage(...args);
-}, shore);
+}, shore, options.has('keep') ? playtestStorage : null);

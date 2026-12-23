@@ -288,7 +288,7 @@ function restore(data, opts) {
 
   const { seed, activeZone, progress } = data;
   if (!reachAccess() && isPlain(data.zones) && Object.hasOwn(data.zones, DROWNED_REACH.id)) {
-    return fail('this save includes the Drowned Reach, which is only available in the local preview');
+    return fail('this save includes the Drowned Reach, which is only available in its playtest');
   }
   const zones = isPlain(data.zones) ? expandHarbour(data.zones) : null;
   const normalized = normalizeSeed(seed);

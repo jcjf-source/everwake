@@ -95,7 +95,7 @@ async function boot() {
     camera,
     { hexToScreen, screenToHex, visibleHexes },
     { drawGrid },
-    { createZoneWorld, reachAccess },
+    { createZoneWorld, reachAccess, playtestKept },
     { normalizeSeed, randomSeed, seedToNumber },
     { TERRAIN },
     { hexEquals, hexNeighbors, hexDistance },
@@ -311,10 +311,10 @@ async function boot() {
   const boatView = reachAccess()?.shore?.createBoatView?.();
   const shoreMap = reachAccess()?.shore?.createShoreMap?.();
   const voyageClock = reachAccess()?.shore?.createVoyageClock?.();
-  if (preview) document.title = 'Everwake · Local playtest';
-  // Keep playtest progress and preferences in this tab. Never fall back to
-  // the player's normal slot, even if the browser blocks session storage.
-  const gameStorage = () => preview ? window.sessionStorage : window.localStorage;
+  if (preview) document.title = playtestKept() ? 'Everwake · Playtest' : 'Everwake · Local playtest';
+  // Keep playtest progress and preferences in this tab, or in the playtest's own storage where it has
+  // one. Never fall back to the player's normal slot, even if the browser blocks storage.
+  const gameStorage = () => preview ? (reachAccess().storage ? reachAccess().storage() : window.sessionStorage) : window.localStorage;
   let qualityStorage = null;
   try { qualityStorage = gameStorage(); } catch { qualityStorage = null; }
   // What this player has been shown already (ui/firstTime.js): hints once, scenes folded once met.
@@ -758,7 +758,7 @@ async function boot() {
   const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null, towards: null, hunt: null };
   const chart = await import('./render/atlasChart.js');
   let destination = null;
-  let readoutText = preview ? 'Local playtest · Progress stays in this tab.' : text.MOVE_HINT;
+  let readoutText = preview ? (playtestKept() ? 'Playtest · Saved on this device, apart from your main game.' : 'Local playtest · Progress stays in this tab.') : text.MOVE_HINT;
   /** Gear gained since the Pack was last looked at (ui/gearNews.js): item ids. Not saved: a reload forgets it. */
   const newGear = new Set();
   /** How many things the expedition has kept for good, as last shown, and the readout line that told of the latest. */

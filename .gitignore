@@ -14,3 +14,5 @@ __pycache__/
 
 # Blender backup saves
 *.blend1
+# Staged by tools/stage-site.mjs
+_site/

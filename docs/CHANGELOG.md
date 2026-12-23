@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The Drowned Reach on a phone
+
+- A playtest of the Drowned Reach is on the site at `reach-playtest.html`, a page the game does not link to. It saves on the device, apart from the main game. The public game still ends at the overlook.
+
 ### A real sea
 
 - The Drowned Reach's water has real waves: wind seas from long swell down to ripples, crests that break into torn foam, and the eclipse and the lightning scattered in broken glitter. The Waterline, the overlook, sea fights and the sailing map all share it.
