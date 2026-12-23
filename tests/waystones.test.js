@@ -250,6 +250,11 @@ test('later bands bring more waves, waiting on the map until they arrive; fleein
   }
   assert.equal(game.battle, null);
   assert.equal(game.expedition.status, 'active', 'fleeing does not extract');
+  const { explored } = game.expedition.tally;
+  if (game.scene) game.scene = null;
+  const retry = turns.perform(game, { type: 'interact', at: STONE });
+  assert.ok(retry.ok && game.battle?.hold(), retry.reason);
+  assert.equal(game.expedition.tally.explored, explored, 'a hold begun again is not a place explored again');
   for (const e of stillWaiting) assert.ok(game.enemies.list.find((x) => x.id === e.id).health <= 0, 'those still waiting never came');
 });
 
