@@ -11,7 +11,7 @@ import { bearing } from './poiText.js';
 import { SEALED } from '../data/expeditionTuning.js';
 
 /** What a beast of sealed ground does (data/expeditionTuning.js SEALED), said on its plate and when it is looked at. */
-export const SEALED_NOTE = `This beast hits ${SEALED.damage} harder and gains ${SEALED.block} block after each turn. Track a keeper in Map → Journey. Defeating any keeper breaks one seal.`;
+export const SEALED_NOTE = `This beast hits ${SEALED.damage} harder and gains ${SEALED.block} block after each turn. Track a keeper in Atlas → Journey. Defeating any keeper breaks one seal.`;
 
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
 

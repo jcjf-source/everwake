@@ -24,7 +24,7 @@ export const TROPHIES = Object.freeze({
   oldSallow: trophy('Sallow’s Heartwood', '+6 maximum health.', { effects: { maxHealth: 6 } }),
   barrowKing: trophy('The King’s Ring', 'One more charged card in the pouch.', { effects: { pouch: 1 } }),
   kilnheart: trophy('The Last Coal', '+1 attack.', { stats: { attack: 1 } }),
-  oldWinter: trophy('Winter’s Claw', '+1 defense.', { stats: { defense: 1 } }),
+  oldWinter: trophy('Winter’s Claw', '+1 defence.', { stats: { defense: 1 } }),
   paleMoth: trophy('A Pale Wing', '+1 focus.', { stats: { focus: 1 } }),
 });
 
