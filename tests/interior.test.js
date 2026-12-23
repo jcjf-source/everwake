@@ -532,3 +532,37 @@ test('alcove and cell nooks reward exploration, respect Picks on seams, and pers
   assert.ok(back.ok, back.error);
   assert.deepEqual(back.game.interior.claimed, game.interior.claimed, 'claimed nooks survive save/reload');
 });
+
+test('a nook’s find is taken once an expedition, however often the place is left and gone into again', () => {
+  const game = createGame(world);
+  const turns = newTurns();
+  // A place with a find that can be come to without opening a chamber.
+  let way = null;
+  const site = world.pois.find((p) => {
+    if (!['cave', 'ruins'].includes(p.type) || siteGuards(game, p).length || !siteEventOf(game, p)) return false;
+    if (EVENTS.byId[siteEventOf(game, p)].puzzle || !hexNeighbors(p).some((h) => world.isWalkable(h) && !game.enemies.at(h))) return false;
+    const l = interiorLayout(game, p);
+    const nook = l?.nooks.find((n) => ['cache', 'note'].includes(n.kind) && findPath(l.mouth, n.at, { costOf: (h) => (l.isWalkable(h) && l.chamberAt(h) < 0 ? 1 : Infinity) }).found);
+    if (nook) way = findPath(l.mouth, nook.at, { costOf: (h) => (l.isWalkable(h) && l.chamberAt(h) < 0 ? 1 : Infinity) }).path;
+    return !!nook;
+  });
+  assert.ok(site, 'the world has such a place');
+  game.player.position = { ...hexNeighbors(site).find((h) => world.isWalkable(h) && !game.enemies.at(h)) };
+  game.memory.observe(game.player.position, 2);
+  const visit = () => {
+    const told = [];
+    const go = (action) => { const r = turns.perform(game, action); assert.ok(r.ok, r.reason); told.push(...r.events.map((e) => e.type)); };
+    go({ type: 'interact', at: { q: site.q, r: site.r } });
+    for (const to of way.slice(1)) go({ type: 'interiorMove', to: { q: to.q, r: to.r } });
+    const back = reload(save(game));
+    assert.ok(back.ok, back.error);
+    for (const to of way.slice(0, -1).reverse()) go({ type: 'interiorMove', to: { q: to.q, r: to.r } });
+    go({ type: 'interiorLeave' });
+    return told.filter((t) => t === 'nookFound').length;
+  };
+  assert.ok(visit() > 0);
+  assert.equal(game.changes.poiUsesTaken(site), 0, 'no chamber was opened');
+  const pack = JSON.stringify(game.player.inventory.items);
+  assert.equal(visit(), 0, 'nothing is left there the second time');
+  assert.equal(JSON.stringify(game.player.inventory.items), pack);
+});

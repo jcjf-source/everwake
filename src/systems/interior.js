@@ -78,7 +78,7 @@
  * **Coming out** is from the mouth. The state is expedition state and
  * nothing of the inside is kept: a cave left with a chamber opened is spent
  * (as a site left part-way always was), and one left untouched can be
- * walked again from the start. A cave come out of with a chamber opened is
+ * walked again from the start (but for its nooks' finds, once an expedition). A cave come out of with a chamber opened is
  * told as `interiorWalked` (how many of its chambers were gone into), which the
  * journal keeps and the site's state reads back (systems/pois.js). Leaving the cave be (the first scene's
  * "Leave it be") puts the wanderer out of it at once; a defeat, a return
@@ -239,6 +239,17 @@ export function checkEnter(game, at) {
 /** Where the cave is, as its events say it. */
 const placeOf = (game, at) => { const poi = game.world.poiAt(at); return { at: copy(at), poi: poi.type, name: poi.name }; };
 
+const nookKey = (at) => `${at.q},${at.r}`;
+
+/** A place left with no chamber opened can be walked again: its nooks already claimed are noted, or coming and going would fill the pack. */
+function rememberNooks(game, layout) {
+  const { at, opened, claimed } = game.interior;
+  const taken = claimed.filter((i) => !SCENE_NOOKS.includes(layout.nooks[i].kind));
+  const t = game.expedition?.tally;
+  if (!t || opened.length || !taken.length) return;
+  t.nooks = { ...(t.nooks ?? {}), [nookKey(at)]: taken };
+}
+
 /**
  * Go in: the wanderer stands on the cave's mouth and sees from there.
  * @returns {{ ok: true, events: object[] } | { ok: false, reason: string }} an `interiorEntered { at, poi, name, rooms, sight, lantern }` event
@@ -249,7 +260,9 @@ export function enterInterior(game, at) {
   const layout = interiorLayout(game, at);
   const memory = createMapMemory(layout.radius);
   const sight = sightInside(game, layout.kind);
-  game.interior = { at: copy(at), position: copy(layout.mouth), memory, opened: [], claimed: [], raised: false, woken: false, collapse: null };
+  // (What was taken here earlier on this expedition, on a visit that opened no chamber, is still gone.)
+  const claimed = [...(game.expedition.tally?.nooks?.[nookKey(at)] ?? [])];
+  game.interior = { at: copy(at), position: copy(layout.mouth), memory, opened: [], claimed, raised: false, woken: false, collapse: null };
   if (layout.kind === 'ruin') {
     // Walking in straight from the fog can precede discovery. Remember what was
     // advertised before the turn changes Wake or discovers neighbouring sites.
@@ -566,6 +579,7 @@ export function putOutOfInterior(game, { leftBe = false } = {}) {
     const entered = layout.chambers.filter((c) => c.hexes.some(inside.memory.isWalked)).length;
     events.push({ type: 'interiorWalked', ...place, entered, rooms: layout.rooms, sealed: inside.opened.length > entered });
   }
+  rememberNooks(game, layout);
   game.interior = null;
   return events;
 }
