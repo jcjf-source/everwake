@@ -814,3 +814,19 @@
 @media (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
   #battle-dialog .battle-weapon__name { white-space: normal; font-size: var(--fs-s); line-height: 1.1; }
 }
+@media (pointer: coarse) { #sanctuary-dialog .saga-strip { min-height: var(--tap); } }
+@media (max-width: 359px) {
+  #sanctuary-dialog .station-panel__title { font-size: 1.35rem; letter-spacing: 0.01em; }
+  #sanctuary-dialog .mastery-copies > span { flex-wrap: nowrap; gap: 0.2rem; }
+  #sanctuary-dialog .mastery-copies label { flex: 1 1 0; min-width: 0; }
+}
+/* Beside its own button a docked hint is a column a few words wide: on a phone the button stands by the title and the text runs the whole width, as over the map. */
+@media (max-width: 520px) {
+  .hint[data-at="dock"]:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.35rem 0.6rem; padding: 0.4rem 0.5rem; }
+  .hint[data-at="dock"] .hint__body { display: contents; }
+  .hint[data-at="dock"] .hint__title { font-size: var(--fs-m); line-height: 1.2; }
+  .hint[data-at="dock"] .hint__text { grid-area: 2 / 1 / 3 / -1; }
+  .hint[data-at="dock"] .hint__close { grid-area: 1 / 3; }
+}
+/* The hall's words stop short of their scrollbar. */
+#keeper-hall .keeper-hall__copy { padding-right: 0.7rem; }

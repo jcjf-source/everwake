@@ -13,6 +13,7 @@
  * DOM only; what each hint says is in ui/hintText.js.
  */
 import { glyphNode } from './glyphs.js';
+import { isFightHint } from './hintText.js';
 
 /**
  * @param {{ seen: ReturnType<import('./firstTime.js').createSeen> }} deps
@@ -51,9 +52,11 @@ export function createHints({ seen }) {
    */
   /** The dialog the hint was last placed for (null: the map). */
   let placedIn;
+  const topDialog = () => [...document.querySelectorAll('dialog[open]')].at(-1) ?? null;
+  /** May `hint` be told now? One about a fight waits for a fight to be up. */
+  const suits = (hint) => !hint.inFight || topDialog()?.id === 'battle-dialog';
   function place() {
-    const dialogs = [...document.querySelectorAll('dialog[open]')];
-    const host = dialogs.at(-1) ?? null;
+    const host = topDialog();
     placedIn = host;
     // Hold field hints through guardian fights, rewards and the walk
     // beyond the gate. They can resume when the player returns.
@@ -93,7 +96,8 @@ export function createHints({ seen }) {
   let markEl = mark;
 
   function showNext() {
-    current = queue.shift() ?? null;
+    const next = queue.findIndex(suits);
+    current = next < 0 ? null : queue.splice(next, 1)[0];
     if (!current) { hideBox(); return; }
     const g = glyphNode(current.glyph ?? 'new', 'glyph hint__glyph');
     markEl.replaceWith(g);
@@ -117,7 +121,7 @@ export function createHints({ seen }) {
      */
     once(key, hint) {
       if (!hint || !seen.first(`hint:${key}`)) return false;
-      queue.push(hint);
+      queue.push({ ...hint, inFight: isFightHint(key) });
       if (!current) showNext();
       return true;
     },
@@ -132,9 +136,9 @@ export function createHints({ seen }) {
      * refresh, so it measures nothing unless it must: a layout read on each step of a walk made it choppy.
      */
     replace() {
-      if (!current) return;
-      const host = [...document.querySelectorAll('dialog[open]')].at(-1) ?? null;
-      if (host === placedIn) return;
+      if (current && !suits(current)) { queue.unshift(current); current = null; showNext(); return; }
+      if (!current) { if (queue.length) showNext(); return; }
+      if (topDialog() === placedIn) return;
       place();
     },
     get showing() { return current; },

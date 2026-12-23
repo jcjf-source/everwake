@@ -88,6 +88,9 @@ export const HINTS = Object.freeze({
   },
 });
 
+/** Hints about a fight are only told over one: one still unread as it ends waits for the next (ui/hints.js). */
+export const isFightHint = (key) => key.startsWith('affix:') || ['fight', 'keep', 'glow', 'bleedYou', 'chill', 'spores', 'held'].includes(key);
+
 /** The hint for affix `id`, the first time it is met: what it does, and how to fight it. */
 export function affixHint(id) {
   const a = affixDef(id);
