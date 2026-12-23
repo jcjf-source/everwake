@@ -1,0 +1,664 @@
+/*
+ * Everwake — the painted kit, carried into each screen of the main game.
+ *
+ * css/ui-kit.css holds the materials (stone, frames, plaques, medallions, pips) and dresses the outer
+ * panels. This sheet dresses what is inside them: options and picks, the Pack, the Log, the Atlas, the
+ * sanctuary's stations, hints, the HUD's small parts and the battle's. Loaded last.
+ *
+ * - Scoped by the main game's own ids (#event-dialog, #pack-dialog, …), which also outranks the older
+ *   sheets. The expansion's screens (#voyage and the sea's own dialogs) are left alone: add nothing here
+ *   that would match them.
+ * - A frame can't be tinted, so what a colour says (nature, rarity, tone) is a line just inside the stone:
+ *   an inset shadow, or a stripe as the first background layer.
+ * - Layout is left to the older sheets. Only fills, edges and the padding the edges need are set here.
+ */
+
+:root {
+  --kit-basalt: url("../assets/ui/frame-basalt.webp") 78;
+  --kit-waystone: url("../assets/ui/frame-waystone.webp") 78;
+  --kit-ember: url("../assets/ui/frame-ember.webp") 78;
+  --kit-slate: url("../assets/ui/btn-slate.webp") 28 72 fill;
+  --kit-forged: url("../assets/ui/btn-primary.webp") 28 54 fill;
+  --kit-sheen: linear-gradient(180deg, rgba(205, 220, 228, 0.09), transparent 42%) border-box;
+  --kit-well: inset 0 2px 7px rgba(0, 0, 0, 0.62);
+}
+
+/* ================================================================ 1. Buttons: words clear of the clasps */
+/* The clasps are drawn 18px wide inside a 14px edge; a narrow button's own padding was less than the difference. */
+:is(#world-dialog, #battle-dialog, #pack-dialog, #log-dialog, #songs-dialog) .hud-button--small:not(.hud-button--icon),
+#pack-dialog .pack-pouch__row .hud-button,
+#app:not([data-at-sea], [data-landing]) .hud-clock .hud-button {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 5px 12px;
+  border-image-width: 6px 11px;
+  padding-inline: 0.3rem;
+}
+#sanctuary-dialog .sanctuary__top .hud-button,
+#sanctuary-dialog #station-back,
+#sanctuary-dialog .arrival__actions .hud-button {
+  border-width: 7px 15px;
+  border-image-width: 9px 14px;
+  padding-inline: 0.35rem;
+}
+#sanctuary-dialog .station-panel .pack-button:not(.hud-button--primary) {
+  border-width: 6px 13px;
+  border-image-width: 8px 12px;
+  padding-inline: 0.5rem;
+}
+/* The forged plaque is the whole button: none of the older sheets' plate or lit edge behind it. */
+#sanctuary-dialog .hud-button--primary,
+#sanctuary-dialog .hud-button--primary:is(:hover, :active, :enabled),
+#event-dialog .event-outcome .hud-button--primary,
+#newworld-dialog #newworld-go,
+#newworld-dialog #newworld-go:is(:hover, :active),
+.world-dialog .hud-button--danger,
+.world-dialog .hud-button--danger:is(:hover, :active):not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  border-style: solid;
+  border-width: 8px 18px;
+  border-radius: 0;
+  box-shadow: none;
+}
+#sanctuary-dialog .station-panel .hud-button--primary.pack-button {
+  border-width: 7px 15px;
+  border-image-width: 9px 16px !important;
+  padding-inline: 0.45rem;
+}
+.pack-button__cost { background: rgba(8, 9, 11, 0.42); border-radius: 2px; }
+#sanctuary-dialog .pack-button[aria-pressed="true"] { border-image: var(--kit-forged) / 9px 16px stretch; }
+
+/* ================================================================ 2. Dialog heads, hints and tooltips */
+/* The wheel closes the head, under both the title and the way out. */
+.world-dialog__head::after { order: 9; }
+.world-dialog__head h2 { flex: 1 1 0; }
+/* (The head runs to the frame: its margins are the form's own padding, which is less on small screens.) */
+@media (max-width: 480px), (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
+  .world-dialog__head { margin-inline: -1.1rem; padding-inline: 1.1rem; }
+}
+
+.hint .hint__close {
+  border: 6px solid transparent;
+  border-width: 6px 13px;
+  border-radius: 0;
+  border-image: var(--kit-slate) / 8px 13px stretch;
+  background: transparent;
+  color: var(--fjord-bone);
+  padding: 0 0.25rem;
+}
+.hint .hint__close:hover { filter: brightness(1.16); }
+
+.card-glossary {
+  border: 8px solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-waystone) / 8px round;
+  background: var(--stone-bg-waystone);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.72);
+}
+.card-info {
+  background: url("../assets/ui/medallion-stone.webp") center / contain no-repeat;
+  box-shadow: none;
+  color: var(--cream-50);
+}
+
+/* Graphics: four plaques in a row, as every other choice of one. */
+#world-dialog #quality-control { display: flex; flex-wrap: wrap; gap: 0.3rem; padding: 0; border: 0; border-image: none; background: none; box-shadow: none; }
+#world-dialog #quality-control .hud-button {
+  border: 5px solid transparent;
+  border-width: 5px 9px;
+  border-image: var(--kit-slate) / 7px 10px stretch;
+  background: transparent;
+  box-shadow: none;
+  color: var(--frost-100);
+  padding-inline: 0.3rem;
+}
+#world-dialog #quality-control .hud-button[aria-pressed="true"] { border-image-source: url("../assets/ui/btn-primary.webp"); color: var(--cream-50); }
+#confirm-dialog { width: min(calc(100vw - 1.5rem), 43rem); }
+
+/* Chips, carved small out of the same stone. A chip that only may happen stays dashed and open. */
+.chip:not([data-maybe]),
+.pack-stat {
+  background: var(--kit-sheen), var(--stone-bg-basalt-deep);
+  border-radius: 2px;
+}
+.world-dialog .chip:not([data-maybe]) {
+  border-color: color-mix(in srgb, var(--tone, var(--frost-300)) 46%, #20262c);
+  background: var(--kit-sheen), linear-gradient(color-mix(in srgb, var(--tone, transparent) 9%, transparent) 0 0), var(--stone-bg-basalt-deep);
+}
+.pickups .chip,
+.pickups .chip[data-tone="insight"] {
+  border: 6px solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-basalt) / 6px round;
+  background: var(--stone-bg-basalt);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.62);
+}
+.pickups .chip[data-tone="insight"] { border-image-source: url("../assets/ui/frame-waystone.webp"); }
+
+.error-panel {
+  border: 11px solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-ember) / 11px round;
+  background: var(--stone-bg-ember);
+}
+.error-panel__dismiss {
+  border: 7px solid transparent;
+  border-width: 7px 14px;
+  border-image: var(--kit-slate) / 9px 14px stretch;
+}
+
+/* ================================================================ 3. The map's HUD */
+/* The lantern stands on the bar's left end: the words begin past it, at every width. */
+#app:not([data-at-sea], [data-landing]) .hud-status--health { padding-left: 1.75rem; }
+#app:not([data-at-sea], [data-landing]) .hud-zoom .hud-button--icon { background-color: transparent; }
+#app:not([data-at-sea], [data-landing]) .hud-zoom { background: var(--stone-bg-basalt); }
+#app:not([data-at-sea], [data-landing]) .hud-zoom .hud-button--icon:hover:not(:disabled) { background: rgba(157, 180, 192, 0.16); }
+
+#app:not([data-at-sea], [data-landing]) .hud-readout {
+  border: 0;
+  background: radial-gradient(closest-side, rgba(8, 10, 12, 0.72), rgba(8, 10, 12, 0.44) 62%, transparent);
+  box-shadow: none;
+}
+#app:not([data-at-sea], [data-landing]) .hud-readout:empty { background: none; }
+
+#app:not([data-at-sea], [data-landing]) .hud-carried__button {
+  border: 6px solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-basalt) / 6px round;
+  background: linear-gradient(90deg, var(--heart) 0 3px, transparent 3px) no-repeat, var(--stone-bg-ember);
+}
+#app:not([data-at-sea], [data-landing]) .hud-carried__card {
+  border: 9px solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-basalt) / 9px round;
+  background: linear-gradient(var(--heart) 0 2px, transparent 2px) no-repeat, var(--stone-bg-basalt);
+}
+#app:not([data-at-sea], [data-landing]) #trail {
+  border: 8px solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-basalt) / 8px round;
+  background: var(--stone-bg-basalt);
+}
+/* The strip is as tall as its words; the lantern stands whole within it. */
+#app:not([data-at-sea], [data-landing]) .hud-info { overflow: visible; }
+/* Songs waiting to be sung: the lit plaque. */
+#app:not([data-at-sea], [data-landing]) #songs-button:is([data-active], [data-call]) {
+  border-image: var(--kit-forged) / 6px 11px stretch;
+  background: transparent;
+  box-shadow: none;
+}
+.wonder {
+  background: radial-gradient(ellipse at top left, color-mix(in srgb, var(--shade) 42%, transparent), transparent 76%) border-box no-repeat, var(--stone-bg-basalt);
+}
+
+/* ================================================================ 4. Scenes and picks */
+#event-dialog .event-option {
+  --edge: color-mix(in srgb, var(--nature, var(--frost-300)) 46%, transparent);
+  border: 7px solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-basalt) / 7px round;
+  background:
+    linear-gradient(90deg, var(--nature, transparent) 0 3px, transparent 3px) no-repeat,
+    var(--kit-sheen),
+    var(--stone-bg-basalt);
+  box-shadow: inset 0 0 0 1px var(--edge), 0 6px 14px rgba(0, 0, 0, 0.5);
+}
+#event-dialog .event-option[data-nature="fight"] {
+  border-image-source: url("../assets/ui/frame-ember.webp");
+  background:
+    linear-gradient(90deg, var(--nature) 0 3px, transparent 3px) no-repeat,
+    var(--stone-bg-ember);
+}
+#event-dialog .event-option:is(:hover, :focus-visible):not([aria-disabled="true"], [data-nature="fight"], .event-option--skip, .event-option--keep) {
+  border-image-source: url("../assets/ui/frame-waystone.webp");
+}
+#event-dialog .event-option:hover:not([aria-disabled="true"]) { filter: brightness(1.12); }
+#event-dialog .event-option:active:not([aria-disabled="true"]) { filter: brightness(0.92); }
+#event-dialog .event-option[aria-disabled="true"] {
+  background: var(--stone-bg-basalt-deep);
+  box-shadow: var(--kit-well);
+  filter: saturate(0.4) brightness(0.8);
+}
+#event-dialog .event-pick[data-rarity]:not([data-rarity="common"]) { --edge: color-mix(in srgb, var(--kind) 66%, transparent); }
+/* A pick wears its rarity as the line inside the frame. */
+#event-dialog .event-pick {
+  --edge: color-mix(in srgb, var(--kind, var(--frost-300)) 34%, transparent);
+  background: radial-gradient(ellipse 70% 90% at 14% 50%, color-mix(in srgb, var(--kind, transparent) 13%, transparent), transparent), var(--kit-sheen), var(--stone-bg-basalt);
+}
+#event-dialog .event-pick:is([data-rarity="epic"], [data-rarity="legendary"], [data-rarity="ember"]) {
+  box-shadow: inset 0 0 0 1px var(--edge), inset 0 0 1.4rem color-mix(in srgb, var(--kind) 20%, transparent), 0 0 1rem color-mix(in srgb, var(--kind) 30%, transparent);
+}
+#event-dialog .event-option.is-taken {
+  border-image-source: url("../assets/ui/frame-waystone.webp");
+  box-shadow: inset 0 0 0 1px var(--gold-hi), 0 0 34px rgba(173, 192, 203, 0.55);
+}
+/* Leaving it, and keeping every card, are plain answers: plaques, not slabs. */
+#event-dialog .event-option:is(.event-option--skip, .event-option--keep) {
+  border-width: 8px 20px;
+  border-image: var(--kit-slate) / 11px 20px stretch;
+  background: transparent;
+  box-shadow: none;
+  padding-inline: 0.5rem;
+}
+#event-dialog .event-option.event-option--keep.event-option--keep { border-image: var(--kit-forged) / 11px 22px stretch; }
+
+#event-dialog .event-option .event-option__key,
+#event-dialog .event-option .event-option__mark {
+  border: 0;
+  border-radius: 0;
+  background: url("../assets/ui/medallion-stone.webp") center / contain no-repeat;
+  box-shadow: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
+}
+#event-dialog .event-option .event-option__key { width: 2rem; height: 2rem; color: var(--cream-50); text-shadow: 0 1px 2px #000; }
+#event-dialog .event-option .event-option__mark { color: color-mix(in srgb, var(--nature) 72%, #fff); }
+#event-dialog .event-option[data-nature="fight"] .event-option__mark,
+#event-dialog .event-option:hover:not([aria-disabled="true"]) .event-option__key { background-image: url("../assets/ui/medallion-ember.webp"); }
+
+#event-dialog .event-banner__kicker {
+  border: 5px solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-basalt) / 5px round;
+  background: var(--stone-bg-basalt);
+  padding: 0.12rem 0.55rem;
+}
+
+/* Upright, a pick's picture melts into the stone under the title instead of ending in a black slab. */
+@media (min-height: 501px) and (pointer: fine), (min-height: 501px) and (orientation: portrait), (min-height: 761px) {
+  #event-dialog:is([data-stage="pick"], [data-stage="taken"]) .event-banner {
+    background: none;
+    box-shadow: none;
+    -webkit-mask-image: linear-gradient(#000 45%, transparent);
+    mask-image: linear-gradient(#000 45%, transparent);
+  }
+  #event-dialog:is([data-stage="pick"], [data-stage="taken"]) .event-banner::after { background: linear-gradient(rgba(10, 11, 13, 0.3), rgba(12, 14, 17, 0.5)); }
+}
+
+/* ================================================================ 5. The Pack */
+#pack-dialog .pack-shelf { background: linear-gradient(180deg, rgba(8, 10, 12, 0.46), rgba(8, 10, 12, 0.26)); border-top: 2px solid rgba(10, 12, 15, 0.8); box-shadow: inset 0 1px 0 rgba(157, 180, 192, 0.2); }
+#pack-dialog .pack-table__foot { background: rgba(8, 10, 12, 0.34); }
+
+#pack-dialog :is(.pack-portrait, .pack-deck-wrap, .pack-plate, .pack-relic, .pack-mat, .pack-pouch__row, .pack-spare__empty, .pack-tray, .pack-deck__group--changed, .pack-trophy) {
+  border: 7px solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-basalt) / 7px round;
+  background: var(--stone-bg-basalt-deep);
+  box-shadow: var(--kit-well), 0 4px 10px rgba(0, 0, 0, 0.42);
+}
+#pack-dialog .pack-portrait {
+  background: radial-gradient(circle at 50% 42%, rgba(173, 192, 203, 0.2), transparent 68%), var(--stone-bg-basalt-deep);
+}
+#pack-dialog .pack-plate:not(.gear-slot--empty) {
+  background: var(--kit-sheen), var(--stone-bg-basalt);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kind, transparent) 46%, transparent), 0 4px 10px rgba(0, 0, 0, 0.42);
+}
+#pack-dialog .pack-plate::before { border-radius: 0; width: 3px; }
+#pack-dialog .pack-plate--replacing:not(.gear-slot--empty) { box-shadow: inset 0 0 0 2px rgba(240, 138, 122, 0.7); }
+#pack-dialog .pack-plate--spare { border-width: 6px; border-image-width: 6px; }
+#pack-dialog .pack-spare__pick { background: none; }
+#pack-dialog .pack-spare__pick:hover { background: rgba(157, 180, 192, 0.14); }
+#pack-dialog .pack-relic[data-rarity] { box-shadow: var(--kit-well), inset 0 0 0 1px color-mix(in srgb, var(--kind) 46%, transparent); }
+#pack-dialog .pack-relic--slotted { background: var(--kit-sheen), var(--stone-bg-waystone); border-image-source: url("../assets/ui/frame-waystone.webp"); }
+#pack-dialog .pack-trophy { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rarity-legendary) 55%, transparent), 0 4px 10px rgba(0, 0, 0, 0.42); }
+/* Nothing there: a socket cut in the stone, its edge worn back. */
+#pack-dialog :is(.gear-slot--empty, .pack-relic--empty, .pack-spare__empty, .pack-pouch__row--empty) { background: rgba(6, 8, 10, 0.5); }
+#pack-dialog .pack-tray { border: 0; border-image: none; background: rgba(6, 8, 10, 0.5); }
+#pack-dialog .pack-spare:has(.pack-spare__empty) { grid-template-columns: 1fr; }
+#pack-dialog :is(.pack-aside-place, .pack-build, .pack-diff-tag) { border-radius: 2px; background: var(--kit-sheen), var(--stone-bg-basalt-deep); }
+#pack-dialog .pack-tray__slot { border-radius: 1px; background: rgba(6, 8, 10, 0.55); }
+/* A frame inside the deck's own would be one too many. */
+#pack-dialog .pack-deck-wrap .pack-deck { border: 0; border-image: none; background: none; box-shadow: none; padding: 0; }
+
+/* The deck's cards as slate tags with their kind down the edge, not white labels. */
+.pack-chip {
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(205, 220, 228, 0.2), rgba(205, 220, 228, 0.05)), var(--stone-bg-basalt);
+  color: var(--cream-50);
+  box-shadow: inset 0 0 0 1px rgba(157, 180, 192, 0.36), 0 2px 4px rgba(0, 0, 0, 0.55);
+}
+.pack-chip .pack-chip__name { line-height: 1.4; }
+.pack-chip.pack-chip--add { box-shadow: 0 0 0 2px var(--tone-gain), 0 2px 6px rgba(0, 0, 0, 0.45); }
+.pack-chip:is(.pack-chip--rem, .pack-chip--cut) { box-shadow: 0 0 0 1.5px var(--tone-loss); }
+.pack-chip:is(:hover, [aria-expanded="true"]) { box-shadow: 0 0 0 1.5px var(--gold-hi), 0 4px 10px rgba(0, 0, 0, 0.55); }
+.pack-chip .pack-chip__stripe { filter: brightness(1.25); }
+.pack-chip .pack-chip__qty { color: var(--frost-100); opacity: 1; }
+
+.pack-item-pop {
+  border: 10px solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-waystone) / 10px round;
+  background: var(--stone-bg-waystone);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.76);
+}
+.pack-item-pop::before { border-radius: 0; width: 3px; }
+.pack-item-pop__bar { border-radius: 0; background: rgba(6, 8, 10, 0.5); }
+
+/* ================================================================ 6. The Log and the Atlas */
+#log-dialog .log-tabs { background: linear-gradient(90deg, rgba(8, 10, 12, 0.5), rgba(8, 10, 12, 0.24)); }
+#log-dialog .log-tab { background: var(--stone-bg-basalt-deep); }
+#log-dialog .log-tab[aria-selected="true"] {
+  background: radial-gradient(circle at 26% 50%, rgba(157, 180, 192, 0.2), transparent 74%), var(--stone-bg-waystone);
+}
+#log-dialog .journal-agenda { background: var(--stone-bg-basalt-deep); }
+
+#map-dialog .atlas__switch { border: 0; gap: 0.35rem; }
+#map-dialog .atlas__switch .hud-button {
+  border: 6px solid transparent;
+  border-width: 6px 14px;
+  border-image: var(--kit-slate) / 8px 13px stretch;
+  background: transparent;
+  padding-inline: 0.35rem;
+}
+#map-dialog .atlas__switch .hud-button[aria-pressed="true"] { border-image-source: url("../assets/ui/btn-primary.webp"); }
+#map-dialog .atlas__paper {
+  border: 9px solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-basalt) / 9px round;
+}
+#map-dialog .atlas__guide { background: none; }
+#log-dialog .log-quest[data-done="true"] .log-quest__reward { color: var(--fog); }
+#map-dialog .atlas__land { border: 7px solid transparent; border-radius: 0; border-image: var(--kit-basalt) / 7px round; background: var(--stone-bg-basalt); }
+#map-dialog .tabs { padding-bottom: 0.4rem; border: 0; background: rgba(6, 8, 10, 0.42); }
+#map-dialog .tabs__tab { color: var(--frost-100); filter: none; }
+#map-dialog .tabs__tab[aria-selected="true"] { color: var(--cream-50); }
+#map-dialog .atlas__foot { background: rgba(8, 10, 12, 0.34); }
+
+/* ================================================================ 7. The sanctuary */
+#sanctuary-dialog .station-panel__head { background: linear-gradient(transparent, rgba(8, 10, 12, 0.28)); border-bottom: 1px solid rgba(10, 12, 15, 0.8); }
+#sanctuary-dialog[data-cairn] :is(.sanctuary__stations, .station-nav) { background: linear-gradient(180deg, rgba(20, 24, 29, 0.2), rgba(8, 10, 12, 0.5)), var(--stone-bg-basalt); }
+/* The dock's medallions keep their signs at every width. */
+#sanctuary-dialog[data-cairn] .sanctuary__stations .station .station__icon { width: 2rem; height: 2rem; padding: 0.46rem; }
+#sanctuary-dialog[data-cairn] .station[data-badge]::after,
+#log-dialog .log-tab[data-badge]::after {
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 28%, #ee8c6f, #b9492b 58%, #6d2415);
+  color: #fff;
+  box-shadow: 0 0 0 1.5px #14171b, 0 2px 4px rgba(0, 0, 0, 0.7);
+}
+
+#sanctuary-dialog .station-sections { gap: 0.3rem; padding: 0.35rem; background: rgba(6, 8, 10, 0.46); border-bottom: 1px solid rgba(10, 12, 15, 0.8); }
+#sanctuary-dialog .station-sections button {
+  border: 6px solid transparent;
+  border-width: 6px 9px;
+  border-image: var(--kit-slate) / 8px 11px stretch;
+  background: transparent;
+  color: var(--frost-100);
+  padding-inline: 0;
+}
+#sanctuary-dialog .station-sections button:hover { filter: brightness(1.14); background: transparent; }
+#sanctuary-dialog .station-sections button[aria-pressed="true"] { border-image-source: url("../assets/ui/btn-primary.webp"); background: transparent; color: var(--cream-50); }
+#sanctuary-dialog .station-sections button span { border-radius: 2px; background: rgba(6, 8, 10, 0.5); }
+
+#sanctuary-dialog .station-panel .pack-row:not([data-preview]),
+#sanctuary-dialog .road-row,
+#sanctuary-wanderer .wanderer__top {
+  border: 7px solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-basalt) / 7px round;
+  background: var(--stone-bg-basalt-deep);
+  box-shadow: var(--kit-well), 0 4px 10px rgba(0, 0, 0, 0.4);
+}
+/* Something here can be bought or made now: the lit face of the stone, a pale line down its edge. */
+#sanctuary-dialog .station-panel .pack-row:not([data-preview]):has(.pack-button:first-of-type:enabled:not([data-action="drop"], [data-action="heart"])) {
+  background: linear-gradient(90deg, var(--frost-300) 0 3px, transparent 3px) no-repeat, var(--kit-sheen), var(--stone-bg-waystone);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+}
+#sanctuary-dialog .station-panel .pack-row:not([data-preview]):focus-within { border-image-source: url("../assets/ui/frame-waystone.webp"); }
+#sanctuary-dialog .station-panel .pack-row:has(.pack-button[aria-pressed="true"]) { border-image-source: url("../assets/ui/frame-waystone.webp"); }
+#sanctuary-dialog .pack-row__glyph { border: 0; border-radius: 0; background: url("../assets/ui/medallion-stone.webp") center / contain no-repeat; }
+
+#sanctuary-dialog .road-row[data-state="lit"] { background: linear-gradient(90deg, rgba(255, 196, 110, 0.12), transparent 60%) border-box no-repeat, var(--stone-bg-basalt); }
+#sanctuary-dialog .road-row[data-state="next"] {
+  border-image-source: url("../assets/ui/frame-ember.webp");
+  background: var(--stone-bg-ember);
+}
+
+#sanctuary-dialog .arrival .arrival__guide {
+  border: 7px solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-waystone) / 7px round;
+  background: var(--kit-sheen), var(--stone-bg-waystone);
+}
+#sanctuary-dialog .arrival .arrival__guide:hover { filter: brightness(1.14); }
+#sanctuary-dialog[data-cairn] .arrival .arrival__actions { background: linear-gradient(transparent, rgba(14, 17, 21, 0.96) 30%); box-shadow: none; }
+#sanctuary-dialog .report-best {
+  top: -0.95rem;
+  right: -0.25rem;
+  font-size: 0.68rem;
+  border: 4px solid transparent;
+  border-width: 4px 9px;
+  border-radius: 0;
+  border-image: var(--kit-forged) / 6px 10px stretch;
+  background: transparent;
+  box-shadow: none;
+  color: var(--cream-50);
+  padding: 0 0.1rem;
+}
+
+#sanctuary-dialog[data-cairn] .station-nav .station__icon { width: 2.3rem; height: 2.3rem; padding: 0.5rem; }
+#sanctuary-dialog .station-sections button { flex: 1 1 auto; }
+
+/* The report: tiles, the heaviest blow, the ledger and what was seen. */
+#sanctuary-dialog #report-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#sanctuary-dialog .report-tile__value { overflow-wrap: normal; }
+#sanctuary-dialog .report-tile { background: var(--stone-bg-basalt-deep); outline: 0; }
+#sanctuary-dialog .report-tile[data-best] { border-image-source: url("../assets/ui/frame-waystone.webp"); }
+#sanctuary-dialog :is(.report-highlight, .report-ledger) {
+  border: 7px solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-basalt) / 7px round;
+  background: var(--stone-bg-basalt-deep);
+}
+#sanctuary-dialog .report-highlight { border-image-source: url("../assets/ui/frame-ember.webp"); background: var(--stone-bg-ember); }
+#sanctuary-dialog .report-chips li { border-radius: 2px; background: var(--kit-sheen), var(--stone-bg-basalt-deep); }
+#sanctuary-dialog .arrival .arrival__yield { background: linear-gradient(90deg, var(--frost-300) 0 3px, transparent 3px) no-repeat, var(--kit-sheen), var(--stone-bg-waystone); border: 0; }
+#sanctuary-dialog[data-cairn] .arrival .report-tile { border-width: 5px; border-image-width: 5px; padding-block: 0.2rem; }
+
+/* The tent's backgrounds, the buildings, the copies kept of a mastered card. */
+.wanderer .wanderer__bg.is-chosen,
+#sanctuary-dialog .cairn-projects button:is([aria-pressed="true"], [data-state="ready"]) { background: var(--kit-sheen), var(--stone-bg-waystone); }
+.wanderer .wanderer__bg.is-locked { background: var(--stone-bg-basalt-deep); }
+.wanderer .wanderer__bg:not(.is-chosen) .wanderer__bg-mark { border: 0; background: url("../assets/ui/medallion-stone.webp") center / contain no-repeat; }
+#sanctuary-dialog .road-row[data-state="dark"] { opacity: 0.9; }
+#sanctuary-dialog .station-panel .upgrade-row[data-state="complete"] { border-image-source: url("../assets/ui/frame-waystone.webp"); }
+
+/* ================================================================ 8. Battle */
+/* The bars sit in iron, and their colour has a face to it. */
+#battle-dialog .battle-bar { border: 2px solid #0b0c0e; background: #0d0f12; box-shadow: 0 0 0 1px #59656f, 0 0 0 2px #14171b, 0 3px 7px rgba(0, 0, 0, 0.7); }
+#battle-dialog .battle-enemy[data-elite] .battle-bar { border-color: rgba(222, 116, 80, 0.85); }
+#battle-dialog .battle-enemy[data-elite="champion"] .battle-bar { box-shadow: 0 0 0 1px #0f1012, 0 0 0 3px rgba(222, 116, 80, 0.8); }
+#battle-dialog :is(.battle-enemy[data-heavy], .battle-plate--you[data-threat="lethal"]) .battle-bar { border-color: var(--danger-500); box-shadow: 0 0 0 1px rgba(224, 96, 78, 0.7), 0 0 12px rgba(224, 72, 54, 0.5); }
+#battle-dialog .battle-enemy.is-lethal .battle-bar { border-color: #cbd3d9; box-shadow: 0 0 0 1px #cbd3d9; }
+#battle-dialog .battle-enemy.is-selected .battle-bar { border-color: var(--gold-hi); animation: none; box-shadow: 0 0 0 2px var(--gold-hi), 0 3px 7px rgba(0, 0, 0, 0.7); }
+#battle-dialog .battle-bar i { background: linear-gradient(180deg, #d06a4e 0, #a64a36 34%, #7c2f20 100%); }
+#battle-dialog .battle-plate--you .battle-bar i { background: linear-gradient(180deg, #7fae72 0, #4f7a4b 36%, #35573a 100%); }
+
+/* (What a foe means to do is drawn on the scene: render/battleArt.js drawEmblem.) */
+/* Conditions and the clasps on a bar's ends: small stone plates, the tone as their rim. */
+#battle-dialog .battle-tag.battle-tag--plated {
+  border-radius: 2px;
+  background: var(--kit-sheen), var(--stone-bg-basalt);
+  border-width: 1.5px;
+}
+#battle-dialog .battle-tag.battle-tag--plated.battle-bar__incoming { background: var(--stone-bg-ember); }
+#battle-dialog .battle-tag.battle-tag--plated.battle-bar__incoming[data-lethal] { background: linear-gradient(rgba(170, 40, 24, 0.5) 0 0), var(--stone-bg-ember); }
+
+/* What is coming hangs over the bar's end: the health is read clear of it. */
+#battle-dialog .battle-bar:has(> .battle-bar__incoming:not([hidden])) b { padding-right: 1.5rem; }
+
+/* A move used, done or refused lies back; only one that can be played lights. */
+#battle-dialog .battle-weapon .battle-act[data-used] { background: linear-gradient(rgba(8, 10, 12, 0.5) 0 0), var(--stone-bg-basalt-deep); box-shadow: none; }
+#battle-dialog .battle-weapon .battle-act[data-taken] { background: var(--taken, var(--ew-plate)); }
+#battle-dialog .battle-weapon .battle-act[data-disabled]:not([data-used]) { background: linear-gradient(rgba(8, 10, 12, 0.42) 0 0), var(--stone-bg-basalt-deep); }
+/* Glow about to be spent, and Glow about to be lost. */
+#battle-dialog .battle-weapon .battle-glow__pip.is-going { opacity: 1; filter: grayscale(0.75) brightness(0.85); box-shadow: 0 0 0 1.5px var(--ew-loss); }
+#battle-dialog .battle-weapon .battle-glow__pip.is-risk { background: linear-gradient(105deg, transparent 42%, #0b0c0e 42% 58%, transparent 58%), url("../assets/ui/pip-ember.webp") center / contain no-repeat; }
+
+#battle-dialog .battle-pile { box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55); }
+#battle-dialog .battle-pile::before { box-shadow: none; }
+#battle-dialog .battle-pile.is-empty { filter: brightness(0.75); }
+#battle-dialog .battle-pile--exhausted { background: var(--stone-bg-ember); }
+#battle-dialog .battle-basic--kindle.is-off { filter: saturate(0.4) brightness(0.75); }
+
+/* A card's foot is stone under its picture. */
+.battle-card .battle-card__about { background: linear-gradient(180deg, rgba(10, 12, 14, 0.62), rgba(10, 12, 14, 0.2)), var(--stone-bg-basalt); }
+.battle-card--magic .battle-card__about { background: linear-gradient(180deg, rgba(34, 24, 58, 0.7), rgba(34, 24, 58, 0.42)), var(--stone-bg-basalt); }
+.battle-card--attack:not(.battle-card--magic) .battle-card__about { background: linear-gradient(180deg, rgba(10, 8, 8, 0.6), rgba(46, 22, 16, 0.34)), var(--stone-bg-basalt); }
+
+/* The turn's buttons: the clasps drawn in as far as the words leave room. */
+#battle-dialog .battle-basics .battle-basic:not(.battle-basic--use) { border-width: 6px 10px; border-image-width: 8px 10px; padding-inline: 0.15rem; font-family: var(--font-display); letter-spacing: 0.03em; }
+
+#battle-dialog .battle-pile-view__tab {
+  border: 5px solid transparent;
+  border-width: 5px 9px;
+  border-radius: 0;
+  border-image: var(--kit-slate) / 7px 10px stretch;
+  background: transparent;
+  color: var(--frost-100);
+}
+#battle-dialog .battle-pile-view__tab[aria-selected="true"] { border-image-source: url("../assets/ui/btn-primary.webp"); background: transparent; color: var(--cream-50); }
+
+/* ================================================================ 9. Wildsongs and the keepers' halls */
+#songs-dialog .songs__head { background: var(--kit-sheen), var(--stone-bg-waystone); }
+#songs-dialog #song-circle { background: rgba(6, 8, 10, 0.42); }
+#songs-dialog .songs__quest,
+#songs-dialog footer { background: rgba(6, 8, 10, 0.34); }
+#songs-dialog #songs-close { border: 0; border-image: none; background: url("../assets/ui/medallion-stone.webp") center / contain no-repeat; padding: 0; width: 2.55rem; min-width: 2.55rem; height: 2.55rem; min-height: 2.55rem; }
+
+#keeper-hall .pack-tray { border: 7px solid transparent; border-radius: 0; border-image: var(--kit-basalt) / 7px round; background: var(--stone-bg-basalt-deep); }
+#keeper-hall .pack-tray__slot { background: rgba(6, 8, 10, 0.55); }
+#keeper-hall .keeper-hall__actions button {
+  border: 8px solid transparent;
+  border-width: 8px 18px;
+  border-radius: 0;
+  border-image: var(--kit-slate) / 10px 20px stretch;
+  background: transparent;
+  color: var(--fjord-bone);
+}
+#keeper-hall .keeper-hall__actions #hall-advance { border-image-source: url("../assets/ui/btn-primary.webp"); color: var(--cream-50); }
+#keeper-hall .keeper-hall__actions button:is(:hover, :focus-visible):enabled { filter: brightness(1.16); }
+#keeper-hall .keeper-hall__actions button:disabled { filter: saturate(0.35) brightness(0.7); }
+
+/* ================================================================ 10. Small screens */
+@media (max-width: 640px) {
+  #app:not([data-at-sea], [data-landing]) .hud-status--health { padding-left: 1.45rem; }
+  #app:not([data-at-sea], [data-landing]) .wake-bar__meter { border-width: 9px 12px; border-image-width: 9px 13px; padding-inline: 0.3rem; }
+  #event-dialog .event-option .event-option__key { width: 1.85rem; height: 1.85rem; }
+}
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
+  #event-dialog .event-option { border-width: 5px; border-image-width: 5px; }
+  #event-dialog .event-option:is(.event-option--skip, .event-option--keep) { border-width: 5px 16px; border-image-width: 7px 16px; }
+  #sanctuary-dialog[data-cairn] .sanctuary__stations .station .station__icon { width: 1.7rem; height: 1.7rem; padding: 0.38rem; }
+}
+@media (max-width: 480px) {
+  #world-dialog .setting-row__range { flex: none; width: 100%; max-width: none; }
+  #world-dialog .setting-row { padding-block: 0.5rem; }
+  #pack-dialog .pack-tray { padding-inline: 0.4rem; }
+  #pack-dialog .pack-tray__slot .pack-chip__thumb { display: none; }
+}
+@media (pointer: coarse) {
+  .pack-table__close, #songs-dialog #songs-close { width: var(--tap); min-width: var(--tap); height: var(--tap); min-height: var(--tap); }
+}
+@media (max-width: 859px) { #battle-dialog .battle-weapon .battle-glow__pip { width: 11px; height: 11px; } }
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
+  #battle-dialog .battle-weapon .battle-glow__pip { width: 10px; height: 10px; }
+  #battle-dialog .battle-orb__pip { width: 14px; height: 14px; }
+}
+/* Upright on a phone the dock is one button high: a thin frame, and both its rows inside it. */
+@media (orientation: portrait) and (max-width: 699px) {
+  #battle-dialog .battle-dock { border-width: 4px; border-image-width: 4px; }
+  #battle-dialog .battle-dock .battle-orb,
+  #battle-dialog .battle-dock > .battle-plays { min-height: calc((var(--turn-h) - 8px) / 2); height: calc((var(--turn-h) - 8px) / 2); padding: 0 1px; border: 0; }
+  #battle-dialog .battle-orb__pip { width: 15px; height: 15px; }
+  #sanctuary-dialog .station-sections button { border-width: 6px 7px; border-image-width: 8px 8px; font-size: 0.82rem; }
+  #sanctuary-dialog .station-sections button span { margin-left: 0.2em; }
+  #sanctuary-dialog[data-cairn] .sanctuary__top :is(.sanctuary-chip, .sanctuary__stores .chip) { padding: 0.12rem 0.28rem; border-width: 3px; border-image-width: 3px; }
+  #battle-dialog .battle-pile-view__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+  #battle-dialog .battle-pile-view__head h3 { flex: 1 1 0; margin: 0; }
+  #battle-dialog .battle-pile-view__tabs { order: 3; flex: 1 0 100%; margin: 0; justify-content: center; }
+}
+@media (min-width: 700px) {
+  #sanctuary-dialog[data-cairn] .station[data-badge]::after { right: auto; left: calc(50% + 0.6rem); }
+}
+
+/* ================================================================ 11. Fits found by looking */
+#newworld-dialog .wanderer__top { justify-content: safe center; }
+#battle-dialog .battle-weapon__name,
+#pack-dialog .pack-plate__name { line-height: 1.3; }
+#battle-dialog .battle-tag .battle-bar__incoming-skull { width: 12px; height: 12px; }
+.battle-hand[data-tight] .battle-card__title { padding-bottom: 0.16em; margin-bottom: -0.16em; }
+/* (A card showing only its spine shows its name; its "i" comes back as it is raised.) */
+.battle-hand[data-narrow] .battle-card:not(.is-up, .is-held, :last-child) > .card-info,
+.battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) > .card-info { display: none; }
+#battle-dialog .battle-weapon .battle-act[data-disabled]:hover { transform: none; box-shadow: none; }
+#sanctuary-dialog[data-cairn] .arrival .arrival__actions { padding-top: 0.5rem; }
+
+/* Wildsongs: every answer a plaque, the one that matters lit. */
+:is(#songs-dialog, #wonder) .song-key {
+  border: 6px solid transparent;
+  border-width: 6px 12px;
+  border-radius: 0;
+  border-image: var(--kit-slate) / 8px 12px stretch;
+  background: transparent;
+  box-shadow: none;
+}
+:is(#songs-dialog, #wonder) .song-key--main { border-image: var(--kit-forged) / 8px 14px stretch; color: var(--cream-50); }
+:is(#songs-dialog, #wonder) .song-key:enabled:hover { filter: brightness(1.16); }
+:is(#songs-dialog, #wonder) .song-key:disabled { filter: saturate(0.35) brightness(0.7); }
+
+/* A pick's number, wherever it stands, is cut in the same stone. */
+@media not all and (pointer: coarse) {
+  #event-dialog .event-pick__shortcut {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    background: url("../assets/ui/medallion-stone.webp") center / contain no-repeat;
+    color: var(--cream-50);
+    text-shadow: 0 1px 2px #000;
+  }
+}
+@media (min-height: 501px) and (pointer: fine), (min-height: 501px) and (orientation: portrait), (min-height: 761px) {
+  #event-dialog[data-stage="choose"]:not([data-intro], [data-site="ruins"], [data-event="lairWolfStones"]) .event-banner {
+    background: none;
+    box-shadow: none;
+    -webkit-mask-image: linear-gradient(#000 45%, transparent 66%);
+    mask-image: linear-gradient(#000 45%, transparent 66%);
+  }
+}
+@media (min-width: 734px) {
+  #app:not([data-at-sea], [data-landing]) .hud-status--clock { letter-spacing: 0.01em; }
+}
+/* The dock beside an open station stops at the panel's frame. */
+@media (min-width: 700px) {
+  #sanctuary-dialog[data-cairn] .station-nav { inset: auto calc(100% + var(--gutter) + 16px) -17px auto; }
+}
+@media (max-width: 640px) {
+  #app:not([data-at-sea], [data-landing]) .hud-zoom { border-width: 5px 2px; border-image-width: 5px; }
+  #event-dialog .event-option.event-option--skip { border-width: 8px 16px; border-image-width: 11px 14px; }
+}
+@media (max-width: 640px), (max-height: 500px) {
+  #battle-dialog .battle-wake { border-width: 9px 12px; border-image-width: 9px 13px; padding-inline: 0.25rem; }
+}
+/* On its side a scene's column scrolls inside the frame, all the way to its last answer. */
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
+  #event-dialog .world-dialog__form { max-height: calc(100dvh - 1.5rem - 32px); min-height: min(24rem, calc(100dvh - 1.5rem - 32px)); }
+}
+/* The Wake meter keeps to its line of the bar on a phone (at most 1.65rem: tools/browser/check-world.mjs). */
+@media (pointer: coarse) and (max-width: 733px), (max-width: 640px) {
+  #app:not([data-at-sea], [data-landing]) .wake-bar__meter { border-width: 5px 11px; border-image-width: 7px 12px; padding-block: 0; line-height: 1.1; }
+}
+@media (max-height: 500px) { #battle-dialog .battle-terms { margin-right: 1.4rem; } }
+/* An upright phone with little height left: thin frames, so the health bars stay clear over the pouch. */
+@media (orientation: portrait) and (max-height: 550px) {
+  #battle-dialog .battle-weapon { border-width: 3px; border-image-width: 4px; }
+  #battle-dialog .battle-basics .battle-basic:not(.battle-basic--use) { border-width: 3px 7px; border-image-width: 7px 6px; padding: 0; letter-spacing: 0; min-height: var(--turn-h); }
+  #battle-dialog .battle-basics .battle-basic--end { font-size: 14px; white-space: nowrap; line-height: 1; }
+  #battle-dialog .battle-weapon .battle-act--skill .battle-act__name { font-size: 12px; white-space: nowrap; letter-spacing: 0; }
+}
+/* An enemy's card on the map is kept small (at most 110px tall: tools/browser/check-world.mjs). */
+#place-card[data-poi="enemy"] { border-width: 6px; border-image-width: 6px; }
+/* "Keep every card" reads from the middle of its plaque, as the plain answers do. */
+#event-dialog .event-option.event-option--keep { justify-content: center; }
+#event-dialog .event-option.event-option--keep .event-option__body { flex: 0 1 auto; }
