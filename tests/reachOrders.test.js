@@ -45,6 +45,14 @@ test('a wreck and a shelter quote what the ship will actually gain',()=>{
   }
 });
 
+test('appointing a first mate explains the rules in play',()=>{
+  for(const [bells,words] of [[true,/Boosted hits deal 3 more/],[false,/Weak-point harpoons deal 3 more/]]) {
+    const {s,order}=enter(bells);
+    order('mate.edda');
+    assert.match(s.note,words);
+  }
+});
+
 test('a new tide leaves a captain on the station rules until they switch',()=>{
   for(const bells of [false,true]) {
     const {game,s,order}=enter(bells);
