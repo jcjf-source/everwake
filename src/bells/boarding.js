@@ -1,3 +1,5 @@
+import { POSTS } from './roles.js';
+
 // Boarding orders live on the ship. They never enter a draw, prize or
 // saved build. Only one party can cross in an entire encounter.
 const party=(id,name,station,cost,icon,harm,effect,text,extra)=>({
@@ -12,4 +14,4 @@ export const PARTIES=[
 export const PARTY_IDS=PARTIES.map(c=>c.id);
 export const shipTarget=kind=>['corsair','ghost','raider','queen','ironclad','admiral'].includes(kind);
 export const canBoard=state=>!!state.rival?.strike && shipTarget(state.rival.kind) && !state.boarded;
-export const boardReach=state=>state.mark==='hooked'?155:110;
+export const boardReach=state=>(state.mark==='hooked'?155:110)+(POSTS[state.fit?.post]?.reach??0);

@@ -1,7 +1,7 @@
 /** The long campaign. The overworld takes one checked step at a time.
  * A whole leg in simulation uses the same checks for each crossed hex. */
 import { checkDuel, makeContact, sailBells } from '../bells/encounter.js';
-import { buy, makeBook, setDeck, stockOrder, validBuild } from '../bells/armoury.js';
+import { buy, canSetDeck, makeBook, setDeck, stockOrder } from '../bells/armoury.js';
 import { answerSignal, guideOrders, hails, signalOptions, spendWatch, useGuide } from './seaSignals.js';
 import { onCoast, coastObjective } from './firstChain.js';
 import { hashInts } from '../core/rng.js';
@@ -133,7 +133,7 @@ export function fleetCheck(game,a) {
     if(!ship || ship.battle || ship.dive || !atYard(game)) return false;
     if(a.id==='bells.join') return !ship.bells;
     if(!ship.bells) return false;
-    if(a.id==='bells.outfit') return validBuild(ship,a.detail);
+    if(a.id==='bells.outfit') return canSetDeck(ship,a.detail);
     if(a.id==='bells.buy') {
       const item=stockOrder(ship,a.detail?.id);
       return !!item && !item.locked && ship.bank>=item.price && item.price===a.detail.price;

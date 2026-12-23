@@ -1,4 +1,5 @@
 import { HULLS } from '../data/hulls.js';
+import { roleFor } from './roles.js';
 import { sail, iron, gun, ward, crew, repair, charge } from './patterns.js';
 
 // These cards come from what is equipped. They never enter prize pools
@@ -78,7 +79,11 @@ export const gearOf=s=>({
 
 export function equipment(s) {
   const {weapon,fitting}=gearOf(s);
-  return [HULL_CARDS[s.hullId],WEAPONS.find(p=>p.id===weapon),FITTINGS.find(p=>p.id===fitting)];
+  const stock=HULL_CARDS[s.hullId];
+  const role=roleFor(s.hullId,s.role??s.fit?.role);
+  const tuned=role && stock.cards.find(c=>c.id===(s.tuned??s.fit?.tuned));
+  const hull=tuned?{...stock,cards:[tuned,role.card]}:stock;
+  return [hull,WEAPONS.find(p=>p.id===weapon),FITTINGS.find(p=>p.id===fitting)];
 }
 
 export function changeGear(s,type,id) {

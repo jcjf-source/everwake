@@ -25,7 +25,7 @@ export function example(state,rig,planned=initial(),allowed=null) {
     const next=shots.filter(second=>{
       if(first===second) return false;
       const b=kit[second.id];
-      return signal?.counter==='pair' || a.hit?.bonus || a.hit?.assist || a.silence && b.noise>0 || b.when==='struck' ||
+      return a.role || b.role || signal?.counter==='pair' || a.hit?.bonus || a.hit?.assist || a.silence && b.noise>0 || b.when==='struck' ||
         b.when==='bowHit' && a.station==='bow' || b.when==='fired' && a.station==='guns';
     });
     return [first,next];

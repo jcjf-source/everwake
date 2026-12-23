@@ -1,4 +1,5 @@
 import { gearFields, validGear, sourceFor } from './equipment.js';
+import { ROLE_CARDS, ROLES_BY_ID } from './roles.js';
 import { HULLS } from '../data/hulls.js';
 import { SEAS } from '../data/archipelago.js';
 import { ALL, INDEX, isPrize, legendary, signatureFor, validBase, ORIGINAL } from './catalogue.js';
@@ -42,6 +43,8 @@ export function known(log,id) {
 }
 
 export function requirement(log,id) {
+  const special=ROLE_CARDS.get(id);
+  if(special) return HULLS[special.owner].name+' · '+ROLES_BY_ID.get(special.role).name+' only.';
   const c=INDEX[id];
   const source=sourceFor(c);
   if(source) return 'Supplied by '+source.name+'. '+source.style;

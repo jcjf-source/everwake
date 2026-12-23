@@ -22,8 +22,8 @@ export function start({level=1,...setup}={}) {
   const fleet=setup.sea!=null;
   const ship=fleet?deployment(setup):{};
   const deck=deal(fleet?pack(setup):setup);
-  if(!fleet && deck.cards.some(k=>sourceFor(INDEX[kind(k)])) ||
-    deck.cards.some(k=>INDEX[kind(k)].rarity==='signature' && !signatureFor(kind(k),setup.hullId)) ||
+  if(!fleet && deck.cards.some(k=>!INDEX[kind(k)] || sourceFor(INDEX[kind(k)])) ||
+    deck.cards.some(k=>INDEX[kind(k)]?.rarity==='signature' && !signatureFor(kind(k),setup.hullId)) ||
     deck.cards.filter(k=>legendary(kind(k))).length>1 ||
     deck.cards.filter(k=>signatureFor(kind(k),setup.hullId)).length>1) throw Error('Incompatible ship cards');
   return {

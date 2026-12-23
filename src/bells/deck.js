@@ -1,4 +1,5 @@
 import { INDEX, ORIGINAL, OPENERS, LESSON_REWARDS, isPrize, legendary } from './catalogue.js';
+import { roleFor } from './roles.js';
 // A card's key is the identity of this particular copy. Two broadsides
 // can coexist in a hand, be kept separately and fire on different bells.
 export const SIZE=5;
@@ -17,9 +18,10 @@ function shuffle(cards,seed) {
   return {pile,seed};
 }
 
-export function deal({cards=STARTER,seed=179,opening=OPENING}={}) {
+export function deal({cards=STARTER,seed=179,opening=OPENING,campaign,hullId,role}={}) {
+  const supplied=campaign && roleFor(hullId,role)?.card.id;
   if(!Array.isArray(cards) || cards.some(k=>typeof k!=='string' ||
-      !Object.hasOwn(INDEX,kind(k)) || INDEX[kind(k)].rarity==='ship') ||
+      k!==supplied && (!Object.hasOwn(INDEX,kind(k)) || INDEX[kind(k)].rarity==='ship')) ||
      new Set(cards).size!==cards.length || cards.length<SIZE ||
      !Array.isArray(opening) || opening.length>SIZE || new Set(opening).size!==opening.length || opening.some(k=>!cards.includes(k))) {
     throw new Error('Invalid starting deck');

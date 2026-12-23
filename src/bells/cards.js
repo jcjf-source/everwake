@@ -4,6 +4,7 @@ import { CINDER, HEAT } from '../data/seaRules.js';
 import { storm } from './crossing.js';
 import { kind } from './deck.js';
 import { canBoard, PARTIES, PARTY_IDS } from './boarding.js';
+import { staff } from './roles.js';
 
 export const CREW='ABCD';
 export const BELLS=['I','II','III','IV'];
@@ -98,6 +99,7 @@ function prepare(rig,state) {
     for(const c of Object.values(kit)) {
       if(hull.shift && c.school==='helm' && c.rarity!=='ship') c.cost=0;
       if(c.noise>0) c.noise=Math.max(3,c.noise+(storm(state)?6:0)-(hull.hush??0)-(fit?.quiet??0));
+      if(fit?.post) staff(c,fit.post);
     }
   }
   return kit;
