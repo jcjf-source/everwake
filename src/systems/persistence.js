@@ -111,7 +111,8 @@ export function serializeGame(game, { savedAt = new Date().toISOString() } = {})
 
 /**
  * Parse saved text and restore it (restoreGame). Never throws.
- * @returns {{ ok: true, game: object, savedAt: string | null, carried?: object } | { ok: false, error: string }}
+ * @returns {{ ok: true, game: object, savedAt: string | null, carried?: object }
+ *   | { ok: false, error: string, outdated?: true }} `outdated`: whole, but from a version too old to carry over.
  */
 export function parseSave(text, opts) {
   let data;
@@ -282,8 +283,11 @@ function restore(data, opts) {
     data = migrate52(data);
   } else if (data.version !== SAVE_VERSION) {
     const refused = `the save is from another version of Everwake (save format ${data.version}, this one reads ${SAVE_VERSION}); start a new world`;
-    if (!isInt(data.version, CARRY_FROM, 51)) return fail(refused);
-    return carry(data, opts, refused);
+    // Older, not broken: the recovery screen says which (ui/saveText.js recoveryText).
+    const outdated = isInt(data.version, 1, SAVE_VERSION - 1) ? { outdated: true } : {};
+    if (!isInt(data.version, CARRY_FROM, 51)) return { ...fail(refused), ...outdated };
+    const r = carry(data, opts, refused);
+    return r.ok ? r : { ...r, ...outdated };
   }
 
   const { seed, activeZone, progress } = data;

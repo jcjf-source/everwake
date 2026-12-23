@@ -5,6 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The way in, with an old save
+
+- With a save that can't be loaded, pressing Back more than once no longer leaves the title screen up with nothing on it to press.
+- A save from too old a version is called old, not damaged. It is still kept as a backup and can be downloaded.
+- The new-world and recovery screens fit phones and tablets again under the painted frames: the seed and its buttons share rows, and more of the backgrounds shows.
+
 ### A real sea
 
 - The Drowned Reach's water has real waves: wind seas from long swell down to ripples, crests that break into torn foam, and the eclipse and the lightning scattered in broken glitter. The Waterline, the overlook, sea fights and the sailing map all share it.

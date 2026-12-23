@@ -662,3 +662,65 @@
 /* "Keep every card" reads from the middle of its plaque, as the plain answers do. */
 #event-dialog .event-option.event-option--keep { justify-content: center; }
 #event-dialog .event-option.event-option--keep .event-option__body { flex: 0 1 auto; }
+
+/* ================================================================ 12. The way in: a new world, and a save that won't load */
+/* The kit's frames and clasps take room the older layout gave to the words, so the rows are fitted again here. */
+#newworld-dialog .newworld__seed .world-dialog__row { flex-wrap: nowrap; }
+#newworld-dialog .newworld__seed .world-dialog__row input { flex: 1 1 8rem; min-width: 0; }
+#newworld-dialog .newworld__seed .world-dialog__row .hud-button { flex: 0 0 auto; min-width: 0; padding-inline: 0.5rem; white-space: nowrap; }
+/* Being changed on a narrow sheet: the seed on a line of its own, Random and Today's side by side under it. */
+@media (max-width: 1100px) {
+  #newworld-dialog .newworld__seed .world-dialog__row:has(input:not([data-locked])) { flex-wrap: wrap; }
+  #newworld-dialog .newworld__seed .world-dialog__row input:not([data-locked]) { flex-basis: 100%; }
+  #newworld-dialog .newworld__seed .world-dialog__row input:not([data-locked]) ~ .hud-button { flex: 1 1 0; }
+}
+/* Little height for what must be chosen: the lines that only tell give way. */
+@media (max-width: 560px), (max-height: 720px) {
+  #newworld-dialog #newworld-summary,
+  #newworld-dialog #newworld-seed-note { display: none; }
+}
+@media (max-width: 560px) {
+  #newworld-dialog .world-dialog__form { padding: 0.9rem 0.8rem; }
+  #newworld-dialog .newworld__body { padding-right: 0.3rem; }
+  /* Cloaks three abreast, lanterns all on one row. */
+  #newworld-dialog .wanderer__top { gap: 0.6rem; }
+  #newworld-dialog .wanderer__portrait { width: 5.2rem; height: 6.2rem; }
+  #newworld-dialog .wanderer__swatches { display: grid; grid-template-columns: repeat(4, minmax(0, var(--tap))); gap: 0.25rem; padding-inline: 0.2rem; }
+  #newworld-dialog .wanderer__swatches:has([data-field="cloak"]) { grid-template-columns: repeat(3, var(--tap)); }
+  #newworld-dialog .wanderer__swatch { width: 100%; height: auto; aspect-ratio: 1; }
+  #newworld-dialog .wanderer__backgrounds { padding-inline: 0; }
+  #newworld-dialog .world-dialog__actions .hud-button { flex: 1 1 0; min-width: 0; }
+}
+/* A tablet or phone on its side: head and foot drawn in, so two backgrounds show and not one. */
+@media (min-width: 640px) and (max-height: 720px) {
+  #newworld-dialog h2 { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.5rem; }
+  #newworld-dialog h2::after { flex: 0 1 20rem; margin: 0 auto; }
+  #newworld-dialog .world-dialog__form { padding-block: 0.7rem; }
+  #newworld-dialog .world-dialog__actions { margin-top: 0.5rem; padding-top: 0.5rem; }
+  #newworld-dialog .wanderer__bg { min-height: 0; padding-block: 0.3rem; }
+  #newworld-dialog .wanderer__top { gap: 0.6rem; }
+  #newworld-dialog .wanderer__swatches { gap: 0.2rem; padding-inline: 0.2rem; }
+  #newworld-dialog .wanderer__top { align-items: flex-start; }
+}
+@media (min-width: 640px) and (min-height: 541px) and (max-height: 659px) {
+  #newworld-dialog .wanderer__swatches:has([data-field="cloak"]) { max-width: calc(3 * var(--tap) + 1.4rem); }
+}
+/* Tall and wide: the portrait gives up what the frame and the wheel took, so the lanterns are never cut. */
+@media (min-width: 760px) and (min-height: 660px) {
+  #newworld-dialog .wanderer__portrait { height: clamp(6rem, 100dvh - 34rem, 16rem); }
+}
+/* The recovery screen: rows filled at any width, the way on last and whole. */
+#recovery-dialog .world-dialog__actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+#recovery-dialog .world-dialog__actions .hud-button { flex: 1 1 auto; min-width: 0; margin: 0; white-space: nowrap; }
+#recovery-dialog .world-dialog__actions .hud-button[hidden] { display: none; }
+#recovery-dialog .world-dialog__actions #recovery-new { flex-basis: 100%; }
+@media (max-width: 560px) {
+  #recovery-dialog .world-dialog__actions #recovery-download { flex-basis: 100%; }
+}
+@media (max-height: 540px) {
+  #recovery-dialog .world-dialog__form { padding-block: 0.6rem; }
+  #recovery-dialog h2 { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.4rem; }
+  #recovery-dialog h2::after { flex: 0 1 14rem; margin: 0 auto; }
+  #recovery-dialog :is(.world-dialog__current, .world-dialog__note) { margin-bottom: 0.4rem; line-height: 1.35; }
+  #recovery-dialog .world-dialog__actions { margin-top: 0.4rem; padding-top: 0.6rem; }
+}

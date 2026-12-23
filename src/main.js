@@ -681,8 +681,8 @@ async function boot() {
   const opened = saveSlot.openStorage(gameStorage);
   const storage = opened.ok ? opened.storage : null;
   const slot = storage ? saveSlot.readSave(storage) : { status: 'unavailable', error: opened.error };
-  /** @type {{ raw: string, error: string } | null} */
-  let damaged = slot.status === 'damaged' ? { raw: slot.raw, error: slot.error } : null;
+  /** @type {{ raw: string, error: string, outdated: boolean } | null} `outdated`: whole, but from too old a version. */
+  let damaged = slot.status === 'damaged' ? { raw: slot.raw, error: slot.error, outdated: !!slot.outdated } : null;
   /** A save from an older version, carried over (systems/saveCarry.js): told once, as the game is continued. */
   let carried = slot.status === 'ok' ? slot.carried ?? null : null;
   /** What the save status line says (ui/saveText.js describeSaveStatus). */
@@ -3223,7 +3223,7 @@ async function boot() {
   async function clearDamaged() {
     if (!damaged) return true;
     const kept = storage ? saveSlot.setAsideDamaged(storage, damaged.raw) : { ok: false, error: 'browser storage is unavailable' };
-    if (!kept.ok && !(await confirmPanel.ask(saveText.confirmNoBackup(kept.error)))) return false;
+    if (!kept.ok && !(await confirmPanel.ask(saveText.confirmNoBackup(kept.error, damaged.outdated)))) return false;
     damaged = null;
     recoveryPanel.close();
     return true;
@@ -3304,7 +3304,7 @@ async function boot() {
     if (crossing.isOpen) return false;
     if (!freshWorld || damaged) {
       const ok = await confirmPanel.ask(
-        saveText.confirmReplace({ current: currentSummary(), damaged: !!damaged, seed }),
+        saveText.confirmReplace({ current: currentSummary(), damaged: !!damaged, outdated: !!damaged?.outdated, seed }),
         { offerExport: !damaged },
       );
       if (!ok || !(await clearDamaged())) return false;
@@ -3358,7 +3358,7 @@ async function boot() {
       if (!r.ok) { show(saveText.describeImportError(r.error)); return; }
       const incoming = gameSummary(r.game);
       const ok = await confirmPanel.ask(
-        saveText.confirmImport({ current: currentSummary(), damaged: !!damaged, incoming }),
+        saveText.confirmImport({ current: currentSummary(), damaged: !!damaged, outdated: !!damaged?.outdated, incoming }),
         { offerExport: !damaged },
       );
       if (!ok || !(await clearDamaged())) { refresh(); return; }
@@ -3405,6 +3405,7 @@ async function boot() {
       },
       onNewWorld: () => newWorldPanel.open(freshWorld ? game.seed : urlSeed !== game.seed ? urlSeed : null),
       onImport: (show) => pickImport(show),
+      onReopened: () => recoveryPanel.raise(),
     },
   );
   // The title track plays while the menu is up, and gives way to the game's music as it goes.
@@ -3419,7 +3420,9 @@ async function boot() {
   const recoveryPanel = savePanels.createRecoveryPanel(
     {
       dialog: document.getElementById('recovery-dialog'),
+      title: document.getElementById('recovery-title'),
       reason: document.getElementById('recovery-reason'),
+      note: document.getElementById('recovery-note'),
       message: document.getElementById('recovery-message'),
       download: document.getElementById('recovery-download'),
       retry: document.getElementById('recovery-retry'),
@@ -3428,8 +3431,8 @@ async function boot() {
     },
     {
       onDownload() {
-        download('everwake-damaged-save.json', damaged.raw);
-        return 'Damaged save downloaded as everwake-damaged-save.json.';
+        download(saveText.heldFileName(damaged.outdated), damaged.raw);
+        return saveText.heldDownloaded(damaged.outdated);
       },
       onRetry: () => window.location.reload(),
       onImport: (show) => pickImport(show),
@@ -4035,7 +4038,7 @@ async function boot() {
   music.setTitle(true);
   if (damaged) {
     startPanel.hold();
-    startPanel.whenWoken(() => recoveryPanel.show(saveText.recoveryReason(damaged.error)));
+    startPanel.whenWoken(() => recoveryPanel.show(saveText.recoveryText(damaged)));
   } else {
     freshWorld = !preview && slot.status !== 'ok';
     startPanel.show({
