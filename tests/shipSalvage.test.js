@@ -11,7 +11,7 @@ import { LOST_GEAR, gearLeads, recoverGear } from '../src/bells/salvage.js';
 import { makeContact, resume } from '../src/bells/encounter.js';
 import { STRIKES } from '../src/bells/tactics.js';
 import { plot } from '../src/bells/battle.js';
-import { boardReach } from '../src/bells/boarding.js';
+import { boardReady } from '../src/bells/boarding.js';
 import { initial, put, pick, aboard, SHIP } from '../src/bells/cards.js';
 
 const start=startAtHarbour('everwake'),turns=createTurnSystem();
@@ -129,13 +129,19 @@ function forecast(id,ids,details={}) {
   return p;
 }
 
-test('grapnel makes a 153 m crossing legal, stacking with the Deck post and Hooked',()=>{
+test('grapnel opens boarding immediately and still adds guard when a hit or Deck hand would allow it',()=>{
   const orders=['left','cutRig'];
-  assert.match(forecast(null,orders).reason,/within 110 m/);
+  assert.match(forecast(null,orders).reason,/Land a weapon hit/);
   const p=forecast('grapple',orders);
-  assert.equal(p.boarding.gap,153);
+  assert.equal(p.boarding.guardGain,5);
   assert.equal(p.stopped,true);
-  assert.equal(boardReach({...p.state,mark:'hooked',fit:{...p.state.fit,post:'deck'}}),235);
+  assert.ok(boardReady(p.state));
+  const plus=forecast('grapple',['iron','cutRig']);
+  const plain=forecast(null,['iron','cutRig']);
+  assert.equal(plus.guard,plain.guard+5);
+  const deck=plot({...p.state,fit:{...p.state.fit,post:'deck'}},p.order,p.rig);
+  assert.equal(deck.boarding.guardGain,5);
+  assert.equal(deck.boarding.cmd.cost,0);
 });
 
 test('raft scales count both layers of protection and the fuse silences an actual paid powder order',()=>{

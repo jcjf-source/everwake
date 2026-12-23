@@ -8,6 +8,8 @@ export const TRIGGERS={
   first:'Bell I',last:'Bell IV',storm:'Squall',
 };
 
+export const grantsGuard=e=>!!(e.cmd?.guard || e.cmd?.shield || e.shot?.hits && e.cmd.hit?.guard);
+
 export function comboTracker(state) {
   const flags={storm:storm(state)};
   const carry={};
@@ -35,7 +37,7 @@ export function comboTracker(state) {
     const c=e.cmd;
     if(c && !e.error && !e.cancelled) {
       const reward=e.shot?.hits?c.hit:null;
-      if(e.bend) flags.turned=true;
+      if(state.cardOrders?grantsGuard(e):e.bend) flags.turned=true;
       if(e.fixed.length) flags.fixed=true;
       if(c.station==='guns') flags.fired=true;
       if(e.shot?.hits) {
@@ -55,7 +57,7 @@ export function comboTracker(state) {
       for(const bank of [c.next,reward?.next]) if(bank) {
         for(const [field,n] of Object.entries(bank)) carry[field]=(carry[field]??0)+n;
       }
-      if(c.triggered) e.combo=TRIGGERS[c.when];
+      if(c.triggered) e.combo=state.cardOrders && c.when==='turned'?'After guard':TRIGGERS[c.when];
       if(reward) e.paid=reward;
     }
     e.assist=assist;

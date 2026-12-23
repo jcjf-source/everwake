@@ -1,4 +1,4 @@
-import { TECHNIQUES } from '../bells/shipFit.js';
+import { techniqueText } from '../bells/shipFit.js';
 import { STATION_NAMES, STATION_SKILLS, watchOf, stationPower } from '../data/stations.js';
 import { hullOf } from '../data/shipyard.js';
 import { helmPreview, minNoise, maxNoise, orders } from '../systems/naval.js';
@@ -30,7 +30,7 @@ export function stationsPage(s,menu) {
     return `<button class="station-training" data-order="${o.id}" aria-pressed="${assigned}" ${o.disabled?'disabled':''}>
       <strong>${skill.name}</strong>
       <b>${s.bells?'Automatic':skill.cost?skill.cost+' crew':'Free call'}${power?' · '+power+' base hit':''}</b>
-      <span>${s.bells?TECHNIQUES[skill.id]:skill.text}</span><small>${o.hint}</small>
+      <span>${s.bells?techniqueText(s,skill.id):skill.text}</span><small>${o.hint}</small>
     </button>`;
   };
   return `<div class="station-yard"><h3>Station orders</h3>

@@ -5,12 +5,29 @@ import { handSlots, peekScale, CARD_RATIO } from '../../../../src/ui/handLayout.
 import { suggest } from '../../../../src/bells/battle.js';
 import { art } from './art.js';
 import { vignette } from './illustrations.js';
+import { orderEffect, orderKind } from './outcomes.js';
 import { kind, inHand, unplayed } from '../../../../src/bells/deck.js';
 import { BELLS, FAULT, SHIP, STATIONS, aboard, nextOpen, pick, played } from '../../../../src/bells/cards.js';
 
 const el=id=>document.getElementById(id);
 const motion=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
 const subjects={Guns:'rust',Sail:'azure',Powder:'amber',Repair:'sea',Guard:'violet',Bow:'sea',Crew:'copper'};
+
+// On a phone the badge already contains the exact primary effect. Reserve
+// the foot of the card for a combo or secondary effect instead of repeating
+// a base number which may disagree with it.
+function compactRule(c) {
+  const secondary=c.effect.split(' · ').filter(s=>!/^\d+ (hit|damage|guard)$|^Next hit \+\d+$/.test(s));
+  if(c.power && c.guard) return c.guard+' guard';
+  if(c.power && c.hit?.guard) return c.hit.guard+' guard';
+  if(c.bonus && c.guard) return '+'+c.bonus+' next hit';
+  if(c.power && c.hit?.bonus) return '+'+c.hit.bonus+' next hit';
+  if(c.assist) return 'Assist';
+  if(c.fix && c.heal) return '+'+c.heal+' hull';
+  if(secondary.length && secondary[0].length<=19) return secondary[0];
+  if(c.noise) return (c.noise>0?'+':'−')+Math.abs(c.noise)+' Wake';
+  return STATIONS[c.station]??c.suit;
+}
 export function face(key,kit,spent=false,preview=false) {
   const id=kind(key),c=kit[id];
   const tag=c.station==='guns'?'Loud':c.station==='bow'?'Quiet':c.suit;
@@ -18,9 +35,10 @@ export function face(key,kit,spent=false,preview=false) {
     ['rare','uncommon','hull','weapon','fitting'].includes(c.rarity)?RARITY[c.rarity]:'';
   const noise=c.noise && c.power?(c.noise>0?'+':'−')+Math.abs(c.noise)+' Wake':'';
   const note=noise||tag;
+  const design=id==='left' && c.icon==='brace'?'shelter':id==='right' && c.icon==='bell'?'rally':id;
   const density=c.text.length>63?' dense':c.text.length>47?' long':'';
   return `<span class="portrait${spent?' spent':''} ${subjects[c.suit]} ${c.rarity==='ship'?'aboard-card':c.rarity}${density}${c.tuned?' tuned':''}">
-    <span class="scene">${vignette(id)}</span>
+    <span class="scene">${vignette(design)}<span class="order-value"></span></span>
     <span class="denom${c.staffed?' posted':''}"${c.staffed?' title="'+POSTS[c.staffed].name+' · 1 less crew"':''}><span>${c.cost}</span>${art('sailor')}</span>
     ${stamp?'<span class="badge">'+stamp+'</span>':''}
     <span class="caption">${c.name}</span>
@@ -71,12 +89,14 @@ export function layout() {
   const n=root.childElementCount;
   // Keep all five titles visible. Let the cards breathe on a wide
   // deck, then tuck just the rules below the neighbour on a phone.
-  const cw=Math.round(Math.min((h-3)/(CARD_RATIO+.2),Math.max(104,w*(w>=585?.197:.209)),w*.265,228));
-  const room=w-cw*.267;
+  const orders=document.body.classList.contains('card-orders');
+  const short=orders && matchMedia('(min-width:761px) and (max-height:585px),(min-width:540px) and (max-height:535px)').matches;
+  const cw=Math.round(Math.min((h-3)/(short?1.08:CARD_RATIO+.2),Math.max(104,w*(w>=585?.197:.209)),w*(orders?.195:.265),228));
+  const room=w-cw*(orders?.19:.267);
   const slots=handSlots(n,{centreX:w/2,baseY:(h-.2*cw)/2+1,cardWidth:cw,room});
   if(n>1) {
     const gap=slots[1].x-slots[0].x;
-    const step=Math.min(.97*cw,(room-cw)/(n-1));
+    const step=Math.min((orders?1:.97)*cw,(room-cw)/(n-1));
     slots.forEach((s,i)=>{s.x+=(step-gap)*(i-(n-1)/2);});
   }
   const step=n>1?slots[1].x-slots[0].x:cw;
@@ -91,7 +111,7 @@ export function layout() {
     const s=slots[i];
     b.style.setProperty('--x',s.x+'px');
     b.style.setProperty('--y',s.y+'px');
-    b.style.setProperty('--r',s.r+'deg');
+    b.style.setProperty('--r',(orders?s.r*.69:s.r)+'deg');
     const x=left+s.x,half=cw*scale/2;
     b.style.setProperty('--nudge',(Math.max(half+6,Math.min(innerWidth-half-6,x))-x)+'px');
   }
@@ -122,6 +142,10 @@ function readiness(p,item,at) {
     return {cmd,issue:fault??(away?'Crew away':e.error.includes('crew')?'No crew':'Intact'),miss:!!fault || away};
   }
   if(e.cancelled) return {issue:'Held',cmd};
+  if(p.state.cardOrders===true) {
+    if(choice.trial.reason) return {cmd,issue:'Revise'};
+    return {label:orderEffect(e),cmd,follow:e.follow};
+  }
   if(e.shot && !choice.trial.reason) {
     const {index,dealt}=e;
     if(dealt) return {hit:true,label:BELLS[index]+' · '+dealt+(e.follow?' hit ✦':' hit'),index,dealt,cmd,follow:e.follow};
@@ -150,12 +174,17 @@ export function showBadges(p,preview=false) {
     b.classList.toggle('synergy',!!(shown.triggered || shown.silent || info.follow));
     if(c.power) {
       const note=b.querySelector('.suit');
-      const noise=shown.silent?'Silent':(c.noise>0?'+':'−')+Math.abs(c.noise)+' Wake';
+      const noise=shown.silent?'Silent':shown.noise?(shown.noise>0?'+':'−')+Math.abs(shown.noise)+' Wake':'Quiet';
       if(note.lastChild.textContent!==noise) note.lastChild.textContent=noise;
     }
     const badge=b.lastElementChild;
     badge.className='card-state'+(hit?' ready':miss?' miss':'');
-    badge.textContent=label || ((ship || miss) && issue) || '';
+    badge.textContent=label || ((ship || miss || p.state.cardOrders===true && !el('rack').dataset.mode) && issue) || '';
+    if(p.state.cardOrders===true) {
+      b.dataset.kind=orderKind(c);
+      b.querySelector('.order-value').textContent=badge.textContent;
+      if(card) b.querySelector('.abridged').textContent=shown.silent?'Silent':compactRule(shown);
+    }
     b.classList.toggle('linked',!!hit && preview);
     b.classList.toggle('unready',!!issue && (ship || !el('rack').dataset.mode));
     if(preview && hit && (!follow || info.dealt>follow.dealt)) follow={...info,name:c.name};

@@ -14,5 +14,10 @@ export const PARTIES=[
 export const PARTY_IDS=PARTIES.map(c=>c.id);
 export const shipTarget=kind=>['corsair','ghost','raider','queen','ironclad','admiral'].includes(kind);
 export const canBoard=state=>!!state.rival?.strike && shipTarget(state.rival.kind) && !state.boarded;
+// A weapon opens a crossing for the rest of this hand. Hooked carries
+// that opportunity into the next one. Posting a sailor or fitting the
+// grapnel lets the player lead with a party.
+export const boardReady=(state,shots=[])=>!!(state.mark==='hooked' || state.fit?.post==='deck' ||
+  state.fit?.mods?.grapple || shots.some(e=>e.dealt));
 export const boardReach=state=>(state.mark==='hooked'?155:110)+(POSTS[state.fit?.post]?.reach??0)+
   (state.fit?.mods?.grapple?50:0);

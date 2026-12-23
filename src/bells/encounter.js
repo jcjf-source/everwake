@@ -7,6 +7,7 @@ import { hashInts } from '../core/rng.js';
 import { seaMark } from '../world/seaLife.js';
 import { DEG } from './geometry.js';
 import { plot, start } from './battle.js';
+import { brig, corsair } from './navigation.js';
 import { pick, aboard, initial } from './cards.js';
 import { ABOARD, INDEX } from './catalogue.js';
 import { trade } from './deck.js';
@@ -41,22 +42,23 @@ export function opening(s) {
   const sea=Math.min(b.sea,SEAS.length-1);
   const build=fittedDeck(s),fit=shipFit(s,build);
   const setup=setupFor(s,sea,b.seed,build);
-  const state={...start(setup),campaign:true,fit,rival,hp:log.hull,maxHull:maxHull(s),wake:log.wake,
-    faults:faults(log.damage),maxFoe:rival.hp,foe:rival.hp,firepower:rival.power-Number(s.mate==='venn'),
-    bow:rival.bow,reach:rival.reach,...(fit.mods.eye?{carry:{assist:1}}:{})};
-  // The first blockade at Gull Rock is a consistent teaching angle.
-  // Subsequent approaches change the side, intercept and gap, all from
-  // the campaign contact seed so reloading cannot reroll a bad angle.
+  setup.cardOrders=!!rival.cardOrders;
+  const poses={player:brig(),enemy:corsair()};
+  // Vary the opening view with the contact seed. On legacy saves the
+  // exact starting angle is also required to reproduce an earlier shot.
   if(s.quarry!=='gulls' || s.season) {
     const left=(b.seed&1)===1;
-    state.enemy.x+=((b.seed>>>1)%49)-16+(s.quiet?25:s.storm?-7:0);
-    state.enemy.z+=((b.seed>>>8)%67)-33;
-    state.enemy.h+=(((b.seed>>>15)%27)-13)*DEG;
+    poses.enemy.x+=((b.seed>>>1)%49)-16+(s.quiet?25:s.storm?-7:0);
+    poses.enemy.z+=((b.seed>>>8)%67)-33;
+    poses.enemy.h+=(((b.seed>>>15)%27)-13)*DEG;
     if(left) {
-      for(const point of [state.enemy,state.player]) {point.x=-point.x;point.h=Math.PI-point.h;}
-      rival.turn*=-1;
+      for(const point of [poses.enemy,poses.player]) {point.x=-point.x;point.h=Math.PI-point.h;}
+      if(!setup.cardOrders) rival.turn*=-1;
     }
   }
+  const state={...start(setup,poses),campaign:true,fit,rival,hp:log.hull,maxHull:maxHull(s),wake:log.wake,
+    faults:faults(log.damage),maxFoe:rival.hp,foe:rival.hp,firepower:rival.power-Number(s.mate==='venn'),
+    ...(!setup.cardOrders?{bow:rival.bow,reach:rival.reach}:{}),...(fit.mods.eye?{carry:{assist:1}}:{})};
   if(log.tender!==null) state.tender={hp:log.tender,harm:convoyDamage(s.convoy)};
   return {state,rig:rigOf(build),history:[]};
 }
@@ -93,7 +95,7 @@ export function resume(s) {
 export function contactFits(s,w) {
   const b=s.battle,log=b.bells;
   // Rebuild old contacts with the pursuit and hit rules they started on.
-  if(!isPlain(log) || ![undefined,1,TACTICS].includes(log.tactics) || !isInt(log.hull,1,maxHull(s)) || !isInt(log.wake,0,99) ||
+  if(!isPlain(log) || ![undefined,1,2,TACTICS].includes(log.tactics) || !isInt(log.hull,1,maxHull(s)) || !isInt(log.wake,0,99) ||
     !Array.isArray(log.damage) || log.damage.length!==3 || !log.damage.every(d=>typeof d==='boolean') ||
     !Array.isArray(log.turns) || log.turns.length>256 || b.round!==log.turns.length+1) return false;
   const mark=seaMark(w,s,s.quarry);

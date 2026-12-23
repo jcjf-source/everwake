@@ -9,7 +9,7 @@ export const CORE=ORDER_SLOTS;
 export const CAPTAIN=['port','pump','guns','charge','brace','guns:2'];
 export const PRESETS=[
   {name:'Standard',text:'Ship’s own gear and six general orders. Two Broadsides.',cards:CAPTAIN.map(kind)},
-  {name:'Silent hunt',text:'Lose Wake, turn and fire through the bow.',weapon:'ballista',fitting:'winches',
+  {name:'Silent hunt',text:'Shed Wake and fire quiet bow shots.',weapon:'ballista',fitting:'winches',
     cards:['fog','lee','needle','pump','brace','thorn']},
   {name:'Gun line',text:'Open with a cheap shot and bring up the long guns.',weapon:'cannon',fitting:'locker',lead:'orders',
     cards:['flare','pump','port','guns','guns','relief']},
@@ -139,7 +139,16 @@ export function pack(s) {
     if(s.role) leaders.splice(1,0,second);
     else leaders.push(second);
   }
-  const lead=s.lead==='orders'?core.slice(0,CORE):[...leaders,...core.slice(0,CORE)];
+  let orders=core.slice(0,CORE);
+  // The stock Skiff opens with a boost and needs a full block. The
+  // Cutter already guards and needs a way to boost its guns. Give every
+  // stock hull the missing option without moving a captain's chosen lead.
+  if(s.cardOrders===true && s.lead!=='orders' && CAPTAIN.every((key,i)=>orders[i]===key)) {
+    const boost=INDEX[leaders[0]].bonus;
+    const first=boost?'brace':'charge';
+    orders=[first,...orders.filter(id=>id!==first)];
+  }
+  const lead=s.lead==='orders'?orders:[...leaders,...orders];
   // A fresh shuffle keeps just the special cards. On later legs a prize
   // leads the hand, followed by one lead card and a shuffled draw.
   if(s.opening===undefined) open.push(...lead);

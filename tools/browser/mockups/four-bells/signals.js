@@ -1,8 +1,8 @@
 import { aboard, BELLS, STATIONS } from '../../../../src/bells/cards.js';
 import { suggest } from '../../../../src/bells/battle.js';
 import { distance } from '../../../../src/bells/geometry.js';
-import { MARKS } from '../../../../src/bells/tactics.js';
-import { PARTIES, canBoard, boardReach, shipTarget } from '../../../../src/bells/boarding.js';
+import { MARKS, remaining } from '../../../../src/bells/tactics.js';
+import { PARTIES, boardReady, canBoard, boardReach, shipTarget } from '../../../../src/bells/boarding.js';
 import { art } from './art.js';
 import { vignette } from './illustrations.js';
 
@@ -12,7 +12,12 @@ const gap=e=>Math.ceil(distance(e.at,e.target));
 
 function counterPrompt(p) {
   const {counter,answer}=p.windup;
-  if(counter==='pair') return !p.reason && p.shots.some(e=>e.dealt)?'1 more hit to stop':'Stop with two hits';
+  const left=remaining(p.windup,p);
+  if(left && left<remaining(p.windup,{shots:[],events:[]})) {
+    const kind=counter==='volley'?'boosted hit':counter==='walls'?'guard card':'hit';
+    return left+' more '+kind+(left===1?'':'s')+' to stop';
+  }
+  if(counter==='pair') return 'Stop with two hits';
   if(counter==='turn') return !p.reason && p.events.some(e=>e.bend)?'1 more turn to stop':'Turn twice to stop';
   if(counter==='quiet') return '≤30 Wake · No breach';
   return answer+' to stop';
@@ -34,6 +39,13 @@ function signalNotes(p) {
   if(!w) return '';
   const when=w.ready?'after IV this turn':'on turn '+(p.state.round+1);
   const answer=w.answer;
+  if(p.state.cardOrders===true) {
+    const attack=w.ready?'The strike deals '+p.incoming.power+' damage this turn.':
+      'The strike adds '+w.extra+' damage next turn. Their ordinary attack still fires this turn.';
+    return `<h3>${w.name} · ${STATIONS[w.station]}</h3>
+      <p>${attack} <b>${answer}</b> ${w.ready?'now':'this turn or next'} to stop the strike.
+      ${w.counter==='walls'?'Both cards must grant guard in one turn.':remaining(w,p)!=null?'Land all the hits with weapon cards in one turn.':''} Guard still blocks damage if the strike lands.</p>`;
+  }
   return `<h3>${w.name} · ${STATIONS[w.station]}</h3>
     <p>${p.state.rival.name} aims for your ${STATIONS[w.station].toLowerCase()} ${when}.
     ${w.ready?'The stripes show the full '+p.incoming.power+' damage.':'The strike adds '+w.extra+' to the next striped attack. The ordinary shot still fires this turn.'}</p>
@@ -53,22 +65,68 @@ function markLine(p) {
 function markNotes(p) {
   const active=MARKS[p.state.mark],next=MARKS[p.next.mark];
   const paid=p.events.find(e=>e.follow);
-  const text=(mark,state)=>mark.name+' · '+mark.effect+(mark.station==='guns' && canBoard(state)?' and board within '+boardReach(state)+' m':'');
+  const text=(mark,state)=>mark.name+' · '+mark.effect+(mark.station==='guns' && canBoard(state)?
+    state.cardOrders===true?' and board immediately':' and board within '+boardReach(state)+' m':'');
   return `<h3>Set up the next hand</h3>
-    <p>The last weapon to hit leaves a mark for one turn. A bow hit leaves the enemy <b>Hooked</b> for +5 on your first gun hit. A gun hit leaves them <b>Exposed</b> for +5 and −8 Wake on your first bow hit. A miss saves the bonus for a later bell. A phase break clears it.</p>
+    <p>Your last weapon hit leaves a mark for one turn. A bow hit leaves the enemy <b>Hooked</b> for +5 on your first gun hit. A gun hit leaves them <b>Exposed</b> for +5 and −8 Wake on your first bow hit. A phase break clears the mark.</p>
     <p><b>This turn</b> · ${active?text(active,p.state):'No mark'}${paid && !p.reason?' · Used at '+BELLS[paid.index]:''}</p>
     <p><b>Next turn</b> · ${p.reason?'Revise your orders':next?text(next,p.next):'No mark'}</p>`;
 }
 
 export function tacticsGuide(p) {
   if(!p.state.rival.strike) return '';
+  if(p.state.cardOrders===true) return signalNotes(p)+markNotes(p)+(shipTarget(p.state.rival.kind)?
+    `<h3>Boarding</h3><p>Send one boarding party per fight. Play a weapon first or board immediately when the enemy is Hooked, you have a Deck hand or you have fitted the grapnel.
+    The party uses a working station and takes its crew away until next turn. Boarders ignore armour and leave no mark.</p>`:'');
   return signalNotes(p)+markNotes(p)+(shipTarget(p.state.rival.kind)?
     `<h3>Boarding</h3><p>Use Board (B) to send one party per fight. Get within ${boardReach({...p.state,mark:null})} m at a free bell, or ${boardReach({...p.state,mark:'hooked'})} m if Hooked. You need a working station. It stays empty for the rest of the pass. Boarders ignore armour and leave no mark.</p>`:'');
+}
+
+// A party can only use a free slot after the hit that unlocked it.
+// Prefer the first legal slot so boarding never asks for aim or timing.
+function boardingOrders(p) {
+  const free=p.events.filter(e=>!e.item);
+  if(!free.length) return {tip:'Bells full',note:'Return a queued card to make room for the party.'};
+  if(!boardReady(p.state,p.shots)) return {tip:'Hit first',note:'Play a weapon to open boarding for this turn.'};
+  if(!boardReady(p.state,p.shots.filter(e=>e.index<free.at(-1).index))) {
+    return {tip:'Hit earlier',note:'Move your weapon to an earlier bell so the party has a free bell after it.'};
+  }
+  const choices=PARTIES.map(({id})=>{
+    const slots=free.map(e=>suggest(p,aboard(id),e.index)).filter(Boolean);
+    return slots.find(x=>!x.trial.reason)??slots.at(-1);
+  });
+  const ready=choices.some(x=>x && !x.trial.reason);
+  return {choices,ready,tip:ready?'Send crew':'Unavailable',note:'One party per fight. The station you send stays empty until the next turn.'};
+}
+
+function partyCards(p,choices,blocked='') {
+  return PARTIES.map(({id},j)=>{
+    const option=choices?.[j];
+    const t=option?.trial;
+    const c=t?.events[option.index].cmd??p.kit[id];
+    const disabled=!t || !!t.reason;
+    const effect=disabled?blocked || t?.reason || '':'Deal '+t.dealt+' · Take '+t.taken+' · '+t.next.wake+' Wake'+
+      (t.breach?' · Breach!':t.next.outcome==='won'?' · Victory':t.next.outcome==='lost'?' · Sink!':'');
+    return `<button data-party="${id}" ${disabled?'disabled':''}>
+      <span class="boardingArt">${vignette(id)}</span><span>
+      <small>${STATIONS[c.station]} · ${c.cost} crew${c.staffed?' · Deck hand':''}${c.aided?' with assist':''} · ${c.noise?'+'+c.noise+' Wake':'Quiet'}</small>
+      <strong>${c.name}</strong>${c.text}<b>${effect}</b></span></button>`;
+  }).join('');
 }
 
 // Compare actual four-bell forecasts. Each button below queues precisely
 // the party and bell that produced its damage and Wake, with no spend.
 function chooseParty(p,menus,queue) {
+  if(p.state.cardOrders===true) {
+    const {note,choices}=boardingOrders(p);
+    menus.open('Send a boarding party',`<p>${note}</p><div id="parties">${partyCards(p,choices)}</div>`,done);
+    get('done').onclick=menus.close;
+    for(const [i,b] of [...get('parties').children].entries()) b.onclick=()=>{
+      menus.close();
+      queue(aboard(b.dataset.party),choices[i].index);
+    };
+    return;
+  }
   const reach=boardReach(p.state);
   const choices=p.events.map(e=>e.item?[]:PARTIES.map(({id})=>suggest(p,aboard(id),e.index)));
   const valid=options=>options.some(x=>x && !x.trial.reason);
@@ -89,17 +147,7 @@ function chooseParty(p,menus,queue) {
     get('crossingNote').textContent=!free?'Return a card to free a bell.':range>reach?
       'Too far by '+(range-reach)+' m. Try a different turn card or land a bow hit for next turn.':
       'Bell '+BELLS[i]+' · '+range+' m apart. Choose an order to add it to your plan.';
-    get('parties').innerHTML=PARTIES.map(({id},j)=>{
-      const t=choices[i]?.[j]?.trial;
-      const c=t?.events[i].cmd??p.kit[id];
-      const disabled=!t || !!t.reason;
-      const effect=disabled?!free?'No open bell':range>reach?'Out of reach':t.reason:
-        'Deal '+t.dealt+' · Take '+t.taken+' · '+t.next.wake+' Wake'+(t.breach?' · Breach!':t.next.outcome==='won'?' · Victory':t.next.outcome==='lost'?' · Sink!':'');
-      return `<button data-party="${id}" ${disabled?'disabled':''}>
-        <span class="boardingArt">${vignette(id)}</span><span>
-        <small>${STATIONS[c.station]} · ${c.cost} crew${c.staffed?' · Deck hand':''}${c.aided?' with assist':''} · ${c.noise?'+'+c.noise+' Wake':'Quiet'}</small>
-        <strong>${c.name}</strong>${c.text}<b>${effect}</b></span></button>`;
-    }).join('');
+    get('parties').innerHTML=partyCards(p,choices[i],!free?'No open bell':range>reach?'Out of reach':'');
     for(const b of get('parties').children) b.onclick=()=>{menus.close();queue(aboard(b.dataset.party),i);};
   }
   for(const b of get('crossings').children) b.onclick=()=>select(+b.dataset.cross);
@@ -139,12 +187,20 @@ export function battleSignals(menus,queue,recall) {
     board.hidden=!canBoard(p.state);
     if(!board.hidden) {
       const party=p.events.find(e=>e.cmd?.board);
-      const free=p.events.filter(e=>!e.item);
-      const range=Math.min(...free.map(gap));
-      const reach=boardReach(p.state),near=range<=reach;
-      const tip=party?'Recall · '+BELLS[party.index]:!free.length?'Bells full':range+' / '+reach+' m';
-      badge(board,['Board',tip,party?'queued':near?'open':''],'anchor');
-      board.title=party?'Recall boarding party (B)':!free.length?'Free a bell to board':'Closest free bell '+range+' m · Reach '+reach+' m (B)';
+      if(party) {
+        badge(board,['Board','Recall · '+BELLS[party.index],'queued'],'anchor');
+        board.title='Recall boarding party (B)';
+      } else if(p.state.cardOrders===true) {
+        const {tip,ready,note}=boardingOrders(p);
+        badge(board,['Board',tip,ready?'open':''],'anchor');
+        board.title='Board (B) · '+note;
+      } else {
+        const free=p.events.filter(e=>!e.item);
+        const range=Math.min(...free.map(gap));
+        const reach=boardReach(p.state),near=range<=reach;
+        badge(board,['Board',!free.length?'Bells full':range+' / '+reach+' m',near?'open':''],'anchor');
+        board.title=!free.length?'Free a bell to board':'Closest free bell '+range+' m · Reach '+reach+' m (B)';
+      }
       board.setAttribute('aria-label',board.title);
       board.onclick=()=>party?recall(party.index):chooseParty(p,menus,queue);
     }

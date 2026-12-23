@@ -1,15 +1,27 @@
+import { grantsGuard } from './combos.js';
+
 // A warning leaves the ordinary salvo in play. If it survives the pass,
-// the rival aims a heavier strike next turn. Staying near still risks a chase.
-export const TACTICS=2;
+// the rival prepares a heavier strike next turn. The version lives in
+// the contact log, so new rules never change an action already saved.
+export const TACTICS=3;
+export const aimedContact=s=>!!s.battle?.bells && s.battle.bells.tactics!==TACTICS;
+const hits=p=>p.shots.filter(e=>e.dealt).length;
+const shields=p=>p.events.filter(e=>!e.error && !e.cancelled && grantsGuard(e)).length;
+const boosts=p=>p.shots.filter(e=>e.dealt && e.before>0).length;
+const count=(label,target,read)=>({label,remaining:p=>Math.max(0,target-read(p))});
 const counters={
   bow:{label:'Land a bow hit',test:p=>p.shots.some(e=>e.dealt && e.cmd.station==='bow')},
-  pair:{label:'Land two hits',test:p=>p.shots.filter(e=>e.dealt).length>=2},
+  pair:count('Land two hits',2,hits),
+  triple:count('Land three hits',3,hits),
+  volley:count('Boost two hits',2,boosts),
+  walls:count('Play two guard cards',2,shields),
   hard:{label:'Land one hit for 20+',test:p=>p.shots.some(e=>e.dealt>=20)},
   early:{label:'Hit by bell II',test:p=>p.shots.some(e=>e.dealt && e.index<2)},
   quickBow:{label:'Bow hit by II',test:p=>p.shots.some(e=>e.dealt && e.index<2 && e.cmd.station==='bow')},
   stern:{label:'Hit the stern',test:p=>p.shots.some(e=>e.shot.rake)},
   turn:{label:'Turn twice',test:p=>p.events.filter(e=>e.bend).length>=2},
-  quiet:{label:'Finish at 30 Wake or less without a breach',test:p=>p.wake<=30 && !p.breaches},
+  boosted:{label:'Land a boosted hit',test:p=>boosts(p)>0},
+  quiet:{label:'Finish at 30 Wake or less without a breach',test:p=>(p.wake??p.next?.wake)<=30 && !p.breaches},
 };
 
 // Half-angle in degrees and depth either side of the projected finish in metres.
@@ -30,6 +42,17 @@ export const STRIKES={
   leviathan: strike('Black tide',    'helm',18,45, 78,['turn','pair','stern','quiet']),
 };
 
+// Keep the original timing and station, including the teaching respite
+// at Gull Rock. Only a card combination can interrupt a new wind-up.
+const answers={
+  kraken:'walls',queen:'boosted',hydra:'triple',admiral:'volley',
+  leviathan:['walls','pair','boosted','quiet'],
+};
+export function cardStrike(kind) {
+  const {name,station,extra,first,counter}=STRIKES[kind];
+  return {name,station,extra,first,counter:answers[kind]??counter};
+}
+
 export function warning(state,phase=0) {
   const spec=state.rival?.strike;
   if(!spec || !state.primed && (state.round-spec.first)%3!==0) return null;
@@ -37,9 +60,8 @@ export function warning(state,phase=0) {
   return {...spec,counter,answer:counters[counter].label,ready:!!state.primed};
 }
 
-export function countered(signal,pass) {
-  return counters[signal.counter].test(pass);
-}
+export const remaining=(signal,pass)=>counters[signal.counter].remaining?.(pass);
+export const countered=(signal,pass)=>counters[signal.counter].test?.(pass)??remaining(signal,pass)===0;
 
 // Only the final weapon hit leaves a mark. One successful shot from the
 // opposite station can spend it on the next pass, even after an early miss.

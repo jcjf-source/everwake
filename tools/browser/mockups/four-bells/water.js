@@ -30,6 +30,7 @@ function bearingLine(c,shot,fan) {
 }
 
 export function paintCourse(c,p,running) {
+  if(p.state.cardOrders===true) return;
   c.save();
   c.lineJoin=c.lineCap='round';
   const preview=p.trial??p;
@@ -100,6 +101,15 @@ function rotate({x,z},a) {
 }
 
 export function bounds(p) {
+  // Keep a steady horizon through each hand. At the start of the next
+  // one, ease the high camera aside if the nearer hull hides its rival.
+  if(p.state.cardOrders===true) {
+    const a=p.state.player,b=p.state.enemy;
+    const bearing=Math.atan2(b.z-a.z,b.x-a.x);
+    const skew=angle(2*bearing)/2;
+    const yaw=skew-clamp(skew,-.53,.53);
+    return {x:0,z:0,yaw,width:250,depth:250,orbit:true};
+  }
   // Plot in the ship's frame, with the bow pointing up. Keep this
   // bearing through every edit, even when a card reverses our course.
   const yaw=angle(p.state.player.h+Math.PI/2);
@@ -137,6 +147,15 @@ export function bounds(p) {
 export function fit(box,w,h) {
   const aspect=w/h;
   const fov=25;
+  if(box.orbit) {
+    const tilt=clamp(.54/aspect,.16,.66);
+    const k=Math.tan(fov*DEG/2),s=Math.sin(tilt),c=Math.cos(tilt);
+    const radius=box.width/2;
+    const edge=radius*Math.hypot(c,1/(aspect*k*.94));
+    const near=radius*(c+s/(k*.73));
+    const rear=radius*(s/(k*.82)-c)+48*(s+c/(k*.82));
+    return {x:0,z:0,yaw:box.yaw,far:Math.max(edge,near,rear),fov,tilt};
+  }
   const tilt=clamp(.96/aspect,.66,1.09);
   const c=Math.cos(tilt),s=Math.sin(tilt),k=Math.tan(fov*DEG/2);
   const high=1-2*clamp((w<=760?63:37)/h,.056,.23);

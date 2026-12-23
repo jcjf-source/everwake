@@ -78,7 +78,12 @@ const changes={
   },
 };
 
-export const tuningNote=id=>changes[id].note;
+const orderNotes={
+  bullseye:'7 → 10 base damage. Boost for extra damage.',
+  lanternRaid:'8 → 12 base damage. At 30 Wake or less, deal 9 more.',
+  dive:'1 → 0 crew. 3 → 5 guard.',
+};
+export const tuningNote=(id,cardOrders=false)=>cardOrders===true && orderNotes[id] || changes[id].note;
 export function tuneCard(card) {
   const {note,...rules}=changes[card.id];
   Object.assign(card,rules,{tuned:true});

@@ -5,11 +5,50 @@ import { angle, bearing, distance } from './geometry.js';
 import { phaseOf } from './rivals.js';
 import { warning } from './tactics.js';
 
+// Compare a handful of continuations at each bell. Keep the captain's
+// chosen slots and held card. Never look at the draw pile or ship poses.
+function cardExample(state,rig,planned,cards) {
+  let best=planned,score=-Infinity;
+  function weigh(order) {
+    const p=plot(state,order,rig);
+    if(!p || p.reason) return null;
+    const last=p.events[3],carry=p.next.carry;
+    const save=p.calls.some(id=>['mist','ink','mirror','pennant'].includes(id));
+    const finish=p.sunk || p.transition;
+    const value=(p.sunk?120:p.transition?45:0)-(p.next.outcome==='lost'?1000:0)+
+      (p.dealt-p.growth)-1.55*p.taken+.97*p.heal-.32*p.used-4*p.next.faults.length-
+      (state.tender?.hp??0)+(p.next.tender?.hp??0)-
+      (save?7:0)-(p.boarding?5:0)+(p.interrupted && !p.windup?.ready?5:0)-
+      p.next.wake*.035-Math.max(0,p.next.wake-65)*.16+
+      (carry?.bonus??0)*.58+(carry?.assist??0)*1.6+(carry?.guard??0)*.5;
+    if(value>score) {score=value;best=order;}
+    // A buff, assist or our first guard can pay off at a later bell.
+    const setup=last.bonus+last.assist*3+Math.min(p.guard,p.blast)*.2;
+    return {order,rank:value+setup,finish};
+  }
+  let candidates=[weigh(planned)??{order:planned}];
+  for(const [i,slot] of planned.slots.entries()) {
+    if(slot) continue;
+    const next=[];
+    for(const base of candidates) {
+      if(base.finish) continue;
+      for(const card of cards) {
+        if(base.order.slots.includes(card)) continue;
+        const result=weigh(put(base.order,i,card));
+        if(result) next.push(result);
+      }
+    }
+    if(!next.length) break;
+    candidates=next.sort((a,b)=>b.rank-a.rank).slice(0,6);
+  }
+  return best;
+}
+
 // Show one pass using only cards on the table. Search a manoeuvre
 // and a shot, follow up on hits that start a chain, then add support.
 export function example(state,rig,planned=initial(),allowed=null) {
   const {hand}=state.deck;
-  if(!allowed && !planned.keep && !planned.slots.some(Boolean) && state.sea==null && state.round===1 && OPENING.every(k=>hand.includes(k))) {
+  if(!state.cardOrders && !allowed && !planned.keep && !planned.slots.some(Boolean) && state.sea==null && state.round===1 && OPENING.every(k=>hand.includes(k))) {
     return {slots:[pick('pump'),pick('port'),pick('guns'),rig.drill?pick('brace'):null],keep:null};
   }
   const kit=commands(rig,state);
@@ -17,6 +56,7 @@ export function example(state,rig,planned=initial(),allowed=null) {
   const used=new Set([planned.keep,...planned.slots.map(here)]);
   const cards=[...hand.map(pick),...shipCards(state).map(aboard)]
     .filter(c=>!used.has(here(c)) && (!allowed || allowed(kit[c.id])));
+  if(state.cardOrders) return cardExample(state,rig,planned,cards);
   const moves=cards.filter(c=>kit[c.id].station==='helm');
   const shots=cards.filter(c=>kit[c.id].power);
   const signal=warning(state,phaseOf(state));

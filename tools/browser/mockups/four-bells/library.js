@@ -7,6 +7,7 @@ import { shop, missingGear, draftKit } from './workshop.js';
 import { HULLS, tierOf } from '../../../../src/data/hulls.js';
 import { ALL, ABOARD, INDEX, legendary, regular, signatureFor } from '../../../../src/bells/catalogue.js';
 import { commands } from '../../../../src/bells/cards.js';
+import { orderFilters, orderStyle } from '../../../../src/bells/orderCards.js';
 import { RARITY, SCHOOL } from '../../../../src/bells/patterns.js';
 import { known, requirement, saveLog } from '../../../../src/bells/rewards.js';
 import { outfitPanel, sourceList, tuningPanel } from './outfit.js';
@@ -21,6 +22,7 @@ const options=values=>Object.entries(values).map(([key,label])=>`<option value="
 const filters={ready:'Can equip',orders:'Orders',any:'All cards',aboard:'In deck',missing:'To learn'};
 const slotTypes={signature:'Signature',legend:'Legendary'};
 const PAGE=6;
+const actions=Object.fromEntries(Object.entries(orderFilters).map(([key,f])=>[key,f.name]));
 const numbered=i=>String(i+1).padStart(2,'0');
 
 // Edits live in a draft until the player returns to the shipyard. The
@@ -76,7 +78,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
       <section class="browse">
         <div class="libraryFilters">
           <input id="query" type="search" aria-label="Search the card catalogue" placeholder="Find a card" maxlength="48">
-          <select id="school" aria-label="Filter by playstyle">${options({any:'All styles',...SCHOOL})}</select>
+          <select id="school" aria-label="Filter by playstyle">${options({any:'All styles',...(berth?actions:{}),...SCHOOL})}</select>
           <select id="rarity" aria-label="Filter by rarity or availability">
             ${options(filters)}${berth?'<option id="postFilter" value="posted" hidden></option>':''}${options(RARITY)}
           </select>
@@ -175,7 +177,8 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     const full=!special && ids.filter(id=>id===pick).length>=2;
     const props=[RARITY[card.rarity],SCHOOL[card.school],card.cost+' crew'];
     if(card.staffed) props.push(POSTS[card.staffed].name+' saves 1');
-    if(card.power) props.push(card.range+' m',card.half*2+'° arc');
+    if(card.range) props.push(card.range+' m',card.half*2+'° arc');
+    if(draft.cardOrders && card.power && card.noise) props.push((card.noise>0?'+':'')+card.noise+' Wake');
     get('inspectCard').innerHTML=face(pick,kit);
     get('readText').textContent=card.text;
     get('designTitle').textContent=card.name;
@@ -226,7 +229,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     const pool=role?[...ALL,role.card]:ALL;
     const choices=pool.filter(({id})=>{
       const c=kit[id];
-      if(school!=='any' && school!==c.school) return false;
+      if(school!=='any' && !(orderFilters[school]?.matches(c) || school===c.school)) return false;
       if(rarity==='posted' && (!c.staffed || !regular(id) || !fit(id)) ||
          rarity==='orders' && (!regular(id) || !fit(id)) ||
          rarity==='ready' && !fit(id) || rarity==='aboard' && !slots.includes(id) ||
@@ -321,7 +324,8 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     get('rarity').value='ready';
     view=0;
     render();
-    message(hull.name+' · '+equipment(draft)[0].style);
+    const part=equipment(draft)[0];
+    message(hull.name+' · '+(draft.cardOrders?orderStyle(part):part.style));
   }
   get('shipTab').onclick=()=>togglePanel(true);
   get('ordersTab').onclick=()=>togglePanel(false);

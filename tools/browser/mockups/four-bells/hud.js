@@ -3,6 +3,7 @@ import { POSTS } from '../../../../src/bells/roles.js';
 import { LOST_GEAR } from '../../../../src/bells/salvage.js';
 import { phaseOf } from '../../../../src/bells/rivals.js';
 import { bankText } from '../../../../src/bells/combos.js';
+import { orderWork } from '../../../../src/bells/orderCards.js';
 import { MARKS } from '../../../../src/bells/tactics.js';
 import { HULLS, tierOf } from '../../../../src/data/hulls.js';
 import { SEAS } from '../../../../src/data/archipelago.js';
@@ -13,6 +14,7 @@ import { BELLS, STATIONS, FAULT } from '../../../../src/bells/cards.js';
 import { clamp } from '../sea-duel/courses.js';
 import { HULL } from '../../../../src/bells/battle.js';
 import { renderFan, layout } from './hand.js';
+import { inspectOrder, orderEffect, orderHint, orderKind } from './outcomes.js';
 import { changeHint, labelSpot, landing } from './courseGuide.js';
 import { OPENING } from '../../../../src/bells/deck.js';
 
@@ -23,8 +25,17 @@ const text=(el,v)=>{if(el.textContent!==v) el.textContent=v;};
 const pin=[],slot=[],station={};
 let lastFrame='';
 
-export function build() {
+export function build(cardOrders=false) {
   engrave();
+  if(cardOrders) {
+    document.body.classList.add('card-orders');
+    get('pins').hidden=true;
+    get('trace').parentElement.hidden=true;
+    get('water').setAttribute('aria-label','Both ships sail automatically as your cards resolve.');
+    get('hand').setAttribute('aria-label','Hand of order cards');
+    get('commit').firstElementChild.innerHTML=art('bell');
+    get('numbers').setAttribute('role','group');
+  }
   new ResizeObserver(layout).observe(get('hand'));
   for(const [i,bell] of BELLS.entries()) {
     const name='Bell '+bell;
@@ -35,6 +46,7 @@ export function build() {
       <button class="remove" aria-label="Remove bell ${bell}" data-remove="${i}">${art('close')}</button>`;
     get('bells').append(a);
     slot.push(a);
+    if(cardOrders) continue;
     const b=document.createElement('button');
     b.className='pin';
     b.dataset.bell=i;
@@ -55,10 +67,19 @@ export function build() {
   }
 }
 
-export function compare(trial,follow) {
+export function compare(trial,follow,plan) {
   const tip=get('inspect');
   tip.hidden=!trial;
   for(const [i,el] of slot.entries()) el.classList.toggle('peek',trial?.focus===i);
+  if(plan?.state.cardOrders===true) {
+    const forecast=trial && !trial.reason?trial:plan;
+    headers(forecast);
+    totals(forecast,forecast!==plan);
+    if(!trial) return;
+    tip.innerHTML='<b>If played</b> '+inspectOrder(trial);
+    tip.classList.toggle('danger',!!trial.reason || trial.breach || trial.next.outcome==='lost');
+    return;
+  }
   if(!trial) return;
   const intent=trial.reason?'':changeHint(trial);
   const e=trial.events[trial.focus];
@@ -84,11 +105,12 @@ export function effect(e) {
 }
 
 function renderTrack(p,at=-1,playing=false) {
+  const orders=p.state.cardOrders===true;
   for(const e of p.events) {
     const i=e.index,el=slot[i],active=i===(playing?at:p.focus);
     const resting=playing || p.used>=p.hands.length;
-    const name=e.cmd?.name??(resting?'Sail':'Open');
-    const info=e.cmd?effect(e):resting?'Forward':active?'Pick a card':'Sail on';
+    const name=e.cmd?.name??(orders?playing?'Pass':active?'Pick a card':'':resting?'Sail':'Open');
+    const info=orders?e.cmd?orderEffect(e):'':e.cmd?effect(e):resting?'Forward':active?'Pick a card':'Sail on';
     const bad=!!(e.error || e.breach || (e.shot && !e.shot.hits));
     const button=el.firstElementChild;
     const reward=e.dealt?e.dealt+' hit':e.cmd?.bonus?'+'+e.cmd.bonus+' next hit':
@@ -104,10 +126,16 @@ function renderTrack(p,at=-1,playing=false) {
     const salvage=e.salvage?.map(id=>LOST_GEAR.find(m=>m.id===id).name).join(' + ');
     button.setAttribute('aria-label',['Bell '+BELLS[i],name,info,e.crew?'Crew '+e.crew:'',post,salvage].filter(Boolean).join(' · '));
     button.disabled=playing;
-    el.querySelector('.assigned').innerHTML=`<strong>${name}</strong><span>${crew||info}${reward && crew?'<em>'+reward+'</em>':''}</span>`;
+    if(orders) {
+      el.dataset.kind=e.cmd?orderKind(e.cmd):'';
+      el.querySelector('.assigned').innerHTML=`<strong>${name}</strong><span>${info}</span>`;
+    } else {
+      el.querySelector('.assigned').innerHTML=`<strong>${name}</strong><span>${crew||info}${reward && crew?'<em>'+reward+'</em>':''}</span>`;
+    }
     el.querySelector('.remove').hidden=!e.cmd||playing;
     button.title=['Bell '+BELLS[i],name,info,e.combo,e.follow?e.follow.name+' +'+e.follow.bonus:'',e.cmd?.aided?'Crew −1':'',e.cmd?.silent?'Silenced':'',
       post,salvage,e.cmd?'Tap to return':''].filter(Boolean).join(' · ');
+    if(orders) continue;
     const node=pin[i].el;
     on(node,active);
     node.classList.toggle('set',!!e.cmd);
@@ -138,8 +166,10 @@ function headers(p,current=null) {
   if(region) {
     const short=region.name.replace(/^The /,'').split(' ')[0];
     rule.style.setProperty('--tint',region.colour);
-    rule.title=tierOf(s.hullId).label+' · '+hull.name+' · '+SEA_RULES[s.sea].name+' · '+crossingAdvice(s.sea,s.approach);
-    get('seaName').innerHTML=(s.campaign?s.rival.stages>1?'Phase '+(phaseOf(s)+1)+'/'+s.rival.stages:'Sea '+s.level:s.voyage?s.level+'/'+SEAS.length:'Trial')+' · '+short+'<span>'+region.name.slice(region.name.indexOf(short)+short.length)+'</span>';
+    rule.title=tierOf(s.hullId).label+' · '+hull.name+' · '+SEA_RULES[s.sea].name+' · '+crossingAdvice(s.sea,s.approach,s.cardOrders);
+    const prefix=s.campaign?s.rival.stages>1?'Phase '+(phaseOf(s)+1)+'/'+s.rival.stages:'Sea '+s.level:s.voyage?s.level+'/'+SEAS.length:'Trial';
+    get('seaName').innerHTML=s.cardOrders===true?'<span>'+prefix+' · </span>'+region.name:
+      prefix+' · '+short+'<span>'+region.name.slice(region.name.indexOf(short)+short.length)+'</span>';
     text(get('ruleText'),liveRule(p));
     rule.classList.toggle('danger',!!(p.toll || p.growth));
   }
@@ -153,6 +183,15 @@ function headers(p,current=null) {
   get('wake').classList.toggle('danger',(!current&&p.breach)||projected.wake>=70);
   const a=p.incoming;
   const status=get('enemyOrder');
+  if(s.cardOrders===true) {
+    const stopped=!p.reason && (p.stopped || p.transition || p.sunk);
+    const line=!now.foe?'Defeated':stopped?p.sunk?'Sinking':p.transition?'Phase broken':'Attack stopped':
+      'Attack '+a.power+' → '+STATIONS[a.station];
+    status.innerHTML=art(stopped?'check':'target')+line;
+    status.classList.toggle('safe',stopped || !p.reason && !p.hurt);
+    status.title='After your orders the enemy attacks for '+a.power+'. Any unblocked damage hits your '+STATIONS[a.station].toLowerCase()+'.';
+    return;
+  }
   if(s.rival) {
     const attack=p.windup?.ready?'Strike':s.rival.attack;
     status.innerHTML=(!now.foe?'Defeated':p.stopped && !p.reason?'Fire stopped':`${attack} ${a.power} · ${STATIONS[a.station]}`)+art('target');
@@ -166,7 +205,7 @@ function crew(p,progress=null) {
   const now=progress??p.events[3];
   const free=p.hands.length-now.used;
   const post=POSTS[p.state.fit?.post];
-  const note=post?'One sailor at '+post.name+' saves 1 crew on '+post.work+'.':'';
+  const note=post?'One sailor at '+post.name+' saves 1 crew on '+(p.state.cardOrders===true?orderWork(p.state.fit.post):post.work)+'.':'';
   get('crew').innerHTML='Crew <b>'+Math.max(0,free)+'/'+p.hands.length+'</b> <span>free</span>';
   get('crew').title=note;
   get('sailors').innerHTML=p.hands.split('').map(c=>{
@@ -206,7 +245,7 @@ function chainHint({state,order}) {
 
 export function tip(p) {
   if(p.reason) return p.reason;
-  if(p.next.outcome==='lost') return p.breach?'Wake breach · this course will sink your ship.':'This course will sink your ship.';
+  if(p.next.outcome==='lost') return (p.breach?'Wake breach · ':'')+(p.state.cardOrders===true?'These orders':'This course')+' will sink your ship.';
   if(p.next.saved && !p.state.saved) return 'Heartwood will save you on 1 hull. It only works once per battle.';
   if(p.breach) return (p.breaches>1?p.breaches+' breaches':'Breach at 100 Wake')+' · '+(9*p.breaches)+' damage from below';
   if(p.next.outcome==='won') return 'Sinking shot · their return fire will fall silent.';
@@ -217,6 +256,7 @@ export function tip(p) {
   if(p.growth) return 'Vines restore '+p.growth+' enemy hull after IV. Repair a station first.';
   if(p.boarding) return p.boarding.cmd.name+' at '+BELLS[p.boarding.index]+' · '+STATIONS[p.boarding.cmd.station]+' crew away until next turn.'+(p.stopped?' Enemy fire stopped.':'');
   if(p.stopped) return p.windup.name+' interrupted. No return fire this turn.';
+  if(p.state.cardOrders===true) return orderHint(p);
   if(p.windup?.ready && p.danger && p.hurt) return p.windup.name+' · '+p.windup.answer+' or turn clear of the stripes.';
   const miss=p.shots.find(e=>!e.shot.hits);
   if(miss) {
@@ -260,6 +300,17 @@ export function tip(p) {
   return 'You finish clear and keep this heading next turn.';
 }
 
+function totals(p,preview=false) {
+  const numbers=get('numbers');
+  numbers.classList.toggle('previewing',preview);
+  numbers.innerHTML=`<span>Deal <b>${p.dealt}</b></span>${p.state.cardOrders===true?'<span>Guard <b>'+p.guard+'</b></span>':''}<span>Take <b>${p.taken}</b></span>`;
+  if(p.state.cardOrders===true) {
+    numbers.title=[preview?'If played':'Planned',p.dealt+' damage',p.guard+' guard',p.taken+' taken',
+      p.heal?'+'+p.heal+' repaired':'',p.next.hp+' hull left'].filter(Boolean).join(' · ');
+    numbers.setAttribute('aria-label',numbers.title);
+  }
+}
+
 export function renderPlan(p,history,over=false,mode='') {
   get('game').dataset.phase=over?'over':'plot';
   get('end').hidden=!over;
@@ -289,14 +340,17 @@ export function renderPlan(p,history,over=false,mode='') {
   renderFan(p,mode);
   crew(p);
   get('trace').disabled=!!p.reason;
-  get('numbers').innerHTML=`<span>Deal <b>${p.dealt}</b></span><span>Take <b>${p.taken}</b></span>`;
+  totals(p);
   get('commit').disabled=!!p.reason;
-  const label=p.reason?'Revise orders':p.next.outcome==='lost'?'Risk sinking':p.breach?'Risk breach':'Sail four bells';
+  const normal=p.state.cardOrders===true?p.order.slots.some(Boolean)?'Resolve turn':'Pass turn':'Sail four bells';
+  const label=p.reason?'Revise orders':p.next.outcome==='lost'?'Risk sinking':p.breach?'Risk breach':normal;
   text(get('sailText'),label);
-  text(get('hint'),tip(p));
+  const advice=tip(p);
+  text(get('hint'),advice);
   get('hint').classList.toggle('danger',!!(p.reason || p.breach || p.next.outcome==='lost'));
-  get('hint').title=tip(p);
-  text(get('reader'),'Bell '+BELLS[p.focus]+'. '+tip(p)+' Deal '+p.dealt+', take '+p.taken+', Wake '+p.next.wake);
+  get('hint').title=advice;
+  const status=p.state.cardOrders===true?' '+get('enemyOrder').textContent+'. Guard '+p.guard+'.':'';
+  text(get('reader'),'Bell '+BELLS[p.focus]+'. '+advice+status+' Deal '+p.dealt+', take '+p.taken+', Wake '+p.next.wake);
 }
 
 export function setCamera(deck,flat) {
@@ -362,6 +416,7 @@ function showFinish(view,p,coords,w,h,zone) {
   tag.style.transform='translate('+label.x+'px,'+label.y+'px)';
 }
 export function movePins(view,p,hidden) {
+  if(p.state.cardOrders===true) return;
   get('pins').hidden=hidden;
   if(hidden) return;
   const w=get('sea').clientWidth,h=get('sea').clientHeight;
@@ -414,10 +469,12 @@ export function movieState(p,seq,frame,replay,paused) {
   headers(p,now);
   crew(p,now);
   renderTrack(p,b.index,true);
-  let msg=e?BELLS[b.index]+' · '+(e.cmd?.name??'Coast'):'Under way';
-  if(e?.cmd && !e.shot && !e.cmd.board) msg+=' · '+effect(e);
-  if(e?.cmd?.board && !b.landed) msg=STATIONS[e.cmd.station]+' crew crossing · '+e.gap+' m';
-  if(e===volley && b.landed) msg=volley.sunk?(e.cmd.board?'Ship taken':'Sinking shot'):effect(e);
+  const orders=p.state.cardOrders===true;
+  let msg=e?BELLS[b.index]+' · '+(e.cmd?.name??(orders?'Pass':'Coast')):'Under way';
+  if(e?.cmd && !e.shot && !e.cmd.board) msg+=' · '+(orders?orderEffect(e):effect(e));
+  if(e?.cmd?.board && !b.landed) msg=STATIONS[e.cmd.station]+' crew crossing'+(orders?'':' · '+e.gap+' m');
+  if(e===volley && b.landed) msg=volley.sunk?(e.cmd.board?'Ship taken':'Sinking shot'):
+    orders?e.cmd.name+' · '+orderEffect(e)+(e.shot?.rake?' · Boosted':''):effect(e);
   if(e?.follow && b.landed) msg+=' · '+e.follow.name+' +'+e.follow.bonus;
   const rival=p.state.rival?.name??RIVALS[p.state.sea]?.name??'Corsair';
   if(e?.combo && (!e.shot || b.landed)) msg+=' · '+e.combo;

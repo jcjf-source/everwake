@@ -24,7 +24,7 @@ export function guidePages(s,fleet) {
   if(fleet) {
     page('voyage','Voyage','The six chains',
       part('Your orders',objective(s))+
-      part('First crossing',s.bells?'Choose a free hull. Cast off & plot sets a course you can inspect, change or sail. Scout Gull Rock or pick a different beach. The Skiff has free Tacks. The Cutter has a bigger hold. Follow the missing keepers in the captain’s log.':'Set sail at Lantern Isle. Tap the compass to plot Gull Rock. Scout its blockade before committing. The skiff can come about once for free each round.')+
+      part('First crossing',s.bells?'Choose a free hull. Cast off & plot sets a course you can inspect, change or sail. Scout Gull Rock or pick a different beach. The Skiff boosts hits with a free Rally. The Cutter has a bigger hold. Follow the missing keepers in the captain’s log.':'Set sail at Lantern Isle. Tap the compass to plot Gull Rock. Scout its blockade before committing. The skiff can come about once for free each round.')+
       part('Hold a stretch of coast','Take four islands in one sea. That opens its fortress. Beat the captain ashore, then challenge the guardian from the dock to break a chain.')+
       part('Keep the voyage','This playtest saves in the current tab. Export campaign at a dock or in Log before closing it. Open a new preview and use Menu → Import save to continue.'));
     page('helm','Sailing','Read the water',
@@ -34,7 +34,7 @@ export function guidePages(s,fleet) {
       (s.bells?part('Gold lights','On a plotted course choose Sail &amp; hail to pause by a light and keep your destination. Sail goes straight through. Hail within 4 nm or return later under Log → Signals. A secure dock charts all lights in its sea. Answer three to learn a rare local card or receive silver. A guide can bypass one ordinary sentry at a beach in that sea before an oath. An extra hand is spent after one fight, even in retreat.'):'')+
       part('Slip the nets','Red rings show patrol reach. Run quiet to shrink them and shed Wake. Red stops on the course warn of interceptions. A blockade still guards its berth.')+
       readingWater()+
-      SEA_RULES.map((r,i)=>part(SEAS[i].name+' · '+r.name,s.bells?crossingAdvice(i,s.quiet?'quiet':'full'):r.tactic+' '+r.approach)).join(''));
+      SEA_RULES.map((r,i)=>part(SEAS[i].name+' · '+r.name,s.bells?crossingAdvice(i,s.quiet?'quiet':'full',true):r.tactic+' '+r.approach)).join(''));
   } else {
     page('voyage','Voyage','The Sunken Crown',
       part('Bring it home','Bring the Crown back to Lantern Isle. Each landfall offers treasure or repairs. Only cargo brought home scores.')+
@@ -85,11 +85,11 @@ export function guidePages(s,fleet) {
 
 function crewPages(page,s) {
   page('fight','Sea fight','Four Bells',
-    part('The ship sails itself','Play up to four cards. Each goes on one bell, I to IV. Empty bells sail straight ahead. Your heading carries into the next turn. Spend the crew shown in gold. The crew returns each turn.')+
-    part('Try a course','Follow the gold line to IV. Hover or hold a card to see how it changes the route. Tap a card to play it, or drag to a bell for exact timing. A weapon looks for a bell where it can hit. Tap a played card to take it back.')+
-    part('Dodge or block','Stripes show where the enemy will strike after IV. Crossing on the way is safe. Guard absorbs damage. A striped hit that gets through breaks a station. Outside the stripes a close foe can still strike with a weaker attack.')+
+    part('Command the crew','Each turn, choose up to four cards. The numbers in gold show how many crew you need. Your crew returns each turn. The ship sails itself and every weapon connects.')+
+    part('Build a sequence','Tap to play a card in the next free slot, or drag it to a bell. The cards play from I to IV. Try Rally before a weapon to boost its damage. Tap a queued card to take it back.')+
+    part('Protect a station','Check the enemy’s target and damage. Guard absorbs that damage at the end of the turn. If any gets through, the targeted station breaks. Take shelter is always aboard.')+
     part('Play the hand','Ship cards return every turn. Trade one drawn card for a new one and keep one for the next turn. An assist saves a sailor on the next paid card. Patch damaged stations before using them.')+
-    part('Commit','Preview is free. Sail four bells commits the turn. Trades also commit immediately. Pause on the map to return later. Withdrawing forfeits cargo.'));
+    part('Commit','Hover or hold to preview a card. Resolve turn commits your plan. Trades also commit immediately. Pause on the map to return later. Withdrawing forfeits cargo.'));
   page('wake','Wake','Quiet iron or powder',
     part('Read the forecast','Powder raises Wake. Bow shots are usually quiet. The ship’s Wake carries between fights. Run quiet to lose Wake on passage and reduce patrol range. A quiet approach starts with one fewer sailor on the first turn.')+
     (s.finished?part('First morning','The deep is quiet for this tide. Gunfire can still alert marked patrols.'):
@@ -97,11 +97,11 @@ function crewPages(page,s) {
       part('At 100 Wake','A breach costs 9 hull through guard, even on a killing shot. Wake falls back to 28. Check your forecast before committing.')));
   page('danger','Threats','Know the enemy',
     part('Scout before sailing','See the opening attacks, armour and suggested systems. The warning is advice. You can take the risk.')+
-    part('Interrupt a strike','On a warning turn the enemy still fires normally. Meet the condition on either turn to cancel the charged attack. Otherwise finish clear of the stripes at IV on the strike turn. A close pass still risks a weaker shot.')+
-    part('Alternate weapons','The last weapon hit leaves a mark for one turn. A bow hit leaves the enemy Hooked for +5 on your next gun hit. A gun hit leaves them Exposed for +5 and −8 Wake on your next bow hit. A miss spends neither mark.')+
-    part('Send boarders','Choose Board once per fight against a ship. Come within 110 m at an empty bell, or 155 m if Hooked. The bow crew can silence the enemy. Gunners can burn the magazine. Fire that station before sending its crew away.')+
-    part('Find the stern','The first hit each turn breaks armour for follow-up shots. Attack from behind to bypass armour and deal 5 more. Hits within 142 m add 2 damage.')+
-    part('Guardians','When you break a phase, both sides stop firing until the next turn. Use spare bells to repair or improve your heading. Each phase adds 2 attack. The Leviathan has four phases.')+
+    part('Interrupt a strike','On a warning turn the enemy still fires normally. Meet the condition on either turn to cancel the charged attack. On the strike turn, meeting the condition stops all enemy fire.')+
+    part('Alternate weapons','The last weapon hit leaves a mark for one turn. A bow hit leaves the enemy Hooked for +5 on your next gun hit. A gun hit leaves them Exposed for +5 and −8 Wake on your next bow hit.')+
+    part('Send boarders','Choose Board once per fight against a ship. Land a weapon hit first, or board immediately if the enemy is Hooked or you have a Deck hand or grapnel. The bow crew can silence the enemy. Gunners can burn the magazine. Fire that station before sending its crew away.')+
+    part('Break armour','A boost adds damage to your next weapon hit this turn and pierces armour. An unboosted hit breaks armour for the next shots that turn.')+
+    part('Guardians','When you break a phase, both sides stop firing until the next turn. Use spare bells to repair or bank bonuses for next turn. Each phase adds 2 attack. The Leviathan has four phases.')+
     part('Deep water','After turn twelve, the current takes one hull, then two, then three and so on. Bring a stronger weapon if you cannot finish the fight.'));
   page('yard','Shipyard','Build your deck',
     part('Your ship','The Skiff and Cutter are free. Break two chains for the Whaler and Storm Brig, four for the three flagships. Switch at a secure dock. Each hull remembers its deck, fittings and assigned techniques.')+

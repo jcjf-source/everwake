@@ -25,10 +25,10 @@ import { shipwright, dockHulls } from '../src/ui/shipwright.js';
 import { guardian, readiness } from '../src/systems/seaReadiness.js';
 import { causeOf, recoveryPlan } from '../src/ui/lastWatch.js';
 import { rivalFor, salvoAt } from '../src/bells/rivals.js';
-import { pursuit, threat } from '../src/bells/navigation.js';
 import { sequence, frameAt, sounds } from '../tools/browser/mockups/four-bells/playback.js';
 import { landing } from '../tools/browser/mockups/four-bells/courseGuide.js';
 import { firstPass } from '../src/bells/firstPass.js';
+import { orderHint } from '../tools/browser/mockups/four-bells/outcomes.js';
 import { plot, suggest } from '../src/bells/battle.js';
 
 const harbour=startAtHarbour('everwake'),snapshot=serializeGame(harbour);
@@ -330,23 +330,32 @@ test('Gull Rock teaches the actual first turn with either starter, without spend
     const {state,rig}=resume(g.ship);
     const p=plot(state,initial(),rig);
     const before=structuredClone(g.ship);
-    const turn=firstPass(g.ship,p);
-    assert.equal(turn.ship,'left');
-    assert.match(turn.line,/Mist flask/);
-    const t=suggest(p,aboard(turn.ship));
-    t.trial.focus=t.focus;
-    assert.ok(!t.trial.danger);
-    const shot=firstPass(g.ship,t.trial);
+    const defence=firstPass(g.ship,p);
+    assert.equal(defence.id,hullId?'reefRun':'haul');
+    assert.match(defence.line,/attack for 9/);
+    const block=suggest(p,defence).trial;
+    assert.ok(block.guard>=block.blast && !block.taken && !block.calls.includes('mist'));
+    const setup=firstPass(g.ship,block);
+    assert.equal(setup.id,hullId?'charge':'veilTurn');
+    const boosted=suggest(block,setup).trial;
+    const shot=firstPass(g.ship,boosted);
     assert.ok(state.deck.hand.includes(shot.card));
-    const next=suggest(t.trial,shot);
+    const next=suggest(boosted,shot);
     const hit=next.trial.events[next.index];
     assert.equal(hit.cmd.station,hullId?'guns':'bow');
-    assert.ok(hit.dealt>0);
-    assert.ok(shot.line.includes(hit.cmd.cost+' crew · '+hit.dealt+' damage'));
-    assert.match(firstPass(g.ship,next.trial).line,/Preview/);
+    assert.equal(hit.dealt,hullId?21:18);
+    assert.ok(shot.line.includes(hit.dealt+' damage'));
+    assert.match(firstPass(g.ship,next.trial).line,/Resolve turn/);
     assert.equal(firstPass(g.ship,{...p,focus:1}),null);
     assert.equal(firstPass(g.ship,{...p,reason:'No crew'}),null);
-    assert.equal(firstPass(g.ship,{...p,taken:2}),null);
+    assert.equal(firstPass(g.ship,{...block,taken:2}),null);
+    // A boost at IV can't benefit a shot placed at II after the wrap.
+    assert.ok(block.kit[firstPass(g.ship,{...block,focus:3}).id].power);
+    const late=suggest(block,aboard('right'),3).trial;
+    assert.match(orderHint(late),/Unused boost.*after Rally/);
+    assert.match(orderHint(boosted),/Next weapon hit/);
+    const damaged=plot({...state,faults:['guns','bow']},block.order,rig);
+    assert.equal(firstPass(g.ship,damaged),null);
     assert.equal(firstPass({...g.ship,quarry:'tide'},p),null);
     assert.equal(firstPass({...g.ship,season:1},p),null);
     assert.equal(firstPass(g.ship,{...p,state:{...state,round:2}}),null);
@@ -388,20 +397,21 @@ test('Breaking a phase cancels the counterattack in the rules, finish marker, so
   const end=frameAt(p,seq,seq.strike+.1);
   assert.ok(end.beat.salvo<0);
   assert.deepEqual(sounds(p,{elapsed:seq.salvo-.01},end.beat),[]);
-  const fatal=plot({...state,hp:1,round:14},initial(),rig);
+  const fatal=plot({...state,hp:1,round:14},put(initial(),0,aboard('left')),rig);
   assert.ok(fatal.drag && !fatal.hurt);
   assert.equal(fatal.next.hp,0);
   const run=sequence(fatal);
   assert.ok(frameAt(fatal,run,run.strike+.35).beat.founder>0);
 });
 
-test('Telegraphed rivals change their courses without reading the player’s orders',()=>{
+test('Legacy rivals keep their independent courses, while current scouts report the actual card intent',()=>{
   const g=enter();
   cast(g);
+  g.ship.battle.bells.tactics=2;
   const {state,rig}=resume(g.ship);
   const strip=new Set(),tracks=new Set();
   for(const kind of Object.keys(FOES)) {
-    const rival=rivalFor({kind,type:'guard'},0,false,kind,FOES[kind].hp);
+    const rival=rivalFor({kind,type:'guard'},0,false,kind,FOES[kind].hp,2);
     const moves=[];
     for(let round=1;round<=4;round++) {
       const turn={...state,round,rival,firepower:rival.power};
@@ -425,7 +435,7 @@ test('Telegraphed rivals change their courses without reading the player’s ord
     const boss=guardian(i);
     const scout=readiness(g.ship,boss);
     const turn={...state,rival:scout.rival,firepower:scout.rival.power};
-    const danger=threat(turn,pursuit(turn));
+    const danger=salvoAt(turn);
     assert.equal(danger.power,scout.power);
     assert.match(lookoutPage(g.ship,contactsBook(g.ship,boss),true,'deck'),new RegExp(danger.move.name));
   }
@@ -434,8 +444,9 @@ test('Telegraphed rivals change their courses without reading the player’s ord
 test('In-progress saves from before rival tactics still replay their exact original courses',()=>{
   const g=enter();
   cast(g);
-  assert.equal(g.ship.battle.bells.tactics,2);
+  assert.equal(g.ship.battle.bells.tactics,3);
   delete g.ship.battle.bells.tactics;
+  g.ship.battle.hp=g.ship.battle.maxHp=54;
   for(let i=0;i<2;i++) play(g);
   const old=resume(g.ship);
   assert.ok(old.history.every(p=>!p.incoming.move));

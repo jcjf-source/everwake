@@ -1,4 +1,4 @@
-import { STRIKES, TACTICS } from './tactics.js';
+import { cardStrike, STRIKES, TACTICS } from './tactics.js';
 
 // The lookout and the battle share these numbers. Neither scales to the
 // captain's purchases. Ships of the same kind share their turning pattern.
@@ -46,31 +46,63 @@ const patterns={
   leviathan:[rush,crush,circle,crush],
 };
 
+// Card fights alternate lighter and heavier hands. A move sets the
+// pressure before planning. Neither helm cards nor the camera change it.
+const attacks=new Map([
+  [stalk,{name:'Probe',power:9,advice:'Raise guard to protect the station. Use spare crew to set up your next hit.'}],
+  [rush,{name:'Rush',power:12,advice:'Block the hit or repair the station before its next order.'}],
+  [sweep,{name:'Sweep',power:8,advice:'A lighter attack leaves room for a second hit.'}],
+  [circle,{name:'Volley',power:11,advice:'Raise guard before the volley or spend a fitting to absorb it.'}],
+  [breakOff,{name:'Reload',power:5,advice:'A light attack. Use the opening to boost a heavy hit or repair.'}],
+  [crush,{name:'Crush',power:14,advice:'Stack guard or break the phase to stop the attack.'}],
+]);
+const tacticsByKind={
+  reef:'Keep a bow weapon ready for Bone bite.',
+  corsair:'Chain two hits to stop the volley.',
+  eel:'At 60 Wake or more the lightning hits harder.',
+  ghost:'Lower Wake to break the spell.',
+  kraken:'Play two cards that grant guard to stop the crush.',
+  raider:'Open with a bow weapon before the hooks land.',
+  queen:'Boost a hit to pierce her armour and break the crown.',
+  siren:'At 60 Wake or more the song hits harder.',
+  ironclad:'Stack boosts on one heavy shot to stop the blast.',
+  hydra:'Chain three weapon hits to stop the bite.',
+  admiral:'Alternate boosts and attacks to silence the flagship.',
+  leviathan:'Four phases. Each brings a new way to interrupt.',
+};
+
 export function rivalFor(m,rank,boss,name,base,tactics=TACTICS) {
   const kind=m.kind;
   const [turn,run,chase,force,attack,style]=styles[kind];
   const depth=Math.min(rank,6);
   const patrol=m.type==='hunt'||m.type==='pursuit';
   const stages=kind==='leviathan'?4:boss?2:1;
-  const hp=base+36+rank*14+depth*depth+(boss?34+rank*7:0)-(patrol?9:0);
+  const orders=tactics===TACTICS;
+  const hp=base+36+rank*14+depth*depth+(boss?34+rank*7:0)-(patrol?9:0)+
+    (orders?12+depth*4+(boss?12:0):0);
   // Later captains bring thicker plate. A stern hit or a second weapon
   // still gets through, and existing battles keep their original armour.
-  const plate=tactics===TACTICS?rank+(boss && rank>0?2:0):Math.floor(rank*.6);
+  const plate=tactics>=2?rank+(boss && rank>0?2:0):Math.floor(rank*.6);
   const armour=Math.min(7,plate+Number(boss)+Number(kind==='queen'));
   const power=force+Math.floor(rank*1.7)+4*Number(boss);
+  if(orders) return {name,kind,attack,style:tacticsByKind[kind],hp,stages,armour,
+    pattern:patterns[kind].map(m=>attacks.get(m)),strike:cardStrike(kind),echo:['eel','siren'].includes(kind),
+    power:force+rank*2+4*Number(boss),cardOrders:true};
   const bow=5+Math.round(rank*1.6)+force+3*Number(boss);
   return {name,kind,turn,run,attack,style,hp,power,bow,...(tactics?{pattern:patterns[kind]}:{}),reach:184+chase*32+depth*6,
-    ...(tactics===TACTICS?{strike:STRIKES[kind]}:{}),
+    ...(tactics===2?{strike:STRIKES[kind]}:{}),
     stages,armour,wide:['kraken','hydra','leviathan'].includes(kind),echo:['eel','siren'].includes(kind)};
 }
 // The scout sees the same salvo, station and width the next hand sees.
 export function salvoAt({round,rival,firepower=0,wake,primed},phase=0) {
   const i=(round-1+phase)%4;
   const move=rival?.pattern?.[i];
-  const extra=phase*2+(move?.power??0)+(rival?.echo && wake>=60?4:0);
+  const extra=phase*2+(rival?.echo && wake>=60?4:0);
   const strike=primed?rival?.strike:null;
-  return {i,move,power:[9,11,12,10][i]+firepower+extra+(strike?.extra??0),
-    station:strike?.station??['helm','bow','guns','helm'][i],
+  const power=firepower+extra+(strike?.extra??0);
+  const station=strike?.station??['helm','bow','guns','helm'][i];
+  if(rival?.cardOrders) return {i,move,power:power+move.power,station};
+  return {i,move,power:power+[9,11,12,10][i]+(move?.power??0),station,
     half:strike?.half??[16,21,23,18][i]+(rival?.wide?7:0)+(move?.width??0)};
 }
 export function phaseOf(s) {

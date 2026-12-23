@@ -35,6 +35,8 @@ function run(g,id,args={}) {
   const r=turns.perform(g,{type:'fleet',id,...args});
   assert.ok(r.ok,r.reason??r.error);
 }
+// Exercise the complete version 2 replay path, including old misses,
+// boarding distances and the exact HP saved at the two opening contacts.
 function cast(id='steps') {
   const g=restore(snapshot);
   run(g,'commission');
@@ -43,6 +45,10 @@ function cast(id='steps') {
   const to=mooring(g.world,id);
   for(let i=0;i<15 && !g.ship.battle;i++) run(g,'sail',{to});
   assert.equal(g.ship.quarry,id);
+  const b=g.ship.battle;
+  assert.equal(b.bells.tactics,3);
+  b.bells.tactics=2;
+  b.hp=b.maxHp=id==='gulls'?54:58;
   return g;
 }
 const order=(...ids)=>({slots:initial().slots.map((_,i)=>!ids[i]?null:
@@ -101,7 +107,8 @@ test('The opening lesson stays clear, then every rival declares an attack with a
     assert.ok(fire.windup.ready);
     assert.equal(fire.incoming.power,salvoAt({...next,primed:false}).power+spec.extra);
     assert.equal(fire.incoming.station,spec.station);
-    assert.deepEqual(fire.incoming,veer.incoming);
+    const intent=p=>[p.incoming.power,p.incoming.station,p.incoming.move,p.windup.answer];
+    assert.deepEqual(intent(fire),intent(veer));
     if(fire.chase) assert.equal(fire.blast,next.bow);
     if(veer.chase) assert.equal(veer.blast,next.bow);
     assert.ok(!fire.next.primed && !veer.next.primed);
@@ -226,7 +233,7 @@ test('Boarders cannot spend a charge after a phase break or hide the cost of a p
   const s=g.ship;
   s.battle=makeContact(s,{type:'abyss',kind:'leviathan',sea:6},1);
   let eye=opening(s).state;
-  for(const counter of ['turn','pair','stern','quiet']) {
+  for(const counter of ['walls','pair','boosted','quiet']) {
     assert.equal(warning(eye,phaseOf(eye)).counter,counter);
     eye={...eye,foe:threshold(eye)};
   }

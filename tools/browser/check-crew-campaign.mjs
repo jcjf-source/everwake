@@ -1,4 +1,4 @@
-// node tools/browser/check-crew-campaign.mjs [--flat] [--webgl1] [--shots] [--late] [--convoy] [--first-voyage] [--tactics] [--ships]
+// node tools/browser/check-crew-campaign.mjs [--flat] [--webgl1] [--shots] [--late] [--convoy] [--first-voyage] [--tactics] [--legacy-tactics] [--ships]
 // The browser performs each action. The simulation only chooses cards and
 // independently predicts what the normal campaign save should contain.
 import assert from 'node:assert/strict';
@@ -19,7 +19,8 @@ const shots=process.argv.includes('--shots');
 const late=process.argv.includes('--late');
 const s=await startSession();
 const ships=process.argv.includes('--ships');
-const {server,url}=await startReachPreview({combat:process.argv.includes('--tactics'),ships});
+const legacy=process.argv.includes('--legacy-tactics');
+const {server,url}=await startReachPreview({combat:legacy || process.argv.includes('--tactics'),ships});
 const {ev,send,frame}=s;
 const ship=()=>ev("JSON.parse(sessionStorage.getItem('everwake.save'))?.zones.drownedReach.ship");
 const wait=async expr=>assert.ok(await s.until(()=>ev(expr),35000),expr);
@@ -94,12 +95,12 @@ async function arrange(p) {
   }
   if(p.boarding) {
     await tap('#board');
-    await tap('[data-cross="'+p.boarding.index+'"]');
+    if(!p.state.cardOrders) await tap('[data-cross="'+p.boarding.index+'"]');
     await tap('[data-party="'+p.boarding.id+'"]');
   }
   if(order.keep) {await tap('#keep');await tap('[data-card="'+order.keep+'"]');}
   assert.equal(await ev(at('#commit')+'.disabled'),false);
-  assert.equal(await ev(at('#numbers')+'.textContent'),'Deal '+p.dealt+'Take '+p.taken);
+  assert.equal(await ev(at('#numbers')+'.textContent'),'Deal '+p.dealt+(p.state.cardOrders?'Guard '+p.guard:'')+'Take '+p.taken);
 }
 async function play() {
   const before=await ship();
@@ -146,7 +147,7 @@ async function yard() {
       return [grid.children.length,grid.scrollWidth<=grid.clientWidth+1,strike.textContent,
         document.querySelector('.lookout').textContent.includes('Chain volley')];
     })()`);
-    assert.deepEqual(forecast,[4,true,'Turn 2Guns21Sweep',true]);
+    assert.deepEqual(forecast,[4,true,'Turn 2Guns18Sweep',true]);
     if(i===2) await shot('lookout-touch');
   }
   await shot('lookout-corsair');
@@ -180,6 +181,17 @@ async function yard() {
   await ready('#library[open]');
   await tap('[data-weapon=cannon]');
   await tap('#ordersTab');
+  for(const style of ['attack','defence','buff','repair','any']) {
+    const text=await ev(`(()=>{
+      const f=${at('#school')};
+      f.value='${style}';
+      f.dispatchEvent(new Event('input',{bubbles:true}));
+      return [f.value,f.ownerDocument.querySelectorAll('[data-design]').length,f.ownerDocument.querySelector('#properties').innerText];
+    })()`);
+    assert.equal(text[0],style);
+    assert.ok(text[1]>0);
+    assert.doesNotMatch(text[2],/°|undefined|NaN|\d+ m\b/);
+  }
   await tap('[data-base="5"]');
   await tap('[data-design="star"]');
   await tap('#equipCard');
@@ -206,12 +218,12 @@ async function intercept() {
   const start=await ship();
   assert.equal(start.quarry,'gulls');
   assert.ok(start.miles>0);
-  assert.equal(await ev(at('#enemyMove')+'.textContent'),'Stalk');
+  assert.equal(await ev(at('#enemyMove')+'.textContent'),'Probe');
   assert.ok(await ev('!!'+at('[data-card=roundShot]')));
   assert.equal(await ev(at('#flat')+'.hidden'),!flat);
   await shot('intercept');
-  assert.match(await ev(at('#hint')+'.textContent'),/Mist flask/);
-  assert.match(await ev(at('#usage')+'.textContent'),/Mist flask → 0/);
+  assert.match(await ev(at('#hint')+'.textContent'),/block it/);
+  assert.match(await ev(at('#usage')+'.textContent'),/Mist flask \+6 guard/);
   await tap('#example');
   assert.ok(await ev(at('#announce')+'.textContent.length>0'));
   assert.deepEqual((await ship()).battle,start.battle);
@@ -352,13 +364,15 @@ async function firstVoyage() {
   assert.equal((await ship()).quarry,'gulls');
   const opening=await ship();
   await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:20,y:220});
-  await ready('[data-ship=left].suggested');
-  await shot('first-hand');
-  await tap('[data-ship=left]');
   await ready('#hand .suggested');
-  await shot('first-angle');
+  await shot('first-hand');
   await tap('#hand .suggested');
-  assert.match(await ev(at('#hint')+'.textContent'),/Preview/);
+  await ready('#hand .suggested');
+  await shot('first-guard');
+  await tap('#hand .suggested');
+  await ready('#hand .suggested');
+  await tap('#hand .suggested');
+  assert.match(await ev(at('#hint')+'.textContent'),/Resolve turn/);
   assert.deepEqual((await ship()).battle,opening.battle);
   await tap('#clear');
   const award=await win();
@@ -638,6 +652,163 @@ const sample=name=>load(readFileSync('shots/bells/'+name+'.json','utf8'));
 
 async function tactics() {
   const label=sel=>ev(at(sel)+'.textContent');
+  const totals=async (deal,guard,take)=>assert.equal(await label('#numbers'),
+    'Deal '+deal+'Guard '+guard+'Take '+take);
+  const read=()=>ev("sessionStorage.getItem('everwake.save')");
+  await ready('#loading[hidden]');
+  await s.settleDialog('#start-dialog');
+  const initial=await ship();
+  assert.equal(initial.quarry,'steps');
+  assert.equal(initial.battle.bells.tactics,3);
+  const arrival=await read();
+  assert.match(await label('#enemyOrder'),/Attack 12.*Helm/);
+  assert.match(await label('#windup'),/Chain volley.*Turn 2.*Stop with two hits/);
+  assert.match(await label('#board'),/Hit first/);
+  assert.match(await label('#usage'),/Mist flask \+9 guard/);
+  assert.match(await label('#hint'),/Attacks always hit/);
+  assert.doesNotMatch(await ev(doc+'.body.innerText'),/off bearing|out of range|\d+ m\b|°|Tack left|Tack right|stripes/i);
+  assert.ok(await ev(at('#trace')+'.getClientRects().length===0'));
+  await shot('orders');
+  await tap('#windup');
+  assert.match(await label('#page'),/hits with weapon cards in one turn/);
+  await tap('#done');
+  await tap('#board');
+  assert.equal(await ev(at('#parties')+'.querySelectorAll("button:disabled").length'),2);
+  await tap('#done');
+  // Inspect the same forecast by mouse, tap and drag. A preview cannot
+  // spend gear, a card or an order in the campaign.
+  const pointOn=await point('[data-card=wick]');
+  await s.mouse('mouseMoved',pointOn.x,pointOn.y,{button:'none',buttons:0});
+  await ready('#numbers.previewing');
+  await totals(6,12,0);
+  await tap('[data-card=wick]');
+  await ready('#mark:not([hidden])');
+  assert.match(await label('#windup'),/1 more hit/);
+  assert.match(await label('#board'),/Send crew/);
+  await tap('#clear');
+  await tap('[data-ship=left]');
+  await ready('#commit:not([disabled])');
+  assert.match(await label('#usage'),/Mist flask saved/);
+  await tap('[data-ship=right]');
+  await tap('[data-card=steelBolt]');
+  await totals(17,12,0);
+  await tap('[data-ship=iron]');
+  await totals(22,12,0);
+  assert.match(await label('#windup'),/broken/);
+  assert.deepEqual((await ship()).battle,initial.battle);
+  await shot('boosted');
+  await tap('#commit');
+  await ready('#game[data-phase=plot]');
+  const clean=await ship();
+  assert.equal(clean.battle.hp,48);
+  assert.deepEqual(clean.battle.bells.turns[0].slots,['left','right','steelBolt','iron']);
+  assert.ok(!resume(clean).state.primed && !resume(clean).state.used.mist);
+  assert.match(await label('#announce'),/Dealt 22 · Blocked 12 · Took 0/);
+
+  // Leave the volley charged. One bow hit carries boarding into the
+  // next hand. Compare a mark, an interrupt and both boarding parties.
+  await load(arrival);
+  await tap('[data-ship=left]');
+  await tap('[data-ship=iron]');
+  await tap('#commit');
+  await ready('#windup[data-tone=due]');
+  const saved=await read();
+  await load(saved);
+  assert.match(await label('#windup'),/Chain volley.*Now/);
+  assert.match(await label('#mark'),/Hooked/);
+  assert.match(await label('#enemyOrder'),/Attack 18.*Guns/);
+  await totals(0,9,9);
+  await tap('[data-card="guns:2"]');
+  assert.match(await label('#mark'),/Used/);
+  await totals(14,9,9);
+  await tap('[data-ship=iron]');
+  assert.match(await label('#windup'),/Strike stopped/);
+  await totals(19,0,0);
+  await tap('#clear');
+  await tap('[data-ship=left]');
+  await ready('#board[data-tone=open]');
+  await totals(0,18,0);
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'b',code:'KeyB'});
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'b',code:'KeyB'});
+  await ready('#dialog[open] #parties');
+  assert.equal(await ev(at('[data-cross]')),null);
+  assert.match(await label('[data-party=kegRaid]'),/Deal 18 · Take 0 · 18 Wake/);
+  await tap('[data-party=cutRig]');
+  assert.match(await label('#enemyOrder'),/stopped/);
+  await totals(4,9,0);
+  await tap('#board');
+  assert.ok(!await ev(at('#stations')+'.querySelector(".away")'));
+  await screen(2);
+  await tap('#board');
+  await shot('order-parties-touch');
+  await tap('[data-party=kegRaid]');
+  await ready('#stations [data-station=guns].away');
+  await totals(18,18,0);
+  for(const i of [2,3,4,0]) {
+    await screen(i);
+    const size=await ev(`(()=>{const d=${doc},w=d.defaultView;
+      const b=d.querySelector('#rack').getBoundingClientRect();
+      return [w.innerWidth,w.innerHeight,d.documentElement.scrollWidth,b.bottom]})()`);
+    assert.ok(size[2]<=size[0]+1 && size[3]<=size[1]+1,JSON.stringify(size));
+    await shot('orders-raid-'+i);
+  }
+  assert.deepEqual((await ship()).battle,JSON.parse(saved).zones.drownedReach.ship.battle);
+  await tap('#commit');
+  await ready('#board[hidden]');
+  const committed=await ship();
+  assert.deepEqual(committed.battle.bells.turns[1].slots,['left','kegRaid',null,null]);
+  assert.deepEqual([committed.hull,committed.battle.hp,committed.wake],[26,47,18]);
+  await tap('#replay');
+  await ready('#game[data-phase=movie]');
+  await s.wait(2420);
+  await shot('orders-raid-replay');
+  await tap('#skip');
+  await load(await read());
+  assert.deepEqual((await ship()).battle,committed.battle);
+  assert.ok(resume(await ship()).state.boarded);
+
+  // Use the Mist flask on the first turn. Let the entire charged
+  // attack play, then repair the guns and block the follow-up.
+  await load(arrival);
+  await drag('[data-ship=iron]','[data-index="3"]');
+  await tap('#commit');
+  await ready('#windup[data-tone=due]');
+  await totals(0,0,18);
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+  await frame();
+  await tap('#commit');
+  await ready('#game[data-phase=movie]');
+  await ready('#game[data-phase=plot]');
+  assert.equal((await ship()).hull,8);
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await load(await read());
+  await ready('#stations [data-station=guns].broken');
+  await tap('[data-ship=patch]');
+  await ready('#stations [data-station=guns].threat');
+  await tap('[data-card=brace]');
+  await ready('#stations [data-station=guns].fix');
+  await tap('[data-ship=right]');
+  await tap('[data-card=bullseye]');
+  await totals(23,13,0);
+  await shot('orders-recovery');
+  await tap('#commit');
+  await ready('#game[data-phase=plot]');
+  const recovered=resume(await ship()).state;
+  assert.deepEqual(recovered.faults,[]);
+  assert.deepEqual([recovered.hp,recovered.foe,recovered.mark],[8,42,'hooked']);
+  console.log('Attacks, guard, boosts, interrupts, marks, both parties, reload, replay and repair passed on desktop and touch.');
+}
+
+// Load the original, open turn from version 2 to retain end-to-end
+// coverage of its firing arcs, charge costs and saved crossing distances.
+async function legacyTactics() {
+  await ready('#loading[hidden]');
+  const old=JSON.parse(await ev("sessionStorage.getItem('everwake.save')"));
+  const b=old.zones.drownedReach.ship.battle;
+  b.bells.tactics=2;
+  b.hp=b.maxHp=58;
+  await load(JSON.stringify(old));
+  const label=sel=>ev(at(sel)+'.textContent');
   await ready('#loading[hidden]');
   await s.settleDialog('#start-dialog');
   assert.equal((await ship()).quarry,'steps');
@@ -876,6 +1047,7 @@ try {
   await screen(0);
   await reload();
   if(ships) await shipProgression();
+  else if(legacy) await legacyTactics();
   else if(process.argv.includes('--tactics')) await tactics();
   else if(late) await checkLate();
   else if(process.argv.includes('--first-voyage')) await firstVoyage();

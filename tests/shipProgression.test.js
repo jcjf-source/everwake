@@ -17,7 +17,7 @@ import { roleProgress } from '../src/bells/progression.js';
 import { makeContact, resume } from '../src/bells/encounter.js';
 import { requirement } from '../src/bells/rewards.js';
 import { comboTracker } from '../src/bells/combos.js';
-import { boardReach } from '../src/bells/boarding.js';
+import { boardReady } from '../src/bells/boarding.js';
 import { plot } from '../src/bells/battle.js';
 import { example } from '../src/bells/example.js';
 
@@ -191,9 +191,9 @@ test('same Skiff, same approach, different shot sequence, crew, guard, noise and
     assert.equal(p.reason,'');
     return p;
   };
-  const quiet=pass(0,'left','hushBolt','bullseye','iron');
-  const close=pass(1,'left','bullseye','boardingRun','iron');
-  const loud=pass(2,'left','bullseye','redFuse','iron');
+  const quiet=pass(0,'right','hushBolt','bullseye','iron');
+  const close=pass(1,'right','bullseye','boardingRun','iron');
+  const loud=pass(2,'right','bullseye','redFuse','iron');
   assert.deepEqual(quiet.state.enemy,loud.state.enemy);
   assert.deepEqual([quiet.used,close.used,loud.used],[1,2,3]);
   assert.ok(quiet.dealt>close.dealt && loud.next.wake>quiet.next.wake);
@@ -203,8 +203,9 @@ test('same Skiff, same approach, different shot sequence, crew, guard, noise and
   assert.equal(loud.kit.iron.cost,1);
   assert.equal(quiet.kit.guns.cost,2);
   assert.equal(loud.kit.guns.cost,1);
-  assert.equal(boardReach(close.state),140);
-  assert.equal(boardReach({...close.state,mark:'hooked'}),185);
+  assert.equal(boardReady(close.state),true);
+  assert.equal(boardReady(quiet.state),false);
+  assert.equal(boardReady({...quiet.state,mark:'hooked'}),true);
   const kit=commands(close.rig,{...close.state,rival:{strike:true,kind:'corsair'}});
   assert.deepEqual([kit.cutRig.cost,kit.kegRaid.cost],[0,1]);
   const tracker=comboTracker({...quiet.state,carry:{assist:1}});
@@ -235,27 +236,29 @@ test('role weapons check Wake, cover and timing on the bell they fire',()=>{
   const final=playRole('finalOrder',[null,null,null]);
   assert.equal(final.cmd.power,34);
   assert.deepEqual(final.carry,{assist:2});
-  assert.equal(playRole('squallWheel',['iron'],{approach:'storm'}).guard-
-    playRole('squallWheel',['iron']).guard,14);
+  const wheel=playRole('squallWheel',['iron'],{approach:'storm'});
+  assert.equal(wheel.cover,3);
+  assert.equal(wheel.guard-wheel.cover-playRole('squallWheel',['iron']).guard,14);
 });
 
-test('a turn, a connected bow shot, powder and a stern approach each reward different role weapons',()=>{
+test('guard, a bow shot, powder and a boost each reward different role weapons',()=>{
   assert.equal(playRole('leeGuns').cmd.power,8);
+  assert.equal(playRole('leeGuns',['right']).cmd.power,8);
   assert.equal(playRole('leeGuns',['left','iron']).cmd.power,19);
-  assert.equal(playRole('flensing',['iron']).cmd.power,11); // misses
+  assert.equal(playRole('flensing').cmd.power,11);
+  assert.equal(playRole('flensing',['iron']).cmd.power,25);
   assert.equal(playRole('flensing',['left','iron']).cmd.power,25);
-  const alongside={player:{x:0,z:0,h:0},enemy:{x:60,z:200,h:0}};
-  assert.equal(playRole('shootingStar',[null],alongside).cmd.power,12);
-  const star=playRole('shootingStar',['grape'],alongside);
+  assert.equal(playRole('shootingStar',[null]).cmd.power,12);
+  const star=playRole('shootingStar',['grape']);
   assert.equal(star.cmd.power,27);
   assert.ok(star.shot.hits);
-  const stern=playRole('ivoryLance',[],{player:alongside.player,enemy:{x:220,z:0,h:0}});
-  assert.ok(stern.shot.rake);
-  assert.equal(stern.dealt,stern.cmd.power+5+12);
-  assert.equal(playRole('coralKnife').paid,undefined);
+  const boosted=playRole('ivoryLance',['right']);
+  assert.ok(boosted.shot.rake);
+  assert.equal(boosted.dealt,boosted.cmd.power+4+12);
+  assert.deepEqual(playRole('coralKnife').paid,{guard:5});
   assert.deepEqual(playRole('coralKnife',['left','reefRun']).paid,{guard:5});
   assert.deepEqual(playRole('beak',['left']).paid,{guard:9,bonus:9});
-  assert.equal(playRole('redFuse',['left']).carry,undefined);
+  assert.deepEqual(playRole('redFuse',['left']).carry,{bonus:6});
   assert.deepEqual(playRole('redFuse').carry,{bonus:6});
 });
 
@@ -290,6 +293,6 @@ test('a post cannot change at sea and its forecast is identical after saving mid
   act(g,'bells.play',{round:s.battle.round,seed:s.battle.seed,slots:['left','hushBolt',null,null],keep:null});
   const replay=resume(reload(g).ship);
   assert.deepEqual(replay.state,prediction.next);
-  assert.equal(replay.history[0].used,1);
+  assert.equal(replay.history[0].used,2);
   assert.equal(replay.history[0].events[1].cmd.staffed,'bow');
 });

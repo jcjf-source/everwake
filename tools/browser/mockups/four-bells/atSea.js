@@ -1,16 +1,17 @@
 import { HULLS } from '../../../../src/data/hulls.js';
 import { SEAS } from '../../../../src/data/archipelago.js';
 import { PARTS, chargeLimit } from '../../../../src/data/shipyard.js';
-import { crossingAdvice, HULL_TRAITS } from '../../../../src/bells/crossing.js';
+import { crossingAdvice, hullTraits } from '../../../../src/bells/crossing.js';
+import { orderWork } from '../../../../src/bells/orderCards.js';
 import { MOUNTS, MODS, QUALITY, fittedDeck, shipBook, sockets } from '../../../../src/bells/armoury.js';
 import { equipment } from '../../../../src/bells/equipment.js';
 import { POSTS, roleFor } from '../../../../src/bells/roles.js';
-import { fittingText, TECHNIQUES } from '../../../../src/bells/shipFit.js';
+import { fittingText, techniqueText, upgradeText } from '../../../../src/bells/shipFit.js';
 import { phaseOf, threshold } from '../../../../src/bells/rivals.js';
 import { availableDeed, DEEDS, known } from '../../../../src/bells/rewards.js';
 import { RARITY } from '../../../../src/bells/patterns.js';
 import { firstPass } from '../../../../src/bells/firstPass.js';
-import { BELLS } from '../../../../src/bells/cards.js';
+import { BELLS, STATIONS } from '../../../../src/bells/cards.js';
 import { get } from './hud.js';
 import { art } from './art.js';
 import { face } from './hand.js';
@@ -24,14 +25,15 @@ function label(id,name,icon) {
   b.querySelector('span+span').textContent=name;
 }
 
-export function atSea(port,{open,close},queue,recall,history) {
+export function atSea(port,{open,close},queue,recall,history,cardOrders) {
   const trial=port.mode==='trial';
   const signals=battleSignals({open,close},queue,recall);
   const ship=port.read(),log=shipBook(ship);
   const fitted=fittedDeck(ship);
   const role=roleFor(ship.hullId,fitted.role);
   const post=POSTS[fitted.post];
-  const posted=role?`<p><b>${role.name}</b> · One sailor at ${post.name} saves 1 crew on each of your ${post.work}. Green costs include the discount.${post.reach?' Board from '+post.reach+' m farther away.':''}</p>`:'';
+  const boarding=post?.reach?cardOrders?' Board before firing.':' Board from '+post.reach+' m farther away.':'';
+  const posted=role?`<p><b>${role.name}</b> · One sailor at ${post.name} saves 1 crew on each of your ${cardOrders?orderWork(fitted.post):post.work}. Green costs include the discount.${boarding}</p>`:'';
   const mods=MODS.filter(m=>fitted.mods.includes(m.id));
   const tender=document.createElement('div');
   tender.id='tender';
@@ -54,6 +56,32 @@ export function atSea(port,{open,close},queue,recall,history) {
   }
   function back() { get('done').onclick=close; }
   const returnButton='<button id="done" class="primary">Back aboard</button>';
+  let opening;
+  function forecast(p,over=false) {
+    const calls=[...new Set([...p.events.flatMap(e=>e.salvage??[]),...p.calls])];
+    const name=id=>PARTS[id]?.name??mods.find(m=>m.id===id).name;
+    const guards=cardOrders?p.calls.filter(id=>['mist','ink','mirror','pennant','ward','ballast'].includes(id)):[];
+    if(opening?.state!==p.state) opening={state:p.state,guards};
+    const saved=opening.guards.find(id=>!guards.includes(id));
+    const first=calls[0];
+    usage.hidden=!first && !saved || over || !!p.reason;
+    if(guards.length) {
+      const source=guards.length===1?name(guards[0]):'Fittings';
+      usage.textContent=source+' +'+p.autoGuard+' guard';
+    } else if(saved) usage.textContent=name(saved)+' saved';
+    else if(first) {
+      const left=PARTS[first]?' → '+(chargeLimit(ship,first)-(p.next.used[first]??0)):'';
+      usage.textContent=name(first)+left+(calls.length>1?' · +'+(calls.length-1):'');
+    }
+    const gear=usage.hidden || !calls.length?'Ship and fittings':'Gear in this plan · '+calls.map(name).join(', ');
+    get('dock').title=gear;
+    get('dock').setAttribute('aria-label','Ship · '+gear);
+    tender.hidden=!p.state.tender;
+    if(p.state.tender) {
+      tender.textContent='Tender '+p.state.tender.hp+' → '+p.next.tender.hp;
+      tender.classList.toggle('danger',p.next.tender.hp<p.state.tender.hp);
+    }
+  }
   function status(p,over) {
     const rack=get('rack');
     rack.querySelector('.suggested')?.classList.remove('suggested');
@@ -61,7 +89,7 @@ export function atSea(port,{open,close},queue,recall,history) {
     if(guide) {
       const hint=get('hint');
       hint.textContent=hint.title=guide.line;
-      get('reader').textContent=guide.line+' Deal '+p.dealt+', take '+p.taken+', Wake '+p.next.wake;
+      get('reader').textContent=guide.line+(cardOrders?' '+get('enemyOrder').textContent+'. Guard '+p.guard+'.':'')+' Deal '+p.dealt+', take '+p.taken+', Wake '+p.next.wake;
       const key=guide.card?'card':'ship';
       if(guide[key]) rack.querySelector('[data-'+key+'="'+guide[key]+'"]')?.classList.add('suggested');
     }
@@ -80,22 +108,7 @@ export function atSea(port,{open,close},queue,recall,history) {
       const reader=get('reader');
       reader.textContent+=' Enemy move. '+move.name+'. '+move.advice;
     }
-    const calls=[...new Set([...p.events.flatMap(e=>e.salvage??[]),...p.calls])];
-    const name=id=>PARTS[id]?.name??mods.find(m=>m.id===id).name;
-    const first=calls[0];
-    usage.hidden=!first || over || !!p.reason;
-    if(first) {
-      const left=PARTS[first]?' → '+(chargeLimit(ship,first)-(p.next.used[first]??0)):'';
-      usage.textContent=name(first)+left+(calls.length>1?' · +'+(calls.length-1):'');
-    }
-    const gear=usage.hidden?'Ship and fittings':'Gear in this plan · '+calls.map(name).join(', ');
-    get('dock').title=gear;
-    get('dock').setAttribute('aria-label','Ship · '+gear);
-    tender.hidden=!p.state.tender;
-    if(p.state.tender) {
-      tender.textContent='Tender '+p.state.tender.hp+' → '+p.next.tender.hp;
-      tender.classList.toggle('danger',p.next.tender.hp<p.state.tender.hp);
-    }
+    forecast(p,over);
     if(trial && over) {
       get('claim').textContent='Back to yard';
       get('resultLine').textContent='Practice · '+get('resultLine').textContent;
@@ -125,12 +138,12 @@ export function atSea(port,{open,close},queue,recall,history) {
       return PARTS[id].name+' · '+before+' → '+(before-p.calls.filter(call=>call===id).length);
     });
     const skills=Object.keys(p.state.fit.skills);
-    open(HULLS[p.state.hullId].name,`<p>${HULL_TRAITS[p.state.hullId]}</p>${posted}
+    open(HULLS[p.state.hullId].name,`<p>${hullTraits(p.state)}</p>${posted}
       ${parts.map(item=>`<p><b>${item.name}</b> · ${item.cards.map(c=>c.name+(p.kit[c.id].tuned?' · Tuned':'')).join(' + ')}</p>`).join('')}
       <h3>Upgrades · ${mods.length}/${sockets(ship)}</h3>
       ${mods.map(m=>{
         const bells=p.events.filter(e=>e.salvage?.includes(m.id)).map(e=>BELLS[e.index]);
-        return `<p><b>${m.name}</b> · ${m.short??m.effect}${bells.length && !p.reason?' <b>Active · '+bells.join(', ')+'</b>':''}</p>`;
+        return `<p><b>${m.name}</b> · ${upgradeText(ship,m)}${bells.length && !p.reason?' <b>Active · '+bells.join(', ')+'</b>':''}</p>`;
       }).join('')||'<p>Fit an upgrade at a secure dock.</p>'}
       ${calls.length?`<h3>This plan will use</h3><p>${calls.join(' · ')}</p>`:''}
       <h3>Automatic fittings</h3>
@@ -138,7 +151,7 @@ export function atSea(port,{open,close},queue,recall,history) {
         const cap=chargeLimit(ship,id);
         return `<p><b>${PARTS[id].name}${cap?' · '+(cap-(p.state.used?.[id]??0))+'/'+cap:''}</b> · ${fittingText(ship,id)}</p>`;
       }).join('')||'<p>None installed.</p>'}
-      ${skills.length?'<h3>Station training</h3>'+skills.map(id=>'<p>'+TECHNIQUES[id]+'</p>').join(''):''}
+      ${skills.length?'<h3>Station training</h3>'+skills.map(id=>'<p>'+techniqueText(ship,id)+'</p>').join(''):''}
       <p>Change your orders and gear at a secure dock under <b>Captain’s deck</b>.</p>`,returnButton);
     back();
   }
@@ -146,23 +159,30 @@ export function atSea(port,{open,close},queue,recall,history) {
     const s=p.state,r=s.rival;
     const move=p.incoming.move;
     const goals=trial?[]:DEEDS.filter(d=>d.sea===s.sea && availableDeed(d,s) && !known(log,d.id));
-    open('Four Bells',`<p><b>The ship sails itself.</b> Play up to four cards to shape its course. Empty bells sail straight ahead. Hover or hold a card to see its effect.</p>
-      ${trial?'<p><b>Sea trial.</b> Return to the yard at any time. The voyage, your silver and your rewards stay untouched.</p>':''}
+    const rules=cardOrders?
+      `<p><b>Play up to four cards.</b> Your crew sail the ship. Your weapons always hit. Choose a card to queue it, tap a queued card to return it or drag to change the order.</p>
+      <p>Hover or hold a card to see the new totals. <b>Resolve turn</b> plays your orders from left to right, then the enemy attacks. Empty bells cost nothing.</p>
+      <h3>${r.name} · ${p.incoming.power} damage to ${STATIONS[p.incoming.station]}</h3>
+      <p>${r.style} Guard blocks damage this turn. If any gets through, the named station breaks. Play Patch to repair a station before using it again.</p>
+      <p>Play Rally before a weapon for a <b>boosted hit</b>. ${r.armour?'Armour absorbs up to '+r.armour+' damage on the first hit each turn. ':''}Boosted hits ignore armour. An “After guard” bonus needs a card that grants guard earlier in the same turn.</p>`:
+      `<p><b>The ship sails itself.</b> Play up to four cards to shape its course. Empty bells sail straight ahead. Hover or hold a card to see its effect.</p>
       <h3>${r.name} · ${r.attack}</h3><p>${r.style} Your opponent is aiming at the stripes. Only your finish after IV matters.
       Outside the stripes, expect ${s.bow} damage within ${s.reach} m. Guard absorbs damage. If a striped attack gets through, the targeted station breaks.</p>
       ${move?`<p><b>${move.name}.</b> ${move.advice} The red course is set before you play any cards.</p>`:''}
+      ${r.armour?`<p>Armour blocks up to ${r.armour} on the first hit each turn. A shot from behind bypasses it.</p>`:''}`;
+    open('Four Bells',`${rules}
+      ${trial?'<p><b>Sea trial.</b> Return to the yard at any time. The voyage, your silver and your rewards stay untouched.</p>':''}
       ${tacticsGuide(p)}
-      ${r.armour?`<p>Armour blocks up to ${r.armour} on the first hit each turn. A shot from behind bypasses it.</p>`:''}
       ${r.stages>1?`<p><b>Phase ${phaseOf(s)+1}/${r.stages}.</b> ${threshold(s)?'At '+threshold(s)+' hull the enemy breaks off. Both sides stop firing until the next hand.':'Sink this foe to win.'} Each phase adds 2 attack.</p>`:''}
       ${s.tender?`<p>Keep one crew free or gain 3 guard to protect your tender. Otherwise it loses ${s.tender.harm} hull each turn the foe can attack.</p>`:''}
-      <h3>${SEAS[s.sea].name}</h3><p>${crossingAdvice(s.sea,s.approach)}</p>
+      <h3>${SEAS[s.sea].name}</h3><p>${crossingAdvice(s.sea,s.approach,cardOrders)}</p>
       ${goals.map(d=>`<p><b>Learn ${p.kit[d.id].name}</b> · ${d.goal} Win the fight.</p>`).join('')}
-      <h3>Plotting a turn</h3>
-      <p>Follow the gold line. Tap a card to play it or drag it to a bell. Weapons prefer a bell where they can hit. Tap a played card to return it. Use Preview to check the course for free. Sail four bells commits the whole turn.</p>
+      <h3>Crew and cards</h3>
+      ${cardOrders?'':'<p>Follow the gold line. Tap a card to play it or drag it to a bell. Weapons prefer a bell where they can hit. Tap a played card to return it. Use Preview to check the course for free. Sail four bells commits the whole turn.</p>'}
       ${posted}<p>You have ${p.hands.length} free crew. Each card costs the number shown. An assist saves one crew on the next paid card. Ship cards return each turn. Your hand changes. Keep one card or trade one for a fresh draw. You can do both on different cards.</p>
       <h3>Repairs and Wake</h3>
       <p>Patch a disabled station before using it. Repairs fix the helm, guns and bow in that order. Powder adds Wake. At 100 you lose 9 hull and Wake drops to 28. After turn 12 the deep takes an extra 1 hull, then 2, then 3 and so on.</p>
-      <p>Q and E turn. H fires a harpoon. R patches damage. 1–5 play cards. T trades, K keeps. P previews the route, V changes camera. Space pauses and Esc skips playback.</p>`,returnButton);
+      <p>${cardOrders?'Q guards. E boosts.':'Q and E turn. P previews the route.'} H fires a harpoon. R patches damage. 1–5 play cards. T trades, K keeps. V changes camera. Space pauses and Esc skips playback.</p>`,returnButton);
     back();
   }
   function prize(p) {
@@ -201,19 +221,20 @@ export function atSea(port,{open,close},queue,recall,history) {
     get('silver').onclick=()=>take('silver');
   }
   function hint(order,p) {
-    if(p.next.outcome==='won' && !p.reason) return 'Your orders will sink the enemy. Sail four bells to finish.';
+    if(p.next.outcome==='won' && !p.reason) return 'Your orders will sink the enemy. '+(cardOrders?'Resolve the turn':'Sail four bells')+' to finish.';
     const i=order.slots.findIndex((item,n)=>item && !p.order.slots[n]);
     if(i===-1) {
       if(p.reason) return p.reason;
-      if(p.next.outcome==='lost') return 'You will sink. Clear your orders and try a different course.';
+      if(p.next.outcome==='lost') return 'You will sink. Clear your orders and try a different combination.';
+      if(cardOrders) return 'Deal '+p.dealt+' · Guard '+p.guard+' · Take '+p.taken+'. Resolve the turn when ready.';
       const miss=p.shots.find(e=>!e.shot.hits);
       if(miss) return miss.cmd.name+' will miss at '+BELLS[miss.index]+'. Try moving it, or take it back.';
       if(p.dealt) return 'This pass deals '+p.dealt+' and costs '+p.taken+' hull. Sail when ready.';
       return 'Sail forward to close the gap'+(p.state.deck.traded?'.':', or trade for a different card.');
     }
     const c=p.kit[order.slots[i].id];
-    if(c.board) return 'Try Board → '+BELLS[i]+' → '+c.name+' · '+c.effect;
+    if(c.board) return 'Try Board → '+(cardOrders?'':BELLS[i]+' → ')+c.name+' · '+c.effect;
     return 'Try '+c.name+' at '+BELLS[i]+' · '+c.effect;
   }
-  return {status,guide,pause,gear,prize,hint};
+  return {status,forecast,guide,pause,gear,prize,hint};
 }

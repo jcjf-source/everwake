@@ -6,7 +6,7 @@ import { hasRaft, bellRings } from '../systems/regionalCombat.js';
 // Scout and the chart can discuss the approach without disclosing enemy RNG.
 export function arrivalAdvice(sea,{quiet,storm,wake},orders=false) {
   switch (sea) {
-    case COAST: return (orders?'Turn left first +':'Port first +')+reefCover(quiet && !(orders && storm))+' guard';
+    case COAST: return (orders?'First guard card +':'Port first +')+reefCover(quiet && !(orders && storm))+' guard';
     case DRIFTWOOD: return quiet && !(orders && storm)?'First raft bypassed':'First hit −4';
     case GLASS: return orders?'Bow hit before powder':'Harpoon before powder';
     case CINDER: return storm?'Rain cools guns':'Broadside floods guns';
@@ -23,7 +23,7 @@ export function seaBrief(sea,arrival=null,s=null) {
   const forecast=arrival?.sea===sea?'<strong>Arrival · '+arrival.wake+' Wake · '+arrivalAdvice(sea,arrival,!!s?.bells)+'</strong>':'';
   return `<div class="water-brief" style="--water:${SEAS[sea].colour}">
     <div><b>${rule.name}</b><span>${SEAS[sea].name}</span></div>
-    <p>${s?.bells?crossingAdvice(sea,course.storm?'storm':course.quiet?'quiet':'full'):rule.tactic+' '+rule.approach}</p>${forecast}</div>`;
+    <p>${s?.bells?crossingAdvice(sea,course.storm?'storm':course.quiet?'quiet':'full',true):rule.tactic+' '+rule.approach}</p>${forecast}</div>`;
 }
 
 export function regionalSignal(s,{growth,toll}) {

@@ -43,7 +43,7 @@ function receipt(s,m) {
   const {choice,prize}=s.signals[m.id];
   const effect=benefit(s,m);
   const card=prize && prize!=='silver' && commands(rigOf(fittedDeck(s)),{
-    hullId:s.hullId,fit:shipFit(s),sea:m.sea,
+    cardOrders:true,hullId:s.hullId,fit:shipFit(s),sea:m.sea,
   })[prize];
   return `<p>${m.ends[choice]}</p>${effect?'<b>'+effect+'</b>':''}
     ${prize?`<div class="signal-prize">
