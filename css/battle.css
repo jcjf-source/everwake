@@ -976,13 +976,19 @@ img.battle-basic__icon.icon-art--img {
 .battle-hand .battle-card__line[data-tone="damage"] b { color: var(--ew-damage); font-weight: 700; }
 .battle-hand .battle-card__line[data-tone="block"] b { color: var(--ew-block); font-weight: 700; }
 
-/* Keep the words inside the strip each card exposes at rest. */
-.battle-hand[data-tight] .battle-card { --exposed: var(--hand-step); }
-.battle-hand[data-tight] .battle-card:last-child { --exposed: var(--card-w); }
+/* The words sit at the middle of the card, across and down, and grow every way from there; in the fan the
+   next card may cover some of them. Only a crowded hand, whose strips would hide a name whole, holds them to
+   the strip left open. A card that runs off the bottom of the screen is centred on the part above it. */
+.battle-hand[data-tight] .battle-card {
+  --exposed: var(--card-w);
+  --covered: calc(var(--card-w) - var(--exposed));
+  --sunk: max(0px, var(--card-w) * 1.4 - var(--hand-h));
+}
+.battle-hand[data-tight]:is([data-crowded], [data-narrow]) .battle-card:not(:last-child) { --exposed: var(--hand-step); }
 .battle-hand[data-tight] .battle-card:not(.is-up, .is-held) .battle-card__name {
-  padding-inline: 0.16em max(0.16em, var(--card-w) * 0.96 - var(--exposed));
+  padding-inline: 0 var(--covered);
   font-size: max(13px, calc(var(--card-w) * 0.12));
-  display: block; place-items: normal; text-align: left; white-space: normal; overflow-wrap: normal;
+  display: block; place-items: normal; text-align: center; white-space: normal; overflow-wrap: normal;
 }
 .battle-hand[data-tight] .battle-card:not(.is-up, .is-held) .battle-card__energy {
   container: card-price / inline-size;
@@ -996,9 +1002,9 @@ img.battle-basic__icon.icon-art--img {
   line-clamp: 2; overflow: hidden; text-overflow: ellipsis;
 }
 .battle-hand[data-tight] .battle-card:not(.is-up, .is-held) .battle-card__about {
-  padding: calc(var(--card-w) * 0.04) 0.48em 0;
-  flex-flow: column nowrap; align-items: flex-start; justify-content: flex-start;
-  text-align: left; overflow: hidden;
+  padding: calc(var(--card-w) * 0.03) calc(var(--covered) + 6px) calc(var(--card-w) * 0.03 + var(--sunk)) 6px;
+  flex-flow: column nowrap; align-items: center; justify-content: safe center;
+  text-align: center; overflow: hidden;
 }
 .battle-hand[data-tight] .battle-card:not(.is-up, .is-held) .battle-card__about > * {
   max-width: calc(var(--exposed) - 12px); flex-shrink: 0;
@@ -1009,26 +1015,28 @@ img.battle-basic__icon.icon-art--img {
 }
 .battle-hand[data-tight] .battle-card:not(.is-up, .is-held) .battle-card__line { font-size: clamp(12.5px, calc(var(--card-w) * 0.108), 18px); }
 
+/* With the panel in full view the words are held at its middle and grow every way, to the panel's edges, before any are cut. */
+.battle-hand[data-tight]:not([data-tucked], [data-crowded]) .battle-card:not(.is-up, .is-held) .battle-card__line { white-space: normal; line-height: 1.12; }
+.battle-hand[data-tight]:not([data-tucked], [data-crowded]) .battle-card:not(.is-up, .is-held) :is(.battle-card__rest, .battle-card__words) { -webkit-line-clamp: 5; line-clamp: 5; }
 /* On short screens reserve space for two effects above the bottom edge. */
 .battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) {
   grid-template-rows: minmax(0, 1fr) auto calc(100% - var(--hand-h) + var(--card-w) * 0.42);
 }
-.battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) .battle-card__about { justify-content: flex-start; }
 .battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) .battle-card__line { font-size: 12px; }
 
 /* Extra draws narrow the strip available to each title and effect. */
 .battle-hand[data-crowded] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__name {
   font-size: clamp(11px, var(--hand-step) * 0.26, 15px);
-  padding-left: 1px; letter-spacing: 0;
+  letter-spacing: 0;
 }
 .battle-hand[data-crowded] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__energy {
-  max-width: none; margin-inline: -1px -2px;
+  max-width: none; margin-inline: -2px;
   font-size: 10px; letter-spacing: -0.03em;
 }
 .battle-hand[data-crowded] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__title {
   display: block; white-space: nowrap;
 }
-.battle-hand[data-crowded] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__about { padding-inline: 3px; }
+.battle-hand[data-crowded] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__about { padding-inline: 2px calc(var(--covered) + 2px); }
 .battle-hand[data-crowded] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__about > * {
   max-width: calc(var(--exposed) - 5px);
   font-size: clamp(10px, var(--hand-step) * 0.23, 13px);
@@ -1040,8 +1048,8 @@ img.battle-basic__icon.icon-art--img {
    Touch or hover to see the whole card, just as in the rest of the hand. */
 .battle-hand[data-narrow] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__art { grid-area: 1 / 1 / -1; }
 .battle-hand[data-narrow] .battle-card:not(.is-up, .is-held, :last-child) .battle-card__name {
-  position: absolute; grid-area: auto; margin: 0;
-  inset: auto auto max(5%, 100% - var(--hand-h) + var(--card-w) * 0.23) 2px;
+  position: absolute; grid-area: auto; margin: auto;
+  inset: 0 var(--covered) var(--sunk) 0; width: fit-content; height: fit-content;
   writing-mode: vertical-rl; transform: rotate(180deg);
   max-height: min(75%, var(--hand-h) - var(--card-w) * 0.32);
   padding: 0.3em 1px; font-size: clamp(10px, var(--hand-step) * 0.48, 13px);

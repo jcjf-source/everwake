@@ -11,6 +11,7 @@ This file records notable project changes, newest first. There are no releases y
 - An enemy's intent stands on a cut stone plaque set in iron.
 - Buttons keep their words clear of the clasps, the lantern no longer covers "Health", and the sanctuary's dock shows its signs again.
 - On a phone on its side the last answer to a scene can be reached, and on a very short phone the health bars stay in view.
+- A card's name and effects sit at the middle of the card, across and down, and grow outwards from there.
 - The Drowned Reach's own screens are unchanged.
 
 ### Crafting shows the cards

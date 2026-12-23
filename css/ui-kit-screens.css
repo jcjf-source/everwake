@@ -589,7 +589,8 @@
 #battle-dialog .battle-tag .battle-bar__incoming-skull { width: 12px; height: 12px; }
 .battle-hand[data-tight] .battle-card__title { padding-bottom: 0.16em; margin-bottom: -0.16em; }
 /* (A card showing only its spine shows its name; its "i" comes back as it is raised.) */
-.battle-hand[data-narrow] .battle-card:not(.is-up, .is-held, :last-child) > .card-info { display: none; }
+.battle-hand[data-narrow] .battle-card:not(.is-up, .is-held, :last-child) > .card-info,
+.battle-hand[data-tucked] .battle-card:not(.is-up, .is-held) > .card-info { display: none; }
 #battle-dialog .battle-weapon .battle-act[data-disabled]:hover { transform: none; box-shadow: none; }
 #sanctuary-dialog[data-cairn] .arrival .arrival__actions { padding-top: 0.5rem; }
 
@@ -658,3 +659,6 @@
 }
 /* An enemy's card on the map is kept small (at most 110px tall: tools/browser/check-world.mjs). */
 #place-card[data-poi="enemy"] { border-width: 6px; border-image-width: 6px; }
+/* "Keep every card" reads from the middle of its plaque, as the plain answers do. */
+#event-dialog .event-option.event-option--keep { justify-content: center; }
+#event-dialog .event-option.event-option--keep .event-option__body { flex: 0 1 auto; }
