@@ -415,7 +415,7 @@ export function movieState(p,seq,frame,replay,paused) {
   const rival=p.state.rival?.name??RIVALS[p.state.sea]?.name??'Corsair';
   if(e?.combo && (!e.shot || b.landed)) msg+=' · '+e.combo;
   if(e?.flood && b.landed) msg+=' · Guns flooded';
-  if(!p.sunk && b.salvo>=0) msg=p.windup?.ready?p.windup.name:p.chase?'Bow gun fires':rival+' fires';
+  if(!p.sunk && b.salvo>=0) msg=p.chase?'Bow gun fires':p.windup?.ready?p.windup.name:rival+' fires';
   if(b.struck) msg=p.transition?'Next phase · attack cancelled':p.sunk?rival+' sunk':p.stopped?'Enemy attack stopped':p.hurt?'Hit · −'+p.hurt+' hull':p.blast?'Volley blocked':'Clear of the salvo';
   if(b.struck && p.next.primed) msg+=' · '+p.windup.name+' next turn';
   if(b.struck && p.interrupted && !p.stopped) msg+=' · Wind-up broken';

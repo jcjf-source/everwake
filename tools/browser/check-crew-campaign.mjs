@@ -427,6 +427,9 @@ async function tactics() {
   assert.equal((await ship()).quarry,'steps');
   assert.equal((await ship()).battle.kind,'corsair');
   assert.match(await label('#windup'),/Chain volley.*Turn 2/);
+  assert.match(await label('#windup'),/Stop with two hits/);
+  assert.match(await label('#board'),/168 \/ 110 m/);
+  const arrival=await ev("sessionStorage.getItem('everwake.save')");
   await shot('warning');
   await tap('#windup');
   assert.match(await label('#page'),/Both weapon hits/);
@@ -434,6 +437,7 @@ async function tactics() {
   await tap('[data-ship=left]');
   await tap('[data-ship=iron]');
   await ready('#mark:not([hidden])');
+  assert.match(await label('#windup'),/1 more hit/);
   await tap('[data-card=wick]');
   assert.match(await label('#windup'),/broken/);
   await tap('#clear');
@@ -451,18 +455,26 @@ async function tactics() {
   await tap('#done');
   await tap('[data-card="guns:2"]');
   assert.match(await label('#mark'),/Used/);
-  assert.match(await label('#numbers'),/19/);
+  assert.equal(await label('#numbers'),'Deal 19Take 0');
+  await tap('#clear');
+  await tap('[data-ship=right]');
+  assert.match(await label('#windup'),/Evaded.*Clear/);
   await tap('#clear');
   await tap('[data-ship=left]');
   await ready('#board[data-tone=open]');
+  assert.match(await label('#windup'),/Evaded.*Bow 6/);
+  assert.match(await label('#board'),/126 \/ 155 m/);
   await shot('opening');
-  await tap('#board');
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'b',code:'KeyB'});
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'b',code:'KeyB'});
+  await ready('#dialog[open] #parties');
   await shot('parties');
   await tap('[data-cross="1"]');
   assert.match(await label('#crossingNote'),/131 m/);
+  assert.match(await label('[data-party=kegRaid]'),/Deal 18 · Take 6 · 18 Wake/);
   await tap('[data-party=cutRig]');
   assert.match(await label('#enemyOrder'),/stopped/);
-  assert.match(await label('#numbers'),/4/);
+  assert.equal(await label('#numbers'),'Deal 4Take 0');
   await tap('#board');
   assert.ok(!await ev(at('#stations')+'.querySelector(".away")'));
   await screen(2);
@@ -472,7 +484,7 @@ async function tactics() {
   await tap('[data-cross="1"]');
   await tap('[data-party=kegRaid]');
   await ready('#stations [data-station=guns].away');
-  assert.match(await label('#numbers'),/18/);
+  assert.equal(await label('#numbers'),'Deal 18Take 6');
   for(const i of [2,3,4,0]) {
     await screen(i);
     const size=await ev(`(()=>{const d=${doc},w=d.defaultView;
@@ -481,12 +493,18 @@ async function tactics() {
     assert.ok(size[2]<=size[0]+1 && size[3]<=size[1]+1,JSON.stringify(size));
     await shot('raid-'+i);
   }
+  await tap('#trace');
+  await tap('[data-beat="1"]');
+  await ready('[data-beat="1"][aria-pressed=true]');
+  assert.match(await label('#routeLine'),/Powder raid · 131 m · 18 damage/);
+  await tap('#trace');
   assert.deepEqual((await ship()).battle,JSON.parse(saved).zones.drownedReach.ship.battle);
   await tap('#commit');
   await ready('#board[hidden]');
   const committed=await ship();
   assert.deepEqual(committed.battle.bells.turns[1].slots,['left','kegRaid',null,null]);
   assert.equal(committed.wake,18);
+  assert.equal(committed.hull,20);
   assert.equal(committed.battle.hp,33);
   await tap('#replay');
   await ready('#game[data-phase=movie]');
@@ -497,7 +515,39 @@ async function tactics() {
   assert.deepEqual((await ship()).battle,committed.battle);
   assert.ok(resume(await ship()).state.boarded);
   assert.ok(await ev(at('#board')+'.hidden || '+at('#signals')+'.hidden'));
-  console.log('Two-hit interrupt, reload under threat, Hooked, both parties, desktop and touch, replay and one saved raid passed.');
+  // A late tack spends the Mist flask. Run a real-time strike through
+  // the end of playback, then reload the flooded guns and patch them.
+  await load(arrival);
+  await drag('[data-ship=left]','[data-index="3"]');
+  await tap('#commit');
+  await ready('#windup[data-tone=due]');
+  assert.equal(await label('#numbers'),'Deal 0Take 21');
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+  await frame();
+  await tap('#commit');
+  await ready('#game[data-phase=movie]');
+  await ready('#game[data-phase=plot]');
+  assert.equal((await ship()).hull,5);
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await load(await ev("sessionStorage.getItem('everwake.save')"));
+  await ready('#stations [data-station=guns].broken');
+  await tap('[data-ship=patch]');
+  assert.ok(await ev('!!'+at('#stations [data-station=guns].threat')),'straight ahead risks a second hit');
+  await tap('#clear');
+  await tap('[data-card=port]');
+  await tap('[data-ship=patch]');
+  await ready('#stations [data-station=guns].fix');
+  await tap('[data-card=guns]');
+  assert.equal(await label('#numbers'),'Deal 12Take 0');
+  await shot('recovery');
+  await tap('#commit');
+  await ready('#game[data-phase=plot]');
+  const recovered=resume(await ship()).state;
+  assert.deepEqual(recovered.faults,[]);
+  assert.equal(recovered.hp,5);
+  assert.equal(recovered.foe,46);
+  assert.equal(recovered.mark,'exposed');
+  console.log('Interrupt, evasions, Hooked, both parties, preview, replay, real-time strike, reload and repair passed on desktop and touch.');
 }
 // Use saves made by the full campaign simulation (--bells --samples).
 async function checkLate() {

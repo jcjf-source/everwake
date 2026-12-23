@@ -2,6 +2,7 @@ import * as T from '../../../../src/vendor/three.module.min.js';
 import { SEA } from '../../../../src/render/reachSky.js';
 import { bearing, clamp, step } from './courses.js';
 import { shotPath } from './pass.js';
+import { charged, strikeFront } from './charged.js';
 import { longboat } from './longboat.js';
 
 const UP=new T.Vector3(0,1,0);
@@ -76,11 +77,24 @@ export function battery(scene,glow,swell) {
     }
   }
   function volley(p,enemy,age,time) {
-    const {origin:from,target:to,hit,guarded,iron,travel}=shotPath(p,enemy);
+    const path=shotPath(p,enemy);
+    const {origin:from,target:to,hit,guarded,iron,travel}=path;
     const h=bearing(from,to);
     const at=step(from,h,iron?22:9);
     const y=(pos,above)=>SEA+above+swell.height(pos.x,pos.z,time);
     const source=y(at,7),dest=y(to,hit?8:0);
+    const strike=enemy && charged(p);
+    if(strike) {
+      if(age<travel) strikeFront(strike,path,age/travel,(head,tail,tint,r)=>{
+        a.set(head.x,y(head,head.rise),head.z);
+        b.set(tail.x,y(tail,tail.rise),tail.z);
+        shaft(a,b,r<1?tint:0xfff9dc,r);
+        if(r>=1) plume(a,tint,22+r*6,.95);
+      });
+      end.set(to.x,dest,to.z);
+      burst(end,age-travel,hit,guarded,false);
+      return;
+    }
     const colour=iron?0x52fff9:enemy?0xff4921:0xff991d;
     const trajectory=(point,t)=>{
       point.lerpVectors(origin,end,t);

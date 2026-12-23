@@ -9,7 +9,7 @@ const counters={
   quickBow:{label:'Bow hit by II',test:p=>p.shots.some(e=>e.dealt && e.index<2 && e.cmd.station==='bow')},
   stern:{label:'Hit the stern',test:p=>p.shots.some(e=>e.shot.rake)},
   turn:{label:'Turn twice',test:p=>p.events.filter(e=>e.bend).length>=2},
-  quiet:{label:'≤30 Wake · No breach',test:p=>p.wake<=30 && !p.breaches},
+  quiet:{label:'Finish at 30 Wake or less without a breach',test:p=>p.wake<=30 && !p.breaches},
 };
 
 // Half-angle in degrees and depth either side of the projected finish in metres.

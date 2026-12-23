@@ -10,6 +10,14 @@ const get=id=>document.getElementById(id);
 const done='<button id="done" class="primary">Back aboard</button>';
 const gap=e=>Math.ceil(distance(e.at,e.target));
 
+function counterPrompt(p) {
+  const {counter,answer}=p.windup;
+  if(counter==='pair') return !p.reason && p.shots.some(e=>e.dealt)?'1 more hit to stop':'Stop with two hits';
+  if(counter==='turn') return !p.reason && p.events.some(e=>e.bend)?'1 more turn to stop':'Turn twice to stop';
+  if(counter==='quiet') return '≤30 Wake · No breach';
+  return answer+' to stop';
+}
+
 function signal(p) {
   const w=p.windup;
   if(!w) return null;
@@ -18,14 +26,14 @@ function signal(p) {
   if(p.sunk || p.transition) return [title,'Attack cancelled','safe'];
   if(p.interrupted) return [title,w.ready?'Strike stopped':'Wind-up broken','safe'];
   if(w.ready && !p.danger) return [title,p.chase?'Evaded · Bow '+p.blast:'Evaded · Clear',p.chase?'warn':'safe'];
-  return [title,w.answer,w.ready?'due':'warn'];
+  return [title,counterPrompt(p),w.ready?'due':'warn'];
 }
 
 function signalNotes(p) {
   const w=p.windup;
   if(!w) return '';
   const when=w.ready?'after IV this turn':'on turn '+(p.state.round+1);
-  const answer=w.counter==='quiet'?'Finish a pass at 30 Wake or below without a breach':w.answer;
+  const answer=w.answer;
   return `<h3>${w.name} · ${STATIONS[w.station]}</h3>
     <p>${p.state.rival.name} aims for your ${STATIONS[w.station].toLowerCase()} ${when}.
     ${w.ready?'The stripes show the full '+p.incoming.power+' damage.':'The strike adds '+w.extra+' to the next striped attack. The ordinary shot still fires this turn.'}</p>
@@ -35,21 +43,21 @@ function signalNotes(p) {
 
 function markLine(p) {
   const active=MARKS[p.state.mark],next=!p.reason && MARKS[p.next.mark];
-  const used=p.events.find(e=>e.follow);
-  if(used) return [active.name+' +5','Used at '+BELLS[used.index],'safe'];
-  if(active) return [active.name,active.station==='bow'?'Bow +5 now':'Guns +5 now','safe'];
-  if(next) return [next.name,next.station==='bow'?'Bow +5 next':'Guns +5 next',''];
+  const used=!p.reason && p.events.find(e=>e.follow);
+  if(used) return [active.name+' +'+active.bonus,'Used at '+BELLS[used.index],'safe'];
+  if(active) return [active.name,STATIONS[active.station]+' +'+active.bonus+' now','safe'];
+  if(next) return [next.name,STATIONS[next.station]+' +'+next.bonus+' next',''];
   return null;
 }
 
 function markNotes(p) {
   const active=MARKS[p.state.mark],next=MARKS[p.next.mark];
   const paid=p.events.find(e=>e.follow);
-  const text=mark=>mark.name+' · '+mark.effect+(mark.station==='guns' && shipTarget(p.state.rival.kind)?' and board within 155 m':'');
+  const text=(mark,state)=>mark.name+' · '+mark.effect+(mark.station==='guns' && canBoard(state)?' and board within '+boardReach(state)+' m':'');
   return `<h3>Set up the next hand</h3>
-    <p>The last weapon to hit leaves a mark for one turn. A bow hit leaves the enemy <b>Hooked</b>. A gun hit leaves them <b>Exposed</b>. A miss leaves an existing mark available. A phase break clears it.</p>
-    <p><b>This turn</b> · ${active?text(active):'No mark'}${paid && !p.reason?' · Used at '+BELLS[paid.index]:''}</p>
-    <p><b>Next turn</b> · ${p.reason?'Revise your orders':next?text(next):'No mark'}</p>`;
+    <p>The last weapon to hit leaves a mark for one turn. A bow hit leaves the enemy <b>Hooked</b> for +5 on your first gun hit. A gun hit leaves them <b>Exposed</b> for +5 and −8 Wake on your first bow hit. A miss saves the bonus for a later bell. A phase break clears it.</p>
+    <p><b>This turn</b> · ${active?text(active,p.state):'No mark'}${paid && !p.reason?' · Used at '+BELLS[paid.index]:''}</p>
+    <p><b>Next turn</b> · ${p.reason?'Revise your orders':next?text(next,p.next):'No mark'}</p>`;
 }
 
 export function tacticsGuide(p) {
@@ -133,9 +141,11 @@ export function battleSignals(menus,queue,recall) {
       const party=p.events.find(e=>e.cmd?.board);
       const free=p.events.filter(e=>!e.item);
       const range=Math.min(...free.map(gap));
-      const near=range<=boardReach(p.state);
-      const tip=party?'Recall · '+BELLS[party.index]:!free.length?'Bells full':near?'In reach':range+' m';
+      const reach=boardReach(p.state),near=range<=reach;
+      const tip=party?'Recall · '+BELLS[party.index]:!free.length?'Bells full':range+' / '+reach+' m';
       badge(board,['Board',tip,party?'queued':near?'open':''],'anchor');
+      board.title=party?'Recall boarding party (B)':!free.length?'Free a bell to board':'Closest free bell '+range+' m · Reach '+reach+' m (B)';
+      board.setAttribute('aria-label',board.title);
       board.onclick=()=>party?recall(party.index):chooseParty(p,menus,queue);
     }
     row.hidden=!windup && !mark && board.hidden;

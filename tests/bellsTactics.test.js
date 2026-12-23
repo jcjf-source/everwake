@@ -18,6 +18,10 @@ import { sequence, frameAt, sounds } from '../tools/browser/mockups/four-bells/p
 import { describeBell } from '../tools/browser/mockups/four-bells/rehearsal.js';
 import { landing } from '../tools/browser/mockups/four-bells/courseGuide.js';
 import { crossing } from '../tools/browser/mockups/sea-duel/longboat.js';
+import { battery } from '../tools/browser/mockups/sea-duel/volley.js';
+import { charged, strikeFront } from '../tools/browser/mockups/sea-duel/charged.js';
+import { shotPath } from '../tools/browser/mockups/sea-duel/pass.js';
+import { Scene } from '../src/vendor/three.module.min.js';
 import { distance } from '../src/bells/geometry.js';
 
 const harbour=startAtHarbour('everwake'), snapshot=serializeGame(harbour);
@@ -116,11 +120,30 @@ test('A warning can be broken now or left for an interrupt or clean dodge on the
   const take=plot(due,initial(),rig),dodge=plot(due,order('right'),rig);
   const close=plot(due,order('left'),rig);
   assert.ok(!close.danger && close.chase && close.taken===6 && !close.damage);
-  assert.ok(take.danger && take.blast===21);
+  assert.ok(take.danger && take.blast===21 && !take.hurt && take.calls.includes('mist'));
   assert.ok(!dodge.danger && !dodge.chase && !dodge.blast);
+  for(const pass of [take,dodge,close]) {
+    const {salvo}=sequence(pass);
+    assert.equal(sounds(pass,{elapsed:salvo-.1},{elapsed:salvo+.1})[0][0],pass.chase?'seaGuns':'seaBelow');
+  }
   const counter=play(g,'left','netBolt','iron');
   assert.ok(counter.interrupted && counter.stopped && !counter.blast);
   assert.ok(!counter.next.primed);
+});
+
+test('Taking the warning salvo on the Mist flask leaves the guns vulnerable on the next pass',()=>{
+  const g=cast();
+  const first=play(g,null,null,null,'left');
+  assert.deepEqual(first.calls,['mist']);
+  const hit=play(g);
+  assert.equal(hit.hurt,21);
+  assert.equal(hit.next.hp,5);
+  assert.deepEqual(hit.next.faults,['guns']);
+  const {state,rig}=resume(g.ship);
+  const shot=state.deck.hand.find(k=>k.startsWith('guns'));
+  assert.ok(shot);
+  assert.match(plot(state,order(shot),rig).reason,/repair first/);
+  assert.ok(plot(state,order('patch',shot),rig).events[1].shot);
 });
 
 test('Hooked and Exposed use the last hit, expire, and pay once even after a miss and a reload',()=>{
@@ -258,9 +281,47 @@ test('Boarding plays one crossing at the selected bell. Cutting the stays silenc
       assert.deepEqual(cues,[]);
     } else {
       assert.ok(end.beat.salvo>=0);
-      assert.ok(cues.length>0);
+      assert.deepEqual(cues.map(c=>c[0]),['seaGuns','seaWood']);
     }
   }
+});
+
+test('Charged attacks follow the shot clock on both charts. A chase or interrupted strike uses no heavy effects',()=>{
+  const {next:state,rig}=play(cast(),'left','iron');
+  const due=plot(state,initial(),rig);
+  assert.equal(charged(due),'corsair');
+  assert.equal(charged(plot(state,order('left'),rig)),null);
+  assert.equal(charged(plot(state,order('left','cutRig'),rig)),null);
+  const scene=new Scene();
+  const draw=battery(scene,null,{height:(x,z,t)=>Math.sin(.1*x+.03*z+t)});
+  const offset={x:2,z:3};
+  const seq=sequence(due);
+  for(const kind of Object.keys(FOES)) {
+    const p={...due,state:{...state,rival:{...state.rival,kind}}};
+    const path=shotPath(p,true);
+    let count=0;
+    strikeFront(kind,path,.5,(head,tail,tint,size)=>{
+      for(const pt of [head,tail]) assert.ok([pt.x,pt.z,pt.rise].every(Number.isFinite));
+      assert.ok(Number.isInteger(tint) && size>0,kind);
+      count++;
+    });
+    assert.ok(count>0 && count<=7,kind);
+    for(const dt of [0,.1,.44,.46,.83,1.59]) {
+      const {exchange,beat}=frameAt(p,seq,seq.salvo+dt);
+      draw({p:exchange,beat,time:dt},offset);
+      scene.updateMatrixWorld();
+      scene.traverseVisible(obj=>assert.ok(obj.matrixWorld.elements.every(Number.isFinite)));
+    }
+  }
+  const raid=plot({...state,wake:99},order('left',null,null,'kegRaid'),rig);
+  assert.ok(raid.boarding && !raid.reason && raid.breach);
+  const overlap=sequence(raid);
+  for(let t=overlap.bells[3];t<overlap.duration;t+=.02) {
+    const {exchange,beat}=frameAt(raid,overlap,t);
+    draw({p:exchange,beat,time:t},offset);
+  }
+  draw({p:raid,beat:null,time:0},offset);
+  assert.equal(scene.children[0].visible,false);
 });
 
 test('A boarding order can be the last hit, with exactly one saved reward',()=>{

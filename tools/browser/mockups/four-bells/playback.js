@@ -72,7 +72,7 @@ export function sounds(p,before,after) {
     if(e.cmd?.board && crossed(at+CROSSING)) cues.push(e.cmd.suppress?['seaWood',.91]:['seaGuns',.97]);
   }
   if(!p.sunk && !p.transition && !p.stopped) {
-    if(crossed(seq.salvo)) cues.push(p.windup?.ready?['seaBelow',.92]:['seaGuns',p.chase?.4:.64]);
+    if(crossed(seq.salvo)) cues.push(p.windup?.ready && !p.chase?['seaBelow',.92]:['seaGuns',p.chase?.4:.64]);
     if(crossed(seq.strike)) cues.push(p.blast?['seaWood',p.hurt?.89:.51]:['seaCrest',.7]);
   }
   if(p.breach && crossed(seq.breach)) cues.push(['seaBelow',1]);

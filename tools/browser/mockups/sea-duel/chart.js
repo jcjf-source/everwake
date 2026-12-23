@@ -1,5 +1,6 @@
 import { clamp, lerp, TAU, step } from './courses.js';
 import { shotPath, roll } from './pass.js';
+import { charged, strikeFront } from './charged.js';
 import { crossing } from './longboat.js';
 import { drawInk } from './ink.js';
 import { framing } from './layout.js';
@@ -107,8 +108,20 @@ function ship(c,p,foe,sink,hit,plan) {
 
 function fire(c,p,enemy,age) {
   if(age<0 || age>1.15) return;
-  const {origin,target,travel,iron,hit}=shotPath(p,enemy);
+  const path=shotPath(p,enemy);
+  const {origin,target,travel,iron,hit}=path;
   const u=age/travel;
+  const strike=enemy && charged(p);
+  if(strike && u<1) {
+    strikeFront(strike,path,u,(a,b,tint,r)=>{
+      c.strokeStyle='#'+tint.toString(16).padStart(6,'0');
+      c.lineWidth=2.5*r;
+      c.beginPath();c.moveTo(b.x,b.z);c.lineTo(a.x,a.z);c.stroke();
+      c.fillStyle='#fff9dc';
+      c.beginPath();c.arc(a.x,a.z,r+1.3,0,TAU);c.fill();
+    });
+    return;
+  }
   c.strokeStyle=enemy?'#ff6546':iron?'#77ffdb':'#ffdf84';
   c.fillStyle='#fff5cd';
   c.lineWidth=2;
