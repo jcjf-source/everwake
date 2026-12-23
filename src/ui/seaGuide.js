@@ -15,13 +15,14 @@ export function guidePages(s,fleet) {
   if(fleet) {
     page('voyage','Voyage','The six chains',
       part('Your orders',objective(s))+
-      part('First crossing',s.bells?'At the dock choose a free hull and open Captain’s deck. Cast off, plot Gull Rock and scout its blockade before sailing. The skiff turns for free. The cutter has a bigger hold.':'Set sail at Lantern Isle. Tap the compass to plot Gull Rock. Scout its blockade before committing. The skiff can come about once for free each round.')+
+      part('First crossing',s.bells?'Choose a free hull. Cast off & plot sets a course you can inspect, change or sail. Scout Gull Rock or pick a different beach. The Skiff has free Tacks. The Cutter has a bigger hold. Follow the missing keepers in the captain’s log.':'Set sail at Lantern Isle. Tap the compass to plot Gull Rock. Scout its blockade before committing. The skiff can come about once for free each round.')+
       part('Hold a stretch of coast','Take four islands in one sea. That opens its fortress. Beat the captain ashore, then challenge the guardian from the dock to break a chain.')+
       part('Keep the voyage','This playtest saves in the current tab. Export campaign at a dock or in Log before closing it. Open a new preview and use Menu → Import save to continue.'));
     page('helm','Sailing','Read the water',
       part('Set a course','Tap nearby water to move. Tap farther water, an island or the compass to plot, then tap again to sail. Under way, tap water to steer or the ship to stop. Chart reaches distant ports.')+
       part('At the waterline','Open Waterline and select Steer. Tap the sea, a visible tower or the dial to plot. Choose Sail. Once moving, each new heading takes effect straight away. Stop sailing keeps the course.')+
       part('Read the dial','North is up. The rim spans 12 miles from the ship. Red triangles mark threats, pale diamonds mark supplies or dives, and green dots mark berths. Tap the centre to stop. Tap it again to clear.')+
+      (s.bells?part('Gold lights','On a plotted course choose Sail &amp; hail to pause by a light and keep your destination. Sail goes straight through. Hail within 4 nm or return later under Log → Signals. A secure dock charts all lights in its sea. Answer three to learn a rare local card or receive silver. A guide can bypass one ordinary sentry at a beach in that sea before an oath. An extra hand is spent after one fight, even in retreat.'):'')+
       part('Slip the nets','Red rings show patrol reach. Run quiet to shrink them and shed Wake. Red stops on the course warn of interceptions. A blockade still guards its berth.')+
       SEA_RULES.map((r,i)=>part(SEAS[i].name+' · '+r.name,s.bells?crossingAdvice(i,s.quiet?'quiet':'full'):r.tactic+' '+r.approach)).join(''));
   } else {
@@ -90,6 +91,7 @@ function crewPages(page,s) {
   page('yard','Shipyard','Build your deck',
     part('Your ship','The Skiff and Cutter are free. Break two chains for the Whaler and Storm Brig, four for the three flagships. Switch at a secure dock. Each hull remembers its deck, fittings and assigned techniques.')+
     part('Captain’s deck','Your hull, weapon and fitting each supply two cards. Pick six orders, up to two copies each. Choose whether ship cards or your orders lead the hand. You may add one signature and one single-use legendary card.')+
+    part('Tune a hull card','Open a repair dock on any island. In Ship & gear, tune either of your hull cards for free. Save the deck. With Ship first, your tuned card opens each fight alongside any prize or signature. The second hull card follows your gear when there’s room. Each hull remembers its choice.')+
     part('Armoury','Spend banked silver on weapons, fittings, better grades and upgrades. A purchase belongs to the fleet immediately. Save deck to keep the equipment on this ship. Rare gear opens after the first chain.')+
     part('Victory','Choose one local card, salvage or silver. Bring aboard also puts a bonus copy in the next hand. Learn only leaves your current deck alone. Win one and three fights on the same hull to learn more signatures. Each guardian also drops a relic.')+
     part('Fittings and training','Dock fittings trigger automatically, separate from the pairs in your deck. Charges refill every fight. Train one technique per station. Systems improve every ship. A hull refit adds 7 hull and a fitting slot. Every two fitting slots support one upgrade, up to four.')+
@@ -102,7 +104,7 @@ export function guideStart(s,page) {
   if(['island','launch','crew','banners','hone','cut'].includes(page)) return 'shore';
   if(['systems','stations','ships','locker','prizes'].includes(page)) return 'yard';
   if(['pilots','escorts','prows'].includes(page)) return 'pilots';
-  if(['deck','ports','view'].includes(page) && !s.shore) return 'helm';
+  if(page==='signals' || ['deck','ports','view'].includes(page) && !s.shore) return 'helm';
   return 'voyage';
 }
 

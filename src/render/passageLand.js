@@ -58,6 +58,8 @@ export function passageLand(scene,glow,current,swell) {
   const islands=new Map(),marks=new Map();
   const rock=new T.DodecahedronGeometry(1,0);
   const visitor=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  const fire=new T.SpriteMaterial({map:glow,color:0xffa335,blending:T.AdditiveBlending,
+    transparent:true,depthWrite:false});
   let here;
 
   function findCoast() {
@@ -82,7 +84,13 @@ export function passageLand(scene,glow,current,swell) {
       if(!marks.has(m.id)) {
         const model=new T.Mesh(buildModel('coast:'+m.model),visitor);
         scene.add(model);
-        marks.set(m.id,{model});
+        let flame;
+        if(m.lamp) {
+          flame=new T.Sprite(fire);
+          flame.position.fromArray(m.lamp);
+          model.add(flame);
+        }
+        marks.set(m.id,{model,flame});
       }
       const mark=marks.get(m.id);
       mark.active=true;
@@ -105,7 +113,7 @@ export function passageLand(scene,glow,current,swell) {
         land.position.set(x+a*span,SEA-185*(1-seen),z+b*span);
       }
     }
-    for(const {model,data:m,active} of marks.values()) {
+    for(const {model,flame,data:m,active} of marks.values()) {
       const a=m.x/Math.sqrt(3)-u,b=m.z/Math.sqrt(3)-v;
       const distance=Math.hypot(a,b);
       model.visible=active && distance>.3 && a*dx+b*dz>-.53;
@@ -114,7 +122,8 @@ export function passageLand(scene,glow,current,swell) {
       const lift=swell.height(at.X+a*span,at.Z+b*span,time);
       model.position.set(x+a*span,SEA+lift-.49,z+b*span);
       model.rotation.set(.052*Math.cos(time*.6),m.turn,.125*Math.sin(time*.7+a),'YXZ');
-      model.scale.setScalar((m.kind?24:12)*m.scale);
+      model.scale.setScalar((flame?28:m.kind?24:12)*m.scale);
+      if(flame) flame.scale.setScalar(2.8+.32*Math.sin(time*3)+.16*Math.sin(time*7));
     }
   }
   // Islands sit on a padded radius. A hit on the rock or tower orders its
@@ -131,6 +140,6 @@ export function passageLand(scene,glow,current,swell) {
     for(const {model,data} of marks.values()) match(model,data.at);
     return at;
   };
-  draw.dispose=()=>{rock.dispose();visitor.dispose();};
+  draw.dispose=()=>{rock.dispose();visitor.dispose();fire.dispose();};
   return draw;
 }

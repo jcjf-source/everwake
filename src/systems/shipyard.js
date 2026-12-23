@@ -1,4 +1,5 @@
 import { bannerText, systemText } from '../bells/shipText.js';
+import { COAST_LINES } from '../data/keeperNotes.js';
 import { makeBook } from '../bells/armoury.js';
 import { hullOf, HULLS, PARTS, SYSTEMS, MAX_RANK, rankLimit, upgradeCost, etchCost, bellCost, gradeOf, REFIT_WINS, refitCost, capacity } from '../data/shipyard.js';
 import { chainsForHull, tierOf } from '../data/hulls.js';
@@ -25,7 +26,7 @@ export function commission(w) {
     miles:0, trip:1, chains:0, taken:[], sites:[], visits:['harbour'], kills:0, victories:0,
     losses:0, raid:null, battle:null, quarry:null, bounty:null, contracts:0, lastWatch:null,
     crossing:0, season:0, finished:false, heading:1, repairs:2, reports:[], course:null, quiet:false,
-    note:'Choose a free ship, then sail east to Gull Rock and break the blockade.',
+    note:w.shipping?.bells?COAST_LINES[0]:'Choose a free ship, then sail east to Gull Rock and break the blockade.',
   };
   s.hull = maxHull(s);
   return s;

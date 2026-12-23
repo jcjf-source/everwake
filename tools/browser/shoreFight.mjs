@@ -4,8 +4,8 @@ import { battleChoice } from '../sim/policy.mjs';
 
 // The normal land UI owns its cooldowns, targeting and card animation.
 // Drive it with the same choices as the campaign simulation and check
-// the real save changes after each press. The first sentry fights alone.
-export async function winShore(s,{data,wait,shot,click}) {
+// the real save changes after each press.
+export async function winShore(s,{data,wait,shot,click,site='gulls.1'}) {
   let played=0,opts;
   // Focus an order with a real key to resume audio after the reload.
   await s.send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'a',code:'KeyA',windowsVirtualKeyCode:65});
@@ -28,7 +28,7 @@ export async function winShore(s,{data,wait,shot,click}) {
     })()`),4500);
     assert.ok(pressed,JSON.stringify(a));
   }
-  assert.ok(played>0 && (await data()).ship.sites.includes('gulls.1'));
+  assert.ok(played>0 && (await data()).ship.sites.includes(site));
   await wait("!!document.querySelector('#event-dialog[open] #event-options button')");
   await shot('spoils');
   await click('#event-options button[data-option="0"]');

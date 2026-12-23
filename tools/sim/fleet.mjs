@@ -2,6 +2,8 @@
  * ship, deck, health or map edits. Run `npm run sim:fleet -- everwake all`
  * to include every outpost, patrol, wreck and spring. Add --overworld
  * to sail the continuous routes used by the map, one mile at a time.
+ * --tune=1 or --tune=2 upgrades that hull card after securing a dock.
+ * --signals visits three lights per sea in the Four Bells campaign.
  * --stations trains and uses the crew. --harpoons also bans powder,
  * including gun upgrades and muffled shots. --fleet=1,3,6 picks one
  * hull ID in each tier. --salvage attempts to lift
@@ -35,12 +37,15 @@ const seed=process.argv[2]??'everwake';
 const full=process.argv.includes('all');
 const salvage=process.argv.includes('--salvage');
 const overworld=process.argv.includes('--overworld');
+const signals=process.argv.includes('--signals');
 const harpoons=process.argv.includes('--harpoons');
 const choices=process.argv.find(arg=>arg.startsWith('--fleet='))?.slice(8).split(',').map(Number)
   ?? (harpoons?[0,2,6]:[1,3,6]);
 if(choices.length!==TIERS.length || TIERS.some((t,i)=>!tierHulls(t.tier).some(h=>h.id===choices[i]))) {
   throw Error('Choose one ship per tier, for example --fleet=0,2,4');
 }
+const tuning=Number(process.argv.find(arg=>arg.startsWith('--tune='))?.slice(7)??0);
+if(![0,1,2].includes(tuning)) throw Error('Choose --tune=1 or --tune=2');
 const party=process.argv.find(arg=>arg.startsWith('--party='))?.slice(8)??'shields';
 const stations=harpoons || process.argv.includes('--stations');
 const game=startAtHarbour(seed);
@@ -53,7 +58,7 @@ const act=a=>{
 };
 const command=(id,to)=>act({type:'fleet',id,to});
 command('commission');
-if(process.argv.includes('--bells')) command('bells.join');
+if(signals || process.argv.includes('--bells')) command('bells.join');
 const s=game.ship;
 const can=id=>fleetOrders(game).some(o=>o.id===id && !o.disabled);
 function checkpoint() {
@@ -130,7 +135,7 @@ function yard(recovering=false) {
     if (s.chains>=4 && s.bank>200) tryOrder('train.surf');
     if (s.chains>=5 && s.bank>300 && !harpoons) tryOrder('train.grape');
   }
-  if(s.bells) equipCrew(s,act,harpoons);
+  if(s.bells) equipCrew(s,act,harpoons,tuning);
   for(const key of ['point','struts','hold','guns','felt','silks','keel','pump']) {
     if (harpoons && (key==='guns' || key==='felt')) continue;
     if (s.chains===6 && s.bank<160 && !s.parts.includes('sun')) break;
@@ -262,6 +267,11 @@ function secure(id) {
     arrive(id);
     if (s.shore!==id) continue;
     if (process.argv.includes('oaths') && !attempt) swear();
+    else if (signals && can('guide.'+id+'.1')) {
+      command('guide.'+id+'.1');
+      stats.guides=(stats.guides??0)+1;
+      checkpoint();
+    }
     if (attempt>=2 && can('withdraw')) command('withdraw');
     for(const i of [1,2,0,3]) {
       if (s.shore!==id) break;
@@ -273,6 +283,7 @@ function secure(id) {
   }
   if (!moored(game)) walk(port(w,id).landing.land);
   checkpoint();
+  if(s.sites.filter(key=>key.endsWith('.3')).length===1) sample('first-dock');
   yard();
   console.log(id,'·',s.kills,'sea',stats.fights,'shore',s.bank,'silver',hullOf(s).name,s.losses-before,'rescues');
 }
@@ -424,16 +435,43 @@ function regroup(attempt) {
   console.log('Regrouped with',s.slots.join(','),'· Pearl inlays',s.etched?.length??0);
 }
 
+// Sail to each light on its own course. Alternate the choices across
+// seas, leaving an oath run free to challenge every island defender.
+function answerLight(sea,model) {
+  const light=w.chart.marks.find(m=>m.type==='signal' && m.sea===sea && m.model===model);
+  const key='answer.'+light.id+'.';
+  const loud=(sea+s.season)%2===0;
+  for(let attempt=0;!s.signals?.[light.id];attempt++) {
+    if(attempt>4) throw Error('Cannot reach '+light.id);
+    if(!sail(light.at)) continue;
+    const choice=model==='skiff'?(loud && !process.argv.includes('oaths')?'guide':'watch'):
+      model==='stores'?(loud?'haul':'hush'):(loud && !attempt?'fight':'slip');
+    const fallback=fleetOrders(game).find(o=>o.id.startsWith(key) && !o.disabled);
+    checkpoint();
+    if(!sea) sample('light-'+model);
+    command(can(key+choice)?key+choice:fallback.id);
+    if(s.battle) {
+      checkpoint();
+      if(!sea) sample('light-duel');
+      battle();
+    }
+  }
+  stats.signals=(stats.signals??0)+1;
+  checkpoint();
+}
+
 function campaign() {
   yard();
   for(const [i,row] of REGIONS.entries()) {
     const left=row.slice(0,-1);
+    if(signals) answerLight(i,'skiff');
     for(let n=0;n<(full?6:4);n++) {
       const distance=id=>hexDistance(s.at,mooring(w,id));
       left.sort((a,b)=>distance(a)-distance(b));
       const id=left.shift();
       secure(id);
       if(full) patrol(i,id);
+      if(signals && n<2) answerLight(i,n?'gate':'stores');
     }
     const last=row.at(-1);
     secure(last);
@@ -485,6 +523,7 @@ try {
   if (process.argv.includes('--next-tide')) {
     if (s.shore!=='harbour') command('tow');
     command('season');
+    if(s.signals) throw Error('Lights must reset next tide');
     checkpoint();
     console.log('Resuming with the same ship in tide',s.season+1);
     campaign();

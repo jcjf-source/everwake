@@ -14,7 +14,11 @@ test('every mooring and sea marker is reachable by water and every island site o
   for (const seed of ['tides','coves','everwake','a'.repeat(32)]) {
     const world = chartWorld(seed,100);
     const sea = new Set(floodWalkable(world.islands[0].landing.water,world.isSailable).map(hexKey));
-    assert.equal(new Set(world.chart.marks.map(m=>hexKey(m.at))).size,259);
+    const original=world.chart.marks.filter(m=>m.type!=='signal');
+    assert.equal(original.length,259);
+    assert.equal(new Set(original.map(m=>hexKey(m.at))).size,259);
+    assert.equal(world.chart.marks.length,277);
+    assert.equal(new Set(world.chart.marks.map(m=>hexKey(m.at))).size,277);
     for (const m of world.chart.marks) assert.ok(sea.has(hexKey(m.at)),m.id);
     for (const i of world.islands.slice(1)) {
       const land=new Set(floodWalkable(i.landing.land,h=>world.isWalkable(h) && world.tileAt(h).island===i.id).map(hexKey));

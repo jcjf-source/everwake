@@ -3,12 +3,14 @@
 import { makeContact, opening, resume, spoils } from '../../src/bells/encounter.js';
 import { example } from '../../src/bells/example.js';
 import { plot } from '../../src/bells/battle.js';
+import { HULL_CARDS } from '../../src/bells/equipment.js';
+import { canTune } from '../../src/bells/tuning.js';
 import { INDEX } from '../../src/bells/catalogue.js';
 import { known } from '../../src/bells/rewards.js';
 import { makeBook, sockets, fittedDeck, stockOrder, shipBook, grade } from '../../src/bells/armoury.js';
 
 const silent=cmd=>cmd.station!=='guns' && !(cmd.noise>0);
-export function equipCrew(s,act,harpoons=false) {
+export function equipCrew(s,act,harpoons=false,tuning=0) {
   const build=fittedDeck(s);
   const buy=id=>{
     const item=stockOrder(s,id);
@@ -19,6 +21,7 @@ export function equipCrew(s,act,harpoons=false) {
   const priority=harpoons?['winch','eye','root','tiller','pumps']:['flag','eye','winch','drill','root','tiller'];
   const mods=priority.filter(id=>s.bells.mods.includes(id)).slice(0,sockets(s));
   const next={...build,mods};
+  if(tuning && canTune(s)) next.tuned=HULL_CARDS[s.hullId].cards[tuning-1].id;
   if(harpoons) {
     const log=shipBook(s);
     const best=ids=>ids.find(id=>known(log,id));
@@ -47,6 +50,8 @@ export function playCrew(s,act,stats,checkpoint,harpoons=false) {
   if(harpoons && plot(ctx.state,plan,ctx.rig).events.some(e=>e.cmd && !silent(e.cmd)))
     throw Error('Powder played during a quiet trial');
   const slots=plan.slots.map(item=>item?.ship??item?.card??null);
+  const tuned=ctx.state.fit.tuned;
+  if(tuned && slots.includes(tuned)) stats.tuned=(stats.tuned??0)+1;
   stats.orders+=slots.filter(Boolean).length;
   stats.watches++;
   if(process.argv.includes('sea-trace') && b.boss) console.log(s.quarry,b.kind,b.round,b.hp,'vs',s.hull,s.wake,slots);

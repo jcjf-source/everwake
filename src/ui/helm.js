@@ -1,7 +1,8 @@
+import { hails } from '../systems/seaSignals.js';
 import { SEAS } from '../data/archipelago.js';
 import { waterAt } from '../world/seaRegions.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
-import { shipHere, moored } from '../systems/fleet.js';
+import { shipHere, moored, atYard } from '../systems/fleet.js';
 import { wakeWord } from '../systems/naval.js';
 import { actions, bearing, canSteer, nameAt, plan, tap, shelterName } from './sailing.js';
 import { createAbyssWatch } from './abyss.js';
@@ -101,17 +102,17 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
       const text=s?'Cast off':'Set sail';
       buttons.push({id:'cast',kind:'cast',text,where:s?'':'Lantern Skiff',label:text+' · '+(s?'Explore by boat':'Lantern Skiff')});
     }
-    const text=!s || s.shore==='harbour'?'Shipyard':'Island';
+    const text=!s || s.shore==='harbour'?'Shipyard':s.bells && atYard(g)?'Dock':'Island';
     buttons.push({id:'orders',kind:'sail',text,where:s?s.bank+' silver':'2 free ships',label:text+' · '+(s?'Drowned Reach':'Choose a free ship')});
     return buttons;
   }
-  function go(preview) {
+  function go(preview,hail=false) {
     if (!preview?.path.length || !canSteer(current().ship)) return;
     if (travel.active && !hexEquals(travel.destination,preview.destination)
       && !act({type:'fleet',id:'course',to:preview.destination}).ok) return;
     target=preview.name;
     clear();
-    ui.passage=preview;
+    ui.passage=hail?{...preview,meeting:preview.signal}:preview;
     resume();
     if (travel.redirect(preview.path)) {
       say(preview.detail);
@@ -121,6 +122,12 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   function choose(id) {
     if (id==='waterline') { passage.open();return; }
     if (id==='stop') { travel.stop();return; }
+    if (id==='signals') {
+      passage.close();
+      showFleet('signals');
+      return;
+    }
+    if (id==='sail-hail') { go(ui.preview,true);return; }
     if (id==='orders' || id==='prizes') { showFleet(id==='prizes'?id:undefined);return; }
     if (id==='go') { go(ui.preview);return; }
     if (id==='lookout') { showFleet('lookout');return; }
@@ -144,7 +151,8 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     if (!act({type:'fleet',id}).ok) return;
     const s=g.ship;
     if (id==='rig' && travel.active) {
-      go(plan(g,travel.destination));
+      const course=plan(g,travel.destination);
+      go(course,!!course?.signal && ui.passage?.meeting?.id===course.signal.id);
       return;
     }
     if (id==='land' || id==='cast') {
@@ -159,6 +167,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   function steer(h,inspect=false) {
     const g=current();
     const action=tap(g,h,ui.preview,travel.destination,inspect);
+    if (action.kind==='hail') { choose('signals');return; }
     if (action.kind==='travel') { go(action.preview);return; }
     if (travel.active) travel.stop();
     if (action.kind==='stop') return;
@@ -186,16 +195,22 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     const result=act({type:'fleet',id:'sailStep',to,destination:travel.destination});
     if (!result.ok) return result;
     const {ship:s,world:w}=current();
-    const reason=s.battle?'intercept':shipHere(w,s)?'mooring':null;
+    const meet=ui.passage?.meeting;
+    const hail=meet && hexEquals(meet.at,s.at) && hails(w,s).some(m=>m.id===meet.id);
+    const reason=s.battle?'intercept':shipHere(w,s)?'mooring':hail?'signal':null;
     return reason?{...result,interrupt:{reason}}:result;
   }
+  let lastHail;
   function event(e) {
     const {ship:s,world:w}=current();
     if (e.type==='step') {
       const {warning,stopIn,stormIn}=ui.passage;
       const weather=shelterName(w,s)??(s.storm?'Squall':stormIn>e.done?'Squall in '+(stormIn-e.done)+' nm':w.terrainAt(s.at).name);
       const alert=warning ? warning+' in '+(stopIn-e.done)+' nm' : SEAS[waterAt(w,s)].name;
-      say(alert+' · '+weather);
+      const hail=hails(w,s)[0];
+      if(hail && lastHail!==hail.id) sound('seaBell');
+      lastHail=hail?.id;
+      say(hail && !warning?'Signal · '+hail.name:alert+' · '+weather);
     } else if (e.type==='blocked') {
       clear();
       say('No passage. Choose a different heading.');
@@ -203,7 +218,8 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
       restore(s.course);
       say(e.type==='stopped'?'Stopped · '+target+' · '+(e.total-e.done)+' nm left':s.note);
     }
-    passage.refresh();
+    if(e.type==='interrupted' && e.reason==='signal') choose('signals');
+    else passage.refresh();
     if (e.at && hexEquals(e.at,s.at) && !s.battle && (e.done===1 || e.done%4===0)) sound('stepWet');
   }
   function status(hud,bar) {

@@ -1,16 +1,16 @@
 # Everwake — Zone 2: The Drowned Reach
 
-**Expansion design and implementation plan · Draft 1**
+**[Expansion roadmap and checklist](ROADMAP.md) · [Playtest guide](PLAYTEST.md) · [Technical notes](../TECHNICAL.md#zones-and-the-active-map)**
 
-**Current branch build · 22 December 2026**
+This document preserves the original proposal and the short skiff trial. The [roadmap](ROADMAP.md#which-build-has-what) tracks what each build contains. The [guide](PLAYTEST.md#start-here) describes the rules a player will encounter in the private campaign. The public game ends at the overlook.
 
-The [campaign playtest guide](PLAYTEST.md) covers the playable rules, benchmark results and save samples on `expansion-1`. The public game still stops at the overlook. The numbered design below retains the original targets for comparison.
+## The playable campaign
 
-The local campaign has 42 destinations beyond Lantern Isle. The blood sea extends from the cliff to the final hunt. Two chains tether each pillar. The first two regional guardians hold Salt, the next two hold Storm and the last two hold Bone. Each victory breaks the corresponding cable. The final encounter changes the weather in the eye and reveals the stair.
+Lantern Isle is home to seven hulls across three tiers. Sail to 42 destinations in six seas. Choose any four outposts in a sea, capture its fortress on foot and face its guardian at the dock. Each victory breaks one of six chains on three pillars. The last chain opens the way to the Leviathan.
 
-Fresh private campaigns now use [Four Bells](PLAYTEST.md#what-to-try-in-combat). Your ship’s hull, weapon and deck fitting contribute cards. Choose six more orders at a secure dock, then earn signatures, regional prizes, legendary manoeuvres and guardian relics. Each contact carries its result into the same trip. The expedition deck fights ashore.
+Sailing uses a hidden grid in both views. [Four Bells](PLAYTEST.md#what-to-try-in-combat) turns cards and crew into a 3D sailing pass. The expedition deck fights ashore. On the [first-voyage branch](ROADMAP.md#which-build-has-what), follow the missing keepers, tune a hull card after securing a dock and hail three lights per sea.
 
-Both sailing cameras use the same hidden grid. Hexes are visible on foot. Ship growth comes from seven hulls, refits, eight shared systems, six station techniques, 40 fittings, eight first mates, banners and figureheads. A six-tier boarding launch carries the expedition deck and one of three parties to shore. The [upgrade trials](PLAYTEST.md#testing-upgrade-pressure) cover the six regional captains as well as naval opponents.
+## Original design
 
 The Stair-warden kneels. Beyond the stair, the wanderer follows a tunnel to a cliff overlooking a vast ocean. A ruined lighthouse stands above the harbour. Far below, something larger than a ship moves beneath the waves.
 
@@ -20,15 +20,13 @@ The Drowned Reach is a proposed second world of scattered islands, forgotten set
 
 Keep the existing card combat, exploration memory, procedural generation and permanent character progression. Give the ship its own progression and make the ocean itself a source of danger. Preserve desktop and mobile performance and make future zones easier to add.
 
-This proposes an alternative to Thread in [The Six Lands and the Centre](../THE_CENTRE.md). The [roadmap](../ROADMAP.md) still governs scheduling. All sizes, costs, stats and content counts below are playtest targets. Start with the [first playable version](#16-first-playable-version).
-
-Keep `main` as the complete Zone 1 game. Develop the Reach on `expansion-1`. [Playtest saves](#save-compatibility) are disposable until the core mechanics settle.
+This draft proposed an alternative to Thread in [The Six Lands and the Centre](../THE_CENTRE.md). Its names, costs and counts are historical targets. [Section 15](#15-implementation-roadmap) maps the original milestones to the current checklist. [Section 16](#16-first-playable-version) records the original scope of the first playable build.
 
 ## 2. Entering the Drowned Reach
 
 Keep the existing fight and rewards. After victory, offer **Descend the staircase** and **Return to the sanctuary**. Keep the open stair usable on later expeditions, including for players who already defeated the Warden.
 
-**Playable now.** The path winds through the cliff and opens onto a ledge 240 metres above the sea. The wanderer steps aside to reveal the ruined lighthouse, the eclipse and three chained anchors around a whirlpool. A shadow moves below the surface. The anchors are scenery at this stage.
+**Public overlook.** The path winds through the cliff and opens onto a ledge 240 metres above the sea. The wanderer steps aside to reveal the ruined lighthouse, the eclipse and three chained pillars around a whirlpool. A shadow moves below the surface. The private campaign tracks the chains as each guardian falls.
 
 After the fight, collect the rewards and choose **Descend the staircase**. If the Warden has already fallen, open **Map → Journey**, track **The Drowned Reach**, and use **Descend stair** at the foot of the pass.
 
@@ -44,7 +42,7 @@ Explore the abandoned cottages, gather timber near the quay and wade out along t
 
 ### Campaign playtest
 
-Choose **Set sail** near the quay. Tap nearby water to move or tap **Gull Rock** on the compass and choose **Sail**. Tap a new heading while under way, switch to **Run quiet** to slip past patrols, or tap the boat to stop. **Waterline → Steer** plots a course from the waves or the dial. **Ship** opens deck orders. **Chart** lets you plan a longer passage. Win a blockade, go ashore and walk to sites on the same map. Return to your vessel and **Cast off**.
+Choose **Shipyard** near the quay to inspect both starters or **Set sail** to leave in the Lantern Skiff. Tap nearby water to move. Tap a new heading while under way, switch to **Run quiet** to slip past patrols, or tap the boat to stop. **Waterline → Steer** plots a course from the waves or the dial. **Ship** opens deck orders. **Chart** lets you plan a longer passage. Win a blockade, go ashore and walk to sites on the same map. Return to your vessel and **Cast off**.
 
 Secure four outposts and the fortress in each sea. Defeat its guardian at the fortress dock to open the next sea. See the [campaign guide](PLAYTEST.md) for refitting, convoys and mid-campaign saves.
 
@@ -65,7 +63,7 @@ The crossings and shore walks follow plotted hex routes between fixed points. Th
 
 Run `npm start` and open [the descent preview](http://localhost:8080/tools/descent.html) or [the unobstructed overlook](http://localhost:8080/tools/descent.html#overlook) to try the scenery without changing a save. Run `npm run check:descent` to test both crossings in headless Chrome. After changing the scene, run `node tools/browser/bake-descent.mjs` to refresh the still views for devices without WebGL 2.
 
-**Planned introduction.** The player finds the remains of previous expeditions around the abandoned settlement. A distant silhouette hints at what lives offshore.
+**Original introduction proposal.** The table below describes a repair quest. The current playtest starts at the quay with two free, seaworthy ships. [Restoring the harbour](ROADMAP.md#6-harbour-restoration) remains open.
 
 Aim for a 15–30 minute introduction.
 
@@ -85,7 +83,7 @@ Derive a separate, deterministic seed from the existing world seed and zone ID. 
 
 **Current geography.** The original chart tool still shows the seven islands of the western Shattered Coast. The campaign adds Mossback and five more seas, with 42 destinations plus Lantern Isle on the radius-100 map. The following table gives the original expansion targets.
 
-Run `npm start` and open the [chart preview](http://localhost:8080/tools/coast.html) to inspect all seven islands without changing a save. Enter a world seed and select an island to trace a clear water route to its beach. The chart measures distance in hexes. Sailing costs and hazards are still to come.
+Run `npm start` and open the [chart preview](http://localhost:8080/tools/coast.html) to inspect the original seven islands. Enter a seed and select an island to trace a water route to its beach. The chart measures hexes. The [campaign helm](PLAYTEST.md#at-the-helm) forecasts distance, weather and contacts on a larger map.
 
 | Property | Existing world | Drowned Reach target |
 |---|---|---|
@@ -98,7 +96,7 @@ Run `npm start` and open the [chart preview](http://localhost:8080/tools/coast.h
 
 ### Regions
 
-Give each region a silhouette and palette recognisable from a distance, with its own resources, encounters, enemies and hazards.
+Give each region a silhouette and palette recognisable from a distance, with its own resources, encounters, enemies and hazards. The following names are from the proposal. See [Crossing the six seas](PLAYTEST.md#crossing-the-six-seas) for the playable regions and [Local rules](PLAYTEST.md#local-rules) for their effects.
 
 | Region | Environment | Primary danger |
 |---|---|---|
@@ -119,6 +117,8 @@ Guarantee a safe starting island with enough early repair materials. Every explo
 
 ## 4. Sailing
 
+The table gives the proposed movement model. In the [playable voyage](PLAYTEST.md#at-the-helm), one adjacent step covers one nautical mile. A plotted course can cover many steps, with an interruption check at each mile.
+
 | Mechanic | Walking | Sailing |
 |---|---|---|
 | Terrain | Land | Water |
@@ -136,6 +136,8 @@ Turn the ship into the direction of travel. Animate the sails, rock the hull gen
 ## 5. Ship progression
 
 ### Vessel classes
+
+The six vessels below were early concepts. See [Building a fleet](PLAYTEST.md#building-a-fleet) for the seven playable hulls, their costs and their cards.
 
 | Ship | Hull | Speed | Cargo | Specialisation |
 |---|---:|---:|---:|---|
@@ -165,11 +167,11 @@ Give each component several upgrade tiers and visible changes to the ship model.
 
 ### Shipwrecks
 
-At zero hull, end the expedition and return the wanderer to the harbour. Lose unsecured cargo, leave recoverable wreckage at the sinking location and retain permanent upgrades. Always provide a basic seaworthy vessel so that losing cargo or repair materials cannot end the campaign.
+The draft proposed ending the expedition on a wreck. In the [playable campaign](PLAYTEST.md#what-to-try-in-combat), sinking brings the ship back to Lantern Isle with its bank and upgrades intact. Half the cargo, rounded up, can be recovered at the wreck. Withdrawal gives up the cargo.
 
 ## 6. The harbour
 
-The harbour serves as the local sanctuary. Show the ruined settlement growing into a working port as the player restores its buildings.
+The harbour serves as the local sanctuary. The [shipyard, repairs and cargo services](ROADMAP.md#6-harbour-restoration) already work. The buildings below are proposals for showing the ruined settlement grow into a working port.
 
 | Building | Function |
 |---|---|
@@ -205,7 +207,7 @@ Vary detection and movement. Creatures may circle, follow silently below the sur
 
 ## 8. Naval combat
 
-See [Naval combat ideas](combat_ideas.md) for alternative designs to try during playtesting.
+[Naval combat ideas](combat_ideas.md) records the early alternatives. [Combat depth](ROADMAP.md#2-combat-depth) tracks the remaining work.
 
 **Current campaign.** Choose cards to shape up to four bells of sailing. Preview the pass against the rival’s declared course. Guard, station damage, Wake, firing angles and the final position all come from that same forecast. See the [playtest guide](PLAYTEST.md) for the live rules and the first-chain route.
 
@@ -240,7 +242,7 @@ Keep the wanderer's deck, techniques, equipment and relics. Installed components
 
 ## 9. The ocean Wake
 
-Keep the Wake as the expedition clock. Make the choice to press on visible in the sea around the ship.
+The original five stages below were a proposal. In the campaign, Wake moves from Calm to Stirred at 34 and Close at 70. At 100 a [Four Bells breach](PLAYTEST.md#what-to-try-in-combat) costs nine hull and resets Wake to 28 while the Leviathan lives.
 
 | Wake | Stage | Effects |
 |---|---|---|
@@ -256,7 +258,7 @@ Restored lighthouses, sheltered coves, specialised equipment, rituals, favourabl
 
 ## 10. Dynamic ocean systems
 
-Move weather independently across the map. Give enough warning for players to choose a safer route or risk a shortcut.
+In the campaign, squalls move as the ship sails. Quiet routing, weather forecasts and convoy beacons already affect the crossing. The [living ocean checklist](ROADMAP.md#4-living-ocean) separates these from the proposed hazards below. Advance weather with player actions and warn of danger before the player commits.
 
 | Weather | Effect |
 |---|---|
@@ -319,7 +321,7 @@ Keep meaningful recipes for Zone 1 resources. Add harpoon weapons, cutlasses, co
 
 ### The three anchors
 
-Ancient structures hold the Leviathan beneath the ocean. Overcome all three guardians to access its lair. High Wake can trigger a hunt before the lair opens. Keep escape possible during these encounters.
+In the [playable campaign](PLAYTEST.md#crossing-the-six-seas), the first two regional guardians hold Salt, the next two hold Storm and the last two hold Bone. The Drowned Admiral guards the sixth chain. The three-guardian roster and the phase objectives below are from the original pitch.
 
 | Guardian | Encounter | Reward |
 |---|---|---|
@@ -338,7 +340,7 @@ Foreshadow the creature with enormous skeletons, destroyed fleets, ancient warni
 | III — The Maelstrom | Fight through violent currents and summoned monsters |
 | IV — The Heart | Destroy the exposed ancient core |
 
-Victory permanently calms the central abyss, ends the Leviathan's hunts and reveals the way to a future third zone.
+In the campaign, victory reveals the stair and calms the eye for the rest of that tide. The player can continue exploring or begin a stronger tide. The stair is a glimpse of what comes next.
 
 ## 14. Technical architecture
 
@@ -350,19 +352,17 @@ Victory permanently calms the central abyss, ends the Leviathan's hunts and reve
 |---|---|
 | Shared game | World seed, player, permanent progression, equipment, techniques, research, active expedition and active zone ID |
 | Existing world | Seed, map memory, walked ground, world changes, waystones and guardians |
-| Drowned Reach | Seed, map memory, walked ground, world changes, lighthouses, harbour, ship, landing location and guardians |
+| Drowned Reach | Seed, map memory, walked ground, world changes, fleet, mooring, beacons, outposts and guardian progress |
 
-Each zone definition supplies radius, terrain generation, enemy and encounter pools, movement rules, resource distribution, environmental effects, home base, progression requirements and guardian encounters.
+The [zone implementation](../TECHNICAL.md#zones-and-the-active-map) registers the campaign map only in the private preview.
 
 Keep the existing land's seed and generation unchanged. Derive the second seed once the player first enters. Preserve each zone's position and exploration independently even where coordinates coincide.
 
 ### Save compatibility
 
-**During development.** The preview must never read or overwrite the player's regular save. A new build may discard incompatible playtest progress. Skip migrations between development builds.
+**Private playtest.** The preview saves to the current tab. A refresh resumes the campaign. [Export campaign](PLAYTEST.md#start-here) before closing the tab, then import the file in a new preview. Importing a first-land save creates a separate playtest copy. The public game refuses saves containing a Reach map.
 
-Keep enough state to finish a full expedition in one session. The skiff must stay where the player docked while they explore an island, and their cargo must make it back to port. Add save and reload support for new mechanics once their rules settle.
-
-**Before release.** Support the upgrade from the released Zone 1 game to the finished expansion. Test with copies of real Zone 1 saves, including a cleared pass, a battle in progress and a player halfway down the stair. Verify that the map, character and expedition survive the upgrade and a subsequent reload. Check saving and resuming at sea, ashore with the vessel docked and after a wreck.
+**Before release.** Repeat the [end-to-end checks](ROADMAP.md#campaign-foundations-and-release-checks) with real first-land saves, including a cleared pass, a battle in progress and a player halfway down the stair. Verify that the map, character and expedition survive the upgrade and a subsequent reload. Check saving and resuming at sea, ashore with the vessel docked and after a wreck.
 
 **Already implemented.** Format 52 saves resume in the first land with the same map and expedition, even mid-fight or partway down the stair. The next save or export writes format 53. Formats 50 and 51 retain their existing carry-over rules. The pass stays open after a prior victory.
 
@@ -374,141 +374,27 @@ Fully instantiate only the active world. Rebuild terrain from seed and apply sav
 
 ## 15. Implementation roadmap
 
-Work through the milestones one task at a time. Use the smaller scope in section 16 for the first playable build, then fill out the remaining targets. Check each exit criterion before marking the milestone complete.
+Use the [expansion checklist](ROADMAP.md) for progress. The [original nine milestones](https://github.com/jcjf-source/everwake/blob/cab9cfa3d88b4fca02914169d83fbcd7c6fa2913/docs/expansion1/DROWNED_REACH.md#15-implementation-roadmap) mixed early proposals and playable features. This table points each milestone to its current checks.
 
-### 1. Multi-zone foundations (High)
+| Original milestone | Where to track it | What to verify |
+|---|---|---|
+| 1. Multi-zone foundations | [Campaign foundations](ROADMAP.md#campaign-foundations-and-release-checks) | Return through the pass and reload a migrated save. |
+| 2. Ocean generation and rendering | [Ocean integration](ROADMAP.md#1-ocean-integration) | Check reachable landings, water quality and camera height. |
+| 3. Sailing | [Living ocean](ROADMAP.md#4-living-ocean) | Change course, land, explore, reboard and sail home. |
+| 4. Harbour and ship progression | [Ship progression](ROADMAP.md#3-ship-progression) and [Harbour restoration](ROADMAP.md#6-harbour-restoration) | Bank a haul, repair and refit. Track rebuilding separately. |
+| 5. Naval combat | [Combat depth](ROADMAP.md#2-combat-depth) | Check the hand, preview, damage, escape and defeat. Boarding remains open. |
+| 6. Ocean hazards | [Living ocean](ROADMAP.md#4-living-ocean) | Read a warning and change course or tactics in time. |
+| 7. Exploration content | [Island diversity](ROADMAP.md#5-island-diversity) and [Signals at sea](PLAYTEST.md#signals-at-sea) | Find a reason to detour and a reason to land in each sea. |
+| 8. Guardians and final boss | [Full voyage](ROADMAP.md#full-voyage) | Break six chains, reach daybreak and start another tide. |
+| 9. Polish and balancing | [Campaign balancing](ROADMAP.md#7-campaign-balancing) | Compare builds, measure human playtime and check real phones. |
 
-- [x] Introduce zone definitions
-- [x] Separate permanent and zone-specific progress
-- [x] Remove single-world radius assumptions
-- [x] Generate independent worlds
-- [x] Switch zones
-- [x] Migrate existing saves
-- [x] Connect the Stair-warden victory to descent
-- [x] Enable return travel
-- [x] Regression-test the existing game
+The draft also proposed fishing, a resource crafting economy and a dedicated ocean score. These remain ideas for consideration. The current game already has salvage, equipment upgrades, surf, rigging and battle sounds.
 
-**Exit check.** Defeat the Warden, enter a placeholder second world, return and reload without losing progress. Repeat with a previously cleared save.
-
-### 2. Ocean generation and rendering (High)
-
-- [x] Generate ocean terrain
-- [x] Place major and minor islands
-- [x] Shape beaches and coastlines
-- [x] Vary water depth
-- [x] Animate water
-- [x] Add reefs and ocean decorations
-- [ ] Distinguish regional environments
-- [x] Validate navigability across seeds
-- [ ] Benchmark mobile performance
-
-**Exit check.** Generate visually distinct ocean worlds with reachable objectives across the test seeds.
-
-Run `npm run sim:coast -- 1000` to check all 7,000 beach approaches, connected land, the starting supplies and the limits of walking with a raft. Run `npm run check:coast` for the harbour, atlas, lighthouse walk, flat view and chart preview in Chrome. Add `-- --bench` to compare the two maps at desktop and emulated phone sizes. The other regional environments and measurements on physical phones remain open.
-
-### 3. Sailing (Medium–high)
-
-- [x] Model the starting vessel
-- [x] Implement sailing movement
-- [x] Route across water
-- [x] Dock at a coast
-- [x] Disembark and reboard
-- [x] Animate the ship
-- [x] Track hull durability
-- [x] Recover from shipwrecks
-- [x] Keep track of the docked vessel and its cargo during the expedition
-
-**Exit check.** Sail to another island, explore on foot, return to the docked vessel and sail home in one session.
-
-In the local preview, `npm run check:sailing` tests the helm, course changes, interruptions and touch controls. `npm run check:fleet` visits Gull Rock, fights on land, reboards and returns to Lantern Isle to bank cargo.
-
-### 4. Harbour and ship progression (Medium)
-
-- [ ] Create the harbour interface
-- [ ] Repair vessels
-- [ ] Upgrade components
-- [ ] Add crafting resources
-- [ ] Manage cargo
-- [ ] Build additional ship classes
-- [ ] Restore harbour buildings
-- [ ] Activate lighthouses
-
-**Exit check.** Complete a round trip that gathers resources, returns to port and upgrades the ship.
-
-### 5. Naval combat (High)
-
-- [ ] Move sea monsters on the map
-- [ ] Implement naval battle states
-- [ ] Grant component cards
-- [ ] Target the hull
-- [ ] Add naval effects
-- [ ] Handle boarding
-- [ ] Build initial monsters
-- [ ] Add battle animation and audio
-- [ ] Balance existing builds
-
-**Exit check.** Resolve sea monster encounters through the existing card system, including escape and defeat.
-
-### 6. Ocean hazards (Medium–high)
-
-- [ ] Apply ocean Wake stages
-- [ ] Move weather across the map
-- [ ] Implement currents
-- [ ] Render fog
-- [ ] Add whirlpools
-- [ ] Resolve storm damage
-- [ ] Warn of approaching hazards
-- [ ] Introduce the roaming Leviathan
-
-**Exit check.** Demonstrate escalating danger over an expedition and a viable response to each warning.
-
-### 7. Exploration content (High content volume)
-
-- [ ] Populate major islands
-- [ ] Write ocean encounters
-- [ ] Write island encounters
-- [ ] Salvage wrecks
-- [ ] Add fishing
-- [ ] Explore underwater sites
-- [ ] Add equipment and relics
-- [ ] Build regional quests
-- [ ] Hide optional locations
-- [ ] Implement dungeons
-
-**Exit check.** Each region offers a distinct activity, challenge and reward.
-
-### 8. Guardians and final boss (High)
-
-- [ ] Track the three anchors
-- [ ] Build the Drowned Admiral
-- [ ] Build the Maw Below
-- [ ] Build the Stormcaller
-- [ ] Grant guardian rewards
-- [ ] Implement the Leviathan fight
-- [ ] Play the ending sequence
-- [ ] Reveal the future Zone 3 entrance
-
-**Exit check.** Complete the expansion starting from an existing Zone 1 save.
-
-### 9. Polish and balancing
-
-- [ ] Compose ocean music
-- [ ] Add ambient ocean audio
-- [ ] Polish ship and monster animation
-- [ ] Balance resource acquisition
-- [ ] Balance old and new gear
-- [ ] Extend automated expedition simulations
-- [ ] Finish saving and restoring expansion progress, including at sea, ashore and after a wreck
-- [ ] Test [migration from the released Zone 1 game](#save-compatibility) and recovery
-- [ ] Test numerous procedural seeds
-- [ ] Compare mobile and desktop performance
-- [ ] Play through the full campaign
-
-**Exit check.** Finish a campaign from a fresh start, confirm migrated saves still work and document performance and balance results.
+For the original seven-island generator, `node tools/sim/coast.mjs 1000` checks 7,000 approaches. `npm run check:coast` checks the walk to the lighthouse, atlas and chart in Chrome. `node tools/browser/check-coast.mjs --bench` compares desktop and emulated phone views. Use the [campaign checks](PLAYTEST.md#jump-to-a-later-save) for the larger map.
 
 ## 16. First playable version
 
-Start with the zone transition, ocean generation and sailing. Then build enough of the harbour, combat, weather and island content to play a complete expedition. Test whether choosing a route, leaving the boat, fighting a monster and deciding when to return are enjoyable together before producing the remaining regions.
+The original aim was one complete expedition combining route choice, a landing, a sea fight and a return to port. These figures show the intended scope at the time. The [private campaign](PLAYTEST.md#the-voyage) now covers all six seas.
 
 | Feature | First playable | Full expansion |
 |---|---:|---:|

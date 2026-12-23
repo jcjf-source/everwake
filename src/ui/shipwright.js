@@ -64,7 +64,7 @@ function blueprint(ship) {
   const build=fittedDeck(ship);
   const [hull,weapon,fitting]=equipment({...build,hullId:ship.hullId});
   return `<div class="hull-deck">
-    <b>Hull cards</b> ${hull.cards.map(c=>c.name).join(' + ')}
+    <b>Hull cards</b> ${hull.cards.map(c=>c.name+(build.tuned===c.id?' · Tuned':'')).join(' + ')}
     <div>${weapon.name} · ${fitting.name}</div>
     <div>${build.signature?INDEX[build.signature].name:'No signature'} · ${build.mods.length}/${sockets(ship)} upgrades</div>
   </div>`;

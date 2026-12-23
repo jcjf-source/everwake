@@ -3,13 +3,15 @@ import { startReachPreview } from '../serve.mjs';
 import { startSession, VIEWPORTS } from './cdp.mjs';
 import { HULLS } from '../../src/data/shipyard.js';
 
+const stations=process.argv.includes('--stations');
+const shots=process.argv.slice(2).find(arg=>!arg.startsWith('--'));
 const s=await startSession();
-const {server,url}=await startReachPreview();
+const {server,url}=await startReachPreview({stations});
 const wait=async expr=>assert.ok(await s.until(()=>s.ev(expr),24000),expr);
 const view=sel=>'document.querySelector('+JSON.stringify(sel)+')';
 const shot=async label=>{
   await s.wait(480);
-  if(process.argv[2]) await s.screenshot(process.argv[2]+'/yard-'+label+'.png');
+  if(shots) await s.screenshot(shots+'/yard-'+label+'.png');
 };
 const command=()=>s.ev(`(()=>{
   const {playtime,...ship}=JSON.parse(sessionStorage.getItem('everwake.save')).zones.drownedReach.ship;
@@ -89,11 +91,19 @@ try {
   assert.deepEqual(await command(),before);
   await tap('#voyage nav [data-tab="systems"]');
   await shot('upgrades');
-  assert.match(await s.ev(view('[data-order="raise.guns"] .system-value')+'.textContent'),/10 → 13/);
+  // The card deck quotes one Broadside. The older station view shows
+  // three lanes hitting together and the bonus for the weak point.
+  assert.equal(!!before.bells,!stations);
+  const reading=(id,part='value')=>s.ev(view('[data-order="raise.'+id+'"] .system-'+part)+'.textContent');
+  assert.equal(await reading('guns','reading'),stations?'Three-lane hit':'Broadside damage');
+  assert.equal(await reading('guns'),stations?'10 → 13':'9 → 11');
+  assert.equal(await reading('point'),stations?'8 → 9':'5 → 6');
+  assert.equal(await reading('point','price'),'12 silver');
   assert.ok(await s.ev(view('[data-order="raise.guns"]')+'.disabled'));
   await tap('[data-order="raise.point"]');
   const upgraded=await command();
   assert.equal(upgraded.ranks.point,1);
+  assert.equal(await reading('point'),stations?'9 → 10':'6 → 7');
   assert.equal(upgraded.bank,before.bank-12);
   await shot('installed');
   await s.send('Page.navigate',{url:'about:blank'});
@@ -114,7 +124,7 @@ try {
   }
   assert.deepEqual(await command(),returned);
   assert.deepEqual(s.logs.filter(l=>/^(EXC|error|LOG error)/.test(l)),[]);
-  console.log('Ship inspection, changing aspect, keyboard, four touch layouts and command preservation passed.');
+  console.log(stations?'Stations':'Four Bells','· Ship inspection, changing aspect, keyboard, four touch layouts and command preservation passed.');
 } catch(e) {
   await shot('error');
   throw e;

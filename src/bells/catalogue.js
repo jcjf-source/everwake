@@ -1,3 +1,4 @@
+import { tuneCard } from './tuning.js';
 import { improve } from './improve.js';
 import { SUPPLIED } from './equipment.js';
 import { SEA_CARDS } from './seaCards.js';
@@ -46,6 +47,7 @@ export function addDesigns(kit,hull,restore,fit) {
   for(const {id,school,rarity} of old) Object.assign(kit[id],{id,school,rarity});
   for(const c of newOrders) {
     const card=kit[c.id]={...c};
+    if(c.rarity==='hull' && fit?.tuned===c.id) tuneCard(card);
     if(c.school==='iron') card.power+=hull?.bolt??0;
     if(c.fix) card.heal+=restore;
     if(fit) improve(card,fit);

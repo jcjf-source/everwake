@@ -1,0 +1,74 @@
+.coast-book {
+  margin: 12px 0;
+  padding: 13px;
+  border: 1px solid #664844;
+  border-top-color: #b77b58;
+  border-radius: 4px;
+  background:
+    radial-gradient(ellipse at 80% 0, #9f3d2b45, transparent 65%),
+    linear-gradient(165deg, #291b24, #12121e 65%);
+}
+.coast-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; color: #fbd99e; }
+.coast-head strong { margin-right: auto; font: 400 1.3em var(--font-display); }
+.coast-book summary { cursor: pointer; color: var(--gold); }
+.coast-lamps { display: flex; gap: 10px; align-items: center; }
+.coast-lamps i {
+  box-sizing: border-box; display: block; width: 10px; height: 13px;
+  border: 1px solid #a7755c; border-radius: 80% 0 65% 45%; transform: rotate(30deg);
+}
+.coast-lamps .lit { background: #fff4c0; border-color: #ffbf73; box-shadow: 0 0 8px 2px #fa6b26; }
+.coast-book > b { display: block; margin-bottom: 6px; color: #9fe6dc; }
+#voyage .coast-course {
+  background: linear-gradient(#204349, #122932);
+  border-color: #608d91; color: #d5f8e8;
+}
+#voyage .coast-course:hover { background: #25505a; border-color: #a9ebe2; }
+#voyage .coast-log { margin-top: 6px; background: none; border: none; padding-inline: 0; color: var(--gold); text-decoration: underline; }
+.coast-entry, .coast-next {
+  margin: .65em 0; padding: .6em .9em;
+  border-left: 2px solid #c89264; background: linear-gradient(100deg,#6d3b2844,transparent);
+}
+.coast-entry b, .coast-next b { color: var(--gold); }
+#voyage .coast-entry p { margin: .3em 0 0; }
+
+#voyage .signal-link {
+  display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px;
+  margin: .85em 0; padding: .65em .8em; text-align: left; width: 100%;
+  border-color: #91603d; color: #ffe6aa; background: linear-gradient(120deg,#4a2523,#1d1825 81%);
+}
+#voyage .signal-link svg { width: 100%; filter: drop-shadow(0 0 5px #f1893c77); }
+.signal-link > span:last-child { font-size: 1.5em; }
+.signal-link small, .signal-record small { display: block; color: #f4c9a9; font-size: .91em; }
+.signal-now { border-top: 2px solid #eeb26e; padding: 1em; margin-bottom: 1em;
+  background: radial-gradient(ellipse at 65% 0,#85332966,transparent 68%),#21171fe5; }
+.signal-now > small { color: var(--gold); text-transform: uppercase; letter-spacing: .085em; }
+#voyage .signal-now h3 { color: #ffe7b2; margin-top: .3em; }
+#voyage .signal-now button[data-close] { margin-top: .6em; width: 100%; }
+#voyage .signal-now .fleet-grid button[data-close] { margin: 0; }
+#voyage .signal-now [data-order] { border-color: #9d7147; background: linear-gradient(#612e24,#332027); }
+#voyage .signal-now [data-order]:first-child { border-color: #618e92; background: linear-gradient(#214448,#132632); }
+#voyage .signal-now [data-order]:hover:enabled, #voyage .signal-link:hover { border-color: #ffcf79; background: #482e39; }
+.signal-now button small { margin-top: .34em; }
+.signal-routes { display: grid; gap: 6px; }
+#voyage .signal-routes button { padding: .6em; }
+#voyage .signal-routes button:disabled { opacity: .84; background: #171924; }
+.signal-record { border-left: 2px solid #84beae; padding: .5em .9em; margin-top: .6em; }
+.signal-record strong { color: #b1eadc; }
+#voyage .signal-record p { margin: .2em 0; }
+.signal-guide { padding: .6em; margin: .4em 0; background: #142831; border-top: 1px solid #77b8b1; }
+.signal-guide > strong { color: #a9e3de; }
+#voyage .signal-guide .fleet-grid [data-order] { background: #194144; border-color: #77b8b1; }
+@media (max-width:500px) { .signal-now { padding:.72em; } }
+
+.signal-now > b { display: block; margin: .65em 0; color: #b3eedc; }
+.signal-prize {
+  margin: .75em 0; padding: .7em 1em;
+  border-left: 2px solid #e5b972; background: linear-gradient(110deg,#45312d,#201621);
+}
+.signal-prize strong { display: block; margin-top: .2em; color: #ffeebb; font-size: 1.1em; }
+.signal-prize small { color: #f4c9a9; font-size: .94em; }
+#voyage .signal-prize p { margin-block: .4em; }
+@media (orientation: portrait), (max-height: 540px) {
+  #voyage[data-page=signals] .sea-sky small { display: none; }
+  #voyage[data-page=signals] h2 { font-size: clamp(16px, 2.6vh, 23px); }
+}

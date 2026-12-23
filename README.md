@@ -34,7 +34,9 @@ node tools/serve.mjs 3000   # or choose a port
 # http://localhost:8080/tools/ lists every dev page and mockup under tools/
 ```
 
-**[The Drowned Reach campaign](docs/expansion1/PLAYTEST.md)** is playable locally on `expansion-1`. Run `npm run preview:reach` and open the link on this computer. At the quay, choose **Set sail**. Tap nearby water to move, or tap **Gull Rock** on the compass and choose **Sail**. Tap another patch of water to steer under way. Defeat the blockade, claim a fitting from **Prizes**, go ashore and use **Island** to walk to your first card battle.
+**[The Drowned Reach campaign](docs/expansion1/PLAYTEST.md)** is playable locally. Run `npm run preview:reach` and open the printed link on this computer. At Lantern Isle choose **Shipyard** to compare two free ships or **Set sail** to take the Skiff straight out. Plot a course to Gull Rock, play your first Four Bells battle, claim a prize and go ashore with your expedition deck.
+
+See the [expansion roadmap](docs/expansion1/ROADMAP.md#which-build-has-what) for branch differences. On `feat/reach-first-voyage`, try **Shipyard → Cast off & plot → Sail & hail** to meet the ferryman on the crossing.
 
 **Before closing the tab, choose Export campaign** at a dock or in the ship’s **Log**. Refresh resumes in the same tab. Use **Menu → Import save** in a fresh preview to continue later. Ctrl+C stops the server. Each launch prints a new loopback link. The regular save stays separate. GitHub Pages and `npm start` keep the harbour closed.
 
@@ -66,11 +68,13 @@ npm run check:loading        # files that fail with a 503 while the game loads
 npm run check:events         # the event panel and a ruins scene
 npm run check:descent        # finish the Warden fight, cross to the harbour, reload and return
 npm run check:preview        # verify the public lock and the tab-only playtest
-npm run check:voyage         # play a crossing, reload during combat and bank cargo in Chrome
+npm run check:voyage         # standalone skiff trial
 npm run check:sailing        # steer, pause and resume on the overworld in WebGL, tilt and flat views
-npm run check:fleet          # blockade, prize, land deck, reboarding and sailing home to bank cargo
-npm run sim:fleet -- everwake all oaths --overworld --samples  # map routes and late saves in shots/crew
-npm run check:fleet-late     # after generating samples, import a save and play through the finale
+node tools/browser/check-crew-campaign.mjs --first-voyage  # Four Bells, Gull Rock and the first hull upgrade
+node tools/sim/seaTrials.mjs 12 --bells                   # compare Four Bells builds
+npm run check:fleet          # older station battles, landing and return to port
+node tools/sim/fleet.mjs everwake all oaths --overworld --samples  # station saves in shots/crew
+npm run check:fleet-late     # import those saves and play through the finale
 npm run sim:naval -- 100     # compare three combat policies over 100 seeds per enemy
 npm run check:coast          # inspect the atlas and walk to the lighthouse on desktop, phone and the flat map
 npm run check:wildsongs -- --journey          # follow a call through fog, play all six wonders and sing
@@ -145,7 +149,8 @@ A file the host fails to send while the game loads (GitHub Pages answers 503 now
 
 - [Game design](docs/GAME_DESIGN.md), and the detailed designs it points to: [the exploration rework](docs/EXPLORATION_REWORK.md) and [the lands and the centre](docs/THE_CENTRE.md) (a draft)
 - [Progression and the seven countries](docs/PROGRESSION_IDEAS.md): research, measurements and compiled ideas (nothing built)
-- [Roadmap](docs/ROADMAP.md)
+- [Project roadmap](docs/ROADMAP.md)
+- [Drowned Reach checklist](docs/expansion1/ROADMAP.md) and [private playtest guide](docs/expansion1/PLAYTEST.md)
 - [Technical notes](docs/TECHNICAL.md)
 - [AI development rules](docs/AI_RULES.md)
 - [Changelog](docs/CHANGELOG.md), with entries from before December 2026 in [the archive](docs/CHANGELOG_ARCHIVE.md)

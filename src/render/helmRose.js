@@ -19,7 +19,7 @@ export function nearbyPins(g) {
   }
   for(const m of sightings(g)) {
     const safe=['spring','dive','wreck'].includes(m.type);
-    add(m.at,safe?'cache':'danger');
+    add(m.at,m.type==='signal'?'signal':safe?'cache':'danger');
   }
   return list;
 }
@@ -73,6 +73,14 @@ function pinAt(c,{kind,x,y}) {
     c.lineTo(-14,10);
     c.closePath();
     c.fillStyle='#ff644c';
+  } else if(kind==='signal') {
+    c.moveTo(0,-16);
+    c.lineTo(11,3);
+    c.lineTo(6,12);
+    c.lineTo(-6,12);
+    c.lineTo(-11,3);
+    c.closePath();
+    c.fillStyle=gold;
   } else if(kind==='port') {
     c.arc(0,0,12,0,tau);
     c.fillStyle='#86f7da';

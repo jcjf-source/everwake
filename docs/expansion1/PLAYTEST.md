@@ -1,6 +1,6 @@
 # Sailing the Drowned Reach
 
-This guide covers the local campaign on `expansion-1`. The public game still stops at the overlook. The [design draft](DROWNED_REACH.md) describes other ideas and the original short skiff trial.
+Use this guide to play the private campaign and reproduce the checks on `feat/reach-first-voyage`. The public game still stops at the overlook. See the [expansion checklist](ROADMAP.md) for branch differences and open work, or the [original design](DROWNED_REACH.md) for the short skiff trial and earlier proposals.
 
 ## Start here
 
@@ -11,24 +11,53 @@ Run `npm run preview:reach` and open the printed link on this computer. A fresh 
 **Older fleets.** A campaign created with station combat still uses those rules. Finish the current encounter, export a copy and choose **Switch to Four Bells** at a secure dock to use cards for future sea encounters. You keep your ships, silver, fittings, landing party and chart progress. The switch is permanent for that save. The separate [standalone study](#standalone-card-preview) keeps its own collection.
 
 1. Choose **Shipyard** at Lantern Isle. Try the free Lantern Skiff or Reef Cutter. Open **Captain’s deck** to see the three pairs and your first five cards. The default build works. For a louder Skiff, buy **Long guns** in the **Armoury** for 12 silver, fit the pair and choose **Save deck**.
-2. **Cast off**. Tap **Gull Rock** on the compass, **Scout** the blockade and **Sail**. Switch between the tilted chart and **Waterline** as you cross. When the fight opens, try **Tack left** at I. Look at the gold finish marker, the Mist flask charge and the weapon badges. Try **Harpoon**, then change the order. **Preview** is free.
-3. **Sail four bells** to commit. After a win, choose **Bring aboard** and a card to try it in your next opening hand, or take gear or silver. This choice settles the battle and returns you to your actual position on the chart. The **Prizes** page also offers campaign fittings at milestones.
-4. **Go ashore**. Tap the supply marker on the map or use **Island** to walk to it. Take supplies, or swear a harder oath before touching either sentry. Both options chart a dive.
-5. Walk to a sentry and choose **Fight**. Play your ordinary Everwake cards. Take the spoils. Defeat both sentries to open the final guard. Winning secures a repair dock, banks cargo and earns a crew drill.
-6. Walk back to the ship marker. At a secure dock visit **Hulls**, **Systems**, **Fittings** and **Crew**. A new hull inherits as many fittings as it can hold. Each hull then remembers its own layout. Under **Fittings**, pick a numbered slot and choose an owned card to replace it in place.
-7. For a shorter test, return to the skiff after the first land battle. Choose **Cast off**, zoom out and drag the map to see Lantern Isle. Tap the island, choose **Sail** and **Go ashore** when you reach the quay. Check that your cargo has turned into silver and your deck is still fitted.
+2. Choose **Cast off & plot** to inspect a route to Gull Rock. **Sail** takes you straight through. **Sail & hail** stops by the ferryman on the way. Take a guide for the island or an extra hand for the fight. Keep the course and switch between the map and **Waterline** as you cross.
+3. At the blockade, try **Tack left** at I. Watch the gold course leave the stripes. A ring picks out a follow-up shot in your actual hand. Compare its crew cost and firing bell with **Harpoon**. **Preview** is free. You can ignore the suggestion and play a different pass.
+4. **Sail four bells** to commit. After a win, choose **Bring aboard** and a card to try it in your next opening hand, or take gear or silver. This choice settles the battle and returns you to your actual position on the chart. The **Prizes** page also offers campaign fittings at milestones.
+5. **Go ashore**. Use **Island** at the beach to spend a guide if you took one. Otherwise walk to the supply site to choose supplies or a harder oath before either sentry. You can still search for supplies after using a guide. Either supplies or an oath charts a dive.
+6. Walk to a sentry and choose **Fight**. Play your ordinary Everwake cards. Clear both sentries to open the final guard. Winning secures a repair dock, banks cargo and earns a crew drill. Read the keeper’s note and **Walk back to the new dock**.
+7. Choose **Tune a hull card** for a free upgrade. Pick one of the two cards and **Save deck**. Try **Log → Signals at sea → Knocking below** to visit the workshop between Gull Rock and Lowtide. Then plot a course to Lowtide and try the tuned card in the next battle.
+
+For a shorter test, return to the skiff after the first land battle. Choose **Cast off**, zoom out and drag the map to see Lantern Isle. Tap the island, choose **Sail** and **Go ashore** when you reach the quay. Check that your cargo has turned into silver and your deck is still fitted.
 
 ### First playtest
 
-Allow 45–60 minutes and record where you get to. After Gull Rock, secure three other outposts of your choice. Visit the new docks to change a pair, improve a weapon or try a different hull. Defeat the Drowned Sexton at the Sunken Crown and challenge the Keeper at its dock. Fit the Keeper’s eye, then take the same ship into the Driftwood Sea.
+**The missing keepers** follows the six lamps of the Shattered Coast. Secure any four outposts in any order. The compass favours a beach you have already opened, and the log keeps the notes you find even after you break the first chain. Bounties and convoy work take priority over suggested bearings.
 
-The automated `everwake` route to that first chain with `--bells --overworld --stations --first-chain` covered 173 miles, eight naval victories in 24 hands and 15 land fights. These are encounter counts. Use **Log → Active time** for your own pace. Note the first move you could predict, the first reward you passed up to keep a different build, and any stretch where repeating one sequence worked.
+Allow 45–60 minutes for a first session. Stop the clock wherever the player gets to. If they continue after Gull Rock, try three other outposts, then defeat the Drowned Sexton at the Sunken Crown and challenge the Keeper at its dock. Fit the Keeper’s eye and take the same ship into the Driftwood Sea.
+
+Two automated `everwake` routes used `--bells --overworld --stations --first-chain`. The Cutter covered 173 miles, won eight sea battles in 24 hands and fought 15 land battles. The Skiff with `--signals --fleet=0,2,4 --tune=1` visited all three lights, used a guide, covered 181 miles and won eight sea battles in 30 hands with 14 land fights. Neither run measures a player’s time.
+
+### Playtest record
+
+Copy this table for each session. Include the build, seed and device so later results can be compared. Use [Log → Active time](#testing-the-12-hour-goal) alongside the actual session length. Record where a player needed help. The [first-hour](ROADMAP.md#first-hour-playtest) and [full-voyage](ROADMAP.md#full-voyage) checks stay open until there is human playtest evidence.
+
+| Observation | Record |
+|---|---|
+| Starting point | Date, commit, seed, device, fresh or imported save, starting hull |
+| Progress | Minutes to the first secured dock, furthest port at 45–60 minutes, first chain if reached |
+| Readability | First time the player predicted the striped finish and threatened station before committing |
+| Decisions | First tune, purchase or hull change, what they passed up and why |
+| Risk and recovery | First deliberate breach, quiet detour or recovery from a damaging salvo |
+| Longer runs | Active time by activity, first routine sequence, last upgrade that changed tactics and reason for stopping |
 
 ## The voyage
 
+### Signals at sea
+
+Three gold lights lie along real passages in each sea. **Log → Signals at sea** starts with clues. Sailing close charts that light. Securing one outpost charts all three in the region. **Sail & hail** pauses a through voyage alongside a light. You can also choose **Hail** within four nautical miles from the map or Waterline. Leaving a light unanswered keeps both choices available.
+
+| Signal | One choice | The other choice |
+|---|---|---|
+| Survivor | Bypass one sentry from a local beach. You forgo its loot and the island oath. Fortresses still require both sentries. Once all local sentries are clear, call the pilots for silver. | Add one crew member and four guard on turn one of the next sea fight. Retreat spends the watch. |
+| Floating workshop | Restore up to six hull, take a repair kit if there’s room and shed up to 25 Wake. The offer shows the actual change. | Break the seals for a mount or a better grade. Gain 30 Wake, capped at 99. Take silver if the next grade is locked or already owned. |
+| False lights | Slip past, take cargo up to your hold limit and shed up to 20 Wake. | Fight a local rival for spoils and bonus silver. A retreat leaves the light in place. |
+
+Answer all three in a sea to learn a missing regional rare, or receive 20 silver if you know both. Equip a learned card at a dock in **Captain’s deck → Orders**. The next tide resets the lights and keeps the learned cards.
+
 ### At the helm
 
-- **Move.** Tap nearby water once to sail one nautical mile. Tap farther water, a marker or an island to see a gold course. Tap again or choose **Sail** to follow it. A long press while stopped previews even a short move. An island leads to its mooring. The boat stops at moorings and encounters.
+- **Move.** Tap nearby water once to sail one nautical mile. Tap farther water, a marker or an island to see a gold course. Tap again or choose **Sail** to follow it. A long press while stopped previews even a short move. An island leads to its mooring. The boat stops at moorings, interceptions and any light you asked it to hail.
 - **Steer.** Tap a new destination once while moving. The camera follows the hull through the turn. Drag to look ahead, pinch or scroll to zoom, and use the centre button to find your ship again. The compass turns with the map. Tap a suggested bearing once to plot and again to sail.
 - **Pause.** Tap your boat or destination, choose **Stop sailing**, or press Esc. Hiding the tab also stops the ship. Finish the passage with **Sail**, including after a reload in the same tab. Use × on a stopped course to clear it. A second × hides suggestions until you cast off again.
 - **Read the water.** Dashed red circles show the reach of visible patrols while you plot. A red ring on your course forecasts an interception, including any change in Wake along the way. Watch the distance to the next squall or threat. **Run quiet** lowers Wake, seeks a safer route and sails at 60% speed. Switch back with **Full sail**. You can change either setting under way.
@@ -86,10 +115,13 @@ Your ship sails on its own. Play up to four cards from your hand and permanent s
 
 ## Building a fleet
 
-Open **Captain’s deck** at a secure dock. The hull, weapon and deck fitting supply two cards each. Changing the source replaces both. Choose six orders, up to two copies of each. Add one ship signature and one single-use legendary manoeuvre. **Ship first** leads with the three pairs’ first cards. **Orders first** prioritises your chosen six. A prize brought aboard takes priority for the next fight. The dock marks cards that will be drawn at sea.
+Open **Captain’s deck** at a secure dock. The hull, weapon and deck fitting supply two cards each. Changing the source replaces both. Choose six orders, up to two copies of each. Add one ship signature and one single-use legendary manoeuvre. **Ship first** gives priority to a card from each pair, leading with the tuned hull card if you chose one. **Orders first** prioritises your chosen six. A prize brought aboard takes priority for the next fight. The dock marks cards that will be drawn at sea.
+
+The [naval catalogue](../../src/bells/catalogue.js) has **122 designs**. Four are permanent orders and 118 can be drawn. Those include 26 cards supplied by the seven hulls, three weapons and three deck fittings. Tuning changes a card you already have. It leaves the deck size and catalogue count unchanged.
 
 | Choice | What changes |
 |---|---|
+| Tune a hull card | Secure your first outpost. Improve one hull card at a time, change the choice for free at any secure dock and keep all six order slots. Each hull remembers its own tune. **Ship first** deals the tuned card ahead of the other supplied cards, after any opening prize and signature. |
 | Armoury | Buy a weapon for 12 silver or a deck fitting for 8. Improve both supplied cards to Fine for 18, then Rare for 48 after the first chain. Some Rare cards also cost one fewer crew. Purchases are immediate across the fleet. Save the deck to keep equipment changes on this hull. |
 | Upgrades | Each pair of physical fitting slots opens one upgrade socket, up to four. Choose between four purchasable upgrades and the six guardian relics. A guardian’s relic comes in addition to your prize. |
 | Log in Captain’s deck | Each hull has three signatures. The first is available immediately. Win once and three times on that hull to unlock the others. See the challenges for all nine legends or select **To learn** to inspect remaining designs. |
@@ -108,6 +140,22 @@ Inspect the seven ships under **Hulls** at any secure dock. The second chain ope
 | III | 260 | The Far Lantern | 55 | 7 | 48 | 18 | Five crew. Powder makes 10 less Wake, down to 3. |
 | III | 260 | Ancient Ark | 65 | 8 | 42 | 12 | Five crew, two free Tacks and four upgrade sockets. |
 
+### Which card to tune
+
+In **Captain’s deck → Ship & gear**, compare both previews and save the one that fits your plan. Both cards stay in the deck. The choice changes their effects and opening priority.
+
+| Hull | First card | Second card |
+|---|---|---|
+| Lantern Skiff | **Veiled tack** costs zero crew and adds four guard. | **Deadeye** gains three base damage and its arc widens from 68° to 100°. |
+| Reef Cutter | **Crossfire** gains three damage and a hit saves one crew on the next paid card. | **Skip the reef** grants ten guard and silences the next powder shot. |
+| Whaler | **Towing iron** hits for three more and adds ten to the next hit. | **Dive turn** costs zero crew and adds five guard. |
+| Storm Brig | **Flash boil** costs zero crew and fixes two faults. | **Aftershock** gains 15 follow-up damage after guns and a hit saves one crew next turn. |
+| Iron Galleon | **Iron wall** costs zero crew and banks six guard. | **Iron teeth** costs one crew and deals 14 base damage. |
+| The Far Lantern | **Smokescreen** silences two shots and gives ten guard. | **Night raid** reaches 330 m and deals 12 base damage. |
+| Ancient Ark | **Raise the flags** adds six to the next hit and banks two assists. | **Countermarch** costs zero crew and banks ten guard. |
+
+### Other upgrades
+
 - **Refit your favourite.** The table gives base stats. The yard compares your fitted ships. Wins on the same hull unlock refits at 2, 5, 9, 14, 20 and 27 victories, subject to chain progress and an eight-slot cap. Each refit adds one slot, seven hull, four hold and one knot of speed at full sail. The eight shared systems each have six ranks.
 - **Earn equipment.** Each sea offers a prize after the first blockade and another after seven marked patrols. Track bounties for silver and follow three clues in **Legends** to win a unique fitting in each sea. The locker has 40 fittings, including 24 charged parts.
 - **Train the landing party.** Your first mate gives one benefit at sea and another on land. Recruit six more to join Bryn and Edda. Each new secure dock and every fourth naval win gives a drill. Split drills between the launch and honing or cutting cards. Keeping one, three and six oaths in a sea raises its banner through three ranks. Choose one banner under **Crew**.
@@ -117,7 +165,7 @@ Inspect the seven ships under **Hulls** at any secure dock. The second chain ope
 
 ## Testing upgrade pressure
 
-Use `npm run sim:sea -- 12 --bells` for 780 isolated Four Bells encounters. Each starts at full hull and zero Wake. The planner sees the current hand and forecast. It cannot see future draws. Use `--only=Stock` for a quick comparison or add `--squall`, `--wake` or `--quiet` to vary the approach. The following results count victories in 12 attempts per cell.
+Use `node tools/sim/seaTrials.mjs 12 --bells` for 780 isolated Four Bells encounters. Look for **Four Bells** in the first line. Each fight starts at full hull and zero Wake. The planner sees the current hand and forecast. It cannot see future draws. The following results count victories in 12 attempts per cell. Use `--only=Stock` for a quick comparison or add `--squall`, `--wake` or `--quiet` to vary the approach.
 
 | Opponent | Stock Skiff | Whaler | Storm Brig (Powder) | Equipped fleet |
 |---|---:|---:|---:|---:|
@@ -131,11 +179,11 @@ Use `npm run sim:sea -- 12 --bells` for 780 isolated Four Bells encounters. Each
 
 **Stock** carries Oak ribs and a Mist flask. **Whaler** and **Powder** carry Fine pairs, fixed systems and socket upgrades. **Fleet** changes hull, gear and ranks at each depth. These comparisons deliberately take some ships into seas where you could not buy them yet. The equipped fleet averaged 14.8 turns against the Leviathan, finishing at full hull five times. The 12 openings per matchup give a playtest starting point. A live campaign also carries damage, Wake and decisions about what to buy.
 
-The island benchmark uses `npm run sim:shore -- 8` for 480 land trials with full health, Bryn, one potion and no oath or terrain bonuses. In the earlier land trials the Drowned Sexton fell 8/8 times with a new deck. The Last Pallbearer fell 0/8 with that deck and 8/8 with a honed veteran deck and the fully upgraded shield crew.
+Use `node tools/sim/shoreTrials.mjs 8` for 480 land trials with full health, Bryn, one potion and no oath or terrain bonuses. A new deck beat the Drowned Sexton 8/8 times and the Last Pallbearer 0/8. A honed veteran deck with the fully upgraded shield crew beat the Last Pallbearer 8/8. These fixed builds and the naval table were checked again on 23 December 2026 at `cab9cfa`.
 
 ## Testing the 12-hour goal
 
-The goal applies to an exploration-heavy playthrough. The main route can be much shorter. These are automated runs of the turn system, with no simulated reading or thinking time.
+The [12+ hour goal](ROADMAP.md#full-voyage) applies to an exploration-heavy playthrough. The main route can be much shorter. All six runs below were reproduced at `cab9cfa` on 23 December 2026. They exercise the turn system without simulating reading or thinking time.
 
 | Seed and route | Naval wins | Land battles started | Courses | Dives | Convoys | Rescues |
 |---|---:|---:|---:|---:|---:|---:|
@@ -144,31 +192,44 @@ The goal applies to an exploration-heavy playthrough. The main route can be much
 | `everwake --harpoons` | 49 | 91 | 45 | 0 | 0 | 1 |
 | `everwake all oaths --stations --salvage` | 199 | 127 | 615 | 42 | 18 | 1 |
 
-All four runs used `--bells --overworld`. The oath run covered 9,763 nautical miles, 695 naval turns, 1,711 naval cards, 2,276 land battle actions and 272 dive moves. Across 199 sea wins and 127 land fights, the player would need to spend about **2 minutes 13 seconds per encounter** on average, including exploration, reading and refitting, to reach 12 hours. Human playtime and the point where fights start to feel repetitive still need measurement.
+To reproduce a row, run `node tools/sim/fleet.mjs` followed by its seed and route, then `--bells --overworld`. The oath run covered 9,763 nautical miles, 695 naval turns, 1,711 naval cards, 2,276 land battle actions and 272 dive moves. Across 199 sea wins and 127 land fights, the player would need to spend about **2 minutes 13 seconds per encounter** on average, including exploration, reading and refitting, to reach 12 hours. Human playtime and the point where fights start to feel repetitive still need measurement.
+
+Two further runs on `everwake` answered all 18 signals and reached daybreak. The full route in the example below covered 10,465 nautical miles, won 198 naval battles in 644 hands and started 127 land battles. It completed all 42 oaths, 42 dives and 18 escorts. A powder-free run with `quiet --bells --overworld --harpoons --signals --tune=1` used three guides and finished with 40 naval wins and 88 land battles. Each route needed one rescue.
 
 For a timed playtest, open **Log → Active time**. You can compare naval fights, land battles, sailing, dives and time ashore. The log marks the first dock you secured, each broken chain and the end of the final fight. Time is estimated between successful actions. Hidden tabs and gaps longer than two minutes are skipped. Times travel with the exported save and reset at the next tide. Older campaigns and simulator saves start measuring partway through a tide, so their totals are labelled **Partial tide**.
 
-Note which optional activities drew you away from the next guardian, the last upgrade that changed your tactics and the first point where you could win without reading the rival’s course.
+Use the [playtest record](#playtest-record) to note which optional activities drew you away from the next guardian, the last upgrade that changed your tactics and when you could win without reading the rival’s course.
 
 ## Jump to a later save
 
-Run the following from the repository root.
+Run this from the repository root to generate the Four Bells samples. Use Node directly so PowerShell passes the flags through to the simulator. The command replaces matching files in the ignored `shots/bells/` directory.
 
 ```sh
-npm run sim:fleet -- everwake all oaths --bells --stations --salvage --overworld --samples
+node tools/sim/fleet.mjs everwake all oaths --bells --stations --salvage --overworld --signals --fleet=0,2,4 --tune=1 --samples
+```
+
+Use **Menu → Import save** on the walking map. The 31 sample files come from a campaign played through the turn system. The browser checks below require Chrome. Only the late campaign check needs these files.
+
+```sh
+node tools/browser/check-crew-campaign.mjs --first-voyage --shots
 node tools/browser/check-crew-campaign.mjs --shots
 node tools/browser/check-crew-campaign.mjs --late --convoy --shots
 node tools/browser/check-crew-campaign.mjs --flat
 node tools/browser/check-crew-campaign.mjs --webgl1
 npm run check:sailing
 npm run check:preview
+node tools/browser/check-shipwright.mjs
+node tools/browser/check-shipwright.mjs --stations
 ```
 
-The simulation writes importable files to the ignored `shots/bells/` directory. Use **Menu → Import save** on the walking map. These are real campaign saves generated by playing the commands through the turn system.
+The shipyard checks cover Four Bells and the older station rules respectively. For station campaign saves, use the [separate command below](#station-combat-in-existing-saves).
 
 | File | Starting point |
 |---|---|
 | `first-landing.json` | The opening hand in the first sentry fight |
+| `first-dock.json` | The first repair dock, before the simulator chooses a tune |
+| `light-skiff.json`, `light-stores.json`, `light-gate.json` | At each Shattered Coast light when running with `--signals --samples` |
+| `light-duel.json` | The ambush before playing the first hand, with the same flags |
 | `captain-1.json` through `captain-6.json` | Ashore against each fortress captain, with the deck and party that reached them |
 | `diving.json` | Inside the first wreck |
 | `escort.json` | First convoy battle |
@@ -178,7 +239,33 @@ The simulation writes importable files to the ignored `shots/bells/` directory. 
 | `final-dock.json` | The fully progressed fleet before the trip to the Abyss |
 | `leviathan.json`, `epilogue.json` | The final battle and its aftermath |
 
-Use `npm run sim:fleet -- everwake --bells --overworld --stations` for the shorter route. The `--overworld` option follows map courses one mile at a time and checks the predicted stops. Omit it to compare with the original sailing legs. Use `--fleet=0,2,4` to try the Skiff, Whaler and Galleon. Each number is the ship’s position in the table, counting from zero. Add `quiet` to use quiet sailing, `skiff` to keep the original hull, or `all` to include the optional routes. Quiet sailing still allows the crew to use powder in a fight. `--harpoons` forbids powder and enables station training. Use `--stations` to train the watch with mixed ordnance. `--salvage` seeks the six deep fittings. `--party=hooks` or `--party=lamps` changes the preferred landing party. Add `--next-tide` to carry the fleet through a second campaign. The browser checks require Chrome. The crew campaign check takes `--shots`. Use `--flat` for the painted battle view or `--webgl1` to test older graphics on the voyage and land as well. Its `--late` option uses the guardian and Leviathan files. Add `--convoy` with samples from the full route.
+The `--first-voyage` browser check starts fresh, plans a stop from Waterline, tests the first turn suggestions, uses a guide on Gull Rock, fights ashore, tunes Deadeye, cancels a switch after a reload and verifies the tuned opening hand after the workshop. It needs no sample files.
+
+### Simulator options
+
+For the first chain with all three Shattered Coast lights, run the following.
+
+```sh
+node tools/sim/fleet.mjs everwake --bells --overworld --stations --first-chain --fleet=0,2,4 --signals --tune=1
+```
+
+For the shorter route across all six seas, use `node tools/sim/fleet.mjs everwake --bells --overworld --stations`.
+
+| Option | Effect in the fleet simulator |
+|---|---|
+| `--bells` | Play Four Bells. `--signals` also selects this mode. |
+| `--stations` | Train station techniques with mixed ordnance. Works in either combat mode. |
+| `--overworld` | Follow map courses one mile at a time and check predicted stops. Omit it to use the original sailing legs. |
+| `--first-chain` | Stop after the Keeper of the Shoals. |
+| `--fleet=0,2,4` or `skiff` | Pick the Skiff, Whaler and Galleon in tier order, or keep the starter. Hull numbers follow the [ship table](#building-a-fleet) from zero. |
+| `--signals` | Visit all three lights per sea and alternate choices. An oath run never uses a guide. |
+| `--tune=1` or `--tune=2` | Improve the first or second hull card on each ship once tuning opens in Four Bells. |
+| `quiet` or `--harpoons` | Sail quietly with powder still available, or train the watch and forbid powder in battle. These can be combined. |
+| `all`, `oaths`, `--salvage` | Include optional routes, take island oaths, or seek the six deep fittings. |
+| `--party=hooks` or `--party=lamps` | Change the preferred landing party. |
+| `--next-tide` | Carry the fleet through a second campaign. |
+
+The crew campaign browser check takes `--shots`. Use `--flat` for painted combat or `--webgl1` to test older graphics on the voyage and land as well. Its `--late` option uses the guardian and Leviathan files. Add `--convoy` with samples from the full route.
 
 ## Standalone card preview
 
@@ -194,7 +281,15 @@ Use **Fleet → Build deck** between voyage fights. Pick a local reward after ea
 
 ## Station combat in existing saves
 
-The checks `npm run check:fleet` and `npm run check:fleet-late` still exercise station combat. For their samples rerun the fleet simulation above without `--bells`. It writes to `shots/crew/`. The original lane benchmark is `npm run sim:sea -- 12`.
+To generate the 27 station campaign saves in `shots/crew/`, omit **both** `--bells` and `--signals`. Either flag enables card combat. The first command replaces matching sample files. The last two checks exercise the original station campaign.
+
+```sh
+node tools/sim/fleet.mjs everwake all oaths --overworld --samples
+npm run check:fleet
+npm run check:fleet-late
+```
+
+For the original lane benchmark run `node tools/sim/seaTrials.mjs 12`.
 
 <details>
 <summary>How to play a station fight before switching</summary>

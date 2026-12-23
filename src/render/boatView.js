@@ -15,6 +15,7 @@ import { createGlAbyss } from './glAbyss.js';
 
 const tau=2*Math.PI, gold='#ffdc8f',mint='#9ff5dd',red='#ff9278';
 const emblems={
+  signal:['M-4 6H4L3 1L4 -3H-4L-3 1Z M0 -5V-8 M-6 -4L-8 -6 M6 -4L8 -6 M0 0V3','#ffcc61'],
   guard:['M-6 -6L6 6M-6 6L6 -6M-6 3L-3 6M3 6L6 3',red],
   hunt:['M-6 0Q-3 -7 0 -4Q4 -8 7 -2Q2 -3 0 4L-2 7L-3 1Z',red],
   wreck:['M-6 -1H6V5H-6Z M-6 -1L-5 -5H5L6 -1M0 -1V2',gold],
@@ -115,13 +116,20 @@ export function createBoatView() {
       }
       const [path,colour]=emblems[kind];
       ctx.save();ctx.translate(p.x,p.y);ctx.scale(scale,scale);
+      if (kind==='signal') {
+        const pulse=motion?.5+.5*Math.sin(now*.003):.75;
+        const haze=ctx.createRadialGradient(0,0,8,0,0,28);
+        haze.addColorStop(0,'#ff8e32c4');haze.addColorStop(1,'#ff591800');
+        ring(ctx,{x:0,y:0},28,'transparent',1,haze);
+        ring(ctx,{x:0,y:0},16+4*pulse,'#ffd76d96',1.5);
+      }
       if (focus) ring(ctx,{x:0,y:0},16,gold);
       ring(ctx,{x:0,y:0},11.5,colour,1.35,'#061c2cdd');
       if (!icons.has(kind)) icons.set(kind,new Path2D(path));
       ctx.lineWidth=1.8;ctx.stroke(icons.get(kind));
       ctx.restore();
       hits.unshift({...p,w:14*scale,h:14*scale,at:h});
-      if (text && (focus || same(h,ui.hovered) || hexDistance(s.at,h)<=3))
+      if (text && (focus || kind==='signal' && hexDistance(s.at,h)<=7 || same(h,ui.hovered) || hexDistance(s.at,h)<=3))
         label({x:p.x,y:p.y-21*scale},text,colour,h);
     }
     if (boat.aboard) {

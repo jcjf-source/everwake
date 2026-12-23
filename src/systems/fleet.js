@@ -2,6 +2,8 @@
  * A whole leg in simulation uses the same checks for each crossed hex. */
 import { checkDuel, makeContact, sailBells } from '../bells/encounter.js';
 import { buy, makeBook, setDeck, stockOrder, validBuild } from '../bells/armoury.js';
+import { answerSignal, guideOrders, hails, signalOptions, spendWatch, useGuide } from './seaSignals.js';
+import { onCoast, coastObjective } from './firstChain.js';
 import { hashInts } from '../core/rng.js';
 import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
 import { capacity, fitted, PARTS, HULLS } from '../data/shipyard.js';
@@ -31,6 +33,7 @@ export const moored = game => game.ship.shore==='harbour' ? hexDistance(game.pla
   : !!game.ship.shore && hexDistance(game.player.position,port(game.world,game.ship.shore).landing.land)<=1;
 export const shipHere = (w,s) => w.islands.find(p=>hexEquals(p.landing.water,s.at));
 export function markName(m) {
+  if (m.type==='signal') return m.name;
   if (m.type==='legend') return LEGENDS[m.sea].target;
   return ({wreck:'Wreck',dive:'Dive',spring:'Shelter',abyss:'Leviathan'})[m.type] ?? FOES[m.kind]?.name;
 }
@@ -45,6 +48,7 @@ const prize = (s,n) => {
 const record = s => { s.reports.unshift(s.note); s.reports.length=Math.min(12,s.reports.length); };
 
 export function objective(s) {
+  if (onCoast(s)) return coastObjective(s);
   if (s.finished) return 'The deep is quiet. Finish the charts or begin a stronger tide at Lantern Isle.';
   if (s.chains===SEAS.length) return 'Find the red eye at the edge of the Black Abyss. Slay the Leviathan.';
   const n=progressIn(s,s.chains), end=REGIONS[s.chains].at(-1);
@@ -53,7 +57,7 @@ export function objective(s) {
 }
 
 export function contacts(w,s) {
-  return availableMarks(w,s).filter(m=>hexDistance(m.at,s.at)<= (m.type==='guard' ? 0 : 1));
+  return availableMarks(w,s).filter(m=>m.type!=='signal' && hexDistance(m.at,s.at)<= (m.type==='guard' ? 0 : 1));
 }
 
 export function siteOrders(game) {
@@ -90,7 +94,7 @@ export function fleetOrders(game) {
         if (home && s.finished && !s.convoy) list.push(choice('season','Next tide','Reset encounters · Keep your fleet'));
         const hunts=availableMarks(w,s).filter(m=>m.type==='hunt');
         for (const m of hunts) if (s.bounty!==m.id) list.push(choice('bounty.'+m.id,FOES[m.kind].name,portName(m.port)+' · '+(9+m.sea*4)+' silver'));
-      } else list.push(...partyOrders(s));
+      } else list.push(...partyOrders(s),...guideOrders(s));
     }
     for (const t of siteOrders(game)) {
       if (!t.done && !t.needs && t.nearby) list.push(choice('site.'+t.index,t.name,t.hint));
@@ -108,6 +112,7 @@ export function fleetOrders(game) {
       list.push(choice('recover','Recover cargo',haul?'+'+haul+' cargo · +15 Wake':'Hold full',!haul));
     }
     if (s.repairs && (s.hull<maxHull(s) || s.damage.some(Boolean))) list.push(choice('kit','Field repair','+10 hull · '+s.repairs+' left'));
+    for (const signal of hails(w,s)) list.push(...signalOptions(s,signal));
     for (const m of contacts(w,s)) {
       const label = {wreck:'Salvage',spring:'Take shelter',abyss:'Face the Leviathan',hunt:'Hunt',guard:'Break blockade',legend:'Pursue legend',dive:'Lower bell'}[m.type];
       const check=['abyss','legend','hunt','guard'].includes(m.type)?readiness(s,m):null;
@@ -208,6 +213,7 @@ function resolveSea(game,a) {
   const report=b.bells?sailBells(s,a):issue(s,id);
   if (!b.bells) s.note=report.text;
   if (!report.outcome) return;
+  if(b.bells) spendWatch(s);
   if(report.hits) Object.assign(watch,{bells:true,cause:'salvo',hits:report.hits,hull:report.hull});
   s.battle=null;
   s.quarry=null;
@@ -249,8 +255,9 @@ function resolveSea(game,a) {
     const m=markById(w,key);
     const reward=prize(s,5+(m?.sea ?? b.sea ?? s.chains)*2);
     const prizes=seaPrize(s)?.count??0;
-    if (m) s.taken.push(key);
     s.note=FOES[b.kind].name+' defeated. '+reward+'.';
+    if(m?.type==='signal') s.note+=' '+answerSignal(s,m,'fight');
+    else if(m) s.taken.push(key);
     if (m?.type==='guard') s.note+=' '+portName(m.port)+' is open.';
     if (s.bounty===key) {
       const fee=9+m.sea*4;
@@ -324,6 +331,8 @@ function finishSite(game,t) {
     const officer=OFFICERS[officerAt(s.shore)];
     s.note=portName(s.shore)+' secured. +'+pay+' silver and cargo banked. New repair dock and crew drill.'
       +(officer?' '+officer.name+' joins the crew.':'');
+    if(s.bells && !s.season && s.sites.filter(id=>id.endsWith('.3')).length===1)
+      s.note+=' Tune a hull card for free at the dock.';
     if (promised) {
       s.sworn=s.sworn.filter(id=>id!==s.shore);
       s.honours??=[];
@@ -373,6 +382,13 @@ export function fleetApply(game,a) {
   else if (id==='bells.buy') buy(s,stockOrder(s,a.detail.id));
   else if (s.dive) diveAction(w,s,id);
   else if (id.startsWith('claim.')) claimPrize(s,id);
+  else if (id.startsWith('answer.')) {
+    const [,key,choice]=id.split('.');
+    const mark=markById(w,key);
+    if(choice==='fight') engageAt(game,{...mark,type:'guard'});
+    else s.note=mark.name+' · '+answerSignal(s,mark,choice);
+  }
+  else if (id.startsWith('guide.')) useGuide(s,id);
   else if (id==='defend') engageAt(game,{id:'convoy',type:'convoy',at:s.at,sea:s.convoy.sea,kind:convoyFoe(s.convoy)});
   else if (id.startsWith('escort.')) {
     relocate(game,convoyStart(+id.split('.')[1]));
@@ -393,7 +409,7 @@ export function fleetApply(game,a) {
     s.heading=1;
     s.trip++;
     s.crossing=0;
-    s.note='Tap nearby water once. Tap farther water or land twice.';
+    s.note=onCoast(s) && !s.miles?'Tap the compass to plot for Gull Rock, or choose open water.':'Tap nearby water once. Tap farther water or land twice.';
   } else if (id==='land') {
     const place=shipHere(w,s);
     relocate(game,place.id);
@@ -432,6 +448,7 @@ export function fleetApply(game,a) {
     for (const k of ['fleet','hullId','slots','parts','ranks','bank','miles','kills','contracts','victories','losses']) carry[k]=s[k];
     Object.assign(s,commission(w),carry,{season:s.season+1});
     delete s.playtime;
+    delete s.signals;
     s.hull=maxHull(s);
     s.note='Tide '+(s.season+1)+'. The fleet returns to a stronger sea.';
   } else if (id.startsWith('passage.')) {

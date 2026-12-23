@@ -1,24 +1,28 @@
 import { resume, spoils } from '../bells/encounter.js';
 import { fittedDeck, sockets } from '../bells/armoury.js';
+import { canTune } from '../bells/tuning.js';
 import { equipment } from '../bells/equipment.js';
 
 export function deckButton(s,enabled) {
   if(!s.bells) return enabled?`<button data-order="bells.join"><strong>Switch to Four Bells</strong>
     <small>Play all future sea battles with cards. Keep your fleet and progress.</small></button>`:'';
   const build=fittedDeck(s);
-  const [,weapon,fitting]=equipment({...build,hullId:s.hullId});
-  return `<button data-crew-deck><strong>Captain’s deck <span>· ${build.mods.length}/${sockets(s)} upgrades</span></strong>
-    <small>${weapon.name} · ${fitting.name} · Edit cards &amp; buy gear</small></button>`;
+  const [hull,weapon,fitting]=equipment({...build,hullId:s.hullId});
+  const tune=canTune(s) && !build.tuned;
+  const active=hull.cards.find(c=>c.id===build.tuned);
+  return `<button data-crew-deck><strong>Captain’s deck <span>· ${build.mods.length}/${sockets(s)} sockets</span></strong>
+    <small>${weapon.name} · ${fitting.name} · ${active?active.name+' tuned':'Edit cards &amp; buy gear'}</small></button>
+    ${tune?'<button class="tune-reward" data-crew-deck="tune"><strong>Tune a hull card</strong><small>First dock secured · Free upgrade</small></button>':''}`;
 }
 
 // A private, same-origin view owns the deck layout, its own shortcuts and
 // the cinematic renderer. Only checked turn actions can change the campaign.
 // The view can always be discarded and recreated from the normal save.
-export function crewOrders(host,options,done) {
+export function crewOrders(host,options,done,tune=false) {
   if(host.hasAttribute('data-orders-open')) return;
   const {game,run,sfx}=options;
   const s=game.ship,battle=s.battle;
-  const {finished,chains}=s;
+  const {finished,chains,quarry}=s;
   const dialog=document.createElement('dialog');
   dialog.id='orders-shell';
   dialog.setAttribute('aria-label',battle?'Four Bells':'Captain’s deck');
@@ -36,11 +40,14 @@ export function crewOrders(host,options,done) {
     dialog.close();
     dialog.remove();
     host.removeAttribute('data-orders-open');
-    if(battle && (s.battle || !s.shore && s.finished===finished && s.chains===chains)) host.close();
+    // A false light has its own resolution, including the three-light
+    // reward. Reopen the same parley even after a mid-duel reload.
+    if(battle && s.signals?.[quarry]) done(false,false,quarry);
+    else if(battle && (s.battle || !s.shore && s.finished===finished && s.chains===chains)) host.close();
     else done(!finished && s.finished,s.chains>chains);
   }
   frame.orders={
-    mode:battle?'duel':'deck',
+    mode:battle?'duel':'deck',tune,
     read:()=>structuredClone(s),
     resume:()=>resume(s),
     spoils:()=>spoils(s),

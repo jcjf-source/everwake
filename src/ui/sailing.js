@@ -8,6 +8,8 @@ import { capacity, hullOf, knots } from '../data/shipyard.js';
 import { destination as convoyPort } from '../data/convoys.js';
 import { flagship, regionOf, REGIONS } from '../data/archipelago.js';
 import { canDock, fleetOrders, markName, progressIn } from '../systems/fleet.js';
+import { hails, signalStop } from '../systems/seaSignals.js';
+import { coastRoutes } from '../systems/firstChain.js';
 import { FOES, maxHull } from '../systems/naval.js';
 export { maxHull };
 import { seaPrize } from '../systems/seaPrizes.js';
@@ -65,13 +67,14 @@ export function plan(game,to,route=null) {
     light && (light.beacon===name?'Beacon shelter':light.beacon+' light'),
     forecast.some(step=>step.storm)?'Squall':null].filter(Boolean).join(' · ');
   return {destination,path:path.slice(1),name,detail,intercept:danger?at:null,
-    warning,lookout,arrival,stopIn:forecast.length,stormIn:forecast.findIndex(step=>step.storm)+1};
+    warning,lookout,arrival,signal:signalStop(w,s,forecast),stopIn:forecast.length,stormIn:forecast.findIndex(step=>step.storm)+1};
 }
 
 export function tap(game,h,preview,travelling,inspect=false) {
   const {ship:s,world:w}=game;
   if (!canSteer(s)) return {kind:'orders'};
   if (!h) return {kind:travelling?'stop':'clear'};
+  if(!inspect && hails(w,s).some(m=>same(m.at,h))) return {kind:'hail'};
   // The tidal fringe can be waded through on foot and sailed through by boat.
   const island=w.tileAt(h)?.island && w.islandAt(h);
   const to=island?.landing.water ?? h;
@@ -99,6 +102,8 @@ export function bearing(game) {
   if (s.bounty) return w.chart.marks.find(m=>m.id===s.bounty)?.at;
   if (s.finished) return mooring(w,'harbour');
   if (s.chains===REGIONS.length) return w.chart.marks.find(m=>m.id==='abyss').at;
+  const coast=coastRoutes(game)[0];
+  if (coast) return coast.at;
   if (!cleared(s,'gulls') && !s.chains) return mooring(w,'gulls');
   const ports=REGIONS[s.chains];
   if (progressIn(s,s.chains)>=4) return mooring(w,ports.at(-1));
@@ -118,9 +123,12 @@ export function actions(game,preview,travelling) {
   function add(id,text,where='',kind='helm') {
     list.push({id,kind,text,where,label:[text,where].filter(Boolean).join(' · ')});
   }
+  const signal=hails(game.world,s)[0];
+  const hail=()=>{if(signal) add('signals','Hail',signal.name,'signal');};
   if (travelling) {
     add('stop','Stop sailing','','stop-sail');
     add('waterline','Waterline','','waterline');
+    hail();
     return list;
   }
   if (!canSteer(s)) {
@@ -133,12 +141,14 @@ export function actions(game,preview,travelling) {
     add('lookout','Scout',foe.over?'Outmatched':foe.health+' HP','contact');
   }
   if (preview) add('waterline','Waterline','','waterline');
+  if (preview?.signal && !signal) add('sail-hail','Sail & hail',preview.signal.miles+' nm','sail-hail');
   const menu=fleetOrders(game).filter(o=>!o.disabled);
   const nearby=menu.filter(o=>o.id==='defend' || o.id==='recover' || o.id.startsWith('mark.') || o.id==='land');
   for (const o of nearby.slice(0,2)) {
     const label=o.id==='defend'?'Tender':['land','recover'].includes(o.id) || o.label==='Hunt'?o.hint:'';
     add(o.id,o.label,label,o.id==='land'?'land':'contact');
   }
+  hail();
   if (seaPrize(s)) add('prizes','Prizes','','prizes');
   if (list.length<3 && menu.some(o=>o.id==='kit')) add('kit','Repair',String(s.repairs),'kit');
   if (!preview && list.length<3) add('waterline','Waterline','','waterline');

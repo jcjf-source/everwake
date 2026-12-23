@@ -35,8 +35,9 @@ export function seaLog(game) {
   const {world:w,ship:s}=game;
   const ready=!s.shore || moored(game);
   const open=availableMarks(w,s);
-  const taken=new Set(s.taken);
-  const logged=w.chart.marks.filter(m=>taken.has(m.id));
+  const taken=new Set([...s.taken,...Object.keys(s.signals??{})]);
+  const entries=w.chart.marks.filter(m=>m.type!=='signal' || s.bells);
+  const logged=entries.filter(m=>taken.has(m.id));
   const distance=at=>hexDistance(s.at,at);
   function lead(id,name,at) {
     const here=s.shore===id.split('.')[0];
@@ -44,12 +45,12 @@ export function seaLog(game) {
     return `<button data-lead="${id}" ${here||ready?'':'disabled'}><strong>${name}</strong><small>${hint}</small></button>`;
   }
   return `<h3>Regional charts</h3>
-    <p>${logged.length}/${w.chart.marks.length} sea encounters · ${s.sites.length}/168 island sites</p>
+    <p>${logged.length}/${entries.length} sea encounters · ${s.sites.length}/168 island sites</p>
     <p>Choose a lead to plot the nearest unfinished encounter of that kind. From a dock this also casts off. Collect a supply chart to reveal a dive.</p>
     ${SEAS.map((sea,i)=>{
       if (i>s.chains) return '<p class="log-line">'+sea.name+' · Sealed</p>';
       const row=REGIONS[i], ports=progressIn(s,i);
-      const all=w.chart.marks.filter(m=>m.sea===i);
+      const all=entries.filter(m=>m.sea===i);
       const done=all.filter(m=>taken.has(m.id));
       const pending=open.filter(m=>m.sea===i).sort((a,b)=>distance(a.at)-distance(b.at));
       const unfinished=row.filter(id=>!cleared(s,id) && (!flagship(id) || ports>=4));
@@ -74,6 +75,7 @@ export function seaLog(game) {
             if (!target) return '<p class="log-line">'+name+' · '+count+'/'+total+'</p>';
             return lead(target.id,name+' '+count+'/'+total+' · '+(type==='hunt'?FOES[target.kind].name:portName(target.port)),target.at);
           }).join('')}
+          ${s.bells?'<button data-tab="signals" data-tale="'+i+'">Signals · '+done.filter(m=>m.type==='signal').length+'/3</button>':''}
           ${pending.filter(m=>m.type==='legend').map(m=>lead(m.id,LEGENDS[i].target,m.at)).join('')}
         </div></details>`;
     }).join('')}

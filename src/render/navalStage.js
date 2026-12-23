@@ -7,6 +7,7 @@ import * as T from '../vendor/three.module.min.js';
 import { SEA_BEASTS, seaBeast } from './seaBeasts.js';
 import { RAIDERS, shipPlan } from './shipPlans.js';
 import { tallShip } from './tallShips.js';
+import { signalModel } from './signalModels.js';
 import { shorePortrait } from './shoreSight.js';
 
 const {sin,cos,PI}=Math;
@@ -123,13 +124,13 @@ function build() {
   const material=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide});
   material.defaultAttributeValues.aFlex=[0,0,0,0];
   const meshes=new Map();
-  function draw(width,{kind,portrait,t,phase,flash=0,hit=0,plan,turn=1,angle=.29,listing=0,wind=1,bearing=0,depth=0,crest=0}) {
+  function draw(width,{kind,portrait,signal,t,phase,flash=0,hit=0,plan,turn=1,angle=.29,listing=0,wind=1,bearing=0,depth=0,crest=0}) {
     const w=Math.max(384,Math.min(1424,Math.ceil(width/32)*32));
     if (w!==canvas.width) renderer.setSize(w,Math.ceil(w*HEIGHT/WIDTH),false);
-    const key=portrait?'shore:'+portrait:plan?.key??(kind==='leviathan'?kind+phase:kind);
+    const key=signal?signal.id:portrait?'shore:'+portrait:plan?.key??(kind==='leviathan'?kind+phase:kind);
     let mesh=meshes.get(key);
     if(!mesh) {
-      const geometry=portrait?shorePortrait(portrait):plan?tallShip(plan):seaBeast(kind,phase);
+      const geometry=signal?signalModel(signal.model,signal.sea,true):portrait?shorePortrait(portrait):plan?tallShip(plan):seaBeast(kind,phase);
       mesh=new T.Mesh(geometry,material);
       // A new loadout has a different silhouette. Release old fittings
       // after browsing two yards rather than keeping every combination.
@@ -144,12 +145,16 @@ function build() {
     uniforms.uFlash.value=flash;
     uniforms.uHurt.value=hit;
     uniforms.uWind.value=plan?wind:1;
-    const source=plan ? mesh.geometry.userData.lights[0] : kind==='leviathan' && phase!==3 ? null : organs[kind];
+    const source=signal?mesh.geometry.userData.lamp:plan ? mesh.geometry.userData.lights[0] : kind==='leviathan' && phase!==3 ? null : organs[kind];
     if (source) {
       target.fromArray(source);
       tint.setHex(source[4]);
     } else target.set(0,-400,0,0);
-    if (portrait) {
+    if (signal) {
+      const yaw=signal.model==='skiff'?1.08:signal.model==='gate'?-.25:-.6;
+      mesh.rotation.set(.14+.025*sin(t*1.52),yaw+.12*sin(t*.59),.04*sin(t*1.31),'XYZ');
+      mesh.position.y=1.3*sin(t*1.3);
+    } else if (portrait) {
       mesh.rotation.set(.036,-1.05+bearing+.09*sin(t*.59),0,'XYZ');
       mesh.position.y=-1;
     } else if (plan) {
@@ -252,7 +257,7 @@ function spray(c,t,mesh,plan,pace,hit) {
 export function drawVisitor(c,x,y,span,tall,options) {
   const {kind,t=0,roll=0,flip=-1,hit=0,ship,pace=0,listing=0}=options;
   const isCraft=kind?RAIDERS.includes(kind):!!ship?.hullId;
-  if(!options.portrait&&!isCraft&&!SEA_BEASTS.includes(kind)) return false;
+  if(!options.signal&&!options.portrait&&!isCraft&&!SEA_BEASTS.includes(kind)) return false;
   const plan=isCraft?shipPlan(kind,ship):null;
   const stage=visitorStage();
   if(!stage) return false;
@@ -261,7 +266,10 @@ export function drawVisitor(c,x,y,span,tall,options) {
   c.save();
   c.translate(x,y);
   c.rotate(roll*(plan ? .83 : .36));
-  if (options.portrait) {
+  if (options.signal) {
+    const scale=Math.min(span/235,tall/205);
+    c.scale(scale,scale);
+  } else if (options.portrait) {
     const scale=Math.min(span/316,tall/195);
     c.scale(scale,scale);
   } else if (plan) {
@@ -314,7 +322,7 @@ export function drawVisitor(c,x,y,span,tall,options) {
       smokeTrail(c,t,centre.x,-centre.y,12,true);
     }
     spray(c,t,mesh,plan,pace,hit);
-  } else if(!options.portrait) froth(c,t,kind,hit);
+  } else if(!options.portrait && !options.signal) froth(c,t,kind,hit);
   c.restore();
   return true;
 }

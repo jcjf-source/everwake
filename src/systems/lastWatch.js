@@ -9,7 +9,7 @@ import { isInt, isPlain } from './saveValues.js';
 export function lastWatch(w,s,id) {
   const b=s.battle;
   const mark=w.chart.marks.find(m=>m.id===s.quarry);
-  const type=mark?.type??({guardian:'boss',convoy:'convoy',pursuit:'hunt'})[s.quarry];
+  const type=b.bells?.type??mark?.type??({guardian:'boss',convoy:'convoy',pursuit:'hunt'})[s.quarry];
   const sea=b.sea??mark?.sea??(type==='boss'?s.chains:type==='convoy'?s.convoy.sea:
     Math.max(0,Math.min(5,(b.rank??s.chains)-2*s.season)));
   const log={trip:s.trip,rescue:s.losses+1,hullId:s.hullId,enemy:{type,kind:b.kind,sea},round:b.round,phase:b.phase??0,
