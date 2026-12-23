@@ -47,8 +47,23 @@ export function playCrew(s,act,stats,checkpoint,harpoons=false) {
     return;
   }
   const plan=example(ctx.state,ctx.rig,undefined,harpoons?silent:null);
-  if(harpoons && plot(ctx.state,plan,ctx.rig).events.some(e=>e.cmd && !silent(e.cmd)))
+  const pass=plot(ctx.state,plan,ctx.rig);
+  if(harpoons && pass.events.some(e=>e.cmd && !silent(e.cmd)))
     throw Error('Powder played during a quiet trial');
+  const tally=stats.tactics??={warnings:0,prevented:0,strikes:0,stopped:0,evaded:0,
+    blocked:0,hits:0,cutRig:0,kegRaid:0,hooked:0,exposed:0,breaches:0};
+  if(pass.windup && !pass.transition && !pass.sunk) {
+    if(pass.windup.ready) {
+      tally.strikes++;
+      tally[pass.stopped?'stopped':!pass.danger?'evaded':pass.hurt?'hits':'blocked']++;
+    } else {
+      tally.warnings++;
+      if(pass.interrupted) tally.prevented++;
+    }
+  }
+  if(pass.boarding) tally[pass.boarding.id]++;
+  if(pass.events.some(e=>e.follow)) tally[ctx.state.mark]++;
+  tally.breaches+=pass.breaches;
   const slots=plan.slots.map(item=>item?.ship??item?.card??null);
   const tuned=ctx.state.fit.tuned;
   if(tuned && slots.includes(tuned)) stats.tuned=(stats.tuned??0)+1;

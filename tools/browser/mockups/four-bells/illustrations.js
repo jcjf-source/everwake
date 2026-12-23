@@ -131,6 +131,10 @@ function tack(left) {
   return eclipse(left?139:34,17,ice)+(left?arrow:'<g transform="translate(168 0) scale(-1 1)">'+arrow+'</g>');
 }
 const art={
+  cutRig:()=>eclipse(37,25,mint)+move(15,5,.79,3,schooner(-1,fire))+
+    line('M2 89Q74 61 142 28M-3 80Q64 54 135 20',salt,2)+move(88,47,.98,35,engraving('anchor',mint)),
+  kegRaid:()=>move(37,5,.8,7,schooner(1,amber))+burst(105,43,1.47,fire)+
+    move(-11,17,.8,-9,barrels())+burst(72,53,.56,amber),
   guns:cannon,port:()=>seaTurn(1,amber),star:()=>seaTurn(-1,amber),pump:pail,brace:()=>shield('#c7b3ff'),
   screen:()=>eclipse(125,18,'#b6a5fb')+shield(ice),mend:hammer,charge:barrels,
   left:()=>tack(true),right:()=>tack(false),patch:()=>deck+move(85,48,.88,40,engraving('spanner',ice)),

@@ -300,6 +300,7 @@ function duel(port,scene) {
     if(!state.outcome) camera(priorView);
     if(!replay && !state.outcome) {
       toast('Dealt '+result.dealt+' · Took '+result.taken+(result.heal?' · Repaired '+result.heal:'')+
+        (result.stopped?' · Enemy attack stopped':result.interrupted?' · Wind-up broken':'')+
         (result.growth?' · Foe healed '+result.growth:'')+
         (result.toll?' · Bell −'+result.toll:'')+
         (result.transition?' · Phase broken':'')+
@@ -373,7 +374,7 @@ function duel(port,scene) {
     plan();
     if(p.used===p.hands.length-1 && rig.drill && !order.slots[3]) toast('One crew free. Add a fourth order.');
   }});
-  const campaign=port && atSea(port,menus);
+  const campaign=port && atSea(port,menus,queue,recall);
   get('fleet').onclick=()=>campaign?campaign.pause(p,!!state.outcome):fleet();
   get('waterRule').onclick=()=>campaign?campaign.guide(p):fleet();
   get('dock').onclick=()=>campaign?campaign.gear(p):menus.refit(p);
@@ -461,6 +462,7 @@ function duel(port,scene) {
       else if(campaign) campaign.pause(p,false);
     }
     if(e.key.toLowerCase()==='p' && !e.repeat) get('trace').click();
+    if(e.key.toLowerCase()==='b' && !e.repeat && campaign && !get('signals').hidden && !get('board').hidden) get('board').click();
     if(e.key.toLowerCase()==='k') tool('keep');
     if(e.key.toLowerCase()==='t' && !get('trade').disabled) tool('trade');
     const shipKey={q:'left',e:'right',h:'iron',r:'patch'}[e.key.toLowerCase()];

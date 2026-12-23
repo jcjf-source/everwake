@@ -85,6 +85,9 @@ function crewPages(page,s) {
       part('At 100 Wake','A breach costs 9 hull through guard, even on a killing shot. Wake falls back to 28. Check your forecast before committing.')));
   page('danger','Threats','Know the enemy',
     part('Scout before sailing','See the opening attacks, armour and suggested systems. The warning is advice. You can take the risk.')+
+    part('Interrupt a strike','On a warning turn the enemy still fires normally. Meet the condition on either turn to cancel the charged attack. Otherwise finish clear of the stripes at IV on the strike turn. A close pass still risks a weaker shot.')+
+    part('Alternate weapons','The last weapon hit leaves a mark for one turn. A bow hit leaves the enemy Hooked for +5 on your next gun hit. A gun hit leaves them Exposed for +5 and −8 Wake on your next bow hit. A miss spends neither mark.')+
+    part('Send boarders','Choose Board once per fight against a ship. Come within 110 m at an empty bell, or 155 m if Hooked. The bow crew can silence the enemy. Gunners can burn the magazine. Fire that station before sending its crew away.')+
     part('Find the stern','The first hit each turn breaks armour for follow-up shots. Attack from behind to bypass armour and deal 5 more. Hits within 142 m add 2 damage.')+
     part('Guardians','When you break a phase, both sides stop firing until the next turn. Use spare bells to repair or improve your heading. Each phase adds 2 attack. The Leviathan has four phases.')+
     part('Deep water','After turn twelve, the current takes one hull, then two, then three and so on. Bring a stronger weapon if you cannot finish the fight.'));

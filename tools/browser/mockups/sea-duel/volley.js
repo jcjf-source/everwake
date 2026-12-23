@@ -2,6 +2,7 @@ import * as T from '../../../../src/vendor/three.module.min.js';
 import { SEA } from '../../../../src/render/reachSky.js';
 import { bearing, clamp, step } from './courses.js';
 import { shotPath } from './pass.js';
+import { longboat } from './longboat.js';
 
 const UP=new T.Vector3(0,1,0);
 const unit=n=>clamp(n,0,1);
@@ -24,7 +25,7 @@ export function battery(scene,glow,swell) {
   const splinters=make(100,()=>new T.Mesh(bead,new T.MeshBasicMaterial()));
   const origin=new T.Vector3(),end=new T.Vector3();
   const a=new T.Vector3(),b=new T.Vector3(),axis=new T.Vector3();
-  let beams=0,lights=0,grains=0;
+  let beams=0,lights=0,grains=0,launch;
   function plume(at,shade,r,alpha,add=true) {
     const sprite=sparks[lights++];
     sprite.position.copy(at);
@@ -122,7 +123,13 @@ export function battery(scene,glow,swell) {
     if(!beat) return;
     group.position.set(-offset.x,0,-offset.z);
     beams=lights=grains=0;
-    if(p.order.weapon!=='brace' && beat.shot>=0 && beat.impact<1.14) volley(p,false,beat.shot,time);
+    if(beat.crossing!=null) launch??=longboat(group,swell);
+    launch?.(p,beat,time,plume);
+    if(p.order.weapon==='board') {
+      const to=p.boarding.target;
+      end.set(to.x,SEA+swell.height(to.x,to.z,time)+7,to.z);
+      burst(end,beat.impact,true,false,p.boarding.cmd.suppress);
+    } else if(p.order.weapon!=='brace' && beat.shot>=0 && beat.impact<1.14) volley(p,false,beat.shot,time);
     if(!p.sunk && beat.salvo>=0) volley(p,true,beat.salvo,time);
     if(beat.breached) {
       end.set(p.end.x,SEA+swell.height(p.end.x,p.end.z,time)+4,p.end.z);

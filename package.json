@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node tools/serve.mjs",
     "preview:reach": "node tools/serve.mjs --reach",
+    "preview:combat": "node tools/serve.mjs --reach --combat",
     "test": "node --test",
     "check:browser": "node tools/browser/check-world.mjs",
     "check:loading": "node tools/browser/check-loading.mjs",

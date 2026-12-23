@@ -53,7 +53,10 @@ export function rivalFor(m,rank,boss,name,base,tactics=TACTICS) {
   const patrol=m.type==='hunt'||m.type==='pursuit';
   const stages=kind==='leviathan'?4:boss?2:1;
   const hp=base+36+rank*14+depth*depth+(boss?34+rank*7:0)-(patrol?9:0);
-  const armour=Math.min(7,Math.floor(rank*.6)+Number(boss)+Number(kind==='queen'));
+  // Later captains bring thicker plate. A stern hit or a second weapon
+  // still gets through, and existing battles keep their original armour.
+  const plate=tactics===TACTICS?rank+(boss && rank>0?2:0):Math.floor(rank*.6);
+  const armour=Math.min(7,plate+Number(boss)+Number(kind==='queen'));
   const power=force+Math.floor(rank*1.7)+4*Number(boss);
   const bow=5+Math.round(rank*1.6)+force+3*Number(boss);
   return {name,kind,turn,run,attack,style,hp,power,bow,...(tactics?{pattern:patterns[kind]}:{}),reach:184+chase*32+depth*6,

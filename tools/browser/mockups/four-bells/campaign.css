@@ -11,6 +11,78 @@
 [data-phase=movie] #usage{display:none}
 #tender{font-size:.9rem;color:var(--gilt);font-weight:620}
 #tender.danger{color:var(--red)}
+/* Keep the current sea beside the forecast on wide screens. Each smaller
+   signal opens its full description or the two boarding cards. */
+#conditions,#signals{display:flex;align-items:stretch}
+#conditions{background:#1c151e;border-bottom:1px solid #765044}
+#conditions #waterRule{width:auto;flex:1;border-bottom:none}
+#signals{flex:1;min-width:0}
+#signals button{flex:1;min-width:0;line-height:1.17;padding:4px 8px;gap:.55rem;border-radius:0;border:0;
+  border-left:1px solid var(--rule);color:var(--gilt);background:linear-gradient(140deg,#43233066,transparent);outline-offset:-3px}
+#signals #windup{flex:1.48}
+#signals b,#signals small{display:block;font-size:.92rem;font-weight:630}
+#signals small{color:var(--pale);font-size:.84rem;font-weight:540;margin-top:2px;text-transform:none;letter-spacing:0}
+#signals svg{width:1.36rem;height:1.36rem;flex:none}
+#signals [data-tone="due"]{background:linear-gradient(110deg,#732c29,#48131d);color:#ffbd9d}
+#signals [data-tone="due"] small{color:#fff9ed}
+#signals [data-tone="safe"]{color:var(--sea);background:linear-gradient(140deg,#28545855,transparent)}
+#signals [data-tone="open"]{color:#9ffbe1;background:#17393a;box-shadow:inset 0 0 0 1px #6ac2ae}
+#signals [data-tone="queued"]{color:var(--gilt);background:#49271e}
+#signals button:hover,#signals button:focus-visible{background-color:#634031}
+[data-phase=movie] #signals,[data-phase=movie] #enemyMove{display:none}
+#stations>span.away:not(.threat){color:var(--gilt);border:1px dashed var(--gilt);background:#64371b61}
+#crossings,#parties{display:grid;gap:.57rem;margin-block:1rem}
+#crossings{grid-template-columns:repeat(4,minmax(0,1fr))}
+#crossings button{border:1px solid var(--rule);padding:.5rem;min-height:48px;color:var(--sea)}
+#crossings button[aria-pressed=true]{color:var(--gilt);border-color:var(--gilt)}
+#crossings button:disabled{color:var(--mist);opacity:.65}
+#crossings b{font:1.2rem var(--serif)}
+#parties{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:.2rem}
+#parties button{justify-content:flex-start;line-height:1.33;padding:0;overflow:hidden;font-size:.96rem;
+  text-align:left;flex-direction:column;gap:0;border-radius:8px;border:1px solid #539e99;background:#152128;color:var(--pale);font-weight:500}
+#parties button+button{border-color:#b36c45;background:#301a22}
+#parties .boardingArt{display:block;width:100%;background:radial-gradient(ellipse at 65% 65%,#915145,#331d28 68%,#141526)}
+.boardingArt svg{display:block;width:100%;height:clamp(88px,17dvh,144px)}
+#parties button>span+span{padding:.8rem 1rem .9rem;flex:1;display:flex;flex-direction:column;width:100%}
+#parties strong{display:block;color:var(--paper);margin:.26rem 0;font:1.32rem var(--serif)}
+#parties small{color:var(--gilt);font-size:.93rem;font-weight:630;text-transform:none;letter-spacing:0}
+#parties b{display:block;font-weight:650;color:var(--sea);margin-top:auto;padding-top:.66rem}
+#parties button:disabled{opacity:.7}
+#parties button:disabled b{color:#ffae94}
+#parties button:enabled:hover{border-color:var(--gilt);background:#492c2a}
+@media(max-width:1030px){
+  #signals button{padding-inline:4px;gap:.36rem}
+  #signals b{font-size:.85rem}
+  #signals small{font-size:.78rem}
+  #signals button svg{display:none}
+}
+@media(max-width:830px) and (min-height:501px){
+  #conditions{display:block}
+  #conditions #waterRule{width:100%}
+  #signals button{min-height:42px;padding-block:3px;border-top:1px solid var(--rule)}
+  #signals #windup{flex:1.86}
+  #signals button:first-child{border-left:0}
+}
+@media(max-width:540px){
+  #crossings button{flex-direction:column;gap:0;padding:.35rem .22rem;font-size:.88rem}
+  #parties{grid-template-columns:1fr}
+  #parties button{flex-direction:row;font-size:.9rem}
+  #parties button>span+span{padding:.56rem .7rem}
+  #parties strong{font-size:1.12rem;margin:.1rem 0}
+  #parties small,#parties b{font-size:.83rem}
+  #parties b{padding-top:.3rem}
+  #parties .boardingArt{width:25%;align-self:stretch;display:grid;place-items:center}
+  .boardingArt svg{height:100%;max-height:115px}
+}
+@media(max-width:830px) and (max-height:500px){
+  #conditions #waterRule{flex:.72;flex-direction:column;gap:0;font-size:.72rem;padding:2px;white-space:normal}
+  #conditions #waterRule b:after{display:none}
+  #signals button{padding:2px}
+  #signals b,#signals small{font-size:.72rem;margin:0}
+}
+@media(max-height:510px){
+  #parties .boardingArt{display:none}
+}
 .salvage{display:flex;justify-content:center;gap:.8rem;margin:1rem auto .3rem;max-width:700px}
 .salvage button{flex:auto;border-color:var(--edge);color:var(--gilt);background:#251923;line-height:1.4}
 .salvage button:hover{border-color:var(--gilt)}

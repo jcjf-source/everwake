@@ -7,12 +7,18 @@ import { fleetFits } from '../src/systems/fleetSave.js';
 import { FOES } from '../src/systems/naval.js';
 import { mooring } from '../src/world/seaChart.js';
 import { makeContact, opening, resume } from '../src/bells/encounter.js';
-import { phaseOf, threshold, salvoAt } from '../src/bells/rivals.js';
-import { warning, STRIKES } from '../src/bells/tactics.js';
+import { phaseOf, threshold, salvoAt, rivalFor } from '../src/bells/rivals.js';
+import { countered, warning, STRIKES } from '../src/bells/tactics.js';
 import { ABOARD } from '../src/bells/catalogue.js';
-import { PARTY_IDS, canBoard, boardReach } from '../src/bells/boarding.js';
+import { PARTY_IDS, canBoard, boardReach, shipTarget } from '../src/bells/boarding.js';
 import { aboard, initial, pick } from '../src/bells/cards.js';
 import { plot, resolve, suggest } from '../src/bells/battle.js';
+import { RAIDERS } from '../src/render/shipPlans.js';
+import { sequence, frameAt, sounds } from '../tools/browser/mockups/four-bells/playback.js';
+import { describeBell } from '../tools/browser/mockups/four-bells/rehearsal.js';
+import { landing } from '../tools/browser/mockups/four-bells/courseGuide.js';
+import { crossing } from '../tools/browser/mockups/sea-duel/longboat.js';
+import { distance } from '../src/bells/geometry.js';
 
 const harbour=startAtHarbour('everwake'), snapshot=serializeGame(harbour);
 const turns=createTurnSystem();
@@ -92,8 +98,8 @@ test('The opening lesson stays clear, then every rival declares an attack with a
     assert.equal(fire.incoming.power,salvoAt({...next,primed:false}).power+spec.extra);
     assert.equal(fire.incoming.station,spec.station);
     assert.deepEqual(fire.incoming,veer.incoming);
-    assert.equal(fire.chase,false);
-    assert.equal(veer.chase,false);
+    if(fire.chase) assert.equal(fire.blast,next.bow);
+    if(veer.chase) assert.equal(veer.blast,next.bow);
     assert.ok(!fire.next.primed && !veer.next.primed);
   }
 });
@@ -107,7 +113,9 @@ test('A warning can be broken now or left for an interrupt or clean dodge on the
   const first=play(g,'left','iron');
   assert.ok(first.next.primed);
   const due=resume(g.ship).state;
-  const take=plot(due,initial(),rig),dodge=plot(due,order('left'),rig);
+  const take=plot(due,initial(),rig),dodge=plot(due,order('right'),rig);
+  const close=plot(due,order('left'),rig);
+  assert.ok(!close.danger && close.chase && close.taken===6 && !close.damage);
   assert.ok(take.danger && take.blast===21);
   assert.ok(!dodge.danger && !dodge.chase && !dodge.blast);
   const counter=play(g,'left','netBolt','iron');
@@ -187,7 +195,7 @@ test('Boarders cannot spend a charge after a phase break or hide the cost of a p
   const g=cast();
   const {next:state,rig}=play(g,'left','iron');
   const hot=plot({...state,wake:95},order('left','kegRaid'),rig);
-  assert.ok(hot.breach && hot.taken===9);
+  assert.ok(hot.breach && hot.chase && hot.hurt===6 && hot.taken===9+hot.hurt);
   const phased={...state,rival:{...state.rival,stages:2},foe:30};
   const cut=plot(phased,order('left','cutRig'),rig);
   assert.ok(cut.transition && cut.dealt===1 && !cut.next.mark && !cut.next.primed && cut.next.boarded);
@@ -199,4 +207,73 @@ test('Boarders cannot spend a charge after a phase break or hide the cost of a p
     assert.equal(warning(eye,phaseOf(eye)).counter,counter);
     eye={...eye,foe:threshold(eye)};
   }
+});
+
+test('The sail and creature lists agree with boarding eligibility. Older rivals keep their armour',()=>{
+  assert.deepEqual(Object.keys(FOES).filter(shipTarget).sort(),RAIDERS.slice().sort());
+  const m={kind:'ironclad',type:'boss'};
+  const rival=version=>rivalFor(m,3,true,'Furnace',FOES[m.kind].hp,version);
+  assert.equal(rival(0).armour,2);
+  assert.equal(rival(1).armour,2);
+  assert.equal(rival(2).armour,6);
+  assert.ok(!rival(1).strike && rival(2).strike);
+});
+
+test('A boiler needs one strong hit, a quiet ending must avoid breaches, and early hits have a deadline',()=>{
+  const shot=(index,dealt)=>({index,dealt,cmd:{station:'bow'},shot:{rake:false}});
+  const stops=(kind,...shots)=>countered(warning({rival:{strike:STRIKES[kind]},round:1}),{shots});
+  assert.equal(stops('ironclad',shot(0,13),shot(2,19)),false);
+  assert.equal(stops('ironclad',shot(3,20)),true);
+  assert.equal(stops('hydra',shot(1,1)),true);
+  assert.equal(stops('hydra',shot(0,0),shot(2,20)),false);
+  const deathSong=warning({rival:{strike:STRIKES.siren},round:1});
+  assert.ok(countered(deathSong,{wake:30,breaches:0}));
+  assert.ok(!countered(deathSong,{wake:31,breaches:0}));
+  assert.ok(!countered(deathSong,{wake:28,breaches:1}));
+});
+
+test('Boarding plays one crossing at the selected bell. Cutting the stays silences sound and fire',()=>{
+  const {next:state,rig}=play(cast(),'left','iron');
+  const cut=plot(state,order('left','cutRig'),rig);
+  const raid=plot(state,order('left','kegRaid'),rig);
+  assert.match(describeBell(cut,1),/131 m · 4 damage/);
+  assert.equal(landing(cut).label,'Fire stopped');
+  assert.match(landing(raid).label,/Bow −6/);
+  for(const p of [cut,raid]) {
+    const seq=sequence(p),at=seq.bells[1];
+    assert.equal(frameAt(p,seq,at-.01).beat.crossing,null);
+    const middle=frameAt(p,seq,at+.8);
+    assert.equal(middle.volley.id,p.boarding.id);
+    assert.equal(middle.exchange.order.weapon,'board');
+    assert.equal(middle.beat.landed,false);
+    assert.ok(middle.beat.crossing>0 && middle.beat.crossing<1);
+    const boat=crossing(p,middle.beat);
+    assert.ok(distance(boat.at,p.boarding.at)>12 && distance(boat.at,p.boarding.target)>14);
+    const end=frameAt(p,seq,seq.strike+.01);
+    assert.equal(end.beat.t,1);
+    assert.equal(end.beat.landed,true);
+    const cues=sounds(p,{elapsed:seq.salvo-.001},end.beat);
+    if(p===cut) {
+      assert.equal(end.beat.salvo,-1);
+      assert.deepEqual(cues,[]);
+    } else {
+      assert.ok(end.beat.salvo>=0);
+      assert.ok(cues.length>0);
+    }
+  }
+});
+
+test('A boarding order can be the last hit, with exactly one saved reward',()=>{
+  const g=cast();
+  play(g,'left','iron','wick');
+  const p=play(g,'left','iron','kegRaid');
+  assert.equal(p.next.outcome,'won');
+  assert.ok(p.boarding.sunk);
+  assert.equal(p.boarding.dealt,13);
+  const detail={seed:g.ship.battle.seed,round:g.ship.battle.round,mode:'silver'};
+  run(g,'bells.claim',{detail});
+  assert.equal(g.ship.kills,1);
+  const bank=g.ship.bank;
+  assert.equal(turns.perform(g,{type:'fleet',id:'bells.claim',detail}).ok,false);
+  assert.equal(g.ship.bank,bank);
 });

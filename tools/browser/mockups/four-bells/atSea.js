@@ -13,6 +13,7 @@ import { BELLS } from '../../../../src/bells/cards.js';
 import { get } from './hud.js';
 import { art } from './art.js';
 import { face } from './hand.js';
+import { battleSignals, tacticsGuide } from './signals.js';
 
 function label(id,name,icon) {
   const b=get(id);
@@ -22,7 +23,8 @@ function label(id,name,icon) {
   b.querySelector('span+span').textContent=name;
 }
 
-export function atSea(port,{open,close}) {
+export function atSea(port,{open,close},queue,recall) {
+  const signals=battleSignals({open,close},queue,recall);
   const ship=port.read(),log=shipBook(ship);
   const fitted=fittedDeck(ship);
   const mods=MODS.filter(m=>fitted.mods.includes(m.id));
@@ -85,6 +87,7 @@ export function atSea(port,{open,close}) {
       tender.classList.toggle('danger',p.next.tender.hp<p.state.tender.hp);
     }
     if(over && p.next.outcome==='lost') get('report').textContent=port.read().note;
+    signals(p,over);
   }
   function pause(p,over) {
     const left=p.next.outcome==='lost';
@@ -130,6 +133,7 @@ export function atSea(port,{open,close}) {
       <h3>${r.name} · ${r.attack}</h3><p>${r.style} Your opponent is aiming at the stripes. Only your finish after IV matters.
       Outside the stripes, expect ${s.bow} damage within ${s.reach} m. Guard absorbs damage. If a striped attack gets through, the targeted station breaks.</p>
       ${move?`<p><b>${move.name}.</b> ${move.advice} The red course is set before you play any cards.</p>`:''}
+      ${tacticsGuide(p)}
       ${r.armour?`<p>Armour blocks up to ${r.armour} on the first hit each turn. A shot from behind bypasses it.</p>`:''}
       ${r.stages>1?`<p><b>Phase ${phaseOf(s)+1}/${r.stages}.</b> ${threshold(s)?'At '+threshold(s)+' hull the enemy breaks off. Both sides stop firing until the next hand.':'Sink this foe to win.'} Each phase adds 2 attack.</p>`:''}
       ${s.tender?`<p>Keep one crew free or gain 3 guard to protect your tender. Otherwise it loses ${s.tender.harm} hull each turn the foe can attack.</p>`:''}
@@ -190,6 +194,7 @@ export function atSea(port,{open,close}) {
       return 'Sail forward to close the gap'+(p.state.deck.traded?'.':', or trade for a different card.');
     }
     const c=p.kit[order.slots[i].id];
+    if(c.board) return 'Try Board → '+BELLS[i]+' → '+c.name+' · '+c.effect;
     return 'Try '+c.name+' at '+BELLS[i]+' · '+c.effect;
   }
   return {status,guide,pause,gear,prize,hint};

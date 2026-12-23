@@ -5,6 +5,7 @@
  *
  * Usage: node tools/serve.mjs [port]   (default 8080, or $PORT)
  *        npm run preview:reach        (private loopback link, random port)
+ *        npm run preview:combat       (open at the Salt Steps blockade)
  *
  * /tools/ lists every page under tools/ (benches, galleries, mockups): see pages.mjs.
  */
@@ -55,7 +56,7 @@ export function parseRange(header, size) {
   return start <= end && start < size ? { start, end } : null;
 }
 
-async function handle(req, res, mode = 'normal', orders = false) {
+async function handle(req, res, mode = 'normal', previewOptions = '') {
   let filePath;
   try {
     filePath = resolveRequestPath(ROOT, req.url || '/');
@@ -118,7 +119,7 @@ async function handle(req, res, mode = 'normal', orders = false) {
       const entry = mode === 'preview' ? 'previewReach' : 'enableReach';
       body = Buffer.from(body.toString('utf8').replace(
         '<script type="module" src="src/main.js"></script>',
-        `<script type="module">import './tools/${entry}.js${orders ? '?orders' : ''}'; import './src/main.js';</script>`,
+        `<script type="module">import './tools/${entry}.js${previewOptions}'; import './src/main.js';</script>`,
       ));
     }
     const headers = {
@@ -147,8 +148,9 @@ async function handle(req, res, mode = 'normal', orders = false) {
 
 /** A different origin and unlisted path on every launch. No shared password
  * or URL flag in the game. Stop this process to retire the link. */
-export function startReachPreview({ stations = false } = {}) {
+export function startReachPreview({ stations = false, combat = false } = {}) {
   const prefix = '/' + randomBytes(16).toString('hex') + '/';
+  const options = stations ? '' : combat ? '?orders&combat' : '?orders';
   const server = createServer((req, res) => {
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Frame-Options', 'DENY');
@@ -157,7 +159,7 @@ export function startReachPreview({ stations = false } = {}) {
       return;
     }
     req.url = '/' + req.url.slice(prefix.length);
-    return handle(req, res, 'preview', !stations);
+    return handle(req, res, 'preview', options);
   });
   return new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -169,8 +171,10 @@ export function startReachPreview({ stations = false } = {}) {
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain && process.argv[2] === '--reach') {
-  const { url } = await startReachPreview();
-  console.log(`Lantern Isle · Open on this computer\n${url}\nProgress stays in this tab. Press Ctrl+C to stop the preview.`);
+  const combat = process.argv.includes('--combat');
+  const { url } = await startReachPreview({ combat });
+  const start = combat ? 'Salt Steps · Ash Corsair' : 'Lantern Isle';
+  console.log(`${start} · Open on this computer\n${url}\nProgress stays in this tab. Press Ctrl+C to stop the preview.`);
 } else if (isMain) {
   const port = Number(process.argv[2] || process.env.PORT || 8080);
   const test = process.argv[3] === '--test-reach';

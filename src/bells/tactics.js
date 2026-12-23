@@ -1,9 +1,10 @@
 // A warning leaves the ordinary salvo in play. If it survives the pass,
-// the rival commits to a single strike next turn and gives up its chase.
+// the rival aims a heavier strike next turn. Staying near still risks a chase.
 export const TACTICS=2;
 const counters={
   bow:{label:'Land a bow hit',test:p=>p.shots.some(e=>e.dealt && e.cmd.station==='bow')},
   pair:{label:'Land two hits',test:p=>p.shots.filter(e=>e.dealt).length>=2},
+  hard:{label:'Land one hit for 20+',test:p=>p.shots.some(e=>e.dealt>=20)},
   early:{label:'Hit by bell II',test:p=>p.shots.some(e=>e.dealt && e.index<2)},
   quickBow:{label:'Bow hit by II',test:p=>p.shots.some(e=>e.dealt && e.index<2 && e.cmd.station==='bow')},
   stern:{label:'Hit the stern',test:p=>p.shots.some(e=>e.shot.rake)},
@@ -23,21 +24,21 @@ export const STRIKES={
   raider:    strike('Hook and drag', 'helm',10,22,116,'quickBow'),
   queen:     strike('Thorn crown',   'guns',12,48, 46,'stern'),
   siren:     strike('Death song',    'helm',12,51, 43,'quiet'),
-  ironclad:  strike('Boiler blast',  'guns',14,24,110,'pair'),
+  ironclad:  strike('Boiler blast',  'guns',14,24,110,'hard'),
   hydra:     strike('Triple bite',   'bow', 14,36, 84,'quickBow'),
   admiral:   strike('Black flag',    'guns',16,29,108,'stern'),
   leviathan: strike('Black tide',    'helm',18,45, 78,['turn','pair','stern','quiet']),
 };
 
-export function warning(state,phase) {
+export function warning(state,phase=0) {
   const spec=state.rival?.strike;
   if(!spec || !state.primed && (state.round-spec.first)%3!==0) return null;
   const counter=Array.isArray(spec.counter)?spec.counter[phase]:spec.counter;
   return {...spec,counter,answer:counters[counter].label,ready:!!state.primed};
 }
 
-export function countered(warning,pass) {
-  return !!warning && counters[warning.counter].test(pass);
+export function countered(signal,pass) {
+  return counters[signal.counter].test(pass);
 }
 
 // Only the final weapon hit leaves a mark. One successful shot from the

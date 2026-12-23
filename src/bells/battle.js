@@ -196,7 +196,7 @@ export function plot(state,order,rig) {
   const cut=!!boarding?.cmd.suppress;
   const interrupted=!!foe && !transition && !!windup && (cut || countered(windup,{events,shots,wake,breaches}));
   const stopped=cut || !!windup?.ready && interrupted;
-  const chase=!windup?.ready && !danger && distance(end,incoming.at)<=(state.reach??CHASE);
+  const chase=!stopped && !danger && distance(end,incoming.at)<=(state.reach??CHASE);
   const blast=!foe || transition || stopped?0:danger?incoming.power:chase?state.bow??BOW_HIT:0;
   if(watchKit) guard=watchKit.protect(blast,danger,guard,last.faults);
   const drag=state.campaign && foe?Math.max(0,round-12):0;

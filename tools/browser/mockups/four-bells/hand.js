@@ -117,12 +117,13 @@ function readiness(p,item,at) {
   const cmd=e.cmd;
   if(e.error) {
     const fault=Object.values(FAULT).find(label=>e.error.startsWith(label));
-    return {cmd,issue:fault??(e.error.includes('crew')?'No crew':'Intact'),miss:!!fault};
+    const away=e.error.includes('crew away');
+    return {cmd,issue:fault??(away?'Crew away':e.error.includes('crew')?'No crew':'Intact'),miss:!!fault || away};
   }
   if(e.cancelled) return {issue:'Held',cmd};
   if(e.shot && !choice.trial.reason) {
     const {index,dealt}=e;
-    if(dealt) return {hit:true,label:BELLS[index]+' · '+dealt+' hit',index,dealt,cmd};
+    if(dealt) return {hit:true,label:BELLS[index]+' · '+dealt+(e.follow?' hit ✦':' hit'),index,dealt,cmd,follow:e.follow};
     return {miss:true,label:e.shot.miss==='Out of range'?'Too far':'Miss',cmd};
   }
   if(item.id==='patch' && e.fixed.length) return {label:'Fix '+STATIONS[e.fixed[0]],cmd};
@@ -145,7 +146,7 @@ export function showBadges(p,preview=false) {
     const coin=b.querySelector('.denom');
     coin.firstElementChild.textContent=shown.cost;
     coin.classList.toggle('discount',shown.cost<c.cost);
-    b.classList.toggle('synergy',!!(shown.triggered || shown.silent));
+    b.classList.toggle('synergy',!!(shown.triggered || shown.silent || info.follow));
     if(c.power) {
       const note=b.querySelector('.suit');
       const noise=shown.silent?'Silent':(c.noise>0?'+':'−')+Math.abs(c.noise)+' Wake';
@@ -161,7 +162,7 @@ export function showBadges(p,preview=false) {
       b.disabled=dormant;
       const origin=sourceFor(c);
       const description=c.name+(c.tuned?' · Tuned':'')+' · '+(origin?origin.name+' · ':'')+shown.cost+' crew · '+c.text+(shown.silent?' Silenced.':'');
-      const note=label||issue;
+      const note=info.follow?label+' · '+info.follow.name+' bonus included':label||issue;
       b.setAttribute('aria-label',used>=0?'Recall '+c.name+' from '+label:
         description+(note?' '+note:'')+(ship?' Returns every turn.':''));
     }

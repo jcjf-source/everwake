@@ -1,4 +1,4 @@
-// node tools/browser/check-crew-campaign.mjs [--flat] [--webgl1] [--shots] [--late] [--convoy] [--first-voyage]
+// node tools/browser/check-crew-campaign.mjs [--flat] [--webgl1] [--shots] [--late] [--convoy] [--first-voyage] [--tactics]
 // The browser performs each action. The simulation only chooses cards and
 // independently predicts what the normal campaign save should contain.
 import assert from 'node:assert/strict';
@@ -17,7 +17,7 @@ const flat=webgl1 || process.argv.includes('--flat');
 const shots=process.argv.includes('--shots');
 const late=process.argv.includes('--late');
 const s=await startSession();
-const {server,url}=await startReachPreview();
+const {server,url}=await startReachPreview({combat:process.argv.includes('--tactics')});
 const {ev,send,frame}=s;
 const ship=()=>ev("JSON.parse(sessionStorage.getItem('everwake.save'))?.zones.drownedReach.ship");
 const wait=async expr=>assert.ok(await s.until(()=>ev(expr),35000),expr);
@@ -84,9 +84,14 @@ async function play() {
   const order=example(state,rig),p=plot(state,order,rig);
   assert.equal(p.reason,'');
   for(const [i,item] of order.slots.entries()) {
-    if(!item) continue;
+    if(!item || p.kit[item.id].board) continue;
     const source=item.ship?'[data-ship="'+item.ship+'"]':'[data-card="'+item.card+'"]';
     await drag(source,'[data-index="'+i+'"]');
+  }
+  if(p.boarding) {
+    await tap('#board');
+    await tap('[data-cross="'+p.boarding.index+'"]');
+    await tap('[data-party="'+p.boarding.id+'"]');
   }
   if(order.keep) {await tap('#keep');await tap('[data-card="'+order.keep+'"]');}
   assert.equal(await ev(at('#commit')+'.disabled'),false);
@@ -406,13 +411,93 @@ async function firstVoyage() {
   console.log('The next battle dealt the tuned card, and its first turn matched the forecast.');
 }
 
-async function sample(name) {
-  const save=readFileSync('shots/bells/'+name+'.json','utf8');
+async function load(save) {
   await ev("sessionStorage.setItem('everwake.save',"+JSON.stringify(save)+")");
   await reload();
   await ready('#loading[hidden]');
   await s.settleDialog('#start-dialog');
   await frame();
+}
+const sample=name=>load(readFileSync('shots/bells/'+name+'.json','utf8'));
+
+async function tactics() {
+  const label=sel=>ev(at(sel)+'.textContent');
+  await ready('#loading[hidden]');
+  await s.settleDialog('#start-dialog');
+  assert.equal((await ship()).quarry,'steps');
+  assert.equal((await ship()).battle.kind,'corsair');
+  assert.match(await label('#windup'),/Chain volley.*Turn 2/);
+  await shot('warning');
+  await tap('#windup');
+  assert.match(await label('#page'),/Both weapon hits/);
+  await tap('#done');
+  await tap('[data-ship=left]');
+  await tap('[data-ship=iron]');
+  await ready('#mark:not([hidden])');
+  await tap('[data-card=wick]');
+  assert.match(await label('#windup'),/broken/);
+  await tap('#clear');
+  await tap('[data-ship=left]');
+  await tap('[data-ship=iron]');
+  await tap('#commit');
+  await ready('#windup[data-tone=due]');
+  const saved=await ev("sessionStorage.getItem('everwake.save')");
+  await load(saved);
+  assert.match(await label('#windup'),/Chain volley.*Now/);
+  assert.match(await label('#mark'),/Hooked/);
+  assert.match(await label('#enemyOrder'),/21/);
+  await tap('#board');
+  assert.ok(await ev(at('#parties')+'.querySelectorAll("button:disabled").length===2'));
+  await tap('#done');
+  await tap('[data-card="guns:2"]');
+  assert.match(await label('#mark'),/Used/);
+  assert.match(await label('#numbers'),/19/);
+  await tap('#clear');
+  await tap('[data-ship=left]');
+  await ready('#board[data-tone=open]');
+  await shot('opening');
+  await tap('#board');
+  await shot('parties');
+  await tap('[data-cross="1"]');
+  assert.match(await label('#crossingNote'),/131 m/);
+  await tap('[data-party=cutRig]');
+  assert.match(await label('#enemyOrder'),/stopped/);
+  assert.match(await label('#numbers'),/4/);
+  await tap('#board');
+  assert.ok(!await ev(at('#stations')+'.querySelector(".away")'));
+  await screen(2);
+  await shot('opening-touch');
+  await tap('#board');
+  await shot('parties-touch');
+  await tap('[data-cross="1"]');
+  await tap('[data-party=kegRaid]');
+  await ready('#stations [data-station=guns].away');
+  assert.match(await label('#numbers'),/18/);
+  for(const i of [2,3,4,0]) {
+    await screen(i);
+    const size=await ev(`(()=>{const d=${doc},w=d.defaultView;
+      const b=d.querySelector('#rack').getBoundingClientRect();
+      return [w.innerWidth,w.innerHeight,d.documentElement.scrollWidth,b.bottom]})()`);
+    assert.ok(size[2]<=size[0]+1 && size[3]<=size[1]+1,JSON.stringify(size));
+    await shot('raid-'+i);
+  }
+  assert.deepEqual((await ship()).battle,JSON.parse(saved).zones.drownedReach.ship.battle);
+  await tap('#commit');
+  await ready('#board[hidden]');
+  const committed=await ship();
+  assert.deepEqual(committed.battle.bells.turns[1].slots,['left','kegRaid',null,null]);
+  assert.equal(committed.wake,18);
+  assert.equal(committed.battle.hp,33);
+  await tap('#replay');
+  await ready('#game[data-phase=movie]');
+  await s.wait(2420);
+  await shot('raid-replay');
+  await tap('#skip');
+  await load(await ev("sessionStorage.getItem('everwake.save')"));
+  assert.deepEqual((await ship()).battle,committed.battle);
+  assert.ok(resume(await ship()).state.boarded);
+  assert.ok(await ev(at('#board')+'.hidden || '+at('#signals')+'.hidden'));
+  console.log('Two-hit interrupt, reload under threat, Hooked, both parties, desktop and touch, replay and one saved raid passed.');
 }
 // Use saves made by the full campaign simulation (--bells --samples).
 async function checkLate() {
@@ -524,7 +609,8 @@ try {
   `});
   await screen(0);
   await reload();
-  if(late) await checkLate();
+  if(process.argv.includes('--tactics')) await tactics();
+  else if(late) await checkLate();
   else if(process.argv.includes('--first-voyage')) await firstVoyage();
   else {
     await yard();

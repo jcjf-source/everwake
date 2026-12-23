@@ -1,5 +1,6 @@
 import { clamp, lerp, TAU, step } from './courses.js';
 import { shotPath, roll } from './pass.js';
+import { crossing } from './longboat.js';
 import { drawInk } from './ink.js';
 import { framing } from './layout.js';
 
@@ -183,7 +184,19 @@ export function chart(canvas,{paintCourse=drawInk,bounds=framing,design,waterTin
       ship(c,(foe?p.enemy:p.sail)(t),foe,sink,hit,plans[Number(foe)]);
     }
     if(beat) {
-      if(exchange.order.weapon!=='brace') fire(c,exchange,false,beat.shot);
+      if(exchange.order.weapon==='board') {
+        if(beat.impact<.26) {
+          const {start,end,at,h}=crossing(p,beat);
+          const tone=p.boarding.cmd.suppress?'#77ffdb':'#ffdf84';
+          c.strokeStyle=tone;c.lineWidth=1.7;
+          c.beginPath();c.moveTo(start.x,start.z);c.lineTo(end.x,end.z);c.stroke();
+          c.save();c.translate(at.x,at.z);c.rotate(h);
+          c.fillStyle='#341716';c.beginPath();
+          c.moveTo(-7,-3);c.lineTo(4,-3);c.lineTo(10,0);c.lineTo(4,3);c.lineTo(-7,3);
+          c.closePath();c.fill();c.stroke();
+          c.fillStyle=tone;c.fillRect(-2,-2,4,4);c.restore();
+        }
+      } else if(exchange.order.weapon!=='brace') fire(c,exchange,false,beat.shot);
       if(!p.sunk) fire(c,exchange,true,beat.salvo);
     }
     c.restore();
