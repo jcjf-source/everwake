@@ -10,6 +10,7 @@
  *  - `src/main.js` keeps its name and place, so index.html and every path to
  *    `assets/` stand. Names are kept too (only spaces and comments go), so an
  *    error a player sends still reads; a source map lies beside it.
+ *  - The page asks for the script and the stylesheet by what is in them (`?v=`), and the Reach's art stays behind (site-parts.mjs).
  *  - A module finds its art and sound from its own address (`import.meta.url`).
  *    In one file that would be the file's, so each is given the address it had.
  *  - The worker (render/landmarkWorker.js) is a page of its own: a file of its own.
@@ -18,6 +19,7 @@ import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, transform } from 'esbuild';
+import { isPublicAsset, siteHtml, stylesheetsOf } from './site-parts.mjs';
 
 const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const OUT = resolve(process.argv[2] ?? join(REPO, '_site'));
@@ -59,8 +61,7 @@ for (const entry of ENTRIES) {
 
 // The stylesheets, in index.html's order, in the folder they were in (their paths to fonts and art stand).
 const html = await readFile(join(REPO, 'index.html'), 'utf8');
-const LINK = /[ \t]*<link rel="stylesheet" href="(css\/[^"]+)">\r?\n/g;
-const sheets = [...html.matchAll(LINK)].map((m) => m[1]);
+const sheets = stylesheetsOf(html);
 if (!sheets.length) throw new Error('index.html has no stylesheets to join');
 const css = [];
 for (const file of sheets) {
@@ -71,12 +72,12 @@ for (const file of sheets) {
 await mkdir(join(OUT, 'css'), { recursive: true });
 await writeFile(join(OUT, 'css/everwake.css'), css.join(''));
 console.log(`css/everwake.css: ${sheets.length} stylesheets, ${(css.join('').length / 1024).toFixed(0)} KB`);
-let first = true;
-await writeFile(join(OUT, 'index.html'), html.replace(LINK, () => { const l = first ? '  <link rel="stylesheet" href="css/everwake.css">\n' : ''; first = false; return l; }));
+const shipped = { css: css.join(''), js: await readFile(join(OUT, 'src/main.js'), 'utf8') };
+await writeFile(join(OUT, 'index.html'), siteHtml(html, shipped));
 
-// Everything else as it is: the art, and the sounds that lie in src/.
+// Everything else as it is: the art (not the Reach's), and the sounds that lie in src/.
 await cp(join(REPO, 'favicon.svg'), join(OUT, 'favicon.svg'));
-await cp(join(REPO, 'assets'), join(OUT, 'assets'), { recursive: true, filter: (f) => !/\.blend/.test(f) });
+await cp(join(REPO, 'assets'), join(OUT, 'assets'), { recursive: true, filter: (f) => isPublicAsset(relative(REPO, f).split(sep).join('/'), shipped.css + shipped.js) });
 for (const e of await readdir(join(REPO, 'src'), { recursive: true, withFileTypes: true })) {
   if (!e.isFile() || extname(e.name) === '.js') continue;
   const from = join(e.parentPath ?? e.path, e.name);
