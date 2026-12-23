@@ -55,6 +55,8 @@ export function drawCoastFeatures(ctx, view, tiles, boat) {
 // field against the coastline at full resolution. Shared by the flat
 // fallback and the captain's chart. Islands retain their cell borders.
 const depthLayers=new WeakMap();
+// Each band's full width in hex sizes (half of it lies on the water), its colour (the sand's own if none) and a wash over that.
+const beach=[[1.02,'rgba(255,196,160,.13)'],[.76,'rgba(255,208,178,.2)'],[.52,'rgba(255,240,228,.72)'],[.44,null,'rgba(58,26,34,.42)'],[.27,null]];
 export function depthWash(ctx,width,height,size) {
   let layer=depthLayers.get(ctx);
   if (!layer) {
@@ -69,7 +71,16 @@ export function depthWash(ctx,width,height,size) {
   wash.clearRect(0,0,w/scale,h/scale);
   const clip=new Path2D();
   const corners=hexCorners(0,0,size+.6);
+  const beaches=new Map();
   return {
+    /** A hex of sand: its beach runs on under the water next to it, as in the lit view. */
+    shore(p,fill) {
+      if (!beaches.has(fill)) beaches.set(fill,new Path2D());
+      const path=beaches.get(fill);
+      path.moveTo(p.x+corners[0].x,p.y+corners[0].y);
+      for (let i=1;i<6;i++) path.lineTo(p.x+corners[i].x,p.y+corners[i].y);
+      path.closePath();
+    },
     add(p,fill) {
       clip.moveTo(p.x+corners[0].x,p.y+corners[0].y);
       for (let i=1;i<6;i++) clip.lineTo(p.x+corners[i].x,p.y+corners[i].y);
@@ -82,6 +93,14 @@ export function depthWash(ctx,width,height,size) {
       ctx.clip(clip);
       ctx.imageSmoothingEnabled=true;
       ctx.drawImage(layer,0,0,w/scale,h/scale);
+      // Pale shallows, a line of foam, wet sand and dry. Round joins ease the corners of the hexes.
+      ctx.lineJoin='round';
+      for (const [wide,colour,over] of size>9?beach:[]) for (const [fill,path] of beaches) {
+        ctx.lineWidth=size*wide;
+        ctx.strokeStyle=colour??fill;
+        ctx.stroke(path);
+        if (over) {ctx.strokeStyle=over;ctx.stroke(path);}
+      }
       ctx.restore();
     },
   };
