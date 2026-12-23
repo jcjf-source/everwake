@@ -88,7 +88,7 @@ function landingFor(island) {
   return Object.freeze({ land: Object.freeze(beach), water: Object.freeze(hex(beach.q + 1, beach.r)) });
 }
 
-export function createReachWorld(seed, radius = DROWNED_REACH.radius, specs = ISLANDS) {
+export function createReachWorld(seed, radius = DROWNED_REACH.radius, specs = ISLANDS, expand = null) {
   const grid = createHexGrid(radius);
   const seedNumber = seedToNumber(seed);
   const noise = createNoise2D(seedNumber);
@@ -96,9 +96,10 @@ export function createReachWorld(seed, radius = DROWNED_REACH.radius, specs = IS
   const span = 2 * radius + 1;
   const indexOf = h => grid.has(h) ? (h.r + radius) * span + h.q + radius : -1;
   const islands = specs.map(spec => growIsland(spec, seedNumber, noise));
+  for (const island of islands) island.landing = landingFor(island);
+  expand?.(islands, noise, radius);
   const islandByHex = new Map();
   for (const island of islands) {
-    island.landing = landingFor(island);
     for (const h of island.land) {
       const k = indexOf(h);
       if (k < 0 || islandByHex.has(k)) throw new Error('island does not fit the Reach');
@@ -204,7 +205,7 @@ export function createReachWorld(seed, radius = DROWNED_REACH.radius, specs = IS
   };
   return Object.freeze({
     zoneId: DROWNED_REACH.id, seed, seedNumber, radius,
-    generatorVersion: 2, resourceLayoutVersion: 2, poiLayoutVersion: 1, enemyLayoutVersion: 1, anomalyLayoutVersion: 1,
+    generatorVersion: expand ? 3 : 2, resourceLayoutVersion: 2, poiLayoutVersion: 1, enemyLayoutVersion: 1, anomalyLayoutVersion: 1,
     cells: grid.cells, has: grid.has, tileAt, terrainAt, isRim, isWalkable, isSailable,
     harbour, sanctuary: harbour, reachableFromSanctuary: reachable, pass: null, countryAt: none,
     maxVantage: SHATTERED_COAST.lighthouseSight,

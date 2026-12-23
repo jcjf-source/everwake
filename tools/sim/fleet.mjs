@@ -16,7 +16,6 @@
  * legends and pearls after a late defeat. --samples writes importable
  * saves at key stops, including the opening hand of each captain fight. */
 import { equipCrew, playCrew } from './crewOrders.mjs';
-import { startAtHarbour } from '../previewReach.js';
 import { createTurnSystem } from '../../src/core/game.js';
 import { serializeGame, restoreGame } from '../../src/systems/persistence.js';
 import { REGIONS } from '../../src/data/archipelago.js';
@@ -47,6 +46,7 @@ const overworld=process.argv.includes('--overworld');
 const signals=process.argv.includes('--signals');
 const harpoons=process.argv.includes('--harpoons');
 const ocean=process.argv.includes('--ocean');
+const { startAtHarbour }=await import(ocean?'../previewReach.js?oldCoast':'../previewReach.js');
 const shipyard=ocean || process.argv.includes('--shipyard');
 const choices=process.argv.find(arg=>arg.startsWith('--fleet='))?.slice(8).split(',').map(Number)
   ?? (shipyard?[0,2,4]:harpoons?[0,2,6]:[1,3,6]);

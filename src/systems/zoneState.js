@@ -71,7 +71,7 @@ export function restoreZone(data, seed, id, progress, opts = {}) {
   if (!isPlain(w)) return fail('world is missing');
   if (w.seed !== zoneSeed(seed, id)) return fail('world seed does not match the zone');
   if (w.radius !== radius) return fail(`map size ${w.radius} does not match this version's ${radius}`);
-  const world = createZoneWorld(seed, id, opts);
+  const world = createZoneWorld(seed, id, { ...opts, terrainVersion:w.versions?.terrain });
   const want = worldVersions(world);
   if (!isPlain(w.versions) || Object.keys(want).some((k) => w.versions[k] !== want[k])) {
     return fail('the save was made with a different world generator');

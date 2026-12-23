@@ -15,6 +15,7 @@ import { detour, interceptBypass, wayOut } from './seaDetour.js';
 import { CONVOYS } from '../data/convoys.js';
 import { rangeOf } from '../data/shipyard.js';
 import { chartLanes } from './seaLanes.js';
+import { headlands, inlandRoads } from './headlands.js';
 
 export const port = (world,id) => world.islands.find(i=>i.id===id);
 export const mooring = (world,id) => port(world,id).landing.water;
@@ -75,8 +76,8 @@ function indexPassages(w,marks) {
   return index;
 }
 
-export function chartWorld(seed,radius) {
-  const w = createReachWorld(seed,radius,ARCHIPELAGO);
+export function chartWorld(seed,radius,terrainVersion=3) {
+  const w = createReachWorld(seed,radius,ARCHIPELAGO,terrainVersion===2?null:headlands);
   const sites = {}, marks = [], occupied = new Set();
   const add = m => { marks.push(m); occupied.add(hexKey(m.at)); };
   for (const p of w.islands) {
@@ -113,7 +114,7 @@ export function chartWorld(seed,radius) {
     add({id:'dive-'+p.id,at,port:p.id,sea:regionOf(p.id),type:'dive'});
   }
   placeSignals(w,marks,occupied,add);
-  return { ...w, chart:{sites,marks,beacons:indexBeacons(w.islands,CONVOYS),
+  return { ...w, chart:{sites,marks,inland:inlandRoads(w,sites),beacons:indexBeacons(w.islands,CONVOYS),
     lanes:chartLanes(w,marks),passages:indexPassages(w,marks)} };
 }
 

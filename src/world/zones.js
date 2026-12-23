@@ -32,11 +32,14 @@ export function zoneSeed(seed, id) {
 }
 
 /** The optional radius and generator let simulations use small maps and reuse a checked world. */
-export function createZoneWorld(seed, id = FIRST_LAND.id, { radius, makeWorld } = {}) {
+export function createZoneWorld(seed, id = FIRST_LAND.id, { radius, makeWorld, terrainVersion } = {}) {
   const zone = playableZone(id);
   const localSeed = zoneSeed(seed, id);
   const size = radius ?? zone.radius;
-  const world = (makeWorld ?? zone.generate)(localSeed, size);
+  // Only the full voyage has a second coastline. Keep the independent
+  // seven-island generator and the first land on their original signatures.
+  const world = zone.voyage && !makeWorld ? zone.generate(localSeed, size, terrainVersion)
+    : (makeWorld ?? zone.generate)(localSeed, size);
   if (world.zoneId !== id || world.seed !== localSeed || world.radius !== size) {
     throw new Error('the generated world does not match the zone, seed or map size');
   }

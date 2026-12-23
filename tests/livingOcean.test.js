@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTurnSystem } from '../src/core/game.js';
-import { startAtHarbour } from '../tools/previewReach.js';
+// Reproduce the saved bearings and exact rescue clocks of the v2 coast.
+import { startAtHarbour } from '../tools/previewReach.js?oldCoast';
 import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import { hexDistance, hexEquals, hexesInRange, hexNeighbors } from '../src/world/hex.js';
 import { mooring, nextLeg } from '../src/world/seaChart.js';
