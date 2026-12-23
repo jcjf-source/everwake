@@ -7,6 +7,7 @@ This file records notable project changes, newest first. There are no releases y
 
 ### The way in, with an old save
 
+- On some tablets the new-world and recovery screens came up as an empty frame: the title moving behind them used up the graphics memory. The title now holds still while a screen is open over it.
 - With a save that can't be loaded, pressing Back more than once no longer leaves the title screen up with nothing on it to press.
 - A save from too old a version is called old, not damaged. It is still kept as a backup and can be downloaded.
 - The new-world and recovery screens fit phones and tablets again under the painted frames: the seed and its buttons share rows, and more of the backgrounds shows.

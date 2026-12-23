@@ -34,6 +34,8 @@
    WebGL canvas, redrawn behind an opaque menu, made the whole screen flicker. It is back the moment the
    menu starts to go, so the menu still fades away over the map. */
 :root:has(.start-dialog[open]) .world-canvas { visibility: hidden; }
+/* Nor is the HUD over it, whose own moving parts would be kept drawn under the menu. */
+:root:has(.start-dialog[open]) .app > :not(.error-panel, noscript) { visibility: hidden; }
 
 /* ------------------------------------------------------------- the painting behind */
 .title-art { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -420,6 +422,23 @@
   .title-menu > :nth-child(n + 5) { --i: 4; }
   .start-dialog[open]:not([data-loading]) .title-sound { animation: title-fade 1.2s ease-out 1s both; }
 }
+
+/* ------------------------------------------------------------- a screen over the menu
+   Everything that moves here is a layer of the graphics card's own: near a hundred, some 200 MB on a tablet. With a
+   screen open over the menu (a new world, a save that won't load, a question) an Android tablet ran out, and drew that
+   screen's frame with nothing in it. So the menu is held still under one, and is painted as a single picture.
+   (npm run check:recovery counts what is left.) */
+:root:has(dialog[open]:not(.start-dialog)) .start-dialog[open],
+:root:has(dialog[open]:not(.start-dialog)) .start-dialog[open] :is(*, *::before, *::after) {
+  animation: none !important;
+  transition: none !important;
+  will-change: auto !important;
+}
+/* (Where the drift sets out from, so holding it hardly shows.) */
+:root:has(dialog[open]:not(.start-dialog)) .start-dialog[open] .title-art__scene { scale: 1.03; translate: -0.6% 0.4%; }
+/* Once woken, the name has long settled: its letters need no layers, and do not gather again. */
+.start-dialog[open]:not([data-loading], [data-waking]) .title-mark > span > span { animation: none; will-change: auto; }
+
 @keyframes title-drift {
   from { scale: 1.03; translate: -0.6% 0.4%; }
   to { scale: 1.1; translate: 0.8% -1%; }

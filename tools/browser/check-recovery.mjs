@@ -1,6 +1,7 @@
 /**
  * A save from too old a version (npm run check:recovery): the recovery screen says so, stays in front however often
  * Back is pressed (Android's Back closes dialogs as Escape does), and leads on to a new world with the old save kept.
+ * The menu under it is held still, as one picture: moving, its layers took some 200 MB and a tablet drew the screen empty.
  */
 import { readFileSync } from 'node:fs';
 import { startSession } from './cdp.mjs';
@@ -30,6 +31,9 @@ try {
     await s.tap(w / 2, h * 0.4, true);
     check(await s.until(() => reach('recovery-new'), 5000), 'the recovery screen comes up');
     check(await s.ev(`document.getElementById('recovery-title').textContent.includes('older') && document.getElementById('recovery-retry').hidden`), 'the save is called old, with no Try again');
+    await s.wait(1200); // (it has slid in)
+    const drawn = await s.drawnLayers(2);
+    check(drawn.count > 0 && drawn.count <= 20 && drawn.mb <= 90, `the menu is still under it (${drawn.count} layers, ${drawn.mb} MB)`);
     let held = true;
     for (let i = 0; i < 5; i++) { await back(); held &&= await reach('recovery-new'); }
     check(held, 'it stays in front through five presses of Back');
