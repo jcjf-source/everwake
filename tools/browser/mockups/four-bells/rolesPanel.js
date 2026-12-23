@@ -1,7 +1,7 @@
-import { HULLS, TIERS } from '../../../../src/data/hulls.js';
+import { HULLS } from '../../../../src/data/hulls.js';
 import { maxHull } from '../../../../src/systems/naval.js';
 import { POSTS, ROLES, roleFor } from '../../../../src/bells/roles.js';
-import { roleCost, roleProgress, SPECIALISE_WINS, VETERAN_WINS } from '../../../../src/bells/progression.js';
+import { hullTraining, nextUnownedTier, roleCost, roleProgress, SPECIALISE_WINS, VETERAN_WINS } from '../../../../src/bells/progression.js';
 import { HULL_CARDS, equipment } from '../../../../src/bells/equipment.js';
 import { crewFor } from '../../../../src/bells/crossing.js';
 import { pack } from '../../../../src/bells/loadouts.js';
@@ -12,6 +12,7 @@ import { face } from './hand.js';
 import { art } from './art.js';
 
 export function withRole(draft,role) {
+  if(role && draft.role===role.id) return draft;
   return {...draft,role:role?.id,post:role?.post};
 }
 
@@ -32,8 +33,10 @@ function resultText(result) {
   if(!result) return '';
   const outcome=result.outcome==='won'?'Victory':result.outcome==='lost'?'Defeat':'Left early';
   const turns=result.rounds+(result.rounds===1?' turn':' turns');
+  const breaches=result.breaches?` · ${result.breaches} breach${result.breaches===1?'':'es'}`:'';
+  const stops=result.interrupts?` · ${result.interrupts} interrupt${result.interrupts===1?'':'s'}`:'';
   return `<div class="trial-result"><b>${outcome} · ${result.foe}</b> · ${turns} · Dealt ${result.dealt} · Took ${result.taken} ·
-    ${result.used} crew spent · ${result.saved} saved by post · ${result.hull} hull left · ${result.wake} Wake</div>`;
+    ${result.used} crew spent · ${result.saved} saved by post · ${result.hull} hull left · ${result.wake} Wake${breaches}${stops}</div>`;
 }
 
 function line(ship,build,label,trials) {
@@ -54,7 +57,7 @@ function line(ship,build,label,trials) {
 function finances(ship,draft) {
   const cost=roleCost(ship,draft);
   const left=ship.bank-cost;
-  const tier=TIERS.find(t=>t.tier>HULLS[ship.hullId].tier && !ship.fleet.some(i=>HULLS[i].tier===t.tier));
+  const tier=nextUnownedTier(ship);
   if(left<0) return `<b class="shortfall">${-left} more silver needed</b> · Preview for free.`;
   const target=tier?` · ${tier.label} costs ${tier.price}${left<tier.price?' ('+(tier.price-left)+' short)':''}`:'';
   return `<b>${left} silver${cost?' left after saving':''}</b>${target}`;
@@ -62,7 +65,7 @@ function finances(ship,draft) {
 
 export function rolesPanel(ship,draft,original,pinned,trials) {
   const h=HULLS[ship.hullId],roles=ROLES[h.id],role=roleFor(h.id,draft.role);
-  const {wins,chains,veteran,available}=roleProgress(ship,roles[0]);
+  const {wins,chains,veteran,available}=hullTraining(ship);
   const tuned=HULL_CARDS[h.id].cards.find(c=>c.id===draft.tuned);
   const other=HULL_CARDS[h.id].cards.find(c=>c!==tuned);
   const ready=available && !!tuned;
@@ -106,7 +109,8 @@ export function rolesPanel(ship,draft,original,pinned,trials) {
     </div>
     <div class="compare-head"><h4>Opening hand <span>· Crew cost per card</span></h4>
       <div>${role?'<button id="postOrders">Cheaper orders ›</button>':''}
-      ${pinned?'<button id="clearPin">Use saved</button>':''}<button id="pinBuild">${art('anchor')} ${pinned?'Replace pin':'Pin preview'}</button>
+      ${pinned?'<button id="clearPin">Unpin</button><button id="swapBuilds">Swap builds</button>':
+        `<button id="pinBuild">${art('anchor')} Pin preview</button>`}
       <button id="trialBuild" title="Test the preview against the same enemy for free. No damage, loot or silver carries over.">${art('sail')} Free sea trial</button></div>
     </div>
     <div class="build-lines" aria-live="polite">${line(ship,pinned??original,pinned?'Pinned':'Saved',trials)}${line(ship,draft,'Preview',trials)}</div>

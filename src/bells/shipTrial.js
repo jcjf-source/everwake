@@ -26,6 +26,8 @@ export function trialResult(history) {
     taken:history.reduce((n,p)=>n+p.taken,0),
     used:history.reduce((n,p)=>n+p.used,0),
     saved:history.reduce((n,p)=>n+p.events.filter(e=>e.cmd?.staffed).length,0),
+    breaches:history.reduce((n,p)=>n+p.breaches,0),
+    interrupts:history.filter(p=>p.interrupted).length,
     wake:last.wake,hull:last.hp,
   };
 }

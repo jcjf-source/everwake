@@ -3,7 +3,7 @@
 import { checkDuel, makeContact, sailBells } from '../bells/encounter.js';
 import { buy, canSetDeck, makeBook, setDeck, stockOrder } from '../bells/armoury.js';
 import { recoverGear } from '../bells/salvage.js';
-import { SPECIALISE_WINS, VETERAN_WINS } from '../bells/progression.js';
+import { hullTraining, SPECIALISE_WINS, VETERAN_WINS } from '../bells/progression.js';
 import { canTune } from '../bells/tuning.js';
 import { answerSignal, guideOrders, hails, signalOptions, spendWatch, useGuide } from './seaSignals.js';
 import { onCoast, coastObjective } from './firstChain.js';
@@ -274,9 +274,12 @@ function resolveSea(game,a) {
   }
   if(report.loot) s.note+=' '+report.loot;
   if(s.bells) {
-    const wins=s.hullWins[s.hullId];
+    const {wins,chains,veteran}=hullTraining(s);
     if(wins===SPECIALISE_WINS) s.note+=canTune(s)?' New ship roles at the dock.':' Secure a dock to choose a ship role.';
-    if(wins===VETERAN_WINS) s.note+=' Veteran crew. Check alternate posts at the dock.';
+    if(veteran && (wins===VETERAN_WINS || key==='guardian' && !s.season && s.chains===chains))
+      s.note+=' Veteran crew. Switch posts for free at the dock.';
+    else if(wins===VETERAN_WINS && !veteran)
+      s.note+=' Break chain '+chains+' to unlock veteran posts.';
   }
 }
 

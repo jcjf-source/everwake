@@ -4,7 +4,7 @@ import { colours } from '../data/banners.js';
 import { prowRank } from '../data/convoys.js';
 import { watchOf } from '../data/stations.js';
 import { fittedDeck } from './armoury.js';
-import { postOf, roleFor } from './roles.js';
+import { roleFor } from './roles.js';
 
 // Existing campaign fittings use their charges automatically on the first
 // eligible card or incoming strike. Keep all gear effects on the forecast.
@@ -64,7 +64,8 @@ export function shipFit(s,build=fittedDeck(s)) {
   const ranks=s.ranks,mate=s.mate??'bryn';
   const hand=Number(!!pendingHand(s));
   const role=roleFor(s.hullId,build.role);
-  return {gear,mods,skills,tuned:build.tuned??null,role:role?.id,post:postOf(build,role),
+  return {gear,mods,skills,tuned:build.tuned??null,
+    ...(role?{role:role.id,post:build.post??role.post}:{}),
     still:s.finished,levels:{...s.bells.levels},
     bow:ranks.point+Number(!!gear.barb),guns:ranks.guns+2*Number(mate==='asha'),
     pump:ranks.pump+4*Number(mate==='tamsin')+colours(s,1),brace:ranks.struts,

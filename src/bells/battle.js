@@ -144,7 +144,7 @@ export function plot(state,order,rig) {
         if(shot.hits && watchKit) ({guard,wake}=watchKit.firing(e,shot,wake,guard,foe,faults));
         if(shot.hits && sea===DRIFTWOOD && absorbed==null && raftUp(round,quiet(state))) {
           absorbed=timberLoss(shot.damage);
-          e.raft=absorbed;
+          if(state.fit?.mods.plating) e.raft=absorbed;
           shot.damage-=absorbed;
         }
         if(e.id==='guns' && sea===CINDER && !storm(state)) {

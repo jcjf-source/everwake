@@ -1,4 +1,4 @@
-import { HULLS } from '../data/hulls.js';
+import { HULLS, TIERS } from '../data/hulls.js';
 import { roleFor } from './roles.js';
 import { canTune } from './tuning.js';
 
@@ -6,15 +6,25 @@ export const SPECIALISE_WINS=2, VETERAN_WINS=5;
 
 // Victories follow the hull, even when a new tide resets the chain count.
 // Switching roles and changing a trained sailor's post are free in port.
-export function roleProgress(ship,role) {
-  const tier=HULLS[role.owner].tier;
-  const wins=ship.hullWins?.[role.owner]??0;
+export function hullTraining(ship,hullId=ship.hullId) {
+  const tier=HULLS[hullId].tier;
+  const wins=ship.hullWins?.[hullId]??0;
   const price=[24,38,54][tier-1];
-  const owned=ship.bells?.roles?.includes(role.id)??false;
-  const available=ship.fleet.includes(role.owner) && canTune(ship) && wins>=SPECIALISE_WINS;
+  const available=ship.fleet.includes(hullId) && canTune(ship) && wins>=SPECIALISE_WINS;
   const chains=2*tier-1;
   const veteran=available && wins>=VETERAN_WINS && (ship.season>0 || ship.chains>=chains);
-  return {wins,price,owned,cost:owned?0:price,available,chains,veteran};
+  return {wins,price,available,chains,veteran};
+}
+
+export function roleProgress(ship,role) {
+  const training=hullTraining(ship,role.owner);
+  const owned=ship.bells?.roles?.includes(role.id)??false;
+  return {...training,owned,cost:owned?0:training.price};
+}
+
+export function nextUnownedTier(ship) {
+  const current=HULLS[ship.hullId].tier;
+  return TIERS.find(t=>t.tier>current && !ship.fleet.some(id=>HULLS[id].tier===t.tier));
 }
 
 export function roleFits(ship,build,hullId,buying) {

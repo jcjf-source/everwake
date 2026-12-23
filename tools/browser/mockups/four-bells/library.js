@@ -352,21 +352,25 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
       return testDraft(berth,draft,result=>{
         if(result) trials.set(key,result);
         outfit();
-        message(result?'Trial logged. Pin this build to compare it with another.':'Back in port. Your draft and silver are untouched.');
+        message(!result?'Back in port. Your draft and silver are untouched.':
+          pinned?'Trial logged. Swap builds to use the pinned one.':'Trial logged. Pin this build to compare it with another.');
         get('trialBuild').focus({preventScroll:true});
         if(result) get('outfit').querySelector('.build-lines').scrollIntoView({block:'nearest'});
       });
     }
     if(b.id==='pinBuild') pinned=draft;
+    else if(b.id==='swapBuilds' && pinned) [pinned,draft]=[draft,pinned];
     else if(b.id==='clearPin') pinned=null;
     else if(post) draft={...draft,post};
     else if(role || b.id==='noRole') draft=withRole(draft,ROLES_BY_ID.get(role));
     else return;
     refreshKit();
     render();
-    const focus=role?'[data-role="'+role+'"]':post?'[data-post="'+post+'"]':b.id==='clearPin'?'#pinBuild':'#'+b.id;
+    const focus=role?'[data-role="'+role+'"]':post?'[data-post="'+post+'"]':
+      b.id==='clearPin'?'#pinBuild':b.id==='pinBuild'?'#swapBuilds':'#'+b.id;
     get('outfit').querySelector(focus)?.focus({preventScroll:true});
     message(b.id==='pinBuild'?'Preview pinned. Try another build to compare.':
+      b.id==='swapBuilds'?'Pinned build moved to preview. Save to fit it or swap back.':
       quote?'Save deck buys this role for '+quote+' silver.':'Save to fit this build for free.');
   }
   get('outfit').onclick=e=>{

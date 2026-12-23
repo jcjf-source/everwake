@@ -54,7 +54,7 @@ function contact(s,build,mark=start.world.chart.marks.find(m=>m.id==='gulls')) {
   ship.battle=makeContact(ship,mark,123);
   return resume(ship);
 }
-const order=(...ids)=>ids.reduce((o,id,i)=>put(o,i,SHIP.includes(id)?aboard(id):pick(id)),initial());
+const order=(...ids)=>ids.reduce((o,id,i)=>id?put(o,i,SHIP.includes(id)?aboard(id):pick(id)):o,initial());
 
 test('the yard takes the quoted silver once on save and remembers each hull and paid role',()=>{
   const g=ready(),s=g.ship,stock=fittedDeck(s),hunter=specialise(s);
@@ -127,6 +127,8 @@ test('old books need no migration and corrupt, missing and duplicate licences ar
   const g=ready(),s=g.ship;
   assert.equal(s.bells.roles,undefined);
   assert.equal(bookFits(reload(g).ship),true);
+  const {state}=contact(s,fittedDeck(s));
+  assert.ok(!('role' in state.fit) && !('post' in state.fit));
   act(g,'bells.outfit',{...specialise(s),price:24});
   for(const roles of [null,{},['hunter','hunter'],['knife'],['hunter','knife'],['constructor'],undefined]) {
     const copy=structuredClone(s);
@@ -208,6 +210,71 @@ test('same Skiff, same approach, different shot sequence, crew, guard, noise and
   const tracker=comboTracker({...quiet.state,carry:{assist:1}});
   assert.equal(tracker.before(quiet.kit.iron,0,0,0).cost,0);
   assert.equal(tracker.before(quiet.kit.hushBolt,1,0,0).cost,0);
+});
+
+// Resolve a role order against the real opening, with any setup on earlier
+// bells. Each case must be possible from that hull's own starting hand.
+function playRole(id,before=[],changes={}) {
+  const role=ROLES_BY_ID.get(ROLE_CARDS.get(id).role);
+  const s=ready().ship;
+  s.hullId=role.owner;
+  const {state,rig}=contact(s,specialise(s,role));
+  const p=plot({...state,...changes},order(...before,id),rig);
+  assert.equal(p?.reason,'',id);
+  return {...p.events[before.length],carry:p.next.carry};
+}
+
+test('role weapons check Wake, cover and timing on the bell they fire',()=>{
+  const power=(id,wake)=>playRole(id,[],{wake}).cmd.power;
+  assert.deepEqual([power('hushBolt',30),power('hushBolt',31)],[18,10]);
+  assert.deepEqual([power('nightGuns',30),power('nightGuns',31)],[29,13]);
+  assert.deepEqual([power('furnaceShell',59),power('furnaceShell',60)],[19,35]);
+  assert.equal(playRole('parapet').cmd.power,33);
+  assert.equal(playRole('parapet',[null],{round:2}).cmd.power,15);
+  assert.equal(playRole('finalOrder').cmd.power,16);
+  const final=playRole('finalOrder',[null,null,null]);
+  assert.equal(final.cmd.power,34);
+  assert.deepEqual(final.carry,{assist:2});
+  assert.equal(playRole('squallWheel',['iron'],{approach:'storm'}).guard-
+    playRole('squallWheel',['iron']).guard,14);
+});
+
+test('a turn, a connected bow shot, powder and a stern approach each reward different role weapons',()=>{
+  assert.equal(playRole('leeGuns').cmd.power,8);
+  assert.equal(playRole('leeGuns',['left','iron']).cmd.power,19);
+  assert.equal(playRole('flensing',['iron']).cmd.power,11); // misses
+  assert.equal(playRole('flensing',['left','iron']).cmd.power,25);
+  const alongside={player:{x:0,z:0,h:0},enemy:{x:60,z:200,h:0}};
+  assert.equal(playRole('shootingStar',[null],alongside).cmd.power,12);
+  const star=playRole('shootingStar',['grape'],alongside);
+  assert.equal(star.cmd.power,27);
+  assert.ok(star.shot.hits);
+  const stern=playRole('ivoryLance',[],{player:alongside.player,enemy:{x:220,z:0,h:0}});
+  assert.ok(stern.shot.rake);
+  assert.equal(stern.dealt,stern.cmd.power+5+12);
+  assert.equal(playRole('coralKnife').paid,undefined);
+  assert.deepEqual(playRole('coralKnife',['left','reefRun']).paid,{guard:5});
+  assert.deepEqual(playRole('beak',['left']).paid,{guard:9,bonus:9});
+  assert.equal(playRole('redFuse',['left']).carry,undefined);
+  assert.deepEqual(playRole('redFuse').carry,{bonus:6});
+});
+
+test('damage control, turns and guard split their benefits between this watch and the next',()=>{
+  const damaged={wake:44,hp:6,faults:['guns','bow']};
+  assert.equal(playRole('runningPatch',[],damaged).assist,0);
+  const running=playRole('runningPatch',['left'],damaged);
+  assert.deepEqual([running.assist,running.heal,running.fixed.length],[2,4,2]);
+  const fire=playRole('firebreak',[],damaged);
+  assert.deepEqual([fire.wake,fire.bonus,fire.heal,fire.fixed.length],[24,12,5,2]);
+  const mercy=playRole('mercy',[],{...damaged,faults:['helm','guns','bow']});
+  assert.deepEqual([mercy.heal,mercy.fixed.length,mercy.carry],[8,3,{guard:10,assist:1}]);
+  const moon=playRole('moonWake',[],{wake:20});
+  assert.deepEqual([moon.bonus,moon.wake,moon.silence],[8,2,2]);
+  const line=playRole('whaleLine',[],{wake:20});
+  assert.deepEqual([line.bonus,line.wake,line.carry],[8,4,{guard:5}]);
+  assert.deepEqual(playRole('doubleHull').carry,{guard:8,bonus:6});
+  assert.deepEqual(playRole('grandTurn').carry,{assist:2,bonus:10});
+  assert.equal(playRole('boardingRun').silence,1);
 });
 
 test('a post cannot change at sea and its forecast is identical after saving mid-fight',()=>{

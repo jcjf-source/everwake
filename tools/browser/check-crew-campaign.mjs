@@ -502,6 +502,13 @@ async function shipProgression() {
   assert.match(await text('#useDeck'),/24 silver/);
   assert.equal((await ship()).bank,fresh.bank);
   await shot('ship-compare');
+  const first=await text('.compare-build:first-child .trial-result');
+  const second=await text('.compare-build:last-child .trial-result');
+  await tap('#swapBuilds');
+  assert.match(await text('.compare-build:last-child'),/Silent Hunter/);
+  assert.equal(await text('.compare-build:last-child .trial-result'),first);
+  await tap('#swapBuilds');
+  assert.equal(await text('.compare-build:last-child .trial-result'),second);
   await tap('#postOrders');
   assert.equal(await ev(at('#rarity')+'.value'),'posted');
   assert.ok(await ev(doc+'.querySelectorAll("[data-design]").length>0'));
@@ -513,6 +520,10 @@ async function shipProgression() {
   await tap('#specialise');
   assert.equal(await ev(doc+'.querySelectorAll(".trial-result").length'),1);
   assert.match(await text('.build-lines'),/Silent Hunter/);
+  await tap('#swapBuilds');
+  assert.equal(await text('.compare-build:last-child .trial-result'),first);
+  await tap('#swapBuilds');
+  assert.equal(await ev(at('.compare-build:last-child .trial-result')),null);
   for(const i of [0,2,3,4,5]) {
     await screen(i);
     for(const sel of ['#outfit','.role-options','.build-lines','.libraryFoot']) await fits(sel);
@@ -520,11 +531,15 @@ async function shipProgression() {
       await tap('[data-role=corsair]');
       await shot('ship-roles-touch');
       await tap('[data-post=bow]');
+      await tap('[data-role=corsair]');
+      assert.equal(await ev(at('[data-post=bow]')+'.getAttribute("aria-pressed")'),'true');
       await shot('ship-post-touch');
       await fits('.compare-head');
     }
   }
   await screen(0);
+  await tap('#clearPin');
+  assert.equal(await ev(at('#swapBuilds')),null);
   await tap('#undoDeck');
   await tap('[data-role=corsair]');
   await tap('[data-post=bow]');

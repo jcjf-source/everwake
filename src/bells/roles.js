@@ -101,4 +101,3 @@ export const ROLES=[
 export const ROLES_BY_ID=new Map(ROLES.flat().map(r=>[r.id,r]));
 export const ROLE_CARDS=new Map(ROLES.flat().map(r=>[r.card.id,r.card]));
 export const roleFor=(hullId,id)=>ROLES[hullId]?.find(r=>r.id===id);
-export const postOf=(build,role)=>role?build.post??role.post:null;

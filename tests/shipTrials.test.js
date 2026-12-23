@@ -7,6 +7,7 @@ import { opening } from '../src/bells/encounter.js';
 import { commands } from '../src/bells/cards.js';
 import { trialResult, trialShip } from '../src/bells/shipTrial.js';
 import { ROLES } from '../src/bells/roles.js';
+import { nextUnownedTier } from '../src/bells/progression.js';
 import { HULL_CARDS } from '../src/bells/equipment.js';
 import { HULLS } from '../src/data/hulls.js';
 import { plot } from '../src/bells/battle.js';
@@ -100,6 +101,41 @@ test('preview, trial and victory share no mutable progress, replay or reward wit
   assert.match(page,/Victory · Hook brig/);
   assert.equal(page.match(/trial-result/g).length,1);
   assert.deepEqual(before,s);
+});
+
+test('a breached run keeps the warning in the comparison after Wake drops',()=>{
+  const {s,draft}=atYard();
+  s.wake=96;
+  const runner=withRole(draft,ROLES[0][2]);
+  const {state,rig}=opening(trialShip(s,deckChoice(runner)));
+  const pass=plot(state,{slots:[{id:'redFuse',card:'redFuse'},null,null,null],keep:null},rig);
+  assert.equal(pass.reason,'');
+  const result=trialResult([pass]);
+  assert.equal(result.breaches,1);
+  assert.equal(result.wake,28);
+  assert.ok(result.taken>=9);
+  const summary=new Map([[trialKey(s,runner),result]]);
+  assert.match(rolesPanel(s,runner,draft,null,summary),/28 Wake · 1 breach/);
+  assert.equal(s.wake,96);
+});
+
+test('the role budget deducts the quote and skips tiers where a ship is already berthed',()=>{
+  const {s,draft}=atYard();
+  const hunter=withRole(draft,ROLES[0][0]);
+  s.fleet=[0,1];
+  s.bank=120;
+  const page=()=>rolesPanel(s,hunter,draft,null);
+  assert.equal(nextUnownedTier(s).price,110);
+  assert.match(page(),/96 silver left after saving.*110 \(14 short\)/);
+  s.fleet.push(2);
+  assert.equal(nextUnownedTier(s).price,260);
+  assert.match(page(),/260 \(164 short\)/);
+  s.bells.roles=['hunter'];
+  assert.match(page(),/260 \(140 short\)/);
+  s.fleet.push(5);
+  assert.equal(nextUnownedTier(s),undefined);
+  assert.doesNotMatch(page(),/260 \(/);
+  assert.equal(s.bank,120);
 });
 
 test('a trial respects training, prize copies and the secure-dock flow',()=>{

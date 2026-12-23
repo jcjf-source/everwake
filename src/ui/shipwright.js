@@ -2,7 +2,7 @@ import { HULL_TRAITS } from '../bells/crossing.js';
 import { equipment } from '../bells/equipment.js';
 import { fittedDeck, sockets } from '../bells/armoury.js';
 import { POSTS, ROLES, roleFor } from '../bells/roles.js';
-import { roleProgress, SPECIALISE_WINS, VETERAN_WINS } from '../bells/progression.js';
+import { hullTraining, nextUnownedTier, roleProgress, SPECIALISE_WINS, VETERAN_WINS } from '../bells/progression.js';
 import { INDEX } from '../bells/catalogue.js';
 import { HULLS, PARTS, hullOf, knots, crewOf, capacity } from '../data/shipyard.js';
 import { TIERS, tierOf, tierHulls } from '../data/hulls.js';
@@ -48,7 +48,7 @@ function progress(ship,menu) {
   if(!goal) return '<p class="fully-built">All 8 fitting slots open · '+wins+' wins on this hull</p>';
   const need=ship.chains<grade?' · Break '+chainCount(grade):'';
   const socket=ship.bells && hullOf(ship).slots%2===1?' · +1 upgrade socket':'';
-  const next=TIERS.find(t=>t.tier>HULLS[ship.hullId].tier && !ship.fleet.some(id=>HULLS[id].tier===t.tier));
+  const next=nextUnownedTier(ship);
   const left=ship.bank-price;
   const after=ship.bells && refit && left>=0 && next?
     `<small>After refit · ${left} silver · ${next.label} costs ${next.price}${left<next.price?' ('+(next.price-left)+' short)':''}</small>`:'';
@@ -82,7 +82,9 @@ function blueprint(ship) {
 function branches(ship,active) {
   const build=fittedDeck(ship);
   const choices=ROLES[ship.hullId];
-  const {price,wins,chains}=roleProgress(ship,choices[0]);
+  const {price,wins,chains,veteran}=hullTraining(ship);
+  const training=veteran?'Veteran posts unlocked':
+    'Veteran posts open at '+VETERAN_WINS+' wins'+(ship.season?'':' and '+chainCount(chains));
   const count=choices.filter(r=>roleProgress(ship,r).owned).length;
   const priceTag=count===choices.length?'All owned':price+' silver each';
   return `<details class="hull-roles">
@@ -96,7 +98,7 @@ function branches(ship,active) {
         <span>${owned?role.card.name+' · ':''}${role.style}</span>
         <small>${post.name} · ${post.work}　/　Veteran · ${POSTS[role.veteran].name}</small></div>`;
     }).join('')}
-    <p>${wins} wins here · Veteran posts open at ${VETERAN_WINS} wins and ${chainCount(chains)}.</p>
+    <p>${wins} ${wins===1?'win':'wins'} here · ${training}.</p>
     ${active?`<button data-crew-deck="${build.tuned?'roles':'tune'}">${build.tuned?'Compare roles and try at sea':'Inspect hull tuning'} ›</button>`:''}
   </details>`;
 }
