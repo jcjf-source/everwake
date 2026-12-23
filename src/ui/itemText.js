@@ -117,11 +117,14 @@ export function verseText(id) {
   return `${WILDSONGS[v.song].song}, sung while worn: ${one} (II: ${two}), in place of its own lines`;
 }
 
+/** Phrases in a line: "a, b", or "a; b, with more to say; c" where one has a comma of its own (a rider's or a link's line). */
+const inList = (said) => said.join(said.some((s) => s.includes(', ')) ? '; ' : ', ');
+
 /** What a worn item adds: "+2 attack", "+1 defence", "+3 attack, start each fight with Ward 2" (or "" for nothing, or for what cannot be worn). */
 export function bonusText(id) {
   const d = itemDef(id);
   if (!d || !SLOTS.includes(d.kind)) return '';
-  const said = [d.attack ? `+${d.attack} attack` : '', d.defense ? `+${d.defense} defence` : '', ...describeRules(d.rules)].filter(Boolean).join(', ');
+  const said = inList([d.attack ? `+${d.attack} attack` : '', d.defense ? `+${d.defense} defence` : '', ...describeRules(d.rules)].filter(Boolean));
   const verse = verseText(id);
   return said && verse ? `${said}. ${verse}` : said || verse;
 }
@@ -154,7 +157,7 @@ export function effectText(id) {
 export const SLOT_NAMES = Object.freeze({ weapon: 'Weapon', offhand: 'Off-hand', armor: 'Armour', charm: 'Charm' });
 
 /** What the gear worn changes in a fight, as one line: "In a fight: +1 energy on the first turn, +2 block from block cards" (or "" for nothing). */
-export const describePassives = (rules) => { const said = describeRules(rules); return said.length ? `In a fight: ${said.join(', ')}` : ''; };
+export const describePassives = (rules) => { const said = describeRules(rules); return said.length ? `In a fight: ${inList(said)}` : ''; };
 
 /** "Attack 4 · Defence 1" */
 /** "Attack 6 · Defence 1", and "· Focus 2" (what spells add) when `s.focus` is known. */

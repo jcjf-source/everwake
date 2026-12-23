@@ -404,7 +404,7 @@ test('the battle panel shows uses on the card and in its name; the Pack dialog l
   assert.equal(PT.chargedName('fireFlask', 1), 'Fire Flask · 1 use');
   assert.equal(PT.describePouchHeading(2, 3), 'Pouch · 2/3 cards');
   assert.deepEqual(PT.pouchRows([{ id: 'whirlwind', charges: 1 }]), [{
-    index: 0, card: 'whirlwind', name: 'Whirlwind · 1 use', detail: 'Strike every enemy, +2 attack. (of 2 uses when new)',
+    index: 0, card: 'whirlwind', name: 'Whirlwind · 1 use', detail: 'Strike every enemy, +2 attack. 2 uses when new.',
     drop: { text: 'Drop', label: 'Drop Whirlwind · 1 use: it is gone for good' },
   }]);
   // A piercing card's face shows the pierced damage, whichever enemy is selected.
