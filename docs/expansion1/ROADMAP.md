@@ -6,7 +6,7 @@ This is the checklist for the expansion. Check a box when the feature works in t
 
 ## Which build has what?
 
-On 23 December 2026, `main` gained the [combat](#2-combat-depth), [ship progression](#3-ship-progression), [living ocean](#4-living-ocean) and [island](#5-island-diversity) updates. All five local starts below use the private launcher. On `feat/reach-card-orders`, these same starts use [card combat](PLAYTEST.md#what-to-try-in-combat) for new Four Bells encounters.
+On 23 December 2026, `main` gained the [combat](#2-combat-depth), [ship progression](#3-ship-progression), [living ocean](#4-living-ocean) and [island](#5-island-diversity) updates. All five private starts now use [card combat](PLAYTEST.md#what-to-try-in-combat) for new Four Bells encounters. The [harbour studies](../../tools/harbour/README.md) are separate prototypes. The public site excludes the [phone build](PLAYTEST.md#start-here).
 
 | Start on `main` | Reach content |
 |---|---|

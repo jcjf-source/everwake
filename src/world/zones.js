@@ -7,15 +7,17 @@ const zones = new Map([
   [FIRST_LAND.id, Object.freeze({ ...FIRST_LAND, generate: createWorld })],
 ]);
 
-// The shipped game stops at the overlook. Only the local playtest and
+// The shipped game stops at the overlook. Only the playtest and
 // the simulation tools supply the second map's generator.
-export function registerReach({ createReachWorld, originalHarbour }, preview = null, voyage = null, shore = null) {
+export function registerReach({ createReachWorld, originalHarbour }, preview = null, voyage = null, shore = null, storage = null) {
   zones.set(DROWNED_REACH.id, Object.freeze({
-    ...DROWNED_REACH, generate: createReachWorld, originalHarbour, preview, voyage, shore,
+    ...DROWNED_REACH, generate: createReachWorld, originalHarbour, preview, voyage, shore, storage,
   }));
 }
 
 export const reachAccess = () => zones.get(DROWNED_REACH.id);
+/** Whether a playtest's progress outlasts its tab (it has a storage of its own on this device). */
+export const playtestKept = () => !!reachAccess()?.storage;
 
 /** Unknown zones must never silently load the first land. */
 export function playableZone(id) {

@@ -1,4 +1,4 @@
-/** Entry point for the loopback playtest. Never loaded by the ordinary game. */
+/** Shared by the loopback preview and the separate phone build. Excluded from GitHub Pages. */
 import { createGame, createTurnSystem } from '../src/core/game.js';
 import { parseSave } from '../src/systems/persistence.js';
 import { STAIR_LANDINGS } from '../src/data/events/pass.js';
@@ -6,6 +6,7 @@ import { createZoneWorld, registerReach } from '../src/world/zones.js';
 import { mooring } from '../src/world/seaChart.js';
 import * as coast from '../src/world/campaign.js';
 import * as shore from '../src/ui/shore.js';
+import { playtestStorage } from '../src/systems/playtestSlot.js';
 
 // Start a throwaway campaign at a cleared pass. Take the real stair so the
 // return journey, discoveries and saves work exactly as they do in play.
@@ -63,4 +64,4 @@ const start = orders && options.has('ships') ? startAtShipyard :
 registerReach({ ...coast, createReachWorld: (seed, radius, terrain=coastline) => coast.createReachWorld(seed, radius, orders, terrain) }, start, async (...args) => {
   const { openVoyage } = await import('../src/ui/voyage.js');
   openVoyage(...args);
-}, shore);
+}, shore, options.has('keep') ? playtestStorage : null);

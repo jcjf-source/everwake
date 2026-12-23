@@ -1,12 +1,14 @@
 # Sailing the Drowned Reach
 
-On `feat/reach-card-orders` the crew sails the ship during battles. Plan attacks, guard and boosts from your hand. The private campaign includes [the new islands](#the-broken-span), [naval encounters](#try-the-corsair-at-salt-steps), [ship roles](#try-two-builds-at-the-sunken-crown) and [dangerous crossings](#try-the-living-ocean-at-widows-knot). The regular game still stops at the overlook. See the [expansion checklist](ROADMAP.md) for earlier builds and open work, or the [original design](DROWNED_REACH.md) for the short skiff trial.
+In the private campaign on `main` the crew sails the ship during battles. Plan attacks, guard and boosts from your hand. Try [the new islands](#the-broken-span), [naval encounters](#try-the-corsair-at-salt-steps), [ship roles](#try-two-builds-at-the-sunken-crown) and [dangerous crossings](#try-the-living-ocean-at-widows-knot). The regular game still stops at the overlook. See the [expansion checklist](ROADMAP.md) for earlier builds and open work, or the [original design](DROWNED_REACH.md) for the short skiff trial.
 
 ## Start here
 
-Run `npm run preview:reach` and open the printed link on this computer. A fresh preview starts you at the quay with the stair cleared. It uses your expedition’s real deck, equipment, health and rewards on land. You can also import a first-land save and take that character down the stair.
+**On this computer.** Run `npm run preview:reach` and open the printed link on this computer. A fresh preview starts you at the quay with the stair cleared. It uses your expedition’s real deck, equipment, health and rewards on land. You can also import a first-land save and take that character down the stair.
 
-**Keep your progress.** Refresh to resume in the same tab. Before closing it, choose **Export campaign** at a dock or under the ship’s **Log**. Use **Menu → Import save** in any new Reach preview and confirm the file. Importing replaces that tab’s game. The regular game keeps its own save. The standalone skiff trial has a separate score and replay.
+**Keep your progress.** Refresh to resume in the same tab. Before closing it, choose **Export campaign** at a dock or under the ship’s **Log**. Use **Menu → Import save** in any new Reach preview and confirm the file. Importing replaces that preview’s game. The regular game keeps its own save. The standalone skiff trial has a separate score and replay.
+
+**Private phone build.** `npm run build:playtest` prepares `_playtest/` for private testing. Use `npm run build:playtest -- path/to/empty-folder` for another copy. Serve the folder privately over HTTP and open `reach-playtest.html`. That page keeps a separate save on the device after the tab closes. Clearing the browser’s site data clears both saves. `npm run check:playtest` runs the page in an emulated phone on this computer. The phone build stays off GitHub Pages.
 
 **Older fleets.** A campaign created with station combat still uses those rules. Finish the current encounter, export a copy and choose **Switch to Four Bells** at a secure dock to use cards for future sea encounters. You keep your ships, silver, fittings, landing party and chart progress. The switch is permanent for that save. The separate [standalone study](#standalone-card-preview) keeps its own collection. If a Four Bells fight is already underway, finish it with its original rules. Your next contact uses the new cards.
 

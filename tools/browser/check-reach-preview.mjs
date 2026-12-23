@@ -78,7 +78,7 @@ try {
   for (const data of [gathered, returned]) {
     const result = await s.ev(`import('./src/systems/persistence.js').then(m => m.parseSave(${JSON.stringify(JSON.stringify(data))}))`);
     assert.equal(result.ok, false);
-    assert.match(result.error, /local preview/);
+    assert.match(result.error, /its playtest/);
   }
   assert.deepEqual(s.logs.filter(l => /EXC |LOG error|THREE.WebGLProgram/.test(l)), []);
   console.log('Ordinary game keeps the harbour locked and the cliff stair usable.');

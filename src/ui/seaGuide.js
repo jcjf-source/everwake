@@ -1,3 +1,4 @@
+import { playtestKept } from '../world/zones.js';
 import { crossingAdvice } from '../bells/crossing.js';
 import { SEA_RULES } from '../data/seaRules.js';
 import { SEAS } from '../data/archipelago.js';
@@ -26,7 +27,7 @@ export function guidePages(s,fleet) {
       part('Your orders',objective(s))+
       part('First crossing',s.bells?'Choose a free hull. Cast off & plot sets a course you can inspect, change or sail. Scout Gull Rock or pick a different beach. The Skiff boosts hits with a free Rally. The Cutter has a bigger hold. Follow the missing keepers in the captain’s log.':'Set sail at Lantern Isle. Tap the compass to plot Gull Rock. Scout its blockade before committing. The skiff can come about once for free each round.')+
       part('Hold a stretch of coast','Take four islands in one sea. That opens its fortress. Beat the captain ashore, then challenge the guardian from the dock to break a chain.')+
-      part('Keep the voyage','This playtest saves in the current tab. Export campaign at a dock or in Log before closing it. Open a new preview and use Menu → Import save to continue.'));
+      part('Keep the voyage',(playtestKept()?'This playtest saves on this device, apart from your main game. ':'This playtest saves in the current tab. ')+'Export campaign at a dock or in Log for a copy to keep. Open the playtest anywhere and use Menu → Import save to continue.'));
     page('helm','Sailing','Read the water',
       part('Set a course','Tap nearby water to move. Tap farther water, an island or the compass to plot, then tap again to sail. Under way, tap water to steer or the ship to stop. Chart reaches distant ports.')+
       part('At the waterline','Open Waterline and select Steer. Tap the sea, a visible tower or the dial to plot. Choose Sail. Once moving, each new heading takes effect straight away. Stop sailing keeps the course.')+

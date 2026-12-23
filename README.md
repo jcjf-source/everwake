@@ -38,7 +38,7 @@ node tools/serve.mjs 3000   # or choose a port
 
 The [full campaign and four shorter playtests](docs/expansion1/ROADMAP.md#which-build-has-what) are available on `main`. Try **Shipyard → Cast off & plot → Sail & hail** to meet the ferryman on the crossing.
 
-Use `npm run preview:combat` to [face the Ash Corsair at Salt Steps](docs/expansion1/PLAYTEST.md#try-the-corsair-at-salt-steps). Play **Tack left → Harpoon → Sail four bells**, then **Tack left → Board → II** to compare boarding parties. You can keep sailing after the fight.
+Use `npm run preview:combat` to [face the Ash Corsair at Salt Steps](docs/expansion1/PLAYTEST.md#try-the-corsair-at-salt-steps). Play **Take shelter → Rally → Steel bolt → Harpoon** and choose **Resolve turn**. The crew sails the ship while you block the first attack and interrupt Chain volley. You can keep sailing after the fight.
 
 Use `npm run preview:ships` to [try two builds of the same boat](docs/expansion1/PLAYTEST.md#try-two-builds-at-the-sunken-crown). Open **Ship roles → Silent Hunter → Free sea trial**. Pin the result and try **Powder Runner** against the same brig. **Save deck** buys the role.
 
@@ -47,6 +47,8 @@ Use `npm run preview:ocean` to [sail through Widow’s Knot](docs/expansion1/PLA
 Run `npm run preview:islands` to [look for the unlit lantern at Lowtide](docs/expansion1/PLAYTEST.md#the-broken-span). Try **Waterline → Coast**, then **Go ashore → Island**. The six seas each have a ruin, a dungeon and a choice of rewards for the ship or the landing party. The full voyage includes these islands from the start.
 
 **Before closing the tab, choose Export campaign** at a dock or in the ship’s **Log**. Refresh resumes in the same tab. Use **Menu → Import save** in a fresh preview to continue later. Ctrl+C stops the server. Each launch prints a new loopback link. The regular save stays separate. GitHub Pages and `npm start` keep the harbour closed.
+
+**Private phone testing.** `npm run build:playtest` prepares a [separate phone build](docs/expansion1/PLAYTEST.md#start-here) in `_playtest/` with its own persistent save. GitHub Pages only publishes `_site/`. The three [harbour studies](tools/harbour/README.md) run separately from the campaign.
 
 **Short skiff trial.** On Lantern Isle choose **Shipyard → Log → Skiff trial → Oak ribs → Gull Rock → Run downwind → Slip past**. This [standalone encounter](docs/expansion1/DROWNED_REACH.md#skiff-playtest) uses its own score and replay. The [Shattered Coast chart](http://localhost:8080/tools/coast.html) served by `npm start` still shows the original seven islands.
 
@@ -73,6 +75,7 @@ This runs the unit tests in `tests/` with Node's built-in test runner (`node --t
 npm run check:browser        # smoke check on six desktop, phone and foldable viewports
 node tools/browser/check-world.mjs shots
 npm ci --ignore-scripts && npm run build && npm run check:site   # the site as it is deployed, built in _site/ and opened
+npm run check:playtest       # private phone build on loopback, including save separation
 npm run check:loading        # files that fail with a 503 while the game loads
 npm run check:events         # the event panel and a ruins scene
 npm run check:descent        # finish the Warden fight, cross to the harbour, reload and return

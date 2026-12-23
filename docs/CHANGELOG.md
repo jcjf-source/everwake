@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The Drowned Reach on `main` (2026-12-23)
+
+- The private campaign now uses the [new Four Bells combat](expansion1/PLAYTEST.md#what-to-try-in-combat). The three [Lantern Isle studies](../tools/harbour/README.md) remain separate from the voyage. The [naval art prompts](expansion1/CARD_ART_PROMPTS.md) cover the 122 base designs.
+- `npm run build:playtest` creates a separate private phone build. Its save survives closing the tab and stays separate from the ordinary game. GitHub Pages excludes the playtest and the Reach generator. The public game still ends at the overlook.
+
 ### Fewer files to load
 
 - GitHub Pages now serves a single game bundle, a separate map worker and one stylesheet. Each deployment starts a game in Chrome and checks the worker before publishing. Local development and unit tests still run directly from source.

@@ -42,7 +42,7 @@ The main menu theme, *Awakening of the Deep*, plays throughout the walk and at t
 
 Press **Walk on**, tap the path or press **W** to start and pause. The game saves at each landing. Reduced motion advances one landing at a time. On the ledge, drag or use the left and right arrows to look around. **Home** centres the view. Tap the view or press **H** to hide or show the controls. **Back to the pass** continues the expedition, while **Return to the sanctuary** ends it safely.
 
-**Local playtest only.** The ordinary game ends at the overlook. Run `npm run preview:reach` from the repository and open the printed link on the same computer. A fresh tab starts on Lantern Isle. The current build can resume from tab storage on refresh. Updates may reset playtest progress. Your normal save stays separate. Press Ctrl+C to stop serving the link.
+**Private playtest only.** The ordinary game ends at the overlook. Run `npm run preview:reach` from the repository and open the printed link on the same computer. A fresh tab starts on Lantern Isle. Refresh resumes in the same tab. Your normal save stays separate. Press Ctrl+C to stop serving the link. The [playtest guide](PLAYTEST.md#start-here) also covers the separate phone build.
 
 Explore the abandoned cottages, gather timber near the quay and wade out along the pier to see the damaged skiff. Walk to the ruined lighthouse for a wider view of the reefs and open water. **Map → Sites** lists discovered landmarks and **Map → Islands** lists the islands you have mapped.
 
