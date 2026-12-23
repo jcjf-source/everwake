@@ -82,3 +82,19 @@ test('the report and the save summary', () => {
   assert.equal(rows.ended, 'fell to the Wake');
   assert.equal(saves.describeSummary({ seed: 'misty-tarn-417', expedition: 3, status: 'active', wake: 32 }), 'misty-tarn-417 · expedition 3 under way · Stirring');
 });
+
+test('the words of a rule keep to its numbers: Burn, the disciplines, the Bandolier', async () => {
+  const { STATUS_TEXT } = await import('../src/ui/battleText.js');
+  const { DISCIPLINE_TEXT } = await import('../src/ui/pouchText.js');
+  const { MASTERY } = await import('../src/data/expeditionTuning.js');
+  const { UPGRADES } = await import('../src/data/upgrades.js');
+  // (systems/battle.js enemyPhase: a burn loses a third, not half.)
+  assert.match(STATUS_TEXT.burn.about, /a third less each turn/);
+  assert.deepEqual(MASTERY.disciplines.flurry, { firstQuick: 1 });
+  assert.match(DISCIPLINE_TEXT.flurry, /first card each fight doesn’t count/);
+  for (const [id, rules] of Object.entries(MASTERY.disciplines)) {
+    if (id === 'flurry' || id === 'followUp') continue;
+    assert.ok(DISCIPLINE_TEXT[id].includes(String(Object.values(rules)[0])), `${id}: ${DISCIPLINE_TEXT[id]}`);
+  }
+  assert.doesNotMatch(UPGRADES.bandolier.about, /\d/, 'the hand is not said in numbers that can go stale');
+});

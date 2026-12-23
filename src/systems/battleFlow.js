@@ -475,7 +475,7 @@ export function endBattle(game, turnEvents = []) {
       }
       // A country's lord (systems/lords.js): its trophy is the wanderer's for good.
       const trophy = lord ? claimTrophy(game, foe.type, foe.position) : null;
-      if (trophy) events.push(trophy);
+      if (trophy) events.push(trophy, ...takeSpare(game)); // (the King's Ring is room in the pouch for a card left waiting by one that fell before)
       const full = packFullEvent(left, fallenAt);
       if (full) events.push(full);
       // G12: a card it carried goes into the pouch (after the battle's charges are back), or is left behind.
