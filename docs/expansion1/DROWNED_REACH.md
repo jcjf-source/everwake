@@ -8,7 +8,7 @@ This document preserves the original proposal and the short skiff trial. The [ro
 
 Lantern Isle is home to seven hulls across three tiers. Sail to 42 destinations in six seas. Choose any four outposts in a sea, capture its fortress on foot and face its guardian at the dock. Each victory breaks one of six chains on three pillars. The last chain opens the way to the Leviathan.
 
-Sailing uses a hidden grid in both views. [Four Bells](PLAYTEST.md#what-to-try-in-combat) turns cards and crew into a 3D sailing pass. The expedition deck fights ashore. On the [first-voyage branch](ROADMAP.md#which-build-has-what), follow the missing keepers, tune a hull card after securing a dock and hail three lights per sea.
+Sailing uses a hidden grid in both views. [Four Bells](PLAYTEST.md#what-to-try-in-combat) turns cards and crew into a 3D sailing pass. The expedition deck fights ashore. In the [private preview](ROADMAP.md#which-build-has-what), follow the missing keepers, tune a hull card after securing a dock and hail three lights per sea.
 
 ## Original design
 

@@ -36,7 +36,7 @@ node tools/serve.mjs 3000   # or choose a port
 
 **[The Drowned Reach campaign](docs/expansion1/PLAYTEST.md)** is playable locally. Run `npm run preview:reach` and open the printed link on this computer. At Lantern Isle choose **Shipyard** to compare two free ships or **Set sail** to take the Skiff straight out. Plot a course to Gull Rock, play your first Four Bells battle, claim a prize and go ashore with your expedition deck.
 
-See the [expansion roadmap](docs/expansion1/ROADMAP.md#which-build-has-what) for branch differences. On `feat/reach-first-voyage`, try **Shipyard → Cast off & plot → Sail & hail** to meet the ferryman on the crossing.
+On `main` the private preview includes both the new ocean and the [first voyage](docs/expansion1/ROADMAP.md#which-build-has-what). Try **Shipyard → Cast off & plot → Sail & hail** to meet the ferryman on the crossing.
 
 **Before closing the tab, choose Export campaign** at a dock or in the ship’s **Log**. Refresh resumes in the same tab. Use **Menu → Import save** in a fresh preview to continue later. Ctrl+C stops the server. Each launch prints a new loopback link. The regular save stays separate. GitHub Pages and `npm start` keep the harbour closed.
 

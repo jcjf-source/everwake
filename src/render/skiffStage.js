@@ -243,7 +243,11 @@ function surroundings(renderer) {
 
 function build() {
   const canvas = document.createElement('canvas');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  // A painted hull is a supported path. Three reports an error if it has to discover missing WebGL itself.
+  const options = { antialias: true, alpha: true };
+  const context = canvas.getContext('webgl2', options) ?? canvas.getContext('webgl', options);
+  if (!context) return null;
+  const renderer = new THREE.WebGLRenderer({ canvas, context, ...options });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.outputEncoding = THREE.sRGBEncoding ?? renderer.outputEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;

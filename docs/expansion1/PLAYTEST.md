@@ -1,6 +1,6 @@
 # Sailing the Drowned Reach
 
-Use this guide to play the private campaign and reproduce the checks on `feat/reach-first-voyage`. The public game still stops at the overlook. See the [expansion checklist](ROADMAP.md) for branch differences and open work, or the [original design](DROWNED_REACH.md) for the short skiff trial and earlier proposals.
+Use this guide to play the private campaign on `main`. The regular game still stops at the overlook. See the [expansion checklist](ROADMAP.md) for completed features and open work, or the [original design](DROWNED_REACH.md) for the short skiff trial and earlier proposals.
 
 ## Start here
 
@@ -70,6 +70,8 @@ At the quay on the default seed, choose **Set sail → Waterline**. Leave the sk
 Choose **Steer**. Tap water, a visible ship or tower, or the dial to plot a course. Tapping the horizon gives a longer bearing. While stopped you can check the destination, predicted weather and interception before pressing **Sail**. Once moving, tapping a new heading steers immediately. The centre of the dial stops the ship. A second tap clears the held course. With the dial focused, arrow keys choose bearings and Enter stops or clears.
 
 The dial faces north and reaches 12 nautical miles from the skiff. Green circles show berths, red triangles show threats, pale diamonds show supplies and wrecks. As a short test, tap the pale diamond four miles east on the default seed. Sail there, choose **Take shelter**, reopen **Waterline** and use **Plot next** for Gull Rock. Reefs and patrols follow the same rules in both views.
+
+**Repeatable squall crossing.** In a fresh tab, append `?seed=dawn` to the printed preview link before opening it. Choose **Shipyard → Cast off & plot** for Gull Rock, keep full sail and open **Waterline → Sail & hail**. You meet the ferryman in a squall at mile 11. Staff the next watch, close the report and return to Waterline. Try all three camera angles. The course should still have 15 miles left. Choose **Sail** to enter the blockade at mile 26.
 
 **Abyss** on the map opens the lookout. Compare the three anchors before and after a guardian. Each has two chains. Salt binds the first two seas, Storm the next two, and Bone the final pair. The latest release can be replayed from **Log**. The reduced-motion and painted views show the broken shackle directly.
 

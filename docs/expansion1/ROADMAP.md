@@ -1,28 +1,26 @@
 # The Drowned Reach roadmap
 
-**Next up** — [Bring in the new ocean](#1-ocean-integration), [deepen naval combat](#2-combat-depth) and [expand ship progression](#3-ship-progression). Run the [first-hour playtest](#first-hour-playtest) alongside those three. Keep the public game locked at the overlook.
+**Next up** — [Deepen naval combat](#2-combat-depth) and [expand ship progression](#3-ship-progression) alongside the [first-hour playtest](#first-hour-playtest). Keep the public game locked at the overlook.
 
 This is the checklist for the expansion. Check a box when the feature works in the named build and has been tested. If only part works, give the remainder its own open box. Record measurements in the [playtest guide](PLAYTEST.md) and link them here.
 
 ## Which build has what?
 
-Checked on 23 December 2026. The branches share the [original campaign merge](https://github.com/jcjf-source/everwake/commit/c041ee9a9a50f420741885522fc11814436a100a).
+On 23 December 2026, [the first voyage joined the new ocean on `main`](https://github.com/jcjf-source/everwake/commit/3b3cadf3294dc6b9580b276d49801567740bfa7a). Both entry points use the same checkout.
 
 | Build | Reach content |
 |---|---|
 | Public game, including GitHub Pages and `npm start` | Walk down the cliff stair after the Stair-warden. Turn back or return to the sanctuary at the overlook. |
-| Private preview on both branches | Sail six seas, build a fleet, fight with Four Bells, go ashore with the expedition deck and hunt the Leviathan. |
-| [`main` at 2589f4b](https://github.com/jcjf-source/everwake/tree/2589f4b14f2fe27bdf198b6fb45cd4ef34b41860) | Adds the new wave, foam and lighting renderer. |
-| [`feat/reach-first-voyage` at cab9cfa](https://github.com/jcjf-source/everwake/tree/cab9cfa3d88b4fca02914169d83fbcd7c6fa2913) | Adds the missing keepers, first combat guidance, hull card tuning and 18 sea signals. Ocean integration is pending. |
+| Private campaign, `npm run preview:reach` | Sail all six seas with the new water, follow the missing keepers, hail 18 signals, tune hull cards, fight with Four Bells, land with the expedition deck and hunt the Leviathan. |
 
-Run `npm run preview:reach` on the feature branch for the [first voyage](PLAYTEST.md#start-here). Checkmarks below refer to that private campaign unless a different build is named.
+Open the printed local link for the [first voyage](PLAYTEST.md#start-here). Checkmarks below refer to that private campaign unless a different build is named.
 
 ## 1. Ocean integration
 
 - [x] Carry the blood sea, eclipse, three chained pillars, ship wakes and breaking waves from the cliff into the voyage. Add surf and rigging sounds. Support the sailing map, Waterline, combat and the Abyss lookout.
 - [x] On `main`, add [spectrum waves, foam lace and reflected light](https://github.com/jcjf-source/everwake/pull/255) and keep the Waterline camera above high crests.
-- [ ] Bring that renderer into `feat/reach-first-voyage`. Keep the opening route, signal boats, saved courses and public lock intact.
-- [ ] Sail from the quay through a squall and into a duel. Check the horizon, hull and camera at each change of view. Repeat with reduced motion, lower quality and the painted fallback.
+- [x] Combine the renderer with the first voyage on `main`. Keep the opening route, signal boats, saved courses and public lock intact.
+- [x] Sail the [squall crossing](PLAYTEST.md#from-the-waterline) on seed `dawn`. Check all three Waterline views and the transition to combat in Chrome with high quality, reduced motion at low quality and the painted fallback.
 
 ## 2. Combat depth
 

@@ -42,7 +42,8 @@ This file records notable project changes, newest first. There are no releases y
 - Secure a repair dock to tune one of each ship’s two hull cards. Change your choice for free at a dock. Each hull remembers its tune.
 - Hail 18 lights across the six seas. Hire a guide, add a sailor to the next fight, salvage a workshop or challenge a hidden rival. Answer a region’s three signals to earn a rare card or silver. **Sail & hail** pauses the voyage and keeps your destination.
 - The regular game still ends at the overlook. Use `npm run preview:reach` to play the campaign locally.
-- The [expansion roadmap](expansion1/ROADMAP.md) now tracks the seven priorities and separates the new water on `main` from the first voyage on the feature branch. The [playtest guide](expansion1/PLAYTEST.md#jump-to-a-later-save) includes distinct commands for Four Bells and station saves.
+- The [first voyage and new ocean](expansion1/ROADMAP.md#1-ocean-integration) now run together in the private preview on `main`. The [playtest guide](expansion1/PLAYTEST.md#jump-to-a-later-save) includes distinct commands for Four Bells and station saves.
+- When WebGL is unavailable, the shipyard and voyage use the painted Lantern Skiff without reporting a renderer error.
 
 #### Card battles in the private campaign
 

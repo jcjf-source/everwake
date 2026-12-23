@@ -266,7 +266,7 @@ The combat overhaul, `docs/COMBAT_OVERHAUL.md`: four steps, each shipped alone.
 ## The lands and the centre
 [The Six Lands and the Centre](THE_CENTRE.md) is the original draft for six lands around a central one. Only the Stair-warden from that draft is built. The remaining guardians in that plan wait for combat playtesting. The Drowned Reach explores an alternative second land beyond the pass.
 
-**[The Drowned Reach roadmap](expansion1/ROADMAP.md)** tracks the seven priorities, completed features by build and remaining playtests. Next come ocean integration, combat depth and ship progression alongside the [first hour](expansion1/ROADMAP.md#first-hour-playtest). The public game stays locked at the overlook.
+**[The Drowned Reach roadmap](expansion1/ROADMAP.md)** tracks the seven priorities, completed features by build and remaining playtests. Next come combat depth and ship progression alongside the [first-hour playtest](expansion1/ROADMAP.md#first-hour-playtest). The public game stays locked at the overlook.
 
 The milestones below record when features first became playable. See the [campaign guide](expansion1/PLAYTEST.md) for the current rules and the [original design](expansion1/DROWNED_REACH.md) for earlier proposals.
 
@@ -286,6 +286,7 @@ The milestones below record when features first became playable. See the [campai
 - [x] [Tune a ship card](expansion1/PLAYTEST.md#which-card-to-tune) (2026-12-22). Securing the first outpost unlocks a free, reversible choice on all seven hulls. The improved card stays with the hull and never takes one of the six order slots.
 - [x] [Hail ships between islands](expansion1/PLAYTEST.md#signals-at-sea) (2026-12-22). Three optional lights per sea offer a survivor, a workshop and a chance to fight for a passage. Complete a set for a regional rare card or silver.
 - [x] [Reconcile the expansion plans](expansion1/ROADMAP.md) (2026-12-23). The [first-hour, physical phone and full campaign checks](expansion1/ROADMAP.md#7-campaign-balancing) stay open there.
+- [x] [Combine the first voyage and ocean on `main`](expansion1/ROADMAP.md#1-ocean-integration) (2026-12-23). Use the private preview for hails, hull tuning and Four Bells. The regular game still ends at the overlook.
 - [x] The goal told on a new world (2026-12-06): "You must defeat the Stair-warden", as a title over the map and in the readout, once per world
 - [x] The keepers of the stair's seals (2026-12-12): three minibosses, each in a fallen keep known from the first day, each with a very large pool of health and one kind of harm that goes through it quickly (plain blows, Bleed, spells and Burn). Two of the three must fall before the Stair-warden can be fought; the third leaves it a fifth short of its health. Numbers from the battle lab only (`npm run sim:battles -- --keepers`)
 - [ ] Play the keepers by hand on a phone: is each weakness read from its chip and its first turns? Is the wrong deck slow, and not shut out?

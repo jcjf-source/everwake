@@ -27,6 +27,25 @@ test('the skiff opens with every fitting, and each is sound', () => {
   assert.equal(kinds.size, Object.keys(KINDS).length, 'wood, paint, cloth, rope, metal and glass');
 });
 
+test('without WebGL the skiff uses the painted fallback without a renderer error', async (t) => {
+  const { skiffStage } = await import('../src/render/skiffStage.js?painted');
+  const errors = t.mock.method(console, 'error', () => {});
+  const warnings = t.mock.method(console, 'warn', () => {});
+  const contexts = [];
+  const canvas = {
+    addEventListener() {},
+    setAttribute() {},
+    getContext(type) { contexts.push(type); return null; },
+  };
+  globalThis.document = { createElement: () => canvas };
+  t.after(() => { delete globalThis.document; });
+  assert.equal(skiffStage(), null);
+  assert.equal(skiffStage(), null);
+  assert.equal(errors.mock.callCount(), 0);
+  assert.equal(warnings.mock.callCount(), 0);
+  assert.deepEqual(contexts, ['webgl2', 'webgl'], 'check both paths just once');
+});
+
 test('the map draws the new skiff within a lane, light enough for a phone', () => {
   const geo = buildModel('coast:boat0');
   assert.equal(geo.index, SKIFF.get('skiffMap').index);
