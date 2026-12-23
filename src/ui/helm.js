@@ -70,7 +70,9 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     return proposal;
   }
   function sync() {
-    const {ship:s}=current();
+    const {ship:s,world:w}=current();
+    // The Reach's own stone (css/ui-kit-reach-screens.css) from the quay on.
+    app.toggleAttribute('data-reach',!!w.harbour);
     const present=s && (!s.shore || s.battle) ? s : null;
     const ashore=!!s?.shore && s.shore!=='harbour';
     if (present===ready && app.hasAttribute('data-landing')===ashore) return;

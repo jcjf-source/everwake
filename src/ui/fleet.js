@@ -49,6 +49,8 @@ import { coastBook, departure } from './firstChain.js';
 import { coastRoutes } from '../systems/firstChain.js';
 import { daybreak } from './daybreak.js';
 
+// The pages about sailing rather than the ship herself: css/ui-kit-reach-screens.css dresses these.
+const SAILING=['view','ports','log','progress','stories','legends','salvage','signals','lookout'];
 const buttons = (rows) => rows.map(o=>`<button data-order="${o.id}" ${o.disabled?'disabled':''}><strong>${o.label}</strong>
   <small>${o.hint}</small></button>`).join('');
 const tab = (id,name)=>`<button data-tab="${id}">${name}</button>`;
@@ -317,6 +319,7 @@ export function fleetPanel(dialog,options,show) {
     if (!s.shore || yard) tabs.dives='Dives';
     if (!Object.hasOwn(tabs,mode) && !parent && !(mode==='view'&&!s.shore)) mode=landOnly?'island':'deck';
     dialog.dataset.page=s.battle ? 'fight' : s.dive?'dive':s.below?'below':mode;
+    dialog.toggleAttribute('data-sailing',SAILING.includes(dialog.dataset.page) || dialog.dataset.page==='deck' && !s.shore);
     const looking=dialog.dataset.page==='ships';
     const foe=dialog.dataset.page==='lookout'?book.entries[book.index]:null;
     const signal=dialog.dataset.page==='signals' && (answer?w.chart.marks.find(m=>m.id===answer):hails(w,s)[0]);
