@@ -113,24 +113,26 @@ export function confirmImport({ current, damaged = false, outdated = false, inco
   };
 }
 
-/** "Turn 1,204 · expedition 3 · 4 of 6 chains … · saved at 14:05 on 24 December" */
-function describeGlance(g) {
+/** "turn 1,204 · 4 of 6 chains · 1,240 nm · saved at 14:05 on 24 December": short, as both must fit a small phone. `named`: with its world. */
+function describeGlance(g, named) {
   if (!g) return 'a save that could not be read';
   const at = g.savedAt ? new Date(g.savedAt) : null;
   const when = at && !Number.isNaN(at.getTime())
     ? `saved at ${at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} on ${at.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : '';
-  return [g.seed, `turn ${g.turn.toLocaleString('en-GB')}`, `expedition ${g.expedition}`, g.voyage && describeVoyage(g.voyage), when].filter(Boolean).join(' · ');
+  const far = g.voyage ? `${g.voyage.tide > 1 ? `tide ${g.voyage.tide} · ` : ''}${g.voyage.chains} of 6 chains · ${g.voyage.miles.toLocaleString('en-GB')} nm` : `expedition ${g.expedition}`;
+  return [named && g.seed, `turn ${g.turn.toLocaleString('en-GB')}`, far, when].filter(Boolean).join(' · ');
 }
 
 /** Two tabs have played on from the same save, and only one can be kept. `here` and `there` from persistence.js glance. */
 export function whichTab({ here, there }) {
+  const named = here?.seed !== there?.seed;
   return {
     title: 'Open in another tab',
     lines: [
-      'This game was also played in another tab or window, which has saved since. Which do you want to keep?',
-      `The other tab: ${describeGlance(there)}.`,
-      `This tab: ${describeGlance(here)}.`,
-      'The one you leave is put aside in this browser. You can download it from the Menu.',
+      'Another tab has saved this game since. Which do you want to keep?',
+      `The other: ${describeGlance(there, named)}.`,
+      `This one: ${describeGlance(here && { ...here, savedAt: null }, named)}.`,
+      'The one you leave can still be downloaded from the Menu.',
     ],
     confirm: 'Load the other',
     cancel: 'Keep this one',

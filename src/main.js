@@ -3435,6 +3435,17 @@ async function boot() {
     { onExport: () => exportSave() },
   );
 
+  /** Tell what loading did to a voyage in the Reach, once; `then` when it has been read, or at once with nothing to tell. */
+  function tellVoyageNews(then = () => {}) {
+    if (!voyageNews) { then(); return; }
+    const { title, lines, download: keep } = voyageNews;
+    voyageNews = null;
+    confirmPanel.ask({ title, lines, confirm: 'Continue' }, { calm: true, offerExport: !!keep, exportText: 'Download a copy', exportAs: () => {
+      download('everwake-voyage-save.json', slot.raw);
+      return 'Downloaded everwake-voyage-save.json.';
+    } }).then(then);
+  }
+
   let asking = false;
   whichTab = async () => {
     if (asking) return;
@@ -3475,14 +3486,7 @@ async function boot() {
         if (carried) readoutText = `${readoutText} ${saveText.describeCarried(carried)}`;
         carried = null;
         refresh(); // between expeditions this opens the sanctuary screen
-        if (voyageNews) {
-          const { title, lines, download: keep } = voyageNews;
-          voyageNews = null;
-          confirmPanel.ask({ title, lines, confirm: 'Continue' }, { calm: true, offerExport: !!keep, exportText: 'Download a copy', exportAs: () => {
-            download('everwake-voyage-save.json', slot.raw);
-            return 'Downloaded everwake-voyage-save.json.';
-          } });
-        }
+        tellVoyageNews();
       },
       onNewWorld: () => newWorldPanel.open(freshWorld ? game.seed : urlSeed !== game.seed ? urlSeed : null),
       onImport: (show) => pickImport(show),
@@ -4246,8 +4250,10 @@ async function boot() {
       startPanel.close();
       // While the title covered the map, refresh deferred any pending
       // battle and spoils dialogs. A preview skips the usual Continue.
-      if (game.battle || sceneWaits()) refresh();
-      else if (game.ship?.battle?.bells || game.ship?.below) showFleet();
+      tellVoyageNews(() => {
+        if (game.battle || sceneWaits()) refresh();
+        else if (game.ship?.battle?.bells || game.ship?.below) showFleet();
+      });
     } : undefined);
     // Keep the optional model off the critical path. Let the wake screen and
     // map present first, then prepare for a return without moving the controls.

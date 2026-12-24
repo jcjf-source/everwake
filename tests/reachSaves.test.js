@@ -394,8 +394,8 @@ test('a tab never writes over a save it has not seen',()=>{
 test('the question between two tabs says how far each has come',()=>{
   const g=fresh();
   const text=say.whichTab({here:glance(save(g)),there:glance(JSON.stringify({...save(g),savedAt:'2026-12-24T09:05:00Z'}))});
-  assert.match(text.lines.join('\n'),/The other tab: .*0 of 6 chains · tide 1 · 0 nm .*Lantern Skiff.*24 December/s);
-  assert.match(text.lines.join('\n'),/This tab: /);
+  assert.match(text.lines.join('\n'),/The other: turn \d+ · 0 of 6 chains · 0 nm · saved at .* 24 December/);
+  assert.match(text.lines.join('\n'),/This one: turn \d+ · 0 of 6 chains · 0 nm\./);
   assert.equal(glance('{'),null);
   assert.doesNotMatch(say.whichTab({here:null,there:null}).lines.join(),/undefined|null/);
 });

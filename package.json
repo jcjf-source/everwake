@@ -17,6 +17,7 @@
     "check:site": "node tools/browser/check-site.mjs",
     "check:browser": "node tools/browser/check-world.mjs",
     "check:loading": "node tools/browser/check-loading.mjs",
+    "check:saves": "node tools/browser/check-saves.mjs",
     "check:recovery": "node tools/browser/check-recovery.mjs",
     "check:cairn": "node tools/browser/check-cairn.mjs",
     "check:events": "node tools/browser/check-events.mjs",

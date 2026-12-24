@@ -124,11 +124,11 @@ function settle(saved,w,pos) {
   }
   if(s.hull>maxHull(s)) {
     s.hull=maxHull(s);
-    notes.push('Hull '+s.hull+'/'+s.hull+'.');
+    notes.push('Hull lowered to '+s.hull+', the most it now holds.');
   }
   if(s.repairs>4) {
     s.repairs=4;
-    notes.push('Repair kits 4/4.');
+    notes.push('Repair kits lowered to 4, the most a ship now carries.');
   }
   if(s.flotsam) s.flotsam.cargo=Math.min(s.flotsam.cargo,Math.ceil(Math.max(...s.fleet.map(i=>capacity(s,i)))/2));
   if(s.convoy) s.convoy.hp=Math.min(s.convoy.hp,tenderHull(s.convoy));
