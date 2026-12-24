@@ -574,10 +574,10 @@ dialog::backdrop { background: rgba(6, 11, 13, 0.8); backdrop-filter: none; }
 }
 /* The foe's plate beside its hull, struck through once a hit has opened it or a boost will go through. Below the attack:
    the one after it, and the rule of a rival that has its own. All of it opens the rival's page. */
-#armour { display: inline-flex; align-items: center; gap: 0.2em; flex: none; color: #b9ddda; font-size: 0.86rem; font-weight: 650; }
+#armour { display: inline-flex; align-items: center; gap: 0.15em; flex: none; margin-right: auto; line-height: 1; color: #b9ddda; font-size: 0.86rem; font-weight: 650; }
 #armour[hidden] { display: none; }
 #armour svg { width: 1.05em; height: 1.05em; }
-#armour.open { color: #cfd9d8; text-decoration: line-through 2px #e08a5f; opacity: 0.85; }
+#armour.open { color: #cfd9d8; text-decoration: line-through 2px #e08a5f; }
 #trait { text-align: right; font-size: 0.86rem; font-weight: 640; white-space: nowrap; color: #ffd9bd; text-shadow: 0 1px 2px #04080a, 0 0 6px #04080a, 0 0 6px #04080a; }
 #enemyMove.charged { color: #ffc19f; }
 .foe .vitals { position: relative; }
@@ -588,4 +588,4 @@ dialog::backdrop { background: rgba(6, 11, 13, 0.8); backdrop-filter: none; }
 #windup { container-type: inline-size; }
 #windup i { font-style: normal; }
 @container (max-width: 250px) { #windup i { display: none; } }
-@media (max-width: 600px) { #trait { font-size: 0.76rem; } #armour { font-size: 0.8rem; } #armour span { display: none; } }
+@media (max-width: 600px) { #trait { font-size: 0.76rem; } #armour { font-size: 0.8rem; } }

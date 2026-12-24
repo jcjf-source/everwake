@@ -38,7 +38,7 @@ export function build(cardOrders=false) {
     const plate=document.createElement('span');
     plate.id='armour';
     plate.hidden=true;
-    get('foe').after(plate);
+    get('foe').before(plate);
   }
   new ResizeObserver(layout).observe(get('hand'));
   for(const [i,bell] of BELLS.entries()) {
@@ -202,7 +202,7 @@ function headers(p,current=null) {
     if(!plate.hidden) {
       const last=current?p.events[Math.max(0,current.index??0)]:p.events[3];
       const open=!trait?.sealed && p.shots.some(e=>e.index<=last.index) || last.bonus>0;
-      plate.innerHTML=art('brace')+'<span>Armour </span>'+armour;
+      plate.innerHTML=art('brace')+armour;
       plate.classList.toggle('open',open);
       plate.title=open?'Armour '+armour+' · Your next hit ignores it':'Takes '+armour+' off '+(trait?.sealed?'every hit':'your first hit each turn')+'. A boosted hit ignores it.';
     }
