@@ -59,21 +59,28 @@
   text-wrap: balance;
 }
 .descent-foot > div { display: flex; gap: 10px; justify-content: center; padding: 0 12px; }
+/* The painted kit's plaques (css/ui-kit.css), the way on the lit one. */
 #descent button {
   pointer-events: auto;
-  border-radius: 3px;
-  border: 1px solid #9db4c099;
-  background: #101c25d9;
+  border: 7px solid transparent;
+  border-width: 7px 15px;
+  border-radius: 0;
+  border-image: url("../assets/ui/btn-slate.webp") 28 72 fill / 9px 18px stretch;
+  background: none;
   color: #e6e9ec;
-  font: 600 14px var(--font-ui);
+  font: 600 15px var(--font-display);
+  letter-spacing: .04em;
+  text-shadow: 0 1px 2px #000;
   min-height: 46px;
-  padding: 8px clamp(10px, 2vw, 30px);
+  padding: 0 clamp(6px, 1.4vw, 18px);
   cursor: pointer;
 }
-#descent :is(#descent-walk, #descent-harbour) { border-color: #e2c399; color: #ffdfb2; }
-#descent #descent-harbour { background: #493727ed; }
-#descent #descent-harbour:is(:hover,:focus-visible) { background: #644a32; }
-#descent button:is(:hover,:focus-visible) { background: #354754; }
+#descent :is(#descent-walk, #descent-harbour) {
+  border-width: 8px 18px;
+  border-image: url("../assets/ui/btn-primary.webp") 28 54 fill / 10px 21px stretch;
+  color: #fff1dc;
+}
+#descent button:is(:hover,:focus-visible) { color: #fff; filter: brightness(1.18); }
 #descent button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 #descent[data-end] h2 { animation: reach-title 2.4s ease-out; }
 @keyframes reach-title { from { opacity: 0; letter-spacing: .18em; } }
@@ -81,7 +88,7 @@
 @media (max-width: 600px) {
   #descent[data-end] .descent-foot > div { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
   #descent-harbour { grid-row: 1; grid-column: 1 / -1; }
-  #descent[data-end] button { padding: 6px 8px; text-wrap: balance; }
+  #descent[data-end] button { padding: 0 2px; line-height: 1.15; text-wrap: balance; }
 }
 @media (max-height: 500px) {
   #descent-title { top: 3%; }

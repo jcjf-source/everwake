@@ -1,0 +1,454 @@
+/*
+ * Everwake — the painted sea kit on the sailing side of the Drowned Reach.
+ *
+ * css/ui-kit-reach.css holds the materials. This sheet carries them into the map's HUD, the Waterline, the
+ * lookout into the Abyss, the chart and the captain's books. (The fights, the yard, the launch, the bell and the
+ * islands are css/ui-kit-reach-battle.css.) ui/helm.js loads both after the Reach's older sheets; the public game
+ * never asks for them.
+ *
+ * - `#app[data-reach]` is the map from the quay on (ui/helm.js); `#voyage[data-sailing]` is the chart and the books (ui/fleet.js).
+ * - What each material says: sea stone holds the ship's own things, tide glass is for charts, bearings and news,
+ *   the abyssal frame is danger, and the lit beacon plaque is the one main order on a screen.
+ * - A frame can't be tinted: a tone is a line just inside it. Layout stays with the older sheets, but for the room
+ *   the edges need.
+ */
+
+:root {
+  --sea-stone: url("../assets/ui/reach/frame-seastone.webp") 78;
+  --sea-glass: url("../assets/ui/reach/frame-tideglass.webp") 78;
+  --sea-abyss: url("../assets/ui/reach/frame-abyssal.webp") 78;
+  --sea-hull: url("../assets/ui/reach/btn-hull.webp") 28 72 fill;
+  --sea-beacon: url("../assets/ui/reach/btn-beacon.webp") 28 54 fill;
+  --sea-lit: linear-gradient(0deg, var(--reach-beacon-400) 0 3px, transparent 3px) border-box;
+}
+
+/* ================================================================ 1. The map's HUD */
+#app[data-reach] :is(.hud-info, .wake-bar, .place-card, .field-note, .hud-zoom) {
+  border-image-source: url("../assets/ui/reach/frame-seastone.webp");
+  background: var(--stone-bg-seastone);
+}
+#app[data-reach] .hud-info { overflow: visible; }
+#app[data-reach] .hud-zoom .hud-button--icon { background-color: transparent; color: var(--reach-tide-100); }
+#app[data-reach] .hud-zoom .hud-button--icon:hover:not(:disabled) { background: var(--reach-tide-tint); }
+/* The compass card is a chart: tide glass. */
+#app[data-reach] #trail {
+  height: calc(var(--tap) + 12px); /* (a full tap inside the frame) */
+  border: 6px solid transparent;
+  border-radius: 0;
+  border-image: var(--sea-glass) / 7px round;
+  background: var(--stone-bg-tideglass);
+}
+#app[data-reach] #trail strong { color: var(--cream-50); }
+#app[data-reach] #trail small { color: var(--reach-tide-100); }
+#app[data-reach] #trail .trail__clear { border-left-color: var(--reach-tide-rim); }
+#app[data-reach] .trail__rim { stroke: var(--reach-tide-rim); }
+#app[data-reach] .trail__to { fill: var(--reach-beacon-300); }
+#app[data-reach] .trail__from { fill: var(--reach-tide-500); }
+#app[data-reach] .hud-readout {
+  border: 0;
+  background: radial-gradient(closest-side, rgba(8, 14, 18, 0.74), rgba(8, 14, 18, 0.46) 62%, transparent);
+  box-shadow: none;
+}
+#app[data-reach] .hud-readout:empty { background: none; }
+
+/* The storm lantern stands on the bar's left end; the words begin past it at every width. */
+#app[data-reach] #health-status { padding-left: 1.95rem; }
+#app[data-reach] #health-status::before { background-image: url("../assets/ui/reach/lighthouse-finial.webp"); }
+#app[data-at-sea] #health-status {
+  border-color: #41555c;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), rgba(8, 12, 14, 0.45) calc(25% - 1px) 25%),
+    linear-gradient(to right, transparent calc(var(--hp, 1) * 100%), #0c1013 0) no-repeat,
+    linear-gradient(180deg, #3c8182 0%, #245b5f 65%, #163d42 100%);
+}
+/* A hull that is failing: ember in the glass, and a lit edge that reads without the colour. */
+#app[data-at-sea] #health-status[data-low] {
+  border-color: var(--reach-beacon-400);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), rgba(10, 12, 14, 0.45) calc(25% - 1px) 25%),
+    linear-gradient(to right, transparent calc(var(--hp, 1) * 100%), #1a0f0d 0) no-repeat,
+    linear-gradient(180deg, #c9573a 0%, #923724 65%, #692317 100%);
+}
+
+/* The Wake, under the sea's own frame. */
+#app[data-reach] #wake-meter {
+  border-image-source: url("../assets/ui/reach/sea-wake-frame.webp");
+}
+#app[data-at-sea] #wake-meter, #app[data-landing] #wake-meter {
+  --band: linear-gradient(180deg, #3f8287 0%, #1f5157 100%);
+  background-image: linear-gradient(to right, transparent calc(var(--wake, 0) * 100%), #0d1216 0), var(--band);
+  background-color: transparent;
+}
+#app[data-at-sea] #wake-meter[data-band="restless"] { --band: linear-gradient(90deg, #27585e 0%, #7d6d46 72%, #b87b48 100%); }
+#app[data-at-sea] #wake-meter[data-band="surging"] { --band: linear-gradient(90deg, #4b312d 0%, #a6462b 62%, #e06b3f 100%); }
+/* (Its words name the band as well: Calm, Stirred, Close, Breaching. The last two are struck in a heavier hand.) */
+#app[data-at-sea] #wake-meter[data-band="surging"] .wake-bar__text { color: #fff3e4; font-weight: 700; }
+#app[data-reach] #home-estimate { align-self: center; color: var(--reach-tide-100); }
+#app[data-reach] #turn-chip { align-self: center; color: #c0cccc; }
+#app[data-reach] #weather-line[hidden] { display: none; }
+
+/* The ship's own tools hang on her wheel. */
+#app[data-reach] .hud-pack > .helm-button {
+  border: 0;
+  border-image: none;
+  background: url("../assets/ui/reach/medallion-seastone.webp") center / contain no-repeat;
+  box-shadow: none;
+}
+#app[data-reach] .hud-pack > .helm-button .hud-button__icon { width: 50%; height: 50%; padding: 0; background: none; border: 0; box-shadow: none; }
+#app[data-reach] .hud-pack > .helm-button:is(:hover, :focus-visible) { background-image: url("../assets/ui/reach/medallion-beacon.webp"); filter: none; }
+#app[data-reach] :is(.hud-button--pack, .hud-button--heal):not(.helm-button) {
+  border-image-source: url("../assets/ui/reach/frame-seastone.webp");
+  background: var(--stone-bg-seastone);
+}
+
+/* Orders: plaques strapped in bronze, and one of them lit. */
+#app[data-reach] .hud-button:not(.hud-button--icon, .hud-button--pack, .hud-button--heal, .hud-button--primary, .hud-button--danger) {
+  border-image: var(--sea-hull) / 9px 18px stretch;
+  background: transparent;
+  color: var(--fjord-bone);
+}
+#app[data-reach] .hud-clock .hud-button {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 5px 12px;
+  border-image-width: 6px 11px;
+  padding-inline: 0.3rem;
+}
+#app[data-reach] #context-actions .hud-button { border-width: 7px 16px; padding-inline: 0.35rem; }
+#app[data-reach] #context-actions :is(.hud-button--cast, .hud-button--sail-route, .hud-button--stop-sail),
+#app[data-at-sea] #context-actions .hud-button--sail, /* (back to a fight or a dive) */
+#app[data-reach] #context-actions:not(:has(.hud-button--sail-route)) .hud-button--land {
+  border-image: var(--sea-beacon) / 10px 20px stretch;
+  color: var(--cream-50);
+}
+/* (A course into danger is named for its price, "Risk −6 hull": the chained plaque, as on the Waterline.) */
+#app[data-reach] #context-actions .hud-button--sail-route[title^="Risk"] {
+  border-image: var(--sea-abyss) / 9px round;
+  background: var(--stone-bg-abyssal);
+  color: #ffd0b0;
+}
+#app[data-reach] #context-actions .hud-button:is(:hover, :focus-visible):not(:disabled) { color: #fff8ef; }
+#app[data-reach] #context-actions :is(.hud-button--prizes, .hud-button--contact, .hud-button--signal, .hud-button--sail-hail, .hud-button--intercept) { color: var(--reach-beacon-300); }
+#app[data-reach] #context-actions :is(.hud-button--detour, .hud-button--waterline) { color: var(--reach-tide-100); }
+#app[data-reach] #context-actions .hud-button:focus-visible { outline: 2px solid var(--cream-50); outline-offset: 1px; }
+
+/* Under way, a light coming into hail must not move Stop from under the finger (a miss there steers the ship). */
+#app[data-at-sea] #context-actions:has(.hud-button--stop-sail) .hud-button--signal { order: -1; }
+@media (min-width: 601px) {
+  #app[data-at-sea] #context-actions:has(.hud-button--stop-sail) { width: min(36rem, 100%); flex-wrap: nowrap; justify-content: flex-start; }
+  #app[data-at-sea] #context-actions:has(.hud-button--stop-sail) .hud-button--signal { order: 0; min-width: 0; }
+  #app[data-at-sea] #context-actions:has(.hud-button--stop-sail) .hud-button--signal .hud-button__where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #app[data-at-sea] #context-actions:has(.hud-button--stop-sail) .hud-button:not(.hud-button--signal) { flex: none; }
+}
+
+#app[data-at-sea] #reach-watch { padding: 0 0.35rem; color: var(--reach-beacon-300); background: transparent; }
+#app[data-at-sea] #reach-watch:hover:enabled { background: transparent; }
+#app[data-at-sea] #reach-watch b { color: var(--cream-50); }
+
+/* ================================================================ 2. The Waterline and the Abyss, seen from the deck */
+:is(#reach-passage, #reach-glass) { color: var(--cream-50); background: #0b1317; }
+:is(#reach-passage, #reach-glass)::backdrop { background: #0b1317; }
+#reach-passage header { background: linear-gradient(#091117cf 0%, #0c151b71 53%, transparent); }
+#reach-glass header { background: linear-gradient(#080d12b8, transparent); }
+#reach-passage section { background: linear-gradient(transparent, #080f14d9 50%, #080f14fa); }
+#reach-glass section { background: linear-gradient(transparent, #0a1116cf 24%, #080e13ed); }
+
+:is(#reach-passage, #reach-glass) button:not([data-restore], [data-rose]) {
+  border: 7px solid transparent;
+  border-width: 7px 14px;
+  border-radius: 0;
+  border-image: var(--sea-hull) / 9px 17px stretch;
+  background: transparent;
+  color: var(--fjord-bone);
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+  padding: 0 0.4rem;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+:is(#reach-passage, #reach-glass) button:not([data-restore], [data-rose]):is(:hover, :focus-visible) { color: #fff8ef; background: transparent; filter: brightness(1.16); }
+:is(#reach-passage, #reach-glass) button:not([data-restore]):active { transform: translateY(1px); }
+:is(#reach-passage, #reach-glass) button:not([data-restore]):focus-visible { outline: 2px solid var(--cream-50); outline-offset: 1px; }
+
+/* Where she is and how she stands: a name cut in tide glass. */
+#reach-passage header div {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: auto;
+  padding: 0.1rem 0.7rem 0.2rem;
+  border: 6px solid transparent;
+  border-image: var(--sea-glass) / 7px round;
+  background: var(--stone-bg-tideglass);
+}
+#reach-passage header p { color: var(--reach-tide-100); font-variant-numeric: tabular-nums; }
+
+/* The cameras (and the bearings of the Abyss) are one rail, cut in one stone; the one in use is lit from below. */
+#reach-passage nav, #reach-glass nav {
+  gap: 0;
+  border: 6px solid transparent;
+  border-image: var(--sea-stone) / 6px round;
+  background: var(--stone-bg-seastone-deep);
+}
+#reach-passage nav button:not([data-restore], [data-rose]), #reach-glass nav button:not([data-restore], [data-rose]) {
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 0;
+  border-image: none;
+  background: transparent;
+  color: var(--reach-tide-100);
+}
+#reach-passage nav button + button:not([data-restore], [data-rose]), #reach-glass nav button + button:not([data-restore], [data-rose]) { box-shadow: inset 1px 0 0 rgba(134, 185, 183, 0.24); }
+#reach-passage nav button:not([data-restore], [data-rose])[aria-pressed="true"], #reach-glass nav button:not([data-restore], [data-rose])[aria-pressed="true"] {
+  background: var(--sea-lit), var(--stone-bg-tideglass);
+  color: var(--cream-50);
+}
+#reach-passage nav button[data-angle="3"]:not([data-rose]) { color: var(--reach-beacon-300); }
+
+/* Steer, held down: the same glass as the dial it opens. */
+#reach-passage button[data-steer][aria-pressed="true"]:not([data-rose]) {
+  border-image: var(--sea-glass) / 8px round;
+  background: var(--sea-lit), var(--stone-bg-tideglass);
+  color: var(--cream-50);
+}
+#reach-passage button[data-go]:not([data-rose]) {
+  border-width: 8px 18px;
+  border-image: var(--sea-beacon) / 10px 21px stretch;
+  background: transparent;
+  color: var(--cream-50);
+}
+#reach-passage button[data-detour]:not([data-rose]) { background: transparent; color: var(--reach-tide-100); }
+/* Sailing on takes damage: the plaque is chained. */
+#reach-passage[data-risk] button[data-go]:not([data-rose]) {
+  border-width: 7px 12px;
+  border-image: var(--sea-abyss) / 9px round;
+  background: var(--stone-bg-abyssal);
+  color: #ffd0b0;
+}
+#reach-passage[data-danger] [data-outlook] { color: var(--reach-beacon-300); }
+
+#reach-passage .sea-watch button:not([data-restore], [data-rose]) {
+  padding: 0.1rem 0.4rem;
+  text-align: left;
+  color: var(--reach-tide-100);
+}
+#reach-passage .sea-watch button[data-intercept]:not([data-rose]) {
+  border: 7px solid transparent;
+  border-image: var(--sea-abyss) / 8px round;
+  background: var(--stone-bg-abyssal);
+  color: var(--reach-beacon-300);
+}
+#reach-passage .sea-watch button[data-flare]:not([data-rose]) { box-shadow: 0 0 22px rgba(217, 93, 57, 0.34); }
+#reach-passage .sea-watch :is(small, [data-shadow]), #reach-passage #passage-dial span { font-size: max(12px, 0.86em); }
+#reach-passage .sea-watch small { font-family: var(--font-ui); font-weight: 500; letter-spacing: 0; color: #f6cfb4; }
+#reach-passage .sea-watch [data-shadow] {
+  color: #ffc9b2;
+  border-left: 3px solid var(--reach-beacon-500);
+  background: linear-gradient(90deg, rgba(20, 13, 12, 0.92), rgba(20, 13, 12, 0.62));
+}
+#reach-passage button[data-hail]:not([data-rose]) {
+  border: 8px solid transparent;
+  border-image: var(--sea-glass) / 9px round;
+  background: var(--stone-bg-tideglass);
+  color: var(--reach-beacon-300);
+  box-shadow: 0 0 26px rgba(242, 177, 116, 0.22);
+}
+
+/* The dial: the bronze rose, with the live chart set in its middle (render/helmRose.js paints that). */
+#reach-passage #passage-dial button { box-shadow: none; }
+#reach-passage #passage-dial button::before {
+  content: "";
+  position: absolute;
+  inset: -6%;
+  background: url("../assets/ui/reach/compass-rose.webp") center / contain no-repeat;
+  pointer-events: none;
+}
+#reach-passage #passage-dial span {
+  margin: 6% auto 0;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--reach-tide-rim);
+  background: linear-gradient(180deg, #1d2a30 0%, #11191d 100%);
+  color: var(--reach-tide-100);
+}
+
+#reach-glass header span { color: var(--reach-tide-100); }
+#reach-glass .glass-story { color: #f3e3cf; }
+#reach-glass nav { width: fit-content; max-width: 100%; margin-inline: auto; }
+#reach-glass button svg { color: var(--reach-beacon-400); }
+#reach-glass [data-free] svg { color: var(--reach-tide-300); }
+
+/* ================================================================ 3. The chart and the captain's books */
+/* The dialog's own shell, tabs, plaques and wells are css/ui-kit-reach-battle.css's, the same on every page.
+   What only these pages have is here. */
+
+/* Nothing here is said smaller than twelve pixels. */
+#voyage[data-sailing] small { font-size: max(12px, 0.88em); }
+#voyage[data-sailing] :is(.water-brief :is(span, p, strong), .sea-context span) { font-size: max(12px, 0.92em); }
+#voyage[data-sailing] .fleet-menu nav button { min-height: 44px; font-size: max(12.5px, 0.96em); }
+
+/* The order that sets her going is a plaque the width of the page, not a tall one the clasps are pulled along. */
+#voyage[data-sailing] .fleet-grid { grid-auto-flow: dense; }
+#voyage[data-sailing] .fleet-grid > .sail-leg { grid-column: 1 / -1; }
+#voyage[data-sailing] .sail-leg[data-risk] { border-width: 7px 10px; border-image: var(--sea-abyss) / 8px round; background: var(--stone-bg-abyssal); color: #ffd0b0; }
+@media (max-width: 900px) {
+  #voyage[data-sailing] .sea-orders { grid-auto-flow: dense; }
+  #voyage[data-sailing] .sea-orders > .sail-leg { grid-column: 1 / -1; }
+}
+
+/* The chart's tools lie on the chart. */
+#voyage[data-sailing] .chart-tools { gap: 0; border: 6px solid transparent; border-image: var(--sea-stone) / 6px round; background: var(--stone-bg-seastone); }
+#voyage[data-sailing] .chart-tools button { min-width: 44px; min-height: 44px; border: 0; border-image: none; font-family: var(--font-display); }
+#voyage[data-sailing] .chart-tools button + button { box-shadow: inset 1px 0 0 rgba(134, 185, 183, 0.24); }
+#voyage[data-sailing] .chart-tools button:is(:hover, :focus-visible):enabled { background: var(--reach-tide-tint); }
+#voyage[data-sailing] .chart-key { border: 1px solid var(--reach-tide-rim); border-radius: 2px; background: rgba(9, 20, 25, 0.92); color: var(--reach-tide-100); font-size: max(12px, 0.92em); max-width: calc(100% - 16px); text-wrap: balance; }
+
+/* A sea's own name and standing, over its islands. */
+#voyage[data-sailing] .sea-title { padding-bottom: 0.2em; border-bottom: 1px solid color-mix(in srgb, currentColor 45%, transparent); font: 600 1.14em/1.3 var(--font-display); letter-spacing: 0.02em; }
+#voyage[data-sailing] :is(.legend, .coast-book) summary { min-height: 40px; align-content: center; }
+#voyage details.coast-book { padding: 4px 10px; }
+#voyage[data-sailing] .fleet-pages > button:first-child { margin-bottom: 0.6em; }
+
+/* Lights at sea and the road along the coast: news, so tide glass, with a lamp behind it. */
+#voyage :is(.coast-book, .signal-now) {
+  border: 7px solid transparent;
+  border-radius: 0;
+  border-image: var(--sea-glass) / 7px round;
+  background: radial-gradient(ellipse at 80% 0, rgba(242, 177, 116, 0.15), transparent 65%) border-box, var(--stone-bg-tideglass);
+}
+#voyage .coast-head, #voyage .coast-book summary, #voyage .signal-now > small { color: var(--reach-beacon-300); }
+#voyage .coast-book > b, #voyage .signal-now > b { color: var(--reach-tide-300); }
+/* Any island may be next, so none of these is the lit one. */
+#voyage .coast-book .coast-course { padding: 0.45em 0.5em; border: 6px solid transparent; border-image: var(--sea-stone) / 6px round; background: var(--stone-bg-seastone-deep); font-weight: 500; }
+#voyage .coast-book .coast-course:is(:hover, :focus-visible):enabled { background: var(--stone-bg-seastone); }
+#voyage .coast-book .coast-course small { color: #b9d8d6; }
+#voyage .coast-book .coast-log { min-height: 44px; border: 0; border-image: none; color: var(--reach-beacon-300); }
+#voyage :is(.coast-entry, .coast-next, .signal-prize) { border-left: 3px solid var(--reach-beacon-400); background: linear-gradient(100deg, rgba(217, 93, 57, 0.15), transparent); }
+#voyage :is(.coast-entry b, .coast-next b, .signal-now h3, .signal-prize strong) { color: #f6ead2; }
+#voyage .signal-link svg { filter: none; }
+#voyage :is(.signal-link, .signal-record, .signal-prize) small { color: #b9d8d6; }
+#voyage .signal-record { border-left-color: var(--reach-tide-300); }
+#voyage .signal-record strong { color: var(--reach-tide-100); }
+#voyage .signal-guide { border: 6px solid transparent; border-image: var(--sea-glass) / 6px round; background: var(--stone-bg-tideglass); }
+#voyage .signal-guide > strong { color: var(--reach-tide-300); }
+/* An answer to a light, a light to steer for: wells, as the islands are. */
+#voyage :is(.signal-now [data-order], .signal-routes button, .signal-guide .fleet-grid [data-order]),
+#voyage .signal-now [data-order]:first-child {
+  padding: 0.5em 0.6em;
+  border: 6px solid transparent;
+  border-image: var(--sea-stone) / 6px round;
+  background: var(--stone-bg-seastone-deep);
+}
+#voyage .signal-now [data-order]:hover:enabled, #voyage .signal-link:hover, #voyage .signal-routes button:hover:enabled { border-color: transparent; background: var(--stone-bg-tideglass); }
+#voyage .signal-routes button:disabled { background: var(--stone-bg-seastone-deep); }
+
+/* The last watch: how it was lost. */
+#voyage .last-watch { border: 7px solid transparent; border-radius: 0; border-image: var(--sea-abyss) / 7px round; background: var(--stone-bg-abyssal); }
+#voyage .last-watch summary { color: var(--reach-beacon-300); }
+#voyage .last-watch > div { border-top-color: rgba(217, 93, 57, 0.4); }
+#voyage .last-watch .loss-bar { border: 1px solid #55696e; border-radius: 2px; background: #0c1013; height: 10px; gap: 1px; }
+
+/* The lookout's page: what she is, how we stand against her, what she will do. */
+.foe-signals { border: 6px solid transparent; border-image: var(--sea-glass) / 6px round; background: var(--stone-bg-tideglass); padding: 5px 0; }
+.foe-signals > span { color: #f6f1e4; }
+.foe-signals > span + span { box-shadow: inset 1px 0 0 rgba(134, 185, 183, 0.24); }
+.foe-signals small { color: #b9ddda; font-size: 0.72em; }
+.lookout h4 { color: var(--reach-beacon-300); }
+#voyage .lookout-tip { color: #e6ecea; }
+.lookout-fit { border: 7px solid transparent; border-radius: 0; border-image: var(--sea-stone) / 7px round; background: var(--stone-bg-seastone-deep); color: #dbe3e2; padding: 8px 10px; }
+.lookout-fit.severe { border-image: var(--sea-abyss) / 7px round; background: var(--stone-bg-abyssal); }
+.lookout-fit strong { color: #a9e6d8; }
+.lookout-fit.severe strong { color: #ffb594; }
+.lookout-fit small { color: #c0cccc; }
+#voyage .lookout-fit p { color: #f0dcbd; }
+.lookout-thresholds b { color: #f6f1e4; }
+/* (Below the mark, a number is struck through with ember as well as coloured by it.) */
+#voyage .lookout-thresholds b.alert { color: #ff9f7c; text-decoration: underline 2px; text-underline-offset: 3px; }
+.lookout-pattern span { border: 1px solid var(--reach-seam); border-radius: 2px; background: rgba(8, 13, 16, 0.62); color: #eef0ea; }
+.lookout-pattern small { color: #c0cccc; }
+.lookout-pattern b { color: #ffb594; }
+.lookout-pattern .charged { border: 2px solid var(--reach-beacon-400); background: linear-gradient(#5c2a1d, #2f1712); }
+.lookout-pattern .charged b { color: #ffe0b0; }
+.lookout-fire { border: 1px solid var(--reach-seam); background: rgba(8, 13, 16, 0.62); }
+.lookout-fire i { background: #26343a; border-color: #3a4c53; }
+.lookout-fire .foe-lane { border-color: var(--reach-beacon-300); }
+.lookout-fire .foe-hit { background: repeating-linear-gradient(122deg, #a53f27 0 5px, #c9573a 5px 9px); }
+.lookout-fire b { color: var(--reach-tide-100); }
+.lookout blockquote { border-left-color: var(--reach-verdigris); color: #ecd6b4; }
+
+/* The guide: a leaf of tide glass over whatever page it was asked for on. */
+#voyage .captains-guide { color: #eef0ea; background: linear-gradient(rgba(9, 15, 19, 0.5), rgba(9, 15, 19, 0.7)), url("../assets/ui/reach/stone-bg-seastone.webp") 0 0 / 320px 320px; }
+#voyage .captains-guide .guide-top { border-bottom-color: #5b7075; }
+#voyage .captains-guide .guide-top h2, #voyage .captains-guide h3 { color: #f3f1e8; }
+#voyage .captains-guide .guide-top h2::before { width: 1.25em; height: 1.25em; margin-right: 0.35em; border: 0; border-radius: 0; box-shadow: none; vertical-align: -0.26em; background: url("../assets/ui/reach/compass-rose.webp") center / contain no-repeat; }
+#voyage .captains-guide h4 { color: var(--reach-tide-300); }
+#voyage .captains-guide article { padding: 0.5em 0.9em 2em; border: 8px solid transparent; border-image: var(--sea-glass) / 8px round; background: var(--stone-bg-tideglass); scrollbar-color: #5c7276 #10171b; }
+#voyage .captains-guide nav { scrollbar-color: #5c7276 #10171b; }
+#voyage .captains-guide nav button { min-height: 44px; padding: 0 0.7rem; border: 1px solid transparent; border-image: none; background: rgba(6, 11, 13, 0.5); color: #cfd9d8; font-family: var(--font-display); font-size: 1.06em; }
+#voyage .captains-guide nav button:is(:hover, :focus-visible) { border-color: transparent; background: rgba(134, 185, 183, 0.14); color: #fbf7ec; }
+#voyage .captains-guide nav button[aria-pressed="true"] { border-color: var(--reach-tide-rim); background: var(--sea-lit), var(--stone-bg-tideglass); color: #fff8ea; }
+.helm-practice { border: 6px solid transparent; border-radius: 0; border-image: var(--sea-stone) / 6px round; background: var(--stone-bg-seastone-deep); box-shadow: none; padding: 0.5em; }
+#voyage .practice-keys button { border-width: 5px 9px; border-image-width: 7px 11px; padding: 0; }
+
+/* ================================================================ 4. Smaller screens */
+@media (max-height: 520px) { #voyage[open] .reach-dawn button:not([data-restore]) { min-height: 40px; } }
+@media (max-width: 360px) { .dawn-heading small { letter-spacing: 0.06em; } }
+@media (max-width: 640px) {
+  #app[data-reach] #health-status { padding-left: 1.6rem; }
+  #app[data-reach] .hud-zoom { border-width: 5px 2px; border-image-width: 5px; }
+  #app[data-reach] #context-actions .hud-button { border-width: 6px 12px; padding-inline: 0.2rem; }
+}
+/* A narrow phone: the second line of the strip starts clear of the lantern's foot, and an order is said over
+   what it is for, so neither is broken in two. */
+@media (max-width: 600px) {
+  #app[data-reach] :is(.hud-status--inventory:not(:empty), .hud-status--inventory:empty ~ .hud-status--insight) { padding-left: 1.75rem; }
+  #app[data-reach] #context-actions .hud-button:is(.hud-button--cast, .hud-button--sail, [class*="hud-button--sail-"], .hud-button--land, .hud-button--waterline, .hud-button--stop-sail,
+    .hud-button--contact, .hud-button--detour, .hud-button--signal, .hud-button--intercept, .hud-button--prizes, .hud-button--kit) {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    line-height: 1.12;
+    text-align: center;
+  }
+}
+@media (max-width: 360px) {
+  #app[data-reach] #health-status { flex-basis: 6.9rem; }
+  #app[data-reach] #clock-status { font-size: 0.875rem; letter-spacing: 0; }
+  #app[data-reach] #trail .trail__dial { width: 1.5rem; height: 1.5rem; }
+  #app[data-reach] #trail .trail__target { gap: 0.3rem; padding: 0 0.3rem 0 0.1rem; }
+  #app[data-reach] #trail .trail__clear { width: 38px; }
+  #app[data-reach] #trail strong { font-size: 0.95rem; letter-spacing: 0; }
+  #app[data-at-sea] #turn-chip { font-family: var(--font-ui); letter-spacing: 0; }
+  #app[data-at-sea] #wake-meter { border-width: 5px 8px; border-image-width: 7px 10px; padding-inline: 0.1rem; letter-spacing: 0; }
+}
+@media (pointer: coarse) and (max-width: 733px), (max-width: 640px) {
+  #app[data-reach] .wake-bar__meter { border-width: 5px 11px; border-image-width: 7px 12px; padding-block: 0; line-height: 1.1; }
+}
+@media (max-width: 800px), (max-height: 550px) {
+  /* The Abyss's key is one tap square: a thin frame, the eye over the count. */
+  #app[data-at-sea] #reach-watch { padding: 0; border-width: 4px; border-image: var(--sea-stone) / 5px round; background: var(--stone-bg-seastone); }
+  #app[data-at-sea] #reach-watch:hover:enabled { background: var(--stone-bg-tideglass); }
+}
+@media (max-width: 1000px) {
+  :is(#reach-passage, #reach-glass) button:not([data-restore], [data-rose]) { border-width: 6px 11px; border-image-width: 8px 13px; padding: 0 0.2rem; }
+  #reach-passage nav button:not([data-restore], [data-rose]) { padding: 0 0.5rem; }
+}
+@media (max-width: 790px) and (min-height: 501px) {
+  /* The name goes on a line of its own under the keys, no wider than it needs. */
+  #reach-passage header::before { content: ""; order: 1; flex: 1 0 100%; }
+  #reach-passage header div { order: 2; flex: 0 1 auto; margin-inline: auto; }
+  #reach-passage header { row-gap: 0.3rem; }
+}
+@media (max-width: 790px) and (min-height: 501px) {
+  /* A light to hail lies between the name and whatever else is in sight, and beside the dial, never under it. */
+  #reach-passage:has([data-hail]:not([hidden])) .sea-watch { margin-top: 3.9rem; }
+  #reach-passage[data-steering] button[data-hail]:not([data-rose]) {
+    left: 0.65rem;
+    max-width: calc(100% - clamp(128px, min(40vw, 21dvh), 175px) - 2.4rem);
+    transform: none;
+  }
+}
+@media (max-height: 500px) {
+  #reach-passage header div { padding-block: 0; }
+}
