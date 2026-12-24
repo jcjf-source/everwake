@@ -45,9 +45,9 @@ const times = (n) => (n > 1 ? ` (${n} hits)` : '');
 /** What each status is called, and what it does (for labels). */
 export const STATUS_TEXT = Object.freeze({
   bleed: { name: 'Bleed', about: 'takes that much damage at the start of its turn, then 1 less each turn' },
-  exposed: { name: 'Exposed', about: 'each strike on it deals 2 more, for that many of your turns' },
+  exposed: { name: 'Exposed', about: 'each card or Attack that strikes it deals 2 more, for that many of your turns' },
   staggered: { name: 'Staggered', about: 'its blows deal 2 less, for that many turns' },
-  burn: { name: 'Burn', about: 'takes that much damage at the start of its turn, then half as much each turn' },
+  burn: { name: 'Burn', about: 'takes that much damage at the start of its turn, then a third less each turn' },
   lulled: { name: 'Asleep', about: 'does nothing for that many turns' },
 });
 /** What each lasting gift of your own is called. */

@@ -49,6 +49,7 @@ import { enemyAttackOf, chargeOf } from './bands.js';
 import { sealedFoe } from './keepers.js';
 import { bandIndexOf } from './wake.js';
 import { battleRulesOf, startCatches } from './battleFlow.js';
+import { openedBefore } from './pois.js';
 
 const SALT = 0x3a7e5701;
 const copy = (h) => ({ q: h.q, r: h.r });
@@ -110,7 +111,8 @@ export function touchWaystone(game, poi) {
   const used = { type: 'interacted', at, poi: poi.type, name: poi.name, use: 1, left: 1, found: {} };
   // (Either touch also makes the insight earned so far safe: `secure`.)
   if (!isAttuned(game, at)) return [{ ...used, attune: true }, ...attune(game, at), ...secure(game, at)];
-  return [{ ...used, hold: true }, ...secure(game, at), ...startHold(game, poi)];
+  // (A hold fled and begun again is not exploring the place again.)
+  return [{ ...used, hold: true, ...(openedBefore(game, `hold:${poi.q},${poi.r}`) ? { again: true } : {}) }, ...secure(game, at), ...startHold(game, poi)];
 }
 
 // ---------------------------------------------------------------- securing insight

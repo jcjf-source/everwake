@@ -683,7 +683,11 @@ test('looking at the warden and going back down spend nothing: the scene can be 
   assert.match(watched.events[0].text, /the hammer stays where it is[^]*stone, thorn and iron[^]*Whatever you did last, it was that it answered/);
   assert.equal(game.scene, null);
   assert.equal(game.changes.poiUsesTaken(at), 0);
-  assert.ok(climb(turns, game, at).ok, 'again');
+  const { explored } = game.expedition.tally;
+  const back = climb(turns, game, at);
+  assert.ok(back.ok, 'again');
+  assert.ok(!opened.again && back.events.find((e) => e.type === 'interacted').again, 'but a second look is not exploring it again');
+  assert.equal(game.expedition.tally.explored, explored);
   assert.ok(choose(turns, game, 2).ok);
   assert.equal(game.scene, null);
   assert.equal(poiState(game, at).held, true);

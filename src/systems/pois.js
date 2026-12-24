@@ -280,6 +280,19 @@ export function sightWithin(game, range) {
 }
 
 /**
+ * Has this expedition opened `key` already? Noted if not. For the places opening does not spend (a field's heart, the held
+ * pass, a waystone's hold): only the first time is exploring (`again`: systems/expedition.js recordTurn), or standing there
+ * and opening it over and over would earn insight each time.
+ */
+export function openedBefore(game, key) {
+  const t = game.expedition?.tally;
+  if (!t) return false;
+  if (t.heartsOpened?.includes(key)) return true;
+  t.heartsOpened = [...(t.heartsOpened ?? []), key]; // (named for the first of them)
+  return false;
+}
+
+/**
  * May the player use the POI at `at` now? Changes nothing. Reasons are
  * checked in this order, so nothing about an unmapped hex leaks.
  * @returns {{ ok: true, state: PoiState }
@@ -329,9 +342,11 @@ export function interactWith(game, at) {
     const id = openPassScene(game, poi);
     // The open stair is repeatable. Walking it again earns no site insight.
     const held = used < poi.uses;
+    // (Nor does looking at its warden a second time on the same expedition: the scene can be opened as often as you like.)
+    const again = !held || openedBefore(game, `${poi.q},${poi.r}`);
     return [{
       type: 'interacted', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name,
-      use: poi.uses, left: poi.uses - used, found: {}, event: id, held, ...(!held ? { again: true } : {}),
+      use: poi.uses, left: poi.uses - used, found: {}, event: id, held, ...(again ? { again: true } : {}),
     }];
   }
   // W03: a site with an event opens its scene (systems/sites.js), which spends it. Since W08
@@ -343,10 +358,7 @@ export function interactWith(game, at) {
     // Heartfall: a field's heart is not spent by looking (only by lifting its Heart), and coming back to it
     // on the same expedition is not exploring it again (`again`: systems/expedition.js recordTurn).
     if (keepsUntilTaken(poi)) {
-      const t = game.expedition?.tally ?? null;
-      const k = `${poi.q},${poi.r}`;
-      const again = !!t?.heartsOpened?.includes(k);
-      if (t && !again) t.heartsOpened = [...(t.heartsOpened ?? []), k];
+      const again = openedBefore(game, `${poi.q},${poi.r}`);
       return [{ type: 'interacted', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name, use: used + 1, left: poi.uses - used, found: {}, event: scene, held: true, ...(again ? { again: true } : {}) }];
     }
     return [{ type: 'interacted', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name, use: used + 1, left: 0, found: {}, event: scene }];

@@ -358,3 +358,12 @@ test('the save round trip keeps transient enemies', () => {
   assert.equal(back.game.enemies.at(t.position), t);
 });
 
+
+test('what the Wake sends after a site is told once, in words; a scene’s own beast is left to the scene', async () => {
+  const { describeEvent, describeEvents } = await import('../src/ui/clockText.js');
+  const came = { type: 'enemySpawned', id: 900, enemy: 'wolf', at: { q: 1, r: 1 }, transient: true, pair: false };
+  assert.equal(describeEvents([{ ...came, unseen: true }, { ...came, id: 901, pair: true, unseen: true }]), 'Something stirs, out beyond your sight');
+  assert.equal(describeEvent(came), '');
+  assert.equal(describeEvent({ ...came, relic: 'hollowCoin' }), 'Another wolf joins the fight');
+  assert.equal(describeEvent({ ...came, rally: 3 }), 'Another wolf comes at its call');
+});

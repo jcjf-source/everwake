@@ -351,6 +351,8 @@ function restoreFitted(data, opts, landOpts) {
   const clock = restoreClock(data.clock);
   if (!clock.ok) return fail(clock.error);
   const pos = zone.position;
+  // Between expeditions no card waits for room in the pouch. Older saves could bring one home (systems/expedition.js).
+  if (expedition?.status === 'ended' && isPlain(data.player)) data = { ...data, player: { ...data.player, spare: undefined } };
   const problem = playerProblem(data.player, POUCH.capacity + effectsOf({ progress }).pouch, relicSlotsOf({ progress }))
     ?? expeditionProblem(expedition, progress.history, world)
     ?? logProblem(data.log);

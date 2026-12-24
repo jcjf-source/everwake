@@ -107,7 +107,10 @@ export function describeEnemyEvent(e) {
       if (rankOf(e.elite)) return `${/^[aeiou]/i.test(affixDef(e.elite[0]).name) ? 'An' : 'A'} ${lower(affixDef(e.elite[0]).name)} ${lower(ENEMY_TYPES[e.enemy].name)}, an elite, has noticed you · ${bearing(e.from, e.at)}`;
       return `${/^[aeiou]/i.test(ENEMY_TYPES[e.enemy].name) ? 'An' : 'A'} ${lower(ENEMY_TYPES[e.enemy].name)} has noticed you · ${bearing(e.from, e.at)}`;
     case 'enemySpawned':
-      return e.rally !== undefined ? `Another ${lower(ENEMY_TYPES[e.enemy].name)} comes at its call` : String(e.type);
+      if (e.rally !== undefined) return `Another ${lower(ENEMY_TYPES[e.enemy].name)} comes at its call`;
+      if (e.relic) return `Another ${lower(ENEMY_TYPES[e.enemy].name)} joins the fight`; // (a Hollow Coin's, whose catch is told after it)
+      // What the Wake sends after a site (systems/bands.js bandSpawns): once for the lot. A scene's own beast is told by the scene.
+      return e.unseen && !e.pair ? 'Something stirs, out beyond your sight' : '';
     // A held site was used: the fight with its guard (systems/pois.js).
     case 'guardChallenged': return `You go for ${the(e.enemy)} that holds this place`;
     // A wary beast (systems/enemies.js shiesFrom): it has seen you and will not start the fight.
