@@ -572,3 +572,34 @@ dialog::backdrop { background: rgba(6, 11, 13, 0.8); backdrop-filter: none; }
   #commit { min-height: 38px; }
   #console { gap: 0.15rem; padding-block: 2px calc(3px + env(safe-area-inset-bottom)); }
 }
+/* The foe's plate beside its hull, struck through once a hit has opened it or a boost will go through. Below the attack:
+   the one after it, and the rule of a rival that has its own. All of it opens the rival's page. */
+#armour { display: inline-flex; align-items: center; gap: 0.15em; flex: none; margin-right: auto; line-height: 1; color: #b9ddda; font-size: 0.86rem; font-weight: 650; }
+#armour[hidden] { display: none; }
+#armour svg { width: 1.05em; height: 1.05em; }
+#armour.open { color: #cfd9d8; text-decoration: line-through 2px #e08a5f; }
+#foeRule { text-align: right; font-size: 0.86rem; font-weight: 640; white-space: nowrap; color: #ffd9bd; text-shadow: 0 1px 2px #04080a, 0 0 6px #04080a, 0 0 6px #04080a; }
+#enemyMove.charged { color: #ffc19f; }
+.foe .vitals { position: relative; }
+/* (Long lines run out to the left, over open water: the player's own notes are short.) */
+.foe :is(#enemyMove, #foeRule) { margin-left: -4rem; }
+#foeCard { position: absolute; inset: -4px 0 -2px; min-height: 0; padding: 0; border: 0; border-image: none; background: none; box-shadow: none; pointer-events: auto; }
+[data-phase="movie"] :is(#foeCard, #foeRule) { display: none; }
+#windup { container-type: inline-size; }
+#windup i { font-style: normal; }
+@container (max-width: 250px) { #windup i { display: none; } }
+@media (max-width: 600px) { #foeRule { font-size: 0.76rem; } #armour { font-size: 0.8rem; } }
+/* Phones: a guardian's name needs the room beside three figures of hull and its plate. */
+@media (max-width: 430px) {
+  .foe .shipname { gap: 0.2rem; }
+  .foe .shipname h2 { letter-spacing: -0.02em; }
+}
+@media (max-width: 340px) {
+  #game:has(#waterRule) .foe .shipname h2 { font-size: 0.75rem; }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  .foe .shipname h2 { font-size: 0.8rem; letter-spacing: -0.02em; }
+}
+/* Five hands and a posted sailor, or four and the Carpenter, are wider than a phone and pushed the whole board past its
+   edge. The count is already in figures beside them. */
+@media (max-width: 560px) { .card-orders #sailors:is(:has(b:nth-child(5)):has(.posted-hand), :has(b:nth-child(4)):has(.posted-hand.long)) b { display: none; } }

@@ -323,7 +323,8 @@ function duel(port,scene) {
       const blocked=cardOrders?Math.min(result.blast,result.guard):0;
       toast('Dealt '+result.dealt+(blocked?' · Blocked '+blocked:'')+' · Took '+result.taken+(result.heal?' · Repaired '+result.heal:'')+
         (result.stopped?' · Enemy attack stopped':result.interrupted?' · Wind-up broken':'')+
-        (result.growth?' · Foe healed '+result.growth:'')+
+        (result.growth || result.regrown?' · Foe healed '+(result.growth+result.regrown):'')+
+        (result.thorns?' · Thorns −'+result.thorns:'')+
         (result.toll?' · Bell −'+result.toll:'')+
         (result.transition?' · Phase broken':'')+
         (result.drag?' · Deep −'+result.drag:'')+
