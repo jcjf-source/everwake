@@ -169,7 +169,7 @@ export function fleetPanel(dialog,options,show) {
     if (!crossing) return '';
     const {other,harm}=crossing.water;
     const label=courseLabel(crossing);
-    return `<button class="sail-leg" data-sail>${label==='Sail'?'Sail on the map':label}
+    return `<button class="sail-leg" data-sail ${label.startsWith('Risk')?'data-risk':''}>${label==='Sail'?'Sail on the map':label}
       <small class="${harm || crossing.intercept?'alert':''}">${crossing.detail}</small></button>`+
       (other?`<button data-bypass>${other.label}<small>${other.cost || 'Compare courses'}${other.returnTo?' · On the map':''}</small></button>`:'');
   }
