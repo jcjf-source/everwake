@@ -136,8 +136,8 @@ test('at sea the pilots answer or say why, and the bench says when it is packed 
   s.harbour={...ALL};
   assert.ok(openAtSea(s,'locker') && openAtSea(s,'pilot'));
   assert.match(rows(),/data-tab="pilot"[^]*data-tab="locker"/);
-  const page=pilotPage(w,s,list=>list.map(o=>'['+o.id+']').join(''));
-  assert.equal(page.match(/\[pilot\./g).length,fleetOrders(g).filter(o=>o.id.startsWith('pilot.')).length);
+  const page=pilotPage(w,s);
+  assert.equal(page.match(/data-order="pilot\./g).length,fleetOrders(g).filter(o=>o.id.startsWith('pilot.')).length);
 });
 
 test('a pilot on the map row only ever takes an empty place, before the Waterline',()=>{
