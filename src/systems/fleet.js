@@ -25,7 +25,7 @@ import { settleUp } from './homecoming.js';
 import { SCALE } from '../data/blackScale.js';
 import { startBattle } from './battleFlow.js';
 import { companyOrders, crewCommand, partyOrders } from './company.js';
-import { OFFICERS, officerAt, recruited } from '../data/company.js';
+import { OFFICERS, drills, officerAt, recruited } from '../data/company.js';
 import { islandLine } from '../data/wanderers.js';
 import { diveOrders, diveAction } from './diving.js';
 import { STORIES, oathAt } from '../data/islandStories.js';
@@ -250,6 +250,22 @@ function rescue(game,reason,keep=false) {
   s.note=reason+' '+(keep ? 'The cargo made it home.' : 'Cargo lost.')+' Your fleet is safe.';
 }
 
+/** Towed home from a lost landing. Its line says what will be different next time, or what the captain can do about it:
+ * it is told over the map, and kept in the note. */
+function beatenAshore(game,t) {
+  const s=game.ship,id=s.shore,oath=sworn(s);
+  const pair=t.index===3 && !oath && shoreGuard(s,t).length>1;
+  if(pair) (s.routed??=[]).push(id);
+  rescue(game,'Your crew pulled you from the shore.');
+  const spare=drills(s);
+  const line=pair?'Only one last guard is left there: '+ENEMY_TYPES[t.foes.at(-1)].name+'.'
+    :oath?'Release the oath there for an easier landing.'
+    :spare>0?'Hone your cards with '+(spare===1?'a crew drill':spare+' crew drills')+' before you go back.'
+    :'Win a card from another sentry before you go back.';
+  s.note+=' '+portName(id)+': '+line[0].toLowerCase()+line.slice(1);
+  return {type:'landingLost',name:portName(id),line:'Your crew pulled you off. '+line};
+}
+
 function engageAt(game,m) {
   const {world:w,ship:s}=game;
   if(s.course?.track===m.id) s.course=null;
@@ -440,6 +456,10 @@ function finishSite(game,t) {
     s.note=t.name+' · Found a repair kit, recovered up to 20 health and charted a dive.';
     recoverGear(s,t.id);
   } else if (t.index===3) {
+    if(s.routed) {
+      s.routed=s.routed.filter(id=>id!==s.shore);
+      if(!s.routed.length) delete s.routed;
+    }
     const promised=sworn(s);
     const pay=12+sea*5+(promised?25+sea*5:0);
     s.bank+=pay;
@@ -477,7 +497,7 @@ export function settleShore(game,outcome) {
     // it, over the map, and stays on the Island page and in the Log.
     if (t.index===3) events.push({type:'islandSecured',name:portName(s.shore),line:islandLine(s)});
   }
-  else if (outcome==='defeated') rescue(game,'Your crew pulled you from the shore.');
+  else if (outcome==='defeated') events.push(beatenAshore(game,t));
   else s.note='You broke contact. The sentries still hold '+t.name+'.';
   record(s);
   return events;
@@ -606,6 +626,7 @@ export function fleetApply(game,a) {
     delete s.signals;
     delete s.isles;
     delete s.deeds;
+    delete s.routed;
     delete s.surfaced;
     s.hull=maxHull(s);
     s.note='Tide '+(s.season+1)+'. The fleet returns to a stronger sea.';

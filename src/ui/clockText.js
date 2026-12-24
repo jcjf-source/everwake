@@ -64,6 +64,7 @@ export function describeEvent(e) {
   const hunt = describeHuntEvent(e); // a country entered, a lord slain (systems/lords.js)
   if (hunt !== null) return hunt;
   if (e.type === 'islandSecured') return `${e.name} secured. ${e.line}`; // (the Drowned Reach: systems/fleet.js)
+  if (e.type === 'landingLost') return `${e.name} lost. ${e.line}`;
   if (e.type === 'guardianFailing') return describeGuardianFailing(e);
   if (e.type === 'guardChallenged') return describeEnemyEvent(e);
   const fall = describeCollapseEvent(e); // a place coming down (systems/collapse.js)

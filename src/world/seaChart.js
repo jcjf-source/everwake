@@ -50,9 +50,20 @@ export function shoreWatch(id,index,roll,chart=CHART) {
 /** This captain has yet to win a dock. */
 export const firstLanding=s=>!s.season && !s.chains && !s.sites.some(id=>id.endsWith('.3'));
 
+/** The islands whose pair of last guards has beaten this captain. An oath still asks for both. */
+const routed=(s,site)=>{
+  const id=site.id.split('.')[0];
+  return !!s.routed?.includes(id) && !s.sworn?.includes(id);
+};
+
 /** Who stands at a site for this captain. The first dock they ever win, wherever it is, has a single last guard:
- * the pair waits until they have seen what one soldier does. */
-export const shoreGuard=(s,site)=>site.index===3 && site.foes.length>1 && firstLanding(s)?site.foes.slice(-1):site.foes;
+ * the pair waits until they have seen what one soldier does. A pair that has beaten them leaves one behind, so no
+ * captain meets the same losing fight again and again. */
+export const shoreGuard=(s,site)=>site.index===3 && site.foes.length>1 && (firstLanding(s) || routed(s,site))?site.foes.slice(-1):site.foes;
+
+/** `ship.routed` in a save: islands still to be won that have a pair to thin out. */
+export const routedFits=(s,w)=>s.routed===undefined || Array.isArray(s.routed) && new Set(s.routed).size===s.routed.length
+  && s.routed.every(id=>typeof id==='string' && Object.hasOwn(w.chart.sites,id) && w.chart.sites[id][3].foes.length>1 && !cleared(s,id));
 
 /** The ordinary ships of a sea. Until its guardian has fallen nothing of the guardian's kind is met there. */
 export const seaFoes=(w,sea,fallen=false)=>w.generatorVersion<4 || fallen?SEAS[sea].foes:
