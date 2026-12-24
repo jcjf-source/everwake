@@ -56,7 +56,8 @@ import { BASE_HEX_SIZE } from './camera.js';
 import { terrainHeight, UNKNOWN_HEIGHT, isWaterTerrain, TILT_SQUASH } from './tiltView.js';
 import { COAST_GROUND, COAST_WATER, cragColour, shoreStyle } from './coastStyle.js';
 import { lightTide, reachDepth, reachSheen, reachLift, reachRipple, reachFoam } from './reachTide.js';
-import { foamTile, seaWaves } from './seaDetail.js';
+import { foamTile, waveTile, seaWaves } from './seaDetail.js';
+import { landLift, landDepth, landShallows } from './landWater.js';
 import { shoreOf, strandAt, strandBeat, strandEdge, strandWash, strandSlope, strandCliff } from './strand.js';
 import {
   tileColour, EDGE_NEIGHBOURS, SOIL_MIX, UNKNOWN_TOP, UNKNOWN_FADE_RINGS, unknownVeil,
@@ -289,7 +290,7 @@ function retainWater(out, waters, byKey, previous, stableSea) {
  *    (foam and waves run towards the shore);
  *  - aNear, aFar, aStill, aLights (3 each): how it looks by its country (a hex's `tone`, waterTone; the green
  *    country's if not given), averaged over the hexes the point is on;
- *  - with `shoreAt(hex)` (the Reach: a known land's shoreOf, strand.js), aStrand (4): the beach's colour and
+ *  - with `shoreAt(hex)` (out of doors: a known land's shoreOf, strand.js), aStrand (4): the beach's colour and
  *    width, and the points on the land's edge are lifted to the beach's back. Without it, all 0 and flat.
  * This runs on every repaint of the terrain that has water in it, so it allocates little: typed
  * arrays throughout, and each point's values worked out once however many hexes share it.
@@ -826,9 +827,10 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     uKeel: { value: new THREE.Vector4() },
     uHull: { value: new THREE.Vector2() },
     uTide: { value: new THREE.Vector4(0,0,0,0) },
+    uFine: { value: 0 }, // whether the water has the sea's waves and foam (seaDetail.js): all of it out of doors
     uTideWaves: { value: null },
     uTideFoam: { value: null },
-    uStrand: { value: 0 }, // whether this land has beaches (strand.js): the Reach's
+    uStrand: { value: 0 }, // whether this land has beaches (strand.js): all of it out of doors
     uStorm: { value: 0 },
     uWake: { value: 0 },
     // The day (dayLight.js): how far into night, the warmth of dawn and dusk, and how much of the sun's sparkle is on the water.
@@ -1047,13 +1049,13 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
    */
   const waterMat = extend(new THREE.MeshStandardMaterial({ roughness: 0.2, metalness: 0.05 }), U, {
     glint: [0.07, 0.4],
-    vDecl: `uniform vec4 uKeel; uniform vec4 uTide; uniform float uStorm; uniform float uWaterTime;
+    vDecl: `uniform vec4 uKeel; uniform vec4 uTide; uniform float uFine; uniform float uStorm; uniform float uWaterTime;
   attribute float aShoreD; attribute float aDepth; attribute vec2 aShoreDir; attribute float aSea; varying float vShoreD; varying float vDepth; varying vec2 vShoreDir; varying float vSea;
   attribute vec3 aNear; attribute vec3 aFar; attribute vec3 aStill; attribute vec3 aLights; attribute vec4 aStrand; varying vec3 vNear; varying vec3 vFar; varying vec3 vStill; varying vec3 vLights; varying vec4 vStrand;\n${PLACE_DECL}`,
-    vBegin: `vNear = aNear; vFar = aFar; vStill = aStill; vLights = aLights; vShoreD = aShoreD; vDepth = aDepth; vShoreDir = aShoreDir; vSea = aSea; vStrand = aStrand;\n${PLACE}\n${reachLift}`,
+    vBegin: `vNear = aNear; vFar = aFar; vStill = aStill; vLights = aLights; vShoreD = aShoreD; vDepth = aDepth; vShoreDir = aShoreDir; vSea = aSea; vStrand = aStrand;\n${PLACE}\n${reachLift}\n${landLift}`,
     fDecl: `uniform float uWaterTime; uniform float uStorm; uniform float uWaterQ; uniform vec3 uSunDir; uniform float uDay; uniform float uNight; uniform vec3 uAbsorb; uniform vec3 uSkyCol; uniform vec3 uSunCol;
   uniform vec4 uKeel; uniform vec2 uHull; uniform vec4 uTide; uniform vec2 uPx;
-  uniform sampler2D uTideWaves; uniform sampler2D uTideFoam; uniform float uWake; uniform float uStrand;
+  uniform sampler2D uTideWaves; uniform sampler2D uTideFoam; uniform float uWake; uniform float uStrand; uniform float uFine;
   uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uShallowStorm; uniform vec3 uDeepStorm; uniform vec3 uAbyss; uniform vec3 uAbyssStorm;
   varying float vShoreD; varying float vDepth; varying vec2 vShoreDir; varying float vSea;
   varying vec3 vNear; varying vec3 vFar; varying vec3 vStill; varying vec3 vLights; varying vec4 vStrand;\n${PLACE_DECL}\n${NOISE}\n${strandBeat}\n${STREWN}\n${seaWaves}
@@ -1170,6 +1172,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       c = mix(c, mix(uAbyss, uAbyssStorm, uStorm) * mix(vec3(1.0), vFar / uDeep, 0.7), open * 0.85);
       float broad = max(open, wSea);
       ${reachDepth}
+      ${landDepth}
       if (uWaterQ > 0.5 && broad > 0.0) c *= 1.0 + (0.3 * vn(ROT * wP * 0.085 + t * vec2(0.012, 0.005)) - 0.15) * broad;
       // The swell shows in the colour too: its crests thin and light, its troughs dark.
       c *= 1.0 + 0.3 * sw.z;
@@ -1235,6 +1238,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         float lap=(1.-smoothstep(.02,.15,abs(keel-.72+.10*grain)))*.28;
         wFoam=max(wFoam,(lap+uHull.y*(bow+.68*wash))*(.21+.67*grain));
       }
+      ${landShallows}
       ${strandWash}
       c = mix(c, vec3(0.72, 0.78, 0.75), wFoam);
       if (vStill.x > 0.01) {
@@ -1268,7 +1272,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     float tideBreak=0.;
     {
       float wind = max(wRough, uStorm);
-      vec2 micro = uTide.x > 0.5 ? vec2(0.0) : uWaterQ > 1.5
+      vec2 micro = uFine > 0.5 ? vec2(0.0) : uWaterQ > 1.5
         ? vec2(fbmR(wP * 7.0 + vec2(uWaterTime * 0.45, 0.0)), fbmR(ROT * wP * 7.0 + vec2(31.0, -uWaterTime * 0.4))) - 0.5
         : uWaterQ > 0.5
           ? vec2(vn(wP * 7.0 + vec2(uWaterTime * 0.45, 0.0)), vn(ROT * wP * 7.0 + vec2(31.0, -uWaterTime * 0.4))) - 0.5
@@ -2296,8 +2300,12 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     if (frame.ocean) fillOcean ??= frame.ocean(scene,U);
     fillOcean?.(frame);
     const tide=boat ?? frame.tide;
-    U.uStrand.value=Number(!!(tide || frame.harbour));
-    if (U.uStrand.value) U.uTideFoam.value ||= foamTile();
+    // Under a roof the water lies as it did: no beach, no swell.
+    U.uStrand.value=U.uFine.value=Number(!!(tide || frame.harbour) || !(frame.inside || frame.stage));
+    if (U.uFine.value) {
+      U.uTideFoam.value ||= foamTile();
+      U.uTideWaves.value ||= waveTile();
+    }
     U.uTide.value.set(Number(!!tide),tide?.chains??0,Number(!!tide?.released),0);
     if (frame.boatWake) fillBoatWake ??= createGlBoatWake(scene,U);
     fillBoatWake?.(frame.boatWake,view.size);

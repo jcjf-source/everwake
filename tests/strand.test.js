@@ -65,7 +65,7 @@ test('a pan keeps the beaches of the tiles it keeps', () => {
   assert.deepEqual(slid.position.subarray(0, fresh.position.length), fresh.position);
 });
 
-test('without beaches (the main game) the water is flat and carries none', () => {
+test('without beaches (under a roof) the water is flat and carries none', () => {
   const out = waterSurfaceArrays(coast, isLand);
   assert.ok(out.aStrand.every((v) => v === 0));
   for (let i = 1; i < out.position.length; i += 3) assert.equal(out.position[i], 0);

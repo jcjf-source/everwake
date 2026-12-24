@@ -42,9 +42,10 @@ export const reachLift = `
 
 // The wind's waves, from the shared tile (seaDetail.js), in place of the lakes' noise: three
 // sizes of sea running the same way as the swell, sharp at the crest.
+// A lake or a river has them too, low, with no swell under them (landWater.js).
 export const reachRipple = `
-  if (uTide.x > .5) {
-    float blow = (.62+.6*wRough)*(1.+.45*uStorm);
+  if (uFine > .5) {
+    float blow = (.62+.6*wRough)*(1.+.45*uStorm)*max(uTide.x,.34+.66*wSea);
     grad = (wv.xy*.030+sw.xy*.20) + tideWaves.xy*blow;
     wCrest = clamp(.36+.30*tideWaves.z+.25*sw.z,0.,1.);
     tideBreak = wFoam;
@@ -52,7 +53,7 @@ export const reachRipple = `
 
 // Foam lies in lace, thick on a breaking crest and torn on the back of the wave.
 export const reachFoam = `
-  if (uTide.x > .5) {
+  if (uFine > .5) {
     tideWaves = seaWaves(uTideWaves,wP,-1.27,13.,.50,.125,uWaterTime);
     tideWaves += seaWaves(uTideWaves,wP,-2.03,3.7,.29,.110,uWaterTime)*vec4(1.,1.,.6,1.);
     if (uWaterQ > .5) tideWaves += seaWaves(uTideWaves,wP,-.62,1.13,.15,.080,uWaterTime)*vec4(1.,1.,.2,1.);

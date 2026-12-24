@@ -1,4 +1,4 @@
-/** Where the Reach's sea meets its land. Nothing here is drawn by itself: the water's own mesh is
+/** Where the sea meets the land, in the Reach and above the stair (landWater.js). Nothing here is drawn by itself: the water's own mesh is
  * lifted to the lip of each beach (glTerrain.js waterSurfaceArrays), and its shader paints the sand on
  * that slope and runs the sea up and down it. So a shore costs no mesh, no pass and no texture more.
  *
@@ -55,9 +55,10 @@ export const strandBeat = `
 /** GLSL, before the water is coloured. `d`, the way to the land, becomes the way to the tide's edge. */
 export const strandEdge = `
   // (Before the first ship is taken the harbour has the lakes' water, which reads no foam of its own.)
-  if (uStrand > .5 && uTide.x < .5) tideLace = texture2D(uTideFoam,(wP-vec2(.05,.02)*uWaterTime)/2.3);
+  if (uStrand > .5 && uFine < .5) tideLace = texture2D(uTideFoam,(wP-vec2(.05,.02)*uWaterTime)/2.3);
   if (uStrand > .5 && vShoreD < .98) {
-    float slack = 1.-.7*vStill.y;
+    // A lake only laps at its edge, and a marsh hardly that.
+    float slack = (1.-.7*vStill.y)*max(uTide.x,.3+.7*wSea);
     float grainy = uWaterQ > .5 ? vn(wP*4.3+1.7)-.5 : 0.;
     // Spits and bays of its own, longer than a hex's side, so the edge does not turn at every corner.
     float bend = vn(wP*1.15+4.2)-.5;
