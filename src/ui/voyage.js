@@ -102,7 +102,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
   const guide=createGuide(dialog,s,!!options);
   const contact=contactSound(sfx);
   const view = voyageView(...dialog.querySelectorAll('canvas'),s,world);
-  const panel=options && fleetPanel(dialog,{...options,view,
+  const panel=options && fleetPanel(dialog,{...options,view,ambience,
     walk(path){dialog.close();options.walk(path);},
     trial(){dialog.close();setTimeout(()=>openVoyage(world,storage,sfx,ambience),0);},
   },show);
