@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { REGIONS, SEAS, flagship } from '../src/data/archipelago.js';
 import { COMPANIES } from '../src/data/enemies/shoreTypes.js';
+import { LAUNCH } from '../src/data/launch.js';
 import { ENEMY_TYPES } from '../src/data/enemies.js';
 import { CHART, chartWorld, mooring, seaFoes, shoreGuard, unlocked } from '../src/world/seaChart.js';
 import { roamer } from '../src/world/seaLife.js';
@@ -120,6 +121,15 @@ test('a pair of last guards that has beaten a captain leaves one behind, and the
   issueOrder(g,'site.3');
   assert.deepEqual(g.battle.enemies().map(e=>e.type),['saltHook']);
   assert.equal(resume(serializeGame(g)).battle.enemies().length,1);
+  // With a launch bench in reach the line names it, ahead of the drills. One it can't pay for, or a chain away, it doesn't.
+  const f=at(shore(0,2,0),['bell.1'],2),price=LAUNCH[0].silver;
+  f.ship.bank=price;
+  assert.equal(lose(f,'site.2')[0].line,'Your crew pulled you off. Fit your launch first: Sheeted bow, 12 silver.');
+  for(const [bank,launch] of [[price-1,0],[520,1]]) {
+    const t=at(shore(0,2,launch),['bell.1'],2);
+    t.ship.bank=bank;
+    assert.match(lose(t,'site.2')[0].line,/Hone your cards with/);
+  }
   // A second loss is not counted twice. The win clears it.
   g.battle=null;
   settleShore(g,'defeated');
