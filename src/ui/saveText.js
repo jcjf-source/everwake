@@ -97,7 +97,7 @@ export function confirmReplace({ current, damaged = false, outdated = false, see
 
 /**
  * The confirmation before an imported save replaces the current world. `notes`: what of it was changed or could not
- * be read (`voyageNews`), told before the choice.
+ * be read (`importNews`), told before the choice.
  */
 export function confirmImport({ current, damaged = false, outdated = false, incoming, notes = [] }) {
   return {
@@ -153,7 +153,8 @@ export const confirmNoCopy = (error) => ({
  * (`aside`; systems/saveSlot.js readSave).
  */
 export function voyageNews({ mended = null, aside = null, surfaced = false } = {}) {
-  if (aside && !aside.known) {
+  // (Told again while the save is still below: the page may have gone before it was read.)
+  if (aside && (!aside.known || surfaced)) {
     return {
       title: 'Your voyage could not be loaded',
       lines: [
@@ -174,6 +175,12 @@ export function voyageNews({ mended = null, aside = null, surfaced = false } = {
   if (mended) return { title: 'The Reach has changed', lines: ['An update has changed some of its rules since you saved. Your voyage goes on, with these changes:', ...mended] };
   return null;
 }
+
+/** The same of a file about to be loaded, as lines for `confirmImport`. */
+export const importNews = ({ aside = null, surfaced = false, ...rest } = {}) => (aside ? [
+  `The Drowned Reach part of the file could not be read: ${aside.error}. Keep the file: the voyage is still in it.`,
+  `The rest can be loaded.${surfaced ? ' You will be back at the pass, at the top of the stair.' : ''} Going down again begins a new voyage.`,
+] : voyageNews({ surfaced, ...rest })?.lines ?? []);
 
 /** The saves put aside in this browser, as files (systems/saveSlot.js backups). */
 const BACKUP_NAMES = { other: 'other-tab', reach: 'voyage', damaged: 'damaged', carried: 'older-version' };

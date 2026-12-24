@@ -78,7 +78,7 @@ export function restoreInactive(data, seed, id, progress, { cached, ...opts } = 
   if (!restored.ok) return restored;
   const { state } = restored;
   const { paused, position } = data;
-  if (restored.settled) json = JSON.stringify({ ...data, ship: state.ship });
+  if (restored.settled || restored.sight !== data.sight) json = JSON.stringify({ ...data, sight: restored.sight, ...(state.ship ? { ship: state.ship } : {}) });
   if (id === FIRST_LAND.id) {
     if (!atPass(state, position)) return fail('the return stair is not open at this position');
     if (!isPlain(paused) || Object.keys(paused).some(k => !landEffects.includes(k))) return fail('invalid paused expedition effects');

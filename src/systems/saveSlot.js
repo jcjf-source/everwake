@@ -29,8 +29,9 @@ export const SAVE_KEY = 'everwake.save';
 export const DAMAGED_KEY = 'everwake.save.damaged';
 /** Where a save from an older version is kept, as it was, when it is carried over (systems/saveCarry.js). */
 export const CARRIED_KEY = 'everwake.save.carried';
-/** The save that lost when the player chose between two tabs. */
+/** The save that lost when the player chose between two tabs, and the one before it. */
 export const OTHER_KEY = 'everwake.save.other';
+const OLDER_KEY = `${OTHER_KEY}.2`;
 /** A whole save whose Reach half could not be read. More are numbered from 2, and none is ever replaced. */
 export const REACH_KEY = 'everwake.save.reach';
 const REACH_KEYS = [REACH_KEY, ...[2, 3, 4, 5].map((n) => `${REACH_KEY}.${n}`)];
@@ -119,7 +120,7 @@ export function keepVoyage(storage, game, raw) {
 /** The saves put aside in this browser, newest kind first: `[{ key, raw }]`. */
 export function backups(storage) {
   const list = [];
-  for (const key of [OTHER_KEY, ...REACH_KEYS, DAMAGED_KEY, CARRIED_KEY]) {
+  for (const key of [OTHER_KEY, OLDER_KEY, ...REACH_KEYS, DAMAGED_KEY, CARRIED_KEY]) {
     try {
       const raw = storage.getItem(key);
       if (raw) list.push({ key, raw });
@@ -151,13 +152,14 @@ export function createSaveSlot(storage) {
       const conflict = newer();
       if (conflict !== null) return { ok: false, conflict, error: 'this world is open in another tab' };
       const r = writeSave(storage, game, opts);
-      if (r.ok) known = stored();
+      // (Its own text, not what is there now: another tab may have written in between.)
+      if (r.ok) known = r.text;
       return r;
     },
     /** Take the slot for this tab: what is there now is copied to OTHER_KEY first. */
     replace() {
       const now = stored();
-      const kept = now === null ? { ok: true } : setAside(storage, OTHER_KEY, now);
+      const kept = now === null ? { ok: true } : keepOther(storage, now);
       if (kept.ok) known = now;
       return kept;
     },
@@ -165,7 +167,7 @@ export function createSaveSlot(storage) {
     claim() { known = stored(); },
     /** Keep this tab's own game as the copy instead, before the other tab's is loaded. */
     giveWay(game) {
-      try { return setAside(storage, OTHER_KEY, JSON.stringify(serializeGame(game))); } catch (err) { return { ok: false, error: message(err) }; }
+      try { return keepOther(storage, JSON.stringify(serializeGame(game))); } catch (err) { return { ok: false, error: message(err) }; }
     },
   };
 }
@@ -176,7 +178,7 @@ export function createSaveSlot(storage) {
  * regenerated), and one that would be refused is not written. The last good
  * save stays, and the failure is `unloadable` so the caller can report it as
  * a bug rather than a storage problem.
- * @returns {{ ok: true, savedAt: string, bytes: number } | { ok: false, error: string, unloadable?: true }}
+ * @returns {{ ok: true, savedAt: string, bytes: number, text: string } | { ok: false, error: string, unloadable?: true }}
  */
 export function writeSave(storage, game, { now = () => new Date().toISOString(), verify = true } = {}) {
   let text;
@@ -196,7 +198,7 @@ export function writeSave(storage, game, { now = () => new Date().toISOString(),
   } catch (err) {
     return { ok: false, error: isQuota(err) ? 'browser storage is full' : `browser storage refused the save (${message(err)})` };
   }
-  return { ok: true, savedAt, bytes: text.length };
+  return { ok: true, savedAt, bytes: text.length, text };
 }
 
 /**
@@ -205,6 +207,15 @@ export function writeSave(storage, game, { now = () => new Date().toISOString(),
  * @returns {{ ok: true } | { ok: false, error: string }}
  */
 export const setAsideDamaged = (storage, raw) => setAside(storage, DAMAGED_KEY, raw);
+
+/** Under OTHER_KEY. The one there before moves down a place, so a second wrong choice doesn't cost the first game. */
+function keepOther(storage, raw) {
+  try {
+    const before = storage.getItem(OTHER_KEY);
+    if (before && before !== raw) storage.setItem(OLDER_KEY, before);
+  } catch { /* no room for both: the newer one matters more */ }
+  return setAside(storage, OTHER_KEY, raw);
+}
 
 function setAside(storage, key, raw) {
   try {

@@ -126,7 +126,7 @@ async function boot() {
     { buyUpgrade, upgradeView },
     { lastReport, returnYield, terrainSightOf },
     expeditionText,
-    { parseSave, gameSummary, glance, serializeGame },
+    { parseSave, gameSummary, glance, isLater, serializeGame },
     saveSlot,
     saveText,
     savePanels,
@@ -738,12 +738,14 @@ async function boot() {
   });
   window.addEventListener('pageshow', (e) => { if (e.persisted) seeOtherTab(); });
   /**
-   * Back at this tab after another has played on. With every turn here saved, the other's game is this one a little
-   * later, so it is loaded without a word (as the browser does when it has dropped a page); else the player is asked.
+   * Back at this tab after another has played on. With every turn here saved and the other's game this one a little
+   * later, it is loaded without a word (as the browser does when it has dropped a page); else the player is asked.
    */
   function seeOtherTab() {
-    if (!saves || damaged || leaving || saves.newer() === null) return;
-    if (['saved', 'none'].includes(saveStatus.state) && !savePending) { // (none: nothing begun here yet)
+    const newer = saves && !damaged && !leaving ? saves.newer() : null;
+    if (newer === null) return;
+    const { state } = saveStatus; // (none: nothing begun here yet)
+    if (state === 'none' || (state === 'saved' && !savePending && isLater(glance(serializeGame(game)), glance(newer)))) {
       leaving = true;
       window.location.reload();
     } else {
@@ -3409,13 +3411,12 @@ async function boot() {
       const r = parseSave(content, { mend: true });
       if (!r.ok) { show(saveText.describeImportError(r.error)); return; }
       const incoming = gameSummary(r.game);
-      // (Its voyage is put aside as it is asked about: only a copy, and there is a copy to speak of.)
-      if (r.aside) r.aside = { error: r.aside.error, copied: !!storage && saveSlot.keepVoyage(storage, r.game, content).copied };
       const ok = await confirmPanel.ask(
-        saveText.confirmImport({ current: currentSummary(), damaged: !!damaged, outdated: !!damaged?.outdated, incoming, notes: saveText.voyageNews(r)?.lines }),
+        saveText.confirmImport({ current: currentSummary(), damaged: !!damaged, outdated: !!damaged?.outdated, incoming, notes: saveText.importNews(r) }),
         { offerExport: !damaged },
       );
       if (!ok || !(await clearDamaged())) { refresh(); return; }
+      if (r.aside && storage) saveSlot.keepVoyage(storage, r.game, content);
       adopt(r.game, r.carried ? `${saveText.describeImported(incoming)} ${saveText.describeCarried(r.carried)}` : saveText.describeImported(incoming));
       worldPanel.close();
     };

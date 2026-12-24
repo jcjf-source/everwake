@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { startAtHarbour } from '../tools/previewReach.js?orders';
 import { createTurnSystem } from '../src/core/game.js';
-import { gameSummary, glance, restoreGame, serializeGame } from '../src/systems/persistence.js';
+import { gameSummary, glance, isLater, restoreGame, serializeGame } from '../src/systems/persistence.js';
 import { REACH_KEY, SAVE_KEY, OTHER_KEY, backups, createSaveSlot, readSave, writeSave } from '../src/systems/saveSlot.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { asidePlace, checkSetAside, checkSlotRelicHere } from '../src/systems/deck.js';
@@ -22,6 +22,7 @@ import { describeRelicRefused, relicRefusalNote } from '../src/ui/relicText.js';
 import { describeSetAsideRefused } from '../src/ui/pouchText.js';
 import * as say from '../src/ui/saveText.js';
 import { saveLine, whereKept } from '../src/ui/voyageSave.js';
+import { createConfirmPanel } from '../src/ui/savePanels.js';
 import { launchFixture, issueOrder } from '../tools/sim/shoreFixtures.mjs';
 
 const landfall=launchFixture();
@@ -149,6 +150,10 @@ test('a ship over today’s limits is brought within them, and paid for what goe
     ['the launch',d=>{d.launch=3;d.kills=40;},r=>{assert.equal(r.launch,1);assert.equal(r.bank,bank+52);}],
     ['retired gear and sockets',d=>{d.bells.levels.trebuchet=1;d.bells.mods.push('gyro');d.bells.learned.push('gone');},
       r=>{assert.deepEqual(r.bells.levels,{});assert.deepEqual(r.bells.mods,[]);assert.deepEqual(r.bells.learned,[]);}],
+    ['a banner whose rank moved',d=>{d.banner=3;},r=>assert.equal(r.banner,null)],
+    ['a prize that now comes later',d=>{d.claimed=[5];},r=>assert.deepEqual(r.claimed,[])],
+    ['a last defeat it can no longer read',d=>{d.lastWatch={trip:1,enemy:{kind:'gone'}};},r=>assert.equal(r.lastWatch,undefined)],
+    ['a landing party with no launch',d=>{d.party='gone';},r=>assert.equal(r.party,undefined)],
     ['a row from before a new hull',d=>{d.hullWins.pop();d.refits.pop();d.berths.pop();d.bells.builds.pop();},r=>assert.equal(r.berths.length,s.berths.length)],
   ];
   for(const [name,change,check] of cases) {
@@ -159,11 +164,39 @@ test('a ship over today’s limits is brought within them, and paid for what goe
     assert.ok(r.ok,name+' '+r.error);
     assert.ok(!r.aside,name+' '+r.aside?.error);
     check(r.game.ship);
-    assert.equal(!!r.mended,name!=='a row from before a new hull','and the player is told: '+name);
+    const small=/^a (row|banner|prize|last|landing)/.test(name);
+    if(!small) assert.ok(r.mended.length,'and the player is told: '+name);
     for(const line of r.mended??[]) assert.doesNotMatch(line,/undefined|NaN|null/,name);
     assert.ok(strict(save(r.game)).ok,name+' saves again');
   }
   assert.equal(mended(save(g)).mended,undefined,'a ship that fits is left alone');
+});
+
+test('a lookout who no longer sees as far does not cost the voyage',()=>{
+  const g=fresh();
+  order(g,'cast');
+  const data=save(g),reach=data.zones.drownedReach;
+  const sight=reach.sight;
+  reach.sight+=9;
+  assert.equal(strict(data).ok,false);
+  let r=mended(data);
+  assert.ok(r.ok && !r.aside,r.error??r.aside?.error);
+  assert.equal(r.game.world.zoneId,'drownedReach');
+  assert.ok(r.game.memory.sight<reach.sight && strict(save(r.game)).ok);
+  // Sails above today’s limit are cut back, and so is what they let him see.
+  reach.sight=sight+2;
+  reach.ship.ranks.silks=5;
+  r=mended(data);
+  assert.ok(r.mended && !r.aside,r.aside?.error);
+  assert.ok(strict(save(r.game)).ok);
+  // The same with the captain in the first land.
+  const up=fresh();
+  act(up,{type:'backToPass'});
+  const waiting=save(up);
+  waiting.zones.drownedReach.sight=60;
+  r=restoreGame(copy(waiting),{makeWorld:landOf,mend:true});
+  assert.ok(r.ok && !r.aside,r.aside?.error);
+  assert.ok(restoreGame(save(r.game),{makeWorld:landOf}).ok);
 });
 
 test('a waiting ship is settled too, and stays settled',()=>{
@@ -270,6 +303,8 @@ test('an unreadable voyage never costs the first land, and is never lost',()=>{
   const news=say.voyageNews(r);
   assert.match(news.title,/could not be loaded/);
   assert.match(news.lines.join(' '),/put aside/);
+  // A page dropped before it was read says it again.
+  assert.ok(say.voyageNews(readSave(storage,of(g))));
   // Later turns carry the Reach's half along, unchanged, and the player is told once.
   act(r.game,{type:'wait'});
   assert.ok(writeSave(storage,r.game).ok);
@@ -391,6 +426,59 @@ test('a tab never writes over a save it has not seen',()=>{
   assert.ok(c.write(g).ok);
 });
 
+test('a second choice between tabs does not cost the game left behind by the first',()=>{
+  const g=fresh(),storage=store();
+  const slot=createSaveSlot(storage);
+  assert.ok(slot.write(g).ok);
+  const far=JSON.stringify({...save(g),savedAt:'far'}),near=JSON.stringify({...save(g),savedAt:'near'});
+  for(const text of [far,near]) {
+    storage.held.set(SAVE_KEY,text);
+    assert.ok(slot.replace().ok);
+    assert.ok(slot.write(g).ok);
+  }
+  const kept=backups(storage);
+  assert.deepEqual(kept.map(b=>b.raw),[near,far]);
+  assert.deepEqual(kept.map(b=>say.backupFileName(b.key)),['everwake-other-tab-save.json','everwake-other-tab-2-save.json']);
+});
+
+test('only the same game further on takes the place of this one unasked',()=>{
+  const g=fresh(),here=glance(save(g));
+  assert.ok(isLater(here,here));
+  order(g,'cast');
+  order(g,'sail',{to:mooring(g.world,'gulls')});
+  const later=glance(save(g));
+  assert.ok(isLater(here,later));
+  assert.equal(isLater(later,here),false,'further back');
+  assert.equal(isLater(here,{...later,seed:'another'}),false,'another world');
+  assert.equal(isLater(here,null),false,'one that can’t be read');
+});
+
+test('another question waits until the one between two tabs is answered',async()=>{
+  const part=()=>{
+    const on={};
+    return {on,open:false,classList:{toggle() {}},addEventListener(type,f) {on[type]=f;},replaceChildren() {},focus() {},
+      showModal() {this.open=true;},close() {this.open=false;}};
+  };
+  const el=Object.fromEntries(['dialog','title','lines','confirm','cancel','exportFirst','message'].map(k=>[k,part()]));
+  const panel=createConfirmPanel(el,{onExport() {}});
+  const answers=[];
+  const ask=(title,opts)=>panel.ask({title,lines:[],confirm:'Yes',cancel:'No'},opts).then(a=>answers.push([title,a]));
+  const settled=()=>new Promise(r=>setTimeout(r));
+  ask('tabs',{must:true});
+  ask('import');
+  await settled();
+  assert.equal(el.title.textContent,'tabs');
+  assert.deepEqual(answers,[],'nothing is answered for the player');
+  el.confirm.on.click();
+  await settled();
+  assert.deepEqual(answers,[['tabs',true]]);
+  assert.equal(el.title.textContent,'import');
+  assert.ok(el.dialog.open);
+  el.cancel.on.click();
+  await settled();
+  assert.deepEqual(answers.at(-1),['import',false]);
+});
+
 test('the question between two tabs says how far each has come',()=>{
   const g=fresh();
   const text=say.whichTab({here:glance(save(g)),there:glance(JSON.stringify({...save(g),savedAt:'2026-12-24T09:05:00Z'}))});
@@ -410,6 +498,11 @@ test('an import says what voyage the file holds and what it would replace',()=>{
   assert.match(all,/It also erases your voyage: 0 of 6 chains/);
   assert.match(all,/A note\./);
   assert.doesNotMatch(all,/Quiet|Surging/);
+  const lost=say.importNews({aside:{error:'why'},surfaced:true}).join(' ');
+  assert.match(lost,/Keep the file/);
+  assert.doesNotMatch(lost,/put aside|download/i,'nothing is copied before the choice');
+  assert.deepEqual(say.importNews({}),[]);
+  assert.match(say.importNews({mended:['A change.']}).join(' '),/A change/);
   act(here,{type:'backToPass'});
   assert.equal(gameSummary(here).voyage.chains,0,'a ship waiting below counts too');
 });

@@ -28,6 +28,7 @@ const closeModal = (d) => { if (d.open) d.close(); };
  */
 export function createConfirmPanel(el, handlers) {
   let settle = null;
+  let asked = null; // the question now up, answered or not
   const finish = (answer) => {
     const s = settle;
     settle = null;
@@ -52,10 +53,11 @@ export function createConfirmPanel(el, handlers) {
      *   something to be told: the one button.
      * @param {{ offerExport?: boolean, exportText?: string, exportAs?: () => string, calm?: boolean, must?: boolean }} [opts]
      *   `exportText`, `exportAs`: another file than the current save. `calm`: nothing is destroyed by confirming.
-     *   `must`: Escape and the backdrop don't answer it.
+     *   `must`: Escape and the backdrop don't answer it, and nor does another question: that one waits its turn.
      * @returns {Promise<boolean>}
      */
-    ask(text, { offerExport = false, exportText = 'Export save first', exportAs = handlers.onExport, calm = false, must: hold = false } = {}) {
+    async ask(text, { offerExport = false, exportText = 'Export save first', exportAs = handlers.onExport, calm = false, must: hold = false } = {}) {
+      while (settle && must) await asked;
       if (settle) finish(false);
       el.title.textContent = text.title;
       el.lines.replaceChildren(...text.lines.map((line) => {
@@ -75,7 +77,8 @@ export function createConfirmPanel(el, handlers) {
       el.message.textContent = '';
       openModal(el.dialog);
       (calm ? el.confirm : el.cancel).focus(); // the safe choice has focus
-      return new Promise((resolve) => { settle = resolve; });
+      asked = new Promise((resolve) => { settle = resolve; });
+      return asked;
     },
     get open() { return el.dialog.open; },
   };

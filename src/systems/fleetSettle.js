@@ -9,15 +9,18 @@ import { MODS, MOUNTS, sockets, validBuild } from '../bells/armoury.js';
 import { INDEX, isPrize, legendary } from '../bells/catalogue.js';
 import { roleProgress } from '../bells/progression.js';
 import { ROLES_BY_ID } from '../bells/roles.js';
+import { bannerRank } from '../data/banners.js';
 import { drills } from '../data/company.js';
 import { tenderHull } from '../data/convoys.js';
-import { LAUNCH, launchLimit } from '../data/launch.js';
+import { LAUNCH, PARTIES, launchLimit } from '../data/launch.js';
 import { HULLS, MAX_RANK, PARTS, REFIT_WINS, SYSTEMS, capacity, etchCost, hullOf, rankLimit } from '../data/shipyard.js';
 import { STATION_SKILLS, readyToTrain } from '../data/stations.js';
 import { seaMark } from '../world/seaLife.js';
 import { fleetFits } from './fleetSave.js';
+import { lastWatchFits } from './lastWatch.js';
 import { maxHull } from './naval.js';
 import { clone, isInt, isPlain } from './saveValues.js';
+import { earnedPrizes } from './seaPrizes.js';
 
 // What is paid for something the game no longer knows. Add a fitting here,
 // with its price, when it is taken out of data/shipyard.js.
@@ -112,6 +115,12 @@ function settle(saved,w,pos) {
     s.launch=launchLimit(s);
     pay(back,'the launch');
   }
+  if(s.party!==undefined && (!s.launch || !Object.hasOwn(PARTIES,s.party))) delete s.party;
+  // Small things that must never cost a voyage: a banner whose rank moved,
+  // a prize already taken that would now come later, the last defeat's log.
+  if(s.banner!=null && !bannerRank(s,s.banner)) s.banner=null;
+  if(Array.isArray(s.claimed)) s.claimed=s.claimed.filter(key=>earnedPrizes(s).includes(key));
+  if(s.lastWatch && !watchReads(s)) delete s.lastWatch;
   // Dearer training is forgiven rather than owed.
   if(drills(s)<0) s.trained=Math.max(0,(s.trained??0)+drills(s));
   if(s.bells) settleDeck(s,notes,pay);
@@ -181,6 +190,7 @@ function settleDeck(s,notes,pay) {
   });
 }
 
+const watchReads=s=>{try {return lastWatchFits(s);} catch {return false;}};
 const fightFits=(s,w)=>{try {return contactFits(s,w);} catch {return false;}};
 
 /** Back to the moment the fight began, against today's enemy. Only a fight

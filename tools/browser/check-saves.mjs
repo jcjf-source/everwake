@@ -154,10 +154,21 @@ try {
   await click('.hud-button--cast');
   await wait("!!document.querySelector('#app[data-at-sea]')");
   assert.ok(await s.ev("!document.querySelector('dialog[open]')"),'no question about its own saves');
-  await put(harbour);
+  const later=change(await stored(),d=>{d.clock.turn+=3;d.savedAt='2026-12-24T15:05:00.000Z';});
+  await put(later);
   await s.ev("window.same=true;document.dispatchEvent(new Event('visibilitychange'))");
   await wait("!window.same && !!document.getElementById('seed-text')?.textContent && !document.getElementById('start-dialog').open",'the newer game is loaded');
   assert.ok(await s.ev("!document.querySelector('dialog[open]')"));
+  // One from further back was chosen in the other tab. It doesn't take this one's place unasked.
+  await put(harbour);
+  await s.ev("window.same=true;document.dispatchEvent(new Event('visibilitychange'))");
+  await wait(open('#confirm-dialog'),'asked before going back');
+  assert.ok(await s.ev('window.same'));
+  await shot('tabs-back');
+  await s.settleDialog('#confirm-dialog');
+  await click('#confirm-cancel');
+  await wait("!document.getElementById('confirm-dialog').open");
+  assert.equal(JSON.parse(await stored()).clock.turn,JSON.parse(later).clock.turn);
 
   // ---- an update that changed the ship, and one that lost it
   await load(change(harbour,d=>{const ship=d.zones.drownedReach.ship;ship.hull+=9;ship.parts.push('gyro');}));

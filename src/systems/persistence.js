@@ -512,7 +512,7 @@ function restoreFitted(data, opts, landOpts) {
     const misfit = battleFitProblem(battle, game);
     if (misfit) return fail(misfit);
   }
-  game.memory.showSight(player.position, zone.sight);
+  game.memory.showSight(player.position, restoredZone.sight);
   restoreQuestProgress(game);
   return { ok: true, game, savedAt: typeof data.savedAt === 'string' ? data.savedAt : null, ...(mended.length ? { mended } : {}) };
 }
@@ -583,3 +583,10 @@ export function glance(raw) {
     return null;
   }
 }
+
+/**
+ * Is `there` the game `here` a little later (both from `glance`)? Then it can take its place unasked. Another world, or
+ * the same one from further back, was put there by a choice made elsewhere, which this tab's player may not want.
+ */
+export const isLater = (here, there) => !!here && !!there && here.seed === there.seed && there.expedition >= here.expedition &&
+  there.turn >= here.turn && (there.voyage?.miles ?? 0) >= (here.voyage?.miles ?? 0);

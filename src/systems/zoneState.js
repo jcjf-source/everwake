@@ -67,7 +67,8 @@ function changesProblem(saved, world) {
 
 /**
  * Check one zone of a save and build its state. With `opts.mend` (a save being loaded, not one being written) a ship
- * over today's limits is brought within them (systems/fleetSettle.js) and `settled` lists what was changed.
+ * over today's limits is brought within them (systems/fleetSettle.js) and `settled` lists what was changed. `sight` is
+ * the reach of the last look about, cut back too where the lookout no longer sees as far.
  */
 export function restoreZone(data, seed, id, progress, opts = {}) {
   const radius = opts.radius ?? playableZone(id).radius;
@@ -114,7 +115,8 @@ export function restoreZone(data, seed, id, progress, opts = {}) {
     ship = settled.ship;
   }
   const maxSight=Math.max(MAX_FLAT_SIGHT + (world.maxVantage ?? 2), world.shipping?.mastSight?.(ship) ?? 0);
-  if (!isInt(data.sight, 0, maxSight)) return fail('sight radius is impossible');
+  if (!isInt(data.sight, 0, opts.mend ? undefined : maxSight)) return fail('sight radius is impossible');
+  const sight = Math.min(data.sight, maxSight);
   const ground = groundOf({ world, progress, player: { position } });
   if (!ground.isWalkable(position) && ship?.shore !== null) return fail('player stands where they cannot');
   if (enemies.enemies.at(position)) return fail('an enemy stands on the player');
@@ -123,5 +125,5 @@ export function restoreZone(data, seed, id, progress, opts = {}) {
     enemies: enemies.enemies, zoneProgress: clone(zoneProgress),
     ...(ship ? { ship:clone(ship) } : {}),
   };
-  return { ok: true, state, ...(settled ? { settled: settled.notes } : {}) };
+  return { ok: true, state, sight, ...(settled ? { settled: settled.notes } : {}) };
 }
