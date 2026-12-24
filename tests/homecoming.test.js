@@ -14,7 +14,8 @@ import { trophyRows } from '../src/ui/spoils.js';
 import { trophyIcon } from '../src/ui/trophyArt.js';
 import { maxHull } from '../src/systems/naval.js';
 
-const {world,shipyard,resume}=launchFixture('everwake');
+const {world,shipyard:settled,resume}=launchFixture('everwake');
+const shipyard=sea=>{ const g=settled(sea); delete g.progress.reach; return g; };
 const turns=createTurnSystem();
 /** Win the fight under way by leaving the enemy one hit from the end. */
 function win(g) {

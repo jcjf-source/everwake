@@ -29,6 +29,8 @@ export function launchFixture(seed='landfall') {
     s.chains=sea;
     // The Leviathan has been and gone, so a cast-off is only that. (tests/surfacing.test.js takes this away.)
     if(sea>=SURFACING.chains) s.surfaced='dived';
+    // Its chains are paid for (tests/homecoming.test.js takes this away), so loading it has nothing to tell.
+    if(sea) g.progress.reach={chains:sea,leviathan:false};
     s.kills=97;
     s.bank=520;
     for(const row of REGIONS.slice(0,sea)) {

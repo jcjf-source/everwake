@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { launchFixture, issueOrder } from '../tools/sim/shoreFixtures.mjs';
 import { createTurnSystem } from '../src/core/game.js';
-import { serializeGame } from '../src/systems/persistence.js';
+import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import { fleetFits } from '../src/systems/fleetSave.js';
 import { fleetOrders } from '../src/systems/fleet.js';
 import { incoming, maxHull, orders } from '../src/systems/naval.js';
 import { guardian, readiness } from '../src/systems/seaReadiness.js';
 import { SURFACING, holdOf, scarAt, surfaces } from '../src/systems/surfacing.js';
 import { washOf } from '../src/world/seaLife.js';
-import { opening, resume as card } from '../src/bells/encounter.js';
+import { opening, resume as card, sealOf } from '../src/bells/encounter.js';
 import { example } from '../src/bells/example.js';
 import { plot } from '../src/bells/battle.js';
 import { lookoutPage, contactsBook } from '../src/ui/lookout.js';
@@ -96,6 +96,21 @@ test('a fight saved half way goes on where it was',()=>{
   const bad=afloat();
   bad.ship.surfaced='dived';
   assert.ok(!fleetFits(bad.ship,world,bad.player.position));
+});
+
+test('a fight whose numbers an update has changed starts again, and is still the same visit',()=>{
+  const g=afloat(),s=g.ship;
+  play(g,example);
+  s.battle.maxHp-=20;
+  s.battle.hp-=20;
+  s.battle.bells.seal=sealOf(s);
+  const r=restoreGame(serializeGame(g),{mend:true});
+  assert.ok(r.ok,r.error);
+  assert.ok(r.mended.length);
+  const {ship}=r.game;
+  assert.equal(ship.quarry,'shadow');
+  assert.deepEqual([ship.battle.round,ship.battle.hp],[1,ship.battle.maxHp]);
+  assert.equal(holdOf(ship),SURFACING.turns);
 });
 
 test('breaking its first phase scars it, and leaving after that keeps the scar',()=>{

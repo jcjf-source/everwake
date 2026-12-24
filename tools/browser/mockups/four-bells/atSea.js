@@ -69,7 +69,7 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
     if(watch.hidden) return;
     const mark=scarAt(maxFoe),cut=SURFACING.scar+'% less hull in the last fight';
     const left=hold-round;
-    watch.innerHTML=`<b>Turn ${round} of ${hold}</b> · ${left?'It dives after turn '+hold:'It dives after this turn'} · It can’t sink you
+    watch.innerHTML=`<b>Turn ${round} of ${hold}</b> · ${left?'It dives after turn '+hold:'Then it dives'} · It can’t sink you
       <span>${p.state.foe<=mark?'Scarred · '+cut:'Break at '+mark+' to scar it · '+cut}</span>`;
     get('reader').textContent+=' '+watch.textContent.replace(/\s+/g,' ');
   }
@@ -146,7 +146,7 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
       get('again').textContent='Keep sailing';
       get('resultLine').textContent='Turn '+p.state.round+' · '+(scar?'Scarred':'No scar');
       get('result').textContent='The Leviathan dives';
-      get('report').textContent=port.read().note;
+      get('report').textContent=port.read().note.replace('The Leviathan dives. ','');
     }
   }
   // Said once, before the first card.
