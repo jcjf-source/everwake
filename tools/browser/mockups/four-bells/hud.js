@@ -229,7 +229,7 @@ function crew(p,progress=null) {
     const e=p.events.find(e=>e.crew.includes(c));
     const busy=e && (!progress || e.index<=progress.index);
     return `<b class="${busy?'busy':''}" title="${busy?BELLS[e.index]+' · '+e.cmd.name:'Ready'}">${c}</b>`;
-  }).join('')+(post?`<span class="posted-hand" title="${note}">+1 ${post.name}</span>`:'');
+  }).join('')+(post?`<span class="posted-hand${post.name.length>5?' long':''}" title="${note}">+1 ${post.name}</span>`:'');
   for(const [id,el] of Object.entries(station)) {
     const fault=now.faults.includes(id);
     const risk=!progress && p.damage===id && p.next.faults.includes(id);
