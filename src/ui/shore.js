@@ -16,6 +16,7 @@ import { landingRank, shoreMate, OFFICERS } from '../data/company.js';
 import { stranded } from '../data/wanderers.js';
 import { sworn } from '../data/banners.js';
 export { createVoyageClock } from '../systems/voyageTime.js';
+export { isleSight } from '../data/harbourVoices.js';
 export * as sailing from './sailing.js';
 export { createHelm } from './helm.js';
 import '../render/skiffModel.js'; // (the map's skiff, in place of the carved one)

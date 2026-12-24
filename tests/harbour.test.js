@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { startAtHarbour } from '../tools/previewReach.js';
 import { createTurnSystem } from '../src/core/game.js';
 import { serializeGame, restoreGame } from '../src/systems/persistence.js';
@@ -20,6 +21,11 @@ import { voyage } from '../tools/sim/seaFuzz.mjs';
 import { maxHull } from '../src/systems/naval.js';
 import { chartLight } from '../src/render/beaconArt.js';
 import { escorts, pilots } from '../src/ui/pilots.js';
+import { harbourVoices, isleSight } from '../src/data/harbourVoices.js';
+import { questAt } from '../src/data/islandQuests.js';
+import { COAST_SIGHTS } from '../src/data/reach.js';
+import { isleModel } from '../src/render/carvedHarbour.js';
+import { buildModel } from '../src/render/figureModels.js';
 import { mooring } from '../src/world/seaChart.js';
 
 const start=startAtHarbour('everwake'),turns=createTurnSystem();
@@ -363,6 +369,70 @@ test('a crew trained by the slipway hears nothing new after a win',()=>{
   };
   assert.deepEqual(notes(undefined),[false,true,false,false,true,false]);
   assert.deepEqual(notes({yard:2}),[false,false,false,false,false,false]);
+});
+
+test('one wanderer aboard speaks for each finished building, in the manner of the log',()=>{
+  const g=finished(),s=g.ship;
+  assert.deepEqual(harbourVoices(rich().ship),[]);
+  assert.deepEqual(harbourVoices(s).map(v=>v.name),['Edda','Asha','Venn','Fenn','Tamsin']);
+  s.harbour={beacon:2,yard:2,chart:1};
+  s.sites=[];
+  assert.deepEqual(harbourVoices(s).map(v=>[v.id,v.name]),[['beacon','Edda'],['yard','Bryn']]);
+  const everyone=[];
+  for(const aboard of [false,true]) {
+    const all=finished().ship;
+    all.harbour.lamp=true;
+    if(aboard) all.isles={tide:{choice:'land',step:questAt('tide').land.route.length}};
+    else all.sites=[];
+    everyone.push(...harbourVoices(all));
+  }
+  assert.ok(everyone.some(v=>v.name==='Nell'),'Nell once she has come aboard');
+  const words=[...everyone.map(v=>v.words),...harbourPlan(s).flatMap(b=>[b.name,...b.services,b.next?.text??'',b.next?.verb??''])];
+  for(const line of words) assert.doesNotMatch(line,/  | ,|\.\.|['"]|—|\b(harbor|color|gray|honor)\b/,line);
+});
+
+test('the mended landmarks have their own names, models and light',()=>{
+  const s={...rich().ship},sight=COAST_SIGHTS.lighthouse;
+  assert.equal(isleSight(s,{id:'lighthouse',...sight}).name,sight.name);
+  s.harbour={beacon:1,refuge:2};
+  assert.equal(isleSight(s,{id:'lighthouse',...sight}).name,'Lighthouse');
+  assert.match(isleSight(s,{id:'cottages',...COAST_SIGHTS.cottages}).line,/Nobody lives here/);
+  assert.equal(isleSight(s,{id:'arch',...COAST_SIGHTS.arch}).name,'Sea arch');
+  for(const [feature,levels,height] of [['lighthouse',3,2.2],['cottages',2,1.5]]) {
+    const plain=buildModel('coast:'+feature).attributes.position.count;
+    assert.equal(isleModel(feature,{[feature]:0}),null);
+    for(let level=1;level<=levels;level++) {
+      const {key,light}=isleModel(feature,{[feature]:level}),geo=buildModel(key);
+      assert.equal(!!light,level>1,key);
+      geo.computeBoundingBox();
+      const {min,max}=geo.boundingBox;
+      assert.ok(min.y>-.2 && max.y<height && Math.max(-min.x,max.x,-min.z,max.z)<.9,key);
+      assert.ok(geo.attributes.position.count<plain*2.2,key+' stays about as light as the ruin');
+      for(const name of ['aGlow','aMat','color','normal']) assert.ok(geo.attributes[name],key+' '+name);
+      geo.dispose();
+    }
+  }
+});
+
+test('every card has its picture, and together they stay small',()=>{
+  const folder=new URL('../assets/ui/reach/harbour/',import.meta.url),files=readdirSync(folder);
+  const used=[rich().ship,finished().ship].flatMap(s=>harbourPlan(s).map(b=>b.picture+'.webp'));
+  assert.deepEqual(used.filter(f=>!files.includes(f)),[]);
+  const bytes=files.map(f=>statSync(new URL(f,folder)).size);
+  assert.ok(Math.max(...bytes)<20000 && bytes.reduce((a,b)=>a+b,0)<150000);
+});
+
+test('the public game loads none of the harbour',()=>{
+  const seen=new Set(),root=new URL('../src/',import.meta.url);
+  const visit=url=>{
+    if(seen.has(url.href)) return;
+    seen.add(url.href);
+    for(const [,path] of readFileSync(url,'utf8').matchAll(/(?:from|import)\s*\(?\s*'(\.[^']+\.js)'/g)) visit(new URL(path,url));
+  };
+  visit(new URL('main.js',root));
+  const loaded=[...seen].map(url=>url.slice(root.href.length)).filter(path=>/harbour|isleBeam/i.test(path));
+  // The weather is shared with the sound of the sea, and needs the levels.
+  assert.deepEqual(loaded,['data/harbourLevels.js']);
 });
 
 test('random play from a restored island keeps every rule and every save',()=>{

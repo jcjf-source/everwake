@@ -32,6 +32,7 @@ function offer(s,id,name,step,locked) {
 /** Every building, in order, and the lamp last:
  *  - `level`, `steps`: how many steps are done, out of how many
  *  - `services`: what the finished steps do now
+ *  - `picture`: its file in assets/ui/reach/harbour, without ".webp"
  *  - `next`: null once it is finished, or `{order, verb, text, price, cost,
  *    short, missing, locked, ready}`. `order` is the fleet order to run,
  *    `cost` "300 silver · 30 pearls · 8 drills", `missing` the same for what
@@ -41,10 +42,12 @@ export function harbourPlan(s) {
     const {name,steps}=BUILDINGS[id],level=works(s,id),step=steps[level];
     const locked=step && !s.season && s.chains<step.chains?'Break '+many(step.chains,'chain'):null;
     return {id,name,level,steps:steps.length,services:steps.slice(0,level).map(t=>t.text),
+      picture:id+(step?'-ruin':'-whole'),
       next:step?offer(s,id,name,step,locked):null};
   });
   const lit=lampLit(s);
   return [...plan,{id:'lamp',name:LAMP.name,level:Number(lit),steps:1,services:lit?[LAMP.text]:[],
+    picture:lit?'lamp-whole':'beacon-whole',
     next:lit?null:offer(s,'lamp',LAMP.name,LAMP,lampLock(s))}];
 }
 /** The cheapest repair the captain could pay for now, or null. For the line
