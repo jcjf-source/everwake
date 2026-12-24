@@ -71,6 +71,9 @@ function progress(s) {
   const plan=harbourPlan(s),steps=plan.reduce((n,b)=>n+b.steps,0),done=plan.reduce((n,b)=>n+b.level,0);
   return done===steps?'Restored':done+' of '+steps+' repairs done';
 }
+/** At the head of the first page at home until something is mended: that it can be. */
+export const homeNews=s=>harbourKnown(s) && !s.harbour?`<button class="isle-line isle-news" data-tab="harbour"><strong>Lantern Isle can be mended</strong>
+    <small>Each building helps on your next voyage</small></button>`:'';
 /** On the first page at home: the cheapest repair in reach, or how the whole island stands. */
 export function homeLine(s) {
   if(!harbourKnown(s)) return '';

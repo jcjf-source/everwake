@@ -43,7 +43,7 @@ import { recordPage, storyPage } from './recordPage.js';
 import { leadsPage } from './leads.js';
 import { contractsPage } from './workPage.js';
 import { focusAfter, question } from './fleetAsk.js';
-import { PLACES, homeLine, isleHome, placeButtons, placeHome, placeLine } from './isleHome.js';
+import { PLACES, homeLine, homeNews, isleHome, placeButtons, placeHome, placeLine } from './isleHome.js';
 
 // The pages about sailing rather than the ship herself: css/ui-kit-reach-screens.css dresses these.
 const SAILING=['view','ports','log','leads','record','progress','stories','legends','salvage','signals','lookout','pilot'];
@@ -233,8 +233,9 @@ export function fleetPanel(dialog,options,show) {
     }
     nav.innerHTML=inIsle?placeButtons(s,stand):topTabs(stand);
     const old=pages.scrollTop;
-    const line=!inIsle?'':mode==='deck'?homeLine(s):mode===stand.tab.pages[0]?.[0]?placeLine(s,stand.tab.place):'';
-    pages.innerHTML=ask?question(ask,menu):pageTabs(stand)+(mode==='deck'?'':line)+content(menu)+(mode==='deck'?line:'');
+    const news=inIsle && mode==='deck'?homeNews(s):'';
+    const line=!inIsle || news?'':mode==='deck'?homeLine(s):mode===stand.tab.pages[0]?.[0]?placeLine(s,stand.tab.place):'';
+    pages.innerHTML=ask?question(ask,menu):pageTabs(stand)+(mode==='deck'?news:line)+content(menu)+(mode==='deck'?line:'');
     pages.scrollTop=old;
     pages.querySelector('.coast-lights')?.addEventListener('toggle',e=>{
       if(e.target.open) e.target.scrollIntoView({block:'nearest'});
