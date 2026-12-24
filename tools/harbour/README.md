@@ -41,6 +41,24 @@ node tools/harbour/check.mjs --standalone
 
 The capture and browser checks use the project's local Chrome harness. The exporter needs only Node. It writes `shots/Everwake-Harbours.html`, including the Three.js and font licences. The capture tool writes the stills in `views` and a before and after sheet in `shots/harbour/Lantern-Isle.png`.
 
+## The island in the game
+
+Lantern Steps is the layout the game shows at Lantern Isle's dock. Its places, cameras and rocks are in `src/render/isle/plan.js`, which the study reads too. Its files are in `assets/harbour`.
+
+```sh
+node tools/harbour/build.mjs --game    # isle.glb.gz: Node only, about 16 seconds
+node tools/harbour/horizon.mjs         # horizon.webp, from horizon.png, in Chrome
+node tools/harbour/states.mjs          # shots/harbour/states.png: every state at phone size
+node tools/harbour/states.mjs shots/harbour/wide.png --wide
+node --test tests/isleModel.test.js
+```
+
+`skiff.glb.gz` there is a copy of the study's. Copy it again after building the study's `skiff`.
+
+The game's model differs from the study's in four ways. Each building has a third state, `mended`, for its first repair in `src/data/harbour.js`: it stands, but nothing in it is lit. `lamp:beacon` holds what the great lamp adds to the finished lighthouse. The keepers' lanterns stand on the stair as a mesh of their own, so they can light. Nell is left out, because nobody lives there.
+
+The sculpting functions take a `level` of 0, 1 or 2 and a `game` flag. The study never asks for level 1 or sets the flag, so its models come out the same, byte for byte.
+
 ## Art
 
 The built-in imagegen tool made [the painted background](horizon.png), saved as `tools/harbour/horizon.png`. It supplies the distant sea, eclipse and three pillars. The island, occupants, craft, fire, waves and beam are generated or rendered in code. The prompt used for the background follows.
