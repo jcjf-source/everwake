@@ -7,6 +7,7 @@ import { roleFor, POSTS } from '../bells/roles.js';
 import { winsOn } from '../data/harbourLevels.js';
 import { SPECIALISE_WINS } from '../bells/progression.js';
 import { entranceCues, momentOf, turnCues } from './battleCues.js';
+import { whenLost } from './frameLost.js';
 import { seaTiles } from '../render/seaDetail.js';
 
 export function deckButton(s,enabled) {
@@ -49,6 +50,23 @@ export function crewOrders(host,options,done,page='') {
   alert();
   host.setAttribute('data-orders-open','');
   document.body.append(dialog);
+  // The view never came: no connection, or the page is older than the site
+  // it is on. Never a newer view for an older game: load the page again.
+  function lost() {
+    if(!back.isConnected || !dialog.open) return;
+    frame.remove();
+    const note=document.createElement('div');
+    note.className='orders-lost';
+    note.setAttribute('role','alert');
+    note.innerHTML=`<p><strong>${battle?'The battle':'The captain’s deck'} couldn’t be loaded.</strong></p>
+      <p>Everwake may have been updated since you opened it. Reload the game to go on.</p>
+      <button type="button">Reload the game</button>`;
+    note.querySelector('button').onclick=()=>location.reload();
+    back.textContent='Back';
+    note.append(back);
+    dialog.append(note);
+    note.querySelector('button').focus();
+  }
   const active=()=>host.open && dialog.open && game.ship===s;
   const cue=list=>{for(const [name,delay,variant] of list) sfx.play(name,delay,variant);};
   // The order is resolved and saved before the view shows it. Hold the
@@ -102,6 +120,7 @@ export function crewOrders(host,options,done,page='') {
     quality:options.quality,
     tiles:seaTiles(),
     shown,
+    lost,
     close:dismiss,
     run(id,detail={}) {
       if(!active() || (battle?s.battle!==battle || !['play','trade','claim','flee'].includes(id):
@@ -124,6 +143,7 @@ export function crewOrders(host,options,done,page='') {
   };
   back.onclick=dismiss;
   frame.src='./tools/crew-orders.html';
+  whenLost(frame,lost);
   dialog.addEventListener('cancel',e=>{e.preventDefault();if(back.isConnected) dismiss();});
   dialog.showModal();
 }

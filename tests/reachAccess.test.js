@@ -120,7 +120,7 @@ test('the private server binds to loopback and only serves the game under its pe
   assert.equal(page.status, 200);
   assert.equal(page.headers.get('referrer-policy'), 'no-referrer');
   assert.equal(page.headers.get('x-frame-options'), 'DENY');
-  assert.match(await page.text(), /tools\/previewReach.js\?orders'/);
+  assert.match(await page.text(), /import '.\/tools\/previewReach.js\?orders'; import\('.\/src\/main.js'\)/, 'the game starts once the Reach is registered');
   assert.match(await (await fetch(combat.url)).text(), /tools\/previewReach.js\?orders&combat'/);
   assert.doesNotMatch(await (await fetch(second.url)).text(), /previewReach.js\?orders/);
   const crew = await fetch(new URL('tools/crew-orders.html', link));

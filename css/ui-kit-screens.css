@@ -646,8 +646,8 @@
 @media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
   #event-dialog .world-dialog__form { max-height: calc(100dvh - 1.5rem - 32px); min-height: min(24rem, calc(100dvh - 1.5rem - 32px)); }
 }
-/* The Wake meter keeps to its line of the bar on a phone (at most 1.65rem: tools/browser/check-world.mjs). */
-@media (pointer: coarse) and (max-width: 733px), (max-width: 640px) {
+/* The Wake meter keeps to its line of the bar on phones and tablets (at most 1.65rem: tools/browser/check-world.mjs). */
+@media (pointer: coarse), (max-width: 640px) {
   #app:not([data-at-sea], [data-landing]) .wake-bar__meter { border-width: 5px 11px; border-image-width: 7px 12px; padding-block: 0; line-height: 1.1; }
 }
 @media (max-height: 500px) { #battle-dialog .battle-terms { margin-right: 3.6rem; } }
@@ -658,8 +658,8 @@
   #battle-dialog .battle-basics .battle-basic--end { font-size: 14px; white-space: nowrap; line-height: 1; }
   #battle-dialog .battle-weapon .battle-act--skill .battle-act__name { font-size: 12px; white-space: nowrap; letter-spacing: 0; }
 }
-/* An enemy's card on the map is kept small (at most 110px tall: tools/browser/check-world.mjs). */
-#place-card[data-poi="enemy"] { border-width: 6px; border-image-width: 6px; }
+/* An enemy's card on the map is kept small (at most 110px tall, on a large window too: tools/browser/check-world.mjs). */
+#place-card[data-poi="enemy"] { border-width: 6px; border-image-width: 6px; padding-block: 0.2rem; }
 /* "Keep every card" reads from the middle of its plaque, as the plain answers do. */
 #event-dialog .event-option.event-option--keep { justify-content: center; }
 #event-dialog .event-option.event-option--keep .event-option__body { flex: 0 1 auto; }

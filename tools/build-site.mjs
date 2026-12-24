@@ -11,15 +11,16 @@
  *    `assets/` stand. Names are kept too (only spaces and comments go), so an
  *    error a player sends still reads; a source map lies beside it.
  *  - The page asks for the script and the stylesheet by what is in them (`?v=`), and the Reach's art stays behind (site-parts.mjs).
- *  - A module finds its art and sound from its own address (`import.meta.url`).
- *    In one file that would be the file's, so each is given the address it had.
+ *  - A module finds its art and sound from its own address (`import.meta.url`), and keeps it in the one file.
+ *  - What it shares with the Reach playtest's build (stage-site.mjs) is in site-parts.mjs.
  *  - The worker (render/landmarkWorker.js) is a page of its own: a file of its own.
  */
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
-import { dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, transform } from 'esbuild';
-import { isPublicAsset, siteHtml, stylesheetsOf } from './site-parts.mjs';
+import { siteAsks } from './site-asks.mjs';
+import { BUNDLE, copySounds, isPublicAsset, onlyOutput, ownAddress, siteHtml, squeezeStyles, stylesheetsOf } from './site-parts.mjs';
 
 const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const OUT = resolve(process.argv[2] ?? join(REPO, '_site'));
@@ -34,23 +35,14 @@ await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
 await cp(join(REPO, '.nojekyll'), join(OUT, '.nojekyll'));
 
-/** Each module's `import.meta.url` as it was, from the bundle at `entry`. */
-const ownAddress = (entry) => ({
-  name: 'own-address',
-  setup(b) {
-    b.onLoad({ filter: /\.js$/ }, async ({ path }) => {
-      const text = await readFile(path, 'utf8');
-      if (!text.includes('import.meta.url')) return null;
-      const rel = relative(dirname(join(REPO, entry)), path).split(sep).join('/');
-      return { contents: text.replaceAll('import.meta.url', `new URL(${JSON.stringify(rel)}, import.meta.url).href`), loader: 'js' };
-    });
-  },
-});
+const asked = siteAsks(transform);
 for (const entry of ENTRIES) {
+  const asks = asked.bundle();
   const { metafile } = await build({
-    absWorkingDir: REPO, entryPoints: [entry], outfile: join(OUT, entry), bundle: true, format: 'esm', target: 'esnext', charset: 'utf8', external: ['node:*'],
-    minifyWhitespace: true, legalComments: 'inline', sourcemap: true, metafile: true, logLevel: 'warning', plugins: [ownAddress(entry)],
+    ...BUNDLE, absWorkingDir: REPO, entryPoints: [entry], outfile: join(OUT, entry), plugins: [ownAddress(REPO, dirname(entry), { read: asks.read })],
   });
+  onlyOutput(metafile);
+  asks.made(await readFile(join(OUT, entry), 'utf8'));
   // A transitive import would ship the private generator even without a standalone file.
   const privateFiles = Object.keys(metafile.inputs).filter(f =>
     /^(?:tools\/|src\/world\/(?:campaign|reach)\.js(?:\?|$)|src\/systems\/playtestSlot\.js(?:\?|$))/.test(f));
@@ -63,12 +55,7 @@ for (const entry of ENTRIES) {
 const html = await readFile(join(REPO, 'index.html'), 'utf8');
 const sheets = stylesheetsOf(html);
 if (!sheets.length) throw new Error('index.html has no stylesheets to join');
-const css = [];
-for (const file of sheets) {
-  const { code, warnings } = await transform(await readFile(join(REPO, file), 'utf8'), { loader: 'css', minifyWhitespace: true, target: 'esnext', charset: 'utf8', sourcefile: file });
-  if (warnings.length) throw new Error(`${file}: ${warnings.map((w) => `${w.location?.line}: ${w.text}`).join('; ')}`);
-  css.push(code);
-}
+const css = await squeezeStyles(REPO, sheets, transform);
 await mkdir(join(OUT, 'css'), { recursive: true });
 await writeFile(join(OUT, 'css/everwake.css'), css.join(''));
 console.log(`css/everwake.css: ${sheets.length} stylesheets, ${(css.join('').length / 1024).toFixed(0)} KB`);
@@ -80,9 +67,5 @@ const asks = html + shipped.css + (await Promise.all(ENTRIES.map((e) => readFile
 // Everything else as it is: the art (not the Reach's), and the sounds that lie in src/.
 await cp(join(REPO, 'favicon.svg'), join(OUT, 'favicon.svg'));
 await cp(join(REPO, 'assets'), join(OUT, 'assets'), { recursive: true, filter: (f) => isPublicAsset(relative(REPO, f).split(sep).join('/'), asks) });
-for (const e of await readdir(join(REPO, 'src'), { recursive: true, withFileTypes: true })) {
-  if (!e.isFile() || extname(e.name) === '.js') continue;
-  const from = join(e.parentPath ?? e.path, e.name);
-  await cp(from, join(OUT, relative(REPO, from)));
-}
-console.log(`wrote ${OUT}`);
+await copySounds(REPO, OUT);
+console.log(`wrote ${OUT}: every one of ${await asked.check(OUT)} addresses in its code, styles and page is of a file in it`);

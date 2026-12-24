@@ -138,7 +138,6 @@ export const ICONS = Object.freeze({
   bookOfMarks: () => poly([[22, 24], [50, 30], [50, 86], [22, 80]], '#6a4a7c') + poly([[50, 30], [78, 24], [78, 80], [50, 86]], '#523a62')
     + line([[26, 28], [26, 78]], '#efe4cc', 3) + line([[74, 28], [74, 78]], '#efe4cc', 3) + fade(0.85, runes(50, 56, 14, '#f0e4ff')),
   // The later charms.
-  redThread: () => `<path d="M16 54C30 30 70 30 84 54C70 78 30 78 16 54Z" fill="none" stroke="${BLOOD[1]}" stroke-width="4"/>` + circle(50, 74, 6, BLOOD[0]) + line([[50, 78], [44, 92]], BLOOD[1], 3) + line([[50, 78], [58, 90]], BLOOD[1], 3),
   cinderLocket: () => disc(50, 58, ['#c8ccd0', '#8f989e', '#5f686e'], flame(0, 2, 0.45), 1.05),
   watchersBead: () => line([[50, 12], [50, 28]], LEATHER, 2) + circle(50, 56, 26, '#3c6ea8') + circle(44, 48, 9, '#9cc6f0', ' opacity="0.6"') + circle(50, 56, 14, '#f4f0e4') + circle(50, 56, 7, '#2a3c5c') + circle(47, 53, 2.4, '#fff'),
   mothWing: () => poly([[34, 18], [66, 18], [72, 84], [28, 84]], '#d8c8a0', ' opacity="0.45"')
