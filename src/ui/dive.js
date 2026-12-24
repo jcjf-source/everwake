@@ -3,6 +3,7 @@ import { fittingUsage } from '../bells/shipText.js';
 import { bellStatus, airSupply, liftStatus, wreckSeals, symbols, deeper } from '../systems/diving.js';
 import { LIFT_AIR, LIFT_WAKE, SUNKEN, wrecksRecovered } from '../data/sunkenGear.js';
 import { availableMarks } from '../world/seaChart.js';
+import { moored } from '../systems/fleet.js';
 import { SEAS, portName } from '../data/archipelago.js';
 import { hexDistance } from '../world/hex.js';
 import { bellLines, iconOf } from '../render/bellLines.js';
@@ -12,7 +13,7 @@ const lanes=['Left','Middle','Right'];
 
 export function diveList(game,menu,buttons) {
   const {world:w,ship:s}=game;
-  const dist=m=>hexDistance(s.at,m.at);
+  const dist=m=>hexDistance(s.at,m.at),walk=s.shore && !moored(game);
   const sites=availableMarks(w,s).filter(m=>m.type==='dive').sort((a,b)=>dist(a)-dist(b));
   const bell=menu.find(o=>o.id==='bell');
   const active=menu.filter(o=>o.id.startsWith('etch.'));
@@ -38,8 +39,8 @@ export function diveList(game,menu,buttons) {
         <div class="fleet-grid">${marks.map(m=>{
           const kit=wreckSeals(w,m).reserve[0][1]-airSupply(s);
           const air=have||!ready?'':kit>5?' · Upgrade bell':kit>0?' · Kit needed':' · No kit needed';
-          return `<button data-lead="${m.id}"><strong>${portName(m.port)}</strong>
-            <small>${s.shore?'Cast off':'Plot'} · ${dist(m)} nm</small><small>${deeper(m)*10} fathoms${air}</small></button>`;
+          return `<button data-lead="${m.id}" ${walk?'disabled':''}><strong>${portName(m.port)}</strong>
+            <small>${walk?'Walk to your ship first':(s.shore?'Cast off':'Plot')+' · '+dist(m)+' nm'}</small><small>${deeper(m)*10} fathoms${air}</small></button>`;
         }).join('')}</div>
       </details>`;
     }).join('')}</div>

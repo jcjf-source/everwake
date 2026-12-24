@@ -37,7 +37,7 @@ export function islands(game) {
           ${w.chart.inland[p.id]?'<small>'+w.chart.inland[p.id].name+'</small>':''}
           ${ally && open ? '<small>Unlit lantern'+(s.visits.includes(p.id)?' · '+ally.name:'')+'</small>' : ''}</button>`;
       }).join('')}</div>`;
-  }).join('')+(s.chains===6&&!s.finished ? '<button data-mark="abyss">The Black Abyss · Leviathan</button>' : '');
+  }).join('')+(s.chains===6&&!s.finished ? '<button data-lead="abyss" '+(s.shore && !dock?'disabled':'')+'>The Black Abyss · Leviathan</button>' : '');
 }
 
 export function lightList(game) {

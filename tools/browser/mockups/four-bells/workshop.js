@@ -92,7 +92,7 @@ export function shop(s,draft,kit) {
     <div class="supplies">${gear.map(m=>quality(m,grade(s,m.id))).join('')}</div>
     <h4 id="upgradesTitle">Treasures · ${used}/${slots} <span>Choose what to carry on this ship</span></h4>
     <div class="supplies upgrades">${bought.map(upgrade).join('')||(lost.length+relics.length?'':'<p>No treasures aboard.</p>')}</div>
-    ${!lost.length?'':`<h4 id="lostGearTitle">Lost gear <span>Find both parts in any order · Follow routes in the voyage log under Lost gear</span></h4>
+    ${!lost.length?'':`<h4 id="lostGearTitle">Lost gear <span>Find both parts in any order · Follow routes in the voyage log under Leads</span></h4>
     <div class="supplies relics lost-gear">${lost.map(upgrade).join('')}</div>`}
     ${!relics.length?'':`<h4>Guardian relics <span>These take the same treasure places</span></h4>
     <div class="supplies relics">${relics.map(upgrade).join('')}</div>`}`;
