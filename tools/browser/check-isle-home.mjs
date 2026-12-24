@@ -71,7 +71,8 @@ async function find(name,near) {
   for(let j=1;j<14;j++) for(let i=1;i<18;i++) all.push([i/18,j/14]);
   const far=([x,y])=>Math.hypot((x-near[0])*r.w,(y-near[1])*r.h);
   for(const [i,j] of all.sort((p,q)=>far(p)-far(q))) {
-    const x=r.x+r.w*i,y=r.y+r.h*j;
+    // (A touch lands on a whole pixel.)
+    const x=Math.round(r.x+r.w*i),y=Math.round(r.y+r.h*j);
     if(await point(x,y,2)===name && await point(x+1,y,10)===name) return [x,y];
   }
   assert.fail(name+' can be pointed at on the island');
