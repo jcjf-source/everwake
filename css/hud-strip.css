@@ -143,6 +143,42 @@
   #app .moment:not([data-long]) { left: calc(50% - 1.4rem); }
 }
 
+/* The compass, the heals and a moment all go right under the strip where there is little room, so they take turns.
+   (Not at sea: the helm's compass has its own place.) */
+@media (max-width: 733px) and (min-height: 501px), (max-width: 480px) {
+  /* The heals first, in a row under the health they mend; the compass under them. A long moment has the place of both. */
+  #app:not([data-at-sea]):has(.hud-heal:not([hidden])) #trail { top: calc(var(--info-bottom, 3.5rem) + 4.3rem); }
+  #app:not([data-at-sea]):has(.moment[data-long]:not([hidden])) #trail,
+  #app:not([data-at-sea]):has(.hud-heal:not([hidden])):has(.moment:not([hidden])) #trail { display: none; }
+}
+@media (max-height: 500px) and (min-width: 481px) {
+  /* On its side the wanderer stands close under the strip: the compass keeps to the left, off the ground they walk. */
+  #app:not([data-at-sea]) #trail { left: var(--strip-left); transform: none; }
+}
+@media (max-height: 500px) {
+  #app:not([data-at-sea], [data-inside]) .moment {
+    left: 50%;
+    top: calc(var(--info-bottom, 3.5rem) + 0.3rem);
+    translate: -50% 0;
+    max-width: calc(100vw - 16rem);
+  }
+}
+@media (max-height: 500px) and (max-width: 480px) {
+  /* (Upright, the view buttons stand two by two at the right.) */
+  #app:not([data-at-sea], [data-inside]) .moment { left: calc(50% - 3.3rem); max-width: calc(100vw - 8rem); }
+}
+@media (pointer: coarse) and (min-width: 734px) and (max-width: 1366px) and (min-height: 501px) and (max-height: 920px) {
+  #app:not([data-at-sea], [data-inside]) .moment[data-long] {
+    left: 50%;
+    top: calc(var(--info-bottom, 3.5rem) + 0.4rem);
+    translate: -50% 0;
+    max-width: min(40rem, calc(100vw - 14rem));
+  }
+}
+@media (max-height: 500px), (pointer: coarse) and (min-width: 734px) and (max-width: 1366px) and (max-height: 920px) {
+  #app:not([data-at-sea]):has(.moment:not([hidden])) #trail { display: none; }
+}
+
 /* The map's Wake strip. Pack and Log can take some of the width in landscape,
    so fit the words to the room left in the strip, even on a wide tablet. */
 @media (pointer: coarse), (max-width: 733px), (max-height: 500px) {
@@ -233,6 +269,7 @@
 @media (min-width: 481px) and (max-width: 760px) and (max-height: 420px) {
   #app:has(#weather-line:not([hidden])) .hud-bottom { left: max(0.75rem, env(safe-area-inset-left)); }
   #app:has(#weather-line:not([hidden])) .hud-heal { position: fixed; top: calc(var(--info-bottom, 7rem) + 0.45rem); left: max(0.75rem, env(safe-area-inset-left)); }
+  #app:not([data-at-sea]):has(#weather-line:not([hidden])):has(.hud-heal:not([hidden])) #trail { left: calc(max(0.75rem, env(safe-area-inset-left)) + 9.2rem); }
   #wake-bar:has(#weather-line:not([hidden])) + #selection-readout {
     order: 1;
     margin-left: 8.5rem;

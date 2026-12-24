@@ -114,8 +114,14 @@ async function setOutAndCross() {
 
 /** The camera the page starts with, centred on `h`. */
 const cameraOn = (h, w, hh) => C.centerOnHex(C.createCamera({ zoom: C.initialZoom(w, hh), bounds: C.gridWorldBounds(world.radius) }), h);
-/** HUD boxes (padded, with room for a row of action buttons above the bottom stack) a tap must avoid. */
-const hudBoxes = () => ev(`[...document.querySelectorAll('button, #selection-readout, #player-status, #clock-status, #inventory-status, .hud-bottom')].map(b => { const r = b.getBoundingClientRect(); return r.width ? [r.left - 24, r.top - 80, r.right + 24, r.bottom + 24] : null; }).filter(Boolean)`);
+/**
+ * HUD boxes a tap must avoid, padded, with room for a row of action buttons above the bottom stack. A phone on its side
+ * has no such room to spare (the painted frames, cdf9e22, left 155px of map): there the boxes are the HUD as it stands,
+ * and `onMap` asks the page whether the spot is the map's.
+ */
+const hudBoxes = () => ev(`[...document.querySelectorAll('button, #selection-readout, #player-status, #clock-status, #inventory-status, .hud-bottom')].map(b => { const r = b.getBoundingClientRect(); return r.width ? [r.left - 24, r.top - (innerHeight <= 500 ? 24 : 80), r.right + 24, r.bottom + 24] : null; }).filter(Boolean)`);
+/** Is the map what a finger at `p` touches, with no part of the HUD over it? */
+const onMap = (p) => ev(`!!document.elementFromPoint(${p.x}, ${p.y})?.matches('canvas')`);
 
 /** A Node game standing on `at`, its ground mapped and walked, as if walked there. */
 function standOn(game, at) {
@@ -150,11 +156,12 @@ async function verifyLayout(name, w) {
 async function verifyMovement(w, h, isTouch) {
   await load();
   const view = mainView(cameraOn(world.sanctuary, w, h), w, h, createGame(world).memory);
-  const hud = await hudBoxes();
+  let hud = await hudBoxes();
   const clear = (x) => { const p = hexToScreen(view, x); return p.x > 30 && p.x < w - 30 && p.y > 30 && p.y < h - 30 && !hud.some(([l, t, r, b]) => p.x >= l && p.x <= r && p.y >= t && p.y <= b); };
   const tapHex = async (x) => { const p = hexToScreen(view, x); await tap(p.x, p.y, isTouch); };
   const step = hexNeighbors(world.sanctuary).find((x) => world.isWalkable(x) && clear(x));
   if (!step) { fail('no clear neighbour to step to'); return; }
+  check(await onMap(hexToScreen(view, step)), 'the hex beside the player is the map\'s to tap, with nothing over it');
   await tapHex(step);
   let st = await playerState();
   check(hexEquals(st.pos, step) && st.turn === 1, `a tap beside the player steps there (turn ${st.turn})`);
@@ -163,6 +170,7 @@ async function verifyMovement(w, h, isTouch) {
   st = await playerState();
   check(hexEquals(st.pos, step) && st.turn === 2, `Wait takes a turn and stays put (turn ${st.turn})`);
 
+  hud = await hudBoxes(); // (a step may bring actions, or a taller stack)
   const g = standOn(createGame(world), step);
   const far = g.memory.knownHexes()
     .filter((x) => hexDistance(x, step) >= 3 && clear(x) && !world.poiAt(x) && world.isWalkable(x))
@@ -228,6 +236,34 @@ async function verifyAutoWalk(w, h, isTouch) {
 }
 
 /**
+ * A moment with a line to read (a lord's fall, a country's first sight) goes right under the status strip on a phone,
+ * where the compass and the heals are too: its words are clear of them, and with the heals up the compass is as well.
+ * (Laid out by hand with the words of a lord's fall: the real one takes a hunt.)
+ */
+async function verifyLongMoment(name) {
+  const seen = await ev(`(async () => {
+    const el = document.getElementById('moment'), trail = document.getElementById('trail'), heal = document.getElementById('heal-actions');
+    const was = { trail: trail.hidden, heal: heal.hidden, heals: heal.innerHTML }; // (put back as they were)
+    const box = (e) => e.getBoundingClientRect(), hit = (a, b) => a.width > 0 && b.width > 0 && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    trail.hidden = false; heal.hidden = false;
+    heal.innerHTML = '<button class="hud-button hud-button--heal hud-button--use has-icon">+3</button>'.repeat(3);
+    const crossed = [...heal.children].some((b) => hit(box(b), box(trail)));
+    heal.innerHTML = was.heals; heal.hidden = was.heal;
+    for (const [part, words] of Object.entries({ kicker: 'The Old Boar has fallen', title: 'The Greenwood grows calm', line: 'Steps here stir the land 25% less from now on.' })) el.querySelector('.moment__' + part).textContent = words;
+    el.dataset.long = ''; el.hidden = false;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const words = [...el.children].map(box).filter((r) => r.width > 0);
+    const under = [...document.querySelectorAll('#app button, .hud-info, .hud-bottom')].filter((e) => words.some((r) => hit(box(e), r))).map((e) => e.id || e.className);
+    trail.hidden = was.trail;
+    return { crossed, under, on: words.length > 1 && words.every((r) => r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight) };
+  })()`);
+  await shot(`${name}-moment-long`);
+  await ev(`(() => { const el = document.getElementById('moment'); el.hidden = true; delete el.dataset.long; })()`);
+  check(seen.on && seen.under.length === 0, `one with a line to read is on screen and covers no control ${seen.under.join(', ')}`);
+  check(!seen.crossed, 'the compass and the heals are clear of each other');
+}
+
+/**
  * A moment's title (ui/momentCard.js): the step that takes the Wake into Restless is told over the map,
  * on screen and clear of every control, and passes by itself.
  */
@@ -270,6 +306,7 @@ async function verifyMoment(name, w, h, isTouch) {
   check(box.under.length === 0, `its words cover no control ${box.under.join(', ')}`);
   check(box.taps === 'none', 'it takes no taps');
   check(await until(() => ev(`document.getElementById('moment').hidden`), 6000), 'it passes by itself');
+  await verifyLongMoment(name);
 
   // The Home line (the Wake bar) plans the walk home from out here: a press shows the route, a second walks it.
   const before = (await playerState()).turn;
@@ -426,7 +463,7 @@ async function verifyHuntTap(name, w, h, isTouch) {
   await load({ game: createGame(world) }); // (out on the map, for the HUD to be measured)
   const hud = await hudBoxes();
   // (The beast's long readout lifts the bottom stack: on a short screen it would come over a beast low down.)
-  const bottom = await ev(`document.querySelector('.hud-bottom').getBoundingClientRect().top`) - 140;
+  const bottom = await ev(`document.querySelector('.hud-bottom').getBoundingClientRect().top`) - (h <= 500 ? 24 : 140); // (on its side a phone has only what is in sight, and the taps below show that it is enough)
   // (Two away: a walk of one step, which always arrives; a longer one may be interrupted by what it comes upon.)
   for (const reach of [2, 1]) {
     let g = null, view = null, wolf = null;
