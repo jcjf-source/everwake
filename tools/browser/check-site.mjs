@@ -4,13 +4,18 @@
  * for has come, and nothing has gone wrong. Run before each deploy.
  */
 import { join, resolve } from 'node:path';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { isleIn } from '../site-parts.mjs';
 import { REPO, startSession, VIEWPORTS } from './cdp.mjs';
 
 process.env.EVERWAKE_SITE = resolve(process.argv[2] ?? join(REPO, '_site')); // (what tools/serve.mjs serves)
 // Check the actual artifact, independent of which routes the local web server allows.
-for (const path of ['reach-playtest.html', 'tools', 'src/world/reach.js', 'src/world/campaign.js']) {
+for (const path of ['reach-playtest.html', 'tools', 'src/world/reach.js', 'src/world/campaign.js', 'src/render/isle', 'src/ui/isleHome.js', 'css/isle.css', 'css/reach.css', 'assets/harbour']) {
   if (existsSync(join(process.env.EVERWAKE_SITE, path))) throw new Error('Private playtest file in the public site: ' + path);
+}
+for (const path of ['index.html', 'css/everwake.css', 'src/main.js', 'src/render/landmarkWorker.js']) {
+  const isle = isleIn(readFileSync(join(process.env.EVERWAKE_SITE, path), 'utf8'));
+  if (isle.length) throw new Error(`Lantern Isle in 3D is in the public site's ${path}: ${isle.join(', ')}`);
 }
 // (GitHub's machines have no graphics card: WebGL is drawn in software there, or the 3D map would never start.)
 const s = await startSession({ chromeArgs: process.env.CI ? ['--enable-unsafe-swiftshader'] : [] });
