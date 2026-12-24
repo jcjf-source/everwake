@@ -21,7 +21,7 @@ test('the deployed page asks for one stylesheet and one script, by what is in th
 
 test('model sources and the Drowned Reach’s art stay off the public site, and nothing the page asks for does', () => {
   const css = stylesheetsOf(html).map((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('');
-  for (const f of ['assets/models/everwake-figures.blend', 'assets/models/everwake-figures.blend1', 'assets/models/lantern-skiff.glb.gz']) assert.ok(!isPublicAsset(f, css), f);
+  for (const f of ['assets/models/everwake-figures.blend', 'assets/models/everwake-figures.blend1', 'assets/models/lantern-skiff.glb.gz', 'assets/harbour/isle.glb.gz', 'assets/harbour/horizon.webp']) assert.ok(!isPublicAsset(f, css), f);
   for (const f of ['assets', 'assets/ui', 'assets/ui/frame-basalt.webp', 'assets/models/everwake-figures.glb.gz', 'assets/sanctuary/cairn.glb.gz']) assert.ok(isPublicAsset(f, css), f);
   for (const [, f] of css.matchAll(/url\("?\.\.\/(assets\/[^")]+)/g)) assert.ok(isPublicAsset(f, css), f);
   assert.ok(!isPublicAsset('assets/ui/reach/btn-hull.webp', 'url(../assets/ui/btn-slate.webp)'));

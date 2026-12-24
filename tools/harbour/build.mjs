@@ -1,9 +1,9 @@
 /** Run with node tools/harbour/build.mjs [steps|bridge|keel] [--quick] for the
  * study, or with --game for the model the game shows. */
 import {spawnSync} from 'node:child_process';
-import {local,piece,pieces,point,face,M} from '../cairn/clay.mjs';
+import {local,piece,pieces,point,points,shades,face,M} from '../cairn/clay.mjs';
 import {bake,writeModel} from '../cairn/bake.mjs';
-import {buildings,states} from '../../src/render/isle/plan.js';
+import {buildings,states,lanterns as keepers} from '../../src/render/isle/plan.js';
 import {designs,projects} from './plans.js';
 import {beacon,chart,greatLamp} from './towers.mjs';
 import {yard,forge,refuge,lanterns} from './buildings.mjs';
@@ -37,6 +37,18 @@ function skiff(SKIFF) {
   }
 }
 
+// Two states can put the same point in the same place. Each needs its own,
+// as the shadows on them differ.
+function apart(name,build) {
+  const known=points.length,copies=new Map();
+  piece(name,build);
+  if(!game)return;
+  pieces.set(name,pieces.get(name).map(i=>{
+    if(i>=known)return i;
+    if(!copies.has(i)){copies.set(i,points.length);points.push(points[i]);shades.push(shades[i]);}
+    return copies.get(i);
+  }));
+}
 function sculpt(plan) {
   piece('island',()=>{
     coast(plan);
@@ -47,15 +59,14 @@ function sculpt(plan) {
   // first repair.
   for(const key of game?buildings:projects){
     const {at,yaw,s}=plan.sites[key];
-    for(const [name,level] of looks) piece(name+':'+key,()=>local(at,yaw,()=>places[key](level,!game),s));
+    for(const [name,level] of looks) apart(name+':'+key,()=>local(at,yaw,()=>places[key](level,game),s));
   }
   // Nobody lives on the game's island.
   if(game){
     pieces.delete('look:nell');
-    for(const [name,key,make] of [['lamp:beacon','beacon',greatLamp],['lanterns','refuge',lanterns]]){
-      const {at,yaw,s}=plan.sites[key];
-      piece(name,()=>local(at,yaw,make,s));
-    }
+    const stand=(name,{at,yaw,s},make)=>apart(name,()=>local(at,yaw,make,s));
+    stand('lamp:beacon',plan.sites.beacon,greatLamp);
+    apart('lanterns',()=>lanterns(keepers));
   }
 }
 
