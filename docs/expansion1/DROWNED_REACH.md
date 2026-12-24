@@ -6,9 +6,9 @@ This document preserves the original proposal and the short skiff trial. The [ro
 
 ## The playable campaign
 
-Lantern Isle is home to seven hulls across three tiers. Sail to 42 destinations in six seas. Choose any four outposts in a sea, capture its fortress on foot and face its guardian at the dock. Each victory breaks one of six chains on three pillars. The last chain opens the way to the Leviathan.
+Lantern Isle is home to seven hulls across three tiers. Sail to 42 destinations in six seas. Choose any four outposts in the first sea and three in each later one, capture its fortress on foot and face its guardian at the dock. Each victory breaks one of six chains on three pillars. The last chain opens the way to the Leviathan.
 
-Sailing uses a hidden grid in both views. [Four Bells](PLAYTEST.md#what-to-try-in-combat) turns cards and crew into a 3D sailing pass. The expedition deck fights ashore. In the [private preview](ROADMAP.md#which-build-has-what), follow the missing keepers, tune a hull card after securing a dock and hail three lights per sea.
+Sailing uses a hidden grid in both views. [Four Bells](PLAYTEST.md#what-to-try-in-combat) turns cards and crew into a 3D sailing pass. The expedition deck fights ashore. In the [private preview](ROADMAP.md#which-build-has-what), follow the missing keepers, improve a ship card after securing a dock and hail three lights per sea.
 
 ### The ones who stopped
 
@@ -52,7 +52,7 @@ Explore the abandoned cottages, gather timber near the quay and wade out along t
 
 Choose **Shipyard** near the quay to inspect both starters or **Set sail** to leave in the Lantern Skiff. Tap nearby water to move. Tap a new heading while under way, switch to **Run quiet** to slip past patrols, or tap the boat to stop. **Waterline → Steer** plots a course from the waves or the dial. **Ship** opens deck orders. **Chart** lets you plan a longer passage. Win a blockade, go ashore and walk to sites on the same map. Return to your vessel and **Cast off**.
 
-Secure four outposts and the fortress in each sea. Defeat its guardian at the fortress dock to open the next sea. See the [campaign guide](PLAYTEST.md) for refitting, convoys and mid-campaign saves.
+Secure four outposts and the fortress in the first sea, then three and the fortress in each later one. Defeat its guardian at the fortress dock to open the next sea. See the [campaign guide](PLAYTEST.md) for refitting, convoys and mid-campaign saves.
 
 **Export campaign** at the dock or in the captain’s log before closing the preview tab. Load the file from **Menu → Import save** in another Reach preview.
 
@@ -179,7 +179,7 @@ The draft proposed ending the expedition on a wreck. In the [playable campaign](
 
 ## 6. The harbour
 
-The harbour serves as the local sanctuary. The [shipyard, repairs and cargo services](ROADMAP.md#6-harbour-restoration) already work. The buildings below are proposals for showing the ruined settlement grow into a working port.
+The harbour serves as the local sanctuary. The [shipyard, repairs and cargo services](ROADMAP.md#6-harbour-restoration) already work. Five places on Lantern Isle can be restored under rules that are written but not yet open to players. The buildings below are the original proposals for showing the ruined settlement grow into a working port.
 
 | Building | Function |
 |---|---|
