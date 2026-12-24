@@ -51,7 +51,7 @@ export function seaOpened(game) {
   if(!s.bells || s.chains!==1 || s.season || !flagship(s.shore) || regionOf(s.shore) || progressIn(s,1)) return '';
   const {grade,wins,price,goal}=refitProgress(s);
   const news=[goal!==null && wins>=goal && s.chains>=grade?'enlarge your ship for '+price+' silver':'','buy rare gear',
-    'sail '+inText(SEAS[1].name)].filter(Boolean);
+    'mend Lantern Isle','sail '+inText(SEAS[1].name)].filter(Boolean);
   return `<p class="coast-next"><b>The first chain is broken.</b> New: ${news.join(', ')}.</p>`;
 }
 

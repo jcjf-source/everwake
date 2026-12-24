@@ -2803,8 +2803,8 @@ async function boot() {
       await reachAccess().voyage(world,qualityStorage,sfx,ambience,{
         game,run,sfx,exportSave,page,planned,saveStatus:()=>saveStatus,saveAlert:()=>saveText.hudSaveWarning(saveStatus),quality:quality.profile,motion,
         unlock:unlockSound,unlocked:()=>music.unlocked,film:showSeaFilm,score:music.playOnce,showAll:seen.showAll,
-        // Lantern Isle is drawn in 3D where the map is, with the wanderer as they look now.
-        isle:gl?{look:game.progress.wanderer,worn:game.player.equipped}:null,
+        // Lantern Isle is drawn in 3D where the map is.
+        isle:!!gl,
         walk(path) { ashore=path; },
         plot(to,breakAway=false) { plotted=to;escape=breakAway; },
         sail(to) { course=to; },

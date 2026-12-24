@@ -20,9 +20,10 @@ const matching=(menu,kind)=>menu.filter(o=>o.id.startsWith(kind+'.'));
  * rest of the yard waits for a dock. */
 export const harbourKnown=s=>s.chains>0 || s.season>0 || !!s.harbour;
 
-function repair({order,verb,text,cost,missing,locked,ready}) {
+function repair({order,verb,text,cost,short,missing,locked,ready}) {
   return `<p>${text}</p><button data-order="${order}" ${ready?'':'disabled'}><strong>${verb}</strong>
-    <small>${cost}</small>${locked?`<small>${locked}</small>`:missing?`<small class="harbour-short">${missing} short</small>`:''}</button>`;
+    <small>${cost}</small>${locked?`<small>${locked}</small>`:missing?`<small class="harbour-short">${missing} short</small>`:''}</button>${
+    !locked && short.drills?'<p class="harbour-how">Each new dock and every fourth win at sea earns a drill.</p>':''}`;
 }
 // These two second steps take the place of the first. The others add to it.
 const WIDER=['forge','chart'];

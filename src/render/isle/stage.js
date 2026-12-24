@@ -4,12 +4,29 @@ import { sites, ties, offset } from './plan.js';
 import { destination, standing } from './visit.js';
 import { makeLights } from './lights.js';
 import { makeMooring } from './mooring.js';
-import { makePierShip } from './ships.js';
+import { makePierShip, surface } from './ships.js';
+import { large } from './thin.js';
+import { linkAhead } from '../linkAhead.js';
+import { waveTile, foamTile } from '../seaDetail.js';
 import { makeTide } from './tide.js';
 
 const PEOPLE = ['wanderer', 'look:cloak', 'gear:armor', 'gear:charm'];
+/** On the lighter tiers the water shows a plainer island: only what is this big (metres), and whatever shines (the Cairn
+ * shader's surfaces for lamplight, coloured glass and glowing cuts). Which that is, is worked out once for a page. */
+const SEEN = .6, SHINING = 1 << 6 | 1 << 11 | 1 << 14, kept = new WeakMap();
+function plainer(geometry) {
+  const { index: { array }, attributes } = geometry, { position, bake } = attributes, plain = new THREE.BufferGeometry();
+  if (!kept.has(array)) kept.set(array, large(position.array, array, SEEN, (i) => (SHINING >> bake.array[4 * i + 2] & 1) === 1));
+  for (const key in attributes) plain.setAttribute(key, attributes[key]);
+  plain.setIndex(new THREE.BufferAttribute(kept.get(array), 1));
+  plain.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
+  return plain;
+}
 /** The camera's distance for each metre it shows, and its nearest and farthest. */
 const REACH = 2, NEAREST = 14, FARTHEST = 38;
+
+/** What every sea of the dock's is drawn with: worked out once for the page, some 30 ms each on a quick computer. */
+export const AHEAD = [waveTile, foamTile];
 
 /** Stand `camera` so that `view` (visit.js `fit`) fills the free part of `box`. */
 export function pointCamera(camera, { centre, zoom, yaw, pitch }, box) {
@@ -25,13 +42,26 @@ export function pointCamera(camera, { centre, zoom, yaw, pitch }, box) {
   camera.updateMatrixWorld();
 }
 
-/** One WebGL scene of Lantern Isle for as long as the page keeps its canvas. `parts` are the model's meshes (readCairn). */
-export function createStage(canvas, context, parts, quality) {
+/** One WebGL scene of Lantern Isle for as long as the page keeps its canvas. `parts` are the model's meshes (readCairn).
+ * `wait`: see linkAhead.js. */
+export function createStage(canvas, context, parts, quality, wait = () => new Promise((r) => setTimeout(r, 12, true))) {
   const renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true, stencil: false });
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(29, 1, .2, 114);
   const { uniforms: u, material } = lighting();
-  const lights = makeLights(u), mooring = makeMooring(ties), sea = makeTide(u.time, quality, lights.specks);
+  const lights = makeLights(u), mooring = makeMooring(ties);
+  /** The meshes with a plainer shape for the water, by name: `[mesh, its own, the plainer]`. Each gets it when it is
+   * first seen there. */
+  const doubles = new Map(), light = quality.tier !== 'high';
+  const double = (mesh) => {
+    doubles.get(mesh.name)?.[2].dispose();
+    doubles.set(mesh.name, [mesh, mesh.geometry, plainer(mesh.geometry)]);
+  };
+  const sea = makeTide(u.time, quality, (on) => {
+    lights.mirrored(on);
+    if (on && light) for (const mesh of [...meshes.values(), ship.object]) if (mesh.visible && doubles.get(mesh.name)?.[0] !== mesh) double(mesh);
+    for (const [mesh, own, plain] of doubles.values()) mesh.geometry = on ? plain : own;
+  });
   const ray = new THREE.Raycaster(), meshes = new Map(), rises = new Map();
   for (const { name, pos, index, pigment, bake } of parts) {
     if (name === 'look:nell') continue;
@@ -41,20 +71,25 @@ export function createStage(canvas, context, parts, quality) {
     geo.setAttribute('bake', new THREE.BufferAttribute(bake, 4, true));
     geo.setIndex(new THREE.BufferAttribute(index, 1));
     geo.computeBoundingBox();
-    const mesh = new THREE.Mesh(geo, material());
+    const mesh = new THREE.Mesh(geo, surface(u, material));
     mesh.name = name;
     mesh.material.uniforms.seated.value = Number(PEOPLE.includes(name));
     meshes.set(name, mesh);
     scene.add(mesh);
   }
   scene.add(sea.water, lights.group, mooring.group);
+  // Under way while the ship is built. (She is painted as the island is.)
+  const painted = [];
+  scene.traverse((o) => { if (o.material) painted.push(o); });
+  const ask = () => { for (const o of painted) renderer.compile(o, camera); };
+  const linked = linkAhead(context, () => { ask(); for (const o of painted) o.material.dispose(); }, wait).catch(() => null);
 
   let ship = null, shipKey = '', targets = [], afloat = 1, shown = null, marked = '', gain = null;
   function fitOut({ id, key, ship: seen }) {
     if (key === shipKey) return;
     shipKey = key;
     if (ship) { scene.remove(ship.object); ship.dispose(); }
-    ship = makePierShip(id, u, seen, { material });
+    ship = makePierShip(id, u, seen, { material, light: quality.tier === 'low' });
     ship.object.rotation.order = 'YXZ';
     scene.add(ship.object);
     mooring.tie(ship);
@@ -140,8 +175,21 @@ export function createStage(canvas, context, parts, quality) {
   return {
     meshes, camera, renderer, view, draw, hit, update, highlight, berth, rise, sky: sea.sky,
     setSize(w, h, dpr = 1) { renderer.setDrawingBufferSize(w, h, dpr); lights.grain(dpr); },
-    /** Draw once out of sight, everything lit, so no shader is left to build when the island is first seen. */
-    warm() {
+    /** Everything left to do before the island is first seen, in pieces: `breath` is awaited between them and says
+     * whether to go on. */
+    async warm(breath = async () => true) {
+      if (light) for (const mesh of [meshes.get('island'), ship.object]) {
+        double(mesh);
+        if (!await breath()) return;
+      }
+      (await linked)?.(ask);
+      // Without that three waits for each shader as it builds it.
+      for (const o of painted) {
+        const { length } = renderer.info.programs;
+        renderer.compile(o, camera);
+        if (renderer.info.programs.length > length && !await breath()) return;
+      }
+      // Drawn once out of sight, everything lit: that sends the shapes and pictures to the card.
       renderer.setDrawingBufferSize(16, 12, 1);
       pointCamera(camera, { centre: [0, 2, 0], zoom: .3, yaw: 0, pitch: .45 }, { w: 16, h: 12, top: 0, right: 0, bottom: 0, left: 0 });
       lights.warm(() => draw(0, quality, true));
@@ -153,6 +201,7 @@ export function createStage(canvas, context, parts, quality) {
       ship?.dispose();
       sea.dispose();
       scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); });
+      for (const [, , plain] of doubles.values()) plain.dispose();
       lights.dispose();
       renderer.dispose();
     },

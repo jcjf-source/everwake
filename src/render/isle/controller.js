@@ -11,10 +11,19 @@ export const ARRIVAL = 2.1, RISE = 1.26;
 export const TURN = .9, TIP = [-.17, .32];
 /** Under a finger a miss this close (CSS px) still counts: a building is some 40 px wide on a phone. */
 const NEAR = 11;
+/** What `at(dx, dy)` finds at the point itself, or else closest to it, looked for in rings out to `slack`. */
+export function nearest(at, slack = 0) {
+  let found = at(0, 0);
+  for (let ring = 1; slack && !found && ring <= 4; ring++) {
+    const far = slack * ring / 4;
+    for (let i = 0; !found && i < 12; i++) found = at(far * Math.cos(i * Math.PI / 6), far * Math.sin(i * Math.PI / 6));
+  }
+  return found;
+}
 
 /** The model and the code that draws it, once for the page: a promise while on its way. `early` can still stop it,
  * until the dock itself wants it. `asked`: fetched ahead already on this visit to the harbour. */
-let model = null, early = null, asked = false;
+let model = null, early = null, asked = false, here = false;
 /** `how`: options for the fetch. A failed or stopped one is forgotten, so the next asks again. */
 function fetchIsle(how) {
   if (model) return model;
@@ -22,19 +31,28 @@ function fetchIsle(how) {
     if (model === mine) model = null;
     throw error;
   });
+  mine.then(() => { here = true; }, () => {});
   return model = mine;
 }
+/** Is it all here, so that a dock opened now shows the island in a moment? */
+export const isleHere = () => here;
 async function bring(how) {
   const sky = new Image();
   how?.signal.addEventListener('abort', () => { sky.src = ''; }, { once: true });
   sky.src = new URL('../../../assets/harbour/horizon.webp', import.meta.url).href;
-  return Promise.all([
+  const both = await Promise.all([
     import('./stage.js'),
     fetch(new URL('../../../assets/harbour/isle.glb.gz', import.meta.url), how).then(async (res) => {
       if (!res.ok) throw Error('Could not load Lantern Isle');
       return readCairn((await gunzipGlb(new Uint8Array(await res.arrayBuffer()))).buffer);
     }),
   ]);
+  // Nobody waits for it yet: do what else can be done now, a piece at a time.
+  if (how) for (const act of both[0].AHEAD) {
+    await new Promise((r) => setTimeout(r, 30));
+    act();
+  }
+  return both;
 }
 /**
  * Fetch and unpack the island ahead of time, with no canvas and no WebGL context, behind whatever else the page wants.
@@ -78,7 +96,7 @@ export function makeIsle({ canvas, horizon, host, tip, reset, activate, label, h
   const dialog = host.closest('dialog');
   const over = new AbortController(), { signal } = over;
   const due = createFrameGate();
-  let stage = null, visit = isleVisit(null), active = false, loading = false, failed = '', told = false, gone = false;
+  let stage = null, attempt = 0, again = false, visit = isleVisit(null), active = false, loading = false, failed = '', told = false, gone = false;
   let frame = 0, stamp = 0, time = 1.8;
   let target = null, view = null, yaw = 0, tilt = 0, drag = null, dragged = false;
   let hot = '', marked = '', pointer = null;
@@ -124,6 +142,7 @@ export function makeIsle({ canvas, horizon, host, tip, reset, activate, label, h
   function fail(why) {
     if (gone || failed) return;
     failed = why;
+    attempt++;
     back = why === 'context' && active;
     leave();
     stage?.dispose();
@@ -133,8 +152,16 @@ export function makeIsle({ canvas, horizon, host, tip, reset, activate, label, h
     lost?.();
   }
   async function load() {
+    if (loading) again = true;
     if (stage || loading || failed || gone) return;
     loading = true;
+    const mine = ++attempt;
+    /** The page may take a tap or draw something else here. False if this is no longer wanted. */
+    const breath = async (ms = 0) => {
+      await new Promise((r) => setTimeout(r, ms));
+      return mine === attempt && !gone;
+    };
+    let made = null;
     try {
       const options = { alpha: true, antialias: quality().antialias, stencil: false, powerPreference: 'low-power' };
       begun = true;
@@ -142,18 +169,26 @@ export function makeIsle({ canvas, horizon, host, tip, reset, activate, label, h
       if (!context) { fail('webgl'); return; }
       early = null; // (it is wanted now, whoever asked for it first)
       const [api, parts] = await fetchIsle();
-      if (failed || gone || context.isContextLost()) return;
-      stage = api.createStage(canvas, context, parts, quality());
-      stage.update(visit);
-      // Build the shaders now, behind the picture the host still shows.
-      stage.warm();
+      if (mine !== attempt || gone || context.isContextLost()) return;
+      made = api.createStage(canvas, context, parts, quality(), () => breath(12));
+      if (!await breath()) return;
+      made.update(visit);
+      if (!await breath()) return;
+      // Behind the picture the host still shows.
+      await made.warm(breath);
+      if (mine !== attempt || gone) return;
+      made.update(visit); // (it may have changed since)
+      stage = made;
       if (active) mount();
       if (!told) { told = true; ready?.(); }
     } catch (error) {
       console.warn('Lantern Isle: showing the ordinary dock.', error);
-      fail('load');
+      if (mine === attempt) fail('load');
     } finally {
+      if (made !== stage) made?.dispose();
       loading = false;
+      // Asked again meanwhile: the context was lost and has come back.
+      if (again) { again = false; load(); }
     }
   }
   function mount() {
@@ -262,10 +297,7 @@ export function makeIsle({ canvas, horizon, host, tip, reset, activate, label, h
 
   function pick(x, y, slack = 0) {
     const r = canvas.getBoundingClientRect();
-    const at = (dx, dy) => destination(stage.hit((x + dx - r.left) / r.width, (y + dy - r.top) / r.height), visit);
-    let found = at(0, 0);
-    for (let i = 0; slack && !found && i < 8; i++) found = at(slack * Math.cos(i * Math.PI / 4), slack * Math.sin(i * Math.PI / 4));
-    return found;
+    return nearest((dx, dy) => destination(stage.hit((x + dx - r.left) / r.width, (y + dy - r.top) / r.height), visit), slack);
   }
   function hover(item, x, y) {
     const id = item?.station ?? '';

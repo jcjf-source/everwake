@@ -235,7 +235,7 @@ function refuel(game) {
   s.wake=0;
   s.repairs=2+Number(seaGift(s,'tide'))+Number(works(s,'yard')>0);
   heal(game.player,game.player.maxHealth);
-  s.note='Rested at '+inText(portName(s.shore))+'. Banked '+earnings+' silver. Hull, crew and kits restored.';
+  s.note='Rested at '+inText(portName(s.shore))+'.'+(earnings?' Banked '+earnings+' silver.':'')+' Hull, crew and kits restored.';
 }
 
 function rescue(game,reason,keep=false) {
@@ -547,7 +547,7 @@ export function fleetApply(game,a) {
     relocate(game,id.slice(6));
     refuel(game);
     s.harbour.pilot=s.trip;
-    s.note='The pilots brought you in to '+inText(portName(s.shore))+'. Banked '+haul+' silver. Hull, crew and kits restored.';
+    s.note='The pilots brought you in to '+inText(portName(s.shore))+'.'+(haul?' Banked '+haul+' silver.':'')+' Hull, crew and kits restored.';
   }
   else if (id==='bells.buy') buy(s,stockOrder(s,a.detail.id));
   else if (s.dive) diveAction(w,s,id);

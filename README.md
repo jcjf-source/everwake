@@ -34,7 +34,7 @@ node tools/serve.mjs 3000   # or choose a port
 # http://localhost:8080/tools/ lists every dev page and mockup under tools/
 ```
 
-**[The Drowned Reach campaign](docs/expansion1/PLAYTEST.md)** is playable locally. Run `npm run preview:reach` and open the printed link on this computer. At Lantern Isle choose **Shipyard** to compare two free ships or **Set sail** to take the Skiff straight out. Plot a course to Gull Rock, play your first Four Bells battle, claim a prize and go ashore with your expedition deck.
+**[The Drowned Reach campaign](docs/expansion1/PLAYTEST.md)** is playable locally. Run `npm run preview:reach` and open the printed link on this computer. At Lantern Isle choose **Dock** to compare two free ships or **Set sail** to take the Skiff straight out. Plot a course to Gull Rock, play your first Four Bells battle, claim a prize and go ashore with your expedition deck.
 
 The [full campaign and four shorter playtests](docs/expansion1/ROADMAP.md#which-build-has-what) are available on `main`. Try **Shipyard → Cast off & plot → Sail & hail** to meet the ferryman on the crossing.
 
@@ -50,7 +50,7 @@ Run `npm run preview:islands` to [look for the unlit lantern at Lowtide](docs/ex
 
 **Private phone testing.** `npm run build:playtest` prepares a [separate phone build](docs/expansion1/PLAYTEST.md#start-here) in `_playtest/` with its own persistent save. The Pages workflow also publishes it at an [unlisted link](docs/expansion1/PLAYTEST.md#start-here) when the `REACH_PLAYTEST_PATH` secret is set. The three [harbour studies](tools/harbour/README.md) run separately from the campaign.
 
-**Short skiff trial.** On Lantern Isle choose **Shipyard → Log → Skiff trial → Oak ribs → Gull Rock → Run downwind → Slip past**. This [standalone encounter](docs/expansion1/DROWNED_REACH.md#skiff-playtest) uses its own score and replay. The [Shattered Coast chart](http://localhost:8080/tools/coast.html) served by `npm start` still shows the original seven islands.
+**Short skiff trial.** On Lantern Isle choose **Dock → Log → Skiff trial → Oak ribs → Gull Rock → Run downwind → Slip past**. This [standalone encounter](docs/expansion1/DROWNED_REACH.md#skiff-playtest) uses its own score and replay. The [Shattered Coast chart](http://localhost:8080/tools/coast.html) served by `npm start` still shows the original seven islands.
 
 **Any other static server works too**, for example:
 

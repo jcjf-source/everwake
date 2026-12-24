@@ -43,7 +43,7 @@ import { recordPage, storyPage } from './recordPage.js';
 import { leadsPage } from './leads.js';
 import { contractsPage } from './workPage.js';
 import { focusAfter, question } from './fleetAsk.js';
-import { PLACES, homeLine, isleHome, placeButtons, placeHome, placeLine } from './isleHome.js';
+import { PLACES, homeLine, homeNews, isleHome, placeButtons, placeHome, placeLine, wandererOf } from './isleHome.js';
 
 // The pages about sailing rather than the ship herself: css/ui-kit-reach-screens.css dresses these.
 const SAILING=['view','ports','log','leads','record','progress','stories','legends','salvage','signals','lookout','pilot'];
@@ -105,7 +105,7 @@ export function fleetPanel(dialog,options,show) {
   const atHome=()=>options.isle && s.bells && s.shore==='harbour' && !s.battle && !s.dive && !s.below && atYard(game);
   function home() {
     if(!atHome()) return false;
-    isle??=isleHome(dialog,{ship:s,quality:()=>options.quality,wanderer:options.isle,ambience:options.ambience,sfx:options.sfx,showAll:options.showAll,turn:show,
+    isle??=isleHome(dialog,{ship:s,quality:()=>options.quality,wanderer:wandererOf(game),ambience:options.ambience,sfx:options.sfx,showAll:options.showAll,turn:show,
       go(page) {
         mode=page;ask='';answer=null;pick=null;tale=undefined;
         if(page==='ships') { hull=s.hullId;turn=0; }
@@ -169,7 +169,7 @@ export function fleetPanel(dialog,options,show) {
       case 'record': return recordPage(panel(),menu);
       case 'progress': return seaLog(game);
       default:
-        if(mode.startsWith('isle-')) return placeHome(s,mode.slice(5),w.shipping.bells);
+        if(mode.startsWith('isle-')) return placeHome(s,mode.slice(5),w.shipping.bells,options.showAll);
         return s.shore?dockPage(panel(),menu):seaPage(panel(),menu);
     }
   }
@@ -212,7 +212,10 @@ export function fleetPanel(dialog,options,show) {
     // Hulls, the lookout and a signal have a picture of their own.
     const island=inIsle && !looking && !foe && !signal;
     isle?.show(island,stand.tab.place);
-    options.view.rest(island && isle.drawn);
+    options.view.rest(island && isle.near);
+    // Its painted sky stands there for the moment before the island does.
+    if(!island || !isle.near) dialog.removeAttribute('data-isle-near');
+    else if(!isle.drawn) dialog.setAttribute('data-isle-near','');
     dialog.toggleAttribute('data-isle-page',inIsle);
     if (s.battle) return;
     const menu=fleetOrders(game);
@@ -233,8 +236,9 @@ export function fleetPanel(dialog,options,show) {
     }
     nav.innerHTML=inIsle?placeButtons(s,stand):topTabs(stand);
     const old=pages.scrollTop;
-    const line=!inIsle?'':mode==='deck'?homeLine(s):mode===stand.tab.pages[0]?.[0]?placeLine(s,stand.tab.place):'';
-    pages.innerHTML=ask?question(ask,menu):pageTabs(stand)+(mode==='deck'?'':line)+content(menu)+(mode==='deck'?line:'');
+    const news=inIsle && mode==='deck'?homeNews(s):'';
+    const line=!inIsle || news?'':mode==='deck'?homeLine(s):mode===stand.tab.pages[0]?.[0]?placeLine(s,stand.tab.place):'';
+    pages.innerHTML=ask?question(ask,menu):pageTabs(stand)+(mode==='deck'?news:line)+content(menu)+(mode==='deck'?line:'');
     pages.scrollTop=old;
     pages.querySelector('.coast-lights')?.addEventListener('toggle',e=>{
       if(e.target.open) e.target.scrollIntoView({block:'nearest'});

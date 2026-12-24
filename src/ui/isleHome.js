@@ -3,7 +3,7 @@
  * places on it (HOME in ui/fleetTabs.js). This keeps the picture, the seven
  * buttons and the buildings' own pages. Every order is still run by
  * ui/fleet.js, and without 3D its ordinary tabs are used. */
-import { makeIsle, prefetchIsle } from '../render/isle/controller.js';
+import { isleHere, makeIsle, prefetchIsle } from '../render/isle/controller.js';
 import { celebration, isleVisit, wornGear } from '../render/isle/visit.js';
 import { wandererColours } from '../render/wandererLook.js';
 import { isleSound } from './isleAudio.js';
@@ -51,11 +51,11 @@ export const placeButtons=(s,{tabs,tab})=>tabs.map(t=>{
 }).join('');
 
 /** One building's own page: its repairs, and what is done under its roof. */
-export function placeHome(s,place,bells) {
+export function placeHome(s,place,bells,showAll=false) {
   const more=place==='forge'?deckButton(s,bells):'';
   return `<div class="harbour-book isle-book"><h3>${PLACES[place]}</h3>${harbourPurse(s)}
     ${rows(s,place).map(buildingPanel).join('')}</div>${more?`<div class="fleet-grid">${more}</div>`:''}
-    ${harbourKnown(s)?`<button class="isle-line" data-tab="harbour"><strong>All repairs</strong><small>${progress(s)}</small></button>`:''}`;
+    ${harbourKnown(s) || showAll?`<button class="isle-line" data-tab="harbour"><strong>All repairs</strong><small>${progress(s)}</small></button>`:''}`;
 }
 /** Above the first page of a building with work left: how far it has come, and the way to its repairs. */
 export function placeLine(s,place) {
@@ -71,6 +71,9 @@ function progress(s) {
   const plan=harbourPlan(s),steps=plan.reduce((n,b)=>n+b.steps,0),done=plan.reduce((n,b)=>n+b.level,0);
   return done===steps?'Restored':done+' of '+steps+' repairs done';
 }
+/** At the head of the first page at home until something is mended: that it can be. */
+export const homeNews=s=>harbourKnown(s) && !s.harbour?`<button class="isle-line isle-news" data-tab="harbour"><strong>Lantern Isle can be mended</strong>
+    <small>Each building helps on your next voyage</small></button>`:'';
 /** On the first page at home: the cheapest repair in reach, or how the whole island stands. */
 export function homeLine(s) {
   if(!harbourKnown(s)) return '';
@@ -80,7 +83,8 @@ export function homeLine(s) {
 }
 
 /** The wanderer by the fire, in their own colours and with what they carry. */
-const dressed=({look,worn})=>({...wornGear(Object.entries(worn ?? {}).filter(([,id])=>id).map(([slot,id])=>({slot,def:itemDef(id)}))),
+export const wandererOf=game=>({look:game.progress.wanderer,worn:game.player.inventory.equipped});
+export const dressed=({look,worn})=>({...wornGear(Object.entries(worn ?? {}).filter(([,id])=>id).map(([slot,id])=>({slot,def:itemDef(id)}))),
   cloak:wandererColours(look).cloak,lantern:wandererColours(look).lantern});
 
 let lastTrip;
@@ -127,7 +131,7 @@ export function isleHome(dialog,{ship:s,quality,wanderer,ambience,sfx,showAll,go
     },
     highlight(id) { for(const b of dialog.querySelectorAll('.isle-place')) b.classList.toggle('is-pointed',b.dataset.place===id); },
     // (Either can come in the middle of a drawing of the page, or after the dialog has closed.)
-    ready() { drawn=true;later(); },
+    ready() { drawn=true;lost=false;later(); },
     lost() { lost=true;drawn=shown=false;heard=null;sound.close();later(); },
   });
   const pointed=e=>{
@@ -152,6 +156,8 @@ export function isleHome(dialog,{ship:s,quality,wanderer,ambience,sfx,showAll,go
     /** Can the island be the page's home? True while the picture is still on its way. */
     get stands() { return !lost; },
     get drawn() { return drawn && !lost; },
+    /** Is it there or about to be? Then the painted sea need not be drawn for the moment between. */
+    get near() { return !lost && (drawn || isleHere()); },
     /** The place the picture is on, or null for the whole island. */
     get look() { return look; },
     /** A place chosen from the buttons. The pier's first page shows the whole island until its ship is asked for. */
