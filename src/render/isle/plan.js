@@ -44,6 +44,10 @@ export const jetty=[-2.14,.77,4.78];
 /** The middle of each keepers' lantern, up the two sides of the great stair. */
 export const lanterns=[[7,1.67],[4,2.12],[1,2.56]].flatMap(([step,y])=>
   [-.86,1.16].map(x=>[x,y,-1.64+.226*(step+.5)]));
+/** The one lantern a mended building burns, from its foot: a light for
+ * whoever works there next. Everything else in it is dark. */
+export const lamps={refuge:[-.333,1.003,1.172],forge:[-.62,1.3,.12],beacon:[-.48,.943,1.265],
+  chart:[-.48,.943,1.256],yard:[1.365,1.952,-.37]};
 /** The middle of the lighthouse's lens above its foot, before scale. */
 export const lensHeight=4.03;
 

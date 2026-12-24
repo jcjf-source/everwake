@@ -53,7 +53,7 @@ node tools/harbour/states.mjs shots/harbour/wide.png --wide
 node --test tests/isleModel.test.js
 ```
 
-The game's model differs from the study's in four ways. Each building has a third state, `mended`, for its first repair in `src/data/harbour.js`: it stands, but nothing in it is lit. `lamp:beacon` holds what the great lamp adds to the finished lighthouse. The keepers' lanterns stand on the stair as a mesh of their own, so they can light. Nell is left out, because nobody lives there.
+The game's model differs from the study's in four ways. Each building has a third state, `mended`, for its first repair in `src/data/harbour.js`: it stands, with one lantern burning and the rest dark. `lamp:beacon` holds what the great lamp adds to the finished lighthouse. The keepers' lanterns stand on the stair as a mesh of their own, so they can light. Nell is left out, because nobody lives there.
 
 The sculpting functions take a `level` of 0, 1 or 2 and a `game` flag. The study never asks for level 1 or sets the flag, so its models come out the same, byte for byte.
 
