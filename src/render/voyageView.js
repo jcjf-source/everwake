@@ -48,7 +48,9 @@ export function voyageView(water, art, s, world) {
   let enemy = s.battle?.enemy ?? 3;
   let bow = (s.battle ? s.battle.facing : s.heading ?? 1) < 0 ? 1 : 0;
   let here,coast=0,inshore,coastTarget,approach=0;
+  let resting=false;
   function draw(now) {
+    if(resting) return;
     const s=inspected?.ship??command;
     const sight=inspected?.foe;
     frame = requestAnimationFrame(draw);
@@ -330,9 +332,16 @@ export function voyageView(water, art, s, world) {
   resize.observe(stage);
   return {
     threeD:!!sea,
+    /** Stop while something else stands in front (ui/isleHome.js), and give the close-up ships' pictures back. */
+    rest(on) {
+      if(resting===on) return;
+      resting=on;
+      if(on) { cancelAnimationFrame(frame);releaseSkiff();releaseVisitors(); }
+      else invalidate();
+    },
     inspect(ship,turn=0) { inspected=ship?{ship,turn}:null; if (reduce) invalidate(); },
     scout(foe,turn=.5) { inspected={foe,turn}; if (reduce) invalidate(); },
-    invalidate(){if (reduce) invalidate();},
+    invalidate(){if (reduce && !resting) invalidate();},
     order(id) {
       if (reduce) return invalidate();
       const salvo=firePlan(s,id,performance.now());

@@ -44,6 +44,23 @@ const DOCK=[
   ['Work',[['bounties','Contracts'],['escorts','Convoys'],['pilots','Passage']]],
   ['Log',LOG],
 ];
+/** Lantern Isle, where it is drawn in 3D: the same pages, by the place they
+ * are done at (ui/isleHome.js). A building has a page of its own too,
+ * `isle-` and its id, which opens from the building. */
+const HOME=[
+  ['Pier',[['deck','Dock'],['bounties','Contracts']],'boat'],
+  ['Shipyard',[['ships','Hulls'],['systems','Systems']],'yard'],
+  ['Workshop',[['locker','Fittings']],'forge'],
+  ['Charts',[['leads','Leads'],['escorts','Convoys'],['pilots','Passage']],'chart'],
+  ['Light',[['signals','Lights']],'beacon'],
+  ['Cottages',[['crew','Mates'],['launch','Landing'],['hone','Drills'],['banners','Colours']],'refuge'],
+  ['Hearth',[['log','Story'],['record','Record']],'fire'],
+];
+const BUILT=['yard','forge','chart','beacon','refuge'];
+const homeTabs=(s,shown,mode)=>HOME.map(([name,pages,place])=>({name,place,pages:pages.filter(([id])=>shown(id) && (id!=='signals' || hasDock(s)))}))
+  .filter(t=>t.pages.length || BUILT.includes(t.place) && (harbourKnown(s) || mode==='isle-'+t.place));
+/** The place's tab for this captain, or undefined while there is nothing to do there. */
+export const homeTab=(s,place,showAll=false)=>homeTabs(s,id=>tabShown(s,id,showAll),'').find(t=>t.place===place);
 const SEA=[['Chart',[['deck','Chart']]],['Leads',[['leads','Leads']]],['Log',LOG.slice(1)]];
 const BEACH=[['Island',[['island','Island']]],['Log',LOG]];
 /** A page opened from another keeps that one's place in the tabs. */
@@ -53,14 +70,21 @@ const CARDS=['signals','salvage'];
 
 /** Where `mode` stands: the tabs, the one it is on, its page there, and the
  * page to show, which is another one when this captain cannot open it. */
-export function shelf(s,mode,{yard,showAll=false}) {
+export function shelf(s,mode,{yard,showAll=false,home=false}) {
+  // A building's page needs the island. Without it, the page of all of them.
+  if(!home && mode.startsWith('isle-')) mode='harbour';
   // A button on a page may lead to one whose tab still waits for a dock.
   const shown=id=>tabShown(s,id,showAll) || yard && id===mode && !!OWNS[id];
-  const tabs=(!s.shore?SEA:yard?DOCK:BEACH).map(([name,pages])=>({name,pages:pages.filter(([id])=>shown(id))}))
+  const tabs=home?homeTabs(s,shown,mode):(!s.shore?SEA:yard?DOCK:BEACH).map(([name,pages])=>({name,pages:pages.filter(([id])=>shown(id))}))
     .filter(t=>t.pages.length && t.name!==(s.shore==='harbour'?'Island':'Harbour'));
+  if(home) {
+    const place=mode.startsWith('isle-') && tabs.find(t=>'isle-'+t.place===mode);
+    if(place) return {tabs,tab:place,page:mode,mode};
+    if(mode==='harbour' && harbourKnown(s)) return {tabs,tab:tabs[0],page:mode,mode};
+  }
   const find=id=>tabs.find(t=>t.pages.some(([page])=>page===id));
   // Lantern Isle's help at sea stands under the chart it is called from.
-  const under=id=>openAtSea(s,id)?'deck':UNDER[id]??id;
+  const under=id=>openAtSea(s,id)?'deck':home && id==='signals'?id:UNDER[id]??id;
   const page=under(mode);
   const known=find(page) && (shown(mode) || openAtSea(s,mode)) && (s.bells?mode!=='stations':!CARDS.includes(mode));
   const open=known || mode==='view' && !s.shore?mode:tabs[0].pages[0][0];
