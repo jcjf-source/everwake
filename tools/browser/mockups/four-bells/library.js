@@ -360,7 +360,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
           pinned?'Trial logged. Swap builds to use the pinned one.':'Trial logged. Pin this build to compare it with another.');
         get('trialBuild').focus({preventScroll:true});
         if(result) get('outfit').querySelector('.build-lines').scrollIntoView({block:'nearest'});
-      });
+      },port);
     }
     if(b.id==='pinBuild') pinned=draft;
     else if(b.id==='swapBuilds' && pinned) [pinned,draft]=[draft,pinned];

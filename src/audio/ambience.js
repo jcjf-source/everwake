@@ -29,7 +29,7 @@
  */
 
 import { SEA_BEDS, seaBed } from './seaBed.js';
-export { reachWeather } from './seaBed.js';
+export { reachWeather, thundery } from './seaBed.js';
 
 /** Seconds for a bed to move most of the way to a new level. */
 const FADE = 1.4;

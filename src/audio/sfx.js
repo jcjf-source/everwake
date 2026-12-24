@@ -178,6 +178,8 @@ const MASTER = 0.4;
 export function createSfx({ isOn = () => true, context = null, level = () => 1, output = null } = {}) {
   let ctx = context;
   let out = null;
+  /** Where the sound being scheduled goes: `out`, or a quieter way into it (`play`'s level). */
+  let into = null;
   let noiseBuf = null;
   const buffers = new Map();
   let loading = null;
@@ -213,7 +215,7 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
       src.playbackRate.value = 0.97 + Math.random() * 0.06;
     }
     g.gain.value = gain;
-    src.connect(g).connect(out);
+    src.connect(g).connect(into);
     src.start(t);
     return true;
   }
@@ -250,7 +252,7 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(peak, t + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(out);
+    o.connect(g).connect(into);
     o.start(t);
     o.stop(t + dur + 0.03);
   }
@@ -268,7 +270,7 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(peak, t + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(f).connect(g).connect(out);
+    src.connect(f).connect(g).connect(into);
     src.start(t);
     src.stop(t + dur + 0.03);
   }
@@ -283,7 +285,7 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(peak, t + rise);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(out);
+    o.connect(g).connect(into);
     o.start(t);
     o.stop(t + dur + 0.03);
   }
@@ -708,14 +710,21 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
      * Play sound `name`, `delayMs` from now. Does nothing (and returns
      * false) while sound is off, for an unknown name, or without Web Audio.
      * `variant`: a small whole number for the sounds that vary (which foot, which band, heavy hit).
+     * `strength`: 0 to 1, how much of its usual loudness this one has.
      */
-    play(name, delayMs = 0, variant = 0) {
+    play(name, delayMs = 0, variant = 0, strength = 1) {
       if (!isOn() || globalThis.document?.hidden || !Object.hasOwn(SOUNDS, name)) return false;
       if (!out && !build()) return false;
       // Offline checks schedule the sounds before startRendering() can run them.
       if (ctx.state !== 'running' && !ctx.startRendering) ctx.resume?.()?.catch?.(() => {}); // ('interrupted' too: a call, in Safari)
       out.gain.value = volume();
       const at = ctx.currentTime + Math.max(0, delayMs) / 1000 + 0.005;
+      into = out;
+      if (strength < 1) {
+        into = ctx.createGain();
+        into.gain.value = Math.max(0, strength);
+        into.connect(out);
+      }
       if (!playSample(name, at, variant)) SOUNDS[name](at, variant);
       return true;
     },

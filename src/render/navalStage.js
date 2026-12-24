@@ -9,6 +9,7 @@ import { RAIDERS, shipPlan } from './shipPlans.js';
 import { tallShip } from './tallShips.js';
 import { signalModel } from './signalModels.js';
 import { shorePortrait } from './shoreSight.js';
+import { strikeStage } from './freeCanvas.js';
 
 const {sin,cos,PI}=Math;
 const WIDTH=350, ABOVE=220, HEIGHT=260;
@@ -174,7 +175,8 @@ function build() {
     scene.remove(mesh);
     return {canvas,centre,source,mesh};
   }
-  return {draw, lost:()=>context.isContextLost()};
+  return {draw, lost:()=>context.isContextLost(),
+    dispose:()=>strikeStage({canvas,renderer,scene,others:[material,...[...meshes.values()].map(m=>m.geometry)]})};
 }
 
 let stage;
@@ -187,6 +189,12 @@ function visitorStage() {
     }
   }
   return stage?.lost()?null:stage;
+}
+/** Closing the ship's screen gives the context back. The next visitor gets a new one. */
+export function releaseVisitors() {
+  if(!stage) return;
+  stage.dispose();
+  stage=undefined;
 }
 
 function froth(c,t,kind,energy) {
