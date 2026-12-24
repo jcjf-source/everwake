@@ -482,3 +482,12 @@
   #voyage .bell-options button { border-width: 5px; border-image-width: 5px; padding: 0.3rem 0; }
   #voyage .bell-tools button { border-width: 5px 8px; border-image-width: 6px 10px; padding: 0; }
 }
+/* The smallest phones: the station battle filled the screen to the pixel, so its edges give back what they take. */
+@media (max-width: 365px), (max-height: 710px) and (max-width: 680px) {
+  #voyage[data-contact] header { padding-block: 3px; }
+  #voyage[data-contact] header button { min-height: 38px; border-width: 4px 8px; }
+  #voyage[data-contact] footer { gap: 3px; padding-block: 3px max(3px, env(safe-area-inset-bottom)); }
+  #voyage[data-contact] [data-order="end"] { min-height: 38px; border-width: 5px 13px; border-image-width: 7px 16px; }
+  #voyage[data-contact] :is(.sea-orders, .sea-cards) button { border-width: 3px; border-image-width: 4px; }
+  #voyage[data-contact] .sea-orders button[data-hand] { border-width: 3px; border-image-width: 4px; padding: 0; font-size: 10.5px; }
+}
