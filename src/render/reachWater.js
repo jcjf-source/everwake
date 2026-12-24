@@ -113,6 +113,9 @@ varying vec2 flow;
 varying vec3 swell;
 varying vec3 eye;
 varying vec2 coast;
+#ifdef ON_PASSAGE
+  varying float collar;
+#endif
 
 mat2 rotate2(float a) {
   float c = cos(a), s = sin(a);
@@ -202,6 +205,7 @@ void main() {
     }
   }
   #ifdef ON_PASSAGE
+    collar = 0.;
     for (int i=0; i<${SURF_ISLES}; ++i) {
       if (isleTurn[i].z <= 0.) continue;
       vec2 way = p-isles[i].xy;
@@ -211,6 +215,8 @@ void main() {
       if (dist < coast.x) {
         coast = vec2(dist, breakerPhase(local,float(i)+3.4,clock));
         scale = isles[i].w*.55;
+        // White water at the foot of the rocks, wider as each sea comes in.
+        collar = isleTurn[i].z*(1.-smoothstep(1.02,1.62+.34*cos(coast.y),dist));
       }
     }
   #endif
@@ -405,6 +411,7 @@ void main() {
   cover = max(cover,min(1.,shore));
   #ifdef ON_PASSAGE
     colour = underHull(rippleAt,colour,froth);
+    cover = max(cover,collar*(.50+.42*lace.b+.35*churn));
     cover = max(cover,min(1.,1.35*trailingFoam(rippleAt,churn*.6,.35+.4*lace.b)));
   #endif
   // Lace close by, which melts into an even tone where its threads are finer than the pixels.

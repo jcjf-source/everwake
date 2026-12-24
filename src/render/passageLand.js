@@ -54,7 +54,7 @@ function coast(p,s,rock,glow,place,sky) {
   tower.rotation.y=place?1.36:-.41+sea*.37;
   land.add(tower);
   // How far out the rocks stand at the waterline, for the surf round them (reachWater.js).
-  land.userData.surf=[radius*.97,radius*(place?1.24:.8)];
+  land.userData.surf=[radius*1.05,radius*(place?1.34:.87)];
   if(place?.ruin) return land;
   const mat=new T.SpriteMaterial({map:glow,color:secure?0x77fadc:0xff6426,blending:T.AdditiveBlending,
     transparent:true,depthWrite:false});

@@ -47,7 +47,9 @@ export function strandAt(out, away, shores, count) {
 
 /** GLSL, before the water is coloured. `d`, the way to the land, becomes the way to the tide's edge. */
 export const strandEdge = `
-  if (uTide.x > .5 && vShoreD < .98) {
+  // (Before the first ship is taken the harbour has the lakes' water, which reads no foam of its own.)
+  if (uStrand > .5 && uTide.x < .5) tideLace = texture2D(uTideFoam,(wP-vec2(.05,.02)*uWaterTime)/2.3);
+  if (uStrand > .5 && vShoreD < .98) {
     float slack = 1.-.7*vStill.y;
     float grainy = uWaterQ > .5 ? vn(wP*4.3+1.7)-.5 : 0.;
     // Spits and bays of its own, longer than a hex's side, so the edge does not turn at every corner.
@@ -63,7 +65,7 @@ export const strandEdge = `
 
 /** GLSL, after the sea has its colour and its foam: the sand, wet and dry, and the wash over it. */
 export const strandWash = `
-  if (uTide.x > .5 && vShoreD < .98) {
+  if (uStrand > .5 && vShoreD < .98) {
     float sandy = smoothstep(0.,.07,vStrand.w);
     float sheet = sSea+sHigh*sRun;
     float out1 = max(0.,sSea);
@@ -78,7 +80,7 @@ export const strandWash = `
       if (uWaterQ > .5) sand *= .84+.32*vn(wP*(uWaterQ > 1.5 ? 27. : 9.));
       vec3 wet = sand*vec3(.36,.31,.36)+vec3(.050,.040,.062)*soaked*(1.-drying)*(.4+tideLace.b);
       // The bed through the water, with the light the waves throw on it.
-      vec3 bed = (sand*.46+vNear*.34)*(1.+.26*tideWaves.z);
+      vec3 bed = (sand*.46+.34*mix(vNear,vec3(.10,.30,.34),.84*uTide.z))*(1.+.26*tideWaves.z);
       bed = mix(wet,bed,smoothstep(-.02,.13,sSea));
       c = mix(mix(sand,wet,soaked),c,deep);
       if (sheet > 0.) c = mix(bed,c,deep);
@@ -108,7 +110,7 @@ export const strandSlope = 'if (sDry > 0.) grad = mix(grad,vShoreDir*.13,sDry);'
 
 /** GLSL, for the sides of the land: stone the swell keeps wet. */
 export const strandCliff = `
-  if (uTide.x > .5 && vUp < .5) {
+  if (uStrand > .5 && vUp < .5) {
     float damp = smoothstep(.2,.05,vWp.y-.09*vn(p*4.7)-.03*sin(uTime*.91+7.*vn(p*.42+9.)));
     c *= 1.-.62*damp;
     landRough = mix(landRough,.34,damp);
