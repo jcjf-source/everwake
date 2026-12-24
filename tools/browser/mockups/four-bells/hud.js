@@ -14,7 +14,7 @@ import { BELLS, STATIONS, FAULT } from '../../../../src/bells/cards.js';
 import { clamp } from '../sea-duel/courses.js';
 import { HULL } from '../../../../src/bells/battle.js';
 import { renderFan, layout } from './hand.js';
-import { inspectOrder, orderEffect, orderHint, orderKind } from './outcomes.js';
+import { attackLine, inspectOrder, orderEffect, orderHint, orderKind } from './outcomes.js';
 import { changeHint, labelSpot, landing } from './courseGuide.js';
 import { OPENING } from '../../../../src/bells/deck.js';
 
@@ -191,8 +191,7 @@ function headers(p,current=null) {
   const status=get('enemyOrder');
   if(s.cardOrders===true) {
     const stopped=!p.reason && (p.stopped || p.transition || p.sunk);
-    const line=!now.foe?'Defeated':stopped?p.sunk?'Sinking':p.transition?'Phase broken':'Attack stopped':
-      'Attack '+a.power+' → '+STATIONS[a.station];
+    const line=now.foe?attackLine(p):'Defeated';
     status.innerHTML=art(stopped?'check':'target')+line;
     status.classList.toggle('safe',stopped || !p.reason && !p.hurt);
     // An open plate is struck through. A boost in hand goes through a shut one.
@@ -206,7 +205,8 @@ function headers(p,current=null) {
       plate.classList.toggle('open',open);
       plate.title=open?'Armour '+armour+' · Your next hit ignores it':'Takes '+armour+' off '+(trait?.sealed?'every hit':'your first hit each turn')+'. A boosted hit ignores it.';
     }
-    status.title='After your orders the enemy attacks for '+a.power+'. Any unblocked damage hits your '+STATIONS[a.station].toLowerCase()+'.';
+    status.title=stopped?'These orders stop the enemy’s attack.':
+      'After your orders the enemy attacks for '+a.power+'. Any unblocked damage hits your '+STATIONS[a.station].toLowerCase()+'.';
     return;
   }
   if(s.rival) {

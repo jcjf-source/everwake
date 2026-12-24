@@ -7,7 +7,7 @@ import { serializeGame, restoreGame } from '../src/systems/persistence.js';
 import { fleetFits } from '../src/systems/fleetSave.js';
 import { FOES } from '../src/systems/naval.js';
 import { plot, resolve, suggest } from '../src/bells/battle.js';
-import { initial, aboard, commands, pick } from '../src/bells/cards.js';
+import { STATIONS, initial, aboard, commands, pick } from '../src/bells/cards.js';
 import { ABOARD } from '../src/bells/catalogue.js';
 import { PARTY_IDS } from '../src/bells/boarding.js';
 import { countered, remaining, TACTICS } from '../src/bells/tactics.js';
@@ -26,6 +26,7 @@ import { seaPrize } from '../src/systems/seaPrizes.js';
 import { REGIONS } from '../src/data/archipelago.js';
 import { HULLS } from '../src/data/hulls.js';
 import { tip } from '../tools/browser/mockups/four-bells/hud.js';
+import { attackLine } from '../tools/browser/mockups/four-bells/outcomes.js';
 import { frameAt, sequence } from '../tools/browser/mockups/four-bells/playback.js';
 
 const root=startAtHarbour('everwake'),turns=createTurnSystem();
@@ -358,6 +359,25 @@ test('The next attack on the board is the one that comes, for every rival and ph
       if(p.next.primed) assert.equal(came.incoming.station,p.windup.station);
       now=p.next;
     }
+  }
+});
+
+test('A strike that holding back stops is stopped before a card is played, and keeps the number promised',()=>{
+  const s={...cast().ship,kills:9,chains:4};
+  // Fire no guns, two cards or fewer, 30 Wake or less: what the captain plays can only let these through.
+  const loud={ghost:[['snap'],{}],siren:[['wick','iron','steelBolt'],{}],leviathan:[[],{wake:31}]};
+  for(const [kind,[cards,more]] of Object.entries(loud)) {
+    const {state,rig}=opening({...s,quarry:'practice',battle:makeContact(s,{kind,sea:4,type:kind==='leviathan'?'boss':'guard'},90)});
+    const last=kind==='leviathan'?{foe:Math.floor(state.maxFoe/5)}:{};
+    const now={...state,hp:300,maxHull:300,sea:0,round:4,primed:true,wake:0,faults:[],...last,
+      deck:{...state.deck,hand:['snap','steelBolt','wick','charge','brace']}};
+    const promised=salvoAt(now,phaseOf(now)),idle=plot(now,orders(),rig);
+    assert.ok(idle.stopped && !idle.taken,kind);
+    assert.equal(attackLine(idle),'Attack '+promised.power+' stopped');
+    const through=plot({...now,...more},orders(...cards),rig);
+    assert.equal(through.reason,'',kind);
+    assert.deepEqual([through.stopped,through.blast],[false,promised.power],kind);
+    assert.equal(attackLine(through),'Attack '+promised.power+' → '+STATIONS[promised.station]);
   }
 });
 

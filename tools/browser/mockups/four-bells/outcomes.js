@@ -28,6 +28,18 @@ export function orderEffect(e) {
   return c.fix?'Hull full':c.effect;
 }
 
+/** The enemy's attack as this plan leaves it. A strike that holding back stops (Wake, no guns, few cards) is stopped
+ * before a card is played, so its number stays on the line: it is the one the turn before promised. */
+export function attackLine(p) {
+  const {power,station}=p.incoming;
+  if(!p.reason) {
+    if(p.sunk) return 'Sinking';
+    if(p.transition) return 'Phase broken';
+    if(p.stopped) return 'Attack '+power+' stopped';
+  }
+  return 'Attack '+power+' → '+STATIONS[station];
+}
+
 export function inspectOrder(p) {
   if(p.reason) return p.reason;
   const e=p.events[p.focus];
