@@ -11,7 +11,7 @@ const shot=async name=>{
   if(process.argv[2]) await s.screenshot(process.argv[2]+'/sail-'+name+'.png');
 };
 const click=async sel=>assert.ok(await s.click(sel),sel);
-const wait=async expr=>assert.ok(await s.until(()=>s.ev(expr),150000),expr);
+const wait=async expr=>assert.ok(await s.until(()=>s.ev(expr),19000),expr);
 const visible=sel=>wait(`!!document.querySelector(${JSON.stringify(sel)})?.getClientRects().length`);
 const ship=()=>s.ev("JSON.parse(sessionStorage.getItem('everwake.save')).zones.drownedReach.ship");
 const dial='#trail[data-kind="sail"] .trail__target';
