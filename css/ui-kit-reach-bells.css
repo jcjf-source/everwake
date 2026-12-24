@@ -613,3 +613,4 @@ dialog::backdrop { background: rgba(6, 11, 13, 0.8); backdrop-filter: none; }
 .pennant { position: absolute; top: 0; left: 0; z-index: 1; padding: 0.1rem 0.5rem; border-bottom: 2px solid var(--reach-tide-300); background: rgba(8, 20, 24, 0.86); color: var(--reach-tide-100); font: 640 12px/1.3 var(--label); white-space: nowrap; pointer-events: none; }
 .pennant[hidden] { display: none; }
 #foePennant { border-color: var(--reach-beacon-500); color: #ffd9ae; }
+@media (max-width: 379px) { .card-orders #commit { min-height: 38px; } }

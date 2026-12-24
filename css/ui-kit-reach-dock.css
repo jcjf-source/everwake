@@ -95,3 +95,6 @@
      would lie over the task card. (Still read aloud.) */
   #app[data-reach] .hud-bottom:has(.hint:not([hidden])) #selection-readout { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; min-height: 0; margin: 0; overflow: hidden; }
 }
+/* The last of the small print, and the folds, which are pressed like any other button. */
+#voyage.fleet[open]:not([data-page="fight"], [data-page="dive"], [data-page="below"]) :is(.sea-context span, .hull-deck, .hull-deck b, .drydock small, .drydock dt, .yard-tiers small, .yard-list small) { font-size: max(12px, 0.92em); }
+#voyage .fleet-pages summary { min-height: 44px; padding-block: 10px; }

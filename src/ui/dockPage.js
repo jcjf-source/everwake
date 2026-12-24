@@ -40,7 +40,7 @@ export function dockPage({game,options,sighting},menu) {
   const face=boss?`<button ${tune?'':'class="coast-course" '}data-order="boss"><strong>${boss.label}</strong><small>${boss.hint}</small></button>`:'';
   return `${seaOpened(game)}${lastWatchPanel(s,true)}
     ${sailed?'<h3>'+hullOf(s).name+'</h3>':dockHulls(s,menu)}
-    <div class="fleet-grid">${face}${tune?'':plot}${tune?deck:''}${repair(game,menu)}${tune?plot:''}
+    <div class="fleet-grid">${face}${tune?'':plot}${repair(game,menu)}${tune?deck+plot:''}
       ${buttons(menu.filter(o=>o.id==='cast'),boss || plot || tune?'':'cast')}</div>
     ${affordLine(s,menu)||harbourOffer(s,menu)}${prizeRow(s)}
     ${tune?'':'<div class="fleet-grid">'+deck+'</div>'}
