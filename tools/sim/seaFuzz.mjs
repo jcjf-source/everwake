@@ -275,7 +275,12 @@ export function voyage(game,{steps=400,seed='sea',fork=3,roam=false,rules=false}
       continue;
     }
     if(roam && s && !s.bells && odds(.01) && validateAction(game,{type:'fleet',id:'bells.join'}).ok) {fleet('bells.join');continue;}
-    if(game.battle) {act(odds(.015)?{type:'battleBasic',kind:'flee'}:battleChoice(game,{spend:'free'}));continue;}
+    if(game.battle) {
+      // An enemy with a hold on the captain refuses this one, and rightly.
+      const flee={type:'battleBasic',kind:'flee'};
+      act(odds(.015) && validateAction(game,flee).ok?flee:battleChoice(game,{spend:'free'}));
+      continue;
+    }
     if(game.scene) {act(sceneChoice(game,{picks:'rarest'}));continue;}
     if(s?.battle?.bells) {pass();continue;}
     const all=fleetOrders(game),ready=all.filter(o=>!o.disabled);
