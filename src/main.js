@@ -3506,7 +3506,10 @@ async function boot() {
   }
   /** The note for this kind of step in the Reach, the first time (ui/reachTask.js). */
   function tellReach() {
-    if (destination.hint && !document.querySelector('dialog[open]')) hints.once(`reach:${destination.hint}`, reachAccess().shore.reachHint(game, destination));
+    const { hint } = destination;
+    if (!hint || document.querySelector('dialog[open]')) return;
+    // (Put away unread once its step is done: at sea, "Improve one ship card" is behind.)
+    hints.once(`reach:${hint}`, { ...reachAccess().shore.reachHint(game, destination), still: () => destination?.hint === hint });
   }
   function track(place) {
     trail.set(game, place);

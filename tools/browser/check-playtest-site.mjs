@@ -62,6 +62,8 @@ try {
   await takeShip(s, { touch: true });
   await tap('.hud-button--cast');
   await wait(`!!document.querySelector('#app[data-at-sea]') && ${quiet}`, 'at sea');
+  // Its note goes with its step, read or not: "choose a ship" is behind now.
+  assert.equal(await s.ev("document.querySelector('.hint:not([hidden])')?.innerText ?? ''"), '');
   const at = await own();
 
   // Close the page altogether, as a phone does with a tab, and come back.

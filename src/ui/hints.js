@@ -53,8 +53,10 @@ export function createHints({ seen }) {
   /** The dialog the hint was last placed for (null: the map). */
   let placedIn;
   const topDialog = () => [...document.querySelectorAll('dialog[open]')].at(-1) ?? null;
+  /** Has the moment for `hint` gone (its own `still` says no)? Then it is dropped: it would name a step already taken. */
+  const past = (hint) => !!hint.still && !hint.still();
   /** May `hint` be told now? One about a fight waits for a fight to be up, and one about the way ahead (`onMap`) for the map. */
-  const suits = (hint) => (hint.inFight ? topDialog()?.id === 'battle-dialog' : !hint.onMap || !topDialog());
+  const suits = (hint) => !past(hint) && (hint.inFight ? topDialog()?.id === 'battle-dialog' : !hint.onMap || !topDialog());
   function place() {
     const host = topDialog();
     placedIn = host;
@@ -96,6 +98,7 @@ export function createHints({ seen }) {
   let markEl = mark;
 
   function showNext() {
+    for (let i = queue.length - 1; i >= 0; i--) if (past(queue[i])) queue.splice(i, 1);
     const next = queue.findIndex(suits);
     current = next < 0 ? null : queue.splice(next, 1)[0];
     if (!current) { hideBox(); return; }
@@ -116,8 +119,8 @@ export function createHints({ seen }) {
 
   return {
     /**
-     * Show hint `key` (`{ title, text, glyph? }`) if this player hasn't seen it. Returns whether it
-     * was queued. Marked seen at once, so a reload in the middle doesn't show it again.
+     * Show hint `key` (`{ title, text, glyph?, still? }`; `still()` says whether its moment lasts) if this
+     * player hasn't seen it. Returns whether it was queued. Marked seen at once, so a reload in the middle doesn't show it again.
      */
     once(key, hint) {
       if (!hint || !seen.first(`hint:${key}`)) return false;
