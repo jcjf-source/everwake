@@ -9,9 +9,9 @@ import { HULLS, PARTS, hullOf, knots, crewOf, capacity } from '../data/shipyard.
 import { TIERS, tierOf, tierHulls } from '../data/hulls.js';
 import { maxHull } from '../systems/naval.js';
 import { shipAtBerth, chainsForHull, refitProgress } from '../systems/shipyard.js';
-import { drawSkiff } from '../render/skiffStage.js';
+import { drawSkiff, skiffAhead, skiffReady } from '../render/skiffStage.js';
 import { shipArt } from '../render/voyageArt.js';
-import { drawVisitor } from '../render/navalStage.js';
+import { drawVisitor, visitorsAhead, visitorsReady } from '../render/navalStage.js';
 
 const stories=[
   'Her lantern burned through the night the coast went under. Turn her bow into the marked lane before you fire.',
@@ -186,17 +186,23 @@ export function shipwright(s,menu,i) {
   </div>`;
 }
 
+/** The ships' portraits. The first of a visit wait for their shaders, which are built on the side: the page is there
+ * at once and each portrait comes to its place when it can. */
 export function paintHulls(pages,s) {
   pages.querySelectorAll('.yard-list canvas').forEach(canvas=>{
-    const hullId=Number(canvas.dataset.portrait);
-    const c=canvas.getContext('2d');
-    c.translate(165,180);
-    const ship=shipAtBerth(s,hullId);
-    const painted=hullId ? drawVisitor(c,0,0,308,164,{ship,turn:0,flash:.3}) : drawSkiff(c,0,0,70,{ship,pace:.3});
-    if (!painted) {
-      c.scale(.88,.85);
-      shipArt(c,0,null,false,ship);
-    }
+    const hullId=Number(canvas.dataset.portrait),ship=shipAtBerth(s,hullId);
+    const paint=()=>{
+      const c=canvas.getContext('2d');
+      c.translate(165,180);
+      const painted=hullId ? drawVisitor(c,0,0,308,164,{ship,turn:0,flash:.3}) : drawSkiff(c,0,0,70,{ship,pace:.3});
+      if (!painted) {
+        c.scale(.88,.85);
+        shipArt(c,0,null,false,ship);
+      }
+    };
+    if(hullId?visitorsReady():skiffReady()) paint();
+    // (The page may have been drawn again meanwhile, with canvases of its own, or closed.)
+    else (hullId?visitorsAhead(ship):skiffAhead({ship,pace:.3})).then(()=>{ if(canvas.checkVisibility?.() ?? canvas.isConnected) paint(); });
   });
 }
 
