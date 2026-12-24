@@ -25,7 +25,7 @@ try {
       const name = `${size}-${state}-${look}${flags.map((f) => f.slice(1).replace('=', '')).join('')}`;
       const { data } = (await s.send('Page.captureScreenshot', { format: 'png', clip })).result;
       writeFileSync(`${folder}/${name}.png`, Buffer.from(data, 'base64'));
-      taken.push(`<figure style="margin:0;width:${clip.width}px"><img style="width:100%;display:block" src="data:image/png;base64,${data}">${name}</figure>`);
+      taken.push(`<figure style="margin:0;width:${Math.min(400, clip.width)}px"><img style="width:100%;display:block" src="data:image/png;base64,${data}">${name}</figure>`);
     }
   }
   // The sheet, four across.
