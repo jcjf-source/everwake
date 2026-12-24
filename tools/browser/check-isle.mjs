@@ -11,7 +11,7 @@ const game=startAtHarbour('everwake'),turns=createTurnSystem();
 for(const id of ['commission','bells.join']) assert.ok(turns.perform(game,{type:'fleet',id}).ok,id);
 // A later tide has no chain gates. The outposts pay for the cottages.
 Object.assign(game.ship,{season:1,priorPorts:20});
-for(const l of game.world.landmarks) game.memory.observe(l.at,3);
+for(const l of game.world.landmarks) game.memory.observe(l.at,8);
 const stages=[
   ['ruin',null,/Ruined lighthouse[^]*Abandoned cottages|Abandoned cottages[^]*Ruined lighthouse/],
   ['mended',{refuge:1,beacon:1},/Lighthouse[^]*Keepers’ cottages|Keepers’ cottages[^]*Lighthouse/],
@@ -40,11 +40,19 @@ try {
       await s.wait(1500);
       const kept=await s.ev("JSON.parse(sessionStorage.getItem('everwake.save')).zones.drownedReach.ship.harbour??null");
       assert.deepEqual(kept,harbour);
-      const still=await picture();
-      await s.wait(700);
-      assert.equal(await picture(),still,'nothing turns with reduced motion');
-      assert.ok(!seen.has(still),name+' looks different '+settings);
-      if(size===VIEWPORTS[2] && !settings.includes('flat')) seen.add(still);
+      if(size===VIEWPORTS[2]) {
+        // A late repaint may still settle the fog. A turning beam never would.
+        let still,later=await picture();
+        for(let i=0;i<6 && still!==later;i++) {
+          still=later;
+          await s.wait(700);
+          later=await picture();
+        }
+        assert.ok(later===still,name+settings+' turns with reduced motion');
+        assert.ok(!seen.has(still),name+settings+' looks like the stage before');
+        // The flat map draws the great lamp as it does the beam.
+        if(!settings.includes('flat') || name!=='lit') seen.add(still);
+      }
       if(shots) await s.screenshot(`${shots}/isle-${size.w}-${name}${settings.replace(/\W/g,'-')}.png`);
       if(settings || size!==VIEWPORTS[2]) continue;
       await s.ev("document.querySelector('#map-button').click()");

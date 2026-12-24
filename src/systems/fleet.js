@@ -115,10 +115,7 @@ export function fleetOrders(game) {
         if (home && s.finished && !s.convoy) list.push(choice('season','Next tide','Reset encounters · Keep your fleet'));
         const hunts=availableMarks(w,s).filter(m=>m.type==='hunt');
         for (const m of hunts) if (s.bounty!==m.id) list.push(choice('bounty.'+m.id,FOES[m.kind].name,portName(m.port)+' · '+(9+m.sea*4)+' silver'));
-      } else {
-        list.push(...partyOrders(s),...guideOrders(s));
-        if(works(s,'refuge')) list.push(...companyOrders(game).filter(o=>/^(mate|ashore)\./.test(o.id)));
-      }
+      } else list.push(...partyOrders(s),...guideOrders(s));
     }
     for (const t of siteOrders(game)) {
       if (!t.done && !t.needs && t.nearby) list.push(choice('site.'+t.index,t.name,t.hint));
@@ -127,6 +124,8 @@ export function fleetOrders(game) {
       }
     }
     list.push(...journeyOrders(game));
+    // With the cottages mended, officers can change over on any beach.
+    if (atDock && !secure(s) && works(s,'refuge')) list.push(...companyOrders(game).filter(o=>/^(mate|ashore)\./.test(o.id)));
     if (sworn(s)) list.push(choice('withdraw','Release oath','Forfeit the banner and bonus'));
   } else {
     const land=shipHere(w,s);
