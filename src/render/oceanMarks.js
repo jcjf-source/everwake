@@ -28,17 +28,20 @@ function spiral(c,xy,{at,spin},time,atlas) {
   const size=bed(c,xy,at);
   c.scale(1,spin);
   stain(c,2.9,[[0,'#030714'],[.18,'#0a0519f8'],[.37,'#39142ae9'],[.55,'#5d2530a8'],[.77,'#116f6948'],[1,'#14736b00']]);
-  // Each stream fans out as it leaves the throat. Vary the phase along
-  // its length to keep the froth moving faster near the centre.
+  // Each stream fans out as it leaves the throat. Those that start nearer the
+  // centre turn faster, but each turns as one piece: a speed that varied along
+  // a stream wound it tighter for as long as the page was open, until it was a
+  // tangle of straight chords that was also slow to draw.
   const strips=atlas?12:56;
   for(let i=0;i<strips;i++) {
     const r0=.28+((i*17)%43)/23;
     const length=atlas?9:22;
     const span=atlas?1.34:.27+.62*(.5+.5*cos(i*19));
+    const turn=i*2.39996+time*(.19+.16/r0);
     c.beginPath();
     for(let j=0;j<=length;j++) {
       const r=r0+j*span/length;
-      const angle=2.46*Math.log(r)+i*2.39996+time*(.19+.16/r);
+      const angle=2.46*Math.log(r)+turn;
       const dist=r+.026*sin(angle*5+i)+.017*sin(12*angle);
       c.lineTo(cos(angle)*dist,sin(angle)*dist);
     }
