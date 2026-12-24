@@ -346,7 +346,7 @@ export function createHud(el, handlers) {
       const make = (b, i, extra = '', { small = false } = {}) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `hud-button ${small ? 'hud-button--small' : 'hud-button--action'} hud-button--${b.kind}${extra}`;
+        btn.className = `hud-button ${small ? 'hud-button--small' : 'hud-button--action'} hud-button--${b.kind}${b.lead ? ' hud-button--lead' : ''}${extra}`;
         if (b.resource) btn.dataset.resource = b.resource;
         if (b.poi) btn.dataset.poi = b.poi;
         btn.dataset.index = String(i);

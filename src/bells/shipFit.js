@@ -54,7 +54,7 @@ export const PART_RULES={
 const oldRules={
   ram:'Hits within 142 m deal 7 more damage.',lens:'Stern hits deal 4 extra damage.',
   spring:'The first turn card each round gives 1 guard.',graft:'A stern hit restores 4 hull and sheds 8 Wake.',
-  mist:'Cancel an incoming striped salvo that would get through guard.',
+  mist:'Cancel an incoming salvo that would get through guard.',
   ink:'Cancel an unguarded salvo or bow shot.',
   wheel:'The first turn card each round adds 2 to the next hit.',
   surf:'The first turn card each round grants 3 guard.',

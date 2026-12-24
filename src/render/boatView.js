@@ -2,7 +2,7 @@
  * each contact is picked at the same projected point where it is drawn. */
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { cleared, unlocked } from '../world/seaChart.js';
-import { patrolRange, beacons } from '../world/seaWeather.js';
+import { patrolRange, hunterRange, beacons } from '../world/seaWeather.js';
 import { lightAtSea } from './beaconArt.js';
 import { createNoise2D, fbm } from '../world/noise.js';
 import { BASE_HEX_SIZE } from './camera.js';
@@ -164,11 +164,11 @@ export function createBoatView() {
       const path=route?.path ?? [];
       // Outline a nearby patrol's current reach while inspecting or
       // plotting. The red stop on the route also accounts for future Wake.
-      const reach=patrolRange(s,s.wake);
-      if (reach) for(const m of marks) {
+      for(const m of marks) {
         if (m.type!=='hunt' || !m.visible || (!path.length && !same(m.at,ui.hovered))) continue;
-        if(m.roaming && s.quiet && s.wake<70) continue;
-        const radius=Math.sqrt(3)*((m.roaming?Math.min(reach,2):reach)+.36);
+        const reach=m.roaming?hunterRange(s,s.wake):patrolRange(s,s.wake,m.sea);
+        if(m.roaming?s.quiet && s.wake<70:!reach) continue;
+        const radius=Math.sqrt(3)*(reach+.36);
         ctx.beginPath();
         for (let i=0;i<=40;i++) {
           const angle=tau*i/40;

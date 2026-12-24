@@ -35,7 +35,7 @@ import { destination, FIGUREHEADS } from '../data/convoys.js';
 import { pilots, escorts, prows, convoyLead } from './pilots.js';
 import { seaLog, timeLog } from './seaLog.js';
 import { locker } from './locker.js';
-import { plan, plotIntercept, shelterName } from './sailing.js';
+import { chaseOrder, plan, plotIntercept, shelterName } from './sailing.js';
 import { courseLabel, seaWatch } from './seaOutlook.js';
 import { inSight } from '../world/seaLife.js';
 import { deepSailing } from '../world/seaLanes.js';
@@ -178,9 +178,10 @@ export function fleetPanel(dialog,options,show) {
   function watch() {
     if(!deepSailing(s)) return '';
     const {chase,wash}=seaWatch(w,s);
+    const offer=chase && !chase.near && chaseOrder(game,chase);
     return `${wash?'<p class="alert">'+wash+'</p>':''}
-      ${chase && !chase.near?`<button data-intercept="${chase.target.id}">Intercept ${chase.name} · ${chase.bearing}
-        <small>${chase.payout?'Save '+chase.target.cutter.name+' · '+chase.payout:'Hunting beyond the patrols'}</small></button>`:''}
+      ${offer?`<button data-intercept="${chase.target.id}">Intercept ${chase.name} · ${chase.bearing}
+        <small>${offer.late?'Flare will be out':chase.payout?'Save '+chase.target.cutter.name+' · '+chase.payout:'Hunting beyond the patrols'}</small></button>`:''}
       <details class="legend"><summary>Reading the water</summary>${readingWater()}</details>`;
   }
   function sea(menu) {

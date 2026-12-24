@@ -1,6 +1,6 @@
 import { hexDistance } from './hex.js';
 import { deepSailing } from './seaLanes.js';
-import { sheltered } from './seaWeather.js';
+import { hunterRange, sheltered } from './seaWeather.js';
 
 const hunters=['reef','kraken','siren','eel','hydra','siren'];
 const cutters=['Little Tern','Kiln Finch','Snow Petrel','Cinder Kite','Reed Warbler','Night Heron'];
@@ -55,7 +55,7 @@ export function seaMark(w,s,id) {
 export function roamingContact(w,s,tracks,at,mile,wake) {
   if(!tracks.length || sheltered(w,s,at)) return;
   if(s.quiet && wake<70) return;
-  const reach=s.quiet?0:wake>=70?2:1;
+  const reach=hunterRange(s,wake);
   for(const t of tracks) {
     const h=t.path[mod(indexOf(t,mile),t.path.length)];
     if(hexDistance(at,h)<=reach) return roamer(t,s,mile);
