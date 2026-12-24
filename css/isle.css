@@ -190,4 +190,5 @@ nav:not(:has(.isle-place:nth-child(5))) .isle-place > span { margin: 0; }
 /* Until something is mended, the first page says that it can be. */
 #voyage[data-page="deck"] .isle-news { margin: 0 0 10px; border-color: var(--reach-beacon-300); }
 .isle-news strong { color: var(--reach-beacon-300); }
+@media (max-height: 500px) { #voyage[data-page="deck"] .isle-news { margin-bottom: 2px; } }
 #voyage .isle-book ~ .isle-line { margin-top: 10px; }
