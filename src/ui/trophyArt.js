@@ -9,6 +9,7 @@
  * shared glow.
  */
 import { f, poly, line, circle, at, GOLD, WOOD, FIRE, LEAF, spark, flame, leaf } from './cardArt.js';
+import { trophyDef } from '../data/trophies.js';
 
 const BONE = ['#f2ead2', '#cfc4a4', '#a2977a'];
 const FUR = ['#c3c7c9', '#8d9397', '#5d6267'];
@@ -104,4 +105,4 @@ export function trophyImage(id) {
 export const TROPHY_ART_IDS = Object.freeze(Object.keys(ART));
 
 /** The picture of the trophy `id` leaves (a lord's enemy type): SVG markup for a 100 × 100 box; a plain gold star for one with none. */
-export const trophyIcon = (id) => (ART[id] ? ART[id]() : spark(50, 50, 22));
+export const trophyIcon = (id) => (ART[id] ?? trophyDef(id)?.picture)?.() ?? spark(50, 50, 22);

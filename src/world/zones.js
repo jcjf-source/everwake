@@ -9,9 +9,9 @@ const zones = new Map([
 
 // The shipped game stops at the overlook. Only the playtest and
 // the simulation tools supply the second map's generator.
-export function registerReach({ createReachWorld, originalHarbour, shipName }, preview = null, voyage = null, shore = null, storage = null, open = REACH_OPEN || !!preview) {
+export function registerReach({ createReachWorld, originalHarbour, shipName, settleOnLoad }, preview = null, voyage = null, shore = null, storage = null, open = REACH_OPEN || !!preview) {
   zones.set(DROWNED_REACH.id, Object.freeze({
-    ...DROWNED_REACH, generate: createReachWorld, originalHarbour, shipName, preview, voyage, shore, storage, open,
+    ...DROWNED_REACH, generate: createReachWorld, originalHarbour, shipName, settleOnLoad, preview, voyage, shore, storage, open,
   }));
 }
 

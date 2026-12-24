@@ -75,6 +75,7 @@ import { isPassOpen, relicsProblem, knownRelicsProblem, relicSlotsOf } from './r
 import { researchProblem } from './research.js';
 import { wandererProblem } from './wanderer.js';
 import { BACKGROUND_BY_ID } from '../data/wanderer.js';
+import { heldTrophies } from '../data/trophies.js';
 import { QUEST_IDS, restoreQuestProgress } from './quests.js';
 import { CARRY_FROM, carryGame, splitLegacyProgress } from './saveCarry.js';
 import { fitToMoats } from './saveMoats.js';
@@ -443,7 +444,7 @@ function restoreFitted(data, opts, landOpts) {
     relics: data.player.relics,
     deck: data.player.deck,
     background: data.player.background,
-    trophies: progress.trophies,
+    trophies: heldTrophies(progress),
     inventory: createInventory({
       items: { ...inv.items },
       equipped: Object.fromEntries(Object.entries(inv.equipped).filter(([, id]) => id !== null)),
@@ -514,6 +515,9 @@ function restoreFitted(data, opts, landOpts) {
   }
   game.memory.showSight(player.position, restoredZone.sight);
   restoreQuestProgress(game);
+  // What a voyage is owed from before it was paid for (nothing in a build without the Reach).
+  const owed = opts.mend ? reachAccess()?.settleOnLoad?.(game) : null;
+  if (owed) mended.push(owed);
   return { ok: true, game, savedAt: typeof data.savedAt === 'string' ? data.savedAt : null, ...(mended.length ? { mended } : {}) };
 }
 

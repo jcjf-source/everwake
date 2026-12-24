@@ -21,8 +21,9 @@
  * Simulation only (no DOM).
  */
 import { COUNTRIES, COUNTRY_IDS, countryDef, countryOfLord } from '../data/countries.js';
-import { TROPHIES, LORD_INSIGHT, CALM, trophyEffects } from '../data/trophies.js';
+import { TROPHIES, LORD_INSIGHT, CALM, heldTrophies, trophyEffects } from '../data/trophies.js';
 import { sealedCountries } from './keepers.js';
+export { heldTrophies };
 
 /** The countries ever set foot in (a game without progress, as in some tests, has none). */
 export const countriesKnown = (game) => game?.zoneProgress?.countries ?? [];
@@ -66,7 +67,7 @@ export function claimTrophy(game, type, at) {
   const country = countryOfLord(type);
   if (!country || trophiesOf(game).includes(type)) return null;
   (game.progress.trophies ??= []).push(type);
-  game.player.trophies = [...game.progress.trophies];
+  game.player.trophies = heldTrophies(game.progress);
   const more = trophyEffects([type]).maxHealth ?? 0;
   game.player.maxHealth += more;
   game.player.health += more;
