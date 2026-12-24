@@ -105,6 +105,7 @@ try {
   await order('mate.bryn');
   await tab('hone');
   await shot('drill');
+  await tab('log');
   await tab('legends');
   await shot('legends');
   await tab('deck');
@@ -119,11 +120,12 @@ try {
   await s.tap(...point,false);
   await wait("!!document.querySelector('#voyage [data-sail]')");
   assert.equal((await data()).ship.miles,0);
-  await tab('log');
+  await tab('leads');
   await tab('progress');
   await shot('progress');
   await click('.fleet-pages [data-lead]');
   await wait("!!document.querySelector('#voyage [data-sail]')");
+  await tab('leads');
   await tab('ports');
   await shot('ports');
   await click('[data-dest=gulls]');
@@ -208,6 +210,7 @@ try {
   const timed=(await data()).ship.playtime;
   assert.ok(timed.land>0 && timed.naval>0 && timed.sailing>=saved.playtime.sailing);
   await click('[data-helm=log]');
+  await click('#voyage nav [data-tab=record]');
   await click('.voyage-time summary');
   await shot('time');
   assert.match(await s.ev("document.querySelector('.voyage-time').innerText"),/Land combat/);

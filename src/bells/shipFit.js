@@ -2,7 +2,7 @@ import { pendingHand } from '../data/seaSignals.js';
 import { chargeLimit, PARTS } from '../data/shipyard.js';
 import { colours } from '../data/banners.js';
 import { prowRank } from '../data/convoys.js';
-import { watchOf } from '../data/stations.js';
+import { techniques } from '../data/stations.js';
 import { fittedDeck } from './armoury.js';
 import { roleFor } from './roles.js';
 import { CLOUD } from './support.js';
@@ -85,7 +85,7 @@ export const TECHNIQUES={
 export function shipFit(s,build=fittedDeck(s)) {
   const gear=Object.fromEntries(s.slots.map(id=>[id,chargeLimit(s,id)||true]));
   const mods=Object.fromEntries(build.mods.map(id=>[id,true]));
-  const skills=Object.fromEntries(watchOf(s).filter(Boolean).map(id=>[id,true]));
+  const skills=Object.fromEntries(techniques(s).map(id=>[id,true]));
   const ranks=s.ranks,mate=s.mate??'bryn';
   const hand=Number(!!pendingHand(s));
   const role=roleFor(s.hullId,build.role);

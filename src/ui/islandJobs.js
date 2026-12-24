@@ -130,5 +130,5 @@ export function islandLog(game) {
   });
   return `<h3>Island stories</h3><p>${questCount(s)}/6 promises kept · ${count}/12 hidden caches</p>
     <p>Explore the ruins and the dungeon in either order. Your choice lasts until the next tide.</p>
-    ${entries.join('')}<button data-tab="log">Back to log</button>`;
+    ${entries.join('')}`;
 }

@@ -70,6 +70,7 @@ try {
   assert.equal((await ship()).party,'hooks');
   await s.setViewport({...VIEWPORTS[2],w:320,h:640,dpr:1});
   await enter(null,true);
+  await tap('[data-tab=crew]',true);
   await tap('[data-tab=launch]',true);
   await wait("!!document.querySelector('.launch-book')");
   assert.equal((await ship()).shore,'harbour');

@@ -17,9 +17,10 @@ import { readingWater } from './seaGuide.js';
 import { lookoutButton } from './lookout.js';
 import { signalButton } from './signals.js';
 import { harbourAtSea } from './harbour.js';
-import { buttons, text } from './fleetParts.js';
+import { buttons, prizeRow, text } from './fleetParts.js';
 
-export function islands({world:w,ship:s}) {
+export function islands(game) {
+  const {world:w,ship:s}=game,dock=s.shore && moored(game);
   const picks = [port(w,'harbour'),...REGIONS.flat().map(id=>port(w,id))];
   return SEAS.map((sea,i)=>{
     const places=picks.filter(p=>regionOf(p.id)===i);
@@ -31,7 +32,7 @@ export function islands({world:w,ship:s}) {
         const label=cleared(s,p.id) ? 'Safe anchorage' : !open ? 'Sealed' : need ? 'Needs '+inWords(docksNeeded(i))+' docks'
           : s.taken.includes(p.id) ? 'Open beach' : FOES[guard.kind].name;
         const ally=stranded(s,p.id);
-        return `<button data-dest="${p.id}" ${!open || need ? 'disabled':''}><strong>${flagship(p.id)?'◆ ':''}${p.name}</strong>
+        return `<button ${s.shore?'data-lead="'+p.id+'.3"':'data-dest="'+p.id+'"'} ${!open || need || s.shore && !dock && s.shore!==p.id ? 'disabled':''}><strong>${flagship(p.id)?'◆ ':''}${p.name}</strong>
           <small>${label} · ${hexDistance(s.at,p.landing.water)} nm away</small>
           ${w.chart.inland[p.id]?'<small>'+w.chart.inland[p.id].name+'</small>':''}
           ${ally && open ? '<small>Unlit lantern'+(s.visits.includes(p.id)?' · '+ally.name:'')+'</small>' : ''}</button>`;
@@ -88,18 +89,18 @@ export function seaPage({game,way,sighting,prompt},menu) {
   const arrival=crossing?.arrival;
   const study=crossing?.lookout || contact.some(o=>o.id.startsWith('mark.'));
   return `<h3>${here?.name ?? 'At sea'}</h3>
-    ${convoyLead(s,menu,buttons)}
+    ${prizeRow(s)}${convoyLead(s,menu,buttons)}
     <div class="fleet-grid">${buttons(contact)}${steer}
-      ${!steer && !contact.length ? '<button data-tab="ports">Choose destination</button>':''}
+      ${!steer && !contact.length ? '<button data-tab="leads">Choose destination</button>':''}
       <button data-tab="view">Look to sea</button>
       ${buttons(menu.filter(o=>o.id==='kit'||o.id==='rig'))}${harbourAtSea(w,s)}</div>
     ${signalButton(game)}
     ${watch(game)}
     ${study?lookoutButton(s,sighting()):''}
     ${seaBrief(arrival?.sea??waterAt(w,s),arrival,s)}
-    ${lightList(game)}
     <p>${prompt || (steer ? 'Gold shows your course to the first stop. Dark patches are squalls.' : 'Choose an island or tap the water for a longer passage. Drag to pan.')}</p>
     ${s.bounty ? '<button data-mark="'+s.bounty+'">Track bounty</button>' : ''}
     ${s.flotsam && !contact.some(o=>o.id==='recover')?'<button data-wreck>Plot for your wreck · '+s.flotsam.cargo+' cargo</button>':''}
-    ${!s.kills ? '<button data-dest="gulls">Plot for Gull Rock</button>' : ''}`;
+    ${!s.kills ? '<button data-dest="gulls">Plot for Gull Rock</button>' : ''}
+    <div class="fleet-grid">${buttons(menu.filter(o=>o.id==='tow'))}</div>`;
 }

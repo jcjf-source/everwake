@@ -38,8 +38,9 @@ function purchase(s,id) {
   if(!order) return '';
   if(order.locked) return '<em>Rare · Break the first chain</em>';
   const {step,price}=order;
-  const verb=step?'Improve to '+QUALITY[step]:'Buy';
-  return `<button data-buy="${id}" data-price="${price}" ${price>s.bank?'disabled':''}>${verb} · ${price}</button>`;
+  const gear=!step && MOUNTS.some(m=>m.id===id);
+  const verb=step?'Improve to '+QUALITY[step]:gear?'Buy &amp; fit':'Buy';
+  return `<button data-buy="${id}" ${gear?'data-fit':''} data-price="${price}" ${price>s.bank?'disabled':''}>${verb} · ${price}</button>`;
 }
 
 function improvement(card,next) {
@@ -85,7 +86,7 @@ export function shop(s,draft,kit) {
   const aboard=list=>sea?list.filter(m=>modOwned(s,m)):list;
   const [bought,lost,relics]=[MODS.filter(m=>m.price),LOST_GEAR,MODS.filter(m=>!m.price && !m.wreck)].map(aboard);
   const gear=sea?MOUNTS.filter(m=>grade(s,m.id)>=0):MOUNTS;
-  return `<div class="supplyHead"><strong>${s.bank} silver</strong><span>${sea?'Nothing is sold at sea. Fit what you own, then save your deck.':'Purchases are immediate. Save your deck to equip gear.'}</span>
+  return `<div class="supplyHead"><strong>${s.bank} silver</strong><span>${sea?'Nothing is sold at sea. Fit what you own, then save your deck.':'Bought at once. Save your deck to sail with it.'}</span>
     <button data-scroll="upgrades">Treasures · ${used}/${slots} ↓</button></div>
     <h4>Weapons &amp; deck gear <span>One of each · Each supplies two cards</span></h4>
     <div class="supplies">${gear.map(m=>quality(m,grade(s,m.id))).join('')}</div>

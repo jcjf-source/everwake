@@ -69,7 +69,7 @@ test('a different beach, reversed sentries and a tow still point back to the rea
   const mark=g.world.chart.marks.find(m=>m.type==='hunt' && !m.sea);
   act(g,'bounty.'+mark.id);
   assert.deepEqual(bearing(g),mark.at);
-  assert.equal(departure(g),'');
+  assert.match(departure(g),new RegExp('data-landfall="'+mark.id+'"'),'the lit order goes where the card points');
 });
 
 test('four alternate docks lead to the Crown even with Gull Rock untouched',()=>{

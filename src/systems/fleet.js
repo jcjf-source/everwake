@@ -16,6 +16,7 @@ import { ENEMY_TYPES } from '../data/enemies.js';
 import { DIRECTIONS, hexEquals, hexDistance } from '../world/hex.js';
 import { waterAt } from '../world/seaRegions.js';
 import { availableMarks, cleared, near, mooring, port, seaPath, nextLeg, unlocked, shoreLineup, shoreGuard, seaFoes } from '../world/seaChart.js';
+import { refundTraining } from './stations.js';
 import { commission, yardOrders, refit, berthOrder as choice } from './shipyard.js';
 import { engageFleet, FOES, issue, orders, maxHull } from './naval.js';
 import { callSign, engagement, readiness } from './seaReadiness.js';
@@ -522,7 +523,9 @@ export function fleetApply(game,a) {
   if (s.battle) resolveSea(game,a);
   else if (id==='bells.join') {
     s.bells=makeBook();
-    s.note='Four Bells enabled. Build your deck before casting off.';
+    const back=refundTraining(s);
+    s.note='Four Bells enabled. Build your deck before casting off.'+
+      (back?' +'+back+' silver: station training is free now.':'');
     recoverGear(s);
   }
   else if (id==='bells.outfit') {

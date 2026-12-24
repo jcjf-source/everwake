@@ -96,8 +96,10 @@ try {
   await s.setViewport({...VIEWPORTS[2],dpr:1});
   await reopen();
   await tap('[data-helm=log]',true);
-  await wait("!!document.querySelector('[data-tab=dawn]')");
+  await wait("!!document.querySelector('#voyage[open] nav [data-tab=record]')");
   await s.settleDialog('#voyage');
+  await tap('#voyage nav [data-tab=record]',true);
+  await wait("!!document.querySelector('[data-tab=dawn]')");
   await s.ev(`(()=>{
     const get=HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext=function(kind,...args) {

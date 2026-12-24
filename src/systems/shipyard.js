@@ -106,7 +106,7 @@ export function yardOrders(s) {
     const rank=bannerRank(s,i);
     order('banner.'+i,b.name,s.banner===i?'Flying':rank?'Hoist':'Complete a local oath',!rank||s.banner===i);
   });
-  return menu.concat(stationOrders(s));
+  return s.bells?menu:menu.concat(stationOrders(s));
 }
 
 // Called only for a checked order at a secure dock.

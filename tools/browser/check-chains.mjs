@@ -101,6 +101,7 @@ try {
     await shot(chain+'-open');
     await tap('.reach-dawn [data-tab=log]',phone);
     await wait("!document.querySelector('.reach-dawn')");
+    await tap('#voyage nav [data-tab=record]',phone);
     await tap('[data-tab=sever]',phone);
     await wait("!!document.querySelector('.reach-dawn canvas')");
     await tap('.reach-dawn [data-tab=deck]',phone);
@@ -120,6 +121,7 @@ try {
   await wait("!!document.querySelector('#voyage[open] nav [data-tab=log]')");
   await s.settleDialog('#voyage');
   await tap('#voyage nav [data-tab=log]');
+  await tap('#voyage nav [data-tab=record]');
   await tap('[data-tab=sever]');
   await wait("!!document.querySelector('.reach-dawn [data-close]')");
   await tap('.reach-dawn [data-close]');

@@ -7,12 +7,13 @@ import { mooring } from '../src/world/seaChart.js';
 import { refit } from '../src/systems/shipyard.js';
 import { fleetOrders } from '../src/systems/fleet.js';
 import { stationOrders, stationsFit } from '../src/systems/stations.js';
-import { watchOf, stationPower } from '../src/data/stations.js';
+import { STATION_SKILLS, techniques, watchOf, stationPower } from '../src/data/stations.js';
 import { orders, engageFleet, maxHull, maxNoise, minNoise, helmPreview, issue, incoming, lanes, cardsUsed } from '../src/systems/naval.js';
 import { intentOf } from '../src/systems/navalIntents.js';
 import { SYSTEMS } from '../src/data/shipyard.js';
 import { stationBrief } from '../src/ui/stations.js';
 import { deck } from '../src/ui/navalDeck.js';
+import { shipFit } from '../src/bells/shipFit.js';
 
 const turns=createTurnSystem();
 const step=(game,id,to)=>turns.perform(game,{type:'fleet',id,to}).ok;
@@ -70,6 +71,27 @@ test('training is bought at a secure dock, assigned per hull and retained on sav
   assert.deepEqual(copy.game.ship.stations,s.stations);
   assert.deepEqual(copy.game.ship.battle,s.battle);
   assert.equal(step(copy.game,'station.wheel'),false);
+});
+
+test('a card campaign learns each technique with its system rank, and keeps them all',()=>{
+  const g=startAtHarbour('everwake');
+  assert.ok(step(g,'commission'));
+  const s=g.ship;
+  s.bank=900;
+  for(const id of ['raise.silks','raise.point','raise.point']) assert.ok(step(g,id),id);
+  for(const id of ['train.wheel','train.lines']) assert.ok(step(g,id),id);
+  const bank=s.bank;
+  assert.ok(step(g,'bells.join'));
+  assert.equal(s.stations,undefined);
+  assert.equal(s.bank,bank+STATION_SKILLS.wheel.price+STATION_SKILLS.lines.price,'the training is paid back');
+  assert.match(s.note,/\+90 silver/);
+  assert.deepEqual(techniques(s),['wheel','lines']);
+  assert.deepEqual(Object.keys(shipFit(s).skills),['wheel','lines']);
+  assert.ok(!fleetOrders(g).some(o=>o.id.startsWith('train.')));
+  assert.equal(step(g,'train.wheel'),false);
+  s.chains=5;
+  for(const k of Object.values(STATION_SKILLS)) s.ranks[k.system]=4;
+  assert.deepEqual(techniques(s),Object.keys(STATION_SKILLS),'two at each station work side by side');
 });
 
 test('every reachable lane can be sighted and previewed without side effects',()=>{

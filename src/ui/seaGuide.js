@@ -110,12 +110,12 @@ function crewPages(page,s) {
     part('Guardians','When you break a phase, both sides stop firing until the next turn. Use spare bells to repair or bank bonuses for next turn. Each phase adds 2 attack. The Leviathan has four phases.')+
     part('Deep water','After turn twelve, the current takes one hull, then two, then three and so on. Bring a stronger weapon if you cannot finish the fight.'));
   page('yard','Shipyard','Build your deck',
-    part('Your ship','The Skiff and Cutter are free. Break two chains for the Whaler and Storm Brig, four for the three flagships. Switch at a secure dock. Each hull remembers its deck, fittings and assigned techniques.')+
+    part('Your ship','The Skiff and Cutter are free. Break two chains for the Whaler and Storm Brig, four for the three flagships. Switch at a secure dock. Each hull remembers its deck and fittings.')+
     part('Captain’s deck','Your hull, weapon and deck gear each supply two cards. Pick six orders, up to two copies each. Choose whether ship cards or your orders lead the hand. You may add one signature and one single-use legendary card.')+
     part('Tune a hull card','Win a dock on any island. In Ship & gear, tune either of your hull cards for free. Save the deck. With Ship first, your tuned card opens each fight alongside any prize or signature. The second hull card follows your gear when there’s room. Each hull remembers its choice.')+
     part('Armoury','Spend banked silver on weapons, deck gear, better grades and treasures. A purchase belongs to the fleet immediately. Save deck to keep the equipment on this ship. Rare gear opens after the first chain.')+
     part('Victory','Choose one local card, salvage or silver. Bring aboard also puts a bonus copy in the next hand. Learn only leaves your current deck alone. Win one and three fights on the same hull to learn more signatures. Each guardian also drops a relic.')+
-    part('Fittings and training','Dock fittings trigger automatically, separate from the pairs in your deck. Charges refill every fight. Train one technique per station. Systems improve every ship. A hull refit adds 7 hull and a fitting slot. Every two fitting slots make one treasure place, up to four.')+
+    part('Fittings and training','Dock fittings trigger automatically, separate from the pairs in your deck. Charges refill every fight. Systems improve every ship, and some ranks teach the crew a technique for free. A hull refit adds 7 hull and a fitting slot. Every two fitting slots make one treasure place, up to four.')+
     part('After a loss','Check Log for the last watch and a route back to your cargo. A wreck can hold half the lost cargo.'));
 }
 

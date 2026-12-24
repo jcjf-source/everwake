@@ -84,6 +84,7 @@ export function rolesPanel(ship,draft,original,pinned,trials) {
       <span class="role-copy">
         <strong>${r.name}</strong>
         <span>${orderStyle(r)}</span>
+        <span class="role-rules">${r.card.name} · ${kit[r.card.id].text}</span>
         <b>${post.name} · −1 crew</b>
         <span>${orderWork(preview.post)}</span>
         <em>${active?'Selected':ready && sold?'Try':'Locked'} · ${priceText}</em>

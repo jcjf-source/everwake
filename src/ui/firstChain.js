@@ -5,7 +5,7 @@ import { hexDistance, hexEquals } from '../world/hex.js';
 import { coastPorts, coastRoutes, nextSite, onCoast, sentriesToGo } from '../systems/firstChain.js';
 import { atYard, progressIn } from '../systems/fleet.js';
 import { refitProgress } from '../systems/shipyard.js';
-import { bearing } from './sailing.js';
+import { bearing, nameAt } from './sailing.js';
 import { FOES } from '../systems/naval.js';
 
 export function lamps(count,need) {
@@ -28,9 +28,19 @@ export function nextPort(game) {
   const at=bearing(game),island=at && w.islands.find(p=>hexEquals(p.landing.water,at));
   return island && island.id!==s.shore?{id:island.id,name:island.name,at,distance:hexDistance(s.at,at)}:null;
 }
+/** Where the task card sends a captain, in any sea, as something to sail to:
+ * an island by its id, or a mark on the chart. */
+export function goal(game) {
+  const {world:w,ship:s}=game;
+  if(s.finished && !s.bounty && !s.convoy) return null;
+  const at=bearing(game);
+  if(!at || hexEquals(at,s.at)) return null;
+  const place=w.islands.find(p=>hexEquals(p.landing.water,at)) ?? w.chart.marks.find(m=>hexEquals(m.at,at));
+  return place && {id:place.id,name:nameAt(w,s,at),at,distance:hexDistance(s.at,at)};
+}
 /** `lit` unless something at the dock comes first: one beacon to a page. */
 export function departure(game,lit=true) {
-  const first=nextPort(game);
+  const first=game.ship.bells && goal(game);
   return first?`<button ${lit?'class="coast-course" ':''}data-landfall="${first.id}"><strong>Cast off &amp; plot</strong>
     <small>${first.name} · ~${first.distance} nm</small></button>`:'';
 }

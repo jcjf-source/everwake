@@ -17,6 +17,8 @@ import * as coast from '../src/world/campaign.js';
 import { createWorld } from '../src/world/world.js';
 import { mooring, port } from '../src/world/seaChart.js';
 import { resume } from '../src/bells/encounter.js';
+import { shipFit } from '../src/bells/shipFit.js';
+import { STATION_SKILLS } from '../src/data/stations.js';
 import { example } from '../src/bells/example.js';
 import { describeRelicRefused, relicRefusalNote } from '../src/ui/relicText.js';
 import { describeSetAsideRefused } from '../src/ui/pouchText.js';
@@ -170,6 +172,23 @@ test('a ship over today’s limits is brought within them, and paid for what goe
     assert.ok(strict(save(r.game)).ok,name+' saves again');
   }
   assert.equal(mended(save(g)).mended,undefined,'a ship that fits is left alone');
+});
+
+test('station training bought for a card campaign is paid back once, and its techniques stay',()=>{
+  const g=fresh(),s=g.ship;
+  s.ranks.silks=1;
+  s.ranks.felt=1;
+  const data=save(g),old=data.zones?.drownedReach?.ship ?? data.zone?.ship ?? data.ship;
+  assert.ok(old,'the ship in the save');
+  old.stations={known:['wheel'],berths:s.berths.map((_,i)=>i===s.hullId?['wheel',null,null]:null)};
+  assert.equal(strict(data).ok,false);
+  const r=mended(data);
+  assert.ok(r.ok,r.error);
+  assert.equal(r.game.ship.stations,undefined);
+  assert.equal(r.game.ship.bank,s.bank+STATION_SKILLS.wheel.price);
+  assert.ok(shipFit(r.game.ship).skills.wheel);
+  const again=mended(save(r.game));
+  assert.equal(again.game.ship.bank,r.game.ship.bank);
 });
 
 test('a lookout who no longer sees as far does not cost the voyage',()=>{

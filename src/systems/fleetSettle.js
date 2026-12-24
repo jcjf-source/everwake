@@ -103,7 +103,14 @@ function settle(saved,w,pos) {
   s.berths?.forEach((slots,i)=>{if(slots) s.berths[i]=fit(slots,i);});
   if(moved) notes.push(count(moved,'fitting')+' moved to the locker.');
 
-  if(s.stations) {
+  // Card campaigns no longer sell techniques: each comes with its system rank.
+  if(s.bells && s.stations) {
+    if(!Array.isArray(s.stations.known)) return null;
+    const known=[...new Set(s.stations.known)];
+    delete s.stations;
+    pay(sum(known.map(id=>Object.hasOwn(STATION_SKILLS,id)?STATION_SKILLS[id].price:UNKNOWN)),
+      'station training. Techniques now come free with ship systems');
+  } else if(s.stations) {
     const lost=s.stations.known.filter(id=>!Object.hasOwn(STATION_SKILLS,id) || !readyToTrain(s,id));
     if(lost.length) {
       s.stations.known=s.stations.known.filter(id=>!lost.includes(id));

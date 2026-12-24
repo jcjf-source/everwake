@@ -29,6 +29,7 @@ async function open() {
   assert.ok(await s.click('.hud-button--sail'));
   assert.ok(await wait("!!document.querySelector('#voyage[open].fleet [data-order]')"));
   assert.ok(await s.click('#voyage [data-tab=log]'));
+  assert.ok(await s.click('#voyage [data-tab=record]'));
   assert.ok(await s.click('#voyage [data-trial]'));
   assert.ok(await wait("!!document.querySelector('#voyage[open]:not(.fleet) [data-order]')"));
 }
@@ -101,6 +102,7 @@ try {
   assert.ok(await s.click('.hud-button--sail'));
   assert.ok(await wait("!!document.querySelector('#voyage[open].fleet [data-order]')"));
   assert.ok(await s.click('#voyage [data-tab=log]'));
+  assert.ok(await s.click('#voyage [data-tab=record]'));
   assert.ok(await s.click('#voyage [data-trial]'));
   assert.ok(await wait("!!document.querySelector('#voyage[open]:not(.fleet) [data-order]')"));
   await tap('again');

@@ -13,20 +13,22 @@ export function convoyLead(s,menu,buttons) {
     ${defend.length?buttons(defend):'<button data-dest="'+destination(c)+'">Plot for '+inText(portName(destination(c)))+'</button>'}</div>`;
 }
 
+/** Banner and figurehead share a page in the tabs. */
+export const colours=(tab,on)=>`<div class="fleet-grid page-pair">${[['banners','Banners'],['prows','Figureheads']].map(([id,name])=>id===on?'<button disabled aria-current="page">'+name+'</button>':tab(id,name)).join('')}</div>`;
+
 export function pilots(s,menu,buttons,tab) {
   const matches=type=>menu.filter(o=>o.id.startsWith(type+'.'));
-  return `<h3>Pilots</h3><div class="fleet-grid">${tab('escorts','Convoy routes')}${tab('prows','Figureheads')}</div>
+  return `<h3>Pilot passage</h3>
     <p>The pilots are wanderers whose lanterns went out on the stair. They sleep in their boat at Lantern Isle and row out when you call.</p>
     <p>Each fallen guardian opens three convoys. Deliver the tender for a stronger figurehead and a beacon at the final mooring.
     Within ${beaconRange(s)} nm, the light keeps squalls and pursuit away and lowers Wake by ${BEACON_HUSH} per mile.</p>
-    <div class="sea-title">Pilot passage</div>
-    <p>${s.convoy?'Finish the escort or release the convoy in the Log to use pilot passage.':
+    <p>${s.convoy?'Finish the escort or release the convoy under Convoys to use pilot passage.':
       'Unload before taking a free passage between secure anchorages.'}</p>
     <div class="fleet-grid">${buttons(matches('passage')) || (s.convoy?'':'<p>Secure another island first.</p>')}</div>`;
 }
 
 export function escorts(s,menu,buttons,tab) {
-  return `<h3>Convoy routes</h3>${tab('prows','View figureheads')}
+  return `<h3>Convoys</h3>${tab('prows','View figureheads')}
     <p>Joining takes you to the start port. Cast off and defend the tender near each landing.
     ${s.bells?'Leave one crew free or build 3 guard each turn to shield it.':'Cover its blue lane or spend one crew to signal it.'} Your crew can repair your ship at cleared anchorages between fights.
     If the tender falls, the route starts over.</p>
@@ -44,7 +46,7 @@ export function escorts(s,menu,buttons,tab) {
 }
 
 export function prows(s,menu,buttons,tab) {
-  return `<h3>Figureheads</h3>${tab('escorts','View convoys')}
+  return `<h3>Figureheads</h3>${colours(tab,'prows')}
     <p>Mount one carving at a time. It travels with you between hulls and leaves every fitting slot free.</p>
     ${FIGUREHEADS.map(([name],i)=>{
       const desc=n=>prowText(s,i,n);
