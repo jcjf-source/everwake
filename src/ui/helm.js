@@ -77,7 +77,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     water=sea;
     if(was!==null && was!==sea) {
       // Along a border the nearest port can change back and forth.
-      const again=s.miles-entered<12;
+      const again=Math.abs(s.miles-entered)<12;
       entered=s.miles;
       if(!again) {
         told=SEAS[sea].name;
@@ -87,7 +87,9 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
       }
     }
     const next=headline(g,route,done);
-    if(next.key===told || !next.urgent && s.miles<quietUntil) return;
+    // (Another save can be opened with fewer miles on it.)
+    const held=quietUntil-s.miles;
+    if(next.key===told || !next.urgent && held>0 && held<=NOTICE) return;
     told=next.key;
     say(next.text);
   }
@@ -155,7 +157,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     if (!at || hexEquals(at,s.at)) return null;
     const label=travel.active?target:ui.preview?.name ?? nameAt(g.world,s,at);
     const detail=travel.active ? travel.remaining.length+' nm left'
-      : ui.preview ? courseLabel(ui.preview)+' · '+(ui.preview.fight?ui.preview.stopIn:ui.preview.path.length)+' nm'
+      : ui.preview ? (ui.preview.fight && !ui.preview.water.hazards.length?'Fight in '+ui.preview.stopIn:courseLabel(ui.preview)+' · '+ui.preview.path.length)+' nm'
       : 'Plot course · ~'+hexDistance(s.at,at)+' nm';
     dial.title=travel.active?'Centre on ship':(ui.preview?(ui.preview.fight?'Sail':courseLabel(ui.preview))+' to ':'Plot course to ')+label;
     dismiss.title=travel.active?'Stop sailing':ui.preview?'Clear course':'Hide suggestions until next departure';
@@ -312,7 +314,9 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
       lastHail=hail?.id;
       const hit=ui.passage.water.hazards.find(h=>h.in===e.done);
       if(hit) {
+        // Leave the blow up long enough to read.
         told='';
+        quietUntil=s.miles+NOTICE;
         say(s.note);
         sound(BLOWS[hit.kind]);
         quake(app,'tremor',{motion});

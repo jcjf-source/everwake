@@ -30,8 +30,9 @@ function quietly(w,s,to,water,trapped) {
   const leg=nextLeg(w,ship,path,path.length-1);
   const last=leg.at(-1),{harm}=routeSummary(leg);
   if(last.foundered) return null;
-  if(water.hazards.length) return harm<water.harm?{harm,text:harm?'−'+harm+' hull':'no damage'}:null;
-  return trapped && !harm && !waylaid(to,path,last)?{harm,text:'no fight'}:null;
+  const loss=harm?'−'+harm+' hull':'';
+  if(water.hazards.length) return harm<water.harm?{harm,text:loss||'no damage'}:null;
+  return trapped && !waylaid(to,path,last)?{harm,text:['no fight',loss].filter(Boolean).join(' · ')}:null;
 }
 
 export function courseWater(w,s,to,path,forecast) {

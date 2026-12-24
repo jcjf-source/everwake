@@ -158,7 +158,8 @@ export function createPassage(options) {
     dialog.toggleAttribute('data-danger',info.danger || !!(atMark && local.hint.includes('Outmatched')));
     dialog.toggleAttribute('data-moving',travel.active);
     get('left').textContent=left?left+' nm'+(travel.active?' left':' plotted'):harbour?'Moored':'At rest';
-    rig.textContent=s.quiet?'Full sail':'Run quiet';
+    const price=!travel.active && course?.water?.quiet;
+    rig.textContent=s.quiet?'Full sail':'Run quiet'+(price?' · '+price.text.replace(' ','\u00a0'):'');
     order=travel.active?'stop':course?'go':local?.id??'bearing';
     const other=!travel.active && course?.water?.other;
     get('detour').hidden=!other;

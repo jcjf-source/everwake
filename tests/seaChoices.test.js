@@ -16,10 +16,11 @@ import { COAST, DRIFTWOOD, GLASS, CINDER, VERDIGRIS, MOURNING } from '../src/dat
 import { capacity } from '../src/data/shipyard.js';
 import { WATERS } from '../src/data/seaWaters.js';
 import { actions, callBy, callCourse, changeCourse, chaseOrder, EASY, FLOOR, pace, plan, plotIntercept, replot } from '../src/ui/sailing.js';
-import { courseLabel, sailingSpeed, seaWatch } from '../src/ui/seaOutlook.js';
+import { courseLabel, sailingSpeed, seaWatch, watchPoint } from '../src/ui/seaOutlook.js';
 import { headline } from '../src/ui/helm.js';
 import { readingWater } from '../src/ui/seaGuide.js';
 import { fleetOrders, patrolSpoils } from '../src/systems/fleet.js';
+import { seaPrize } from '../src/systems/seaPrizes.js';
 import { mapFxFromEvents } from '../src/render/mapFxArt.js';
 
 const home=startAtHarbour('everwake'),w=home.world,turns=createTurnSystem();
@@ -88,7 +89,10 @@ test('a patrol across the course is named with its spoils and has a way round',(
       assert.equal(safe.water.harm,0);
       assert.ok(!safe.intercept || hexEquals(safe.intercept,safe.destination));
       round++;
-    } else assert.ok(!p.water.quiet || p.water.quiet.text==='no fight');
+    } else {
+      const {harm,text}=p.water.quiet;
+      assert.equal(text,'no fight'+(harm?' · −'+harm+' hull':''));
+    }
   }
   assert.ok(round>=met.length*.85,round+'/'+met.length);
   const {g,p}=met[0];
@@ -182,9 +186,11 @@ test('a stop on the way is clean, short, pays what it says and keeps the port',(
     assert.ok(hexEquals(saved,p.destination),'the port is still the course');
     const offer=fleetOrders(g).find(o=>o.id==='mark.'+call.mark.id);
     assert.equal(offer.hint,call.hint);
-    assert.ok(actions(g,plan(g,s.course),false).some(o=>o.id===offer.id));
+    const lit=()=>actions(g,plan(g,s.course),false).filter(o=>o.lead).map(o=>o.id);
+    assert.deepEqual(lit(),[offer.id],'the stop she called at is the lit order');
     order(g,offer.id);
     assert.deepEqual(s.course,saved);
+    assert.deepEqual(lit(),[],'and then the course is');
   }
   assert.ok(n>30 && kinds.has('wreck') && kinds.has('spring'),n+' '+[...kinds]);
   // Nothing to gain, nothing offered.
@@ -215,6 +221,36 @@ test('stopped at a danger, the Waterline is offered by the name of what is there
   assert.equal(row.at(-1).label,'Watch · '+eye.name);
   assert.equal(row[2].label,'Run quiet · −3 hull');
   assert.equal(actions(g,p,true).at(1).label,'Waterline');
+  // One more blow would sink her. Sail down she lives, and that comes before a kit.
+  g.ship.hull=6;
+  assert.ok(g.ship.repairs>0);
+  const last=plan(g,{q:eye.at.q+2,r:eye.at.r});
+  assert.ok(last.foundered);
+  assert.deepEqual(actions(g,last,false).map(o=>o.label.split(' · ')[0]),['Risk sinking','Bypass','Run quiet','Watch']);
+});
+
+test('the Waterline button names what the lens will turn to',()=>{
+  let named=0;
+  for(const {g,p} of routesOf()) {
+    const {id,where}=actions(g,p,false).at(-1);
+    assert.equal(id,'waterline');
+    if(!where) continue;
+    named++;
+    assert.equal(where,watchPoint(w,g.ship,p,0).name);
+  }
+  assert.ok(named>5,String(named));
+});
+
+test('a fitting won in a fight is offered before anything that can wait',()=>{
+  let n=0;
+  for(const {g,p} of routesOf()) {
+    if(!seaPrize(g.ship)) continue;
+    const row=actions(g,p,false),i=row.findIndex(o=>o.id==='prizes'),call=row.findIndex(o=>o.id==='call');
+    if(call<0) continue;
+    n++;
+    assert.ok(i>0 && i<call,row.map(o=>o.label).join(' | '));
+  }
+  assert.ok(n,'no prize held on any course');
 });
 
 test('Save is only promised while the flare can be reached',()=>{

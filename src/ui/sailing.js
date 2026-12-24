@@ -262,12 +262,13 @@ export function chaseOrder(game,chase) {
   return flares.get(s).order;
 }
 
-/** What the Waterline has to show from here, for its button and its camera. */
+/** What the Waterline has to show from here, for its button and its camera.
+ * The lens picks its own subject, so the button must name that one. */
 export function lookout(game,preview) {
-  const {world:w,ship:s}=game;
-  if(preview?.water?.hazards[0]?.in===1) return watchPoint(w,s,preview,0);
-  const {chase}=seaWatch(w,s);
-  return chase && {at:chase.target.at,name:chase.name};
+  const {world:w,ship:s}=game,watch=seaWatch(w,s);
+  if(preview?.water?.hazards[0]?.in!==1 && !watch.chase) return null;
+  const subject=watchPoint(w,s,preview,0,watch);
+  return subject?.landfall?null:subject;
 }
 
 // Four orders fill two rows on a phone. The Waterline always has the last.
@@ -275,10 +276,10 @@ const MOST=4;
 export function actions(game,preview,travelling) {
   const {ship:s,world:w}=game;
   const list=[];
-  const order=(id,text,where='',kind='helm')=>({id,kind,text,where,label:[text,where].filter(Boolean).join(' · ')});
+  const order=(id,text,where='',kind='helm',lead=false)=>({id,kind,text,where,...(lead?{lead}:{}),label:[text,where].filter(Boolean).join(' · ')});
   const add=(...parts)=>list.push(order(...parts));
   const signal=hails(w,s)[0];
-  const hail=()=>{if(signal) add('signals','Hail',signal.name,'signal');};
+  const hail=lead=>{if(signal) add('signals','Hail',signal.name,'signal',lead);};
   if (travelling) {
     add('stop','Stop sailing','','stop-sail');
     add('waterline','Waterline','','waterline');
@@ -297,21 +298,29 @@ export function actions(game,preview,travelling) {
     const {fight}=preview;
     add('go',courseLabel(preview),hit?hit.name+' · '+hit.in+' nm':fight?preview.stopIn+' nm · '+fight.reward:preview.name,'sail-route');
     if(other) add('detour',other.label,other.cost,'detour');
-    if(preview.foundered) kit();
+    // Sail lowered saves the ship and the kit: a quiet run is only priced
+    // when she lives through it.
     if(quiet) add('rig','Run quiet',quiet.text,'quiet');
+    if(preview.foundered) kit();
   }
   // With a course laid, the berth she is lying in is old news, unless
   // the island still has work to do.
   const berth=w.islands.find(p=>same(p.landing.water,s.at));
   const work=berth && (!cleared(s,berth.id) || flagship(berth.id) && regionOf(berth.id)===s.chains);
   const nearby=menu.filter(o=>o.id==='defend' || o.id==='recover' || o.id.startsWith('mark.') || o.id==='land' && (!preview || work));
+  // Lying at a stop with something to give, the lit order is the stop. The
+  // course that called there is still laid, and lights up again after it.
+  const here=preview && availableMarks(w,s).find(m=>same(m.at,s.at) && byName[m.type] && markGain(s,m));
   for (const o of nearby.slice(0,2)) {
-    const label=o.id==='defend'?'Tender':['land','recover'].includes(o.id) || o.label==='Hunt'?o.hint:'';
-    add(o.id,o.label,label,o.id==='land'?'land':'contact');
+    const called=!!here && o.id==='mark.'+here.id;
+    const label=o.id==='defend'?'Tender':called || ['land','recover'].includes(o.id) || o.label==='Hunt'?o.hint:'';
+    add(o.id,o.label,label,o.id==='land'?'land':'contact',called);
   }
-  hail();
+  hail(!!here && here.id===signal?.id);
   if (preview?.signal && !signal && !stopped)
     add('sail-hail','Sail & hail',preview.signal.miles+' nm','sail-hail');
+  // The fight's own report sends the captain here for a fitting.
+  if (seaPrize(s)) add('prizes','Prizes','','prizes');
   const call=!stopped && list.length<MOST-1 && callBy(game,preview);
   if (call) add('call',call.label,call.cost+' · '+call.hint,'call');
   const {chase}=seaWatch(w,s);
@@ -321,7 +330,6 @@ export function actions(game,preview,travelling) {
     const foe=preview.lookout;
     add('lookout','Scout',foe.over?'Outmatched':foe.health+' HP','contact');
   }
-  if (seaPrize(s)) add('prizes','Prizes','','prizes');
   if (!preview?.foundered) kit();
   const view=lookout(game,preview);
   return [...list.slice(0,MOST-1),order('waterline',view?'Watch':'Waterline',view?.name??'','waterline')];
