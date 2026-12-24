@@ -172,7 +172,7 @@ try {
   await click('#spoils-take');
   await shown('#event-dialog[open][data-stage="choose"]:not([data-intro])');
   assert.equal((await currentSave()).scene.id, 'stairOpen');
-  assert.equal(await song(), "The Bell's Last Chime", 'the victory music lasts through the rewards');
+  assert.equal(await song(), "The Bell’s Last Chime", 'the victory music lasts through the rewards');
   assert.equal(await ev('!!document.querySelector("#event-dialog .hint")?.offsetWidth'), false);
   await s.wait(350);
   await shot('choice');
