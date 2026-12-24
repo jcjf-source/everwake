@@ -189,7 +189,7 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
     if (loading || !ctx || typeof fetch !== 'function' || typeof ctx.decodeAudioData !== 'function') return loading ?? Promise.resolve();
     loading = Promise.all(Object.entries(SAMPLE_SOUNDS).map(async ([name, file]) => {
       try {
-        const res = await fetch(new URL(file, import.meta.url).href);
+        const res = await fetch(new URL(`./${file}`, import.meta.url).href);
         if (!res.ok) return;
         const arr = await res.arrayBuffer();
         const decoded = await ctx.decodeAudioData(arr);

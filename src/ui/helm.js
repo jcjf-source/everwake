@@ -54,19 +54,12 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   const app=document.getElementById('app');
   const nav=app.querySelector('.hud-pack');
   const previous=nav.getAttribute('aria-label');
-  // The Reach's own sheets, in the order they win. Only this module names
-  // them, so the public game never asks for them or the art they point at.
-  for(const url of [
-    new URL('../../css/sailing.css',import.meta.url),
-    new URL('../../css/ui-kit-reach.css',import.meta.url),
-    new URL('../../css/ui-kit-reach-screens.css',import.meta.url),
-    new URL('../../css/ui-kit-reach-battle.css',import.meta.url),
-  ]) {
-    const style=document.createElement('link');
-    style.href=url.href;
-    style.rel='stylesheet';
-    document.head.append(style);
-  }
+  // The Reach's own sheets. Only this module names them, so the public
+  // game never asks for them or the art they point at.
+  const style=document.createElement('link');
+  style.href=new URL('../../css/reach.css',import.meta.url).href;
+  style.rel='stylesheet';
+  document.head.append(style);
   const watch=createAbyssWatch({app,current,travel,quality,motion,sound,showAmbience});
   const passage=createPassage({current,ui,travel,quality,motion,sound,vessel,choose,steer,coverMap});
   // What the line last said, and the sea it last named on the way in.

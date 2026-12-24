@@ -99,18 +99,19 @@ async function song(name,why) {
   console.log('ok',why.padEnd(44),name??'(the sea alone)');
 }
 const NAME=key=>TRACKS[key].name;
-async function open(save) {
+// A save made in a battle shows the map only for a moment, too short to wait for: wait for what it opens on.
+async function open(save,up="!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')") {
   if(save) {
     await ev("sessionStorage.setItem('everwake.save',"+JSON.stringify(save)+")");
     await send('Page.navigate',{url:'about:blank'});
   }
   await send('Page.navigate',{url:page});
-  await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')",150000);
+  await wait(up,150000);
   await s.settleDialog('#start-dialog');
 }
 async function battle({save}) {
   // The game opens on the battle that was left. The player's first tap is then inside its frame.
-  await open(save);
+  await open(save,"!!document.querySelector('#crew-orders')");
   await wait("!!document.querySelector('#crew-orders')?.contentDocument?.querySelector('#loading[hidden]') && !document.querySelector('#orders-shell > button')");
   assert.deepEqual(await playing(),[],'nothing before a gesture');
   const notes=await ev('__heard.notes.page');
