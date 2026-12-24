@@ -12,6 +12,7 @@ import { enemyHull, enemyGunnery, afterArmour, armour, opensArmour } from './sea
 import { STATION_NAMES } from '../data/stations.js';
 import { chainForecast, chainAt } from './fallingChain.js';
 import { stationCalls, callStation, lineUp } from './stations.js';
+import { holdOf, scarred } from './surfacing.js';
 
 export const FOES = {
   reef: { name: 'Reefstalker', hp: 18, attack: 'Fangs', weak: 'Eye', pattern: [1, 2, 3], power: 2 },
@@ -114,7 +115,7 @@ export function engage(kind, seed, rough = false) {
 
 export function engageFleet(ship, kind, seed, rank, boss = false, sea) {
   const b = engage(kind,seed,ship.storm);
-  b.maxHp = b.hp = enemyHull(b.hp,rank,boss);
+  b.maxHp = b.hp = scarred(ship,ship.quarry,enemyHull(b.hp,rank,boss));
   b.bonus = enemyGunnery(rank,boss);
   b.rank=rank;
   if (sea!=null) b.sea=sea;
@@ -202,7 +203,7 @@ export function orders(ship) {
     ['guard', 'Brace', 1, 'Block '+brace+' this round'],
     ['repair', 'Damage control', 2, (ship.damage.some(Boolean) ? 'Clear all · +' : '+')+pump+' hull',
       !ship.damage.some(Boolean) && ship.hull === maxHull(ship)],
-    ['flee', 'Break off', 4, 'Sea tow · lose cargo'],
+    holdOf(ship)?['flee','Break away',0,'Lose nothing']:['flee', 'Break off', 4, 'Sea tow · lose cargo'],
     ['end', 'End round', 0, 'Take fire'],
     ...STATIONS.map((name,i) => ['fix'+i, 'Mend '+name, fitted(ship,'saw') && !b.mended ? 0 : 1, DAMAGE[i], !ship.damage[i]]),
   ];
@@ -251,10 +252,11 @@ export function incoming(ship) {
   const drag=Math.max(0,(wave?.drag??0)-guard);
   const {growth,toll}=regionalEnd(ship);
   const loss=harm.reduce((a,b)=>a+b,flood+drag+toll)+(danger?.hit??0);
-  const save=loss>=ship.hull && fitted(ship,'ribs') && !b.saved;
+  const held=!!holdOf(ship) && loss>=ship.hull;
+  const save=!held && loss>=ship.hull && fitted(ship,'ribs') && !b.saved;
   const exposed=b.escortLane!=null && !lanes(b).includes(b.escortLane) && !b.used.includes('signal');
   const escortLoss=exposed?Math.min(ship.convoy.hp,convoyDamage(ship.convoy)):0;
-  return { struck, harm, flood, danger, wave, chain, drag, growth, toll, save, loss:save?ship.hull-1:loss, escortLoss };
+  return { struck, harm, flood, danger, wave, chain, drag, growth, toll, save, loss:save || held?ship.hull-1:loss, escortLoss };
 }
 
 function copyForOrder(s) {
@@ -303,11 +305,12 @@ export function issue(ship, id) {
 function resolveOrder(ship,order,noisePreview) {
   const {id}=order;
   const b = ship.battle;
+  const hold=holdOf(ship);
   b.crew -= order.cost;
   const report = { id, text: order.label };
   if (['cut', 'dive', 'flee'].includes(id)) {
     if (id === 'dive') ship.hull -= 6;
-    else ship.cargo = 0;
+    else if (!hold) ship.cargo = 0;
     if (b.breach) ship.wake = 45;
     report.outcome = 'escaped';
   } else if (id === 'end') {
@@ -344,14 +347,17 @@ function resolveOrder(ship,order,noisePreview) {
     report.text = [loss ? 'Lost ' + loss + ' hull' + (flood ? ' (1 leak)' : '') : 'No damage last round', ...faults].join(' · ');
     if (b.fire) {
       b.fire--;
-      const burn=Math.min(4,Math.max(0,b.hp-boundary(b)));
+      const burn=Math.min(4,Math.max(0,b.hp-Math.max(hold?1:0,boundary(b))));
       b.hp-=burn;
       if (burn) report.text += ' · Burn '+burn;
       if (!b.hp) report.outcome = 'won';
     }
     if (ship.hull > 0 && fitted(ship,'coral')) ship.hull = Math.min(maxHull(ship),ship.hull+2);
-    b.round++;
-    forecast(b,ship,wave?.riding);
+    if (hold && b.round>=hold) report.outcome='dived';
+    else {
+      b.round++;
+      forecast(b,ship,wave?.riding);
+    }
   } else {
     if (!['left', 'right', 'turn'].includes(id)) b.used.push(id);
     if (id === 'left') b.pos--;
@@ -437,7 +443,7 @@ function resolveOrder(ship,order,noisePreview) {
     }
     if (order.hit || id === 'echo') {
       if (order.hit) {
-        b.hp = Math.max(0, b.hp - order.hit);
+        b.hp = Math.max(hold?1:0, b.hp - order.hit);
         report.text += ' · ' + order.hit + ' damage';
         regionalHit(ship,order,report);
         if (order.shatters) {
@@ -461,6 +467,7 @@ function resolveOrder(ship,order,noisePreview) {
       if (!b.breach && !b.hp) report.outcome = 'won';
     }
   }
+  if (hold && ship.hull<1) ship.hull=1;
   if (ship.hull <= 0) {
     ship.hull = ship.cargo = 0;
     report.outcome = 'sunk';

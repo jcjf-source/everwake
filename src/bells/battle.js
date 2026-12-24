@@ -115,7 +115,9 @@ export function plot(state,order,rig) {
   const marks=state.rival?.strike && followUp(state);
   const combos=comboTracker(state);
   const watchKit=state.fit && watchEffects(state,combos.carry);
-  const floor=threshold(state);
+  // The surfacing (systems/surfacing.js) ends after a few turns, and neither side goes down in it.
+  const {hold=0}=state;
+  const floor=Math.max(hold?1:0,threshold(state));
   let bonus=state.carry?.bonus??0,guard=(hull?.guard??0)+(state.carry?.guard??0);
   if(round===1 && state.fit) guard+=state.fit.guard;
   let wind=0,wake=state.wake,foe=state.foe,breaches=0,echo=0;
@@ -233,14 +235,15 @@ export function plot(state,order,rig) {
   const faults=last.faults.slice();
   const damage=hurt && danger?incoming.station:null;
   if(damage && !faults.includes(damage)) faults.push(damage);
-  const {heal:extra,taken}=watchKit?.finish(last.hp,loss,faults)??{heal:0,taken:loss};
+  const {heal:extra,taken:struck}=watchKit?.finish(last.hp,loss,faults)??{heal:0,taken:loss};
+  const taken=hold?Math.min(struck,last.hp+extra-1):struck;
   const hp=Math.max(0,last.hp+extra-taken);
-  const outcome=hp===0?'lost':!foe?'won':null;
+  const outcome=hp===0?'lost':!foe?'won':hold && round>=hold?'dived':null;
   const next={...state,round:state.round+1,player:end,enemy:incoming.at,hp,foe,wake,faults,outcome,
     deck:outcome?state.deck:endTurn(state.deck,order)};
   if(watchKit) {
     next.used=watchKit.used;
-    if(taken<loss) next.saved=true;
+    if(struck<loss) next.saved=true;
     if(state.tender) {
       const danger=foe && !transition && !stopped && guard<3 && last.used>=hands.length;
       next.tender={...state.tender,hp:Math.max(0,state.tender.hp-(danger?state.tender.harm:0))};

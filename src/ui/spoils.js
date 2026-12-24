@@ -20,7 +20,7 @@
  *
  * Pure; unit tested.
  */
-import { TROPHIES } from '../data/trophies.js';
+import { TROPHIES, trophyDef } from '../data/trophies.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { COUNTRIES } from '../data/countries.js';
 import { relicDef } from '../data/relics.js';
@@ -180,5 +180,5 @@ export function beatOf(spoil, { motion = true } = {}) {
  * @param {(id: string) => boolean} [isNew] won since the Pack was last looked at
  */
 export function trophyRows(held, isNew = () => false) {
-  return (held ?? []).filter((id) => TROPHIES[id]).map((id) => ({ id, name: TROPHIES[id].name, about: TROPHIES[id].about, isNew: !!isNew(id) }));
+  return (held ?? []).filter((id) => trophyDef(id)?.name).map((id) => ({ id, name: trophyDef(id).name, about: trophyDef(id).about, isNew: !!isNew(id) }));
 }

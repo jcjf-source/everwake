@@ -31,6 +31,7 @@
     "check:sailing": "node tools/browser/check-sailing.mjs",
     "check:abyss": "node tools/browser/check-abyss.mjs",
     "check:daybreak": "node tools/browser/check-daybreak.mjs",
+    "check:surfacing": "node tools/browser/check-surfacing.mjs",
     "check:chains": "node tools/browser/check-chains.mjs",
     "check:beacons": "node tools/browser/check-beacons.mjs",
     "check:isle": "node tools/browser/check-isle.mjs",

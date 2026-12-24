@@ -514,6 +514,7 @@ function duel(port,scene) {
   get('loading').hidden=true;
   if(port) {
     port.ready();
+    campaign.greet(p);
     window.addEventListener('pagehide',()=>{
       cancelAnimationFrame(frame);
       canvas.removeEventListener('webglcontextlost',overhead);

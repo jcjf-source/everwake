@@ -121,6 +121,7 @@ nav button:disabled { opacity: 0.5; }
 
 #conditions, #waterRule { background: var(--stone-bg-tideglass); color: var(--paper); border-bottom: 1px solid #3d5a5f; }
 #conditions #waterRule { background: transparent; }
+#surfacing { background: var(--stone-bg-abyssal); border-bottom: 1px solid #6e3a32; }
 #waterRule:hover, #conditions #waterRule:not(:disabled):hover { background: rgba(134, 185, 183, 0.12); }
 #waterRule b:after { border-right-color: #4d7074; }
 #signals button { background: transparent; border-left-color: #3d5a5f; color: var(--gilt); }

@@ -145,6 +145,9 @@ export function voyage(game,{steps=400,seed='sea',fork=3,roam=false,rules=false}
     order('play',{slots:best.order.slots.map(c=>c?.ship??c?.card??null),keep:best.order.keep});
     if(next.outcome==='lost') {
       if(s.battle || s.losses!==losses+1 || s.shore!=='harbour') fail('Sank on the forecast, not at sea');
+    } else if(next.outcome==='dived') {
+      if(s.battle || !s.surfaced || s.hull!==next.hp || s.hull<1 || s.losses!==losses || s.kills!==kills) fail('The Leviathan broke its forecast');
+      seen[s.surfaced]=(seen[s.surfaced]??0)+1;
     } else if(s.hull!==next.hp || s.wake!==next.wake || s.battle.hp!==next.foe ||
       ['helm','guns','bow'].some((id,i)=>s.damage[i]!==next.faults.includes(id)) || s.kills!==kills) fail('The pass broke its forecast');
   }

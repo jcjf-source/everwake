@@ -60,7 +60,7 @@ function rich(chains=5) {
   const s=g.ship;
   if(!s.bells) order(g,'bells.join');
   for(let i=0;i<chains;i++) secureSea(s,i);
-  Object.assign(s,{chains,kills:80,bank:5000,pearls:260});
+  Object.assign(s,{chains,kills:80,bank:5000,pearls:260,...(chains>=3?{surfaced:'dived'}:{})});
   s.hullWins[0]=20;
   return g;
 }

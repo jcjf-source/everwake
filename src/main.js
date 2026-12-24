@@ -4173,7 +4173,7 @@ async function boot() {
       // Gear that has come since the Pack was last looked at: tagged "New" until it is closed.
       isNew: (id) => newGear.has(id),
       // The lords' trophies held (ui/spoils.js), one just won tagged "New" as gear is.
-      trophies: () => spoils.trophyRows(game.progress.trophies, (id) => newTrophies.has(id)),
+      trophies: () => spoils.trophyRows(lords.heldTrophies(game.progress), (id) => newTrophies.has(id)),
       onClose() { if (newGear.size || newTrophies.size) { newGear.clear(); newTrophies.clear(); refresh(); } },
       wanderer: () => wanderer.wandererOf(game),
       // As with the map, travel would carry on behind the modal: stop it.

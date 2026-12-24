@@ -213,7 +213,7 @@ export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey,o
       const course=i?p.enemy:p.sail;
       const dh=angle(course(Math.min(1,t+.035)).h-course(Math.max(0,t-.035)).h);
       const {hit,sink,recoil}=roll(frame.exchange??p,beat,i===1);
-      const sunk=phase==='over' && (i?p.next.foe:p.next.hp)===0;
+      const sunk=phase==='over' && ((i?p.next.foe:p.next.hp)===0 || !!i && p.next.outcome==='dived');
       const bank=clamp(dh,-.18,.18)*intensity+recoil;
       boats[i].model.follow({camera,point,time,pose,offset,thrust,bank,hit,sink:sunk?1:sink,wash:washes[i]});
     }

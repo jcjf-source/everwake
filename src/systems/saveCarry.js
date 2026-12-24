@@ -38,6 +38,7 @@ import { createExpedition, maxHealthOf } from './expedition.js';
 import { startingDeck } from './deck.js';
 import { wandererOf } from './wanderer.js';
 import { trophiesOf } from './lords.js';
+import { heldTrophies } from '../data/trophies.js';
 import { keepersOf } from './keepers.js';
 import { bearingsThatFit } from './fieldBearings.js';
 import { relicDef } from '../data/relics.js';
@@ -126,7 +127,7 @@ export function carryGame(data, world) {
     relics,
     deck: startingDeck(game),
     background: wandererOf(game).background,
-    trophies: trophiesOf(game),
+    trophies: heldTrophies(game.progress),
   });
 
   // What had fallen for good: the keepers (by type) and the lords whose trophies are held.
