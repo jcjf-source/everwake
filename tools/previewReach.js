@@ -62,7 +62,7 @@ const orders = options.has('orders');
 const coastline = options.has('oldCoast') ? 2 : 3;
 const start = orders && options.has('ships') ? startAtShipyard :
   orders && options.has('combat') ? startAtSaltSteps : startAtHarbour;
-registerReach({ ...coast, createReachWorld: (seed, radius, terrain=coastline) => coast.createReachWorld(seed, radius, orders, terrain) }, start, async (...args) => {
+registerReach({ ...coast, createReachWorld: (seed, radius, terrain=coastline) => coast.createReachWorld(seed, radius, orders, terrain), showAll: options.has('all') }, start, async (...args) => {
   const { openVoyage } = await import('../src/ui/voyage.js');
   openVoyage(...args);
-}, shore, options.has('keep') ? playtestStorage : null, options.has('all'));
+}, shore, options.has('keep') ? playtestStorage : null);
