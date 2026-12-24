@@ -836,3 +836,8 @@
   #event-dialog .event-banner__kicker { font-size: min(var(--fs-xs), 3.3vw); max-width: calc(100% - 1.2rem); box-sizing: border-box; white-space: normal; }
   #log-dialog .log-quest__reward { white-space: normal; }
 }
+/* On its side past a notch, Pack, Log and Atlas move in by it, so the Wake bar beside them does too; and the dock's "New" stands over its key's sign, not on it. */
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
+  .app { --corner: calc(10.75rem + max(0px, env(safe-area-inset-left, 0px) - 0.75rem)); }
+  #sanctuary-dialog[data-cairn] .sanctuary__stations .station[data-new]::before { top: -0.85rem; }
+}
