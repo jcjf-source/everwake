@@ -164,6 +164,7 @@ try {
   await s.ev("window.same=true;document.dispatchEvent(new Event('visibilitychange'))");
   await wait(open('#confirm-dialog'),'asked before going back');
   assert.ok(await s.ev('window.same'));
+  assert.ok(await s.ev("document.activeElement.id==='confirm-cancel' && !document.getElementById('confirm-ok').matches('.hud-button--primary')"),'and Enter does not go back');
   await shot('tabs-back');
   await s.settleDialog('#confirm-dialog');
   await click('#confirm-cancel');

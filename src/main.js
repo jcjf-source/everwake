@@ -3454,8 +3454,10 @@ async function boot() {
     travel.stop({ silent: true });
     try {
       for (let done = false; !done;) {
-        const other = await confirmPanel.ask(
-          saveText.whichTab({ here: glance(serializeGame(game)), there: glance(saves.newer()) }), { calm: true, must: true });
+        const here = glance(serializeGame(game));
+        const there = glance(saves.newer());
+        // (Going back is never the answer under Enter.)
+        const other = await confirmPanel.ask(saveText.whichTab({ here, there }), { calm: isLater(here, there), must: true });
         const kept = other ? saves.giveWay(game) : saves.replace();
         done = kept.ok || await confirmPanel.ask(saveText.confirmNoCopy(kept.error));
         if (done && other) { leaving = true; window.location.reload(); return; }
