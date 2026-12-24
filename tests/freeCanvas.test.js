@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dropCanvas, restCanvas } from '../src/render/freeCanvas.js';
+import { dropCanvas, emptyPoseBuffers, restCanvas } from '../src/render/freeCanvas.js';
+import { buildModel } from '../src/render/figureModels.js';
+import { wandererColours } from '../src/render/wandererLook.js';
 
 const canvasWith = (gl) => ({ width: 1170, height: 2532, getContext: (type) => (type === 'webgl2' ? gl : null) });
 
@@ -16,4 +18,16 @@ test('a closed view gives its picture back, and one done with for good its conte
   assert.deepEqual([done.width, done.height, lost], [1, 1, 1], 'let go once');
   dropCanvas(canvasWith(null)); // (a 2D canvas, or no WebGL)
   dropCanvas(canvasWith({ isContextLost: () => false, getExtension: () => null }));
+});
+
+test('a model’s poses are not left lying in the vertex buffers', () => {
+  const geometry = buildModel(wandererColours().model);
+  const poses = geometry.morphAttributes.position;
+  assert.ok(poses.length > 0);
+  const sent = [];
+  emptyPoseBuffers(geometry, { ARRAY_BUFFER: 1, STATIC_DRAW: 2, bufferData: (...args) => sent.push(args) });
+  for (const pose of poses) pose.onUploadCallback(); // (what three calls once a buffer has been filled)
+  assert.equal(sent.length, poses.length);
+  assert.ok(sent.every(([target, size]) => target === 1 && size === 1));
+  assert.ok(poses.every((p) => p.array.length > 1), 'the model itself keeps them');
 });

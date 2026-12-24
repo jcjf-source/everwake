@@ -1,4 +1,4 @@
-import { restCanvas } from './freeCanvas.js';
+import { emptyPoseBuffers, restCanvas } from './freeCanvas.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { createStorm } from './reachStorm.js';
 import { buildAnchors } from './reachAnchors.js';
@@ -110,6 +110,7 @@ export function createStairView(canvas, quality) {
 
   const look = wandererColours();
   const geometry = buildModel(look.model);
+  emptyPoseBuffers(geometry, context);
   const { clock, daylight } = sky.material.uniforms;
   const player = new THREE.Mesh(geometry, wandererMaterial(clock, daylight));
   player.scale.setScalar(2.55);

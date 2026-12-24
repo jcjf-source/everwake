@@ -16,3 +16,14 @@ export function dropCanvas(canvas) {
   const gl = canvas.getContext('webgl2'); // (the one it has; null for a 2D canvas)
   if (gl && !gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext();
 }
+
+/**
+ * Keep a model's poses out of the vertex buffers. three r150 sends them twice: as a texture, which WebGL 2 draws from,
+ * and as a buffer a pose, which it neither reads nor frees when the geometry is disposed of (the wanderer's are 5.6 MB).
+ * Each is emptied as soon as it has been sent. `gl` is the WebGL 2 context the geometry will be drawn in.
+ */
+export function emptyPoseBuffers(geometry, gl) {
+  for (const pose of geometry.morphAttributes.position ?? []) {
+    pose.onUpload(() => gl.bufferData(gl.ARRAY_BUFFER, 1, gl.STATIC_DRAW)); // (still bound: three calls this next)
+  }
+}
