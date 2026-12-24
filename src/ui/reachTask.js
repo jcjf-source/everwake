@@ -5,7 +5,7 @@
  * no step to go stale. The lit button of the action row follows the same step. */
 import { REGIONS, SEAS, docksNeeded, flagship, inWords, portName, regionOf } from '../data/archipelago.js';
 import { moored, siteOrders } from '../systems/fleet.js';
-import { sentriesToGo, siteToTake } from '../systems/firstChain.js';
+import { coastPorts, sentriesToGo, siteToTake } from '../systems/firstChain.js';
 import { canTune } from '../bells/tuning.js';
 import { fittedDeck } from '../bells/armoury.js';
 import { cleared, port } from '../world/seaChart.js';
@@ -82,7 +82,7 @@ export function reachStep(game,skip=()=>false) {
   if(!home && !cleared(s,s.shore)) step={...siteStep(game,skipped),hint:'beach'};
   else if(!moored(game)) step={quest:'back',label:'Back to your ship',note:home?'At the quay':'Your dock',at:s.at,dock};
   else if(!s.chains && !s.season && canTune(s) && !fittedDeck(s).tuned && !skipped('tune'))
-    step={quest:'tune',label:'Improve a ship card',note:'Free, at the dock',at:dock,crew:'tune',hint:'dock'};
+    step={quest:'tune',label:'Improve a ship card',note:'Free, at the dock',at:dock,hint:coastPorts(s).length===1?'dock':undefined};
   else {
     step=sailStep(game);
     if(!step) return null;
