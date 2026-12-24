@@ -108,12 +108,13 @@ export function onlyOutput({ outputs }) {
 }
 
 /** The stylesheets `files`, each without its spaces and comments. Their paths to fonts and art stand while they stay in `css/`. */
-export function squeezeStyles(root, files, transform) {
-  return Promise.all(files.map(async (file) => {
-    const { code, warnings } = await transform(await readFile(join(root, file), 'utf8'), { loader: 'css', minifyWhitespace: true, target: 'esnext', charset: 'utf8', sourcefile: file });
-    if (warnings.length) throw new Error(`${file}: ${warnings.map((w) => `${w.location?.line}: ${w.text}`).join('; ')}`);
+export async function squeezeStyles(root, files, transform) {
+  const made = await Promise.all(files.map(async (file) =>
+    transform(await readFile(join(root, file), 'utf8'), { loader: 'css', minifyWhitespace: true, target: 'esnext', charset: 'utf8', sourcefile: file })));
+  return made.map(({ code, warnings }, i) => {
+    if (warnings.length) throw new Error(`${files[i]}: ${warnings.map((w) => `${w.location?.line}: ${w.text}`).join('; ')}`);
     return code;
-  }));
+  });
 }
 
 /** The sounds that lie among the modules in `src/`, copied to where the modules look for them. */
