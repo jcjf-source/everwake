@@ -83,19 +83,25 @@ function makeBeam(time) {
     vertexShader: `
       uniform float power;
       varying vec2 tex;
+      varying float near;
       void main(){
         vec3 p=vec3((uv.x-.5)*(.52+uv.y*3.34)*(1.+.75*power),0.,uv.y*(15.1+5.*power));
         tex=uv;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        vec4 view=modelViewMatrix*vec4(p,1.);
+        near=-view.z;
+        gl_Position=projectionMatrix*view;
       }`,
     fragmentShader: `
       varying vec2 tex;
+      varying float near;
       uniform float time, power;
       void main(){
         float r=abs(tex.x-.5)*2.;
         float soft=pow(max(0.,1.-r*r),1.62);
         float dust=.90+.054*sin(tex.y*63.-time*2.)+.061*sin(tex.y*117.4-time*1.47);
         float f=soft*pow(1.-tex.y,1.4-.35*power)*smoothstep(.0,.054,tex.y)*dust;
+        // Passing over a close view it must not wash out the picture.
+        f*=smoothstep(3.,12.,near);
         gl_FragColor=vec4(mix(vec3(1.,.71,.34),vec3(1.,.8,.49),power),(.335+.2*power)*f);
       }`,
   });
