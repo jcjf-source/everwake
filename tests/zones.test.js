@@ -48,7 +48,9 @@ test('the first land matches the terrain 6 layout and uses the original seed', (
   assert.deepEqual(world.pass.foot, old.player.position);
   const layout = [world.cells.map(h => world.tileAt(h)), world.sanctuary, world.pass, world.resourceNodes,
     world.pois, world.enemySpawns, world.anomalies, world.wonders];
-  assert.equal(hashString(JSON.stringify(layout)), 2447652362, 'terrain 6 layout of everwake on main');
+  // Math.pow differs in its last digit between JavaScript engines, so heights are compared to nine decimals.
+  const rounded = JSON.stringify(layout, (_, v) => typeof v === 'number' ? Number(v.toFixed(9)) : v);
+  assert.equal(hashString(rounded), 1118074130, 'terrain 6 layout of everwake on main');
 });
 
 test('the Reach has a distinct deterministic seed and its own generation baseline', () => {
