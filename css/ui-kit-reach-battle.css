@@ -1,1 +1,493 @@
-/* The painted sea kit on the naval battle, shipyard, launch, diving, island and spoils screens. */
+/*
+ * Everwake — the Drowned Reach's painted kit, on its ship and fight screens.
+ *
+ * css/ui-kit-reach.css holds the materials (sea-stone, tide-glass, abyssal iron, plaques, wheels, stones).
+ * This sheet carries them into the captain's dialog (#voyage): the dock and shipyard, the fittings, crew and
+ * launch, the island, the diving bell, the vault, the station battle and its hand. The Four Bells card view
+ * is a document of its own: css/ui-kit-reach-bells.css. Loaded last.
+ *
+ * - Scoped by #voyage. Layout is left to the older sheets: only fills, edges and the padding the edges need.
+ * - Three materials say three things. A hull plaque does something; a stone well holds something to read or
+ *   pick; tide-glass is where you are or what is chosen. Abyssal iron is danger, and the one beacon plaque
+ *   on a screen is what most captains want next.
+ * - A frame can't be tinted: kind and region colours are a line inside the stone (--ink, --tint, --sea).
+ * - No will-change and no standing filters: the sea is drawn behind all of this.
+ */
+
+#voyage {
+  --gold: #f4c08a;
+  --seam: #45585d;
+  --pale: #c9d4d3;
+  --brass: #f0b981;
+  --foam: #a9e0d8;
+  --coal: #10171b;
+  --fire: #ff9f7c;
+  --kr-hull: url("../assets/ui/reach/btn-hull.webp") 28 72 fill;
+  --kr-beacon: url("../assets/ui/reach/btn-beacon.webp") 28 54 fill;
+  --kr-stone: url("../assets/ui/reach/frame-seastone.webp") 78;
+  --kr-glass: url("../assets/ui/reach/frame-tideglass.webp") 78;
+  --kr-abyss: url("../assets/ui/reach/frame-abyssal.webp") 78;
+  --kr-sunk: inset 0 2px 6px rgba(0, 0, 0, 0.62);
+  background: #0f1519;
+  color: #eef0ea;
+}
+#voyage::backdrop { background: #0c1114; }
+
+/* ================================================================ 1. Plaques: every button, unless it says otherwise */
+#voyage button {
+  min-height: 44px;
+  padding: 2px 5px;
+  border: 6px solid transparent;
+  border-width: 6px 12px;
+  border-radius: 0;
+  border-image: var(--kr-hull) / 8px 14px stretch;
+  background: transparent;
+  color: #f1eee4;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+#voyage button:is(:hover, :focus-visible):enabled { border-color: transparent; background: transparent; filter: brightness(1.18); }
+#voyage button:focus-visible { outline-color: #b9fff4; outline-offset: -2px; }
+#voyage button:disabled { opacity: 0.62; background: transparent; }
+#voyage button small { color: #b9d8d6; }
+#voyage button:disabled small { color: inherit; }
+
+/* The beacon: at most one in sight. */
+#voyage :is([data-order="end"], .coast-course, .commission, .keel-progress button, .play-fitting, [data-confirm]),
+#voyage[data-contact] [data-order="end"],
+#voyage .fleet-pages > .fleet-grid:not(:has(.coast-course)) > [data-order="cast"]:first-child,
+#voyage .drydock .commission,
+#voyage .keel-progress button,
+#voyage .bell-tools [data-order="dive.lift"]:enabled,
+#voyage .station-answer button[data-order] {
+  border-width: 7px 16px;
+  border-color: transparent;
+  border-image: var(--kr-beacon) / 9px 19px stretch;
+  background: transparent;
+  box-shadow: none;
+  color: #fff6e6;
+  font-weight: 700;
+}
+#voyage :is([data-order="end"], .coast-course, .commission, .keel-progress button, .play-fitting, [data-confirm], .station-answer button[data-order]):is(:hover, :focus-visible):enabled,
+#voyage[data-contact] [data-order="end"]:is(:hover, :focus-visible):enabled { background: transparent; border-color: transparent; color: #fffaf0; }
+#voyage :is(.coast-course, .fleet-pages > .fleet-grid:not(:has(.coast-course)) > [data-order="cast"]) small { color: #ffd9b4; }
+#voyage .drydock .commission:disabled, #voyage .keel-progress button:disabled, #voyage .play-fitting:disabled {
+  border-image: var(--kr-hull) / 8px 14px stretch;
+  background: transparent;
+  color: #e6cfb4;
+  opacity: 0.8;
+}
+#voyage .play-fitting.risky { background: transparent; border-color: transparent; color: #ffe0c8; }
+
+/* Wells: a row that leads somewhere, a card to read or pick. */
+#voyage :is(.fitting, .stations-link, .lookout-call, .signal-link, .launch-button, [data-crew-deck], [data-order="bells.join"],
+  .station-training, .system-part, .fleet-slots button, .yard-list button, .isle-promise, .bell-options button, [data-order="launch"],
+  .fleet-grid [data-dest], .fleet-grid [data-mark], .fleet-grid [data-walk], .fleet-grid [data-order^="site."],
+  .fleet-grid [data-order^="bounty."], .fleet-grid [data-order^="hone."], .fleet-grid [data-order^="cut."], .fleet-grid [data-order^="mark."]),
+#voyage .systems-book button.system-part,
+#voyage .fleet-grid .tune-reward,
+#voyage .isle-choices .isle-promise,
+#voyage .isle-choices .isle-promise:last-child,
+#voyage .bell-options button[data-lock],
+#voyage .station-yard button.station-training {
+  border: 6px solid transparent;
+  border-radius: 0;
+  border-image: var(--kr-stone) / 6px round;
+  background: var(--stone-bg-seastone-deep);
+  box-shadow: var(--kr-sunk);
+}
+#voyage :is(.fitting, .stations-link, .lookout-call, .signal-link, .launch-button, [data-crew-deck], [data-order="bells.join"],
+  .station-training, .system-part, .fleet-slots button, .yard-list button, .isle-promise, .bell-options button, [data-order="launch"],
+  .fleet-grid [data-dest], .fleet-grid [data-mark], .fleet-grid [data-walk], .fleet-grid [data-order^="site."],
+  .fleet-grid [data-order^="bounty."], .fleet-grid [data-order^="hone."], .fleet-grid [data-order^="cut."], .fleet-grid [data-order^="mark."]):is(:hover, :focus-visible):enabled,
+#voyage .systems-book .system-part:enabled:is(:hover, :focus-visible),
+#voyage .station-yard .station-training:is(:hover, :focus-visible):enabled {
+  border-color: transparent;
+  background: var(--stone-bg-tideglass);
+}
+/* What is fitted, chosen or in command stands behind tide-glass, with a tick of lamplight. */
+#voyage :is(.fitting.installed, .fleet-slots button[aria-pressed="true"], .yard-list button[aria-pressed="true"]),
+#voyage .station-yard .station-training[aria-pressed="true"],
+#voyage .fleet-menu button.installed {
+  border-image: var(--kr-glass) / 6px round;
+  background: var(--stone-bg-tideglass);
+  box-shadow: inset 0 3px 0 var(--reach-beacon-400), 0 0 14px rgba(134, 185, 183, 0.2);
+  color: #f8f4e8;
+}
+#voyage .sail-leg, #voyage .fleet-menu .sail-leg { border-width: 7px 16px; border-color: transparent; border-image: var(--kr-beacon) / 9px 19px stretch; background: transparent; color: #fff6e6; }
+#voyage .sail-leg small { color: #ffd9b4; }
+
+/* ================================================================ 2. The shell: head, foot and the leaves between */
+#voyage :is(header, footer), #voyage[data-contact] :is(header, footer) { background: var(--stone-bg-seastone); }
+#voyage header { border-bottom: 1px solid #5b7075; box-shadow: inset 0 -3px 0 #10171b, inset 0 -4px 0 rgba(134, 185, 183, 0.13); }
+#voyage footer, #voyage[data-contact] footer { border-top: 1px solid #5b7075; box-shadow: inset 0 3px 0 #10171b, inset 0 4px 0 rgba(134, 185, 183, 0.13); }
+#voyage header button { min-width: 5rem; }
+.sea-context { color: var(--gold); }
+.sea-context span, #voyage.fleet[data-page="ships"] .sea-context span { color: #b9ddda; }
+#voyage [role="status"] { color: #dbe3e2; }
+#voyage h2 { color: #f3f1e8; }
+.sea-sky { background: linear-gradient(rgba(6, 12, 15, 0.8), transparent 24%, transparent 76%, rgba(6, 12, 15, 0.56)); text-shadow: 0 2px 5px #04080a; }
+.sea-sky small { color: var(--reach-tide-100); }
+
+#voyage.fleet:not([data-page="fight"], [data-page="view"]) .fleet-menu {
+  border: 0 solid transparent;
+  border-left-width: 9px;
+  border-image: var(--kr-stone) / 0 0 0 9px round;
+  background: radial-gradient(ellipse at 80% -8%, rgba(134, 185, 183, 0.1), transparent 56%), var(--stone-bg-seastone);
+}
+.fleet-menu nav { background: rgba(6, 11, 13, 0.46); border-bottom-color: #45585d; }
+#voyage .fleet-menu nav button {
+  min-width: 38px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-image: none;
+  background: transparent;
+  color: #cfd9d8;
+}
+#voyage .fleet-menu nav button:is(:hover, :focus-visible) { background: rgba(134, 185, 183, 0.12); color: #fbf7ec; }
+#voyage .fleet-menu nav button[aria-current] {
+  border-color: var(--reach-tide-rim);
+  background: var(--stone-bg-tideglass);
+  box-shadow: inset 0 -3px 0 var(--reach-beacon-500), 0 0 12px rgba(134, 185, 183, 0.16);
+  color: #fff8ea;
+}
+#voyage .fleet-menu nav [data-tab="prizes"] { border-color: var(--reach-beacon-rim); background: rgba(217, 93, 57, 0.14); color: #ffd3a8; }
+.fleet-pages { scrollbar-color: #5c7276 #10171b; }
+.fleet-pages h3 { color: #f3f1e8; }
+.fleet-pages p { color: #d0dad9; }
+.fleet-pages .log-line { border-bottom-color: #35474d; }
+.fleet-pages .legend, #voyage .last-watch {
+  border: 6px solid transparent;
+  border-radius: 0;
+  border-image: var(--kr-stone) / 6px round;
+  background: var(--stone-bg-seastone-deep);
+  color: #dfe6e4;
+}
+.fleet-pages .legend { padding: 8px; }
+.legend summary { color: #ffd9ae; }
+.fleet-grid small { color: #b9d8d6; }
+#voyage .fitting { padding: 7px 8px; }
+#voyage .fitting strong { color: #f6ead2; }
+#voyage .fitting span { color: #d9e1e0; }
+#voyage .fitting b { color: #a9e6d8; }
+#voyage .fitting:disabled { opacity: 0.74; }
+#voyage .fleet-slots button { color: #eef0ea; }
+#voyage .fleet-slots [data-group] { opacity: 0.8; border-image: none; border: 1px dashed #6d8287; background: rgba(8, 14, 17, 0.5); }
+.fleet-slots small { color: #a9d4d1; }
+#voyage .locker-filter button { min-height: 40px; border-width: 5px 9px; border-image-width: 6px 10px; padding: 0; }
+#voyage :is(.locker-filter, .yard-tiers, .yard-turn, .lookout) button[aria-pressed="true"] { border-color: transparent; border-image: var(--kr-glass) / 6px round; background: var(--stone-bg-tideglass); box-shadow: inset 0 -3px 0 var(--reach-beacon-500); color: #fff8ea; }
+.water-brief { background: linear-gradient(95deg, color-mix(in srgb, var(--water) 13%, transparent), transparent), rgba(7, 12, 15, 0.4); }
+#voyage .water-brief :is(p, span) { color: #dbe3e2; }
+
+/* A tide-line under the head of each leaf. */
+#voyage .fleet-pages > h3:first-child { padding-bottom: 0.5em; background: linear-gradient(90deg, var(--reach-tide-rim), transparent 82%) left bottom / 100% 1px no-repeat; }
+
+/* ================================================================ 3. The shipyard */
+#voyage .yard-turn { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; gap: 2px; }
+#voyage .yard-turn button { border-color: transparent; background: rgba(9, 15, 18, 0.5); background-clip: padding-box; color: #dfe6e4; }
+#voyage .yard-tiers button { padding: 3px 0; }
+#voyage .yard-tiers small { color: #f0d0aa; }
+#voyage .yard-band strong { color: #f4c08a; }
+#voyage .yard-band span { color: #c9d4d3; }
+#voyage .yard-shortcut { color: #ffe0ba; }
+#voyage .yard-heading button { width: 44px; height: 44px; border: 0; border-image: none; background: url("../assets/ui/reach/medallion-seastone.webp") center / contain no-repeat; color: var(--reach-tide-100); font: 24px/1 var(--font-display); }
+#voyage .yard-heading small { color: var(--reach-tide-300); }
+.drydock .hull-perk { color: #dfe6e4; }
+.yard-stats {
+  padding: 0.45em 0;
+  border: 6px solid transparent;
+  border-image: var(--kr-glass) / 6px round;
+  background: var(--stone-bg-tideglass);
+}
+.yard-stats > div + div { border-left-color: rgba(134, 185, 183, 0.24); }
+.yard-stats dt { color: #b9ddda; }
+.yard-stats dd { color: #f6f1e4; }
+.drydock .gain { color: #a9e6d8; }
+.drydock .expense { color: #ffa585; }
+#voyage .drydock .compared { color: #b6c3c3; }
+.keel-progress meter { height: 14px; border: 2px solid #55696e; border-radius: 2px; background: #0c1013; }
+.keel-progress meter::-webkit-meter-bar { background: #0c1013; border-radius: 0; height: 100%; }
+.keel-progress meter::-webkit-meter-optimum-value { background: linear-gradient(180deg, #5fb0ac, #2f7376 60%, #1d4d52); }
+.keel-progress meter::-moz-meter-bar { background: linear-gradient(180deg, #5fb0ac, #2f7376 60%, #1d4d52); }
+.keel-progress :is(span, small) { color: #d0dad9; }
+#voyage .drydock .hull-lore { border-left-color: var(--reach-verdigris); color: #d9cdb6; }
+#voyage .yard-list button { padding: 0 0 6px; color: #f1eee4; }
+#voyage .yard-list canvas { background: linear-gradient(#18262d, #96503a 55%, #35575c 57%, #10191d); }
+#voyage .yard-list span { color: #c9d4d3; }
+#voyage .yard-list small { color: #f4c08a; }
+#voyage .yard-list .hull-cards { color: #9fdcd6; }
+#voyage .yard-pick p { color: #f0dcbd; }
+.drydock :is(.hull-deck, .hull-roles) { border: 6px solid transparent; border-radius: 0; border-image: var(--kr-stone) / 6px round; background: var(--stone-bg-seastone-deep); color: #d0dad9; }
+.drydock .hull-roles { padding: 0 0.7em; }
+.drydock .hull-roles summary { color: #ffd9ae; }
+.drydock .hull-roles div { border-top-color: #35474d; }
+.drydock .hull-roles span { color: #e2e8e6; }
+
+#voyage .systems-book button.system-part { padding: clamp(5px, 0.7vw, 11px); }
+#voyage .systems-book .system-part:disabled { background: var(--stone-bg-seastone-deep); opacity: 0.72; border-color: transparent; }
+#voyage .system-part strong { color: #f6ead2; }
+#voyage .system-part small { color: #b6c3c3; }
+#voyage .system-part svg, .launch-button svg, .landing-role svg, .stations-link svg, .station-roll svg { stroke: #86b9b7; }
+.system-part .teeth i { height: 7px; border-color: #5c7276; background: #0c1013; }
+.system-part .teeth i.raised { background: linear-gradient(180deg, #f2b174, #d95d39); border-color: #f2b174; }
+.system-part .teeth i.sealed { background: repeating-linear-gradient(-45deg, #1b262b 0 3px, #33444b 3px 5px); border-color: #33444b; }
+.system-reading { color: #c9d4d3; }
+.system-value { color: #f6f1e4; }
+#voyage .system-value b { color: #a9e6d8; }
+.system-price { color: #f4c08a; }
+.system-part:disabled .system-price { color: #b6c3c3; }
+
+/* ================================================================ 4. Crew, stations, the launch */
+#voyage button.stations-link, #voyage .launch-button, #voyage .lookout-call, #voyage .signal-link { padding: 6px 10px; color: #f6e2c2; }
+.stations-link small, #voyage .launch-button small { color: #b9d8d6; }
+#voyage .lookout-call.severe { border-image: var(--kr-abyss) / 6px round; background: var(--stone-bg-abyssal); }
+#voyage .lookout-call.severe small { color: #ffb594; }
+.lookout-call svg { fill: rgba(8, 14, 17, 0.6); stroke: #86b9b7; }
+#voyage .lookout-call.severe svg { stroke: #ffb594; }
+#voyage :is([data-crew-deck], [data-order="bells.join"]) { grid-column: 1 / -1; }
+/* The captain's deck is the dock's centrepiece: the only row in tide-glass. */
+#voyage [data-crew-deck]:not(.tune-reward) { border-image: var(--kr-glass) / 6px round; background: var(--stone-bg-tideglass); box-shadow: 0 0 14px rgba(134, 185, 183, 0.16); }
+#voyage [data-crew-deck] strong { color: #ffd9ae; }
+#voyage .fleet-grid .tune-reward { box-shadow: inset 0 3px 0 var(--reach-beacon-400), var(--kr-sunk); color: #fff0d6; }
+.station-roll { border: 6px solid transparent; border-image: var(--kr-glass) / 6px round; background: var(--stone-bg-tideglass); padding: 6px 0; }
+.station-roll span + span { border-left-color: rgba(134, 185, 183, 0.24); }
+.station-yard h4 { color: #f4c08a; }
+#voyage .station-yard .station-training:disabled { background: var(--stone-bg-seastone-deep); opacity: 0.78; color: #cbd5d4; }
+.station-training b { color: #f4c08a; }
+.station-training small { border-top-color: #45585d; }
+.station-training:enabled small { color: #ffd9ae; }
+.station-training[aria-pressed="true"] small { color: #a9e6d8; }
+.launch-plan { border: 6px solid transparent; border-image: var(--kr-glass) / 6px round; background: var(--stone-bg-tideglass); padding: 7px; color: #eef0ea; }
+#voyage [data-order="launch"] { padding: 7px 9px; }
+#voyage [data-order="launch"]:enabled { box-shadow: inset 0 3px 0 var(--reach-beacon-400), var(--kr-sunk); }
+#voyage [data-order="launch"]:disabled { background: var(--stone-bg-seastone-deep); color: #cbd5d4; opacity: 0.8; }
+#voyage [data-order="launch"] b { color: #ffd9ae; }
+.launch-book details { border-bottom-color: #45585d; }
+.launch-book summary { color: #ffd9ae; }
+.landing-role { padding: 8px; border: 6px solid transparent; border-image: var(--kr-stone) / 6px round; background: var(--stone-bg-seastone-deep); }
+.landing-role.selected { border-image: var(--kr-glass) / 6px round; background: var(--stone-bg-tideglass); }
+.landing-role h4 { color: #f6ead2; }
+.landing-role .waiting, .landing-role .waiting b { color: #a9b7b8; }
+
+#voyage :is(.station-brief, .fitting-hand) {
+  border: 12px solid transparent;
+  border-radius: 0;
+  border-image: var(--kr-stone) / 12px round;
+  background: var(--stone-bg-seastone);
+  box-shadow: 0 14px 44px rgba(2, 5, 7, 0.76);
+  color: #eef0ea;
+}
+#voyage .station-brief { padding: 12px; }
+#voyage :is(.station-brief, .fitting-hand)::backdrop { background: rgba(6, 11, 13, 0.76); }
+.station-brief p { color: #d0dad9; }
+.station-brief strong { color: #a9e6d8; }
+.station-brief :is(small, .direction) { color: #f4c08a; }
+
+/* ================================================================ 5. The station battle */
+/* Hull, hold and Wake, each a pane of glass in an iron bar. */
+.watch-gauge { color: #cfd9d8; }
+#voyage .watch-gauge b { color: #f6f1e4; }
+.watch-gauge .watch-glyph { color: var(--reach-tide-300); }
+.watch-gauge small { color: var(--gold); }
+#voyage[data-contact] .watch-gauge .watch-meter { height: 9px; border: 1px solid #55696e; outline: 1px solid #0a0f12; border-radius: 2px; background: #0c1013; }
+.watch-meter i { background: linear-gradient(180deg, #5fb0ac, #2f7376 60%, #1d4d52); }
+.watch-cargo i { background: linear-gradient(180deg, #e2b98a, #9b6a42 62%, #6d4729); }
+.watch-wake i { background: linear-gradient(90deg, #2f7376 0, #7d6d46 50%, #cf5733 100%); }
+.watch-wake em { width: 2px; background: rgba(212, 236, 234, 0.6); }
+.alert .watch-meter i { background: linear-gradient(180deg, #e0704a, #a53f27 62%, #742919); }
+#voyage[data-contact] .watch-gauge.alert .watch-meter { border-color: #d0683f; box-shadow: 0 0 8px rgba(227, 126, 82, 0.55); }
+#voyage[data-contact] .sea-sky { background: linear-gradient(rgba(6, 12, 15, 0.82), transparent 25%, transparent 76%, rgba(6, 12, 15, 0.56)); }
+.foe-pennant h2 span { color: #ffc3a4; }
+.foe-pennant .watch-armour { color: #b9ddda; }
+#voyage[data-contact] .foe-pennant .watch-enemy { height: 10px; border: 2px solid #6b5148; border-radius: 2px; background: #140c0a; box-shadow: 0 0 0 1px #0a0706, 0 2px 6px rgba(0, 0, 0, 0.6); }
+.watch-enemy i { background: linear-gradient(180deg, #e0704a, #a53f27 62%, #742919); }
+
+/* The lanes stay plain panes: they are read against the water, and red still means fire. */
+#voyage .sea-deck button { border-image: none; }
+#voyage[data-contact] .sea-deck { background: rgba(9, 15, 18, 0.72); }
+#voyage[data-contact] .sea-deck > * { border: 1px solid rgba(134, 185, 183, 0.24); background: rgba(14, 22, 26, 0.8); color: #c0cccc; }
+#voyage[data-contact] .sea-deck .aboard { background: rgba(26, 52, 57, 0.96); color: #c9f0e8; border-top-color: var(--reach-tide-300); }
+#voyage[data-contact] .sea-deck button:where(:not(.on-duty)) { background: rgba(56, 40, 32, 0.94); }
+#voyage[data-contact] .sea-deck .danger { background: rgba(112, 40, 24, 0.95); color: #ffd3bd; border-top-color: #ff7a54; }
+#voyage[data-contact] .sea-deck .marked { border: 2px solid #f5b958; background: rgba(88, 55, 23, 0.95); color: #ffe4a7; }
+#voyage[data-contact] .sea-deck .crest { border-top: 2px solid #b5f5e6; }
+#voyage[data-contact] .sea-deck button:hover:enabled { background: #35525a; }
+
+#voyage[data-contact] .watch-pips { gap: 3px; }
+#voyage[data-contact] .watch-pips i { width: 19px; height: 19px; border: 0; transform: none; background: url("../assets/ui/reach/pip-drowned.webp") center / contain no-repeat; }
+#voyage[data-contact] .watch-pips i.ready { background-image: url("../assets/ui/reach/pip-beacon.webp"); }
+#voyage[data-contact] [role="status"] { color: #d0dad9; }
+.watch-note { color: #d0dad9; }
+.watch-commit small { color: #f0d0aa; }
+#voyage[data-contact] [data-order="end"] { font-family: var(--font-display); font-size: 1.1em; letter-spacing: 0.04em; white-space: nowrap; }
+
+/* An order's kind is the line down its left edge. */
+#voyage[data-contact] .sea-orders button,
+#voyage[data-contact] .sea-orders :is(.steer, .powder, .quiet, .at-risk),
+#voyage[data-contact] .sea-cards button,
+#voyage[data-contact] .sea-cards [data-order="signal"] {
+  border: 5px solid transparent;
+  border-radius: 0;
+  border-image: var(--kr-stone) / 5px round;
+  background: var(--stone-bg-seastone-deep);
+  box-shadow: inset 3px 0 0 var(--ink), var(--kr-sunk);
+  color: #f1eee4;
+  padding-block: 1px;
+}
+#voyage[data-contact] .sea-orders .steer { --ink: #9fc3cf; }
+#voyage[data-contact] .sea-orders .powder { --ink: #ff9f7c; }
+#voyage[data-contact] .sea-orders .quiet { --ink: #9fe0d2; }
+#voyage[data-contact] .sea-orders .at-risk { --ink: #ff8a5e; border-image: var(--kr-abyss) / 5px round; background: var(--stone-bg-abyssal); }
+#voyage[data-contact] .sea-cards [data-order="signal"] { --ink: #91d6ed; border-image: var(--kr-glass) / 5px round; background: var(--stone-bg-tideglass); }
+#voyage[data-contact] .sea-orders button:enabled:is(:focus-visible, :hover) { background: var(--stone-bg-tideglass); border-color: transparent; }
+#voyage[data-contact] .sea-orders button:disabled { opacity: 0.6; background: var(--stone-bg-seastone-deep); border-color: transparent; box-shadow: var(--kr-sunk); }
+.watch-action small { color: #c0cccc; }
+#voyage[data-contact] .sea-cards .watch-action { color: #f6e2c2; }
+#voyage[data-contact] .watch-cost { background: rgba(8, 14, 17, 0.9); border-color: #c48e62; color: #ffdcb0; }
+#voyage[data-contact] .sea-orders button[data-hand] { border: 5px solid transparent; border-image: var(--kr-glass) / 5px round; background: var(--stone-bg-tideglass); box-shadow: none; color: #d3f0ec; }
+#voyage[data-contact] .sea-cards { scrollbar-color: #5c7276 #10171b; }
+
+/* The expanded hand */
+.fitting-hand .hand-top { background: rgba(6, 11, 13, 0.4); border-bottom-color: #45585d; padding-block: 9px; }
+.fitting-hand .hand-top h2 { color: #f3f1e8; }
+.hand-top span { color: #f4c08a; }
+#voyage .fitting-face,
+#voyage .fitting-face.unavailable {
+  border: 6px solid transparent;
+  border-radius: 0;
+  border-image: var(--kr-stone) / 6px round;
+  background: var(--stone-bg-seastone-deep);
+  box-shadow: var(--kr-sunk);
+  color: #f1eee4;
+  padding: 8px 2px;
+}
+#voyage .fitting-face::before { display: none; }
+#voyage .fitting-face.unavailable { color: #a9b7b8; }
+#voyage .fitting-face[aria-pressed="true"] { border-color: transparent; border-image: var(--kr-glass) / 6px round; background: linear-gradient(color-mix(in srgb, var(--ink) 14%, transparent) 0 0) border-box, var(--stone-bg-tideglass); box-shadow: inset 0 3px 0 var(--ink), 0 0 14px rgba(134, 185, 183, 0.24); }
+.fitting-face .plate { background: url("../assets/ui/reach/medallion-seastone.webp") center / auto 94px no-repeat; min-height: 94px; }
+.fitting-face .plate::before, .fitting-face .plate::after { display: none; }
+.fitting-face .fitting-mark { width: 38px; height: 38px; filter: none; }
+.fitting-face.unavailable .card-count { color: #a9b7b8; }
+.fitting-read { background: rgba(6, 11, 13, 0.46); }
+.fitting-read h3 { color: #f3f1e8; }
+.fitting-read p { color: #dbe3e2; }
+.fitting-read :is(.card-reason, .card-result) { color: #f4c08a; }
+.fitting-read .card-stat { background: rgba(134, 185, 183, 0.1); box-shadow: inset 0 0 0 1px rgba(134, 185, 183, 0.2); }
+.fitting-read .card-stat small { color: #b9ddda; }
+.fitting-read .card-stat span { color: #f6f1e4; }
+.fitting-read .card-stat .good { color: #a9e6d8; }
+
+/* ================================================================ 6. The diving bell */
+#voyage.fleet[data-page="dive"] .bell-map { background: #0f191e; }
+.bell-air { color: #d4ecea; }
+.bell-air span { color: #f4c08a; }
+#voyage .bell-air i { padding: 2px; border: 1px solid #55696e; border-radius: 2px; background: #0c1013; }
+.bell-air .empty { background: #26343a; }
+.bell-air .free { background: linear-gradient(180deg, #b4e4e0, #4d9693 60%, #2b6469); }
+.bell-air .return { background: linear-gradient(180deg, #f2b174, #d95d39 62%, #8c3920); }
+.bell-take { color: #f0dcbd; }
+.bell-take span { color: #c9d4d3; }
+#voyage .bell-options button { padding: 0.45rem 0.1rem; color: #f6ead2; }
+#voyage .bell-options button[data-lock] { border-image: var(--kr-glass) / 6px round; background: var(--stone-bg-tideglass); box-shadow: inset 0 3px 0 var(--reach-beacon-400); }
+#voyage .bell-options button[data-risk] { border-image: var(--kr-abyss) / 6px round; background: var(--stone-bg-abyssal); }
+.bell-options span { color: #dbe3e2; }
+.bell-options .bell-choice b { color: #f0d0aa; }
+.bell-options small { color: #a9e6d8; }
+#voyage .bell-tools button { padding: 1px 2px; }
+#voyage .bell-tools [data-order="dive.rise"]:enabled, #voyage .bell-tools [data-order="dive.cut"] { background: transparent; border-color: transparent; }
+#voyage .bell-tools [data-order="dive.cut"] { color: #ffc3a4; }
+#voyage .bell-tools button:is(:hover, :focus-visible):enabled { border-color: transparent; filter: brightness(1.18); }
+.bell-abandon { border: 6px solid transparent; border-image: var(--kr-abyss) / 6px round; background: var(--stone-bg-abyssal); padding: 0.6em; }
+.bell-prize, .bell-prize[data-ready] { padding: 0.45rem 0.7rem; border: 6px solid transparent; border-image: var(--kr-stone) / 6px round; background: var(--stone-bg-seastone-deep); box-shadow: inset 3px 0 0 var(--sea), var(--kr-sunk); }
+.bell-prize[data-ready] { border-image: var(--kr-glass) / 6px round; background: var(--stone-bg-tideglass); box-shadow: inset 0 3px 0 var(--reach-beacon-400); }
+.bell-prize h4 { color: #f6f1e4; }
+#voyage .bell-prize p { color: #d0dad9; }
+.bell-panel summary { color: #ffd9ae; }
+.bell-ledger details, .bell-sealed { border: 6px solid transparent; border-image: var(--kr-stone) / 6px round; background: var(--stone-bg-seastone-deep); padding: 0.35rem 0.5rem; }
+.bell-ledger details { box-shadow: inset 3px 0 0 var(--sea); }
+.bell-sealed { color: #a9b7b8; }
+
+/* ================================================================ 7. Ashore: the island, its work and the vault */
+.shore-summary { background: linear-gradient(transparent, rgba(6, 12, 15, 0.86) 41%); color: #f4c08a; }
+.shore-summary p { color: #e6ecea; }
+#voyage .shore-guard > [data-guard] { width: 56px; height: 56px; border: 0; border-image: none; background: url("../assets/ui/reach/medallion-seastone.webp") center / contain no-repeat; color: var(--reach-tide-100); font: 28px/1 var(--font-display); }
+#voyage .shore-guard > [data-guard]:hover { background: url("../assets/ui/reach/medallion-seastone.webp") center / contain no-repeat; }
+.shore-plans > small { color: #b6c3c3; }
+.shore-plans blockquote, #voyage .isle-job blockquote { border-left-color: var(--reach-verdigris); color: #ecd6b4; }
+.shore-company { padding: 6px 8px 0; border: 6px solid transparent; border-image: var(--kr-stone) / 6px round; background: var(--stone-bg-seastone-deep); }
+.shore-company small, .shore-tactics h4 { color: #a9e0d8; }
+.shore-tactics summary { color: #ffd9ae; }
+.shore-tactics article { border-top-color: #35474d; }
+.shore-tactics ul { color: #d0dad9; }
+#voyage .shore-plans .shore-subject { outline: 0; border-image: var(--kr-glass) / 6px round; background: var(--stone-bg-tideglass); }
+#voyage .shore-plans .coast-course:is([data-walk], [data-order]) { border: 6px solid transparent; border-width: 7px 16px; border-image: var(--kr-beacon) / 9px 19px stretch; background: transparent; box-shadow: none; }
+#voyage .isle-job { padding: 8px 10px; border: 6px solid transparent; border-image: var(--kr-stone) / 6px round; background: var(--stone-bg-seastone-deep); box-shadow: inset 3px 0 0 var(--tint), var(--kr-sunk); color: #dbe3e2; }
+#voyage .isle-job h4 { color: #f6f1e4; }
+#voyage .isle-job > small:last-child { color: #c9d4d3; }
+#voyage .isle-job > button, #voyage .isle-choices button { border-color: transparent; background: transparent; }
+#voyage .isle-choices .isle-promise { padding: 7px; background: var(--stone-bg-seastone-deep); }
+#voyage .isle-choices .isle-promise:last-child { background: var(--stone-bg-tideglass); border-image: var(--kr-glass) / 6px round; }
+#voyage .isle-promise strong { color: #ffd9ae; }
+#voyage .isle-promise small:last-child { color: #c0cccc; }
+#voyage .isle-job button:enabled:is(:focus-visible, :hover) { border-color: transparent; }
+
+#voyage.fleet[data-page="below"] > .vault-screen { background: radial-gradient(ellipse at 18% 60%, rgba(134, 185, 183, 0.08), transparent 67%), var(--stone-bg-seastone); }
+.vault-title { border-bottom-color: #45585d; }
+#voyage .vault-title h2 { color: #f3f1e8; }
+.vault-light { color: #f4c08a; }
+.vault-light i { transform: none; height: 9px; background: #26343a; }
+.vault-light i.burning { background: linear-gradient(180deg, #ffd9a0, #d95d39); box-shadow: 0 0 6px rgba(242, 177, 116, 0.5); }
+.vault-paths p { color: #d0dad9; }
+.vault-paths .vault-readout { background: #131b20; border-bottom-color: #45585d; }
+#voyage .vault-actions button { padding: 4px 6px; border: 6px solid transparent; border-image: var(--kr-stone) / 6px round; background: var(--stone-bg-seastone-deep); }
+#voyage .vault-actions button:enabled { border-color: transparent; box-shadow: inset 3px 0 0 var(--tint); color: #f6e2c2; }
+#voyage .vault-actions button:disabled { color: #b6c3c3; }
+
+/* The mornings after: two plaques over the painting. */
+#voyage .reach-dawn button:not([data-restore]) { border-color: transparent; border-radius: 0; background: transparent; color: #f1eee4; }
+#voyage .reach-dawn button:not([data-restore]):is(:hover, :focus-visible) { background: transparent; }
+#voyage .reach-dawn button:is([data-close], [data-tab="deck"]) { border-width: 7px 16px; border-color: transparent; border-image: var(--kr-beacon) / 9px 19px stretch; background: transparent; color: #fff6e6; }
+#voyage .guide-top [data-help] { border-color: transparent; background: transparent; }
+
+/* ================================================================ 8. Smaller screens */
+@media (max-width: 820px) and (orientation: portrait) {
+  #voyage.fleet:not([data-page="fight"], [data-page="view"]) .fleet-menu { border-left-width: 0; border-top-width: 6px; border-image: var(--kr-stone) / 6px 0 0 0 round; }
+  #voyage .fleet-menu nav { padding: 3px 4px; gap: 0; }
+  #voyage .fleet-menu nav button { min-height: 38px; }
+  /* The first course stays whole above the foot of a new captain's dock. */
+  #voyage .yard-pick p { min-height: 0; margin: 4px 0 6px; }
+  #voyage header button { min-width: 0; }
+  #voyage button { border-width: 6px 10px; border-image-width: 7px 12px; padding-inline: 3px; }
+}
+@media (max-width: 920px), (max-height: 590px) {
+  .fitting-face .plate { background-size: contain; min-height: 0; }
+  .fitting-face .fitting-mark { width: 19px; height: 19px; }
+  #voyage .fitting-face, #voyage .fitting-face.unavailable { padding: 2px 3px; }
+  #voyage .fitting-hand { border-width: 9px; border-image-width: 9px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #voyage .fleet-menu nav { padding: 2px; gap: 0; }
+  #voyage .fleet-menu nav button { min-height: 38px; }
+  #voyage button { min-height: 38px; }
+}
+@media (max-width: 680px), (max-height: 510px) {
+  #voyage[data-contact] .watch-gauge .watch-meter { height: 7px; }
+  #voyage[data-contact] header button { min-height: 40px; border-width: 5px 9px; border-image-width: 6px 10px; padding: 0 2px; }
+  #voyage[data-contact] .sea-orders button, #voyage[data-contact] .sea-cards button { border-width: 4px; border-image-width: 4px; padding: 0; }
+  #voyage[data-contact] .watch-action strong { line-height: 1.24; }
+  #voyage[data-contact] .watch-action small { margin-top: 1px; }
+  #voyage[data-contact] .watch-cost { right: 1px; top: 1px; }
+}
+@media (max-width: 820px) and (orientation: portrait), (max-height: 540px) {
+  #voyage .bell-options button { border-width: 5px; border-image-width: 5px; padding: 0.3rem 0; }
+  #voyage .bell-tools button { border-width: 5px 8px; border-image-width: 6px 10px; padding: 0; }
+}
+/* The smallest phones: the station battle filled the screen to the pixel, so its edges give back what they take. */
+@media (max-width: 365px), (max-height: 710px) and (max-width: 680px) {
+  #voyage[data-contact] header { padding-block: 3px; }
+  #voyage[data-contact] header button { min-height: 38px; border-width: 4px 8px; }
+  #voyage[data-contact] footer { gap: 3px; padding-block: 3px max(3px, env(safe-area-inset-bottom)); }
+  #voyage[data-contact] [data-order="end"] { min-height: 38px; border-width: 5px 13px; border-image-width: 7px 16px; }
+  #voyage[data-contact] :is(.sea-orders, .sea-cards) button { border-width: 3px; border-image-width: 4px; }
+  #voyage[data-contact] .sea-orders button[data-hand] { border-width: 3px; border-image-width: 4px; padding: 0; font-size: 10.5px; }
+}

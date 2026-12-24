@@ -13,6 +13,14 @@ export function documentHtml(hosted=false) {
     const css=readFileSync(resolve(dir,file),'utf8');
     html=html.replace('<link rel="stylesheet" href="'+file+'">',()=>'<style>'+css+'</style>');
   }
+  // The Reach's painted kit, last. Hosted at tools/crew-orders.html its ../assets addresses are the game's own;
+  // an exported copy carries the pictures.
+  for(const file of ['ui-kit-reach.css','ui-kit-reach-bells.css']) {
+    let css=readFileSync(resolve(dir,'../../../../css',file),'utf8');
+    if(!hosted) css=css.replace(/url\("\.\.\/(assets\/ui\/reach\/[\w-]+\.webp)"\)/g,(_,picture)=>
+      'url(data:image/webp;base64,'+readFileSync(resolve(dir,'../../../..',picture)).toString('base64')+')');
+    html=html.replace('<link rel="stylesheet" href="../../../../css/'+file+'">',()=>'<style>'+css+'</style>');
+  }
   return html;
 }
 

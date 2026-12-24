@@ -177,9 +177,11 @@ function headers(p,current=null) {
   get('hull').innerHTML=now.hp+' <span>/ '+maximum+'</span>';
   get('foe').innerHTML=now.foe+' <span>/ '+s.maxFoe+'</span>';
   meter('playerBar',now.hp,projected.hp,maximum);
+  get('playerBar').toggleAttribute('data-low',now.hp<=maximum/3);
   meter('enemyBar',now.foe,projected.foe,s.maxFoe);
   const wake=now.wake+(projected.wake!==now.wake?' → '+projected.wake:'');
   get('wake').innerHTML=art('wave')+' Wake '+wake+(!current && p.breach?' · Breach!':'');
+  get('wake').style.setProperty('--wake',Math.min(1,projected.wake/100));
   get('wake').classList.toggle('danger',(!current&&p.breach)||projected.wake>=70);
   const a=p.incoming;
   const status=get('enemyOrder');
