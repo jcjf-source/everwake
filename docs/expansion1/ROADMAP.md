@@ -25,6 +25,7 @@ Open the printed local link for the [first voyage](PLAYTEST.md#start-here). Chec
 - [x] On `main`, add [spectrum waves, foam lace and reflected light](https://github.com/jcjf-source/everwake/pull/255) and keep the Waterline camera above high crests.
 - [x] Combine the renderer with the first voyage on `main`. Keep the opening route, signal boats, saved courses and public lock intact.
 - [x] Sail the [squall crossing](PLAYTEST.md#from-the-waterline) on seed `dawn`. Check all three Waterline views and the transition to combat in Chrome with high quality, reduced motion at low quality and the painted fallback.
+- [x] Run the sea up the beaches with wet sand, wash and foam, break surf round passing islands and carry the Reach's painted interface kit into every screen (2026-12-24).
 
 ## 2. Combat depth
 

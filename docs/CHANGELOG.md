@@ -5,11 +5,35 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Where the sea meets the land (2026-12-24)
+
+- The sea runs up the beaches of the Drowned Reach. Waves wash in and draw back, leaving wet sand and foam over clear shallows, where the water used to stop at a dark hex wall. Rock keeps its drop, with foam at its foot.
+- Passing islands have surf breaking round them at the Waterline.
+
+### The Drowned Reach's painted interface (2026-12-24)
+
+- Every screen of the Reach now wears its own painted kit: the map at sea, the Waterline and its compass, chart, log, lookout, dock, shipyard, islands, diving and Four Bells.
+- One lit order to a screen. A course that will cost hull is chained in iron on the map, the chart and the Waterline.
+- In Four Bells your hull bar turns red when it is low, and the Wake fills towards Stirred and Close as you plan.
+- On narrow phones the ship's name, course and Wake are no longer cut short, the lantern no longer covers "Hull", and **Stop sailing** keeps its place when a light comes into hail.
+- The cliff stair's buttons match the rest of the game.
+
+### A pass over the whole game (2026-12-24)
+
+- **Saves:** a charged card found with a full pouch as an expedition ended could make the sanctuary refuse to save. It no longer can, and saves already caught by it load again.
+- A save carried to another browser keeps its workbench and armoury open.
+- **Rewards once:** looking at the held cliff stair again, or taking a cave's or ruin's nooks and leaving, no longer pays each time in one expedition.
+- **Phones:** words no longer run under the clasps of Keep, End turn and the Atlas tabs. Land names, insight and long item names are said whole. Your health stays readable beside the warning that a blow would kill you.
+- A hint about fighting waits for a fight. The book of the realm is called the Atlas everywhere. Burn, Exposed, Flurry and Bandolier say what they do.
+- **Tablets:** the title takes well under half the graphics memory. Trying on cloaks and lanterns, and going up and down the cliff stair, no longer use up more each time.
+- Sound comes back with your next tap after a phone call. The first visit downloads about 4 MB less. After an update, a reload gets the new version whole.
+- **At sea:** salvage and shelter say what the ship will gain. A new tide keeps the battle rules you chose. First mates, Battery and Asha describe the card rules truly.
+
 ### The Drowned Reach on `main` (2026-12-23)
 
 - The private campaign now uses the [new Four Bells combat](expansion1/PLAYTEST.md#what-to-try-in-combat). The three [Lantern Isle studies](../tools/harbour/README.md) remain separate from the voyage. The [naval art prompts](expansion1/CARD_ART_PROMPTS.md) cover the 122 base designs.
 - `npm run build:playtest` creates a separate private phone build. Its save survives closing the tab and stays separate from the ordinary game. GitHub Pages can carry it at an [unlisted link](expansion1/PLAYTEST.md#start-here), apart from the public game, which still ends at the overlook.
-- A painted [interface kit for the Reach](../tools/ui-kit-reach.html): frames, buttons, dividers and seals in sea stone and tide glass. No screen uses it yet.
+- A painted [interface kit for the Reach](../tools/ui-kit-reach.html): frames, buttons, dividers and seals in sea stone and tide glass.
 
 ### Fewer files to load
 
