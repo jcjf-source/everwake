@@ -160,7 +160,7 @@ export function voyageNews({ mended = null, aside = null, surfaced = false } = {
         `The Drowned Reach part of your save could not be read: ${aside.error}.`,
         aside.copied ? 'Nothing is lost. The whole save is put aside in this browser, and you can download it here or from the Menu.'
           : 'It is still in your save, but there was no room to put a copy aside. Download it now to be safe.',
-        `The rest of your game is as you left it.${surfaced ? ' You are back at the pass, at the top of the stair.' : ''}`,
+        `The rest of your game is as you left it.${surfaced ? ' You are back at the pass, at the top of the stair.' : ''} Going down again begins a new voyage.`,
       ],
       download: true,
     };
