@@ -30,11 +30,11 @@ export function watchEffects(state,carry) {
     // Close-range hardware now rewards firing twice in a single hand.
     if(state.cardOrders?hit:shot.range<142) {
       if(spend('ram')) shot.damage+=7;
-      if(!bow && skills.grape) shot.damage+=4;
+      if(!bow && skills.grape) shot.damage+=2;
     }
     if(!hit && spend('flare')) shot.damage+=3;
     if(bow) {
-      if(skills.lines) guard+=2;
+      if(skills.lines) guard+=1;
       if(skills.lance) armour=0;
       if(spend('needle')) {armour=0;shot.damage+=7;}
       if(spend('double')) {shot.damage+=5;bank();}
@@ -83,8 +83,8 @@ export function watchEffects(state,carry) {
     if(e.cmd.power && e.cmd.station==='guns' && !e.cancelled) fired=true;
     if((state.cardOrders?e.cmd.station==='helm':e.bend) && !turned) {
       turned=true;
-      guard+=Number(!!gear.spring)+3*Number(!!mods.mantle)+3*Number(!!skills.surf);
-      if(skills.wheel) bonus+=2;
+      guard+=Number(!!gear.spring)+3*Number(!!mods.mantle)+2*Number(!!skills.surf);
+      if(skills.wheel) bonus+=1;
       recovery+=fit.serpent;
     }
     if(e.id==='brace') {recovery+=fit.braceHeal;wake-=fit.petrel;}

@@ -74,11 +74,11 @@ export function upgradeText(s,mod) {
 }
 export const techniqueText=(s,id)=>aimedContact(s) && oldRules[id] || TECHNIQUES[id];
 export const TECHNIQUES={
-  wheel:'The first helm card each round adds 2 to the next hit.',
-  surf:'The first helm card each round grants 3 guard.',
-  grape:'After a weapon hit, later gun hits this turn deal 4 more damage.',
+  wheel:'The first helm card each round adds 1 to the next hit.',
+  surf:'The first helm card each round grants 2 guard.',
+  grape:'After a weapon hit, later gun hits this turn deal 2 more damage.',
   felt:'The first loud shot of each round makes 12 less Wake.',
-  lines:'Bow hits grant 2 guard.',
+  lines:'Bow hits grant 1 guard.',
   lance:'Bow hits ignore armour.',
 };
 

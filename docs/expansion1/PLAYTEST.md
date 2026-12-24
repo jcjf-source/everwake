@@ -447,10 +447,10 @@ Use `node tools/sim/seaTrials.mjs 12 --bells` for 780 isolated Four Bells encoun
 | Choir of Glass | 8 | 12 | 12 | 12 |
 | Furnace of the East | 0 | 12 | 12 | 12 |
 | Green Maw | 0 | 12 | 12 | 12 |
-| Drowned Admiral | 0 | 1 | 9 | 12 |
+| Drowned Admiral | 0 | 1 | 7 | 12 |
 | Leviathan | 0 | 0 | 0 | 12 |
 
-**Stock** carries Oak ribs and a Mist flask. **Whaler** and **Powder** carry Fine pairs, fixed systems and treasures. **Fleet** changes hull, gear and ranks at each depth. These comparisons deliberately take some ships into seas where you could not buy them yet. The equipped fleet averaged 8.3 turns and 8 damage taken against the Leviathan, finishing at full hull all twelve times. Before station techniques came free with systems it took 34 and finished at full hull five times, so watch whether the last fight is now too gentle. The 12 openings per matchup give a playtest starting point. A live campaign also carries damage, Wake and decisions about what to buy.
+**Stock** carries Oak ribs and a Mist flask. **Whaler** and **Powder** carry Fine pairs, fixed systems and treasures. **Fleet** changes hull, gear and ranks at each depth. These comparisons deliberately take some ships into seas where you could not buy them yet. The equipped fleet averaged 8.5 turns and 16 damage taken against the Leviathan, and 26 damage against the Drowned Admiral. Station techniques now come free with systems and all work at once, so four of them are weaker than when you bought three. Together they are worth about what the best three were. Watch whether the last fights still feel dangerous. The 12 openings per matchup give a playtest starting point. A live campaign also carries damage, Wake and decisions about what to buy.
 
 Use `node tools/sim/shoreTrials.mjs 8` for 480 land trials with full health, Bryn, one potion and no oath or terrain bonuses. A new deck beat the Drowned Sexton 8/8 times and the Last Pallbearer 0/8. A honed veteran deck with the fully upgraded shield crew beat the Last Pallbearer 8/8. The naval results and these land results are from 24 December 2026. The land trials use each guard’s base strength, which is less than a new chart’s.
 

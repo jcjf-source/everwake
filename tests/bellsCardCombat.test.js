@@ -114,7 +114,7 @@ test('The same hand and gear resolve identically even if a different scene is re
     p.calls,p.shots.map(e=>[e.dealt,e.shot.hits,e.shot.rake]),p.next.mark,p.next.wake,p.next.deck];
   const left=plot(start,plan,rig);
   assert.deepEqual(left.calls,['ram','ram']);
-  assert.equal(left.events[2].dealt,left.kit.snap.power+7+4);
+  assert.equal(left.events[2].dealt,left.kit.snap.power+7+2);
   for(const x of [1,75,170,600]) {
     const turned={...start,player:{x:-x,z:0,h:1.2},enemy:{x,z:0,h:-1.2}};
     const other=plot(turned,plan,rig);
