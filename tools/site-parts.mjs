@@ -33,15 +33,30 @@ export function bundledHtml(html, { css, js }) {
     .replace(ENTRY, `<script type="module" src="${js}"></script>`);
 }
 
+/**
+ * What the public game never holds, by its path from the repository's root: the private world and its tools, and Lantern
+ * Isle in 3D with its page, styles and art. The public build stops if one of its scripts or stylesheets has any.
+ */
+const PRIVATE = /^(?:tools\/|src\/world\/(?:campaign|reach)\.js|src\/systems\/playtestSlot\.js|src\/render\/isle\/|src\/ui\/isleHome\.js|css\/(?:isle|reach)\.css|assets\/harbour(?:\/|$))/;
+
+/** Those of `paths` (from the root, with `/`, any `?options` after them) that must stay out of the public game. */
+export const privateAmong = (paths) => paths.filter((path) => PRIVATE.test(path));
+
+/** Names of Lantern Isle's own code, styles and art. No module, stylesheet or page of the public game writes one. */
+const ISLE_WORDS = /\b(?:makeIsle|prefetchIsle|isleHome|isleVisit)\b|\bisle-(?:view|model|horizon|place|line|book|tip|reset|page)\b|\bassets\/harbour\b/g;
+
+/** What of Lantern Isle in 3D is written in `text`, a script, stylesheet or page of the public game: nothing, or the build stops. */
+export const isleIn = (text) => [...new Set(text.match(ISLE_WORDS) ?? [])];
+
 /** Art only the Drowned Reach draws: it is in the playtest's own copy, and is not put on the public site. */
 const REACH_ART = ['assets/ui/reach/', 'assets/models/lantern-skiff'];
 
 /**
- * Does the file at `path` (from the repository's root, with `/`) belong on the public site? Not a model's source, nor the
- * Reach's art, unless the public game's own code or styles (`shipped`) have come to ask for it.
+ * Does the file at `path` (from the repository's root, with `/`) belong on the public site? Not a model's source, nor
+ * Lantern Isle's art. The Reach's other art only once the public game's own code or styles (`shipped`) ask for it.
  */
 export function isPublicAsset(path, shipped) {
-  if (/\.blend\d*$/.test(path)) return false;
+  if (/\.blend\d*$/.test(path) || privateAmong([path]).length) return false;
   const art = REACH_ART.find((p) => path.startsWith(p));
   return !art || shipped.includes(art.slice('assets/'.length));
 }
