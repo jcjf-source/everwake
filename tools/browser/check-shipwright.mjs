@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { startReachPreview } from '../serve.mjs';
 import { startSession, VIEWPORTS } from './cdp.mjs';
+import { openPage } from './shipPages.mjs';
 import { HULLS } from '../../src/data/shipyard.js';
 
 const stations=process.argv.includes('--stations');
@@ -46,8 +47,7 @@ async function enter(touch,previous) {
   await shot(touch?'cutter-touch':'starter-cutter');
   await tap('.yard-pick [data-order="hull.0"]',touch);
   assert.equal((await command()).hullId,0);
-  await tap('#voyage nav [data-tab="locker"]',touch);
-  await tap('#voyage nav [data-tab="ships"]',touch);
+  await openPage(s,'ships',sel=>tap(sel,touch));
   await wait("!!document.querySelector('#voyage .yard-list')");
 }
 async function inspect(i) {
@@ -94,11 +94,10 @@ try {
   await tap('[data-aspect="1"]');
   await s.wait(520);
   await shot('port');
-  await tap('#voyage nav [data-tab="deck"]');
+  await openPage(s,'deck',tap);
   assert.equal(await s.ev(view('.yard-turn')+'===null'),true);
   assert.deepEqual(await command(),before);
-  await tap('#voyage nav [data-tab="locker"]');
-  await tap('#voyage nav [data-tab="systems"]');
+  await openPage(s,'systems',tap);
   await shot('upgrades');
   // The card deck quotes one Broadside. The older station view shows
   // three lanes hitting together and the bonus for the weak point.

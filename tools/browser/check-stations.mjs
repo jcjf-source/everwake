@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { startReachPreview } from '../serve.mjs';
 import { startSession, VIEWPORTS } from './cdp.mjs';
+import { openPage } from './shipPages.mjs';
 import { startAtHarbour } from '../previewReach.js';
 import { createTurnSystem } from '../../src/core/game.js';
 import { serializeGame, parseSave } from '../../src/systems/persistence.js';
@@ -75,7 +76,7 @@ try {
   await s.send('Page.navigate',{url});
   await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')");
   await enter(port);
-  await tap('[data-tab="systems"]');
+  await openPage(s,'systems',tap);
   await tap('.stations-link');
   await shot('train');
   await fit();
