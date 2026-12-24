@@ -71,8 +71,9 @@ function tall(ship,scale,[along,out]) {
 }
 
 /** The skiff as skiffStage.js fits her out, taken down to the parts that show.
+ * `light`: with the hull and rig the map has for her, a quarter of the triangles.
  * If her model would not open she is the map's carved boat, as at sea. */
-function skiff(ship,scale,[along,out]) {
+function skiff(ship,scale,[along,out],light) {
   const rig=new T.Group();
   let bannerMat=null;
   if(SKIFF) {
@@ -86,7 +87,8 @@ function skiff(ship,scale,[along,out]) {
   rig.position.set(along,0,out);
   rig.updateMatrixWorld(true);
   const parts=[];
-  rig.traverseVisible(o=>{if(o.isMesh) parts.push(o);});
+  const full=SKIFF?.get('skiff'),hull=light && full?SKIFF.get('skiffMap'):full;
+  rig.traverseVisible(({isMesh,geometry,material,matrixWorld})=>{if(isMesh) parts.push({geometry:geometry===full?hull:geometry,material,matrixWorld});});
   const sum=read=>parts.reduce((n,{geometry:g})=>n+read(g),0),points=g=>g.attributes.position.count;
   const to=painted(sum(points),sum(g=>g.index?.count??points(g))),{pigment,bake,flex}=to;
   const kinds=[BOARD,BOARD,CLOTH,POST,METAL,LIGHT],plain=new T.Color(1,1,1);
@@ -124,8 +126,9 @@ function skiff(ship,scale,[along,out]) {
     foot:{at:[along,out],half:[1.042*scale,.347*scale]}};
 }
 
-/** The Cairn's material, with sails and flags that move. */
-function surface(uniforms,material) {
+/** The Cairn's material, with sails and flags that move. (What has no `flex` of its own reads as still, so the island
+ * takes the same material and there is one shader to build.) */
+export function surface(uniforms,material) {
   const m=material();
   Object.assign(m.uniforms,uniforms);
   m.vertexShader=m.vertexShader.replace('attribute vec4 bake;','attribute vec4 bake, flex;')
@@ -150,12 +153,12 @@ function looks(id,ship) {
 // taken back. They hold no more than 8.5 MB, and nothing on the graphics card
 // once their stage has let them go.
 const KEPT=2, made=new Map();
-function built(id,ship) {
-  const key=looks(id,ship);
+function built(id,ship,light) {
+  const key=looks(id,ship)+(light && !id?'/light':'');
   let it=made.get(key);
   made.delete(key);
   if(!it) {
-    const {scale,off}=berths[id],{to,...rest}=(id?tall:skiff)(ship,scale,off);
+    const {scale,off}=berths[id],{to,...rest}=(id?tall:skiff)(ship,scale,off,light);
     shade(to.position,to.index,to.bake);
     const geometry=new T.BufferGeometry();
     geometry.setAttribute('position',new T.BufferAttribute(to.position,3));
@@ -180,10 +183,11 @@ let spare;
  * slots, refits, banner, prow, carvings}, as in the save); without it she is
  * as first sold. `uniforms` and `material` are both from one `lighting()`.
  * `ties` and `lantern` are points on `object`. `foot` is where she meets the
- * water: her middle on it (x, z), and half her length and beam.
+ * water: her middle on it (x, z), and half her length and beam. `light`: a
+ * plainer model, for a slow phone (only the skiff has one).
  */
-export function makePierShip(hullId,uniforms,ship={},{material=(spare??=lighting()).material}={}) {
-  const id=berths[hullId]?hullId:0,{geometry,ties,lantern,foot}=built(id,{...ship,hullId:id});
+export function makePierShip(hullId,uniforms,ship={},{material=(spare??=lighting()).material,light=false}={}) {
+  const id=berths[hullId]?hullId:0,{geometry,ties,lantern,foot}=built(id,{...ship,hullId:id},light);
   const object=new T.Mesh(geometry,surface(uniforms,material));
   object.name='boat';
   // (Disposing of the geometry gives back its buffers. A stage that draws it later sends it again.)
