@@ -50,7 +50,7 @@ export function squallStrength(w,h,mile) {
 }
 // Most of the sea is dry. Ask which water a hex belongs to only where the
 // front is strong enough for the answer to matter: a chart asks thousands.
-const DRIEST=Math.min(...WATERS.map(r=>r.squall));
+const DRIEST=/* @__PURE__ */(()=>Math.min(...WATERS.map(r=>r.squall)))();
 export function squallAt(w,h,mile,s) {
   const power=squallStrength(w,h,mile);
   return power>DRIEST && !(s && sheltered(w,s,h)) && power>WATERS[s?waterAt(w,s,h):0].squall;
