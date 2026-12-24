@@ -116,6 +116,7 @@
 }
 #app[data-reach] #context-actions .hud-button { border-width: 7px 16px; padding-inline: 0.35rem; }
 #app[data-reach] #context-actions :is(.hud-button--cast, .hud-button--sail-route, .hud-button--stop-sail),
+#app[data-at-sea] #context-actions .hud-button--sail, /* (back to a fight or a dive) */
 #app[data-reach] #context-actions:not(:has(.hud-button--sail-route)) .hud-button--land {
   border-image: var(--sea-beacon) / 10px 20px stretch;
   color: var(--cream-50);
