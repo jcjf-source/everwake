@@ -5,7 +5,7 @@
 }
 #voyage .isle-job h4 { margin:4px 0; font:600 1.3em/1.15 var(--font-display); color:#fff1d1; }
 #voyage .isle-job p { line-height:1.37; margin:.5em 0; }
-#voyage .isle-job small { color:var(--tint); display:block; font-size:.9em; }
+#voyage .isle-job small { color:var(--tint); display:block; font-size:max(12px,.9em); }
 #voyage .isle-job > small:last-child { color:#dfc7b0; margin-top:9px; }
 #voyage .isle-job > button { width:100%; background:#203336; border-color:var(--tint); }
 #voyage .isle-job blockquote { margin:9px 0; padding-left:.8em; }

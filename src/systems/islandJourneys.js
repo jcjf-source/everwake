@@ -5,6 +5,7 @@ import { VAULTS } from '../data/islandVaults.js';
 import { inText, portName } from '../data/archipelago.js';
 import { sworn } from '../data/banners.js';
 import { near, port } from '../world/seaChart.js';
+import { sentriesToGo } from './firstChain.js';
 import { isPlain, isInt } from './saveValues.js';
 import { walkVault, vaultMoves, vaultGoal } from './vaultWalk.js';
 
@@ -64,11 +65,12 @@ export function belowOrders(s) {
 
 // A bypass grants no combat rewards or healing. An oath always requires
 // both fights, even when its owner finds a way underneath the sentries.
+// Once the last guard will fight, any sentry left is there for its loot.
 function slipPast(s,indices) {
   if(sworn(s)) return ' Oath active. Both sentries must be fought.';
-  const passed=indices.filter(i=>!s.sites.includes(s.shore+'.'+i));
+  const passed=indices.filter(i=>!s.sites.includes(s.shore+'.'+i)).slice(0,sentriesToGo(s));
   for(const i of passed) s.sites.push(s.shore+'.'+i);
-  return passed.length?' Bypassed '+passed.length+(passed.length===1?' sentry.':' sentries.'):'';
+  return passed.length?' Bypassed a sentry. The last guard will fight.':'';
 }
 
 function emerge(s,q,record,loot) {
@@ -83,7 +85,7 @@ function emerge(s,q,record,loot) {
     s.note+=' +2 pearls.';
   }
   record.haul|=4|loot;
-  s.note+=slipPast(s,loot===3?[1,2]:[1]);
+  s.note+=slipPast(s,[1]);
   delete s.below;
 }
 

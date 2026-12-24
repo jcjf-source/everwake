@@ -41,6 +41,8 @@ async function tap(sel,touch=false) {
 }
 async function fight(sea,index=3,name,phase=0,flat=false) {
   const g=shore(sea,index);
+  // The fixture's captain has the sanctuary's starter deck, which today's captains outlast: enough health to see each act.
+  g.player.maxHealth=g.player.health=160;
   issueOrder(g,'site.'+index);
   const d=COMPANIES[sea][[0,1,0,2][index]];
   const turns=createTurnSystem();

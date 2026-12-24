@@ -77,7 +77,7 @@ export function coastBook(game,log=false) {
   const notes=log && s.sites.filter(id=>id.endsWith('.3')).map(id=>keeperEntry(s,id.split('.')[0])).join('');
   const launch=s.shore?'Cast off &amp; plot':'Plot a course';
   const head=`<div class="coast-head"><strong>${title}</strong>${lamps(count,need)}<span>${count}/${need}</span></div>`;
-  const body=`<p>${text}</p>${!count?'<p>Choose any '+inWords(need)+' islands. Break the blockade, beat the sentries, then the last guard ashore.</p>':''}
+  const body=`<p>${text}</p>${!count?'<p>Choose any '+inWords(need)+' islands. Break the blockade, beat a sentry, then the last guard ashore.</p>':''}
     ${routes.length?`<b>${launch}</b><div class="fleet-grid">${routes.map(route=>course(game,route)).join('')}</div>`:''}
     ${log?notes:'<button class="coast-log" data-tab="log">Read the log</button>'}`;
   return s.chains?`<details class="coast-book"><summary>The missing keepers · ${ports}/6</summary>${body}</details>`:

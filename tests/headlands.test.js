@@ -4,7 +4,7 @@ import { startAtHarbour } from '../tools/previewReach.js';
 import { serializeGame, restoreGame } from '../src/systems/persistence.js';
 import { floodWalkable } from '../src/world/world.js';
 import { hexEquals, hexDistance, hexKey, hexNeighbors } from '../src/world/hex.js';
-import { chartWorld, port } from '../src/world/seaChart.js';
+import { CHART, chartWorld, port } from '../src/world/seaChart.js';
 import { LANDFALLS } from '../src/data/landfalls.js';
 import { createTurnSystem } from '../src/core/game.js';
 import { plan, plotIntercept } from '../src/ui/sailing.js';
@@ -15,7 +15,7 @@ const old=chartWorld(w.seed,w.radius,2);
 const snapshot=()=>serializeGame(home,{savedAt:'2026-12-23T00:00:00.000Z'});
 
 test('the twelve story islands grow around the same landings, with paths on both generations',()=>{
-  assert.equal(w.generatorVersion,3);
+  assert.equal(w.generatorVersion,CHART);
   assert.deepEqual(w.islands.map(p=>p.landing),old.islands.map(p=>p.landing));
   assert.equal(Object.keys(w.chart.inland).length,12);
   for(const p of w.islands) {

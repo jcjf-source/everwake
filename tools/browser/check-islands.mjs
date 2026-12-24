@@ -219,7 +219,8 @@ async function floor(q,first=false) {
   const result=await ship();
   assert.equal(result.isles[q.ruin].haul,7);
   assert.equal(result.pearls,2);
-  assert.ok(result.sites.includes(q.deep+'.1') && result.sites.includes(q.deep+'.2'));
+  // One sentry is all an ordinary island asks for: the relic leaves the second for its loot.
+  assert.ok(result.sites.includes(q.deep+'.1') && !result.sites.includes(q.deep+'.2'));
   assert.equal(result.below,undefined);
   await shot(q.deep+'-relic');
   console.log(q.dungeon,'passed with both caches.');

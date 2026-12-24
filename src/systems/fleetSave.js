@@ -21,6 +21,8 @@ import { intentOK } from './navalIntents.js';
 import { OFFICERS, mate, recruited, drills } from '../data/company.js';
 import { LEGENDS, legendId, revealed } from '../data/legends.js';
 import { REGIONS, SEAS, docksNeeded } from '../data/archipelago.js';
+import { sentriesToGo } from './firstChain.js';
+import { deedsFit } from './deeds.js';
 import { bannerRank } from '../data/banners.js';
 import { earnedPrizes } from './seaPrizes.js';
 import { convoyFits } from './convoys.js';
@@ -128,7 +130,7 @@ export function fleetFits(s,w,pos) {
     if (s.taken.includes(legendId(i)) && (!revealed(s,i) || !s.parts.includes(LEGENDS[i].reward))) return false;
     if (!s.season && s.parts.includes(LEGENDS[i].reward) && !s.taken.includes(legendId(i))) return false;
     for (const id of row) {
-      if (s.sites.includes(id+'.3') && (!s.sites.includes(id+'.1') || !s.sites.includes(id+'.2'))) return false;
+      if (s.sites.includes(id+'.3') && sentriesToGo(s,id)) return false;
     }
   }
   // A pre-tier captain could already own a Whaler or Galleon one
@@ -148,6 +150,6 @@ export function fleetFits(s,w,pos) {
     if (!hexEquals(s.at,pos)) return false;
   } else if (!port(w,s.shore) || !hexEquals(s.at,mooring(w,s.shore)) || w.islandAt(pos)?.id!==s.shore) return false;
   if (s.raid!==null && (s.battle || s.sites.includes(s.raid) || !w.chart.sites[s.shore]?.some(t=>t.id===s.raid && t.foes.length>0))) return false;
-  return harbourFits(s) && journeysFit(s,w,pos) && stationsFit(s) && lastWatchFits(s) && diveFits(w,s) && convoyFits(s,w) &&
+  return harbourFits(s) && deedsFit(s,w) && journeysFit(s,w,pos) && stationsFit(s) && lastWatchFits(s) && diveFits(w,s) && convoyFits(s,w) &&
     playtimeFits(s) && bookFits(s) && signalsFit(s) && battleOK(s.battle,s,w);
 }

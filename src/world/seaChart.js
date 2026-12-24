@@ -7,7 +7,7 @@ import { placeSignals } from './signalLanes.js';
 import { findPath } from './pathfinding.js';
 import { LEGENDS, revealed, legendId } from '../data/legends.js';
 import { STORIES } from '../data/islandStories.js';
-import { COMPANIES } from '../data/enemies/shoreTypes.js';
+import { COMPANIES, SHORE_STRENGTH } from '../data/enemies/shoreTypes.js';
 import { squallAt, patrolRange, indexBeacons, MAX_PATROL_RANGE } from './seaWeather.js';
 import { seaStep } from './seaHazards.js';
 import { activeTracks, roamer, roamingContact } from './seaLife.js';
@@ -23,9 +23,15 @@ export const cleared = (s,id) => id==='harbour' || s.sites.includes(id+'.3');
 export const unlocked = (s,id) => regionOf(id)<=s.chains;
 export const near = (a,b) => hexDistance(a,b)<=1;
 
-/** Sentinels teach one half of a captain's pattern at a time. At the
- * stronghold, a mixed watch can combine those moves in the same turn. */
-export function shoreWatch(id,index,roll) {
+/** The chart drawn for a new voyage. A save says which one its islands, line-ups and patrols came from, and keeps it:
+ * 2 is the first coastline, 3 grew the story islands, 4 has the line-ups, the shore strength and the guardians kept
+ * out of sight below. */
+export const CHART=4;
+
+/** Sentinels teach one half of a captain's pattern at a time: a beast of
+ * the island first, then one soldier. The last guard of an outpost is the
+ * pair, and the captain of a fortress has the moves of both. */
+export function shoreWatch(id,index,roll,chart=CHART) {
   if (!index) return [];
   const sea=regionOf(id), port=REGIONS[sea].indexOf(id);
   const [one,two,chief]=COMPANIES[sea];
@@ -33,12 +39,24 @@ export function shoreWatch(id,index,roll) {
   const back=port%2?one.id:two.id;
   const wild=SEAS[sea].land;
   const beast=wild[roll%wild.length];
-  if (index===1) return [port%3===2 || flagship(id)?back:beast];
+  if (index===1) return [flagship(id) || chart<4 && port%3===2?back:beast];
   if (index===2) return [lead];
   if (flagship(id)) return [chief.id];
+  if (chart>=4) return [lead,back];
   if (sea===0 || sea===1 && port<3) return [back];
   return port%3===2?[lead,back]:[back,beast];
 }
+
+/** This captain has yet to win a dock. */
+export const firstLanding=s=>!s.season && !s.chains && !s.sites.some(id=>id.endsWith('.3'));
+
+/** Who stands at a site for this captain. The first dock they ever win, wherever it is, has a single last guard:
+ * the pair waits until they have seen what one soldier does. */
+export const shoreGuard=(s,site)=>site.index===3 && site.foes.length>1 && firstLanding(s)?site.foes.slice(-1):site.foes;
+
+/** The ordinary ships of a sea. Until its guardian has fallen nothing of the guardian's kind is met there. */
+export const seaFoes=(w,sea,fallen=false)=>w.generatorVersion<4 || fallen?SEAS[sea].foes:
+  SEAS[sea].foes.filter(kind=>kind!==SEAS[sea].guardian);
 
 function shoreSites(w,p) {
   const beach = p.landing.land;
@@ -51,7 +69,7 @@ function shoreSites(w,p) {
     const at = cells.reduce((a,b)=>score(a)>=score(b) ? a : b);
     chosen.push(at);
     const roll = hashInts(w.seedNumber,at.q,at.r,index);
-    const foes=shoreWatch(p.id,index,roll);
+    const foes=shoreWatch(p.id,index,roll,w.generatorVersion);
     return { id:p.id+'.'+index, index, name, at, foes };
   });
 }
@@ -76,17 +94,18 @@ function indexPassages(w,marks) {
   return index;
 }
 
-export function chartWorld(seed,radius,terrainVersion=3) {
-  const w = createReachWorld(seed,radius,ARCHIPELAGO,terrainVersion===2?null:headlands);
+export function chartWorld(seed,radius,terrainVersion=CHART) {
+  const drawn = createReachWorld(seed,radius,ARCHIPELAGO,terrainVersion===2?null:headlands);
+  const w = terrainVersion>=2 && terrainVersion<CHART ? drawn : { ...drawn, generatorVersion:CHART, companies:SHORE_STRENGTH };
   const sites = {}, marks = [], occupied = new Set();
   const add = m => { marks.push(m); occupied.add(hexKey(m.at)); };
   for (const p of w.islands) {
     if (p.id==='harbour') continue;
     const sea = regionOf(p.id);
-    const zone = SEAS[sea];
+    const foes = seaFoes(w,sea);
     const berth = p.landing.water;
     sites[p.id] = shoreSites(w,p);
-    const species = i => zone.foes[hashInts(w.seedNumber,p.centre.q,p.centre.r,i)%zone.foes.length];
+    const species = i => foes[hashInts(w.seedNumber,p.centre.q,p.centre.r,i)%foes.length];
     add({ id:p.id, port:p.id, at:berth, type:'guard', sea, kind:species(0) });
     for (let i=1;i<=4;i++) {
       const choices = hexRing(p.centre,10+i).filter(h=>w.isSailable(h)
@@ -240,7 +259,7 @@ export function shoreLineup(game,site) {
   const hosts=hexesInRange(at,3).filter(h=>!hexEquals(h,at)
     && game.world.tileAt(h)?.island===game.ship.shore && game.world.isWalkable(h))
     .sort((a,b)=>hexDistance(a,site.at)-hexDistance(b,site.at));
-  return site.foes.map((type,i)=>({type,home:hosts[i],transient:true}));
+  return shoreGuard(game.ship,site).map((type,i)=>({type,home:hosts[i],transient:true}));
 }
 
 export function landPath(game,dest) {

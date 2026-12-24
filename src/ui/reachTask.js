@@ -5,6 +5,7 @@
  * no step to go stale. The lit button of the action row follows the same step. */
 import { REGIONS, SEAS, docksNeeded, flagship, inWords, portName } from '../data/archipelago.js';
 import { moored, siteOrders } from '../systems/fleet.js';
+import { deedTask } from '../systems/deeds.js';
 import { coastPorts, sentriesToGo, siteToTake } from '../systems/firstChain.js';
 import { canTune } from '../bells/tuning.js';
 import { fittedDeck } from '../bells/armoury.js';
@@ -46,7 +47,7 @@ function siteStep(game,skip) {
   if(!n) return {...base,quest:'supplies',label:'Search the '+site.name.replace(/^The /,''),note:'Supplies'};
   if(n===3) return {...base,quest:'guard',label:flagship(s.shore)?'Beat the captain':'Beat the last guard',note:'Opens the dock'};
   const after=siteToTake(beaten(s,n));
-  return {...base,quest:'sentry'+n,label:'Beat sentry '+n,note:'Then '+(after===3?'the last guard':'sentry '+after)};
+  return {...base,quest:'sentry'+n,label:'Beat sentry '+n,note:n===1 && deedTask(game)?'Or do the deed there':'Then '+(after===3?'the last guard':'sentry '+after)};
 }
 
 /** The step at a dock with the next one open: where to sail, and what for. */

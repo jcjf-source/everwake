@@ -71,12 +71,13 @@ export function guidePages(s,fleet) {
       part('After a loss','Look in Log for the last watch and a route back to your cargo. Check Scout before trying that fight again.'));
   }
   page('shore','Ashore','Take the island',
-    part('Make landfall','Go ashore after the blockade. Search the supply site for a repair kit, health and a dive chart. Look over the sentries and the last guard under Island. Walk to them to fight with your deck.')+
+    part('Make landfall','Go ashore after the blockade. Search the supply site for a repair kit, health and a dive chart. Look over the sentries and the last guard under Island. Walk to them to fight with your deck. Beat one sentry and the last guard will fight. At a fortress, beat both.')+
     part('Ruins and dungeons','Look under Log → Island stories. Each sea pairs a ruin with a dungeon. Follow the trail from either beach. Complete one promise and recover the relic for a benefit that lasts this tide. A dungeon uses the ship’s lamp oil. Leave or restart to refill it at the cost of unbanked finds.')+
+    part('Deeds','Some islands have something to do beside the first sentry. Its cost and its gain are on the Island page. Do it and you need not fight a sentry before the last guard. It waits until you have opened your first dock.')+
     part('Wanderers','Others tried the descent before you. Some lost their lantern’s glow. Look for a cold lantern on shore or a distress flare at sea. Secure an officer’s island to bring them aboard. Read their words in the Log.')+
     part('Pick a party','Build the launch under Crew. Shields turn Guard into protection, Hooks reward basic attacks and Lamp divers feed weapon skills. Change parties on the beach. Choose a first mate at a secure dock for bonuses at sea and ashore.')+
     part('Spend your drills','Each outpost and every fourth sea victory earns a drill. Spend them on launch levels, honing or cutting cards. Your launch limits the company rank you can bring ashore.')+
-    part('Keep an oath','Swear at the supply site before defeating or bypassing any sentry. An oath requires both fights and the last guard. The dock you win gives your own crew a safe place to repair and refit. Follow the ship marker back to your boat.'));
+    part('Keep an oath','Swear at the supply site before defeating or bypassing any sentry. An oath requires both sentries and the last guard. The dock you win gives your own crew a safe place to repair and refit. Follow the ship marker back to your boat.'));
   page('wrecks','Diving','Below the keel',
     part('Plan your ascent','Lower the bell at a marked wreck. Each row down costs air. Changing lane costs one extra. Leave one air per row for the ascent. Spend a repair kit to pump five air once per dive.')+
     part('A fitting for each sea',`Pass through both gold seals and reach bottom with a rated bell. Lifting the fitting costs ${LIFT_AIR} extra air and adds ${LIFT_WAKE} Wake. Surface alone takes the ordinary haul. Cut free leaves the wreck open to retry.`)+

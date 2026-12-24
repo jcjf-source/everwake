@@ -52,7 +52,7 @@ export function islandStatus(s) {
   const name=portName(s.shore);
   const oath=sworn(s)?' · Oath sworn':'';
   return {name,crew,party:{text:role+' · '+OFFICERS[shoreMate(s)].name+oath},
-    meter:{wake:done?100:count*33,band:'quiet',text,label:name+' · '+text+oath,
+    meter:{wake:done?100:left?count*33:66,band:'quiet',text,label:name+' · '+text+oath,
       home:'Island',walk:true,walkHint:'Check the party, scout defenders or walk back to the ship'}};
 }
 

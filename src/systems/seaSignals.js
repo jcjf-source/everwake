@@ -9,9 +9,10 @@ import { hexDistance } from '../world/hex.js';
 import { isPlain } from './saveValues.js';
 import { maxHull } from './naval.js';
 import { readiness } from './seaReadiness.js';
+import { sentriesToGo } from './firstChain.js';
 
 const sentries=(s,id)=>[1,2].filter(n=>!s.sites.includes(id+'.'+n));
-const canGuide=(s,sea)=>REGIONS[sea].some(id=>!flagship(id) && sentries(s,id).length);
+const canGuide=(s,sea)=>REGIONS[sea].some(id=>!flagship(id) && sentriesToGo(s,id));
 const active=(s,m)=>s.bells && m.sea<=s.chains && !s.signals?.[m.id];
 export const completed=(s,sea)=>SIGNALS[sea].filter(m=>s.signals?.[m.id]).length;
 export const signalPrize=(s,sea)=>SEA_CARDS[sea].slice(6).find(card=>!s.bells.learned.includes(card.id));
@@ -67,12 +68,12 @@ export function signalOptions(s,m) {
   const option=(choice,label,hint,disabled=false)=>({id:key+choice,label,hint,disabled});
   const pay=signalPay(m.sea);
   if(m.model==='skiff') {
-    // With no sentries left (and possibly no battles) a survivor can
+    // With no beach left to open (and possibly no battles) a survivor can
     // still be brought home. Never strand the last three-light prize.
     const waiting=!!pendingHand(s);
     return [
       canGuide(s,m.sea)?option('guide','Take a guide','Bypass one sentry at a local beach · No oath or sentry loot'):
-        option('ferry','Offer passage','All sentries cleared · +'+pay+' silver'),
+        option('ferry','Offer passage','Every beach here is open · +'+pay+' silver'),
       option('watch','Staff the next watch',waiting?'A sailor already stands ready':'Next sea fight · +1 crew and +4 guard on turn one',waiting),
     ];
   }
@@ -95,7 +96,7 @@ export function signalOptions(s,m) {
 
 export function guideOrders(s) {
   const id=s.shore;
-  if(!s.bells || !id || id==='harbour' || flagship(id) || sworn(s)) return [];
+  if(!s.bells || !id || id==='harbour' || flagship(id) || sworn(s) || !sentriesToGo(s)) return [];
   const guide=s.signals?.[SIGNALS[regionOf(id)][0].id];
   if(guide?.choice!=='guide' || guide.site) return [];
   return sentries(s,id).map(n=>({id:'guide.'+id+'.'+n,label:'Bypass sentry '+n,hint:'Use guide · No loot or oath'}));

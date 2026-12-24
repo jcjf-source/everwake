@@ -50,6 +50,7 @@
     "check:launch": "node tools/browser/check-launch.mjs",
     "check:shore": "node tools/browser/check-shore.mjs",
     "check:island": "node tools/browser/check-island.mjs",
+    "check:deeds": "node tools/browser/check-deeds.mjs",
     "check:islands": "node tools/browser/check-islands.mjs",
     "check:fleet": "node tools/browser/check-fleet.mjs",
     "check:fleet-late": "node tools/browser/check-fleet-late.mjs",
