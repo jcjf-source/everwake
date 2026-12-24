@@ -39,7 +39,7 @@ function casement(y,r,turn,w,h,lit=true) {
     }
   });
 }
-function portal(r,h,lit) {
+function portal(r,h,lamplit) {
   box([0,.47*h,r],.658,1.01*h,.22,soot);
   for(let j=-3;j<4;j++){
     const top=h-.09*Math.abs(j/3)**2;
@@ -55,7 +55,7 @@ function portal(r,h,lit) {
   }
   box([0,.059,r+.188],.982,.104,.494,slate,M.rock,.024);
   chip([.149,.528,r+.218],.043,.05,.036,bronze,M.metal);
-  if(lit)lamp([-.48,.943,r+.235],.93);
+  if(lamplit)lamp([-.48,.943,r+.235],.93);
 }
 
 export function beacon(level) {
@@ -80,7 +80,7 @@ export function beacon(level) {
     drum(y,.086,radius(y)+.068,radius(y)+.066,slate,M.metal);
     hoop(y+.04,radius(y)+.071,.015,bronze);
   }
-  portal(1.03,1.134,lit);
+  portal(1.03,1.134,whole);
   for(const a of [.7,2,-.74,-2.1])casement(1.83,radius(1.83),a,.157,.343,pane);
   if(!whole){
     // Scaffolding and the outline of the broken iron gallery.
@@ -205,7 +205,7 @@ export function chart(level,game=false) {
   drum(1.227,.112,1.163,1.17,bark,M.x);
   drum(1.336,.083,1.211,1.21,bronze,M.metal);
   for(let i=1;i<8;i++)casement(.758,1.046,i*PI/4,.355,.461,whole&&!lit?null:lit);
-  portal(1.021,1.034,lit);
+  portal(1.021,1.034,whole);
   for(let i=0;i<16;i++){
     const a=i*TAU/16;
     const point=(j,t)=>circle(1.175*cos(j*1.499/7),1.418+1.079*sin(j*1.499/7),t);

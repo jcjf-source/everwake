@@ -49,6 +49,16 @@ test('every page of the ordinary dock can be reached at home, under one place',(
   }
 });
 
+test('whatever a place opens on, a button there leads to each of its pages',()=>{
+  for(const bank of [0,900]) for(const chains of [0,1,2,3,4,6]) {
+    const s=home(chains,{bank});
+    for(const {place,pages} of at(s,'deck').tabs) {
+      const first=placePage(s,homeTab(s,place)),shown=pageTabs(at(s,first));
+      for(const [id] of pages) assert.ok(id===first || shown.includes('data-tab="'+id+'"'),place+' opens on '+first+', with no way to '+id);
+    }
+  }
+});
+
 test('without the picture a building’s page is the ordinary Harbour page',()=>{
   const x=at(home(2),'isle-forge',false);
   assert.deepEqual([x.mode,x.tab.name],['harbour','Harbour']);

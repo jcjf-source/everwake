@@ -71,7 +71,8 @@ export function destination(mesh, visit) {
 /** The view of `visit.look`: what is in the middle, the least width and height to show (metres), yaw and tilt (radians). */
 export function framing(visit) {
   const site = sites[visit.look];
-  if (!site) return { centre: [...eye], width, height, yaw: 0, pitch: tilt };
+  // (The great lamp's crown stands half a metre over the old roof.)
+  if (!site) return { centre: [eye[0], eye[1] + (visit.lamp ? .3 : 0), eye[2]], width, height: height + (visit.lamp ? .6 : 0), yaw: 0, pitch: tilt };
   const [yaw, pitch] = site.view;
   return { centre: offset(site, ...site.look), width: site.span, height: site.tall, yaw, pitch };
 }

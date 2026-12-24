@@ -4,10 +4,12 @@
  * buttons and the buildings' own pages. Every order is still run by
  * ui/fleet.js, and without 3D its ordinary tabs are used. */
 import { makeIsle, prefetchIsle } from '../render/isle/controller.js';
-import { isleVisit } from '../render/isle/visit.js';
+import { celebration, isleVisit, wornGear } from '../render/isle/visit.js';
 import { wandererColours } from '../render/wandererLook.js';
+import { isleSound } from './isleAudio.js';
 import { harbourPlan } from '../systems/harbour.js';
 import { works } from '../data/harbourLevels.js';
+import { itemDef } from '../data/items.js';
 import { deckButton } from './crewOrders.js';
 import { buildingPanel, harbourKnown, harbourPurse } from './harbour.js';
 import { homeTab } from './fleetTabs.js';
@@ -15,6 +17,10 @@ import { homeTab } from './fleetTabs.js';
 export { prefetchIsle };
 
 export const PLACES={boat:'The pier',yard:'Shipyard',forge:'Workshop',chart:'Chart room',beacon:'Lighthouse',refuge:'Keepers’ cottages',fire:'The hearth'};
+/** What a button says of its place: the same name as the page's wherever the row has room for it, else its tab's own
+ * short one (css/isle.css chooses). */
+const NAMES={boat:'Pier',yard:'Shipyard',forge:'Workshop',chart:'Chart room',beacon:'Lighthouse',refuge:'Cottages',fire:'Hearth'};
+const says=t=>t.name===NAMES[t.place]?`<span>${t.name}</span>`:`<span class="isle-long">${NAMES[t.place]}</span><span class="isle-short">${t.name}</span>`;
 // Line drawings on a 32 unit square, as on the Cairn's medallions.
 const MARKS={
   boat:'M3 21q11 3 26-2l-5 8H9zM14 20V3l6 2-6 2M17 8q8 4 9 9l-9 2ZM11 11 5 19h6ZM3 29q3 2 6 0t7 0 7 0 6 0',
@@ -25,7 +31,8 @@ const MARKS={
   refuge:'M3 17 16 4l13 13m-23-3v13h20V14m-7 13v-9h-6v9M21 8V4h4v8M4 27h24M16 10l-2 3 2 2 2-2zM9 19v3m14-3v3',
   fire:'M12 23c-7-3-8-10-3-15 0 4 2 4 2 4s6-5 4-10q8 4 6 12l3-4q5 9-3 13m-5-9c2 3 6 7 0 10-5-3-2-6 0-10zM4 25l24 4m0-4L4 29',
 };
-const mark=id=>`<svg viewBox="0 0 32 32" aria-hidden="true"><path d="${MARKS[id]}"/></svg>`;
+const mark=id=>`<i class="isle-ring" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="${MARKS[id]}"/></svg></i>`;
+const MALLET='<i class="isle-mend" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 3h8v4H4zM8 7v7"/></svg></i>';
 const rows=(s,id)=>harbourPlan(s).filter(b=>b.id===id || id==='beacon' && b.id==='lamp' && (b.level || works(s,'beacon')===2));
 
 /** The page a place opens on: what can be mended there now, else its own
@@ -34,11 +41,13 @@ export function placePage(s,{place,pages}) {
   const mendable=place && rows(s,place).some(b=>b.next?.ready);
   return pages.length && !mendable?pages[0][0]:'isle-'+place;
 }
-/** The seven places, as buttons. A spark marks one that can be mended now. */
+/** The seven places, as buttons. A lit mallet marks one that can be mended now. */
 export const placeButtons=(s,{tabs,tab})=>tabs.map(t=>{
   const ready=rows(s,t.place).some(b=>b.next?.ready);
-  return `<button data-tab="${placePage(s,t)}" data-place="${t.place}" title="${PLACES[t.place]}" aria-label="${PLACES[t.place]}${ready?', a repair is ready':''}"
-    class="isle-place${ready?' ready':''}" ${t===tab?'aria-current="page"':''}>${mark(t.place)}<span>${t.name}</span></button>`;
+  // The name read out holds the short one on the button, so asking for either by voice finds it.
+  const full=PLACES[t.place],name=full.toLowerCase().includes(t.name.toLowerCase())?full:t.name+', '+full;
+  return `<button data-tab="${placePage(s,t)}" data-place="${t.place}" title="${full}${ready?' · a repair is ready':''}" aria-label="${name}${ready?', a repair is ready':''}"
+    class="isle-place${ready?' ready':''}" ${t===tab?'aria-current="page"':''}>${mark(t.place)}${says(t)}${ready?MALLET:''}</button>`;
 }).join('');
 
 /** One building's own page: its repairs, and what is done under its roof. */
@@ -66,46 +75,65 @@ export function homeLine(s) {
 }
 
 /** The wanderer by the fire, in their own colours and with what they carry. */
-function dressed({look,worn}) {
-  const {cloak,lantern}=wandererColours(look),gear=new Set();
-  if(worn?.weapon) gear.add(/staff|rod|spear|hook|javelin|maul/i.test(worn.weapon)?'staff':'blade');
-  if(worn?.armor) gear.add('armor');
-  if(worn?.offhand) gear.add(/buckler|shield/i.test(worn.offhand)?'shield':'case');
-  if(worn?.charm) gear.add('charm');
-  return {cloak,lantern,gear};
-}
+const dressed=({look,worn})=>({...wornGear(Object.entries(worn ?? {}).filter(([,id])=>id).map(([slot,id])=>({slot,def:itemDef(id)}))),
+  cloak:wandererColours(look).cloak,lantern:wandererColours(look).lantern});
 
 let lastTrip;
 /** The picture itself. `go(page)` opens a page for a tap on the island,
  * `turn()` draws the dialog again once the picture comes or goes. */
-export function isleHome(dialog,{ship:s,quality,wanderer,go,turn}) {
+export function isleHome(dialog,{ship:s,quality,wanderer,ambience,sfx,showAll,go,turn}) {
   const scene=dialog.querySelector('.sea-scene');
   scene.insertAdjacentHTML('beforeend',`<div class="isle-view"><div class="isle-horizon"></div>
     <canvas class="isle-model" aria-hidden="true"></canvas><div class="isle-tip" hidden></div>
     <button type="button" class="isle-reset" hidden>Whole island</button></div>`);
   const get=q=>dialog.querySelector(q);
   // The ship comes in on the first visit after each voyage, not each time the page is opened.
-  const own=dressed(wanderer);
+  const own=dressed(wanderer),sound=isleSound({ambience,sfx});
+  let heard=null;
   let lost=false,drawn=false,shown=false,look=null,arriving=lastTrip===undefined?!s.miles && !s.harbour:lastTrip!==s.trip;
-  const later=()=>setTimeout(()=>{ if(dialog.open) turn(); },0);
+  // The page is drawn again without a press, so whoever is on one of its buttons is put back on it.
+  const later=()=>setTimeout(()=>{
+    if(!dialog.open) return;
+    const on=document.activeElement,held=dialog.contains(on) && ['place','order','tab'].filter(k=>on.dataset[k]).map(k=>`[data-${k}="${on.dataset[k]}"]`).join('');
+    turn();
+    if(held && !on.isConnected) (get('.fleet-menu '+held) ?? get('.fleet-menu nav [aria-current]'))?.focus({preventScroll:true});
+  },0);
+  const reset=get('.isle-reset');
   const sight=makeIsle({
-    canvas:get('.isle-model'),horizon:get('.isle-horizon'),host:dialog,tip:get('.isle-tip'),reset:get('.isle-reset'),quality,
+    canvas:get('.isle-model'),horizon:get('.isle-horizon'),host:dialog,tip:get('.isle-tip'),reset,quality,
     activate(at) {
-      if(!at) { look=null;go('deck');return; }
+      if(!at) {
+        const keys=reset.matches(':focus-visible');
+        look=null;go('deck');
+        if(keys) get('.isle-place')?.focus({preventScroll:true});
+        return;
+      }
       look=at.station;
-      const tab=homeTab(s,at.station);
+      const tab=homeTab(s,at.station,showAll);
       go(tab?placePage(s,tab):'isle-'+at.station);
     },
     label:({station})=>PLACES[station],
     highlight(id) { for(const b of dialog.querySelectorAll('.isle-place')) b.classList.toggle('is-pointed',b.dataset.place===id); },
     // (Either can come in the middle of a drawing of the page, or after the dialog has closed.)
     ready() { drawn=true;later(); },
-    lost() { lost=true;drawn=shown=false;later(); },
+    lost() { lost=true;drawn=shown=false;heard=null;sound.close();later(); },
   });
   const pointed=e=>{
     const place=e.target.closest?.('.isle-place')?.dataset.place;
     if(shown) sight.focus(place??'');
   };
+  // (Its press ends here: the dialog would take it for an order.)
+  reset.addEventListener('click',e=>e.stopPropagation());
+  // Left and right along the places, as on the game's other tab rows. Enter goes there.
+  dialog.addEventListener('keydown',e=>{
+    const on=e.target.closest?.('.isle-place');
+    if(!on || e.altKey || e.ctrlKey || e.metaKey) return;
+    const row=[...dialog.querySelectorAll('.isle-place')],i=row.indexOf(on);
+    const to={ArrowRight:(i+1)%row.length,ArrowLeft:(i+row.length-1)%row.length,Home:0,End:row.length-1}[e.key];
+    if(to===undefined) return;
+    e.preventDefault();
+    row[to].focus();
+  });
   dialog.addEventListener('focusin',pointed);
   dialog.addEventListener('pointerover',pointed);
   return {
@@ -122,16 +150,26 @@ export function isleHome(dialog,{ship:s,quality,wanderer,go,turn}) {
       if(!on) {
         if(shown) sight.hide();
         shown=false;
+        heard=null;
+        sound.close();
         return;
       }
       if(place!=='boat') look=place;
       else if(look!=='boat') look=null;
-      sight.update(isleVisit(s,{open:place,look,arriving,...own}));
+      const visit=isleVisit(s,{open:place,look,arriving,...own});
+      sight.update(visit);
       lastTrip=s.trip;
       if(!shown) sight.show();
       shown=true;
       arriving=false;
+      // It is heard once it can be seen: until then the harbour sounds as it always has.
+      if(!drawn) return;
+      const before=heard,mended=celebration(before,visit);
+      heard=visit;
+      sound.show(visit);
+      if(before && before.look!==visit.look) sound.place(visit.look);
+      if(mended) sound.mended(mended.station);
     },
-    close() { sight.dispose(); },
+    close() { sound.close();sight.dispose(); },
   };
 }
