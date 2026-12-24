@@ -49,7 +49,7 @@ const ISLE_WORDS = /\b(?:makeIsle|prefetchIsle|isleHome|isleVisit)\b|\bisle-(?:v
 export const isleIn = (text) => [...new Set(text.match(ISLE_WORDS) ?? [])];
 
 /** Art only the Drowned Reach draws: it is in the playtest's own copy, and is not put on the public site. */
-const REACH_ART = ['assets/ui/reach/', 'assets/models/lantern-skiff', 'assets/harbour/'];
+const REACH_ART = ['assets/ui/reach/', 'assets/models/lantern-skiff'];
 
 /**
  * Does the file at `path` (from the repository's root, with `/`) belong on the public site? Not a model's source, nor
