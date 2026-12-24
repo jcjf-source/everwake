@@ -12,6 +12,7 @@ import { ROLES_BY_ID } from '../bells/roles.js';
 import { bannerRank } from '../data/banners.js';
 import { drills } from '../data/company.js';
 import { tenderHull } from '../data/convoys.js';
+import { winsOn } from '../data/harbourLevels.js';
 import { LAUNCH, PARTIES, launchLimit } from '../data/launch.js';
 import { HULLS, MAX_RANK, PARTS, REFIT_WINS, SYSTEMS, capacity, etchCost, hullOf, rankLimit } from '../data/shipyard.js';
 import { STATION_SKILLS, readyToTrain } from '../data/stations.js';
@@ -74,7 +75,7 @@ function settle(saved,w,pos) {
   back=0;
   s.refits?.forEach((grade,i)=>{
     let most=Math.min(grade,8-HULLS[i].slots);
-    while(most>0 && ((s.hullWins?.[i]??0)<REFIT_WINS[most-1] || !s.season && most>s.chains+1)) most--;
+    while(most>0 && (winsOn(s,i)<REFIT_WINS[most-1] || !s.season && most>s.chains+1)) most--;
     for(let n=grade;n>most;n--) back+=25*n**2+20*(HULLS[i].tier-1);
     s.refits[i]=most;
   });

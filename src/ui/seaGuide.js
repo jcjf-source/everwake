@@ -4,7 +4,7 @@ import { SEA_RULES } from '../data/seaRules.js';
 import { SEAS } from '../data/archipelago.js';
 import { practiceBoard, tryHeading } from './helmPractice.js';
 import { objective } from '../systems/fleet.js';
-import { BEACON_HUSH, BEACON_RANGE } from '../world/seaWeather.js';
+import { BEACON_HUSH, beaconRange } from '../world/seaWeather.js';
 import { THROAT_DAMAGE, POOL_WAKE, WASH_DAMAGE, BOLT_DAMAGE } from '../world/seaHazards.js';
 import { LIFT_AIR, LIFT_WAKE } from '../data/sunkenGear.js';
 import { RESONANCE } from '../systems/fallingChain.js';
@@ -80,7 +80,7 @@ export function guidePages(s,fleet) {
   page('pilots','Convoys','Keep the tender safe',
     part('Join an escort','Visit Pilots after a guardian falls. Follow the tender’s course. The first delivery in a sea earns a figurehead and every delivery lights a beacon.')+
     part('Tender',s.bells?'Leave a crew member free at IV or raise 3 guard. If the enemy fires and you do neither, the tender takes damage. Losing it ends the route.':'Cover the blue lane with any station or spend one crew to signal the tender. Stopping the enemy salvo still leaves the tender exposed.')+
-    part('Beacon roads',`Within ${BEACON_RANGE} miles of a lit berth, each mile sheds ${BEACON_HUSH} Wake. Squalls and pursuit stop there. Marked patrols and the cost of firing powder remain. Log shows the lit routes.`));
+    part('Beacon roads',`Within ${beaconRange(s)} miles of a lit berth, each mile sheds ${BEACON_HUSH} Wake. Squalls and pursuit stop there. Marked patrols and the cost of firing powder remain. Log shows the lit routes.`));
   return pages;
 }
 

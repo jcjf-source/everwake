@@ -12,10 +12,11 @@ import { islandTask } from '../systems/islandJourneys.js';
 import { earned } from '../data/islandQuests.js';
 import { flagship, portName } from '../data/archipelago.js';
 import { partyOf } from '../data/launch.js';
-import { landingRank, mate, OFFICERS } from '../data/company.js';
+import { landingRank, shoreMate, OFFICERS } from '../data/company.js';
 import { stranded } from '../data/wanderers.js';
 import { sworn } from '../data/banners.js';
 export { createVoyageClock } from '../systems/voyageTime.js';
+export { isleSight } from '../data/harbourVoices.js';
 export * as sailing from './sailing.js';
 export { createHelm } from './helm.js';
 import '../render/skiffModel.js'; // (the map's skiff, in place of the carved one)
@@ -48,7 +49,7 @@ export function islandStatus(s) {
   const crew='Rank '+landingRank(s);
   const name=portName(s.shore);
   const oath=sworn(s)?' · Oath sworn':'';
-  return {name,crew,party:{text:role+' · '+OFFICERS[mate(s)].name+oath},
+  return {name,crew,party:{text:role+' · '+OFFICERS[shoreMate(s)].name+oath},
     meter:{wake:done?100:count*33,band:'quiet',text,label:name+' · '+text+oath,
       home:'Island',walk:true,walkHint:'Check the party, scout defenders or walk back to the ship'}};
 }

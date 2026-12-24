@@ -4,6 +4,7 @@ import { fittedDeck, sockets } from '../bells/armoury.js';
 import { canTune } from '../bells/tuning.js';
 import { equipment } from '../bells/equipment.js';
 import { roleFor, POSTS } from '../bells/roles.js';
+import { winsOn } from '../data/harbourLevels.js';
 import { SPECIALISE_WINS } from '../bells/progression.js';
 import { entranceCues, momentOf, turnCues } from './battleCues.js';
 import { seaTiles } from '../render/seaDetail.js';
@@ -15,7 +16,7 @@ export function deckButton(s,enabled) {
   const [hull,weapon,fitting]=equipment({...build,hullId:s.hullId});
   const tune=canTune(s) && !build.tuned;
   const active=hull.cards.find(c=>c.id===build.tuned);
-  const role=roleFor(s.hullId,build.role),wins=s.hullWins?.[s.hullId]??0;
+  const role=roleFor(s.hullId,build.role),wins=winsOn(s);
   const hint=role?POSTS[build.post].name+' · −1 crew on '+POSTS[build.post].work:
     wins<SPECIALISE_WINS?wins+'/'+SPECIALISE_WINS+' wins on '+hull.name:'Compare three roles and crew posts';
   return `<button data-crew-deck><strong>Captain’s deck <span>· ${build.mods.length}/${sockets(s)} treasures</span></strong>

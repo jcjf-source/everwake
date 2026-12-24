@@ -291,7 +291,7 @@ export function voyage(game,{steps=400,seed='sea',fork=3,roam=false,rules=false}
     }
     // Rare orders end a voyage. The yard's long menus crowd out the sea.
     const weight=o=>/^(tow|abandon|withdraw|dive\.cut|below\.(leave|restart))/.test(o.id)?.02:
-      /^(swap|hone|cut|etch|passage|bounty|prow|banner|mate)/.test(o.id)?.06:
+      /^(swap|hone|cut|etch|passage|pilot|bounty|prow|banner|mate|ashore)/.test(o.id)?.06:
       /^(part|raise|train|hull|carve|party|season)/.test(o.id)?.25:
       /^(mark|site|quest|answer|defend|boss|below|cast|escort|land|swear|claim|dive)/.test(o.id)?5:1;
     let roll=rng.next()*ready.reduce((n,o)=>n+weight(o),0);

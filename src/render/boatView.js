@@ -12,6 +12,7 @@ import { drawCourse } from './seaCourse.js';
 import { placeSightings, sightings } from './seaSights.js';
 import { drawEye } from './seaSkyline.js';
 import { createGlAbyss } from './glAbyss.js';
+import { createIsleBeam } from './isleBeam.js';
 import { oceanWeather } from './oceanWeather.js';
 import { drawWater, drawRisks } from './oceanMarks.js';
 import { distress } from './paintedOcean.js';
@@ -66,6 +67,12 @@ function seaMist() {
   }
   ctx.putImageData(pixels,0,0);
   return image;
+}
+
+// What only the campaign adds to the lit map: the abyss, and the harbour's beam.
+function ocean(scene,uniforms) {
+  const layers=[createGlAbyss(scene,uniforms),createIsleBeam(scene,uniforms)];
+  return frame=>{ for(const fill of layers) fill(frame); };
 }
 
 export function createBoatView() {
@@ -224,5 +231,5 @@ export function createBoatView() {
     ctx.restore();
     return !!frame.boatWake;
   }
-  return {pick,draw,scan,models,horizon,wake,ocean:createGlAbyss};
+  return {pick,draw,scan,models,horizon,wake,ocean};
 }

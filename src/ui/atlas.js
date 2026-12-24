@@ -18,6 +18,7 @@ import { isPassOpen } from '../systems/relics.js';
 import { doorsToTry } from '../systems/script.js';
 import { attunedOf } from '../systems/waystones.js';
 import { needsOf } from '../systems/pois.js';
+import { reachAccess } from '../world/zones.js';
 import { TOOLS } from '../data/research.js';
 import { bearingOf } from './bearings.js';
 
@@ -68,7 +69,8 @@ export function atlasPlaces(game) {
   for (const site of world.landmarks ?? []) {
     if (!memory.isKnown(site.at)) continue;
     const kind = { lighthouse: 'lookout', skiff: 'skiff', cottages: 'sanctuary', arch: 'door' }[site.id];
-    add(site.at, kind, site.name, 'sites', 'Coastal landmark');
+    const { name } = game.ship ? reachAccess().shore.isleSight(game.ship, site) : site;
+    add(site.at, kind, name, 'sites', 'Coastal landmark');
   }
   const known = (h) => memory.isKnown(h) || memory.isSighted(h);
   for (const w of world.wonders ?? []) {

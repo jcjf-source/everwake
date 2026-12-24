@@ -13,6 +13,7 @@ import { RARITY } from '../../../../src/bells/patterns.js';
 import { choices, equipment, sourceFor, HULL_CARDS } from '../../../../src/bells/equipment.js';
 import { roleFor, POSTS } from '../../../../src/bells/roles.js';
 import { SPECIALISE_WINS } from '../../../../src/bells/progression.js';
+import { winsOn } from '../../../../src/data/harbourLevels.js';
 import { cycleHull, baseCards, pack } from '../../../../src/bells/loadouts.js';
 import { deal, kind } from '../../../../src/bells/deck.js';
 
@@ -82,7 +83,7 @@ export function outfitPanel(draft,kit,berth) {
   const shuffle=draft.opening?.length===0;
   const summary=baseCards(draft).map(id=>kit[id].name).join(' · ');
   const role=roleFor(draft.hullId,draft.role);
-  const wins=berth?.hullWins?.[draft.hullId]??0;
+  const wins=berth?winsOn(berth,draft.hullId):0;
   return `${berth && draft.tuned?`<button id="specialise"><b>${role?.name??'Ship roles'}</b>
     <span>${role?POSTS[draft.post].name+' · −1 crew on '+orderWork(draft.post):wins<SPECIALISE_WINS?wins+'/'+SPECIALISE_WINS+' wins on this hull':'Choose a hull card and a crew post'}</span>
     <strong>Compare roles ›</strong></button>`:''}

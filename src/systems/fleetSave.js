@@ -1,3 +1,5 @@
+import { harbourFits } from './harbour.js';
+import { winsOn } from '../data/harbourLevels.js';
 import { signalsFit } from './seaSignals.js';
 import { journeysFit } from './islandJourneys.js';
 import { HAIL_RANGE } from '../data/seaSignals.js';
@@ -81,7 +83,7 @@ export function fleetFits(s,w,pos) {
       || s.hullWins.some((n,i)=>!isInt(n) || n>0 && !s.fleet.includes(i))
       || s.hullWins.reduce((a,b)=>a+b,0)>s.kills)) return false;
   if (s.refits!==undefined && (!Array.isArray(s.refits) || s.refits.length!==HULLS.length
-      || s.refits.some((n,i)=>!isInt(n,0,8-HULLS[i].slots) || (n>0 && ((s.hullWins?.[i]??0)<REFIT_WINS[n-1]
+      || s.refits.some((n,i)=>!isInt(n,0,8-HULLS[i].slots) || (n>0 && (winsOn(s,i)<REFIT_WINS[n-1]
         || !s.season && n>s.chains+1))))) return false;
   if (!list(s.parts,k=>text(k) && Object.hasOwn(PARTS,k)) || !list(s.slots,k=>s.parts.includes(k),hullOf(s).slots)) return false;
   if (s.berths!==undefined && (!Array.isArray(s.berths) || s.berths.length!==HULLS.length
@@ -141,6 +143,6 @@ export function fleetFits(s,w,pos) {
     if (!hexEquals(s.at,pos)) return false;
   } else if (!port(w,s.shore) || !hexEquals(s.at,mooring(w,s.shore)) || w.islandAt(pos)?.id!==s.shore) return false;
   if (s.raid!==null && (s.battle || s.sites.includes(s.raid) || !w.chart.sites[s.shore]?.some(t=>t.id===s.raid && t.foes.length>0))) return false;
-  return journeysFit(s,w,pos) && stationsFit(s) && lastWatchFits(s) && diveFits(w,s) && convoyFits(s,w) &&
+  return harbourFits(s) && journeysFit(s,w,pos) && stationsFit(s) && lastWatchFits(s) && diveFits(w,s) && convoyFits(s,w) &&
     playtimeFits(s) && bookFits(s) && signalsFit(s) && battleOK(s.battle,s,w);
 }

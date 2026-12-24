@@ -26,6 +26,8 @@ import { OFFICERS, officerAt, recruited } from '../data/company.js';
 import { islandLine } from '../data/wanderers.js';
 import { diveOrders, diveAction } from './diving.js';
 import { STORIES, oathAt } from '../data/islandStories.js';
+import { benchShut, build, harbourCarry, harbourOrders, pilotCalls } from './harbour.js';
+import { works, winsOn } from '../data/harbourLevels.js';
 import { BANNERS, sworn } from '../data/banners.js';
 import { prizeOrders, claimPrize, seaPrize } from './seaPrizes.js';
 import { pilotOrders, convoyOrders, pilotCommand, escortVictory } from './convoys.js';
@@ -105,7 +107,7 @@ export function fleetOrders(game) {
       list.push(choice('cast','Cast off','Explore by sea'));
       if (secure(s)) {
         list.push(choice('rest','Unload & repair',s.cargo+' cargo · Recover all'));
-        list.push(...yardOrders(s),...companyOrders(game),...pilotOrders(s));
+        list.push(...harbourOrders(s),...yardOrders(s),...companyOrders(game),...pilotOrders(s));
         for (const id of s.visits) if (!s.convoy && cleared(s,id) && id!==s.shore) {
           list.push(choice('passage.'+id,portName(id),'Pilot passage · Empty hold',!!s.cargo));
         }
@@ -122,6 +124,8 @@ export function fleetOrders(game) {
       }
     }
     list.push(...journeyOrders(game));
+    // With the cottages mended, officers can change over on any beach.
+    if (atDock && !secure(s) && works(s,'refuge')) list.push(...companyOrders(game).filter(o=>/^(mate|ashore)\./.test(o.id)));
     if (sworn(s)) list.push(choice('withdraw','Release oath','Forfeit the banner and bonus'));
   } else {
     const land=shipHere(w,s);
@@ -131,6 +135,9 @@ export function fleetOrders(game) {
       const haul=Math.min(capacity(s)-s.cargo,s.flotsam.cargo);
       list.push(choice('recover','Recover cargo',haul?'+'+haul+' cargo · +15 Wake':'Hold full',!haul));
     }
+    list.push(...pilotCalls(w,s));
+    // Only what is already in the locker. Nothing is sold at sea.
+    if(works(s,'forge')>1) list.push(...yardOrders(s).filter(o=>/^(swap|part)\./.test(o.id) && s.parts.includes(o.id.split('.').at(-1))));
     if (s.repairs && (s.hull<maxHull(s) || s.damage.some(Boolean))) list.push(choice('kit','Field repair','+10 hull · '+s.repairs+' left'));
     for (const signal of hails(w,s)) list.push(...signalOptions(s,signal));
     for (const m of contacts(w,s)) {
@@ -151,7 +158,9 @@ export function fleetCheck(game,a) {
   if (ship?.below) return belowOrders(ship).some(o=>o.id===a.id && !o.disabled);
   if (ship?.battle?.bells) return checkDuel(ship,a);
   if (a.id.startsWith('bells.')) {
-    if(!ship || ship.battle || ship.dive || !atYard(game)) return false;
+    if(!ship || ship.battle || ship.dive) return false;
+    // The workshop's bench opens the deck at sea, but sells nothing.
+    if(!atYard(game) && (a.id!=='bells.outfit' || a.detail?.price || benchShut(ship))) return false;
     if(a.id==='bells.join') return !ship.bells;
     if(!ship.bells) return false;
     if(a.id==='bells.outfit') return canSetDeck(ship,a.detail);
@@ -192,7 +201,7 @@ function refuel(game) {
   s.hull=maxHull(s);
   s.damage.fill(false);
   s.wake=0;
-  s.repairs=seaGift(s,'tide')?3:2;
+  s.repairs=2+Number(seaGift(s,'tide'))+Number(works(s,'yard')>0);
   heal(game.player,game.player.maxHealth);
   s.note='Rested at '+inText(portName(s.shore))+'. Banked '+earnings+' silver. Hull, crew and kits restored.';
 }
@@ -251,6 +260,7 @@ function resolveSea(game,a) {
   s.kills++;
   if(seaGift(s,'floe')) s.wake=Math.max(0,s.wake-6);
   if(seaGift(s,'mint')) s.hull=Math.min(maxHull(s),s.hull+2);
+  const trained=winsOn(s);
   (s.hullWins??=HULLS.map(()=>0))[s.hullId]++;
   if (key==='convoy') {
     escortVictory(s);
@@ -303,10 +313,12 @@ function resolveSea(game,a) {
   if(report.loot) s.note+=' '+report.loot;
   if(s.bells) {
     const {wins,chains,veteran}=hullTraining(s);
-    if(wins===SPECIALISE_WINS) s.note+=canTune(s)?' New ship roles at the dock.':' Secure a dock to choose a ship role.';
-    if(veteran && (wins===VETERAN_WINS || key==='guardian' && !s.season && s.chains===chains))
+    // A crew the slipway has already trained hears nothing new.
+    const learned=winsOn(s)>trained;
+    if(learned && wins===SPECIALISE_WINS) s.note+=canTune(s)?' New ship roles at the dock.':' Secure a dock to choose a ship role.';
+    if(veteran && (learned && wins===VETERAN_WINS || key==='guardian' && !s.season && s.chains===chains))
       s.note+=' Veteran crew. Switch posts for free at the dock.';
-    else if(wins===VETERAN_WINS && !veteran)
+    else if(learned && wins===VETERAN_WINS && !veteran)
       s.note+=' Break chain '+chains+' to unlock veteran posts.';
   }
 }
@@ -442,7 +454,21 @@ export function fleetApply(game,a) {
     s.note='Four Bells enabled. Build your deck before casting off.';
     recoverGear(s);
   }
-  else if (id==='bells.outfit') setDeck(s,a.detail);
+  else if (id==='bells.outfit') {
+    setDeck(s,a.detail);
+    if(!s.shore) {
+      s.harbour.bench=s.trip;
+      if(works(s,'forge')<2) s.note+=' The bench is packed away until you reach a dock.';
+    }
+  }
+  else if (id.startsWith('build.')) build(s,id.slice(6));
+  else if (id.startsWith('pilot.')) {
+    const haul=s.cargo;
+    relocate(game,id.slice(6));
+    refuel(game);
+    s.harbour.pilot=s.trip;
+    s.note='The pilots brought you in to '+inText(portName(s.shore))+'. Banked '+haul+' silver. Hull, crew and kits restored.';
+  }
   else if (id==='bells.buy') buy(s,stockOrder(s,a.detail.id));
   else if (s.dive) diveAction(w,s,id);
   else if (s.below || id.startsWith('quest.')) journeyAction(game,id);
@@ -501,6 +527,7 @@ export function fleetApply(game,a) {
     const carry={
       recruits:Object.keys(OFFICERS).filter(k=>recruited(s,k)),
       priorPorts:(s.priorPorts??0)+s.sites.filter(k=>k.endsWith('.3')).length,
+      ...harbourCarry(s),
       mate:s.mate??'bryn', trained:s.trained??0, launch:s.launch??0,
       ...(s.party?{party:s.party}:{}),
       bell:s.bell??0, etched:s.etched??[], pearls:s.pearls??0,
@@ -556,8 +583,13 @@ export function fleetApply(game,a) {
         s.note='Fresh water and a quiet anchorage. Recover up to 12 hull.';
       }
     } else engageAt(game,m);
-  } else if (id==='launch' || /^(mate|hone|cut|party)\./.test(id)) crewCommand(game,id);
-  else if (id!=='commission') refit(s,id);
+  } else if (id==='launch' || /^(mate|ashore|hone|cut|party)\./.test(id)) crewCommand(game,id);
+  else if (id!=='commission') {
+    const hull=s.hull;
+    refit(s,id);
+    // Only a dock mends the ship. Losing Oak ribs at sea can lower her hull.
+    if(!s.shore) s.hull=Math.min(hull,maxHull(s));
+  }
   if (!s.battle && !s.raid && !s.dive && !s.below && !['sail','sailStep','course'].includes(id)) record(s);
   return {events};
 }

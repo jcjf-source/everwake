@@ -33,6 +33,7 @@
     "check:daybreak": "node tools/browser/check-daybreak.mjs",
     "check:chains": "node tools/browser/check-chains.mjs",
     "check:beacons": "node tools/browser/check-beacons.mjs",
+    "check:isle": "node tools/browser/check-isle.mjs",
     "check:helm": "node tools/browser/check-helm.mjs",
     "check:passage": "node tools/browser/check-passage.mjs",
     "check:ocean": "node tools/browser/check-living-ocean.mjs",

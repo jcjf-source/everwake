@@ -798,7 +798,11 @@ async function boot() {
   // (Coordinates only with the Menu’s "Hex coordinates" setting on: otherwise a player reads where things lie from the sanctuary.)
   const songText = await import('./ui/wildsongText.js');
   const locationOptions = () => ({ coords: ui.showCoords, home: world.harbour ? 'Harbour' : 'Sanctuary' });
-  const coastSight = h => h && world.landmarkAt && memory.isKnown(h) ? world.landmarkAt(h) : null;
+  const coastSight = h => {
+    const sight = h && world.landmarkAt && memory.isKnown(h) ? world.landmarkAt(h) : null;
+    // (A captain can mend Lantern Isle: what stands there is then no ruin.)
+    return sight && game.ship ? reachAccess().shore.isleSight(game.ship, sight) : sight;
+  };
   const labelOf = (h) => coastSight(h)?.name ?? songText.wonderName(game, h) ?? text.placeLabel(h, terrainOf(h), world.sanctuary, locationOptions());
   const describeHex = (h) => describeSelection(h, terrainOf(h), world.sanctuary, locationOptions());
 

@@ -1,3 +1,4 @@
+import { works, lampLit } from '../data/harbourLevels.js';
 import { waterAt } from './seaRegions.js';
 import { GLASS, VERDIGRIS } from '../data/seaRules.js';
 import { hexDistance, hexesInRange, hexKey } from './hex.js';
@@ -5,6 +6,10 @@ import { hexDistance, hexesInRange, hexKey } from './hex.js';
 // The light belongs to a finished convoy route. Only the footprint is
 // static. Whether a lamp is burning comes from the saved delivery count.
 export const BEACON_RANGE=7;
+export const LAMP_RANGE=10;
+// How far a lit mooring shelters the sea for this captain. Rules, charts and
+// every text ask here: the great lamp on Lantern Isle carries them further.
+export const beaconRange=s=>lampLit(s)?LAMP_RANGE:BEACON_RANGE;
 export const BEACON_HUSH=2;
 export function indexBeacons(islands,routes) {
   const lights=[],water=new Map();
@@ -13,7 +18,7 @@ export function indexBeacons(islands,routes) {
     const {landing,name}=islands.find(p=>p.id===id);
     const light={id,sea,rank,name,at:landing.water,land:landing.land};
     lights.push(light);
-    for(const h of hexesInRange(light.at,BEACON_RANGE)) {
+    for(const h of hexesInRange(light.at,LAMP_RANGE)) {
       const key=hexKey(h);
       if(!water.has(key)) water.set(key,[]);
       water.get(key).push(light);
@@ -21,12 +26,15 @@ export function indexBeacons(islands,routes) {
   }
   return {lights,water};
 }
-export const burning=(s,b)=>(s?.delivered?.[b.sea]??0)>b.rank;
+// The third convoy of a sea ends at its fortress. With the beam raised, that
+// light burns from the moment the fortress's guardian has fallen.
+export const burning=(s,b)=>(s?.delivered?.[b.sea]??0)>b.rank ||
+  b.rank===2 && works(s,'beacon')===2 && s.chains>b.sea;
 export const beacons=(w,s)=>w?.chart?.beacons?.lights.filter(b=>burning(s,b))??[];
 export function beaconAt(w,s,h) {
-  if(!s?.delivered || !h) return null;
+  if(!s || !h) return null;
   const nearby=w?.chart?.beacons?.water.get(hexKey(h));
-  return nearby?.find(b=>burning(s,b))??null;
+  return nearby?.find(b=>burning(s,b) && hexDistance(b.at,h)<=beaconRange(s))??null;
 }
 
 // After the hunt the water between the pillars becalms a vessel.
