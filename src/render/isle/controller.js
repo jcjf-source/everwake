@@ -40,13 +40,19 @@ async function bring(how) {
   const sky = new Image();
   how?.signal.addEventListener('abort', () => { sky.src = ''; }, { once: true });
   sky.src = new URL('../../../assets/harbour/horizon.webp', import.meta.url).href;
-  return Promise.all([
+  const both = await Promise.all([
     import('./stage.js'),
     fetch(new URL('../../../assets/harbour/isle.glb.gz', import.meta.url), how).then(async (res) => {
       if (!res.ok) throw Error('Could not load Lantern Isle');
       return readCairn((await gunzipGlb(new Uint8Array(await res.arrayBuffer()))).buffer);
     }),
   ]);
+  // Nobody waits for it yet: do what else can be done now, a piece at a time.
+  if (how) for (const act of both[0].AHEAD) {
+    await new Promise((r) => setTimeout(r, 30));
+    act();
+  }
+  return both;
 }
 /**
  * Fetch and unpack the island ahead of time, with no canvas and no WebGL context, behind whatever else the page wants.

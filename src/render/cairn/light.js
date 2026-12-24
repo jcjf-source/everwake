@@ -3,7 +3,9 @@ import { sites, at, plots, lanternAt } from './plan.js';
 
 // A single small, periodic texture supplies broad washes, chipped edges,
 // fibre and fine grain in model space. No texture moves with the camera.
-function grainMap() {
+// Its bytes are worked out once for the page, however many views are drawn with it.
+let grain;
+function grainBytes() {
   let seed = 77405;
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
   const n = 256, grid = Float32Array.from({ length: n * n }, rand);
@@ -29,7 +31,10 @@ function grainMap() {
     pixels[4 * i + 2] = tone(.54 + .17 * Math.sin(line * Math.PI * 2) + .15 * Math.sin(6.283 * (2 * line + 3 * c)) + .34 * grain);
     pixels[4 * i + 3] = tone((e + f + g) * .333);
   }
-  const map = new THREE.DataTexture(pixels, n, n, THREE.RGBAFormat);
+  return pixels;
+}
+function grainMap() {
+  const map = new THREE.DataTexture(grain ??= grainBytes(), 256, 256, THREE.RGBAFormat);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.magFilter = THREE.LinearFilter;
   map.minFilter = THREE.LinearMipmapLinearFilter;

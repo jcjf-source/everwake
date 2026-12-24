@@ -59,7 +59,7 @@ const fits=async()=>{
   assert.deepEqual(small,[],'letters under twelve pixels');
 };
 /** Where on the picture the island answers with `name`, tried outwards from `near` (shares of the picture). The name
- * follows the pointer a frame or more late, so a point has to keep its answer. */
+ * follows the pointer a frame or more late, so a point has to keep its answer, and to either side: a finger is not that fine. */
 async function find(name,near) {
   const r=await s.ev("(()=>{const r=document.querySelector('.isle-model').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};})()");
   const point=async(x,y,frames)=>{
@@ -73,7 +73,7 @@ async function find(name,near) {
   for(const [i,j] of all.sort((p,q)=>far(p)-far(q))) {
     // (A touch lands on a whole pixel.)
     const x=Math.round(r.x+r.w*i),y=Math.round(r.y+r.h*j);
-    if(await point(x,y,2)===name && await point(x+1,y,10)===name) return [x,y];
+    if(await point(x,y,2)===name && await point(x-5,y,10)===name && await point(x+5,y,10)===name) return [x,y];
   }
   assert.fail(name+' can be pointed at on the island');
 }
