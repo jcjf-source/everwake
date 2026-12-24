@@ -20,6 +20,7 @@ export function dropCanvas(canvas) {
 
 /**
  * Take down a stage of the game's own: everything in `scene` and `others`, the renderer, and its canvas's context.
+ * Without a `canvas` that stays, with its settings as they were at first, for another stage.
  * Geometry shared with another view may be among it: that view's renderer sends it again when next drawn.
  */
 export function strikeStage({ canvas, renderer, scene, others = [] }) {
@@ -29,8 +30,9 @@ export function strikeStage({ canvas, renderer, scene, others = [] }) {
     for (const it of [o.geometry, o.customDepthMaterial, o.isLight ? o : null, ...[o.material ?? []].flat()]) if (it) held.add(it);
   });
   for (const it of held) it.dispose();
+  if (!canvas) renderer.resetState();
   renderer.dispose();
-  dropCanvas(canvas);
+  if (canvas) dropCanvas(canvas);
 }
 
 /**

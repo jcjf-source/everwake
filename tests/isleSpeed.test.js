@@ -64,45 +64,66 @@ test('lamps and sparks are two draws, and the water shows the lamps alone', () =
 
 /** A context that takes two looks to build a program, and a renderer that waits for one as three does. */
 function pretend(side = true) {
-  let looks = 0, waited = 0;
+  let looks = 0, waited = 0, built = 0;
   class Context {
     LINK_STATUS = 1;
     getExtension() { return side ? { COMPLETION_STATUS_KHR: 2 } : null; }
     isContextLost() { return false; }
-    createProgram() { return { linked: false }; }
-    linkProgram(p) { p.linked = true; }
+    createProgram() { return { shaders: [] }; }
+    createShader() { return {}; }
+    shaderSource(shader, text) { shader.text = text; }
+    compileShader(shader) { shader.done = shader.text; }
+    attachShader(p, shader) { p.shaders.push(shader); }
+    detachShader(p, shader) { p.shaders = p.shaders.filter((s) => s !== shader); }
+    getAttachedShaders(p) { return p.shaders; }
+    linkProgram(p) { built++; p.linked = p.shaders.map((s) => s.done).join(); }
     deleteProgram(p) { p.gone = true; }
     getProgramInfoLog() { waited++; return ''; }
     getShaderInfoLog() { return ''; }
     getProgramParameter(p, what) { return what === 2 ? ++looks > 2 : what === 1 ? true : 5; }
   }
   const gl = new Context(), made = new Map();
-  const objects = [1, 2].map((id) => ({ id, material: { dispose: () => { gl.deleteProgram(made.get(id)?.program); made.delete(id); } } }));
-  const renderer = { getContext: () => gl, compile({ id }) {
-    if (made.has(id)) return;
-    const program = gl.createProgram();
-    gl.linkProgram(program);
-    gl.getProgramInfoLog(program);
-    made.set(id, { program, uniforms: gl.getProgramParameter(program, 3) });
-  } };
-  return { gl, made, objects, renderer, waited: () => waited };
+  /** As three does: a program for each kind not met yet. */
+  const ask = (...kinds) => {
+    for (const kind of kinds) {
+      if (made.has(kind)) continue;
+      const program = gl.createProgram(), shader = gl.createShader();
+      gl.shaderSource(shader, kind);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+      gl.linkProgram(program);
+      gl.getProgramInfoLog(program);
+      made.set(kind, { program, uniforms: gl.getProgramParameter(program, 3) });
+    }
+  };
+  const forget = () => { for (const { program } of made.values()) gl.deleteProgram(program); made.clear(); };
+  const seen = () => [...made].map(([kind, { program, uniforms }]) => [kind, program.linked, !!program.gone, uniforms]);
+  return { gl, ask, seen, act: () => { ask('stone', 'water'); forget(); }, waited: () => waited, built: () => built };
 }
+const yes = async () => true;
 
 test('shaders are built on the side, and handed to three with their uniforms', async () => {
-  const { gl, made, objects, renderer, waited } = pretend();
+  const { gl, ask, act, seen, waited, built } = pretend();
   let waits = 0;
-  const hand = await linkAhead(renderer, objects, null, async () => { waits++; return true; });
-  assert.ok(waits > 0 && waited() === 0 && made.size === 0);
+  const hand = await linkAhead(gl, act, async () => { waits++; return true; });
+  assert.ok(waits > 0 && waited() === 0 && !seen().length);
   assert.deepEqual(Object.keys(gl), ['LINK_STATUS'], 'the context is itself again');
-  hand();
-  assert.deepEqual([...made.values()].map(({ program, uniforms }) => [program.linked, !!program.gone, uniforms]), [[true, false, 5], [true, false, 5]]);
+  hand(() => ask('stone', 'water'));
+  assert.deepEqual(seen(), [['stone', 'stone', false, 5], ['water', 'water', false, 5]]);
+  assert.equal(built(), 2);
   assert.deepEqual(Object.keys(gl), ['LINK_STATUS']);
+});
+
+test('a shader that was not foreseen is built all the same, whatever the order', async () => {
+  const { gl, ask, act, seen } = pretend();
+  (await linkAhead(gl, act, yes))(() => ask('stone', 'sail', 'water'));
+  assert.deepEqual(seen().map(([kind, linked]) => [kind, linked]), [['stone', 'stone'], ['sail', 'sail'], ['water', 'water']]);
 });
 
 test('without the extension, or when it is no longer wanted, three is left to itself', async () => {
   const plain = pretend(false), late = pretend();
-  assert.equal(await linkAhead(plain.renderer, plain.objects, null, async () => true), null);
-  assert.equal(plain.made.size, 0);
-  assert.equal(await linkAhead(late.renderer, late.objects, null, async () => false), null);
+  assert.equal(await linkAhead(plain.gl, plain.act, yes), null);
+  assert.equal(plain.built(), 0);
+  assert.equal(await linkAhead(late.gl, late.act, async () => false), null);
   assert.deepEqual(Object.keys(late.gl), ['LINK_STATUS']);
 });

@@ -77,7 +77,8 @@ export function createStage(canvas, context, parts, quality, wait = () => new Pr
   // Under way while the ship is built. (She is painted as the island is.)
   const painted = [];
   scene.traverse((o) => { if (o.material) painted.push(o); });
-  const linked = linkAhead(renderer, painted, camera, wait).catch(() => null);
+  const ask = () => { for (const o of painted) renderer.compile(o, camera); };
+  const linked = linkAhead(context, () => { ask(); for (const o of painted) o.material.dispose(); }, wait).catch(() => null);
 
   let ship = null, shipKey = '', targets = [], afloat = 1, shown = null, marked = '', gain = null;
   function fitOut({ id, key, ship: seen }) {
@@ -177,7 +178,7 @@ export function createStage(canvas, context, parts, quality, wait = () => new Pr
         double(mesh);
         if (!await breath()) return;
       }
-      (await linked)?.();
+      (await linked)?.(ask);
       // Without that three waits for each shader as it builds it.
       for (const o of painted) {
         const { length } = renderer.info.programs;
