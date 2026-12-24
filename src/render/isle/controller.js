@@ -143,7 +143,8 @@ export function makeIsle({ canvas, horizon, host, tip, reset, activate, label, h
     if (gone || failed) return;
     failed = why;
     attempt++;
-    back = why === 'context' && active;
+    // (Out of sight too, behind a page with a picture of its own: the host waits to hear that it is there again.)
+    back = why === 'context';
     leave();
     stage?.dispose();
     stage = null;

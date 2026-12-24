@@ -22,7 +22,8 @@ async function open() {
   /** The dock, on a canvas whose context goes as soon as the model is there, so nothing is drawn. */
   function dock() {
     const el = () => ({ addEventListener() {}, classList: { remove() {}, toggle() {} }, style: {}, dataset: {} });
-    const lost = [], canvas = { ...el(), contexts: 0, getContext() { this.contexts++; return { isContextLost: () => true, getExtension: () => ({ loseContext: () => ends.push(1) }) }; } };
+    const lost = [], heard = new Map(), canvas = { ...el(), contexts: 0,
+      addEventListener: (type, act) => heard.set(type, act), tell: (type) => heard.get(type)({ preventDefault() {} }), getContext() { this.contexts++; return { isContextLost: () => true, getExtension: () => ({ loseContext: () => ends.push(1) }) }; } };
     const isle = makeIsle({ canvas, horizon: el(), host: { ...el(), closest: () => null }, tip: el(), reset: el(), quality: () => ({}), lost: () => lost.push(1) });
     return { isle, lost, canvas };
   }
@@ -138,4 +139,22 @@ test('an island that cannot be had is reported, but not to a dock that has close
   calls[1].refuse();
   await settled();
   assert.deepEqual([warned.mock.callCount(), waiting.lost.length], [1, 1]);
+});
+
+test('a picture lost comes back with its context, also from behind another page', async () => {
+  for (const hidden of [false, true]) {
+    const { dock, calls } = await open(), { isle, lost, canvas } = dock();
+    isle.show();
+    calls[0].answer();
+    await settled();
+    if (hidden) isle.hide();
+    assert.equal(canvas.contexts, 1);
+    canvas.tell('webglcontextlost');
+    assert.equal(lost.length, 1);
+    await settled();
+    canvas.tell('webglcontextrestored');
+    await settled();
+    assert.equal(canvas.contexts, 2, hidden ? 'hidden' : 'in sight');
+    isle.dispose();
+  }
 });
