@@ -41,7 +41,7 @@ try {
         range:Math.sqrt(Math.max(...pulses)/(Math.min(...pulses)||1))};
     }
     const table={};
-    for(const k of ['coast','lee','ocean','squall','abyss','bell']) table[k]=await render(k);
+    for(const k of ['coast','lee','ocean','squall','abyss','bell','vault']) table[k]=await render(k);
     table.duck=await render('ocean',true,true);
     const fight=[['seaRise',0],['seaBell',320],['seaGuns',560],['shatter',840],['seaCrest',950],['seaIron',900,1],
       ['seaWood',1110],['seaBolt',1600],['seaChainBreak',1940],['win',2920]];
@@ -60,6 +60,7 @@ try {
   assert.equal(data.off.top,0);
   assert.ok(data.ocean.range>1.15);
   assert.ok(data.squall.rms>data.ocean.rms && data.ocean.rms>data.lee.rms);
+  assert.ok(data.vault.treble<data.coast.treble && data.vault.rms<data.coast.rms);
   assert.ok(data.bell.treble<data.ocean.treble && data.bell.treble<data.squall.treble);
   assert.ok(Math.abs(data.duck.rms/data.ocean.rms-.5)<.025);
 } finally {

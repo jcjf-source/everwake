@@ -274,7 +274,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     }
     if(e.type==='interrupted' && e.reason==='signal') choose('signals');
     else passage.refresh();
-    if (e.at && hexEquals(e.at,s.at) && !s.battle && (e.done===1 || e.done%4===0)) sound('stepWet');
+    if (e.at && hexEquals(e.at,s.at) && !s.battle && (e.done===1 || e.done%4===0)) sound('seaCrest',.3);
   }
   function status(hud,bar) {
     const {ship:s}=current();

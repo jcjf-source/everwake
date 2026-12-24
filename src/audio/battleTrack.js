@@ -23,7 +23,8 @@ export function battleTrackOf(foes) {
   }
   const great = (e) => {
     const def = ENEMY_TYPES[e.type];
-    return !!(def?.keeper || def?.lord || e.type === 'hound' || e.affixes?.length || e.elite?.length);
+    // (`staged`: the captains of the Drowned Reach, who have neither.)
+    return !!(def?.keeper || def?.lord || def?.staged || e.type === 'hound' || e.affixes?.length || e.elite?.length);
   };
   return foes.some(great) ? 'keeper' : 'fight';
 }

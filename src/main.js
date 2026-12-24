@@ -155,7 +155,7 @@ async function boot() {
     leads,
     fieldBearings,
     leadText,
-    { createGameOutput, createMusic, createSfx, recordings, battleTrackOf },
+    { createGameOutput, createMusic, createSfx, recordings, battleTrackOf, createSeaScore },
     { moodOf },
     { groundOf, terrainOn, toolsOf },
     research,
@@ -173,7 +173,7 @@ async function boot() {
     { countryDef },
     questText,
     gearNews,
-    { createAmbience, thunderDelayMs, reachWeather },
+    { createAmbience, thunderDelayMs, reachWeather, thundery },
     { quake, quakeFor, quakeOfFall, rumble, rumbleOf, stormFlash },
     fallArt,
     { weaponVerb, equippedIn, countOf },
@@ -1863,7 +1863,8 @@ async function boot() {
   setInterval(() => {
     // (Under ground nothing flashes, but the thunder is still heard, dulled: the ambience muffles it.)
     if (game.expedition.status !== 'active' || isWaiting(game) || document.getElementById('start-dialog')?.open) return;
-    if (game.scene?.id === 'stairDescent' || (weatherParam ?? skyNow()) !== 'storm') return;
+    const sky = world.harbour ? (thundery(game.ship, world) ? 'storm' : 'clear') : skyNow();
+    if (game.scene?.id === 'stairDescent' || (weatherParam ?? sky) !== 'storm') return;
     const strike = weatherArt.lightningAt(performance.now() / 1000);
     if (!strike || strike.period === thunderPeriod) return;
     thunderPeriod = strike.period;
@@ -1900,9 +1901,14 @@ async function boot() {
   const unlockMusic = (e) => {
     if (e.type === 'keydown' && (e.key === 'Escape' || e.repeat)) return;
     for (const type of ['click', 'pointerup', 'keydown']) window.removeEventListener(type, unlockMusic, true);
-    music.unlock();
-    ambience.unlock();
+    unlockSound();
   };
+  /** Also for a gesture inside a frame, which this window does not hear (the sea battle's: ui/crewOrders.js). */
+  function unlockSound() {
+    music.unlock();
+    music.rouse();
+    ambience.unlock();
+  }
   for (const type of ['click', 'pointerup', 'keydown']) window.addEventListener(type, unlockMusic, true);
   /** The track of a fight that may be about to start: with whoever hunts near by or stands within two hexes, or the one a scene would start with the Stair-warden. */
   function fightNear() {
@@ -1911,8 +1917,14 @@ async function boot() {
     const at = player.position;
     return battleTrackOf(game.enemies.list.filter((e) => e.health > 0 && !inKeep(e) && hexDistance(e.position, at) <= (e.mode === 'hunting' ? 4 : 2)));
   }
+  const seaScore = createSeaScore();
+  /** A turn at sea is being shown, though the rules are already past it: the music waits, or it would tell how it ends. */
+  let seaFilm = false;
+  const showSeaFilm = (on) => { if (seaFilm !== on) { seaFilm = on; if (!on) showMusicMood(); } };
   function showMusicMood() {
+    if (seaFilm) return;
     const x = game.expedition;
+    const sea = world.harbour ? seaScore(game.ship, world) : null;
     // A fall takes the music down with it, and the sanctuary's comes in as the dark lifts.
     music.setFalling(falling ? fallArt.fallLength(falling.timing) / 1000 : 0);
     const active = x.status === 'active';
@@ -1921,12 +1933,12 @@ async function boot() {
     music.setMood(moodOf({ status: x.status, band, battle: !!game.battle, ward }));
     music.setMap({
       band, country: active && !ward ? world.countryAt(player.position) : null,
-      descent: game.scene?.id === 'stairDescent' || !!world.harbour,
+      descent: game.scene?.id === 'stairDescent', theme: sea?.theme, hush: sea?.hush,
       wakestorm: active && !!x.wakestorm && !x.wakestorm.struck,
       hunting: active && !!x.hound && !x.hound.slain, sanctuary: x.status === 'ended',
     });
     // A battle's is over all of those; it is fetched as one nears, to be there on the first blow.
-    music.setBattle(game.battle ? battleTrackOf(game.battle.enemies()) : null);
+    music.setBattle(game.battle ? battleTrackOf(game.battle.enemies()) : sea?.battle);
     const near = game.battle ? null : fightNear();
     if (near) music.prepare(near);
     showAmbience();
@@ -2695,7 +2707,7 @@ async function boot() {
     vessel:()=>boatMotion.vessel(game.ship,glideAt(performance.now()),sailing.maxHull(game.ship)),
     coverMap:on=>{passageCoversMap=on;if(!on) surface.requestRepaint();},
     quality:()=>quality.profile,motion,
-    say:message=>{readoutText=message;},sound:id=>sfx?.play(id),
+    say:message=>{readoutText=message;},sound:(id,strength)=>sfx?.play(id,0,0,strength),
     resume:()=>{followHeld=false;guidedWalk=false;},
   });
   function atSea() { return !!game.ship && (!game.ship.shore || !!game.ship.battle); }
@@ -2725,10 +2737,12 @@ async function boot() {
     try {
       await reachAccess().voyage(world,qualityStorage,sfx,ambience,{
         game,run,sfx,exportSave,page,planned,quality:quality.profile,motion,
+        unlock:unlockSound,film:showSeaFilm,score:music.playOnce,
         walk(path) { ashore=path; },
         plot(to,breakAway=false) { plotted=to;escape=breakAway; },
         sail(to) { course=to; },
         closed() {
+          showSeaFilm(false);
           centreNewMap();
           readoutText=game.ship.note;
           helm.sync();
