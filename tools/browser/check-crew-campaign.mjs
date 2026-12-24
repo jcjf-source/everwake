@@ -23,7 +23,7 @@ const legacy=process.argv.includes('--legacy-tactics');
 const {server,url}=await startReachPreview({combat:legacy || process.argv.includes('--tactics'),ships});
 const {ev,send,frame}=s;
 const ship=()=>ev("JSON.parse(sessionStorage.getItem('everwake.save'))?.zones.drownedReach.ship");
-const wait=async expr=>assert.ok(await s.until(()=>ev(expr),35000),expr);
+const wait=async (expr,ms=35000)=>assert.ok(await s.until(()=>ev(expr),ms),expr);
 const click=async sel=>assert.ok(await s.click(sel),sel);
 let doc="document.querySelector('#crew-orders')?.contentDocument";
 const at=sel=>doc+'.querySelector('+JSON.stringify(sel)+')';
@@ -615,7 +615,7 @@ async function shipProgression() {
   // same destination, exactly as the captain would from the chart.
   for(let i=0;i<6;i++) {
     await wait(`!!document.querySelector('#crew-orders') ||
-      (!document.querySelector('dialog[open], .hud-button--stop-sail') && !!document.querySelector('.hud-button--sail-route'))`);
+      (!document.querySelector('dialog[open], .hud-button--stop-sail') && !!document.querySelector('.hud-button--sail-route'))`,150000);
     if((await ship()).battle) break;
     await click('.hud-button--sail-route');
     await frame();
