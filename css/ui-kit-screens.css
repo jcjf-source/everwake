@@ -842,3 +842,20 @@
   .app { --corner: calc(10.75rem + max(0px, env(safe-area-inset-left, 0px) - 0.75rem)); }
   #sanctuary-dialog[data-cairn] .sanctuary__stations .station[data-new]::before { top: -0.85rem; }
 }
+/* The first tasks (ui/firstTask.js) on the compass card: what to do is said whole, so on a phone it takes the strip's width. */
+#trail[data-kind="task"] .trail__to { fill: var(--ember-300); }
+@media (orientation: portrait) and (max-width: 640px) {
+  #app #trail[data-kind="task"] { left: calc(50% - 1.5rem); max-width: calc(100vw - 5.4rem); }
+  #app #trail[data-kind="task"] strong { font-size: min(var(--fs-m), 4.5vw); letter-spacing: 0; }
+  #app #trail[data-kind="task"] .trail__target { gap: 0.35rem; padding-inline: 0.2rem 0.35rem; }
+  #app #trail[data-kind="task"] .trail__clear { width: 40px; }
+}
+/* On its side, with a button beside it, the Wake bar is short: a thinner frame round the meter leaves its word whole. */
+@media (max-height: 500px) {
+  #app:not([data-at-sea], [data-landing]) #wake-bar .wake-bar__meter { border-width: 5px 9px; border-image-width: 7px 11px; padding-inline: 0.15rem; }
+  @container wake (width < 25rem) { #wake-bar .wake-bar__row { grid-template-columns: minmax(6.2rem, 1fr) auto max-content; } }
+}
+@media (orientation: portrait) and (max-width: 360px) {
+  #app #trail[data-kind="task"] .trail__dial { width: 1.4rem; height: 1.4rem; }
+  #app #trail[data-kind="task"] strong { font-size: 0.86rem; }
+}

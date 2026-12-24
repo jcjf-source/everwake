@@ -1332,7 +1332,7 @@ export function createSanctuaryPanel(el, handlers) {
         details: what(c.item),
         chips: y ? [{ item: 'wood', image: iconImage('wood'), text: `+${y.wood} wood`, tone: 'gain' }, { item: 'stone', image: iconImage('stone'), text: `+${y.stone} stone`, tone: 'gain' }, { glyph: 'insight', text: `+${y.insight} insight`, tone: 'gain' }].filter((ch) => !/^\+0 /.test(ch.text)) : null,
         chipsLabel: 'Salvage gives',
-        note: '',
+        note: c.salvage.reason === 'startingKit' ? 'starting kit · nothing to salvage' : '',
         button: { text: 'Equip', label: `Equip ${c.def.name}`, disabled: !c.equip.ok },
         second: { key: `salvage:${c.item}`, text: 'Salvage', label: gives ? `Salvage ${c.def.name}: ${gives}` : `Salvage ${c.def.name}`, disabled: !c.salvage.ok },
       }));

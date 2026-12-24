@@ -53,8 +53,8 @@ export function createHints({ seen }) {
   /** The dialog the hint was last placed for (null: the map). */
   let placedIn;
   const topDialog = () => [...document.querySelectorAll('dialog[open]')].at(-1) ?? null;
-  /** May `hint` be told now? One about a fight waits for a fight to be up. */
-  const suits = (hint) => !hint.inFight || topDialog()?.id === 'battle-dialog';
+  /** May `hint` be told now? One about a fight waits for a fight to be up, and one about the way ahead (`onMap`) for the map. */
+  const suits = (hint) => (hint.inFight ? topDialog()?.id === 'battle-dialog' : !hint.onMap || !topDialog());
   function place() {
     const host = topDialog();
     placedIn = host;

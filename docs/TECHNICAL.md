@@ -685,6 +685,8 @@ Not checked: a real phone, Firefox or Safari.
 - Provide a deliberate reset flow and, when feasible, save export/import.
 
 - **Once an expedition:** `systems/pois.js openedBefore(game, key)` keeps the places an expedition has opened that opening does not spend (`tally.heartsOpened`: field hearts, the held pass, `hold:q,r`), and `tally.nooks` the nooks claimed in a place left with no chamber opened. Both are optional, so the save format is unchanged. No card waits for room in the pouch between expeditions (`finishExpedition`); a save that has one drops it as it loads.
+- **First tasks:** `ui/firstTask.js` gives the compass card (`#trail`, main.js `showTrail`) a destination when nothing is tracked: the first of the `guard`, `home` and `keeper` quests not done. The guard is the nearest one the threat reading calls fair, with harder ones counted as further off, reachable on foot, and kept while it stands. Notes marked `onMap` (`ui/hints.js`) wait for the map. Tasks put away are kept in `localStorage`, not the save.
+- **Relic changes on an expedition** go through `systems/deck.js checkSlotRelicHere` (the places of `asidePlace`). `slotRelic` raises the Wake to a relic's `startWake` when it is below it.
 
 ### Carrying a save over (2026-12-19)
 Asked for by the owner with sealed ground (`SAVE_VERSION` 51), which moves the keeps: every version 50 save would otherwise have been refused.

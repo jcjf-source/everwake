@@ -53,6 +53,7 @@ export function relicRefusalNote(reason) {
     case 'slotsFull': return 'all slots are taken';
     case 'inBattle': return 'not during a battle';
     case 'noExpedition': return 'set out first';
+    case 'notHere': return 'at home, a camp or an attuned waystone';
     default: return 'not now';
   }
 }
@@ -65,6 +66,7 @@ export function describeRelicRefused(reason) {
     case 'inBattle': return 'Not during a battle';
     case 'inScene': return 'Not now: answer the scene first';
     case 'noExpedition': return 'Set out first';
+    case 'notHere': return 'You can change relics at the sanctuary, a camp, an attuned waystone, a fallen keep or a lair.';
     default: return `You cannot do that (${reason})`;
   }
 }

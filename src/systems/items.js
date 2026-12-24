@@ -15,8 +15,8 @@ import { CONSUMABLE_IDS, ITEMS, SLOTS, itemDef, slotOf, sortItems, gearKey } fro
 import { addItem, countOf, equip, equippedIn, removeItem, unequip, gearRules } from './inventory.js';
 import { playerStats } from './combat.js';
 import { pouchCapacityOf, pouchList } from './pouch.js';
-import { deckList, deckSize, asideList, asidePlace, activeDeckBuilds, pruneAside, provenTechniques, ASIDE_MAX } from './deck.js';
-import { relicRule, noteRule, relicList, relicSlotsOf, checkSlotRelic, isRelicKnown } from './relics.js';
+import { deckList, deckSize, asideList, asidePlace, checkSlotRelicHere, activeDeckBuilds, pruneAside, provenTechniques, ASIDE_MAX } from './deck.js';
+import { relicRule, noteRule, relicList, relicSlotsOf, isRelicKnown } from './relics.js';
 
 // ---------------------------------------------------------------- use
 
@@ -174,7 +174,7 @@ export function inventoryView(game) {
     relics: relicList(game).map((r, index) => ({
       index, id: r.id, slotted: r.slotted, known: isRelicKnown(game, r.id),
       check: game.expedition && game.expedition.status !== 'active' ? { ok: false, reason: 'noExpedition' }
-        : game.battle ? { ok: false, reason: 'inBattle' } : checkSlotRelic(game, index, r.id, !r.slotted),
+        : game.battle ? { ok: false, reason: 'inBattle' } : checkSlotRelicHere(game, index, r.id, !r.slotted),
     })),
     relicSlots: relicSlotsOf(game),
     pouch: pouchList(game), pouchCapacity: pouchCapacityOf(game), drop,

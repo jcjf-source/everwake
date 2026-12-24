@@ -20,6 +20,8 @@ import { createBattle, restoreBattle, NO_RULES } from '../src/systems/battle.js'
 import { createWorld } from '../src/world/world.js';
 import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import { countOf } from '../src/systems/inventory.js';
+import { asidePlace } from '../src/systems/deck.js';
+import { inventoryView } from '../src/systems/items.js';
 import { pickView, choiceText } from '../src/ui/eventText.js';
 import { relicRows, describeRelicEvent, describeRelic } from '../src/ui/relicText.js';
 import { describeEvents } from '../src/ui/clockText.js';
@@ -317,4 +319,36 @@ test('the Pack lists slotted relics first, together, each row keeping the index 
   ]);
   assert.deepEqual(rows.map((r) => [r.index, r.slotted]), [[0, true], [2, true], [1, false]]);
   assert.deepEqual(rows.map((r) => r.button.action.index), [0, 2, 1]);
+});
+
+test('relics are changed at home, a camp or an attuned waystone, not on the open road', () => {
+  const { game, turns } = setup();
+  gainRelic(game, 'thornknot');
+  const swap = (slotted) => turns.perform(game, { type: 'slotRelic', index: 0, relic: 'thornknot', slotted });
+  assert.equal(swap(false).ok, true, 'on sanctuary ground');
+  const row = () => inventoryView(game).relics[0].check;
+  assert.equal(row().ok, true);
+  place(game, hex(6, 2));
+  assert.equal(asidePlace(game), null);
+  assert.equal(swap(true).reason, 'notHere');
+  assert.equal(row().reason, 'notHere', 'the Pack says so before it is tried');
+});
+
+test('a relic that starts an expedition at some Wake brings the Wake up to it when slotted later', () => {
+  const { game, turns } = setup();
+  gainRelic(game, 'ironSeed');
+  const swap = (slotted) => turns.perform(game, { type: 'slotRelic', index: 0, relic: 'ironSeed', slotted });
+  assert.equal(swap(false).ok, true);
+  const before = game.player.maxHealth;
+  assert.equal(game.expedition.wake, 0);
+  const on = swap(true);
+  assert.equal(on.ok, true);
+  assert.equal(game.player.maxHealth, before + 6);
+  assert.equal(game.expedition.wake, 15);
+  assert.ok(on.events.some((e) => e.type === 'wake' && e.source === 'relic'));
+  assert.ok(on.events.some((e) => e.type === 'relicRevealed' && e.relic === 'ironSeed'));
+  swap(false);
+  game.expedition.wake = 40;
+  swap(true);
+  assert.equal(game.expedition.wake, 40, 'no more than its own Wake is asked');
 });

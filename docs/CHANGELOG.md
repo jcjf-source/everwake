@@ -18,6 +18,13 @@ This file records notable project changes, newest first. There are no releases y
 - On narrow phones the ship's name, course and Wake are no longer cut short, the lantern no longer covers "Hull", and **Stop sailing** keeps its place when a light comes into hail.
 - The cliff stair's buttons match the rest of the game.
 
+### Knowing what to do next (2026-12-24)
+
+- A new wanderer's first three quests are pointed to in turn. The compass over the map names the task and the way: beat a site guard, get home safely, then defeat the first keeper. A short note explains each one the first time.
+- The first guard it points to is one you can take, not just the nearest. Tap the compass to read your quests. The × puts a task away, and a place you track yourself comes first.
+- Relics are changed at the sanctuary, a camp, an attuned waystone, a fallen keep or a lair, no longer on the open road. The Iron Seed and the Warden's Seal bring the Wake up to their own when slotted after setting out.
+- The starting knife and jerkin salvage for nothing: they are given to you again each time.
+
 ### A pass over the whole game (2026-12-24)
 
 - **Saves:** a charged card found with a full pouch as an expedition ended could make the sanctuary refuse to save. It no longer can, and saves already caught by it load again.

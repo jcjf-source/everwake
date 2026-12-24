@@ -3450,18 +3450,30 @@ async function boot() {
 
   // The atlas uses the live memory for both scales. No explored map or
   // landmark coordinates are duplicated in saves.
-  const [bearings, atlas] = await Promise.all([
-    import('./ui/bearings.js'), import('./ui/atlas.js'),
+  const [bearings, atlas, firstTask] = await Promise.all([
+    import('./ui/bearings.js'), import('./ui/atlas.js'), import('./ui/firstTask.js'),
   ]);
   const trail = atlas.createTrail(qualityStorage);
+  // With nothing tracked, a new wanderer's first quests are pointed to in turn (ui/firstTask.js).
+  const task = firstTask.createFirstTask(qualityStorage);
   const trailBox = document.getElementById('trail');
   const needle = trailBox.querySelector('.trail__needle');
   function showTrail() {
-    destination = game.interior || falling ? null : atSea() ? helm.compass() : trail.resolve(game);
+    destination = game.interior || falling ? null : atSea() ? helm.compass() : trail.resolve(game) ?? task.resolve(game);
     trailBox.hidden = !destination;
     if (!destination) return;
     trailBox.dataset.kind = destination.kind;
     trailBox.querySelector('strong').textContent = destination.label;
+    const toDo = destination.kind === 'task';
+    trailBox.querySelector('.trail__target').title = toDo ? 'Your next task: open your quests' : 'Open the atlas';
+    trailBox.querySelector('.trail__clear').setAttribute('aria-label', toDo ? 'Put this task away' : 'Stop tracking');
+    trailBox.querySelector('.trail__clear').title = toDo ? 'Put this task away' : 'Stop tracking';
+    if (toDo) {
+      trailBox.querySelector('small').textContent = destination.detail;
+      // (Not under the title or the fade to black: a world being made clears the notes that wait.)
+      if (!document.querySelector('dialog[open]')) hints.once(`task:${destination.quest}`, firstTask.TASK_HINTS[destination.quest]);
+      return;
+    }
     if (atSea()) {
       trailBox.querySelector('small').textContent=destination.detail;
       return;
@@ -3587,8 +3599,12 @@ async function boot() {
     report,
   );
 
-  trailBox.querySelector('.trail__target').addEventListener('click', () => atSea()?helm.choose('bearing'):mapPanel.open());
-  trailBox.querySelector('.trail__clear').addEventListener('click', () => atSea()?helm.choose('dismiss'):track(null));
+  trailBox.querySelector('.trail__target').addEventListener('click', () => atSea() ? helm.choose('bearing') : destination?.kind === 'task' ? logPanel.open('quests') : mapPanel.open());
+  trailBox.querySelector('.trail__clear').addEventListener('click', () => {
+    if (atSea()) { helm.choose('dismiss'); return; }
+    if (destination?.kind === 'task') task.putAway(game, destination.quest);
+    track(null);
+  });
 
   // Sanctuary screen: the report of the expedition that just ended, insight
   // and upgrades, crafting from blueprints (G13), and Set out (the only way back to the map).

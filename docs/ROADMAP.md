@@ -430,7 +430,8 @@ Started from play: the wanderer is very strong early, the cave and ruin loop of 
 ## A pass over the whole game (2026-12-24)
 - [x] Review rules, saves, screens, the Drowned Reach, rendering, audio and the build. Fix the plain faults with tests; the [changelog](CHANGELOG.md) lists them.
 - [x] Meet the sea with beaches in the Reach and put its painted kit on every screen.
-- [ ] Owner's decisions from the pass: salvaging the starting kit for endless insight, slotting relics on the road past their catches, late silver in the Reach, and a first place to walk to for new players.
+- [x] Give the starting kit no salvage, change relics only at safe places, and point new wanderers to their first three quests.
+- [ ] Owner's decision: something to spend late silver on in the Reach.
 
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.

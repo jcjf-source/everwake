@@ -71,6 +71,7 @@ import { battleDeckFor, runCardsFor } from './battle.js';
 import { MASTERY } from '../data/expeditionTuning.js';
 import { tierIndexOf } from '../world/tiers.js';
 import { keepersOf } from './keepers.js';
+import { checkSlotRelic } from './relics.js';
 import { DIRECTIONS, hexDistance, hexEquals, hexNeighbor } from '../world/hex.js';
 
 /** A deck is never cut or set aside below this many cards. */
@@ -390,6 +391,17 @@ export function asidePlace(game) {
   }
   if (world.sanctuary && hexDistance(here, world.sanctuary) < 2) return { kind: 'sanctuary', name: 'Sanctuary' };
   return null;
+}
+
+/**
+ * May a relic be slotted or unslotted on an expedition? Only where the deck may be changed (`asidePlace`):
+ * on the open road a relic could be put on for its gift and off again before its catch came due.
+ * Refusals: those of `checkSlotRelic`, and `notHere`.
+ */
+export function checkSlotRelicHere(game, index, relic, slotted) {
+  const v = checkSlotRelic(game, index, relic, slotted);
+  if (!v.ok && v.reason !== 'slotsFull') return v;
+  return asidePlace(game) ? v : { ok: false, reason: 'notHere' };
 }
 
 /**
