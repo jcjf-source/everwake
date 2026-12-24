@@ -58,7 +58,7 @@ const options = new URL(import.meta.url).searchParams;
 const orders = options.has('orders');
 // The recorded Widow’s Knot crossing depends on the old shipping lanes.
 // A loaded captain always supplies the version of their own coastline.
-const coastline = options.has('oldCoast') ? 2 : 3;
+const coastline = options.has('oldCoast') ? 2 : undefined;
 const start = orders && options.has('ships') ? startAtShipyard :
   orders && options.has('combat') ? startAtSaltSteps : startAtHarbour;
 registerReach({ ...coast, createReachWorld: (seed, radius, terrain=coastline) => coast.createReachWorld(seed, radius, orders, terrain) }, start, async (...args) => {

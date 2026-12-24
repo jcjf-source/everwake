@@ -15,7 +15,7 @@ import { LEGENDS, legendFoe } from '../data/legends.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { DIRECTIONS, hexEquals, hexDistance } from '../world/hex.js';
 import { waterAt } from '../world/seaRegions.js';
-import { availableMarks, cleared, near, mooring, port, seaPath, nextLeg, unlocked, shoreLineup } from '../world/seaChart.js';
+import { availableMarks, cleared, near, mooring, port, seaPath, nextLeg, unlocked, shoreLineup, shoreGuard, seaFoes } from '../world/seaChart.js';
 import { commission, yardOrders, refit, berthOrder as choice } from './shipyard.js';
 import { engageFleet, FOES, issue, orders, maxHull } from './naval.js';
 import { callSign, engagement, readiness } from './seaReadiness.js';
@@ -107,9 +107,10 @@ export function siteOrders(game) {
   return (game.world.chart.sites[s.shore] ?? []).map(site=>{
     const done=s.sites.includes(site.id);
     const needs=site.index===3 && sentriesToGo(s)>0;
-    const enemies=site.foes.map(id=>ENEMY_TYPES[id].name).join(' + ');
+    const foes=shoreGuard(s,site);
+    const enemies=foes.map(id=>ENEMY_TYPES[id].name).join(' + ');
     const nearby=near(site.at,game.player.position);
-    return { ...site, done, needs, nearby, enemies,
+    return { ...site, foes, done, needs, nearby, enemies,
       hint:done ? 'Cleared' : needs ? (sentriesToGo(s)===2?'Beat both sentries first':'Beat a sentry first') : site.index ? enemies : 'Supplies and dive chart' };
   });
 }
@@ -353,6 +354,11 @@ function refuelAfterBoss(game) {
 
 const bearingTo=to=>({q:to.q,r:to.r,...(to.skirt?{skirt:true}:{}),...(to.track?{track:to.track}:{})});
 
+function hunted(w,s,sea,roll) {
+  const foes=seaFoes(w,sea,s.chains>sea);
+  return foes[roll%foes.length];
+}
+
 // Returns the hull each mile cost, for the map to show where it happened.
 function sail(game,to,step=null) {
   const {world:w,ship:s}=game,hurt=[];
@@ -388,7 +394,7 @@ function sail(game,to,step=null) {
       const roll=hashInts(w.seedNumber,Math.floor(s.miles/14),s.trip);
       s.crossing=0;
       const sea=waterAt(w,s,at);
-      engageAt(game,{id:'pursuit',type:'hunt',at,sea,kind:SEAS[sea].foes[roll%3]});
+      engageAt(game,{id:'pursuit',type:'hunt',at,sea,kind:hunted(w,s,sea,roll)});
       break;
     }
     if (p && !unlocked(s,p.id)) {

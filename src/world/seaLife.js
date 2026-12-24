@@ -2,6 +2,7 @@ import { hexDistance } from './hex.js';
 import { deepSailing } from './seaLanes.js';
 import { hunterRange, sheltered } from './seaWeather.js';
 
+// The charts drawn before each track carried its own.
 const hunters=['reef','kraken','siren','eel','hydra','siren'];
 const cutters=['Little Tern','Kiln Finch','Snow Petrel','Cinder Kite','Reed Warbler','Night Heron'];
 export const WASH=3;
@@ -24,7 +25,7 @@ export function roamer(track,s,mile=s.miles) {
   const phase=mod(mile+sea*7+s.season*32,64);
   const ahead=3+Math.floor((Math.abs(phase-32)+2*(mile%2))/4);
   const distress=phase>=16 && phase<48;
-  return {id,sea,type:'hunt',kind:hunters[sea],roaming:true,...pose(path,index),
+  return {id,sea,type:'hunt',kind:track.kind??hunters[sea],roaming:true,...pose(path,index),
     cutter:{...pose(path,index+ahead),name:cutters[sea]},
     rescue:distress?8+sea*4:0,left:distress?48-phase:0};
 }
