@@ -38,7 +38,7 @@ export function dockPage({game,options,sighting},menu) {
     ${s.miles?coastBook(game)+seaTale(game,s.chains)+signalButton(game):''}
     ${plot?'<div class="fleet-grid">'+buttons(menu.filter(o=>o.id==='rest'))+'</div>':''}
     ${seaBrief(s.convoy?.sea??s.chains,null,s)}
-    ${launchButton(s)}${stationsButton(s)}${lookoutButton(s,sighting())}
+    ${launchButton(s)}${s.bells?'':stationsButton(s)}${lookoutButton(s,sighting())}
     ${s.chains?'<p>'+tab('escorts',s.convoy?'Next · '+portName(destination(s.convoy)):'Escort a convoy')+' '+tab('prows','Figureheads')+'</p>':''}
     ${s.prow!=null?'<p><b>'+FIGUREHEADS[s.prow][0]+'</b> · '+prowText(s,s.prow,s.carvings[s.prow])+'</p>':''}
     <div class="sea-title">First mate · ${OFFICERS[mate(s)].name}${s.banner!=null?' · '+BANNERS[s.banner].name:''}</div>

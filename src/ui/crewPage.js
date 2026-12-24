@@ -19,7 +19,7 @@ export function crewPage(s,menu) {
     <div class="fleet-grid">${tab('hone','Hone cards · '+drills(s))}${tab('cut','Cut cards')}</div>
     <div class="sea-title">Ship banners · ${s.honours?.length??0} oaths kept</div>
     ${tab('banners','Choose a banner')}
-    ${stationsButton(s)}
+    ${s.bells?'':stationsButton(s)}
     <div class="sea-title">Choose a first mate</div>
     <div class="fleet-grid">${matching(menu,'mate').map(o=>{
       const key=o.id.slice(5), person=OFFICERS[key];

@@ -1,6 +1,7 @@
-/** Train once across the fleet. Only one technique can occupy each
- * station on a particular hull. The two branches share no cooldown
- * with the captain's fitting cards. */
+/** What the crew learns to do at each station. In a card campaign every
+ * technique is free with the system rank it needs, and all of them are at
+ * work. On the older station rules they are bought once for the fleet, and
+ * only one can occupy each station on a particular hull. */
 export const STATION_NAMES=['Helm','Guns','Bow'];
 
 const skills=[
@@ -23,6 +24,8 @@ export const STATION_SKILLS=Object.fromEntries(skills.map(([id,station,name,shor
 export const watchOf=(s,hull=s.hullId)=>s.stations?.berths[hull]??[null,null,null];
 export const trained=(s,id)=>!!s.stations?.known.includes(id);
 export const readyToTrain=(s,id)=>s.ranks[STATION_SKILLS[id].system]>=STATION_SKILLS[id].rank;
+/** The techniques at work aboard, by whichever rules she sails. */
+export const techniques=s=>s.bells?Object.keys(STATION_SKILLS).filter(id=>readyToTrain(s,id)):watchOf(s).filter(Boolean);
 export function stationPower(s,id) {
   const {rank,system}=STATION_SKILLS[id];
   // Untrained orders quote their first usable rank at the yard.

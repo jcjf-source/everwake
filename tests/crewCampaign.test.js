@@ -19,7 +19,7 @@ import { known, DEEDS, victory as cardVictory, blankLog } from '../src/bells/rew
 import { lookoutPage, contactsBook } from '../src/ui/lookout.js';
 import { guidePages } from '../src/ui/seaGuide.js';
 import { locker } from '../src/ui/locker.js';
-import { stationsPage } from '../src/ui/stations.js';
+import { shipSystems } from '../src/ui/shipSystems.js';
 import { nextRank } from '../src/ui/shipSystems.js';
 import { shipwright, dockHulls } from '../src/ui/shipwright.js';
 import { guardian, readiness } from '../src/systems/seaReadiness.js';
@@ -284,7 +284,8 @@ test('Four Bells dock, lookout, system quotes and legacy help reflect the active
   const gear=locker(s,menu,{group:'all'});
   assert.match(gear,/Automatic · 1 per fight/);
   assert.doesNotMatch(gear,/red fire|marked lane|crew · /);
-  assert.match(stationsPage(s,menu),/automatically/);
+  assert.ok(!menu.some(o=>o.id.startsWith('train.')));
+  assert.match(shipSystems(s,menu),/Rank 2 · Muffled salvo/);
   const guide=guidePages(s,true);
   assert.match(guide.fight.body,/bell/);
   assert.doesNotMatch(guide.fight.body+guide.danger.body+guide.yard.body,/lane|breaker/i);

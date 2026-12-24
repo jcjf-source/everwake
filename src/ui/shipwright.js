@@ -176,7 +176,7 @@ export function shipwright(s,menu,i) {
     <p class="yard-fittings"><b>${active?'Aboard':owned?'In this berth':'Inherited'} · ${ship.slots.length}/${h.slots}</b> ${layout}</p>
     <p class="hull-lore">${s.bells && i<2?stories[i].split('. ')[0]+'. '+equipment({hullId:i})[0].style:stories[i]}</p>
     ${portraits(s,i)}
-    <p>Systems carry over. Each ship keeps its ${s.bells?'deck, treasures, ':''}fittings, station techniques and refits. A new hull takes your current fittings in slot order.</p>
+    <p>Systems carry over. Each ship keeps its ${s.bells?'deck, treasures, ':''}fittings${s.bells?'':', station techniques'} and refits. A new hull takes your current fittings in slot order.</p>
   </div>`;
 }
 
