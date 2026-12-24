@@ -1,11 +1,14 @@
 import { hails } from '../systems/seaSignals.js';
 import { SEAS } from '../data/archipelago.js';
+import { WATERS } from '../data/seaWaters.js';
 import { waterAt } from '../world/seaRegions.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { shipHere, moored, atYard } from '../systems/fleet.js';
 import { wakeWord } from '../systems/naval.js';
-import { actions, bearing, canSteer, changeCourse, nameAt, plan, plotIntercept, tap, shelterName } from './sailing.js';
-import { courseLabel, dangerText, seaWatch } from './seaOutlook.js';
+import { actions, bearing, callCourse, canSteer, changeCourse, lookout, nameAt, plan, plotIntercept, replot, tap, shelterName } from './sailing.js';
+import { compassPoint, courseLabel, dangerText, seaWatch } from './seaOutlook.js';
+import { leviathan } from '../world/seaLife.js';
+import { quake } from './quake.js';
 import { dangerAt } from '../world/seaHazards.js';
 import { createAbyssWatch } from './abyss.js';
 import { createPassage } from './passage.js';
@@ -17,6 +20,35 @@ const tools=[
   ['log','Log','Captain’s log and export','M9 5H31V34H9Q5 34 5 30V9Q5 5 9 5Z M10 5V34 M15 12H26 M15 17H26 M15 22H23 M24 28V36L27 33L30 36V28'],
   ['deck','Chart','Choose a distant destination','M4 10L14 6L26 10L36 6V30L26 34L14 30L4 34Z M14 6V30 M26 10V34 M18 16L23 21 M23 16L18 21'],
 ];
+
+// Each kind of blow has a cue in the ship's own voice.
+const BLOWS={storm:'lightning',pool:'seaCrest',wash:'seaRise'};
+const NOTICE=6;
+
+/** The one line under way. It names the most pressing thing and carries no
+ * mile count: the compass has that, and a line that changes every mile can't
+ * be read, by eye or by ear. `key` is the subject: say it once. */
+export function headline(game,route,done) {
+  const {ship:s,world:w}=game;
+  const soon=n=>n>done && n-done<=NOTICE;
+  const hit=route.water.hazards.find(h=>h.in>done);
+  if(hit && soon(hit.in)) return {key:'danger.'+hit.in,text:hit.name+' ahead · −'+hit.harm+' hull',urgent:true};
+  const hail=hails(w,s)[0];
+  if(hail) return {key:hail.id,text:'Signal · '+hail.name,urgent:true};
+  if(route.warning && soon(route.stopIn)) return {key:'stop',text:route.warning+' ahead',urgent:true};
+  const beast=leviathan(w,s);
+  if(beast && hexDistance(beast.at,s.at)<=12)
+    return {key:'wash.'+s.quiet,text:'Leviathan near · '+(s.quiet?'Wake avoided':'Run quiet to slip past')};
+  const flare=seaWatch(w,s).chase?.target;
+  if(flare?.rescue && !hexEquals(flare.at,s.at))
+    return {key:flare.id,text:'Distress flare · '+flare.cutter.name+' · '+compassPoint(s.at,flare.at)};
+  const shelter=shelterName(w,s);
+  if(shelter) return {key:shelter,text:shelter};
+  const sea=SEAS[waterAt(w,s)].name;
+  if(s.storm) return {key:'squall',text:'Squall · '+sea};
+  if(soon(route.stormIn)) return {key:'squall.ahead',text:'Squall ahead · '+sea};
+  return {key:sea,text:sea};
+}
 
 export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,sound,resume,quality,motion,showAmbience,vessel,coverMap}) {
   const app=document.getElementById('app');
@@ -37,6 +69,28 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   }
   const watch=createAbyssWatch({app,current,travel,quality,motion,sound,showAmbience});
   const passage=createPassage({current,ui,travel,quality,motion,sound,vessel,choose,steer,coverMap});
+  // What the line last said, and the sea it last named on the way in.
+  let told='',water=null,entered=-Infinity,quietUntil=-Infinity;
+  function report(route,done) {
+    const g=current(),{ship:s,world:w}=g;
+    const sea=waterAt(w,s),was=water;
+    water=sea;
+    if(was!==null && was!==sea) {
+      // Along a border the nearest port can change back and forth.
+      const again=s.miles-entered<12;
+      entered=s.miles;
+      if(!again) {
+        told=SEAS[sea].name;
+        quietUntil=s.miles+NOTICE;
+        say(SEAS[sea].name+' · '+WATERS[sea].line);
+        return;
+      }
+    }
+    const next=headline(g,route,done);
+    if(next.key===told || !next.urgent && s.miles<quietUntil) return;
+    told=next.key;
+    say(next.text);
+  }
   for(const [page,label,title,path] of tools) {
     const button=document.createElement('button');
     button.className='hud-button hud-button--pack helm-button';
@@ -101,9 +155,9 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     if (!at || hexEquals(at,s.at)) return null;
     const label=travel.active?target:ui.preview?.name ?? nameAt(g.world,s,at);
     const detail=travel.active ? travel.remaining.length+' nm left'
-      : ui.preview ? courseLabel(ui.preview)+' · '+ui.preview.path.length+' nm'
+      : ui.preview ? courseLabel(ui.preview)+' · '+(ui.preview.fight?ui.preview.stopIn:ui.preview.path.length)+' nm'
       : 'Plot course · ~'+hexDistance(s.at,at)+' nm';
-    dial.title=travel.active?'Centre on ship':(ui.preview?courseLabel(ui.preview)+' to ':'Plot course to ')+label;
+    dial.title=travel.active?'Centre on ship':(ui.preview?(ui.preview.fight?'Sail':courseLabel(ui.preview))+' to ':'Plot course to ')+label;
     dismiss.title=travel.active?'Stop sailing':ui.preview?'Clear course':'Hide suggestions until next departure';
     dismiss.setAttribute('aria-label',dismiss.title);
     return {kind:'sail',at,label,detail};
@@ -124,6 +178,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     if (travel.active && !hexEquals(travel.destination,preview.destination)
       && !act({type:'fleet',id:'course',to:preview.destination}).ok) return;
     target=preview.name;
+    told='';
     clear();
     // A redirect or a long course never silently accepts a future hit.
     // Confirm the exact next mile while stopped to push through.
@@ -136,12 +191,12 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     } else travel.start(preview.path);
   }
   function choose(id) {
-    if (id==='waterline') { passage.open();return; }
+    if (id==='waterline') { passage.open(!travel.active && !!lookout(current(),ui.preview));return; }
     if (id==='stop') { travel.stop();return; }
-    if (id==='detour' || id==='intercept') {
+    if (['detour','intercept','call'].includes(id)) {
       if(travel.active) travel.stop();
       const g=current();
-      const course=id==='detour'?changeCourse(g,ui.preview):plotIntercept(g,seaWatch(g.world,g.ship).chase?.target.id);
+      const course=id==='detour'?changeCourse(g,ui.preview):id==='call'?callCourse(g,ui.preview):plotIntercept(g,seaWatch(g.world,g.ship).chase?.target.id);
       if(course) {
         ui.preview=course;
         ui.selected=course.destination;
@@ -177,11 +232,11 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     if (!id) return;
     if (travel.active && id!=='rig') travel.stop();
     if (id==='cast' && !g.ship && !act({type:'fleet',id:'commission'}).ok) return;
-    const before=ui.preview?.escape??ui.preview?.destination;
+    const before=ui.preview;
     if (!act({type:'fleet',id}).ok) return;
     const s=g.ship;
     if (id==='rig' && travel.active) {
-      const course=plan(g,ui.passage?.escape??ui.passage?.destination??travel.destination);
+      const course=replot(g,ui.passage??{destination:travel.destination});
       if(!course) {travel.stop();return;}
       go(course,!!course?.signal && ui.passage?.meeting?.id===course.signal.id);
       return;
@@ -189,7 +244,11 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     if (id==='land' || id==='cast') {
       resume();
       centre();
-    } else if (before) restore(before);
+    } else if (before) {
+      const course=!s.battle && !s.dive && replot(g,before);
+      clear();
+      if(course) Object.assign(ui,{preview:course,selected:course.destination});
+    }
     say(id==='rig' && ui.preview ? ui.preview.detail : s.note);
     sound(id==='cast'?'setOut':id==='land'?'arrive':id==='kit'?'craft':'choose');
     refresh();
@@ -248,29 +307,31 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
       return;
     }
     if (e.type==='step') {
-      const {warning,stopIn,stormIn}=ui.passage;
-      const weather=shelterName(w,s)??(s.storm?'Squall':stormIn>e.done?'Squall in '+(stormIn-e.done)+' nm':w.terrainAt(s.at).name);
-      const alert=warning ? warning+' in '+(stopIn-e.done)+' nm' : SEAS[waterAt(w,s)].name;
       const hail=hails(w,s)[0];
       if(hail && lastHail!==hail.id) sound('seaBell');
       lastHail=hail?.id;
       const hit=ui.passage.water.hazards.find(h=>h.in===e.done);
-      const warningText=dangerText(ui.passage,e.done);
-      const {wash,chase}=seaWatch(w,s);
-      const flare=chase?.target.rescue && !warning?'Distress flare · '+chase.target.cutter.name+' · '+chase.bearing:'';
-      say(hit?s.note:warningText || (hail && !warning?'Signal · '+hail.name:!warning && (wash || flare) || alert+' · '+weather));
+      if(hit) {
+        told='';
+        say(s.note);
+        sound(BLOWS[hit.kind]);
+        quake(app,'tremor',{motion});
+        passage.jolt();
+      } else report(ui.passage,e.done);
     } else if(e.type==='halted' && e.reason==='danger') {
       const route=[s.at,...ui.passage.path.slice(e.done)];
       const next=restore(s.course??e.destination,route);
-      say('Stopped · '+next.detail);
+      // The buttons under it hold the rest. On a phone this line is short.
+      say('Stopped · '+(dangerText(next)||next.detail));
       sound('seaBell');
     } else if (e.type==='blocked') {
       clear();
       say('No passage. Choose a different heading.');
     } else {
-      const escaped=ui.passage?.escape && e.type==='arrived';
+      const {escape,by,name}=ui.passage??{};
+      const escaped=escape && e.type==='arrived';
       const course=restore(s.course);
-      say(escaped && course?'Clear water · Resume '+course.name:e.type==='stopped'?'Stopped · '+target+' · '+(e.total-e.done)+' nm left':s.note);
+      say(escaped && course?(by?name+' alongside · Then ':'Clear water · Resume ')+course.name:e.type==='stopped'?'Stopped · '+target+' · '+(e.total-e.done)+' nm left':s.note);
     }
     if(e.type==='interrupted' && e.reason==='signal') choose('signals');
     else passage.refresh();

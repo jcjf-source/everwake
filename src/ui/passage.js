@@ -1,8 +1,9 @@
 import { hails } from '../systems/seaSignals.js';
 import { SEAS } from '../data/archipelago.js';
 import { waterAt } from '../world/seaRegions.js';
-import { canSteer, maxHull, status, shelterName } from './sailing.js';
+import { canSteer, chaseOrder, maxHull, status, shelterName } from './sailing.js';
 import { hexEquals } from '../world/hex.js';
+import { quake } from './quake.js';
 import { shipHere, canDock, fleetOrders, contacts } from '../systems/fleet.js';
 import { helmRose } from '../render/helmRose.js';
 import { passageView } from '../render/passageView.js';
@@ -84,7 +85,9 @@ export function createPassage(options) {
   const shots=Array.from(dialog.querySelectorAll('[data-angle]'));
   const hide=get('hide'),restore=get('restore'),go=get('go'),rig=get('rig');
   const viewName=dialog.querySelector('h2');
-  let view,angle=0,order=null;
+  // `angle` is the captain's own choice of camera and outlives a fight. A
+  // danger can borrow the lens (`shot`) without changing it.
+  let view,angle=0,shot=0,order=null;
   function steering(on) {
     dialog.toggleAttribute('data-steering',on);
     toggle.setAttribute('aria-pressed',String(on));
@@ -99,8 +102,9 @@ export function createPassage(options) {
     dialog.removeAttribute('data-scenery');
     restore.hidden=true;
   }
-  function point(i) {
-    angle=i;
+  function point(i,chosen=true) {
+    if(chosen) angle=i;
+    shot=i;
     shots.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===i)));
     view.point(i);
   }
@@ -128,13 +132,16 @@ export function createPassage(options) {
     shots[3].textContent=subject?.landfall?'Coast':'Watch';
     if(subject) shots[3].title=shots[3].ariaLabel='Watch '+subject.name;
     view?.focus(subject);
-    if(!subject && angle===3) point(0);
+    if(!subject && shot===3) point(angle===3?0:angle,false);
     const hunt=get('intercept');
-    hunt.hidden=!chase || chase.near || !!course?.roaming || !!signal || !!stop;
+    const offer=chase && !chase.near && !course?.roaming && !signal && !stop && !travel.active && chaseOrder(g,chase);
+    const flare=chase?.target.rescue;
+    hunt.hidden=!offer && !(travel.active && chase && !chase.near && !course?.roaming && !signal);
     if(!hunt.hidden) {
-      const flare=chase.target.rescue;
-      hunt.innerHTML=`${flare?'Save '+chase.target.cutter.name:'Intercept '+chase.name} · <span>${chase.bearing}</span>${chase.payout?'<small>'+chase.name+' · '+chase.payout+'</small>':''}`;
-      hunt.toggleAttribute('data-flare',!!flare);
+      const who=offer?.late || !flare?chase.name:chase.target.cutter.name;
+      const pay=offer?.late?'Flare will be out':chase.payout && chase.name+' · '+chase.payout;
+      hunt.innerHTML=`${offer?offer.text:flare?'Flare ·':'Intercept'} ${who} · <span>${chase.bearing}</span>${pay?'<small>'+pay+'</small>':''}`;
+      hunt.toggleAttribute('data-flare',!!flare && !offer?.late);
     }
     get('shadow').hidden=!wash || !!signal || !!stop;
     get('shadow').textContent=wash;
@@ -164,12 +171,13 @@ export function createPassage(options) {
     }
     view?.update();
   }
-  function open() {
+  function jolt() {if(dialog.open) quake(dialog,'tremor',{motion:options.motion});}
+  function open(watch=false) {
     if(dialog.open || !canSteer(current().ship)) return;
     dialog.showModal();
     view=passageView(get('lens'),options);
     coverMap(true);
-    point(angle);
+    point(watch?3:angle,!watch);
     refresh();
     go.focus({preventScroll:true});
     sound('seaBell');
@@ -236,5 +244,5 @@ export function createPassage(options) {
   });
   dialog.addEventListener('close',()=>{if(!dialog.open && view) close();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden) refresh();});
-  return {open,refresh,close(){if(dialog.open) close();}};
+  return {open,refresh,jolt,close(){if(dialog.open) close();}};
 }

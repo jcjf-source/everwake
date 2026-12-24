@@ -1,8 +1,8 @@
-import { hexDistance, hexNeighbor } from '../world/hex.js';
+import { hexDistance, hexEquals, hexNeighbor } from '../world/hex.js';
 import { inSight, leviathan, seaMark } from '../world/seaLife.js';
 import { FOES } from '../systems/naval.js';
 import { currentAt } from '../world/seaLanes.js';
-import { escapeCourse, saferCourse, saferIntercept } from '../world/seaChart.js';
+import { escapeCourse, nextLeg, saferCourse, saferIntercept, seaPath } from '../world/seaChart.js';
 import { routeSummary, ahead, speedFactor } from '../world/seaHazards.js';
 import { knots } from '../data/shipyard.js';
 
@@ -12,11 +12,33 @@ export function sailingSpeed(s,w) {
   return {flow,speed:knots(s)*speedFactor(flow)};
 }
 
+// Does the leg end in a fight or a berth the captain did not choose?
+// A patrol plotted on purpose is the destination, not an obstacle.
+function waylaid(to,path,last) {
+  if(to.track) return !!(last.stop || last.chase || last.contact && last.contact.id!==to.track);
+  const end=path.at(-1);
+  return !!(last.contact || last.chase) && !hexEquals(last.at,end) && !(last.contact && hexEquals(last.contact.at,end));
+}
+
+// The same bearing with the sails down, priced as it would really be sailed:
+// a quiet helmsman may pick another line altogether.
+function quietly(w,s,to,water,trapped) {
+  if(s.quiet) return null;
+  const ship={...s,quiet:true};
+  const path=seaPath(w,ship,to);
+  if(!path || path.length<2) return null;
+  const leg=nextLeg(w,ship,path,path.length-1);
+  const last=leg.at(-1),{harm}=routeSummary(leg);
+  if(last.foundered) return null;
+  if(water.hazards.length) return harm<water.harm?{harm,text:harm?'−'+harm+' hull':'no damage'}:null;
+  return trapped && !harm && !waylaid(to,path,last)?{harm,text:'no fight'}:null;
+}
+
 export function courseWater(w,s,to,path,forecast) {
   const water=routeSummary(forecast);
   const first=water.hazards[0];
   const last=forecast.at(-1);
-  const blocked=to.track && (last.stop || last.chase || last.contact && last.contact.id!==to.track);
+  const blocked=waylaid(to,path,last);
   const direct={...path.at(-1),...(to.track?{track:to.track}:{})};
   if(to.skirt && !first && !blocked) {
     water.other={label:'Direct route',to:direct};
@@ -36,6 +58,7 @@ export function courseWater(w,s,to,path,forecast) {
       const escape=escapeCourse(w,s,direct);
       if(escape) water.other={label:'Break away',cost:escape.length-1+' nm',to:escape.at(-1),path:escape,returnTo:direct};
     }
+    if(first?.in===1 || blocked && !water.other) water.quiet=quietly(w,s,direct,water,blocked);
   }
   return water;
 }
@@ -53,6 +76,8 @@ export function dangerText(route,done=0) {
 export function courseLabel(route) {
   const hit=route?.water?.hazards[0];
   if(hit?.in===1) return route.foundered && route.stopIn===1?'Risk sinking':'Risk −'+hit.harm+' hull';
+  if(route?.fight && !hit) return 'Fight '+route.fight.name;
+  if(route?.by) return 'Sail';
   return route?.escape?'Sail clear':route?.water?.skirt?'Sail bypass':'Sail';
 }
 

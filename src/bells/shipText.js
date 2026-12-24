@@ -22,7 +22,7 @@ const mates={
 export function mateText(s,id) {
   if(aimedContact(s)) {
     if(id==='edda') return 'Stern hits deal 3 more damage.';
-    if(id==='venn') return 'Reduce the striped attack by 1.';
+    if(id==='venn') return 'Reduce the enemy’s salvo by 1.';
   }
   return s.bells && mates[id] || OFFICERS[id].sea;
 }

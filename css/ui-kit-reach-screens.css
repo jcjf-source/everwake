@@ -128,8 +128,8 @@
   color: #ffd0b0;
 }
 #app[data-reach] #context-actions .hud-button:is(:hover, :focus-visible):not(:disabled) { color: #fff8ef; }
-#app[data-reach] #context-actions :is(.hud-button--prizes, .hud-button--contact, .hud-button--signal, .hud-button--sail-hail, .hud-button--intercept) { color: var(--reach-beacon-300); }
-#app[data-reach] #context-actions :is(.hud-button--detour, .hud-button--waterline) { color: var(--reach-tide-100); }
+#app[data-reach] #context-actions :is(.hud-button--prizes, .hud-button--contact, .hud-button--signal, .hud-button--sail-hail, .hud-button--intercept, .hud-button--call) { color: var(--reach-beacon-300); }
+#app[data-reach] #context-actions :is(.hud-button--detour, .hud-button--quiet, .hud-button--waterline) { color: var(--reach-tide-100); }
 #app[data-reach] #context-actions .hud-button:focus-visible { outline: 2px solid var(--cream-50); outline-offset: 1px; }
 
 /* Under way, a light coming into hail must not move Stop from under the finger (a miss there steers the ship). */

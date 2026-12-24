@@ -18,7 +18,7 @@ import { waterAt } from '../world/seaRegions.js';
 import { availableMarks, cleared, near, mooring, port, seaPath, nextLeg, unlocked, shoreLineup } from '../world/seaChart.js';
 import { commission, yardOrders, refit, berthOrder as choice } from './shipyard.js';
 import { engageFleet, FOES, issue, orders, maxHull } from './naval.js';
-import { engagement, readiness } from './seaReadiness.js';
+import { callSign, engagement, readiness } from './seaReadiness.js';
 import { lastWatch } from './lastWatch.js';
 import { startBattle } from './battleFlow.js';
 import { companyOrders, crewCommand, partyOrders } from './company.js';
@@ -68,6 +68,8 @@ export function contacts(w,s) {
 
 // A wreck can only be worked once. Quote what will fit in the hold now.
 const wreckHaul=m=>6+2*m.sea;
+const bountyFee=m=>9+m.sea*4;
+const patrolHaul=m=>5+m.sea*2;
 const shelter=s=>({hull:Math.min(maxHull(s)-s.hull,12),wake:Math.min(s.wake,45)});
 function wreckHint(s,m) {
   const haul=Math.min(capacity(s)-s.cargo,wreckHaul(m));
@@ -76,6 +78,26 @@ function wreckHint(s,m) {
 function springHint(s) {
   const {hull,wake}=shelter(s);
   return [hull && '+'+hull+' hull',wake && '−'+wake+' Wake'].filter(Boolean).join(' · ') || 'Nothing to mend · Already quiet';
+}
+
+// What a stop on the way is worth, or null where it would change nothing.
+export function markGain(s,m) {
+  if(m.type==='wreck') {
+    const haul=Math.min(capacity(s)-s.cargo,wreckHaul(m));
+    return haul?{worth:haul,hint:wreckHint(s,m)}:null;
+  }
+  if(m.type==='spring') {
+    const {hull,wake}=shelter(s);
+    return hull+wake/3>=3?{worth:hull+wake/3,hint:springHint(s)}:null;
+  }
+  if(m.type==='dive') return {worth:8,hint:portName(m.port)};
+  return m.type==='signal'?{worth:10,hint:m.name}:null;
+}
+// The spoils of a marked patrol or a hunter, before the captain commits.
+export function patrolSpoils(s,m) {
+  const cargo=Math.min(patrolHaul(m),capacity(s)-s.cargo);
+  const silver=(m.rescue??0)+(s.bounty===m.id?bountyFee(m):0);
+  return [silver && '+'+silver+' silver',cargo?'+'+cargo+' cargo':'Hold full',s.bells && 'a card'].filter(Boolean).join(' · ');
 }
 
 export function siteOrders(game) {
@@ -112,7 +134,7 @@ export function fleetOrders(game) {
         if (flagship(s.shore) && s.chains===sea) list.push(choice('boss',SEAS[sea].boss,'Challenge the guardian'));
         if (home && s.finished && !s.convoy) list.push(choice('season','Next tide','Reset encounters · Keep your fleet'));
         const hunts=availableMarks(w,s).filter(m=>m.type==='hunt');
-        for (const m of hunts) if (s.bounty!==m.id) list.push(choice('bounty.'+m.id,FOES[m.kind].name,portName(m.port)+' · '+(9+m.sea*4)+' silver'));
+        for (const m of hunts) if (s.bounty!==m.id) list.push(choice('bounty.'+m.id,FOES[m.kind].name,portName(m.port)+' · '+bountyFee(m)+' silver'));
       } else list.push(...partyOrders(s),...guideOrders(s));
     }
     for (const t of siteOrders(game)) {
@@ -219,7 +241,7 @@ function engageAt(game,m) {
   s.quarry=m.id;
   if(s.bells) {
     s.battle=makeContact(s,m,roll);
-    s.note='Four bells to move and fire. The striped salvo lands after IV.';
+    s.note=callSign(m)+' closes in. Four bells to answer.';
     return;
   }
   engageFleet(s,m.kind,roll,rank,boss,m.sea);
@@ -280,7 +302,7 @@ function resolveSea(game,a) {
     s.note=story.end+' '+(repeat?'+100 silver.':PARTS[story.reward].name+' in the locker.');
   } else {
     const m=seaMark(w,s,key);
-    const reward=prize(s,5+(m?.sea ?? b.sea ?? s.chains)*2);
+    const reward=prize(s,patrolHaul({sea:m?.sea ?? b.sea ?? s.chains}));
     const prizes=seaPrize(s)?.count??0;
     s.note=FOES[b.kind].name+' defeated. '+reward+'.';
     if(m?.type==='signal') s.note+=' '+answerSignal(s,m,'fight');
@@ -291,7 +313,7 @@ function resolveSea(game,a) {
     }
     if (m?.type==='guard') s.note+=' '+portName(m.port)+' is open.';
     if (s.bounty===key) {
-      const fee=9+m.sea*4;
+      const fee=bountyFee(m);
       s.note+=' Bounty paid · +'+fee+' silver.';
       s.bank+=fee;
       s.contracts++;
@@ -319,8 +341,9 @@ function refuelAfterBoss(game) {
 
 const bearingTo=to=>({q:to.q,r:to.r,...(to.skirt?{skirt:true}:{}),...(to.track?{track:to.track}:{})});
 
+// Returns the hull each mile cost, for the map to show where it happened.
 function sail(game,to,step=null) {
-  const {world:w,ship:s}=game;
+  const {world:w,ship:s}=game,hurt=[];
   s.course=bearingTo(to);
   const leg=nextLeg(w,s,step?[s.at,step]:seaPath(w,s,to));
   for (const {at,storm,wake,contact,chase,stop:p,beacon,hull,danger,flow} of leg) {
@@ -344,6 +367,7 @@ function sail(game,to,step=null) {
         record(s);
         break;
       }
+      hurt.push({type:'seaHurt',kind:danger.kind,damage:danger.harm,at:{...s.at}});
       s.note=danger.name+' · −'+danger.harm+' hull · '+hull+' left at mile '+s.miles+'.';
       record(s);
     }
@@ -368,6 +392,7 @@ function sail(game,to,step=null) {
       (flow>0?'Following current':flow<0?'Against current':s.storm?'Squall':'Fair wind')+' · '+s.miles+' nm sailed.';
   }
   if (hexEquals(s.at,to)) s.course=null;
+  return hurt;
 }
 
 function finishSite(game,t) {
@@ -453,8 +478,8 @@ export function fleetApply(game,a) {
     refuel(game);
     pilotCommand(s,id);
   } else if (id==='abandon' || /^(prow|carve)\./.test(id)) pilotCommand(s,id);
-  else if (id==='sail') sail(game,a.to);
-  else if (id==='sailStep') sail(game,a.destination??a.to,a.to);
+  else if (id==='sail') events=sail(game,a.to);
+  else if (id==='sailStep') events=sail(game,a.destination??a.to,a.to);
   else if (id==='course') s.course=a.to && bearingTo(a.to);
   else if (id==='rig') {
     s.quiet=!s.quiet;

@@ -99,6 +99,11 @@ export function mapFxFromEvents(events, now, { playerAt = null } = {}) {
           out.push({ kind: 'chip', at: { q: playerAt.q, r: playerAt.r }, start: now, duration: 1050, text: `−${e.damage} HP`, colour: 'danger' });
         }
         break;
+      case 'seaHurt': // hull lost to a mile of open water (systems/fleet.js)
+        if (e.at && e.damage > 0) {
+          out.push({ kind: 'chip', at: { q: e.at.q, r: e.at.r }, start: now, duration: 1250, text: `−${e.damage} hull`, colour: 'danger' });
+        }
+        break;
       default:
         break;
     }
