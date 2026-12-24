@@ -30,7 +30,7 @@ export function linkAhead(gl, act, wait) {
 // A new context can't answer its first question until the card is through with what it was asked before, and the page
 // would wait for that. So a stage made ahead waits its turn.
 let last = Promise.resolve();
-const after = (work) => { last = Promise.allSettled([last, work]); };
+const after = (work) => { last = Promise.allSettled([last, work]).then(() => {}); };
 async function link(gl, act, wait) {
   const side = gl.getExtension('KHR_parallel_shader_compile');
   if (!side) return null;
