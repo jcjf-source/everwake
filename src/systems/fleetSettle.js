@@ -126,7 +126,10 @@ function settle(saved,w,pos) {
     s.hull=maxHull(s);
     notes.push('Hull '+s.hull+'/'+s.hull+'.');
   }
-  s.repairs=Math.min(s.repairs,4);
+  if(s.repairs>4) {
+    s.repairs=4;
+    notes.push('Repair kits 4/4.');
+  }
   if(s.flotsam) s.flotsam.cargo=Math.min(s.flotsam.cargo,Math.ceil(Math.max(...s.fleet.map(i=>capacity(s,i)))/2));
   if(s.convoy) s.convoy.hp=Math.min(s.convoy.hp,tenderHull(s.convoy));
   if(!s.battle) s.wake=Math.min(s.wake,99);

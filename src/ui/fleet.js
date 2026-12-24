@@ -1,4 +1,4 @@
-import { playtestKept } from '../world/zones.js';
+import { playtest, saveLine } from './voyageSave.js';
 import { fittingText } from '../bells/shipFit.js';
 import { bannerText, fittingUsage, mateText, prowText } from '../bells/shipText.js';
 import { deckButton } from './crewOrders.js';
@@ -140,13 +140,13 @@ export function fleetPanel(dialog,options,show) {
       <button data-export>Export campaign</button>
       ${s.finished?tab('dawn','Replay the first morning'):''}
       ${s.chains?tab('sever','Replay chain '+s.chains):''}
-      ${s.shore==='harbour'?'<button data-trial>Skiff trial</button>':''}${buttons(menu.filter(o=>['tow','season','abandon'].includes(o.id)))}</div>
+      ${playtest() && s.shore==='harbour'?'<button data-trial>Skiff trial</button>':''}${buttons(menu.filter(o=>['tow','season','abandon'].includes(o.id)))}</div>
       ${lanternLog(s)}${timeLog(s)}${lastWatchPanel(s)}
       <p>${beacons(w,s).length}/18 beacons lit. Visit Pilots at any secure dock to escort a tender.</p>
       ${lightList()}
       <p>Each sea awards a prize for breaking its first blockade and another for defeating seven marked patrols.</p>
       ${s.flotsam?'<p>Salvage · '+s.flotsam.cargo+' cargo is still afloat. Cast off and plot for your wreck. The next cargo wreck will replace it.</p>':''}
-      <p>${playtestKept()?'Progress is saved on this device.':'Progress stays in this tab.'} Export a save for another session. Import it through the game menu in a Reach preview.</p>
+      <p class="save-line">${text(saveLine(options.saveStatus?.()))} Export campaign for a copy to keep. Menu → Import save loads it again.</p>
       ${s.reports.map(note=>'<p class="log-line">'+text(note)+'</p>').join('')}`;
   }
   function lightList() {
@@ -290,7 +290,7 @@ export function fleetPanel(dialog,options,show) {
           <div class="sea-title">On board</div>${s.slots.map(id=>'<p class="log-line"><b>'+PARTS[id].name+'</b> · '+fittingText(s,id)+'</p>').join('')}
           <p>${SEAS[Math.min(5,s.chains)].lore}</p>
           <div class="fleet-grid">${tab('progress','Regional charts')}<button data-export>Export campaign</button></div>
-          <p>${playtestKept()?'This playtest saves on this device. Export a file for a copy to keep.':'This playtest saves in this tab. Export a file before closing it.'}</p>`;
+          <p class="save-line">${text(saveLine(options.saveStatus?.()))} Export a file for a copy to keep.</p>`;
       }
     }
   }

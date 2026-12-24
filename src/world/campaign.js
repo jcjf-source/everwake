@@ -6,7 +6,9 @@ import { portName } from '../data/archipelago.js';
 import { fleetFits } from '../systems/fleetSave.js';
 import { settleFleet } from '../systems/fleetSettle.js';
 import { landingRules } from '../data/company.js';
+import { HULLS } from '../data/hulls.js';
 export { originalHarbour } from './reach.js';
+export const shipName = ship => HULLS[ship.hullId]?.name;
 
 // From the mast the lookout can pick out an island long before reaching
 // its beach. Squalls close the horizon. A landing restores walking sight.

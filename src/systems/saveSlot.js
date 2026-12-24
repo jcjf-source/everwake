@@ -65,7 +65,7 @@ export function openStorage(get = () => globalThis.localStorage) {
  * player has been told.
  * @returns {{ status: 'empty' }
  *   | { status: 'ok', game: object, savedAt: string | null, bytes: number, carried?: object, mended?: string[],
- *       aside?: { error: string, known?: boolean, copied: boolean }, surfaced?: true }
+ *       aside?: { error: string, known?: boolean, copied: boolean }, raw?: string, surfaced?: true }
  *   | { status: 'damaged', error: string, raw: string, outdated?: true }
  *   | { status: 'unavailable', error: string }}
  */
@@ -85,7 +85,7 @@ export function readSave(storage, opts) {
   if (r.aside) r.aside = { ...r.aside, ...keepVoyage(storage, r.game, raw) };
   return {
     status: 'ok', game: r.game, savedAt: r.savedAt, bytes: raw.length, ...(r.carried ? { carried: r.carried } : {}),
-    ...(r.mended ? { mended: r.mended } : {}), ...(r.aside ? { aside: r.aside } : {}), ...(r.surfaced ? { surfaced: true } : {}),
+    ...(r.mended ? { mended: r.mended } : {}), ...(r.aside ? { aside: r.aside, raw } : {}), ...(r.surfaced ? { surfaced: true } : {}),
   };
 }
 
@@ -164,7 +164,7 @@ export function createSaveSlot(storage) {
     /** Take it without a copy (the player was asked). */
     claim() { known = stored(); },
     /** Keep this tab's own game as the copy instead, before the other tab's is loaded. */
-    yield(game) {
+    giveWay(game) {
       try { return setAside(storage, OTHER_KEY, JSON.stringify(serializeGame(game))); } catch (err) { return { ok: false, error: message(err) }; }
     },
   };

@@ -46,7 +46,7 @@ import { normalizeSeed } from '../world/seed.js';
 import { hexEquals } from '../world/hex.js';
 import { serializeClock, restoreClock } from '../core/clock.js';
 import { POUCH, WAKE } from '../data/expeditionTuning.js';
-import { WAKE_UNITS } from './wake.js';
+import { WAKE_UNITS, wakeOf } from './wake.js';
 import { inSanctuaryWard } from './enemies.js';
 import { SANCTUARY_RECOVERY } from './combat.js';
 import { createPlayer } from '../entities/player.js';
@@ -540,20 +540,46 @@ function carry(data, opts, refused, reach) {
 
 /**
  * What a save holds, for the start and confirm dialogs:
- * `{ seed, expedition, status, wake, turn, insight, upgrades, mapped, total, places }`.
+ * `{ seed, expedition, status, wake, turn, insight, upgrades, mapped, total, places, voyage }`. `voyage`: a ship in
+ * the Reach, aboard or waiting there (`voyageOf`), or null.
  */
 export function gameSummary(game) {
+  const other = game.inactiveZone ?? game.keptZone;
   return {
     seed: game.seed,
     activeZone: game.world.zoneId,
     expedition: game.expedition.number,
     status: game.expedition.status,
-    wake: game.expedition.status === 'active' ? game.expedition.wake : 0,
+    wake: wakeOf(game),
     turn: game.clock.turn,
     insight: game.progress.insight,
     upgrades: Object.values(game.progress.upgrades).reduce((a, b) => a + b, 0),
     mapped: game.memory.knownCount,
     total: game.memory.totalCount,
     places: game.journal.entries.filter((e) => e.type === 'discovered').length,
+    voyage: voyageOf(game.ship ?? (other ? JSON.parse(other.json).ship : null)),
   };
+}
+
+/** How far a ship has come: `{ chains, tide, miles, silver, ship }` (`ship`: its name, where the build knows it), or null. */
+function voyageOf(ship) {
+  if (!isPlain(ship) || ![ship.chains, ship.season, ship.miles, ship.bank].every((n) => isInt(n))) return null;
+  return { chains: ship.chains, tide: ship.season + 1, miles: ship.miles, silver: ship.bank, ship: reachAccess()?.shipName?.(ship) ?? null };
+}
+
+/**
+ * A save's text at a glance, without rebuilding it: `{ seed, turn, expedition, savedAt, voyage }`, or null. For the
+ * question between two tabs, where neither game may be touched and the answer can't wait for a world to be made.
+ */
+export function glance(raw) {
+  try {
+    const d = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (!isPlain(d) || !isInt(d.clock?.turn) || !isInt(d.expedition?.number)) return null;
+    return {
+      seed: d.seed ?? d.world?.seed ?? null, turn: d.clock.turn, expedition: d.expedition.number,
+      savedAt: typeof d.savedAt === 'string' ? d.savedAt : null, voyage: voyageOf(d.zones?.[DROWNED_REACH.id]?.ship),
+    };
+  } catch {
+    return null;
+  }
 }

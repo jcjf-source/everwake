@@ -57,6 +57,9 @@
 /* The title takes focus as the scene opens (so nothing is shown unasked): no ring on it. */
 .battle-dialog h2:focus { outline: none; }
 .battle-top__turn { margin: 0; font-size: var(--fs-m); letter-spacing: 0.05em; color: var(--fog); font-variant-numeric: tabular-nums; }
+/* The save has failed: the map says so too, but it is under the fight. */
+.battle-save { order: 9; flex: 1 1 100%; margin: 0; padding: 3px 8px; box-sizing: border-box; font: 600 14px/1.3 var(--font-ui); text-align: center; color: #ffdccf; background: #5b1f1aee; border: 1px solid #c4614a; }
+.battle-save:empty { display: none; }
 .battle-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* The fight: the picture, and under each figure its name, health and what it will do. */

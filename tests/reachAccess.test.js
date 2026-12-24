@@ -1,11 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createTurnSystem } from '../src/core/game.js';
+import { readdirSync, readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { createTurnSystem, setOut } from '../src/core/game.js';
 import { DROWNED_REACH } from '../src/data/zones.js';
+import { createWorld } from '../src/world/world.js';
 import { createZoneWorld, reachAccess } from '../src/world/zones.js';
-import { parseSave, restoreGame, serializeGame } from '../src/systems/persistence.js';
+import { gameSummary, parseSave, restoreGame, serializeGame } from '../src/systems/persistence.js';
+import { finishExpedition } from '../src/systems/expedition.js';
 import { crossStair } from '../src/systems/zoneTravel.js';
+import { SAVE_KEY, exportText, readSave, writeSave } from '../src/systems/saveSlot.js';
+import { voyageNews } from '../src/ui/saveText.js';
 import { startReachPreview } from '../tools/serve.mjs';
 
 const fixture = name => readFileSync(new URL('./fixtures/' + name, import.meta.url), 'utf8');
@@ -28,18 +33,77 @@ test('the ordinary game stops at the overlook, including a previously cleared pa
   }
 });
 
-test('a public import cannot open or silently discard a private map on either side of the stair', () => {
-  const { game } = parseSave(fixture('save-v52.json'));
-  const data = serializeGame(game);
-  data.zones.drownedReach = JSON.parse(fixture('harbour-v1.json'));
-  for (const activeZone of ['firstLand', 'drownedReach']) {
-    data.activeZone = activeZone;
-    const before = structuredClone(data);
-    const result = restoreGame(data);
-    assert.equal(result.ok, false);
-    assert.match(result.error, /its playtest/);
-    assert.deepEqual(data, before);
+/** A campaign the playtest made, with its captain below or back on land. */
+const voyage = name => JSON.parse(gunzipSync(readFileSync(new URL(`./fixtures/reach/${name}`, import.meta.url))));
+const slotWith = text => {
+  const held = new Map([[SAVE_KEY, text]]);
+  return { held, getItem: k => held.get(k) ?? null, setItem: (k, v) => held.set(k, String(v)) };
+};
+// Each first land is made once.
+const lands = new Map();
+const opts = { makeWorld: (seed, radius) => lands.get(seed) ?? lands.set(seed, createWorld(seed, radius)).get(seed) };
+const act = (game, type, args = {}) => {
+  const r = turns.perform(game, { type, ...args });
+  assert.ok(r.ok, r.error ?? r.reason);
+};
+
+test('a public game that meets a voyage plays on in the first land and keeps the voyage as it is', () => {
+  const { game: walker } = parseSave(fixture('save-v52.json'));
+  const onLand = serializeGame(walker);
+  onLand.zones.drownedReach = JSON.parse(fixture('harbour-v1.json'));
+  const folder = readdirSync(new URL('./fixtures/reach/', import.meta.url));
+  for (const data of [onLand, ...folder.map(voyage)]) {
+    const below = data.activeZone === 'drownedReach';
+    const reach = JSON.stringify(data.zones.drownedReach);
+    const storage = slotWith(JSON.stringify(data));
+    const slot = readSave(storage, opts);
+    assert.equal(slot.status, 'ok', slot.error);
+    const { game } = slot;
+    assert.equal(game.world.zoneId, 'firstLand');
+    assert.equal(slot.surfaced, below || undefined);
+    assert.equal(slot.aside, undefined);
+    assert.ok(!game.ship && !game.inactiveZone);
+    if (below) {
+      assert.ok(!game.battle && !game.scene && !game.interior);
+      assert.deepEqual(game.player.position, data.zones.firstLand.position, 'back at the pass');
+      assert.equal(game.player.health, data.player.health);
+      assert.deepEqual(game.player.deck.techniques, data.player.deck.techniques);
+      assert.match(voyageNews(slot).title, /not open/);
+      assert.equal(crossStair(game).ok, false);
+    }
+    // Every later save, a reload between them, and an expedition ended: the voyage is the same text.
+    if (below) act(game, 'wait');
+    assert.ok(writeSave(storage, game).ok);
+    const again = readSave(storage, opts);
+    assert.equal(again.surfaced, undefined, 'told once');
+    if (below) act(again.game, 'wait');
+    assert.ok(writeSave(storage, again.game).ok);
+    assert.equal(JSON.stringify(JSON.parse(storage.held.get(SAVE_KEY)).zones.drownedReach), reach);
+    assert.equal(JSON.stringify(JSON.parse(exportText(again.game)).zones.drownedReach), reach);
+    assert.equal(gameSummary(again.game).voyage?.chains, data.zones.drownedReach.ship?.chains);
   }
+});
+
+test('the voyage outlasts the expedition that was on it', () => {
+  const data = voyage(readdirSync(new URL('./fixtures/reach/', import.meta.url))[0]);
+  const reach = JSON.stringify(data.zones.drownedReach);
+  const { game } = restoreGame(data, opts);
+  finishExpedition(game, { type: 'defeated', wake: true });
+  const r = restoreGame(serializeGame(game), opts);
+  assert.ok(r.ok, r.error);
+  assert.ok(setOut(r.game, {}).ok);
+  assert.equal(JSON.stringify(serializeGame(r.game).zones.drownedReach), reach);
+  assert.ok(restoreGame(serializeGame(r.game), opts).ok);
+});
+
+test('a public game still refuses a voyage with no first land to go back to', () => {
+  const data = voyage(readdirSync(new URL('./fixtures/reach/', import.meta.url))[0]);
+  delete data.zones.firstLand;
+  const result = restoreGame(data);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /Drowned Reach/);
+  data.zones.drownedReach = null;
+  assert.equal(restoreGame(data).ok, false);
 });
 
 test('the private server binds to loopback and only serves the game under its per-launch link', async t => {

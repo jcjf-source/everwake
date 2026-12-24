@@ -256,6 +256,15 @@
   overflow: hidden; background: #10141e; animation: none;
 }
 #orders-shell iframe { display: block; border: 0; width: 100%; height: 100%; }
+/* The save has failed: a line of its own, under the header or over the fight. */
+#voyage header:has(.save-alert) { flex-wrap: wrap; row-gap: 6px; }
+.save-alert {
+  flex: 1 0 100%; margin: 0; padding: 6px 12px; box-sizing: border-box; text-align: center;
+  font: 600 14px/1.35 var(--font-ui, sans-serif); color: #ffdccf; background: #5b1f1a; border: 1px solid #c4614a;
+}
+#orders-shell[open]:has(.save-alert) { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+#orders-shell .save-alert { grid-row: 1; padding-top: max(6px, env(safe-area-inset-top)); }
+#orders-shell:has(.save-alert) iframe { grid-row: 2; }
 #orders-shell > button { position: absolute; top: 2rem; right: 2rem; }
 #voyage .fleet-grid .tune-reward {
   color: #fff4c8; background: linear-gradient(115deg,#612e24,#302238); border-color: #e5a85f;
