@@ -55,18 +55,23 @@ const fits=async()=>{
   const small=await s.ev("[...document.querySelectorAll('#voyage .fleet-menu *, #voyage .isle-view *')].filter(e=>e.checkVisibility() && e.childElementCount===0 && e.textContent.trim() && parseFloat(getComputedStyle(e).fontSize)<12).map(e=>e.textContent)");
   assert.deepEqual(small,[],'letters under twelve pixels');
 };
-/** Where on the picture the island answers with `name`: the middle of the points that do. */
+/** Where on the picture the island answers with `name`: the middle of the points that do. The name follows the pointer
+ * a frame or more late, so the point is pointed at again, and has to keep its answer. */
 async function find(name) {
   const r=await s.ev("(()=>{const r=document.querySelector('.isle-model').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};})()"),hits=[];
-  for(let j=2;j<19;j++) for(let i=1;i<20;i++) {
-    const x=r.x+r.w*i/20,y=r.y+r.h*j/20;
-    await s.mouse('mouseMoved',x,y,{});
-    await s.frame();
-    if(await s.ev("(()=>{const t=document.querySelector('.isle-tip');return t.hidden?'':t.textContent;})()")===name) hits.push([x,y]);
+  const tip=()=>s.ev("(()=>{const t=document.querySelector('.isle-tip');return t.hidden?'':t.textContent;})()");
+  const point=async(x,y,frames)=>{ await s.mouse('mouseMoved',x,y,{});for(let i=0;i<frames;i++) await s.frame();return tip(); };
+  for(let j=2;j<13;j++) for(let i=1;i<16;i++) {
+    const x=r.x+r.w*i/16,y=r.y+r.h*j/14;
+    if(await point(x,y,2)===name) hits.push([x,y]);
   }
-  assert.ok(hits.length,name+' can be pointed at on the island');
   const mid=hits.reduce((a,p)=>[a[0]+p[0]/hits.length,a[1]+p[1]/hits.length],[0,0]);
-  return hits.sort((a,b)=>Math.hypot(a[0]-mid[0],a[1]-mid[1])-Math.hypot(b[0]-mid[0],b[1]-mid[1]))[0];
+  hits.sort((a,b)=>Math.hypot(a[0]-mid[0],a[1]-mid[1])-Math.hypot(b[0]-mid[0],b[1]-mid[1]));
+  for(const [x,y] of hits) {
+    await point(r.x+2,r.y+2,8);
+    if(await point(x,y,12)===name) return [x,y];
+  }
+  assert.fail(name+' can be pointed at on the island');
 }
 
 try {
@@ -88,7 +93,7 @@ try {
     await shot(name+'-new');
 
     // Three chains, a purse, and one building half mended.
-    await load(captain(3,{bank:900,pearls:80,harbour:{refuge:1,beacon:2,forge:2}}));
+    await load(captain(3,{bank:900,pearls:80,harbour:{refuge:1,beacon:1,forge:1}}));
     await island();
     assert.equal(await s.ev("document.querySelectorAll('.isle-place').length"),7);
     await shot(name+'-home');
