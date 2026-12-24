@@ -2,6 +2,7 @@
  * the lost-fitting safety net at the yard, a swap and a pearl inlay. */
 import assert from 'node:assert/strict';
 import { startSession, VIEWPORTS } from './cdp.mjs';
+import { openPage } from './shipPages.mjs';
 import { startReachPreview } from '../serve.mjs';
 import { issueOrder } from '../sim/shoreFixtures.mjs';
 import { diveFixture } from '../sim/diveFixtures.mjs';
@@ -131,21 +132,19 @@ try {
   dock.ship.taken.push(...wrecks.filter(m=>m.sea===0).map(m=>m.id));
   await resize(VIEWPORTS[0]);
   await boot(dock);
-  await tap('#voyage nav [data-tab=log]');
-  await tap('#voyage [data-tab=dives]');
+  await openPage(s,'dives',tap);
   await fits();
   await shot('ledger');
   await tap(button('rebuild.leadline'));
   await tap(button('etch.leadline'));
   assert.equal((await saved()).pearls,0);
-  await tap('#voyage [data-tab=locker]');
+  await openPage(s,'locker',tap);
   await tap('#voyage [data-slot=mist]');
   await tap(button('swap.mist.leadline'));
   assert.ok((await saved()).slots.includes('leadline'));
   assert.ok((await saved()).etched.includes('leadline'));
   await resize(VIEWPORTS[2]);
-  await tap('#voyage nav [data-tab=log]');
-  await tap('#voyage [data-tab=dives]');
+  await openPage(s,'dives',tap);
   await fits();
   await shot('list');
   await tap('#voyage .bell-ledger [open] [data-lead]');
