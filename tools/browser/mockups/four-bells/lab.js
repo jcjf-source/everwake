@@ -32,7 +32,7 @@ seedTiles(port?.tiles);
 if(port?.mode==='deck') openWorkshop(port,library);
 else if(port) {
   // Use the campaign's actual rig and skiff asset in the hosted view.
-  const {passageHull}=await import(new URL('../src/render/passageHull.js',document.baseURI));
+  const {passageHull}=await import('../../../../src/render/passageHull.js');
   duel(port,campaignScene(port.read(),passageHull));
 } else duel(null,sceneOptions);
 

@@ -1,24 +1,34 @@
-/** Exercise both save slots in a private, temporary phone build served over loopback. */
+/**
+ * Both games as they are deployed (.github/workflows/pages.yml): the public site with the playtest in a folder of it,
+ * built into a temporary folder and served over loopback. Exercises both save slots, a sea battle, and an update of
+ * the site under an open page. Needs esbuild (npm ci --ignore-scripts).
+ */
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { MIME_TYPES, resolveRequestPath } from '../serve.mjs';
 import { stage, PLAYTEST_PAGE } from '../stage-site.mjs';
 import { SAVE_KEY } from '../../src/systems/saveSlot.js';
 import { PLAYTEST_PREFIX } from '../../src/systems/playtestSlot.js';
-import { startSession, VIEWPORTS } from './cdp.mjs';
+import { REPO, startSession, VIEWPORTS } from './cdp.mjs';
 
 const site = mkdtempSync(join(tmpdir(), 'everwake-site-'));
-stage(site);
+execFileSync(process.execPath, [join(REPO, 'tools/build-site.mjs'), site], { stdio: 'inherit' });
+const HIDDEN = 'a-folder-with-a-secret-name/';
+await stage(join(site, HIDDEN));
+renameSync(join(site, HIDDEN, PLAYTEST_PAGE), join(site, HIDDEN, 'index.html'));
 const asked = [], missing = [];
-const BASE = '/everwake/';
+const BASE = '/some/where/everwake/';
+let gone = null; // (files that an update has taken away)
 const server = createServer((req, res) => {
   const path = req.url.split('?')[0];
   asked.push(path);
   try {
     if (!path.startsWith(BASE)) throw new Error('outside');
+    if (gone?.test(path)) return res.writeHead(404, { 'Content-Type': 'text/html' }).end('<h1>File not found</h1>');
     let file = resolveRequestPath(site, '/' + path.slice(BASE.length));
     if (statSync(file).isDirectory()) file = join(file, 'index.html');
     res.writeHead(200, { 'Content-Type': MIME_TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' }).end(readFileSync(file));
@@ -31,6 +41,8 @@ const wait = async (expr, what = expr) => assert.ok(await s.until(() => s.ev(exp
 const stored = key => s.ev(`localStorage.getItem(${JSON.stringify(key)})`);
 const shot = async name => { if (process.argv[2]) await s.screenshot(join(process.argv[2], name + '.png')); };
 const quiet = "!document.querySelector('dialog[open]')";
+const dealt = `(()=>{const d=document.querySelector('#crew-orders')?.contentDocument;
+  return !!d?.querySelector('#loading[hidden]') && !!d.querySelector('#hand button') && !document.querySelector('#orders-shell > button')})()`;
 async function tap(sel) {
   await wait(`!!document.querySelector(${JSON.stringify(sel)})`, sel);
   const p = await s.ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
@@ -45,9 +57,10 @@ try {
   await wait(`!!localStorage.getItem('${SAVE_KEY}')`, 'the public save');
   await s.wait(800);
   const ordinary = await stored(SAVE_KEY);
-  assert.ok(!asked.some(p => /world\/reach\.js|previewReach|crew-orders|reach-playtest/.test(p)), 'the public game asked for the expansion');
+  assert.deepEqual(asked.filter(p => /\/reach|playtest|previewReach|crew-orders/.test(p) || p.includes(HIDDEN)), [], 'the public game asked for the expansion');
 
-  await s.send('Page.navigate', { url: url + PLAYTEST_PAGE });
+  asked.length = 0;
+  await s.send('Page.navigate', { url: url + HIDDEN });
   await wait(`!!document.querySelector('.hud-button--cast') && ${quiet}`, 'the harbour');
   await s.settleDialog('#start-dialog');
   assert.equal(await s.ev('document.title'), 'Everwake · Playtest');
@@ -61,18 +74,42 @@ try {
   // Close the page altogether, as a phone does with a tab, and come back.
   await s.send('Page.navigate', { url: 'about:blank' });
   await s.ev('sessionStorage.clear()').catch(() => {});
-  await s.send('Page.navigate', { url: url + PLAYTEST_PAGE });
+  await s.send('Page.navigate', { url: url + HIDDEN });
   await wait(`!!document.querySelector('#app[data-at-sea]') && ${quiet}`, 'back at sea');
   assert.deepEqual((await own()).zones.drownedReach.ship.at, at.zones.drownedReach.ship.at);
 
   // Sail into the first fight, and see its cards.
   await tap('#trail .trail__target');
   await tap('.hud-button--sail-route');
-  await wait("!!document.querySelector('#crew-orders')", 'the first sea fight');
-  await wait("!document.querySelector('#orders-shell > button')", 'its cards are dealt');
+  await wait(dealt, 'the first sea fight, its cards dealt');
   await s.wait(2500);
   await shot('fight');
-  assert.ok((await own()).zones.drownedReach.ship.battle);
+  const { battle } = (await own()).zones.drownedReach.ship;
+  assert.ok(battle);
+
+  // A few files of code, each with a name of its own for what is in it, and nothing asked for outside the folder.
+  const code = [...new Set(asked.filter(p => /\.(js|css)$/.test(p)))];
+  assert.ok(code.length <= 5 && code.every(p => /-[0-9A-Za-z]{8,10}\.(js|css)$/.test(p)), 'the code comes in a few stamped files: ' + code.join(', '));
+  assert.deepEqual(asked.filter(p => !p.startsWith(BASE + HIDDEN) && !p.endsWith('favicon.ico')), []);
+  assert.deepEqual(missing, []);
+
+  // The site is updated while the page is open: its battle has gone, then only the battle's script. The page says so
+  // and never shows a newer one. Loaded again, the same fight is there.
+  for (const [i, files] of [/crew-orders-\w+\.html$/, /crew-orders-\w+\.js$/].entries()) {
+    await s.send('Page.navigate', { url: url + HIDDEN });
+    await wait(dealt, 'the fight again after a reload');
+    await s.ev("document.querySelector('#crew-orders').orders.close()");
+    await wait(quiet, 'the map under the fight');
+    gone = files;
+    await tap('.hud-button--sail');
+    await wait("!!document.querySelector('.orders-lost') && !document.querySelector('#crew-orders')", 'word that the battle did not come');
+    await shot('lost-' + i);
+    gone = null;
+    s.logs.splice(0, s.logs.length, ...s.logs.filter(l => !/LOG error.*404/.test(l)));
+    await tap('.orders-lost button');
+    await wait(dealt, 'the fight after loading the page again');
+  }
+  assert.deepEqual((await own()).zones.drownedReach.ship.battle, battle);
   assert.equal(await stored(SAVE_KEY), ordinary, 'the public save changed');
 
   // And the public game is as it was left.

@@ -15,9 +15,12 @@ export const output=join(root,'shots','Drowned-Reach-Duels.html');
 const read=path=>readFileSync(path,'utf8');
 const embed=(type,data)=>'data:'+type+';base64,'+Buffer.from(data).toString('base64');
 
-export function standalone(source=dir,stylesheet='helm.css',hosted=false) {
+// A `bundle` (tools/stage-site.mjs) is the address of a script holding all of
+// them, which the page then loads instead.
+export function standalone(source=dir,stylesheet='helm.css',hosted=false,bundle='') {
   const imports={};
   // This mockup and its rendering dependencies use static relative imports.
+  // Only a hosted view asks for one later, and only of the game's own files.
   function visit(path) {
     if(!path.endsWith('.js') || !(path.startsWith(dir+sep) || path.startsWith(source+sep) || path.startsWith(src+sep))) {
       throw Error('Unexpected module '+path);
@@ -31,13 +34,15 @@ export function standalone(source=dir,stylesheet='helm.css',hosted=false) {
       return key;
     }
     imports[key]=null;
-    const code=read(path).replace(/^\/\/# sourceMappingURL=.*$/gm,'')
+    let code=read(path).replace(/^\/\/# sourceMappingURL=.*$/gm,'')
       .replace(/(^import\b[^;]*?\bfrom\s+)(['"])(\.[^'"]+)\2/gm,
         (_,before,quote,name)=>before+quote+visit(resolve(dirname(path),name))+quote);
+    if(hosted) code=code.replace(/\bimport\((['"])(\.[^'"]+)\1\)/g,
+      (_,quote,name)=>'import('+quote+visit(resolve(dirname(path),name))+quote+')');
     imports[key]=embed('text/javascript',code);
     return key;
   }
-  const entry=visit(join(source,'lab.js'));
+  const entry=bundle?'':visit(join(source,'lab.js'));
   const icon=embed('image/svg+xml',readFileSync(join(root,'favicon.svg')));
   const css=read(join(source,stylesheet)).replace(/url\(\.\.\/\.\.\/\.\.\/\.\.\/assets\/fonts\/([\w-]+\.woff2)\)/g,
     (_,font)=>'url('+embed('font/woff2',readFileSync(join(fonts,font)))+')');
@@ -47,8 +52,11 @@ export function standalone(source=dir,stylesheet='helm.css',hosted=false) {
     .replace('<link rel="stylesheet" href="'+stylesheet+'">',()=>'<style>\n'+css+'\n</style>')
     .replace('<script type="module" src="lab.js"></script>',()=>[
       '<script type="text/plain" id="font-licences">'+licences+'</script>',
-      '<script type="importmap">'+JSON.stringify({imports})+'</script>',
-      '<script type="module">import "'+entry+'";</script>',
+      // A script that never came is told to the page this one is shown in.
+      ...(bundle?['<script type="module" src="'+bundle+'" onerror="frameElement?.orders?.lost?.()"></script>']:[
+        '<script type="importmap">'+JSON.stringify({imports})+'</script>',
+        '<script type="module">import "'+entry+'";</script>',
+      ]),
     ].join('\n'));
 }
 

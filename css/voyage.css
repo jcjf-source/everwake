@@ -257,6 +257,18 @@
 }
 #orders-shell iframe { display: block; border: 0; width: 100%; height: 100%; }
 #orders-shell > button { position: absolute; top: 2rem; right: 2rem; }
+/* The view never came (ui/crewOrders.js). */
+.orders-lost {
+  position: absolute; inset: 0; margin: auto; width: min(22rem, 100% - 2rem); height: fit-content; box-sizing: border-box;
+  display: grid; gap: 12px; padding: 14px; text-align: center; color: #eee3cd; font: 16px/1.45 var(--font-ui, sans-serif);
+  border: 14px solid transparent; border-image: var(--sea-stone) / 14px round; background: var(--stone-bg-seastone, #1b2430);
+}
+.orders-lost p { margin: 0; }
+.orders-lost button {
+  min-height: 46px; padding: 0 1rem; font: inherit; font-weight: 600; color: inherit; background: transparent;
+  border: 7px solid transparent; border-image: var(--sea-hull) / 9px 18px stretch;
+}
+.orders-lost button:first-of-type { color: #fff8e6; border-image: var(--sea-beacon) / 10px 20px stretch; }
 #voyage .fleet-grid .tune-reward {
   color: #fff4c8; background: linear-gradient(115deg,#612e24,#302238); border-color: #e5a85f;
 }
