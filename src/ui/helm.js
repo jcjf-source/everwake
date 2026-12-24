@@ -178,7 +178,7 @@ export function createHelm({current,ui,act,travel,step:nextStep,follow,showFleet
     if (!s) return [{id:'orders',kind:'sail',text:'Choose a ship',where:'Two are free',label:'Choose a ship · Two are free',lead:true}];
     // One lit order, the same step as the task card's (ui/reachTask.js).
     const step=nextStep?.();
-    const text=s.shore==='harbour'?'Shipyard':s.bells && atYard(g)?'Dock':'Island';
+    const text=s.shore==='harbour' || s.bells && atYard(g)?'Dock':'Island';
     const cast={id:'cast',kind:'cast',text:'Cast off',where:'',label:'Cast off · Explore by boat'};
     const orders={id:'orders',kind:'sail',text,where:s.bank+' silver',label:text+' · Drowned Reach'};
     if (step?.quest==='back') return [{id:'follow',kind:'walk',text:'Back to ship',where:'',label:'Back to your ship',lead:true},orders];

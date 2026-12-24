@@ -22,7 +22,7 @@ const crown=()=>inLine(portName(REGIONS[0].at(-1)));
  * step or the course that brought it up. */
 const NOTES={
   quay:()=>['wake','Break the first chain','Something is chained under this sea, and the chains are your way on. Take '+
-    inWords(docksNeeded(0))+' islands, then '+crown()+'. First, choose a ship at the Shipyard.'],
+    inWords(docksNeeded(0))+' islands, then '+crown()+'. First, choose a ship at the dock.'],
   course:(game,{label,guard})=>['find','Follow the gold line','Tap Sail. The ship stops by itself when something happens.'+
     (guard?' A sea beast guards '+label+': you will fight it with cards.':'')],
   beach:({ship:s})=>['fight','Take this island',(sentriesToGo(s)===1?'Beat a sentry, marked 1 or 2,':'Beat the two sentries, marked 1 and 2,')+
