@@ -30,7 +30,7 @@ export const STONES = Object.freeze({
     name: 'The First Seal',
     deed: 'Fell a keeper of the stair’s seals',
     lit: 'One seal of the stair is broken.',
-    how: 'Three keepers each hold a fallen keep, marked on the Map. Each falls fastest to one kind of harm.',
+    how: 'Three keepers each hold a fallen keep, marked in the Atlas. Each falls fastest to one kind of harm.',
   }),
   seal2: Object.freeze({
     name: 'The Second Seal',

@@ -175,6 +175,7 @@
   background: linear-gradient(var(--heart) 0 2px, transparent 2px) no-repeat, var(--stone-bg-basalt);
 }
 #app:not([data-at-sea], [data-landing]) #trail {
+  height: calc(var(--tap) + 16px); /* (a full tap inside the frame) */
   border: 8px solid transparent;
   border-radius: 0;
   border-image: var(--kit-basalt) / 8px round;
@@ -649,7 +650,7 @@
 @media (pointer: coarse) and (max-width: 733px), (max-width: 640px) {
   #app:not([data-at-sea], [data-landing]) .wake-bar__meter { border-width: 5px 11px; border-image-width: 7px 12px; padding-block: 0; line-height: 1.1; }
 }
-@media (max-height: 500px) { #battle-dialog .battle-terms { margin-right: 1.4rem; } }
+@media (max-height: 500px) { #battle-dialog .battle-terms { margin-right: 3.6rem; } }
 /* An upright phone with little height left: thin frames, so the health bars stay clear over the pouch. */
 @media (orientation: portrait) and (max-height: 550px) {
   #battle-dialog .battle-weapon { border-width: 3px; border-image-width: 4px; }
@@ -691,6 +692,16 @@
   #newworld-dialog .wanderer__backgrounds { padding-inline: 0; }
   #newworld-dialog .world-dialog__actions .hud-button { flex: 1 1 0; min-width: 0; }
 }
+/* (In ems, so a browser set to larger text is given the narrow layouts sooner.)
+   The narrowest phones: the sheet runs nearly edge to edge and the portrait steps back, so no cloak or lantern is cut or too small to press. */
+@media (max-width: 22.45em) {
+  #newworld-dialog { width: calc(100vw - 0.5rem); max-width: none; }
+  #newworld-dialog .world-dialog__form { padding: 0.7rem 0.5rem; }
+  #newworld-dialog .newworld__body { padding-right: 0.15rem; }
+  #newworld-dialog .wanderer__top { gap: 0.45rem; }
+  #newworld-dialog .wanderer__portrait { width: 4rem; height: 5rem; }
+  #newworld-dialog .world-dialog__actions .hud-button { white-space: nowrap; letter-spacing: 0.04em; }
+}
 /* A tablet or phone on its side: head and foot drawn in, so two backgrounds show and not one. */
 @media (min-width: 640px) and (max-height: 720px) {
   #newworld-dialog h2 { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.5rem; }
@@ -723,4 +734,111 @@
   #recovery-dialog h2::after { flex: 0 1 14rem; margin: 0 auto; }
   #recovery-dialog :is(.world-dialog__current, .world-dialog__note) { margin-bottom: 0.4rem; line-height: 1.35; }
   #recovery-dialog .world-dialog__actions { margin-top: 0.4rem; padding-top: 0.6rem; }
+}
+
+/* ================================================================ 13. Phones, looked at one screen at a time */
+/* The turn's buttons, upright: the words are centred over the plaque and the clasps drawn in at its very ends. (An
+   overflowing word is set from the left of a button, not its middle, so it ran under the right clasp.) */
+@media (orientation: portrait) and (max-width: 699px) {
+  #battle-dialog .battle-basics .battle-basic:not(.battle-basic--use, [data-kind="flee"]) { border-width: 6px 7px; border-image-width: 8px 7px; padding-inline: 0; letter-spacing: 0; }
+}
+@media (orientation: portrait) and (max-width: 444px) {
+  #battle-dialog .battle-basics .battle-basic--keep { font-size: 14px; }
+  #battle-dialog .battle-basics .battle-basic--end { font-size: 15px; }
+  /* A potion to use as well: the energy shows as its number, and the room goes to the words. */
+  #battle-dialog .battle-controls:has(.battle-basics[data-count="4"]) { grid-template-columns: 44px 48px 44px minmax(0, 1fr); padding-inline: 6px; column-gap: 4px; }
+  #battle-dialog .battle-controls:has(.battle-basics[data-count="4"]) :is(.battle-plays__name, .battle-orb .battle-orb__pips) { display: none; }
+}
+@media (orientation: portrait) and (max-width: 22.45em) {
+  #battle-dialog .battle-basics .battle-basic:not(.battle-basic--use, [data-kind="flee"]) { border-width: 6px 5px; border-image-width: 7px 5px; }
+  #battle-dialog .battle-basics .battle-basic--keep { font-size: 13px; }
+  #battle-dialog .battle-basics .battle-basic--end { font-size: 14px; }
+  #battle-dialog .battle-basics:is([data-count="4"], [data-count="5"]) .battle-basic--end { font-size: 13px; }
+  #battle-dialog .battle-weapon .battle-act .battle-act__name { font-size: 12px; letter-spacing: 0; }
+}
+/* "Now" on a pouch card stands over its name, not on it. */
+@media (orientation: portrait) and (max-width: 699px) {
+  #battle-dialog .battle-pouch .battle-belt-card.is-answer .battle-card__name { top: 60%; font-size: 11.5px; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+/* A killing blow's tag is wider, and the health it would take is read beside it. */
+#battle-dialog .battle-bar:has(> .battle-bar__incoming[data-lethal]:not([hidden])) b { padding-right: 2.4rem; }
+#battle-dialog .battle-plate.is-narrow .battle-bar:has(> .battle-bar__incoming[data-lethal]:not([hidden])) b { font-size: 11px; letter-spacing: -0.02em; }
+
+/* The strip across the top: a land's name on two short lines beside Camp or Wait rather than "The …", and the
+   insight on a line of its own where the stores leave it none. */
+@media (max-width: 600px) {
+  #app:not([data-at-sea], [data-landing]) .hud-status--health { flex: 1 1 6.8rem; max-width: 8.5rem; }
+  #app:not([data-at-sea], [data-landing]) .hud-info { column-gap: 0.4rem; }
+  #app:not([data-at-sea], [data-landing]) .hud-status--clock { min-width: min-content; font-size: 0.8125rem; line-height: 1.15; white-space: normal; text-wrap: balance; }
+  #app:not([data-at-sea], [data-landing]) .hud-clock__what { white-space: normal; }
+  #app:not([data-at-sea], [data-landing]) .hud-status--insight { flex: 1 1 max-content; }
+}
+
+/* Names are said whole: a third line sooner than "Hollow light…". */
+#pack-dialog :is(.pack-mat__name, .pack-supply__name, .pack-plate__name) { -webkit-line-clamp: 3; line-clamp: 3; }
+@media (pointer: coarse) {
+  #log-dialog .log-quest__go { min-height: var(--tap); }
+}
+@media (max-width: 22.45em) {
+  #pack-dialog .pack-plate .hud-button { white-space: nowrap; padding-inline: 0; }
+  /* The Log's tabs go across the top: down the side they leave a quest's name one word to a line. */
+  #log-dialog .log-table__main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  #log-dialog .log-tabs { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--craft-brass-hair); }
+  #log-dialog .log-tab { flex: 1 1 0; width: auto; min-height: 3.4rem; }
+  #log-dialog .log-tab[aria-selected="true"]::before { inset: auto 22% -0.75rem 22%; width: auto; height: 3px; margin: 0; }
+}
+/* Where the pouch's cards lie one over another only their top edges show, so "Now" stands at the end of its own card's edge, not over the name of the card above. */
+@media (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
+  #battle-dialog .battle-pouch .battle-belt-card__answer { top: 4px; left: auto; right: 2.2rem; transform: none; }
+}
+/* On its side: the Log's callout stands under the healing items, not over them, and a high Wake says its band whole. */
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
+  #app:not([data-at-sea], [data-landing], [data-inside]):has(#log-callout:not([hidden])) .hud-heal:not([hidden]) { margin-bottom: 2.4rem; }
+}
+@container wake (width >= 25rem) {
+  #wake-bar .wake-bar__row { grid-template-columns: minmax(7.4rem, 1fr) auto max-content; }
+}
+/* On its side a phone's notch takes from both ends (index.html asks for the whole screen): no sheet runs under it. */
+@media (orientation: landscape) {
+  :is(#pack-dialog, #log-dialog, #songs-dialog, #world-dialog, #newworld-dialog, #event-dialog, #recovery-dialog, #confirm-dialog) {
+    max-width: calc(100vw - 0.75rem - 2 * max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)));
+  }
+}
+/* The dock's "New" stands on the corner of its key, clear of the sign and over it. */
+#sanctuary-dialog[data-cairn] .sanctuary__stations .station[data-new]::before { z-index: 1; }
+/* The stores all show on a phone: insight is known by its sign, and the room goes to them. */
+@media (max-width: 430px) and (orientation: portrait) {
+  #sanctuary-dialog[data-cairn] .sanctuary__top .sanctuary-chip--insight { font-size: 0; }
+  #sanctuary-dialog[data-cairn] .sanctuary__top .sanctuary-chip--insight > * { font-size: var(--fs-xs); }
+  #sanctuary-dialog[data-cairn] .sanctuary__top .sanctuary__stores { gap: 0.2rem; }
+}
+@media (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
+  #battle-dialog .battle-weapon__name { white-space: normal; font-size: var(--fs-s); line-height: 1.1; }
+}
+@media (pointer: coarse) { #sanctuary-dialog .saga-strip { min-height: var(--tap); } }
+@media (max-width: 22.45em) {
+  #sanctuary-dialog .station-panel__title { font-size: 1.35rem; letter-spacing: 0.01em; }
+  #sanctuary-dialog .mastery-copies > span { flex-wrap: nowrap; gap: 0.2rem; }
+  #sanctuary-dialog .mastery-copies label { flex: 1 1 0; min-width: 0; }
+}
+/* Beside its own button a docked hint is a column a few words wide: on a phone the button stands by the title and the text runs the whole width, as over the map. */
+@media (max-width: 520px) {
+  .hint[data-at="dock"]:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.35rem 0.6rem; padding: 0.4rem 0.5rem; }
+  .hint[data-at="dock"] .hint__body { display: contents; }
+  .hint[data-at="dock"] .hint__title { font-size: var(--fs-m); line-height: 1.2; }
+  .hint[data-at="dock"] .hint__text { grid-area: 2 / 1 / 3 / -1; }
+  .hint[data-at="dock"] .hint__close { grid-area: 1 / 3; }
+}
+/* The hall's words stop short of their scrollbar. */
+#keeper-hall .keeper-hall__copy { padding-right: 0.7rem; }
+/* Words that must fit one line of a phone are sized by its width as well: larger text ran them under the clasps or off the edge. */
+@media (max-width: 430px) {
+  #map-dialog .tabs__tab { border-width: 5px 8px; border-image-width: 7px 9px; padding-inline: 0; font-size: min(var(--fs-m), 4.1vw); letter-spacing: 0; }
+  #event-dialog .event-banner__kicker { font-size: min(var(--fs-xs), 3.3vw); max-width: calc(100% - 1.2rem); box-sizing: border-box; white-space: normal; }
+  #log-dialog .log-quest__reward { white-space: normal; }
+}
+/* On its side past a notch, Pack, Log and Atlas move in by it, so the Wake bar beside them does too; and the dock's "New" stands over its key's sign, not on it. */
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
+  .app { --corner: calc(10.75rem + max(0px, env(safe-area-inset-left, 0px) - 0.75rem)); }
+  #sanctuary-dialog[data-cairn] .sanctuary__stations .station[data-new]::before { top: -0.85rem; }
 }

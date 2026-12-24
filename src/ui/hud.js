@@ -125,6 +125,7 @@ export function createHud(el, handlers) {
   el.coordsToggle.addEventListener('click', () => {
     const on = el.coordsToggle.getAttribute('aria-pressed') !== 'true';
     el.coordsToggle.setAttribute('aria-pressed', String(on));
+    el.coordsToggle.textContent = on ? 'On' : 'Off';
     handlers.onToggleCoords(on);
   });
   el.zoomIn.addEventListener('click', () => handlers.onZoomStep(1.25));

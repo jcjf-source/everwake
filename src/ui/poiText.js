@@ -350,7 +350,7 @@ export const journalWhen = (turn) => `Turn ${turn}`;
 
 /** A journal entry's line (no bearing: the journal is read from anywhere; where its place lies is the panel's to say). */
 export function journalText(e) {
-  if (e.type === 'songHeard') return `Heard ${e.name} · marked on the Map`;
+  if (e.type === 'songHeard') return `Heard ${e.name} · marked in the Atlas`;
   if (e.type === 'wonderAnswered') return `${e.name} · ${e.gained ? (WILDSONGS[e.country]?.song ?? 'Wildsong') + (e.rank === 2 ? ' II' : '') + ' · ' : ''}shelter from the Wakestorm`;
   if (e.type === 'anomalyStudied') return anomalyJournalText(e); // W11
   const lead = leadJournalText(e); // W12

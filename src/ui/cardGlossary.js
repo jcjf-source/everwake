@@ -46,7 +46,8 @@ export function showGlossary(anchor, pinned = false) {
     else {
       const term = document.createElement('strong');
       term.textContent = note.slice(0, split);
-      entry.append(term, note.slice(split + 2));
+      const said = note.slice(split + 2);
+      entry.append(term, said.charAt(0).toUpperCase() + said.slice(1));
     }
     panel.append(entry);
   }

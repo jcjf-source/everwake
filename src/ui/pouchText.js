@@ -31,7 +31,7 @@ export function pouchRows(pouch) {
     const def = battleCardDef(c.id);
     const name = chargedName(c.id, c.charges);
     return {
-      index, card: c.id, name, detail: `${def.about} (of ${describeUses(def.charges)} when new)`,
+      index, card: c.id, name, detail: c.charges < def.charges ? `${def.about} ${describeUses(def.charges)} when new.` : def.about,
       drop: { text: 'Drop', label: `Drop ${name}: it is gone for good` },
     };
   });

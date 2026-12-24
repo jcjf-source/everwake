@@ -72,8 +72,7 @@ export function createNewWorldPanel(el, handlers) {
   for (const [button, next] of [[el.random, randomSeed], [el.daily, dailySeed]]) {
     button.addEventListener('click', () => {
       el.seed.value = next();
-      clearError();
-      el.seed.focus();
+      clearError(); // (The seed isn't focused: on a phone that would bring the keyboard up over the screen.)
     });
   }
   el.seed.addEventListener('input', clearError);

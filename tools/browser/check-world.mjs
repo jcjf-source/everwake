@@ -1225,40 +1225,31 @@ async function verifyHomecoming(name) {
 
 try {
   const only = process.env.VIEWPORT;
+  const parts = process.env.PARTS?.split(',') ?? null; // PARTS=beast,battle: those parts only
   for (const cfg of VIEWPORTS.filter((v) => !only || v.name.includes(only))) {
     console.log(`== ${cfg.name}`);
     await s.setViewport(cfg);
     const { w, h, mobile } = cfg;
     logs.length = 0;
-    console.log('  -- layout');
-    await verifyLayout(cfg.name, w);
-    console.log('  -- movement');
-    await verifyMovement(w, h, mobile);
-    console.log('  -- auto-walk');
-    await verifyAutoWalk(w, h, mobile);
-    console.log('  -- a moment');
-    await verifyMoment(cfg.name, w, h, mobile);
-    console.log('  -- a site scene');
-    await verifyScene(cfg.name);
-    await verifyTravelScene();
-    console.log('  -- tapping a beast');
-    await verifyHuntTap(cfg.name, w, h, mobile);
-    console.log('  -- a battle');
-    await verifyBattle(cfg);
-    console.log('  -- holding a waystone');
-    await verifyWaystone(cfg);
-    console.log('  -- a fall');
-    await verifyFall(cfg.name);
-    console.log('  -- dialogs');
-    await verifyDialogs();
-    console.log('  -- the wanderer');
-    await verifyWanderer(cfg.name);
-    console.log('  -- return and set out');
-    await verifyReturn(cfg.name);
-    await verifyBuiltHome(cfg.name);
-    console.log('  -- coming home');
-    await verifyHomecoming(cfg.name);
-    await verifyEarlyBench(cfg.name);
+    for (const [name, run] of [
+      ['layout', () => verifyLayout(cfg.name, w)],
+      ['movement', () => verifyMovement(w, h, mobile)],
+      ['auto-walk', () => verifyAutoWalk(w, h, mobile)],
+      ['a moment', () => verifyMoment(cfg.name, w, h, mobile)],
+      ['a site scene', async () => { await verifyScene(cfg.name); await verifyTravelScene(); }],
+      ['tapping a beast', () => verifyHuntTap(cfg.name, w, h, mobile)],
+      ['a battle', () => verifyBattle(cfg)],
+      ['holding a waystone', () => verifyWaystone(cfg)],
+      ['a fall', () => verifyFall(cfg.name)],
+      ['dialogs', () => verifyDialogs()],
+      ['the wanderer', () => verifyWanderer(cfg.name)],
+      ['return and set out', async () => { await verifyReturn(cfg.name); await verifyBuiltHome(cfg.name); }],
+      ['coming home', async () => { await verifyHomecoming(cfg.name); await verifyEarlyBench(cfg.name); }],
+    ]) {
+      if (parts && !parts.some((x) => name.includes(x))) continue;
+      console.log(`  -- ${name}`);
+      await run();
+    }
     const errs = logs.filter((l) => /EXC|error|warn/i.test(l));
     check(errs.length === 0, `console clean ${errs.join(' | ')}`);
     check(await ev(`document.getElementById('error-panel').hidden`), 'error panel hidden');
