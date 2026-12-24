@@ -136,6 +136,7 @@
 }
 .fleet-menu nav { background: rgba(6, 11, 13, 0.46); border-bottom-color: #45585d; }
 #voyage .fleet-menu nav button {
+  min-width: 38px;
   min-height: 40px;
   padding: 4px 8px;
   border: 1px solid transparent;
