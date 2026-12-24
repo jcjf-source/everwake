@@ -121,6 +121,10 @@ try {
   }
   await size(phones[0]);
   await load(saved('middle'));
+  // (Its station training is paid back, since a card fleet's techniques are free now.)
+  await wait(open('#confirm-dialog'),'word of the training');
+  assert.match(await s.ev("document.getElementById('confirm-dialog').innerText"),/silver for station training/);
+  await click('#confirm-ok');
   await wait(open('#battle-dialog'),'the fight ashore');
   await s.ev(breakStorage);
   await s.settleDialog('#battle-dialog');

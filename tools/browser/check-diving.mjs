@@ -131,6 +131,7 @@ try {
   dock.ship.taken.push(...wrecks.filter(m=>m.sea===0).map(m=>m.id));
   await resize(VIEWPORTS[0]);
   await boot(dock);
+  await tap('#voyage nav [data-tab=log]');
   await tap('#voyage [data-tab=dives]');
   await fits();
   await shot('ledger');
@@ -143,6 +144,7 @@ try {
   assert.ok((await saved()).slots.includes('leadline'));
   assert.ok((await saved()).etched.includes('leadline'));
   await resize(VIEWPORTS[2]);
+  await tap('#voyage nav [data-tab=log]');
   await tap('#voyage [data-tab=dives]');
   await fits();
   await shot('list');

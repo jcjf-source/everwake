@@ -525,8 +525,7 @@ async function shipProgression() {
   await practice(fresh,'hunter','bow',true);
   await tap('#pinBuild');
   await tap('[data-role=runner]');
-  await tap('#exitLibrary');
-  await tap('#dropDeck');
+  await practice(fresh,'runner','guns',true);
   assert.equal(await ev(doc+'.querySelectorAll(".trial-result").length'),2);
   console.log('Played both drafts in the same sea trial. Neither spent silver nor awarded a victory.');
   assert.match(await text('.build-lines'),/Silent Hunter/);

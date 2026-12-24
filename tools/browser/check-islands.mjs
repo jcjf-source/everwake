@@ -129,7 +129,7 @@ async function story() {
   assert.ok(await ev(find(deck+' .lantern-log[open]')+'.textContent.includes("Nell")'));
   await shot('lantern-log');
   await tap(deck+' .page-tabs [data-tab=leads]');
-  await tap(deck+' [data-tab=stories]');
+  await tap(deck+' .lead-books [data-tab=stories]');
   await shot('tide-log');
   await tap(deck+' [data-lead="pines.0"]');
   assert.equal((await ship()).shore,null);

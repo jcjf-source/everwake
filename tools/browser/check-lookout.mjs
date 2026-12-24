@@ -47,6 +47,8 @@ try {
   await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')");
   await s.settleDialog('#start-dialog');
   await tap('.hud-button--sail');
+  await wait("!!document.querySelector('#voyage[open] nav [data-tab=log]')");
+  await s.settleDialog('#voyage');
   await tap('#voyage nav [data-tab=log]');
   await wait("!!document.querySelector('#voyage .lookout-call')");
   const dock=await command();
