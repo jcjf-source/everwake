@@ -52,11 +52,11 @@ function improvement(card,next) {
 }
 
 export function shop(s,draft,kit) {
-  const mounts=equipment(draft);
+  const mounts=equipment(draft),sea=afloat(s);
   const slots=sockets(s),used=draft.mods.length;
   const quality=(m,level)=>{
     const fitted=mounts.includes(m);
-    const preview=level===0 || level===1;
+    const preview=!sea && (level===0 || level===1);
     const better=preview?draftKit({...s,bells:{...s.bells,levels:{...s.bells.levels,[m.id]:level+1}}},draft):kit;
     return `<article class="from-${m.type}">
       <h3>${m.name}<small class="rank${level}">${QUALITY[level]??'Unowned'}</small></h3>
@@ -82,7 +82,7 @@ export function shop(s,draft,kit) {
         m.price?purchase(s,m.id):route||`<em>Defeat ${withThe(SEAS[m.sea].boss)}</em>`}</footer>
     </article>`;
   };
-  const sea=afloat(s),aboard=list=>sea?list.filter(m=>modOwned(s,m)):list;
+  const aboard=list=>sea?list.filter(m=>modOwned(s,m)):list;
   const [bought,lost,relics]=[MODS.filter(m=>m.price),LOST_GEAR,MODS.filter(m=>!m.price && !m.wreck)].map(aboard);
   const gear=sea?MOUNTS.filter(m=>grade(s,m.id)>=0):MOUNTS;
   return `<div class="supplyHead"><strong>${s.bank} silver</strong><span>${sea?'Nothing is sold at sea. Fit what you own, then save your deck.':'Purchases are immediate. Save your deck to equip gear.'}</span>

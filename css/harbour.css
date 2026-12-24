@@ -14,6 +14,8 @@
   background: var(--stone-bg-seastone-deep);
 }
 .harbour-still { width: 124px; aspect-ratio: 4 / 3; border: 1px solid var(--reach-seam); background: #0c1013 center / cover no-repeat; }
+/* The one picture of the lamp has it burning. Until then it stands in shadow. */
+.harbour-card.unlit .harbour-still { filter: brightness(0.5) saturate(0.55); }
 .harbour-name { align-self: center; }
 .harbour-name h4 { margin: 0; color: #f6ead2; font: 400 1.32em/1.2 var(--font-display); }
 .harbour-name b { color: #a9e6d8; }
@@ -38,7 +40,8 @@
 }
 :is(#voyage, body) .harbour-card button small { color: #b9d8d6; }
 :is(#voyage, body) .harbour-card button :is(strong, small), :is(#voyage, body) .harbour-offer :is(strong, small), :is(#voyage, body) .harbour-order :is(strong, small) { display: block; }
-:is(#voyage, body) :is(.harbour-card, .harbour-offer, .harbour-order, .shore-officers) small { font-size: max(12px, 0.9em); }
+:is(#voyage, body) :is(.harbour-card, .harbour-offer, .harbour-order, .officer-cards) small { font-size: max(12px, 0.9em); }
+:is(#voyage, body) .officer-cards button.fitting :is(span, b) { font-size: max(12px, 1em); }
 :is(#voyage, body) .harbour-card button .harbour-short { color: #ffb594; }
 /* (What is missing has to be read, so a repair out of reach is not dimmed as far as other orders.) */
 :is(#voyage, body) :is(.harbour-card button, .harbour-order):disabled { cursor: default; opacity: 0.86; color: #b6c3c3; }
@@ -56,6 +59,14 @@
 .harbour-still[data-still="lamp-whole"] { background-image: url("../assets/ui/reach/harbour/lamp-whole.webp"); }
 
 :is(#voyage, body) .harbour-offer { display: block; width: 100%; min-height: 52px; margin-top: 8px; }
+/* At sea the deck is one order among the others, not the dock's wide well. */
+:is(#voyage, body) button.harbour-order[data-crew-deck] {
+  grid-column: auto;
+  border-width: 6px 10px;
+  border-image: var(--reach-btn-hull-img) / 8px 14px stretch;
+  background: transparent;
+  box-shadow: none;
+}
 .shore-officers summary { min-height: 44px; align-content: center; }
 .shore-officers .fleet-grid { margin-bottom: 8px; }
 

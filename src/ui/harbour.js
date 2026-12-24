@@ -29,7 +29,7 @@ const WIDER=['forge','chart'];
 export function buildingPanel({id,name,level,steps,services,picture,next}) {
   const pips=Array.from({length:steps},(_,i)=>`<i class="${i<level?'done':''}"></i>`).join('');
   const lamp=id==='lamp';
-  return `<article class="harbour-card" data-building="${id}">
+  return `<article class="harbour-card${lamp && !level?' unlit':''}" data-building="${id}">
     <i class="harbour-still" data-still="${picture}" aria-hidden="true"></i>
     <div class="harbour-name"><h4>${name}</h4>
       <span class="harbour-pips" role="img" aria-label="${lamp?(level?'Lit':'Not lit'):level+' of '+many(steps,'repair')+' done'}">${pips}</span>
@@ -61,7 +61,7 @@ export function harbourOffer(s,menu) {
 
 /** One first mate does both jobs until the cottages' windows are lit. */
 export function officers(s,menu) {
-  const list=(kind,text,chosen)=>`<div class="fleet-grid">${matching(menu,kind).map(o=>{
+  const list=(kind,text,chosen)=>`<div class="fleet-grid officer-cards">${matching(menu,kind).map(o=>{
     const id=o.id.slice(kind.length+1);
     return face(o,OFFICERS[id].trade,text(id),id===chosen?'installed':'');
   }).join('')}</div>`;
@@ -100,8 +100,8 @@ export function harbourAtSea(world,s) {
   const call=pilotCall(world,s),shut=benchShut(s),rows=[];
   const row=(attrs,name,hint,off)=>rows.push(`<button class="harbour-order" ${attrs} ${off?'disabled':''}><strong>${name}</strong><small>${hint}</small></button>`);
   if(call) row(call.order?`data-order="${call.order}"`:'data-tab="pilot"','Call a pilot',call.why??[call.to,call.hint].filter(Boolean).join(' · '),!!call.why);
-  if(works(s,'forge') && s.bells) row('data-crew-deck','Captain’s deck',shut??(works(s,'forge')>1?'Change your cards':'Once this voyage'),!!shut);
-  if(works(s,'forge')>1) row('data-tab="locker"','Fittings','Swap what you own',false);
+  if(works(s,'forge') && s.bells) row('data-crew-deck','Captain’s deck',shut??(works(s,'forge')>1?'Swap cards':'Once this voyage'),!!shut);
+  if(works(s,'forge')>1) row('data-tab="locker"','Fittings','Swap gear',false);
   return rows.join('');
 }
 /** Pages opened at sea that no tab of the chart leads to. */
