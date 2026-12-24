@@ -10,16 +10,16 @@
  * --roles=1,2,3 picks a role in each tier. --veteran uses second posts.
  * --strategy=refit|switch|save compares a favourite with a fleet.
  * --lost-gear follows the paired chart and wreck in each sea.
- * --harbour spends what is left after each chain on Lantern Isle, and
- * prints every repair with the purse before and after it. --harbour=first
- * buys the repairs ahead of the ship's own upgrades.
  * --signals visits three lights per sea in the Four Bells campaign.
  * --stations trains and uses the crew. --harpoons also bans powder,
  * including gun upgrades and muffled shots. --fleet=1,3,6 picks one
  * hull ID in each tier. --salvage attempts to lift
  * and fit a deep strongbox reward from each sea. --rush skips seeking
  * legends and pearls after a late defeat. --samples writes importable
- * saves at key stops, including the opening hand of each captain fight. */
+ * saves at key stops, including the opening hand of each captain fight.
+ * --harbour spends what is left after each chain on Lantern Isle, and
+ * prints every repair with the purse before and after it. --harbour=first
+ * buys the repairs ahead of the ship's own upgrades. */
 import { equipCrew, playCrew } from './crewOrders.mjs';
 import { WALKS } from './vaultRoutes.mjs';
 import { QUESTS, earned, questAt, progressAt } from '../../src/data/islandQuests.js';
