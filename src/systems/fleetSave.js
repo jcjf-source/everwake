@@ -137,6 +137,7 @@ export function fleetFits(s,w,pos) {
   if (!s.season && (s.fleet.some(i=>s.chains<chainsForHull(i) && !early(i))
       || s.parts.some(id=>PARTS[id].sea>s.chains)
       || Object.keys(SYSTEMS).some(k=>s.ranks[k]>s.chains+2))) return false;
+  if (!surfacedFits(s)) return false;
   const officer=id=>text(id) && Object.hasOwn(OFFICERS,id);
   if (s.launch!==undefined && !isInt(s.launch,0,launchLimit(s))) return false;
   if (s.party!==undefined && (!s.launch || !text(s.party) || !Object.hasOwn(PARTIES,s.party))) return false;
@@ -147,6 +148,6 @@ export function fleetFits(s,w,pos) {
     if (!hexEquals(s.at,pos)) return false;
   } else if (!port(w,s.shore) || !hexEquals(s.at,mooring(w,s.shore)) || w.islandAt(pos)?.id!==s.shore) return false;
   if (s.raid!==null && (s.battle || s.sites.includes(s.raid) || !w.chart.sites[s.shore]?.some(t=>t.id===s.raid && t.foes.length>0))) return false;
-  return surfacedFits(s) && harbourFits(s) && journeysFit(s,w,pos) && stationsFit(s) && lastWatchFits(s) && diveFits(w,s) && convoyFits(s,w) &&
+  return harbourFits(s) && journeysFit(s,w,pos) && stationsFit(s) && lastWatchFits(s) && diveFits(w,s) && convoyFits(s,w) &&
     playtimeFits(s) && bookFits(s) && signalsFit(s) && battleOK(s.battle,s,w);
 }
