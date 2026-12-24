@@ -671,7 +671,8 @@ async function tactics() {
   assert.match(await label('#windup'),/Chain volley.*Turn 2.*Stop with two hits/);
   assert.match(await label('#board'),/Hit first/);
   assert.match(await label('#usage'),/Mist flask \+9 guard/);
-  assert.match(await label('#hint'),/Attacks always hit/);
+  // (The coach stays for whichever sea fight comes first.)
+  assert.match(await label('#hint'),/They attack for 12\. Tap Brace to block it/);
   assert.doesNotMatch(await ev(doc+'.body.innerText'),/off bearing|out of range|\d+ m\b|°|Tack left|Tack right|stripes/i);
   assert.ok(await ev(at('#trace')+'.getClientRects().length===0'));
   await shot('orders');
