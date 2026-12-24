@@ -108,8 +108,9 @@ export function islandPage(game,mission,foe,menu,buttons,open) {
   const bonus=25+region*5;
   const oath=story?`<p><b>Oath · ${story.oath}.</b> ${oathAt(s.shore).text}. Open this dock for ${bonus} bonus silver and an honour for ${BANNERS[region].name}.</p>`:'';
   const focus=siteToTake(s);
-  // The way on comes first, in sight. A job is on top only where it can be done.
-  const atJob=!!islandTask(game)?.nearby,atDeed=!!deedTask(game)?.nearby;
+  // The way on comes first, in sight. A job is on top only where it can be done. A deed is the other way past the
+  // first sentry, so it stands right under the fight it would save.
+  const atJob=!!islandTask(game)?.nearby;
   // (The spot to take next leads: on a small phone the third row is below the fold.)
   const spots=mission.filter(t=>t.index===focus).concat(mission.filter(t=>t.index!==focus)).map(t=>{
     if (t.index===0 && offered) return '';
@@ -123,15 +124,16 @@ export function islandPage(game,mission,foe,menu,buttons,open) {
     <small>${SEAS[region].name} · ${dock?'At the ship':'Inland'} · ${player.health}/${player.maxHealth} health</small>
     <h3>${portName(s.shore)}</h3>
     ${mission[3].done?tale(game,mission):''}
-    ${atJob?islandJob(game):''}${atDeed?deedCard(game):''}
+    ${atJob?islandJob(game):''}
     ${shoreHint(game,mission,dock)}
     ${sworn(s)?oath+buttons(menu.filter(o=>o.id==='withdraw')):untested&&story?
       (offered?'<div class="fleet-grid">'+'<button class="coast-course" data-order="site.0"><strong>Take supplies</strong><small>+1 repair kit. Heals up to 20.</small></button>'+
         buttons([{...offered,label:'Swear an oath',hint:oathAt(s.shore).text+'. +'+bonus+' silver if you win here.'}])+'</div>':
       onCoast(s)?'':'<p>Visit '+story.names[0]+' before either sentry for supplies or a harder oath.</p>'):''}
     <div class="fleet-grid">${spots}</div>
+    ${deedCard(game)}
     ${meetWanderer(s,mission[0])}
-    ${atJob?'':islandJob(game)}${atDeed?'':deedCard(game)}
+    ${atJob?'':islandJob(game)}
     ${guidePage(game,menu,mission)}
     ${foe && (hasDock(s) || !s.bells)?partySheet(s,foe,dock,menu,open):''}
     ${beachOfficers(s,menu)}

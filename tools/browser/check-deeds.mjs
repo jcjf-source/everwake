@@ -82,6 +82,13 @@ try {
     await s.settleDialog('#voyage');
     assert.ok(await fits());
     assert.deepEqual(await small(),[]);
+    // The lit order is whole and in sight as the page opens. The deed stands under it and the fight.
+    assert.ok(await s.ev(`(()=>{
+      const lit=document.querySelector('#voyage .shore-plans .coast-course'),r=lit.getBoundingClientRect(),
+        fight=document.querySelector('[data-order="site.1"]').getBoundingClientRect(),
+        deed=document.querySelector('.isle-job').getBoundingClientRect();
+      return [r.top+4,r.bottom-4].every(y=>lit.contains(document.elementFromPoint(r.left+r.width/2,y))) && deed.top>=Math.max(r.bottom,fight.bottom);
+    })()`),'the lit order is in sight, above the deed');
     await shot('page-'+w);
     await s.ev("document.querySelector('[data-order=deed]').scrollIntoView({block:'end'})");
     await shot('terms-'+w);
