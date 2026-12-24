@@ -9,6 +9,7 @@ import { fleetOrders } from '../src/systems/fleet.js';
 import { serializeGame, restoreGame } from '../src/systems/persistence.js';
 import { afford, affordLine } from '../src/ui/afford.js';
 import { harbourOffer } from '../src/ui/harbour.js';
+import { diveList } from '../src/ui/dive.js';
 import { dockPage } from '../src/ui/dockPage.js';
 import { departure } from '../src/ui/firstChain.js';
 import { question } from '../src/ui/fleetAsk.js';
@@ -18,6 +19,7 @@ import { leads, leadsPage } from '../src/ui/leads.js';
 import { locker } from '../src/ui/locker.js';
 import { reachStep } from '../src/ui/reachTask.js';
 import { actions, plan } from '../src/ui/sailing.js';
+import { islands } from '../src/ui/seaPage.js';
 import { shipwright } from '../src/ui/shipwright.js';
 import { contractsPage } from '../src/ui/workPage.js';
 
@@ -81,6 +83,31 @@ test('every page keeps its id, opens under one tab, and falls back when it is sh
   assert.equal(shelf({...s,shore:null},'pilot',{yard:false}).mode,'deck');
   assert.equal(shelf(s,'harbour',{yard:true}).mode,'deck','and its page is at Lantern Isle alone');
   assert.equal(shelf(fresh().ship,'escorts',{yard:true}).mode,'deck');
+});
+
+test('a button on the first dock’s pages opens the page it names',()=>{
+  const s={...fresh().ship,miles:40,losses:1};
+  for(const page of ['ships','systems','locker']) {
+    const x=shelf(s,page,{yard:true});
+    assert.equal(x.mode,page);
+    assert.equal(x.tab.name,'Ship');
+    assert.equal(shelf(s,page,{yard:false}).mode,'leads','but not on a beach');
+  }
+  assert.deepEqual(names(shelf(s,'deck',{yard:true})),['Dock','Log'],'and its tab still waits for a dock');
+});
+
+test('the Leviathan and a wreck are a course from a dock, and wait for the ship on a beach',()=>{
+  const g=held(2,1),s=g.ship,off=(html,id)=>html.match(new RegExp('data-lead="'+id+'" (disabled)?'))?.[1];
+  s.sites.push(REGIONS[0][0]+'.0');
+  const dive='dive-'+REGIONS[0][0],list=()=>diveList(g,fleetOrders(g),()=>'');
+  s.chains=6;
+  assert.equal(off(islands(g),'abyss'),undefined);
+  assert.match(islands(g),/data-lead="abyss"/);
+  assert.match(list(),new RegExp('data-lead="'+dive+'" >'));
+  g.player.position={q:g.player.position.q+3,r:g.player.position.r};
+  assert.equal(off(islands(g),'abyss'),'disabled');
+  assert.equal(off(list(),dive),'disabled');
+  assert.match(list(),/Walk to your ship first/);
 });
 
 test('one lit order at a dock, the same as the task card, at every step',()=>{

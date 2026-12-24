@@ -54,7 +54,8 @@ const CARDS=['signals','salvage'];
 /** Where `mode` stands: the tabs, the one it is on, its page there, and the
  * page to show, which is another one when this captain cannot open it. */
 export function shelf(s,mode,{yard,showAll=false}) {
-  const shown=id=>tabShown(s,id,showAll);
+  // A button on a page may lead to one whose tab still waits for a dock.
+  const shown=id=>tabShown(s,id,showAll) || yard && id===mode && !!OWNS[id];
   const tabs=(!s.shore?SEA:yard?DOCK:BEACH).map(([name,pages])=>({name,pages:pages.filter(([id])=>shown(id))}))
     .filter(t=>t.pages.length && t.name!==(s.shore==='harbour'?'Island':'Harbour'));
   const find=id=>tabs.find(t=>t.pages.some(([page])=>page===id));
