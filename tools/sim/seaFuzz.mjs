@@ -182,7 +182,7 @@ export function voyage(game,{steps=400,seed='sea',fork=3}={}) {
       const before=saveOf(game),a={type:'fleet',id:some(no).id};
       if(turns.perform(game,a).ok || saveOf(game)!==before) fail('Accepted a disabled order '+a.id);
     }
-    if(s && !s.shore && !s.dive && !s.battle && odds(.62) && sail()) continue;
+    if(s && !s.shore && !s.dive && !s.battle && odds(.5) && sail()) continue;
     if(s?.shore && s.shore!=='harbour' && !s.below && odds(.55)) {walk();continue;}
     if(s && atYard(game) && odds(.3) && yard()) continue;
     if(s?.shore==='harbour' && !moored(game)) {
@@ -190,7 +190,7 @@ export function voyage(game,{steps=400,seed='sea',fork=3}={}) {
       if(path?.length>1) {for(const to of path.slice(1)) act({type:'move',to});continue;}
     }
     // Rare orders end a voyage. The yard's long menus crowd out the sea.
-    const weight=o=>/^(tow|abandon|withdraw|dive\.cut|below\.(leave|restart))/.test(o.id)?.08:
+    const weight=o=>/^(tow|abandon|withdraw|dive\.cut|below\.(leave|restart))/.test(o.id)?.02:
       /^(swap|hone|cut|etch|passage|bounty|prow|banner|mate)/.test(o.id)?.06:
       /^(part|raise|train|hull|carve|party|season)/.test(o.id)?.25:
       /^(mark|site|quest|answer|defend|boss|below|cast|escort|land|swear|claim|dive)/.test(o.id)?5:1;

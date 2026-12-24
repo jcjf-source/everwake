@@ -437,6 +437,25 @@ Both runs finished two tides on 23 December 2026. Each captain brought out both 
 
 Across 200 fresh seeds the twelve larger islands ranged from 162 to 364 walkable hexes. Every inland trail reached its beach, all 277 sea markers were accessible and no expanded island joined its neighbour. Earlier campaign saves keep their smaller land masses and receive the new sites on the existing terrain.
 
+### Random voyages
+
+The campaign simulator follows a sensible captain. `node tools/sim/seaFuzz.mjs` plays random legal orders instead. It drops convoys, abandons dives, swaps hulls and sails into storms. After an order it saves, loads and compares, and checks that each pass and passage ended on its forecast. Name saves from the [next section](#jump-to-a-later-save) to start from the middle of a campaign, such as `node tools/sim/seaFuzz.mjs --runs=1 --steps=250 shots/bells/*.json`. Use `--runs`, `--steps` and `--seed` to vary it. Add `--quests` to the sample command below to start inside the dungeons too.
+
+### Silver per sea
+
+On 24 December 2026 the fleet simulator counted silver earned and spent between chains with Four Bells. The direct route is the range of five captains on four seeds. The full route is one captain on `rimward` who took every patrol, dive and convoy.
+
+| Sea | Direct · sea wins | Direct · earned | Full · sea wins | Full · earned | Full · unspent at the chain |
+|---|---:|---:|---:|---:|---:|
+| Shattered Coast | 6–10 | 165–186 | 26 | 626 | 191 |
+| Driftwood Sea | 6–9 | 200–237 | 33 | 1,012 | 696 |
+| Glass Sound | 7–11 | 292–339 | 34 | 1,308 | 1,070 |
+| Cinder Strait | 6–10 | 374–409 | 35 | 1,492 | 1,814 |
+| Verdigris Deep | 7–11 | 451–557 | 34 | 1,880 | 1,965 |
+| Mourning Sea | 6–10 | 515–597 | 36 | 2,010 | 2,719 |
+
+A direct captain spends nearly everything in each port. A thorough captain has more silver than uses for it from the third sea on. The [balancing pass](ROADMAP.md#full-voyage) should look at both ends.
+
 ## Jump to a later save
 
 Run this from the repository root to generate the Four Bells samples. Use Node directly so PowerShell passes the flags through to the simulator. The command replaces matching files in the ignored `shots/bells/` directory.
