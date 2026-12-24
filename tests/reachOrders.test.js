@@ -98,3 +98,9 @@ test('random orders never break a save, a forecast or a purse',()=>{
     assert.ok(checks>20);
   }
 });
+
+test('each fuzz seed plays a voyage of its own',()=>{
+  const trail=seed=>JSON.stringify(voyage(enter().game,{steps:25,seed}).seen);
+  assert.equal(trail('a'),trail('a'));
+  assert.notEqual(trail('a'),trail('b'));
+});
