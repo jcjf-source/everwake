@@ -63,7 +63,7 @@ function chimney(x,z,top) {
   box([x,y,z],.538,.119,.541,0x7c7572,M.rock,.026);
   box([x,y+.061,z],.271,.018,.271,soot);
 }
-function lanternHook(x,y,z) {
+function lanternHook(x,y,z,glass=[0x1c3038,M.gem]) {
   const beamY=y+.412;
   rod([x,beamY,z],[x,y+.18,z],.017,.017,iron,M.metal);
   line(ring(x,y+.172,z,.057),.013,bronze);
@@ -71,10 +71,19 @@ function lanternHook(x,y,z) {
     box([x,y+k*.129,z],.217,.033,.21,bronze,M.metal);
     for(const b of both)box([x+.082*b,y,z+k*.078],.024,.262,.024,iron,M.metal);
   }
-  box([x,y,z],.154,.22,.144,0x1c3038,M.gem);
+  box([x,y,z],.154,.22,.144,...glass);
   rod([x,y+.129,z],[x,y+.183,z],.151,.05,bronze,M.metal,5);
 }
-export function refuge(whole) {
+// The keepers keep their lamps. These panes only reflect outside light.
+function rack(glass) {
+  for(const k of both)box([k*.606-.73,.553,1.613],.067,1.149,.073,old,M.y);
+  box([-.73,1.153,1.613],1.48,.091,.091,birch,M.x);
+  for(let j=0;j<3;j++)lanternHook(-1.1+j*.369,.742,1.613,glass);
+}
+/** The same lanterns for the game, where they can light. */
+export const lanterns=()=>rack([0x1c3038,M.heart]);
+export function refuge(level,kept=true) {
+  const whole=level===2;
   const w=1.276,d=.87,h=1.294;
   box([0,.058,0],w*2+.23,.171,2*d+.33,0x59524e,M.rock,.047);
   for(let j=0;j<8;j++) {
@@ -102,17 +111,15 @@ export function refuge(whole) {
   if(whole){
     local([0,1.595,.948],0,()=>local([0,0,0],0,()=>window([0,0,0],true),.653));
     lamp([-.333,1.003,1.172],1.005);
-    // The keepers keep their lamps. These panes only reflect outside light.
-    for(const k of both)box([k*.606-.73,.553,1.613],.067,1.149,.073,old,M.y);
-    box([-.73,1.153,1.613],1.48,.091,.091,birch,M.x);
-    for(let j=0;j<3;j++)lanternHook(-1.1+j*.369,.742,1.613);
+    if(kept)rack();
   } else {
     for(const k of both)box([.941*k,1.384,.41],.101,.37,.116,wood(),M.y);
     beam([-.286,.092,1.412],[.337,1.038,1.117],.07,.119,wood());
-    lanternHook(-.718,.553,1.246);
+    if(kept)lanternHook(-.718,.553,1.246);
   }
 }
-export function forge(whole){
+export function forge(level){
+  const whole=level===2;
   box([0,.072,0],2.75,.174,2.06,0x534d4b,M.rock,.064);
   for(const k of both){
     for(const b of both) {
@@ -146,7 +153,8 @@ export function forge(whole){
   rod([-.687,.624,1.172],[-.941,.643,1.17],.087,.014,iron,M.metal);
   cask([1.34,.07,.89],.182,.429);
 }
-export function yard(whole) {
+export function yard(level) {
+  const whole=level===2;
   for(const k of both){
     box([k*1.28,.191,.21],.176,.24,1.716,bark,M.z);
     beam([k*1.264,.116,.794],[k*1.26,.676,.326],.114,.132,oak);

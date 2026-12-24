@@ -1,3 +1,7 @@
+import {sites,hearth,eye,width,tilt,rocks,banner,jetty,ties,offset,lensHeight} from '../../src/render/isle/plan.js';
+export {offset,lensHeight};
+
+// Lantern Steps is the layout the game uses. Its numbers live with the game.
 // Each place has a position, a heading in radians and a scale. The modeller,
 // lighting, picking, camera and water all use the same coordinates.
 const point=(x,y,z,yaw=0,s=1)=>({at:[x,y,z],yaw,s});
@@ -6,20 +10,11 @@ export const designs=[
     id:'steps',name:'Lantern Steps',number:'I',
     short:'A hearth on the old lighthouse stair.',
     story:'The fire is still burning on the landing. Nell has left a place beside it for you.',
-    hearth:point(-.42,.78,1.25), eye:[0,2.12,0], width:18.55, tilt:.455,
-    sites:{
-      beacon:point(.18,2.25,-2.95,.18,.96), chart:point(-4.03,1.63,-1.76,.42,.98),
-      forge:point(4.25,1.62,-1.75,-.5,.98), refuge:point(-4.48,.78,1.53,.44,.95),
-      yard:point(4.55,.78,1.84,-.48,1.02), boat:point(1.35,.015,5.84,.16,1.5),
-    },
-    // The last radius measures the island along the camera axis.
-    rocks:[[0,0,.76,7.18,4.12], [0,-2.21,1.61,6.06,2.69],[.1,-3.13,2.23,2.24,1.77]],
+    sites:{...sites},hearth,eye,width,tilt,rocks,banner,jetty,ties,
     pines:[[-5.02,1.63,-2.9,3.83],[-3.1,1.63,-3.78,3.49],[-2.32,1.63,-2.4,2.54],[-5.54,1.63,-2.04,2.34],[-5.72,.78,-1.44,2.93],
       [2.97,1.63,-3.78,4.11],[4.51,1.63,-3.2,3.61],[5.89,.78,-.79,3.19],[-6.08,.78,.34,3.16],[-5.64,.78,-.27,2.63],
       [6.61,.78,.73,2.59],[6.04,.78,.42,1.84],[-6.6,.78,1.05,1.631],[1.672,1.63,-2.36,2.373]],
     docks:[[-2.1,4.3,1.3,3.2,0],[.95,4.13,6.66,1.11,0],[4.71,3.69,2.02,1.82,-.14]],
-    banner:[-2.03,1.64,-1,2.2], jetty:[-2.14,.77,4.78],
-    ties:[[-.712,.765,4.54],[3.13,.765,4.46]],
   },
   {
     id:'bridge',name:'Chainbridge',number:'II',
@@ -56,10 +51,6 @@ export const designs=[
     ties:[[-1.19,.757,4.39],[3.071,.757,4.48]],
   },
 ];
-export function offset({at:[x,y,z],yaw,s},dx,dy,dz) {
-  return [x+s*(Math.cos(yaw)*dx+Math.sin(yaw)*dz),y+dy*s,z+s*(Math.cos(yaw)*dz-Math.sin(yaw)*dx)];
-}
-export const lensHeight=4.03;
 for (const plan of designs)plan.sites.fire=plan.hearth;
 export const stations={
   beacon:{name:'Lighthouse',nav:'Beacon',look:[0,2.42,0],span:8.15,cost:[4,2,2],
