@@ -3,6 +3,7 @@ import { seaMark } from '../world/seaLife.js';
 import { SEAS } from '../data/archipelago.js';
 import { LEGENDS } from '../data/legends.js';
 import { GLASS, MOURNING, ECHO, TOLL } from '../data/seaRules.js';
+import { answerTo, STRIKES } from '../bells/tactics.js';
 import { isInt, isPlain } from './saveValues.js';
 
 // The fleet returns with a full hull. Keep only the last watch that
@@ -47,9 +48,10 @@ export function lastWatchFits(s) {
   if(log.bells!==undefined && (log.bells!==true || !s.bells || !['withdraw','salvo'].includes(log.cause))) return false;
   if(log.cause!=='salvo') return ['breach','withdraw','undertow'].includes(log.cause) && log.hits===undefined;
   const hits=log.hits;
+  if(log.strike!==undefined && (!log.bells || !answerTo(log.strike) || !Object.hasOwn(STRIKES,kind) || !hits?.fire)) return false;
   const keys=['fire','crest','special','drag','flood'];
   if(log.bells && (!isPlain(hits) || hits.crest || hits.flood || hits.chain || hits.special%9)) return false;
-  return isPlain(hits) && keys.every(k=>isInt(hits[k])) && hits.flood<=1 && isInt(hits.chain??0)
+  return isPlain(hits) && keys.every(k=>isInt(hits[k])) && hits.flood<=1 && isInt(hits.chain??0) && isInt(hits.thorns??0) && (!hits.thorns || !!log.bells)
     && ((hits.toll??0)===0 || (sea===MOURNING || log.bells && sea===6) && hits.toll===TOLL)
-    && keys.reduce((sum,k)=>sum+hits[k],(hits.chain??0)+(hits.toll??0))>=log.hull;
+    && keys.reduce((sum,k)=>sum+hits[k],(hits.chain??0)+(hits.toll??0)+(hits.thorns??0))>=log.hull;
 }

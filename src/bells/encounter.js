@@ -39,7 +39,8 @@ export function sealOf(s) {
 // current projected totals are saved. Rebuild every card, arc and effect
 // on restore. There is no client-supplied damage or victory action.
 export function makeContact(s,mark,seed) {
-  const {rank,boss}=engagement(s,mark);
+  const {rank,boss,ease}=engagement(s,mark);
+  mark={...mark,ease};
   const {sea,kind,type}=mark;
   const rival=rivalFor(mark,rank,boss,callSign(mark),FOES[kind].hp);
   rival.hp=scarred(s,type,rival.hp);
@@ -53,7 +54,8 @@ export function makeContact(s,mark,seed) {
 export function opening(s) {
   const b=s.battle,log=b.bells;
   const mark={type:log.type,kind:b.kind,sea:b.sea};
-  const rival=rivalFor(mark,b.rank,b.boss,callSign(mark),FOES[b.kind].hp,log.tactics??0);
+  const {ease}=engagement(s,mark);
+  const rival=rivalFor({...mark,ease},b.rank,b.boss,callSign(mark),FOES[b.kind].hp,log.tactics??0);
   const sea=Math.min(b.sea,SEAS.length-1);
   const build=fittedDeck(s),fit=shipFit(s,build);
   const setup=setupFor(s,sea,b.seed,build);
@@ -215,5 +217,6 @@ export function sailBells(s,{id,detail}) {
   if(next.outcome!=='lost') {log.seal=sealOf(s);return {};}
   s.bells.bonus=null;
   return {outcome:'sunk',hits:{fire:pass.hurt,crest:0,special:9*pass.breaches,
-    drag:pass.drag,flood:0,chain:0,toll:pass.toll},hull:pass.state.hp+pass.heal};
+    drag:pass.drag,flood:0,chain:0,toll:pass.toll,...(pass.thorns?{thorns:pass.thorns}:{})},hull:pass.state.hp+pass.heal,
+    ...(pass.windup?.ready && pass.hurt?{strike:pass.windup.counter}:{})};
 }

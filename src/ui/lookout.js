@@ -83,21 +83,19 @@ function bellsReport(s,a,arrival) {
   const due=w.first+1;
   const salvo=(round,primed)=>salvoAt({round,primed,wake,rival:r,firepower:r.power-Number(s.mate==='venn')});
   const attacks=Array.from({length:4},(_,i)=>salvo(i+1,i+1===due));
-  const ordinary=salvo(due,false);
   const breakAt=threshold({rival:r,foe:r.hp,maxFoe:r.hp});
   return `<h4>${r.attack} · First four turns if uninterrupted</h4>
     <div class="lookout-pattern">${attacks.map(({power,station,move},i)=>
       `<span${i+1===due?' class="charged"':''}><small>Turn ${i+1}</small>${STATIONS[station]}<b>${power}</b><small>${move.name}</small></span>`).join('')}</div>
     <p><b>${attacks[0].move.name}.</b> ${attacks[0].move.advice}</p>
     <p><b>${w.name} · Turn ${due}.</b> The highlighted strike includes ${w.extra} extra damage.
-      ${w.answer} in a single pass to interrupt.
-      Interrupt on turn ${w.first} and the ordinary attack on turn ${due} targets your ${STATIONS[ordinary.station].toLowerCase()} for ${ordinary.power}.
-      Interrupt on turn ${due} to stop all return fire that turn.
+      ${w.answer} on turn ${due} to stop all return fire that turn. Nothing stops it earlier, so keep a card for it.
       Each new warning comes three turns later.${r.kind==='leviathan'?' The way to interrupt changes each phase.':''}</p>
     <p>Match the incoming damage with guard to protect the targeted station. If it breaks, use Patch before asking the station to work.</p>
     ${shipTarget(r.kind)?'<p><b>Boardable.</b> Land a hit to send boarders this turn. Finish with a bow hit and you can also board next turn.</p>':''}
     ${breakAt?`<p>${r.stages} phases. At ${breakAt} hull the enemy breaks away. Both sides stop firing. Each new phase raises attack by 2 and changes the target order.</p>`:''}
-    ${r.armour?'<p>Armour absorbs up to '+r.armour+' on the first hit each turn. Boost a hit to pierce it, or lead with a light shot.</p>':''}
+    ${r.trait?'<p><b>'+r.trait.line+'.</b> '+r.trait.text+'</p>':''}
+    ${r.armour && !r.trait?.sealed?'<p>Armour absorbs up to '+r.armour+' on the first hit each turn. Boost a hit to pierce it, or lead with a light shot.</p>':''}
     ${r.echo?'<p>At 60 Wake and above add 4 to the attack. The figures above assume '+wake+' Wake.</p>':''}`;
 }
 

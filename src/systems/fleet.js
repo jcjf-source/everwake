@@ -278,7 +278,8 @@ function resolveSea(game,a) {
     return;
   }
   if(b.bells) spendWatch(s);
-  if(report.hits) Object.assign(watch,{bells:true,cause:'salvo',hits:report.hits,hull:report.hull});
+  if(report.hits) Object.assign(watch,{bells:true,cause:'salvo',hits:report.hits,hull:report.hull,
+    ...(report.strike?{strike:report.strike}:{})});
   s.battle=null;
   s.quarry=null;
   if (report.outcome!=='won') {

@@ -7,7 +7,7 @@ import { MOUNTS, MODS, QUALITY, fittedDeck, shipBook, sockets } from '../../../.
 import { equipment } from '../../../../src/bells/equipment.js';
 import { POSTS, roleFor } from '../../../../src/bells/roles.js';
 import { fittingText, techniqueText, upgradeText } from '../../../../src/bells/shipFit.js';
-import { phaseOf, threshold } from '../../../../src/bells/rivals.js';
+import { phaseOf, salvoAt, threshold } from '../../../../src/bells/rivals.js';
 import { availableDeed, DEEDS, known } from '../../../../src/bells/rewards.js';
 import { RARITY } from '../../../../src/bells/patterns.js';
 import { firstPass } from '../../../../src/bells/firstPass.js';
@@ -43,7 +43,9 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
   get('wake').after(tender,usage);
   const intent=document.createElement('div');
   intent.id='enemyMove';
-  get('enemyOrder').after(intent);
+  const trait=document.createElement('div');
+  trait.id='foeRule';
+  get('enemyOrder').after(intent,trait);
   document.body.classList.add('campaign');
   // The surfacing: how long it lasts and what it is worth, for as long as it lasts.
   const watch=document.createElement('div');
@@ -118,9 +120,14 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
     get('upgrades').textContent=String(mods.length);
     const move=p.incoming.move,bar=get('enemyBar');
     const floor=threshold(p.state);
-    intent.hidden=over || !move && !floor;
-    const course=move?.name??'';
+    // The attack after this one is already fixed, so a kept card is a plan.
+    const next=cardOrders && !p.reason && !p.next.outcome?salvoAt(p.next,phaseOf(p.next)):null;
+    intent.hidden=over || !(next || move && !cardOrders) && !floor;
+    const course=next?'Next '+next.power+' → '+STATIONS[next.station]:cardOrders?'':move?.name??'';
     intent.textContent=[course,floor?'Break at '+floor:''].filter(Boolean).join(' · ');
+    intent.classList.toggle('charged',!!p.next.primed && !!next);
+    trait.hidden=over || !p.state.rival.trait || !cardOrders;
+    trait.textContent=p.state.rival.trait?.line??'';
     bar.classList.toggle('phases',!!floor && !over);
     bar.style.setProperty('--break',100*floor/p.state.maxFoe+'%');
     if(move && !over) {
@@ -197,7 +204,7 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
       <p>Hover or hold a card to see the new totals. <b>Resolve turn</b> plays your orders from left to right, then the enemy attacks. Empty bells cost nothing.</p>
       <h3>${r.name} · ${p.incoming.power} damage to ${STATIONS[p.incoming.station]}</h3>
       <p>${r.style} Guard blocks damage this turn. If any gets through, the named station breaks. Play Patch to repair a station before using it again.</p>
-      <p>Play Rally before a weapon for a <b>boosted hit</b>. ${r.armour?'Armour absorbs up to '+r.armour+' damage on the first hit each turn. ':''}Boosted hits ignore armour. An “After guard” bonus needs a card that grants guard earlier in the same turn.</p>`:
+      <p>Play Rally before a weapon for a <b>boosted hit</b>. Boosted hits ignore armour. An “After guard” bonus needs a card that grants guard earlier in the same turn.</p>`:
       `<p><b>The ship sails itself.</b> Play up to four cards to shape its course. Empty bells sail straight ahead. Hover or hold a card to see its effect.</p>
       <h3>${r.name} · ${r.attack}</h3><p>${r.style} Your opponent is aiming at the stripes. Only your finish after IV matters.
       Outside the stripes, expect ${s.bow} damage within ${s.reach} m. Guard absorbs damage. If a striped attack gets through, the targeted station breaks.</p>

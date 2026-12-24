@@ -2,7 +2,7 @@ import { winsOn } from '../data/harbourLevels.js';
 import { bannerText, systemText } from '../bells/shipText.js';
 import { COAST_LINES } from '../data/keeperNotes.js';
 import { makeBook } from '../bells/armoury.js';
-import { hullOf, HULLS, PARTS, SYSTEMS, MAX_RANK, rankLimit, upgradeCost, etchCost, bellCost, gradeOf, REFIT_WINS, refitCost, capacity } from '../data/shipyard.js';
+import { hullOf, HULLS, PARTS, SYSTEMS, MAX_RANK, rankLimit, upgradeCost, etchCost, bellCost, gradeOf, REFIT_WINS, refitCost, capacity, onSale } from '../data/shipyard.js';
 import { chainsForHull, tierOf } from '../data/hulls.js';
 import { maxHull } from './naval.js';
 import { mooring } from '../world/seaChart.js';
@@ -79,6 +79,7 @@ export function yardOrders(s) {
   }
   for (const p of Object.values(PARTS)) {
     const owned = s.parts.includes(p.id);
+    if (!owned && !onSale(s,p.id)) continue;
     const inUse = s.slots.includes(p.id);
     const full = s.slots.length>=hullOf(s).slots;
     const locked = s.chains<p.sea;

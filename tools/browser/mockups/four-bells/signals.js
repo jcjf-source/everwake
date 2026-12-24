@@ -10,13 +10,23 @@ const get=id=>document.getElementById(id);
 const done='<button id="done" class="primary">Back aboard</button>';
 const gap=e=>Math.ceil(distance(e.at,e.target));
 
+// A few words for the strip. The panel has the whole sentence.
+const brief={
+  bow:'a bow hit',bowPair:'two bow hits',earlyPair:'two hits by II',bowBoost:'boosted bow hit',
+  coldGuns:'fire no guns',restraint:'two cards or fewer',pair:'two hits',triple:'three hits',
+  volley:'two boosted hits',walls:'two guard cards',hard:'one hit for 20+',boosted:'a boosted hit',
+  early:'a hit by II',quickBow:'bow hit by II',quiet:'30 Wake or less',
+};
 function counterPrompt(p) {
-  const {counter,answer}=p.windup;
+  const {counter,answer,ready}=p.windup;
+  // Cards only count on the turn the strike is due.
+  if(p.state.cardOrders===true && !ready) return 'To stop it · '+brief[counter];
   const left=remaining(p.windup,p);
   if(left && left<remaining(p.windup,{shots:[],events:[]})) {
-    const kind=counter==='volley'?'boosted hit':counter==='walls'?'guard card':'hit';
+    const kind=({volley:'boosted hit',walls:'guard card',bowPair:'bow hit'})[counter]??'hit';
     return left+' more '+kind+(left===1?'':'s')+' to stop';
   }
+  if(p.state.cardOrders===true) return 'To stop it · '+brief[counter];
   if(counter==='pair') return 'Stop with two hits';
   if(counter==='turn') return !p.reason && p.events.some(e=>e.bend)?'1 more turn to stop':'Turn twice to stop';
   if(counter==='quiet') return '≤30 Wake · No breach';
@@ -26,7 +36,9 @@ function counterPrompt(p) {
 function signal(p) {
   const w=p.windup;
   if(!w) return null;
-  const title=w.name+(w.ready?' · Now':' · Turn '+(p.state.round+1));
+  const cards=p.state.cardOrders===true;
+  const title=w.name+(w.ready?' · Now':' · Turn '+(p.state.round+1))+
+    (cards && !w.ready?'<i> · +'+w.extra+' to '+STATIONS[w.station]+'</i>':'');
   if(p.reason) return [title,w.answer,'warn'];
   if(p.sunk || p.transition) return [title,'Attack cancelled','safe'];
   if(p.interrupted) return [title,w.ready?'Strike stopped':'Wind-up broken','safe'];
@@ -43,7 +55,7 @@ function signalNotes(p) {
     const attack=w.ready?'The strike deals '+p.incoming.power+' damage this turn.':
       'The strike adds '+w.extra+' damage next turn. Their ordinary attack still fires this turn.';
     return `<h3>${w.name} · ${STATIONS[w.station]}</h3>
-      <p>${attack} <b>${answer}</b> ${w.ready?'now':'this turn or next'} to stop the strike.
+      <p>${attack} <b>${answer}</b> ${w.ready?'now':'on that turn'} to stop the strike${w.ready?'':'. Nothing you play this turn can stop it, so keep a card'}.
       ${w.counter==='walls'?'Both cards must grant guard in one turn.':remaining(w,p)!=null?'Land all the hits with weapon cards in one turn.':''} Guard still blocks damage if the strike lands.</p>`;
   }
   return `<h3>${w.name} · ${STATIONS[w.station]}</h3>
@@ -73,9 +85,15 @@ function markNotes(p) {
     <p><b>Next turn</b> · ${p.reason?'Revise your orders':next?text(next,p.next):'No mark'}</p>`;
 }
 
+function rivalNotes(r) {
+  const lines=[r.trait?'<b>'+r.trait.line+'.</b> '+r.trait.text:'',
+    r.armour?'<b>Armour '+r.armour+'.</b> Takes '+r.armour+' off '+(r.trait?.sealed?'every hit':'your first hit each turn')+'. A boosted hit ignores it.':''].filter(Boolean);
+  return lines.length?'<h3>'+r.name+'</h3>'+lines.map(line=>'<p>'+line+'</p>').join(''):'';
+}
+
 export function tacticsGuide(p) {
   if(!p.state.rival.strike) return '';
-  if(p.state.cardOrders===true) return signalNotes(p)+markNotes(p)+(shipTarget(p.state.rival.kind)?
+  if(p.state.cardOrders===true) return rivalNotes(p.state.rival)+signalNotes(p)+markNotes(p)+(shipTarget(p.state.rival.kind)?
     `<h3>Boarding</h3><p>Send one boarding party per fight. Play a weapon first or board immediately when the enemy is Hooked, you have a Deck hand or you have fitted the grapnel.
     The party uses a working station and takes its crew away until next turn. Boarders ignore armour and leave no mark.</p>`:'');
   return signalNotes(p)+markNotes(p)+(shipTarget(p.state.rival.kind)?
@@ -160,7 +178,7 @@ function badge(button,info,icon) {
   const [title,line,tone]=info;
   button.dataset.tone=tone;
   button.innerHTML=art(tone==='safe'?'check':icon)+'<span><b>'+title+'</b><small>'+line+'</small></span>';
-  button.setAttribute('aria-label',title+'. '+line);
+  button.setAttribute('aria-label',title.replace(/<[^>]*>/g,'')+'. '+line);
 }
 
 export function battleSignals(menus,queue,recall) {
@@ -172,13 +190,21 @@ export function battleSignals(menus,queue,recall) {
   strip.id='conditions';
   rule.before(strip);
   strip.append(rule,row);
+  // The foe's name, armour and orders open the same page as the strip.
+  const foe=document.createElement('button');
+  foe.id='foeCard';
+  get('enemyOrder').closest('.vitals').append(foe);
   function status(p,over) {
-    row.hidden=over || !p.state.rival.strike;
-    if(row.hidden) return;
+    foe.hidden=over || p.state.cardOrders!==true;
+    const {name,armour,trait}=p.state.rival;
+    foe.setAttribute('aria-label',[name,armour?'Armour '+armour:'',trait?.line].filter(Boolean).join(' · '));
     const open=()=>{
-      menus.open(p.state.rival.name,tacticsGuide(p),done);
+      menus.open(name,tacticsGuide(p),done);
       get('done').onclick=menus.close;
     };
+    foe.onclick=open;
+    row.hidden=over || !p.state.rival.strike;
+    if(row.hidden) return;
     const windup=signal(p),mark=markLine(p);
     badge(get('windup'),windup,'target');
     badge(get('mark'),mark,'chain');

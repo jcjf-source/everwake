@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { HULLS, tierOf } from '../src/data/hulls.js';
 import { COAST, DRIFTWOOD, GLASS, CINDER, VERDIGRIS, MOURNING } from '../src/data/seaRules.js';
 import { OPENING, STARTER, recruit } from '../src/bells/deck.js';
@@ -173,4 +174,13 @@ test('Checkpoints refuse invalid berths, invented cards and excess slots',()=>{
   assert.deepEqual(checkpoint({}).rig,fittings());
   assert.equal(nextLeg(start(setup),'ghost'),null);
   assert.equal(nextLeg({...trial(COAST),outcome:'won'},'ghost'),null);
+});
+
+test('The marks a campaign adds to the board share no id with the yard, whose styles would reach them',()=>{
+  const read=name=>readFileSync(new URL('../tools/browser/mockups/four-bells/'+name+'.js',import.meta.url),'utf8');
+  const added=['atSea','hud','signals'].flatMap(name=>[...read(name).matchAll(/\.id='([\w-]+)'/g)].map(m=>m[1]));
+  assert.ok(added.includes('foeRule') && added.includes('armour'));
+  const yard=[...read('shipyard').matchAll(/ id="([\w-]+)"/g)].map(m=>m[1]);
+  assert.ok(yard.includes('trait'));
+  assert.deepEqual(added.filter(id=>yard.includes(id)),[]);
 });
