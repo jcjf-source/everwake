@@ -405,15 +405,15 @@ Break the first chain and sail home. A hammer marks each place you can mend: tap
 
 ### Lantern Isle in 3D
 
-At the dock Lantern Isle is a place to look at. Drag it to turn it. Tap a building, your ship or the fire to go there, or use the seven buttons. **Whole island** steps back. A new captain finds the five buildings in ruins, with only the pier, the charts and the fire in use.
+At the dock Lantern Isle is a place to look at. Drag it to turn it. Tap a building, your ship or the fire to go there, or use the seven buttons. **Whole island** steps back. A new captain finds the five buildings in ruins, with only the pier, the chart room and the hearth in use. A ruin answers a tap with what mending it would give. A hammer on a button marks a repair you can pay for.
 
 | Place | What is there |
 |---|---|
 | Pier | **Dock**, **Contracts** |
 | Shipyard | **Hulls**, **Systems** |
 | Workshop | **Fittings** |
-| Charts | **Leads**, **Convoys**, **Passage** |
-| Light | **Lights**, this sea’s signals, and the great lamp |
+| Chart room | **Leads**, **Convoys**, **Passage** |
+| Lighthouse | **Lights**, this sea’s signals, and the great lamp |
 | Cottages | **Mates**, **Landing**, **Drills**, **Colours** |
 | Hearth | **Story**, **Record** |
 
