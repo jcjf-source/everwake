@@ -257,13 +257,19 @@ try {
     // It is lost, four ways. The ordinary dock stands, and the island comes the next time the ship's screen opens.
     for(const [how,why] of [['gone','gone in an update'],['cut','cut off half way'],['half','half a file'],['offline','no connection']]) {
       const offline=on=>s.send('Network.emulateNetworkConditions',{offline:on,latency:0,downloadThroughput:-1,uploadThroughput:-1});
-      // (Held until the dock is open, so it is the open dock that loses it.)
       rule={on:/harbour\/isle-/,do:how==='offline'?'hold':how};
       await load(captain());
-      if(how==='offline') { waiting.length=0;await s.send('Network.enable');await offline(true); }
-      // The early fetch has failed or hangs already. The open dock asks once more, or takes over the one that hangs.
+      // The early fetch fails first, and then the open dock's own. (With no connection that one never gets here.)
       const tries=()=>art().filter(f=>f==='isle.glb.gz').length;
       assert.ok(await s.until(tries,20000),why+': fetched ahead');
+      if(how==='offline') {
+        // (The switch leaves alone what is under way: the server breaks that off, half way, as Chrome quietly asks again
+        // for what broke off before its first byte.)
+        await s.send('Network.enable');
+        await offline(true);
+        rule.do='cut';
+        for(const go of waiting.splice(0)) go();
+      }
       await s.wait(500);
       const early=tries();
       await open();
