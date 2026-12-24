@@ -385,7 +385,7 @@ In **Leads** pick an unfinished find to plot a course, or open **Lost gear** at 
 
 ### Restoring Lantern Isle
 
-Break the first chain, sail home and open **Harbour**, the tab after **Dock**. Each building has two repairs. The page shows its picture, what it gives you now, the next repair with its price and whatever you are short of. Repairs change how you sail. They don’t make the ship stronger. On a later tide nothing waits for a chain.
+Break the first chain and sail home. A spark marks each place you can mend: tap the building, or its button. Each has two repairs. Its page shows what it gives you now, the next repair with its price and whatever you are short of. Without 3D, open **Harbour**, the tab after **Dock**. Repairs change how you sail. They don’t make the ship stronger. On a later tide nothing waits for a chain.
 
 | Building | First repair | Second repair |
 |---|---|---|
@@ -401,7 +401,30 @@ Break the first chain, sail home and open **Harbour**, the tab after **Dock**. E
 - **Call a pilot** from **Waterline** or **Chart**. They bring in the ship with its cargo. They won’t come at 70 Wake or more, in a squall or while you escort a tender. The button says why.
 - **At sea** the workshop lets you change what you already have. Nothing is sold there.
 - **Two officers.** With the windows lit, **Crew** has one choice for the sea and one for ashore. With the roofs mended, look for **Change officers** on a beach you haven’t secured.
-- **Look at the island.** Walk Lantern Isle after each repair to the lighthouse and the cottages. The roofs are whole, the windows light and the beam turns. The other three buildings are only pictures on the page for now.
+- **Look at the island.** At the dock you see every repair. On the walking map the lighthouse and the cottages change too.
+
+### Lantern Isle in 3D
+
+At the dock Lantern Isle is a place to look at. Drag it to turn it. Tap a building, your ship or the fire to go there, or use the seven buttons. **Whole island** steps back. A new captain finds the five buildings in ruins, with only the pier, the charts and the fire in use.
+
+| Place | What is there |
+|---|---|
+| Pier | **Dock**, **Contracts** |
+| Shipyard | **Hulls**, **Systems** |
+| Workshop | **Fittings** |
+| Charts | **Leads**, **Convoys**, **Passage** |
+| Light | **Lights**, this sea’s signals, and the great lamp |
+| Cottages | **Mates**, **Landing**, **Drills**, **Colours** |
+| Hearth | **Story**, **Record** |
+
+Other docks keep the [five tabs](#finding-your-way-round-the-ship). `npm run check:isle-home` plays the island on four screen shapes.
+
+Things to judge:
+
+- **Finding things.** Could you find your cards, your mates and the next course without looking for them? Which place did you guess wrong?
+- **A repair.** Did you see what changed? Did you want to mend the next?
+- **Coming home.** Is the ship's arrival welcome the fifth time?
+- **Your phone.** Does it stay smooth and cool? Can you hear the island over the music?
 
 `npm run check:harbour` plays the page on three phone shapes and `npm run check:isle` shows the island in ruins, mended and lit. `node tools/sim/fleet.mjs everwake --bells --overworld --harbour` prints each repair a captain could pay for.
 

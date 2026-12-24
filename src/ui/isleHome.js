@@ -4,10 +4,12 @@
  * buttons and the buildings' own pages. Every order is still run by
  * ui/fleet.js, and without 3D its ordinary tabs are used. */
 import { makeIsle, prefetchIsle } from '../render/isle/controller.js';
-import { isleVisit } from '../render/isle/visit.js';
+import { celebration, isleVisit, wornGear } from '../render/isle/visit.js';
 import { wandererColours } from '../render/wandererLook.js';
+import { isleSound } from './isleAudio.js';
 import { harbourPlan } from '../systems/harbour.js';
 import { works } from '../data/harbourLevels.js';
+import { itemDef } from '../data/items.js';
 import { deckButton } from './crewOrders.js';
 import { buildingPanel, harbourKnown, harbourPurse } from './harbour.js';
 import { homeTab } from './fleetTabs.js';
@@ -73,26 +75,21 @@ export function homeLine(s) {
 }
 
 /** The wanderer by the fire, in their own colours and with what they carry. */
-function dressed({look,worn}) {
-  const {cloak,lantern}=wandererColours(look),gear=new Set();
-  if(worn?.weapon) gear.add(/staff|rod|spear|hook|javelin|maul/i.test(worn.weapon)?'staff':'blade');
-  if(worn?.armor) gear.add('armor');
-  if(worn?.offhand) gear.add(/buckler|shield/i.test(worn.offhand)?'shield':'case');
-  if(worn?.charm) gear.add('charm');
-  return {cloak,lantern,gear};
-}
+const dressed=({look,worn})=>({...wornGear(Object.entries(worn ?? {}).filter(([,id])=>id).map(([slot,id])=>({slot,def:itemDef(id)}))),
+  cloak:wandererColours(look).cloak,lantern:wandererColours(look).lantern});
 
 let lastTrip;
 /** The picture itself. `go(page)` opens a page for a tap on the island,
  * `turn()` draws the dialog again once the picture comes or goes. */
-export function isleHome(dialog,{ship:s,quality,wanderer,go,turn}) {
+export function isleHome(dialog,{ship:s,quality,wanderer,ambience,sfx,showAll,go,turn}) {
   const scene=dialog.querySelector('.sea-scene');
   scene.insertAdjacentHTML('beforeend',`<div class="isle-view"><div class="isle-horizon"></div>
     <canvas class="isle-model" aria-hidden="true"></canvas><div class="isle-tip" hidden></div>
     <button type="button" class="isle-reset" hidden>Whole island</button></div>`);
   const get=q=>dialog.querySelector(q);
   // The ship comes in on the first visit after each voyage, not each time the page is opened.
-  const own=dressed(wanderer);
+  const own=dressed(wanderer),sound=isleSound({ambience,sfx});
+  let heard=null;
   let lost=false,drawn=false,shown=false,look=null,arriving=lastTrip===undefined?!s.miles && !s.harbour:lastTrip!==s.trip;
   // The page is drawn again without a press, so whoever is on one of its buttons is put back on it.
   const later=()=>setTimeout(()=>{
@@ -114,7 +111,7 @@ export function isleHome(dialog,{ship:s,quality,wanderer,go,turn}) {
         return;
       }
       look=at.station;
-      const tab=homeTab(s,at.station);
+      const tab=homeTab(s,at.station,showAll);
       go(tab?placePage(s,tab):'isle-'+at.station);
     },
     label:({station})=>PLACES[station],
@@ -126,7 +123,7 @@ export function isleHome(dialog,{ship:s,quality,wanderer,go,turn}) {
     highlight(id) { for(const b of dialog.querySelectorAll('.isle-place')) b.classList.toggle('is-pointed',b.dataset.place===id); },
     // (Either can come in the middle of a drawing of the page, or after the dialog has closed.)
     ready() { drawn=true;later(); },
-    lost() { lost=true;drawn=shown=false;later(); },
+    lost() { lost=true;drawn=shown=false;heard=null;sound.close();later(); },
   });
   const pointed=e=>{
     const place=e.target.closest?.('.isle-place')?.dataset.place;
@@ -160,16 +157,26 @@ export function isleHome(dialog,{ship:s,quality,wanderer,go,turn}) {
       if(!on) {
         if(shown) sight.hide();
         shown=false;
+        heard=null;
+        sound.close();
         return;
       }
       if(place!=='boat') look=place;
       else if(look!=='boat') look=null;
-      sight.update(isleVisit(s,{open:place,look,arriving,...own}));
+      const visit=isleVisit(s,{open:place,look,arriving,...own});
+      sight.update(visit);
       lastTrip=s.trip;
       if(!shown) sight.show();
       shown=true;
       arriving=false;
+      // It is heard once it can be seen: until then the harbour sounds as it always has.
+      if(!drawn) return;
+      const before=heard,mended=celebration(before,visit);
+      heard=visit;
+      sound.show(visit);
+      if(before && before.look!==visit.look) sound.place(visit.look);
+      if(mended) sound.mended(mended.station);
     },
-    close() { sight.dispose(); },
+    close() { sound.close();sight.dispose(); },
   };
 }

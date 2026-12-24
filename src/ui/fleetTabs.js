@@ -97,7 +97,7 @@ export const topTabs=({tabs,tab})=>tabs.map(t=>{
   const id=t.pages[0][0];
   return `<button data-tab="${t.name==='Log'?'log':id}" ${t.name==='Log'?'data-open="'+id+'"':''} ${t===tab?'aria-current="page"':''}>${t.name}</button>`;
 }).join('');
-/** The pages on this tab, at the head of each of them. */
-export const pageTabs=({tab,page,mode})=>!tab || tab.pages.length<2?'':
+/** The pages on this tab, at the head of each of them. A building's own page (`isle-…`) names even a single one. */
+export const pageTabs=({tab,page,mode})=>!tab?.pages.length || tab.pages.length<2 && page===tab.pages[0][0]?'':
   `<nav class="page-tabs" aria-label="${tab.name}">${tab.pages.map(([id,name])=>
     `<button data-tab="${id}" ${id===page?'aria-current="'+(id===mode?'page':'true')+'"':''}>${name}</button>`).join('')}</nav>`;

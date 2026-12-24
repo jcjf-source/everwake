@@ -242,13 +242,20 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
     return true;
   }
 
+  /** A gain that is down before its sound starts. At its usual 1, a start that falls just short of `t` lets one full sample through: a click. */
+  function quiet() {
+    const g = ctx.createGain();
+    g.gain.value = 0.0001;
+    return g;
+  }
+
   /** An oscillator sliding from `f0` to `f1` over `dur` seconds, with a fast attack and a decay. */
   function tone(type, f0, f1, t, dur, peak) {
     const o = ctx.createOscillator();
     o.type = type;
     o.frequency.setValueAtTime(f0, t);
     o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-    const g = ctx.createGain();
+    const g = quiet();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(peak, t + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -266,7 +273,7 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
     f.Q.value = q;
     f.frequency.setValueAtTime(f0, t);
     f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
-    const g = ctx.createGain();
+    const g = quiet();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(peak, t + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -281,7 +288,7 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1, 
     o.type = type;
     o.frequency.setValueAtTime(f0, t);
     o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-    const g = ctx.createGain();
+    const g = quiet();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(peak, t + rise);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
