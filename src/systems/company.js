@@ -1,3 +1,4 @@
+import { mateText } from '../bells/shipText.js';
 import { OFFICERS, mate, recruited, drills } from '../data/company.js';
 import { portName } from '../data/archipelago.js';
 import { cardAs } from '../data/battleCards.js';
@@ -56,7 +57,7 @@ export function crewCommand(game,id) {
   }
   if (op==='mate') {
     s.mate=key;
-    s.note=OFFICERS[key].name+' is your first mate. '+OFFICERS[key].sea;
+    s.note=OFFICERS[key].name+' is your first mate. '+mateText(s,key);
     return;
   }
   const name=cardNameIn(game,key);

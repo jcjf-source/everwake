@@ -1,3 +1,4 @@
+import { mateText } from '../bells/shipText.js';
 import { guidePage } from './signals.js';
 import { islandJob } from './islandJobs.js';
 import { shoreHint } from './firstChain.js';
@@ -67,7 +68,7 @@ export function meetWanderer(s,site) {
     <small>Unlit lantern · ${site.name}</small><h4>${guest.name} · ${guest.trade}</h4>
     ${found?`<blockquote>${guest.words}</blockquote>
       <p>Secure the anchorage to bring ${guest.name} aboard. Appoint as first mate under Crew.</p>
-      <small>At sea · ${guest.sea}<br>Ashore · ${guest.land}</small>`:
+      <small>At sea · ${mateText(s,guest.key)}<br>Ashore · ${guest.land}</small>`:
       `<p>${islandLine(s)}</p><button data-walk="0">Walk to ${guest.name}</button>`}
   </aside>`;
 }

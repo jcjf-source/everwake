@@ -66,6 +66,18 @@ export function contacts(w,s) {
   return [...availableMarks(w,s),...roamers(w,s)].filter(m=>m.type!=='signal' && hexDistance(m.at,s.at)<= (m.type==='guard' ? 0 : 1));
 }
 
+// A wreck can only be worked once. Quote what will fit in the hold now.
+const wreckHaul=m=>6+2*m.sea;
+const shelter=s=>({hull:Math.min(maxHull(s)-s.hull,12),wake:Math.min(s.wake,45)});
+function wreckHint(s,m) {
+  const haul=Math.min(capacity(s)-s.cargo,wreckHaul(m));
+  return (haul?'+'+haul+' cargo'+(haul<wreckHaul(m)?' · Hold full':''):'Hold full')+' · +15 Wake';
+}
+function springHint(s) {
+  const {hull,wake}=shelter(s);
+  return [hull && '+'+hull+' hull',wake && '−'+wake+' Wake'].filter(Boolean).join(' · ') || 'Nothing to mend · Already quiet';
+}
+
 export function siteOrders(game) {
   const s=game.ship;
   return (game.world.chart.sites[s.shore] ?? []).map(site=>{
@@ -124,7 +136,7 @@ export function fleetOrders(game) {
     for (const m of contacts(w,s)) {
       const label = m.rescue?'Save '+m.cutter.name:{wreck:'Salvage',spring:'Take shelter',abyss:'Face the Leviathan',hunt:'Hunt',guard:'Break blockade',legend:'Pursue legend',dive:'Lower bell'}[m.type];
       const check=['abyss','legend','hunt','guard'].includes(m.type)?readiness(s,m):null;
-      list.push(choice('mark.'+m.id,label,check?.over?check.name+' · Outmatched · '+check.issues[0]:m.type==='wreck' ? 'Cargo · Loud' : m.type==='spring' ? 'Hull & quiet'
+      list.push(choice('mark.'+m.id,label,check?.over?check.name+' · Outmatched · '+check.issues[0]:m.type==='wreck' ? wreckHint(s,m) : m.type==='spring' ? springHint(s)
         : m.type==='legend'?LEGENDS[m.sea].target:m.type==='dive'?'Dive · '+portName(m.port):FOES[m.kind].name+(m.rescue?' · +'+m.rescue+' silver':'')));
     }
   }
@@ -260,10 +272,12 @@ function resolveSea(game,a) {
     s.note='The Leviathan sinks. The chains are gone. +250 silver. Return to Lantern Isle to choose another tide.';
   } else if (key.startsWith('legend-')) {
     const story=LEGENDS[seaMark(w,s,key).sea];
-    if (!s.parts.includes(story.reward)) s.parts.push(story.reward);
-    else s.bank+=100;
+    // The fitting is already aboard when the legend returns next tide.
+    const repeat=s.parts.includes(story.reward);
+    if (repeat) s.bank+=100;
+    else s.parts.push(story.reward);
     s.taken.push(key);
-    s.note=story.end+' '+PARTS[story.reward].name+' in the locker.';
+    s.note=story.end+' '+(repeat?'+100 silver.':PARTS[story.reward].name+' in the locker.');
   } else {
     const m=seaMark(w,s,key);
     const reward=prize(s,5+(m?.sea ?? b.sea ?? s.chains)*2);
@@ -491,7 +505,11 @@ export function fleetApply(game,a) {
       delivered:s.delivered,carvings:s.carvings,prow:s.prow,convoy:null,
     };
     for (const k of ['fleet','hullId','slots','parts','ranks','bank','miles','kills','contracts','victories','losses']) carry[k]=s[k];
+    const stations=!s.bells;
     Object.assign(s,commission(w),carry,{season:s.season+1});
+    // A new ship starts with cards. A captain on the older station rules
+    // keeps them until choosing the switch at a dock.
+    if(stations) delete s.bells;
     delete s.playtime;
     delete s.signals;
     delete s.isles;
@@ -522,11 +540,12 @@ export function fleetApply(game,a) {
       s.taken.push(m.id);
       if (m.type==='wreck') {
         s.wake=Math.min(99,s.wake+15);
-        s.note='Shattered timbers. '+prize(s,6+2*m.sea)+'. The sea stirs.';
+        s.note='Shattered timbers. '+prize(s,wreckHaul(m))+'. The sea stirs.';
         recoverGear(s,m.id);
       } else {
-        s.hull=Math.min(maxHull(s),s.hull+12);
-        s.wake=Math.max(0,s.wake-45);
+        const {hull,wake}=shelter(s);
+        s.hull+=hull;
+        s.wake-=wake;
         s.note='Fresh water and a quiet anchorage. Recover up to 12 hull.';
       }
     } else engageAt(game,m);

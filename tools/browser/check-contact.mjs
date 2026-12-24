@@ -17,7 +17,7 @@ try {
     const ship={hullId:6,ranks:Object.fromEntries(Object.keys(SYSTEMS).map(k=>[k,6])),
       slots:['mist','ink','spark','mirror','reload','sun','mortar','hook'],damage:[false,false,false],
       shore:null,wake:0,chains:6,heading:1,at:{q:8,r:0}};
-    const world={chart:{},distanceFromShore:()=>16,islands:[{centre:ship.at,id:'harbour'}]};
+    const world={chart:{},distanceFromShore:()=>16,islands:[{centre:ship.at,id:'harbour',landing:{water:ship.at}}]};
     ship.hull=maxHull(ship);
     let draw,clock=500;
     window.requestAnimationFrame=f=>{draw=f;return 1;};
@@ -51,8 +51,8 @@ try {
   const missing=s.logs.findIndex(l=>l.includes('404 (Not Found)'));
   if(missing>=0) s.logs.splice(missing,1);
   const pose=async(ms,label,action)=>{
-    const state=await s.ev(`advance(${ms},${JSON.stringify(action)})`);
-    assert.ok(state,label+' '+action);
+    const state=await s.ev(`(()=>{try{return advance(${ms},${JSON.stringify(action)})}catch(e){return String(e.stack)}})()`);
+    assert.ok(Array.isArray(state),label+' '+action+' · '+state);
     if(label && process.argv[2]) await s.screenshot(process.argv[2]+'/contact-'+label+'.png');
     return state;
   };

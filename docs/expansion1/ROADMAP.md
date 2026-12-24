@@ -6,11 +6,11 @@ This is the checklist for the expansion. Check a box when the feature works in t
 
 ## Which build has what?
 
-On 23 December 2026, `main` gained the [combat](#2-combat-depth), [ship progression](#3-ship-progression), [living ocean](#4-living-ocean) and [island](#5-island-diversity) updates. All five private starts now use [card combat](PLAYTEST.md#what-to-try-in-combat) for new Four Bells encounters. The [harbour studies](../../tools/harbour/README.md) are separate prototypes. The public site excludes the [phone build](PLAYTEST.md#start-here).
+On 23 December 2026, `main` gained the [combat](#2-combat-depth), [ship progression](#3-ship-progression), [living ocean](#4-living-ocean) and [island](#5-island-diversity) updates. All five private starts now use [card combat](PLAYTEST.md#what-to-try-in-combat) for new Four Bells encounters. The [harbour studies](../../tools/harbour/README.md) are separate prototypes. The [phone build](PLAYTEST.md#start-here) can be published at an unlisted address beside the public site. The public game never links to it.
 
 | Start on `main` | Reach content |
 |---|---|
-| Public game, including GitHub Pages and `npm start` | Walk down the cliff stair after the Stair-warden. Turn back or return to the sanctuary at the overlook. |
+| Public game, on GitHub Pages and `npm start` | Walk down the cliff stair after the Stair-warden. Turn back or return to the sanctuary at the overlook. |
 | `npm run preview:reach` | Start at Lantern Isle. Sail all six seas, follow the missing keepers, hail 18 signals, tune hull cards, fight with Four Bells, land with the expedition deck and hunt the Leviathan. |
 | `npm run preview:combat` | Start at Salt Steps. Interrupt a charged strike, send a boarding party and set up the next hand. |
 | `npm run preview:ships` | Compare two builds in free sea trials at the Sunken Crown. |
@@ -28,7 +28,7 @@ Open the printed local link for the [first voyage](PLAYTEST.md#start-here). Chec
 
 ## 2. Combat depth
 
-In the first playtest, checking aiming circles crowded out decisions about attacking and defending. On `feat/reach-card-orders`, a weapon’s result depends on the cards, crew, gear and enemy intent. The crew sails a different path as the orders change. For the next test, watch whether players can predict a turn and explain when they would give up a hit to protect a station.
+In the first playtest, checking aiming circles crowded out decisions about attacking and defending. Now a weapon’s result depends on the cards, crew, gear and enemy intent. The crew sails a different path as the orders change. For the next test, watch whether players can predict a turn and explain when they would give up a hit to protect a station.
 
 - [x] Deal five cards in [Four Bells](PLAYTEST.md#what-to-try-in-combat). Spend crew to attack, defend, boost or repair across four bells. Preview the result and watch the ships sail the pass in 3D.
 - [x] Give rivals declared courses, attack patterns, armour, station targets and phase changes. Let quiet shots, powder, damaged stations and crew assists change the next decision.

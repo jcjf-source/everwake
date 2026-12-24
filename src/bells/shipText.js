@@ -10,13 +10,13 @@ export function fittingUsage(s,id) {
   return (s.bells?'Automatic':p.cost+' crew')+' · '+chargeLimit(s,id)+' per fight'+(s.etched?.includes(id)?' · Pearl':'');
 }
 const effects={
-  keel:'+3 maximum hull',point:'+1 damage with bow weapons',guns:'+2 Broadside damage and +1 to other weapon cards that fire to the side',
+  keel:'+3 maximum hull',point:'+1 damage with bow weapons',guns:'+2 Broadside damage and +1 to other side weapons, except Chain shot and Storm volley',
   struts:'+1 guard from Brace',pump:'+1 hull per repair',felt:'Powder adds 2 less Wake, down to 3 per shot',
 };
 export const systemText=(s,key)=>s.bells && effects[key] || SYSTEMS[key][1];
 const mates={
   edda:'Boosted hits deal 3 more damage.',tamsin:'Repairs restore 4 more hull.',
-  asha:'Broadside deals 4 extra damage. Other side weapon cards deal 2 more.',
+  asha:'Broadside deals 4 extra damage. Other side weapons deal 2 more, except Chain shot and Storm volley.',
   holt:'Each bow hit restores 2 hull at the end of the turn.',venn:'Reduce enemy fire by 1.',
 };
 export function mateText(s,id) {

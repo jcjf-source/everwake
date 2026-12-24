@@ -778,7 +778,9 @@ async function tactics() {
   await frame();
   await tap('#commit');
   await ready('#game[data-phase=movie]');
-  await ready('#game[data-phase=plot]');
+  // Each frame moves the film on by 150 ms at most. A software renderer
+  // can take minutes over the eight seconds.
+  assert.ok(await s.until(()=>ev('!!'+at('#game[data-phase=plot]')),150000),'The charged attack never finished');
   assert.equal((await ship()).hull,8);
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await load(await read());
