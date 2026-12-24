@@ -7,8 +7,8 @@ import { landingRules } from '../data/company.js';
 export { originalHarbour } from './reach.js';
 
 // From the mast the lookout can pick out an island long before reaching
-// its beach. Squalls close the horizon. A landing restores walking sight.
-export const mastSight=s=>s?.shore===null ? (s.storm?8:12)+Math.floor(s.ranks.silks/2) : null;
+// its beach. Squalls close the horizon. Each rank of Sails clears one more mile. A landing restores walking sight.
+export const mastSight=s=>s?.shore===null ? (s.storm?8:12)+s.ranks.silks : null;
 
 export function createReachWorld(seed,radius,bells=false,terrainVersion) {
   return Object.freeze({ ...chartWorld(seed,radius,terrainVersion), shipping:{bells,fleetCheck,fleetApply,settleShore,fleetFits,landingRules,mastSight} });

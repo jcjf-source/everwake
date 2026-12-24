@@ -11,7 +11,7 @@ export const SYSTEMS = {
   guns: ['Battery', '+1 broadside damage per lane', 16],
   struts: ['Bulkheads', '+1 brace', 12],
   pump: ['Bilge', '+1 hull on damage control', 8],
-  silks: ['Sails', '+2 knots · Better visibility every other rank', 6],
+  silks: ['Sails', '+2 knots · +1 nm of sight', 6],
   hold: ['Hold', '+6 cargo capacity', 6],
   felt: ['Baffles', 'Less powder noise', 11],
 };
