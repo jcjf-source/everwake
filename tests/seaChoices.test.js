@@ -231,7 +231,10 @@ test('stopped at a danger, the Waterline is offered by the name of what is there
 
 test('the Waterline button names what the lens will turn to',()=>{
   let named=0;
-  for(const {g,p} of routesOf()) {
+  // From the quay, and again from half way along.
+  for(const {g,p:quay} of routesOf()) for(const half of [false,true]) {
+    if(half) follow(g,{...quay,stopIn:quay.stopIn>>1});
+    const p=plan(g,quay.destination);
     const {id,where}=actions(g,p,false).at(-1);
     assert.equal(id,'waterline');
     if(!where) continue;
