@@ -57,7 +57,8 @@ export function orderHint(p) {
     if(source && !p.events.slice(source.index+1).some(e=>!e.cmd || e.shot?.hits))
       return 'Unused boost. Put a weapon after '+source.cmd.name+' this turn.';
   }
-  if(p.regrown && p.shots.length) return 'It will heal '+p.regrown+' hull after the attack. Land '+p.state.rival.trait.hits+' hits in one turn to stop that.';
+  const risk=p.damage && p.next.faults.includes(p.damage);
+  if(p.regrown && p.shots.length && !risk) return 'It will heal '+p.regrown+' hull after the attack. Land '+p.state.rival.trait.hits+' hits in one turn to stop that.';
   if(open && last.bonus) return 'Next weapon hit +'+last.bonus+' damage. Boosted hits ignore armour.';
   if(open && last.silence) return 'Your next powder shot adds no Wake.';
   if(open && last.assist) return 'Your next paid card costs 1 less crew.';
@@ -68,7 +69,7 @@ export function orderHint(p) {
       return p.windup.name+' comes next turn. '+p.windup.answer+' then to stop it. You can keep one card.';
     if(!p.damage) return 'Play up to four cards. Attacks always hit. Guard protects your hull and stations.';
   }
-  if(p.damage) return p.next.faults.includes(p.damage)?
+  if(p.damage) return risk?
     STATIONS[p.damage]+' at risk. Add '+p.hurt+' guard to block the hit.':
     STATIONS[p.damage]+' will be repaired after the attack.';
   if(p.next.carry) return 'Next turn · '+bankText(p.next.carry);

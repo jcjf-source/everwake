@@ -13,6 +13,7 @@ import { PARTY_IDS } from '../src/bells/boarding.js';
 import { countered, remaining, TACTICS } from '../src/bells/tactics.js';
 import { makeContact, opening, resume } from '../src/bells/encounter.js';
 import { example } from '../src/bells/example.js';
+import { phaseOf, salvoAt } from '../src/bells/rivals.js';
 import { orderFilters } from '../src/bells/orderCards.js';
 import { MODS } from '../src/bells/armoury.js';
 import { fittingText, techniqueText, upgradeText } from '../src/bells/shipFit.js';
@@ -24,6 +25,7 @@ import { fleetOrders } from '../src/systems/fleet.js';
 import { seaPrize } from '../src/systems/seaPrizes.js';
 import { REGIONS } from '../src/data/archipelago.js';
 import { HULLS } from '../src/data/hulls.js';
+import { tip } from '../tools/browser/mockups/four-bells/hud.js';
 import { frameAt, sequence } from '../tools/browser/mockups/four-bells/playback.js';
 
 const root=startAtHarbour('everwake'),turns=createTurnSystem();
@@ -235,6 +237,8 @@ test('Card counters count the advertised plays on the turn the strike is due, an
   assert.deepEqual(clash('raider','right','iron'),[undefined,true]);
   assert.deepEqual(clash('ghost','iron','snap'),[undefined,false]);
   assert.deepEqual(clash('ghost','iron','wick'),[undefined,true]);
+  // Sending the gunners across is not firing the guns.
+  assert.deepEqual(clash('ghost','iron','kegRaid'),[undefined,true]);
   assert.deepEqual(clash('siren','right','iron','wick'),[undefined,false]);
   assert.deepEqual(clash('siren','right','wick'),[undefined,true]);
   // The same answers during the warning leave the strike coming.
@@ -300,6 +304,10 @@ test('The first fight keeps its numbers, the first sea takes half the weight and
   const boss=(kind,sea)=>meet({...s,kills:9,chains:sea},{kind,sea,type:'boss'});
   assert.equal(boss('siren',2).rival.armour,5);
   assert.equal(boss('queen',1).rival.armour,3);
+  // Hers is the lowest hull after the first: thorns make up the rest.
+  assert.ok(boss('queen',1).foe<boss('siren',2).foe-40);
+  assert.equal(boss('ironclad',3).rival.armour,4);
+  assert.equal(boss('siren',3).rival.armour,6);
 });
 
 test('Three rivals bring one rule each, and the forecast includes it',()=>{
@@ -325,6 +333,37 @@ test('Three rivals bring one rule each, and the forecast includes it',()=>{
   assert.equal(run('hydra',['iron']).next.foe,whole.maxFoe);
   assert.equal(run('hydra',['iron'],{foe:1}).regrown,0);
   for(const kind of Object.keys(FOES)) assert.equal(!!face(kind).state.rival.trait,['ironclad','queen','hydra'].includes(kind));
+});
+
+test('The next attack on the board is the one that comes, for every rival and phase',()=>{
+  const s={...cast().ship,kills:9,chains:4};
+  for(const kind of Object.keys(FOES)) for(const type of ['guard','boss']) {
+    const {state,rig}=opening({...s,quarry:'practice',battle:makeContact(s,{kind,sea:4,type},90)});
+    let now={...state,hp:900,maxHull:900,sea:0};
+    for(let turn=0;turn<6;turn++) {
+      const p=plot(now,example(now,rig),rig);
+      assert.equal(p.reason,'');
+      if(p.next.outcome) break;
+      const shown=salvoAt(p.next,phaseOf(p.next)),came=plot(p.next,orders(),rig);
+      assert.deepEqual([came.incoming.power,came.incoming.station],[shown.power,shown.station],kind);
+      assert.equal(!!came.windup?.ready,!!p.next.primed);
+      if(p.next.primed) assert.equal(came.incoming.station,p.windup.station);
+      now=p.next;
+    }
+  }
+});
+
+test('A station about to break comes before the rival’s rule in the hint',()=>{
+  const s={...cast().ship,kills:9,chains:4};
+  const face=kind=>opening({...s,quarry:'practice',battle:makeContact(s,{kind,sea:4,type:'guard'},90)});
+  for(const [kind,rule] of [['queen',/thorns cost you 3 hull/],['hydra',/It will heal \d hull/]]) {
+    const {state,rig}=face(kind),now={...state,sea:0,faults:[],fit:{...state.fit,gear:{}},hp:200,maxHull:200};
+    const open=plot(now,orders('iron'),rig);
+    assert.ok(open.damage && (open.thorns || open.regrown));
+    assert.equal(tip(open),'Helm at risk. Add '+open.hurt+' guard to block the hit.');
+    const covered=plot({...now,carry:{guard:99},foe:now.foe-30},orders('iron'),rig);
+    assert.match(tip(covered),rule);
+  }
 });
 
 test('A loss to a charged strike names it and the way to stop it',()=>{

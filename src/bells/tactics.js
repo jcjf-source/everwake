@@ -15,7 +15,8 @@ const counters={
   bowPair:count('Land two bow hits',2,bowHits),
   earlyPair:count('Land two hits by bell II',2,p=>p.shots.filter(e=>e.dealt && e.index<2).length),
   bowBoost:{label:'Land a boosted bow hit',test:p=>p.shots.some(e=>e.dealt && e.before>0 && e.cmd.station==='bow')},
-  coldGuns:{label:'Fire no guns',test:p=>!p.events.some(e=>e.cmd?.station==='guns' && !e.error && !e.cancelled)},
+  // A powder raid leaves the guns empty, so it doesn't count as firing them.
+  coldGuns:{label:'Fire no guns',test:p=>!p.shots.some(e=>e.cmd.station==='guns')},
   restraint:{label:'Play two cards or fewer',test:p=>p.events.filter(e=>e.cmd && !e.error).length<=2},
   pair:count('Land two hits',2,hits),
   triple:count('Land three hits',3,hits),

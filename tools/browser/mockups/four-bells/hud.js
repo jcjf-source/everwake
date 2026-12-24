@@ -271,7 +271,8 @@ export function tip(p) {
   if(p.drag) return 'The deep pulls you under · '+p.drag+' hull lost after IV. Finish the fight.';
   if(p.toll) return 'The bell takes '+p.toll+' hull through guard. Leave one hand free.';
   if(p.growth) return 'Vines restore '+p.growth+' enemy hull after IV. Repair a station first.';
-  if(p.thorns && !p.reason) return 'Her thorns cost you '+p.thorns+' hull. Boost a hit to avoid them.';
+  // A station about to break matters more. Her rule stays on the board either way.
+  if(p.thorns && !(p.damage && p.next.faults.includes(p.damage))) return 'Her thorns cost you '+p.thorns+' hull. Boost a hit to avoid them.';
   if(p.boarding) return p.boarding.cmd.name+' at '+BELLS[p.boarding.index]+' · '+STATIONS[p.boarding.cmd.station]+' crew away until next turn.'+(p.stopped?' Enemy fire stopped.':'');
   if(p.stopped) return p.windup.name+' interrupted. No return fire this turn.';
   if(p.state.cardOrders===true) return orderHint(p);

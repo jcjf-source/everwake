@@ -105,13 +105,16 @@ export function rivalFor(m,rank,boss,name,base,tactics=TACTICS) {
   const power=force+Math.floor(rank*1.7)+4*Number(boss);
   if(orders) {
     const ease=m.ease??Number(rank===0),weight=boss?0:share[ease];
-    // The second guardian meets a starter hull. She was a wall between two gentler ones.
+    // The second guardian meets a starter hull. She was a wall between two
+    // gentler ones, and her thorns are paid for in hull and attack.
     const young=boss && kind==='queen' && rank<2;
     const trait=TRAITS[kind];
-    return {name,kind,attack,style:tacticsByKind[kind],hp:Math.round(hp*(1+.3*weight))-18*Number(young),
-      stages,armour:armour-2*Number(young),
+    // Plate that never opens counts on every hit, so a guardian wears less of it.
+    const thin=2*Number(young)+2*Number(boss && !!trait?.sealed);
+    return {name,kind,attack,style:tacticsByKind[kind],hp:Math.round(hp*(1+.3*weight))-36*Number(young),
+      stages,armour:armour-thin,
       pattern:patterns[kind].map(m=>attacks.get(m)),strike:cardStrike(kind,ease>0),echo:['eel','siren'].includes(kind),
-      power:force+rank*2+4*Number(boss)-2*Number(young)+(weight===1?depth+1:0),
+      power:force+rank*2+4*Number(boss)-4*Number(young)+(weight===1?depth+1:0),
       ...(trait?{trait}:{}),cardOrders:true};
   }
   const bow=5+Math.round(rank*1.6)+force+3*Number(boss);
