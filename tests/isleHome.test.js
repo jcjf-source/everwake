@@ -49,6 +49,19 @@ test('every page of the ordinary dock can be reached at home, under one place',(
   }
 });
 
+test('a page opened from another opens at home whenever it does at the ordinary dock',()=>{
+  const ids=['prizes','stations','cut','prows','progress','ports','signals','legends','salvage','dives','stories','lookout','harbour','record'];
+  for(const s of [home(),home(1),home(3),home(6,{finished:true})]) for(const showAll of [false,true]) for(const id of ids) {
+    const open=isle=>shelf(s,id,{yard:true,home:isle,showAll}).mode;
+    assert.equal(open(true),open(false),id+' with '+s.chains+' chains'+(showAll?', everything shown':''));
+  }
+});
+
+test('a building’s page leads to the list of all the repairs',()=>{
+  assert.match(placeHome(home(1,{bank:900}),'forge'),/data-tab="harbour".*0 of 11/s);
+  assert.doesNotMatch(placeHome(home(),'forge'),/data-tab="harbour"/);
+});
+
 test('whatever a place opens on, a button there leads to each of its pages',()=>{
   for(const bank of [0,900]) for(const chains of [0,1,2,3,4,6]) {
     const s=home(chains,{bank});

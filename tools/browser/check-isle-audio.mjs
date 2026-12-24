@@ -13,6 +13,11 @@ try {
     const {createSfx}=await import('/src/audio/sfx.js');
     const {isleSound}=await import('/src/ui/isleAudio.js');
     const rate=48000;
+    // The loops are made in spells between frames, which an offline clock would not wait for: let every timer run out.
+    const timers=new Set(),later=window.setTimeout,never=window.clearTimeout;
+    window.setTimeout=(act,ms)=>{ const id=later(()=>{timers.delete(id);act();},0);timers.add(id);return id; };
+    window.clearTimeout=id=>{ timers.delete(id);never(id); };
+    const settled=async()=>{ while(timers.size) await new Promise(r=>later(r,4)); };
     // Loudness as broadcasters weigh it (BS.1770), in windows of 0.4 s.
     function weigh(d) {
       const out=new Float32Array(d.length);
@@ -45,10 +50,11 @@ try {
       const isle=isleSound({ambience,sfx:cues?sfx:null});
       for(const [at,act] of plan) {
         const go=()=>act({ambience,sfx,isle,on});
-        if(at) context.suspend(at).then(async()=>{go();await context.resume();});
+        if(at) context.suspend(at).then(async()=>{go();await settled();await context.resume();});
         else go();
       }
       if(field) await ambience.ready;
+      await settled();
       return context.startRendering();
     }
     const beds={},long=[8,40];
@@ -85,16 +91,13 @@ try {
     await cue('upgrade alone',up);
     for(const id of ['boat','fire']) await cue('arrive '+id,({isle})=>isle.place(id));
     for(const id of ['yard','forge','chart','beacon','refuge','lamp']) await cue(id,up,({isle})=>isle.mended(id));
-    const context=new OfflineAudioContext(2,rate,rate),a=createAmbience({context});
-    a.set({weather:'coast'});
-    const start=performance.now();isleSound({ambience:a}).show(visit(2));
-    return {beds,seams,after,busy,off,cues,built:performance.now()-start};
+    return {beds,seams,after,busy,off,cues};
   })().catch(e=>String(e.stack))`);
   assert.ok(data?.beds,String(data));
   const row=(name,m)=>console.log(name.padEnd(24),...['lufs','most','peak'].map(k=>m[k].toFixed(1).padStart(7)),m.jump!==undefined?m.jump.toFixed(1).padStart(8):'',m.ms?m.ms+' ms':'');
   console.log(''.padEnd(24),'   LUFS loudest   peak     step');
   for(const table of [data.beds,data.seams,data.cues,{'moved about quickly':data.busy,'sound off':data.off}]) for(const [name,m] of Object.entries(table)) row(name,m);
-  console.log('left of it 1, 3, 6 and 10 s after closing:',data.after.map(x=>x.toFixed(0)).join(', '),'dB; built in',data.built.toFixed(0),'ms');
+  console.log('left of it 1, 3, 6 and 10 s after closing:',data.after.map(x=>x.toFixed(0)).join(', '),'dB');
   const {beds,seams,cues}=data,cairn=beds['Cairn, Wake band 0'];
   for(const [name,m] of Object.entries(beds)) {
     if(!name.startsWith('Cairn') && !name.startsWith('Coast')) assert.ok(m.lufs<cairn.lufs && m.most<cairn.most && m.peak<-20,name+' is louder than the Cairn');

@@ -35,8 +35,9 @@ test('the place the camera is at is the nearest, and the others draw back',()=>{
 });
 
 test('every loop is quiet at both ends, in range and without a step',()=>{
-  const loops=Object.fromEntries(Object.keys(VOICES).map(id=>[id,isleLoop(id)]).filter(([,d])=>d));
-  assert.deepEqual(loops.water,isleLoop('water'),'the same each time');
+  const made=id=>{ let data;for(const _ of isleLoop(id,n=>data=new Float32Array(n)) ?? []);return data; };
+  const loops=Object.fromEntries(Object.keys(VOICES).map(id=>[id,made(id)]).filter(([,d])=>d));
+  assert.deepEqual(loops.water,made('water'),'the same each time');
   assert.equal(Object.keys(loops).length,8);
   const lengths=Object.values(loops).map(d=>d.length);
   assert.equal(new Set(lengths).size,lengths.length);
@@ -61,14 +62,22 @@ function fakeContext() {
   })};
 }
 
-test('one bed however often it is shown, and every source let go when it closes',()=>{
+test('one bed however often it is shown, and every source let go when it closes',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const wait=()=>{ for(let i=0;i<400;i++) t.mock.timers.tick(16); };
   let on=true;
   const f=fakeContext(),ambience=createAmbience({context:f.context,isOn:()=>on}),isle=isleSound({ambience});
   ambience.set({weather:'coast'});
   const sea=f.running();
   isle.show(visit(0));
   assert.ok(f.running()>sea);
+  // Put away while its loops are still being made: none of them starts afterwards.
+  isle.close();
+  wait();
+  assert.equal(f.running(),sea);
+  isle.show(visit(0));
   isle.show(visit(2,{lamp:true}));
+  wait();
   const home=f.running();
   for(const id of ['forge','yard',null,'nowhere']) isle.place(id);
   isle.show(visit(2,{lamp:true}));
