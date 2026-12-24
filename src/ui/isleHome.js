@@ -79,7 +79,7 @@ function dressed({look,worn}) {
 let lastTrip;
 /** The picture itself. `go(page)` opens a page for a tap on the island,
  * `turn()` draws the dialog again once the picture comes or goes. */
-export function isleHome(dialog,{ship:s,quality,wanderer,ambience,sfx,go,turn}) {
+export function isleHome(dialog,{ship:s,quality,wanderer,ambience,sfx,showAll,go,turn}) {
   const scene=dialog.querySelector('.sea-scene');
   scene.insertAdjacentHTML('beforeend',`<div class="isle-view"><div class="isle-horizon"></div>
     <canvas class="isle-model" aria-hidden="true"></canvas><div class="isle-tip" hidden></div>
@@ -95,7 +95,7 @@ export function isleHome(dialog,{ship:s,quality,wanderer,ambience,sfx,go,turn}) 
     activate(at) {
       if(!at) { look=null;go('deck');return; }
       look=at.station;
-      const tab=homeTab(s,at.station);
+      const tab=homeTab(s,at.station,showAll);
       go(tab?placePage(s,tab):'isle-'+at.station);
     },
     label:({station})=>PLACES[station],

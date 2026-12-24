@@ -105,7 +105,7 @@ export function fleetPanel(dialog,options,show) {
   const atHome=()=>options.isle && s.bells && s.shore==='harbour' && !s.battle && !s.dive && !s.below && atYard(game);
   function home() {
     if(!atHome()) return false;
-    isle??=isleHome(dialog,{ship:s,quality:()=>options.quality,wanderer:options.isle,ambience:options.ambience,sfx:options.sfx,turn:show,
+    isle??=isleHome(dialog,{ship:s,quality:()=>options.quality,wanderer:options.isle,ambience:options.ambience,sfx:options.sfx,showAll:options.showAll,turn:show,
       go(page) {
         mode=page;ask='';answer=null;pick=null;tale=undefined;
         if(page==='ships') { hull=s.hullId;turn=0; }

@@ -26,6 +26,9 @@ const shots=process.argv[2],only=process.env.VIEWPORT;
 const s=await startSession();
 const {server,url}=await startReachPreview();
 const wait=async(expr,why=expr)=>assert.ok(await s.until(()=>s.ev(expr),40000),why);
+const taught=new URL(url);
+taught.searchParams.delete('all');
+taught.searchParams.set('teach','1');
 const load=async (game,address=url)=>{
   if(game) await s.ev("sessionStorage.setItem('everwake.save',"+JSON.stringify(JSON.stringify(serializeGame(game)))+")");
   await s.send('Page.navigate',{url:'about:blank'});
@@ -83,14 +86,21 @@ try {
     await s.send('Page.navigate',{url});
     await wait("!!document.querySelector('.hud-button--sail')");
 
-    // A new captain: a ship to choose and a course, with the island behind them.
-    await load(captain(0,{kills:0,miles:0}));
+    // A new captain, taught as a player is: a ship to choose and a course, with the island behind them. A ruin can be looked at.
+    await load(captain(0,{kills:0,miles:0}),taught.href);
     await island();
     assert.equal(await page(),'deck');
+    assert.deepEqual(await s.ev("[...document.querySelectorAll('.isle-place')].map(b=>b.dataset.place)"),['boat','chart','fire']);
     await fits();
     const lit=await at('#voyage .fleet-pages .coast-course');
     assert.ok(lit?.top,'the lit order is in sight on the first visit');
     await shot(name+'-new');
+    const ruin=await find('Workshop');
+    await s.tap(...ruin,true);
+    await s.wait(500);
+    assert.equal(await page(),'isle-forge');
+    await fits();
+    await shot(name+'-ruin');
 
     // Three chains, a purse, and one building half mended.
     await load(captain(3,{bank:900,pearls:80,harbour:{refuge:1,beacon:1,forge:1}}));

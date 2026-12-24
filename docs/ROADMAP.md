@@ -266,7 +266,7 @@ The combat overhaul, `docs/COMBAT_OVERHAUL.md`: four steps, each shipped alone.
 ## The lands and the centre
 [The Six Lands and the Centre](THE_CENTRE.md) is the original draft for six lands around a central one. Only the Stair-warden from that draft is built. The remaining guardians in that plan wait for combat playtesting. The Drowned Reach explores an alternative second land beyond the pass.
 
-**[The Drowned Reach roadmap](expansion1/ROADMAP.md)** tracks the seven priorities, completed features by build and remaining playtests. A [Lantern Isle that works like the Cairn](expansion1/ROADMAP.md#6-harbour-restoration) is next, beside the [first-hour playtest](expansion1/ROADMAP.md#first-hour-playtest). The public game stays locked at the overlook.
+**[The Drowned Reach roadmap](expansion1/ROADMAP.md)** tracks the seven priorities, completed features by build and remaining playtests. The [first-hour playtest](expansion1/ROADMAP.md#first-hour-playtest) is next. The public game stays locked at the overlook.
 
 The milestones below record when features first became playable. See the [campaign guide](expansion1/PLAYTEST.md) for the current rules and the [original design](expansion1/DROWNED_REACH.md) for earlier proposals.
 
@@ -301,7 +301,7 @@ The milestones below record when features first became playable. See the [campai
 - [x] [Restore Lantern Isle](expansion1/PLAYTEST.md#restoring-lantern-isle) from a Harbour page at the dock (2026-12-24). Five buildings and a great lamp, each with a use on the next voyage.
 - [x] [Sort the ship's pages into five tabs](expansion1/PLAYTEST.md#finding-your-way-round-the-ship), with one list of everything still to sail for (2026-12-24).
 - [x] Ease the places where voyages got stuck: patrols in the fifth sea and pairs of last guards (2026-12-24).
-- [ ] **Next:** make Lantern Isle a 3D place to turn and tap, like the Cairn, from the layouts in the [harbour studies](../tools/harbour/README.md).
+- [x] Make Lantern Isle a [3D place to turn and tap](expansion1/PLAYTEST.md#lantern-isle-in-3d), like the Cairn (2026-12-24).
 - [x] The goal told on a new world (2026-12-06): "You must defeat the Stair-warden", as a title over the map and in the readout, once per world
 - [x] The keepers of the stair's seals (2026-12-12): three minibosses, each in a fallen keep known from the first day, each with a very large pool of health and one kind of harm that goes through it quickly (plain blows, Bleed, spells and Burn). Two of the three must fall before the Stair-warden can be fought; the third leaves it a fifth short of its health. Numbers from the battle lab only (`npm run sim:battles -- --keepers`)
 - [ ] Play the keepers by hand on a phone: is each weakness read from its chip and its first turns? Is the wrong deck slow, and not shut out?
