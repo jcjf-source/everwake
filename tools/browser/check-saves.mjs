@@ -61,8 +61,23 @@ try {
   await s.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
 
   // ---- storage is full: on the map, in the ship's orders and the Log
-  const harbour=saved('harbour');
+  // A voyage from before its chains were paid for: told once, and paid once.
+  const unpaid=saved('harbour'),insight=text=>JSON.parse(text).progress.insight;
+  await load(unpaid);
+  await wait(open('#confirm-dialog'),'what the chains were worth');
+  assert.match(await s.ev("document.getElementById('confirm-dialog').innerText"),/\+240 insight for 6 broken chains\./);
+  assert.equal(await pressable('#confirm-dialog'),'');
+  await shot('paid');
+  await click('#confirm-ok');
+  await wait("!document.querySelector('dialog[open]')");
+  // (Its first cast-off now would meet the Leviathan: check-surfacing.mjs.)
+  const harbour=change(unpaid,d=>{
+    d.progress.reach={chains:6,leviathan:false};
+    d.progress.insight+=240;
+    d.zones.drownedReach.ship.surfaced='dived';
+  });
   await load(harbour);
+  assert.equal(insight(await stored()),insight(unpaid)+240);
   assert.ok(await s.ev("!document.querySelector('dialog[open]')"),'a voyage that fits is loaded without a word');
   await s.ev(breakStorage);
   await click('.hud-button--cast');
@@ -85,7 +100,9 @@ try {
   await wait("/^Not saved: browser storage is full/.test(document.querySelector('#voyage .save-line')?.textContent)",'the Log says so too');
 
   // ---- in a sea fight and in one ashore
+  // (Its foe has changed since, so the fight starts over, and says so first.)
   await load(saved('early'));
+  if(await s.until(()=>s.ev(open('#confirm-dialog')),4000)) await click('#confirm-ok');
   await wait("!!document.querySelector('#crew-orders') && !document.querySelector('#orders-shell > button')",'the sea fight');
   assert.ok(await s.ev("!document.querySelector('.save-alert')"));
   await s.ev(breakStorage);
