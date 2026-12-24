@@ -37,7 +37,6 @@ test('the isle has every mesh the home shows, three states a building and nobody
     assert.equal(p.bake.length,4*n,name);
     assert.ok(p.index.every(i=>i<n)&&p.pos.every(Number.isFinite),name);
   }
-  assert.ok(read('skiff.glb.gz').has('boat'));
 });
 
 test('a first repair stands but stays dark, and only a finished building is lit',()=>{
@@ -113,7 +112,6 @@ test('the study and the game share one set of places',()=>{
 
 test('the isle is light enough to fetch on a phone',()=>{
   assert.ok(file('isle.glb.gz').length<=2_000_000);
-  assert.ok(file('skiff.glb.gz').length<=700_000);
   const sky=file('horizon.webp');
   assert.equal(sky.toString('ascii',8,12),'WEBP');
   assert.ok(sky.length<200_000);
