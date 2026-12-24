@@ -575,5 +575,9 @@ export function bundleIcon(items) {
   return at(-14, -10, 0, 0.82, itemIcon(ids[0])) + at(32, 28, 0, 0.7, itemIcon(ids[1]));
 }
 
+/** Silver, for a pick that pays it: three coins in a pile. */
+export const coinIcon = [[36, 66], [62, 72], [50, 40]].map(([x, y]) =>
+  `<ellipse cx="${x}" cy="${y + 5}" rx="22" ry="15" fill="#5d6b78"/><ellipse cx="${x}" cy="${y}" rx="22" ry="15" fill="#c9d3da"/><ellipse cx="${x}" cy="${y}" rx="15" ry="9.5" fill="#98a7b3"/>`).join('');
+
 /** An icon's markup as a whole SVG element (viewBox 0 0 100 100), for innerHTML. */
 export const iconSvg = (inner, cls = 'icon-art') => `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true">${inner}</svg>`;

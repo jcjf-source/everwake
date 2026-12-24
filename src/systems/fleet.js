@@ -15,7 +15,7 @@ import { LEGENDS, legendFoe } from '../data/legends.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { DIRECTIONS, hexEquals, hexDistance } from '../world/hex.js';
 import { waterAt } from '../world/seaRegions.js';
-import { availableMarks, cleared, near, mooring, port, seaPath, nextLeg, unlocked, shoreLineup } from '../world/seaChart.js';
+import { availableMarks, cleared, near, mooring, port, seaPath, nextLeg, unlocked, shoreLineup, shoreGuard, seaFoes } from '../world/seaChart.js';
 import { commission, yardOrders, refit, berthOrder as choice } from './shipyard.js';
 import { engageFleet, FOES, issue, orders, maxHull } from './naval.js';
 import { callSign, engagement, readiness } from './seaReadiness.js';
@@ -29,6 +29,7 @@ import { OFFICERS, officerAt, recruited } from '../data/company.js';
 import { islandLine } from '../data/wanderers.js';
 import { diveOrders, diveAction } from './diving.js';
 import { STORIES, oathAt } from '../data/islandStories.js';
+import { deedTask, doDeed } from './deeds.js';
 import { benchShut, build, harbourCarry, harbourOrders, pilotCalls } from './harbour.js';
 import { works, winsOn } from '../data/harbourLevels.js';
 import { BANNERS, sworn } from '../data/banners.js';
@@ -110,10 +111,11 @@ export function siteOrders(game) {
   return (game.world.chart.sites[s.shore] ?? []).map(site=>{
     const done=s.sites.includes(site.id);
     const needs=site.index===3 && sentriesToGo(s)>0;
-    const enemies=site.foes.map(id=>ENEMY_TYPES[id].name).join(' + ');
+    const foes=shoreGuard(s,site);
+    const enemies=foes.map(id=>ENEMY_TYPES[id].name).join(' + ');
     const nearby=near(site.at,game.player.position);
-    return { ...site, done, needs, nearby, enemies,
-      hint:done ? 'Cleared' : needs ? (sentriesToGo(s)===2?'Beat both sentries first':'Beat a sentry first') : site.index ? enemies : '+1 repair kit · Heals up to 20' };
+    return { ...site, foes, done, needs, nearby, enemies,
+      hint:done ? (site.index===1 && s.deeds?.includes(s.shore)?'Deed done':'Cleared') : needs ? (sentriesToGo(s)===2?'Beat both sentries first':'Beat a sentry first') : site.index ? enemies : '+1 repair kit · Heals up to 20' };
   });
 }
 
@@ -149,6 +151,8 @@ export function fleetOrders(game) {
         list.push(choice('swear',STORIES[s.shore].oath,oathAt(s.shore).text));
       }
     }
+    const deed=deedTask(game);
+    if(deed?.nearby) list.push(choice('deed',deed.title,deed.terms,deed.blocked));
     list.push(...journeyOrders(game));
     // With the cottages mended, officers can change over on any beach.
     if (atDock && !secure(s) && works(s,'refuge')) list.push(...companyOrders(game).filter(o=>/^(mate|ashore)\./.test(o.id)));
@@ -367,6 +371,11 @@ function refuelAfterBoss(game) {
 
 const bearingTo=to=>({q:to.q,r:to.r,...(to.skirt?{skirt:true}:{}),...(to.track?{track:to.track}:{})});
 
+function hunted(w,s,sea,roll) {
+  const foes=seaFoes(w,sea,s.chains>sea);
+  return foes[roll%foes.length];
+}
+
 // Returns the hull each mile cost, for the map to show where it happened.
 function sail(game,to,step=null) {
   const {world:w,ship:s}=game,hurt=[];
@@ -402,7 +411,7 @@ function sail(game,to,step=null) {
       const roll=hashInts(w.seedNumber,Math.floor(s.miles/14),s.trip);
       s.crossing=0;
       const sea=waterAt(w,s,at);
-      engageAt(game,{id:'pursuit',type:'hunt',at,sea,kind:SEAS[sea].foes[roll%3]});
+      engageAt(game,{id:'pursuit',type:'hunt',at,sea,kind:hunted(w,s,sea,roll)});
       break;
     }
     if (p && !unlocked(s,p.id)) {
@@ -452,6 +461,9 @@ function finishSite(game,t) {
     heal(game.player,6+(fitted(s,'doctor') ? 8 : 0)+(s.launch>=4?5:0));
   }
 }
+
+/** Silver a sentry pays when the deck wants no more cards (systems/sites.js). Nothing for a last guard. */
+export const sentryPay=s=>s.raid.endsWith('.3')?0:5+regionOf(s.shore)*2;
 
 export function settleShore(game,outcome) {
   const s=game.ship;
@@ -564,6 +576,8 @@ export function fleetApply(game,a) {
     s.damage.fill(false);
     s.hull=Math.min(maxHull(s),s.hull+10);
     s.note='A field repair clears all faults and patches up to 10 hull.';
+  } else if (id==='deed') {
+    doDeed(game);
   } else if (id==='boss') {
     engageAt(game,{id:'guardian',type:'boss',at:s.at,sea:s.chains,kind:SEAS[s.chains].guardian});
   } else if (id==='season') {
@@ -591,6 +605,7 @@ export function fleetApply(game,a) {
     delete s.playtime;
     delete s.signals;
     delete s.isles;
+    delete s.deeds;
     delete s.surfaced;
     s.hull=maxHull(s);
     s.note='Tide '+(s.season+1)+'. The fleet returns to a stronger sea.';

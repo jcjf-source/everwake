@@ -113,12 +113,15 @@ export function pickContextOf(game) {
 
 /** Is `c` a well-formed choice? (shape only; saves check it further) */
 export function choiceKind(c) {
+  // (Only a sentry of the Reach offers these: systems/sites.js sentryPick.)
+  if (c && typeof c === 'object' && !Array.isArray(c) && Object.keys(c).sort().join() === 'for,swap') return 'swap';
   if (!c || typeof c !== 'object' || Array.isArray(c) || Object.keys(c).length !== 1) return null;
   if ('items' in c) return 'items';
   if ('card' in c) return 'card';
   if ('relic' in c) return 'relic';
   if ('room' in c) return 'room';
   if ('proofInsight' in c) return 'proofInsight';
+  if ('silver' in c) return 'silver';
   return deckChoiceKind(c);
 }
 
@@ -149,6 +152,15 @@ export function takeChoice(game, c, where = {}) {
       const applied = takeDeckChoice(game, c);
       return { applied, events: applied.learned ? [{ type: 'techniqueLearned', technique: applied.card, ...where }] : [], found: {} };
     }
+    // A technique for a card: the deck stays the size it was.
+    case 'swap': {
+      const { learned } = takeDeckChoice(game, { technique: c.swap });
+      takeDeckChoice(game, { cut: c.for });
+      return { applied: { kind: 'swap', card: c.swap, out: c.for }, events: learned ? [{ type: 'techniqueLearned', technique: c.swap, ...where }] : [], found: {} };
+    }
+    case 'silver':
+      game.ship.bank += c.silver;
+      return { applied: { kind: 'silver', silver: c.silver }, events: [], found: {} };
     // Counted by recordTurn alongside other field insight. The save names
     // the card only: the amount is fixed by the game's tuning.
     case 'proofInsight':

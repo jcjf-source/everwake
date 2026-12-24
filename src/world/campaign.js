@@ -1,7 +1,7 @@
 /** Only installed by the local launcher. Keep the public game's import
  * graph and the seven-island generator used for old saves independent. */
 import { chartWorld } from './seaChart.js';
-import { fleetCheck, fleetApply, settleShore, atYard } from '../systems/fleet.js';
+import { fleetCheck, fleetApply, settleShore, sentryPay, atYard } from '../systems/fleet.js';
 import { portName } from '../data/archipelago.js';
 import { fleetFits } from '../systems/fleetSave.js';
 import { settleFleet } from '../systems/fleetSettle.js';
@@ -16,7 +16,7 @@ export const shipName = ship => HULLS[ship.hullId]?.name;
 export const mastSight=s=>s?.shore===null ? (s.storm?8:12)+s.ranks.silks : null;
 
 export function createReachWorld(seed,radius,bells=false,terrainVersion) {
-  return Object.freeze({ ...chartWorld(seed,radius,terrainVersion), shipping:{bells,fleetCheck,fleetApply,settleShore,fleetFits,settleFleet,landingRules,mastSight,safeDock} });
+  return Object.freeze({ ...chartWorld(seed,radius,terrainVersion), shipping:{bells,fleetCheck,fleetApply,settleShore,sentryPay,fleetFits,settleFleet,landingRules,mastSight,safeDock} });
 }
 
 /** A dock the crew holds: where the deck and the relics may be changed in the Reach. */

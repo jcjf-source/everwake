@@ -8,10 +8,11 @@ import { port, landPath, mooring } from '../src/world/seaChart.js';
 import { QUESTS, earned, progressAt, cacheSilver } from '../src/data/islandQuests.js';
 import { VAULTS } from '../src/data/islandVaults.js';
 import { islandTask, nextIsland } from '../src/systems/islandJourneys.js';
+import { sentriesToGo } from '../src/systems/firstChain.js';
 import { fleetOrders, siteOrders } from '../src/systems/fleet.js';
 import { walkVault, vaultMoves } from '../src/systems/vaultWalk.js';
 import { landingRules, OFFICERS } from '../src/data/company.js';
-import { regionOf } from '../src/data/archipelago.js';
+import { REGIONS, regionOf } from '../src/data/archipelago.js';
 import { islandLine, nellAboard, lanternNotes } from '../src/data/wanderers.js';
 import { capacity } from '../src/data/shipyard.js';
 import { maxHull, engageFleet } from '../src/systems/naval.js';
@@ -78,7 +79,9 @@ function job(g,q,choice) {
     assert.equal(g.player.health,hp-(t.test==='health'?6:0));
   }
   assert.ok(!can(g,'quest.step'));
-  assert.ok(g.ship.sites.includes(q.ruin+'.'+q[choice].pass));
+  assert.ok(sentriesToGo(g.ship,q.ruin)===0);
+  const beaten=q[choice].route.some(r=>r.test==='guard') || g.ship.sites.includes(q.ruin+'.3');
+  if(!beaten) assert.ok(g.ship.sites.includes(q.ruin+'.'+q[choice].pass));
 }
 
 test('each floor has a short route and a harder walk through two distinct caches',()=>{
@@ -221,7 +224,7 @@ test('oath and previously cleared stops do not ask for a redundant sacrifice',()
   cleared.ship.sites.push('tide.1');
   walk(cleared,w.chart.inland.tide.at);
   assert.doesNotMatch(islandJob(cleared),/Spend 1 repair kit|Bypass Eel pens/);
-  assert.match(islandJob(cleared),/Bypass Weigh house/);
+  assert.doesNotMatch(islandJob(cleared),/Bypass/,'one sentry down is enough: the other is left for its loot');
 });
 
 test('all twelve promises work in either order, survive a reload and affect the chosen side alone',()=>{
@@ -330,4 +333,20 @@ test('malformed journeys, extra gifts, non-neighbours and an impossible descent 
   for(const r of [{choice:'profit'},{choice:'sea',step:42},{step:-2},{haul:8},{gift:1}]) {
     reject(s=>Object.assign(s.isles.tide,r));
   }
+});
+
+test('a sea won with three docks and one sentry each is a save that loads; Lowtide still needs four',()=>{
+  const held=(sea,docks)=>{
+    const g=shipyard(3),row=REGIONS[sea];
+    const gone=row.slice(docks,-1),single=row.slice(0,docks).map(id=>id+'.1');
+    g.ship.sites=g.ship.sites.filter(id=>!gone.includes(id.split('.')[0]) && !single.includes(id));
+    return serializeGame(g);
+  };
+  assert.equal(resume(held(1,3)).ship.sites.includes(REGIONS[1][0]+'.1'),false);
+  assert.throws(()=>resume(held(1,2)));
+  assert.ok(resume(held(0,4)));
+  assert.throws(()=>resume(held(0,3)));
+  const fortress=shipyard(3);
+  fortress.ship.sites=fortress.ship.sites.filter(id=>id!==REGIONS[1].at(-1)+'.1');
+  assert.throws(()=>resume(serializeGame(fortress)),'a fortress needs both sentries');
 });

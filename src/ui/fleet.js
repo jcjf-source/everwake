@@ -31,7 +31,7 @@ import { stationsPage } from './stations.js';
 import { firstLight, signalPage } from './signals.js';
 import { charted, hails } from '../systems/seaSignals.js';
 import { nextPort } from './firstChain.js';
-import { coastRoutes, firstVoyage, prizeHeld } from '../systems/firstChain.js';
+import { coastRoutes, firstVoyage, prizeHeld, sentriesToGo } from '../systems/firstChain.js';
 import { daybreak } from './daybreak.js';
 import { buttons, tab } from './fleetParts.js';
 import { tabShown } from './fleetTabs.js';
@@ -202,8 +202,8 @@ export function fleetPanel(dialog,options,show) {
     if (mode==='signals' && firstVoyage(s) && hails(w,s).length) get('[role=status]').textContent=firstLight(hails(w,s)[0]);
     if (mode==='island' && STORIES[s.shore] && s.note.startsWith(islandLine(s))) {
       get('[role=status]').textContent=w.chart.inland[s.shore]?
-        'Follow the trail or fight the sentries. Beat the last guard to open the dock.':
-        'Beat the sentries, then the last guard, to open the dock. Your ship’s mark leads back.';
+        'Follow the trail or fight a sentry. Beat the last guard to open the dock.':
+        'Beat '+(sentriesToGo(s)===2?'both sentries':'a sentry')+', then the last guard, to open the dock. Your ship’s mark leads back.';
     }
     if (s.dive) {
       get('header [data-close]').textContent='Pause';

@@ -42,7 +42,8 @@ export function contactsBook(s,target) {
   const entries=[];
   for (const [i,sea] of SEAS.entries()) {
     if (i>s.chains) break;
-    for (const kind of sea.foes) entries.push({kind,type:'hunt',sea:i});
+    // (A guardian that hasn't fallen has a page of its own, below.)
+    for (const kind of sea.foes) if (kind!==sea.guardian || i<s.chains) entries.push({kind,type:'hunt',sea:i});
     if (revealed(s,i)) entries.push({kind:LEGENDS[i].kind,type:'legend',sea:i});
     entries.push(guardian(i));
   }

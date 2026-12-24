@@ -518,6 +518,7 @@ export function endBattle(game, turnEvents = []) {
   // Each beast the Wake brought (transient, never the Hound) slain settles it: the fight counted first, so
   // a fight that slays them lowers the Wake on the whole (never below its floor, systems/wake.js settleWake).
   const net = WAKE.battleWon + more - WAKE.slainSettle * slain;
+  const silver = game.ship?.raid ? game.world.shipping.sentryPay?.(game.ship) ?? 0 : 0;
   if (game.ship?.raid) events.push(...game.world.shipping.settleShore(game,outcome));
   else if (outcome === 'won' && net < 0) events.push(...settleWake(game, -net, 'slain'));
   else if (outcome === 'won') events.push(...raiseWake(game, net, 'battle'));
@@ -530,7 +531,7 @@ export function endBattle(game, turnEvents = []) {
   // (Not after a hold: the stone carries you home, and the run deck ends with the expedition.)
   if (game.scene) events.push(...continueScene(game, outcome, { reward }));
   // (What it pays depends on the fight: a lone plain beast, supplies; anything more, a technique. systems/sites.js)
-  else if (outcome === 'won' && !hold && game.expedition?.status === 'active') events.push(...offerSpoils(game, { reward, guardId, lone: !hound && b.enemies().length === 1 }));
+  else if (outcome === 'won' && !hold && game.expedition?.status === 'active') events.push(...offerSpoils(game, { reward, guardId, lone: !hound && b.enemies().length === 1, silver }));
   // W09: a hold lived through opens the waystone; otherwise those still waiting never come.
   if (hold) {
     dismissReserve(game, waiting);

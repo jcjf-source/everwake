@@ -556,6 +556,17 @@ export const honeable = (game) => Object.keys(deckCards(game)).filter((id) => ca
  */
 export const tradeable = (game) => (deckSize(game) > MIN_DECK ? GEAR_CARD_IDS.filter((id) => deckCards(game)[id] > 0) : []);
 
+/** A land deck this big gains nothing from one more card: a sentry of the Reach then offers a swap, a hone or silver (systems/sites.js sentryPick). */
+export const FULL_DECK = 18;
+
+/** The card a swap takes out: the gear card there are most of, or with none left the plainest technique but `id`. Null with nothing to spare. */
+export function spareCard(game, id) {
+  const cards = deckCards(game);
+  const most = (ids) => ids.sort((a, b) => cards[b] - cards[a])[0];
+  const plain = (x) => RARITIES.indexOf(BATTLE_CARDS[x].rarity);
+  return most(tradeable(game)) ?? Object.keys(cards).filter((x) => x !== id && isTechnique(x)).sort((a, b) => plain(a) - plain(b) || cards[b] - cards[a])[0] ?? null;
+}
+
 /** The card ids in the deck that could be cut now (none once the deck is down to MIN_DECK). */
 export const cuttable = (game) => (deckSize(game) > MIN_DECK ? Object.keys(deckCards(game)) : []);
 

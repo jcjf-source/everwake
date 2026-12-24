@@ -1,6 +1,6 @@
-import { REGIONS, docksNeeded, inText, portName } from '../data/archipelago.js';
+import { REGIONS, docksNeeded, inText, portName, sentriesNeeded } from '../data/archipelago.js';
 import { STORIES } from '../data/islandStories.js';
-import { cleared, mooring } from '../world/seaChart.js';
+import { cleared, firstLanding, mooring } from '../world/seaChart.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 
 const coast=REGIONS[0],crown=coast.at(-1);
@@ -10,13 +10,13 @@ export const onCoast=s=>!!s.bells && !s.chains;
 export const firstVoyage=s=>onCoast(s) && !s.season && !s.kills && !Object.keys(s.signals??{}).length;
 export const coastPorts=s=>outposts.filter(id=>cleared(s,id));
 /** Has a captain ever held a dock away from home? What only a dock can use waits for the first. */
-export const hasDock=s=>s.season>0 || s.chains>0 || s.sites.some(id=>id.endsWith('.3'));
+export const hasDock=s=>!firstLanding(s);
 /** A fitting won at sea goes on at a dock, so it is offered at the first one, or back at the quay. */
 export const prizeHeld=s=>!!s.bells && !hasDock(s) && s.shore!=='harbour';
 const openCoast=s=>coastPorts(s).length>=docksNeeded(0);
 const guards=(s,id)=>[1,2].filter(n=>!s.sites.includes(id+'.'+n));
 /** Sentries still to beat before an island's last guard will fight. The one place that rule is kept. */
-export const sentriesToGo=(s,id=s.shore)=>guards(s,id).length;
+export const sentriesToGo=(s,id=s.shore)=>Math.max(0,guards(s,id).length-2+(s.sworn?.includes(id)?2:sentriesNeeded(id)));
 
 // Use the actual ship, moorings and unfinished sites. No tutorial cursor
 // to go stale when a captain changes course, is towed home or imports a save.

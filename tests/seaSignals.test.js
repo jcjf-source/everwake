@@ -161,7 +161,7 @@ test('a guide bypasses one chosen sentry on one local beach, costing its loot an
     g=reload(g);
     assert.equal(g.ship.signals[boat.id].site,name+'.'+n);
     assert.ok(siteOrders(g)[n].done);
-    assert.ok(siteOrders(g)[3].needs);
+    assert.equal(siteOrders(g)[3].needs,false,'one sentry is enough on an ordinary island');
     assert.ok(!fleetOrders(g).some(o=>o.id.startsWith('guide.')));
     act(g,'guide.'+name+'.'+(3-n),{},false);
     g.player.position={...siteOrders(g)[0].at};

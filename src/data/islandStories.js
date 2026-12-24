@@ -1,8 +1,11 @@
 import { CLOSINGS } from './islandClosings.js';
 import { KEEPER_NOTES } from './keeperNotes.js';
+import { DEEDS } from './islandDeeds.js';
 
 /** Each landing tells its own short story. The first stop can be taken
- * as a supply cache or, before any sentry falls, a voluntary oath.
+ * as a supply cache or, before any sentry falls, a voluntary oath. The
+ * task named fourth is the oath’s name on an island with a ruin, a dungeon,
+ * an officer or a captain, and the deed’s on the others (islandDeeds.js).
  * `close` takes the place of the opening line once the island is secure:
  * on the first coast the keepers’ notes do that. */
 const tales = [
@@ -54,15 +57,15 @@ const tales = [
   ['cross','Duelling green','Two memorial swords have grown together at the hilts. Both bear the same date, a week from now.','Draw both blades',1,'First blood','Second’s mound','Sword cross'],
   ['fleet','Admiral’s desk','The Admiral has left the last page of the muster book open. A drop of ink is falling, very slowly, from the pen.','Strike your names from the book',0,'Ossuary','Flag bastion','Admiralty'],
 ];
-export const STORIES=Object.fromEntries(tales.map(([id,place,line,oath,challenge,a,b,c])=>
-  [id,{id,line,close:CLOSINGS[id]??KEEPER_NOTES[id][1],oath,challenge,names:[place,a,b,c]}]));
-
 export const CONDITIONS=[
-  {text:'Enemies hit 2 harder',rules:{enemyDamage:2}},
-  {text:'Begin with 5 Bleed',rules:{startBleed:5}},
-  {text:'Lose 2 Block per guard or card',rules:{blockLess:2}},
-  {text:'One less opening energy',rules:{slowStart:1}},
-  {text:'Draw one fewer card',rules:{drawLess:1}},
-  {text:'Enemies hit 1 harder. Begin with 1 Bleed',rules:{enemyDamage:1,startBleed:1}},
+  {name:'Take harder blows',text:'Enemies hit 2 harder',rules:{enemyDamage:2}},
+  {name:'Fight bleeding',text:'Begin with 5 Bleed',rules:{startBleed:5}},
+  {name:'Fight with a weak guard',text:'Lose 2 Block per guard or card',rules:{blockLess:2}},
+  {name:'Fight from a slow start',text:'One less opening energy',rules:{slowStart:1}},
+  {name:'Fight with a short hand',text:'Draw one fewer card',rules:{drawLess:1}},
+  {name:'Fight hurt',text:'Enemies hit 1 harder. Begin with 1 Bleed',rules:{enemyDamage:1,startBleed:1}},
 ];
+export const STORIES=Object.fromEntries(tales.map(([id,place,line,task,challenge,a,b,c])=>
+  [id,{id,line,close:CLOSINGS[id]??KEEPER_NOTES[id][1],oath:DEEDS[id]?CONDITIONS[challenge].name:task,
+    deed:DEEDS[id]?task:null,challenge,names:[place,a,b,c]}]));
 export const oathAt=id=>CONDITIONS[STORIES[id].challenge];
