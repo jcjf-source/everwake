@@ -74,10 +74,12 @@ await writeFile(join(OUT, 'css/everwake.css'), css.join(''));
 console.log(`css/everwake.css: ${sheets.length} stylesheets, ${(css.join('').length / 1024).toFixed(0)} KB`);
 const shipped = { css: css.join(''), js: await readFile(join(OUT, 'src/main.js'), 'utf8') };
 await writeFile(join(OUT, 'index.html'), siteHtml(html, shipped));
+// All that can ask for a file: the page, its styles, its code and the worker's.
+const asks = html + shipped.css + (await Promise.all(ENTRIES.map((e) => readFile(join(OUT, e), 'utf8')))).join('');
 
 // Everything else as it is: the art (not the Reach's), and the sounds that lie in src/.
 await cp(join(REPO, 'favicon.svg'), join(OUT, 'favicon.svg'));
-await cp(join(REPO, 'assets'), join(OUT, 'assets'), { recursive: true, filter: (f) => isPublicAsset(relative(REPO, f).split(sep).join('/'), shipped.css + shipped.js) });
+await cp(join(REPO, 'assets'), join(OUT, 'assets'), { recursive: true, filter: (f) => isPublicAsset(relative(REPO, f).split(sep).join('/'), asks) });
 for (const e of await readdir(join(REPO, 'src'), { recursive: true, withFileTypes: true })) {
   if (!e.isFile() || extname(e.name) === '.js') continue;
   const from = join(e.parentPath ?? e.path, e.name);

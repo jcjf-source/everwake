@@ -27,6 +27,7 @@ import { roomsOf, sceneEvent, siteEventOf, canLeaveBe, LEAVE_HINT } from '../src
 import { siteGuards } from '../src/systems/enemies.js';
 import { EVENTS } from '../src/data/events.js';
 import { DELVE, WAKE } from '../src/data/expeditionTuning.js';
+import { countOf, roomFor } from '../src/systems/inventory.js';
 import { STRATEGIES, battleChoice, sceneChoice, interiorChoice } from '../tools/sim/policy.mjs';
 
 const R = 40;
@@ -565,4 +566,38 @@ test('a nook’s find is taken once an expedition, however often the place is le
   const pack = JSON.stringify(game.player.inventory.items);
   assert.equal(visit(), 0, 'nothing is left there the second time');
   assert.equal(JSON.stringify(game.player.inventory.items), pack);
+});
+
+test('a nook’s find the pack has no room for stays where it is', () => {
+  let seen = 0;
+  for (let seed = 0; seed < 12 && !seen; seed++) {
+    const land = createWorld(`nooks${seed}`, R);
+    for (const site of land.pois.filter((p) => ['cave', 'ruins'].includes(p.type))) {
+      const game = createGame(land);
+      const layout = interiorLayout(game, site);
+      const nook = layout?.nooks.find((n) => ['cache', 'note'].includes(n.kind));
+      const beside = nook && hexNeighbors(nook.at).find((h) => layout.isWalkable(h) && layout.chamberAt(h) < 0 && layout.nookAt(h) < 0);
+      const from = hexNeighbors(site).find((h) => land.isWalkable(h) && !game.enemies.at(h));
+      if (!beside || !from || siteGuards(game, site).length) continue;
+      const turns = newTurns();
+      game.player.position = { q: from.q, r: from.r };
+      game.memory.observe(game.player.position, 2);
+      if (!turns.perform(game, { type: 'interact', at: { q: site.q, r: site.r } }).ok || !game.interior) continue;
+      const step = () => {
+        game.interior.position = { q: beside.q, r: beside.r };
+        const r = turns.perform(game, { type: 'interiorMove', to: { ...nook.at } });
+        assert.ok(r.ok, r.reason);
+        return r.events.find((e) => e.type === 'nookFound').found;
+      };
+      const bag = game.player.inventory;
+      bag.items.food = countOf(bag, 'food') + roomFor(bag, 'food');
+      if (Object.keys(step()).length) continue; // (Not food: the pack takes any amount of it.)
+      seen++;
+      assert.equal(nooksOf(game)[nook.index].claimed, false, 'still there');
+      bag.items.food -= 1;
+      assert.deepEqual(step(), { food: 1 });
+      assert.equal(nooksOf(game)[nook.index].claimed, true);
+    }
+  }
+  assert.ok(seen > 0, 'a nook with food was tried');
 });

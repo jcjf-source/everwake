@@ -26,7 +26,7 @@ This file records notable project changes, newest first. There are no releases y
 - **Phones:** words no longer run under the clasps of Keep, End turn and the Atlas tabs. Land names, insight and long item names are said whole. Your health stays readable beside the warning that a blow would kill you.
 - A hint about fighting waits for a fight. The book of the realm is called the Atlas everywhere. Burn, Exposed, Flurry and Bandolier say what they do.
 - **Tablets:** the title takes well under half the graphics memory. Trying on cloaks and lanterns, and going up and down the cliff stair, no longer use up more each time.
-- Sound comes back with your next tap after a phone call. The first visit downloads about 4 MB less. After an update, a reload gets the new version whole.
+- Sound comes back with your next tap after a phone call. The first visit downloads about 4 MB less. After an update, a reload gets the new code and styles together.
 - **At sea:** salvage and shelter say what the ship will gain. A new tide keeps the battle rules you chose. First mates, Battery and Asha describe the card rules truly.
 
 ### The Drowned Reach on `main` (2026-12-23)

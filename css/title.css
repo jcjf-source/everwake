@@ -36,9 +36,8 @@
 :root:has(.start-dialog[open]) .world-canvas { visibility: hidden; }
 /* Nor is the HUD over it, whose own moving parts would be kept drawn under the menu. */
 :root:has(.start-dialog[open]) .app > :not(.error-panel, noscript) { visibility: hidden; }
-/* (Its own backdrop is a screenful of graphics memory more. The error panel stays.) */
+/* (Its own backdrop is a screenful of graphics memory more.) */
 :root:has(.start-dialog[open]) .app { visibility: hidden; }
-:root:has(.start-dialog[open]) .app > .error-panel { visibility: visible; }
 
 /* ------------------------------------------------------------- the painting behind */
 .title-art { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
