@@ -116,7 +116,11 @@ async function play() {
   await tap('#commit');
   await ready('#game:not([data-phase=movie])');
   const after=await ship();
-  if(next && after.battle?.hp) assert.match(await ev(at('#enemyOrder')+'.textContent'),new RegExp('\\b'+next[1]+'\\b.*'+next[2]),'The attack the board promised is the one that came');
+  if(next && after.battle?.hp) {
+    // Some strikes are stopped by holding back, so by the rules they can be stopped before a card is played.
+    const now=resume(after),held=plot(now.state,{slots:[null,null,null,null]},now.rig).stopped;
+    assert.equal(await ev(at('#enemyOrder')+'.textContent'),'Attack '+next[1]+(held?' stopped':' → '+next[2]),'The attack the board promised is the one that came');
+  }
   assert.equal(after.battle?.hp,p.next.foe);
   assert.equal(after.hull,p.next.hp);
   assert.equal(after.wake,p.next.wake);
