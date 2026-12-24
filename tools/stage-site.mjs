@@ -11,6 +11,8 @@
  *  - Every script, stylesheet and the frame has a name made from what is in it, and only the page (index.html on the
  *    site) keeps its own. So a page still open when the site is updated asks for files that have gone and never for
  *    newer ones: it is loaded again (index.html `lost`), says so (ui/crewOrders.js), or does without (the worker).
+ *  - Lantern Isle's art (assets/harbour) has such names too: the model and the code that draws it belong together. An old
+ *    page finds its model gone, and keeps the ordinary dock (render/isle/controller.js).
  *  - All addresses are relative: the folder can lie at any depth and have any name.
  */
 import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
@@ -18,7 +20,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { fileURLToPath } from 'node:url';
 import { documentHtml } from './browser/mockups/four-bells/standalone.mjs';
 import { siteAsks } from './site-asks.mjs';
-import { BUNDLE, bundledHtml, copySounds, onlyOutput, ownAddress, squeezeStyles, stamp, stylesheetsOf } from './site-parts.mjs';
+import { BUNDLE, bundledHtml, copySounds, onlyOutput, ownAddress, squeezeStyles, stamp, stampedName, stylesheetsOf, unstamped } from './site-parts.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PUBLIC = join(ROOT, '_site');
@@ -28,6 +30,8 @@ export const PLAYTEST_PAGE = 'reach-playtest.html';
 // (The options are part of the module's address, which the bundle keeps: site-parts.mjs `ownAddress`.)
 const ENTRY = `import './tools/previewReach.js?orders&keep'; await import('./src/main.js');`;
 const SHIP = 'assets/models/lantern-skiff.glb.gz';
+/** The folder of art that is given stamped names. */
+const STAMPED = 'assets/harbour/';
 
 // The page's own script asks again for a stylesheet that didn't come. After the last try, load the page again:
 // it may be older than the site it is on.
@@ -61,6 +65,10 @@ export async function stage(out) {
   const asked = siteAsks(transform);
   // By module: what it asks for by name, and the name that has been given. Whatever isn't here is found by `asked`.
   const renamed = {};
+  const art = {};
+  for (const name of await readdir(join(ROOT, STAMPED))) {
+    if (!/\.blend\d*$/.test(name)) art[STAMPED + name] = STAMPED + stampedName(name, await readFile(join(ROOT, STAMPED, name)));
+  }
 
   /**
    * One bundle, in the folder and by the name given, with what is in it added to the name. `page` is the folder of the page it is for.
@@ -71,11 +79,14 @@ export async function stage(out) {
     // (Written from here: the name is made from the source map too, which would hold the way from `out` to the sources.)
     const { metafile, outputFiles } = await build({
       ...BUNDLE, absWorkingDir: ROOT, outdir: ROOT, write: false, entryNames: `${name}-[hash]`,
-      plugins: [ownAddress(ROOT, dirname(name), { renamed, read: asks.read })],
+      plugins: [ownAddress(ROOT, dirname(name), { renamed, art, read: asks.read })],
       ...input,
     });
     const file = onlyOutput(metafile);
-    asks.made(outputFiles.find((f) => !f.path.endsWith('.map')).text);
+    const made = outputFiles.find((f) => !f.path.endsWith('.map')).text;
+    asks.made(made);
+    const old = unstamped(made, art);
+    if (old.length) throw new Error(`${file} asks for ${old.join(', ')}: write the file's whole name out where its address is made (tools/site-parts.mjs stampArt)`);
     for (const { path, contents } of outputFiles) {
       const to = join(out, relative(ROOT, path));
       await mkdir(dirname(to), { recursive: true });
@@ -107,7 +118,10 @@ export async function stage(out) {
 
   // Everything else as it is: the art, and the sounds that lie in src/.
   for (const name of ['favicon.svg', '.nojekyll']) await cp(join(ROOT, name), join(out, name));
-  await cp(join(ROOT, 'assets'), join(out, 'assets'), { recursive: true, filter: (from) => !/\.blend\d*$/.test(from) });
+  const stampedFolder = join(ROOT, STAMPED);
+  await cp(join(ROOT, 'assets'), join(out, 'assets'), { recursive: true, filter: (from) => !/\.blend\d*$/.test(from) && !(from + sep).startsWith(stampedFolder) });
+  await mkdir(join(out, STAMPED), { recursive: true });
+  for (const [path, given] of Object.entries(art)) await cp(join(ROOT, path), join(out, given));
   await copySounds(ROOT, out);
   console.log(`${await asked.check(out)} addresses in the code, styles and pages, each of a file that is there`);
 }

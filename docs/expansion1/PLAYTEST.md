@@ -18,7 +18,7 @@ In the private campaign on `main` the crew sails the ship during battles. Plan a
 
 **Older fleets.** A campaign created with station combat still uses those rules. Finish the current encounter, export a copy and choose **Switch to Four Bells** at a secure dock to use cards for future sea encounters. You keep your ships, silver, fittings, landing party and chart progress. The switch is permanent for that save. The separate [standalone study](#standalone-card-preview) keeps its own collection. If a Four Bells fight is already underway, finish it with its original rules. Your next contact uses the new cards.
 
-1. Choose **Shipyard** at Lantern Isle. The first dock page asks only for a ship and a course. The rest opens when you have won a dock. Try the free Lantern Skiff or Reef Cutter. Open **Captain’s deck** to see the three pairs and your first five cards. The default build works. For a louder Skiff, choose **Buy & fit** on **Long guns** in the **Armoury** for 12 silver, then **Save deck**. Closing the page with changes asks whether to keep them.
+1. Choose **Dock** at Lantern Isle. The first dock page asks only for a ship and a course. The rest opens when you have won a dock. Try the free Lantern Skiff or Reef Cutter. Open **Captain’s deck** to see the three pairs and your first five cards. The default build works. For a louder Skiff, choose **Buy & fit** on **Long guns** in the **Armoury** for 12 silver, then **Save deck**. Closing the page with changes asks whether to keep them.
 2. Choose **Cast off & plot** to inspect a route to Gull Rock. On a first voyage **Sail** stops by itself at a stranded ferryman on the way. Later you choose between **Sail**, straight through, and **Sail & hail**. Take a guide for the island or an extra hand for the fight. Keep the course and switch between the map and **Waterline** as you cross.
 3. At the Gull Rock blockade, read the attack above the water. A coach stays for the first three turns and warns you of a heavy strike. Try the highlighted cards. With the stock Skiff, **All hands → Veiled tack → Lantern wick** deals 18. With the stock Cutter, **Reef run → Double charge → Crossfire** deals 21. Both cover the first 9 damage. Hover or hold a card to preview it. You can stop early or choose a fourth card.
 4. Choose **Resolve turn** to commit. After a win, choose **Bring aboard** and a card to try it in your next opening hand, or take gear or silver. This choice settles the battle and returns you to your actual position on the chart. The **Prizes** page also offers campaign fittings at milestones.
@@ -385,7 +385,7 @@ In **Leads** pick an unfinished find to plot a course, or open **Lost gear** at 
 
 ### Restoring Lantern Isle
 
-Break the first chain, sail home and open **Harbour**, the tab after **Dock**. Each building has two repairs. The page shows its picture, what it gives you now, the next repair with its price and whatever you are short of. Repairs change how you sail. They don’t make the ship stronger. On a later tide nothing waits for a chain.
+Break the first chain and sail home. A hammer marks each place you can mend: tap the building, or its button. Each has two repairs. Its page shows what it gives you now, the next repair with its price and whatever you are short of. Without 3D, open **Harbour**, the tab after **Dock**. Repairs change how you sail. They don’t make the ship stronger. On a later tide nothing waits for a chain.
 
 | Building | First repair | Second repair |
 |---|---|---|
@@ -401,7 +401,30 @@ Break the first chain, sail home and open **Harbour**, the tab after **Dock**. E
 - **Call a pilot** from **Waterline** or **Chart**. They bring in the ship with its cargo. They won’t come at 70 Wake or more, in a squall or while you escort a tender. The button says why.
 - **At sea** the workshop lets you change what you already have. Nothing is sold there.
 - **Two officers.** With the windows lit, **Crew** has one choice for the sea and one for ashore. With the roofs mended, look for **Change officers** on a beach you haven’t secured.
-- **Look at the island.** Walk Lantern Isle after each repair to the lighthouse and the cottages. The roofs are whole, the windows light and the beam turns. The other three buildings are only pictures on the page for now.
+- **Look at the island.** At the dock you see every repair. On the walking map the lighthouse and the cottages change too.
+
+### Lantern Isle in 3D
+
+At the dock Lantern Isle is a place to look at. Drag it to turn it. Tap a building, your ship or the fire to go there, or use the seven buttons. **Whole island** steps back. A new captain finds the five buildings in ruins, with only the pier, the chart room and the hearth in use. A ruin answers a tap with what mending it would give. A hammer on a button marks a repair you can pay for.
+
+| Place | What is there |
+|---|---|
+| Pier | **Dock**, **Contracts** |
+| Shipyard | **Hulls**, **Systems** |
+| Workshop | **Fittings** |
+| Chart room | **Leads**, **Convoys**, **Passage** |
+| Lighthouse | **Lights**, this sea’s signals, and the great lamp |
+| Cottages | **Mates**, **Landing**, **Drills**, **Colours** |
+| Hearth | **Story**, **Record** |
+
+Other docks keep the [five tabs](#finding-your-way-round-the-ship). `npm run check:isle-home` plays the island on four screen shapes.
+
+Things to judge:
+
+- **Finding things.** Could you find your cards, your mates and the next course without looking for them? Which place did you guess wrong?
+- **A repair.** Did you see what changed? Did you want to mend the next?
+- **Coming home.** Is the ship's arrival welcome the fifth time?
+- **Your phone.** Does it stay smooth and cool? Can you hear the island over the music?
 
 `npm run check:harbour` plays the page on three phone shapes and `npm run check:isle` shows the island in ruins, mended and lit. `node tools/sim/fleet.mjs everwake --bells --overworld --harbour` prints each repair a captain could pay for.
 

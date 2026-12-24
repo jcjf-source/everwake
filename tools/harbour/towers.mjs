@@ -1,11 +1,12 @@
-/** The two silhouettes a returning captain should recognise from sea. */
-import {PI,TAU,cos,sin,range,vary,pick,arc,M,local,box,quad,beam,rod,chip,lump,line} from '../cairn/clay.mjs';
+/** The two silhouettes a returning captain should recognise from sea.
+ * `level` and `game` are as in buildings.mjs. */
+import {PI,TAU,cos,sin,plus,range,vary,pick,arc,M,local,box,quad,beam,rod,chip,lump,line} from '../cairn/clay.mjs';
 import {bronze,oak,birch,bark,iron,flame,lamp} from '../cairn/timber.mjs';
 import {lensHeight} from './plans.js';
 
 const slate=0x3a4b53, soot=0x221e24, copper=0xa55833, brass=0xd69647, teal=0x387278;
 const block=[0x827872,0x9f9380,0x6e6c6a,0x98918c,0xb2a598];
-const sides=[-1,1];
+const sides=[-1,1],gilt=0xe3a63c,clear=0x2d3f4a;
 const circle=(r,y,a)=>[cos(a)*r,y,sin(a)*r];
 const drum=(y,h,r,s,c,m=M.rock,n=24)=>rod([0,y,0],[0,y+h,0],r,s,c,m,n);
 function hoop(y,r,w,colour,n=30) {
@@ -29,7 +30,7 @@ function ashlar(y,h,r,s,tone,n=17,lost=0) {
 function casement(y,r,turn,w,h,lit=true) {
   local([0,y,0],turn,()=>{
     box([0,0,r],w+.097,h+.095,.13,soot);
-    box([0,0,r+.078],w,h,.035,lit?0xffb150:0x25222b,lit?M.light:M.rock);
+    box([0,0,r+.078],w,h,.035,lit?0xffb150:lit===null?clear:0x25222b,lit?M.light:lit===null?M.gem:M.rock);
     box([0,0,r+.107],.036,h,.038,bark,M.y);
     box([0,.03,r+.106],w,.032,.035,iron,M.x);
     for(const k of sides) {
@@ -38,7 +39,7 @@ function casement(y,r,turn,w,h,lit=true) {
     }
   });
 }
-function portal(r,h,lit) {
+function portal(r,h,lamplit) {
   box([0,.47*h,r],.658,1.01*h,.22,soot);
   for(let j=-3;j<4;j++){
     const top=h-.09*Math.abs(j/3)**2;
@@ -54,10 +55,12 @@ function portal(r,h,lit) {
   }
   box([0,.059,r+.188],.982,.104,.494,slate,M.rock,.024);
   chip([.149,.528,r+.218],.043,.05,.036,bronze,M.metal);
-  if(lit)lamp([-.48,.943,r+.235],.93);
+  if(lamplit)lamp([-.48,.943,r+.235],.93);
 }
 
-export function beacon(whole) {
+export function beacon(level) {
+  // Its lens is set at the first repair and lit at the second.
+  const whole=level>0,lit=level===2,pane=whole&&!lit?null:lit;
   const radius=y=>1.086-.123*y;
   drum(-.206,.4,1.35,1.27,slate);
   drum(.09,.113,1.31,1.33,0x87817a);
@@ -78,7 +81,7 @@ export function beacon(whole) {
     hoop(y+.04,radius(y)+.071,.015,bronze);
   }
   portal(1.03,1.134,whole);
-  for(const a of [.7,2,-.74,-2.1])casement(1.83,radius(1.83),a,.157,.343,whole);
+  for(const a of [.7,2,-.74,-2.1])casement(1.83,radius(1.83),a,.157,.343,pane);
   if(!whole){
     // Scaffolding and the outline of the broken iron gallery.
     for(const a of [-.64,1.02,2.95]) {
@@ -96,7 +99,7 @@ export function beacon(whole) {
     beam([-.64,2.95,.22],[.3,2.46,.83],.1,.12,bronze);
     return;
   }
-  for(const a of [0,1.57,3.14,-1.57])casement(2.714,.755,a,.186,.424);
+  for(const a of [0,1.57,3.14,-1.57])casement(2.714,.755,a,.186,.424,pane);
   for(let i=0;i<12;i++){
     const a=TAU*i/12;
     beam(circle(.673,2.91,a),circle(1.075,3.398,a),.13,.116,slate,M.metal);
@@ -115,7 +118,7 @@ export function beacon(whole) {
   }
   for(let j=-4;j<=4;j++){
     const r=.495-.0097*j*j;
-    drum(lensHeight+.076*j,.072,r*.957,r,j%2?0xffbd51:0xffe3a6,M.light,18);
+    drum(lensHeight+.076*j,.072,r*.957,r,lit?j%2?0xffbd51:0xffe3a6:j%2?0xa4ccd0:0xeaf6ef,lit?M.light:M.gem,18);
   }
   drum(4.4,.135,.768,.818,iron,M.metal);
   hoop(4.463,.828,.032,brass);
@@ -132,13 +135,76 @@ export function beacon(whole) {
   chip([.332,5.347,0],.095,.07,.06,brass,M.metal);
 }
 
-export function chart(whole) {
+/** What lighting the great lamp adds to the finished lighthouse. */
+export function greatLamp() {
+  // A lens that fills the lantern room.
+  for(let j=-5;j<=5;j++)drum(lensHeight+.066*j,.062,.605-.004*j*j,.615-.004*j*j,j%2?0xffc35c:0xffedc0,M.light,18);
+  // A gilded crown of rays above the glass.
+  hoop(4.56,.93,.055,gilt);hoop(4.69,.96,.03,gilt);
+  for(let i=0;i<20;i++){
+    const a=TAU*i/20,long=i%2?.36:.62;
+    const base=circle(.95,4.62,a),tip=circle(.95+long*.62,4.62+long*.86,a);
+    beam(base,tip,.035,.085,gilt,M.metal);
+    if(!(i%2)){
+      chip(tip,.05,.1,.05,0xffd070,M.light);
+      rod(circle(.8,4.52,a),base,.022,.022,bronze,M.metal,5);
+    }
+  }
+  // The sun over the roof reads from any side.
+  rod([0,5.12,0],[0,5.34,0],.07,.05,gilt,M.metal);
+  for(const turn of [0,PI/2])local([0,5.66,0],turn,()=>{
+    line(Array.from({length:25},(_,i)=>[cos(TAU*i/24)*.3,sin(TAU*i/24)*.3,0]),.036,gilt,M.metal);
+    for(let i=0;i<12;i++){
+      const a=TAU*i/12,r=i%3?.44:.56;
+      beam([cos(a)*.31,sin(a)*.31,0],[cos(a)*r,sin(a)*r,0],.05,.05,gilt,M.metal);
+    }
+  });
+  lump([0,5.66,0],.18,.18,.18,0xffd884,M.light,9,.02);
+  // A light on every post of the gallery.
+  for(let i=0;i<12;i++)lamp(plus(circle(1.12,4.02,TAU*i/12),[0,.05,0]),1.02);
+  // Long colours between the windows, and two fires at the door.
+  for(const turn of [-.72,.72,PI-.72,PI+.72])local([0,0,0],turn,()=>{
+    box([0,3.36,1.235],.46,.05,.05,gilt,M.x);
+    const down=(x,t)=>[x,3.34-1.62*t,1.245-.1*t+.03*sin(t*7+x*3)];
+    for(let i=0;i<8;i++){
+      const a=i/8,b=(i+1)/8,cut=i===7?.6:1;
+      quad(down(-.18,a),down(.18,a),down(.18*cut,b),down(-.18*cut,b),vary(0x9e2b22,.05),M.cloth);
+      for(const k of sides)quad(down(.18*k,a),down(.22*k,a),down(.22*k*cut,b),down(.18*k*cut,b),0xe6b654,M.cloth);
+    }
+    chip([0,2.62,1.26],.075,.17,.03,0xf0c469,M.cloth);
+  });
+  for(const k of sides)local([k*.9,0,1.42],0,()=>{
+    for(let i=0;i<3;i++)rod(circle(.24,-.02,TAU*i/3),circle(.12,.52,TAU*i/3),.032,.03,iron,M.metal,6);
+    rod([0,.5,0],[0,.68,0],.15,.27,gilt,M.metal,10);
+    for(let i=0;i<7;i++)chip([.17*cos(i*2.4)*(i/7),.72+.02*(7-i),.17*sin(i*2.4)*(i/7)],.075,.1+.016*(7-i),.075,i<3?0xffc254:0xf07a24,M.light);
+  });
+}
+// The chart table outside. Its sheet is ruled at the first repair and inked at
+// the second.
+function table(done) {
+  local([.98,0,1.24],.2,()=>{
+    for(const x of [-.27,.27])for(const k of sides)beam([x,.02,k*.2],[x,.47,-k*.14],.05,.06,oak);
+    box([0,.5,0],.86,.06,.54,birch,M.x);
+    box([0,.538,0],.72,.018,.43,0xd8caa6,M.cloth);
+    for(let j=-1;j<2;j++)box([j*.2,.551,0],.012,.008,.4,0x8a7a5e,M.cloth);
+    if(done){
+      line([[-.3,.556,.12],[-.12,.556,.02],[.05,.556,.09],[.27,.556,-.11]],.014,0x2d6f8a,M.cloth,4);
+      for(const [x,z] of [[-.22,-.1],[.02,-.08],[.25,.1]])chip([x,.565,z],.045,.02,.045,0xa5352b,M.cloth);
+      for(const [x,z] of [[-.02,0],[.1,.05],[.02,.1]])rod([.62+x,.04,z],[.62+x*1.5,.62,z*1.3],.045,.045,0xd8caa6,M.cloth,7);
+      rod([.63,0,.05],[.63,.3,.05],.15,.17,oak,M.y,10);
+    }
+  });
+}
+export function chart(level,game=false) {
+  // The dome is mended first. The instruments wait for the charts.
+  const whole=level>0,lit=level===2;
+  if(game&&whole)table(lit);
   drum(-.08,.24,1.19,1.18,slate);
   drum(.14,1.117,1.01,1,0x453639);
   for(let i=0;i<8;i++)ashlar(.143+i*.146,.146,1.04,1.039,block,18);
   drum(1.227,.112,1.163,1.17,bark,M.x);
   drum(1.336,.083,1.211,1.21,bronze,M.metal);
-  for(let i=1;i<8;i++)casement(.758,1.046,i*PI/4,.355,.461,whole);
+  for(let i=1;i<8;i++)casement(.758,1.046,i*PI/4,.355,.461,whole&&!lit?null:lit);
   portal(1.021,1.034,whole);
   for(let i=0;i<16;i++){
     const a=i*TAU/16;
@@ -157,6 +223,7 @@ export function chart(whole) {
     return;
   }
   drum(2.444,.141,.224,.154,bronze,M.metal);
+  if(!lit)return;
   rod([0,2.55,0],[0,3.381,0],.028,.029,iron,M.metal);
   for(let i=0;i<3;i++) {
     const r=.363-.049*i;

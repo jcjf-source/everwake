@@ -50,7 +50,7 @@ Explore the abandoned cottages, gather timber near the quay and wade out along t
 
 ### Campaign playtest
 
-Choose **Shipyard** near the quay to inspect both starters or **Set sail** to leave in the Lantern Skiff. Tap nearby water to move. Tap a new heading while under way, switch to **Run quiet** to slip past patrols, or tap the boat to stop. **Waterline → Steer** plots a course from the waves or the dial. **Ship** opens deck orders. **Chart** lets you plan a longer passage. Win a blockade, go ashore and walk to sites on the same map. Return to your vessel and **Cast off**.
+Choose **Dock** near the quay to inspect both starters or **Set sail** to leave in the Lantern Skiff. Tap nearby water to move. Tap a new heading while under way, switch to **Run quiet** to slip past patrols, or tap the boat to stop. **Waterline → Steer** plots a course from the waves or the dial. **Ship** opens deck orders. **Chart** lets you plan a longer passage. Win a blockade, go ashore and walk to sites on the same map. Return to your vessel and **Cast off**.
 
 Secure four outposts and the fortress in the first sea, then three and the fortress in each later one. Defeat its guardian at the fortress dock to open the next sea. See the [campaign guide](PLAYTEST.md) for refitting, convoys and mid-campaign saves.
 

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { startSession, VIEWPORTS } from './cdp.mjs';
+import { openPage } from './shipPages.mjs';
 import { startReachPreview } from '../serve.mjs';
 import { answerLight } from './firstShip.mjs';
 import '../previewReach.js?orders';
@@ -145,7 +146,7 @@ async function yard() {
   const fresh=await ship();
   assert.ok(fresh.bells);
   assert.equal(fresh.bank,12);
-  await click('#voyage nav [data-tab=log]');
+  await openPage(s,'leads',click);
   await click('#voyage .lookout-call');
   await wait("!!document.querySelector('.lookout-pattern .charged')");
   await click('.lookout [data-contact-index="1"]');
@@ -162,7 +163,7 @@ async function yard() {
     if(i===2) await shot('lookout-touch');
   }
   await shot('lookout-corsair');
-  await click('#voyage nav [data-tab=deck]');
+  await openPage(s,'deck',click);
   await wait("!!document.querySelector('[data-crew-deck]')");
   assert.deepEqual((await ship()).bells,fresh.bells);
   await click('[data-crew-deck]');
@@ -315,6 +316,7 @@ async function land() {
   assert.ok(earned.cargo>0);
   assert.ok(earned.playtime.naval>0 && earned.playtime.land>0);
   await click('[data-helm=deck]');
+  await wait("!!document.querySelector('#voyage[open] nav [data-tab=leads]')");
   await click('#voyage nav [data-tab=leads]');
   await wait("!!document.querySelector('#voyage [data-tab=ports]')");
   await click('#voyage [data-tab=ports]');
@@ -444,9 +446,9 @@ async function firstVoyage() {
   await tap('#dropDeck');
   await wait("!document.querySelector('#crew-orders')");
   assert.deepEqual((await ship()).bells,tuned.bells);
-  await click('#voyage [data-tab=log]');
+  await openPage(s,'leads',click);
   await shot('first-log');
-  await click('#voyage [data-tab=signals]');
+  await openPage(s,'signals',click);
   await shot('first-charted');
   await click('[data-signal-course="flare-0-1"]');
   await clear();
@@ -615,8 +617,7 @@ async function shipProgression() {
   assert.equal(paid.bank,fresh.bank-24);
   assert.deepEqual(paid.bells.roles,['hunter']);
   assert.deepEqual(paid.bells.builds[0].mods,['grapple']);
-  await click('#voyage nav [data-tab=locker]');
-  await click('#voyage nav [data-tab=ships]');
+  await openPage(s,'ships',click);
   await click('.hull-roles summary');
   await click('.hull-roles [data-crew-deck=roles]');
   await ready('.role-options');
@@ -627,8 +628,7 @@ async function shipProgression() {
   await wait("!document.querySelector('#crew-orders')");
   assert.equal((await ship()).bank,paid.bank);
   console.log('Compared, pinned, cancelled, retuned and bought one role. Paid once across a reload.');
-  await click('#voyage [data-tab=log]');
-  await click('.lead-books [data-tab=salvage]');
+  await openPage(s,'salvage',click);
   await wait("!!document.querySelector('[data-lead=\"tar.0\"]')");
   await shot('ship-trail');
   await click('[data-lead="tar.0"]');

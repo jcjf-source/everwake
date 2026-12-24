@@ -110,6 +110,7 @@ function crewPages(page,s) {
     part('Guardians','When you break a phase, both sides stop firing until the next turn. Use spare bells to repair or bank bonuses for next turn. Each phase adds 2 attack. The Leviathan has four phases.')+
     part('Deep water','After turn twelve, the current takes one hull, then two, then three and so on. Bring a stronger weapon if you cannot finish the fight.'));
   page('yard','Shipyard','Build your deck',
+    part('Mend Lantern Isle','Break a chain, then sail home. Tap a building to see what mending it gives you and what it costs. Each of the five has two repairs, and they last for good. They change how you sail, not how strong the ship is. A hammer marks what you can pay for now.')+
     part('Your ship','The Skiff and Cutter are free. Break two chains for the Whaler and Storm Brig, four for the three flagships. Switch at a secure dock. Each hull remembers its deck and fittings.')+
     part('Captain’s deck','Your hull, weapon and deck gear each supply two cards. Pick six orders, up to two copies each. Choose whether ship cards or your orders lead the hand. You may add one signature and one single-use legendary card.')+
     part('Tune a hull card','Win a dock on any island. In Ship & gear, tune either of your hull cards for free. Save the deck. With Ship first, your tuned card opens each fight alongside any prize or signature. The second hull card follows your gear when there’s room. Each hull remembers its choice.')+

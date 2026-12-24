@@ -43,6 +43,7 @@ import { recordPage, storyPage } from './recordPage.js';
 import { leadsPage } from './leads.js';
 import { contractsPage } from './workPage.js';
 import { focusAfter, question } from './fleetAsk.js';
+import { PLACES, homeLine, homeNews, isleHome, placeButtons, placeHome, placeLine, wandererOf } from './isleHome.js';
 
 // The pages about sailing rather than the ship herself: css/ui-kit-reach-screens.css dresses these.
 const SAILING=['view','ports','log','leads','record','progress','stories','legends','salvage','signals','lookout','pilot'];
@@ -99,6 +100,20 @@ export function fleetPanel(dialog,options,show) {
     const target=roaming && plotIntercept(game,roaming.id);
     select(target?.destination??at);
   });
+  // Lantern Isle in 3D (ui/isleHome.js), made when a captain first opens a page at its dock.
+  let isle;
+  const atHome=()=>options.isle && s.bells && s.shore==='harbour' && !s.battle && !s.dive && !s.below && atYard(game);
+  function home() {
+    if(!atHome()) return false;
+    isle??=isleHome(dialog,{ship:s,quality:()=>options.quality,wanderer:wandererOf(game),ambience:options.ambience,sfx:options.sfx,showAll:options.showAll,turn:show,make:options.makeIsle,
+      go(page) {
+        mode=page;ask='';answer=null;pick=null;tale=undefined;
+        if(page==='ships') { hull=s.hullId;turn=0; }
+        pages.scrollTop=0;
+        show();
+      }});
+    return isle.stands;
+  }
   function select(at,frame=false) {
     ask='';
     dest=at;
@@ -153,7 +168,9 @@ export function fleetPanel(dialog,options,show) {
       case 'log': return storyPage(game);
       case 'record': return recordPage(panel(),menu);
       case 'progress': return seaLog(game);
-      default: return s.shore?dockPage(panel(),menu):seaPage(panel(),menu);
+      default:
+        if(mode.startsWith('isle-')) return placeHome(s,mode.slice(5),w.shipping.bells,options.showAll);
+        return s.shore?dockPage(panel(),menu):seaPage(panel(),menu);
     }
   }
   function render() {
@@ -170,7 +187,8 @@ export function fleetPanel(dialog,options,show) {
     closeDawn=null;
     const yard=atYard(game);
     const prize=!prizeHeld(s) && seaPrize(s);
-    const stand=shelf(s,mode==='prizes' && !prize?'deck':mode,{yard,showAll:options.showAll});
+    const inIsle=home();
+    const stand=shelf(s,mode==='prizes' && !prize?'deck':mode,{yard,showAll:options.showAll,home:inIsle});
     mode=stand.mode;
     dialog.dataset.page=s.battle ? 'fight' : s.dive?'dive':s.below?'below':mode;
     dialog.toggleAttribute('data-sailing',SAILING.includes(dialog.dataset.page) || dialog.dataset.page==='deck' && !s.shore);
@@ -191,6 +209,14 @@ export function fleetPanel(dialog,options,show) {
     if (mapUp && scene.parentNode!==side) side.append(scene);
     if (!mapUp && scene.parentNode!==dialog) dialog.insertBefore(scene,get('footer'));
     dialog.classList.toggle('chart-open',mapUp);
+    // Hulls, the lookout and a signal have a picture of their own.
+    const island=inIsle && !looking && !foe && !signal;
+    isle?.show(island,stand.tab.place);
+    options.view.rest(island && isle.near);
+    // Its painted sky stands there for the moment before the island does.
+    if(!island || !isle.near) dialog.removeAttribute('data-isle-near');
+    else if(!isle.drawn) dialog.setAttribute('data-isle-near','');
+    dialog.toggleAttribute('data-isle-page',inIsle);
     if (s.battle) return;
     const menu=fleetOrders(game);
     if(s.below) {
@@ -208,9 +234,11 @@ export function fleetPanel(dialog,options,show) {
       get('header [data-close]').textContent='Pause';
       return showDive(game,dialog,menu,buttons,ask);
     }
-    nav.innerHTML=topTabs(stand);
+    nav.innerHTML=inIsle?placeButtons(s,stand):topTabs(stand);
     const old=pages.scrollTop;
-    pages.innerHTML=ask?question(ask,menu):pageTabs(stand)+content(menu);
+    const news=inIsle && mode==='deck'?homeNews(s):'';
+    const line=!inIsle || news?'':mode==='deck'?homeLine(s):mode===stand.tab.pages[0]?.[0]?placeLine(s,stand.tab.place):'';
+    pages.innerHTML=ask?question(ask,menu):pageTabs(stand)+(mode==='deck'?news:line)+content(menu)+(mode==='deck'?line:'');
     pages.scrollTop=old;
     pages.querySelector('.coast-lights')?.addEventListener('toggle',e=>{
       if(e.target.open) e.target.scrollIntoView({block:'nearest'});
@@ -218,7 +246,7 @@ export function fleetPanel(dialog,options,show) {
     if (looking || mode==='deck' && yard) paintHulls(pages,s);
     get('.sea-sky').innerHTML=signal?`<small>${SEAS[signal.sea].name}</small><h2>${signal.name}</h2>`:guard||place||guest?islandSight(guard,place,guest):foe?lookoutView(foe,look,options.view.threeD):
       looking ? yardView(s,hull,turn,options.view.threeD) : `<small>${s.shore?'At anchor':shelterName(w,s)??(stormy(s,w)?'Squall':'Fair wind')} · Tide ${s.season+1}</small>
-      <h2>${s.shore?portName(s.shore):hullOf(s).name}</h2>`;
+      <h2>${inIsle && isle.drawn && isle.look?PLACES[isle.look]:s.shore?portName(s.shore):hullOf(s).name}</h2>`;
     const task=mode==='island' && islandTask(game);
     const context=looking||foe ? 'In command · '+hullOf(s).name : task?.stop?task.stop.action+' · '+task.name:
       task && !cleared(s,s.shore) && !task.record.choice && !task.record.haul?'Choose a route · '+task.place.name+' or sentries':objective(s);
@@ -283,6 +311,7 @@ export function fleetPanel(dialog,options,show) {
       return true;
     }
     if (d.tab) {
+      if(d.place) isle?.choose(d.place);
       tale=d.tale==null?undefined:Number(d.tale);
       if (d.tab==='lookout') {
         back=mode;
@@ -451,7 +480,7 @@ export function fleetPanel(dialog,options,show) {
     if (id==='launch' || id.startsWith('party.')) get('.launch-heading button, .shore-tactics summary')?.focus();
     return true;
   }
-  return {render,click,close(){closeDawn?.();map.close();},reset(firstLight=false,sever=false,signal=null){
+  return {render,click,close(){closeDawn?.();isle?.close();map.close();},reset(firstLight=false,sever=false,signal=null){
     pages.scrollTop=0;
     answer=signal;
     mode=signal?'signals':firstLight?'dawn':sever?'sever':s.shore?'deck':'view';

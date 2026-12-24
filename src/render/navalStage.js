@@ -10,6 +10,7 @@ import { tallShip } from './tallShips.js';
 import { signalModel } from './signalModels.js';
 import { shorePortrait } from './shoreSight.js';
 import { strikeStage } from './freeCanvas.js';
+import { stageAhead } from './linkAhead.js';
 
 const {sin,cos,PI}=Math;
 const WIDTH=350, ABOVE=220, HEIGHT=260;
@@ -112,10 +113,10 @@ void main() {
   gl_FragColor=vec4(c,1.);
 }`;
 
-function build() {
-  const canvas=document.createElement('canvas');
-  const context=canvas.getContext('webgl2',{alpha:true,antialias:true});
+const context=()=>document.createElement('canvas').getContext('webgl2',{alpha:true,antialias:true});
+function build(context) {
   if(!context) return null;
+  const {canvas}=context;
   const renderer=new T.WebGLRenderer({canvas,context});
   const scene=new T.Scene();
   const camera=new T.OrthographicCamera(-WIDTH/2,WIDTH/2,ABOVE,ABOVE-HEIGHT,1,900);
@@ -175,14 +176,16 @@ function build() {
     scene.remove(mesh);
     return {canvas,centre,source,mesh};
   }
+  const others=()=>[material,...[...meshes.values()].map(m=>m.geometry)];
   return {draw, lost:()=>context.isContextLost(),
-    dispose:()=>strikeStage({canvas,renderer,scene,others:[material,...[...meshes.values()].map(m=>m.geometry)]})};
+    dispose:()=>strikeStage({canvas,renderer,scene,others:others()}),
+    strike:()=>strikeStage({renderer,scene,others:others()})};
 }
 
-let stage;
+let stage,coming=null;
 function visitorStage() {
   if(stage===undefined) {
-    try {stage=build();}
+    try {stage=build(context());}
     catch(error) {
       console.warn('Drowned Reach: painting the encounter',error);
       stage=null;
@@ -190,8 +193,25 @@ function visitorStage() {
   }
   return stage?.lost()?null:stage;
 }
+/** As skiffReady and skiffAhead (skiffStage.js), for these. They all have one shader, so any `ship` will do. */
+export const visitorsReady=()=>stage!==undefined;
+export function visitorsAhead(ship) {
+  if(stage!==undefined) return Promise.resolve();
+  if(coming) return coming;
+  const gl=context();
+  if(!gl) return Promise.resolve();
+  const wanted=()=>coming===mine && stage===undefined;
+  const mine=stageAhead(gl,()=>build(gl),made=>made.draw(384,{t:0,plan:shipPlan(null,ship)}),
+    ()=>new Promise(r=>setTimeout(()=>r(wanted()),12))).then(made=>{
+    if(wanted() && made) stage=made;
+    else made?.dispose();
+    if(coming===mine) coming=null;
+  });
+  return coming=mine;
+}
 /** Closing the ship's screen gives the context back. The next visitor gets a new one. */
 export function releaseVisitors() {
+  coming=null;
   if(!stage) return;
   stage.dispose();
   stage=undefined;

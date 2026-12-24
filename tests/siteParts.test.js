@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { atOwnAddress, givenNames, isPublicAsset, ownAddress, siteHtml, squeezeStyles, stylesheetsOf } from '../tools/site-parts.mjs';
+import { atOwnAddress, givenNames, isPublicAsset, ownAddress, siteHtml, squeezeStyles, stampArt, stampedName, stylesheetsOf, unstamped } from '../tools/site-parts.mjs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
@@ -21,7 +21,7 @@ test('the deployed page asks for one stylesheet and one script, by what is in th
 
 test('model sources and the Drowned Reach’s art stay off the public site, and nothing the page asks for does', () => {
   const css = stylesheetsOf(html).map((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('');
-  for (const f of ['assets/models/everwake-figures.blend', 'assets/models/everwake-figures.blend1', 'assets/models/lantern-skiff.glb.gz']) assert.ok(!isPublicAsset(f, css), f);
+  for (const f of ['assets/models/everwake-figures.blend', 'assets/models/everwake-figures.blend1', 'assets/models/lantern-skiff.glb.gz', 'assets/harbour/isle.glb.gz', 'assets/harbour/horizon.webp']) assert.ok(!isPublicAsset(f, css), f);
   for (const f of ['assets', 'assets/ui', 'assets/ui/frame-basalt.webp', 'assets/models/everwake-figures.glb.gz', 'assets/sanctuary/cairn.glb.gz']) assert.ok(isPublicAsset(f, css), f);
   for (const [, f] of css.matchAll(/url\("?\.\.\/(assets\/[^")]+)/g)) assert.ok(isPublicAsset(f, css), f);
   assert.ok(!isPublicAsset('assets/ui/reach/btn-hull.webp', 'url(../assets/ui/btn-slate.webp)'));
@@ -38,7 +38,7 @@ test('in a bundle a module keeps its own address, and the options it was asked f
   const root = fileURLToPath(new URL('..', import.meta.url));
   let load;
   const read = [];
-  ownAddress(root, 'src', { renamed: { 'src/ui/crewOrders.js': { './tools/crew-orders.html': './tools/crew-1.html' } }, read: async (t, module) => { read.push([module, t.includes('crew-1.html')]); } }).setup({ onLoad: (_, f) => { load = f; } });
+  ownAddress(root, 'src', { renamed: { 'src/ui/crewOrders.js': { './tools/crew-orders.html': './tools/crew-1.html' } }, read: async (t, module) => { read.push([module, t.includes('crew-1.html')]); } }).setup({ onLoad: ({ filter }, f) => { if (filter.test('a.js')) load = f; } });
   const at = (path, suffix = '') => load({ path: join(root, path), suffix });
   assert.match((await at('tools/previewReach.js', '?orders&keep')).contents, /new URL\("\.\.\/tools\/previewReach\.js\?orders&keep", import\.meta\.url\)\.href/);
   assert.match((await at('src/ui/crewOrders.js')).contents, /'\.\/tools\/crew-1\.html'/);
@@ -51,6 +51,23 @@ test('a file asked for by a new name is asked for in one place, or the build sto
   assert.equal(givenNames("new Worker('./a.js')", 'x.js', names), "new Worker('./a-1.js')");
   assert.throws(() => givenNames("new Worker('./b.js')", 'x.js', names), /x\.js does not ask for '\.\/a\.js'/);
   assert.throws(() => givenNames("['./a.js', './a.js']", 'x.js', names), /exactly once/);
+});
+
+test('art with stamped names is asked for by them, and by nothing else', async () => {
+  assert.match(stampedName('isle.glb.gz', 'a'), /^isle-[0-9a-f]{10}\.glb\.gz$/);
+  assert.notEqual(stampedName('isle.glb.gz', 'a'), stampedName('isle.glb.gz', 'b'));
+  assert.match(stampedName('LICENCE', 'a'), /^LICENCE-[0-9a-f]{10}$/);
+  const art = { 'assets/harbour/isle.glb.gz': 'assets/harbour/isle-1.glb.gz', 'assets/harbour/horizon.webp': 'assets/harbour/horizon-2.webp' };
+  const good = stampArt("new URL('../../../assets/harbour/isle.glb.gz', import.meta.url); url(../assets/harbour/horizon.webp?x)", art);
+  assert.equal(good, "new URL('../../../assets/harbour/isle-1.glb.gz', import.meta.url); url(../assets/harbour/horizon-2.webp?x)");
+  assert.deepEqual(unstamped(good, art), []);
+  assert.deepEqual(unstamped('`../assets/harbour/${id}.glb.gz` "assets/harbour/new.webp"', art), ['assets/harbour/', 'assets/harbour/new.webp']);
+
+  const root = fileURLToPath(new URL('..', import.meta.url)), loads = [];
+  ownAddress(root, 'css', { art }).setup({ onLoad: ({ filter }, f) => loads.push([filter, f]) });
+  const { contents, loader } = await loads.find(([filter]) => filter.test('isle.css'))[1]({ path: join(root, 'css/isle.css') });
+  assert.equal(loader, 'css');
+  assert.ok(contents.includes('../assets/harbour/horizon-2.webp') && !contents.includes('horizon.webp'));
 });
 
 test('a stylesheet the build is unsure of stops it', async () => {

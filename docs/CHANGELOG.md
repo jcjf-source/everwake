@@ -5,6 +5,18 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Lantern Isle in 3D (private playtest, 2026-12-24)
+
+These changes and the next three sections' are only in the [private playtest](expansion1/PLAYTEST.md#start-here).
+
+- Lantern Isle's dock is a [place to look at](expansion1/PLAYTEST.md#lantern-isle-in-3d), like the Cairn. Drag to turn it. Tap a building, your ship or the fire to go there.
+- The tabs there are places: Pier, Shipyard, Workshop, Chart room, Lighthouse, Cottages and Hearth. Each holds the pages that belong to it. Other docks keep their five tabs.
+- Mend a building and watch it rise. Ruined, mended and restored each look different, and so does the great lamp.
+- Your own ship lies at the pier, whichever of the seven you command, and you sit by the fire in your own cloak, with the gear you have on.
+- The dock and its ship portraits no longer hold up the page the first time you open it.
+- The island has its own quiet sound. Buildings add theirs as you mend them.
+- Without 3D the dock is as it was.
+
 ### Restoring Lantern Isle (private playtest, 2026-12-24)
 
 These changes and the next two sections' are only in the [private playtest](expansion1/PLAYTEST.md#start-here).

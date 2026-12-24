@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { startReachPreview } from '../serve.mjs';
 import { startSession, VIEWPORTS } from './cdp.mjs';
+import { openPage } from './shipPages.mjs';
 import { FOES } from '../../src/systems/naval.js';
 
 const s=await startSession();
@@ -47,9 +48,9 @@ try {
   await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')");
   await s.settleDialog('#start-dialog');
   await tap('.hud-button--sail');
-  await wait("!!document.querySelector('#voyage[open] nav [data-tab=log]')");
+  await wait("!!document.querySelector('#voyage[open] nav [data-tab]')");
   await s.settleDialog('#voyage');
-  await tap('#voyage nav [data-tab=log]');
+  await openPage(s,'leads',tap);
   await wait("!!document.querySelector('#voyage .lookout-call')");
   const dock=await command();
   await shot('quay');
@@ -67,7 +68,7 @@ try {
   await tap('[data-cycle="-1"]');
   await shot('corsair');
   assert.deepEqual(await command(),dock);
-  await tap('#voyage nav [data-tab=deck]');
+  await openPage(s,'deck',tap);
   await tap('[data-order=cast]');
   await ready();
   const sailing=await command();

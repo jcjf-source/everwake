@@ -78,6 +78,11 @@ test('a private phone build is a page and a few files named by what is in them',
     assert.ok(!game.includes("'./tools/crew-orders.html'"));
     assert.ok(!read(reach).includes('@import'));
     for (const f of ['favicon.svg', '.nojekyll', 'assets/ui/reach/btn-hull.webp', 'src/audio/field/wind.mp3']) assert.ok(files.includes(f), f);
+    // Lantern Isle's model and painting too: an old page can't draw a new model with its old code.
+    const isle = files.filter((f) => f.startsWith('assets/harbour/'));
+    assert.ok(isle.length && isle.every((f) => /^assets\/harbour\/\w+-[0-9a-f]{10}\.[a-z.]+$/.test(f)), isle.join(', '));
+    const asker = { 'isle-': game, 'horizon-': read(reach) };
+    for (const [name, text] of Object.entries(asker)) assert.ok(text.includes(isle.find((f) => basename(f).startsWith(name))), name);
     assert.ok(!files.some((f) => f.endsWith('.blend')));
     await assert.rejects(stage(out), /not empty/);
   } finally { rmSync(out, { recursive: true, force: true }); }

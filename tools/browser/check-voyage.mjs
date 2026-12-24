@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { startReachPreview } from '../serve.mjs';
 import { startSession, VIEWPORTS } from './cdp.mjs';
+import { openPage } from './shipPages.mjs';
 
 const s = await startSession();
 const { server, url } = await startReachPreview();
@@ -28,8 +29,7 @@ async function open() {
   await shot('harbour');
   assert.ok(await s.click('.hud-button--sail'));
   assert.ok(await wait("!!document.querySelector('#voyage[open].fleet [data-order]')"));
-  assert.ok(await s.click('#voyage [data-tab=log]'));
-  assert.ok(await s.click('#voyage [data-tab=record]'));
+  await openPage(s,'record');
   assert.ok(await s.click('#voyage [data-trial]'));
   assert.ok(await wait("!!document.querySelector('#voyage[open]:not(.fleet) [data-order]')"));
 }
@@ -101,8 +101,7 @@ try {
   })()`);
   assert.ok(await s.click('.hud-button--sail'));
   assert.ok(await wait("!!document.querySelector('#voyage[open].fleet [data-order]')"));
-  assert.ok(await s.click('#voyage [data-tab=log]'));
-  assert.ok(await s.click('#voyage [data-tab=record]'));
+  await openPage(s,'record');
   assert.ok(await s.click('#voyage [data-trial]'));
   assert.ok(await wait("!!document.querySelector('#voyage[open]:not(.fleet) [data-order]')"));
   await tap('again');
