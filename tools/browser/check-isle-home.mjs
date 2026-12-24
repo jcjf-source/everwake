@@ -1,6 +1,7 @@
 /** Lantern Isle in 3D: its places by button and by tapping the island, a repair, the pages with a picture of their
  * own, and the ordinary dock when the picture is lost or cannot load.
- *   node tools/browser/check-isle-home.mjs [folder for screenshots] */
+ *   node tools/browser/check-isle-home.mjs [folder for screenshots]
+ * VIEWPORT=390x844 plays one shape, and PART=new, places, tap or flat one of its parts, to run several at once. */
 import assert from 'node:assert/strict';
 import { startReachPreview } from '../serve.mjs';
 import { startSession, VIEWPORTS } from './cdp.mjs';
@@ -22,7 +23,7 @@ function captain(chains,more={}) {
   g.progress.reach=doneBy(s);
   return g;
 }
-const shots=process.argv[2],only=process.env.VIEWPORT;
+const shots=process.argv[2],only=process.env.VIEWPORT,part=process.env.PART,plays=id=>!part || part===id;
 const s=await startSession();
 const {server,url}=await startReachPreview();
 // (The first shows everything from the start. A new captain is taught.)
@@ -82,10 +83,9 @@ try {
     const name=w+'x'+h;
     if(only && only!==name) continue;
     await s.setViewport({...(shapes.find(v=>v.w===w && v.h===h) ?? VIEWPORTS[2]),w,h});
-    await s.send('Page.navigate',{url});
-    await wait("!!document.querySelector('.hud-button--sail')");
 
     // A new captain, taught as a player is: a ship to choose and a course, with the island behind them. A ruin can be looked at.
+    if(plays('new')) {
     await s.send('Page.navigate',{url:taught.url});
     await wait("!!document.querySelector('.hud-button--sail')");
     await load(captain(0,{kills:0,miles:0}),taught.url);
@@ -102,12 +102,15 @@ try {
     assert.equal(await page(),'isle-forge');
     await fits();
     await shot(name+'-ruin');
+    }
+    if(part==='new' || part==='flat') { console.log('ok',name,part);continue; }
 
     await s.send('Page.navigate',{url});
     await wait("!!document.querySelector('.hud-button--sail')");
     // Three chains, a purse, and one building half mended.
     await load(captain(3,{bank:900,pearls:80,harbour:{refuge:1,beacon:1,forge:1}}));
     await island();
+    if(plays('places')) {
     assert.equal(await s.ev("document.querySelectorAll('.isle-place').length"),7);
     await shot(name+'-home');
     for(const place of ['yard','forge','chart','beacon','refuge','fire','boat']) {
@@ -133,13 +136,16 @@ try {
     await tap('.isle-place[data-place=fire]');
     await wait("document.querySelector('#voyage').hasAttribute('data-isle')");
 
-    // The same places by tapping the island. Open water goes back to all of it.
     if(await s.ev("!document.querySelector('.isle-reset').hidden")) await tap('.isle-reset');
     await tap('.isle-place[data-place=boat]');
     await s.wait(900);
     await s.ev("document.querySelector('[data-close]').click()");
     await s.wait(500);
     await island();
+    }
+    if(part==='places') { console.log('ok',name,part);continue; }
+
+    // The same places by tapping the island.
     const yard=await find('Shipyard',[.72,.65]);
     await s.tap(...yard,true);
     await s.wait(500);
@@ -153,11 +159,13 @@ try {
     await tap('#voyage [data-tab=harbour]');
     assert.equal(await page(),'harbour');
     await shot(name+'-lost');
-    console.log('ok',name);
+    console.log('ok',name,part ?? '');
   }
 
   // Without 3D it is never asked for.
-  if(!only) {
+  if(!only && plays('flat')) {
+    await s.send('Page.navigate',{url});
+    await wait("!!document.querySelector('.hud-button--sail')");
     await load(captain(3),url+(url.includes('?')?'&':'?')+'view=flat');
     await open();
     assert.equal(await s.ev("document.querySelectorAll('.isle-place, .isle-view').length"),0);
