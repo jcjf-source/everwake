@@ -11,7 +11,9 @@ import { CHART, chartWorld, mooring, seaFoes, shoreGuard } from '../src/world/se
 import { roamer } from '../src/world/seaLife.js';
 import { siteOrders } from '../src/systems/fleet.js';
 import { serializeGame, restoreGame } from '../src/systems/persistence.js';
+import { deckSize } from '../src/systems/deck.js';
 import { launchFixture, issueOrder } from '../tools/sim/shoreFixtures.mjs';
+import { startAtHarbour, startWithDeck } from '../tools/previewReach.js';
 
 const {shore,resume,world}=launchFixture();
 const companies=new Set(COMPANIES.flat().map(d=>d.id));
@@ -106,4 +108,15 @@ test('the lost companies are as strong as their chart says, on the page, in the 
   issueOrder(g,'site.3');
   const [foe]=resume(serializeGame(g)).battle.enemies();
   assert.deepEqual([foe.maxHealth,foe.attack],[world.companies.provost.health,world.companies.provost.attack]);
+});
+
+test('the preview starts with the deck the shore was tuned against, and it is a save that loads',()=>{
+  const g=startWithDeck('everwake'),p=g.player;
+  assert.equal(p.maxHealth,36);
+  assert.equal(deckSize(g),23);
+  const r=restoreGame(serializeGame(g));
+  assert.ok(r.ok,r.error);
+  assert.deepEqual(r.game.player.deck,p.deck);
+  // The bare start stays what it was, for every fixture that counts on it.
+  assert.equal(startAtHarbour('everwake').player.maxHealth,28);
 });

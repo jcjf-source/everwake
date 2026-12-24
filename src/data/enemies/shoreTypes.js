@@ -110,9 +110,9 @@ for(const row of COMPANIES) for (const d of row) Object.freeze(d.shore);
 /** How strong each of them is on a new chart: { type: { health, attack } }. The numbers above were set against a
  * traveller fresh from the sanctuary. Nobody comes down the stair like that, so a chart drawn since 2026-12-24 brings
  * them up to a deck that has beaten a keeper (tools/sim/landfalls.mjs). An older chart keeps the numbers above. */
-const HARDER={soldier:[1,0],captain:[1,0]};
-export const SHORE_STRENGTH=Object.freeze(Object.fromEntries(COMPANIES.flat().map(d=>{
-  const [times,more]=HARDER[d.shore.role===2?'captain':'soldier'];
+const HARDER=[[1.2,3],[1.25,7],[1.15,2],[1.2,6],[1.2,6],[1.25,6]],CAPTAIN=[1.25,2];
+export const SHORE_STRENGTH=Object.freeze(Object.fromEntries(COMPANIES.flatMap((row,sea)=>row.map((d,i)=>{
+  const [times,more]=i===2?CAPTAIN:HARDER[sea];
   return [d.id,Object.freeze({health:Math.round(d.health*times),attack:d.attack+more})];
-})));
+}))));
 supplyShoreEnemies(COMPANIES.flat());
