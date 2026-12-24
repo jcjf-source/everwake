@@ -9,8 +9,8 @@ import { chainAt } from '../systems/fallingChain.js';
 import { breakerAt } from '../systems/breakers.js';
 import { createSea, HORIZON, buoyancy } from './voyageSea.js';
 import { shipArt, monsterArt, wash, cliffs, wreckArt, signalArt, smoke, strandArt } from './voyageArt.js';
-import { drawSkiff } from './skiffStage.js';
-import { drawVisitor } from './navalStage.js';
+import { drawSkiff, releaseSkiff } from './skiffStage.js';
+import { drawVisitor, releaseVisitors } from './navalStage.js';
 import { paintLandfall, paintGuest } from './paintedLandfall.js';
 import { guestKey } from './coldLantern.js';
 import { nellAboard } from '../data/wanderers.js';
@@ -341,6 +341,12 @@ export function voyageView(water, art, s, world) {
         if (effects.length>5) effects.shift();
       }
     },
-    close() { resize.disconnect(); cancelAnimationFrame(frame); sea?.dispose(); },
+    close() {
+      resize.disconnect();
+      cancelAnimationFrame(frame);
+      sea?.dispose();
+      releaseSkiff();
+      releaseVisitors();
+    },
   };
 }

@@ -2,7 +2,8 @@
  * The Lantern Skiff seen close to: on the deck view, in a sea battle and on her card in the shipyard.
  *
  * She is drawn in 3D onto a canvas of her own, which the sea's painted layer (voyageView.js) then lays on the
- * water. One renderer serves the page. Her light follows the coast's sky (voyageSea.js `coastLight`), and her
+ * water. One renderer serves the page while the ship's screen is open, and is let go with it (`releaseSkiff`:
+ * its shadow map and picture are some 45 MB). Her light follows the coast's sky (voyageSea.js `coastLight`), and her
  * lanterns take over as it darkens. Grain, weave and the twist of rope are worked out in the shader, so there
  * are no textures to load; the sails let the low sun through.
  *
@@ -14,6 +15,7 @@ import { SKIFF } from './skiffModel.js';
 import { coastLight } from './voyageSea.js';
 import { BANNERS } from '../data/banners.js';
 import { PROW_SHAPES } from './voyageArt.js';
+import { strikeStage } from './freeCanvas.js';
 
 /** Her length and height in model units, bowsprit lantern and pennant included, and where her waterline crosses the picture. */
 const FRAME = Object.freeze({ width: 3.3, height: 2.75, below: 0.42 });
@@ -231,7 +233,7 @@ function surroundings(renderer) {
   })));
   const pmrem = new THREE.PMREMGenerator(renderer);
   let made = null;
-  return (light) => {
+  const reflect = (light) => {
     uniforms.haze.value.copy(light.haze); uniforms.zenith.value.copy(light.zenith);
     uniforms.sun.value.copy(light.sun); uniforms.sea.value.copy(light.sea);
     const next = pmrem.fromScene(scene, 0.03);
@@ -239,6 +241,8 @@ function surroundings(renderer) {
     made = next;
     return next.texture;
   };
+  reflect.dispose = () => { made?.dispose(); pmrem.dispose(); for (const o of scene.children) { o.geometry.dispose(); o.material.dispose(); } };
+  return reflect;
 }
 
 function build() {
@@ -400,16 +404,26 @@ function build() {
     renderer.render(scene, camera);
     return canvas;
   }
-  return { draw, lost: () => renderer.getContext().isContextLost() };
+  return {
+    draw,
+    lost: () => renderer.getContext().isContextLost(),
+    dispose: () => strikeStage({ canvas, renderer, scene, others: [around, glowMap] }),
+  };
 }
 
 let stage;
-/** The one renderer, made when she is first seen close to; null where she cannot be drawn in 3D. */
+/** The one renderer, made when she is next seen close to; null where she cannot be drawn in 3D. */
 export function skiffStage() {
   if (stage === undefined) {
     try { stage = SKIFF ? build() : null; } catch (err) { console.warn('Lantern Skiff: using the painted boat', err); stage = null; }
   }
   return stage?.lost() ? null : stage;
+}
+/** The ship's screen is closed: give back what the renderer holds. The next look at her makes another. */
+export function releaseSkiff() {
+  if (!stage) return; // (never made, or it can't be: that need not be found out again)
+  stage.dispose();
+  stage = undefined;
 }
 
 /**
