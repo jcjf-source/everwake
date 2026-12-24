@@ -57,7 +57,8 @@ function portal(r,h,lit) {
   if(lit)lamp([-.48,.943,r+.235],.93);
 }
 
-export function beacon(whole) {
+export function beacon(level) {
+  const whole=level===2;
   const radius=y=>1.086-.123*y;
   drum(-.206,.4,1.35,1.27,slate);
   drum(.09,.113,1.31,1.33,0x87817a);
@@ -132,7 +133,12 @@ export function beacon(whole) {
   chip([.332,5.347,0],.095,.07,.06,brass,M.metal);
 }
 
-export function chart(whole) {
+/** What lighting the great lamp adds to the finished lighthouse. */
+export function greatLamp() {
+  for(let j=-5;j<=5;j++)drum(lensHeight+.068*j,.064,.6-.006*j*j,.61-.006*j*j,j%2?0xffc35c:0xffedc0,M.light,18);
+}
+export function chart(level) {
+  const whole=level===2;
   drum(-.08,.24,1.19,1.18,slate);
   drum(.14,1.117,1.01,1,0x453639);
   for(let i=0;i<8;i++)ashlar(.143+i*.146,.146,1.04,1.039,block,18);
