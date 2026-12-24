@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { lighting } from '../cairn/light.js';
-import { sites, buildings, ties, offset } from './plan.js';
+import { sites, ties, offset } from './plan.js';
 import { destination, standing } from './visit.js';
 import { makeLights } from './lights.js';
 import { makeMooring } from './mooring.js';
@@ -31,7 +31,7 @@ export function createStage(canvas, context, parts, quality) {
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(29, 1, .2, 114);
   const { uniforms: u, material } = lighting();
-  const lights = makeLights(u), mooring = makeMooring(ties), sea = makeTide(u.time, quality);
+  const lights = makeLights(u), mooring = makeMooring(ties), sea = makeTide(u.time, quality, lights.specks);
   const ray = new THREE.Raycaster(), meshes = new Map(), rises = new Map();
   for (const { name, pos, index, pigment, bake } of parts) {
     if (name === 'look:nell') continue;
@@ -54,7 +54,7 @@ export function createStage(canvas, context, parts, quality) {
     if (key === shipKey) return;
     shipKey = key;
     if (ship) { scene.remove(ship.object); ship.dispose(); }
-    ship = makePierShip(id, u, seen);
+    ship = makePierShip(id, u, seen, { material });
     ship.object.rotation.order = 'YXZ';
     scene.add(ship.object);
     mooring.tie(ship);
@@ -72,8 +72,8 @@ export function createStage(canvas, context, parts, quality) {
     for (const [name, m] of meshes) {
       m.visible = standing(name, visit);
       const own = m.material.uniforms;
-      // Lamps, coals and window panes burn only under a whole roof.
-      if (name.startsWith('ruin:') || name.startsWith('mended:')) own.lightUp.value = 0;
+      // Nothing burns in a ruin.
+      if (name.startsWith('ruin:')) own.lightUp.value = 0;
       if (name === 'lanterns') own.lightUp.value = Number(visit.lanterns);
       if (name === 'gear:armor') own.tint.value.set(...(visit.mail ? [.88, 1.01, 1.12] : [.82, .58, .39]));
     }
@@ -85,7 +85,7 @@ export function createStage(canvas, context, parts, quality) {
   function highlight(id) {
     marked = id;
     for (const [name, m] of meshes) m.material.uniforms.selection.value = id && destination(name, shown)?.station === id ? .72 : 0;
-    ship?.object.traverse((o) => { const s = o.material?.uniforms?.selection; if (s) s.value = id === 'boat' ? .72 : 0; });
+    ship.object.material.uniforms.selection.value = id === 'boat' ? .72 : 0;
   }
 
   /** How far in she is: 0 out on the water, 1 at the pier with her lines made fast. */
@@ -135,16 +135,11 @@ export function createStage(canvas, context, parts, quality) {
   }
   function hit(x, y) {
     ray.setFromCamera({ x: x * 2 - 1, y: 1 - y * 2 }, camera);
-    for (const { object } of ray.intersectObjects(targets, true)) {
-      let o = object;
-      while (o && !o.name) o = o.parent;
-      if (o) return o.name;
-    }
-    return '';
+    return ray.intersectObjects(targets, false)[0]?.object.name ?? '';
   }
   return {
     meshes, camera, renderer, view, draw, hit, update, highlight, berth, rise, sky: sea.sky,
-    setSize: (w, h, dpr = 1) => renderer.setDrawingBufferSize(w, h, dpr),
+    setSize(w, h, dpr = 1) { renderer.setDrawingBufferSize(w, h, dpr); lights.grain(dpr); },
     /** Draw once out of sight, everything lit, so no shader is left to build when the island is first seen. */
     warm() {
       renderer.setDrawingBufferSize(16, 12, 1);
@@ -161,6 +156,5 @@ export function createStage(canvas, context, parts, quality) {
       lights.dispose();
       renderer.dispose();
     },
-    buildings,
   };
 }

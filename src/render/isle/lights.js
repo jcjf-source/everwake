@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { makeFire } from '../cairn/fire.js';
-import { sites, hearth, jetty, banner, lensHeight, offset } from './plan.js';
+import { sites, hearth, jetty, banner, lanterns as racks, lensHeight, offset } from './plan.js';
 
 const { sin, cos } = Math;
 const vec = (p) => new THREE.Vector3(...p);
@@ -154,11 +154,12 @@ function makeColours(time) {
 
 /** Everything on the island that burns, glows, smokes or flies. `u` are the Cairn shader's shared uniforms. */
 export function makeLights(u) {
-  const group = new THREE.Group(), map = feather();
-  const sprite = (color, add = true) => {
+  // (`specks`, the sparks of the hearth and the smoke, are too small for the water to show.)
+  const group = new THREE.Group(), specks = new THREE.Group(), map = feather();
+  const sprite = (color, add = true, home = group) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, color, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
     s.renderOrder = 5;
-    group.add(s);
+    home.add(s);
     return s;
   };
   const flames = FLAMES.map((flame, i) => {
@@ -184,18 +185,16 @@ export function makeLights(u) {
   const coals = vec(offset(hearth, 0, .195, 0));
   bowl(coals, .803);
   const stove = bowl(vec(at('forge', .405, .858, .233)), .37);
-  group.add(beam.group, second.group, colours, sparks.mesh);
-  const motes = Array.from({ length: 38 }, (_, i) => sprite(i % 3 ? 0xffae41 : 0xffda71));
+  group.add(beam.group, second.group, colours, sparks.mesh, specks);
+  const motes = Array.from({ length: 38 }, (_, i) => sprite(i % 3 ? 0xffae41 : 0xffda71, true, specks));
   const stacks = [vec(at('forge', .513, 2.965, -.316)), vec(at('refuge', .873, 2.49, -.397))];
-  const smoke = Array.from({ length: 22 }, () => sprite(0x8e8582, false));
-  // The dark lanterns by the cottages catch the beam as it goes by.
-  const glints = Array.from({ length: 3 }, (_, i) => {
+  const smoke = Array.from({ length: 22 }, () => sprite(0x8e8582, false, specks));
+  // The keepers' lanterns up the great stair. Dark, their glass catches the beam as it goes by.
+  const glints = racks.map((p) => {
     const s = sprite(0xf5dfb4);
-    s.scale.setScalar(.527);
-    s.position.fromArray(at('refuge', -1.1 + .369 * i, .742, 1.708));
-    return s;
+    s.position.fromArray(p);
+    return { s, towards: Math.atan2(p[0] - lens.x, p[2] - lens.z) };
   });
-  const ray = vec(at('refuge', -.73, .742, 1.699)).sub(lens), towards = Math.atan2(ray.x, ray.z);
   u.lanternAt.value.fromArray(offset(hearth, .87, .23, .4));
 
   let levels = {}, lamp = false, lanterns = false, fresh = null, ship = null;
@@ -205,7 +204,9 @@ export function makeLights(u) {
   const waking = (id) => fresh?.gain.kind === 'level' && fresh.gain.station === id ? Math.max(0, fresh.t * 1.6 - .6) : 1;
 
   return {
-    group,
+    group, specks,
+    /** Sparks are counted in the canvas's own pixels, `n` of them to a CSS pixel. */
+    grain(n) { sparks.uniforms.grain.value = 1.35 * n; },
     show(visit) { ({ levels, lamp, lanterns } = visit); },
     follow(next) { ship = next; },
     rise(gain, t) {
@@ -231,7 +232,7 @@ export function makeLights(u) {
         f.haze.scale.setScalar(f.size * (on < 1 ? .5 + .5 * on : 1));
         f.haze.material.opacity = f.glow * Math.sqrt(on) * flicker;
       });
-      stove.visible = levels.forge === 2;
+      stove.visible = levels.forge === 2 && waking('forge') > 0;
       const burning = levels.beacon === 2, wake = waking('beacon');
       const power = lamp ? fresh?.gain.kind === 'lamp' ? fresh.t : 1 : 0;
       beam.group.visible = core.visible = spill.visible = burning;
@@ -247,9 +248,11 @@ export function makeLights(u) {
       core.scale.setScalar(2.16 * (1 + .35 * power));
       spill.material.opacity = .613 * (.912 + flash) * wake * (1 + .3 * power);
       core.material.opacity = .736 * (.912 + flash) * wake * (1 + .3 * power);
-      glints.forEach((s, i) => {
+      glints.forEach(({ s, towards }, i) => {
         // (Alight, they need no beam.)
-        s.material.opacity = lanterns ? .4 * flicker : burning ? .826 * Math.max(0, cos(angle - towards - .094 * (i - 1))) ** 181 : 0;
+        const flash = burning ? Math.max(0, cos(angle - towards)) ** 120 : 0;
+        s.material.opacity = lanterns ? .42 + .04 * sin(t * 7 + i * 2.4) : .826 * flash;
+        s.scale.setScalar(lanterns ? .95 : .527);
         s.visible = s.material.opacity > .004;
       });
       mast.visible = !!ship?.lantern;
