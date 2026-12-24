@@ -63,6 +63,8 @@ export function drawCoastFeatures(ctx, view, tiles, boat) {
 // fallback and the captain's chart. Islands retain their cell borders.
 const depthLayers=new WeakMap();
 // Each band's full width in hex sizes (half of it lies on the water), its colour (the sand's own if none) and a wash over that.
+// A rocky shore's: the broken water off it, then the wet foot of the rock.
+const crag=[[1.02,'rgba(255,196,160,.13)'],[.66,'rgba(255,240,228,.34)'],[.42,'rgba(255,246,238,.88)'],[.26,'#3b3038']];
 const beach=[[1.02,'rgba(255,196,160,.13)'],[.76,'rgba(255,208,178,.2)'],[.52,'rgba(255,240,228,.72)'],[.44,null,'rgba(58,26,34,.42)'],[.27,null]];
 export function depthWash(ctx,width,height,size) {
   let layer=depthLayers.get(ctx);
@@ -78,16 +80,21 @@ export function depthWash(ctx,width,height,size) {
   wash.clearRect(0,0,w/scale,h/scale);
   const clip=new Path2D();
   const corners=hexCorners(0,0,size+.6);
-  const beaches=new Map();
+  const beaches=new Map(),crags=new Path2D();
+  let rocky=false;
+  const outline=(path,p)=>{
+    path.moveTo(p.x+corners[0].x,p.y+corners[0].y);
+    for (let i=1;i<6;i++) path.lineTo(p.x+corners[i].x,p.y+corners[i].y);
+    path.closePath();
+  };
   return {
     /** A hex of sand: its beach runs on under the water next to it, as in the lit view. */
     shore(p,fill) {
       if (!beaches.has(fill)) beaches.set(fill,new Path2D());
-      const path=beaches.get(fill);
-      path.moveTo(p.x+corners[0].x,p.y+corners[0].y);
-      for (let i=1;i<6;i++) path.lineTo(p.x+corners[i].x,p.y+corners[i].y);
-      path.closePath();
+      outline(beaches.get(fill),p);
     },
+    /** A hex of rock (crags.js): the sea breaks white at its foot. */
+    crag(p) {rocky=true;outline(crags,p);},
     add(p,fill) {
       clip.moveTo(p.x+corners[0].x,p.y+corners[0].y);
       for (let i=1;i<6;i++) clip.lineTo(p.x+corners[i].x,p.y+corners[i].y);
@@ -107,6 +114,11 @@ export function depthWash(ctx,width,height,size) {
         ctx.strokeStyle=colour??fill;
         ctx.stroke(path);
         if (over) {ctx.strokeStyle=over;ctx.stroke(path);}
+      }
+      if (rocky && size>9) for (const [wide,colour] of crag) {
+        ctx.lineWidth=size*wide;
+        ctx.strokeStyle=colour;
+        ctx.stroke(crags);
       }
       ctx.restore();
     },

@@ -1,4 +1,4 @@
-/** Where the Reach's sea meets its land. Nothing here is drawn by itself: the water's own mesh is
+/** Where the sea meets the land, in the Reach and above the stair (landWater.js). Nothing here is drawn by itself: the water's own mesh is
  * lifted to the lip of each beach (glTerrain.js waterSurfaceArrays), and its shader paints the sand on
  * that slope and runs the sea up and down it. So a shore costs no mesh, no pass and no texture more.
  *
@@ -45,18 +45,25 @@ export function strandAt(out, away, shores, count) {
   return out;
 }
 
+/** GLSL: how many waves have come in at `p` (each stretch of coast has its own time in the wave). The spray off
+ * the rocks keeps to it too (rockyShore.js). It reads `vn`, uWaterTime and uWaterQ. */
+export const strandBeat = `
+  float strandTime(vec2 p, float bend) {
+    return uWaterTime*.145+(uWaterQ > .5 ? 1.25*vn(p*.42+9.)+.12*bend : .5*bend+dot(p,vec2(.11,.07)));
+  }`;
+
 /** GLSL, before the water is coloured. `d`, the way to the land, becomes the way to the tide's edge. */
 export const strandEdge = `
   // (Before the first ship is taken the harbour has the lakes' water, which reads no foam of its own.)
-  if (uStrand > .5 && uTide.x < .5) tideLace = texture2D(uTideFoam,(wP-vec2(.05,.02)*uWaterTime)/2.3);
+  if (uStrand > .5 && uFine < .5) tideLace = texture2D(uTideFoam,(wP-vec2(.05,.02)*uWaterTime)/2.3);
   if (uStrand > .5 && vShoreD < .98) {
-    float slack = 1.-.7*vStill.y;
+    // A lake only laps at its edge, and a marsh hardly that.
+    float slack = (1.-.7*vStill.y)*max(uTide.x,.3+.7*wSea);
     float grainy = uWaterQ > .5 ? vn(wP*4.3+1.7)-.5 : 0.;
     // Spits and bays of its own, longer than a hex's side, so the edge does not turn at every corner.
     float bend = vn(wP*1.15+4.2)-.5;
     sWide = max(0.,vStrand.w*(1.+.35*bend+.5*grainy)+smoothstep(0.,.07,vStrand.w)*(.04+.36*bend));
-    // Each stretch of coast has its own time in the wave.
-    sPhase = fract(uWaterTime*.145+(uWaterQ > .5 ? 1.25*vn(wP*.42+9.)+.12*bend : .5*bend+dot(wP,vec2(.11,.07))));
+    sPhase = fract(strandTime(wP,bend));
     sRun = smoothstep(0.,.3,sPhase)*(1.-smoothstep(.3,.97,sPhase));
     sHigh = sWide*(.72+.12*uStorm+.3*grainy-.3*bend)*slack;
     sSea = vShoreD-sWide;
@@ -96,9 +103,11 @@ export const strandWash = `
     float trail = smoothstep(.36,.0,sheet)*step(0.,sheet)*(.16+.30*rush);
     float left = sPhase < .3 ? 0. : smoothstep(.03,0.,abs(sSea+sHigh))*(1.-smoothstep(.45,.95,sPhase))*.45;
     float next = smoothstep(.08,.0,abs(sSea-.03-.62*(1.-sPhase)))*smoothstep(.25,.8,sPhase)*.40;
-    float froth = max(max(lip,trail),max(left,next))*sandy*thick;
-    // Off rock there is no run to spend it on. It heaps at the foot.
-    froth = max(froth,(1.-sandy)*smoothstep(.13+.17*sRun+.1*uStorm,0.,vShoreD)*(.5+.35*sRun));
+    float froth = max(max(max(lip,trail),left)*sandy,next)*thick;
+    // Off rock there is no run to spend it on. It heaps at the foot, is flung back white, and drains off in rags.
+    float flung = smoothstep(.04,.16,sPhase)*(1.-smoothstep(.2,.8,sPhase));
+    float foot = smoothstep(.15+.34*flung+.1*uStorm,0.,vShoreD+.10*(tideLace.b-.5));
+    froth = max(froth,(1.-sandy)*foot*(.42+.5*flung));
     if (sheet < 0. && sandy > .5) wFoam = 0.;
     froth *= (1.+.3*uStorm)*(1.-.75*vStill.y);
     // Mostly a soft sheet, with only the thickest of it drawn in threads.

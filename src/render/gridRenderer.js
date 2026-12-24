@@ -21,6 +21,7 @@ import { hexToScreen } from './gridView.js';
 import { tileFill } from './terrainStyle.js';
 import { drawTerrainDetails, drawSanctuary } from './terrainArt.js';
 import { drawCoastFeatures, depthWash } from './coastArt.js';
+import { cragColour, shoreColour } from './coastStyle.js';
 import { drawStepRim, drawRoute, drawNoWayMarker, drawPlayer } from './entityArt.js';
 import { tokenPoint } from './motion.js';
 import { FOG, canSee } from '../world/mapMemory.js';
@@ -134,12 +135,15 @@ export function drawGrid(ctx, frame, known = null) {
   const buckets = new Map();
   const water=frame.boat ? depthWash(ctx,width,height,size) : null;
   for (const t of tiles) {
-    const fill = tileFill(t);
+    let fill = tileFill(t);
     if (water && t.sea) {
       water.add(hexToScreen(view,t),fill);
       continue;
     }
-    if (water && t.terrain === 'sand') water.shore(hexToScreen(view, t), fill);
+    if (water && t.terrain === 'sand') {
+      if (frame.crags?.(t)) { water.crag(hexToScreen(view, t)); fill = `rgb(${cragColour(shoreColour(t)).map(Math.round)})`; }
+      else water.shore(hexToScreen(view, t), fill);
+    }
     const same = buckets.get(fill);
     if (same) same.push(t); else buckets.set(fill, [t]);
   }

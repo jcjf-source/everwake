@@ -1,6 +1,7 @@
 /** Local Reach overlay. Positions come from the walking view so rotation,
  * zoom and the fallback map all agree on the landing and objectives. */
 import { createOutposts } from '../render/shoreSites.js';
+import { cragsOf } from '../render/crags.js';
 import { createBeachCamera } from '../render/beachCamera.js';
 import { hexEquals, hexToPixel } from '../world/hex.js';
 import { BASE_HEX_SIZE as B } from '../render/camera.js';
@@ -161,6 +162,7 @@ export function createShoreMap() {
   let tags=[],shore,panels;
   return {
     prepare:posts.prepare,
+    crags:cragsOf,
     centre:createBeachCamera(),
     draw(ctx,view,game,screen,gl) {
       shore=game.ship.shore;

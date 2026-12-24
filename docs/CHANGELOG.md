@@ -5,6 +5,14 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Water you can read (2026-12-24)
+
+- Deep water looks deep. The open sea goes down dark, with a swell that lifts it and whitecaps when the wind is up.
+- Shallow water looks shallow. You can see the sand and weed on the bottom through it.
+- Waves run up the beaches and draw back, where the water used to stop at the edge of a hex. Lakes and rivers only lap at their banks, and the marsh lies still.
+- Each country keeps its own water: ice in the Pale Reach, embers in the Ashen Waste, lights in the Gloamwood.
+- In the [private playtest](expansion1/PLAYTEST.md#start-here), some of the Drowned Reach's coast is now rock. Waves break on the boulders and throw up spray, while the beaches between them keep their wash.
+
 ### Lantern Isle in 3D (private playtest, 2026-12-24)
 
 These changes and the next three sections' are only in the [private playtest](expansion1/PLAYTEST.md#start-here).

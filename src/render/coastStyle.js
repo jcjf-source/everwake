@@ -13,6 +13,9 @@ export const COAST_GROUND = Object.freeze({
   hills: [119, 112, 104], rocky: [92, 83, 91],
 });
 
+/** Shore the sea has stripped to the stone (crags.js): what sand there is lies between. */
+export const cragColour=c=>c.map((v,i)=>v*.42+COAST_GROUND.rocky[i]*.62);
+
 // Styles for additional campaign islands are supplied only with that
 // map. The colour of explored ground is shared by all three renderers.
 const styles=new Map();

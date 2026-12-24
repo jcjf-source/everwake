@@ -1254,6 +1254,7 @@ async function boot() {
         tileAt: sp.tileAt,
         sanctuary: cave ? null : world.sanctuary,
         harbour: !!world.harbour,
+        crags: shoreMap?.crags(world) ?? null, // where its coast is rock
         raft: !atSea() && toolsOf(game).includes('raft'), // the shallows are crossed on it too (render/figurePlace.js raftUnder)
         ui,
         // While the fall is shown (render/fall.js) the player is drawn where they fell, going down.
