@@ -2,6 +2,7 @@
  * when finished. The study has only 0 and 2; `game` adds what only the game shows. */
 import {TAU,PI,range,cos,sin,random,vary,pick,tint,mix,M,local,box,beam,rod,line,tri,quad,chip,lump} from '../cairn/clay.mjs';
 import {oak,bark,birch,iron,bronze,flame,lamp,cask,crate,grey} from '../cairn/timber.mjs';
+import {lamps} from '../../src/render/isle/plan.js';
 
 const both=[-1,1],old=0x524136,gold=0xe0a258,rope=0xa38a65,coal=0x2b2229;
 const wood=()=>vary(pick([oak,birch,0x725138]));
@@ -118,8 +119,8 @@ export function refuge(level,game=false) {
   chimney(.873,-.397,sound?2.348:1.435);
   shingles(w+.257,d+.337,h,1.062,true,sound,sound&&!whole);
   if(sound)local([0,1.595,.948],0,()=>local([0,0,0],0,()=>window([0,0,0],whole,false),.653));
+  if(sound)lamp(lamps.refuge,1.005);
   if(whole){
-    lamp([-.333,1.003,1.172],1.005);
     if(!game)rack();
   } else if(sound) {
     // The roofers' ladder and what is left of the shingles.
@@ -201,7 +202,13 @@ export function forge(level,game=false){
   shingles(1.456,1.142,1.395,.943,false,whole);
   if(game){
     bench(level);
-    if(level===1)tarpaulin(1.456,1.142,1.395,.943);
+    if(level===1){
+      tarpaulin(1.456,1.142,1.395,.943);
+      // A lantern on a line from the rafters, over the bench.
+      const [x,y,z]=lamps.forge;
+      rod([x,y+.2,z],[x,1.96,z],.014,.014,rope,M.y,5);
+      lamp(lamps.forge,1.1);
+    }
   }
   // The iron anvil stands forward of the fire.
   rod([-.462,.04,1.178],[-.462,.44,1.178],.247,.19,oak,M.y,10);
@@ -281,7 +288,7 @@ export function yard(level,game=false) {
       }
       rod([-1.708,1.57,-.061],[-1.708,1.57,.058],.129,.129,birch,M.z,9);
       line([[-1.71,1.472,0],[-1.75,1.277,0],[-1.667,1.227,0],[-1.564,1.252,0],[-1.521,1.353,0]],.027,iron);
-      if(whole)lamp([.36,1.952,.058],1.33);
+      lamp([.36,1.952,.058],1.33);
     }else{
       beam([.352,H,.021],[-1.39,.841,.073],.146,.157,wood());
       line([[-1.236,.924,.113],[-.754,.527,.145],[-.113,.473,.046],[0,1.097,.094]],.027,rope);
