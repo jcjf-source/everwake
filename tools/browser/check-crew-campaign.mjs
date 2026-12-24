@@ -106,6 +106,7 @@ async function play() {
   const before=await ship();
   const {state,rig}=resume(before);
   const order=example(state,rig),p=plot(state,order,rig);
+  assert.ok(await ev(at('#game')+'.scrollWidth<='+at('#game')+'.clientWidth'),'The board fits its screen: '+before.hullId+' against '+before.battle.type);
   await arrange(p);
   assert.deepEqual((await ship()).battle,before.battle);
   await tap('#commit');

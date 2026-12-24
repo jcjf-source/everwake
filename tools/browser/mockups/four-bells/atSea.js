@@ -43,7 +43,7 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
   const intent=document.createElement('div');
   intent.id='enemyMove';
   const trait=document.createElement('div');
-  trait.id='trait';
+  trait.id='foeRule';
   get('enemyOrder').after(intent,trait);
   document.body.classList.add('campaign');
   label('fleet',trial?'Back to yard':'Pause',trial?'anchor':'pause');
