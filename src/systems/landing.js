@@ -37,6 +37,6 @@ export function prepareParty(s,guard) {
   const advice=[];
   if(improve) advice.push('Fit launch '+aim+' at a secure dock.');
   if(train) advice.push('Hunt at sea or claim outposts for company rank '+level+'.');
-  if(!advice.length && !tier) advice.push('The first launch refit unlocks three parties.');
+  if(!advice.length && !tier) advice.push('Launch level 1 opens three parties.');
   return {tier,rank,party,aim,level,low:improve || train,advice:advice.join(' ')};
 }

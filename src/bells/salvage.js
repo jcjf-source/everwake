@@ -37,7 +37,7 @@ export function recoverGear(s,discovery) {
     if(discovery && discovery!==item.chart && discovery!==item.wreck || s.bells.mods.includes(item.id)) continue;
     if(gearFound(s,item)) {
       s.bells.mods.push(item.id);
-      s.note+=' Recovered '+item.name+'. Fit it at the dock under Upgrades.';
+      s.note+=' Recovered '+item.name+'. Fit it at the dock under Treasures.';
     } else if(discovery) {
       const next=gearLeads(s,item).find(step=>!step.done);
       s.note+=' '+item.name+' (1/2) · '+next.label+' next.';

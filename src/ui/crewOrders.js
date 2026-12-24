@@ -17,9 +17,9 @@ export function deckButton(s,enabled) {
   const role=roleFor(s.hullId,build.role),wins=s.hullWins?.[s.hullId]??0;
   const hint=role?POSTS[build.post].name+' · −1 crew on '+POSTS[build.post].work:
     wins<SPECIALISE_WINS?wins+'/'+SPECIALISE_WINS+' wins on '+hull.name:'Compare three roles and crew posts';
-  return `<button data-crew-deck><strong>Captain’s deck <span>· ${build.mods.length}/${sockets(s)} sockets</span></strong>
+  return `<button data-crew-deck><strong>Captain’s deck <span>· ${build.mods.length}/${sockets(s)} treasures</span></strong>
     <small>${weapon.name} · ${fitting.name} · ${active?active.name+' tuned':'Edit cards &amp; buy gear'}</small></button>
-    ${tune?'<button class="tune-reward" data-crew-deck="tune"><strong>Tune a hull card</strong><small>First dock secured · Free upgrade</small></button>':
+    ${tune?'<button class="tune-reward" data-crew-deck="tune"><strong>Tune a hull card</strong><small>First dock secured · Free</small></button>':
       active?`<button class="tune-reward" data-crew-deck="roles"><strong>${role?.name??'Ship roles'}</strong><small>${hint}</small></button>`:''}`;
 }
 

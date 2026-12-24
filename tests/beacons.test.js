@@ -9,6 +9,7 @@ import { plan } from '../src/ui/sailing.js';
 import { reachWeather } from '../src/audio/seaBed.js';
 import { escortVictory } from '../src/systems/convoys.js';
 import { CONVOYS } from '../src/data/convoys.js';
+import { inText } from '../src/data/archipelago.js';
 import { lightTower } from '../src/render/beaconArt.js';
 
 const {world:w,shipyard,resume}=launchFixture('iron');
@@ -32,7 +33,7 @@ test('18 different end ports, indexed by delivery and independent of carving pur
     s.storm=true;
     escortVictory(s);
     assert.equal(s.storm,false);
-    assert.ok(s.note.includes(b.name));
+    assert.ok(s.note.includes(inText(b.name)));
     assert.equal(beacons(w,s).length,n+1);
     assert.ok(beaconAt(w,s,b.at));
     assert.equal(s.carvings[b.sea],1);

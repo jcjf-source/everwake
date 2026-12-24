@@ -30,7 +30,7 @@ export const SIGNATURES=[
   ],
   [
     gun('hollow','Hollow shot',1,11,10,'{power} · Quiet +5','Side {power}. Add 5 at 30 Wake or less.',{when:'quiet',then:{power:5}}),
-    sail('smuggler','Smuggler',1,55,'Right · Quiet shot','Turn right 55°. Silence your next powder shot. Shed 14 Wake.',{noise:-14,silence:1}),
+    sail('smuggler','Smuggler’s turn',1,55,'Right · Quiet shot','Turn right 55°. Silence your next powder shot. Shed 14 Wake.',{noise:-14,silence:1}),
     iron('lantern','Far light',1,8,-11,'{power} · Guns → +9','Bow {power} at up to 315 m. Add 9 after firing guns.',{range:315,when:'fired',then:{power:9}}),
   ],
   [

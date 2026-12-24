@@ -10,7 +10,7 @@ const skills=[
     'Turn and shift to meet the breaker bow-first. Check where this puts your other stations.'],
   ['felt',1,'Muffled salvo','Hush',0,'felt',2,64,
     'Fire your next broadside this round without raising Wake. The guns still cost two crew.'],
-  ['grape',1,'Grapeshot','Shot',1,'guns',4,205,
+  ['grape',1,'Point-blank','Shot',1,'guns',4,205,
     'Fire an extra load into an overlapping lane. Armour reduces the hit. Loud.'],
   ['lines',2,'Cut lines','Cut',1,'point',2,54,
     'Interrupt the enemy manoeuvre without spending your harpoon. Red fire and the sea still strike.'],

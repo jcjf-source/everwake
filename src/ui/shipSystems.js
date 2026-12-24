@@ -62,10 +62,10 @@ export function shipSystems(s,menu) {
       ${skill?'<small class="system-training">'+(rank>=skill.rank?'Unlocked':'Rank '+skill.rank)+' · '+skill.name+'</small>':''}
     </button>`;
   });
-  return `<div class="systems-book"><h3>Permanent upgrades</h3>
+  return `<div class="systems-book"><h3>Systems</h3>
     <p>${total} rank${total===1?'':'s'} across the fleet. Each broken chain raises the limit by one, up to rank ${MAX_RANK}.</p>
     ${stationsButton(s)}
     <div class="fleet-grid">${rows.join('')}</div>
-    <p>Figures include your current fittings and mate. ${s.bells?'Card values assume the current sea and approach, before bonuses and enemy armour.':'The battery estimate assumes all three lanes hit an unarmoured target. Each hull rank takes one force off a breaker, down to two.'} Baffles lower Wake. Every second sail rank extends sight.</p>
+    <p>Figures include your current fittings and mate. ${s.bells?'Card values assume the current sea and approach, before bonuses and enemy armour.':'The battery estimate assumes all three lanes hit an unarmoured target. Each Planking rank takes one force off a breaker, down to two.'} Baffles lower Wake. Every second sail rank extends sight.</p>
   </div>`;
 }

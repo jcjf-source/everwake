@@ -36,6 +36,6 @@ export const SEA = Object.freeze({
 export const COAST_SIGHTS = Object.freeze({
   lighthouse: { name: 'Ruined lighthouse', line: 'The lantern is dark. From the broken gallery you can see farther out to sea.' },
   skiff: { name: 'Damaged skiff', line: 'The sail hangs in strips. The boat needs repairs before it can put to sea.' },
-  cottages: { name: 'Abandoned cottages', line: 'Nets dry on the empty quay. Every door stands open.' },
+  cottages: { name: 'Abandoned cottages', line: 'Nets dry on the empty quay. Six doors, all shut.' },
   arch: { name: 'Sea arch', line: 'A stair of pale stone ends in the surf.' },
 });

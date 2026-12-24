@@ -7,7 +7,7 @@ import { seaBrief } from './seaRules.js';
 import { beacons, BEACON_RANGE, BEACON_HUSH, stormy } from '../world/seaWeather.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { landPath, seaPath, port, cleared } from '../world/seaChart.js';
-import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
+import { SEAS, REGIONS, regionOf, flagship, inText, portName } from '../data/archipelago.js';
 import { PARTS, hullOf, knots } from '../data/shipyard.js';
 import { diveList, showDive } from './dive.js';
 import { OFFICERS, drills, mate, renown, landingRules, landingRank } from '../data/company.js';
@@ -46,6 +46,7 @@ import { lastWatchPanel } from './lastWatch.js';
 import { signalButton, signalPage } from './signals.js';
 import { charted, hails } from '../systems/seaSignals.js';
 import { coastBook, departure } from './firstChain.js';
+import { seaTale, seaTales } from './seaTale.js';
 import { coastRoutes } from '../systems/firstChain.js';
 import { daybreak } from './daybreak.js';
 
@@ -130,7 +131,7 @@ export function fleetPanel(dialog,options,show) {
     const count=(n,label)=>n+' '+label+(n===1?'':'s');
     return `<h3>Captain’s log</h3><p>${objective(s)}</p>
       ${signalButton(game)}
-      ${coastBook(game,true)}
+      ${seaTales(game)}${coastBook(game,true)}
       ${lookoutButton(s,sighting())}
       <div class="fleet-summary">Tide ${s.season+1} · ${s.miles} nm · ${count(s.kills,'naval win')} · ${count(s.contracts,'contract')} · ${count(s.losses,'rescue')}</div>
       <p>${s.visits.length-1}/42 islands visited · ${s.sites.length}/168 sites cleared · ${s.chains}/6 chains broken · ${count(s.victories,'Leviathan')} slain</p>
@@ -215,7 +216,7 @@ export function fleetPanel(dialog,options,show) {
           <div class="fleet-grid">${buttons(matching('claim.'+key+'.'+chosen.id))}</div>
           <p>Your other fittings stay in the locker. You can swap them at any secure dock.</p>
           ${tab('prizes','Back to prizes')}`;
-        return `<h3>Prize from ${SEAS[sea].name}</h3><p>${key%2?'Seven patrols defeated':'First blockade broken'}.
+        return `<h3>Prize from ${inText(SEAS[sea].name)}</h3><p>${key%2?'Seven patrols defeated':'First blockade broken'}.
           ${cards.length?'Choose one fitting for your fleet or sell the prize.':'You own every fitting in this sea. Sell the prize for silver.'}</p>
           <div class="fleet-grid">${cards.map(p=>`<button class="fitting" data-pick="${p.id}">
             <small>${fittingUsage(s,p.id)}</small>
@@ -277,9 +278,9 @@ export function fleetPanel(dialog,options,show) {
         return `${dockHulls(s,menu)}
           <div class="fleet-grid">${plot}${buttons(menu.filter(o=>['boss','cast'].includes(o.id) || o.id==='rest' && !plot || o.id==='refit'&&!o.disabled))}
           ${deckButton(s,w.shipping.bells)}
-          ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Upgrade ship')}</div>
+          ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Systems')}</div>
           ${lastWatchPanel(s,true)}
-          ${s.miles?coastBook(game)+signalButton(game):''}
+          ${s.miles?coastBook(game)+seaTale(game,s.chains)+signalButton(game):''}
           ${plot?'<div class="fleet-grid">'+buttons(menu.filter(o=>o.id==='rest'))+'</div>':''}
           ${seaBrief(s.convoy?.sea??s.chains,null,s)}
           ${launchButton(s)}${stationsButton(s)}${lookoutButton(s,sighting())}

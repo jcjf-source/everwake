@@ -1,4 +1,4 @@
-import { REGIONS, portName } from '../data/archipelago.js';
+import { REGIONS, inText, portName } from '../data/archipelago.js';
 import { STORIES } from '../data/islandStories.js';
 import { cleared, mooring } from '../world/seaChart.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
@@ -35,12 +35,12 @@ export function coastObjective(s) {
     const todo=guards(s,id),names=STORIES[id].names;
     if(!todo.length) return 'Take '+names[3]+' to open the dock.';
     if(todo.length===1) return 'Last sentry · '+names[todo[0]];
-    return 'Get past both sentries on '+portName(id)+'.';
+    return 'Get past both sentries on '+inText(portName(id))+'.';
   }
-  if(cleared(s,crown)) return id===crown?'Challenge the Keeper at the dock.':'Return to the Crown to face the Keeper.';
+  if(cleared(s,crown)) return id===crown?'Challenge the Keeper of the Shoals at the dock.':'Return to the Crown to face the Keeper of the Shoals.';
   if(ports>=4) return s.taken.includes(crown)?'Take the Crown lantern.':'Break the blockade at the Crown.';
   const open=outposts.find(p=>s.taken.includes(p) && !cleared(s,p));
-  if(open) return 'Secure the beach on '+portName(open)+'.';
+  if(open) return 'Secure the beach on '+inText(portName(open))+'.';
   if(!ports) return 'Gull Rock · Break the blockade';
   return 'Shattered Coast · '+ports+'/4 docks secured';
 }

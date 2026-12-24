@@ -1,4 +1,4 @@
-import { SEAS } from '../../../../src/data/archipelago.js';
+import { SEAS, withThe } from '../../../../src/data/archipelago.js';
 import { commands } from '../../../../src/bells/cards.js';
 import { orderStyle } from '../../../../src/bells/orderCards.js';
 import { baseCards } from '../../../../src/bells/loadouts.js';
@@ -75,18 +75,18 @@ export function shop(s,draft,kit) {
       `<span class="gear-lead${t.done?' found':''}">${t.done?'✓ ':''}${t.label}</span>`).join(''):'';
     return `<article class="${m.price?'from-fitting':'from-legendary'}">
       <h3>${art(m.icon)} ${m.name}</h3><p>${m.short??m.effect}</p>
-      <footer>${own?`<button data-socket="${m.id}" aria-pressed="${active}" ${full?'disabled':''}>${active?'Remove':full?'Slots full':'Fit upgrade'}</button>`:
-        m.price?purchase(s,m.id):route||`<em>Defeat ${SEAS[m.sea].boss}</em>`}</footer>
+      <footer>${own?`<button data-socket="${m.id}" aria-pressed="${active}" ${full?'disabled':''}>${active?'Remove':full?'No place free':'Fit treasure'}</button>`:
+        m.price?purchase(s,m.id):route||`<em>Defeat ${withThe(SEAS[m.sea].boss)}</em>`}</footer>
     </article>`;
   };
   return `<div class="supplyHead"><strong>${s.bank} silver</strong><span>Purchases are immediate. Save your deck to equip gear.</span>
-    <button data-scroll="upgrades">Upgrades · ${used}/${slots} ↓</button></div>
-    <h4>Weapons &amp; fittings <span>One of each · Each supplies two cards</span></h4>
+    <button data-scroll="upgrades">Treasures · ${used}/${slots} ↓</button></div>
+    <h4>Weapons &amp; deck gear <span>One of each · Each supplies two cards</span></h4>
     <div class="supplies">${MOUNTS.map(m=>quality(m,grade(s,m.id))).join('')}</div>
-    <h4 id="upgradesTitle">Upgrades · ${used}/${slots} <span>Choose what to carry on this ship</span></h4>
+    <h4 id="upgradesTitle">Treasures · ${used}/${slots} <span>Choose what to carry on this ship</span></h4>
     <div class="supplies upgrades">${MODS.filter(m=>m.price).map(upgrade).join('')}</div>
     <h4 id="lostGearTitle">Lost gear <span>Find both parts in any order · Follow routes in the voyage log under Lost gear</span></h4>
     <div class="supplies relics lost-gear">${LOST_GEAR.map(upgrade).join('')}</div>
-    <h4>Guardian relics <span>Use the same upgrade slots</span></h4>
+    <h4>Guardian relics <span>These take the same treasure places</span></h4>
     <div class="supplies relics">${MODS.filter(m=>!m.price && !m.wreck).map(upgrade).join('')}</div>`;
 }

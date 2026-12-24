@@ -30,6 +30,9 @@
 }
 .coast-entry b, .coast-next b { color: var(--gold); }
 #voyage .coast-entry p { margin: .3em 0 0; }
+.tale-leads { display: grid; gap: 6px; }
+#voyage .tale-leads button { display: grid; gap: .25em; width: 100%; text-align: left; }
+#voyage .tale-leads button > span { font-weight: 400; line-height: 1.35; }
 
 #voyage .signal-link {
   display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px;

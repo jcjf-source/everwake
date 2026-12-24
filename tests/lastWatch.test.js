@@ -40,7 +40,7 @@ test('rescue shows actionable leads only on return, keeps a copy for the log and
   assert.equal(lastWatchFits(s),true);
   assert.ok(log.damage[1]);
   assert.match(lastWatchPanel(s,true),/Cast off for wreck · 5 cargo/);
-  assert.match(lastWatchPanel(s,true),/Hull 1 · 8 silver/);
+  assert.match(lastWatchPanel(s,true),/Planking 1 · 8 silver/);
   s.bank=0;
   assert.match(lastWatchPanel(s,true),/data-tale="0"/);
   s.trip++;
