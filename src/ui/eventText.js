@@ -621,7 +621,7 @@ export function choiceFace(c, ctx) {
     const tag = fit ? `Technique · ${BUILD_WORD[fit] ?? fit} ×${builds[fit]}` : 'Technique';
     return { kind: 'technique', tag, fit: fit ?? null, card: cardFaceOf(c.technique, { honed: !!ctx.honed?.(c.technique) }) };
   }
-  if (c.swap) return { kind: 'technique', tag: `Swap · ${cardName(c.for)} leaves`, card: cardFaceOf(c.swap, { honed: !!ctx.honed?.(c.swap) }) };
+  if (c.swap) return { kind: 'technique', tag: 'Swap', card: cardFaceOf(c.swap, { honed: !!ctx.honed?.(c.swap) }) };
   if (c.silver) return { kind: 'supplies', tag: 'Silver', card: null, icon: coinIcon };
   if (c.hone) return { kind: 'hone', tag: 'Hone', card: cardFaceOf(c.hone, { honed: true }) };
   if (c.cut) return { kind: 'cut', tag: 'Cut', card: cardFaceOf(c.cut, { honed: !!ctx.honed?.(c.cut) }) };
