@@ -398,6 +398,11 @@
   #app[data-reach] .hud-zoom { border-width: 5px 2px; border-image-width: 5px; }
   #app[data-reach] #context-actions .hud-button { border-width: 6px 12px; padding-inline: 0.2rem; }
 }
+/* The compass card says its step whole: on a phone a long name takes a second line. */
+@media (orientation: portrait) and (max-width: 640px) {
+  #app[data-reach] #trail { width: max-content; height: auto; min-height: calc(var(--tap) + 12px); }
+  #app[data-reach] #trail .trail__target :is(strong, small) { white-space: normal; }
+}
 /* A narrow phone: the second line of the strip starts clear of the lantern's foot, and an order is said over
    what it is for, so neither is broken in two. */
 @media (max-width: 600px) {
@@ -419,7 +424,7 @@
   #app[data-reach] #trail .trail__clear { width: 38px; }
   #app[data-reach] #trail strong { font-size: 0.95rem; letter-spacing: 0; }
   #app[data-at-sea] #turn-chip { font-family: var(--font-ui); letter-spacing: 0; }
-  #app[data-at-sea] #wake-meter { border-width: 5px 8px; border-image-width: 7px 10px; padding-inline: 0.1rem; letter-spacing: 0; }
+  #app:is([data-at-sea], [data-landing]) #wake-meter { border-width: 5px 8px; border-image-width: 7px 10px; padding-inline: 0.1rem; letter-spacing: 0; }
 }
 @media (pointer: coarse) and (max-width: 733px), (max-width: 640px) {
   #app[data-reach] .wake-bar__meter { border-width: 5px 11px; border-image-width: 7px 12px; padding-block: 0; line-height: 1.1; }
