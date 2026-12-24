@@ -624,7 +624,7 @@ async function shipProgression() {
   assert.equal((await ship()).bank,paid.bank);
   console.log('Compared, pinned, cancelled, retuned and bought one role. Paid once across a reload.');
   await click('#voyage [data-tab=log]');
-  await click('[data-tab=salvage]');
+  await click('.lead-books [data-tab=salvage]');
   await wait("!!document.querySelector('[data-lead=\"tar.0\"]')");
   await shot('ship-trail');
   await click('[data-lead="tar.0"]');
