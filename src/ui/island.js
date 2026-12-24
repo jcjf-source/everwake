@@ -7,7 +7,7 @@ import { landPath, port } from '../world/seaChart.js';
 import { SEAS, regionOf, portName } from '../data/archipelago.js';
 import { BANNERS, sworn } from '../data/banners.js';
 import { PARTIES, skillCount } from '../data/launch.js';
-import { OFFICERS, mate, landingRules } from '../data/company.js';
+import { OFFICERS, shoreMate, landingRules } from '../data/company.js';
 import { STORIES, oathAt } from '../data/islandStories.js';
 import { afterword, islandLine, stranded } from '../data/wanderers.js';
 import { moored } from '../systems/fleet.js';
@@ -33,7 +33,7 @@ export function islandSight(foe,place,guest) {
 
 function partySheet(s,foe,dock,menu,open) {
   const {d}=foe;
-  const p=prepareParty(s,foe),officer=OFFICERS[mate(s)];
+  const p=prepareParty(s,foe),officer=OFFICERS[shoreMate(s)];
   const roles=Object.entries(PARTIES).map(([key,role])=>{
     const order=menu.find(o=>o.id==='party.'+key);
     const isCurrent=role.name===p.party;

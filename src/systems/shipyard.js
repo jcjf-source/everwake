@@ -1,3 +1,4 @@
+import { winsOn } from '../data/harbourLevels.js';
 import { bannerText, systemText } from '../bells/shipText.js';
 import { COAST_LINES } from '../data/keeperNotes.js';
 import { makeBook } from '../bells/armoury.js';
@@ -38,7 +39,7 @@ export { chainsForHull };
 
 export function refitProgress(s) {
   const grade=gradeOf(s);
-  const wins=s.hullWins?.[s.hullId]??0;
+  const wins=winsOn(s);
   return {grade,wins,price:refitCost(s),goal:hullOf(s).slots>=8?null:REFIT_WINS[grade]};
 }
 

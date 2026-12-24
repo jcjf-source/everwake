@@ -1,5 +1,6 @@
+import { works } from '../data/harbourLevels.js';
 import { mateText } from '../bells/shipText.js';
-import { OFFICERS, mate, recruited, drills } from '../data/company.js';
+import { OFFICERS, mate, shoreMate, recruited, drills } from '../data/company.js';
 import { portName } from '../data/archipelago.js';
 import { cardAs } from '../data/battleCards.js';
 import { honeable, cuttable, cardNameIn, takeDeckChoice, isHoned } from './deck.js';
@@ -23,6 +24,10 @@ export function companyOrders(game) {
     const active=mate(s)===id;
     return berthOrder('mate.'+id,t.name,active?'First mate':hired?'Appoint':'Secure '+portName(t.port),active||!hired);
   });
+  if(works(s,'refuge')>1) for(const [id,t] of Object.entries(OFFICERS)) {
+    const active=shoreMate(s)===id;
+    orders.push(berthOrder('ashore.'+id,t.name,active?'Leads ashore':recruited(s,id)?'Send ashore':'Secure '+portName(t.port),active||!recruited(s,id)));
+  }
   const tier=s.launch??0;
   const next=LAUNCH[tier];
   if (next) {
@@ -53,6 +58,11 @@ export function crewCommand(game,id) {
   if (op==='party') {
     s.party=key;
     s.note=partyOf(s).name+' will lead the next fight ashore.';
+    return;
+  }
+  if (op==='ashore') {
+    s.shoreMate=key;
+    s.note=OFFICERS[key].name+' leads the landing party. '+OFFICERS[key].land;
     return;
   }
   if (op==='mate') {
