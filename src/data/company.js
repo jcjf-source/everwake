@@ -1,5 +1,6 @@
 import { sworn } from './banners.js';
 import { oathAt } from './islandStories.js';
+import { DEEDS, deedRules } from './islandDeeds.js';
 import { harbourDrills } from './harbour.js';
 import { launchDrills, launchRules } from './launch.js';
 import { QUESTS, earned } from './islandQuests.js';
@@ -37,6 +38,8 @@ export function landingRules(s) {
     startFocus:Math.floor(level/2), draw:Number(level>=3), attackExpose:Number(level>=4),
   };
   const favours=s.isles?QUESTS.filter(q=>earned(s,q)==='land').map(q=>q.land.rules):[];
+  // What a deed cost and gave counts in the fight with that island's last guard only.
+  if(s.raid && s.raid===s.shore+'.3' && s.deeds?.includes(s.shore)) favours.push(deedRules(DEEDS[s.shore]));
   for(const perks of [OFFICERS[shoreMate(s)].rules,launchRules(s),...favours]) {
     for(const [key,n] of Object.entries(perks)) rules[key]=n===true ? true : (rules[key]??0)+n;
   }

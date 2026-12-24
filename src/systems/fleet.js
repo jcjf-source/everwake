@@ -26,6 +26,7 @@ import { OFFICERS, officerAt, recruited } from '../data/company.js';
 import { islandLine } from '../data/wanderers.js';
 import { diveOrders, diveAction } from './diving.js';
 import { STORIES, oathAt } from '../data/islandStories.js';
+import { deedTask, doDeed } from './deeds.js';
 import { benchShut, build, harbourCarry, harbourOrders, pilotCalls } from './harbour.js';
 import { works, winsOn } from '../data/harbourLevels.js';
 import { BANNERS, sworn } from '../data/banners.js';
@@ -111,7 +112,7 @@ export function siteOrders(game) {
     const enemies=foes.map(id=>ENEMY_TYPES[id].name).join(' + ');
     const nearby=near(site.at,game.player.position);
     return { ...site, foes, done, needs, nearby, enemies,
-      hint:done ? 'Cleared' : needs ? (sentriesToGo(s)===2?'Beat both sentries first':'Beat a sentry first') : site.index ? enemies : 'Supplies and dive chart' };
+      hint:done ? (site.index===1 && s.deeds?.includes(s.shore)?'Deed done':'Cleared') : needs ? (sentriesToGo(s)===2?'Beat both sentries first':'Beat a sentry first') : site.index ? enemies : 'Supplies and dive chart' };
   });
 }
 
@@ -146,6 +147,8 @@ export function fleetOrders(game) {
         list.push(choice('swear',STORIES[s.shore].oath,oathAt(s.shore).text));
       }
     }
+    const deed=deedTask(game);
+    if(deed?.nearby) list.push(choice('deed',deed.title,deed.terms,deed.blocked));
     list.push(...journeyOrders(game));
     // With the cottages mended, officers can change over on any beach.
     if (atDock && !secure(s) && works(s,'refuge')) list.push(...companyOrders(game).filter(o=>/^(mate|ashore)\./.test(o.id)));
@@ -554,6 +557,8 @@ export function fleetApply(game,a) {
     s.damage.fill(false);
     s.hull=Math.min(maxHull(s),s.hull+10);
     s.note='A field repair clears all faults and patches up to 10 hull.';
+  } else if (id==='deed') {
+    doDeed(game);
   } else if (id==='boss') {
     engageAt(game,{id:'guardian',type:'boss',at:s.at,sea:s.chains,kind:SEAS[s.chains].guardian});
   } else if (id==='season') {
@@ -581,6 +586,7 @@ export function fleetApply(game,a) {
     delete s.playtime;
     delete s.signals;
     delete s.isles;
+    delete s.deeds;
     s.hull=maxHull(s);
     s.note='Tide '+(s.season+1)+'. The fleet returns to a stronger sea.';
   } else if (id.startsWith('passage.')) {

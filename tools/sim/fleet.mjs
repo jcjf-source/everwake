@@ -10,6 +10,8 @@
  * --roles=1,2,3 picks a role in each tier. --veteran uses second posts.
  * --strategy=refit|switch|save compares a favourite with a fleet.
  * --lost-gear follows the paired chart and wreck in each sea.
+ * Starts with the lean deck the preview gives. --starter keeps the
+ * sanctuary's own. --deeds does each island's deed instead of a sentry.
  * --signals visits three lights per sea in the Four Bells campaign.
  * --stations trains and uses the crew. --harpoons also bans powder,
  * including gun upgrades and muffled shots. --fleet=1,3,6 picks one
@@ -22,6 +24,7 @@ import { WALKS } from './vaultRoutes.mjs';
 import { QUESTS, earned, questAt, progressAt } from '../../src/data/islandQuests.js';
 import { islandTask } from '../../src/systems/islandJourneys.js';
 import { sentriesToGo } from '../../src/systems/firstChain.js';
+import { deedTask } from '../../src/systems/deeds.js';
 import { createTurnSystem } from '../../src/core/game.js';
 import { serializeGame, restoreGame } from '../../src/systems/persistence.js';
 import { REGIONS, docksNeeded } from '../../src/data/archipelago.js';
@@ -54,7 +57,7 @@ const harpoons=process.argv.includes('--harpoons');
 const ocean=process.argv.includes('--ocean');
 const islands=process.argv.includes('--islands');
 const quests=process.argv.includes('--quests');
-const { startAtHarbour }=await import(ocean?'../previewReach.js?oldCoast':'../previewReach.js');
+const { startAtHarbour, startWithDeck }=await import(ocean?'../previewReach.js?oldCoast':'../previewReach.js');
 const shipyard=ocean || process.argv.includes('--shipyard');
 const choices=process.argv.find(arg=>arg.startsWith('--fleet='))?.slice(8).split(',').map(Number)
   ?? (shipyard || islands?[0,2,4]:harpoons?[0,2,6]:[1,3,6]);
@@ -72,7 +75,8 @@ if(![0,1,2].includes(tuning)) throw Error('Choose --tune=1 or --tune=2');
 if(roles && !tuning) throw Error('Ship roles require a tuned card.');
 const party=process.argv.find(arg=>arg.startsWith('--party='))?.slice(8)??'shields';
 const stations=harpoons || process.argv.includes('--stations');
-const game=startAtHarbour(seed);
+const deeds=process.argv.includes('--deeds');
+const game=(process.argv.includes('--starter')?startAtHarbour:startWithDeck)(seed);
 const w=game.world;
 const turns=createTurnSystem();
 const stats={sails:0,watches:0,orders:0,calls:0,cards:0,rounds:0,fights:0,choices:0,steps:0,escapes:0,dives:0,descents:0,lifts:0,sunkenUses:{}};
@@ -385,6 +389,10 @@ function secure(id) {
       if (i===3 && siteOrders(game)[3].needs) break;
       // The direct route leaves a sentry it doesn't have to fight.
       if (!full && (i===1 || i===2) && !sentriesToGo(s)) continue;
+      if (deeds && i===1 && deedTask(game)) {
+        walk(siteOrders(game)[1].at);
+        if (can('deed')) { command('deed');stats.deeds=(stats.deeds??0)+1;continue; }
+      }
       raid(i);
     }
     if (s.shore===id && !cleared(s,id)) command('tow');

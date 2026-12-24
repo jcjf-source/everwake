@@ -39,8 +39,8 @@ test('guards and all six phase fights reload with their true stats, intentions a
     const b=g.battle;
     const foe=b.enemies()[0];
     assert.equal(foe.type,COMPANIES[sea][[0,1,0,2][index]].id);
-    assert.equal(foe.maxHealth,ENEMY_TYPES[foe.type].health);
-    assert.equal(foe.attack,ENEMY_TYPES[foe.type].attack);
+    assert.equal(foe.maxHealth,world.companies[foe.type].health);
+    assert.equal(foe.attack,world.companies[foe.type].attack);
     assert.equal(tryOrder(g,'launch'),false);
     g=clone(g);
     assert.deepEqual(g.battle.serialize(),b.serialize());

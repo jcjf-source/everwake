@@ -1,6 +1,7 @@
 import { mateText } from '../bells/shipText.js';
 import { guidePage } from './signals.js';
 import { islandJob } from './islandJobs.js';
+import { deedTask } from '../systems/deeds.js';
 import { keeperEntry, shoreHint } from './firstChain.js';
 import { nextSite, onCoast } from '../systems/firstChain.js';
 import { landPath, port } from '../world/seaChart.js';
@@ -82,6 +83,20 @@ function tale({ship:s,world:w},mission) {
     (regionOf(s.shore)?keeperEntry(s,s.shore):'');
 }
 
+/** The deed that does instead of the first sentry: what it is, what it costs and what it gives, before it is done. */
+function deedCard(game) {
+  const t=deedTask(game);
+  if(!t) return '';
+  return `<section class="isle-job" style="--tint:#d8b27b">
+    <small>Deed · ${t.site.name}</small><h4>${t.title}</h4>
+    <blockquote>${t.deed.ask}</blockquote>
+    <p>Do this instead of fighting the ${t.foe}. The last guard will then fight.</p>
+    <p><b>Cost</b> · ${t.cost}<br><b>Gain</b> · ${t.gift}</p>
+    <button ${t.nearby?'data-order="deed"'+(t.blocked?' disabled':''):'data-walk="1"'}>${t.nearby?t.title:'Walk to '+t.site.name}${
+      t.nearby&&t.blocked?'<small>You need more than '+t.cost+'</small>':''}</button>
+  </section>`;
+}
+
 export function islandPage(game,mission,foe,menu,buttons,open) {
   const {ship:s,world:w,player}=game;
   const dock=moored(game),story=STORIES[s.shore];
@@ -103,7 +118,7 @@ export function islandPage(game,mission,foe,menu,buttons,open) {
     <h3>${portName(s.shore)}</h3>
     ${tale(game,mission)}
     ${meetWanderer(s,mission[0])}
-    ${islandJob(game)}
+    ${islandJob(game)}${deedCard(game)}
     ${shoreHint(game,mission,dock)}
     ${guidePage(game,menu,mission)}
     ${foe?partySheet(s,foe,dock,menu,open):''}

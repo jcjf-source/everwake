@@ -22,6 +22,7 @@ import { OFFICERS, mate, recruited, drills } from '../data/company.js';
 import { LEGENDS, legendId, revealed } from '../data/legends.js';
 import { REGIONS, SEAS, docksNeeded } from '../data/archipelago.js';
 import { sentriesToGo } from './firstChain.js';
+import { deedsFit } from './deeds.js';
 import { bannerRank } from '../data/banners.js';
 import { earnedPrizes } from './seaPrizes.js';
 import { convoyFits } from './convoys.js';
@@ -144,6 +145,6 @@ export function fleetFits(s,w,pos) {
     if (!hexEquals(s.at,pos)) return false;
   } else if (!port(w,s.shore) || !hexEquals(s.at,mooring(w,s.shore)) || w.islandAt(pos)?.id!==s.shore) return false;
   if (s.raid!==null && (s.battle || s.sites.includes(s.raid) || !w.chart.sites[s.shore]?.some(t=>t.id===s.raid && t.foes.length>0))) return false;
-  return harbourFits(s) && journeysFit(s,w,pos) && stationsFit(s) && lastWatchFits(s) && diveFits(w,s) && convoyFits(s,w) &&
+  return harbourFits(s) && deedsFit(s,w) && journeysFit(s,w,pos) && stationsFit(s) && lastWatchFits(s) && diveFits(w,s) && convoyFits(s,w) &&
     playtimeFits(s) && bookFits(s) && signalsFit(s) && battleOK(s.battle,s,w);
 }

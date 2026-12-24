@@ -47,10 +47,12 @@ export function shoreWatch(id,index,roll,chart=CHART) {
   return port%3===2?[lead,back]:[back,beast];
 }
 
+/** This captain has yet to win a dock. */
+export const firstLanding=s=>!s.season && !s.chains && !s.sites.some(id=>id.endsWith('.3'));
+
 /** Who stands at a site for this captain. The first dock they ever win, wherever it is, has a single last guard:
  * the pair waits until they have seen what one soldier does. */
-export const shoreGuard=(s,site)=>site.index===3 && site.foes.length>1 && !s.season && !s.chains
-  && !s.sites.some(id=>id.endsWith('.3')) ? site.foes.slice(-1) : site.foes;
+export const shoreGuard=(s,site)=>site.index===3 && site.foes.length>1 && firstLanding(s)?site.foes.slice(-1):site.foes;
 
 /** The ordinary ships of a sea. Until its guardian has fallen nothing of the guardian's kind is met there. */
 export const seaFoes=(w,sea,fallen=false)=>w.generatorVersion<4 || fallen?SEAS[sea].foes:
