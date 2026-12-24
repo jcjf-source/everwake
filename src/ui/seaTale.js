@@ -1,12 +1,14 @@
 /** The first chain's panel for the five seas after it: what to look for from
- * the water, the lamps, and each island's closing line once it is yours. */
+ * the water, the lamps, and each island's closing line once it is yours.
+ * What a keeper left in a fortress goes with the other keepers' notes, in the
+ * first coast's book (firstChain.js), so that the six read together. */
 import { SEA_TALES } from '../data/seaTales.js';
 import { STORIES } from '../data/islandStories.js';
 import { SEAS, REGIONS, docksNeeded, flagship, portName, withThe } from '../data/archipelago.js';
 import { cleared, mooring } from '../world/seaChart.js';
 import { hexDistance } from '../world/hex.js';
 import { moored, progressIn } from '../systems/fleet.js';
-import { keeperEntry, lamps } from './firstChain.js';
+import { lamps } from './firstChain.js';
 
 function lead(game,id,line) {
   const {ship:s,world:w}=game;
@@ -17,9 +19,9 @@ function lead(game,id,line) {
     <strong>${portName(id)}</strong><span>${line}</span><small>${hint}</small></button>`;
 }
 
-function told(s,id) {
-  return `<div class="coast-entry"><b>${portName(id)}</b><p>${STORIES[id].close}</p></div>`+keeperEntry(s,id);
-}
+const told=id=>{
+  return `<div class="coast-entry"><b>${portName(id)}</b><p>${STORIES[id].close}</p></div>`;
+};
 
 /** What the panel says now, from the docks held and never from a saved step. */
 export function taleLine(s,sea) {
@@ -39,7 +41,7 @@ export function seaTale(game,sea,log=false) {
   const ahead=Object.entries(tale.leads).filter(([id])=>!cleared(s,id));
   if(!done && ready && !cleared(s,row.at(-1))) ahead.unshift([row.at(-1),'The chain runs ashore here.']);
   const leads=(log?ahead:ahead.slice(0,ready?1:2)).map(([id,line])=>lead(game,id,line));
-  const found=log?row.filter(id=>cleared(s,id)).map(id=>told(s,id)).join(''):'';
+  const found=log?row.filter(id=>cleared(s,id)).map(told).join(''):'';
   const body=`<p>${taleLine(s,sea)}</p>${found}
     ${leads.length?'<div class="tale-leads">'+leads.join('')+'</div>':''}
     ${log?'':'<button class="coast-log" data-tab="log">Read the log</button>'}`;

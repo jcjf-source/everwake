@@ -106,7 +106,8 @@ test('the panel follows the docks held and stays in the Log once the chain falls
     assert.ok(seaTale(g,sea).includes(`data-lead="${row.at(-1)}.3"`));
     ashore(g,row.at(-1),true);
     assert.match(taleLine(s,sea),/^Challenge the .+ dock\.$/);
-    assert.ok(seaTales(g).includes(KEEPER_NOTES[row.at(-1)][1]));
+    // The keepers' traces are read together, in the first coast's book.
+    assert.ok(coastBook(g,true).includes(KEEPER_NOTES[row.at(-1)][1]) && !seaTales(g).includes(KEEPER_NOTES[row.at(-1)][1]));
     s.chains=sea+1;
     log=seaTale(g,sea,true);
     assert.ok(log.startsWith('<details') && log.includes(tale.end) && log.includes(STORIES[first].close));
