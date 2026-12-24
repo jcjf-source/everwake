@@ -14,7 +14,7 @@ const NEAR = 11;
 
 /** The model and the code that draws it, once for the page: a promise while on its way. `early` can still stop it,
  * until the dock itself wants it. `asked`: fetched ahead already on this visit to the harbour. */
-let model = null, early = null, asked = false;
+let model = null, early = null, asked = false, here = false;
 /** `how`: options for the fetch. A failed or stopped one is forgotten, so the next asks again. */
 function fetchIsle(how) {
   if (model) return model;
@@ -22,8 +22,11 @@ function fetchIsle(how) {
     if (model === mine) model = null;
     throw error;
   });
+  mine.then(() => { here = true; }, () => {});
   return model = mine;
 }
+/** Is it all here, so that a dock opened now shows the island in a moment? */
+export const isleHere = () => here;
 async function bring(how) {
   const sky = new Image();
   how?.signal.addEventListener('abort', () => { sky.src = ''; }, { once: true });
