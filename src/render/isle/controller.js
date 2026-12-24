@@ -12,21 +12,51 @@ export const TURN = .9, TIP = [-.17, .32];
 /** Under a finger a miss this close (CSS px) still counts: a building is some 40 px wide on a phone. */
 const NEAR = 11;
 
-let model = null;
-/** The model and the code that draws it, fetched once for the page. A failed fetch is forgotten, so the next asks again. */
-function fetchIsle() {
-  model ??= Promise.all([
+/** The model and the code that draws it, once for the page: a promise while on its way. `early` can still stop it,
+ * until the dock itself wants it. `asked`: fetched ahead already on this visit to the harbour. */
+let model = null, early = null, asked = false;
+/** `how`: options for the fetch. A failed or stopped one is forgotten, so the next asks again. */
+function fetchIsle(how) {
+  if (model) return model;
+  const mine = bring(how).catch((error) => {
+    if (model === mine) model = null;
+    throw error;
+  });
+  return model = mine;
+}
+async function bring(how) {
+  const sky = new Image();
+  how?.signal.addEventListener('abort', () => { sky.src = ''; }, { once: true });
+  sky.src = new URL('../../../assets/harbour/horizon.webp', import.meta.url).href;
+  return Promise.all([
     import('./stage.js'),
-    fetch(new URL('../../../assets/harbour/isle.glb.gz', import.meta.url)).then(async (res) => {
+    fetch(new URL('../../../assets/harbour/isle.glb.gz', import.meta.url), how).then(async (res) => {
       if (!res.ok) throw Error('Could not load Lantern Isle');
       return readCairn((await gunzipGlb(new Uint8Array(await res.arrayBuffer()))).buffer);
     }),
-  ]).catch((error) => { model = null; throw error; });
-  return model;
+  ]);
 }
-/** Fetch and unpack the island ahead of time, with no canvas and no WebGL context. Never throws. */
-export function prefetchIsle() {
-  return fetchIsle().then(() => true, () => false);
+/**
+ * Fetch and unpack the island ahead of time, with no canvas and no WebGL context, behind whatever else the page wants.
+ * Say it as often as you like: it is asked for once for each time `wanted` turns true, whether or not that works.
+ * `false` stops it if it is still on its way and the dock has not taken it over. Never throws; the promise tells
+ * whether the island is there.
+ */
+export function prefetchIsle(wanted = true) {
+  if (!wanted) {
+    asked = false;
+    if (early) {
+      early.abort();
+      early = model = null;
+    }
+  } else if (!asked) {
+    asked = true;
+    if (!model) {
+      const mine = early = new AbortController(), done = () => { if (early === mine) early = null; };
+      fetchIsle({ priority: 'low', signal: mine.signal }).then(done, done);
+    }
+  }
+  return model ? model.then(() => true, () => false) : Promise.resolve(false);
 }
 
 /**
@@ -53,7 +83,7 @@ export function makeIsle({ canvas, horizon, host, tip, reset, activate, label, h
   let target = null, view = null, yaw = 0, tilt = 0, drag = null, dragged = false;
   let hot = '', marked = '', pointer = null;
   let rising = null, landing = null, expected = false;
-  let dirty = false, aimed = false, width = 0, height = 0, density = 0, placed = '';
+  let begun = false, dirty = false, aimed = false, width = 0, height = 0, density = 0, placed = '';
   const size = new ResizeObserver(() => request(true));
 
   const still = () => media.matches;
@@ -107,8 +137,10 @@ export function makeIsle({ canvas, horizon, host, tip, reset, activate, label, h
     loading = true;
     try {
       const options = { alpha: true, antialias: quality().antialias, stencil: false, powerPreference: 'low-power' };
+      begun = true;
       const context = canvas.getContext('webgl2', options);
       if (!context) { fail('webgl'); return; }
+      early = null; // (it is wanted now, whoever asked for it first)
       const [api, parts] = await fetchIsle();
       if (failed || gone || context.isContextLost()) return;
       stage = api.createStage(canvas, context, parts, quality());
@@ -379,7 +411,7 @@ export function makeIsle({ canvas, horizon, host, tip, reset, activate, label, h
       over.abort();
       stage?.dispose();
       stage = null;
-      dropCanvas(canvas);
+      if (begun) dropCanvas(canvas); // (else it would make a context only to end it)
     },
   };
 }
