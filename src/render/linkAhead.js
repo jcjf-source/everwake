@@ -100,15 +100,14 @@ async function stage(turn, context, build, draw, wait) {
   try {
     // (The page is drawn first: the trial takes some tens of milliseconds of its own.)
     await turn;
-    if (!await wait()) throw null;
-    const hand = await link(context, () => {
+    const hand = await wait() && await link(context, () => {
       const trial = build();
       draw(trial);
       trial.strike();
     }, wait);
     if (hand && !context.isContextLost()) hand(() => { made = build(); draw(made); });
   } catch (error) {
-    if (error) console.warn('Could not build a scene ahead of time.', error);
+    console.warn('Could not build a scene ahead of time.', error);
     made = null;
   }
   if (!made) dropCanvas(context.canvas);
