@@ -53,6 +53,8 @@ function coast(p,s,rock,glow,place,sky) {
   tower.scale.setScalar(size);
   tower.rotation.y=place?1.36:-.41+sea*.37;
   land.add(tower);
+  // How far out the rocks stand at the waterline, for the surf round them (reachWater.js).
+  land.userData.surf=[radius*1.05,radius*(place?1.34:.87)];
   if(place?.ruin) return land;
   const mat=new T.SpriteMaterial({map:glow,color:secure?0x77fadc:0xff6426,blending:T.AdditiveBlending,
     transparent:true,depthWrite:false});
@@ -66,7 +68,7 @@ function coast(p,s,rock,glow,place,sky) {
 
 /** Silhouettes sit on their real bearings. Lower the skyline into the fog
  * behind the chase camera before a headland can hide the player's ship. */
-export function passageLand(scene,glow,current,swell,sky) {
+export function passageLand(scene,glow,current,swell,sky,surf) {
   const islands=new Map(),marks=new Map();
   const battle=crossfire(scene,glow);
   const rock=new T.DodecahedronGeometry(1,0);
@@ -112,10 +114,27 @@ export function passageLand(scene,glow,current,swell,sky) {
     }
   }
 
+  function breakOn(land,distance,seen,near) {
+    const i=near.findIndex(d=>distance<d);
+    if(i<0) return;
+    const {isles:{value:isles},isleTurn:{value:turns}}=surf;
+    for(let k=near.length-1;k>i;k--) {
+      near[k]=near[k-1];
+      isles[k].copy(isles[k-1]);
+      turns[k].copy(turns[k-1]);
+    }
+    near[i]=distance;
+    isles[i].set(land.position.x,land.position.z,...land.userData.surf);
+    turns[i].set(Math.cos(land.rotation.y),Math.sin(land.rotation.y),seen);
+  }
+
   function draw(at,camera,time) {
     if(here!==current().ship.at) findCoast();
     const {u,v,x,z}=at;
     const dx=Math.sin(camera.angle),dz=-Math.cos(camera.angle);
+    // The two nearest islands in view have the sea break on them.
+    const near=surf.isleTurn.value.map(()=>Infinity);
+    for(const turn of surf.isleTurn.value) turn.z=0;
     for(const isle of islands.values()) {
       const a=isle.u-u,b=isle.v-v,distance=Math.hypot(a,b);
       const seen=mist(clamp((a*dx+b*dz+.97)/2.1))*mist(clamp((far-distance)/12));
@@ -125,6 +144,7 @@ export function passageLand(scene,glow,current,swell,sky) {
         isle.sweep?.(time);
         const span=MILE+118/Math.max(1,distance);
         land.position.set(x+a*span,SEA-185*(1-seen),z+b*span);
+        breakOn(land,distance,seen,near);
       }
     }
     const slide=1-approach(current().ship,at);

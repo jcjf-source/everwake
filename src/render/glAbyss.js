@@ -214,7 +214,7 @@ function surface(uniforms,source,width,y) {
 
 export function createGlAbyss(scene,U) {
   U.uTideWaves.value=waveTile();
-  U.uTideFoam.value=foamTile();
+  U.uTideFoam.value||=foamTile(); // (the harbour's beaches may have it already)
   const uniforms={wind:{value:windTexture()},uWaterTime:U.uWaterTime,
     uTide:U.uTide,uPx:U.uPx,uStorm:U.uStorm};
   const fog=surface(uniforms,unseen,1100,-.41);

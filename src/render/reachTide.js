@@ -60,7 +60,7 @@ export const reachFoam = `
     float height = 1.-.5*smoothstep(.018,.055,length(fwidth(wP)));
     tideWaves.w += dot(tideWaves.xy,tideWaves.xy)*(1.-height);
     tideWaves.xy *= height;
-    vec4 lace = texture2D(uTideFoam,(wP+.12*tideWaves.xy-vec2(.05,.02)*uWaterTime)/2.3);
+    vec4 lace = tideLace = texture2D(uTideFoam,(wP+.12*tideWaves.xy-vec2(.05,.02)*uWaterTime)/2.3);
     float breaking = .30*tideWaves.z+.42*sw.z+.8*(lace.b-.5);
     float cover = (.62+.38*uStorm)*smoothstep(.62-.25*uStorm,1.25,breaking)*wSea;
     cover = max(cover,.30*smoothstep(.30,1.0,breaking)*wSea);
@@ -116,7 +116,7 @@ export const reachSheen = `
     float rim = .016+.062*max(0.,wv.z+sw.z*.42);
     vec3 red = mix(vec3(.28,.029,.055),vec3(.056,.17,.25),uTide.z);
     // On the shaded half, cold skylight also reaches the troughs.
-    reflectedLight.directDiffuse*=vec3(1.-.34*eastern,1.,1.);
-    reflectedLight.indirectDiffuse*=vec3(1.-.26*eastern,1.,1.);
-    totalEmissiveRadiance += ((copper+lightning)*glitter+red*rim)*(1.-wFoam);
+    reflectedLight.directDiffuse*=vec3(1.-.34*eastern*(1.-sDry),1.,1.);
+    reflectedLight.indirectDiffuse*=vec3(1.-.26*eastern*(1.-sDry),1.,1.);
+    totalEmissiveRadiance += ((copper+lightning)*glitter+red*rim)*(1.-wFoam)*(1.-sDry*(1.-.3*sGloss));
   }`;

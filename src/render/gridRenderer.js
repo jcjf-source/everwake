@@ -139,6 +139,7 @@ export function drawGrid(ctx, frame, known = null) {
       water.add(hexToScreen(view,t),fill);
       continue;
     }
+    if (water && t.terrain === 'sand') water.shore(hexToScreen(view, t), fill);
     const same = buckets.get(fill);
     if (same) same.push(t); else buckets.set(fill, [t]);
   }
