@@ -14,7 +14,7 @@ export const VOICES=Object.freeze({
   water:{at:'boat',level:.19,pan:.1},
   hull:{at:'boat',level:.11,pan:.12},
   fire:{at:'fire',level:.27,pan:0},
-  crane:{at:'yard',level:.2,pan:.36},
+  crane:{at:'yard',level:.17,pan:.36},
   coals:{at:'forge',level:.27,pan:.33},
   iron:{at:'forge',level:.12,pan:.33},
   papers:{at:'chart',level:.2,pan:-.32},
@@ -40,14 +40,16 @@ export function isleMix({levels={},lamp=false}={},look=null) {
 /** Samples a second. The dull ones, which go through a low filter anyway, are made with half as many. */
 const rateOf=id=>['water','hull','crane','shutter','stove'].includes(id)?8000:16000;
 /** The samples of a voice that is made of single events. Lengths that share no
- * beat, so they never fall into step. Each event ends before its loop does. */
-export function isleLoop(id) {
+ * beat, so they never fall into step. Each event ends before its loop does.
+ * A generator: it stops for breath after every event, as all of them together
+ * would hold up a phone. `hold(length, rate)` gives the array to fill. */
+export function isleLoop(id,hold=length=>new Float32Array(length)) {
   const rate=rateOf(id);
   let seed=0x51a7e5+id.length*7919;
   const rnd=()=>{ seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/0x100000000; };
-  const track=(seconds,fill)=>{
-    const data=new Float32Array(Math.floor(seconds*rate));
-    fill((at,length,sound)=>{
+  const track=function*(seconds,fill) {
+    const data=hold(Math.floor(seconds*rate),rate);
+    yield* fill((at,length,sound)=>{
       const from=Math.floor(at*rate),n=Math.floor(length*rate);
       // The last fiftieth of a second is always drawn down to nothing.
       for(let i=0;i<n && from+i<data.length;i++) data[from+i]+=sound(i/rate)*Math.min(1,(n-i)/(rate*.02),(data.length-from-i)/(rate*.02));
@@ -62,60 +64,60 @@ export function isleLoop(id) {
     let a=0,b=-Math.sin(turn)/die;
     return ()=>{ const v=a;a=pull*a-die*die*b;b=v;return v; };
   };
-  const crackle=(seconds,count)=>track(seconds,put=>{
+  const crackle=(seconds,count)=>track(seconds,function*(put) {
     for(let i=0;i<count;i++) {
       // Sparks come in twos and threes.
       const at=.1+rnd()*(seconds-.7);
       for(let k=0,late=0;k<1+rnd()*3;k++,late+=.02+.09*rnd()) {
         const peak=.12+.7*rnd()**3,fall=500+1400*rnd();
-        put(at+late,.03,t=>(rnd()*2-1)*peak*Math.exp(-t*fall));
+        yield put(at+late,.03,t=>(rnd()*2-1)*peak*Math.exp(-t*fall));
       }
     }
   });
   /** Timber under a slow load: it slips and catches, faster and then slower. */
-  const creaks=(seconds,times,low)=>track(seconds,put=>{
+  const creaks=(seconds,times,low)=>track(seconds,function*(put) {
     for(const [at,length] of times) {
       const tune=low*(.92+.16*rnd());
       for(let t=0;t<length;t+=1/(17+34*Math.sin(Math.PI*t/length))*(.86+.28*rnd())) {
         const peak=Math.sin(Math.PI*t/length)**1.4*(.45+.4*rnd());
         const a=ring(tune,64),b=ring(tune*2.31,95),c=ring(tune*4.17,170);
-        put(at+t,.045,u=>peak*Math.min(1,u*900)*(a()*.6+b()*.4+c()*.2));
+        yield put(at+t,.045,u=>peak*Math.min(1,u*900)*(a()*.6+b()*.4+c()*.2));
       }
     }
   });
   const makers={
-    water:()=>track(17.3,put=>{
+    water:()=>track(17.3,function*(put) {
       for(let i=0;i<10;i++) {
         const at=.2+i*1.66+.5*rnd(),peak=.5+.5*rnd(),noise=hush(.3);
-        put(at,1.15,t=>noise()*peak*1.4*Math.min(1,t/.16)**2*Math.exp(-Math.max(0,t-.16)*4.6));
+        yield put(at,1.15,t=>noise()*peak*1.4*Math.min(1,t/.16)**2*Math.exp(-Math.max(0,t-.16)*4.6));
         // It drops back off the timbers in a few round gulps.
         for(let k=0;k<1+rnd()*3;k++) {
           const hz=230+260*rnd(),gulp=.05+.07*rnd();
-          put(at+.2+.17*k+.1*rnd(),.13,t=>Math.sin(2*Math.PI*(hz*t+hz*2.4*t*t))*gulp*Math.min(1,t*160)*Math.exp(-t*34));
+          yield put(at+.2+.17*k+.1*rnd(),.13,t=>Math.sin(2*Math.PI*(hz*t+hz*2.4*t*t))*gulp*Math.min(1,t*160)*Math.exp(-t*34));
         }
       }
     }),
     hull:()=>creaks(23.9,[[2.1,1.1],[9.7,.8],[17.2,1.3]],210),
     fire:()=>crackle(11.3,26),
     crane:()=>creaks(19.7,[[3.4,1.4],[12.9,.9]],330),
-    iron:()=>track(26.3,put=>{
+    iron:()=>track(26.3,function*(put) {
       // Iron ticking as it cools.
       for(const at of [4.2,4.75,15.6,16.4,17.9]) {
         const peak=.3+.4*rnd(),hz=1720*(.95+.1*rnd());
         const a=ring(hz,42),b=ring(hz*1.47,60),c=ring(hz*2.09,90);
-        put(at,.2,t=>peak*Math.min(1,t*1500)*(a()*.5+b()*.35+c()*.2));
+        yield put(at,.2,t=>peak*Math.min(1,t*1500)*(a()*.5+b()*.35+c()*.2));
       }
     }),
-    papers:()=>track(21.1,put=>{
+    papers:()=>track(21.1,function*(put) {
       for(const [at,length] of [[2.6,.9],[3.8,.5],[13.4,1.2]]) {
         const noise=hush(.75),flap=9+7*rnd();
-        put(at,length,t=>noise()*.6*Math.sin(Math.PI*t/length)**2*(.35+.65*Math.abs(Math.sin(flap*t*(1+t*.4)))**3));
+        yield put(at,length,t=>noise()*.6*Math.sin(Math.PI*t/length)**2*(.35+.65*Math.abs(Math.sin(flap*t*(1+t*.4)))**3));
       }
     }),
-    shutter:()=>track(28.7,put=>{
+    shutter:()=>track(28.7,function*(put) {
       for(const [at,peak] of [[5.3,.7],[5.52,.3],[18.1,.5],[18.36,.6],[18.58,.22]]) {
         const a=ring(168,38),b=ring(407,66);
-        put(at,.16,t=>peak*Math.min(1,t*500)*(a()*.7+b()*.35));
+        yield put(at,.16,t=>peak*Math.min(1,t*500)*(a()*.7+b()*.35));
       }
     }),
     stove:()=>crackle(14.9,17),
@@ -124,15 +126,16 @@ export function isleLoop(id) {
 }
 // Kept once made: a phone needs a moment for them, and the island is opened often.
 const kept=new WeakMap();
-function recorded(ctx,id) {
+function recording(ctx,id) {
   const mine=kept.get(ctx)??kept.set(ctx,{}).get(ctx);
   if(!mine[id]) {
-    const data=isleLoop(id);
-    mine[id]=ctx.createBuffer(1,data.length,rateOf(id));
-    mine[id].getChannelData(0).set(data);
+    const own=mine[id]={done:false};
+    own.work=isleLoop(id,(length,rate)=>(own.buffer=ctx.createBuffer(1,length,rate)).getChannelData(0));
   }
   return mine[id];
 }
+/** Milliseconds spent on them in one go, and between two goes. */
+const SPELL=4,REST=16;
 
 /** Build it. `parts` are the ambience's own makers. Gives back `set(mix, volume, fade)` and `stop()`. */
 export function isleBed({ctx,buffer,filter,gain,loop,surface}) {
@@ -146,8 +149,27 @@ export function isleBed({ctx,buffer,filter,gain,loop,surface}) {
   }
   const keep=source=>(playing.push(source),source);
   const events=(id,...through)=>{
-    through.reduce((from,node)=>from.connect(node),keep(loop(recorded(ctx,id)))).connect(out[id].level);
+    const own=recording(ctx,id);
+    if(own.done) play(own,through,out[id].level);
+    else {
+      waiting.push([own,through,out[id].level]);
+      timer||=setTimeout(make,REST);
+    }
   };
+  const play=(own,through,to)=>through.reduce((from,node)=>from.connect(node),keep(loop(own.buffer))).connect(to);
+  // Each voice joins in as its loop is finished. They come up slowly in any case.
+  const waiting=[];
+  let timer=0;
+  function make() {
+    const until=performance.now()+SPELL;
+    timer=0;
+    while(waiting.length && performance.now()<until) {
+      const [own,...rest]=waiting[0];
+      own.done||=own.work.next().done;
+      if(own.done) { waiting.shift();play(own,...rest); }
+    }
+    if(waiting.length) timer=setTimeout(make,REST);
+  }
   // Moving air: noise in a band that breathes, `depth` of its level at `hz`.
   const air=(id,band,amount,hz,depth,rate)=>{
     const breath=gain(amount),wave=keep(ctx.createOscillator());
@@ -187,6 +209,7 @@ export function isleBed({ctx,buffer,filter,gain,loop,surface}) {
     /** Fade out, then let every source go. On the audio's own clock, so a hidden page only puts it off. */
     stop() {
       const now=ctx.currentTime;
+      clearTimeout(timer);
       root.gain.setTargetAtTime(0,now,.3);
       if(playing.length) playing[0].onended=()=>root.disconnect();
       for(const source of playing) source.stop(now+3);
