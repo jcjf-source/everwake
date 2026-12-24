@@ -551,3 +551,10 @@ dialog::backdrop { background: rgba(6, 11, 13, 0.8); backdrop-filter: none; }
 }
 /* The bench's tabs were laid over its log link on a phone held sideways. */
 @media (max-height: 460px) and (min-width: 565px) { .benchTabs { position: static; transform: none; } }
+/* The study on its own has one more key (Start over; at sea the captain's pause has its place): the name makes room for it. */
+@media (max-width: 560px) {
+  header:has(#reset:not([hidden])) h1 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+}
+@media (max-width: 379px) {
+  header:has(#reset:not([hidden])) :is(#view, nav) button { width: 35px; }
+}

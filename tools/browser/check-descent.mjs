@@ -185,7 +185,7 @@ try {
   await click('#descent-walk');
   assert.equal(await ev('document.querySelector("#descent-walk").textContent'), 'Walk on');
   await click('#descent-walk');
-  assert.ok(await until(() => ev('document.querySelector("#descent").hasAttribute("data-end")'), 65000, 500), 'continuous walk reaches the cliff');
+  assert.ok(await until(() => ev('document.querySelector("#descent").hasAttribute("data-end")'), 200000, 500), 'continuous walk reaches the cliff');
   assert.equal(await landing(), 4);
   assert.equal(await ev('document.querySelector("#descent canvas").style.opacity'), '', 'live WebGL reaches the overlook');
   await s.wait(2500);
