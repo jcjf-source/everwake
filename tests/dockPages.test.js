@@ -5,6 +5,7 @@ import { startAtHarbour } from '../tools/previewReach.js?orders';
 import { createTurnSystem } from '../src/core/game.js';
 import { REGIONS, SEAS, docksNeeded } from '../src/data/archipelago.js';
 import { mooring, port } from '../src/world/seaChart.js';
+import { escortVictory } from '../src/systems/convoys.js';
 import { fleetOrders } from '../src/systems/fleet.js';
 import { serializeGame, restoreGame } from '../src/systems/persistence.js';
 import { afford, affordLine } from '../src/ui/afford.js';
@@ -19,6 +20,7 @@ import { leads, leadsPage } from '../src/ui/leads.js';
 import { locker } from '../src/ui/locker.js';
 import { reachStep } from '../src/ui/reachTask.js';
 import { actions, plan } from '../src/ui/sailing.js';
+import { guidePages } from '../src/ui/seaGuide.js';
 import { islands } from '../src/ui/seaPage.js';
 import { shipwright } from '../src/ui/shipwright.js';
 import { contractsPage } from '../src/ui/workPage.js';
@@ -230,4 +232,23 @@ test('a dock has one line about silver: the harbour has it when the ship needs n
   assert.ok(lines().length<=1);
   s.harbour={};
   assert.deepEqual(lines(),afford(s,fleetOrders(g))?['afford-line']:harbourOffer(s,fleetOrders(g))?['harbour-offer']:[]);
+});
+
+test('the guide and a delivered convoy name tabs and pages that are there',()=>{
+  const g=held(2,1),s=g.ship;
+  s.convoy={sea:0,rank:0,stage:9,hp:1};
+  escortVictory(s);
+  const places=new Map(['Dock','Log','Crew','Work','Ship'].map(name=>[name,new Set()]));
+  for(const id of ['deck','leads','crew','bounties','locker']) {
+    const x=shelf(s,id,{yard:true});
+    for(const [,name] of x.tab.pages) places.get(x.tab.name).add(name);
+  }
+  const books=[...leadsPage(g,'all',true).matchAll(/data-tab="\w+">([^<·]+)/g)].map(m=>m[1].trim());
+  for(const name of books) places.get('Log').add(name);
+  places.set('Leads',new Set(books));
+  const told=[s.note,...Object.values(guidePages(s,true)).map(p=>p.body)].join(' ').replace(/Menu → Import save/g,'');
+  const named=[...told.matchAll(/(\w+) → ([A-Z][a-z]+(?: stories)?)/g)];
+  assert.ok(named.length>=4,'four lines send the captain to a page');
+  for(const [line,tab,page] of named) assert.ok(places.get(tab)?.has(page),line);
+  assert.doesNotMatch(told,/under Pilots|Visit Pilots/);
 });

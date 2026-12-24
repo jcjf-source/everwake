@@ -36,7 +36,7 @@ export function guidePages(s,fleet) {
       part('Set a course','Tap nearby water to move. Tap farther water, an island or the compass to plot, then tap again to sail. Under way, tap water to steer or the ship to stop. Chart reaches distant ports.')+
       part('At the waterline','Open Waterline and select Steer. Tap the sea, a visible tower or the dial to plot. Choose Sail. Once moving, each new heading takes effect straight away. Stop sailing keeps the course.')+
       part('Read the dial','North is up. The rim spans 12 miles from the ship. Red triangles mark threats, pale diamonds mark supplies or dives, and green dots mark berths. Tap the centre to stop. Tap it again to clear.')+
-      (s.bells?part('Gold lights','On a plotted course choose Sail &amp; hail to pause by a light and keep your destination. Sail stops for the first light you meet, and goes straight past the rest. Hail within 4 nm or return later under Log → Signals. A secure dock charts all lights in its sea. Answer three to learn a rare local card or receive silver. A guide can bypass one ordinary sentry at a beach in that sea before an oath. An extra hand is spent after one fight, even in retreat.'):'')+
+      (s.bells?part('Gold lights','On a plotted course choose Sail &amp; hail to pause by a light and keep your destination. Sail stops for the first light you meet, and goes straight past the rest. Hail within 4 nm or return later under Leads → Lights. A secure dock charts all lights in its sea. Answer three to learn a rare local card or receive silver. A guide can bypass one ordinary sentry at a beach in that sea before an oath. An extra hand is spent after one fight, even in retreat.'):'')+
       part('Slip the nets','Red rings show patrol reach. Run quiet to shrink them and shed Wake. Red stops on the course warn of interceptions. A blockade still guards its berth.')+
       readingWater()+
       SEA_RULES.map((r,i)=>part(SEAS[i].name+' · '+r.name,s.bells?crossingAdvice(i,s.quiet?'quiet':'full',true):r.tactic+' '+r.approach)).join(''));
@@ -83,9 +83,9 @@ export function guidePages(s,fleet) {
     part('A fitting for each sea',`Pass through both gold seals and reach bottom with a rated bell. Lifting the fitting costs ${LIFT_AIR} extra air and adds ${LIFT_WAKE} Wake. Surface alone takes the ordinary haul. Cut free leaves the wreck open to retry.`)+
     part('Spend the pearls','Inlay active fittings for one extra charge each fight. The yard can rebuild a missed fitting once you have cleared every wreck in its sea.'));
   page('pilots','Convoys','Keep the tender safe',
-    part('Join an escort','Visit Pilots after a guardian falls. Follow the tender’s course. The first delivery in a sea earns a figurehead and every delivery lights a beacon.')+
+    part('Join an escort','Open Work → Convoys at a dock once a guardian falls. Follow the tender’s course. The first delivery in a sea earns a figurehead and every delivery lights a beacon.')+
     part('Tender',s.bells?'Leave a crew member free at IV or raise 3 guard. If the enemy fires and you do neither, the tender takes damage. Losing it ends the route.':'Cover the blue lane with any station or spend one crew to signal the tender. Stopping the enemy salvo still leaves the tender exposed.')+
-    part('Beacon roads',`Within ${beaconRange(s)} miles of a lit berth, each mile sheds ${BEACON_HUSH} Wake. Squalls and pursuit stop there. Marked patrols and the cost of firing powder remain. Log shows the lit routes.`));
+    part('Beacon roads',`Within ${beaconRange(s)} miles of a lit berth, each mile sheds ${BEACON_HUSH} Wake. Squalls and pursuit stop there. Marked patrols and the cost of firing powder remain. Leads shows the lit routes.`));
   return pages;
 }
 

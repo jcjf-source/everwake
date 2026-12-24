@@ -79,7 +79,7 @@ export function escortVictory(s) {
     s.prow??=i;
   }
   s.note=CONVOYS[i][c.rank][0]+' delivered. +'+reward+' silver. '+name+(c.rank?' can be improved':' unlocked')+
-    ' under Pilots. The beacon at '+inText(portName(routeOf(c).at(-1)))+' burns again.';
+    ' under Crew → Colours. The beacon at '+inText(portName(routeOf(c).at(-1)))+' burns again.';
   s.convoy=null;
 }
 
