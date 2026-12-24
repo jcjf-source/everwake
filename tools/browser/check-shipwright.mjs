@@ -46,6 +46,7 @@ async function enter(touch,previous) {
   await shot(touch?'cutter-touch':'starter-cutter');
   await tap('.yard-pick [data-order="hull.0"]',touch);
   assert.equal((await command()).hullId,0);
+  await tap('#voyage nav [data-tab="locker"]',touch);
   await tap('#voyage nav [data-tab="ships"]',touch);
   await wait("!!document.querySelector('#voyage .yard-list')");
 }
@@ -96,6 +97,7 @@ try {
   await tap('#voyage nav [data-tab="deck"]');
   assert.equal(await s.ev(view('.yard-turn')+'===null'),true);
   assert.deepEqual(await command(),before);
+  await tap('#voyage nav [data-tab="locker"]');
   await tap('#voyage nav [data-tab="systems"]');
   await shot('upgrades');
   // The card deck quotes one Broadside. The older station view shows

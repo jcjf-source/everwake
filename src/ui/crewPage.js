@@ -1,0 +1,40 @@
+/** The company's pages: first mate, banners, and the drills that hone or cut a card. */
+import { bannerText } from '../bells/shipText.js';
+import { SEAS } from '../data/archipelago.js';
+import { drills, renown, landingRules, landingRank } from '../data/company.js';
+import { bannerRank, honours } from '../data/banners.js';
+import { deckSize } from '../systems/deck.js';
+import { colours } from './pilots.js';
+import { stationsButton } from './stations.js';
+import { officers } from './harbour.js';
+import { buttons, face, tab } from './fleetParts.js';
+
+const matching=(menu,prefix)=>menu.filter(o=>o.id.startsWith(prefix+'.'));
+
+export function crewPage(s,menu) {
+  const rank=renown(s), perks=landingRules(s);
+  return `<h3>Company · Rank ${rank}/6</h3>
+    <p>Every port and naval win builds experience. The launch can bring rank ${landingRank(s)} ashore.</p>
+    <p>Start with ${perks.startWard} Ward · Guard +${perks.guardPlus} · Block +${perks.blockPlus} · Glow +${perks.glowStart} · Basic attack Burn ${perks.attackBurn}</p>
+    ${s.bells?'':stationsButton(s)}
+    ${officers(s,menu)}`;
+}
+
+export function bannersPage(s,menu) {
+  return '<h3>Banners</h3>'+colours(tab,'banners')+'<p>Search an island before engaging its sentries to swear an oath. Keep one, three and six oaths in the same sea to raise a banner’s rank. Only one can fly.</p>'+
+    '<div class="fleet-grid">'+matching(menu,'banner').map((o,i)=>{
+      const rank=bannerRank(s,i);
+      return face(o,SEAS[i].name+' · '+honours(s,i)+'/7',bannerText(s,i,rank||1),s.banner===i?'installed':'');
+    }).join('')+'</div>';
+}
+
+/** `mode` is hone or cut. */
+export function drillsPage(game,menu,mode) {
+  const {ship:s}=game;
+  return `<h3>${deckSize(game)} cards · ${drills(s)} drills</h3>
+    <p>Each new outpost and every fourth naval victory earns a drill.
+    ${mode==='hone'?'Spend one to hone every copy for this expedition. The improved effect is shown.':'Spend one to remove one copy from your expedition deck.'}</p>
+    <div class="fleet-grid">${mode==='hone'?tab('cut','Cut cards'):tab('hone','Hone cards')}</div>
+    <div class="sea-title">${mode==='hone'?'Hone a card':'Cut a card'}</div>
+    <div class="fleet-grid">${buttons(matching(menu,mode)) || '<p>No eligible cards.</p>'}</div>`;
+}

@@ -161,3 +161,14 @@
 }
 @media(max-width:790px) and (min-height:501px) { #reach-passage [data-hail] { top:max(8.6rem,calc(8rem + env(safe-area-inset-top))); } }
 @media(max-height:500px) { #reach-passage [data-hail] { top:4.5rem; } }
+
+/* A blow from the sea rolls the picture once, on the map and through the lens. The controls stay still. */
+@media (prefers-reduced-motion: no-preference) {
+  #app[data-at-sea][data-quake="tremor"] > canvas, #reach-passage[data-quake="tremor"] > [data-lens] { animation:sea-rock .28s ease-out; }
+}
+@keyframes sea-rock {
+  /* A little large while it moves, so its edges never show. */
+  0%, 100% { translate:0 0; scale:1; }
+  25% { translate:-5px 3px; scale:1.03; }
+  60% { translate:3px -2px; scale:1.02; }
+}

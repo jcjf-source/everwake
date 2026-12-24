@@ -54,14 +54,14 @@ export function describeInteriorEvent(e) {
     // (Coming out is told by `interiorLeft`; this one is the journal's: `walkedJournalText`.)
     case 'interiorWalked': return '';
     // (Leaving it be is told by its scene.)
-    case 'interiorLeft': return e.leftBe ? '' : e.opened > 0 ? `You come out of ${e.name}: there is no going back in` : `You come out of ${e.name}, nothing touched`;
+    case 'interiorLeft': return e.leftBe ? '' : e.opened > 0 ? `You come out of ${e.name}: there is no going back in` : `You come out of ${e.name}${e.nooks ? '' : ', nothing touched'}`;
     case 'chamberEntered': return e.event ? cap(chamberName({ heart: e.heart, index: e.chamber }, kind)) : `${cap(chamberName({ heart: e.heart, index: e.chamber }, kind))}: ${w.bare}`;
     case 'nookFound': {
       const loot = foundText(e.found);
       if (e.kind === 'light') return kind === 'ruin' ? 'You kindle the brazier: warm light floods the wing' : 'You wake the crystal cluster: cold light spills through the rock';
       if (e.kind === 'note') return `${e.note}${loot ? ` (+${loot})` : ''}`;
       if (e.kind === 'seam') return `Your picks crack the seam free${loot ? `: +${loot}` : ''}`;
-      return `Tucked in the alcove${loot ? `: +${loot}` : ', nothing left to take'}`;
+      return `Tucked in the alcove${loot ? `: +${loot}` : ', a find you have no room for'}`;
     }
     case 'nookLocked': return 'A cracked mineral seam glints in the stone · Picks would break it free';
     default: return null;

@@ -1,4 +1,4 @@
-import { SEAS, portName, regionOf } from '../data/archipelago.js';
+import { SEAS, inText, portName, regionOf } from '../data/archipelago.js';
 import { SIGNAL_LIST, SIGNALS, HAIL_RANGE, pendingHand } from '../data/seaSignals.js';
 import { MOUNTS, QUALITY, fittedDeck, rigOf } from '../bells/armoury.js';
 import { commands } from '../bells/cards.js';
@@ -15,6 +15,9 @@ const lamp=`<svg viewBox="0 0 36 44" aria-hidden="true">
   <path d="M13 17L15 30H21L23 17Z" fill="#fba040"/><path d="M18 18Q11 28 18 29Q24 28 18 18" fill="#fff3b2"/>
   <path d="M6 16L2 14M30 16L34 14M4 24H1M32 24H35M7 31L3 33M29 31L33 33" stroke="#f9c478" stroke-width="1.7"/>
 </svg>`;
+
+/** Said as the first light of all comes alongside. */
+export const firstLight=m=>'A light on the water.'+(m?.model==='skiff'?' Someone is waving.':'');
 
 export function signalButton(game) {
   const {ship:s}=game;
@@ -86,7 +89,7 @@ export function signalPage(game,menu,buttons,result,steer,region) {
       <div class="signal-routes">${list.map(m=>{
         const seen=charted(game,m);
         const label=seen?(!away?'Return to your ship':s.shore?'Cast off &amp; plot':'Plot course')+' · ~'+dist(m)+' nm':
-          'Look between '+portName(m.a)+' and '+portName(m.b);
+          'Look between '+inText(portName(m.a))+' and '+inText(portName(m.b));
         return `<button data-signal-course="${m.id}" ${seen&&away?'':'disabled'}>
           <strong>${seen?m.name:names[m.model]}</strong><small>${label}</small></button>`;
       }).join('')}</div>
@@ -105,6 +108,6 @@ export function guidePage(game,menu,mission) {
   const offers=menu.filter(o=>o.id.startsWith('guide.'));
   if(!offers.length) return '';
   return `<div class="signal-guide"><strong>A guide knows a path inland</strong>
-    <p>Bypass one sentry in ${SEAS[regionOf(game.ship.shore)].name}. Give up its cargo and the chance to swear an oath here.</p>
+    <p>Bypass one sentry in ${inText(SEAS[regionOf(game.ship.shore)].name)}, and the last guard will fight. Give up its cargo and the chance to swear an oath here.</p>
     <div class="fleet-grid">${offers.map(o=>`<button data-order="${o.id}">${o.label}<small>${mission[Number(o.id.at(-1))].name}</small></button>`).join('')}</div></div>`;
 }

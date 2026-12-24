@@ -1,5 +1,7 @@
 /** Ease through the same bends as the course drawn on the water. Positions
  * here are visual only. Orders always use the checked map positions. */
+import { isleLook } from '../data/harbourLevels.js';
+
 const turnOf=(a,b)=>Math.atan2(-1.5*(b.r-a.r),Math.sqrt(3)*(b.q-a.q+(b.r-a.r)/2));
 const towards=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
 const ease=t=>t*t*(3-2*t);
@@ -55,5 +57,5 @@ export function vessel(s,glide,maxHull) {
     thrust:aboard && glide?.point ? (s.quiet?.45:1)*(glide.flow??1) : 0,
     x:Math.sqrt(3)*(point.q+point.r/2),z:point.r*1.5,
     damaged:s.hull*3<=maxHull,storm:s.storm,
-    chains:s.chains??0, wake:s.wake??0, released:!!s.finished};
+    isle:isleLook(s), chains:s.chains??0, wake:s.wake??0, released:!!s.finished};
 }

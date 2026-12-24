@@ -1,0 +1,78 @@
+/* Lantern Isle's Harbour page (ui/harbour.js): a card for each building, and the great lamp. Materials are
+   css/ui-kit-reach.css's. The orders here are never the lit one: the task card sends the captain to sea.
+   `:is(#voyage, body)` outweighs the dock dialog's own rules, and still holds for a panel shown anywhere else. */
+.harbour-book { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px; align-items: start; }
+:is(#voyage, body) .harbour-book > :is(h3, p) { grid-column: 1 / -1; margin: 0; }
+:is(#voyage, body) .harbour-book > .harbour-purse { color: var(--reach-beacon-300); font-weight: 700; }
+.harbour-card {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  gap: 6px 10px;
+  padding: 4px;
+  border: 7px solid transparent;
+  border-image: var(--reach-frame-seastone-img) / 7px round;
+  background: var(--stone-bg-seastone-deep);
+}
+.harbour-still { width: 124px; aspect-ratio: 4 / 3; border: 1px solid var(--reach-seam); background: #0c1013 center / cover no-repeat; }
+/* The one picture of the lamp has it burning. Until then it stands in shadow. */
+.harbour-card.unlit .harbour-still { filter: brightness(0.5) saturate(0.55); }
+.harbour-name { align-self: center; }
+.harbour-name h4 { margin: 0; color: #f6ead2; font: 400 1.32em/1.2 var(--font-display); }
+.harbour-name b { color: #a9e6d8; }
+.harbour-pips { display: inline-flex; gap: 6px; margin: 8px 10px 2px 2px; }
+.harbour-pips i { width: 11px; height: 11px; rotate: 45deg; border: 1px solid #6d8287; background: #0c1013; }
+.harbour-pips i.done { border-color: var(--reach-beacon-300); background: linear-gradient(180deg, var(--reach-beacon-300), var(--reach-beacon-500)); }
+:is(#voyage, body) .harbour-card > :is(p, button) { grid-column: 1 / -1; margin: 0; }
+:is(#voyage, body) .harbour-card > p { padding-inline: 2px; line-height: 1.42; }
+:is(#voyage, body) .harbour-card > .harbour-done { padding-left: 1.6em; color: #a9e6d8; text-indent: -1.5em; }
+.harbour-done::before { content: "✓"; display: inline-block; width: 1.5em; text-indent: 0; }
+:is(#voyage, body) .harbour-card button {
+  min-height: 52px;
+  padding: 4px 8px;
+  border: 6px solid transparent;
+  border-width: 6px 12px;
+  border-radius: 0;
+  border-image: var(--reach-btn-hull-img) / 8px 14px stretch;
+  background: transparent;
+  color: #f1eee4;
+  font: inherit;
+  cursor: pointer;
+}
+:is(#voyage, body) .harbour-card button small { color: #b9d8d6; }
+:is(#voyage, body) .harbour-card button :is(strong, small), :is(#voyage, body) .harbour-offer :is(strong, small), :is(#voyage, body) .harbour-order :is(strong, small) { display: block; }
+:is(#voyage, body) :is(.harbour-card, .harbour-offer, .harbour-order, .officer-cards) small { font-size: max(12px, 0.9em); }
+:is(#voyage, body) .officer-cards button.fitting :is(span, b) { font-size: max(12px, 1em); }
+:is(#voyage, body) .harbour-card button .harbour-short { color: #ffb594; }
+/* (What is missing has to be read, so a repair out of reach is not dimmed as far as other orders.) */
+:is(#voyage, body) :is(.harbour-card button, .harbour-order):disabled { cursor: default; opacity: 0.86; color: #b6c3c3; }
+
+.harbour-still[data-still="refuge-ruin"] { background-image: url("../assets/ui/reach/harbour/refuge-ruin.webp"); }
+.harbour-still[data-still="refuge-whole"] { background-image: url("../assets/ui/reach/harbour/refuge-whole.webp"); }
+.harbour-still[data-still="forge-ruin"] { background-image: url("../assets/ui/reach/harbour/forge-ruin.webp"); }
+.harbour-still[data-still="forge-whole"] { background-image: url("../assets/ui/reach/harbour/forge-whole.webp"); }
+.harbour-still[data-still="beacon-ruin"] { background-image: url("../assets/ui/reach/harbour/beacon-ruin.webp"); }
+.harbour-still[data-still="beacon-whole"] { background-image: url("../assets/ui/reach/harbour/beacon-whole.webp"); }
+.harbour-still[data-still="chart-ruin"] { background-image: url("../assets/ui/reach/harbour/chart-ruin.webp"); }
+.harbour-still[data-still="chart-whole"] { background-image: url("../assets/ui/reach/harbour/chart-whole.webp"); }
+.harbour-still[data-still="yard-ruin"] { background-image: url("../assets/ui/reach/harbour/yard-ruin.webp"); }
+.harbour-still[data-still="yard-whole"] { background-image: url("../assets/ui/reach/harbour/yard-whole.webp"); }
+.harbour-still[data-still="lamp-whole"] { background-image: url("../assets/ui/reach/harbour/lamp-whole.webp"); }
+
+:is(#voyage, body) .harbour-offer { display: block; width: 100%; min-height: 52px; margin-top: 8px; }
+/* At sea the deck is one order among the others, not the dock's wide well. */
+:is(#voyage, body) button.harbour-order[data-crew-deck] {
+  grid-column: auto;
+  border-width: 6px 10px;
+  border-image: var(--reach-btn-hull-img) / 8px 14px stretch;
+  background: transparent;
+  box-shadow: none;
+}
+.shore-officers summary { min-height: 44px; align-content: center; }
+.shore-officers .fleet-grid { margin-bottom: 8px; }
+
+#app[data-reach] #context-actions .hud-button--pilot { color: var(--reach-tide-100); }
+@media (max-width: 600px) {
+  .harbour-card { grid-template-columns: 112px minmax(0, 1fr); }
+  .harbour-still { width: 112px; }
+  #app[data-reach] #context-actions .hud-button--pilot { flex-direction: column; justify-content: center; gap: 0; line-height: 1.12; text-align: center; }
+}

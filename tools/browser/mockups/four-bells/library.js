@@ -3,7 +3,8 @@ import { roleCost } from '../../../../src/bells/progression.js';
 import { roleFor, ROLES_BY_ID, POSTS } from '../../../../src/bells/roles.js';
 import { rolesPanel, trialKey, withRole } from './rolesPanel.js';
 import { testDraft } from './practice.js';
-import { shop, missingGear, draftKit } from './workshop.js';
+import { afloat, deckChoice, shop, missingGear, draftKit } from './workshop.js';
+import { works } from '../../../../src/data/harbourLevels.js';
 import { HULLS, tierOf } from '../../../../src/data/hulls.js';
 import { ALL, ABOARD, INDEX, legendary, regular, signatureFor } from '../../../../src/bells/catalogue.js';
 import { commands } from '../../../../src/bells/cards.js';
@@ -55,7 +56,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
         <button id="ordersTab">${art('sailor')} Orders</button>
         ${berth?`<button id="shopTab">${art('anvil')} Armoury</button>`:''}
       </div>
-      <button id="openLog" class="collection" title="Captain’s log, challenges and collection backup"><b id="learned"></b> · Log ›</button>
+      <button id="openLog" class="collection" title="Cards learned, challenges and collection backup"><b id="learned"></b> · Cards ›</button>
       <button id="exitLibrary" aria-label="Discard deck changes">${art('close')}</button>
     </div>
     <div id="outfit" hidden></div>
@@ -104,6 +105,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     </div>
     <div class="libraryFoot">
       <span id="deckFeedback" role="status"></span>
+      <span id="keepDeck" role="alert" hidden><b>Keep this deck?</b><button id="dropDeck">Discard changes</button></span>
       <button id="undoDeck">Reset changes</button>
       <button id="useDeck" class="primary">Use deck</button>
     </div>`;
@@ -149,8 +151,8 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     quote=berth?roleCost(berth,draft):0;
     const short=berth && quote>berth.bank;
     get('useDeck').disabled=!!short;
-    get('useDeck').textContent=short?'Need '+(quote-berth.bank)+' silver':quote?'Save deck · '+quote+' silver':
-      (berth?'Save deck · ':'Use deck · ')+sizeOf(draft);
+    get('useDeck').textContent=short?'Need '+(quote-berth.bank)+' silver':quote?'Save · '+quote+' silver':berth?'Save deck':'Use deck · '+sizeOf(draft);
+    if(berth && !quote) get('useDeck').insertAdjacentHTML('beforeend',' <small>'+sizeOf(draft)+' cards</small>');
     get('sourceList').innerHTML=sourceList(draft);
     get('baseList').innerHTML=ids.map((id,i)=>`<button data-base="${i}" aria-pressed="${slot===i && regular(pick)}">
       <span>${numbered(i)}</span>${art(kit[id].icon)}<b>${kit[id].name}</b><em>${kit[id].cost}</em></button>`).join('');
@@ -337,7 +339,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     subpanel=page;
     outfit();
     message(page==='roles'?'Try a role, then save to fit it. You can switch back for free.':
-      page==='tune'?'Hull tuning uses no silver or upgrade sockets.':'Choose gear and the cards you draw first.');
+      page==='tune'?'Hull tuning uses no silver or treasure places.':'Choose gear and the cards you draw first.');
     get('outfit').scrollTop=0;
     const focus=page==='roles'?'[data-role][aria-pressed=true], #noRole[aria-pressed=true]':'[data-tune][aria-pressed=true]';
     (get('outfit').querySelector(focus)??get('backToShip')??get('tuneHull')).focus({preventScroll:true});
@@ -356,11 +358,11 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
       return testDraft(berth,draft,result=>{
         if(result) trials.set(key,result);
         outfit();
-        message(!result?'Back in port. Your draft and silver are untouched.':
+        message(!result?'Trial over. Your draft and silver are untouched.':
           pinned?'Trial logged. Swap builds to use the pinned one.':'Trial logged. Pin this build to compare it with another.');
         get('trialBuild').focus({preventScroll:true});
         if(result) get('outfit').querySelector('.build-lines').scrollIntoView({block:'nearest'});
-      });
+      },port);
     }
     if(b.id==='pinBuild') pinned=draft;
     else if(b.id==='swapBuilds' && pinned) [pinned,draft]=[draft,pinned];
@@ -525,7 +527,20 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     if(berth && !get('armoury').hidden) render();
     message(berth?'Deck restored. Purchases stay in the armoury.':'Restored your deck.');
   };
-  get('exitLibrary').onclick=()=>box.close();
+  // Leaving with a deck that isn't saved asks once, in the foot. Leaving again means it.
+  const unsaved=()=>berth && draft!==setup && JSON.stringify(deckChoice(draft))!==JSON.stringify(deckChoice(setup));
+  function leave() {
+    if(!unsaved() || box.hasAttribute('data-leaving')) return box.close();
+    box.setAttribute('data-leaving','');
+    get('keepDeck').hidden=false;
+    get(get('useDeck').disabled?'dropDeck':'useDeck').focus();
+  }
+  box.addEventListener('click',e=>{
+    if(!e.target.closest('#exitLibrary,#keepDeck')) {box.removeAttribute('data-leaving');get('keepDeck').hidden=true;}
+  },true);
+  box.addEventListener('cancel',e=>{e.preventDefault();leave();});
+  get('exitLibrary').onclick=leave;
+  get('dropDeck').onclick=()=>box.close();
   get('useDeck').onclick=()=>{
     if(save(draft,quote)===false) return message('Unable to fit this deck. Review your equipment.');
     box.close();
@@ -539,7 +554,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
     get('armoury').onclick=e=>{
       const b=e.target.closest('button');
       if(!b || b.disabled) return;
-      const {buy,price,wear,socket,scroll}=b.dataset;
+      const {buy,price,wear,socket,scroll}=b.dataset,fitNow='fit' in b.dataset;
       if(scroll) {
         get('upgradesTitle').scrollIntoView({block:'center'});
         return;
@@ -548,8 +563,11 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
         const order=stockOrder(berth,buy);
         if(!order || !port.run('buy',{id:buy,price:Number(price)})) return;
         berth=port.read();
+        // A first weapon or fitting goes straight on. Saving the deck keeps it there.
+        const mount=fitNow && MOUNTS.find(m=>m.id===buy);
+        if(mount) draft=changeGear(draft,mount.type,buy) ?? draft;
         refreshShip();
-        message(berth.note);
+        message(berth.note+(mount?' Fitted. Save the deck to keep it on.':''));
       } else if(wear) {
         const mount=MOUNTS.find(m=>m.id===wear);
         setPart(mount.type,wear);
@@ -560,14 +578,15 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
         const mods=active?draft.mods.filter(id=>id!==socket):draft.mods.concat(socket);
         draft={...draft,mods};
         refreshKit();
-        message('Upgrades · '+mods.length+'/'+sockets(berth)+' fitted.');
+        message('Treasures · '+mods.length+'/'+sockets(berth)+' fitted.');
       } else return;
       render();
     };
   }
   refreshShip();
   get('rarity').value=tab;
-  message(berth?'Buy gear in the armoury. Save a different deck on each ship.':setup.voyage?'Win duels to learn new designs.':'All cards unlocked for testing. Signature cards require their ship.');
+  message(berth && afloat(berth)?(works(berth,'forge')>1?'Nothing is sold at sea. Fit what you own.':'One change each voyage. Save it when you are sure.'):
+    berth?'Buy gear in the armoury. Save a different deck on each ship.':setup.voyage?'Win duels to learn new designs.':'All cards unlocked for testing. Signature cards require their ship.');
   render();
   togglePanel(startGear);
   document.body.append(box);

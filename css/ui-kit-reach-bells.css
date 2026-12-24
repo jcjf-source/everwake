@@ -1,0 +1,616 @@
+/*
+ * Everwake — the Drowned Reach's painted kit, on the Four Bells card view.
+ *
+ * The naval battle, the captain's deck and the sea trials run in a frame of their own (ui/crewOrders.js),
+ * so the page's sheets can't reach them. This sheet and css/ui-kit-reach.css are put into that document last
+ * by tools/browser/mockups/four-bells/standalone.mjs, and linked by the study's own index.html.
+ *
+ * - Layout stays with deck.css and its companions. Here: materials, edges, and the padding the edges need.
+ *   Nothing may cost the sea a line of its height.
+ * - What a colour says (attack, guard, boost, repair; a card's source) is a line inside the stone: frames can't be tinted.
+ * - One beacon plaque a screen (`.primary`). Everything else pressable is a hull plaque or a wheel.
+ * - No will-change, no filters on what is always up: this shares a phone's memory with a WebGL sea.
+ */
+
+:root {
+  --night: #0f1519; --deep: #172026; --gilt: #f4c08a; --edge: #4a5f66; --rule: #33444b;
+  --paper: #f1eee4; --pale: #ccd6d5; --mist: #a3b1b3; --red: #ff9a78; --sea: #9fdcd6;
+  --kr-hull: url("../assets/ui/reach/btn-hull.webp") 28 72 fill;
+  --kr-beacon: url("../assets/ui/reach/btn-beacon.webp") 28 54 fill;
+  --kr-stone: url("../assets/ui/reach/frame-seastone.webp") 78;
+  --kr-glass: url("../assets/ui/reach/frame-tideglass.webp") 78;
+  --kr-abyss: url("../assets/ui/reach/frame-abyssal.webp") 78;
+  --kr-wheel: url("../assets/ui/reach/medallion-seastone.webp") center / contain no-repeat;
+  --kr-wheel-lit: url("../assets/ui/reach/medallion-beacon.webp") center / contain no-repeat;
+  --kr-sunk: inset 0 2px 6px rgba(0, 0, 0, 0.66);
+}
+html, body { background: var(--night); }
+small, .turn { color: var(--gilt); }
+button:not(:disabled):hover { background-color: #26363d; border-color: var(--reach-tide-300); color: var(--cream, #fbf7ec); }
+button[aria-pressed="true"] { background-color: #2b3f45; border-color: var(--reach-tide-300); color: #fbf7ec; }
+button:focus-visible, input:focus-visible { outline-color: #b9fff4; }
+
+/* ================================================================ 1. Plaques */
+.primary,
+.primary:disabled,
+.primary:not(:disabled):hover,
+#library #useDeck {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 7px 17px;
+  border-radius: 0;
+  border-image: var(--kr-beacon) / 9px 20px stretch;
+  background: transparent;
+  box-shadow: none;
+  color: #fff6e6;
+  font-family: var(--serif);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+}
+.primary:not(:disabled):hover { filter: brightness(1.18); }
+.primary:disabled { opacity: 0.72; filter: saturate(0.4) brightness(0.72); color: #e6d3c4; }
+
+:is(#deckTools button, .movie-row button, #feet button:where(:not(.primary)), .end button:where(:not(.primary)), .options button,
+  .salvage button, .prizeMode button, .pile-tabs button, .modes button, .libraryFoot button:where(:not(.primary)),
+  .loadBuild button, .pages button, .roles-mast button, .compare-head button, .supplies footer button,
+  .supplyHead button, #leadChoice button, #equipCard, #crossings button) {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 5px 12px;
+  border-radius: 0;
+  border-image: var(--kr-hull) / 7px 13px stretch;
+  background: transparent;
+  color: var(--paper);
+  min-height: 38px;
+  padding: 0.2rem 0.3rem;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+:is(#deckTools button, .movie-row button, #feet button:where(:not(.primary)), .end button:where(:not(.primary)), .options button,
+  .salvage button, .prizeMode button, .pile-tabs button, .modes button, .libraryFoot button:where(:not(.primary)),
+  .loadBuild button, .pages button, .roles-mast button, .compare-head button, .supplies footer button,
+  .supplyHead button, #leadChoice button, #equipCard, #crossings button):is(:hover, :active):not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  color: #fffaf0;
+  filter: brightness(1.2);
+}
+:is(#deckTools button, .options button, .prizeMode button, .pile-tabs button, .modes button, .supplies footer button,
+  #leadChoice button, #equipCard, #crossings button, #view button)[aria-pressed="true"] {
+  border-color: transparent;
+  border-image: var(--kr-glass) / 6px round;
+  background: var(--stone-bg-tideglass);
+  box-shadow: inset 0 -3px 0 var(--reach-beacon-500);
+  color: #fff8ea;
+}
+#library button:disabled, #deckTools button:disabled, #feet button:disabled { opacity: 0.56; }
+
+/* ================================================================ 2. The bridge: head, sea and signals */
+header {
+  background: var(--stone-bg-seastone);
+  border-bottom: 1px solid #55696e;
+  box-shadow: inset 0 -3px 0 #10171b, 0 5px 18px rgba(3, 7, 9, 0.5);
+}
+h1 { color: var(--paper); text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); }
+.identity > [data-art] { background: url("../assets/ui/reach/compass-rose.webp") center / contain no-repeat; }
+.identity > [data-art] svg { visibility: hidden; }
+.turn { border-left-color: var(--edge); }
+.turn > [data-art="bell"] { width: 1.5rem; height: 2.3rem; margin-block: -0.4rem; background: url("../assets/ui/reach/bell-finial.webp") center / contain no-repeat; }
+.turn > [data-art="bell"] svg { display: none; }
+
+#view { background: transparent; border: 0; padding: 0; gap: 0.25rem; }
+#view button, nav button, nav #dock, nav #fleet, .practice nav #fleet {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 5px 11px;
+  border-radius: 0;
+  border-image: var(--kr-hull) / 7px 12px stretch;
+  background: transparent;
+  color: var(--paper);
+  min-height: 38px;
+  height: auto;
+  padding: 0 0.3rem;
+  box-shadow: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+#view button:hover, nav button:not(:disabled):hover, nav #fleet:hover { background: transparent; border-color: transparent; filter: brightness(1.2); }
+#view button[aria-pressed="true"] { border-image: var(--kr-glass) / 6px round; background: var(--stone-bg-tideglass); box-shadow: inset 0 -3px 0 var(--reach-beacon-500); color: #fff8ea; }
+nav #sound, nav #reset { width: 42px; min-height: 42px; margin-block: -2px; padding: 0; border: 0; border-image: none; background: var(--kr-wheel); }
+nav button:disabled { opacity: 0.5; }
+#upgrades { background: var(--reach-beacon-300); color: #1d120c; }
+
+#conditions, #waterRule { background: var(--stone-bg-tideglass); color: var(--paper); border-bottom: 1px solid #3d5a5f; }
+#conditions #waterRule { background: transparent; }
+#surfacing { background: var(--stone-bg-abyssal); border-bottom: 1px solid #6e3a32; }
+#waterRule:hover, #conditions #waterRule:not(:disabled):hover { background: rgba(134, 185, 183, 0.12); }
+#waterRule b:after { border-right-color: #4d7074; }
+#signals button { background: transparent; border-left-color: #3d5a5f; color: var(--gilt); }
+#signals small { color: var(--pale); }
+#signals [data-tone="due"] { background: var(--stone-bg-abyssal); box-shadow: inset 0 0 0 1px #a9502f, inset 0 0 18px rgba(217, 93, 57, 0.34); color: #ffc19f; }
+#signals [data-tone="due"] small { color: #fff6ea; }
+#signals [data-tone="safe"] { background: rgba(134, 185, 183, 0.1); color: var(--sea); }
+#signals [data-tone="open"] { background: rgba(134, 185, 183, 0.2); box-shadow: inset 0 0 0 1px var(--reach-tide-300); color: #d3fbf4; }
+#signals [data-tone="queued"] { background: rgba(217, 93, 57, 0.24); color: #ffd4ab; }
+#signals button:not(:disabled):hover, #signals button:focus-visible { background-color: rgba(134, 185, 183, 0.18); }
+@media (max-width: 830px) and (min-height: 501px) { #signals button { border-top-color: #3d5a5f; } }
+
+/* ================================================================ 3. Over the water: hulls, Wake, the enemy's order */
+#sea { background: radial-gradient(ellipse at 62% 54%, #2b4148, #0f191e); }
+#sea:after {
+  background:
+    linear-gradient(rgba(6, 12, 15, 0.58), transparent 25%, transparent 78%, rgba(6, 12, 15, 0.5)),
+    radial-gradient(ellipse at 50% 53%, transparent 58%, rgba(5, 11, 14, 0.4) 97%);
+}
+.ship { text-shadow: 0 1px 3px #04080a, 0 0 7px #04080a; }
+.crest { border: 0; outline: 0; background: var(--kr-wheel); width: 4.3rem; height: 4.3rem; margin: -0.45rem -0.2rem 0; color: var(--reach-tide-100); }
+.foe .crest { background: var(--kr-wheel-lit); color: #ffd9bd; }
+.crest svg { width: 1.7rem; height: 1.7rem; }
+.shipname b span { color: #cfd9d8; }
+
+/* A pane of tide-glass in an iron bar, ruled at each quarter; the foe's burns. */
+.meter {
+  height: 13px;
+  margin: 4px 0;
+  padding: 0;
+  border: 2px solid #55696e;
+  border-radius: 2px;
+  background: #0c1013;
+  box-shadow: 0 0 0 1px #0a0f12, 0 3px 7px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+.meter i { background: linear-gradient(180deg, #5fb0ac 0%, #2f7376 60%, #1d4d52 100%); }
+.foe .meter i { background: linear-gradient(180deg, #e0704a 0%, #a53f27 62%, #742919 100%); }
+.meter::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), rgba(6, 11, 13, 0.66) calc(25% - 1px) 25%);
+}
+.meter b { background: repeating-linear-gradient(-45deg, #4a1a12 0 3px, #ffb08c 3px 6px); }
+.meter b.heal { background: repeating-linear-gradient(-45deg, #1f5a55 0 3px, #c9fff2 3px 6px); }
+/* A third of the hull or less: the glass goes red and the iron with it. */
+#playerBar[data-low] { border-color: #b8563a; box-shadow: 0 0 0 1px #0a0f12, 0 0 9px rgba(227, 126, 82, 0.6); }
+#playerBar[data-low] i { background: linear-gradient(180deg, #e0704a 0%, #a53f27 62%, #742919 100%); }
+.ally:has([data-low]) #hull { color: #ffb594; }
+#enemyBar.phases { overflow: visible; }
+#enemyBar.phases::after { z-index: 2; background: var(--reach-beacon-300); box-shadow: 0 0 0 1px #160d09; }
+
+/* The Wake fills behind its own words, marked where it is Stirred (34) and Close (70). */
+#wake {
+  position: relative;
+  isolation: isolate;
+  padding: 1px 7px 1px 5px;
+  border: 1px solid #55696e;
+  border-radius: 2px;
+  color: #eaf6f4;
+  background:
+    linear-gradient(90deg, transparent calc(34% - 1px), #d4ecea calc(34% - 1px) calc(34% + 1px), transparent 0 calc(70% - 1px), #d4ecea calc(70% - 1px) calc(70% + 1px), transparent 0) 0 100% / 100% 5px no-repeat,
+    linear-gradient(90deg, transparent calc(var(--wake, 0) * 100%), rgba(10, 16, 19, 0.82) 0),
+    linear-gradient(90deg, #22545a 0%, #3d7476 50%, #a35c37 78%, #cf5733 100%);
+}
+#wake.danger { border-color: #d0683f; }
+#enemyOrder, #enemyMove, #usage, #tender { text-shadow: 0 1px 2px #04080a, 0 0 6px #04080a, 0 0 6px #04080a; }
+.foe #enemyOrder { padding: 1px 7px; border: 1px solid #a9502f; border-radius: 2px; background: rgba(33, 16, 11, 0.84); color: #ffc3a4; }
+.foe #enemyOrder.safe { border-color: #55898a; background: rgba(12, 28, 32, 0.84); color: var(--sea); }
+
+/* ================================================================ 4. The rail */
+.rail { background: linear-gradient(transparent, rgba(8, 14, 17, 0.72)); }
+.advice { color: #f6f1e4; text-shadow: 0 1px 4px #04080a, 0 0 9px #04080a; }
+.advice #announce { color: #ffd9a6; }
+.preview, .history { padding: 0; border: 0; border-radius: 0; background: transparent; }
+.history { gap: 0.2rem; }
+.history button {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--kr-wheel);
+  color: var(--reach-tide-100);
+  font-size: 0.88rem;
+}
+.history button:not(:disabled):hover { background: var(--kr-wheel); filter: brightness(1.25); }
+.history button:disabled { opacity: 0.5; }
+.history #example { border-radius: 50%; }
+.history #example:has(span + span) { width: auto; padding-inline: 0.2rem; border-style: solid; border-color: transparent; border-width: 5px 11px; border-radius: 0; border-image: var(--kr-hull) / 7px 12px stretch; background: transparent; }
+
+/* ================================================================ 5. The console: crew, the four bells, the forecast */
+#console {
+  background: radial-gradient(ellipse at 50% -20%, rgba(134, 185, 183, 0.1), transparent 60%), var(--stone-bg-seastone);
+  border-top: 1px solid #64787c;
+  box-shadow: inset 0 3px 0 #10171b, inset 0 4px 0 rgba(134, 185, 183, 0.16), 0 -4px 14px rgba(3, 7, 9, 0.5);
+}
+#crew b { color: var(--reach-beacon-300); }
+/* Hands on deck: a lit stone each, drowned once an order has taken them. (Their letters mean something only to the study.) */
+#sailors b, #sailors b.busy { background: url("../assets/ui/reach/pip-beacon.webp") center / contain no-repeat; box-shadow: none; }
+#sailors b.busy { background-image: url("../assets/ui/reach/pip-drowned.webp"); color: #c9d3d2; opacity: 0.6; }
+.card-orders #sailors b { color: transparent; }
+#stations > span { background: rgba(8, 14, 17, 0.62); border-color: #40595d; border-radius: 2px; color: var(--reach-tide-100); box-shadow: var(--kr-sunk); }
+#stations > span.broken { background: #4a1f14; border-color: #d0683f; color: #ffc3a4; }
+#stations > span.threat { background: rgba(94, 36, 20, 0.7); border-color: #ff9a78; color: #ffd0b8; }
+#stations > span.fix { background: #1c4a47; border-color: #8fd8ca; color: #d3fbf1; }
+#stations > span.away:not(.threat) { background: rgba(94, 56, 26, 0.5); border-color: var(--reach-beacon-300); color: #ffd9a6; }
+
+#bells:before { height: 4px; margin-top: -2px; background: repeating-linear-gradient(90deg, #6d8083 0 5px, #1b262b 5px 8px); opacity: 0.8; }
+.bell,
+.bell[aria-pressed="true"],
+.slot.filled .bell,
+.card-orders .filled:not(.bad) .bell {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 6px;
+  border-radius: 0;
+  border-image: var(--kr-stone) / 6px round;
+  background: var(--stone-bg-seastone-deep);
+  box-shadow: var(--kr-sunk);
+  color: var(--mist);
+  padding-block: 0.1rem;
+}
+.slot:not(.filled, .active) .bell { opacity: 0.8; }
+.bell[aria-pressed="true"], .slot.filled.active .bell, .card-orders .filled.active:not(.bad) .bell { border-image: var(--kr-glass) / 6px round; background: var(--stone-bg-tideglass); box-shadow: 0 0 12px rgba(134, 185, 183, 0.34); color: var(--paper); }
+.card-orders .filled:not(.bad) .bell { background: linear-gradient(color-mix(in srgb, var(--wash) 62%, transparent) 0 0) border-box, var(--stone-bg-seastone-deep); box-shadow: inset 0 3px 0 var(--ink), var(--kr-sunk); color: var(--paper); }
+.card-orders .slot.bad .bell, .slot.bad .bell { border-image: var(--kr-abyss) / 6px round; background: var(--stone-bg-abyssal); color: #ffc3a4; }
+.slot .bell:not(:disabled):hover { border-color: transparent; filter: brightness(1.15); }
+/* Each bell's number sits on its stone: drowned while empty, tide while it is the next to fill, lit once it is set. */
+.numeral, .slot .numeral, .slot.active .numeral, .filled .numeral, .slot.combo:not(.bad) .numeral {
+  display: grid;
+  place-items: center;
+  width: 2.05rem;
+  height: 2.05rem;
+  min-width: 0;
+  background: url("../assets/ui/reach/pip-drowned.webp") center / contain no-repeat;
+  color: #e4ebea;
+  font: 700 0.92rem/1 var(--serif);
+  text-shadow: 0 0 3px #04080a, 0 1px 2px #04080a, 0 0 2px #04080a;
+}
+.slot.active .numeral { background-image: url("../assets/ui/reach/pip-tide.webp"); color: #0d1a1e; text-shadow: 0 0 3px #e6fbf8, 0 0 2px #e6fbf8; }
+.slot.filled .numeral { background-image: url("../assets/ui/reach/pip-beacon.webp"); color: #fff; text-shadow: 0 0 3px #4a1606, 0 0 3px #4a1606, 0 1px 2px #4a1606; }
+.slot.combo:not(.bad) .assigned strong { color: #c9f7ee; }
+.slot.active .assigned span { color: #f0dfc4; }
+.remove::after { content: ""; position: absolute; inset: -9px -4px -9px -12px; }
+.remove { background: #1b262b; border-color: #7d9396; color: var(--paper); }
+.slot.drop .bell, .pin.drop { border-color: transparent; box-shadow: 0 0 16px rgba(159, 220, 214, 0.6), inset 0 0 0 2px var(--sea); }
+.slot.peek .bell { border-style: solid; border-color: transparent; box-shadow: 0 0 12px rgba(159, 220, 214, 0.45), inset 0 0 0 1px var(--sea); }
+#numbers { color: var(--pale); }
+.card-orders #numbers.previewing { background: #1a3338; outline-color: var(--reach-tide-300); }
+#commit { font-size: clamp(1rem, 1.2vw, 1.2rem); padding: 0 0.4rem; }
+#commit > [data-art] { width: 1.25rem; height: 1.9rem; margin-block: -0.4rem; background: url("../assets/ui/reach/bell-finial.webp") center / contain no-repeat; }
+#commit > [data-art] svg { display: none; }
+[data-phase="movie"] .bell[aria-pressed="true"] { background: var(--stone-bg-tideglass); }
+.time { background: #0c1013; height: 4px; border-radius: 2px; box-shadow: 0 0 0 1px #40545a; }
+#progress { background: linear-gradient(90deg, #3d8182, var(--reach-tide-300)); border-radius: 2px; }
+
+/* ================================================================ 6. The hand, the piles and the ship's own cards */
+#shipLabel { color: var(--reach-tide-100); }
+#shipLabel span { color: var(--mist); }
+#shipLabel:after { background: var(--edge); }
+/* The pictures and the foil stay as painted; the card itself is wet slate. */
+.portrait { --cover: #22363c; background: radial-gradient(ellipse at 25% 33%, var(--cover) 0, transparent 70%), linear-gradient(155deg, #27343a, #10171b 85%); box-shadow: 0 3px 7px rgba(3, 7, 9, 0.62), 0 6px 20px -7px #000, 0 0 0 1px #0b1013; }
+.portrait.rust { --cover: #4b2219; }
+.portrait::after { box-shadow: inset 0 0 0 2px #0b1013; }
+.denom { background: linear-gradient(125deg, #35454b, #10171b 75%); }
+.card-state { background: rgba(13, 20, 24, 0.95); border-color: #6b7f83; border-radius: 2px; }
+.pile { color: var(--gilt); }
+.back {
+  border: 5px solid transparent;
+  border-radius: 0;
+  border-image: var(--kr-stone) / 6px round;
+  background: var(--stone-bg-seastone);
+  box-shadow: 2px 2px 0 #0d1316, 3px 3px 0 #55686c, 5px 5px 0 #0d1316, 6px 6px 0 #3f5055, 7px 10px 11px rgba(0, 0, 0, 0.7);
+}
+.back > [data-art] { background: url("../assets/ui/reach/anchor-seal.webp") center / 74% auto no-repeat; opacity: 0.8; }
+.back > [data-art] svg { display: none; }
+.back > b { background: rgba(11, 17, 20, 0.94); border-color: #7d9396; color: var(--paper); }
+.empty .back { border: 5px solid transparent; background: var(--stone-bg-seastone-deep); box-shadow: var(--kr-sunk); }
+.card-lifted #rack:has(#trade:not(:disabled)) #discardPile .back > b { background: #142a2e; }
+#deckTools button { min-height: 38px; font-size: clamp(0.92rem, 1.09vw, 1.11rem); }
+#deckTools button [data-art] { color: var(--reach-tide-300); }
+
+/* ================================================================ 7. Panels over the battle */
+dialog, dialog.gallery, dialog.yard, #dialog.yard {
+  border: 14px solid transparent;
+  border-radius: 0;
+  border-image: var(--kr-stone) / 14px round;
+  background: var(--stone-bg-seastone);
+  box-shadow: 0 1rem 3rem rgba(2, 5, 7, 0.7);
+}
+#ship-trial { border: 0; border-image: none; background: var(--night); }
+/* (A blur behind the panel redrew the whole sea for every frame of it.) */
+dialog::backdrop { background: rgba(6, 11, 13, 0.8); backdrop-filter: none; }
+.dialog-top { border-bottom-color: #45585d; background: linear-gradient(180deg, rgba(134, 185, 183, 0.08), transparent); }
+.dialog-top small { color: var(--reach-tide-300); }
+.dialog-top > button#close, #exitLibrary, #closeLog { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: var(--kr-wheel); color: var(--reach-tide-100); }
+#feet { border-top-color: #45585d; background: linear-gradient(0deg, rgba(5, 9, 11, 0.36), transparent); }
+#page, .logBody, #outfit, #armoury, #cardGrid { scrollbar-color: #5c7276 #10171b; scrollbar-width: thin; }
+#page p { color: var(--pale); }
+#page p b { color: var(--paper); }
+#page h3 { color: var(--gilt); }
+#page h3 + p { margin-top: 0; }
+.part { border-bottom-color: var(--rule); }
+.part > svg { color: var(--reach-tide-300); }
+
+.ending {
+  padding: 0.9rem clamp(14px, 3vw, 58px) 1rem;
+  border: 16px solid transparent;
+  border-radius: 0;
+  border-image: var(--kr-glass) / 16px round;
+  background: var(--stone-bg-tideglass);
+  box-shadow: 0 10px 30px rgba(2, 5, 7, 0.7);
+}
+.ending::before { content: ""; display: block; height: 2.6rem; margin: -0.3rem 0 0.4rem; background: url("../assets/ui/reach/divider-compass.webp") center / contain no-repeat; }
+.ending:has(#again:not([hidden])) { border-image: var(--kr-abyss) / 16px round; background: var(--stone-bg-abyssal); }
+.ending:has(#again:not([hidden]))::before { background-image: url("../assets/ui/reach/divider-beacon.webp"); }
+.ending p { color: var(--pale); }
+.end { background: linear-gradient(transparent 40%, rgba(6, 12, 15, 0.7)); }
+.end[hidden] { display: none !important; }
+#loading { background: var(--night); color: var(--reach-tide-100); }
+
+#parties button, #parties button + button {
+  border: 8px solid transparent;
+  border-radius: 0;
+  border-image: var(--kr-glass) / 8px round;
+  background: var(--stone-bg-tideglass);
+  color: var(--pale);
+}
+#parties button + button { border-image: var(--kr-abyss) / 8px round; background: var(--stone-bg-abyssal); }
+#parties button:enabled:hover { border-color: transparent; filter: brightness(1.15); }
+#parties button:disabled { opacity: 1; }
+#parties button:disabled .boardingArt { opacity: 0.6; }
+#parties button:disabled b { color: #ffb594; }
+#parties .boardingArt { background: radial-gradient(ellipse at 65% 65%, #5d4a3f, #22343a 68%, #10191d); }
+
+.prizes button {
+  border: 7px solid transparent;
+  border-radius: 0;
+  border-image: var(--kr-stone) / 7px round;
+  background: var(--stone-bg-seastone-deep);
+  color: var(--paper);
+}
+.prizes button:hover, .prizes button:not(:disabled):hover { border-color: transparent; border-image: var(--kr-glass) / 7px round; background: var(--stone-bg-tideglass); }
+.salvage small { color: var(--pale); }
+#page .gifts { color: var(--sea); }
+
+/* ================================================================ 8. Smaller screens */
+/* The four bells stand upright: the stone hangs over the top edge of its slot, clear of the order's name. */
+@media (max-width: 560px) {
+  .turn > [data-art="bell"] { display: none; }
+  h1 { font-size: 1rem; }
+  .turn { font-size: 0.8rem; padding-left: 0.4rem; border-left: 0; }
+  header { padding: 3px var(--gutter); gap: 0; }
+  nav { gap: 0; }
+  #view { gap: 0; }
+  #view button, nav button, nav #dock, nav #fleet, nav #sound, .practice nav #fleet {
+    width: 40px;
+    min-width: 0;
+    height: 40px;
+    min-height: 40px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-image: none;
+    background: var(--kr-wheel);
+    font-size: 0.92rem;
+  }
+  #view button { font-size: 0; }
+  #view button svg, nav button svg { width: 17px; height: 17px; }
+  #view button[aria-pressed="true"] { border-image: none; background: var(--kr-wheel-lit); box-shadow: none; }
+  #view button:hover, nav button:not(:disabled):hover, nav #fleet:hover { background: var(--kr-wheel); }
+  #view button[aria-pressed="true"]:hover { background: var(--kr-wheel-lit); }
+  #upgrades { top: 1px; right: 0; }
+
+  .numeral, .filled .numeral, .slot .numeral, .slot.active .numeral, .slot.combo:not(.bad) .numeral {
+    position: absolute;
+    left: 50%;
+    top: -0.85rem;
+    width: 1.55rem;
+    height: 1.55rem;
+    margin-left: -0.775rem;
+    font-size: 0.72rem;
+  }
+  .assigned { margin-top: 7px; gap: 2px; }
+  .card-orders .slot .assigned strong, .assigned strong { font-size: clamp(0.76rem, 3.1vw, 0.88rem); }
+  .card-orders .slot .assigned span { font-size: 0.8rem; }
+  .bell, .bell[aria-pressed="true"], .slot.filled .bell, .card-orders .filled:not(.bad) .bell { border-width: 5px; border-image-width: 5px; padding: 0; }
+  #bells { margin-top: 3px; }
+  #console { gap: 0.28rem; padding-block: 4px calc(5px + env(safe-area-inset-bottom)); }
+  .prizes button { width: 100%; }
+  .history button, .history #example:has(span + span) { width: 38px; height: 38px; min-height: 38px; padding: 0; border: 0; border-image: none; border-radius: 50%; background: var(--kr-wheel); }
+}
+@media (max-width: 379px) {
+  /* The turn keeps its place; the name is still read out. */
+  h1 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  #view button, nav button, nav #dock, nav #fleet, nav #sound, .practice nav #fleet { width: 38px; height: 38px; min-height: 38px; }
+  .card-orders .slot .assigned strong, .assigned strong { font-size: 0.72rem; letter-spacing: -0.02em; }
+  .bell, .bell[aria-pressed="true"], .slot.filled .bell, .card-orders .filled:not(.bad) .bell { border-width: 4px; border-image-width: 4px; }
+}
+@media (max-width: 760px) {
+  .back, .empty .back { border: 0; border-image: none; background: none; box-shadow: none; }
+  .back > [data-art] { display: none; }
+  .pile { border: 5px solid transparent; border-radius: 0; border-image: var(--kr-stone) / 5px round; background: var(--stone-bg-seastone-deep); box-shadow: var(--kr-sunk); padding: 0 3px; }
+  .pile:not(:disabled):hover { background: var(--stone-bg-tideglass); }
+  #deckTools button { border-width: 5px 9px; border-image-width: 6px 11px; padding: 0; }
+  #commit { border-width: 5px 13px; border-image-width: 7px 16px; }
+  .meter { height: 11px; margin: 3px 0; }
+  .crest { display: none; }
+  .ending { border-width: 12px; border-image-width: 12px; }
+  dialog, dialog.gallery, dialog.yard, #dialog.yard, #library, #logbook { border-width: 10px; border-image-width: 10px; }
+}
+@media (max-width: 560px) {
+  :is(.pile-tabs button, .modes button, #crossings button, .supplies footer button, .loadBuild button, #leadChoice button) { border-width: 5px 8px; border-image-width: 6px 9px; padding: 0.2rem 0; }
+  #page, .dialog-top, #feet, #dialog.gallery #page { padding: 0.7rem; }
+  #feet button { min-height: 44px; }
+}
+
+/* ================================================================ 9. The captain's deck: bench, supplies, roles and log */
+.docked { background: radial-gradient(ellipse at 45% 70%, #22373d, #131c21 67%, #0d1215); }
+.docked #library::backdrop { background: linear-gradient(150deg, rgba(20, 40, 46, 0.3), rgba(5, 9, 11, 0.6)); }
+#library { background: var(--stone-bg-seastone); box-shadow: 0 14px 50px rgba(2, 5, 7, 0.8); }
+#library .dialog-top, .libraryFoot { background: rgba(5, 10, 12, 0.36); }
+#library :is(input, select) { background: #0f171b; border-color: #55696e; border-radius: 2px; color: var(--paper); }
+.manifest, .reading { border-color: var(--rule); }
+.browse, .reading { background: rgba(5, 10, 12, 0.3); }
+.manifest h3 span, #buildRule, #trophies { color: var(--pale); }
+#baseList button { border-bottom-color: #35474d; border-radius: 0; color: var(--paper); }
+#baseList button[aria-pressed="true"] { background: rgba(134, 185, 183, 0.18); border-color: transparent; border-bottom-color: var(--reach-beacon-500); }
+#baseList svg { color: var(--reach-tide-300); }
+#baseList span { color: var(--mist); }
+#cardGrid button[aria-pressed="true"] { background: rgba(134, 185, 183, 0.2); border-color: var(--reach-tide-300); }
+#cardGrid button:hover { border-color: var(--reach-tide-300); }
+#library :is(#openLog, #tuneHull, #tuneRole, #roleTuning, #backToShip, #pinBuild, #trialBuild) {
+  min-height: 38px;
+  border: 5px solid transparent;
+  border-width: 5px 11px;
+  border-radius: 0;
+  border-image: var(--kr-hull) / 7px 12px stretch;
+  background: transparent;
+  color: var(--paper);
+  padding: 0 0.3rem;
+}
+#library :is(#openLog, #tuneHull, #tuneRole, #roleTuning, #backToShip, #pinBuild, #trialBuild):hover { border-color: transparent; background: transparent; filter: brightness(1.2); }
+#library #tuneHull { color: #ffd9ae; }
+.logColumns button { border: 1px solid #40545a; border-radius: 2px; background: rgba(6, 11, 13, 0.5); }
+.logColumns button.learned { border-color: var(--reach-tide-rim); background: rgba(134, 185, 183, 0.14); }
+.logColumns button:hover { border-color: var(--reach-tide-300); background: rgba(134, 185, 183, 0.2); }
+#library .tune-options button {
+  border: 8px solid transparent;
+  border-radius: 0;
+  border-image: var(--kr-stone) / 8px round;
+  background: var(--stone-bg-seastone-deep);
+  padding: 0.6rem;
+}
+#library .tune-options button:enabled:hover { border-color: transparent; filter: brightness(1.14); }
+#library .tune-options button[aria-pressed="true"] { border-color: transparent; border-image: var(--kr-glass) / 8px round; background: var(--stone-bg-tideglass); }
+
+/* Tabs of the bench: tide-glass where you are, bare stone elsewhere. */
+.benchTabs button { min-height: 40px; border: 1px solid transparent; border-radius: 0; background: transparent; color: var(--pale); }
+.benchTabs button[aria-pressed="true"] { border-color: var(--reach-tide-rim); background: var(--stone-bg-tideglass); box-shadow: inset 0 -3px 0 var(--reach-beacon-500); color: #fff8ea; }
+
+/* A source of cards, a supply, a role: stone, with its own colour along the top. */
+.mount, .supplies article, #library .role-card {
+  border: 7px solid transparent;
+  border-radius: 0;
+  border-image: var(--kr-stone) / 7px round;
+  background: linear-gradient(150deg, var(--wash, transparent), transparent 64%) border-box, var(--stone-bg-seastone-deep);
+  box-shadow: inset 0 3px 0 color-mix(in srgb, var(--source, var(--reach-tide-300)) 70%, transparent), var(--kr-sunk);
+  padding: 0.6rem;
+}
+.supplies article:has([aria-pressed="true"]), #library .role-card[aria-pressed="true"] {
+  border-color: transparent;
+  border-image: var(--kr-glass) / 7px round;
+  background: linear-gradient(150deg, var(--wash, transparent), transparent 64%) border-box, var(--stone-bg-tideglass);
+}
+.mount p, .supplies p, .role-copy, .gearCard span { color: var(--pale); }
+.vesselArt { background: radial-gradient(ellipse at bottom, rgba(134, 185, 183, 0.24), transparent 78%); border-bottom-color: var(--reach-tide-rim); }
+.vesselArt button { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: var(--kr-wheel); color: var(--reach-tide-100); }
+.vesselArt button:not(:disabled):hover { background: var(--kr-wheel); filter: brightness(1.2); }
+.mountOptions button { border-color: #45585d; border-radius: 2px; background: rgba(8, 14, 17, 0.6); }
+.mountOptions button[aria-pressed="true"], .mountOptions button:hover { border-color: var(--source); background: var(--wash, rgba(134, 185, 183, 0.18)); box-shadow: inset 0 -3px 0 var(--source); }
+.gearCard { border-top-color: #35474d; }
+.supplyHead { background: #141c21; border-bottom-color: var(--rule); }
+.supplies footer button { min-height: 40px; }
+.docked .unowned { color: var(--mist); }
+#openingList button, #chooseOrders, #editSockets, #sourceList button, #specials button, #library #specialise {
+  border: 5px solid transparent;
+  border-radius: 0;
+  border-image: var(--kr-stone) / 5px round;
+  background: var(--stone-bg-seastone-deep);
+  color: var(--paper);
+  padding: 0.35rem 0.5rem;
+}
+#openingList button { box-shadow: inset 3px 0 0 var(--source, var(--edge)); }
+#sourceList button { box-shadow: inset 3px 0 0 var(--source); color: var(--source); }
+#openingList button:hover, #chooseOrders:hover, #editSockets:hover, #sourceList button:hover, #specials button:hover, #library #specialise:hover { border-color: transparent; background: var(--stone-bg-tideglass); }
+#library #specialise { border-image: var(--kr-glass) / 5px round; background: var(--stone-bg-tideglass); }
+#library .role-card:hover:enabled, .post-pick button:hover:enabled { border-color: transparent; filter: brightness(1.14); }
+#library .post-pick button { border: 5px solid transparent; border-radius: 0; border-image: var(--kr-stone) / 5px round; background: var(--stone-bg-seastone-deep); padding: 0.35rem 0.55rem; }
+#library .post-pick button[aria-pressed="true"] { border-image: var(--kr-glass) / 5px round; background: var(--stone-bg-tideglass); }
+.build-lines { border-color: var(--rule); background: rgba(5, 10, 12, 0.36); }
+.compare-build:last-child { background: rgba(134, 185, 183, 0.12); border-top-color: #45585d; }
+@media (max-width: 760px) {
+  .mount, .supplies article, #library .role-card { padding: 0.45rem; }
+}
+/* On its side a phone has no height to spare: the plaques go back to the older sheets' size. */
+@media (min-width: 540px) and (max-height: 535px) {
+  #deckTools button, .card-orders #deckTools button { min-height: 36px; border-width: 4px 10px; border-image-width: 5px 11px; padding: 0; }
+  #commit, .card-orders #commit { min-height: 40px; border-width: 5px 13px; border-image-width: 6px 15px; }
+  #view button, nav button, nav #dock, nav #fleet { min-height: 36px; border-width: 4px 9px; border-image-width: 6px 10px; }
+  nav #sound { min-height: 38px; width: 38px; }
+  .bell, .bell[aria-pressed="true"], .slot.filled .bell, .card-orders .filled:not(.bad) .bell { border-width: 4px; border-image-width: 4px; padding-block: 0; }
+  .numeral, .slot .numeral, .slot.active .numeral, .filled .numeral { width: 1.7rem; height: 1.7rem; font-size: 0.8rem; }
+  .history button, .history #example:has(span + span) { width: 38px; height: 38px; min-height: 38px; padding: 0; border: 0; border-image: none; border-radius: 50%; background: var(--kr-wheel); }
+  .rail { padding-block: 0 1px; }
+  .ending { padding-block: 0.3rem 0.4rem; }
+  .ending::before { height: 1.7rem; margin: 0; }
+  .meter { height: 10px; margin: 2px 0; }
+}
+@media (max-height: 535px) {
+  dialog, dialog.gallery, dialog.yard, #dialog.yard, #library, #logbook { border-width: 8px; border-image-width: 8px; }
+  .dialog-top > button:is(#close, #exitLibrary, #closeLog) { width: 38px; height: 38px; }
+  #library .dialog-top > #openLog { flex: none; white-space: nowrap; }
+  .dialog-top, #feet { padding-block: 0.4rem; }
+}
+/* The bench's tabs were laid over its log link on a phone held sideways. */
+@media (max-height: 460px) and (min-width: 565px) { .benchTabs { position: static; transform: none; } }
+/* The study on its own has one more key (Start over; at sea the captain's pause has its place): the name makes room for it. */
+@media (max-width: 560px) {
+  header:has(#reset:not([hidden])) h1 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+}
+@media (max-width: 379px) {
+  header:has(#reset:not([hidden])) :is(#view, nav) button { width: 35px; }
+}
+/* The shortest phones (320x568): the last order keeps to one line and the rows give back what the frames take. */
+@media (max-width: 379px) {
+  #commit, #commit > span { font-size: 0.86rem; white-space: nowrap; letter-spacing: 0; }
+  #commit { padding-inline: 2px; gap: 3px; }
+}
+@media (max-width: 379px) and (max-height: 600px) {
+  /* The deck's shelf shows at least half a card, clear of the page keys. */
+  #library { height: 100dvh; max-height: 100dvh; border-width: 6px; border-image-width: 8px; }
+  #library :is(.dialog-top, .libraryFoot) { padding-block: 0.15rem; gap: 0.2rem; }
+  #library .workbench section { padding-block: 0.25rem; }
+  .pages button { min-height: 32px; padding-block: 0; }
+  #commit { min-height: 38px; }
+  #console { gap: 0.15rem; padding-block: 2px calc(3px + env(safe-area-inset-bottom)); }
+}
+/* The foe's plate beside its hull, struck through once a hit has opened it or a boost will go through. Below the attack:
+   the one after it, and the rule of a rival that has its own. All of it opens the rival's page. */
+#armour { display: inline-flex; align-items: center; gap: 0.15em; flex: none; margin-right: auto; line-height: 1; color: #b9ddda; font-size: 0.86rem; font-weight: 650; }
+#armour[hidden] { display: none; }
+#armour svg { width: 1.05em; height: 1.05em; }
+#armour.open { color: #cfd9d8; text-decoration: line-through 2px #e08a5f; }
+#foeRule { text-align: right; font-size: 0.86rem; font-weight: 640; white-space: nowrap; color: #ffd9bd; text-shadow: 0 1px 2px #04080a, 0 0 6px #04080a, 0 0 6px #04080a; }
+#enemyMove.charged { color: #ffc19f; }
+.foe .vitals { position: relative; }
+/* (Long lines run out to the left, over open water: the player's own notes are short.) */
+.foe :is(#enemyMove, #foeRule) { margin-left: -4rem; }
+#foeCard { position: absolute; inset: -4px 0 -2px; min-height: 0; padding: 0; border: 0; border-image: none; background: none; box-shadow: none; pointer-events: auto; }
+[data-phase="movie"] :is(#foeCard, #foeRule) { display: none; }
+#windup { container-type: inline-size; }
+#windup i { font-style: normal; }
+@container (max-width: 250px) { #windup i { display: none; } }
+@media (max-width: 600px) { #foeRule { font-size: 0.76rem; } #armour { font-size: 0.8rem; } }
+/* Phones: a guardian's name needs the room beside three figures of hull and its plate. */
+@media (max-width: 430px) {
+  .foe .shipname { gap: 0.2rem; }
+  .foe .shipname h2 { letter-spacing: -0.02em; }
+}
+@media (max-width: 340px) {
+  #game:has(#waterRule) .foe .shipname h2 { font-size: 0.75rem; }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  .foe .shipname h2 { font-size: 0.8rem; letter-spacing: -0.02em; }
+}
+/* Five hands and a posted sailor, or four and the Carpenter, are wider than a phone and pushed the whole board past its
+   edge. The count is already in figures beside them. */
+@media (max-width: 560px) { .card-orders #sailors:is(:has(b:nth-child(5)):has(.posted-hand), :has(b:nth-child(4)):has(.posted-hand.long)) b { display: none; } }
+/* Leaving the bench with a deck that isn't saved. */
+#keepDeck { display: flex; align-items: center; gap: 0.6rem; color: #ffd9ae; }
+#keepDeck[hidden] { display: none; }
+#keepDeck button { min-height: 44px; border: 7px solid transparent; border-radius: 0; border-image: var(--reach-frame-abyssal-img) / 7px round; background: var(--stone-bg-abyssal); color: #ffd0b0; }
+/* Whose ship is whose, on the water. */
+.pennant { position: absolute; top: 0; left: 0; z-index: 1; padding: 0.1rem 0.5rem; border-bottom: 2px solid var(--reach-tide-300); background: rgba(8, 20, 24, 0.86); color: var(--reach-tide-100); font: 640 12px/1.3 var(--label); white-space: nowrap; pointer-events: none; }
+.pennant[hidden] { display: none; }
+#foePennant { border-color: var(--reach-beacon-500); color: #ffd9ae; }
+@media (max-width: 379px) { .card-orders #commit { min-height: 38px; } }

@@ -10,20 +10,27 @@
  * --roles=1,2,3 picks a role in each tier. --veteran uses second posts.
  * --strategy=refit|switch|save compares a favourite with a fleet.
  * --lost-gear follows the paired chart and wreck in each sea.
+ * Starts with the lean deck the preview gives. --starter keeps the
+ * sanctuary's own. --deeds does each island's deed instead of a sentry.
  * --signals visits three lights per sea in the Four Bells campaign.
  * --stations trains and uses the crew. --harpoons also bans powder,
  * including gun upgrades and muffled shots. --fleet=1,3,6 picks one
  * hull ID in each tier. --salvage attempts to lift
  * and fit a deep strongbox reward from each sea. --rush skips seeking
  * legends and pearls after a late defeat. --samples writes importable
- * saves at key stops, including the opening hand of each captain fight. */
+ * saves at key stops, including the opening hand of each captain fight.
+ * --harbour spends what is left after each chain on Lantern Isle, and
+ * prints every repair with the purse before and after it. --harbour=first
+ * buys the repairs ahead of the ship's own upgrades. */
 import { equipCrew, playCrew } from './crewOrders.mjs';
 import { WALKS } from './vaultRoutes.mjs';
 import { QUESTS, earned, questAt, progressAt } from '../../src/data/islandQuests.js';
 import { islandTask } from '../../src/systems/islandJourneys.js';
+import { sentriesToGo } from '../../src/systems/firstChain.js';
+import { deedTask } from '../../src/systems/deeds.js';
 import { createTurnSystem } from '../../src/core/game.js';
 import { serializeGame, restoreGame } from '../../src/systems/persistence.js';
-import { REGIONS } from '../../src/data/archipelago.js';
+import { REGIONS, docksNeeded } from '../../src/data/archipelago.js';
 import { LOST_GEAR } from '../../src/bells/salvage.js';
 import { fittedDeck } from '../../src/bells/armoury.js';
 import { hullOf, PARTS } from '../../src/data/shipyard.js';
@@ -35,6 +42,7 @@ import { siteOrders, fleetOrders, moored, shipHere } from '../../src/systems/fle
 import { changeCourse, plan, plotIntercept } from '../../src/ui/sailing.js';
 import { maxHull } from '../../src/systems/naval.js';
 import { battleChoice, sceneChoice } from './policy.mjs';
+import { readyRepair } from '../../src/systems/harbour.js';
 import { drills } from '../../src/data/company.js';
 import { LEGENDS, legendId, hasClue } from '../../src/data/legends.js';
 import { bellStatus } from '../../src/systems/diving.js';
@@ -53,7 +61,7 @@ const harpoons=process.argv.includes('--harpoons');
 const ocean=process.argv.includes('--ocean');
 const islands=process.argv.includes('--islands');
 const quests=process.argv.includes('--quests');
-const { startAtHarbour }=await import(ocean?'../previewReach.js?oldCoast':'../previewReach.js');
+const { startAtHarbour, startWithDeck }=await import(ocean?'../previewReach.js?oldCoast':'../previewReach.js');
 const shipyard=ocean || process.argv.includes('--shipyard');
 const choices=process.argv.find(arg=>arg.startsWith('--fleet='))?.slice(8).split(',').map(Number)
   ?? (shipyard || islands?[0,2,4]:harpoons?[0,2,6]:[1,3,6]);
@@ -71,7 +79,8 @@ if(![0,1,2].includes(tuning)) throw Error('Choose --tune=1 or --tune=2');
 if(roles && !tuning) throw Error('Ship roles require a tuned card.');
 const party=process.argv.find(arg=>arg.startsWith('--party='))?.slice(8)??'shields';
 const stations=harpoons || process.argv.includes('--stations');
-const game=startAtHarbour(seed);
+const deeds=process.argv.includes('--deeds');
+const game=(process.argv.includes('--starter')?startAtHarbour:startWithDeck)(seed);
 const w=game.world;
 const turns=createTurnSystem();
 const stats={sails:0,watches:0,orders:0,calls:0,cards:0,rounds:0,fights:0,choices:0,steps:0,escapes:0,dives:0,descents:0,lifts:0,sunkenUses:{}};
@@ -231,6 +240,8 @@ function battle() {
 }
 function sail(to) {
   if (s.shore) command('cast');
+  // The Leviathan comes up on one of these.
+  if (s.battle) battle();
   if (process.argv.includes('quiet') && !s.quiet) command('rig');
   for(let i=0;!hexEquals(s.at,to);i++) {
     if (i>60) throw Error('Cannot reach '+JSON.stringify(to));
@@ -382,6 +393,12 @@ function secure(id) {
       if (s.shore!==id) break;
       if (i===0 && !full && game.player.health===game.player.maxHealth) continue;
       if (i===3 && siteOrders(game)[3].needs) break;
+      // The direct route leaves a sentry it doesn't have to fight.
+      if (!full && (i===1 || i===2) && !sentriesToGo(s)) continue;
+      if (deeds && i===1 && deedTask(game)) {
+        walk(siteOrders(game)[1].at);
+        if (can('deed')) { command('deed');stats.deeds=(stats.deeds??0)+1;continue; }
+      }
       raid(i);
     }
     if (s.shore===id && !cleared(s,id)) command('tow');
@@ -582,6 +599,29 @@ function recoverLostGear(sea) {
   checkpoint();
 }
 
+const mending=process.argv.find(arg=>arg.startsWith('--harbour'));
+// Take the free passage home, mend what the purse allows, cheapest first, and
+// come back to the same dock. The ship and crew have already had their pick.
+function mend(keep=60) {
+  if(!mending || !s.shore || s.convoy) return;
+  const affordable=()=>{const n=readyRepair(s);return n && s.bank-n.price.silver>=keep?n:null;};
+  if(!affordable()) return;
+  const from=s.shore;
+  if(!moored(game)) walk(port(w,from).landing.land);
+  if(from!=='harbour') {
+    if(s.cargo) command('rest');
+    command('passage.harbour');
+  }
+  for(let n=affordable();n;n=affordable()) {
+    const before={bank:s.bank,pearls:s.pearls??0,drills:drills(s)};
+    command(n.order);
+    (stats.harbour??=[]).push({step:n.verb,tide:s.season+1,chains:s.chains,wins:s.kills,cost:n.cost,...before,left:s.bank});
+    console.log('Harbour ·',n.verb,n.cost,'·',before.bank,'→',s.bank);
+  }
+  checkpoint();
+  if(from!=='harbour') command('passage.'+from);
+}
+
 function campaign() {
   yard();
   if(islands) {
@@ -595,7 +635,7 @@ function campaign() {
   for(const [i,row] of REGIONS.entries()) {
     const left=row.slice(0,-1);
     if(signals) answerLight(i,'skiff');
-    for(let n=0;n<(full?6:4);n++) {
+    for(let n=0;n<(full?6:docksNeeded(i));n++) {
       const distance=id=>hexDistance(s.at,mooring(w,id));
       const priority=id=>quests && !full?(id==='gulls'?2:Number(!!questAt(id))):0;
       left.sort((a,b)=>priority(b)-priority(a) || distance(a)-distance(b));
@@ -628,6 +668,7 @@ function campaign() {
       if (!attempt) sample('guardian-'+(i+1));
       battle();
     }
+    if(mending==='--harbour=first') mend();
     yard();
     if(shipyard) {
       if(!moored(game) || !s.bells.mods.includes('grapple') || s.hullWins[0]<5 || s.bank<72 ||
@@ -640,6 +681,7 @@ function campaign() {
     }
     if (full && !process.argv.includes('skip-escorts')) escort(i);
     if (can('mate.bryn')) command('mate.bryn');
+    mend();
     console.log('Chain',s.chains,'broken',JSON.stringify(stats));
     if(process.argv.includes('--first-chain')) return;
   }
@@ -663,6 +705,10 @@ function campaign() {
   checkpoint();
   sample('epilogue');
   console.log('Leviathan slain.');
+  if(mending) {
+    if(!s.shore) command('tow');
+    mend(0);
+  }
 }
 try {
   campaign();
@@ -677,6 +723,6 @@ try {
   }
 } finally {
   console.log(JSON.stringify({seed,full,overworld,victories:s.victories,...stats,miles:s.miles,wins:s.kills,sites:s.sites.length,losses:s.losses,
-    contracts:s.contracts,chains:s.chains,bank:s.bank,oaths:s.honours.length,fleet:s.fleet,hull:s.hullId,refits:s.refits,
+    contracts:s.contracts,chains:s.chains,bank:s.bank,pearls:s.pearls??0,harbourSteps:s.harbour,oaths:s.honours.length,fleet:s.fleet,hull:s.hullId,refits:s.refits,
     launch:s.launch,party:s.party??'shields',drills:drills(s),escorts:s.delivered,carvings:s.carvings,ranks:s.ranks,slots:s.slots,stations:watchOf(s),marks:s.taken.length}));
 }

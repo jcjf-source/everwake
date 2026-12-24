@@ -342,6 +342,10 @@
         e.preventDefault(); // (so the key that wakes it does nothing else)
         wake();
       });
+      // Played by touch, no ring is drawn round a button the game (not the player) gave the focus to: css/polish.css. A key brings the rings back.
+      var root = document.documentElement;
+      document.addEventListener('pointerdown', function (e) { root.toggleAttribute('data-touch', e.pointerType === 'touch'); }, true);
+      document.addEventListener('keydown', function () { root.removeAttribute('data-touch'); }, true);
       window.everwakeLoading = {
         to: function (p, text) { if (gameDone) return; stage = Math.max(stage, p); ceiling = Math.min(0.97, p + 0.12); if (text) stageText = text; showGame(); },
         done: function (start) {
@@ -509,9 +513,9 @@
         <p id="log-callout" class="hud-log__callout" role="status" hidden>Your quests are here</p>
       </div>
       <button type="button" id="map-button" class="hud-button hud-button--pack hud-button--map" aria-haspopup="dialog"
-              aria-label="Map" title="Map: explored areas and where you are">
+              aria-label="Atlas" title="Atlas: explored areas and where you are">
         <span id="map-art" class="hud-button__icon" aria-hidden="true"></span>
-        <span class="hud-button--pack__label">Map</span>
+        <span class="hud-button--pack__label">Atlas</span>
       </button>
     </nav>
 
@@ -610,7 +614,7 @@
       <div class="setting-row">
         <span class="setting-row__label" id="coords-label">Hex coordinates</span>
         <button type="button" id="coords-toggle" class="hud-button hud-button--toggle" aria-pressed="false" aria-labelledby="coords-label"
-                title="Show axial (q, r) coordinates on each hex, and your own position">Show</button>
+                title="Show axial (q, r) coordinates on each hex, and your own position">Off</button>
       </div>
       <div class="setting-row">
         <span class="setting-row__label" id="quality-label">Graphics</span>
@@ -645,7 +649,7 @@
         <p>Tap a neighbouring hex to step. Tap farther away to see a route and its cost, then tap again to walk it. Tap anywhere to stop.</p>
         <p>Hover or hold a finger on mapped ground to inspect it without taking a turn. Drag to pan. Pinch or scroll to zoom.</p>
         <p id="turn-help">Twist two fingers or drag with the right mouse button to turn the map.</p>
-        <p><kbd>M</kbd> Map &nbsp; <kbd>P</kbd> Pack &nbsp; <kbd>L</kbd> Log &nbsp; <kbd>C</kbd> Centre &nbsp; <kbd>S</kbd> Songs once heard</p>
+        <p><kbd>M</kbd> Atlas &nbsp; <kbd>P</kbd> Pack &nbsp; <kbd>L</kbd> Log &nbsp; <kbd>C</kbd> Centre &nbsp; <kbd>S</kbd> Songs once heard</p>
         <p><kbd>+</kbd> <kbd>−</kbd> Zoom &nbsp; <span id="turn-keys"><kbd>Q</kbd> <kbd>E</kbd> Turn &nbsp; </span><kbd>Esc</kbd> Cancel route</p>
       </details>
       <p class="world-dialog__current">Current world: <strong id="world-current-seed"></strong></p>
@@ -658,6 +662,7 @@
       <div class="world-dialog__actions world-dialog__actions--start">
         <button type="button" id="save-export" class="hud-button" title="Download this world's save as a file">Export save</button>
         <button type="button" id="save-import" class="hud-button" title="Load a save file (you will be asked to confirm)">Import save</button>
+        <button type="button" id="save-backup" class="hud-button" title="Download the saves put aside in this browser" hidden></button>
       </div>
       <p id="save-message" class="pack-message" aria-live="polite"></p>
     </form>
@@ -1288,6 +1293,7 @@
         </div>
         <p id="battle-terms" class="battle-terms" aria-label="Effects on this fight"></p>
         <p id="battle-status" class="battle-sr" role="status"></p>
+        <p id="battle-save" class="battle-save" role="status"></p>
       </div>
       <div class="battle-arena">
         <canvas id="battle-canvas" class="battle-dialog__canvas"

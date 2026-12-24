@@ -211,10 +211,11 @@ export function createLogPanel(el, handlers) {
     return log;
   }
 
-  function open() {
+  /** Open the Log, at `at` if given, else at the tab last chosen. */
+  function open(at = null) {
     const log = render();
     const reveal = handlers.onOpen?.(log);
-    showTab(reveal ? 'quests' : chosen ?? (log.left > 0 ? 'quests' : 'journal'));
+    showTab(reveal ? 'quests' : at ?? chosen ?? (log.left > 0 ? 'quests' : 'journal'));
     if (typeof el.dialog.showModal === 'function') el.dialog.showModal();
     else el.dialog.setAttribute('open', '');
     if (reveal) {
@@ -228,7 +229,7 @@ export function createLogPanel(el, handlers) {
     else el.dialog.removeAttribute('open');
   }
 
-  el.button.addEventListener('click', open);
+  el.button.addEventListener('click', () => open());
   for (const t of TABS) {
     el.tabs[t].addEventListener('click', () => { chosen = t; showTab(t); });
     // Up and down (and left and right) move along the tabs, as a tab list should.
@@ -269,6 +270,7 @@ export function createLogPanel(el, handlers) {
   });
 
   return {
+    open,
     get isOpen() { return el.dialog.open; },
     /** The tab shown: 'quests', 'hunts' or 'journal'. */
     get tab() { return tab; },

@@ -60,7 +60,8 @@ import { hexDistance } from '../world/hex.js';
 import { effectsOf } from '../data/upgrades.js';
 import { PROJECTS } from '../data/research.js';
 import { researchEffect } from './tools.js';
-import { enterCountry, trophiesOf } from './lords.js';
+import { enterCountry } from './lords.js';
+import { heldTrophies } from '../data/trophies.js';
 import { SLOTS } from '../data/items.js';
 import { createInventory, addItem, countOf, equip, equippedIn, roomFor, takeItems } from './inventory.js';
 import { inSanctuaryWard } from './enemies.js';
@@ -69,7 +70,7 @@ import { bringHeartHome } from './heartfall.js';
 import { heartPower } from './hearts.js';
 import { insightFor, INSIGHT } from './progression.js';
 import { tierIndexOf, tierDef } from '../world/tiers.js';
-import { clearPouch, refillPouch } from './pouch.js';
+import { clearPouch, leaveSpare, refillPouch } from './pouch.js';
 import { startingDeck, deckLeftBehind, returnOffer } from './deck.js';
 import { clearRelics } from './relics.js';
 import { leaveRemains } from './leads.js';
@@ -151,7 +152,7 @@ export function keptOf(e) {
 }
 
 // The report counts newly charted ground on both sides of the stair.
-const mappedTotal = game => game.memory.knownCount + (game.inactiveZone?.knownCount ?? 0);
+const mappedTotal = game => game.memory.knownCount + ((game.inactiveZone ?? game.keptZone)?.knownCount ?? 0);
 
 /** A new active expedition starting now (after the start's sight has been observed). */
 export function createExpedition(game, number) {
@@ -185,7 +186,7 @@ function foeWeight(f) {
 export function summarize(game) {
   const x = game.expedition;
   const t = x.tally;
-  const mapped = mappedTotal(game) - x.knownAtStart;
+  const mapped = Math.max(0, mappedTotal(game) - x.knownAtStart); // (less, where a voyage was put aside: persistence.js)
   const summary = {
     number: x.number, startTurn: x.startTurn, endTurn: game.clock.turn, turns: game.clock.turn - x.startTurn,
     steps: t.steps, farthest: t.farthest, mapped, passNearest: t.passNearest ?? null,
@@ -397,6 +398,9 @@ export function finishExpedition(game, e) {
     clearPouch(game); // G11: the pouch is lost with the pack
     clearRelics(game); // W04: and so are the relics, slotted or not
   }
+  // A card found on the last turn with the pouch full (a hold's last beast) was left, as its find said. Kept waiting, it
+  // would spoil every save made at home from the moment the pouch had room for it (systems/pouch.js spareProblem).
+  leaveSpare(game);
   if (outcome === 'returned') collectHomeYield(game, report);
   // Home safe, the cards that came back in the pouch are made up to their full charges (systems/pouch.js).
   if (outcome === 'returned') refillPouch(game);
@@ -496,7 +500,7 @@ export function beginExpedition(game, { from = null, carry = [] } = {}) {
   deck.techniques.push(...carry);
   // The background chosen at the sanctuary (systems/wanderer.js) is taken on now, for the whole expedition.
   game.player = createPlayer(from ?? game.world.sanctuary, {
-    maxHealth: maxHealthOf(game) + relicHealth, inventory, pouch, relics, deck, background: wandererOf(game).background, trophies: trophiesOf(game),
+    maxHealth: maxHealthOf(game) + relicHealth, inventory, pouch, relics, deck, background: wandererOf(game).background, trophies: heldTrophies(game.progress),
   });
   game.enemies.reset();
   game.battle = null;

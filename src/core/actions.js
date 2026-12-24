@@ -40,10 +40,10 @@ import { checkBattleAction, applyBattleAction } from '../systems/battleFlow.js';
 import {
   checkUse, useItem, checkEquip, equipItem, checkUnequip, unequipSlot,
 } from '../systems/items.js';
-import { checkSetAside, setAsideCard } from '../systems/deck.js';
+import { checkSetAside, setAsideCard, checkSlotRelicHere } from '../systems/deck.js';
 import { enterCountry } from '../systems/lords.js';
 import { checkReturn, returnHome, tierEnteredEvent } from '../systems/expedition.js';
-import { chargeOf, payCharge, settleWake } from '../systems/wake.js';
+import { chargeOf, payCharge, raiseWake, settleWake } from '../systems/wake.js';
 import { WILDSONGS } from '../data/wildsongs.js';
 import { checkWonder, playWonder } from '../systems/wonders.js';
 import { checkSong, sing } from '../systems/wildsongs.js';
@@ -52,7 +52,8 @@ import { checkDropCard, dropCard, checkSwapCard, swapCard } from '../systems/pou
 import { checkChoose, chooseOption, checkPick, pickReward, sceneEvent } from '../systems/sites.js';
 import { STAIR_LANDINGS } from '../data/events/pass.js';
 import { checkHarbour, checkPass, crossStair } from '../systems/zoneTravel.js';
-import { checkSlotRelic, slotRelic } from '../systems/relics.js';
+import { noteRule, slotRelic } from '../systems/relics.js';
+import { relicDef } from '../data/relics.js';
 import { checkProbe, probe } from '../systems/anomalies.js';
 import { checkSearch, searchLead, checkRecover, recoverRemains } from '../systems/leads.js';
 import { checkCamp, makeCamp } from '../systems/camp.js';
@@ -409,14 +410,22 @@ export const ACTIONS = Object.freeze({
    * those carried (W04, systems/relics.js; the Pack dialog):
    * `{ type: 'slotRelic', index, relic, slotted }` (`relic`: its id, so a
    * stale button cannot move another). Not a turn (cost 0), like dropping a
-   * card; refused in a battle or a scene like any other action.
+   * card; refused in a battle or a scene like any other action, and
+   * anywhere but the places where the deck may be changed (systems/deck.js
+   * checkSlotRelicHere). One that starts an expedition at some Wake
+   * (`startWake`) brings the Wake up to it when slotted after setting out.
    */
   slotRelic: Object.freeze({
     cost: 0,
     keepsSpare: true,
     interior: true,
-    validate: (game, action) => checkSlotRelic(game, action.index, action.relic, action.slotted),
-    apply: (game, action) => ({ events: slotRelic(game, action.index, action.slotted) }),
+    validate: (game, action) => checkSlotRelicHere(game, action.index, action.relic, action.slotted),
+    apply(game, action) {
+      const events = slotRelic(game, action.index, action.slotted);
+      const owed = action.slotted ? (relicDef(action.relic ?? events[0].relic).rules.startWake ?? 0) - game.expedition.wake : 0;
+      if (owed > 0) events.push(...raiseWake(game, owed, 'relic'), ...noteRule(game, 'startWake'));
+      return { events };
+    },
   }),
   /**
    * Set one copy of `card` aside (`aside: true`) or bring one back (`aside: false`)

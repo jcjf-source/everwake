@@ -14,7 +14,7 @@ const shots=process.argv.includes('--shots');
 const s=await startSession();
 const {ev,send,frame}=s;
 const {server,url}=await startReachPreview({ocean:true});
-const wait=async expr=>assert.ok(await s.until(()=>ev(expr),33000),expr);
+const wait=async expr=>assert.ok(await s.until(()=>ev(expr),150000),expr);
 const has=sel=>wait('!!document.querySelector('+JSON.stringify(sel)+')');
 const save=()=>ev("JSON.parse(sessionStorage.getItem('everwake.save'))");
 const ship=async()=>(await save()).zones.drownedReach.ship;

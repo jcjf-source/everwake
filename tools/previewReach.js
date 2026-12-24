@@ -1,6 +1,7 @@
 /** Shared by the loopback preview and the separate phone build. Excluded from GitHub Pages. */
 import { createGame, createTurnSystem } from '../src/core/game.js';
 import { parseSave } from '../src/systems/persistence.js';
+import { maxHealthOf } from '../src/systems/expedition.js';
 import { STAIR_LANDINGS } from '../src/data/events/pass.js';
 import { createZoneWorld, registerReach } from '../src/world/zones.js';
 import { mooring } from '../src/world/seaChart.js';
@@ -24,6 +25,25 @@ export function startAtHarbour(seed) {
   act('interact', { at: pass.at });
   for (let i = 1; i < STAIR_LANDINGS.length; i++) act('stairStep');
   act('enterHarbour');
+  return game;
+}
+
+// What a captain who has beaten a keeper or two brings down the stair, at the lean end of the simulated
+// campaigns (tools/sim/landfalls.mjs). The shore is tuned against this one, so the preview must start with it too.
+const THIN = {
+  survivor: 2, equipped: { weapon: 'shortSword', offhand: 'buckler', armor: 'ringMail', charm: null },
+  items: { rations: 3, healingPotion: 3, herbs: 6, wood: 6, stone: 6 },
+  techniques: ['firstVerse', 'catchBreath', 'momentum', 'kindledBulwark', 'pressTheGap', 'entrench', 'shieldBash', 'rupture', 'hamstring', 'openVein', 'reapingArc', 'feint'],
+  honed: ['momentum', 'firstVerse', 'kindledBulwark', 'entrench', 'pressTheGap'],
+};
+export function startWithDeck(seed) {
+  const game = startAtHarbour(seed);
+  const { player, progress } = game;
+  progress.upgrades = { ...progress.upgrades, survivor: THIN.survivor };
+  progress.techniques = [...new Set([...progress.techniques, ...THIN.techniques])];
+  player.maxHealth = player.health = maxHealthOf(game);
+  player.inventory = { items: { ...THIN.items }, equipped: { ...THIN.equipped } };
+  player.deck = { techniques: [...THIN.techniques], honed: [...THIN.honed], cut: {} };
   return game;
 }
 
@@ -53,15 +73,16 @@ function startAtShipyard() {
   return result.game;
 }
 
+// `all` shows everything from the start, with no first-time notes (the browser checks).
 // Old station scenarios keep their own entry for regression tests.
 const options = new URL(import.meta.url).searchParams;
 const orders = options.has('orders');
 // The recorded Widow’s Knot crossing depends on the old shipping lanes.
 // A loaded captain always supplies the version of their own coastline.
-const coastline = options.has('oldCoast') ? 2 : 3;
+const coastline = options.has('oldCoast') ? 2 : undefined;
 const start = orders && options.has('ships') ? startAtShipyard :
-  orders && options.has('combat') ? startAtSaltSteps : startAtHarbour;
-registerReach({ ...coast, createReachWorld: (seed, radius, terrain=coastline) => coast.createReachWorld(seed, radius, orders, terrain) }, start, async (...args) => {
+  orders && options.has('combat') ? startAtSaltSteps : startWithDeck;
+registerReach({ ...coast, createReachWorld: (seed, radius, terrain=coastline) => coast.createReachWorld(seed, radius, orders, terrain), showAll: options.has('all') }, start, async (...args) => {
   const { openVoyage } = await import('../src/ui/voyage.js');
   openVoyage(...args);
 }, shore, options.has('keep') ? playtestStorage : null);

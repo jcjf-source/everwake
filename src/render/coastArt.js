@@ -26,13 +26,20 @@ const layers = {
   kelp: [['#24634e', 'M-4 8Q-12 -3 -4 -10L-2 4Q5 -2 1 -14Q10 -6 3 8Z']],
   arch: [[sail, 'M-13 12V-9H13V12H6V-3H-6V12Z']],
 };
+// Lantern Isle once the captain has mended it: whole roofs, then a light in each window and in the tower.
+const lit = '#ffe6a0';
+layers.lighthouse1 = [...layers.lighthouse.slice(0, 2), [roof, 'M-5 -3H5L6 2H-6ZM-7 -12L0 -19 7 -12Z'], layers.lighthouse[3]];
+layers.lighthouse2 = [...layers.lighthouse1, [lit, 'M-4 -11H4V-8H-4ZM7 -11L18 -15V-5L7 -8Z']];
+layers.cottages1 = [...layers.cottages, [quay[1][0], 'M-9 -9H-7V0H-9ZM5 -13H7V-4H5Z']];
+layers.cottages2 = [...layers.cottages1, [lit, 'M-4 3H-2V6H-4ZM9 0H12V3H9Z']];
 const paths = new Map();
 
 export function drawCoastFeatures(ctx, view, tiles, boat) {
   if (view.size < 9) return;
   const scale = view.size / 20;
   for (const tile of tiles) {
-    const id = coastFeature(tile,boat);
+    const feature = coastFeature(tile,boat), level = Math.min(2, boat?.isle?.[feature] ?? 0);
+    const id = level ? feature + level : feature;
     if (!id || !layers[id]) continue;
     if (!paths.has(id)) paths.set(id, layers[id].map(([colour, d]) => [colour, new Path2D(d)]));
     const p = hexToScreen(view, tile);
@@ -55,6 +62,8 @@ export function drawCoastFeatures(ctx, view, tiles, boat) {
 // field against the coastline at full resolution. Shared by the flat
 // fallback and the captain's chart. Islands retain their cell borders.
 const depthLayers=new WeakMap();
+// Each band's full width in hex sizes (half of it lies on the water), its colour (the sand's own if none) and a wash over that.
+const beach=[[1.02,'rgba(255,196,160,.13)'],[.76,'rgba(255,208,178,.2)'],[.52,'rgba(255,240,228,.72)'],[.44,null,'rgba(58,26,34,.42)'],[.27,null]];
 export function depthWash(ctx,width,height,size) {
   let layer=depthLayers.get(ctx);
   if (!layer) {
@@ -69,7 +78,16 @@ export function depthWash(ctx,width,height,size) {
   wash.clearRect(0,0,w/scale,h/scale);
   const clip=new Path2D();
   const corners=hexCorners(0,0,size+.6);
+  const beaches=new Map();
   return {
+    /** A hex of sand: its beach runs on under the water next to it, as in the lit view. */
+    shore(p,fill) {
+      if (!beaches.has(fill)) beaches.set(fill,new Path2D());
+      const path=beaches.get(fill);
+      path.moveTo(p.x+corners[0].x,p.y+corners[0].y);
+      for (let i=1;i<6;i++) path.lineTo(p.x+corners[i].x,p.y+corners[i].y);
+      path.closePath();
+    },
     add(p,fill) {
       clip.moveTo(p.x+corners[0].x,p.y+corners[0].y);
       for (let i=1;i<6;i++) clip.lineTo(p.x+corners[i].x,p.y+corners[i].y);
@@ -82,6 +100,14 @@ export function depthWash(ctx,width,height,size) {
       ctx.clip(clip);
       ctx.imageSmoothingEnabled=true;
       ctx.drawImage(layer,0,0,w/scale,h/scale);
+      // Pale shallows, a line of foam, wet sand and dry. Round joins ease the corners of the hexes.
+      ctx.lineJoin='round';
+      for (const [wide,colour,over] of size>9?beach:[]) for (const [fill,path] of beaches) {
+        ctx.lineWidth=size*wide;
+        ctx.strokeStyle=colour??fill;
+        ctx.stroke(path);
+        if (over) {ctx.strokeStyle=over;ctx.stroke(path);}
+      }
       ctx.restore();
     },
   };

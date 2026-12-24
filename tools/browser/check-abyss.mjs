@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { startSession, VIEWPORTS } from './cdp.mjs';
 import { startReachPreview } from '../serve.mjs';
+import { takeShip } from './firstShip.mjs';
 
 const s=await startSession();
 const {server,url}=await startReachPreview();
@@ -36,8 +37,7 @@ const close=async touch=>{
 try {
   await s.setViewport(VIEWPORTS[0]);
   await s.send('Page.navigate',{url});
-  await wait("!!document.querySelector('.hud-button--cast') && !document.querySelector('dialog[open]')");
-  await s.settleDialog('#start-dialog');
+  await takeShip(s);
   await tap('.hud-button--cast',false);
   await wait("!!document.querySelector('#app[data-at-sea]')");
   await s.wait(580);

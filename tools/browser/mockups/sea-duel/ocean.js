@@ -82,18 +82,21 @@ function resetWash(wash) {
   };
 }
 
-export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey,outfit,plotLighting,design}={}) {
+export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey,outfit,plotLighting,design,quality}={}) {
   const renderer=new T.WebGLRenderer({canvas,context:gl});
   renderer.outputEncoding=T.sRGBEncoding;
   const scene=new T.Scene();
   const camera=new T.PerspectiveCamera(30,1,.5,18000);
-  const low=window.matchMedia('(max-width: 720px)').matches;
+  const low=quality?.tier==='low' || window.matchMedia('(max-width: 720px)').matches;
+  // The battle was drawn for the middle water. High doesn't add to it.
+  const waterQuality=Math.min(1,quality?.waterQuality??1);
+  const sharpest=Math.min(1.8,quality?.glMaxDpr??1.8);
   const sky=createReachSky(createRng(1037).next);
   const uniforms=sky.material.uniforms;
   const random=createRng(9282).next;
   const spark=halo();
   const washes=[createKeelWash(),createKeelWash()];
-  const water=createReachWater(sky,{waterQuality:1},{redSea:true,wash:washes[0]});
+  const water=createReachWater(sky,{waterQuality},{redSea:true,wash:washes[0]});
   const lightPlot=plotLighting?.(water.mesh.material.uniforms);
   // Darker intervening water gives the plans enough contrast.
   water.mesh.material.uniforms.redSea.value=.68;
@@ -152,7 +155,7 @@ export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey,o
     if(w!==canvas.clientWidth || h!==canvas.clientHeight) {
       w=canvas.clientWidth;h=canvas.clientHeight;
       if(!w || !h) return;
-      renderer.setPixelRatio(Math.min(devicePixelRatio,1.8,Math.sqrt(2080000/(w*h))));
+      renderer.setPixelRatio(Math.min(devicePixelRatio,sharpest,Math.sqrt(2080000/(w*h))));
       renderer.setSize(w,h,false);
       camera.aspect=w/h;
       look=null;settle=null;
@@ -210,7 +213,7 @@ export function ocean(canvas,gl,{paintCourse=drawInk,bounds=framing,fit=survey,o
       const course=i?p.enemy:p.sail;
       const dh=angle(course(Math.min(1,t+.035)).h-course(Math.max(0,t-.035)).h);
       const {hit,sink,recoil}=roll(frame.exchange??p,beat,i===1);
-      const sunk=phase==='over' && (i?p.next.foe:p.next.hp)===0;
+      const sunk=phase==='over' && ((i?p.next.foe:p.next.hp)===0 || !!i && p.next.outcome==='dived');
       const bank=clamp(dh,-.18,.18)*intensity+recoil;
       boats[i].model.follow({camera,point,time,pose,offset,thrust,bank,hit,sink:sunk?1:sink,wash:washes[i]});
     }

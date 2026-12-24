@@ -39,9 +39,9 @@ const stories={
     sea:{
       title:'Give the keel to the sea', favour:'Cradle slings', perk:'Carry 5 extra cargo on every hull',
       pass:1, route:[
-        step('boat','Bring a spare spar','Your crew carries the spar up the beach like a fallen king.'),
+        step('boat','Bring a spare spar','Your crew carries the spar up the beach. They have fallen into step.'),
         step(1,'Brace the stilts','The sling holds. The old keel lifts clear of the mud.','kit'),
-        step(0,'Cut the cradle loose','The tide slips under the wreck. Something tugs the last rope from your hand.'),
+        step(0,'Cut the cradle loose','The tide slips under the wreck. Something tugs the rope from your hand.'),
       ],
       end:'You read the names from the roll. Far astern, an empty ship raises sail.',
     },
@@ -52,7 +52,7 @@ const stories={
     land:{
       title:'Deliver the warning', favour:'Second sight', perk:'Start shore battles with 1 more Focus',rules:{startFocus:1},
       pass:1, route:[
-        step(2,'Read the ice road','Each footprint contains the last thing the walker saw. The last pair are full of stars.'),
+        step(2,'Read the ice road','Each footprint contains the last thing the walker saw. The nearest pair are full of stars.'),
         step(1,'Redirect the letter','You address it to yourself on the morning you first set out. The ink turns blue.'),
       ],
       end:'As the signature dries, you remember opening this letter at the sanctuary.',
@@ -63,7 +63,7 @@ const stories={
         step(1,'Recover the black mailbag','One bag is heavy with all the words its senders never spoke.','guard'),
         step('boat','Sink the bag','You tie it to the lead line. The weight falls away before it touches bottom.'),
       ],
-      end:'Your signature runs along the crest of every wave. The sea has signed for its own death.',
+      end:'Your signature runs along the crest of every wave. By noon you can no longer write it.',
     },
   },
   flint:{
@@ -89,14 +89,14 @@ const stories={
   },
   mint:{
     title:'A Shadow to Wear', clue:'Vines turn the beam of a loom half buried in salt.', relic:'copper fruit',
-    trace:'Six shadows lie at the bottom of a dye pool. As you lean over them a seventh peels away from your feet. The roots lead all the way to Copper Head.',
+    trace:'Five shadows lie at the bottom of a dye pool. As you lean over them a sixth peels away from your feet. The roots lead all the way to Copper Head.',
     land:{
       title:'Stitch the shadows back', favour:'Thorn thread', perk:'Basic attacks start 2 more Bleed on unbleeding foes',rules:{attackBleed:2},
       pass:1, route:[
-        step(0,'Draw out the silhouettes','Six dark shapes climb out hand over hand. They flex fingers made of water.'),
+        step(0,'Draw out the silhouettes','Five dark shapes climb out hand over hand. They flex fingers made of water.'),
         step(1,'Sew the first skins','Each needle has to go through your own shadow first.','health'),
       ],
-      end:'You split the fruit with a needle. Six shadows flit away across the water. Yours holds fast.',
+      end:'You split the fruit with a needle. Five shadows flit away across the water. Yours holds fast.',
     },
     sea:{
       title:'Weave a living sail', favour:'Grafted canvas', perk:'Recover up to 2 hull after each sea victory',

@@ -258,7 +258,9 @@ try {
   assert.equal(await text('crew'),'Crew 0/4 free');
   await tap('#sound');
   await tap('#commit');
-  await wait('document.getElementById("round").textContent==="02"');
+  // The film moves at most 150 ms a frame. Software drawing may need a minute or two for it.
+  const seen='document.getElementById("round").textContent==="02"';
+  assert.ok(await s.until(()=>ev(seen),150000),seen);
   assert.equal(await text('foe'),'26 / 46');
   assert.equal(await text('hull'),'33 / 36');
   await tap('#sound');

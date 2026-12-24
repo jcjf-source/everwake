@@ -1,8 +1,16 @@
+import { CLOSINGS } from './islandClosings.js';
+import { KEEPER_NOTES } from './keeperNotes.js';
+import { DEEDS } from './islandDeeds.js';
+
 /** Each landing tells its own short story. The first stop can be taken
- * as a supply cache or, before any sentry falls, a voluntary oath. */
+ * as a supply cache or, before any sentry falls, a voluntary oath. The
+ * task named fourth is the oath’s name on an island with a ruin, a dungeon,
+ * an officer or a captain, and the deed’s on the others (islandDeeds.js).
+ * `close` takes the place of the opening line once the island is secure:
+ * on the first coast the keepers’ notes do that. */
 const tales = [
   ['gulls','Pearl beds','A rowboat tugs at its painter. A girl’s net full of bright shells hangs over the side. Seaweed has grown through the oarlocks.','Tow the boat under fire',0,'Salt chapel','Watch fire','Beacon court'],
-  ['pines','Bellows grove','The trees here bend towards an old wind organ. The last pipe still holds a breath of poisoned air.','Carry the poisoned pipe',1,'Sawyer’s blind','Bentwood stair','Wind organ'],
+  ['pines','Bellows grove','The trees here bend towards an old wind organ. One pipe still holds a breath of poisoned air.','Carry the poisoned pipe',1,'Sawyer’s blind','Bentwood stair','Wind organ'],
   ['tide','Drowned stalls','Empty stalls show through the water at low tide. Something knocks three times on the underside of the boards.','Fight knee-deep in the ebb',2,'Eel pens','Weigh house','Sunken arcade'],
   ['moss','Root cradle','A living boat has started to grow around an adze. A wanderer called Tamsin digs at the ribs with the handle of a cold lantern.','Haul the boat up the beach',3,'Adze stone','Green flue','Living dry dock'],
   ['steps','Pilgrim’s well','Salt has taken the shape of a barefoot procession. Only one pair of footprints comes back down the stairs.','Walk in the pilgrims’ tracks',4,'Offering stair','Salt door','Hundredth step'],
@@ -31,15 +39,15 @@ const tales = [
   ['anvil','Dented forge','Asha feeds the forge with the last of her powder. Even at white heat, the lantern she carried down stays dark.','Carry the spare powder dry',4,'Coal ramp','Tempering pool','Split anvil'],
   ['stove','Cold hearth','Someone drew a house in the ash around a cold stove. A spoon stirs an empty pot as the outlines fade.','Carry a coal through the ash',5,'Pantry','Red kitchen','Stone oven'],
   ['ore','Miner’s shrine','The last shift went down singing. A year of tally marks covers the lift. The voices are still on the first verse.','Take the night shift',1,'Chain lift','Blind seam','Copper cage'],
-  ['kiln','Stoker’s bunk','The stokers left their boots beside the pressure gauge. A chalk arrow points well past its final mark.','Keep the pressure high',0,'Furnace mouth','Damper hall','Kiln heart'],
+  ['kiln','Stoker’s bunk','The stokers left their cards face down beside the pressure gauge. A chalk arrow points well past its final mark.','Keep the pressure high',0,'Furnace mouth','Damper hall','Kiln heart'],
 
   ['fern','Fiddler’s grotto','A fiddle plays in a cage of roots. Its strings are made of the same things that hold the cliff together.','Hold the roots apart',3,'Green arch','Root tunnel','Fiddle stage'],
   ['copper','Bronze orchard','Someone has hammered a face into every fruit. They wrinkle with terror when a gull comes near.','Protect the nesting birds',0,'Patina stair','Bird blind','Copper canopy'],
-  ['mint','Dye pools','Six sets of handprints ring the green pools. Their shadows drift to the bottom like leaves.','Fish out the shadows',2,'Vat row','Drying frame','Mint spring'],
+  ['mint','Dye pools','Five sets of handprints ring the green pools. Their shadows drift to the bottom like leaves.','Fish out the shadows',2,'Vat row','Drying frame','Mint spring'],
   ['vine','Grafting shed','A wanderer called Holt has rooted his dark lantern in a pot of wet earth. Every night he prunes back the thorns.','Carry the thorn pot',1,'Sickle bend','Hanging walk','Graft stock'],
   ['fang','Snake basket','An empty basket rolls open. A dozen paths appear in the grass. One leads back to the harbour.','Trust the hidden path',4,'Scale shed','Venom steps','Fang gate'],
   ['coil','Turning wheel','A waterwheel keeps turning in a dry streambed. Its axle is winding a copper vine around the island.','Stop the wheel in the dark',5,'Spindle pier','Mill run','Winding drum'],
-  ['maw','Seed vault','The orchard has a pulse. Beneath the last well a mouth opens wide enough to swallow the whole tree.','Plant a seed inside the maw',0,'Root cellar','Orchard wall','Bronze well'],
+  ['maw','Seed vault','The orchard has a pulse. Beneath the deepest well a mouth opens wide enough to swallow the whole tree.','Plant a seed inside the maw',0,'Root cellar','Orchard wall','Bronze well'],
 
   ['keel','Abbey kitchen','The abbey doors have rusted shut. Through a crack you see a bowl for every drowned sailor. Another slides into place.','Carry the last tray',3,'Cloister','Silent refectory','Abbey crypt'],
   ['brass','Colour loft','A needle hangs from a salt-stiffened flag. The empty stitches bleed black ink.','Wear the stolen colours',0,'Signal yard','Brass rail','Parade ground'],
@@ -49,15 +57,15 @@ const tales = [
   ['cross','Duelling green','Two memorial swords have grown together at the hilts. Both bear the same date, a week from now.','Draw both blades',1,'First blood','Second’s mound','Sword cross'],
   ['fleet','Admiral’s desk','The Admiral has left the last page of the muster book open. A drop of ink is falling, very slowly, from the pen.','Strike your names from the book',0,'Ossuary','Flag bastion','Admiralty'],
 ];
-export const STORIES=Object.fromEntries(tales.map(([id,place,line,oath,challenge,a,b,c])=>
-  [id,{id,line,oath,challenge,names:[place,a,b,c]}]));
-
 export const CONDITIONS=[
-  {text:'Enemies hit 2 harder',rules:{enemyDamage:2}},
-  {text:'Begin with 5 Bleed',rules:{startBleed:5}},
-  {text:'Lose 2 Block per guard or card',rules:{blockLess:2}},
-  {text:'One less opening energy',rules:{slowStart:1}},
-  {text:'Draw one fewer card',rules:{drawLess:1}},
-  {text:'Enemies hit 1 harder. Begin with 1 Bleed',rules:{enemyDamage:1,startBleed:1}},
+  {name:'Take harder blows',text:'Enemies hit 2 harder',rules:{enemyDamage:2}},
+  {name:'Fight bleeding',text:'Begin with 5 Bleed',rules:{startBleed:5}},
+  {name:'Fight with a weak guard',text:'Lose 2 Block per guard or card',rules:{blockLess:2}},
+  {name:'Fight from a slow start',text:'One less opening energy',rules:{slowStart:1}},
+  {name:'Fight with a short hand',text:'Draw one fewer card',rules:{drawLess:1}},
+  {name:'Fight hurt',text:'Enemies hit 1 harder. Begin with 1 Bleed',rules:{enemyDamage:1,startBleed:1}},
 ];
+export const STORIES=Object.fromEntries(tales.map(([id,place,line,task,challenge,a,b,c])=>
+  [id,{id,line,close:CLOSINGS[id]??KEEPER_NOTES[id][1],oath:DEEDS[id]?CONDITIONS[challenge].name:task,
+    deed:DEEDS[id]?task:null,challenge,names:[place,a,b,c]}]));
 export const oathAt=id=>CONDITIONS[STORIES[id].challenge];

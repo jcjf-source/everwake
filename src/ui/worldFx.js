@@ -166,6 +166,9 @@ function momentFor(e, { firstTier = false } = {}) {
     case 'songSung': return {
       kind: 'song', kicker: e.recall ? 'The tracks come together' : 'A Wildsong rises', title: songTitle(e.country, e.rank), tone: 'gold',
     };
+    // An island of the Drowned Reach taken (systems/fleet.js settleShore): its story closes over the map.
+    case 'islandSecured': return { kind: 'island', kicker: 'Dock secure', title: e.name, tone: 'gold', line: e.line };
+    case 'landingLost': return { kind: 'island', kicker: 'Landing lost', title: e.name, tone: 'danger', line: e.line };
     case 'passOpened': return { kind: 'pass', kicker: 'The way through the wall', title: 'The pass is open', tone: 'gold' };
     // A keeper of the stair's seals has fallen (systems/keepers.js).
     case 'sealBroken': {
@@ -226,7 +229,7 @@ export function gearMoment(gear = []) {
 }
 
 /** Which kind of moment wins when a turn holds several (first wins). */
-export const MOMENT_ORDER = Object.freeze(['pass', 'lord', 'seal', 'heart', 'wakestorm', 'hound', 'wonder', 'mastery', 'quest', 'gear', 'call', 'country', 'tier', 'waystone', 'band', 'song', 'setOut', 'goal']);
+export const MOMENT_ORDER = Object.freeze(['pass', 'island', 'lord', 'seal', 'heart', 'wakestorm', 'hound', 'wonder', 'mastery', 'quest', 'gear', 'call', 'country', 'tier', 'waystone', 'band', 'song', 'setOut', 'goal']);
 
 /**
  * What a new world's wanderer is there to do. It is told once, when the world is made and before

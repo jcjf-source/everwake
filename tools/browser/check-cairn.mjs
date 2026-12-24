@@ -233,7 +233,7 @@ try {
     await click('#build-list button[data-key="research:herbGarden"]');
     await see('#sanctuary-scene [data-building="herbGarden"]');
     assert.equal(await ev('window.cairnDraws'), 0);
-    assert.equal(await ev(`performance.getEntriesByType('resource').some(e => e.name.endsWith('/cairn.glb'))`), false);
+    assert.equal(await ev(`performance.getEntriesByType('resource').some(e => e.name.endsWith('/cairn.glb.gz'))`), false);
     assert.deepEqual(await skies(), [], 'painted mode skips the 3D backdrops');
     console.log('ok  painted sanctuary and building without a 3D download in', mode);
   }

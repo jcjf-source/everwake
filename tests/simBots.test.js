@@ -118,8 +118,8 @@ test('between expeditions the sim salvages spare gear, tempers worn gear, slots 
   game.expedition.status = 'returned';
   game.progress.insight = 200;
   game.progress.upgrades = { survivor: 3, cartographer: 2, pathfinder: 2, scavenger: 2, bandolier: 2, wayfarer: 2 }; // nothing to buy before tempering
-  const spare = game.player.inventory.equipped.weapon;
-  addItem(game.player.inventory, spare, 1); // spare weapon to salvage
+  const spare = 'shortSword';
+  addItem(game.player.inventory, spare, 2); // one to carry in the knife's place, one to salvage
   // Enough for the Workshop levels it can do (they come first) and a temper after them.
   addItem(game.player.inventory, 'wood', 12);
   addItem(game.player.inventory, 'stone', 12);

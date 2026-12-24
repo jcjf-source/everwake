@@ -12,6 +12,7 @@ import { ITEMS, SLOTS, itemDef, slotOf, gearKey, sortItems } from '../data/items
 import { GEAR_AFFIXES, GEAR_AFFIX_IDS, MAX_AFFIXES, MAX_PREFIXES, MAX_SUFFIXES } from '../data/gearAffixes.js';
 import { battleCardDef, canHone } from '../data/battleCards.js';
 import { hashInts } from '../core/rng.js';
+import { STARTING_KIT } from '../entities/player.js';
 import { addItem, countOf, equip, equippedIn, removeItem, unequip } from './inventory.js';
 import { checkEquip, checkUnequip, equipItem, unequipSlot } from './items.js';
 import { addCard, checkAddCard, fullChargesOf } from './pouch.js';
@@ -121,11 +122,15 @@ export function salvageYieldOf(id) {
   return { wood: 1, stone: 1 + Math.min(2, levels), insight: 3 + levels * 3 };
 }
 
-/** Can carried gear `id` be salvaged now? */
+/** The gear every wanderer is given again when they set out without it (systems/expedition.js resupply). */
+const GIVEN = Object.values(STARTING_KIT.equipped);
+
+/** Can carried gear `id` be salvaged now? Not the starting kit: it comes back for nothing, so it is worth nothing (`startingKit`). */
 export function checkSalvage(game, id) {
   if (onExpedition(game)) return { ok: false, reason: 'onExpedition' };
   const yieldOf = salvageYieldOf(id);
   if (!yieldOf) return { ok: false, reason: 'notEquipment' };
+  if (GIVEN.includes(id)) return { ok: false, reason: 'startingKit' };
   if (countOf(game.player.inventory, id) < 1) return { ok: false, reason: 'noItem' };
   return { ok: true, yield: yieldOf };
 }

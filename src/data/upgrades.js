@@ -58,7 +58,7 @@ export const UPGRADES = Object.freeze({
   }),
   bandolier: Object.freeze({
     id: 'bandolier', name: 'Bandolier', effect: 'pouch', perLevel: 1,
-    about: 'Carry one more charged card (the found and crafted ones) on an expedition. Your hand in a fight stays at 5.',
+    about: 'Carry one more charged card (the found and crafted ones) on an expedition. Your hand in a fight stays the same.',
     costs: Object.freeze([35, 70]),
   }),
   wayfarer: Object.freeze({

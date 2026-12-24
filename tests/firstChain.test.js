@@ -4,7 +4,8 @@ import { startAtHarbour } from '../tools/previewReach.js?orders';
 import { createTurnSystem } from '../src/core/game.js';
 import { mooring, port } from '../src/world/seaChart.js';
 import { serializeGame, restoreGame } from '../src/systems/persistence.js';
-import { coastRoutes, nextSite } from '../src/systems/firstChain.js';
+import { coastRoutes, nextSite, sentriesToGo } from '../src/systems/firstChain.js';
+import { REGIONS, docksNeeded } from '../src/data/archipelago.js';
 import { objective, siteOrders } from '../src/systems/fleet.js';
 import { coastBook, departure, shoreHint } from '../src/ui/firstChain.js';
 import { bearing } from '../src/ui/sailing.js';
@@ -56,11 +57,11 @@ test('a different beach, reversed sentries and a tow still point back to the rea
   assert.equal(nextSite(s),0);
   assert.match(shoreHint(g,siteOrders(g),true),/Toll house/);
   assert.doesNotMatch(coastBook(g,true),/data-landfall/);
-  s.sites.push('bell.2');
+  assert.match(objective(s),/Beat a sentry · Clapper pit/);
+  s.sites.push('bell.0');
   assert.equal(nextSite(s),1);
-  assert.match(objective(s),/Clapper pit/);
-  s.sites.push('bell.1');
-  assert.equal(nextSite(s),3);
+  s.sites.push('bell.2');
+  assert.equal(nextSite(s),3,'either sentry will do');
   assert.match(objective(s),/Belfry/);
   act(g,'tow');
   g=reload(g);
@@ -68,7 +69,7 @@ test('a different beach, reversed sentries and a tow still point back to the rea
   const mark=g.world.chart.marks.find(m=>m.type==='hunt' && !m.sea);
   act(g,'bounty.'+mark.id);
   assert.deepEqual(bearing(g),mark.at);
-  assert.equal(departure(g),'');
+  assert.match(departure(g),new RegExp('data-landfall="'+mark.id+'"'),'the lit order goes where the card points');
 });
 
 test('four alternate docks lead to the Crown even with Gull Rock untouched',()=>{
@@ -93,4 +94,18 @@ test('four alternate docks lead to the Crown even with Gull Rock untouched',()=>
   assert.match(coastBook(g,true),/empty chairs/);
   assert.doesNotMatch(coastBook(g,true),/data-landfall/);
   assert.match(objective(s),/Driftwood/);
+});
+
+test('one sentry opens the way on an ordinary island; a fortress and an oath ask for both',()=>{
+  assert.deepEqual([0,1,2,3,4,5].map(docksNeeded),[4,3,3,3,3,3]);
+  const s={sites:[],sworn:[],shore:'gulls'};
+  assert.equal(sentriesToGo(s),1);
+  assert.equal(sentriesToGo(s,'crown'),2);
+  s.sites.push('gulls.2','crown.1');
+  assert.equal(sentriesToGo(s),0);
+  assert.equal(sentriesToGo(s,'crown'),1);
+  s.sworn.push('gulls');
+  assert.equal(sentriesToGo(s),1);
+  s.sites.push('gulls.1');
+  assert.equal(sentriesToGo(s),0);
 });

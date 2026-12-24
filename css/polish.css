@@ -8,6 +8,8 @@
 /* One focus ring: shown for the keyboard, never on a tap or when a dialog opens on its own. */
 :focus-visible { outline: 2px solid var(--gold-300); outline-offset: 2px; }
 :focus:not(:focus-visible) { outline: none; }
+/* (By touch the browser still rings what a script focuses, as each dialog's first button is: index.html sets this.) */
+html[data-touch] :focus-visible:not(input, textarea) { outline: none !important; }
 /* Scroll areas: a thin gold bar in its own gutter, never over a frame. */
 .world-dialog, .tabs__panel, .log-panel {
   scrollbar-width: thin;

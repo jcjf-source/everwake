@@ -205,12 +205,18 @@ test('Sanctuary Armory, Forge (salvage/temper), and repeatable Insight requisiti
   assert.equal(equippedIn(game.player.inventory, 'weapon'), 'shortSword+keen:2');
   assert.equal(game.progress.insight, beforeInsight - 20);
 
-  // Salvage the unequipped huntingKnife into wood, stone, and insight.
+  // The starting kit is given again on every setting out, so it salvages for nothing at all.
+  assert.equal(salvageAtSanctuary(game, 'huntingKnife').reason, 'startingKit');
+  assert.equal(countOf(game.player.inventory, 'huntingKnife'), 1);
+  assert.equal(armoryView(game).carried.find((c) => c.item === 'huntingKnife').salvage.reason, 'startingKit');
+
+  // Salvage a spare sword into wood, stone, and insight.
+  addItem(game.player.inventory, 'shortSword', 1);
   const prevWood = countOf(game.player.inventory, 'wood');
   const prevIns = game.progress.insight;
-  const sal = salvageAtSanctuary(game, 'huntingKnife');
+  const sal = salvageAtSanctuary(game, 'shortSword');
   assert.equal(sal.ok, true, sal.reason);
-  assert.equal(countOf(game.player.inventory, 'huntingKnife'), 0);
+  assert.equal(countOf(game.player.inventory, 'shortSword'), 0);
   assert.equal(countOf(game.player.inventory, 'wood'), prevWood + 1);
   assert.equal(game.progress.insight, prevIns + 3);
 

@@ -704,6 +704,12 @@ export function createSanctuaryPanel(el, handlers) {
   let riteCut = false;
   const seen = handlers.seen ?? null;
   const SEEN_KEY = { workbench: 'workshop', armoury: 'prepare' };
+  /**
+   * Has this station been uncovered for this player? By the fourth expedition both have been, so a save that far on
+   * has them wherever it is opened: what a player was shown is the browser's to remember, and an imported save on
+   * another phone (or "Teach me again") had its workbench and armoury taken away until later visits.
+   */
+  const uncovered = (v, id) => seen.has(`tab:${SEEN_KEY[id]}`) || v.next > 4;
   const stoneKey = (v, id) => `stone:${v.world ?? ''}:${id}`;
   const candleKey = (v, country) => `candle:${v.world ?? ''}:${country}`;
   const bankKey = (v) => `banked:${v.world ?? ''}:${v.report?.number ?? 0}`;
@@ -749,7 +755,7 @@ export function createSanctuaryPanel(el, handlers) {
     pendingReveal = null;
     if (seen && !seen.showAll) {
       const { ready, needed, gear } = stationNeeds(v);
-      const waiting = (gear > 0 ? ['armoury', 'workbench'] : ['workbench', 'armoury']).filter((id) => needed[id] && !seen.has(`tab:${SEEN_KEY[id]}`));
+      const waiting = (gear > 0 ? ['armoury', 'workbench'] : ['workbench', 'armoury']).filter((id) => needed[id] && !uncovered(v, id));
       // The stone leads on a first return unless the player can already build.
       const firstOfAll = !!v.report && (v.earlier ?? []).length === 0;
       if (ready.build && waiting.includes('workbench')) pendingReveal = 'workbench';
@@ -795,7 +801,7 @@ export function createSanctuaryPanel(el, handlers) {
   // Requisitions and salvage can supply the last missing materials between
   // trips. Let the player spend them straight away, including on a first visit.
   function checkWorkbench() {
-    if (!seen || seen.has('tab:workshop') || !stationNeeds(handlers.view()).ready.build) return;
+    if (!seen || uncovered(handlers.view(), 'workbench') || !stationNeeds(handlers.view()).ready.build) return;
     uncoverNow('workbench');
     el.message.textContent += '. You can now build at the workbench.';
   }
@@ -1326,7 +1332,7 @@ export function createSanctuaryPanel(el, handlers) {
         details: what(c.item),
         chips: y ? [{ item: 'wood', image: iconImage('wood'), text: `+${y.wood} wood`, tone: 'gain' }, { item: 'stone', image: iconImage('stone'), text: `+${y.stone} stone`, tone: 'gain' }, { glyph: 'insight', text: `+${y.insight} insight`, tone: 'gain' }].filter((ch) => !/^\+0 /.test(ch.text)) : null,
         chipsLabel: 'Salvage gives',
-        note: '',
+        note: c.salvage.reason === 'startingKit' ? 'starting kit · nothing to salvage' : '',
         button: { text: 'Equip', label: `Equip ${c.def.name}`, disabled: !c.equip.ok },
         second: { key: `salvage:${c.item}`, text: 'Salvage', label: gives ? `Salvage ${c.def.name}: ${gives}` : `Salvage ${c.def.name}`, disabled: !c.salvage.ok },
       }));
@@ -1563,7 +1569,7 @@ export function createSanctuaryPanel(el, handlers) {
       const id = b.dataset.station;
       const gated = Object.hasOwn(SEEN_KEY, id);
       // The hearth keeps the report, so a new game not yet set out has nothing there.
-      const shown = id === 'hearth' ? !!v.report : !gated || !seen || seen.has(`tab:${SEEN_KEY[id]}`);
+      const shown = id === 'hearth' ? !!v.report : !gated || !seen || uncovered(v, id);
       if (shown) shownIds.push(id);
       b.hidden = !shown;
       el.scene.querySelector(`.ss-station[data-station="${id}"]`)?.classList.toggle('is-closed', !shown);

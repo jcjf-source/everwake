@@ -16,7 +16,7 @@ export const SEA_RULES=[
   { name:'Timber wall', tactic:'Rafts absorb up to 4 damage from the first hit each round. Lead with a light shot.',
     approach:'Arrive under quiet sail to slip past the first raft.' },
   { name:'Glass echo', tactic:'Each loud shot adds 18 extra Wake until a harpoon hits this round.',
-    approach:'Full sail gains 1 Wake every 3 miles here. Run quiet to lower it.' },
+    approach:'Full sail gains 1 Wake every 2 miles here. Run quiet to lower it.' },
   { name:'Furnace wind', tactic:'Broadside hits for 5 extra damage, then floods your guns. Save a hand to mend them.',
     approach:'Fight in a squall to cool the guns and keep the bonus.' },
   { name:'Blood vines', tactic:'Before the enemy strikes, each damaged station heals them for 4. Mend faults before ending the round.',

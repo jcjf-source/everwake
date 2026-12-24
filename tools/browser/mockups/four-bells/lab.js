@@ -5,14 +5,15 @@ import { finalSea, limitFor } from '../../../../src/bells/crossing.js';
 import { clamp, lerp } from '../sea-duel/courses.js';
 import { ocean } from '../sea-duel/ocean.js';
 import { chart } from '../sea-duel/chart.js';
-import { soundSwitch } from '../sea-duel/sound.js';
+import { hostSound, soundSwitch } from '../sea-duel/sound.js';
+import { seedTiles } from '../../../../src/render/seaDetail.js';
 import { start, plot, suggest } from '../../../../src/bells/battle.js';
 import { aboard, fittings, initial, pick, played, put, swap, blank } from '../../../../src/bells/cards.js';
 import { inHand, kind, trade, recruit, OPENING } from '../../../../src/bells/deck.js';
 import { lift, collect, showBadges } from './hand.js';
 import { build, compare, get, impacts, movePins, movieState, renderPlan, setCamera } from './hud.js';
 import { sceneOptions, campaignScene } from './water.js';
-import { frameAt, sequence, sounds } from './playback.js';
+import { frameAt, frameGap, sequence, sounds } from './playback.js';
 import { sheets } from './panels.js';
 import { example } from '../../../../src/bells/example.js';
 import { rehearsal } from './rehearsal.js';
@@ -23,10 +24,15 @@ import { openWorkshop } from './workshop.js';
 import { library } from './library.js';
 
 const port=window.frameElement?.orders;
+// Sound starts only from a gesture, and the game's page doesn't hear one
+// made in here. Ask on each: a phone call may have stopped it since.
+if(port?.unlock) for(const type of ['click','pointerup','keydown'])
+  window.addEventListener(type,e=>{if(e.key!=='Escape' && !e.repeat) port.unlock();},true);
+seedTiles(port?.tiles);
 if(port?.mode==='deck') openWorkshop(port,library);
 else if(port) {
   // Use the campaign's actual rig and skiff asset in the hosted view.
-  const {passageHull}=await import(new URL('../src/render/passageHull.js',document.baseURI));
+  const {passageHull}=await import('../../../../src/render/passageHull.js');
   duel(port,campaignScene(port.read(),passageHull));
 } else duel(null,sceneOptions);
 
@@ -36,7 +42,8 @@ function duel(port,scene) {
   const cardOrders=contact?.state.cardOrders===true;
   build(cardOrders);
   const trace=rehearsal(get,redraw);
-  const audio=soundSwitch(get('sound'),sounds);
+  if(port) get('sound').hidden=true;
+  const audio=port?hostSound(port,sounds):soundSwitch(get('sound'),sounds);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const sea=get('sea');
   let canvas=get('water'),view;
@@ -47,14 +54,20 @@ function duel(port,scene) {
   const history=contact?.history??[];
   let stop=port?null:loadVoyage(),log=port?null:loadLog();
   let last=performance.now(),clock=0,frame=0,notice=0;
+  // Set by whatever changes the picture. It's drawn at once and followed closely for a moment.
+  let asked=true,lively=0;
   let waterline=false,follow=true;
   let lens={from:0,to:0,start:0};
   function depth(now) {
     const u=clamp((now-lens.start)/950,0,1);
     return lerp(lens.from,lens.to,reduced.matches?1:u*u*(3-2*u));
   }
-  function redraw() {
+  function loop() {
     if(!frame && !document.hidden) frame=requestAnimationFrame(draw);
+  }
+  function redraw() {
+    asked=true;
+    loop();
   }
   function camera(to,manual=false) {
     if(view.flat) return;
@@ -75,9 +88,10 @@ function duel(port,scene) {
     setCamera(false,true);
     redraw();
   }
-  const gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
+  const quality=port?.quality;
+  const gl=canvas.getContext('webgl2',{antialias:quality?.antialias??true,alpha:false});
   if(gl) {
-    view=ocean(canvas,gl,scene);
+    view=ocean(canvas,gl,{...scene,quality});
     canvas.addEventListener('webglcontextlost',overhead,{once:true});
   } else overhead();
 
@@ -303,12 +317,14 @@ function duel(port,scene) {
     closeMovie();
     const result=p;
     plan();
+    if(!replay) port?.shown?.();
     if(!state.outcome) camera(priorView);
     if(!replay && !state.outcome) {
       const blocked=cardOrders?Math.min(result.blast,result.guard):0;
       toast('Dealt '+result.dealt+(blocked?' · Blocked '+blocked:'')+' · Took '+result.taken+(result.heal?' · Repaired '+result.heal:'')+
         (result.stopped?' · Enemy attack stopped':result.interrupted?' · Wind-up broken':'')+
-        (result.growth?' · Foe healed '+result.growth:'')+
+        (result.growth || result.regrown?' · Foe healed '+(result.growth+result.regrown):'')+
+        (result.thorns?' · Thorns −'+result.thorns:'')+
         (result.toll?' · Bell −'+result.toll:'')+
         (result.transition?' · Phase broken':'')+
         (result.drag?' · Deep −'+result.drag:'')+
@@ -352,6 +368,10 @@ function duel(port,scene) {
   function draw(now) {
     frame=0;
     if(document.hidden) return;
+    if(asked) lively=now+1000;
+    const moving=movie?!movie.paused:trace.active || now<lively;
+    if(!asked && now-last<frameGap(moving)) return loop();
+    asked=false;
     const dt=clamp((now-last)/1000,0,.15);
     last=now;
     clock+=dt;
@@ -371,7 +391,7 @@ function duel(port,scene) {
     view.draw({time:reduced.matches?0:clock,p:shown,phase,t,deck,beat:instant?.beat,exchange:instant?.exchange,reduced:reduced.matches});
     movePins(view,shown.trial??shown,phase!=='plot'||deck>.2);
     impacts(view,p,instant);
-    if(path?.playing || !view.flat && !reduced.matches || movie && !movie.paused || !get('announce').hidden) redraw();
+    if(path?.playing || !view.flat && !reduced.matches || movie && !movie.paused || !get('announce').hidden) loop();
   }
 
   const preview=given=>plot(state,order,given);
@@ -494,6 +514,7 @@ function duel(port,scene) {
   get('loading').hidden=true;
   if(port) {
     port.ready();
+    campaign.greet(p);
     window.addEventListener('pagehide',()=>{
       cancelAnimationFrame(frame);
       canvas.removeEventListener('webglcontextlost',overhead);

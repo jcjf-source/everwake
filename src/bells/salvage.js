@@ -20,7 +20,7 @@ export const LOST_GEAR=[
     effect:'Spend Hooked or Exposed to clear one fault immediately and restore 4 hull at turn end.'},
   {id:'dirge',name:'Widow’s drum',icon:'bell',chart:'vigil.0',wreck:'march-3',
     story:'When the enemy falls silent, the dead take up the beat.',
-    effect:'Interrupt an enemy wind-up or strike to bank +8 damage and a crew assist for next turn.'},
+    effect:'Stop a charged strike to bank +8 damage and a crew assist for next turn.'},
 ].map((item,sea)=>({...item,sea}));
 
 export const gearFound=(s,item)=>s.sites.includes(item.chart) && s.taken.includes(item.wreck);
@@ -37,7 +37,7 @@ export function recoverGear(s,discovery) {
     if(discovery && discovery!==item.chart && discovery!==item.wreck || s.bells.mods.includes(item.id)) continue;
     if(gearFound(s,item)) {
       s.bells.mods.push(item.id);
-      s.note+=' Recovered '+item.name+'. Fit it at the dock under Upgrades.';
+      s.note+=' Recovered '+item.name+'. Fit it at the dock under Treasures.';
     } else if(discovery) {
       const next=gearLeads(s,item).find(step=>!step.done);
       s.note+=' '+item.name+' (1/2) · '+next.label+' next.';

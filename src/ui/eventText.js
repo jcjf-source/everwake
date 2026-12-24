@@ -26,7 +26,7 @@ import { cardTags } from '../data/battleCards.js';
 import { describeUses } from './pouchText.js';
 import { itemDef, rarityOf } from '../data/items.js';
 import { openingOf } from './lootOpening.js';
-import { itemIcon, bundleIcon, relicIcon, roomIcon, roomImage, iconImage } from './iconArt.js';
+import { itemIcon, bundleIcon, coinIcon, relicIcon, roomIcon, roomImage, iconImage } from './iconArt.js';
 import { catchText, RELIC_RARITY, RELIC_LABEL } from './relicText.js';
 import { glyphDef } from '../data/glyphs.js';
 import { EVENTS } from '../data/events.js';
@@ -329,6 +329,7 @@ export function outcomeView(result, lines = null, { fight = false, pick = false 
   else if (pick === 'rooms') next = { text: 'Look further in', label: 'Look further in: the place goes on' };
   else if (pick === 'technique') next = { text: 'What you learned', label: 'What you learned: a technique to take from the fight' };
   else if (pick === 'hone' || pick === 'cut') next = { text: 'Choose a card', label: 'Choose a card from your deck' };
+  else if (pick === 'sentry') next = { text: 'What they left', label: 'What they left: a swap, a hone or silver' };
   else if (pick === 'master') next = { text: 'Choose mastery', label: 'Prove a technique or rank up a mastered one' };
   else if (pick) next = { text: 'Choose a find', label: 'Choose a find: pick one of what you found' };
   else if (result.chain) next = { text: 'Go on', label: 'Go on: the scene continues' };
@@ -370,6 +371,8 @@ export function describeApplied(a) {
     case 'proofInsight': return `${cardName(a.card)} was already proven. You keep the proof`;
     case 'hone': return `${cardName(a.card)} is honed for this expedition: ${cardAs(a.card, true)?.about ?? ''}`;
     case 'cut': return `You put ${cardName(a.card)} out of your deck`;
+    case 'swap': return `${cardName(a.card)} joins your deck and one ${cardName(a.out)} leaves it`;
+    case 'silver': return `+${a.silver} silver in the ship’s bank`;
     case 'master':
       // Mastery ranks (systems/deck.js): II is honed for good, III second nature.
       if (a.rank === 2) return `${cardName(a.card)} rises to rank II: it starts honed on every expedition from now on`;
@@ -435,6 +438,7 @@ export const POOL_TEXT = Object.freeze({
   technique: 'Take one copy for this expedition only. You can hold one of each technique, or up to three once mastered.',
   hone: 'Hone one card for this expedition: every copy plays better.',
   cut: 'Cut one card for this expedition: what matters comes round sooner.',
+  sentry: 'Your land deck is full enough that one more card would only slow it. Take one of these.',
   master: `Once you prove a card, you can master it at the Sanctuary’s Insight stone even if you fall. Mastering it lets you choose 0–${MASTERY.maxCopies} starting copies.`,
 });
 
@@ -527,6 +531,11 @@ export function choiceText(c, ctx) {
     // (Its rarity is on its card and its tag's colour: the title says only its name and cost.)
     return { text: `${def?.name ?? idName(c.technique)} · ${def.cost} energy`, detail: def?.about ?? '' };
   }
+  if (c.swap) {
+    const def = cardAs(c.swap, ctx.honed?.(c.swap));
+    return { text: `${def?.name ?? idName(c.swap)} for ${cardName(c.for)}`, detail: `${def?.about ?? ''} One ${cardName(c.for)} leaves your deck.`.trim() };
+  }
+  if (c.silver) return { text: `+${c.silver} silver`, detail: 'Straight into the ship’s bank.' };
   if (c.hone) {
     const now = battleCardDef(c.hone);
     // Only what changes, in numbers ("Block 5 → 8"); the card shows the rest. A mastered technique
@@ -612,6 +621,8 @@ export function choiceFace(c, ctx) {
     const tag = fit ? `Technique · ${BUILD_WORD[fit] ?? fit} ×${builds[fit]}` : 'Technique';
     return { kind: 'technique', tag, fit: fit ?? null, card: cardFaceOf(c.technique, { honed: !!ctx.honed?.(c.technique) }) };
   }
+  if (c.swap) return { kind: 'technique', tag: 'Swap', card: cardFaceOf(c.swap, { honed: !!ctx.honed?.(c.swap) }) };
+  if (c.silver) return { kind: 'supplies', tag: 'Silver', card: null, icon: coinIcon };
   if (c.hone) return { kind: 'hone', tag: 'Hone', card: cardFaceOf(c.hone, { honed: true }) };
   if (c.cut) return { kind: 'cut', tag: 'Cut', card: cardFaceOf(c.cut, { honed: !!ctx.honed?.(c.cut) }) };
   if (c.master) {
@@ -658,7 +669,7 @@ export function pickView(pick, ctx) {
   for (const [index, c] of pick.choices.entries()) {
     // Keep the original action index even if a pending offer went stale.
     if (c.master && ctx.proven?.includes(c.master)) continue;
-    if (c.technique && ctx.canTake?.(c.technique) === false) continue;
+    if (c.technique && ctx.canTake?.(c.technique) === false || c.swap && ctx.canTake?.(c.swap) === false) continue;
     const key = choices.length + 1;
     const t = choiceText(c, ctx);
     const id = c.technique ?? c.hone ?? c.cut;

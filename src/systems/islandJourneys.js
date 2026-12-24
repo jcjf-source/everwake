@@ -2,9 +2,10 @@
  * dock still use the normal island battle and reward rules. */
 import { QUESTS, questAt, progressAt, earned, cacheSilver } from '../data/islandQuests.js';
 import { VAULTS } from '../data/islandVaults.js';
-import { portName } from '../data/archipelago.js';
+import { inText, portName } from '../data/archipelago.js';
 import { sworn } from '../data/banners.js';
 import { near, port } from '../world/seaChart.js';
+import { sentriesToGo } from './firstChain.js';
 import { isPlain, isInt } from './saveValues.js';
 import { walkVault, vaultMoves, vaultGoal } from './vaultWalk.js';
 
@@ -46,7 +47,7 @@ export function islandTask(game) {
 export function journeyOrders(game) {
   const t=islandTask(game);
   if(!t?.nearby) return [];
-  if(!t.ruin) return [{id:'quest.enter',label:'Enter '+t.name,hint:'Explore on foot · Leave at any time'}];
+  if(!t.ruin) return [{id:'quest.enter',label:'Enter '+inText(t.name),hint:'Explore on foot · Leave at any time'}];
   if(!t.job) return ['land','sea'].map(key=>({id:'quest.'+key,label:t.q[key].title,hint:t.q[key].perk}));
   return t.stop?[{id:'quest.step',label:t.stop.action,hint:t.cost || t.name,disabled:t.blocked}]:[];
 }
@@ -64,16 +65,17 @@ export function belowOrders(s) {
 
 // A bypass grants no combat rewards or healing. An oath always requires
 // both fights, even when its owner finds a way underneath the sentries.
+// Once the last guard will fight, any sentry left is there for its loot.
 function slipPast(s,indices) {
   if(sworn(s)) return ' Oath active. Both sentries must be fought.';
-  const passed=indices.filter(i=>!s.sites.includes(s.shore+'.'+i));
+  const passed=indices.filter(i=>!s.sites.includes(s.shore+'.'+i)).slice(0,sentriesToGo(s));
   for(const i of passed) s.sites.push(s.shore+'.'+i);
-  return passed.length?' Bypassed '+passed.length+(passed.length===1?' sentry.':' sentries.'):'';
+  return passed.length?' Bypassed a sentry. The last guard will fight.':'';
 }
 
 function emerge(s,q,record,loot) {
   const first=!record.haul;
-  s.note=first?'Recovered the '+q.relic+'.':'Returned from '+q.dungeon+'.';
+  s.note=first?'Recovered the '+q.relic+'.':'Returned from '+inText(q.dungeon)+'.';
   if(loot & 1 && !(record.haul & 1)) {
     s.bank+=cacheSilver(q);
     s.note+=' +'+cacheSilver(q)+' silver.';
@@ -83,7 +85,7 @@ function emerge(s,q,record,loot) {
     s.note+=' +2 pearls.';
   }
   record.haul|=4|loot;
-  s.note+=slipPast(s,loot===3?[1,2]:[1]);
+  s.note+=slipPast(s,[1]);
   delete s.below;
 }
 
@@ -97,7 +99,7 @@ export function journeyAction(game,id) {
   }
   if(id==='below.leave') {
     delete s.below;
-    s.note='Back outside '+q.dungeon+'. You can try again.';
+    s.note='Back outside '+inText(q.dungeon)+'. You can try again.';
     return;
   }
   const prior=earned(s,q);
@@ -127,7 +129,7 @@ export function journeyAction(game,id) {
   const gift=earned(s,q);
   if(gift && !prior) s.note+=' '+q[gift].end+' '+q[gift].favour+' · '+q[gift].perk+'.';
   else if(!gift && (record.haul && s.shore===q.deep || record.step===q[record.choice]?.route.length)) {
-    s.note+=' Continue at '+portName(nextIsland(s,q))+'.';
+    s.note+=' Continue at '+inText(portName(nextIsland(s,q)))+'.';
   }
 }
 

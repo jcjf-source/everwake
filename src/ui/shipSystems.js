@@ -1,6 +1,6 @@
 import { commands } from '../bells/cards.js';
 import { fittedDeck, rigOf, setupFor } from '../bells/armoury.js';
-import { shipFit } from '../bells/shipFit.js';
+import { shipFit, techniqueText } from '../bells/shipFit.js';
 import { MAX_RANK, SYSTEMS, rankLimit, upgradeCost, knots, capacity } from '../data/shipyard.js';
 import { maxHull, maxNoise, harpoonDamage, salvoDamage, braceValue, repairValue } from '../systems/naval.js';
 import { stationsButton } from './stations.js';
@@ -47,7 +47,8 @@ export function shipSystems(s,menu) {
     const [label]=spec(s,id),line=specifications[id][2];
     const {rank,current,next,cost,need}=nextRank(s,id);
     const limit=rankLimit(s);
-    const skill=Object.values(STATION_SKILLS).find(k=>k.system===id && !trained(s,k.id));
+    const taught=Object.values(STATION_SKILLS).filter(k=>k.system===id).sort((a,b)=>a.rank-b.rank);
+    const skill=!s.bells && taught.find(k=>!trained(s,k.id));
     total+=rank;
     const pips=Array.from({length:MAX_RANK},(_,i)=>i<rank?'raised':i<limit?'open':'sealed');
     const call=next===null?'Fully upgraded':need?'Break '+need+' more chain'+(need===1?'':'s'):
@@ -59,13 +60,14 @@ export function shipSystems(s,menu) {
       <span class="system-reading">${label}</span>
       <span class="system-value">${current}${next===null?'':'<b> → '+next+'</b>'}</span>
       <span class="system-price">${call}</span>
+      ${s.bells?taught.map(k=>'<small class="system-training"><b>'+(rank>=k.rank?'✓ ':'Rank '+k.rank+' · ')+k.name+'</b> '+techniqueText(s,k.id)+'</small>').join(''):''}
       ${skill?'<small class="system-training">'+(rank>=skill.rank?'Unlocked':'Rank '+skill.rank)+' · '+skill.name+'</small>':''}
     </button>`;
   });
-  return `<div class="systems-book"><h3>Permanent upgrades</h3>
-    <p>${total} rank${total===1?'':'s'} across the fleet. Each broken chain raises the limit by one, up to rank ${MAX_RANK}.</p>
-    ${stationsButton(s)}
+  return `<div class="systems-book"><h3>Systems</h3>
+    <p>${total} rank${total===1?'':'s'} across the fleet. Each broken chain raises the limit by one, up to rank ${MAX_RANK}.${s.bells?' Some ranks teach the crew a technique. It is free and always at work.':''}</p>
+    ${s.bells?'':stationsButton(s)}
     <div class="fleet-grid">${rows.join('')}</div>
-    <p>Figures include your current fittings and mate. ${s.bells?'Card values assume the current sea and approach, before bonuses and enemy armour.':'The battery estimate assumes all three lanes hit an unarmoured target. Each hull rank takes one force off a breaker, down to two.'} Baffles lower Wake. Every second sail rank extends sight.</p>
+    <p>Figures include your current fittings and mate. ${s.bells?'Card values assume the current sea and approach, before bonuses and enemy armour.':'The battery estimate assumes all three lanes hit an unarmoured target. Each Planking rank takes one force off a breaker, down to two.'} Baffles lower Wake. Every second sail rank extends sight.</p>
   </div>`;
 }

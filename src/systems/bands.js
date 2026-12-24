@@ -110,12 +110,15 @@ export function eliteOf(world, enemy) {
   return [shroud ? 'shrouded' : ids[pick(2, count)]];
 }
 
+/** A type whose numbers are its own, as this world has them: the lost companies are stronger on newer charts of the Reach (world/seaChart.js). */
+const ownStrength = (world, type) => world?.companies?.[type] ?? ENEMY_TYPES[type];
+
 /**
  * `enemy`'s maximum health: its type's, plus its home tier's bonus (G10), times GUARD.health if it holds a
  * site (`enemy.site`, data/guards.js) or PACK.health if it roams in a pack (`enemy.pack`), times its rank's share for an elite or a champion. Needs only the world.
  */
 export const enemyMaxHealth = (world, enemy) => (ownNumbers(enemy.type) || ENEMY_TYPES[enemy.type].shore
-  ? ENEMY_TYPES[enemy.type].health // a guardian's numbers are its own, and a keeper's (data/enemies.js)
+  ? ownStrength(world, enemy.type).health // a guardian's numbers are its own, and a keeper's (data/enemies.js)
   : rankedHealth(Math.round((ENEMY_TYPES[enemy.type].health + tierDefOf(world, enemy.home).health) * (enemy.site ? GUARD.health : inPack(enemy) ? PACK.health : 1)), eliteOf(world, enemy)));
 
 /** Extra damage every enemy deals now (from Restless, and more from Surging). */
@@ -133,7 +136,7 @@ export const enemyAttackOf = (game, enemy) => (ENEMY_TYPES[enemy.type].guardian
   // A guardian: no tier bonus; the Wake gives it a little for each band above Quiet instead.
   ? ENEMY_TYPES[enemy.type].attack + bandIndexOf(game) * GUARDIAN.attackPerBand
   // A keeper of the stair's seals, or a country's lord: its own attack, and what the band gives every enemy.
-  : ownNumbers(enemy.type) || ENEMY_TYPES[enemy.type].shore ? ENEMY_TYPES[enemy.type].attack + bandDamage(game)
+  : ownNumbers(enemy.type) || ENEMY_TYPES[enemy.type].shore ? ownStrength(game.world, enemy.type).attack + bandDamage(game)
   : ENEMY_TYPES[enemy.type].attack + bandDamage(game) + (inPack(enemy) ? -PACK.attack : tierDefOf(game.world, enemy.home).damage + (enemy.site ? GUARD.attack : 0))
     + (sealedFoe(game, enemy) ? SEALED.damage : 0));
 
@@ -208,7 +211,7 @@ export function postOf(game, enemy) {
 
 // ---------------------------------------------------------------- spawns
 
-const spawnedEvent = (e, pair) => ({ type: 'enemySpawned', id: e.id, enemy: e.type, at: { q: e.position.q, r: e.position.r }, transient: true, pair });
+const spawnedEvent = (e, pair) => ({ type: 'enemySpawned', id: e.id, enemy: e.type, at: { q: e.position.q, r: e.position.r }, transient: true, pair, unseen: true });
 
 /**
  * The extra spawns after a site (Restless and above): `enemySpawned`
@@ -219,7 +222,7 @@ const spawnedEvent = (e, pair) => ({ type: 'enemySpawned', id: e.id, enemy: e.ty
  * world and the expedition). The first of them is sought on
  * BAND_EFFECTS.spawnTries seeded hexes 1..BAND_EFFECTS.spawnBeyondSight
  * beyond your sight, from (seed, expedition, sites visited, spawn, try);
- * the others stand beside it (`pair: true`), as many as find room.
+ * the others stand beside it (`pair: true`), as many as find room. `unseen`: how the readout knows them from a scene's.
  * None below Restless.
  */
 export function bandSpawns(game) {

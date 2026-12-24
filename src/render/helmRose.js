@@ -39,32 +39,36 @@ function ring(c,r,color,width=2) {
   c.stroke();
 }
 
+// Only the chart is painted here. Around it stands the kit's bronze rose
+// (css/ui-kit-reach-screens.css), so the rim is left clear for its knotwork.
 function face(c) {
-  const fill=c.createRadialGradient(0,0,0,0,0,250);
-  fill.addColorStop(0,'#153441da');
-  fill.addColorStop(.79,'#0d1524ea');
-  fill.addColorStop(1,'#150d17f7');
-  ring(c,251,'#c58a54',4);
+  const fill=c.createRadialGradient(0,0,0,0,0,rim);
+  fill.addColorStop(0,'#1c3f47f2');
+  fill.addColorStop(.8,'#10242cf5');
+  fill.addColorStop(1,'#0a151bfa');
+  ring(c,rim+3,'#070d11',9);
   c.fillStyle=fill;
   c.fill();
-  ring(c,244,'#f5d59a99');
-  ring(c,rim,'#efd092a6');
-  ring(c,rim/2,'#c19a7966');
+  ring(c,rim,'#86b9b7cc',2.5);
+  ring(c,rim/2,'#86b9b75c');
   c.save();
-  for(let i=0;i<72;i++) {
-    c.fillStyle=i%3===0?'#ffe9c2':'#b88259';
-    if(i%18) c.fillRect(-1.8,206,3.6,i%3===0?25:10);
-    if(i%9===0) {
-      c.fillStyle='#e4c69244';
-      c.fillRect(-1,0,2,200);
-    }
-    c.rotate(tau/72);
+  for(let i=0;i<8;i++) {
+    c.fillStyle=i%2?'#d4ecea1c':'#d4ecea38';
+    c.fillRect(-1,0,2,200);
+    c.rotate(tau/8);
   }
   c.restore();
   c.textAlign='center';
   c.textBaseline='middle';
-  c.font='bold 36px Georgia,serif';
-  for(const [letter,x,y] of [['N',0,-222],['S',0,226],['E',223,2],['W',-221,2]]) {
+  c.font='bold 34px Georgia,serif';
+  for(const [letter,x,y] of [['N',0,-228],['S',0,229],['E',229,1],['W',-228,1]]) {
+    c.beginPath();
+    c.arc(x,y,23,0,tau);
+    c.fillStyle='#0d161b';
+    c.fill();
+    c.lineWidth=2.5;
+    c.strokeStyle=letter==='N'?'#e37e52':'#4b7472';
+    c.stroke();
     c.fillStyle=letter==='N'?gold:bone;
     c.fillText(letter,x,y);
   }

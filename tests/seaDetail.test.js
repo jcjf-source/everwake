@@ -39,3 +39,24 @@ test('foam covers the share of the water it is asked to', () => {
     assert.ok(Math.abs(share - cover) < .02, `${cover}: ${share}`);
   }
 });
+
+test('a battle’s page takes the tiles the game has baked, and bakes what it was not given', async () => {
+  const game = await import('../src/render/seaDetail.js?game'), battle = await import('../src/render/seaDetail.js?battle');
+  assert.deepEqual(game.seaTiles(), {}, 'nothing is baked just to be handed over');
+  const waves = game.waveTile().image.data;
+  const given = game.seaTiles();
+  assert.deepEqual(Object.keys(given), ['waves']);
+  battle.seedTiles(given);
+  const taken = battle.waveTile().image.data;
+  assert.notEqual(taken, waves, 'its own copy');
+  assert.deepEqual(taken, waves);
+  // Marked, so that a tile baked again would show.
+  battle.seedTiles({ waves: new Uint8Array(waves.length), foam: new Uint8Array(waves.length).fill(7) });
+  assert.equal(battle.waveTile().image.data, taken, 'what it has it keeps');
+  assert.equal(battle.foamTile().image.data[0], 7);
+  const alone = await import('../src/render/seaDetail.js?alone');
+  alone.seedTiles(undefined);
+  alone.seedTiles({ waves: null, foam: new Uint8Array(3) });
+  assert.deepEqual(alone.seaTiles(), {});
+  assert.deepEqual(alone.foamTile().image.data, foamBytes());
+});

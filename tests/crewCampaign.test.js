@@ -19,7 +19,7 @@ import { known, DEEDS, victory as cardVictory, blankLog } from '../src/bells/rew
 import { lookoutPage, contactsBook } from '../src/ui/lookout.js';
 import { guidePages } from '../src/ui/seaGuide.js';
 import { locker } from '../src/ui/locker.js';
-import { stationsPage } from '../src/ui/stations.js';
+import { shipSystems } from '../src/ui/shipSystems.js';
 import { nextRank } from '../src/ui/shipSystems.js';
 import { shipwright, dockHulls } from '../src/ui/shipwright.js';
 import { guardian, readiness } from '../src/systems/seaReadiness.js';
@@ -284,7 +284,8 @@ test('Four Bells dock, lookout, system quotes and legacy help reflect the active
   const gear=locker(s,menu,{group:'all'});
   assert.match(gear,/Automatic · 1 per fight/);
   assert.doesNotMatch(gear,/red fire|marked lane|crew · /);
-  assert.match(stationsPage(s,menu),/automatically/);
+  assert.ok(!menu.some(o=>o.id.startsWith('train.')));
+  assert.match(shipSystems(s,menu),/Rank 2 · Muffled salvo/);
   const guide=guidePages(s,true);
   assert.match(guide.fight.body,/bell/);
   assert.doesNotMatch(guide.fight.body+guide.danger.body+guide.yard.body,/lane|breaker/i);
@@ -300,10 +301,9 @@ test('Four Bells dock, lookout, system quotes and legacy help reflect the active
   assert.equal(report.health,state.foe);
   assert.equal(report.rival.name,state.rival.name);
   const strike=salvoAt({...state,round:3,primed:true});
-  const normal=salvoAt({...state,round:3,primed:false});
   assert.ok(lookout.includes('class="charged"><small>Turn 3</small>Bow<b>'+strike.power+'</b>'));
   assert.match(lookout,/Bone bite · Turn 3/);
-  assert.ok(lookout.includes('ordinary attack on turn 3 targets your guns for '+normal.power));
+  assert.match(lookout,/Land a bow hit on turn 3 to stop all return fire that turn\. Nothing stops it earlier/);
   const old=recover(snapshot);
   run(old,'commission');
   assert.match(guidePages(old.ship,true).fight.body,/lanes/);
@@ -356,9 +356,11 @@ test('Gull Rock teaches the actual first turn with either starter, without spend
     assert.match(orderHint(boosted),/Next weapon hit/);
     const damaged=plot({...state,faults:['guns','bow']},block.order,rig);
     assert.equal(firstPass(g.ship,damaged),null);
-    assert.equal(firstPass({...g.ship,quarry:'tide'},p),null);
+    // Any first sea fight is coached, wherever it is. The next one is not.
+    assert.match(firstPass({...g.ship,quarry:'tide'},p).line,/attack for 9/);
+    assert.equal(firstPass({...g.ship,bells:{...g.ship.bells,clears:[1,0,0,0,0,0]}},p),null);
     assert.equal(firstPass({...g.ship,season:1},p),null);
-    assert.equal(firstPass(g.ship,{...p,state:{...state,round:2}}),null);
+    assert.equal(firstPass(g.ship,{...p,state:{...state,round:4}}),null);
     assert.deepEqual(g.ship,before);
   }
 });

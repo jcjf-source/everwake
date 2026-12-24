@@ -21,6 +21,10 @@
  *   6. the Hound, then the approaching Wakestorm (ambience alone), then
  *      the exploration song. Only choose a new song after the last one
  *      finishes and the landscape has had a little time to itself.
+ *   At sea in the Drowned Reach each sea has a song (`setMap` `theme`, audio/seaMusic.js). Sailing into the next one
+ *   crossfades to its song over SEA_FADE seconds; the one left keeps its place. It is silent (`hush`) where the
+ *   sea itself should be heard. A broken chain and the first morning each have a piece, heard once after a silence
+ *   (`playOnce`): over everything but a battle and the main menu.
  *   Into a new world the title track is not cut off (`setTitle(false, { linger:
  *   true })`): it plays until the first break as a calm track. A new
  *   world's own first calm track is the one marked `first` (`newWorld`).
@@ -57,6 +61,7 @@ export { createGameOutput } from './mix.js';
 export { recordings } from './recordings.js';
 export { TRACKS } from './tracks.js';
 export { battleTrackOf } from './battleTrack.js';
+export { createSeaScore } from './seaMusic.js';
 
 const STORAGE_KEY = 'everwake-music';
 const VOLUME_KEY = 'everwake-volume';
@@ -69,6 +74,8 @@ const TRACK_LEVEL = 0.8;
 /** How much of the music is left under ground (`setInside`). */
 const INSIDE_LEVEL = 0.3;
 const TRACK_FADE = 4;
+/** From one sea's song to the next, and down into the silence of a squall or a dive. */
+const SEA_FADE = 6;
 // Seconds of ambience between completed songs.
 const REST = () => 35 + Math.random() * 25;
 /**
@@ -110,12 +117,12 @@ function impulse(ctx, seconds = globalThis.matchMedia?.('(pointer: coarse)').mat
 
 /**
  * @param {{ storage?: Storage | null, prefersReducedMotion?: boolean, seed?: number | (() => number), onChange?: (on: boolean) => void,
- *   onTrack?: () => void, tracks?: { calm: Track[], high: Track[], lands?: Record<string, Track>, home?: Track, fallback?: Track, title?: Track, hound?: Track, wayDown?: Track,
+ *   onTrack?: () => void, tracks?: { calm: Track[], high: Track[], lands?: Record<string, Track>, seas?: Record<string, Track>, once?: Record<string, Track>, home?: Track, fallback?: Track, title?: Track, hound?: Track, wayDown?: Track,
  *   battle?: Record<string, { url: string, gain?: number, entry?: number, bpm?: number, beatsPerBar?: number, loopStart?: number, loopEnd?: number }> } | null,
  *   output?: () => AudioNode | null }} [opts]
  *   `tracks`: the recorded music: the calm tracks, which take turns, the ones for a rising Wake, one for each
  *   level of `setTense` from 1 up, the main menu's (`setTitle`), the Hound's (`setHound`), the one after the
- *   warden (`playWayDown`), and the battle's by name (`setBattle`; audio/tracks.js).
+ *   warden (`playWayDown`), the Reach's seas by name and what is heard once there (`playOnce`), and the battle's by name (`setBattle`; audio/tracks.js).
  *   `onTrack`: called when the track sounding, or whether one can be played, changes.
  * @typedef {string | { url: string, gain?: number, first?: boolean, menu?: { start: number, fade: number, gain: number } }} Track
  *   The title's optional `menu` cue is in seconds, with its own gain before the volume slider.
@@ -185,6 +192,14 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   let home = false;
   let menu = false;
   let onStair = false;
+  /** The Drowned Reach: the song of the sea she is in (its name in `tracks.seas`), or null on land. */
+  let theme = null;
+  /** The last of those to play. Its place is kept when another takes over. */
+  let sailed = null;
+  /** Nothing on the map: the sea is to be heard. */
+  let hushed = false;
+  /** Asked for with `playOnce`: `{ p, at }`, silent until `at`; or null. */
+  let once = null;
   // Continuing a save on the stair keeps the very same stream running
   // as the title screen closes, including when the save is on the ledge.
   const titleTheme = () => menu || onStair;
@@ -203,7 +218,8 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   let firstWanted = false;
   let live = false;
   let broken = false;
-  let retry = false;
+  /** A track was not allowed to start: call this from the next tap or key press to try again. */
+  let retry = null;
 
   function build() {
     const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext;
@@ -265,9 +281,11 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       const calm = tracks.calm.map(one);
       players = {
         lands: new Map(Object.entries(tracks.lands ?? {}).map(([id, t]) => [id, one(t)])),
+        seas: new Map(Object.entries(tracks.seas ?? {}).map(([id, t]) => [id, one(t)])),
         fallback: one(tracks.fallback), home: one(tracks.home),
         calm, high: tracks.high.map(one), title: one(tracks.title), hound: one(tracks.hound),
         wayDown: tracks.wayDown ? player(tracks.wayDown, trackOut) : null,
+        once: {}, // (each made when it is asked for: `playOnce`)
         battle: Object.fromEntries(Object.entries(tracks.battle ?? {}).map(([name, t]) =>
           [name, t.entry != null ? player(t, trackOut) : loopPlayer(name, t)])),
       };
@@ -280,8 +298,8 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
 
   const isHidden = () => !!globalThis.document?.hidden;
   const all = () => (players ? [...new Set([
-    ...players.calm, ...players.high, ...players.lands.values(), players.fallback, players.home,
-    players.title, players.hound, players.wayDown, ...Object.values(players.battle),
+    ...players.calm, ...players.high, ...players.lands.values(), ...players.seas.values(), players.fallback, players.home,
+    players.title, players.hound, players.wayDown, ...Object.values(players.battle), ...Object.values(players.once),
   ].filter(Boolean))] : []);
 
   /** Where a level moving in a straight line (`env`) is at time `t`: kept here, as a param can't be asked about a time to come. */
@@ -368,13 +386,12 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     // Not allowed yet (no tap has reached this element): try again on the next one.
     started?.catch?.((err) => {
       if (err?.name !== 'NotAllowedError' || retry) return;
-      retry = true;
-      const again = () => {
-        retry = false;
-        for (const type of ['pointerup', 'keydown']) globalThis.removeEventListener?.(type, again, true);
+      retry = () => {
+        for (const type of ['pointerup', 'keydown']) globalThis.removeEventListener?.(type, retry, true);
+        retry = null;
         syncTracks();
       };
-      for (const type of ['pointerup', 'keydown']) globalThis.addEventListener?.(type, again, true);
+      for (const type of ['pointerup', 'keydown']) globalThis.addEventListener?.(type, retry, true);
     });
   }
 
@@ -508,7 +525,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   /** How long the change from `old` to `p` (either may be null: silence) takes: the new one in, the old one out. */
   function times(old, p) {
     if (listening) return AUDITION;
-    if (!p) return { in: 0, out: falling || (quietUntil ? 0 : 1) };
+    if (!p) return { in: 0, out: falling || (quietUntil ? 0 : hushed && !once && !storm ? SEA_FADE : 1) };
     if (p.entry != null) return { in: 1.5, out: 1.5 };
     if (old?.entry != null) return { in: FIGHT.mapIn, out: FIGHT.out };
     // Clear the outgoing low end for the opening hit. When resuming
@@ -516,8 +533,9 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     if (!p.el) return p.left === null
       ? { in: FIGHT.top, out: FIGHT.mapOut }
       : { in: FIGHT.again, out: FIGHT.again };
-    if (p === players.wayDown) return WAY_DOWN;
+    if (p === players.wayDown || p === once?.p) return WAY_DOWN;
     if (!old) return { in: menuCue(p)?.fade ?? (live ? FROM_SILENCE : TRACK_FADE), out: 0 };
+    if (theme && p === sailed) return { in: SEA_FADE, out: SEA_FADE };
     return old.el ? { in: TRACK_FADE, out: TRACK_FADE } : { in: FIGHT.mapIn, out: FIGHT.out };
   }
 
@@ -585,7 +603,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     if (quietUntil && !listening && ctx.currentTime >= quietUntil) {
       quietUntil = 0;
       syncTracks();
-    }
+    } else if (once && !listening && !current && ctx.currentTime >= once.at) syncTracks();
   }
 
   function finishExploration(p) {
@@ -597,8 +615,12 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     if (broken || !on || isHidden()) return;
     if (listening) { if (listening.p === p) { listening = { p: null }; syncTracks(); onTrack(); } return; }
     if (p === players.wayDown) { wayDown = false; syncTracks(); return; }
+    if (p === once?.p) { once = null; rest(); return; }
     if (p !== exploration || titleTheme()) return;
     finishExploration(p);
+    rest();
+  }
+  function rest() {
     quietUntil = ctx.currentTime + REST();
     switchTo(null);
   }
@@ -606,10 +628,17 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   const there = (p) => (p && !p.missing ? p : null);
   // Commit all map changes together. In particular, reaching Breaking and
   // summoning the Hound on one step should only start one stream.
-  function setMap({ band = 0, country = null, hunting = false, sanctuary = false, wakestorm = false, descent = false }) {
+  function setMap({ band = 0, country = null, hunting = false, sanctuary = false, wakestorm = false, descent = false, theme: song = null, hush: silent = false }) {
     const level = Math.max(0, Math.min(tracks?.high.length ?? 0, Math.floor(Number(band)) || 0));
-    if (tense === level && land === country && hound === hunting && home === sanctuary && storm === wakestorm && onStair === descent) return;
+    if (tense === level && land === country && hound === hunting && home === sanctuary && storm === wakestorm && onStair === descent && theme === song && hushed === silent) return;
     onStair = descent;
+    hushed = silent;
+    if (theme !== song) {
+      // Another sea has its own song, now and not after this one ends.
+      theme = song;
+      exploration = null;
+      quietUntil = 0;
+    }
     // The victory cue ends at the threshold. It shouldn't resume on the way back.
     if (onStair) wayDown = false;
     storm = wakestorm;
@@ -621,6 +650,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   }
   /** Beyond the ward the land plays until Surging, then the late Wake cues take over. */
   function mapPick() {
+    if (theme && there(players.seas.get(theme))) return (sailed = players.seas.get(theme));
     if (home && there(players.home)) return players.home;
     if (tense < 3 && there(players.lands.get(land))) return players.lands.get(land);
     if (tense >= 3 && !there(players.high[tense - 1]) && there(players.fallback)) return players.fallback;
@@ -642,8 +672,9 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     if (wayDown && there(players.wayDown)) return players.wayDown;
     const fight = battle && battlePick();
     if (fight) return fight;
+    if (once && there(once.p)) return ctx.currentTime >= once.at ? once.p : null;
     if (hound && there(players.hound)) return players.hound;
-    if (storm || quietUntil) return null;
+    if (storm || hushed || quietUntil) return null;
     exploration = there(exploration) ?? mapPick();
     return exploration;
   }
@@ -651,14 +682,15 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   function syncTracks() {
     if (!players || broken || !on || !ctx || isHidden()) return;
     if (!listening && (titleTheme() || falling || wayDown || battle || hound || storm)) quietUntil = 0;
+    const song = sailed;
     let want = pick();
     if (want && !want.el && !want.buffer) {
       // Not ready: what plays, plays on until it is (and with nothing playing, the map's meanwhile).
       load(want);
       want = current ?? (listening || storm ? null : (exploration ??= mapPick()));
     }
-    if (want?.el) want.el.loop = !listening && want !== players.wayDown && (titleTheme() || want !== exploration);
-    const done = (current === players.title && current !== exploration && !listening)
+    if (want?.el) want.el.loop = !listening && want !== players.wayDown && want !== once?.p && (titleTheme() || want !== exploration);
+    const done = (current === players.title && current !== exploration && current !== song && !listening)
       || (current === players.hound && !hound) || (current === players.wayDown && !wayDown);
     if (want !== current) switchTo(want, done);
     else if (want?.el) {
@@ -767,9 +799,11 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     while (nextBar < ctx.currentTime + SCHEDULE_AHEAD) nextBar += scheduleBar(nextBar);
   }
 
+  /** Set the context going. (Safari refuses while a call or Siri holds the sound: that is no error to show, `rouse` asks again.) */
+  const run = () => { ctx.resume?.()?.catch?.(() => {}); };
   function start() {
     if (!ctx && !build()) return;
-    ctx.resume?.();
+    run();
     settle(0.8);
     if (nextBar < ctx.currentTime) nextBar = ctx.currentTime + 0.1;
     if (!timer) timer = setInterval(tick, TICK_MS);
@@ -787,16 +821,25 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       // Held where it was, to go on from there when the music is turned back on.
       // (A decoded one stands still with the context.)
       current?.el?.pause();
-      ctx?.suspend?.();
+      ctx?.suspend?.()?.catch?.(() => {});
     }, 1200);
   }
 
   const visibility = () => {
     if (!ctx || !on) return;
-    if (globalThis.document?.hidden) { current?.el?.pause(); ctx.suspend?.(); }
-    else { ctx.resume?.(); nextBar = Math.max(nextBar, ctx.currentTime + 0.1); syncTracks(); }
+    if (globalThis.document?.hidden) { current?.el?.pause(); ctx.suspend?.()?.catch?.(() => {}); }
+    else { run(); nextBar = Math.max(nextBar, ctx.currentTime + 0.1); syncTracks(); }
   };
   globalThis.document?.addEventListener?.('visibilitychange', visibility);
+  // A phone stops the sound by itself for a call, an alarm or Siri ('interrupted'), often with the page still in view,
+  // and may only start it again from a touch. The next tap or key does, or the game would stay silent until reloaded.
+  const rouse = () => {
+    if (!ctx || !on || !unlocked || isHidden() || ctx.state === 'running' || ctx.state === 'closed') return;
+    run();
+    nextBar = Math.max(nextBar, ctx.currentTime + 0.1);
+    syncTracks();
+  };
+  for (const type of ['pointerup', 'keydown']) globalThis.addEventListener?.(type, rouse, true);
 
   return {
     /** Is the music on? */
@@ -821,7 +864,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       if (turned && inside && on) settle(0.5);
     },
     setMap,
-    setTense(band, country = land) { setMap({ band, country, hunting: hound, sanctuary: home, wakestorm: storm, descent: onStair }); },
+    setTense(band, country = land) { setMap({ band, country, hunting: hound, sanctuary: home, wakestorm: storm, descent: onStair, theme, hush: hushed }); },
     /**
      * The main menu is up (true) or gone: its track plays in place of the others while it is. Only matters where there is a title track.
      * `linger` (as the menu goes, into a new world): the track is not cut off, but plays on to its end as the first calm track
@@ -841,7 +884,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       if (on) settle(next ? 0.9 : 0.5);
     },
     /** The Hound is hunting the player (true) or not: its track plays in place of the calm and the high ones while it is. Only matters where there is a Hound track. */
-    setHound(next) { setMap({ band: tense, country: land, hunting: !!next, sanctuary: home, wakestorm: storm, descent: onStair }); },
+    setHound(next) { setMap({ band: tense, country: land, hunting: !!next, sanctuary: home, wakestorm: storm, descent: onStair, theme, hush: hushed }); },
     /**
      * A battle is on: the name of its track in `tracks.battle` (audio/battleTrack.js battleTrackOf), or null for none.
      * Between the warden's phases the change lands on a bar line. Only matters where there is such a track.
@@ -849,7 +892,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     setBattle(next) {
       const name = next ?? null;
       if (battle === name) return;
-      if (name && !battle) { wayDown = false; tryAgain(); }
+      if (name && !battle) { wayDown = false; once = null; tryAgain(); }
       battle = name;
       if (unlocked) syncTracks();
     },
@@ -869,6 +912,23 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       wayDown = true;
       if (unlocked) syncTracks();
     },
+    /**
+     * One of `tracks.once` by name: silence for `wait` seconds, then that piece from its start, once through, then a
+     * rest before the map's. A new battle ends it. For the music now, or not at all: nothing is kept for later.
+     */
+    playOnce(name, wait = 0) {
+      if (!players || !tracks.once?.[name] || !unlocked || !on || broken) return false;
+      const p = there(players.once[name] ??= player(tracks.once[name], trackOut));
+      if (!p) return false;
+      if (once?.p === p && current === p) return true;
+      p.el.currentTime = 0;
+      once = { p, at: ctx.currentTime + wait };
+      quietUntil = 0;
+      syncTracks();
+      return true;
+    },
+    /** For a tap or key press that this window did not hear itself (one in a frame of the page's own). */
+    rouse() { retry?.(); rouse(); },
     /** The player is falling: the music fades out over `seconds`, and stays out until this is called with 0. */
     setFalling(seconds) {
       const next = Math.max(0, Number(seconds) || 0);

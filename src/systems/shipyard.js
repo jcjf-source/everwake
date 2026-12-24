@@ -1,7 +1,8 @@
+import { winsOn } from '../data/harbourLevels.js';
 import { bannerText, systemText } from '../bells/shipText.js';
 import { COAST_LINES } from '../data/keeperNotes.js';
 import { makeBook } from '../bells/armoury.js';
-import { hullOf, HULLS, PARTS, SYSTEMS, MAX_RANK, rankLimit, upgradeCost, etchCost, bellCost, gradeOf, REFIT_WINS, refitCost, capacity } from '../data/shipyard.js';
+import { hullOf, HULLS, PARTS, SYSTEMS, MAX_RANK, rankLimit, upgradeCost, etchCost, bellCost, gradeOf, REFIT_WINS, refitCost, capacity, onSale } from '../data/shipyard.js';
 import { chainsForHull, tierOf } from '../data/hulls.js';
 import { maxHull } from './naval.js';
 import { mooring } from '../world/seaChart.js';
@@ -38,7 +39,7 @@ export { chainsForHull };
 
 export function refitProgress(s) {
   const grade=gradeOf(s);
-  const wins=s.hullWins?.[s.hullId]??0;
+  const wins=winsOn(s);
   return {grade,wins,price:refitCost(s),goal:hullOf(s).slots>=8?null:REFIT_WINS[grade]};
 }
 
@@ -59,8 +60,8 @@ export function yardOrders(s) {
   const {grade,wins,price,goal}=refitProgress(s);
   if (goal!==null) {
     const ready=wins>=goal && s.chains>=grade;
-    const hint=ready?'Refit · '+price+' silver':s.chains<grade?'Break '+grade+' chains':wins+'/'+goal+' wins on this hull';
-    order('refit','Expand '+hullOf(s).name,hint,!ready||price>s.bank);
+    const hint=ready?price+' silver':s.chains<grade?'Break '+grade+' chains':wins+'/'+goal+' wins on this hull';
+    order('refit','Refit '+hullOf(s).name,hint,!ready||price>s.bank);
   }
   HULLS.forEach((h,i)=>{
     const owned = s.fleet.includes(i);
@@ -78,6 +79,7 @@ export function yardOrders(s) {
   }
   for (const p of Object.values(PARTS)) {
     const owned = s.parts.includes(p.id);
+    if (!owned && !onSale(s,p.id)) continue;
     const inUse = s.slots.includes(p.id);
     const full = s.slots.length>=hullOf(s).slots;
     const locked = s.chains<p.sea;
@@ -104,7 +106,7 @@ export function yardOrders(s) {
     const rank=bannerRank(s,i);
     order('banner.'+i,b.name,s.banner===i?'Flying':rank?'Hoist':'Complete a local oath',!rank||s.banner===i);
   });
-  return menu.concat(stationOrders(s));
+  return s.bells?menu:menu.concat(stationOrders(s));
 }
 
 // Called only for a checked order at a secure dock.

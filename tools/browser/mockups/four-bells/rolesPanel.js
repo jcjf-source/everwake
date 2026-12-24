@@ -8,7 +8,7 @@ import { crewFor } from '../../../../src/bells/crossing.js';
 import { pack } from '../../../../src/bells/loadouts.js';
 import { deal, kind } from '../../../../src/bells/deck.js';
 import { shipFit } from '../../../../src/bells/shipFit.js';
-import { draftKit, deckChoice } from './workshop.js';
+import { afloat, draftKit, deckChoice } from './workshop.js';
 import { face } from './hand.js';
 import { art } from './art.js';
 
@@ -77,15 +77,17 @@ export function rolesPanel(ship,draft,original,pinned,trials) {
     const {owned,price}=roleProgress(ship,r);
     const kit=draftKit(ship,preview);
     const post=POSTS[preview.post];
-    const priceText=owned?'Owned':price+' silver';
-    return `<button data-role="${r.id}" class="role-card post-${preview.post}" aria-pressed="${active}" ${ready?'':'disabled'}>
+    const sold=owned || !afloat(ship);
+    const priceText=owned?'Owned':sold?price+' silver':'Bought at a dock';
+    return `<button data-role="${r.id}" class="role-card post-${preview.post}" aria-pressed="${active}" ${ready && sold?'':'disabled'}>
       <span class="role-face">${face(r.card.id,kit)}</span>
       <span class="role-copy">
         <strong>${r.name}</strong>
         <span>${orderStyle(r)}</span>
+        <span class="role-rules">${r.card.name} · ${kit[r.card.id].text}</span>
         <b>${post.name} · −1 crew</b>
         <span>${orderWork(preview.post)}</span>
-        <em>${active?'Selected':ready?'Try':'Locked'} · ${priceText}</em>
+        <em>${active?'Selected':ready && sold?'Try':'Locked'} · ${priceText}</em>
       </span></button>`;
   }).join('');
   const need=[wins<VETERAN_WINS?`${wins}/${VETERAN_WINS} wins`:'',

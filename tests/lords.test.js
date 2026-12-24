@@ -6,9 +6,9 @@ import { createCombatReactions, startBattle, endBattle } from '../src/systems/ba
 import { hexDistance, hexNeighbors } from '../src/world/hex.js';
 import { COUNTRIES, COUNTRY_IDS, countryDef, countryOfLord } from '../src/data/countries.js';
 import { ENEMY_TYPES, LORD_IDS } from '../src/data/enemies.js';
-import { TROPHIES, CALM, LORD_INSIGHT, trophyEffects, trophyStats } from '../src/data/trophies.js';
+import { TROPHIES, CALM, LORD_INSIGHT, heldTrophies, trophyEffects, trophyStats } from '../src/data/trophies.js';
 import { NO_EFFECTS, effectsOf } from '../src/data/upgrades.js';
-import { calmOf, claimTrophy, enterCountry, lairOf } from '../src/systems/lords.js';
+import { calmOf, claimTrophy, enterCountry, lairOf, lordsProblem } from '../src/systems/lords.js';
 import { sightLair } from '../src/systems/pois.js';
 import { siteGuards } from '../src/systems/enemies.js';
 import { capOf } from '../src/systems/inventory.js';
@@ -20,7 +20,7 @@ import { playerStats } from '../src/systems/combat.js';
 import { stepContext, stepWake } from '../src/systems/wake.js';
 import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import { huntLog, describeHuntEvent } from '../src/ui/huntText.js';
-import { spoilsOf, wolfStonesOutcome } from '../src/ui/spoils.js';
+import { spoilsOf, trophyRows, wolfStonesOutcome } from '../src/ui/spoils.js';
 import { interactButton } from '../src/ui/poiText.js';
 import { momentOf } from '../src/ui/worldFx.js';
 import { countryNames } from '../src/ui/bearings.js';
@@ -285,4 +285,38 @@ test('the button that starts a lord’s fight calls it by its name; any other gu
   assert.match(held('greymane').label, /^Fight Greymane that holds The Wolf Stones/);
   assert.equal(held('wolf').text, 'Fight wolf');
   assert.match(held('wolf').label, /^Fight the wolf that holds/);
+});
+
+test('the King’s Ring makes room at once for a card left waiting with the pouch full: the save after the fight loads', async () => {
+  const { addCard, spareOffer } = await import('../src/systems/pouch.js');
+  const game = createGame(world);
+  const lair = lairOf(game, 'barrowdowns');
+  const [lord] = siteGuards(game, lair);
+  game.player.position = { ...beside(game, lair) };
+  game.memory.observe(game.player.position, 4);
+  while (addCard(game, 'smokeBomb').ok);
+  startBattle(game, [lord]);
+  // (Left by a beast that fell before the lord in the same fight, whose card the pouch had no room for.)
+  game.player.spare = [{ id: 'keenOil', charges: 1 }];
+  const b = game.battle;
+  const foes = b.enemies();
+  for (const e of foes) e.health = 0;
+  // (The pouch is full until the ring is won.)
+  game.battle = { ...b, outcome: () => 'won', enemies: () => foes };
+  endBattle(game);
+  assert.equal(effectsOf(game).pouch, 1);
+  assert.ok(game.player.pouch.some((c) => c.id === 'keenOil'));
+  assert.equal(spareOffer(game), null);
+  const back = reload(game);
+  assert.ok(back.ok, back.error);
+});
+
+test('a trophy from beyond the countries works in a plain game, with no words for it and no place among the lords', () => {
+  const progress = { trophies: ['greymane'], reach: { chains: 6, leviathan: true } };
+  assert.deepEqual(heldTrophies(progress), ['greymane', 'blackScale']);
+  assert.deepEqual(heldTrophies({ ...progress, reach: { chains: 6, leviathan: false } }), ['greymane']);
+  assert.deepEqual(heldTrophies(undefined), []);
+  assert.deepEqual(trophyStats(['blackScale']), { defense: 1 });
+  assert.deepEqual(trophyRows(heldTrophies(progress)).map((r) => r.id), ['greymane']);
+  assert.equal(lordsProblem(progress, { countries: [] }), null);
 });

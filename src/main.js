@@ -25,6 +25,11 @@ function startupFailed(err) {
 }
 /** Let the loading bar be drawn before a long piece of work that holds the page. */
 const breathe = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+/** Where this game keeps its things. A playtest's (`access`: world/zones.js) are never the player's own. */
+const storageOf = (access) => access?.preview ? (access.storage ? access.storage() : window.sessionStorage) : window.localStorage;
+/** Resolved once the game is up. */
+let begun;
+const hasBegun = new Promise((r) => { begun = r; });
 
 async function boot() {
   // Every other module the start-up comes to, asked for at once: one at a time, each waits a trip to the server of its
@@ -46,8 +51,10 @@ async function boot() {
   ]);
   loading.to(0.1, 'Waking the land…');
   // Preload 2D art (required) and SFX/ambience audio (optional) in parallel with startup.
-  import('./core/assetPreload.js').then(({ artUrls, audioUrls, preloadBatch }) => {
+  Promise.all([import('./core/assetPreload.js'), import('./world/zones.js')]).then(([{ artUrls, audioUrls, preloadBatch, artCame, noteArt }, { reachAccess }]) => {
     const allArt = artUrls();
+    let kept = null;
+    try { kept = storageOf(reachAccess()); } catch { /* site data is blocked: the art is waited for each time */ }
     let artLoadedTotal = 0;
     const runArt = (urls) => {
       const base = artLoadedTotal;
@@ -62,6 +69,7 @@ async function boot() {
         artLoadedTotal = base + res.loaded;
         if (res.failed === 0) {
           loading.art(1, 'Ready', { done: true });
+          noteArt(kept, allArt);
         } else {
           const note = navigator.onLine === false
             ? `Offline (${res.failed} missing)`
@@ -70,7 +78,11 @@ async function boot() {
         }
       });
     };
-    runArt(allArt);
+    // It has all come here before: straight in, and the host is asked whether any of it has changed once the game is up.
+    if (artCame(kept, allArt)) {
+      loading.art(1, 'Ready', { done: true });
+      hasBegun.then(() => preloadBatch(allArt, { concurrency: 3 }));
+    } else runArt(allArt);
 
     const allAudio = audioUrls();
     loading.audio(0, `0 / ${allAudio.length}`);
@@ -95,7 +107,7 @@ async function boot() {
     camera,
     { hexToScreen, screenToHex, visibleHexes },
     { drawGrid },
-    { createZoneWorld, reachAccess, playtestKept },
+    { createZoneWorld, harbourOpen, reachAccess, playtestKept },
     { normalizeSeed, randomSeed, seedToNumber },
     { TERRAIN },
     { hexEquals, hexNeighbors, hexDistance },
@@ -126,12 +138,12 @@ async function boot() {
     { buyUpgrade, upgradeView },
     { lastReport, returnYield, terrainSightOf },
     expeditionText,
-    { parseSave, gameSummary },
+    { parseSave, gameSummary, glance, isLater, serializeGame },
     saveSlot,
     saveText,
     savePanels,
     wakeText,
-    { planningCost, routeEstimate, homeEstimate, bandAt, bandIndexAt, bandIndexOf },
+    { planningCost, routeEstimate, homeEstimate, bandAt, bandIndexAt, bandIndexOf, wakeOf },
     { createWakeBar },
     battleFlow,
     battleText,
@@ -155,7 +167,7 @@ async function boot() {
     leads,
     fieldBearings,
     leadText,
-    { createGameOutput, createMusic, createSfx, recordings, battleTrackOf },
+    { createGameOutput, createMusic, createSfx, recordings, battleTrackOf, createSeaScore },
     { moodOf },
     { groundOf, terrainOn, toolsOf },
     research,
@@ -173,7 +185,7 @@ async function boot() {
     { countryDef },
     questText,
     gearNews,
-    { createAmbience, thunderDelayMs, reachWeather },
+    { createAmbience, thunderDelayMs, reachWeather, thundery },
     { quake, quakeFor, quakeOfFall, rumble, rumbleOf, stormFlash },
     fallArt,
     { weaponVerb, equippedIn, countOf },
@@ -314,13 +326,14 @@ async function boot() {
   if (preview) document.title = playtestKept() ? 'Everwake · Playtest' : 'Everwake · Local playtest';
   // Keep playtest progress and preferences in this tab, or in the playtest's own storage where it has
   // one. Never fall back to the player's normal slot, even if the browser blocks storage.
-  const gameStorage = () => preview ? (reachAccess().storage ? reachAccess().storage() : window.sessionStorage) : window.localStorage;
+  const gameStorage = () => storageOf(reachAccess());
   let qualityStorage = null;
   try { qualityStorage = gameStorage(); } catch { qualityStorage = null; }
   // What this player has been shown already (ui/firstTime.js): hints once, scenes folded once met.
-  // `?teach=1` starts as a newcomer (the browser checks), whatever this browser has seen.
+  // `?teach=1` starts as a newcomer (the browser checks), whatever this browser has seen. A playtest teaches like the
+  // game does, from its own storage.
   const { createSeen } = await import('./ui/firstTime.js');
-  const seen = createSeen(params.get('teach') === '1' ? null : qualityStorage, { all: !!preview || params.get('all') === '1' });
+  const seen = createSeen(params.get('teach') === '1' ? null : qualityStorage, { all: !!reachAccess()?.showAll || params.get('all') === '1' });
   // Live or plain numbers on cards (ui/cardNumbers.js): the switch is on the sanctuary's Wanderer station.
   const { createCardNumbers } = await import('./ui/cardNumbers.js');
   const cardNumbers = createCardNumbers(qualityStorage);
@@ -680,7 +693,10 @@ async function boot() {
   const urlSeed = seedFromUrl();
   const opened = saveSlot.openStorage(gameStorage);
   const storage = opened.ok ? opened.storage : null;
-  const slot = storage ? saveSlot.readSave(storage) : { status: 'unavailable', error: opened.error };
+  const saves = storage ? saveSlot.createSaveSlot(storage) : null;
+  const slot = saves ? saves.read() : { status: 'unavailable', error: opened.error };
+  /** What loading did to a voyage in the Reach (ui/saveText.js voyageNews): told once, as the game is continued. */
+  let voyageNews = slot.status === 'ok' ? saveText.voyageNews(slot) : null;
   /** @type {{ raw: string, error: string, outdated: boolean } | null} `outdated`: whole, but from too old a version. */
   let damaged = slot.status === 'damaged' ? { raw: slot.raw, error: slot.error, outdated: !!slot.outdated } : null;
   /** A save from an older version, carried over (systems/saveCarry.js): told once, as the game is continued. */
@@ -706,13 +722,20 @@ async function boot() {
 
   /** Deferred save flag: while auto-walking a route, save once the walk pauses or ends (and on page hide). */
   let savePending = false;
+  /** Asks which game to keep when another tab has saved over this one's (set once its dialog exists). */
+  let whichTab = null;
+  const battleSaveLine = document.getElementById('battle-save');
+  /** The page is on its way out for another tab's save: nothing more is written from here. */
+  let leaving = false;
   if (startPreview) autosave();
   /** Save the game now (after every turn, setting out, an upgrade, a new world or an import). */
   function autosave({ verify = true } = {}) {
     savePending = false;
     if (!storage) return;
     if (damaged) { saveStatus = { state: 'held' }; return; }
-    const r = saveSlot.writeSave(storage, game, { verify });
+    if (leaving) return;
+    const r = saves.write(game, { verify });
+    if (r.conflict) { saveStatus = { state: 'elsewhere' }; whichTab?.(); return; }
     saveStatus = r.ok ? { state: 'saved', turn: game.clock.turn } : { state: 'failed', error: r.error };
     // A save that would not load is a bug in the game, not in storage: show it.
     if (!r.ok && r.unloadable) report(new Error(r.error), 'Save refused');
@@ -724,8 +747,25 @@ async function boot() {
   window.addEventListener('pagehide', flushSave);
   document.addEventListener('visibilitychange', () => {
     voyageClock?.begin(document.hidden ? null : game.ship, performance.now());
-    if (document.hidden) flushSave();
+    if (document.hidden) flushSave(); else seeOtherTab();
   });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) seeOtherTab(); });
+  /**
+   * Back at this tab after another has played on. With every turn here saved and the other's game this one a little
+   * later, it is loaded without a word (as the browser does when it has dropped a page); else the player is asked.
+   */
+  function seeOtherTab() {
+    const newer = saves && !damaged && !leaving ? saves.newer() : null;
+    if (newer === null) return;
+    const { state } = saveStatus; // (none: nothing begun here yet)
+    if (state === 'none' || (state === 'saved' && !savePending && isLater(glance(serializeGame(game)), glance(newer)))) {
+      leaving = true;
+      window.location.reload();
+    } else {
+      saveStatus = { state: 'elsewhere' };
+      whichTab?.();
+    }
+  }
 
   /** Is something waiting for the player's answer in the event panel: a scene, a pick, or a card found with the pouch full? */
   const sceneWaits = () => !!(sceneEvent(game) || scenePick(game) || spareOffer(game));
@@ -771,7 +811,11 @@ async function boot() {
   // (Coordinates only with the Menu’s "Hex coordinates" setting on: otherwise a player reads where things lie from the sanctuary.)
   const songText = await import('./ui/wildsongText.js');
   const locationOptions = () => ({ coords: ui.showCoords, home: world.harbour ? 'Harbour' : 'Sanctuary' });
-  const coastSight = h => h && world.landmarkAt && memory.isKnown(h) ? world.landmarkAt(h) : null;
+  const coastSight = h => {
+    const sight = h && world.landmarkAt && memory.isKnown(h) ? world.landmarkAt(h) : null;
+    // (A captain can mend Lantern Isle: what stands there is then no ruin.)
+    return sight && game.ship ? reachAccess().shore.isleSight(game.ship, sight) : sight;
+  };
   const labelOf = (h) => coastSight(h)?.name ?? songText.wonderName(game, h) ?? text.placeLabel(h, terrainOf(h), world.sanctuary, locationOptions());
   const describeHex = (h) => describeSelection(h, terrainOf(h), world.sanctuary, locationOptions());
 
@@ -1035,7 +1079,10 @@ async function boot() {
     feelWakestorm(lastEvents);
     if (result.ok) tellTurn(action, lastEvents, was);
     if (result.ok) feelCollapse(lastEvents);
-    if (result.ok) for (const { key, hint } of hintText.hintsFor(lastEvents, game.battle)) hints.once(key, hint);
+    if (result.ok) for (const { key, hint } of hintText.hintsFor(lastEvents, game.battle)) {
+      // (Below the stair the land doesn't wake, and there is no sanctuary to go home to: that note would mislead.)
+      if (key !== 'wake' || !world.harbour) hints.once(key, hint);
+    }
     // The Stair-warden has fallen: its last track comes in on the blow.
     if (lastEvents.some((e) => e.type === 'enemyDefeated' && e.guardian)) music.playWayDown();
     if (result.ok && result.ended) pendingEnd = lastEvents.find((e) => e.type === result.ended.outcome);
@@ -1863,7 +1910,8 @@ async function boot() {
   setInterval(() => {
     // (Under ground nothing flashes, but the thunder is still heard, dulled: the ambience muffles it.)
     if (game.expedition.status !== 'active' || isWaiting(game) || document.getElementById('start-dialog')?.open) return;
-    if (game.scene?.id === 'stairDescent' || (weatherParam ?? skyNow()) !== 'storm') return;
+    const sky = world.harbour ? (thundery(game.ship, world) ? 'storm' : 'clear') : skyNow();
+    if (game.scene?.id === 'stairDescent' || (weatherParam ?? sky) !== 'storm') return;
     const strike = weatherArt.lightningAt(performance.now() / 1000);
     if (!strike || strike.period === thunderPeriod) return;
     thunderPeriod = strike.period;
@@ -1900,9 +1948,14 @@ async function boot() {
   const unlockMusic = (e) => {
     if (e.type === 'keydown' && (e.key === 'Escape' || e.repeat)) return;
     for (const type of ['click', 'pointerup', 'keydown']) window.removeEventListener(type, unlockMusic, true);
-    music.unlock();
-    ambience.unlock();
+    unlockSound();
   };
+  /** Also for a gesture inside a frame, which this window does not hear (the sea battle's: ui/crewOrders.js). */
+  function unlockSound() {
+    music.unlock();
+    music.rouse();
+    ambience.unlock();
+  }
   for (const type of ['click', 'pointerup', 'keydown']) window.addEventListener(type, unlockMusic, true);
   /** The track of a fight that may be about to start: with whoever hunts near by or stands within two hexes, or the one a scene would start with the Stair-warden. */
   function fightNear() {
@@ -1911,8 +1964,14 @@ async function boot() {
     const at = player.position;
     return battleTrackOf(game.enemies.list.filter((e) => e.health > 0 && !inKeep(e) && hexDistance(e.position, at) <= (e.mode === 'hunting' ? 4 : 2)));
   }
+  const seaScore = createSeaScore();
+  /** A turn at sea is being shown, though the rules are already past it: the music waits, or it would tell how it ends. */
+  let seaFilm = false;
+  const showSeaFilm = (on) => { if (seaFilm !== on) { seaFilm = on; if (!on) showMusicMood(); } };
   function showMusicMood() {
+    if (seaFilm) return;
     const x = game.expedition;
+    const sea = world.harbour ? seaScore(game.ship, world) : null;
     // A fall takes the music down with it, and the sanctuary's comes in as the dark lifts.
     music.setFalling(falling ? fallArt.fallLength(falling.timing) / 1000 : 0);
     const active = x.status === 'active';
@@ -1921,12 +1980,12 @@ async function boot() {
     music.setMood(moodOf({ status: x.status, band, battle: !!game.battle, ward }));
     music.setMap({
       band, country: active && !ward ? world.countryAt(player.position) : null,
-      descent: game.scene?.id === 'stairDescent' || !!world.harbour,
+      descent: game.scene?.id === 'stairDescent', theme: sea?.theme, hush: sea?.hush,
       wakestorm: active && !!x.wakestorm && !x.wakestorm.struck,
       hunting: active && !!x.hound && !x.hound.slain, sanctuary: x.status === 'ended',
     });
     // A battle's is over all of those; it is fetched as one nears, to be there on the first blow.
-    music.setBattle(game.battle ? battleTrackOf(game.battle.enemies()) : null);
+    music.setBattle(game.battle ? battleTrackOf(game.battle.enemies()) : sea?.battle);
     const near = game.battle ? null : fightNear();
     if (near) music.prepare(near);
     showAmbience();
@@ -2004,6 +2063,13 @@ async function boot() {
     else if (heartNews) readoutText = heartNews;
   }
 
+  /** What the Log lists. The first land's quests can't be done below the stair: there it says the next step instead. */
+  function questsNow() {
+    if (!world.harbour) return questText.questLog(game);
+    const step = reachStep();
+    return { quests: [], left: 0, note: `${step ? `Next: ${step.label}. ${step.note}. ` : ''}The first land’s quests wait at the top of the stair.` };
+  }
+
   function hasNewPreparation(log) {
     return log.quests.some((q) => q.optional && !q.done) && !seen.has(`shown:preparation:${game.seed}`);
   }
@@ -2048,6 +2114,7 @@ async function boot() {
     hud.showReadout(readoutText, { kept: readoutText === keptText });
     hud.showSaveWarning(saveText.hudSaveWarning(saveStatus));
     worldPanel.showSaveStatus(saveText.describeSaveStatus(saveStatus));
+    battleSaveLine.textContent = saveText.hudSaveWarning(saveStatus); // (a fight covers the map's own)
     hud.showStatus(game.interior ? [interiorText.describeInsideStatus(caveName(), interior.chambersOf(game), insideKind()), collapseText.collapseStatus(interior.collapseOf(game))].filter(Boolean).join(' · ') : text.describePlayer(player));
     const shipStatus=atSea()?sailing.status(game):null;
     const landing=!shipStatus && game.ship?.shore && game.ship.shore!=='harbour'
@@ -2060,7 +2127,7 @@ async function boot() {
     hud.showClock(shipStatus?.name ?? landing?.name ?? clockText.describeClock(game.expedition, game.clock.turn, region));
     // What the expedition has earned, what a find is worth while the land is this awake, and how much a fall would cost.
     hud.showInsight(shipStatus?{text:shipStatus.cargo}:landing?landing.party:game.expedition.status === 'active' && !isWaiting(game)
-      ? expeditionText.insightLine(insightNow(game), tuning.INSIGHT_RULES.boostByBand[bandIndexOf(game)] ?? 0, bandAt(game.expedition.wake).name)
+      ? expeditionText.insightLine(insightNow(game), tuning.INSIGHT_RULES.boostByBand[bandIndexOf(game)] ?? 0, bandAt(wakeOf(game)).name)
       : null);
     hud.showTurn(game.expedition.status === 'active' ? game.clock.turn : null,shipStatus?.rig ?? landing?.crew);
     // The turn in the middle of the screen whenever it moves on over the map: it counts a walk from its
@@ -2092,8 +2159,8 @@ async function boot() {
       packBtn.toggleAttribute('data-badge', hasUnslottedRelic || hasEmptySlotGear || newGear.size > 0 || newTrophies.size > 0);
     }
     // A quiet mark on the Log while there are quests in it that have not been looked at.
-    const questList = questText.questLog(game);
-    const questsLeft = questList.left > 0;
+    const questList = questsNow();
+    const questsLeft = !world.harbour && questList.left > 0;
     const newPreparation = hasNewPreparation(questList);
     document.getElementById('log-button')?.toggleAttribute('data-badge', (!seen.has('shown:log') && questsLeft) || newPreparation);
     // Call attention to the Log again when the second seal unlocks optional quests.
@@ -2221,7 +2288,7 @@ async function boot() {
 
   /** The Wake bar (W06): the Wake with its band, and the Home estimate; a band crossed flashes it. */
   function showWakeBar() {
-    const wake = game.expedition.status === 'active' ? game.expedition.wake : 0;
+    const wake = wakeOf(game); // (the land's Wake waits at the stair while you are in the Reach)
     const away = game.ship && (game.ship.shore!=='harbour' || game.ship.battle);
     const wayOut = world.harbour ? { text: away ? 'Ship & chart' : 'Back to the pass', here: false } : wayOutNow();
     const home = wayOut ? null : homeEstimateCached();
@@ -2671,7 +2738,7 @@ async function boot() {
           index-=dock.length;
           const sites=shoreActions();
           if (index<sites.length) {
-            if (sites[index].page || sites[index].id==='site.0') { showFleet(sites[index].page); return; }
+            if (sites[index].page) { showFleet(sites[index].page); return; }
             if (act({type:'fleet',id:sites[index].id}).ok) readoutText=game.ship.note;
             refresh();
             return;
@@ -2691,15 +2758,25 @@ async function boot() {
   );
 
   const helm=reachAccess()?.shore?.createHelm?.({
-    current:()=>game,ui,act,travel,showFleet,refresh,centre:centreNewMap,showAmbience,
+    current:()=>game,ui,act,travel,showFleet,refresh,centre:centreNewMap,showAmbience,step:reachStep,follow:followReach,
     vessel:()=>boatMotion.vessel(game.ship,glideAt(performance.now()),sailing.maxHull(game.ship)),
     coverMap:on=>{passageCoversMap=on;if(!on) surface.requestRepaint();},
     quality:()=>quality.profile,motion,
-    say:message=>{readoutText=message;},sound:id=>sfx?.play(id),
+    say:message=>{readoutText=message;},sound:(id,strength)=>sfx?.play(id,0,0,strength),
     resume:()=>{followHeld=false;guidedWalk=false;},
   });
   function atSea() { return !!game.ship && (!game.ship.shore || !!game.ship.battle); }
-  function shoreActions() { return game.ship && !atSea() ? reachAccess().shore?.actions(game) ?? [] : []; }
+  /** The Reach's next step on land (ui/reachTask.js), whether or not its card was put away. */
+  function reachStep() { return world.harbour ? reachAccess()?.shore?.reachStep?.(game, task.isAway(game)) ?? null : null; }
+  /** Do what the step says: walk there, or open the page for it. */
+  function followReach() {
+    const step = reachStep();
+    if (!step || travel.active) return;
+    if (step.quest === 'cast') helm.choose('cast');
+    else if (step.site === undefined && step.quest !== 'back' && hexDistance(step.at, player.position) <= 2) showFleet(step.quest === 'tune' ? 'tune' : undefined);
+    else handleTap(step.quest === 'back' && game.ship.shore === 'harbour' ? world.harbour : step.at);
+  }
+  function shoreActions() { return game.ship && !atSea() ? reachAccess().shore?.actions(game, reachStep()) ?? [] : []; }
   let guidedWalk=false;
   function walkToShore(path) {
     guidedWalk=true;
@@ -2724,11 +2801,13 @@ async function boot() {
     const planned=ui.preview?.destination;
     try {
       await reachAccess().voyage(world,qualityStorage,sfx,ambience,{
-        game,run,sfx,exportSave,page,planned,quality:quality.profile,motion,
+        game,run,sfx,exportSave,page,planned,saveStatus:()=>saveStatus,saveAlert:()=>saveText.hudSaveWarning(saveStatus),quality:quality.profile,motion,
+        unlock:unlockSound,unlocked:()=>music.unlocked,film:showSeaFilm,score:music.playOnce,showAll:seen.showAll,
         walk(path) { ashore=path; },
         plot(to,breakAway=false) { plotted=to;escape=breakAway; },
         sail(to) { course=to; },
         closed() {
+          showSeaFilm(false);
           centreNewMap();
           readoutText=game.ship.note;
           helm.sync();
@@ -2740,6 +2819,8 @@ async function boot() {
           if (ashore) walkToShore(ashore);
           else if (course) helm.choose('go');
           else if (escape) helm.choose('detour');
+          // The button that opened the page was drawn again meanwhile.
+          if (document.activeElement===document.body) document.querySelector('#context-actions button')?.focus({preventScroll:true});
         },
       });
     } catch (error) {
@@ -3011,7 +3092,7 @@ async function boot() {
       return result.ok;
     },
     leave: (option) => !sceneChoose(option).refused,
-    enterHarbour: reachAccess() ? () => crossZone('enterHarbour') : null,
+    enterHarbour: harbourOpen() ? () => crossZone('enterHarbour') : null,
     refresh,
   });
   const eventDialog = document.getElementById('event-dialog');
@@ -3189,11 +3270,14 @@ async function boot() {
       saveMessage: document.getElementById('save-message'),
       exportSave: document.getElementById('save-export'),
       importSave: document.getElementById('save-import'),
+      backup: document.getElementById('save-backup'),
     },
     {
       onNewWorld: () => newWorldPanel.open(),
       onExport: () => exportSave(),
       onImport: (show) => pickImport(show),
+      onBackup: () => downloadBackup(),
+      onOpen: () => showBackups(),
     },
   );
   document.getElementById('world-dialog').addEventListener('close', () => refresh());
@@ -3219,6 +3303,21 @@ async function boot() {
     download(name, saveSlot.exportText(game));
     return `Save exported as ${name}.`;
   }
+
+  /** Download the saves put aside in this browser, one with each press (a phone refuses several at once). */
+  let nextBackup = 0;
+  function downloadBackup() {
+    const list = storage ? saveSlot.backups(storage) : [];
+    if (!list.length) return 'There is no backup in this browser.';
+    const at = nextBackup++ % list.length;
+    const name = saveText.backupFileName(list[at].key);
+    download(name, list[at].raw);
+    return saveText.backupDownloaded(name, at + 1, list.length);
+  }
+  const showBackups = () => {
+    const n = storage ? saveSlot.backups(storage).length : 0;
+    worldPanel.showBackups(n ? saveText.backupLabel(n) : '');
+  };
 
   /** What the current save holds, for the confirmations (null while the save is damaged). */
   const currentSummary = () => (damaged ? null : gameSummary(game));
@@ -3362,14 +3461,15 @@ async function boot() {
         show(saveText.describeImportError(`the file could not be read (${err?.message ?? err})`));
         return;
       }
-      const r = parseSave(content);
+      const r = parseSave(content, { mend: true });
       if (!r.ok) { show(saveText.describeImportError(r.error)); return; }
       const incoming = gameSummary(r.game);
       const ok = await confirmPanel.ask(
-        saveText.confirmImport({ current: currentSummary(), damaged: !!damaged, outdated: !!damaged?.outdated, incoming }),
+        saveText.confirmImport({ current: currentSummary(), damaged: !!damaged, outdated: !!damaged?.outdated, incoming, notes: saveText.importNews(r) }),
         { offerExport: !damaged },
       );
       if (!ok || !(await clearDamaged())) { refresh(); return; }
+      if (r.aside && storage) saveSlot.keepVoyage(storage, r.game, content);
       adopt(r.game, r.carried ? `${saveText.describeImported(incoming)} ${saveText.describeCarried(r.carried)}` : saveText.describeImported(incoming));
       worldPanel.close();
     };
@@ -3388,6 +3488,38 @@ async function boot() {
     },
     { onExport: () => exportSave() },
   );
+
+  /** Tell what loading did to a voyage in the Reach, once; `then` when it has been read, or at once with nothing to tell. */
+  function tellVoyageNews(then = () => {}) {
+    if (!voyageNews) { then(); return; }
+    const { title, lines, download: keep } = voyageNews;
+    voyageNews = null;
+    confirmPanel.ask({ title, lines, confirm: 'Continue' }, { calm: true, offerExport: !!keep, exportText: 'Download a copy', exportAs: () => {
+      download('everwake-voyage-save.json', slot.raw);
+      return 'Downloaded everwake-voyage-save.json.';
+    } }).then(then);
+  }
+
+  let asking = false;
+  whichTab = async () => {
+    if (asking) return;
+    asking = true;
+    travel.stop({ silent: true });
+    try {
+      for (let done = false; !done;) {
+        const here = glance(serializeGame(game));
+        const there = glance(saves.newer());
+        // (Going back is never the answer under Enter.)
+        const other = await confirmPanel.ask(saveText.whichTab({ here, there }), { calm: isLater(here, there), must: true });
+        const kept = other ? saves.giveWay(game) : saves.replace();
+        done = kept.ok || await confirmPanel.ask(saveText.confirmNoCopy(kept.error));
+        if (done && other) { leaving = true; window.location.reload(); return; }
+        if (done && !kept.ok) saves.claim();
+      }
+    } finally { asking = false; }
+    autosave();
+    refresh();
+  };
 
   // The main menu. With no save (`freshWorld`: the world behind it is a throwaway) its way in is New world.
   let freshWorld = false;
@@ -3410,6 +3542,7 @@ async function boot() {
         if (carried) readoutText = `${readoutText} ${saveText.describeCarried(carried)}`;
         carried = null;
         refresh(); // between expeditions this opens the sanctuary screen
+        tellVoyageNews();
       },
       onNewWorld: () => newWorldPanel.open(freshWorld ? game.seed : urlSeed !== game.seed ? urlSeed : null),
       onImport: (show) => pickImport(show),
@@ -3450,24 +3583,45 @@ async function boot() {
 
   // The atlas uses the live memory for both scales. No explored map or
   // landmark coordinates are duplicated in saves.
-  const [bearings, atlas] = await Promise.all([
-    import('./ui/bearings.js'), import('./ui/atlas.js'),
+  const [bearings, atlas, firstTask] = await Promise.all([
+    import('./ui/bearings.js'), import('./ui/atlas.js'), import('./ui/firstTask.js'),
   ]);
   const trail = atlas.createTrail(qualityStorage);
+  // With nothing tracked, a new wanderer's first quests are pointed to in turn (ui/firstTask.js).
+  const task = firstTask.createFirstTask(qualityStorage);
   const trailBox = document.getElementById('trail');
   const needle = trailBox.querySelector('.trail__needle');
   function showTrail() {
-    destination = game.interior || falling ? null : atSea() ? helm.compass() : trail.resolve(game);
+    destination = game.interior || falling ? null : atSea() ? helm.compass() : trail.resolve(game) ?? task.resolve(game, reachAccess()?.shore?.reachTask);
     trailBox.hidden = !destination;
     if (!destination) return;
     trailBox.dataset.kind = destination.kind;
     trailBox.querySelector('strong').textContent = destination.label;
+    const toDo = destination.kind === 'task';
+    trailBox.querySelector('.trail__target').title = !toDo ? 'Open the atlas' : world.harbour ? 'Your next task' : 'Your next task: open your quests';
+    trailBox.querySelector('.trail__clear').setAttribute('aria-label', toDo ? 'Put this task away' : 'Stop tracking');
+    trailBox.querySelector('.trail__clear').title = toDo ? 'Put this task away' : 'Stop tracking';
+    if (toDo) {
+      trailBox.querySelector('small').textContent = destination.detail;
+      // (Not under the title or the fade to black: a world being made clears the notes that wait.)
+      if (world.harbour) tellReach();
+      else if (!document.querySelector('dialog[open]')) hints.once(`task:${destination.quest}`, firstTask.TASK_HINTS[destination.quest]);
+      return;
+    }
     if (atSea()) {
+      tellReach();
       trailBox.querySelector('small').textContent=destination.detail;
       return;
     }
     const way = bearings.wayTo(player.position, destination.at);
     trailBox.querySelector('small').textContent = destination.kind === 'wonder' ? way.replace(' to the ', ' ') : way;
+  }
+  /** The note for this kind of step in the Reach, the first time (ui/reachTask.js). */
+  function tellReach() {
+    const { hint } = destination;
+    if (!hint || document.querySelector('dialog[open]')) return;
+    // (Put away unread once its step is done: at sea, "Improve one ship card" is behind.)
+    hints.once(`reach:${hint}`, { ...reachAccess().shore.reachHint(game, destination), still: () => destination?.hint === hint });
   }
   function track(place) {
     trail.set(game, place);
@@ -3587,8 +3741,12 @@ async function boot() {
     report,
   );
 
-  trailBox.querySelector('.trail__target').addEventListener('click', () => atSea()?helm.choose('bearing'):mapPanel.open());
-  trailBox.querySelector('.trail__clear').addEventListener('click', () => atSea()?helm.choose('dismiss'):track(null));
+  trailBox.querySelector('.trail__target').addEventListener('click', () => atSea() ? helm.choose('bearing') : destination?.kind !== 'task' ? mapPanel.open() : world.harbour ? followReach() : logPanel.open('quests'));
+  trailBox.querySelector('.trail__clear').addEventListener('click', () => {
+    if (atSea()) { helm.choose('dismiss'); return; }
+    if (destination?.kind === 'task') task.putAway(game, destination.quest);
+    track(null);
+  });
 
   // Sanctuary screen: the report of the expedition that just ended, insight
   // and upgrades, crafting from blueprints (G13), and Set out (the only way back to the map).
@@ -3951,7 +4109,7 @@ async function boot() {
       },
     },
     {
-      quests: () => questText.questLog(game),
+      quests: questsNow,
       onTrackKeeper: (at) => track(atlas.atlasPlaces(game).find((p) => p.kind === 'keep' && hexEquals(p.at, at))),
       hunts: () => huntText.huntLog(game),
       entries: () => game.journal.entries,
@@ -4017,7 +4175,7 @@ async function boot() {
       // Gear that has come since the Pack was last looked at: tagged "New" until it is closed.
       isNew: (id) => newGear.has(id),
       // The lords' trophies held (ui/spoils.js), one just won tagged "New" as gear is.
-      trophies: () => spoils.trophyRows(game.progress.trophies, (id) => newTrophies.has(id)),
+      trophies: () => spoils.trophyRows(lords.heldTrophies(game.progress), (id) => newTrophies.has(id)),
       onClose() { if (newGear.size || newTrophies.size) { newGear.clear(); newTrophies.clear(); refresh(); } },
       wanderer: () => wanderer.wandererOf(game),
       // As with the map, travel would carry on behind the modal: stop it.
@@ -4157,9 +4315,13 @@ async function boot() {
       startPanel.close();
       // While the title covered the map, refresh deferred any pending
       // battle and spoils dialogs. A preview skips the usual Continue.
-      if (game.battle || sceneWaits()) refresh();
-      else if (game.ship?.battle?.bells || game.ship?.below) showFleet();
+      tellVoyageNews(() => {
+        if (game.battle || sceneWaits()) refresh();
+        else if (game.ship?.battle?.bells || game.ship?.below) showFleet();
+        else showTrail(); // (its note waited for the title to go)
+      });
     } : undefined);
+    begun();
     // Keep the optional model off the critical path. Let the wake screen and
     // map present first, then prepare for a return without moving the controls.
     if (gl && !navigator.connection?.saveData) {

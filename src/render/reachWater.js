@@ -80,6 +80,14 @@ export const BREAKERS = [
   new THREE.Vector4(...LIGHTHOUSE, 52, 36),
 ];
 
+/** The nearest islands on a passage take the same surf: where, how far out their rocks stand each way,
+ * and then the island's own heading and how far it has risen out of the haze (passageLand.js). */
+export const SURF_ISLES = 2;
+export const surfIsles = () => ({
+  isles: { value: Array.from({ length: SURF_ISLES }, () => new THREE.Vector4(0, 0, 1, 1)) },
+  isleTurn: { value: Array.from({ length: SURF_ISLES }, () => new THREE.Vector3(1, 0, 0)) },
+});
+
 // Evaluate the incoming wave at the rock now, or at the instant a droplet
 // was thrown up. This makes the crest and the spray part of the same impact.
 export const breakerPhase = `
@@ -105,6 +113,9 @@ varying vec2 flow;
 varying vec3 swell;
 varying vec3 eye;
 varying vec2 coast;
+#ifdef ON_PASSAGE
+  varying float collar;
+#endif
 
 mat2 rotate2(float a) {
   float c = cos(a), s = sin(a);
@@ -114,6 +125,10 @@ mat2 rotate2(float a) {
 
 const vertexShader = common + breakerPhase + `
 uniform vec4 breakers[${BREAKERS.length}];
+#ifdef ON_PASSAGE
+  uniform vec4 isles[${SURF_ISLES}];
+  uniform vec3 isleTurn[${SURF_ISLES}];
+#endif
 
 // Gerstner waves. Longer waves travel faster. Horizontal compression
 // sharpens the crests and tells the fragment shader where to break them.
@@ -189,6 +204,22 @@ void main() {
       scale = breakers[i].w;
     }
   }
+  #ifdef ON_PASSAGE
+    collar = 0.;
+    for (int i=0; i<${SURF_ISLES}; ++i) {
+      if (isleTurn[i].z <= 0.) continue;
+      vec2 way = p-isles[i].xy;
+      vec2 local = vec2(isleTurn[i].x*way.x-isleTurn[i].y*way.y, isleTurn[i].y*way.x+isleTurn[i].x*way.y)/isles[i].zw;
+      // An island is wide for its surf: the same band of broken water, in fewer of its lengths.
+      float dist = 1.+(length(local)-1.)*2.1 + 2.*(1.-isleTurn[i].z);
+      if (dist < coast.x) {
+        coast = vec2(dist, breakerPhase(local,float(i)+3.4,clock));
+        scale = isles[i].w*.55;
+        // White water at the foot of the rocks, wider as each sea comes in.
+        collar = isleTurn[i].z*(1.-smoothstep(1.02,1.62+.34*cos(coast.y),dist));
+      }
+    }
+  #endif
   float shelf = 1.-smoothstep(1.04,2.62,coast.x);
   float rebound = shelf * (.2+.8*cos((coast.x-1.)*9.-coast.y));
   float nearReef = scale<60. ? shelf : 0.;
@@ -380,6 +411,7 @@ void main() {
   cover = max(cover,min(1.,shore));
   #ifdef ON_PASSAGE
     colour = underHull(rippleAt,colour,froth);
+    cover = max(cover,collar*(.50+.42*lace.b+.35*churn));
     cover = max(cover,min(1.,1.35*trailingFoam(rippleAt,churn*.6,.35+.4*lace.b)));
   #endif
   // Lace close by, which melts into an even tone where its threads are finer than the pixels.
@@ -440,7 +472,7 @@ export function createReachWater(sky, quality, { released=false, redSea=false, w
     defines: { WATER_QUALITY: tier, ...(wash ? {ON_PASSAGE:1} : {}) },
     uniforms: {
       grain, clock, daylight, flash, sun, stormLight, power,
-      ...(wash ? {track:{value:wash.points},waveOrigin:{value:new THREE.Vector2()},...localUniforms()} : {}),
+      ...(wash ? {track:{value:wash.points},waveOrigin:{value:new THREE.Vector2()},...localUniforms(),...surfIsles()} : {}),
       strikes: { value: STRIKES.map(({ x, y, z }) => new THREE.Vector3(x, y, z).normalize()) },
       waves: { value: waves }, foamLace: { value: foamLace },
       reflection: { value: target?.texture },

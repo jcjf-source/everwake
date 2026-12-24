@@ -36,6 +36,8 @@
 :root:has(.start-dialog[open]) .world-canvas { visibility: hidden; }
 /* Nor is the HUD over it, whose own moving parts would be kept drawn under the menu. */
 :root:has(.start-dialog[open]) .app > :not(.error-panel, noscript) { visibility: hidden; }
+/* (Its own backdrop is a screenful of graphics memory more.) */
+:root:has(.start-dialog[open]) .app { visibility: hidden; }
 
 /* ------------------------------------------------------------- the painting behind */
 .title-art { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -45,6 +47,14 @@
 /* The painting with its lights lies over the painting alone, and is empty until the game has it. */
 .title-art__scene--living:empty { opacity: 0; }
 #start-scene .ss-root * { pointer-events: none; }
+/* What is still or can't be seen here is kept out of the graphics card's memory: anything lying over a part that
+   moves is given a layer of its own, as big as itself, and these came to over half of the menu's. Nothing here is
+   pressed; the moonbeam's slow breath is lost in the dark at the top; and upright, both boughs are past the edges. */
+#start-scene :is(.ss-hit, .ss-shade:not(.is-down)) { display: none; }
+#start-scene .ss-moonbeam { animation: none; }
+@media (max-aspect-ratio: 1/1) { #start-scene .ss-boughs { display: none; } }
+/* The painting alone goes once the same painting with its lights has come up over it. */
+.title-art__scene:has(+ .title-art__scene--living:not(:empty)) { visibility: hidden; }
 .title-art__scene--living .ss-boughs { opacity: .79; }
 .start-dialog:is([data-loading], [data-waking]) .ss-flames,
 .start-dialog:is([data-loading], [data-waking]) .ss-embers,
@@ -399,6 +409,7 @@
   .start-dialog:not([data-painted]) .title-art { opacity: 0; }
   .title-art { transition: opacity 2.6s ease-out; }
   .title-art__scene--living { transition: opacity 2.4s ease-in-out; }
+  .title-art__scene:has(+ .title-art__scene--living:not(:empty)) { transition: visibility 0s linear 2.6s; }
   .start-dialog[open][data-loading] .title-loading { animation: title-fade 0.9s ease-out 0.5s both; }
   .title-loading { transition: opacity 0.5s ease-in, visibility 0s linear 0.5s; }
   .title-loading__fill { transition: width 0.35s var(--ease-out); }

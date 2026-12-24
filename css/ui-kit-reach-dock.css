@@ -1,0 +1,100 @@
+/* The dock and the log in the naval kit: the tabs and the pages under them, the list of leads, and what a
+   captain reads first at a berth. Loaded last by css/reach.css. */
+
+/* ================================================================ 1. Room to read */
+/* Upright, the picture is a strip on the pages that are only words. (Named one by one: a dive, a fight and
+   the vault are played in the picture.) */
+@media (max-width: 820px) and (orientation: portrait) {
+  #voyage.fleet[open]:is([data-page="harbour"], [data-page="pilot"], [data-page="locker"], [data-page="systems"], [data-page="stations"], [data-page="crew"], [data-page="launch"], [data-page="hone"], [data-page="cut"], [data-page="banners"],
+    [data-page="prows"], [data-page="bounties"], [data-page="escorts"], [data-page="pilots"], [data-page="leads"], [data-page="log"], [data-page="record"], [data-page="ports"],
+    [data-page="progress"], [data-page="dives"], [data-page="legends"], [data-page="stories"], [data-page="salvage"], [data-page="prizes"]) { grid-template-rows: auto minmax(64px, 11dvh) minmax(175px, 1fr) auto; }
+  #voyage.fleet:is([data-page="harbour"], [data-page="pilot"], [data-page="locker"], [data-page="systems"], [data-page="stations"], [data-page="crew"], [data-page="launch"], [data-page="hone"], [data-page="cut"], [data-page="banners"],
+    [data-page="prows"], [data-page="bounties"], [data-page="escorts"], [data-page="pilots"], [data-page="leads"], [data-page="log"], [data-page="record"], [data-page="ports"],
+    [data-page="progress"], [data-page="dives"], [data-page="legends"], [data-page="stories"], [data-page="salvage"], [data-page="prizes"]) .sea-sky { display: none; }
+  #voyage.fleet[open][data-phase="dock"][data-page="deck"] { grid-template-rows: auto minmax(104px, 20dvh) minmax(180px, 1fr) auto; }
+  #voyage.fleet [role="status"] { min-height: 0; }
+}
+/* Nothing at the dock is said smaller than twelve pixels. */
+#voyage.fleet :is(small, .fleet-pages span, .fleet-pages b) { font-size: max(12px, 0.88em); }
+#voyage.fleet :is(.fleet-slots button, .part-type, .hull-cards, .fleet-menu nav button, .sea-context span, .locker-filter button) { font-size: max(12px, 0.92em); }
+
+#voyage.fleet[open] footer [role="status"]:empty { min-height: 0; margin: 0; }
+
+/* ================================================================ 2. Tabs, and the pages on one */
+#voyage .fleet-menu > nav { flex-wrap: nowrap; }
+#voyage .fleet-menu > nav button { min-width: 0; min-height: 44px; padding-inline: 4px; }
+#voyage .page-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 0; margin: 0 0 10px; border: 0; background: none; }
+#voyage.fleet .fleet-menu .page-tabs button { min-width: 0; min-height: 44px; padding: 2px; border: 6px solid transparent; border-image: var(--kr-stone) / 6px round; background: var(--stone-bg-seastone-deep); }
+#voyage.fleet .fleet-menu .page-tabs button[aria-current] { border-image: var(--kr-glass) / 6px round; background: var(--stone-bg-tideglass); box-shadow: inset 0 -3px 0 var(--reach-beacon-500); color: #fff8ea; }
+#voyage .page-pair { margin-bottom: 8px; }
+#voyage .page-pair button { min-height: 44px; }
+#voyage .page-pair button[aria-current] { opacity: 1; border: 6px solid transparent; border-image: var(--kr-glass) / 6px round; background: var(--stone-bg-tideglass); color: #fff8ea; }
+#voyage .locker-filter { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#voyage .locker-filter button { min-height: 44px; }
+
+/* ================================================================ 3. The dock */
+#voyage :is(.afford-line, .prize-row) {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px;
+  width: 100%; margin: 8px 0 0; padding: 6px 10px; text-align: left;
+  border: 6px solid transparent;
+  border-image: var(--kr-glass) / 6px round;
+  background: var(--stone-bg-tideglass);
+}
+#voyage .prize-row strong { color: #ffd9ae; }
+.last-watch p { margin: 4px 0; }
+.last-watch .watch-more summary { min-height: 44px; display: flex; align-items: center; }
+.last-watch .watch-more summary::before { content: '›'; margin-right: 8px; transition: rotate 0.15s; }
+.last-watch .watch-more[open] summary::before { rotate: 90deg; }
+/* The lit order has the row to itself. */
+#voyage .fleet-pages .fleet-grid > .coast-course { grid-column: 1 / -1; }
+#voyage .fleet-pages .fleet-grid > :nth-last-child(1 of :not(.coast-course)):nth-child(odd of :not(.coast-course)) { grid-column: 1 / -1; }
+
+/* What can't be taken back is iron from the deep, never the lit plaque. */
+#voyage [data-confirm], #voyage :is([data-order="tow"], [data-order="abandon"], [data-order="withdraw"]) {
+  border: 8px solid transparent;
+  border-image: var(--kr-abyss) / 8px round;
+  background: var(--stone-bg-abyssal);
+  box-shadow: none;
+  color: #ffd0b0;
+  font-weight: 700;
+}
+#voyage :is([data-confirm], [data-order="tow"], [data-order="abandon"], [data-order="withdraw"]):is(:hover, :focus-visible):enabled { background: var(--stone-bg-abyssal); border-color: transparent; color: #ffe4d0; }
+
+/* ================================================================ 4. Leads */
+.lead-kinds { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+#voyage .lead-kinds button { flex: 1 1 auto; min-width: 58px; min-height: 44px; padding: 2px 6px; font-size: max(12px, 0.92em); border: 6px solid transparent; border-image: var(--kr-stone) / 6px round; background: var(--stone-bg-seastone-deep); }
+#voyage .lead-kinds button[aria-pressed="true"] { border-image: var(--kr-glass) / 6px round; background: var(--stone-bg-tideglass); box-shadow: inset 0 -3px 0 var(--reach-beacon-500); color: #fff8ea; }
+#voyage .lead-next { width: 100%; min-height: 52px; }
+.lead-next :is(strong, small) { display: block; }
+.sea-lead { display: flex; gap: 4px; margin-bottom: 6px; }
+#voyage .sea-lead > button { border: 6px solid transparent; border-image: var(--kr-stone) / 6px round; background: var(--stone-bg-seastone-deep); }
+#voyage .sea-lead > button:first-child {
+  flex: 1; min-width: 0; min-height: 52px; padding: 2px 6px; text-align: left;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; align-items: baseline;
+}
+.sea-lead strong { grid-area: 1 / 1; color: #f6ead2; }
+.sea-lead small:first-child { grid-area: 1 / 2; color: var(--reach-tide-300); }
+.sea-lead span { grid-area: 2 / 1; }
+.sea-lead small:last-child { grid-area: 2 / 2; }
+#voyage .sea-lead .lead-more { flex: none; width: 46px; padding: 0; font: 24px/1 var(--font-display); color: var(--reach-tide-100); }
+.lead-fold > .sea-lead:first-of-type { margin-top: 6px; }
+
+/* ================================================================ 5. Room on small screens */
+/* A row never ends with half of it empty. */
+#voyage[data-page="deck"] .fleet-pages > .fleet-grid { display: flex; flex-wrap: wrap; }
+#voyage[data-page="deck"] .fleet-pages > .fleet-grid > button { flex: 1 1 40%; min-width: 0; }
+#voyage[data-page="deck"] .fleet-pages > .fleet-grid > .coast-course { flex-basis: 100%; }
+/* A long report keeps to three lines and scrolls, so the page above it has the room. */
+@media (max-width: 480px) { #voyage.fleet[data-phase="dock"] [role="status"] { max-height: 4.1em; overflow-y: auto; } }
+@media (max-height: 500px) {
+  /* Sideways the ship stands beside the page, so the first choice goes without its pictures
+     and the way out is in sight under it. */
+  #voyage .yard-pick .yard-list canvas { display: none; }
+  #voyage .yard-pick .yard-list button { min-height: 0; padding-block: 2px; }
+  /* A first-time note says what the line under the keys says. That line gives up its room, or the note
+     would lie over the task card. (Still read aloud.) */
+  #app[data-reach] .hud-bottom:has(.hint:not([hidden])) #selection-readout { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; min-height: 0; margin: 0; overflow: hidden; }
+}
+/* The last of the small print, and the folds, which are pressed like any other button. */
+#voyage.fleet[open]:not([data-page="fight"], [data-page="dive"], [data-page="below"]) :is(.sea-context span, .hull-deck, .hull-deck b, .drydock small, .drydock dt, .yard-tiers small, .yard-list small) { font-size: max(12px, 0.92em); }
+#voyage .fleet-pages summary { min-height: 44px; padding-block: 10px; }

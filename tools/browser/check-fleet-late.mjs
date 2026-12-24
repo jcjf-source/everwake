@@ -61,7 +61,8 @@ try {
   await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')");
   await importCampaign('final-dock');
   await shot('ark');
-  await click('nav [data-tab=pilots]');
+  await click('nav [data-tab=crew]');
+  await click('nav [data-tab=banners]');
   await click('[data-tab=prows]');
   await shot('prows');
   await click('[data-order="prow.0"]');
@@ -73,6 +74,7 @@ try {
   await shot('slots');
   await click('[data-clear-slot]');
   await s.setViewport(VIEWPORTS[0]);
+  await click('nav [data-tab=log]');
   await click('[data-tab=dives]');
   await shot('pearls');
   await click('#voyage header [data-close]');
@@ -97,6 +99,7 @@ try {
   assert.ok((await state()).playtime.diving>0);
   await s.setViewport(VIEWPORTS[0]);
   await resume('legend-1');
+  await click('nav [data-tab=leads]');
   await click('[data-tab=legends]');
   await shot('story');
   await click('[data-lead="legend-0"]');
@@ -143,12 +146,13 @@ try {
   await click('[data-tab=log]');
   const time=(await state()).playtime;
   assert.ok(time.partial && time.splits[7]>0);
+  await click('nav [data-tab=record]');
   await click('.voyage-time summary');
   assert.match(await s.ev("document.querySelector('.voyage-time').innerText"),/Leviathan/);
   await shot('time');
+  await click('nav [data-tab=deck]');
   await click('[data-order=tow]');
   await click('[data-confirm]');
-  await click('nav [data-tab=log]');
   await click('[data-order=season]');
   await click('[data-confirm]');
   const next=await state();

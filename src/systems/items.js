@@ -15,8 +15,8 @@ import { CONSUMABLE_IDS, ITEMS, SLOTS, itemDef, slotOf, sortItems, gearKey } fro
 import { addItem, countOf, equip, equippedIn, removeItem, unequip, gearRules } from './inventory.js';
 import { playerStats } from './combat.js';
 import { pouchCapacityOf, pouchList } from './pouch.js';
-import { deckList, deckSize, asideList, asidePlace, activeDeckBuilds, pruneAside, provenTechniques, ASIDE_MAX } from './deck.js';
-import { relicRule, noteRule, relicList, relicSlotsOf, checkSlotRelic, isRelicKnown } from './relics.js';
+import { deckList, deckSize, asideList, asidePlace, awayReason, checkSlotRelicHere, activeDeckBuilds, pruneAside, provenTechniques, ASIDE_MAX } from './deck.js';
+import { relicRule, noteRule, relicList, relicSlotsOf, isRelicKnown } from './relics.js';
 
 // ---------------------------------------------------------------- use
 
@@ -174,13 +174,13 @@ export function inventoryView(game) {
     relics: relicList(game).map((r, index) => ({
       index, id: r.id, slotted: r.slotted, known: isRelicKnown(game, r.id),
       check: game.expedition && game.expedition.status !== 'active' ? { ok: false, reason: 'noExpedition' }
-        : game.battle ? { ok: false, reason: 'inBattle' } : checkSlotRelic(game, index, r.id, !r.slotted),
+        : game.battle ? { ok: false, reason: 'inBattle' } : checkSlotRelicHere(game, index, r.id, !r.slotted),
     })),
     relicSlots: relicSlotsOf(game),
     pouch: pouchList(game), pouchCapacity: pouchCapacityOf(game), drop,
     // The run deck (systems/deck.js): the gear's cards and this expedition's techniques.
     deck: deckList(game), deckSize: deckSize(game),
-    aside: asideList(game), asideMax: ASIDE_MAX, asidePlace: asidePlace(game),
+    aside: asideList(game), asideMax: ASIDE_MAX, asidePlace: asidePlace(game), asideAway: awayReason(game),
     // A proof still applies when every copy was set aside and deckList omits it.
     proven: provenTechniques(game),
     cut: { ...(p.deck?.cut ?? {}) },

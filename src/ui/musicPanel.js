@@ -57,7 +57,7 @@ export function createMusicPanel(el, music, urlOf) {
     const list = el.list.appendChild(make('ul', 'music-list__tracks'));
     for (const [name, where] of tracks) {
       const row = list.appendChild(make('li', 'music-list__row'));
-      const text = row.appendChild(make('span', 'music-list__text', name));
+      const text = row.appendChild(make('span', 'music-list__text', name.replace("'", '’')));
       const small = text.appendChild(make('small', 'music-list__where', where));
       const button = row.appendChild(make('button', 'hud-button hud-button--small'));
       button.type = 'button';

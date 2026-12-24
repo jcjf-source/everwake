@@ -13,11 +13,11 @@ export function launchButton(s) {
   const ready=next && tier<launchLimit(s) && drills(s)>=next.drills && s.bank>=next.silver;
   return `<button class="launch-button" data-tab="launch">${badge(s.party??'shields')}
     <span><strong>Landing party · Launch ${tier}/6</strong>
-    <small>${ready?'Upgrade available · '+next.name:tier?partyOf(s).name+' · Rank '+landingRank(s)+' ashore':'Spend silver and drills to equip the crew'}</small></span>
+    <small>${ready?'Next level ready · '+next.name:tier?partyOf(s).name+' · Rank '+landingRank(s)+' ashore':'Spend silver and drills to equip the crew'}</small></span>
   </button>`;
 }
 
-// A plan view of the launch. One lit pair of oars per refit.
+// A plan view of the launch. One lit pair of oars per level.
 function boat(tier) {
   const oars=LAUNCH.map((_,i)=>{
     const oar='<path d="M7 4L-8 31L-11 32L-15 41L-12 43L-6 35L-7 32L8 4Z"/>';
@@ -49,7 +49,7 @@ export function launchPage(s,menu) {
       <ul>${party.skills.map(([text],i)=>skill(text,i)).join('')}</ul>${order}</article>`;
   }).join('');
   return `<div class="launch-book">
-    <div class="launch-heading"><h3>Ship’s launch</h3><button data-tab="crew">Crew</button></div>
+    <div class="launch-heading"><h3 tabindex="-1">Ship’s launch</h3></div>
     <div class="launch-plan">
       <div><span>Launch ${tier}/6</span><b>${drills(s)} drills</b></div>${boat(tier)}
       <div><span>Company ${renown(s)}</span><b>Rank ${landingRank(s)} ashore</b></div>
@@ -57,8 +57,8 @@ export function launchPage(s,menu) {
     ${next?`<button data-order="launch" ${buy.disabled?'disabled':''}>
       <strong>${tier+1} · ${buy.label}</strong><b>${buy.hint}</b><span>${next.benefit}</span></button>`:
       '<p>Fully crewed. Play and keep one extra card per turn.</p>'}
-    <p>Each refit carries another rank of the company ashore, up to 6. Earn a drill from each secure island and every four wins at sea.</p>
-    <details><summary>All six refits</summary><ol>${LAUNCH.map((p,i)=>`<li><b>${p.name}</b> · ${i<tier?'Fitted':p.silver+' silver · '+p.drills+(p.drills===1?' drill':' drills')}<br>${p.benefit}</li>`).join('')}</ol></details>
+    <p>Each level carries another rank of the company ashore, up to 6. Earn a drill from each secure island and every four wins at sea.</p>
+    <details><summary>All six levels</summary><ol>${LAUNCH.map((p,i)=>`<li><b>${p.name}</b> · ${i<tier?'Fitted':p.silver+' silver · '+p.drills+(p.drills===1?' drill':' drills')}<br>${p.benefit}</li>`).join('')}</ol></details>
     <h3>Landing party</h3>
     <p>Change parties for free beside your ship, even on hostile shores. Skills unlock at launch levels 1, 3 and 5. The first mate comes too.</p>
     ${roster}

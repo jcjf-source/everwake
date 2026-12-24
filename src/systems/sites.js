@@ -116,6 +116,10 @@
  * player's choice to put out of the deck for it, or none (systems/deck.js
  * tradeable), so the deck changes shape instead of only growing. The scene
  * carries `trade: true` while the technique pick that would lead to it is up.
+ * **A sentry of the Reach** (systems/fleet.js) pays a captain who has
+ * FULL_DECK cards or more in the land deck neither: the pick is pool
+ * `sentry`, a swap, a hone or silver, so the deck stops growing. The last
+ * guard of an island and a captain still offer techniques.
  * **Mastery:** when a site's guard fell in that fight (data/guards.js), the
  * spoils scene carries `master: true`, and once the technique pick is
  * answered it goes on to a second pick, pool `master` (systems/deck.js): a
@@ -150,7 +154,7 @@ import { tierOf, tierIndexOf, TIER_IDS } from '../world/tiers.js';
 import { isGated } from './tools.js';
 import { takeItems, packFullEvent, removeItem } from './inventory.js';
 import { drawPick, takeChoice, choiceKind } from './rewards.js';
-import { masteryTier, teachTechnique, deckChoiceProblem, drawDeckPick, tradeable, canTakeTechnique, heldProofs } from './deck.js';
+import { masteryTier, teachTechnique, deckChoiceProblem, drawDeckPick, tradeable, canTakeTechnique, heldProofs, deckSize, spareCard, FULL_DECK } from './deck.js';
 import { doorChoices, knowsGlyph, learnGlyph, copyInscription, shutDoor, openDoor } from './script.js';
 import { glyphDef } from '../data/glyphs.js';
 import { POI_TYPES } from '../data/pois.js';
@@ -493,6 +497,18 @@ function suppliesPick(game, at) {
   return choices.length ? { key, pick: { pool: 'satchel', choices, spoils: true } } : null;
 }
 
+/** What a sentry of the Reach leaves a captain whose land deck is full: the rarest technique the fight would have offered,
+ * for a card that then leaves the deck; a hone; or `silver` in the ship's bank. */
+function sentryPick(game, at, silver) {
+  const drawn = spoilsPick(game, at);
+  const key = drawn?.key ?? hashInts(seedOf(game), at.q, at.r, 0x5e47 + game.clock.turn) >>> 0;
+  const rarity = (c) => RARITIES.indexOf(BATTLE_CARDS[c.technique].rarity);
+  const best = drawn?.pick.choices.filter((c) => canTakeTechnique(game, c.technique)).sort((a, b) => rarity(b) - rarity(a))[0]?.technique;
+  const out = best && spareCard(game, best);
+  const hone = drawDeckPick(game, 'hone', (n) => hashInts(key, n, 0, 17)).slice(0, 1);
+  return { key, pick: { pool: 'sentry', choices: [...(out ? [{ swap: best, for: out }] : []), ...hone, { silver }] } };
+}
+
 /** The trade a technique just taken offers (see the header): `{ pool: 'cut', choices, trade: true }` over the deck's gear cards, or null when the deck is too small. */
 function tradePick(game) {
   const choices = tradeable(game).map((id) => ({ cut: id }));
@@ -527,9 +543,10 @@ function masteryPick(game, s) {
  * it, so a mastery pick follows the technique pick (see the header); with
  * no technique to offer, `masteryOffered { at }` and the mastery pick alone.
  * `lone`: it was one plain beast (not the Hound) and nothing else, which pays
- * supplies most times (see the header: Spoils).
+ * supplies most times (see the header: Spoils). `silver`: it was a sentry
+ * of the Reach, and that is what one pays a captain whose deck is full.
  */
-export function offerSpoils(game, { reward = null, guardId, master = guardId !== undefined, lone = false } = {}) {
+export function offerSpoils(game, { reward = null, guardId, master = guardId !== undefined, lone = false, silver = 0 } = {}) {
   if (game.scene) return [];
   const at = copy(game.player.position);
   // A lone plain beast pays supplies, and every SPOILS.techniqueEvery-th of them a technique (see the header).
@@ -539,7 +556,8 @@ export function offerSpoils(game, { reward = null, guardId, master = guardId !==
     t.beastWins = (t.beastWins ?? 0) + 1;
     supplies = t.beastWins % SPOILS.techniqueEvery[tierOf(game.world, at)] !== 0;
   }
-  const drawn = (supplies ? suppliesPick(game, at) : null) ?? spoilsPick(game, at, reward);
+  const full = silver > 0 && deckSize(game) >= FULL_DECK;
+  const drawn = full ? sentryPick(game, at, silver) : (supplies ? suppliesPick(game, at) : null) ?? spoilsPick(game, at, reward);
   if (drawn) {
     const pool = drawn.pick.pool;
     // A technique from a plain fight can be traded for a gear card (not an elite's or a guard's: those add on top).
@@ -588,6 +606,7 @@ export function checkPick(game, choice) {
   const c = choice === null ? null : pick.choices[choice];
   if (c?.proofInsight && (!game.scene.spoils || pick.pool !== 'master' || !heldProofs(game).includes(c.proofInsight))) return { ok: false, reason: 'noChoice' };
   if (c?.technique && !canTakeTechnique(game, c.technique)) return { ok: false, reason: 'noChoice' };
+  if (c?.swap && !canTakeTechnique(game, c.swap)) return { ok: false, reason: 'noChoice' };
   if (c?.master && deckChoiceProblem(c, game)) return { ok: false, reason: 'noChoice' };
   return { ok: true };
 }
@@ -1043,7 +1062,7 @@ function chainsFrom(id) {
  * can offer, each a well-formed choice (systems/rewards.js), none twice,
  * and no relic the player already carries.
  */
-function choicesProblem(choices, game, guard = false) {
+function choicesProblem(choices, game, guard = false, sentry = false) {
   if (!Array.isArray(choices) || choices.length < 1 || choices.length > PICK_SIZE + RELIC_IDS.length) return 'the pick must offer 1 or more choices';
   const seen = new Set();
   let offeredInsight = false;
@@ -1060,6 +1079,12 @@ function choicesProblem(choices, game, guard = false) {
     } else if (kind === 'relic') {
       if (!relicDef(c.relic)) return 'a pick choice holds an unknown relic';
       if (carriesRelic(game, c.relic)) return 'a pick offers a relic already carried';
+    } else if (kind === 'silver') {
+      if (!sentry || !Number.isSafeInteger(c.silver) || c.silver < 1 || c.silver > 40) return 'a pick offers silver that no sentry pays';
+    } else if (kind === 'swap') {
+      const dp = !sentry ? 'a swap is only offered by a sentry' : c.swap === c.for ? 'a pick swaps a card for itself'
+        : deckChoiceProblem({ technique: c.swap }, game) ?? deckChoiceProblem({ cut: c.for }, game);
+      if (dp) return dp;
     } else {
       const dp = deckChoiceProblem(c, game);
       if (dp) return dp;
@@ -1101,10 +1126,10 @@ export function sceneProblem(scene, game) {
     if (scene.master !== undefined && scene.master !== true) return 'the spoils scene is malformed';
     // (A mastery pick comes after the technique pick, so none is still owed while it is up.)
     // (A lone beast's supplies, a technique, the trade for it, or the mastery pick; a mastery still owed waits behind a technique pick only.)
-    if (!isPlain(pick) || !(['technique', 'satchel', 'cut'].includes(pick.pool) || (pick.pool === 'master' && scene.master === undefined))) return 'the spoils scene’s pick is malformed';
+    if (!isPlain(pick) || !(['technique', 'satchel', 'cut'].includes(pick.pool) || (pick.pool === 'sentry' && game.ship?.shore) || (pick.pool === 'master' && scene.master === undefined))) return 'the spoils scene’s pick is malformed';
     if (scene.master !== undefined && pick.pool !== 'technique') return 'the spoils scene’s pick is malformed';
     if (scene.guardId !== undefined && !game.enemies.list.some((e) => e.id === scene.guardId && e.site && e.health <= 0)) return 'invalid guard in spoils';
-    return choicesProblem(pick.choices, { ...game, scene }, pick.pool === 'master');
+    return choicesProblem(pick.choices, { ...game, scene }, pick.pool === 'master', pick.pool === 'sentry');
   }
   const event = Object.hasOwn(EVENTS.byId, id) ? EVENTS.byId[id] : null;
   // (A nook's scene is checked against the place it is in by systems/mechanisms.js mechanismsProblem.)

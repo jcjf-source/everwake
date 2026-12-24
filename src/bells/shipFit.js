@@ -2,7 +2,7 @@ import { pendingHand } from '../data/seaSignals.js';
 import { chargeLimit, PARTS } from '../data/shipyard.js';
 import { colours } from '../data/banners.js';
 import { prowRank } from '../data/convoys.js';
-import { watchOf } from '../data/stations.js';
+import { techniques } from '../data/stations.js';
 import { fittedDeck } from './armoury.js';
 import { roleFor } from './roles.js';
 import { CLOUD } from './support.js';
@@ -44,7 +44,7 @@ export const PART_RULES={
   quench:'When you repair, clear flooding, gain 6 guard and shed 25 Wake.',
   graft:'A boosted hit restores 4 hull and sheds 8 Wake.',
   pennant:'Cancel a damaging volley and bank two assists.',
-  leadline:'Clear a jammed helm before drawing the next hand.',
+  leadline:'Clear a jammed helm before drawing the next hand. Your first hit next turn deals 10 more damage.',
   ballast:'Against a hit, gain 3 guard plus 4 per damaged station.',
   needle:'Bow hits deal 7 more damage and ignore armour.',
   maul:'A side hit breaks armour and deals 10 extra damage. Adds 8 Wake.',
@@ -54,12 +54,14 @@ export const PART_RULES={
 const oldRules={
   ram:'Hits within 142 m deal 7 more damage.',lens:'Stern hits deal 4 extra damage.',
   spring:'The first turn card each round gives 1 guard.',graft:'A stern hit restores 4 hull and sheds 8 Wake.',
-  mist:'Cancel an incoming striped salvo that would get through guard.',
+  mist:'Cancel an incoming salvo that would get through guard.',
   ink:'Cancel an unguarded salvo or bow shot.',
   wheel:'The first turn card each round adds 2 to the next hit.',
   surf:'The first turn card each round grants 3 guard.',
   grape:'Side hits within 142 m deal 4 more damage.',
   mantle:'Gain 3 guard with the first turn card each round.',
+  leadline:'Clear a jammed helm before drawing the next hand.',
+  dirge:'Interrupt an enemy wind-up or strike to bank +8 damage and a crew assist for next turn.',
   grapple:'Board from 50 m farther away. Stacks with Hooked and a Deck hand.',
 };
 export function fittingText(s,id) {
@@ -72,18 +74,18 @@ export function upgradeText(s,mod) {
 }
 export const techniqueText=(s,id)=>aimedContact(s) && oldRules[id] || TECHNIQUES[id];
 export const TECHNIQUES={
-  wheel:'The first helm card each round adds 2 to the next hit.',
-  surf:'The first helm card each round grants 3 guard.',
-  grape:'After a weapon hit, later gun hits this turn deal 4 more damage.',
+  wheel:'The first helm card each round adds 1 to the next hit.',
+  surf:'The first helm card each round grants 2 guard.',
+  grape:'After a weapon hit, later gun hits this turn deal 2 more damage.',
   felt:'The first loud shot of each round makes 12 less Wake.',
-  lines:'Bow hits grant 2 guard.',
+  lines:'Bow hits grant 1 guard.',
   lance:'Bow hits ignore armour.',
 };
 
 export function shipFit(s,build=fittedDeck(s)) {
   const gear=Object.fromEntries(s.slots.map(id=>[id,chargeLimit(s,id)||true]));
   const mods=Object.fromEntries(build.mods.map(id=>[id,true]));
-  const skills=Object.fromEntries(watchOf(s).filter(Boolean).map(id=>[id,true]));
+  const skills=Object.fromEntries(techniques(s).map(id=>[id,true]));
   const ranks=s.ranks,mate=s.mate??'bryn';
   const hand=Number(!!pendingHand(s));
   const role=roleFor(s.hullId,build.role);

@@ -125,3 +125,6 @@
   #library .role-card { padding:.6rem; grid-template-columns:38% 1fr; }
   .role-copy { font-size:.85rem; }
 }
+/* On a phone the pictured card is too small to read, so its rule is written beside it. */
+.role-copy .role-rules { font-size:max(12px,.85rem); color:var(--paper); margin-top:.3rem; }
+@media(max-width:580px),(max-height:460px) { .role-face .rule-text { visibility:hidden; } }

@@ -1,60 +1,51 @@
-import { playtestKept } from '../world/zones.js';
 import { fittingText } from '../bells/shipFit.js';
-import { bannerText, fittingUsage, mateText, prowText } from '../bells/shipText.js';
-import { deckButton } from './crewOrders.js';
-import { waterAt } from '../world/seaRegions.js';
-import { seaBrief } from './seaRules.js';
-import { beacons, BEACON_RANGE, BEACON_HUSH, stormy } from '../world/seaWeather.js';
-import { hexDistance, hexEquals } from '../world/hex.js';
+import { fittingUsage } from '../bells/shipText.js';
+import { stormy } from '../world/seaWeather.js';
+import { hexEquals } from '../world/hex.js';
 import { landPath, seaPath, port, cleared } from '../world/seaChart.js';
-import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
-import { PARTS, hullOf, knots } from '../data/shipyard.js';
+import { SEAS, regionOf, inText, portName } from '../data/archipelago.js';
+import { hullOf } from '../data/shipyard.js';
 import { diveList, showDive } from './dive.js';
-import { OFFICERS, drills, mate, renown, landingRules, landingRank } from '../data/company.js';
 import { islandLine, stranded } from '../data/wanderers.js';
-import { launchPage, launchButton } from './launch.js';
-import { deckSize } from '../systems/deck.js';
-import { fleetOrders, siteOrders, objective, atYard, moored, progressIn, contacts as nearby } from '../systems/fleet.js';
-import { FOES } from '../systems/naval.js';
+import { launchPage } from './launch.js';
+import { fleetOrders, siteOrders, objective, atYard, contacts as nearby } from '../systems/fleet.js';
 import { sailingChart } from '../render/sailingChart.js';
-import { dockHulls, shipwright, paintHulls, yardView } from './shipwright.js';
+import { shipwright, paintHulls, yardView } from './shipwright.js';
 import { shipSystems } from './shipSystems.js';
 import { shipAtBerth } from '../systems/shipyard.js';
 import { legendBook, lostGearBook } from './legendBook.js';
-import { LOST_GEAR } from '../bells/salvage.js';
-import { modOwned } from '../bells/armoury.js';
-import { BANNERS, bannerRank, honours } from '../data/banners.js';
 import { islandPage, islandSight } from './island.js';
-import { islandLog, questCount, lanternLog } from './islandJobs.js';
+import { islandLog } from './islandJobs.js';
 import { islandTask } from '../systems/islandJourneys.js';
 import { vaultView } from './vaultView.js';
 import { islandGuard } from '../systems/landing.js';
 import { STORIES } from '../data/islandStories.js';
 import { seaPrize } from '../systems/seaPrizes.js';
-import { destination, FIGUREHEADS } from '../data/convoys.js';
-import { pilots, escorts, prows, convoyLead } from './pilots.js';
-import { seaLog, timeLog } from './seaLog.js';
+import { pilots, escorts, prows } from './pilots.js';
+import { seaLog } from './seaLog.js';
 import { locker } from './locker.js';
 import { plan, plotIntercept, shelterName } from './sailing.js';
-import { courseLabel, seaWatch } from './seaOutlook.js';
 import { inSight } from '../world/seaLife.js';
-import { deepSailing } from '../world/seaLanes.js';
-import { readingWater } from './seaGuide.js';
-import { contactsBook, lookoutPage, lookoutView, lookoutButton, lookoutTurn, studyTarget } from './lookout.js';
-import { stationsButton, stationsPage } from './stations.js';
-import { lastWatchPanel } from './lastWatch.js';
-import { signalButton, signalPage } from './signals.js';
+import { contactsBook, lookoutButton, lookoutPage, lookoutView, lookoutTurn, studyTarget } from './lookout.js';
+import { stationsPage } from './stations.js';
+import { firstLight, signalPage } from './signals.js';
 import { charted, hails } from '../systems/seaSignals.js';
-import { coastBook, departure } from './firstChain.js';
-import { coastRoutes } from '../systems/firstChain.js';
+import { goal } from './firstChain.js';
+import { coastRoutes, firstVoyage, prizeHeld, sentriesToGo } from '../systems/firstChain.js';
 import { daybreak } from './daybreak.js';
+import { harbourAtSea, harbourPage, pilotPage } from './harbour.js';
+import { buttons, tab } from './fleetParts.js';
+import { pageTabs, shelf, topTabs } from './fleetTabs.js';
+import { contacts, courseButton, islands, seaPage } from './seaPage.js';
+import { dockPage } from './dockPage.js';
+import { bannersPage, crewPage, drillsPage } from './crewPage.js';
+import { recordPage, storyPage } from './recordPage.js';
+import { leadsPage } from './leads.js';
+import { contractsPage } from './workPage.js';
+import { focusAfter, question } from './fleetAsk.js';
 
-const buttons = (rows) => rows.map(o=>`<button data-order="${o.id}" ${o.disabled?'disabled':''}><strong>${o.label}</strong>
-  <small>${o.hint}</small></button>`).join('');
-const tab = (id,name)=>`<button data-tab="${id}">${name}</button>`;
-const text = str => String(str).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-const face = (o,sub,desc,cls='')=>`<button data-order="${o.id}" class="fitting ${cls}" ${o.disabled?'disabled':''}>
-  <small>${sub}</small><strong>${o.label}</strong><span>${desc}</span><b>${o.hint}</b></button>`;
+// The pages about sailing rather than the ship herself: css/ui-kit-reach-screens.css dresses these.
+const SAILING=['view','ports','log','leads','record','progress','stories','legends','salvage','signals','lookout','pilot'];
 
 export function fleetPanel(dialog,options,show) {
   const {game,run}=options;
@@ -77,11 +68,23 @@ export function fleetPanel(dialog,options,show) {
     look=lookoutTurn(subject);
   }
   if (mode==='lookout') consult();
-  const layout={selected:null,group:'all'};
+  const layout={selected:null,group:null};
+  let kind='all';
   const get=selector=>dialog.querySelector(selector);
+  // Away from the quay with a course in mind. The Leviathan may come up first
+  // (systems/surfacing.js): fight here, and the course is on the map after.
+  function putOut(to) {
+    if (!s.shore) return true;
+    if (!run('cast')) return false;
+    if (!s.battle) return true;
+    options.plot(to);
+    options.sfx.play('setOut');
+    show();
+    return false;
+  }
   dialog.classList.add('fleet');
   dialog.insertAdjacentHTML('beforeend',`
-    <aside class="fleet-menu"><nav></nav><div class="fleet-pages"></div></aside>
+    <aside class="fleet-menu"><nav aria-label="Ship and harbour"></nav><div class="fleet-pages"></div></aside>
     <div class="bell-map"></div>
     <div class="vault-screen"></div>
     <div class="sea-map"><canvas aria-label="Sailing chart"></canvas>
@@ -105,104 +108,8 @@ export function fleetPanel(dialog,options,show) {
     if (frame) {mode='deck';zoomAfter=true;}
     show();
   }
-  function targets() {
-    const picks = [port(w,'harbour'),...REGIONS.flat().map(id=>port(w,id))];
-    return SEAS.map((sea,i)=>{
-      const places=picks.filter(p=>regionOf(p.id)===i);
-      const open=i<=s.chains;
-      return `<div class="sea-title" style="color:${sea.colour}">${i+1} · ${sea.name} · ${progressIn(s,i)}/7</div>
-        <p>${text(sea.lore)}</p>${seaBrief(i,null,s)}<div class="fleet-grid">${places.map(p=>{
-          const need=flagship(p.id) && progressIn(s,i)<4;
-          const guard=w.chart.marks.find(m=>m.id===p.id);
-          const label=cleared(s,p.id) ? 'Safe anchorage' : !open ? 'Sealed' : need ? 'Four outposts needed'
-            : s.taken.includes(p.id) ? 'Open beach' : FOES[guard.kind].name;
-          const ally=stranded(s,p.id);
-          return `<button data-dest="${p.id}" ${!open || need ? 'disabled':''}><strong>${flagship(p.id)?'◆ ':''}${p.name}</strong>
-            <small>${label} · ${hexDistance(s.at,p.landing.water)} nm away</small>
-            ${w.chart.inland[p.id]?'<small>'+w.chart.inland[p.id].name+'</small>':''}
-            ${ally && open ? '<small>Unlit lantern'+(s.visits.includes(p.id)?' · '+ally.name:'')+'</small>' : ''}</button>`;
-        }).join('')}</div>`;
-    }).join('')+(s.chains===6&&!s.finished ? '<button data-mark="abyss">The Black Abyss · Leviathan</button>' : '');
-  }
-  function journal(menu) {
-    const count=(n,label)=>n+' '+label+(n===1?'':'s');
-    return `<h3>Captain’s log</h3><p>${objective(s)}</p>
-      ${signalButton(game)}
-      ${coastBook(game,true)}
-      ${lookoutButton(s,sighting())}
-      <div class="fleet-summary">Tide ${s.season+1} · ${s.miles} nm · ${count(s.kills,'naval win')} · ${count(s.contracts,'contract')} · ${count(s.losses,'rescue')}</div>
-      <p>${s.visits.length-1}/42 islands visited · ${s.sites.length}/168 sites cleared · ${s.chains}/6 chains broken · ${count(s.victories,'Leviathan')} slain</p>
-      <div class="fleet-grid">${tab('progress','Regional charts')}
-      ${tab('stories','Island stories · '+questCount(s)+'/6')}
-      ${s.bells?tab('salvage','Lost gear · '+LOST_GEAR.filter(m=>modOwned(s,m)).length+'/'+LOST_GEAR.length):''}
-      <button data-export>Export campaign</button>
-      ${s.finished?tab('dawn','Replay the first morning'):''}
-      ${s.chains?tab('sever','Replay chain '+s.chains):''}
-      ${s.shore==='harbour'?'<button data-trial>Skiff trial</button>':''}${buttons(menu.filter(o=>['tow','season','abandon'].includes(o.id)))}</div>
-      ${lanternLog(s)}${timeLog(s)}${lastWatchPanel(s)}
-      <p>${beacons(w,s).length}/18 beacons lit. Visit Pilots at any secure dock to escort a tender.</p>
-      ${lightList()}
-      <p>Each sea awards a prize for breaking its first blockade and another for defeating seven marked patrols.</p>
-      ${s.flotsam?'<p>Salvage · '+s.flotsam.cargo+' cargo is still afloat. Cast off and plot for your wreck. The next cargo wreck will replace it.</p>':''}
-      <p>${playtestKept()?'Progress is saved on this device.':'Progress stays in this tab.'} Export a save for another session. Import it through the game menu in a Reach preview.</p>
-      ${s.reports.map(note=>'<p class="log-line">'+text(note)+'</p>').join('')}`;
-  }
-  function lightList() {
-    const lights=beacons(w,s);
-    if (!lights.length) return '';
-    const distance=b=>hexDistance(b.at,s.at);
-    const dock=s.shore && !moored(game);
-    const lead=b=>{
-      const here=s.shore===b.id || !s.shore && !distance(b);
-      const action=here?'Here':dock?'Walk to the ship':s.shore?'Cast off & plot':'Plot course';
-      return `<button data-lead="${b.id}.light" ${here || dock?'disabled':''}><strong>${b.name}</strong>
-        <small>${distance(b)} nm · ${action}</small></button>`;
-    };
-    return `<details class="legend coast-lights"><summary>Beacon routes</summary>
-      <p>Within ${BEACON_RANGE} nm of a lit mooring, lose ${BEACON_HUSH} Wake per mile. No squalls or pursuit.
-      Patrols and blockades still fight. Powder can still call a breach while the Leviathan lives.</p>
-      <div class="fleet-grid">${lights.sort((a,b)=>distance(a)-distance(b)).map(lead).join('')}</div></details>`;
-  }
-  function courseButton(crossing=way()) {
-    if (!crossing) return '';
-    const {other,harm}=crossing.water;
-    const label=courseLabel(crossing);
-    return `<button class="sail-leg" data-sail>${label==='Sail'?'Sail on the map':label}
-      <small class="${harm || crossing.intercept?'alert':''}">${crossing.detail}</small></button>`+
-      (other?`<button data-bypass>${other.label}<small>${other.cost || 'Compare courses'}${other.returnTo?' · On the map':''}</small></button>`:'');
-  }
-  const contacts=menu=>menu.filter(o=>o.id==='land'||o.id==='recover'||o.id.startsWith('mark.'));
-  function watch() {
-    if(!deepSailing(s)) return '';
-    const {chase,wash}=seaWatch(w,s);
-    return `${wash?'<p class="alert">'+wash+'</p>':''}
-      ${chase && !chase.near?`<button data-intercept="${chase.target.id}">Intercept ${chase.name} · ${chase.bearing}
-        <small>${chase.payout?'Save '+chase.target.cutter.name+' · '+chase.payout:'Hunting beyond the patrols'}</small></button>`:''}
-      <details class="legend"><summary>Reading the water</summary>${readingWater()}</details>`;
-  }
-  function sea(menu) {
-    const here=w.islands.find(i=>hexEquals(i.landing.water,s.at));
-    const contact=contacts(menu);
-    const crossing=way();
-    const steer=courseButton(crossing);
-    const arrival=crossing?.arrival;
-    const study=crossing?.lookout || contact.some(o=>o.id.startsWith('mark.'));
-    return `<h3>${here?.name ?? 'At sea'}</h3>
-      ${convoyLead(s,menu,buttons)}
-      <div class="fleet-grid">${buttons(contact)}${steer}
-        ${!steer && !contact.length ? '<button data-tab="ports">Choose destination</button>':''}
-        <button data-tab="view">Look to sea</button>
-        ${buttons(menu.filter(o=>o.id==='kit'||o.id==='rig'))}</div>
-      ${signalButton(game)}
-      ${watch()}
-      ${study?lookoutButton(s,sighting()):''}
-      ${seaBrief(arrival?.sea??waterAt(w,s),arrival,s)}
-      ${lightList()}
-      <p>${prompt || (steer ? 'Gold shows your course to the first stop. Dark patches are squalls.' : 'Choose an island or tap the water for a longer passage. Drag to pan.')}</p>
-      ${s.bounty ? '<button data-mark="'+s.bounty+'">Track bounty</button>' : ''}
-      ${s.flotsam && !contact.some(o=>o.id==='recover')?'<button data-wreck>Plot for your wreck · '+s.flotsam.cargo+' cargo</button>':''}
-      ${!s.kills ? '<button data-dest="gulls">Plot for Gull Rock</button>' : ''}`;
-  }
+  // What the pages in the other files read. Only this file changes any of it.
+  const panel=()=>({game,options,way,sighting,prompt});
   function content(menu) {
     const matching=prefix=>menu.filter(o=>o.id.startsWith(prefix+'.'));
     switch(mode) {
@@ -213,51 +120,27 @@ export function fleetPanel(dialog,options,show) {
           <div class="fleet-grid">${buttons(matching('claim.'+key+'.'+chosen.id))}</div>
           <p>Your other fittings stay in the locker. You can swap them at any secure dock.</p>
           ${tab('prizes','Back to prizes')}`;
-        return `<h3>Prize from ${SEAS[sea].name}</h3><p>${key%2?'Seven patrols defeated':'First blockade broken'}.
+        return `<h3>Prize from ${inText(SEAS[sea].name)}</h3><p>${key%2?'Seven patrols defeated':'First blockade broken'}.
           ${cards.length?'Choose one fitting for your fleet or sell the prize.':'You own every fitting in this sea. Sell the prize for silver.'}</p>
           <div class="fleet-grid">${cards.map(p=>`<button class="fitting" data-pick="${p.id}">
             <small>${fittingUsage(s,p.id)}</small>
             <strong>${p.name}</strong><span>${fittingText(s,p.id)}</span><b>Choose fitting</b></button>`).join('')}
             ${buttons(matching('claim').filter(o=>o.id.endsWith('.silver')))}</div>`;
       }
-      case 'signals': return signalPage(game,menu,buttons,answer,courseButton(),tale);
+      case 'signals': return signalPage(game,menu,buttons,answer,courseButton(way()),tale);
       case 'island': return islandPage(game,sites,guard,menu,buttons,!!get('.shore-tactics[open]'));
       case 'stories': return islandLog(game);
       case 'lookout': return lookoutPage(s,book,atYard(game),back,way()?.arrival);
-      case 'ports': return targets();
+      case 'ports': return islands(game);
       case 'legends': return legendBook(game,tale);
       case 'salvage': return lostGearBook(game);
+      case 'harbour': return harbourPage(s);
+      case 'pilot': return pilotPage(w,s);
       case 'dives': return diveList(game,menu,buttons);
       case 'launch': return launchPage(s,menu);
-      case 'crew': {
-        const rank=renown(s), perks=landingRules(s);
-        return `<h3>Company · Rank ${rank}/6</h3>
-          <p>Every port and naval win builds experience. The launch can bring rank ${landingRank(s)} ashore.</p>
-          ${launchButton(s)}
-          <p>Start with ${perks.startWard} Ward · Guard +${perks.guardPlus} · Block +${perks.blockPlus} · Glow +${perks.glowStart} · Basic attack Burn ${perks.attackBurn}</p>
-          <div class="fleet-grid">${tab('hone','Hone cards · '+drills(s))}${tab('cut','Cut cards')}</div>
-          <div class="sea-title">Ship banners · ${s.honours?.length??0} oaths kept</div>
-          ${tab('banners','Choose a banner')}
-          ${stationsButton(s)}
-          <div class="sea-title">Choose a first mate</div>
-          <div class="fleet-grid">${matching('mate').map(o=>{
-            const key=o.id.slice(5), person=OFFICERS[key];
-            return face(o,person.trade,mateText(s,key)+'<br>Ashore · '+person.land,key===mate(s)?'installed':'');
-          }).join('')}</div>`;
-      }
-      case 'banners':
-        return '<h3>Ship banners</h3><p>Search an island before engaging its sentries to swear an oath. Keep one, three and six oaths in the same sea to raise a banner’s rank. Only one can fly.</p>'+
-          tab('crew','Back to crew')+'<div class="fleet-grid">'+matching('banner').map((o,i)=>{
-            const rank=bannerRank(s,i);
-            return face(o,SEAS[i].name+' · '+honours(s,i)+'/7',bannerText(s,i,rank||1),s.banner===i?'installed':'');
-          }).join('')+'</div>';
-      case 'hone': case 'cut':
-        return `<h3>${deckSize(game)} cards · ${drills(s)} drills</h3>
-          <p>Each new outpost and every fourth naval victory earns a drill.
-          ${mode==='hone'?'Spend one to hone every copy for this expedition. The improved effect is shown.':'Spend one to remove one copy from your expedition deck.'}</p>
-          <div class="fleet-grid">${tab('crew','Back to crew')}${mode==='hone'?tab('cut','Cut cards'):tab('hone','Hone cards')}</div>
-          <div class="sea-title">${mode==='hone'?'Hone a card':'Cut a card'}</div>
-          <div class="fleet-grid">${buttons(matching(mode)) || '<p>No eligible cards.</p>'}</div>`;
+      case 'crew': return crewPage(s,menu);
+      case 'banners': return bannersPage(s,menu);
+      case 'hone': case 'cut': return drillsPage(game,menu,mode);
       case 'ships': return shipwright(s,menu,hull);
       case 'systems': return shipSystems(s,menu);
       case 'stations': return stationsPage(s,menu);
@@ -265,31 +148,12 @@ export function fleetPanel(dialog,options,show) {
       case 'pilots': return pilots(s,menu,buttons,tab);
       case 'escorts': return escorts(s,menu,buttons,tab);
       case 'prows': return prows(s,menu,buttons,tab);
-      case 'bounties': return '<h3>Hunting contracts</h3><p>Take one at a time. A new contract replaces the old one. Follow the marked quarry on your chart.</p><div class="fleet-grid">'+
-        buttons(matching('bounty'))+'</div>';
-      case 'log': return journal(menu);
-      case 'progress': return tab('log','Back to log')+seaLog(game);
-      default: {
-        if (!s.shore) return sea(menu);
-        const plot=departure(game);
-        return `${dockHulls(s,menu)}
-          <div class="fleet-grid">${plot}${buttons(menu.filter(o=>['boss','cast'].includes(o.id) || o.id==='rest' && !plot || o.id==='refit'&&!o.disabled))}
-          ${deckButton(s,w.shipping.bells)}
-          ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Upgrade ship')}</div>
-          ${lastWatchPanel(s,true)}
-          ${s.miles?coastBook(game)+signalButton(game):''}
-          ${plot?'<div class="fleet-grid">'+buttons(menu.filter(o=>o.id==='rest'))+'</div>':''}
-          ${seaBrief(s.convoy?.sea??s.chains,null,s)}
-          ${launchButton(s)}${stationsButton(s)}${lookoutButton(s,sighting())}
-          ${s.chains?'<p>'+tab('escorts',s.convoy?'Next · '+portName(destination(s.convoy)):'Escort a convoy')+' '+tab('prows','Figureheads')+'</p>':''}
-          ${s.prow!=null?'<p><b>'+FIGUREHEADS[s.prow][0]+'</b> · '+prowText(s,s.prow,s.carvings[s.prow])+'</p>':''}
-          <div class="sea-title">First mate · ${OFFICERS[mate(s)].name}${s.banner!=null?' · '+BANNERS[s.banner].name:''}</div>
-          <p>${mateText(s,mate(s))} ${drills(s)>0 ? 'You have '+drills(s)+' crew drills.':''}</p>
-          <div class="sea-title">On board</div>${s.slots.map(id=>'<p class="log-line"><b>'+PARTS[id].name+'</b> · '+fittingText(s,id)+'</p>').join('')}
-          <p>${SEAS[Math.min(5,s.chains)].lore}</p>
-          <div class="fleet-grid">${tab('progress','Regional charts')}<button data-export>Export campaign</button></div>
-          <p>${playtestKept()?'This playtest saves on this device. Export a file for a copy to keep.':'This playtest saves in this tab. Export a file before closing it.'}</p>`;
-      }
+      case 'bounties': return contractsPage(game,menu);
+      case 'leads': return leadsPage(game,kind,atYard(game),atYard(game)?lookoutButton(s,sighting()):'');
+      case 'log': return storyPage(game);
+      case 'record': return recordPage(panel(),menu);
+      case 'progress': return seaLog(game);
+      default: return s.shore?dockPage(panel(),menu):seaPage(panel(),menu);
     }
   }
   function render() {
@@ -305,18 +169,11 @@ export function fleetPanel(dialog,options,show) {
     closeDawn?.();
     closeDawn=null;
     const yard=atYard(game);
-    const landOnly=s.shore && !yard;
-    const tabs = !s.shore ? {deck:'Chart',ports:'Islands',log:'Log'}
-      : landOnly ? {island:'Island',log:'Log'} :
-      {deck:'Dock',...(s.shore==='harbour'?{}:{island:'Island'}),ships:'Hulls',systems:'Systems',locker:'Fittings',crew:'Crew',pilots:'Pilots',bounties:'Bounties',log:'Log'};
-    const parent=mode==='progress'||mode==='stories'||mode==='lookout'||['signals','salvage'].includes(mode) && s.bells?'log':yard && (mode==='stations'?'systems':
-      ['hone','cut','banners','launch'].includes(mode)?'crew':['prows','escorts'].includes(mode)?'pilots':null);
-    const prize=seaPrize(s);
-    if (prize) tabs.prizes='Prizes · '+prize.count;
-    tabs.legends='Legends';
-    if (!s.shore || yard) tabs.dives='Dives';
-    if (!Object.hasOwn(tabs,mode) && !parent && !(mode==='view'&&!s.shore)) mode=landOnly?'island':'deck';
+    const prize=!prizeHeld(s) && seaPrize(s);
+    const stand=shelf(s,mode==='prizes' && !prize?'deck':mode,{yard,showAll:options.showAll});
+    mode=stand.mode;
     dialog.dataset.page=s.battle ? 'fight' : s.dive?'dive':s.below?'below':mode;
+    dialog.toggleAttribute('data-sailing',SAILING.includes(dialog.dataset.page) || dialog.dataset.page==='deck' && !s.shore);
     const looking=dialog.dataset.page==='ships';
     const foe=dialog.dataset.page==='lookout'?book.entries[book.index]:null;
     const signal=dialog.dataset.page==='signals' && (answer?w.chart.marks.find(m=>m.id===answer):hails(w,s)[0]);
@@ -341,23 +198,19 @@ export function fleetPanel(dialog,options,show) {
       return;
     }
     get('.vault-screen').replaceChildren();
+    if (mode==='signals' && firstVoyage(s) && hails(w,s).length) get('[role=status]').textContent=firstLight(hails(w,s)[0]);
     if (mode==='island' && STORIES[s.shore] && s.note.startsWith(islandLine(s))) {
       get('[role=status]').textContent=w.chart.inland[s.shore]?
-        'Follow the trail or challenge the sentries. Defeat the final guard to secure the anchorage.':
-        'Defeat the sentries and final guard to secure the anchorage. Follow your ship marker to return.';
+        'Follow the trail or fight a sentry. Beat the last guard to open the dock.':
+        'Beat '+(sentriesToGo(s)===2?'both sentries':'a sentry')+', then the last guard, to open the dock. Your ship’s mark leads back.';
     }
     if (s.dive) {
       get('header [data-close]').textContent='Pause';
       return showDive(game,dialog,menu,buttons,ask);
     }
-    nav.innerHTML=Object.entries(tabs).map(([id,label])=>tab(id,label)).join('');
-    nav.querySelector('[data-tab="'+(parent||mode)+'"]')?.setAttribute('aria-current','page');
+    nav.innerHTML=topTabs(stand);
     const old=pages.scrollTop;
-    pages.innerHTML=ask ? `<h3>Confirm order</h3><p>${ask==='withdraw'?'Abandon the oath? The local challenge and its reward will be gone for this tide.':
-      ask==='abandon'?'Release the convoy? You will need to sail this route again from the first port.':
-      ask.startsWith('cut.')?'Spend a drill to remove one '+menu.find(o=>o.id===ask).label+' from your current deck?':
-      ask==='tow'?'Return home and forfeit all unbanked cargo?':'Begin a stronger tide? All island stories, favours, sites, contracts, unclaimed prizes and encounters reset. Your ship and silver carry over.'}</p>
-      <button data-confirm>Proceed</button> <button data-cancel>Cancel</button>` : content(menu);
+    pages.innerHTML=ask?question(ask,menu):pageTabs(stand)+content(menu);
     pages.scrollTop=old;
     pages.querySelector('.coast-lights')?.addEventListener('toggle',e=>{
       if(e.target.open) e.target.scrollIntoView({block:'nearest'});
@@ -372,9 +225,8 @@ export function fleetPanel(dialog,options,show) {
     get('.sea-context').innerHTML='<strong>'+s.bank+' silver</strong><span>'+context+'</span>';
     if (looking||foe) get('[role=status]').textContent='';
     const actions=get('.sea-orders');
-    actions.innerHTML=mode==='view' ? '<button data-close>Back to map</button>'+buttons(contacts(menu))+
-      (prize?tab('prizes','Prizes · '+prize.count):'')+courseButton()+buttons(menu.filter(o=>['rig','defend','kit'].includes(o.id)))+
-      tab('deck','Chart')+tab('log','Log') : '';
+    actions.innerHTML=mode==='view' ? buttons(contacts(menu))+
+      (prize?tab('prizes','Prizes · '+prize.count):'')+courseButton(way())+buttons(menu.filter(o=>['rig','defend','kit'].includes(o.id)))+harbourAtSea(w,s) : '';
     actions.style.setProperty('--cols',Math.min(3,Math.max(1,actions.children.length)));
     if (mapUp) {
       map.set(route,zoomAfter);
@@ -383,6 +235,11 @@ export function fleetPanel(dialog,options,show) {
     get('header [data-close]').textContent=s.shore?'Walk':'Back to map';
   }
   function click(el) {
+    const done=press(el);
+    if (done && dialog.open) focusAfter(dialog,el);
+    return done;
+  }
+  function press(el) {
     const d=el.dataset;
     if (d.room!==undefined && s.below) {
       get('.vault-readout').textContent=d.room;
@@ -432,11 +289,14 @@ export function fleetPanel(dialog,options,show) {
         consult(el.closest('.last-watch')?s.lastWatch?.enemy:undefined);
       }
       if (d.tab==='ships') {hull=Number(d.berth??s.hullId);turn=0;}
-      mode=d.tab;pick=null;ask='';answer=null;
+      mode=d.open??d.tab;pick=null;ask='';answer=null;
       layout.selected=null;
-      layout.group='all';
+      layout.group=null;
       pages.scrollTop=0;
       show();
+      // The last report has been read. It stays on the first page alone.
+      const status=get('[role=status]');
+      if(!['deck','view','island'].includes(mode) && status.textContent===s.note) status.textContent='';
       if(tale!=null) pages.querySelector('.legend[open] summary')?.focus();
       return true;
     }
@@ -447,13 +307,14 @@ export function fleetPanel(dialog,options,show) {
       show();
       return true;
     }
+    if (d.kind) { kind=d.kind;show();return true; }
     if (d.pick) { pick=d.pick;pages.scrollTop=0;show();return true; }
     if (d.zoom) { if (+d.zoom) map.zoom(+d.zoom);else map.centre();return true; }
     if (d.landfall || d.signalCourse) {
       const beacon=d.signalCourse && w.chart.marks.find(m=>m.id===d.signalCourse && m.type==='signal');
       const target=beacon && s.bells && charted(game,beacon) && !s.signals?.[beacon.id]?beacon.at:
-        coastRoutes(game).find(r=>r.id===d.landfall)?.at;
-      if (!target || !seaPath(w,s,target) || (s.shore && !run('cast'))) return true;
+        coastRoutes(game).find(r=>r.id===d.landfall)?.at ?? (goal(game)?.id===d.landfall?goal(game).at:null);
+      if (!target || !seaPath(w,s,target) || !putOut(target)) return true;
       if (!run('course',target)) return true;
       options.plot(target);
       options.sfx.play('setOut');
@@ -464,14 +325,14 @@ export function fleetPanel(dialog,options,show) {
       const lead=d.lead, island=lead.includes('.')?lead.split('.')[0]:null;
       if (island && island===s.shore) {mode='island';pages.scrollTop=0;show();return true;}
       const target=island?port(w,island).landing.water:w.chart.marks.find(m=>m.id===lead).at;
-      if (s.shore && !run('cast')) return true;
+      if (!putOut(target)) return true;
       map.centre();
       pages.scrollTop=0;
       select(target,true);
       return true;
     }
     if ('wreck' in d) {
-      if(s.shore && !run('cast')) return true;
+      if(!putOut(s.flotsam.at)) return true;
       map.centre();
       pages.scrollTop=0;
       select(s.flotsam.at,true);
@@ -563,18 +424,23 @@ export function fleetPanel(dialog,options,show) {
       mode='view';
       pages.scrollTop=0;
     }
-    if (id==='cast') { options.sfx.play('setOut');dialog.close();return true; }
-    if (id==='land' || id==='tow' || id.startsWith('passage.') || id.startsWith('escort.')) {
+    if (id==='cast') {
+      options.sfx.play('setOut');
+      if (s.battle) show();
+      else dialog.close();
+      return true;
+    }
+    if (id==='land' || id==='tow' || /^(passage|pilot|escort)\./.test(id)) {
       chosen=undefined;
       dest=route=null;
-      mode='deck';
+      mode=d.then??'deck';
       pages.scrollTop=0;
       map.centre();
     }
     if (game.battle || id==='land') { dialog.close();return true; }
     const sound=id.startsWith('answer.')?'seaBell':id==='dive.lift'?'relic':id==='dive.pump'?'gear':id==='dive.rise'?'arrive':
       id==='dive.cut'?'flee':id.startsWith('mark.dive-')?'seaBelow':
-      id.startsWith('dive.')?'stepWet':id.startsWith('raise.')||id==='launch'||id.startsWith('rebuild.')?'upgrade':'choose';
+      id.startsWith('dive.')?'stepWet':/^(raise|build)\./.test(id)||id==='launch'||id.startsWith('rebuild.')?'upgrade':'choose';
     options.sfx.play(sound);
     show();
     if (s.dive && !ask) {

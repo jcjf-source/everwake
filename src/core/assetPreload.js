@@ -12,48 +12,41 @@ import { EVENT_BANNER_IMAGES } from '../ui/sceneBanner.js';
 import { SCENE_KINDS } from '../render/sceneArt.js';
 import { COUNTRIES } from '../data/countries.js';
 import { SAMPLE_SOUNDS } from '../audio/sfx.js';
+import { hashString } from './rng.js';
 
-const LOOT_FILES = Object.freeze([
-  'strongbox-shut.webp',
-  'strongbox-open.webp',
-  'reliquary-shut.webp',
-  'reliquary-open.webp',
-]);
-
-const SANCTUARY_FILES = Object.freeze([
-  'sanctuary.webp',
-  'clearing.webp',
-]);
-
-const FIELD_AUDIO_FILES = Object.freeze([
-  'birds.mp3',
-  'wind.mp3',
-]);
-
-const assetUrl = (rel) => new URL(rel, import.meta.url).href;
+const assetUrl = (rel) => new URL(`../../assets/${rel}`, import.meta.url).href;
+const soundUrl = (rel) => new URL(`../audio/${rel}`, import.meta.url).href;
 
 /** Every illustrated 2D art URL used by the game, deduplicated. */
 export function artUrls() {
-  const urls = new Set();
-  for (const file of Object.values(CARD_ART_IMAGES)) urls.add(assetUrl(`../../assets/cards/${file}`));
-  for (const file of Object.values(WEAPON_ART_IMAGES)) urls.add(assetUrl(`../../assets/cards/${file}`));
-  for (const file of Object.values(ICON_ART_IMAGES)) urls.add(assetUrl(`../../assets/icons/${file}`));
-  for (const file of Object.values(TROPHY_ART_IMAGES)) urls.add(assetUrl(`../../assets/icons/${file}`));
-  for (const file of Object.values(ROOM_ART_IMAGES)) urls.add(assetUrl(`../../assets/rooms/${file}`));
-  for (const file of Object.values(EVENT_BANNER_IMAGES)) urls.add(assetUrl(`../../assets/banners/${file}`));
-  for (const kind of SCENE_KINDS) urls.add(assetUrl(`../../assets/banners/${kind}.webp`));
-  for (const country of COUNTRIES) urls.add(assetUrl(`../../assets/lands/${country.id}.webp`));
-  for (const file of LOOT_FILES) urls.add(assetUrl(`../../assets/loot/${file}`));
-  for (const file of SANCTUARY_FILES) urls.add(assetUrl(`../../assets/sanctuary/${file}`));
-  return [...urls];
+  const webp = (names) => names.map((name) => `${name}.webp`);
+  const art = [
+    ['cards', CARD_ART_IMAGES], ['cards', WEAPON_ART_IMAGES], ['icons', ICON_ART_IMAGES], ['icons', TROPHY_ART_IMAGES],
+    ['rooms', ROOM_ART_IMAGES], ['banners', EVENT_BANNER_IMAGES], ['banners', webp([...SCENE_KINDS])],
+    ['lands', webp(COUNTRIES.map((c) => c.id))], ['loot', webp(['strongbox-shut', 'strongbox-open', 'reliquary-shut', 'reliquary-open'])],
+    ['sanctuary', webp(['sanctuary', 'clearing'])],
+  ];
+  return [...new Set(art.flatMap(([folder, files]) => Object.values(files).map((file) => assetUrl(`${folder}/${file}`))))];
 }
 
 /** Sound effects and field ambience URLs (lightweight; full music tracks stream on demand). */
-export function audioUrls() {
-  const urls = new Set();
-  for (const file of Object.values(SAMPLE_SOUNDS)) urls.add(assetUrl(`../audio/${file}`));
-  for (const file of FIELD_AUDIO_FILES) urls.add(assetUrl(`../audio/field/${file}`));
-  return [...urls];
+export const audioUrls = () => [...new Set([...Object.values(SAMPLE_SOUNDS), ...['birds', 'wind'].map((name) => `field/${name}.mp3`)].map(soundUrl))];
+
+/** Where a browser keeps a mark of the art it has had in full: another list of art, or another address, has another mark. */
+export const ART_KEY = 'everwake-art';
+const markOf = (urls) => hashString(urls.join(' ')).toString(36);
+
+/**
+ * Has all of `urls` come to this browser on an earlier visit? Then the game need not wait while the host is asked about
+ * each again (every ten minutes, on GitHub Pages). One the browser has dropped since is fetched when it is shown.
+ * @param {{ getItem: (k: string) => string | null } | null} storage
+ */
+export function artCame(storage, urls) {
+  try { return storage?.getItem(ART_KEY) === markOf(urls); } catch { return false; }
+}
+/** All of it has. */
+export function noteArt(storage, urls) {
+  try { storage?.setItem(ART_KEY, markOf(urls)); } catch { /* full or blocked: waited for next time too */ }
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -21,6 +21,47 @@ function sheet(...vertices) {
   return geo;
 }
 
+/** The old lighthouse up to its lamp floor. The gallery is still broken here,
+ * and whole once the captain has mended it (carvedHarbour.js). */
+export function towerStone({ part, C, box, cyl }) {
+  const stone = C(131, 126, 110), pale = C(232, 218, 178), chalk = C(246, 227, 189), rust = C(170, 61, 38);
+  const dark = C(53, 49, 46), iron = C(48, 68, 72);
+  return [
+    part(cyl(0.46, 0.54, 0.16, 0, 0.08, 0, { seg: 10 }), stone),
+    part(cyl(0.29, 0.4, 0.56, 0, 0.43, 0, { seg: 10 }), pale),
+    part(cyl(0.26, 0.3, 0.25, 0, 0.82, 0, { seg: 10 }), rust),
+    part(cyl(0.21, 0.265, 0.45, 0, 1.16, 0, { seg: 10 }), chalk),
+    part(cyl(0.36, 0.23, 0.13, 0, 1.4, 0, { seg: 10 }), stone),
+    part(cyl(0.37, 0.37, 0.06, 0, 1.485, 0, { seg: 10 }), iron),
+    part(box(0.17, 0.34, 0.055, 0, 0.31, 0.36), dark),
+    part(box(0.23, 0.05, 0.09, 0, 0.49, 0.355), stone),
+    part(box(0.075, 0.17, 0.04, 0, 1.14, 0.236), iron),
+    part(box(0.04, 0.17, 0.075, -0.243, 1.14, 0), iron),
+    part(box(0.25, 0.08, 0.21, 0, 0.1, 0.51), stone),
+  ];
+}
+
+/** Two of the six cottages on the quay. `pane` is how much light is behind the glass. */
+export function cottageRow({ part, C, box, cyl }, pane = 0) {
+  const timber = C(124, 77, 48), rail = C(185, 125, 72), stone = C(131, 126, 110), pale = C(232, 218, 178);
+  const glass = pane ? C(255, 201, 112) : C(53, 49, 46);
+  const out = [];
+  for (const [x, z, roof] of COTTAGES) {
+    out.push(part(box(0.52, 0.43, 0.56, x, 0.21, z), pale),
+      part(box(0.14, 0.28, 0.035, x - 0.08, 0.13, z + 0.28), timber),
+      part(box(0.11, 0.12, 0.035, x + 0.11, 0.26, z + 0.28), glass, pane),
+      part(box(0.11, 0.44, 0.1, x + 0.12, 0.48, z - 0.13), stone));
+    for (const sign of [-1, 1]) {
+      out.push(part(box(0.4, 0.054, 0.68, 0, 0, 0).rotateZ(-sign * 0.54).translate(x + sign * 0.17, 0.51, z), C(...roof)));
+    }
+    out.push(part(box(0.33, 0.22, 0.51, x, 0.44, z), pale));
+  }
+  for (const x of [-0.6, -0.21, 0.48]) out.push(part(cyl(0.028, 0.032, 0.32, x, 0.15, 0.36), timber));
+  out.push(part(box(1.14, 0.052, 0.044, -0.06, 0.22, 0.36), rail));
+  return out;
+}
+export const COTTAGES = Object.freeze([[-0.32, -0.15, [170, 61, 38]], [0.29, -0.34, [42, 119, 117]]]);
+
 export function carvedCoast({ part, C, box, cyl, cone, ico, torus, octa }) {
   const dark = C(53, 49, 46), timber = C(124, 77, 48), rail = C(185, 125, 72), rope = C(220, 185, 119);
   const stone = C(131, 126, 110), pale = C(232, 218, 178), chalk = C(246, 227, 189), rust = C(170, 61, 38);
@@ -63,20 +104,8 @@ export function carvedCoast({ part, C, box, cyl, cone, ico, torus, octa }) {
   }
 
   function lighthouse() {
-    const out = [
-      part(cyl(0.46, 0.54, 0.16, 0, 0.08, 0, { seg: 10 }), stone),
-      part(cyl(0.29, 0.4, 0.56, 0, 0.43, 0, { seg: 10 }), pale),
-      part(cyl(0.26, 0.3, 0.25, 0, 0.82, 0, { seg: 10 }), rust),
-      part(cyl(0.21, 0.265, 0.45, 0, 1.16, 0, { seg: 10 }), chalk),
-      part(cyl(0.36, 0.23, 0.13, 0, 1.4, 0, { seg: 10 }), stone),
-      part(cyl(0.37, 0.37, 0.06, 0, 1.485, 0, { seg: 10 }), iron),
-      part(cyl(0.15, 0.18, 0.26, 0, 1.63, 0, { seg: 8 }), iron),
-      part(box(0.17, 0.34, 0.055, 0, 0.31, 0.36), dark),
-      part(box(0.23, 0.05, 0.09, 0, 0.49, 0.355), stone),
-      part(box(0.075, 0.17, 0.04, 0, 1.14, 0.236), iron),
-      part(box(0.04, 0.17, 0.075, -0.243, 1.14, 0), iron),
-      part(box(0.25, 0.08, 0.21, 0, 0.1, 0.51), stone),
-    ];
+    const out = towerStone({ part, C, box, cyl });
+    out.push(part(cyl(0.15, 0.18, 0.26, 0, 1.63, 0, { seg: 8 }), iron));
     // Broken gallery, with one side of the frame and its roof still hanging on.
     for (let i = 0; i < 10; i++) {
       const a = i * PI / 5, x = Math.sin(a), z = Math.cos(a);
@@ -92,23 +121,6 @@ export function carvedCoast({ part, C, box, cyl, cone, ico, torus, octa }) {
       part(cyl(0.017, 0.027, 0.18, -0.13, 2.08, -0.03, { rz: 0.24 }), iron),
       part(ico(0.17, 0.12, 0.12, -0.5, 0.07, 0.24), stone),
       part(ico(0.11, 0.08, 0.15, 0.52, 0.05, 0.04), pale));
-    return out;
-  }
-
-  function cottages() {
-    const out = [];
-    for (const [x, z, roof] of [[-0.32, -0.15, rust], [0.29, -0.34, copper]]) {
-      out.push(part(box(0.52, 0.43, 0.56, x, 0.21, z), pale),
-        part(box(0.14, 0.28, 0.035, x - 0.08, 0.13, z + 0.28), timber),
-        part(box(0.11, 0.12, 0.035, x + 0.11, 0.26, z + 0.28), dark),
-        part(box(0.11, 0.44, 0.1, x + 0.12, 0.48, z - 0.13), stone));
-      for (const sign of [-1, 1]) {
-        out.push(part(box(0.4, 0.054, 0.68, 0, 0, 0).rotateZ(-sign * 0.54).translate(x + sign * 0.17, 0.51, z), roof));
-      }
-      out.push(part(box(0.33, 0.22, 0.51, x, 0.44, z), pale));
-    }
-    for (const x of [-0.6, -0.21, 0.48]) out.push(part(cyl(0.028, 0.032, 0.32, x, 0.15, 0.36), timber));
-    out.push(part(box(1.14, 0.052, 0.044, -0.06, 0.22, 0.36), rail));
     return out;
   }
 
@@ -196,7 +208,7 @@ export function carvedCoast({ part, C, box, cyl, cone, ico, torus, octa }) {
     ...carvedBoats({part,C,box,octa,beam,sheet}),
     ...carvedContacts({part,C,box,cyl,ico,torus,beam,sheet}),
     'coast:quay': () => jetty(true), 'coast:pier': () => jetty(false), 'coast:skiff': skiff,
-    'coast:lighthouse': lighthouse, 'coast:cottages': cottages, 'coast:palms': palms,
+    'coast:lighthouse': lighthouse, 'coast:cottages': () => cottageRow({ part, C, box, cyl }), 'coast:palms': palms,
     'coast:coral': coral, 'coast:kelp': kelp, 'coast:arch': arch,
   };
 }

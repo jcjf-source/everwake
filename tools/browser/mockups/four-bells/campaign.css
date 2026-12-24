@@ -175,6 +175,9 @@
 #signals [data-tone="queued"]{color:var(--gilt);background:#49271e}
 #signals button:hover,#signals button:focus-visible{background-color:#634031}
 [data-phase=movie] #signals,[data-phase=movie] #enemyMove{display:none}
+#surfacing{padding:5px 12px;text-align:center;line-height:1.3;font-size:.9rem;color:#ffe3bd;background:#3a1418;border-bottom:1px solid #a0523f}
+#surfacing b{font-weight:680;color:#fff1d8}
+#surfacing span{display:block;color:#ffc9a6;font-size:.86rem}
 #stations>span.away:not(.threat){color:var(--gilt);border:1px dashed var(--gilt);background:#64371b61}
 #crossings,#parties{display:grid;gap:.57rem;margin-block:1rem}
 #crossings{grid-template-columns:repeat(4,minmax(0,1fr))}

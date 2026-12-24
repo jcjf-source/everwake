@@ -24,14 +24,23 @@ export function trainStation(s,id) {
   }
   const duties=team.berths[s.hullId]??=[null,null,null];
   duties[skill.station]=id;
-  s.note=skill.name+' assigned to the '+STATION_NAMES[skill.station].toLowerCase()+
-    (s.bells?'. This technique now applies automatically.':'. Tap the intact station during a battle.');
+  s.note=skill.name+' assigned to the '+STATION_NAMES[skill.station].toLowerCase()+'. Tap the intact station during a battle.';
+}
+
+/** A card campaign has every technique with its system rank, so what was
+ * paid to train the crew goes back to the captain. Returns the silver. */
+export function refundTraining(s) {
+  const paid=(s.stations?.known??[]).reduce((sum,id)=>sum+(STATION_SKILLS[id]?.price??0),0);
+  delete s.stations;
+  s.bank+=paid;
+  return paid;
 }
 
 export function stationsFit(s) {
   const team=s.stations;
   const b=s.battle;
   if(team!==undefined) {
+    if(s.bells) return false;
     if(!isPlain(team) || !Array.isArray(team.known) || !Array.isArray(team.berths)
       || team.berths.length!==HULLS.length || new Set(team.known).size!==team.known.length) return false;
     if(!team.known.every(id=>typeof id==='string' && Object.hasOwn(STATION_SKILLS,id) && readyToTrain(s,id))) return false;

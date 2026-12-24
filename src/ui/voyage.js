@@ -1,5 +1,6 @@
 import { crewOrders } from './crewOrders.js';
 import { createGuide } from './seaGuide.js';
+import { saveAlert } from './voyageSave.js';
 import { contactSound, deckSound } from './navalAudio.js';
 import { reachWeather } from '../audio/seaBed.js';
 import { showWatch } from './navalWatch.js';
@@ -89,7 +90,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     <footer><div class="sea-context"></div><p role="status"></p><div class="sea-orders"></div></footer>
     <section hidden class="captains-guide" aria-labelledby="orders-name">
       <div class="guide-top">
-        <h2 id="orders-name">${options?'Captain’s orders':'Skiff orders'}</h2>
+        <h2 id="orders-name">${options?'Guide':'Skiff orders'}</h2>
         <button type="button" data-help>Back aboard</button>
       </div>
       <nav aria-label="Guide topics"></nav>
@@ -114,6 +115,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
   }
   function show() {
     const b = s.battle;
+    if(options) saveAlert(get('header'),options.saveAlert?.());
     if(b?.bells) {
       dialog.dataset.phase='battle';
       ambience.set({weather:reachWeather(s,world),duck:true});
@@ -150,6 +152,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     get('[data-close]').textContent = ['dock','report'].includes(s.phase) ? 'Leave' : 'Pause';
   }
   show();
+  if(options?.page==='tune' && !s.battle) deck('tune');
   dialog.addEventListener('click',e => {
     const el = e.target.closest('button,.dive-hit,.vault-hit');
     if (!el) return;
@@ -167,12 +170,12 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     if (panel?.click(el)) return;
     const id = el.dataset.order;
     const sound=deckSound(s,id);
-    const {kills,losses,finished,chains}=s;
+    const {kills,losses,finished,chains,surfaced}=s;
     view.order(id);
     let result;
     if (panel) {
       if (!options.run(id)) return;
-      result={outcome:s.kills>kills?'won':s.losses>losses && !['cut','flee','dive'].includes(id)?'sunk':null};
+      result={outcome:s.kills>kills?'won':s.losses>losses && !['cut','flee','dive'].includes(id)?'sunk':s.surfaced!==surfaced && id!=='flee'?'dived':null};
       if (!s.battle) panel.reset(!finished && s.finished,s.chains>chains);
     } else {
       result=command(world,s,id);

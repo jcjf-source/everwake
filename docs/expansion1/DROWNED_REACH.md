@@ -6,15 +6,15 @@ This document preserves the original proposal and the short skiff trial. The [ro
 
 ## The playable campaign
 
-Lantern Isle is home to seven hulls across three tiers. Sail to 42 destinations in six seas. Choose any four outposts in a sea, capture its fortress on foot and face its guardian at the dock. Each victory breaks one of six chains on three pillars. The last chain opens the way to the Leviathan.
+Lantern Isle is home to seven hulls across three tiers. Sail to 42 destinations in six seas. Choose any four outposts in the first sea and three in each later one, capture its fortress on foot and face its guardian at the dock. Each victory breaks one of six chains on three pillars. The last chain opens the way to the Leviathan.
 
-Sailing uses a hidden grid in both views. [Four Bells](PLAYTEST.md#what-to-try-in-combat) turns cards and crew into a 3D sailing pass. The expedition deck fights ashore. In the [private preview](ROADMAP.md#which-build-has-what), follow the missing keepers, tune a hull card after securing a dock and hail three lights per sea.
+Sailing uses a hidden grid in both views. [Four Bells](PLAYTEST.md#what-to-try-in-combat) turns cards and crew into a 3D sailing pass. The expedition deck fights ashore. In the [private preview](ROADMAP.md#which-build-has-what), follow the missing keepers, improve a ship card after securing a dock and hail three lights per sea.
 
 ### The ones who stopped
 
 Other wanderers left the sanctuary before you. Their lanterns lost their glow somewhere on the way down. They can still splice rope, shoot, dive and steer. What they lack is the light to go any further alone.
 
-A lantern hangs under [the broken bridge at Lowtide](PLAYTEST.md#the-broken-span). When the tide goes out, somebody knocks from below. After you take Nell aboard the rope hangs empty. Her lantern stays dark. Look in **Log → By your light** after breaking the first chain.
+A lantern hangs under [the broken bridge at Lowtide](PLAYTEST.md#the-broken-span). When the tide goes out, somebody knocks from below. After you take Nell aboard the rope hangs empty. Her lantern stays dark. Look in **Log → Story → By your light** after breaking the first chain.
 
 Lantern Isle is the crew’s one home. Leave the rest of the sea to the dead, the hunters and the occasional stranded wanderer or crew. A dock on the chart marks a safe anchorage. Your own crew handles repairs there. The [six island stories](PLAYTEST.md#six-island-stories) use ruins, wrecks and abandoned machinery to show how people once lived here.
 
@@ -28,7 +28,7 @@ The Drowned Reach is a proposed second world of scattered islands, forgotten set
 
 Keep the existing card combat, exploration memory, procedural generation and permanent character progression. Give the ship its own progression and make the ocean itself a source of danger. Preserve desktop and mobile performance and make future zones easier to add.
 
-This draft proposed an alternative to Thread in [The Six Lands and the Centre](../THE_CENTRE.md). Its names, costs and counts are historical targets. [Section 15](#15-implementation-roadmap) maps the original milestones to the current checklist. [Section 16](#16-first-playable-version) records the original scope of the first playable build.
+This draft proposed an alternative to Thread in [The Six Lands and the Centre](../THE_CENTRE.md). Its names, costs and counts are historical targets. [Section 15](#15-implementation-roadmap) shows where each original milestone stands. [Section 16](#16-first-playable-version) records the original scope of the first playable build.
 
 ## 2. Entering the Drowned Reach
 
@@ -42,7 +42,7 @@ The main menu theme, *Awakening of the Deep*, plays throughout the walk and at t
 
 Press **Walk on**, tap the path or press **W** to start and pause. The game saves at each landing. Reduced motion advances one landing at a time. On the ledge, drag or use the left and right arrows to look around. **Home** centres the view. Tap the view or press **H** to hide or show the controls. **Back to the pass** continues the expedition, while **Return to the sanctuary** ends it safely.
 
-**Private playtest only.** The ordinary game ends at the overlook. Run `npm run preview:reach` from the repository and open the printed link on the same computer. A fresh tab starts on Lantern Isle. Refresh resumes in the same tab. Your normal save stays separate. Press Ctrl+C to stop serving the link. The [playtest guide](PLAYTEST.md#start-here) also covers the separate phone build.
+**Private playtest only.** The public game ends at the overlook. Run `npm run preview:reach` from the repository and open the printed link on the same computer. A fresh tab starts on Lantern Isle. Refresh resumes in the same tab. Your normal save stays separate. Press Ctrl+C to stop serving the link. The [playtest guide](PLAYTEST.md#start-here) also covers the separate phone build and its unlisted link.
 
 Explore the abandoned cottages, gather timber near the quay and wade out along the pier to see the damaged skiff. Walk to the ruined lighthouse for a wider view of the reefs and open water. **Map → Sites** lists discovered landmarks and **Map → Islands** lists the islands you have mapped.
 
@@ -52,7 +52,7 @@ Explore the abandoned cottages, gather timber near the quay and wade out along t
 
 Choose **Shipyard** near the quay to inspect both starters or **Set sail** to leave in the Lantern Skiff. Tap nearby water to move. Tap a new heading while under way, switch to **Run quiet** to slip past patrols, or tap the boat to stop. **Waterline → Steer** plots a course from the waves or the dial. **Ship** opens deck orders. **Chart** lets you plan a longer passage. Win a blockade, go ashore and walk to sites on the same map. Return to your vessel and **Cast off**.
 
-Secure four outposts and the fortress in each sea. Defeat its guardian at the fortress dock to open the next sea. See the [campaign guide](PLAYTEST.md) for refitting, convoys and mid-campaign saves.
+Secure four outposts and the fortress in the first sea, then three and the fortress in each later one. Defeat its guardian at the fortress dock to open the next sea. See the [campaign guide](PLAYTEST.md) for refitting, convoys and mid-campaign saves.
 
 **Export campaign** at the dock or in the captain’s log before closing the preview tab. Load the file from **Menu → Import save** in another Reach preview.
 
@@ -179,7 +179,7 @@ The draft proposed ending the expedition on a wreck. In the [playable campaign](
 
 ## 6. The harbour
 
-The harbour serves as the local sanctuary. The [shipyard, repairs and cargo services](ROADMAP.md#6-harbour-restoration) already work. The buildings below are proposals for showing the ruined settlement grow into a working port.
+The harbour serves as the local sanctuary. The [shipyard, repairs and cargo services](ROADMAP.md#6-harbour-restoration) already work. Five places on Lantern Isle and its great lamp can now be [restored](PLAYTEST.md#restoring-lantern-isle) in the private campaign. The buildings below are the original proposals for showing the ruined settlement grow into a working port.
 
 | Building | Function |
 |---|---|
@@ -266,7 +266,7 @@ Restored lighthouses, sheltered coves, specialised equipment, rituals, favourabl
 
 ## 10. Dynamic ocean systems
 
-**Playable on `feat/reach-living-ocean`.** [Try Widow’s Knot](PLAYTEST.md#try-the-living-ocean-at-widows-knot). Sailed miles move the storm fronts, six hunter and cutter pairs and, after the first chain, the Leviathan. Once an outpost is secure, lightning, the throats of twelve whirlpools and the Leviathan’s wake can damage the ship. The helm forecasts the cost and stops before the hit. A captain can plot around danger, run quiet, repair or accept the loss. Currents change speed and Wake while the player keeps control of the route. Convoy beacons shelter the approach.
+**In the private campaign on `main`.** [Try Widow’s Knot](PLAYTEST.md#try-the-living-ocean-at-widows-knot). Sailed miles move the storm fronts, six hunter and cutter pairs and, after the first chain, the Leviathan. Once an outpost is secure, lightning, the throats of twelve whirlpools and the Leviathan’s wake can damage the ship. The helm forecasts the cost and stops before the hit. A captain can plot around danger, run quiet, repair or accept the loss. Currents change speed and Wake while the player keeps control of the route. Convoy beacons shelter the approach.
 
 The [living ocean checklist](ROADMAP.md#4-living-ocean) tracks implementation. The [sailing guide](PLAYTEST.md#reading-the-water) gives the current rules. The following table and ideas are from the original design.
 
@@ -372,7 +372,7 @@ Keep the existing land's seed and generation unchanged. Derive the second seed o
 
 ### Save compatibility
 
-**Private playtest.** The preview saves to the current tab. A refresh resumes the campaign. [Export campaign](PLAYTEST.md#start-here) before closing the tab, then import the file in a new preview. Importing a first-land save creates a separate playtest copy. The public game refuses saves containing a Reach map.
+**Private playtest.** The local preview saves to the current tab and a refresh resumes the campaign. The phone build saves on the device under its own name. [Export campaign](PLAYTEST.md#start-here) to move a voyage, then import the file in another preview. Importing a first-land save creates a separate playtest copy. The public game refuses saves containing a Reach map.
 
 **Before release.** Repeat the [end-to-end checks](ROADMAP.md#campaign-foundations-and-release-checks) with real first-land saves, including a cleared pass, a battle in progress and a player halfway down the stair. Verify that the map, character and expedition survive the upgrade and a subsequent reload. Check saving and resuming at sea, ashore with the vessel docked and after a wreck.
 
@@ -386,19 +386,19 @@ Fully instantiate only the active world. Rebuild terrain from seed and apply sav
 
 ## 15. Implementation roadmap
 
-Use the [expansion checklist](ROADMAP.md) for progress. The [original nine milestones](https://github.com/jcjf-source/everwake/blob/cab9cfa3d88b4fca02914169d83fbcd7c6fa2913/docs/expansion1/DROWNED_REACH.md#15-implementation-roadmap) mixed early proposals and playable features. This table points each milestone to its current checks.
+Use the [expansion checklist](ROADMAP.md) for progress. The [original nine milestones](https://github.com/jcjf-source/everwake/blob/cab9cfa3d88b4fca02914169d83fbcd7c6fa2913/docs/expansion1/DROWNED_REACH.md#15-implementation-roadmap) mixed early proposals and playable features. This table gives each one’s status on 23 December 2026.
 
-| Original milestone | Where to track it | What to verify |
+| Original milestone | Status in the private campaign | Where to track it |
 |---|---|---|
-| 1. Multi-zone foundations | [Campaign foundations](ROADMAP.md#campaign-foundations-and-release-checks) | Return through the pass and reload a migrated save. |
-| 2. Ocean generation and rendering | [Ocean integration](ROADMAP.md#1-ocean-integration) | Check reachable landings, water quality and camera height. |
-| 3. Sailing | [Living ocean](ROADMAP.md#4-living-ocean) | Change course, land, explore, reboard and sail home. |
-| 4. Harbour and ship progression | [Ship progression](ROADMAP.md#3-ship-progression) and [Harbour restoration](ROADMAP.md#6-harbour-restoration) | Bank a haul, repair and refit. Track rebuilding separately. |
-| 5. Naval combat | [Combat depth](ROADMAP.md#2-combat-depth) | Check the hand, preview, damage, escape and defeat. Boarding remains open. |
-| 6. Ocean hazards | [Living ocean](ROADMAP.md#4-living-ocean) | Read a warning and change course or tactics in time. |
-| 7. Exploration content | [Island diversity](ROADMAP.md#5-island-diversity) and [Signals at sea](PLAYTEST.md#signals-at-sea) | Find a reason to detour and a reason to land in each sea. |
-| 8. Guardians and final boss | [Full voyage](ROADMAP.md#full-voyage) | Break six chains, reach daybreak and start another tide. |
-| 9. Polish and balancing | [Campaign balancing](ROADMAP.md#7-campaign-balancing) | Compare builds, measure human playtime and check real phones. |
+| 1. Multi-zone foundations | Done. The release rehearsal with a real first-land save is open. | [Campaign foundations](ROADMAP.md#campaign-foundations-and-release-checks) |
+| 2. Ocean generation and rendering | Done | [Ocean integration](ROADMAP.md#1-ocean-integration) |
+| 3. Sailing | Done | [Living ocean](ROADMAP.md#4-living-ocean) |
+| 4. Harbour and ship progression | Ships, refits and services done. Rebuilding the harbour is open. | [Ship progression](ROADMAP.md#3-ship-progression), [Harbour restoration](ROADMAP.md#6-harbour-restoration) |
+| 5. Naval combat | Done, including boarding and interrupts | [Combat depth](ROADMAP.md#2-combat-depth) |
+| 6. Ocean hazards | Done | [Living ocean](ROADMAP.md#4-living-ocean) |
+| 7. Exploration content | Done. 42 islands, 18 signals, six stories and 42 dives | [Island diversity](ROADMAP.md#5-island-diversity) |
+| 8. Guardians and final boss | Done | [Full voyage](ROADMAP.md#full-voyage) |
+| 9. Polish and balancing | Open. Needs human playtime and real phones. | [Campaign balancing](ROADMAP.md#7-campaign-balancing) |
 
 The draft also proposed fishing, a resource crafting economy and a dedicated ocean score. These remain ideas for consideration. The current game already has salvage, equipment upgrades, surf, rigging and battle sounds.
 

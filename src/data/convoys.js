@@ -8,10 +8,10 @@ export const CONVOYS=[
   [
     ['Lamp oil','The first lamps have burned dry. Get the oil to the empty belfry before the raiders cut the line.',['gulls','bell']],
     ['The signal wire','String a copper line between the watch stations. The cable ship cannot turn with the wire down.',['steps','moss','pines']],
-    ['First light','Your pilots are taking fire back to the Crown. Protect the flame in the keeper’s brazier.',['pines','tide','gulls','crown']],
+    ['Fire for the Crown','The pilots are taking fire back to the Crown. Protect the flame in the keeper’s brazier.',['pines','tide','gulls','crown']],
   ],[
-    ['Free timber','Take the last timber from the drowned mill. A hull of uncut oak makes a fine prize for the hooks.',['log','rafts']],
-    ['The prison barge','A cutter carries pardons to three gallows. The Queen’s old captains want them torn up.',['knot','tar','oar']],
+    ['Free timber','Take the sound timber from the drowned mill. A hull of uncut oak makes a fine prize for the hooks.',['log','rafts']],
+    ['The prison barge','The Queen’s old barge goes back to three gallows, loaded with nameboards. Her captains want them burned.',['knot','tar','oar']],
     ['A bridge of boats','The tide is drawing the wrecks together. Cover the anchor ship as it cuts a passage to Hullcourt.',['spar','knot','rafts','court']],
   ],[
     ['Under glass','The ice holds the silhouettes of a fishing party. Guard the cutter carrying their last catch.',['white','floe']],
@@ -20,14 +20,14 @@ export const CONVOYS=[
   ],[
     ['The fire pump','The strait is burning under the water. Take a steam pump to the dry wells.',['stove','flint']],
     ['The forge train','Tow a live furnace out of the ruins. Its glow gives the tender away for miles.',['smoke','ore','anvil']],
-    ['Clean air','Lead a ship full of fresh water down the vent line. The last valve lies under the Iron Kiln.',['slag','flint','stove','kiln']],
+    ['Clean air','Lead a ship full of fresh water down the vent line. The main valve lies under the Iron Kiln.',['slag','flint','stove','kiln']],
   ],[
-    ['Green fingers','A nursery skiff is moving a cutting that shrinks from the light. Keep its canopy intact.',['mint','fern']],
-    ['The rust harvest','The apothecary needs copper blossom from three coasts. Its scent draws reef beasts.',['fang','copper','coil']],
+    ['Green fingers','A pilots’ skiff is moving a cutting that shrinks from the light. Keep its canopy intact.',['mint','fern']],
+    ['The rust harvest','The pilots want copper blossom from three coasts. Its scent draws reef beasts.',['fang','copper','coil']],
     ['A graft of salt','The root is healing over. Get the tender to the Maw with the grafts still alive.',['vine','mint','coil','maw']],
   ],[
     ['The ferryman','A ferryman has agreed to carry letters to the drowned. His passengers have been waiting a century.',['keel','march']],
-    ['Roll call','A clerk bears the names of the missing. Dead officers will try to erase their defeat.',['vigil','cross','brass']],
+    ['Roll call','The tender carries the names of the missing, copied onto sailcloth. Dead officers want the list sunk.',['vigil','cross','brass']],
     ['The homecoming','An empty ship will collect the lost at three headlands. Bring it home to the Port of Silence.',['lace','keel','vigil','fleet']],
   ],
 ];

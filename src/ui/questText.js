@@ -16,8 +16,8 @@ import { hexEquals } from '../world/hex.js';
 const HOW = Object.freeze({
   guard: 'Tap a site on the skyline to walk there; beat its guard to prove a technique, then master it at the Insight stone.',
   home: 'Every step, gather and fight wakes the land.',
-  keeper: 'Track the keeper in Map → Journey. Defeat it to break a seal.',
-  seals: 'Three keepers each hold a fallen keep, marked on the Map. Each falls fastest to one kind of harm: spells, plain blows or Bleed.',
+  keeper: 'Track the keeper in Atlas → Journey. Defeat it to break a seal.',
+  seals: 'Three keepers each hold a fallen keep, marked in the Atlas. Each falls fastest to one kind of harm: spells, plain blows or Bleed.',
   frontier: `Travel at least ${TIERS.find((t) => t.id === 'deep').from} hexes from the sanctuary. Even lone beasts there offer techniques.`,
   deepLord: 'Find a lair in the Ashen Waste, the Pale Reach or the Gloamwood. Defeat its lord for a permanent bonus to attack, defence or focus.',
   legendary: 'Choose a legendary technique after a fight or learn one at a site in the Deep Frontier.',
@@ -41,10 +41,10 @@ export function questLog(game) {
     if (id === 'keeper' && keeper) {
       const name = ENEMY_TYPES[keeper.type].name;
       q.how = q.done ? `You defeated the ${name} and broke its seal.`
-        : `Find the ${name} in Map → Journey. Defeat it to break one of the stair’s seals.`;
+        : `Find the ${name} in Atlas → Journey. Defeat it to break one of the stair’s seals.`;
     }
     if (QUESTS[id].optional) q.optional = true;
-    if (id === 'warden' && q.done) q.how = 'Track the Drowned Reach in Map → Journey. The cliff stair stays open.';
+    if (id === 'warden' && q.done) q.how = 'Track the Drowned Reach in Atlas → Journey. The cliff stair stays open.';
     if (id === 'finalSeal' && done.includes('warden')) q.how = 'The stair is open. Defeat the remaining keeper to break the last seal.';
     if (!q.done && !game.interior && (id === 'keeper' || id === 'finalSeal')) {
       const target = id === 'keeper' ? keeper : keepersOf(game).find((k) => k.health > 0);

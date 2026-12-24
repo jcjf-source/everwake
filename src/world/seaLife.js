@@ -1,10 +1,12 @@
 import { hexDistance } from './hex.js';
 import { deepSailing } from './seaLanes.js';
-import { sheltered } from './seaWeather.js';
+import { hunterRange, sheltered } from './seaWeather.js';
 
+// The charts drawn before each track carried its own.
 const hunters=['reef','kraken','siren','eel','hydra','siren'];
 const cutters=['Little Tern','Kiln Finch','Snow Petrel','Cinder Kite','Reed Warbler','Night Heron'];
-export const WASH=3;
+// Its wake spreads as the chains that held it part.
+export const washOf=s=>s.chains>=5?5:s.chains>=3?4:3;
 
 // Position belongs to sailed distance. Looking through the glass, thinking
 // through a hand, closing the tab and restoring a contact all hold the watch.
@@ -24,7 +26,7 @@ export function roamer(track,s,mile=s.miles) {
   const phase=mod(mile+sea*7+s.season*32,64);
   const ahead=3+Math.floor((Math.abs(phase-32)+2*(mile%2))/4);
   const distress=phase>=16 && phase<48;
-  return {id,sea,type:'hunt',kind:hunters[sea],roaming:true,...pose(path,index),
+  return {id,sea,type:'hunt',kind:track.kind??hunters[sea],roaming:true,...pose(path,index),
     cutter:{...pose(path,index+ahead),name:cutters[sea]},
     rescue:distress?8+sea*4:0,left:distress?48-phase:0};
 }
@@ -55,7 +57,7 @@ export function seaMark(w,s,id) {
 export function roamingContact(w,s,tracks,at,mile,wake) {
   if(!tracks.length || sheltered(w,s,at)) return;
   if(s.quiet && wake<70) return;
-  const reach=s.quiet?0:wake>=70?2:1;
+  const reach=hunterRange(s,wake);
   for(const t of tracks) {
     const h=t.path[mod(indexOf(t,mile),t.path.length)];
     if(hexDistance(at,h)<=reach) return roamer(t,s,mile);
@@ -77,5 +79,5 @@ export function leviathan(w,s,mile=s.miles) {
 
 export function inWash(w,s,h,mile) {
   const shadow=leviathan(w,s,mile);
-  return !!shadow && hexDistance(h,shadow.at)<=WASH;
+  return !!shadow && hexDistance(h,shadow.at)<=washOf(s);
 }

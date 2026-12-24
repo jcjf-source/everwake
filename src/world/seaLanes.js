@@ -69,6 +69,9 @@ function migration(w,centres,blocked,tracks) {
   return path;
 }
 
+// The hunter that roams each sea's deep water, never of the kind that guards its chain.
+const ROAMERS=['reef','raider','eel','corsair','eel','ghost'];
+
 export function chartLanes(w,marks) {
   const centres=[],flow=new Map(),tracks=[],arrows=[],ports=new Set();
   const blocked=new Set(marks.map(m=>hexKey(m.at)));
@@ -106,7 +109,7 @@ export function chartLanes(w,marks) {
     current(run,sea,RIM+1);
     for(const at of run) for(const h of hexesInRange(at,2)) wide.add(hexKey(h));
     const back=lane(w,b,a,blocked,wide);
-    if(back) tracks.push({id:'roam-'+sea,sea,path:[...run.slice(0,-1),...back.slice(0,-1)]});
+    if(back) tracks.push({id:'roam-'+sea,sea,...(w.generatorVersion<4?{}:{kind:ROAMERS[sea]}),path:[...run.slice(0,-1),...back.slice(0,-1)]});
   }
   for(const eye of centres) {
     const {at,spin,sea}=eye;

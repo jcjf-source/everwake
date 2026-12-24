@@ -1,4 +1,5 @@
 import { HULLS, TIERS } from '../data/hulls.js';
+import { winsOn } from '../data/harbourLevels.js';
 import { roleFor } from './roles.js';
 import { canTune } from './tuning.js';
 
@@ -8,7 +9,7 @@ export const SPECIALISE_WINS=2, VETERAN_WINS=5;
 // Switching roles and changing a trained sailor's post are free in port.
 export function hullTraining(ship,hullId=ship.hullId) {
   const tier=HULLS[hullId].tier;
-  const wins=ship.hullWins?.[hullId]??0;
+  const wins=winsOn(ship,hullId);
   const price=[24,38,54][tier-1];
   const available=ship.fleet.includes(hullId) && canTune(ship) && wins>=SPECIALISE_WINS;
   const chains=2*tier-1;

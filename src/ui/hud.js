@@ -125,6 +125,7 @@ export function createHud(el, handlers) {
   el.coordsToggle.addEventListener('click', () => {
     const on = el.coordsToggle.getAttribute('aria-pressed') !== 'true';
     el.coordsToggle.setAttribute('aria-pressed', String(on));
+    el.coordsToggle.textContent = on ? 'On' : 'Off';
     handlers.onToggleCoords(on);
   });
   el.zoomIn.addEventListener('click', () => handlers.onZoomStep(1.25));
@@ -345,7 +346,7 @@ export function createHud(el, handlers) {
       const make = (b, i, extra = '', { small = false } = {}) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `hud-button ${small ? 'hud-button--small' : 'hud-button--action'} hud-button--${b.kind}${extra}`;
+        btn.className = `hud-button ${small ? 'hud-button--small' : 'hud-button--action'} hud-button--${b.kind}${b.lead ? ' hud-button--lead' : ''}${extra}`;
         if (b.resource) btn.dataset.resource = b.resource;
         if (b.poi) btn.dataset.poi = b.poi;
         btn.dataset.index = String(i);

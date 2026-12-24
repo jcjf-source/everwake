@@ -70,8 +70,11 @@ import { planRoute } from './movement.js';
  */
 export const WAKE_UNITS = 40;
 
-/** The Wake now: the expedition's, or 0 between expeditions. */
-export const wakeOf = (game) => (game.expedition?.status === 'active' ? game.expedition.wake ?? 0 : 0);
+/**
+ * The Wake now: the expedition's, or 0 between expeditions. It belongs to the first land: in the Reach nothing could
+ * lower it, so there it does nothing, and it waits (in the save) for the climb back.
+ */
+export const wakeOf = (game) => (game.expedition?.status === 'active' && !game.world?.harbour ? game.expedition.wake ?? 0 : 0);
 
 /** The index in WAKE_BANDS of the band `wake` falls in. */
 export function bandIndexAt(wake) {

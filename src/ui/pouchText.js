@@ -31,7 +31,7 @@ export function pouchRows(pouch) {
     const def = battleCardDef(c.id);
     const name = chargedName(c.id, c.charges);
     return {
-      index, card: c.id, name, detail: `${def.about} (of ${describeUses(def.charges)} when new)`,
+      index, card: c.id, name, detail: c.charges < def.charges ? `${def.about} ${describeUses(def.charges)} when new.` : def.about,
       drop: { text: 'Drop', label: `Drop ${name}: it is gone for good` },
     };
   });
@@ -85,7 +85,7 @@ export function describeDisciplines(list, need = 3) {
 export const DISCIPLINE_NAMES = Object.freeze({ bleed: 'Bleed', burn: 'Burn', expose: 'Expose', guard: 'Guard', flurry: 'Flurry', spell: 'Spellcraft', control: 'Control', followUp: 'Follow-up' });
 export const DISCIPLINE_TEXT = Object.freeze({
   bleed: 'the Bleed you deal is 1 deeper', burn: 'the Burn you deal is 2 deeper', expose: 'Exposed adds 1 more',
-  guard: 'every block blocks 1 more', flurry: '1 more energy on the first turn', spell: '2 more Focus from the start',
+  guard: 'every block blocks 1 more', flurry: 'your first card each fight doesn’t count towards the two a turn', spell: '2 more Focus from the start',
   control: '3 Ward from the start', followUp: 'your first follow-up each turn draws a card',
 });
 
@@ -208,6 +208,7 @@ export function describePouchEvent(e) {
 export function describeSetAsideRefused(reason) {
   switch (reason) {
     case 'notHere': return 'You can change what’s set aside at a camp, an attuned waystone, a fallen keep or a lair.';
+    case 'notDocked': return 'You can change what’s set aside beside your ship, at Lantern Isle or any island you have secured.';
     case 'asideFull': return 'Three cards are set aside already. Bring one back first.';
     case 'minDeck': return 'A deck can’t go below 5 cards.';
     case 'noCard': return 'That card is not in your deck.';

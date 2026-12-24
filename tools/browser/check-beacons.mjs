@@ -45,8 +45,10 @@ try {
   await sail();
   await shot('approach');
   await click('[data-helm=log]');
-  await wait("!!document.querySelector('details.coast-lights')");
+  await wait("!!document.querySelector('#voyage[open] nav [data-tab=leads]')");
   await s.settleDialog('#voyage');
+  await click('#voyage nav [data-tab=leads]');
+  await wait("!!document.querySelector('details.coast-lights')");
   await click('.coast-lights summary');
   await shot('log');
   await click('[data-lead="bell.light"]');
@@ -77,6 +79,9 @@ try {
   await shot('phone');
   assert.deepEqual(await state(),arrived);
   await click('[data-helm=log]');
+  await wait("!!document.querySelector('#voyage[open] nav [data-tab=leads]')");
+  await s.settleDialog('#voyage');
+  await click('#voyage nav [data-tab=leads]');
   await wait("!!document.querySelector('.coast-lights')");
   await s.settleDialog('#voyage');
   await click('.coast-lights summary');

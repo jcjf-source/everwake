@@ -56,7 +56,8 @@ import { BASE_HEX_SIZE } from './camera.js';
 import { terrainHeight, UNKNOWN_HEIGHT, isWaterTerrain, TILT_SQUASH } from './tiltView.js';
 import { COAST_WATER, shoreStyle } from './coastStyle.js';
 import { lightTide, reachDepth, reachSheen, reachLift, reachRipple, reachFoam } from './reachTide.js';
-import { seaWaves } from './seaDetail.js';
+import { foamTile, seaWaves } from './seaDetail.js';
+import { shoreOf, strandAt, strandEdge, strandWash, strandSlope, strandCliff } from './strand.js';
 import {
   tileColour, EDGE_NEIGHBOURS, SOIL_MIX, UNKNOWN_TOP, UNKNOWN_FADE_RINGS, unknownVeil,
   WATER_CALM, WATER_STORM, REMEMBERED_MIX, REMEMBERED_LAND, RIDGE_WAYS,
@@ -201,7 +202,7 @@ const TONES = 12;
 const PLAIN_WATER = waterTone(LOOKS[0].water);
 const COAST_TONES = Object.fromEntries(Object.entries(COAST_WATER).map(([id, style]) => [id, waterTone(style)]));
 
-const WATER_ATTRS = { position: 3, aVeil: 1, aShoreD: 1, aDepth: 1, aShoreDir: 2, aSea: 1, aNear: 3, aFar: 3, aStill: 3, aLights: 3 };
+const WATER_ATTRS = { position: 3, aVeil: 1, aShoreD: 1, aDepth: 1, aShoreDir: 2, aSea: 1, aNear: 3, aFar: 3, aStill: 3, aLights: 3, aStrand: 4 };
 
 /** Buffers for the surface of up to `hexes` water hexes (waterSurfaceArrays fills them). The index never changes. */
 export function waterSurfaceBuffers(hexes) {
@@ -219,6 +220,7 @@ export function waterSurfaceBuffers(hexes) {
     aSea: new Float32Array(points),
     aShoreDir: new Float32Array(points * 2),
     aNear: new Float32Array(points * 3), aFar: new Float32Array(points * 3), aStill: new Float32Array(points * 3), aLights: new Float32Array(points * 3),
+    aStrand: new Float32Array(points * 4),
   };
 }
 
@@ -284,11 +286,13 @@ function retainWater(out, waters, byKey, previous, stableSea) {
  *  - aShoreDir (2 a point): the way to the nearest known land, a unit vector, or 0 with none near
  *    (foam and waves run towards the shore);
  *  - aNear, aFar, aStill, aLights (3 each): how it looks by its country (a hex's `tone`, waterTone; the green
- *    country's if not given), averaged over the hexes the point is on.
+ *    country's if not given), averaged over the hexes the point is on;
+ *  - with `shoreAt(hex)` (the Reach: a known land's shoreOf, strand.js), aStrand (4): the beach's colour and
+ *    width, and the points on the land's edge are lifted to the beach's back. Without it, all 0 and flat.
  * This runs on every repaint of the terrain that has water in it, so it allocates little: typed
  * arrays throughout, and each point's values worked out once however many hexes share it.
  */
-export function waterSurfaceArrays(waters, isLand, into = null, previous = null) {
+export function waterSurfaceArrays(waters, isLand, into = null, previous = null, shoreAt = null) {
   const out = into ?? waterSurfaceBuffers(waters.length);
   if (out.hexes < waters.length) throw new RangeError(`room for ${out.hexes} water hexes, ${waters.length} given`);
   const byKey = new Map();
@@ -332,8 +336,11 @@ export function waterSurfaceArrays(waters, isLand, into = null, previous = null)
   };
   const landX = new Float64Array(18);
   const landZ = new Float64Array(18);
+  const shores = [];
+  const away = new Float64Array(18);
+  const beach = new Float64Array(5);
   const probe = { q: 0, r: 0 };
-  const { position, aVeil, aShoreD, aDepth, aShoreDir, aSea } = out;
+  const { position, aVeil, aShoreD, aDepth, aShoreDir, aSea, aStrand } = out;
   const toned = [out.aNear, out.aFar, out.aStill, out.aLights];
   for (let wi = 0; wi < waters.length; wi++) {
     if (retained && retained[wi] >= 0) continue;
@@ -346,6 +353,7 @@ export function waterSurfaceArrays(waters, isLand, into = null, previous = null)
         probe.q = w.h.q + dq; probe.r = w.h.r + dr;
         if (!isLand(probe)) continue;
         landX[lands] = SQ3 * (probe.q + probe.r / 2); landZ[lands] = 1.5 * probe.r;
+        if (shoreAt) shores[lands] = shoreAt(probe);
         lands += 1;
       }
     }
@@ -394,10 +402,23 @@ export function waterSurfaceArrays(waters, isLand, into = null, previous = null)
         for (let i = 0; i < TONES; i++) toned[(i / 3) | 0][v * 3 + (i % 3)] = onTone[i];
         aShoreD[v] = d; aVeil[v] = veil; aDepth[v] = d < 2 ? Math.min(depth, 0.12 + 1.1 * d) : depth;
         aShoreDir[v * 2] = sx; aShoreDir[v * 2 + 1] = sz; aSea[v] = sea;
+        if (shoreAt) {
+          // (Half way out to a corner the beach is as wide as at the corner, so its edge runs straight between them.)
+          const k = p >= 7 && p <= 12 ? p - 6 : p;
+          const kx = w.x + WATER_TOP.points[k][0], kz = w.z + WATER_TOP.points[k][1];
+          for (let i = 0; i < lands; i++) away[i] = Math.max(0, hexNorm(kx - landX[i], kz - landZ[i]) - 0.8660254);
+          strandAt(beach, away, shores, lands);
+          for (let i = 0; i < 4; i++) aStrand[v * 4 + i] = beach[i];
+          if (k === p) position[v * 3 + 1] = beach[4];
+        }
       } else {
         aShoreD[v] = aShoreD[at]; aVeil[v] = aVeil[at]; aDepth[v] = aDepth[at]; aSea[v] = aSea[at];
         aShoreDir[v * 2] = aShoreDir[at * 2]; aShoreDir[v * 2 + 1] = aShoreDir[at * 2 + 1];
         for (const a of toned) for (let i = 0; i < 3; i++) a[v * 3 + i] = a[at * 3 + i];
+        if (shoreAt) {
+          position[v * 3 + 1] = position[at * 3 + 1];
+          for (let i = 0; i < 4; i++) aStrand[v * 4 + i] = aStrand[at * 4 + i];
+        }
       }
     }
   }
@@ -805,6 +826,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     uTide: { value: new THREE.Vector4(0,0,0,0) },
     uTideWaves: { value: null },
     uTideFoam: { value: null },
+    uStrand: { value: 0 }, // whether this land has beaches (strand.js): the Reach's
     uStorm: { value: 0 },
     uWake: { value: 0 },
     // The day (dayLight.js): how far into night, the warmth of dawn and dusk, and how much of the sun's sparkle is on the water.
@@ -921,7 +943,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       }
       ${PLACE}`,
     fLast: FOOT('-vGround.z'),
-    fDecl: `uniform float uDetail; uniform float uLandQ; uniform float uTime; uniform vec2 uPx; varying vec3 vGround;\n${BACKDROP}
+    fDecl: `uniform float uDetail; uniform float uLandQ; uniform float uTime; uniform vec2 uPx; uniform float uStrand; varying vec3 vGround;\n${BACKDROP}
       varying vec3 vBase2; varying vec2 vLand; varying float vMixed;\n${PLACE_DECL}\n${NOISE}\n${STREWN}\n${COUNTRY_GROUND}`,
     fRoughness: 'roughnessFactor = landRough;',
     fEmissive: 'totalEmissiveRadiance += landGlow;',
@@ -982,6 +1004,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
           vec3 soil = mix(base, countrySoil(kind), min(1.0, vGround.x * 1.24)) * strata;
           float lip = smoothstep(0.075, 0.035, below + (uLandQ > 0.5 ? 0.03 * vn(p * 8.0) : 0.0)) * step(0.3, vGround.x);
           c = mix(soil, top * 0.9, lip);
+          ${strandCliff}
         }
       } else if (vUp < 0.5) {
         c *= 0.6;
@@ -1024,14 +1047,14 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     glint: [0.07, 0.4],
     vDecl: `uniform vec4 uKeel; uniform vec4 uTide; uniform float uStorm; uniform float uWaterTime;
   attribute float aShoreD; attribute float aDepth; attribute vec2 aShoreDir; attribute float aSea; varying float vShoreD; varying float vDepth; varying vec2 vShoreDir; varying float vSea;
-  attribute vec3 aNear; attribute vec3 aFar; attribute vec3 aStill; attribute vec3 aLights; varying vec3 vNear; varying vec3 vFar; varying vec3 vStill; varying vec3 vLights;\n${PLACE_DECL}`,
-    vBegin: `vNear = aNear; vFar = aFar; vStill = aStill; vLights = aLights; vShoreD = aShoreD; vDepth = aDepth; vShoreDir = aShoreDir; vSea = aSea;\n${PLACE}\n${reachLift}`,
+  attribute vec3 aNear; attribute vec3 aFar; attribute vec3 aStill; attribute vec3 aLights; attribute vec4 aStrand; varying vec3 vNear; varying vec3 vFar; varying vec3 vStill; varying vec3 vLights; varying vec4 vStrand;\n${PLACE_DECL}`,
+    vBegin: `vNear = aNear; vFar = aFar; vStill = aStill; vLights = aLights; vShoreD = aShoreD; vDepth = aDepth; vShoreDir = aShoreDir; vSea = aSea; vStrand = aStrand;\n${PLACE}\n${reachLift}`,
     fDecl: `uniform float uWaterTime; uniform float uStorm; uniform float uWaterQ; uniform vec3 uSunDir; uniform float uDay; uniform float uNight; uniform vec3 uAbsorb; uniform vec3 uSkyCol; uniform vec3 uSunCol;
   uniform vec4 uKeel; uniform vec2 uHull; uniform vec4 uTide; uniform vec2 uPx;
-  uniform sampler2D uTideWaves; uniform sampler2D uTideFoam; uniform float uWake;
+  uniform sampler2D uTideWaves; uniform sampler2D uTideFoam; uniform float uWake; uniform float uStrand;
   uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uShallowStorm; uniform vec3 uDeepStorm; uniform vec3 uAbyss; uniform vec3 uAbyssStorm;
   varying float vShoreD; varying float vDepth; varying vec2 vShoreDir; varying float vSea;
-  varying vec3 vNear; varying vec3 vFar; varying vec3 vStill; varying vec3 vLights;\n${PLACE_DECL}\n${NOISE}\n${STREWN}\n${seaWaves}
+  varying vec3 vNear; varying vec3 vFar; varying vec3 vStill; varying vec3 vLights; varying vec4 vStrand;\n${PLACE_DECL}\n${NOISE}\n${STREWN}\n${seaWaves}
   // The gap between the nearest two of a field of drifting points: small along the cells' edges.
   float cellEdge(vec2 p, float t){
     vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
@@ -1131,8 +1154,13 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     vec4 sw = swell(wP, uWaterTime, uStorm, wSea > 0.0 && vShoreD > 0.0) * wSea * smoothstep(0.0, 0.5, vShoreD);
     // How far along a shore (the phase its lapping, its surf and its waves share), within a wave's reach of one.
     float wAlong = uWaterQ > 0.5 && vShoreD < 1.0 ? vn(wP * 0.8) * 6.2831 : 0.0;
+    // The Reach's beaches (strand.js): how wide, the wave's time and how far up it is and will be, the way to the
+    // tide's edge (under 0 on the sand); then how much of this is sand, and how wet.
+    float sWide = 0.0, sPhase = 0.0, sRun = 0.0, sHigh = 0.0, sSea = 1.0, sDry = 0.0, sGloss = 0.0;
+    vec4 tideLace = vec4(0.0);
     {
       float t = uWaterTime, d = vShoreD;
+      ${strandEdge}
       vec3 shallow = vNear * mix(vec3(1.0), uShallowStorm / uShallow, uStorm), deep = vFar * mix(vec3(1.0), uDeepStorm / uDeep, uStorm);
       vec3 c = mix(deep, shallow, exp(-uAbsorb * vDepth * 2.6));
       // Out from every shore the sea goes on darkening, to a blue no lake has; broad patches of it lie lighter and darker.
@@ -1153,7 +1181,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       }
       float line = 0.0;
       // (lap is never past 0.09, so past 0.39 neither line of foam is there.)
-      if (d < 0.4) {
+      if (d < 0.4 && uStrand < 0.5) {
         float along = uWaterQ > 0.5 ? wAlong : (wP.x + wP.y) * 2.0;
         float lap = 0.04 * sin(t * 1.3 + along) + (uWaterQ > 0.5 ? 0.05 * vn(wP * 4.0 + t * 0.25) : 0.0);
         line = smoothstep(0.05, 0.0, abs(d - 0.05 - lap)) + 0.5 * smoothstep(0.035, 0.0, abs(d - 0.22 - lap * 1.5));
@@ -1205,6 +1233,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         float lap=(1.-smoothstep(.02,.15,abs(keel-.72+.10*grain)))*.28;
         wFoam=max(wFoam,(lap+uHull.y*(bow+.68*wash))*(.21+.67*grain));
       }
+      ${strandWash}
       c = mix(c, vec3(0.72, 0.78, 0.75), wFoam);
       if (vStill.x > 0.01) {
         // Ice: whole by the land, in floes out at sea.
@@ -1250,6 +1279,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         grad += vShoreDir * cos(vShoreD * 9.0 + uWaterTime * 1.6 + wAlong) * 0.18 * smoothstep(0.9, 0.1, vShoreD) * (1.0 + uStorm);
       }
       grad *= (1.0 - 0.96 * wIce) * (1.0 - 0.45 * vStill.y);
+      ${strandSlope}
       wN = normalize(vec3(-grad.x, 1.0, -grad.y));
       normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
     }`,
@@ -1283,7 +1313,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         float toward = max(dot(normalize(V.xz), normalize(uSunDir.xz)), 0.0);
         float toward2 = toward * toward;
         float sss = toward2 * toward2 * (0.4 + 0.6 * wCrest) * (0.35 + 0.65 * exp(-vDepth * 1.5)) * (1.0 - 0.6 * uStorm);
-        reflectedLight.indirectDiffuse += vec3(0.55, 0.42, 0.22) * sss * 0.06 * uDay;
+        reflectedLight.indirectDiffuse += vec3(0.55, 0.42, 0.22) * sss * 0.06 * uDay * (1.0 - sDry);
       }
       // The sky in the water: every wave mirrors a little of it, more where its face leans away from the eye
       // (Schlick's Fresnel, eased so it shows from the map's high eye), paler towards the horizon and warm
@@ -1343,7 +1373,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   /** The water surface's buffers (waterSurfaceBuffers): kept, and grown when a repaint has more water than they hold. */
   let waterBuf = null;
   /** Refill the water's surface from this repaint's water hexes (waterSurfaceArrays). */
-  function buildWater(waters, isLand, previous) {
+  function buildWater(waters, isLand, previous, shoreAt) {
     const n = waters.length;
     waterSurface.visible = n > 0;
     if (!n) return;
@@ -1359,9 +1389,10 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       waterSurface.geometry.dispose();
       waterSurface.geometry = geo;
     }
-    waterSurfaceArrays(waters, isLand, waterBuf, previous);
+    waterSurfaceArrays(waters, isLand, waterBuf, previous, shoreAt);
     const geo = waterSurface.geometry;
     for (const [name, per] of Object.entries(WATER_ATTRS)) {
+      if (name === 'aStrand' && !shoreAt) continue;
       const a = geo.attributes[name];
       // Only the part filled is sent to the GPU.
       a.updateRange.offset = 0;
@@ -1506,6 +1537,16 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     // Which country a hex is of, if it is known (nothing of one past the fog may show), and how they run together.
     const spot = { q: 0, r: 0 };
     const borderOf = countryBorders((q, r) => { spot.q = q; spot.r = r; return known(spot) ? countryIndex(tileAt(spot).country) : -1; });
+    const shores = new Map();
+    const shoreAt = (n) => {
+      const key = fogKey(n.q, n.r);
+      if (!shores.has(key)) {
+        const tile = tileAt(n);
+        const tc = tileColour(tile, COUNTRY_IDS[borderOf(n.q, n.r).a]).map((v) => lin(v * LIFT));
+        shores.set(key, shoreOf(tile.terrain, tc, terrainHeight(tile.terrain, tile.elevation) / BASE_HEX_SIZE));
+      }
+      return shores.get(key);
+    };
     const outVeil = frame.inside ? REMEMBERED_MIX : REMEMBERED_LAND;
     const outWaterVeil = frame.inside ? REMEMBERED_WATER : REMEMBERED_LAND_WATER;
     const tones = new Map();
@@ -1621,7 +1662,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     sight.forget();
     // A different neighbour can change the colour or depth at a shared edge.
     if (!reuse || waters.length !== reuse.waters.length || waters.some((w, i) => w !== reuse.waters[i])) {
-      buildWater(waters, isLand, reuse?.waters);
+      buildWater(waters, isLand, reuse?.waters, U.uStrand.value ? shoreAt : null);
     }
     return { box, veilMap, waters, clearAt };
   }
@@ -2225,6 +2266,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     if (frame.ocean) fillOcean ??= frame.ocean(scene,U);
     fillOcean?.(frame);
     const tide=boat ?? frame.tide;
+    U.uStrand.value=Number(!!(tide || frame.harbour));
+    if (U.uStrand.value) U.uTideFoam.value ||= foamTile();
     U.uTide.value.set(Number(!!tide),tide?.chains??0,Number(!!tide?.released),0);
     if (frame.boatWake) fillBoatWake ??= createGlBoatWake(scene,U);
     fillBoatWake?.(frame.boatWake,view.size);

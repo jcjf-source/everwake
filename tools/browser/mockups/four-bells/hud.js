@@ -14,7 +14,7 @@ import { BELLS, STATIONS, FAULT } from '../../../../src/bells/cards.js';
 import { clamp } from '../sea-duel/courses.js';
 import { HULL } from '../../../../src/bells/battle.js';
 import { renderFan, layout } from './hand.js';
-import { inspectOrder, orderEffect, orderHint, orderKind } from './outcomes.js';
+import { attackLine, inspectOrder, orderEffect, orderHint, orderKind } from './outcomes.js';
 import { changeHint, labelSpot, landing } from './courseGuide.js';
 import { OPENING } from '../../../../src/bells/deck.js';
 
@@ -35,6 +35,10 @@ export function build(cardOrders=false) {
     get('hand').setAttribute('aria-label','Hand of order cards');
     get('commit').firstElementChild.innerHTML=art('bell');
     get('numbers').setAttribute('role','group');
+    const plate=document.createElement('span');
+    plate.id='armour';
+    plate.hidden=true;
+    get('foe').before(plate);
   }
   new ResizeObserver(layout).observe(get('hand'));
   for(const [i,bell] of BELLS.entries()) {
@@ -177,19 +181,32 @@ function headers(p,current=null) {
   get('hull').innerHTML=now.hp+' <span>/ '+maximum+'</span>';
   get('foe').innerHTML=now.foe+' <span>/ '+s.maxFoe+'</span>';
   meter('playerBar',now.hp,projected.hp,maximum);
+  get('playerBar').toggleAttribute('data-low',now.hp<=maximum/3);
   meter('enemyBar',now.foe,projected.foe,s.maxFoe);
   const wake=now.wake+(projected.wake!==now.wake?' → '+projected.wake:'');
   get('wake').innerHTML=art('wave')+' Wake '+wake+(!current && p.breach?' · Breach!':'');
+  get('wake').style.setProperty('--wake',Math.min(1,projected.wake/100));
   get('wake').classList.toggle('danger',(!current&&p.breach)||projected.wake>=70);
   const a=p.incoming;
   const status=get('enemyOrder');
   if(s.cardOrders===true) {
     const stopped=!p.reason && (p.stopped || p.transition || p.sunk);
-    const line=!now.foe?'Defeated':stopped?p.sunk?'Sinking':p.transition?'Phase broken':'Attack stopped':
-      'Attack '+a.power+' → '+STATIONS[a.station];
+    const line=now.foe?attackLine(p):'Defeated';
     status.innerHTML=art(stopped?'check':'target')+line;
     status.classList.toggle('safe',stopped || !p.reason && !p.hurt);
-    status.title='After your orders the enemy attacks for '+a.power+'. Any unblocked damage hits your '+STATIONS[a.station].toLowerCase()+'.';
+    // An open plate is struck through. A boost in hand goes through a shut one.
+    const {armour,trait}=s.rival??{};
+    const plate=get('armour');
+    plate.hidden=!armour || !now.foe;
+    if(!plate.hidden) {
+      const last=current?p.events[Math.max(0,current.index??0)]:p.events[3];
+      const open=!trait?.sealed && p.shots.some(e=>e.index<=last.index) || last.bonus>0;
+      plate.innerHTML=art('brace')+armour;
+      plate.classList.toggle('open',open);
+      plate.title=open?'Armour '+armour+' · Your next hit ignores it':'Takes '+armour+' off '+(trait?.sealed?'every hit':'your first hit each turn')+'. A boosted hit ignores it.';
+    }
+    status.title=stopped?'These orders stop the enemy’s attack.':
+      'After your orders the enemy attacks for '+a.power+'. Any unblocked damage hits your '+STATIONS[a.station].toLowerCase()+'.';
     return;
   }
   if(s.rival) {
@@ -212,7 +229,7 @@ function crew(p,progress=null) {
     const e=p.events.find(e=>e.crew.includes(c));
     const busy=e && (!progress || e.index<=progress.index);
     return `<b class="${busy?'busy':''}" title="${busy?BELLS[e.index]+' · '+e.cmd.name:'Ready'}">${c}</b>`;
-  }).join('')+(post?`<span class="posted-hand" title="${note}">+1 ${post.name}</span>`:'');
+  }).join('')+(post?`<span class="posted-hand${post.name.length>5?' long':''}" title="${note}">+1 ${post.name}</span>`:'');
   for(const [id,el] of Object.entries(station)) {
     const fault=now.faults.includes(id);
     const risk=!progress && p.damage===id && p.next.faults.includes(id);
@@ -246,6 +263,7 @@ function chainHint({state,order}) {
 export function tip(p) {
   if(p.reason) return p.reason;
   if(p.next.outcome==='lost') return (p.breach?'Wake breach · ':'')+(p.state.cardOrders===true?'These orders':'This course')+' will sink your ship.';
+  if(p.state.hold && p.next.hp===1 && p.hurt) return 'Your hull stops at 1. The Leviathan cannot sink you here.';
   if(p.next.saved && !p.state.saved) return 'Heartwood will save you on 1 hull. It only works once per battle.';
   if(p.breach) return (p.breaches>1?p.breaches+' breaches':'Breach at 100 Wake')+' · '+(9*p.breaches)+' damage from below';
   if(p.next.outcome==='won') return 'Sinking shot · their return fire will fall silent.';
@@ -254,6 +272,8 @@ export function tip(p) {
   if(p.drag) return 'The deep pulls you under · '+p.drag+' hull lost after IV. Finish the fight.';
   if(p.toll) return 'The bell takes '+p.toll+' hull through guard. Leave one hand free.';
   if(p.growth) return 'Vines restore '+p.growth+' enemy hull after IV. Repair a station first.';
+  // A station about to break matters more. Her rule stays on the board either way.
+  if(p.thorns && !(p.damage && p.next.faults.includes(p.damage))) return 'Her thorns cost you '+p.thorns+' hull. Boost a hit to avoid them.';
   if(p.boarding) return p.boarding.cmd.name+' at '+BELLS[p.boarding.index]+' · '+STATIONS[p.boarding.cmd.station]+' crew away until next turn.'+(p.stopped?' Enemy fire stopped.':'');
   if(p.stopped) return p.windup.name+' interrupted. No return fire this turn.';
   if(p.state.cardOrders===true) return orderHint(p);
@@ -306,7 +326,7 @@ function totals(p,preview=false) {
   numbers.innerHTML=`<span>Deal <b>${p.dealt}</b></span>${p.state.cardOrders===true?'<span>Guard <b>'+p.guard+'</b></span>':''}<span>Take <b>${p.taken}</b></span>`;
   if(p.state.cardOrders===true) {
     numbers.title=[preview?'If played':'Planned',p.dealt+' damage',p.guard+' guard',p.taken+' taken',
-      p.heal?'+'+p.heal+' repaired':'',p.next.hp+' hull left'].filter(Boolean).join(' · ');
+      p.heal?'+'+p.heal+' repaired':'',p.thorns?p.thorns+' from thorns':'',p.next.hp+' hull left'].filter(Boolean).join(' · ');
     numbers.setAttribute('aria-label',numbers.title);
   }
 }
@@ -415,8 +435,31 @@ function showFinish(view,p,coords,w,h,zone) {
   const label=labelSpot(coords,ships,w,h,tag.offsetWidth,tag.offsetHeight,zone);
   tag.style.transform='translate('+label.x+'px,'+label.y+'px)';
 }
+// The bars keep their corners while the ships circle, so each ship flies a
+// name of its own on the water.
+function pennants(view,p,hidden) {
+  const sea=get('sea');
+  let own=get('ownPennant');
+  if(!own) {
+    sea.insertAdjacentHTML('beforeend','<span id="ownPennant" class="pennant" aria-hidden="true">You</span><span id="foePennant" class="pennant" aria-hidden="true"></span>');
+    own=get('ownPennant');
+  }
+  const foe=get('foePennant');
+  own.hidden=foe.hidden=hidden;
+  if(hidden) return;
+  text(foe,p.state.rival.name);
+  const boxes=[...sea.querySelectorAll('.ship')].map(e=>({x:e.offsetLeft,y:e.offsetTop,r:e.offsetLeft+e.offsetWidth,b:e.offsetTop+e.offsetHeight}));
+  for(const [tag,at] of [[own,p.state.player],[foe,p.state.enemy]]) {
+    const q=view.project(at,18),w=tag.offsetWidth,h=tag.offsetHeight;
+    const x=Math.max(4,Math.min(sea.clientWidth-w-4,q.x-w/2));
+    let y=Math.max(4,Math.min(sea.clientHeight-h-4,q.y-h-14));
+    // Under the bars it would be lost: then it hangs below the hull.
+    if(boxes.some(b=>x<b.r && x+w>b.x && y<b.b && y+h>b.y)) y=Math.min(sea.clientHeight-h-4,Math.max(q.y+16,...boxes.filter(b=>x<b.r && x+w>b.x).map(b=>b.b+3)));
+    tag.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px)';
+  }
+}
 export function movePins(view,p,hidden) {
-  if(p.state.cardOrders===true) return;
+  if(p.state.cardOrders===true) return pennants(view,p,hidden);
   get('pins').hidden=hidden;
   if(hidden) return;
   const w=get('sea').clientWidth,h=get('sea').clientHeight;
@@ -461,7 +504,7 @@ export function movieState(p,seq,frame,replay,paused) {
   const now={...p.state,...e,index:b.index,used:e?.used??0};
   if(volley && !b.landed) now.foe+=volley.dealt;
   if(b.struck) {
-    const beforeBreach=p.state.hp+p.heal-p.hurt-p.toll-p.drag;
+    const beforeBreach=p.state.hp+p.heal-p.hurt-p.toll-p.drag-p.thorns;
     now.hp=p.breach && !b.breached?Math.max(p.next.hp,beforeBreach):p.next.hp;
     now.foe=p.next.foe;
     now.faults=p.next.faults;
@@ -487,7 +530,10 @@ export function movieState(p,seq,frame,replay,paused) {
   if(b.struck && p.drag) msg+=' · Deep −'+p.drag;
   if(b.struck && p.damage) msg+=' · '+STATIONS[p.damage]+(p.next.faults.includes(p.damage)?' damaged':' repaired');
   if(b.struck && p.growth) msg+=' · Vines +'+p.growth;
+  if(b.struck && p.regrown) msg+=' · Heals '+p.regrown;
+  if(b.struck && p.thorns) msg+=' · Thorns −'+p.thorns;
   if(b.breached) msg='Breach · −'+(9*p.breaches)+' hull';
+  if(p.next.outcome==='dived' && b.sink>0) msg='The Leviathan dives';
   if(b.struck && (!p.breach || b.breached) && p.next.saved && !p.state.saved) msg='Heartwood · survived on 1 hull';
   text(get('narration'),(replay?'Replay · ':'')+msg);
 }
@@ -503,9 +549,9 @@ export function impacts(view,p,frame) {
   const at=b.breached||enemy?p.end:volley.target;
   const q=view.project(at,19);
   const foe=!b.breached && !enemy;
-  const loss=p.hurt+p.toll+p.drag;
+  const loss=p.hurt+p.toll+p.drag+p.thorns;
   const saved=p.next.saved && !p.state.saved && (b.breached || enemy && !p.breach);
-  const label=saved?'1 hull':b.breached?'−'+(9*p.breaches):enemy?loss?'−'+loss:p.blast?'Guard':'Clear':volley.dealt?'−'+volley.dealt:'Miss';
+  const label=saved || enemy && p.state.hold && p.next.hp===1?'1 hull':b.breached?'−'+(9*p.breaches):enemy?loss?'−'+loss:p.blast?'Guard':'Clear':volley.dealt?'−'+volley.dealt:'Miss';
   if(!host.firstChild) host.append(document.createElement('strong'));
   const el=host.firstElementChild;
   text(el,label);

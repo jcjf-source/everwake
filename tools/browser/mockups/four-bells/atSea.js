@@ -7,11 +7,13 @@ import { MOUNTS, MODS, QUALITY, fittedDeck, shipBook, sockets } from '../../../.
 import { equipment } from '../../../../src/bells/equipment.js';
 import { POSTS, roleFor } from '../../../../src/bells/roles.js';
 import { fittingText, techniqueText, upgradeText } from '../../../../src/bells/shipFit.js';
-import { phaseOf, threshold } from '../../../../src/bells/rivals.js';
+import { phaseOf, salvoAt, threshold } from '../../../../src/bells/rivals.js';
 import { availableDeed, DEEDS, known } from '../../../../src/bells/rewards.js';
 import { RARITY } from '../../../../src/bells/patterns.js';
 import { firstPass } from '../../../../src/bells/firstPass.js';
 import { BELLS, STATIONS } from '../../../../src/bells/cards.js';
+import { lostTo } from '../../../../src/ui/lastWatch.js';
+import { SURFACING, scarAt } from '../../../../src/systems/surfacing.js';
 import { get } from './hud.js';
 import { art } from './art.js';
 import { face } from './hand.js';
@@ -26,6 +28,8 @@ function label(id,name,icon) {
 }
 
 export function atSea(port,{open,close},queue,recall,history,cardOrders) {
+  // A captain who has yet to win at sea is shown one thing at a time.
+  const first=()=>{const s=port.read();return !!port.teach && !s.season && !s.kills && !s.bells.clears.some(Boolean);};
   const trial=port.mode==='trial';
   const signals=battleSignals({open,close},queue,recall);
   const ship=port.read(),log=shipBook(ship);
@@ -42,8 +46,15 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
   get('wake').after(tender,usage);
   const intent=document.createElement('div');
   intent.id='enemyMove';
-  get('enemyOrder').after(intent);
+  const trait=document.createElement('div');
+  trait.id='foeRule';
+  get('enemyOrder').after(intent,trait);
   document.body.classList.add('campaign');
+  // The surfacing: how long it lasts and what it is worth, for as long as it lasts.
+  const watch=document.createElement('div');
+  watch.id='surfacing';
+  watch.hidden=true;
+  get('conditions').before(watch);
   label('fleet',trial?'Back to yard':'Pause',trial?'anchor':'pause');
   label('dock','Ship','anvil');
   label('example','Hint','stars');
@@ -55,6 +66,19 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
     document.body.classList.add('practice');
   }
   function back() { get('done').onclick=close; }
+  function surfacing(p,over) {
+    const {hold,round,maxFoe}=p.state;
+    watch.hidden=!hold || over;
+    if(watch.hidden) return;
+    const mark=scarAt(maxFoe),cut=SURFACING.scar+'% less hull in the last fight';
+    const left=hold-round;
+    watch.innerHTML=`<b>Turn ${round} of ${hold}</b> · ${left?'It dives after turn '+hold:'Then it dives'} · It can’t sink you
+      <span>${p.state.foe<=mark?'Scarred · '+cut:'Break at '+mark+' to scar it · '+cut}</span>`;
+    get('reader').textContent+=' '+watch.textContent.replace(/\s+/g,' ');
+  }
+  const surfacingRules=s=>`<p><b>You can’t win this fight or lose it.</b> The Leviathan dives after ${s.hold} turns. Your hull stops at 1, and the dock is still alongside for repairs.</p>
+    <p><b>Leave a scar.</b> Bring it down to ${scarAt(s.maxFoe)} hull to break its first phase. It will then have ${SURFACING.scar}% less hull when you fight it at the red eye.</p>
+    <p><b>Or break away.</b> Choose Pause, then Break away. You keep your cargo. It won’t come up again this tide.</p>`;
   const returnButton='<button id="done" class="primary">Back aboard</button>';
   let opening;
   function forecast(p,over=false) {
@@ -93,15 +117,22 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
       const key=guide.card?'card':'ship';
       if(guide[key]) rack.querySelector('[data-'+key+'="'+guide[key]+'"]')?.classList.add('suggested');
     }
-    get('again').hidden=p.next.outcome!=='lost';
+    get('again').hidden=!['lost','dived'].includes(p.next.outcome);
+    if(over && p.next.outcome==='lost' && document.activeElement===document.body) get('again').focus();
+    for(const id of ['keep','trade']) get(id).hidden=!trial && first() && p.state.round===1;
     get('dock').classList.remove('vacant');
     get('upgrades').hidden=!mods.length;
     get('upgrades').textContent=String(mods.length);
     const move=p.incoming.move,bar=get('enemyBar');
     const floor=threshold(p.state);
-    intent.hidden=over || !move && !floor;
-    const course=move?.name??'';
+    // The attack after this one is already fixed, so a kept card is a plan.
+    const next=cardOrders && !p.reason && !p.next.outcome?salvoAt(p.next,phaseOf(p.next)):null;
+    intent.hidden=over || !(next || move && !cardOrders) && !floor;
+    const course=next?'Next '+next.power+' → '+STATIONS[next.station]:cardOrders?'':move?.name??'';
     intent.textContent=[course,floor?'Break at '+floor:''].filter(Boolean).join(' · ');
+    intent.classList.toggle('charged',!!p.next.primed && !!next);
+    trait.hidden=over || !p.state.rival.trait || !cardOrders;
+    trait.textContent=p.state.rival.trait?.line??'';
     bar.classList.toggle('phases',!!floor && !over);
     bar.style.setProperty('--break',100*floor/p.state.maxFoe+'%');
     if(move && !over) {
@@ -112,22 +143,36 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
     if(trial && over) {
       get('claim').textContent='Back to yard';
       get('resultLine').textContent='Practice · '+get('resultLine').textContent;
-    } else if(over && p.next.outcome==='lost') get('report').textContent=port.read().note;
+    } else if(over && p.next.outcome==='lost') get('report').textContent=lostTo(port.read());
     signals(p,over);
+    surfacing(p,over);
+    if(over && p.next.outcome==='dived') {
+      const scar=p.next.foe<=scarAt(p.next.maxFoe);
+      get('again').textContent='Keep sailing';
+      get('resultLine').textContent='Turn '+p.state.round+' · '+(scar?'Scarred':'No scar');
+      get('result').textContent='The Leviathan dives';
+      get('report').textContent=port.read().note.replace('The Leviathan dives. ','');
+    }
+  }
+  // Said once, before the first card.
+  function greet(p) {
+    if(!p.state.hold || history.length || p.state.round>1 || p.state.deck.traded) return;
+    open('The Leviathan surfaces',surfacingRules(p.state),'<button id="done" class="primary">To your stations</button>');
+    back();
   }
   function pause(p,over) {
     if(trial) return port.close(history);
-    const left=p.next.outcome==='lost';
+    const left=['lost','dived'].includes(p.next.outcome),{hold}=p.state;
     if(over && left) return port.close();
-    open('Captain’s orders',`<p>${p.state.rival.name} · ${SEAS[p.state.sea].name}</p>
+    open('Paused',`<p>${p.state.rival.name} · ${SEAS[p.state.sea].name}</p>
       <p>Committed turns, trades and unclaimed spoils are saved in this tab. You can return to the map and resume through ship orders. Unplayed plans will be cleared.</p>
-      ${over?'':`<h3>Withdraw</h3><p>Give up this fight and lose ${ship.cargo?ship.cargo+' cargo':'any cargo'}${ship.convoy?' and your convoy':''}. The pilots return your fleet to Lantern Isle.</p>`}`,
-      (over?'':'<button id="withdraw">Withdraw</button>')+'<button id="toMap">Pause on map</button>'+returnButton);
+      ${over?'':hold?`<h3>Break away</h3><p>The Leviathan won’t follow. You keep your cargo${p.state.foe<=scarAt(p.state.maxFoe)?' and the scar stays':', but it goes without a scar'}. It won’t come up again this tide.</p>`:`<h3>Withdraw</h3><p>Give up this fight and lose ${ship.cargo?ship.cargo+' cargo':'any cargo'}${ship.convoy?' and your convoy':''}. The pilots return your fleet to Lantern Isle.</p>`}`,
+      (over?'':'<button id="withdraw">'+(hold?'Break away':'Withdraw')+'</button>')+'<button id="toMap">Pause on map</button>'+returnButton);
     back();
     get('toMap').onclick=port.close;
     if(!over) get('withdraw').onclick=()=>{
       const b=get('withdraw');
-      b.textContent='Confirm withdrawal';
+      b.textContent=hold?'Confirm: break away':'Confirm withdrawal';
       b.onclick=()=>{if(port.run('flee')) port.close();};
     };
   }
@@ -140,18 +185,18 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
     const skills=Object.keys(p.state.fit.skills);
     open(HULLS[p.state.hullId].name,`<p>${hullTraits(p.state)}</p>${posted}
       ${parts.map(item=>`<p><b>${item.name}</b> · ${item.cards.map(c=>c.name+(p.kit[c.id].tuned?' · Tuned':'')).join(' + ')}</p>`).join('')}
-      <h3>Upgrades · ${mods.length}/${sockets(ship)}</h3>
+      <h3>Treasures · ${mods.length}/${sockets(ship)}</h3>
       ${mods.map(m=>{
         const bells=p.events.filter(e=>e.salvage?.includes(m.id)).map(e=>BELLS[e.index]);
         return `<p><b>${m.name}</b> · ${upgradeText(ship,m)}${bells.length && !p.reason?' <b>Active · '+bells.join(', ')+'</b>':''}</p>`;
-      }).join('')||'<p>Fit an upgrade at a secure dock.</p>'}
+      }).join('')||'<p>Fit a treasure at a secure dock.</p>'}
       ${calls.length?`<h3>This plan will use</h3><p>${calls.join(' · ')}</p>`:''}
       <h3>Automatic fittings</h3>
       ${ship.slots.map(id=>{
         const cap=chargeLimit(ship,id);
         return `<p><b>${PARTS[id].name}${cap?' · '+(cap-(p.state.used?.[id]??0))+'/'+cap:''}</b> · ${fittingText(ship,id)}</p>`;
       }).join('')||'<p>None installed.</p>'}
-      ${skills.length?'<h3>Station training</h3>'+skills.map(id=>'<p>'+techniqueText(ship,id)+'</p>').join(''):''}
+      ${skills.length?'<h3>Station techniques</h3>'+skills.map(id=>'<p>'+techniqueText(ship,id)+'</p>').join(''):''}
       <p>Change your orders and gear at a secure dock under <b>Captain’s deck</b>.</p>`,returnButton);
     back();
   }
@@ -164,13 +209,13 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
       <p>Hover or hold a card to see the new totals. <b>Resolve turn</b> plays your orders from left to right, then the enemy attacks. Empty bells cost nothing.</p>
       <h3>${r.name} · ${p.incoming.power} damage to ${STATIONS[p.incoming.station]}</h3>
       <p>${r.style} Guard blocks damage this turn. If any gets through, the named station breaks. Play Patch to repair a station before using it again.</p>
-      <p>Play Rally before a weapon for a <b>boosted hit</b>. ${r.armour?'Armour absorbs up to '+r.armour+' damage on the first hit each turn. ':''}Boosted hits ignore armour. An “After guard” bonus needs a card that grants guard earlier in the same turn.</p>`:
+      <p>Play Rally before a weapon for a <b>boosted hit</b>. Boosted hits ignore armour. An “After guard” bonus needs a card that grants guard earlier in the same turn.</p>`:
       `<p><b>The ship sails itself.</b> Play up to four cards to shape its course. Empty bells sail straight ahead. Hover or hold a card to see its effect.</p>
       <h3>${r.name} · ${r.attack}</h3><p>${r.style} Your opponent is aiming at the stripes. Only your finish after IV matters.
       Outside the stripes, expect ${s.bow} damage within ${s.reach} m. Guard absorbs damage. If a striped attack gets through, the targeted station breaks.</p>
       ${move?`<p><b>${move.name}.</b> ${move.advice} The red course is set before you play any cards.</p>`:''}
       ${r.armour?`<p>Armour blocks up to ${r.armour} on the first hit each turn. A shot from behind bypasses it.</p>`:''}`;
-    open('Four Bells',`${rules}
+    open('Four Bells',`${s.hold?surfacingRules(s):''}${rules}
       ${trial?'<p><b>Sea trial.</b> Return to the yard at any time. The voyage, your silver and your rewards stay untouched.</p>':''}
       ${tacticsGuide(p)}
       ${r.stages>1?`<p><b>Phase ${phaseOf(s)+1}/${r.stages}.</b> ${threshold(s)?'At '+threshold(s)+' hull the enemy breaks off. Both sides stop firing until the next hand.':'Sink this foe to win.'} Each phase adds 2 attack.</p>`:''}
@@ -190,11 +235,13 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
     if(!award) return;
     const {gear,relic}=award;
     const mount=gear && MOUNTS.find(m=>m.id===gear.id);
+    // The first prize is one question: which card. Learn only comes with the next.
+    const plain=!log.clears.some(Boolean) && !!port.teach;
     const gifts=award.gifts.map(id=>p.kit[id].name);
     if(relic && !award.repeat) gifts.push(relic.name+' · '+relic.effect);
     open('Choose one prize',`
-      ${gifts.length?`<p class="gifts">Also earned · ${gifts.join(' · ')}</p>`:''}
-      <div class="prizeMode" role="group" aria-label="How to take a card"><button id="bringPrize" aria-pressed="true">Bring aboard</button><button id="learnPrize" aria-pressed="false">Learn only</button></div>
+      ${gifts.length?`<p class="gifts">${plain?'Also learned: '+gifts.join(' and ')+'. Find '+(gifts.length>1?'them':'it')+' in Captain’s deck.':'Also earned · '+gifts.join(' · ')}</p>`:''}
+      <div class="prizeMode" ${plain?'hidden':''} role="group" aria-label="How to take a card"><button id="bringPrize" aria-pressed="true">Bring aboard</button><button id="learnPrize" aria-pressed="false">Learn only</button></div>
       <p id="prizePrompt"></p>
       <div class="prizes">${award.options.map(id=>`<button data-prize="${id}">${face(id,p.kit)}
         <strong>${p.kit[id].name}<small>${RARITY[p.kit[id].rarity]} · ${known(log,id)?'Known':'New'}</small></strong></button>`).join('')}</div>
@@ -208,7 +255,7 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
       mode=bring?'bring':'learn';
       get('bringPrize').setAttribute('aria-pressed',String(bring));
       get('learnPrize').setAttribute('aria-pressed',String(!bring));
-      get('prizePrompt').textContent=bring?'Learn a card and add a bonus copy to your next opening hand.':'Learn a card for the shipyard. Your current deck stays the same size.';
+      get('prizePrompt').textContent=plain?'Choose a card. It will be in your next opening hand.':bring?'Learn a card and add a bonus copy to your next opening hand.':'Learn a card for the shipyard. Your current deck stays the same size.';
     }
     function take(mode,id) {
       if(port.run('claim',{mode,id})) port.close();
@@ -236,5 +283,5 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
     if(c.board) return 'Try Board → '+(cardOrders?'':BELLS[i]+' → ')+c.name+' · '+c.effect;
     return 'Try '+c.name+' at '+BELLS[i]+' · '+c.effect;
   }
-  return {status,forecast,guide,pause,gear,prize,hint};
+  return {greet,status,forecast,guide,pause,gear,prize,hint};
 }

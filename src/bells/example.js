@@ -16,9 +16,9 @@ function cardExample(state,rig,planned,cards) {
     const save=p.calls.some(id=>['mist','ink','mirror','pennant'].includes(id));
     const finish=p.sunk || p.transition;
     const value=(p.sunk?120:p.transition?45:0)-(p.next.outcome==='lost'?1000:0)+
-      (p.dealt-p.growth)-1.55*p.taken+.97*p.heal-.32*p.used-4*p.next.faults.length-
+      (p.dealt-p.growth-p.regrown)-1.55*p.taken+.97*p.heal-.32*p.used-4*p.next.faults.length-
       (state.tender?.hp??0)+(p.next.tender?.hp??0)-
-      (save?7:0)-(p.boarding?5:0)+(p.interrupted && !p.windup?.ready?5:0)-
+      (save?7:0)-(p.boarding?5:0)-
       p.next.wake*.035-Math.max(0,p.next.wake-65)*.16+
       (carry?.bonus??0)*.58+(carry?.assist??0)*1.6+(carry?.guard??0)*.5;
     if(value>score) {score=value;best=order;}

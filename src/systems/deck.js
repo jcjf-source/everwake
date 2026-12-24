@@ -71,6 +71,7 @@ import { battleDeckFor, runCardsFor } from './battle.js';
 import { MASTERY } from '../data/expeditionTuning.js';
 import { tierIndexOf } from '../world/tiers.js';
 import { keepersOf } from './keepers.js';
+import { checkSlotRelic } from './relics.js';
 import { DIRECTIONS, hexDistance, hexEquals, hexNeighbor } from '../world/hex.js';
 
 /** A deck is never cut or set aside below this many cards. */
@@ -374,6 +375,8 @@ export function asidePlace(game) {
   const world = game.world;
   const here = game.player?.position;
   if (!world || !here) return null;
+  // The Reach has none of the land's safe places: a secured dock stands for them.
+  if (world.harbour && game.ship) return world.shipping?.safeDock?.(game) ?? null;
   const attuned = game.zoneProgress?.attuned ?? [];
   const keepers = keepersOf(game);
   const hexes = [here, ...DIRECTIONS.map((_, i) => hexNeighbor(here, i))];
@@ -392,15 +395,29 @@ export function asidePlace(game) {
   return null;
 }
 
+/** Away from any such place: which places to name. A captain of the Reach has docks, not camps. */
+export const awayReason = (game) => (game.world?.harbour && game.ship ? 'notDocked' : 'notHere');
+
+/**
+ * May a relic be slotted or unslotted on an expedition? Only where the deck may be changed (`asidePlace`):
+ * on the open road a relic could be put on for its gift and off again before its catch came due.
+ * Refusals: those of `checkSlotRelic`, and `notHere` (in the Reach, `notDocked`).
+ */
+export function checkSlotRelicHere(game, index, relic, slotted) {
+  const v = checkSlotRelic(game, index, relic, slotted);
+  if (!v.ok && v.reason !== 'slotsFull') return v;
+  return asidePlace(game) ? v : { ok: false, reason: awayReason(game) };
+}
+
 /**
  * May the player set `card` aside (`aside: true`) or bring it back (`aside: false`)?
- * Refusals: `badAction`, `notHere`, `asideFull`, `minDeck`, `noCard`, `notAside`.
+ * Refusals: `badAction`, `notHere` (in the Reach, `notDocked`), `asideFull`, `minDeck`, `noCard`, `notAside`.
  */
 export function checkSetAside(game, card, aside) {
   if (typeof card !== 'string' || !BATTLE_CARDS[card] || isChargedCard(card) || typeof aside !== 'boolean') {
     return { ok: false, reason: 'badAction' };
   }
-  if (!asidePlace(game)) return { ok: false, reason: 'notHere' };
+  if (!asidePlace(game)) return { ok: false, reason: awayReason(game) };
   if (aside) {
     if (asideList(game).length >= ASIDE_MAX) return { ok: false, reason: 'asideFull' };
     if (deckSize(game) <= MIN_DECK) return { ok: false, reason: 'minDeck' };
@@ -538,6 +555,17 @@ export const honeable = (game) => Object.keys(deckCards(game)).filter((id) => ca
  * once the deck is down to MIN_DECK.
  */
 export const tradeable = (game) => (deckSize(game) > MIN_DECK ? GEAR_CARD_IDS.filter((id) => deckCards(game)[id] > 0) : []);
+
+/** A land deck this big gains nothing from one more card: a sentry of the Reach then offers a swap, a hone or silver (systems/sites.js sentryPick). */
+export const FULL_DECK = 18;
+
+/** The card a swap takes out: the gear card there are most of, or with none left the plainest technique but `id`. Null with nothing to spare. */
+export function spareCard(game, id) {
+  const cards = deckCards(game);
+  const most = (ids) => ids.sort((a, b) => cards[b] - cards[a])[0];
+  const plain = (x) => RARITIES.indexOf(BATTLE_CARDS[x].rarity);
+  return most(tradeable(game)) ?? Object.keys(cards).filter((x) => x !== id && isTechnique(x)).sort((a, b) => plain(a) - plain(b) || cards[b] - cards[a])[0] ?? null;
+}
 
 /** The card ids in the deck that could be cut now (none once the deck is down to MIN_DECK). */
 export const cuttable = (game) => (deckSize(game) > MIN_DECK ? Object.keys(deckCards(game)) : []);
