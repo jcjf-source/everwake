@@ -47,6 +47,7 @@
     "check:stations": "node tools/browser/check-stations.mjs",
     "check:contact": "node tools/browser/check-contact.mjs",
     "check:sea-audio": "node tools/browser/check-sea-audio.mjs",
+    "check:isle-audio": "node tools/browser/check-isle-audio.mjs",
     "check:voyage-sound": "node tools/browser/check-voyage-sound.mjs",
     "check:launch": "node tools/browser/check-launch.mjs",
     "check:shore": "node tools/browser/check-shore.mjs",

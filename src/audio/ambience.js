@@ -26,6 +26,9 @@
  * is silent whenever `isOn()` says so (the music's switch), and follows the
  * ambience volume (`level`). `set({ duck })` lowers the beds under a battle.
  * Nothing here reads the game: main.js says what the weather is.
+ *
+ * A place with a sound of its own can stand in front of the weather (`place`): there is one air at a time, the
+ * place's until it is let go. The weather goes on being told meanwhile, and is what comes back.
  */
 
 import { SEA_BEDS, seaBed } from './seaBed.js';
@@ -143,7 +146,11 @@ export function createAmbience({ isOn = () => true, level = () => 1, musicLevel 
   let target = { weather: 'clear', storm: null, duck: false, inside: false };
   /** What the surface's beds and one-shots pass through: open air, or the rock over a cave (`muffle`). */
   let surface = null;
-  const levelsNow = () => ambienceLevels(target.weather, target.storm, target);
+  /** The place in front of the weather (`place`), and its own layer once built. A battle takes the air back. */
+  let held = null;
+  let own = null;
+  const here = () => (target.duck ? null : held);
+  const levelsNow = () => (here() ? { ...ZERO, ...held.levels } : ambienceLevels(target.weather, target.storm, target));
   let activeUntil = 0;
   let sleepTimer = null;
   let rand = 0x2c1b3a97;
@@ -380,6 +387,10 @@ export function createAmbience({ isOn = () => true, level = () => 1, musicLevel 
     nodes.air.gain.setTargetAtTime(l.air * bed, now, FADE);
     if (l.surf && !ocean) ocean=seaBed({ctx,buffer:burstBuf,filter,gain,loop,surface});
     ocean?.(l,bed,FADE);
+    const layer = here()?.layer;
+    if (own && own.layer !== layer) { own.stop(); own = null; }
+    if (layer && !silent) own ??= { ...layer({ ctx, buffer: burstBuf, filter, gain, loop, surface }), layer };
+    own?.set(held.mix, bed, FADE * 0.6);
     // (The rock closes over the surface's sound faster than a bed fades: going in is a step, not a walk.)
     surface.frequency.setTargetAtTime(l.muffle, now, 0.35);
     if (silent) scheduleSleep();
@@ -468,6 +479,15 @@ export function createAmbience({ isOn = () => true, level = () => 1, musicLevel 
      */
     set({ weather = 'clear', storm = null, duck = false, inside = false, country = null, terrain = null, sanctuary = null } = {}) {
       target = { weather, storm, duck, inside, country, terrain, sanctuary };
+      apply();
+    },
+    /**
+     * Put a place's air in front of the weather's, or with null give it back. `levels` are the beds above;
+     * `layer(parts)` builds what it has of its own, as `{ set(mix, volume, fade), stop() }`; `mix` is handed to that
+     * `set`. Call it again with the same `layer` and another `mix` to change it.
+     */
+    place(next) {
+      held = next ?? null;
       apply();
     },
     /** Follow the on/off switch and the volume now (they are read again on every `set`). */
