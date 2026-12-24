@@ -139,8 +139,8 @@ export function makeIsle({ canvas, horizon, host, tip, reset, activate, label, h
     loading = true;
     const mine = ++attempt;
     /** The page may take a tap or draw something else here. False if this is no longer wanted. */
-    const breath = async () => {
-      await new Promise((r) => setTimeout(r));
+    const breath = async (ms = 0) => {
+      await new Promise((r) => setTimeout(r, ms));
       return mine === attempt && !gone;
     };
     let made = null;
@@ -152,7 +152,7 @@ export function makeIsle({ canvas, horizon, host, tip, reset, activate, label, h
       early = null; // (it is wanted now, whoever asked for it first)
       const [api, parts] = await fetchIsle();
       if (mine !== attempt || gone || context.isContextLost()) return;
-      made = api.createStage(canvas, context, parts, quality());
+      made = api.createStage(canvas, context, parts, quality(), () => breath(12));
       if (!await breath()) return;
       made.update(visit);
       if (!await breath()) return;

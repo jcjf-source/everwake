@@ -6,6 +6,7 @@ import { makeLights } from './lights.js';
 import { makeMooring } from './mooring.js';
 import { makePierShip, surface } from './ships.js';
 import { large } from './thin.js';
+import { linkAhead } from '../linkAhead.js';
 import { makeTide } from './tide.js';
 
 const PEOPLE = ['wanderer', 'look:cloak', 'gear:armor', 'gear:charm'];
@@ -37,8 +38,9 @@ export function pointCamera(camera, { centre, zoom, yaw, pitch }, box) {
   camera.updateMatrixWorld();
 }
 
-/** One WebGL scene of Lantern Isle for as long as the page keeps its canvas. `parts` are the model's meshes (readCairn). */
-export function createStage(canvas, context, parts, quality) {
+/** One WebGL scene of Lantern Isle for as long as the page keeps its canvas. `parts` are the model's meshes (readCairn).
+ * `wait`: see linkAhead.js. */
+export function createStage(canvas, context, parts, quality, wait = () => new Promise((r) => setTimeout(r, 12, true))) {
   const renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true, stencil: false });
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(29, 1, .2, 114);
@@ -70,6 +72,10 @@ export function createStage(canvas, context, parts, quality) {
     scene.add(mesh);
   }
   scene.add(sea.water, lights.group, mooring.group);
+  // Under way while the ship is built. (She is painted as the island is.)
+  const painted = [];
+  scene.traverse((o) => { if (o.material) painted.push(o); });
+  const linked = linkAhead(renderer, painted, camera, wait).catch(() => null);
 
   let ship = null, shipKey = '', targets = [], afloat = 1, shown = null, marked = '', gain = null;
   function fitOut({ id, key, ship: seen }) {
@@ -170,10 +176,9 @@ export function createStage(canvas, context, parts, quality) {
         double(mesh);
         if (mesh.name === 'island' && !await breath()) return;
       }
-      // three waits for each shader as it builds it.
-      const all = [];
-      scene.traverse((o) => { if (o.material) all.push(o); });
-      for (const o of all) {
+      (await linked)?.();
+      // Without that three waits for each shader as it builds it.
+      for (const o of painted) {
         const { length } = renderer.info.programs;
         renderer.compile(o, camera);
         if (renderer.info.programs.length > length && !await breath()) return;
