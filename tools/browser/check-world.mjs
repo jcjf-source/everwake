@@ -12,7 +12,7 @@
  * with the real game modules, saved into the page's storage, and continued.
  *
  * Usage: node tools/browser/check-world.mjs [screenshotDir]
- * Set VIEWPORT=<name fragment> (e.g. phone-390) to run a single viewport.
+ * Set VIEWPORT=<name fragment> (e.g. phone-390) to run a single viewport, PARTS=beast,home to run only those parts.
  * Starts its own dev server (port 8137) and headless Chrome; see cdp.mjs.
  * Exits non-zero on any failure. Screenshots are written only if a
  * directory is given.
@@ -1191,9 +1191,14 @@ async function verifyHomecoming(name) {
   await ev(`Promise.all(document.getElementById('sanctuary-dialog').getAnimations({ subtree: true }).filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished)).then(() => true, () => true)`);
   await verifyClearingLayout();
   await shot(`${name}-home-arrival`);
+  // (Noted by the page as it happens: on software graphics the whole rite can be over between two questions asked from here.)
+  await ev(`(() => { const d = document.getElementById('sanctuary-dialog'); const title = document.getElementById('rite-title');
+    new MutationObserver((_, o) => { if (d.dataset.stage !== 'rite' || title.textContent !== 'The Hearth-stone') return; o.disconnect();
+      requestAnimationFrame(() => { window.riteSeen = { lit: !!document.querySelector('.ss-stone-mark.is-lit[data-stone="home"]'), back: getComputedStyle(document.getElementById('sanctuary-stations')).visibility === 'hidden', stage: d.dataset.stage }; }); })
+      .observe(d, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['data-stage'] }); })()`);
   await clickEl('#arrival-dismiss');
-  check(await until(async () => (await stage()) === 'rite' && (await text('rite-title')) === 'The Hearth-stone', 6000), `Continue starts the rite, and the Hearth-stone is lit: "${await text('rite-title')}" (${await stage()})`);
-  check(await ev(`!!document.querySelector('.ss-stone-mark.is-lit[data-stone="home"]') && getComputedStyle(document.getElementById('sanctuary-stations')).visibility === 'hidden'`), 'its mark burns in the scene, and the stations step back meanwhile');
+  check(await until(() => ev(`!!window.riteSeen`), 6000), `Continue starts the rite, and the Hearth-stone is lit: "${await text('rite-title')}" (${await stage()})`);
+  check(await ev(`!!window.riteSeen?.lit && window.riteSeen.back`), `its mark burns in the scene, and the stations step back meanwhile ${JSON.stringify(await ev('window.riteSeen'))}`);
   await s.wait(700);
   await shot(`${name}-home-rite`);
   const mid = await ev(`({ x: innerWidth / 2, y: innerHeight / 2 })`);
@@ -1250,7 +1255,7 @@ try {
       console.log(`  -- ${name}`);
       await run();
     }
-    const errs = logs.filter((l) => /EXC|error|warn/i.test(l));
+    const errs = logs.filter((l) => /EXC|error|warn/i.test(l) && !/GPU stall due to ReadPixels/.test(l)); // (software graphics says so of every picture taken)
     check(errs.length === 0, `console clean ${errs.join(' | ')}`);
     check(await ev(`document.getElementById('error-panel').hidden`), 'error panel hidden');
   }
