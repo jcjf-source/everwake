@@ -63,7 +63,14 @@ export async function plates() {
     camera.setViewOffset(w,h,0,-.035*h,w,h);
     camera.updateProjectionMatrix();
     u.time.value=time;
+    lights.move(plan);
     lights.update(time,new Set(buildings.filter(id=>levels[id]===2)),boat);
+    // A mended building has one small light. It borrows the finished one's place.
+    for(const [id,slot] of Object.entries({forge:1,beacon:2,refuge:3,chart:5,yard:7})) if(levels[id]===1){
+      const [x,y,z]=plan.lamps[id];
+      u.beacons.value[slot].fromArray(plan.offset(sites[id],x,y,z+.1));
+      u.warmth.value[slot]=.4;
+    }
     const wide=Math.max(w,h*sky.width/sky.height)*1.04,high=wide*sky.height/sky.width;
     const left=(w-wide)*.3,top=(h-high)*.2;
     sea.reflect(renderer,scene,camera,target,a,true,{sun:(left+.119*wide)/w,line:(top+.333*high)/h});

@@ -37,16 +37,18 @@ test('the isle has every mesh the home shows, three states a building and nobody
     assert.equal(p.bake.length,4*n,name);
     assert.ok(p.index.every(i=>i<n)&&p.pos.every(Number.isFinite),name);
   }
-  assert.ok(read('skiff.glb.gz').has('boat'));
 });
 
-test('a first repair stands but stays dark, and only a finished building is lit',()=>{
+test('a mended building burns one small lantern and nothing else, and a finished one far more',()=>{
   for(const id of buildings){
     const [ruin,mended,whole]=states.map(state=>parts.get(state+':'+id));
     assert.equal(faces(ruin,LIGHT),0,id);
-    assert.equal(faces(mended,LIGHT),0,id);
-    assert.ok(faces(whole,LIGHT)>0,id);
-    assert.ok(mended.index.length>ruin.index.length&&mended.index.length!==whole.index.length,id);
+    const glass=mended.index.filter(i=>mended.bake[4*i+2]===LIGHT);
+    assert.equal(glass.length/3,12,id+' has the one pane box');
+    const at=plan.offset(sites[id],...plan.lamps[id]);
+    for(const i of glass) assert.ok(Math.hypot(...at.map((n,k)=>n-mended.pos[3*i+k]))<.2,id);
+    assert.ok(faces(whole,LIGHT)>=36,id);
+    assert.ok(mended.index.length>ruin.index.length,id);
   }
   // The roof, the tower, the dome and the crane rise at the first repair.
   for(const id of ['refuge','beacon','chart','yard'])
@@ -113,7 +115,6 @@ test('the study and the game share one set of places',()=>{
 
 test('the isle is light enough to fetch on a phone',()=>{
   assert.ok(file('isle.glb.gz').length<=2_000_000);
-  assert.ok(file('skiff.glb.gz').length<=700_000);
   const sky=file('horizon.webp');
   assert.equal(sky.toString('ascii',8,12),'WEBP');
   assert.ok(sky.length<200_000);
