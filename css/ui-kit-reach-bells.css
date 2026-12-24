@@ -24,7 +24,7 @@
   --kr-wheel-lit: url("../assets/ui/reach/medallion-beacon.webp") center / contain no-repeat;
   --kr-sunk: inset 0 2px 6px rgba(0, 0, 0, 0.66);
 }
-html, body { background: var(--night); }
+html, body { background: var(--night); touch-action: pan-x pan-y; } /* (a frame: css/main.css does not reach it) */
 small, .turn { color: var(--gilt); }
 button:not(:disabled):hover { background-color: #26363d; border-color: var(--reach-tide-300); color: var(--cream, #fbf7ec); }
 button[aria-pressed="true"] { background-color: #2b3f45; border-color: var(--reach-tide-300); color: #fbf7ec; }
