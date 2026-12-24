@@ -5,9 +5,23 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
-<!-- PENDING dock: the dock's new tabs in the playtest. Their lines go here, in a section of their own. -->
-<!-- PENDING harbour: restoring Lantern Isle in the playtest. Its lines go here once the Harbour page is in. -->
-<!-- PENDING balance: the balance pass on the playtest's sea fights. Its lines join **Fights at sea** in the next section. -->
+### Restoring Lantern Isle (private playtest, 2026-12-24)
+
+These changes and the next two sections' are only in the [private playtest](expansion1/PLAYTEST.md#start-here).
+
+- Lantern Isle has a [Harbour page](expansion1/PLAYTEST.md#restoring-lantern-isle) once you have broken a chain. Mend the cottages, workshop, lighthouse, chart room and shipyard in two steps each, then light the great lamp. The page shows what each step gives you and what it costs.
+- Repairs change how you sail. Call a pilot at sea to be brought in with your cargo. They stay in at 70 Wake or more and during squalls.
+- With the workshop cleared, change your deck at sea. With it rebuilt, change fittings too.
+- With the cottages mended, choose who leads on any beach. Light their windows and a second officer goes ashore while your first mate keeps the ship.
+- The island shows the work: whole roofs, lit windows and a beam over the water.
+
+### A tidier dock (private playtest, 2026-12-24)
+
+- The ship's pages are under five tabs: Dock, Ship, Crew, Work and Log.
+- **Leads** lists everything still to sail for, nearest first, in place of seven separate lists.
+- The dock tells you the best thing your silver will buy. New weapons are bought and fitted in one go, and closing Captain's deck with changes asks first.
+- Station techniques come free with ship systems. Silver already spent on training is paid back.
+- At half hull, **Repair** is always on the map. Your ship and the enemy's carry their names in a fight.
 
 ### A fuller Drowned Reach (private playtest, 2026-12-24)
 
@@ -22,12 +36,13 @@ Only the [private playtest](expansion1/PLAYTEST.md#start-here) has these changes
 - Each rank of Sails lets you see one mile farther. The ship slows beside things worth seeing. Hits have a sound, a jolt and the damage over your ship.
 - A distress flare only says **Save** while you can still reach it in time. On a phone held sideways, orders at sea no longer cover the ship.
 - **Fights at sea:** patrols last longer, and an enemy strike is stopped on the turn it falls. The Timber Queen, the Furnace ships and the Reef Hydra each have a rule of their own.
-- The board shows the enemy's armour, its next attack and what a strike will do. After a loss, the dock names the strike that sank you and how to stop it. Weak cards do a second thing.
+- The board shows the enemy's armour, its next attack and what a strike will do. After a loss, the dock names the strike that sank you and how to stop it. Weak cards do a second thing. Patrols in the fifth sea hit less hard on your first tide.
 - **Ashore:** after the first sea, three docks open the way to the fortress. One sentry is enough on an ordinary island. With a full land deck, a sentry gives a swap, a hone or silver.
+- If a pair of last guards beats you, only one is there when you come back. An oath still asks for both. Losing a landing now tells you what to do next.
 - On new voyages the islands' guards are more varied and hit harder in later seas. Nineteen islands have a deed to do instead of the first sentry, with its cost and gain shown first. You no longer meet a sea's guardian among its ordinary ships before you have beaten it.
 - **The Leviathan** surfaces as you cast off after the third chain. It stays four turns and can't sink you. Break its first phase to weaken it for the last fight. Its wake widens as the chains break.
 - Each chain banks 40 insight and the Leviathan 150. Beating it leaves a trophy that works in every land. Older voyages are paid when you load them.
-- **Stories:** every island has an ending, kept on its page and in the Log. Each sea after the first has a thread of its own to follow. The missing keepers left something in every fortress: read them together under **Log → The missing keepers**.
+- **Stories:** every island has an ending, kept on its page and in the Log. Each sea after the first has a thread of its own to follow. The missing keepers left something in every fortress: read them together under **Log → Story**.
 - Clearer names: Treasures and Deck gear in the Armoury, Planking and Bow weapons under Systems, and Station techniques. No two things share a name.
 - **Sound:** each sea has its own music, and so do sea battles, guardians and captains ashore. Squalls thunder and dungeons sound like the inside of an island. Sea battles follow the Menu's sound switch, Effects volume and Graphics setting.
 - **Saves:** an update no longer locks a voyage out. Your ship is fitted to the new rules, you are paid for anything that goes, and a fight whose rules changed starts over.

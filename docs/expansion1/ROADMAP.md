@@ -42,7 +42,8 @@ The original [Salt Steps playtest](PLAYTEST.md#try-the-corsair-at-salt-steps) an
 - [x] Chain bow and gun hits across hands with Hooked and Exposed. Check the forecast, interrupted fights, replays, a damaged station and a single prize after boarding.
 - [x] Count a strike's counter only on the turn it falls, and show it with the enemy's armour and next attack on the board. After a loss, name the strike that sank the ship (2026-12-24).
 - [x] Give the Timber Queen, the Furnace ships and the Reef Hydra [a rule of their own](PLAYTEST.md#interrupting-a-strike), make patrols beyond the first sea last longer and give weak cards a second use (2026-12-24).
-- [ ] Rebalance the sea fights from the [new trials](PLAYTEST.md#ship-and-land-trials). In automated voyages the blockades of the Verdigris Deep are where a captain gets stuck. <!-- PENDING balance: tick and date this when the balance pass is in. -->
+- [x] Rebalance the voyages that got stuck (2026-12-24). Patrols in the Verdigris Deep hit less hard on a first tide, and a pair of last guards that beats a captain [leaves one behind](PLAYTEST.md#losing-a-landing). All 34 automated voyages with the small deck and all 16 with the bare starter now [reach the end](PLAYTEST.md#the-road-ashore).
+- [ ] Help a captain who never spends a drill or strengthens the launch. None of 16 automated ones finished: single guards and fortress captains stop them.
 - [x] Replace aiming and distance checks with attack, defence and buff cards. Preview incoming damage, guard, station danger and Wake. Test the [updated opening](PLAYTEST.md#try-the-corsair-at-salt-steps), free sea trials, older saves and [guardian difficulty](PLAYTEST.md#ship-and-land-trials).
 
 ## 3. Ship progression
@@ -97,11 +98,11 @@ The next three came on 24 December 2026.
 
 - [x] Explore Lantern Isle, visit the shipyard, repair a hull, bank cargo, buy gear and take a pilot between secure docks. Recover lost cargo after a sinking.
 - [x] Light 18 convoy beacons to shelter approaches. These persist across tides. The 18 optional sea signals reset each tide.
-- [x] Write the rules for restoring Lantern Isle and show the work on the island (2026-12-24). Five places have two steps each and the great lamp comes last: 2,930 silver, 250 pearls and 12 drills in all. Each step has a use on the next voyage, and roofs, windows and the lamp's beam change with it. Covered by unit tests and `npm run check:isle`. A player can't buy any of it yet.
-- [ ] Put the restoration on a **Harbour** page at the dock, so its steps can be bought and its services used. <!-- PENDING harbour: tick and date this when the page is in. -->
-- [ ] Sort the dock into its new tabs. <!-- PENDING dock: tick and date this when the tabs are in. -->
+- [x] Write the rules for restoring Lantern Isle and show the work on the island (2026-12-24). Five places have two steps each and the great lamp comes last: 2,930 silver, 250 pearls and 12 drills in all. Each step has a use on the next voyage, and roofs, windows and the lamp's beam change with it. Covered by unit tests and `npm run check:isle`.
+- [x] Put the restoration on a [**Harbour** page](PLAYTEST.md#restoring-lantern-isle) at the dock, with its services at sea, on beaches and under **Crew** (2026-12-24). `npm run check:harbour` plays it on three phone shapes.
+- [x] Sort the ship's pages into [five tabs](PLAYTEST.md#finding-your-way-round-the-ship), with one list of leads in place of seven and one line on what to buy (2026-12-24).
 - [ ] **Next task:** make Lantern Isle a place like the [Cairn](../TECHNICAL.md#the-cairn-2026-12-16), in 3D, turned and tapped, with its buildings as the way in to their services. Choose from the three layouts in the [harbour studies](../../tools/harbour/README.md): Lantern Steps, Chainbridge and The Last Keel. Show the same repairs as the map.
-- [ ] Give the ruined lighthouse a restoration path and a navigation benefit. The rules are in: a lit great lamp widens every beacon's shelter from 7 to 10 miles. It opens to players with the Harbour page.
+- [x] Give the ruined lighthouse a restoration path and a navigation benefit (2026-12-24). Its lens charts each sea's signals, its beam lights the fortresses and the great lamp widens every beacon's shelter from 7 to 10 miles.
 - [ ] Keep the outlying islands uninhabited apart from stranded wanderers or crews as the harbour grows.
 
 ## 7. Campaign balancing
@@ -117,7 +118,7 @@ The next three came on 24 December 2026.
 
 - [x] Break six chains across Salt, Storm and Bone. Defeat six [regional guardians](PLAYTEST.md#crossing-the-six-seas), including the Drowned Admiral. Finish the four-phase Leviathan, reveal the stair at daybreak and start a stronger tide.
 - [x] Benchmark [naval and land builds](PLAYTEST.md#testing-upgrade-pressure). Run [full-chart and powder-free campaigns](PLAYTEST.md#testing-the-12-hour-goal) through the ending.
-- [x] Find a use for late silver: [restoring Lantern Isle](#6-harbour-restoration) (decided 2026-12-24, priced from [silver per sea](PLAYTEST.md#silver-per-sea)). Whether the prices feel right waits for the Harbour page.
+- [x] Find a use for late silver: [restoring Lantern Isle](#6-harbour-restoration) (decided 2026-12-24, priced from [silver per sea](PLAYTEST.md#silver-per-sea)). Whether the prices feel right still needs a player: an automated captain who upgrades the ship first pays for most repairs too late to use them.
 - [ ] Tune upgrade pressure, resource income and encounter variety across all six seas. Compare quiet and loud builds, a refitted starter and later hulls. Record the first repeated winning sequence and the first deliberate breach.
 - [ ] Time first-time players on the main route and on an exploration-heavy run. Assess the **12+ hour goal** on the latter. Capture where the next upgrade stops changing decisions.
 

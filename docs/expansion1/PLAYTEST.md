@@ -6,7 +6,7 @@ In the private campaign on `main` the crew sails the ship during battles. Plan a
 
 **On this computer.** Run `npm run preview:reach` and open the printed link on this computer. A fresh preview starts you at the quay with the stair cleared, 36 health and a deck of 23 cards, about what a first expedition brings down. First-time notes are on, as they are for a new player. Land fights use the expedition’s own deck, equipment, health and rewards. You can also import a first-land save and take that character down the stair.
 
-**Keep your progress.** Refresh to resume in the same tab. Before closing it, choose **Export campaign** at a dock or under the ship’s **Log**. Use **Menu → Import save** in any new Reach preview and confirm the file. Importing replaces that preview’s game. The regular game keeps its own save. With one game open in two tabs you are asked which to keep, and **Menu → Download backup** has the other. The standalone skiff trial has a separate score and replay.
+**Keep your progress.** Refresh to resume in the same tab. Before closing it, choose **Export campaign** under the ship’s **Log → Record**. Use **Menu → Import save** in any new Reach preview and confirm the file. Importing replaces that preview’s game. The regular game keeps its own save. With one game open in two tabs you are asked which to keep, and **Menu → Download backup** has the other. The standalone skiff trial has a separate score and replay.
 
 **Private phone build.** Run `npm ci --ignore-scripts` once, then `npm run build:playtest` prepares `_playtest/` for private testing. It bundles the game into a few files. Use `npm run build:playtest -- path/to/empty-folder` for another copy. Serve the folder privately over HTTP and open `reach-playtest.html`. That page keeps a separate save on the device after the tab closes. Clearing the browser’s site data clears both saves. `npm run check:playtest` runs the page in an emulated phone on this computer.
 
@@ -18,13 +18,13 @@ In the private campaign on `main` the crew sails the ship during battles. Plan a
 
 **Older fleets.** A campaign created with station combat still uses those rules. Finish the current encounter, export a copy and choose **Switch to Four Bells** at a secure dock to use cards for future sea encounters. You keep your ships, silver, fittings, landing party and chart progress. The switch is permanent for that save. The separate [standalone study](#standalone-card-preview) keeps its own collection. If a Four Bells fight is already underway, finish it with its original rules. Your next contact uses the new cards.
 
-1. Choose **Shipyard** at Lantern Isle. The first dock page asks only for a ship and a course. The rest opens when you have won a dock. Try the free Lantern Skiff or Reef Cutter. Open **Captain’s deck** to see the three pairs and your first five cards. The default build works. For a louder Skiff, buy **Long guns** in the **Armoury** for 12 silver, fit the pair and choose **Save deck**.
+1. Choose **Shipyard** at Lantern Isle. The first dock page asks only for a ship and a course. The rest opens when you have won a dock. Try the free Lantern Skiff or Reef Cutter. Open **Captain’s deck** to see the three pairs and your first five cards. The default build works. For a louder Skiff, choose **Buy & fit** on **Long guns** in the **Armoury** for 12 silver, then **Save deck**. Closing the page with changes asks whether to keep them.
 2. Choose **Cast off & plot** to inspect a route to Gull Rock. On a first voyage **Sail** stops by itself at a stranded ferryman on the way. Later you choose between **Sail**, straight through, and **Sail & hail**. Take a guide for the island or an extra hand for the fight. Keep the course and switch between the map and **Waterline** as you cross.
 3. At the Gull Rock blockade, read the attack above the water. A coach stays for the first three turns and warns you of a heavy strike. Try the highlighted cards. With the stock Skiff, **All hands → Veiled tack → Lantern wick** deals 18. With the stock Cutter, **Reef run → Double charge → Crossfire** deals 21. Both cover the first 9 damage. Hover or hold a card to preview it. You can stop early or choose a fourth card.
 4. Choose **Resolve turn** to commit. After a win, choose **Bring aboard** and a card to try it in your next opening hand, or take gear or silver. This choice settles the battle and returns you to your actual position on the chart. The **Prizes** page also offers campaign fittings at milestones.
 5. **Go ashore**. Use **Island** at the beach to spend a guide if you took one. Otherwise walk to the supply site. You can still search for supplies after using a guide. From your second dock on, the site also offers a harder oath before either sentry. Either supplies or an oath charts a dive.
 6. Walk to the last guard and choose **Fight**. Play your ordinary Everwake cards. The first dock has no sentry in the way. After that, clear either sentry to open the final guard. Winning secures the anchorage, banks cargo and earns a crew drill. Read the keeper’s note and walk back to your ship. **Dock** is where your own crew repairs and refits the ship.
-7. Choose **Improve a ship card** for a free upgrade. Pick one of the two cards and **Save deck**. Try **Log → Signals at sea → Knocking below** to search the drifting stores between Gull Rock and Lowtide. Then plot a course to Lowtide and try the tuned card in the next battle.
+7. Choose **Improve a ship card** for a free upgrade. Pick one of the two cards and **Save deck**. Try **Log → Leads** and **Knocking below** to search the drifting stores between Gull Rock and Lowtide. Then plot a course to Lowtide and try the tuned card in the next battle.
 
 For a shorter test, return to the skiff after the first land battle. Choose **Cast off**, zoom out and drag the map to see Lantern Isle. Tap the island, choose **Sail** and **Go ashore** when you reach the quay. Check that your cargo has turned into silver and your deck is still fitted.
 
@@ -42,17 +42,17 @@ Three automated `everwake` routes used `--bells --overworld --stations --first-c
 - **Strikes.** Can you say what a strike will do, on which turn it falls and what would stop it? Did you keep a card back for it?
 - **The six seas.** Could you tell two of them apart without reading the name?
 - **Ashore.** Is a [deed](#deeds-ashore) a real choice, or a free way past a sentry? Is one sentry too few? Does a small deck cope in the second sea?
-- **Where voyages stall.** Automated captains get stuck at the blockades of the Verdigris Deep. Note the ship, the deck and what beat you. <!-- PENDING balance: check this line against the balance pass. -->
+- **Where voyages stall.** Note the ship, the deck and what beat you. An automated captain who never spends a drill or strengthens the launch is stopped ashore between the second sea and the last, at single guards and fortress captains. Does the message after a lost landing tell you enough to get past one?
 - **The Leviathan surfacing.** After the third chain, is it plain that it can’t sink you?
-- **The story.** Read **Log → The missing keepers** from top to bottom after each fortress. What do you think happened?
+- **The story.** Read **Log → Story → The missing keepers** from top to bottom after each fortress. What do you think happened?
 - **Sound.** Does the music fit each sea, and does it change at the right moment? Has it been checked on a real phone?
 - **Two tabs and an update.** Open the game twice and play on in both. Is the question clear?
-<!-- PENDING dock: what to try in the dock's new tabs. -->
-<!-- PENDING harbour: what to try when restoring Lantern Isle. -->
+- **The dock's pages.** Can you find where to repair, buy a fitting and pick the next place to sail without being told? Is anything you wanted missing from **Leads**?
+- **Lantern Isle.** Which repair did you buy first, and why? Did it change how you sailed the next voyage? Is the great lamp worth its price?
 
 ### Playtest record
 
-Copy this table for each session. Include the build, seed and device so later results can be compared. Use [Log → Active time](#testing-the-12-hour-goal) alongside the actual session length. Record where a player needed help. The [first-hour](ROADMAP.md#first-hour-playtest) and [full-voyage](ROADMAP.md#full-voyage) checks stay open until there is human playtest evidence.
+Copy this table for each session. Include the build, seed and device so later results can be compared. Use [Log → Record → Active time](#testing-the-12-hour-goal) alongside the actual session length. Record where a player needed help. The [first-hour](ROADMAP.md#first-hour-playtest) and [full-voyage](ROADMAP.md#full-voyage) checks stay open until there is human playtest evidence.
 
 | Observation | Record |
 |---|---|
@@ -69,7 +69,7 @@ Copy this table for each session. Include the build, seed and device so later re
 
 ### Signals at sea
 
-Three gold lights lie along real passages in each sea. **Log → Signals at sea** starts with clues. Sailing close charts that light. Securing one outpost charts all three in the region. **Sail & hail** pauses a through voyage alongside a light. A first voyage stops at its first light without being asked. You can also choose **Hail** within four nautical miles from the map or Waterline. Leaving a light unanswered keeps both choices available.
+Three gold lights lie along real passages in each sea. **Leads → Lights** at the foot of the list starts with clues. Sailing close charts that light. Securing one outpost charts all three in the region. **Sail & hail** pauses a through voyage alongside a light. A first voyage stops at its first light without being asked. You can also choose **Hail** within four nautical miles from the map or Waterline. Leaving a light unanswered keeps both choices available.
 
 | Signal | One choice | The other choice |
 |---|---|---|
@@ -88,7 +88,7 @@ Answer all three in a sea to learn a missing regional rare, or receive 20 silver
 - **Ways out.** The helm stops before a danger and lists what you can do, each with its price: **Bypass** in extra miles, **Run quiet** in hull, or **Break away**. A patrol on your course is named with what beating it pays. There are never more than four orders, with **Waterline** last.
 - **A stop on the way.** A plotted course may offer one wreck, shelter, light or dive near it, up to six miles out of the way. The row says how many extra miles and what you gain. Your port stays set.
 - **Look around.** The ship eases beside things worth seeing. You can see 12 nautical miles, or eight in a squall. Each rank of **Sails** adds a mile of sight and two knots.
-- **Plan farther ahead.** **Ship** opens deck orders. **Log** tracks progress and exports a save. **Chart** shows the islands, contacts and moving squalls. Pick a destination and choose **Back to map** to inspect the course or **Sail on the map** to start moving. Plotting costs nothing. A destination can be sealed even if you can reach the water beside it.
+- **Plan farther ahead.** **Ship** opens deck orders. **Leads** lists where to sail next. **Log** tracks progress and exports a save under **Record**. **Chart** shows the islands, contacts and moving squalls. Pick a destination and choose **Back to map** to inspect the course or **Sail on the map** to start moving. Plotting costs nothing. A destination can be sealed even if you can reach the water beside it.
 
 ### From the waterline
 
@@ -100,7 +100,7 @@ The dial faces north and reaches 12 nautical miles from the skiff. Green circles
 
 **Repeatable squall crossing.** In a fresh tab, append `?seed=dawn` to the printed preview link before opening it. Choose **Shipyard → Cast off & plot** for Gull Rock, keep full sail and open **Waterline → Sail & hail**. You meet the ferryman in a squall at mile 11. Staff the next watch, close the report and return to Waterline. Try all three camera angles. The course should still have 15 miles left. Choose **Sail** to enter the blockade at mile 26.
 
-**Abyss** on the map opens the lookout. Compare the three anchors before and after a guardian. Each has two chains. Salt binds the first two seas, Storm the next two, and Bone the final pair. The latest release can be replayed from **Log**. The reduced-motion and painted views show the broken shackle directly.
+**Abyss** on the map opens the lookout. Compare the three anchors before and after a guardian. Each has two chains. Salt binds the first two seas, Storm the next two, and Bone the final pair. The latest release can be replayed from **Log → Record**. The reduced-motion and painted views show the broken shackle directly.
 
 ### Try the living ocean at Widow’s Knot
 
@@ -120,7 +120,7 @@ On a regular voyage the first secure outpost opens these hazards. They are activ
 - **Lightning.** Only the darkest part of a squall deals damage. Entry costs 4 hull. At full sail, lightning strikes again whenever the ship’s total mileage reaches a multiple of six while you are still inside. Run quiet to halve the entry hit and prevent further strikes inside. Every three ranks of Planking absorb one point of sailing damage, down to a minimum of one per hit.
 - **Whirlpools.** Two in each sea spin in opposite directions. Ride the rim or enter the dark throat for 6 hull and 8 Wake. Running quiet halves the hull loss. The great vortex between the pillars is scenery.
 - **Currents.** Follow green arrows for 38% more speed and 2 less Wake per mile. Going against them cuts speed by 28% and adds 2 Wake, or 1 when quiet. These changes apply to the usual sailing rate and Wake change. You stay on the plotted route.
-- **Escape.** The helm stops before a damaging mile. **Bypass** previews a clear route to the same destination when available. **Break away → Sail clear** takes a short escape route and keeps the original bearing. A lethal crossing offers **Repair** if you have a kit and room to repair. A lit convoy beacon shelters you within seven miles, or ten once the great lamp on Lantern Isle is lit. <!-- PENDING harbour: the lamp can't be lit until the Harbour page is in. -->
+- **Escape.** The helm stops before a damaging mile. **Bypass** previews a clear route to the same destination when available. **Break away → Sail clear** takes a short escape route and keeps the original bearing. A lethal crossing offers **Repair** if you have a kit and room to repair. A lit convoy beacon shelters you within seven miles, or ten once the great lamp on Lantern Isle is lit.
 - **Flares.** Each sea has a roaming hunter and a fleeing cutter. A flare burns for 32 sailed miles out of every 64. Tap the chase or choose **Save** to aim ahead of the beast. **Save** only shows while you can still get there in time. A timely victory adds 8 silver in the first sea and 4 more per sea beyond it. Each hunter can be defeated once per tide. Run quiet below 70 Wake to slip past or choose to fight when alongside.
 - **Rescue routes.** A bypass to a hunter shows the distance to contact and warns if the flare will expire. You can still hunt after it fades. **Blockade** or **Patrol** warns of another fight on the way, even if both beasts look alike. Changing the rig or reloading a paused chase recalculates where to meet the beast. If a hunter interrupts a voyage to port, your course to port stays intact.
 - **The Leviathan.** After the first guardian, watch for a dark back crossing the sea. Entering its wake costs 8 hull at full sail. Run quiet to take no damage. The wake reaches three miles, four after the third chain and five after the fifth. You can fight it at the red eye after breaking all six chains.
@@ -130,9 +130,9 @@ Only miles sailed advance the weather and chases. Checking a forecast, changing 
 
 ### Crossing the six seas
 
-Use **Log → Regional charts** to find unfinished work. The distance to a lead is measured in a straight line. The plotted course accounts for reefs, land and patrols. **Pilots** offers passage between secure docks with an empty hold. It is unavailable while escorting a tender.
+Use **Leads** to find unfinished work, and **Regional charts** at its foot for the whole of a sea. The distance to a lead is measured in a straight line. The plotted course accounts for reefs, land and patrols. **Work → Passage** takes you between secure docks with an empty hold. It is unavailable while escorting a tender.
 
-To open the next sea, secure any four outlying islands in the Shattered Coast or any three in a later sea, take the fortress marked ◆ and challenge its guardian at that dock. Each broken chain banks 40 insight for the first land and the Leviathan 150. Six chains lead to the red eye in the Black Abyss. The Leviathan has four phases. The gold mark on its health bar shows the next break. Use spare bells to repair or line up the next pass. Victory leaves a trophy, **A Black Scale**, worth 1 defence for good, and opens **The first morning**. Return to it in **Log**. Pursuits and breaches end for this tide. Each mile within 18 miles of the eye removes three Wake. Marked enemies remain. You can keep exploring or return to Lantern Isle and choose **Log → Next tide** to reset encounters with a stronger sea and keep the fleet.
+To open the next sea, secure any four outlying islands in the Shattered Coast or any three in a later sea, take the fortress marked ◆ and challenge its guardian at that dock. Each broken chain banks 40 insight for the first land and the Leviathan 150. Six chains lead to the red eye in the Black Abyss. The Leviathan has four phases. The gold mark on its health bar shows the next break. Use spare bells to repair or line up the next pass. Victory leaves a trophy, **A Black Scale**, worth 1 defence for good, and opens **The first morning**. Return to it in **Log → Record**. Pursuits and breaches end for this tide. Each mile within 18 miles of the eye removes three Wake. Marked enemies remain. You can keep exploring or return to Lantern Isle and choose **Dock → Next tide** to reset encounters with a stronger sea and keep the fleet.
 
 | Sea | Fortress | Captain ashore | Guardian at sea | Convoy figurehead |
 |---|---|---|---|---|
@@ -150,11 +150,11 @@ Run `npm run preview:islands` and open the printed link in a fresh tab. This voy
 1. Open **Waterline → Coast**. Look under the broken bridge. The lantern there is dark. Return to **Map** and **Go ashore**.
 2. Choose **Island → Walk to The Broken Span**, or follow the blue trail on foot. If you want the harder oath, visit the Drowned stalls before getting past a sentry. An oath needs both sentries beaten. Otherwise one is enough.
 3. **Haul Nell up by rope** leads to the Weigh house and back to your ship. **Drain a way out for Nell** leads to the Eel pens and back to the bridge. Spend one repair kit or beat the sentry to seal the sluice. Both promises get Nell out.
-4. Open **Log → By your light**. The knocking has stopped. Check the span on your return. Then open **Log → Island stories** and plot for The Windbreak. If inland, walk back to the ship first. You can finish securing Lowtide now or return later.
+4. Open **Log → Story → By your light**. The knocking has stopped. Check the span on your return. Then open **Leads → Island stories** and plot for The Windbreak. If inland, walk back to the ship first. You can finish securing Lowtide now or return later.
 5. Land at The Windbreak, walk to **The Lung Below** and enter. Shut both pipes and reach the relic. The oil cost of a possible step is printed on its hex. Collecting both hidden caches in the same trip takes a longer route. Refresh halfway through to resume at the same hex.
-6. Check **Log → Island stories** for the active reward. Break the first chain and read Nell’s entry again.
+6. Check **Leads → Island stories** for the active reward. Break the first chain and read Nell’s entry again.
 
-**Other wanderers** left the sanctuary before you. Some got no further than the water. On each sea one potential first mate waits at an island supply site. Look for **Unlit lantern** on the island list. At Mossback walk to Tamsin, inspect the dark glass and scout the defenders. Securing the anchorage brings the wanderer aboard, even if you missed the supply site. Choose your first mate under **Crew**. Officers stay with the fleet across tides. The wanderers encountered under **Signals at sea** provide a guide, a watch or passage instead.
+**Other wanderers** left the sanctuary before you. Some got no further than the water. On each sea one potential first mate waits at an island supply site. Look for **Unlit lantern** on the island list. At Mossback walk to Tamsin, inspect the dark glass and scout the defenders. Securing the anchorage brings the wanderer aboard, even if you missed the supply site. Choose your first mate under **Crew → Mates**. Officers stay with the fleet across tides. The wanderers encountered under **Signals at sea** provide a guide, a watch or passage instead.
 
 ### Six island stories
 
@@ -179,9 +179,13 @@ On a new voyage 19 plain islands have a deed to do where the first sentry stands
 
 With 18 or more cards in the land deck, a beaten sentry offers a **swap**, a **hone** or **silver** in place of another card.
 
+### Losing a landing
+
+A lost fight ashore brings you home to Lantern Isle without your cargo. A title over the map says what to do next. If a pair of last guards beat you, only one of them is there when you return, until you win the island. An oath still asks for both, so release it if the pair is too much. Against a single guard or a fortress captain, spend a drill, strengthen the launch or change the party.
+
 ### How the islands end
 
-Every island has a closing line, told when you win its dock and kept on the **Island** page and in **Log**. Each sea after the first has a thread of its own, with the next place or two to look named at the dock. Every fortress holds a trace of the missing keepers. They gather in order under **Log → The missing keepers**. The wanderers you brought aboard have a last word after the final fight.
+Every island has a closing line, told when you win its dock and kept on the **Island** page and in **Log**. Each sea after the first has a thread of its own, with the next place or two to look named at the dock. Every fortress holds a trace of the missing keepers. They gather in order under **Log → Story → The missing keepers**. The wanderers you brought aboard have a last word after the final fight.
 
 ### Local rules
 
@@ -213,7 +217,7 @@ Look at **Attack** above the water. The number tells you how hard the enemy will
 
 **Breaking a phase.** Reach the gold mark on a guardian’s health bar to cancel its attack. Later shots that turn hold fire. Use a repair or save a bonus for next turn. Each stage raises attack by 2 and shifts the rival’s pattern. After turn 12 the deep takes 1 hull, then 2, then 3 and so on.
 
-**Failure.** A tow or defeat returns you to Lantern Isle with the fleet and bank intact. Sinking leaves half your cargo, rounded up, at the wreck. Sail to the lost cargo and recover it before another laden ship sinks. Choosing **Withdraw** gives up the cargo and ends an escort. See **Last watch** at the dock or in **Log** for the decisive damage, upgrade suggestions and directions back to the wreck.
+**Failure.** A tow or defeat returns you to Lantern Isle with the fleet and bank intact. Sinking leaves half your cargo, rounded up, at the wreck. Sail to the lost cargo, first in **Leads**, and recover it before another laden ship sinks. Choosing **Withdraw** gives up the cargo and ends an escort. See **Last watch** at the dock or in **Log → Record** for the decisive damage, upgrade suggestions and directions back to the wreck.
 
 ### Try the Corsair at Salt Steps
 
@@ -264,13 +268,29 @@ Three rivals have a rule of their own, shown on the board. Guardians of the same
 | Furnace ship | Its armour never opens. Boost every hit to go through it. |
 | Reef Hydra | Heals 8 hull after its attack unless you hit it three times that turn. |
 
-Patrols beyond the first sea carry 30% more hull and hit harder as the seas go on. The very first ship you meet is the lightest. <!-- PENDING balance: these figures and the strike table may change with the balance pass. -->
+Patrols beyond the first sea carry 30% more hull and hit harder as the seas go on. On a first tide the patrols of the Verdigris Deep add less attack than those before them, because most captains meet them in a Tier II ship. The very first ship you meet is the lightest.
 
 Existing fights keep the rules they started with. These changes begin with the next Four Bells encounter. The standalone study and the older station campaign have their own rules.
 
+## Finding your way round the ship
+
+At a dock the pages are under five tabs. A second row of buttons leads to the pages on the same tab. Before you win your first dock there are only **Dock** and **Log**.
+
+| Tab | Pages |
+|---|---|
+| **Dock** | What sank you last, the next thing to do, **Repair**, **Cast off**, prizes and **Captain’s deck**. One line names the best thing your silver will buy. |
+| **Ship** | **Fittings**, **Systems** and **Hulls** |
+| **Crew** | **Mates**, **Landing** (the launch and its party), **Drills** and **Colours** (banners and figureheads) |
+| **Work** | **Contracts**, **Convoys** and **Passage** between docks |
+| **Log** | **Leads**, **Story** and **Record** (exports, active time, a tow) |
+
+Away from home **Island** joins them. At Lantern Isle **Harbour** does, once you have broken a chain. At sea the tabs are **Chart**, **Leads** and **Log**.
+
+**Leads** is one list of everything still to sail for: islands, lights, dives, legends, lost gear, stories and your contract. The nearest five in this sea come first and the rest are folded. Your next goal is lit at the top. Tap a row to set the course, or **›** to read about it. The buttons show one kind at a time, and **All of each kind** at the foot opens the full pages.
+
 ## Building a fleet
 
-Open **Captain’s deck** at a secure dock. The hull, weapon and deck fitting supply two cards each. Changing the source replaces both. Choose six orders, up to two copies of each. Add one ship signature and one single-use legendary manoeuvre. **Ship first** gives priority to a card from each pair, leading with the tuned hull card if you chose one. **Orders first** prioritises your chosen six. A prize brought aboard takes priority for the next fight. The dock marks cards that will be drawn at sea. Filter by **Attack**, **Defence** or **Buff** to find a missing effect. Cards with several effects can appear under more than one filter.
+Open **Dock → Captain’s deck** at a secure dock. The hull, weapon and deck fitting supply two cards each. Changing the source replaces both. Choose six orders, up to two copies of each. Add one ship signature and one single-use legendary manoeuvre. **Ship first** gives priority to a card from each pair, leading with the tuned hull card if you chose one. **Orders first** prioritises your chosen six. A prize brought aboard takes priority for the next fight. The dock marks cards that will be drawn at sea. Filter by **Attack**, **Defence** or **Buff** to find a missing effect. Cards with several effects can appear under more than one filter.
 
 The [base catalogue](../../src/bells/catalogue.js) has **122 designs**. Four are permanent orders and 118 can be drawn. Those include 26 cards supplied by the seven hulls, three weapons and three deck fittings. The private campaign adds [21 role cards](../../src/bells/roles.js) for a total of **143 designs**, excluding the two situational boarding orders. Tuning improves an existing card. A role replaces its partner. Neither increases deck size.
 
@@ -282,9 +302,10 @@ The [base catalogue](../../src/bells/catalogue.js) has **122 designs**. Four are
 | Treasures | Each pair of physical fitting slots opens one place for a treasure, up to four. Choose between four treasures on sale, six guardian relics and [six lost items](#lost-gear). A guardian’s relic comes in addition to your prize. |
 | Log in Captain’s deck | Each hull has three signatures. The first is available immediately. Win once and three times on that hull to unlock the others. See the challenges for all nine legends or select **To learn** to inspect remaining designs. |
 | Victory | Take one of three regional cards, a pair or improvement when available, or silver. Both card options teach the design permanently. **Bring aboard** adds a bonus copy to the next fight only. **Learn only** leaves the hand unchanged. |
-| Fittings at the dock | These are physical parts, separate from the Weapons & deck gear that supply cards. Charged parts trigger automatically and refill at the next encounter. Salt charges, Coiled spring and Chain curtains are no longer sold for card fights, and still work where fitted. Pearl inlays increase their charges. Trained station techniques also work automatically. |
+| Fittings at the dock | These are physical parts, separate from the Weapons & deck gear that supply cards. Charged parts trigger automatically and refill at the next encounter. Salt charges, Coiled spring and Chain curtains are no longer sold for card fights, and still work where fitted. Pearl inlays increase their charges. |
+| Station techniques | Each of the six comes free with the system rank it needs and works automatically. Silver an older card fleet spent on training is paid back. |
 
-Inspect the seven ships under **Hulls** at any secure dock. The second chain opens Tier II and the fourth opens Tier III. Pick any ship in an open tier. Switching back is free. Unload first if your cargo exceeds the new hold. A new ship copies the fittings that fit and your station assignments. Each berth then remembers its own equipment, station techniques and refits. Early purchases from older campaigns stay yours.
+Inspect the seven ships under **Ship → Hulls** at any secure dock. The second chain opens Tier II and the fourth opens Tier III. Pick any ship in an open tier. Switching back is free. Unload first if your cargo exceeds the new hold. A new ship copies the fittings that fit. Each berth then remembers its own equipment and refits. Early purchases from older campaigns stay yours.
 
 | Tier | Silver | Command | Hull | Slots | Hold | Knots | Why take it |
 |---|---:|---|---:|---:|---:|---:|---|
@@ -324,7 +345,7 @@ To repeat the two trials, run `node tools/browser/check-crew-campaign.mjs --ship
 
 ### Ship roles
 
-Secure one outpost, tune a card and win **two naval fights on the same hull**. Earlier wins count. At any secure dock choose **Captain’s deck → Ship & gear → Compare roles**. Pay **24 / 38 / 54 silver** once per role at Tier I / II / III. Swap between owned roles for free. **Standard** restores the original pair and returns the sailor to the free crew. Inspect any ship’s options in **Hulls**, even before you can afford it.
+Secure one outpost, tune a card and win **two naval fights on the same hull**. Earlier wins count. At any secure dock choose **Captain’s deck → Ship & gear → Compare roles**. Pay **24 / 38 / 54 silver** once per role at Tier I / II / III. Swap between owned roles for free. **Standard** restores the original pair and returns the sailor to the free crew. Inspect any ship’s options in **Ship → Hulls**, even before you can afford it.
 
 One sailor stays at a post for the whole duel. You have one fewer free crew each turn. Each matching paid order costs one less, before single-use assists. The post breaks even on one such order and saves crew on the second. An already free order stays free. Bow covers bow shots, Guns covers gun shots, Carpenter covers repairs and Guard orders, and Deck covers helm cards and boarding. A Deck hand also opens boarding before the first hit. Each role’s initial post covers its own card. Use **Ship first** to draw both the tune and the role card in the opening hand.
 
@@ -342,7 +363,7 @@ After **five wins on that hull** and **one / three / five chains** at Tier I / I
 
 ### Lost gear
 
-In **Log → Lost gear** select an unfinished lead to plot a course. Find the supplies ashore or take the oath. Salvage the floating wreck off the other island for 15 Wake. Do both in either order within a tide. No dive or silver is required. The second discovery unlocks the item across your fleet. Existing finds count. Recovered gear survives the next tide. Fit it under **Captain’s deck → Armoury → Treasures** and save the deck.
+In **Leads** pick an unfinished find to plot a course, or open **Lost gear** at the foot of the list. Find the supplies ashore or take the oath. Salvage the floating wreck off the other island for 15 Wake. Do both in either order within a tide. No dive or silver is required. The second discovery unlocks the item across your fleet. Existing finds count. Recovered gear survives the next tide. Fit it under **Captain’s deck → Armoury → Treasures** and save the deck.
 
 | Sea | Search ashore | Surface wreck | What you recover |
 |---|---|---|---|
@@ -355,18 +376,34 @@ In **Log → Lost gear** select an unfinished lead to plot a course. Find the su
 
 ### Other upgrades
 
-<!-- PENDING dock: where each of these is found once the dock has its new tabs. -->
 - **Refit your favourite.** The table gives base stats. The yard compares your fitted ships. Wins on the same hull unlock refits at 2, 5, 9, 14, 20 and 27 victories, subject to chain progress and an eight-slot cap. Each refit adds one slot, seven hull, four hold and one knot of speed at full sail. The eight shared systems each have six ranks.
-- **Earn equipment.** Each sea offers a prize after the first blockade and another after seven marked patrols. Track bounties for silver and follow three clues in **Legends** to win a unique fitting in each sea. The locker has 40 fittings, including 24 charged parts.
-- **Train the landing party.** Your first mate gives one benefit at sea and another on land. Recruit six more to join Bryn and Edda. Each new secure dock and every fourth naval win gives a drill. Split drills between the launch and honing or cutting cards. Keeping one, three and six oaths in a sea raises its banner through three ranks. Choose one banner under **Crew**.
-- **Upgrade the launch.** Company rank comes from outposts and naval victories. The rank carried ashore is limited to one above the launch level. All six levels cost 228 silver and 15 drills together. Party skills unlock at levels one, three and five. Level six lets you play and keep an extra hand card. Shield crew reward Guard, Boarding hooks punish parries, and Lamp divers build Glow for weapon skills. Inspect enemies under **Island** and change party at an unsecured beach.
+- **Earn equipment.** Each sea offers a prize after the first blockade and another after seven marked patrols. Take contracts for silver under **Work → Contracts** and follow three clues in **Leads** to win a unique fitting in each sea. The locker has 40 fittings, including 24 charged parts.
+- **Train the landing party.** Your first mate gives one benefit at sea and another on land. Recruit six more to join Bryn and Edda. Each new secure dock and every fourth naval win gives a drill. Split drills between the launch and honing or cutting cards. Keeping one, three and six oaths in a sea raises its banner through three ranks. Choose one banner under **Crew → Colours**. Drills are spent under **Crew → Drills**.
+- **Upgrade the launch** under **Crew → Landing**. Company rank comes from outposts and naval victories. The rank carried ashore is limited to one above the launch level. All six levels cost 228 silver and 15 drills together. Party skills unlock at levels one, three and five. Level six lets you play and keep an extra hand card. Shield crew reward Guard, Boarding hooks punish parries, and Lamp divers build Glow for weapon skills. Inspect enemies under **Island** and change party at an unsecured beach.
 - **Dive.** The supply chart reveals a wreck off each island. Keep one air per row for the ascent. A repair kit pumps five air once per dive. Pass through both gold seals with a bell rated for that sea. At bottom, spend two extra air and add 22 Wake to lift that sea’s fitting. **Surface** keeps the ordinary haul and spends the wreck. **Cut free** leaves the wreck open for another try. If all seven wrecks in a sea are spent, the yard can rebuild a missed fitting for 18 pearls.
-- **Escort a tender.** After a guardian falls, visit **Pilots → Convoy routes**. Each region has routes with two, three and four interceptions. Defend at the indicated moorings. Keep one crew free or raise 3 guard each turn to protect the tender when the enemy fires. Its damage persists across the voyage. A successful first delivery unlocks a figurehead. Complete harder routes to buy its next ranks. Mount one alongside your banner. Each delivery lights a beacon at its destination. Within seven miles of its berth, or ten with the great lamp lit, a crossing loses two Wake per mile and avoids squalls and pursuit. Marked patrols and powder still carry risk. Find the lit approaches under **Log → Beacon routes**.
+- **Escort a tender.** After a guardian falls, visit **Work → Convoys**. Each region has routes with two, three and four interceptions. Defend at the indicated moorings. Keep one crew free or raise 3 guard each turn to protect the tender when the enemy fires. Its damage persists across the voyage. A successful first delivery unlocks a figurehead. Complete harder routes to buy its next ranks. Mount one alongside your banner. Each delivery lights a beacon at its destination. Within seven miles of its berth, or ten with the great lamp lit, a crossing loses two Wake per mile and avoids squalls and pursuit. Marked patrols and powder still carry risk. Find the lit approaches under **Leads → Beacon routes**.
 
 ### Restoring Lantern Isle
 
-<!-- PENDING harbour: how to buy a repair, what each step gives and what to look at on the island. Replace the paragraph below. -->
-This can’t be bought in the game yet. The rules and the island’s look are ready: five places with two steps each, then the great lamp, for 2,930 silver, 250 pearls and 12 drills. `npm run check:isle` shows the island in ruins, mended and lit.
+Break the first chain, sail home and open **Harbour**, the tab after **Dock**. Each building has two repairs. The page shows its picture, what it gives you now, the next repair with its price and whatever you are short of. Repairs change how you sail. They don’t make the ship stronger. On a later tide nothing waits for a chain.
+
+| Building | First repair | Second repair |
+|---|---|---|
+| Keepers’ cottages | **Mend the roofs** · 40 silver, 4 drills · 1 chain. Change your first mate on any beach. | **Light the windows** · 300 silver, 30 pearls, 8 drills · 3 chains. Send a second officer ashore. Your first mate stays with the ship. |
+| Workshop | **Clear the bench** · 60 silver · 1 chain. Open Captain’s deck at sea, once each voyage. | **Rebuild the forge** · 360 silver, 30 pearls · 3 chains. Change your deck and fittings at sea whenever the ship is stopped. |
+| Lighthouse | **Set the lens** · 80 silver · 1 chain. A sea’s three signals are on your chart when you enter it. | **Raise the beam** · 480 silver, 30 pearls · 4 chains. Each fortress burns as a beacon once its guardian has fallen. |
+| Chart room | **Mend the dome** · 70 silver · 2 chains. Call a pilot at sea, once each voyage, to your nearest dock. | **Finish the charts** · 420 silver, 30 pearls · 4 chains. Call one at any time, to any secure dock. |
+| Shipyard | **Raise the crane** · 100 silver · 2 chains. Every dock stocks one more repair kit. | **Open the slipway** · 520 silver, 30 pearls · 5 chains. Every ship you own counts at least five wins, for roles, posts and refits. |
+
+**The great lamp** comes last, for 500 silver and 100 pearls, with all five restored and the Leviathan sunk. It widens every lit beacon’s shelter from seven miles to ten. The whole island costs 2,930 silver, 250 pearls and 12 drills, and it stays mended on later tides.
+
+- **From another dock.** When your purse covers a repair and the ship has nothing better to buy, **Dock** has a line for it with a free passage home. Unload first if there is cargo aboard.
+- **Call a pilot** from **Waterline** or **Chart**. They bring in the ship with its cargo. They won’t come at 70 Wake or more, in a squall or while you escort a tender. The button says why.
+- **At sea** the workshop lets you change what you already have. Nothing is sold there.
+- **Two officers.** With the windows lit, **Crew** has one choice for the sea and one for ashore. With the roofs mended, look for **Change officers** on a beach you haven’t secured.
+- **Look at the island.** Walk Lantern Isle after each repair to the lighthouse and the cottages. The roofs are whole, the windows light and the beam turns. The other three buildings are only pictures on the page for now.
+
+`npm run check:harbour` plays the page on three phone shapes and `npm run check:isle` shows the island in ruins, mended and lit. `node tools/sim/fleet.mjs everwake --bells --overworld --harbour` prints each repair a captain could pay for.
 
 ## Testing upgrade pressure
 
@@ -409,13 +446,11 @@ Use `node tools/sim/seaTrials.mjs 12 --bells` for 780 isolated Four Bells encoun
 | Timber Queen | 12 | 12 | 12 | 12 |
 | Choir of Glass | 8 | 12 | 12 | 12 |
 | Furnace of the East | 0 | 12 | 12 | 12 |
-| Green Maw | 0 | 12 | 11 | 12 |
-| Drowned Admiral | 0 | 7 | 4 | 12 |
+| Green Maw | 0 | 12 | 12 | 12 |
+| Drowned Admiral | 0 | 1 | 9 | 12 |
 | Leviathan | 0 | 0 | 0 | 12 |
 
-<!-- PENDING balance: run seaTrials.mjs 12 --bells again after the balance pass and replace this table and the averages below. -->
-
-**Stock** carries Oak ribs and a Mist flask. **Whaler** and **Powder** carry Fine pairs, fixed systems and treasures. **Fleet** changes hull, gear and ranks at each depth. These comparisons deliberately take some ships into seas where you could not buy them yet. The equipped fleet averaged 8.8 turns and 34 damage taken against the Leviathan, finishing at full hull five times. The 12 openings per matchup give a playtest starting point. A live campaign also carries damage, Wake and decisions about what to buy.
+**Stock** carries Oak ribs and a Mist flask. **Whaler** and **Powder** carry Fine pairs, fixed systems and treasures. **Fleet** changes hull, gear and ranks at each depth. These comparisons deliberately take some ships into seas where you could not buy them yet. The equipped fleet averaged 8.3 turns and 8 damage taken against the Leviathan, finishing at full hull all twelve times. Before station techniques came free with systems it took 34 and finished at full hull five times, so watch whether the last fight is now too gentle. The 12 openings per matchup give a playtest starting point. A live campaign also carries damage, Wake and decisions about what to buy.
 
 Use `node tools/sim/shoreTrials.mjs 8` for 480 land trials with full health, Bryn, one potion and no oath or terrain bonuses. A new deck beat the Drowned Sexton 8/8 times and the Last Pallbearer 0/8. A honed veteran deck with the fully upgraded shield crew beat the Last Pallbearer 8/8. The naval results and these land results are from 24 December 2026. The land trials use each guard’s base strength, which is less than a new chart’s.
 
@@ -429,7 +464,9 @@ Use `node tools/sim/shoreTrials.mjs 8` for 480 land trials with full health, Bry
 | Small | 100% | 92–100% | 84 / 56 / 54 / 71 / 77 / 69% |
 | Average | 100% | 100% | 96 / 86 / 79 / 67 / 78 / 75% |
 
-A bare starter deck has to grow in the first sea.
+A bare starter deck has to grow in the first sea. The table counts first attempts only.
+
+Whole automated voyages finish more often, because a captain goes back stronger or meets one guard where a pair won. After the balance pass of 24 December 2026 the small deck reached the end on all 34 seeds, up from 30, and the bare starter on all 16, up from 1. The starter still needed about seven rescues a voyage.
 
 ## Testing the 12-hour goal
 
@@ -454,7 +491,7 @@ Two further runs on `everwake` answered all 18 signals and reached daybreak. The
 
 **What to watch in a human playtest.** Before the first turn, ask the player which station is threatened and how much damage they expect to take. After the first attack, ask when they would play a boost and which card they would drop to block a hit. During a warning, check whether they understand that the strike falls next turn and keep a card for it. Record the first time the same order of cards solves several turns in a row.
 
-For a timed playtest, open **Log → Active time**. You can compare naval fights, land battles, sailing, dives and time ashore. The log marks the first dock you secured, each broken chain and the end of the final fight. Time is estimated between successful actions. Hidden tabs and gaps longer than two minutes are skipped. Times travel with the exported save and reset at the next tide. Older campaigns and simulator saves start measuring partway through a tide, so their totals are labelled **Partial tide**.
+For a timed playtest, open **Log → Record → Active time**. You can compare naval fights, land battles, sailing, dives and time ashore. The log marks the first dock you secured, each broken chain and the end of the final fight. Time is estimated between successful actions. Hidden tabs and gaps longer than two minutes are skipped. Times travel with the exported save and reset at the next tide. Older campaigns and simulator saves start measuring partway through a tide, so their totals are labelled **Partial tide**.
 
 Use the [playtest record](#playtest-record) to note which optional activities drew you away from the next guardian, the last upgrade that changed your tactics and when you could win without checking the enemy’s attack.
 
@@ -503,7 +540,7 @@ Across 200 fresh seeds the twelve larger islands ranged from 162 to 364 walkable
 
 ### Random voyages
 
-The campaign simulator follows a sensible captain. `node tools/sim/seaFuzz.mjs` plays random legal orders instead. It drops convoys, abandons dives, swaps hulls and sails into storms. After an order it saves, loads and compares, and checks that each pass and passage ended on its forecast. Name saves from the [next section](#jump-to-a-later-save) to start from the middle of a campaign, such as `node tools/sim/seaFuzz.mjs --runs=1 --steps=250 shots/bells/*.json`. Use `--runs`, `--steps` and `--seed` to vary it. Add `--quests` to the sample command below to start inside the dungeons too. With no save named it also climbs the stair and comes back. `--rules` loads some saves in a game whose rules have changed, to check that a voyage is put right and never refused.
+The campaign simulator follows a sensible captain. `node tools/sim/seaFuzz.mjs` plays random legal orders instead. It drops convoys, abandons dives, swaps hulls and sails into storms. After an order it saves, loads and compares, and checks that each pass and passage ended on its forecast. Name saves from the [next section](#jump-to-a-later-save) to start from the middle of a campaign, such as `node tools/sim/seaFuzz.mjs --runs=1 --steps=250 shots/bells/*.json`. Use `--runs`, `--steps` and `--seed` to vary it. Each run and each seed is a different voyage. Add `--quests` to the sample command below to start inside the dungeons too. With no save named it also climbs the stair and comes back. `--rules` loads some saves in a game whose rules have changed, to check that a voyage is put right and never refused.
 
 ### Silver per sea
 
@@ -518,7 +555,7 @@ On 24 December 2026 the fleet simulator counted silver earned and spent between 
 | Verdigris Deep | 7–11 | 451–557 | 34 | 1,880 | 1,965 |
 | Mourning Sea | 6–10 | 515–597 | 36 | 2,010 | 2,719 |
 
-A direct captain spends nearly everything in each port. A captain who also takes oaths, stories and lights, but no patrols, dives or convoys, earns nearly twice as much and finds a use for all of it. Only a thorough captain, with every patrol, dive and convoy, has more silver than uses for it from the third sea on. [Restoring Lantern Isle](#restoring-lantern-isle) is meant for that silver.
+A direct captain spends nearly everything in each port. A captain who also takes oaths, stories and lights, but no patrols, dives or convoys, earns nearly twice as much and finds a use for all of it. Only a thorough captain, with every patrol, dive and convoy, has more silver than uses for it from the third sea on. [Restoring Lantern Isle](#restoring-lantern-isle) is meant for that silver. On three seeds the automated direct and middle captains who finished paid for four or five first repairs, but only after the sixth chain when they upgraded the ship first. A full captain who mended first paid for all ten, and on one seed for the lamp too.
 
 ## Jump to a later save
 
@@ -588,7 +625,7 @@ For the shorter route across all six seas, use `node tools/sim/fleet.mjs everwak
 | Option | Effect in the fleet simulator |
 |---|---|
 | `--bells` | Play Four Bells. `--signals` also selects this mode. |
-| `--stations` | Train station techniques with mixed ordnance. Works in either combat mode. |
+| `--stations` | Train station techniques with mixed ordnance on the older station rules. With cards the techniques come with the ship’s systems, so it changes nothing. |
 | `--overworld` | Follow map courses one mile at a time and check predicted stops. Omit it to use the original sailing legs. |
 | `--skirt` | With `--overworld`, choose **Bypass** when offered. The `water` totals track bypasses, hits, hull lost and miles with and against currents. |
 | `--ocean` | On `everwake` with `--overworld`, sail on from the first guardian to [Widow’s Knot](#try-the-living-ocean-at-widows-knot). Add `--samples` for `shots/bells/ocean.json`. |
@@ -606,6 +643,7 @@ For the shorter route across all six seas, use `node tools/sim/fleet.mjs everwak
 | `all`, `oaths`, `--salvage` | Include optional routes, take island oaths, or seek the six deep fittings. |
 | `--party=hooks` or `--party=lamps` | Change the preferred landing party. |
 | `--next-tide` | Carry the fleet through a second campaign. |
+| `--harbour` or `--harbour=first` | [Restore Lantern Isle](#restoring-lantern-isle) after each chain with what the ship’s upgrades leave, or before buying upgrades. Prints each repair with the purse before and after. |
 | `--deeds` | Do the [deeds ashore](#deeds-ashore) instead of fighting the first sentry. |
 | `--starter` | Land with the bare starter deck. Without it the captain has the small deck a fresh preview begins with. |
 
@@ -646,6 +684,6 @@ For the original lane benchmark run `node tools/sim/seaTrials.mjs 12`.
 - **Damage.** A snared helm makes shifting more expensive. Flooding disables guns and leaks hull. A broken bow disables the harpoon. Tap a damaged station to mend it or use **Damage control** to clear every fault and recover hull.
 - **Noise.** Calm changes to Stirred at 34 Wake and Close at 70. Orders marked ! can reach 100. A breach can steal a killing blow. Cut cargo to escape or risk six hull to keep it. During the final confrontation, a breach costs ten hull instead. The warning uses the loudest possible roll.
 - **Cards.** Active fittings spend crew and charges. Play up to two each round. Use **Hand** to compare charges, crew, incoming damage and the possible Wake range. The gold row plays the card straight away. Charges refresh every fight. Passives share the same slots. One inlay costs eight pearls plus silver and gives one extra charge per fight.
-- **Failure.** A tow or defeat returns you to Lantern Isle with the fleet and bank intact. Sinking leaves half your cargo, rounded up, at the wreck. Sail to the lost cargo and recover it before another laden ship sinks. Cargo cut loose is gone. See **Last watch** at the dock or in **Log** for the decisive damage, upgrade suggestions and directions back to the wreck.
+- **Failure.** A tow or defeat returns you to Lantern Isle with the fleet and bank intact. Sinking leaves half your cargo, rounded up, at the wreck. Sail to the lost cargo and recover it before another laden ship sinks. Cargo cut loose is gone. See **Last watch** at the dock or in **Log → Record** for the decisive damage, upgrade suggestions and directions back to the wreck.
 
 </details>
