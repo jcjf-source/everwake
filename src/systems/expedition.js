@@ -151,7 +151,7 @@ export function keptOf(e) {
 }
 
 // The report counts newly charted ground on both sides of the stair.
-const mappedTotal = game => game.memory.knownCount + (game.inactiveZone?.knownCount ?? 0);
+const mappedTotal = game => game.memory.knownCount + ((game.inactiveZone ?? game.keptZone)?.knownCount ?? 0);
 
 /** A new active expedition starting now (after the start's sight has been observed). */
 export function createExpedition(game, number) {
@@ -185,7 +185,7 @@ function foeWeight(f) {
 export function summarize(game) {
   const x = game.expedition;
   const t = x.tally;
-  const mapped = mappedTotal(game) - x.knownAtStart;
+  const mapped = Math.max(0, mappedTotal(game) - x.knownAtStart); // (less, where a voyage was put aside: persistence.js)
   const summary = {
     number: x.number, startTurn: x.startTurn, endTurn: game.clock.turn, turns: game.clock.turn - x.startTurn,
     steps: t.steps, farthest: t.farthest, mapped, passNearest: t.passNearest ?? null,

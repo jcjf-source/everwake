@@ -25,6 +25,15 @@
  * save records which generator versions made it (and where its sanctuary
  * is) so that a save is never applied to a different baseline.
  *
+ * **The Reach's half** can't always be read: the public game has no second map, and a later version may have moved
+ * past what a voyage holds. Neither may cost a player the first land.
+ *  - A build without the Reach keeps that half as it is (`game.keptZone`, written back unchanged by every later
+ *    save) and plays on in the first land. A captain who was below is back at the pass (zoneTravel.js surfaceSave).
+ *  - With `mend: true` (loading the slot or a file; never the check before a save is written) a voyage over today's
+ *    limits is brought within them, a fight whose rules have changed starts over, and a voyage that still can't be
+ *    read is kept in the same way. What was done comes back as `mended` (lines for the player) or `aside` (why).
+ * Without `mend` the check is strict: anything that doesn't fit is refused.
+ *
  * `restoreGame` never throws and never half-applies. A rejected save is
  * reported with a reason (`error`) the UI can show; it is never changed or
  * deleted here (see systems/saveSlot.js).
@@ -37,7 +46,7 @@ import { normalizeSeed } from '../world/seed.js';
 import { hexEquals } from '../world/hex.js';
 import { serializeClock, restoreClock } from '../core/clock.js';
 import { POUCH, WAKE } from '../data/expeditionTuning.js';
-import { WAKE_UNITS } from './wake.js';
+import { WAKE_UNITS, wakeOf } from './wake.js';
 import { inSanctuaryWard } from './enemies.js';
 import { SANCTUARY_RECOVERY } from './combat.js';
 import { createPlayer } from '../entities/player.js';
@@ -47,7 +56,7 @@ import { UPGRADE_IDS, maxLevel, upgradeEffects, effectsOf } from '../data/upgrad
 import { LOG_LIMIT } from '../core/game.js';
 import { restoreBattle } from './battle.js';
 import { battleFitProblem } from './battleFlow.js';
-import { enemyAttackBefore, enemyAttackOf } from './bands.js';
+import { chargeOf, enemyAttackBefore, enemyAttackOf } from './bands.js';
 import { pouchProblem, spareProblem } from './pouch.js';
 import { CHARGED_CARD_IDS } from '../data/battleCards.js';
 import { blueprintsProblem } from './blueprints.js';
@@ -72,7 +81,8 @@ import { fitToMoats } from './saveMoats.js';
 import { ZONE_PROGRESS_KEYS } from './progression.js';
 import { clone, isInt, isPlain, isHex, fail } from './saveValues.js';
 import { serializeZone, restoreZone } from './zoneState.js';
-import { restoreInactive, harbourProblem } from './zoneTravel.js';
+import { restoreMapMemory } from '../world/mapMemory.js';
+import { restoreInactive, harbourProblem, leaveFight, surfaceSave } from './zoneTravel.js';
 
 export const SAVE_FORMAT = 'everwake-save';
 export const SAVE_VERSION = 53; // Campaign and zone snapshots.
@@ -83,7 +93,8 @@ export function serializeGame(game, { savedAt = new Date().toISOString() } = {})
   const p = game.player;
   const activeZone = game.world.zoneId;
   const zones = { [activeZone]: serializeZone(game) };
-  if (game.inactiveZone) zones[game.inactiveZone.id] = JSON.parse(game.inactiveZone.json);
+  const other = game.inactiveZone ?? game.keptZone;
+  if (other) zones[other.id] = JSON.parse(other.json);
   return {
     format: SAVE_FORMAT,
     version: SAVE_VERSION,
@@ -111,7 +122,7 @@ export function serializeGame(game, { savedAt = new Date().toISOString() } = {})
 
 /**
  * Parse saved text and restore it (restoreGame). Never throws.
- * @returns {{ ok: true, game: object, savedAt: string | null, carried?: object }
+ * @returns {{ ok: true, game: object, savedAt: string | null, carried?: object, mended?: string[], aside?: { error: string }, surfaced?: true }
  *   | { ok: false, error: string, outdated?: true }} `outdated`: whole, but from a version too old to carry over.
  */
 export function parseSave(text, opts) {
@@ -128,13 +139,46 @@ export function parseSave(text, opts) {
  * Check a save and rebuild the game from it. Never throws, never
  * half-applies. A save from an older version that can be carried over
  * (systems/saveCarry.js) comes back with `carried: { from, dropped, keepers }`.
+ * `opts.mend`: put right what an update has changed in the Reach (the header, "The Reach's half").
  */
 export function restoreGame(data, opts = {}) {
+  const result = tryRestore(data, opts);
+  if (result.ok || !opts.mend) return result;
+  const calm = callOffFight(data);
+  if (calm) {
+    const r = tryRestore(calm, opts);
+    if (r.ok) return { ...r, mended: [...(r.mended ?? []), FIGHT_CHANGED] };
+  }
+  // The voyage can't be read. The first land still may be: keep the Reach's half whole beside it.
+  const reach = data?.zones?.[DROWNED_REACH.id];
+  if (!isPlain(reach) || result.outdated) return result;
+  const land = tryRestore(data, { ...opts, kept: { json: JSON.stringify(reach) } });
+  return land.ok ? { ...land, aside: { error: result.error } } : result;
+}
+
+function tryRestore(data, opts) {
   try {
     return restore(data, opts);
   } catch (err) {
     return { ok: false, error: `the save could not be read (${err?.message ?? err})` };
   }
+}
+
+const FIGHT_CHANGED = 'The rules changed. The sentries wait for you to start the fight again.';
+
+/**
+ * A save made during a fight ashore in the Reach, with the fight called off, or null. A land battle is saved as it
+ * stands, with no record of how it began, so when its enemies, cards or party no longer match the game it can't be
+ * rebuilt. The crew steps back, nothing is won or lost, and the sentries still hold their ground. Only a fight that
+ * is where the wanderer is, with the health they have, is one the rules could have changed.
+ */
+function callOffFight(data) {
+  const zone = data?.zones?.[DROWNED_REACH.id];
+  const { battle, player } = data ?? {};
+  if (!reachAccess() || data?.activeZone !== DROWNED_REACH.id || !isPlain(battle) || !isPlain(zone?.enemies) || !zone.ship?.raid) return null;
+  if (!isHex(battle.origin) || !isHex(zone.position) || !hexEquals(battle.origin, zone.position)) return null;
+  if (battle.outcome !== null || battle.player?.health !== player?.health || battle.player?.maxHealth !== player?.maxHealth) return null;
+  return { ...data, battle: null, scene: null, zones: { ...data.zones, [DROWNED_REACH.id]: leaveFight(zone, FIGHT_CHANGED) } };
 }
 
 // ---------------------------------------------------------------- checks
@@ -290,10 +334,18 @@ function restore(data, opts) {
     return r.ok ? r : { ...r, ...outdated };
   }
 
-  const { seed, activeZone, progress } = data;
-  if (!reachAccess() && isPlain(data.zones) && Object.hasOwn(data.zones, DROWNED_REACH.id)) {
-    return fail('this save includes the Drowned Reach, which is only available in its playtest');
+  const held = keepReach(data, opts);
+  if (held) {
+    const { [DROWNED_REACH.id]: _, ...zones } = data.zones;
+    const below = data.activeZone === DROWNED_REACH.id;
+    if (below && !isPlain(zones[FIRST_LAND.id])) return fail('this save has only the Drowned Reach, which this version cannot open');
+    const r = restore(below ? surfaceSave({ ...data, zones }) : { ...data, zones }, opts);
+    if (!r.ok) return r;
+    r.game.keptZone = held;
+    return { ...r, ...(below ? { surfaced: true } : {}) };
   }
+
+  const { seed, activeZone, progress } = data;
   const zones = isPlain(data.zones) ? expandHarbour(data.zones) : null;
   const normalized = normalizeSeed(seed);
   if (!normalized.ok || normalized.seed !== seed) return fail('world seed is not valid');
@@ -328,20 +380,36 @@ function restore(data, opts) {
   return carried.ok ? carried : result;
 }
 
+/**
+ * The Reach's half of `data` to be carried along unread, or null when it is to be read: in a build without the Reach,
+ * and where `opts.kept` is that very text (what this game could not read when it was loaded).
+ */
+function keepReach(data, { kept }) {
+  const zone = isPlain(data.zones) ? data.zones[DROWNED_REACH.id] : undefined;
+  if (!isPlain(zone) || (reachAccess() && !kept)) return null;
+  const json = JSON.stringify(zone);
+  if (reachAccess() && json !== kept.json) return null;
+  const memory = restoreMapMemory(zone.memory, DROWNED_REACH.radius);
+  return { id: DROWNED_REACH.id, json, knownCount: memory.ok ? memory.memory.knownCount : 0, ...(kept?.copied ? { copied: true } : {}) };
+}
+
 function restoreFitted(data, opts, landOpts) {
   const { seed, activeZone, progress, expedition, zones } = data;
   const land = FIRST_LAND.id, reach = DROWNED_REACH.id;
   // Check the other map first and release it before building the live one.
   const other = activeZone === land ? reach : land;
   let inactiveZone;
+  const mended = [];
   if (Object.hasOwn(zones, other)) {
-    const result = restoreInactive(zones[other], seed, other, progress, { ...(other === land ? landOpts : {}), cached: opts.inactiveZone });
+    const result = restoreInactive(zones[other], seed, other, progress, { ...(other === land ? landOpts : {}), mend: opts.mend, cached: opts.inactiveZone });
     if (!result.ok) return result;
     inactiveZone = result.inactive;
+    mended.push(...(result.settled ?? []));
   }
   const zone = zones[activeZone];
   const restoredZone = restoreZone(zone, seed, activeZone, progress, activeZone === land ? landOpts : opts);
   if (!restoredZone.ok) return restoredZone;
+  mended.push(...(restoredZone.settled ?? []));
   if (activeZone === land && inactiveZone && !isPassOpen(restoredZone.state)) return fail('the stair to the harbour is closed');
   if (activeZone === reach) {
     const issue = harbourProblem(data);
@@ -439,14 +507,14 @@ function restoreFitted(data, opts, landOpts) {
     // A fight saved under the older band damage goes on at the strength the bands give now.
     battle.matchStrength((e) => {
       const foe = game.enemies.list.find((x) => x.id === e.id && x.type === e.type);
-      return { attack: foe && e.attack === enemyAttackBefore(game, foe) ? enemyAttackOf(game, foe) : e.attack, charge: e.charge };
+      return { attack: foe && (world.harbour || e.attack === enemyAttackBefore(game, foe)) ? enemyAttackOf(game, foe) : e.attack, charge: foe && world.harbour ? chargeOf(game, foe) : e.charge };
     });
     const misfit = battleFitProblem(battle, game);
     if (misfit) return fail(misfit);
   }
-  game.memory.showSight(player.position, zone.sight);
+  game.memory.showSight(player.position, restoredZone.sight);
   restoreQuestProgress(game);
-  return { ok: true, game, savedAt: typeof data.savedAt === 'string' ? data.savedAt : null };
+  return { ok: true, game, savedAt: typeof data.savedAt === 'string' ? data.savedAt : null, ...(mended.length ? { mended } : {}) };
 }
 
 /**
@@ -472,20 +540,53 @@ function carry(data, opts, refused, reach) {
 
 /**
  * What a save holds, for the start and confirm dialogs:
- * `{ seed, expedition, status, wake, turn, insight, upgrades, mapped, total, places }`.
+ * `{ seed, expedition, status, wake, turn, insight, upgrades, mapped, total, places, voyage }`. `voyage`: a ship in
+ * the Reach, aboard or waiting there (`voyageOf`), or null.
  */
 export function gameSummary(game) {
+  const other = game.inactiveZone ?? game.keptZone;
   return {
     seed: game.seed,
     activeZone: game.world.zoneId,
     expedition: game.expedition.number,
     status: game.expedition.status,
-    wake: game.expedition.status === 'active' ? game.expedition.wake : 0,
+    wake: wakeOf(game),
     turn: game.clock.turn,
     insight: game.progress.insight,
     upgrades: Object.values(game.progress.upgrades).reduce((a, b) => a + b, 0),
     mapped: game.memory.knownCount,
     total: game.memory.totalCount,
     places: game.journal.entries.filter((e) => e.type === 'discovered').length,
+    voyage: voyageOf(game.ship ?? (other ? JSON.parse(other.json).ship : null)),
   };
 }
+
+/** How far a ship has come: `{ chains, tide, miles, silver, ship }` (`ship`: its name, where the build knows it), or null. */
+function voyageOf(ship) {
+  if (!isPlain(ship) || ![ship.chains, ship.season, ship.miles, ship.bank].every((n) => isInt(n))) return null;
+  return { chains: ship.chains, tide: ship.season + 1, miles: ship.miles, silver: ship.bank, ship: reachAccess()?.shipName?.(ship) ?? null };
+}
+
+/**
+ * A save's text at a glance, without rebuilding it: `{ seed, turn, expedition, savedAt, voyage }`, or null. For the
+ * question between two tabs, where neither game may be touched and the answer can't wait for a world to be made.
+ */
+export function glance(raw) {
+  try {
+    const d = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (!isPlain(d) || !isInt(d.clock?.turn) || !isInt(d.expedition?.number)) return null;
+    return {
+      seed: d.seed ?? d.world?.seed ?? null, turn: d.clock.turn, expedition: d.expedition.number,
+      savedAt: typeof d.savedAt === 'string' ? d.savedAt : null, voyage: voyageOf(d.zones?.[DROWNED_REACH.id]?.ship),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Is `there` the game `here` a little later (both from `glance`)? Then it can take its place unasked. Another world, or
+ * the same one from further back, was put there by a choice made elsewhere, which this tab's player may not want.
+ */
+export const isLater = (here, there) => !!here && !!there && here.seed === there.seed && there.expedition >= here.expedition &&
+  there.turn >= here.turn && (there.voyage?.miles ?? 0) >= (here.voyage?.miles ?? 0);

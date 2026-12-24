@@ -65,6 +65,11 @@ function changesProblem(saved, world) {
   return null;
 }
 
+/**
+ * Check one zone of a save and build its state. With `opts.mend` (a save being loaded, not one being written) a ship
+ * over today's limits is brought within them (systems/fleetSettle.js) and `settled` lists what was changed. `sight` is
+ * the reach of the last look about, cut back too where the lookout no longer sees as far.
+ */
 export function restoreZone(data, seed, id, progress, opts = {}) {
   const radius = opts.radius ?? playableZone(id).radius;
   const w = data.world;
@@ -102,16 +107,23 @@ export function restoreZone(data, seed, id, progress, opts = {}) {
   if (problem) return fail(problem);
   const position = data.position;
   if (!isHex(position) || !world.has(position)) return fail('player stands where they cannot');
-  if (data.ship !== undefined && !world.shipping?.fleetFits(data.ship,world,position)) return fail('invalid ship or mooring');
-  const maxSight=Math.max(MAX_FLAT_SIGHT + (world.maxVantage ?? 2), world.shipping?.mastSight?.(data.ship) ?? 0);
-  if (!isInt(data.sight, 0, maxSight)) return fail('sight radius is impossible');
+  let { ship } = data;
+  let settled;
+  if (ship !== undefined && !world.shipping?.fleetFits(ship, world, position)) {
+    settled = opts.mend ? world.shipping?.settleFleet?.(ship, world, position) : null;
+    if (!settled) return fail('invalid ship or mooring');
+    ship = settled.ship;
+  }
+  const maxSight=Math.max(MAX_FLAT_SIGHT + (world.maxVantage ?? 2), world.shipping?.mastSight?.(ship) ?? 0);
+  if (!isInt(data.sight, 0, opts.mend ? undefined : maxSight)) return fail('sight radius is impossible');
+  const sight = Math.min(data.sight, maxSight);
   const ground = groundOf({ world, progress, player: { position } });
-  if (!ground.isWalkable(position) && data.ship?.shore !== null) return fail('player stands where they cannot');
+  if (!ground.isWalkable(position) && ship?.shore !== null) return fail('player stands where they cannot');
   if (enemies.enemies.at(position)) return fail('an enemy stands on the player');
   const state = {
     world, memory: memory.memory, changes: changes.changes, journal: journal.journal,
     enemies: enemies.enemies, zoneProgress: clone(zoneProgress),
-    ...(data.ship ? { ship:clone(data.ship) } : {}),
+    ...(ship ? { ship:clone(ship) } : {}),
   };
-  return { ok: true, state };
+  return { ok: true, state, sight, ...(settled ? { settled: settled.notes } : {}) };
 }

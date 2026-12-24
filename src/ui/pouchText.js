@@ -208,6 +208,7 @@ export function describePouchEvent(e) {
 export function describeSetAsideRefused(reason) {
   switch (reason) {
     case 'notHere': return 'You can change what’s set aside at a camp, an attuned waystone, a fallen keep or a lair.';
+    case 'notDocked': return 'You can change what’s set aside beside your ship, at Lantern Isle or any island you have secured.';
     case 'asideFull': return 'Three cards are set aside already. Bring one back first.';
     case 'minDeck': return 'A deck can’t go below 5 cards.';
     case 'noCard': return 'That card is not in your deck.';

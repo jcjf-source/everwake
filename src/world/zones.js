@@ -1,5 +1,5 @@
 /** A campaign has one player-chosen seed. Each map has its own generation baseline. */
-import { FIRST_LAND, DROWNED_REACH } from '../data/zones.js';
+import { FIRST_LAND, DROWNED_REACH, REACH_OPEN } from '../data/zones.js';
 import { hashString } from '../core/rng.js';
 import { createWorld } from './world.js';
 
@@ -9,13 +9,15 @@ const zones = new Map([
 
 // The shipped game stops at the overlook. Only the playtest and
 // the simulation tools supply the second map's generator.
-export function registerReach({ createReachWorld, originalHarbour }, preview = null, voyage = null, shore = null, storage = null) {
+export function registerReach({ createReachWorld, originalHarbour, shipName }, preview = null, voyage = null, shore = null, storage = null, open = REACH_OPEN || !!preview) {
   zones.set(DROWNED_REACH.id, Object.freeze({
-    ...DROWNED_REACH, generate: createReachWorld, originalHarbour, preview, voyage, shore, storage,
+    ...DROWNED_REACH, generate: createReachWorld, originalHarbour, shipName, preview, voyage, shore, storage, open,
   }));
 }
 
 export const reachAccess = () => zones.get(DROWNED_REACH.id);
+/** May the stair be taken down now? Being able to read the second map (reachAccess) is a separate question. */
+export const harbourOpen = () => !!reachAccess()?.open;
 /** Whether a playtest's progress outlasts its tab (it has a storage of its own on this device). */
 export const playtestKept = () => !!reachAccess()?.storage;
 

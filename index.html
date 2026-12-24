@@ -662,6 +662,7 @@
       <div class="world-dialog__actions world-dialog__actions--start">
         <button type="button" id="save-export" class="hud-button" title="Download this world's save as a file">Export save</button>
         <button type="button" id="save-import" class="hud-button" title="Load a save file (you will be asked to confirm)">Import save</button>
+        <button type="button" id="save-backup" class="hud-button" title="Download the saves put aside in this browser" hidden></button>
       </div>
       <p id="save-message" class="pack-message" aria-live="polite"></p>
     </form>
@@ -1292,6 +1293,7 @@
         </div>
         <p id="battle-terms" class="battle-terms" aria-label="Effects on this fight"></p>
         <p id="battle-status" class="battle-sr" role="status"></p>
+        <p id="battle-save" class="battle-save" role="status"></p>
       </div>
       <div class="battle-arena">
         <canvas id="battle-canvas" class="battle-dialog__canvas"

@@ -1,3 +1,4 @@
+import { saveAlert } from './voyageSave.js';
 import { resume, spoils } from '../bells/encounter.js';
 import { fittedDeck, sockets } from '../bells/armoury.js';
 import { canTune } from '../bells/tuning.js';
@@ -40,9 +41,11 @@ export function crewOrders(host,options,done,page='') {
   const frame=document.createElement('iframe');
   frame.id='crew-orders';
   frame.title=dialog.getAttribute('aria-label');
+  const alert=()=>saveAlert(dialog,options.saveAlert?.());
   const back=document.createElement('button');
   back.textContent='Opening deck… · Back';
   dialog.append(frame,back);
+  alert();
   host.setAttribute('data-orders-open','');
   document.body.append(dialog);
   const active=()=>host.open && dialog.open && game.ship===s;
@@ -110,6 +113,7 @@ export function crewOrders(host,options,done,page='') {
         film?.(false);
         return false;
       }
+      alert();
       if(id==='play') ending=turnCues(before,momentOf(s));
       if(id==='buy' || id==='outfit') sfx.play('upgrade');
       if(id==='claim') sfx.play('relic');
