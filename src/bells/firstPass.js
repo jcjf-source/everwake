@@ -6,8 +6,8 @@ import { MARKS, remaining } from './tactics.js';
 const LESSONS=3;
 // How to break a wind-up, in the words of the card to play for it.
 const STOPS={
-  bow:'Hit it with a bow card',pair:'Land two hits',triple:'Land three hits',early:'Hit it with one of your first two cards',
-  quickBow:'Hit it with a bow card first',walls:'Play two guard cards',hard:'Hit it for 20 or more',
+  bow:'Hit it with a bow card',bowPair:'Land two bow hits',bowBoost:'Boost a bow hit',pair:'Land two hits',triple:'Land three hits',
+  early:'Hit it with one of your first two cards',earlyPair:'Hit it with both of your first two cards',quickBow:'Hit it with a bow card first',walls:'Play two guard cards',hard:'Hit it for 20 or more',
   boosted:'Boost a hit',volley:'Boost two hits',
 };
 const STATION_CARD={guns:'gun',bow:'bow'};
@@ -26,6 +26,8 @@ function cardLesson(p) {
       if(!filter(p.kit[item.id])) continue;
       const plan=suggest(p,item);
       if(!plan || plan.trial.reason || plan.trial.breach) continue;
+      // Some strikes are stopped by holding back. Never teach the card too many.
+      if(p.interrupted && !plan.trial.interrupted) continue;
       const event=plan.trial.events[plan.index];
       const n=score(event,plan.trial);
       if(n>value) {value=n;winner={item,event,trial:plan.trial};}
@@ -34,18 +36,17 @@ function cardLesson(p) {
   }
   const wind=p.windup;
   // The card that breaks the wind-up, or the first of the two or three it asks for.
+  // Only the turn it lands counts.
   const stop=()=>{
-    if(!wind || p.interrupted || p.transition || !STOPS[wind.counter]) return null;
+    if(!wind?.ready || p.interrupted || p.transition || !STOPS[wind.counter]) return null;
     const left=remaining(wind,p);
     const card=best(()=>true,(e,t)=>t.next.outcome==='lost'?0:t.interrupted?100+e.dealt-e.cmd.cost:left!=null?(left-remaining(wind,t))*10-e.cmd.cost:0);
     // Two hits are only worth asking for if this hand can land them.
     if(!card || !card.trial.interrupted && !reaches(p,card.item)) return null;
-    return {...card.item,line:wind.name+' lands '+(wind.ready?'this':'next')+' turn. '+STOPS[wind.counter]+' now to stop it.'};
+    return {...card.item,line:wind.name+' lands this turn. '+STOPS[wind.counter]+' now to stop it.'};
   };
-  if(wind?.ready) {
-    const now=stop();
-    if(now) return now;
-  }
+  const now=stop();
+  if(now) return now;
   const round=p.state.round;
   // A second guard card where one can't stop it all, once the first turn has shown how.
   const guards=queued.filter(q=>p.kit[q.id].guard || p.kit[q.id].shield).length;
@@ -56,10 +57,9 @@ function cardLesson(p) {
       (block.trial.taken?block.trial.guard+' of it.':'it.')};
   }
   if(p.taken && round===1) return null;
-  if(!wind?.ready) {
-    const soon=stop();
-    if(soon) return soon;
-  }
+  // The board's own words for it (outcomes.js orderHint). Keep is there from the second turn.
+  if(p.dealt && !p.events.at(-1).bonus && wind && !wind.ready && round>1)
+    return {line:wind.name+' comes next turn. '+wind.answer+' then to stop it. You can keep one card.'};
   if(p.dealt) return p.events.at(-1).bonus?null:{line:'Tap a queued card to undo it. Resolve turn plays your cards in order.'};
   const mark=MARKS[p.state.mark];
   if(mark) {

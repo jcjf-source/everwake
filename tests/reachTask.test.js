@@ -255,7 +255,10 @@ test('the coach stays three turns wherever the first fight is, and names a wind-
       act(g,'bells.play',{detail:{round:turn,seed,slots:p.order.slots.map(c=>c?.card??c?.ship??null),keep:null}});
     }
   }
-  assert.ok(heard.includes('Bone bite lands next turn. Hit it with a bow card now to stop it.'));
-  assert.ok(heard.includes('Chain volley lands next turn. Land two hits now to stop it.'));
+  // A card only counts on the turn the strike lands. The turn before, the coach says what to keep.
+  assert.ok(!heard.some(line=>/lands next turn/.test(line)));
+  assert.ok(heard.includes('Bone bite comes next turn. Land a bow hit then to stop it. You can keep one card.'));
+  assert.ok(heard.includes('Bone bite lands this turn. Hit it with a bow card now to stop it.'));
+  assert.ok(heard.includes('Chain volley lands this turn. Land two hits now to stop it.'));
   assert.ok(heard.some(line=>/^Hooked: your next gun card hits for 5 more\. Tap /.test(line)));
 });
