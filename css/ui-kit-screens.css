@@ -175,6 +175,7 @@
   background: linear-gradient(var(--heart) 0 2px, transparent 2px) no-repeat, var(--stone-bg-basalt);
 }
 #app:not([data-at-sea], [data-landing]) #trail {
+  height: calc(var(--tap) + 16px); /* (a full tap inside the frame) */
   border: 8px solid transparent;
   border-radius: 0;
   border-image: var(--kit-basalt) / 8px round;
