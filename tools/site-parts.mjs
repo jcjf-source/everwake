@@ -33,15 +33,30 @@ export function bundledHtml(html, { css, js }) {
     .replace(ENTRY, `<script type="module" src="${js}"></script>`);
 }
 
+/**
+ * What the public game never holds, by its path from the repository's root: the private world and its tools, and Lantern
+ * Isle in 3D with its page, styles and art. The public build stops if one of its scripts or stylesheets has any.
+ */
+const PRIVATE = /^(?:tools\/|src\/world\/(?:campaign|reach)\.js|src\/systems\/playtestSlot\.js|src\/render\/isle\/|src\/ui\/isleHome\.js|css\/(?:isle|reach)\.css|assets\/harbour(?:\/|$))/;
+
+/** Those of `paths` (from the root, with `/`, any `?options` after them) that must stay out of the public game. */
+export const privateAmong = (paths) => paths.filter((path) => PRIVATE.test(path));
+
+/** Names of Lantern Isle's own code, styles and art. No module, stylesheet or page of the public game writes one. */
+const ISLE_WORDS = /\b(?:makeIsle|prefetchIsle|isleHome|isleVisit)\b|\bisle-(?:view|model|horizon|place|line|book|tip|reset|page)\b|\bassets\/harbour\b/g;
+
+/** What of Lantern Isle in 3D is written in `text`, a script, stylesheet or page of the public game: nothing, or the build stops. */
+export const isleIn = (text) => [...new Set(text.match(ISLE_WORDS) ?? [])];
+
 /** Art only the Drowned Reach draws: it is in the playtest's own copy, and is not put on the public site. */
-const REACH_ART = ['assets/ui/reach/', 'assets/models/lantern-skiff', 'assets/harbour/'];
+const REACH_ART = ['assets/ui/reach/', 'assets/models/lantern-skiff'];
 
 /**
- * Does the file at `path` (from the repository's root, with `/`) belong on the public site? Not a model's source, nor the
- * Reach's art, unless the public game's own code or styles (`shipped`) have come to ask for it.
+ * Does the file at `path` (from the repository's root, with `/`) belong on the public site? Not a model's source, nor
+ * Lantern Isle's art. The Reach's other art only once the public game's own code or styles (`shipped`) ask for it.
  */
 export function isPublicAsset(path, shipped) {
-  if (/\.blend\d*$/.test(path)) return false;
+  if (/\.blend\d*$/.test(path) || privateAmong([path]).length) return false;
   const art = REACH_ART.find((p) => path.startsWith(p));
   return !art || shipped.includes(art.slice('assets/'.length));
 }
@@ -69,6 +84,24 @@ export function givenNames(text, module, names) {
   return text;
 }
 
+/** A file's name with what is in it added: `isle.glb.gz` as `isle-0a1b2c3d4e.glb.gz`. */
+export const stampedName = (name, contents) => name.replace(/\.|$/, (dot) => `-${stamp(contents)}${dot}`);
+
+/**
+ * `text` asking for the art in a folder by its stamped names. (Whatever it still asks for there by another name, or by one
+ * put together as the game runs, is found by `unstamped`: in comments it does no harm.)
+ * @param {string} text a module's or stylesheet's
+ * @param {Record<string, string>} art by path from the root, `assets/harbour/isle.glb.gz`: the stamped path
+ */
+export const stampArt = (text, art) => Object.entries(art).reduce((t, [path, given]) => t.replaceAll(path, given), text);
+
+/** What a built script or stylesheet asks for in the art's folders by a name that is not a stamped one: none, or the build must stop. */
+export function unstamped(text, art) {
+  const given = new Set(Object.values(art));
+  const folders = [...new Set(Object.keys(art).map((path) => path.slice(0, path.lastIndexOf('/') + 1)))];
+  return folders.flatMap((folder) => text.split(folder).slice(1).map((rest) => folder + /^[\w.@/-]*/.exec(rest)[0])).filter((path) => !given.has(path));
+}
+
 /**
  * A module finds its art and sound, and the options it was asked for with, from its own address (`import.meta.url`). In
  * one file that would be the file's, so it is given the address it had.
@@ -82,18 +115,19 @@ export const atOwnAddress = (text, address) =>
  * The esbuild plugin that does both, and has each module read for what else it asks for.
  * @param {string} root the repository
  * @param {string} folder the bundle's, from the root (`src`)
- * @param {{ renamed?: Record<string, Record<string, string>>, read?: (text: string, module: string) => Promise<void> }} [with]
- *   `renamed`: by module from the root, `names` as above; `read`: site-asks.mjs
+ * @param {{ renamed?: Record<string, Record<string, string>>, art?: Record<string, string>, read?: (text: string, module: string) => Promise<void> }} [with]
+ *   `renamed`: by module from the root, `names` as above; `art`: as `stampArt` has it; `read`: site-asks.mjs
  */
-export const ownAddress = (root, folder, { renamed = {}, read = async () => {} } = {}) => ({
+export const ownAddress = (root, folder, { renamed = {}, art = {}, read = async () => {} } = {}) => ({
   name: 'own-address',
   setup(b) {
     b.onLoad({ filter: /\.m?js$/ }, async ({ path, suffix }) => {
       const module = slashed(relative(root, path));
-      const text = givenNames(await readFile(path, 'utf8'), module, renamed[module] ?? {});
+      const text = stampArt(givenNames(await readFile(path, 'utf8'), module, renamed[module] ?? {}), art);
       await read(text, module);
       return { contents: atOwnAddress(text, slashed(relative(join(root, folder), path)) + suffix), loader: 'js' };
     });
+    b.onLoad({ filter: /\.css$/ }, async ({ path }) => ({ contents: stampArt(await readFile(path, 'utf8'), art), loader: 'css' }));
   },
 });
 

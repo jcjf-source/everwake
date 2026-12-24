@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { createTurnSystem, setOut } from '../src/core/game.js';
 import { DROWNED_REACH } from '../src/data/zones.js';
@@ -12,6 +12,7 @@ import { crossStair } from '../src/systems/zoneTravel.js';
 import { SAVE_KEY, exportText, readSave, writeSave } from '../src/systems/saveSlot.js';
 import { voyageNews } from '../src/ui/saveText.js';
 import { startReachPreview } from '../tools/serve.mjs';
+import { isPublicAsset, isleIn, privateAmong, stylesheetsOf } from '../tools/site-parts.mjs';
 
 const fixture = name => readFileSync(new URL('./fixtures/' + name, import.meta.url), 'utf8');
 const turns = createTurnSystem();
@@ -46,6 +47,42 @@ const act = (game, type, args = {}) => {
   const r = turns.perform(game, { type, ...args });
   assert.ok(r.ok, r.error ?? r.reason);
 };
+
+const REPO = new URL('../', import.meta.url);
+const textOf = path => readFileSync(new URL(path, REPO), 'utf8');
+/** Every module `entry` leads to, by `import`, `export … from` or `import()`: the paths from the root. (With no esbuild.) */
+function modulesFrom(entry) {
+  const found = new Set([entry]);
+  for (const path of found) {
+    // (A specifier begins with a dot. One in a comment is followed too, which can only find more.)
+    for (const [, to] of textOf(path).matchAll(/\b(?:from|import)\s*\(?\s*['"](\.[^'"?]+\.m?js)/g)) {
+      const at = new URL(to, new URL(path, REPO));
+      if (existsSync(at)) found.add(at.href.slice(REPO.href.length));
+    }
+  }
+  return [...found];
+}
+
+test('Lantern Isle in 3D is the campaign’s: nothing in the public game leads to it', () => {
+  const isle = ['src/ui/isleHome.js', 'src/render/isle/controller.js', 'src/render/isle/visit.js', 'src/render/isle/plan.js'];
+  const campaign = modulesFrom('tools/previewReach.js');
+  for (const path of isle) assert.ok(campaign.includes(path), path + ' is found from the playtest’s entry');
+  assert.deepEqual(privateAmong(isle), isle);
+  const open = [...modulesFrom('src/main.js'), ...modulesFrom('src/render/landmarkWorker.js')];
+  assert.ok(open.length > 300 && open.includes('src/render/cairn/controller.js'), 'the public game’s own modules are followed');
+  assert.deepEqual(privateAmong(open), []);
+  for (const path of open) assert.deepEqual(isleIn(textOf(path)), [], path);
+
+  const page = textOf('index.html'), sheets = stylesheetsOf(page);
+  assert.deepEqual(privateAmong(sheets), []);
+  for (const path of ['index.html', ...sheets]) assert.deepEqual(isleIn(textOf(path)), [], path);
+  // Its styles come with the campaign's own sheet, and its art stays off the public site whatever asks for it.
+  assert.match(textOf('css/reach.css'), /@import url\('\.\/isle\.css'\)/);
+  assert.ok(isleIn(textOf('css/isle.css')).length && isleIn(textOf('src/ui/isleHome.js')).length);
+  const art = readdirSync(new URL('assets/harbour/', REPO)).map(name => 'assets/harbour/' + name);
+  assert.ok(art.includes('assets/harbour/isle.glb.gz') && art.includes('assets/harbour/horizon.webp'));
+  for (const path of ['assets/harbour', ...art]) assert.ok(!isPublicAsset(path, 'url(../' + path + ')'), path);
+});
 
 test('a public game that meets a voyage plays on in the first land and keeps the voyage as it is', () => {
   const { game: walker } = parseSave(fixture('save-v52.json'));
@@ -134,7 +171,8 @@ test('the private server binds to loopback and only serves the game under its pe
   assert.match(bundle, /<script type="importmap">/);
   assert.match(bundle, /#library \.role-card/);
   assert.doesNotMatch(bundle, /<link rel="stylesheet"/);
-  for (const path of ['src/main.js', 'tools/previewReach.js', 'src/world/reach.js', 'css/main.css']) {
+  for (const path of ['src/main.js', 'tools/previewReach.js', 'src/world/reach.js', 'css/main.css',
+    'src/ui/isleHome.js', 'src/render/isle/controller.js', 'css/isle.css', 'assets/harbour/isle.glb.gz']) {
     const file = await fetch(new URL(path, link));
     assert.equal(file.status, 200, path);
     await file.body.cancel();

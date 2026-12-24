@@ -20,7 +20,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, transform } from 'esbuild';
 import { siteAsks } from './site-asks.mjs';
-import { BUNDLE, copySounds, isPublicAsset, onlyOutput, ownAddress, siteHtml, squeezeStyles, stylesheetsOf } from './site-parts.mjs';
+import { BUNDLE, copySounds, isPublicAsset, isleIn, onlyOutput, ownAddress, privateAmong, siteHtml, squeezeStyles, stylesheetsOf } from './site-parts.mjs';
 
 const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const OUT = resolve(process.argv[2] ?? join(REPO, '_site'));
@@ -44,8 +44,7 @@ for (const entry of ENTRIES) {
   onlyOutput(metafile);
   asks.made(await readFile(join(OUT, entry), 'utf8'));
   // A transitive import would ship the private generator even without a standalone file.
-  const privateFiles = Object.keys(metafile.inputs).filter(f =>
-    /^(?:tools\/|src\/world\/(?:campaign|reach)\.js(?:\?|$)|src\/systems\/playtestSlot\.js(?:\?|$))/.test(f));
+  const privateFiles = privateAmong(Object.keys(metafile.inputs));
   if (privateFiles.length) throw new Error('Private preview code in public bundle: ' + privateFiles.join(', '));
   const [size] = Object.entries(metafile.outputs).filter(([f]) => f.endsWith('.js')).map(([, o]) => o.bytes);
   console.log(`${entry}: ${Object.keys(metafile.inputs).length} modules, ${(size / 1024).toFixed(0)} KB`);
@@ -55,6 +54,8 @@ for (const entry of ENTRIES) {
 const html = await readFile(join(REPO, 'index.html'), 'utf8');
 const sheets = stylesheetsOf(html);
 if (!sheets.length) throw new Error('index.html has no stylesheets to join');
+const privateSheets = privateAmong(sheets);
+if (privateSheets.length) throw new Error('Private stylesheets in the public page: ' + privateSheets.join(', '));
 const css = await squeezeStyles(REPO, sheets, transform);
 await mkdir(join(OUT, 'css'), { recursive: true });
 await writeFile(join(OUT, 'css/everwake.css'), css.join(''));
@@ -63,6 +64,9 @@ const shipped = { css: css.join(''), js: await readFile(join(OUT, 'src/main.js')
 await writeFile(join(OUT, 'index.html'), siteHtml(html, shipped));
 // All that can ask for a file: the page, its styles, its code and the worker's.
 const asks = html + shipped.css + (await Promise.all(ENTRIES.map((e) => readFile(join(OUT, e), 'utf8')))).join('');
+
+const isle = isleIn(asks);
+if (isle.length) throw new Error('Lantern Isle in 3D is in the public game: ' + isle.join(', '));
 
 // Everything else as it is: the art (not the Reach's), and the sounds that lie in src/.
 await cp(join(REPO, 'favicon.svg'), join(OUT, 'favicon.svg'));
