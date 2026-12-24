@@ -54,7 +54,8 @@ export const placeButtons=(s,{tabs,tab})=>tabs.map(t=>{
 export function placeHome(s,place,bells) {
   const more=place==='forge'?deckButton(s,bells):'';
   return `<div class="harbour-book isle-book"><h3>${PLACES[place]}</h3>${harbourPurse(s)}
-    ${rows(s,place).map(buildingPanel).join('')}</div>${more?`<div class="fleet-grid">${more}</div>`:''}`;
+    ${rows(s,place).map(buildingPanel).join('')}</div>${more?`<div class="fleet-grid">${more}</div>`:''}
+    ${harbourKnown(s)?`<button class="isle-line" data-tab="harbour"><strong>All repairs</strong><small>${progress(s)}</small></button>`:''}`;
 }
 /** Above the first page of a building with work left: how far it has come, and the way to its repairs. */
 export function placeLine(s,place) {
@@ -65,13 +66,17 @@ export function placeLine(s,place) {
     <small>${name} · ${next.locked??(next.ready?next.cost:next.missing+' short')}</small>
     <span class="harbour-pips" aria-hidden="true">${Array.from({length:steps},(_,i)=>`<i class="${i<level?'done':''}"></i>`).join('')}</span></button>`;
 }
+/** How much of the island stands again. */
+function progress(s) {
+  const plan=harbourPlan(s),steps=plan.reduce((n,b)=>n+b.steps,0),done=plan.reduce((n,b)=>n+b.level,0);
+  return done===steps?'Restored':done+' of '+steps+' repairs done';
+}
 /** On the first page at home: the cheapest repair in reach, or how the whole island stands. */
 export function homeLine(s) {
   if(!harbourKnown(s)) return '';
-  const plan=harbourPlan(s),steps=plan.reduce((n,b)=>n+b.steps,0),done=plan.reduce((n,b)=>n+b.level,0);
-  const best=plan.filter(b=>b.next?.ready).sort((a,b)=>a.next.price.silver-b.next.price.silver)[0];
+  const best=harbourPlan(s).filter(b=>b.next?.ready).sort((a,b)=>a.next.price.silver-b.next.price.silver)[0];
   if(best) return `<button class="isle-line" data-tab="isle-${best.id==='lamp'?'beacon':best.id}"><strong>${best.next.verb}</strong><small>${best.name} · ${best.next.cost}</small></button>`;
-  return `<button class="isle-line" data-tab="harbour"><strong>Lantern Isle</strong><small>${done===steps?'Restored':done+' of '+steps+' repairs done'}</small></button>`;
+  return `<button class="isle-line" data-tab="harbour"><strong>Lantern Isle</strong><small>${progress(s)}</small></button>`;
 }
 
 /** The wanderer by the fire, in their own colours and with what they carry. */
