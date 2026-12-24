@@ -86,8 +86,15 @@ try {
   assert.deepEqual(asked.filter(p => /\/reach|playtest|previewReach|crew-orders/.test(p) || p.includes(HIDDEN)), [], 'the public game asked for the expansion');
 
   asked.length = 0;
+  // (The ship's model comes late, as on a slow connection. The game waits for it: it is never the public one.)
+  slow = /lantern-skiff/;
   await s.send('Page.navigate', { url: url + HIDDEN });
+  await s.wait(4000);
+  assert.equal(await stored(PLAYTEST_PREFIX + SAVE_KEY), null, 'nothing has begun');
+  slow = null;
+  for (const go of waiting.splice(0)) go();
   await wait(`!!document.querySelector('.hud-button--cast') && ${quiet}`, 'the harbour');
+  assert.equal(asked.filter(p => /lantern-skiff/.test(p)).length, 2, 'the model is fetched once'); // (counted again as it is answered)
   await s.settleDialog('#start-dialog');
   assert.equal(await s.ev('document.title'), 'Everwake · Playtest');
   assert.equal((await own()).activeZone, 'drownedReach');

@@ -23,8 +23,11 @@ import { BUNDLE, bundledHtml, copySounds, onlyOutput, ownAddress, squeezeStyles,
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PUBLIC = join(ROOT, '_site');
 export const PLAYTEST_PAGE = 'reach-playtest.html';
+// The game starts only once the Reach is there. It waits for her ship's model (render/skiffModel.js), and two plain
+// imports would not wait for one another: on a slow connection the public game would start, on the public save.
 // (The options are part of the module's address, which the bundle keeps: site-parts.mjs `ownAddress`.)
-const ENTRY = `import './tools/previewReach.js?orders&keep'; import './src/main.js';`;
+const ENTRY = `import './tools/previewReach.js?orders&keep'; await import('./src/main.js');`;
+const SHIP = 'assets/models/lantern-skiff.glb.gz';
 
 // The page's own script asks again for a stylesheet that didn't come. After the last try, load the page again:
 // it may be older than the site it is on.
@@ -38,14 +41,14 @@ const LOST_STYLES = `<script>
  * The public page's HTML as the playtest's, asking for the files given. Fails loudly if the page no longer loads the game as expected.
  * @param {string} html index.html
  * @param {{ css: string, js: string, reach: string }} files addresses from the page: its stylesheet and script, and the
- *   stylesheet that the script adds as it starts (ui/helm.js), asked for early
+ *   stylesheet that the script adds as it starts (ui/helm.js), asked for early, as is the ship's model, which the start waits for
  */
 export function playtestHtml(html, { css, js, reach }) {
   return bundledHtml(html, { css, js })
     // Neither search engines nor a shared link's card should show it.
     .replace(/^\s*<meta (?:property="og:|name="twitter:|name="description").*\n/gm, '')
     .replace('<meta charset="utf-8">', '<meta charset="utf-8">\n  <meta name="robots" content="noindex, nofollow">')
-    .replace('</head>', () => `  <link rel="preload" href="${reach}" as="style">\n  ${LOST_STYLES}\n</head>`);
+    .replace('</head>', () => `  <link rel="preload" href="${reach}" as="style">\n  <link rel="preload" href="${SHIP}" as="fetch" crossorigin>\n  ${LOST_STYLES}\n</head>`);
 }
 
 export async function stage(out) {

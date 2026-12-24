@@ -39,6 +39,7 @@ test('the playtest’s page is the game’s, unlisted, asking for its files by t
   assert.deepEqual([...page.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]), ['css/a-1.css']);
   assert.deepEqual([...page.matchAll(/<script type="module" src="([^"]+)"/g)].map((m) => m[1]), ['src/b-2.js']);
   assert.match(page, /<link rel="preload" href="css\/c-3\.css" as="style">/);
+  assert.match(page, /<link rel="preload" href="assets\/models\/lantern-skiff\.glb\.gz" as="fetch" crossorigin>/);
   assert.ok(!/(?:src|href)="\//.test(page), 'every address is relative');
   assert.throws(() => playtestHtml('<html></html>', {}), /main\.js/);
 });

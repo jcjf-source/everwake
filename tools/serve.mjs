@@ -125,7 +125,8 @@ async function handle(req, res, mode = 'normal', previewOptions = '', scenario =
       const entry = mode === 'preview' ? 'previewReach' : 'enableReach';
       body = Buffer.from(body.toString('utf8').replace(
         '<script type="module" src="src/main.js"></script>',
-        () => scenario + `<script type="module">import './tools/${entry}.js${previewOptions}'; import './src/main.js';</script>`,
+        // (Not two plain imports: the Reach waits for a model, and the game would start without it. See stage-site.mjs.)
+        () => scenario + `<script type="module">import './tools/${entry}.js${previewOptions}'; import('./src/main.js').catch(() => window.everwakeLoading.lost());</script>`,
       ));
     }
     const headers = {
