@@ -169,7 +169,7 @@ export function fleetPanel(dialog,options,show) {
       case 'record': return recordPage(panel(),menu);
       case 'progress': return seaLog(game);
       default:
-        if(mode.startsWith('isle-')) return placeHome(s,mode.slice(5),w.shipping.bells);
+        if(mode.startsWith('isle-')) return placeHome(s,mode.slice(5),w.shipping.bells,options.showAll);
         return s.shore?dockPage(panel(),menu):seaPage(panel(),menu);
     }
   }
@@ -212,7 +212,10 @@ export function fleetPanel(dialog,options,show) {
     // Hulls, the lookout and a signal have a picture of their own.
     const island=inIsle && !looking && !foe && !signal;
     isle?.show(island,stand.tab.place);
-    options.view.rest(island && isle.drawn);
+    options.view.rest(island && isle.near);
+    // Its painted sky stands there for the moment before the island does.
+    if(!island || !isle.near) dialog.removeAttribute('data-isle-near');
+    else if(!isle.drawn) dialog.setAttribute('data-isle-near','');
     dialog.toggleAttribute('data-isle-page',inIsle);
     if (s.battle) return;
     const menu=fleetOrders(game);
