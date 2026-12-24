@@ -7,7 +7,7 @@ import { recoverGear } from '../bells/salvage.js';
 import { hullTraining, SPECIALISE_WINS, VETERAN_WINS } from '../bells/progression.js';
 import { canTune } from '../bells/tuning.js';
 import { answerSignal, guideOrders, hails, signalOptions, spendWatch, useGuide } from './seaSignals.js';
-import { onCoast, coastObjective } from './firstChain.js';
+import { onCoast, coastObjective, hasDock, prizeHeld, sentriesToGo } from './firstChain.js';
 import { hashInts } from '../core/rng.js';
 import { SEAS, REGIONS, regionOf, flagship, portName, docksNeeded, inWords, inText, withThe, asStart } from '../data/archipelago.js';
 import { capacity, fitted, PARTS, HULLS } from '../data/shipyard.js';
@@ -106,11 +106,11 @@ export function siteOrders(game) {
   const s=game.ship;
   return (game.world.chart.sites[s.shore] ?? []).map(site=>{
     const done=s.sites.includes(site.id);
-    const needs=site.index===3 && ![1,2].every(i=>s.sites.includes(s.shore+'.'+i));
+    const needs=site.index===3 && sentriesToGo(s)>0;
     const enemies=site.foes.map(id=>ENEMY_TYPES[id].name).join(' + ');
     const nearby=near(site.at,game.player.position);
     return { ...site, done, needs, nearby, enemies,
-      hint:done ? 'Cleared' : needs ? 'Get past both sentries first' : site.index ? enemies : 'Supplies and dive chart' };
+      hint:done ? 'Cleared' : needs ? (sentriesToGo(s)===2?'Beat both sentries first':'Beat a sentry first') : site.index ? enemies : '+1 repair kit · Heals up to 20' };
   });
 }
 
@@ -141,7 +141,8 @@ export function fleetOrders(game) {
     }
     for (const t of siteOrders(game)) {
       if (!t.done && !t.needs && t.nearby) list.push(choice('site.'+t.index,t.name,t.hint));
-      if (t.index===0 && !t.done && t.nearby && !s.sites.some(id=>id.startsWith(s.shore+'.'))) {
+      // No oath on a captain's first island: nothing yet says what one is worth.
+      if (t.index===0 && !t.done && t.nearby && (!s.bells || hasDock(s)) && !s.sites.some(id=>id.startsWith(s.shore+'.'))) {
         list.push(choice('swear',STORIES[s.shore].oath,oathAt(s.shore).text));
       }
     }
@@ -292,7 +293,7 @@ function resolveSea(game,a) {
     const pay=35+s.chains*20;
     s.chains++;
     s.bank+=pay;
-    s.note=asStart(withThe(sea.boss))+' fell. Chain '+s.chains+' broken. +'+pay+' silver. '+objective(s);
+    s.note=asStart(withThe(sea.boss))+' fell. Chain '+s.chains+' broken. +'+pay+' silver. '+objective(s).replace(/[^.]$/,'$&.');
     refuelAfterBoss(game);
   } else if (key==='abyss') {
     s.finished=true;
@@ -331,7 +332,7 @@ function resolveSea(game,a) {
       s.bounty=null;
     }
     if (!s.finished && s.wake>=70) s.note+=' Hunters are closing.';
-    if ((seaPrize(s)?.count??0)>prizes) s.note+=' Choose a fitting under Prizes.';
+    if ((seaPrize(s)?.count??0)>prizes) s.note+=prizeHeld(s)?' A fitting waits for you at your first dock.':' Choose a fitting under Prizes.';
   }
   if(report.loot) s.note+=' '+report.loot;
   if(s.bells) {
@@ -426,7 +427,7 @@ function finishSite(game,t) {
     s.note=portName(s.shore)+' secured. +'+pay+' silver and cargo banked. Your crew can repair here. +1 drill.'
       +(key && !s.recruits?.includes(key)?' '+OFFICERS[key].name+' comes aboard with an unlit lantern. See Log.':'');
     if(s.bells && !s.season && s.sites.filter(id=>id.endsWith('.3')).length===1)
-      s.note+=' Tune a hull card for free at the dock.';
+      s.note+=' Improve a ship card for free at the dock.';
     if (promised) {
       s.sworn=s.sworn.filter(id=>id!==s.shore);
       s.honours??=[];

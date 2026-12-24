@@ -1,5 +1,5 @@
 import { seaBrief } from './seaRules.js';
-import { SEAS, REGIONS, portName, flagship } from '../data/archipelago.js';
+import { SEAS, REGIONS, portName, flagship, docksNeeded } from '../data/archipelago.js';
 import { LEGENDS } from '../data/legends.js';
 import { availableMarks, mooring, cleared } from '../world/seaChart.js';
 import { moored, progressIn } from '../systems/fleet.js';
@@ -49,16 +49,16 @@ export function seaLog(game) {
     <p>Choose a lead to plot the nearest unfinished encounter of that kind. From a dock this also casts off. Collect a supply chart to reveal a dive.</p>
     ${SEAS.map((sea,i)=>{
       if (i>s.chains) return '<p class="log-line">'+sea.name+' · Sealed</p>';
-      const row=REGIONS[i], ports=progressIn(s,i);
+      const row=REGIONS[i], ports=progressIn(s,i), need=docksNeeded(i);
       const all=entries.filter(m=>m.sea===i);
       const done=all.filter(m=>taken.has(m.id));
       const pending=open.filter(m=>m.sea===i).sort((a,b)=>distance(a.at)-distance(b.at));
-      const unfinished=row.filter(id=>!cleared(s,id) && (!flagship(id) || ports>=4));
+      const unfinished=row.filter(id=>!cleared(s,id) && (!flagship(id) || ports>=need));
       const nearest=ids=>ids.sort((a,b)=>distance(mooring(w,a))-distance(mooring(w,b)))[0];
       const island=nearest(unfinished);
-      const cache=nearest(row.filter(id=>!s.sites.includes(id+'.0') && (!flagship(id)||ports>=4)));
+      const cache=nearest(row.filter(id=>!s.sites.includes(id+'.0') && (!flagship(id)||ports>=need)));
       const sites=s.sites.filter(id=>row.includes(id.split('.')[0])).length;
-      const beacon=ports>=4 && !cleared(s,row.at(-1))?row.at(-1):null;
+      const beacon=ports>=need && !cleared(s,row.at(-1))?row.at(-1):null;
       const boss=i<s.chains?'Chain broken':sea.boss;
       return `<details class="legend" ${i===Math.min(5,s.chains)?'open':''}>
         <summary>${sea.name} · ${ports}/7 docks</summary>

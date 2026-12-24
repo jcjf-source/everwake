@@ -67,6 +67,12 @@ test('both discovery orders and swearing an oath recover the grapnel, even with 
   for(const steps of [['site.0','mark.moss-3'],['mark.moss-3','site.0'],['mark.moss-3','swear']]) {
     let g=make();
     const item=LOST_GEAR[0];
+    // (An oath waits until a captain has a dock.)
+    if(steps.includes('swear')) {
+      g.ship.taken.push('moss');
+      g.ship.visits.push('moss');
+      g.ship.sites.push('moss.0','moss.1','moss.2','moss.3');
+    }
     for(const [i,id] of steps.entries()) {
       const s=g.ship;
       if(id.startsWith('mark.')) {

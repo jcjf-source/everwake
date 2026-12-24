@@ -106,9 +106,19 @@ export function createFirstTask(storage = null) {
     return { at: { q: site.q, r: site.r }, label: 'Beat a site guard', note: known ? site.name : 'A guarded site' };
   }
 
+  const isAway = (game) => (quest) => away.includes(keyOf(game, quest));
   return {
-    /** The task to show, as a destination for the compass card, or null. */
-    resolve(game) {
+    /** Which of this world's tasks were put away. */
+    isAway,
+    /**
+     * The task to show, as a destination for the compass card, or null. Below the stair the Reach
+     * has its own (`below`, ui/reachTask.js, which only a playtest loads), put away the same way.
+     */
+    resolve(game, below = null) {
+      if (game.world.harbour) {
+        const next = below?.(game, isAway(game)) ?? null;
+        return next && !isAway(game)(next.quest) ? next : null;
+      }
       const quest = questOf(game);
       if (!quest || away.includes(keyOf(game, quest))) return null;
       const t = targetOf(game, quest);

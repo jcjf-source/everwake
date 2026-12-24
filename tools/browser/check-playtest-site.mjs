@@ -15,6 +15,7 @@ import { SAVE_KEY } from '../../src/systems/saveSlot.js';
 import { PLAYTEST_PREFIX } from '../../src/systems/playtestSlot.js';
 import { TRACKS } from '../../src/audio/tracks.js';
 import { REPO, startSession, VIEWPORTS } from './cdp.mjs';
+import { answerLight, takeShip } from './firstShip.mjs';
 
 const site = mkdtempSync(join(tmpdir(), 'everwake-site-'));
 execFileSync(process.execPath, [join(REPO, 'tools/build-site.mjs'), site], { stdio: 'inherit' });
@@ -93,15 +94,22 @@ try {
   assert.equal(await stored(PLAYTEST_PREFIX + SAVE_KEY), null, 'nothing has begun');
   slow = null;
   for (const go of waiting.splice(0)) go();
-  await wait(`!!document.querySelector('.hud-button--cast') && ${quiet}`, 'the harbour');
+  await wait(`!!document.querySelector('.hud-button--sail') && ${quiet}`, 'the harbour');
   assert.equal(asked.filter(p => /lantern-skiff/.test(p)).length, 2, 'the model is fetched once'); // (counted again as it is answered)
   await s.settleDialog('#start-dialog');
+  // The playtest teaches: the card names the first step and a note says why.
+  assert.match(await s.ev("document.querySelector('#trail').innerText"), /Choose your ship/);
+  await wait("/Break the first chain/.test(document.querySelector('.hint:not([hidden])')?.innerText)", 'the first note');
+  assert.equal(await s.ev("document.querySelectorAll('#context-actions .hud-button--lead').length"), 1);
   assert.equal(await s.ev('document.title'), 'Everwake · Playtest');
   assert.equal((await own()).activeZone, 'drownedReach');
   assert.equal(await stored(SAVE_KEY), ordinary, 'the public save changed');
   await shot('harbour');
+  await takeShip(s, { touch: true });
   await tap('.hud-button--cast');
   await wait(`!!document.querySelector('#app[data-at-sea]') && ${quiet}`, 'at sea');
+  // Its note goes with its step, read or not: "choose a ship" is behind now.
+  assert.equal(await s.ev("document.querySelector('.hint:not([hidden])')?.innerText ?? ''"), '');
   const at = await own();
 
   // Close the page altogether, as a phone does with a tab, and come back.
@@ -118,6 +126,7 @@ try {
   // Sail into the first fight, and see its cards.
   await tap('#trail .trail__target');
   await tap('.hud-button--sail-route');
+  await answerLight(s);
   await wait(dealt, 'the first sea fight, its cards dealt');
   await s.wait(2500);
   await shot('fight');

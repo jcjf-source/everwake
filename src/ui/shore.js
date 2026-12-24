@@ -6,8 +6,8 @@ import { hexEquals, hexToPixel } from '../world/hex.js';
 import { BASE_HEX_SIZE as B } from '../render/camera.js';
 import { project } from '../render/tiltView.js';
 import { port, landPath, near } from '../world/seaChart.js';
-import { nextSite, onCoast } from '../systems/firstChain.js';
-import { siteOrders } from '../systems/fleet.js';
+import { nextSite, onCoast, sentriesToGo } from '../systems/firstChain.js';
+import { fleetOrders, siteOrders } from '../systems/fleet.js';
 import { islandTask } from '../systems/islandJourneys.js';
 import { earned } from '../data/islandQuests.js';
 import { flagship, portName } from '../data/archipelago.js';
@@ -19,6 +19,7 @@ export { createVoyageClock } from '../systems/voyageTime.js';
 export { isleSight } from '../data/harbourVoices.js';
 export * as sailing from './sailing.js';
 export { createHelm } from './helm.js';
+export { reachHint, reachStep, reachTask } from './reachTask.js';
 import '../render/skiffModel.js'; // (the map's skiff, in place of the carved one)
 import '../render/shoreFigures.js';
 export { islandArena } from '../render/islandArena.js';
@@ -42,9 +43,10 @@ const glyphs=[];
 export function islandStatus(s) {
   const has=i=>s.sites.includes(s.shore+'.'+i);
   const done=has(3),count=Number(has(1))+Number(has(2));
-  const strong=flagship(s.shore)?'Face captain':'Keep open';
+  const strong=flagship(s.shore)?'Beat the captain':'Beat the last guard';
   const supply=onCoast(s) && nextSite(s)===0;
-  const text=done?'Dock secure':supply?'Supplies or oath':count===2?strong:'Sentries '+count+'/2';
+  const left=sentriesToGo(s);
+  const text=done?'Dock secure':supply?'Supplies first':!left?strong:'Sentries '+count+'/'+(count+left);
   const role=s.launch?partyOf(s).name:'Deckhands';
   const crew='Rank '+landingRank(s);
   const name=portName(s.shore);
@@ -88,7 +90,7 @@ export function shoreTags(view,game,screen,height,avoid=[]) {
     if (!site.index && stranded(s)) mark(site.at,8,'#a8dcec',1,'',lift);
     else if (s.sites.includes(site.id)) mark(site.at,5,'#9cebd2',.78,'',lift);
     else {
-      const locked=site.index===3 && ![1,2].every(i=>s.sites.includes(s.shore+'.'+i));
+      const locked=site.index===3 && sentriesToGo(s)>0;
       mark(site.at,site.index,locked?'#dbbfbd':colour[site.index],locked?.9:1,site.index||'',lift);
     }
   }
@@ -182,11 +184,13 @@ export function createShoreMap() {
   };
 }
 
-export function actions(game) {
+/** What can be done where the party stands. The one the task card names (`step`) is lit. */
+export function actions(game,step=null) {
+  const oath=fleetOrders(game).some(o=>o.id==='swear');
   const sites=siteOrders(game),guest=sites[0]?.nearby && stranded(game.ship);
   const actions=sites.filter(t=>t.nearby && !t.done && !t.needs && (t.index || !guest)).map(t=>({
     id:'site.'+t.index, kind:'shore', text:t.index?'Fight':'Search', where:t.name,
-    label:t.name+' · '+t.hint,
+    label:t.name+' · '+t.hint, ...(!t.index && oath?{page:'island'}:{}),
   }));
   if(guest) actions.unshift({id:'wanderer',kind:'shore',page:'island',text:'Meet',where:guest.name,
     label:'Meet '+guest.name+' · '+sites[0].name});
@@ -195,6 +199,8 @@ export function actions(game) {
     const text=t.stop?.action??(t.ruin?'Visit':'Explore');
     actions.unshift({id:'inland',kind:'shore',page:'island',text,where:t.name,label:text+' · '+t.name});
   }
+  const next=step?.nearby && actions.find(a=>a.id==='site.'+step.site || step.site===0 && a.id==='wanderer');
+  if(next) next.lead=true;
   return actions;
 }
 

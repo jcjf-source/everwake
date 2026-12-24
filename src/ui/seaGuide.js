@@ -1,7 +1,7 @@
 import { whereKept } from './voyageSave.js';
 import { crossingAdvice } from '../bells/crossing.js';
 import { SEA_RULES } from '../data/seaRules.js';
-import { SEAS } from '../data/archipelago.js';
+import { SEAS, docksNeeded, inWords } from '../data/archipelago.js';
 import { WATERS } from '../data/seaWaters.js';
 import { practiceBoard, tryHeading } from './helmPractice.js';
 import { objective } from '../systems/fleet.js';
@@ -28,13 +28,13 @@ export function guidePages(s,fleet) {
     page('voyage','Voyage','The six chains',
       part('Your orders',objective(s))+
       part('First crossing',s.bells?'Choose a free hull. Cast off & plot sets a course you can inspect, change or sail. Scout Gull Rock or pick a different beach. The Skiff boosts hits with a free Rally. The Cutter has a bigger hold. Follow the missing keepers in the captain’s log.':'Set sail at Lantern Isle. Tap the compass to plot Gull Rock. Scout its blockade before committing. The skiff can come about once for free each round.')+
-      part('Hold a stretch of coast','Take four islands in one sea. That opens its fortress. Beat the captain ashore, then challenge the guardian from the dock to break a chain.')+
+      part('Hold a stretch of coast','Take '+inWords(docksNeeded(Math.min(5,s.chains)))+' islands in one sea. That opens its fortress. Beat the captain ashore, then challenge the guardian from the dock to break a chain.')+
       part('Keep the voyage',whereKept()+' Export campaign at a dock or in Log for a copy to keep. Menu → Import save carries on from it, here or on another device.'));
     page('helm','Sailing','Read the water',
       part('Set a course','Tap nearby water to move. Tap farther water, an island or the compass to plot, then tap again to sail. Under way, tap water to steer or the ship to stop. Chart reaches distant ports.')+
       part('At the waterline','Open Waterline and select Steer. Tap the sea, a visible tower or the dial to plot. Choose Sail. Once moving, each new heading takes effect straight away. Stop sailing keeps the course.')+
       part('Read the dial','North is up. The rim spans 12 miles from the ship. Red triangles mark threats, pale diamonds mark supplies or dives, and green dots mark berths. Tap the centre to stop. Tap it again to clear.')+
-      (s.bells?part('Gold lights','On a plotted course choose Sail &amp; hail to pause by a light and keep your destination. Sail goes straight through. Hail within 4 nm or return later under Log → Signals. A secure dock charts all lights in its sea. Answer three to learn a rare local card or receive silver. A guide can bypass one ordinary sentry at a beach in that sea before an oath. An extra hand is spent after one fight, even in retreat.'):'')+
+      (s.bells?part('Gold lights','On a plotted course choose Sail &amp; hail to pause by a light and keep your destination. Sail stops for the first light you meet, and goes straight past the rest. Hail within 4 nm or return later under Log → Signals. A secure dock charts all lights in its sea. Answer three to learn a rare local card or receive silver. A guide can bypass one ordinary sentry at a beach in that sea before an oath. An extra hand is spent after one fight, even in retreat.'):'')+
       part('Slip the nets','Red rings show patrol reach. Run quiet to shrink them and shed Wake. Red stops on the course warn of interceptions. A blockade still guards its berth.')+
       readingWater()+
       SEA_RULES.map((r,i)=>part(SEAS[i].name+' · '+r.name,s.bells?crossingAdvice(i,s.quiet?'quiet':'full',true):r.tactic+' '+r.approach)).join(''));
@@ -69,12 +69,12 @@ export function guidePages(s,fleet) {
       part('After a loss','Look in Log for the last watch and a route back to your cargo. Check Scout before trying that fight again.'));
   }
   page('shore','Ashore','Take the island',
-    part('Make landfall','Go ashore after the blockade. Search the supply site for a repair kit, health and a dive chart. Inspect the sentries and final guard under Island. Walk to them to fight with your deck.')+
+    part('Make landfall','Go ashore after the blockade. Search the supply site for a repair kit, health and a dive chart. Look over the sentries and the last guard under Island. Walk to them to fight with your deck.')+
     part('Ruins and dungeons','Look under Log → Island stories. Each sea pairs a ruin with a dungeon. Follow the trail from either beach. Complete one promise and recover the relic for a benefit that lasts this tide. A dungeon uses the ship’s lamp oil. Leave or restart to refill it at the cost of unbanked finds.')+
     part('Wanderers','Others tried the descent before you. Some lost their lantern’s glow. Look for a cold lantern on shore or a distress flare at sea. Secure an officer’s island to bring them aboard. Read their words in the Log.')+
     part('Pick a party','Build the launch under Crew. Shields turn Guard into protection, Hooks reward basic attacks and Lamp divers feed weapon skills. Change parties on the beach. Choose a first mate at a secure dock for bonuses at sea and ashore.')+
     part('Spend your drills','Each outpost and every fourth sea victory earns a drill. Spend them on launch levels, honing or cutting cards. Your launch limits the company rank you can bring ashore.')+
-    part('Keep an oath','Swear at the supply site before defeating or bypassing any sentry. An oath requires both fights and the final guard. The cleared anchorage gives your own crew a safe place to repair and refit. Follow the ship marker back to your boat.'));
+    part('Keep an oath','Swear at the supply site before defeating or bypassing any sentry. An oath requires both fights and the last guard. The dock you win gives your own crew a safe place to repair and refit. Follow the ship marker back to your boat.'));
   page('wrecks','Diving','Below the keel',
     part('Plan your ascent','Lower the bell at a marked wreck. Each row down costs air. Changing lane costs one extra. Leave one air per row for the ascent. Spend a repair kit to pump five air once per dive.')+
     part('A fitting for each sea',`Pass through both gold seals and reach bottom with a rated bell. Lifting the fitting costs ${LIFT_AIR} extra air and adds ${LIFT_WAKE} Wake. Surface alone takes the ordinary haul. Cut free leaves the wreck open to retry.`)+
@@ -109,7 +109,7 @@ function crewPages(page,s) {
   page('yard','Shipyard','Build your deck',
     part('Your ship','The Skiff and Cutter are free. Break two chains for the Whaler and Storm Brig, four for the three flagships. Switch at a secure dock. Each hull remembers its deck, fittings and assigned techniques.')+
     part('Captain’s deck','Your hull, weapon and deck gear each supply two cards. Pick six orders, up to two copies each. Choose whether ship cards or your orders lead the hand. You may add one signature and one single-use legendary card.')+
-    part('Tune a hull card','Secure an anchorage on any island. In Ship & gear, tune either of your hull cards for free. Save the deck. With Ship first, your tuned card opens each fight alongside any prize or signature. The second hull card follows your gear when there’s room. Each hull remembers its choice.')+
+    part('Tune a hull card','Win a dock on any island. In Ship & gear, tune either of your hull cards for free. Save the deck. With Ship first, your tuned card opens each fight alongside any prize or signature. The second hull card follows your gear when there’s room. Each hull remembers its choice.')+
     part('Armoury','Spend banked silver on weapons, deck gear, better grades and treasures. A purchase belongs to the fleet immediately. Save deck to keep the equipment on this ship. Rare gear opens after the first chain.')+
     part('Victory','Choose one local card, salvage or silver. Bring aboard also puts a bonus copy in the next hand. Learn only leaves your current deck alone. Win one and three fights on the same hull to learn more signatures. Each guardian also drops a relic.')+
     part('Fittings and training','Dock fittings trigger automatically, separate from the pairs in your deck. Charges refill every fight. Train one technique per station. Systems improve every ship. A hull refit adds 7 hull and a fitting slot. Every two fitting slots make one treasure place, up to four.')+

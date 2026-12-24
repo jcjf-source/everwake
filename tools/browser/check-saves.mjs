@@ -86,6 +86,10 @@ try {
 
   // ---- in a sea fight and in one ashore
   await load(saved('early'));
+  // (Saved under the old fight rules, so it starts over, and says so first.)
+  await wait(open('#confirm-dialog'),'word of the new rules');
+  assert.match(await s.ev("document.getElementById('confirm-dialog').innerText"),/This fight starts over/);
+  await click('#confirm-ok');
   await wait("!!document.querySelector('#crew-orders') && !document.querySelector('#orders-shell > button')",'the sea fight');
   assert.ok(await s.ev("!document.querySelector('.save-alert')"));
   await s.ev(breakStorage);

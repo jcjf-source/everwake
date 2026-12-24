@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { startSession, VIEWPORTS } from './cdp.mjs';
 import { startReachPreview } from '../serve.mjs';
+import { takeShip } from './firstShip.mjs';
 import { createCamera, initialZoom, centerOnHex, cameraToView } from '../../src/render/camera.js';
 import { createTiltView } from '../../src/render/tiltView.js';
 import { hexToScreen } from '../../src/render/gridView.js';
@@ -21,8 +22,7 @@ const plotted=()=>visible('.hud-button--sail-route');
 const arrive=()=>wait("!document.querySelector('.hud-button--stop-sail')");
 const sailing=()=>visible('.hud-button--stop-sail');
 const boot=async ()=>{
-  await wait("!!document.querySelector('.hud-button--cast') && !document.querySelector('dialog[open]')");
-  await s.settleDialog('#start-dialog');
+  await takeShip(s);
 };
 let size=VIEWPORTS[0];
 function point(dq,dr=0,flat=false) {
@@ -64,6 +64,8 @@ try {
   assert.equal(first.shore,null);
   assert.equal(await s.ev("!!document.querySelector('dialog[open]')"),false);
   assert.match(await compass(),/Gull Rock/);
+  // The first order at sea says where to go, not back to the quay just left.
+  assert.match(await s.ev("[...document.querySelectorAll('#context-actions .hud-button--lead')].map(b=>b.innerText).join('|')"),/^Plot course\s+Gull Rock/);
   await click(dial);
   await plotted();
   await click('#home-estimate');

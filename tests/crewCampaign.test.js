@@ -355,9 +355,11 @@ test('Gull Rock teaches the actual first turn with either starter, without spend
     assert.match(orderHint(boosted),/Next weapon hit/);
     const damaged=plot({...state,faults:['guns','bow']},block.order,rig);
     assert.equal(firstPass(g.ship,damaged),null);
-    assert.equal(firstPass({...g.ship,quarry:'tide'},p),null);
+    // Any first sea fight is coached, wherever it is. The next one is not.
+    assert.match(firstPass({...g.ship,quarry:'tide'},p).line,/attack for 9/);
+    assert.equal(firstPass({...g.ship,bells:{...g.ship.bells,clears:[1,0,0,0,0,0]}},p),null);
     assert.equal(firstPass({...g.ship,season:1},p),null);
-    assert.equal(firstPass(g.ship,{...p,state:{...state,round:2}}),null);
+    assert.equal(firstPass(g.ship,{...p,state:{...state,round:4}}),null);
     assert.deepEqual(g.ship,before);
   }
 });

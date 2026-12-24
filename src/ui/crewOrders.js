@@ -22,7 +22,7 @@ export function deckButton(s,enabled) {
     wins<SPECIALISE_WINS?wins+'/'+SPECIALISE_WINS+' wins on '+hull.name:'Compare three roles and crew posts';
   return `<button data-crew-deck><strong>Captain’s deck <span>· ${build.mods.length}/${sockets(s)} treasures</span></strong>
     <small>${weapon.name} · ${fitting.name} · ${active?active.name+' tuned':'Edit cards &amp; buy gear'}</small></button>
-    ${tune?'<button class="tune-reward" data-crew-deck="tune"><strong>Tune a hull card</strong><small>First dock secured · Free</small></button>':
+    ${tune?'<button class="tune-reward coast-course" data-crew-deck="tune"><strong>Improve a ship card</strong><small>Free at this dock</small></button>':
       active?`<button class="tune-reward" data-crew-deck="roles"><strong>${role?.name??'Ship roles'}</strong><small>${hint}</small></button>`:''}`;
 }
 
@@ -96,7 +96,7 @@ export function crewOrders(host,options,done,page='') {
     else done(!finished && s.finished,s.chains>chains);
   }
   frame.orders={
-    mode:battle?'duel':'deck',page,
+    mode:battle?'duel':'deck',page,teach:!options.showAll,
     read:()=>structuredClone(s),
     resume:()=>resume(s),
     spoils:()=>spoils(s),

@@ -28,8 +28,8 @@ export function hails(w,s) {
     .sort((a,b)=>distance(a)-distance(b));
 }
 
-// Only offer a stop on a through voyage. The regular Sail action never
-// takes it. Aim to lie two miles off the light where both hulls are clear,
+// Only offer a stop on a through voyage. The regular Sail action takes it
+// on the first voyage alone (ui/helm.js). Aim to lie two miles off the light where both hulls are clear,
 // or at the closest point if the course only brushes the outer hail range.
 export function signalStop(w,s,forecast) {
   if(!s.bells || s.shore || !forecast.length) return null;
