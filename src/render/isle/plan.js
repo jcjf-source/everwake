@@ -14,7 +14,8 @@ export const buildings=['refuge','forge','beacon','chart','yard'];
 /** Level 0, 1 and 2 of a building, as the save counts them. */
 export const states=['ruin','mended','whole'];
 
-/** `look` is what the camera centres on, from the foot of the place. `span`
+/** `look` is what the camera centres on, from the foot of the place (the yard
+ * from its far side, clear of the sails of the ship at the pier). `span`
  * is the width in metres to show and `tall` the least height. `view` is the
  * camera's yaw and tilt. */
 const place=(at,yaw,s,look,span,view,tall=4.94)=>({at,yaw,s,look,span,view,tall});
@@ -23,7 +24,7 @@ export const sites={
   chart:place([-4.03,1.63,-1.76],.42,.98,[0,1.34,0],6.85,[.442,.391]),
   forge:place([4.25,1.62,-1.75],-.5,.98,[0,1.23,.18],6.95,[-.478,.322]),
   refuge:place([-4.48,.78,1.53],.44,.95,[.12,1,.38],6.65,[.462,.322]),
-  yard:place([4.55,.78,1.84],-.48,1.02,[.42,1.1,.25],7.1,[-.458,.322]),
+  yard:place([4.55,.78,1.84],-.48,1.02,[.3,1.2,.1],6.9,[.16,.36]),
   boat:place([1.35,.015,5.84],.16,1.5,[0,1,0],6.86,[0,.277]),
   fire:place([-.42,.78,1.25],0,1,[0,.68,0],4.69,[-.076,.484],3.031),
 };

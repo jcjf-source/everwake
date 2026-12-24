@@ -1,63 +1,101 @@
 /* Lantern Isle in 3D (ui/isleHome.js): the island in the dialog's picture, and its places for tabs. Materials are
-   css/ui-kit-reach.css's. `data-isle-page` is on every page of the home; `data-isle` only once the island is drawn. */
+   css/ui-kit-reach.css's. `data-isle-page` is on every page of the home, from before the island is drawn, so all of
+   the layout hangs on it and nothing moves when the picture comes. `data-isle` is there while the island can be seen. */
 .isle-view { display: none; position: absolute; inset: 0; z-index: 2; overflow: hidden; background: #0d1419; }
 #voyage[data-isle] .isle-view { display: block; }
 .isle-horizon { position: absolute; inset: 0; background: url("../assets/harbour/horizon.webp") 50% 0 / cover no-repeat; pointer-events: none; }
 #voyage .sea-scene .isle-model { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 #voyage .sea-scene .isle-model.can-visit { cursor: pointer; }
 #voyage .sea-scene .isle-model.turning { cursor: grabbing; }
-/* The name stands over the island, and lets a finger through. */
-#voyage[data-isle] .sea-sky { z-index: 3; pointer-events: none; text-shadow: 0 1px 3px #05090c, 0 0 14px #05090c; }
+/* The name stands over the island, and lets a finger through. (Its shade keeps off the button at the foot.) */
+#voyage[data-isle] .sea-sky { z-index: 3; pointer-events: none; background: linear-gradient(rgba(6, 12, 15, 0.8), transparent 24%); text-shadow: 0 1px 3px #05090c, 0 0 14px #05090c; }
 .isle-tip {
   position: absolute;
+  max-width: calc(100% - 12px);
   padding: 5px 10px;
   border: 1px solid var(--reach-seam);
   background: #0c1318e6;
   color: var(--reach-tide-100);
-  font-size: 13px;
+  font-size: 14px;
   white-space: nowrap;
   pointer-events: none;
 }
 #voyage .isle-reset:not([hidden]) {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
+  right: 6px;
+  bottom: 6px;
   min-height: 44px;
-  padding: 4px 12px;
-  border: 1px solid var(--reach-seam);
-  background: #0c1318d9;
-  color: var(--reach-tide-100);
-  font-size: 13px;
+  padding: 0 6px;
+  font-size: max(12px, 0.94em);
+  color: #f1eee4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Laid over the ship on open water, not cut to. */
+  #voyage[data-isle] .isle-view { animation: isle-comes 0.4s 0.05s ease-out backwards; }
+  @keyframes isle-comes { from { opacity: 0; } }
 }
 
 /* ================================================================ The places */
-#voyage.fleet .fleet-menu > nav:has(.isle-place) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; }
+/* Each is the ship's wheel of the map's own ship button, lit where you are. */
+#voyage.fleet .fleet-menu > nav:has(.isle-place) { container: places / inline-size; display: flex; gap: 0; padding: 4px; }
 #voyage.fleet .fleet-menu > nav .isle-place {
   position: relative;
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 1px;
-  min-width: 0;
-  min-height: 52px;
-  padding: 3px 0;
-  color: #c9dcda;
+  /* (Each as wide as its name asks, so that seven names stay whole on the narrowest phone.) */
+  flex: 1 1 auto;
+  min-width: 38px;
+  min-height: 62px;
+  padding: 0 1px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #c3d4d2;
 }
-.isle-place svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
-#voyage.fleet .isle-place[aria-current] { color: #fff3dc; }
-#voyage.fleet .isle-place.is-pointed { color: var(--reach-beacon-300); }
-/* A spark on a place that can be mended now. */
-.isle-place.ready::after {
-  content: "";
+.isle-ring {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  margin-inline: -8px;
+  background: url("../assets/ui/reach/medallion-seastone.webp") center / contain no-repeat;
+  filter: drop-shadow(0 2px 4px #0009);
+}
+.isle-ring svg { width: 46%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* The name crosses the foot of the wheel. */
+.isle-place > span { position: relative; margin-top: -8px; line-height: 14px; white-space: nowrap; text-shadow: 0 0 3px #070c0f, 0 0 3px #070c0f, 0 1px 2px #070c0f; }
+#voyage.fleet .fleet-menu > nav .isle-place:is(:hover, .is-pointed) { color: #fbf7ec; }
+.isle-place:is(:hover, .is-pointed) .isle-ring { filter: brightness(1.35) drop-shadow(0 0 6px rgba(134, 185, 183, 0.5)); }
+#voyage.fleet .fleet-menu > nav .isle-place[aria-current] { color: #ffe9cc; box-shadow: inset 0 -3px 0 var(--reach-beacon-500); }
+.isle-place[aria-current] .isle-ring { background-image: url("../assets/ui/reach/medallion-beacon.webp"); filter: drop-shadow(0 0 7px rgba(217, 93, 57, 0.6)); }
+#voyage.fleet .isle-place:focus-visible { outline: 2px solid #b9fff4; outline-offset: -2px; }
+/* One name for a place, here and on its page. Only a narrow row takes the short one. */
+.isle-short { display: none; }
+@container places (width < 358px) {
+  nav:has(.isle-place:nth-child(4)) .isle-long { display: none; }
+  nav:has(.isle-place:nth-child(4)) .isle-short { display: inline; }
+}
+@container places (width >= 440px) { #voyage.fleet .fleet-menu > nav .isle-place { flex-basis: 0; } }
+/* A lit mallet on a place that can be mended now. */
+.isle-mend {
   position: absolute;
-  top: 5px;
-  left: calc(50% + 13px);
-  width: 9px;
-  height: 9px;
-  rotate: 45deg;
+  top: 1px;
+  left: calc(50% + 7px);
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 1px solid #2a120b;
+  border-radius: 50%;
   background: linear-gradient(180deg, var(--reach-beacon-300), var(--reach-beacon-500));
   box-shadow: 0 0 7px var(--reach-beacon-500);
 }
+.isle-mend svg { width: 13px; fill: #2a120b; stroke: #2a120b; stroke-width: 1.8; stroke-linecap: round; rotate: 40deg; }
+/* Before the first chain there are three, with room for the name beside the wheel. */
+#voyage.fleet .fleet-menu > nav:not(:has(.isle-place:nth-child(4))) .isle-place { grid-auto-flow: column; justify-content: center; align-items: center; gap: 4px; min-height: 50px; }
+nav:not(:has(.isle-place:nth-child(4))) .isle-ring { width: 44px; height: 44px; margin: 0; }
+nav:not(:has(.isle-place:nth-child(4))) .isle-place > span { margin: 0; }
 
 /* ================================================================ Lines to a repair */
 :is(#voyage, body) .isle-line {
@@ -73,21 +111,60 @@
 #voyage[data-page="deck"] .isle-line { margin: 8px 0 0; }
 .isle-line :is(strong, small) { grid-column: 1; }
 .isle-line .harbour-pips { grid-area: 1 / 2 / span 2; margin: 0 6px; }
-.isle-book { grid-template-columns: minmax(0, 1fr); }
-/* The building stands in the picture, so its card needs no still of its own once the island is drawn. */
-#voyage[data-isle] .isle-book .harbour-still { display: none; }
-#voyage[data-isle] .isle-book .harbour-card { grid-template-columns: minmax(0, 1fr); }
 
+/* ================================================================ A building's own page */
+/* The picture shows the building and its name, so the card has no still, and the page's title is only read aloud. */
+.isle-book { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+#voyage .isle-book > h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.isle-book .harbour-still { display: none; }
+#voyage .isle-book .harbour-card { grid-template-columns: minmax(0, 1fr); }
+.isle-book .harbour-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+.isle-book .harbour-name { padding-inline: 2px; }
+.isle-book .harbour-pips { margin: 0; }
+
+/* ================================================================ Room for the island */
 @media (max-width: 820px) and (orientation: portrait) {
-  #voyage.fleet[open][data-phase="dock"][data-isle-page]:not([data-page="ships"], [data-page="lookout"], [data-page="signals"]) {
-    grid-template-rows: auto minmax(150px, 32dvh) minmax(200px, 1fr) auto;
+  /* The first page gives the island all that its lit order leaves. A list needs the room more: there the picture is
+     the size of the Cairn's with a station open. (Hulls and the lookout keep the ship's own picture, and its size.) */
+  #voyage.fleet[open][data-phase="dock"][data-isle-page]:is([data-isle], :not([data-page="signals"])):not([data-page="ships"], [data-page="lookout"]) {
+    grid-template-rows: auto minmax(120px, var(--isle-strip, 26dvh)) minmax(175px, 1fr) auto;
   }
-  #voyage.fleet[data-isle] .sea-sky { display: block; padding-top: 6px; }
-  #voyage.fleet[data-isle] .sea-sky small { display: none; }
-  #voyage.fleet[data-isle] .sea-sky h2 { font-size: 18px; }
+  #voyage.fleet[open][data-phase="dock"][data-isle-page][data-page="deck"]:not([data-page="ships"], [data-page="lookout"]) {
+    grid-template-rows: auto clamp(150px, 100dvh - 510px, min(80vw, 44dvh)) minmax(175px, 1fr) auto;
+  }
 }
-/* Seven names do not fit a narrow row in letters that can be read. The place is named over the picture. */
-@media (max-width: 620px), (max-height: 500px) {
-  .isle-place span { display: none; }
-  #voyage.fleet .fleet-menu > nav .isle-place { min-height: 46px; }
+@media (max-width: 820px) and (orientation: portrait) and (max-height: 710px) {
+  #voyage.fleet[open][data-phase="dock"][data-isle-page]:is([data-isle], :not([data-page="signals"])):not([data-page="ships"], [data-page="lookout"]) {
+    grid-template-rows: auto minmax(120px, 22dvh) minmax(175px, 1fr) auto;
+  }
+  #voyage.fleet[open][data-phase="dock"][data-isle-page][data-page="deck"]:not([data-page="ships"], [data-page="lookout"]) {
+    grid-template-rows: auto clamp(150px, 100dvh - 455px, 40dvh) minmax(175px, 1fr) auto;
+  }
+  /* The ship you choose is at the pier in the picture, so the choice goes without its portraits, as it does sideways. */
+  #voyage[data-isle-page] .yard-pick .yard-list canvas { display: none; }
+  #voyage[data-isle-page] .yard-pick .yard-list button { min-height: 0; padding-block: 5px 2px; }
 }
+/* On a small picture the name is a caption at its foot, clear of the lighthouse. */
+@media (max-width: 820px) and (orientation: portrait), (max-height: 500px) {
+  #voyage.fleet[data-isle-page]:is([data-isle], :not([data-page="signals"])):not([data-page="ships"], [data-page="lookout"]) .sea-sky {
+    display: grid;
+    align-content: end;
+    justify-items: start;
+    padding: 0 0 8px 12px;
+    background: radial-gradient(ellipse 60% 42% at 0 100%, rgba(6, 12, 15, 0.8), transparent);
+  }
+  #voyage.fleet[data-isle-page]:is([data-isle], :not([data-page="signals"])):not([data-page="ships"], [data-page="lookout"]) .sea-sky small { display: none; }
+  #voyage.fleet[data-isle-page]:is([data-isle], :not([data-page="signals"])):not([data-page="ships"], [data-page="lookout"]) .sea-sky h2 { font-size: 20px; }
+}
+@media (max-height: 500px) {
+  #voyage.fleet .fleet-menu > nav .isle-place { min-height: 50px; }
+  .isle-ring { width: 42px; height: 42px; }
+  #voyage.fleet[data-isle-page] .fleet-pages { padding-block: 8px; }
+  #voyage[data-isle-page] .yard-pick p { min-height: 0; margin: 4px 0 0; }
+  #voyage[data-isle-page] .yard-pick .yard-list button { padding-block: 5px 2px; }
+}
+@media (max-width: 370px) {
+  nav:has(.isle-place:nth-child(4)) .isle-ring { width: 46px; height: 46px; }
+}
+/* A tablet held upright has the height for more, the same as the ship's own picture on Hulls. */
+@media (min-width: 600px) and (max-width: 820px) and (orientation: portrait) { #voyage { --isle-strip: 33dvh; } }

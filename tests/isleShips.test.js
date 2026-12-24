@@ -142,6 +142,26 @@ test('the shipyard\'s models are left as they were, and disposing of her frees o
   assert.deepEqual(position.array,before);
 });
 
+test('a ship just seen is not built again, and only two are kept',()=>{
+  const geometry=(id,ship)=>{const made=build(id,ship);made.dispose();return made.object.geometry;};
+  const first=geometry(4,{banner:1});
+  assert.equal(geometry(4,{banner:1}),first,'the page opened again');
+  assert.equal(geometry(4,{banner:1,ranks:{struts:3}}),first,'a rank that does not show');
+  assert.notEqual(geometry(4,{banner:2}),first,'another banner');
+  assert.equal(geometry(4,{banner:1}),first,'and the old one back');
+  // Each ship on a stage has a material of her own, so picking one out leaves the other alone.
+  const a=build(4,{banner:1}),b=build(4,{banner:1});
+  assert.notEqual(a.object.material,b.object.material);
+  a.dispose();
+  b.dispose();
+  geometry(1);
+  geometry(2);
+  assert.notEqual(geometry(4,{banner:1}),first,'let go after two others');
+  // Whatever shows on the skiff makes another ship of her.
+  const seen=[{},{banner:0},{banner:1},{prow:1},{prow:1,carvings:{1:2}},{refits:{0:1}},{ranks:{guns:1}},{ranks:{point:1}},{ranks:{keel:1}},{ranks:{silks:2}}].map(s=>geometry(0,s));
+  assert.equal(new Set(seen).size,seen.length);
+});
+
 test('a roof shades the floor beneath it and not the one beside it',()=>{
   const square=(x,y)=>[x-1,y,-1,x+1,y,-1,x+1,y,1,x-1,y,1];
   const position=Float32Array.from([...square(0,0),...square(0,.3),...square(6,0),0,0,0]);
