@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { makeFire } from '../cairn/fire.js';
-import { sites, hearth, jetty, banner, lanterns as racks, lensHeight, offset } from './plan.js';
+import { sites, hearth, jetty, banner, lamps, lanterns as racks, lensHeight, offset } from './plan.js';
 
 const { sin, cos } = Math;
 const vec = (p) => new THREE.Vector3(...p);
@@ -8,11 +8,11 @@ const at = (id, ...p) => offset(sites[id], ...p);
 
 /** Every flame and lamp: where it is, how it lights the stone (`warm`, the Cairn shader's eight lights) and the haze
  * round it (`size` in metres, `glow` its strength, `hue`). `of` is the building it belongs to: it burns once that is
- * whole, and at `mended` strength when it is only mended. No `of`: always. */
+ * whole. Only mended, its one lantern does, at `mended` strength, where `lamps` hangs it. No `of`: always. */
 const FLAMES = [
   { at: offset(hearth, 0, .638, 0), warm: 1.224, size: 3.09, glow: .446, live: true },
   { of: 'forge', at: at('forge', .423, 1.012, .69), warm: 1.18, mended: .2, size: 1.95, glow: .57, live: true },
-  { of: 'beacon', at: at('beacon', -.4, 1, 1.368), warm: .54, mended: .3, size: 0, glow: 0 },
+  { of: 'beacon', at: at('beacon', -.4, 1, 1.368), warm: .54, mended: .3, size: 1.3, glow: .3 },
   { of: 'refuge', at: at('refuge', -.776, .887, 1.182), warm: .61, mended: .28, size: 1.77, glow: .422 },
   { of: 'refuge', at: at('refuge', .821, .847, 1.211), warm: .76, mended: 0, size: 1.77, glow: .447 },
   { of: 'chart', at: at('chart', -.486, .932, 1.29), warm: .73, mended: .24, size: 1.33, glow: .471 },
@@ -162,12 +162,8 @@ export function makeLights(u) {
     home.add(s);
     return s;
   };
-  const flames = FLAMES.map((flame, i) => {
-    u.beacons.value[i].fromArray(flame.at);
-    if (!flame.size) return { ...flame, haze: null };
-    const haze = sprite(0xff8a2d);
-    haze.position.fromArray(flame.at);
-    return { ...flame, haze };
+  const flames = FLAMES.map((flame) => {
+    return { ...flame, first: flame.mended ? at(flame.of, ...lamps[flame.of]) : null, haze: flame.size ? sprite(0xff8a2d) : null };
   });
   const spill = sprite(0xff7a2a), core = sprite(0xffae22), mast = sprite(0xff8a2d);
   spill.position.copy(lens);
@@ -207,7 +203,14 @@ export function makeLights(u) {
     group, specks,
     /** Sparks are counted in the canvas's own pixels, `n` of them to a CSS pixel. */
     grain(n) { sparks.uniforms.grain.value = 1.35 * n; },
-    show(visit) { ({ levels, lamp, lanterns } = visit); },
+    show(visit) {
+      ({ levels, lamp, lanterns } = visit);
+      flames.forEach((f, i) => {
+        const p = levels[f.of] === 1 && f.first || f.at;
+        u.beacons.value[i].fromArray(p);
+        f.haze?.position.fromArray(p);
+      });
+    },
     follow(next) { ship = next; },
     rise(gain, t) {
       fresh = gain && { gain, t };
