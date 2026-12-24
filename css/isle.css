@@ -159,7 +159,7 @@ nav:not(:has(.isle-place:nth-child(5))) .isle-place > span { margin: 0; }
   }
   /* The ship you choose is at the pier in the picture, so the choice goes without its portraits, as it does sideways. */
   #voyage[data-isle-page] .yard-pick .yard-list canvas { display: none; }
-  #voyage[data-isle-page] .yard-pick .yard-list button { min-height: 0; padding-block: 5px 2px; }
+  #voyage[data-isle-page] .yard-pick .yard-list button { min-height: 0; padding-block: 8px 2px; }
 }
 /* On a small picture the name is a caption at its foot, clear of the lighthouse. */
 @media (max-width: 820px) and (orientation: portrait), (max-height: 500px) {

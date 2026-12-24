@@ -22,7 +22,8 @@ async function open() {
   /** The dock, on a canvas whose context goes as soon as the model is there, so nothing is drawn. */
   function dock() {
     const el = () => ({ addEventListener() {}, classList: { remove() {}, toggle() {} }, style: {}, dataset: {} });
-    const lost = [], canvas = { ...el(), contexts: 0, getContext() { this.contexts++; return { isContextLost: () => true, getExtension: () => ({ loseContext: () => ends.push(1) }) }; } };
+    const lost = [], heard = new Map(), canvas = { ...el(), contexts: 0,
+      addEventListener: (type, act) => heard.set(type, act), tell: (type) => heard.get(type)({ preventDefault() {} }), getContext() { this.contexts++; return { isContextLost: () => true, getExtension: () => ({ loseContext: () => ends.push(1) }) }; } };
     const isle = makeIsle({ canvas, horizon: el(), host: { ...el(), closest: () => null }, tip: el(), reset: el(), quality: () => ({}), lost: () => lost.push(1) });
     return { isle, lost, canvas };
   }
@@ -123,4 +124,37 @@ test('a dock that closes before it drew makes no context to end', async () => {
   assert.ok(second.canvas.contexts > 0);
   assert.equal(calls.length, 1);
   assert.equal(ends.length, 0, 'a lost context is not ended twice');
+});
+
+test('an island that cannot be had is reported, but not to a dock that has closed', async (t) => {
+  const { dock, calls } = await open(), warned = t.mock.method(console, 'warn', () => {});
+  const shut = dock();
+  shut.isle.show();
+  shut.isle.dispose();
+  calls[0].refuse();
+  await settled();
+  assert.deepEqual([warned.mock.callCount(), shut.lost.length], [0, 0]);
+  const waiting = dock();
+  waiting.isle.show();
+  calls[1].refuse();
+  await settled();
+  assert.deepEqual([warned.mock.callCount(), waiting.lost.length], [1, 1]);
+});
+
+test('a picture lost comes back with its context, also from behind another page', async () => {
+  for (const hidden of [false, true]) {
+    const { dock, calls } = await open(), { isle, lost, canvas } = dock();
+    isle.show();
+    calls[0].answer();
+    await settled();
+    if (hidden) isle.hide();
+    assert.equal(canvas.contexts, 1);
+    canvas.tell('webglcontextlost');
+    assert.equal(lost.length, 1);
+    await settled();
+    canvas.tell('webglcontextrestored');
+    await settled();
+    assert.equal(canvas.contexts, 2, hidden ? 'hidden' : 'in sight');
+    isle.dispose();
+  }
 });

@@ -143,7 +143,8 @@ export function makeIsle({ canvas, horizon, host, tip, reset, activate, label, h
     if (gone || failed) return;
     failed = why;
     attempt++;
-    back = why === 'context' && active;
+    // (Out of sight too, behind a page with a picture of its own: the host waits to hear that it is there again.)
+    back = why === 'context';
     leave();
     stage?.dispose();
     stage = null;
@@ -182,8 +183,11 @@ export function makeIsle({ canvas, horizon, host, tip, reset, activate, label, h
       if (active) mount();
       if (!told) { told = true; ready?.(); }
     } catch (error) {
-      console.warn('Lantern Isle: showing the ordinary dock.', error);
-      if (mine === attempt) fail('load');
+      // (Closed or lost meanwhile, nobody is waiting for it.)
+      if (mine === attempt && !gone) {
+        console.warn('Lantern Isle: showing the ordinary dock.', error);
+        fail('load');
+      }
     } finally {
       if (made !== stage) made?.dispose();
       loading = false;

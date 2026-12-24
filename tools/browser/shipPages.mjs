@@ -21,8 +21,9 @@ const dialog='#voyage[open]';
 
 /** The selector of a button in sight that opens `id`, or null. The Log's tab is called `log` and opens another page. */
 const opens=(s,id)=>s.ev(`(()=>{
-  for(const [box,part] of [['.page-tabs',':not([data-open])'],['nav',':not([data-open])'],['',':not([data-open])']])
-    for(const sel of ['${dialog} '+box+' [data-tab="${id}"]'+part,'${dialog} '+box+' [data-open="${id}"]']) {
+  // (A list of leads has buttons of its own in folds, and those that are closed come before the ones in sight.)
+  for(const box of ['.page-tabs','nav','.lead-books',''])
+    for(const sel of ['[data-tab="${id}"]:not([data-open])','[data-open="${id}"]'].map(b=>'${dialog} '+box+' '+b+':not(details:not([open]) *)')) {
       const e=document.querySelector(sel);
       if(e && !e.disabled && e.checkVisibility()) return sel;
     }

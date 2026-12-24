@@ -2,6 +2,8 @@
  * sparks drawn together (lights.js), and shaders built on the side (render/linkAhead.js). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { gunzipGlb } from '../src/render/glbLoader.js';
 import { readCairn } from '../src/render/cairn/model.js';
@@ -126,4 +128,16 @@ test('without the extension, or when it is no longer wanted, three is left to it
   assert.equal(plain.built(), 0);
   assert.equal(await linkAhead(late.gl, late.act, async () => false), null);
   assert.deepEqual(Object.keys(late.gl), ['LINK_STATUS']);
+});
+
+test('a scene that is done with is let go, however many come after it', async () => {
+  setFlagsFromString('--expose-gc');
+  const tidy = runInNewContext('gc'), scenes = [];
+  for (let i = 0; i < 4; i++) {
+    const { gl, act } = pretend();
+    scenes.push(new WeakRef(gl));
+    await linkAhead(gl, act, yes);
+  }
+  for (let i = 0; i < 3; i++) { await new Promise((r) => setTimeout(r, 5)); tidy(); }
+  assert.deepEqual(scenes.slice(0, 3).map((s) => s.deref()), [undefined, undefined, undefined]);
 });

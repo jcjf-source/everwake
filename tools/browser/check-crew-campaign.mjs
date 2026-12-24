@@ -316,6 +316,7 @@ async function land() {
   assert.ok(earned.cargo>0);
   assert.ok(earned.playtime.naval>0 && earned.playtime.land>0);
   await click('[data-helm=deck]');
+  await wait("!!document.querySelector('#voyage[open] nav [data-tab=leads]')");
   await click('#voyage nav [data-tab=leads]');
   await wait("!!document.querySelector('#voyage [data-tab=ports]')");
   await click('#voyage [data-tab=ports]');

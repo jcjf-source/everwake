@@ -59,7 +59,8 @@ const fits=async()=>{
   assert.deepEqual(small,[],'letters under twelve pixels');
 };
 /** Where on the picture the island answers with `name`, tried outwards from `near` (shares of the picture). The name
- * follows the pointer a frame or more late, so a point has to keep its answer, and to either side: a finger is not that fine. */
+ * follows the pointer a frame or more late, so a point has to keep its answer. To either side there may be a gap, as
+ * between a hull's ribs, but no other building: a finger is not that fine. */
 async function find(name,near) {
   const r=await s.ev("(()=>{const r=document.querySelector('.isle-model').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};})()");
   const point=async(x,y,frames)=>{
@@ -73,7 +74,9 @@ async function find(name,near) {
   for(const [i,j] of all.sort((p,q)=>far(p)-far(q))) {
     // (A touch lands on a whole pixel.)
     const x=Math.round(r.x+r.w*i),y=Math.round(r.y+r.h*j);
-    if(await point(x,y,2)===name && await point(x-5,y,10)===name && await point(x+5,y,10)===name) return [x,y];
+    if(await point(x,y,2)!==name || await point(x,y,10)!==name) continue;
+    const beside=[await point(x-5,y,10),await point(x+5,y,10)];
+    if(beside.every(to=>!to || to===name)) return [x,y];
   }
   assert.fail(name+' can be pointed at on the island');
 }
@@ -153,6 +156,19 @@ try {
     await s.wait(900);
     await s.ev("document.querySelector('[data-close]').click()");
     await s.wait(500);
+    // Nothing of a closed dock stays behind: its page alone is over two hundred nodes.
+    if(name==='1280x800') {
+      const nodes=[];
+      for(let i=0;i<4;i++) {
+        await open();
+        await wait("document.querySelector('#voyage').hasAttribute('data-isle')",'the island is drawn');
+        await s.ev("document.querySelector('#voyage [data-close]').click()");
+        await s.wait(500);
+        await s.send('HeapProfiler.collectGarbage');
+        nodes.push((await s.send('Memory.getDOMCounters')).result.nodes);
+      }
+      assert.ok(nodes[3]-nodes[1]<150,'closed docks are let go: '+nodes+' nodes');
+    }
     await island();
     }
     if(part==='places') { console.log('ok',name,part);continue; }
