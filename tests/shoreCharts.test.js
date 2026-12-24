@@ -9,7 +9,8 @@ import { COMPANIES } from '../src/data/enemies/shoreTypes.js';
 import { ENEMY_TYPES } from '../src/data/enemies.js';
 import { CHART, chartWorld, mooring, seaFoes, shoreGuard, unlocked } from '../src/world/seaChart.js';
 import { roamer } from '../src/world/seaLife.js';
-import { siteOrders } from '../src/systems/fleet.js';
+import { momentOf } from '../src/ui/worldFx.js';
+import { settleShore, siteOrders } from '../src/systems/fleet.js';
 import { serializeGame, restoreGame } from '../src/systems/persistence.js';
 import { deckSize } from '../src/systems/deck.js';
 import { launchFixture, issueOrder } from '../tools/sim/shoreFixtures.mjs';
@@ -91,6 +92,63 @@ test('the first dock ever won has one last guard, wherever it is, and the pair s
   issueOrder(h,'site.3');
   assert.deepEqual(h.battle.enemies().map(e=>e.type),['saltHook']);
   assert.equal(resume(serializeGame(h)).battle.enemies().length,1);
+});
+
+test('a pair of last guards that has beaten a captain leaves one behind, and the note says who',()=>{
+  const at=(g,sites,index=3)=>{
+    Object.assign(g.ship,{shore:'bell',visits:['harbour','gulls','bell'],taken:['gulls','bell'],sites:['gulls.1','gulls.3',...sites],at:mooring(world,'bell')});
+    g.player.position={...world.chart.sites.bell[index].at};
+    return g;
+  };
+  const lose=(g,site)=>{issueOrder(g,site);g.battle=null;return settleShore(g,'defeated');};
+  const g=at(shore(0,2),['bell.1']),s=g.ship;
+  // Losing to a sentry changes nothing about the last guards. The note points at the drills instead.
+  const h=at(shore(0,2),['bell.1'],2);
+  const told=lose(h,'site.2');
+  assert.match(momentOf(told).line,/^Your crew pulled you off\. Hone your cards/);
+  assert.equal(h.ship.routed,undefined);
+  assert.match(h.ship.note,/: hone your cards with \d+ crew drills before you go back\.$/);
+  assert.equal(siteOrders(g)[3].foes.length,2);
+  const event=lose(g,'site.3');
+  assert.deepEqual([momentOf(event).kicker,momentOf(event).line],['Landing lost','Your crew pulled you off. Only one last guard is left there: Salt hook.']);
+  assert.deepEqual([s.shore,s.routed,s.raid,s.losses],['harbour',['bell'],null,1]);
+  assert.match(s.note,/: only one last guard is left there: Salt hook\.$/);
+  assert.deepEqual(resume(serializeGame(g)).ship.routed,['bell']);
+  // Back ashore the page shows one, the fight has one, and its save loads.
+  at(g,['bell.1']);
+  assert.deepEqual(siteOrders(g)[3].foes,['saltHook']);
+  issueOrder(g,'site.3');
+  assert.deepEqual(g.battle.enemies().map(e=>e.type),['saltHook']);
+  assert.equal(resume(serializeGame(g)).battle.enemies().length,1);
+  // A second loss is not counted twice. The win clears it.
+  g.battle=null;
+  settleShore(g,'defeated');
+  assert.deepEqual(s.routed,['bell']);
+  assert.doesNotMatch(s.note,/only one last guard/);
+  at(g,['bell.1']);
+  issueOrder(g,'site.3');
+  g.battle=null;
+  settleShore(g,'won');
+  assert.equal(s.routed,undefined);
+  // An oath asks for the pair until it is released.
+  const site=world.chart.sites.bell[3],ship={...s,sites:['gulls.1','gulls.3'],routed:['bell']};
+  assert.equal(shoreGuard(ship,site).length,1);
+  assert.equal(shoreGuard({...ship,sworn:['bell']},site).length,2);
+  const o=at(shore(0,3),['bell.1','bell.2']);
+  o.ship.sworn=['bell'];
+  assert.match(lose(o,'site.3')[0].line,/Release the oath there/);
+  assert.equal(o.ship.routed,undefined);
+  assert.equal(shoreGuard(ship,world.chart.sites.moss[3]).length,2);
+});
+
+test('a save cannot thin out a landing that is won, single or unknown',()=>{
+  const g=shore(0,2);
+  const open='bell',won='gulls';
+  g.ship.sites=g.ship.sites.filter(id=>!id.startsWith('bell.'));
+  const load=routed=>{const data=serializeGame(g);data.zones.drownedReach.ship.routed=routed;
+    return restoreGame(data,{makeWorld:()=>world,inactiveZone:g.inactiveZone}).ok;};
+  assert.ok(load([open]));
+  for(const bad of [[won],[REGIONS[0].at(-1)],['harbour'],['toString'],[open,open],'bell',[3]]) assert.ok(!load(bad),String(bad));
 });
 
 test('no blockade, patrol, hunt, roamer or pursuit shows a guardian’s kind before the guardian',()=>{

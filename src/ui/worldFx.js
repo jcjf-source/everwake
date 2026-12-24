@@ -168,6 +168,7 @@ function momentFor(e, { firstTier = false } = {}) {
     };
     // An island of the Drowned Reach taken (systems/fleet.js settleShore): its story closes over the map.
     case 'islandSecured': return { kind: 'island', kicker: 'Dock secure', title: e.name, tone: 'gold', line: e.line };
+    case 'landingLost': return { kind: 'island', kicker: 'Landing lost', title: e.name, tone: 'danger', line: e.line };
     case 'passOpened': return { kind: 'pass', kicker: 'The way through the wall', title: 'The pass is open', tone: 'gold' };
     // A keeper of the stair's seals has fallen (systems/keepers.js).
     case 'sealBroken': {
