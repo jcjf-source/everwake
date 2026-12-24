@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { startReachPreview } from '../serve.mjs';
 import { startSession, VIEWPORTS } from './cdp.mjs';
+import { openPage } from './shipPages.mjs';
 import { plan } from '../sim/naval.mjs';
 import '../previewReach.js';
 import { parseSave } from '../../src/systems/persistence.js';
@@ -17,7 +18,7 @@ const shot = async name => {
 };
 const wait = async expr => assert.ok(await s.until(()=>s.ev(expr),18000),expr);
 const click = async sel => assert.ok(await s.click(sel),sel);
-const tab = id => click('#voyage [data-tab="'+id+'"]');
+const tab = id => openPage(s,id,click);
 const order = id => click('#voyage [data-order="'+id+'"]:enabled');
 const data = () => s.ev("JSON.parse(sessionStorage.getItem('everwake.save'))?.zones.drownedReach");
 async function open() {
@@ -210,7 +211,7 @@ try {
   const timed=(await data()).ship.playtime;
   assert.ok(timed.land>0 && timed.naval>0 && timed.sailing>=saved.playtime.sailing);
   await click('[data-helm=log]');
-  await click('#voyage nav [data-tab=record]');
+  await tab('record');
   await click('.voyage-time summary');
   await shot('time');
   assert.match(await s.ev("document.querySelector('.voyage-time').innerText"),/Land combat/);

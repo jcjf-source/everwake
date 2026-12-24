@@ -15,6 +15,7 @@ import { dangerAt } from '../world/seaHazards.js';
 import { createAbyssWatch } from './abyss.js';
 import { createPassage } from './passage.js';
 import { pilotOrder } from './harbour.js';
+import { prefetchIsle } from '../render/isle/controller.js';
 
 // Keep the overworld's camera, menus, action row, wake bar and input.
 // The three walking shortcuts give way to the ship, log and optional atlas.
@@ -65,6 +66,15 @@ export function createHelm({current,ui,act,travel,step:nextStep,follow,showFleet
   document.head.append(style);
   const watch=createAbyssWatch({app,current,travel,quality,motion,sound,showAmbience});
   const passage=createPassage({current,ui,travel,quality,motion,sound,vessel,choose,steer,coverMap});
+  // The dock shows Lantern Isle in 3D: fetch that while the captain is on the quay, and stop at cast-off, when the sea
+  // wants the line. A failure is not asked for again until the next visit. Nothing is drawn again when the start screen
+  // closes, so that asks too.
+  function ahead() {
+    const {ship:s,world:w}=current();
+    prefetchIsle(!!w.harbour && (!s || s.shore==='harbour') && !navigator.connection?.saveData
+      && !document.querySelector('#start-dialog[open]') && !!document.querySelector('.gl-layer'));
+  }
+  document.getElementById('start-dialog')?.addEventListener('close',ahead);
   // What the line last said, and the sea it last named on the way in.
   let told='',water=null,entered=-Infinity,quietUntil=-Infinity;
   function report(route,done) {
@@ -125,6 +135,7 @@ export function createHelm({current,ui,act,travel,step:nextStep,follow,showFleet
     const {ship:s,world:w}=current();
     // The Reach's own stone (css/ui-kit-reach-screens.css) from the quay on.
     app.toggleAttribute('data-reach',!!w.harbour);
+    ahead();
     const present=s && (!s.shore || s.battle) ? s : null;
     const ashore=!!s?.shore && s.shore!=='harbour';
     if (present===ready && app.hasAttribute('data-landing')===ashore) return;
