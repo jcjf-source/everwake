@@ -35,6 +35,10 @@ export function build(cardOrders=false) {
     get('hand').setAttribute('aria-label','Hand of order cards');
     get('commit').firstElementChild.innerHTML=art('bell');
     get('numbers').setAttribute('role','group');
+    const plate=document.createElement('span');
+    plate.id='armour';
+    plate.hidden=true;
+    get('foe').after(plate);
   }
   new ResizeObserver(layout).observe(get('hand'));
   for(const [i,bell] of BELLS.entries()) {
@@ -191,6 +195,17 @@ function headers(p,current=null) {
       'Attack '+a.power+' → '+STATIONS[a.station];
     status.innerHTML=art(stopped?'check':'target')+line;
     status.classList.toggle('safe',stopped || !p.reason && !p.hurt);
+    // An open plate is struck through. A boost in hand goes through a shut one.
+    const {armour,trait}=s.rival??{};
+    const plate=get('armour');
+    plate.hidden=!armour || !now.foe;
+    if(!plate.hidden) {
+      const last=current?p.events[Math.max(0,current.index??0)]:p.events[3];
+      const open=!trait?.sealed && p.shots.some(e=>e.index<=last.index) || last.bonus>0;
+      plate.innerHTML=art('brace')+'<span>Armour </span>'+armour;
+      plate.classList.toggle('open',open);
+      plate.title=open?'Armour '+armour+' · Your next hit ignores it':'Takes '+armour+' off '+(trait?.sealed?'every hit':'your first hit each turn')+'. A boosted hit ignores it.';
+    }
     status.title='After your orders the enemy attacks for '+a.power+'. Any unblocked damage hits your '+STATIONS[a.station].toLowerCase()+'.';
     return;
   }
@@ -256,6 +271,7 @@ export function tip(p) {
   if(p.drag) return 'The deep pulls you under · '+p.drag+' hull lost after IV. Finish the fight.';
   if(p.toll) return 'The bell takes '+p.toll+' hull through guard. Leave one hand free.';
   if(p.growth) return 'Vines restore '+p.growth+' enemy hull after IV. Repair a station first.';
+  if(p.thorns && !p.reason) return 'Her thorns cost you '+p.thorns+' hull. Boost a hit to avoid them.';
   if(p.boarding) return p.boarding.cmd.name+' at '+BELLS[p.boarding.index]+' · '+STATIONS[p.boarding.cmd.station]+' crew away until next turn.'+(p.stopped?' Enemy fire stopped.':'');
   if(p.stopped) return p.windup.name+' interrupted. No return fire this turn.';
   if(p.state.cardOrders===true) return orderHint(p);
@@ -308,7 +324,7 @@ function totals(p,preview=false) {
   numbers.innerHTML=`<span>Deal <b>${p.dealt}</b></span>${p.state.cardOrders===true?'<span>Guard <b>'+p.guard+'</b></span>':''}<span>Take <b>${p.taken}</b></span>`;
   if(p.state.cardOrders===true) {
     numbers.title=[preview?'If played':'Planned',p.dealt+' damage',p.guard+' guard',p.taken+' taken',
-      p.heal?'+'+p.heal+' repaired':'',p.next.hp+' hull left'].filter(Boolean).join(' · ');
+      p.heal?'+'+p.heal+' repaired':'',p.thorns?p.thorns+' from thorns':'',p.next.hp+' hull left'].filter(Boolean).join(' · ');
     numbers.setAttribute('aria-label',numbers.title);
   }
 }
@@ -463,7 +479,7 @@ export function movieState(p,seq,frame,replay,paused) {
   const now={...p.state,...e,index:b.index,used:e?.used??0};
   if(volley && !b.landed) now.foe+=volley.dealt;
   if(b.struck) {
-    const beforeBreach=p.state.hp+p.heal-p.hurt-p.toll-p.drag;
+    const beforeBreach=p.state.hp+p.heal-p.hurt-p.toll-p.drag-p.thorns;
     now.hp=p.breach && !b.breached?Math.max(p.next.hp,beforeBreach):p.next.hp;
     now.foe=p.next.foe;
     now.faults=p.next.faults;
@@ -489,6 +505,8 @@ export function movieState(p,seq,frame,replay,paused) {
   if(b.struck && p.drag) msg+=' · Deep −'+p.drag;
   if(b.struck && p.damage) msg+=' · '+STATIONS[p.damage]+(p.next.faults.includes(p.damage)?' damaged':' repaired');
   if(b.struck && p.growth) msg+=' · Vines +'+p.growth;
+  if(b.struck && p.regrown) msg+=' · Heals '+p.regrown;
+  if(b.struck && p.thorns) msg+=' · Thorns −'+p.thorns;
   if(b.breached) msg='Breach · −'+(9*p.breaches)+' hull';
   if(b.struck && (!p.breach || b.breached) && p.next.saved && !p.state.saved) msg='Heartwood · survived on 1 hull';
   text(get('narration'),(replay?'Replay · ':'')+msg);
@@ -505,7 +523,7 @@ export function impacts(view,p,frame) {
   const at=b.breached||enemy?p.end:volley.target;
   const q=view.project(at,19);
   const foe=!b.breached && !enemy;
-  const loss=p.hurt+p.toll+p.drag;
+  const loss=p.hurt+p.toll+p.drag+p.thorns;
   const saved=p.next.saved && !p.state.saved && (b.breached || enemy && !p.breach);
   const label=saved?'1 hull':b.breached?'−'+(9*p.breaches):enemy?loss?'−'+loss:p.blast?'Guard':'Clear':volley.dealt?'−'+volley.dealt:'Miss';
   if(!host.firstChild) host.append(document.createElement('strong'));

@@ -47,7 +47,7 @@ export function frameAt(p,seq,elapsed) {
   const exchange={...p,end:offset?step(p.end,p.end.h,offset):p.end,shot:volley?.shot??{arc:{label:''}},
     order:{weapon:board?'board':volley?(volley.cmd.station==='bow'?'iron':'guns'):'brace'},dealt:volley?.dealt||0};
   const sink=volley?.sunk?ease(impact/1.32):0;
-  const founder=p.next.hp===0?ease((p.hurt+p.toll+p.drag>=p.state.hp+p.heal?strike:breach)/1.04):0;
+  const founder=p.next.hp===0?ease((p.hurt+p.toll+p.drag+p.thorns>=p.state.hp+p.heal?strike:breach)/1.04):0;
   const age=index===-1?-1:elapsed-seq.bells[index];
   const beat={t:clamp(t/4,0,1),index,age,elapsed,shot,impact,salvo,strike,breach,sink,founder,
     crossing:board?clamp(shot/CROSSING,0,1):null,

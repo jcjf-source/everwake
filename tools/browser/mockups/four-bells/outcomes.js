@@ -46,25 +46,26 @@ export function inspectOrder(p) {
   else if(p.sunk) label.push('Victory');
   else if(p.transition) label.push('Phase broken');
   else if(p.stopped) label.push('Attack stopped');
-  else if(p.interrupted) label.push('Wind-up broken');
   return label.join(' · ');
 }
 
 export function orderHint(p) {
   const last=p.events[3];
   const open=p.order.slots.includes(null);
-  if(p.interrupted) return p.windup.name+' prevented. Their ordinary attack still fires this turn.';
   if(last.bonus) {
     const source=p.events.findLast(e=>e.cmd?.bonus && !e.error);
     if(source && !p.events.slice(source.index+1).some(e=>!e.cmd || e.shot?.hits))
       return 'Unused boost. Put a weapon after '+source.cmd.name+' this turn.';
   }
+  if(p.regrown && p.shots.length) return 'It will heal '+p.regrown+' hull after the attack. Land '+p.state.rival.trait.hits+' hits in one turn to stop that.';
   if(open && last.bonus) return 'Next weapon hit +'+last.bonus+' damage. Boosted hits ignore armour.';
   if(open && last.silence) return 'Your next powder shot adds no Wake.';
   if(open && last.assist) return 'Your next paid card costs 1 less crew.';
   if(!p.order.slots.some(Boolean)) {
     if(p.state.carry) return 'Carried over · '+bankText(p.state.carry);
     if(last.faults.length) return 'Play Patch to repair your '+STATIONS[last.faults[0]].toLowerCase()+' before using it.';
+    if(p.windup && !p.windup.ready && (p.state.round>1 || p.state.sea>0))
+      return p.windup.name+' comes next turn. '+p.windup.answer+' then to stop it. You can keep one card.';
     if(!p.damage) return 'Play up to four cards. Attacks always hit. Guard protects your hull and stations.';
   }
   if(p.damage) return p.next.faults.includes(p.damage)?
