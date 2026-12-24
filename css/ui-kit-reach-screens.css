@@ -407,6 +407,9 @@
    what it is for, so neither is broken in two. */
 @media (max-width: 600px) {
   #app[data-reach] :is(.hud-status--inventory:not(:empty), .hud-status--inventory:empty ~ .hud-status--insight) { padding-left: 1.75rem; }
+}
+/* (On its side too: a second row of orders would lie over the ship.) */
+@media (max-width: 600px), (max-height: 500px) {
   #app[data-reach] #context-actions .hud-button:is(.hud-button--cast, .hud-button--plot, .hud-button--walk, .hud-button--sail, [class*="hud-button--sail-"], .hud-button--land, .hud-button--waterline, .hud-button--stop-sail,
     .hud-button--contact, .hud-button--detour, .hud-button--signal, .hud-button--intercept, .hud-button--prizes, .hud-button--kit) {
     flex-direction: column;
