@@ -95,7 +95,7 @@ async function boot() {
     camera,
     { hexToScreen, screenToHex, visibleHexes },
     { drawGrid },
-    { createZoneWorld, reachAccess, playtestKept },
+    { createZoneWorld, harbourOpen, reachAccess, playtestKept },
     { normalizeSeed, randomSeed, seedToNumber },
     { TERRAIN },
     { hexEquals, hexNeighbors, hexDistance },
@@ -131,7 +131,7 @@ async function boot() {
     saveText,
     savePanels,
     wakeText,
-    { planningCost, routeEstimate, homeEstimate, bandAt, bandIndexAt, bandIndexOf },
+    { planningCost, routeEstimate, homeEstimate, bandAt, bandIndexAt, bandIndexOf, wakeOf },
     { createWakeBar },
     battleFlow,
     battleText,
@@ -2060,7 +2060,7 @@ async function boot() {
     hud.showClock(shipStatus?.name ?? landing?.name ?? clockText.describeClock(game.expedition, game.clock.turn, region));
     // What the expedition has earned, what a find is worth while the land is this awake, and how much a fall would cost.
     hud.showInsight(shipStatus?{text:shipStatus.cargo}:landing?landing.party:game.expedition.status === 'active' && !isWaiting(game)
-      ? expeditionText.insightLine(insightNow(game), tuning.INSIGHT_RULES.boostByBand[bandIndexOf(game)] ?? 0, bandAt(game.expedition.wake).name)
+      ? expeditionText.insightLine(insightNow(game), tuning.INSIGHT_RULES.boostByBand[bandIndexOf(game)] ?? 0, bandAt(wakeOf(game)).name)
       : null);
     hud.showTurn(game.expedition.status === 'active' ? game.clock.turn : null,shipStatus?.rig ?? landing?.crew);
     // The turn in the middle of the screen whenever it moves on over the map: it counts a walk from its
@@ -2221,7 +2221,7 @@ async function boot() {
 
   /** The Wake bar (W06): the Wake with its band, and the Home estimate; a band crossed flashes it. */
   function showWakeBar() {
-    const wake = game.expedition.status === 'active' ? game.expedition.wake : 0;
+    const wake = wakeOf(game); // (the land's Wake waits at the stair while you are in the Reach)
     const away = game.ship && (game.ship.shore!=='harbour' || game.ship.battle);
     const wayOut = world.harbour ? { text: away ? 'Ship & chart' : 'Back to the pass', here: false } : wayOutNow();
     const home = wayOut ? null : homeEstimateCached();
@@ -3011,7 +3011,7 @@ async function boot() {
       return result.ok;
     },
     leave: (option) => !sceneChoose(option).refused,
-    enterHarbour: reachAccess() ? () => crossZone('enterHarbour') : null,
+    enterHarbour: harbourOpen() ? () => crossZone('enterHarbour') : null,
     refresh,
   });
   const eventDialog = document.getElementById('event-dialog');

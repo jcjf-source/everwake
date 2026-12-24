@@ -375,6 +375,8 @@ export function asidePlace(game) {
   const world = game.world;
   const here = game.player?.position;
   if (!world || !here) return null;
+  // The Reach has none of the land's safe places: a secured dock stands for them.
+  if (world.harbour && game.ship) return world.shipping?.safeDock?.(game) ?? null;
   const attuned = game.zoneProgress?.attuned ?? [];
   const keepers = keepersOf(game);
   const hexes = [here, ...DIRECTIONS.map((_, i) => hexNeighbor(here, i))];
@@ -393,26 +395,29 @@ export function asidePlace(game) {
   return null;
 }
 
+/** Away from any such place: which places to name. A captain of the Reach has docks, not camps. */
+export const awayReason = (game) => (game.world?.harbour && game.ship ? 'notDocked' : 'notHere');
+
 /**
  * May a relic be slotted or unslotted on an expedition? Only where the deck may be changed (`asidePlace`):
  * on the open road a relic could be put on for its gift and off again before its catch came due.
- * Refusals: those of `checkSlotRelic`, and `notHere`.
+ * Refusals: those of `checkSlotRelic`, and `notHere` (in the Reach, `notDocked`).
  */
 export function checkSlotRelicHere(game, index, relic, slotted) {
   const v = checkSlotRelic(game, index, relic, slotted);
   if (!v.ok && v.reason !== 'slotsFull') return v;
-  return asidePlace(game) ? v : { ok: false, reason: 'notHere' };
+  return asidePlace(game) ? v : { ok: false, reason: awayReason(game) };
 }
 
 /**
  * May the player set `card` aside (`aside: true`) or bring it back (`aside: false`)?
- * Refusals: `badAction`, `notHere`, `asideFull`, `minDeck`, `noCard`, `notAside`.
+ * Refusals: `badAction`, `notHere` (in the Reach, `notDocked`), `asideFull`, `minDeck`, `noCard`, `notAside`.
  */
 export function checkSetAside(game, card, aside) {
   if (typeof card !== 'string' || !BATTLE_CARDS[card] || isChargedCard(card) || typeof aside !== 'boolean') {
     return { ok: false, reason: 'badAction' };
   }
-  if (!asidePlace(game)) return { ok: false, reason: 'notHere' };
+  if (!asidePlace(game)) return { ok: false, reason: awayReason(game) };
   if (aside) {
     if (asideList(game).length >= ASIDE_MAX) return { ok: false, reason: 'asideFull' };
     if (deckSize(game) <= MIN_DECK) return { ok: false, reason: 'minDeck' };

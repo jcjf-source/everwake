@@ -3,7 +3,7 @@ import { FOES, maxHull } from '../systems/naval.js';
 import { callSign, engagement } from '../systems/seaReadiness.js';
 import { convoyDamage } from '../data/convoys.js';
 import { SEAS } from '../data/archipelago.js';
-import { hashInts } from '../core/rng.js';
+import { hashInts, hashString } from '../core/rng.js';
 import { seaMark } from '../world/seaLife.js';
 import { DEG } from './geometry.js';
 import { plot, start } from './battle.js';
@@ -23,6 +23,17 @@ const faults=damage=>stations.filter((id,i)=>damage[i]);
 const mask=state=>stations.map(id=>state.faults.includes(id));
 const gearIds=MOUNTS.map(p=>p.id);
 
+// Written into the fight with every order. On loading, a replay that ends
+// elsewhere has two causes: the file was changed, or the rules were. An
+// intact seal says the numbers are the ones the game wrote, so it was the
+// rules, and the fight can start over (systems/fleetSettle.js). It is no
+// lock. A forger who works it out gains only the opening they already had.
+export function sealOf(s) {
+  const b=s.battle,{type,tactics,hull,wake,damage,tender,turns,trade}=b.bells;
+  return hashString(JSON.stringify([b.kind,b.sea,b.rank,b.boss,b.seed,b.round,b.phase,b.hp,b.maxHp,
+    type,tactics??0,hull,wake,damage,tender,turns,trade,s.hull,s.wake,s.damage,s.convoy?.hp??null]));
+}
+
 // Only the opening condition, a compact sequence of decisions and the
 // current projected totals are saved. Rebuild every card, arc and effect
 // on restore. There is no client-supplied damage or victory action.
@@ -30,9 +41,11 @@ export function makeContact(s,mark,seed) {
   const {rank,boss}=engagement(s,mark);
   const {sea,kind,type}=mark;
   const rival=rivalFor(mark,rank,boss,callSign(mark),FOES[kind].hp);
-  return {kind,sea,rank,boss,seed,round:1,phase:0,hp:rival.hp,maxHp:rival.hp,
+  const battle={kind,sea,rank,boss,seed,round:1,phase:0,hp:rival.hp,maxHp:rival.hp,
     bells:{type,tactics:TACTICS,hull:s.hull,wake:s.wake,damage:s.damage.slice(),
       tender:type==='convoy'?s.convoy.hp:null,turns:[],trade:null}};
+  battle.bells.seal=sealOf({...s,battle});
+  return battle;
 }
 
 export function opening(s) {
@@ -170,6 +183,7 @@ export function sailBells(s,{id,detail}) {
   const b=s.battle,log=b.bells;
   if(id==='bells.trade') {
     log.trade=detail.card;
+    log.seal=sealOf(s);
     s.note='Card traded. Another trade opens next turn.';
     return {};
   }
@@ -191,7 +205,7 @@ export function sailBells(s,{id,detail}) {
   s.damage=mask(next);
   if(next.tender) s.convoy.hp=next.tender.hp;
   s.note='Dealt '+pass.dealt+' · Took '+pass.taken+' · '+next.wake+' Wake.';
-  if(next.outcome!=='lost') return {};
+  if(next.outcome!=='lost') {log.seal=sealOf(s);return {};}
   s.bells.bonus=null;
   return {outcome:'sunk',hits:{fire:pass.hurt,crest:0,special:9*pass.breaches,
     drag:pass.drag,flood:0,chain:0,toll:pass.toll},hull:pass.state.hp+pass.heal};

@@ -2,4 +2,4 @@
 import { registerReach } from '../src/world/zones.js';
 import * as coast from '../src/world/reach.js';
 
-registerReach(coast);
+registerReach(coast, null, null, null, null, true);

@@ -2,7 +2,7 @@
 import { FIRST_LAND, DROWNED_REACH } from '../data/zones.js';
 import { STAIR_LANDINGS } from '../data/events/pass.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
-import { createZoneWorld, reachAccess } from '../world/zones.js';
+import { createZoneWorld, harbourOpen, reachAccess } from '../world/zones.js';
 import { fail, isPlain } from './saveValues.js';
 import { createZoneState, restoreZone, serializeZone } from './zoneState.js';
 import { isPassOpen } from './relics.js';
@@ -18,11 +18,13 @@ const landEffects = ['hound', 'wakestorm', 'heart', 'songs', 'wonder'];
 const atPass = (state, position) => isPassOpen(state) && hexDistance(position, state.world.pass.at) <= 1;
 
 export function checkHarbour(game) {
-  if (!reachAccess() || game.world.zoneId !== FIRST_LAND.id || game.interior || game.expedition?.status !== 'active' || game.expedition.waiting ||
+  if (!harbourOpen() || game.world.zoneId !== FIRST_LAND.id || game.interior || game.expedition?.status !== 'active' || game.expedition.waiting ||
       sceneEvent(game)?.id !== 'stairDescent' || game.scene.landing !== STAIR_LANDINGS.length - 1 ||
       !atPass(game, game.player.position) || !game.scene.at || !hexEquals(game.scene.at, game.world.pass.at)) {
     return { ok: false, reason: 'noOption' };
   }
+  // A voyage this build can't read is replaced by going down again, so it must have been copied out first (saveSlot.js).
+  if (game.keptZone && !game.keptZone.copied) return { ok: false, reason: 'zoneUnavailable', error: 'your earlier voyage could not be put aside' };
   return { ok: true };
 }
 
@@ -41,12 +43,34 @@ export function harbourProblem(data) {
   return null;
 }
 
+/**
+ * A save whose captain is in the Reach, as if they had climbed the stair: back at the pass in the first land, with
+ * whatever was waiting there. For a build that can't read the Reach. Throws if the first land isn't there to go to.
+ */
+export function surfaceSave(data) {
+  const { paused, ...land } = data.zones[FIRST_LAND.id];
+  if (!isPlain(paused) || Object.keys(paused).some(k => !landEffects.includes(k))) throw new Error('invalid paused expedition effects');
+  const expedition = { ...data.expedition };
+  for (const key of landEffects) delete expedition[key];
+  return {
+    ...data, activeZone: FIRST_LAND.id, zones: { ...data.zones, [FIRST_LAND.id]: land },
+    expedition: Object.assign(expedition, paused), battle: null, scene: null, interior: null,
+  };
+}
+
+/** The Reach's half of a save with its fight ashore called off: the sentries hold the site and the crew is on the beach. */
+export function leaveFight(zone, note) {
+  return { ...zone, ship: { ...zone.ship, raid: null, note }, enemies: { ...zone.enemies, transient: [] } };
+}
+
 // A checked snapshot contains only primitives. A verified autosave can
 // reuse it if the bytes still match. Imports always validate both maps.
 const checked = new WeakSet();
 
 export function restoreInactive(data, seed, id, progress, { cached, ...opts } = {}) {
-  const json = JSON.stringify(data);
+  // The first land was played on in a build without the Reach, and the fight ashore went with it (surfaceSave).
+  if (id === DROWNED_REACH.id && data.ship?.raid) data = leaveFight(data, 'The crew fell back to the beach while you were away.');
+  let json = JSON.stringify(data);
   if (checked.has(cached) && cached.id === id && cached.seed === seed && cached.json === json) {
     return { ok: true, inactive: cached };
   }
@@ -54,6 +78,7 @@ export function restoreInactive(data, seed, id, progress, { cached, ...opts } = 
   if (!restored.ok) return restored;
   const { state } = restored;
   const { paused, position } = data;
+  if (restored.settled) json = JSON.stringify({ ...data, ship: state.ship });
   if (id === FIRST_LAND.id) {
     if (!atPass(state, position)) return fail('the return stair is not open at this position');
     if (!isPlain(paused) || Object.keys(paused).some(k => !landEffects.includes(k))) return fail('invalid paused expedition effects');
@@ -64,7 +89,7 @@ export function restoreInactive(data, seed, id, progress, { cached, ...opts } = 
   if (song) return fail(song);
   const inactive = Object.freeze({ id, seed, json, knownCount: state.memory.knownCount });
   checked.add(inactive);
-  return { ok: true, inactive };
+  return { ok: true, inactive, ...(restored.settled ? { settled: restored.settled } : {}) };
 }
 
 /** Prepare and check both sides before changing any part of the live game. */
@@ -97,6 +122,7 @@ export function crossStair(game) {
   }
 
   delete game.ship;
+  delete game.keptZone;
   Object.assign(game, state, { inactiveZone: saved.inactive, scene: null });
   game.player.position = { q: position.q, r: position.r };
   for (const key of landEffects) delete expedition[key];
