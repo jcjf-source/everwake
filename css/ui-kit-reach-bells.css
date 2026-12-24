@@ -224,7 +224,7 @@ nav button:disabled { opacity: 0.5; }
 #crew b { color: var(--reach-beacon-300); }
 /* Hands on deck: a lit stone each, drowned once an order has taken them. (Their letters mean something only to the study.) */
 #sailors b, #sailors b.busy { background: url("../assets/ui/reach/pip-beacon.webp") center / contain no-repeat; box-shadow: none; }
-#sailors b.busy { background-image: url("../assets/ui/reach/pip-drowned.webp"); color: #c9d3d2; }
+#sailors b.busy { background-image: url("../assets/ui/reach/pip-drowned.webp"); color: #c9d3d2; opacity: 0.6; }
 .card-orders #sailors b { color: transparent; }
 #stations > span { background: rgba(8, 14, 17, 0.62); border-color: #40595d; border-radius: 2px; color: var(--reach-tide-100); box-shadow: var(--kr-sunk); }
 #stations > span.broken { background: #4a1f14; border-color: #d0683f; color: #ffc3a4; }
