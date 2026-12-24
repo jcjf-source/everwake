@@ -28,8 +28,9 @@ const gearIds=MOUNTS.map(p=>p.id);
 // on restore. There is no client-supplied damage or victory action.
 export function makeContact(s,mark,seed) {
   const {rank,boss,ease}=engagement(s,mark);
+  mark={...mark,ease};
   const {sea,kind,type}=mark;
-  const rival=rivalFor({...mark,ease},rank,boss,callSign(mark),FOES[kind].hp);
+  const rival=rivalFor(mark,rank,boss,callSign(mark),FOES[kind].hp);
   return {kind,sea,rank,boss,seed,round:1,phase:0,hp:rival.hp,maxHp:rival.hp,
     bells:{type,tactics:TACTICS,hull:s.hull,wake:s.wake,damage:s.damage.slice(),
       tender:type==='convoy'?s.convoy.hp:null,turns:[],trade:null}};
