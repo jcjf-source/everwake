@@ -128,7 +128,7 @@ export function tuningPanel(ship,draft) {
     <div class="tune-mast">${portrait(hull.id)}<div><small>${hull.name} · Hull cards</small>
     <h3>${ready?'Tune one card':'Open your first dock'}</h3></div></div>
     <p>${role?role.name+' replaces the untuned card. Undo tuning to return to the original pair and release the posted sailor.':ready?'Keep both cards. Save your deck to improve one. Swap for free at any secure dock.':
-      'Secure an anchorage on any island to tune a card on each hull for free.'}</p>
+      'Win a dock on any island to tune a card on each hull for free.'}</p>
     <div class="tune-options">${options}</div>
     <p>${lead} Your six order slots stay free for other cards.</p>
     <button id="backToShip">‹ Ship &amp; gear</button>
