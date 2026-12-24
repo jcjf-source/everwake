@@ -4,11 +4,12 @@
  * buttons and the buildings' own pages. Every order is still run by
  * ui/fleet.js, and without 3D its ordinary tabs are used. */
 import { makeIsle, prefetchIsle } from '../render/isle/controller.js';
-import { celebration, isleVisit } from '../render/isle/visit.js';
+import { celebration, isleVisit, wornGear } from '../render/isle/visit.js';
 import { wandererColours } from '../render/wandererLook.js';
 import { isleSound } from './isleAudio.js';
 import { harbourPlan } from '../systems/harbour.js';
 import { works } from '../data/harbourLevels.js';
+import { itemDef } from '../data/items.js';
 import { deckButton } from './crewOrders.js';
 import { buildingPanel, harbourKnown, harbourPurse } from './harbour.js';
 import { homeTab } from './fleetTabs.js';
@@ -74,14 +75,8 @@ export function homeLine(s) {
 }
 
 /** The wanderer by the fire, in their own colours and with what they carry. */
-function dressed({look,worn}) {
-  const {cloak,lantern}=wandererColours(look),gear=new Set();
-  if(worn?.weapon) gear.add(/staff|rod|spear|hook|javelin|maul/i.test(worn.weapon)?'staff':'blade');
-  if(worn?.armor) gear.add('armor');
-  if(worn?.offhand) gear.add(/buckler|shield/i.test(worn.offhand)?'shield':'case');
-  if(worn?.charm) gear.add('charm');
-  return {cloak,lantern,gear};
-}
+const dressed=({look,worn})=>({...wornGear(Object.entries(worn ?? {}).filter(([,id])=>id).map(([slot,id])=>({slot,def:itemDef(id)}))),
+  cloak:wandererColours(look).cloak,lantern:wandererColours(look).lantern});
 
 let lastTrip;
 /** The picture itself. `go(page)` opens a page for a tap on the island,
