@@ -35,15 +35,15 @@ export function bundledHtml(html, { css, js }) {
 
 /**
  * What the public game never holds, by its path from the repository's root: the private world and its tools, and Lantern
- * Isle in 3D with its page, styles and art. The public build stops if one of its scripts or stylesheets has any.
+ * Isle in 3D with its page, sounds, styles and art (any script of ours named `isle…`). The public build stops if one of its scripts or stylesheets has any.
  */
-const PRIVATE = /^(?:tools\/|src\/world\/(?:campaign|reach)\.js|src\/systems\/playtestSlot\.js|src\/render\/isle\/|src\/ui\/isleHome\.js|css\/(?:isle|reach)\.css|assets\/harbour(?:\/|$))/;
+const PRIVATE = /^(?:tools\/|src\/world\/(?:campaign|reach)\.js|src\/systems\/playtestSlot\.js|src\/\w+\/isle(?:\/|[A-Z])|css\/(?:isle|reach)\.css|assets\/harbour(?:\/|$))/;
 
 /** Those of `paths` (from the root, with `/`, any `?options` after them) that must stay out of the public game. */
 export const privateAmong = (paths) => paths.filter((path) => PRIVATE.test(path));
 
 /** Names of Lantern Isle's own code, styles and art. No module, stylesheet or page of the public game writes one. */
-const ISLE_WORDS = /\b(?:makeIsle|prefetchIsle|isleHome|isleVisit)\b|\bisle-(?:view|model|horizon|place|line|book|tip|reset|page)\b|\bassets\/harbour\b/g;
+const ISLE_WORDS = /\b(?:makeIsle|prefetchIsle|isle(?:Home|Visit|Audio|Mix|Loop))\b|\bdata-isle\b|(?:\.|class=")isle-[a-z]+|\bassets\/harbour\b/g;
 
 /** What of Lantern Isle in 3D is written in `text`, a script, stylesheet or page of the public game: nothing, or the build stops. */
 export const isleIn = (text) => [...new Set(text.match(ISLE_WORDS) ?? [])];
