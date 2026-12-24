@@ -55,7 +55,7 @@ function openOrders(t,options,s) {
   const made=[];
   const node=()=>{
     const at={},on={};
-    const el={open:false,isConnected:true,append(){},focus(){},remove(){el.isConnected=false;},showModal(){el.open=true;},
+    const el={open:false,isConnected:true,append(){},focus(){},querySelector:()=>null,remove(){el.isConnected=false;},showModal(){el.open=true;},
       close(){el.open=false;},addEventListener:(k,f)=>{on[k]=f;},hasAttribute:k=>k in at,setAttribute:(k,v)=>{at[k]=v;},
       getAttribute:k=>at[k],removeAttribute:k=>{delete at[k];}};
     made.push(el);
