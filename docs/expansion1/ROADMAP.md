@@ -101,7 +101,8 @@ The next three came on 24 December 2026.
 - [x] Write the rules for restoring Lantern Isle and show the work on the island (2026-12-24). Five places have two steps each and the great lamp comes last: 2,930 silver, 250 pearls and 12 drills in all. Each step has a use on the next voyage, and roofs, windows and the lamp's beam change with it. Covered by unit tests and `npm run check:isle`.
 - [x] Put the restoration on a [**Harbour** page](PLAYTEST.md#restoring-lantern-isle) at the dock, with its services at sea, on beaches and under **Crew** (2026-12-24). `npm run check:harbour` plays it on three phone shapes.
 - [x] Sort the ship's pages into [five tabs](PLAYTEST.md#finding-your-way-round-the-ship), with one list of leads in place of seven and one line on what to buy (2026-12-24).
-- [ ] **Next task:** make Lantern Isle a place like the [Cairn](../TECHNICAL.md#the-cairn-2026-12-16), in 3D, turned and tapped, with its buildings as the way in to their services. Choose from the three layouts in the [harbour studies](../../tools/harbour/README.md): Lantern Steps, Chainbridge and The Last Keel. Show the same repairs as the map.
+- [x] Make Lantern Isle a [place like the Cairn](PLAYTEST.md#lantern-isle-in-3d), in 3D, turned and tapped, with its buildings as the way in to their services (2026-12-24). It follows Lantern Steps, one of three [harbour studies](../../tools/harbour/README.md). `npm run check:isle-home` plays it on four screen shapes.
+- [ ] Try it on a physical phone: frame times, warmth, and whether its quiet sound can be heard.
 - [x] Give the ruined lighthouse a restoration path and a navigation benefit (2026-12-24). Its lens charts each sea's signals, its beam lights the fortresses and the great lamp widens every beacon's shelter from 7 to 10 miles.
 - [ ] Keep the outlying islands uninhabited apart from stranded wanderers or crews as the harbour grows.
 

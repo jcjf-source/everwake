@@ -1620,6 +1620,18 @@ Step 3's screen. Nothing here changes a rule or a save (format 39, battle saves 
 - The opening painting and the fallback use `sanctuaryScene.js`. The model layout in `css/cairn.css` requires `data-cairn` on the sanctuary dialog. A missing asset, unsupported context or lost context leaves the same station controls in the painted layout. Use `?view=flat` or `?view=tilt` to try it. The existing bronze primary buttons come from `css/hud-craft.css`.
 - `node --test tests/cairn.test.js tests/ambience.test.js` checks the model, weather and sound. `node tools/browser/check-cairn.mjs` exercises the live canvas, sky downloads, parallax, simulated WebGL loss and restoration, building, mobile layouts and suspension. Pass a directory for screenshots. The full `npm run check:browser` includes a return, all three projects and opening the finished yard by tapping its mesh.
 
+### Lantern Isle in 3D (2026-12-24)
+
+- At Lantern Isle's dock the ship's dialog draws the island in place of its sea picture and groups its pages by place. `HOME` in `src/ui/fleetTabs.js` says which page stands where: a page left out of it can't be reached at home, and `tests/isleHome.test.js` fails. `src/ui/isleHome.js` keeps the picture, the seven buttons and the buildings' own pages (`isle-<building>`). `src/ui/fleet.js` still draws every other page and runs every order. Nothing new is saved and no rule knows of it.
+- The dialog is made anew at each opening, so `makeIsle` (`src/render/isle/controller.js`) is too, with a canvas it ends on `dispose`. The model is fetched once for the page. `ready` and `lost` can come at any time, so `isleHome` redraws the page after them, never within them.
+- Pages with a picture of their own (Hulls, the lookout, a sea's signals) put the island away with `show(false)`. While it shows, `voyageView.rest(true)` stops the picture beneath.
+- `visit.js` turns the save into what to draw: the state of each building, the lamp, the hull at the pier, the wanderer's look, where the camera stands. `celebration(before, after)` finds a repair to show. It never celebrates the first look at a save.
+- `plan.js` holds the places and their views, `stage.js` draws, `ships.js` builds the seven ships from the shipyard's own parts. The model comes from the study: `node tools/harbour/build.mjs --game` writes `assets/harbour/isle.glb.gz` (see [its README](../tools/harbour/README.md)). Mesh names are the contract: `ruin:`, `mended:` and `whole:` before a building's id, `lamp:beacon` over the whole lighthouse, `boat`, `hearth`, `wanderer`.
+- `src/ui/isleAudio.js` and `src/audio/isleBed.js` give it a bed through `ambience.place()`, which holds back the sea's.
+- Without WebGL, with `?view=flat`, after a failed download or a lost context, the dock has its ordinary tabs and the Harbour page. An `isle-*` page then opens as `harbour`.
+- The public build has none of it: `tools/site-parts.mjs` leaves out `assets/harbour`, and `tests/reachAccess.test.js` guards the modules.
+- `npm run check:isle-home` opens every place by button and by tapping the island, mends the shipyard, loses the picture and goes on, at four sizes (`VIEWPORT=390x844` for one). `tools/browser/isle.html?state=half&look=forge&hull=3` shows the island alone.
+
 ## Standing decisions
 Settled during the gameplay tasks (G01–G15) and still in force. Code comments cite them by number ("standing decision 11"); the numbers are kept from the original list, so gaps are decisions that no longer apply.
 

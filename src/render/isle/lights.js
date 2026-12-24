@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { makeFire } from '../cairn/fire.js';
-import { sites, hearth, jetty, banner, lanterns as racks, lensHeight, offset } from './plan.js';
+import { sites, hearth, jetty, banner, lamps, lanterns as racks, lensHeight, offset } from './plan.js';
 
 const { sin, cos } = Math;
 const vec = (p) => new THREE.Vector3(...p);
@@ -8,11 +8,11 @@ const at = (id, ...p) => offset(sites[id], ...p);
 
 /** Every flame and lamp: where it is, how it lights the stone (`warm`, the Cairn shader's eight lights) and the haze
  * round it (`size` in metres, `glow` its strength, `hue`). `of` is the building it belongs to: it burns once that is
- * whole, and at `mended` strength when it is only mended. No `of`: always. */
+ * whole. Only mended, its one lantern does, at `mended` strength, where `lamps` hangs it. No `of`: always. */
 const FLAMES = [
   { at: offset(hearth, 0, .638, 0), warm: 1.224, size: 3.09, glow: .446, live: true },
   { of: 'forge', at: at('forge', .423, 1.012, .69), warm: 1.18, mended: .2, size: 1.95, glow: .57, live: true },
-  { of: 'beacon', at: at('beacon', -.4, 1, 1.368), warm: .54, mended: .3, size: 0, glow: 0 },
+  { of: 'beacon', at: at('beacon', -.4, 1, 1.368), warm: .54, mended: .3, size: 1.3, glow: .3 },
   { of: 'refuge', at: at('refuge', -.776, .887, 1.182), warm: .61, mended: .28, size: 1.77, glow: .422 },
   { of: 'refuge', at: at('refuge', .821, .847, 1.211), warm: .76, mended: 0, size: 1.77, glow: .447 },
   { of: 'chart', at: at('chart', -.486, .932, 1.29), warm: .73, mended: .24, size: 1.33, glow: .471 },
@@ -83,19 +83,25 @@ function makeBeam(time) {
     vertexShader: `
       uniform float power;
       varying vec2 tex;
+      varying float near;
       void main(){
         vec3 p=vec3((uv.x-.5)*(.52+uv.y*3.34)*(1.+.75*power),0.,uv.y*(15.1+5.*power));
         tex=uv;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        vec4 view=modelViewMatrix*vec4(p,1.);
+        near=-view.z;
+        gl_Position=projectionMatrix*view;
       }`,
     fragmentShader: `
       varying vec2 tex;
+      varying float near;
       uniform float time, power;
       void main(){
         float r=abs(tex.x-.5)*2.;
         float soft=pow(max(0.,1.-r*r),1.62);
         float dust=.90+.054*sin(tex.y*63.-time*2.)+.061*sin(tex.y*117.4-time*1.47);
         float f=soft*pow(1.-tex.y,1.4-.35*power)*smoothstep(.0,.054,tex.y)*dust;
+        // Passing over a close view it must not wash out the picture.
+        f*=smoothstep(3.,12.,near);
         gl_FragColor=vec4(mix(vec3(1.,.71,.34),vec3(1.,.8,.49),power),(.335+.2*power)*f);
       }`,
   });
@@ -154,19 +160,16 @@ function makeColours(time) {
 
 /** Everything on the island that burns, glows, smokes or flies. `u` are the Cairn shader's shared uniforms. */
 export function makeLights(u) {
-  const group = new THREE.Group(), map = feather();
-  const sprite = (color, add = true) => {
+  // (`specks`, the sparks of the hearth and the smoke, are too small for the water to show.)
+  const group = new THREE.Group(), specks = new THREE.Group(), map = feather();
+  const sprite = (color, add = true, home = group) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, color, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
     s.renderOrder = 5;
-    group.add(s);
+    home.add(s);
     return s;
   };
-  const flames = FLAMES.map((flame, i) => {
-    u.beacons.value[i].fromArray(flame.at);
-    if (!flame.size) return { ...flame, haze: null };
-    const haze = sprite(0xff8a2d);
-    haze.position.fromArray(flame.at);
-    return { ...flame, haze };
+  const flames = FLAMES.map((flame) => {
+    return { ...flame, first: flame.mended ? at(flame.of, ...lamps[flame.of]) : null, haze: flame.size ? sprite(0xff8a2d) : null };
   });
   const spill = sprite(0xff7a2a), core = sprite(0xffae22), mast = sprite(0xff8a2d);
   spill.position.copy(lens);
@@ -184,10 +187,10 @@ export function makeLights(u) {
   const coals = vec(offset(hearth, 0, .195, 0));
   bowl(coals, .803);
   const stove = bowl(vec(at('forge', .405, .858, .233)), .37);
-  group.add(beam.group, second.group, colours, sparks.mesh);
-  const motes = Array.from({ length: 38 }, (_, i) => sprite(i % 3 ? 0xffae41 : 0xffda71));
+  group.add(beam.group, second.group, colours, sparks.mesh, specks);
+  const motes = Array.from({ length: 38 }, (_, i) => sprite(i % 3 ? 0xffae41 : 0xffda71, true, specks));
   const stacks = [vec(at('forge', .513, 2.965, -.316)), vec(at('refuge', .873, 2.49, -.397))];
-  const smoke = Array.from({ length: 22 }, () => sprite(0x8e8582, false));
+  const smoke = Array.from({ length: 22 }, () => sprite(0x8e8582, false, specks));
   // The keepers' lanterns up the great stair. Dark, their glass catches the beam as it goes by.
   const glints = racks.map((p) => {
     const s = sprite(0xf5dfb4);
@@ -203,8 +206,17 @@ export function makeLights(u) {
   const waking = (id) => fresh?.gain.kind === 'level' && fresh.gain.station === id ? Math.max(0, fresh.t * 1.6 - .6) : 1;
 
   return {
-    group,
-    show(visit) { ({ levels, lamp, lanterns } = visit); },
+    group, specks,
+    /** Sparks are counted in the canvas's own pixels, `n` of them to a CSS pixel. */
+    grain(n) { sparks.uniforms.grain.value = 1.35 * n; },
+    show(visit) {
+      ({ levels, lamp, lanterns } = visit);
+      flames.forEach((f, i) => {
+        const p = levels[f.of] === 1 && f.first || f.at;
+        u.beacons.value[i].fromArray(p);
+        f.haze?.position.fromArray(p);
+      });
+    },
     follow(next) { ship = next; },
     rise(gain, t) {
       fresh = gain && { gain, t };
@@ -229,7 +241,7 @@ export function makeLights(u) {
         f.haze.scale.setScalar(f.size * (on < 1 ? .5 + .5 * on : 1));
         f.haze.material.opacity = f.glow * Math.sqrt(on) * flicker;
       });
-      stove.visible = levels.forge === 2;
+      stove.visible = levels.forge === 2 && waking('forge') > 0;
       const burning = levels.beacon === 2, wake = waking('beacon');
       const power = lamp ? fresh?.gain.kind === 'lamp' ? fresh.t : 1 : 0;
       beam.group.visible = core.visible = spill.visible = burning;

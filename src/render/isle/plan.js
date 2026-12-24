@@ -14,7 +14,8 @@ export const buildings=['refuge','forge','beacon','chart','yard'];
 /** Level 0, 1 and 2 of a building, as the save counts them. */
 export const states=['ruin','mended','whole'];
 
-/** `look` is what the camera centres on, from the foot of the place. `span`
+/** `look` is what the camera centres on, from the foot of the place (the yard
+ * from its far side, clear of the sails of the ship at the pier). `span`
  * is the width in metres to show and `tall` the least height. `view` is the
  * camera's yaw and tilt. */
 const place=(at,yaw,s,look,span,view,tall=4.94)=>({at,yaw,s,look,span,view,tall});
@@ -23,7 +24,7 @@ export const sites={
   chart:place([-4.03,1.63,-1.76],.42,.98,[0,1.34,0],6.85,[.442,.391]),
   forge:place([4.25,1.62,-1.75],-.5,.98,[0,1.23,.18],6.95,[-.478,.322]),
   refuge:place([-4.48,.78,1.53],.44,.95,[.12,1,.38],6.65,[.462,.322]),
-  yard:place([4.55,.78,1.84],-.48,1.02,[.42,1.1,.25],7.1,[-.458,.322]),
+  yard:place([4.55,.78,1.84],-.48,1.02,[.3,1.2,.1],6.9,[.16,.36]),
   boat:place([1.35,.015,5.84],.16,1.5,[0,1,0],6.86,[0,.277]),
   fire:place([-.42,.78,1.25],0,1,[0,.68,0],4.69,[-.076,.484],3.031),
 };
@@ -44,6 +45,10 @@ export const jetty=[-2.14,.77,4.78];
 /** The middle of each keepers' lantern, up the two sides of the great stair. */
 export const lanterns=[[7,1.67],[4,2.12],[1,2.56]].flatMap(([step,y])=>
   [-.86,1.16].map(x=>[x,y,-1.64+.226*(step+.5)]));
+/** The one lantern a mended building burns, from its foot: a light for
+ * whoever works there next. Everything else in it is dark. */
+export const lamps={refuge:[-.333,1.003,1.172],forge:[-.62,1.3,.12],beacon:[-.48,.943,1.265],
+  chart:[-.48,.943,1.256],yard:[1.365,1.952,-.37]};
 /** The middle of the lighthouse's lens above its foot, before scale. */
 export const lensHeight=4.03;
 
