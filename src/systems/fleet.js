@@ -445,6 +445,9 @@ function finishSite(game,t) {
   }
 }
 
+/** Silver a sentry pays when the deck wants no more cards (systems/sites.js). Nothing for a last guard. */
+export const sentryPay=s=>s.raid.endsWith('.3')?0:5+regionOf(s.shore)*2;
+
 export function settleShore(game,outcome) {
   const s=game.ship;
   const t=game.world.chart.sites[s.shore].find(t=>t.id===s.raid);
