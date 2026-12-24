@@ -95,7 +95,11 @@ test('a passing hail preserves a live course and only spends the extra hand afte
   assert.equal(route.signal.id,boat.id);
   assert.deepEqual(route.path[route.signal.miles-1],route.signal.at);
   assert.equal(hexDistance(boat.at,route.signal.at),2);
+  // On the first voyage the plain Sail stops there, so the row has no order of its own for it. After that it does.
+  assert.ok(!actions(g,route,false).some(a=>a.id==='sail-hail'));
+  g.ship.kills=1;
   assert.ok(actions(g,route,false).some(a=>a.id==='sail-hail'));
+  g.ship.kills=0;
   assert.equal(plan(g,boat.at).signal,null);
   assert.deepEqual(plan(g,to,[g.ship.at,...route.path]).signal.at,route.signal.at);
   answer(g,boat,'watch',false);
