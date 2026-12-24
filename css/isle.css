@@ -168,6 +168,7 @@ nav:not(:has(.isle-place:nth-child(5))) .isle-place > span { margin: 0; }
   #voyage.fleet .fleet-menu > nav .isle-place { min-height: 50px; }
   .isle-ring { width: 42px; height: 42px; }
   #voyage.fleet[data-isle-page] .fleet-pages { padding-block: 8px; }
+  #voyage[data-isle-page] .page-tabs { margin-bottom: 6px; }
   #voyage[data-isle-page] .yard-pick p { min-height: 0; margin: 4px 0 0; }
   #voyage[data-isle-page] .yard-pick .yard-list button { padding-block: 5px 2px; }
 }
