@@ -1,12 +1,23 @@
 import { aboard, pick, BELLS } from './cards.js';
 import { suggest } from './battle.js';
+import { MARKS, remaining } from './tactics.js';
 
-// Show a short guard → boost → attack sequence using the actual draw.
-// A custom deck can skip a step. Leave the player alone on any warning.
+// How long the coach stays: the first sea fight, until its lessons are over.
+const LESSONS=3;
+// How to break a wind-up, in the words of the card to play for it.
+const STOPS={
+  bow:'Hit it with a bow card',pair:'Land two hits',triple:'Land three hits',early:'Hit it with one of your first two cards',
+  quickBow:'Hit it with a bow card first',walls:'Play two guard cards',hard:'Hit it for 20 or more',
+  boosted:'Boost a hit',volley:'Boost two hits',
+};
+const STATION_CARD={guns:'gun',bow:'bow'};
+
+// Show a short guard → boost → attack sequence using the actual draw, and
+// name what is new on the table: a wind-up to break, a mark to use. A custom
+// deck can skip a step. Leave the player alone on any warning.
 function cardLesson(p) {
   const queued=p.order.slots.filter(Boolean);
   if(p.reason || p.breach || p.next.outcome || !queued.length && p.focus) return null;
-  if(p.dealt) return p.taken || p.events.at(-1).bonus?null:{line:'Tap a queued card to undo it. Resolve turn plays your cards in order.'};
   const cards=p.state.deck.hand.map(pick).concat(['left','right','iron'].map(aboard));
   const pool=cards.filter(c=>!queued.some(q=>q.card?q.card===c.card:q.ship===c.ship));
   function best(filter,score) {
@@ -17,15 +28,44 @@ function cardLesson(p) {
       if(!plan || plan.trial.reason || plan.trial.breach) continue;
       const event=plan.trial.events[plan.index];
       const n=score(event,plan.trial);
-      if(n>value) {value=n;winner={item,event};}
+      if(n>value) {value=n;winner={item,event,trial:plan.trial};}
     }
     return winner;
   }
-  if(!queued.length) {
-    const block=best(c=>c.guard || c.shield,(e,t)=>t.guard>=t.blast && !t.calls.includes('mist')?10-e.cmd.cost:0);
-    if(block) return {...block.item,line:'They attack for '+p.blast+'. Tap '+block.event.cmd.name+' to block it.'};
+  const wind=p.windup;
+  // The card that breaks the wind-up, or the first of the two or three it asks for.
+  const stop=()=>{
+    if(!wind || p.interrupted || p.transition || !STOPS[wind.counter]) return null;
+    const left=remaining(wind,p);
+    const card=best(()=>true,(e,t)=>t.next.outcome==='lost'?0:t.interrupted?100+e.dealt-e.cmd.cost:left!=null?(left-remaining(wind,t))*10-e.cmd.cost:0);
+    // Two hits are only worth asking for if this hand can land them.
+    if(!card || !card.trial.interrupted && !reaches(p,card.item)) return null;
+    return {...card.item,line:wind.name+' lands '+(wind.ready?'this':'next')+' turn. '+STOPS[wind.counter]+' now to stop it.'};
+  };
+  if(wind?.ready) {
+    const now=stop();
+    if(now) return now;
   }
-  if(p.taken) return null;
+  const round=p.state.round;
+  // A second guard card where one can't stop it all, once the first turn has shown how.
+  const guards=queued.filter(q=>p.kit[q.id].guard || p.kit[q.id].shield).length;
+  if(!p.dealt && p.blast && (!queued.length || round>1 && p.taken && guards===queued.length && guards<2)) {
+    const full=best(c=>c.guard || c.shield,(e,t)=>t.guard>=t.blast && !t.calls.includes('mist')?10-e.cmd.cost:0);
+    const block=full ?? (round>1?best(c=>c.guard || c.shield,(e,t)=>p.taken-t.taken>2?p.taken-t.taken:0):null);
+    if(block) return {...block.item,line:'They attack for '+p.blast+'. Tap '+block.event.cmd.name+' to block '+
+      (block.trial.taken?block.trial.guard+' of it.':'it.')};
+  }
+  if(p.taken && round===1) return null;
+  if(!wind?.ready) {
+    const soon=stop();
+    if(soon) return soon;
+  }
+  if(p.dealt) return p.events.at(-1).bonus?null:{line:'Tap a queued card to undo it. Resolve turn plays your cards in order.'};
+  const mark=MARKS[p.state.mark];
+  if(mark) {
+    const follow=best(c=>c.power && c.station===mark.station,e=>e.follow?e.dealt:0);
+    if(follow) return {...follow.item,line:mark.name+': your next '+STATION_CARD[mark.station]+' card hits for '+mark.bonus+' more. Tap '+follow.event.cmd.name+'.'};
+  }
   if(!p.events.at(-1).bonus && queued.length<3) {
     // A tap can wrap to an earlier bell. Only teach a boost if the
     // next tap can fire after it with the remaining crew and stations.
@@ -45,12 +85,27 @@ function cardLesson(p) {
   return null;
 }
 
+/** Can the rest of this hand finish what `item` starts against the wind-up? */
+function reaches(p,item) {
+  let at=suggest(p,item)?.trial;
+  for(let i=0;at && !at.reason && !at.interrupted && i<3;i++) {
+    const used=at.order.slots.filter(Boolean),left=remaining(at.windup,at);
+    const more=at.state.deck.hand.map(pick).concat(['left','right','iron'].map(aboard))
+      .filter(c=>!used.some(q=>q.card?q.card===c.card:q.ship===c.ship))
+      .map(c=>suggest(at,c)?.trial).filter(t=>t && !t.reason && !t.breach);
+    at=more.find(t=>t.interrupted) ?? more.find(t=>remaining(t.windup,t)<left);
+  }
+  return !!at && !at.reason && at.interrupted;
+}
+
 // Use the very same slot choice, crew and damage forecast a tap will use.
 // Never queue an order, assume a particular draw or hide a warning.
 export function firstPass(s,p) {
-  if(s.quarry!=='gulls' || s.season || s.bells.clears.some(Boolean) || p.state.round!==1 ||
+  if(s.season || s.bells.clears.some(Boolean) || p.state.round>LESSONS ||
     p.order.keep || p.state.deck.traded) return null;
   if(p.state.cardOrders) return cardLesson(p);
+  // The older aimed fights were only ever taught at Gull Rock.
+  if(s.quarry!=='gulls' || p.state.round!==1) return null;
   if(p.reason || p.breach || p.taken || p.next.outcome) return null;
   const cards=p.order.slots.filter(Boolean);
   if(!cards.length && !p.focus && p.danger) {

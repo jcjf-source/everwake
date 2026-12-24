@@ -46,5 +46,9 @@ export const ARCHIPELAGO = [
 export const REGIONS = outlying.map((rows,i) => i
   ? rows.map(r=>r[0]) : ['gulls','pines','tide','moss','steps','bell','crown']);
 export const regionOf = id => Math.max(0,REGIONS.findIndex(row=>row.includes(id)));
+/** Docks to secure in each sea before its fortress will answer. Every text that counts them reads it here. */
+const ASKED = REGIONS.map(()=>4);
+export const docksNeeded = sea => ASKED[sea];
+export const inWords = n => ['no','one','two','three','four','five','six'][n] ?? String(n);
 export const flagship = id => REGIONS[regionOf(id)].at(-1) === id;
 export const portName = id => ARCHIPELAGO.find(p=>p.id===id)?.name;

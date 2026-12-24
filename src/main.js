@@ -318,9 +318,10 @@ async function boot() {
   let qualityStorage = null;
   try { qualityStorage = gameStorage(); } catch { qualityStorage = null; }
   // What this player has been shown already (ui/firstTime.js): hints once, scenes folded once met.
-  // `?teach=1` starts as a newcomer (the browser checks), whatever this browser has seen.
+  // `?teach=1` starts as a newcomer (the browser checks), whatever this browser has seen. A playtest teaches like the
+  // game does, from its own storage.
   const { createSeen } = await import('./ui/firstTime.js');
-  const seen = createSeen(params.get('teach') === '1' ? null : qualityStorage, { all: !!preview || params.get('all') === '1' });
+  const seen = createSeen(params.get('teach') === '1' ? null : qualityStorage, { all: !!reachAccess()?.showAll || params.get('all') === '1' });
   // Live or plain numbers on cards (ui/cardNumbers.js): the switch is on the sanctuary's Wanderer station.
   const { createCardNumbers } = await import('./ui/cardNumbers.js');
   const cardNumbers = createCardNumbers(qualityStorage);
@@ -2004,6 +2005,13 @@ async function boot() {
     else if (heartNews) readoutText = heartNews;
   }
 
+  /** What the Log lists. The first land's quests can't be done below the stair: there it says the next step instead. */
+  function questsNow() {
+    if (!world.harbour) return questText.questLog(game);
+    const step = reachStep();
+    return { quests: [], left: 0, note: `${step ? `Next: ${step.label}. ${step.note}. ` : ''}The first land’s quests wait at the top of the stair.` };
+  }
+
   function hasNewPreparation(log) {
     return log.quests.some((q) => q.optional && !q.done) && !seen.has(`shown:preparation:${game.seed}`);
   }
@@ -2092,8 +2100,8 @@ async function boot() {
       packBtn.toggleAttribute('data-badge', hasUnslottedRelic || hasEmptySlotGear || newGear.size > 0 || newTrophies.size > 0);
     }
     // A quiet mark on the Log while there are quests in it that have not been looked at.
-    const questList = questText.questLog(game);
-    const questsLeft = questList.left > 0;
+    const questList = questsNow();
+    const questsLeft = !world.harbour && questList.left > 0;
     const newPreparation = hasNewPreparation(questList);
     document.getElementById('log-button')?.toggleAttribute('data-badge', (!seen.has('shown:log') && questsLeft) || newPreparation);
     // Call attention to the Log again when the second seal unlocks optional quests.
@@ -2671,7 +2679,7 @@ async function boot() {
           index-=dock.length;
           const sites=shoreActions();
           if (index<sites.length) {
-            if (sites[index].page || sites[index].id==='site.0') { showFleet(sites[index].page); return; }
+            if (sites[index].page) { showFleet(sites[index].page); return; }
             if (act({type:'fleet',id:sites[index].id}).ok) readoutText=game.ship.note;
             refresh();
             return;
@@ -2691,7 +2699,7 @@ async function boot() {
   );
 
   const helm=reachAccess()?.shore?.createHelm?.({
-    current:()=>game,ui,act,travel,showFleet,refresh,centre:centreNewMap,showAmbience,
+    current:()=>game,ui,act,travel,showFleet,refresh,centre:centreNewMap,showAmbience,step:reachStep,follow:followReach,
     vessel:()=>boatMotion.vessel(game.ship,glideAt(performance.now()),sailing.maxHull(game.ship)),
     coverMap:on=>{passageCoversMap=on;if(!on) surface.requestRepaint();},
     quality:()=>quality.profile,motion,
@@ -2699,7 +2707,17 @@ async function boot() {
     resume:()=>{followHeld=false;guidedWalk=false;},
   });
   function atSea() { return !!game.ship && (!game.ship.shore || !!game.ship.battle); }
-  function shoreActions() { return game.ship && !atSea() ? reachAccess().shore?.actions(game) ?? [] : []; }
+  /** The Reach's next step on land (ui/reachTask.js), whether or not its card was put away. */
+  function reachStep() { return world.harbour ? reachAccess()?.shore?.reachStep?.(game, task.isAway(game)) ?? null : null; }
+  /** Do what the step says: walk there, or open the page for it. */
+  function followReach() {
+    const step = reachStep();
+    if (!step || travel.active) return;
+    if (step.quest === 'cast') helm.choose('cast');
+    else if (step.site === undefined && step.quest !== 'back' && hexDistance(step.at, player.position) <= 2) showFleet(step.quest === 'tune' ? 'tune' : undefined);
+    else handleTap(step.quest === 'back' && game.ship.shore === 'harbour' ? world.harbour : step.at);
+  }
+  function shoreActions() { return game.ship && !atSea() ? reachAccess().shore?.actions(game, reachStep()) ?? [] : []; }
   let guidedWalk=false;
   function walkToShore(path) {
     guidedWalk=true;
@@ -2724,7 +2742,7 @@ async function boot() {
     const planned=ui.preview?.destination;
     try {
       await reachAccess().voyage(world,qualityStorage,sfx,ambience,{
-        game,run,sfx,exportSave,page,planned,quality:quality.profile,motion,
+        game,run,sfx,exportSave,page,planned,quality:quality.profile,motion,showAll:seen.showAll,
         walk(path) { ashore=path; },
         plot(to,breakAway=false) { plotted=to;escape=breakAway; },
         sail(to) { course=to; },
@@ -3459,27 +3477,33 @@ async function boot() {
   const trailBox = document.getElementById('trail');
   const needle = trailBox.querySelector('.trail__needle');
   function showTrail() {
-    destination = game.interior || falling ? null : atSea() ? helm.compass() : trail.resolve(game) ?? task.resolve(game);
+    destination = game.interior || falling ? null : atSea() ? helm.compass() : trail.resolve(game) ?? task.resolve(game, reachAccess()?.shore?.reachTask);
     trailBox.hidden = !destination;
     if (!destination) return;
     trailBox.dataset.kind = destination.kind;
     trailBox.querySelector('strong').textContent = destination.label;
     const toDo = destination.kind === 'task';
-    trailBox.querySelector('.trail__target').title = toDo ? 'Your next task: open your quests' : 'Open the atlas';
+    trailBox.querySelector('.trail__target').title = !toDo ? 'Open the atlas' : world.harbour ? 'Your next task' : 'Your next task: open your quests';
     trailBox.querySelector('.trail__clear').setAttribute('aria-label', toDo ? 'Put this task away' : 'Stop tracking');
     trailBox.querySelector('.trail__clear').title = toDo ? 'Put this task away' : 'Stop tracking';
     if (toDo) {
       trailBox.querySelector('small').textContent = destination.detail;
       // (Not under the title or the fade to black: a world being made clears the notes that wait.)
-      if (!document.querySelector('dialog[open]')) hints.once(`task:${destination.quest}`, firstTask.TASK_HINTS[destination.quest]);
+      if (world.harbour) tellReach();
+      else if (!document.querySelector('dialog[open]')) hints.once(`task:${destination.quest}`, firstTask.TASK_HINTS[destination.quest]);
       return;
     }
     if (atSea()) {
+      tellReach();
       trailBox.querySelector('small').textContent=destination.detail;
       return;
     }
     const way = bearings.wayTo(player.position, destination.at);
     trailBox.querySelector('small').textContent = destination.kind === 'wonder' ? way.replace(' to the ', ' ') : way;
+  }
+  /** The note for this kind of step in the Reach, the first time (ui/reachTask.js). */
+  function tellReach() {
+    if (destination.hint && !document.querySelector('dialog[open]')) hints.once(`reach:${destination.hint}`, reachAccess().shore.reachHint(game, destination));
   }
   function track(place) {
     trail.set(game, place);
@@ -3599,7 +3623,7 @@ async function boot() {
     report,
   );
 
-  trailBox.querySelector('.trail__target').addEventListener('click', () => atSea() ? helm.choose('bearing') : destination?.kind === 'task' ? logPanel.open('quests') : mapPanel.open());
+  trailBox.querySelector('.trail__target').addEventListener('click', () => atSea() ? helm.choose('bearing') : destination?.kind !== 'task' ? mapPanel.open() : world.harbour ? followReach() : logPanel.open('quests'));
   trailBox.querySelector('.trail__clear').addEventListener('click', () => {
     if (atSea()) { helm.choose('dismiss'); return; }
     if (destination?.kind === 'task') task.putAway(game, destination.quest);
@@ -3967,7 +3991,7 @@ async function boot() {
       },
     },
     {
-      quests: () => questText.questLog(game),
+      quests: questsNow,
       onTrackKeeper: (at) => track(atlas.atlasPlaces(game).find((p) => p.kind === 'keep' && hexEquals(p.at, at))),
       hunts: () => huntText.huntLog(game),
       entries: () => game.journal.entries,
@@ -4175,6 +4199,7 @@ async function boot() {
       // battle and spoils dialogs. A preview skips the usual Continue.
       if (game.battle || sceneWaits()) refresh();
       else if (game.ship?.battle?.bells || game.ship?.below) showFleet();
+      else showTrail(); // (its note waited for the title to go)
     } : undefined);
     // Keep the optional model off the critical path. Let the wake screen and
     // map present first, then prepare for a return without moving the controls.

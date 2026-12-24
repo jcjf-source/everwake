@@ -150,6 +150,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     get('[data-close]').textContent = ['dock','report'].includes(s.phase) ? 'Leave' : 'Pause';
   }
   show();
+  if(options?.page==='tune' && !s.battle) deck('tune');
   dialog.addEventListener('click',e => {
     const el = e.target.closest('button,.dive-hit,.vault-hit');
     if (!el) return;

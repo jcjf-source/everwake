@@ -7,9 +7,9 @@ import { recoverGear } from '../bells/salvage.js';
 import { hullTraining, SPECIALISE_WINS, VETERAN_WINS } from '../bells/progression.js';
 import { canTune } from '../bells/tuning.js';
 import { answerSignal, guideOrders, hails, signalOptions, spendWatch, useGuide } from './seaSignals.js';
-import { onCoast, coastObjective } from './firstChain.js';
+import { onCoast, coastObjective, hasDock, prizeHeld, sentriesToGo } from './firstChain.js';
 import { hashInts } from '../core/rng.js';
-import { SEAS, REGIONS, regionOf, flagship, portName } from '../data/archipelago.js';
+import { SEAS, REGIONS, regionOf, flagship, portName, docksNeeded, inWords } from '../data/archipelago.js';
 import { capacity, fitted, PARTS, HULLS } from '../data/shipyard.js';
 import { LEGENDS, legendFoe } from '../data/legends.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
@@ -57,9 +57,9 @@ export function objective(s) {
   if (onCoast(s)) return coastObjective(s);
   if (s.finished) return 'The deep is quiet. Finish the charts or begin a stronger tide at Lantern Isle.';
   if (s.chains===SEAS.length) return 'Find the red eye at the edge of the Black Abyss. Slay the Leviathan.';
-  const n=progressIn(s,s.chains), end=REGIONS[s.chains].at(-1);
+  const n=progressIn(s,s.chains), end=REGIONS[s.chains].at(-1), need=docksNeeded(s.chains);
   if (cleared(s,end)) return 'Face '+SEAS[s.chains].boss+' at the '+portName(end)+' dock.';
-  return n<4 ? 'Secure four islands in '+SEAS[s.chains].name+' · '+n+'/4' : 'Take the beacon on '+portName(end)+'.';
+  return n<need ? 'Secure '+inWords(need)+' islands in '+SEAS[s.chains].name+' · '+n+'/'+need : 'Take the beacon on '+portName(end)+'.';
 }
 
 export function contacts(w,s) {
@@ -82,11 +82,11 @@ export function siteOrders(game) {
   const s=game.ship;
   return (game.world.chart.sites[s.shore] ?? []).map(site=>{
     const done=s.sites.includes(site.id);
-    const needs=site.index===3 && ![1,2].every(i=>s.sites.includes(s.shore+'.'+i));
+    const needs=site.index===3 && sentriesToGo(s)>0;
     const enemies=site.foes.map(id=>ENEMY_TYPES[id].name).join(' + ');
     const nearby=near(site.at,game.player.position);
     return { ...site, done, needs, nearby, enemies,
-      hint:done ? 'Cleared' : needs ? 'Get past both sentries first' : site.index ? enemies : 'Supplies and dive chart' };
+      hint:done ? 'Cleared' : needs ? (sentriesToGo(s)===2?'Beat both sentries first':'Beat a sentry first') : site.index ? enemies : '+1 repair kit · Heals up to 20' };
   });
 }
 
@@ -117,7 +117,8 @@ export function fleetOrders(game) {
     }
     for (const t of siteOrders(game)) {
       if (!t.done && !t.needs && t.nearby) list.push(choice('site.'+t.index,t.name,t.hint));
-      if (t.index===0 && !t.done && t.nearby && !s.sites.some(id=>id.startsWith(s.shore+'.'))) {
+      // No oath on a captain's first island: nothing yet says what one is worth.
+      if (t.index===0 && !t.done && t.nearby && (!s.bells || hasDock(s)) && !s.sites.some(id=>id.startsWith(s.shore+'.'))) {
         list.push(choice('swear',STORIES[s.shore].oath,oathAt(s.shore).text));
       }
     }
@@ -259,7 +260,7 @@ function resolveSea(game,a) {
     const pay=35+s.chains*20;
     s.chains++;
     s.bank+=pay;
-    s.note=sea.boss+' fell. Chain '+s.chains+' broken. +'+pay+' silver. '+objective(s);
+    s.note=sea.boss+' fell. Chain '+s.chains+' broken. +'+pay+' silver. '+objective(s).replace(/[^.]$/,'$&.');
     refuelAfterBoss(game);
   } else if (key==='abyss') {
     s.finished=true;
@@ -298,7 +299,7 @@ function resolveSea(game,a) {
       s.bounty=null;
     }
     if (!s.finished && s.wake>=70) s.note+=' Hunters are closing.';
-    if ((seaPrize(s)?.count??0)>prizes) s.note+=' Choose a fitting under Prizes.';
+    if ((seaPrize(s)?.count??0)>prizes) s.note+=prizeHeld(s)?' A fitting waits for you at your first dock.':' Choose a fitting under Prizes.';
   }
   if(report.loot) s.note+=' '+report.loot;
   if(s.bells) {
@@ -359,8 +360,8 @@ function sail(game,to,step=null) {
       s.note='The passage to '+p.name+' is sealed. '+objective(s);
       break;
     }
-    if (p && flagship(p.id) && !canDock(s,p.id) && progressIn(s,regionOf(p.id))<4) {
-      s.note='Four outposts must be secure before the flagship will answer.';
+    if (p && flagship(p.id) && !canDock(s,p.id) && progressIn(s,regionOf(p.id))<docksNeeded(regionOf(p.id))) {
+      s.note='Secure '+inWords(docksNeeded(regionOf(p.id)))+' islands in this sea before its fortress will answer.';
       break;
     }
     if (p) { s.note='Moored at '+p.name+'. Go ashore to explore.'; break; }
@@ -472,7 +473,7 @@ export function fleetApply(game,a) {
     const place=shipHere(w,s);
     relocate(game,place.id);
     if (cleared(s,place.id)) refuel(game);
-    else s.note=islandLine(s)+' Open Island to choose a site.';
+    else s.note=islandLine(s);
   } else if (id==='rest') refuel(game);
   else if (id==='tow') rescue(game,'The pilots answered.');
   else if (id==='recover') {

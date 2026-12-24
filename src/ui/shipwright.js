@@ -104,7 +104,9 @@ function branches(ship,active) {
   </details>`;
 }
 
-export function dockHulls(s,menu) {
+// The first two in words nobody has to have sailed to follow.
+const plainly=['Few, heavy hits.','Tougher, with more room for cargo.'];
+export function dockHulls(s,menu,plain=false) {
   const current=tierOf(s.hullId);
   const open=TIERS.findLast(t=>t.chains<=s.chains);
   if(!s.miles && !s.season && current.tier===1) {
@@ -114,11 +116,11 @@ export function dockHulls(s,menu) {
         const o=menu.find(o=>o.id==='hull.'+h.id);
         return `<button data-order="${o.id}" aria-pressed="${h.id===s.hullId}" ${o.disabled?'disabled':''}>
           <canvas width="330" height="202" aria-hidden="true" data-portrait="${h.id}"></canvas>
-          <strong>${h.name}</strong><span>${h.role} · ${h.slots} slots</span>
-          ${s.bells?'<span class="hull-cards">'+equipment({hullId:h.id})[0].cards.map(c=>c.name).join(' + ')+'</span>':''}
+          <strong>${h.name}</strong><span>${plain?plainly[h.id]+' '+maxHull(shipAtBerth(s,h.id))+' hull.':h.role+' · '+h.slots+' slots'}</span>
+          ${s.bells && !plain?'<span class="hull-cards">'+equipment({hullId:h.id})[0].cards.map(c=>c.name).join(' + ')+'</span>':''}
           <small>${h.id===s.hullId?'In command':o.disabled?o.hint:'Take command'}</small></button>`;
       }).join('')}</div>
-      <p aria-live="polite">${trait(s)}</p>
+      <p aria-live="polite">${plain?'You can change ships for free at any dock you hold.':trait(s)}</p>
     </div>`;
   }
   const available=open.tier>current.tier;

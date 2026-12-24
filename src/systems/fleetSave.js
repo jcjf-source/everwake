@@ -18,7 +18,7 @@ import { hasChain } from './fallingChain.js';
 import { intentOK } from './navalIntents.js';
 import { OFFICERS, mate, recruited, drills } from '../data/company.js';
 import { LEGENDS, legendId, revealed } from '../data/legends.js';
-import { REGIONS, SEAS } from '../data/archipelago.js';
+import { REGIONS, SEAS, docksNeeded } from '../data/archipelago.js';
 import { bannerRank } from '../data/banners.js';
 import { earnedPrizes } from './seaPrizes.js';
 import { convoyFits } from './convoys.js';
@@ -118,7 +118,7 @@ export function fleetFits(s,w,pos) {
   for (const [i,row] of REGIONS.entries()) {
     const final=row.at(-1);
     if (i<s.chains && !s.sites.includes(final+'.3')) return false;
-    if (s.taken.includes(final) && row.slice(0,-1).filter(id=>s.sites.includes(id+'.3')).length<4) return false;
+    if (s.taken.includes(final) && row.slice(0,-1).filter(id=>s.sites.includes(id+'.3')).length<docksNeeded(i)) return false;
     if (s.taken.includes(legendId(i)) && (!revealed(s,i) || !s.parts.includes(LEGENDS[i].reward))) return false;
     if (!s.season && s.parts.includes(LEGENDS[i].reward) && !s.taken.includes(legendId(i))) return false;
     for (const id of row) {

@@ -53,7 +53,7 @@ export function crewOrders(host,options,done,page='') {
     else done(!finished && s.finished,s.chains>chains);
   }
   frame.orders={
-    mode:battle?'duel':'deck',page,
+    mode:battle?'duel':'deck',page,teach:!options.showAll,
     read:()=>structuredClone(s),
     resume:()=>resume(s),
     spoils:()=>spoils(s),

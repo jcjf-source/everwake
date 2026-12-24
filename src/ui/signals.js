@@ -16,6 +16,9 @@ const lamp=`<svg viewBox="0 0 36 44" aria-hidden="true">
   <path d="M6 16L2 14M30 16L34 14M4 24H1M32 24H35M7 31L3 33M29 31L33 33" stroke="#f9c478" stroke-width="1.7"/>
 </svg>`;
 
+/** Said as the first light of all comes alongside. */
+export const firstLight=m=>'A light on the water.'+(m?.model==='skiff'?' Someone is waving.':'');
+
 export function signalButton(game) {
   const {ship:s}=game;
   if(!s.bells) return '';

@@ -1,6 +1,6 @@
 /** Static features for the long campaign. Only the preview registers this map. */
 import { hashInts } from '../core/rng.js';
-import { ARCHIPELAGO, REGIONS, SEAS, regionOf, flagship } from '../data/archipelago.js';
+import { ARCHIPELAGO, REGIONS, SEAS, docksNeeded, regionOf, flagship } from '../data/archipelago.js';
 import { createReachWorld } from './reach.js';
 import { hexDistance, hexKey, hexesInRange, hexRing, hexEquals } from './hex.js';
 import { placeSignals } from './signalLanes.js';
@@ -254,5 +254,5 @@ export function availableMarks(w,s) {
     && (m.type!=='signal' || (s.bells && !s.signals?.[m.id]))
     && (m.type!=='legend' || revealed(s,m.sea))
     && (m.type!=='dive' || s.sites.includes(m.port+'.0'))
-    && !(m.type==='guard' && flagship(m.id) && REGIONS[m.sea].filter(id=>cleared(s,id)).length<4));
+    && !(m.type==='guard' && flagship(m.id) && REGIONS[m.sea].filter(id=>cleared(s,id)).length<docksNeeded(m.sea)));
 }

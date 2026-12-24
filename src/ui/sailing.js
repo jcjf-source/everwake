@@ -8,10 +8,10 @@ import { inSight, roamers, seaMark } from '../world/seaLife.js';
 import { capacity, hullOf } from '../data/shipyard.js';
 import { courseLabel, courseWater, dangerText, flowText, sailingSpeed, seaWatch } from './seaOutlook.js';
 import { destination as convoyPort } from '../data/convoys.js';
-import { flagship, regionOf, REGIONS } from '../data/archipelago.js';
+import { docksNeeded, flagship, inWords, regionOf, REGIONS } from '../data/archipelago.js';
 import { canDock, fleetOrders, markName, progressIn } from '../systems/fleet.js';
 import { hails, signalStop } from '../systems/seaSignals.js';
-import { coastRoutes } from '../systems/firstChain.js';
+import { coastRoutes, firstVoyage, prizeHeld } from '../systems/firstChain.js';
 import { FOES, maxHull } from '../systems/naval.js';
 export { maxHull };
 import { seaPrize } from '../systems/seaPrizes.js';
@@ -129,8 +129,8 @@ export function tap(game,h,preview,travelling,inspect=false) {
   if (!w.isSailable(to)) return {kind:'blocked',at:h,
     message:w.tileAt(h)?.sea==='reef'?'Coral reef · Choose open water.':'No passage through these waters.'};
   if (island && !unlocked(s,island.id)) return {kind:'blocked',at:h,message:island.name+' is sealed. Break its chain first.'};
-  if (island && flagship(island.id) && progressIn(s,regionOf(island.id))<4)
-    return {kind:'blocked',at:h,message:'Secure four islands in this sea to open '+island.name+'.'};
+  if (island && flagship(island.id) && progressIn(s,regionOf(island.id))<docksNeeded(regionOf(island.id)))
+    return {kind:'blocked',at:h,message:'Secure '+inWords(docksNeeded(regionOf(island.id)))+' islands in this sea to open '+island.name+'.'};
   if (!inspect && !travelling && same(preview?.destination,to)) return {kind:'travel',preview};
   const next=plan(game,to);
   if (!next) return {kind:'blocked',at:h,message:'No clear water route.'};
@@ -149,9 +149,16 @@ export function bearing(game) {
   if (coast) return coast.at;
   if (!cleared(s,'gulls') && !s.chains) return mooring(w,'gulls');
   const ports=REGIONS[s.chains];
-  if (progressIn(s,s.chains)>=4) return mooring(w,ports.at(-1));
+  if (progressIn(s,s.chains)>=docksNeeded(s.chains)) return mooring(w,ports.at(-1));
   const goals=ports.slice(0,-1).filter(id=>!cleared(s,id)).map(id=>mooring(w,id));
   return goals.reduce((a,b)=>hexDistance(s.at,a)<=hexDistance(s.at,b)?a:b);
+}
+
+/** Is there anything left to go ashore for at this mooring? */
+function shipTasks({world:w,ship:s}) {
+  const id=mooredAt(w,s.at)?.id;
+  if(!id || !canDock(s,id)) return false;
+  return !cleared(s,id) || s.cargo>0 || s.hull<maxHull(s) || flagship(id) && regionOf(id)===s.chains;
 }
 
 export function status(game) {
@@ -161,11 +168,11 @@ export function status(game) {
     rig:(s.quiet?'Quiet ':'Full ')+Math.round(speed*10)/10+' kt'+(flow>0?' ↑':flow<0?' ↓':'')};
 }
 
-export function actions(game,preview,travelling) {
+export function actions(game,preview,travelling,suggest=true) {
   const {ship:s}=game;
   const list=[];
-  function add(id,text,where='',kind='helm') {
-    list.push({id,kind,text,where,label:[text,where].filter(Boolean).join(' · ')});
+  function add(id,text,where='',kind='helm',lead=false) {
+    list.push({id,kind,text,where,...(lead?{lead}:{}),label:[text,where].filter(Boolean).join(' · ')});
   }
   const signal=hails(game.world,s)[0];
   const hail=()=>{if(signal) add('signals','Hail',signal.name,'signal');};
@@ -186,19 +193,25 @@ export function actions(game,preview,travelling) {
   }
   if (preview?.lookout) {
     const foe=preview.lookout;
-    add('lookout','Scout',foe.over?'Outmatched':foe.health+' HP','contact');
+    add('lookout','Scout',foe.over?'Outmatched':foe.health+' hull','contact');
   }
   if (preview) add('waterline','Waterline','','waterline');
-  if (preview?.signal && !signal && preview.water?.hazards[0]?.in!==1)
-    add('sail-hail','Sail & hail',preview.signal.miles+' nm','sail-hail');
+  // (On the first voyage Sail itself stops there: helm.js.)
+  if (preview?.signal && !signal && !firstVoyage(s) && preview.water?.hazards[0]?.in!==1)
+    add('sail-hail','Sail & hail','A light · '+preview.signal.miles+' nm','sail-hail');
   const menu=fleetOrders(game).filter(o=>!o.disabled);
+  // With no course yet, the first button says where to go, or to land where
+  // there is still something to do.
+  const next=!preview && suggest && !shipTasks(game) && bearing(game);
+  const heading=next && !same(next,s.at);
+  if(heading) add('bearing','Plot course',nameAt(game.world,s,next)+' · ~'+hexDistance(s.at,next)+' nm','plot',true);
   const nearby=menu.filter(o=>o.id==='defend' || o.id==='recover' || o.id.startsWith('mark.') || o.id==='land');
   for (const o of nearby.slice(0,2)) {
     const label=o.id==='defend'?'Tender':['land','recover'].includes(o.id) || o.label==='Hunt'?o.hint:'';
-    add(o.id,o.label,label,o.id==='land'?'land':'contact');
+    add(o.id,o.label,label,o.id==='land'?'land':'contact',o.id==='land' && !preview && !heading);
   }
   hail();
-  if (seaPrize(s)) add('prizes','Prizes','','prizes');
+  if (!prizeHeld(s) && seaPrize(s)) add('prizes','Prizes','','prizes');
   if ((list.length<3 || preview?.foundered) && menu.some(o=>o.id==='kit')) add('kit','Repair',String(s.repairs),'kit');
   if (!preview && list.length<3) add('waterline','Waterline','','waterline');
   const {chase}=seaWatch(game.world,s);

@@ -26,6 +26,8 @@ function label(id,name,icon) {
 }
 
 export function atSea(port,{open,close},queue,recall,history,cardOrders) {
+  // A captain who has yet to win at sea is shown one thing at a time.
+  const first=()=>{const s=port.read();return !!port.teach && !s.season && !s.kills && !s.bells.clears.some(Boolean);};
   const trial=port.mode==='trial';
   const signals=battleSignals({open,close},queue,recall);
   const ship=port.read(),log=shipBook(ship);
@@ -94,6 +96,7 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
       if(guide[key]) rack.querySelector('[data-'+key+'="'+guide[key]+'"]')?.classList.add('suggested');
     }
     get('again').hidden=p.next.outcome!=='lost';
+    for(const id of ['keep','trade']) get(id).hidden=!trial && first() && p.state.round===1;
     get('dock').classList.remove('vacant');
     get('upgrades').hidden=!mods.length;
     get('upgrades').textContent=String(mods.length);
@@ -190,11 +193,13 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
     if(!award) return;
     const {gear,relic}=award;
     const mount=gear && MOUNTS.find(m=>m.id===gear.id);
+    // The first prize is one question: which card. Learn only comes with the next.
+    const plain=!log.clears.some(Boolean) && !!port.teach;
     const gifts=award.gifts.map(id=>p.kit[id].name);
     if(relic && !award.repeat) gifts.push(relic.name+' · '+relic.effect);
     open('Choose one prize',`
-      ${gifts.length?`<p class="gifts">Also earned · ${gifts.join(' · ')}</p>`:''}
-      <div class="prizeMode" role="group" aria-label="How to take a card"><button id="bringPrize" aria-pressed="true">Bring aboard</button><button id="learnPrize" aria-pressed="false">Learn only</button></div>
+      ${gifts.length?`<p class="gifts">${plain?'Also learned: '+gifts.join(' and ')+'. Find '+(gifts.length>1?'them':'it')+' in Captain’s deck.':'Also earned · '+gifts.join(' · ')}</p>`:''}
+      <div class="prizeMode" ${plain?'hidden':''} role="group" aria-label="How to take a card"><button id="bringPrize" aria-pressed="true">Bring aboard</button><button id="learnPrize" aria-pressed="false">Learn only</button></div>
       <p id="prizePrompt"></p>
       <div class="prizes">${award.options.map(id=>`<button data-prize="${id}">${face(id,p.kit)}
         <strong>${p.kit[id].name}<small>${RARITY[p.kit[id].rarity]} · ${known(log,id)?'Known':'New'}</small></strong></button>`).join('')}</div>
@@ -208,7 +213,7 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
       mode=bring?'bring':'learn';
       get('bringPrize').setAttribute('aria-pressed',String(bring));
       get('learnPrize').setAttribute('aria-pressed',String(!bring));
-      get('prizePrompt').textContent=bring?'Learn a card and add a bonus copy to your next opening hand.':'Learn a card for the shipyard. Your current deck stays the same size.';
+      get('prizePrompt').textContent=plain?'Choose a card. It will be in your next opening hand.':bring?'Learn a card and add a bonus copy to your next opening hand.':'Learn a card for the shipyard. Your current deck stays the same size.';
     }
     function take(mode,id) {
       if(port.run('claim',{mode,id})) port.close();

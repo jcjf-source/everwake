@@ -164,7 +164,7 @@ test('towers, flags and stores obey fog and cleared state. The traveller can sta
   assert.ok(visible().includes('pier:stores') && visible().includes('boneMarine'));
   assert.equal(islandStatus(s).meter.text,'Sentries 0/2');
   s.sites.push('fleet.1','fleet.2');
-  assert.equal(islandStatus(s).meter.text,'Face captain');
+  assert.equal(islandStatus(s).meter.text,'Beat the captain');
   assert.equal(visible().filter(k=>k==='pier:flag').length,2);
   g.player.position=sites[3].at;
   assert.ok(!visible().some(k=>k.startsWith('pier:tower')));

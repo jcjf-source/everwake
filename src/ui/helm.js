@@ -3,9 +3,11 @@ import { SEAS } from '../data/archipelago.js';
 import { waterAt } from '../world/seaRegions.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { shipHere, moored, atYard } from '../systems/fleet.js';
+import { firstVoyage } from '../systems/firstChain.js';
 import { wakeWord } from '../systems/naval.js';
 import { actions, bearing, canSteer, changeCourse, nameAt, plan, plotIntercept, tap, shelterName } from './sailing.js';
 import { courseLabel, dangerText, seaWatch } from './seaOutlook.js';
+import { firstLight } from './signals.js';
 import { dangerAt } from '../world/seaHazards.js';
 import { createAbyssWatch } from './abyss.js';
 import { createPassage } from './passage.js';
@@ -18,7 +20,7 @@ const tools=[
   ['deck','Chart','Choose a distant destination','M4 10L14 6L26 10L36 6V30L26 34L14 30L4 34Z M14 6V30 M26 10V34 M18 16L23 21 M23 16L18 21'],
 ];
 
-export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,sound,resume,quality,motion,showAmbience,vessel,coverMap}) {
+export function createHelm({current,ui,act,travel,step:nextStep,follow,showFleet,refresh,centre,say,sound,resume,quality,motion,showAmbience,vessel,coverMap}) {
   const app=document.getElementById('app');
   const nav=app.querySelector('.hud-pack');
   const previous=nav.getAttribute('aria-label');
@@ -106,18 +108,26 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     dial.title=travel.active?'Centre on ship':(ui.preview?courseLabel(ui.preview)+' to ':'Plot course to ')+label;
     dismiss.title=travel.active?'Stop sailing':ui.preview?'Clear course':'Hide suggestions until next departure';
     dismiss.setAttribute('aria-label',dismiss.title);
-    return {kind:'sail',at,label,detail};
+    // The first plotted course explains itself once (ui/reachTask.js).
+    const hint=ui.preview && !travel.active && firstVoyage(s)?'course':undefined;
+    return {kind:'sail',at,label,detail,hint,guard:!!ui.preview?.intercept};
   }
   function dockActions() {
     const g=current(),s=g.ship;
-    const buttons=[];
-    if (!s || moored(g)) {
-      const text=s?'Cast off':'Set sail';
-      buttons.push({id:'cast',kind:'cast',text,where:s?'':'Lantern Skiff',label:text+' · '+(s?'Explore by boat':'Lantern Skiff')});
+    if (!s) return [{id:'orders',kind:'sail',text:'Choose a ship',where:'Two are free',label:'Choose a ship · Two are free',lead:true}];
+    // One lit order, the same step as the task card's (ui/reachTask.js).
+    const step=nextStep?.();
+    const text=s.shore==='harbour'?'Shipyard':s.bells && atYard(g)?'Dock':'Island';
+    const cast={id:'cast',kind:'cast',text:'Cast off',where:'',label:'Cast off · Explore by boat'};
+    const orders={id:'orders',kind:'sail',text,where:s.bank+' silver',label:text+' · Drowned Reach'};
+    if (step?.quest==='back') return [{id:'follow',kind:'walk',text:'Back to ship',where:'',label:'Back to your ship',lead:true},orders];
+    const inside={tune:'Improve a card',boss:'Face the guardian'}[step?.quest] ?? (step?.site!==undefined && 'What to do here');
+    if (inside) {
+      Object.assign(orders,{where:inside,label:text+' · '+inside,lead:!step.nearby});
+      return moored(g)?[orders,cast]:[orders];
     }
-    const text=!s || s.shore==='harbour'?'Shipyard':s.bells && atYard(g)?'Dock':'Island';
-    buttons.push({id:'orders',kind:'sail',text,where:s?s.bank+' silver':'2 free ships',label:text+' · '+(s?'Drowned Reach':'Choose a free ship')});
-    return buttons;
+    if (!moored(g)) return [orders];
+    return [{...cast,lead:true},orders];
   }
   function go(preview,hail=false) {
     if (!preview?.path.length || !canSteer(current().ship)) return;
@@ -125,10 +135,12 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
       && !act({type:'fleet',id:'course',to:preview.destination}).ok) return;
     target=preview.name;
     clear();
+    // The first light on the water is never sailed past. Someone is out there.
+    const met=preview.signal && (hail || firstVoyage(current().ship))?preview.signal:null;
     // A redirect or a long course never silently accepts a future hit.
     // Confirm the exact next mile while stopped to push through.
     const accepted=!travel.active && preview.water.hazards[0]?.in===1?current().ship.miles:null;
-    ui.passage={...preview,accepted,meeting:hail?preview.signal:null};
+    ui.passage={...preview,accepted,meeting:met};
     resume();
     if (travel.redirect(preview.path)) {
       say(preview.detail);
@@ -137,6 +149,7 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
   }
   function choose(id) {
     if (id==='waterline') { passage.open();return; }
+    if (id==='follow') { follow();return; }
     if (id==='stop') { travel.stop();return; }
     if (id==='detour' || id==='intercept') {
       if(travel.active) travel.stop();
@@ -272,7 +285,10 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
       const course=restore(s.course);
       say(escaped && course?'Clear water · Resume '+course.name:e.type==='stopped'?'Stopped · '+target+' · '+(e.total-e.done)+' nm left':s.note);
     }
-    if(e.type==='interrupted' && e.reason==='signal') choose('signals');
+    if(e.type==='interrupted' && e.reason==='signal') {
+      if(firstVoyage(s)) say(firstLight(hails(w,s)[0]));
+      choose('signals');
+    }
     else passage.refresh();
     if (e.at && hexEquals(e.at,s.at) && !s.battle && (e.done===1 || e.done%4===0)) sound('stepWet');
   }
@@ -291,5 +307,5 @@ export function createHelm({current,ui,act,travel,showFleet,refresh,centre,say,s
     if (document.hidden && ready && travel.active) travel.stop();
   });
   return {sync,restore,dockActions,compass,guard,step,event,choose,tap:steer,status,
-    actions:()=>actions(current(),ui.preview,travel.active)};
+    actions:()=>actions(current(),ui.preview,travel.active,suggest)};
 }

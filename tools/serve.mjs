@@ -173,11 +173,13 @@ function voyageScenario(start) {
 
 /** A different origin and unlisted path on every launch. No shared password
  * or URL flag in the game. Stop this process to retire the link. */
-export async function startReachPreview({ stations = false, combat = false, ships = false, ocean = false, islands = false } = {}) {
+export async function startReachPreview({ stations = false, combat = false, ships = false, ocean = false, islands = false, teach = false } = {}) {
   const prefix = '/' + randomBytes(16).toString('hex') + '/';
   if ([stations,combat,ships,ocean,islands].filter(Boolean).length>1) throw Error('Choose one preview start.');
   const start=islands?'--islands':ocean?'--ocean':ships?'--shipyard':null;
-  const options = stations ? '' : combat ? '?orders&combat' : start ? '?orders&ships' : '?orders';
+  // The browser checks see everything from the start, with no notes over what they press. A person, or a check of
+  // the notes themselves, asks to be taught (`teach`).
+  const options = (stations ? '?' : combat ? '?orders&combat' : start ? '?orders&ships' : '?orders') + (teach ? '' : '&all');
   const scenario = start ? await voyageScenario(start) : '';
   const server = createServer((req, res) => {
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -203,7 +205,7 @@ if (isMain && process.argv[2] === '--reach') {
   const ships = process.argv.includes('--ships');
   const ocean = process.argv.includes('--ocean');
   const islands = process.argv.includes('--islands');
-  const { url } = await startReachPreview({ combat, ships, ocean, islands });
+  const { url } = await startReachPreview({ combat, ships, ocean, islands, teach: true });
   const start = islands ? 'Lowtide · Go ashore and follow the road to The Broken Span' : ocean ? 'Widow’s Knot · Choose Waterline to see the chase' :
     ships ? 'Lantern Skiff · Open the dock and choose Ship roles' : combat ? 'Salt Steps · Ash Corsair' : 'Lantern Isle';
   console.log(`${start} · Open on this computer\n${url}\nProgress stays in this tab. Press Ctrl+C to stop the preview.`);

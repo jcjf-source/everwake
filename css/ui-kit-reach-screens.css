@@ -115,9 +115,8 @@
   padding-inline: 0.3rem;
 }
 #app[data-reach] #context-actions .hud-button { border-width: 7px 16px; padding-inline: 0.35rem; }
-#app[data-reach] #context-actions :is(.hud-button--cast, .hud-button--sail-route, .hud-button--stop-sail),
-#app[data-at-sea] #context-actions .hud-button--sail, /* (back to a fight or a dive) */
-#app[data-reach] #context-actions:not(:has(.hud-button--sail-route)) .hud-button--land {
+#app[data-reach] #context-actions :is(.hud-button--lead, .hud-button--sail-route, .hud-button--stop-sail),
+#app[data-at-sea] #context-actions .hud-button--sail /* (back to a fight or a dive) */ {
   border-image: var(--sea-beacon) / 10px 20px stretch;
   color: var(--cream-50);
 }
@@ -403,7 +402,7 @@
    what it is for, so neither is broken in two. */
 @media (max-width: 600px) {
   #app[data-reach] :is(.hud-status--inventory:not(:empty), .hud-status--inventory:empty ~ .hud-status--insight) { padding-left: 1.75rem; }
-  #app[data-reach] #context-actions .hud-button:is(.hud-button--cast, .hud-button--sail, [class*="hud-button--sail-"], .hud-button--land, .hud-button--waterline, .hud-button--stop-sail,
+  #app[data-reach] #context-actions .hud-button:is(.hud-button--cast, .hud-button--plot, .hud-button--walk, .hud-button--sail, [class*="hud-button--sail-"], .hud-button--land, .hud-button--waterline, .hud-button--stop-sail,
     .hud-button--contact, .hud-button--detour, .hud-button--signal, .hud-button--intercept, .hud-button--prizes, .hud-button--kit) {
     flex-direction: column;
     justify-content: center;
