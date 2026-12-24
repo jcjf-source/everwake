@@ -26,6 +26,8 @@ The material prices, salvage, dialogue and benefits are examples for comparing t
 
 The miniatures use the Cairn sculpting and lighting tools, the seated Wanderer, the game's Lantern Skiff and the Reach's wave and foam fields. The three views use the same five restorations. Only the cottages add another person at the fire. The lights on the keepers’ rack stay dark.
 
+`views/game-*.webp` show the island in the game: a new captain's (`new`), the whole of it restored (`lit`, and `phone` on a phone) and a building's page (`yard`).
+
 ## Rebuild and check
 
 The packed models and comparison plates are included. Only run the modeller when changing geometry or the layout.
@@ -64,5 +66,3 @@ The built-in imagegen tool made [the painted background](horizon.png), saved as 
 ```text
 Use case: stylized-concept. Produce a single 16:9 horizontal painted environment backdrop for the original game Everwake, The Drowned Reach. An immense blood-coloured ocean beneath a solar eclipse, seen looking slightly down from a high sea cliff, no foreground objects. An evocative, restrained hand-painted fantasy RPG matte painting in the tradition of gouache seascapes. Dark, stormy, cathedral-scale, brush marks on wet clouds and rough sea, a memorable contrast between smouldering copper light on the left and desaturated petrol blue and indigo mist to the right. A single black sun ringed by a thin blazing, windswept copper corona in the upper left about one sixth across and one fifth down the canvas. A narrow jagged streak of warm light shivers on the waves below it. Group exactly THREE colossal slanting monoliths of faceted near-black stone in the far distance beyond the sea haze. Their tops in the upper quarter, between 29% and 61% across the image. Immensely thick sagging iron chains link their shoulders in two catenaries and descend into the sea. Each has one tiny amber incision. Moody silhouettes looming through luminous sea fog, distinct against the break in thunderheads. A far distant mountainous shore at extreme left and far right, streaks of rain at sea. The sea horizon sits about one third of the way down from the top. The lower two thirds is entirely open dark water, softly detailed restless waves, red wine in the sun's reflection grading to deep ink-blue black at the very bottom. Keep it uncluttered for a 3D foreground model to be placed on top later. No land in foreground, no buildings, no lighthouse, no island, no boats or people, no writing or labels, no interface, no border. Full bleed.
 ```
-
-`views/game-*.webp` show the island in the game: a new captain's (`new`), the whole of it restored (`lit`, and `phone` on a phone) and a building's page (`yard`).

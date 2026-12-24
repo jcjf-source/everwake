@@ -193,6 +193,14 @@ try {
     await s.ev('window.__gone.restoreContext()');
     await wait("!!document.querySelector('.isle-place') && document.querySelector('#voyage').hasAttribute('data-isle')",'the island comes back');
     assert.equal(await page(),'harbour');
+    // The page is drawn again as the picture comes or goes. A button held down at that moment still counts.
+    const held=await at('.isle-place[data-place=fire]');
+    await s.mouse('mousePressed',held.x,held.y,{clickCount:1});
+    await s.ev('window.__gone.loseContext()');
+    await s.wait(400);
+    await s.mouse('mouseReleased',held.x,held.y,{clickCount:1});
+    await wait("document.querySelector('#voyage').dataset.page==='log'",'a press outlasts the picture');
+    await wait("!document.querySelector('.isle-place')",'and then the ordinary tabs come');
     console.log('ok',name,part ?? '');
   }
 

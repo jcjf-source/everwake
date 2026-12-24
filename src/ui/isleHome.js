@@ -100,12 +100,26 @@ export function isleHome(dialog,{ship:s,quality,wanderer,ambience,sfx,showAll,go
   const own=dressed(wanderer),sound=isleSound({ambience,sfx});
   let heard=null;
   let lost=false,drawn=false,shown=false,look=null,arriving=lastTrip===undefined?!s.miles && !s.harbour:lastTrip!==s.trip;
+  // A button held down when the page is drawn again would be gone before it is let go, and the press with it. So that waits.
+  let held=false,owed=false;
+  const hold=()=>{
+    held=true;
+    const free=()=>{
+      for(const type of ['pointerup','pointercancel','keyup']) removeEventListener(type,free,true);
+      // (The click comes just after.)
+      setTimeout(()=>{ held=false;if(owed) { owed=false;later(); } },60);
+    };
+    for(const type of ['pointerup','pointercancel','keyup']) addEventListener(type,free,true);
+  };
+  dialog.addEventListener('pointerdown',hold,true);
+  dialog.addEventListener('keydown',e=>{ if(e.key===' ' && !e.repeat) hold(); },true);
   // The page is drawn again without a press, so whoever is on one of its buttons is put back on it.
   const later=()=>setTimeout(()=>{
     if(!dialog.open) return;
-    const on=document.activeElement,held=!!on?.closest('.fleet-menu'),mine=on?.dataset.place?['data-place']:on?.getAttributeNames().filter(a=>a.startsWith('data-'))??[];
+    if(held) { owed=true;return; }
+    const on=document.activeElement,within=!!on?.closest('.fleet-menu'),mine=on?.dataset.place?['data-place']:on?.getAttributeNames().filter(a=>a.startsWith('data-'))??[];
     turn();
-    if(!held || on.isConnected) return;
+    if(!within || on.isConnected) return;
     const same=mine.length?get('.fleet-menu '+mine.map(a=>`[${a}="${CSS.escape(on.getAttribute(a))}"]`).join('')):null;
     (same ?? get('.fleet-menu nav [aria-current]'))?.focus({preventScroll:true});
   },0);
