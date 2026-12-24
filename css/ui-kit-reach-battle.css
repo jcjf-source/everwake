@@ -453,7 +453,9 @@
 @media (max-width: 820px) and (orientation: portrait) {
   #voyage.fleet:not([data-page="fight"], [data-page="view"]) .fleet-menu { border-left-width: 0; border-top-width: 6px; border-image: var(--kr-stone) / 6px 0 0 0 round; }
   #voyage .fleet-menu nav { padding: 3px 4px; gap: 0; }
-  #voyage .fleet-menu nav button { min-height: 40px; }
+  #voyage .fleet-menu nav button { min-height: 38px; }
+  /* The first course stays whole above the foot of a new captain's dock. */
+  #voyage .yard-pick p { min-height: 0; margin: 4px 0 6px; }
   #voyage header button { min-width: 0; }
   #voyage button { border-width: 6px 10px; border-image-width: 7px 12px; padding-inline: 3px; }
 }
