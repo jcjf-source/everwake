@@ -49,13 +49,13 @@ export function recoveryPlan(s,log) {
   };
   if(s.bells) {
     if(log.hits?.special) recommend('felt',2,'Make powder shots quieter. Bow hits also lower Wake.');
-    if(s.hull<info.need.hull) recommend('keel',info.need.weapons+1,'Each hull rank adds three maximum hull.');
+    if(s.hull<info.need.hull) recommend('keel',info.need.weapons+1,'Each Planking rank adds three maximum hull.');
     if(info.gun<info.need.weapons || log.hits?.drag) {
       recommend('point',info.need.weapons+1,'Raise the damage of every bow card.');
       recommend('guns',info.need.weapons+1,'Increase Broadside and side weapon damage.');
     }
     if(s.slots.length<info.need.slots) next('locker','Review fittings','Fit a Mist flask to help absorb damage that gets through guard.');
-    next('lookout','Scout '+info.name,'Check the enemy’s opening attacks, armour and suggested refits.');
+    next('lookout','Scout '+info.name,'Check the enemy’s opening attacks, armour and suggested systems.');
     next('ships','Compare hulls','Try the other starter or change your signature and weapon under Captain’s deck.');
     return steps.slice(0,2);
   }
@@ -63,7 +63,7 @@ export function recoveryPlan(s,log) {
     if (raised.felt>=2) next('stations','Muffled salvo','Train the gun crew to fire a broadside with zero Wake.');
     else recommend('felt',2,'Baffles lower the noise of every gun and unlock Muffled Salvo at rank two.');
   }
-  if (s.hull<info.need.hull) recommend('keel',6,'A hull rank adds three hull and takes one force off each breaker.');
+  if (s.hull<info.need.hull) recommend('keel',6,'A Planking rank adds three hull and takes one force off each breaker.');
   if (log.hits?.chain) {
     recommend('struts',6,'Bulkheads raise guard against a falling chain. Brace after clearing the red lanes.');
     const rank=s.carvings?.[0];
@@ -75,7 +75,7 @@ export function recoveryPlan(s,log) {
   }
   if (info.gun<info.need.weapons) {
     if(raised.guns>raised.point && !quiet) recommend('guns',info.need.weapons,'Every battery rank adds up to three hits on a full broadside.');
-    else recommend('point',info.need.weapons,'Harpoon ranks raise quiet damage. A direct hit also breaks armour.');
+    else recommend('point',info.need.weapons,'Bow weapon ranks raise quiet damage. A direct hit also breaks armour.');
   }
   if (s.slots.length<hullOf(s).slots) next('locker','Fill a spare slot','Fit another part before leaving port.');
   if (log.enemy.sea>0) {
@@ -100,7 +100,7 @@ export function recoveryPlan(s,log) {
     next('ships','Compare hulls','Aim for '+info.need.slots+' fittings with a refit or a larger ship.');
   }
   if(!steps.length) {
-    next('systems','Upgrade ship',SEA_REPORTS[log.enemy.kind][1]);
+    next('systems','Raise a system',SEA_REPORTS[log.enemy.kind][1]);
   }
   return steps.slice(0,2);
 }

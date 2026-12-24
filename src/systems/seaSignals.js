@@ -4,6 +4,7 @@ import { capacity } from '../data/shipyard.js';
 import { sworn } from '../data/banners.js';
 import { SEA_CARDS } from '../bells/seaCards.js';
 import { stockOrder, QUALITY } from '../bells/armoury.js';
+import { works } from '../data/harbourLevels.js';
 import { hexDistance } from '../world/hex.js';
 import { isPlain } from './saveValues.js';
 import { maxHull } from './naval.js';
@@ -15,7 +16,7 @@ const active=(s,m)=>s.bells && m.sea<=s.chains && !s.signals?.[m.id];
 export const completed=(s,sea)=>SIGNALS[sea].filter(m=>s.signals?.[m.id]).length;
 export const signalPrize=(s,sea)=>SEA_CARDS[sea].slice(6).find(card=>!s.bells.learned.includes(card.id));
 export const signalPay=sea=>12+6*sea;
-export const charted=(game,m)=>m.sea<=game.ship.chains && (game.memory.isKnown(m.at) ||
+export const charted=(game,m)=>m.sea<=game.ship.chains && (game.memory.isKnown(m.at) || works(game.ship,'beacon')>0 ||
   game.ship.sites.some(id=>id.endsWith('.3') && regionOf(id.split('.')[0])===m.sea));
 
 // Nearby hails use the actual committed position, including while the

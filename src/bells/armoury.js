@@ -101,7 +101,7 @@ export function setDeck(s,build) {
   const active=equipment({hullId:s.hullId})[0].cards.find(card=>card.id===tuned);
   s.note=HULLS[s.hullId].name+' ready. '+(active?active.name+' tuned. ':'')+
     (role?ROLES_BY_ID.get(role).name+' · '+POSTS[post].name+' posted. ':'')+
-    (cost?cost+' silver spent. ':'')+'Six orders and '+mods.length+'/'+sockets(s)+' sockets filled.';
+    (cost?cost+' silver spent. ':'')+'Six orders and '+mods.length+'/'+sockets(s)+' treasures fitted.';
 }
 export function rigOf(build) {
   return Object.fromEntries(REFITS.map(r=>[r.id,build.mods.includes(r.id)]));

@@ -5,6 +5,7 @@ import { stormy } from '../world/seaWeather.js';
 export function reachWeather(s,w) {
   if (!s) return 'coast';
   if (s.dive) return 'bell';
+  if (s.below) return 'vault';
   const b=s.battle;
   if (b?.breach || b?.kind==='leviathan') return 'abyss';
   if (!b && s.shore) return 'coast';
@@ -16,6 +17,9 @@ export function reachWeather(s,w) {
   return s.quiet?'lee':'ocean';
 }
 
+/** The map draws lightning in a squall, so it thunders in one too (main.js). */
+export const thundery=(s,w)=>reachWeather(s,w)==='squall';
+
 export const SEA_BEDS={
   coast:{wash:.068,washCut:1240,wind:.131,windCut:530,whistle:.097,surf:.25,timber:0,undertone:0},
   lee:{wash:.044,washCut:1150,wind:.126,windCut:510,whistle:.092,surf:.29,timber:.039,undertone:.012},
@@ -23,6 +27,8 @@ export const SEA_BEDS={
   squall:{wash:.18,washCut:4600,patter:.24,wind:.225,windCut:540,whistle:.125,surf:.49,timber:.115,undertone:.025},
   abyss:{wash:.138,washCut:1850,wind:.18,windCut:405,whistle:.09,surf:.46,timber:.103,undertone:.082},
   bell:{wash:.06,washCut:570,wind:.08,windCut:299,surf:.21,timber:.039,undertone:.071,drip:.26,air:.085,muffle:730},
+  // Under an island: water finding its way down, still air, and the surf a long way off through the rock.
+  vault:{wash:.02,washCut:460,wind:.06,windCut:270,surf:.1,timber:0,undertone:.03,drip:.22,air:.08,muffle:520},
 };
 
 export function seaBed({ctx,buffer,filter,gain,loop,surface}) {

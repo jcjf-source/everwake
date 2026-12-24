@@ -2,7 +2,7 @@
  * dock still use the normal island battle and reward rules. */
 import { QUESTS, questAt, progressAt, earned, cacheSilver } from '../data/islandQuests.js';
 import { VAULTS } from '../data/islandVaults.js';
-import { portName } from '../data/archipelago.js';
+import { inText, portName } from '../data/archipelago.js';
 import { sworn } from '../data/banners.js';
 import { near, port } from '../world/seaChart.js';
 import { isPlain, isInt } from './saveValues.js';
@@ -46,7 +46,7 @@ export function islandTask(game) {
 export function journeyOrders(game) {
   const t=islandTask(game);
   if(!t?.nearby) return [];
-  if(!t.ruin) return [{id:'quest.enter',label:'Enter '+t.name,hint:'Explore on foot · Leave at any time'}];
+  if(!t.ruin) return [{id:'quest.enter',label:'Enter '+inText(t.name),hint:'Explore on foot · Leave at any time'}];
   if(!t.job) return ['land','sea'].map(key=>({id:'quest.'+key,label:t.q[key].title,hint:t.q[key].perk}));
   return t.stop?[{id:'quest.step',label:t.stop.action,hint:t.cost || t.name,disabled:t.blocked}]:[];
 }
@@ -73,7 +73,7 @@ function slipPast(s,indices) {
 
 function emerge(s,q,record,loot) {
   const first=!record.haul;
-  s.note=first?'Recovered the '+q.relic+'.':'Returned from '+q.dungeon+'.';
+  s.note=first?'Recovered the '+q.relic+'.':'Returned from '+inText(q.dungeon)+'.';
   if(loot & 1 && !(record.haul & 1)) {
     s.bank+=cacheSilver(q);
     s.note+=' +'+cacheSilver(q)+' silver.';
@@ -97,7 +97,7 @@ export function journeyAction(game,id) {
   }
   if(id==='below.leave') {
     delete s.below;
-    s.note='Back outside '+q.dungeon+'. You can try again.';
+    s.note='Back outside '+inText(q.dungeon)+'. You can try again.';
     return;
   }
   const prior=earned(s,q);
@@ -127,7 +127,7 @@ export function journeyAction(game,id) {
   const gift=earned(s,q);
   if(gift && !prior) s.note+=' '+q[gift].end+' '+q[gift].favour+' · '+q[gift].perk+'.';
   else if(!gift && (record.haul && s.shore===q.deep || record.step===q[record.choice]?.route.length)) {
-    s.note+=' Continue at '+portName(nextIsland(s,q))+'.';
+    s.note+=' Continue at '+inText(portName(nextIsland(s,q)))+'.';
   }
 }
 

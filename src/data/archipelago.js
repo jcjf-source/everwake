@@ -52,3 +52,8 @@ export const docksNeeded = sea => ASKED[sea];
 export const inWords = n => ['no','one','two','three','four','five','six'][n] ?? String(n);
 export const flagship = id => REGIONS[regionOf(id)].at(-1) === id;
 export const portName = id => ARCHIPELAGO.find(p=>p.id===id)?.name;
+/** A name inside a sentence: “the Iron Kiln”, “Hullcourt”, “the Shattered Coast”. */
+export const inText = name => name===SEAS[0].name ? 'the '+name : name.replace(/^The /,'the ');
+/** The same where the sentence needs an article whatever the name has: “the Hullcourt dock”, “the Furnace of the East”. */
+export const withThe = name => 'the '+name.replace(/^The /,'');
+export const asStart = words => words[0].toUpperCase()+words.slice(1);

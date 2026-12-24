@@ -3,7 +3,7 @@ import { hexToPixel, pixelToHex, hexCorners, hexDistance, hexEquals } from '../w
 import { availableMarks, cleared, unlocked, nextLeg } from '../world/seaChart.js';
 import { SEAS, regionOf, flagship } from '../data/archipelago.js';
 import { destination } from '../data/convoys.js';
-import { squallAt, beacons } from '../world/seaWeather.js';
+import { squallAt, beacons, beaconRange } from '../world/seaWeather.js';
 import { chartLight } from './beaconArt.js';
 import { depthWash } from './coastArt.js';
 import { drawEye } from './seaSkyline.js';
@@ -129,7 +129,7 @@ export function sailingChart(canvas, game, choose) {
       if(visible(p)) label('Leviathan',p.x,p.y-size*3,'#ffac92',12);
     }
     const lights=beacons(w,s);
-    for(const lamp of lights) chartLight(c,xy(lamp.at),size);
+    for(const lamp of lights) chartLight(c,xy(lamp.at),size,beaconRange(s));
     const centreEye=xy({q:0,r:0});
     if (visible(centreEye,20*size)) {
       drawEye(c,(x,z)=>({x:centreEye.x+x*size,y:centreEye.y+z*size}),s,true);

@@ -11,7 +11,7 @@ export function detour(w,s,to,marks,verify) {
   const avoid=new Set();
   for(const m of marks) {
     if(m.type!=='hunt' && m.type!=='guard') continue;
-    const reach=m.type==='guard'?0:patrolRange(s,s.wake);
+    const reach=m.type==='guard'?0:patrolRange(s,s.wake,m.sea);
     if(hexDistance(m.at,to)<=reach) continue;
     for(const h of hexesInRange(m.at,reach)) avoid.add(w.tileAt(h));
   }

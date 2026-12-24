@@ -76,9 +76,12 @@ try {
   assert.ok(await s.click('#descent-back'));
   await wait('!document.getElementById("descent").open', 'public return to pass');
   for (const data of [gathered, returned]) {
-    const result = await s.ev(`import('./src/systems/persistence.js').then(m => m.parseSave(${JSON.stringify(JSON.stringify(data))}))`);
-    assert.equal(result.ok, false);
-    assert.match(result.error, /its playtest/);
+    // A voyage it can't open is kept as it is, and the first land is played on.
+    const result = await s.ev(`import('./src/systems/persistence.js').then(m => {
+      const r = m.parseSave(${JSON.stringify(JSON.stringify(data))});
+      return r.ok ? { zone: r.game.world.zoneId, ship: !!r.game.ship, reach: m.serializeGame(r.game).zones.drownedReach } : r;
+    })`);
+    assert.deepEqual(result, { zone: 'firstLand', ship: false, reach: data.zones.drownedReach });
   }
   assert.deepEqual(s.logs.filter(l => /EXC |LOG error|THREE.WebGLProgram/.test(l)), []);
   console.log('Ordinary game keeps the harbour locked and the cliff stair usable.');

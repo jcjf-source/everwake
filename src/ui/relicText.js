@@ -54,6 +54,7 @@ export function relicRefusalNote(reason) {
     case 'inBattle': return 'not during a battle';
     case 'noExpedition': return 'set out first';
     case 'notHere': return 'at home, a camp or an attuned waystone';
+    case 'notDocked': return 'at a secure dock';
     default: return 'not now';
   }
 }
@@ -67,6 +68,7 @@ export function describeRelicRefused(reason) {
     case 'inScene': return 'Not now: answer the scene first';
     case 'noExpedition': return 'Set out first';
     case 'notHere': return 'You can change relics at the sanctuary, a camp, an attuned waystone, a fallen keep or a lair.';
+    case 'notDocked': return 'You can change relics beside your ship, at Lantern Isle or any island you have secured.';
     default: return `You cannot do that (${reason})`;
   }
 }

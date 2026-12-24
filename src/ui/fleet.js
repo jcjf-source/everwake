@@ -1,13 +1,13 @@
-import { playtestKept } from '../world/zones.js';
+import { playtest, saveLine } from './voyageSave.js';
 import { fittingText } from '../bells/shipFit.js';
 import { bannerText, fittingUsage, mateText, prowText } from '../bells/shipText.js';
 import { deckButton } from './crewOrders.js';
 import { waterAt } from '../world/seaRegions.js';
 import { seaBrief } from './seaRules.js';
-import { beacons, BEACON_RANGE, BEACON_HUSH, stormy } from '../world/seaWeather.js';
+import { beacons, beaconRange, BEACON_HUSH, stormy } from '../world/seaWeather.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { landPath, seaPath, port, cleared } from '../world/seaChart.js';
-import { SEAS, REGIONS, docksNeeded, inWords, regionOf, flagship, portName } from '../data/archipelago.js';
+import { SEAS, REGIONS, docksNeeded, inWords, regionOf, flagship, inText, portName } from '../data/archipelago.js';
 import { HULLS, PARTS, hullOf, knots } from '../data/shipyard.js';
 import { diveList, showDive } from './dive.js';
 import { OFFICERS, drills, mate, renown, landingRules, landingRank } from '../data/company.js';
@@ -36,7 +36,7 @@ import { destination, FIGUREHEADS } from '../data/convoys.js';
 import { pilots, escorts, prows, convoyLead } from './pilots.js';
 import { seaLog, timeLog } from './seaLog.js';
 import { locker } from './locker.js';
-import { plan, plotIntercept, shelterName } from './sailing.js';
+import { chaseOrder, plan, plotIntercept, shelterName } from './sailing.js';
 import { courseLabel, seaWatch } from './seaOutlook.js';
 import { inSight } from '../world/seaLife.js';
 import { deepSailing } from '../world/seaLanes.js';
@@ -47,6 +47,7 @@ import { lastWatchPanel } from './lastWatch.js';
 import { firstLight, signalButton, signalPage } from './signals.js';
 import { charted, hails } from '../systems/seaSignals.js';
 import { coastBook, departure, nextPort, seaOpened } from './firstChain.js';
+import { seaTale, seaTales } from './seaTale.js';
 import { coastRoutes, firstVoyage, hasDock, prizeHeld } from '../systems/firstChain.js';
 import { daybreak } from './daybreak.js';
 
@@ -146,7 +147,7 @@ export function fleetPanel(dialog,options,show) {
     const count=(n,label)=>n+' '+label+(n===1?'':'s');
     return `<h3>Captain’s log</h3><p>${objective(s)}</p>
       ${signalButton(game)}
-      ${coastBook(game,true)}
+      ${seaTales(game)}${coastBook(game,true)}
       ${lookoutButton(s,sighting())}
       <div class="fleet-summary">Tide ${s.season+1} · ${s.miles} nm · ${count(s.kills,'naval win')} · ${count(s.contracts,'contract')} · ${count(s.losses,'rescue')}</div>
       <p>${s.visits.length-1}/42 islands visited · ${s.sites.length}/168 sites cleared · ${s.chains}/6 chains broken · ${count(s.victories,'Leviathan')} slain</p>
@@ -156,13 +157,13 @@ export function fleetPanel(dialog,options,show) {
       <button data-export>Export campaign</button>
       ${s.finished?tab('dawn','Replay the first morning'):''}
       ${s.chains?tab('sever','Replay chain '+s.chains):''}
-      ${s.shore==='harbour'?'<button data-trial>Skiff trial</button>':''}${buttons(menu.filter(o=>['tow','season','abandon'].includes(o.id)))}</div>
+      ${playtest() && s.shore==='harbour'?'<button data-trial>Skiff trial</button>':''}${buttons(menu.filter(o=>['tow','season','abandon'].includes(o.id)))}</div>
       ${lanternLog(s)}${timeLog(s)}${lastWatchPanel(s)}
       <p>${beacons(w,s).length}/18 beacons lit. Visit Pilots at any secure dock to escort a tender.</p>
       ${lightList()}
       <p>Each sea awards a prize for breaking its first blockade and another for defeating seven marked patrols.</p>
       ${s.flotsam?'<p>Salvage · '+s.flotsam.cargo+' cargo is still afloat. Cast off and plot for your wreck. The next cargo wreck will replace it.</p>':''}
-      <p>${playtestKept()?'Progress is saved on this device.':'Progress stays in this tab.'} Export a save for another session. Import it through the game menu in a Reach preview.</p>
+      <p class="save-line">${text(saveLine(options.saveStatus?.()))} Export campaign for a copy to keep. Menu → Import save loads it again.</p>
       ${s.reports.map(note=>'<p class="log-line">'+text(note)+'</p>').join('')}`;
   }
   function lightList() {
@@ -177,7 +178,7 @@ export function fleetPanel(dialog,options,show) {
         <small>${distance(b)} nm · ${action}</small></button>`;
     };
     return `<details class="legend coast-lights"><summary>Beacon routes</summary>
-      <p>Within ${BEACON_RANGE} nm of a lit mooring, lose ${BEACON_HUSH} Wake per mile. No squalls or pursuit.
+      <p>Within ${beaconRange(s)} nm of a lit mooring, lose ${BEACON_HUSH} Wake per mile. No squalls or pursuit.
       Patrols and blockades still fight. Powder can still call a breach while the Leviathan lives.</p>
       <div class="fleet-grid">${lights.sort((a,b)=>distance(a)-distance(b)).map(lead).join('')}</div></details>`;
   }
@@ -193,9 +194,10 @@ export function fleetPanel(dialog,options,show) {
   function watch() {
     if(!deepSailing(s)) return '';
     const {chase,wash}=seaWatch(w,s);
+    const offer=chase && !chase.near && chaseOrder(game,chase);
     return `${wash?'<p class="alert">'+wash+'</p>':''}
-      ${chase && !chase.near?`<button data-intercept="${chase.target.id}">Intercept ${chase.name} · ${chase.bearing}
-        <small>${chase.payout?'Save '+chase.target.cutter.name+' · '+chase.payout:'Hunting beyond the patrols'}</small></button>`:''}
+      ${offer?`<button data-intercept="${chase.target.id}">Intercept ${chase.name} · ${chase.bearing}
+        <small>${offer.late?'Flare will be out':chase.payout?'Save '+chase.target.cutter.name+' · '+chase.payout:'Hunting beyond the patrols'}</small></button>`:''}
       <details class="legend"><summary>Reading the water</summary>${readingWater()}</details>`;
   }
   function sea(menu) {
@@ -231,7 +233,7 @@ export function fleetPanel(dialog,options,show) {
           <div class="fleet-grid">${buttons(matching('claim.'+key+'.'+chosen.id))}</div>
           <p>Your other fittings stay in the locker. You can swap them at any secure dock.</p>
           ${tab('prizes','Back to prizes')}`;
-        return `<h3>Prize from ${SEAS[sea].name}</h3><p>${key%2?'Seven patrols defeated':'First blockade broken'}.
+        return `<h3>Prize from ${inText(SEAS[sea].name)}</h3><p>${key%2?'Seven patrols defeated':'First blockade broken'}.
           ${cards.length?'Choose one fitting for your fleet or sell the prize.':'You own every fitting in this sea. Sell the prize for silver.'}</p>
           <div class="fleet-grid">${cards.map(p=>`<button class="fitting" data-pick="${p.id}">
             <small>${fittingUsage(s,p.id)}</small>
@@ -294,13 +296,13 @@ export function fleetPanel(dialog,options,show) {
         // Nothing sailed yet: a ship to choose, somewhere to go, and the deck.
         if (s.bells && !options.showAll && !hasDock(s) && !s.miles && !s.kills) return `${dockHulls(s,menu,true)}
           <div class="fleet-grid">${plot}${deckButton(s,w.shipping.bells)}</div>
-          <p>${playtestKept()?'This playtest saves on this device. Export a file from the Log for a copy to keep.':'This playtest saves in this tab. Export a file from the Log before closing it.'}</p>`;
+          <p class="save-line">${text(saveLine(options.saveStatus?.()))} Export a file from the Log for a copy to keep.</p>`;
         return `${seaOpened(game)}${dockHulls(s,menu)}
           <div class="fleet-grid">${boss?`<button ${tune?'':'class="coast-course" '}data-order="boss"><strong>${boss.label}</strong><small>${boss.hint}</small></button>`:''}${plot}${buttons(menu.filter(o=>o.id==='cast' || o.id==='rest' && !plot || o.id==='refit'&&!o.disabled),boss || plot || tune?'':'cast')}
           ${deckButton(s,w.shipping.bells)}
-          ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Upgrade ship')}</div>
+          ${tab('locker','Fittings · '+s.slots.length+'/'+hullOf(s).slots)}${tab('systems','Systems')}</div>
           ${lastWatchPanel(s,true)}
-          ${s.miles?coastBook(game)+signalButton(game):''}
+          ${s.miles?coastBook(game)+seaTale(game,s.chains)+signalButton(game):''}
           ${plot?'<div class="fleet-grid">'+buttons(menu.filter(o=>o.id==='rest'))+'</div>':''}
           ${seaBrief(s.convoy?.sea??s.chains,null,s)}
           ${launchButton(s)}${stationsButton(s)}${lookoutButton(s,sighting())}
@@ -311,7 +313,7 @@ export function fleetPanel(dialog,options,show) {
           <div class="sea-title">On board</div>${s.slots.map(id=>'<p class="log-line"><b>'+PARTS[id].name+'</b> · '+fittingText(s,id)+'</p>').join('')}
           <p>${SEAS[Math.min(5,s.chains)].lore}</p>
           <div class="fleet-grid">${tab('progress','Regional charts')}<button data-export>Export campaign</button></div>
-          <p>${playtestKept()?'This playtest saves on this device. Export a file for a copy to keep.':'This playtest saves in this tab. Export a file before closing it.'}</p>`;
+          <p class="save-line">${text(saveLine(options.saveStatus?.()))} Export a file for a copy to keep.</p>`;
       }
     }
   }

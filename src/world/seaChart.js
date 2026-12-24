@@ -135,7 +135,7 @@ export function seaPath(w,s,dest) {
   if (!s.quiet) return findPath(s.at,dest,{costOf:h=>w.isSailable(h) ? 1 : Infinity}).path ?? null;
   const risk=new Set(),costs=new Map();
   for (const m of availableMarks(w,s)) if (m.type==='hunt' || m.type==='guard') {
-    for (const at of hexesInRange(m.at,m.type==='hunt'?patrolRange(s,s.wake):0)) risk.add(w.tileAt(at));
+    for (const at of hexesInRange(m.at,m.type==='hunt'?patrolRange(s,s.wake,m.sea):0)) risk.add(w.tileAt(at));
   }
   return findPath(s.at,dest,{costOf:h=>{
     const tile=w.tileAt(h);
@@ -172,7 +172,7 @@ function forecastStep(w,s) {
     if(!hull) return {at,...weather,hull,foundered:true};
     const here=w.chart.passages.get(w.tileAt(at));
     const contact=here?.guard && active.has(here.guard)?here.guard:
-      here?.hunts.find(m=>active.has(m) && hexDistance(at,m.at)<=patrolRange(s,wake))
+      here?.hunts.find(m=>active.has(m) && hexDistance(at,m.at)<=patrolRange(s,wake,m.sea))
         ?? roamingContact(w,s,tracks,at,s.miles+i,wake);
     const stop=here?.port;
     const chase=!s.finished && !weather.beacon && !stop && wake>=70 && s.crossing+i>=18;

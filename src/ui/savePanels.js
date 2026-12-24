@@ -28,26 +28,36 @@ const closeModal = (d) => { if (d.open) d.close(); };
  */
 export function createConfirmPanel(el, handlers) {
   let settle = null;
+  let asked = null; // the question now up, answered or not
   const finish = (answer) => {
     const s = settle;
     settle = null;
     closeModal(el.dialog);
     if (s) s(answer);
   };
+  let must = false; // the question has no safe way out: it stays up until one of its two buttons is pressed
+  const dismiss = () => { if (!must) finish(false); };
   el.confirm.addEventListener('click', () => finish(true));
   el.cancel.addEventListener('click', () => finish(false));
-  el.exportFirst.addEventListener('click', () => { el.message.textContent = handlers.onExport(); });
-  el.dialog.addEventListener('cancel', (e) => { e.preventDefault(); finish(false); });
-  el.dialog.addEventListener('click', (e) => { if (e.target === el.dialog) finish(false); });
+  let onExport = handlers.onExport;
+  el.exportFirst.addEventListener('click', () => { el.message.textContent = onExport(); });
+  el.dialog.addEventListener('cancel', (e) => { e.preventDefault(); dismiss(); });
+  // (A phone's Back, pressed twice, closes a dialog even where `cancel` is prevented.)
+  el.dialog.addEventListener('close', () => { if (settle && must) openModal(el.dialog); });
+  el.dialog.addEventListener('click', (e) => { if (e.target === el.dialog) dismiss(); });
 
   return {
     /**
      * Ask; resolves true only if the player confirms.
-     * @param {{ title: string, lines: string[], confirm: string, cancel: string }} text
-     * @param {{ offerExport?: boolean }} [opts]
+     * @param {{ title: string, lines: string[], confirm: string, cancel?: string }} text without `cancel`, there is only
+     *   something to be told: the one button.
+     * @param {{ offerExport?: boolean, exportText?: string, exportAs?: () => string, calm?: boolean, must?: boolean }} [opts]
+     *   `exportText`, `exportAs`: another file than the current save. `calm`: nothing is destroyed by confirming.
+     *   `must`: Escape and the backdrop don't answer it, and nor does another question: that one waits its turn.
      * @returns {Promise<boolean>}
      */
-    ask(text, { offerExport = false } = {}) {
+    async ask(text, { offerExport = false, exportText = 'Export save first', exportAs = handlers.onExport, calm = false, must: hold = false } = {}) {
+      while (settle && must) await asked;
       if (settle) finish(false);
       el.title.textContent = text.title;
       el.lines.replaceChildren(...text.lines.map((line) => {
@@ -56,12 +66,19 @@ export function createConfirmPanel(el, handlers) {
         return p;
       }));
       el.confirm.textContent = text.confirm;
-      el.cancel.textContent = text.cancel;
+      el.cancel.textContent = text.cancel ?? '';
+      el.cancel.hidden = !text.cancel;
+      el.confirm.classList.toggle('hud-button--danger', !calm);
+      el.confirm.classList.toggle('hud-button--primary', calm);
       el.exportFirst.hidden = !offerExport;
+      el.exportFirst.textContent = exportText;
+      onExport = exportAs;
+      must = hold;
       el.message.textContent = '';
       openModal(el.dialog);
-      el.cancel.focus(); // the safe choice has focus
-      return new Promise((resolve) => { settle = resolve; });
+      (calm ? el.confirm : el.cancel).focus(); // the safe choice has focus
+      asked = new Promise((resolve) => { settle = resolve; });
+      return asked;
     },
     get open() { return el.dialog.open; },
   };

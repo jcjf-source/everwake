@@ -3,7 +3,7 @@ import { regionOf } from './archipelago.js';
 /** Fly a single regional standard. One, three and six sworn outposts
  * earn its three ranks. Keep the honours on subsequent tides. */
 export const BANNERS=[
-  {name:'First light', colour:'#68d0b6', perk:n=>'Powder makes '+n*2+' less Wake.'},
+  {name:'Lamplighter', colour:'#68d0b6', perk:n=>'Powder makes '+n*2+' less Wake.'},
   {name:'Heart of oak', colour:'#eabd6a', perk:n=>'Damage control restores '+n+' more hull.'},
   {name:'Winter star', colour:'#b5edff', perk:n=>'Weak-point hits grant '+n*2+' guard.'},
   {name:'Black chimney', colour:'#fb7e4b', perk:n=>'Opening broadside ignites the enemy for '+n+' rounds.'},

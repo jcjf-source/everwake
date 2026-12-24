@@ -1,6 +1,6 @@
-import { COAST_LINES, KEEPER_NOTES } from '../data/keeperNotes.js';
-import { SEAS, docksNeeded, flagship, inWords, portName, regionOf } from '../data/archipelago.js';
-import { cleared, mooring } from '../world/seaChart.js';
+import { COAST_END, COAST_LINES, COAST_MORNING, KEEPER_NOTES } from '../data/keeperNotes.js';
+import { SEAS, docksNeeded, flagship, inText, inWords, portName, regionOf } from '../data/archipelago.js';
+import { cleared } from '../world/seaChart.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { coastPorts, coastRoutes, nextSite, onCoast, sentriesToGo } from '../systems/firstChain.js';
 import { atYard, progressIn } from '../systems/fleet.js';
@@ -8,8 +8,8 @@ import { refitProgress } from '../systems/shipyard.js';
 import { bearing } from './sailing.js';
 import { FOES } from '../systems/naval.js';
 
-function lamps(count) {
-  return '<span class="coast-lamps" aria-hidden="true">'+Array.from({length:docksNeeded(0)},(_,i)=>i+1).map(i=>
+export function lamps(count,need) {
+  return '<span class="coast-lamps" aria-hidden="true">'+Array.from({length:need},(_,i)=>i+1).map(i=>
     '<i class="'+(i<=count?'lit':'')+'"></i>').join('')+'</span>';
 }
 
@@ -41,7 +41,7 @@ export function seaOpened(game) {
   if(!s.bells || s.chains!==1 || s.season || !flagship(s.shore) || regionOf(s.shore) || progressIn(s,1)) return '';
   const {grade,wins,price,goal}=refitProgress(s);
   const news=[goal!==null && wins>=goal && s.chains>=grade?'enlarge your ship for '+price+' silver':'','buy rare gear',
-    'sail '+SEAS[1].name.replace(/^The /,'the ')].filter(Boolean);
+    'sail '+inText(SEAS[1].name)].filter(Boolean);
   return `<p class="coast-next"><b>The first chain is broken.</b> New: ${news.join(', ')}.</p>`;
 }
 
@@ -58,7 +58,7 @@ export function coastBook(game,log=false) {
   const ports=coastPorts(s).length;
   const need=docksNeeded(0),count=Math.min(need,ports);
   const title=s.chains?'Chain broken':count===need?portName('crown'):'The missing keepers';
-  const text=s.chains?'The first chain lies slack. The keepers’ chairs are dry again.':
+  const text=s.chains?s.finished?COAST_MORNING:COAST_END:
     cleared(s,'crown')?'Challenge the Keeper of the Shoals from the Crown dock.':COAST_LINES[count===need?COAST_LINES.length-1:count];
   const canLeave=!s.shore || atYard(game);
   // The dock's lit order already names the first of them.
@@ -66,7 +66,7 @@ export function coastBook(game,log=false) {
   const routes=canLeave && !s.chains?coastRoutes(game).filter(r=>r.distance && r.id!==named).slice(0,log?6:2):[];
   const notes=log && s.sites.filter(id=>id.endsWith('.3')).map(id=>keeperEntry(s,id.split('.')[0])).join('');
   const launch=s.shore?'Cast off &amp; plot':'Plot a course';
-  const head=`<div class="coast-head"><strong>${title}</strong>${lamps(count)}<span>${count}/${need}</span></div>`;
+  const head=`<div class="coast-head"><strong>${title}</strong>${lamps(count,need)}<span>${count}/${need}</span></div>`;
   const body=`<p>${text}</p>${!count?'<p>Choose any '+inWords(need)+' islands. Break the blockade, beat the sentries, then the last guard ashore.</p>':''}
     ${routes.length?`<b>${launch}</b><div class="fleet-grid">${routes.map(route=>course(game,route)).join('')}</div>`:''}
     ${log?notes:'<button class="coast-log" data-tab="log">Read the log</button>'}`;
@@ -78,7 +78,7 @@ export function shoreHint(game,mission,dock) {
   const {ship:s}=game;
   if(!onCoast(s)) return '';
   if(cleared(s,s.shore)) {
-    return keeperEntry(s,s.shore)+(dock?'':'<button class="coast-course" data-walk="dock">Walk back to your ship</button>');
+    return (dock?'':'<button class="coast-course" data-walk="dock">Walk back to your ship</button>');
   }
   const n=nextSite(s);
   const task=n===0?'Search it for supplies':n===3?'Beat the last guard to open the dock':

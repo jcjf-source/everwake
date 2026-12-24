@@ -3,7 +3,7 @@
  * first land's first tasks (ui/firstTask.js). At sea the compass already says
  * it. Read from the ship, the moorings and the unfinished sites, so there is
  * no step to go stale. The lit button of the action row follows the same step. */
-import { REGIONS, SEAS, docksNeeded, flagship, inWords, portName, regionOf } from '../data/archipelago.js';
+import { REGIONS, SEAS, docksNeeded, flagship, inWords, portName } from '../data/archipelago.js';
 import { moored, siteOrders } from '../systems/fleet.js';
 import { coastPorts, sentriesToGo, siteToTake } from '../systems/firstChain.js';
 import { canTune } from '../bells/tuning.js';

@@ -1,3 +1,4 @@
+import { dawnCues } from './battleCues.js';
 import { passageView } from '../render/passageView.js';
 import { hullOf } from '../data/shipyard.js';
 import { createAbyssView } from '../render/abyssView.js';
@@ -21,7 +22,7 @@ export function severed(n) {
 }
 
 /** A replayable view only. No orders, timeouts, rewards or save writes. */
-export function daybreak(dialog,{game,quality,motion,exportSave},chain=0) {
+export function daybreak(dialog,{game,quality,motion,exportSave,sfx,score},chain=0) {
   const s=game.ship;
   const cut=chain?severed(chain):null;
   const tier=cut && TIERS.find(t=>t.chains===chain);
@@ -55,6 +56,9 @@ export function daybreak(dialog,{game,quality,motion,exportSave},chain=0) {
     current:()=>game,quality:()=>quality,motion,vessel:()=>boat,dawn:true,
   });
   view.point(cut?cut.pillar:0);
+  const {sounds,song,wait}=dawnCues(chain,motion);
+  score?.(song,wait);
+  for(const [name,delay] of sounds) sfx?.play(name,delay);
   get('h2').focus({preventScroll:true});
   function scenery(on) {
     set.toggleAttribute('data-scenery',on);

@@ -1,4 +1,4 @@
-import { SEAS, portName, regionOf } from '../data/archipelago.js';
+import { SEAS, inText, portName, regionOf } from '../data/archipelago.js';
 import { SIGNAL_LIST, SIGNALS, HAIL_RANGE, pendingHand } from '../data/seaSignals.js';
 import { MOUNTS, QUALITY, fittedDeck, rigOf } from '../bells/armoury.js';
 import { commands } from '../bells/cards.js';
@@ -89,7 +89,7 @@ export function signalPage(game,menu,buttons,result,steer,region) {
       <div class="signal-routes">${list.map(m=>{
         const seen=charted(game,m);
         const label=seen?(!away?'Return to your ship':s.shore?'Cast off &amp; plot':'Plot course')+' · ~'+dist(m)+' nm':
-          'Look between '+portName(m.a)+' and '+portName(m.b);
+          'Look between '+inText(portName(m.a))+' and '+inText(portName(m.b));
         return `<button data-signal-course="${m.id}" ${seen&&away?'':'disabled'}>
           <strong>${seen?m.name:names[m.model]}</strong><small>${label}</small></button>`;
       }).join('')}</div>
@@ -108,6 +108,6 @@ export function guidePage(game,menu,mission) {
   const offers=menu.filter(o=>o.id.startsWith('guide.'));
   if(!offers.length) return '';
   return `<div class="signal-guide"><strong>A guide knows a path inland</strong>
-    <p>Bypass one sentry in ${SEAS[regionOf(game.ship.shore)].name}. Give up its cargo and the chance to swear an oath here.</p>
+    <p>Bypass one sentry in ${inText(SEAS[regionOf(game.ship.shore)].name)}. Give up its cargo and the chance to swear an oath here.</p>
     <div class="fleet-grid">${offers.map(o=>`<button data-order="${o.id}">${o.label}<small>${mission[Number(o.id.at(-1))].name}</small></button>`).join('')}</div></div>`;
 }

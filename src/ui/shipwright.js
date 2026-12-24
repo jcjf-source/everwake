@@ -20,7 +20,7 @@ const stories=[
   'The rigging sings before the storm arrives. Carry the squall into battle to crew both guns and still have a hand to brace.',
   'Old furnace doors line her keel. Let the armour take the first blow while the crew prepares a broadside.',
   'The watch bill still carries names from before the flood. The guns speak through silk while the hold fills with plunder.',
-  'The wheel turns in time with the eclipse. Her eight sockets were cut to carry the spoils of all six seas.',
+  'The wheel turns in time with the eclipse. Her eight berths were cut to carry the spoils of all six seas.',
 ];
 
 export function comparison(s,ship) {
@@ -48,7 +48,7 @@ function progress(ship,menu) {
   const refit=menu.find(o=>o.id==='refit');
   if(!goal) return '<p class="fully-built">All 8 fitting slots open · '+wins+' wins on this hull</p>';
   const need=ship.chains<grade?' · Break '+chainCount(grade):'';
-  const socket=ship.bells && hullOf(ship).slots%2===1?' · +1 upgrade socket':'';
+  const socket=ship.bells && hullOf(ship).slots%2===1?' · +1 treasure place':'';
   const next=nextUnownedTier(ship);
   const left=ship.bank-price;
   const after=ship.bells && refit && left>=0 && next?
@@ -57,7 +57,7 @@ function progress(ship,menu) {
     <div><strong>Refit ${grade+1}</strong> <span>${wins}/${goal} wins${need}</span></div>
     <meter aria-label="Naval wins towards next refit" min="0" max="${goal}" value="${Math.min(wins,goal)}"></meter>
     <small>+7 hull · +1 slot · +4 hold · +1 knot${socket}</small>${after}
-    ${refit?`<button data-order="refit" ${refit.disabled?'disabled':''}>Expand for ${price} silver</button>`:''}</div>`;
+    ${refit?`<button data-order="refit" ${refit.disabled?'disabled':''}>Refit for ${price} silver</button>`:''}</div>`;
 }
 
 const tierPrice=(s,t)=>s.chains<t.chains?'Break '+chainCount(t.chains):t.price?t.price+' silver':'Free';
@@ -76,7 +76,7 @@ function blueprint(ship) {
     <b>Hull cards</b> ${hull.cards.map(c=>c.name+(build.tuned===c.id?' · Tuned':'')).join(' + ')}
     ${role?`<div><b>${role.name}</b> · ${POSTS[build.post].name} posted</div>`:''}
     <div>${weapon.name} · ${fitting.name}</div>
-    <div>${build.signature?INDEX[build.signature].name:'No signature'} · ${build.mods.length}/${sockets(ship)} upgrades</div>
+    <div>${build.signature?INDEX[build.signature].name:'No signature'} · ${build.mods.length}/${sockets(ship)} treasures</div>
   </div>`;
 }
 
@@ -176,7 +176,7 @@ export function shipwright(s,menu,i) {
     <p class="yard-fittings"><b>${active?'Aboard':owned?'In this berth':'Inherited'} · ${ship.slots.length}/${h.slots}</b> ${layout}</p>
     <p class="hull-lore">${s.bells && i<2?stories[i].split('. ')[0]+'. '+equipment({hullId:i})[0].style:stories[i]}</p>
     ${portraits(s,i)}
-    <p>Systems carry over. Each ship keeps its ${s.bells?'deck, upgrades, ':''}fittings, station orders and refits. A new hull takes your current fittings in slot order.</p>
+    <p>Systems carry over. Each ship keeps its ${s.bells?'deck, treasures, ':''}fittings, station techniques and refits. A new hull takes your current fittings in slot order.</p>
   </div>`;
 }
 

@@ -3,7 +3,6 @@
 import * as T from '../vendor/three.module.min.js';
 import { sculpture, brass, ember } from './seaSculpture.js';
 import { BASE_HEX_SIZE } from './camera.js';
-import { BEACON_RANGE } from '../world/seaWeather.js';
 
 const {PI,sin,cos}=Math;
 const glass=2.19;
@@ -39,10 +38,16 @@ export function signalOnCoast(land,b,size,radius,glow) {
   tower.scale.setScalar(size);
   tower.position.set(radius*.64,0,radius*.41);
   land.add(tower);
-  const head=new T.Group();
+  const head=lampHead(size,glow);
   head.position.copy(tower.position);
   head.position.y=glass*size;
   land.add(head);
+  return t=>{head.rotation.y=sweep(b,t);};
+}
+
+/** The glow of a lamp and the beam it turns, for a tower seen from the waterline. */
+export function lampHead(size,glow) {
+  const head=new T.Group();
   const ray=new T.Mesh(new T.CylinderGeometry(.7,26,302,14,1,true),new T.ShaderMaterial({
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
     vertexShader:`
@@ -67,7 +72,7 @@ export function signalOnCoast(land,b,size,radius,glow) {
     lamp.scale.setScalar(size*2.2);
     head.add(lamp);
   }
-  return t=>{head.rotation.y=sweep(b,t);};
+  return head;
 }
 
 function shine(c,p,r) {
@@ -120,10 +125,10 @@ export function lightAtSea(c,b,project,view,t,gl) {
   c.restore();
 }
 
-export function chartLight(c,p,size) {
-  // The wash suggests the reach of the beacon. Route calculations use
+export function chartLight(c,p,size,miles) {
+  // The wash suggests the reach of the beacon in miles. Route calculations use
   // exact distance from the mooring, including at the overlap of two lights.
-  const r=size*BEACON_RANGE*1.62;
+  const r=size*miles*1.62;
   c.save();
   const light=c.createRadialGradient(p.x,p.y,0,p.x,p.y,1.13*r);
   light.addColorStop(0,'#ffc7754a');

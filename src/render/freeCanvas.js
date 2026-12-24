@@ -13,8 +13,24 @@ export function restCanvas(canvas) {
 /** A canvas that is done with for good: its context goes at once. (Call it after the renderer's own `dispose`.) */
 export function dropCanvas(canvas) {
   restCanvas(canvas);
-  const gl = canvas.getContext('webgl2'); // (the one it has; null for a 2D canvas)
+  // (The one it has. Either is null for a canvas with the other kind of context, or a 2D one.)
+  const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
   if (gl && !gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext();
+}
+
+/**
+ * Take down a stage of the game's own: everything in `scene` and `others`, the renderer, and its canvas's context.
+ * Geometry shared with another view may be among it: that view's renderer sends it again when next drawn.
+ */
+export function strikeStage({ canvas, renderer, scene, others = [] }) {
+  const held = new Set(others.filter(Boolean));
+  scene.traverse((o) => {
+    // (A light holds its shadow map.)
+    for (const it of [o.geometry, o.customDepthMaterial, o.isLight ? o : null, ...[o.material ?? []].flat()]) if (it) held.add(it);
+  });
+  for (const it of held) it.dispose();
+  renderer.dispose();
+  dropCanvas(canvas);
 }
 
 /**

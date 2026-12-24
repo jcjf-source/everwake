@@ -1,3 +1,4 @@
+import { winsOn } from '../data/harbourLevels.js';
 import { bannerText, systemText } from '../bells/shipText.js';
 import { COAST_LINES } from '../data/keeperNotes.js';
 import { makeBook } from '../bells/armoury.js';
@@ -38,7 +39,7 @@ export { chainsForHull };
 
 export function refitProgress(s) {
   const grade=gradeOf(s);
-  const wins=s.hullWins?.[s.hullId]??0;
+  const wins=winsOn(s);
   return {grade,wins,price:refitCost(s),goal:hullOf(s).slots>=8?null:REFIT_WINS[grade]};
 }
 
@@ -59,8 +60,8 @@ export function yardOrders(s) {
   const {grade,wins,price,goal}=refitProgress(s);
   if (goal!==null) {
     const ready=wins>=goal && s.chains>=grade;
-    const hint=ready?'Refit · '+price+' silver':s.chains<grade?'Break '+grade+' chains':wins+'/'+goal+' wins on this hull';
-    order('refit','Expand '+hullOf(s).name,hint,!ready||price>s.bank);
+    const hint=ready?price+' silver':s.chains<grade?'Break '+grade+' chains':wins+'/'+goal+' wins on this hull';
+    order('refit','Refit '+hullOf(s).name,hint,!ready||price>s.bank);
   }
   HULLS.forEach((h,i)=>{
     const owned = s.fleet.includes(i);

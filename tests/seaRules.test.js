@@ -221,7 +221,8 @@ test('the route and actual waters agree on Glass Wake, kelp risk and the opening
     assert.ok(arrivalAdvice(i,route.arrival));
   }
   const sound=mooring(w,REGIONS[2][0]);
-  assert.equal(weatherStep(w,s,sound,3,20).wake,21);
+  assert.equal(weatherStep(w,s,sound,2,20).wake,21);
+  assert.equal(weatherStep(w,s,sound,3,20).wake,20);
   const kelp=w.cells.find(h=>w.tileAt(h)?.sea==='kelp' && waterAt(w,s,h)===4);
   assert.ok(kelp);
   assert.equal(weatherStep(w,s,kelp,1,20).wake,20);

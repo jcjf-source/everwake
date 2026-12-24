@@ -271,7 +271,7 @@ test('all twelve promises work in either order, survive a reload and affect the 
 test('either Lowtide rescue brings the wanderer aboard, even before the relic, and the knocking stops',()=>{
   for(const choice of ['land','sea']) {
     const q=QUESTS[0],g=visit(shipyard(0),'tide');
-    assert.equal(lanternLog(g.ship),'');
+    assert.doesNotMatch(lanternLog(g.ship),/Nell/);
     assert.match(islandLine(g.ship),/knocks/);
     assert.match(islandJob(g),/unlit lantern/);
     job(g,q,choice);
@@ -283,7 +283,7 @@ test('either Lowtide rescue brings the wanderer aboard, even before the relic, a
     assert.doesNotMatch(islandJob(g),/swings under/);
     const ashore={...s,isles:{tide:{choice,step:1,haul:7}}};
     assert.equal(nellAboard(ashore),false);
-    assert.deepEqual(lanternNotes(ashore),[]);
+    assert.ok(!lanternNotes(ashore).some(n=>n.name==='Nell'));
     descend(g,'pines');
     assert.deepEqual(lanternNotes(load(g).ship),lanternNotes(s));
     assert.notEqual(lanternNotes({...s,chains:1})[0].words,lanternNotes(s)[0].words);

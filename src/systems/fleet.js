@@ -9,7 +9,7 @@ import { canTune } from '../bells/tuning.js';
 import { answerSignal, guideOrders, hails, signalOptions, spendWatch, useGuide } from './seaSignals.js';
 import { onCoast, coastObjective, hasDock, prizeHeld, sentriesToGo } from './firstChain.js';
 import { hashInts } from '../core/rng.js';
-import { SEAS, REGIONS, regionOf, flagship, portName, docksNeeded, inWords } from '../data/archipelago.js';
+import { SEAS, REGIONS, regionOf, flagship, portName, docksNeeded, inWords, inText, withThe, asStart } from '../data/archipelago.js';
 import { capacity, fitted, PARTS, HULLS } from '../data/shipyard.js';
 import { LEGENDS, legendFoe } from '../data/legends.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
@@ -18,7 +18,7 @@ import { waterAt } from '../world/seaRegions.js';
 import { availableMarks, cleared, near, mooring, port, seaPath, nextLeg, unlocked, shoreLineup } from '../world/seaChart.js';
 import { commission, yardOrders, refit, berthOrder as choice } from './shipyard.js';
 import { engageFleet, FOES, issue, orders, maxHull } from './naval.js';
-import { engagement, readiness } from './seaReadiness.js';
+import { callSign, engagement, readiness } from './seaReadiness.js';
 import { lastWatch } from './lastWatch.js';
 import { startBattle } from './battleFlow.js';
 import { companyOrders, crewCommand, partyOrders } from './company.js';
@@ -26,6 +26,8 @@ import { OFFICERS, officerAt, recruited } from '../data/company.js';
 import { islandLine } from '../data/wanderers.js';
 import { diveOrders, diveAction } from './diving.js';
 import { STORIES, oathAt } from '../data/islandStories.js';
+import { benchShut, build, harbourCarry, harbourOrders, pilotCalls } from './harbour.js';
+import { works, winsOn } from '../data/harbourLevels.js';
 import { BANNERS, sworn } from '../data/banners.js';
 import { prizeOrders, claimPrize, seaPrize } from './seaPrizes.js';
 import { pilotOrders, convoyOrders, pilotCommand, escortVictory } from './convoys.js';
@@ -58,8 +60,8 @@ export function objective(s) {
   if (s.finished) return 'The deep is quiet. Finish the charts or begin a stronger tide at Lantern Isle.';
   if (s.chains===SEAS.length) return 'Find the red eye at the edge of the Black Abyss. Slay the Leviathan.';
   const n=progressIn(s,s.chains), end=REGIONS[s.chains].at(-1), need=docksNeeded(s.chains);
-  if (cleared(s,end)) return 'Face '+SEAS[s.chains].boss+' at the '+portName(end)+' dock.';
-  return n<need ? 'Secure '+inWords(need)+' islands in '+SEAS[s.chains].name+' · '+n+'/'+need : 'Take the beacon on '+portName(end)+'.';
+  if (cleared(s,end)) return 'Face '+withThe(SEAS[s.chains].boss)+' at '+withThe(portName(end))+' dock.';
+  return n<need ? 'Secure '+inWords(need)+' islands in '+inText(SEAS[s.chains].name)+' · '+n+'/'+need : 'Take the beacon on '+inText(portName(end))+'.';
 }
 
 export function contacts(w,s) {
@@ -68,6 +70,8 @@ export function contacts(w,s) {
 
 // A wreck can only be worked once. Quote what will fit in the hold now.
 const wreckHaul=m=>6+2*m.sea;
+const bountyFee=m=>9+m.sea*4;
+const patrolHaul=m=>5+m.sea*2;
 const shelter=s=>({hull:Math.min(maxHull(s)-s.hull,12),wake:Math.min(s.wake,45)});
 function wreckHint(s,m) {
   const haul=Math.min(capacity(s)-s.cargo,wreckHaul(m));
@@ -76,6 +80,26 @@ function wreckHint(s,m) {
 function springHint(s) {
   const {hull,wake}=shelter(s);
   return [hull && '+'+hull+' hull',wake && '−'+wake+' Wake'].filter(Boolean).join(' · ') || 'Nothing to mend · Already quiet';
+}
+
+// What a stop on the way is worth, or null where it would change nothing.
+export function markGain(s,m) {
+  if(m.type==='wreck') {
+    const haul=Math.min(capacity(s)-s.cargo,wreckHaul(m));
+    return haul?{worth:haul,hint:wreckHint(s,m)}:null;
+  }
+  if(m.type==='spring') {
+    const {hull,wake}=shelter(s);
+    return hull+wake/3>=3?{worth:hull+wake/3,hint:springHint(s)}:null;
+  }
+  if(m.type==='dive') return {worth:8,hint:portName(m.port)};
+  return m.type==='signal'?{worth:10,hint:m.name}:null;
+}
+// The spoils of a marked patrol or a hunter, before the captain commits.
+export function patrolSpoils(s,m) {
+  const cargo=Math.min(patrolHaul(m),capacity(s)-s.cargo);
+  const silver=(m.rescue??0)+(s.bounty===m.id?bountyFee(m):0);
+  return [silver && '+'+silver+' silver',cargo?'+'+cargo+' cargo':'Hold full',s.bells && 'a card'].filter(Boolean).join(' · ');
 }
 
 export function siteOrders(game) {
@@ -105,14 +129,14 @@ export function fleetOrders(game) {
       list.push(choice('cast','Cast off','Explore by sea'));
       if (secure(s)) {
         list.push(choice('rest','Unload & repair',s.cargo+' cargo · Recover all'));
-        list.push(...yardOrders(s),...companyOrders(game),...pilotOrders(s));
+        list.push(...harbourOrders(s),...yardOrders(s),...companyOrders(game),...pilotOrders(s));
         for (const id of s.visits) if (!s.convoy && cleared(s,id) && id!==s.shore) {
           list.push(choice('passage.'+id,portName(id),'Pilot passage · Empty hold',!!s.cargo));
         }
         if (flagship(s.shore) && s.chains===sea) list.push(choice('boss',SEAS[sea].boss,'Challenge the guardian'));
         if (home && s.finished && !s.convoy) list.push(choice('season','Next tide','Reset encounters · Keep your fleet'));
         const hunts=availableMarks(w,s).filter(m=>m.type==='hunt');
-        for (const m of hunts) if (s.bounty!==m.id) list.push(choice('bounty.'+m.id,FOES[m.kind].name,portName(m.port)+' · '+(9+m.sea*4)+' silver'));
+        for (const m of hunts) if (s.bounty!==m.id) list.push(choice('bounty.'+m.id,FOES[m.kind].name,portName(m.port)+' · '+bountyFee(m)+' silver'));
       } else list.push(...partyOrders(s),...guideOrders(s));
     }
     for (const t of siteOrders(game)) {
@@ -123,6 +147,8 @@ export function fleetOrders(game) {
       }
     }
     list.push(...journeyOrders(game));
+    // With the cottages mended, officers can change over on any beach.
+    if (atDock && !secure(s) && works(s,'refuge')) list.push(...companyOrders(game).filter(o=>/^(mate|ashore)\./.test(o.id)));
     if (sworn(s)) list.push(choice('withdraw','Release oath','Forfeit the banner and bonus'));
   } else {
     const land=shipHere(w,s);
@@ -132,6 +158,9 @@ export function fleetOrders(game) {
       const haul=Math.min(capacity(s)-s.cargo,s.flotsam.cargo);
       list.push(choice('recover','Recover cargo',haul?'+'+haul+' cargo · +15 Wake':'Hold full',!haul));
     }
+    list.push(...pilotCalls(w,s));
+    // Only what is already in the locker. Nothing is sold at sea.
+    if(works(s,'forge')>1) list.push(...yardOrders(s).filter(o=>/^(swap|part)\./.test(o.id) && s.parts.includes(o.id.split('.').at(-1))));
     if (s.repairs && (s.hull<maxHull(s) || s.damage.some(Boolean))) list.push(choice('kit','Field repair','+10 hull · '+s.repairs+' left'));
     for (const signal of hails(w,s)) list.push(...signalOptions(s,signal));
     for (const m of contacts(w,s)) {
@@ -152,7 +181,9 @@ export function fleetCheck(game,a) {
   if (ship?.below) return belowOrders(ship).some(o=>o.id===a.id && !o.disabled);
   if (ship?.battle?.bells) return checkDuel(ship,a);
   if (a.id.startsWith('bells.')) {
-    if(!ship || ship.battle || ship.dive || !atYard(game)) return false;
+    if(!ship || ship.battle || ship.dive) return false;
+    // The workshop's bench opens the deck at sea, but sells nothing.
+    if(!atYard(game) && (a.id!=='bells.outfit' || a.detail?.price || benchShut(ship))) return false;
     if(a.id==='bells.join') return !ship.bells;
     if(!ship.bells) return false;
     if(a.id==='bells.outfit') return canSetDeck(ship,a.detail);
@@ -193,9 +224,9 @@ function refuel(game) {
   s.hull=maxHull(s);
   s.damage.fill(false);
   s.wake=0;
-  s.repairs=seaGift(s,'tide')?3:2;
+  s.repairs=2+Number(seaGift(s,'tide'))+Number(works(s,'yard')>0);
   heal(game.player,game.player.maxHealth);
-  s.note='Rested at '+portName(s.shore)+'. Banked '+earnings+' silver. Hull, crew and kits restored.';
+  s.note='Rested at '+inText(portName(s.shore))+'. Banked '+earnings+' silver. Hull, crew and kits restored.';
 }
 
 function rescue(game,reason,keep=false) {
@@ -220,11 +251,11 @@ function engageAt(game,m) {
   s.quarry=m.id;
   if(s.bells) {
     s.battle=makeContact(s,m,roll);
-    s.note='Four bells to move and fire. The striped salvo lands after IV.';
+    s.note=callSign(m)+' closes in. Four bells to answer.';
     return;
   }
   engageFleet(s,m.kind,roll,rank,boss,m.sea);
-  s.note=(m.type==='boss' ? SEAS[m.sea].boss : legendFoe(s)??FOES[m.kind].name)+' closes in. Red lanes strike at round end.';
+  s.note=(m.type==='boss' ? asStart(withThe(SEAS[m.sea].boss)) : legendFoe(s)??FOES[m.kind].name)+' closes in. Red lanes strike at round end.';
 }
 
 function resolveSea(game,a) {
@@ -252,6 +283,7 @@ function resolveSea(game,a) {
   s.kills++;
   if(seaGift(s,'floe')) s.wake=Math.max(0,s.wake-6);
   if(seaGift(s,'mint')) s.hull=Math.min(maxHull(s),s.hull+2);
+  const trained=winsOn(s);
   (s.hullWins??=HULLS.map(()=>0))[s.hullId]++;
   if (key==='convoy') {
     escortVictory(s);
@@ -260,7 +292,7 @@ function resolveSea(game,a) {
     const pay=35+s.chains*20;
     s.chains++;
     s.bank+=pay;
-    s.note=sea.boss+' fell. Chain '+s.chains+' broken. +'+pay+' silver. '+objective(s).replace(/[^.]$/,'$&.');
+    s.note=asStart(withThe(sea.boss))+' fell. Chain '+s.chains+' broken. +'+pay+' silver. '+objective(s).replace(/[^.]$/,'$&.');
     refuelAfterBoss(game);
   } else if (key==='abyss') {
     s.finished=true;
@@ -281,7 +313,7 @@ function resolveSea(game,a) {
     s.note=story.end+' '+(repeat?'+100 silver.':PARTS[story.reward].name+' in the locker.');
   } else {
     const m=seaMark(w,s,key);
-    const reward=prize(s,5+(m?.sea ?? b.sea ?? s.chains)*2);
+    const reward=prize(s,patrolHaul({sea:m?.sea ?? b.sea ?? s.chains}));
     const prizes=seaPrize(s)?.count??0;
     s.note=FOES[b.kind].name+' defeated. '+reward+'.';
     if(m?.type==='signal') s.note+=' '+answerSignal(s,m,'fight');
@@ -292,7 +324,7 @@ function resolveSea(game,a) {
     }
     if (m?.type==='guard') s.note+=' '+portName(m.port)+' is open.';
     if (s.bounty===key) {
-      const fee=9+m.sea*4;
+      const fee=bountyFee(m);
       s.note+=' Bounty paid · +'+fee+' silver.';
       s.bank+=fee;
       s.contracts++;
@@ -304,10 +336,12 @@ function resolveSea(game,a) {
   if(report.loot) s.note+=' '+report.loot;
   if(s.bells) {
     const {wins,chains,veteran}=hullTraining(s);
-    if(wins===SPECIALISE_WINS) s.note+=canTune(s)?' New ship roles at the dock.':' Secure a dock to choose a ship role.';
-    if(veteran && (wins===VETERAN_WINS || key==='guardian' && !s.season && s.chains===chains))
+    // A crew the slipway has already trained hears nothing new.
+    const learned=winsOn(s)>trained;
+    if(learned && wins===SPECIALISE_WINS) s.note+=canTune(s)?' New ship roles at the dock.':' Secure a dock to choose a ship role.';
+    if(veteran && (learned && wins===VETERAN_WINS || key==='guardian' && !s.season && s.chains===chains))
       s.note+=' Veteran crew. Switch posts for free at the dock.';
-    else if(wins===VETERAN_WINS && !veteran)
+    else if(learned && wins===VETERAN_WINS && !veteran)
       s.note+=' Break chain '+chains+' to unlock veteran posts.';
   }
 }
@@ -320,8 +354,9 @@ function refuelAfterBoss(game) {
 
 const bearingTo=to=>({q:to.q,r:to.r,...(to.skirt?{skirt:true}:{}),...(to.track?{track:to.track}:{})});
 
+// Returns the hull each mile cost, for the map to show where it happened.
 function sail(game,to,step=null) {
-  const {world:w,ship:s}=game;
+  const {world:w,ship:s}=game,hurt=[];
   s.course=bearingTo(to);
   const leg=nextLeg(w,s,step?[s.at,step]:seaPath(w,s,to));
   for (const {at,storm,wake,contact,chase,stop:p,beacon,hull,danger,flow} of leg) {
@@ -345,6 +380,7 @@ function sail(game,to,step=null) {
         record(s);
         break;
       }
+      hurt.push({type:'seaHurt',kind:danger.kind,damage:danger.harm,at:{...s.at}});
       s.note=danger.name+' · −'+danger.harm+' hull · '+hull+' left at mile '+s.miles+'.';
       record(s);
     }
@@ -357,18 +393,19 @@ function sail(game,to,step=null) {
       break;
     }
     if (p && !unlocked(s,p.id)) {
-      s.note='The passage to '+p.name+' is sealed. '+objective(s);
+      s.note='The passage to '+inText(p.name)+' is sealed. '+objective(s);
       break;
     }
     if (p && flagship(p.id) && !canDock(s,p.id) && progressIn(s,regionOf(p.id))<docksNeeded(regionOf(p.id))) {
       s.note='Secure '+inWords(docksNeeded(regionOf(p.id)))+' islands in this sea before its fortress will answer.';
       break;
     }
-    if (p) { s.note='Moored at '+p.name+'. Go ashore to explore.'; break; }
+    if (p) { s.note='Moored at '+inText(p.name)+'. Go ashore to explore.'; break; }
     if(!danger) s.note=SEAS[waterAt(w,s,at)].name+' · '+(beacon?beacon+' light':w.terrainAt(at).name)+' · '+
       (flow>0?'Following current':flow<0?'Against current':s.storm?'Squall':'Fair wind')+' · '+s.miles+' nm sailed.';
   }
   if (hexEquals(s.at,to)) s.course=null;
+  return hurt;
 }
 
 function finishSite(game,t) {
@@ -408,10 +445,17 @@ export function settleShore(game,outcome) {
   const t=game.world.chart.sites[s.shore].find(t=>t.id===s.raid);
   s.raid=null;
   game.enemies.removeTransient();
-  if (outcome==='won') finishSite(game,t);
+  const events=[];
+  if (outcome==='won') {
+    finishSite(game,t);
+    // The note holds what it paid. The island's own line is told apart from
+    // it, over the map, and stays on the Island page and in the Log.
+    if (t.index===3) events.push({type:'islandSecured',name:portName(s.shore),line:islandLine(s)});
+  }
   else if (outcome==='defeated') rescue(game,'Your crew pulled you from the shore.');
   else s.note='You broke contact. The sentries still hold '+t.name+'.';
   record(s);
+  return events;
 }
 
 function challenge(game,t) {
@@ -436,7 +480,21 @@ export function fleetApply(game,a) {
     s.note='Four Bells enabled. Build your deck before casting off.';
     recoverGear(s);
   }
-  else if (id==='bells.outfit') setDeck(s,a.detail);
+  else if (id==='bells.outfit') {
+    setDeck(s,a.detail);
+    if(!s.shore) {
+      s.harbour.bench=s.trip;
+      if(works(s,'forge')<2) s.note+=' The bench is packed away until you reach a dock.';
+    }
+  }
+  else if (id.startsWith('build.')) build(s,id.slice(6));
+  else if (id.startsWith('pilot.')) {
+    const haul=s.cargo;
+    relocate(game,id.slice(6));
+    refuel(game);
+    s.harbour.pilot=s.trip;
+    s.note='The pilots brought you in to '+inText(portName(s.shore))+'. Banked '+haul+' silver. Hull, crew and kits restored.';
+  }
   else if (id==='bells.buy') buy(s,stockOrder(s,a.detail.id));
   else if (s.dive) diveAction(w,s,id);
   else if (s.below || id.startsWith('quest.')) journeyAction(game,id);
@@ -454,8 +512,8 @@ export function fleetApply(game,a) {
     refuel(game);
     pilotCommand(s,id);
   } else if (id==='abandon' || /^(prow|carve)\./.test(id)) pilotCommand(s,id);
-  else if (id==='sail') sail(game,a.to);
-  else if (id==='sailStep') sail(game,a.destination??a.to,a.to);
+  else if (id==='sail') events=sail(game,a.to);
+  else if (id==='sailStep') events=sail(game,a.destination??a.to,a.to);
   else if (id==='course') s.course=a.to && bearingTo(a.to);
   else if (id==='rig') {
     s.quiet=!s.quiet;
@@ -495,6 +553,7 @@ export function fleetApply(game,a) {
     const carry={
       recruits:Object.keys(OFFICERS).filter(k=>recruited(s,k)),
       priorPorts:(s.priorPorts??0)+s.sites.filter(k=>k.endsWith('.3')).length,
+      ...harbourCarry(s),
       mate:s.mate??'bryn', trained:s.trained??0, launch:s.launch??0,
       ...(s.party?{party:s.party}:{}),
       bell:s.bell??0, etched:s.etched??[], pearls:s.pearls??0,
@@ -550,8 +609,13 @@ export function fleetApply(game,a) {
         s.note='Fresh water and a quiet anchorage. Recover up to 12 hull.';
       }
     } else engageAt(game,m);
-  } else if (id==='launch' || /^(mate|hone|cut|party)\./.test(id)) crewCommand(game,id);
-  else if (id!=='commission') refit(s,id);
+  } else if (id==='launch' || /^(mate|ashore|hone|cut|party)\./.test(id)) crewCommand(game,id);
+  else if (id!=='commission') {
+    const hull=s.hull;
+    refit(s,id);
+    // Only a dock mends the ship. Losing Oak ribs at sea can lower her hull.
+    if(!s.shore) s.hull=Math.min(hull,maxHull(s));
+  }
   if (!s.battle && !s.raid && !s.dive && !s.below && !['sail','sailStep','course'].includes(id)) record(s);
   return {events};
 }

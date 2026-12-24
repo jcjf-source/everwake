@@ -1,5 +1,6 @@
 import { crewOrders } from './crewOrders.js';
 import { createGuide } from './seaGuide.js';
+import { saveAlert } from './voyageSave.js';
 import { contactSound, deckSound } from './navalAudio.js';
 import { reachWeather } from '../audio/seaBed.js';
 import { showWatch } from './navalWatch.js';
@@ -114,6 +115,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
   }
   function show() {
     const b = s.battle;
+    if(options) saveAlert(get('header'),options.saveAlert?.());
     if(b?.bells) {
       dialog.dataset.phase='battle';
       ambience.set({weather:reachWeather(s,world),duck:true});

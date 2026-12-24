@@ -1,7 +1,7 @@
 import { gearFields, validGear, sourceFor } from './equipment.js';
 import { ROLE_CARDS, ROLES_BY_ID } from './roles.js';
 import { HULLS } from '../data/hulls.js';
-import { SEAS } from '../data/archipelago.js';
+import { SEAS, inText } from '../data/archipelago.js';
 import { ALL, INDEX, isPrize, legendary, signatureFor, validBase, ORIGINAL } from './catalogue.js';
 import { LEGENDS } from './specialCards.js';
 import { APPROACHES } from './crossing.js';
@@ -56,7 +56,7 @@ export function requirement(log,id) {
     const {sea,goal}=DEEDS[c.index];
     return SEAS[sea].name+' · '+goal;
   }
-  if(isPrize(id)) return 'Win in '+SEAS[venue(c)].name+' and take this prize.';
+  if(isPrize(id)) return 'Win in '+inText(SEAS[venue(c)].name)+' and take this prize.';
   return c.rarity==='ship'?'Supplied by every ship.':'Available in the shipyard.';
 }
 

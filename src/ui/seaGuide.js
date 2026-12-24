@@ -1,10 +1,11 @@
-import { playtestKept } from '../world/zones.js';
+import { whereKept } from './voyageSave.js';
 import { crossingAdvice } from '../bells/crossing.js';
 import { SEA_RULES } from '../data/seaRules.js';
 import { SEAS, docksNeeded, inWords } from '../data/archipelago.js';
+import { WATERS } from '../data/seaWaters.js';
 import { practiceBoard, tryHeading } from './helmPractice.js';
 import { objective } from '../systems/fleet.js';
-import { BEACON_HUSH, BEACON_RANGE } from '../world/seaWeather.js';
+import { BEACON_HUSH, beaconRange } from '../world/seaWeather.js';
 import { THROAT_DAMAGE, POOL_WAKE, WASH_DAMAGE, BOLT_DAMAGE } from '../world/seaHazards.js';
 import { LIFT_AIR, LIFT_WAKE } from '../data/sunkenGear.js';
 import { RESONANCE } from '../systems/fallingChain.js';
@@ -14,9 +15,10 @@ const part=(name,words)=>'<h4>'+name+'</h4><p>'+words+'</p>';
 export function readingWater() {
   return part('After the first outpost','The helm stops before a damaging mile. Red numbers show hull loss. Bypass plots around danger. Break away steers to clear water and keeps your destination. Watch turns the Waterline camera toward a hazard or a chase.')+
     part('Green arrows',`Sail with the current for speed and lower Wake. Sailing against it slows the ship and raises Wake. Ride the rim of a whirlpool. Entering the dark throat costs ${THROAT_DAMAGE} hull and adds ${POOL_WAKE} Wake.`)+
-    part('Lightning',`Lightning costs ${BOLT_DAMAGE} hull on entering a thunderhead. At full sail it strikes again at each multiple of six miles sailed while inside. Run quiet to halve entry damage from storms and whirlpools and prevent repeat strikes. Every three Hull ranks absorb one more point of sailing damage. Lit beacons shelter the ship.`)+
+    part('Lightning',`Lightning costs ${BOLT_DAMAGE} hull on entering a thunderhead. At full sail it strikes again at each multiple of six miles sailed while inside. Run quiet to halve entry damage from storms and whirlpools and prevent repeat strikes. Every three Planking ranks absorb one more point of sailing damage. Lit beacons shelter the ship.`)+
     part('Distress flares','Tap a cutter or select Save to plot an interception. Reach the beast before the flare dies and win to earn silver. Run quiet and keep Wake below 70 to choose whether to fight. Only miles sailed advance the chase.')+
-    part('A shadow under the waves',`After the first chain breaks, the Leviathan circles the pillars. Crossing its wake costs ${WASH_DAMAGE} hull. Run quiet to slip through unharmed. Fight it at the red eye after breaking all six chains.`);
+    part('A shadow under the waves',`After the first chain breaks, the Leviathan circles the pillars. Crossing its wake costs ${WASH_DAMAGE} hull. Run quiet to slip through unharmed. Fight it at the red eye after breaking all six chains.`)+
+    part('Six seas',WATERS.map((r,i)=>'<b>'+SEAS[i].name+'</b> · '+r.line).join('<br>')+'<br>Run quiet and no patrol hears you below 70 Wake.');
 }
 
 export function guidePages(s,fleet) {
@@ -27,7 +29,7 @@ export function guidePages(s,fleet) {
       part('Your orders',objective(s))+
       part('First crossing',s.bells?'Choose a free hull. Cast off & plot sets a course you can inspect, change or sail. Scout Gull Rock or pick a different beach. The Skiff boosts hits with a free Rally. The Cutter has a bigger hold. Follow the missing keepers in the captain’s log.':'Set sail at Lantern Isle. Tap the compass to plot Gull Rock. Scout its blockade before committing. The skiff can come about once for free each round.')+
       part('Hold a stretch of coast','Take '+inWords(docksNeeded(Math.min(5,s.chains)))+' islands in one sea. That opens its fortress. Beat the captain ashore, then challenge the guardian from the dock to break a chain.')+
-      part('Keep the voyage',(playtestKept()?'This playtest saves on this device, apart from your main game. ':'This playtest saves in the current tab. ')+'Export campaign at a dock or in Log for a copy to keep. Open the playtest anywhere and use Menu → Import save to continue.'));
+      part('Keep the voyage',whereKept()+' Export campaign at a dock or in Log for a copy to keep. Menu → Import save carries on from it, here or on another device.'));
     page('helm','Sailing','Read the water',
       part('Set a course','Tap nearby water to move. Tap farther water, an island or the compass to plot, then tap again to sail. Under way, tap water to steer or the ship to stop. Chart reaches distant ports.')+
       part('At the waterline','Open Waterline and select Steer. Tap the sea, a visible tower or the dial to plot. Choose Sail. Once moving, each new heading takes effect straight away. Stop sailing keeps the course.')+
@@ -60,10 +62,10 @@ export function guidePages(s,fleet) {
       part('Violet · Falling chain',`Move all three stations clear or brace. The first loud shot adds ${RESONANCE} force to the chain this round. Fog and chain shot only stop red fire.`)+
       part('Under the pillars','The Leviathan dives each time it loses a quarter of its health. Use that pause to repair before ending the round. Aim for the heart in its final stage.'));
     page('yard','Shipyard','Spend the haul',
-      part('Three tiers','Choose a free Lantern Skiff or Reef Cutter at the dock. Break two chains for the Whaler and Storm Brig, four for the three flagships. Buy any unlocked ship under Hulls. Switch for free at a secure dock. Each berth remembers its fittings and station orders.')+
-      part('Unload & repair','Bank cargo for silver at a secure dock. Hulls each have a perk. Refit one to gain seven hull and a fitting slot. Systems improve every ship. Hull ranks soften breakers and Bulkheads improve Brace.')+
+      part('Three tiers','Choose a free Lantern Skiff or Reef Cutter at the dock. Break two chains for the Whaler and Storm Brig, four for the three flagships. Buy any unlocked ship under Hulls. Switch for free at a secure dock. Each berth remembers its fittings and station techniques.')+
+      part('Unload & repair','Bank cargo for silver at a secure dock. Hulls each have a perk. Refit one to gain seven hull and a fitting slot. Systems improve every ship. Planking ranks soften breakers and Bulkheads improve Brace.')+
       part('Fittings','Active cards and passive parts share slots. Hand previews your cards and their effects. The gold row plays a card immediately. Play up to two per round. Charges refill each fight.')+
-      part('Station orders','Train a technique under Systems or Crew and assign it to a hull. Tap the underlined order on a working station to preview it. Make one call per round, once per station per fight. This leaves both card plays free.')+
+      part('Station techniques','Train a technique under Systems or Crew and assign it to a hull. Tap the underlined technique on a working station to preview it. Make one call per round, once per station per fight. This leaves both card plays free.')+
       part('After a loss','Look in Log for the last watch and a route back to your cargo. Check Scout before trying that fight again.'));
   }
   page('shore','Ashore','Take the island',
@@ -71,7 +73,7 @@ export function guidePages(s,fleet) {
     part('Ruins and dungeons','Look under Log → Island stories. Each sea pairs a ruin with a dungeon. Follow the trail from either beach. Complete one promise and recover the relic for a benefit that lasts this tide. A dungeon uses the ship’s lamp oil. Leave or restart to refill it at the cost of unbanked finds.')+
     part('Wanderers','Others tried the descent before you. Some lost their lantern’s glow. Look for a cold lantern on shore or a distress flare at sea. Secure an officer’s island to bring them aboard. Read their words in the Log.')+
     part('Pick a party','Build the launch under Crew. Shields turn Guard into protection, Hooks reward basic attacks and Lamp divers feed weapon skills. Change parties on the beach. Choose a first mate at a secure dock for bonuses at sea and ashore.')+
-    part('Spend your drills','Each outpost and every fourth sea victory earns a drill. Spend them on launch upgrades, honing or cutting cards. Your launch limits the company rank you can bring ashore.')+
+    part('Spend your drills','Each outpost and every fourth sea victory earns a drill. Spend them on launch levels, honing or cutting cards. Your launch limits the company rank you can bring ashore.')+
     part('Keep an oath','Swear at the supply site before defeating or bypassing any sentry. An oath requires both fights and the last guard. The dock you win gives your own crew a safe place to repair and refit. Follow the ship marker back to your boat.'));
   page('wrecks','Diving','Below the keel',
     part('Plan your ascent','Lower the bell at a marked wreck. Each row down costs air. Changing lane costs one extra. Leave one air per row for the ascent. Spend a repair kit to pump five air once per dive.')+
@@ -80,7 +82,7 @@ export function guidePages(s,fleet) {
   page('pilots','Convoys','Keep the tender safe',
     part('Join an escort','Visit Pilots after a guardian falls. Follow the tender’s course. The first delivery in a sea earns a figurehead and every delivery lights a beacon.')+
     part('Tender',s.bells?'Leave a crew member free at IV or raise 3 guard. If the enemy fires and you do neither, the tender takes damage. Losing it ends the route.':'Cover the blue lane with any station or spend one crew to signal the tender. Stopping the enemy salvo still leaves the tender exposed.')+
-    part('Beacon roads',`Within ${BEACON_RANGE} miles of a lit berth, each mile sheds ${BEACON_HUSH} Wake. Squalls and pursuit stop there. Marked patrols and the cost of firing powder remain. Log shows the lit routes.`));
+    part('Beacon roads',`Within ${beaconRange(s)} miles of a lit berth, each mile sheds ${BEACON_HUSH} Wake. Squalls and pursuit stop there. Marked patrols and the cost of firing powder remain. Log shows the lit routes.`));
   return pages;
 }
 
@@ -106,11 +108,11 @@ function crewPages(page,s) {
     part('Deep water','After turn twelve, the current takes one hull, then two, then three and so on. Bring a stronger weapon if you cannot finish the fight.'));
   page('yard','Shipyard','Build your deck',
     part('Your ship','The Skiff and Cutter are free. Break two chains for the Whaler and Storm Brig, four for the three flagships. Switch at a secure dock. Each hull remembers its deck, fittings and assigned techniques.')+
-    part('Captain’s deck','Your hull, weapon and fitting each supply two cards. Pick six orders, up to two copies each. Choose whether ship cards or your orders lead the hand. You may add one signature and one single-use legendary card.')+
+    part('Captain’s deck','Your hull, weapon and deck gear each supply two cards. Pick six orders, up to two copies each. Choose whether ship cards or your orders lead the hand. You may add one signature and one single-use legendary card.')+
     part('Tune a hull card','Win a dock on any island. In Ship & gear, tune either of your hull cards for free. Save the deck. With Ship first, your tuned card opens each fight alongside any prize or signature. The second hull card follows your gear when there’s room. Each hull remembers its choice.')+
-    part('Armoury','Spend banked silver on weapons, fittings, better grades and upgrades. A purchase belongs to the fleet immediately. Save deck to keep the equipment on this ship. Rare gear opens after the first chain.')+
+    part('Armoury','Spend banked silver on weapons, deck gear, better grades and treasures. A purchase belongs to the fleet immediately. Save deck to keep the equipment on this ship. Rare gear opens after the first chain.')+
     part('Victory','Choose one local card, salvage or silver. Bring aboard also puts a bonus copy in the next hand. Learn only leaves your current deck alone. Win one and three fights on the same hull to learn more signatures. Each guardian also drops a relic.')+
-    part('Fittings and training','Dock fittings trigger automatically, separate from the pairs in your deck. Charges refill every fight. Train one technique per station. Systems improve every ship. A hull refit adds 7 hull and a fitting slot. Every two fitting slots support one upgrade, up to four.')+
+    part('Fittings and training','Dock fittings trigger automatically, separate from the pairs in your deck. Charges refill every fight. Train one technique per station. Systems improve every ship. A hull refit adds 7 hull and a fitting slot. Every two fitting slots make one treasure place, up to four.')+
     part('After a loss','Check Log for the last watch and a route back to your cargo. A wreck can hold half the lost cargo.'));
 }
 

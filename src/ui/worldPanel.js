@@ -14,12 +14,13 @@ export const worldLabel = (seed, today = dailySeed()) => (seed === today ? `${se
  *   dialog: HTMLDialogElement, form: HTMLFormElement, current: HTMLElement,
  *   newWorld: HTMLButtonElement, close: HTMLButtonElement,
  *   saveStatus: HTMLElement, saveMessage: HTMLElement,
- *   exportSave: HTMLButtonElement, importSave: HTMLButtonElement,
+ *   exportSave: HTMLButtonElement, importSave: HTMLButtonElement, backup: HTMLButtonElement,
  * }} el
  * @param {{
  *   onNewWorld: () => void,
  *   onExport: () => string,
  *   onImport: (show: (text: string) => void) => void,
+ *   onBackup: () => string, onOpen?: () => void,
  * }} handlers `onNewWorld` opens the new-world screen over the Menu; `onExport` downloads the save and
  *   returns what to show; `onImport` picks a file and reports through `show`.
  */
@@ -30,6 +31,7 @@ export function createWorldPanel(el, handlers) {
   function open() {
     el.current.textContent = worldLabel(currentSeed);
     el.saveMessage.textContent = '';
+    handlers.onOpen?.();
     if (typeof el.dialog.showModal === 'function') { if (!el.dialog.open) el.dialog.showModal(); } else el.dialog.setAttribute('open', '');
   }
 
@@ -43,6 +45,7 @@ export function createWorldPanel(el, handlers) {
   el.newWorld.addEventListener('click', () => handlers.onNewWorld());
   el.exportSave.addEventListener('click', () => showMessage(handlers.onExport()));
   el.importSave.addEventListener('click', () => handlers.onImport(showMessage));
+  el.backup.addEventListener('click', () => showMessage(handlers.onBackup()));
   // Tapping the backdrop (outside the form) closes the dialog.
   el.dialog.addEventListener('click', (e) => {
     if (e.target === el.dialog) close();
@@ -61,5 +64,7 @@ export function createWorldPanel(el, handlers) {
     },
     /** The save status line (ui/saveText.js describeSaveStatus). */
     showSaveStatus(text) { el.saveStatus.textContent = text; },
+    /** The button for the saves put aside in this browser: what it says, or '' for none. */
+    showBackups(text) { el.backup.hidden = !text; el.backup.textContent = text; },
   };
 }

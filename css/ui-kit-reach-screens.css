@@ -127,9 +127,36 @@
   color: #ffd0b0;
 }
 #app[data-reach] #context-actions .hud-button:is(:hover, :focus-visible):not(:disabled) { color: #fff8ef; }
-#app[data-reach] #context-actions :is(.hud-button--prizes, .hud-button--contact, .hud-button--signal, .hud-button--sail-hail, .hud-button--intercept) { color: var(--reach-beacon-300); }
-#app[data-reach] #context-actions :is(.hud-button--detour, .hud-button--waterline) { color: var(--reach-tide-100); }
+#app[data-reach] #context-actions :is(.hud-button--prizes, .hud-button--contact, .hud-button--signal, .hud-button--sail-hail, .hud-button--intercept, .hud-button--call) { color: var(--reach-beacon-300); }
+#app[data-reach] #context-actions :is(.hud-button--detour, .hud-button--quiet, .hud-button--waterline) { color: var(--reach-tide-100); }
 #app[data-reach] #context-actions .hud-button:focus-visible { outline: 2px solid var(--cream-50); outline-offset: 1px; }
+
+/* Alongside a stop she called at, the stop is the lit order and the course waits (ui/sailing.js actions). */
+#app[data-at-sea] #context-actions .hud-button--lead {
+  border-image: var(--sea-beacon) / 10px 20px stretch;
+  color: var(--cream-50);
+}
+#app[data-at-sea] #context-actions:has(.hud-button--lead) .hud-button--sail-route:not([title^="Risk"]) {
+  border-image: var(--sea-hull) / 9px 18px stretch;
+  color: var(--reach-tide-100);
+}
+/* A phone on its side: four priced orders share one row, or they would stack over the ship and the compass. */
+@media (max-height: 500px) {
+  #app[data-at-sea] #context-actions:not(:has(.hud-button--stop-sail)) { flex-wrap: nowrap; align-items: stretch; gap: 0.35rem; width: 100%; }
+  #app[data-at-sea] #context-actions:not(:has(.hud-button--stop-sail)) .hud-button {
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    min-width: 0;
+    max-width: 14rem;
+    padding: 0;
+    border-width: 5px 11px;
+    font-size: 0.875rem;
+    line-height: 1.12;
+    text-align: center;
+  }
+}
 
 /* Under way, a light coming into hail must not move Stop from under the finger (a miss there steers the ship). */
 #app[data-at-sea] #context-actions:has(.hud-button--stop-sail) .hud-button--signal { order: -1; }
@@ -407,11 +434,8 @@
    what it is for, so neither is broken in two. */
 @media (max-width: 600px) {
   #app[data-reach] :is(.hud-status--inventory:not(:empty), .hud-status--inventory:empty ~ .hud-status--insight) { padding-left: 1.75rem; }
-}
-/* (On its side too: a second row of orders would lie over the ship.) */
-@media (max-width: 600px), (max-height: 500px) {
   #app[data-reach] #context-actions .hud-button:is(.hud-button--cast, .hud-button--plot, .hud-button--walk, .hud-button--sail, [class*="hud-button--sail-"], .hud-button--land, .hud-button--waterline, .hud-button--stop-sail,
-    .hud-button--contact, .hud-button--detour, .hud-button--signal, .hud-button--intercept, .hud-button--prizes, .hud-button--kit) {
+    .hud-button--contact, .hud-button--detour, .hud-button--quiet, .hud-button--call, .hud-button--signal, .hud-button--intercept, .hud-button--prizes, .hud-button--kit) {
     flex-direction: column;
     justify-content: center;
     gap: 0;

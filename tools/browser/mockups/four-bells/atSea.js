@@ -143,18 +143,18 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
     const skills=Object.keys(p.state.fit.skills);
     open(HULLS[p.state.hullId].name,`<p>${hullTraits(p.state)}</p>${posted}
       ${parts.map(item=>`<p><b>${item.name}</b> · ${item.cards.map(c=>c.name+(p.kit[c.id].tuned?' · Tuned':'')).join(' + ')}</p>`).join('')}
-      <h3>Upgrades · ${mods.length}/${sockets(ship)}</h3>
+      <h3>Treasures · ${mods.length}/${sockets(ship)}</h3>
       ${mods.map(m=>{
         const bells=p.events.filter(e=>e.salvage?.includes(m.id)).map(e=>BELLS[e.index]);
         return `<p><b>${m.name}</b> · ${upgradeText(ship,m)}${bells.length && !p.reason?' <b>Active · '+bells.join(', ')+'</b>':''}</p>`;
-      }).join('')||'<p>Fit an upgrade at a secure dock.</p>'}
+      }).join('')||'<p>Fit a treasure at a secure dock.</p>'}
       ${calls.length?`<h3>This plan will use</h3><p>${calls.join(' · ')}</p>`:''}
       <h3>Automatic fittings</h3>
       ${ship.slots.map(id=>{
         const cap=chargeLimit(ship,id);
         return `<p><b>${PARTS[id].name}${cap?' · '+(cap-(p.state.used?.[id]??0))+'/'+cap:''}</b> · ${fittingText(ship,id)}</p>`;
       }).join('')||'<p>None installed.</p>'}
-      ${skills.length?'<h3>Station training</h3>'+skills.map(id=>'<p>'+techniqueText(ship,id)+'</p>').join(''):''}
+      ${skills.length?'<h3>Station techniques</h3>'+skills.map(id=>'<p>'+techniqueText(ship,id)+'</p>').join(''):''}
       <p>Change your orders and gear at a secure dock under <b>Captain’s deck</b>.</p>`,returnButton);
     back();
   }

@@ -39,11 +39,12 @@ function load(data) {
 }
 
 test('the coast baseline reproduces islands, depths, landmarks and stores across reloads', () => {
-  const layout = w => hashString(JSON.stringify([w.cells.map(w.tileAt), w.islands, w.landmarks, w.resourceNodes]));
+  // (Where the landmarks stand, not the words about them: those may change.)
+  const layout = w => hashString(JSON.stringify([w.cells.map(w.tileAt), w.islands, w.landmarks.map(({ at, id }) => [at, id]), w.resourceNodes]));
   const w = coast('everwake');
   assert.equal(w.generatorVersion, 2);
   assert.equal(w.cells.length, 30301);
-  assert.equal(layout(w), 291240790);
+  assert.equal(layout(w), 530421336);
   assert.equal(layout(coast('everwake')), layout(w));
   const other = coast('misty-tarn-417');
   assert.notDeepEqual(w.islands.map(i => i.size), other.islands.map(i => i.size));

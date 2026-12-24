@@ -1,6 +1,6 @@
 /** Shore orders and the captain’s record share the same route and costs. */
 import { QUESTS, progressAt, earned, cacheSilver } from '../data/islandQuests.js';
-import { SEAS, portName } from '../data/archipelago.js';
+import { SEAS, inText, portName } from '../data/archipelago.js';
 import { sworn } from '../data/banners.js';
 import { cleared, landPath } from '../world/seaChart.js';
 import { islandTask, routeRequirement } from '../systems/islandJourneys.js';
@@ -8,11 +8,11 @@ import { moored } from '../systems/fleet.js';
 import { lanternNotes, nellAboard } from '../data/wanderers.js';
 
 // The glass catches a little of the player's light. The wick stays dark.
-const lantern=`<svg class="cold-lantern" viewBox="0 0 64 92" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round">
+const lantern=(lit=false)=>`<svg class="cold-lantern" viewBox="0 0 64 92" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round">
   <path stroke="#9a7760" stroke-width="3" d="M26 18C6 -1 59 -2 38 18M16 39L9 32 11 26M48 39L55 32 53 26"/>
   <path fill="#171927" stroke="#876347" stroke-width="2" d="M14 31H50L46 74H18Z"/>
-  <path fill="#36505b" d="M19 36H45L42 68H22Z"/>
-  <path fill="#172536" d="M20 43L40 36H45L42 68H22Z"/>
+  <path fill="${lit?'#e98a3c':'#36505b'}" d="M19 36H45L42 68H22Z"/>
+  <path fill="${lit?'#ffd68a':'#172536'}" d="M20 43L40 36H45L42 68H22Z"/>
   <path stroke="#afc8c4" d="M43 43L33 51 34 55 27 58M33 51L27 48 25 42M22 40V48"/>
   <path stroke="#a78463" stroke-width="2" d="M30 66V61L33 59M26 68H37"/>
   <path fill="#3a2c2a" stroke="#bb9469" stroke-width="2" d="M8 32L23 21 24 16H40L41 21 56 32ZM19 72H45L52 82H12Z"/>
@@ -21,10 +21,11 @@ const lantern=`<svg class="cold-lantern" viewBox="0 0 64 92" aria-hidden="true" 
 
 export function lanternLog(s) {
   const notes=lanternNotes(s);
-  if(!notes.length) return '';
+  const lit=notes.every(n=>n.lit);
   return `<details class="isle-job lantern-log" style="--tint:#94b4b9">
-    <summary>${lantern} <strong>By your light</strong><br>Wanderers aboard</summary>
-    <p>They made it this far before their lanterns lost their glow. Now they travel by yours.</p>
+    <summary>${lantern(lit)} <strong>By your light</strong><br>Wanderers aboard</summary>
+    <p>${lit?'They came this far by your light. On the first morning their own lanterns caught.':
+      'They made it this far before their lanterns lost their glow. Now they travel by yours.'}</p>
     ${notes.map(n=>`<b>${n.name} · ${portName(n.port)}</b><blockquote>${n.words}</blockquote>`).join('')}
   </details>`;
 }
@@ -50,7 +51,7 @@ function toIsland(game,id) {
   const {ship:s}=game;
   if(s.shore===id) return '<button data-tab="island">Island orders</button>';
   if(s.shore && !moored(game)) return '<button data-walk="dock">Walk back to ship</button>';
-  return `<button data-lead="${id}.0">${s.shore?'Cast off · ':''}Plot ${portName(id)}</button>`;
+  return `<button data-lead="${id}.0">${s.shore?'Cast off · ':''}Plot ${inText(portName(id))}</button>`;
 }
 
 export function islandJob(game) {
@@ -60,14 +61,14 @@ export function islandJob(game) {
   const {q,place,record,job,ruin,stop,site,at,name,cost,blocked,nearby}=t;
   const {choice,step,haul}=record;
   const reward=earned(s,q);
-  const walk=()=>`<button data-walk="task">Walk to ${name} · ${landPath(game,at).length-1}</button>`;
+  const walk=()=>`<button data-walk="task">Walk to ${inText(name)} · ${landPath(game,at).length-1}</button>`;
   const go=id=>`<p>Next · ${portName(id)} — ${id===q.ruin?q.landmark:q.dungeon}.</p>${toIsland(game,id)}`;
   let body='';
   if(reward) body=`<p>${job.end}</p><b>${job.favour}</b> · ${job.perk}.`;
   if(ruin && !reward) {
     if(!choice) {
       body=nearby
-        ? `<blockquote>${q.trace}</blockquote><p>Choose one promise for this tide. ${haul?'You have the '+q.relic+'. Complete the route to earn your reward.':'Complete the route and recover the '+q.relic+' at '+portName(q.deep)+'.'}</p>
+        ? `<blockquote>${q.trace}</blockquote><p>Choose one promise for this tide. ${haul?'You have the '+q.relic+'. Complete the route to earn your reward.':'Complete the route and recover the '+q.relic+' at '+inText(portName(q.deep))+'.'}</p>
            <div class="isle-choices">${offer(game,q,'land')}${offer(game,q,'sea')}</div>`
         : `<p>${q.clue}${haul?' Bring the '+q.relic+' here.':''}</p>${walk()}`;
     } else if(stop) {
@@ -84,16 +85,16 @@ export function islandJob(game) {
     }
   } else if(!ruin) {
     if(!reward) body=haul?`<p>Recovered the ${q.relic}.</p>${go(q.ruin)}`:
-      `<p>Recover the <b>${q.relic}</b>. Its story begins at ${q.landmark} on ${portName(q.ruin)}.</p>`;
+      `<p>Recover the <b>${q.relic}</b>. Its story begins at ${inText(q.landmark)} on ${inText(portName(q.ruin))}.</p>`;
     if(haul!==7 || !reward) {
       body+=`<p>${haul?'Hidden finds · '+countFinds(haul)+'/2':'Hidden inside · '+cacheSilver(q)+' silver and 2 pearls'}.</p>
-        ${nearby?`<button data-order="quest.enter">${haul?'Revisit':'Enter'} ${q.dungeon}</button>`:walk()}`;
+        ${nearby?`<button data-order="quest.enter">${haul?'Revisit':'Enter'} ${inText(q.dungeon)}</button>`:walk()}`;
     }
     if(!cleared(s,q.deep)) body+=`<small>${sworn(s)?'Oath active · Fight both sentries.':'The relic bypasses sentry 1. Bring out both caches in one trip to bypass sentry 2 as well.'}</small>`;
   }
   return `<section class="isle-job" style="--tint:${SEAS[q.region].colour}">
     <small>${ruin?'Ruin':'Dungeon'} · ${place.name}${reward?' · Fulfilled':''}</small>
-    ${q.ruin==='tide' && ruin && !nellAboard(s)?lantern:''}
+    ${q.ruin==='tide' && ruin && !nellAboard(s)?lantern():''}
     <h4>${q.title}</h4>${body}
     ${q.ruin==='tide' && nellAboard(s)?'<p>Nell is aboard. Read <b>By your light</b> in the Log.</p>':''}
   </section>`;

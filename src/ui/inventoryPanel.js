@@ -835,7 +835,8 @@ export function createInventoryPanel(el, handlers) {
         placeBar.className = `pack-aside-place${locked ? ' is-locked' : ''}`;
         placeBar.textContent = asidePlace
           ? `At ${asidePlace.name} · tap a card to set it aside`
-          : 'On the road · set aside locked here';
+          : v.asideAway === 'notDocked' ? 'Away from a secure dock · set aside locked here'
+            : 'On the road · set aside locked here';
         deckChildren.push(placeBar);
 
         if (v.deckBuilds?.length > 0) {
@@ -887,7 +888,7 @@ export function createInventoryPanel(el, handlers) {
         const hint = part(
           'pack-tray__hint',
           locked
-            ? 'Set aside cards stay out of your deck. Change them at a camp, an attuned waystone, a fallen keep or a lair.'
+            ? `Set aside cards stay out of your deck. Change them ${v.asideAway === 'notDocked' ? 'beside your ship at any secure dock.' : 'at a camp, an attuned waystone, a fallen keep or a lair.'}`
             : aside.length
               ? 'Tap a card here to bring it back. Tap a card in your deck to set it aside.'
               : 'Tap a card in your deck to leave it out of your next fights. You can bring it back here.',

@@ -2,27 +2,39 @@
  * The other simulators follow a sensible captain. This one casts off in the
  * middle of a repair, cuts dives short, abandons escorts and swaps hulls.
  *
- *   node tools/sim/seaFuzz.mjs [--steps=400] [--runs=6] [--seed=name] [save.json ...]
+ *   node tools/sim/seaFuzz.mjs [--steps=400] [--runs=6] [--seed=name]
+ *     [--ship] [--rules] [--stations] [save.json ...]
  *
  * Each named save is one starting point (`--samples` in fleet.mjs writes
- * a set). With none, every run starts at Lantern Isle. After each order:
+ * a set). With none, every run starts at Lantern Isle. Between orders the
+ * captain also forages, changes gear, relics and set-aside cards, and now
+ * and then climbs the stair, plays on in the first land (perhaps falling
+ * there) and comes back; --ship leaves all that out. After each order:
  *  - the save has to load, and to save again exactly as it was,
  *  - the loaded copy given the next order has to end in the same state,
  *  - a sea pass has to end on the hull, Wake, enemy and faults it forecast,
  *  - a sailed mile has to cost the hull and Wake the course showed,
  *  - an order shown as unavailable has to be refused and change nothing,
- *  - a wanderer has to have something to do, and the purse stay whole. */
+ *  - a wanderer has to have something to do, and the purse stay whole.
+ * --rules also loads every third save in a game whose hulls, enemies and
+ * clouds have changed: it has to be put right, never refused or put aside.
+ * --stations starts on the older station rules. */
 import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import { startAtHarbour } from '../previewReach.js';
-import { createTurnSystem } from '../../src/core/game.js';
+import { createTurnSystem, setOut } from '../../src/core/game.js';
+import { validateAction } from '../../src/core/actions.js';
+import { createCombatReactions } from '../../src/systems/battleFlow.js';
+import { slotOf } from '../../src/data/items.js';
 import { parseSave, restoreGame, serializeGame } from '../../src/systems/persistence.js';
 import { fleetOrders, moored, siteOrders, atYard } from '../../src/systems/fleet.js';
-import { capacity } from '../../src/data/shipyard.js';
+import { capacity, HULLS } from '../../src/data/shipyard.js';
+import { CLOUD } from '../../src/bells/support.js';
 import { questAt } from '../../src/data/islandQuests.js';
 import { landPath, port } from '../../src/world/seaChart.js';
-import { hexDistance, hexEquals } from '../../src/world/hex.js';
-import { maxHull } from '../../src/systems/naval.js';
+import { hexDistance, hexEquals, hexNeighbors } from '../../src/world/hex.js';
+import { FOES, maxHull } from '../../src/systems/naval.js';
 import { changeCourse, plan } from '../../src/ui/sailing.js';
 import { resume, spoils } from '../../src/bells/encounter.js';
 import { plot } from '../../src/bells/battle.js';
@@ -39,12 +51,24 @@ import { battleChoice, sceneChoice } from './policy.mjs';
 
 const saveOf=g=>JSON.stringify(serializeGame(g,{savedAt:'fuzz'}));
 
-/** One captain's random voyage. Throws with the trail on the first fault. */
-export function voyage(game,{steps=400,seed='sea',fork=3}={}) {
+/** Rebalance the game, as an update would. Returns the way back. */
+function rebalance(rng) {
+  const undo=[];
+  const nudge=(row,key,by)=>{const old=row[key];undo.push(()=>{row[key]=old;});row[key]=Math.max(1,old+by);};
+  const by=n=>Math.floor(rng.next()*(2*n+1))-n;
+  for(const h of HULLS) {nudge(h,'health',by(6));nudge(h,'hold',by(5));if(h.slots<8) nudge(h,'slots',by(1));}
+  for(const f of Object.values(FOES)) nudge(f,'hp',by(5));
+  nudge(CLOUD,'mist',by(3));
+  return ()=>undo.forEach(f=>f());
+}
+
+/** One captain's random voyage. Throws with the trail on the first fault.
+ * `roam` adds the wanderer's own actions and trips up the stair. */
+export function voyage(game,{steps=400,seed='sea',fork=3,roam=false,rules=false}={}) {
   const rng=createRng(seed);
   const some=list=>list[Math.floor(rng.next()*list.length)];
   const odds=p=>rng.next()<p;
-  const turns=createTurnSystem();
+  const turns=createTurnSystem({reactions:createCombatReactions()});
   const trail=[],seen={};
   let count=0,checks=0;
   const fail=why=>{throw Error(why+' · '+game.ship?.note+'\n'+trail.slice(-9).map(a=>JSON.stringify(a)).join('\n'));};
@@ -55,6 +79,18 @@ export function voyage(game,{steps=400,seed='sea',fork=3}={}) {
     if(saveOf(r.game)!==JSON.stringify(data)) fail('The save came back different');
     return r.game;
   };
+  // The same save, opened after an update.
+  function updated() {
+    const data=JSON.parse(saveOf(game)),back=rebalance(rng);
+    try {
+      const at={makeWorld:()=>game.world,inactiveZone:game.inactiveZone,mend:true};
+      const r=restoreGame(data,at);
+      if(!r.ok) fail('An update locked the save: '+r.error);
+      if(r.mended) seen.mended=(seen.mended??0)+1;
+      const again=restoreGame(JSON.parse(saveOf(r.game)),{makeWorld:()=>game.world,inactiveZone:r.game.inactiveZone});
+      if(!again.ok) fail('A save put right was refused: '+again.error);
+    } finally {back();}
+  }
   let copy=null;
   function act(a) {
     trail.push(a);
@@ -78,6 +114,7 @@ export function voyage(game,{steps=400,seed='sea',fork=3}={}) {
     if(step && !odds(.2) && !s?.battle && !s?.convoy) return;
     const next=reload();
     if(++checks%fork===0) copy=next;
+    if(rules && checks%3===0) updated();
   }
   const fleet=(id,more)=>act({type:'fleet',id,...more});
 
@@ -170,8 +207,71 @@ export function voyage(game,{steps=400,seed='sea',fork=3}={}) {
     fleet('bells.outfit',{detail:build});
     return true;
   }
+  /** Something a wanderer might press. Refused, it has to change nothing. */
+  function forage() {
+    const p=game.player,items=Object.keys(p.inventory.items);
+    const near=[p.position,...hexNeighbors(p.position)];
+    const cards=[...new Set([...(p.deck?.techniques??[]),...(p.deck?.aside??[]),'slash','guard','brace'])];
+    const at=type=>()=>({type,at:some(near)});
+    const wait={type:'wait'};
+    const a=some([
+      ...['gather','interact','probe','secureInsight','recoverRemains','searchLead'].map(at),()=>wait,
+      ()=>items.length?{type:'use',item:some(items)}:wait,
+      ()=>{const gear=items.filter(slotOf);return gear.length?{type:'equip',item:some(gear)}:wait;},
+      ()=>({type:'unequip',slot:some(['weapon','armour','offhand','charm','tool'])}),
+      ()=>{
+        const index=Math.floor(rng.next()*(p.relics?.length??0)),r=p.relics?.[index];
+        return r?{type:'slotRelic',index,relic:r.id,slotted:!r.slotted}:wait;
+      },
+      ()=>({type:'setAside',card:some(cards),aside:odds(.6)}),
+      ()=>{const index=Math.floor(rng.next()*(p.pouch?.length??0)),c=p.pouch?.[index];return c?{type:'dropCard',index,card:c.id}:wait;},
+      ()=>({type:'move',to:some(near)}),
+      ...['return','camp','enterHarbour','stairStep','interiorLeave'].map(type=>()=>({type})),
+    ])();
+    if(validateAction(game,a).ok) return act(a);
+    const before=saveOf(game);
+    if(turns.perform(game,a).ok || saveOf(game)!==before) fail('A refused action changed the game '+JSON.stringify(a));
+  }
+  const busy=()=>game.expedition.status==='active' && (game.battle || game.scene && game.scene.id!=='stairDescent');
+  /** Down the stair, or false where it can't be reached: inside a cave, or
+   * an enemy on the step. */
+  function descend() {
+    for(let n=0;n<400 && busy();n++) act(game.battle?battleChoice(game,{spend:'free'}):sceneChoice(game,{picks:'rarest'}));
+    copy=null; // (what follows is done to this game directly)
+    if(game.expedition.status!=='active') {
+      seen.ended=(seen.ended??0)+1;
+      const r=setOut(game,{});
+      if(!r.ok) fail('Could not set out: '+r.reason);
+    }
+    if(game.interior) return false;
+    // Stand in for the walk back across the land.
+    const {pass}=game.world;
+    game.player.position={...pass.foot};
+    if(game.enemies.at(pass.foot)) return false;
+    if(game.scene?.id!=='stairDescent') act({type:'interact',at:pass.at});
+    while(validateAction(game,{type:'stairStep'}).ok) act({type:'stairStep'});
+    act({type:'enterHarbour'});
+    return true;
+  }
+  /** Up the stair, a few turns in the first land, and down again. */
+  function climb() {
+    const before=JSON.stringify(game.ship);
+    act({type:'backToPass'});
+    for(let n=Math.floor(rng.next()*14);n>0 && !busy() && game.expedition.status==='active';n--) forage();
+    if(!descend()) return false;
+    if(JSON.stringify(game.ship)!==before) fail('The ship changed while its captain was away');
+    return true;
+  }
+  // A save from the first land starts with the way down.
+  if(!game.world.harbour && !descend()) fail('No way down from this save');
   while(count<steps) {
     const s=game.ship;
+    if(roam && odds(.12)) {forage();continue;}
+    if(roam && s?.shore==='harbour' && !game.battle && !game.scene && !s.battle && odds(.06) && validateAction(game,{type:'backToPass'}).ok) {
+      if(!climb()) break;
+      continue;
+    }
+    if(roam && s && !s.bells && odds(.01) && validateAction(game,{type:'fleet',id:'bells.join'}).ok) {fleet('bells.join');continue;}
     if(game.battle) {act(odds(.015)?{type:'battleBasic',kind:'flee'}:battleChoice(game,{spend:'free'}));continue;}
     if(game.scene) {act(sceneChoice(game,{picks:'rarest'}));continue;}
     if(s?.battle?.bells) {pass();continue;}
@@ -191,7 +291,7 @@ export function voyage(game,{steps=400,seed='sea',fork=3}={}) {
     }
     // Rare orders end a voyage. The yard's long menus crowd out the sea.
     const weight=o=>/^(tow|abandon|withdraw|dive\.cut|below\.(leave|restart))/.test(o.id)?.02:
-      /^(swap|hone|cut|etch|passage|bounty|prow|banner|mate)/.test(o.id)?.06:
+      /^(swap|hone|cut|etch|passage|pilot|bounty|prow|banner|mate|ashore)/.test(o.id)?.06:
       /^(part|raise|train|hull|carve|party|season)/.test(o.id)?.25:
       /^(mark|site|quest|answer|defend|boss|below|cast|escort|land|swear|claim|dive)/.test(o.id)?5:1;
     let roll=rng.next()*ready.reduce((n,o)=>n+weight(o),0);
@@ -203,6 +303,7 @@ export function voyage(game,{steps=400,seed='sea',fork=3}={}) {
 
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href) {
   const option=(name,def)=>process.argv.find(a=>a.startsWith('--'+name+'='))?.split('=')[1]??def;
+  const roam=!process.argv.includes('--ship'),rules=process.argv.includes('--rules');
   const steps=Number(option('steps',400)),runs=Number(option('runs',6)),seed=option('seed','sea');
   const files=process.argv.slice(2).filter(a=>!a.startsWith('--'));
   const total={},faults=new Map();
@@ -211,17 +312,18 @@ if(import.meta.url===pathToFileURL(process.argv[1]??'').href) {
   for(const file of files.length?files:['']) for(let i=0;i<runs;i++) {
     let game;
     if(file) {
-      const r=parseSave(readFileSync(file,'utf8'),world.w && world.file===file?{makeWorld:(...a)=>world.w,inactiveZone:world.z}:undefined);
+      const raw=readFileSync(file),text=file.endsWith('.gz')?gunzipSync(raw).toString():raw.toString();
+      const r=parseSave(text,world.w && world.file===file?{makeWorld:(...a)=>world.w,inactiveZone:world.z}:undefined);
       if(!r.ok) throw Error(file+' '+r.error);
       game=r.game;
     } else {
       game=startAtHarbour(seed+i);
       const turns=createTurnSystem();
       turns.perform(game,{type:'fleet',id:'commission'});
-      turns.perform(game,{type:'fleet',id:'bells.join'});
+      if(!process.argv.includes('--stations')) turns.perform(game,{type:'fleet',id:'bells.join'});
     }
     try {
-      const {checks:n,seen}=voyage(game,{steps,seed:[seed,file,i].join('/')});
+      const {checks:n,seen}=voyage(game,{steps,roam,rules,seed:[seed,file,i].join('/')});
       checks+=n;
       for(const [k,times] of Object.entries(seen)) total[k]=(total[k]??0)+times;
     } catch(e) {

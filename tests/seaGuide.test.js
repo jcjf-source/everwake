@@ -36,7 +36,8 @@ test('the campaign, quieter ocean and short trial show only their own instructio
   assert.match(pages.wake.body,/100 Wake/);
   assert.match(guidePages({...s,finished:true},true).wake.body,/first morning/);
   assert.match(pages.wrecks.body,/22 Wake/);
-  assert.match(pages.pilots.body,/7 miles/);
+  assert.match(pages.pilots.body,/Within 7 miles/);
+  assert.match(guidePages({...s,harbour:{lamp:true}},true).pilots.body,/Within 10 miles/);
 });
 
 test('rehearsal exercises the actual ship without spending crew or consuming rolls',()=>{

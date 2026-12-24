@@ -63,5 +63,5 @@ test('a course scouts the first interception and keeps the ship, destination and
   const warning=readiness(ship,guardian(6));
   assert.equal(warning.over,true);
   assert.ok(warning.issues.length);
-  assert.ok(readiness(ship,guardian(0)).issues.includes('Harpoon rank 2'));
+  assert.ok(readiness(ship,guardian(0)).issues.includes('Bow weapons rank 2'));
 });

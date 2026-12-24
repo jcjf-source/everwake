@@ -41,7 +41,7 @@ export function readiness(s,m) {
   const over=s.hull*4<need.hull*3 || gun+2<need.weapons || s.slots.length+2<need.slots;
   const issues=[];
   if(s.hull<need.hull) issues.push(maxHull(s)>=need.hull?'Repair hull':'Raise hull or refit');
-  if(gun<need.weapons) issues.push((s.ranks.guns>s.ranks.point?'Battery':'Harpoon')+' rank '+need.weapons);
+  if(gun<need.weapons) issues.push((s.ranks.guns>s.ranks.point?'Battery':'Bow weapons')+' rank '+need.weapons);
   if(s.slots.length<need.slots) issues.push(hullOf(s).slots<need.slots?'Refit for '+need.slots+' slots':'Fill spare slots');
   if(fault) issues.push('Mend stations');
   const label=over?'Outmatched':issues.length?'Risky':'In reach';

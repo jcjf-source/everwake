@@ -1851,6 +1851,8 @@ const COAST_MODELS = carvedCoast(CARVE_KIT);
 const RAFT_MODELS = carvedRaft(CARVE_KIT);
 const CARVED = Object.freeze({ ...carvedSites(CARVE_KIT), ...WONDER_MODELS, ...COAST_MODELS, ...RAFT_MODELS, ...ROOM_MODELS, ...carvedNodes(CARVE_KIT), ...carvedRuinStone(CARVE_KIT), ...carvedDressings(CARVE_KIT) });
 export const CARVED_KEYS = Object.freeze(Object.keys(CARVED));
+/** Finish a carving made with the same tools but kept in a file of its own (`supplyModel`, below). */
+export const carve = (make) => finishProcedural(merge(make(CARVE_KIT)));
 
 /** The keys of what is drawn inside a cave or a ruin: the old builders', and the new pieces carved for a ruin's inside. */
 export const INTERIOR_MODEL_KEYS = Object.freeze([...new Set([...INTERIOR_BUILT, ...Object.keys(ROOM_MODELS), ...Object.keys(carvedRuinStone(CARVE_KIT)), ...Object.keys(carvedDressings(CARVE_KIT))])]);
