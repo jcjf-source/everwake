@@ -52,7 +52,7 @@ const allNine='Edda counted twice at breakfast. Nine of us, and nine lights.';
 // Said on the way back past the place where each of them was found.
 const parting={
   tamsin:'Tamsin leaves the adze where it is. “Something here will want it.”',
-  fenn:'Fenn steers you round the cistern. “Don’t look at the pitch too long. It keeps a likeness.”',
+  fenn:'Fenn keeps you moving. “Don’t look at the pitch too long. It keeps a likeness.”',
   orra:'Orra taps the ice once with her heel and does not wait for an answer.',
   asha:'Asha stops by the forge. “I never did hear who was working the bellows.”',
   holt:'Holt does not go up to the shed. “It will be over the door by now. Good.”',
