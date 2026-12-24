@@ -15,10 +15,11 @@ import { homeTab } from './fleetTabs.js';
 export { prefetchIsle };
 
 export const PLACES={boat:'The pier',yard:'Shipyard',forge:'Workshop',chart:'Chart room',beacon:'Lighthouse',refuge:'Keepers’ cottages',fire:'The hearth'};
-/** What a button says of its place: the same name as the page's wherever the row has room for it, else its tab's own
- * short one (css/isle.css chooses). */
+/** The same names for a button, and what a row too narrow for the longest two says instead (css/isle.css chooses).
+ * Each is part of the full name, which is what a screen reader hears. */
 const NAMES={boat:'Pier',yard:'Shipyard',forge:'Workshop',chart:'Chart room',beacon:'Lighthouse',refuge:'Cottages',fire:'Hearth'};
-const says=t=>t.name===NAMES[t.place]?`<span>${t.name}</span>`:`<span class="isle-long">${NAMES[t.place]}</span><span class="isle-short">${t.name}</span>`;
+const SHORT={chart:'Chart',beacon:'Light'};
+const says=id=>SHORT[id]?`<span class="isle-long">${NAMES[id]}</span><span class="isle-short">${SHORT[id]}</span>`:`<span>${NAMES[id]}</span>`;
 // Line drawings on a 32 unit square, as on the Cairn's medallions.
 const MARKS={
   boat:'M3 21q11 3 26-2l-5 8H9zM14 20V3l6 2-6 2M17 8q8 4 9 9l-9 2ZM11 11 5 19h6ZM3 29q3 2 6 0t7 0 7 0 6 0',
@@ -42,10 +43,9 @@ export function placePage(s,{place,pages}) {
 /** The seven places, as buttons. A lit mallet marks one that can be mended now. */
 export const placeButtons=(s,{tabs,tab})=>tabs.map(t=>{
   const ready=rows(s,t.place).some(b=>b.next?.ready);
-  // The name read out holds the short one on the button, so asking for either by voice finds it.
-  const full=PLACES[t.place],name=full.toLowerCase().includes(t.name.toLowerCase())?full:t.name+', '+full;
-  return `<button data-tab="${placePage(s,t)}" data-place="${t.place}" title="${full}${ready?' · a repair is ready':''}" aria-label="${name}${ready?', a repair is ready':''}"
-    class="isle-place${ready?' ready':''}" ${t===tab?'aria-current="page"':''}>${mark(t.place)}${says(t)}${ready?MALLET:''}</button>`;
+  const name=PLACES[t.place];
+  return `<button data-tab="${placePage(s,t)}" data-place="${t.place}" title="${name}${ready?' · a repair is ready':''}" aria-label="${name}${ready?', a repair is ready':''}"
+    class="isle-place${ready?' ready':''}" ${t===tab?'aria-current="page"':''}>${mark(t.place)}${says(t.place)}${ready?MALLET:''}</button>`;
 }).join('');
 
 /** One building's own page: its repairs, and what is done under its roof. */
@@ -97,9 +97,11 @@ export function isleHome(dialog,{ship:s,quality,wanderer,go,turn}) {
   // The page is drawn again without a press, so whoever is on one of its buttons is put back on it.
   const later=()=>setTimeout(()=>{
     if(!dialog.open) return;
-    const on=document.activeElement,held=dialog.contains(on) && ['place','order','tab'].filter(k=>on.dataset[k]).map(k=>`[data-${k}="${on.dataset[k]}"]`).join('');
+    const on=document.activeElement,held=!!on?.closest('.fleet-menu'),mine=on?.dataset.place?['data-place']:on?.getAttributeNames().filter(a=>a.startsWith('data-'))??[];
     turn();
-    if(held && !on.isConnected) (get('.fleet-menu '+held) ?? get('.fleet-menu nav [aria-current]'))?.focus({preventScroll:true});
+    if(!held || on.isConnected) return;
+    const same=mine.length?get('.fleet-menu '+mine.map(a=>`[${a}="${CSS.escape(on.getAttribute(a))}"]`).join('')):null;
+    (same ?? get('.fleet-menu nav [aria-current]'))?.focus({preventScroll:true});
   },0);
   const reset=get('.isle-reset');
   const sight=makeIsle({
@@ -116,6 +118,11 @@ export function isleHome(dialog,{ship:s,quality,wanderer,go,turn}) {
       go(tab?placePage(s,tab):'isle-'+at.station);
     },
     label:({station})=>PLACES[station],
+    // Under the name, where that stands at the top (css/isle.css has it at the foot of a small picture).
+    inset() {
+      const box=scene.getBoundingClientRect(),name=get('.sea-sky h2')?.getBoundingClientRect(),top=name?name.bottom-box.top:0;
+      return top<box.height/3?{top}:{};
+    },
     highlight(id) { for(const b of dialog.querySelectorAll('.isle-place')) b.classList.toggle('is-pointed',b.dataset.place===id); },
     // (Either can come in the middle of a drawing of the page, or after the dialog has closed.)
     ready() { drawn=true;later(); },
