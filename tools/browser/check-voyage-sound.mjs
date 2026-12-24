@@ -11,6 +11,8 @@ import { REGIONS } from '../../src/data/archipelago.js';
 import { TRACKS } from '../../src/audio/tracks.js';
 import { createTurnSystem } from '../../src/core/game.js';
 import { serializeGame } from '../../src/systems/persistence.js';
+import { fleetOrders } from '../../src/systems/fleet.js';
+import { maxHull } from '../../src/systems/naval.js';
 import { mooring, port } from '../../src/world/seaChart.js';
 import { resume } from '../../src/bells/encounter.js';
 import { example } from '../../src/bells/example.js';
@@ -25,6 +27,7 @@ function guardianFight() {
   const turns=createTurnSystem();
   const g=launchFixture('everwake').shipyard(0),s=g.ship;
   const act=(id,detail)=>assert.ok(turns.perform(g,{type:'fleet',id,detail}).ok,id);
+  s.bank=900;
   act('bells.join');
   const row=REGIONS[0];
   for(const id of row) {
@@ -36,8 +39,8 @@ function guardianFight() {
   s.at=mooring(g.world,s.shore);
   g.player.position={...port(g.world,s.shore).landing.land};
   g.memory.observe(g.player.position,g.memory.sight);
-  for(const id of ['raise.guns','raise.guns','raise.keel','raise.keel','raise.keel']) act(id);
-  act('rest');
+  for(let i=0;i<4;i++) for(const o of fleetOrders(g)) if(/^raise\.(guns|point|keel)/.test(o.id) && !o.disabled) act(o.id);
+  s.hull=maxHull(s);
   act('boss');
   const saves=[];
   while(s.battle.hp) {
@@ -107,9 +110,15 @@ async function open(save) {
   await s.settleDialog('#start-dialog');
 }
 async function battle({save}) {
+  // The game opens on the battle that was left. The player's first tap is then inside its frame.
   await open(save);
-  assert.ok(await s.click('.hud-button--sail'));
   await wait("!!document.querySelector('#crew-orders')?.contentDocument?.querySelector('#loading[hidden]') && !document.querySelector('#orders-shell > button')");
+  assert.deepEqual(await playing(),[],'nothing before a gesture');
+  const notes=await ev('__heard.notes.page');
+  const at=await ev(`(()=>{const f=document.querySelector('#crew-orders').getBoundingClientRect(),r=${board}.querySelector('#sea').getBoundingClientRect();
+    return {x:f.left+r.left+r.width/2,y:f.top+r.top+r.height/2};})()`);
+  await s.tap(at.x,at.y,true);
+  return notes;
 }
 
 try {
@@ -162,11 +171,11 @@ try {
   await song(NAME('title'),'map, Waterline, log and back');
   assert.ok(await at()>before && await ev('__heard.streams.length')===streams,'it plays straight through');
 
-  await battle(first);
+  const silent=await battle(first);
   await song(NAME('presence'),'a guardian');
   assert.deepEqual(await ev('__heard.audio'),['page'],'one audio context, the game’s');
   assert.equal(await ev(board+".querySelector('#sound').getBoundingClientRect().width"),0,'no switch of its own');
-  assert.ok(await ev('__heard.notes.page')>0);
+  assert.ok(await ev('__heard.notes.page')>silent+10,'it breaks the surface');
   await shot('battle');
 
   await battle(last);

@@ -2737,7 +2737,7 @@ async function boot() {
     try {
       await reachAccess().voyage(world,qualityStorage,sfx,ambience,{
         game,run,sfx,exportSave,page,planned,quality:quality.profile,motion,
-        unlock:unlockSound,film:showSeaFilm,score:music.playOnce,
+        unlock:unlockSound,unlocked:()=>music.unlocked,film:showSeaFilm,score:music.playOnce,
         walk(path) { ashore=path; },
         plot(to,breakAway=false) { plotted=to;escape=breakAway; },
         sail(to) { course=to; },

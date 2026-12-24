@@ -124,6 +124,20 @@ test('A guardian met again after a look at the map does not surface twice',t=>{
   assert.deepEqual(played,['seaRise']);
 });
 
+test('A game opened on its battle waits for the first tap, in the view, to be heard',t=>{
+  const log=[];
+  let unlocked=false;
+  const s=ship({round:1,seed:1,bells:{turns:[],trade:null}});
+  const {open}=openOrders(t,{sfx:{play:name=>log.push(name)},unlocked:()=>unlocked,
+    unlock() {unlocked=true;log.push('unlock');}},s);
+  const port=open();
+  port.ready();
+  assert.deepEqual(log,[]);
+  port.unlock();
+  port.unlock();
+  assert.deepEqual(log,['unlock','seaRise','unlock']);
+});
+
 /** An audio context that counts what is started and keeps its gain nodes. */
 function counting() {
   const started=[],gains=[];

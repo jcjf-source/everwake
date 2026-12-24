@@ -49,12 +49,17 @@ export function crewOrders(host,options,done,page='') {
   const cue=list=>{for(const [name,delay,variant] of list) sfx.play(name,delay,variant);};
   // The order is resolved and saved before the view shows it. Hold the
   // music and the end of the turn back until the player has seen it.
-  let ending=null;
+  let ending=null,entrance=[];
   function shown() {
     const cues=ending;
     ending=null;
     if(cues) cue(cues);
     film?.(false);
+  }
+  function greet() {
+    const cues=entrance;
+    entrance=[];
+    cue(cues);
   }
   function dismiss() {
     if(!active()) return;
@@ -78,12 +83,18 @@ export function crewOrders(host,options,done,page='') {
       frame.focus();
       if(!battle || met.has(battle)) return;
       met.add(battle);
-      cue(entranceCues(battle));
+      // A save made in a battle opens on it before the first tap, and no
+      // sound may start until then. Let that tap bring the entrance.
+      entrance=entranceCues(battle);
+      if(options.unlocked?.()!==false) greet();
     },
     // The view has no sound of its own. All of it goes through the game's
     // switch and Effects volume. A tap in a frame is not heard outside it.
     sound:(name,level=1)=>sfx.play(name,0,0,level),
-    unlock:options.unlock,
+    unlock() {
+      options.unlock?.();
+      greet();
+    },
     quality:options.quality,
     tiles:seaTiles(),
     shown,
