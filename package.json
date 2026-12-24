@@ -36,6 +36,7 @@
     "check:beacons": "node tools/browser/check-beacons.mjs",
     "check:isle": "node tools/browser/check-isle.mjs",
     "check:harbour": "node tools/browser/check-harbour.mjs",
+    "check:isle-home": "node tools/browser/check-isle-home.mjs",
     "check:helm": "node tools/browser/check-helm.mjs",
     "check:passage": "node tools/browser/check-passage.mjs",
     "check:ocean": "node tools/browser/check-living-ocean.mjs",
