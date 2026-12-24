@@ -266,7 +266,7 @@ The combat overhaul, `docs/COMBAT_OVERHAUL.md`: four steps, each shipped alone.
 ## The lands and the centre
 [The Six Lands and the Centre](THE_CENTRE.md) is the original draft for six lands around a central one. Only the Stair-warden from that draft is built. The remaining guardians in that plan wait for combat playtesting. The Drowned Reach explores an alternative second land beyond the pass.
 
-**[The Drowned Reach roadmap](expansion1/ROADMAP.md)** tracks the seven priorities, completed features by build and remaining playtests. [Harbour restoration](expansion1/ROADMAP.md#6-harbour-restoration) and the [first-hour playtest](expansion1/ROADMAP.md#first-hour-playtest) are next. The public game stays locked at the overlook.
+**[The Drowned Reach roadmap](expansion1/ROADMAP.md)** tracks the seven priorities, completed features by build and remaining playtests. A [Lantern Isle that works like the Cairn](expansion1/ROADMAP.md#6-harbour-restoration) is next, beside the [first-hour playtest](expansion1/ROADMAP.md#first-hour-playtest). The public game stays locked at the overlook.
 
 The milestones below record when features first became playable. See the [campaign guide](expansion1/PLAYTEST.md) for the current rules and the [original design](expansion1/DROWNED_REACH.md) for earlier proposals.
 
@@ -276,7 +276,7 @@ The milestones below record when features first became playable. See the [campai
 - [x] [Drowned Reach campaign playtest](expansion1/PLAYTEST.md) (2026-12-21). Sail six seas, take a landing party ashore with the expedition deck, build a fleet and fight the four-stage Leviathan. Includes optional convoys, dives, oaths, legends and a stronger second tide. The captain’s log measures active play by activity and milestone.
 - [x] [Steer on the overworld](expansion1/PLAYTEST.md#at-the-helm) in the local preview (2026-12-21). Sail over a hidden sea grid, change course under way, spot patrols and wrecks, walk ashore and sail home. The chart is optional.
 - [x] Carry the view from the cliff into the campaign (2026-12-22). The red sea, eclipse, chained pillars, breaking waves, vessel wakes and creatures continue across the map, the Abyss lookout and the Waterline cameras. Steer directly in either sailing view. Each guardian frees a chain. The last fight changes the sky and the sea.
-- [x] [Build around the ship](expansion1/PLAYTEST.md#building-a-fleet) (2026-12-22). Inspect each hull, train six station orders, fit from 40 parts, recover six deep wreck fittings, light 18 convoy beacons and equip the launch for deck battles. Preview threats at sea and ashore. Practise a turn against the live salvo in the station combat guide.
+- [x] [Build around the ship](expansion1/PLAYTEST.md#building-a-fleet) (2026-12-22). Inspect each hull, train six station techniques, fit from 40 parts, recover six deep wreck fittings, light 18 convoy beacons and equip the launch for deck battles. Preview threats at sea and ashore. Practise a turn against the live salvo in the station combat guide.
 - [x] [Test upgrade pressure](expansion1/PLAYTEST.md#testing-upgrade-pressure) (2026-12-22). The earlier station battles use breakers, drag, armour and falling chains. Twelve sentries and six captains defend the islands. Automated trials cover under-equipped and veteran crews, deliberate quiet play, a refitted skiff and a second tide.
 - [x] [Mock up circling sea battles](../tools/browser/mockups/sea-duel/README.md) (2026-12-22). Compare Rings, Free helm and Tide gates in a separate playable duel.
 - [x] [Bring Four Bells into the private campaign](expansion1/PLAYTEST.md#what-to-try-in-combat) (2026-12-22). Plot four card orders, sail a 3D pass and return to the same voyage. Rivals announce their moves and target stations. Keep an interrupted fight, claim one prize, land with the expedition deck and bring a ship home for repairs.
@@ -293,6 +293,15 @@ The milestones below record when features first became playable. See the [campai
 - [x] [Living ocean](expansion1/ROADMAP.md#4-living-ocean) on `feat/reach-living-ocean` (2026-12-23). [Try Widow’s Knot](expansion1/PLAYTEST.md#try-the-living-ocean-at-widows-knot). Ride a current, dodge lightning, plot around a whirlpool, rescue a cutter or slip through the Leviathan’s wake.
 - [x] [Island diversity](expansion1/ROADMAP.md#5-island-diversity) on `feat/reach-island-diversity` (2026-12-23). [Land at Lowtide](expansion1/PLAYTEST.md#the-broken-span), find a wanderer whose lantern lost its glow and explore twelve larger islands. Each sea pairs a ruined landmark with a dungeon and offers two routes through its story.
 - [x] Bring [sections 2–5](expansion1/ROADMAP.md#which-build-has-what) together in the private campaign on `main` (2026-12-23). Verify the public overlook, both return routes and the separate local preview.
+- [x] [Guide the first hour](expansion1/ROADMAP.md#first-hour-playtest) in the private campaign (2026-12-24). The compass names the next task on land and at the dock, a coach stays for the first three turns at sea and each new step is explained once.
+- [x] [Give the crossing choices](expansion1/PLAYTEST.md#at-the-helm) (2026-12-24). Every danger names its ways out with their price, a course offers one stop worth making and the six seas sail differently. The Leviathan surfaces once after the third chain.
+- [x] [Make sea fights clearer](expansion1/PLAYTEST.md#interrupting-a-strike) (2026-12-24). Stop a strike on the turn it falls, read armour and the next attack on the board, and meet rivals with rules of their own.
+- [x] [Shorten the road ashore](expansion1/ROADMAP.md#5-island-diversity) (2026-12-24). Three docks open a later sea's fortress and one sentry is enough on an ordinary island. New voyages have varied guards and 19 deeds.
+- [x] Give the private campaign an ending for every island, a thread for each later sea, music for each sea and saves that survive an update (2026-12-24).
+- [ ] [Restore Lantern Isle](expansion1/ROADMAP.md#6-harbour-restoration). The rules and the island's look are in and tested (2026-12-24). Its page at the dock is not, so nobody can buy a repair yet. <!-- PENDING harbour -->
+- [ ] Sort the dock into its new tabs. <!-- PENDING dock -->
+- [ ] A balance pass on the campaign's sea fights. <!-- PENDING balance -->
+- [ ] **Next:** make Lantern Isle a 3D place to turn and tap, like the Cairn, from the layouts in the [harbour studies](../tools/harbour/README.md).
 - [x] The goal told on a new world (2026-12-06): "You must defeat the Stair-warden", as a title over the map and in the readout, once per world
 - [x] The keepers of the stair's seals (2026-12-12): three minibosses, each in a fallen keep known from the first day, each with a very large pool of health and one kind of harm that goes through it quickly (plain blows, Bleed, spells and Burn). Two of the three must fall before the Stair-warden can be fought; the third leaves it a fifth short of its health. Numbers from the battle lab only (`npm run sim:battles -- --keepers`)
 - [ ] Play the keepers by hand on a phone: is each weakness read from its chip and its first turns? Is the wrong deck slow, and not shut out?
@@ -431,7 +440,9 @@ Started from play: the wanderer is very strong early, the cave and ruin loop of 
 - [x] Review rules, saves, screens, the Drowned Reach, rendering, audio and the build. Fix the plain faults with tests; the [changelog](CHANGELOG.md) lists them.
 - [x] Meet the sea with beaches in the Reach and put its painted kit on every screen.
 - [x] Give the starting kit no salvage, change relics only at safe places, and point new wanderers to their first three quests.
-- [ ] Owner's decision: something to spend late silver on in the Reach.
+- [x] Ask which game to keep when it is open in two tabs, say a failed save on every screen, and load the rest of a save when a voyage in it can't be read.
+- [x] Keep the first-task card clear of the map's titles and the healing buttons on phones. Open without checking every picture again after the first visit.
+- [x] Decide what late silver is for in the Reach: [restoring Lantern Isle](expansion1/ROADMAP.md#6-harbour-restoration). The building work is listed there.
 
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.
