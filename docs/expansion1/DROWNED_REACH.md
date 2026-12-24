@@ -14,7 +14,7 @@ Sailing uses a hidden grid in both views. [Four Bells](PLAYTEST.md#what-to-try-i
 
 Other wanderers left the sanctuary before you. Their lanterns lost their glow somewhere on the way down. They can still splice rope, shoot, dive and steer. What they lack is the light to go any further alone.
 
-A lantern hangs under [the broken bridge at Lowtide](PLAYTEST.md#the-broken-span). When the tide goes out, somebody knocks from below. After you take Nell aboard the rope hangs empty. Her lantern stays dark. Look in **Log → By your light** after breaking the first chain.
+A lantern hangs under [the broken bridge at Lowtide](PLAYTEST.md#the-broken-span). When the tide goes out, somebody knocks from below. After you take Nell aboard the rope hangs empty. Her lantern stays dark. Look in **Log → Story → By your light** after breaking the first chain.
 
 Lantern Isle is the crew’s one home. Leave the rest of the sea to the dead, the hunters and the occasional stranded wanderer or crew. A dock on the chart marks a safe anchorage. Your own crew handles repairs there. The [six island stories](PLAYTEST.md#six-island-stories) use ruins, wrecks and abandoned machinery to show how people once lived here.
 
@@ -179,7 +179,7 @@ The draft proposed ending the expedition on a wreck. In the [playable campaign](
 
 ## 6. The harbour
 
-The harbour serves as the local sanctuary. The [shipyard, repairs and cargo services](ROADMAP.md#6-harbour-restoration) already work. Five places on Lantern Isle can be restored under rules that are written but not yet open to players. The buildings below are the original proposals for showing the ruined settlement grow into a working port.
+The harbour serves as the local sanctuary. The [shipyard, repairs and cargo services](ROADMAP.md#6-harbour-restoration) already work. Five places on Lantern Isle and its great lamp can now be [restored](PLAYTEST.md#restoring-lantern-isle) in the private campaign. The buildings below are the original proposals for showing the ruined settlement grow into a working port.
 
 | Building | Function |
 |---|---|

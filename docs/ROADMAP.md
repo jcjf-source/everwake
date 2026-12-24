@@ -298,9 +298,9 @@ The milestones below record when features first became playable. See the [campai
 - [x] [Make sea fights clearer](expansion1/PLAYTEST.md#interrupting-a-strike) (2026-12-24). Stop a strike on the turn it falls, read armour and the next attack on the board, and meet rivals with rules of their own.
 - [x] [Shorten the road ashore](expansion1/ROADMAP.md#5-island-diversity) (2026-12-24). Three docks open a later sea's fortress and one sentry is enough on an ordinary island. New voyages have varied guards and 19 deeds.
 - [x] Give the private campaign an ending for every island, a thread for each later sea, music for each sea and saves that survive an update (2026-12-24).
-- [ ] [Restore Lantern Isle](expansion1/ROADMAP.md#6-harbour-restoration). The rules and the island's look are in and tested (2026-12-24). Its page at the dock is not, so nobody can buy a repair yet. <!-- PENDING harbour -->
-- [ ] Sort the dock into its new tabs. <!-- PENDING dock -->
-- [ ] A balance pass on the campaign's sea fights. <!-- PENDING balance -->
+- [x] [Restore Lantern Isle](expansion1/PLAYTEST.md#restoring-lantern-isle) from a Harbour page at the dock (2026-12-24). Five buildings and a great lamp, each with a use on the next voyage.
+- [x] [Sort the ship's pages into five tabs](expansion1/PLAYTEST.md#finding-your-way-round-the-ship), with one list of everything still to sail for (2026-12-24).
+- [x] Ease the places where voyages got stuck: patrols in the fifth sea and pairs of last guards (2026-12-24).
 - [ ] **Next:** make Lantern Isle a 3D place to turn and tap, like the Cairn, from the layouts in the [harbour studies](../tools/harbour/README.md).
 - [x] The goal told on a new world (2026-12-06): "You must defeat the Stair-warden", as a title over the map and in the readout, once per world
 - [x] The keepers of the stair's seals (2026-12-12): three minibosses, each in a fallen keep known from the first day, each with a very large pool of health and one kind of harm that goes through it quickly (plain blows, Bleed, spells and Burn). Two of the three must fall before the Stair-warden can be fought; the third leaves it a fifth short of its health. Numbers from the battle lab only (`npm run sim:battles -- --keepers`)
