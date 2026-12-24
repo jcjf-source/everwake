@@ -300,10 +300,15 @@ export function actions(game,preview,travelling,suggest=true) {
   const {hazards:[hit]=[],other,quiet}=preview?.water??{};
   const stopped=hit?.in===1;
   const menu=fleetOrders(game).filter(o=>!o.disabled);
-  const kit=()=>{if(menu.some(o=>o.id==='kit')) add('kit','Repair',String(s.repairs),'kit');};
+  // What it mends, as every other repair says. At half hull or less it comes
+  // straight after the course, however many orders there are.
+  const mend=menu.some(o=>o.id==='kit'),low=mend && s.hull<=maxHull(s)/2;
+  const gain=Math.min(10,maxHull(s)-s.hull);
+  const kit=()=>{if(mend && !list.some(o=>o.id==='kit')) add('kit','Repair',gain?'+'+gain+' hull':'Mends the damage','kit');};
   if (preview) {
     const {fight}=preview;
     add('go',courseLabel(preview),hit?hit.name+' · '+hit.in+' nm':fight?preview.stopIn+' nm · '+fight.reward:preview.name,'sail-route');
+    if(low) kit();
     if(other) add('detour',other.label,other.cost,'detour');
     // Sail lowered saves the ship and the kit: a quiet run is only priced
     // when she lives through it.
@@ -315,6 +320,7 @@ export function actions(game,preview,travelling,suggest=true) {
   const next=!preview && suggest && !shipTasks(game) && bearing(game);
   const heading=next && !same(next,s.at);
   if(heading) add('bearing','Plot course',nameAt(w,s,next)+' · ~'+hexDistance(s.at,next)+' nm','plot',true);
+  if(low) kit();
   // With a course laid, the berth she is lying in is old news, unless
   // the island still has work to do.
   const berth=w.islands.find(p=>same(p.landing.water,s.at));

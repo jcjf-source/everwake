@@ -26,9 +26,11 @@ function repair({ship:s,player},menu) {
 
 export function dockPage({game,options,sighting},menu) {
   const {world:w,ship:s}=game;
-  const boss=menu.find(o=>o.id==='boss'),tune=canTune(s) && !fittedDeck(s).tuned;
+  // The task card asks for a tuned card on the first coast alone, so that is
+  // where it is lit (ui/reachTask.js). Later it is one more thing to do here.
+  const boss=menu.find(o=>o.id==='boss'),tune=!s.chains && !s.season && canTune(s) && !fittedDeck(s).tuned;
   const plot=departure(game,!tune);
-  const deck=deckButton(s,w.shipping.bells);
+  const deck=deckButton(s,w.shipping.bells,tune);
   // Nothing sailed yet: a ship to choose, somewhere to go, and the deck.
   if (s.bells && !options.showAll && !hasDock(s) && !s.miles && !s.kills) return `<div class="first-dock">${dockHulls(s,menu,true)}
     <div class="fleet-grid">${plot}${deck}</div></div>

@@ -12,6 +12,7 @@ import { availableDeed, DEEDS, known } from '../../../../src/bells/rewards.js';
 import { RARITY } from '../../../../src/bells/patterns.js';
 import { firstPass } from '../../../../src/bells/firstPass.js';
 import { BELLS, STATIONS } from '../../../../src/bells/cards.js';
+import { lostTo } from '../../../../src/ui/lastWatch.js';
 import { SURFACING, scarAt } from '../../../../src/systems/surfacing.js';
 import { get } from './hud.js';
 import { art } from './art.js';
@@ -117,6 +118,7 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
       if(guide[key]) rack.querySelector('[data-'+key+'="'+guide[key]+'"]')?.classList.add('suggested');
     }
     get('again').hidden=!['lost','dived'].includes(p.next.outcome);
+    if(over && p.next.outcome==='lost' && document.activeElement===document.body) get('again').focus();
     for(const id of ['keep','trade']) get(id).hidden=!trial && first() && p.state.round===1;
     get('dock').classList.remove('vacant');
     get('upgrades').hidden=!mods.length;
@@ -141,7 +143,7 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
     if(trial && over) {
       get('claim').textContent='Back to yard';
       get('resultLine').textContent='Practice · '+get('resultLine').textContent;
-    } else if(over && p.next.outcome==='lost') get('report').textContent=port.read().note;
+    } else if(over && p.next.outcome==='lost') get('report').textContent=lostTo(port.read());
     signals(p,over);
     surfacing(p,over);
     if(over && p.next.outcome==='dived') {
@@ -162,7 +164,7 @@ export function atSea(port,{open,close},queue,recall,history,cardOrders) {
     if(trial) return port.close(history);
     const left=['lost','dived'].includes(p.next.outcome),{hold}=p.state;
     if(over && left) return port.close();
-    open('Captain’s orders',`<p>${p.state.rival.name} · ${SEAS[p.state.sea].name}</p>
+    open('Paused',`<p>${p.state.rival.name} · ${SEAS[p.state.sea].name}</p>
       <p>Committed turns, trades and unclaimed spoils are saved in this tab. You can return to the map and resume through ship orders. Unplayed plans will be cleared.</p>
       ${over?'':hold?`<h3>Break away</h3><p>The Leviathan won’t follow. You keep your cargo${p.state.foe<=scarAt(p.state.maxFoe)?' and the scar stays':', but it goes without a scar'}. It won’t come up again this tide.</p>`:`<h3>Withdraw</h3><p>Give up this fight and lose ${ship.cargo?ship.cargo+' cargo':'any cargo'}${ship.convoy?' and your convoy':''}. The pilots return your fleet to Lantern Isle.</p>`}`,
       (over?'':'<button id="withdraw">'+(hold?'Break away':'Withdraw')+'</button>')+'<button id="toMap">Pause on map</button>'+returnButton);

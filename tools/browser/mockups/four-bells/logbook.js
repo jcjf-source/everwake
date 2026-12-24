@@ -12,7 +12,7 @@ export function logbook(log,kit,refresh,campaign=false) {
   book.id='logbook';
   book.setAttribute('aria-labelledby','logTitle');
   book.innerHTML=`
-    <div class="dialog-top"><div><small>Four Bells</small><h2 id="logTitle">Captain’s log</h2></div>
+    <div class="dialog-top"><div><small>Four Bells</small><h2 id="logTitle">Card record</h2></div>
       <button id="closeLog" aria-label="Back to the deck">${art('close')}</button></div>
     <div class="logBody">
       <div id="cardProgress"></div>

@@ -435,8 +435,31 @@ function showFinish(view,p,coords,w,h,zone) {
   const label=labelSpot(coords,ships,w,h,tag.offsetWidth,tag.offsetHeight,zone);
   tag.style.transform='translate('+label.x+'px,'+label.y+'px)';
 }
+// The bars keep their corners while the ships circle, so each ship flies a
+// name of its own on the water.
+function pennants(view,p,hidden) {
+  const sea=get('sea');
+  let own=get('ownPennant');
+  if(!own) {
+    sea.insertAdjacentHTML('beforeend','<span id="ownPennant" class="pennant" aria-hidden="true">You</span><span id="foePennant" class="pennant" aria-hidden="true"></span>');
+    own=get('ownPennant');
+  }
+  const foe=get('foePennant');
+  own.hidden=foe.hidden=hidden;
+  if(hidden) return;
+  text(foe,p.state.rival.name);
+  const boxes=[...sea.querySelectorAll('.ship')].map(e=>({x:e.offsetLeft,y:e.offsetTop,r:e.offsetLeft+e.offsetWidth,b:e.offsetTop+e.offsetHeight}));
+  for(const [tag,at] of [[own,p.state.player],[foe,p.state.enemy]]) {
+    const q=view.project(at,18),w=tag.offsetWidth,h=tag.offsetHeight;
+    const x=Math.max(4,Math.min(sea.clientWidth-w-4,q.x-w/2));
+    let y=Math.max(4,Math.min(sea.clientHeight-h-4,q.y-h-14));
+    // Under the bars it would be lost: then it hangs below the hull.
+    if(boxes.some(b=>x<b.r && x+w>b.x && y<b.b && y+h>b.y)) y=Math.min(sea.clientHeight-h-4,Math.max(q.y+16,...boxes.filter(b=>x<b.r && x+w>b.x).map(b=>b.b+3)));
+    tag.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px)';
+  }
+}
 export function movePins(view,p,hidden) {
-  if(p.state.cardOrders===true) return;
+  if(p.state.cardOrders===true) return pennants(view,p,hidden);
   get('pins').hidden=hidden;
   if(hidden) return;
   const w=get('sea').clientWidth,h=get('sea').clientHeight;

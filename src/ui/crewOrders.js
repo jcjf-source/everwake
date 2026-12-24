@@ -10,7 +10,7 @@ import { entranceCues, momentOf, turnCues } from './battleCues.js';
 import { whenLost } from './frameLost.js';
 import { seaTiles } from '../render/seaDetail.js';
 
-export function deckButton(s,enabled) {
+export function deckButton(s,enabled,lit=false) {
   if(!s.bells) return enabled?`<button data-order="bells.join"><strong>Switch to Four Bells</strong>
     <small>Play all future sea battles with cards. Keep your fleet and progress.</small></button>`:'';
   const build=fittedDeck(s);
@@ -22,7 +22,7 @@ export function deckButton(s,enabled) {
     wins<SPECIALISE_WINS?wins+'/'+SPECIALISE_WINS+' wins on '+hull.name:'Compare three roles and crew posts';
   return `<button data-crew-deck><strong>Captain’s deck <span>· ${build.mods.length}/${sockets(s)} treasures</span></strong>
     <small>${weapon.name} · ${fitting.name} · ${active?active.name+' tuned':'Edit cards &amp; buy gear'}</small></button>
-    ${tune?'<button class="tune-reward coast-course" data-crew-deck="tune"><strong>Improve a ship card</strong><small>Free at this dock</small></button>':
+    ${tune?'<button class="tune-reward'+(lit?' coast-course':'')+'" data-crew-deck="tune"><strong>Improve a ship card</strong><small>Free at this dock</small></button>':
       active?`<button class="tune-reward" data-crew-deck="roles"><strong>${role?.name??'Ship roles'}</strong><small>${hint}</small></button>`:''}`;
 }
 

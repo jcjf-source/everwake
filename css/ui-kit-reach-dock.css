@@ -73,3 +73,20 @@
 .lead-row small:last-child { grid-area: 2 / 2; }
 #voyage .lead-row .lead-more { flex: none; width: 46px; padding: 0; font: 24px/1 var(--font-display); color: var(--reach-tide-100); }
 .lead-fold > .lead-row:first-of-type { margin-top: 6px; }
+
+/* ================================================================ 5. Room on small screens */
+/* A row never ends with half of it empty. */
+#voyage[data-page="deck"] .fleet-pages > .fleet-grid { display: flex; flex-wrap: wrap; }
+#voyage[data-page="deck"] .fleet-pages > .fleet-grid > button { flex: 1 1 40%; min-width: 0; }
+#voyage[data-page="deck"] .fleet-pages > .fleet-grid > .coast-course { flex-basis: 100%; }
+/* A long report keeps to three lines and scrolls, so the page above it has the room. */
+@media (max-width: 480px) { #voyage.fleet[data-phase="dock"] [role="status"] { max-height: 4.1em; overflow-y: auto; } }
+@media (max-height: 500px) {
+  /* Sideways the ship stands beside the page, so the first choice goes without its pictures
+     and the way out is in sight under it. */
+  #voyage .yard-pick .yard-list canvas { display: none; }
+  #voyage .yard-pick .yard-list button { min-height: 0; padding-block: 2px; }
+  /* A first-time note says what the line under the keys says. That line gives up its room, or the note
+     would lie over the task card. (Still read aloud.) */
+  #app[data-reach] .hud-bottom:has(.hint:not([hidden])) #selection-readout { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; min-height: 0; margin: 0; overflow: hidden; }
+}

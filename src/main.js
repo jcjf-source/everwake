@@ -2819,6 +2819,8 @@ async function boot() {
           if (ashore) walkToShore(ashore);
           else if (course) helm.choose('go');
           else if (escape) helm.choose('detour');
+          // The button that opened the page was drawn again meanwhile.
+          if (document.activeElement===document.body) document.querySelector('#context-actions button')?.focus({preventScroll:true});
         },
       });
     } catch (error) {

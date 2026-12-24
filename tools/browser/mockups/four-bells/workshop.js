@@ -35,8 +35,9 @@ function purchase(s,id) {
   if(!order) return '';
   if(order.locked) return '<em>Rare · Break the first chain</em>';
   const {step,price}=order;
-  const verb=step?'Improve to '+QUALITY[step]:'Buy';
-  return `<button data-buy="${id}" data-price="${price}" ${price>s.bank?'disabled':''}>${verb} · ${price}</button>`;
+  const gear=!step && MOUNTS.some(m=>m.id===id);
+  const verb=step?'Improve to '+QUALITY[step]:gear?'Buy &amp; fit':'Buy';
+  return `<button data-buy="${id}" ${gear?'data-fit':''} data-price="${price}" ${price>s.bank?'disabled':''}>${verb} · ${price}</button>`;
 }
 
 function improvement(card,next) {
@@ -79,7 +80,7 @@ export function shop(s,draft,kit) {
         m.price?purchase(s,m.id):route||`<em>Defeat ${withThe(SEAS[m.sea].boss)}</em>`}</footer>
     </article>`;
   };
-  return `<div class="supplyHead"><strong>${s.bank} silver</strong><span>Purchases are immediate. Save your deck to equip gear.</span>
+  return `<div class="supplyHead"><strong>${s.bank} silver</strong><span>Bought at once. Save your deck to sail with it.</span>
     <button data-scroll="upgrades">Treasures · ${used}/${slots} ↓</button></div>
     <h4>Weapons &amp; deck gear <span>One of each · Each supplies two cards</span></h4>
     <div class="supplies">${MOUNTS.map(m=>quality(m,grade(s,m.id))).join('')}</div>

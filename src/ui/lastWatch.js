@@ -39,6 +39,14 @@ export function causeOf(log) {
     '<div class="loss-bar" aria-hidden="true">'+hits.map(bar).join('')+'</div><div class="loss-key">'+hits.map(hit).join('')+'</div>'];
 }
 
+/** Why the ship was lost, for the end of the fight itself. */
+export function lostTo(s) {
+  const log=s.lastWatch;
+  if(!log || s.losses!==log.rescue) return s.note;
+  const [title,tip]=causeOf(log);
+  return title+'. '+tip+' '+(log.cargo?'Cargo lost. ':'')+'Your fleet is safe.';
+}
+
 export function recoveryPlan(s,log) {
   const steps=[];
   const next=(tab,label,hint,tale)=>steps.push({tab,label,hint,tale});

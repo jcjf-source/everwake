@@ -175,9 +175,13 @@ async function yard() {
   assert.equal(await ev(at('#rarity')+'.value'),'missing');
   await tap('#shopTab');
   await shot('armoury');
+  // A first weapon is bought and fitted in one. Leaving with it unsaved asks once.
   await tap('[data-buy=cannon]');
-  await tap('[data-wear=cannon]');
+  await wait(at('[data-wear=cannon]')+'?.disabled');
   await tap('#exitLibrary');
+  assert.equal(await ev(at('#keepDeck')+'.hidden'),false);
+  await shot('keep-deck');
+  await tap('#dropDeck');
   await wait("!document.querySelector('#crew-orders')");
   const bought=await ship();
   assert.equal(bought.bank,0);
@@ -306,6 +310,7 @@ async function land() {
   assert.ok(earned.cargo>0);
   assert.ok(earned.playtime.naval>0 && earned.playtime.land>0);
   await click('[data-helm=deck]');
+  await click('#voyage nav [data-tab=leads]');
   await wait("!!document.querySelector('#voyage [data-tab=ports]')");
   await click('#voyage [data-tab=ports]');
   await click('[data-dest=harbour]');
@@ -431,6 +436,7 @@ async function firstVoyage() {
   assert.equal(await ev(at('[data-tune=bullseye]')+'.getAttribute("aria-pressed")'),'true');
   await tap('[data-tune=veilTurn]');
   await tap('#exitLibrary');
+  await tap('#dropDeck');
   await wait("!document.querySelector('#crew-orders')");
   assert.deepEqual((await ship()).bells,tuned.bells);
   await click('#voyage [data-tab=log]');
@@ -451,6 +457,7 @@ async function firstVoyage() {
   assert.ok(save.ok,save.error);
   assert.equal(save.game.ship.bells.builds[0].tuned,'bullseye');
   console.log('Cleared Gull Rock with the land deck, tuned Deadeye, cancelled a change and found a workshop.');
+  await click('#voyage nav [data-tab=leads]');
   await click('#voyage [data-tab=ports]');
   await click('[data-dest=tide]');
   await click('#voyage [data-sail]');
@@ -602,7 +609,8 @@ async function shipProgression() {
   assert.equal(paid.bank,fresh.bank-24);
   assert.deepEqual(paid.bells.roles,['hunter']);
   assert.deepEqual(paid.bells.builds[0].mods,['grapple']);
-  await click('#voyage [data-tab=ships]');
+  await click('#voyage nav [data-tab=locker]');
+  await click('#voyage nav [data-tab=ships]');
   await click('.hull-roles summary');
   await click('.hull-roles [data-crew-deck=roles]');
   await ready('.role-options');

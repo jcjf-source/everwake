@@ -146,7 +146,9 @@ test('four orders at most, the lit one first and the Waterline last, whatever is
         assert.equal(row.at(-1).id,'waterline');
         assert.equal(new Set(row.map(o=>o.id)).size,row.length);
         if(course) assert.equal(row[0].id,'go');
-        if(course && course.water.other) assert.equal(row[1].id,'detour');
+        if(course && course.water.other) assert.equal(row[patch.hull && s.repairs?2:1].id,'detour');
+        // At half hull or less a kit is never crowded out.
+        if(course && patch.hull && s.repairs) assert.equal(row[1].label,'Repair · +10 hull');
         // The berth has nothing left to do, so a plotted course hides it.
         assert.equal(row.some(o=>o.id==='land'),!course);
       }
@@ -221,12 +223,12 @@ test('stopped at a danger, the Waterline is offered by the name of what is there
   assert.equal(row.at(-1).label,'Watch · '+eye.name);
   assert.equal(row[2].label,'Run quiet · −3 hull');
   assert.equal(actions(g,p,true).at(1).label,'Waterline');
-  // One more blow would sink her. Sail down she lives, and that comes before a kit.
+  // One more blow would sink her. A kit comes straight after the course, then the way round.
   g.ship.hull=6;
   assert.ok(g.ship.repairs>0);
   const last=plan(g,{q:eye.at.q+2,r:eye.at.r});
   assert.ok(last.foundered);
-  assert.deepEqual(actions(g,last,false).map(o=>o.label.split(' · ')[0]),['Risk sinking','Bypass','Run quiet','Watch']);
+  assert.deepEqual(actions(g,last,false).map(o=>o.label.split(' · ')[0]),['Risk sinking','Repair','Bypass','Watch']);
 });
 
 test('the Waterline button names what the lens will turn to',()=>{

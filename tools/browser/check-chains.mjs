@@ -120,6 +120,7 @@ try {
   await wait("!!document.querySelector('#voyage[open] nav [data-tab=log]')");
   await s.settleDialog('#voyage');
   await tap('#voyage nav [data-tab=log]');
+  await tap('#voyage nav [data-tab=record]');
   await tap('[data-tab=sever]');
   await wait("!!document.querySelector('.reach-dawn [data-close]')");
   await tap('.reach-dawn [data-close]');
