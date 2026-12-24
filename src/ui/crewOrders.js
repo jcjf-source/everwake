@@ -4,6 +4,8 @@ import { canTune } from '../bells/tuning.js';
 import { equipment } from '../bells/equipment.js';
 import { roleFor, POSTS } from '../bells/roles.js';
 import { SPECIALISE_WINS } from '../bells/progression.js';
+import { entranceCues, momentOf, turnCues } from './battleCues.js';
+import { seaTiles } from '../render/seaDetail.js';
 
 export function deckButton(s,enabled) {
   if(!s.bells) return enabled?`<button data-order="bells.join"><strong>Switch to Four Bells</strong>
@@ -21,12 +23,15 @@ export function deckButton(s,enabled) {
       active?`<button class="tune-reward" data-crew-deck="roles"><strong>${role?.name??'Ship roles'}</strong><small>${hint}</small></button>`:''}`;
 }
 
+// Battles already met: resuming one after a look at the map is no new entrance.
+const met=new WeakSet();
+
 // A private, same-origin view owns the deck layout, its own shortcuts and
 // the cinematic renderer. Only checked turn actions can change the campaign.
 // The view can always be discarded and recreated from the normal save.
 export function crewOrders(host,options,done,page='') {
   if(host.hasAttribute('data-orders-open')) return;
-  const {game,run,sfx}=options;
+  const {game,run,sfx,film}=options;
   const s=game.ship,battle=s.battle;
   const {finished,chains,quarry}=s;
   const dialog=document.createElement('dialog');
@@ -41,8 +46,19 @@ export function crewOrders(host,options,done,page='') {
   host.setAttribute('data-orders-open','');
   document.body.append(dialog);
   const active=()=>host.open && dialog.open && game.ship===s;
+  const cue=list=>{for(const [name,delay,variant] of list) sfx.play(name,delay,variant);};
+  // The order is resolved and saved before the view shows it. Hold the
+  // music and the end of the turn back until the player has seen it.
+  let ending=null;
+  function shown() {
+    const cues=ending;
+    ending=null;
+    if(cues) cue(cues);
+    film?.(false);
+  }
   function dismiss() {
     if(!active()) return;
+    shown();
     dialog.close();
     dialog.remove();
     host.removeAttribute('data-orders-open');
@@ -57,14 +73,33 @@ export function crewOrders(host,options,done,page='') {
     read:()=>structuredClone(s),
     resume:()=>resume(s),
     spoils:()=>spoils(s),
-    ready() { back.remove();frame.focus(); },
+    ready() {
+      back.remove();
+      frame.focus();
+      if(!battle || met.has(battle)) return;
+      met.add(battle);
+      cue(entranceCues(battle));
+    },
+    // The view has no sound of its own. All of it goes through the game's
+    // switch and Effects volume. A tap in a frame is not heard outside it.
+    sound:(name,level=1)=>sfx.play(name,0,0,level),
+    unlock:options.unlock,
+    quality:options.quality,
+    tiles:seaTiles(),
+    shown,
     close:dismiss,
     run(id,detail={}) {
       if(!active() || (battle?s.battle!==battle || !['play','trade','claim','flee'].includes(id):
         !['buy','outfit'].includes(id))) return false;
       const data=structuredClone(detail);
       if(battle) Object.assign(data,{seed:battle.seed,round:battle.round});
-      if(!run('bells.'+id,undefined,data)) return false;
+      const before=momentOf(s);
+      if(id==='play') film?.(true);
+      if(!run('bells.'+id,undefined,data)) {
+        film?.(false);
+        return false;
+      }
+      if(id==='play') ending=turnCues(before,momentOf(s));
       if(id==='buy' || id==='outfit') sfx.play('upgrade');
       if(id==='claim') sfx.play('relic');
       if(id==='flee') sfx.play('flee');

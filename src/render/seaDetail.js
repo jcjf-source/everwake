@@ -193,6 +193,15 @@ export function foamBytes() {
 }
 
 const baked = {};
+/** The bytes worked out so far, for another page of the game to start from (the sea battle's frame: ui/crewOrders.js). */
+export const seaTiles = () => ({ ...baked });
+/** Take the tiles another page has baked. What is missing or not a tile is baked here as usual. */
+export function seedTiles(tiles) {
+  for (const kind of ['waves', 'foam']) {
+    // (A copy: the page they came from may be gone before this one.)
+    if (tiles?.[kind]?.length === N * N * 4) baked[kind] ??= new Uint8Array(tiles[kind]);
+  }
+}
 function tile(kind, bake, anisotropy) {
   const map = new THREE.DataTexture(baked[kind] ??= bake(), N, N, THREE.RGBAFormat);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;

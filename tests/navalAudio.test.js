@@ -72,26 +72,25 @@ test('muffled guns use the quieter sound even after the shot consumes the order'
   assert.deepEqual(audio.cues.map(a=>a[0]),['seaHush','seaGuns','seaBolt']);
 });
 
-test('only the last blow against the Leviathan sounds the three knocks',()=>{
+test('the Leviathan goes down without a fanfare',()=>{
   const s={battle:{kind:'leviathan'},wake:0,chains:6};
   const audio=record();
   const finish=deckSound(s,'spear');
   s.battle=null;
   s.finished=true;
   finish(audio,'won');
-  assert.deepEqual(audio.cues,[['seaBolt',0,0],['seaDawn',380,0]]);
+  assert.deepEqual(audio.cues,[['seaBolt',0,0],['seaBelow',380,0]]);
   s.battle={kind:'reef'};
   deckSound(s,'spear')(audio,'won');
   assert.deepEqual(audio.cues.at(-1),['win',380,0]);
 });
 
-test('severing a chain at the fortress dock precedes the victory cue',()=>{
+test('a severed chain is left to its own view',()=>{
   const s={battle:{},wake:0,chains:0,shore:'crown'};
   const audio=record();
   const play=deckSound(s,'spear');
   s.battle=null;
   s.chains++;
   play(audio,'won');
-  assert.deepEqual(audio.cues.map(a=>a[0]),['seaBolt','seaChainBreak','win']);
-  assert.ok(audio.cues[1][1]<audio.cues[2][1]);
+  assert.deepEqual(audio.cues.map(a=>a[0]),['seaBolt']);
 });

@@ -85,6 +85,14 @@ export function mix(ctx) {
   return {play};
 }
 
+// Aboard the campaign the game mixes and mutes these with its own.
+export function hostSound(port,events) {
+  return (p,before,after)=>{
+    for(const [name,level] of events(p,before,after)) port.sound?.(name,level);
+  };
+}
+
+// The studies stand alone and have a switch of their own.
 export function soundSwitch(button,events=cues) {
   const Audio=globalThis.AudioContext??globalThis.webkitAudioContext;
   let ctx,voices;

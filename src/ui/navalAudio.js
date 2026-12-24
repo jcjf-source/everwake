@@ -61,8 +61,8 @@ export function deckSound(s,id) {
     else if (attack || end?.wave && !end.wave.riding) sfx.play('guarded',275);
     if (!split && b?.shattered) sfx.play('shatter',280);
     if (!s.finished && stage!=='Close' && wakeWord(s.wake)==='Close') sfx.play('dread',320);
-    if (s.chains>chain) sfx.play('seaChainBreak',330);
-    if (outcome==='won') sfx.play(b?.kind==='leviathan' && s.finished?'seaDawn':'win',s.chains>chain?1320:380);
+    // The view of the broken chain, and of the first morning, brings its own (battleCues.js).
+    if (outcome==='won' && s.chains===chain) sfx.play(b?.kind==='leviathan' && s.finished?'seaBelow':'win',380);
     if (outcome==='sunk') sfx.play('seaBelow',310);
   };
 }

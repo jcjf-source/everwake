@@ -5,6 +5,11 @@ const CROSSING=1.45;
 const pause=e=>e.cmd?.board?CROSSING+.33:e.shot?LINGER:0;
 const ease=f=>{const t=clamp(f,0,1);return t*t*(3-2*t);};
 
+/** Least time between two pictures of the sea, in ms: 30 a second for the film and
+ * anything moving, 15 while the captain reads. A little under, so that a
+ * 60, 90 or 120 Hz screen doesn't miss its beat and wait for the next. */
+export const frameGap=moving=>moving?30:60;
+
 // Keep the order clock and the travel clock together. Only volleys
 // need a slow moment. Both ships cover the same fraction of the leg.
 export function sequence(p) {
