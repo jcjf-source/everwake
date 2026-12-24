@@ -827,7 +827,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     uKeel: { value: new THREE.Vector4() },
     uHull: { value: new THREE.Vector2() },
     uTide: { value: new THREE.Vector4(0,0,0,0) },
-    uFine: { value: 0 }, // whether the water has the sea's waves and foam (seaDetail.js): all of it out of doors
+    uFine: { value: 0 }, // whether the water has the sea's waves and foam (seaDetail.js): 0 under a roof, 1 in the Reach, 2 on the land above the stair (landWater.js)
     uTideWaves: { value: null },
     uTideFoam: { value: null },
     uStrand: { value: 0 }, // whether this land has beaches (strand.js): all of it out of doors
@@ -2301,7 +2301,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     fillOcean?.(frame);
     const tide=boat ?? frame.tide;
     // Under a roof the water lies as it did: no beach, no swell.
-    U.uStrand.value=U.uFine.value=Number(!!(tide || frame.harbour) || !(frame.inside || frame.stage));
+    U.uFine.value=tide || frame.harbour ? 1 : frame.inside || frame.stage ? 0 : 2;
+    U.uStrand.value=Number(U.uFine.value>0);
     if (U.uFine.value) {
       U.uTideFoam.value ||= foamTile();
       U.uTideWaves.value ||= waveTile();
