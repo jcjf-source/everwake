@@ -64,7 +64,8 @@ function modulesFrom(entry) {
 }
 
 test('Lantern Isle in 3D is the campaign’s: nothing in the public game leads to it', () => {
-  const isle = ['src/ui/isleHome.js', 'src/render/isle/controller.js', 'src/render/isle/visit.js', 'src/render/isle/plan.js'];
+  const isle = ['src/ui/isleHome.js', 'src/render/isle/controller.js', 'src/render/isle/visit.js', 'src/render/isle/plan.js',
+    'src/ui/isleAudio.js', 'src/audio/isleBed.js'];
   const campaign = modulesFrom('tools/previewReach.js');
   for (const path of isle) assert.ok(campaign.includes(path), path + ' is found from the playtest’s entry');
   assert.deepEqual(privateAmong(isle), isle);
