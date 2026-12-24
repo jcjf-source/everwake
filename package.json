@@ -56,6 +56,7 @@
     "check:island": "node tools/browser/check-island.mjs",
     "check:deeds": "node tools/browser/check-deeds.mjs",
     "check:islands": "node tools/browser/check-islands.mjs",
+    "check:ship-zoom": "node tools/browser/check-ship-zoom.mjs",
     "check:fleet": "node tools/browser/check-fleet.mjs",
     "check:fleet-late": "node tools/browser/check-fleet-late.mjs",
     "sim:naval": "node tools/sim/naval.mjs",

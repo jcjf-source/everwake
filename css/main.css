@@ -18,6 +18,9 @@ html, body {
   color: var(--parchment);
   font-family: var(--font-ui);
   -webkit-text-size-adjust: 100%;
+  /* No pinch or double-tap zoom, in dialogs too: the page never scrolls, so a zoom left half of a full-screen
+     scene off the glass, and the map (touch-action: none) gave no way to pinch back out. Lists still scroll. */
+  touch-action: pan-x pan-y;
 }
 
 .sr-only {
