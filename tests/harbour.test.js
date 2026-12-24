@@ -18,6 +18,8 @@ import { resume } from '../src/bells/encounter.js';
 import { example } from '../src/bells/example.js';
 import { voyage } from '../tools/sim/seaFuzz.mjs';
 import { maxHull } from '../src/systems/naval.js';
+import { chartLight } from '../src/render/beaconArt.js';
+import { escorts, pilots } from '../src/ui/pilots.js';
 import { mooring } from '../src/world/seaChart.js';
 
 const start=startAtHarbour('everwake'),turns=createTurnSystem();
@@ -270,6 +272,25 @@ test('the lens charts the signals, the beam lights fortresses and the lamp widen
   assert.equal(beaconRange(s),LAMP_RANGE);
   assert.equal(reach(LAMP_RANGE),lit[0].id);
   assert.notEqual(reach(LAMP_RANGE+1),lit[0].id);
+});
+
+test('the chart and the pilots quote the range the rules use',()=>{
+  const g=rich(1),s=g.ship;
+  const wide=miles=>{
+    let first;
+    const c=new Proxy({},{get:(o,k)=>k in o?o[k]:k==='createRadialGradient'?
+      (x,y,r,x1,y1,r1)=>{first??=r1;return {addColorStop(){}};}:()=>{}});
+    chartLight(c,{x:0,y:0},10,miles);
+    return first;
+  };
+  assert.ok(Math.abs(wide(LAMP_RANGE)/wide(BEACON_RANGE)-LAMP_RANGE/BEACON_RANGE)<1e-9);
+  const said=()=>pilots(s,[],()=>'',()=>'');
+  assert.match(said(),/Within 7 nm/);
+  assert.match(escorts(s,[],()=>'',()=>''),/Light the beacon at/);
+  s.harbour={refuge:2,forge:2,beacon:2,chart:2,yard:2,lamp:true};
+  s.delivered=[2,0,0,0,0,0];
+  assert.match(said(),/Within 10 nm/);
+  assert.match(escorts(s,[],()=>'',()=>''),/The beacon is already lit at/);
 });
 
 test('the next tide keeps the harbour but not a spent pilot or bench',()=>{

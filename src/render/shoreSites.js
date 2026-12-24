@@ -9,6 +9,8 @@ import { shoreTower } from './shoreTowers.js';
 import { shoreKey, entrance, ruinModel } from './islandModels.js';
 import { lightTower } from './beaconArt.js';
 import { burning } from '../world/seaWeather.js';
+import { isleModel } from './carvedHarbour.js';
+import { isleLook } from '../data/harbourLevels.js';
 import { strand } from './shoreLooks.js';
 import { shoreStyle } from './coastStyle.js';
 import { encounterArt } from './enemyArt.js';
@@ -89,12 +91,16 @@ function survey(world) {
   return positions;
 }
 
+// The lighthouse stands back in its hex, as it did in ruins (figurePlace.js).
+const TOWER_BACK=.32;
+
 /** Record the actual silhouette height so tags are anchored above
  * the landmark, regardless of map rotation, zoom or the coastal slope. */
 export function createOutposts() {
   let chart,positions;
   const peaks=new Map();
-  function prepare(game,{view,player,boat}) {
+  function prepare(game,frame) {
+    const {view,player,boat}=frame;
     if(!game.world.chart) return;
     if(chart!==game.world.chart) {
       chart=game.world.chart;
@@ -103,8 +109,20 @@ export function createOutposts() {
     peaks.clear();
     const hero=player && hexWorld(player);
     const {ship:s}=game;
+    const isle=isleLook(s);
+    const tower=isle.lighthouse>1 && game.world.landmarks?.find(l=>l.id==='lighthouse').at;
+    if(tower && game.memory.isKnown(tower)) {
+      const {x,z}=hexWorld(tower);
+      frame.beam={x,y:view.heightAt(tower)/B,z:z-TOWER_BACK,level:isle.lighthouse};
+    }
     return (h,veil,tile)=>{
       const entry=positions.get(number(h));
+      // Lantern Isle's own landmarks stand where the ruins stood.
+      const mended=!entry && isleModel(tile?.feature,isle);
+      if(mended) {
+        const {x,z}=hexWorld(h);
+        return [{...mended,x,y:view.heightAt(h)/B,z:z-(tile.feature==='lighthouse'?TOWER_BACK:0),turn:0,lit:1,bright:1,ghost:false,veil}];
+      }
       if(!entry && tile?.feature==='palms' && shoreStyle(tile)?.barren) {
         const key='pier:shore'+regionOf(tile.island);
         return player && hexEquals(player,h)?[]:[{key,...hexWorld(h),y:view.heightAt(h)/B,turn:h.q*2.75,lit:1,bright:1,ghost:false,veil}];

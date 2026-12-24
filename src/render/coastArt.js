@@ -26,13 +26,20 @@ const layers = {
   kelp: [['#24634e', 'M-4 8Q-12 -3 -4 -10L-2 4Q5 -2 1 -14Q10 -6 3 8Z']],
   arch: [[sail, 'M-13 12V-9H13V12H6V-3H-6V12Z']],
 };
+// Lantern Isle once the captain has mended it: whole roofs, then a light in each window and in the tower.
+const lit = '#ffe6a0';
+layers.lighthouse1 = [...layers.lighthouse.slice(0, 2), [roof, 'M-5 -3H5L6 2H-6ZM-7 -12L0 -19 7 -12Z'], layers.lighthouse[3]];
+layers.lighthouse2 = [...layers.lighthouse1, [lit, 'M-4 -11H4V-8H-4ZM7 -11L18 -15V-5L7 -8Z']];
+layers.cottages1 = [...layers.cottages, [quay[1][0], 'M-9 -9H-7V0H-9ZM5 -13H7V-4H5Z']];
+layers.cottages2 = [...layers.cottages1, [lit, 'M-4 3H-2V6H-4ZM9 0H12V3H9Z']];
 const paths = new Map();
 
 export function drawCoastFeatures(ctx, view, tiles, boat) {
   if (view.size < 9) return;
   const scale = view.size / 20;
   for (const tile of tiles) {
-    const id = coastFeature(tile,boat);
+    const feature = coastFeature(tile,boat), level = Math.min(2, boat?.isle?.[feature] ?? 0);
+    const id = level ? feature + level : feature;
     if (!id || !layers[id]) continue;
     if (!paths.has(id)) paths.set(id, layers[id].map(([colour, d]) => [colour, new Path2D(d)]));
     const p = hexToScreen(view, tile);

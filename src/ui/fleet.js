@@ -4,7 +4,7 @@ import { bannerText, fittingUsage, mateText, prowText } from '../bells/shipText.
 import { deckButton } from './crewOrders.js';
 import { waterAt } from '../world/seaRegions.js';
 import { seaBrief } from './seaRules.js';
-import { beacons, BEACON_RANGE, BEACON_HUSH, stormy } from '../world/seaWeather.js';
+import { beacons, beaconRange, BEACON_HUSH, stormy } from '../world/seaWeather.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { landPath, seaPath, port, cleared } from '../world/seaChart.js';
 import { SEAS, REGIONS, regionOf, flagship, inText, portName } from '../data/archipelago.js';
@@ -162,7 +162,7 @@ export function fleetPanel(dialog,options,show) {
         <small>${distance(b)} nm · ${action}</small></button>`;
     };
     return `<details class="legend coast-lights"><summary>Beacon routes</summary>
-      <p>Within ${BEACON_RANGE} nm of a lit mooring, lose ${BEACON_HUSH} Wake per mile. No squalls or pursuit.
+      <p>Within ${beaconRange(s)} nm of a lit mooring, lose ${BEACON_HUSH} Wake per mile. No squalls or pursuit.
       Patrols and blockades still fight. Powder can still call a breach while the Leviathan lives.</p>
       <div class="fleet-grid">${lights.sort((a,b)=>distance(a)-distance(b)).map(lead).join('')}</div></details>`;
   }

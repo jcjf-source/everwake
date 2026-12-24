@@ -1,6 +1,6 @@
 import { prowText } from '../bells/shipText.js';
 import { SEAS, inText, portName } from '../data/archipelago.js';
-import { BEACON_HUSH, BEACON_RANGE } from '../world/seaWeather.js';
+import { BEACON_HUSH, beaconRange, burning } from '../world/seaWeather.js';
 import { FIGUREHEADS, CONVOYS, nextConvoy, convoyStart, destination, routeOf, tenderHull } from '../data/convoys.js';
 
 export function convoyLead(s,menu,buttons) {
@@ -18,7 +18,7 @@ export function pilots(s,menu,buttons,tab) {
   return `<h3>Pilots</h3><div class="fleet-grid">${tab('escorts','Convoy routes')}${tab('prows','Figureheads')}</div>
     <p>The pilots are wanderers whose lanterns went out on the stair. They sleep in their boat at Lantern Isle and row out when you call.</p>
     <p>Each fallen guardian opens three convoys. Deliver the tender for a stronger figurehead and a beacon at the final mooring.
-    Within ${BEACON_RANGE} nm, the light keeps squalls and pursuit away and lowers Wake by ${BEACON_HUSH} per mile.</p>
+    Within ${beaconRange(s)} nm, the light keeps squalls and pursuit away and lowers Wake by ${BEACON_HUSH} per mile.</p>
     <div class="sea-title">Pilot passage</div>
     <p>${s.convoy?'Finish the escort or release the convoy in the Log to use pilot passage.':
       'Unload before taking a free passage between secure anchorages.'}</p>
@@ -38,7 +38,7 @@ export function escorts(s,menu,buttons,tab) {
         ${run?`<p><b>${run[0]}</b> · ${run[1]}</p>
         <p>${[convoyStart(i),...run[2]].map(portName).join(' → ')}</p>
         <p>${FIGUREHEADS[i][0]} · Rank ${n+1} · ${n?'Unlock carving':'Free figurehead'}<br>
-        Light the beacon at ${inText(portName(run[2].at(-1)))}.</p>
+        ${burning(s,{sea:i,rank:n})?'The beacon is already lit':'Light the beacon'} at ${inText(portName(run[2].at(-1)))}.</p>
         ${buttons(menu.filter(o=>o.id==='escort.'+i))}`:'All three routes secured.'}</div>`;
     }).join('')}`;
 }

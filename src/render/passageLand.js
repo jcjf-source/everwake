@@ -11,7 +11,10 @@ import { buildModel } from './figureModels.js';
 import { sightings } from './seaSights.js';
 import { MILE } from './keelMotion.js';
 import { beacons } from '../world/seaWeather.js';
-import { signalOnCoast } from './beaconArt.js';
+import { lampHead, signalOnCoast } from './beaconArt.js';
+import { LENS } from './isleBeam.js';
+import { isleModel } from './carvedHarbour.js';
+import { isleLook } from '../data/harbourLevels.js';
 import { approach, crossfire } from './passageChase.js';
 
 const far=31;
@@ -44,7 +47,7 @@ function coast(p,s,rock,glow,place,sky) {
   }
   land.add(rocks);
   const shape=place?(place.ruin?ruinModel(sea,nellAboard(s)):entrance(sea)):
-    p.id==='harbour' ? buildModel('coast:lighthouse') : shoreTower(sea,secure);
+    p.id==='harbour' ? buildModel(isleModel('lighthouse',isleLook(s))?.key??'coast:lighthouse') : shoreTower(sea,secure);
   const surface=place?coastLight(sky):new T.MeshLambertMaterial({vertexColors:true});
   const tower=new T.Mesh(shape,surface);
   // Frame the highest surviving stone, including the kiln's broken flue.
@@ -56,6 +59,14 @@ function coast(p,s,rock,glow,place,sky) {
   // How far out the rocks stand at the waterline, for the surf round them (reachWater.js).
   land.userData.surf=[radius*1.05,radius*(place?1.34:.87)];
   if(place?.ruin) return land;
+  // Mended, the island's own light turns above the skyline instead.
+  if(p.id==='harbour' && isleLook(s).lighthouse>1) {
+    const head=lampHead(size,glow);
+    head.position.set(0,tower.position.y+size*LENS,0);
+    land.add(head);
+    land.userData.sweep=t=>{head.rotation.y=.62+t*.42;};
+    return land;
+  }
   const mat=new T.SpriteMaterial({map:glow,color:secure?0x77fadc:0xff6426,blending:T.AdditiveBlending,
     transparent:true,depthWrite:false});
   const signal=new T.Sprite(mat);
@@ -89,7 +100,7 @@ export function passageLand(scene,glow,current,swell,sky,surf) {
       if(Math.abs(r-s.at.r)>far*1.3 || Math.abs(q-s.at.q)>far*1.3) continue;
       const land=coast(p,s,rock,glow,game.world.chart.inland?.[p.id],sky);
       const lamp=lights.find(b=>b.id===p.id);
-      const sweep=lamp?signalOnCoast(land,lamp,p.major?35:26,p.major?119:77,glow):null;
+      const sweep=lamp?signalOnCoast(land,lamp,p.major?35:26,p.major?119:77,glow):land.userData.sweep;
       scene.add(land);
       islands.set(p.id,{land,at:p.centre,u:q+r/2,v:r*Math.sqrt(3)/2,sweep});
     }
