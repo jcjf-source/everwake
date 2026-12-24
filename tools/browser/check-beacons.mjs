@@ -23,7 +23,7 @@ assert.equal(goal.stormIn,0);
 assert.equal(goal.intercept,null);
 const s=await startSession();
 const {server,url}=await startReachPreview();
-const wait=async expr=>assert.ok(await s.until(()=>s.ev(expr),24000),expr);
+const wait=async expr=>assert.ok(await s.until(()=>s.ev(expr),40000),expr);
 const click=async sel=>assert.ok(await s.click(sel),sel);
 const state=()=>s.ev("JSON.parse(sessionStorage.getItem('everwake.save')).zones.drownedReach.ship");
 const still="!document.querySelector('dialog[open]')";

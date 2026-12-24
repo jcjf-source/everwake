@@ -80,11 +80,11 @@ export function shelf(s,mode,{yard,showAll=false,home=false}) {
   if(home) {
     const place=mode.startsWith('isle-') && tabs.find(t=>'isle-'+t.place===mode);
     if(place) return {tabs,tab:place,page:mode,mode};
-    if(mode==='harbour' && harbourKnown(s)) return {tabs,tab:tabs[0],page:mode,mode};
+    if(mode==='harbour' && shown(mode)) return {tabs,tab:tabs[0],page:mode,mode};
   }
   const find=id=>tabs.find(t=>t.pages.some(([page])=>page===id));
   // Lantern Isle's help at sea stands under the chart it is called from.
-  const under=id=>openAtSea(s,id)?'deck':home && id==='signals'?id:UNDER[id]??id;
+  const under=id=>openAtSea(s,id)?'deck':home && hasDock(s) && id==='signals'?id:UNDER[id]??id;
   const page=under(mode);
   const known=find(page) && (shown(mode) || openAtSea(s,mode)) && (s.bells?mode!=='stations':!CARDS.includes(mode));
   const open=known || mode==='view' && !s.shore?mode:tabs[0].pages[0][0];

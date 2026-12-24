@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { startReachPreview } from '../serve.mjs';
 import { startSession, VIEWPORTS } from './cdp.mjs';
+import { openPage } from './shipPages.mjs';
 import { launchFixture } from '../sim/shoreFixtures.mjs';
 import { serializeGame, parseSave } from '../../src/systems/persistence.js';
 
@@ -54,8 +55,7 @@ try {
   await s.send('Page.navigate',{url});
   await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')");
   await enter(snapshot(shipyard()));
-  await tap('[data-tab=crew]');
-  await tap('[data-tab=launch]');
+  await openPage(s,'launch',tap);
   assert.ok(await s.ev("document.querySelector('.launch-book').getBoundingClientRect().left>innerWidth/2"));
   await shot('plan');
   await fit();
@@ -70,8 +70,7 @@ try {
   assert.equal((await ship()).party,'hooks');
   await s.setViewport({...VIEWPORTS[2],w:320,h:640,dpr:1});
   await enter(null,true);
-  await tap('[data-tab=crew]',true);
-  await tap('[data-tab=launch]',true);
+  await openPage(s,'launch',sel=>tap(sel,true));
   await wait("!!document.querySelector('.launch-book')");
   assert.equal((await ship()).shore,'harbour');
   assert.equal((await ship()).party,'hooks');

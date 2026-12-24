@@ -92,10 +92,18 @@
   box-shadow: 0 0 7px var(--reach-beacon-500);
 }
 .isle-mend svg { width: 13px; fill: #2a120b; stroke: #2a120b; stroke-width: 1.8; stroke-linecap: round; rotate: 40deg; }
-/* Before the first chain there are three, with room for the name beside the wheel. */
-#voyage.fleet .fleet-menu > nav:not(:has(.isle-place:nth-child(4))) .isle-place { grid-auto-flow: column; justify-content: center; align-items: center; gap: 4px; min-height: 50px; }
-nav:not(:has(.isle-place:nth-child(4))) .isle-ring { width: 44px; height: 44px; margin: 0; }
-nav:not(:has(.isle-place:nth-child(4))) .isle-place > span { margin: 0; }
+/* On a wide row there is room for larger wheels. */
+@container places (width >= 580px) {
+  #voyage.fleet .fleet-menu > nav:has(.isle-place:nth-child(5)) .isle-place { min-height: 74px; }
+  nav:has(.isle-place:nth-child(5)) .isle-ring { width: 60px; height: 60px; }
+  .isle-mend { width: 22px; height: 22px; left: calc(50% + 10px); }
+  .isle-mend svg { width: 15px; }
+}
+/* Before the first chain there are three, and a fourth for a ruin that is looked at: room for the name beside the wheel. */
+#voyage.fleet .fleet-menu > nav:not(:has(.isle-place:nth-child(5))) .isle-place { grid-auto-flow: column; justify-content: center; align-items: center; gap: 4px; min-height: 50px; }
+nav:not(:has(.isle-place:nth-child(5))) .isle-ring { width: 44px; height: 44px; margin: 0; }
+nav:not(:has(.isle-place:nth-child(5))) .isle-place > span { margin: 0; }
+@container places (width < 358px) { nav:has(.isle-place:nth-child(4):last-child) .isle-ring { width: 36px; height: 36px; } }
 
 /* ================================================================ Lines to a repair */
 :is(#voyage, body) .isle-line {
@@ -118,18 +126,18 @@ nav:not(:has(.isle-place:nth-child(4))) .isle-place > span { margin: 0; }
 #voyage .isle-book > h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .isle-book .harbour-still { display: none; }
 #voyage .isle-book .harbour-card { grid-template-columns: minmax(0, 1fr); }
-.isle-book .harbour-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
-.isle-book .harbour-name { padding-inline: 2px; }
+.isle-book .harbour-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; padding-inline: 2px; }
 .isle-book .harbour-pips { margin: 0; }
 
 /* ================================================================ Room for the island */
 @media (max-width: 820px) and (orientation: portrait) {
-  /* The first page gives the island all that its lit order leaves. A list needs the room more: there the picture is
-     the size of the Cairn's with a station open. (Hulls and the lookout keep the ship's own picture, and its size.) */
+  /* The first page gives the island all that its lit order leaves, and a building's page is as short. A list needs the
+     room more: there the picture is the size of the Cairn's with a station open. (Hulls and the lookout keep the ship's
+     own picture, and its size.) */
   #voyage.fleet[open][data-phase="dock"][data-isle-page]:is([data-isle], :not([data-page="signals"])):not([data-page="ships"], [data-page="lookout"]) {
     grid-template-rows: auto minmax(120px, var(--isle-strip, 26dvh)) minmax(175px, 1fr) auto;
   }
-  #voyage.fleet[open][data-phase="dock"][data-isle-page][data-page="deck"]:not([data-page="ships"], [data-page="lookout"]) {
+  #voyage.fleet[open][data-phase="dock"][data-isle-page]:is([data-page="deck"], [data-page^="isle-"]):not([data-page="ships"], [data-page="lookout"]) {
     grid-template-rows: auto clamp(150px, 100dvh - 510px, min(80vw, 44dvh)) minmax(175px, 1fr) auto;
   }
 }
@@ -137,7 +145,7 @@ nav:not(:has(.isle-place:nth-child(4))) .isle-place > span { margin: 0; }
   #voyage.fleet[open][data-phase="dock"][data-isle-page]:is([data-isle], :not([data-page="signals"])):not([data-page="ships"], [data-page="lookout"]) {
     grid-template-rows: auto minmax(120px, 22dvh) minmax(175px, 1fr) auto;
   }
-  #voyage.fleet[open][data-phase="dock"][data-isle-page][data-page="deck"]:not([data-page="ships"], [data-page="lookout"]) {
+  #voyage.fleet[open][data-phase="dock"][data-isle-page]:is([data-page="deck"], [data-page^="isle-"]):not([data-page="ships"], [data-page="lookout"]) {
     grid-template-rows: auto clamp(150px, 100dvh - 455px, 40dvh) minmax(175px, 1fr) auto;
   }
   /* The ship you choose is at the pier in the picture, so the choice goes without its portraits, as it does sideways. */
@@ -160,11 +168,12 @@ nav:not(:has(.isle-place:nth-child(4))) .isle-place > span { margin: 0; }
   #voyage.fleet .fleet-menu > nav .isle-place { min-height: 50px; }
   .isle-ring { width: 42px; height: 42px; }
   #voyage.fleet[data-isle-page] .fleet-pages { padding-block: 8px; }
+  #voyage[data-isle-page] .page-tabs { margin-bottom: 6px; }
   #voyage[data-isle-page] .yard-pick p { min-height: 0; margin: 4px 0 0; }
   #voyage[data-isle-page] .yard-pick .yard-list button { padding-block: 5px 2px; }
 }
 @media (max-width: 370px) {
-  nav:has(.isle-place:nth-child(4)) .isle-ring { width: 46px; height: 46px; }
+  nav:has(.isle-place:nth-child(5)) .isle-ring { width: 46px; height: 46px; }
 }
 /* A tablet held upright has the height for more, the same as the ship's own picture on Hulls. */
 @media (min-width: 600px) and (max-width: 820px) and (orientation: portrait) { #voyage { --isle-strip: 33dvh; } }
