@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lantern Isle, by itself</title><link rel="icon" href="data:,">
+<style>
+  /* The ship's dialog as css/reach.css lays it out: the picture beside the page, or over it on an upright phone. */
+  body { margin: 0; background: #0b1116; }
+  dialog { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; box-sizing: border-box;
+    display: grid; grid-template: 52px minmax(0, 1fr) / minmax(0, 1fr) minmax(300px, 34%); background: #0d1419; color: #c9dcda; font: 14px system-ui; }
+  header { grid-column: 1 / -1; padding: 14px; }
+  .view { position: relative; overflow: hidden; background: #0d1419; }
+  .horizon { background: url("../../assets/harbour/horizon.webp") 50% 0 / cover; position: absolute; inset: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .tip { position: absolute; background: #0c1318; padding: 4px 8px; }
+  .reset { position: absolute; right: 8px; bottom: 8px; min-height: 44px; }
+  dialog:not([data-isle]) .view > * { visibility: hidden; }
+  nav { padding: 12px; }
+  @media (max-width: 820px) and (orientation: portrait) { dialog { grid-template: 52px max(150px, 32dvh) minmax(0, 1fr) / 1fr; } }
+  @media (max-height: 500px) { dialog { grid-template: 40px minmax(0, 1fr) / 1fr 1fr; } }
+</style>
+</head>
+<body>
+<dialog id="voyage"><header>Lantern Isle</header>
+  <div class="view"><div class="horizon"></div><canvas class="isle-model"></canvas><div class="tip" hidden></div><button class="reset" hidden>Whole island</button></div>
+  <nav></nav></dialog>
+<script type="module">
+  /** ?state=ruin|mended|half|whole|lamp|after &look=<place> &hull=0-6 &quality=high|balanced|low &arrive=1 */
+  import { makeIsle, prefetchIsle } from '../../src/render/isle/controller.js';
+  import { isleVisit } from '../../src/render/isle/visit.js';
+  import { qualityProfile } from '../../src/core/quality.js';
+  const q = new URLSearchParams(location.search), get = (s) => document.querySelector(s);
+  const each = (n) => Object.fromEntries(['refuge', 'forge', 'beacon', 'chart', 'yard'].map((id) => [id, n]));
+  const states = {
+    ruin: {}, mended: { harbour: each(1) }, half: { harbour: { refuge: 2, forge: 1, beacon: 2, chart: 1 } },
+    whole: { harbour: each(2) }, lamp: { harbour: { ...each(2), lamp: true } }, after: { harbour: { ...each(2), lamp: true }, finished: true },
+  };
+  const tier = q.get('quality');
+  const isle = window.isle = {
+    log: [], ship: null, options: { gear: ['staff', 'armor', 'charm'] },
+    set(state, options = {}) {
+      if (state) this.ship = { hullId: Number(q.get('hull') ?? 0), banner: 1, ranks: { guns: 1, silks: 2 }, ...structuredClone(states[state] ?? state) };
+      Object.assign(this.options, options);
+      this.view.update(isleVisit(this.ship, this.options));
+    },
+    prefetchIsle,
+  };
+  const host = get('dialog');
+  host.showModal();
+  isle.make = () => {
+    const old = get('canvas'), canvas = old.cloneNode();
+    canvas.removeAttribute('style');
+    old.replaceWith(canvas);
+    isle.view = makeIsle({
+      canvas, horizon: get('.horizon'), host, tip: get('.tip'), reset: get('.reset'), quality: () => qualityProfile(isle.tier ?? tier ?? 'high'),
+      activate(at) { isle.log.push('activate ' + (at?.station ?? null)); isle.set(null, { look: at?.station ?? null, open: at?.station ?? 'boat' }); },
+      label: ({ station }) => station, highlight: (id) => isle.log.push('highlight ' + id),
+      ready() { isle.log.push('ready'); }, lost() { isle.log.push('lost'); },
+      inset: () => isle.inset,
+    });
+  };
+  isle.make();
+  isle.set(q.get('state') ?? 'whole', { open: q.get('look') ?? 'boat', look: q.get('look'), arriving: q.has('arrive') });
+  isle.view.show();
+</script>
+</body>
+</html>
