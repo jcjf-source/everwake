@@ -101,9 +101,8 @@ async function song(name,why) {
 const NAME=key=>TRACKS[key].name;
 async function open(save) {
   if(save) {
-    await send('Page.navigate',{url:url+'favicon.svg'});
-    await s.wait(400);
     await ev("sessionStorage.setItem('everwake.save',"+JSON.stringify(save)+")");
+    await send('Page.navigate',{url:'about:blank'});
   }
   await send('Page.navigate',{url:page});
   await wait("!!document.querySelector('.hud-button--sail') && !document.querySelector('dialog[open]')",150000);
@@ -128,10 +127,11 @@ try {
   assert.deepEqual(await playing(),[],'nothing before a gesture');
   const base=await live();
   let slowest=0;
+  const strays=()=>s.logs.filter(l=>/WebGL: INVALID/.test(l)).length;
   for(let i=0;i<CYCLES;i++) {
     assert.ok(await s.click('.hud-button--sail'));
     await wait("!!document.querySelector('#voyage[open]')");
-    const from=Date.now();
+    const from=Date.now(),warned=strays();
     await wait(stages+'.length>0');
     slowest=Math.max(slowest,Date.now()-from);
     if(i===0) await song(NAME('lute'),'the quay and its dock');
@@ -151,6 +151,8 @@ try {
     await ev("document.querySelector('#voyage [data-close]').click()");
     await wait("!document.querySelector('#voyage')");
     assert.equal(await live(),base,'cycle '+(i+1)+' left a context');
+    // (Only what was made before a context was lost and restored can't be deleted: it went with it.)
+    if(i!==4) assert.equal(strays(),warned,'cycle '+(i+1)+' freed something twice');
   }
   console.log('ok',CYCLES+' visits to the dock, none left behind. Slowest first picture '+slowest+' ms');
 
@@ -208,7 +210,7 @@ try {
   await song(NAME('bell'),'back at the dock');
   await shot('dock-after');
   assert.deepEqual(await ev('[__heard.notes.frame,__heard.audio.length]'),[0,1],'the frame made no sound itself');
-  assert.deepEqual(s.logs.filter(l=>/EXC|^error|LOG error/.test(l) && !/favicon.ico/.test(l)),[]);
+  assert.deepEqual(s.logs.filter(l=>/EXC|^error|LOG error/.test(l)),[]);
 } catch(error) {
   await shot('failed');
   console.log(await playing(),s.logs.slice(-8));

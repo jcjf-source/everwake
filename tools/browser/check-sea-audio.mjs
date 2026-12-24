@@ -60,7 +60,7 @@ try {
   assert.equal(data.off.top,0);
   assert.ok(data.ocean.range>1.15);
   assert.ok(data.squall.rms>data.ocean.rms && data.ocean.rms>data.lee.rms);
-  assert.ok(data.vault.treble<data.coast.treble && data.vault.rms<data.coast.rms);
+  assert.ok(data.vault.treble<data.coast.treble && data.vault.rms<data.bell.rms);
   assert.ok(data.bell.treble<data.ocean.treble && data.bell.treble<data.squall.treble);
   assert.ok(Math.abs(data.duck.rms/data.ocean.rms-.5)<.025);
 } finally {

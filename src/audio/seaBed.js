@@ -28,7 +28,7 @@ export const SEA_BEDS={
   abyss:{wash:.138,washCut:1850,wind:.18,windCut:405,whistle:.09,surf:.46,timber:.103,undertone:.082},
   bell:{wash:.06,washCut:570,wind:.08,windCut:299,surf:.21,timber:.039,undertone:.071,drip:.26,air:.085,muffle:730},
   // Under an island: water finding its way down, still air, and the surf a long way off through the rock.
-  vault:{wash:.02,washCut:460,wind:.06,windCut:270,surf:.1,timber:0,undertone:.03,drip:.36,air:.15,muffle:520},
+  vault:{wash:.02,washCut:460,wind:.06,windCut:270,surf:.1,timber:0,undertone:.03,drip:.22,air:.08,muffle:520},
 };
 
 export function seaBed({ctx,buffer,filter,gain,loop,surface}) {
