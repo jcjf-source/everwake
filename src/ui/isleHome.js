@@ -87,6 +87,7 @@ export function isleHome(dialog,{ship:s,quality,wanderer,go,turn}) {
   // The ship comes in on the first visit after each voyage, not each time the page is opened.
   const own=dressed(wanderer);
   let lost=false,drawn=false,shown=false,look=null,arriving=lastTrip===undefined?!s.miles && !s.harbour:lastTrip!==s.trip;
+  const later=()=>setTimeout(()=>{ if(dialog.open) turn(); },0);
   const sight=makeIsle({
     canvas:get('.isle-model'),horizon:get('.isle-horizon'),host:dialog,tip:get('.isle-tip'),reset:get('.isle-reset'),quality,
     activate(at) {
@@ -97,8 +98,9 @@ export function isleHome(dialog,{ship:s,quality,wanderer,go,turn}) {
     },
     label:({station})=>PLACES[station],
     highlight(id) { for(const b of dialog.querySelectorAll('.isle-place')) b.classList.toggle('is-pointed',b.dataset.place===id); },
-    ready() { drawn=true;turn(); },
-    lost() { lost=true;drawn=shown=false;turn(); },
+    // (Either can come in the middle of a drawing of the page, or after the dialog has closed.)
+    ready() { drawn=true;later(); },
+    lost() { lost=true;drawn=shown=false;later(); },
   });
   const pointed=e=>{
     const place=e.target.closest?.('.isle-place')?.dataset.place;
