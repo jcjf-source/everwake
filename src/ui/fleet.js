@@ -33,6 +33,7 @@ import { charted, hails } from '../systems/seaSignals.js';
 import { goal } from './firstChain.js';
 import { coastRoutes, firstVoyage, prizeHeld, sentriesToGo } from '../systems/firstChain.js';
 import { daybreak } from './daybreak.js';
+import { harbourAtSea, harbourPage, pilotPage } from './harbour.js';
 import { buttons, tab } from './fleetParts.js';
 import { pageTabs, shelf, topTabs } from './fleetTabs.js';
 import { contacts, courseButton, islands, seaPage } from './seaPage.js';
@@ -44,7 +45,7 @@ import { contractsPage } from './workPage.js';
 import { focusAfter, question } from './fleetAsk.js';
 
 // The pages about sailing rather than the ship herself: css/ui-kit-reach-screens.css dresses these.
-const SAILING=['view','ports','log','leads','record','progress','stories','legends','salvage','signals','lookout'];
+const SAILING=['view','ports','log','leads','record','progress','stories','legends','salvage','signals','lookout','pilot'];
 
 export function fleetPanel(dialog,options,show) {
   const {game,run}=options;
@@ -133,6 +134,8 @@ export function fleetPanel(dialog,options,show) {
       case 'ports': return islands(game);
       case 'legends': return legendBook(game,tale);
       case 'salvage': return lostGearBook(game);
+      case 'harbour': return harbourPage(s);
+      case 'pilot': return pilotPage(w,s);
       case 'dives': return diveList(game,menu,buttons);
       case 'launch': return launchPage(s,menu);
       case 'crew': return crewPage(s,menu);
@@ -223,7 +226,7 @@ export function fleetPanel(dialog,options,show) {
     if (looking||foe) get('[role=status]').textContent='';
     const actions=get('.sea-orders');
     actions.innerHTML=mode==='view' ? buttons(contacts(menu))+
-      (prize?tab('prizes','Prizes · '+prize.count):'')+courseButton(way())+buttons(menu.filter(o=>['rig','defend','kit'].includes(o.id))) : '';
+      (prize?tab('prizes','Prizes · '+prize.count):'')+courseButton(way())+buttons(menu.filter(o=>['rig','defend','kit'].includes(o.id)))+harbourAtSea(w,s) : '';
     actions.style.setProperty('--cols',Math.min(3,Math.max(1,actions.children.length)));
     if (mapUp) {
       map.set(route,zoomAfter);
@@ -427,17 +430,17 @@ export function fleetPanel(dialog,options,show) {
       else dialog.close();
       return true;
     }
-    if (id==='land' || id==='tow' || id.startsWith('passage.') || id.startsWith('escort.')) {
+    if (id==='land' || id==='tow' || /^(passage|pilot|escort)\./.test(id)) {
       chosen=undefined;
       dest=route=null;
-      mode='deck';
+      mode=d.then??'deck';
       pages.scrollTop=0;
       map.centre();
     }
     if (game.battle || id==='land') { dialog.close();return true; }
     const sound=id.startsWith('answer.')?'seaBell':id==='dive.lift'?'relic':id==='dive.pump'?'gear':id==='dive.rise'?'arrive':
       id==='dive.cut'?'flee':id.startsWith('mark.dive-')?'seaBelow':
-      id.startsWith('dive.')?'stepWet':id.startsWith('raise.')||id==='launch'||id.startsWith('rebuild.')?'upgrade':'choose';
+      id.startsWith('dive.')?'stepWet':/^(raise|build)\./.test(id)||id==='launch'||id.startsWith('rebuild.')?'upgrade':'choose';
     options.sfx.play(sound);
     show();
     if (s.dive && !ask) {

@@ -3,7 +3,8 @@ import { roleCost } from '../../../../src/bells/progression.js';
 import { roleFor, ROLES_BY_ID, POSTS } from '../../../../src/bells/roles.js';
 import { rolesPanel, trialKey, withRole } from './rolesPanel.js';
 import { testDraft } from './practice.js';
-import { deckChoice, shop, missingGear, draftKit } from './workshop.js';
+import { afloat, deckChoice, shop, missingGear, draftKit } from './workshop.js';
+import { works } from '../../../../src/data/harbourLevels.js';
 import { HULLS, tierOf } from '../../../../src/data/hulls.js';
 import { ALL, ABOARD, INDEX, legendary, regular, signatureFor } from '../../../../src/bells/catalogue.js';
 import { commands } from '../../../../src/bells/cards.js';
@@ -357,7 +358,7 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
       return testDraft(berth,draft,result=>{
         if(result) trials.set(key,result);
         outfit();
-        message(!result?'Back in port. Your draft and silver are untouched.':
+        message(!result?'Trial over. Your draft and silver are untouched.':
           pinned?'Trial logged. Swap builds to use the pinned one.':'Trial logged. Pin this build to compare it with another.');
         get('trialBuild').focus({preventScroll:true});
         if(result) get('outfit').querySelector('.build-lines').scrollIntoView({block:'nearest'});
@@ -584,7 +585,8 @@ export function library(setup,rig,log,save,tab='ready',port=null) {
   }
   refreshShip();
   get('rarity').value=tab;
-  message(berth?'Buy gear in the armoury. Save a different deck on each ship.':setup.voyage?'Win duels to learn new designs.':'All cards unlocked for testing. Signature cards require their ship.');
+  message(berth && afloat(berth)?(works(berth,'forge')>1?'Nothing is sold at sea. Fit what you own.':'One change each voyage. Save it when you are sure.'):
+    berth?'Buy gear in the armoury. Save a different deck on each ship.':setup.voyage?'Win duels to learn new designs.':'All cards unlocked for testing. Signature cards require their ship.');
   render();
   togglePanel(startGear);
   document.body.append(box);

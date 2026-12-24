@@ -3,6 +3,7 @@
 import { HULLS } from '../data/shipyard.js';
 import { drills, mate } from '../data/company.js';
 import { hasDock } from '../systems/firstChain.js';
+import { harbourKnown, openAtSea } from './harbour.js';
 
 // Until the first dock is won most of the yard is no use, so its tabs wait for
 // it. Whatever a captain already owns, from an older save or a tide before,
@@ -22,6 +23,7 @@ const OWNS={
 };
 // And these wait for something to put on them, first dock or not.
 const LATER={
+  harbour:harbourKnown,
   escorts:s=>s.chains>0 || s.season>0 || convoys(s),
   banners:s=>s.chains>0 || s.season>0 || !!s.honours?.length || s.banner!=null || carved(s),
 };
@@ -35,7 +37,7 @@ export const tabShown=(s,id,showAll=false)=>{
 const LOG=[['leads','Leads'],['log','Story'],['record','Record']];
 const DOCK=[
   ['Dock',[['deck','Dock']]],
-  // A page for Lantern Isle's harbour goes here.
+  ['Harbour',[['harbour','Harbour']]],
   ['Island',[['island','Island']]],
   ['Ship',[['locker','Fittings'],['systems','Systems'],['ships','Hulls']]],
   ['Crew',[['crew','Mates'],['launch','Landing'],['hone','Drills'],['banners','Colours']]],
@@ -54,12 +56,14 @@ const CARDS=['signals','salvage'];
 export function shelf(s,mode,{yard,showAll=false}) {
   const shown=id=>tabShown(s,id,showAll);
   const tabs=(!s.shore?SEA:yard?DOCK:BEACH).map(([name,pages])=>({name,pages:pages.filter(([id])=>shown(id))}))
-    .filter(t=>t.pages.length && !(t.name==='Island' && s.shore==='harbour'));
+    .filter(t=>t.pages.length && t.name!==(s.shore==='harbour'?'Island':'Harbour'));
   const find=id=>tabs.find(t=>t.pages.some(([page])=>page===id));
-  const page=UNDER[mode]??mode;
-  const known=find(page) && shown(mode) && (s.bells?mode!=='stations':!CARDS.includes(mode));
+  // Lantern Isle's help at sea stands under the chart it is called from.
+  const under=id=>openAtSea(s,id)?'deck':UNDER[id]??id;
+  const page=under(mode);
+  const known=find(page) && (shown(mode) || openAtSea(s,mode)) && (s.bells?mode!=='stations':!CARDS.includes(mode));
   const open=known || mode==='view' && !s.shore?mode:tabs[0].pages[0][0];
-  const base=UNDER[open]??open;
+  const base=under(open);
   return {tabs,tab:find(base),page:base,mode:open};
 }
 

@@ -13,6 +13,7 @@ import { lastWatchPanel } from './lastWatch.js';
 import { coastBook, departure, seaOpened } from './firstChain.js';
 import { seaTale } from './seaTale.js';
 import { affordLine } from './afford.js';
+import { harbourOffer } from './harbour.js';
 import { buttons, prizeRow, text } from './fleetParts.js';
 
 /** Unload and repair, when there is anything to do, saying what it will do. */
@@ -41,7 +42,7 @@ export function dockPage({game,options,sighting},menu) {
     ${sailed?'<h3>'+hullOf(s).name+'</h3>':dockHulls(s,menu)}
     <div class="fleet-grid">${face}${tune?'':plot}${tune?deck:''}${repair(game,menu)}${tune?plot:''}
       ${buttons(menu.filter(o=>o.id==='cast'),boss || plot || tune?'':'cast')}</div>
-    ${affordLine(s,menu)}${prizeRow(s)}
+    ${affordLine(s,menu)||harbourOffer(s,menu)}${prizeRow(s)}
     ${tune?'':'<div class="fleet-grid">'+deck+'</div>'}
     ${boss?lookoutButton(s,sighting()):''}
     ${sailed?dockHulls(s,menu):''}

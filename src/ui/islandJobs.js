@@ -7,6 +7,8 @@ import { islandTask, routeRequirement } from '../systems/islandJourneys.js';
 import { sentriesToGo } from '../systems/firstChain.js';
 import { moored } from '../systems/fleet.js';
 import { lanternNotes, nellAboard } from '../data/wanderers.js';
+import { BUILDINGS, LAMP } from '../data/harbour.js';
+import { harbourVoices } from '../data/harbourVoices.js';
 
 // A route that makes you beat a sentry leaves none that has to be bypassed.
 const bypassed=(s,q,job)=>!sworn(s) && sentriesToGo(s,q.ruin) && !s.sites.includes(q.ruin+'.'+job.pass)
@@ -32,6 +34,7 @@ export function lanternLog(s) {
     <p>${lit?'They came this far by your light. On the first morning their own lanterns caught.':
       'They made it this far before their lanterns lost their glow. Now they travel by yours.'}</p>
     ${notes.map(n=>`<b>${n.name} · ${portName(n.port)}</b><blockquote>${n.words}</blockquote>`).join('')}
+    ${harbourVoices(s).map(v=>`<b>${v.name} · ${(BUILDINGS[v.id]??LAMP).name}</b><blockquote>${v.words}</blockquote>`).join('')}
   </details>`;
 }
 

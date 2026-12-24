@@ -7,7 +7,8 @@ import { tierHulls } from '../data/hulls.js';
 import { drills } from '../data/company.js';
 import { LAUNCH, launchLimit } from '../data/launch.js';
 
-/** {text, detail, tab?, berth?, deck?} or null. A free fit comes before anything that costs. */
+/** {text, detail, tab?, berth?, deck?} or null. A free fit comes before anything that costs.
+ * With nothing to buy for the ship, Lantern Isle's repairs have the line (harbourOffer, ui/harbour.js). */
 export function afford(s,menu) {
   const buy=(name,silver,more)=>({text:'You can afford '+name,detail:silver+' silver of your '+s.bank,...more});
   const spare=s.slots.length<hullOf(s).slots && s.parts.find(id=>!s.slots.includes(id));

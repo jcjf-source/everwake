@@ -5,6 +5,44 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+<!-- PENDING dock: the dock's new tabs in the playtest. Their lines go here, in a section of their own. -->
+<!-- PENDING harbour: restoring Lantern Isle in the playtest. Its lines go here once the Harbour page is in. -->
+<!-- PENDING balance: the balance pass on the playtest's sea fights. Its lines join **Fights at sea** in the next section. -->
+
+### A fuller Drowned Reach (private playtest, 2026-12-24)
+
+Only the [private playtest](expansion1/PLAYTEST.md#start-here) has these changes. The public game still ends at the overlook.
+
+- **Your first hour:** the compass card names your next task on land and at the dock, and the lit button does it. On your first voyage the ship stops by itself at the first light.
+- The coach stays for the first three turns of your first sea fight. It warns you of a heavy strike and shows you how to stop it. Notes explain each new step once and go when the step is done.
+- The first dock page asks only for a ship and a course. On a small phone the next place to go on an island is always at the top of the list.
+- **The crossing:** every danger at sea names its ways out, each with its price: go round, break away or run quiet. A patrol on your course is named with what beating it pays.
+- Plot a course and the game offers one stop near it, with the extra miles and what you gain. Your port stays set.
+- The six seas sail differently. Raiders hear you farther off in the Driftwood Sea, sound carries in the Glass Sound, and nothing stirs in the Mourning Sea.
+- Each rank of Sails lets you see one mile farther. The ship slows beside things worth seeing. Hits have a sound, a jolt and the damage over your ship.
+- A distress flare only says **Save** while you can still reach it in time. On a phone held sideways, orders at sea no longer cover the ship.
+- **Fights at sea:** patrols last longer, and an enemy strike is stopped on the turn it falls. The Timber Queen, the Furnace ships and the Reef Hydra each have a rule of their own.
+- The board shows the enemy's armour, its next attack and what a strike will do. After a loss, the dock names the strike that sank you and how to stop it. Weak cards do a second thing.
+- **Ashore:** after the first sea, three docks open the way to the fortress. One sentry is enough on an ordinary island. With a full land deck, a sentry gives a swap, a hone or silver.
+- On new voyages the islands' guards are more varied and hit harder in later seas. Nineteen islands have a deed to do instead of the first sentry, with its cost and gain shown first. You no longer meet a sea's guardian among its ordinary ships before you have beaten it.
+- **The Leviathan** surfaces as you cast off after the third chain. It stays four turns and can't sink you. Break its first phase to weaken it for the last fight. Its wake widens as the chains break.
+- Each chain banks 40 insight and the Leviathan 150. Beating it leaves a trophy that works in every land. Older voyages are paid when you load them.
+- **Stories:** every island has an ending, kept on its page and in the Log. Each sea after the first has a thread of its own to follow. The missing keepers left something in every fortress: read them together under **Log → The missing keepers**.
+- Clearer names: Treasures and Deck gear in the Armoury, Planking and Bow weapons under Systems, and Station techniques. No two things share a name.
+- **Sound:** each sea has its own music, and so do sea battles, guardians and captains ashore. Squalls thunder and dungeons sound like the inside of an island. Sea battles follow the Menu's sound switch, Effects volume and Graphics setting.
+- **Saves:** an update no longer locks a voyage out. Your ship is fitted to the new rules, you are paid for anything that goes, and a fight whose rules changed starts over.
+- The land's Wake waits at the stair while you are at sea. Change relics and set cards aside beside your ship at any secure dock.
+- **Loading:** the playtest comes in a few files instead of hundreds. If it was updated while you had it open, a battle that can't load says so and offers to reload the game. On a slow connection it no longer opens the ordinary game by mistake.
+
+### Two tabs, phones and quicker visits (2026-12-24)
+
+- With the game open in two tabs, you are asked which to keep. The other can be downloaded from the Menu.
+- When a save fails, every screen says so, fights included.
+- If part of a save belongs to a place your version of the game can't open, the rest still loads. That part is kept, and nothing is lost.
+- After your first visit Everwake opens without waiting for its pictures to be checked again.
+- **Phones:** the first-task card no longer hides the map's titles, and the healing buttons no longer lie over it. With the phone on its side it keeps to the left, off the ground you walk.
+- The Wake meter is slimmer on tablets, foldables and phones on their side.
+
 ### Where the sea meets the land (2026-12-24)
 
 - The sea runs up the beaches of the Drowned Reach. Waves wash in and draw back, leaving wet sand and foam over clear shallows, where the water used to stop at a dark hex wall. Rock keeps its drop, with foam at its foot.

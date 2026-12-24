@@ -1,11 +1,12 @@
 /** The company's pages: first mate, banners, and the drills that hone or cut a card. */
-import { bannerText, mateText } from '../bells/shipText.js';
+import { bannerText } from '../bells/shipText.js';
 import { SEAS } from '../data/archipelago.js';
-import { OFFICERS, drills, mate, renown, landingRules, landingRank } from '../data/company.js';
+import { drills, renown, landingRules, landingRank } from '../data/company.js';
 import { bannerRank, honours } from '../data/banners.js';
 import { deckSize } from '../systems/deck.js';
 import { colours } from './pilots.js';
 import { stationsButton } from './stations.js';
+import { officers } from './harbour.js';
 import { buttons, face, tab } from './fleetParts.js';
 
 const matching=(menu,prefix)=>menu.filter(o=>o.id.startsWith(prefix+'.'));
@@ -16,11 +17,7 @@ export function crewPage(s,menu) {
     <p>Every port and naval win builds experience. The launch can bring rank ${landingRank(s)} ashore.</p>
     <p>Start with ${perks.startWard} Ward · Guard +${perks.guardPlus} · Block +${perks.blockPlus} · Glow +${perks.glowStart} · Basic attack Burn ${perks.attackBurn}</p>
     ${s.bells?'':stationsButton(s)}
-    <div class="sea-title">First mate, at sea</div>
-    <div class="fleet-grid">${matching(menu,'mate').map(o=>{
-      const key=o.id.slice(5), person=OFFICERS[key];
-      return face(o,person.trade,mateText(s,key)+'<br>Ashore · '+person.land,key===mate(s)?'installed':'');
-    }).join('')}</div>`;
+    ${officers(s,menu)}`;
 }
 
 export function bannersPage(s,menu) {

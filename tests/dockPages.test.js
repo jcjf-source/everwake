@@ -8,6 +8,7 @@ import { mooring, port } from '../src/world/seaChart.js';
 import { fleetOrders } from '../src/systems/fleet.js';
 import { serializeGame, restoreGame } from '../src/systems/persistence.js';
 import { afford, affordLine } from '../src/ui/afford.js';
+import { harbourOffer } from '../src/ui/harbour.js';
 import { dockPage } from '../src/ui/dockPage.js';
 import { departure } from '../src/ui/firstChain.js';
 import { question } from '../src/ui/fleetAsk.js';
@@ -57,6 +58,7 @@ test('five tabs at a dock, Island away from home, three at sea and two on a beac
   const g=held(2);
   assert.deepEqual(names(shelf(g.ship,'deck',{yard:true})),['Dock','Island','Ship','Crew','Work','Log']);
   assert.deepEqual(names(shelf({...g.ship,shore:'harbour'},'deck',{yard:true})),['Dock','Ship','Crew','Work','Log']);
+  assert.deepEqual(names(shelf({...held(1,1).ship,shore:'harbour'},'harbour',{yard:true})),['Dock','Harbour','Ship','Crew','Work','Log'],'the first chain opens the harbour');
   assert.deepEqual(names(shelf({...g.ship,shore:null},'deck',{yard:false})),['Chart','Leads','Log']);
   assert.deepEqual(names(shelf(g.ship,'island',{yard:false})),['Island','Log']);
 });
@@ -73,6 +75,11 @@ test('every page keeps its id, opens under one tab, and falls back when it is sh
   }
   assert.equal(shelf(s,'stations',{yard:true}).mode,'deck','techniques come free with the systems');
   assert.equal(shelf({...s,shore:null},'locker',{yard:false}).mode,'deck','no fittings at sea');
+  // Lantern Isle's help at sea opens under the chart, once it is there to be had.
+  const sea={...s,shore:null,harbour:{chart:1,forge:2}};
+  for(const page of ['pilot','locker']) assert.deepEqual([shelf(sea,page,{yard:false}).mode,shelf(sea,page,{yard:false}).tab.name],[page,'Chart']);
+  assert.equal(shelf({...s,shore:null},'pilot',{yard:false}).mode,'deck');
+  assert.equal(shelf(s,'harbour',{yard:true}).mode,'deck','and its page is at Lantern Isle alone');
   assert.equal(shelf(fresh().ship,'escorts',{yard:true}).mode,'deck');
 });
 
@@ -180,4 +187,20 @@ test('at half hull a kit comes straight after the course and says what it mends'
   assert.notEqual(actions(g,p,false)[1].id,'kit');
   s.hull=8;
   assert.equal(actions(g,p,false)[1].label,'Repair · +10 hull');
+});
+
+test('a dock has one line about silver: the harbour has it when the ship needs nothing',()=>{
+  const g=held(1,1),s=g.ship,lines=()=>[...first(g).matchAll(/class="(afford-line|harbour-offer)"/g)].map(m=>m[1]);
+  s.bank=5000;
+  assert.deepEqual(lines(),['afford-line']);
+  s.chains=6;
+  s.bank=40;
+  s.slots=[...s.parts].slice(0,s.slots.length);
+  s.parts=[...s.slots];
+  for(const id of Object.keys(s.ranks)) s.ranks[id]=6;
+  s.launch=6;
+  s.harbour={refuge:2,forge:2,chart:2,yard:2};
+  assert.ok(lines().length<=1);
+  s.harbour={};
+  assert.deepEqual(lines(),afford(s,fleetOrders(g))?['afford-line']:harbourOffer(s,fleetOrders(g))?['harbour-offer']:[]);
 });

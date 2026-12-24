@@ -16,6 +16,7 @@ import { deepSailing } from '../world/seaLanes.js';
 import { readingWater } from './seaGuide.js';
 import { lookoutButton } from './lookout.js';
 import { signalButton } from './signals.js';
+import { harbourAtSea } from './harbour.js';
 import { buttons, prizeRow, text } from './fleetParts.js';
 
 export function islands(game) {
@@ -92,7 +93,7 @@ export function seaPage({game,way,sighting,prompt},menu) {
     <div class="fleet-grid">${buttons(contact)}${steer}
       ${!steer && !contact.length ? '<button data-tab="leads">Choose destination</button>':''}
       <button data-tab="view">Look to sea</button>
-      ${buttons(menu.filter(o=>o.id==='kit'||o.id==='rig'))}</div>
+      ${buttons(menu.filter(o=>o.id==='kit'||o.id==='rig'))}${harbourAtSea(w,s)}</div>
     ${signalButton(game)}
     ${watch(game)}
     ${study?lookoutButton(s,sighting()):''}
