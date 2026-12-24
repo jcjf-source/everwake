@@ -71,10 +71,12 @@ async function find(name,near) {
   const all=[];
   for(let j=1;j<14;j++) for(let i=1;i<18;i++) all.push([i/18,j/14]);
   const far=([x,y])=>Math.hypot((x-near[0])*r.w,(y-near[1])*r.h);
-  for(const [i,j] of all.sort((p,q)=>far(p)-far(q))) {
+  all.sort((p,q)=>far(p)-far(q));
+  // (On a busy computer the name can be later still: then once more, slower.)
+  for(const frames of [2,8]) for(const [i,j] of all) {
     // (A touch lands on a whole pixel.)
     const x=Math.round(r.x+r.w*i),y=Math.round(r.y+r.h*j);
-    if(await point(x,y,2)!==name || await point(x,y,10)!==name) continue;
+    if(await point(x,y,frames)!==name || await point(x,y,10)!==name) continue;
     const beside=[await point(x-5,y,10),await point(x+5,y,10)];
     if(beside.every(to=>!to || to===name)) return [x,y];
   }
