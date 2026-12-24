@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { REGIONS, SEAS, flagship } from '../src/data/archipelago.js';
 import { COMPANIES } from '../src/data/enemies/shoreTypes.js';
 import { ENEMY_TYPES } from '../src/data/enemies.js';
-import { CHART, chartWorld, mooring, seaFoes, shoreGuard } from '../src/world/seaChart.js';
+import { CHART, chartWorld, mooring, seaFoes, shoreGuard, unlocked } from '../src/world/seaChart.js';
 import { roamer } from '../src/world/seaLife.js';
 import { siteOrders } from '../src/systems/fleet.js';
 import { serializeGame, restoreGame } from '../src/systems/persistence.js';
@@ -39,6 +39,14 @@ test('a fight ashore saved on an older chart goes on against the same soldier, a
   assert.deepEqual([foe.type,foe.health,foe.maxHealth,foe.attack],['provost',234,252,19]);
   assert.equal(g.battle.turn(),2);
   assert.ok(restoreGame(serializeGame(g)).ok);
+});
+
+test('the first dock\'s single guard changes nothing on an older chart: no pair stood in the only sea open before it',()=>{
+  const s={season:0,chains:0,sites:[]};
+  for(const version of [2,3]) for(const seed of ['everwake','rimward','dawn']) {
+    const {sites}=chartWorld(seed,100,version).chart;
+    for(const id of REGIONS.flat().filter(id=>unlocked(s,id))) for(const site of sites[id]) assert.equal(shoreGuard(s,site),site.foes,id);
+  }
 });
 
 test('an ordinary island is a beast, then a soldier, then the pair; a fortress has its captain',()=>{
