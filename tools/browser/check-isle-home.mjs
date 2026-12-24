@@ -102,6 +102,17 @@ try {
     assert.equal(await page(),'isle-forge');
     await fits();
     await shot(name+'-ruin');
+
+    // Home with the first chain broken: the page says at its head that the island can be mended, and leads there.
+    await load(captain(1,{bank:42}),taught.url);
+    await island();
+    assert.ok((await at('.isle-news'))?.top,'the news of the repairs is in sight');
+    await fits();
+    await shot(name+'-first-chain');
+    await tap('.isle-news');
+    assert.equal(await page(),'harbour');
+    await tap('.isle-place[data-place=refuge]');
+    await shot(name+'-short');
     }
     if(part==='new' || part==='flat') { console.log('ok',name,part);continue; }
 

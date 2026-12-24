@@ -21,6 +21,8 @@ const FLAMES = [
 ];
 /** The lens above the lighthouse, and which way it points as the scene opens. */
 const lens = vec(at('beacon', 0, lensHeight, 0)), TURNING = .39, START = 1.216;
+/** Sparks over the hearth, and puffs of smoke from the two chimneys. */
+const MOTES = 38, PUFFS = 22;
 
 /** A soft round spot for the haze about a lamp, coals and smoke. */
 function feather() {
@@ -33,6 +35,53 @@ function feather() {
   map.magFilter = THREE.LinearFilter;
   map.needsUpdate = true;
   return map;
+}
+
+/** Every lamp's haze, coal and puff of smoke is a soft spot turned to the camera. Drawn one by one they were two thirds
+ * of the scene's draws, so all of one kind go together. `add(p, size, hue, strength)` for each one there is, between
+ * `begin` and `end`. */
+function makeSpots(map, most, blending) {
+  const geometry = new THREE.InstancedBufferGeometry(), sheet = new THREE.PlaneGeometry(1, 1);
+  for (const name of ['position', 'uv']) geometry.setAttribute(name, sheet.attributes[name]);
+  geometry.setIndex(sheet.index);
+  const spot = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4), tint = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4);
+  geometry.setAttribute('spot', spot.setUsage(THREE.DynamicDrawUsage));
+  geometry.setAttribute('tint', tint.setUsage(THREE.DynamicDrawUsage));
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending, uniforms: { map: { value: map } },
+    vertexShader: `
+      attribute vec4 spot, tint;
+      varying vec2 st; varying vec4 hue;
+      void main(){
+        st=uv;
+        hue=tint;
+        vec4 at=modelViewMatrix*vec4(spot.xyz,1.);
+        at.xy+=position.xy*spot.w;
+        gl_Position=projectionMatrix*at;
+      }`,
+    fragmentShader: `
+      varying vec2 st; varying vec4 hue;
+      uniform sampler2D map;
+      void main(){ gl_FragColor=vec4(hue.rgb,hue.a*texture2D(map,st).a); }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 5;
+  let n = 0;
+  return {
+    mesh,
+    get count() { return n; },
+    begin() { n = 0; },
+    add(p, size, hue, strength) {
+      if (strength <= 0) return;
+      spot.setXYZW(n, p.x, p.y, p.z, size);
+      tint.setXYZW(n++, hue.r, hue.g, hue.b, strength);
+    },
+    end() {
+      geometry.instanceCount = n;
+      mesh.visible = n > 0;
+      spot.needsUpdate = tint.needsUpdate = true;
+    },
+  };
 }
 
 /** One short shower of embers up the new walls, from the sill to the roof. */
@@ -79,7 +128,8 @@ function makeSparks() {
 function makeBeam(time) {
   const power = { value: 0 };
   const material = new THREE.ShaderMaterial({
-    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, uniforms: { time, power },
+    // (One pass: with light that only adds up, which side comes first makes no difference.)
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, uniforms: { time, power },
     vertexShader: `
       uniform float power;
       varying vec2 tex;
@@ -120,9 +170,11 @@ function makeBeam(time) {
 /** The island's red colours on their pole. */
 function makeColours(time) {
   const group = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.021, .039, 2.35, 8), new THREE.MeshBasicMaterial({ color: 0x935337 }));
+  // (Both sides, as the ship's lines are: one shader does for all three.)
+  const plain = (color) => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.021, .039, 2.35, 8), plain(0x935337));
   pole.position.y = 1.175;
-  const head = new THREE.Mesh(new THREE.OctahedronGeometry(.086), new THREE.MeshBasicMaterial({ color: 0xf3b860 }));
+  const head = new THREE.Mesh(new THREE.OctahedronGeometry(.086), plain(0xf3b860));
   head.scale.y = 1.48;
   head.position.y = 2.38;
   const flag = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 26, 8), new THREE.ShaderMaterial({
@@ -160,25 +212,19 @@ function makeColours(time) {
 
 /** Everything on the island that burns, glows, smokes or flies. `u` are the Cairn shader's shared uniforms. */
 export function makeLights(u) {
-  // (`specks`, the sparks of the hearth and the smoke, are too small for the water to show.)
-  const group = new THREE.Group(), specks = new THREE.Group(), map = feather();
-  const sprite = (color, add = true, home = group) => {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, color, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
-    s.renderOrder = 5;
-    home.add(s);
-    return s;
-  };
-  const flames = FLAMES.map((flame) => {
-    return { ...flame, first: flame.mended ? at(flame.of, ...lamps[flame.of]) : null, haze: flame.size ? sprite(0xff8a2d) : null };
-  });
-  const spill = sprite(0xff7a2a), core = sprite(0xffae22), mast = sprite(0xff8a2d);
-  spill.position.copy(lens);
-  core.position.copy(lens);
-  mast.scale.setScalar(1.745);
+  const group = new THREE.Group(), map = feather();
+  const haze = makeSpots(map, FLAMES.length + racks.length + 3 + MOTES, THREE.AdditiveBlending), smoke = makeSpots(map, PUFFS, THREE.NormalBlending);
+  haze.mesh.renderOrder = 5.5;
+  const amber = new THREE.Color(0xff8a2d), spill = new THREE.Color(0xff7a2a), core = new THREE.Color(0xffae22), glint = new THREE.Color(0xf5dfb4);
+  const coal = [0xffda71, 0xffae41, 0xffae41].map((hex) => new THREE.Color(hex)), grey = new THREE.Color(0x8e8582), spot = new THREE.Vector3();
+  /** How many of `haze` are lamps. The sparks after them, and the smoke, are too small for the water to show. */
+  let lampsLit = 0;
+  const flames = FLAMES.map((flame) => ({ ...flame, first: flame.mended ? at(flame.of, ...lamps[flame.of]) : null, now: new THREE.Vector3() }));
   const beam = makeBeam(u.time), second = makeBeam(u.time), colours = makeColours(u.time), sparks = makeSparks();
   // The Cairn's fire stands on the Cairn: move it, by its own foot, to a bowl here.
   const bowl = (p, s) => {
     const fire = makeFire({ ...u, forge: { value: 0 } });
+    fire.material.forceSinglePass = true;
     fire.scale.setScalar(s);
     fire.position.copy(p).sub(new THREE.Vector3(.4, .224, -.23).multiplyScalar(s));
     group.add(fire);
@@ -187,16 +233,10 @@ export function makeLights(u) {
   const coals = vec(offset(hearth, 0, .195, 0));
   bowl(coals, .803);
   const stove = bowl(vec(at('forge', .405, .858, .233)), .37);
-  group.add(beam.group, second.group, colours, sparks.mesh, specks);
-  const motes = Array.from({ length: 38 }, (_, i) => sprite(i % 3 ? 0xffae41 : 0xffda71, true, specks));
+  group.add(beam.group, second.group, colours, sparks.mesh, haze.mesh, smoke.mesh);
   const stacks = [vec(at('forge', .513, 2.965, -.316)), vec(at('refuge', .873, 2.49, -.397))];
-  const smoke = Array.from({ length: 22 }, () => sprite(0x8e8582, false, specks));
   // The keepers' lanterns up the great stair. Dark, their glass catches the beam as it goes by.
-  const glints = racks.map((p) => {
-    const s = sprite(0xf5dfb4);
-    s.position.fromArray(p);
-    return { s, towards: Math.atan2(p[0] - lens.x, p[2] - lens.z) };
-  });
+  const glints = racks.map((p) => ({ p: vec(p), towards: Math.atan2(p[0] - lens.x, p[2] - lens.z) }));
   u.lanternAt.value.fromArray(offset(hearth, .87, .23, .4));
 
   let levels = {}, lamp = false, lanterns = false, fresh = null, ship = null;
@@ -206,7 +246,12 @@ export function makeLights(u) {
   const waking = (id) => fresh?.gain.kind === 'level' && fresh.gain.station === id ? Math.max(0, fresh.t * 1.6 - .6) : 1;
 
   return {
-    group, specks,
+    group,
+    /** What the water shows of it, while its mirror is drawn. */
+    mirrored(on) {
+      haze.mesh.geometry.instanceCount = on ? lampsLit : haze.count;
+      smoke.mesh.visible = !on && smoke.count > 0;
+    },
     /** Sparks are counted in the canvas's own pixels, `n` of them to a CSS pixel. */
     grain(n) { sparks.uniforms.grain.value = 1.35 * n; },
     show(visit) {
@@ -214,7 +259,7 @@ export function makeLights(u) {
       flames.forEach((f, i) => {
         const p = levels[f.of] === 1 && f.first || f.at;
         u.beacons.value[i].fromArray(p);
-        f.haze?.position.fromArray(p);
+        f.now.fromArray(p);
       });
     },
     follow(next) { ship = next; },
@@ -232,19 +277,17 @@ export function makeLights(u) {
       const flicker = .984 + .057 * sin(t * 8) + .038 * cos(t * 14.5);
       u.ember.value = flicker;
       u.wind.value.set(.45 + .222 * sin(.77 * t), t * 1.41);
+      haze.begin();
       flames.forEach((f, i) => {
         const on = lit(f) * waking(f.of), steady = f.live ? flicker : 1;
         u.warmth.value[i] = f.warm * on * steady * (f.of === 'beacon' && lamp ? 1.7 : 1);
-        if (!f.haze) return;
-        f.haze.visible = on > 0;
         // A mended lamp is a small thing beside a fire.
-        f.haze.scale.setScalar(f.size * (on < 1 ? .5 + .5 * on : 1));
-        f.haze.material.opacity = f.glow * Math.sqrt(on) * flicker;
+        haze.add(f.now, f.size * (on < 1 ? .5 + .5 * on : 1), amber, f.glow * Math.sqrt(on) * flicker);
       });
       stove.visible = levels.forge === 2 && waking('forge') > 0;
       const burning = levels.beacon === 2, wake = waking('beacon');
       const power = lamp ? fresh?.gain.kind === 'lamp' ? fresh.t : 1 : 0;
-      beam.group.visible = core.visible = spill.visible = burning;
+      beam.group.visible = burning;
       second.group.visible = burning && lamp;
       beam.power.value = second.power.value = power;
       // A brisk flash as it passes, then a much longer amber sweep across the mist.
@@ -253,35 +296,33 @@ export function makeLights(u) {
       second.group.rotation.set(.13, angle + Math.PI, 0, 'YXZ');
       beam.group.scale.setScalar(Math.max(.01, wake));
       second.group.scale.setScalar(Math.max(.01, power));
-      spill.scale.setScalar(4.67 * (1 + .45 * power));
-      core.scale.setScalar(2.16 * (1 + .35 * power));
-      spill.material.opacity = .613 * (.912 + flash) * wake * (1 + .3 * power);
-      core.material.opacity = .736 * (.912 + flash) * wake * (1 + .3 * power);
-      glints.forEach(({ s, towards }, i) => {
+      if (burning) {
+        const strength = (.912 + flash) * wake * (1 + .3 * power);
+        haze.add(lens, 4.67 * (1 + .45 * power), spill, .613 * strength);
+        haze.add(lens, 2.16 * (1 + .35 * power), core, .736 * strength);
+      }
+      glints.forEach(({ p, towards }, i) => {
         // (Alight, they need no beam.)
         const flash = burning ? Math.max(0, cos(angle - towards)) ** 120 : 0;
-        s.material.opacity = lanterns ? .42 + .04 * sin(t * 7 + i * 2.4) : .826 * flash;
-        s.scale.setScalar(lanterns ? .95 : .527);
-        s.visible = s.material.opacity > .004;
+        const strength = lanterns ? .42 + .04 * sin(t * 7 + i * 2.4) : .826 * flash;
+        if (strength > .004) haze.add(p, lanterns ? .95 : .527, glint, strength);
       });
-      mast.visible = !!ship?.lantern;
-      if (mast.visible) {
-        mast.position.fromArray(ship.lantern).applyMatrix4(ship.object.matrixWorld);
-        mast.material.opacity = .586 * flicker;
-      }
-      motes.forEach((s, i) => {
+      if (ship?.lantern) haze.add(spot.fromArray(ship.lantern).applyMatrix4(ship.object.matrixWorld), 1.745, amber, .586 * flicker);
+      lampsLit = haze.count;
+      for (let i = 0; i < MOTES; i++) {
         const q = (t * (.299 + i % 5 * .092) + i * .618) % 1, a = t * 1.57 + i * 5.352;
-        s.position.set(.371 * q * q + cos(a) * .31, .24 + q * (1.12 + i % 4 * .282), .255 * sin(a * .697)).add(coals);
-        s.scale.setScalar(.058 + (i % 7) * .01);
-        s.material.opacity = 1.22 * sin(Math.PI * q);
-      });
-      smoke.forEach((s, i) => {
+        spot.set(.371 * q * q + cos(a) * .31, .24 + q * (1.12 + i % 4 * .282), .255 * sin(a * .697)).add(coals);
+        haze.add(spot, .058 + (i % 7) * .01, coal[i % 3], 1.22 * sin(Math.PI * q));
+      }
+      haze.end();
+      smoke.begin();
+      for (let i = 0; i < PUFFS; i++) {
         const k = i % 2, q = (t * .267 + i * .618) % 1;
-        s.visible = levels[k ? 'refuge' : 'forge'] === 2;
-        s.position.set(q * q * 1.41 + .119 * q * sin(i + t), q * 1.947, .196 * q * sin(i + t)).add(stacks[k]);
-        s.scale.setScalar(.626 + 1.664 * q);
-        s.material.opacity = .276 * (1 - q);
-      });
+        if (levels[k ? 'refuge' : 'forge'] !== 2) continue;
+        spot.set(q * q * 1.41 + .119 * q * sin(i + t), q * 1.947, .196 * q * sin(i + t)).add(stacks[k]);
+        smoke.add(spot, .626 + 1.664 * q, grey, .276 * (1 - q));
+      }
+      smoke.end();
     },
     /** Run `act` with everything there is alight, then put it back. */
     warm(act) {

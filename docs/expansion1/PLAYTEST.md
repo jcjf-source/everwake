@@ -18,7 +18,7 @@ In the private campaign on `main` the crew sails the ship during battles. Plan a
 
 **Older fleets.** A campaign created with station combat still uses those rules. Finish the current encounter, export a copy and choose **Switch to Four Bells** at a secure dock to use cards for future sea encounters. You keep your ships, silver, fittings, landing party and chart progress. The switch is permanent for that save. The separate [standalone study](#standalone-card-preview) keeps its own collection. If a Four Bells fight is already underway, finish it with its original rules. Your next contact uses the new cards.
 
-1. Choose **Shipyard** at Lantern Isle. The first dock page asks only for a ship and a course. The rest opens when you have won a dock. Try the free Lantern Skiff or Reef Cutter. Open **Captain’s deck** to see the three pairs and your first five cards. The default build works. For a louder Skiff, choose **Buy & fit** on **Long guns** in the **Armoury** for 12 silver, then **Save deck**. Closing the page with changes asks whether to keep them.
+1. Choose **Dock** at Lantern Isle. The first dock page asks only for a ship and a course. The rest opens when you have won a dock. Try the free Lantern Skiff or Reef Cutter. Open **Captain’s deck** to see the three pairs and your first five cards. The default build works. For a louder Skiff, choose **Buy & fit** on **Long guns** in the **Armoury** for 12 silver, then **Save deck**. Closing the page with changes asks whether to keep them.
 2. Choose **Cast off & plot** to inspect a route to Gull Rock. On a first voyage **Sail** stops by itself at a stranded ferryman on the way. Later you choose between **Sail**, straight through, and **Sail & hail**. Take a guide for the island or an extra hand for the fight. Keep the course and switch between the map and **Waterline** as you cross.
 3. At the Gull Rock blockade, read the attack above the water. A coach stays for the first three turns and warns you of a heavy strike. Try the highlighted cards. With the stock Skiff, **All hands → Veiled tack → Lantern wick** deals 18. With the stock Cutter, **Reef run → Double charge → Crossfire** deals 21. Both cover the first 9 damage. Hover or hold a card to preview it. You can stop early or choose a fourth card.
 4. Choose **Resolve turn** to commit. After a win, choose **Bring aboard** and a card to try it in your next opening hand, or take gear or silver. This choice settles the battle and returns you to your actual position on the chart. The **Prizes** page also offers campaign fittings at milestones.
@@ -385,7 +385,7 @@ In **Leads** pick an unfinished find to plot a course, or open **Lost gear** at 
 
 ### Restoring Lantern Isle
 
-Break the first chain and sail home. A spark marks each place you can mend: tap the building, or its button. Each has two repairs. Its page shows what it gives you now, the next repair with its price and whatever you are short of. Without 3D, open **Harbour**, the tab after **Dock**. Repairs change how you sail. They don’t make the ship stronger. On a later tide nothing waits for a chain.
+Break the first chain and sail home. A hammer marks each place you can mend: tap the building, or its button. Each has two repairs. Its page shows what it gives you now, the next repair with its price and whatever you are short of. Without 3D, open **Harbour**, the tab after **Dock**. Repairs change how you sail. They don’t make the ship stronger. On a later tide nothing waits for a chain.
 
 | Building | First repair | Second repair |
 |---|---|---|

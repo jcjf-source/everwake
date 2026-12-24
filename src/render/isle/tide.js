@@ -6,7 +6,7 @@ import { rocks, jetty } from './plan.js';
  * the camera moves and while it rests. */
 const FINE = {
   high: { cuts: 243, mirror: [432, 288], moving: 0, still: .145 },
-  balanced: { cuts: 160, mirror: [384, 256], moving: .05, still: .25 },
+  balanced: { cuts: 128, mirror: [384, 256], moving: .05, still: .25 },
   low: { cuts: 96, mirror: [288, 192], moving: .14, still: .5 },
 };
 
@@ -106,8 +106,9 @@ const fragment=`
     gl_FragColor=vec4(c,max(distanceFade*.974,shore)*extent);
   }`;
 
-/** The sea round the island, with its mirror, which leaves out `unseen`. It fades into the painted sea behind the canvas. */
-export function makeTide(time, quality, unseen = null) {
+/** The sea round the island, with its mirror. `mirrored(true)` is called before the mirror is drawn, to leave out or
+ * draw plainer what it need not show, and `mirrored(false)` after. The sea fades into the painted sea behind the canvas. */
+export function makeTide(time, quality, mirrored = () => {}) {
   const fine = FINE[quality.tier] ?? FINE.high;
   const mirror = new THREE.WebGLRenderTarget(...fine.mirror), below = new THREE.PerspectiveCamera();
   const uniforms = {
@@ -154,12 +155,12 @@ export function makeTide(time, quality, unseen = null) {
       clip.multiplyScalar(2 / clip.dot(corner));
       p[2] = clip.x; p[6] = clip.y; p[10] = clip.z + 1; p[14] = clip.w;
       water.visible = false;
-      if (unseen) unseen.visible = false;
+      mirrored(true);
       renderer.setRenderTarget(mirror);
       renderer.render(scene, below);
       renderer.setRenderTarget(null);
       water.visible = true;
-      if (unseen) unseen.visible = true;
+      mirrored(false);
     },
     /** Let the mirror's memory go. The next look makes it again. */
     rest() { mirror.dispose(); last = -100; },
