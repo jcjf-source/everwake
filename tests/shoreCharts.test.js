@@ -121,14 +121,14 @@ test('a pair of last guards that has beaten a captain leaves one behind, and the
   issueOrder(g,'site.3');
   assert.deepEqual(g.battle.enemies().map(e=>e.type),['saltHook']);
   assert.equal(resume(serializeGame(g)).battle.enemies().length,1);
-  // With a launch bench in reach the line names it, ahead of the drills. One it can't pay for, or a chain away, it doesn't.
+  // With a launch bench in reach the line names it, ahead of the drills. Short of silver, it says how much. A chain away, it names the drills.
   const f=at(shore(0,2,0),['bell.1'],2),price=LAUNCH[0].silver;
   f.ship.bank=price;
   assert.equal(lose(f,'site.2')[0].line,'Your crew pulled you off. Fit your launch first: Sheeted bow, 12 silver.');
-  for(const [bank,launch] of [[price-1,0],[520,1]]) {
+  for(const [bank,launch,line] of [[price-5,0,/Earn 5 more silver for your launch: Sheeted bow\.$/],[520,1,/Hone your cards with/]]) {
     const t=at(shore(0,2,launch),['bell.1'],2);
     t.ship.bank=bank;
-    assert.match(lose(t,'site.2')[0].line,/Hone your cards with/);
+    assert.match(lose(t,'site.2')[0].line,line);
   }
   // A second loss is not counted twice. The win clears it.
   g.battle=null;

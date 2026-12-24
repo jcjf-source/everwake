@@ -261,10 +261,12 @@ function beatenAshore(game,t) {
   rescue(game,'Your crew pulled you from the shore.');
   const spare=drills(s);
   const next=LAUNCH[s.launch??0];
-  const fit=next && (s.launch??0)<launchLimit(s) && s.bank>=next.silver && spare>=next.drills;
+  // The launch does most for a weak deck, so its drills are kept for it while the silver is found.
+  const fit=next && (s.launch??0)<launchLimit(s) && spare>=next.drills;
+  const short=fit?next.silver-s.bank:0;
   const line=pair?'Only one last guard is left there: '+ENEMY_TYPES[t.foes.at(-1)].name+'.'
     :oath?'Release the oath there for an easier landing.'
-    :fit?'Fit your launch first: '+next.name+', '+next.silver+' silver.'
+    :fit?short>0?'Earn '+short+' more silver for your launch: '+next.name+'.':'Fit your launch first: '+next.name+', '+next.silver+' silver.'
     :spare>0?'Hone your cards with '+(spare===1?'a crew drill':spare+' crew drills')+' before you go back.'
     :'Win a card from another sentry before you go back.';
   s.note+=' '+portName(id)+': '+line[0].toLowerCase()+line.slice(1);
