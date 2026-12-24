@@ -2,6 +2,7 @@ import { playtestKept } from '../world/zones.js';
 import { crossingAdvice } from '../bells/crossing.js';
 import { SEA_RULES } from '../data/seaRules.js';
 import { SEAS } from '../data/archipelago.js';
+import { WATERS } from '../data/seaWaters.js';
 import { practiceBoard, tryHeading } from './helmPractice.js';
 import { objective } from '../systems/fleet.js';
 import { BEACON_HUSH, BEACON_RANGE } from '../world/seaWeather.js';
@@ -16,7 +17,8 @@ export function readingWater() {
     part('Green arrows',`Sail with the current for speed and lower Wake. Sailing against it slows the ship and raises Wake. Ride the rim of a whirlpool. Entering the dark throat costs ${THROAT_DAMAGE} hull and adds ${POOL_WAKE} Wake.`)+
     part('Lightning',`Lightning costs ${BOLT_DAMAGE} hull on entering a thunderhead. At full sail it strikes again at each multiple of six miles sailed while inside. Run quiet to halve entry damage from storms and whirlpools and prevent repeat strikes. Every three Hull ranks absorb one more point of sailing damage. Lit beacons shelter the ship.`)+
     part('Distress flares','Tap a cutter or select Save to plot an interception. Reach the beast before the flare dies and win to earn silver. Run quiet and keep Wake below 70 to choose whether to fight. Only miles sailed advance the chase.')+
-    part('A shadow under the waves',`After the first chain breaks, the Leviathan circles the pillars. Crossing its wake costs ${WASH_DAMAGE} hull. Run quiet to slip through unharmed. Fight it at the red eye after breaking all six chains.`);
+    part('A shadow under the waves',`After the first chain breaks, the Leviathan circles the pillars. Crossing its wake costs ${WASH_DAMAGE} hull. Run quiet to slip through unharmed. Fight it at the red eye after breaking all six chains.`)+
+    part('Six seas',WATERS.map((r,i)=>'<b>'+SEAS[i].name+'</b> · '+r.line).join('<br>')+'<br>Run quiet and no patrol hears you below 70 Wake.');
 }
 
 export function guidePages(s,fleet) {

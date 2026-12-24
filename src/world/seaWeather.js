@@ -1,5 +1,6 @@
 import { waterAt } from './seaRegions.js';
-import { GLASS, VERDIGRIS } from '../data/seaRules.js';
+import { VERDIGRIS } from '../data/seaRules.js';
+import { WATERS } from '../data/seaWaters.js';
 import { hexDistance, hexesInRange, hexKey } from './hex.js';
 
 // The light belongs to a finished convoy route. Only the footprint is
@@ -47,19 +48,27 @@ export function squallStrength(w,h,mile) {
   return Math.sin(x*.14+y*.07+a-beat)+Math.cos(y*.205-b+beat*.61)
     +.46*Math.sin(x*.34-y*.28+b+beat*.29);
 }
+// Most of the sea is dry. Ask which water a hex belongs to only where the
+// front is strong enough for the answer to matter: a chart asks thousands.
+const DRIEST=Math.min(...WATERS.map(r=>r.squall));
 export function squallAt(w,h,mile,s) {
-  return !(s && sheltered(w,s,h)) && squallStrength(w,h,mile)>1.02;
+  const power=squallStrength(w,h,mile);
+  return power>DRIEST && !(s && sheltered(w,s,h)) && power>WATERS[s?waterAt(w,s,h):0].squall;
 }
 export function weatherStep(w,s,at,mile,wake,tide=0) {
   if (quietDeep(s,at)) return {wake:Math.max(0,wake-3),storm:false};
   const light=beaconAt(w,s,at);
   if(light) return {wake:Math.max(0,wake-BEACON_HUSH),storm:false,beacon:light.name};
-  const squall=squallAt(w,at,mile);
   const sea=waterAt(w,s,at);
+  const {noise,squall:rain}=WATERS[sea];
+  const squall=squallStrength(w,at,mile)>rain;
   const vines=sea===VERDIGRIS && w.tileAt(at)?.sea==='kelp' && s.damage.some(Boolean);
-  const change=s.quiet ? -(mile%2) : Number(mile%(sea===GLASS?3:6)===0)+(vines?2:0);
+  const change=s.quiet ? -(mile%2) : Number(mile%noise===0)+(vines?2:0);
   const next=Math.max(0,Math.min(99,wake+change+tide));
   return {wake:next,storm:squall||next>=70};
 }
 export const MAX_PATROL_RANGE=3;
-export const patrolRange=(s,wake)=>s.quiet ? Number(wake>=70) : wake>=70 ? MAX_PATROL_RANGE:1;
+// A marked patrol keeps the ears of its own sea (`sea`: the mark's).
+export const patrolRange=(s,wake,sea=0)=>s.quiet ? Number(wake>=70) : wake>=70 ? MAX_PATROL_RANGE:WATERS[sea]?.hear??1;
+// The hunters that roam between the whirlpools hear the same everywhere.
+export const hunterRange=(s,wake)=>s.quiet?0:wake>=70?2:1;

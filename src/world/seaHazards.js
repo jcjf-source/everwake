@@ -2,13 +2,16 @@ import { hexDistance } from './hex.js';
 import { currentAt, drift, openSea } from './seaLanes.js';
 import { inWash } from './seaLife.js';
 import { sheltered, squallStrength, weatherStep } from './seaWeather.js';
+import { waterAt } from './seaRegions.js';
+import { WATERS } from '../data/seaWaters.js';
 
 // A squall can hide a thunderhead. Lightning hits on entry, then on every
 // sixth sailed mile still inside under full sail. Lower the rig to escape.
 export const THUNDER=1.86;
 export const THROAT_DAMAGE=6, BOLT_DAMAGE=4, WASH_DAMAGE=8, POOL_WAKE=8;
+const thunders=rule=>rule.lightning && rule.squall<THUNDER;
 export const thunderAt=(w,s,h,mile)=>squallStrength(w,h,mile)>THUNDER &&
-  openSea(w,s,h) && !sheltered(w,s,h);
+  openSea(w,s,h) && !sheltered(w,s,h) && thunders(WATERS[waterAt(w,s,h)]);
 
 export const speedFactor=flow=>flow>0?1.38:flow<0?.72:1;
 export const ahead=(w,s,from,to)=>drift(from,to,currentAt(w,s,to));
