@@ -49,7 +49,7 @@ export function launchPage(s,menu) {
       <ul>${party.skills.map(([text],i)=>skill(text,i)).join('')}</ul>${order}</article>`;
   }).join('');
   return `<div class="launch-book">
-    <div class="launch-heading"><h3>Ship’s launch</h3><button data-tab="crew">Crew</button></div>
+    <div class="launch-heading"><h3 tabindex="-1">Ship’s launch</h3></div>
     <div class="launch-plan">
       <div><span>Launch ${tier}/6</span><b>${drills(s)} drills</b></div>${boat(tier)}
       <div><span>Company ${renown(s)}</span><b>Rank ${landingRank(s)} ashore</b></div>

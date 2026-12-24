@@ -90,7 +90,7 @@ export function openVoyage(world, storage, sfx, ambience, options=null) {
     <footer><div class="sea-context"></div><p role="status"></p><div class="sea-orders"></div></footer>
     <section hidden class="captains-guide" aria-labelledby="orders-name">
       <div class="guide-top">
-        <h2 id="orders-name">${options?'Captain’s orders':'Skiff orders'}</h2>
+        <h2 id="orders-name">${options?'Guide':'Skiff orders'}</h2>
         <button type="button" data-help>Back aboard</button>
       </div>
       <nav aria-label="Guide topics"></nav>

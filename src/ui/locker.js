@@ -10,6 +10,8 @@ function insignia(p) {
 
 export function locker(s,menu,{selected,group}) {
   const limit=hullOf(s).slots;
+  // Open on what can be done: a spare for an empty slot, or else the market.
+  group??=s.slots.length<limit && s.parts.some(id=>!s.slots.includes(id))?'owned':'market';
   const rows=menu.filter(o=>o.id.startsWith('part.'));
   function section(id) {
     const p=PARTS[id];
@@ -22,7 +24,7 @@ export function locker(s,menu,{selected,group}) {
       <small>${i+1} · ${PARTS[id].uses?s.bells?'Automatic':'Active':'Passive'}</small>${PARTS[id].name}</button>` :
       `<button data-group="owned"><small>${i+1}</small>Empty</button>`;
   }).join('');
-  const tabs=Object.entries({all:'All',owned:'Owned',market:'Market',locked:'Locked'}).map(([value,label])=>
+  const tabs=Object.entries({owned:'Owned',market:'Market',locked:'Locked'}).map(([value,label])=>
     `<button data-group="${value}" aria-pressed="${value===group}">${label}</button>`).join('');
   const cards=rows.map(o=>({o,id:o.id.slice(5)}))
     .filter(({id})=>selected ? s.parts.includes(id)&&!s.slots.includes(id) : group==='all'||section(id)===group)

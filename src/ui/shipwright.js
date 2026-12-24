@@ -43,6 +43,11 @@ function priceText(s,i,o) {
   return o.disabled ? HULLS[i].price+' silver · '+(HULLS[i].price-s.bank)+' short' : 'Buy and command · '+HULLS[i].price+' silver';
 }
 
+// Silver put into a hull does not follow the captain to the next one.
+function dearer(ship) {
+  const next=nextUnownedTier(ship);
+  return !next || next.chains>ship.chains+1?'':next.chains>ship.chains?' '+next.label+' opens at the next chain.':' '+next.label+' is open now.';
+}
 function progress(ship,menu) {
   const {wins,grade,price,goal}=refitProgress(ship);
   const refit=menu.find(o=>o.id==='refit');
@@ -56,7 +61,8 @@ function progress(ship,menu) {
   return `<div class="keel-progress">
     <div><strong>Refit ${grade+1}</strong> <span>${wins}/${goal} wins${need}</span></div>
     <meter aria-label="Naval wins towards next refit" min="0" max="${goal}" value="${Math.min(wins,goal)}"></meter>
-    <small>+7 hull · +1 slot · +4 hold · +1 knot${socket}</small>${after}
+    <small>+7 hull · +1 slot · +4 hold · +1 knot${socket}</small>
+    <small>Stays with this ship.${dearer(ship)}</small>${after}
     ${refit?`<button data-order="refit" ${refit.disabled?'disabled':''}>Refit for ${price} silver</button>`:''}</div>`;
 }
 
@@ -125,7 +131,7 @@ export function dockHulls(s,menu,plain=false) {
   }
   const available=open.tier>current.tier;
   const id=available?tierHulls(open.tier)[0].id:s.hullId;
-  return `<h3>${hullOf(s).name}</h3><p>${current.label} · ${knots(s)} knots · ${trait(s)}</p>
+  return `<p>${current.label} · ${knots(s)} knots · ${trait(s)}</p>
     <button class="yard-shortcut" data-tab="ships" data-berth="${id}">${available?'Inspect '+open.label+' · '+open.price+' silver':'Compare hulls · '+hullOf(s).role}</button>`;
 }
 

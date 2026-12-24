@@ -118,15 +118,22 @@ export function lastWatchPanel(s,dock=false) {
   const links=dock?recoveryPlan(s,log).map(({tab,label,hint,tale})=>
     `<button data-tab="${tab}" ${tale!=null?'data-tale="'+tale+'"':''}><strong>${label}</strong><small>${hint}</small></button>`).join(''):'';
   const afloat=dock && s.flotsam && log.cargo && log.sank;
-  return `<details class="last-watch" ${dock?'open':''}>
+  const facts=`<small>${HULLS[log.hullId].name} · Round ${log.round} · ${log.wake} Wake</small>`;
+  const foe=`<small>${name} · ${log.hp}/${log.maxHp} HP${log.enemy.kind==='leviathan'?' · Phase '+(log.phase+1)+'/4':''}</small>
+      ${damage?'<small>Damaged going in · '+damage+'</small>':''}`;
+  // On the dock it stands over the orders: what happened, and the rest folded.
+  if(dock) return `<details class="last-watch" open>
+    <summary>${log.cause==='withdraw'?'Fight called off':'Sunk by'} · ${name}</summary>
+    <div><strong>${title}</strong><p>${tip}</p>
+      ${afloat?'<button data-wreck>Cast off for wreck · '+s.flotsam.cargo+' cargo</button>':''}
+      <details class="watch-more"><summary>What to change</summary>${facts}${breakdown??''}${foe}
+      ${links?'<div class="fleet-grid">'+links+'</div>':''}</details>
+    </div></details>`;
+  return `<details class="last-watch">
     <summary>Last rescue at sea · ${name}</summary>
-    <div>
-      <small>${HULLS[log.hullId].name} · Round ${log.round} · ${log.wake} Wake</small>
+    <div>${facts}
       <strong>${title}</strong>${breakdown??''}
       <p>${tip}</p>
-      <small>${name} · ${log.hp}/${log.maxHp} HP${log.enemy.kind==='leviathan'?' · Phase '+(log.phase+1)+'/4':''}</small>
-      ${damage?'<small>Damaged going in · '+damage+'</small>':''}
-      ${links?'<div class="fleet-grid">'+links+'</div>':''}
-      ${afloat?'<button data-wreck>Cast off for wreck · '+s.flotsam.cargo+' cargo</button>':''}
+      ${foe}
     </div></details>`;
 }

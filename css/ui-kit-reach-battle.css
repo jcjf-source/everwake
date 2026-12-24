@@ -52,7 +52,7 @@
 #voyage button:disabled small { color: inherit; }
 
 /* The beacon: at most one in sight. */
-#voyage :is([data-order="end"], .coast-course, .commission, .keel-progress button, .play-fitting, [data-confirm]),
+#voyage :is([data-order="end"], .coast-course, .commission, .keel-progress button, .play-fitting),
 #voyage[data-contact] [data-order="end"],
 #voyage .fleet-pages > .fleet-grid:not(:has(.coast-course)) > [data-order="cast"]:first-child,
 #voyage .drydock .commission,
@@ -67,7 +67,7 @@
   color: #fff6e6;
   font-weight: 700;
 }
-#voyage :is([data-order="end"], .coast-course, .commission, .keel-progress button, .play-fitting, [data-confirm], .station-answer button[data-order]):is(:hover, :focus-visible):enabled,
+#voyage :is([data-order="end"], .coast-course, .commission, .keel-progress button, .play-fitting, .station-answer button[data-order]):is(:hover, :focus-visible):enabled,
 #voyage[data-contact] [data-order="end"]:is(:hover, :focus-visible):enabled { background: transparent; border-color: transparent; color: #fffaf0; }
 #voyage :is(.coast-course, .fleet-pages > .fleet-grid:not(:has(.coast-course)) > [data-order="cast"]) small { color: #ffd9b4; }
 #voyage .drydock .commission:disabled, #voyage .keel-progress button:disabled, #voyage .play-fitting:disabled {
