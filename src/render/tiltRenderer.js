@@ -37,7 +37,7 @@ import { drawCoastFeatures } from './coastArt.js';
 import { groundWashes, WASH_COLOURS, WASH_MIN_SIZE } from './groundWash.js';
 import { drawRoute, drawNoWayMarker, drawPlayer, drawPlayerMark } from './entityArt.js';
 import { countryLook, groundColour } from './countryLook.js';
-import { shoreColour, COAST_WATER } from './coastStyle.js';
+import { shoreColour, COAST_WATER, cragColour } from './coastStyle.js';
 import { tokenPoint } from './motion.js';
 import { FOG, canSee } from '../world/mapMemory.js';
 import { drawFogEdge, drawFogOverSites, fogRings, fogKey } from './fogArt.js';
@@ -581,6 +581,7 @@ function drawWater(ctx, scene, t) {
 }
 
 function drawSlabs(ctx, frame, scene, { slabs, stateAt, tone, storm, rings }) {
+  const groundOf = (tile) => (frame.crags?.(tile) ? cragColour(tileColour(tile)) : tileColour(tile));
   const { view, tileAt } = frame;
   const { size } = view;
   // Rows back to front; within a row from the edges in (see tiltView.drawOrderKey).
@@ -614,11 +615,11 @@ function drawSlabs(ctx, frame, scene, { slabs, stateAt, tone, storm, rings }) {
       const ring = unknown ? rings.get(fogKey(h.q, h.r)) : 0;
       let top = unknown
         ? mix(UNKNOWN_TOP, BG, unknownVeil(ring))
-        : tone(tileColour(tile));
+        : tone(groundOf(tile));
       if (st === FOG.REMEMBERED) top = mix(top, BG, REMEMBERED_MIX);
       let side = top;
       if (!unknown) {
-        side = tone(mix(tileColour(tile), SOIL, SOIL_MIX[tile.terrain] ?? 0));
+        side = tone(mix(groundOf(tile), SOIL, SOIL_MIX[tile.terrain] ?? 0));
         if (st === FOG.REMEMBERED) side = mix(side, BG, REMEMBERED_MIX);
       }
       const inset = unknown ? 0.92 : 0.965;
