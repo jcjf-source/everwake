@@ -137,6 +137,8 @@ nav:not(:has(.isle-place:nth-child(5))) .isle-place > span { margin: 0; }
 #voyage .page-tabs:has(> button:only-child) + .isle-book > .harbour-purse { min-height: 44px; padding-right: 96px; align-content: center; }
 
 /* ================================================================ Room for the island */
+/* (A new captain's line under the two ships never changes, so it needs no room kept for a longer one.) */
+#voyage[data-isle-page] .first-dock .yard-pick p { min-height: 0; }
 @media (max-width: 820px) and (orientation: portrait) {
   /* The first page gives the island all that its lit order leaves, and a building's page is as short. A list needs the
      room more: there the picture is the size of the Cairn's with a station open. (Hulls and the lookout keep the ship's
@@ -184,3 +186,8 @@ nav:not(:has(.isle-place:nth-child(5))) .isle-place > span { margin: 0; }
 }
 /* A tablet held upright has the height for more, the same as the ship's own picture on Hulls. */
 @media (min-width: 600px) and (max-width: 820px) and (orientation: portrait) { #voyage { --isle-strip: 33dvh; } }
+
+/* Until something is mended, the first page says that it can be. */
+#voyage[data-page="deck"] .isle-news { margin: 0 0 10px; border-color: var(--reach-beacon-300); }
+.isle-news strong { color: var(--reach-beacon-300); }
+#voyage .isle-book ~ .isle-line { margin-top: 10px; }

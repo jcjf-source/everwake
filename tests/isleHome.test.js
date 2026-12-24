@@ -7,7 +7,7 @@ import { REGIONS } from '../src/data/archipelago.js';
 import { BUILDING_IDS } from '../src/data/harbourLevels.js';
 import { harbourPlan } from '../src/systems/harbour.js';
 import { homeTab, pageTabs, shelf } from '../src/ui/fleetTabs.js';
-import { PLACES, homeLine, placeButtons, placeHome, placeLine, placePage } from '../src/ui/isleHome.js';
+import { PLACES, homeLine, homeNews, placeButtons, placeHome, placeLine, placePage } from '../src/ui/isleHome.js';
 
 const start=startAtHarbour('everwake');
 assert.ok(createTurnSystem().perform(start,{type:'fleet',id:'commission'}).ok);
@@ -100,6 +100,18 @@ test('the lines name a repair, what is short, and nothing before the first chain
   const done=home(6,{finished:true,harbour:{...whole,lamp:true}});
   assert.match(homeLine(done),/Restored/);
   assert.equal(placeLine(done,'beacon'),'');
+});
+
+test('the first page says the island can be mended, until something is',()=>{
+  assert.equal(homeNews(home()),'');
+  assert.match(homeNews(home(1)),/data-tab="harbour"/);
+  assert.equal(homeNews(home(1,{harbour:{forge:1}})),'');
+});
+
+test('a repair short of drills says how they are earned',()=>{
+  const how=/earns a drill/;
+  assert.match(placeHome(home(1,{bank:900,trained:99}),'refuge'),how);
+  assert.doesNotMatch(placeHome(home(1,{bank:0}),'forge'),how);
 });
 
 test('the great lamp is offered at the lighthouse, once that is finished',()=>{
