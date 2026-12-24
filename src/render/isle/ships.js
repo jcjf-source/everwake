@@ -31,31 +31,38 @@ const berths=[
 ];
 
 /** The Cairn's `position`, `pigment` and `bake`, and how a sail or a flag gives. */
-function painted(count) {
-  return {position:new Float32Array(count*3),pigment:new Uint8Array(count*4),bake:new Uint8Array(count*4),
-    flex:new Float32Array(count*4),index:[],at:0};
+function painted(count,corners) {
+  return {position:new Float32Array(count*3),pigment:new Uint8Array(count*4).fill(255),bake:new Uint8Array(count*4),
+    flex:new Float32Array(count*4),index:new (count>65535?Uint32Array:Uint16Array)(corners)};
 }
+// Screen colours as the shader has them. Under the gun deck's sharp light the
+// gilt is mostly dark. Here it is the island's bronze.
+const tones=share=>Uint8Array.from({length:256},(_,i)=>Math.round(255*share*(i/255)**2.2));
+const PAINT=tones(1), GILT=tones(.55);
 
 function tall(ship,scale,[along,out]) {
   const plan=shipPlan(null,ship),{length,beam,deck,stern}=plan;
-  const model=tallShip(plan),{position,color,aGlow,aMat,aFlex}=model.attributes;
-  const n=position.count,to=painted(n);
-  for(let i=0;i<n;i++) {
-    to.position[3*i]=position.array[3*i]*scale+along;
-    to.position[3*i+1]=position.array[3*i+1]*scale;
-    to.position[3*i+2]=position.array[3*i+2]*scale+out;
-    const rough=aMat.array[2*i]/255,metal=aMat.array[2*i+1]/255;
-    const kind=aGlow.array[i]>99?LIGHT:rough>.82?CLOTH:metal>.5?METAL:BOARD;
-    // Under the gun deck's sharp light her gilt is mostly dark. Here it is the island's bronze.
-    for(let k=0;k<3;k++) to.pigment[4*i+k]=Math.round(255*(color.array[3*i+k]/255)**2.2*(kind===METAL?.55:1));
-    to.pigment[4*i+3]=255;
-    to.bake[4*i+2]=kind;
-    const [a,b,c,d]=aFlex.array.subarray(4*i,4*i+4);
+  const model=tallShip(plan),{position:{array:from,count},color:{array:color},aGlow:{array:glow},aMat:{array:mat},aFlex:{array:give}}=model.attributes;
+  const to=painted(count,model.index.count),{position,pigment,bake,flex}=to;
+  for(let i=0,j=0,m=0;i<count;i++,j+=3,m+=4) {
+    position[j]=from[j]*scale+along;
+    position[j+1]=from[j+1]*scale;
+    position[j+2]=from[j+2]*scale+out;
+    // (Roughness and metal are bytes: past .82 only cloth is rough, past .5 only gilt and iron are metal.)
+    const kind=glow[i]>99?LIGHT:mat[2*i]>209?CLOTH:mat[2*i+1]>127?METAL:BOARD,tone=kind===METAL?GILT:PAINT;
+    pigment[m]=tone[color[j]];
+    pigment[m+1]=tone[color[j+1]];
+    pigment[m+2]=tone[color[j+2]];
+    bake[m+2]=kind;
+    const turns=give[m+3]<-80;
     // Her paddle wheels are still at the pier. Only the Ark's dial goes on turning.
-    if(d<-80) to.flex.set(Math.abs(c)<.2?[a*scale+along,b*scale,c,d]:[0,0,0,0],4*i);
-    else to.flex.set([a*scale,b*scale,c*scale,d],4*i);
+    if(turns && Math.abs(give[m+2])>.2) continue;
+    flex[m]=give[m]*scale+(turns?along:0);
+    flex[m+1]=give[m+1]*scale;
+    flex[m+2]=turns?give[m+2]:give[m+2]*scale;
+    flex[m+3]=give[m+3];
   }
-  to.index=model.index.array;
+  to.index.set(model.index.array);
   const point=([x,y,z])=>[x*scale+along,y*scale,z*scale+out],[lamp]=model.userData.lights;
   model.dispose();
   // Two posts of her rail on the pier's side (the stations of layKeel in shipHulls.js), and her hull where the sea cuts it.
@@ -74,28 +81,43 @@ function skiff(ship,scale,[along,out]) {
     fitted.dress(ship);
     ({bannerMat}=fitted);
   } else rig.add(new T.Mesh(buildModel('coast:boat0'),new T.Material()));
+  // In metres, at her place.
+  rig.scale.setScalar(scale);
+  rig.position.set(along,0,out);
   rig.updateMatrixWorld(true);
   const parts=[];
   rig.traverseVisible(o=>{if(o.isMesh) parts.push(o);});
-  const to=painted(parts.reduce((n,o)=>n+o.geometry.attributes.position.count,0));
-  const kinds=[BOARD,BOARD,CLOTH,POST,METAL,LIGHT],p=new T.Vector3();
+  const sum=read=>parts.reduce((n,{geometry:g})=>n+read(g),0),points=g=>g.attributes.position.count;
+  const to=painted(sum(points),sum(g=>g.index?.count??points(g))),{pigment,bake,flex}=to;
+  const kinds=[BOARD,BOARD,CLOTH,POST,METAL,LIGHT],plain=new T.Color(1,1,1);
+  let first=0,corner=0;
   for(const {geometry,material,matrixWorld} of parts) {
-    const {position,color,aKind,aWind}=geometry.attributes,dye=material.color??new T.Color(1,1,1),first=to.at;
-    for(let i=0;i<position.count;i++) {
-      const j=to.at++,kind=aKind?.array[i];
-      p.fromBufferAttribute(position,i).applyMatrix4(matrixWorld).multiplyScalar(scale);
-      to.position.set([p.x+along,p.y,p.z+out],3*j);
-      // Loose cloth streams aft from where it is held.
-      const loose=aWind?.array[2*i]??0;
-      if(loose) to.flex.set([0,.03*loose*loose*scale,.06*loose*scale,-7*position.array[3*i]],4*j);
+    const {position:{array:from,count},color,aKind,aWind}=geometry.attributes,tint=color?.array;
+    const [a,b,c,,d,e,f,,g,h,l,,x,y,z]=matrixWorld.elements,dye=material.color??plain;
+    const full=255*(color?.normalized?1/255:1),own=material===bannerMat;
+    for(let i=0,j=0;i<count;i++,j+=3) {
+      const p=from[j],q=from[j+1],r=from[j+2],k=3*(first+i),m=4*(first+i),kind=aKind?aKind.array[i]:0;
+      to.position[k]=a*p+d*q+g*r+x;
+      to.position[k+1]=b*p+e*q+h*r+y;
+      to.position[k+2]=c*p+f*q+l*r+z;
       // Her flag's cloth and her shields' boards take a colour, the staff and the rims keep theirs.
-      const dyed=!aKind || (material===bannerMat?kind===2:kind<1.5);
-      [dye.r,dye.g,dye.b].forEach((c,k)=>{to.pigment[4*j+k]=Math.round(255*(color?color.array[3*i+k]*(color.normalized?1/255:1):1)*(dyed?c:1));});
-      to.pigment[4*j+3]=255;
-      to.bake[4*j+2]=aKind?kinds[kind]:BOARD;
+      const {r:red,g:green,b:blue}=!aKind || (own?kind===2:kind<2)?dye:plain;
+      pigment[m]=Math.round(full*(tint?tint[j]:1)*red);
+      pigment[m+1]=Math.round(full*(tint?tint[j+1]:1)*green);
+      pigment[m+2]=Math.round(full*(tint?tint[j+2]:1)*blue);
+      bake[m+2]=kinds[kind];
+      // Loose cloth streams aft from where it is held.
+      const loose=aWind?aWind.array[2*i]:0;
+      if(loose) {
+        flex[m+1]=.03*loose*loose*scale;
+        flex[m+2]=.06*loose*scale;
+        flex[m+3]=-7*p;
+      }
     }
-    const index=geometry.index?.array??Array.from({length:position.count},(_,i)=>i);
-    for(const i of index) to.index.push(i+first);
+    const index=geometry.index?.array,n=index?.length??count;
+    for(let i=0;i<n;i++) to.index[corner+i]=(index?index[i]:i)+first;
+    first+=count;
+    corner+=n;
   }
   const point=([x,y,z])=>[x*scale+along,y*scale,z*scale+out];
   return {to,ties:[[-.916,.292,-.219],[.937,.32,-.129]].map(point),lantern:point([-.481,.544,.2]),
@@ -117,6 +139,40 @@ function surface(uniforms,material) {
   return m;
 }
 
+/** What of the yard's work can be seen, so a rank that changes nothing on her builds nothing. */
+function looks(id,ship) {
+  if(id) return shipPlan(null,ship).key;
+  const {ranks={},refits={},banner=null,prow=null,carvings={}}=ship;
+  return [0,!!ranks.guns,!!ranks.point,!!ranks.keel,ranks.silks>=2,refits[0]??0,banner,prow,prow===null?0:carvings[prow]??0].join('/');
+}
+
+// The last two ships made, for the next time the page is opened or a change is
+// taken back. They hold no more than 8.5 MB, and nothing on the graphics card
+// once their stage has let them go.
+const KEPT=2, made=new Map();
+function built(id,ship) {
+  const key=looks(id,ship);
+  let it=made.get(key);
+  made.delete(key);
+  if(!it) {
+    const {scale,off}=berths[id],{to,...rest}=(id?tall:skiff)(ship,scale,off);
+    shade(to.position,to.index,to.bake);
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.BufferAttribute(to.position,3));
+    geometry.setAttribute('pigment',new T.BufferAttribute(to.pigment,4,true));
+    geometry.setAttribute('bake',new T.BufferAttribute(to.bake,4,true));
+    geometry.setAttribute('flex',new T.BufferAttribute(to.flex,4));
+    geometry.setIndex(new T.BufferAttribute(to.index,1));
+    geometry.computeBoundingBox();
+    geometry.boundingSphere=geometry.boundingBox.getBoundingSphere(new T.Sphere());
+    it={geometry,...rest};
+    if(made.size>=KEPT) made.delete(made.keys().next().value);
+  }
+  made.set(key,it);
+  return it;
+}
+
+let spare;
 /**
  * The ship for `sites.boat` of the island: in metres already, her waterline
  * at y 0 and her bow along +x, to be put at the place's `at` and `yaw` and
@@ -126,20 +182,11 @@ function surface(uniforms,material) {
  * `ties` and `lantern` are points on `object`. `foot` is where she meets the
  * water: her middle on it (x, z), and half her length and beam.
  */
-export function makePierShip(hullId,uniforms,ship={},{material=lighting().material}={}) {
-  const id=berths[hullId]?hullId:0,{scale,off}=berths[id];
-  const {to,ties,lantern,foot}=(id?tall:skiff)({...ship,hullId:id},scale,off);
-  shade(to.position,to.index,to.bake);
-  const geometry=new T.BufferGeometry();
-  geometry.setAttribute('position',new T.BufferAttribute(to.position,3));
-  geometry.setAttribute('pigment',new T.BufferAttribute(to.pigment,4,true));
-  geometry.setAttribute('bake',new T.BufferAttribute(to.bake,4,true));
-  geometry.setAttribute('flex',new T.BufferAttribute(to.flex,4));
-  geometry.setIndex(new T.BufferAttribute(to.position.length/3>65535?Uint32Array.from(to.index):Uint16Array.from(to.index),1));
-  geometry.computeBoundingBox();
-  geometry.computeBoundingSphere();
+export function makePierShip(hullId,uniforms,ship={},{material=(spare??=lighting()).material}={}) {
+  const id=berths[hullId]?hullId:0,{geometry,ties,lantern,foot}=built(id,{...ship,hullId:id});
   const object=new T.Mesh(geometry,surface(uniforms,material));
   object.name='boat';
+  // (Disposing of the geometry gives back its buffers. A stage that draws it later sends it again.)
   return {object,ties,lantern,foot,
     dispose() {object.removeFromParent();geometry.dispose();object.material.dispose();}};
 }
