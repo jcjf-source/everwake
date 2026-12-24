@@ -47,14 +47,14 @@ export function strandAt(out, away, shores, count) {
 
 /** GLSL, before the water is coloured. `d`, the way to the land, becomes the way to the tide's edge. */
 export const strandEdge = `
-  if (uTide.x > .5 && vShoreD < 1.) {
+  if (uTide.x > .5 && vShoreD < .98) {
     float slack = 1.-.7*vStill.y;
     float grainy = uWaterQ > .5 ? vn(wP*4.3+1.7)-.5 : 0.;
     // Spits and bays of its own, longer than a hex's side, so the edge does not turn at every corner.
     float bend = vn(wP*1.15+4.2)-.5;
-    sWide = max(0.,vStrand.w*(1.+.35*bend+.5*grainy)+smoothstep(0.,.07,vStrand.w)*(.03+.27*bend));
+    sWide = max(0.,vStrand.w*(1.+.35*bend+.5*grainy)+smoothstep(0.,.07,vStrand.w)*(.04+.36*bend));
     // Each stretch of coast has its own time in the wave.
-    sPhase = fract(uWaterTime*.145+1.25*vn(wP*.42+9.)+.12*bend);
+    sPhase = fract(uWaterTime*.145+(uWaterQ > .5 ? 1.25*vn(wP*.42+9.)+.12*bend : .5*bend+dot(wP,vec2(.11,.07))));
     sRun = smoothstep(0.,.3,sPhase)*(1.-smoothstep(.3,.97,sPhase));
     sHigh = sWide*(.72+.12*uStorm+.3*grainy-.3*bend)*slack;
     sSea = vShoreD-sWide;
@@ -63,7 +63,7 @@ export const strandEdge = `
 
 /** GLSL, after the sea has its colour and its foam: the sand, wet and dry, and the wash over it. */
 export const strandWash = `
-  if (uTide.x > .5 && vShoreD < 1.) {
+  if (uTide.x > .5 && vShoreD < .98) {
     float sandy = smoothstep(0.,.07,vStrand.w);
     float sheet = sSea+sHigh*sRun;
     float out1 = max(0.,sSea);
