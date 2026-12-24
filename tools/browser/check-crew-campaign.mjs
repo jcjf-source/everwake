@@ -109,9 +109,11 @@ async function play() {
   assert.ok(await ev(at('#game')+'.scrollWidth<='+at('#game')+'.clientWidth'),'The board fits its screen: '+before.hullId+' against '+before.battle.type);
   await arrange(p);
   assert.deepEqual((await ship()).battle,before.battle);
+  const next=(await ev(at('#enemyMove')+'.textContent')).match(/^Next (\d+) → (\w+)/);
   await tap('#commit');
   await ready('#game:not([data-phase=movie])');
   const after=await ship();
+  if(next && after.battle?.hp) assert.match(await ev(at('#enemyOrder')+'.textContent'),new RegExp('\\b'+next[1]+'\\b.*'+next[2]),'The attack the board promised is the one that came');
   assert.equal(after.battle?.hp,p.next.foe);
   assert.equal(after.hull,p.next.hp);
   assert.equal(after.wake,p.next.wake);
@@ -219,7 +221,7 @@ async function intercept() {
   const start=await ship();
   assert.equal(start.quarry,'gulls');
   assert.ok(start.miles>0);
-  assert.equal(await ev(at('#enemyMove')+'.textContent'),'Probe');
+  assert.match(await ev(at('#enemyMove')+'.textContent'),/^Next \d+ → \w+$/);
   assert.ok(await ev('!!'+at('[data-card=roundShot]')));
   assert.equal(await ev(at('#flat')+'.hidden'),!flat);
   await shot('intercept');
