@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { artUrls, audioUrls, preloadBatch } from '../src/core/assetPreload.js';
+import { artCame, ART_KEY, artUrls, audioUrls, noteArt, preloadBatch } from '../src/core/assetPreload.js';
 
 test('every preloaded art and audio URL exists on disk and has no duplicates', () => {
   const art = artUrls();
@@ -17,6 +17,20 @@ test('every preloaded art and audio URL exists on disk and has no duplicates', (
   assert.equal(new Set(audio).size, audio.length, 'audio URLs are unique');
   const missing = [...art, ...audio].filter((u) => !existsSync(fileURLToPath(u)));
   assert.deepEqual(missing, [], 'every preloaded asset file exists');
+});
+
+test('art that has all come once is not waited for again, until the list or its address changes', () => {
+  const kept = new Map();
+  const storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); } };
+  const urls = ['https://host/a/x.webp', 'https://host/a/y.webp'];
+  assert.equal(artCame(storage, urls), false);
+  noteArt(storage, urls);
+  assert.deepEqual([...kept.keys()], [ART_KEY]);
+  assert.equal(artCame(storage, urls), true);
+  assert.equal(artCame(storage, [...urls, 'https://host/a/z.webp']), false, 'new art');
+  assert.equal(artCame(storage, urls.map((u) => u.replace('/a/', '/b/'))), false, 'a site that has moved');
+  const blocked = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('full'); } };
+  for (const none of [null, blocked]) { noteArt(none, urls); assert.equal(artCame(none, urls), false); }
 });
 
 test('preloadBatch enforces concurrency, retries transient errors, and reports failed URLs without throwing', async () => {

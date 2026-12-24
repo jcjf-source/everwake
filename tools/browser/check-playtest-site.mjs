@@ -1,7 +1,7 @@
 /**
  * Both games as they are deployed (.github/workflows/pages.yml): the public site with the playtest in a folder of it,
- * built into a temporary folder and served over loopback. Exercises both save slots, a sea battle, and an update of
- * the site under an open page. Needs esbuild (npm ci --ignore-scripts).
+ * built into a temporary folder and served over loopback. Exercises both save slots, a sea battle and its sound, a
+ * return visit, and an update of the site under an open page. Needs esbuild (npm ci --ignore-scripts).
  */
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -13,6 +13,7 @@ import { MIME_TYPES, resolveRequestPath } from '../serve.mjs';
 import { stage, PLAYTEST_PAGE } from '../stage-site.mjs';
 import { SAVE_KEY } from '../../src/systems/saveSlot.js';
 import { PLAYTEST_PREFIX } from '../../src/systems/playtestSlot.js';
+import { TRACKS } from '../../src/audio/tracks.js';
 import { REPO, startSession, VIEWPORTS } from './cdp.mjs';
 
 const site = mkdtempSync(join(tmpdir(), 'everwake-site-'));
@@ -23,9 +24,12 @@ renameSync(join(site, HIDDEN, PLAYTEST_PAGE), join(site, HIDDEN, 'index.html'));
 const asked = [], missing = [];
 const BASE = '/some/where/everwake/';
 let gone = null; // (files that an update has taken away)
-const server = createServer((req, res) => {
+let slow = null; // (files whose answers are kept back, in `waiting`)
+const waiting = [];
+function answer(req, res) {
   const path = req.url.split('?')[0];
   asked.push(path);
+  if (slow?.test(path)) { waiting.push(() => answer(req, res)); return; }
   try {
     if (!path.startsWith(BASE)) throw new Error('outside');
     if (gone?.test(path)) return res.writeHead(404, { 'Content-Type': 'text/html' }).end('<h1>File not found</h1>');
@@ -33,7 +37,8 @@ const server = createServer((req, res) => {
     if (statSync(file).isDirectory()) file = join(file, 'index.html');
     res.writeHead(200, { 'Content-Type': MIME_TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' }).end(readFileSync(file));
   } catch { if (!path.endsWith('favicon.ico')) missing.push(path); res.writeHead(404).end(); }
-});
+}
+const server = createServer(answer);
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${server.address().port}${BASE}`;
 const s = await startSession();
@@ -48,9 +53,30 @@ async function tap(sel) {
   const p = await s.ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
   await s.tap(p[0], p[1], true);
 }
+/** The songs streaming, and the sounds begun, by the page and by a frame in it. Nothing goes to a device. */
+const LISTEN = `(()=>{
+  const heard=window===window.top?(window.__heard={streams:[],contexts:0,page:0,frame:0}):window.top.__heard,here=window===window.top?'page':'frame';
+  const Stream=window.Audio,Context=window.AudioContext;
+  window.Audio=function(...a){const e=new Stream(...a);heard.streams.push(e);return e;};
+  window.AudioContext=new Proxy(Context,{construct(T,a){heard.contexts++;return new T(...a);}});
+  for(const T of [OscillatorNode,AudioBufferSourceNode]) {const start=T.prototype.start;T.prototype.start=function(...a){heard[here]++;return start.apply(this,a);};}
+})()`;
+const inBattle = (sel) => `document.querySelector('#crew-orders').contentDocument.querySelector(${JSON.stringify(sel)})`;
+/** Play a turn of the open battle: its music is the game's own, the turn is heard, and the frame starts no sound itself. */
+async function heard(why) {
+  const at = await s.ev(`(()=>{const f=document.querySelector('#crew-orders').getBoundingClientRect(),r=${inBattle('#sea')}.getBoundingClientRect();return [f.x+r.x+r.width/2,f.y+r.y+r.height/2]})()`);
+  await s.tap(at[0], at[1], true);
+  await wait(`__heard.streams.some(e=>!e.paused && decodeURIComponent(e.src).endsWith(${JSON.stringify(`/${TRACKS.anvil.name}.mp3`)}))`, `the battle's music, ${why}`);
+  const before = await s.ev('__heard.page');
+  await s.ev(`${inBattle('#commit')}.click()`);
+  await wait(`__heard.page>${before}`, `the turn is heard, ${why}`);
+  await wait(`${inBattle('#game')}.dataset.phase!=='movie'`, `the turn is over, ${why}`);
+  assert.deepEqual(await s.ev('[__heard.contexts,__heard.frame]'), [1, 0], `one audio context, the page's, ${why}`);
+}
 const own = async () => JSON.parse(await stored(PLAYTEST_PREFIX + SAVE_KEY));
 try {
   await s.setViewport({ ...VIEWPORTS[2], dpr: 2 });
+  await s.send('Page.addScriptToEvaluateOnNewDocument', { source: LISTEN });
   await s.send('Page.navigate', { url });
   await wait("!!document.querySelector('#start-dialog[open][data-waking]')", 'phone title screen');
   assert.ok(await s.passMenu(), 'the public menu');
@@ -74,8 +100,12 @@ try {
   // Close the page altogether, as a phone does with a tab, and come back.
   await s.send('Page.navigate', { url: 'about:blank' });
   await s.ev('sessionStorage.clear()').catch(() => {});
+  // The art has all come once: the game is there though the host has yet to answer for a single picture.
+  slow = /\/assets\/(?:cards|icons|rooms|banners|lands)\//;
   await s.send('Page.navigate', { url: url + HIDDEN });
   await wait(`!!document.querySelector('#app[data-at-sea]') && ${quiet}`, 'back at sea');
+  slow = null;
+  for (const go of waiting.splice(0)) go();
   assert.deepEqual((await own()).zones.drownedReach.ship.at, at.zones.drownedReach.ship.at);
 
   // Sail into the first fight, and see its cards.
@@ -84,8 +114,20 @@ try {
   await wait(dealt, 'the first sea fight, its cards dealt');
   await s.wait(2500);
   await shot('fight');
+  await heard('the first time');
+
+  // Leave it for the map, and take it up again: the same frame, with nothing new to fetch and its sound again.
+  const files = new Set(asked);
+  asked.length = 0;
+  await s.ev("document.querySelector('#crew-orders').orders.close()");
+  await wait(quiet, 'the map under the fight');
+  await tap('.hud-button--sail');
+  await wait(dealt, 'the fight taken up again');
+  await heard('the second time');
   const { battle } = (await own()).zones.drownedReach.ship;
-  assert.ok(battle);
+  assert.equal(battle?.round, 3, 'two turns played');
+  assert.deepEqual(asked.filter(p => /\.(js|css|html)$/.test(p) && !files.has(p)), []);
+  asked.push(...files);
 
   // A few files of code, each with a name of its own for what is in it, and nothing asked for outside the folder.
   const code = [...new Set(asked.filter(p => /\.(js|css)$/.test(p)))];
@@ -118,7 +160,7 @@ try {
   assert.equal(await stored(SAVE_KEY), ordinary);
   assert.deepEqual(missing, []);
   assert.deepEqual(s.logs.filter(l => /EXC |LOG error|THREE.WebGLProgram/.test(l)), []);
-  console.log('The public game loads nothing of the expansion. The playtest sails, fights and comes back after closing, with a save of its own.');
+  console.log('The public game loads nothing of the expansion. The playtest sails, fights with its sound and comes back after closing, with a save of its own.');
 } catch (error) {
   console.error('Phone view', await s.ev("document.body?.innerText.slice(0, 450)"), s.logs.slice(-8));
   throw error;

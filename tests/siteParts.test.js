@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { bundledModule, isPublicAsset, ownAddress, siteHtml, squeezeStyles, stylesheetsOf } from '../tools/site-parts.mjs';
+import { atOwnAddress, givenNames, isPublicAsset, ownAddress, siteHtml, squeezeStyles, stylesheetsOf } from '../tools/site-parts.mjs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
@@ -30,25 +30,27 @@ test('model sources and the Drowned Reach’s art stay off the public site, and 
 
 test('in a bundle a module keeps its own address, and the options it was asked for with', async () => {
   const text = "const a = new URL('../../assets/x.webp', import.meta.url), o = new URL(import.meta.url).searchParams;";
-  const run = (address, bundle) => new Function('page', `${bundledModule(text, address).replaceAll('import.meta.url', 'page')} return [a.href, o.has('keep')];`)(bundle);
+  const run = (address, bundle) => new Function('page', `${atOwnAddress(text, address).replaceAll('import.meta.url', 'page')} return [a.href, o.has('keep')];`)(bundle);
   // In a folder of any name and depth.
   assert.deepEqual(run('ui/a.js', 'https://host/game/secret/src/one-AB.js'), ['https://host/game/secret/assets/x.webp', false]);
   assert.deepEqual(run('../tools/a.js?orders&keep', 'https://host/src/one-AB.js'), ['https://host/assets/x.webp', true]);
 
   const root = fileURLToPath(new URL('..', import.meta.url));
   let load;
-  ownAddress(root, 'src', { 'src/ui/crewOrders.js': { './tools/crew-orders.html': './tools/crew-1.html' } }).setup({ onLoad: (_, f) => { load = f; } });
+  const read = [];
+  ownAddress(root, 'src', { renamed: { 'src/ui/crewOrders.js': { './tools/crew-orders.html': './tools/crew-1.html' } }, read: async (t, module) => { read.push([module, t.includes('crew-1.html')]); } }).setup({ onLoad: (_, f) => { load = f; } });
   const at = (path, suffix = '') => load({ path: join(root, path), suffix });
   assert.match((await at('tools/previewReach.js', '?orders&keep')).contents, /new URL\("\.\.\/tools\/previewReach\.js\?orders&keep", import\.meta\.url\)\.href/);
   assert.match((await at('src/ui/crewOrders.js')).contents, /'\.\/tools\/crew-1\.html'/);
-  assert.equal(await at('src/world/hex.js'), null, 'one with neither is left to esbuild');
+  assert.equal((await at('src/world/hex.js')).contents, readFileSync(join(root, 'src/world/hex.js'), 'utf8'), 'one with neither is as it was');
+  assert.deepEqual(read, [['tools/previewReach.js', false], ['src/ui/crewOrders.js', true], ['src/world/hex.js', false]], 'each is read for what it asks for, by its new name');
 });
 
 test('a file asked for by a new name is asked for in one place, or the build stops', () => {
   const names = { './a.js': './a-1.js' };
-  assert.equal(bundledModule("new Worker('./a.js')", 'x.js', names), "new Worker('./a-1.js')");
-  assert.throws(() => bundledModule("new Worker('./b.js')", 'x.js', names), /x\.js does not ask for '\.\/a\.js'/);
-  assert.throws(() => bundledModule("['./a.js', './a.js']", 'x.js', names), /exactly once/);
+  assert.equal(givenNames("new Worker('./a.js')", 'x.js', names), "new Worker('./a-1.js')");
+  assert.throws(() => givenNames("new Worker('./b.js')", 'x.js', names), /x\.js does not ask for '\.\/a\.js'/);
+  assert.throws(() => givenNames("['./a.js', './a.js']", 'x.js', names), /exactly once/);
 });
 
 test('a stylesheet the build is unsure of stops it', async () => {
