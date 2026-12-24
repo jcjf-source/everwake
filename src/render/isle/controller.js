@@ -78,7 +78,7 @@ export function makeIsle({ canvas, horizon, host, tip, reset, activate, label, h
   const dialog = host.closest('dialog');
   const over = new AbortController(), { signal } = over;
   const due = createFrameGate();
-  let stage = null, visit = isleVisit(null), active = false, loading = false, failed = '', told = false, gone = false;
+  let stage = null, attempt = 0, again = false, visit = isleVisit(null), active = false, loading = false, failed = '', told = false, gone = false;
   let frame = 0, stamp = 0, time = 1.8;
   let target = null, view = null, yaw = 0, tilt = 0, drag = null, dragged = false;
   let hot = '', marked = '', pointer = null;
@@ -124,6 +124,7 @@ export function makeIsle({ canvas, horizon, host, tip, reset, activate, label, h
   function fail(why) {
     if (gone || failed) return;
     failed = why;
+    attempt++;
     back = why === 'context' && active;
     leave();
     stage?.dispose();
@@ -133,8 +134,16 @@ export function makeIsle({ canvas, horizon, host, tip, reset, activate, label, h
     lost?.();
   }
   async function load() {
+    if (loading) again = true;
     if (stage || loading || failed || gone) return;
     loading = true;
+    const mine = ++attempt;
+    /** The page may take a tap or draw something else here. False if this is no longer wanted. */
+    const breath = async () => {
+      await new Promise((r) => setTimeout(r));
+      return mine === attempt && !gone;
+    };
+    let made = null;
     try {
       const options = { alpha: true, antialias: quality().antialias, stencil: false, powerPreference: 'low-power' };
       begun = true;
@@ -142,18 +151,26 @@ export function makeIsle({ canvas, horizon, host, tip, reset, activate, label, h
       if (!context) { fail('webgl'); return; }
       early = null; // (it is wanted now, whoever asked for it first)
       const [api, parts] = await fetchIsle();
-      if (failed || gone || context.isContextLost()) return;
-      stage = api.createStage(canvas, context, parts, quality());
-      stage.update(visit);
-      // Build the shaders now, behind the picture the host still shows.
-      stage.warm();
+      if (mine !== attempt || gone || context.isContextLost()) return;
+      made = api.createStage(canvas, context, parts, quality());
+      if (!await breath()) return;
+      made.update(visit);
+      if (!await breath()) return;
+      // Behind the picture the host still shows.
+      await made.warm(breath);
+      if (mine !== attempt || gone) return;
+      made.update(visit); // (it may have changed since)
+      stage = made;
       if (active) mount();
       if (!told) { told = true; ready?.(); }
     } catch (error) {
       console.warn('Lantern Isle: showing the ordinary dock.', error);
-      fail('load');
+      if (mine === attempt) fail('load');
     } finally {
+      if (made !== stage) made?.dispose();
       loading = false;
+      // Asked again meanwhile: the context was lost and has come back.
+      if (again) { again = false; load(); }
     }
   }
   function mount() {
