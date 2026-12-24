@@ -17,7 +17,8 @@ import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { documentHtml } from './browser/mockups/four-bells/standalone.mjs';
-import { BUNDLE, bundledHtml, copySounds, ownAddress, squeezeStyles, stamp, stylesheetsOf } from './site-parts.mjs';
+import { siteAsks } from './site-asks.mjs';
+import { BUNDLE, bundledHtml, copySounds, onlyOutput, ownAddress, squeezeStyles, stamp, stylesheetsOf } from './site-parts.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PUBLIC = join(ROOT, '_site');
@@ -54,22 +55,29 @@ export async function stage(out) {
   }
   if ((await readdir(out).catch(() => [])).length) throw new Error(`${out} is not empty`);
   const { build, transform } = await import('esbuild'); // (only here: the tests run without it)
+  const asked = siteAsks(transform);
+  // By module: what it asks for by name, and the name that has been given. Whatever isn't here is found by `asked`.
+  const renamed = {};
 
-  /** One bundle, in the folder and by the name given, with what is in it added to the name. Returns its address from the site's root. */
-  async function bundle(name, input, renamed) {
+  /**
+   * One bundle, in the folder and by the name given, with what is in it added to the name. `page` is the folder of the page it is for.
+   * Returns its address from the site's root.
+   */
+  async function bundle(name, input, page = '') {
+    const asks = asked.bundle(page);
     // (Written from here: the name is made from the source map too, which would hold the way from `out` to the sources.)
     const { metafile, outputFiles } = await build({
-      ...BUNDLE, absWorkingDir: ROOT, outdir: ROOT, write: false, entryNames: `${name}-[hash]`, plugins: [ownAddress(ROOT, dirname(name), renamed)],
+      ...BUNDLE, absWorkingDir: ROOT, outdir: ROOT, write: false, entryNames: `${name}-[hash]`, 
+      plugins: [ownAddress(ROOT, dirname(name), { renamed, read: asks.read })],
       ...input,
     });
-    const unnamed = Object.keys(renamed ?? {}).filter((f) => !metafile.inputs[f]);
-    if (unnamed.length) throw new Error(`${name} no longer holds ${unnamed.join(', ')}: what it asks for has no name of its own`);
+    const file = onlyOutput(metafile);
+    asks.made(outputFiles.find((f) => !f.path.endsWith('.map')).text);
     for (const { path, contents } of outputFiles) {
       const to = join(out, relative(ROOT, path));
       await mkdir(dirname(to), { recursive: true });
       await writeFile(to, contents);
     }
-    const [file] = Object.keys(metafile.outputs).filter((f) => !f.endsWith('.map')); // (from the root, with `/`)
     console.log(`${file}: ${Object.keys(metafile.inputs).length} modules, ${(metafile.outputs[file].bytes / 1024).toFixed(0)} KB`);
     return file;
   }
@@ -83,22 +91,22 @@ export async function stage(out) {
   // What the page asks for by name comes before it, so that it can be told the names.
   const html = await readFile(join(ROOT, 'index.html'), 'utf8');
   const worker = await bundle('src/render/landmarkWorker', { entryPoints: ['src/render/landmarkWorker.js'] });
+  renamed['src/render/landmarkStore.js'] = { './landmarkWorker.js': `./${basename(worker)}` }; // (in both of the bundles below)
   const css = await write('css', 'everwake', 'css', (await squeezeStyles(ROOT, stylesheetsOf(html), transform)).join(''));
   // (It imports others: bundled, not only squeezed. Its art stays where it is.)
   const reach = await bundle('css/reach', { entryPoints: ['css/reach.css'], external: ['../assets/*'], sourcemap: false });
-  const crew = await bundle('src/crew-orders', { entryPoints: ['tools/browser/mockups/four-bells/lab.js'] });
+  renamed['src/ui/helm.js'] = { '../../css/reach.css': `../../${reach}` };
+  const crew = await bundle('src/crew-orders', { entryPoints: ['tools/browser/mockups/four-bells/lab.js'] }, 'tools/');
   const frame = await write('tools', 'crew-orders', 'html', documentHtml(true, `../${crew}`));
-  const js = await bundle('src/playtest', { stdin: { contents: ENTRY, resolveDir: ROOT, sourcefile: 'playtest.js' } }, {
-    'src/render/landmarkStore.js': { './landmarkWorker.js': `./${basename(worker)}` },
-    'src/ui/helm.js': { '../../css/reach.css': `../../${reach}` },
-    'src/ui/crewOrders.js': { './tools/crew-orders.html': `./${frame}` },
-  });
+  renamed['src/ui/crewOrders.js'] = { './tools/crew-orders.html': `./${frame}` };
+  const js = await bundle('src/playtest', { stdin: { contents: ENTRY, resolveDir: ROOT, sourcefile: 'playtest.js' } });
   await writeFile(join(out, PLAYTEST_PAGE), playtestHtml(html, { css, js, reach }));
 
   // Everything else as it is: the art, and the sounds that lie in src/.
   for (const name of ['favicon.svg', '.nojekyll']) await cp(join(ROOT, name), join(out, name));
   await cp(join(ROOT, 'assets'), join(out, 'assets'), { recursive: true, filter: (from) => !/\.blend\d*$/.test(from) });
   await copySounds(ROOT, out);
+  console.log(`${await asked.check(out)} addresses in the code, styles and pages, each of a file that is there`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

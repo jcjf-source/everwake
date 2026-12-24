@@ -19,7 +19,8 @@ import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, transform } from 'esbuild';
-import { BUNDLE, copySounds, isPublicAsset, ownAddress, siteHtml, squeezeStyles, stylesheetsOf } from './site-parts.mjs';
+import { siteAsks } from './site-asks.mjs';
+import { BUNDLE, copySounds, isPublicAsset, onlyOutput, ownAddress, siteHtml, squeezeStyles, stylesheetsOf } from './site-parts.mjs';
 
 const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const OUT = resolve(process.argv[2] ?? join(REPO, '_site'));
@@ -34,10 +35,14 @@ await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
 await cp(join(REPO, '.nojekyll'), join(OUT, '.nojekyll'));
 
+const asked = siteAsks(transform);
 for (const entry of ENTRIES) {
+  const asks = asked.bundle();
   const { metafile } = await build({
-    ...BUNDLE, absWorkingDir: REPO, entryPoints: [entry], outfile: join(OUT, entry), plugins: [ownAddress(REPO, dirname(entry))],
+    ...BUNDLE, absWorkingDir: REPO, entryPoints: [entry], outfile: join(OUT, entry), plugins: [ownAddress(REPO, dirname(entry), { read: asks.read })],
   });
+  onlyOutput(metafile);
+  asks.made(await readFile(join(OUT, entry), 'utf8'));
   // A transitive import would ship the private generator even without a standalone file.
   const privateFiles = Object.keys(metafile.inputs).filter(f =>
     /^(?:tools\/|src\/world\/(?:campaign|reach)\.js(?:\?|$)|src\/systems\/playtestSlot\.js(?:\?|$))/.test(f));
@@ -63,4 +68,4 @@ const asks = html + shipped.css + (await Promise.all(ENTRIES.map((e) => readFile
 await cp(join(REPO, 'favicon.svg'), join(OUT, 'favicon.svg'));
 await cp(join(REPO, 'assets'), join(OUT, 'assets'), { recursive: true, filter: (f) => isPublicAsset(relative(REPO, f).split(sep).join('/'), asks) });
 await copySounds(REPO, OUT);
-console.log(`wrote ${OUT}`);
+console.log(`wrote ${OUT}: every one of ${await asked.check(OUT)} addresses in its code, styles and page is of a file in it`);

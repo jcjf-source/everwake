@@ -55,38 +55,57 @@ export const BUNDLE = Object.freeze({
 const slashed = (path) => path.split(sep).join('/');
 
 /**
- * A module's text as it goes into a bundle. A module finds its art and sound, and the options it was asked for with, from
- * its own address (`import.meta.url`). In one file that would be the file's, so it is given the address it had.
+ * A module's text asking for files by the names they have been given.
  * @param {string} text
- * @param {string} address the module's own, from the bundle's folder, with any `?options`
- * @param {Record<string, string>} [names] files it asks for by name, and the names they have been given
+ * @param {string} module what to call it in an error
+ * @param {Record<string, string>} names files it asks for by name, and the names they have been given
  */
-export function bundledModule(text, address, names = {}) {
+export function givenNames(text, module, names) {
   for (const [name, given] of Object.entries(names)) {
     const parts = text.split(`'${name}'`);
-    if (parts.length !== 2) throw new Error(`${address} does not ask for '${name}' exactly once`);
+    if (parts.length !== 2) throw new Error(`${module} does not ask for '${name}' exactly once`);
     text = parts.join(`'${given}'`);
   }
-  return text.replaceAll('import.meta.url', () => `new URL(${JSON.stringify(address)}, import.meta.url).href`);
+  return text;
 }
 
 /**
- * The esbuild plugin that does so.
+ * A module finds its art and sound, and the options it was asked for with, from its own address (`import.meta.url`). In
+ * one file that would be the file's, so it is given the address it had.
+ * @param {string} text
+ * @param {string} address the module's own, from the bundle's folder, with any `?options`
+ */
+export const atOwnAddress = (text, address) =>
+  text.replaceAll('import.meta.url', () => `new URL(${JSON.stringify(address)}, import.meta.url).href`);
+
+/**
+ * The esbuild plugin that does both, and has each module read for what else it asks for.
  * @param {string} root the repository
  * @param {string} folder the bundle's, from the root (`src`)
- * @param {Record<string, Record<string, string>>} [renamed] by module from the root, `names` as above
+ * @param {{ renamed?: Record<string, Record<string, string>>, read?: (text: string, module: string) => Promise<void> }} [with]
+ *   `renamed`: by module from the root, `names` as above; `read`: site-asks.mjs
  */
-export const ownAddress = (root, folder, renamed = {}) => ({
+export const ownAddress = (root, folder, { renamed = {}, read = async () => {} } = {}) => ({
   name: 'own-address',
   setup(b) {
-    b.onLoad({ filter: /\.js$/ }, async ({ path, suffix }) => {
-      const text = await readFile(path, 'utf8');
-      const names = renamed[slashed(relative(root, path))];
-      if (!names && !text.includes('import.meta.url')) return null;
-      return { contents: bundledModule(text, slashed(relative(join(root, folder), path)) + suffix, names), loader: 'js' };
+    b.onLoad({ filter: /\.m?js$/ }, async ({ path, suffix }) => {
+      const module = slashed(relative(root, path));
+      const text = givenNames(await readFile(path, 'utf8'), module, renamed[module] ?? {});
+      await read(text, module);
+      return { contents: atOwnAddress(text, slashed(relative(join(root, folder), path)) + suffix), loader: 'js' };
     });
   },
 });
+
+/** The one script or stylesheet a build made, from the root. Stops the build if it is not whole: it made another beside it, or left out a module. */
+export function onlyOutput({ outputs }) {
+  const files = Object.keys(outputs).filter((f) => !f.endsWith('.map'));
+  if (files.length !== 1) throw new Error(`One file was to be built, not ${files.join(', ')}`);
+  // (Node's own are for the tests and simulators, and asked for only there. An `import()` in a `try` that finds no file is no error to esbuild.)
+  const left = outputs[files[0]].imports.filter((i) => i.external && i.kind !== 'url-token' && !(i.kind === 'dynamic-import' && i.path.startsWith('node:')));
+  if (left.length) throw new Error(`${files[0]} would still ask for ${left.map((i) => i.path).join(', ')}`);
+  return files[0];
+}
 
 /** The stylesheets `files`, each without its spaces and comments. Their paths to fonts and art stand while they stay in `css/`. */
 export function squeezeStyles(root, files, transform) {

@@ -25,6 +25,11 @@ function startupFailed(err) {
 }
 /** Let the loading bar be drawn before a long piece of work that holds the page. */
 const breathe = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+/** Where this game keeps its things. A playtest's (`access`: world/zones.js) are never the player's own. */
+const storageOf = (access) => access?.preview ? (access.storage ? access.storage() : window.sessionStorage) : window.localStorage;
+/** Resolved once the game is up. */
+let begun;
+const hasBegun = new Promise((r) => { begun = r; });
 
 async function boot() {
   // Every other module the start-up comes to, asked for at once: one at a time, each waits a trip to the server of its
@@ -46,8 +51,10 @@ async function boot() {
   ]);
   loading.to(0.1, 'Waking the land…');
   // Preload 2D art (required) and SFX/ambience audio (optional) in parallel with startup.
-  import('./core/assetPreload.js').then(({ artUrls, audioUrls, preloadBatch }) => {
+  Promise.all([import('./core/assetPreload.js'), import('./world/zones.js')]).then(([{ artUrls, audioUrls, preloadBatch, artCame, noteArt }, { reachAccess }]) => {
     const allArt = artUrls();
+    let kept = null;
+    try { kept = storageOf(reachAccess()); } catch { /* site data is blocked: the art is waited for each time */ }
     let artLoadedTotal = 0;
     const runArt = (urls) => {
       const base = artLoadedTotal;
@@ -62,6 +69,7 @@ async function boot() {
         artLoadedTotal = base + res.loaded;
         if (res.failed === 0) {
           loading.art(1, 'Ready', { done: true });
+          noteArt(kept, allArt);
         } else {
           const note = navigator.onLine === false
             ? `Offline (${res.failed} missing)`
@@ -70,7 +78,11 @@ async function boot() {
         }
       });
     };
-    runArt(allArt);
+    // It has all come here before: straight in, and the host is asked whether any of it has changed once the game is up.
+    if (artCame(kept, allArt)) {
+      loading.art(1, 'Ready', { done: true });
+      hasBegun.then(() => preloadBatch(allArt, { concurrency: 3 }));
+    } else runArt(allArt);
 
     const allAudio = audioUrls();
     loading.audio(0, `0 / ${allAudio.length}`);
@@ -314,7 +326,7 @@ async function boot() {
   if (preview) document.title = playtestKept() ? 'Everwake · Playtest' : 'Everwake · Local playtest';
   // Keep playtest progress and preferences in this tab, or in the playtest's own storage where it has
   // one. Never fall back to the player's normal slot, even if the browser blocks storage.
-  const gameStorage = () => preview ? (reachAccess().storage ? reachAccess().storage() : window.sessionStorage) : window.localStorage;
+  const gameStorage = () => storageOf(reachAccess());
   let qualityStorage = null;
   try { qualityStorage = gameStorage(); } catch { qualityStorage = null; }
   // What this player has been shown already (ui/firstTime.js): hints once, scenes folded once met.
@@ -4190,6 +4202,7 @@ async function boot() {
       if (game.battle || sceneWaits()) refresh();
       else if (game.ship?.battle?.bells || game.ship?.below) showFleet();
     } : undefined);
+    begun();
     // Keep the optional model off the critical path. Let the wake screen and
     // map present first, then prepare for a return without moving the controls.
     if (gl && !navigator.connection?.saveData) {

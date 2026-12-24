@@ -39,6 +39,9 @@ export function standalone(source=dir,stylesheet='helm.css',hosted=false,bundle=
         (_,before,quote,name)=>before+quote+visit(resolve(dirname(path),name))+quote);
     if(hosted) code=code.replace(/\bimport\((['"])(\.[^'"]+)\1\)/g,
       (_,quote,name)=>'import('+quote+visit(resolve(dirname(path),name))+quote+')');
+    // (A data: address has no folder to look for one from.)
+    const left=/^(?:import\s*|(?:import|export)\b[^;'"]*?\bfrom\s*)(['"])\.[^'"]*\1/m.exec(code);
+    if(left) throw Error(key+': write it as an import ... from: '+left[0]);
     imports[key]=embed('text/javascript',code);
     return key;
   }
