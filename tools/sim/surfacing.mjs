@@ -22,8 +22,8 @@ const act=(g,a)=>{
 // A captain who only did what the voyage asks, one who kept the ship up, and one who missed nothing.
 const captains={
   Direct:{hull:[1,3],rank:[2,3],slots:['mist','patch']},
-  Steady:{hull:[3,5],rank:[3,5],slots:['mist','lens','patch','salt']},
-  Fleet:{hull:[2,6],rank:[5,6],slots:['mist','lens','salt','patch','barb']},
+  Steady:{hull:[3,5],rank:[3,5],slots:['mist','lens','patch','brace']},
+  Fleet:{hull:[2,6],rank:[5,6],slots:['mist','lens','brace','patch','barb']},
 };
 function fit(name) {
   const {hull,rank,slots}=captains[name],i=Number(last);
@@ -80,6 +80,6 @@ for(const name of Object.keys(captains)) {
     }
     console.log(`${last?'Last fight':'Surfacing'} · ${stations?'stations':'cards'} · ${name.padEnd(6)} ${last?surfaced.padEnd(7)+' ':''}hull ${most} against ${foe} · sunk ${out.sunk}/${count} · `+
       (last?`won ${out.won}/${count} · `:`scarred ${out.scars}/${count} · `)+
-      `hull left ${mean(out.left).toFixed(1)} (least ${Math.min(...out.left)}) · ${mean(out.rounds).toFixed(1)} turns`);
+      `hull left ${mean(out.left).toFixed(1)} (least ${out.left.length?Math.min(...out.left):'–'}) · ${mean(out.rounds).toFixed(1)} turns`);
   }
 }
